@@ -6,7 +6,7 @@ import Rel.Lang.Laws.Cylinder
 B&dM §7.4 (diag/aop/07-optimisation.typ, "Shortest paths on a cylinder", the `Vec` version): a matrix of `m` columns of
 `n` squares is `[[N]]`, a path is `[N]`, the `p` candidate paths into a row are `[[N]]`; every count is the array's
 length, so `τ` and `cons` of the book's sum functor are `τ` and `cons` of the prelude. `gen` extends every candidate
-path by one column; `Q` keeps one path per square. -/
+path by one column; `Q` keeps one path per square. `cp` is the book's `Λ(𝟙×∋)`, so a square's candidates are sorted. -/
 
 namespace Rel.Programs
 
@@ -22,7 +22,7 @@ rel_program cylinder where
     down : [α] ⟶ [α] ≜ ⟨last τ, init⟩cat
     moves : [α] ⟶ [[α]] ≜ ⟨up τ, ⟨τ, down τ⟩cat⟩cat
     trans : [[α]] ⟶ [[α]] ≜ ⦇[nil, (dom(π₁ head)zip F(snoc)) ∪ ((𝟙 − dom(π₁ head))π₂ F(τ))]⦈
-    cp : α×[β] ⟶ [α×β] ≜ ⟨⟨π₁,nil⟩,π₂⟩loop(⟨π₁π₁,⟨π₁π₂,⟨π₁π₁,π₂⟩⟩snoc⟩)π₂
+    cp : α×[β] ⟶ [α×β] ≜ Λ(𝟙×∋)    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
 
     /- `gen` (table `vec-defn-cyl`): the new column's squares each in front of every candidate path of their three
        neighbours. `⦇gen⦈` and `⦇Q⦈` are folds over the non-empty array of columns, from the last column (one
@@ -60,14 +60,14 @@ rel_program cylinder where
     test c moves = {(a,[[[6]] [[7]] [[8]] [[5]]] [[[5]] [[6]] [[7]] [[8]]] [[[8]] [[5]] [[6]] [[7]]])}
     test c moves trans = {(a,[[[6]] [[5]] [[8]]] [[[7]] [[6]] [[5]]] [[[8]] [[7]] [[6]]] [[[5]] [[8]] [[7]]])}
     test w π₂ moves trans F(concat) = {(a,[[6] [5] [8]] [[7] [6] [5]] [[8] [7] [6]] [[5] [8] [7]])}
-    test w gen = {(a,[[1 6] [1 5] [1 8]] [[2 7] [2 6] [2 5]] [[3 8] [3 7] [3 6]] [[4 5] [4 8] [4 7]])}
+    test w gen = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
 
     /- The defining equation of the folds at the first column (`cons_genFold`), and the whole fold. -/
 
     test x genFold = x ⟨head, tail genFold⟩gen
     test x qFold = x ⟨head, tail qFold⟩Q
-    test x genFold = {(a,[[1 6] [1 5] [1 8]] [[2 7] [2 6] [2 5]] [[3 8] [3 7] [3 6]] [[4 5] [4 8] [4 7]])}
-    test x paths = {(a,[1 6] [1 5] [1 8] [2 7] [2 6] [2 5] [3 8] [3 7] [3 6] [4 5] [4 8] [4 7])}
+    test x genFold = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
+    test x paths = {(a,[1 5] [1 6] [1 8] [2 5] [2 6] [2 7] [3 6] [3 7] [3 8] [4 5] [4 7] [4 8])}
 
     /- `vec-q-step`: the greedy fold keeps one path per square (`run_kept`), the cheapest of those costs 6 (`run_cyl`). -/
 

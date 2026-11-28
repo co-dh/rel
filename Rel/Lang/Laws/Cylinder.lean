@@ -3,6 +3,7 @@ import Rel.Lang.PreludeConcat
 import Rel.Lang.PreludeDfn
 import Rel.Lang.PreludeLoop
 import Rel.Lang.PreludeEnds
+import Rel.Lang.Laws.LamTotal
 
 /-! The two laws of B&dM §7.4 (pp.182-183) on the `Vec` model, over any element type and any pair test `TQ`:
 
@@ -69,31 +70,36 @@ theorem Tm.estConcat_den {B : Obj} (ρ : Val)
   subst hc
   exact ⟨_, rfl, hb⟩
 
-/-- The step of the prelude's `cp`: `((a, acc), y) ↦ (a, acc ++ [(a, y)])`, as the program elaborates it. -/
-abbrev cpStep (E : Obj) : Tm (.prod (.prod E (.arr (.prod E (.arr E)))) (.arr E)) (.prod E (.arr (.prod E (.arr E)))) :=
-  (Tm.outl.comp Tm.outl).pair (((Tm.outl.comp Tm.outr).pair ((Tm.outl.comp Tm.outl).pair Tm.outr)).comp
-    (Tm.prim (rowOf "snoc")))
-
-/-- `cp : α×[β] ⟶ [α×β]` pairs `a` with every element: its body is `⟨⟨π₁,nil⟩,π₂⟩ loop(step) π₂`. -/
+/-- `cp : α×[β] ⟶ [α×β] ≜ Λ(𝟙×∋)`, B&dM p.126 `cp(F) ≜ Λ(F(𝟙,∋))` at `F(A,X) = A×X`, as the program elaborates it. -/
 def cpTm (E : Obj) : Tm (.prod E (.arr (.arr E))) (.arr (.prod E (.arr E))) :=
-  ((((Tm.outl : Tm (.prod E (.arr (.arr E))) E).pair (Tm.prim nilRow : Tm (.prod E (.arr (.arr E))) (.arr (.prod E (.arr E))))).pair Tm.outr).comp
-    ((Tm.prim (rowOf "loop") : Tm (.prod (.prod E (.arr (.prod E (.arr E)))) (.arr (.arr E)))
-      (.prod E (.arr (.prod E (.arr E))))).arg (cpStep E))).comp Tm.outr
+  Tm.lam ((Tm.outl.comp Tm.id).pair (Tm.outr.comp Tm.mem))
 
-theorem cp_den (ρ : Val) {E : Obj} (a : E.El) (xss : List (List E.El)) :
-    (cpTm E).den ρ (a, xss) (xss.map fun x => (a, x)) := by
-  simp only [cpTm, cpStep, Tm.den, Tm.argDen, Prim.den_loopRow, Prim.den_nilRow, nilDen, Prim.den_snoc]
-  refine ⟨(a, xss.map fun x => (a, x)), ⟨((a, []), xss), ⟨⟨rfl, rfl⟩, rfl⟩, (loopDen_iff _ _ _).2
-    ⟨fun t => (a, (xss.take t).map fun x => (a, x)), rfl, fun t ht => ?_, ?_⟩⟩, rfl⟩
-  · simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
-    refine ⟨⟨_, rfl, rfl⟩, ((a, List.map (fun x => (a, x)) (List.take t xss)).2, (a, xss[t]'ht)),
-      ⟨⟨⟨_, rfl, rfl⟩, ⟨_, rfl, rfl⟩, rfl⟩, ?_⟩⟩
-    rw [List.take_succ_eq_append_getElem (show t < xss.length from ht), List.map_append]; rfl
-  · simp
+/-- `cp(a, xss)` is the ascending list of the pairs `(a, x)`, `x` in `xss`; it exists where `E` is flat, as `Obj.key`
+    then tells two such pairs apart. -/
+theorem cp_den (ρ : Val) {E : Obj} (hE : E.flat = true) (a : E.El) (xss : List (List E.El)) :
+    ∃ ys, (cpTm E).den ρ (a, xss) ys ∧ ∀ p : (Obj.prod E (.arr E)).El, p ∈ ys ↔ p.1 = a ∧ p.2 ∈ xss := by
+  let T : Core.Rel (Obj.El (.prod E (.arr (.arr E)))) (Obj.El (.prod E (.arr E))) :=
+    ((Tm.outl.comp Tm.id).pair (Tm.outr.comp Tm.mem) : Tm (.prod E (.arr (.arr E))) (.prod E (.arr E))).den ρ
+  have hT : ∀ p : (Obj.prod E (.arr E)).El, T (a, xss) p ↔ p.1 = a ∧ p.2 ∈ xss := fun ⟨b, x⟩ => by
+    simp only [T, Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id, memDen]
+    exact ⟨fun ⟨⟨_, rfl, h⟩, ⟨_, rfl, hx⟩⟩ => ⟨h.symm, hx⟩, fun ⟨h, hx⟩ => ⟨⟨_, rfl, h.symm⟩, ⟨_, rfl, hx⟩⟩⟩
+  obtain ⟨ys, hys⟩ := lamDen_total T (a, xss) (xss.map (a, ·)) (fun p hp => by
+      obtain ⟨h1, h2⟩ := (hT p).1 hp
+      exact List.mem_map.2 ⟨p.2, h2, by rw [← h1]⟩)
+    fun (p q : (Obj.prod E (.arr E)).El) hp hq e => by
+      obtain ⟨b, x⟩ := p
+      obtain ⟨c, y⟩ := q
+      obtain ⟨h1, -⟩ := (hT _).1 hp
+      obtain ⟨h2, -⟩ := (hT _).1 hq
+      dsimp only at h1 h2
+      subst h1 h2
+      simp only [Obj.key] at e
+      rw [arr_key_inj E x y (fun u _ v _ h => Obj.key_inj_of_flat E hE u v h) (List.append_cancel_left e)]
+  exact ⟨ys, by simpa only [cpTm, Tm.den] using hys, fun p => (((lamDen_iff _ _ _).1 hys).2 p).trans (hT p)⟩
 
 /-- **`cons713`** as the program elaborates it, `R` monotone for `cons`: the new element in front of the cheapest of the
     candidates is beaten by the cheapest of the candidates with the element in front of each. -/
-theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val)
+theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val) (hE : E.flat = true := by rfl)
     (hmono : Core.Rel.le
       (Tm.den ρ ((Tm.outl.comp Tm.id).pair (Tm.outr.comp R) : Tm (.prod E (.arr E)) (.prod E (.arr E))))
       (Tm.den ρ (((Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)).comp R).comp
@@ -118,10 +124,14 @@ theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val)
   have ha : a = a' := h1.symm.trans h2
   subst ha
   obtain ⟨hmx, hmax⟩ := (estDen_iff' _ _ _).1 (h3 ▸ hm : estDen _ xss m)
-  refine ⟨xss.map (a :: ·), ⟨xss.map fun x => (a, x), cp_den ρ a xss,
-    (mapDen_iff _ _ _).2 ⟨by simp, fun t ht ht' => by simp⟩⟩, (estDen_iff' _ _ _).2 ⟨List.mem_map.2 ⟨m, hmx, rfl⟩, ?_⟩⟩
+  obtain ⟨ys, hys, hm⟩ := cp_den ρ hE a xss
+  refine ⟨ys.map fun p => p.1 :: p.2, ⟨ys, hys, (mapDen_iff _ _ _).2 ⟨by simp, fun t ht ht' => by simp⟩⟩,
+    (estDen_iff' _ _ _).2 ⟨List.mem_map.2 ⟨(a, m), (hm _).2 ⟨rfl, hmx⟩, rfl⟩, ?_⟩⟩
   intro d hd hne
-  obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hd
+  obtain ⟨⟨a', x⟩, hp, rfl⟩ := List.mem_map.1 hd
+  obtain ⟨ha', hx⟩ := (hm _).1 hp
+  dsimp only at ha' hx
+  subst a'
   exact (Tm.pairTest_den ρ R _ _).2 (hmo a m x ((Tm.pairTest_den ρ R _ _).1
     (hmax x hx fun e => hne (e ▸ rfl))))
 
