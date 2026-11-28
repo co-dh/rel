@@ -93,7 +93,7 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
 #grid(columns: (1fr, 1fr), gutter: 8pt,
   card(c-run, [为什么是 `lazy`])[`succ`、`arith`、`leq`、`⊤` 是无限关系，只能在边界已知后求值；
     它们和有限表一样是 `Rel` 的值，不是编译器的特例。复合时自动传播：`tab ≫ lazy` 把左表的值域作为 `dom` 交给右边。],
-  card(c-run, [闭项只算一次 ✅ 1e0252e，`GenK.memo_sound`（原：草稿，待审）])[闭项的值不随上下文变：由下面的 `rep (f ⟨K, L⟩) = K ≫ R ≫ L`，取空边界得 `rep (f {}) = R`。
+  card(c-run, [闭项只算一次 ✅ 9568571，`GenK.memo_sound`（原：草稿，待审）])[闭项的值不随上下文变：由下面的 `rep (f ⟨K, L⟩) = K ≫ R ≫ L`，取空边界得 `rep (f {}) = R`。
     所以一个不需要边界的闭项（有限：旧记号 `Tm.dem = false`）在共享常量处求值一次，存成 `force` 后的值（`tab` 或 `bits`）（`GenK.memo`）；
     需要边界的闭项（`𝟙`、`≤`、`⊤` 等无限关系）仍是 `lazy`，在每个上下文里按边界求值。否则一个闭的 `lazy` 值在 `fold` 的每一轮重算。
     开项（读变量的部分）不共享，但每次绑定只算一次：定义的实参与 `where` 项经 `call`/`arg` 绑定，体读多少次都不重算。],
@@ -711,7 +711,8 @@ index-complete · axioms · noreduce · panic · externs；`syms` 读 `RELK.txt`
   余下一处：名字 `Dem` 还在。旧类型 `Dem` 已删（be8198d 的记录），04d6115 把同一个名字用作环境 `δ` 的类型（`abbrev Dem := Nat → Bool`，`Rel/Run/Lang/Tm.lean`，`Tm.dem` 的参数）。
 - kernel 缩到 5 个：原语 `scan` `scatter`，优化 `gather` `asc` `seen`（各配「= 原语复合」的定理）、编码只留 foR（块长 `lg` 每列可选 ✅ a2dca9e（原：未做））、原子 u1 char i8–i64 f32 f64 sym；q 专用 kernel 留在 qlean 的副本（tag `qlean-base`）。
   - 已做：导出只有 `scan` `scatter` `gather` `asc` `seen`，加融合 kernel `bitrows` 与 `coc_encode` `coc_decode` `stop`（`crate/RELK.txt`）；编码只留 foR（`items.json` 8.3）。
-  - 未做：原子没有收窄，`QAtomicType` 仍有 `u8` `date` `datetime` `general`（`Rel/Kernel/Value.lean`）；`seen` 的「= 原语复合」定理（§4.4 的表写着它未写成 `scan` / `scatter` 的复合），`gather` `asc` 的这条定理这次没有核到。
+  - 原子的清单已由 §4.3 取代：`QAtomicType` 是上面八类加 `u8` `date` `datetime`，`general` 只是类型变量的占位（`Rel/Kernel/Value.lean`），不再收窄。
+  - 未做：`seen` 的「= 原语复合」定理（§4.4 的表写着它未写成 `scan` / `scatter` 的复合），`gather` `asc` 的这条定理这次没有核到。
 
 // ───────────────────────────── 8
 = `fix F`：多项式函子的初始代数（工作表步 1–6 ✅ 已在 master，步 7–12 未完；原：设计，待审；未动代码）
@@ -757,8 +758,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     对 `PF` 归纳证一次（`PF.mapDen_id` `_comp` `_mono` `_recip`）。语义 `PF.mapDen` 在 `Core.Rel` 上只用已有的 `rprodMap`、`junc` 配 `inl` `inr`。
     relator 的复合仍是 relator（四律各由两边的同一律得到），所以 `G(T(X))` 也是；`T` 的四律是 list 已证的那一份（`mapDen`）],
     [UP 引用单调（`mu_fix`）；fusion `h g = F(g) k ⟹ ⦇h⦈ g = ⦇k⦈` 引用 `F(R)F(S) = F(RS)`；`α°` 的自然性引用 `F(R°) = F(R)°`。
-    已证的：type functor `T`（list）的四律 `mapDen_id` `mapDen_comp` `mapDen_recip` `mapDen_mono`；`PF` 的情形里 `×` 只有 `rprodMap_comp_id`，`+` 没有。
-    ✅ a45d46d：结构 `Relator` 与实例 `PF.relator`、`listRelator`；`PF.mapDen`、`PF.map_den`],
+    已证的：type functor `T`（list）的四律 `mapDen_id` `mapDen_comp` `mapDen_recip` `mapDen_mono`；✅ a45d46d：结构 `Relator` 与实例 `PF.relator`、`listRelator`，`PF.mapDen`、`PF.map_den`（原：`PF` 的情形里 `×` 只有 `rprodMap_comp_id`，`+` 没有）],
   [3 成员 `∋ᶠ`], [`∋ᶠ : F(X) ⟶ X` 对 `PF` 归纳：`X` 处 `𝟙`，`A` `1` 处 `𝟘`，`×` 处 `π₁∋ ∪ π₂∋`，`+` 处 `[∋, ∋]`。复合 `G(T(X))` 的成员是 `∋ᴳ ∋`
     （`∋` 是 list 的成员，构造子 `mem`）。它是 lax natural `F ⇝ id`：`F(R) ∋ᶠ ⊑ ∋ᶠ R`。局部性：`F(X)` 在 `a` 上的值只读 `X` 在 `a {∋ᶠ}` 的点上的值],
     [`Tm.kids` 今天算的就是 `c ∋ᶠ`（hylo 的子节点），`Tm.den_local` 就是这条局部性；二者按 `PF` 及它与 `T` 的复合重述，不新增。
@@ -990,8 +990,8 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
   [数组只作存储], [已是现状：CLAUDE.md「`Arr` is the implementation, `List` is for proofs only」；表的含义是谓词], [只差表述（P6 = N，已定）],
   [「集合」= 已排序去重的数组，作为带类型的不变量；`∪` = 归并，查找 = 二分], [不变量存在但不是类型：表上是证明 `Tab.Canonical`，格内写在 `Λ` 的含义里；`[B]` 这个类型不区分集合与 list。
     归并与二分已写好并已证（`Tab.mergeDiff_holds`，`RepMerge.lean:698`），但 `use_site` 显示调用者只有 `Rel/Run/Merge.lean`、`RepMerge`、`MergeTest`：
-    没有运行路径用它。这与 §4.4（草稿）写的选用规则「`m·L ≤ n` 时用 `mergeDiff`」不一致，代码里 `Tab.muLin` 不调用它。
-    ✅ d9d6194：`muLin` 与 `star` 的每轮经 `Tab.unionDiffSel` 调用 `mergeDiff`], [类型（P7 = O，已定：不加）；接线（P8 = T，已定）：`muLin` `star` ✅ d9d6194，`∪` `−` 与 `≫` 的 `bisect` 未做],
+    ✅ d9d6194：`muLin` 与 `star` 的每轮经 `Tab.unionDiffSel`（`Rel/Run/Merge.lean`）调用 `mergeDiff`，与 §4.4 的选用规则一致
+    （原：没有运行路径用它。这与 §4.4（草稿）写的选用规则「`m·L ≤ n` 时用 `mergeDiff`」不一致，代码里 `Tab.muLin` 不调用它）], [类型（P7 = O，已定：不加）；接线（P8 = T，已定）：`muLin` `star` ✅ d9d6194，`∪` `−` 与 `≫` 的 `bisect` 未做],
   [「树」= 带键的节点表数组], [现状（`Party`、`Quicksort`）是程序自己的键关系，不是 `fix F` 的值。owner 否决把它作为 `fix F` 的布局（2026-11-28）；
     `fix F` 的值改为`arr` 布局（§8.7）：preorder 的节点行，没有键], [P9 = V、P10 = X，已定（§8.7）],
 )
