@@ -143,30 +143,90 @@ def colFill : {o : Bool} → {t : QAtomicType} → {n : USize} → String → Ar
   | false, _, _, _, _, _ => pure ()
   | true, _, _, path, own, x => leafFill path own true x
 
+/-- The cell bounds of an `arr` or `fix F` side: `colFill` of its `lo` and `hi` files. -/
+def cellsFill (dir p : String) {o : Bool} {n : USize} (own : Array Bool) (lo hi : ColB o .i64 n) : IO Unit := do
+  colFill (file dir (p ++ ".lo")) own lo; colFill (file dir (p ++ ".hi")) own hi
+
+/-- `fillBad` of a sum side from the view of its columns (`fx`, `fy` descend into the summands): the band's leaf, or the
+    tag and each summand over the rows its tag gives it. -/
+def sumFill (dir : String) {va vb : USize → Type} {n : USize} {bd : Option QAtomicType} (p : String) (own : Array Bool)
+    (fx : String → Array Bool → va n → IO Unit) (fy : String → Array Bool → vb n → IO Unit) : SV va vb n bd → IO Unit
+  | .opt _ x => leafFill (file dir p) own false x
+  | .gen _ tag x y => do
+    let tags := Arr.rowsImpl tag
+    rowsOk n.toNat fun i _ => if !own.getD i true && tags.getD i false then
+      some s!"{file dir (p ++ ".tag")}: row {i} is not owned by the side and its tag is `true`, not `false`: a dense \
+        sum's tag is `false` where its side owns no row" else none
+    let owns (v : Bool) := (Array.range n.toNat).map fun i => own.getD i true && tags.getD i false == v
+    fx (p ++ ".l") (owns false) x; fy (p ++ ".r") (owns true) y
+
+/-- The one place a `fix F` side's cells are checked to be trees (`cellTreeBad`), over the rows `own` owns: past here
+each owned cell `[lo, hi)` is the preorder rows of exactly one tree of its shape rows `f`. -/
+def checkTrees (dir p : String) {o : Bool} {n m : USize} (own : Array Bool) (F : Lang.PF Obj true)
+    (lo hi : ColB o .i64 n) (f : Lang.PF.Cols false F m) : IO Unit := do
+  if let some i := cellTreeBad F lo hi f fun i => own.getD i.1 true then
+    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.bound lo i}, {ColB.bound hi i}), not \
+      exactly one tree of the shape rows under {file dir (p ++ ".e")}: a `fix` cell is the preorder of one tree")
+
+mutual
 /-- Every summand of the dense sum (or of one inside a summand) in `x`, over the rows `own` owns, holds the filler off
     the rows it owns (`leafFill`; `ValsB.WFOn`'s `OwnedOn` clauses), the tag `false` off `own`, and a summand owns the
     rows of `own` its tag names. `p` is the side's prefix, the paths as in `readValsB`. -/
 def fillBad (dir : String) : {o : Bool} → {A : Obj} → {n : USize} → String → Array Bool → ValsB o A n → IO Unit
   | _, .atom _, _, p, own, x => colFill (file dir p) own x
   | _, .prod _ _, _, p, own, x => do fillBad dir (p ++ ".1") own x.1; fillBad dir (p ++ ".2") own x.2
-  | _, .arr _, _, p, own, ⟨_, lo, hi, _⟩ => do
-    colFill (file dir (p ++ ".lo")) own lo; colFill (file dir (p ++ ".hi")) own hi
+  | _, .arr _, _, p, own, ⟨_, lo, hi, _⟩ => cellsFill dir p own lo hi
   | _, .one, _, _, _, _ => pure ()
-  | _, .fix _, _, _, _, _ => pure ()
-  | _, .sum _ _, n, p, own, s => match ValsB.view s with
-    | .opt _ x => leafFill (file dir p) own false x
-    | .gen _ tag x y => do
-      let tags := Arr.rowsImpl tag
-      rowsOk n.toNat fun i _ => if !own.getD i true && tags.getD i false then
-        some s!"{file dir (p ++ ".tag")}: row {i} is not owned by the side and its tag is `true`, not `false`: a dense \
-          sum's tag is `false` where its side owns no row" else none
-      let owns (v : Bool) := (Array.range n.toNat).map fun i => own.getD i true && tags.getD i false == v
-      fillBad dir (p ++ ".l") (owns false) x; fillBad dir (p ++ ".r") (owns true) y
+  | _, .fix F, _, p, own, ⟨_, lo, hi, _, f⟩ => do cellsFill dir p own lo hi; checkTrees dir p own F lo hi f
+  | _, .sum a b, _, p, own, s => sumFill dir p own (fun q w x => fillBad (o := true) (A := a) dir q w x)
+      (fun q w y => fillBad (o := true) (A := b) dir q w y) (ValsB.view s)
+/-- `fillBad` of the columns of `F`'s shape rows. -/
+def _root_.Rel.Lang.PF.fillBad (dir : String) : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → String → Array Bool →
+    Lang.PF.Cols o F n → IO Unit
+  | _, _, .one, _, _, _, _ => pure ()
+  | _, _, .const _, _, p, own, x => fillBad dir p own x
+  | _, _, .X, _, _, _, _ => pure ()
+  | _, _, .sum f g _, _, p, own, s => sumFill dir p own (fun q w x => Lang.PF.fillBad (o := true) (F := f) dir q w x)
+      (fun q w y => Lang.PF.fillBad (o := true) (F := g) dir q w y) (scView _ s)
+  | _, _, .prod _ _ _, _, p, own, x => do
+    Lang.PF.fillBad dir (p ++ ".1") own x.1; Lang.PF.fillBad dir (p ++ ".2") own x.2
+end
 
+/-- The cell columns `lo`, `hi` of an `arr` or `fix F` side at ownership `o`, read from `p`'s `.lo`, `.hi` files, of one
+    count. -/
+def readCells (o : Bool) (dir p : String) : IO ((n : USize) × ColB o .i64 n × ColB o .i64 n) := do
+  let ⟨n, lo⟩ ← readCol o .i64 (file dir (p ++ ".lo"))
+  let hi ← same (F := ColB o .i64) (file dir (p ++ ".lo")) n (file dir (p ++ ".hi")) (← readCol o .i64 (file dir (p ++ ".hi")))
+  return ⟨n, lo, hi⟩
+
+/-- The one place a cell's bounds are checked (PLAN 8.5): past here every cell is a slice of its `m` payload rows, in
+    the file `fe`. -/
+def checkCells {o : Bool} {n : USize} (dir p fe : String) (m : USize) (lo hi : ColB o .i64 n) : IO Unit := do
+  if let some i := cellBadB m lo hi then
+    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.bound lo i}, {ColB.bound hi i}), not a slice of the {m} rows of \
+      {fe}: a cell [lo, hi) needs 0 ≤ lo ≤ hi ≤ {m}")
+
+/-- A sum side's columns from `p`, read as `readValsB` reads one: the band's one `Opt` column, or the tag and the two
+    summands (`rl`, `rr` read each at its path), of the one count. -/
+def readSumOf {va vb : USize → Type} (bd : Option QAtomicType) (dir p : String)
+    (rl : String → IO (String × (n : USize) × va n)) (rr : String → IO (String × (n : USize) × vb n)) :
+    IO (String × (n : USize) × SV va vb n bd) :=
+  match bd with
+  | some t => do let ⟨n, x⟩ ← readOpt t (file dir p); return (file dir p, ⟨n, .opt rfl x⟩)
+  | none => do
+    let ft := file dir (p ++ ".tag")
+    let ⟨n, tag⟩ ← readArr .u1 ft
+    let (_, x) ← rl (p ++ ".l")
+    let (_, y) ← rr (p ++ ".r")
+    return (ft, ⟨n, .gen rfl tag (← same (F := va) ft n (file dir (p ++ ".l")) x)
+      (← same (F := vb) ft n (file dir (p ++ ".r")) y)⟩)
+
+mutual
 /-- The inverse of `cols`: the side of object `A` at ownership `o` mapped from the files `cols` names under the prefix `p`
     in `dir`, with its count and the file the count was read from. The columns of one side have its count; a list's
     payload has its own (every row owned). A general sum is a tag and two summands of the sum's count, read at `o = true`
-    (a summand's other rows hold the in-band null); a band sum is one `Opt` column. The paths are `cols`'s
+    (a summand's other rows hold the in-band null); a band sum is one `Opt` column. A `fix F` side is a list's `lo`, `hi`,
+    then `d` and `F`'s shape columns under `p.e` (`Lang.PF.readCols`). The paths are `cols`'s
     (`TestTable` round-trips each form). -/
 def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × (n : USize) × ValsB o A n)
   | o, .atom t, dir, p => do let ⟨n, x⟩ ← readCol o t (file dir p); return (file dir p, ⟨n, x⟩)
@@ -175,33 +235,50 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     let (fy, y) ← readValsB o b dir (p ++ ".2")
     return (fx, ⟨n, x, ← same (F := ValsB o b) fx n fy y⟩)
   | o, .arr b, dir, p => do
-    let ⟨n, lo⟩ ← readCol o .i64 (file dir (p ++ ".lo"))
-    let hi ← same (F := ColB o .i64) (file dir (p ++ ".lo")) n (file dir (p ++ ".hi")) (← readCol o .i64 (file dir (p ++ ".hi")))
+    let ⟨n, lo, hi⟩ ← readCells o dir p
     let (_, ⟨m, e⟩) ← readValsB false b dir (p ++ ".e")
-    -- the one place a cell's bounds are checked (PLAN 8.5): past here every cell is a slice of its payload
-    if let some i := cellBadB m lo hi then
-      throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.bound lo i}, {ColB.bound hi i}), not a slice of the {m} rows of \
-        {file dir (p ++ ".e")}: a cell [lo, hi) needs 0 ≤ lo ≤ hi ≤ {m}")
+    checkCells dir p (file dir (p ++ ".e")) m lo hi
     return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, e⟩)
   -- the summands' filler is checked once, from the outermost sum (`fillBad` descends into the nested ones)
-  | o, .sum a b, dir, p => match h : Obj.band a b with
-    | some t => do let ⟨n, x⟩ ← readOpt t (file dir p); return (file dir p, ⟨n, ValsB.ofOpt h x⟩)
-    | none => do
-    let ft := file dir (p ++ ".tag")
-    let ⟨n, tag⟩ ← readArr .u1 ft
-    let (_, x) ← readValsB true a dir (p ++ ".l")
-    let (_, y) ← readValsB true b dir (p ++ ".r")
-    let s : ValsB o (.sum a b) n := ValsB.ofGen h tag (← same (F := ValsB true a) ft n (file dir (p ++ ".l")) x)
-      (← same (F := ValsB true b) ft n (file dir (p ++ ".r")) y)
-    unless o do fillBad dir p (Array.replicate n.toNat true) s
-    return (ft, ⟨n, s⟩)
-  | _, .fix _, _, _ => throw (IO.userError "readValsB: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out")
+  | o, .sum a b, dir, p => do
+    let (ft, ⟨n, v⟩) ← readSumOf (Obj.band a b) dir p (readValsB true a dir) (readValsB true b dir)
+    if let .gen .. := v then unless o do fillBad (o := o) (A := .sum a b) dir p (Array.replicate n.toNat true) v.cols
+    return (ft, ⟨n, v.cols⟩)
+  | o, .fix F, dir, p => do
+    let ⟨n, lo, hi⟩ ← readCells o dir p
+    let fd := file dir (p ++ ".d")
+    let ⟨m, d⟩ ← readArr .i64 fd
+    let e ← Lang.PF.readCols false F dir fd (p ++ ".e") m
+    checkCells dir p fd m lo hi
+    -- a summand's cells are checked over the rows it owns, from the outermost sum (`fillBad`)
+    unless o do checkTrees dir p (Array.replicate n.toNat true) F lo hi e
+    return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, d, e⟩)
   -- a side of `1`: its file holds its count and no part (`Plan.oneKind`)
   | _, .one, dir, p => do
     let f ← Db.ownMap (file dir p)
     unless f.kind == oneKind && f.parts.isEmpty do
       throw (IO.userError s!"{file dir p}: constructor kind {f.kind} with {f.parts.size} parts, a side of `1` is kind {oneKind} with none")
     return (file dir p, ⟨f.count, ()⟩)
+/-- The columns of `m` shape rows of `F` (the count `d`, in the file `fd`, gave) mapped from the files under `p`: a
+    constant's side, a sum's band or tag and summands, a product's two halves, as `readValsB` reads them. -/
+def _root_.Rel.Lang.PF.readCols (o : Bool) : {b : Bool} → (F : Lang.PF Obj b) → (dir fd p : String) → (m : USize) →
+    IO (Lang.PF.Cols o F m)
+  | _, .one, _, _, _, _ => pure ()
+  | _, .const A, dir, fd, p, m => do
+    let (fx, x) ← readValsB o A dir p
+    same (F := ValsB o A) fd m fx x
+  | _, .X, _, _, _, _ => pure ()
+  | _, .sum f g hc, dir, fd, p, m => do
+    let (ft, ⟨n, v⟩) ← readSumOf (Obj.band (f.app .one) (g.app .one)) dir p
+      (fun q => do let x ← Lang.PF.readCols true f dir fd q m; return (file dir q, ⟨m, x⟩))
+      (fun q => do let y ← Lang.PF.readCols true g dir fd q m; return (file dir q, ⟨m, y⟩))
+    let v ← same (F := fun k => SV (fun l => Lang.PF.Cols true f l) (fun r => Lang.PF.Cols true g r) k
+      (Obj.band (f.app .one) (g.app .one))) fd m ft ⟨n, v⟩
+    if let .gen .. := v then unless o do Lang.PF.fillBad (o := o) (F := .sum f g hc) (n := m) dir p (Array.replicate m.toNat true) v.cols
+    return v.cols
+  | _, .prod f g _, dir, fd, p, m => do
+    return (← Lang.PF.readCols o f dir fd (p ++ ".1") m, ← Lang.PF.readCols o g dir fd (p ++ ".2") m)
+end
 
 /-- `readValsB` of a side every row of which is owned: the sides of a table. -/
 abbrev readVals (A : Obj) (dir p : String) := readValsB false A dir p
@@ -448,14 +525,21 @@ def readSym (D : Dict) (dir p : String) : IO ((n : USize) × Arr .sym n) := do
   IO.ofExcept (checkSyms (A := .atom .sym) dir p D y)
   return ⟨n, y⟩
 
+mutual
 /-- Whether `A` has a symbol atom: a side of it then holds ids into a library's dictionary. -/
 def symIn : Obj → Bool
   | .atom t => decide (t = .sym)
   | .prod a b | .sum a b => symIn a || symIn b
   | .arr a => symIn a
   | .one => false
-  -- FIXF-7 recurses into the constants of `F` when `fix F` has a column
-  | .fix _ => false
+  | .fix F => Lang.PF.symIn F
+/-- `symIn` of the constants of `F`: the shape rows hold a symbol where a constant's side does. -/
+def _root_.Rel.Lang.PF.symIn : {b : Bool} → Lang.PF Obj b → Bool
+  | _, .one => false
+  | _, .const A => symIn A
+  | _, .X => false
+  | _, .sum f g _ | _, .prod f g _ => Lang.PF.symIn f || Lang.PF.symIn g
+end
 
 /-- The library of the table directory `dir` (§0.2, q's database root): the directory holding it, where the one
     dictionary of every table in it lies (`writeDict`, the files `sym` and `sym.rank`). Where a table lies is the one
@@ -539,8 +623,34 @@ def encCol : (o : Bool) → (t : QAtomicType) → (path : String) → List (USiz
   | false, t, path, es => encArr path t es
   | true, t, path, es => encOpt path t es
 
+/-- The cell columns `lo`, `hi` of an `arr` or `fix F` side from the first two parts of `es`, of one count. -/
+def encCells (o : Bool) (path : String) (es : List (USize × Enc)) :
+    Except String ((n : USize) × ColB o .i64 n × ColB o .i64 n × List (USize × Enc)) := do
+  let ⟨n, lo, es⟩ ← encCol o .i64 path es
+  let ⟨m, hi, es⟩ ← encCol o .i64 path es
+  if h : m = n then pure ⟨n, lo, h ▸ hi, es⟩ else .error s!"{path}: list bounds of {n} and {m} rows"
+
+/-- A sum side's columns from the parts `es`, read as `encValsB` reads one: the band's one nullable column, or the tag and
+    the two summands (`el`, `er` take their parts), of the one count. -/
+def encSumOf {va vb : USize → Type} (path : String) (bd : Option QAtomicType)
+    (el : List (USize × Enc) → Except String ((n : USize) × va n × List (USize × Enc)))
+    (er : List (USize × Enc) → Except String ((n : USize) × vb n × List (USize × Enc))) (es : List (USize × Enc)) :
+    Except String ((n : USize) × SV va vb n bd × List (USize × Enc)) :=
+  match bd with
+  | some t => do let ⟨k, x, es⟩ ← encOpt path t es; pure ⟨k, .opt rfl x, es⟩
+  | none => do
+    let ⟨n, tag, es⟩ ← encArr path .u1 es
+    let ⟨l, x, es⟩ ← el es
+    let ⟨r, y, es⟩ ← er es
+    if h : l = n then
+      if h' : r = n then pure ⟨n, .gen rfl tag (h ▸ x) (h' ▸ y), es⟩
+      else .error s!"{path}: sum tags of {n} and a right summand of {r} rows"
+    else .error s!"{path}: sum tags of {n} and a left summand of {l} rows"
+
+mutual
 /-- A side of object `A` at ownership `o` from its atom columns' encodings `es`, each with its count, in `cols`' order (a
-    sum's tag and two summands of the sum's count, a band sum's one nullable column, a list's bounds and payload), the
+    sum's tag and two summands of the sum's count, a band sum's one nullable column, a list's bounds and payload, a
+    `fix F` side's bounds, `d` and the columns of `F`'s shape rows), the
     converse of `csvEncs`: each entered as `readValsB` enters a mapped one; the side's count, and the parts left over. -/
 def encValsB (path : String) : (o : Bool) → (A : Obj) → List (USize × Enc) →
     Except String ((n : USize) × ValsB o A n × List (USize × Enc))
@@ -550,24 +660,38 @@ def encValsB (path : String) : (o : Bool) → (A : Obj) → List (USize × Enc) 
     let ⟨m, y, es⟩ ← encValsB path o b es
     if h : m = n then pure ⟨n, (x, h ▸ y), es⟩ else .error s!"{path}: columns of {n} and {m} rows on one side"
   | o, .arr b, es => do
-    let ⟨n, lo, es⟩ ← encCol o .i64 path es
-    let ⟨m, hi, es⟩ ← encCol o .i64 path es
+    let ⟨n, lo, hi, es⟩ ← encCells o path es
     let ⟨k, f, es⟩ ← encValsB path false b es
-    if h : m = n then pure ⟨n, ⟨k, lo, h ▸ hi, f⟩, es⟩ else .error s!"{path}: list bounds of {n} and {m} rows"
-  | _, .sum a b, es => match hb : Obj.band a b, es with
-    | some t, es => do let ⟨k, x, es⟩ ← encOpt path t es; pure ⟨k, ValsB.ofOpt hb x, es⟩
-    | none, es => do
-    let ⟨n, tag, es⟩ ← encArr path .u1 es
-    let ⟨l, x, es⟩ ← encValsB path true a es
-    let ⟨r, y, es⟩ ← encValsB path true b es
-    if h : l = n then
-      if h' : r = n then pure ⟨n, ValsB.ofGen hb tag (h ▸ x) (h' ▸ y), es⟩
-      else .error s!"{path}: sum tags of {n} and a right summand of {r} rows"
-    else .error s!"{path}: sum tags of {n} and a left summand of {l} rows"
+    pure ⟨n, ⟨k, lo, hi, f⟩, es⟩
+  | _, .sum a b, es => do
+    let ⟨n, v, es⟩ ← encSumOf path (Obj.band a b) (encValsB path true a) (encValsB path true b) es
+    pure ⟨n, v.cols, es⟩
+  | o, .fix F, es => do
+    let ⟨n, lo, hi, es⟩ ← encCells o path es
+    let ⟨m, d, es⟩ ← encArr path .i64 es
+    let ⟨e, es⟩ ← Lang.PF.encCols path false F m es
+    pure ⟨n, ⟨m, lo, hi, d, e⟩, es⟩
   -- a side of `1`: its part (a CSV column of its one element's code, or a sum's empty right side) gives the count
-  | _, .fix _, _ => .error s!"{path}: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
   | _, .one, (n, _) :: es => pure ⟨n, (), es⟩
   | _, .one, [] => .error s!"{path}: no column part left for a side of `1`"
+/-- The columns of `m` shape rows of `F` from the parts `es`, as `encValsB` enters a side's. -/
+def _root_.Rel.Lang.PF.encCols (path : String) (o : Bool) : {b : Bool} → (F : Lang.PF Obj b) → (m : USize) →
+    List (USize × Enc) → Except String (Lang.PF.Cols o F m × List (USize × Enc))
+  | _, .one, _, es => pure ((), es)
+  | _, .const A, m, es => do
+    let ⟨n, x, es⟩ ← encValsB path o A es
+    if h : n = m then pure (h ▸ x, es) else .error s!"{path}: a shape column of {n} rows, the tree has {m} nodes"
+  | _, .X, _, es => pure ((), es)
+  | _, .sum f g _, m, es => do
+    let ⟨n, v, es⟩ ← encSumOf path (Obj.band (f.app .one) (g.app .one))
+      (fun es => do let ⟨x, es⟩ ← Lang.PF.encCols path true f m es; pure ⟨m, x, es⟩)
+      (fun es => do let ⟨y, es⟩ ← Lang.PF.encCols path true g m es; pure ⟨m, y, es⟩) es
+    if h : n = m then pure ((h ▸ v).cols, es) else .error s!"{path}: a shape sum of {n} rows, the tree has {m} nodes"
+  | _, .prod f g _, m, es => do
+    let ⟨x, es⟩ ← Lang.PF.encCols path o f m es
+    let ⟨y, es⟩ ← Lang.PF.encCols path o g m es
+    pure ((x, y), es)
+end
 
 /-- `encValsB` of a side every row of which is owned: the sides of a table. -/
 abbrev encVals (path : String) (A : Obj) (es : List (USize × Enc)) := encValsB path false A es

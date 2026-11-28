@@ -581,7 +581,19 @@ def Lang.PF.base : {c : Bool} → (F : Lang.PF Obj c) → c = true → {s : F.Sh
     have ha : a = true := by cases a <;> simp_all
     have hb : b = true := by cases b <;> simp_all
     ⟨((f.base ha).1, (g.base hb).1), by simp [(f.base ha).2, (g.base hb).2]⟩
+
+/-- A shape row of any `F`, where a row is read from a column that holds none (`PF.Cols` rows past a side). -/
+def Lang.PF.shDflt : {b : Bool} → (F : Lang.PF Obj b) → F.Sh.1
+  | _, .one => ()
+  | _, .const A => A.dflt
+  | _, .X => ()
+  | _, .sum f _ _ => .inl f.shDflt
+  | _, .prod f g _ => (f.shDflt, g.shDflt)
 end
+
+/-- The tree whose preorder rows are `l`, `Obj.dflt` where they are no tree: the one reading of a `fix F` cell. -/
+def Obj.treeOf (F : Lang.PF Obj true) (l : List F.Sh.1) : (Obj.fix F).El :=
+  if h : TreeOK F.Sh.2 l then ⟨l, h⟩ else Obj.dflt _
 
 /-- The objects `PF` is read over: the unit and the two constructors `F(A)` is built with. -/
 class Lang.PF.Ob (O : Type) where
@@ -627,12 +639,29 @@ def Obj.optOf {a b : Obj} {t : QAtomicType} (h : Obj.band a b = some t) (v : (Ob
   | some t => Opt t n
   | none => Arr .u1 n × va n × vb n
 
+/-- A sum side's columns, split by the band atom `o` (`Obj.band`): the band's one `Opt` column, or a tag and the two
+    summand columns (`va`, `vb` at the row count). -/
+inductive SV (va vb : USize → Type) (n : USize) (o : Option QAtomicType) where
+  | opt {t : QAtomicType} (h : o = some t) (x : Opt t n)
+  | gen (h : o = none) (tag : Arr .u1 n) (x : va n) (y : vb n)
+
+/-- `SumCols` taken apart by its band atom: the one entry to a sum side's columns, for `Obj` and `PF` alike. -/
+def scView {va vb : USize → Type} {n : USize} : (o : Option QAtomicType) → SumCols va vb n o → SV va vb n o
+  | some _, x => .opt rfl x
+  | none, ⟨tag, x, y⟩ => .gen rfl tag x y
+
+/-- `scView` put back: the columns of a sum side from the view a writer builds. -/
+def SV.cols {va vb : USize → Type} {n : USize} {bd : Option QAtomicType} : SV va vb n bd → SumCols va vb n bd
+  | .opt h x => h ▸ (x : SumCols va vb n (some _))
+  | .gen h tag x y => h ▸ (⟨tag, x, y⟩ : SumCols va vb n none)
+
 /-- An atom column at ownership `o`: `Arr` where every row is owned (`false`), `Opt` where a row the column does not own
     is the in-band null (`true`, a summand of a dense sum). -/
 @[reducible] def ColB : Bool → QAtomicType → USize → Type
   | false, t, n => Arr t n
   | true, t, n => Opt t n
 
+mutual
 /-- `n` values of `A`, one column per atom, side by side (struct of arrays): nothing boxed. `o` says whether a row may be
     a row the column does not own: `false` at the top, `true` inside a sum summand, whose leaves are `Opt` and hold the
     in-band null in the rows of the other summand. An `arr b` column is one flat payload of `m` values of `b` (always
@@ -646,17 +675,26 @@ def Obj.optOf {a b : Obj} {t : QAtomicType} (h : Obj.band a b = some t) (v : (Ob
   | .arr b, n => (m : USize) × ColB o .i64 n × ColB o .i64 n × ValsB false b m
   | .sum a b, n => SumCols (fun l => ValsB true a l) (fun r => ValsB true b r) n (Obj.band a b)
   | .one, _ => Unit
-  -- Placeholder until FIXF-7 gives `fix F` the `arr` layout of architecture §8.7: no column, so a table of one reads
-  -- `Obj.dflt`; the run path refuses such a table (`Expand`).
-  | .fix _, _ => Unit
+  -- the fields of `arr` (architecture §8.7): the cell `i` is the slice `[lo i, hi i)` of the `m` preorder shape rows,
+  -- the payload being their `d` column (the child counts) and the columns of `F`'s shapes
+  | .fix F, n => (m : USize) × ColB o .i64 n × ColB o .i64 n × Arr .i64 m × Lang.PF.Cols false F m
+
+/-- The columns of `m` shape rows of `F` (`Lang.PF.Sh`): `X` and `1` hold nothing, a constant its object's side, a sum
+    its band or its tag and two summands, a product both. `b` is the index of `F`, so a sum reads `F.app .one`'s band. -/
+@[reducible] def Lang.PF.Cols (o : Bool) : {b : Bool} → Lang.PF Obj b → USize → Type
+  | _, .one, _ => Unit
+  | _, .const A, n => ValsB o A n
+  | _, .X, _ => Unit
+  | _, .sum f g _, n => SumCols (fun l => Lang.PF.Cols true f l) (fun r => Lang.PF.Cols true g r) n
+      (Obj.band (f.app .one) (g.app .one))
+  | _, .prod f g _, n => Lang.PF.Cols o f n × Lang.PF.Cols o g n
+end
 
 /-- Every row owned: the sides of a table. -/
 @[reducible] def Vals : Obj → USize → Type := ValsB false
 
-/-- A sum side's columns, split by `Obj.band`: the band's one `Opt` column, or a tag and the two summand columns. -/
-inductive SumV (a b : Obj) (n : USize) where
-  | opt {t : QAtomicType} (h : Obj.band a b = some t) (x : Opt t n)
-  | gen (h : Obj.band a b = none) (tag : Arr .u1 n) (x : ValsB true a n) (y : ValsB true b n)
+/-- A sum side's columns, split by `Obj.band`: `SV` at the band of `a + b`. -/
+abbrev SumV (a b : Obj) (n : USize) : Type := SV (fun l => ValsB true a l) (fun r => ValsB true b r) n (Obj.band a b)
 
 /-- `ValsB o (.sum a b)` taken apart by `Obj.band`: the one entry to a sum side's columns. -/
 def ValsB.view {o : Bool} {a b : Obj} {n : USize} (x : ValsB o (.sum a b) n) : SumV a b n :=
@@ -701,18 +739,60 @@ abbrev Vals.get {t : QAtomicType} {n : USize} (x : Vals (.atom t) n) (i : Fin n.
 def clampFin (k : Int64) (m : Nat) (h : 0 < m) : Fin m :=
   ⟨min (max k.toInt 0).toNat (m - 1), Nat.lt_of_le_of_lt (Nat.min_le_right _ _) (by omega)⟩
 
+/-- The slice `[lo i, hi i)` of a payload of `m` rows read by `r`, clamped into `[0, m)`: the one reading of an `arr`
+    cell, and of a `fix F` cell. -/
+def sliceRows {α : Type} {o : Bool} {n m : USize} (lo hi : ColB o .i64 n) (i : Fin n.toNat) (r : Fin m.toNat → α) :
+    List α :=
+  (List.finRange m.toNat).filterMap fun j =>
+    if (ColB.get lo i).toInt ≤ (j.1 : Int) ∧ (j.1 : Int) < (ColB.get hi i).toInt then some (r j) else none
+
+/-- Row `i` of a sum side read from the view of its columns: the band's `optEl`, or the summand the tag names. `ra`,
+    `rb` read a summand's row, so `ValsB.row` and `Lang.PF.row` share this one reading of `SumCols`. -/
+def sumRowOf {va vb : USize → Type} {α β : Type} {n : USize} {bd : Option QAtomicType}
+    (optEl : {t : QAtomicType} → bd = some t → Option (El t) → Sum α β)
+    (ra : va n → Fin n.toNat → α) (rb : vb n → Fin n.toNat → β) (i : Fin n.toNat) : SV va vb n bd → Sum α β
+  | .opt h x => optEl h (x.get i)
+  | .gen _ tag x y => if tag.get i then .inr (rb y i) else .inl (ra x i)
+
+/-- The band row of a `PF` sum read as `Sum f.Sh.1 g.Sh.1`, as `Obj.optEl` reads `a + b`: the null `inl`, a value `inr`. -/
+def Lang.PF.optEl {a b : Bool} (f : Lang.PF Obj a) (g : Lang.PF Obj b) {t : QAtomicType}
+    (h : Obj.band (f.app .one) (g.app .one) = some t) (v : Option (El t)) : Sum f.Sh.1 g.Sh.1 := by
+  obtain ⟨hf, hg⟩ := Obj.band_some h
+  cases g with
+  | const A =>
+    simp only [Lang.PF.app] at hg; subst hg
+    cases f with
+    | one => exact v.elim (.inl ()) .inr
+    | X => exact v.elim (.inl ()) .inr
+    | const B => simp only [Lang.PF.app] at hf; subst hf; exact v.elim (.inl ()) .inr
+    | sum _ _ _ => exact nomatch hf
+    | prod _ _ _ => exact nomatch hf
+  | one => exact nomatch hg
+  | X => exact nomatch hg
+  | sum _ _ _ => exact nomatch hg
+  | prod _ _ _ => exact nomatch hg
+
+mutual
 /-- The value at row `i`, read across the columns. An array row is its slice clamped to `[0, m)`, so every
-    `lo`, `hi` reads as an array. A sum row is the value of the side its tag names, at the row itself. -/
+    `lo`, `hi` reads as an array. A sum row is the value of the side its tag names, at the row itself. A `fix F` row is
+    its slice read as preorder rows, `Obj.dflt` where they are no tree (`Obj.treeOf`). -/
 def ValsB.row : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Fin n.toNat → A.El
   | _, .atom _, _, x, i => ColB.get x i
   | _, .prod _ _, _, x, i => (ValsB.row x.1 i, ValsB.row x.2 i)
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, i => (List.finRange m.toNat).filterMap fun (j : Fin m.toNat) =>
-      if (ColB.get lo i).toInt ≤ (j.1 : Int) ∧ (j.1 : Int) < (ColB.get hi i).toInt then some (ValsB.row f j) else none
-  | _, .sum a b, _, s, i => match ValsB.view s with
-    | .opt h x => Obj.optEl h (x.get i)
-    | .gen _ tag x y => if tag.get i then .inr (ValsB.row y i) else .inl (ValsB.row x i)
+  | _, .arr _, _, ⟨_, lo, hi, f⟩, i => sliceRows lo hi i (ValsB.row f)
+  | _, .sum a b, _, s, i => sumRowOf Obj.optEl (fun x j => ValsB.row (o := true) (A := a) x j)
+      (fun y j => ValsB.row (o := true) (A := b) y j) i (ValsB.view s)
   | _, .one, _, _, _ => ()
-  | _, .fix _, _, _, _ => Obj.dflt _
+  | _, .fix F, _, ⟨_, lo, hi, _, f⟩, i => Obj.treeOf F (sliceRows lo hi i (Lang.PF.row f))
+/-- The shape row `i` of the columns `x` of `F`, as `ValsB.row` reads a `fix F` payload. -/
+def Lang.PF.row : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Fin n.toNat → F.Sh.1
+  | _, _, .one, _, _, _ => ()
+  | _, _, .const _, _, x, i => ValsB.row x i
+  | _, _, .X, _, _, _ => ()
+  | _, _, .sum f g _, _, s, i => sumRowOf (Lang.PF.optEl f g) (fun x j => Lang.PF.row (o := true) (F := f) x j)
+      (fun y j => Lang.PF.row (o := true) (F := g) y j) i (scView _ s)
+  | _, _, .prod _ _ _, _, x, i => (Lang.PF.row x.1 i, Lang.PF.row x.2 i)
+end
 
 -- Kept with no caller: an atom side's row is the `Arr`'s element, the `List` reading of a side.
 @[simp] theorem Vals.row_atom {t : QAtomicType} {n : USize} (x : Arr t n) (i : Fin n.toNat) :
@@ -730,22 +810,39 @@ def ColB.rowsImpl : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o 
   | false, _, _, x => Arr.rowsImpl x
   | true, _, n, x => let s := x.enc.starts; Array.ofFn (n := n.toNat) fun i => (Opt.getWith s x i).getD default
 
+/-- The slices `[lo i, hi i)` of the payload rows `fs`, one per cell, clamped as `Array.extract` does: the one fast
+    reading of an `arr` cell and of a `fix F` cell (`sliceRows` its specification). -/
+def sliceRowsImpl {α : Type} {o : Bool} {n : USize} (fs : Array α) (lo hi : ColB o .i64 n) : Array (List α) :=
+  let los := ColB.rowsImpl lo; let his := ColB.rowsImpl hi
+  Array.ofFn (n := n.toNat) fun i => (fs.extract (los[i]?.getD 0).toInt.toNat (his[i]?.getD 0).toInt.toNat).toList
+
+/-- A sum side's rows read once from the view of its columns, as `sumRowOf` reads one: `da`, `db` stand for a row the
+    summand has no value at. -/
+def sumRowsOf {va vb : USize → Type} {α β : Type} {n : USize} {bd : Option QAtomicType}
+    (optEl : {t : QAtomicType} → bd = some t → Option (El t) → Sum α β)
+    (rx : va n → Array α) (ry : vb n → Array β) (da : α) (db : β) : SV va vb n bd → Array (Sum α β)
+  | .opt h x => let s := x.enc.starts; Array.ofFn (n := n.toNat) fun i => optEl h (x.getWith s i)
+  | .gen _ tag x y =>
+    let xs := rx x; let ys := ry y; let tags := Arr.rowsImpl tag
+    Array.ofFn (n := n.toNat) fun i => if tags[i]?.getD false then .inr (ys[i]?.getD db) else .inl (xs[i]?.getD da)
+
+mutual
 def ValsB.rowsImpl : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Array A.El
   | _, .atom _, _, x => ColB.rowsImpl x
   | _, .prod _ _, _, x => (ValsB.rowsImpl x.1).zip (ValsB.rowsImpl x.2)
-  | _, .arr _, n, ⟨_, lo, hi, f⟩ =>
-    let fs := ValsB.rowsImpl f
-    let los := ColB.rowsImpl lo; let his := ColB.rowsImpl hi
-    Array.ofFn (n := n.toNat) fun i =>
-      (fs.extract (los[i]?.getD 0).toInt.toNat (his[i]?.getD 0).toInt.toNat).toList
-  | _, .sum a b, n, s => match ValsB.view s with
-    | .opt h x => let s := x.enc.starts; Array.ofFn (n := n.toNat) fun i => Obj.optEl h (x.getWith s i)
-    | .gen _ tag x y =>
-    let xs := ValsB.rowsImpl x; let ys := ValsB.rowsImpl y; let tags := Arr.rowsImpl tag
-    Array.ofFn (n := n.toNat) fun i =>
-      if tags[i]?.getD false then .inr (ys[i]?.getD b.dflt) else .inl (xs[i]?.getD a.dflt)
+  | _, .arr _, _, ⟨_, lo, hi, f⟩ => sliceRowsImpl (ValsB.rowsImpl f) lo hi
+  | _, .sum a b, _, s => sumRowsOf Obj.optEl (fun x => ValsB.rowsImpl (o := true) (A := a) x)
+      (fun y => ValsB.rowsImpl (o := true) (A := b) y) a.dflt b.dflt (ValsB.view s)
   | _, .one, n, _ => Array.replicate n.toNat ()
-  | _, .fix _, n, _ => Array.replicate n.toNat (Obj.dflt _)
+  | _, .fix F, _, ⟨_, lo, hi, _, f⟩ => (sliceRowsImpl (Lang.PF.rowsImpl f) lo hi).map (Obj.treeOf F)
+def Lang.PF.rowsImpl : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Array F.Sh.1
+  | _, _, .one, n, _ => Array.replicate n.toNat ()
+  | _, _, .const _, _, x => ValsB.rowsImpl x
+  | _, _, .X, n, _ => Array.replicate n.toNat ()
+  | _, _, .sum f g _, _, s => sumRowsOf (Lang.PF.optEl f g) (fun x => Lang.PF.rowsImpl (o := true) (F := f) x)
+      (fun y => Lang.PF.rowsImpl (o := true) (F := g) y) f.shDflt g.shDflt (scView _ s)
+  | _, _, .prod _ _ _, _, x => (Lang.PF.rowsImpl x.1).zip (Lang.PF.rowsImpl x.2)
+end
 
 private theorem slice_aux {α : Type} (n : Nat) (g : Fin n → α) (a b : Nat) :
     (List.finRange n).filterMap (fun j => if a ≤ j.1 ∧ j.1 < b then some (g j) else none) =
@@ -775,6 +872,34 @@ theorem ColB.rowsImpl_eq {o : Bool} {t : QAtomicType} {n : USize} (x : ColB o t 
   · exact Arr.rowsImpl_eq x
   · exact congrArg Array.ofFn (funext fun i => by simp only [Opt.getWith_starts]; rfl)
 
+/-- `sliceRowsImpl` of a payload `Array.ofFn r` is `sliceRows`'s clamp at every cell (the `arr` and the `fix F` case). -/
+theorem sliceRowsImpl_eq {α : Type} {o : Bool} {n m : USize} (r : Fin m.toNat → α) (lo hi : ColB o .i64 n) :
+    sliceRowsImpl (Array.ofFn r) lo hi = Array.ofFn fun i => sliceRows lo hi i r := by
+  unfold sliceRowsImpl
+  rw [ColB.rowsImpl_eq lo, ColB.rowsImpl_eq hi]
+  refine congrArg Array.ofFn (funext fun i => ?_)
+  simp only [sliceRows, Array.toList_extract, Array.toList_ofFn, List.extract, ← List.drop_take]
+  have e1 : (Array.ofFn (ColB.get lo))[i]?.getD 0 = ColB.get lo i := by simp
+  have e2 : (Array.ofFn (ColB.get hi))[i]?.getD 0 = ColB.get hi i := by simp
+  rw [e1, e2, ← slice_aux]
+  congr 1; funext j
+  simp only [Int.toNat_le, Int.lt_toNat]
+
+/-- `sumRowsOf` is `Array.ofFn` of `sumRowOf` when each summand's rows are (`rx`, `ry` read as `ra`, `rb`, and `da`,
+    `db` are the rows past a summand: `ra`, `rb` read none of them, the tag only naming rows in range). -/
+theorem sumRowsOf_eq {va vb : USize → Type} {α β : Type} {n : USize} {bd : Option QAtomicType}
+    (optEl : {t : QAtomicType} → bd = some t → Option (El t) → Sum α β)
+    (rx : va n → Array α) (ry : vb n → Array β) (ra : va n → Fin n.toNat → α) (rb : vb n → Fin n.toNat → β)
+    (da : α) (db : β) (hx : ∀ x, rx x = Array.ofFn (ra x)) (hy : ∀ y, ry y = Array.ofFn (rb y)) (v : SV va vb n bd) :
+    sumRowsOf optEl rx ry da db v = Array.ofFn fun i => sumRowOf optEl ra rb i v := by
+  cases v with
+  | opt h x => exact congrArg Array.ofFn (funext fun i => by simp only [Opt.getWith_starts]; rfl)
+  | gen h tag x y =>
+    simp only [sumRowsOf, sumRowOf, hx, hy, Arr.rowsImpl_eq tag]
+    refine congrArg Array.ofFn (funext fun i => ?_)
+    simp [i.2]
+
+mutual
 /-- `ValsB.rowsImpl` is `Array.ofFn ValsB.row`, with no well-formedness: each of `ValsB.row`'s clamps (a slice's `lo`
     below `0`, its `hi` above `m`, `hi ≤ lo`) is what `Array.extract` does at the same bounds. -/
 theorem ValsB.rowsImpl_eq : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB o A n) →
@@ -784,26 +909,26 @@ theorem ValsB.rowsImpl_eq : {o : Bool} → {A : Obj} → {n : USize} → (x : Va
     rw [ValsB.rowsImpl, ValsB.rowsImpl_eq x.1, ValsB.rowsImpl_eq x.2]
     ext i <;> simp [ValsB.row]
   | _, .arr _, _, ⟨m, lo, hi, f⟩ => by
-    rw [ValsB.rowsImpl, ValsB.rowsImpl_eq f, ColB.rowsImpl_eq lo, ColB.rowsImpl_eq hi]
-    refine congrArg Array.ofFn (funext fun i => ?_)
-    simp only [ValsB.row, Array.toList_extract, Array.toList_ofFn, List.extract, ← List.drop_take]
-    have e1 : (Array.ofFn (ColB.get lo))[i]?.getD 0 = ColB.get lo i := by simp
-    have e2 : (Array.ofFn (ColB.get hi))[i]?.getD 0 = ColB.get hi i := by simp
-    rw [e1, e2, ← slice_aux]
-    congr 1; funext j
-    simp only [Int.toNat_le, Int.lt_toNat]
+    rw [ValsB.rowsImpl, ValsB.rowsImpl_eq f, sliceRowsImpl_eq]; rfl
   | _, .sum a b, n, s => by
     unfold ValsB.rowsImpl
-    simp only [ValsB.row]
-    generalize ValsB.view s = v
-    cases v with
-    | opt h x => exact congrArg Array.ofFn (funext fun i => by simp only [Opt.getWith_starts])
-    | gen h tag x y =>
-      simp only [ValsB.rowsImpl_eq x, ValsB.rowsImpl_eq y, Arr.rowsImpl_eq tag]
-      refine congrArg Array.ofFn (funext fun i => ?_)
-      simp [i.2]
+    exact sumRowsOf_eq _ _ _ _ _ _ _ (fun x => ValsB.rowsImpl_eq x) (fun y => ValsB.rowsImpl_eq y) _
   | _, .one, _, _ => by ext i <;> simp [ValsB.rowsImpl, ValsB.row]
-  | _, .fix _, _, _ => by ext i <;> simp [ValsB.rowsImpl, ValsB.row]
+  | _, .fix F, _, ⟨m, lo, hi, d, f⟩ => by
+    rw [ValsB.rowsImpl, Lang.PF.rowsImpl_eq f, sliceRowsImpl_eq]; ext i <;> simp [ValsB.row]
+/-- `Lang.PF.rowsImpl` is `Array.ofFn Lang.PF.row`: `ValsB.rowsImpl_eq` for a `fix F` payload. -/
+theorem Lang.PF.rowsImpl_eq : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (x : Lang.PF.Cols o F n) →
+    Lang.PF.rowsImpl x = Array.ofFn (Lang.PF.row x)
+  | _, _, .one, _, _ => by ext i <;> simp [Lang.PF.rowsImpl, Lang.PF.row]
+  | _, _, .const _, _, x => ValsB.rowsImpl_eq x
+  | _, _, .X, _, _ => by ext i <;> simp [Lang.PF.rowsImpl, Lang.PF.row]
+  | _, _, .sum f g _, _, s => by
+    unfold Lang.PF.rowsImpl
+    exact sumRowsOf_eq _ _ _ _ _ _ _ (fun x => Lang.PF.rowsImpl_eq x) (fun y => Lang.PF.rowsImpl_eq y) _
+  | _, _, .prod _ _ _, _, x => by
+    rw [Lang.PF.rowsImpl, Lang.PF.rowsImpl_eq x.1, Lang.PF.rowsImpl_eq x.2]
+    ext i <;> simp [Lang.PF.row]
+end
 
 /-- A relation from `k` to `v`: `n` positions, a key and a value at each — q's dict, two arrays at atoms,
     one column per atom of a product side, so `B×C` stored as two columns IS one side of pairs. -/
