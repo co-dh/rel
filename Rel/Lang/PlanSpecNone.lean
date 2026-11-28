@@ -279,7 +279,7 @@ theorem ColsOf.length_eq : ∀ {A : Obj} {cs : Cols}, ColsOf A cs → cs.length 
   | .prod _ _, _, ⟨_, _, h, h1, h2⟩ => by subst h; simp [objWidth, ColsOf.length_eq h1, ColsOf.length_eq h2]
   | .arr _, _, ⟨_, _, _, _, _, h, _⟩ => by subst h; simp [objWidth]
   | .one, _, h => by subst h; simp [objWidth]
-  | .fix _, _, h => by subst h; simp [objWidth]
+  | .fix _, _, h => by simp only [ColsOf] at h
   | .sum a b, _, h => by
     unfold ColsOf at h
     split at h
@@ -305,7 +305,7 @@ theorem repath_eq : ∀ (A : Obj) {pre : String} {cs : Cols}, ColsOf A cs →
     obtain ⟨f', e, g, r⟩ := repath_eq b (pre := pre ++ ".e") hf
     exact ⟨[.arr pre m lo hi f'], by simp [repath, e], ⟨pre, m, lo, hi, f', rfl, g⟩, by simp [Cols.regs, Col.regs, r]⟩
   | .one, pre, _, h => by subst h; exact ⟨[], by simp [repath], rfl, rfl⟩
-  | .fix _, pre, _, h => by subst h; exact ⟨[], by simp [repath], rfl, rfl⟩
+  | .fix _, pre, _, h => by simp only [ColsOf] at h
   | .sum a b, pre, cs, h => by
     unfold ColsOf at h
     split at h

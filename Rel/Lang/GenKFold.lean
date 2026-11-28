@@ -1031,7 +1031,7 @@ theorem Tab.map_holds {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n
     -- every element of a cell is a payload row, so `R` maps it to `g` of it and nothing else
     have hfun : ∀ i x, x ∈ ValsB.row (A := .arr A) ⟨m, lo, hi, f⟩ i → ∀ y, R.Holds x y ↔ y = g x := fun i x hx y => by
       have e := hrow' i; rw [List.map_id] at e; rw [← e] at hx
-      simp only [ValsB.row, List.mem_filterMap] at hx
+      simp only [ValsB.row, sliceRows, List.mem_filterMap] at hx
       obtain ⟨j, -, hj⟩ := hx
       split at hj
       · cases hj; rw [hg]; exact himg j y
