@@ -9,7 +9,7 @@ import Rel.Lang.GenSoundTest
     cost a table of 10^5 rows hundreds of ms, so it only lists the rows of a difference.
 
     Each closed definition of every registered program, re-read as a `Tm`
-      (`GenSoundTest.reread`) where `Tm.gen` has code at every node (`Tm.hasCode`), run as
+      (`Expand.reread`) where `Tm.gen` has code at every node (`Tm.hasCode`), run as
       `(Tm.code η t).runE {}`, `η` the table of the program's closed parts (`Code.program`, `Code.shares`), and required to have
       the result of the constant `rel_program` generated
       (`n.expanded`). So on these definitions the generated code equals `Tm.gen`'s, and where the term has no
@@ -86,7 +86,7 @@ run_cmd do
     let gT := listT (pairT (mkConst ``String) (mkConst ``Gen.Gv))
     let (η1, gs) ← liftTermElabM (unsafe Meta.evalExpr (Code × List (String × Gen.Gv)) (pairT (mkConst ``Code) gT)
       (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``Code) gT (mkConst (n ++ `shares)) (mkConst (n ++ `expanded))))
-    let (ds, _, _, _, fs, _) ← match ← GenSoundTest.reread n with
+    let (ds, _, _, _, _, fs, _) ← match ← liftTermElabM (Expand.reread n) with
       | .ok r => pure r
       | .error e => throwError "TestCompile: re-reading {n}: {e}"
     for (x, _) in ds do
@@ -94,7 +94,7 @@ run_cmd do
     once := once ++ fs.map (toString ·.const)
     -- the names the other side of each literal-row `check` mentions (`𝟘` the literal with no rows, which `{…}`
     -- cannot write): only those see a wrong `Tm` or a wrong generated constant
-    let lit := (← Embed.programOf n).flatMap fun
+    let lit := (← Expand.programOf n).flatMap fun
       | .check _ (.lit ..) g _ _ _ | .check _ g (.lit ..) _ _ _ | .check _ (.op _ .zero _ []) g _ _ _
       | .check _ g (.op _ .zero _ []) _ _ _ => g.names
       | _ => []
