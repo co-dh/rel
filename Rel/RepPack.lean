@@ -648,7 +648,8 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
   | _, .atom _, _, _, _, h, _, hx, _ => by
     simp only [ValsB.pack, pure, Except.pure, Except.ok.injEq] at h; cases h; exact hx
   | _, .one, _, _, _, _, _, _, _ => trivial
-  | _, .fix _, _, _, _, _, _, _, _ => trivial
+  | _, .fix _, _, _, _, h, _, hx, _ => by
+    simp only [ValsB.pack, pure, Except.pure, Except.ok.injEq] at h; cases h; exact hx
   | _, .prod _ _, _, x, _, h, _, hx, hall => by
     simp only [ValsB.pack, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h

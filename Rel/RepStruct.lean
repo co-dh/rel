@@ -103,7 +103,17 @@ theorem Vals.lift_wf : {A : Obj} → {n : USize} → (x : Vals A n) → Vals.WF 
     exact this
   | .sum _ _, _, _, hx => hx
   | .one, _, _, _ => trivial
-  | .fix _, _, _, _ => trivial
+  | .fix _, _, ⟨m, lo, hi, d, f⟩, hx => by
+    obtain ⟨-, -, hb, hf, ht⟩ := hx
+    refine ⟨fun i => ⟨fun _ => by show Opt.get (Opt.ofArr lo) i ≠ Option.none; rw [Opt.get_ofArr]; simp,
+      fun h => (h trivial).elim⟩, fun i => ⟨fun _ => by show Opt.get (Opt.ofArr hi) i ≠ Option.none; rw [Opt.get_ofArr]; simp,
+      fun h => (h trivial).elim⟩, fun i hp => ?_, hf, fun i hp => ?_⟩
+    · have := hb i hp
+      simp only [ColB.get, Opt.get_ofArr, Option.getD_some] at this ⊢
+      exact this
+    · have := ht i hp
+      simp only [sliceRows, ColB.get, Opt.get_ofArr, Option.getD_some] at this ⊢
+      exact this
 
 /-- **`Arr.of` of an `Opt`'s words is that `Opt`**: it refuses a null and keeps the words. -/
 theorem Arr.of_ofArr {t : QAtomicType} {n : USize} {w : String} {y : Arr t n} (x : Opt t n)
@@ -142,7 +152,16 @@ theorem Vals.wf_of_lift {A : Obj} {n : USize} (u : Vals A n) (h : ValsB.WFOn (Va
   match A with
   | .atom t => trivial
   | .one => trivial
-  | .fix _ => trivial
+  | .fix _ =>
+    obtain ⟨m, lo, hi, d, f⟩ := u
+    obtain ⟨-, -, hb, hf, ht⟩ := h
+    refine ⟨trivial, trivial, fun i hp => ?_, hf, fun i hp => ?_⟩
+    · have := hb i hp
+      simp only [ColB.get, Opt.get_ofArr, Option.getD_some] at this ⊢
+      exact this
+    · have := ht i hp
+      simp only [sliceRows, ColB.get, Opt.get_ofArr, Option.getD_some] at this ⊢
+      exact this
   | .prod a b => exact ⟨Vals.wf_of_lift (A := a) _ h.1, Vals.wf_of_lift (A := b) _ h.2⟩
   | .arr b =>
     obtain ⟨m, lo, hi, f⟩ := u
@@ -153,11 +172,42 @@ theorem Vals.wf_of_lift {A : Obj} {n : USize} (u : Vals A n) (h : ValsB.WFOn (Va
     exact this
   | .sum a b => exact h
 
-/-- **A side of no rows is `Vals.WF`**: an `arr` side of it has no cell. -/
+/-- **`Opt.fill` owns no row**: every row the filler (`Opt.fill_get`). -/
+theorem Opt.fill_owned {t : QAtomicType} {n : USize} {x : Opt t n} (h : Opt.fill t n = .ok x) :
+    ColB.OwnedOn (o := true) x fun _ => False := fun i => ⟨fun h => h.elim, fun _ => Opt.fill_get h i⟩
+
+/-- **`sumNilOf` owns no row**: the band's nulls (`Opt.nuls_get`), or the tag `false` over summands owning none. -/
+theorem sumNilOf_wf {va vb : USize → Type} {bd : Option QAtomicType} {n : USize} {zl : Except String (va n)}
+    {zr : Except String (vb n)} {s : SumCols va vb n bd} {wx : va n → (Fin n.toNat → Prop) → Prop}
+    {wy : vb n → (Fin n.toNat → Prop) → Prop} (h : sumNilOf bd n zl zr = .ok s)
+    (hl : ∀ x, zl = .ok x → wx x fun _ => False) (hr : ∀ y, zr = .ok y → wy y fun _ => False)
+    (cx : ∀ x {P Q : Fin n.toNat → Prop}, (∀ i, P i ↔ Q i) → (wx x P ↔ wx x Q))
+    (cy : ∀ y {P Q : Fin n.toNat → Prop}, (∀ i, P i ↔ Q i) → (wy y P ↔ wy y Q)) :
+    sumWFOf wx wy (fun _ => False) (scView bd s) := by
+  cases bd with
+  | some t => exact fun i _ => Opt.nuls_get h i
+  | none =>
+    simp only [sumNilOf, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i tg htg; split at h; · cases h
+    rename_i p hp; split at h; · cases h
+    rename_i q hq; cases h
+    exact ⟨fun i _ => tagCol_get htg i, (cx _ fun i => iff_of_false id fun h => h.1).1 (hl _ hp),
+      (cy _ fun i => iff_of_false id fun h => h.1).1 (hr _ hq)⟩
+
+mutual
+/-- **A side of no rows is `Vals.WF`**: an `arr` or `fix F` side of it has no cell. -/
 theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → Vals.WF x
   | .atom _, _, _ => trivial
   | .one, _, _ => trivial
-  | .fix _, _, _ => trivial
+  | .fix F, x, h => by
+    simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    split at h; · cases h
+    split at h; · cases h
+    split at h; · cases h
+    rename_i f hf; cases h
+    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Lang.PF.none_wf F hf, fun i _ => absurd i.2 (by simp)⟩
   | .prod a b, x, h => by
     simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -189,9 +239,23 @@ theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → 
       · exact (ValsB.WFOn_congr _ fun i => absurd i.2 (by simp)).1 (Vals.lift_wf _ (Vals.none_wf a hp))
       · exact (ValsB.WFOn_congr _ fun i => absurd i.2 (by simp)).1 (Vals.lift_wf _ (Vals.none_wf b hq))
 
-/-- **`Opt.fill` owns no row**: every row the filler (`Opt.fill_get`). -/
-theorem Opt.fill_owned {t : QAtomicType} {n : USize} {x : Opt t n} (h : Opt.fill t n = .ok x) :
-    ColB.OwnedOn (o := true) x fun _ => False := fun i => ⟨fun h => h.elim, fun _ => Opt.fill_get h i⟩
+/-- **The columns of no shape row own every row**: `Vals.none_wf` per constant, `sumNilOf_wf` per sum. -/
+theorem Lang.PF.none_wf : {b : Bool} → (F : Lang.PF Obj b) → {x : Lang.PF.Cols false F 0} → Lang.PF.none F = .ok x →
+    Lang.PF.WFOn x fun _ => True
+  | _, .one, _, _ => trivial
+  | _, .X, _, _ => trivial
+  | _, .const A, _, h => Vals.none_wf A h
+  | _, .prod f g _, x, h => by
+    simp only [Lang.PF.none, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i p hp; split at h; · cases h
+    rename_i q hq; cases h
+    exact ⟨Lang.PF.none_wf f hp, Lang.PF.none_wf g hq⟩
+  | _, .sum f g _, x, h => by
+    refine (Lang.PF.WFOn_congr x fun i => absurd i.2 (by simp)).1 ?_
+    simp only [Lang.PF.none] at h; simp only [Lang.PF.WFOn]
+    exact sumNilOf_wf h (fun _ hz => Lang.PF.zeros_ok f 0 hz) (fun _ hz => Lang.PF.zeros_ok g 0 hz)
+      (fun x _ _ => Lang.PF.WFOn_congr x) (fun y _ _ => Lang.PF.WFOn_congr y)
 
 /-- **`Vals.zeros A n` owns no row**: every leaf the filler (`Opt.fill_owned`), a band column's nulls (`Opt.nuls_get`),
 an `arr` side's payload `Vals.none`, a sum's tag `false` over two such summands. By `induction`, not a match with `h`
@@ -201,7 +265,14 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
   match A with
   | .atom t => simp only [Vals.zeros] at h; exact Opt.fill_owned h
   | .one => trivial
-  | .fix _ => trivial
+  | .fix F =>
+    simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i lo hlo; split at h; · cases h
+    rename_i hi hhi; split at h; · cases h
+    split at h; · cases h
+    rename_i f hf; cases h; cases hhi
+    exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Lang.PF.none_wf F hf, fun _ h => h.elim⟩
   | .prod a b =>
     simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -232,6 +303,24 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
       simp only [ValsB.WFOn, ValsB.view_ofGen]
       exact ⟨fun i _ => tagCol_get htg i, (ValsB.WFOn_congr _ fun i => iff_of_false id fun h => h.1).1
         (Vals.zeros_ok a _ _ hp), (ValsB.WFOn_congr _ fun i => iff_of_false id fun h => h.1).1 (Vals.zeros_ok b _ _ hq)⟩
+
+/-- **`Lang.PF.zeros F n` owns no row**: `Vals.zeros_ok` per constant, `sumNilOf_wf` per sum. -/
+theorem Lang.PF.zeros_ok : {b : Bool} → (F : Lang.PF Obj b) → (n : USize) → {x : Lang.PF.Cols true F n} →
+    Lang.PF.zeros F n = .ok x → Lang.PF.WFOn x fun _ => False
+  | _, .one, _, _, _ => trivial
+  | _, .X, _, _, _ => trivial
+  | _, .const A, n, _, h => Vals.zeros_ok A n _ h
+  | _, .prod f g _, n, x, h => by
+    simp only [Lang.PF.zeros, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i p hp; split at h; · cases h
+    rename_i q hq; cases h
+    exact ⟨Lang.PF.zeros_ok f n hp, Lang.PF.zeros_ok g n hq⟩
+  | _, .sum f g _, n, x, h => by
+    simp only [Lang.PF.zeros] at h; simp only [Lang.PF.WFOn]
+    exact sumNilOf_wf h (fun _ hz => Lang.PF.zeros_ok f n hz) (fun _ hz => Lang.PF.zeros_ok g n hz)
+      (fun x _ _ => Lang.PF.WFOn_congr x) (fun y _ _ => Lang.PF.WFOn_congr y)
+end
 
 /-- **`ValsB.ofGen` is `Vals.WF`** on summands owning the rows their tag names. -/
 theorem Vals.ofGen_wf {a b : Obj} {n : USize} {h : Obj.band a b = Option.none} {tag : Arr .u1 n} {x : ValsB true a n}
