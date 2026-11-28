@@ -1,6 +1,7 @@
 module
 
 public import Rel.Run.Canon
+public import Rel.Run.Tree
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -139,12 +140,14 @@ def sumCellsOk {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
     cx x (fun i => P i && !tag.get i) && cy y (fun i => P i && tag.get i)
 
 mutual
-/-- `ValsB.WFOn` decided over the rows `P` owns (`ValsB.cellsOkOn_wf`): the cell clause of an `arr` or `fix F` side, the
+/-- `ValsB.WFOn` decided over the rows `P` owns (`ValsB.cellsOkOn_wf`): the cell clause of an `arr` or `fix F` side (of
+`fix F` each owned cell one tree, `cellTreeBad`), the
 filler clause of a leaf (`ColB.ownedOk`), the tag `false` off `P` and each summand owning the rows of `P` its tag names. -/
 def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Bool) → Bool
   | _, .atom _, _, x, P => ColB.ownedOk x P
   | _, .one, _, _, _ => true
-  | _, .fix _, _, ⟨m, lo, hi, _, f⟩, P => cellsBoundsOk m lo hi P && Lang.PF.cellsOkOn f fun _ => true
+  | _, .fix F, _, ⟨m, lo, hi, _, f⟩, P => cellsBoundsOk m lo hi P && (cellTreeBad F lo hi f P).isNone &&
+      Lang.PF.cellsOkOn f fun _ => true
   | _, .prod _ _, _, x, P => ValsB.cellsOkOn x.1 P && ValsB.cellsOkOn x.2 P
   | _, .arr _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
   | _, .sum a b, _, s, P => sumCellsOk (fun x P => ValsB.cellsOkOn (o := true) (A := a) x P)

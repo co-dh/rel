@@ -160,6 +160,14 @@ def sumFill (dir : String) {va vb : USize → Type} {n : USize} {bd : Option QAt
     let owns (v : Bool) := (Array.range n.toNat).map fun i => own.getD i true && tags.getD i false == v
     fx (p ++ ".l") (owns false) x; fy (p ++ ".r") (owns true) y
 
+/-- The one place a `fix F` side's cells are checked to be trees (`cellTreeBad`), over the rows `own` owns: past here
+each owned cell `[lo, hi)` is the preorder rows of exactly one tree of its shape rows `f`. -/
+def checkTrees (dir p : String) {o : Bool} {n m : USize} (own : Array Bool) (F : Lang.PF Obj true)
+    (lo hi : ColB o .i64 n) (f : Lang.PF.Cols false F m) : IO Unit := do
+  if let some i := cellTreeBad F lo hi f fun i => own.getD i.1 true then
+    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.bound lo i}, {ColB.bound hi i}), not \
+      exactly one tree of the shape rows under {file dir (p ++ ".e")}: a `fix` cell is the preorder of one tree")
+
 mutual
 /-- Every summand of the dense sum (or of one inside a summand) in `x`, over the rows `own` owns, holds the filler off
     the rows it owns (`leafFill`; `ValsB.WFOn`'s `OwnedOn` clauses), the tag `false` off `own`, and a summand owns the
@@ -169,7 +177,7 @@ def fillBad (dir : String) : {o : Bool} → {A : Obj} → {n : USize} → String
   | _, .prod _ _, _, p, own, x => do fillBad dir (p ++ ".1") own x.1; fillBad dir (p ++ ".2") own x.2
   | _, .arr _, _, p, own, ⟨_, lo, hi, _⟩ => cellsFill dir p own lo hi
   | _, .one, _, _, _, _ => pure ()
-  | _, .fix _, _, p, own, ⟨_, lo, hi, _, _⟩ => cellsFill dir p own lo hi
+  | _, .fix F, _, p, own, ⟨_, lo, hi, _, f⟩ => do cellsFill dir p own lo hi; checkTrees dir p own F lo hi f
   | _, .sum a b, _, p, own, s => sumFill dir p own (fun q w x => fillBad (o := true) (A := a) dir q w x)
       (fun q w y => fillBad (o := true) (A := b) dir q w y) (ValsB.view s)
 /-- `fillBad` of the columns of `F`'s shape rows. -/
@@ -242,6 +250,8 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     let ⟨m, d⟩ ← readArr .i64 fd
     let e ← Lang.PF.readCols false F dir fd (p ++ ".e") m
     checkCells dir p fd m lo hi
+    -- a summand's cells are checked over the rows it owns, from the outermost sum (`fillBad`)
+    unless o do checkTrees dir p (Array.replicate n.toNat true) F lo hi e
     return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, d, e⟩)
   -- a side of `1`: its file holds its count and no part (`Plan.oneKind`)
   | _, .one, dir, p => do
