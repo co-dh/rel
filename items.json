@@ -4713,7 +4713,8 @@
     "deps": [],
     "content": "compB emits Tab.compOne only; Tab.compPairs runs compBlocks when compCuts blockRows splits — find where the emitted C covers the block branch, or add the builder, then drop OneBlock from pairB_builds",
     "what": "E9c：Lean 模型 compPairs 在大连接时走 compBlocks（分块再 union），而 EmitC 的 compB 只对应 compOne。查清 C 代码是否覆盖分块分支；有则证明，无则补 builder，然后去掉 pairB_builds 的 OneBlock 前提。",
-    "note": "E9c-m 1db9a4b: row bound derived; left: guard to 2^63 ≤ n (decided), C guard in nubB, hk = kernel totality, hU kscatter/kscan part; E9c-n 5ae4271: guard 2^63 ≤ n, nub_n_lt/canon_n_lt, CanOK.1 dropped; C nubB guard left"
+    "note": "E9c-m 1db9a4b: row bound derived; left: guard to 2^63 ≤ n (decided), C guard in nubB, hk = kernel totality, hU kscatter/kscan part; E9c-n 5ae4271: guard 2^63 ≤ n, nub_n_lt/canon_n_lt, CanOK.1 dropped; C nubB guard left; E9c-o: emitted C covers block branch (compWithB→compCutBlocksB); only spec stale",
+    "hold": "E9c-p opus: compGroups count lemma, drop OneBlock; remove on merge"
   },
   {
     "id": "RISK-1",
@@ -5103,7 +5104,8 @@
     ],
     "content": "目标：沿函数 <code>f</code> 的三个运算 <code>f*</code> <code>∃_f</code> <code>∀_f</code> 与伴随 <code>∃_f ⊣ f* ⊣ ∀_f</code>（计划 /data/tmp/adj-plan/plan.md）",
     "note": "owner: named definitions (exception to the one-liner ban)",
-    "what": "把「沿一个函数拉回、存在、全称」三个运算写成有名字的定义，证明它们的伴随关系，并在程序里用它们写出更便宜的等价写法。"
+    "what": "把「沿一个函数拉回、存在、全称」三个运算写成有名字的定义，证明它们的伴随关系，并在程序里用它们写出更便宜的等价写法。",
+    "hold": "goal row: children done except ADJ-P3 (running) and ADJ-R (held); mark ✓ when P3 merges"
   },
   {
     "id": "ADJ-A0",
