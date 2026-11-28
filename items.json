@@ -5139,63 +5139,58 @@
   },
   {
     "id": "ADJ-C1",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "a873618",
     "deps": [
       "ADJ-C0"
     ],
     "content": "证 T1（<code>Rel/Core/Along.lean</code>）；axioms 检查",
     "note": "",
-    "what": "证明计划里的第一条定理（伴随的一边）。",
-    "hold": "ADJ-C1 agent running; remove on merge"
+    "what": "证明计划里的第一条定理（伴随的一边）。"
   },
   {
     "id": "ADJ-C2",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "a873618",
     "deps": [
       "ADJ-C0"
     ],
     "content": "证 T2（两个方向与 <code>↔</code>）",
-    "note": "",
-    "what": "证明计划里的第二条定理（伴随的另一边，即左除法的 Galois 连接）。",
-    "hold": "ADJ-C2 agent running; remove on merge"
+    "note": "iff carries unused _hQ: drop in L1",
+    "what": "证明计划里的第二条定理（伴随的另一边，即左除法的 Galois 连接）。"
   },
   {
     "id": "ADJ-C3",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "a873618",
     "deps": [
       "ADJ-C0"
     ],
     "content": "证 T3：<code>⊒</code> 用 <code>modular</code>，<code>⊑</code> 用 simple",
-    "note": "",
-    "what": "证明 Frobenius 律：先拉回再求存在，可以改写成一个更便宜的等价形式。",
-    "hold": "ADJ-C3 agent running; remove on merge"
+    "note": "needs P ⊑ 𝟙; pointwise proof",
+    "what": "证明 Frobenius 律：先拉回再求存在，可以改写成一个更便宜的等价形式。"
   },
   {
     "id": "ADJ-C4",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "a873618",
     "deps": [
       "ADJ-C0"
     ],
     "content": "证 T4 <code>any_comp</code> <code>pull_comp</code>",
-    "note": "",
-    "what": "证明沿两个函数的复合做运算，等于依次沿每个函数做。",
-    "hold": "ADJ-C4 agent running; remove on merge"
+    "note": "both need the set argument coreflexive",
+    "what": "证明沿两个函数的复合做运算，等于依次沿每个函数做。"
   },
   {
     "id": "ADJ-L2",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "a873618",
     "deps": [
       "ADJ-C0"
     ],
     "content": "证 T5 <code>Tm.allDef_den</code>（classical）及其 <code>\\</code> 推论，<code>Rel/Lang/Laws/Along</code>",
-    "note": "",
-    "what": "证明 prelude 里「全称」的写法（非-存在-非）与核心定义一致。",
-    "hold": "ADJ-L2 agent running; remove on merge"
+    "note": "corollary needs no U hypothesis",
+    "what": "证明 prelude 里「全称」的写法（非-存在-非）与核心定义一致。"
   },
   {
     "id": "ADJ-L1",
@@ -5209,7 +5204,8 @@
     ],
     "content": "T1′–T4′ 于 <code>Rel/Lang/Laws/Along.lean</code>，由 C1–C4 经 <code>_den</code> 引理得出",
     "note": "",
-    "what": "把核心库里证好的四条定理搬到程序语言的层面，供程序引用。"
+    "what": "把核心库里证好的四条定理搬到程序语言的层面，供程序引用。",
+    "hold": "ADJ-L1 agent running; remove on merge"
   },
   {
     "id": "ADJ-P1",
