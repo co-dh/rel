@@ -311,11 +311,11 @@ theorem mem_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) B} (h : Ta
     subst ei
     refine ⟨⟨_, hxi.symm⟩, ?_⟩
     rw [hxi, hyj]
-    simp only [ValsB.row, List.mem_filterMap, List.mem_finRange, true_and]
+    simp only [ValsB.row, sliceRows, List.mem_filterMap, List.mem_finRange, true_and]
     refine ⟨j, ?_⟩
     rw [if_pos ((hcell _ j.1 j.2).2 (by have := hwN g; rw [hI] at hj; simp only; omega))]
   · rintro ⟨⟨i, rfl⟩, hb⟩
-    simp only [ValsB.row, List.mem_filterMap, List.mem_finRange, true_and] at hb
+    simp only [ValsB.row, sliceRows, List.mem_filterMap, List.mem_finRange, true_and] at hb
     obtain ⟨j, hj⟩ := hb
     split at hj
     case isFalse => cases hj
