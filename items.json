@@ -4713,8 +4713,8 @@
     "deps": [],
     "content": "compB emits Tab.compOne only; Tab.compPairs runs compBlocks when compCuts blockRows splits — find where the emitted C covers the block branch, or add the builder, then drop OneBlock from pairB_builds",
     "what": "E9c：Lean 模型 compPairs 在大连接时走 compBlocks（分块再 union），而 EmitC 的 compB 只对应 compOne。查清 C 代码是否覆盖分块分支；有则证明，无则补 builder，然后去掉 pairB_builds 的 OneBlock 前提。",
-    "note": "E9c-l: Kv bound proved. hk FALSE: CompPost quantifies any W with W.canon = .ok Xb, W.n > 2^63 passes canon (also makes compWithB_builds vacuous for non-empty T). Decided A: Vals.nub refuses n > 2^63 (by principle: one guard makes the lemma true for every W). hU needs hG threaded + count lemmas",
-    "hold": "E9c-m agent running (canon row bound guard, hk, hU); remove on its merge"
+    "note": "E9c-m dcc6737: row bound derived; left: guard to 2^63 ≤ n (decided), C guard in nubB, hk = kernel totality, hU kscatter/kscan part",
+    "hold": "E9c-n agent running; remove on merge"
   },
   {
     "id": "RISK-1",
@@ -5004,8 +5004,8 @@
   },
   {
     "id": "FIXF-5",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "dcc6737",
     "deps": [
       "FIXF-4"
     ],
@@ -5023,7 +5023,7 @@
     "content": "步 6：<code>Obj.fix</code>（与 <code>PF</code> 互归纳）、<code>PF.Sh</code>、<code>El(fix F)</code> = 节点行加 <code>TreeOK</code>、<code>α</code> 及其 <code>den</code>、Lambek；<code>⦇h⦈</code> 在 <code>fix F</code> 上 elaborate 为 <code>hylo(α°, h)</code>",
     "note": "",
     "what": "让「树」成为语言里的一种对象类型：定义它的值、构造子和拆开构造子的同构，折叠在树上自动变成 hylo。",
-    "hold": "FIXF-6 agent running (PF Bool index, fable decision B); remove on merge"
+    "hold": "FIXF-6b agent running (on 358fac5); remove on merge"
   },
   {
     "id": "FIXF-7",
@@ -5128,15 +5128,14 @@
   },
   {
     "id": "ADJ-C0",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "694c8df",
     "deps": [
       "ADJ-D1"
     ],
     "content": "定义：Core <code>pull</code> <code>any</code> <code>every</code>（新 <code>Rel/Core/Along.lean</code>）；prelude <code>pull</code> <code>any</code> <code>all</code> 文本；<code>Tm.pullDef</code> <code>anyDef</code> <code>allDef</code>；<code>pullDef_den</code> <code>anyDef_den</code>",
-    "note": "",
-    "what": "把三个运算定义在核心库和程序的 prelude 里，并证明 prelude 的写法与核心定义意义相同。",
-    "hold": "ADJ-C0 agent running; remove on merge"
+    "note": "_den lemmas take hQ/hP coreflexive (P ⊑ 𝟙, plan §2); stated at Tm level",
+    "what": "把三个运算定义在核心库和程序的 prelude 里，并证明 prelude 的写法与核心定义意义相同。"
   },
   {
     "id": "ADJ-C1",
@@ -5147,7 +5146,8 @@
     ],
     "content": "证 T1（<code>Rel/Core/Along.lean</code>）；axioms 检查",
     "note": "",
-    "what": "证明计划里的第一条定理（伴随的一边）。"
+    "what": "证明计划里的第一条定理（伴随的一边）。",
+    "hold": "ADJ-C1 agent running; remove on merge"
   },
   {
     "id": "ADJ-C2",
@@ -5158,7 +5158,8 @@
     ],
     "content": "证 T2（两个方向与 <code>↔</code>）",
     "note": "",
-    "what": "证明计划里的第二条定理（伴随的另一边，即左除法的 Galois 连接）。"
+    "what": "证明计划里的第二条定理（伴随的另一边，即左除法的 Galois 连接）。",
+    "hold": "ADJ-C2 agent running; remove on merge"
   },
   {
     "id": "ADJ-C3",
@@ -5169,7 +5170,8 @@
     ],
     "content": "证 T3：<code>⊒</code> 用 <code>modular</code>，<code>⊑</code> 用 simple",
     "note": "",
-    "what": "证明 Frobenius 律：先拉回再求存在，可以改写成一个更便宜的等价形式。"
+    "what": "证明 Frobenius 律：先拉回再求存在，可以改写成一个更便宜的等价形式。",
+    "hold": "ADJ-C3 agent running; remove on merge"
   },
   {
     "id": "ADJ-C4",
@@ -5180,7 +5182,8 @@
     ],
     "content": "证 T4 <code>any_comp</code> <code>pull_comp</code>",
     "note": "",
-    "what": "证明沿两个函数的复合做运算，等于依次沿每个函数做。"
+    "what": "证明沿两个函数的复合做运算，等于依次沿每个函数做。",
+    "hold": "ADJ-C4 agent running; remove on merge"
   },
   {
     "id": "ADJ-L2",
@@ -5191,7 +5194,8 @@
     ],
     "content": "证 T5 <code>Tm.allDef_den</code>（classical）及其 <code>\\</code> 推论，<code>Rel/Lang/Laws/Along</code>",
     "note": "",
-    "what": "证明 prelude 里「全称」的写法（非-存在-非）与核心定义一致。"
+    "what": "证明 prelude 里「全称」的写法（非-存在-非）与核心定义一致。",
+    "hold": "ADJ-L2 agent running; remove on merge"
   },
   {
     "id": "ADJ-L1",
