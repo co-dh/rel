@@ -26,7 +26,7 @@ def atomKey (a : QAtom) : List Nat := match ascOrd a.type with
     self-delimiting (`Obj.key_prefix`), so a pair's key is its components' keys side by side and orders
     them lexicographically; an array's elements each follow a `1` and the array ends in `0`, so a proper
     prefix sorts first; a sum's tag leads, `inl` before `inr`. A general atom has no kernel order
-    (`orderKind .general = none`) and keys as `[]`: all general atoms tie. -/
+    (`orderKind .general = none`) and keys as `[]`: all general atoms tie, and so do all `fix F` elements until FIXF-7. -/
 def Obj.key : (A : Obj) → A.El → List Nat
   | .atom .u1, x => atomKey (.u1 (x : Bool))
   | .atom .u8, x => atomKey (.u8 (x : UInt8))
@@ -46,6 +46,7 @@ def Obj.key : (A : Obj) → A.El → List Nat
   | .sum a _, .inl x => 0 :: a.key x
   | .sum _ b, .inr y => 1 :: b.key y
   | .one, () => []
+  | .fix _, _ => []
 
 /-- q's `asc` order on `A`: `x` before `y`, the lexicographic order of their keys (`Obj.key`). -/
 def Obj.lt (A : Obj) (x y : A.El) : Prop := A.key x < A.key y
@@ -107,6 +108,7 @@ theorem Obj.key_prefix : (A : Obj) → (x y : A.El) → (r s : List Nat) →
   | .sum _ _, .inl _, .inr _, _, _, h => by simp [Obj.key] at h
   | .sum _ _, .inr _, .inl _, _, _, h => by simp [Obj.key] at h
   | .one, (), (), _, _, _ => rfl
+  | .fix _, _, _, _, _, _ => rfl
 
 /-- A common prefix does not change the order. -/
 theorem lt_append_left_iff (l : List Nat) {a b : List Nat} : l ++ a < l ++ b ↔ a < b := by
