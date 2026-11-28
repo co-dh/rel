@@ -3155,11 +3155,43 @@ theorem Typed.compWithBody {m bound : Nat} {Us : List TabB} (hU : AllGe m (Us.fl
   exact (Typed.groupsB (g R (by simp)) (g S (by simp))).bind fun x hx =>
     Typed.compFromWithB (g R (by simp)) (g S (by simp)) hx
 
-/-- What `compFromWithB_builds` takes beyond `CompPre`/`CompPost`, at the groups of `R ≫ S`: the group count below
-    `2^63` and the block premises at the cuts' blocks. Both branch runs are lemmas (`Runs.compCutBlocksB`,
-    `Runs.compFromB`). -/
+/-- `compGroups`' group count is below `2^63`: `kseen`'s `k` counts first rows among the `N = n + m` rows, which the
+    guard of `compGroups` keeps below `2^63`. -/
+theorem compGroups_K {A B C : Obj} {R : Tab A B} {S : Tab B C} {Nv Kv : USize} {pv gv fv cRv cSv wv : Enc}
+    (h : R.compGroups S = .ok (Nv, pv, gv, fv, Kv, cRv, cSv, wv)) : Kv.toNat < 2 ^ 63 := by
+  unfold Tab.compGroups at h
+  dsimp only at h
+  split at h
+  · obtain ⟨_, h, -⟩ := except_bind_ok h; cases h
+  rename_i hlt
+  rw [pure_bind] at h
+  obtain ⟨N, hN, h⟩ := except_bind_ok h
+  obtain ⟨_, -, h⟩ := except_bind_ok h
+  obtain ⟨es, -, h⟩ := except_bind_ok h
+  obtain ⟨⟨vs, p⟩, -, h⟩ := except_bind_ok h
+  obtain ⟨⟨k, g, f⟩, hk, h⟩ := except_bind_ok h
+  obtain ⟨_, -, h⟩ := except_bind_ok h
+  obtain ⟨_, -, h⟩ := except_bind_ok h
+  obtain ⟨_, -, h⟩ := except_bind_ok h
+  obtain ⟨_, -, h⟩ := except_bind_ok h
+  obtain ⟨_, -, h⟩ := except_bind_ok h
+  obtain ⟨_, -, h⟩ := except_bind_ok h
+  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  obtain ⟨-, -, -, -, rfl, -⟩ := h
+  have hle : k ≤ N.toNat := by
+    rw [(Rel.Verify.kseen_ok hk).1]
+    unfold Rel.Verify.firstsOf
+    exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+  have hNn := catRows_ok hN
+  have hNs := USize.toNat_lt_size N
+  rw [USize.toNat_ofNat_of_lt' (by omega)]
+  omega
+
+/-- What `compFromWithB_builds` takes beyond `CompPre`/`CompPost`, at the groups of `R ≫ S`: the block premises at
+    the cuts' blocks. The group count below `2^63` is `compGroups_K`; both branch runs are lemmas
+    (`Runs.compCutBlocksB`, `Runs.compFromB`). -/
 def CompWithPre (A B C : Obj) (bound : Nat) (R : Tab A B) (S : Tab B C) : Prop :=
-  ∀ Nv pv gv fv Kv cRv cSv wv, R.compGroups S = .ok (Nv, pv, gv, fv, Kv, cRv, cSv, wv) → Kv.toNat < 2 ^ 63 ∧
+  ∀ Nv pv gv fv Kv cRv cSv wv, R.compGroups S = .ok (Nv, pv, gv, fv, Kv, cRv, cSv, wv) →
     ∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) → BlocksPre A B C R S nb X
 
 /-- **`compWithB` builds `compGroups` then `Tab.compFrom bound`**: `R'`, `S'` hold `R`, `S` in `rs`; the kernel premises
@@ -3203,7 +3235,8 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     (fun Ts => Grows.compWithBody bound Ts) ((Typed.compWithBody hge).mono fun _ _ => trivial) (fun kt ot h' => ?_) hkk
   obtain ⟨⟨Nv, pv, gv, fv, Kv, cRv, cSv, wv⟩, hG, hT'⟩ := except_bind_ok hT
   obtain ⟨hz, hn, hwn, hlt⟩ := hpre _ _ _ _ _ _ _ _ hG
-  obtain ⟨hK, hbl⟩ := hw _ _ _ _ _ _ _ _ hG
+  have hK := compGroups_K hG
+  have hbl := hw _ _ _ _ _ _ _ _ hG
   unfold compWithBody
   simp only [bind_assoc]
   refine groupsB_builds hc h63 A B C hA1k hA1v hB2k hC2v hU1 hU2 hG hz hn hfo ?_
