@@ -203,14 +203,14 @@ def checkCells {o : Bool} {n : USize} (dir p fe : String) (m : USize) (lo hi : C
 def readSumOf {va vb : USize → Type} (bd : Option QAtomicType) (dir p : String)
     (rl : String → IO (String × (n : USize) × va n)) (rr : String → IO (String × (n : USize) × vb n)) :
     IO (String × (n : USize) × SV va vb n bd) :=
-  match h : bd with
-  | some t => do let ⟨n, x⟩ ← readOpt t (file dir p); return (file dir p, ⟨n, .opt h x⟩)
+  match bd with
+  | some t => do let ⟨n, x⟩ ← readOpt t (file dir p); return (file dir p, ⟨n, .opt rfl x⟩)
   | none => do
     let ft := file dir (p ++ ".tag")
     let ⟨n, tag⟩ ← readArr .u1 ft
     let (_, x) ← rl (p ++ ".l")
     let (_, y) ← rr (p ++ ".r")
-    return (ft, ⟨n, .gen h tag (← same (F := va) ft n (file dir (p ++ ".l")) x)
+    return (ft, ⟨n, .gen rfl tag (← same (F := va) ft n (file dir (p ++ ".l")) x)
       (← same (F := vb) ft n (file dir (p ++ ".r")) y)⟩)
 
 mutual
@@ -234,7 +234,7 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
   -- the summands' filler is checked once, from the outermost sum (`fillBad` descends into the nested ones)
   | o, .sum a b, dir, p => do
     let (ft, ⟨n, v⟩) ← readSumOf (Obj.band a b) dir p (readValsB true a dir) (readValsB true b dir)
-    if let .gen .. := v then unless o do fillBad dir p (Array.replicate n.toNat true) v.cols
+    if let .gen .. := v then unless o do fillBad (o := o) (A := .sum a b) dir p (Array.replicate n.toNat true) v.cols
     return (ft, ⟨n, v.cols⟩)
   | o, .fix F, dir, p => do
     let ⟨n, lo, hi⟩ ← readCells o dir p
@@ -258,13 +258,13 @@ def _root_.Rel.Lang.PF.readCols (o : Bool) : {b : Bool} → (F : Lang.PF Obj b) 
     let (fx, x) ← readValsB o A dir p
     same (F := ValsB o A) fd m fx x
   | _, .X, _, _, _, _ => pure ()
-  | _, .sum f g _, dir, fd, p, m => do
+  | _, .sum f g hc, dir, fd, p, m => do
     let (ft, ⟨n, v⟩) ← readSumOf (Obj.band (f.app .one) (g.app .one)) dir p
       (fun q => do let x ← Lang.PF.readCols true f dir fd q m; return (file dir q, ⟨m, x⟩))
       (fun q => do let y ← Lang.PF.readCols true g dir fd q m; return (file dir q, ⟨m, y⟩))
     let v ← same (F := fun k => SV (fun l => Lang.PF.Cols true f l) (fun r => Lang.PF.Cols true g r) k
       (Obj.band (f.app .one) (g.app .one))) fd m ft ⟨n, v⟩
-    if let .gen .. := v then unless o do Lang.PF.fillBad dir p (Array.replicate m.toNat true) v.cols
+    if let .gen .. := v then unless o do Lang.PF.fillBad (o := o) (F := .sum f g hc) (n := m) dir p (Array.replicate m.toNat true) v.cols
     return v.cols
   | _, .prod f g _, dir, fd, p, m => do
     return (← Lang.PF.readCols o f dir fd (p ++ ".1") m, ← Lang.PF.readCols o g dir fd (p ++ ".2") m)
@@ -626,14 +626,14 @@ def encSumOf {va vb : USize → Type} (path : String) (bd : Option QAtomicType)
     (el : List (USize × Enc) → Except String ((n : USize) × va n × List (USize × Enc)))
     (er : List (USize × Enc) → Except String ((n : USize) × vb n × List (USize × Enc))) (es : List (USize × Enc)) :
     Except String ((n : USize) × SV va vb n bd × List (USize × Enc)) :=
-  match hb : bd with
-  | some t => do let ⟨k, x, es⟩ ← encOpt path t es; pure ⟨k, .opt hb x, es⟩
+  match bd with
+  | some t => do let ⟨k, x, es⟩ ← encOpt path t es; pure ⟨k, .opt rfl x, es⟩
   | none => do
     let ⟨n, tag, es⟩ ← encArr path .u1 es
     let ⟨l, x, es⟩ ← el es
     let ⟨r, y, es⟩ ← er es
     if h : l = n then
-      if h' : r = n then pure ⟨n, .gen hb tag (h ▸ x) (h' ▸ y), es⟩
+      if h' : r = n then pure ⟨n, .gen rfl tag (h ▸ x) (h' ▸ y), es⟩
       else .error s!"{path}: sum tags of {n} and a right summand of {r} rows"
     else .error s!"{path}: sum tags of {n} and a left summand of {l} rows"
 
