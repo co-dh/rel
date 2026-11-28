@@ -4921,7 +4921,7 @@
   },
   {
     "id": "FIXF-A",
-    "mark": "○",
+    "mark": "✓",
     "sha": "",
     "deps": [
       "FIXF-1",
@@ -4931,7 +4931,7 @@
       "FIXF-5"
     ],
     "content": "目标：多项式 relator 与它的定律（设计 §8.4 步 1–5）：一个 <code>PF</code>、一个 <code>Relator</code> 结构；<code>foldUP</code> <code>foldrUP</code> <code>forest_ind</code> 成为 <code>hyloUP</code>/<code>hyloInd</code> 的特例",
-    "note": "",
+    "note": "steps 1-5 done (FIXF-1..5); open leftovers on FIXF-4 note",
     "what": "让程序能用「函子」描述数据的形状（如二叉树、列表），并把已有的几条折叠定律统一成一条普遍定律的特例，少证重复的东西。"
   },
   {
