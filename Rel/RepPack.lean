@@ -556,7 +556,7 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     rename_i y' h2
     cases h
     simp only [ValsB.WFOn, hv] at wx
-    simp only [ValsB.row, ValsB.view_ofGen, hv]
+    simp only [ValsB.row, ValsB.view_ofGen, hv, sumRowOf]
     cases ht : tag.get i
     · simp only [Bool.false_eq_true, ↓reduceIte, ValsB.pack_row x h1 wx.2.1 (fun h => nomatch h) i ⟨hi, ht⟩]
     · simp only [↓reduceIte, ValsB.pack_row y h2 wx.2.2 (fun h => nomatch h) i ⟨hi, ht⟩]
@@ -575,7 +575,8 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     case isFalse =>
       rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h
       cases h
-      have e := fun j => ValsB.pack_row f hf' wx.2.2.2 (fun _ _ => trivial) j trivial
+      have e : ValsB.row f' = ValsB.row f :=
+        funext fun j => ValsB.pack_row f hf' wx.2.2.2 (fun _ _ => trivial) j trivial
       simp only [ValsB.row, e]
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨T, G, u⟩, hex, h⟩ := h; try dsimp only at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨sg, hsg, h⟩ := h
@@ -611,7 +612,7 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
       obtain ⟨j, hj, hgj⟩ := ValsB.gather_row f hg' t
       exact ⟨j, hj, (ValsB.pack_row g' hpk (Vals.gather_wf hg' wx.2.2.2) (fun _ _ => trivial) t trivial).trans hgj⟩)
       hY i
-    simp only [ValsB.row, e1, e2, e3, e4, List.map_id] at hr ⊢
+    simp only [ValsB.row, sliceRows, e1, e2, e3, e4, List.map_id] at hr ⊢
     exact hr
   | false, .arr B, n, ⟨m, lo, up, f⟩, y, h, _, wx, hall, i, _ => by
     have hse := fun i => wx.2.2.1 i (hall rfl i)
@@ -627,7 +628,8 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     case isFalse =>
       rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h
       cases h
-      have e := fun j => ValsB.pack_row f hf' wx.2.2.2 (fun _ _ => trivial) j trivial
+      have e : ValsB.row f' = ValsB.row f :=
+        funext fun j => ValsB.pack_row f hf' wx.2.2.2 (fun _ _ => trivial) j trivial
       simp only [ValsB.row, e]
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨T, G, u⟩, hex, h⟩ := h; try dsimp only at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨sg, hsg, h⟩ := h
@@ -648,7 +650,8 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
   | _, .atom _, _, _, _, h, _, hx, _ => by
     simp only [ValsB.pack, pure, Except.pure, Except.ok.injEq] at h; cases h; exact hx
   | _, .one, _, _, _, _, _, _, _ => trivial
-  | _, .fix _, _, _, _, _, _, _, _ => trivial
+  | _, .fix _, _, _, _, h, _, hx, _ => by
+    simp only [ValsB.pack, pure, Except.pure, Except.ok.injEq] at h; cases h; exact hx
   | _, .prod _ _, _, x, _, h, _, hx, hall => by
     simp only [ValsB.pack, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
