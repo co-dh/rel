@@ -83,10 +83,12 @@ theorem Vals.lift_row : {A : Obj} → {n : USize} → (x : Vals A n) → (i : Fi
     ValsB.row (Vals.lift x) i = ValsB.row x i
   | .atom _, _, x, i => by simp only [Vals.lift, ValsB.row, ColB.get, Opt.get_ofArr, Option.getD_some]
   | .prod _ _, _, x, i => by simp only [Vals.lift, ValsB.row, Vals.lift_row x.1 i, Vals.lift_row x.2 i]
-  | .arr _, _, ⟨m, lo, hi, f⟩, i => by simp only [Vals.lift, ValsB.row, ColB.get, Opt.get_ofArr, Option.getD_some]
+  | .arr _, _, ⟨m, lo, hi, f⟩, i => by
+    simp only [Vals.lift, ValsB.row, sliceRows, ColB.get, Opt.get_ofArr, Option.getD_some]
   | .sum _ _, _, _, _ => rfl
   | .one, _, _, _ => rfl
-  | .fix _, _, _, _ => rfl
+  | .fix _, _, ⟨m, lo, hi, d, f⟩, i => by
+    simp only [Vals.lift, ValsB.row, sliceRows, ColB.get, Opt.get_ofArr, Option.getD_some]
 
 /-- **`Vals.lift` of a `Vals.WF` side owns every row**: no `Opt.ofArr` row is null. -/
 theorem Vals.lift_wf : {A : Obj} → {n : USize} → (x : Vals A n) → Vals.WF x → ValsB.WFOn (Vals.lift x) fun _ => True
@@ -130,7 +132,13 @@ theorem Vals.unlift_lift {w : String} {A : Obj} {n : USize} (x : ValsB true A n)
   match A with
   | .atom t => simp only [Vals.unlift] at h; exact Arr.of_ofArr x h
   | .one => rfl
-  | .fix _ => rfl
+  | .fix _ =>
+    obtain ⟨m, lo, hi, d, f⟩ := x
+    simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i a ha; split at h; · cases h
+    rename_i c hc; cases h
+    simp only [Vals.lift, Arr.of_ofArr lo ha, Arr.of_ofArr hi hc]
   | .prod a b =>
     simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -187,11 +195,11 @@ theorem sumNilOf_wf {va vb : USize → Type} {bd : Option QAtomicType} {n : USiz
   cases bd with
   | some t => exact fun i _ => Opt.nuls_get h i
   | none =>
-    simp only [sumNilOf, bind, Except.bind, pure, Except.pure] at h
-    split at h; · cases h
-    rename_i tg htg; split at h; · cases h
-    rename_i p hp; split at h; · cases h
-    rename_i q hq; cases h
+    simp only [sumNilOf, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨tg, htg, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨p, hp, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨q, hq, h⟩ := h
+    simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
     exact ⟨fun i _ => tagCol_get htg i, (cx _ fun i => iff_of_false id fun h => h.1).1 (hl _ hp),
       (cy _ fun i => iff_of_false id fun h => h.1).1 (hr _ hq)⟩
 
@@ -252,7 +260,7 @@ theorem Lang.PF.none_wf : {b : Bool} → (F : Lang.PF Obj b) → {x : Lang.PF.Co
     rename_i q hq; cases h
     exact ⟨Lang.PF.none_wf f hp, Lang.PF.none_wf g hq⟩
   | _, .sum f g _, x, h => by
-    refine (Lang.PF.WFOn_congr x fun i => absurd i.2 (by simp)).1 ?_
+    refine (Lang.PF.WFOn_congr x (P := fun _ => False) fun i => absurd i.2 (by simp)).1 ?_
     simp only [Lang.PF.none] at h; simp only [Lang.PF.WFOn]
     exact sumNilOf_wf h (fun _ hz => Lang.PF.zeros_ok f 0 hz) (fun _ hz => Lang.PF.zeros_ok g 0 hz)
       (fun x _ _ => Lang.PF.WFOn_congr x) (fun y _ _ => Lang.PF.WFOn_congr y)
@@ -452,7 +460,7 @@ theorem inl_wf {n : USize} {X : Vals A n} {t : Tab A (.sum A B)} (h : Tab.inl (B
   split at h
   · simp only [bind, Except.bind] at h
     split at h; · cases h
-    exact canon_wf h ⟨hX, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, not_true_eq_false, false_implies, implies_true]⟩
+    exact canon_wf h ⟨hX, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩
   · simp only [bind, Except.bind] at h
     split at h; · cases h
     rename_i tg htg; split at h; · cases h
@@ -463,7 +471,7 @@ theorem inr_wf {n : USize} {Y : Vals B n} {t : Tab B (.sum A B)} (h : Tab.inr (A
     (hY : Vals.WF Y) : t.WF := by
   unfold Tab.inr at h
   split at h
-  · exact canon_wf h ⟨hY, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, not_true_eq_false, false_implies, implies_true]⟩
+  · exact canon_wf h ⟨hY, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩
   · simp only [bind, Except.bind] at h
     split at h; · cases h
     rename_i tg htg; split at h; · cases h
@@ -786,10 +794,10 @@ theorem inl_holds {n : USize} {X : Vals A n} {T : Tab A (.sum A B)} (h : Tab.inl
     simp only [bind, Except.bind] at h
     split at h; · cases h
     rename_i z hz
-    rw [canon_holds h ⟨hX, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, not_true_eq_false, false_implies, implies_true]⟩]
+    rw [canon_holds h ⟨hX, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩]
     refine holds_inl_of_row (fun k => ?_) a s
     obtain ⟨rfl, rfl⟩ := Obj.band_some ht
-    simp only [ValsB.row, ValsB.view_ofOpt, Opt.nuls_get hz k]
+    simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf, Opt.nuls_get hz k]
     unfold Obj.optEl; generalize Obj.band_some ht = p; obtain ⟨p1, p2⟩ := p; rfl
   · simp only [bind, Except.bind] at h
     split at h; · cases h
@@ -798,7 +806,7 @@ theorem inl_holds {n : USize} {X : Vals A n} {T : Tab A (.sum A B)} (h : Tab.inl
     rename_i y hy
     rw [canon_holds h ⟨hX, Vals.ofGen_wf (h := ‹_›) (Vals.inj_wf htg hX hy).1 (Vals.inj_wf htg hX hy).2⟩]
     refine holds_inl_of_row (fun k => ?_) a s
-    simp only [ValsB.row, ValsB.view_ofGen, tagCol_get htg k, Bool.false_eq_true, if_false, Vals.lift_row]
+    simp only [ValsB.row, ValsB.view_ofGen, sumRowOf, tagCol_get htg k, Bool.false_eq_true, if_false, Vals.lift_row]
     all_goals first | rfl | assumption
 
 /-- **`Tab.inr Y` denotes `inr` on the values `Y`** (`idU Y ≫ Core.Rel.inr`). -/
@@ -807,9 +815,9 @@ theorem inr_holds {n : USize} {Y : Vals B n} {T : Tab B (.sum A B)} (h : Tab.inr
   unfold Tab.inr at h
   split at h
   · rename_i t ht
-    rw [canon_holds h ⟨hY, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, not_true_eq_false, false_implies, implies_true]⟩]
+    rw [canon_holds h ⟨hY, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩]
     refine holds_inr_of_row (fun k => ?_) b s
-    simp only [ValsB.row, ValsB.view_ofOpt]
+    simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf]
     exact Vals.optInr_get ht Y k
   · simp only [bind, Except.bind] at h
     split at h; · cases h
@@ -818,7 +826,7 @@ theorem inr_holds {n : USize} {Y : Vals B n} {T : Tab B (.sum A B)} (h : Tab.inr
     rename_i x hx
     rw [canon_holds h ⟨hY, Vals.ofGen_wf (h := ‹_›) (Vals.inj_wf htg hY hx).2 (Vals.inj_wf htg hY hx).1⟩]
     refine holds_inr_of_row (fun k => ?_) b s
-    simp only [ValsB.row, ValsB.view_ofGen, tagCol_get htg k, if_true, Vals.lift_row]
+    simp only [ValsB.row, ValsB.view_ofGen, sumRowOf, tagCol_get htg k, if_true, Vals.lift_row]
     all_goals first | rfl | assumption
 
 /-- **`Tab.inlConv X` denotes `inl°` on the values `X`** (`idU X ≫ Core.Rel.inl°`): a sum value of `X` beside its
@@ -857,7 +865,7 @@ theorem inlConv_holds {n : USize} {X : Vals (.sum A B) n} {T : Tab (.sum A B) A}
   rename_i g hg
   split at h; · cases h
   rename_i u hu
-  have hrow : ∀ i, X.row i = if tag.get i then .inr (y.row i) else .inl (x.row i) := fun i => by simp only [ValsB.row, hv]
+  have hrow : ∀ i, X.row i = if tag.get i then .inr (y.row i) else .inl (x.row i) := fun i => by simp only [ValsB.row, hv, sumRowOf]
   rw [(selConv_holds (p := fun i => !tag.get i) (Arr.not_mask hbm) hws hG hg hu h hXw
     ((ValsB.WFOn_congr x fun i => by simp).1 hX.2.1)).2]
   simp only [Core.Rel.inl, Core.Rel.graph]
@@ -878,7 +886,7 @@ theorem inrConv_holds {n : USize} {X : Vals (.sum A B) n} {T : Tab (.sum A B) B}
   rcases hv : X.view with ⟨hb, x⟩ | ⟨hb, tag, x, y⟩ <;> unfold Tab.inrConv at h <;> simp only [hv] at h
   · -- a band column: the rows `kscan .null`, `not` and `whereCol` keep are the non-null ones (`Opt.isNul_eq_false`)
     rename_i t
-    have hXr : ∀ i, X.row i = Obj.optEl hb (x.get i) := fun i => by simp only [ValsB.row, hv]
+    have hXr : ∀ i, X.row i = Obj.optEl hb (x.get i) := fun i => by simp only [ValsB.row, hv, sumRowOf]
     obtain ⟨rfl, rfl⟩ := Obj.band_some hb
     -- `inrConvBand`'s own `obtain ⟨rfl, rfl⟩` is a cast by `rfl` proofs at `.one`, `.atom t`: its body, by `rfl`
     replace h : (do
@@ -932,7 +940,7 @@ theorem inrConv_holds {n : USize} {X : Vals (.sum A B) n} {T : Tab (.sum A B) B}
       obtain ⟨i, hi, hr⟩ := ValsB.gather_row _ hG j
       obtain ⟨i', hi', hy⟩ := Opt.gather_row x hyo j
       obtain rfl : i' = i := Fin.ext (by rw [← hi', hi])
-      refine ⟨i', hi, by rw [hr]; simp only [ValsB.row, ValsB.view_ofOpt], rfl, ?_⟩
+      refine ⟨i', hi, by rw [hr]; simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf], rfl, ?_⟩
       rw [← hy, ← hYe, Opt.get_ofArr]
     simp only [Tab.Holds, Core.Rel.inr, Core.Rel.graph]
     constructor
@@ -976,7 +984,7 @@ theorem inrConv_holds {n : USize} {X : Vals (.sum A B) n} {T : Tab (.sum A B) B}
   rename_i g hg
   split at h; · cases h
   rename_i u hu
-  have hrow : ∀ i, X.row i = if tag.get i then .inr (y.row i) else .inl (x.row i) := fun i => by simp only [ValsB.row, hv]
+  have hrow : ∀ i, X.row i = if tag.get i then .inr (y.row i) else .inl (x.row i) := fun i => by simp only [ValsB.row, hv, sumRowOf]
   rw [(selConv_holds (p := fun i => tag.get i) (Arr.u1_mask tag) hws hG hg hu h hXw
     ((ValsB.WFOn_congr y fun i => by simp).1 hX.2.2)).2]
   simp only [Core.Rel.inr, Core.Rel.graph]
