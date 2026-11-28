@@ -5207,28 +5207,26 @@
   },
   {
     "id": "ADJ-P1",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "1d4d9b2",
     "deps": [
       "ADJ-L1",
       "ADJ-A0"
     ],
     "content": "<code>rel_program</code> 写 <code>any(c, pull(c, Q))</code>，check 引 T3′，<code>#guard</code>",
-    "note": "",
-    "what": "写一个带证明的程序，用 Frobenius 律得到更便宜的等价写法。",
-    "hold": "ADJ-P1/P2 opus agent running; remove on merge"
+    "note": "theorem ranMeet if Q ⊑ 𝟙, c° c ⊑ 𝟙; 95 kernels 303µs vs ran(c)∩Q 52 / 86µs (Q a table literal)",
+    "what": "写一个带证明的程序，用 Frobenius 律得到更便宜的等价写法。"
   },
   {
     "id": "ADJ-P2",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "1d4d9b2",
     "deps": [
       "ADJ-L2"
     ],
     "content": "<code>rel_program</code> 写 <code>all(f, P)</code>，check 引 T5；与 <code>\\</code> 比时间",
-    "note": "",
-    "what": "写一个带证明的程序，用「全称」做按组检查，并和用除法的写法比较速度。",
-    "hold": "ADJ-P1/P2 opus agent running; remove on merge"
+    "note": "theorem if P ⊑ 𝟙 by Tm.allCall_ldiv_den; all 123 kernels 282µs vs \\ 268 / 433µs",
+    "what": "写一个带证明的程序，用「全称」做按组检查，并和用除法的写法比较速度。"
   },
   {
     "id": "ADJ-D2",
@@ -5240,7 +5238,8 @@
     ],
     "content": "文档：「设计」换成已落地的名字与 sha；加入 P1、P2 的行数",
     "note": "",
-    "what": "把文档里标为「设计」的名字换成已经实现的名字，并补上两个程序的实测数字。"
+    "what": "把文档里标为「设计」的名字换成已经实现的名字，并补上两个程序的实测数字。",
+    "hold": "ADJ-D2 agent running; remove on merge"
   },
   {
     "id": "ADJ-R",
@@ -5250,7 +5249,19 @@
       "ADJ-P1"
     ],
     "content": "可选优化：无排序的 <code>pull</code> 行（在 <code>c.val</code> 处 gather <code>Q</code> 的谓词位，再 <code>whereCol</code>/<code>keep</code>），配定理；仅当 P1 的实测显示排序是瓶颈时做",
-    "note": "decided by principle: a fused row is an optimisation of a measured pattern (Goal; plan §9 C, F)",
+    "note": "decided by principle: a fused row is an optimisation of a measured pattern (Goal; plan §9 C, F); P1: cost is the table literal Q, not the sort — row waits for a scan-predicate Q",
     "what": "如果实测表明拉回里的排序太慢，再加一个不排序的专用实现，并证明它和原写法结果相同。"
+  },
+  {
+    "id": "ADJ-P3",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "ADJ-P1",
+      "ADJ-P2"
+    ],
+    "content": "AllBy/AnyPull 的前提 <code>P ⊑ 𝟙</code>、<code>c° c ⊑ 𝟙</code> 对字面量数据给出证明（decide 或 Tab 引理），去掉定理上的假设",
+    "note": "theorems are kernel-checked implications; premises not yet discharged for the literals",
+    "what": "现在两个程序的定理是“若前提成立则等式成立”；补上前提本身对这份数据成立的证明。"
   }
 ]
