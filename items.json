@@ -4713,8 +4713,8 @@
     "deps": [],
     "content": "compB emits Tab.compOne only; Tab.compPairs runs compBlocks when compCuts blockRows splits — find where the emitted C covers the block branch, or add the builder, then drop OneBlock from pairB_builds",
     "what": "E9c：Lean 模型 compPairs 在大连接时走 compBlocks（分块再 union），而 EmitC 的 compB 只对应 compOne。查清 C 代码是否覆盖分块分支；有则证明，无则补 builder，然后去掉 pairB_builds 的 OneBlock 前提。",
-    "note": "E9c-m 1db9a4b: row bound derived; left: guard to 2^63 ≤ n (decided), C guard in nubB, hk = kernel totality, hU kscatter/kscan part; E9c-n 5ae4271: guard 2^63 ≤ n, nub_n_lt/canon_n_lt, CanOK.1 dropped; C nubB guard left; E9c-o: emitted C covers block branch (compWithB→compCutBlocksB); only spec stale",
-    "hold": "E9c-p opus: compGroups count lemma, drop OneBlock; remove on merge"
+    "note": "E9c-m 1db9a4b: row bound derived; left: guard to 2^63 ≤ n (decided), C guard in nubB, hk = kernel totality, hU kscatter/kscan part; E9c-n 5ae4271: guard 2^63 ≤ n, nub_n_lt/canon_n_lt, CanOK.1 dropped; C nubB guard left; E9c-o: emitted C covers block branch (compWithB→compCutBlocksB); only spec stale; E9c-p 27017be: pairB_builds open premise TabSpec pack",
+    "hold": "E9c-p merged 27017be (OneBlock gone); open premise: TabSpec Tab.pack packT has no lemma"
   },
   {
     "id": "RISK-1",
@@ -5023,7 +5023,7 @@
     "content": "步 6：<code>Obj.fix</code>（与 <code>PF</code> 互归纳）、<code>PF.Sh</code>、<code>El(fix F)</code> = 节点行加 <code>TreeOK</code>、<code>α</code> 及其 <code>den</code>、Lambek；<code>⦇h⦈</code> 在 <code>fix F</code> 上 elaborate 为 <code>hylo(α°, h)</code>",
     "note": "",
     "what": "让「树」成为语言里的一种对象类型：定义它的值、构造子和拆开构造子的同构，折叠在树上自动变成 hylo。",
-    "hold": "FIXF-6c (Laws/Lambek) + 6d (RepCast/PlanSpecNone) running from 7bab6f0; remove on merge"
+    "hold": "6c/6d merged a397535/bf4e543; FIXF-6e fixing PlanSpecConcat/GenSoundTest + downstream; remove on green full build"
   },
   {
     "id": "FIXF-7",
@@ -5105,7 +5105,7 @@
     "content": "目标：沿函数 <code>f</code> 的三个运算 <code>f*</code> <code>∃_f</code> <code>∀_f</code> 与伴随 <code>∃_f ⊣ f* ⊣ ∀_f</code>（计划 /data/tmp/adj-plan/plan.md）",
     "note": "owner: named definitions (exception to the one-liner ban)",
     "what": "把「沿一个函数拉回、存在、全称」三个运算写成有名字的定义，证明它们的伴随关系，并在程序里用它们写出更便宜的等价写法。",
-    "hold": "goal row: children done except ADJ-P3 (running) and ADJ-R (held); mark ✓ when P3 merges"
+    "hold": "all children ✓ but ADJ-R (gated on a scan-predicate Q program)"
   },
   {
     "id": "ADJ-A0",
@@ -5256,15 +5256,14 @@
   },
   {
     "id": "ADJ-P3",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "eb57352",
     "deps": [
       "ADJ-P1",
       "ADJ-P2"
     ],
     "content": "AllBy/AnyPull 的前提 <code>P ⊑ 𝟙</code>、<code>c° c ⊑ 𝟙</code> 对字面量数据给出证明（decide 或 Tab 引理），去掉定理上的假设",
     "note": "theorems are kernel-checked implications; premises not yet discharged for the literals",
-    "what": "现在两个程序的定理是“若前提成立则等式成立”；补上前提本身对这份数据成立的证明。",
-    "hold": "ADJ-P3 agent running; remove on merge"
+    "what": "现在两个程序的定理是“若前提成立则等式成立”；补上前提本身对这份数据成立的证明。"
   }
 ]
