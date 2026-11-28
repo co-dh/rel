@@ -155,12 +155,9 @@ theorem lt_append_left_iff (l : List Nat) {a b : List Nat} : l ++ a < l ++ b ↔
   | nil => rfl
   | cons x l ih => simp only [List.cons_append, List.cons_lt_cons_iff, Nat.lt_irrefl, false_or, true_and, ih]
 
-/-- Two different keys of `A`, each extended: ordered as the keys are. -/
-theorem Obj.lt_append_iff (A : Obj) {x y : A.El} (ne : A.key x ≠ A.key y) (r s : List Nat) :
-    A.key x ++ r < A.key y ++ s ↔ A.lt x y := by
-  have hp := Obj.key_prefix A x y
-  unfold Obj.lt
-  generalize A.key x = a at ne hp; generalize A.key y = b at ne hp
+/-- Two different self-delimiting keys (`hp`), each extended: ordered as the keys are. -/
+theorem lt_append_iff_of {a b : List Nat} (hp : ∀ r s, a ++ r = b ++ s → a = b) (ne : a ≠ b) (r s : List Nat) :
+    a ++ r < b ++ s ↔ a < b := by
   induction a generalizing b with
   | nil => exact absurd (hp b [] (by simp)) ne
   | cons u a ih => cases b with
@@ -172,8 +169,24 @@ theorem Obj.lt_append_iff (A : Obj) {x y : A.El} (ne : A.key x ≠ A.key y) (r s
         have ne' : a ≠ b := fun h => ne (by rw [h])
         have hp' : ∀ r s, a ++ r = b ++ s → a = b := fun r s h => by
           have := hp r s (by simp [h]); simpa using this
-        simp only [Nat.lt_irrefl, true_and, false_or, ih b ne' hp']
+        simp only [Nat.lt_irrefl, true_and, false_or, ih hp' ne']
       · simp [e]
+/-- Two different keys of `A`, each extended: ordered as the keys are. -/
+theorem Obj.lt_append_iff (A : Obj) {x y : A.El} (ne : A.key x ≠ A.key y) (r s : List Nat) :
+    A.key x ++ r < A.key y ++ s ↔ A.lt x y := lt_append_iff_of (Obj.key_prefix A x y) ne r s
+
+/-- **An array keyed element by element** (`k` self-delimiting, `hk`), lexicographically: by its first element, then
+on a tie of keys by the rest. -/
+theorem listKey_lt_cons {β : Type} (k : β → List Nat) (hk : ∀ x y r s, k x ++ r = k y ++ s → k x = k y)
+    (x y : β) (xs ys : List β) :
+    (x :: xs).foldr (fun x t => 1 :: k x ++ t) [0] < (y :: ys).foldr (fun x t => 1 :: k x ++ t) [0] ↔
+      k x < k y ∨ k x = k y ∧ xs.foldr (fun x t => 1 :: k x ++ t) [0] < ys.foldr (fun x t => 1 :: k x ++ t) [0] := by
+  simp only [List.foldr_cons, List.cons_append, List.cons_lt_cons_iff, Nat.lt_irrefl, false_or, true_and]
+  by_cases e : k x = k y
+  · rw [e, lt_append_left_iff]
+    exact ⟨fun h => .inr ⟨rfl, h⟩, fun h => h.elim (fun h => absurd h (List.lt_irrefl _)) (·.2)⟩
+  · rw [lt_append_iff_of (hk x y) e]; exact ⟨.inl, fun h => h.elim id fun h => absurd h.1 e⟩
+
 
 /-- **A pair**: by its first component, then on a tie of keys by its second. -/
 theorem Obj.lt_prod (a b : Obj) (x x' : a.El) (y y' : b.El) :
@@ -201,13 +214,8 @@ theorem Obj.lt_nil_cons (b : Obj) (y : b.El) (ys : List b.El) : (Obj.arr b).lt (
 
 
 theorem Obj.lt_cons (b : Obj) (x y : b.El) (xs ys : List b.El) :
-    (Obj.arr b).lt (x :: xs) (y :: ys) ↔ b.lt x y ∨ b.key x = b.key y ∧ (Obj.arr b).lt xs ys := by
-  show 1 :: (b.key x ++ _) < 1 :: (b.key y ++ _) ↔ _
-  simp only [List.cons_lt_cons_iff, Nat.lt_irrefl, false_or, true_and]
-  by_cases e : b.key x = b.key y
-  · rw [e, lt_append_left_iff]
-    exact ⟨fun h => .inr ⟨rfl, h⟩, fun h => h.elim (fun h => by rw [Obj.lt, e] at h; exact absurd h (List.lt_irrefl _)) (·.2)⟩
-  · rw [b.lt_append_iff e]; exact ⟨.inl, fun h => h.elim id fun h => absurd h.1 e⟩
+    (Obj.arr b).lt (x :: xs) (y :: ys) ↔ b.lt x y ∨ b.key x = b.key y ∧ (Obj.arr b).lt xs ys :=
+  listKey_lt_cons b.key (Obj.key_prefix b) x y xs ys
 
 /-- **An atom's key is its order code**: at every type `ascLayout` orders, a float included, `Obj.key` of the atom a
 raw word `a` reads as (`atomOfBits`, at `u1` a word below `2`) is `[ordCode a]`, so `kasc`'s code order on such a
