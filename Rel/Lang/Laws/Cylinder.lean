@@ -561,6 +561,9 @@ theorem Tm.estConcatP_den {B : Obj} (ρ : Val)
   subst hc
   exact ⟨_, rfl, hb⟩
 
+theorem Tm.probeRefl_den {A B : Obj} {t : Tm A B} (ρ : Val) : Core.Rel.le (Tm.den ρ t) (Tm.den ρ t) :=
+  Core.Rel.le_iff.2 fun _ _ h => h
+
 end Rel.Lang
 
 namespace Rel.Lang

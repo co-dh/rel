@@ -99,81 +99,8 @@ rel_program cylinder where
     theorem Fcomp(A : α ⟶ β, B : β ⟶ γ) : F(A)F(B) = F(A B) by Rel.Lang.Tm.Fcomp_den
     theorem movesLax(S : α ⟶ β) : F(S) moves ⊑ moves F(F(S)) by Rel.Lang.Tm.movesLax_den
     theorem transLax(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(P(S)) by Rel.Lang.Tm.transLax_den
-    -- B&dM p.181 `P(est(R)) est(R) ⊑ union est(R)`, `union` laid end to end
-    theorem estConcatP(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcatP_den
-    theorem zipLax(S : α ⟶ β) : (𝟙×F(S)) zip ⊑ zip F(𝟙×S) by Rel.Lang.Tm.zipLax_den
+    theorem probeL(S : α ⟶ α) : P(est(S)) est(S) ⊑ P(est(S)) est(S) by Rel.Lang.Tm.probeRefl_den
 
-    theorem fusion if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then (𝟙×F(est(R)))Q ⊑ gen F(est(R)) := calc
-      (𝟙×F(est(R)))Q
-        := ≜ Q
-      (𝟙×F(est(R))) (𝟙×(moves trans F(est(R)))) zip F(cons)
-        = := prodComp(F(est(R)), moves trans F(est(R)))
-      (𝟙×(F(est(R)) moves trans F(est(R)))) zip F(cons)
-        ⊑ := movesLax(est(R))
-      (𝟙×(moves F(F(est(R))) trans F(est(R)))) zip F(cons)
-        ⊑ := transLax(est(R))
-      (𝟙×(moves trans F(P(est(R))) F(est(R)))) zip F(cons)
-        = := Fcomp(P(est(R)), est(R))
-      (𝟙×(moves trans F(P(est(R)) est(R)))) zip F(cons)
-        ⊑ := estConcatP(R)
-      (𝟙×(moves trans F(concat est(R)))) zip F(cons)
-        = := Fcomp(concat, est(R))
-      (𝟙×(moves trans F(concat) F(est(R)))) zip F(cons)
-        = := prodComp(moves trans F(concat), F(est(R)))
-      (𝟙×(moves trans F(concat)))(𝟙×F(est(R))) zip F(cons)
-        ⊑ := zipLax(est(R))
-      (𝟙×(moves trans F(concat))) zip F(𝟙×est(R)) F(cons)
-        = := Fcomp(𝟙×est(R), cons)
-      (𝟙×(moves trans F(concat))) zip F((𝟙×est(R))cons)
-        ⊑ := cons713
-      (𝟙×(moves trans F(concat))) zip F(cp F(cons) est(R))
-        = := Fcomp(cp F(cons), est(R))
-      (𝟙×(moves trans F(concat))) zip F(cp F(cons)) F(est(R))
-        = := ≜ gen
-      gen F(est(R))
-
-    /- The step of the fold: the `dom(π₂ head)` branch is `Q` (`gen`), the other starts from the singletons. `F(S)` keeps
-       the length of the accumulator, so the branch test and `π₁` pass through `(𝟙×F(S))`; `F(τ) ⊑ F(τ τ) F(est(S))`
-       as `est` of a singleton is its member; composition distributes over `∪`. -/
-
-    theorem compUnion(X : α ⟶ β, A : β ⟶ γ, B : β ⟶ γ) : X (A ∪ B) = (X A) ∪ (X B) by Rel.Lang.Tm.compUnion_den
-    theorem unionComp(A : α ⟶ β, B : α ⟶ β, X : β ⟶ γ) : (A ∪ B) X = (A X) ∪ (B X) by Rel.Lang.Tm.unionComp_den
-    theorem domLax(S : α ⟶ β) : (𝟙×F(S)) dom(π₂ head) ⊑ dom(π₂ head) (𝟙×F(S)) by Rel.Lang.Tm.domLax_den
-    theorem diffLax(S : α ⟶ β) : (𝟙×F(S)) (𝟙 − dom(π₂ head)) ⊑ (𝟙 − dom(π₂ head)) (𝟙×F(S)) by Rel.Lang.Tm.diffLax_den
-    theorem pi1Lax(T : α ⟶ β) : (𝟙×T) π₁ ⊑ π₁ by Rel.Lang.Tm.pi1Lax_den
-    theorem tauEst(S : [α] ⟶ [α]) : F(τ) ⊑ F(τ τ) F(est(S)) by Rel.Lang.Tm.tauEst_den
-
-    theorem stepFuse if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then (𝟙×F(est(R))) qStep ⊑ genStep F(est(R)) := calc
-      (𝟙×F(est(R))) qStep
-        := ≜ qStep
-      (𝟙×F(est(R))) ((dom(π₂ head)Q) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ)))
-        = := compUnion(𝟙×F(est(R)), dom(π₂ head)Q, (𝟙 − dom(π₂ head))π₁ F(τ))
-      ((𝟙×F(est(R))) (dom(π₂ head)Q)) ∪ ((𝟙×F(est(R))) ((𝟙 − dom(π₂ head))π₁ F(τ)))
-        ⊑ := domLax(est(R))
-      (dom(π₂ head)(𝟙×F(est(R)))Q) ∪ ((𝟙×F(est(R))) ((𝟙 − dom(π₂ head))π₁ F(τ)))
-        ⊑ := diffLax(est(R))
-      (dom(π₂ head)(𝟙×F(est(R)))Q) ∪ ((𝟙 − dom(π₂ head))(𝟙×F(est(R)))π₁ F(τ))
-        ⊑ := pi1Lax(F(est(R)))
-      (dom(π₂ head)(𝟙×F(est(R)))Q) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ))
-        ⊑ := fusion
-      (dom(π₂ head)gen F(est(R))) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ))
-        ⊑ := tauEst(R)
-      (dom(π₂ head)gen F(est(R))) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ τ) F(est(R)))
-        = := unionComp(dom(π₂ head)gen, (𝟙 − dom(π₂ head))π₁ F(τ τ), F(est(R)))
-      ((dom(π₂ head)gen) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ τ))) F(est(R))
-        = := ≜ genStep
-      genStep F(est(R))
-
-    -- `qfoldLe`'s `if` is `stepFuse`, under the hypotheses `fusion` and `estConcat` take of `R`
-    theorem cylLaws if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then qFold est(R) ⊑ paths est(R) := calc
-      qFold est(R)
-        ⊑ := qfoldLe
-      genFold F(est(R)) est(R)
-        ⊑ := estConcat(R)
-      genFold concat est(R)
-        = := ≜ paths
-      paths est(R)
-    test x qFold est(R) ⊑ x paths est(R)
 
 
 
