@@ -55,9 +55,18 @@ def Vals.lift : {A : Obj} → {n : USize} → Vals A n → ValsB true A n
   | .arr _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
   | .sum _ _, _, x => x
   | .one, _, _ => ()
-  | .fix _, _, x => x
+  | .fix _, _, ⟨m, lo, hi, d, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, d, f⟩
 
-/-- No row of `A`: no zero word per atom, an `arr` side of no cells, a sum of no rows (its summands `Vals.lift`ed). -/
+/-- A sum side's `n` rows of no value from the band atom: `Opt.nuls`, or the tag `false` over the summands `zl`, `zr`. -/
+def sumNilOf {va vb : USize → Type} (bd : Option QAtomicType) (n : USize) (zl : Except String (va n))
+    (zr : Except String (vb n)) : Except String (SumCols va vb n bd) :=
+  match bd with
+  | some t => Opt.nuls t n
+  | .none => do pure ⟨← tagCol n false, ← zl, ← zr⟩
+
+mutual
+/-- No row of `A`: no zero word per atom, an `arr` side of no cells, a sum of no rows (its summands `Vals.lift`ed). A
+`fix F` side has no cells and no shape rows. -/
 def Vals.none : (A : Obj) → Except String (Vals A 0)
   | .atom t => Arr.zeros t 0
   | .prod a b => do pure (← Vals.none a, ← Vals.none b)
@@ -66,11 +75,18 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 0))
     | .none => do pure (ValsB.ofGen h (← tagCol 0 false) (Vals.lift (← Vals.none a)) (Vals.lift (← Vals.none b)))
   | .one => pure ()
-  | .fix _ => throw "none: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
+  | .fix F => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Lang.PF.none F⟩
+/-- The columns of no shape row of `F`; a sum's summands are the null rows (`Lang.PF.zeros`) of no row. -/
+def Lang.PF.none : {b : Bool} → (F : Lang.PF Obj b) → Except String (Lang.PF.Cols false F 0)
+  | _, .one => pure ()
+  | _, .const A => Vals.none A
+  | _, .X => pure ()
+  | _, .sum f g _ => sumNilOf _ 0 (Lang.PF.zeros f 0) (Lang.PF.zeros g 0)
+  | _, .prod f g _ => do pure (← Lang.PF.none f, ← Lang.PF.none g)
 
 /-- `n` rows of `A` all in-band null, the filler of the rows a summand of a dense sum does not own (`ValsB true`): `Opt.fill`
-per atom column; an `arr` side of `n` null cells over no payload; a band sum `n` nulls; another `sum` side of tag `0` over
-two such summands. -/
+per atom column; an `arr` or `fix F` side of `n` null cells over no payload; a band sum `n` nulls; another `sum` side of
+tag `0` over two such summands. -/
 def Vals.zeros : (A : Obj) → (n : USize) → Except String (ValsB true A n)
   | .atom t, n => Opt.fill t n
   | .prod a b, n => do pure (← Vals.zeros a n, ← Vals.zeros b n)
@@ -79,7 +95,15 @@ def Vals.zeros : (A : Obj) → (n : USize) → Except String (ValsB true A n)
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t n))
     | .none => do pure (ValsB.ofGen h (← tagCol n false) (← Vals.zeros a n) (← Vals.zeros b n))
   | .one, _ => pure ()
-  | .fix _, _ => throw "zeros: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
+  | .fix F, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Arr.zeros .i64 0, ← Lang.PF.none F⟩
+/-- `n` null rows of the columns of `F`'s shape rows. -/
+def Lang.PF.zeros : {b : Bool} → (F : Lang.PF Obj b) → (n : USize) → Except String (Lang.PF.Cols true F n)
+  | _, .one, _ => pure ()
+  | _, .const A, n => Vals.zeros A n
+  | _, .X, _ => pure ()
+  | _, .sum f g _, n => sumNilOf _ n (Lang.PF.zeros f n) (Lang.PF.zeros g n)
+  | _, .prod f g _, n => do pure (← Lang.PF.zeros f n, ← Lang.PF.zeros g n)
+end
 
 /-- A summand column whose rows are all owned (`inl°`, `inr°` after the gather), as an `Arr` per atom: `Arr.of` refuses a
 column holding a null, which no owned row is; `what` names the producer. -/
@@ -89,7 +113,7 @@ def Vals.unlift (what : String) : {A : Obj} → {n : USize} → ValsB true A n �
   | .arr _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
   | .sum _ _, _, x => pure x
   | .one, _, _ => pure ()
-  | .fix _, _, x => pure x
+  | .fix _, n, ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, d, f⟩
 
 /-- The index columns of CROSS: `T = n · m` rows, `iR = pos / m`, `iS = pos % m` (`colMap` of the positions and
 the post steps `(.rdiv, m)`, `(.rmod, m)`). `.rdiv`, `.rmod` read their words signed, so `n · m + m` stays below

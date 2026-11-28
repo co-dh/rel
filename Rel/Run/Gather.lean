@@ -133,7 +133,7 @@ def ValsB.gather (m : USize) (ix : Enc) : {o : Bool} → {A : Obj} → {n : USiz
       do pure (ValsB.ofGen h (← Arr.gather m ix tag) (← ValsB.gather m ix x) (← ValsB.gather m ix y))
   -- no column, but `ix` is checked as every side's is: gathering the positions `0 … n-1` refuses an index past `n`
   | _, .one, n, _ => do let _ ← Arr.gather m ix (Arr.mk (t := .i64) (n := n) .pos trivial rfl); pure ()
-  | _, .fix _, _, _ => throw "gather: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
+  | _, .fix _, _, ⟨c, lo, hi, d, f⟩ => do pure ⟨c, ← ColB.gather m ix lo, ← ColB.gather m ix hi, d, f⟩
 
 /-- The positions of the `1` words among the `m` words `b` (each `0` or `1`), ascending, and their count `K`. WHERE
 as `scan → scatter`, O(m) and no sort: the prefix sum `s` of `b` (`kscan .add`, one segment) returns the count `K` as
