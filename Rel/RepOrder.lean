@@ -58,19 +58,21 @@ theorem flatMap_range_lt {k : Nat} {F G : Nat → List Nat} (hF : ∀ a, (F a).l
         (lt_of_append_lt (by simp [List.length_flatMap, hF, hG]) e h)
       exact ⟨p, by omega, hq, hlt⟩
 
-/-- **An array by its first difference**: equal up to `p`, then `xs` ends there and `ys` goes on, or both go on with
-`xs`' element below `ys`'. -/
-theorem Obj.lt_arr_of (b : Obj) : ∀ (p : Nat) (xs ys : List b.El), (∀ q < p, xs[q]? = ys[q]?) →
-    (xs.length = p ∧ p < ys.length ∨ ∃ x y, xs[p]? = some x ∧ ys[p]? = some y ∧ b.lt x y) → (Obj.arr b).lt xs ys
+/-- **An array keyed element by element by its first difference** (`k` self-delimiting, `hk`): equal up to `p`, then
+`xs` ends there and `ys` goes on, or both go on with `xs`' element's key below `ys`'. -/
+theorem listKey_lt_of {β : Type} (k : β → List Nat) (hk : ∀ x y r s, k x ++ r = k y ++ s → k x = k y) :
+    ∀ (p : Nat) (xs ys : List β), (∀ q < p, xs[q]? = ys[q]?) →
+    (xs.length = p ∧ p < ys.length ∨ ∃ x y, xs[p]? = some x ∧ ys[p]? = some y ∧ k x < k y) →
+      xs.foldr (fun x t => 1 :: k x ++ t) [0] < ys.foldr (fun x t => 1 :: k x ++ t) [0]
   | 0, [], [], _, h => by simp at h
-  | 0, [], y :: ys, _, _ => Obj.lt_nil_cons b y ys
+  | 0, [], y :: ys, _, _ => List.cons_lt_cons_iff.2 (.inl Nat.zero_lt_one)
   | 0, _ :: _, [], _, h => by simp at h
-  | 0, x :: xs, y :: ys, _, h => (Obj.lt_cons b x y xs ys).2 (.inl (by simpa using h))
+  | 0, x :: xs, y :: ys, _, h => (listKey_lt_cons k hk x y xs ys).2 (.inl (by simpa using h))
   | _ + 1, [], _, _, h => by simp at h
   | p + 1, x :: xs, [], he, _ => by have := he 0 (by omega); simp at this
   | p + 1, x :: xs, y :: ys, he, h => by
     obtain rfl : x = y := by have := he 0 (by omega); simpa using this
-    exact (Obj.lt_cons b x x xs ys).2 (.inr ⟨rfl, Obj.lt_arr_of b p xs ys
+    exact (listKey_lt_cons k hk x x xs ys).2 (.inr ⟨rfl, listKey_lt_of k hk p xs ys
       (fun q hq => by simpa using he (q + 1) (by omega)) (by simpa using h)⟩)
 
 /-- **A nullable column's codes order its rows as `1+t`**: row `q`'s codes (`nulCodes`) are `[0, 0]` at a null and
@@ -133,6 +135,187 @@ theorem Arr.lt_of_codes {t : QAtomicType} {n : USize} (x : Arr t n) {cs}
   rw [Opt.get_ofArr, Opt.get_ofArr] at hl
   exact (Obj.lt_inr _ _ _ _).1 hl
 
+/-- **Codes below, cell below**, for a `cells` key over owned cells inside their payload: the payload's rows `r`, whose
+codes are equal only at equal rows (`heq`) and ordered as their keys `k` (`hord`), make row `i`'s cell below row `i'`'s
+in the order of an array keyed by `k`. The order law of an `arr` side and of a `fix F` side. -/
+theorem cellsLt_of_codes {β : Type} (k : β → List Nat) (hk : ∀ x y r s, k x ++ r = k y ++ s → k x = k y)
+    {o : Bool} {n c : USize} {lo hi : ColB o .i64 n} {fs : List (AscKey × Enc)} (r : Fin c.toNat → β) (d : β)
+    {P : Fin n.toNat → Prop} {cs} (hl : ColB.OwnedOn lo P) (hh : ColB.OwnedOn hi P)
+    (hb : ∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (c.toNat : Int))
+    (hc : [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)].mapM (ascCol n) = .ok cs)
+    (heq : ∀ {cs'}, fs.mapM (ascCol c) = .ok cs' → ∀ j j' : Fin c.toNat, seenKey c fs j = seenKey c fs j' → r j = r j')
+    (hord : ∀ {cs'}, fs.mapM (ascCol c) = .ok cs' → ∀ j j' : Fin c.toNat,
+      (seenKey c fs j).map UInt64.toNat < (seenKey c fs j').map UInt64.toNat → k (r j) < k (r j'))
+    (i i' : Fin n.toNat) (hPi : P i) (hPi' : P i')
+    (h : (seenKey n [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)] i).map UInt64.toNat <
+      (seenKey n [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)] i').map UInt64.toNat) :
+    (sliceRows lo hi i r).foldr (fun x t => 1 :: k x ++ t) [0] <
+      (sliceRows lo hi i' r).foldr (fun x t => 1 :: k x ++ t) [0] := by
+  obtain ⟨hfl, ⟨cs', hcs'⟩, -⟩ := cells_codes hl hh hb hc
+  have hr : ∀ q : Fin n.toNat, P q → (seenKey n [(AscKey.cells n c lo.enc hi.enc fs, .pos)] q).map UInt64.toNat =
+      (List.range c.toNat).flatMap fun p =>
+        (if p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) q.1.toUInt64 then 1 else 0) ::
+        (ascKeys c fs).map fun z => if p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc)
+          q.1.toUInt64 then (z[cellStart (Enc.raw .i64 n lo.enc) q.1.toUInt64 + p]?.getD 0).toNat else 0 :=
+    fun q hq => by
+      rw [seenKey_cells_raw q (hfl q hq).1 (hfl q hq).2]
+      simp only [cellFns, List.map_flatMap, List.map_cons, List.map_map, Function.comp_def]
+      congr 1; funext p
+      by_cases hp : p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) q.1.toUInt64 <;> simp [hp]
+  rw [hr i hPi, hr i' hPi'] at h
+  obtain ⟨p, -, hq, hp⟩ := flatMap_range_lt (k := (ascKeys c fs).length + 1) (by simp) (by simp) _ h
+  have bound : ∀ (q : Fin n.toNat), P q → ∀ k, k < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc)
+      q.1.toUInt64 → cellStart (Enc.raw .i64 n lo.enc) q.1.toUInt64 + k < c.toNat := fun q hq k hk => by
+    have := cell_le_of (hfl q hq).1 (hfl q hq).2 (hb q hq); omega
+  have get : ∀ (q : Fin n.toNat) (hq : P q) k (hk : k < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc)
+      q.1.toUInt64), (sliceRows lo hi q r)[k]? = some (r ⟨_, bound q hq k hk⟩) :=
+    fun q hq k hk => by rw [sliceRows_cell r d q (hfl q hq).1 (hfl q hq).2 (hb q hq)]; simp [hk, bound q hq k hk]
+  have len : ∀ q : Fin n.toNat, P q → (sliceRows lo hi q r).length =
+      cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) q.1.toUInt64 := fun q hq => by
+    rw [sliceRows_cell r d q (hfl q hq).1 (hfl q hq).2 (hb q hq)]; simp
+  -- below `p` the blocks agree: one reach flag, and where both reach, one element
+  have flag : ∀ q < p, (q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64 ↔
+      q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64) := fun q hqp => by
+    have := (List.cons.inj (hq q hqp)).1
+    by_cases a1 : q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64 <;>
+      by_cases a2 : q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64 <;>
+      simp [a1, a2] at this ⊢
+  have elem : ∀ q < p, ∀ (h1 : q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64)
+      (h2 : q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64),
+      (sliceRows lo hi i r)[q]? = (sliceRows lo hi i' r)[q]? :=
+    fun q hqp h1 h2 => by
+      have e := (List.cons.inj (hq q hqp)).2
+      simp only [if_pos h1, if_pos h2] at e
+      rw [get i hPi q h1, get i' hPi' q h2]
+      exact congrArg some (heq hcs' _ _ (map_toNat_inj (by
+        simpa only [seenKey, List.map_map, Function.comp_def] using e)))
+  apply listKey_lt_of k hk p _ _ fun q hqp => ?_
+  · simp only [List.cons_lt_cons_iff] at hp
+    rcases hp with hlt | ⟨hfl, hlt⟩
+    · by_cases a1 : p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64 <;>
+        by_cases a2 : p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64 <;>
+        simp [a1, a2] at hlt
+      refine .inl ⟨?_, by rw [len i' hPi']; exact a2⟩
+      rw [len i hPi]
+      rcases Nat.eq_zero_or_pos p with h0 | h0
+      · omega
+      · have := (flag (p - 1) (by omega)).2 (by omega); omega
+    · by_cases a1 : p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64
+      · have a2 : p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64 := by
+          refine Classical.byContradiction fun a2 => ?_; simp [a1, a2] at hfl
+        simp only [if_pos a1, if_pos a2] at hlt
+        exact .inr ⟨_, _, get i hPi p a1, get i' hPi' p a2, hord hcs' _ _ (by
+          simpa only [seenKey, List.map_map, Function.comp_def] using hlt)⟩
+      · have a2 : ¬ p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64 := by
+          intro a2; simp [a1, a2] at hfl
+        simp only [if_neg a1, if_neg a2] at hlt
+        exact absurd hlt (List.lt_irrefl _)
+  · -- below `p` both cells reach `q`, or neither does and both rows end before `q`
+    by_cases h1 : q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64
+    · exact elem q hqp h1 ((flag q hqp).1 h1)
+    · have h2 := mt (flag q hqp).2 h1
+      rw [List.getElem?_eq_none (by rw [len i hPi]; omega), List.getElem?_eq_none (by rw [len i' hPi']; omega)]
+
+/-- **Codes below, sum row below**, from the view of a sum side's columns: the band's codes order its `Opt` (`hband`
+reads a band row's key as `1+t`'s), else the tag orders `inl` before `inr`, and on one tag the summand both rows sit
+in (`hx`, `hy`) orders them, its other summand's codes tied (`hux`, `huy`). `ks` keys a sum by its tag first. -/
+theorem sumLt_of_codes {va vb : USize → Type} {α β : Type} {n : USize} {bd : Option QAtomicType}
+    {ka : α → List Nat} {kb : β → List Nat} {ks : Sum α β → List Nat}
+    (optEl : {t : QAtomicType} → bd = some t → Option (El t) → Sum α β)
+    (hl : ∀ x, ks (.inl x) = 0 :: ka x) (hr : ∀ y, ks (.inr y) = 1 :: kb y)
+    (hband : ∀ {t : QAtomicType} (h : bd = some t) (v : Option (El t)),
+      ks (optEl h v) = (Obj.opt (.atom t)).key (v.elim (.inl ()) .inr))
+    {ra : va n → Fin n.toNat → α} {rb : vb n → Fin n.toNat → β}
+    {cx : va n → Except String (List (AscKey × Enc))} {cy : vb n → Except String (List (AscKey × Enc))}
+    {wx : va n → (Fin n.toNat → Prop) → Prop} {wy : vb n → (Fin n.toNat → Prop) → Prop}
+    (hux : ∀ x P, wx x P → ∀ {es}, cx x = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, ¬P i → ¬P i' → seenKey n es i = seenKey n es i')
+    (huy : ∀ y P, wy y P → ∀ {es}, cy y = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, ¬P i → ¬P i' → seenKey n es i = seenKey n es i')
+    (hx : ∀ x P, wx x P → ∀ {es}, cx x = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, P i → P i' → (seenKey n es i).map UInt64.toNat < (seenKey n es i').map UInt64.toNat →
+        ka (ra x i) < ka (ra x i'))
+    (hy : ∀ y P, wy y P → ∀ {es}, cy y = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, P i → P i' → (seenKey n es i).map UInt64.toNat < (seenKey n es i').map UInt64.toNat →
+        kb (rb y i) < kb (rb y i'))
+    (v : SV va vb n bd) (P : Fin n.toNat → Prop) (hw : sumWFOf wx wy P v) {es : List (AscKey × Enc)}
+    (hes : sumColsOf cx cy v = .ok es) {cs} (hc : es.mapM (ascCol n) = .ok cs) (i i' : Fin n.toNat) (hPi : P i)
+    (hPi' : P i') (h : (seenKey n es i).map UInt64.toNat < (seenKey n es i').map UInt64.toNat) :
+    ks (sumRowOf optEl ra rb i v) < ks (sumRowOf optEl ra rb i' v) := by
+  cases v with
+  | opt hb x =>
+    simp only [sumColsOf, Except.ok.injEq] at hes; subst hes
+    simp only [sumRowOf, hband]
+    exact Opt.lt_of_codes x hc i i' h
+  | gen hb tag x y =>
+    simp only [sumWFOf] at hw
+    obtain ⟨xs, ys, rfl, hxs, hys⟩ := sumColsOf_gen hes
+    obtain ⟨c0, c12, hc0, hc12, -⟩ := mapM_append_ok (l1 := [(.atom .u1, tag.enc)]) (l2 := xs ++ ys) hc
+    obtain ⟨c1, c2, hc1, hc2, -⟩ := mapM_append_ok hc12
+    obtain ⟨hvt, heq⟩ := Arr.eq_of_codes tag hc0
+    have hs : ∀ (e1 e2 : List (AscKey × Enc)) q, seenKey n (e1 ++ e2) q = seenKey n e1 q ++ seenKey n e2 q :=
+      fun _ _ q => by simp [seenKey, ascKeys_append]
+    rw [show (AscKey.atom .u1, tag.enc) :: (xs ++ ys) = [(AscKey.atom .u1, tag.enc)] ++ (xs ++ ys) from rfl,
+      hs, hs, hs, hs, List.map_append, List.map_append, List.map_append, List.map_append] at h
+    simp only [sumRowOf]
+    by_cases et : (seenKey n [(.atom .u1, tag.enc)] i).map UInt64.toNat =
+        (seenKey n [(.atom .u1, tag.enc)] i').map UInt64.toNat
+    · have ht := heq i i' (map_toNat_inj et)
+      rw [et, lt_append_left_iff] at h
+      rw [ht]
+      cases htt : tag.get i'
+      · have ky : seenKey n ys i = seenKey n ys i' :=
+          huy y _ hw.2.2 hys hc2 i i' (fun hh => absurd (hh.2.symm.trans (ht.trans htt)) (by decide))
+            (fun hh => absurd (hh.2.symm.trans htt) (by decide))
+        rw [ky] at h
+        have hx' : (seenKey n xs i).map UInt64.toNat < (seenKey n xs i').map UInt64.toNat := by
+          by_cases e : (seenKey n xs i).map UInt64.toNat = (seenKey n xs i').map UInt64.toNat
+          · rw [e] at h; exact absurd h (List.lt_irrefl _)
+          · exact lt_of_append_lt (by simp [seenKey]) e h
+        simp only [Bool.false_eq_true, ↓reduceIte, hl]
+        exact List.cons_lt_cons_iff.2 (.inr ⟨rfl, hx x _ hw.2.1 hxs hc1 i i' ⟨hPi, ht.trans htt⟩ ⟨hPi', htt⟩ hx'⟩)
+      · have kx : seenKey n xs i = seenKey n xs i' :=
+          hux x _ hw.2.1 hxs hc1 i i' (fun hh => absurd (hh.2.symm.trans (ht.trans htt)) (by decide))
+            (fun hh => absurd (hh.2.symm.trans htt) (by decide))
+        rw [kx, lt_append_left_iff] at h
+        simp only [↓reduceIte, hr]
+        exact List.cons_lt_cons_iff.2 (.inr ⟨rfl, hy y _ hw.2.2 hys hc2 i i' ⟨hPi, ht.trans htt⟩ ⟨hPi', htt⟩ h⟩)
+    · have hT := Arr.lt_of_codes tag hc0 i i' (lt_of_append_lt (by simp [seenKey]) et h)
+      revert hT
+      cases tag.get i <;> cases tag.get i' <;> intro hT
+      · exact absurd hT (Obj.lt_irrefl _ _)
+      · simp only [Bool.false_eq_true, ↓reduceIte, hl, hr]
+        exact List.cons_lt_cons_iff.2 (.inl Nat.zero_lt_one)
+      · exact absurd hT (by decide)
+      · exact absurd hT (Obj.lt_irrefl _ _)
+
+/-- A band shape row's key is `1+t`'s: `Lang.PF.optEl` reads the null as `inl ()`, a value as its `inr`. -/
+theorem Lang.PF.optEl_key {a b c : Bool} (f : Lang.PF Obj a) (g : Lang.PF Obj b) (e : c = (a || b)) {t : QAtomicType}
+    (h : Obj.band (f.app .one) (g.app .one) = some t) (v : Option (El t)) :
+    (Lang.PF.sum f g e).shKey (Lang.PF.optEl f g h v) = (Obj.opt (.atom t)).key (v.elim (.inl ()) .inr) := by
+  -- `optEl` takes `Obj.band_some h` apart with a motive that ignores it
+  have k : ∀ {a b : Prop} {α : Type} (c : α) (p : a ∧ b), @And.rec a b (fun _ => α) (fun _ _ => c) p = c :=
+    fun _ p => by cases p; rfl
+  unfold Lang.PF.optEl
+  obtain ⟨hf, hg⟩ := Obj.band_some h
+  cases g with
+  | const A =>
+    simp only [Lang.PF.app] at hg; subst hg
+    cases f with
+    | one => cases v <;> simp [k, Lang.PF.shKey, Obj.key]
+    | X => cases v <;> simp [k, Lang.PF.shKey, Obj.key]
+    | const B =>
+      simp only [Lang.PF.app] at hf; subst hf
+      cases v <;> simp [k, Lang.PF.shKey, Obj.key]
+    | sum _ _ _ => exact nomatch hf
+    | prod _ _ _ => exact nomatch hf
+  | one => exact nomatch hg
+  | X => exact nomatch hg
+  | sum _ _ _ => exact nomatch hg
+  | prod _ _ _ => exact nomatch hg
+
+mutual
 /-- **Codes below, element below**, over any side whose columns `kasc` reads: row `i`'s codes (`seenKey`) below row
 `i'`'s in the lexicographic order make `x`'s row `i` below its row `i'` in `Obj.lt`. -/
 theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : ValsB o A n) → (P : Fin n.toNat → Prop) →
@@ -171,122 +354,78 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
         ValsB.lt_of_codes x.2 P hw.2 h2 hc2 i i' hPi hPi' h⟩
     · exact .inl (ValsB.lt_of_codes x.1 P hw.1 h1 hc1 i i' hPi hPi' (lt_of_append_lt (by simp [seenKey]) e h))
   | .arr b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
-    obtain ⟨hfl, fs, hfs, ⟨cs', hcs'⟩, -⟩ := ValsB.cols_arr hw hes hc
-    have ⟨_, _, hwb, hwf⟩ := hw
+    obtain ⟨-, fs, hfs, -, -⟩ := ValsB.cols_arr hw hes hc
     obtain rfl : es = [(.cells n c lo.enc hi.enc fs, .pos)] := by
       simp only [ValsB.cols, hfs, bind, Except.bind, pure, Except.pure] at hes; exact (Except.ok.inj hes).symm
-    have hr : ∀ q : Fin n.toNat, P q → (seenKey n [(AscKey.cells n c lo.enc hi.enc fs, .pos)] q).map UInt64.toNat =
-        (List.range c.toNat).flatMap fun p =>
-          (if p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) q.1.toUInt64 then 1 else 0) ::
-          (ascKeys c fs).map fun z => if p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc)
-            q.1.toUInt64 then (z[cellStart (Enc.raw .i64 n lo.enc) q.1.toUInt64 + p]?.getD 0).toNat else 0 :=
-      fun q hq => by
-        rw [seenKey_cells_raw q (hfl q hq).1 (hfl q hq).2]
-        simp only [cellFns, List.map_flatMap, List.map_cons, List.map_map, Function.comp_def]
-        congr 1; funext p
-        by_cases hp : p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) q.1.toUInt64 <;> simp [hp]
-    rw [hr i hPi, hr i' hPi'] at h
-    obtain ⟨p, -, hq, hp⟩ := flatMap_range_lt (k := (ascKeys c fs).length + 1) (by simp) (by simp) _ h
-    have bound : ∀ (q : Fin n.toNat), P q → ∀ k, k < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc)
-        q.1.toUInt64 → cellStart (Enc.raw .i64 n lo.enc) q.1.toUInt64 + k < c.toNat := fun q hq k hk => by
-      have := ValsB.cell_le (hfl q hq).1 (hfl q hq).2 hw hq; omega
-    have get : ∀ (q : Fin n.toNat) (hq : P q) k (hk : k < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc)
-        q.1.toUInt64), (ValsB.row (A := .arr b) ⟨c, lo, hi, f⟩ q)[k]? = some (f.row ⟨_, bound q hq k hk⟩) :=
-      fun q hq k hk => by rw [ValsB.row_arr q (hfl q hq).1 (hfl q hq).2 (hwb q hq)]; simp [hk, bound q hq k hk]
-    have len : ∀ q : Fin n.toNat, P q → (ValsB.row (A := .arr b) ⟨c, lo, hi, f⟩ q).length =
-        cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) q.1.toUInt64 := fun q hq => by
-      rw [ValsB.row_arr q (hfl q hq).1 (hfl q hq).2 (hwb q hq)]; simp
-    -- below `p` the blocks agree: one reach flag, and where both reach, one element
-    have flag : ∀ q < p, (q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64 ↔
-        q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64) := fun q hqp => by
-      have := (List.cons.inj (hq q hqp)).1
-      by_cases a1 : q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64 <;>
-        by_cases a2 : q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64 <;>
-        simp [a1, a2] at this ⊢
-    have elem : ∀ q < p, ∀ (h1 : q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64)
-        (h2 : q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64),
-        (ValsB.row (A := .arr b) ⟨c, lo, hi, f⟩ i)[q]? = (ValsB.row (A := .arr b) ⟨c, lo, hi, f⟩ i')[q]? :=
-      fun q hqp h1 h2 => by
-        have e := (List.cons.inj (hq q hqp)).2
-        simp only [if_pos h1, if_pos h2] at e
-        rw [get i hPi q h1, get i' hPi' q h2]
-        exact congrArg some (ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' _ _ trivial trivial (map_toNat_inj (by
-          simpa only [seenKey, List.map_map, Function.comp_def] using e)))
-    apply Obj.lt_arr_of b p _ _ fun q hqp => ?_
-    · simp only [List.cons_lt_cons_iff] at hp
-      rcases hp with hlt | ⟨hfl, hlt⟩
-      · by_cases a1 : p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64 <;>
-          by_cases a2 : p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64 <;>
-          simp [a1, a2] at hlt
-        refine .inl ⟨?_, by rw [len i' hPi']; exact a2⟩
-        rw [len i hPi]
-        rcases Nat.eq_zero_or_pos p with h0 | h0
-        · omega
-        · have := (flag (p - 1) (by omega)).2 (by omega); omega
-      · by_cases a1 : p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64
-        · have a2 : p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64 := by
-            refine Classical.byContradiction fun a2 => ?_; simp [a1, a2] at hfl
-          simp only [if_pos a1, if_pos a2] at hlt
-          exact .inr ⟨_, _, get i hPi p a1, get i' hPi' p a2, ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' _ _ trivial trivial (by
-            simpa only [seenKey, List.map_map, Function.comp_def] using hlt)⟩
-        · have a2 : ¬ p < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i'.1.toUInt64 := by
-            intro a2; simp [a1, a2] at hfl
-          simp only [if_neg a1, if_neg a2] at hlt
-          exact absurd hlt (List.lt_irrefl _)
-    · -- below `p` both cells reach `q`, or neither does and both rows end before `q`
-      by_cases h1 : q < cellLen (Enc.raw .i64 n lo.enc) (Enc.raw .i64 n hi.enc) i.1.toUInt64
-      · exact elem q hqp h1 ((flag q hqp).1 h1)
-      · have h2 := mt (flag q hqp).2 h1
-        rw [List.getElem?_eq_none (by rw [len i hPi]; omega), List.getElem?_eq_none (by rw [len i' hPi']; omega)]
+    exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hw.1 hw.2.1 hw.2.2.1 hc
+      (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' j j' trivial trivial e)
+      (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
+  | .fix F, o, n, ⟨c, lo, hi, d, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
+    obtain ⟨hl, hh, hb, hwf, ht⟩ := hw
+    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    rename_i fs hfs
+    cases hes
+    -- an owned cell is a tree (`TreeOK`), which `Obj.treeOf` reads as it is
+    show (Obj.fix F).key (Obj.treeOf F (sliceRows lo hi i (Lang.PF.row f))) <
+      (Obj.fix F).key (Obj.treeOf F (sliceRows lo hi i' (Lang.PF.row f)))
+    simp only [Obj.treeOf, dif_pos (ht i hPi), dif_pos (ht i' hPi'), Obj.key]
+    exact cellsLt_of_codes F.shKey (Lang.PF.shKey_prefix F) (Lang.PF.row f) F.shDflt hl hh hb hc
+      (fun hcs' j j' e => Lang.PF.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
+      (fun hcs' j j' e => Lang.PF.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .sum a b, o, n, s, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
-    rcases hv : s.view with ⟨hb, x⟩ | ⟨hb, tag, x, y⟩
-    · simp only [ValsB.cols, hv, Except.ok.injEq] at hes; subst hes
-      obtain ⟨rfl, rfl⟩ := Obj.band_some hb
-      have e : ∀ v, Obj.optEl hb v = v.elim (.inl ()) .inr := fun v => by
-        unfold Obj.optEl; generalize Obj.band_some hb = p; obtain ⟨p1, p2⟩ := p; cases v <;> rfl
-      simp only [ValsB.row, hv, e]
-      exact Opt.lt_of_codes x hc i i' h
-    simp only [ValsB.WFOn, hv] at hw
-    obtain ⟨xs, ys, rfl, hxs, hys⟩ := ValsB.cols_sum hv hes
-    obtain ⟨c0, c12, hc0, hc12, -⟩ := mapM_append_ok (l1 := [(.atom .u1, tag.enc)]) (l2 := xs ++ ys) hc
-    obtain ⟨c1, c2, hc1, hc2, -⟩ := mapM_append_ok hc12
-    obtain ⟨hvt, heq⟩ := Arr.eq_of_codes tag hc0
-    have hs : ∀ (e1 e2 : List (AscKey × Enc)) q, seenKey n (e1 ++ e2) q = seenKey n e1 q ++ seenKey n e2 q :=
-      fun _ _ q => by simp [seenKey, ascKeys_append]
-    rw [show (AscKey.atom .u1, tag.enc) :: (xs ++ ys) = [(AscKey.atom .u1, tag.enc)] ++ (xs ++ ys) from rfl,
-      hs, hs, hs, hs, List.map_append, List.map_append, List.map_append, List.map_append] at h
-    simp only [ValsB.row, hv]
-    by_cases et : (seenKey n [(.atom .u1, tag.enc)] i).map UInt64.toNat =
-        (seenKey n [(.atom .u1, tag.enc)] i').map UInt64.toNat
-    · have ht := heq i i' (map_toNat_inj et)
-      rw [et, lt_append_left_iff] at h
-      rw [ht]
-      cases htt : tag.get i'
-      · have ky : seenKey n ys i = seenKey n ys i' :=
-          ValsB.codes_of_unowned y _ hw.2.2 hys hc2 i i' (fun hh => absurd (hh.2.symm.trans (ht.trans htt)) (by decide))
-            (fun hh => absurd (hh.2.symm.trans htt) (by decide))
-        rw [ky] at h
-        have hx : (seenKey n xs i).map UInt64.toNat < (seenKey n xs i').map UInt64.toNat := by
-          by_cases e : (seenKey n xs i).map UInt64.toNat = (seenKey n xs i').map UInt64.toNat
-          · rw [e] at h; exact absurd h (List.lt_irrefl _)
-          · exact lt_of_append_lt (by simp [seenKey]) e h
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        exact (Obj.lt_inl a b _ _).2 (ValsB.lt_of_codes x _ hw.2.1 hxs hc1 i i' ⟨hPi, ht.trans htt⟩ ⟨hPi', htt⟩ hx)
-      · have kx : seenKey n xs i = seenKey n xs i' :=
-          ValsB.codes_of_unowned x _ hw.2.1 hxs hc1 i i' (fun hh => absurd (hh.2.symm.trans (ht.trans htt)) (by decide))
-            (fun hh => absurd (hh.2.symm.trans htt) (by decide))
-        rw [kx, lt_append_left_iff] at h
-        simp only [↓reduceIte]
-        exact (Obj.lt_inr a b _ _).2 (ValsB.lt_of_codes y _ hw.2.2 hys hc2 i i' ⟨hPi, ht.trans htt⟩ ⟨hPi', htt⟩ h)
-    · have hT := Arr.lt_of_codes tag hc0 i i' (lt_of_append_lt (by simp [seenKey]) et h)
-      revert hT
-      cases tag.get i <;> cases tag.get i' <;> intro hT
-      · exact absurd hT (Obj.lt_irrefl _ _)
-      · exact Obj.lt_inl_inr a b _ _
-      · exact absurd hT (by decide)
-      · exact absurd hT (Obj.lt_irrefl _ _)
+    simp only [ValsB.WFOn] at hw; simp only [ValsB.cols] at hes; simp only [ValsB.row]
+    exact sumLt_of_codes (ks := (Obj.sum a b).key) Obj.optEl (fun _ => rfl) (fun _ => rfl)
+      (fun hb v => by
+        obtain ⟨rfl, rfl⟩ := Obj.band_some hb
+        show (Obj.sum _ _).key (Obj.optEl hb v) = _
+        unfold Obj.optEl; generalize Obj.band_some hb = p; obtain ⟨p1, p2⟩ := p; cases v <;> rfl)
+      (fun x P hw _ hes _ hc i i' hp hp' => ValsB.codes_of_unowned x P hw hes hc i i' hp hp')
+      (fun y P hw _ hes _ hc i i' hp hp' => ValsB.codes_of_unowned y P hw hes hc i i' hp hp')
+      (fun x P hw _ hes _ hc i i' hp hp' h => ValsB.lt_of_codes x P hw hes hc i i' hp hp' h)
+      (fun y P hw _ hes _ hc i i' hp hp' h => ValsB.lt_of_codes y P hw hes hc i i' hp hp' h) _ P hw hes hc i i' hPi hPi' h
   | .one, _, _, _, _, _, es, hes, _, _, _, _, _, _, h => by
     simp only [ValsB.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys] at h
+/-- **Codes below, shape row below**: `ValsB.lt_of_codes` over the columns of `F`'s shape rows, in the order of their
+keys (`Lang.PF.shKey`). -/
+theorem Lang.PF.lt_of_codes : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (x : Lang.PF.Cols o F n) →
+    (P : Fin n.toNat → Prop) → Lang.PF.WFOn x P → {es : List (AscKey × Enc)} → Lang.PF.cols x = .ok es →
+    ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+    ∀ i i' : Fin n.toNat, P i → P i' → (seenKey n es i).map UInt64.toNat < (seenKey n es i').map UInt64.toNat →
+      F.shKey (Lang.PF.row x i) < F.shKey (Lang.PF.row x i')
+  | _, _, .one, _, _, _, _, es, hes, _, _, _, _, _, _, h => by
+    simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys] at h
+  | _, _, .X, _, _, _, _, es, hes, _, _, _, _, _, _, h => by
+    simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys] at h
+  | _, _, .const _, _, x, P, hw, _, hes, _, hc, i, i', hPi, hPi', h => ValsB.lt_of_codes x P hw hes hc i i' hPi hPi' h
+  | _, _, .prod f g _, n, x, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
+    simp only [Lang.PF.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    rename_i es1 h1
+    split at hes; · cases hes
+    rename_i es2 h2
+    cases hes
+    obtain ⟨cs1, cs2, hc1, hc2, -⟩ := mapM_append_ok hc
+    have hs : ∀ q, seenKey n (es1 ++ es2) q = seenKey n es1 q ++ seenKey n es2 q := fun q => by
+      simp [seenKey, ascKeys_append]
+    rw [hs, hs, List.map_append, List.map_append] at h
+    show f.shKey (Lang.PF.row x.1 i) ++ g.shKey (Lang.PF.row x.2 i) <
+      f.shKey (Lang.PF.row x.1 i') ++ g.shKey (Lang.PF.row x.2 i')
+    by_cases e : (seenKey n es1 i).map UInt64.toNat = (seenKey n es1 i').map UInt64.toNat
+    · rw [e, lt_append_left_iff] at h
+      rw [Lang.PF.row_of_codes x.1 P hw.1 h1 hc1 i i' hPi hPi' (map_toNat_inj e), lt_append_left_iff]
+      exact Lang.PF.lt_of_codes x.2 P hw.2 h2 hc2 i i' hPi hPi' h
+    · have l1 := Lang.PF.lt_of_codes x.1 P hw.1 h1 hc1 i i' hPi hPi' (lt_of_append_lt (by simp [seenKey]) e h)
+      exact (lt_append_iff_of (Lang.PF.shKey_prefix f _ _) (fun e => List.lt_irrefl _ (e ▸ l1)) _ _).2 l1
+  | _, _, .sum f g e', n, s, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
+    simp only [Lang.PF.WFOn] at hw; simp only [Lang.PF.cols] at hes; simp only [Lang.PF.row]
+    exact sumLt_of_codes (ks := (Lang.PF.sum f g e').shKey) (Lang.PF.optEl f g) (fun _ => rfl) (fun _ => rfl)
+      (fun hb v => Lang.PF.optEl_key f g e' hb v)
+      (fun x P hw _ hes _ hc i i' hp hp' => Lang.PF.codes_of_unowned x P hw hes hc i i' hp hp')
+      (fun y P hw _ hes _ hc i i' hp hp' => Lang.PF.codes_of_unowned y P hw hes hc i i' hp hp')
+      (fun x P hw _ hes _ hc i i' hp hp' h => Lang.PF.lt_of_codes x P hw hes hc i i' hp hp' h)
+      (fun y P hw _ hes _ hc i i' hp hp' h => Lang.PF.lt_of_codes y P hw hes hc i i' hp hp' h) _ P hw hes hc i i' hPi hPi' h
+end
 
 /-- **`Λ`'s order law**: on a side of pairs whose columns `kasc` reads, two rows of one key whose codes
 ascend strictly hold values ascending in `Obj.lt`. -/

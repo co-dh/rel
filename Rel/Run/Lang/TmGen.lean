@@ -185,7 +185,7 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   | .arr B, _, .mem => GenK.ofVals (.arr B) B Tab.mem
   | A, .sum _ B, .inl => GenK.ofVals A _ (Tab.inl (B := B))
   | B, .sum A _, .inr => GenK.ofVals B _ (Tab.inr (A := A))
-  | _, _, .alpha .. => .tab (.error "α: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out")
+  | _, _, .alpha .. => .tab (.error "α: the column of a `fix F` side is laid out (FIXF-7), but its run (cat plus one row) is not built yet")
   | .arr Y, V, .foldr e S => GenK.foldr Y V (e.code η) (S.code η)
   | .arr Y, V, .fold e S => GenK.fold Y V (e.code η) (S.code η)
   | A, B, .var k => η k A B

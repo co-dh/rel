@@ -21,12 +21,14 @@ def atomKey (a : QAtom) : List Nat := match ascOrd a.type with
   | some f => [(f (Column.bitsOf a)).toNat]
   | none => []
 
+mutual
 /-- The key of an element, a list of naturals compared lexicographically (`Obj.lt`). At a fixed-width atom it is
     `atomKey` (a symbol at its id, ordered as `i64`). Each key is
     self-delimiting (`Obj.key_prefix`), so a pair's key is its components' keys side by side and orders
     them lexicographically; an array's elements each follow a `1` and the array ends in `0`, so a proper
-    prefix sorts first; a sum's tag leads, `inl` before `inr`. A general atom has no kernel order
-    (`orderKind .general = none`) and keys as `[]`: all general atoms tie, and so do all `fix F` elements until FIXF-7. -/
+    prefix sorts first; a sum's tag leads, `inl` before `inr`. A `fix F` element is keyed as the array of its
+    preorder shape rows (`Lang.PF.shKey`), the order of its `cells` key. A general atom has no kernel order
+    (`orderKind .general = none`) and keys as `[]`: all general atoms tie. -/
 def Obj.key : (A : Obj) → A.El → List Nat
   | .atom .u1, x => atomKey (.u1 (x : Bool))
   | .atom .u8, x => atomKey (.u8 (x : UInt8))
@@ -46,7 +48,18 @@ def Obj.key : (A : Obj) → A.El → List Nat
   | .sum a _, .inl x => 0 :: a.key x
   | .sum _ b, .inr y => 1 :: b.key y
   | .one, () => []
-  | .fix _, _ => []
+  | .fix F, l => (l.1 : List F.Sh.1).foldr (fun s k => 1 :: F.shKey s ++ k) [0]
+/-- The key of a shape row of `F`, as `Obj.key` of `F(1)`: a constant by its object's key, a sum's tag first (a band's
+null `inl` first), a product its components' keys side by side, `1` and `X` nothing. -/
+def Lang.PF.shKey : {b : Bool} → (F : Lang.PF Obj b) → F.Sh.1 → List Nat
+  | _, .one, _ => []
+  | _, .const A, x => A.key x
+  | _, .X, _ => []
+  | _, .sum f g _, x => match (x : Sum f.Sh.1 g.Sh.1) with
+    | .inl x => 0 :: f.shKey x
+    | .inr y => 1 :: g.shKey y
+  | _, .prod f g _, x => f.shKey (x : f.Sh.1 × g.Sh.1).1 ++ g.shKey (x : f.Sh.1 × g.Sh.1).2
+end
 
 /-- q's `asc` order on `A`: `x` before `y`, the lexicographic order of their keys (`Obj.key`). -/
 def Obj.lt (A : Obj) (x y : A.El) : Prop := A.key x < A.key y
@@ -78,6 +91,22 @@ theorem Obj.lt_trichotomy (A : Obj) (x y : A.El) : A.lt x y ∨ A.key x = A.key 
         · exact .inr (.inr (.inr ⟨rfl, h⟩))
       · exact .inr (.inr (.inl h))
 
+/-- **A list keyed element by element is self-delimiting** where each element's key `k` is: the key of an `arr` or a
+`fix F` element. -/
+theorem listKey_prefix {β : Type} (k : β → List Nat) (hk : ∀ x y r s, k x ++ r = k y ++ s → k x = k y) :
+    (xs ys : List β) → (r s : List Nat) → xs.foldr (fun x t => 1 :: k x ++ t) [0] ++ r =
+      ys.foldr (fun x t => 1 :: k x ++ t) [0] ++ s →
+      xs.foldr (fun x t => 1 :: k x ++ t) [0] = ys.foldr (fun x t => 1 :: k x ++ t) [0]
+  | [], [], _, _, _ => rfl
+  | [], _ :: _, _, _, h => by simp at h
+  | _ :: _, [], _, _, h => by simp at h
+  | x :: xs, y :: ys, r, s, h => by
+    simp only [List.foldr_cons, List.cons_append, List.cons.injEq, true_and, List.append_assoc] at h ⊢
+    have e := hk x y _ _ h
+    rw [e, List.append_cancel_left_eq] at h
+    rw [e]; exact congrArg (k y ++ ·) (listKey_prefix k hk xs ys r s h)
+
+mutual
 /-- **Keys are self-delimiting**: a key that a key extends is that key. -/
 theorem Obj.key_prefix : (A : Obj) → (x y : A.El) → (r s : List Nat) →
     A.key x ++ r = A.key y ++ s → A.key x = A.key y
@@ -88,19 +117,7 @@ theorem Obj.key_prefix : (A : Obj) → (x y : A.El) → (r s : List Nat) →
     have e := Obj.key_prefix a x x' _ _ h
     rw [e, List.append_cancel_left_eq] at h
     rw [e, Obj.key_prefix b y y' _ _ h]
-  | .arr b, xs, ys, r, s, h => by
-    induction (xs : List b.El) generalizing ys with
-    | nil => cases (ys : List b.El) with
-      | nil => rfl
-      | cons y ys => simp [Obj.key] at h
-    | cons x xs ih => cases (ys : List b.El) with
-      | nil => simp [Obj.key] at h
-      | cons y ys =>
-        simp only [Obj.key, List.foldr_cons, List.cons_append, List.cons.injEq, true_and,
-          List.append_assoc] at h ⊢
-        have e := Obj.key_prefix b x y _ _ h
-        rw [e, List.append_cancel_left_eq] at h
-        rw [e]; exact congrArg (b.key y ++ ·) (ih ys h)
+  | .arr b, xs, ys, r, s, h => listKey_prefix b.key (fun x y r s h => Obj.key_prefix b x y r s h) xs ys r s h
   | .sum a b, .inl x, .inl y, r, s, h => by
     simp only [Obj.key, List.cons_append, List.cons.injEq, true_and] at h ⊢; exact Obj.key_prefix a x y _ _ h
   | .sum a b, .inr x, .inr y, r, s, h => by
@@ -108,7 +125,29 @@ theorem Obj.key_prefix : (A : Obj) → (x y : A.El) → (r s : List Nat) →
   | .sum _ _, .inl _, .inr _, _, _, h => by simp [Obj.key] at h
   | .sum _ _, .inr _, .inl _, _, _, h => by simp [Obj.key] at h
   | .one, (), (), _, _, _ => rfl
-  | .fix _, _, _, _, _, _ => rfl
+  | .fix F, x, y, r, s, h =>
+    listKey_prefix F.shKey (fun x y r s h => Lang.PF.shKey_prefix F x y r s h) x.1 y.1 r s h
+/-- **Shape-row keys are self-delimiting**, `Obj.key_prefix` of `F(1)`. -/
+theorem Lang.PF.shKey_prefix : {b : Bool} → (F : Lang.PF Obj b) → (x y : F.Sh.1) → (r s : List Nat) →
+    F.shKey x ++ r = F.shKey y ++ s → F.shKey x = F.shKey y
+  | _, .one, _, _, _, _, _ => rfl
+  | _, .X, _, _, _, _, _ => rfl
+  | _, .const A, x, y, r, s, h => Obj.key_prefix A x y r s h
+  | _, .prod f g _, x, x', r, s, h => by
+    simp only [Lang.PF.shKey, List.append_assoc] at h ⊢
+    have e := Lang.PF.shKey_prefix f _ _ _ _ h
+    rw [e, List.append_cancel_left_eq] at h
+    rw [e, Lang.PF.shKey_prefix g _ _ _ _ h]
+  | _, .sum f g _, x, y, r, s, h => by
+    revert h
+    match (x : Sum f.Sh.1 g.Sh.1), (y : Sum f.Sh.1 g.Sh.1) with
+    | .inl x, .inl y => simp only [Lang.PF.shKey, List.cons_append, List.cons.injEq, true_and]
+                        exact Lang.PF.shKey_prefix f x y _ _
+    | .inr x, .inr y => simp only [Lang.PF.shKey, List.cons_append, List.cons.injEq, true_and]
+                        exact Lang.PF.shKey_prefix g x y _ _
+    | .inl _, .inr _ => simp [Lang.PF.shKey]
+    | .inr _, .inl _ => simp [Lang.PF.shKey]
+end
 
 /-- A common prefix does not change the order. -/
 theorem lt_append_left_iff (l : List Nat) {a b : List Nat} : l ++ a < l ++ b ↔ a < b := by
@@ -116,12 +155,9 @@ theorem lt_append_left_iff (l : List Nat) {a b : List Nat} : l ++ a < l ++ b ↔
   | nil => rfl
   | cons x l ih => simp only [List.cons_append, List.cons_lt_cons_iff, Nat.lt_irrefl, false_or, true_and, ih]
 
-/-- Two different keys of `A`, each extended: ordered as the keys are. -/
-theorem Obj.lt_append_iff (A : Obj) {x y : A.El} (ne : A.key x ≠ A.key y) (r s : List Nat) :
-    A.key x ++ r < A.key y ++ s ↔ A.lt x y := by
-  have hp := Obj.key_prefix A x y
-  unfold Obj.lt
-  generalize A.key x = a at ne hp; generalize A.key y = b at ne hp
+/-- Two different self-delimiting keys (`hp`), each extended: ordered as the keys are. -/
+theorem lt_append_iff_of {a b : List Nat} (hp : ∀ r s, a ++ r = b ++ s → a = b) (ne : a ≠ b) (r s : List Nat) :
+    a ++ r < b ++ s ↔ a < b := by
   induction a generalizing b with
   | nil => exact absurd (hp b [] (by simp)) ne
   | cons u a ih => cases b with
@@ -133,8 +169,24 @@ theorem Obj.lt_append_iff (A : Obj) {x y : A.El} (ne : A.key x ≠ A.key y) (r s
         have ne' : a ≠ b := fun h => ne (by rw [h])
         have hp' : ∀ r s, a ++ r = b ++ s → a = b := fun r s h => by
           have := hp r s (by simp [h]); simpa using this
-        simp only [Nat.lt_irrefl, true_and, false_or, ih b ne' hp']
+        simp only [Nat.lt_irrefl, true_and, false_or, ih hp' ne']
       · simp [e]
+/-- Two different keys of `A`, each extended: ordered as the keys are. -/
+theorem Obj.lt_append_iff (A : Obj) {x y : A.El} (ne : A.key x ≠ A.key y) (r s : List Nat) :
+    A.key x ++ r < A.key y ++ s ↔ A.lt x y := lt_append_iff_of (Obj.key_prefix A x y) ne r s
+
+/-- **An array keyed element by element** (`k` self-delimiting, `hk`), lexicographically: by its first element, then
+on a tie of keys by the rest. -/
+theorem listKey_lt_cons {β : Type} (k : β → List Nat) (hk : ∀ x y r s, k x ++ r = k y ++ s → k x = k y)
+    (x y : β) (xs ys : List β) :
+    (x :: xs).foldr (fun x t => 1 :: k x ++ t) [0] < (y :: ys).foldr (fun x t => 1 :: k x ++ t) [0] ↔
+      k x < k y ∨ k x = k y ∧ xs.foldr (fun x t => 1 :: k x ++ t) [0] < ys.foldr (fun x t => 1 :: k x ++ t) [0] := by
+  simp only [List.foldr_cons, List.cons_append, List.cons_lt_cons_iff, Nat.lt_irrefl, false_or, true_and]
+  by_cases e : k x = k y
+  · rw [e, lt_append_left_iff]
+    exact ⟨fun h => .inr ⟨rfl, h⟩, fun h => h.elim (fun h => absurd h (List.lt_irrefl _)) (·.2)⟩
+  · rw [lt_append_iff_of (hk x y) e]; exact ⟨.inl, fun h => h.elim id fun h => absurd h.1 e⟩
+
 
 /-- **A pair**: by its first component, then on a tie of keys by its second. -/
 theorem Obj.lt_prod (a b : Obj) (x x' : a.El) (y y' : b.El) :
@@ -162,13 +214,8 @@ theorem Obj.lt_nil_cons (b : Obj) (y : b.El) (ys : List b.El) : (Obj.arr b).lt (
 
 
 theorem Obj.lt_cons (b : Obj) (x y : b.El) (xs ys : List b.El) :
-    (Obj.arr b).lt (x :: xs) (y :: ys) ↔ b.lt x y ∨ b.key x = b.key y ∧ (Obj.arr b).lt xs ys := by
-  show 1 :: (b.key x ++ _) < 1 :: (b.key y ++ _) ↔ _
-  simp only [List.cons_lt_cons_iff, Nat.lt_irrefl, false_or, true_and]
-  by_cases e : b.key x = b.key y
-  · rw [e, lt_append_left_iff]
-    exact ⟨fun h => .inr ⟨rfl, h⟩, fun h => h.elim (fun h => by rw [Obj.lt, e] at h; exact absurd h (List.lt_irrefl _)) (·.2)⟩
-  · rw [b.lt_append_iff e]; exact ⟨.inl, fun h => h.elim id fun h => absurd h.1 e⟩
+    (Obj.arr b).lt (x :: xs) (y :: ys) ↔ b.lt x y ∨ b.key x = b.key y ∧ (Obj.arr b).lt xs ys :=
+  listKey_lt_cons b.key (Obj.key_prefix b) x y xs ys
 
 /-- **An atom's key is its order code**: at every type `ascLayout` orders, a float included, `Obj.key` of the atom a
 raw word `a` reads as (`atomOfBits`, at `u1` a word below `2`) is `[ordCode a]`, so `kasc`'s code order on such a
