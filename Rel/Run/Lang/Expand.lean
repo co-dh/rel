@@ -306,7 +306,27 @@ def elabOnce (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty
 
 /-! ### A row of `prims` at its objects -/
 
-open Lean in deriving instance ToExpr for Rel.Obj
+-- `deriving ToExpr` refuses `Obj.fix`'s nested, indexed `PF Obj`; the index `b` is a runtime Bool, so the proof field
+-- `b = (x || y)` is `Eq.refl b`, which the kernel accepts because `x || y` reduces to `b` on literals.
+open Lean in
+mutual
+def objExpr : Obj → Lean.Expr
+  | .atom t => mkApp (mkConst ``Rel.Obj.atom) (toExpr t)
+  | .prod a b => mkApp2 (mkConst ``Rel.Obj.prod) (objExpr a) (objExpr b)
+  | .arr b => mkApp (mkConst ``Rel.Obj.arr) (objExpr b)
+  | .sum a b => mkApp2 (mkConst ``Rel.Obj.sum) (objExpr a) (objExpr b)
+  | .one => mkConst ``Rel.Obj.one
+  | .fix F => mkApp (mkConst ``Rel.Obj.fix) (pfExpr F)
+def pfExpr : {c : Bool} → Rel.Lang.PF Obj c → Lean.Expr
+  | _, .one => mkApp (mkConst ``Rel.Lang.PF.one) (mkConst ``Rel.Obj)
+  | _, .const A => mkApp2 (mkConst ``Rel.Lang.PF.const) (mkConst ``Rel.Obj) (objExpr A)
+  | _, .X => mkApp (mkConst ``Rel.Lang.PF.X) (mkConst ``Rel.Obj)
+  | c, .sum (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.sum)
+    #[mkConst ``Rel.Obj, toExpr a, toExpr b, toExpr c, pfExpr f, pfExpr g, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (toExpr c)]
+  | c, .prod (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.prod)
+    #[mkConst ``Rel.Obj, toExpr a, toExpr b, toExpr c, pfExpr f, pfExpr g, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (toExpr c)]
+end
+open Lean in instance : ToExpr Obj := ⟨objExpr, mkConst ``Rel.Obj⟩
 open Lean in deriving instance ToExpr for MVarId
 open Lean in deriving instance ToExpr for OTy
 open Lean in deriving instance ToExpr for Rel.Db.CsvShape
@@ -1151,6 +1171,7 @@ def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → Except 
       pure (g ``Gen.sumV #[toExpr o, oE a, oE b, bandRfl none, uE n, ← atomE .u1 n tag, ← valsE true a n x,
         ← valsE true b n y])
   | o, .one, n, _ => pure (g ``Gen.oneV #[toExpr o, uE n])
+  | _, .fix _, _, _ => throw "a table of a `fix F` side cannot be rebuilt as a term: its column is FIXF-7 (architecture §8.7)"
 
 def relE {A B : Obj} (R : Tab A B) : Except String Lean.Expr := do
   pure (g ``Gen.relV #[oE A, oE B, uE R.n, ← valsE false A R.n R.key, ← valsE false B R.n R.val])

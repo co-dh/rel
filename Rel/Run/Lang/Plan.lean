@@ -752,6 +752,8 @@ def cols : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → String �
     | .opt _ x => [(p, .inr ⟨_, _, x⟩)]
     | .gen _ tag x y => [(p ++ ".tag", .inr ⟨_, _, Opt.ofArr tag⟩)] ++ cols a x (p ++ ".l") ++ cols b y (p ++ ".r")
   | _, .one, n, _, p => [(p, .inl n)]
+  -- no column until FIXF-7 (`ValsB` of `fix F` is `Unit`); `Gather`/`Canon` already refuse such a side
+  | _, .fix _, _, _, _ => []
 
 /-- `Db.ownNParts`'s kind of a side of `1`: the header's count, no part. -/
 def oneKind : UInt8 := 5

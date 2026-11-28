@@ -92,6 +92,8 @@ def oexpOf : Obj → OExp × List Rel.QAtomicType
   | .sum a b => let (x, s) := oexpOf a; let (y, u) := oexpOf b; (.sum x y, s ++ u)
   | .arr a => let (x, s) := oexpOf a; (.list x, s)
   | .one => (.name {} "1", [])
+  -- no surface syntax for `fix F` until FIXF-8 (`fix( )`), and no column until FIXF-7
+  | .fix _ => (.name {} "fix", [])
 
 /-- The bits of the float of `w` bytes nearest `±m·10^e` (`s` false) or `±m·10^(-e)` (`s` true): `OfScientific`,
     the reader of Lean's own float literals; `neg` its sign, so `-0.0` is the negative zero. -/
@@ -276,12 +278,21 @@ def ObjInfo.words (i : ObjInfo) : Option (List String) :=
 def varAtoms : List Rel.QAtomicType := [.general, .u1, .u8, .i16, .i32, .f32, .f64, .char, .sym,
   .i8, .date, .datetime]
 
+mutual
 /-- The atoms at the leaves of `A`. -/
 def _root_.Rel.Obj.atoms : Obj → List Rel.QAtomicType
   | .atom t => [t]
   | .prod a b | .sum a b => a.atoms ++ b.atoms
   | .arr b => b.atoms
   | .one => []
+  | .fix F => F.atoms
+
+/-- The atoms of the constants of `F`. -/
+def PF.atoms : {b : Bool} → PF Obj b → List Rel.QAtomicType
+  | _, .one | _, .X => []
+  | _, .const A => A.atoms
+  | _, .sum f g _ | _, .prod f g _ => f.atoms ++ g.atoms
+end
 
 /-- The placeholders of a constant built where `objs` are declared: the `varAtoms` none of them is stored at, so
     no object its body can name is taken for one of its variables (`Obj.inst`), whatever atom it is stored at. -/
@@ -291,8 +302,9 @@ def placeholdersOf (objs : List (String × ObjInfo)) : List Rel.QAtomicType :=
 /-- The placeholder of the object variable `k` among `ph`; none past `ph`. -/
 def varObj (ph : List Rel.QAtomicType) (k : Nat) : Option Obj := ph[k]?.map .atom
 
-deriving instance Repr for Rel.Obj
+deriving instance Repr for Rel.Lang.PF, Rel.Obj
 
+mutual
 /-- `A` with the placeholder `ph[k]` of each object variable `k` replaced by `σ[k]`, kept where `σ` has none. An
     atom outside `varAtoms` is no placeholder whatever `ph` holds, so `.long` is kept by every `ph`. -/
 def _root_.Rel.Obj.inst (ph : List Rel.QAtomicType) (σ : List Obj) : Obj → Obj
@@ -303,6 +315,16 @@ def _root_.Rel.Obj.inst (ph : List Rel.QAtomicType) (σ : List Obj) : Obj → Ob
   | .arr b => .arr (b.inst ph σ)
   | .sum a b => .sum (a.inst ph σ) (b.inst ph σ)
   | .one => .one
+  | .fix F => .fix (F.inst ph σ)
+
+/-- `F` with `Obj.inst` applied to the objects of its constants. -/
+def PF.inst (ph : List Rel.QAtomicType) (σ : List Obj) : {b : Bool} → PF Obj b → PF Obj b
+  | _, .one => .one
+  | _, .X => .X
+  | _, .const A => .const (A.inst ph σ)
+  | _, .sum f g h => .sum (f.inst ph σ) (g.inst ph σ) h
+  | _, .prod f g h => .prod (f.inst ph σ) (g.inst ph σ) h
+end
 
 /-- `t`, built at the placeholders, at the objects `σ` (`Obj.inst`): a definition's body at a call's objects. A
     node whose objects are fixed (a table, a universe, the number verbs at `.long`) keeps them, else the error
@@ -1569,19 +1591,33 @@ def preAlg : PF.Alg OTy fun _ _ => Pre where
   conv := .conv
   join := .join
 
+/-- A `PF` with its index, as `hyloPF` builds it: the index is computed from the nodes, not known beforehand. -/
+abbrev PFS (O : Type) := (b : Bool) × PF O b
+
+def PFS.sum (x y : PFS O) : PFS O := ⟨_, .sum x.2 y.2 rfl⟩
+def PFS.prod (x y : PFS O) : PFS O := ⟨_, .prod x.2 y.2 rfl⟩
+
+/-- `G` read as a `fix` functor: `fix G` is non-empty exactly when `G` has a row with no `X` (`PF`'s index), so a `G`
+    without one is refused here, where `G` is named, and not met later as an object with no value. -/
+def PFS.fixable (p : Pos) (G : PFS OTy) : M (PF OTy true) :=
+  match G with
+  | ⟨true, F⟩ => pure F
+  | ⟨false, _⟩ => throw ⟨p, "fix(G): every row of G has a position X, so fix(G) has no value; G needs a base row (a constant, 1, \
+      or a `+` with a summand that has no X)"⟩
+
 mutual
 /-- `hylo(c, S)`'s functor `G`, read off `c : a ⟶ t` (`t = G(a)`) and `S : s ⟶ b` (`s = G(b)`) along `×`, `+`, `[ ]`,
     as a `PF` with its one position: a place where `t` is `a` and `s` is `b` (or not known yet) is the position `X`,
     one where they are one object a constant. A `[ ]` is no `PF` node: its element's `hyloG` is `mapRow`, and that
     term is the position `X` stands for, at the objects `arr t₁ ⟶ arr u₁`. The position's term and objects, none
     where `G` is constant; two places with other objects need two positions (P3, architecture §8.1 item 1). -/
-partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PF OTy × Option (Pre × OTy × OTy)) := do
+partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PFS OTy × Option (Pre × OTy × OTy)) := do
   let any := match s with | .mv _ => true | _ => false
-  if t == a && (s == b || any) then return (.X, some (.var p k a b none, a, b))
+  if t == a && (s == b || any) then return (⟨_, .X⟩, some (.var p k a b none, a, b))
   -- both parts' positions are one position: the same objects, whichever term stands for it
-  let two (mk : PF OTy → PF OTy → PF OTy) (x y : PF OTy × Option (Pre × OTy × OTy)) :
-      M (PF OTy × Option (Pre × OTy × OTy)) := match x.2, y.2 with
-    | none, none => pure (.const t, none)
+  let two (mk : PFS OTy → PFS OTy → PFS OTy) (x y : PFS OTy × Option (Pre × OTy × OTy)) :
+      M (PFS OTy × Option (Pre × OTy × OTy)) := match x.2, y.2 with
+    | none, none => pure (⟨_, .const t⟩, none)
     | some r, none | none, some r => pure (mk x.1 y.1, some r)
     | some r, some r' =>
       if r.2 == r'.2 then pure (mk x.1 y.1, some r)
@@ -1589,16 +1625,16 @@ partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PF OTy × Op
   match t, s with
   | .prod t₁ t₂, .prod s₁ _s₂ | .prod t₁ t₂, s₁@(.mv _) =>
     let s₂ := match s with | .prod _ s₂ => s₂ | _ => s₁
-    two .prod (← hyloPF p k a b t₁ s₁) (← hyloPF p k a b t₂ s₂)
+    two PFS.prod (← hyloPF p k a b t₁ s₁) (← hyloPF p k a b t₂ s₂)
   | .sum t₁ t₂, .sum s₁ _s₂ | .sum t₁ t₂, s₁@(.mv _) =>
     let s₂ := match s with | .sum _ s₂ => s₂ | _ => s₁
-    two .sum (← hyloPF p k a b t₁ s₁) (← hyloPF p k a b t₂ s₂)
+    two PFS.sum (← hyloPF p k a b t₁ s₁) (← hyloPF p k a b t₂ s₂)
   | .arr t₁, .arr s₁ | .arr t₁, s₁@(.mv _) =>
     let (g₁, u₁, m₁) ← hyloG p k a b t₁ s₁
-    if !m₁ then return (.const t, none)
-    return (.X, some (.prim mapRow [g₁] (.arr t₁) (.arr u₁) none, .arr t₁, .arr u₁))
+    if !m₁ then return (⟨_, .const t⟩, none)
+    return (⟨_, .X⟩, some (.prim mapRow [g₁] (.arr t₁) (.arr u₁) none, .arr t₁, .arr u₁))
   | _, _ =>
-    if t == s || any then return (.const t, none)
+    if t == s || any then return (⟨_, .const t⟩, none)
     throw ⟨p, s!"hylo(c, S): c's target and S's source differ at {t} against {s}, which is neither {a} against {b} \
       (the recursion) nor one object (a constant); G is read off them"⟩
 
@@ -1608,7 +1644,7 @@ partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PF OTy × Op
 partial def hyloG (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (Pre × OTy × Bool) := do
   match ← hyloPF p k a b t s with
   | (_, none) => return (.id t, t, false)
-  | (G, some (R, A, B)) => return (PF.map preAlg G (A := A) (B := B) R, G.app B, true)
+  | (G, some (R, A, B)) => return (PF.map preAlg G.2 (A := A) (B := B) R, G.2.app B, true)
 end
 
 /-- The body `body` of `c` elaborated once, each name of `bs` in it a variable of its own (`St.fixes`), applied to
