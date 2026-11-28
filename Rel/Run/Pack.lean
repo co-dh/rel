@@ -86,6 +86,7 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
     | .opt .. => pure s
     | .gen h tag x y => do pure (ValsB.ofGen h tag (← ValsB.pack k x) (← ValsB.pack k y))
   | _, .one, _, _ => pure ()
+  | _, .fix _, _, x => pure x
 
 /-- **`R` with its payloads cut** (`ValsB.pack` of both sides): the same rows in the same order. -/
 def Tab.pack {k v : Obj} (R : Tab k v) : Except String (Tab k v) := do

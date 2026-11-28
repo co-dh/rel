@@ -417,9 +417,30 @@ open Enc
 end Column
 
 
-/-- A side of a relation: an atomic type, a product of sides, or an array of a side. A tree, so
-    `Vals (.atom t)` is `Arr t` itself and every one-column path is unchanged. A `arr b` element is an
-    ARRAY of `b`: its order and multiplicity are part of the value. -/
+/-- A polynomial functor of one position `X`: `1 | const A | X | F+F | F×F`, over objects `O` (`Obj`; the elaborator's
+    `OTy`, whose objects may still be variables). Parametric in `O` so that `Obj.fix` holds a `PF Obj` (a nested
+    inductive) and the elaborator reads the same grammar. The index says whether `F` has a row with no `X` (`fix F` is
+    non-empty exactly then, so `Obj.dflt` has a value of every type): a variable with the equation as a field, since a
+    computed index breaks `cases`. -/
+inductive Lang.PF (O : Type) : Bool → Type where
+  | one : Lang.PF O true
+  | const (A : O) : Lang.PF O true
+  | X : Lang.PF O false
+  | sum {a b c : Bool} (F : Lang.PF O a) (G : Lang.PF O b) (h : c = (a || b)) : Lang.PF O c
+  | prod {a b c : Bool} (F : Lang.PF O a) (G : Lang.PF O b) (h : c = (a && b)) : Lang.PF O c
+
+/-- `deriving BEq` refuses the indexed type, so the one comparison is written out. -/
+def Lang.PF.beq {O : Type} [BEq O] : {a b : Bool} → Lang.PF O a → Lang.PF O b → Bool
+  | _, _, .one, .one => true
+  | _, _, .const A, .const B => A == B
+  | _, _, .X, .X => true
+  | _, _, .sum f g _, .sum f' g' _ => f.beq f' && g.beq g'
+  | _, _, .prod f g _, .prod f' g' _ => f.beq f' && g.beq g'
+  | _, _, _, _ => false
+
+/-- A side of a relation: an atomic type, a product of sides, an array of a side, a sum, `1`, or the initial algebra
+    `fix F` of a polynomial functor. A tree, so `Vals (.atom t)` is `Arr t` itself and every one-column path is
+    unchanged. A `arr b` element is an ARRAY of `b`: its order and multiplicity are part of the value. -/
 inductive Obj
   | atom (t : QAtomicType)
   | prod (a b : Obj)
@@ -427,6 +448,8 @@ inductive Obj
   | sum (a b : Obj)
   /-- The unit (terminal) object `1`: one value, so a side of it stores nothing. -/
   | one
+  /-- `fix F = μX. F(X)` (architecture §8.2 P1 = U): an element is the preorder rows of one tree (`Obj.El`). -/
+  | fix (F : Lang.PF Obj true)
 
 instance : Coe QAtomicType Obj := ⟨.atom⟩
 
@@ -437,14 +460,105 @@ instance : Coe QAtomicType Obj := ⟨.atom⟩
     q's order, with no case of its own. Every site that builds or recognises a nullable side names it through this. -/
 @[match_pattern, reducible] def Obj.opt (x : Obj) : Obj := .sum .one x
 
-/-- An element of a side: a tuple of its atoms' elements. -/
+/-- `l` read with `k` subtrees owed: the count still owed at the end, `none` if a row comes when none is owed. `ar`
+    gives a row's number of `X` places (`PF.Sh`). -/
+def treeNeed {S : Type} (ar : S → Nat) : Nat → List S → Option Nat
+  | k, [] => some k
+  | 0, _ :: _ => none
+  | k + 1, s :: l => treeNeed ar (k + ar s) l
+
+/-- The rows `l` are the preorder of exactly one tree: owed 1 at the start, 0 exactly at the last row. -/
+def TreeOK {S : Type} (ar : S → Nat) (l : List S) : Prop := treeNeed ar 1 l = some 0
+
+instance {S : Type} (ar : S → Nat) (l : List S) : Decidable (TreeOK ar l) := inferInstanceAs (Decidable (_ = _))
+
+theorem treeNeed_append {S : Type} (ar : S → Nat) : ∀ (l r : List S) (k : Nat),
+    treeNeed ar k (l ++ r) = (treeNeed ar k l).bind (treeNeed ar · r)
+  | [], r, k => by simp [treeNeed]
+  | s :: l, r, 0 => by simp [treeNeed]
+  | s :: l, r, k + 1 => by simp [treeNeed, treeNeed_append ar l r]
+
+/-- Owing `j` more subtrees at the start leaves `j` more owed at the end. -/
+theorem treeNeed_shift {S : Type} (ar : S → Nat) (j : Nat) :
+    ∀ (l : List S) (k m : Nat), treeNeed ar k l = some m → treeNeed ar (k + j) l = some (m + j)
+  | [], k, m, h => by simp [treeNeed] at h ⊢; omega
+  | s :: l, 0, m, h => by simp [treeNeed] at h
+  | s :: l, k + 1, m, h => by
+    have := treeNeed_shift ar j l (k + ar s) m (by simpa [treeNeed] using h)
+    rw [show k + 1 + j = (k + j) + 1 by omega]; simp only [treeNeed]
+    rwa [show k + j + ar s = k + ar s + j by omega]
+
+/-- A prefix of the rows that is itself `k` trees is all of it: the decomposition into trees is unique. -/
+theorem treeNeed_prefix {S : Type} (ar : S → Nat) : ∀ (l l' r r' : List S) (k : Nat),
+    l ++ r = l' ++ r' → treeNeed ar k l = some 0 → treeNeed ar k l' = some 0 → l = l'
+  | [], [], _, _, _, _, _, _ => rfl
+  | [], s :: l', _, _, k, _, h, h' => by
+    cases k with
+    | zero => simp [treeNeed] at h'
+    | succ k => simp [treeNeed] at h
+  | s :: l, [], _, _, k, _, h, h' => by
+    cases k with
+    | zero => simp [treeNeed] at h
+    | succ k => simp [treeNeed] at h'
+  | s :: l, s' :: l', r, r', k, e, h, h' => by
+    cases k with
+    | zero => simp [treeNeed] at h
+    | succ k =>
+      simp only [List.cons_append, List.cons.injEq] at e
+      obtain ⟨rfl, e⟩ := e
+      rw [treeNeed_prefix ar l l' r r' (k + ar s) e (by simpa [treeNeed] using h) (by simpa [treeNeed] using h')]
+
+/-- `k` trees, concatenated, owe nothing after `k` owed. -/
+theorem treeNeed_flatten {S : Type} (ar : S → Nat) :
+    ∀ ts : List (List S), (∀ t ∈ ts, TreeOK ar t) → treeNeed ar ts.length ts.flatten = some 0
+  | [], _ => rfl
+  | t :: ts, h => by
+    have e := treeNeed_shift ar ts.length t 1 0 (h t (by simp))
+    rw [List.length_cons, List.flatten_cons, treeNeed_append, show ts.length + 1 = 1 + ts.length by omega, e]
+    simpa using treeNeed_flatten ar ts fun t' ht => h t' (by simp [ht])
+
+/-- Rows that clear `k` owed trees are exactly the concatenation of `k` trees. -/
+theorem treeNeed_split {S : Type} (ar : S → Nat) : ∀ (l : List S) (k : Nat), treeNeed ar k l = some 0 →
+    ∃ ts : List (List S), ts.length = k ∧ l = ts.flatten ∧ ∀ t ∈ ts, TreeOK ar t
+  | [], k, h => by
+    have : k = 0 := by simpa [treeNeed] using h
+    subst this; exact ⟨[], rfl, rfl, by simp⟩
+  | s :: l, 0, h => by simp [treeNeed] at h
+  | s :: l, k + 1, h => by
+    obtain ⟨ts, hl, rfl, hok⟩ := treeNeed_split ar l (k + ar s) (by simpa [treeNeed] using h)
+    have hc : (ts.take (ar s)).length = ar s := by simp [List.length_take, hl]
+    refine ⟨(s :: (ts.take (ar s)).flatten) :: ts.drop (ar s), by simp [hl], ?_, ?_⟩
+    · rw [List.flatten_cons, List.cons_append, ← List.flatten_append, List.take_append_drop]
+    · intro t ht
+      rcases List.mem_cons.1 ht with rfl | ht
+      · have := treeNeed_flatten ar (ts.take (ar s)) fun t ht => hok t (List.mem_of_mem_take ht)
+        rw [hc] at this
+        show treeNeed ar (0 + ar s) _ = some 0
+        simpa using this
+      · exact hok t (List.mem_of_mem_drop ht)
+
+mutual
+/-- An element of a side: a tuple of its atoms' elements; of `fix F`, the preorder shape rows of one tree
+    (`TreeOK`), the `d` column of the stored layout being determined by them. -/
 @[reducible] def Obj.El : Obj → Type
   | .atom t => Carrier t
   | .prod a b => a.El × b.El
   | .arr b => List b.El
   | .sum a b => Sum a.El b.El
   | .one => Unit
+  | .fix F => {l : List F.Sh.1 // TreeOK F.Sh.2 l}
 
+/-- The shape row type `El(F(1))` of `F` with its count of `X` places: one function, since the count's type names
+    the row type. -/
+@[reducible] def Lang.PF.Sh : {b : Bool} → Lang.PF Obj b → (S : Type) × (S → Nat)
+  | _, .one => ⟨Unit, fun _ => 0⟩
+  | _, .const A => ⟨A.El, fun _ => 0⟩
+  | _, .X => ⟨Unit, fun _ => 1⟩
+  | _, .sum f g _ => ⟨Sum f.Sh.1 g.Sh.1, Sum.elim f.Sh.2 g.Sh.2⟩
+  | _, .prod f g _ => ⟨f.Sh.1 × g.Sh.1, fun p => f.Sh.2 p.1 + g.Sh.2 p.2⟩
+end
+
+mutual
 /-- The element a row reads where its side holds no value at all (a side of `0` values), the one position no
     clamp can land in: what a gather past the side reads — an atom's `default` (q's null), an empty array, a
     sum's `inl` of its left side's own. -/
@@ -454,6 +568,20 @@ def Obj.dflt : (A : Obj) → A.El
   | .arr _ => []
   | .sum a _ => .inl a.dflt
   | .one => ()
+  | .fix F => ⟨[(F.base rfl).1], by simp [TreeOK, treeNeed, (F.base rfl).2]⟩
+
+/-- A row of `F` with no `X` place (`F` has one: its index), the leaf of the default tree `Obj.dflt (fix F)`. -/
+def Lang.PF.base : {c : Bool} → (F : Lang.PF Obj c) → c = true → {s : F.Sh.1 // F.Sh.2 s = 0}
+  | _, .one, _ => ⟨(), rfl⟩
+  | _, .const A, _ => ⟨A.dflt, rfl⟩
+  | _, .X, h => nomatch h
+  | _, .sum (a := true) f _ _, _ => ⟨.inl (f.base rfl).1, (f.base rfl).2⟩
+  | _, .sum (a := false) _ g e, h => ⟨.inr (g.base (by simp_all)).1, (g.base (by simp_all)).2⟩
+  | _, .prod (a := a) (b := b) f g e, h =>
+    have ha : a = true := by cases a <;> simp_all
+    have hb : b = true := by cases b <;> simp_all
+    ⟨((f.base ha).1, (g.base hb).1), by simp [(f.base ha).2, (g.base hb).2]⟩
+end
 
 /-- The atom a sum side `a + b` stores in band, if any: `1+t` with `t` a type whose column has blocks
     (`QAtomicType.width`) is ONE nullable column `Opt t` (design card "atom+1", decision K), the null `inl ()` first in
@@ -502,6 +630,9 @@ def Obj.optOf {a b : Obj} {t : QAtomicType} (h : Obj.band a b = some t) (v : (Ob
   | .arr b, n => (m : USize) × ColB o .i64 n × ColB o .i64 n × ValsB false b m
   | .sum a b, n => SumCols (fun l => ValsB true a l) (fun r => ValsB true b r) n (Obj.band a b)
   | .one, _ => Unit
+  -- Placeholder until FIXF-7 gives `fix F` the `arr` layout of architecture §8.7: no column, so a table of one reads
+  -- `Obj.dflt`; the run path refuses such a table (`Expand`).
+  | .fix _, _ => Unit
 
 /-- Every row owned: the sides of a table. -/
 @[reducible] def Vals : Obj → USize → Type := ValsB false
@@ -565,6 +696,7 @@ def ValsB.row : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Fin
     | .opt h x => Obj.optEl h (x.get i)
     | .gen _ tag x y => if tag.get i then .inr (ValsB.row y i) else .inl (ValsB.row x i)
   | _, .one, _, _, _ => ()
+  | _, .fix _, _, _, _ => Obj.dflt _
 
 -- Kept with no caller: an atom side's row is the `Arr`'s element, the `List` reading of a side.
 @[simp] theorem Vals.row_atom {t : QAtomicType} {n : USize} (x : Arr t n) (i : Fin n.toNat) :
@@ -597,6 +729,7 @@ def ValsB.rowsImpl : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n �
     Array.ofFn (n := n.toNat) fun i =>
       if tags[i]?.getD false then .inr (ys[i]?.getD b.dflt) else .inl (xs[i]?.getD a.dflt)
   | _, .one, n, _ => Array.replicate n.toNat ()
+  | _, .fix _, n, _ => Array.replicate n.toNat (Obj.dflt _)
 
 private theorem slice_aux {α : Type} (n : Nat) (g : Fin n → α) (a b : Nat) :
     (List.finRange n).filterMap (fun j => if a ≤ j.1 ∧ j.1 < b then some (g j) else none) =
@@ -654,6 +787,7 @@ theorem ValsB.rowsImpl_eq : {o : Bool} → {A : Obj} → {n : USize} → (x : Va
       refine congrArg Array.ofFn (funext fun i => ?_)
       simp [i.2]
   | _, .one, _, _ => by ext i <;> simp [ValsB.rowsImpl, ValsB.row]
+  | _, .fix _, _, _ => by ext i <;> simp [ValsB.rowsImpl, ValsB.row]
 
 /-- A relation from `k` to `v`: `n` positions, a key and a value at each — q's dict, two arrays at atoms,
     one column per atom of a product side, so `B×C` stored as two columns IS one side of pairs. -/

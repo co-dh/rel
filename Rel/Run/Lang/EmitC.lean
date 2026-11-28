@@ -40,6 +40,8 @@ def objLeaves : Obj → String → List (String × Option QAtomicType)
     | none => (p ++ ".tag", some .u1) :: (objLeaves a (p ++ ".l") ++ objLeaves b (p ++ ".r"))
   -- a side of `1` has a file of its own (kind `oneKind`: its count, no part), and no atom
   | .one, p => [(p, none)]
+  -- no file until FIXF-7 lays out the `arr` column of a `fix F` side
+  | .fix _, _ => []
 
 /-- The atom columns of `objLeaves`. -/
 def objCols (A : Obj) (p : String) : List (String × QAtomicType) := (objLeaves A p).filterMap fun (q, t) => t.map (q, ·)
@@ -925,6 +927,7 @@ def noneB (z : Nat) (A : Obj) (p : String := "") : Bld Cols := match A with
     return [.arr p z (← mapB .add z c c) (← mapB .add z c c) (← noneB z b (p ++ ".e"))]
   -- a side of `1` stores no column (`objCols`)
   | .one => return []
+  | .fix _ => throw "noneB: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
   | .sum a b => match Obj.band a b with
     | some t => noneAtomB z t p
     | none => do
@@ -948,6 +951,7 @@ def zerosB (n : Nat) (A : Obj) (p : String) : Bld Cols := match A with
     let z ← lit (.size 0)
     return [.arr p z (← nulsB n) (← nulsB n) (← noneB z b (p ++ ".e"))]
   | .one => return []
+  | .fix _ => throw "zerosB: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
   | .sum a b => match Obj.band a b with
     | some t => return [.atom p t (← nulsB n)]
     | none => return [.sum p (← mapB .first n (← posB) (← posB) .u1 .i64 [] [(.and, 0), (.or, 0)])
@@ -1008,6 +1012,7 @@ def colsOf (A : Obj) (s : Side) (p : String := "") : Bld Cols := match A with
       | throw s!"array `{p}`: its bounds have no `Enc` register"
     return [.arr p m lo hi (← colsOf b s (p ++ ".e"))]
   | .one => return []
+  | .fix _ => throw "colsOf: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
   | .sum a b => match Obj.band a b with
     | some t => colsAtom s p t
     | none => do
@@ -2576,6 +2581,7 @@ def ownCount (x : String) (cnt : List (String × Nat)) (A : Obj) (p : String) : 
     rows the tag gives it, the tag's sum `k` right, `n - k` left (`tagCount`), so its files must have it. -/
 def ownCountsB (x : String) (s : Side) (cnt : List (String × Nat)) : (A : Obj) → String → Nat → Bld Unit
   | .atom _, p, n | .one, p, n => sameCount x cnt p n
+  | .fix _, _, _ => throw "ownCountsB: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
   | .prod a b, p, n => do ownCountsB x s cnt a (p ++ ".1") n; ownCountsB x s cnt b (p ++ ".2") n
   | .arr b, p, n => do
     sameCount x cnt (p ++ ".lo") n; sameCount x cnt (p ++ ".hi") n

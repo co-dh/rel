@@ -152,6 +152,7 @@ def fillBad (dir : String) : {o : Bool} → {A : Obj} → {n : USize} → String
   | _, .arr _, _, p, own, ⟨_, lo, hi, _⟩ => do
     colFill (file dir (p ++ ".lo")) own lo; colFill (file dir (p ++ ".hi")) own hi
   | _, .one, _, _, _, _ => pure ()
+  | _, .fix _, _, _, _, _ => pure ()
   | _, .sum _ _, n, p, own, s => match ValsB.view s with
     | .opt _ x => leafFill (file dir p) own false x
     | .gen _ tag x y => do
@@ -194,6 +195,7 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
       (← same (F := ValsB true b) ft n (file dir (p ++ ".r")) y)
     unless o do fillBad dir p (Array.replicate n.toNat true) s
     return (ft, ⟨n, s⟩)
+  | _, .fix _, _, _ => throw (IO.userError "readValsB: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out")
   -- a side of `1`: its file holds its count and no part (`Plan.oneKind`)
   | _, .one, dir, p => do
     let f ← Db.ownMap (file dir p)
@@ -366,6 +368,7 @@ def stored : Obj → Obj
     | some t => .atom t
     | none => .sum (stored a) (stored b)
   | .one => .one
+  | .fix F => .fix F
 
 /-- The declared schema `S` against the `.d` of `dir` (`readSchema`): a column declared and not on disk, on disk and
     not declared, or at another object is the error naming the column and both objects. The columns are compared by
@@ -451,6 +454,8 @@ def symIn : Obj → Bool
   | .prod a b | .sum a b => symIn a || symIn b
   | .arr a => symIn a
   | .one => false
+  -- FIXF-7 recurses into the constants of `F` when `fix F` has a column
+  | .fix _ => false
 
 /-- The library of the table directory `dir` (§0.2, q's database root): the directory holding it, where the one
     dictionary of every table in it lies (`writeDict`, the files `sym` and `sym.rank`). Where a table lies is the one
@@ -560,6 +565,7 @@ def encValsB (path : String) : (o : Bool) → (A : Obj) → List (USize × Enc) 
       else .error s!"{path}: sum tags of {n} and a right summand of {r} rows"
     else .error s!"{path}: sum tags of {n} and a left summand of {l} rows"
   -- a side of `1`: its part (a CSV column of its one element's code, or a sum's empty right side) gives the count
+  | _, .fix _, _ => .error s!"{path}: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
   | _, .one, (n, _) :: es => pure ⟨n, (), es⟩
   | _, .one, [] => .error s!"{path}: no column part left for a side of `1`"
 

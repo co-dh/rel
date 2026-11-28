@@ -28,6 +28,7 @@ def _root_.Rel.ValsB.regVals : {o : Bool} → {A : Obj} → {n : USize} → Vals
     | .opt _ x => [Reg.put x.enc]
     | .gen _ tag x y => Reg.put tag.enc :: (ValsB.regVals x ++ ValsB.regVals y)
   | _, .one, _, _ => []
+  | _, .fix _, _, _ => []
 
 /-- `ColB.gather` is `kgather` of the column's `Enc`, at either ownership. -/
 theorem ColB.gather_kgather : ∀ {o : Bool} {t : QAtomicType} {n m : USize} {ix : Enc} {x : ColB o t n}
@@ -75,6 +76,7 @@ def ColsOf : Obj → Cols → Prop
     | some t => ∃ p e, cs = [.atom p t e]
     | none => ∃ p tag x y, cs = [.sum p tag x y] ∧ ColsOf a x ∧ ColsOf b y
   | .one, cs => cs = []
+  | .fix _, cs => cs = []
 
 theorem bld_pure_inj {α : Type} {a b : α} (h : (pure a : Bld α) = pure b) : a = b := by
   have := congrArg (fun m : Bld α => m.run (#[], 0, #[], #[])) h
@@ -128,6 +130,7 @@ theorem regsOf_of_colsOf : ∀ (A : Obj) {cs : Cols}, ColsOf A cs →
       | opt h' => rw [hb] at h'; cases h'
       | gen _ tg y z => simp [ValsB.regVals, hv, lx, ly]
   | .one, _, rfl => ⟨[], by simp [regsOf], fun _ => by simp [ValsB.regVals]⟩
+  | .fix _, _, rfl => ⟨[], by simp [regsOf], fun _ => by simp [ValsB.regVals]⟩
 
 theorem mapM_get_cons {rs : Array Val} {i : Nat} {l : List Nat} {v : Val} {vs : List Val}
     (h : (i :: l).mapM (fun x => rs[x]?) = some (v :: vs)) : rs[i]? = some v ∧ l.mapM (fun x => rs[x]?) = some vs := by
@@ -527,6 +530,9 @@ theorem withRegs_colsOf : ∀ (A : Obj) {cs : Cols}, ColsOf A cs → ∀ ps rest
   | .one, _, rfl, ps, rest, hl => by
     match ps, hl with
     | [], _ => exact ⟨[], by simp [withRegs], rfl, rfl, rfl⟩
+  | .fix _, _, rfl, ps, rest, hl => by
+    match ps, hl with
+    | [], _ => exact ⟨[], by simp [withRegs], rfl, rfl, rfl⟩
 
 /-- **`ascSeenB` builds**: `funV` of `ascSeenOnB` (`funV_builds`) over the columns `cs` of a side `x` of `A`
     (`ascSeenOnB_builds`' premises); `kk` continues with the four registers of the answer, holding `k`, `g`, `f`, `p`,
@@ -660,6 +666,9 @@ theorem ColsOf.shape : ∀ (A : Obj) {cs cs' : Cols}, ColsOf A cs → Cols.shape
       cases c <;> simp only [Col.shape, Col.sum.injEq, reduceCtorEq, true_and] at hc
       obtain ⟨rfl, hx, hy⟩ := hc; exact ⟨_, _, _, _, rfl, ColsOf.shape a ha hx, ColsOf.shape b hb' hy⟩
   | .one, _, _, rfl, h => by
+    rw [Cols.shape_eq_map] at h
+    exact List.map_eq_nil_iff.1 h
+  | .fix _, _, _, rfl, h => by
     rw [Cols.shape_eq_map] at h
     exact List.map_eq_nil_iff.1 h
 
@@ -862,20 +871,23 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
       GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
       (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some y.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (gatherCols m ix n cs >>= kk) rs out := by
-  induction A with
-  | atom t =>
+  match A with
+  | .fix _ =>
+    intro o nv mv x y cs fg rs m ix n iv kk out hA hx hm hi hn hg hfo hkk
+    simp [ValsB.gather] at hg
+  | .atom t =>
     intro o nv mv x y cs fg rs m ix n iv kk out hA hx hm hi hn hg hfo hkk
     obtain ⟨p, e, rfl⟩ := id hA
     exact gatherAtom_builds (ev := ColB.enc x) (ov := ColB.enc y) hA rfl rfl hx hm hi hn (ColB.gather_kgather hg)
       hfo hkk
-  | one =>
+  | .one =>
     intro o nv mv x y cs fg rs m ix n iv kk out hA hx hm hi hn hg hfo hkk
     subst hA
     unfold gatherCols
     simp only [List.attach_nil, List.mapM_nil, pure_bind]
     have := hkk fg [] #[] ⟨#[], by simp⟩ (GExt.refl _) hfo rfl rfl
     rwa [Array.append_empty] at this
-  | prod a b iha ihb =>
+  | .prod a b =>
     intro o nv mv x y cs fg rs m ix n iv kk out hA hx hm hi hn hg hfo hkk
     obtain ⟨c1, c2, rfl, h1, h2⟩ := hA
     obtain ⟨x1, x2⟩ := x
@@ -887,8 +899,8 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
     obtain ⟨hx1, hx2⟩ := mapM_split (ColsOf.regs_length h1 x1) hx
     rw [gatherCols_append]
     simp only [bind_assoc, pure_bind]
-    refine iha h1 hx1 hm hi hn hg1 hfo fun fg2 c1' ys he hf ho hs1 hr1 => ?_
-    refine ihb h2 (mapM_get_app hx2) (get_app hm) (get_app hi) (get_app hn) hg2 ho
+    refine gatherCols_builds a h1 hx1 hm hi hn hg1 hfo fun fg2 c1' ys he hf ho hs1 hr1 => ?_
+    refine gatherCols_builds b h2 (mapM_get_app hx2) (get_app hm) (get_app hi) (get_app hn) hg2 ho
       fun fg3 c2' ys2 he3 hf3 ho3 hs2 hr2 => ?_
     rw [Array.append_assoc] at hr2 ⊢
     obtain ⟨e1, he1⟩ := he; obtain ⟨e3, he3⟩ := he3; 
@@ -898,7 +910,7 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
       rw [hs1, hs2]
     · rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr1, Array.append_assoc, hr2]
       rfl
-  | arr b ih =>
+  | .arr b =>
     intro o nv mv x y cs fg rs m ix n iv kk out hA hx hm hi hn hg hfo hkk
     obtain ⟨p, cc, lo, hi', f, rfl, hf⟩ := id hA
     obtain ⟨c0, xlo, xhi, xf⟩ := x
@@ -929,7 +941,7 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
     · intro c' hs _
       cases c' <;> simp only [Col.shape, Col.arr.injEq, reduceCtorEq, true_and] at hs
       exact Typed.gatherB.bind fun _ _ => Typed.gatherB.bind fun _ _ => Typed.pure trivial
-  | sum a b iha ihb =>
+  | .sum a b =>
     intro o nv mv x y cs fg rs m ix n iv kk out hA hx hm hi hn hg hfo hkk
     cases hv : ValsB.view x with
     | opt h xo =>
@@ -970,10 +982,10 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
           Nat.le_of_eq (Col.size_of_shape (by simp only [Col.shape, hx', hy']))
         simp only [dif_pos hsz, bind_assoc, pure_bind]
         refine ⟨_, gatherB_builds (get_app hm) (get_app hi) hnn htg (ColB.gather_kgather (o := false) htag)
-          (iha hxa' (mapM_extends (fun h => get_push h) hra) (get_push (get_app hm)) (get_push (get_app hi))
+          (gatherCols_builds a hxa' (mapM_extends (fun h => get_push h) hra) (get_push (get_app hm)) (get_push (get_app hi))
             (get_push hnn) hya hfo ?_).choose_spec⟩
         intro fg2 xa' ys2 he2 hf2 ho2 hca hra'
-        refine ihb hyb' (mapM_extends (fun h => get_app (get_push h)) hrb) (get_app (get_push (get_app hm)))
+        refine gatherCols_builds b hyb' (mapM_extends (fun h => get_app (get_push h)) hrb) (get_app (get_push (get_app hm)))
           (get_app (get_push (get_app hi))) (get_app (get_push hnn)) hyb ho2 fun fg3 yb' ys3 _ _ _ hcb hrb' => ?_
         refine ⟨fg3, Builds.answerRegs ⟨rfl, _, rfl, by simp only [Col.shape, hca, hcb, hx', hy']⟩
           (tabsRegs_eq _) fun _ => reads_of ?_⟩

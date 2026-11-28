@@ -36,6 +36,7 @@ def ValsB.cols : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Ex
     | .gen _ tag x y => do pure ((.atom .u1, tag.enc) :: ((← ValsB.cols x) ++ (← ValsB.cols y)))
   -- no column: every row of `1` is its one value
   | _, .one, _, _ => .ok []
+  | _, .fix _, _, _ => throw "cols: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
 
 /-- **The side `x` without duplicate rows, ascending**: `kasc` over its atom columns (sorted columns `vs`, permutation
 `p`), `kseen` over the sorted columns (the first row of each run of equal rows, `k` of them, ascending), `kgather` of
