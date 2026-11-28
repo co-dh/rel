@@ -7,7 +7,7 @@ public import Rel.Lang.PlanSpecComp
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
 
-/-! # `crossB` builds `Vals.cross`, `pairB` builds `Tab.pair`
+/-! # `crossB` builds `Vals.cross` (`pairB_builds`, which needs the block loop, is in `PlanSpecBlocks`)
 
 `crossB n m xs ys` checks the pair count (`crossMax`, then `2^63`), writes the constant column of `m`, and gathers the two
 sides at `pos / m` and `pos % m`: `crossIx`'s two `colMap .first … [(.rdiv, m)]` columns, which equal the `.div`, `.mod`
@@ -265,100 +265,6 @@ theorem crossB_cross_builds {fg : Array Fun × Array Fun} {rs : Array Val} {nr m
     ∃ fg', Builds abiOf fg fg' (crossB nr mr xs ys >>= kk) rs out :=
   let ⟨hle, hTn, hT, hlt, hgx, hgy⟩ := cross_kernels h hk hd hr
   crossB_builds hn hm hle hTn hT hlt h63 crossMax_usize hk hd hr hgx hgy hxs hys hx hy hfo hkk
-
-/-- `compGroups`' answer is expanded in one block (`compCuts blockRows` is `none`): what `compB`, which builds
-    `Tab.compOne` alone, runs. Past it `Tab.comp` unions blocks (`compBlocks`), a different table encoding. -/
-def OneBlock {A B C : Obj} (L : Tab A B) (S : Tab B C) : Prop :=
-  ∀ x, L.compGroups S = .ok x → Tab.compCuts Tab.blockRows L.n x = .ok none
-
-/-- Where `compPairs` expands in one block it is `compOne`: both branches (the cross branch within `crossMax`, `comp`
-    = `compWith blockRows`, and the counted `compRows`/`compFrom` branch) end in `compExpand` of the one `compGroups`. -/
-theorem compPairs_eq_compOne {A B C : Obj} {L : Tab A B} {S : Tab B C} {T : Tab A C} (h : Tab.compPairs L S = .ok T)
-    (ho : OneBlock L S) : L.compOne S = .ok T := by
-  have hf : ∀ x, L.compGroups S = .ok x → Tab.compFrom Tab.blockRows L S x = Tab.compExpand L S x := fun x hx => by
-    simp only [Tab.compFrom, ho x hx, bind, Except.bind]; rfl
-  unfold Tab.compPairs at h
-  split at h
-  · unfold Tab.comp Tab.compWith at h
-    split at h
-    · exact h
-    · obtain ⟨x, hx, h⟩ := except_bind_ok h
-      rw [hf x hx] at h
-      simpa only [Tab.compOne, hx] using h
-  · obtain ⟨x, hx, h⟩ := except_bind_ok h
-    obtain ⟨k, hk, h⟩ := except_bind_ok h
-    split at h
-    · cases h
-    · rw [hf x hx] at h
-      simpa only [Tab.compOne, hx] using h
-
-/-- **`comp` builds `Tab.compPairs`** (what `pairB` runs) where `compPairs` is `compOne` (`OneBlock`): the stated
-    hypothesis of `pairB_builds`, proved for `compOneB` (one block) from `compOneB_builds`; `pairB` runs `compB`, whose block loop is not yet covered. A table `L` of `a`-key and `b`-value columns in registers,
-    `S` of `b` and `c`; `kk` continues on a table of `a` and `c` columns holding the answer `T`. -/
-def CompPairsSpec (comp : TabB → TabB → Bld TabB) (a b c : Obj) : Prop := ∀ {fg : Array Fun × Array Fun} {L : Tab a b} {S : Tab b c} {T : Tab a c}
-    {TL TS : TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}, ColsOf a TL.key → ColsOf b TL.val →
-    ColsOf b TS.key → ColsOf c TS.val →
-    TL.regs.mapM (fun i => rs[i]?) = some (.size L.n :: (L.key.regVals ++ L.val.regVals)) →
-    TS.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
-    Tab.compPairs L S = .ok T → OneBlock L S → CompPre a b c L S → CompPost a b c L T → Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
-      Ordered fg2.1 → ColsOf a U.key → ColsOf c U.val →
-      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) →
-    ∃ fg', Builds abiOf fg fg' (comp TL TS >>= kk) rs out
-
-theorem compPairsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (a b c : Obj) : CompPairsSpec compOneB a b c := by
-  intro fg L S T TL TS rs out kk hLk hLv hSk hSv hL hS hp ho hpre hpost hfo hkk
-  refine compOneB_builds hc h63 a b c hLk hLv hSk hSv hL hS (compPairs_eq_compOne hp ho) hpre hpost hfo ?_
-  intro fg2 W ys he hf ho2 hsk hsv hr
-  exact hkk fg2 W ys he hf ho2 (ColsOf.shape a hLk hsk) (ColsOf.shape c hSv hsv) hr
-
-/-- **`pairB` builds `Tab.pair`**, given `compB`'s spec: the rebracketing of the key (`repath`) keeps the registers. -/
-theorem pairB_builds {A B C : Obj} (hcomp : CompPairsSpec compB (.prod A B) A C) {fg : Array Fun × Array Fun} {R : Tab A B}
-    {S : Tab A C} {T : Tab A (.prod B C)} {RB SB : TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
-    (hRk : ColsOf A RB.key) (hRv : ColsOf B RB.val) (hSk : ColsOf A SB.key) (hSv : ColsOf C SB.val)
-    (hR : RB.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
-    (hS : SB.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
-    (hp : R.pair S = .ok T) (hfo : Ordered fg.1)
-    (hone : OneBlock (⟨R.n, (R.key, R.val), R.key⟩ : Tab (.prod A B) A) S)
-    (hpre : CompPre (.prod A B) A C ⟨R.n, (R.key, R.val), R.key⟩ S)
-    (hpost : ∀ T' : Tab (.prod A B) C, Tab.compPairs (⟨R.n, (R.key, R.val), R.key⟩ : Tab (.prod A B) A) S = .ok T' →
-      CompPost (.prod A B) A C ⟨R.n, (R.key, R.val), R.key⟩ T')
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
-      Ordered fg2.1 → ColsOf A U.key → ColsOf (.prod B C) U.val →
-      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (pairB A B C RB SB >>= kk) rs out := by
-  simp only [Tab.pair, Functor.map, Except.map] at hp
-  split at hp
-  · cases hp
-  rename_i T' hT'
-  cases hp
-  simp only [TabB.regs] at hR hS
-  obtain ⟨hn, hx⟩ := mapM_get_cons hR
-  simp only [Cols.regs_append] at hx
-  obtain ⟨hx1, hx2⟩ := mapM_split (ColsOf.regs_length hRk R.key) hx
-  obtain ⟨k1, e1, g1, r1⟩ := repath_eq A (pre := ".1") hRk
-  obtain ⟨v1, e2, g2, r2⟩ := repath_eq B (pre := ".2") hRv
-  unfold pairB
-  simp only [bind_assoc, e1, e2, pure_bind]
-  refine hcomp (L := ⟨R.n, (R.key, R.val), R.key⟩) (TL := ⟨RB.n, k1 ++ v1, RB.key⟩) ?_ ?_ hSk hSv ?_ ?_ hT' hone hpre (hpost _ hT') hfo ?_
-  · exact ⟨k1, v1, rfl, g1, g2⟩
-  · exact hRk
-  · simp only [TabB.regs, Cols.regs_append, r1, r2, List.mapM_cons, hn, List.mapM_append, hx2, hx1]
-    rfl
-  · exact hS
-  · intro fg2 U ys he hf ho hU1 hU2 hU
-    obtain ⟨c1, c2, h, h1, h2⟩ := hU1
-    obtain ⟨c1', e3, g3, r3⟩ := repath_eq A (pre := "") h1
-    obtain ⟨c2', e4, g4, r4⟩ := repath_eq B (pre := ".1") h2
-    obtain ⟨v', e5, g5, r5⟩ := repath_eq C (pre := ".2") hU2
-    have ht : U.key.take (objWidth A) = c1 := by rw [h]; simp [← ColsOf.length_eq h1]
-    have hd : U.key.drop (objWidth A) = c2 := by rw [h]; simp [← ColsOf.length_eq h1]
-    simp only [ht, hd, e3, e4, e5, bind_assoc, pure_bind]
-    refine hkk fg2 ⟨U.n, c1', c2' ++ v'⟩ ys he hf ho g3 ⟨c2', v', rfl, g4, g5⟩ ?_
-    simp only [TabB.regs, h, Cols.regs_append, r3, r4, r5] at hU ⊢
-    simpa [ValsB.regVals, List.append_assoc] using hU
 
 theorem Free.mapM {α β : Type} {f : α → Bld β} (hf : ∀ a, Free (f a)) : ∀ l : List α, Free (l.mapM f)
   | [] => Free.pure _
