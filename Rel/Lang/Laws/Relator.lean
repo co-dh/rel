@@ -37,18 +37,21 @@ def PF.toEl : {b : Bool} → (F : PF Obj b) → {A : Obj} → F.El A.El → Obj.
   | _, .one, _, x => x
   | _, .const _, _, x => x
   | _, .X, _, x => x
-  | _, .sum F _ _, _, .inl a => .inl (F.toEl a)
-  | _, .sum _ G _, _, .inr b => .inr (G.toEl b)
-  | _, .prod F G _, _, (a, b) => (F.toEl a, G.toEl b)
+  | _, .sum F G _, _, x => match x with
+    | .inl a => .inl (F.toEl a)
+    | .inr b => .inr (G.toEl b)
+  | _, .prod F G _, _, x => match x with
+    | (a, b) => (F.toEl a, G.toEl b)
 
 theorem PF.toEl_surj : {b : Bool} → (F : PF Obj b) → {A : Obj} → (u : Obj.El (F.app A)) → ∃ x : F.El A.El, F.toEl x = u
   | _, .one, _, u => ⟨u, rfl⟩
   | _, .const _, _, u => ⟨u, rfl⟩
   | _, .X, _, u => ⟨u, rfl⟩
-  | _, .sum F _ _, _, .inl a => let ⟨x, h⟩ := F.toEl_surj a; ⟨.inl x, by simp [PF.toEl, h]⟩
-  | _, .sum F G _, _, .inr b => let ⟨x, h⟩ := G.toEl_surj b; ⟨.inr x, by simp [PF.toEl, h]⟩
-  | _, .prod F G _, _, (a, b) =>
-    let ⟨x, h⟩ := F.toEl_surj a; let ⟨y, h'⟩ := G.toEl_surj b; ⟨(x, y), by simp [PF.toEl, h, h']⟩
+  | _, .sum F G _, _, u => match u with
+    | .inl a => let ⟨x, h⟩ := F.toEl_surj a; ⟨Sum.inl x, by simp [PF.toEl, h]⟩
+    | .inr b => let ⟨x, h⟩ := G.toEl_surj b; ⟨Sum.inr x, by simp [PF.toEl, h]⟩
+  | _, .prod F G _, _, u => match u with
+    | (a, b) => let ⟨x, h⟩ := F.toEl_surj a; let ⟨y, h'⟩ := G.toEl_surj b; ⟨(x, y), by simp [PF.toEl, h, h']⟩
 
 /-- `⟦F(R)⟧ = F(⟦R⟧)`: the term `PF.map PF.tmAlg F R` relates `toEl x` to `toEl y` exactly when `PF.mapDen F ⟦R⟧`
     relates `x` to `y` (every element of `F(A)` is some `toEl x`, `PF.toEl_surj`). -/

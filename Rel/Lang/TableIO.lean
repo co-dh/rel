@@ -144,6 +144,7 @@ payload `WFOn`, and whose summands hold such sides; what `readValsB` reads befor
 def _root_.Rel.ValsB.Shape : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Prop
   | _, .atom _, _, _ => True
   | _, .one, _, _ => True
+  | _, .fix _, _, _ => True
   | _, .prod _ _, _, x => ValsB.Shape x.1 ∧ ValsB.Shape x.2
   | _, .arr _, _, ⟨m, lo, hi, f⟩ => (∀ i, 0 ≤ (ColB.bound lo i).toInt ∧ (ColB.bound lo i).toInt ≤ (ColB.bound hi i).toInt ∧
       (ColB.bound hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f fun _ => True
@@ -184,6 +185,7 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     rw [fillBad] at h
     exact colFill_ok h hP
   | _, .one, _, _, _, _, _, _, _, _, _, _, _ => trivial
+  | _, .fix _, _, _, _, _, _, _, _, _, _, _, _ => trivial
   | _, .prod a b, _, p, own, x, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h

@@ -1,13 +1,22 @@
-# FIXF-6 handoff
+# FIXF-6 handoff 3 (agent ab6899)
 
-Done (RelRun builds green): Lang.PF indexed by Bool (Core.lean ~420), Obj.fix, PF.Sh/El/dflt/base, ValsB (.fix _) = Unit placeholder,
-all `.fix` arms in Rel/Run/* (Gather, Canon, Cols, SetOps, Pack, Struct, Asc, Table, Lang/{Tm,Syntax,Elab,Expand,Plan,EmitC}),
-hand-written Obj.decEq/PF.decEq, manual ToExpr (Expand objExpr/pfExpr), PFS + PFS.fixable (Elab), Relator.lean gains {b}.
-Rel/Lang/Laws/Lambek.lean written, NEVER COMPILED (needs Rel.Lang.Laws.Relator built first).
+Merged agent-ad0c branch (clean). Build log of the last run: /data/tmp/job/f6e.log (`lake build RelRun Rel Rel.Lang.Laws.Lambek`).
+RelRun is green. Fixed so far: ObjOrder, RepCanon, RepCols, RepPack, RepStruct (induction A -> `match A` + recursion,
+because `induction` rejects the nested Obj), TableIO, PlanSpecGather (same conversion in gatherCols_builds), Laws/Relator
+(PF index `{b}` everywhere; sum/prod arms of toEl/toEl_surj written as `match x with` because a direct `.inl` pattern
+on `(F.sum G _).El X` is stuck).
 
-Failing in `lake build Rel` (log /data/tmp/job/f6rel.log), later modules not yet reached:
-- Rel/ObjOrder.lean:31:2 Missing cases: (fix _), (Subtype.mk _ _)
-- Rel/ObjOrder.lean:83:2 Missing cases: (fix _), (Subtype.mk _ _), (Subtype.mk _ _), _, _, _
-- Rel/RepCanon.lean:516:2 and :543:2 Missing cases: _, (Obj.fix _), n, ()
-Left: fix those + whatever follows; compile Lambek.lean; Tm.alpha leaf + Den (needs an arm in every Tm match) and Elab hylo(α°, h)
-for source fix F (no OTy.fix / surface syntax yet; PFS.fixable is the rejection at index false).
+Still failing (exact first lines):
+- Rel/Lang/Laws/Lambek.lean: 18:22, 30:22, 41:22, 57:22, 72:22 "Invalid dotted identifier notation: The expected type of `.inl`
+  (f.sum ?m ⋯).El ?m" -> same fix as Relator: write `x` arms as `match x with | .inl a => ..`, or use `Sum.inl`
+  in results; split_len/split_join/join_split `.X` arms `rfl` fail the same way. Line 131: `Function.Bijective` unknown
+  (use `Function.Injective F.alpha ∧ Function.Surjective F.alpha` or `import Mathlib`-free spelling; Bijective is Mathlib?
+  In core Lean it is `Function.Bijective`? the error says unknown: state it as the conjunction).
+  Unknown identifier `ts` at 49,52 (PF.split_join `.one`/`.const` arms: use `rename`, the arm binds `_` for ts).
+- Rel/RepCast.lean:109 Missing cases (Obj.fix _) in a Vals cast match.
+- Rel/Lang/PlanSpecNone.lean:147 missing `fix` case; 162, 324, 354, 392, 433 `induction` unsupported on nested Obj
+  (convert to `match A with` + recursion as in RepStruct/PlanSpecGather); 274, 288 missing `fix` cases.
+- Rel/Lang/Laws/FoldUP.lean:17,20 "type expected, got (PF Obj : Bool → Type)" -> master FIXF-4 code uses unindexed `PF Obj`;
+  give `{b : Bool} (F : PF Obj b)`; same likely in other Laws files that use `PF Obj` (query use_site for Rel.Lang.PF).
+- Later modules not yet reached.
+Not committed to Tm.alpha / Elab (later steps).
