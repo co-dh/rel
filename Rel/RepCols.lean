@@ -722,7 +722,7 @@ theorem ValsB.cellsOkOn_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     simp only [ValsB.cellsOkOn, Bool.and_eq_true] at h
     exact ⟨ValsB.cellsOkOn_wf x.1 hQ h.1, ValsB.cellsOkOn_wf x.2 hQ h.2⟩
   | _, .arr _, _, ⟨m, lo, hi, f⟩, P, Q, hQ, h => by
-    simp only [ValsB.cellsOkOn, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
+    simp only [ValsB.cellsOkOn, cellsBoundsOk, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
       Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
     obtain ⟨⟨⟨hl, hh⟩, hc⟩, hf⟩ := h
     exact ⟨ColB.ownedOk_on lo hQ hl, ColB.ownedOk_on hi hQ hh,
@@ -732,11 +732,13 @@ theorem ValsB.cellsOkOn_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     simp only [ValsB.cellsOkOn] at h; simp only [ValsB.WFOn]
     cases hv : s.view with
     | opt hb x =>
-      simp only [hv, List.all_eq_true, List.mem_finRange, true_implies, Bool.or_eq_true,
+      simp only [hv, sumCellsOk, List.all_eq_true, List.mem_finRange, true_implies, Bool.or_eq_true,
         Option.isNone_iff_eq_none] at h
+      simp only [sumWFOf]
       exact fun i hq => (h i).resolve_left (by rwa [hQ i] at hq)
     | gen hb tag x y =>
-      simp only [hv, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies, Bool.or_eq_true,
+      simp only [sumWFOf]
+      simp only [hv, sumCellsOk, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies, Bool.or_eq_true,
         Bool.not_eq_true'] at h
       obtain ⟨⟨ht, hx⟩, hy⟩ := h
       exact ⟨fun i hq => (ht i).resolve_left (by rwa [hQ i] at hq),
@@ -761,6 +763,12 @@ theorem Tab.canon_wf {k v : Obj} {R t : Tab k v} (h : R.canon = .ok t) (hR : Tab
   | error e => simp [hn, Functor.map, Except.map] at h
   | ok y => simp only [hn, Functor.map, Except.map, Except.ok.injEq] at h; subst h; exact Vals.nub_wf hn hR
 
+/-- **`ValsB.view` reads back the view a writer put back** (`SV.cols`). -/
+@[simp] theorem ValsB.view_cols {o : Bool} {a b : Obj} {n : USize} :
+    (v : SumV a b n) → ValsB.view (o := o) (a := a) (b := b) (SV.cols v) = v
+  | .opt h x => ValsB.view_ofOpt h x
+  | .gen h tag x y => ValsB.view_ofGen h tag x y
+
 /-- **Row `c` of `ValsB.concat`** is row `c` of `x` below `n₁`, row `c - n₁` of `y` from there, at a row the side it
 comes from owns (`P₁` of `x`, `P₂` of `y`): an `arr` row reads `lo`, `hi` through the shift, which holds on owned rows. -/
 theorem ValsB.concat_row : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} → (hn : n.toNat = n₁.toNat + n₂.toNat) →
@@ -781,7 +789,7 @@ theorem ValsB.concat_row : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} �
     rw [ValsB.concat_row hn x.1 y.1 h1 hx.1 hy.1 c hP, ValsB.concat_row hn x.2 y.2 h2 hx.2 hy.2 c hP]
     split <;> rfl
   | _, .arr _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, _, h, _, P₂, hx, hy, c, hP => by
-    simp only [ValsB.concat] at h
+    simp only [ValsB.concat, catCells] at h
     split at h
     case isFalse => cases h
     simp only [bind, Except.bind, pure, Except.pure] at h
@@ -806,7 +814,7 @@ theorem ValsB.concat_row : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} �
       have := m.toNat_lt_size; have := USize.size_le; simp
     have gl := ColB.concat_get hn hlo c
     have gh := ColB.concat_get hn hhi c
-    simp only [ValsB.row]
+    simp only [ValsB.row, sliceRows]
     rw [filterMap_finRange_add hpn]
     split
     · rename_i hc
@@ -837,17 +845,17 @@ theorem ValsB.concat_row : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} �
   | _, .sum _ _, n₁, _, _, hn, s₁, s₂, _, h, _, _, hx, hy, c, hP => by
     simp only [ValsB.concat] at h
     rcases hs₁ : s₁.view with ⟨hb₁, x₁⟩ | ⟨hb₁, tag₁, x₁, y₁⟩ <;>
-      rcases hs₂ : s₂.view with ⟨hb₂, x₂⟩ | ⟨hb₂, tag₂, x₂, y₂⟩ <;> simp only [hs₁, hs₂] at h
+      rcases hs₂ : s₂.view with ⟨hb₂, x₂⟩ | ⟨hb₂, tag₂, x₂, y₂⟩ <;> simp only [hs₁, hs₂, sumCatOf] at h
     · obtain rfl := Option.some.inj (hb₂.symm.trans hb₁)
       simp only [Functor.map, Except.map] at h
       split at h; · cases h
       rename_i w hw
       cases h
-      simp only [ValsB.row, hs₁, hs₂, ValsB.view_ofOpt, Opt.concat_get hn hw c]
+      simp only [ValsB.row, hs₁, hs₂, ValsB.view_cols, sumRowOf, sumWFOf, Opt.concat_get hn hw c]
       split <;> rfl
     · exact absurd (hb₁.symm.trans hb₂) nofun
     · exact absurd (hb₂.symm.trans hb₁) nofun
-    simp only [ValsB.WFOn, hs₁, hs₂] at hx hy
+    simp only [ValsB.WFOn, hs₁, hs₂, sumWFOf] at hx hy
     simp only [bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i tag htag
@@ -864,12 +872,12 @@ theorem ValsB.concat_row : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} �
     by_cases hc : c.1 < n₁.toNat
     · simp only [dif_pos hc] at gt ex ey hP
       cases ht : tag₁.get ⟨c.1, hc⟩
-      · simp only [ValsB.row, ValsB.view_ofGen, hs₁, dif_pos hc, gt, ht, ex ⟨hP, ht⟩, Bool.false_eq_true, if_false]
-      · simp only [ValsB.row, ValsB.view_ofGen, hs₁, dif_pos hc, gt, ht, ey ⟨hP, ht⟩, if_true]
+      · simp only [ValsB.row, ValsB.view_cols, sumRowOf, sumWFOf, hs₁, dif_pos hc, gt, ht, ex ⟨hP, ht⟩, Bool.false_eq_true, if_false]
+      · simp only [ValsB.row, ValsB.view_cols, sumRowOf, sumWFOf, hs₁, dif_pos hc, gt, ht, ey ⟨hP, ht⟩, if_true]
     · simp only [dif_neg hc] at gt ex ey hP
       cases ht : tag₂.get ⟨c.1 - n₁.toNat, by omega⟩
-      · simp only [ValsB.row, ValsB.view_ofGen, hs₂, dif_neg hc, gt, ht, ex ⟨hP, ht⟩, Bool.false_eq_true, if_false]
-      · simp only [ValsB.row, ValsB.view_ofGen, hs₂, dif_neg hc, gt, ht, ey ⟨hP, ht⟩, if_true]
+      · simp only [ValsB.row, ValsB.view_cols, sumRowOf, sumWFOf, hs₂, dif_neg hc, gt, ht, ex ⟨hP, ht⟩, Bool.false_eq_true, if_false]
+      · simp only [ValsB.row, ValsB.view_cols, sumRowOf, sumWFOf, hs₂, dif_neg hc, gt, ht, ey ⟨hP, ht⟩, if_true]
   | _, .one, _, _, _, _, _, _, _, _, _, _, _, _, c, _ => by split <;> rfl
 
 /-- **`ValsB.concat` owns the rows each side owns**, at their positions in the joined side: a cell of `x` stays inside
@@ -889,7 +897,7 @@ theorem ValsB.concat_wf : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} →
     cases h
     exact ⟨ValsB.concat_wf hn h1 hx.1 hy.1, ValsB.concat_wf hn h2 hx.2 hy.2⟩
   | _, .arr _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, _, h, _, P₂, hx, hy => by
-    simp only [ValsB.concat] at h
+    simp only [ValsB.concat, catCells] at h
     split at h
     case isFalse => cases h
     simp only [bind, Except.bind, pure, Except.pure] at h
@@ -933,13 +941,13 @@ theorem ValsB.concat_wf : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} →
   | _, .sum _ _, n₁, n₂, n, hn, s₁, s₂, _, h, P₁, P₂, hx, hy => by
     simp only [ValsB.concat] at h
     rcases hv₁ : s₁.view with ⟨hb₁, x₁⟩ | ⟨hb₁, tag₁, x₁, y₁⟩ <;>
-      rcases hv₂ : s₂.view with ⟨hb₂, x₂⟩ | ⟨hb₂, tag₂, x₂, y₂⟩ <;> simp only [hv₁, hv₂] at h
+      rcases hv₂ : s₂.view with ⟨hb₂, x₂⟩ | ⟨hb₂, tag₂, x₂, y₂⟩ <;> simp only [hv₁, hv₂, sumCatOf] at h
     · obtain rfl := Option.some.inj (hb₂.symm.trans hb₁)
-      simp only [ValsB.WFOn, hv₁, hv₂] at hx hy
+      simp only [ValsB.WFOn, hv₁, hv₂, sumWFOf] at hx hy
       simp only [Functor.map, Except.map] at h
       split at h; · cases h
       rename_i w hw
-      cases h; simp only [ValsB.WFOn, ValsB.view_ofOpt]
+      cases h; simp only [ValsB.WFOn, ValsB.view_cols, sumRowOf, sumWFOf]
       intro c hc
       rw [Opt.concat_get hn hw c]
       by_cases h1 : c.1 < n₁.toNat
@@ -947,7 +955,7 @@ theorem ValsB.concat_wf : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} →
       · simp only [dif_neg h1] at hc ⊢; exact hy _ hc
     · exact absurd (hb₁.symm.trans hb₂) nofun
     · exact absurd (hb₂.symm.trans hb₁) nofun
-    simp only [ValsB.WFOn, hv₁, hv₂] at hx hy
+    simp only [ValsB.WFOn, hv₁, hv₂, sumWFOf] at hx hy
     simp only [bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i tag htag
@@ -956,7 +964,7 @@ theorem ValsB.concat_wf : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} →
     split at h; · cases h
     rename_i Y hY
     cases h
-    simp only [ValsB.WFOn, ValsB.view_ofGen]
+    simp only [ValsB.WFOn, ValsB.view_cols, sumRowOf, sumWFOf]
     obtain ⟨ht₁, hx₁, hy₁⟩ := hx
     obtain ⟨ht₂, hx₂, hy₂⟩ := hy
     -- a summand of the join owns a row where its side does and the joined tag names it (`Arr.concat_get`)
