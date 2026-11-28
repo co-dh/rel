@@ -53,16 +53,6 @@ theorem same_ok {F : USize → Type} {fx fy : String} {n : USize} {y : (m : USiz
   · rename_i hh; exact ⟨hh, (io_pure_ok h).symm⟩
   · exact (io_throw_ne h).elim
 
-/-- A `match h : d with` on an option known to be `some t` takes its `some` alternative. -/
-theorem match17_some {β : Sort u} {d : Option QAtomicType} {t : QAtomicType}
-    {f : (t : QAtomicType) → d = some t → β} {g : d = none → β} (hd : d = some t) :
-    readValsB.match_17 (fun _ => β) d f g = f t hd := by subst hd; rfl
-
-/-- A `match h : d with` on an option known to be `none` takes its `none` alternative. -/
-theorem match17_none {β : Sort u} {d : Option QAtomicType}
-    {f : (t : QAtomicType) → d = some t → β} {g : d = none → β} (hd : d = none) :
-    readValsB.match_17 (fun _ => β) d f g = g hd := by subst hd; rfl
-
 /-- `rowsOk` that returned found no row to refuse. -/
 theorem rowsOk_ok {k : Nat} {f : (i : Nat) → i < k → Option String} {u : PUnit} {s s' : Void IO.RealWorld}
     (h : rowsOk k f s = .ok u s') : ∀ i (hi : i < k), f i hi = none := by
@@ -139,18 +129,36 @@ theorem colFill_ok {o : Bool} {t : QAtomicType} {n : USize} {path : String} {own
     clear h hP hp x
     cases t <;> first | exact absurd rfl hg | rfl
 
+/-- A sum side's `Shape` from the view of its columns (`sx`, `sy` the summands'): the band has none, a tag and two
+summands each its own. -/
+def _root_.Rel.sumShapeOf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType} (sx : va n → Prop)
+    (sy : vb n → Prop) : SV va vb n bd → Prop
+  | .opt _ _ => True
+  | .gen _ _ x y => sx x ∧ sy y
+
 /-- A side whose cells are slices of its payload on every row, as `readValsB` checks them (`cellBadB`) and with the
-payload `WFOn`, and whose summands hold such sides; what `readValsB` reads before `fillBad` says which rows are owned. -/
+payload `WFOn`, and whose summands hold such sides; what `readValsB` reads before `fillBad` says which rows are owned.
+A `fix F` side is an `arr` side whose payload is its shape rows; its trees are checked over the owned rows (`fillBad`). -/
 def _root_.Rel.ValsB.Shape : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Prop
   | _, .atom _, _, _ => True
   | _, .one, _, _ => True
-  | _, .fix _, _, _ => True
+  | _, .fix _, _, ⟨m, lo, hi, _, f⟩ => (∀ i, 0 ≤ (ColB.bound lo i).toInt ∧
+      (ColB.bound lo i).toInt ≤ (ColB.bound hi i).toInt ∧ (ColB.bound hi i).toInt ≤ (m.toNat : Int)) ∧
+      Lang.PF.WFOn f fun _ => True
   | _, .prod _ _, _, x => ValsB.Shape x.1 ∧ ValsB.Shape x.2
   | _, .arr _, _, ⟨m, lo, hi, f⟩ => (∀ i, 0 ≤ (ColB.bound lo i).toInt ∧ (ColB.bound lo i).toInt ≤ (ColB.bound hi i).toInt ∧
       (ColB.bound hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f fun _ => True
-  | _, .sum _ _, _, s => match s.view with
-    | .opt _ _ => True
-    | .gen _ _ x y => ValsB.Shape x ∧ ValsB.Shape y
+  | _, .sum a b, _, s => sumShapeOf (fun x => ValsB.Shape (o := true) (A := a) x)
+      (fun y => ValsB.Shape (o := true) (A := b) y) (ValsB.view s)
+
+/-- `ValsB.Shape` of the columns of `F`'s shape rows. -/
+def _root_.Rel.Lang.PF.Shape : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Prop
+  | _, _, .one, _, _ => True
+  | _, _, .const _, _, x => ValsB.Shape x
+  | _, _, .X, _, _ => True
+  | _, _, .sum f g _, _, s => sumShapeOf (fun x => Lang.PF.Shape (o := true) (F := f) x)
+      (fun y => Lang.PF.Shape (o := true) (F := g) y) (scView _ s)
+  | _, _, .prod _ _ _, _, x => Lang.PF.Shape x.1 ∧ Lang.PF.Shape x.2
 
 /-- `cellBadB` finds no bad cell exactly where every row's bounds (`ColB.bound`) are a slice. -/
 theorem cellBadB_none {o : Bool} {n : USize} {m : USize} {lo hi : ColB o .i64 n} : cellBadB m lo hi = none ↔
@@ -176,6 +184,63 @@ theorem owns_getD {n : USize} (own tags : Array Bool) (v : Bool) (i : Fin n.toNa
       (own.getD i.1 true && tags.getD i.1 false == v) := by
   simp [Array.getD, i.2]
 
+/-- `cellsFill` that returned gives `ColB.OwnedOn` of both bounds over the rows `own` owns. -/
+theorem cellsFill_ok {dir p : String} {o : Bool} {n : USize} {own : Array Bool} {lo hi : ColB o .i64 n} {u : PUnit}
+    {s s' : Void IO.RealWorld} (h : cellsFill dir p own lo hi s = .ok u s') {P : Fin n.toNat → Prop}
+    (hP : ∀ i, P i ↔ own.getD i.1 true = true) : ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P := by
+  unfold cellsFill at h
+  obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
+  exact ⟨colFill_ok h1 hP, colFill_ok h hP⟩
+
+/-- `checkTrees` that returned found no cell `own` owns that is not one tree. -/
+theorem checkTrees_ok {dir p : String} {o : Bool} {n m : USize} {own : Array Bool} {F : Lang.PF Obj true}
+    {lo hi : ColB o .i64 n} {f : Lang.PF.Cols false F m} {u : PUnit} {s s' : Void IO.RealWorld}
+    (h : checkTrees dir p own F lo hi f s = .ok u s') : cellTreeBad F lo hi f (fun i => own.getD i.1 true) = none := by
+  unfold checkTrees at h
+  cases hc : cellTreeBad F lo hi f (fun i => own.getD i.1 true) with
+  | none => rfl
+  | some i => simp only [hc] at h; exact (io_throw_ne h).elim
+
+/-- `sumFill` that returned gives `sumWFOf` over the rows `own` owns, where each summand's filler (`fx`, `fy`) gives
+its clause (`wx`, `wy`) of a summand `Shape`d by `sx`, `sy`. -/
+theorem sumFill_wf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType} {dir p : String} {own : Array Bool}
+    {fx : String → Array Bool → va n → IO Unit} {fy : String → Array Bool → vb n → IO Unit}
+    {sx : va n → Prop} {sy : vb n → Prop}
+    {wx : va n → (Fin n.toNat → Prop) → Prop} {wy : vb n → (Fin n.toNat → Prop) → Prop}
+    (hx : ∀ q w x, sx x → ∀ {u : PUnit} {st st' : Void IO.RealWorld}, fx q w x st = .ok u st' →
+      ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ w.getD i.1 true = true) → wx x P)
+    (hy : ∀ q w y, sy y → ∀ {u : PUnit} {st st' : Void IO.RealWorld}, fy q w y st = .ok u st' →
+      ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ w.getD i.1 true = true) → wy y P)
+    (v : SV va vb n bd) (hS : sumShapeOf sx sy v) {u : PUnit} {st st' : Void IO.RealWorld}
+    (h : sumFill dir p own fx fy v st = .ok u st') (P : Fin n.toNat → Prop)
+    (hP : ∀ i, P i ↔ own.getD i.1 true = true) : sumWFOf wx wy P v := by
+  cases v with
+  | opt hb x =>
+    rw [sumFill] at h
+    simp only [sumWFOf]
+    intro i hp
+    refine (leafFill_ok h i).2 ?_
+    cases e : own.getD i.1 true
+    · rfl
+    · exact absurd ((hP i).2 e) hp
+  | gen hb tag x y =>
+    rw [sumFill] at h
+    simp only [sumShapeOf] at hS
+    simp only [sumWFOf]
+    obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨u2, s2, h2, h3⟩ := io_bind_ok h
+    refine ⟨fun i hp => ?_, hx _ _ x hS.1 h2 _ fun i => ?_, hy _ _ y hS.2 h3 _ fun i => ?_⟩
+    · have ht := rowsOk_ok h1 i.1 i.2
+      have ho : own.getD i.1 true = false := by
+        cases e : own.getD i.1 true
+        · rfl
+        · exact absurd ((hP i).2 e) hp
+      refine Classical.byContradiction fun hn => ?_
+      rw [tags_getD] at ht
+      simp [ho, hn] at ht
+    · rw [owns_getD, tags_getD, hP i]; simp
+    · rw [owns_getD, tags_getD, hP i]; simp
+
 /-- **`fillBad` that returned gives `ValsB.WFOn`** over the rows `own` owns, of a side whose cells and payloads are
 `Shape`d. -/
 theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} → (p : String) → (own : Array Bool) →
@@ -185,47 +250,88 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     rw [fillBad] at h
     exact colFill_ok h hP
   | _, .one, _, _, _, _, _, _, _, _, _, _, _ => trivial
-  | _, .fix _, _, _, _, _, _, _, _, _, _, _, _ => trivial
+  | _, .fix _, _, p, own, ⟨m, lo, hi, d, f⟩, hS, _, st, st', h, P, hP => by
+    rw [fillBad] at h
+    obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
+    have ht := checkTrees_ok h
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_bound hl hp, ColB.get_bound hh hp]; exact hS.1 i, hS.2,
+      fun i hp => cellTreeBad_none ht i ((hP i).1 hp)⟩
   | _, .prod a b, _, p, own, x, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     exact ⟨fillBad_wf dir a (p ++ ".1") own x.1 hS.1 h1 P hP, fillBad_wf dir b (p ++ ".2") own x.2 hS.2 h P hP⟩
   | _, .arr b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
-    obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
-    have hl := colFill_ok h1 hP
-    have hh := colFill_ok h hP
+    obtain ⟨hl, hh⟩ := cellsFill_ok h hP
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_bound hl hp, ColB.get_bound hh hp]; exact hS.1 i, hS.2⟩
   | _, .sum a b, n, p, own, s, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     simp only [ValsB.Shape] at hS
-    cases hv : s.view with
-    | opt hb x =>
-      simp only [hv] at h
-      simp only [ValsB.WFOn, hv]
-      intro i hp
-      refine (leafFill_ok h i).2 ?_
-      cases e : own.getD i.1 true
-      · rfl
-      · exact absurd ((hP i).2 e) hp
-    | gen hb tag x y =>
-      simp only [hv] at h hS
-      simp only [ValsB.WFOn, hv]
-      obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
-      obtain ⟨u2, s2, h2, h3⟩ := io_bind_ok h
-      refine ⟨fun i hp => ?_, fillBad_wf dir a (p ++ ".l") _ x hS.1 h2 _ fun i => ?_,
-        fillBad_wf dir b (p ++ ".r") _ y hS.2 h3 _ fun i => ?_⟩
-      · have ht := rowsOk_ok h1 i.1 i.2
-        have ho : own.getD i.1 true = false := by
-          cases e : own.getD i.1 true
-          · rfl
-          · exact absurd ((hP i).2 e) hp
-        refine Classical.byContradiction fun hn => ?_
-        rw [tags_getD] at ht
-        simp [ho, hn] at ht
-      · rw [owns_getD, tags_getD, hP i]; simp
-      · rw [owns_getD, tags_getD, hP i]; simp
+    simp only [ValsB.WFOn]
+    exact sumFill_wf (fun q w x hs _ _ _ h P hP => fillBad_wf dir a q w x hs h P hP)
+      (fun q w y hs _ _ _ h P hP => fillBad_wf dir b q w y hs h P hP) _ hS h P hP
 
+/-- **`Lang.PF.fillBad` that returned gives `Lang.PF.WFOn`**: `fillBad_wf` over the columns of `F`'s shape rows. -/
+theorem _root_.Rel.Lang.PF.fillBad_wf (dir : String) : {o b : Bool} → (F : Lang.PF Obj b) → {n : USize} →
+    (p : String) → (own : Array Bool) → (s : Lang.PF.Cols o F n) → Lang.PF.Shape s →
+    ∀ {u : PUnit} {st st' : Void IO.RealWorld}, Lang.PF.fillBad dir p own s st = .ok u st' →
+    ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ own.getD i.1 true = true) → Lang.PF.WFOn s P
+  | _, _, .one, _, _, _, _, _, _, _, _, _, _, _ => trivial
+  | _, _, .X, _, _, _, _, _, _, _, _, _, _, _ => trivial
+  | _, _, .const A, _, p, own, x, hS, _, st, st', h, P, hP => by
+    rw [Lang.PF.fillBad] at h
+    exact Rel.Lang.Table.fillBad_wf dir A p own x hS h P hP
+  | _, _, .prod f g _, _, p, own, x, hS, _, st, st', h, P, hP => by
+    rw [Lang.PF.fillBad] at h
+    obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
+    exact ⟨Lang.PF.fillBad_wf dir f (p ++ ".1") own x.1 hS.1 h1 P hP,
+      Lang.PF.fillBad_wf dir g (p ++ ".2") own x.2 hS.2 h P hP⟩
+  | _, _, .sum f g _, _, p, own, s, hS, _, st, st', h, P, hP => by
+    rw [Lang.PF.fillBad] at h
+    simp only [Lang.PF.Shape] at hS
+    simp only [Lang.PF.WFOn]
+    exact sumFill_wf (fun q w x hs _ _ _ h P hP => Lang.PF.fillBad_wf dir f q w x hs h P hP)
+      (fun q w y hs _ _ _ h P hP => Lang.PF.fillBad_wf dir g q w y hs h P hP) _ hS h P hP
+
+/-- `checkCells` that returned found no bad cell. -/
+theorem checkCells_ok {o : Bool} {n : USize} {dir p fe : String} {m : USize} {lo hi : ColB o .i64 n} {u : PUnit}
+    {s s' : Void IO.RealWorld} (h : checkCells dir p fe m lo hi s = .ok u s') : cellBadB m lo hi = none := by
+  unfold checkCells at h
+  cases hc : cellBadB m lo hi with
+  | none => rfl
+  | some i => simp only [hc] at h; exact (io_throw_ne h).elim
+
+/-- `readSumOf` that returned holds the summands' `Shape` (`sx`, `sy`) where each summand reader (`rl`, `rr`) does. -/
+theorem readSumOf_shape {va vb : USize → Type} {bd : Option QAtomicType} {dir p : String}
+    {rl : String → IO (String × (n : USize) × va n)} {rr : String → IO (String × (n : USize) × vb n)}
+    {sx : (l : USize) → va l → Prop} {sy : (l : USize) → vb l → Prop}
+    (hl : ∀ q s s' r, rl q s = .ok r s' → sx r.2.1 r.2.2) (hr : ∀ q s s' r, rr q s = .ok r s' → sy r.2.1 r.2.2)
+    {s s' : Void IO.RealWorld} {r : String × (n : USize) × SV va vb n bd} (h : readSumOf bd dir p rl rr s = .ok r s') :
+    sumShapeOf (sx r.2.1) (sy r.2.1) r.2.2 := by
+  cases bd with
+  | some t =>
+    rw [readSumOf] at h
+    obtain ⟨⟨n, x⟩, s1, h1, h⟩ := io_bind_ok h
+    have := io_pure_ok h; subst this; trivial
+  | none =>
+    rw [readSumOf] at h
+    obtain ⟨⟨n, tag⟩, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨⟨fa, x⟩, s2, h2, h⟩ := io_bind_ok h
+    obtain ⟨⟨fb, y⟩, s3, h3, h⟩ := io_bind_ok h
+    obtain ⟨x', s4, h4, h⟩ := io_bind_ok h
+    obtain ⟨y', s5, h5, h⟩ := io_bind_ok h
+    have := io_pure_ok h; subst this
+    have hx := hl _ _ _ _ h2
+    have hy := hr _ _ _ _ h3
+    obtain ⟨ha, rfl⟩ := same_ok h4
+    obtain ⟨hb, rfl⟩ := same_ok h5
+    obtain ⟨na, x⟩ := x
+    obtain ⟨nb, y⟩ := y
+    simp only at ha hb hx hy; subst ha; subst hb
+    exact ⟨hx, hy⟩
+
+mutual
 theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' : Void IO.RealWorld}
     {r : String × (n : USize) × ValsB o A n}, readValsB o A dir p s = .ok r s' →
     ValsB.Shape r.2.2 ∧ (o = false → ValsB.WFOn r.2.2 fun _ => True)
@@ -249,47 +355,28 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     exact ⟨⟨h1'.1, h2'.1⟩, fun ho => ⟨h1'.2 ho, h2'.2 ho⟩⟩
   | o, .arr b, dir, p, s, s', r, h => by
     rw [readValsB] at h
-    obtain ⟨⟨n, lo⟩, s1, h1, h⟩ := io_bind_ok h
-    obtain ⟨⟨k, hi⟩, s2, h2, h⟩ := io_bind_ok h
+    obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨⟨fe, m, e⟩, s2, h2, h⟩ := io_bind_ok h
     obtain ⟨z, s3, h3, h⟩ := io_bind_ok h
-    obtain ⟨hh, rfl⟩ := same_ok h3
-    simp only at hh; subst hh
-    obtain ⟨⟨fe, m, e⟩, s4, h4, h⟩ := io_bind_ok h
-    cases hc : cellBadB m lo hi with
-    | some i =>
-      simp only [hc] at h
-      obtain ⟨y, s5, h5, -⟩ := io_bind_ok h
-      exact (io_throw_ne h5).elim
-    | none =>
-      simp only [hc] at h
-      obtain ⟨y, s5, h5, h⟩ := io_bind_ok h
-      have := io_pure_ok h; subst this
-      have hb := cellBadB_none.1 hc
-      have h4' := (readValsB_wf false b h4).2 rfl
-      exact ⟨⟨hb, h4'⟩, fun ho => by subst ho; exact ⟨trivial, trivial, fun i _ => hb i, h4'⟩⟩
+    have := io_pure_ok h; subst this
+    have hb := cellBadB_none.1 (checkCells_ok h3)
+    have h2' := (readValsB_wf false b h2).2 rfl
+    exact ⟨⟨hb, h2'⟩, fun ho => by subst ho; exact ⟨trivial, trivial, fun i _ => hb i, h2'⟩⟩
   | o, .sum a b, dir, p, s, s', r, h => by
     rw [readValsB] at h
-    cases hb : Obj.band a b with
-    | some t =>
-      rw [match17_some hb] at h
-      obtain ⟨⟨n, x⟩, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨⟨ft, n, v⟩, s1, h1, h⟩ := io_bind_ok h
+    have hv := readSumOf_shape (sx := fun l x => ValsB.Shape (o := true) (A := a) (n := l) x)
+      (sy := fun l y => ValsB.Shape (o := true) (A := b) (n := l) y)
+      (fun _ _ _ _ h => (readValsB_wf true a h).1) (fun _ _ _ _ h => (readValsB_wf true b h).1) h1
+    have hS : ValsB.Shape (o := o) (A := .sum a b) (SV.cols v) := by
+      simp only [ValsB.Shape, ValsB.view_cols]; exact hv
+    cases v with
+    | opt hb x =>
       have := io_pure_ok h; subst this
-      refine ⟨by simp only [ValsB.Shape, ValsB.view_ofOpt], fun _ => ?_⟩
-      simp only [ValsB.WFOn, ValsB.view_ofOpt]
+      refine ⟨hS, fun _ => ?_⟩
+      simp only [ValsB.WFOn, ValsB.view_cols, sumWFOf]
       exact fun i hi => absurd trivial hi
-    | none =>
-      rw [match17_none hb] at h
-      obtain ⟨⟨n, tag⟩, s1, h1, h⟩ := io_bind_ok h
-      obtain ⟨⟨fa, na, xa⟩, s2, h2, h⟩ := io_bind_ok h
-      obtain ⟨⟨fb, nb, xb⟩, s3, h3, h⟩ := io_bind_ok h
-      obtain ⟨x, s4, h4, h⟩ := io_bind_ok h
-      obtain ⟨y, s5, h5, h⟩ := io_bind_ok h
-      obtain ⟨ha, rfl⟩ := same_ok h4
-      obtain ⟨hh, rfl⟩ := same_ok h5
-      simp only at ha hh; subst ha; subst hh
-      have hS : ValsB.Shape (ValsB.ofGen (o := o) hb tag xa xb) := by
-        simp only [ValsB.Shape, ValsB.view_ofGen]
-        exact ⟨(readValsB_wf true a h2).1, (readValsB_wf true b h3).1⟩
+    | gen hb tag x y =>
       cases o
       · simp only [Bool.false_eq_true, ↓reduceIte] at h
         obtain ⟨u, s6, h6, h⟩ := io_bind_ok h
@@ -299,6 +386,81 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
         obtain ⟨u, s6, h6, h⟩ := io_bind_ok h
         have := io_pure_ok h; subst this
         exact ⟨hS, fun ho => absurd ho (by simp)⟩
+  | o, .fix F, dir, p, s, s', r, h => by
+    rw [readValsB] at h
+    obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨⟨m, d⟩, s2, h2, h⟩ := io_bind_ok h
+    obtain ⟨e, s3, h3, h⟩ := io_bind_ok h
+    obtain ⟨z, s4, h4, h⟩ := io_bind_ok h
+    have hb := cellBadB_none.1 (checkCells_ok h4)
+    have he := (Lang.PF.readCols_wf false F h3).2 rfl
+    cases o
+    · simp only [Bool.false_eq_true, ↓reduceIte] at h
+      obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
+      have := io_pure_ok h; subst this
+      have ht := checkTrees_ok h5
+      exact ⟨⟨hb, he⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, he, fun i _ => cellTreeBad_none ht i (by simp)⟩⟩
+    · simp only [↓reduceIte] at h
+      obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
+      have := io_pure_ok h; subst this
+      exact ⟨⟨hb, he⟩, fun ho => absurd ho (by simp)⟩
+/-- `Lang.PF.readCols` holds `Lang.PF.Shape` of the columns it reads, and `WFOn` every row where they are owned:
+`readValsB_wf` over the columns of `F`'s shape rows. -/
+theorem _root_.Rel.Lang.PF.readCols_wf : (o : Bool) → {b : Bool} → (F : Lang.PF Obj b) →
+    ∀ {dir fd p : String} {m : USize} {s s' : Void IO.RealWorld} {r : Lang.PF.Cols o F m},
+    Lang.PF.readCols o F dir fd p m s = .ok r s' → Lang.PF.Shape r ∧ (o = false → Lang.PF.WFOn r fun _ => True)
+  | o, _, .one, dir, fd, p, m, s, s', r, h => ⟨trivial, fun _ => trivial⟩
+  | o, _, .X, dir, fd, p, m, s, s', r, h => ⟨trivial, fun _ => trivial⟩
+  | o, _, .const A, dir, fd, p, m, s, s', r, h => by
+    rw [Lang.PF.readCols] at h
+    obtain ⟨⟨fx, x⟩, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨hh, rfl⟩ := same_ok h
+    obtain ⟨k, x⟩ := x
+    have hx := Rel.Lang.Table.readValsB_wf o A h1
+    simp only at hh hx; subst hh
+    exact hx
+  | o, _, .prod f g _, dir, fd, p, m, s, s', r, h => by
+    rw [Lang.PF.readCols] at h
+    obtain ⟨x, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨y, s2, h2, h⟩ := io_bind_ok h
+    have := io_pure_ok h; subst this
+    have hx := Lang.PF.readCols_wf o f h1
+    have hy := Lang.PF.readCols_wf o g h2
+    exact ⟨⟨hx.1, hy.1⟩, fun ho => ⟨hx.2 ho, hy.2 ho⟩⟩
+  | o, _, .sum f g hc, dir, fd, p, m, s, s', r, h => by
+    rw [Lang.PF.readCols] at h
+    obtain ⟨⟨ft, n, v⟩, s1, h1, h⟩ := io_bind_ok h
+    have hv := readSumOf_shape (sx := fun l x => Lang.PF.Shape (o := true) (F := f) (n := l) x)
+      (sy := fun l y => Lang.PF.Shape (o := true) (F := g) (n := l) y)
+      (fun _ _ _ _ h => by
+        obtain ⟨x, s1, h1, h⟩ := io_bind_ok h
+        have := io_pure_ok h; subst this; exact (Lang.PF.readCols_wf true f h1).1)
+      (fun _ _ _ _ h => by
+        obtain ⟨y, s1, h1, h⟩ := io_bind_ok h
+        have := io_pure_ok h; subst this; exact (Lang.PF.readCols_wf true g h1).1) h1
+    obtain ⟨v', s2, h2, h⟩ := io_bind_ok h
+    obtain ⟨hh, rfl⟩ := same_ok h2
+    simp only at hh hv; subst hh
+    have hS : Lang.PF.Shape (o := o) (F := .sum f g hc) (SV.cols v) := by
+      simp only [Lang.PF.Shape, scView_cols]; exact hv
+    cases v with
+    | opt hb x =>
+      have := io_pure_ok h; subst this
+      refine ⟨hS, fun _ => ?_⟩
+      simp only [Lang.PF.WFOn, scView_cols, sumWFOf]
+      exact fun i hi => absurd trivial hi
+    | gen hb tag x y =>
+      cases o
+      · simp only [Bool.false_eq_true, ↓reduceIte] at h
+        obtain ⟨u, s6, h6, h⟩ := io_bind_ok h
+        have := io_pure_ok h; subst this
+        exact ⟨hS, fun _ => Lang.PF.fillBad_wf dir (.sum f g hc) p _ _ hS h6 _
+          fun i => iff_of_true trivial (by simp)⟩
+      · simp only [↓reduceIte] at h
+        obtain ⟨u, s6, h6, h⟩ := io_bind_ok h
+        have := io_pure_ok h; subst this
+        exact ⟨hS, fun ho => absurd ho (by simp)⟩
+end
 
 
 /-- `IO.ofExcept` that returns ran an `Except` that returned the same. -/
