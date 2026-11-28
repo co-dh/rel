@@ -1015,8 +1015,8 @@ theorem funTab0_builds {A C : Obj} {b : List TabB → Bld TabB} {K V : Cols} {Y 
   exact funTab_builds (Us := []) (pv := #[]) hK hV (fun _ => by simp; rfl) rfl hfo hb hT (by simp only [e]; exact hB) hkk
 
 /-- **G2**: the loop branch of `compBlocksBody`'s `iteT` (on the pseudo-table `C`, the sides `R`, `S` and a block `A0` of
-    their shapes) runs. At one block it is the untaken branch, which `ite` builds all the same, and no lemma proves that
-    a builder's run succeeds (as E12), so the block lemmas take it as a premise. -/
+    their shapes) runs. At one block it is the untaken branch, which `ite` builds all the same; `compFromWithB_builds`
+    discharges it by `CompLoopRuns.of_runs` of `Runs.compLoopBodyOf`. -/
 def CompLoopRuns (C R S : TabB) : Prop := ∀ (A0 : TabB) (c n : Nat) (fg1 : Array Fun × Array Fun),
   Cols.shape A0.key = Cols.shape R.key → Cols.shape A0.val = Cols.shape S.val → ∃ re je n' fg2,
     (iteFlat c R.key S.val (Cols.regs (R.key ++ S.val)).length (funT [] fun _ => funT [A0, C, R, S] compLoopBody)).run
@@ -1879,10 +1879,11 @@ theorem Runs.funT {Ts : List TabB} {Q : TabB → Prop} {b : List TabB → Bld Ta
     simp only [pure_bind]
     exact Runs.pure ⟨U, hQ, s1, s2⟩
 
-/-- `iteFlat`'s width check holds of a branch answering a table of the shapes `ks`, `vs`. -/
+/-- `iteFlat`'s width check holds of a branch answering a table of the shapes `ks`, `vs`; it answers that many words
+    and the count. -/
 theorem Runs.iteFlat {c : Nat} {ks vs : Cols} {b : Bld TabB}
     (hb : Runs (fun T => Cols.shape T.key = Cols.shape ks ∧ Cols.shape T.val = Cols.shape vs) b) :
-    Runs (fun _ => True) (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length b) := by
+    Runs (fun r => r.size = (Cols.regs (ks ++ vs)).length + 1) (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length b) := by
   unfold Plan.iteFlat
   refine hb.bind fun T ⟨h1, h2⟩ => ?_
   rw [regsOf_eq, pure_bind]
@@ -1895,7 +1896,7 @@ theorem Runs.iteFlat {c : Nat} {ks vs : Cols} {b : Bld TabB}
   have hw : (Cols.regs (T.key ++ T.val)).length = (Cols.regs (ks ++ vs)).length := by
     rw [← Cols.regs_shape (T.key ++ T.val), e, Cols.regs_shape]
   split
-  · exact Runs.pure trivial
+  · exact Runs.pure (by simp [hw, Nat.add_comm])
   · rename_i h; simp [hk, hv, hw] at h
 
 /-- **`BranchRuns` of a plan function** `funT Ts b`: `b` runs on every tables of `Ts`' shapes, answering a table of the
@@ -1952,11 +1953,12 @@ theorem BranchRuns.compGroupsT {R1 S1 : TabB} {x : Nat × Nat × Nat × Nat × N
 /-- **G2 (`CompLoopRuns`) from the loop body's run**: `compLoopBody` runs on every tables of the shapes of `A0`, `C`,
     `R`, `S`, answering `R`'s key and `S`'s value shape. -/
 theorem CompLoopRuns.of_runs {C R S : TabB}
-    (hb : ∀ A0 Us, Us.map (fun U => (Cols.shape U.key, Cols.shape U.val)) =
+    (hb : ∀ A0, Cols.shape A0.key = Cols.shape R.key → Cols.shape A0.val = Cols.shape S.val →
+      ∀ Us, Us.map (fun U => (Cols.shape U.key, Cols.shape U.val)) =
       [A0, C, R, S].map (fun T => (Cols.shape T.key, Cols.shape T.val)) →
       Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val) (compLoopBody Us)) :
-    CompLoopRuns C R S := fun A0 c n fg1 _ _ =>
-  BranchRuns.funT (hb A0) (fun _ _ hU => (Typed.compLoopBody hU).mono fun _ _ => trivial)
+    CompLoopRuns C R S := fun A0 c n fg1 h0k h0v =>
+  BranchRuns.funT (hb A0 h0k h0v) (fun _ _ hU => (Typed.compLoopBody hU).mono fun _ _ => trivial)
     (fun Us n fg U s' h => compLoopBody_ns Us n fg U s' h) c n fg1
 
 /-! ### `Runs` of the builders `compFromB` is made of: each answers its shape, from no premise but shapes -/
@@ -2134,8 +2136,9 @@ theorem Runs.atomWords {p : String} {t : QAtomicType} {s : String} :
 /-- `funW` answers `k` words when its body does on every count and as many words as `ws`, typed there as `Typed.funW`
     asks. -/
 theorem Runs.funW {n : Nat} {ws : List Nat} {k : Nat} {b : Nat → List Nat → Bld (Nat × List Nat)}
+    {P : Nat → Nat × List Nat → Prop}
     (hb : ∀ n' es, es.length = ws.length → Runs (fun r => r.2.length = k) (b n' es))
-    (ht : ∀ m n' es, m ≤ n' → AllGe m es → Typed m (fun r => m ≤ r.1 ∧ AllGe m r.2) (b n' es)) :
+    (ht : ∀ m n' es, m ≤ n' → AllGe m es → Typed m (P m) (b n' es)) :
     Runs (fun r => r.2.length = k) (Plan.funW n ws b) := by
   unfold Plan.funW
   dsimp only
@@ -2282,7 +2285,7 @@ theorem Runs.canonT (T : TabB) :
 
 theorem Runs.prefixB (op : Kernel.Op) (n a : Nat) : Runs (fun _ => True) (Plan.prefixB op n a) := by
   unfold Plan.prefixB
-  refine (Runs.funW (k := 1) (fun n' es hl => ?_) fun m n' es hn hes => ?_).bind fun q hq => ?_
+  refine (Runs.funW (k := 1) (P := fun m r => m ≤ r.1 ∧ AllGe m r.2) (fun n' es hl => ?_) fun m n' es hn hes => ?_).bind fun q hq => ?_
   · match es, hl with
     | [a'], _ =>
       exact (Runs.wordsB _ _).bind fun _ _ => (Runs.scanB _ _ _ _ _).bind fun r hr =>
@@ -2304,7 +2307,7 @@ theorem Runs.prefixB (op : Kernel.Op) (n a : Nat) : Runs (fun _ => True) (Plan.p
 
 theorem Runs.expandB (K w : Nat) : Runs (fun _ => True) (Plan.expandB K w) := by
   unfold Plan.expandB
-  refine (Runs.funW (k := 2) (fun n' es hl => ?_) fun m n' es hn hes => ?_).bind fun q hq => ?_
+  refine (Runs.funW (k := 2) (P := fun m r => m ≤ r.1 ∧ AllGe m r.2) (fun n' es hl => ?_) fun m n' es hn hes => ?_).bind fun q hq => ?_
   · match es, hl with
     | [w'], _ =>
       refine (Runs.prefixB _ _ _).bind fun q _ => ?_
@@ -2418,8 +2421,520 @@ theorem Runs.compCutsB (bound n : Nat) (x : Nat × Nat × Nat × Nat × Nat × N
         (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ =>
         Runs.pure trivial
 
-/-- `compBlocksB_builds`' block premises `hk`, `hU`, `he` at `nb` blocks of the words `X`. -/
-def BlocksPre (A B C : Obj) (R : Tab A B) (S : Tab B C) (R' S' : TabB) (nb : Nat) (X : Arr .i64 R.n) : Prop :=
+theorem Runs.guard (c : Nat) (msg : String) (args : Array Nat) : Runs (fun _ => True) (Plan.guard c msg args) := by
+  unfold Plan.guard discard
+  exact (Runs.ite (k := 0) (Runs.pure rfl) ((Runs.emit _ _).bind fun _ _ => Runs.pure rfl)).bind fun _ _ =>
+    Runs.pure trivial
+
+theorem Runs.ite1 {c : Nat} {t e : Bld Nat} (ht : Runs (fun _ => True) t) (he : Runs (fun _ => True) e) :
+    Runs (fun _ => True) (Plan.ite1 c t e) := by
+  unfold Plan.ite1
+  exact (Runs.ite (k := 1) (ht.bind fun _ _ => Runs.pure rfl) (he.bind fun _ _ => Runs.pure rfl)).bind fun _ hr =>
+    (Runs.nth _ (by omega)).mono fun _ _ => trivial
+
+theorem Runs.andB {c : Nat} {d : Bld Nat} (hd : Runs (fun _ => True) d) : Runs (fun _ => True) (Plan.andB c d) := by
+  unfold Plan.andB; exact Runs.ite1 hd (Runs.lit _)
+
+theorem Runs.cellsBoundB (what : String) (n m : Nat) : Runs (fun _ => True) (Plan.cellsBoundB what n m) := by
+  unfold Plan.cellsBoundB
+  exact (Runs.lit _).bind fun _ _ => (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+    (Runs.andB ((Runs.call1 _ (by rfl)).bind fun _ _ => Runs.andB ((Runs.call1 _ (by rfl)).bind fun _ _ =>
+      (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+      (Runs.call1 _ (by rfl)).bind fun _ _ => Runs.ite1 (Runs.lit _) (Runs.lit _)))).bind fun _ _ => Runs.guard _ _ _
+
+theorem Runs.packWidthsB (o : Bool) (n lo hi : Nat) : Runs (fun _ => True) (Plan.packWidthsB o n lo hi) := by
+  unfold Plan.packWidthsB
+  split
+  · exact (Runs.wordsB _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ =>
+      (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => Runs.pure trivial
+  · exact (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => Runs.pure trivial
+
+theorem Runs.packWideB (k m T : Nat) : Runs (fun _ => True) (Plan.packWideB k m T) := by
+  unfold Plan.packWideB
+  split
+  · exact Runs.lit _
+  · exact (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => Runs.call1 _ (by rfl)
+
+theorem Runs.cellsLayB (n w P : Nat) : Runs (fun _ => True) (Plan.cellsLayB n w P) := by
+  unfold Plan.cellsLayB
+  exact (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.scanB _ _ _ _ _).bind fun _ hr =>
+    (Runs.nth _ (by omega)).bind fun _ _ => Runs.pure trivial
+
+theorem Runs.catB (n₁ n₂ : Nat) : Runs (fun _ => True) (Plan.catB n₁ n₂) := by
+  unfold Plan.catB
+  exact (Runs.call1 _ (by rfl)).bind fun _ _ => Runs.posB.bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+    (Runs.constB _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => Runs.pure trivial
+
+theorem Runs.catColB (t : QAtomicType) (n n₁ n₂ x y : Nat) : Runs (fun _ => True) (Plan.catColB t n n₁ n₂ x y) := by
+  unfold Plan.catColB
+  exact (Runs.lit _).bind fun _ _ => (Runs.lit _).bind fun _ _ => (Runs.lit _).bind fun _ _ =>
+    (Runs.lit _).bind fun _ _ => (Runs.ctorB _ _ _).bind fun _ _ => (Runs.srcB _ _).bind fun _ _ =>
+    (Runs.srcB _ _).bind fun _ _ => (Runs.listB _).bind fun _ _ => (Runs.lit _).bind fun _ _ =>
+    (Runs.lit _).bind fun _ _ => (Runs.callK _ _).bind fun r hr =>
+      (Runs.nth _ (by rw [hr]; decide)).mono fun _ _ => trivial
+
+theorem Runs.shiftB (n x s : Nat) : Runs (fun _ => True) (Plan.shiftB n x s) := by
+  unfold Plan.shiftB
+  exact (Runs.lit _).bind fun _ _ => (Runs.lit _).bind fun _ _ => (Runs.lit _).bind fun _ _ =>
+    (Runs.lit _).bind fun _ _ => (Runs.ctorB _ _ _).bind fun _ _ => (Runs.srcB _ _).bind fun _ _ =>
+    (Runs.srcB _ _).bind fun _ _ => (Runs.listB _).bind fun _ _ => (Runs.listB _).bind fun _ _ =>
+    (Runs.lit _).bind fun _ _ => (Runs.u64B _).bind fun _ _ => (Runs.ctorB _ _ _).bind fun _ _ =>
+    (Runs.listB _).bind fun _ _ => (Runs.callK _ _).bind fun r hr =>
+      (Runs.nth _ (by rw [hr]; decide)).mono fun _ _ => trivial
+
+theorem Runs.whereB (n keep : Nat) : Runs (fun _ => True) (Plan.whereB n keep) := by
+  unfold Plan.whereB
+  exact (Runs.lit _).bind fun _ _ => (Runs.constB _ _).bind fun _ _ => (Runs.scanB _ _ _ _ _).bind fun _ hps =>
+    (Runs.nth _ (by omega)).bind fun _ _ => (Runs.nth _ (by omega)).bind fun _ _ => (Runs.lit _).bind fun _ _ =>
+    (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.ite (k := 1) ((Runs.lit _).bind fun _ _ => Runs.pure rfl)
+      ((Runs.projB _ _ _ _).bind fun _ _ => Runs.pure rfl)).bind fun _ hr => (Runs.nth _ (by omega)).bind fun _ _ =>
+    (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.scanB _ _ _ _ _).bind fun _ h2 =>
+    (Runs.nth _ (by omega)).bind fun _ _ => (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+    (Runs.lit _).bind fun _ _ => (Runs.lit _).bind fun _ _ => (Runs.lit _).bind fun _ _ =>
+    (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.lit _).bind fun _ _ => (Runs.constB _ _).bind fun _ _ =>
+    (Runs.lit _).bind fun _ _ => (Runs.constB _ _).bind fun _ _ => (Runs.scanB _ _ _ _ _).bind fun _ h3 =>
+    (Runs.nth _ (by omega)).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => Runs.pure trivial
+
+theorem Runs.keepB (T : TabB) (b : Nat) :
+    Runs (fun U => Cols.shape U.key = Cols.shape T.key ∧ Cols.shape U.val = Cols.shape T.val) (Plan.keepB T b) := by
+  unfold Plan.keepB
+  refine (Runs.whereB _ _).bind fun q _ => ?_
+  obtain ⟨k, sel⟩ := q
+  exact (Runs.gatherCols _ _ _ _).bind fun _ hk => (Runs.gatherCols _ _ _ _).bind fun _ hv => Runs.pure ⟨hk, hv⟩
+
+/-- `concatB` of one pair of columns runs when `concatColB` does at every renaming of them. -/
+theorem Runs.concatB_single (n n₁ n₂ off : Nat) (x y : Col)
+    (hc : ∀ n₁' n₂' x' y', Col.shape x' = Col.shape x → Col.shape y' = Col.shape y →
+      Runs (fun c => Col.shape c = Col.shape x) (Plan.concatColB n n₁' n₂' off x' y')) :
+    Runs (fun r => Cols.shape r = Cols.shape [x]) (Plan.concatB n n₁ n₂ off [x] [y]) := by
+  rw [Plan.concatB_single]
+  refine (Runs.funC (C := Col.shape x) (fun zs hzs => ?_) fun m zs hzs => ?_).bind fun z hz =>
+    Runs.pure (by simp [Cols.shape, hz])
+  · rcases zs with _ | ⟨⟨n₁', x'⟩, _ | ⟨⟨n₂', y'⟩, _ | ⟨_, _⟩⟩⟩ <;> simp [Cols.shape] at hzs
+    obtain ⟨h1, h2⟩ := hzs
+    unfold concatBody
+    dsimp only
+    rw [dif_pos (Nat.le_of_eq (Col.size_of_shape h1))]
+    exact (hc n₁' n₂' x' y' h1 h2).bind fun c h => Runs.pure h
+  · rcases zs with _ | ⟨⟨n₁', x'⟩, _ | ⟨⟨n₂', y'⟩, _ | ⟨_, _⟩⟩⟩
+    · unfold concatBody; exact Typed.throw _
+    · unfold concatBody; exact Typed.throw _
+    · have g1 := hzs (n₁', x') (by simp)
+      have g2 := hzs (n₂', y') (by simp)
+      unfold concatBody
+      refine Typed.dite (fun _ => ?_) fun _ => Typed.throw _
+      exact (Typed.concatColB_of (S := [n]) (k := x'.size) (fun _ _ _ _ _ _ h' => Typed.concatBOf _ _ _ _ _ _ _ h')
+        n n₁' n₂' off x' y' (Nat.le_refl _) (.inr (List.mem_singleton_self n)) g1.1 g2.1 g1.2 g2.2).bind fun _ _ =>
+        Typed.pure trivial
+    · unfold concatBody; exact Typed.throw _
+
+/-- **`concatB` runs** on two sides of one object `A`, answering the first's shape: induction on `A`, as `ColsOf`. -/
+theorem Runs.concatB_atom (n n₁ n₂ off : Nat) (p q : String) (t u : QAtomicType) (e e' : Nat) :
+    Runs (fun r => Cols.shape r = Cols.shape [Col.atom p t e]) (Plan.concatB n n₁ n₂ off [.atom p t e] [.atom q u e']) :=
+  Runs.concatB_single _ _ _ _ _ _ fun _ _ x' y' hx hy => by
+    cases x' <;> simp only [Col.shape, reduceCtorEq, Col.atom.injEq, and_true] at hx
+    cases y' <;> simp only [Col.shape, reduceCtorEq, Col.atom.injEq, and_true] at hy
+    obtain ⟨rfl, rfl⟩ := hx
+    simp only [Plan.concatColB]
+    exact (Runs.catColB _ _ _ _ _ _).bind fun _ _ => Runs.pure rfl
+
+theorem Runs.concatB_arr {b : Obj} {f g : Cols} (hf : ColsOf b f) (hg : ColsOf b g)
+    (ih : ∀ {xs ys : Cols}, ColsOf b xs → ColsOf b ys → ∀ n n₁ n₂ off,
+      Runs (fun r => Cols.shape r = Cols.shape xs) (Plan.concatB n n₁ n₂ off xs ys))
+    (n n₁ n₂ off : Nat) (p q : String) (m lo hi m' lo' hi' : Nat) :
+    Runs (fun r => Cols.shape r = Cols.shape [Col.arr p m lo hi f])
+      (Plan.concatB n n₁ n₂ off [.arr p m lo hi f] [.arr q m' lo' hi' g]) :=
+  Runs.concatB_single _ _ _ _ _ _ fun _ _ x' y' hx hy => by
+    cases x' <;> simp only [Col.shape, reduceCtorEq, Col.arr.injEq, true_and] at hx
+    cases y' <;> simp only [Col.shape, reduceCtorEq, Col.arr.injEq, true_and] at hy
+    obtain ⟨rfl, hf1⟩ := hx
+    simp only [Plan.concatColB]
+    refine (Runs.catB _ _).bind fun r _ => ?_
+    obtain ⟨m'', o⟩ := r
+    dsimp only
+    exact (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.guard _ _ _).bind fun _ _ =>
+      ((Runs.shiftB _ _ _).bind fun _ _ => Runs.catColB _ _ _ _ _ _).bind fun _ _ =>
+      ((Runs.shiftB _ _ _).bind fun _ _ => Runs.catColB _ _ _ _ _ _).bind fun _ _ =>
+      (ih (ColsOf.shape b hf hf1) (ColsOf.shape b hg hy.2) _ _ _ _).bind fun _ hf' =>
+        Runs.pure (by simp only [Col.shape, hf', hf1])
+
+theorem Runs.concatB_sum {a b : Obj} {x y x2 y2 : Cols} (ha : ColsOf a x) (hb : ColsOf b y) (ka : ColsOf a x2)
+    (kb : ColsOf b y2)
+    (iha : ∀ {xs ys : Cols}, ColsOf a xs → ColsOf a ys → ∀ n n₁ n₂ off,
+      Runs (fun r => Cols.shape r = Cols.shape xs) (Plan.concatB n n₁ n₂ off xs ys))
+    (ihb : ∀ {xs ys : Cols}, ColsOf b xs → ColsOf b ys → ∀ n n₁ n₂ off,
+      Runs (fun r => Cols.shape r = Cols.shape xs) (Plan.concatB n n₁ n₂ off xs ys))
+    (n n₁ n₂ off : Nat) (p q : String) (tag tag' : Nat) :
+    Runs (fun r => Cols.shape r = Cols.shape [Col.sum p tag x y])
+      (Plan.concatB n n₁ n₂ off [.sum p tag x y] [.sum q tag' x2 y2]) :=
+  Runs.concatB_single _ _ _ _ _ _ fun _ _ x' y' hx hy => by
+    cases x' <;> simp only [Col.shape, reduceCtorEq, Col.sum.injEq, true_and] at hx
+    cases y' <;> simp only [Col.shape, reduceCtorEq, Col.sum.injEq, true_and] at hy
+    obtain ⟨rfl, hx1, hx2⟩ := hx
+    simp only [Plan.concatColB]
+    exact (Runs.catColB _ _ _ _ _ _).bind fun _ _ =>
+      (iha (ColsOf.shape a ha hx1) (ColsOf.shape a ka hy.2.1) _ _ _ _).bind fun _ e1 =>
+      (ihb (ColsOf.shape b hb hx2) (ColsOf.shape b kb hy.2.2) _ _ _ _).bind fun _ e2 =>
+      Runs.pure (by simp only [Col.shape, e1, e2, hx1, hx2])
+
+/-- **`concatB` runs** on two sides of one object `A`, answering the first's shape: induction on `A`, as `ColsOf`. -/
+theorem Runs.concatB : ∀ (A : Obj) {xs ys : Cols}, ColsOf A xs → ColsOf A ys → ∀ n n₁ n₂ off,
+    Runs (fun r => Cols.shape r = Cols.shape xs) (Plan.concatB n n₁ n₂ off xs ys)
+  | .atom t, _, _, ⟨p, e, rfl⟩, ⟨q, e', rfl⟩, n, n₁, n₂, off => Runs.concatB_atom n n₁ n₂ off p q t t e e'
+  | .arr b, _, _, ⟨p, m, lo, hi, f, rfl, hf⟩, ⟨q, m', lo', hi', g, rfl, hg⟩, n, n₁, n₂, off =>
+    Runs.concatB_arr hf hg (fun h k => Runs.concatB b h k) n n₁ n₂ off p q m lo hi m' lo' hi'
+  | .prod a b, _, _, ⟨c1, c2, rfl, h1, h2⟩, ⟨d1, d2, rfl, k1, k2⟩, n, n₁, n₂, off => by
+    rw [concatB_append _ _ _ _ (by rw [ColsOf.length_eq h1, ColsOf.length_eq k1])]
+    exact (Runs.concatB a h1 k1 n n₁ n₂ off).bind fun _ e1 => (Runs.concatB b h2 k2 n n₁ n₂ off).bind fun _ e2 =>
+      Runs.pure (by simp only [Cols.shape_eq_map, List.map_append] at e1 e2 ⊢; rw [e1, e2])
+  | .sum a b, _, _, h, k, n, n₁, n₂, off => by
+    simp only [ColsOf] at h k
+    cases hb : Obj.band a b with
+    | some t =>
+      simp only [hb] at h k
+      obtain ⟨p, e, rfl⟩ := h
+      obtain ⟨q, e', rfl⟩ := k
+      exact Runs.concatB_atom n n₁ n₂ off p q t t e e'
+    | none =>
+      simp only [hb] at h k
+      obtain ⟨p, tag, x, y, rfl, ha, hb'⟩ := h
+      obtain ⟨q, tag', x2, y2, rfl, ka, kb⟩ := k
+      exact Runs.concatB_sum ha hb' ka kb (fun h k => Runs.concatB a h k) (fun h k => Runs.concatB b h k)
+        n n₁ n₂ off p q tag tag'
+  | .one, _, _, rfl, rfl, n, n₁, n₂, off => by
+    unfold Plan.concatB
+    exact Runs.pure rfl
+
+theorem Runs.unionB {A C : Obj} {R S : TabB} (hRk : ColsOf A R.key) (hRv : ColsOf C R.val) (hSk : ColsOf A S.key)
+    (hSv : ColsOf C S.val) :
+    Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape R.val) (Plan.unionB R S) := by
+  unfold Plan.unionB
+  refine (Runs.funT (Q := fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape R.val)
+    (fun Us hsh => ?_) fun m Us hU => ?_).mono fun V ⟨U, hU, h1, h2⟩ => ⟨h1.trans hU.1, h2.trans hU.2⟩
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨_, _⟩⟩⟩ <;>
+      simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false, and_true] at hsh
+    obtain ⟨⟨a1, a2⟩, a3, a4⟩ := hsh
+    try dsimp only
+    refine (Runs.catB _ _).bind fun q _ => ?_
+    obtain ⟨n, off⟩ := q
+    dsimp only
+    exact (Runs.concatB A (ColsOf.shape A hRk a1) (ColsOf.shape A hSk a3) _ _ _ _).bind fun _ hk =>
+      (Runs.concatB C (ColsOf.shape C hRv a2) (ColsOf.shape C hSv a4) _ _ _ _).bind fun _ hv =>
+      (Runs.canonT _).mono fun U hU => ⟨hU.1.trans (hk.trans a1), hU.2.trans (hv.trans a2)⟩
+  · refine (?_ : Typed m (fun U => AllGe m U.regs) _).mono fun _ _ => trivial
+    rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+    have hm1 : AllGe m R1.regs := fun a ha => hU a (by simp [ha])
+    have hm2 : AllGe m S1.regs := fun a ha => hU a (by simp [ha])
+    have hnR : m ≤ R1.n := hm1 _ (by rw [TabB.regs_eq]; simp)
+    have hnS : m ≤ S1.n := hm2 _ (by rw [TabB.regs_eq]; simp)
+    have hkR : AllGe m (Cols.regs R1.key) := fun a ha => hm1 a (by rw [TabB.regs_eq]; simp [ha])
+    have hvR : AllGe m (Cols.regs R1.val) := fun a ha => hm1 a (by rw [TabB.regs_eq]; simp [ha])
+    have hkS : AllGe m (Cols.regs S1.key) := fun a ha => hm2 a (by rw [TabB.regs_eq]; simp [ha])
+    have hvS : AllGe m (Cols.regs S1.val) := fun a ha => hm2 a (by rw [TabB.regs_eq]; simp [ha])
+    refine (Typed.catB hnR hnS).bind fun ⟨n, off⟩ hno => ?_
+    refine (Typed.concatBOf (S := []) (Col.sizes R1.key + 1) n R1.n S1.n off R1.key S1.key (Nat.lt_succ_self _)
+      (.inl hno.1) hnR hnS hkR hkS).bind fun ck' hck' => ?_
+    refine (Typed.concatBOf (S := []) (Col.sizes R1.val + 1) n R1.n S1.n off R1.val S1.val (Nat.lt_succ_self _)
+      (.inl hno.1) hnR hnS hvR hvS).bind fun cv' hcv' => ?_
+    refine Typed.canonT _ ?_
+    intro a ha
+    simp only [TabB.regs, Cols.regs_append, List.mem_cons, List.mem_append] at ha
+    rcases ha with rfl | ha | ha
+    · exact hno.1
+    · simpa using hck' a ha
+    · simpa using hcv' a ha
+
+/-- `packB` answers columns of the shape of `cs`, from no premise: induction on `Col.sizes`, as `Typed.packB`. -/
+theorem Runs.packB (k : Nat) : ∀ (o : Bool) (n : Nat) (cs : Cols),
+    Runs (fun r => Cols.shape r = Cols.shape cs) (Plan.packB o k n cs) := by
+  intro o n cs
+  induction hs : Col.sizes cs using Nat.strongRecOn generalizing o n cs with
+  | _ s ih =>
+    unfold Plan.packB
+    refine (Runs.mapM (g := Col.shape) (h := fun c => Col.shape c.1) fun x _ => ?_).mono fun bs h => ?_
+    · obtain ⟨c, hc⟩ := x
+      have hle := Col.size_le_of_mem hc
+      rcases c with ⟨p, t, e⟩ | ⟨p, mm, lo, hi, f⟩ | ⟨p, tag, x, y⟩
+      · exact Runs.pure rfl
+      · have hf : Col.sizes f < s := by simp [Col.size] at hle; omega
+        obtain ⟨L, Y, h1, -, -, h4⟩ := regsOf_spec [Col.arr p mm lo hi f]
+        rw [regsOf_eq] at h1
+        obtain rfl := pure_inj h1
+        have hrec : ∀ (n' l h : Nat) (g : Cols), Col.sizes g < s → Cols.shape g = Cols.shape f →
+            Runs (fun r : Array Nat => r.size = (Cols.regs [Col.arr p mm lo hi f]).length)
+              (Plan.packB false k n' g >>= fun f' => regsOf [Col.arr p n' l h f'] >>= fun L =>
+                (Pure.pure L.toArray : Bld (Array Nat))) :=
+          fun n' l h g hg hgs => (ih _ hg false n' g rfl).bind fun f' hf' => by
+            rw [regsOf_eq, pure_bind]
+            refine Runs.pure ?_
+            have e := Cols.regs_shape f'
+            rw [hf', hgs, Cols.regs_shape] at e
+            simp [Cols.regs, Col.regs, e]
+        refine (Runs.cellsBoundB _ _ _).bind fun _ _ => (Runs.packWidthsB _ _ _ _).bind fun q _ => ?_
+        obtain ⟨sw, w⟩ := q
+        refine (Runs.prefixB _ _ _).bind fun q _ => ?_
+        obtain ⟨P, T⟩ := q
+        dsimp only
+        refine (Runs.packWideB _ _ _).bind fun wide _ => (Runs.lit _).bind fun _ _ =>
+          (Runs.call1 _ (by rfl)).bind fun _ _ =>
+          (Runs.ite (hrec _ _ _ _ hf rfl) (Runs.ite (hrec _ _ _ _ hf rfl) ?_)).bind fun rs hrs => ?_
+        · refine (Runs.expandB _ _).bind fun q _ => ?_
+          obtain ⟨T', G, u⟩ := q
+          refine (Runs.gatherB _ _ _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ =>
+            (Runs.gatherCols _ _ _ _).bind fun g hg => (Runs.cellsLayB _ _ _).bind fun q _ => ?_
+          obtain ⟨lo', hi'⟩ := q
+          dsimp only
+          have hgs : Col.sizes g ≤ Col.sizes f := by rw [← Col.sizes_shape g, hg, Col.sizes_shape]; exact Nat.le_refl _
+          split
+          · refine (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ =>
+              (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ =>
+              (Runs.pure (Q := fun _ : Nat × Nat => True) trivial).bind fun _ _ => ?_
+            exact hrec _ _ _ _ (Nat.lt_of_le_of_lt hgs hf) hg
+          · refine (Runs.pure (Q := fun _ : Nat × Nat => True) trivial).bind fun _ _ => ?_
+            exact hrec _ _ _ _ (Nat.lt_of_le_of_lt hgs hf) hg
+        · obtain ⟨cs', hw, -, -, hsh⟩ := h4 rs.toList [] (by simp [hrs])
+          rw [List.append_nil] at hw
+          rw [hw, pure_bind]
+          obtain ⟨c', rfl, hc'⟩ := Cols.shape_singleton hsh
+          exact Runs.pure hc'
+      · have hx : Col.sizes x < s := by simp [Col.size] at hle; omega
+        have hy : Col.sizes y < s := by simp [Col.size] at hle; omega
+        exact (ih _ hx true n x rfl).bind fun x' hx' => (ih _ hy true n y rfl).bind fun y' hy' =>
+          Runs.pure (by simp only [Col.shape, hx', hy'])
+    · rw [Cols.shape_eq_map, Cols.shape_eq_map, h]
+      simp
+
+theorem Runs.packT (T : TabB) (k : Nat) :
+    Runs (fun U => Cols.shape U.key = Cols.shape T.key ∧ Cols.shape U.val = Cols.shape T.val) (Plan.packT T k) := by
+  unfold Plan.packT
+  refine (Runs.funT (Q := fun U => Cols.shape U.key = Cols.shape T.key ∧ Cols.shape U.val = Cols.shape T.val)
+    (fun Us hsh => ?_) fun m Us hU => ?_).mono fun V ⟨U, hU, h1, h2⟩ => ⟨h1.trans hU.1, h2.trans hU.2⟩
+  · rcases Us with _ | ⟨T1, _ | ⟨T2, Us⟩⟩ <;>
+      simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false, and_true] at hsh
+    obtain ⟨h1, h2⟩ := hsh
+    try dsimp only
+    exact (Runs.packB k false _ _).bind fun _ hk => (Runs.packB k false _ _).bind fun _ hv =>
+      Runs.pure ⟨hk.trans h1, hv.trans h2⟩
+  · rcases Us with _ | ⟨T1, _ | ⟨T2, Us⟩⟩ <;> try exact Typed.throw _
+    have hm : AllGe m T1.regs := fun a ha => hU a (by simp [ha])
+    have hn : m ≤ T1.n := hm _ (by rw [TabB.regs_eq]; simp)
+    have hk : AllGe m (Cols.regs T1.key) := fun a ha => hm a (by rw [TabB.regs_eq]; simp [ha])
+    have hv : AllGe m (Cols.regs T1.val) := fun a ha => hm a (by rw [TabB.regs_eq]; simp [ha])
+    exact (Typed.packB k false _ _ hn hk).bind fun _ _ => (Typed.packB k false _ _ hn hv).bind fun _ _ =>
+      Typed.pure trivial
+
+theorem Runs.groupsW (nr K N : Nat) {ws : List Nat} (hl : ws.length = 2) :
+    Runs (fun r => r.2.length = 3) (Plan.groupsW nr K N ws) := by
+  unfold Plan.groupsW
+  match ws, hl with
+  | [g, p], _ =>
+    exact (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.constB _ _).bind fun _ _ =>
+      (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.scatterB _ _ _ _ _ _).bind fun _ _ =>
+      (Runs.wordsB _ _).bind fun _ _ => (Runs.scatterB _ _ _ _ _ _).bind fun _ _ =>
+      (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => Runs.pure rfl
+
+/-- `groupsB` runs on two tables whose middle sides (`R.val`, `S.key`) are sides of one object `B`. -/
+theorem Runs.groupsB {B : Obj} {R S : TabB} (hR : ColsOf B R.val) (hS : ColsOf B S.key) :
+    Runs (fun _ => True) (Plan.groupsB R S) := by
+  unfold Plan.groupsB
+  refine (Runs.catB _ _).bind fun q _ => ?_
+  obtain ⟨N, off⟩ := q
+  dsimp only
+  refine (Runs.concatB B hR hS _ _ _ _).bind fun _ _ => (Runs.ascSeenB _ _).bind fun q _ => ?_
+  obtain ⟨K, g, f, p⟩ := q
+  dsimp only
+  refine (Runs.funW (k := 3) (P := fun _ _ => True) (fun n' es hl => Runs.groupsW _ _ _ (by simpa using hl))
+    fun m n' es hn hes => ?_).bind fun q hq => ?_
+  · rcases es with _ | ⟨g', _ | ⟨p', _ | ⟨_, _⟩⟩⟩
+    · unfold Plan.groupsW; exact Typed.throw _
+    · unfold Plan.groupsW; exact Typed.throw _
+    · exact Typed.groupsW hn (hes g' (by simp)) (hes p' (by simp))
+    · unfold Plan.groupsW; exact Typed.throw _
+  · obtain ⟨_, es⟩ := q
+    match es, hq with
+    | [cR, cS, w], _ => exact Runs.pure trivial
+    | [], h | [_], h | [_, _], h | _ :: _ :: _ :: _ :: _, h => exact absurd h (by simp)
+
+theorem Runs.compOneB {B : Obj} {R S : TabB} (hR : ColsOf B R.val) (hS : ColsOf B S.key) :
+    Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val) (Plan.compOneB R S) := by
+  unfold Plan.compOneB
+  refine (Runs.funT (Q := fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val)
+    (fun Us hsh => ?_) fun m Us hU => ?_).mono fun V ⟨U, hU, h1, h2⟩ => ⟨h1.trans hU.1, h2.trans hU.2⟩
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨_, _⟩⟩⟩ <;>
+      simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false, and_true] at hsh
+    obtain ⟨⟨a1, a2⟩, a3, a4⟩ := hsh
+    try dsimp only
+    exact (Runs.groupsB (ColsOf.shape B hR a2) (ColsOf.shape B hS a3)).bind fun x _ =>
+      (Runs.compFromB R1 S1 x).mono fun U hU => ⟨hU.1.trans a1, hU.2.trans a4⟩
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+    have hm1 : AllGe m R1.regs := fun a ha => hU a (by simp [ha])
+    have hm2 : AllGe m S1.regs := fun a ha => hU a (by simp [ha])
+    exact (Typed.groupsB hm1 hm2).bind fun x hx => (Typed.compFromB hm1 hm2 hx).mono fun _ _ => trivial
+
+/-- `iteT` runs when both branches do, answering tables of the shapes `ks`, `vs`, and are typed above any `m`. -/
+theorem Runs.iteT {c : Nat} {ks vs : Cols} {t e : Bld TabB}
+    (ht : Runs (fun T => Cols.shape T.key = Cols.shape ks ∧ Cols.shape T.val = Cols.shape vs) t)
+    (he : Runs (fun T => Cols.shape T.key = Cols.shape ks ∧ Cols.shape T.val = Cols.shape vs) e)
+    (htt : ∀ m, Typed m (fun _ => True) t) (het : ∀ m, Typed m (fun _ => True) e) :
+    Runs (fun U => Cols.shape U.key = Cols.shape ks ∧ Cols.shape U.val = Cols.shape vs) (Plan.iteT c ks vs t e) := by
+  have hsh : ∀ {V : TabB} {Q : TabB → Prop}, (∃ U, Q U ∧ Cols.shape V.key = Cols.shape U.key ∧
+      Cols.shape V.val = Cols.shape U.val) → (∀ U, Q U → Cols.shape U.key = Cols.shape ks ∧
+      Cols.shape U.val = Cols.shape vs) → Cols.shape V.key = Cols.shape ks ∧ Cols.shape V.val = Cols.shape vs :=
+    fun ⟨U, q, v1, v2⟩ h => ⟨v1.trans (h U q).1, v2.trans (h U q).2⟩
+  have hb : ∀ {b : Bld TabB}, Runs (fun T => Cols.shape T.key = Cols.shape ks ∧ Cols.shape T.val = Cols.shape vs) b →
+      (∀ m, Typed m (fun _ => True) b) → Runs (fun r => r.size = (Cols.regs (ks ++ vs)).length + 1)
+        (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length (Plan.funT [] fun _ => b)) :=
+    fun hb ht => Runs.iteFlat ((Runs.funT (Ts := []) (fun _ _ => hb) fun m _ _ => ht m).mono
+      fun _ h => hsh h fun _ q => q)
+  unfold Plan.iteT
+  rw [regsOf_eq, pure_bind]
+  obtain ⟨L, Y, h1, -, -, h4⟩ := regsOf_spec (ks ++ vs)
+  rw [regsOf_eq] at h1
+  obtain rfl := pure_inj h1
+  refine (Runs.ite (hb ht htt) (hb he het)).bind fun rs hrs => ?_
+  obtain ⟨cs, hw, -, -, hcs⟩ := h4 (rs.toList.drop 1) [] (by simp [hrs])
+  rw [List.append_nil] at hw
+  rw [hw, pure_bind]
+  dsimp only
+  refine (Runs.nth _ (by omega)).bind fun n0 _ => Runs.pure ?_
+  simp only [Cols.shape_eq_map, List.map_append] at hcs ⊢
+  have hl : (ks.map Col.shape).length = ks.length := List.length_map ..
+  exact ⟨by rw [List.map_take, hcs, List.take_left' hl], by rw [List.map_drop, hcs, List.drop_left' hl]⟩
+
+theorem Runs.col1 (p : String) (t : QAtomicType) (e : Nat) : Runs (fun r => r = e) (Plan.col1 [.atom p t e]) := by
+  unfold Plan.col1; exact Runs.pure rfl
+
+/-- Block `j`: `compOneB` of the rows of `R` kept at `j`, from the pseudo-table `C` of one `i64` column. -/
+theorem Runs.compBlkB {B : Obj} {C R S : TabB} (hC : ∃ e, C.key = [.atom "" .i64 e]) (hR : ColsOf B R.val)
+    (hS : ColsOf B S.key) (j : Nat) :
+    Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val) (Plan.compBlkB C R S j) := by
+  obtain ⟨e, he⟩ := hC
+  unfold Plan.compBlkB
+  rw [he]
+  exact (Runs.col1 _ _ _).bind fun _ _ => (Runs.col1 _ _ _).bind fun _ _ => (Runs.u64B _).bind fun _ _ =>
+    (Runs.mapWB _ _ _ _ _).bind fun _ _ => (Runs.keepB _ _).bind fun K hK =>
+    (Runs.compOneB (ColsOf.shape B hR hK.2) hS).mono fun U hU => ⟨hU.1.trans hK.1, hU.2⟩
+
+/-- A table of the shapes of `V` has as many registers. -/
+theorem TabB.regs_length_of_shape {U V : TabB} (hk : Cols.shape U.key = Cols.shape V.key)
+    (hv : Cols.shape U.val = Cols.shape V.val) : U.regs.length = V.regs.length := by
+  rw [TabB.regs_eq, TabB.regs_eq, List.length_cons, List.length_cons, List.length_append, List.length_append,
+    ← Cols.regs_shape U.key, hk, Cols.regs_shape, ← Cols.regs_shape U.val, hv, Cols.regs_shape]
+
+/-- A round of the block loop runs on an accumulator of `R`'s key and `S`'s value shape, answering as many state
+    registers. -/
+theorem Runs.compRoundB {A B C : Obj} {A0 Ct R S : TabB} (hRk : ColsOf A R.key) (hRv : ColsOf B R.val)
+    (hSk : ColsOf B S.key) (hSv : ColsOf C S.val) (hC : ∃ e, Ct.key = [.atom "" .i64 e])
+    (h0k : Cols.shape A0.key = Cols.shape R.key) (h0v : Cols.shape A0.val = Cols.shape S.val) (Cn one n' : Nat) :
+    Runs (fun p => p.1.size = A0.regs.length + 1)
+      (Plan.compRoundB A0 Cn one (Plan.compBlkB Ct R S) (List.range' n' (A0.regs.length + 1)).toArray) := by
+  obtain ⟨L, Y0, h1, -, -, h4⟩ := tab_spec A0
+  rw [tabsRegs_eq] at h1
+  obtain rfl : A0.regs = L := by simpa using pure_inj h1
+  obtain ⟨V, hV, -, -, hVk, hVv⟩ := h4 (List.range' n' A0.regs.length) [n' + A0.regs.length] (by simp)
+  have e : (List.range' n' (A0.regs.length + 1)).toArray.toList =
+      List.range' n' A0.regs.length ++ [n' + A0.regs.length] := by
+    rw [List.toList_toArray, List.range'_concat, Nat.one_mul]
+  unfold Plan.compRoundB
+  rw [e, hV]
+  simp only [pure_bind, tabsRegs_eq, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+  refine (Runs.call1 _ (by rfl)).bind fun j1 _ => (Runs.packT V _).bind fun P hP =>
+    (Runs.compBlkB hC hRv hSk j1).bind fun Bk hB =>
+    (Runs.unionB (ColsOf.shape A hRk (hP.1.trans (hVk.trans h0k))) (ColsOf.shape C hSv (hP.2.trans (hVv.trans h0v)))
+      (ColsOf.shape A hRk hB.1) (ColsOf.shape C hSv hB.2)).bind fun U hU =>
+    (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => Runs.pure ?_
+  simp only [Array.size_push, List.size_toArray]
+  rw [TabB.regs_length_of_shape (hU.1.trans (hP.1.trans hVk)) (hU.2.trans (hP.2.trans hVv))]
+
+/-- `compLoopBody` runs on the block `A0`, the pseudo-table `Ct` of one `i64` column and the sides `R`, `S`, when `A0`
+    has `R`'s key and `S`'s value shape. -/
+theorem Runs.compLoopBody {A B C : Obj} {A0 Ct R S : TabB} (hRk : ColsOf A R.key) (hRv : ColsOf B R.val)
+    (hSk : ColsOf B S.key) (hSv : ColsOf C S.val) (hC : ∃ e, Ct.key = [.atom "" .i64 e])
+    (h0k : Cols.shape A0.key = Cols.shape R.key) (h0v : Cols.shape A0.val = Cols.shape S.val) :
+    Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val)
+      (Plan.compLoopBody [A0, Ct, R, S]) := by
+  obtain ⟨L, Y0, h1, -, -, h4⟩ := tab_spec A0
+  rw [tabsRegs_eq] at h1
+  obtain rfl : A0.regs = L := by simpa using pure_inj h1
+  rw [compLoopBody_eq]
+  refine (Runs.lit _).bind fun _ _ => (Runs.lit _).bind fun z _ => ?_
+  unfold Plan.compLoopRest
+  refine (Runs.loop (k := Ct.n) fun n' => ?_).bind fun r hr => ?_
+  · simp only [Array.size_push, List.size_toArray]
+    exact Runs.compRoundB hRk hRv hSk hSv hC h0k h0v _ _ _
+  · have hl : (r.toList.take A0.regs.length).length = A0.regs.length := by
+      simp only [List.length_take, Array.length_toList, hr, Array.size_push, List.size_toArray]; omega
+    obtain ⟨V, hV, -, -, hVk, hVv⟩ := h4 _ (r.toList.drop A0.regs.length) hl
+    rw [List.take_append_drop] at hV
+    rw [hV]
+    simp only [pure_bind]
+    exact Runs.pure ⟨hVk.trans h0k, hVv.trans h0v⟩
+
+/-- `compLoopBody` runs on every tables of the shapes of `A0`, `Ct`, `R`, `S` (`funT`'s parameters). -/
+theorem Runs.compLoopBodyOf {A B C : Obj} {A0 Ct R S : TabB} (hRk : ColsOf A R.key) (hRv : ColsOf B R.val)
+    (hSk : ColsOf B S.key) (hSv : ColsOf C S.val) (hC : ∃ e, Ct.key = [.atom "" .i64 e])
+    (h0k : Cols.shape A0.key = Cols.shape R.key) (h0v : Cols.shape A0.val = Cols.shape S.val) :
+    ∀ Us, Us.map (fun U => (Cols.shape U.key, Cols.shape U.val)) =
+      [A0, Ct, R, S].map (fun T => (Cols.shape T.key, Cols.shape T.val)) →
+      Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val) (Plan.compLoopBody Us) := by
+  intro Us hsh
+  rcases Us with _ | ⟨A1, _ | ⟨C1, _ | ⟨R1, _ | ⟨S1, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
+    simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false, and_true] at hsh
+  obtain ⟨⟨a1, a2⟩, ⟨c1, -⟩, ⟨r1, r2⟩, ⟨s1, s2⟩⟩ := hsh
+  obtain ⟨e, he⟩ := hC
+  rw [he] at c1
+  obtain ⟨es, hes, hl⟩ := Cols.shape_atoms (p := "") (t := .i64) (es := [e]) c1
+  rcases es with _ | ⟨e', _ | _⟩ <;> simp at hl
+  exact (Runs.compLoopBody (ColsOf.shape A hRk r1) (ColsOf.shape B hRv r2) (ColsOf.shape B hSk s1)
+    (ColsOf.shape C hSv s2) ⟨e', by simpa using hes⟩ (a1.trans (h0k.trans r1.symm)) (a2.trans (h0v.trans s2.symm))).mono
+    fun U hU => ⟨hU.1.trans r1, hU.2.trans s2⟩
+
+/-- `compBlocksB` runs on two tables whose sides are sides of `A`, `B`, `C`. -/
+theorem Runs.compBlocksB {A B C : Obj} {R S : TabB} (hRk : ColsOf A R.key) (hRv : ColsOf B R.val)
+    (hSk : ColsOf B S.key) (hSv : ColsOf C S.val) (nb bid : Nat) :
+    Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val)
+      (Plan.compBlocksB R S nb bid) := by
+  have hsh : ∀ {V : TabB} {Q : TabB → Prop} {K W : Cols}, (∃ U, Q U ∧ Cols.shape V.key = Cols.shape U.key ∧
+      Cols.shape V.val = Cols.shape U.val) → (∀ U, Q U → Cols.shape U.key = Cols.shape K ∧
+      Cols.shape U.val = Cols.shape W) → Cols.shape V.key = Cols.shape K ∧ Cols.shape V.val = Cols.shape W :=
+    fun ⟨U, q, v1, v2⟩ h => ⟨v1.trans (h U q).1, v2.trans (h U q).2⟩
+  rw [compBlocksB_eq]
+  refine (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.guard _ _ _).bind fun _ _ =>
+    (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.clampB _ _ _).bind fun c _ => ?_
+  refine (Runs.funT (Q := fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val)
+    (fun Us hs => ?_) fun m Us hU => (Typed.compBlocksBody hU).mono fun _ _ => trivial).mono fun V h => hsh h fun _ q => q
+  rcases Us with _ | ⟨C1, _ | ⟨R1, _ | ⟨S1, _ | ⟨_, _⟩⟩⟩⟩ <;>
+    simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false, and_true] at hs
+  obtain ⟨⟨c1, -⟩, ⟨r1, r2⟩, ⟨s1, s2⟩⟩ := hs
+  obtain ⟨es, hes, hl⟩ := Cols.shape_atoms (p := "") (t := .i64) (es := [c]) c1
+  rcases es with _ | ⟨e, _ | _⟩ <;> simp at hl
+  have hC : ∃ e, C1.key = [.atom "" .i64 e] := ⟨e, by simpa using hes⟩
+  have hRk1 := ColsOf.shape A hRk r1
+  have hRv1 := ColsOf.shape B hRv r2
+  have hSk1 := ColsOf.shape B hSk s1
+  have hSv1 := ColsOf.shape C hSv s2
+  unfold Plan.compBlocksBody
+  refine (Runs.lit _).bind fun _ _ => (Runs.lit _).bind fun _ _ => (Runs.compBlkB hC hRv1 hSk1 _).bind fun A0 hA0 =>
+    (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.iteT (Runs.pure hA0)
+      ((Runs.funT (Runs.compLoopBodyOf hRk1 hRv1 hSk1 hSv1 hC hA0.1 hA0.2)
+        fun m Us hU => (Typed.compLoopBody hU).mono fun _ _ => trivial).mono fun V h => hsh h fun _ q => q)
+      (fun _ => Typed.pure trivial)
+      (fun _ => (Typed.funTNS (b := Plan.compLoopBody) (fun _ hU => (Typed.compLoopBody hU).mono fun _ _ => trivial) compLoopBody_ns).mono
+        fun _ _ => trivial)).mono fun U hU => ⟨hU.1.trans r1, hU.2.trans s2⟩
+
+theorem Runs.compCutBlocksB {A B C : Obj} {R S : TabB} (hRk : ColsOf A R.key) (hRv : ColsOf B R.val)
+    (hSk : ColsOf B S.key) (hSv : ColsOf C S.val) (bound : Nat) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) :
+    Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val)
+      (Plan.compCutBlocksB bound R S x) := by
+  unfold Plan.compCutBlocksB
+  refine (Runs.compCutsB _ _ _).bind fun q _ => ?_
+  obtain ⟨nb, bid⟩ := q
+  exact Runs.compBlocksB hRk hRv hSk hSv nb bid
+
+
+/-- `compBlocksB_builds`' block premises `hk`, `hU` at `nb` blocks of the words `X`; its `he` is
+    `CompLoopRuns.of_runs` of `Runs.compLoopBodyOf`. -/
+def BlocksPre (A B C : Obj) (R : Tab A B) (S : Tab B C) (nb : Nat) (X : Arr .i64 R.n) : Prop :=
   (∀ Y : Arr .i64 R.n, X.clampShift (nb - 1).toUInt64 0 = .ok Y → ∀ (jv : USize) (Xb : Tab A C),
     Tab.compBlock R S Y.enc jv.toNat = .ok Xb → ∀ m Rk,
     colMap .first R.n Y.enc Y.enc .i64 .i64 [] [(.eq, jv.toUInt64)] = .ok m → R.keep m = .ok Rk →
@@ -2427,10 +2942,7 @@ def BlocksPre (A B C : Obj) (R : Tab A B) (S : Tab B C) (R' S' : TabB) (nb : Nat
   (∀ Y : Arr .i64 R.n, X.clampShift (nb - 1).toUInt64 0 = .ok Y → ∀ X0,
     Tab.compBlock R S Y.enc 0 = .ok X0 → ∀ i acc Yb Bk, i + 1 < nb →
     (List.range i).foldlM (fun acc j => do (← acc.pack).union (← Tab.compBlock R S Y.enc (j + 1))) X0 = .ok acc →
-    acc.pack = .ok Yb → Tab.compBlock R S Y.enc (i + 1) = .ok Bk → UnionPre Yb Bk) ∧
-  (nb = 1 → ∀ (cn cr : Nat) (R1 S1 : TabB), Cols.shape R1.key = Cols.shape R'.key →
-    Cols.shape R1.val = Cols.shape R'.val → Cols.shape S1.key = Cols.shape S'.key →
-    Cols.shape S1.val = Cols.shape S'.val → CompLoopRuns ⟨cn, [.atom "" .i64 cr], []⟩ R1 S1)
+    acc.pack = .ok Yb → Tab.compBlock R S Y.enc (i + 1) = .ok Bk → UnionPre Yb Bk)
 
 /-- **`compFromWithB` builds `Tab.compFrom bound`**: `R'`, `S'` hold `R`, `S` in `rs`, the registers `x1 … x8`
     `compGroups`' answer. Within `bound` (`compCuts` is `none`) it is `compFromB_builds` with that lemma's kernel
@@ -2457,7 +2969,7 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
         kseen W.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
         ∃ r, kscan .max false .i64 .i64 W.n (some z) [(W.n, z), (W.n, g)] [] [] = .ok r)
     (hpre : ∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) →
-      BlocksPre A B C R S R' S' nb X)
+      BlocksPre A B C R S nb X)
     (hrt : BranchRuns R'.key S'.val (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) (compCutBlocksB bound)))
     (hre : BranchRuns R'.key S'.val (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) compFromB))
     (hfo : Ordered fg.1)
@@ -2569,7 +3081,7 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
       simp only [if_pos h] at hT
       first | cases hT | exact Except.noConfusion hT | simp at hT
     have e : nb.toUSize.toNat = nb := htn nb hnb63
-    obtain ⟨hk, hU, he⟩ := hpre nb X hC
+    obtain ⟨hk, hU⟩ := hpre nb X hC
     refine iteT_true_builds (T := T) hRk hSv hd' (fun kt ot hc' => ?_) (fun fg1 _ _ => hre d R2.size fg1) hkk'
     refine funTab0_builds (Y := T) hRk hSv ho2
       (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compCutBlocksB _ _ _ _) _ _ _)
@@ -2593,8 +3105,9 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
     exact compBlocksB_builds hc h63 A B C (nv := nb.toUSize) hP (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2)
       (ColsOf.shape B hSk a3) (ColsOf.shape C hSv a4) (mapM_extends hE5 hR1) (mapM_extends hE5 hS1) ha hb5
       (by rw [e]; exact hpos) (by rw [e]; exact hT) (by rw [e]; exact hk) (by rw [e]; exact hU)
-      (by rw [e]; exact fun h1 cn cr R3 S3 b1 b2 b3 b4 => he h1 cn cr R3 S3 (b1.trans a1) (b2.trans a2)
-            (b3.trans a3) (b4.trans a4))
+      (fun _ cn cr R3 S3 b1 b2 b3 b4 => CompLoopRuns.of_runs fun A0 h0k h0v =>
+        Runs.compLoopBodyOf (ColsOf.shape A hRk (b1.trans a1)) (ColsOf.shape B hRv (b2.trans a2))
+          (ColsOf.shape B hSk (b3.trans a3)) (ColsOf.shape C hSv (b4.trans a4)) ⟨cr, rfl⟩ h0k h0v)
       ho5 fun fg6 W Rn6 ext _ _ _ s1 s2 h => ⟨fg6, hc2 fg6 W Rn6 (fun h => ext (hE5 h)) (s1.trans a1) (s2.trans a4) h⟩
 
 /-! ### `compWithB` builds `Tab.compGroups` then `Tab.compFrom` -/
@@ -2643,19 +3156,11 @@ theorem Typed.compWithBody {m bound : Nat} {Us : List TabB} (hU : AllGe m (Us.fl
     Typed.compFromWithB (g R (by simp)) (g S (by simp)) hx
 
 /-- What `compFromWithB_builds` takes beyond `CompPre`/`CompPost`, at the groups of `R ≫ S`: the group count below
-    `2^63`, the block premises at the cuts' blocks, and, at every pair of tables `R1`, `S1` of the shapes of `R'`, `S'`
-    (the parameters of `compWithB`'s function) and any group registers `x`, the `compCutBlocksB` branch's run (`Runs`,
-    answering `R1`'s key and `S1`'s value shape), from which `BranchRuns.compGroupsT` gives the branch's; the
-    `compFromB` branch's is `Runs.compFromB`. -/
-def CompWithPre (A B C : Obj) (bound : Nat) (R : Tab A B) (S : Tab B C) (R' S' : TabB) : Prop :=
+    `2^63` and the block premises at the cuts' blocks. Both branch runs are lemmas (`Runs.compCutBlocksB`,
+    `Runs.compFromB`). -/
+def CompWithPre (A B C : Obj) (bound : Nat) (R : Tab A B) (S : Tab B C) : Prop :=
   ∀ Nv pv gv fv Kv cRv cSv wv, R.compGroups S = .ok (Nv, pv, gv, fv, Kv, cRv, cSv, wv) → Kv.toNat < 2 ^ 63 ∧
-    (∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) →
-      BlocksPre A B C R S R' S' nb X) ∧
-    ∀ (R1 S1 : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat), Cols.shape R1.key = Cols.shape R'.key →
-      Cols.shape R1.val = Cols.shape R'.val → Cols.shape S1.key = Cols.shape S'.key →
-      Cols.shape S1.val = Cols.shape S'.val →
-      Runs (fun U => Cols.shape U.key = Cols.shape R1.key ∧ Cols.shape U.val = Cols.shape S1.val)
-        (compCutBlocksB bound R1 S1 x)
+    ∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) → BlocksPre A B C R S nb X
 
 /-- **`compWithB` builds `compGroups` then `Tab.compFrom bound`**: `R'`, `S'` hold `R`, `S` in `rs`; the kernel premises
     are `CompPre`, `CompPost` and `CompWithPre`; `kk` continues on a table of `R'`'s key and `S'`'s value shape holding
@@ -2665,7 +3170,7 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     {kk : TabB → Bld (Array Nat)} (hP : TabSpec A C Tab.pack (fun T => packT T))
     (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hSk : ColsOf B S'.key) (hSv : ColsOf C S'.val)
     (hR : TabHolds R' R rs) (hS : TabHolds S' S rs) (hT : (R.compGroups S >>= Tab.compFrom bound R S) = .ok T)
-    (hpre : CompPre A B C R S) (hpost : CompPost A B C R T) (hw : CompWithPre A B C bound R S R' S')
+    (hpre : CompPre A B C R S) (hpost : CompPost A B C R T) (hw : CompWithPre A B C bound R S)
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
@@ -2698,13 +3203,14 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     (fun Ts => Grows.compWithBody bound Ts) ((Typed.compWithBody hge).mono fun _ _ => trivial) (fun kt ot h' => ?_) hkk
   obtain ⟨⟨Nv, pv, gv, fv, Kv, cRv, cSv, wv⟩, hG, hT'⟩ := except_bind_ok hT
   obtain ⟨hz, hn, hwn, hlt⟩ := hpre _ _ _ _ _ _ _ _ hG
-  obtain ⟨hK, hbl, hbr⟩ := hw _ _ _ _ _ _ _ _ hG
+  obtain ⟨hK, hbl⟩ := hw _ _ _ _ _ _ _ _ hG
   unfold compWithBody
   simp only [bind_assoc]
   refine groupsB_builds hc h63 A B C hA1k hA1v hB2k hC2v hU1 hU2 hG hz hn hfo ?_
   intro fg2 Rn a b c d e f' g' h he hf ho hext hread
   have hrt := BranchRuns.compGroupsT (x := (a, b, c, d, e, f', g', h))
-    (fun R S y a1 a2 a3 a4 => hbr R S y (a1.trans s1k) (a2.trans s1v) (a3.trans s2k) (a4.trans s2v))
+    (fun _ _ y a1 a2 a3 a4 => Runs.compCutBlocksB (ColsOf.shape A hRk (a1.trans s1k)) (ColsOf.shape B hRv (a2.trans s1v))
+      (ColsOf.shape B hSk (a3.trans s2k)) (ColsOf.shape C hSv (a4.trans s2v)) bound y)
     (fun _ _ _ _ hR hS hy => Typed.compCutBlocksB hR hS hy)
     fun R S y _ _ _ _ h => Pushes.ns (Pushes.compCutBlocksB bound R S y) h
   have hre := fun {R1 S1 : TabB} => BranchRuns.compGroupsT (R1 := R1) (S1 := S1) (x := (a, b, c, d, e, f', g', h))
@@ -2713,9 +3219,7 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     fun R S y _ _ _ _ h => Pushes.ns (Pushes.compFromB R S y) h
   exact compFromWithB_builds hc h63 A B C hP hA1k hA1v hB2k hC2v (mapM_extends hext hU1) (mapM_extends hext hU2)
     hread hT' hK hwn hlt hpost.1 (fun _ => hpost.2)
-    (fun nb X hC => let ⟨hk, hU, he⟩ := hbl nb X hC
-      ⟨hk, hU, fun h1 cn cr R1 S1 a b c d => he h1 cn cr R1 S1 (a.trans s1k) (b.trans s1v) (c.trans s2k) (d.trans s2v)⟩)
-    hrt hre ho
+    hbl hrt hre ho
     fun fg3 W Rn' ext _ _ s1 s2 h => ⟨fg3, h' fg3 W Rn' (fun h => ext (hext h)) (s1.trans s1k) (s2.trans s2v) h⟩
 
 /-- `compPairs` is `compGroups` then `compFrom blockRows` where, below `L.n · S.n ≤ blockRows` (`compWith`'s `compOne`
@@ -2753,7 +3257,7 @@ theorem compPairsB_blocks_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2
     (hp : Tab.compPairs L S = .ok T)
     (ho : L.n.toNat * S.n.toNat ≤ Tab.blockRows → ∀ x, L.compGroups S = .ok x →
       Tab.compCuts Tab.blockRows L.n x = .ok none)
-    (hpre : CompPre a b c L S) (hpost : CompPost a b c L T) (hw : CompWithPre a b c Tab.blockRows L S TL TS)
+    (hpre : CompPre a b c L S) (hpost : CompPost a b c L T) (hw : CompWithPre a b c Tab.blockRows L S)
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → ColsOf a U.key → ColsOf c U.val →
