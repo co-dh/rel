@@ -4,6 +4,7 @@ import Rel.Lang.PreludeDfn
 import Rel.Lang.PreludeLoop
 import Rel.Lang.PreludeEnds
 import Rel.Lang.Laws.LamTotal
+import Rel.Lang.PreludePositions
 
 /-! The two laws of B&dM §7.4 (pp.182-183) on the `Vec` model, over any element type and any pair test `TQ`:
 
@@ -115,18 +116,18 @@ theorem Obj.key_inj : (A : Obj) → (x y : A.El) → A.key x = A.key y → x = y
     cases t
     case general => cases x; cases y; rfl
     all_goals simp only [Obj.key] at h
-    case u1 => simpa using atomKey_inj (a := .u1 x) (b := .u1 y) rfl rfl (by simp) h
-    case u8 => simpa using atomKey_inj (a := .u8 x) (b := .u8 y) rfl rfl (by simp) h
-    case char => simpa using atomKey_inj (a := .char x) (b := .char y) rfl rfl (by simp) h
-    case i8 => simpa using atomKey_inj (a := .i8 x) (b := .i8 y) rfl rfl (by simp) h
-    case i16 => simpa using atomKey_inj (a := .i16 x) (b := .i16 y) rfl rfl (by simp) h
-    case i32 => simpa using atomKey_inj (a := .i32 x) (b := .i32 y) rfl rfl (by simp) h
-    case date => simpa using atomKey_inj (a := .date x) (b := .date y) rfl rfl (by simp) h
-    case i64 => simpa using atomKey_inj (a := .i64 x) (b := .i64 y) rfl rfl (by simp) h
-    case datetime => simpa using atomKey_inj (a := .datetime x) (b := .datetime y) rfl rfl (by simp) h
-    case f32 => simpa using atomKey_inj (a := .f32 x) (b := .f32 y) rfl rfl (by simp) h
-    case f64 => simpa using atomKey_inj (a := .f64 x) (b := .f64 y) rfl rfl (by simp) h
-    case sym => simpa using atomKey_inj (a := .sym x) (b := .sym y) rfl rfl (by simp) h
+    case u1 => simpa using atomKey_inj (t := .u1) (a := .u1 x) (b := .u1 y) rfl rfl (by decide) h
+    case u8 => simpa using atomKey_inj (t := .u8) (a := .u8 x) (b := .u8 y) rfl rfl (by decide) h
+    case char => simpa using atomKey_inj (t := .char) (a := .char x) (b := .char y) rfl rfl (by decide) h
+    case i8 => simpa using atomKey_inj (t := .i8) (a := .i8 x) (b := .i8 y) rfl rfl (by decide) h
+    case i16 => simpa using atomKey_inj (t := .i16) (a := .i16 x) (b := .i16 y) rfl rfl (by decide) h
+    case i32 => simpa using atomKey_inj (t := .i32) (a := .i32 x) (b := .i32 y) rfl rfl (by decide) h
+    case date => simpa using atomKey_inj (t := .date) (a := .date x) (b := .date y) rfl rfl (by decide) h
+    case i64 => simpa using atomKey_inj (t := .i64) (a := .i64 x) (b := .i64 y) rfl rfl (by decide) h
+    case datetime => simpa using atomKey_inj (t := .datetime) (a := .datetime x) (b := .datetime y) rfl rfl (by decide) h
+    case f32 => simpa using atomKey_inj (t := .f32) (a := .f32 x) (b := .f32 y) rfl rfl (by decide) h
+    case f64 => simpa using atomKey_inj (t := .f64) (a := .f64 x) (b := .f64 y) rfl rfl (by decide) h
+    case sym => simpa using atomKey_inj (t := .sym) (a := .sym x) (b := .sym y) rfl rfl (by decide) h
   | .prod a b, (x, y), (x', y'), h => by
     simp only [Obj.key] at h
     have e := Obj.key_prefix a x x' _ _ h
@@ -183,7 +184,7 @@ theorem cp_den (ρ : Val) {E X : Obj} (a : E.El) (xs : List X.El) :
     ∃ ys, (cpTm E X).den ρ (a, xs) ys ∧ ∀ p : (Obj.prod E X).El, p ∈ ys ↔ p.1 = a ∧ p.2 ∈ xs := by
   let T : Core.Rel (Obj.El (.prod E (.arr X))) (Obj.El (.prod E X)) := fun q p => p.1 = q.1 ∧ p.2 ∈ q.2
   obtain ⟨ys, hys⟩ := lamDen_total T (a, xs) (xs.map (a, ·)) (fun p ⟨h1, h2⟩ =>
-      List.mem_map.2 ⟨p.2, h2, by rw [← h1]⟩)
+      List.mem_map.2 ⟨p.2, h2, Prod.ext h1.symm rfl⟩)
     fun (p q : (Obj.prod E X).El) hp hq e => by
       obtain ⟨b, x⟩ := p
       obtain ⟨c, y⟩ := q
@@ -424,13 +425,11 @@ theorem Tm.ixTm_den (ρ : Val) {A : Obj} (r : List A.El) (k : Int64) (a : A.El) 
   simp only [Tm.ixTm, Tm.den, Prim.den_uncat, Prim.den_lengthRow, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph,
     Tm.headAt_den]
   constructor
-  · rintro ⟨⟨p1, p2⟩, hr, ⟨_, rfl, hk⟩, ⟨_, rfl, h0, ha⟩⟩
-    dsimp only at hr hk h0 ha
-    subst hr
-    exact ⟨p1.length, by simp; omega, hk, by rw [ha, List.getElem_append_right (by omega)]; simp⟩
+  · rintro ⟨p, rfl, ⟨_, rfl, hk⟩, ⟨_, rfl, h0, ha⟩⟩
+    exact ⟨p.1.length, by simp; omega, hk, by rw [ha, List.getElem_append_right (by omega)]; simp⟩
   · rintro ⟨j, hj, rfl, rfl⟩
-    exact ⟨(r.take j, r.drop j), (List.take_append_drop j r).symm, ⟨_, rfl, by simp; omega⟩,
-      ⟨_, rfl, by simp; omega, by simp⟩⟩
+    exact ⟨(r.take j, r.drop j), (List.take_append_drop j r).symm,
+      ⟨_, rfl, by rw [List.length_take, Nat.min_eq_left (Nat.le_of_lt hj)]⟩, ⟨_, rfl, by rw [List.length_drop]; omega, by simp⟩⟩
 
 /-- The body of `trans` under its `where`, `ix` the variable `k`: `⟨𝟙, head positions(𝟙)⟩cp F(Λ(flat(∋ ix)))`. -/
 def Tm.transBody (A : Obj) (k : Nat) (os : List Obj) : Tm (.arr (.arr A)) (.arr (.arr A)) :=
@@ -454,14 +453,15 @@ theorem positionsL_true {α : Type} {p : α → Bool} (hp : ∀ x, p x = true) (
 theorem Tm.transCall_iff (ρ : Val) {A : Obj} {k : Nat} {os os' : List Obj} (xss zss : List (List A.El)) :
     (Tm.transCall A k os os').den ρ xss zss ↔ ∃ ws, (∃ h : 0 < xss.length,
       (cpTm (.arr (.arr A)) .long).den ρ (xss, (List.range (xss[0]'h).length).map Int64.ofNat) ws) ∧
-      mapDen (lamDen fun p a => colAt p.1 p.2 a) ws zss := by
+      mapDen (lamDen fun (p : Obj.El (.prod (.arr (.arr A)) .long)) a => colAt p.1 p.2 a) ws zss := by
   have hv : Val.args [k] [⟨_, _, (Tm.ixTm A).den ρ⟩] k (.arr A) (.prod .long A) = (Tm.ixTm A).den ρ := by
     simp [Val.args, Val.bind]
   have hfl : flatDen (memDen ≫ (Tm.ixTm A).den ρ) = fun (p : Obj.El (.prod (.arr (.arr A)) .long)) a =>
       colAt p.1 p.2 a := by
     funext p a; apply propext
     rw [flatDen_iff]
-    simp only [Core.Rel.comp, memDen, Tm.ixTm_den, colAt]
+    simp only [Core.Rel.comp, memDen, colAt]
+    exact exists_congr fun r => and_congr_right fun _ => Tm.ixTm_den ρ r p.2 a
   simp only [Tm.transCall, Tm.transBody, Tm.den, Tm.argDen, Core.Rel.comp, Core.Rel.rpair, Core.Rel.id,
     Prim.den_mapRow, Prim.den_positions, Prim.den_flatRow, hv, hfl, Tm.headCall_den]
   constructor
@@ -470,7 +470,8 @@ theorem Tm.transCall_iff (ρ : Val) {A : Obj} {k : Nat} {os os' : List Obj} (xss
     subst hq1 hq2
     exact ⟨ws, ⟨h0, by rwa [positionsL_true (by simp)] at hcp⟩, hm⟩
   · rintro ⟨ws, ⟨h0, hcp⟩, hm⟩
-    exact ⟨ws, ⟨(xss, _), ⟨rfl, _, ⟨h0, rfl⟩, rfl⟩, by rwa [positionsL_true (by simp)]⟩, hm⟩
+    exact ⟨ws, ⟨(xss, (List.range (xss[0]'h0).length).map Int64.ofNat),
+      ⟨rfl, _, ⟨h0, rfl⟩, (positionsL_true (fun _ => by simp) _).symm⟩, hcp⟩, hm⟩
 
 /-- `P(S) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°` as the program elaborates it, the divisions within the universes `𝟙`. -/
 def Tm.powerTm {A B : Obj} (S : Tm A B) : Tm (.arr A) (.arr B) :=
@@ -480,7 +481,7 @@ def Tm.powerTm {A B : Obj} (S : Tm A B) : Tm (.arr A) (.arr B) :=
 /-- **Egli-Milner**: `X P(S) Y` when each member of `Y` has an `S`-preimage in `X` and each of `X` an `S`-image in `Y`. -/
 theorem Tm.powerTm_den (ρ : Val) {A B : Obj} (S : Tm A B) (X : List A.El) (Y : List B.El) :
     (Tm.powerTm S).den ρ X Y ↔ (∀ y ∈ Y, ∃ x ∈ X, S.den ρ x y) ∧ ∀ x ∈ X, ∃ y ∈ Y, S.den ρ x y := by
-  simp [Tm.powerTm, Tm.den, rdivDen_iff, Core.Rel.inter, Core.Rel.recip, Core.Rel.comp, Core.Rel.id]
+  simp [Tm.powerTm, Tm.den, Core.Rel.inter, Core.Rel.recip, Core.Rel.comp, Core.Rel.id, Core.Rel.top, memDen]
 
 /-- `F(F(S)) trans ⊑ trans F(P(S))` as the program elaborates it (B&dM p.180), `S` the variable `0`: the `k`-th
     components of rows related by `F(F(S))` are related by `P(S)`. -/
@@ -517,12 +518,12 @@ theorem Tm.transLax_den {A B : Obj} {k k' : Nat} {os os' oa ob : List Obj} (ρ :
         exact ⟨rfl, hlen ▸ ((hmem q).1 hq).2⟩
       · rintro ⟨e, hp⟩
         exact List.mem_map.2 ⟨(yss, p.2), (hmem _).2 ⟨rfl, hlen ▸ hp⟩, by rw [← e]⟩
-  have hex : ∀ i (hi : i < ws'.length), ∃ w, lamDen (fun p a => colAt p.1 p.2 a) (ws'[i]'hi) w := fun i hi =>
+  have hex : ∀ i (hi : i < ws'.length), ∃ w, lamDen (fun (p : Obj.El (.prod (.arr (.arr A)) .long)) a => colAt p.1 p.2 a) (ws'[i]'hi) w := fun i hi =>
     lamDen_total _ _ ((ws'[i]'hi).1.flatten)
       (fun a ⟨r, hr, j, hj, _, ha⟩ => List.mem_flatten.2 ⟨r, hr, ha ▸ List.getElem_mem _⟩)
       fun b c _ _ e => Obj.key_inj A b c e
   let wss := List.ofFn fun i : Fin ws'.length => Classical.choose (hex i i.2)
-  have hw : ∀ i (hi : i < ws'.length) (hi' : i < wss.length), lamDen (fun p a => colAt p.1 p.2 a) (ws'[i]'hi) (wss[i]'hi') :=
+  have hw : ∀ i (hi : i < ws'.length) (hi' : i < wss.length), lamDen (fun (p : Obj.El (.prod (.arr (.arr A)) .long)) a => colAt p.1 p.2 a) (ws'[i]'hi) (wss[i]'hi') :=
     fun i hi hi' => by simpa [wss] using Classical.choose_spec (hex i hi)
   obtain ⟨hlz, hz⟩ := (mapDen_iff _ _ _).1 hm
   refine ⟨wss, (Tm.transCall_iff ρ xss wss).2 ⟨ws', ⟨h0', hcp'⟩, (mapDen_iff _ _ _).2 ⟨by simp [wss], hw⟩⟩,
@@ -532,12 +533,14 @@ theorem Tm.transLax_den {A B : Obj} {k k' : Nat} {os os' oa ob : List Obj} (ρ :
   have hwi := ((lamDen_iff _ _ _).1 (hw i (by simp [ws']; omega) hi)).2
   have hy := h1 _ (List.getElem_mem hi1)
   have hx : (ws'[i]'(by simp [ws']; omega)) = (xss, (ws[i]'hi1).2) := by simp [ws']
+  rw [hx] at hwi
+  rw [hy] at hzi
   obtain ⟨hA, hB⟩ := colAt_lax hxy (ws[i]'hi1).2
   refine (Tm.powerTm_den ρ _ _ _).2 ⟨fun y hyz => ?_, fun x hxw => ?_⟩
-  · obtain ⟨a, ha, hs⟩ := hB y (hy ▸ (hzi y).1 hyz)
-    exact ⟨a, (hwi a).2 (hx ▸ ha), hs⟩
-  · obtain ⟨b, hb, hs⟩ := hA x (hx ▸ (hwi x).1 hxw)
-    exact ⟨b, (hzi b).2 (hy ▸ hb), hs⟩
+  · obtain ⟨a, ha, hs⟩ := hB y ((hzi y).1 hyz)
+    exact ⟨a, (hwi a).2 ha, hs⟩
+  · obtain ⟨b, hb, hs⟩ := hA x ((hwi x).1 hxw)
+    exact ⟨b, (hzi b).2 hb, hs⟩
 
 /-- **`estConcatP`** as the program elaborates it, `S` the variable `0` transitive: `P(est(S)) est(S) ⊑ concat est(S)`. -/
 theorem Tm.estConcatP_den {B : Obj} (ρ : Val)
