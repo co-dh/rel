@@ -919,6 +919,10 @@ theorem ValsB.cols_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB 
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     cases h; rw [List.mem_singleton.1 hc]; exact ⟨.i64, trivial⟩
+  | _, .fix _, _, ⟨_, _, _, _, _⟩, _, h, c, hc => by
+    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    cases h; rw [List.mem_singleton.1 hc]; exact ⟨.i64, trivial⟩
   | _, .sum _ _, _, s, _, h, c, hc => by
     rcases hv : s.view with ⟨hb, x⟩ | ⟨hb, tag, x, y⟩
     · simp only [ValsB.cols, hv, sumColsOf, Except.ok.injEq] at h; subst h
@@ -1291,28 +1295,37 @@ theorem Opt.get_eq_of_getD {t : QAtomicType} {n : USize} (x : Opt t n) (i i' : F
     | none => exact absurd h2 hi'
     | some b => rw [h1, h2] at h; exact congrArg some h
 
-/-- **A cell of a `WF` side lies in its payload**: `cellStart` and `cellLen` read `0 ≤ lo ≤ hi ≤ c` as they are. -/
-theorem ValsB.cell_le {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c} {P : Fin n.toNat → Prop}
-    {i : Fin n.toNat} (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
-    (hw : ValsB.WFOn (o := o) (A := .arr B) ⟨c, lo, hi, f⟩ P) (hp : P i) :
+/-- **An owned cell lies in its payload**: `cellStart` and `cellLen` read `0 ≤ lo ≤ hi ≤ c` as they are. -/
+theorem cell_le_of {o : Bool} {n c : USize} {lo hi : ColB o .i64 n} {i : Fin n.toNat}
+    (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
+    (hc : 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (c.toNat : Int)) :
     cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64 +
       cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64 ≤ c.toNat := by
   have hu : (i.1.toUInt64).toNat = i.1 := by
     have := i.2; have := n.toNat_lt_size; have := USize.size_le; simp; omega
-  obtain ⟨h1, h2, h3⟩ := hw.2.2.1 i hp
+  obtain ⟨h1, h2, h3⟩ := hc
   simp only [cellLen, cellStart, hu, ← ColB.get_i64 lo hlo, ← ColB.get_i64 hi hhi]; omega
 
-/-- **An `arr` side's row is its cell**: the payload rows from `cellStart` for `cellLen` rows (`cellFns`' reading of
-`lo` and `hi` at the row's own word), read through `f`; `ValsB.row`'s clamp to `[0, c)` is the identity on a `WF`
-cell. -/
-theorem ValsB.row_arr {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c} (i : Fin n.toNat)
-    (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
+/-- **A cell of a `WF` side lies in its payload**: `cell_le_of` at an `arr` side. -/
+theorem ValsB.cell_le {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c} {P : Fin n.toNat → Prop}
+    {i : Fin n.toNat} (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
+    (hw : ValsB.WFOn (o := o) (A := .arr B) ⟨c, lo, hi, f⟩ P) (hp : P i) :
+    cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64 +
+      cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64 ≤ c.toNat :=
+  cell_le_of hlo hhi (hw.2.2.1 i hp)
+
+/-- **A cell is its payload rows**: the rows `r` from `cellStart` for `cellLen` rows (`cellFns`' reading of `lo` and
+`hi` at the row's own word); `sliceRows`' clamp to `[0, c)` is the identity on a cell inside its payload, so `d` is
+never read. -/
+theorem sliceRows_cell {α : Type} {o : Bool} {n c : USize} {lo hi : ColB o .i64 n} (r : Fin c.toNat → α) (d : α)
+    (i : Fin n.toNat) (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
     (hc : 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
       (ColB.get hi i).toInt ≤ (c.toNat : Int)) :
-    ValsB.row (o := o) (A := .arr B) ⟨c, lo, hi, f⟩ i =
+    sliceRows lo hi i r =
       (List.range' (cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64)
         (cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64)).map
-        fun k => if h : k < c.toNat then ValsB.row f ⟨k, h⟩ else B.dflt := by
+        fun k => if h : k < c.toNat then r ⟨k, h⟩ else d := by
   have hu : (i.1.toUInt64).toNat = i.1 := by
     have := i.2; have := n.toNat_lt_size; have := USize.size_le; simp; omega
   have hfr : (List.finRange c.toNat).map Fin.val = List.range c.toNat := List.ext_getElem (by simp) (by simp)
@@ -1323,9 +1336,20 @@ theorem ValsB.row_arr {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n}
       (min (ColB.get hi i).toInt (c.toNat : Int)).toNat - min (max (ColB.get lo i).toInt 0).toNat c.toNat := by
     simp only [cellLen, cellStart, hu, ← ColB.get_i64 lo hlo, ← ColB.get_i64 hi hhi]; omega
   rw [hs, hl]
-  simp only [ValsB.row]
+  simp only [sliceRows]
   rw [← filter_range_window, ← filterMap_ite, ← hfr, List.filterMap_map]
   exact congrArg (fun F => List.filterMap F _) (funext fun j => by simp [j.2])
+
+/-- **An `arr` side's row is its cell**: `sliceRows_cell` at the payload's rows. -/
+theorem ValsB.row_arr {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c} (i : Fin n.toNat)
+    (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
+    (hc : 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (c.toNat : Int)) :
+    ValsB.row (o := o) (A := .arr B) ⟨c, lo, hi, f⟩ i =
+      (List.range' (cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64)
+        (cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64)).map
+        fun k => if h : k < c.toNat then ValsB.row f ⟨k, h⟩ else B.dflt :=
+  sliceRows_cell (ValsB.row f) B.dflt i hlo hhi hc
 
 /-- **A cell whose `lo` is its `hi` reads empty**, wherever it lies: no payload row is in `[lo, lo)`. -/
 theorem Vals.row_empty {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c} (i : Fin n.toNat)
@@ -1356,6 +1380,35 @@ theorem Verify.ascCodes_of_cells {m n c : USize} {lo hi e : Enc} {els : List (As
     exfalso; revert h; simp only [bind, Except.bind]
     repeat' (split <;> try simp_all)
 
+/-- **A `cells` key over owned cells inside their payload**: `kasc` reads the payload's columns `fs`, and two owned rows
+have equal codes exactly where their cells have one length and equal payload codes element by element
+(`cellFns_eq_iff`); the key of an `arr` side and of a `fix F` side. -/
+theorem cells_codes {o : Bool} {n c : USize} {lo hi : ColB o .i64 n} {fs : List (AscKey × Enc)}
+    {P : Fin n.toNat → Prop} {cs} (hl : ColB.OwnedOn lo P) (hh : ColB.OwnedOn hi P)
+    (hb : ∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (c.toNat : Int))
+    (hc : [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)].mapM (ascCol n) = .ok cs) :
+    (∀ i, P i → (foRNuls n (ColB.enc lo))[i.1]? = some 0 ∧ (foRNuls n (ColB.enc hi))[i.1]? = some 0) ∧
+      (∃ cs', fs.mapM (ascCol c) = .ok cs') ∧
+      ∀ i i' : Fin n.toNat, P i → P i' →
+      (seenKey n [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)] i =
+          seenKey n [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)] i' ↔
+        cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64 =
+          cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i'.1.toUInt64 ∧
+        ∀ k < cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64,
+          seenKey c fs (cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64 + k) =
+            seenKey c fs (cellStart (Enc.raw .i64 n (ColB.enc lo)) i'.1.toUInt64 + k)) := by
+  obtain ⟨hlen, hf⟩ := mapM_ok hc
+  have hac := hf 0 _ (cs[0]'(by simp at hlen; omega)) rfl (List.getElem?_eq_getElem _)
+  obtain ⟨ks, hks⟩ := ascCodes_of_cells hac
+  have hfl := fun i hp => And.intro (ColB.flag_of_owned lo hl i hp) (ColB.flag_of_owned hi hh i hp)
+  refine ⟨hfl, ascCodes_mapM hks, fun i i' hp hp' => ?_⟩
+  have h1 := cell_le_of (hfl i hp).1 (hfl i hp).2 (hb i hp)
+  have h2 := cell_le_of (hfl i' hp').1 (hfl i' hp').2 (hb i' hp')
+  rw [seenKey_cells_raw i (hfl i hp).1 (hfl i hp).2, seenKey_cells_raw i' (hfl i' hp').1 (hfl i' hp').2,
+    cellFns_eq_iff _ _ _ _ _ _ (by omega) (by omega)]
+  rfl
+
 /-- What `ValsB.cols` answers at an `arr` side, unfolded: one `cells` key over the payload's columns `fs`, which `kasc`
 reads; two rows have equal codes exactly where their cells have one length and equal payload codes element by
 element (`cellFns_eq_iff`). -/
@@ -1376,16 +1429,8 @@ theorem ValsB.cols_arr {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n
   split at hes; · cases hes
   rename_i fs hfs
   cases hes
-  obtain ⟨hlen, hf⟩ := mapM_ok hc
-  have hac := hf 0 _ (cs[0]'(by simp at hlen; omega)) rfl (List.getElem?_eq_getElem _)
-  obtain ⟨ks, hks⟩ := ascCodes_of_cells hac
-  have hfl := fun i hp => And.intro (ColB.flag_of_owned lo hw.1 i hp) (ColB.flag_of_owned hi hw.2.1 i hp)
-  refine ⟨hfl, fs, hfs, ascCodes_mapM hks, fun i i' hp hp' => ?_⟩
-  have h1 := ValsB.cell_le (hfl i hp).1 (hfl i hp).2 hw hp
-  have h2 := ValsB.cell_le (hfl i' hp').1 (hfl i' hp').2 hw hp'
-  rw [seenKey_cells_raw i (hfl i hp).1 (hfl i hp).2, seenKey_cells_raw i' (hfl i' hp').1 (hfl i' hp').2,
-    cellFns_eq_iff _ _ _ _ _ _ (by omega) (by omega)]
-  rfl
+  obtain ⟨hfl, hfs', hk⟩ := cells_codes hw.1 hw.2.1 hw.2.2.1 hc
+  exact ⟨hfl, fs, hfs, hfs', hk⟩
 
 /-- **Equal order codes, equal rows**, over any side whose columns `kasc` reads (`ascCol` answers on each): the codes
 of row `i` and row `i'` agree in every column (`seenKey`), so their atoms do (`ascOrd_atom`), so their elements do
