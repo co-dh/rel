@@ -1350,6 +1350,13 @@ theorem Vals.gather_ok_of_ok {M M' : USize} {ix ix' : Enc} (hi : Enc.Valid M' ix
     obtain ⟨a', ha'⟩ := ColB.gather_ok lo (ColB.valid_of_gather ha) hi hiN hr
     obtain ⟨b', hb'⟩ := ColB.gather_ok hi' (ColB.valid_of_gather hb) hi hiN hr
     simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
+  | _, .fix _, _, ⟨c, lo, hi', d, f⟩, _, h, hr => by
+    simp only [ValsB.gather, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨a, ha, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨b, hb, -⟩ := h
+    obtain ⟨a', ha'⟩ := ColB.gather_ok lo (ColB.valid_of_gather ha) hi hiN hr
+    obtain ⟨b', hb'⟩ := ColB.gather_ok hi' (ColB.valid_of_gather hb) hi hiN hr
+    simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
   | _, .sum _ _, _, s, _, h, hr => by
     rcases hv : s.view with ⟨hbd, x⟩ | ⟨hbd, tag, x, y⟩ <;> simp only [ValsB.gather, hv, bind] at h
     · rw [Except.bind_eq_ok'] at h; obtain ⟨a, ha, -⟩ := h
@@ -1413,9 +1420,18 @@ theorem Vals.gather_ok_of_cols {M : USize} {ix : Enc} (hi : Enc.Valid M ix) (hiN
     obtain ⟨a', ha'⟩ := ColB.gather_ok lo vl hi hiN hr
     obtain ⟨b', hb'⟩ := ColB.gather_ok hi' vh hi hiN hr
     simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
+  | _, .fix _, _, ⟨c, lo, hi', d, f⟩, _, hes, hc, hr => by
+    simp only [ValsB.cols, bind] at hes
+    rw [Except.bind_eq_ok'] at hes; obtain ⟨fs, -, hes⟩ := hes
+    simp only [pure, Except.pure, Except.ok.injEq] at hes; subst hes
+    obtain ⟨k, hk⟩ := hc _ List.mem_cons_self
+    obtain ⟨vl, vh⟩ := ascCol_cells_valid hk
+    obtain ⟨a', ha'⟩ := ColB.gather_ok lo vl hi hiN hr
+    obtain ⟨b', hb'⟩ := ColB.gather_ok hi' vh hi hiN hr
+    simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
   | _, .sum _ _, n, s, es, hes, hc, hr => by
     rcases hv : s.view with ⟨hbd, x⟩ | ⟨hbd, tag, x, y⟩
-    · simp only [ValsB.cols, hv, Except.ok.injEq] at hes; subst hes
+    · simp only [ValsB.cols, hv, sumColsOf, Except.ok.injEq] at hes; subst hes
       obtain ⟨k, hk⟩ := hc _ List.mem_cons_self
       obtain ⟨a', ha'⟩ := Opt.gather_ok x (ascCol_valid hk) hi hiN hr
       simp only [ValsB.gather, hv, ha', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
