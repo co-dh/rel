@@ -5230,16 +5230,15 @@
   },
   {
     "id": "ADJ-D2",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "0f4f13a",
     "deps": [
       "ADJ-P1",
       "ADJ-P2"
     ],
     "content": "文档：「设计」换成已落地的名字与 sha；加入 P1、P2 的行数",
     "note": "",
-    "what": "把文档里标为「设计」的名字换成已经实现的名字，并补上两个程序的实测数字。",
-    "hold": "ADJ-D2 agent running; remove on merge"
+    "what": "把文档里标为「设计」的名字换成已经实现的名字，并补上两个程序的实测数字。"
   },
   {
     "id": "ADJ-R",
@@ -5250,7 +5249,8 @@
     ],
     "content": "可选优化：无排序的 <code>pull</code> 行（在 <code>c.val</code> 处 gather <code>Q</code> 的谓词位，再 <code>whereCol</code>/<code>keep</code>），配定理；仅当 P1 的实测显示排序是瓶颈时做",
     "note": "decided by principle: a fused row is an optimisation of a measured pattern (Goal; plan §9 C, F); P1: cost is the table literal Q, not the sort — row waits for a scan-predicate Q",
-    "what": "如果实测表明拉回里的排序太慢，再加一个不排序的专用实现，并证明它和原写法结果相同。"
+    "what": "如果实测表明拉回里的排序太慢，再加一个不排序的专用实现，并证明它和原写法结果相同。",
+    "hold": "gated: P1 measured — cost is the table-literal Q, not the sort; revisit when a scan-predicate Q program exists"
   },
   {
     "id": "ADJ-P3",
@@ -5262,6 +5262,7 @@
     ],
     "content": "AllBy/AnyPull 的前提 <code>P ⊑ 𝟙</code>、<code>c° c ⊑ 𝟙</code> 对字面量数据给出证明（decide 或 Tab 引理），去掉定理上的假设",
     "note": "theorems are kernel-checked implications; premises not yet discharged for the literals",
-    "what": "现在两个程序的定理是“若前提成立则等式成立”；补上前提本身对这份数据成立的证明。"
+    "what": "现在两个程序的定理是“若前提成立则等式成立”；补上前提本身对这份数据成立的证明。",
+    "hold": "ADJ-P3 agent running; remove on merge"
   }
 ]
