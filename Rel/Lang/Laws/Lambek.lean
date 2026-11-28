@@ -15,9 +15,11 @@ def PF.split : {b : Bool} → (G : PF Obj b) → {X : Type} → G.El X → G.Sh.
   | _, .one, _, _ => ((), [])
   | _, .const _, _, x => (x, [])
   | _, .X, _, x => ((), [x])
-  | _, .sum f _ _, _, .inl a => ((Sum.inl (f.split a).1 : Sum _ _), (f.split a).2)
-  | _, .sum _ g _, _, .inr b => ((Sum.inr (g.split b).1 : Sum _ _), (g.split b).2)
-  | _, .prod f g _, _, (a, b) => (((f.split a).1, (g.split b).1), (f.split a).2 ++ (g.split b).2)
+  | _, .sum f g _, _, x => match x with
+    | .inl a => ((Sum.inl (f.split a).1 : Sum _ _), (f.split a).2)
+    | .inr b => ((Sum.inr (g.split b).1 : Sum _ _), (g.split b).2)
+  | _, .prod f g _, _, x => match x with
+    | (a, b) => (((f.split a).1, (g.split b).1), (f.split a).2 ++ (g.split b).2)
 
 /-- The converse of `PF.split`: the element of `G(X)` of shape `s` whose `X` places hold `ts`. -/
 def PF.join : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.Sh.1) → (ts : List X) → ts.length = G.Sh.2 s →
@@ -27,9 +29,11 @@ def PF.join : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.Sh.1) → 
   | _, .X, _, _, [t], _ => t
   | _, .X, _, _, [], h => absurd h (by simp [PF.Sh])
   | _, .X, _, _, _ :: _ :: _, h => absurd h (by simp [PF.Sh])
-  | _, .sum f _ _, _, .inl s, ts, h => Sum.inl (f.join s ts h)
-  | _, .sum _ g _, _, .inr s, ts, h => Sum.inr (g.join s ts h)
-  | _, .prod f g _, _, (s, s'), ts, h =>
+  | _, .sum f g _, _, s, ts, h => match s with
+    | .inl s => Sum.inl (f.join s ts h)
+    | .inr s => Sum.inr (g.join s ts h)
+  | _, .prod f g _, _, s, ts, h => match s with
+    | (s, s') =>
     (f.join s (ts.take (f.Sh.2 s)) (by simp [PF.Sh] at h; simp; omega),
      g.join s' (ts.drop (f.Sh.2 s)) (by simp [PF.Sh] at h; simp; omega))
 
@@ -38,42 +42,48 @@ theorem PF.split_len : {b : Bool} → (G : PF Obj b) → {X : Type} → (x : G.E
   | _, .one, _, _ => rfl
   | _, .const _, _, _ => rfl
   | _, .X, _, _ => rfl
-  | _, .sum f _ _, _, .inl a => f.split_len a
-  | _, .sum _ g _, _, .inr b => g.split_len b
-  | _, .prod f g _, _, (a, b) => by
-    simp only [PF.split, List.length_append, PF.Sh]; rw [f.split_len a, g.split_len b]
+  | _, .sum f g _, _, x => match x with
+    | .inl a => f.split_len a
+    | .inr b => g.split_len b
+  | _, .prod f g _, _, x => match x with
+    | (a, b) => by
+      simp only [PF.split, List.length_append, PF.Sh]; rw [f.split_len a, g.split_len b]
 
 theorem PF.split_join : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.Sh.1) → (ts : List X) →
     (h : ts.length = G.Sh.2 s) → G.split (G.join s ts h) = (s, ts)
-  | _, .one, _, _, _, h => by
+  | _, .one, _, _, ts, h => by
     obtain rfl : ts = [] := List.length_eq_zero_iff.1 h
     rfl
-  | _, .const _, _, _, _, h => by
+  | _, .const _, _, _, ts, h => by
     obtain rfl : ts = [] := List.length_eq_zero_iff.1 h
     rfl
   | _, .X, _, _, [t], _ => rfl
   | _, .X, _, _, [], h => absurd h (by simp [PF.Sh])
   | _, .X, _, _, _ :: _ :: _, h => absurd h (by simp [PF.Sh])
-  | _, .sum f _ _, _, .inl s, ts, h => by
-    have := f.split_join s ts h; simp only [PF.join, PF.split, this]
-  | _, .sum _ g _, _, .inr s, ts, h => by
-    have := g.split_join s ts h; simp only [PF.join, PF.split, this]
-  | _, .prod f g _, _, (s, s'), ts, h => by
-    have h' : ts.length = f.Sh.2 s + g.Sh.2 s' := h
-    have h1 : (ts.take (f.Sh.2 s)).length = f.Sh.2 s := by simp; omega
-    have h2 : (ts.drop (f.Sh.2 s)).length = g.Sh.2 s' := by simp; omega
-    simp only [PF.join, PF.split, f.split_join s _ h1, g.split_join s' _ h2, List.take_append_drop]
-
+  | _, .sum f g _, _, s, ts, h => match s with
+    | .inl s => by
+      have := f.split_join s ts h; simp only [PF.join, PF.split, this]
+    | .inr s => by
+      have := g.split_join s ts h; simp only [PF.join, PF.split, this]
+  | _, .prod f g _, _, s, ts, h => match s with
+    | (s, s') => by
+      have h' : ts.length = f.Sh.2 s + g.Sh.2 s' := h
+      have h1 : (ts.take (f.Sh.2 s)).length = f.Sh.2 s := by simp; omega
+      have h2 : (ts.drop (f.Sh.2 s)).length = g.Sh.2 s' := by simp; omega
+      simp only [PF.join, PF.split, f.split_join s _ h1, g.split_join s' _ h2, List.take_append_drop]
+  
 theorem PF.join_split : {b : Bool} → (G : PF Obj b) → {X : Type} → (x : G.El X) →
     G.join (G.split x).1 (G.split x).2 (G.split_len x) = x
   | _, .one, _, _ => rfl
   | _, .const _, _, _ => rfl
   | _, .X, _, _ => rfl
-  | _, .sum f _ _, _, .inl a => by simp only [PF.split, PF.join, f.join_split a]
-  | _, .sum _ g _, _, .inr b => by simp only [PF.split, PF.join, g.join_split b]
-  | _, .prod f g _, _, (a, b) => by
-    have h1 := f.split_len a; have h2 := g.split_len b
-    simp only [PF.split, PF.join, List.take_left' h1, List.drop_left' h1, f.join_split a, g.join_split b]
+  | _, .sum f g _, _, x => match x with
+    | .inl a => by simp only [PF.split, PF.join, f.join_split a]
+    | .inr b => by simp only [PF.split, PF.join, g.join_split b]
+  | _, .prod f g _, _, x => match x with
+    | (a, b) => by
+      have h1 := f.split_len a; have h2 := g.split_len b
+      simp only [PF.split, PF.join, List.take_left' h1, List.drop_left' h1, f.join_split a, g.join_split b]
 
 /-- `α`: the root row of `x : F(fix F)` followed by the rows of its subtrees, one tree. -/
 def PF.alpha (F : PF Obj true) (x : F.El (Obj.fix F).El) : (Obj.fix F).El :=
@@ -128,7 +138,7 @@ theorem PF.alpha_surjective (F : PF Obj true) : Function.Surjective F.alpha := b
     simp only [PF.alpha, F.split_join s ts hlen', hts]
 
 /-- Lambek's lemma for `fix F`: `α : F(fix F) → fix F` is a bijection. -/
-theorem PF.alpha_bijective (F : PF Obj true) : Function.Bijective F.alpha :=
+theorem PF.alpha_bijective (F : PF Obj true) : Function.Injective F.alpha ∧ Function.Surjective F.alpha :=
   ⟨F.alpha_injective, F.alpha_surjective⟩
 
 end Rel.Lang

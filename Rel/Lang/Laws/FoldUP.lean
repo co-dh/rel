@@ -14,10 +14,10 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 /-! ### `foldStep = [nil, snoc]° F(X) [⊤ ran(e), S]` and its `ʳ` twin, so `foldUP` `foldrUP` are `hyloUP` -/
 
 /-- `F(X) = 1 + X × E`, the shape of `[nil, snoc]`. -/
-abbrev foldF (E : Obj) : PF Obj := .sum .one (.prod .X (.const E))
+abbrev foldF (E : Obj) : PF Obj true := .sum .one (.prod .X (.const E) rfl) rfl
 
 /-- `F(X) = 1 + E × X`, the shape of `[nil, cons]`. -/
-abbrev foldrF (E : Obj) : PF Obj := .sum .one (.prod (.const E) .X)
+abbrev foldrF (E : Obj) : PF Obj true := .sum .one (.prod (.const E) .X rfl) rfl
 
 /-- `[nil, snoc]°`: an array to `inl ()` when empty, to `inr (xs, x)` when it is `xs ++ [x]`. -/
 abbrev foldC (E : Obj) : Core.Rel (List E.El) ((foldF E).El (List E.El)) :=
