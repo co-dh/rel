@@ -5109,11 +5109,11 @@
   },
   {
     "id": "ADJ-A0",
-    "mark": "○",
+    "mark": "✓",
     "sha": "",
     "deps": [],
     "content": "读：<code>c*(Q)</code> 不对 <code>m</code> 行 <code>kasc</code> 的 <code>Tm</code> 形状（<code>GenK.meetK</code> <code>compT</code> <code>cmp</code>，GenK.lean:83–164, 260–274）及其 kernel 序列",
-    "note": "",
+    "note": "no sort-free Tm for c*(Q) today: dom(c Q) ~3 kasc rounds over m rows, T∩≤ ~5; leaf cmpPairs/keep is scan+scatter+gather. Answer /data/tmp/adj-plan/a0.md",
     "what": "查清「拉回」在现有代码里怎样写才不需要排序，供文档和程序使用。"
   },
   {
@@ -5125,7 +5125,8 @@
     ],
     "content": "文档：rel-architecture 末尾新顶层节（计划 §7 大纲），新名字标「设计」，编译 PDF",
     "note": "",
-    "what": "在设计文档末尾写一节，讲清三个运算和它们的伴随关系，以及程序里的三种用法。"
+    "what": "在设计文档末尾写一节，讲清三个运算和它们的伴随关系，以及程序里的三种用法。",
+    "hold": "ADJ-D1 agent running; remove on merge"
   },
   {
     "id": "ADJ-C0",
@@ -5241,5 +5242,16 @@
     "content": "文档：「设计」换成已落地的名字与 sha；加入 P1、P2 的行数",
     "note": "",
     "what": "把文档里标为「设计」的名字换成已经实现的名字，并补上两个程序的实测数字。"
+  },
+  {
+    "id": "ADJ-R",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "ADJ-P1"
+    ],
+    "content": "可选优化：无排序的 <code>pull</code> 行（在 <code>c.val</code> 处 gather <code>Q</code> 的谓词位，再 <code>whereCol</code>/<code>keep</code>），配定理；仅当 P1 的实测显示排序是瓶颈时做",
+    "note": "decided by principle: a fused row is an optimisation of a measured pattern (Goal; plan §9 C, F)",
+    "what": "如果实测表明拉回里的排序太慢，再加一个不排序的专用实现，并证明它和原写法结果相同。"
   }
 ]
