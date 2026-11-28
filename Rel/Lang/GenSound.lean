@@ -1385,6 +1385,7 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
   case mem => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.mem_wf h hX
   case inl => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.inl_wf h hX
   case inr => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.inr_wf h hX
+  case alpha => trivial
   case comp => exact GenK.comp_wf (w _ (by omega)) (w _ (by omega))
   case conv R =>
     split
@@ -1507,6 +1508,7 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
   case mem => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.mem_holds h hX
   case inl => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.inl_holds h hX
   case inr => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.inr_holds h hX
+  case alpha => exact herr _ _
   case var k => exact hs.1 k _ _
   case nu k S b ihS ihb =>
     exact GenK.nu_sound (code_of ((ihS (by omega)).1 η ρ hl.2.1 hs)) (code_wf (gen_wf S η hs.2))

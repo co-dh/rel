@@ -1007,6 +1007,8 @@ noncomputable def Tm.argDen : Val → {A B : Obj} → Tm A B → List Sem → Co
   | _, _, _, _, _ => 𝟘
 end
 
+example (F : PF Obj true) (ρ : Val) : (Tm.alpha F rfl).den ρ = F.alphaDen := rfl
+
 /-- A nonempty universe at the unit, in front of any `t` from the unit, changes nothing: `uni U` there is `𝟙`, so
     `uni U ; t` and `t` mean one relation (`calcMatch` reads a closed term up to this). -/
 theorem Tm.uni_comp_den {m : USize} (U : Vals .one m) (h : 0 < m.toNat) {B : Obj} (ρ : Val) (t : Tm .one B) :
