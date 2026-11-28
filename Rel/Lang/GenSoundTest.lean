@@ -56,7 +56,7 @@ def keyed : Obj → Bool
   | .prod a b | .sum a b => keyed a && keyed b
   | .arr b => keyed b
   | .one => true -- `1` has one element, so its one key reads it exactly
-  | .fix _ => false -- keys as `[]` like `general` (`Obj.key`)
+  | .fix _ => false -- conservative: a `fix F` key reads its shape rows, keyed where `F`'s constants are
 
 /-- `R`'s rows as a set of values: each row `Obj.key` of the pair (the order code q's `asc` sorts by, independent
     of row order and of the storage encoding), sorted, each once. -/
