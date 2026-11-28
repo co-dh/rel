@@ -760,13 +760,13 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
   [4 代数], [`F`-代数 `[h₁,…,hₖ] : F(B) ⟶ B` 是已有的和情形 `[R,S]`（`Pre.junc`）；构造子 `cᵢ ≜ inᵢ α` 是普通定义。不加语法],
     [§2.1 的规则：定义用语言已有的形式写出],
   [5 `⦇h⦈`], [`⦇h⦈ ≜ hylo(α°, h) = μX. α° F(X) h`。`hylo(c, h)` 对任意余代数 `c : K ⟶ F(K)` 不变；`hylo(c, h) = hylo(c, α) ⦇h⦈`
-    （先展开成 `fix F` 的值，再折叠）是定律，不是执行路径。`⦇h⦈` 在 `fix F` 的值上不由 `GenK.hylo` 运行：它的 fused 运行是树表上的按层运行
+    （先展开成 `fix F` 的值，再折叠）是定律，不是执行路径。`⦇h⦈` 在 `fix F` 的值上不由 `GenK.hylo` 运行：它的 fused 运行是 `fix F` 列上的按层运行
     （§8.7，由待证定理绑定到本定义）],
     [`hylo` 已是构造子，`⦇h⦈` 没有其余构造子写不出的 `den`，所以是定义（tm-minimal-design §1.2 条件 1）],
   [6 数组], [`arr E` 留作对象，它同时是 `1 + X×E`（`α = [nil, snoc]`）与 `1 + E×X`（`α = [nil, cons]`）的初始代数；不加 `fix(1 + X×E)` 这个孪生类型。
     `⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])`，`⦇e,S⦈ʳ = hylo([nil,cons]°, [⊤ ran(e), S])`（`Tm.fold` 的 `e : V ⟶ V`，代数的 `1 ⟶ V` 分量是 `⊤ ran(e)`，
     即 `foldStep` 里的那一项）。`fold` `foldr` 留作构造子，`Tab.foldRounds` 是这两个定义的 fused 运行，由上面两条等式（待证定理）绑定。
-    数组就是结构列可由位置算出的树表（§8.7「list、rose tree 与数组」），所以不另存 `d` `p` tag],
+    数组就是结构列可由位置算出的树的数组布局（§8.7「list、rose tree 与数组」），所以不另存 `d` `p` tag],
     [CLAUDE.md「search before creating a type」；§7 与 tm-minimal-design 决定 E：`fold` `foldr` `hylo` 是 AOP 的标准递归组合子，留作构造子。
     改成「定义 + fused 行」要 owner 撤销决定 E（上一次同样的提议已撤回），本节不提],
   [7 一个 UP], [`hyloUP`：`c ∋ᶠ` 良基（每个点 `Acc`）时 `X = c F(X) h ⟺ X = μX. c F(X) h`。`⟸` 是 `mu_fix`（relator 单调），`⟹` 对 `Acc` 归纳、每步用局部性。
@@ -776,7 +776,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     [DRY：强定理证一次，弱的按特例得到。P5 = L（§8.2）：两条陈述在 `Relator` 上，所以 `forest_ind` 是 `hyloInd` 在实例的复合 `E×T(X)` 上的特例],
   [8 布局], [数组：平坦的 `lo` `hi` 布局不变。`lo` `hi` 是#emph[一列数组]的布局，不是一个数组的：`arr b` 的列 = `els` 加 `lo` 加 `hi`，第 `i` 行是格 `els[lo[i], hi[i])`，
     所以各格可以共享、重叠同一份 `els`；单独一个数组不需要 `lo` `hi`。`arr (arr b)` 把内层的 `lo` `hi` 放进它自己的 payload。
-    非 list 的 `F`：`fix F` 的一列原样复用这个布局，是树表（tree table，§8.7）：第 `i` 行的 `[lo, hi)` 划出该树的 preorder 节点行，节点行是这一列共享的 payload；
+    非 list 的 `F`：`fix F` 的一列原样复用这个布局，是树的数组布局（§8.7）：第 `i` 行的 `[lo, hi)` 划出该树的 preorder 节点行，节点行是这一列共享的 payload；
     节点按 preorder 排，一行 = 深度 `d` 加形状 `F(1)` 的列（tag 与 payload，按 §1 的 `sum` `prod` `arr` 列布局）；父向量 `p`（根指向自己）由 `d` 算出。
     `α°` 只写新的 `lo` `hi`（共享节点行），`α` 是 `cat`。不加 kernel。
     原设计「节点表 `c : K ⟶ F(K)` 加根键，由 `hylo` 按键间接折叠」被 owner 否决（2026-11-28），不再是 `fix F` 的布局；
@@ -795,7 +795,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
 
 == P1–P5：已定（2026-11-28）
 
-P3 P4 P5 由 owner 决定；P1 P2 由 owner 交给 fable 按已有规则决定（CLAUDE.md、§0 §1 §4、§8.7–§8.8 与 G J L）。P1 P2 的首要标准是 owner 给的（CLAUDE.md「a program and its proof go together」）：哪个选项让 `fix F` 上的 `rel_program` 与它的证明写成一个，即含义陈述的值类型 `El(fix F)` 就是 kernel-checked 的断言所说的那张存储的树表，没有第二个表示要手工对应。本节没有待定项；§8 仍待 owner 的是 §8.6 的 P6–P8 与 §8.7 的 P9 P10。
+P3 P4 P5 由 owner 决定；P1 P2 由 owner 交给 fable 按已有规则决定（CLAUDE.md、§0 §1 §4、§8.7–§8.8 与 G J L）。P1 P2 的首要标准是 owner 给的（CLAUDE.md「a program and its proof go together」）：哪个选项让 `fix F` 上的 `rel_program` 与它的证明写成一个，即含义陈述的值类型 `El(fix F)` 就是 kernel-checked 的断言所说的那张存储的节点行数组，没有第二个表示要手工对应。本节没有待定项；P6–P8 也已由 owner 定（§8.6）；§8 仍待 owner 的只有 §8.7 的 P9 P10。
 `Obj.El` 在 `Rel/Run/Core.lean`（RelRun），不在 `Rel/Core`；`{propext, Quot.sound}` 的限制只管 `Rel/Core`，所以它只约束 P5 = L 放进 `Rel/Core` 的那一部分，不约束 P1。
 
 #strong[P1 白话。]问题：程序里的 `bin(tip(a), tip(b))`，在证明里是 Lean 的什么值。U 的回答：就是 q 里会存的那张表，节点按 preorder 一行一个，每行只写种类与 payload：
@@ -823,10 +823,10 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
 
 #tbl(c-run, (auto, 1fr, 1.3fr), ([问题], [已定（决定者）], [理由；未取的选项]),
   [P1 `El(fix F)`：语义里 `fix F` 的元素是什么], [
-    #strong[已定：U]（fable）。`El(fix F) = {l : List (El(F(1))) // TreeOK F l}`：形状行（§8.7）的 preorder 表加良形谓词。
+    #strong[已定：U]（fable）。`El(fix F)` = 数组的一格读出的节点行（`els[lo, hi)`）：`{l : List (El(F(1))) // TreeOK F l}`，形状行（§8.7）的 preorder 表加良形谓词。
     `TreeOK` 只看形状行：欠的子树数从 1 起，每行减 1 再加该行的 `X` 位置数 `m`，恰在末行到 0。存储里的 `d` 列由形状决定，不在 `El` 里],
-    [理由：程序与证明写成一个（首要标准）：U 下 `⟦−⟧` 陈述的 `El(fix F)` 的值就是树表一格读出的行表，所以程序关于存储的树表的 kernel-checked 断言（check、spec、发出代码的 soundness）与含义说的是同一个值；A B C 的含义是另一个类型，每个程序的证明都要先过一条手工的「含义 ↔ 行表」对应。存储与含义是同一个东西（CLAUDE.md「`Arr` 是实现，`List` 只用于证明」：`rep` 在 `fix F` 的列上是读出每格的行，同 `arr`）；DRY：相等就是行表相等，P2 的「相等 ⇔ code 相等」不必再证一次。
-    D 不成立：owner 定的树表与 G 的 `fix(G)` 都要 `fix F` 有值。探针通过（下表）。\
+    [理由：程序与证明写成一个（首要标准）：U 下 `⟦−⟧` 陈述的 `El(fix F)` 的值就是 `fix F` 列一格读出的行表，所以程序关于存储的列的 kernel-checked 断言（check、spec、发出代码的 soundness）与含义说的是同一个值；A B C 的含义是另一个类型，每个程序的证明都要先过一条手工的「含义 ↔ 行表」对应。存储与含义是同一个东西（CLAUDE.md「`Arr` 是实现，`List` 只用于证明」：`rep` 在 `fix F` 的列上是读出每格的行，同 `arr`）；DRY：相等就是行表相等，P2 的「相等 ⇔ code 相等」不必再证一次。
+    D 不成立：owner 定的树的数组布局与 G 的 `fix(G)` 都要 `fix F` 有值。探针通过（下表）。\
     未取：A　W-type `W F.Shape F.Pos`（相等要 `funext`，没有 `DecidableEq`）。B　按 `F` 内位置索引的归纳族 `PEl F`（一阶，但 `F` 的常量须不含 `fix`）。
     C　无类型的树 `Raw` 加谓词（U 是它把 `Raw` 取为存储的形式）。D　不加 `Obj.fix`（`⦇h⦈` 没有类型为 `fix F ⟶ B` 的项）。\
     代价（步 6）：`Obj` 与 `PF` 互归纳，`Obj` 多一个构造子（`Obj.El` 被 116 个模块、`Obj.arr` 被 139 个模块使用，每个对 `Obj` 的 `match` 加一支）；
@@ -878,7 +878,7 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
 == 取代什么、保留什么
 
 - 取代：`hyloG` 的「从两个类型猜 `G`」→ 显式 `PF`；`foldUP` `foldrUP` `forest_ind` 三份各自的归纳 → `hyloUP` 与 `hyloInd` 的特例；relator 定律今天只有 list 的一份：它是 type functor `T` 的，留下；对 `PF` 的一份是新加的，不取代它；两份与 `×` `+` `E` 的律都成为 `Relator` 的实例（P5 = L），陈述不变；
-  `fix F` 的值的布局「节点表加根键」→ 树表（§8.7）；`⦇h⦈` 在 `fix F` 的值上的运行「`GenK.hylo` 读 `α°` 这张表」→ 按层运行 `Tab.cataRounds`（新，§8.7）。
+  `fix F` 的值的布局「节点表加根键」→ 树的数组布局（§8.7）；`⦇h⦈` 在 `fix F` 的值上的运行「`GenK.hylo` 读 `α°` 这张表」→ 按层运行 `Tab.cataRounds`（新，§8.7）。
 - 保留：`Tm` 的 28 个构造子（P1 = U：加叶子 `α`）；`fold` `foldr` `mu` 的运行（`Tab.foldRounds`、`Tab.muLin`、`Tab.fixOn`）；5 个 kernel；数组布局；
   `hylo(c, h)` 在键上余代数 `c` 上的运行 `GenK.hylo`（P10 取 X 时原样保留；它的两处 `Tab.mu` 与环检查 `Tab.nu` 不变）；
   `Party` 的 `UnderR`（`μX. 𝟙 ∪ B° X` 是线性 `μ`，不是 hylo，不受影响）。
@@ -892,11 +892,11 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
   [4], [`hyloUP`、`hyloInd`（陈述在 `Relator` 上）；引理 `foldStep = [nil,snoc]° F(X) [⊤ ran(e), S]`（与 `ʳ` 的一条）；`foldUP` `foldrUP` 改为 `hyloUP` 的特例、`forest_ind` 改为 `hyloInd` 的特例（三条的陈述不变）], [新 `Rel/Lang/Laws/HyloUP.lean`；`FoldUP.lean`、`PartyCost.lean`], [3],
   [5], [`⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])` 与 `ʳ` 的一条：构造子与定义的绑定定理], [`Rel/Lang/Laws/FoldUP.lean`], [4],
   [6], [`Obj.fix`（`Obj` 与 `PF` 互归纳）、`PF.Sh`（行类型与子节点数 `m`）、`El(fix F)` = 行表加 `TreeOK`（P1 = U，§8.2）、叶子 `α` 及其 `den`、Lambek 同构；`⦇h⦈` 在源为 `fix F` 时 elaborate 为 `hylo(α°, h)`], [`Rel/Run/Core.lean`、`Tm.lean`、`Den.lean`、`Elab.lean`], [1],
-  [7], [`fix F` 的列 = 树表（§8.7）：`Schema` 把 `fix F` 布局为格 `lo` `hi` 加节点行 `d`、`F(1)` 的列；`α`（`cat` 加一行）、`α°`（一遍 `scan` → where，共享节点行）；
+  [7], [`fix F` 的列 = `arr` 布局，`els` = preorder 节点行（§8.7）：`Schema` 把 `fix F` 布局为格 `lo` `hi` 加节点行 `d`、`F(1)` 的列；`α`（`cat` 加一行）、`α°`（一遍 `scan` → where，共享节点行）；
     `ValsB.cols` 的 `.fix` 一支：一个 `cells` 键，`els` 取形状列，不含 `d`（P2 = E）；检查 `Tab.treeCheck`（`d` 与形状一致，报错写出节点与两个子节点数）；新的 `Gen.*` 常量同步改 `Expand.node`], [`Rel/Run/Lang/GenK.lean`、`Expand.lean`、`Schema.lean`、`Rel/Run/Canon.lean`；新 `Rel/Run/Tree.lean`], [6、P9],
   [8], [表层（P3 = G、P4 = J）：对象参数（`PF` 的位置改为编号的位置）、`fix( )`、`G(R)`、陈述形式 `φ : G₁ ⇝ G₂`；B&dM §2.6 的例子作为程序（`(+m)` `even` `≥`）；relator 与 lax 定律对 `G` 陈述], [`Grammar.lean`、`Elab.lean`、`Rel/Programs/Aop/`], [6],
   [9], [本文 §2 的「递归」行、§4.2 的 `hylo` 行、§7 的归属表按结果改写], [本文], [各步之后],
-  [10], [`Tab.cataRounds`：`⦇h⦈` 在树表上的按层运行（§8.7 的五步；函数快路与关系路）；`d → p`（`Tab.parents`）只给检查与显示用], [`Rel/Run/Tree.lean`], [7],
+  [10], [`Tab.cataRounds`：`⦇h⦈` 在 `fix F` 列上的按层运行（§8.7 的五步；函数快路与关系路）；`d → p`（`Tab.parents`）只给检查与显示用], [`Rel/Run/Tree.lean`], [7],
   [11], [定理 `cataRounds` 的结果 `= ⟦hylo(α°, h)⟧`（待证）：证它满足 `X = α° F(X) h`，再由 `hyloUP` 得唯一（良基量 = 格的行数）；`Tab.treeCheck` 通过 ⟹ `TreeOK`；`α` `α°` 保持 `TreeOK`], [新 `Rel/RepTree.lean`], [4、10],
   [12], [`T(f)`：`f` 在 payload 上是函数时的一遍列 map，定理 `= ⟦⦇F(f, 𝟙) α⦈⟧`；其余情形运行定义本身（经步 10）], [`Rel/Run/Tree.lean`、`Rel/RepTree.lean`], [8、10],
 )
@@ -913,7 +913,7 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
 - 声明（P3 = G）：写 `obj G(X) = 1 + X×A`，文法即 `1 | A | X | F+F | F×F`，右侧是已有的对象表达式加参数名（`[ ]` 套着 `X` 时是与 `T` 的复合，下表末行，不可取 `fix`）。不声明时仍可
   直接写上面第二行的右侧（`×`、`[· , ·]`、`inl` `inr`、list 的 `F( )` 今天都可写）。
 - `R` 是任意关系时每一例都能运行，结果是有限表：`F(R)` 在需求键（`Known.dom`）上求值，同 §1 的 `lazy`。
-- `F(R)` 作用的是 `F(A)` 的值，它按 §1 的 `sum` `prod` `arr` 列布局，不是树：下表与树表无关，树表不改它。树表里出现的是形状 `F(1)` 的列（同一套布局），
+- `F(R)` 作用的是 `F(A)` 的值，它按 §1 的 `sum` `prod` `arr` 列布局，不是树：下表与 `fix F` 的列布局无关，该布局不改它。`fix F` 的列里出现的是形状 `F(1)` 的列（同一套布局），
   `⦇h⦈` 每层的 `F(X)` 由形状列加子节点的值列拼出（§8.7 第 3 步），不经下表的 join。
 
 #tbl(c-sem, (auto, 1fr, 1.4fr, auto), ([F 的情形], [展开成的项], [运行（§4.2、§4.3 的行）], [kernel]),
@@ -932,7 +932,7 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
 
 - 与 `hylo(c, h)` 的关系：键上余代数的 `hylo(c, h)` 的体是 `c F(X) h`，`X` 是这一轮已算出的节点值的表（一般是关系）；`GenK.hylo`（`Rel/Run/Lang/GenK.lean:344`）每轮
   运行的就是上表的行。所以多项式 relator 不需要新 kernel，也不需要 `fix F` 的列（P2）就能运行。
-- 与 `fix F`、`⦇h⦈` 的关系：`⦇h⦈` 的含义仍是取 `c = α°` 的同一个 `μ`，但在 `fix F` 的值上它不这样运行，而是树表上的按层运行（§8.7）；
+- 与 `fix F`、`⦇h⦈` 的关系：`⦇h⦈` 的含义仍是取 `c = α°` 的同一个 `μ`，但在 `fix F` 的值上它不这样运行，而是 `fix F` 列上的按层运行（§8.7）；
   `T(R)` 与非函数的 `R` 也在那里。
 - 可做的融合（未提议，按 §4.5「融合 kernel」等量出需要）：`R×𝟙` 的一次 join；`[R]` 在关系情形的一遍展开（每格像数的乘积行）。各配定理「= 上表的复合」。
 
@@ -953,7 +953,7 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
     已有的减免：产生处已知 canonical 时用 `…Of` 形式跳过 `canon`（`lamOf`，`Rel/Run/Div.lean:40`）。格内的集合（`𝒫B` 存为 `[B]`）：`lamDen` 只取严格升序的那一个 list
     （`Den.lean:507-510`，`Pairwise B.lt`），`setify = Λ(∋)` 把任意数组规范化], [前半不成立（含义已是集合）；代价成立],
   [反对 2：树没有原生布局], [`Obj` 没有树的情形（`Core.lean:423-429`）；今天的树是键关系加 `hylo`（`Rel/Programs/Party.lean:34`，`GenK.lean:344`）],
-    [今天成立；§8.1 项 8 改为树表后不成立：树表是 `[ℕ × F(1)]` 的列加不变量 `TreeOK`，仍是列，不是新的存储],
+    [今天成立；§8.1 项 8 改为 `arr` 布局后不成立：它是 `[ℕ × F(1)]` 的列加不变量 `TreeOK`，仍是列，不是新的存储],
   [反对 3：没有序或索引时按键查找是 O(n)], [`≫` 每次按中间列排序两侧（`Tab.comp`，`Rel/Run/Comp.lean:127-134`；§4.2 的 `≫` 行），不保留索引。已有的两条快路：键是位置时（key 对象是 `.long` 的数对象，§2）
     查找是 `gather`；canonical 表上的二分 `Vals.bisect`（`Rel/Run/Merge.lean:32-45`，`Vals.rank_spec`，`Rel/RepMerge.lean:327`）。但二分只被 `Tab.mergeDiff` 调用。
     未读：`Tab.comp` 是否利用一侧已 canonical], [对 `≫` 成立；位置键与二分是例外],
@@ -965,32 +965,32 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
 对三条建议：
 
 #tbl(c-run, (auto, 1.5fr, auto), ([建议], [代码里的事实], [差什么]),
-  [数组只作存储], [已是现状：CLAUDE.md「`Arr` is the implementation, `List` is for proofs only」；表的含义是谓词], [只差表述（P6）],
+  [数组只作存储], [已是现状：CLAUDE.md「`Arr` is the implementation, `List` is for proofs only」；表的含义是谓词], [只差表述（P6 = N，已定）],
   [「集合」= 已排序去重的数组，作为带类型的不变量；`∪` = 归并，查找 = 二分], [不变量存在但不是类型：表上是证明 `Tab.Canonical`，格内写在 `Λ` 的含义里；`[B]` 这个类型不区分集合与 list。
     归并与二分已写好并已证（`Tab.mergeDiff_holds`，`RepMerge.lean:698`），但 `use_site` 显示调用者只有 `Rel/Run/Merge.lean`、`RepMerge`、`MergeTest`：
-    没有运行路径用它。这与 §4.4（草稿）写的选用规则「`m·L ≤ n` 时用 `mergeDiff`」不一致，代码里 `Tab.muLin` 不调用它], [类型（P7）；接线（P8）],
+    没有运行路径用它。这与 §4.4（草稿）写的选用规则「`m·L ≤ n` 时用 `mergeDiff`」不一致，代码里 `Tab.muLin` 不调用它], [类型（P7 = O，已定：不加）；接线（P8 = T，已定）],
   [「树」= 带键的节点表数组], [现状（`Party`、`Quicksort`）是程序自己的键关系，不是 `fix F` 的值。owner 否决把它作为 `fix F` 的布局（2026-11-28）；
-    `fix F` 的值改为树表（§8.7）：preorder 的节点行，没有键], [P9、P10],
+    `fix F` 的值改为`arr` 布局（§8.7）：preorder 的节点行，没有键], [P9、P10],
 )
 
-待 owner 决定：
+已定（owner，2026-11-28）：
 
-#tbl(c-run, (auto, 1fr, 1.2fr), ([问题], [选项], [代价与推荐]),
+#tbl(c-run, (auto, 1fr, 1.2fr), ([问题], [已定（决定者）], [理由；未取的选项]),
   [P6 这句话怎样表述], [
-    M　保留「数组是唯一的数据结构」。\
-    N　改为「列是唯一的存储；表的含义是集合（谓词），数组值的含义是 `List`；集合是数组上的不变量（升序去重），树是数组上的不变量（树表，§8.7 的 `TreeOK`），图是键关系（`Tab`）」],
-    [N 与代码一致，只改 CLAUDE.md 与本文的措辞。推荐 N],
+    #strong[已定：N]（owner，2026-11-28）。改为「列是唯一的存储；表的含义是集合（谓词），数组值的含义是 `List`；集合是数组上的不变量（升序去重），树是数组上的不变量（`fix F` 列的 `arr` 布局，§8.7 的 `TreeOK`），图是键关系（`Tab`）」],
+    [N 与代码一致，只改 CLAUDE.md 与本文的措辞。未取：M　保留「数组是唯一的数据结构」],
   [P7 集合要不要是 `Obj` 的一种], [
-    O　维持：`𝒫B` 存为 `[B]`（决定 D2 = C），不变量是证明与 `Λ` 的含义。\
-    R　加对象 `set B`：格内保证严格升序，`∪` `∩` 在格上是归并],
-    [R：`Obj` 多一个构造子（代价同 P1），且是 `arr` 的孪生布局；撤销 D2 = C。O：零代价，`[B]` 上的集合律仍要带 `setify`。推荐 O],
+    #strong[已定：O]（owner，2026-11-28）。维持：`𝒫B` 存为 `[B]`（决定 D2 = C），不变量是证明与 `Λ` 的含义],
+    [零代价，`[B]` 上的集合律仍要带 `setify`。未取：R　加对象 `set B`（`Obj` 多一个构造子，是 `arr` 的孪生布局；撤销 D2 = C）],
   [P8 已排序的事实用不用于 `∪` `−` `≫`], [
-    S　现状：`union` = 拼接 → `canon`；`mergeDiff` 无调用者。\
-    T　接线：两侧已 `Canonical` 时 `∪` `−` 与 `muLin` 的每轮走 `mergeDiff`（规则 `m·L ≤ n`）；`≫` 的一侧已按中间列 canonical 时用 `bisect`],
-    [T：不加 kernel，`∪` `−` 的定理已有（`mergeDiff_holds`）；`≫` 用二分是新代码加新定理，且小调用多（§4.4 的代价表），要先量。推荐 T 的前半，`≫` 等量出需要],
+    #strong[已定：T]（owner，2026-11-28）。接线：两侧已 `Canonical` 时 `∪` `−` 与 `muLin` 的每轮走 `mergeDiff`（规则 `m·L ≤ n`）；`≫` 的一侧已按中间列 canonical 时用 `bisect`],
+    [不加 kernel，`∪` `−` 的定理已有（`mergeDiff_holds`）；`≫` 用二分是新代码加新定理，且小调用多（§4.4 的代价表），要先量。未取：S　现状（`union` = 拼接 → `canon`；`mergeDiff` 无调用者）],
 )
 
-== 树表（tree table）：`fix F` 的布局与 `⦇h⦈` 的运行（设计，待审；未动代码）
+== `fix F` 的列是树的数组布局：布局与 `⦇h⦈` 的运行（设计，待审；未动代码）
+
+`fix F` 的一列不是新种类的表：它就是 §8.1 项 8 的 `arr` 布局，`els` 取 preorder 的节点行（`d` 加形状 `F(1)` 的列），第 `i` 格 `[lo[i], hi[i])` 读成 `els` 的一段，即一棵树。
+所以一棵树是一个节点行的数组；没有树专用的表，也没有树专用的 kernel。以下「格」「节点行」都按这个意思读。
 
 来源：Stevan Apter,「Treetable: a case-study in q」, Vector 24(4)（`archive.vector.org.uk/art10500340`）。
 读法：经网页抓取工具的两次摘要读到，不是逐字的原文（直接下载被站点拒绝，403）；下面引的 q 片段是摘要转述的，采用前应对照原文。
@@ -1032,7 +1032,7 @@ t {⦇[𝟙, plus]⦈} 12：
   拼接 → `asc`（层、位置）→ 层内 `scan(max)` 向后填「最近的父行」→ `scatter` 回 `i`。与 §4「5 个 kernel」里 `gather` 用原语写出的那一条同形，不加 kernel。
 - `p → d`：`d[i]` = `i` 沿 `p` 走到根的步数，即 Vector §2 的路径 `p scan i` 的长度减 1。运行：`d ← 0`，再每轮 `d ← d[p] + 1`（`gather` 加 `scan(add)`，根不动），轮数 = 最大深度。
 - 良形（一个格）：`El` 里的 `TreeOK` 只看形状行（P1 = U，§8.2）。存储多一列 `d`，它与形状一致即下面三条，三条合起来推出 `TreeOK`（步 11）：`d[lo]` 在格内最小且只出现一次；相邻行 `d[i+1] ≤ d[i] + 1`；每个节点按 `d → p` 得到的子节点数 = 它的形状的 `m`。
-  检查 `Tab.treeCheck` 是 `d → p` 加一次 `scatter(add)` 计数，不过则报错并写出节点与两个数（`tree table: node 4 has 1 child, its shape (bin) has 2`）。
+  检查 `Tab.treeCheck` 是 `d → p` 加一次 `scatter(add)` 计数，不过则报错并写出节点与两个数（`fix F column: node 4 has 1 child, its shape (bin) has 2`）。
   它在表从外面进来时跑一次（`input`）；`α` `α°` `T(f)` 造出的表由定理保持 `TreeOK`，不再检查（同 `Tab.Canonical` 与 `…Of` 形式的关系）。
 - `α°`（拆根）：根行给出形状；它的子节点是格内 `d = d[lo] + 1` 的行，`scan` 测出 → where 得各子树的起点，相邻起点成格。一遍，只写新的 `lo` `hi`，共享节点行（同 `cons°`）。
 - `α`（造节点）：新的根行后接各子树的行，子树的 `d` 加上（新深度 − 原相对深度）（`scan(add)`）：是 `cat` 行加一行。复制子树的行，代价 = 子树的大小；
@@ -1040,7 +1040,7 @@ t {⦇[𝟙, plus]⦈} 12：
 
 === `⦇h⦈` 的运行：按层，自最深层向上（`Tab.cataRounds`，新）
 
-含义不变：`⦇h⦈ = μX. α° F(X) h`（§8.1 项 5），是 `Core.Rel` 里的关系。下面是它在树表上的 fused 运行，由工作表步 11 的定理（待证）绑定；与 `fold` 之于 `Tab.foldRounds` 同一种关系。
+含义不变：`⦇h⦈ = μX. α° F(X) h`（§8.1 项 5），是 `Core.Rel` 里的关系。下面是它在 `fix F` 列上的 fused 运行，由工作表步 11 的定理（待证）绑定；与 `fold` 之于 `Tab.foldRounds` 同一种关系。
 
 #tbl(c-run, (auto, 1.6fr, auto), ([步], [做什么], [kernel]),
   [1 展开], [需求的格 → 节点行，带格号 `G` 与相对深度（`∋` 行的 EXPAND 与 `gather`，§4.3）], [`scan` `scatter` `gather`],
@@ -1056,7 +1056,7 @@ t {⦇[𝟙, plus]⦈} 12：
 )
 
 - 轮数 = 最大深度 + 1，每轮只读相邻的一层。原设计（`GenK.hylo` 读 `α°`）是 `Tab.mu` 的至多 `|N| + 3` 轮，每轮在全部节点上重算并 `canon`，另加可达节点 `μ` 与环检查 `ν`。
-  树表不需要这两个：格内的行就是全部节点，非根的 `p[i] < i` 所以没有环。
+  按层运行不需要这两个：格内的行就是全部节点，非根的 `p[i] < i` 所以没有环。
 - 「把子节点归并到父，以 `p` 为键」的特例：`h` 是结合的 `Op`（如求和）时，一层就是一次以 `p` 为下标的 `scatter(add)`；Vector §2 的 `@[count[d]#0;i;+;d]`
   （叶数据加到每个祖先，那里的 `d` 是叶数据不是深度）与 §3 的 rollup 是这个特例。它可作 fused 行，配定理「= 上表的五步」；未提议，等量出需要。
 - 留下的：`Tab.fixOn` `Tab.mu` `Tab.muLin`（`μ` `ν`）不变；`Tab.foldRounds` 不变（见下「数组」）；`GenK.hylo` 只剩键上余代数的 `hylo(c, h)`（P10）。
@@ -1068,11 +1068,11 @@ t {⦇[𝟙, plus]⦈} 12：
   取 payload 列 → `⟨pos, v⟩ ≫ f` → 像按位置序即新的 payload 列（§4.3 `F(R)` 行的函数情形，同一个检查「每个位置恰一个像」）。定理 `= ⟦⦇F(f, 𝟙) α⦈⟧`（工作表步 12）。
 - `T(R)`，`R` 不是函数：一棵树对应到各节点独立取像得到的每一棵树（像数是各节点像数之积），某节点无像则整棵树无像。不走列 map：运行定义 `⦇F(R, 𝟙) α⦈` 本身，
   即上面的关系路，值是树（`α` = `cat`）。正确但贵：结果行数可以是指数的，这是关系本身的大小，不是布局造成的。
-- `F(R)`（一层的 relator，§8.5）作用在 `F(A)` 的值上，那不是树，§8.5 的表不变。树表里它只以「第 3 步拼出的 `F(X)`」出现：`X` 是函数时是 `gather`，`X` 是关系时是第 4 步的关系路。
+- `F(R)`（一层的 relator，§8.5）作用在 `F(A)` 的值上，那不是树，§8.5 的表不变。`fix F` 列里它只以「第 3 步拼出的 `F(X)`」出现：`X` 是函数时是 `gather`，`X` 是关系时是第 4 步的关系路。
 
 === list、rose tree 与数组
 
-#tbl(c-syn, (auto, auto, 1fr), ([类型], [形状 `F(1)`], [树表]),
+#tbl(c-syn, (auto, auto, 1fr), ([类型], [形状 `F(1)`], [数组布局里的树]),
   [cons list `1 + A×X`], [`1 + A`：tag 加可空的 `A`], [一条链：`d = 0 1 2 …`，`p[i] = i − 1`（根 `p[lo] = lo`），末行是 `nil`。payload 列就是元素按下标的次序],
   [snoc list `1 + X×A`], [`1 + A`], [同一条链从另一端读：根是最后一个元素],
   [forest `1 + A×X×X`（rose tree = `A ×` forest）], [`1 + A`：tag 加可空的 `A`], [`nil` 行没有子节点；`cons` 行带 `A`，两个子节点：先是它的子节点的 forest，再是其余兄弟的 forest。
@@ -1082,12 +1082,12 @@ t {⦇[𝟙, plus]⦈} 12：
 
 - forest 的代价：`d` 是这个 `fix` 里的深度，第 `k` 个兄弟比第一个深 `k − 1`，所以按层运行的轮数 = 最长的「向下或向右」的链，不是 rose tree 的高度。
 
-- 数组保持 `lo` `hi`（已定，§8.1 项 6；owner 2026-11-20）。按 DRY 它不是另一种东西：`[E]` 的格就是 cons list 的树表，其结构列都能由位置算出
+- 数组保持 `lo` `hi`（已定，§8.1 项 6；owner 2026-11-20）。按 DRY 它不是另一种东西：`[E]` 的格就是 cons list 的树，其结构列都能由位置算出
   （`d = i − lo`，`p = i − 1`，tag 在 `i < hi` 时是 `cons`），所以不存；不加 `fix(1 + E×X)` 的列。
 - `Tab.foldRounds` 是 `Tab.cataRounds` 在这个情形的样子：层 = 下标，每层每格一个节点，第 2 步的 `asc` `seen` 不需要。两者各自由定理绑定到同一个定义 `hylo(α°, h)`；
   不把已证的 `foldRounds` 改写成 `cataRounds` 的实例（它的引理都在 `lo` `hi` 上陈述），等 `cataRounds` 写出后再看是否合并。
 
-=== 树表上的运算：哪些要 kernel
+=== `fix F` 列上的运算：哪些要 kernel
 
 每个运算先是关系，再是复合。结论：都不要新 kernel，都在编码列上。
 
@@ -1106,10 +1106,10 @@ t {⦇[𝟙, plus]⦈} 12：
 
 === 对 P1、P2、relator、`hyloUP` 的影响
 
-- 含义仍是关系：树表只是 `fix F` 的列的 `rep`，`⦇h⦈` `T(R)` `α` 的 `den` 仍在 `Core.Rel` 里；§8.1 项 1–7、9 不变（`PF`、relator 四律、`∋ᶠ`、`hyloUP`、`hyloInd`、lax natural）。
+- 含义仍是关系：这个布局只是 `fix F` 的列的 `rep`，`⦇h⦈` `T(R)` `α` 的 `den` 仍在 `Core.Rel` 里；§8.1 项 1–7、9 不变（`PF`、relator 四律、`∋ᶠ`、`hyloUP`、`hyloInd`、lax natural）。
 - `hyloUP` 多一个用处：步 11 的定理由它证（`cataRounds` 的结果满足 `X = α° F(X) h`，`α° ∋ᶠ` 按格的行数良基，所以它就是 `μ`）。
-- P1 = U（§8.2）：`El(fix F)` 就是合法的 preorder 行表，树表是它的存储。P2 = E：`fix F` 的列的键是 `cells`，代价与数组相同。
-- P5 = L 不受树表影响。P3 = G 给出可写的 `T(f)`。
+- P1 = U（§8.2）：`El(fix F)` 就是合法的 preorder 行表，`fix F` 的列是它的存储。P2 = E：`fix F` 的列的键是 `cells`，代价与数组相同。
+- P5 = L 不受这个布局影响。P3 = G 给出可写的 `T(f)`。
 
 #tbl(c-run, (auto, 1fr, 1.2fr), ([问题], [选项], [代价与推荐]),
   [P9 结构列存哪一个（`d` 与 `p` 都由形状行决定，存一个作索引；两个都存不列为选项）], [
@@ -1118,14 +1118,14 @@ t {⦇[𝟙, plus]⦈} 12：
     [V：`d` 与位置无关，所以 `α°` 共享节点行时不改任何一列，`α` 复制子树只是 `d` 加一个常数，删除子树不改指针；位宽 = 深度的位数；按层运行只用 `d`，根本不算 `p`。
     W：父子的查找是一次 `gather`，但 `p` 是行号，子树每次被复制、共享到别的格、删除之后都要重算；按层运行每次先跑 `p → d`（轮数 = 深度）。推荐 V],
   [P10 键上余代数的 `hylo(c, h)`（`Party` 的 `kids(B)`、`Quicksort` 的 `c`）怎样运行], [
-    X　不变：`GenK.hylo` 在键上运行（可达节点 `μ`、环检查 `ν`、自底向上的 `μ`）；树表只用于 `fix F` 的值。\
-    Y　也走树表：先把 `c` 展开成树表（`hylo(c, α)`），再 `⦇h⦈` 按层运行],
+    X　不变：键上的 `hylo(c, h)` 像今天的 `GenK.hylo` 那样在键上运行（可达节点 `μ`、环检查 `ν`、自底向上的 `μ`）：树从不存储，`c` 把一个键关联到它的子节点的键；按层运行只用于 `fix F` 的值。\
+    Y　也按层运行：先把 `c` 展开成 `fix F` 的值（`hylo(c, α)`，节点行的数组），再 `⦇h⦈` 按层运行],
     [X：共享的键只算一次，有环时报错；这是关系给出的图（`Tab`），不是 `fix F` 的值。Y：一条运行路径，但展开会把共享复制开：
-    `c : k ↦ (k − 1, k − 2)` 在 30 个键上，X 算 30 个节点，Y 的树表约 2.7e6 行；`Party` 的函子 `E×[X]` 不是 `PF`，Y 还要先把它改写成 forest `1 + E×X×X` 上的余代数；展开还要按路径排序才得到 preorder（Vector §4 的 `construct` 就是按路径键排序）。
-    owner 否决的是「`fix F` 的值存成带键的节点表」；它是否也指这里，需要 owner 说。推荐 X],
+    `c : k ↦ (k − 1, k − 2)` 在 30 个键上，X 算 30 个节点，Y 展开的节点行约 2.7e6 行；`Party` 的函子 `E×[X]` 不是 `PF`，Y 还要先把它改写成 forest `1 + E×X×X` 上的余代数；展开还要按路径排序才得到 preorder（Vector §4 的 `construct` 就是按路径键排序）。
+    owner 否决带键的节点表针对的是 `fix F` 的值（它的布局）；它是否也指键上的 `hylo(c, h)`，需要 owner 说。推荐 X],
 )
 
-== 树表的范围：`fix F` 的边界
+== `fix F` 列的范围：`fix F` 的边界
 
 逐条核对「每个 `fix F` 的值是一棵有限的有序树，一种布局盖住全部」：
 
@@ -1142,7 +1142,7 @@ t {⦇[𝟙, plus]⦈} 12：
   [不含 `X` 的 `F`（`A×B`、`A + B`）是普通的列，即深度 0 的树], [成立：`fix F = F`，每个值一个节点，`d` 恒为 0、`p` 指向自己，都不存，剩下的 `F(1) = F` 就是 §1 的列], [成立],
 )
 
-树表之外（都不是多项式函子的初始代数）：
+`fix F` 列之外（都不是多项式函子的初始代数）：
 
 #tbl(c-run, (auto, 1.5fr, auto), ([不在其中], [为什么], [rel 里用什么]),
   [`[ ]` 套着 `X` 的函子（`A×[X]`；regular functor，嵌套的 `fix`）], [不是多项式：一行的子节点数随行变，形状要带格宽，`m` 要读 payload。
@@ -1152,11 +1152,11 @@ t {⦇[𝟙, plus]⦈} 12：
     注意区别：多个格共享同一段节点行是存储的共享，各格读出的仍是树], [键关系 `Tab` 加 `hylo(c, h)`（P10 = X）],
   [无限或有环的值（stream、`νF`）], [没有最深的一层，`d` 没有定义；根指向自己这个约定也要靠无环才不含糊], [未设计],
   [无限分支（`C ⟶ X`，`C` 无限）], [`PF` 的文法里没有指数；`C` 有限时就是 `X×…×X`，在其中], [未设计],
-  [商（bag、`𝒫`）], [兄弟的次序不该算，但表记录了它。只能靠规范代表：`𝒫` 存为升序去重的 `[B]`（P7 = O），树表不知道这个不变量], [集合 = 升序去重的数组],
+  [商（bag、`𝒫`）], [兄弟的次序不该算，但表记录了它。只能靠规范代表：`𝒫` 存为升序去重的 `[B]`（P7 = O），`fix F` 列不知道这个不变量], [集合 = 升序去重的数组],
   [一般的图], [不是树], [`Tab`],
 )
 
-- 结论：树表的边界就是 `fix F` 的边界。`⦇h⦈`（按层运行）与 `T(f)` 只作用在 `fix F` 上；关系用 `Tab`；集合用升序去重的数组。
+- 结论：这个布局的边界就是 `fix F` 的边界。`⦇h⦈`（按层运行）与 `T(f)` 只作用在 `fix F` 上；关系用 `Tab`；集合用升序去重的数组。
 - stream 与 DAG 在出现真实的使用之前不设计（规则「第二个真实的实例出现前不加抽象」已经决定，不需要 owner；DAG 今天唯一的使用者是键上的 `hylo`，见 P10）。
 - 来源对这些说法的支持：Vector §2 的 `p` 每个元素恰一个父、根自指，§3 的 treetable 的父是子的汇总，都是树；§2 的 `PC` 表每条边一行，
   与上面「多个父要用边的表」一致。该文没有讨论 stream、商类型与 regular functor（rose tree 改写成 forest）；这三处的结论是本文自己的推导，没有来源。
