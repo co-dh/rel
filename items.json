@@ -4918,5 +4918,165 @@
     "note": "GP-5d 3897503 report: noGen = no dense sum; leafFill needs Std.Legacy.Range forIn to List.forIn",
     "what": "读入含稠密 sum 的表时也检查已占用行非空，从而对所有表证明编码合法。",
     "hold": null
+  },
+  {
+    "id": "FIXF-A",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-1",
+      "FIXF-2",
+      "FIXF-3",
+      "FIXF-4",
+      "FIXF-5"
+    ],
+    "content": "目标：多项式 relator 与它的定律（设计 §8.4 步 1–5）：一个 <code>PF</code>、一个 <code>Relator</code> 结构；<code>foldUP</code> <code>foldrUP</code> <code>forest_ind</code> 成为 <code>hyloUP</code>/<code>hyloInd</code> 的特例",
+    "note": ""
+  },
+  {
+    "id": "FIXF-B",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-6",
+      "FIXF-7",
+      "FIXF-10",
+      "FIXF-11",
+      "FIXF-12"
+    ],
+    "content": "目标：<code>fix F</code> 的值进程序（步 6、7、10–12）：值是 <code>arr</code> 布局的节点行（P1 U、P2 E、P9 V），<code>⦇h⦈</code> 按层运行，且已证 <code>= ⟦hylo(α°, h)⟧</code>",
+    "note": ""
+  },
+  {
+    "id": "FIXF-C",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-8"
+    ],
+    "content": "目标：表层语法（步 8，P3 G、P4 J）：<code>obj G(X) = …</code>、<code>fix( )</code>、<code>G(R)</code>、<code>φ : G₁ ⇝ G₂</code>；B&amp;dM §2.6 的例子作为带证明的 <code>rel_program</code>",
+    "note": ""
+  },
+  {
+    "id": "FIXF-1",
+    "mark": "○",
+    "sha": "",
+    "deps": [],
+    "content": "步 1：<code>PF</code>（<code>1 | A | X | + | ×</code>）、<code>PF.app</code>、<code>PF.map : Tm A B → Tm F(A) F(B)</code>；<code>hyloG</code> 的 <code>X</code> <code>×</code> <code>+</code> 规则调 <code>PF.map</code>，<code>[ ]</code> 规则不变",
+    "note": ""
+  },
+  {
+    "id": "FIXF-2",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-1"
+    ],
+    "content": "步 2：<code>PF.mapDen</code>、<code>PF.map_den</code>；<code>Relator</code> 结构及 <code>×</code> <code>+</code> 恒等、复合实例在 <code>Rel/Core/Relator.lean</code>（构造性）；<code>PF</code>、list、<code>E</code> 实例在 <code>Rel/Lang/Laws/Relator.lean</code>",
+    "note": ""
+  },
+  {
+    "id": "FIXF-3",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-2"
+    ],
+    "content": "步 3：<code>∋ᶠ</code>、<code>F(R) ∋ᶠ ⊑ ∋ᶠ R</code>、局部性；<code>Tm.kids</code> <code>Tm.den_local</code> 按它重述（先查 <code>∋</code> <code>est</code> <code>front</code> 已有的 lax natural 定理）",
+    "note": ""
+  },
+  {
+    "id": "FIXF-4",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-3"
+    ],
+    "content": "步 4：<code>hyloUP</code>、<code>hyloInd</code>（在 <code>Relator</code> 上）；<code>foldUP</code> <code>foldrUP</code> <code>forest_ind</code> 改为其特例，陈述不变",
+    "note": ""
+  },
+  {
+    "id": "FIXF-5",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-4"
+    ],
+    "content": "步 5：<code>⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])</code> 与 <code>ʳ</code> 的一条",
+    "note": ""
+  },
+  {
+    "id": "FIXF-6",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-1"
+    ],
+    "content": "步 6：<code>Obj.fix</code>（与 <code>PF</code> 互归纳）、<code>PF.Sh</code>、<code>El(fix F)</code> = 节点行加 <code>TreeOK</code>、<code>α</code> 及其 <code>den</code>、Lambek；<code>⦇h⦈</code> 在 <code>fix F</code> 上 elaborate 为 <code>hylo(α°, h)</code>",
+    "note": ""
+  },
+  {
+    "id": "FIXF-7",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-6"
+    ],
+    "content": "步 7：<code>fix F</code> 列 = <code>arr</code> 布局（<code>lo</code> <code>hi</code>，节点行 <code>d</code> 加 <code>F(1)</code> 列）；<code>α</code>、<code>α°</code>；<code>ValsB.cols</code> 的 <code>.fix</code> 一支；<code>Tab.treeCheck</code>；新 <code>Gen.*</code> 同步 <code>Expand.node</code>",
+    "note": ""
+  },
+  {
+    "id": "FIXF-8",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-6"
+    ],
+    "content": "步 8：对象参数、<code>fix( )</code>、<code>G(R)</code>、<code>φ : G₁ ⇝ G₂</code>；B&amp;dM §2.6 例子（<code>(+m)</code> <code>even</code> <code>≥</code>）作为程序；relator 与 lax 定律对 <code>G</code> 陈述",
+    "note": ""
+  },
+  {
+    "id": "FIXF-9",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-A",
+      "FIXF-B",
+      "FIXF-C"
+    ],
+    "content": "步 9：设计文档 §2「递归」行、§4.2 <code>hylo</code> 行、§7 归属表按结果改写",
+    "note": ""
+  },
+  {
+    "id": "FIXF-10",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-7"
+    ],
+    "content": "步 10：<code>Tab.cataRounds</code>：<code>⦇h⦈</code> 在 <code>fix F</code> 列上按层运行（函数快路与关系路）；<code>Tab.parents</code> 只给检查与显示",
+    "note": ""
+  },
+  {
+    "id": "FIXF-11",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-4",
+      "FIXF-10"
+    ],
+    "content": "步 11：定理 <code>cataRounds</code> 结果 <code>= ⟦hylo(α°, h)⟧</code>；<code>treeCheck ⟹ TreeOK</code>；<code>α</code> <code>α°</code> 保持 <code>TreeOK</code>",
+    "note": ""
+  },
+  {
+    "id": "FIXF-12",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-8",
+      "FIXF-10"
+    ],
+    "content": "步 12：<code>T(f)</code>：<code>f</code> 在 payload 上是函数时一遍列 map，定理 <code>= ⟦⦇F(f, 𝟙) α⦈⟧</code>；其余经步 10",
+    "note": ""
   }
 ]
