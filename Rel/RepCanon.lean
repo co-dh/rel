@@ -472,7 +472,18 @@ theorem ValsB.gather_row {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {
     obtain ⟨i1, e1, r1⟩ := ColB.gather_row lo h1 j
     obtain ⟨i2, e2, r2⟩ := ColB.gather_row hi h2 j
     obtain rfl : i1 = i2 := Fin.ext (e1.symm.trans e2)
-    exact ⟨i1, e1, by simp only [ValsB.row, r1, r2]⟩
+    exact ⟨i1, e1, by simp only [ValsB.row, sliceRows, r1, r2]⟩
+  | _, .fix _, _, ⟨c, lo, hi, d, f⟩, _, h, j => by
+    simp only [ValsB.gather, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i lo' h1
+    split at h; · cases h
+    rename_i hi' h2
+    cases h
+    obtain ⟨i1, e1, r1⟩ := ColB.gather_row lo h1 j
+    obtain ⟨i2, e2, r2⟩ := ColB.gather_row hi h2 j
+    obtain rfl : i1 = i2 := Fin.ext (e1.symm.trans e2)
+    exact ⟨i1, e1, by simp only [ValsB.row, sliceRows, r1, r2]⟩
   | _, .sum a b, _, s, _, h, j => by
     simp only [ValsB.gather] at h
     rcases hv : s.view with ⟨hb, x⟩ | ⟨hb, tag, x, y⟩ <;> rw [hv] at h <;>
@@ -481,7 +492,7 @@ theorem ValsB.gather_row {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {
       rename_i x' h1
       cases h
       obtain ⟨i, e, r⟩ := Opt.gather_row x h1 j
-      exact ⟨i, e, by simp only [ValsB.row, hv, ValsB.view_ofOpt, r]⟩
+      exact ⟨i, e, by simp only [ValsB.row, hv, ValsB.view_ofOpt, sumRowOf, r]⟩
     · split at h; · cases h
       rename_i tag' h1
       split at h; · cases h
@@ -494,7 +505,7 @@ theorem ValsB.gather_row {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {
       obtain ⟨i3, e3, r3⟩ := ValsB.gather_row y h3 j
       obtain rfl : i1 = i2 := Fin.ext (e1.symm.trans e2)
       obtain rfl : i1 = i3 := Fin.ext (e1.symm.trans e3)
-      exact ⟨i1, e1, by simp only [ValsB.row, hv, ValsB.view_ofGen, r1, r2, r3]⟩
+      exact ⟨i1, e1, by simp only [ValsB.row, hv, ValsB.view_ofGen, sumRowOf, r1, r2, r3]⟩
   | _, .one, n, _, _, h, j => by
     simp only [ValsB.gather, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -511,19 +522,39 @@ def ColB.OwnedOn : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t
   | false, _, _, _, _ => True
   | true, t, _, x, P => ∀ i, (P i → Opt.get x i ≠ none) ∧ (¬P i → Opt.get x i = Opt.filler t)
 
-/-- The rows `P` of `x` are the rows `ValsB.WFOn` says it owns. -/
+/-- A sum side's clause over the rows `P`, from the view of its columns (`wx`, `wy` the summands'): the band null off
+`P`, or the tag `false` off `P` and each summand owning the rows of `P` its tag names. -/
+def sumWFOf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType} (wx : va n → (Fin n.toNat → Prop) → Prop)
+    (wy : vb n → (Fin n.toNat → Prop) → Prop) (P : Fin n.toNat → Prop) : SV va vb n bd → Prop
+  | .opt _ x => ∀ i, ¬P i → x.get i = none
+  | .gen _ tag x y => (∀ i, ¬P i → tag.get i = false) ∧ wx x (fun i => P i ∧ tag.get i = false) ∧
+      wy y (fun i => P i ∧ tag.get i = true)
+
+mutual
+/-- The rows `P` of `x` are the rows `ValsB.WFOn` says it owns. A `fix F` side is an `arr` side whose owned cells are
+each one tree (`TreeOK`): `Obj.treeOf` reads every other slice as `Obj.dflt`, so equal rows are equal cells only there. -/
 def ValsB.WFOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Prop) → Prop
   | _, .atom _, _, x, P => ColB.OwnedOn x P
   | _, .one, _, _, _ => True
-  | _, .fix _, _, _, _ => True
+  | _, .fix F, _, ⟨m, lo, hi, _, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+      (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+        (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ Lang.PF.WFOn f (fun _ => True) ∧
+      ∀ i, P i → TreeOK F.Sh.2 (sliceRows lo hi i (Lang.PF.row f))
   | _, .prod _ _, _, x, P => ValsB.WFOn x.1 P ∧ ValsB.WFOn x.2 P
   | _, .arr _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f fun _ => True
-  | _, .sum _ _, _, s, P => match s.view with
-    | .opt _ x => ∀ i, ¬P i → x.get i = none
-    | .gen _ tag x y => (∀ i, ¬P i → tag.get i = false) ∧ ValsB.WFOn x (fun i => P i ∧ tag.get i = false) ∧
-      ValsB.WFOn y (fun i => P i ∧ tag.get i = true)
+  | _, .sum a b, _, s, P => sumWFOf (fun x P => ValsB.WFOn (o := true) (A := a) x P)
+      (fun y P => ValsB.WFOn (o := true) (A := b) y P) P (ValsB.view s)
+/-- `ValsB.WFOn` of the columns of `F`'s shape rows. -/
+def Lang.PF.WFOn : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → (Fin n.toNat → Prop) → Prop
+  | _, _, .one, _, _, _ => True
+  | _, _, .const _, _, x, P => ValsB.WFOn x P
+  | _, _, .X, _, _, _ => True
+  | _, _, .sum f g _, _, s, P => sumWFOf (fun x P => Lang.PF.WFOn (o := true) (F := f) x P)
+      (fun y P => Lang.PF.WFOn (o := true) (F := g) y P) P (scView _ s)
+  | _, _, .prod _ _ _, _, x, P => Lang.PF.WFOn x.1 P ∧ Lang.PF.WFOn x.2 P
+end
 
 /-- Every row owned. -/
 def Vals.WF {A : Obj} {n : USize} (x : Vals A n) : Prop := ValsB.WFOn x fun _ => True
@@ -538,12 +569,28 @@ theorem ColB.OwnedOn_congr {o : Bool} {t : QAtomicType} {n : USize} (x : ColB o 
   · exact Iff.rfl
   · exact forall_congr' fun i => by rw [h i]
 
+/-- `sumWFOf` depends on `P` only through its values, where each summand's clause does. -/
+theorem sumWFOf_congr {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
+    {wx : va n → (Fin n.toNat → Prop) → Prop} {wy : vb n → (Fin n.toNat → Prop) → Prop}
+    (hx : ∀ x {P Q : Fin n.toNat → Prop}, (∀ i, P i ↔ Q i) → (wx x P ↔ wx x Q))
+    (hy : ∀ y {P Q : Fin n.toNat → Prop}, (∀ i, P i ↔ Q i) → (wy y P ↔ wy y Q)) {P Q : Fin n.toNat → Prop}
+    (h : ∀ i, P i ↔ Q i) (v : SV va vb n bd) : sumWFOf wx wy P v ↔ sumWFOf wx wy Q v := by
+  cases v with
+  | opt hb x => exact forall_congr' fun i => by rw [h i]
+  | gen hb tag x y =>
+    exact and_congr (forall_congr' fun i => by rw [h i])
+      (and_congr (hx x fun i => by rw [h i]) (hy y fun i => by rw [h i]))
+
+mutual
 /-- `ValsB.WFOn` depends on `P` only through its values. -/
 theorem ValsB.WFOn_congr : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB o A n) → {P Q : Fin n.toNat → Prop} →
     (∀ i, P i ↔ Q i) → (ValsB.WFOn x P ↔ ValsB.WFOn x Q)
   | _, .atom _, _, x, _, _, h => ColB.OwnedOn_congr x h
   | _, .one, _, _, _, _, _ => Iff.rfl
-  | _, .fix _, _, _, _, _, _ => Iff.rfl
+  | _, .fix _, _, ⟨m, lo, hi, d, f⟩, _, _, h => by
+    simp only [ValsB.WFOn]
+    exact and_congr (ColB.OwnedOn_congr lo h) (and_congr (ColB.OwnedOn_congr hi h)
+      (and_congr (forall_congr' fun i => by rw [h i]) (and_congr Iff.rfl (forall_congr' fun i => by rw [h i]))))
   | _, .prod _ _, _, x, _, _, h => and_congr (ValsB.WFOn_congr x.1 h) (ValsB.WFOn_congr x.2 h)
   | _, .arr _, _, ⟨m, lo, hi, f⟩, _, _, h => by
     simp only [ValsB.WFOn]
@@ -551,11 +598,18 @@ theorem ValsB.WFOn_congr : {o : Bool} → {A : Obj} → {n : USize} → (x : Val
       (and_congr (forall_congr' fun i => by rw [h i]) Iff.rfl))
   | _, .sum a b, _, s, _, _, h => by
     simp only [ValsB.WFOn]
-    cases hv : s.view with
-    | opt hb x => exact forall_congr' fun i => by rw [h i]
-    | gen hb tag x y =>
-      exact and_congr (forall_congr' fun i => by rw [h i])
-        (and_congr (ValsB.WFOn_congr x fun i => by rw [h i]) (ValsB.WFOn_congr y fun i => by rw [h i]))
+    exact sumWFOf_congr (fun x _ _ h => ValsB.WFOn_congr x h) (fun y _ _ h => ValsB.WFOn_congr y h) h _
+/-- `Lang.PF.WFOn` depends on `P` only through its values. -/
+theorem Lang.PF.WFOn_congr : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (x : Lang.PF.Cols o F n) →
+    {P Q : Fin n.toNat → Prop} → (∀ i, P i ↔ Q i) → (Lang.PF.WFOn x P ↔ Lang.PF.WFOn x Q)
+  | _, _, .one, _, _, _, _, _ => Iff.rfl
+  | _, _, .const _, _, x, _, _, h => ValsB.WFOn_congr x h
+  | _, _, .X, _, _, _, _, _ => Iff.rfl
+  | _, _, .sum f g _, _, s, _, _, h => by
+    simp only [Lang.PF.WFOn]
+    exact sumWFOf_congr (fun x _ _ h => Lang.PF.WFOn_congr x h) (fun y _ _ h => Lang.PF.WFOn_congr y h) h _
+  | _, _, .prod _ _ _, _, x, _, _, h => and_congr (Lang.PF.WFOn_congr x.1 h) (Lang.PF.WFOn_congr x.2 h)
+end
 
 /-- **`ColB.gather` keeps `WFOn` at an atom column**, over the rows whose index lands in `P`. -/
 theorem ColB.gather_wf {o : Bool} {t : QAtomicType} {m n : USize} {ix : Enc} {x : ColB o t n} {y : ColB o t m}
@@ -595,14 +649,33 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
     obtain rfl : i1 = i := Fin.ext (e1.symm.trans e)
     obtain rfl : i2 = i1 := Fin.ext (e2.symm.trans e1)
     rw [r1, r2]; exact hb _ hp
+  | _, .fix _, _, ⟨c, lo, hi, d, f⟩, y, h, P, hx => by
+    simp only [ValsB.gather, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i L hL; split at h; · cases h
+    rename_i H hH; cases h
+    obtain ⟨hl, hh, hb, hf, ht⟩ := hx
+    -- a gathered cell is its source row's cell, so its bounds and its tree are that row's
+    have hc : ∀ j : Fin m.toNat, ∀ i : Fin _, ((Enc.raw .i64 m ix)[j.1]?.getD 0).toNat = i.1 →
+        ColB.get L j = ColB.get lo i ∧ ColB.get H j = ColB.get hi i := fun j i e => by
+      obtain ⟨i1, e1, r1⟩ := ColB.gather_row lo hL j
+      obtain ⟨i2, e2, r2⟩ := ColB.gather_row hi hH j
+      obtain rfl : i1 = i := Fin.ext (e1.symm.trans e)
+      obtain rfl : i2 = i1 := Fin.ext (e2.symm.trans e1)
+      exact ⟨r1, r2⟩
+    refine ⟨ColB.gather_wf hL P hl, ColB.gather_wf hH P hh, fun j ⟨i, e, hp⟩ => ?_, hf, fun j ⟨i, e, hp⟩ => ?_⟩
+    · rw [(hc j i e).1, (hc j i e).2]; exact hb _ hp
+    · have hs : sliceRows L H j (Lang.PF.row f) = sliceRows lo hi i (Lang.PF.row f) := by
+        simp only [sliceRows, (hc j i e).1, (hc j i e).2]
+      rw [hs]; exact ht _ hp
   | _, .sum _ _, _, s, y, h, P, hx => by
     simp only [ValsB.gather] at h
     simp only [ValsB.WFOn] at hx
-    rcases hv : s.view with ⟨hb, x⟩ | ⟨hb, tag, x, y⟩ <;> rw [hv] at h hx <;>
+    rcases hv : s.view with ⟨hb, x⟩ | ⟨hb, tag, x, y⟩ <;> rw [hv] at h hx <;> simp only [sumWFOf] at hx <;>
       simp only [bind, Except.bind, pure, Except.pure] at h
     · split at h; · cases h
       rename_i x' h1
-      cases h; simp only [ValsB.WFOn, ValsB.view_ofOpt]
+      cases h; simp only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf]
       intro j hj
       obtain ⟨i, e, r⟩ := Opt.gather_row x h1 j
       rw [r]; exact hx i fun hp => hj ⟨i, e, hp⟩
@@ -613,7 +686,7 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
       split at h; · cases h
       rename_i y' h3
       cases h
-      simp only [ValsB.WFOn, ValsB.view_ofGen]
+      simp only [ValsB.WFOn, ValsB.view_ofGen, sumWFOf]
       obtain ⟨ht, hx1, hy1⟩ := hx
       have key : ∀ (k : Bool) (j : Fin m.toNat), (∃ i : Fin _, ((Enc.raw .i64 m ix)[j.1]?.getD 0).toNat = i.1 ∧
           P i ∧ tag.get i = k) ↔ ((∃ i : Fin _, ((Enc.raw .i64 m ix)[j.1]?.getD 0).toNat = i.1 ∧ P i) ∧
@@ -637,18 +710,26 @@ theorem Vals.gather_wf {m : USize} {ix : Enc} {o : Bool} {A : Obj} {n : USize} {
   (ValsB.WFOn_congr _ fun j => ⟨fun _ => trivial,
     fun _ => (ValsB.gather_row _ h j).imp fun _ e => ⟨e.1, trivial⟩⟩).1 (ValsB.gather_wf h _ hx)
 
-/-- What `ValsB.cols` answers at a `sum` side, unfolded: the tag's column, then each summand's columns. -/
-theorem ValsB.cols_sum {o : Bool} {a b : Obj} {n : USize} {s : ValsB o (.sum a b) n} {hb : Obj.band a b = none}
-    {tag : Arr .u1 n} {x : ValsB true a n} {y : ValsB true b n} (hv : s.view = .gen hb tag x y)
-    {es : List (AscKey × Enc)} (hes : ValsB.cols s = .ok es) :
-    ∃ xs ys, es = (.atom .u1, tag.enc) :: (xs ++ ys) ∧ ValsB.cols x = .ok xs ∧ ValsB.cols y = .ok ys := by
-  simp only [ValsB.cols, hv, bind, Except.bind, pure, Except.pure] at hes
+/-- What `sumColsOf` answers at a tag and two summands, unfolded: the tag's column, then each summand's columns. -/
+theorem sumColsOf_gen {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
+    {cx : va n → Except String (List (AscKey × Enc))} {cy : vb n → Except String (List (AscKey × Enc))}
+    {hb : bd = none} {tag : Arr .u1 n} {x : va n} {y : vb n} {es : List (AscKey × Enc)}
+    (hes : sumColsOf cx cy (SV.gen hb tag x y) = .ok es) :
+    ∃ xs ys, es = (.atom .u1, tag.enc) :: (xs ++ ys) ∧ cx x = .ok xs ∧ cy y = .ok ys := by
+  simp only [sumColsOf, bind, Except.bind, pure, Except.pure] at hes
   split at hes; · cases hes
   rename_i xs hxs
   split at hes; · cases hes
   rename_i ys hys
   cases hes
   exact ⟨xs, ys, rfl, hxs, hys⟩
+
+/-- What `ValsB.cols` answers at a `sum` side, unfolded: `sumColsOf_gen` at its view. -/
+theorem ValsB.cols_sum {o : Bool} {a b : Obj} {n : USize} {s : ValsB o (.sum a b) n} {hb : Obj.band a b = none}
+    {tag : Arr .u1 n} {x : ValsB true a n} {y : ValsB true b n} (hv : s.view = .gen hb tag x y)
+    {es : List (AscKey × Enc)} (hes : ValsB.cols s = .ok es) :
+    ∃ xs ys, es = (.atom .u1, tag.enc) :: (xs ++ ys) ∧ ValsB.cols x = .ok xs ∧ ValsB.cols y = .ok ys := by
+  simp only [ValsB.cols, hv] at hes; exact sumColsOf_gen hes
 
 /-- What `Vals.nub` answers, unfolded: each kernel's answer named, in the order of the composition. -/
 theorem Vals.nub_ok {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r) :
@@ -846,9 +927,13 @@ theorem ValsB.cols_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB 
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     cases h; rw [List.mem_singleton.1 hc]; exact ⟨.i64, trivial⟩
+  | _, .fix _, _, ⟨_, _, _, _, _⟩, _, h, c, hc => by
+    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    cases h; rw [List.mem_singleton.1 hc]; exact ⟨.i64, trivial⟩
   | _, .sum _ _, _, s, _, h, c, hc => by
     rcases hv : s.view with ⟨hb, x⟩ | ⟨hb, tag, x, y⟩
-    · simp only [ValsB.cols, hv, Except.ok.injEq] at h; subst h
+    · simp only [ValsB.cols, hv, sumColsOf, Except.ok.injEq] at h; subst h
       rw [List.mem_singleton.1 hc]; exact ⟨_, x.wf⟩
     obtain ⟨xs, ys, rfl, hxs, hys⟩ := ValsB.cols_sum hv h
     rcases List.mem_cons.1 hc with rfl | hc
@@ -1218,28 +1303,37 @@ theorem Opt.get_eq_of_getD {t : QAtomicType} {n : USize} (x : Opt t n) (i i' : F
     | none => exact absurd h2 hi'
     | some b => rw [h1, h2] at h; exact congrArg some h
 
-/-- **A cell of a `WF` side lies in its payload**: `cellStart` and `cellLen` read `0 ≤ lo ≤ hi ≤ c` as they are. -/
-theorem ValsB.cell_le {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c} {P : Fin n.toNat → Prop}
-    {i : Fin n.toNat} (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
-    (hw : ValsB.WFOn (o := o) (A := .arr B) ⟨c, lo, hi, f⟩ P) (hp : P i) :
+/-- **An owned cell lies in its payload**: `cellStart` and `cellLen` read `0 ≤ lo ≤ hi ≤ c` as they are. -/
+theorem cell_le_of {o : Bool} {n c : USize} {lo hi : ColB o .i64 n} {i : Fin n.toNat}
+    (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
+    (hc : 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (c.toNat : Int)) :
     cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64 +
       cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64 ≤ c.toNat := by
   have hu : (i.1.toUInt64).toNat = i.1 := by
     have := i.2; have := n.toNat_lt_size; have := USize.size_le; simp; omega
-  obtain ⟨h1, h2, h3⟩ := hw.2.2.1 i hp
+  obtain ⟨h1, h2, h3⟩ := hc
   simp only [cellLen, cellStart, hu, ← ColB.get_i64 lo hlo, ← ColB.get_i64 hi hhi]; omega
 
-/-- **An `arr` side's row is its cell**: the payload rows from `cellStart` for `cellLen` rows (`cellFns`' reading of
-`lo` and `hi` at the row's own word), read through `f`; `ValsB.row`'s clamp to `[0, c)` is the identity on a `WF`
-cell. -/
-theorem ValsB.row_arr {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c} (i : Fin n.toNat)
-    (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
+/-- **A cell of a `WF` side lies in its payload**: `cell_le_of` at an `arr` side. -/
+theorem ValsB.cell_le {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c} {P : Fin n.toNat → Prop}
+    {i : Fin n.toNat} (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
+    (hw : ValsB.WFOn (o := o) (A := .arr B) ⟨c, lo, hi, f⟩ P) (hp : P i) :
+    cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64 +
+      cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64 ≤ c.toNat :=
+  cell_le_of hlo hhi (hw.2.2.1 i hp)
+
+/-- **A cell is its payload rows**: the rows `r` from `cellStart` for `cellLen` rows (`cellFns`' reading of `lo` and
+`hi` at the row's own word); `sliceRows`' clamp to `[0, c)` is the identity on a cell inside its payload, so `d` is
+never read. -/
+theorem sliceRows_cell {α : Type} {o : Bool} {n c : USize} {lo hi : ColB o .i64 n} (r : Fin c.toNat → α) (d : α)
+    (i : Fin n.toNat) (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
     (hc : 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
       (ColB.get hi i).toInt ≤ (c.toNat : Int)) :
-    ValsB.row (o := o) (A := .arr B) ⟨c, lo, hi, f⟩ i =
+    sliceRows lo hi i r =
       (List.range' (cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64)
         (cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64)).map
-        fun k => if h : k < c.toNat then ValsB.row f ⟨k, h⟩ else B.dflt := by
+        fun k => if h : k < c.toNat then r ⟨k, h⟩ else d := by
   have hu : (i.1.toUInt64).toNat = i.1 := by
     have := i.2; have := n.toNat_lt_size; have := USize.size_le; simp; omega
   have hfr : (List.finRange c.toNat).map Fin.val = List.range c.toNat := List.ext_getElem (by simp) (by simp)
@@ -1250,14 +1344,25 @@ theorem ValsB.row_arr {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n}
       (min (ColB.get hi i).toInt (c.toNat : Int)).toNat - min (max (ColB.get lo i).toInt 0).toNat c.toNat := by
     simp only [cellLen, cellStart, hu, ← ColB.get_i64 lo hlo, ← ColB.get_i64 hi hhi]; omega
   rw [hs, hl]
-  simp only [ValsB.row]
+  simp only [sliceRows]
   rw [← filter_range_window, ← filterMap_ite, ← hfr, List.filterMap_map]
   exact congrArg (fun F => List.filterMap F _) (funext fun j => by simp [j.2])
+
+/-- **An `arr` side's row is its cell**: `sliceRows_cell` at the payload's rows. -/
+theorem ValsB.row_arr {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c} (i : Fin n.toNat)
+    (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
+    (hc : 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (c.toNat : Int)) :
+    ValsB.row (o := o) (A := .arr B) ⟨c, lo, hi, f⟩ i =
+      (List.range' (cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64)
+        (cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64)).map
+        fun k => if h : k < c.toNat then ValsB.row f ⟨k, h⟩ else B.dflt :=
+  sliceRows_cell (ValsB.row f) B.dflt i hlo hhi hc
 
 /-- **A cell whose `lo` is its `hi` reads empty**, wherever it lies: no payload row is in `[lo, lo)`. -/
 theorem Vals.row_empty {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c} (i : Fin n.toNat)
     (h : ColB.get lo i = ColB.get hi i) : ValsB.row (o := o) (A := .arr B) ⟨c, lo, hi, f⟩ i = [] := by
-  simp only [ValsB.row, h]
+  simp only [ValsB.row, sliceRows, h]
   exact List.filterMap_eq_nil_iff.2 fun j _ => if_neg fun ⟨h1, h2⟩ => by omega
 
 theorem Verify.ascCodes_mapM : ∀ {m : USize} {es : List (AscKey × Enc)} {ks},
@@ -1283,6 +1388,35 @@ theorem Verify.ascCodes_of_cells {m n c : USize} {lo hi e : Enc} {els : List (As
     exfalso; revert h; simp only [bind, Except.bind]
     repeat' (split <;> try simp_all)
 
+/-- **A `cells` key over owned cells inside their payload**: `kasc` reads the payload's columns `fs`, and two owned rows
+have equal codes exactly where their cells have one length and equal payload codes element by element
+(`cellFns_eq_iff`); the key of an `arr` side and of a `fix F` side. -/
+theorem cells_codes {o : Bool} {n c : USize} {lo hi : ColB o .i64 n} {fs : List (AscKey × Enc)}
+    {P : Fin n.toNat → Prop} {cs} (hl : ColB.OwnedOn lo P) (hh : ColB.OwnedOn hi P)
+    (hb : ∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (c.toNat : Int))
+    (hc : [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)].mapM (ascCol n) = .ok cs) :
+    (∀ i, P i → (foRNuls n (ColB.enc lo))[i.1]? = some 0 ∧ (foRNuls n (ColB.enc hi))[i.1]? = some 0) ∧
+      (∃ cs', fs.mapM (ascCol c) = .ok cs') ∧
+      ∀ i i' : Fin n.toNat, P i → P i' →
+      (seenKey n [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)] i =
+          seenKey n [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)] i' ↔
+        cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64 =
+          cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i'.1.toUInt64 ∧
+        ∀ k < cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64,
+          seenKey c fs (cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64 + k) =
+            seenKey c fs (cellStart (Enc.raw .i64 n (ColB.enc lo)) i'.1.toUInt64 + k)) := by
+  obtain ⟨hlen, hf⟩ := mapM_ok hc
+  have hac := hf 0 _ (cs[0]'(by simp at hlen; omega)) rfl (List.getElem?_eq_getElem _)
+  obtain ⟨ks, hks⟩ := ascCodes_of_cells hac
+  have hfl := fun i hp => And.intro (ColB.flag_of_owned lo hl i hp) (ColB.flag_of_owned hi hh i hp)
+  refine ⟨hfl, ascCodes_mapM hks, fun i i' hp hp' => ?_⟩
+  have h1 := cell_le_of (hfl i hp).1 (hfl i hp).2 (hb i hp)
+  have h2 := cell_le_of (hfl i' hp').1 (hfl i' hp').2 (hb i' hp')
+  rw [seenKey_cells_raw i (hfl i hp).1 (hfl i hp).2, seenKey_cells_raw i' (hfl i' hp').1 (hfl i' hp').2,
+    cellFns_eq_iff _ _ _ _ _ _ (by omega) (by omega)]
+  rfl
+
 /-- What `ValsB.cols` answers at an `arr` side, unfolded: one `cells` key over the payload's columns `fs`, which `kasc`
 reads; two rows have equal codes exactly where their cells have one length and equal payload codes element by
 element (`cellFns_eq_iff`). -/
@@ -1303,17 +1437,48 @@ theorem ValsB.cols_arr {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n
   split at hes; · cases hes
   rename_i fs hfs
   cases hes
-  obtain ⟨hlen, hf⟩ := mapM_ok hc
-  have hac := hf 0 _ (cs[0]'(by simp at hlen; omega)) rfl (List.getElem?_eq_getElem _)
-  obtain ⟨ks, hks⟩ := ascCodes_of_cells hac
-  have hfl := fun i hp => And.intro (ColB.flag_of_owned lo hw.1 i hp) (ColB.flag_of_owned hi hw.2.1 i hp)
-  refine ⟨hfl, fs, hfs, ascCodes_mapM hks, fun i i' hp hp' => ?_⟩
-  have h1 := ValsB.cell_le (hfl i hp).1 (hfl i hp).2 hw hp
-  have h2 := ValsB.cell_le (hfl i' hp').1 (hfl i' hp').2 hw hp'
-  rw [seenKey_cells_raw i (hfl i hp).1 (hfl i hp).2, seenKey_cells_raw i' (hfl i' hp').1 (hfl i' hp').2,
-    cellFns_eq_iff _ _ _ _ _ _ (by omega) (by omega)]
-  rfl
+  obtain ⟨hfl, hfs', hk⟩ := cells_codes hw.1 hw.2.1 hw.2.2.1 hc
+  exact ⟨hfl, fs, hfs, hfs', hk⟩
 
+/-- **Equal codes, equal sum rows**, from the view of a sum side's columns: the band's `Opt` (`Opt.eq_of_codes`), or the
+tag (`Arr.eq_of_codes`) and the summand it names (`hx`, `hy`), which owns both rows. -/
+theorem sumRow_of_codes {va vb : USize → Type} {α β : Type} {n : USize} {bd : Option QAtomicType}
+    (optEl : {t : QAtomicType} → bd = some t → Option (El t) → Sum α β)
+    {ra : va n → Fin n.toNat → α} {rb : vb n → Fin n.toNat → β}
+    {cx : va n → Except String (List (AscKey × Enc))} {cy : vb n → Except String (List (AscKey × Enc))}
+    {wx : va n → (Fin n.toNat → Prop) → Prop} {wy : vb n → (Fin n.toNat → Prop) → Prop}
+    (hx : ∀ x P, wx x P → ∀ {es}, cx x = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, P i → P i' → seenKey n es i = seenKey n es i' → ra x i = ra x i')
+    (hy : ∀ y P, wy y P → ∀ {es}, cy y = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, P i → P i' → seenKey n es i = seenKey n es i' → rb y i = rb y i')
+    (v : SV va vb n bd) (P : Fin n.toNat → Prop) (hw : sumWFOf wx wy P v) {es : List (AscKey × Enc)}
+    (hes : sumColsOf cx cy v = .ok es) {cs} (hc : es.mapM (ascCol n) = .ok cs) (i i' : Fin n.toNat) (hp : P i)
+    (hp' : P i') (hk : seenKey n es i = seenKey n es i') : sumRowOf optEl ra rb i v = sumRowOf optEl ra rb i' v := by
+  cases v with
+  | opt hb x =>
+    simp only [sumColsOf, Except.ok.injEq] at hes; subst hes
+    simp only [sumRowOf, (Opt.eq_of_codes x hc).2 i i' hk]
+  | gen hb tag x y =>
+    simp only [sumWFOf] at hw
+    obtain ⟨xs, ys, rfl, hxs, hys⟩ := sumColsOf_gen hes
+    obtain ⟨c0, c12, hc0, hc12, -⟩ := mapM_append_ok (l1 := [(.atom .u1, tag.enc)]) (l2 := xs ++ ys) hc
+    obtain ⟨c1, c2, hc1, hc2, -⟩ := mapM_append_ok hc12
+    obtain ⟨hvt, heq⟩ := Arr.eq_of_codes tag hc0
+    have hs : ∀ (e1 e2 : List (AscKey × Enc)) q, seenKey n (e1 ++ e2) q = seenKey n e1 q ++ seenKey n e2 q :=
+      fun _ _ q => by simp [seenKey, ascKeys_append]
+    rw [show (AscKey.atom .u1, tag.enc) :: (xs ++ ys) = [(AscKey.atom .u1, tag.enc)] ++ (xs ++ ys) from rfl,
+      hs, hs, hs, hs] at hk
+    obtain ⟨k0, k12⟩ := List.append_inj hk (by simp [seenKey, ascKeys])
+    obtain ⟨k1, k2⟩ := List.append_inj k12 (by simp [seenKey])
+    have ht := heq i i' k0
+    simp only [sumRowOf, ht]
+    cases htt : tag.get i'
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      rw [hx x _ hw.2.1 hxs hc1 i i' ⟨hp, ht.trans htt⟩ ⟨hp', htt⟩ k1]
+    · simp only [↓reduceIte]
+      rw [hy y _ hw.2.2 hys hc2 i i' ⟨hp, ht.trans htt⟩ ⟨hp', htt⟩ k2]
+
+mutual
 /-- **Equal order codes, equal rows**, over any side whose columns `kasc` reads (`ascCol` answers on each): the codes
 of row `i` and row `i'` agree in every column (`seenKey`), so their atoms do (`ascOrd_atom`), so their elements do
 (`Arr.get_eq_of_raw`). -/
@@ -1352,28 +1517,56 @@ theorem ValsB.row_of_codes : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     rw [dif_pos (by omega), dif_pos (by omega)]
     exact ValsB.row_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' _ _ trivial trivial (hk k hkl)
   | _, .sum _ _, n, s, P, hw, es, hes, cs, hc, i, i', hp, hp', hk => by
-    rcases hv : s.view with ⟨hb, x⟩ | ⟨hb, tag, x, y⟩
-    · simp only [ValsB.cols, hv, Except.ok.injEq] at hes; subst hes
-      simp only [ValsB.row, hv, (Opt.eq_of_codes x hc).2 i i' hk]
-    simp only [ValsB.WFOn, hv] at hw
-    obtain ⟨xs, ys, rfl, hxs, hys⟩ := ValsB.cols_sum hv hes
-    obtain ⟨c0, c12, hc0, hc12, -⟩ := mapM_append_ok (l1 := [(.atom .u1, tag.enc)]) (l2 := xs ++ ys) hc
-    obtain ⟨c1, c2, hc1, hc2, -⟩ := mapM_append_ok hc12
-    obtain ⟨hvt, heq⟩ := Arr.eq_of_codes tag hc0
-    have hs : ∀ (e1 e2 : List (AscKey × Enc)) q, seenKey n (e1 ++ e2) q = seenKey n e1 q ++ seenKey n e2 q :=
-      fun _ _ q => by simp [seenKey, ascKeys_append]
-    rw [show (AscKey.atom .u1, tag.enc) :: (xs ++ ys) = [(AscKey.atom .u1, tag.enc)] ++ (xs ++ ys) from rfl,
-      hs, hs, hs, hs] at hk
-    obtain ⟨k0, k12⟩ := List.append_inj hk (by simp [seenKey, ascKeys])
-    obtain ⟨k1, k2⟩ := List.append_inj k12 (by simp [seenKey])
-    have ht := heq i i' k0
-    simp only [ValsB.row, hv, ht]
-    cases htt : tag.get i'
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      rw [ValsB.row_of_codes x _ hw.2.1 hxs hc1 i i' ⟨hp, ht.trans htt⟩ ⟨hp', htt⟩ k1]
-    · simp only [↓reduceIte]
-      rw [ValsB.row_of_codes y _ hw.2.2 hys hc2 i i' ⟨hp, ht.trans htt⟩ ⟨hp', htt⟩ k2]
+    simp only [ValsB.row]; simp only [ValsB.WFOn] at hw; simp only [ValsB.cols] at hes
+    exact sumRow_of_codes Obj.optEl (fun x P hw _ hes _ hc i i' hp hp' hk => ValsB.row_of_codes x P hw hes hc i i' hp hp' hk)
+      (fun y P hw _ hes _ hc i i' hp hp' hk => ValsB.row_of_codes y P hw hes hc i i' hp hp' hk) _ P hw hes hc i i' hp hp' hk
   | _, .one, _, _, _, _, _, _, _, _, _, _, _, _, _ => rfl
+  | _, .fix F, n, ⟨c, lo, hi, d, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk => by
+    obtain ⟨hl, hh, b, hwf, -⟩ := hw
+    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    rename_i fs hfs
+    cases hes
+    obtain ⟨hfl, ⟨cs', hcs'⟩, hkey⟩ := cells_codes hl hh b hc
+    obtain ⟨hlen, hk⟩ := (hkey i i' hp hp').1 hk
+    show Obj.treeOf F (sliceRows lo hi i (Lang.PF.row f)) = Obj.treeOf F (sliceRows lo hi i' (Lang.PF.row f))
+    refine congrArg (Obj.treeOf F) ?_
+    rw [sliceRows_cell (Lang.PF.row f) F.shDflt i (hfl i hp).1 (hfl i hp).2 (b i hp),
+      sliceRows_cell (Lang.PF.row f) F.shDflt i' (hfl i' hp').1 (hfl i' hp').2 (b i' hp'), map_range'_eq_iff]
+    refine ⟨hlen, fun k hkl => ?_⟩
+    have b1 := hkl; have b2 := hlen ▸ hkl
+    have c1 := cell_le_of (hfl i hp).1 (hfl i hp).2 (b i hp)
+    have c2 := cell_le_of (hfl i' hp').1 (hfl i' hp').2 (b i' hp')
+    rw [dif_pos (by omega), dif_pos (by omega)]
+    exact Lang.PF.row_of_codes f (fun _ => True) hwf hfs hcs' _ _ trivial trivial (hk k hkl)
+/-- **Equal order codes, equal shape rows**: `ValsB.row_of_codes` over the columns of `F`'s shape rows. -/
+theorem Lang.PF.row_of_codes : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (x : Lang.PF.Cols o F n) →
+    (P : Fin n.toNat → Prop) → Lang.PF.WFOn x P → {es : List (AscKey × Enc)} → Lang.PF.cols x = .ok es →
+    ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+    ∀ i i' : Fin n.toNat, P i → P i' → seenKey n es i = seenKey n es i' → Lang.PF.row x i = Lang.PF.row x i'
+  | _, _, .one, _, _, _, _, _, _, _, _, _, _, _, _, _ => rfl
+  | _, _, .X, _, _, _, _, _, _, _, _, _, _, _, _, _ => rfl
+  | _, _, .const _, _, x, P, hw, _, hes, _, hc, i, i', hp, hp', hk => ValsB.row_of_codes x P hw hes hc i i' hp hp' hk
+  | _, _, .prod _ _ _, n, x, P, hw, es, hes, cs, hc, i, i', hp, hp', hk => by
+    simp only [Lang.PF.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    rename_i es1 h1
+    split at hes; · cases hes
+    rename_i es2 h2
+    cases hes
+    obtain ⟨cs1, cs2, hc1, hc2, -⟩ := mapM_append_ok hc
+    have hs : ∀ q, seenKey n (es1 ++ es2) q = seenKey n es1 q ++ seenKey n es2 q := fun q => by
+      simp [seenKey, ascKeys_append]
+    rw [hs, hs] at hk
+    obtain ⟨k1, k2⟩ := List.append_inj hk (by simp [seenKey])
+    show (Lang.PF.row x.1 i, Lang.PF.row x.2 i) = (Lang.PF.row x.1 i', Lang.PF.row x.2 i')
+    rw [Lang.PF.row_of_codes x.1 P hw.1 h1 hc1 i i' hp hp' k1, Lang.PF.row_of_codes x.2 P hw.2 h2 hc2 i i' hp hp' k2]
+  | _, _, .sum f g _, n, s, P, hw, es, hes, cs, hc, i, i', hp, hp', hk => by
+    simp only [Lang.PF.row]; simp only [Lang.PF.WFOn] at hw; simp only [Lang.PF.cols] at hes
+    exact sumRow_of_codes (Lang.PF.optEl f g)
+      (fun x P hw _ hes _ hc i i' hp hp' hk => Lang.PF.row_of_codes x P hw hes hc i i' hp hp' hk)
+      (fun y P hw _ hes _ hc i i' hp hp' hk => Lang.PF.row_of_codes y P hw hes hc i i' hp hp' hk) _ P hw hes hc i i' hp hp' hk
+end
 
 /-- **`Arr.get_eq_of_raw`'s converse**: where two `Arr`s of one type in a column every kernel reads hold one element
 at `i` and `j`, their raw words `a`, `b` there read as one atom; and a `u1` word is below `2`, the bound every `Arr`
@@ -1458,8 +1651,55 @@ theorem Opt.codes_of_eq {t : QAtomicType} {n : USize} (x : Opt t n) {cs}
     simp only [Array.getElem?_map, hw, hw', Option.map_some,
       key.2 (foRNuls_plain x.wf (Bool.eq_false_iff.2 hN) i.2)]
 
+/-- **A `cells` key reads two unowned rows alike**: at an unowned row `lo` is null, so `nulWords` zeroes its end, the
+empty cell. -/
+theorem cells_codes_unowned {n c : USize} {lo hi : ColB true .i64 n} {fs : List (AscKey × Enc)}
+    {P : Fin n.toNat → Prop} (hl : ColB.OwnedOn lo P) (i i' : Fin n.toNat) (hp : ¬P i) (hp' : ¬P i') :
+    seenKey n [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)] i =
+      seenKey n [(AscKey.cells n c (ColB.enc lo) (ColB.enc hi) fs, Enc.pos)] i' := by
+  have z : ∀ q : Fin n.toNat, ¬P q → cellLen (nulWords n (ColB.enc lo) (Enc.raw .i64 n (ColB.enc lo)))
+      (nulWords n (ColB.enc lo) (nulWords n (ColB.enc hi) (Enc.raw .i64 n (ColB.enc hi)))) q.1.toUInt64 = 0 :=
+    fun q hq => by
+      have hu : (q.1.toUInt64).toNat = q.1 := by
+        have := q.2; have := n.toNat_lt_size; have := USize.size_le; simp; omega
+      simp [cellLen, hu, nulWords_nul (ColB.enc_wf lo) _ q.2 (ColB.flag_of_unowned lo hl q hq)]
+  rw [seenKey_cells, seenKey_cells, cellFns_eq_iff _ _ _ _ _ _ (by rw [z i hp]; omega) (by rw [z i' hp']; omega),
+    z i hp, z i' hp']
+  exact ⟨rfl, fun k hk => absurd hk (Nat.not_lt_zero k)⟩
+
+/-- **Two rows a sum summand does not own have equal codes**, from the view of its columns: the band's in-band null, or
+the tag `false` and each summand's own unowned rows (`hx`, `hy`). -/
+theorem sumCodes_of_unowned {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
+    {cx : va n → Except String (List (AscKey × Enc))} {cy : vb n → Except String (List (AscKey × Enc))}
+    {wx : va n → (Fin n.toNat → Prop) → Prop} {wy : vb n → (Fin n.toNat → Prop) → Prop}
+    (hx : ∀ x P, wx x P → ∀ {es}, cx x = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, ¬P i → ¬P i' → seenKey n es i = seenKey n es i')
+    (hy : ∀ y P, wy y P → ∀ {es}, cy y = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, ¬P i → ¬P i' → seenKey n es i = seenKey n es i')
+    (v : SV va vb n bd) (P : Fin n.toNat → Prop) (hw : sumWFOf wx wy P v) {es : List (AscKey × Enc)}
+    (hes : sumColsOf cx cy v = .ok es) {cs} (hc : es.mapM (ascCol n) = .ok cs) (i i' : Fin n.toNat) (hp : ¬P i)
+    (hp' : ¬P i') : seenKey n es i = seenKey n es i' := by
+  cases v with
+  | opt hb x =>
+    simp only [sumColsOf, Except.ok.injEq] at hes; subst hes
+    simp only [sumWFOf] at hw
+    exact Opt.codes_of_eq x hc i i' (by rw [hw i hp, hw i' hp'])
+  | gen hb tag x y =>
+    simp only [sumWFOf] at hw
+    obtain ⟨xs, ys, rfl, hxs, hys⟩ := sumColsOf_gen hes
+    obtain ⟨c0, c12, hc0, hc12, -⟩ := mapM_append_ok (l1 := [(.atom .u1, tag.enc)]) (l2 := xs ++ ys) hc
+    obtain ⟨c1, c2, hc1, hc2, -⟩ := mapM_append_ok hc12
+    have hs : ∀ (e1 e2 : List (AscKey × Enc)) q, seenKey n (e1 ++ e2) q = seenKey n e1 q ++ seenKey n e2 q :=
+      fun _ _ q => by simp [seenKey, ascKeys_append]
+    have t1 := hw.1 i hp
+    have t2 := hw.1 i' hp'
+    rw [show (AscKey.atom .u1, tag.enc) :: (xs ++ ys) = [(AscKey.atom .u1, tag.enc)] ++ (xs ++ ys) from rfl,
+      hs, hs, hs, hs, Arr.codes_of_eq tag hc0 i i' (t1.trans t2.symm),
+      hx x _ hw.2.1 hxs hc1 i i' (fun h => hp h.1) (fun h => hp' h.1),
+      hy y _ hw.2.2 hys hc2 i i' (fun h => hp h.1) (fun h => hp' h.1)]
+
 /-- **Two rows a summand does not own have equal order codes**: each leaf there is the in-band null, and an `arr`
-summand's cell there is empty, its `lo` null (`ascCol` reads a null `lo` or `hi` as the empty cell). -/
+or `fix F` summand's cell there is empty, its `lo` null (`ascCol` reads a null `lo` or `hi` as the empty cell). -/
 theorem ValsB.codes_of_unowned : {A : Obj} → {n : USize} → (x : ValsB true A n) → (P : Fin n.toNat → Prop) →
     ValsB.WFOn x P → {es : List (AscKey × Enc)} → ValsB.cols x = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
     ∀ i i' : Fin n.toNat, ¬P i → ¬P i' → seenKey n es i = seenKey n es i'
@@ -1482,35 +1722,119 @@ theorem ValsB.codes_of_unowned : {A : Obj} → {n : USize} → (x : ValsB true A
     obtain ⟨-, fs, hfs, -⟩ := ValsB.cols_arr hw hes hc
     obtain rfl : es = [(.cells n c lo.enc hi.enc fs, .pos)] := by
       simp only [ValsB.cols, hfs, bind, Except.bind, pure, Except.pure] at hes; exact (Except.ok.inj hes).symm
-    -- at an unowned row `lo` is null, so `nulWords` zeroes its end: the empty cell
-    have z : ∀ q : Fin n.toNat, ¬P q → cellLen (nulWords n lo.enc (Enc.raw .i64 n lo.enc))
-        (nulWords n lo.enc (nulWords n hi.enc (Enc.raw .i64 n hi.enc))) q.1.toUInt64 = 0 := fun q hq => by
-      have hu : (q.1.toUInt64).toNat = q.1 := by
-        have := q.2; have := n.toNat_lt_size; have := USize.size_le; simp; omega
-      simp [cellLen, hu, nulWords_nul (ColB.enc_wf lo) _ q.2 (ColB.flag_of_unowned lo hw.1 q hq)]
-    rw [seenKey_cells, seenKey_cells, cellFns_eq_iff _ _ _ _ _ _ (by rw [z i hp]; omega) (by rw [z i' hp']; omega),
-      z i hp, z i' hp']
-    exact ⟨rfl, fun k hk => absurd hk (Nat.not_lt_zero k)⟩
+    exact cells_codes_unowned hw.1 i i' hp hp'
+  | .fix _, n, ⟨c, lo, hi, d, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp' => by
+    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    cases hes
+    exact cells_codes_unowned hw.1 i i' hp hp'
   | .sum _ _, n, s, P, hw, es, hes, cs, hc, i, i', hp, hp' => by
-    rcases hv : s.view with ⟨hb, x⟩ | ⟨hb, tag, x, y⟩
-    · simp only [ValsB.cols, hv, Except.ok.injEq] at hes; subst hes
-      simp only [ValsB.WFOn, hv] at hw
-      exact Opt.codes_of_eq x hc i i' (by rw [hw i hp, hw i' hp'])
-    simp only [ValsB.WFOn, hv] at hw
-    obtain ⟨xs, ys, rfl, hxs, hys⟩ := ValsB.cols_sum hv hes
+    simp only [ValsB.WFOn] at hw; simp only [ValsB.cols] at hes
+    exact sumCodes_of_unowned (fun x P hw _ hes _ hc i i' hp hp' => ValsB.codes_of_unowned x P hw hes hc i i' hp hp')
+      (fun y P hw _ hes _ hc i i' hp hp' => ValsB.codes_of_unowned y P hw hes hc i i' hp hp') _ P hw hes hc i i' hp hp'
+  | .one, n, _, _, _, es, hes, _, _, _, _, _, _ => by
+    simp only [ValsB.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
+
+/-- **Two rows the columns of `F`'s shape rows do not own have equal order codes**: `ValsB.codes_of_unowned` over
+`Lang.PF.Cols`. -/
+theorem Lang.PF.codes_of_unowned : {b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (x : Lang.PF.Cols true F n) →
+    (P : Fin n.toNat → Prop) → Lang.PF.WFOn x P → {es : List (AscKey × Enc)} → Lang.PF.cols x = .ok es →
+    ∀ {cs}, es.mapM (ascCol n) = .ok cs → ∀ i i' : Fin n.toNat, ¬P i → ¬P i' → seenKey n es i = seenKey n es i'
+  | _, .one, n, _, _, _, es, hes, _, _, _, _, _, _ => by
+    simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
+  | _, .X, n, _, _, _, es, hes, _, _, _, _, _, _ => by
+    simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
+  | _, .const _, _, x, P, hw, _, hes, _, hc, i, i', hp, hp' => ValsB.codes_of_unowned x P hw hes hc i i' hp hp'
+  | _, .prod _ _ _, n, x, P, hw, es, hes, cs, hc, i, i', hp, hp' => by
+    simp only [Lang.PF.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    rename_i es1 h1
+    split at hes; · cases hes
+    rename_i es2 h2
+    cases hes
+    obtain ⟨cs1, cs2, hc1, hc2, -⟩ := mapM_append_ok hc
+    have hs : ∀ q, seenKey n (es1 ++ es2) q = seenKey n es1 q ++ seenKey n es2 q := fun q => by
+      simp [seenKey, ascKeys_append]
+    rw [hs, hs, Lang.PF.codes_of_unowned x.1 P hw.1 h1 hc1 i i' hp hp',
+      Lang.PF.codes_of_unowned x.2 P hw.2 h2 hc2 i i' hp hp']
+  | _, .sum _ _ _, n, s, P, hw, es, hes, cs, hc, i, i', hp, hp' => by
+    simp only [Lang.PF.WFOn] at hw; simp only [Lang.PF.cols] at hes
+    exact sumCodes_of_unowned (fun x P hw _ hes _ hc i i' hp hp' => Lang.PF.codes_of_unowned x P hw hes hc i i' hp hp')
+      (fun y P hw _ hes _ hc i i' hp hp' => Lang.PF.codes_of_unowned y P hw hes hc i i' hp hp') _ P hw hes hc i i' hp hp'
+
+/-- `Lang.PF.optEl` reads two band rows alike only where they are one: the null `inl ()`, a value its `inr`. -/
+theorem Lang.PF.optEl_inj {a b : Bool} (f : Lang.PF Obj a) (g : Lang.PF Obj b) {t : QAtomicType}
+    (h : Obj.band (f.app .one) (g.app .one) = some t) {v v' : Option (El t)}
+    (e : Lang.PF.optEl f g h v = Lang.PF.optEl f g h v') : v = v' := by
+  -- `optEl` takes `Obj.band_some h` apart with a motive that ignores it
+  have k : ∀ {a b : Prop} {α : Type} (c : α) (p : a ∧ b), @And.rec a b (fun _ => α) (fun _ _ => c) p = c :=
+    fun _ p => by cases p; rfl
+  revert e
+  unfold Lang.PF.optEl
+  obtain ⟨hf, hg⟩ := Obj.band_some h
+  cases g with
+  | const A =>
+    simp only [Lang.PF.app] at hg; subst hg
+    cases f with
+    | one => cases v <;> cases v' <;> simp [k]
+    | X => cases v <;> cases v' <;> simp [k]
+    | const B =>
+      simp only [Lang.PF.app] at hf; subst hf
+      cases v <;> cases v' <;> simp [k]
+    | sum _ _ _ => exact nomatch hf
+    | prod _ _ _ => exact nomatch hf
+  | one => exact nomatch hg
+  | X => exact nomatch hg
+  | sum _ _ _ => exact nomatch hg
+  | prod _ _ _ => exact nomatch hg
+
+/-- **Equal sum rows, equal codes**, from the view of a sum side's columns: the band's `Opt` (`optEl` one to one,
+`hinj`), or the tag and, in the summand both rows sit in, its codes (`hx`, `hy`), in the other its unowned rows'
+(`hux`, `huy`). -/
+theorem sumCodes_of_row {va vb : USize → Type} {α β : Type} {n : USize} {bd : Option QAtomicType}
+    (optEl : {t : QAtomicType} → bd = some t → Option (El t) → Sum α β)
+    (hinj : ∀ {t : QAtomicType} (h : bd = some t) (v v' : Option (El t)), optEl h v = optEl h v' → v = v')
+    {ra : va n → Fin n.toNat → α} {rb : vb n → Fin n.toNat → β}
+    {cx : va n → Except String (List (AscKey × Enc))} {cy : vb n → Except String (List (AscKey × Enc))}
+    {wx : va n → (Fin n.toNat → Prop) → Prop} {wy : vb n → (Fin n.toNat → Prop) → Prop}
+    (hx : ∀ x P, wx x P → ∀ {es}, cx x = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, P i → P i' → ra x i = ra x i' → seenKey n es i = seenKey n es i')
+    (hy : ∀ y P, wy y P → ∀ {es}, cy y = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, P i → P i' → rb y i = rb y i' → seenKey n es i = seenKey n es i')
+    (hux : ∀ x P, wx x P → ∀ {es}, cx x = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, ¬P i → ¬P i' → seenKey n es i = seenKey n es i')
+    (huy : ∀ y P, wy y P → ∀ {es}, cy y = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+      ∀ i i' : Fin n.toNat, ¬P i → ¬P i' → seenKey n es i = seenKey n es i')
+    (v : SV va vb n bd) (P : Fin n.toNat → Prop) (hw : sumWFOf wx wy P v) {es : List (AscKey × Enc)}
+    (hes : sumColsOf cx cy v = .ok es) {cs} (hc : es.mapM (ascCol n) = .ok cs) (i i' : Fin n.toNat) (hp : P i)
+    (hp' : P i') (hr : sumRowOf optEl ra rb i v = sumRowOf optEl ra rb i' v) : seenKey n es i = seenKey n es i' := by
+  cases v with
+  | opt hb x =>
+    simp only [sumColsOf, Except.ok.injEq] at hes; subst hes
+    simp only [sumRowOf] at hr
+    exact Opt.codes_of_eq x hc i i' (hinj hb _ _ hr)
+  | gen hb tag x y =>
+    simp only [sumWFOf] at hw
+    obtain ⟨xs, ys, rfl, hxs, hys⟩ := sumColsOf_gen hes
     obtain ⟨c0, c12, hc0, hc12, -⟩ := mapM_append_ok (l1 := [(.atom .u1, tag.enc)]) (l2 := xs ++ ys) hc
     obtain ⟨c1, c2, hc1, hc2, -⟩ := mapM_append_ok hc12
     have hs : ∀ (e1 e2 : List (AscKey × Enc)) q, seenKey n (e1 ++ e2) q = seenKey n e1 q ++ seenKey n e2 q :=
       fun _ _ q => by simp [seenKey, ascKeys_append]
-    have t1 := hw.1 i hp
-    have t2 := hw.1 i' hp'
+    simp only [sumRowOf] at hr
+    -- equal rows sit in one summand; in the other both rows are unowned
+    have ht : tag.get i = tag.get i' := by revert hr; cases tag.get i <;> cases tag.get i' <;> simp
+    have k1 : seenKey n xs i = seenKey n xs i' := by
+      cases htt : tag.get i'
+      · exact hx x _ hw.2.1 hxs hc1 i i' ⟨hp, ht.trans htt⟩ ⟨hp', htt⟩ (by simpa [ht, htt] using hr)
+      · exact hux x _ hw.2.1 hxs hc1 i i' (fun h => by simp [ht.trans htt] at h) (fun h => by simp [htt] at h)
+    have k2 : seenKey n ys i = seenKey n ys i' := by
+      cases htt : tag.get i'
+      · exact huy y _ hw.2.2 hys hc2 i i' (fun h => by simp [ht.trans htt] at h) (fun h => by simp [htt] at h)
+      · exact hy y _ hw.2.2 hys hc2 i i' ⟨hp, ht.trans htt⟩ ⟨hp', htt⟩ (by simpa [ht, htt] using hr)
     rw [show (AscKey.atom .u1, tag.enc) :: (xs ++ ys) = [(AscKey.atom .u1, tag.enc)] ++ (xs ++ ys) from rfl,
-      hs, hs, hs, hs, Arr.codes_of_eq tag hc0 i i' (t1.trans t2.symm),
-      ValsB.codes_of_unowned x _ hw.2.1 hxs hc1 i i' (fun h => hp h.1) (fun h => hp' h.1),
-      ValsB.codes_of_unowned y _ hw.2.2 hys hc2 i i' (fun h => hp h.1) (fun h => hp' h.1)]
-  | .one, n, _, _, _, es, hes, _, _, _, _, _, _ => by
-    simp only [ValsB.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
+      hs, hs, hs, hs, Arr.codes_of_eq tag hc0 i i' ht, k1, k2]
 
+mutual
 /-- **Equal rows, equal order codes**, `ValsB.row_of_codes`' converse, over the rows `P` owns. -/
 theorem ValsB.codes_of_row : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB o A n) → (P : Fin n.toNat → Prop) →
     ValsB.WFOn x P → {es : List (AscKey × Enc)} → ValsB.cols x = .ok es → ∀ {cs}, es.mapM (ascCol n) = .ok cs →
@@ -1546,33 +1870,69 @@ theorem ValsB.codes_of_row : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     rw [dif_pos (by omega), dif_pos (by omega)] at e
     exact ValsB.codes_of_row f (fun _ => True) hw.2.2.2 hfs hcs' _ _ trivial trivial e
   | _, .sum _ _, n, s, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
-    rcases hv : s.view with ⟨hb, x⟩ | ⟨hb, tag, x, y⟩
-    · simp only [ValsB.cols, hv, Except.ok.injEq] at hes; subst hes
-      simp only [ValsB.row, hv] at hr
-      exact Opt.codes_of_eq x hc i i' (by simpa only [Obj.optOf_optEl] using congrArg (Obj.optOf hb) hr)
-    simp only [ValsB.WFOn, hv] at hw
-    obtain ⟨xs, ys, rfl, hxs, hys⟩ := ValsB.cols_sum hv hes
-    obtain ⟨c0, c12, hc0, hc12, -⟩ := mapM_append_ok (l1 := [(.atom .u1, tag.enc)]) (l2 := xs ++ ys) hc
-    obtain ⟨c1, c2, hc1, hc2, -⟩ := mapM_append_ok hc12
-    have hs : ∀ (e1 e2 : List (AscKey × Enc)) q, seenKey n (e1 ++ e2) q = seenKey n e1 q ++ seenKey n e2 q :=
-      fun _ _ q => by simp [seenKey, ascKeys_append]
-    simp only [ValsB.row, hv] at hr
-    -- equal rows sit in one summand; in the other both rows are unowned
-    have ht : tag.get i = tag.get i' := by revert hr; cases tag.get i <;> cases tag.get i' <;> simp
-    have k1 : seenKey n xs i = seenKey n xs i' := by
-      cases htt : tag.get i'
-      · exact ValsB.codes_of_row x _ hw.2.1 hxs hc1 i i' ⟨hp, ht.trans htt⟩ ⟨hp', htt⟩ (by simpa [ht, htt] using hr)
-      · exact ValsB.codes_of_unowned x _ hw.2.1 hxs hc1 i i' (fun h => by simp [ht.trans htt] at h)
-          (fun h => by simp [htt] at h)
-    have k2 : seenKey n ys i = seenKey n ys i' := by
-      cases htt : tag.get i'
-      · exact ValsB.codes_of_unowned y _ hw.2.2 hys hc2 i i' (fun h => by simp [ht.trans htt] at h)
-          (fun h => by simp [htt] at h)
-      · exact ValsB.codes_of_row y _ hw.2.2 hys hc2 i i' ⟨hp, ht.trans htt⟩ ⟨hp', htt⟩ (by simpa [ht, htt] using hr)
-    rw [show (AscKey.atom .u1, tag.enc) :: (xs ++ ys) = [(AscKey.atom .u1, tag.enc)] ++ (xs ++ ys) from rfl,
-      hs, hs, hs, hs, Arr.codes_of_eq tag hc0 i i' ht, k1, k2]
+    simp only [ValsB.row] at hr; simp only [ValsB.WFOn] at hw; simp only [ValsB.cols] at hes
+    exact sumCodes_of_row Obj.optEl
+      (fun h v v' e => by simpa only [Obj.optOf_optEl] using congrArg (Obj.optOf h) e)
+      (fun x P hw _ hes _ hc i i' hp hp' hr => ValsB.codes_of_row x P hw hes hc i i' hp hp' hr)
+      (fun y P hw _ hes _ hc i i' hp hp' hr => ValsB.codes_of_row y P hw hes hc i i' hp hp' hr)
+      (fun x P hw _ hes _ hc i i' hp hp' => ValsB.codes_of_unowned x P hw hes hc i i' hp hp')
+      (fun y P hw _ hes _ hc i i' hp hp' => ValsB.codes_of_unowned y P hw hes hc i i' hp hp') _ P hw hes hc i i' hp hp' hr
   | _, .one, n, _, _, _, es, hes, _, _, _, _, _, _, _ => by
     simp only [ValsB.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
+  | _, .fix F, n, ⟨c, lo, hi, d, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
+    obtain ⟨hl, hh, b, hwf, ht⟩ := hw
+    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    rename_i fs hfs
+    cases hes
+    obtain ⟨hfl, ⟨cs', hcs'⟩, hkey⟩ := cells_codes hl hh b hc
+    -- two owned cells are trees (`TreeOK`), which `Obj.treeOf` reads as they are: equal rows are equal cells
+    have hr' : sliceRows lo hi i (Lang.PF.row f) = sliceRows lo hi i' (Lang.PF.row f) := by
+      have e := congrArg Subtype.val
+        (show Obj.treeOf F (sliceRows lo hi i (Lang.PF.row f)) = Obj.treeOf F (sliceRows lo hi i' (Lang.PF.row f)) from hr)
+      simp only [Obj.treeOf, dif_pos (ht i hp), dif_pos (ht i' hp')] at e
+      exact e
+    rw [sliceRows_cell (Lang.PF.row f) F.shDflt i (hfl i hp).1 (hfl i hp).2 (b i hp),
+      sliceRows_cell (Lang.PF.row f) F.shDflt i' (hfl i' hp').1 (hfl i' hp').2 (b i' hp'), map_range'_eq_iff] at hr'
+    refine (hkey i i' hp hp').2 ⟨hr'.1, fun k hkl => ?_⟩
+    have b1 := hkl; have b2 := hr'.1 ▸ hkl
+    have c1 := cell_le_of (hfl i hp).1 (hfl i hp).2 (b i hp)
+    have c2 := cell_le_of (hfl i' hp').1 (hfl i' hp').2 (b i' hp')
+    have e := hr'.2 k hkl
+    rw [dif_pos (by omega), dif_pos (by omega)] at e
+    exact Lang.PF.codes_of_row f (fun _ => True) hwf hfs hcs' _ _ trivial trivial e
+/-- **Equal shape rows, equal order codes**: `ValsB.codes_of_row` over the columns of `F`'s shape rows. -/
+theorem Lang.PF.codes_of_row : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (x : Lang.PF.Cols o F n) →
+    (P : Fin n.toNat → Prop) → Lang.PF.WFOn x P → {es : List (AscKey × Enc)} → Lang.PF.cols x = .ok es →
+    ∀ {cs}, es.mapM (ascCol n) = .ok cs →
+    ∀ i i' : Fin n.toNat, P i → P i' → Lang.PF.row x i = Lang.PF.row x i' → seenKey n es i = seenKey n es i'
+  | _, _, .one, n, _, _, _, es, hes, _, _, _, _, _, _, _ => by
+    simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
+  | _, _, .X, n, _, _, _, es, hes, _, _, _, _, _, _, _ => by
+    simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
+  | _, _, .const _, _, x, P, hw, _, hes, _, hc, i, i', hp, hp', hr => ValsB.codes_of_row x P hw hes hc i i' hp hp' hr
+  | _, _, .prod _ _ _, n, x, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
+    simp only [Lang.PF.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    rename_i es1 h1
+    split at hes; · cases hes
+    rename_i es2 h2
+    cases hes
+    obtain ⟨cs1, cs2, hc1, hc2, -⟩ := mapM_append_ok hc
+    obtain ⟨r1, r2⟩ := Prod.mk.inj
+      (show (Lang.PF.row x.1 i, Lang.PF.row x.2 i) = (Lang.PF.row x.1 i', Lang.PF.row x.2 i') from hr)
+    have hs : ∀ q, seenKey n (es1 ++ es2) q = seenKey n es1 q ++ seenKey n es2 q := fun q => by
+      simp [seenKey, ascKeys_append]
+    rw [hs, hs, Lang.PF.codes_of_row x.1 P hw.1 h1 hc1 i i' hp hp' r1,
+      Lang.PF.codes_of_row x.2 P hw.2 h2 hc2 i i' hp hp' r2]
+  | _, _, .sum f g _, n, s, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
+    simp only [Lang.PF.row] at hr; simp only [Lang.PF.WFOn] at hw; simp only [Lang.PF.cols] at hes
+    exact sumCodes_of_row (Lang.PF.optEl f g) (fun h _ _ e => Lang.PF.optEl_inj f g h e)
+      (fun x P hw _ hes _ hc i i' hp hp' hr => Lang.PF.codes_of_row x P hw hes hc i i' hp hp' hr)
+      (fun y P hw _ hes _ hc i i' hp hp' hr => Lang.PF.codes_of_row y P hw hes hc i i' hp hp' hr)
+      (fun x P hw _ hes _ hc i i' hp hp' => Lang.PF.codes_of_unowned x P hw hes hc i i' hp hp')
+      (fun y P hw _ hes _ hc i i' hp hp' => Lang.PF.codes_of_unowned y P hw hes hc i i' hp hp') _ P hw hes hc i i' hp hp' hr
+end
 
 /-- **Rows of `x` are equal iff their order codes are** where `Vals.nub x` answers: `kasc` read every column
 (`Vals.row_of_codes`, `Vals.codes_of_row`). -/

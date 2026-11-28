@@ -76,7 +76,8 @@ def ColsOf : Obj → Cols → Prop
     | some t => ∃ p e, cs = [.atom p t e]
     | none => ∃ p tag x y, cs = [.sum p tag x y] ∧ ColsOf a x ∧ ColsOf b y
   | .one, cs => cs = []
-  | .fix _, cs => cs = []
+  -- `colsOf` refuses a `fix F` side (its column is not yet laid out in a plan): no columns are one
+  | .fix _, _ => False
 
 theorem bld_pure_inj {α : Type} {a b : α} (h : (pure a : Bld α) = pure b) : a = b := by
   have := congrArg (fun m : Bld α => m.run (#[], 0, #[], #[])) h
@@ -130,7 +131,7 @@ theorem regsOf_of_colsOf : ∀ (A : Obj) {cs : Cols}, ColsOf A cs →
       | opt h' => rw [hb] at h'; cases h'
       | gen _ tg y z => simp [ValsB.regVals, hv, lx, ly]
   | .one, _, rfl => ⟨[], by simp [regsOf], fun _ => by simp [ValsB.regVals]⟩
-  | .fix _, _, rfl => ⟨[], by simp [regsOf], fun _ => by simp [ValsB.regVals]⟩
+  | .fix _, _, h => h.elim
 
 theorem mapM_get_cons {rs : Array Val} {i : Nat} {l : List Nat} {v : Val} {vs : List Val}
     (h : (i :: l).mapM (fun x => rs[x]?) = some (v :: vs)) : rs[i]? = some v ∧ l.mapM (fun x => rs[x]?) = some vs := by
@@ -327,6 +328,7 @@ theorem keysL_builds {fg fg' : Array Fun × Array Fun} {out : Array Val} :
     simp only [ValsB.cols, Except.ok.injEq] at hks
     subst hks
     simpa [keysL] using hc [] rs [] rfl rfl fun h => h
+  | _, .fix _, _, _, _, _, _, _, _, _, hcs, _, _, _, _, _ => hcs.elim
 
 /-! ### `ascSeenOnB`: `keysL`, then `kasc`, `sortedB`, `seenB` -/
 
@@ -530,9 +532,7 @@ theorem withRegs_colsOf : ∀ (A : Obj) {cs : Cols}, ColsOf A cs → ∀ ps rest
   | .one, _, rfl, ps, rest, hl => by
     match ps, hl with
     | [], _ => exact ⟨[], by simp [withRegs], rfl, rfl, rfl⟩
-  | .fix _, _, rfl, ps, rest, hl => by
-    match ps, hl with
-    | [], _ => exact ⟨[], by simp [withRegs], rfl, rfl, rfl⟩
+  | .fix _, _, h, _, _, _ => h.elim
 
 /-- **`ascSeenB` builds**: `funV` of `ascSeenOnB` (`funV_builds`) over the columns `cs` of a side `x` of `A`
     (`ascSeenOnB_builds`' premises); `kk` continues with the four registers of the answer, holding `k`, `g`, `f`, `p`,
@@ -668,9 +668,7 @@ theorem ColsOf.shape : ∀ (A : Obj) {cs cs' : Cols}, ColsOf A cs → Cols.shape
   | .one, _, _, rfl, h => by
     rw [Cols.shape_eq_map] at h
     exact List.map_eq_nil_iff.1 h
-  | .fix _, _, _, rfl, h => by
-    rw [Cols.shape_eq_map] at h
-    exact List.map_eq_nil_iff.1 h
+  | .fix _, _, _, h, _ => h.elim
 
 mutual
 theorem Col.regs_shape : ∀ c : Col, (Col.regs (Col.shape c)).length = (Col.regs c).length
@@ -873,8 +871,8 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
     ∃ fg', Builds abiOf fg fg' (gatherCols m ix n cs >>= kk) rs out := by
   match A with
   | .fix _ =>
-    intro o nv mv x y cs fg rs m ix n iv kk out hA hx hm hi hn hg hfo hkk
-    simp [ValsB.gather] at hg
+    intro o nv mv x y cs fg rs m ix n iv kk out hA
+    exact hA.elim
   | .atom t =>
     intro o nv mv x y cs fg rs m ix n iv kk out hA hx hm hi hn hg hfo hkk
     obtain ⟨p, e, rfl⟩ := id hA

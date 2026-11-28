@@ -21,22 +21,40 @@ open  Rel.Kernel Rel.Verify
 def ColB.enc : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → Enc
   | false, _, _, x => Arr.enc x
   | true, _, _, x => Opt.enc x
+/-- The key columns of a sum side from the view of its columns: its tag, then the left summand's columns, then the right's
+(`cx`, `cy`), or the band column alone. `ValsB.cols` and `Lang.PF.cols` share this one reading of `SumCols`. -/
+def sumColsOf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
+    (cx : va n → Except String (List (AscKey × Enc))) (cy : vb n → Except String (List (AscKey × Enc))) :
+    SV va vb n bd → Except String (List (AscKey × Enc))
+  -- a band column is its own key: `kasc` codes its nulls first (`Asc.nulCodes`), as `Obj.key` puts `inl` first
+  | .opt (t := t) _ x => .ok [(.atom t, x.enc)]
+  | .gen _ tag x y => do pure ((.atom .u1, tag.enc) :: ((← cx x) ++ (← cy y)))
 
+mutual
 /-- The key columns of a side (`AscKey`), in the order of `ValsB.row`'s tuple. An `arr` side is one `cells` key over its
 `lo`, `hi` and its payload's columns, row `i` naming cell `i` (`.pos`), so equal codes are equal cells as lists. A
+`fix F` side the same over the columns of `F`'s shape rows, without `d`, which they determine. A
 `sum` side is its tag, then the left summand's columns, then the right's: a row the tag does not name holds the null
 there (`ValsB true`), a constant, so equal codes are equal rows. -/
 def ValsB.cols : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Except String (List (AscKey × Enc))
   | _, .atom t, _, x => .ok [(.atom t, ColB.enc x)]
   | _, .prod _ _, _, x => do pure ((← ValsB.cols x.1) ++ (← ValsB.cols x.2))
   | _, .arr _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
-  -- a band column is its own key: `kasc` codes its nulls first (`Asc.nulCodes`), as `Obj.key` puts `inl` first
-  | _, .sum _ _, n, s => match ValsB.view s with
-    | .opt (t := t) _ x => .ok [(.atom t, x.enc)]
-    | .gen _ tag x y => do pure ((.atom .u1, tag.enc) :: ((← ValsB.cols x) ++ (← ValsB.cols y)))
+  | _, .sum a b, _, s => sumColsOf (fun x => ValsB.cols (o := true) (A := a) x)
+      (fun y => ValsB.cols (o := true) (A := b) y) (ValsB.view s)
   -- no column: every row of `1` is its one value
   | _, .one, _, _ => .ok []
-  | _, .fix _, _, _ => throw "cols: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
+  | _, .fix _, n, ⟨c, lo, hi, _, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← Lang.PF.cols f), .pos)]
+/-- The key columns of the shape rows of `F` (`Lang.PF.Cols`). -/
+def Lang.PF.cols : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n →
+    Except String (List (AscKey × Enc))
+  | _, _, .one, _, _ => .ok []
+  | _, _, .const _, _, x => ValsB.cols x
+  | _, _, .X, _, _ => .ok []
+  | _, _, .sum f g _, _, s => sumColsOf (fun x => Lang.PF.cols (o := true) (F := f) x)
+      (fun y => Lang.PF.cols (o := true) (F := g) y) (scView _ s)
+  | _, _, .prod _ _ _, _, x => do pure ((← Lang.PF.cols x.1) ++ (← Lang.PF.cols x.2))
+end
 
 /-- **The side `x` without duplicate rows, ascending**: `kasc` over its atom columns (sorted columns `vs`, permutation
 `p`), `kseen` over the sorted columns (the first row of each run of equal rows, `k` of them, ascending), `kgather` of
