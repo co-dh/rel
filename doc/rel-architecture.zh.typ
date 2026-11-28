@@ -837,7 +837,7 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
     `<` 是形状行的字典序，即 `Obj.lt` 在 `[F(1)]` 上已有的那一条],
     [理由：程序与证明写成一个（首要标准）：E 下程序里 `=` `∪` `asc` 用的 code 相等与证明里 `El(fix F)` 的相等是同一个行表相等，check 与定理引用同一个事实；F 下 `fix F` 上的 `=` 只在证明里有、程序里写不出，带 `fix F` 一侧的断言没有可运行的 check。「一切都是关系」：一侧是 `fix F` 的表也是 `Tab`，而 `canon` `≫` `∪` `÷` 都先取 `ValsB.cols`（`use_site`：`Rel/Run` 的 `Canon` `Comp` `SetOps` `Div` `Merge` `Bits`），
     所以 F 不是零工作量，它让 `⦇h⦈` 的结果不能 canonical。DRY：P1 = U 下相等是行表相等，就是 `arr` 已有的 `cells`；不加 kernel，不要字典表，不要 hash-consing。
-    探针：`cells` 今天已接受多列的 `els`（下表）。要做的只有 `ValsB.cols` 的 `.fix` 一支（步 7）。\
+    探针：`cells` 今天已接受多列的 `els`（下表）。`fix F` 的 payload 是 `PF.Cols`，所以每个深入 payload 的结构函数各加一个 `PF` 伙伴（步 7）：`ValsB.row` `rowsImpl` `cols` `cellsOkOn` `concat`、写读路径 `fillBad` `readValsB` `symIn` `encValsB`、`Vals.none` `zeros`、`Tab.treeCheck`；`gather` 只动 `lo` `hi`，不需要。\
     未取：F　不进（`=` `∪` `asc` 在 `fix F` 上 elaboration 时报错）],
   [P3 程序怎样叫一个声明的 `F` 的 `F(R)`], [
     #strong[已定：G]（owner）。带参数的对象声明就是 `PF`：`obj G(X) = 1 + X×A`；`G(B)` 是对象，`G(R)` 是它的 relator，`fix(G)` 是初始代数。
@@ -893,7 +893,8 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
   [5], [`⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])` 与 `ʳ` 的一条：构造子与定义的绑定定理], [`Rel/Lang/Laws/FoldUP.lean`], [4],
   [6], [`Obj.fix`（`Obj` 与 `PF` 互归纳）、`PF.Sh`（行类型与子节点数 `m`）、`El(fix F)` = 行表加 `TreeOK`（P1 = U，§8.2）、叶子 `α` 及其 `den`、Lambek 同构；`⦇h⦈` 在源为 `fix F` 时 elaborate 为 `hylo(α°, h)`], [`Rel/Run/Core.lean`、`Tm.lean`、`Den.lean`、`Elab.lean`], [1],
   [7], [`fix F` 的列 = `arr` 布局，`els` = preorder 节点行（§8.7）：`Schema` 把 `fix F` 布局为格 `lo` `hi` 加节点行 `d`、`F(1)` 的列（P9 = V：存 `d`，不存 `p`）；`α`（`cat` 加一行）、`α°`（一遍 `scan` → where，共享节点行）；
-    `ValsB.cols` 的 `.fix` 一支：一个 `cells` 键，`els` 取形状列，不含 `d`（P2 = E）；检查 `Tab.treeCheck`（`d` 与形状一致，报错写出节点与两个子节点数）；新的 `Gen.*` 常量同步改 `Expand.node`], [`Rel/Run/Lang/GenK.lean`、`Expand.lean`、`Schema.lean`、`Rel/Run/Canon.lean`；新 `Rel/Run/Tree.lean`], [6],
+    `ValsB.cols` 的 `.fix` 一支：一个 `cells` 键，`els` 取形状列，不含 `d`（P2 = E）；检查 `Tab.treeCheck`（`d` 与形状一致，报错写出节点与两个子节点数）；新的 `Gen.*` 常量同步改 `Expand.node`], [`Rel/Run/Lang/GenK.lean`、`Expand.lean`、`Schema.lean`、`Rel/Run/Canon.lean`；新 `Rel/Run/Tree.lean`。
+    已做（列与 `PF` 伙伴）：`Rel/Run/Core.lean`（`ValsB` `.fix` 一支、`PF.Cols`、`row` `rowsImpl` `rowsImpl_eq`）、`Canon` `Gather` `Cols` `Struct` `Table`、`Tree`；`α` `α°` 的运行未做（`Tm.gen` 与 `EmitC.nodeB` 仍报错）；`Obj.key` 与 `Rel/Rep*`、`ObjOrder` 的定理未改], [6],
   [8], [表层（P3 = G、P4 = J）：对象参数（`PF` 的位置改为编号的位置）、`fix( )`、`G(R)`、陈述形式 `φ : G₁ ⇝ G₂`；B&dM §2.6 的例子作为程序（`(+m)` `even` `≥`）；relator 与 lax 定律对 `G` 陈述], [`Grammar.lean`、`Elab.lean`、`Rel/Programs/Aop/`], [6],
   [9], [本文 §2 的「递归」行、§4.2 的 `hylo` 行、§7 的归属表按结果改写], [本文], [各步之后],
   [10], [`Tab.cataRounds`：`⦇h⦈` 在 `fix F` 列上的按层运行（§8.7 的五步；函数快路与关系路）；`d → p`（`Tab.parents`）只给检查与显示用], [`Rel/Run/Tree.lean`], [7],
@@ -990,6 +991,9 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
 == `fix F` 的列是树的数组布局：布局与 `⦇h⦈` 的运行（设计，待审；未动代码）
 
 `fix F` 的一列不是新种类的表：它就是 §8.1 项 8 的 `arr` 布局，`els` 取 preorder 的节点行（`d` 加形状 `F(1)` 的列），第 `i` 格 `[lo[i], hi[i])` 读成 `els` 的一段，即一棵树。
+字段与 `arr` 相同（`m` `lo` `hi` 与 payload），但在 Lean 里它是 `ValsB` 自己的 `.fix` 一支，不是 `arr` 的特例：payload 是 `d`（`Arr .i64 m`）加 `PF.Cols F m`，行类型是 `F.Sh.1`，不是 `Obj.El`。
+原因：`.fix F` 一支若递归到 `F.app .one` 就不是子项，结构递归不过；`PF.Cols` 与 `ValsB` 互递归，每个下降到 payload 的 `ValsB` 函数有一个 `PF` 伙伴，`arr` 的切片读法 `sliceRows` 与 sum 的读法 `sumRowOf` 等组合子由两边共用，不抄逻辑。
+一格读出的行不成树（`TreeOK` 不成立）时读作 `Obj.dflt`（`Obj.treeOf`）。
 所以一棵树是一个节点行的数组；没有树专用的表，也没有树专用的 kernel。以下「格」「节点行」都按这个意思读。
 
 来源：Stevan Apter,「Treetable: a case-study in q」, Vector 24(4)（`archive.vector.org.uk/art10500340`）。
