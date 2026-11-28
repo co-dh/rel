@@ -1202,10 +1202,10 @@ Rel 比 Fun 多出的：
 - 用 `⊑` 推理：最小解（`μ`）与 lax 同态，上表「同态」行；Fun 里只有等式。
 - 余代数是代数的 converse，上表「F-余代数」行；所以 `hylo` 只要一个 `μ`，不需要第二套对偶的定律。
 
-= 沿函数的三个运算：`f*`、`∃_f`、`∀_f` 与伴随（设计，待审；未动代码）
+= 沿函数的三个运算：`f*`、`∃_f`、`∀_f` 与伴随
 
 记号：`f : A ⟶ B` 是关系，`P ⊑ 𝟙_A`，`Q, X ⊑ 𝟙_B`（余自反 = 集合）。本节所有定义体都是已有运算的复合，没有 `∃`，没有新类型。
-标「（设计）」的名字在索引里还没有；其余按索引名引用。
+本节的名字都已在代码里，按索引名引用；各条标出文件与提交。
 
 == 例：一个点上的三个运算
 
@@ -1225,10 +1225,10 @@ b ∈ ∀_f(P)：f° b = {2, 3}       // b 的每一行 2、3 都在 P；a：f°
 
 == 三个定义
 
-`pull`、`any`、`every` 是 Core 的定义（`Rel/Core/Along.lean`，新文件，因为改 `Rel/Core/Rel.lean` 会重编所有模块）；prelude 里是同一批的 `.rel` 文本。
+`pull`、`any`、`every` 是 Core 的定义（`Rel/Core/Along.lean`，提交 a873618；单独成文件，因为改 `Rel/Core/Rel.lean` 会重编所有模块）；prelude 里是同一批的 `.rel` 文本（`Rel/Lang/PreludeDfn.lean`，提交 694c8df）。
 三者都是重要概念，所以单独命名，不受「禁止一行包装」的限制。
 
-#tbl(c-sem, (auto, 1.4fr, 1.4fr, auto), ([数学], [Core 定义（设计）], [prelude 定义（设计）], [q]),
+#tbl(c-sem, (auto, 1.4fr, 1.4fr, auto), ([数学], [Core 定义], [prelude 定义], [q]),
   [`f*(Q)`], [`Rel.Core.Rel.pull f Q := 𝟙 ∩ f ≫ Q ≫ f°`], [`pull(f, Q) ≜ dom(f Q)`], [`where f in Q`],
   [`∃_f(P)`], [`Rel.Core.Rel.any f P := 𝟙 ∩ f° ≫ P ≫ f`], [`any(f, P) ≜ ran(P f)`], [`any P by f`],
   [`∀_f(P)`], [`Rel.Core.Rel.every f P := 𝟙 ∩ ldiv f (P ≫ f)`], [`all(f, P) ≜ ran(f) − ran((dom(f) − P) f)`], [`all P by f`],
@@ -1240,14 +1240,18 @@ b ∈ ∀_f(P)：f° b = {2, 3}       // b 的每一行 2、3 都在 P；a：f°
   prelude 的名字取 q 函数名（规则「定义按 q 的函数命名」），Core 里 q 没有的右伴随叫 `every`。`pull` `any` 在 Core 与 prelude 里指同一个关系，共用名字。
 - prelude 的 `∀` 用 `−` 写法，不用 `𝟙 ∩ f \ (P f)`：`\` 需要 universe，prelude 在无界对象上拒绝它（见语法一节对 `\` 的说明）；`−` 写法在每个对象上都能建。
 - q 的 `any`/`all`（对一个 list）是沿 `f = !`（到 `1` 的映射）的这两个运算；q 的 `where` 已被「位置的集合」占用。
-- prelude 层要加的 `Tm.pullDef` `Tm.anyDef` `Tm.allDef`（设计），各配一条 `_den` 引理，做法同 B10c；不加 `Gen.*` 常量、`Tm` 构造子、`prims` 行。
+- prelude 层加了 `Tm.pullDef` `Tm.anyDef` `Tm.allDef`（`Rel/Lang/PreludeDfn.lean`，提交 694c8df），`Tm.pullDef_den` `Tm.anyDef_den` 各一条，做法同 B10c；没有加 `Gen.*` 常量、`Tm` 构造子、`prims` 行。`Tm.allDef` 的 `_den` 是下面的 T5。
 
 == 定律
 
-Core 里的定理在新文件 `Rel/Core/Along.lean`，constructive（公理 ⊆ {propext, Quot.sound}）；Core 里没有 `dom` `ran` `simple` `entire` 的声明，所以前提写成 `f° ≫ f ⊑ 𝟙`、`P ⊑ f ≫ f°`。
-T5 与带撇的版本在 `Rel/Lang/Laws/Along.lean`，形式同 `Laws/AopS2_10` 的 `Tm.*_den`，因为 `rel_program` 引用的是关于 `Tm.den` 的定律。
+Core 里的定理 T1–T4 在 `Rel/Core/Along.lean`（提交 a873618；924a893 去掉了多余的 `_hQ`），constructive（公理只有 propext、Quot.sound）；Core 里没有 `dom` `ran` `simple` `entire` 的声明，所以前提写成 `f° ≫ f ⊑ 𝟙`、`P ⊑ f ≫ f°`。
+T2 的两个方向各有辅助引理 `any_le_of_le_pull` `le_pull_of_any_le`。T3 `any_inter_pull` 需要 `f° ≫ f ⊑ 𝟙` 与 `P ⊑ 𝟙`；T4 `any_comp` `pull_comp` 需要集合参数 `⊑ 𝟙`。
+T5 与带撇的版本在 `Rel/Lang/Laws/Along.lean`，形式同 `Laws/AopS2_10` 的 `Tm.*_den`，因为 `rel_program` 引用的是关于 `Tm.den` 的定律：
+- T5 `Tm.allDef_den` 与 `Tm.allDef_ldiv_den`（a873618）；后者对 `U` 没有前提。
+- T1'–T4' `Tm.pullDef_le_iff` `Tm.anyDef_le_iff` `Tm.anyDef_inter_pullDef` `Tm.anyDef_pullDef` `Tm.anyDef_comp` `Tm.pullDef_comp`（924a893）。
+- 程序用的桥 `Tm.allCall_ldiv_den` `Tm.anyCall_pullCall_den`（1d4d9b2）。
 
-#tbl(c-sem, (auto, 1.7fr, auto, 1.3fr), ([编号], [陈述（设计）], [前提], [由哪条已有定律]),
+#tbl(c-sem, (auto, 1.7fr, auto, 1.3fr), ([编号], [陈述], [前提], [由哪条已有定律]),
   [T1 `pull_le_iff_le_every`], [`pull f X ⊑ P ↔ X ⊑ every f P`（`f* ⊣ ∀_f`）], [`f` 任意；`X, P ⊑ 𝟙`], [`Rel.Core.Rel.le_ldiv_iff`：`X ⊑ ldiv f (P≫f) ↔ f ≫ X ⊑ P ≫ f`，再 `f ≫ X ⊑ P ≫ f ↔ pull f X ⊑ P`],
   [T2 `any_le_iff_le_pull`], [`any f P ⊑ Q ↔ P ⊑ pull f Q`（`∃_f ⊣ f*`）], [`f° ≫ f ⊑ 𝟙`（simple）；`P ⊑ f ≫ f°`（`P ⊑ dom f`）；`P, Q ⊑ 𝟙`], [`⇐` 只用 simple，`⇒` 只用 `P ⊑ dom f`；两个方向各陈述，`↔` 由两者得到。`Lang.simple_of_fun`],
   [T3 `any_inter_pull`], [Frobenius：`any f (P ∩ pull f Q) = any f P ∩ Q`], [`f° ≫ f ⊑ 𝟙`], [`⊒` 对任意 `f` 成立，是 `Rel.Core.Rel.modular` 的一个实例；`⊑` 才要 simple],
@@ -1298,6 +1302,25 @@ T5 与带撇的版本在 `Rel/Lang/Laws/Along.lean`，形式同 `Laws/AopS2_10` 
 
 一般式：`g*(X) = any(g°, X)`（`recip_recip`），所以 `g*(∃_f(P)) = any(g°, any(f, P)) = any(f ≫ g°, P)`，即 T4 的 `any_comp` 取 `g := g°`，一步 `comp_assoc`。
 含义：谓词可以下推过 join，不用物化 join。
+
+== 程序与测量
+
+提交 1d4d9b2。每个程序用 `theorem n if A ⊑ B : L = R by lemma` 陈述它的断言：
+- `Rel/Programs/AllBy.lean`：`allBy`、`allByDiv`（`all` 形式与除法形式相等，T5）。
+- `Rel/Programs/AnyPull.lean`：`anyPull`、`anyPullRan`（`any(c, pull(c, Q)) = ran(c) ∩ Q`，T3'）。
+- 前提 `A ⊑ B` 是定理的假设；对字面量数据证明它们是条目 ADJ-P3。
+
+测量：6 行数据，2000 次运行；内核数 = 计划里 `qlean_*` 调用点的个数。
+
+#tbl(c-sem, (1.6fr, auto, auto), ([程序], [内核数], [时间]),
+  [`any(c,pull(c,Q))`], [95], [303 µs],
+  [`ran(c) ∩ Q`], [52], [86 µs],
+  [`all(f,P)`], [123], [282 µs],
+  [`ran(f) ∩ (f \ (P f))`], [268], [433 µs],
+)
+
+- `all` 比 `\` 形式快约 1.5×。
+- 当 `Q` 是表字面量时，Frobenius 形式不划算（95 对 52 个内核，303 对 86 µs）；只有 `Q` 是 scan 谓词时才划算，那要 ADJ-R 才有。
 
 == 已定
 
