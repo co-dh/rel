@@ -998,11 +998,11 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
 /-- **`nubB` builds `Vals.nub`**: the columns `cs` of a side `x` of `A` (registers holding `x`, `n` its count `nv`),
     `Vals.nub x = ⟨mv, y⟩`: `funV` (`funV_builds`) of `ascSeenB` (`ascSeenB_builds`), `gatherB` of `p` at `f`, and
     `gatherCols` there (`gatherCols_builds`); `kk` continues with a count register holding `mv` and columns of `cs`'s
-    shape holding `y`. `hN`, `hz`, `hsc` are `ascSeenB_builds`' premises at the `g` that `kseen` answers. -/
+    shape holding `y`. `hz`, `hsc` are `ascSeenB_builds`' premises at the `g` that `kseen` answers. -/
 theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x : Vals A nv} {y : Vals A mv}
     {cs : Cols} {rs : Array Val} {n : Nat} {z : Enc} {kk : Nat × Cols → Bld (Array Nat)} {out : Array Val}
     (hcs : ColsOf A cs) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals)
-    (hn : rs[n]? = some (.size nv)) (hnub : Vals.nub x = .ok ⟨mv, y⟩) (hN : nv.toNat ≤ 2 ^ 63)
+    (hn : rs[n]? = some (.size nv)) (hnub : Vals.nub x = .ok ⟨mv, y⟩)
     (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) nv 0 = .ok z)
     (hsc : ∀ es vs p k g f, ValsB.cols x = .ok es → kasc nv es = .ok (vs, p) →
       kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
@@ -1012,6 +1012,7 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
       (k :: Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some (.size mv :: y.regVals) →
       ∃ fg', Builds abiOf fg2 fg' (kk (k, cs')) (rs ++ ys) out) :
     ∃ fg', Builds abiOf fg fg' (nubB n cs >>= kk) rs out := by
+  have hN := Vals.nub_n_le hnub
   obtain ⟨es, vs, p, k, g, f, ix, y', hes, ha, hk, hix, hy, he⟩ := Vals.nub_ok hnub
   cases he
   obtain ⟨r, hsc⟩ := hsc es vs p k g f hes ha hk
@@ -1106,7 +1107,7 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
 theorem canonT_builds {fg : Array Fun × Array Fun} {a b : Obj} {R R' : Tab a b} {T : TabB} {rs : Array Val}
     {z : Enc} {kk : TabB → Bld (Array Nat)} {out : Array Val} (hk : ColsOf a T.key) (hv : ColsOf b T.val)
     (hT : T.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
-    (hc : R.canon = .ok R') (hN : R.n.toNat ≤ 2 ^ 63)
+    (hc : R.canon = .ok R')
     (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) R.n 0 = .ok z)
     (hsc : ∀ es vs p k g f, ValsB.cols (A := .prod a b) (R.key, R.val) = .ok es → kasc R.n es = .ok (vs, p) →
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
@@ -1125,7 +1126,7 @@ theorem canonT_builds {fg : Array Fun × Array Fun} {a b : Obj} {R R' : Tab a b}
   obtain ⟨hn, hx⟩ := mapM_get_cons hT
   unfold canonT
   rw [bind_assoc]
-  refine nubB_builds (.prod a b) (x := (R.key, R.val)) ⟨T.key, T.val, rfl, hk, hv⟩ hx hn hnub hN hz hsc hfo
+  refine nubB_builds (.prod a b) (x := (R.key, R.val)) ⟨T.key, T.val, rfl, hk, hv⟩ hx hn hnub hz hsc hfo
     fun fg2 k cs' ys he hf ho hs hr => ?_
   rw [Cols.shape_eq_map, Cols.shape_eq_map, List.map_append, List.map_eq_append_iff] at hs
   obtain ⟨k', v', rfl, hk', hv'⟩ := hs

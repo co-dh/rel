@@ -36,7 +36,7 @@ theorem Typed.coreflB {m n : Nat} (cs : Cols) (hn : m ≤ n) (hcs : AllGe m (Col
 theorem coreflB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x : Vals A nv} {y : Vals A mv}
     {cs : Cols} {rs : Array Val} {n : Nat} {z : Enc} {kk : TabB → Bld (Array Nat)} {out : Array Val}
     (hcs : ColsOf A cs) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals)
-    (hn : rs[n]? = some (.size nv)) (hnub : Vals.nub x = .ok ⟨mv, y⟩) (hN : nv.toNat ≤ 2 ^ 63)
+    (hn : rs[n]? = some (.size nv)) (hnub : Vals.nub x = .ok ⟨mv, y⟩)
     (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) nv 0 = .ok z)
     (hsc : ∀ es vs p k g f, ValsB.cols x = .ok es → kasc nv es = .ok (vs, p) →
       kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
@@ -48,7 +48,7 @@ theorem coreflB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {
     ∃ fg', Builds abiOf fg fg' (coreflB n cs >>= kk) rs out := by
   unfold coreflB
   rw [bind_assoc]
-  refine nubB_builds A hcs hx hn hnub hN hz hsc hfo fun fg2 k cs' ys he hf ho hs hr => ?_
+  refine nubB_builds A hcs hx hn hnub hz hsc hfo fun fg2 k cs' ys he hf ho hs hr => ?_
   simp only [pure_bind]
   refine hkk fg2 ⟨k, cs', cs'⟩ ys he hf ho hs hs ?_
   obtain ⟨hk, hr⟩ := mapM_get_cons hr
@@ -59,7 +59,7 @@ theorem coreflB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {
 theorem coreflB_dom_builds {fg : Array Fun × Array Fun} {a b : Obj} {R : Tab a b} {R' : Tab a a} {cs : Cols}
     {rs : Array Val} {n : Nat} {z : Enc} {kk : TabB → Bld (Array Nat)} {out : Array Val}
     (hcs : ColsOf a cs) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some R.key.regVals)
-    (hn : rs[n]? = some (.size R.n)) (hc : R.dom = .ok R') (hN : R.n.toNat ≤ 2 ^ 63)
+    (hn : rs[n]? = some (.size R.n)) (hc : R.dom = .ok R')
     (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) R.n 0 = .ok z)
     (hsc : ∀ es vs p k g f, ValsB.cols R.key = .ok es → kasc R.n es = .ok (vs, p) →
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
@@ -74,13 +74,13 @@ theorem coreflB_dom_builds {fg : Array Fun × Array Fun} {a b : Obj} {R : Tab a 
   · simp [hnub, Functor.map, Except.map] at hc
   simp only [hnub, Functor.map, Except.map, Except.ok.injEq] at hc
   subst hc
-  exact coreflB_builds a hcs hx hn hnub hN hz hsc hfo hkk
+  exact coreflB_builds a hcs hx hn hnub hz hsc hfo hkk
 
 /-- **`coreflB` of a value side builds `Tab.ran`**: as `coreflB_dom_builds`, at `R.val`. -/
 theorem coreflB_ran_builds {fg : Array Fun × Array Fun} {a b : Obj} {R : Tab a b} {R' : Tab b b} {cs : Cols}
     {rs : Array Val} {n : Nat} {z : Enc} {kk : TabB → Bld (Array Nat)} {out : Array Val}
     (hcs : ColsOf b cs) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some R.val.regVals)
-    (hn : rs[n]? = some (.size R.n)) (hc : R.ran = .ok R') (hN : R.n.toNat ≤ 2 ^ 63)
+    (hn : rs[n]? = some (.size R.n)) (hc : R.ran = .ok R')
     (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) R.n 0 = .ok z)
     (hsc : ∀ es vs p k g f, ValsB.cols R.val = .ok es → kasc R.n es = .ok (vs, p) →
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
@@ -95,7 +95,7 @@ theorem coreflB_ran_builds {fg : Array Fun × Array Fun} {a b : Obj} {R : Tab a 
   · simp [hnub, Functor.map, Except.map] at hc
   simp only [hnub, Functor.map, Except.map, Except.ok.injEq] at hc
   subst hc
-  exact coreflB_builds b hcs hx hn hnub hN hz hsc hfo hkk
+  exact coreflB_builds b hcs hx hn hnub hz hsc hfo hkk
 
 /-- **`.conv`'s `canonT` of the swapped table builds `Tab.conv`**: `T` holds `R` (its key `a`-sided, its value
     `b`-sided), `R.conv = R'`; `kk` continues with a table of `T`'s swapped shape holding `R'`. -/
@@ -103,7 +103,7 @@ theorem convT_builds {fg : Array Fun × Array Fun} {a b : Obj} {R : Tab a b} {R'
     {rs : Array Val} {z : Enc} {kk : TabB → Bld (Array Nat)} {out : Array Val} (hk : ColsOf a T.key)
     (hv : ColsOf b T.val)
     (hT : T.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
-    (hc : R.conv = .ok R') (hN : R.n.toNat ≤ 2 ^ 63)
+    (hc : R.conv = .ok R')
     (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) R.n 0 = .ok z)
     (hsc : ∀ es vs p k g f, ValsB.cols (A := .prod b a) (R.val, R.key) = .ok es → kasc R.n es = .ok (vs, p) →
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
@@ -118,7 +118,7 @@ theorem convT_builds {fg : Array Fun × Array Fun} {a b : Obj} {R : Tab a b} {R'
   obtain ⟨hn, hx⟩ := mapM_get_cons hT
   simp only [Cols.regs_append] at hx
   obtain ⟨hx1, hx2⟩ := mapM_split (ColsOf.regs_length hk R.key) hx
-  refine canonT_builds (R := (⟨R.n, R.val, R.key⟩ : Tab b a)) (T := ⟨T.n, T.val, T.key⟩) hv hk ?_ hc hN hz hsc hfo hkk
+  refine canonT_builds (R := (⟨R.n, R.val, R.key⟩ : Tab b a)) (T := ⟨T.n, T.val, T.key⟩) hv hk ?_ hc hz hsc hfo hkk
   simp only [TabB.regs, Cols.regs_append, List.mapM_cons, hn, List.mapM_append, hx2, hx1]
   rfl
 

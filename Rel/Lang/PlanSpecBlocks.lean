@@ -2964,7 +2964,7 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
     (hsub : ∀ T pq e k, colMap .first T pq pq .i64 .i64 [] [(.add, 0 - R.n.toUInt64)] = .ok e →
       colConst T R.n.toUInt64 = .ok k → ∃ o, colMap .sub T pq k = .ok o)
     (hcn : Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok none → ∀ W : Tab A C, W.canon = .ok T →
-      W.n.toNat ≤ 2 ^ 63 ∧ ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) W.n 0 = .ok z ∧
+      ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) W.n 0 = .ok z ∧
       ∀ es vs p k g f, ValsB.cols (A := .prod A C) (W.key, W.val) = .ok es → kasc W.n es = .ok (vs, p) →
         kseen W.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
         ∃ r, kscan .max false .i64 .i64 W.n (some z) [(W.n, z), (W.n, g)] [] [] = .ok r)

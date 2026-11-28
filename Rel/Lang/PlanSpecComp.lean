@@ -137,7 +137,7 @@ def CompFromSpec (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {T' : T
     (∀ P, colPrefix .add Kv wv = .ok P → 0 < Kv.toNat → ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat < 2 ^ 63) →
     (∀ T pq e k, colMap .first T pq pq .i64 .i64 [] [(.add, 0 - R.n.toUInt64)] = .ok e →
       colConst T R.n.toUInt64 = .ok k → ∃ o, colMap .sub T pq k = .ok o) →
-    (∀ W : Tab A C, W.canon = .ok T' → W.n.toNat ≤ 2 ^ 63 ∧ ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) W.n 0 = .ok z ∧
+    (∀ W : Tab A C, W.canon = .ok T' → ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) W.n 0 = .ok z ∧
       ∀ es vs p k g f, ValsB.cols (A := .prod A C) (W.key, W.val) = .ok es → kasc W.n es = .ok (vs, p) →
         kseen W.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
         ∃ r, kscan .max false .i64 .i64 W.n (some z) [(W.n, z), (W.n, g)] [] [] = .ok r) →
@@ -195,7 +195,7 @@ theorem compFromB_builds (A B C : Obj) : CompFromSpec A B C := by
   obtain ⟨hx6, hx⟩ := mapM_get_cons hx
   obtain ⟨hx7, hx⟩ := mapM_get_cons hx
   obtain ⟨hx8, -⟩ := mapM_get_cons hx
-  obtain ⟨hcN, z, hcz, hcs⟩ := hcn ⟨Tv, y1, y2⟩ hE
+  obtain ⟨z, hcz, hcs⟩ := hcn ⟨Tv, y1, y2⟩ hE
   unfold compFromB
   dsimp only
   simp only [bind_assoc]
@@ -282,7 +282,7 @@ theorem compFromB_builds (A B C : Obj) : CompFromSpec A B C := by
         (get_app hiS') (get_app (get_app hSn)) hy2 ho1 ?_
       intro fg4 cs2 ys2 he2 hf2 ho2 hs2 hr2
       refine canonT_builds (R := ⟨Tv, y1, y2⟩) (R' := T') (T := ⟨m, cs1, cs2⟩) (ColsOf.shape A hRk hs1)
-        (ColsOf.shape C hSv hs2) ?_ hE hcN hcz hcs ho2 ?_
+        (ColsOf.shape C hSv hs2) ?_ hE hcz hcs ho2 ?_
       · simp only [TabB.regs, Cols.regs_append]
         refine omapM_cons.mpr ⟨_, _, get_app (get_app hm), ?_, rfl⟩
         rw [List.mapM_append, mapM_get_app hr1, hr2]
@@ -427,7 +427,7 @@ def CompPre (A B C : Obj) (R : Tab A B) (S : Tab B C) : Prop :=
 def CompPost (A B C : Obj) (R : Tab A B) (T' : Tab A C) : Prop :=
   (∀ T pq e k, colMap .first T pq pq .i64 .i64 [] [(.add, 0 - R.n.toUInt64)] = .ok e →
       colConst T R.n.toUInt64 = .ok k → ∃ o, colMap .sub T pq k = .ok o) ∧
-  (∀ W : Tab A C, W.canon = .ok T' → W.n.toNat ≤ 2 ^ 63 ∧ ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) W.n 0 = .ok z ∧
+  (∀ W : Tab A C, W.canon = .ok T' → ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) W.n 0 = .ok z ∧
       ∀ es vs p k g f, ValsB.cols (A := .prod A C) (W.key, W.val) = .ok es → kasc W.n es = .ok (vs, p) →
         kseen W.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
         ∃ r, kscan .max false .i64 .i64 W.n (some z) [(W.n, z), (W.n, g)] [] [] = .ok r)

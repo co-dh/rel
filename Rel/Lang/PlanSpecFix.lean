@@ -490,8 +490,8 @@ theorem nuB_builds {A B : Obj} {fT : Tab A B → Except String (Tab A B)} {bldF 
   unfold Tab.nu at hY
   obtain ⟨T, hT, hfix⟩ := except_bind_ok hY
   rw [nuB_eq, bind_assoc]
-  obtain ⟨hN, z, hz, hsc⟩ := hcan
-  refine canonT_builds (R := top) (R' := T) hk hv hX hT (Nat.le_of_lt hN) hz hsc hfo ?_
+  obtain ⟨-, z, hz, hsc⟩ := hcan
+  refine canonT_builds (R := top) (R' := T) hk hv hX hT hz hsc hfo ?_
   intro fg2 U ys he hf ho hs1 hs2 hU
   simp only [bind_assoc]
   have hUn : (rs ++ ys)[U.n]? = some (.size T.n) := TabHolds.count hU

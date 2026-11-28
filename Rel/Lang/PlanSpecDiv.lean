@@ -25,8 +25,8 @@ namespace Rel.Lang.Plan
 
 open Rel Rel.Kernel
 
-/-- The kernel facts `canonT_builds` takes of a table `R` it canonises (`hN`, `hz`, `hsc` there). -/
-def CanPre {A B : Obj} (R : Tab A B) : Prop := R.n.toNat ≤ 2 ^ 63 ∧
+/-- The kernel facts `canonT_builds` takes of a table `R` it canonises (`hz`, `hsc` there). -/
+def CanPre {A B : Obj} (R : Tab A B) : Prop :=
   ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) R.n 0 = .ok z ∧
     ∀ es vs p k g f, ValsB.cols (A := .prod A B) (R.key, R.val) = .ok es → kasc R.n es = .ok (vs, p) →
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
@@ -79,16 +79,16 @@ theorem ldivB_builds {A B C : Obj} {Tot : Tab A B → Tab A C → Tab B B → Ta
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (ldivB R' S' ub uc >>= kk) rs out := by
-  intro R S UB UC U R' S' ub uc fg rs kk out hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hU ⟨hNR, zR, hzR, hscR⟩
-    ⟨hNS, zS, hzS, hscS⟩ hTot hfo hkk
+  intro R S UB UC U R' S' ub uc fg rs kk out hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hU ⟨zR, hzR, hscR⟩
+    ⟨zS, hzS, hscS⟩ hTot hfo hkk
   unfold Tab.ldiv at hU
   obtain ⟨R1, hR1, hU⟩ := except_bind_ok hU
   obtain ⟨S1, hS1, hU⟩ := except_bind_ok hU
   unfold ldivB
   simp only [bind_assoc]
-  refine canonT_builds hRk hRv hR hR1 hNR hzR hscR hfo ?_
+  refine canonT_builds hRk hRv hR hR1 hzR hscR hfo ?_
   intro fg2 R2 ys he hf ho hsk hsv hr2
-  refine canonT_builds (R := S) (R' := S1) hSk hSv (mapM_get_app hS) hS1 hNS hzS hscS ho ?_
+  refine canonT_builds (R := S) (R' := S1) hSk hSv (mapM_get_app hS) hS1 hzS hscS ho ?_
   intro fg3 S2 ys2 he2 hf2 ho2 hsk2 hsv2 hr3
   obtain ⟨e1, h1⟩ := he
   obtain ⟨e2, h2⟩ := he2
@@ -371,8 +371,8 @@ theorem ldivSel_builds {B C : Obj} {Kv Qn n1 Nv bkv Mv : USize} {Qk : Vals B Qn}
   rw [List.mapM_append, mapM_get_app hr7, hr8]
   rfl
 
-/-- The kernel facts `coreflB_ran_builds` takes of the table `R` whose `ran` it builds (`hN`, `hz`, `hsc` there). -/
-def RanPre {a b : Obj} (R : Tab a b) : Prop := R.n.toNat ≤ 2 ^ 63 ∧
+/-- The kernel facts `coreflB_ran_builds` takes of the table `R` whose `ran` it builds (`hz`, `hsc` there). -/
+def RanPre {a b : Obj} (R : Tab a b) : Prop :=
   ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) R.n 0 = .ok z ∧
     ∀ es vs p k g f, ValsB.cols R.val = .ok es → kasc R.n es = .ok (vs, p) →
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
@@ -435,21 +435,21 @@ theorem ldivTail_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
       let W ← coreflB uc.n uc.val
       let (T, x, y) ← crossB V.n W.n V.key W.key
       unionB P ⟨T, x, y⟩ >>= kk) rs out := by
-  obtain ⟨hN1, z1, hz1, hsc1⟩ := hpre1
-  obtain ⟨hN2, z2, hz2, hsc2⟩ := hpre2
-  obtain ⟨hN3, z3, hz3, hsc3⟩ := hpre3
+  obtain ⟨z1, hz1, hsc1⟩ := hpre1
+  obtain ⟨z2, hz2, hsc2⟩ := hpre2
+  obtain ⟨z3, hz3, hsc3⟩ := hpre3
   obtain ⟨hlt, hzs, hscs, hWs⟩ := hsel
   obtain ⟨kc, dc, rc, f1, f2, hkc, hdc, hrc⟩ := hcpre
-  refine coreflB_ran_builds (R := UB) (R' := RU) hubv hubx hubn hran1 hN1 hz1 hsc1 hfo ?_
+  refine coreflB_ran_builds (R := UB) (R' := RU) hubv hubx hubn hran1 hz1 hsc1 hfo ?_
   intro fg1 U1 ys1 he1 hf1 ho1 hsk1 hsv1 hr1
-  refine coreflB_ran_builds (R := r) (R' := RR) hrv (mapM_get_app hrx) (get_app hrn) hran2 hN2 hz2 hsc2 ho1 ?_
+  refine coreflB_ran_builds (R := r) (R' := RR) hrv (mapM_get_app hrx) (get_app hrn) hran2 hz2 hsc2 ho1 ?_
   intro fg2 U2 ys2 he2 hf2 ho2 hsk2 hsv2 hr2
   refine diffB_builds hT h63 B B (R := RU) (S := RR) (T' := V) (R' := U1) (S' := U2)
     (ColsOf.shape B hubv hsk1) (ColsOf.shape B hubv hsv1) (ColsOf.shape B hrv hsk2) (ColsOf.shape B hrv hsv2)
     (mapM_get_app hr1) hr2 hdiff hlt hzs hscs hWs ho2 ?_
   intro fg3 V1 ys3 he3 hf3 ho3 hsk3 hsv3 hr3
   refine coreflB_ran_builds (R := UC) (R' := WC) hucv (mapM_get_app (mapM_get_app (mapM_get_app hucx)))
-    (get_app (get_app (get_app hucn))) hran3 hN3 hz3 hsc3 ho3 ?_
+    (get_app (get_app (get_app hucn))) hran3 hz3 hsc3 ho3 ?_
   intro fg4 W1 ys4 he4 hf4 ho4 hsk4 hsv4 hr4
   have hVk : ColsOf B V1.key := ColsOf.shape B hubv (hsk3.trans hsk1)
   have hVv : ColsOf B V1.val := ColsOf.shape B hubv (hsv3.trans hsv1)
@@ -487,8 +487,8 @@ theorem ldivTail_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
     (hf1.trans (hf2.trans (hf3.trans (hf4.trans (hf5.trans hf6))))) ho6
     (fun h => get_app (hE5 (get_app (get_app (get_app (get_app h)))))) hsk hsv hr6
 
-/-- The kernel facts `convT_builds` takes of a table `R` it converses (`hN`, `hz`, `hsc` there). -/
-def ConvPre {A B : Obj} (R : Tab A B) : Prop := R.n.toNat ≤ 2 ^ 63 ∧
+/-- The kernel facts `convT_builds` takes of a table `R` it converses (`hz`, `hsc` there). -/
+def ConvPre {A B : Obj} (R : Tab A B) : Prop :=
   ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) R.n 0 = .ok z ∧
     ∀ es vs p k g f, ValsB.cols (A := .prod B A) (R.val, R.key) = .ok es → kasc R.n es = .ok (vs, p) →
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
@@ -514,19 +514,19 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (rdivB R' S' ua ub >>= kk) rs out := by
-  intro R S UA UB U R' S' ua ub fg rs kk out hRk hRv hSk hSv hak hav hbk hbv hR hS hA hB hU ⟨hNS, zS, hzS, hscS⟩
-    ⟨hNR, zR, hzR, hscR⟩ hTot hQ hfo hkk
+  intro R S UA UB U R' S' ua ub fg rs kk out hRk hRv hSk hSv hak hav hbk hbv hR hS hA hB hU ⟨zS, hzS, hscS⟩
+    ⟨zR, hzR, hscR⟩ hTot hQ hfo hkk
   unfold Tab.rdiv at hU
   obtain ⟨Sc, hSc, hU⟩ := except_bind_ok hU
   obtain ⟨Rc, hRc, hU⟩ := except_bind_ok hU
   obtain ⟨L, hLd, hU⟩ := except_bind_ok hU
   unfold rdivB
   simp only [convB, bind_assoc]
-  refine convT_builds hSk hSv hS hSc hNS hzS hscS hfo ?_
+  refine convT_builds hSk hSv hS hSc hzS hscS hfo ?_
   intro fg2 S2 ys he hf ho hsk hsv hr2
-  refine convT_builds (R := R) (R' := Rc) hRk hRv (mapM_get_app hR) hRc hNR hzR hscR ho ?_
+  refine convT_builds (R := R) (R' := Rc) hRk hRv (mapM_get_app hR) hRc hzR hscR ho ?_
   intro fg3 R2 ys2 he2 hf2 ho2 hrk hrv hr3
-  obtain ⟨hNL, zL, hzL, hscL⟩ := hQ Sc Rc L hSc hRc hLd
+  obtain ⟨zL, hzL, hscL⟩ := hQ Sc Rc L hSc hRc hLd
   obtain ⟨e1, h1⟩ := he
   obtain ⟨e2, h2⟩ := he2
   refine hL (r := Sc) (s := Rc) (UB := UB) (UC := UA) (U := L) (r' := S2) (s' := R2) (ub := ub) (uc := ua)
@@ -536,7 +536,7 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
   intro fg4 W ys3 he3 hf3 ho3 hWk hWv hr4
   obtain ⟨e3, h3⟩ := he3
   have hLU : L.conv = .ok U := hU
-  refine convT_builds (R := L) (R' := U) (ColsOf.shape B hbk hWk) (ColsOf.shape A hak hWv) hr4 hLU hNL hzL hscL ho3 ?_
+  refine convT_builds (R := L) (R' := U) (ColsOf.shape B hbk hWk) (ColsOf.shape A hak hWv) hr4 hLU hzL hscL ho3 ?_
   intro fg5 W' ys4 he4 hf4 ho4 hWk' hWv' hr5
   obtain ⟨e4, h4⟩ := he4
   have := hkk fg5 W' (ys ++ ys2 ++ ys3 ++ ys4)

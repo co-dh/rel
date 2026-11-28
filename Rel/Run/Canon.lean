@@ -42,6 +42,8 @@ def ValsB.cols : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Ex
 `p` at those rows (each run's first input row), and `x` gathered there. Rows are equal where their order codes are
 (`kasc`'s equality). -/
 def Vals.nub {A : Obj} {n : USize} (x : Vals A n) : Except String ((m : USize) × Vals A m) := do
+  -- `kseen`'s groups are compared signed (`kseen_count_max`): past `2^63` rows the count is not read
+  if 2 ^ 63 < n.toNat then throw s!"nub: {n} rows past 2^63"
   let es ← ValsB.cols x
   let (vs, p) ← kasc n es
   let (k, _, f) ← kseen n ((es.map (·.1)).zip vs)

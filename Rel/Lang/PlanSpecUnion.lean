@@ -37,7 +37,7 @@ theorem tabsAt_two (R S : TabB) (s : Nat) : ∃ R1 S1 : TabB,
   · rw [tabsRegs_eq] at v2; simpa using pure_inj v2
   · rw [tabsRegs_eq] at w2; simpa using pure_inj w2
 
-/-- The kernel facts `canonT_builds` takes of the concatenation `C` of a union (`hN`, `hz`, `hsc` there; no totality lemma
+/-- The kernel facts `canonT_builds` takes of the concatenation `C` of a union (`hz`, `hsc` there; no totality lemma
     for these kernels exists), with the count strictly below `2^63` so that `catB`'s `CatOff` applies to its parts. -/
 def CanOK {A B : Obj} (C : Tab A B) : Prop := C.n.toNat < 2 ^ 63 ∧
   ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) C.n 0 = .ok z ∧
@@ -108,7 +108,7 @@ theorem unionB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B
       (mapM_get_app (mapM_extends hE gSv)) (get_app hr1') (get_app (hE hn1)) (get_app (hE hn2)) hcv ho ?_
     intro fg3 cs'' ys2 he3 hf3 ho3 hs3 hr3
     refine canonT_builds (R := ⟨p, ck, cv⟩) (R' := U) (T := ⟨r1, cs', cs''⟩) (z := z) (ColsOf.shape A hAk1 hs)
-      (ColsOf.shape B hAv1 hs3) ?_ hcn (Nat.le_of_lt hCN) hz hsc ho3 ?_
+      (ColsOf.shape B hAv1 hs3) ?_ hcn hz hsc ho3 ?_
     · show (r1 :: Cols.regs (cs' ++ cs'')).mapM _ = _
       rw [Cols.regs_append]
       rw [List.mapM_cons, List.mapM_append, get_app (get_app hr1'), mapM_get_app hr, hr3]

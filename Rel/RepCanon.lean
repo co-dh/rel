@@ -655,12 +655,27 @@ theorem Vals.nub_ok {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Val
       ValsB.gather k.toUSize ix x = .ok y ∧ r = ⟨k.toUSize, y⟩ := by
   simp only [Vals.nub, bind, Except.bind] at h
   repeat (split at h; · cases h)
-  rename_i _ es hes _ vp hvp _ kgf hkgf _ ix hix
+  rename_i _ _ es hes _ vp hvp _ kgf hkgf _ ix hix
   cases hg : ValsB.gather kgf.1.toUSize ix x with
   | error s => simp [hg, Functor.map, Except.map] at h
   | ok y =>
     simp only [hg, Functor.map, Except.map, Except.ok.injEq] at h
     exact ⟨es, vp.1, vp.2, kgf.1, kgf.2.1, kgf.2.2, ix, y, hes, hvp, hkgf, hix, hg, h.symm⟩
+
+/-- **`Vals.nub` answers at most `2^63` rows' input** (its guard). -/
+theorem Vals.nub_n_le {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r) :
+    n.toNat ≤ 2 ^ 63 := by
+  simp only [Vals.nub, bind, Except.bind] at h
+  split at h
+  · cases h
+  · omega
+
+/-- **`Tab.canon` answers on at most `2^63` rows** (`Vals.nub_n_le` of the pair side). -/
+theorem Tab.canon_n_le {k v : Obj} {W T : Tab k v} (h : W.canon = .ok T) : W.n.toNat ≤ 2 ^ 63 := by
+  unfold Tab.canon at h
+  cases hn : Vals.nub (A := .prod k v) (W.key, W.val) with
+  | error e => simp [hn, Functor.map, Except.map] at h
+  | ok y => exact Vals.nub_n_le hn
 
 /-- **Every row of `Vals.nub x` is a row of `x`.** -/
 theorem Vals.nub_sub {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r) :

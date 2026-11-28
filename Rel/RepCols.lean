@@ -750,11 +750,7 @@ theorem Vals.nub_wf {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Val
     (hx : Vals.WF x) : Vals.WF r.2 := by
   unfold Vals.nub at h
   simp only [bind, Except.bind, Functor.map, Except.map] at h
-  split at h; · cases h
-  split at h; · cases h
-  split at h; · cases h
-  split at h; · cases h
-  split at h; · cases h
+  repeat (split at h; · cases h)
   rename_i y hg; cases h; exact Vals.gather_wf hg hx
 
 /-- **`Tab.canon` keeps `Tab.WF`** (`Vals.nub_wf` of the pair side). -/

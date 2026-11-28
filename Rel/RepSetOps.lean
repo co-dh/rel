@@ -1052,16 +1052,20 @@ arguments (`tagged_ok`: the tagged concatenation is `R.concat S`). -/
 theorem unionDiff_ok {R S V U : Tab k v} (h : R.unionDiff S = .ok (V, U)) : R.union S = .ok V ∧ R.rdiff S = .ok U := by
   unfold unionDiff at h
   simp only [bind, Except.bind] at h
+  split at h; · cases h
+  rename_i Ct hCt
+  split at h; · cases h
+  rename_i hlt
   repeat (split at h; · cases h)
-  rename_i _ Ct hCt _ es hes _ vp hvp _ r hr _ iu hiu _ u hu _ ts hts _ sg hsg _ mn hmn _ mx hmx _ kb hkb _ Ks hKs _ ix1 hix1
+  rename_i _ _ _ _ es hes _ vp hvp _ r hr _ iu hiu _ u hu _ ts hts _ sg hsg _ mn hmn _ mx hmx _ kb hkb _ Ks hKs _ ix1 hix1
     _ ix hix _ d hd
   obtain ⟨C, tag⟩ := Ct; obtain ⟨vs, p⟩ := vp; obtain ⟨mm, g, f⟩ := r; obtain ⟨K, sel⟩ := Ks
   simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   dsimp only at *
   refine ⟨?_, ?_⟩
-  · simp only [Tab.union, (tagged_ok hCt).1, Tab.canon, Vals.nub, bind, Except.bind, hes, hvp, hr, hiu, hu,
-      Functor.map, Except.map]
+  · simp only [Tab.union, (tagged_ok hCt).1, Tab.canon, Vals.nub, bind, Except.bind, hlt, ↓reduceIte, pure, Except.pure, hes, hvp, hr,
+      hiu, hu, Functor.map, Except.map]
   · simp only [Tab.rdiff, Tab.select, hCt, hes, hvp, hr, hts, hsg, hmn, hmx, hkb, hKs, hix1, hix, hd, bind, Except.bind,
       Functor.map, Except.map]
 

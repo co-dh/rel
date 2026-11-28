@@ -83,14 +83,14 @@ theorem compSel_cont {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel : 
     (ColsOf.shape _ hSv hWv) (by simpa [Array.append_assoc] using hW)
   simpa [Array.append_assoc] using this
 
-/-- **`compTB` with `ds` builds `Tab.compSel`**: `nubB` of `R'.val` (`nubB_builds`, `hnub`, `hN`, `hpre` its premises),
+/-- **`compTB` with `ds` builds `Tab.compSel`**: `nubB` of `R'.val` (`nubB_builds`, `hnub`, `hpre` its premises),
     `s` at the context `D` that `hD` reads off the `nub` registers (`SSpec`), then `compSelB` (`CompSelSpec`). -/
 theorem compTB_builds_ds {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel : CompSelSpec A B C Tot Tab.bitsMax)
     {s : Dom → Bld TabB} {ran : Option (Nat × Cols)} {D : Dom → Array Val → Prop} {R : Tab A B} {S : Tab B C}
     {T' : Tab A C} {mv : USize} {y : Vals B mv} {R' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val} (hs : SSpec S s D) (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val)
     (hR : R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
-    (hnub : Vals.nub R.val = .ok ⟨mv, y⟩) (hN : R.n.toNat ≤ 2 ^ 63) (hpre : AscPre R.val)
+    (hnub : Vals.nub R.val = .ok ⟨mv, y⟩) (hpre : AscPre R.val)
     (hD : ∀ (k : Nat) (cs' : Cols) (ys : Array Val), ColsOf B cs' →
       (k :: Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some (.size mv :: y.regVals) →
       D { dom := some (k, cs'), ran } (rs ++ ys))
@@ -108,7 +108,7 @@ theorem compTB_builds_ds {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hse
   obtain ⟨z, hz, hsc⟩ := hpre
   unfold compTB
   simp only [if_true, bind_assoc]
-  refine nubB_builds B hRv hRv' hRn hnub hN hz hsc hfo ?_
+  refine nubB_builds B hRv hRv' hRn hnub hz hsc hfo ?_
   intro fg2 k cs' ys he hf ho hshape hr
   have hcs := ColsOf.shape B hRv hshape
   refine hs (hD k cs' ys hcs hr) ho ?_
