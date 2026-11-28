@@ -36,8 +36,28 @@ inductive OTy
   | sum (a b : OTy)
   | arr (a : OTy)
   | mv (m : Lean.MVarId)
-  deriving BEq, Inhabited
+  /-- `fix F`, the same functor `Obj.fix` holds (`PFS.fixable`'s result, a `PF OTy true`). -/
+  | fix (F : PF OTy true)
+  deriving Inhabited
 
+-- `deriving BEq` refuses the nested, indexed `PF OTy`, so `PF.beq` is given this comparison as its instance
+partial def OTy.beq : OTy → OTy → Bool
+  | .base a, .base b => a == b
+  | .prod a b, .prod c d | .sum a b, .sum c d => a.beq c && b.beq d
+  | .arr a, .arr b => a.beq b
+  | .mv a, .mv b => a == b
+  | .fix F, .fix G => @PF.beq OTy ⟨OTy.beq⟩ _ _ F G
+  | _, _ => false
+
+instance : BEq OTy := ⟨OTy.beq⟩
+
+/-- `PF.map`'s terms over the elaborator's: a `Pre` carries its objects as arguments, so `T` ignores them. The unit
+    object is never read (`hyloPF` reads a constant place as `const`), so its name is a placeholder. -/
+instance : PF.Ob OTy := ⟨.base "1", .prod, .sum⟩
+
+def boolExpr (b : Bool) : Lean.Expr := .const (if b then ``Bool.true else ``Bool.false) []
+
+mutual
 /-- `o` as an `Obj` term: a declared object its constant `Obj.named`, a variable its metavariable. -/
 def OTy.toExpr : OTy → Lean.Expr
   | .base n => .app (.const ``Obj.named []) (Lean.mkStrLit n)
@@ -45,16 +65,42 @@ def OTy.toExpr : OTy → Lean.Expr
   | .sum a b => Lean.mkApp2 (.const ``Obj.sum []) a.toExpr b.toExpr
   | .arr a => .app (.const ``Obj.arr []) a.toExpr
   | .mv m => .mvar m
+  | .fix F => .app (.const ``Obj.fix []) F.toExpr
+/-- `F` as a `PF Obj` term, its constants' objects the `OTy.toExpr` of theirs; the proof field is `Eq.refl`, which
+    the unifier never reads (proof irrelevance) and the kernel accepts as `a || b` reduces on literals. -/
+def PF.toExpr : {c : Bool} → PF OTy c → Lean.Expr
+  | _, .one => .app (.const ``Lang.PF.one []) (.const ``Obj [])
+  | _, .const A => Lean.mkApp2 (.const ``Lang.PF.const []) (.const ``Obj []) A.toExpr
+  | _, .X => .app (.const ``Lang.PF.X []) (.const ``Obj [])
+  | c, .sum (a := a) (b := b) f g _ => Lean.mkAppN (.const ``Lang.PF.sum []) #[.const ``Obj [], boolExpr a, boolExpr b,
+      boolExpr c, f.toExpr, g.toExpr, Lean.mkApp2 (.const ``Eq.refl [1]) (.const ``Bool []) (boolExpr c)]
+  | c, .prod (a := a) (b := b) f g _ => Lean.mkAppN (.const ``Lang.PF.prod []) #[.const ``Obj [], boolExpr a, boolExpr b,
+      boolExpr c, f.toExpr, g.toExpr, Lean.mkApp2 (.const ``Eq.refl [1]) (.const ``Bool []) (boolExpr c)]
+end
 
+mutual
 /-- An `Obj` term read back: the unifier only assigns `toExpr`'s forms to the variables, so no other form occurs;
     one would print as itself. -/
-def OTy.ofExpr : Lean.Expr → OTy
+partial def OTy.ofExpr : Lean.Expr → OTy
   | .app (.const ``Obj.named _) (.lit (.strVal n)) => .base n
-  | .app (.app (.const ``Obj.prod _) a) b => .prod (ofExpr a) (ofExpr b)
-  | .app (.app (.const ``Obj.sum _) a) b => .sum (ofExpr a) (ofExpr b)
-  | .app (.const ``Obj.arr _) a => .arr (ofExpr a)
+  | .app (.app (.const ``Obj.prod _) a) b => .prod (OTy.ofExpr a) (OTy.ofExpr b)
+  | .app (.app (.const ``Obj.sum _) a) b => .sum (OTy.ofExpr a) (OTy.ofExpr b)
+  | .app (.const ``Obj.arr _) a => .arr (OTy.ofExpr a)
   | .mvar m => .mv m
+  | e@(.app (.const ``Obj.fix _) F) => match PF.ofExpr F with | some ⟨true, G⟩ => .fix G | _ => .base s!"{e}"
   | e => .base s!"{e}"
+/-- `F` read back with its index; none for a form `PF.toExpr` does not write. -/
+partial def PF.ofExpr (e : Lean.Expr) : Option ((b : Bool) × PF OTy b) :=
+  match e.getAppFn, e.getAppArgs with
+  | .const ``Lang.PF.one _, #[_] => some ⟨true, .one⟩
+  | .const ``Lang.PF.const _, #[_, A] => some ⟨true, .const (OTy.ofExpr A)⟩
+  | .const ``Lang.PF.X _, #[_] => some ⟨false, .X⟩
+  | .const ``Lang.PF.sum _, #[_, _, _, _, f, g, _] => do
+    let ⟨a, f⟩ ← PF.ofExpr f; let ⟨b, g⟩ ← PF.ofExpr g; some ⟨a || b, .sum f g rfl⟩
+  | .const ``Lang.PF.prod _, #[_, _, _, _, f, g, _] => do
+    let ⟨a, f⟩ ← PF.ofExpr f; let ⟨b, g⟩ ← PF.ofExpr g; some ⟨a && b, .prod f g rfl⟩
+  | _, _ => none
+end
 
 /-- The object `n` as a program writes it: another program's object, named by its constant
     (`Rel.Programs.prelude.«1»`), by that constant's last component (`1`), read by Lean's name-literal parser; a name
@@ -70,6 +116,8 @@ def OTy.exp : OTy → OExp
   -- `[A]` is an array; printed as the array the interpreter holds
   | .arr a => .list a.exp
   | .mv m => .var {} (match m.name with | .num _ k => s!"?{k}" | n => s!"?{n}")
+  -- no surface syntax for `fix F` until FIXF-8 (`fix( )`), as in `oexpOf`
+  | .fix _ => .name {} "fix"
 
 instance : ToString OTy := ⟨(·.exp.show)⟩
 
@@ -449,6 +497,10 @@ inductive Pre
   /-- The `asc` row `q` (`.prim`), `rk` as in `leq`: at `sym` its set is numbered by text order (`symOrd`). -/
   | ranked (q : Pre) (rk : Option Pre)
   | fold (right : Bool) (e s : Pre)
+  /-- `α : s ⟶ t`, the constructor of `t`: `Tm.alpha F` where `t` is `fix F`, else `list`, the array's `[nil, cons]`; read
+      from `t` in `build`, after the objects are unified (`constant`). `list` is none for an `α` that is `fix F`'s
+      by construction (`elabFold`). -/
+  | alpha (t : OTy) (list : Option Pre)
   /-- A literal; `gd` the generic definition whose body holds it (`Env.gdef`), where its numerals' objects are
       the call's, checked at each call. -/
   | lit (pos : Pos) (a b : OTy) (ps : List (Tup × Tup)) (gd : Option String)
@@ -671,6 +723,7 @@ def Pre.traverse {m : Type → Type} [Monad m] (fp : Pos → m Pos) (f : Option 
   | .lt q n r d => return .lt (← fp q) n (← r.mapM mo) (← d.mapM mo)
   | .ranked q r => return .ranked (← mo q) (← r.mapM mo)
   | .fold d e s => return .fold d (← mo e) (← mo s)
+  | .alpha t l => return .alpha t (← l.mapM mo)
   | .lit q a b ps gd => return .lit (← fp q) a b ps gd
   | .close q x a why => return .close (← fp q) (← mo x) a why
   | .var q k a b t => return .var (← fp q) k a b t
@@ -749,7 +802,7 @@ def Pre.objects : Pre → List OTy
   | .zero a b | .top _ a b _ | .outl a b | .outr a b | .ldiv _ _ _ a b | .rdiv _ _ _ a b
   | .nil a b | .inl a b | .inr a b | .prim _ _ a b _ | .lit _ a b _ _ | .var _ _ a b _
   | .fix _ _ _ _ _ _ a b | .hylo _ _ _ a b | .callE _ _ _ _ _ _ _ a b => [a, b]
-  | .id a | .mem a | .succ _ a | .arith _ _ a | .leq _ a _ _ | .lt _ a _ _ | .close _ _ a _ => [a]
+  | .id a | .mem a | .alpha a _ | .succ _ a | .arith _ _ a | .leq _ a _ _ | .lt _ a _ _ | .close _ _ a _ => [a]
   | .call _ _ us _ _ _ a b _ _ _ _ _ => a :: b :: us.map (·.1)
   | _ => []
 
@@ -903,6 +956,7 @@ def eachWords (env : Env) (vs : List (String × OTy)) (p : Pos) (o : OExp) : M (
   pure ws
 end
 
+mutual
 /-- A solved object's `Obj`: a declared base object as `ObjInfo.obj` stores it (`long` but for `obj F : t`), an
     object variable likewise. -/
 def objOf (objs : Objs) (dp : Pos) : OTy → Except Err Obj
@@ -911,6 +965,15 @@ def objOf (objs : Objs) (dp : Pos) : OTy → Except Err Obj
   | .sum a b => return .sum (← objOf objs dp a) (← objOf objs dp b)
   | .arr a => return .arr (← objOf objs dp a)
   | .mv _ => throw ⟨dp, "an object is not determined; write the constant's objects, as in ⊤(A,B) or 𝟙(A)"⟩
+  | .fix F => return .fix (← pfObjOf objs dp F)
+/-- `F` with its constants' objects read by `objOf`. -/
+def pfObjOf (objs : Objs) (dp : Pos) : {c : Bool} → PF OTy c → Except Err (PF Obj c)
+  | _, .one => pure .one
+  | _, .X => pure .X
+  | _, .const A => return .const (← objOf objs dp A)
+  | _, .sum f g h => return .sum (← pfObjOf objs dp f) (← pfObjOf objs dp g) h
+  | _, .prod f g h => return .prod (← pfObjOf objs dp f) (← pfObjOf objs dp g) h
+end
 
 /-- `col S "c"`: the term `Schema.col?` gives at `S`'s columns as `Obj`s, typed `S ⟶ C` at the program's objects. -/
 def colOf (env : Env) (p : Pos) (s : OExp) (c : String) : Except Err (Res × OTy × OTy) := do
@@ -1224,6 +1287,9 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
       unless ps.isEmpty do throw ⟨p, s!"{r.sym} takes {ps.length} arguments, found 0"⟩
       pure (some (.prim r [] s t none, s, t))
     | none => pure none
+  -- `α` is the list's or a `fix F`'s by its target, which the explicit objects may fix: its two objects stay open until
+  -- they are unified, then default to the list's (`build` reads the target)
+  let (α₁, α₂) ← if o == .alpha then pure (← fresh, ← fresh) else pure (a, b)
   let (q, s, t) : Pre × OTy × OTy := row.getD <| match o with
     | .id => (.id a, a, a)
     | .zero => (.zero a b, a, b)
@@ -1237,8 +1303,8 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
     | .mem => (.mem a, .arr a, a)
     | .inl => (.inl a b, a, .sum a b)
     | .inr => (.inr b a, a, .sum b a)
-    | .alpha => (.junc (.nil a b) (.prim consRow [] (.prod b (.arr b)) (.arr b) none) a (.prod b (.arr b)),
-        .sum a (.prod b (.arr b)), .arr b)
+    | .alpha => (.alpha α₂ (some (.junc (.nil a b) (.prim consRow [] (.prod b (.arr b)) (.arr b) none) a (.prod b (.arr b)))),
+        α₁, α₂)
     | .index k => (indexAt p k b, .arr b, b)
     | _ => (.id a, a, a)
   match objs with
@@ -1249,6 +1315,9 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
     unify p s!"the {if tgt then "target" else "object"} of {o.sym}" (if tgt then t else s) (← oty env [] x)
   | [x, y] => do unify p s!"the source of {o.sym}" s (← oty env [] x); unify p s!"the target of {o.sym}" t (← oty env [] y)
   | _ => throw ⟨p, s!"{o.sym} takes at most two objects, found {objs.length}"⟩
+  if o == .alpha then match zonk (← Lean.getMCtx) t with
+    | .fix F => letI : PF.Ob OTy := ⟨env.one, .prod, .sum⟩; unify p "the source of α, F(fix F)" s (F.app (.fix F))
+    | _ => unify p "the source of α, 1 + B×[B]" s (.sum a (.prod b (.arr b))); unify p "the target of α, [B]" t (.arr b)
   pure (.rel q s t)
 
 /-- Whether the declared object `i`, named `n`, holds the word `w`, by its own reader: one of its named elements, a
@@ -1576,10 +1645,6 @@ def cmpTest (env : Env) (p : Pos) (o : Op) (a : OTy) : M (Option Pre) := do
   let (q, s, t) := (← settle none p [] (← d.apply p [])).plain
   unify p s!"the source of the order test `{n}`" s (.prod a a); unify p s!"the target of the order test `{n}`" t (.prod a a)
   pure (some q)
-
-/-- `PF.map`'s terms over the elaborator's: a `Pre` carries its objects as arguments, so `T` ignores them. The unit
-    object is never read (`hyloPF` reads a constant place as `const`), so its name is a placeholder. -/
-instance : PF.Ob OTy := ⟨.base "1", .prod, .sum⟩
 
 def preAlg : PF.Alg OTy fun _ _ => Pre where
   id := .id
@@ -1962,17 +2027,31 @@ where
 
 /-! ### Declared types -/
 
+mutual
 def OTy.mvs : OTy → List Lean.MVarId
   | .mv k => [k]
   | .prod a b | .sum a b => a.mvs ++ b.mvs
   | .arr a => a.mvs
   | .base _ => []
+  | .fix F => F.mvs
+def PF.mvs : {c : Bool} → PF OTy c → List Lean.MVarId
+  | _, .one | _, .X => []
+  | _, .const A => A.mvs
+  | _, .sum f g _ | _, .prod f g _ => f.mvs ++ g.mvs
+end
 
+mutual
 def OTy.bases : OTy → List String
   | .base n => [n]
   | .prod a b | .sum a b => a.bases ++ b.bases
   | .arr a => a.bases
   | .mv _ => []
+  | .fix F => F.bases
+def PF.bases : {c : Bool} → PF OTy c → List String
+  | _, .one | _, .X => []
+  | _, .const A => A.bases
+  | _, .sum f g _ | _, .prod f g _ => f.bases ++ g.bases
+end
 
 /-- Let-generalisation of the body `x` of the definition `n`: each object it made (a metavariable numbered from `k`
     on) that is still open and that neither a use nor the result reaches (`keep`) becomes the object variable `n#i`.
@@ -2427,6 +2506,7 @@ variable (objs : Objs) (mc : Lean.MetavarContext) (dp : Pos) (den : Bool)
 
 def toObj (o : OTy) : Except Err Obj := objOf objs dp (zonk mc o)
 
+mutual
 /-- Whether `o` names no object variable: a constant generic over `X` is built at a placeholder of `X` and run at the
     object of each use (`Tm.instObj`), so what holds of the placeholder (`Obj.flat`) is not known of `X`. -/
 def OTy.fixed (objs : Objs) : OTy → Bool
@@ -2434,6 +2514,12 @@ def OTy.fixed (objs : Objs) : OTy → Bool
   | .prod a b | .sum a b => a.fixed objs && b.fixed objs
   | .arr a => a.fixed objs
   | .mv _ => false
+  | .fix F => F.fixed objs
+def PF.fixed (objs : Objs) : {c : Bool} → PF OTy c → Bool
+  | _, .one | _, .X => true
+  | _, .const A => A.fixed objs
+  | _, .sum f g _ | _, .prod f g _ => f.fixed objs && g.fixed objs
+end
 
 /-- `t` at the objects `A ⟶ B`: the cast is the equality `build` decided. -/
 def at? {A B : Obj} (r : Res) : Except Err (Tm A B) :=
@@ -2757,6 +2843,11 @@ def build (δ : Dem) : Pre → Except Err Res
   | .mem b => return ⟨_, _, .mem (B := ← toObj objs mc dp b)⟩
   | .inl a b => return ⟨_, _, .inl (A := ← toObj objs mc dp a) (B := ← toObj objs mc dp b)⟩
   | .inr a b => return ⟨_, _, .inr (A := ← toObj objs mc dp a) (B := ← toObj objs mc dp b)⟩
+  -- `α` by its target, solved by now (`constant`): `fix F`'s constructor, else the array's `[nil, cons]`
+  | .alpha t l => match zonk mc t, l with
+    | .fix F, _ => do let F ← pfObjOf objs dp F; pure ⟨_, _, .alpha F rfl⟩
+    | _, some l => build δ l
+    | _, none => internal dp s!"α reads its target {zonk mc t}, which is no `fix F`"
   -- the row's objects are checked where `Expand.primE` fits its constant at them (`primsFit`, `node`). The one rule
   -- (tm-minimal §6, O3): a row needs a universe iff it has `num` variables; it runs as itself where each is unbounded,
   -- cut to the universes (`Prim.cut`) where each bounded one is `0…k` or an atom of `r.native`, and as its
