@@ -1712,6 +1712,149 @@ theorem compCuts_ok {bound : Nat} {n N K : USize} {p g f cR cS w P : Enc} {o : O
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     omega
 
+open Rel.Verify Enc in
+/-- **`compGroups`' expansion is at most `n · m` rows**: the prefix sum of `w` answers, and its last word is
+    `Σ cR[G] · cS[G]`, where the groups are disjoint (`Σ cR = n`) and each `cS[G] ≤ m` (as in `Tab.compOne_canon`). -/
+theorem compGroups_rows {A B C : Obj} {L : Tab A B} {S : Tab B C} {N K : USize} {p g f cR cS w : Enc}
+    (h : L.compGroups S = .ok (N, p, g, f, K, cR, cS, w)) :
+    (∃ P, colPrefix .add K w = .ok P) ∧ ∀ P (hP : colPrefix .add K w = .ok P),
+      lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 ≤ L.n.toNat * S.n.toNat := by
+  dsimp only [Tab.compGroups] at h
+  split at h; · cases h
+  rename_i hnm
+  simp only [bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨N0, hcat, h⟩ := h; try dsimp only at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨es, hes, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨vs, p0⟩, hasc, h⟩ := h; try dsimp only at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨k, g0, f0⟩, hseen, h⟩ := h; try dsimp only at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨lt, hlt, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨cR0, hcR, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨c1, hc1, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨cnt, hcnt, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨cS0, hcS, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨w0, hw, h⟩ := h
+  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  obtain ⟨-, -, -, -, hK0, -, -, hw0⟩ := h
+  subst hK0 hw0
+  have hNn := catRows_ok hcat
+  have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+  have hNU := N0.toNat_lt_size
+  obtain ⟨cs, hcs, hp, hkq⟩ := kasc_grade hasc (ValsB.cols_wf _ hes)
+  obtain ⟨hperm, hsort⟩ := ascGrade_spec N0.toNat (ascKeys N0 es)
+  obtain ⟨hk, hg, hf⟩ := kseen_ok hseen
+  generalize ascGrade N0.toNat (ascKeys N0 es) = ps at hp hkq hperm hsort
+  generalize seenKey N0 ((es.map (·.1)).zip vs) = Kk at hk hg hf hkq
+  have hlen : ps.length = N0.toNat := by simpa using hperm.length_eq
+  have hpsN : ∀ q < N0.toNat, ps[q]?.getD 0 < N0.toNat := fun q hq => by
+    rw [List.getElem?_eq_getElem (by omega), Option.getD_some]
+    exact List.mem_range.1 (hperm.mem_iff.1 (List.getElem_mem _))
+  have hkN : k ≤ N0.toNat := by rw [hk]; unfold firstsOf; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+  have hK : k.toUSize.toNat = k := USize.toNat_ofNat_of_lt' (by omega)
+  have hpw : ∀ q < N0.toNat, (raw .i64 N0 p0)[q]?.getD 0 = (ps[q]?.getD 0).toUInt64 := fun q hq => by
+    rw [hp]; simp [List.getElem?_eq_getElem (show q < ps.length by omega)]
+  have hgw : ∀ q < N0.toNat, (raw .i64 N0 g0)[q]?.getD 0 = (Verify.groupOf Kk N0.toNat q).toUInt64 := fun q hq => by
+    rw [hg, (wordsFoR_closed _ (by simp)).2.1]; simp [hq]
+  have hgr : ∀ q < N0.toNat, Verify.groupOf Kk N0.toNat q < k := fun q hq => by
+    have := groupOf_lt (g := Kk) (m := N0.toNat) hq; omega
+  have hnU : L.n.toUInt64 = L.n.toNat.toUInt64 := UInt64.toNat_inj.mp (by simp <;> omega)
+  have hltw : ∀ q < N0.toNat, (raw .i64 N0 lt)[q]?.getD 0 =
+      if decide (ps[q]?.getD 0 < L.n.toNat) then 1 else 0 := fun q hq => by
+    have e := (colMap_post hlt).2 q hq
+    -- `gt` with the constant on its left is `lt` with it on its right, by `Op.eval`
+    change Op.lt.eval ((raw .i64 N0 p0)[q]?.getD 0) L.n.toUInt64 = _ at e
+    rw [hpw q hq, hnU,
+      eval_lt_nat (by have := hpsN q hq; omega) (by omega), Except.ok.injEq] at e
+    rw [← e]; simp
+  obtain ⟨cRN, hcRN⟩ : ∃ F : Nat → Nat, F = fun G => (List.range N0.toNat).countP
+      fun q => Verify.groupOf Kk N0.toNat q == G && decide (ps[q]?.getD 0 < L.n.toNat) := ⟨_, rfl⟩
+  obtain ⟨cntN, hcntN⟩ : ∃ F : Nat → Nat, F = fun G => (List.range N0.toNat).countP
+      fun q => Verify.groupOf Kk N0.toNat q == G && true := ⟨_, rfl⟩
+  have hcRw : ∀ G < k, (raw .i64 k.toUSize cR0)[G]?.getD 0 = (cRN G).toUInt64 := fun G hG => by
+    rw [scatter_add_count hcR ((colMap_closed (by lockstep) hlt).2.2) (Verify.groupOf Kk N0.toNat)
+      (fun q => decide (ps[q]?.getD 0 < L.n.toNat)) hgw (fun q hq => by have := hgr q hq; omega) hltw G (by omega), hcRN]
+  have hcntw : ∀ G < k, (raw .i64 k.toUSize cnt)[G]?.getD 0 = (cntN G).toUInt64 := fun G hG => by
+    rw [scatter_add_count hcnt (kscatter_plain hc1 rfl) (Verify.groupOf Kk N0.toNat) (fun _ => true) hgw
+      (fun q hq => by have := hgr q hq; omega) (fun q hq => by rw [colConst_raw hc1]; simp [hq]) G (by omega), hcntN]
+  have hle : ∀ G, cRN G ≤ cntN G := fun G => by
+    rw [hcRN, hcntN]; exact List.countP_mono_left fun x _ hx => by simp at hx ⊢; exact hx.1
+  have hmap : (List.range N0.toNat).map (fun q => ps[q]?.getD 0) = ps :=
+    List.ext_getElem (by simp [hlen]) fun i h1 h2 => by simp [List.getElem?_eq_getElem h2]
+  have hcntR : (List.range N0.toNat).countP (fun q => decide (ps[q]?.getD 0 < L.n.toNat)) = L.n.toNat := by
+    have := List.countP_map (p := fun x => decide (x < L.n.toNat)) (f := fun q => ps[q]?.getD 0)
+      (l := List.range N0.toNat)
+    rw [hmap, hperm.countP_eq, countP_range_lt] at this
+    rw [show (fun q => decide (ps[q]?.getD 0 < L.n.toNat)) =
+      (fun x => decide (x < L.n.toNat)) ∘ (fun q => ps[q]?.getD 0) from rfl, ← this]; omega
+  have hsumR : ((List.range k).map cRN).sum = L.n.toNat := by
+    have := sum_countP_groups (Verify.groupOf Kk N0.toNat) (fun q => decide (ps[q]?.getD 0 < L.n.toNat))
+      (List.range N0.toNat) k
+    simp only at this
+    rw [hcRN, this]
+    exact (List.countP_congr fun q hq => by simp [hgr q (List.mem_range.1 hq)]).trans hcntR
+  have hbm : ∀ G, cntN G - cRN G ≤ S.n.toNat := fun G => by
+    have h1 := countP_split (fun q => Verify.groupOf Kk N0.toNat q == G && true)
+      (fun q => decide (ps[q]?.getD 0 < L.n.toNat)) (List.range N0.toNat)
+    have h2 := countP_split (fun _ => true) (fun q => decide (ps[q]?.getD 0 < L.n.toNat)) (List.range N0.toNat)
+    have h3 : (List.range N0.toNat).countP (fun q => (Verify.groupOf Kk N0.toNat q == G && true) &&
+        !decide (ps[q]?.getD 0 < L.n.toNat)) ≤
+        (List.range N0.toNat).countP (fun q => true && !decide (ps[q]?.getD 0 < L.n.toNat)) :=
+      List.countP_mono_left fun x _ hx => by simp at hx ⊢; exact hx.2
+    have h4 : (List.range N0.toNat).countP (fun q => (Verify.groupOf Kk N0.toNat q == G && true) &&
+        decide (ps[q]?.getD 0 < L.n.toNat)) = cRN G := by
+      rw [hcRN]; exact List.countP_congr fun x _ => by simp
+    have h5 : (List.range N0.toNat).countP (fun q => true && decide (ps[q]?.getD 0 < L.n.toNat)) = L.n.toNat := by
+      exact (List.countP_congr fun x _ => by simp).trans hcntR
+    have h6 : (List.range N0.toNat).countP (fun _ => true) = N0.toNat := by simp
+    have h7 : cntN G = (List.range N0.toNat).countP (fun q => Verify.groupOf Kk N0.toNat q == G && true) := by
+      rw [hcntN]
+    omega
+  obtain ⟨wN, hwN⟩ : ∃ F : Nat → Nat, F = fun G => cRN G * (cntN G - cRN G) := ⟨_, rfl⟩
+  have hSk : ((List.range k).map wN).sum ≤ L.n.toNat * S.n.toNat := by
+    have := sum_mul_le cRN (fun G => cntN G - cRN G) S.n.toNat hbm k
+    rw [hsumR, Nat.mul_comm S.n.toNat] at this; rw [hwN]; exact this
+  have hcSw : ∀ G < k, (raw .i64 k.toUSize cS0)[G]?.getD 0 = (cntN G - cRN G).toUInt64 := fun G hG => by
+    have e := (colMap_raw hcS).2.2.2 G (by omega)
+    rw [hcntw G hG, hcRw G hG] at e; simp only [Op.eval, Except.ok.injEq] at e
+    rw [← e, toUInt64_sub (hle G)]
+  have hww : ∀ G < k.toUSize.toNat, (raw .i64 k.toUSize w0)[G]?.getD 0 = (wN G).toUInt64 := fun G hG => by
+    have e := (colMap_raw hw).2.2.2 G hG
+    rw [hcRw G (by omega), hcSw G (by omega)] at e; simp only [Op.eval, Except.ok.injEq] at e
+    rw [← e, hwN]; exact (UInt64.ofNat_mul _ _).symm
+  refine ⟨?_, fun P hP => ?_⟩
+  · -- the prefix sum answers: one `kscan .add` from a `colConst` seed (as `whereCol_ok`)
+    obtain ⟨md, pk, hz'⟩ := colConst_ok k.toUSize 0
+    have zv : Enc.Valid k.toUSize (.foR md pk) := (kscatter_closed hz').1
+    have sz := (foRWords_raw _ _ _ _ ((foRWords_valid "" k.toUSize _).1 zv)).2
+    obtain ⟨sk, hsk⟩ := kscan_ok (op := .add) (rev := false) (s := .i64) (t := .i64) (n := k.toUSize)
+      (seg := some (.foR md pk)) (c := .foR md pk) (cs := [w0]) (fun _ h => by cases h; simp [Enc.raw])
+      (by simp [sz, (colMap_raw hw).2.2.1])
+      (by simp [(colMap_closed (by lockstep) hw).2.2]; exact kscatter_plain hz' rfl)
+      (kscanStream_ne (by decide) _ _ _) rfl (by simp [Op.eval])
+    have hsk' : kscan .add false .i64 .i64 k.toUSize (some (.foR md pk))
+        [(k.toUSize, .foR md pk), (k.toUSize, w0)] = .ok sk := hsk
+    exact ⟨sk.1, by unfold colPrefix; simp only [hz', hsk', bind, Except.bind, pure, Except.pure]⟩
+  · obtain ⟨_, _, -, hk0, hr0e⟩ := colPrefix_kscan hP
+    have hl := colPrefix_add_sum hP wN hww
+    rw [lastCount_eq (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 (hr0e ▸ kscan_foR hk0)
+      (x := ((List.range k).map wN).sum) (by omega)
+      (fun h0 => by rw [hl _ (by omega), hK, Nat.sub_add_cancel (by omega)])
+      (fun h0 => by rw [hK] at h0; subst h0; rfl)]
+    exact hSk
+
+/-- **Within `bound ≥ n · m` the cuts are one block**: `compCuts` answers `none` (`compGroups_rows`). -/
+theorem compCuts_none {A B C : Obj} {L : Tab A B} {S : Tab B C} {bound : Nat} (hb : L.n.toNat * S.n.toNat ≤ bound)
+    {x : USize × Enc × Enc × Enc × USize × Enc × Enc × Enc} (hx : L.compGroups S = .ok x) :
+    Tab.compCuts bound L.n x = .ok none := by
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  obtain ⟨⟨P, hP⟩, hle⟩ := compGroups_rows hx
+  unfold Tab.compCuts
+  dsimp only
+  split
+  · rename_i hP'; rw [hP] at hP'; cases hP'
+  · rename_i P' hP'
+    rw [if_pos (Nat.le_trans (hle P' hP') hb)]; rfl
+
 /-- A branch `b` of an `iteT` on sides of the shapes `ks`, `vs` runs from any register count and functions: what
     `iteT_true_builds` / `iteT_false_builds` ask of the branch not taken, which no lemma proves (as G2, E12). -/
 def BranchRuns (ks vs : Cols) (b : Bld TabB) : Prop := ∀ (c n : Nat) (fg1 : Array Fun × Array Fun), ∃ re je n' fg2,
@@ -3255,11 +3398,10 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     hbl hrt hre ho
     fun fg3 W Rn' ext _ _ s1 s2 h => ⟨fg3, h' fg3 W Rn' (fun h => ext (hext h)) (s1.trans s1k) (s2.trans s2v) h⟩
 
-/-- `compPairs` is `compGroups` then `compFrom blockRows` where, below `L.n · S.n ≤ blockRows` (`compWith`'s `compOne`
-    branch), the cuts are one block: `compWithB` does not repeat that test, so there it must take `compExpand` too. -/
-theorem compPairs_eq_compFrom {A B C : Obj} {L : Tab A B} {S : Tab B C} {T : Tab A C} (h : Tab.compPairs L S = .ok T)
-    (ho : L.n.toNat * S.n.toNat ≤ Tab.blockRows → ∀ x, L.compGroups S = .ok x →
-      Tab.compCuts Tab.blockRows L.n x = .ok none) :
+/-- `compPairs` is `compGroups` then `compFrom blockRows`: below `L.n · S.n ≤ blockRows` (`compWith`'s `compOne`
+    branch) the cuts are one block (`compCuts_none`), so `compWithB`, which does not repeat that test, takes
+    `compExpand` there too. -/
+theorem compPairs_eq_compFrom {A B C : Obj} {L : Tab A B} {S : Tab B C} {T : Tab A C} (h : Tab.compPairs L S = .ok T) :
     (L.compGroups S >>= Tab.compFrom Tab.blockRows L S) = .ok T := by
   unfold Tab.compPairs at h
   split at h
@@ -3269,7 +3411,7 @@ theorem compPairs_eq_compFrom {A B C : Obj} {L : Tab A B} {S : Tab B C} {T : Tab
       unfold Tab.compOne at h
       obtain ⟨x, hx, h⟩ := except_bind_ok h
       have hf : Tab.compFrom Tab.blockRows L S x = Tab.compExpand L S x := by
-        simp only [Tab.compFrom, ho hb x hx]; rfl
+        simp only [Tab.compFrom, compCuts_none hb hx]; rfl
       rw [hx]; show Tab.compFrom Tab.blockRows L S x = _; rw [hf]; exact h
     · exact h
   · obtain ⟨x, hx, h⟩ := except_bind_ok h
@@ -3278,26 +3420,77 @@ theorem compPairs_eq_compFrom {A B C : Obj} {L : Tab A B} {S : Tab B C} {T : Tab
     · cases h
     · simpa only [hx, bind, Except.bind] using h
 
-/-- **`compB` builds `Tab.compPairs`** (`CompPairsSpec compB` without `OneBlock`): the blocks past `blockRows` are
-    covered; `OneBlock` stays only below `L.n · S.n ≤ blockRows`, where `compWith` takes `compOne`. The block and branch
-    kernel facts are `CompWithPre`, the block loop's run `CompLoopRuns` inside its `BlocksPre`. -/
-theorem compPairsB_blocks_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (a b c : Obj)
-    (hP : TabSpec a c Tab.pack (fun T => packT T)) {fg : Array Fun × Array Fun} {L : Tab a b} {S : Tab b c}
-    {T : Tab a c} {TL TS : TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
-    (hLk : ColsOf a TL.key) (hLv : ColsOf b TL.val) (hSk : ColsOf b TS.key) (hSv : ColsOf c TS.val)
-    (hL : TL.regs.mapM (fun i => rs[i]?) = some (.size L.n :: (L.key.regVals ++ L.val.regVals)))
-    (hS : TS.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
-    (hp : Tab.compPairs L S = .ok T)
-    (ho : L.n.toNat * S.n.toNat ≤ Tab.blockRows → ∀ x, L.compGroups S = .ok x →
-      Tab.compCuts Tab.blockRows L.n x = .ok none)
-    (hpre : CompPre a b c L S) (hpost : CompPost a b c L T) (hw : CompWithPre a b c Tab.blockRows L S)
-    (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+/-- **`comp` builds `Tab.compPairs`** (what `pairB` runs): a table `L` of `a`-key and `b`-value columns in registers,
+    `S` of `b` and `c`; `kk` continues on a table of `a` and `c` columns holding the answer `T`. The kernel premises are
+    `CompPre`, `CompPost` and, for the blocks past `blockRows`, `CompWithPre`. -/
+def CompPairsSpec (comp : TabB → TabB → Bld TabB) (a b c : Obj) : Prop := ∀ {fg : Array Fun × Array Fun} {L : Tab a b}
+    {S : Tab b c} {T : Tab a c} {TL TS : TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}, ColsOf a TL.key →
+    ColsOf b TL.val → ColsOf b TS.key → ColsOf c TS.val →
+    TL.regs.mapM (fun i => rs[i]?) = some (.size L.n :: (L.key.regVals ++ L.val.regVals)) →
+    TS.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
+    Tab.compPairs L S = .ok T → CompPre a b c L S → CompPost a b c L T → CompWithPre a b c Tab.blockRows L S →
+    Ordered fg.1 →
+    (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → ColsOf a U.key → ColsOf c U.val →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
+      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf fg fg' (comp TL TS >>= kk) rs out
+
+/-- **`compB` builds `Tab.compPairs`**, one block or many: `compWithB_builds` at `compPairs_eq_compFrom`. -/
+theorem compPairsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (a b c : Obj)
+    (hP : TabSpec a c Tab.pack (fun T => packT T)) : CompPairsSpec compB a b c :=
+  fun hLk hLv hSk hSv hL hS hp hpre hpost hw hfo hkk =>
+    compWithB_builds hc h63 a b c hP hLk hLv hSk hSv hL hS (compPairs_eq_compFrom hp) hpre hpost hw hfo
+      fun fg2 W ys he hf ho2 hsk hsv hr => hkk fg2 W ys he hf ho2 (ColsOf.shape a hLk hsk) (ColsOf.shape c hSv hsv) hr
+
+/-- **`pairB` builds `Tab.pair`**: the rebracketing of the key (`repath`) keeps the registers, and `compB` builds the
+    `compPairs` of the rebracketed `R` with `S` (`compPairsB_builds`). -/
+theorem pairB_builds {A B C : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hP : TabSpec (.prod A B) C Tab.pack (fun T => packT T)) {fg : Array Fun × Array Fun} {R : Tab A B}
+    {S : Tab A C} {T : Tab A (.prod B C)} {RB SB : TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
+    (hRk : ColsOf A RB.key) (hRv : ColsOf B RB.val) (hSk : ColsOf A SB.key) (hSv : ColsOf C SB.val)
+    (hR : RB.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
+    (hS : SB.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
+    (hp : R.pair S = .ok T) (hfo : Ordered fg.1)
+    (hpre : CompPre (.prod A B) A C ⟨R.n, (R.key, R.val), R.key⟩ S)
+    (hpost : ∀ T' : Tab (.prod A B) C, Tab.compPairs (⟨R.n, (R.key, R.val), R.key⟩ : Tab (.prod A B) A) S = .ok T' →
+      CompPost (.prod A B) A C ⟨R.n, (R.key, R.val), R.key⟩ T')
+    (hw : CompWithPre (.prod A B) A C Tab.blockRows ⟨R.n, (R.key, R.val), R.key⟩ S)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+      Ordered fg2.1 → ColsOf A U.key → ColsOf (.prod B C) U.val →
+      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (compB TL TS >>= kk) rs out :=
-  compWithB_builds hc h63 a b c hP hLk hLv hSk hSv hL hS (compPairs_eq_compFrom hp ho) hpre hpost hw hfo
-    fun fg2 W ys he hf ho2 hsk hsv hr => hkk fg2 W ys he hf ho2 (ColsOf.shape a hLk hsk) (ColsOf.shape c hSv hsv) hr
+    ∃ fg', Builds abiOf fg fg' (pairB A B C RB SB >>= kk) rs out := by
+  simp only [Tab.pair, Functor.map, Except.map] at hp
+  split at hp
+  · cases hp
+  rename_i T' hT'
+  cases hp
+  simp only [TabB.regs] at hR hS
+  obtain ⟨hn, hx⟩ := mapM_get_cons hR
+  simp only [Cols.regs_append] at hx
+  obtain ⟨hx1, hx2⟩ := mapM_split (ColsOf.regs_length hRk R.key) hx
+  obtain ⟨k1, e1, g1, r1⟩ := repath_eq A (pre := ".1") hRk
+  obtain ⟨v1, e2, g2, r2⟩ := repath_eq B (pre := ".2") hRv
+  unfold pairB
+  simp only [bind_assoc, e1, e2, pure_bind]
+  refine compPairsB_builds hc h63 (.prod A B) A C hP (L := ⟨R.n, (R.key, R.val), R.key⟩) (TL := ⟨RB.n, k1 ++ v1, RB.key⟩)
+    ?_ ?_ hSk hSv ?_ ?_ hT' hpre (hpost _ hT') hw hfo ?_
+  · exact ⟨k1, v1, rfl, g1, g2⟩
+  · exact hRk
+  · simp only [TabB.regs, Cols.regs_append, r1, r2, List.mapM_cons, hn, List.mapM_append, hx2, hx1]
+    rfl
+  · exact hS
+  · intro fg2 U ys he hf ho hU1 hU2 hU
+    obtain ⟨c1, c2, h, h1, h2⟩ := hU1
+    obtain ⟨c1', e3, g3, r3⟩ := repath_eq A (pre := "") h1
+    obtain ⟨c2', e4, g4, r4⟩ := repath_eq B (pre := ".1") h2
+    obtain ⟨v', e5, g5, r5⟩ := repath_eq C (pre := ".2") hU2
+    have ht : U.key.take (objWidth A) = c1 := by rw [h]; simp [← ColsOf.length_eq h1]
+    have hd : U.key.drop (objWidth A) = c2 := by rw [h]; simp [← ColsOf.length_eq h1]
+    simp only [ht, hd, e3, e4, e5, bind_assoc, pure_bind]
+    refine hkk fg2 ⟨U.n, c1', c2' ++ v'⟩ ys he hf ho g3 ⟨c2', v', rfl, g4, g5⟩ ?_
+    simp only [TabB.regs, h, Cols.regs_append, r3, r4, r5] at hU ⊢
+    simpa [ValsB.regVals, List.append_assoc] using hU
 
 end Rel.Lang.Plan
