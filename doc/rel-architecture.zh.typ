@@ -1332,7 +1332,7 @@ T5 与带撇的版本在 `Rel/Lang/Laws/Along.lean`，形式同 `Laws/AopS2_10` 
 
 == 程序与测量
 
-提交 1d4d9b2。每个程序用 `theorem n if A ⊑ B : L = R by lemma` 陈述它的断言：
+提交 1d4d9b2。每个程序用 `theorem n if A ⊑ B then L = R by lemma` 陈述它的断言：
 - `Rel/Programs/AllBy.lean`：`allBy`、`allByDiv`（`all` 形式与除法形式相等，T5）。
 - `Rel/Programs/AnyPull.lean`：`anyPull`、`anyPullRan`（`any(c, pull(c, Q)) = ran(c) ∩ Q`，T3'）。
 - 前提 `A ⊑ B` 是定理的假设；对字面量数据证明它们是条目 ADJ-P3。

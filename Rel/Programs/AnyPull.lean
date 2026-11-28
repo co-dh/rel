@@ -22,7 +22,7 @@ rel_program anyPull where
     test out = {(A,A),(C,C)}
     theorem qCorefl : Q ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
     theorem cSimple : c° c ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
-    theorem ranLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 : out = ran(c) ∩ Q by Rel.Lang.Tm.anyCall_pullCall_den
+    theorem ranLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 then out = ran(c) ∩ Q by Rel.Lang.Tm.anyCall_pullCall_den
     -- `ranLaw`'s `if`s are `qCorefl` and `cSimple`
     theorem ranMeet : out = ran(c) ∩ Q := calc
       out
@@ -41,7 +41,7 @@ rel_program anyPullRan where
     test out = {(A,A),(C,C)}
     theorem qCorefl : Q ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
     theorem cSimple : c° c ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
-    theorem pullLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 : any(c, pull(c, Q)) = out by Rel.Lang.Tm.anyCall_pullCall_den
+    theorem pullLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 then any(c, pull(c, Q)) = out by Rel.Lang.Tm.anyCall_pullCall_den
     -- `pullLaw`'s `if`s are `qCorefl` and `cSimple`
     theorem anyPull : any(c, pull(c, Q)) = out := calc
       any(c, pull(c, Q))

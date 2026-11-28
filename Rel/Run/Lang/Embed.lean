@@ -75,6 +75,9 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
   Parse.fresh p n (← get).taken
   let ps ← params s n (opt s[2])
   let proof ← proofOf s n
+  -- `if hs then` and `:` are exclusive: the grammar reads both optional so that this one message names the rule
+  if (s[4].getNumArgs == 0) == (s[5].getNumArgs == 0) then
+    failAt s s!"theorem `{n}`: write `:` before the statement, or `if hypotheses then` when it has hypotheses, not both"
   if s[3].getNumArgs != 0 && !ps.isEmpty then
     failAt s[3] s!"`on` evaluates a theorem with no parameters; `{n}` has {ps.length}"
   let outer := (← get).known

@@ -10,8 +10,8 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA5_7 where
-    theorem compSlides(Ta : α ⟶ α', Tb : β ⟶ β', Tc : γ ⟶ γ', X : α' ⟶ β', X' : α ⟶ β, Y : β' ⟶ γ', Y' : β ⟶ γ) if Ta X ⊑ X' Tb, Tb Y ⊑ Y' Tc : Ta (X Y) ⊑ (X' Y') Tc by Rel.Lang.Tm.comp_slides_den  -- Freyd.Alg.comp_slides, 05-datatypes.typ:844
-    theorem unionSlides(Ta : α ⟶ α', Tb : β ⟶ β', X : α' ⟶ β', Y : α' ⟶ β', X' : α ⟶ β, Y' : α ⟶ β) if Ta X ⊑ X' Tb, Ta Y ⊑ Y' Tb : Ta (X ∪ Y) ⊑ (X' ∪ Y') Tb by Rel.Lang.Tm.union_slides_den  -- Freyd.Alg.union_slides, 05-datatypes.typ:804
+    theorem compSlides(Ta : α ⟶ α', Tb : β ⟶ β', Tc : γ ⟶ γ', X : α' ⟶ β', X' : α ⟶ β, Y : β' ⟶ γ', Y' : β ⟶ γ) if Ta X ⊑ X' Tb, Tb Y ⊑ Y' Tc then Ta (X Y) ⊑ (X' Y') Tc by Rel.Lang.Tm.comp_slides_den  -- Freyd.Alg.comp_slides, 05-datatypes.typ:844
+    theorem unionSlides(Ta : α ⟶ α', Tb : β ⟶ β', X : α' ⟶ β', Y : α' ⟶ β', X' : α ⟶ β, Y' : α ⟶ β) if Ta X ⊑ X' Tb, Ta Y ⊑ Y' Tb then Ta (X ∪ Y) ⊑ (X' ∪ Y') Tb by Rel.Lang.Tm.union_slides_den  -- Freyd.Alg.union_slides, 05-datatypes.typ:804
     -- not ported: Freyd.Alg.laxNatural_comp_slide (05-datatypes.typ:778): laxNatural_* quantifies over every relation R and a relator F
     -- not ported: Freyd.Alg.laxNatural_hcomp_outer_first (05-datatypes.typ:784): laxNatural_* quantifies over every relation R and a relator F
     -- not ported: Freyd.Alg.laxNatural_union (05-datatypes.typ:800): laxNatural_* quantifies over every relation R and a relator F

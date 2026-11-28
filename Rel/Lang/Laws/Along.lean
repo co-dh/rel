@@ -136,7 +136,7 @@ theorem Tm.pullDef_comp (ρ : Val) {A B C : Obj} (f : Tm A B) (g : Tm B C) (Q : 
 
 A program writes `all(f, P)` as the prelude call node: the body `Tm.allDef (var 2) (var 3)` given `f`, `P` (`Tm.call`
 under two `Tm.arg`s), and a premise `P ⊑ 𝟙` on an object with a universe closes `𝟙` on it, `uni(U) 𝟙`. The theorems
-below are stated at exactly that shape, so `theorem … if P ⊑ 𝟙 : … by` cites them. -/
+below are stated at exactly that shape, so `theorem … if P ⊑ 𝟙 then … by` cites them. -/
 
 /-- A premise `R ⊑ uni(U) 𝟙` (`R ⊑ 𝟙` closed on a universe) makes `R` coreflexive. -/
 theorem corefl_of_le_uni {A : Obj} {m : USize} {U : Vals A m} {ρ : Val} {R : Tm A A}

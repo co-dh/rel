@@ -13,11 +13,11 @@ namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program aopA10_4_Tex where
     -- Freyd.Alg.RelSet.Tex.tex_fusion, 10-greedy.typ:583
-    theorem texFusion(e : 1 ⟶ β, S : δ×β ⟶ β, e' : 1 ⟶ γ, S' : δ×γ ⟶ γ, R : γ ⟶ β) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R : ⦇[e, S]⦈ʳ ⊑ ⦇[e', S']⦈ʳ R by Rel.Lang.Tm.tex_fusion_den
+    theorem texFusion(e : 1 ⟶ β, S : δ×β ⟶ β, e' : 1 ⟶ γ, S' : δ×γ ⟶ γ, R : γ ⟶ β) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R then ⦇[e, S]⦈ʳ ⊑ ⦇[e', S']⦈ʳ R by Rel.Lang.Tm.tex_fusion_den
     -- Freyd.Alg.RelSet.Tex.tex_fusion_condition, 10-greedy.typ:44
-    theorem texFusionCondition(e : 1 ⟶ β, S : δ×β ⟶ β, e' : 1 ⟶ γ, S' : δ×γ ⟶ γ, R : γ ⟶ β) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R : [e, ⟨π₁,π₂R⟩ S] ⊑ [e', S'] R by Rel.Lang.Tm.tex_fusion_condition_den
+    theorem texFusionCondition(e : 1 ⟶ β, S : δ×β ⟶ β, e' : 1 ⟶ γ, S' : δ×γ ⟶ γ, R : γ ⟶ β) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R then [e, ⟨π₁,π₂R⟩ S] ⊑ [e', S'] R by Rel.Lang.Tm.tex_fusion_condition_den
     -- Freyd.Alg.RelSet.Tex.tex_greedy, 10-greedy.typ:46
-    theorem texGreedy(X : α ⟶ [δ], R : [δ] ⟶ [δ]) if 𝟙 ⊑ R, nil ⊤ ⊑ nil R : ((inl° ⊤ inr) ∪ 𝟙) (𝟙 ⊕ (𝟙×X)) [nil, cons] ⊑ (𝟙 ⊕ (𝟙×X)) [nil, cons] R by Rel.Lang.Tm.texGreedy_den
+    theorem texGreedy(X : α ⟶ [δ], R : [δ] ⟶ [δ]) if 𝟙 ⊑ R, nil ⊤ ⊑ nil R then ((inl° ⊤ inr) ∪ 𝟙) (𝟙 ⊕ (𝟙×X)) [nil, cons] ⊑ (𝟙 ⊕ (𝟙×X)) [nil, cons] R by Rel.Lang.Tm.texGreedy_den
 
 -- not ported: round_recip (10-greedy.typ:530): `round°=interval inrange` is the definition of `round` on the host `Real` (a quotient of `Int × Nat`), not a law of relations
 -- not ported: digit_unique (10-greedy.typ:627), f_agree (637), tex_extern (641): statements about `Real`/`Int`/`Fin 65536` host arithmetic (`IsDigit`, `Prog.f`)

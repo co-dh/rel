@@ -94,14 +94,14 @@ rel_program prelude where
     -- Laws of any relation; a map is `dom(f) = 𝟙` and `simple(f)`.
 
     simple(f : α ⟶ β) ≜ f°f ⊑ 𝟙                                   -- f relates each input to at most one output
-    theorem absorption(S : α ⟶ β, R : β ⟶ γ) if dom(Λ(S)) = 𝟙 : (𝟙÷∋)E(S)E(R) = (𝟙÷∋)E(S R) by Rel.Lang.Tm.absorption_den
-    theorem Eunion(R : α ⟶ β) if dom(Λ(R)) = 𝟙 : E(R) = E((𝟙÷∋)E(R))E(∋) by Rel.Lang.Tm.Eunion_den
-    theorem Ecomp(R : α ⟶ β, S : β ⟶ γ) if dom(E(R)) = 𝟙 : E(R S) = E(R)E(S) by Rel.Lang.Tm.Ecomp_den
-    theorem estMap(f : α ⟶ β, R : β ⟶ β) if f°f ⊑ 𝟙 : (𝟙÷∋)E(f)est(R) = f by Rel.Lang.Tm.estMap_den
+    theorem absorption(S : α ⟶ β, R : β ⟶ γ) if dom(Λ(S)) = 𝟙 then (𝟙÷∋)E(S)E(R) = (𝟙÷∋)E(S R) by Rel.Lang.Tm.absorption_den
+    theorem Eunion(R : α ⟶ β) if dom(Λ(R)) = 𝟙 then E(R) = E((𝟙÷∋)E(R))E(∋) by Rel.Lang.Tm.Eunion_den
+    theorem Ecomp(R : α ⟶ β, S : β ⟶ γ) if dom(E(R)) = 𝟙 then E(R S) = E(R)E(S) by Rel.Lang.Tm.Ecomp_den
+    theorem estMap(f : α ⟶ β, R : β ⟶ β) if f°f ⊑ 𝟙 then (𝟙÷∋)E(f)est(R) = f by Rel.Lang.Tm.estMap_den
     theorem permConv : perm° = perm by Rel.Lang.Tm.permConv_den
     theorem starLinear(R : α ⟶ α, S : α ⟶ β) : μX : S ∪ (R X) = star(R) S by Rel.Lang.Tm.starLinear_den  -- a linear recursion is star(R) on S
-    theorem foldUP(e : 1 ⟶ β, S : β×α ⟶ β, X : [α] ⟶ β) if X = nil°e ∪ (snoc°(X×𝟙)S) : X = ⦇[e, S]⦈ by Rel.Lang.Tm.foldUP_den  -- B&dM (5.12): the left fold's universal property
-    theorem foldrUP(e : 1 ⟶ β, S : α×β ⟶ β, X : [α] ⟶ β) if X = nil°e ∪ (cons°(𝟙×X)S) : X = ⦇[e, S]⦈ʳ by Rel.Lang.Tm.foldrUP_den  -- B&dM (5.12): the right fold's universal property
+    theorem foldUP(e : 1 ⟶ β, S : β×α ⟶ β, X : [α] ⟶ β) if X = nil°e ∪ (snoc°(X×𝟙)S) then X = ⦇[e, S]⦈ by Rel.Lang.Tm.foldUP_den  -- B&dM (5.12): the left fold's universal property
+    theorem foldrUP(e : 1 ⟶ β, S : α×β ⟶ β, X : [α] ⟶ β) if X = nil°e ∪ (cons°(𝟙×X)S) then X = ⦇[e, S]⦈ʳ by Rel.Lang.Tm.foldrUP_den  -- B&dM (5.12): the right fold's universal property
 
 end Rel.Programs
 

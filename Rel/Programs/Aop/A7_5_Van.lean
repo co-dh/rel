@@ -17,7 +17,7 @@ rel_program aopA7_5_Van where
     -- Freyd.Alg.RelSet.Van.cons_mono_R, 07-optimisation.typ:1896. Stronger form: `R = ℓ O ℓ°` for a map `ℓ` and an entire
     -- `O`-monotone `u` with `cons ℓ = π₂ ℓ u`; the book's `R = length ≤ length°` is `ℓ = length`, `u = succ`, `O = ≤`
     -- (`length°` has no universe at `[[α]]`, so `R` itself cannot be written)
-    theorem consMonoR(ℓ : [[α]] ⟶ γ, O : γ ⟶ γ, u : γ ⟶ γ) if π₂ ℓ u ⊑ cons ℓ, cons ℓ ⊑ π₂ ℓ u, (u° O) u ⊑ O, dom(u) = 𝟙, dom(ℓ) = 𝟙, ℓ° ℓ ⊑ 𝟙 : (𝟙×(ℓ O ℓ°)) cons ⊑ cons (ℓ O ℓ°) by Rel.Lang.Tm.cons_mono_r_den
+    theorem consMonoR(ℓ : [[α]] ⟶ γ, O : γ ⟶ γ, u : γ ⟶ γ) if π₂ ℓ u ⊑ cons ℓ, cons ℓ ⊑ π₂ ℓ u, (u° O) u ⊑ O, dom(u) = 𝟙, dom(ℓ) = 𝟙, ℓ° ℓ ⊑ 𝟙 then (𝟙×(ℓ O ℓ°)) cons ⊑ cons (ℓ O ℓ°) by Rel.Lang.Tm.cons_mono_r_den
     -- Freyd.Alg.RelSet.Van.RH_le_R, 07-optimisation.typ:1942 (R;H ≜ R ∩ (R° ⇒ H))
     theorem rhLeR(R : α ⟶ α, H : α ⟶ α) : (R ∩ (R° ⇒ H)) ⊑ R by Rel.Lang.Tm.rh_le_r_den
     -- Freyd.Alg.RelSet.Van.inter_le_RH, 07-optimisation.typ:1952

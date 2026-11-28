@@ -16,8 +16,8 @@ rel_program aopA8_1 where
     theorem singletonMapCompEps : τ ∋ = 𝟙 by Rel.Lang.Tm.singleton_comp_eps_den  -- Freyd.Alg.singletonMap_comp_eps, 00-laws.typ:442
     theorem recipCompLamLeRecipEps(T : β ⟶ α) : T° Λ(T) ⊑ ∋° by Rel.Lang.Tm.recip_comp_lam_le_den  -- Freyd.Alg.recip_comp_Λ_le_recip_eps, 00-laws.typ:428
     theorem thinRelCompEpsLe(X : β ⟶ [α], Q : α ⟶ α) : X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) ∋ ⊑ X ∋ by Rel.Lang.Tm.thin_comp_eps_le_den  -- Freyd.Alg.thinRel_comp_eps_le, 08-thinning.typ:35
-    theorem thinRelMono(X : β ⟶ [α], Q : α ⟶ α, R : α ⟶ α) if Q ⊑ R : X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (R° ∋°))) by Rel.Lang.Tm.thin_mono_den  -- Freyd.Alg.thinRel_mono, 08-thinning.typ:41
-    theorem idLeThinRel(X : β ⟶ [α], Q : α ⟶ α) if 𝟙 ⊑ Q : X ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) by Rel.Lang.Tm.refl_le_thin_den  -- Freyd.Alg.id_le_thinRel, 08-thinning.typ:43
+    theorem thinRelMono(X : β ⟶ [α], Q : α ⟶ α, R : α ⟶ α) if Q ⊑ R then X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (R° ∋°))) by Rel.Lang.Tm.thin_mono_den  -- Freyd.Alg.thinRel_mono, 08-thinning.typ:41
+    theorem idLeThinRel(X : β ⟶ [α], Q : α ⟶ α) if 𝟙 ⊑ Q then X ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) by Rel.Lang.Tm.refl_le_thin_den  -- Freyd.Alg.id_le_thinRel, 08-thinning.typ:43
 
 -- not ported: le_Λ_comp_thinRel_iff (Freyd.Alg.le_Λ_comp_thinRel_iff, 08-thinning.typ:33): an `↔` of two conjunctions; its halves need Λ(S) thin(Q), whose `∋/∋` is refused without keys of β (S supplies none for `S / ∋`)
 -- not ported: recip_thinRel_comp_eps_le (08-thinning.typ:38): `thin(Q)° ∋ ⊑ ∋ Q` starts at the bare `[α]`, which has no universe to run `∋°` on; the form `X thin(Q)° ∋` is not a statement of the row

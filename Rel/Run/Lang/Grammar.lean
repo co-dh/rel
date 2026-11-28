@@ -244,9 +244,9 @@ syntax (name := sInfix) "_" relWord "_" "(" relParam,+ ")" (relType)? "≜" rel 
 syntax (name := cReason) (cmpOp)? " := " ("≜")? relWord (noWs "(" rel,+ ")")? : relStep
 syntax (name := cTerm) rel : relStep
 syntax relLink := colGt withPosition(relStep) colGt withPosition(relStep)
--- a hypothesis: `e = f`, `e ⊑ f`, or a test applied; above level 0, so `R : …` after it is no fixed point `μX : φ`
+-- a hypothesis: `e = f`, `e ⊑ f`, or a test applied; above level 0, so no fixed point `μX : φ` starts one
 syntax relHyp := rel:1 (cmpOp rel:1)?
-syntax (name := sTheorem) &"theorem " relWord ("(" relParam,+ ")")? (&" on " rel:max)? (&" if " relHyp,+)? ":"
+syntax (name := sTheorem) &"theorem " relWord ("(" relParam,+ ")")? (&" on " rel:max)? (&" if " relHyp,+ " then ")? (":")?
   rel cmpOp rel (" := " &"calc" colGt withPosition(relStep) relLink+)? (" by " ident)? : relStmt
 
 -- `φ : G₁ ⇝ G₂` (P4 = J, architecture §8.2): `φ` is lax natural from the relator `G₁` to `G₂`. It reads as the theorem

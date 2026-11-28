@@ -23,7 +23,7 @@ elab "#rel_parse " s:str : command => do
 #guard_msgs in #rel_parse "f : A ⟶ A ≜ let x := R; x"
 /-- info: parsed f:A⟶A≜do R -/
 #guard_msgs in #rel_parse "f : A ⟶ A ≜ do R"
-/-- info: parsed f:A⟶A≜if R then S else T -/
+/-- info: <input>:1:17: expected end of input -/
 #guard_msgs in #rel_parse "f : A ⟶ A ≜ if R then S else T"
 /-- info: <input>:1:14: expected ')' -/
 #guard_msgs in #rel_parse "f : A ⟶ A ≜ (R, S)"
