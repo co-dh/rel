@@ -100,7 +100,7 @@ rel_program cylinder where
     theorem movesLax(S : α ⟶ β) : F(S) moves ⊑ moves F(F(S)) by Rel.Lang.Tm.movesLax_den
     theorem transLax(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(P(S)) by Rel.Lang.Tm.transLax_den
     -- B&dM p.181 `P(est(R)) est(R) ⊑ union est(R)`, `union` laid end to end
-    theorem estConcatP(S : α ⟶ α) if S S ⊑ S : P(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcatP_den
+    theorem estConcatP(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcatP_den
     theorem zipLax(S : α ⟶ β) : (𝟙×F(S)) zip ⊑ zip F(𝟙×S) by Rel.Lang.Tm.zipLax_den
 
     theorem fusion if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then (𝟙×F(est(R)))Q ⊑ gen F(est(R)) := calc
