@@ -830,6 +830,29 @@ def compBlocksB (R S : TabB) (nb bid : Nat) : Bld TabB := do
         | _ => throw "comp: not four tables")
     | _ => throw "comp: not three tables"
 
+/-- `compFromWithB`'s `then` branch: the blocks of `compCutsB`, then `compBlocksB` over them. -/
+def compCutBlocksB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) : Bld TabB := do
+  let (nb, bid) ← compCutsB bound R.n x
+  compBlocksB R S nb bid
+
+/-- `b` on the sides `R`, `S` and the groups read back from the pseudo-tables `⟨N, [p, g]⟩`, `⟨K, [f, cR, cS, w]⟩`. -/
+def compGroupsBody (b : TabB → TabB → Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld TabB) :
+    List TabB → Bld TabB
+  | [R, S, G, H] => match G.key, H.key with
+    | [.atom _ _ p, .atom _ _ g], [.atom _ _ f, .atom _ _ cR, .atom _ _ cS, .atom _ _ w] =>
+      b R S (G.n, p, g, f, H.n, cR, cS, w)
+    | _, _ => throw "comp: the groups are not two and four columns"
+  | _ => throw "comp: not four tables"
+
+/-- `b R S x` as a plan function of `R`, `S` and the groups `x`, passed as two pseudo-tables (counts `N`, `K`, the
+    `N`-row words `p`, `g`, the `K`-row words `f`, `cR`, `cS`, `w`): an `iteT` branch's function is typed by closure
+    conversion, which cannot type registers the enclosing function only reads, as `compBlocksB`'s `C`. -/
+def compGroupsT (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat)
+    (b : TabB → TabB → Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld TabB) : Bld TabB :=
+  let (N, p, g, f, K, cR, cS, w) := x
+  funT [R, S, ⟨N, [.atom "" .i64 p, .atom "" .i64 g], []⟩,
+    ⟨K, [.atom "" .i64 f, .atom "" .i64 cR, .atom "" .i64 cS, .atom "" .i64 w], []⟩] (compGroupsBody b)
+
 /-- **`Tab.compFrom bound`** on the groups `x`: `compFromB` where the expansion `T` is within `bound`, else the blocks of
     `compCutsB`, chosen at run time (`T` is a count). -/
 def compFromWithB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) : Bld TabB := do
@@ -838,7 +861,7 @@ def compFromWithB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat × Nat × Na
     let (_, _, _, _, K, _, _, w) := x
     let (_, T) ← prefixB .add K w
     iteT (← call1 (kernel% USize.decLt) #[← lit (.size bound.toUSize), T]) R.key S.val
-      (do let (nb, bid) ← compCutsB bound R.n x; compBlocksB R S nb bid) (compFromB R S x)
+      (compGroupsT R S x (compCutBlocksB bound)) (compGroupsT R S x compFromB)
 
 /-- **`Tab.compWith bound`**: `groupsB`, then `compFromWithB`. `compWith` tests `R.n · S.n ≤ bound` first; that product
     bounds `T`, so there `compFromWithB` takes the one block too, and the test is not repeated. -/

@@ -1256,22 +1256,270 @@ theorem Grows.compBlocksB (R S : TabB) (nb bid : Nat) : Grows (Plan.compBlocksB 
     (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.clampB _ _ _).bind fun _ =>
     Grows.funT fun Us => Grows.compBlocksBody Us
 
-/-- `compFromWithB`'s `then` branch, named: the blocks of `compCutsB`, then `compBlocksB` over them. -/
-def compCutBlocksB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) : Bld TabB := do
-  let (nb, bid) ← compCutsB bound R.n x
-  compBlocksB R S nb bid
-
 theorem compFromWithB_eq (bound : Nat) (R S : TabB) (N p g f K cR cS w : Nat) :
     compFromWithB bound R S (N, p, g, f, K, cR, cS, w) = if 2 ^ 63 ≤ bound then compFromB R S (N, p, g, f, K, cR, cS, w)
       else (do
         let (_, T) ← prefixB .add K w
         iteT (← call1 (kernel% USize.decLt) #[← lit (.size bound.toUSize), T]) R.key S.val
-          (compCutBlocksB bound R S (N, p, g, f, K, cR, cS, w)) (compFromB R S (N, p, g, f, K, cR, cS, w))) := rfl
+          (compGroupsT R S (N, p, g, f, K, cR, cS, w) (compCutBlocksB bound))
+          (compGroupsT R S (N, p, g, f, K, cR, cS, w) compFromB)) := rfl
 
 theorem Grows.compCutBlocksB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) :
     Grows (Plan.compCutBlocksB bound R S x) := by
   unfold Plan.compCutBlocksB
   exact (Grows.compCutsB _ _ _).bind fun ⟨_, _⟩ => Grows.compBlocksB _ _ _ _
+
+theorem Typed.compCutsB {m bound n : Nat} {x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat}
+    (hx : AllGe m (reg8 x)) : Typed m (fun r => m ≤ r.1 ∧ m ≤ r.2) (Plan.compCutsB bound n x) := by
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  simp only [reg8, AllGe, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hx
+  obtain ⟨hN, hp, hg, -, hK, -, -, hw⟩ := hx
+  unfold Plan.compCutsB
+  dsimp only
+  refine (Typed.prefixB hK hw).bind fun q hq => ?_
+  obtain ⟨P, l⟩ := q
+  refine (Typed.mapB hK hq.1 hq.1).bind fun win hwin => (Typed.mapB hK hw hw).bind fun big hbig =>
+    (Typed.posB).bind fun pos hpos => (Typed.mapB hK hpos hpos).bind fun prev hprev =>
+    (Typed.gatherB).bind fun pw hpw => (Typed.gatherB).bind fun pb hpb => (Typed.mapB hK hwin hpw).bind fun c1 hc1 =>
+    (Typed.mapB hK hbig hpb).bind fun c2 hc2 => (Typed.mapB hK hc1 hc2).bind fun cut hcut =>
+    (Typed.mapB hK hpos hpos).bind fun y hy => (Typed.mapB hK hcut hy).bind fun a ha =>
+    (Typed.prefixB hK ha).bind fun q hq => ?_
+  obtain ⟨I, last⟩ := q
+  exact (Typed.scatterB).bind fun _ _ => (Typed.gatherB).bind fun _ _ => (Typed.lit _).bind fun o ho =>
+    (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl; exact hq.2; exact ho)).bind fun nb hnb =>
+    (Typed.gatherB).bind fun b hb => Typed.pure ⟨hnb, hb⟩
+
+theorem Typed.compBlocksB {m nb bid : Nat} {R S : TabB} (hR : AllGe m R.regs) (hS : AllGe m S.regs) (hnb : m ≤ nb)
+    (hbid : m ≤ bid) : Typed m (fun U => AllGe m U.regs) (Plan.compBlocksB R S nb bid) := by
+  have hn : m ≤ R.n := hR _ (by rw [TabB.regs_eq]; simp)
+  rw [compBlocksB_eq]
+  refine (Typed.lit _).bind fun l hl => (Typed.call1 ?_).bind fun g hg => (Typed.guard hg ?_).bind fun _ _ =>
+    (Typed.lit _).bind fun o ho => (Typed.call1 ?_).bind fun s hs => (Typed.clampB hn hbid).bind fun c hc =>
+    Typed.funT ?_ fun Us hUs => Typed.compBlocksBody hUs
+  · intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption
+  · intro a ha; simp at ha; subst ha; exact hnb
+  · intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption
+  · intro a ha
+    obtain ⟨T, hT, hTa⟩ := List.mem_flatMap.1 ha
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hT
+    rcases hT with rfl | rfl | rfl
+    · simp [TabB.regs, Cols.regs, Col.regs] at hTa; omega
+    · exact hR a hTa
+    · exact hS a hTa
+
+theorem Typed.compCutBlocksB {m bound : Nat} {R S : TabB} {x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat}
+    (hR : AllGe m R.regs) (hS : AllGe m S.regs) (hx : AllGe m (reg8 x)) :
+    Typed m (fun U => AllGe m U.regs) (Plan.compCutBlocksB bound R S x) := by
+  unfold Plan.compCutBlocksB
+  exact (Typed.compCutsB hx).bind fun ⟨_, _⟩ ⟨ha, hb⟩ => Typed.compBlocksB hR hS ha hb
+
+/-- Every run of `b` appends at least `k` instructions to the block; at `k = 2` its body is never spliced
+    (`Pushes.ns`). -/
+def Pushes {α : Type} (k : Nat) (b : Bld α) : Prop :=
+  ∀ is n fs gs x s', b.run (is, n, fs, gs) = .ok (x, s') → is.size + k ≤ s'.1.size
+
+theorem Pushes.le {α : Type} {k l : Nat} {b : Bld α} (h : Pushes k b) (hl : l ≤ k) : Pushes l b :=
+  fun is n fs gs x s' hr => by have := h is n fs gs x s' hr; omega
+
+theorem Pushes.typed {α : Type} {Q : α → Prop} {b : Bld α} (h : Typed 0 Q b) : Pushes 0 b :=
+  fun is n fs gs x s' hr => by
+    obtain ⟨js, -, e, -⟩ := h is n fs gs x s' (Nat.zero_le _) hr
+    rw [e, Array.size_append]; omega
+
+theorem Pushes.bind {α β : Type} {k l : Nat} {b : Bld α} {f : α → Bld β} (hb : Pushes k b)
+    (hf : ∀ a, Pushes l (f a)) : Pushes (k + l) (b >>= f) := fun is n fs gs x s' h => by
+  rw [StateT.run_bind] at h
+  obtain ⟨⟨a, ⟨is1, n1, fs1, gs1⟩⟩, h₁, h₂⟩ := bind_ok h
+  have e1 := hb _ _ _ _ _ _ h₁
+  have e2 := hf a _ _ _ _ _ _ h₂
+  simp only at e1 e2; omega
+
+theorem Pushes.lit (v : Val) : Pushes 1 (Plan.lit v) := fun is n fs gs x s' h => by
+  rw [← bind_pure (Plan.lit v), lit_bind_run] at h
+  obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+  simp
+
+theorem Pushes.throw {α : Type} {k : Nat} (e : BErr) : Pushes k (throwThe BErr e : Bld α) :=
+  fun is n fs gs x s' h => by simp [throwThe, MonadExceptOf.throw, Functor.map, Except.map] at h
+
+theorem Pushes.ns {α : Type} {b : Bld α} (h : Pushes 2 b) {n : Nat} {fg : Array Fun × Array Fun} {x : α}
+    {s' : Array Instr × Nat × Array Fun × Array Fun} (hr : b.run (#[], n, fg) = .ok (x, s')) :
+    spliceable s'.1 = false := by
+  have := h _ _ _ _ _ _ hr
+  have hs : ¬ (s'.1.size ≤ 1) := by simp only [List.size_toArray, List.length_nil] at this; omega
+  simp [spliceable, hs]
+
+/-- `compBlocksB` opens with two `lit`s (its guard's bound, the `1` of `nb - 1`). -/
+theorem Pushes.compBlocksB (R S : TabB) (nb bid : Nat) : Pushes 2 (Plan.compBlocksB R S nb bid) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  rw [compBlocksB_eq]
+  exact ((Pushes.lit _).bind fun l => (Pushes.typed (Typed.call1 (m := 0) fun _ _ => z _)).bind fun g =>
+    (Pushes.typed (Typed.guard (z g) fun _ _ => z _)).bind fun _ => (Pushes.lit _).bind fun o =>
+    Pushes.typed ((Typed.call1 (m := 0) fun _ _ => z _).bind fun s _ => (Typed.clampB (z _) (z _)).bind fun c _ =>
+      Typed.funT (fun _ _ => z _) fun Us hUs => Typed.compBlocksBody hUs)).le (by omega)
+
+theorem Pushes.compCutBlocksB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) :
+    Pushes 2 (Plan.compCutBlocksB bound R S x) := by
+  unfold Plan.compCutBlocksB
+  exact ((Pushes.typed (Typed.compCutsB (m := 0) fun _ _ => Nat.zero_le _)).bind fun ⟨_, _⟩ =>
+    Pushes.compBlocksB _ _ _ _).le (by omega)
+
+/-! ### `compGroupsT`: a branch as a plan function of the sides and the groups -/
+
+theorem Grows.compGroupsBody {b : TabB → TabB → Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld TabB}
+    (hb : ∀ R S x, Grows (b R S x)) (Us : List TabB) : Grows (Plan.compGroupsBody b Us) := by
+  rcases Us with _ | ⟨R, _ | ⟨S, _ | ⟨G, _ | ⟨H, _ | ⟨_, _⟩⟩⟩⟩⟩ <;> try exact Grows.throw _
+  simp only [Plan.compGroupsBody]
+  split
+  · exact hb _ _ _
+  · exact Grows.throw _
+
+theorem Grows.compGroupsT {b : TabB → TabB → Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld TabB}
+    (hb : ∀ R S x, Grows (b R S x)) (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) :
+    Grows (Plan.compGroupsT R S x b) := by
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  exact Grows.funT fun Us => Grows.compGroupsBody hb Us
+
+theorem Typed.compGroupsBody {m : Nat} {Q : TabB → Prop}
+    {b : TabB → TabB → Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld TabB}
+    (hb : ∀ R S x, AllGe m R.regs → AllGe m S.regs → AllGe m (reg8 x) → Typed m Q (b R S x)) {Us : List TabB}
+    (hU : AllGe m (Us.flatMap TabB.regs)) : Typed m Q (Plan.compGroupsBody b Us) := by
+  rcases Us with _ | ⟨R, _ | ⟨S, _ | ⟨G, _ | ⟨H, _ | ⟨_, _⟩⟩⟩⟩⟩ <;> try exact Typed.throw _
+  have g : ∀ T ∈ [R, S, G, H], AllGe m T.regs := fun T hT a ha => hU a (List.mem_flatMap.2 ⟨T, hT, ha⟩)
+  have hG := g G (by simp)
+  have hH := g H (by simp)
+  have hGn : m ≤ G.n := hG _ (by rw [TabB.regs_eq]; simp)
+  have hHn : m ≤ H.n := hH _ (by rw [TabB.regs_eq]; simp)
+  have hGk : AllGe m (Cols.regs G.key) := fun a ha => hG a (by rw [TabB.regs_eq]; simp [ha])
+  have hHk : AllGe m (Cols.regs H.key) := fun a ha => hH a (by rw [TabB.regs_eq]; simp [ha])
+  simp only [Plan.compGroupsBody]
+  split
+  · rename_i ek ev
+    rw [ek] at hGk
+    rw [ev] at hHk
+    simp only [AllGe, Cols.regs, Col.regs, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false, forall_eq_or_imp, forall_eq, List.append_nil] at hGk hHk
+    refine hb _ _ _ (g R (by simp)) (g S (by simp)) ?_
+    simp only [reg8, AllGe, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+    exact ⟨hGn, hGk.1, hGk.2, hHk.1, hHn, hHk.2.1, hHk.2.2.1, hHk.2.2.2⟩
+  · exact Typed.throw _
+
+theorem Typed.compGroupsT {m : Nat} {R S : TabB} {x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat}
+    {b : TabB → TabB → Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld TabB}
+    (hR : AllGe m R.regs) (hS : AllGe m S.regs) (hx : AllGe m (reg8 x))
+    (hb : ∀ R S x, AllGe m R.regs → AllGe m S.regs → AllGe m (reg8 x) → Typed m (fun U => AllGe m U.regs) (b R S x)) :
+    Typed m (fun U => AllGe m U.regs) (Plan.compGroupsT R S x b) := by
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  simp only [reg8, AllGe, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hx
+  obtain ⟨hN, hp, hg, hf, hK, hcR, hcS, hw⟩ := hx
+  refine Typed.funT ?_ fun Us hUs => Typed.compGroupsBody hb hUs
+  intro a ha
+  obtain ⟨T, hT, hTa⟩ := List.mem_flatMap.1 ha
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hT
+  rcases hT with rfl | rfl | rfl | rfl
+  · exact hR a hTa
+  · exact hS a hTa
+  · simp [TabB.regs, Cols.regs, Col.regs] at hTa; omega
+  · simp [TabB.regs, Cols.regs, Col.regs] at hTa; omega
+
+/-- **`compGroupsBody b` is never spliced** where `b` is not (`Typed.funTNS`' `hns`). -/
+theorem compGroupsBody_ns {b : TabB → TabB → Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld TabB}
+    (hb : ∀ R S x n fg U s', (b R S x).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false) (Us : List TabB)
+    (n : Nat) (fg : Array Fun × Array Fun) (U : TabB) (s' : Array Instr × Nat × Array Fun × Array Fun)
+    (h : (compGroupsBody b Us).run (#[], n, fg) = .ok (U, s')) : spliceable s'.1 = false := by
+  rcases Us with _ | ⟨R, _ | ⟨S, _ | ⟨G, _ | ⟨H, _ | ⟨_, _⟩⟩⟩⟩⟩ <;> try exact Pushes.ns (Pushes.throw _) h
+  simp only [Plan.compGroupsBody] at h
+  split at h
+  · exact hb _ _ _ _ _ _ _ h
+  · exact Pushes.ns (Pushes.throw _) h
+
+/-- **`compGroupsT` builds what `b` builds**: `R'`, `S'` hold `R`, `S` in `rs` and the registers `x1 … x8` the values
+    `v1 … v8`; `hB` builds `b` on any parameter tables of the shapes of `R'`, `S'` and parameter registers holding the
+    same, and `kk` continues on a table of `R'`'s key and `S'`'s value shape holding `Y`. -/
+theorem compGroupsT_builds {A B C : Obj} {R : Tab A B} {S : Tab B C} {Y : Tab A C} {R' S' : TabB}
+    {x1 x2 x3 x4 x5 x6 x7 x8 : Nat} {v1 v2 v3 v4 v5 v6 v7 v8 : Val}
+    {b : TabB → TabB → Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld TabB}
+    {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
+    (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hSk : ColsOf B S'.key) (hSv : ColsOf C S'.val)
+    (hR : TabHolds R' R rs) (hS : TabHolds S' S rs)
+    (hx : [x1, x2, x3, x4, x5, x6, x7, x8].mapM (fun i => rs[i]?) = some [v1, v2, v3, v4, v5, v6, v7, v8])
+    (hfo : Ordered fg.1) (hb : ∀ R S x, Grows (b R S x))
+    (hT : ∀ m R S x, AllGe m R.regs → AllGe m S.regs → AllGe m (reg8 x) → Typed m (fun _ => True) (b R S x))
+    (hB : ∀ (R1 S1 : TabB) (y1 y2 y3 y4 y5 y6 y7 y8 : Nat) (Rn : Array Val), Extends rs Rn →
+      Cols.shape R1.key = Cols.shape R'.key → Cols.shape R1.val = Cols.shape R'.val →
+      Cols.shape S1.key = Cols.shape S'.key → Cols.shape S1.val = Cols.shape S'.val →
+      TabHolds R1 R Rn → TabHolds S1 S Rn →
+      [y1, y2, y3, y4, y5, y6, y7, y8].mapM (fun i => Rn[i]?) = some [v1, v2, v3, v4, v5, v6, v7, v8] →
+      ∀ (kt : TabB → Bld (Array Nat)) (ot : Array Val), (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (Rn' : Array Val),
+        Extends Rn Rn' → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
+        TabHolds W Y Rn' → Builds abiOf fg2 fg2 (kt W) Rn' ot) →
+      ∃ fg', Builds abiOf fg fg' (b R1 S1 (y1, y2, y3, y4, y5, y6, y7, y8) >>= kt) Rn ot)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+      Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
+      TabHolds W Y (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) b >>= kk) rs out := by
+  obtain ⟨h1, hx'⟩ := mapM_get_cons hx
+  obtain ⟨h2, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨h3, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨h4, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨h5, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨h6, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨h7, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨h8, -⟩ := mapM_get_cons hx'
+  let G : TabB := ⟨x1, [.atom "" .i64 x2, .atom "" .i64 x3], []⟩
+  let H : TabB := ⟨x5, [.atom "" .i64 x4, .atom "" .i64 x6, .atom "" .i64 x7, .atom "" .i64 x8], []⟩
+  show ∃ fg', Builds abiOf fg fg' (funT [R', S', G, H] (compGroupsBody b) >>= kk) rs out
+  have hpv : ([R', S', G, H].flatMap TabB.regs).mapM (fun i => rs[i]?) =
+      some (tabVals R ++ (tabVals S ++ ([v1, v2, v3] ++ [v5, v4, v6, v7, v8]))) := by
+    unfold TabHolds at hR hS
+    rw [List.flatMap_cons, List.flatMap_cons, List.flatMap_cons, List.flatMap_cons, List.flatMap_nil,
+      List.append_nil, List.mapM_append, List.mapM_append, List.mapM_append, hR, hS]
+    simp [G, H, TabB.regs, Cols.regs, Col.regs, h1, h2, h3, h4, h5, h6, h7, h8]
+  obtain ⟨Us, hUs, hsh, hreg⟩ := tabsAt_range [R', S', G, H] rs.size []
+  rw [List.append_nil] at hUs
+  have hall := mapM_range_append rs (tabVals R ++ (tabVals S ++ ([v1, v2, v3] ++ [v5, v4, v6, v7, v8])))
+  rw [← mapM_get_length hpv, ← hreg] at hall
+  have hge : AllGe rs.size (Us.flatMap TabB.regs) := fun a ha => by
+    rw [hreg] at ha; exact (List.mem_range'_1.1 ha).1
+  obtain ⟨U1, U2, U3, U4, rfl⟩ : ∃ U1 U2 U3 U4, Us = [U1, U2, U3, U4] := by
+    have hl : Us.length = 4 := by simpa using congrArg List.length hsh
+    rcases Us with _ | ⟨U1, _ | ⟨U2, _ | ⟨U3, _ | ⟨U4, _ | ⟨U5, Us⟩⟩⟩⟩⟩ <;> simp at hl
+    exact ⟨U1, U2, U3, U4, rfl⟩
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, and_true] at hsh
+  obtain ⟨⟨s1k, s1v⟩, ⟨s2k, s2v⟩, ⟨s3k, s3v⟩, ⟨s4k, s4v⟩⟩ := hsh
+  obtain ⟨n3, k3, w3⟩ := U3
+  obtain ⟨n4, k4, w4⟩ := U4
+  obtain rfl : w3 = [] := by cases w3 with | nil => rfl | cons _ _ => simp [G, Cols.shape] at s3v
+  obtain rfl : w4 = [] := by cases w4 with | nil => rfl | cons _ _ => simp [H, Cols.shape] at s4v
+  obtain ⟨e3, rfl, l3⟩ := Cols.shape_atoms (es := [x2, x3]) s3k
+  obtain ⟨e4, rfl, l4⟩ := Cols.shape_atoms (es := [x4, x6, x7, x8]) s4k
+  obtain ⟨a3, b3, rfl⟩ : ∃ a b, e3 = [a, b] := by
+    rcases e3 with _ | ⟨a, _ | ⟨b, _ | ⟨_, _⟩⟩⟩ <;> simp at l3
+    exact ⟨a, b, rfl⟩
+  obtain ⟨f4, c4, d4, w4', rfl⟩ : ∃ a b c d, e4 = [a, b, c, d] := by
+    rcases e4 with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨_, _⟩⟩⟩⟩⟩ <;> simp at l4
+    exact ⟨a, b, c, d, rfl⟩
+  have hU1k := ColsOf.shape A hRk s1k
+  have hU1v := ColsOf.shape B hRv s1v
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hall
+  obtain ⟨hU1, hall⟩ := mapM_split (by rw [TabB.regs_length hU1k hU1v R]) hall
+  obtain ⟨hU2, hall⟩ := mapM_split (by rw [TabB.regs_length (ColsOf.shape B hSk s2k) (ColsOf.shape C hSv s2v) S]) hall
+  obtain ⟨hU3, hU4⟩ := mapM_split (by simp [TabB.regs, Cols.regs, Col.regs]) hall
+  simp only [TabB.regs, List.map_cons, List.map_nil, List.append_nil, Cols.regs, Col.regs, List.cons_append,
+    List.nil_append] at hU3 hU4
+  obtain ⟨g1, hU3⟩ := mapM_get_cons hU3
+  obtain ⟨g2, hU3⟩ := mapM_get_cons hU3
+  obtain ⟨g3, -⟩ := mapM_get_cons hU3
+  obtain ⟨g5, hU4⟩ := mapM_get_cons hU4
+  obtain ⟨g4, hU4⟩ := mapM_get_cons hU4
+  obtain ⟨g6, hU4⟩ := mapM_get_cons hU4
+  obtain ⟨g7, hU4⟩ := mapM_get_cons hU4
+  obtain ⟨g8, -⟩ := mapM_get_cons hU4
+  refine funTab_builds (K := R'.key) (V := S'.val) hRk hSv (fun _ => reads_of hpv) hUs hfo
+    (fun Ts => Grows.compGroupsBody hb Ts) (Typed.compGroupsBody (hT _) hge) (fun kt ot h' => ?_) hkk
+  simp only [compGroupsBody, List.map_cons, List.map_nil]
+  exact hB U1 U2 n3 a3 b3 f4 n4 c4 d4 w4' _ (fun h => get_app h) s1k s1v s2k s2v hU1 hU2
+    (by simp [g1, g2, g3, g4, g5, g6, g7, g8]) kt ot h'
 
 /-- `compCuts`' answer: `none` exactly where the last word of the prefix sum of `w` is within `bound`; a block count is
     the cuts' last prefix word plus one, so at least one. -/
@@ -1334,8 +1582,9 @@ def BlocksPre (A B C : Obj) (R : Tab A B) (S : Tab B C) (R' S' : TabB) (nb : Nat
 /-- **`compFromWithB` builds `Tab.compFrom bound`**: `R'`, `S'` hold `R`, `S` in `rs`, the registers `x1 … x8`
     `compGroups`' answer. Within `bound` (`compCuts` is `none`) it is `compFromB_builds` with that lemma's kernel
     premises (`hcn` only there); past it `compCutsB_builds` then `compBlocksB_builds` (`hpre` at the cuts' blocks).
-    `hTt`/`hTe`: each `iteT` branch reads registers of the enclosing scope, which no `Typed` lemma covers; `hrt`/`hre`:
-    the branch not taken runs (as G2). `kk` gets no `Ordered`, which `iteT` does not hand on. -/
+    Each `iteT` branch is a plan function of `R'`, `S'` and the groups (`compGroupsT`), typed by `Typed.funTNS` when its
+    body is never spliced: `hns` says so of `compFromB`, which no lemma counts; `hrt`/`hre`: the branch not taken runs
+    (as G2). `kk` gets no `Ordered`, which `iteT` does not hand on. -/
 theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) {bound : Nat}
     {R : Tab A B} {S : Tab B C} {T : Tab A C} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs out : Array Val}
     {Nv Kv : USize} {pv gv fv cRv cSv wv : Enc} {x1 x2 x3 x4 x5 x6 x7 x8 : Nat} {kk : TabB → Bld (Array Nat)}
@@ -1356,10 +1605,9 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
         ∃ r, kscan .max false .i64 .i64 W.n (some z) [(W.n, z), (W.n, g)] [] [] = .ok r)
     (hpre : ∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) →
       BlocksPre A B C R S R' S' nb X)
-    (hTt : ∀ m, Typed m (fun _ => True) (compCutBlocksB bound R' S' (x1, x2, x3, x4, x5, x6, x7, x8)))
-    (hTe : ∀ m, Typed m (fun _ => True) (compFromB R' S' (x1, x2, x3, x4, x5, x6, x7, x8)))
-    (hrt : BranchRuns R'.key S'.val (compCutBlocksB bound R' S' (x1, x2, x3, x4, x5, x6, x7, x8)))
-    (hre : BranchRuns R'.key S'.val (compFromB R' S' (x1, x2, x3, x4, x5, x6, x7, x8)))
+    (hns : ∀ R S x n fg U s', (compFromB R S x).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false)
+    (hrt : BranchRuns R'.key S'.val (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) (compCutBlocksB bound)))
+    (hre : BranchRuns R'.key S'.val (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) compFromB))
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
       GExt fg.2 fg2.2 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
@@ -1441,13 +1689,21 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
       simpa [show ¬ bound < y by have := hon.1 rfl; omega] using hd
     obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := hrt d R2.size fg2
     have hot : Ordered fg3.1 :=
-      ((Grows.iteFlat (Grows.funT fun _ => Grows.compCutBlocksB _ _ _ _)) _ _ _ hr ho2 (by simp [Instr.callsB])).1
+      ((Grows.iteFlat (Grows.funT fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compCutBlocksB _ _ _ _) _ _ _))
+        _ _ _ hr ho2 (by simp [Instr.callsB])).1
     refine iteT_false_builds (T := T) hRk hSv hd' hr ⟨h31, h32⟩ (fun kt ot hc' => ?_) hkk'
-    refine funTab0_builds (Y := T) hRk hSv hot (fun _ => Grows.compFromB _ _ _) (hTe _) (fun kt' ot' h' => ?_)
+    refine funTab0_builds (Y := T) hRk hSv hot (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compFromB _ _ _) _ _ _)
+      ((Typed.funTNS (fun Us hU => Typed.compGroupsBody (fun _ _ _ hR hS hx =>
+        (Typed.compFromB hR hS hx).mono fun _ _ => trivial) hU) (compGroupsBody_ns hns)).mono fun _ _ => trivial)
+      (fun kt' ot' h' => ?_)
       fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, hc' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
-    exact compFromB_builds A B C hRk hRv hSk hSv (mapM_extends hE2 hR) (mapM_extends hE2 hS) (mapM_extends hE2 hx)
-      hT hwn hlt hsub (hcn hC) hot
-      fun fg5 W ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 W (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
+    refine compGroupsT_builds hRk hRv hSk hSv (mapM_extends hE2 hR) (mapM_extends hE2 hS) (mapM_extends hE2 hx) hot
+      (fun _ _ _ => Grows.compFromB _ _ _) (fun _ _ _ _ hR hS hx => (Typed.compFromB hR hS hx).mono fun _ _ => trivial)
+      ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
+    intro R1 S1 y1 y2 y3 y4 y5 y6 y7 y8 Rn _ a1 a2 a3 a4 hR1 hS1 hy kt2 ot2 hc2
+    exact compFromB_builds A B C (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2) (ColsOf.shape B hSk a3)
+      (ColsOf.shape C hSv a4) hR1 hS1 hy hT hwn hlt hsub (hcn hC) hot
+      fun fg5 W ys5 _ _ _ s1 s2 h => ⟨fg5, hc2 fg5 W (Rn ++ ys5) (fun h => get_app h) (s1.trans a1) (s2.trans a4) h⟩
   · -- past `bound`: the `then` branch, `compCutsB` then `compBlocksB`; the `else` branch only runs
     dsimp only at hT
     have hgt : bound < y := by
@@ -1462,18 +1718,31 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
     have e : nb.toUSize.toNat = nb := htn nb hnb63
     obtain ⟨hk, hU, he⟩ := hpre nb X hC
     refine iteT_true_builds (T := T) hRk hSv hd' (fun kt ot hc' => ?_) (fun fg1 _ _ => hre d R2.size fg1) hkk'
-    refine funTab0_builds (Y := T) hRk hSv ho2 (fun _ => Grows.compCutBlocksB _ _ _ _) (hTt _)
+    refine funTab0_builds (Y := T) hRk hSv ho2
+      (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compCutBlocksB _ _ _ _) _ _ _)
+      ((Typed.funTNS (fun Us hU => Typed.compGroupsBody (fun _ _ _ hR hS hx =>
+        (Typed.compCutBlocksB hR hS hx).mono fun _ _ => trivial) hU)
+        (compGroupsBody_ns fun R S x _ _ _ _ h => Pushes.ns (Pushes.compCutBlocksB bound R S x) h)).mono
+        fun _ _ => trivial)
       (fun kt' ot' h' => ?_)
       fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, hc' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
+    refine compGroupsT_builds hRk hRv hSk hSv (mapM_extends hE2 hR) (mapM_extends hE2 hS) (mapM_extends hE2 hx) ho2
+      (fun _ _ _ => Grows.compCutBlocksB _ _ _ _)
+      (fun _ _ _ _ hR hS hx => (Typed.compCutBlocksB hR hS hx).mono fun _ _ => trivial)
+      ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
+    intro R1 S1 y1 y2 y3 y4 y5 y6 y7 y8 Rn _ a1 a2 a3 a4 hR1 hS1 hy kt2 ot2 hc2
+    have hR1n : Rn[R1.n]? = some (.size R.n) := (mapM_get_cons (l := Cols.regs (R1.key ++ R1.val)) hR1).1
     unfold compCutBlocksB
     simp only [bind_assoc]
-    refine compCutsB_builds (hE2 hRn) (mapM_extends hE2 hx) hK hC ho2 ?_
+    refine compCutsB_builds hR1n hy hK hC ho2 ?_
     intro fg5 a b R5 he5 hf5 ho5 hE5 ha hb5
     dsimp only
-    exact compBlocksB_builds hc h63 A B C (nv := nb.toUSize) hP hRk hRv hSk hSv
-      (mapM_extends (fun h => hE5 (hE2 h)) hR) (mapM_extends (fun h => hE5 (hE2 h)) hS) ha hb5
-      (by rw [e]; exact hpos) (by rw [e]; exact hT) (by rw [e]; exact hk) (by rw [e]; exact hU) (by rw [e]; exact he)
-      ho5 fun fg6 W Rn ext _ _ _ s1 s2 h => ⟨fg6, h' fg6 W Rn (fun h => ext (hE5 h)) s1 s2 h⟩
+    exact compBlocksB_builds hc h63 A B C (nv := nb.toUSize) hP (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2)
+      (ColsOf.shape B hSk a3) (ColsOf.shape C hSv a4) (mapM_extends hE5 hR1) (mapM_extends hE5 hS1) ha hb5
+      (by rw [e]; exact hpos) (by rw [e]; exact hT) (by rw [e]; exact hk) (by rw [e]; exact hU)
+      (by rw [e]; exact fun h1 cn cr R3 S3 b1 b2 b3 b4 => he h1 cn cr R3 S3 (b1.trans a1) (b2.trans a2)
+            (b3.trans a3) (b4.trans a4))
+      ho5 fun fg6 W Rn6 ext _ _ _ s1 s2 h => ⟨fg6, hc2 fg6 W Rn6 (fun h => ext (hE5 h)) (s1.trans a1) (s2.trans a4) h⟩
 
 /-! ### `compWithB` builds `Tab.compGroups` then `Tab.compFrom` -/
 
@@ -1484,50 +1753,6 @@ def compWithBody (bound : Nat) : List TabB → Bld TabB
 
 theorem compWithB_eq (bound : Nat) (R S : TabB) : compWithB bound R S = funT [R, S] (compWithBody bound) := rfl
 
-theorem Typed.compCutsB {m bound n : Nat} {x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat}
-    (hx : AllGe m (reg8 x)) : Typed m (fun r => m ≤ r.1 ∧ m ≤ r.2) (Plan.compCutsB bound n x) := by
-  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
-  simp only [reg8, AllGe, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hx
-  obtain ⟨hN, hp, hg, -, hK, -, -, hw⟩ := hx
-  unfold Plan.compCutsB
-  dsimp only
-  refine (Typed.prefixB hK hw).bind fun q hq => ?_
-  obtain ⟨P, l⟩ := q
-  refine (Typed.mapB hK hq.1 hq.1).bind fun win hwin => (Typed.mapB hK hw hw).bind fun big hbig =>
-    (Typed.posB).bind fun pos hpos => (Typed.mapB hK hpos hpos).bind fun prev hprev =>
-    (Typed.gatherB).bind fun pw hpw => (Typed.gatherB).bind fun pb hpb => (Typed.mapB hK hwin hpw).bind fun c1 hc1 =>
-    (Typed.mapB hK hbig hpb).bind fun c2 hc2 => (Typed.mapB hK hc1 hc2).bind fun cut hcut =>
-    (Typed.mapB hK hpos hpos).bind fun y hy => (Typed.mapB hK hcut hy).bind fun a ha =>
-    (Typed.prefixB hK ha).bind fun q hq => ?_
-  obtain ⟨I, last⟩ := q
-  exact (Typed.scatterB).bind fun _ _ => (Typed.gatherB).bind fun _ _ => (Typed.lit _).bind fun o ho =>
-    (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl; exact hq.2; exact ho)).bind fun nb hnb =>
-    (Typed.gatherB).bind fun b hb => Typed.pure ⟨hnb, hb⟩
-
-theorem Typed.compBlocksB {m nb bid : Nat} {R S : TabB} (hR : AllGe m R.regs) (hS : AllGe m S.regs) (hnb : m ≤ nb)
-    (hbid : m ≤ bid) : Typed m (fun U => AllGe m U.regs) (Plan.compBlocksB R S nb bid) := by
-  have hn : m ≤ R.n := hR _ (by rw [TabB.regs_eq]; simp)
-  rw [compBlocksB_eq]
-  refine (Typed.lit _).bind fun l hl => (Typed.call1 ?_).bind fun g hg => (Typed.guard hg ?_).bind fun _ _ =>
-    (Typed.lit _).bind fun o ho => (Typed.call1 ?_).bind fun s hs => (Typed.clampB hn hbid).bind fun c hc =>
-    Typed.funT ?_ fun Us hUs => Typed.compBlocksBody hUs
-  · intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption
-  · intro a ha; simp at ha; subst ha; exact hnb
-  · intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption
-  · intro a ha
-    obtain ⟨T, hT, hTa⟩ := List.mem_flatMap.1 ha
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hT
-    rcases hT with rfl | rfl | rfl
-    · simp [TabB.regs, Cols.regs, Col.regs] at hTa; omega
-    · exact hR a hTa
-    · exact hS a hTa
-
-theorem Typed.compCutBlocksB {m bound : Nat} {R S : TabB} {x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat}
-    (hR : AllGe m R.regs) (hS : AllGe m S.regs) (hx : AllGe m (reg8 x)) :
-    Typed m (fun U => AllGe m U.regs) (Plan.compCutBlocksB bound R S x) := by
-  unfold Plan.compCutBlocksB
-  exact (Typed.compCutsB hx).bind fun ⟨_, _⟩ ⟨ha, hb⟩ => Typed.compBlocksB hR hS ha hb
-
 theorem Grows.compFromWithB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) :
     Grows (Plan.compFromWithB bound R S x) := by
   obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
@@ -1535,7 +1760,8 @@ theorem Grows.compFromWithB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat ×
   split
   · exact Grows.compFromB _ _ _
   · exact (Grows.prefixB _ _ _).bind fun ⟨_, _⟩ => (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
-      Grows.iteT (Grows.compCutBlocksB _ _ _ _) (Grows.compFromB _ _ _)
+      Grows.iteT (Grows.compGroupsT (fun _ _ _ => Grows.compCutBlocksB _ _ _ _) _ _ _)
+        (Grows.compGroupsT (fun _ _ _ => Grows.compFromB _ _ _) _ _ _)
 
 theorem Typed.compFromWithB {m bound : Nat} {R S : TabB} {x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat}
     (hR : AllGe m R.regs) (hS : AllGe m S.regs) (hx : AllGe m (reg8 x)) :
@@ -1549,7 +1775,8 @@ theorem Typed.compFromWithB {m bound : Nat} {R S : TabB} {x : Nat × Nat × Nat 
     obtain ⟨-, -, -, -, hK, -, -, hw⟩ := hx'
     exact (Typed.prefixB hK hw).bind fun ⟨_, _⟩ ⟨_, hT⟩ => (Typed.lit _).bind fun l hl =>
       (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun c hc =>
-      Typed.iteT hc (Typed.compCutBlocksB hR hS hx) (Typed.compFromB hR hS hx)
+      Typed.iteT hc (Typed.compGroupsT hR hS hx fun _ _ _ hR hS hx => Typed.compCutBlocksB hR hS hx)
+        (Typed.compGroupsT hR hS hx fun _ _ _ hR hS hx => Typed.compFromB hR hS hx)
 
 theorem Grows.compWithBody (bound : Nat) (Us : List TabB) : Grows (Plan.compWithBody bound Us) := by
   rcases Us with _ | ⟨R, _ | ⟨S, _ | ⟨_, _⟩⟩⟩ <;> try exact Grows.throw _
@@ -1564,16 +1791,18 @@ theorem Typed.compWithBody {m bound : Nat} {Us : List TabB} (hU : AllGe m (Us.fl
 
 /-- What `compFromWithB_builds` takes beyond `CompPre`/`CompPost`, at the groups of `R ≫ S`: the group count below
     `2^63`, the block premises at the cuts' blocks, and, at every pair of tables `R1`, `S1` of the shapes of `R'`, `S'`
-    (the parameters of `compWithB`'s function) and any group registers `x`, the branches' `Typed` and runs. -/
+    (the parameters of `compWithB`'s function) and any group registers `x`, the branches' runs; and that `compFromB` is
+    never spliced (its body is two plan functions at least, which no lemma counts). -/
 def CompWithPre (A B C : Obj) (bound : Nat) (R : Tab A B) (S : Tab B C) (R' S' : TabB) : Prop :=
   ∀ Nv pv gv fv Kv cRv cSv wv, R.compGroups S = .ok (Nv, pv, gv, fv, Kv, cRv, cSv, wv) → Kv.toNat < 2 ^ 63 ∧
     (∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) →
       BlocksPre A B C R S R' S' nb X) ∧
+    (∀ R1 S1 x n fg U s', (compFromB R1 S1 x).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false) ∧
     ∀ (R1 S1 : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat), Cols.shape R1.key = Cols.shape R'.key →
       Cols.shape R1.val = Cols.shape R'.val → Cols.shape S1.key = Cols.shape S'.key →
       Cols.shape S1.val = Cols.shape S'.val →
-      (∀ m, Typed m (fun _ => True) (compCutBlocksB bound R1 S1 x)) ∧ (∀ m, Typed m (fun _ => True) (compFromB R1 S1 x)) ∧
-      BranchRuns R1.key S1.val (compCutBlocksB bound R1 S1 x) ∧ BranchRuns R1.key S1.val (compFromB R1 S1 x)
+      BranchRuns R1.key S1.val (compGroupsT R1 S1 x (compCutBlocksB bound)) ∧
+      BranchRuns R1.key S1.val (compGroupsT R1 S1 x compFromB)
 
 /-- **`compWithB` builds `compGroups` then `Tab.compFrom bound`**: `R'`, `S'` hold `R`, `S` in `rs`; the kernel premises
     are `CompPre`, `CompPost` and `CompWithPre`; `kk` continues on a table of `R'`'s key and `S'`'s value shape holding
@@ -1616,17 +1845,17 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     (fun Ts => Grows.compWithBody bound Ts) ((Typed.compWithBody hge).mono fun _ _ => trivial) (fun kt ot h' => ?_) hkk
   obtain ⟨⟨Nv, pv, gv, fv, Kv, cRv, cSv, wv⟩, hG, hT'⟩ := except_bind_ok hT
   obtain ⟨hz, hn, hwn, hlt⟩ := hpre _ _ _ _ _ _ _ _ hG
-  obtain ⟨hK, hbl, hbr⟩ := hw _ _ _ _ _ _ _ _ hG
+  obtain ⟨hK, hbl, hns, hbr⟩ := hw _ _ _ _ _ _ _ _ hG
   unfold compWithBody
   simp only [bind_assoc]
   refine groupsB_builds hc h63 A B C hA1k hA1v hB2k hC2v hU1 hU2 hG hz hn hfo ?_
   intro fg2 Rn a b c d e f' g' h he hf ho hext hread
-  obtain ⟨hTt, hTe, hrt, hre⟩ := hbr U1 U2 (a, b, c, d, e, f', g', h) s1k s1v s2k s2v
+  obtain ⟨hrt, hre⟩ := hbr U1 U2 (a, b, c, d, e, f', g', h) s1k s1v s2k s2v
   exact compFromWithB_builds hc h63 A B C hP hA1k hA1v hB2k hC2v (mapM_extends hext hU1) (mapM_extends hext hU2)
     hread hT' hK hwn hlt hpost.1 (fun _ => hpost.2)
     (fun nb X hC => let ⟨hk, hU, he⟩ := hbl nb X hC
       ⟨hk, hU, fun h1 cn cr R1 S1 a b c d => he h1 cn cr R1 S1 (a.trans s1k) (b.trans s1v) (c.trans s2k) (d.trans s2v)⟩)
-    hTt hTe hrt hre ho
+    hns hrt hre ho
     fun fg3 W Rn' ext _ _ s1 s2 h => ⟨fg3, h' fg3 W Rn' (fun h => ext (hext h)) (s1.trans s1k) (s2.trans s2v) h⟩
 
 /-- `compPairs` is `compGroups` then `compFrom blockRows` where, below `L.n · S.n ≤ blockRows` (`compWith`'s `compOne`
