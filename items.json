@@ -5292,11 +5292,11 @@
   {
     "id": "CYL-TR",
     "mark": "○",
-    "sha": "97e2a51",
+    "sha": "daf1e8d",
     "deps": [],
     "content": "trans is the book transpose (B&dM p.180), transLax restated F(F(S)) trans ⊑ trans F(P(S)) with Egli-Milner P; fusion calc via estConcatP",
     "hold": "owner: no new agent (2026-11-28 shutdown)",
-    "note": "WIP 97e2a51 on worktree-agent-ad181b08298d698b3: Laws.Cylinder green; Programs.Cylinder whnf timeout at transLax = Tm.transCall/powerTm not the elaborated Tm shape; merge master (then-syntax) first; handoff tmp/handoff.md in that worktree",
+    "note": "WIP daf1e8d on worktree-agent-acdb21b4ae0497137 (then-syntax merged). transLax is fine; timeout is estConcatP: P(est(S)) elaborates as Tm.call `P … with converse (Tm.id.comp (var k)).conv. Fix: Tm.powerTm S (Sc := S), restate Tm.estConcatP_den in call form, drop Tm.probeRefl_den + tmp/Probe.lean, restore Programs/Cylinder.lean from 1f700db with transLax by Tm.transLax_den; then fusion/stepFuse/cylLaws/tests",
     "what": "柱面程序的 trans 按书改成集合转置，transLax 用 Egli-Milner P 重述"
   },
   {
