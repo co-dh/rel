@@ -5280,14 +5280,13 @@
   },
   {
     "id": "FIXF-6g",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "6f19ec2",
     "deps": [
       "FIXF-6f"
     ],
     "content": "<code>⦇h⦈</code> 与 <code>α</code> 在 <code>fix F</code> 上的 elaboration：<code>OTy.fix</code>，fold 的源取左因子的目标",
     "note": "",
-    "what": "程序里写树上的折叠时，按左边的类型自动选树折叠还是列表折叠。",
-    "hold": "agent running from 3f80c85; remove on merge"
+    "what": "程序里写树上的折叠时，按左边的类型自动选树折叠还是列表折叠。"
   }
 ]
