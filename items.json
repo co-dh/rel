@@ -4713,8 +4713,7 @@
     "deps": [],
     "content": "compB emits Tab.compOne only; Tab.compPairs runs compBlocks when compCuts blockRows splits — find where the emitted C covers the block branch, or add the builder, then drop OneBlock from pairB_builds",
     "what": "E9c：Lean 模型 compPairs 在大连接时走 compBlocks（分块再 union），而 EmitC 的 compB 只对应 compOne。查清 C 代码是否覆盖分块分支；有则证明，无则补 builder，然后去掉 pairB_builds 的 OneBlock 前提。",
-    "note": "E9c-m 1db9a4b: row bound derived; left: guard to 2^63 ≤ n (decided), C guard in nubB, hk = kernel totality, hU kscatter/kscan part",
-    "hold": "E9c-n agent running; remove on merge"
+    "note": "E9c-m 1db9a4b: row bound derived; left: guard to 2^63 ≤ n (decided), C guard in nubB, hk = kernel totality, hU kscatter/kscan part; E9c-n 5ae4271: guard 2^63 ≤ n, nub_n_lt/canon_n_lt, CanOK.1 dropped; C nubB guard left"
   },
   {
     "id": "RISK-1",
@@ -5023,7 +5022,7 @@
     "content": "步 6：<code>Obj.fix</code>（与 <code>PF</code> 互归纳）、<code>PF.Sh</code>、<code>El(fix F)</code> = 节点行加 <code>TreeOK</code>、<code>α</code> 及其 <code>den</code>、Lambek；<code>⦇h⦈</code> 在 <code>fix F</code> 上 elaborate 为 <code>hylo(α°, h)</code>",
     "note": "",
     "what": "让「树」成为语言里的一种对象类型：定义它的值、构造子和拆开构造子的同构，折叠在树上自动变成 hylo。",
-    "hold": "FIXF-6b agent running (on 358fac5); remove on merge"
+    "hold": "FIXF-6c (Laws/Lambek) + 6d (RepCast/PlanSpecNone) running from 7bab6f0; remove on merge"
   },
   {
     "id": "FIXF-7",
@@ -5216,7 +5215,8 @@
     ],
     "content": "<code>rel_program</code> 写 <code>any(c, pull(c, Q))</code>，check 引 T3′，<code>#guard</code>",
     "note": "",
-    "what": "写一个带证明的程序，用 Frobenius 律得到更便宜的等价写法。"
+    "what": "写一个带证明的程序，用 Frobenius 律得到更便宜的等价写法。",
+    "hold": "ADJ-P1/P2 opus agent running; remove on merge"
   },
   {
     "id": "ADJ-P2",
@@ -5228,7 +5228,7 @@
     "content": "<code>rel_program</code> 写 <code>all(f, P)</code>，check 引 T5；与 <code>\\</code> 比时间",
     "note": "",
     "what": "写一个带证明的程序，用「全称」做按组检查，并和用除法的写法比较速度。",
-    "hold": "ADJ-P2 agent running; remove on merge"
+    "hold": "ADJ-P1/P2 opus agent running; remove on merge"
   },
   {
     "id": "ADJ-D2",
