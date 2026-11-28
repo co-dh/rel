@@ -5033,7 +5033,8 @@
     ],
     "content": "步 7：<code>fix F</code> 列 = <code>arr</code> 布局（<code>lo</code> <code>hi</code>，节点行 <code>d</code> 加 <code>F(1)</code> 列）；<code>α</code>、<code>α°</code>；<code>ValsB.cols</code> 的 <code>.fix</code> 一支；<code>Tab.treeCheck</code>；新 <code>Gen.*</code> 同步 <code>Expand.node</code>",
     "note": "",
-    "what": "把树存进列：用现有的数组列布局（每格一段 lo..hi，元素是带深度的节点行），并支持比较、排序、检查格式是否是一棵树。"
+    "what": "把树存进列：用现有的数组列布局（每格一段 lo..hi，元素是带深度的节点行），并支持比较、排序、检查格式是否是一棵树。",
+    "hold": "blocked: ValsB .fix arm not structural (F.app .one not a subterm); fable deciding Obj.fix shape (A twin / B1 row field / B2 PF ⊂ Obj)"
   },
   {
     "id": "FIXF-8",
@@ -5044,7 +5045,8 @@
     ],
     "content": "步 8：对象参数、<code>fix( )</code>、<code>G(R)</code>、<code>φ : G₁ ⇝ G₂</code>；B&amp;dM §2.6 例子（<code>(+m)</code> <code>even</code> <code>≥</code>）作为程序；relator 与 lax 定律对 <code>G</code> 陈述",
     "note": "",
-    "what": "加声明函子的语法和 lax natural 的陈述形式，用书里的例子（加 m、偶数、≥）写成程序。"
+    "what": "加声明函子的语法和 lax natural 的陈述形式，用书里的例子（加 m、偶数、≥）写成程序。",
+    "hold": "agent running from 50a86c3; remove on merge"
   },
   {
     "id": "FIXF-9",
