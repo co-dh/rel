@@ -58,6 +58,10 @@ Rel is a programming language of its own, not an implementation of k or q:
 - No serialization: the in-memory structure is the on-disk structure, so loading an array is an mmap.
 
 ## Rules
+- **A program and its proof go together** — a `rel_program` does not elaborate unless every claim it makes (its
+  checks, its spec, the soundness of the code it emits) is kernel-checked, and a design choice is judged first by
+  whether it lets the program and its proof be written as one, because code written ahead of its proof is a claim
+  nobody has checked and the proof written later has to fit code that was never shaped for it.
 - **Documents in `doc/` are written in Chinese** — a design note is a `.zh.typ` styled after
   `doc/rel-architecture.zh.typ`, compiled to PDF, because he reads them in Chinese; code, identifiers, comments,
   commit messages and technical terms stay English.
