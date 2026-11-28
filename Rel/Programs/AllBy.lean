@@ -4,7 +4,8 @@ import Rel.Lang.Laws.Along
 /-! # q's `all … by`: every row of a group satisfies `P` (`doc/rel-architecture.zh.typ`, use 2 of `∀_f`)
 
 `f : N ⟶ K` sends a row position to its group, `P ⊑ 𝟙_N` is the set of passing rows. `all(f, P)` is the set of groups
-of `ran f` all of whose rows pass; it is written with `−` (`¬∃¬`, prelude), `allDivision` writes the same set with `\`.
+of `ran f` all of whose rows pass; it is written with `−` (`¬∃¬`, prelude), `allByDiv` writes the same set with `\`.
+Each program's theorem ties its form to the other's by T5's `\` corollary, `Tm.allCall_ldiv_den`.
 Rows 0 1 | 2 3 | 4 5 fall in groups A B C, and row 5 fails, so only A and B pass. -/
 
 namespace Rel.Programs
@@ -19,6 +20,7 @@ rel_program allBy where
 
     out : K ⟶ K ≜ all(f, P)
     test out = {(A,A),(B,B)}
+    theorem divForm if P ⊑ 𝟙 : ran(f) ∩ (f \ (P f)) = out by Rel.Lang.Tm.allCall_ldiv_den
 
 open Rel.Programs.prelude in
 rel_program allByDiv where
@@ -30,5 +32,6 @@ rel_program allByDiv where
 
     out : K ⟶ K ≜ ran(f) ∩ (f \ (P f))
     test out = {(A,A),(B,B)}
+    theorem allForm if P ⊑ 𝟙 : out = all(f, P) by Rel.Lang.Tm.allCall_ldiv_den
 
 end Rel.Programs

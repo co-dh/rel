@@ -1,0 +1,36 @@
+import Rel.Programs.Prelude
+import Rel.Lang.Laws.Along
+
+/-! # q's `any … by` on a pulled-back predicate: Frobenius T3′ (`doc/rel-architecture.zh.typ`, use 1 of `∃_f`)
+
+`c : N ⟶ K` sends a row position to its group, `Q ⊑ 𝟙_K` is a set of groups. `pull(c, Q)` keeps the rows whose group is
+in `Q`, and `any(c, …)` takes their groups back: for a simple `c` that is `ran(c) ∩ Q` (T3′). `anyPullRan` writes the
+same set as `ran(c) ∩ Q`. Rows 0 1 | 2 3 | 4 5 fall in groups A B C and `Q = {A, C}`, so A and C remain. -/
+
+namespace Rel.Programs
+
+open Rel.Programs.prelude in
+rel_program anyPull where
+    obj K = {A,B,C}                               -- the groups
+    obj N = 0…5                                   -- the row positions
+
+    c : N ⟶ K ≜ {(0,A),(1,A),(2,B),(3,B),(4,C),(5,C)}   -- the group of each row
+    Q : K ⟶ K ≜ {(A,A),(C,C)}                           -- the groups kept
+
+    out : K ⟶ K ≜ any(c, pull(c, Q))
+    test out = {(A,A),(C,C)}
+    theorem ranMeet if Q ⊑ 𝟙, c° c ⊑ 𝟙 : out = ran(c) ∩ Q by Rel.Lang.Tm.anyCall_pullCall_den
+
+open Rel.Programs.prelude in
+rel_program anyPullRan where
+    obj K = {A,B,C}
+    obj N = 0…5
+
+    c : N ⟶ K ≜ {(0,A),(1,A),(2,B),(3,B),(4,C),(5,C)}
+    Q : K ⟶ K ≜ {(A,A),(C,C)}
+
+    out : K ⟶ K ≜ ran(c) ∩ Q
+    test out = {(A,A),(C,C)}
+    theorem anyPull if Q ⊑ 𝟙, c° c ⊑ 𝟙 : any(c, pull(c, Q)) = out by Rel.Lang.Tm.anyCall_pullCall_den
+
+end Rel.Programs
