@@ -90,7 +90,7 @@ first row (`Vals.nub`'s tail), `−` is `rdiff`'s tail. `R` first, so the concat
 def unionDiff (R S : Tab k v) : Except String (Tab k v × Tab k v) := do
   let (C, tag) ← R.tagged S
   -- `Vals.nub`'s guard, so that `R.union S` answers wherever this does (`unionDiff_ok`)
-  if 2 ^ 63 < C.n.toNat then throw s!"nub: {C.n} rows past 2^63"
+  if 2 ^ 63 ≤ C.n.toNat then throw s!"nub: {C.n} rows at or past 2^63"
   let x : Vals (.prod k v) C.n := (C.key, C.val)
   let es ← ValsB.cols x
   let (vs, p) ← kasc C.n es

@@ -1012,7 +1012,7 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
       (k :: Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some (.size mv :: y.regVals) →
       ∃ fg', Builds abiOf fg2 fg' (kk (k, cs')) (rs ++ ys) out) :
     ∃ fg', Builds abiOf fg fg' (nubB n cs >>= kk) rs out := by
-  have hN := Vals.nub_n_le hnub
+  have hN := Vals.nub_n_lt hnub
   obtain ⟨es, vs, p, k, g, f, ix, y', hes, ha, hk, hix, hy, he⟩ := Vals.nub_ok hnub
   cases he
   obtain ⟨r, hsc⟩ := hsc es vs p k g f hes ha hk
@@ -1046,7 +1046,7 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
       Pure.pure (⟨k, ← gatherCols k (← gatherB k f rs.size p) rs.size cs', []⟩ : TabB)) >>= answerRegs P)
       (rs ++ pv) (Val.size k.toUSize :: y'.regVals).toArray := by
     simp only [bind_assoc]
-    refine ascSeenB_builds A hcs' (regsOf_eq cs') hx' hn' hes hN ha hk hz hsc hfo
+    refine ascSeenB_builds A hcs' (regsOf_eq cs') hx' hn' hes (Nat.le_of_lt hN) ha hk hz hsc hfo
       fun fg2 ys a b c d he hf ho hr => ?_
     obtain ⟨ha', hr⟩ := mapM_get_cons hr
     obtain ⟨-, hr⟩ := mapM_get_cons hr

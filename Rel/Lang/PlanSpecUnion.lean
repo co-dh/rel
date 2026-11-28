@@ -38,8 +38,8 @@ theorem tabsAt_two (R S : TabB) (s : Nat) : ∃ R1 S1 : TabB,
   · rw [tabsRegs_eq] at w2; simpa using pure_inj w2
 
 /-- The kernel facts `canonT_builds` takes of the concatenation `C` of a union (`hz`, `hsc` there; no totality lemma
-    for these kernels exists), with the count strictly below `2^63` so that `catB`'s `CatOff` applies to its parts. -/
-def CanOK {A B : Obj} (C : Tab A B) : Prop := C.n.toNat < 2 ^ 63 ∧
+    for these kernels exists). -/
+def CanOK {A B : Obj} (C : Tab A B) : Prop :=
   ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) C.n 0 = .ok z ∧
     ∀ es vs p k g f, ValsB.cols (A := .prod A B) (C.key, C.val) = .ok es → kasc C.n es = .ok (vs, p) →
       kseen C.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
@@ -61,7 +61,7 @@ def UnionSpec (A B : Obj) : Prop := ∀ {R S U : Tab A B} {R' S' : TabB} {fg : A
 theorem unionB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B : Obj) : UnionSpec A B := by
   intro R S U R' S' fg rs kk out hRk hRv hSk hSv hR hS hU hcan hfo hkk
   obtain ⟨C, hC, hcn⟩ := except_bind_ok hU
-  obtain ⟨hCN, z, hz, hsc⟩ := hcan C hC
+  obtain ⟨z, hz, hsc⟩ := hcan C hC
   unfold Tab.concat at hC
   obtain ⟨p, hp, hC⟩ := except_bind_ok hC
   obtain ⟨ck, hck, hC⟩ := except_bind_ok hC
@@ -98,7 +98,7 @@ theorem unionB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B
     canonT ⟨n, ← concatB n R1.n S1.n off R1.key S1.key, ← concatB n R1.n S1.n off R1.val S1.val⟩
   have hB : ∃ fg1, Builds abiOf fg fg1 (body >>= answerRegs P) (rs ++ pv.toArray) o := by
     simp only [body, bind_assoc]
-    obtain ⟨zc, oc, f, hzc, hoc⟩ := hc R.n S.n (by rw [← catRows_ok hp]; exact hCN)
+    obtain ⟨zc, oc, f, hzc, hoc⟩ := hc R.n S.n (by rw [← catRows_ok hp]; exact Tab.canon_n_lt hcn)
     refine Builds.bind2F (Free.catB _ _) (catB_builds hn1 hn2 hp hzc hoc) fun r1 r2 R2 hr1' hr2' hE => ?_
     dsimp only
     refine concatB_builds hc h63 A (x := R.key) (y := S.key) (z := ck) hAk1 hAk2 (mapM_extends hE gRk)
