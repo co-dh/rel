@@ -1712,7 +1712,7 @@ theorem compCuts_ok {bound : Nat} {n N K : USize} {p g f cR cS w P : Enc} {o : O
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     omega
 
-open Rel.Verify Enc in
+open Rel.Verify in
 /-- **`compGroups`' expansion is at most `n · m` rows**: the prefix sum of `w` answers, and its last word is
     `Σ cR[G] · cS[G]`, where the groups are disjoint (`Σ cR = n`) and each `cS[G] ≤ m` (as in `Tab.compOne_canon`). -/
 theorem compGroups_rows {A B C : Obj} {L : Tab A B} {S : Tab B C} {N K : USize} {p g f cR cS w : Enc}
@@ -1722,18 +1722,18 @@ theorem compGroups_rows {A B C : Obj} {L : Tab A B} {S : Tab B C} {N K : USize} 
   dsimp only [Tab.compGroups] at h
   split at h; · cases h
   rename_i hnm
-  simp only [bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨N0, hcat, h⟩ := h; try dsimp only at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨es, hes, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨vs, p0⟩, hasc, h⟩ := h; try dsimp only at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨k, g0, f0⟩, hseen, h⟩ := h; try dsimp only at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨lt, hlt, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨cR0, hcR, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨c1, hc1, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨cnt, hcnt, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨cS0, hcS, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨w0, hw, h⟩ := h
+  rw [pure_bind] at h
+  obtain ⟨N0, hcat, h⟩ := except_bind_ok h; try dsimp only at h
+  obtain ⟨z, hz, h⟩ := except_bind_ok h
+  obtain ⟨es, hes, h⟩ := except_bind_ok h
+  obtain ⟨⟨vs, p0⟩, hasc, h⟩ := except_bind_ok h; try dsimp only at h
+  obtain ⟨⟨k, g0, f0⟩, hseen, h⟩ := except_bind_ok h; try dsimp only at h
+  obtain ⟨lt, hlt, h⟩ := except_bind_ok h
+  obtain ⟨cR0, hcR, h⟩ := except_bind_ok h
+  obtain ⟨c1, hc1, h⟩ := except_bind_ok h
+  obtain ⟨cnt, hcnt, h⟩ := except_bind_ok h
+  obtain ⟨cS0, hcS, h⟩ := except_bind_ok h
+  obtain ⟨w0, hw, h⟩ := except_bind_ok h
   simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨-, -, -, -, hK0, -, -, hw0⟩ := h
   subst hK0 hw0
@@ -1751,18 +1751,18 @@ theorem compGroups_rows {A B C : Obj} {L : Tab A B} {S : Tab B C} {N K : USize} 
     exact List.mem_range.1 (hperm.mem_iff.1 (List.getElem_mem _))
   have hkN : k ≤ N0.toNat := by rw [hk]; unfold firstsOf; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
   have hK : k.toUSize.toNat = k := USize.toNat_ofNat_of_lt' (by omega)
-  have hpw : ∀ q < N0.toNat, (raw .i64 N0 p0)[q]?.getD 0 = (ps[q]?.getD 0).toUInt64 := fun q hq => by
+  have hpw : ∀ q < N0.toNat, (Enc.raw .i64 N0 p0)[q]?.getD 0 = (ps[q]?.getD 0).toUInt64 := fun q hq => by
     rw [hp]; simp [List.getElem?_eq_getElem (show q < ps.length by omega)]
-  have hgw : ∀ q < N0.toNat, (raw .i64 N0 g0)[q]?.getD 0 = (Verify.groupOf Kk N0.toNat q).toUInt64 := fun q hq => by
+  have hgw : ∀ q < N0.toNat, (Enc.raw .i64 N0 g0)[q]?.getD 0 = (Verify.groupOf Kk N0.toNat q).toUInt64 := fun q hq => by
     rw [hg, (wordsFoR_closed _ (by simp)).2.1]; simp [hq]
   have hgr : ∀ q < N0.toNat, Verify.groupOf Kk N0.toNat q < k := fun q hq => by
     have := groupOf_lt (g := Kk) (m := N0.toNat) hq; omega
   have hnU : L.n.toUInt64 = L.n.toNat.toUInt64 := UInt64.toNat_inj.mp (by simp <;> omega)
-  have hltw : ∀ q < N0.toNat, (raw .i64 N0 lt)[q]?.getD 0 =
+  have hltw : ∀ q < N0.toNat, (Enc.raw .i64 N0 lt)[q]?.getD 0 =
       if decide (ps[q]?.getD 0 < L.n.toNat) then 1 else 0 := fun q hq => by
     have e := (colMap_post hlt).2 q hq
     -- `gt` with the constant on its left is `lt` with it on its right, by `Op.eval`
-    change Op.lt.eval ((raw .i64 N0 p0)[q]?.getD 0) L.n.toUInt64 = _ at e
+    change Kernel.Op.lt.eval ((Enc.raw .i64 N0 p0)[q]?.getD 0) L.n.toUInt64 = _ at e
     rw [hpw q hq, hnU,
       eval_lt_nat (by have := hpsN q hq; omega) (by omega), Except.ok.injEq] at e
     rw [← e]; simp
@@ -1770,10 +1770,10 @@ theorem compGroups_rows {A B C : Obj} {L : Tab A B} {S : Tab B C} {N K : USize} 
       fun q => Verify.groupOf Kk N0.toNat q == G && decide (ps[q]?.getD 0 < L.n.toNat) := ⟨_, rfl⟩
   obtain ⟨cntN, hcntN⟩ : ∃ F : Nat → Nat, F = fun G => (List.range N0.toNat).countP
       fun q => Verify.groupOf Kk N0.toNat q == G && true := ⟨_, rfl⟩
-  have hcRw : ∀ G < k, (raw .i64 k.toUSize cR0)[G]?.getD 0 = (cRN G).toUInt64 := fun G hG => by
+  have hcRw : ∀ G < k, (Enc.raw .i64 k.toUSize cR0)[G]?.getD 0 = (cRN G).toUInt64 := fun G hG => by
     rw [scatter_add_count hcR ((colMap_closed (by lockstep) hlt).2.2) (Verify.groupOf Kk N0.toNat)
       (fun q => decide (ps[q]?.getD 0 < L.n.toNat)) hgw (fun q hq => by have := hgr q hq; omega) hltw G (by omega), hcRN]
-  have hcntw : ∀ G < k, (raw .i64 k.toUSize cnt)[G]?.getD 0 = (cntN G).toUInt64 := fun G hG => by
+  have hcntw : ∀ G < k, (Enc.raw .i64 k.toUSize cnt)[G]?.getD 0 = (cntN G).toUInt64 := fun G hG => by
     rw [scatter_add_count hcnt (kscatter_plain hc1 rfl) (Verify.groupOf Kk N0.toNat) (fun _ => true) hgw
       (fun q hq => by have := hgr q hq; omega) (fun q hq => by rw [colConst_raw hc1]; simp [hq]) G (by omega), hcntN]
   have hle : ∀ G, cRN G ≤ cntN G := fun G => by
@@ -1813,13 +1813,13 @@ theorem compGroups_rows {A B C : Obj} {L : Tab A B} {S : Tab B C} {N K : USize} 
   have hSk : ((List.range k).map wN).sum ≤ L.n.toNat * S.n.toNat := by
     have := sum_mul_le cRN (fun G => cntN G - cRN G) S.n.toNat hbm k
     rw [hsumR, Nat.mul_comm S.n.toNat] at this; rw [hwN]; exact this
-  have hcSw : ∀ G < k, (raw .i64 k.toUSize cS0)[G]?.getD 0 = (cntN G - cRN G).toUInt64 := fun G hG => by
+  have hcSw : ∀ G < k, (Enc.raw .i64 k.toUSize cS0)[G]?.getD 0 = (cntN G - cRN G).toUInt64 := fun G hG => by
     have e := (colMap_raw hcS).2.2.2 G (by omega)
-    rw [hcntw G hG, hcRw G hG] at e; simp only [Op.eval, Except.ok.injEq] at e
+    rw [hcntw G hG, hcRw G hG] at e; simp only [Kernel.Op.eval, Except.ok.injEq] at e
     rw [← e, toUInt64_sub (hle G)]
-  have hww : ∀ G < k.toUSize.toNat, (raw .i64 k.toUSize w0)[G]?.getD 0 = (wN G).toUInt64 := fun G hG => by
+  have hww : ∀ G < k.toUSize.toNat, (Enc.raw .i64 k.toUSize w0)[G]?.getD 0 = (wN G).toUInt64 := fun G hG => by
     have e := (colMap_raw hw).2.2.2 G hG
-    rw [hcRw G (by omega), hcSw G (by omega)] at e; simp only [Op.eval, Except.ok.injEq] at e
+    rw [hcRw G (by omega), hcSw G (by omega)] at e; simp only [Kernel.Op.eval, Except.ok.injEq] at e
     rw [← e, hwN]; exact (UInt64.ofNat_mul _ _).symm
   refine ⟨?_, fun P hP => ?_⟩
   · -- the prefix sum answers: one `kscan .add` from a `colConst` seed (as `whereCol_ok`)
@@ -1830,10 +1830,10 @@ theorem compGroups_rows {A B C : Obj} {L : Tab A B} {S : Tab B C} {N K : USize} 
       (seg := some (.foR md pk)) (c := .foR md pk) (cs := [w0]) (fun _ h => by cases h; simp [Enc.raw])
       (by simp [sz, (colMap_raw hw).2.2.1])
       (by simp [(colMap_closed (by lockstep) hw).2.2]; exact kscatter_plain hz' rfl)
-      (kscanStream_ne (by decide) _ _ _) rfl (by simp [Op.eval])
+      (kscanStream_ne (by decide) _ _ _) rfl (by simp [Kernel.Op.eval])
     have hsk' : kscan .add false .i64 .i64 k.toUSize (some (.foR md pk))
         [(k.toUSize, .foR md pk), (k.toUSize, w0)] = .ok sk := hsk
-    exact ⟨sk.1, by unfold colPrefix; simp only [hz', hsk', bind, Except.bind, pure, Except.pure]⟩
+    exact ⟨sk.1, by unfold colPrefix; simp only [hz', hsk', Bind.bind, Except.bind, Pure.pure, Except.pure]⟩
   · obtain ⟨_, _, -, hk0, hr0e⟩ := colPrefix_kscan hP
     have hl := colPrefix_add_sum hP wN hww
     rw [lastCount_eq (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 (hr0e ▸ kscan_foR hk0)
@@ -3488,7 +3488,7 @@ theorem pairB_builds {A B C : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat =
     obtain ⟨v', e5, g5, r5⟩ := repath_eq C (pre := ".2") hU2
     have ht : U.key.take (objWidth A) = c1 := by rw [h]; simp [← ColsOf.length_eq h1]
     have hd : U.key.drop (objWidth A) = c2 := by rw [h]; simp [← ColsOf.length_eq h1]
-    simp only [ht, hd, e3, e4, e5, bind_assoc, pure_bind]
+    simp only [ht, hd, e3, e4, e5, pure_bind]
     refine hkk fg2 ⟨U.n, c1', c2' ++ v'⟩ ys he hf ho g3 ⟨c2', v', rfl, g4, g5⟩ ?_
     simp only [TabB.regs, h, Cols.regs_append, r3, r4, r5] at hU ⊢
     simpa [ValsB.regVals, List.append_assoc] using hU
