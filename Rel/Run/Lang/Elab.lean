@@ -898,6 +898,8 @@ structure Env where
   /-- The definition generic over objects whose body this is: a numeral literal in it takes its object from the
       context, an object variable the call decides (`litTy`), not from the declared objects. -/
   gdef : Option String := none
+  /-- `F` where the term is a fold whose left factor ends at `fix F` (`elabE`'s `.comp`): the fold is `hylo(α°, h)`. -/
+  foldOver : Option (PF OTy true) := none
   /-- The program's `dictionary D` statement's name, once one precedes: `<` and `≤` at `sym` order by `rank(D)`. -/
   dict : Option String := none
   /-- The object variables of the definition whose body this is, at this use's objects: a body may name them
@@ -1713,6 +1715,26 @@ partial def hyloG (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (Pre × OTy ×
   | (G, some (R, A, B)) => return (PF.map preAlg G.2 (A := A) (B := B) R, G.2.app B, true)
 end
 
+/-- `⦇h⦈` on a `fix F` (the left factor's target), the book's `hylo(α°, h)`, `h : F(B) ⟶ B`: `F` read off
+    `α° : fix F ⟶ F(fix F)` and `h`'s source by `hyloG`, as `hylo( )`'s is, so `h` unifies with `F` at the fold's
+    target. A fold on any other source stays the array's fold (`elabE`), so `⦇0,+⦈` infers its element as before. -/
+def hyloFold (env : Env) (p : Pos) (F : PF OTy true) (h : Arg) : M Arg := do
+  let (qh, s', b) := h.plain
+  let a : OTy := .fix F
+  let k ← modifyGet fun st => (st.fixes, { st with fixes := st.fixes + 1 })
+  let _ : PF.Ob OTy := ⟨env.one, .prod, .sum⟩
+  let t := F.app a
+  let mc ← Lean.getMCtx
+  let (gx, gb, _) ← hyloG p k a (zonk mc b) (zonk mc t) (zonk mc s')
+  unify p "the source of the fold's algebra h, F(B)" s' gb
+  pure (.rel (.hylo p k (.comp (.comp (.conv (.close p (.alpha a none) t "α°")) gx) qh) a b) a b)
+
+/-- The `F` where a fold's left factor `x` ends at `fix F`, outside the family mode (`hyloFold`); none elsewhere. -/
+def fixSource (m : Option OTy) (x : Arg) : M (Option (PF OTy true)) := do
+  match m, x with
+  | none, .rel _ _ t => match zonk (← Lean.getMCtx) t with | .fix F => pure (some F) | _ => pure none
+  | _, _ => pure none
+
 /-- The body `body` of `c` elaborated once, each name of `bs` in it a variable of its own (`St.fixes`), applied to
     the argument `bs` gives it (`Pre.callE`), so each argument is computed once however often the body reads it. An
     argument or a body that is a family is the expansion (`bs` put in place), which §e lifts by its shape. -/
@@ -1855,7 +1877,10 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
         else do pure (lLam I none (← lSame p Pre.diff G (← lComp I p G (← lSame p Pre.diff Q (lConv Q)))))
       pure (.fam r.1 I r.2.1 r.2.2)
     | _, _ =>
-      let y ← elabE env m b
+      -- a fold takes its source from the left factor: at `fix F` it is `hylo(α°, h)` (`hyloFold`); `foldOver` carries
+      -- `F` to the fold itself, which is `b` when it is set
+      let fo ← match b with | .fold .. => fixSource m x | _ => pure none
+      let y ← elabE { env with foldOver := fo } m b
       match m, x.isFam || y.isFam with
       | some I, true =>
         let r ← match x, y with
@@ -1900,6 +1925,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       unify p "the target of the case's second part" t' t
       pure (.rel (.junc q r s s') (.sum s s') t)
   | .fold p d r => do
+    if let some F := env.foldOver then return ← hyloFold env p F (← elabE { env with foldOver := none } none r)
     let (x, y) ← foldParts env m p (← match r with
       | .junc _ a s => do pure (.inl (← elabE env m a, ← elabE env m s))
       | r => do pure (.inr (← elabE env m r)))
