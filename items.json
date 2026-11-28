@@ -5069,7 +5069,8 @@
     ],
     "content": "步 10：<code>Tab.cataRounds</code>：<code>⦇h⦈</code> 在 <code>fix F</code> 列上按层运行（函数快路与关系路）；<code>Tab.parents</code> 只给检查与显示",
     "note": "",
-    "what": "实现树上的折叠：从最深一层往上，每层用现有的五个 kernel 一次算完。"
+    "what": "实现树上的折叠：从最深一层往上，每层用现有的五个 kernel 一次算完。",
+    "hold": "step order: after FIXF-8 remainder and FIXF-9 (fix plan layout); 80% auto-dispatch stopped by owner 2026-11-27"
   },
   {
     "id": "FIXF-11",
