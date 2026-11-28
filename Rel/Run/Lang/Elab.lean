@@ -291,6 +291,7 @@ def placeholdersOf (objs : List (String × ObjInfo)) : List Rel.QAtomicType :=
 /-- The placeholder of the object variable `k` among `ph`; none past `ph`. -/
 def varObj (ph : List Rel.QAtomicType) (k : Nat) : Option Obj := ph[k]?.map .atom
 
+deriving instance Repr for Rel.Lang.PF
 deriving instance Repr for Rel.Obj
 
 /-- `A` with the placeholder `ph[k]` of each object variable `k` replaced by `σ[k]`, kept where `σ` has none. An

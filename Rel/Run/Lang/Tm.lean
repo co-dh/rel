@@ -77,16 +77,7 @@ inductive Tm : Obj → Obj → Type where
 
 /-! ### Polynomial functors `PF` (architecture §8.1 item 1) -/
 
-/-- A polynomial functor of one position `X`: `1 | const A | X | F+F | F×F`, over objects `O` (`Obj`; the elaborator's
-    `OTy`, whose objects may still be variables). Parametric in `O` so that `Obj` can later hold a `PF Obj` (a nested
-    inductive, step 6) and the elaborator reads the same grammar. -/
-inductive PF (O : Type) where
-  | one
-  | const (A : O)
-  | X
-  | sum (F G : PF O)
-  | prod (F G : PF O)
-  deriving BEq
+-- `PF` itself is declared in `Rel.Run.Core`, before `Obj`, which holds a `PF Obj` in `Obj.fix`.
 
 /-- The objects `PF` is read over: the unit and the two constructors `F(A)` is built with. -/
 class PF.Ob (O : Type) where
