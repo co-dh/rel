@@ -1554,34 +1554,62 @@ def cmpTest (env : Env) (p : Pos) (o : Op) (a : OTy) : M (Option Pre) := do
   unify p s!"the source of the order test `{n}`" s (.prod a a); unify p s!"the target of the order test `{n}`" t (.prod a a)
   pure (some q)
 
-/-- `hylo(c, S)`'s functor `G`, read off `c : a ⟶ t` (`t = G(a)`) and `S : s ⟶ b` (`s = G(b)`) along `×`, `+`,
-    `[ ]`: a place where `t` is `a` and `s` is `b` (or not known yet) is `G`'s argument, one where they are one object
-    a constant. Its terms: `G(X) : t ⟶ G(b)`, `X` the variable `k` (`F` on `[ ]`, `⟨π₁·,π₂·⟩` on `×`, `[· inl,· inr]`
-    on `+`, `𝟙` where `G` is constant), the object `G(b)`, and whether `G` reads `X` there (`false` where `G` is
-    constant); the terms `μX : c G(X) S` would elaborate to as written. `G`'s membership is `Tm.kids` of them. -/
-partial def hyloG (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (Pre × OTy × Bool) := do
+/-- `PF.map`'s terms over the elaborator's: a `Pre` carries its objects as arguments, so `T` ignores them. The unit
+    object is never read (`hyloPF` reads a constant place as `const`), so its name is a placeholder. -/
+instance : PF.Ob OTy := ⟨.base "1", .prod, .sum⟩
+
+def preAlg : PF.Alg OTy fun _ _ => Pre where
+  id := .id
+  comp := .comp
+  outl := .outl
+  outr := .outr
+  pair := .pair
+  inl := .inl
+  inr := .inr
+  conv := .conv
+  join := .join
+
+mutual
+/-- `hylo(c, S)`'s functor `G`, read off `c : a ⟶ t` (`t = G(a)`) and `S : s ⟶ b` (`s = G(b)`) along `×`, `+`, `[ ]`,
+    as a `PF` with its one position: a place where `t` is `a` and `s` is `b` (or not known yet) is the position `X`,
+    one where they are one object a constant. A `[ ]` is no `PF` node: its element's `hyloG` is `mapRow`, and that
+    term is the position `X` stands for, at the objects `arr t₁ ⟶ arr u₁`. The position's term and objects, none
+    where `G` is constant; two places with other objects need two positions (P3, architecture §8.1 item 1). -/
+partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PF OTy × Option (Pre × OTy × OTy)) := do
   let any := match s with | .mv _ => true | _ => false
-  if t == a && (s == b || any) then return (.var p k a b none, b, true)
+  if t == a && (s == b || any) then return (.X, some (.var p k a b none, a, b))
+  -- both parts' positions are one position: the same objects, whichever term stands for it
+  let two (mk : PF OTy → PF OTy → PF OTy) (x y : PF OTy × Option (Pre × OTy × OTy)) :
+      M (PF OTy × Option (Pre × OTy × OTy)) := match x.2, y.2 with
+    | none, none => pure (.const t, none)
+    | some r, none | none, some r => pure (mk x.1 y.1, some r)
+    | some r, some r' =>
+      if r.2 == r'.2 then pure (mk x.1 y.1, some r)
+      else throw ⟨p, s!"hylo(c, S): G reads X at {r.2.1} ⟶ {r.2.2} and at {r'.2.1} ⟶ {r'.2.2}; one position only"⟩
   match t, s with
   | .prod t₁ t₂, .prod s₁ _s₂ | .prod t₁ t₂, s₁@(.mv _) =>
     let s₂ := match s with | .prod _ s₂ => s₂ | _ => s₁
-    let (g₁, u₁, m₁) ← hyloG p k a b t₁ s₁; let (g₂, u₂, m₂) ← hyloG p k a b t₂ s₂
-    if !m₁ && !m₂ then return (.id t, t, false)
-    return (.pair (.comp (.outl t₁ t₂) g₁) (.comp (.outr t₁ t₂) g₂), .prod u₁ u₂, true)
+    two .prod (← hyloPF p k a b t₁ s₁) (← hyloPF p k a b t₂ s₂)
   | .sum t₁ t₂, .sum s₁ _s₂ | .sum t₁ t₂, s₁@(.mv _) =>
     let s₂ := match s with | .sum _ s₂ => s₂ | _ => s₁
-    let (g₁, u₁, m₁) ← hyloG p k a b t₁ s₁; let (g₂, u₂, m₂) ← hyloG p k a b t₂ s₂
-    if !m₁ && !m₂ then return (.id t, t, false)
-    return (.junc (.comp g₁ (.inl u₁ u₂)) (.comp g₂ (.inr u₁ u₂)) t₁ t₂,
-      .sum u₁ u₂, true)
+    two .sum (← hyloPF p k a b t₁ s₁) (← hyloPF p k a b t₂ s₂)
   | .arr t₁, .arr s₁ | .arr t₁, s₁@(.mv _) =>
     let (g₁, u₁, m₁) ← hyloG p k a b t₁ s₁
-    if !m₁ then return (.id t, t, false)
-    return (.prim mapRow [g₁] (.arr t₁) (.arr u₁) none, .arr u₁, true)
+    if !m₁ then return (.const t, none)
+    return (.X, some (.prim mapRow [g₁] (.arr t₁) (.arr u₁) none, .arr t₁, .arr u₁))
   | _, _ =>
-    if t == s || any then return (.id t, t, false)
+    if t == s || any then return (.const t, none)
     throw ⟨p, s!"hylo(c, S): c's target and S's source differ at {t} against {s}, which is neither {a} against {b} \
       (the recursion) nor one object (a constant); G is read off them"⟩
+
+/-- `hylo(c, S)`'s functor `G` as terms (`hyloPF`): `G(X) : t ⟶ G(b)`, `X` the variable `k`, the object `G(b)`, and
+    whether `G` reads `X` there (`false` where `G` is constant, `𝟙`); the terms `μX : c G(X) S` would elaborate to as
+    written. `G`'s membership is `Tm.kids` of them. -/
+partial def hyloG (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (Pre × OTy × Bool) := do
+  match ← hyloPF p k a b t s with
+  | (_, none) => return (.id t, t, false)
+  | (G, some (R, A, B)) => return (PF.map preAlg G (A := A) (B := B) R, G.app B, true)
+end
 
 /-- The body `body` of `c` elaborated once, each name of `bs` in it a variable of its own (`St.fixes`), applied to
     the argument `bs` gives it (`Pre.callE`), so each argument is computed once however often the body reads it. An

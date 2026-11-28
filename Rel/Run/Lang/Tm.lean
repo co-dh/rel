@@ -75,6 +75,80 @@ inductive Tm : Obj → Obj → Type where
       children have theirs; `what` names the coalgebra `c`, where the failure a cycle of the children reports is. -/
   | hylo {A B : Obj} (k : Nat) (what : String) (body : Tm A B) : Tm A B
 
+/-! ### Polynomial functors `PF` (architecture §8.1 item 1) -/
+
+/-- A polynomial functor of one position `X`: `1 | const A | X | F+F | F×F`, over objects `O` (`Obj`; the elaborator's
+    `OTy`, whose objects may still be variables). Parametric in `O` so that `Obj` can later hold a `PF Obj` (a nested
+    inductive, step 6) and the elaborator reads the same grammar. -/
+inductive PF (O : Type) where
+  | one
+  | const (A : O)
+  | X
+  | sum (F G : PF O)
+  | prod (F G : PF O)
+  deriving BEq
+
+/-- The objects `PF` is read over: the unit and the two constructors `F(A)` is built with. -/
+class PF.Ob (O : Type) where
+  one : O
+  prod : O → O → O
+  sum : O → O → O
+
+instance : PF.Ob Obj := ⟨.one, .prod, .sum⟩
+
+/-- `F(A)`: `X` replaced by `A`, every other node its same-named object constructor. -/
+def PF.app {O : Type} [o : PF.Ob O] : PF O → O → O
+  | .one, _ => o.one
+  | .const C, _ => C
+  | .X, A => A
+  | .sum F G, A => o.sum (F.app A) (G.app A)
+  | .prod F G, A => o.prod (F.app A) (G.app A)
+
+/-- The term constructors `PF.map` is written with, over objects `O` and terms `T A B` (`tmAlg`: `Tm`; the
+    elaborator: `Pre`, whose terms carry their objects as arguments). One definition of `F(R)` serves both, so the
+    elaborator has no second functor action. `[R,S]` is `inl° R ∪ inr° S` (`Pre.junc`), so it needs no field. -/
+structure PF.Alg (O : Type) [PF.Ob O] (T : O → O → Type) where
+  id : (A : O) → T A A
+  comp : {A B C : O} → T A B → T B C → T A C
+  outl : (A B : O) → T (PF.Ob.prod A B) A
+  outr : (A B : O) → T (PF.Ob.prod A B) B
+  pair : {A B C : O} → T A B → T A C → T A (PF.Ob.prod B C)
+  inl : (A B : O) → T A (PF.Ob.sum A B)
+  inr : (A B : O) → T B (PF.Ob.sum A B)
+  conv : {A B : O} → T A B → T B A
+  join : {A B : O} → T A B → T A B → T A B
+
+/-- `F(R) : F(A) ⟶ F(B)` for `R : A ⟶ B` (§8.5): `X` ↦ `R`; `1` and `const` ↦ `𝟙`; `F₁×F₂` ↦
+    `⟨π₁F₁(R), π₂F₂(R)⟩`; `F₁+F₂` ↦ `inl° F₁(R) inl ∪ inr° F₂(R) inr`. -/
+def PF.map {O : Type} [PF.Ob O] {T : O → O → Type} (g : PF.Alg O T) :
+    (F : PF O) → {A B : O} → T A B → T (F.app A) (F.app B)
+  | .one, _, _, _ => g.id _
+  | .const C, _, _, _ => g.id C
+  | .X, _, _, R => R
+  | .prod F G, A, _, R =>
+    g.pair (g.comp (g.outl (F.app A) (G.app A)) (F.map g R)) (g.comp (g.outr (F.app A) (G.app A)) (G.map g R))
+  | .sum F G, A, B, R =>
+    g.join (g.comp (g.conv (g.inl (F.app A) (G.app A))) (g.comp (F.map g R) (g.inl (F.app B) (G.app B))))
+      (g.comp (g.conv (g.inr (F.app A) (G.app A))) (g.comp (G.map g R) (g.inr (F.app B) (G.app B))))
+
+/-- `PF.map` at the core term `Tm`. -/
+def PF.tmAlg : PF.Alg Obj Tm where
+  id _ := .id
+  comp := .comp
+  outl _ _ := .outl
+  outr _ _ := .outr
+  pair := .pair
+  inl _ _ := .inl
+  inr _ _ := .inr
+  conv := .conv
+  join := .join
+
+-- `1 + X×A` at `R : i64 ⟶ i32`: `inl° 𝟙 inl ∪ inr° ⟨π₁R, π₂𝟙⟩ inr`
+#guard match PF.map PF.tmAlg (.sum .one (.prod .X (.const (.atom .i64)))) (A := .atom .i64) (B := .atom .i32) (.var 0) with
+  | .join (.comp (.conv .inl) (.comp .id .inl))
+      (.comp (.conv .inr) (.comp (.pair (.comp .outl (.var 0)) (.comp .outr .id)) .inr)) => true
+  | _ => false
+
 /-- `A` holds no array and no `general` atom: its elements are finitely many and `Obj.key` tells them apart
     (`Obj.key_inj_of_flat`, `Obj.fin_of_flat`), so every relation into `A` has an array image at every point
     (`lamDen_of_flat`). -/
