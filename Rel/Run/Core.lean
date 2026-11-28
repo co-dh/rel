@@ -650,6 +650,11 @@ def scView {va vb : USize → Type} {n : USize} : (o : Option QAtomicType) → S
   | some _, x => .opt rfl x
   | none, ⟨tag, x, y⟩ => .gen rfl tag x y
 
+/-- `scView` put back: the columns of a sum side from the view a writer builds. -/
+def SV.cols {va vb : USize → Type} {n : USize} {bd : Option QAtomicType} : SV va vb n bd → SumCols va vb n bd
+  | .opt h x => h ▸ (x : SumCols va vb n (some _))
+  | .gen h tag x y => h ▸ (⟨tag, x, y⟩ : SumCols va vb n none)
+
 /-- An atom column at ownership `o`: `Arr` where every row is owned (`false`), `Opt` where a row the column does not own
     is the in-band null (`true`, a summand of a dense sum). -/
 @[reducible] def ColB : Bool → QAtomicType → USize → Type

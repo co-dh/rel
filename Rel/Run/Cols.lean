@@ -122,21 +122,43 @@ def ColB.ownedOk : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t
   | true, t, n, x, P => (List.finRange n.toNat).all fun i =>
     if P i then (Opt.get x i).isSome else Opt.fillerOk t (Opt.get x i)
 
-/-- `ValsB.WFOn` decided over the rows `P` owns (`ValsB.cellsOkOn_wf`): the cell clause of an `arr` side, the filler
-clause of a leaf (`ColB.ownedOk`), the tag `false` off `P` and each summand owning the rows of `P` its tag names. -/
+/-- The cell clause of an `arr` or `fix F` side over the rows `P` owns: its bounds hold no unowned null and each owned
+cell `[lo, hi)` is a slice of the `m` payload rows. -/
+def cellsBoundsOk {o : Bool} {n : USize} (m : USize) (lo hi : ColB o .i64 n) (P : Fin n.toNat → Bool) : Bool :=
+  ColB.ownedOk lo P && ColB.ownedOk hi P &&
+    (List.finRange n.toNat).all fun i => !P i || decide (0 ≤ (ColB.get lo i).toInt ∧
+      (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧ (ColB.get hi i).toInt ≤ (m.toNat : Int))
+
+/-- A sum side's clause over the rows `P` owns, from the view of its columns (`cx`, `cy` the summands'): the band holds
+no null on `P`, or the tag is `false` off `P` and each summand owns the rows of `P` its tag names. -/
+def sumCellsOk {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
+    (cx : {l : USize} → va l → (Fin l.toNat → Bool) → Bool) (cy : {l : USize} → vb l → (Fin l.toNat → Bool) → Bool)
+    (P : Fin n.toNat → Bool) : SV va vb n bd → Bool
+  | .opt _ x => (List.finRange n.toNat).all fun i => P i || (Opt.get x i).isNone
+  | .gen _ tag x y => (List.finRange n.toNat).all (fun i => P i || !tag.get i) &&
+    cx x (fun i => P i && !tag.get i) && cy y (fun i => P i && tag.get i)
+
+mutual
+/-- `ValsB.WFOn` decided over the rows `P` owns (`ValsB.cellsOkOn_wf`): the cell clause of an `arr` or `fix F` side, the
+filler clause of a leaf (`ColB.ownedOk`), the tag `false` off `P` and each summand owning the rows of `P` its tag names. -/
 def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Bool) → Bool
   | _, .atom _, _, x, P => ColB.ownedOk x P
   | _, .one, _, _, _ => true
-  | _, .fix _, _, _, _ => true
+  | _, .fix _, _, ⟨m, lo, hi, _, f⟩, P => cellsBoundsOk m lo hi P && Lang.PF.cellsOkOn f fun _ => true
   | _, .prod _ _, _, x, P => ValsB.cellsOkOn x.1 P && ValsB.cellsOkOn x.2 P
-  | _, .arr _, n, ⟨m, lo, hi, f⟩, P => ColB.ownedOk lo P && ColB.ownedOk hi P &&
-    (List.finRange n.toNat).all (fun i => !P i || decide (0 ≤ (ColB.get lo i).toInt ∧
-      (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧ (ColB.get hi i).toInt ≤ (m.toNat : Int))) &&
-    ValsB.cellsOkOn f fun _ => true
-  | _, .sum _ _, n, s, P => match s.view with
-    | .opt _ x => (List.finRange n.toNat).all fun i => P i || (Opt.get x i).isNone
-    | .gen _ tag x y => (List.finRange n.toNat).all (fun i => P i || !tag.get i) &&
-      ValsB.cellsOkOn x (fun i => P i && !tag.get i) && ValsB.cellsOkOn y (fun i => P i && tag.get i)
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
+  | _, .sum a b, _, s, P => sumCellsOk (fun x P => ValsB.cellsOkOn (o := true) (A := a) x P)
+      (fun y P => ValsB.cellsOkOn (o := true) (A := b) y P) P (ValsB.view s)
+/-- `ValsB.cellsOkOn` of the columns of `F`'s shape rows. -/
+def Lang.PF.cellsOkOn : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n →
+    (Fin n.toNat → Bool) → Bool
+  | _, _, .one, _, _, _ => true
+  | _, _, .const _, _, x, P => ValsB.cellsOkOn x P
+  | _, _, .X, _, _, _ => true
+  | _, _, .sum f g _, _, s, P => sumCellsOk (fun x P => Lang.PF.cellsOkOn (o := true) (F := f) x P)
+      (fun y P => Lang.PF.cellsOkOn (o := true) (F := g) y P) P (scView _ s)
+  | _, _, .prod _ _ _, _, x, P => Lang.PF.cellsOkOn x.1 P && Lang.PF.cellsOkOn x.2 P
+end
 
 /-- `Vals.WF` decided (`Vals.cellsOk_wf`), for a table no `readVals` read (a literal, a universe). -/
 def ValsB.cellsOk {A : Obj} {n : USize} (x : Vals A n) : Bool := ValsB.cellsOkOn x fun _ => true
@@ -226,27 +248,55 @@ def ColB.shift : {o : Bool} → {n : USize} → UInt64 → ColB o .i64 n → Exc
   | false, _, s, x => Arr.shift s x
   | true, _, s, x => Opt.shift s x
 
+/-- The cells of two `arr` or `fix F` sides concatenated: the payload count by `catRows`, `lo` and `hi` as one column
+each, the second's shifted past the first payload (`Vals.WF`: each cell already inside its own payload, so none reads the
+other's), and the payload by `cat` at that count; a payload past `2^63` rows, which an `Int64` bound cannot reach, is the
+error. -/
+def catCells {o : Bool} {n₁ n₂ : USize} {β : USize → Type} (n m₁ m₂ : USize) (lo₁ hi₁ : ColB o .i64 n₁)
+    (lo₂ hi₂ : ColB o .i64 n₂) (cat : (p : USize) → Except String (β p)) :
+    Except String ((m : USize) × ColB o .i64 n × ColB o .i64 n × β m) :=
+  if m₁.toNat + m₂.toNat < 2 ^ 63 then do
+    let p ← catRows m₁ m₂
+    let lo ← ColB.concat n lo₁ (← ColB.shift m₁.toUInt64 lo₂)
+    let hi ← ColB.concat n hi₁ (← ColB.shift m₁.toUInt64 hi₂)
+    pure ⟨p, lo, hi, ← cat p⟩
+  else .error s!"concat: {m₁} + {m₂} payload rows, past an Int64 bound"
+
+/-- A sum side's columns concatenated from the views of the two, `cx`, `cy` concatenating the summands. -/
+def sumCatOf {va vb : USize → Type} {n₁ n₂ : USize} {bd : Option QAtomicType} (n : USize)
+    (cx : va n₁ → va n₂ → Except String (va n)) (cy : vb n₁ → vb n₂ → Except String (vb n)) :
+    SV va vb n₁ bd → SV va vb n₂ bd → Except String (SumCols va vb n bd)
+  | .opt h x₁, .opt h' x₂ => (fun x => (SV.opt (va := va) (vb := vb) h x).cols) <$>
+      Opt.concat n x₁ (Option.some.inj (h'.symm.trans h) ▸ x₂)
+  | .opt h _, .gen h' .. | .gen h' .., .opt h _ => absurd (h.symm.trans h') nofun
+  | .gen h tag₁ x₁ y₁, .gen _ tag₂ x₂ y₂ =>
+    do pure (SV.gen h (← Arr.concat n tag₁ tag₂) (← cx x₁ x₂) (← cy y₁ y₂)).cols
+
+mutual
 /-- The rows of `x`, then those of `y`, as `n` rows: `ColB.concat` of each atom column. An `arr` side
-concatenates its payloads (`catRows`, the recursive call) and its `lo`, `hi` columns, the second's shifted past the
-first payload (`Vals.WF`: each cell already inside its own payload, so none reads the other's); a payload past `2^63` rows,
-which an `Int64` bound cannot reach, is the error. A `sum` side concatenates its tags and each summand column. -/
+concatenates its payloads (`catCells`, the recursive call), a `fix F` side its `d` and the columns of its shape rows. A
+`sum` side concatenates its tags and each summand column. -/
 def ValsB.concat : {o : Bool} → {A : Obj} → {n₁ n₂ : USize} → (n : USize) → ValsB o A n₁ → ValsB o A n₂ →
     Except String (ValsB o A n)
   | _, .atom _, _, _, n, x, y => ColB.concat n x y
   | _, .prod _ _, _, _, n, x, y => do pure (← ValsB.concat n x.1 y.1, ← ValsB.concat n x.2 y.2)
-  | _, .arr _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
-    if m₁.toNat + m₂.toNat < 2 ^ 63 then do
-      let p ← catRows m₁ m₂
-      let lo ← ColB.concat n lo₁ (← ColB.shift m₁.toUInt64 lo₂)
-      let hi ← ColB.concat n hi₁ (← ColB.shift m₁.toUInt64 hi₂)
-      pure ⟨p, lo, hi, ← ValsB.concat p f₁ f₂⟩
-    else .error s!"concat: {m₁} + {m₂} payload rows, past an Int64 bound"
-  | _, .sum _ _, _, _, n, s₁, s₂ => match ValsB.view s₁, ValsB.view s₂ with
-    | .opt h x₁, .opt h' x₂ => ValsB.ofOpt h <$> Opt.concat n x₁ (Option.some.inj (h'.symm.trans h) ▸ x₂)
-    | .opt h _, .gen h' .. | .gen h' .., .opt h _ => absurd (h.symm.trans h') nofun
-    | .gen h tag₁ x₁ y₁, .gen _ tag₂ x₂ y₂ =>
-      do pure (ValsB.ofGen h (← Arr.concat n tag₁ tag₂) (← ValsB.concat n x₁ x₂) (← ValsB.concat n y₁ y₂))
+  | _, .arr b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
+    catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
+  | _, .sum a b, _, _, n, s₁, s₂ => sumCatOf n (fun x y => ValsB.concat (o := true) (A := a) n x y)
+      (fun x y => ValsB.concat (o := true) (A := b) n x y) (ValsB.view s₁) (ValsB.view s₂)
   | _, .one, _, _, _, _, _ => pure ()
-  | _, .fix _, _, _, _, _, _ => throw "concat: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
+  | _, .fix F, _, _, n, ⟨m₁, lo₁, hi₁, d₁, f₁⟩, ⟨m₂, lo₂, hi₂, d₂, f₂⟩ =>
+    catCells (β := fun p => Arr .i64 p × Lang.PF.Cols false F p) n m₁ m₂ lo₁ hi₁ lo₂ hi₂
+      fun p => do pure (← Arr.concat p d₁ d₂, ← Lang.PF.concat p f₁ f₂)
+/-- `ValsB.concat` of the columns of `F`'s shape rows. -/
+def Lang.PF.concat : {o b : Bool} → {F : Lang.PF Obj b} → {n₁ n₂ : USize} → (n : USize) → Lang.PF.Cols o F n₁ →
+    Lang.PF.Cols o F n₂ → Except String (Lang.PF.Cols o F n)
+  | _, _, .one, _, _, _, _, _ => pure ()
+  | _, _, .const _, _, _, n, x, y => ValsB.concat n x y
+  | _, _, .X, _, _, _, _, _ => pure ()
+  | _, _, .sum f g _, _, _, n, s₁, s₂ => sumCatOf n (fun x y => Lang.PF.concat (o := true) (F := f) n x y)
+      (fun x y => Lang.PF.concat (o := true) (F := g) n x y) (scView _ s₁) (scView _ s₂)
+  | _, _, .prod _ _ _, _, _, n, x, y => do pure (← Lang.PF.concat n x.1 y.1, ← Lang.PF.concat n x.2 y.2)
+end
 
 end Rel
