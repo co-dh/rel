@@ -249,6 +249,10 @@ syntax relHyp := rel:1 (cmpOp rel:1)?
 syntax (name := sTheorem) &"theorem " relWord ("(" relParam,+ ")")? (&" on " rel:max)? (&" if " relHyp,+)? ":"
   rel cmpOp rel (" := " &"calc" colGt withPosition(relStep) relLink+)? (" by " ident)? : relStmt
 
+-- `φ : G₁ ⇝ G₂` (P4 = J, architecture §8.2): `φ` is lax natural from the relator `G₁` to `G₂`. It reads as the theorem
+-- `φLax(R : α ⟶ β) : G₁(R) φ ⊑ φ G₂(R)`, which `by lemma` certifies as any theorem's `by` does (`Embed.laxDecl`)
+syntax (name := sLax) relWord ":" relWord "⇝" relWord (" by " ident)? : relStmt
+
 /-- A program's statements, each at its own position, read with the program's tokens (`relTokens`). -/
 @[run_parser_attribute_hooks] def relStmts : Parser := relTokens (many (withPosition (kwBack (categoryParser `relStmt 0))))
 
