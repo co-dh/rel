@@ -73,7 +73,7 @@ rel_program mss where
     /- The facts that discharge `estMap(zero, ≥)`'s hypotheses: `zero` is a map and `≥` is reflexive. -/
 
     theorem zeroEntire : dom(zero) = 𝟙 by Rel.Lang.Tm.dom_single
-    theorem zeroSimple : zero°zero ⊑ 𝟙 by Rel.Lang.Tm.simple_single
+    theorem zeroSimple : zero°zero ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
     theorem geqRefl : 𝟙(N) ⊑ ≥ by Rel.Lang.Tm.geq_refl
     theorem estUnion : sets E(∋)est(≥) = sets E(est(≥))est(≥) by Rel.Lang.Tm.estUnion_den
     -- the greedy row (𝟙÷∋)E(⦇S⦈)est(≥) = ⦇(𝟙÷∋)E(S)est(≥)⦈

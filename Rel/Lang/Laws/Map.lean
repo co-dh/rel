@@ -1,8 +1,9 @@
 import Rel.Lang.Den
 
 /-! A literal with one row is a map: `dom(T) = 𝟙` and `T°T ⊑ 𝟙`. The two laws are about any relation `T` (`dom_of_entire`,
-    `simple_of_fun`); `Tm.dom_single` and `Tm.simple_single` read them off a `Tm.val` table of one row, the form a
-    `{(∗,0)}` literal takes, so a `theorem t : dom(zero) = 𝟙 by Rel.Lang.Tm.dom_single` closes its goal as it stands. -/
+    `simple_of_fun`); `Tm.dom_single` reads the first off a `Tm.val` table of one row, the form a `{(∗,0)}` literal
+    takes, so a `theorem t : dom(zero) = 𝟙 by Rel.Lang.Tm.dom_single` closes its goal as it stands. `Tm.simple_tab`
+    (`T°T ⊑ 𝟙`) and `Tm.corefl_tab` (`T ⊑ 𝟙`) read a literal of any number of rows, its rows decided by the kernel. -/
 
 namespace Rel.Lang
 open Tab Rel.Rep
@@ -41,27 +42,47 @@ theorem Tm.dom_single {B : Obj} {T : Tab .one B} {m : USize} {U : Vals .one m}
   exact funext fun a => funext fun _ => propext
     ⟨fun e => ⟨⟨0, hm⟩, rfl, e ▸ rfl⟩, fun _ => rfl⟩
 
-/-- `T° T ⊑ 𝟙` for a table `T : 1 ⟶ B` of one row, `U` a universe of `B` holding its value (`Tm.uni U ≫ 𝟙`). -/
-theorem Tm.simple_single {B : Obj} {T : Tab .one B} {m : USize} {U : Vals B m} {k l : Nat}
+-- unhygienic: the names resolve where the default is run, as the text written there would
+set_option hygiene false in
+/-- Decides a statement about the rows of literal tables over `Fin k` with the kernel. The lengths are read as
+    literals first (`System.Platform.numBits` is opaque to the kernel), and so is the column `Gen.atom` rebuilds. -/
+macro "rows_decide" : tactic => `(tactic| (
+  -- `maxRecDepth`: simp's whnf expands a hex text literal of hundreds of digits (as `Gen.atom_zero`)
+  set_option maxRecDepth 100000 in
+  simp only [Nat.reducePow, Nat.reduceLT, Rel.Lang.USize.toNat_ofNat_lt, Rel.Enc.wf?, Rel.Lang.Gen.atom,
+    Rel.Lang.Gen.relV, Rel.ValsB.row, Rel.ColB.get, Rel.Arr.get, Rel.Arr.getWith, Rel.Enc.get]
+  decide +kernel))
+
+/-- `T ⊑ 𝟙` for a table `T : A ⟶ A` of `k` rows whose key and value agree on every row, `U` a universe of `A` holding
+    them (`Tm.uni U ≫ 𝟙`). The side condition is decided at the table, so the lemma applies by name. -/
+theorem Tm.corefl_tab {A : Obj} {T : Tab A A} {m : USize} {U : Vals A m} {k l : Nat}
     (hk : T.n.toNat = k := by exact Rel.Lang.USize.toNat_ofNat_lt (by omega))
     (hl : m.toNat = l := by exact Rel.Lang.USize.toNat_ofNat_lt (by omega))
-    (hn : k = 1 := by decide)
-    -- the one row is `0`; the lengths are read as literals (`System.Platform.numBits` is opaque to the kernel) and the
-    -- column `Gen.atom` rebuilds is then decided by the kernel
-    (hU : ∀ i : Fin k, ∃ j : Fin l, U.row (j.cast hl.symm) = T.val.row (i.cast hk.symm) := by
-      intro i; obtain rfl : i = ⟨0, by omega⟩ := Fin.ext (by omega)
-      -- `maxRecDepth`: simp's whnf expands a hex text literal of hundreds of digits (as `Gen.atom_zero`)
-      set_option maxRecDepth 100000 in
-      simp only [Nat.reducePow, Nat.reduceLT, Rel.Lang.USize.toNat_ofNat_lt, Rel.Enc.wf?, Rel.Lang.Gen.atom,
-        Rel.Lang.Gen.relV, Rel.ValsB.row, Rel.ColB.get, Rel.Arr.get, Rel.Arr.getWith, Rel.Enc.get]
-      decide +kernel)
+    (hT : ∀ i : Fin k, T.key.row (i.cast hk.symm) = T.val.row (i.cast hk.symm) ∧
+      ∃ j : Fin l, U.row (j.cast hl.symm) = T.val.row (i.cast hk.symm) := by rows_decide)
+    (ρ : Val) :
+    (Tm.den ρ (Tm.val T)).le (Tm.den ρ ((Tm.uni U).comp Tm.id)) := by
+  subst hk hl
+  simp only [Tm.den, Core.Rel.comp_id]
+  refine Core.Rel.le_iff.2 fun a b ⟨i, ha, hb⟩ => ?_
+  obtain ⟨e, j, hj⟩ := hT i
+  exact ⟨j, (hj.trans (e.symm.trans ha)).symm, (hj.trans hb).symm⟩
+
+/-- `T° T ⊑ 𝟙` for a table `T : A ⟶ B` of `k` rows where two rows of one key hold one value, `U` a universe of `B`
+    holding the values (`Tm.uni U ≫ 𝟙`). The side conditions are decided at the table, so the lemma applies by name. -/
+theorem Tm.simple_tab {A B : Obj} {T : Tab A B} {m : USize} {U : Vals B m} {k l : Nat}
+    (hk : T.n.toNat = k := by exact Rel.Lang.USize.toNat_ofNat_lt (by omega))
+    (hl : m.toNat = l := by exact Rel.Lang.USize.toNat_ofNat_lt (by omega))
+    (hT : ∀ i i' : Fin k, T.key.row (i.cast hk.symm) = T.key.row (i'.cast hk.symm) →
+      T.val.row (i.cast hk.symm) = T.val.row (i'.cast hk.symm) := by rows_decide)
+    (hU : ∀ i : Fin k, ∃ j : Fin l, U.row (j.cast hl.symm) = T.val.row (i.cast hk.symm) := by rows_decide)
     (ρ : Val) :
     (Tm.den ρ ((Tm.val T).conv.comp (Tm.val T))).le (Tm.den ρ ((Tm.uni U).comp Tm.id)) := by
+  subst hk hl
   simp only [Tm.den, Core.Rel.comp_id]
   refine Core.Rel.le_iff.2 fun b b' h => ?_
-  obtain rfl : b = b' := Core.Rel.le_iff.1 (simple_of_fun (Tab.simple_of_one T (hk.trans hn))) b b' h
-  obtain ⟨_, ⟨i, _, hb⟩, _⟩ := h
-  obtain ⟨j, hj⟩ := hU (i.cast hk)
-  exact ⟨j.cast hl.symm, (hj.trans hb).symm, (hj.trans hb).symm⟩
+  obtain ⟨_, ⟨i, ha, hb⟩, ⟨i', ha', hb'⟩⟩ := h
+  obtain ⟨j, hj⟩ := hU i
+  exact ⟨j, (hj.trans hb).symm, ((hj.trans (hT i i' (ha.trans ha'.symm))).trans hb').symm⟩
 
 end Rel.Lang

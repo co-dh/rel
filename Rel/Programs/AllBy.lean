@@ -1,5 +1,6 @@
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.Along
+import Rel.Lang.Laws.Map
 
 /-! # q's `all … by`: every row of a group satisfies `P` (`doc/rel-architecture.zh.typ`, use 2 of `∀_f`)
 
@@ -20,7 +21,13 @@ rel_program allBy where
 
     out : K ⟶ K ≜ all(f, P)
     test out = {(A,A),(B,B)}
-    theorem divForm if P ⊑ 𝟙 : ran(f) ∩ (f \ (P f)) = out by Rel.Lang.Tm.allCall_ldiv_den
+    theorem pCorefl : P ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
+    theorem divLaw if P ⊑ 𝟙 : ran(f) ∩ (f \ (P f)) = out by Rel.Lang.Tm.allCall_ldiv_den
+    -- `divLaw`'s `if` is `pCorefl`
+    theorem divForm : ran(f) ∩ (f \ (P f)) = out := calc
+      ran(f) ∩ (f \ (P f))
+        = := divLaw
+      out
 
 open Rel.Programs.prelude in
 rel_program allByDiv where
@@ -32,6 +39,12 @@ rel_program allByDiv where
 
     out : K ⟶ K ≜ ran(f) ∩ (f \ (P f))
     test out = {(A,A),(B,B)}
-    theorem allForm if P ⊑ 𝟙 : out = all(f, P) by Rel.Lang.Tm.allCall_ldiv_den
+    theorem pCorefl : P ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
+    theorem allLaw if P ⊑ 𝟙 : out = all(f, P) by Rel.Lang.Tm.allCall_ldiv_den
+    -- `allLaw`'s `if` is `pCorefl`
+    theorem allForm : out = all(f, P) := calc
+      out
+        = := allLaw
+      all(f, P)
 
 end Rel.Programs

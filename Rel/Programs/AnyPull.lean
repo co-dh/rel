@@ -1,5 +1,6 @@
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.Along
+import Rel.Lang.Laws.Map
 
 /-! # q's `any … by` on a pulled-back predicate: Frobenius T3′ (`doc/rel-architecture.zh.typ`, use 1 of `∃_f`)
 
@@ -19,7 +20,14 @@ rel_program anyPull where
 
     out : K ⟶ K ≜ any(c, pull(c, Q))
     test out = {(A,A),(C,C)}
-    theorem ranMeet if Q ⊑ 𝟙, c° c ⊑ 𝟙 : out = ran(c) ∩ Q by Rel.Lang.Tm.anyCall_pullCall_den
+    theorem qCorefl : Q ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
+    theorem cSimple : c° c ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
+    theorem ranLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 : out = ran(c) ∩ Q by Rel.Lang.Tm.anyCall_pullCall_den
+    -- `ranLaw`'s `if`s are `qCorefl` and `cSimple`
+    theorem ranMeet : out = ran(c) ∩ Q := calc
+      out
+        = := ranLaw
+      ran(c) ∩ Q
 
 open Rel.Programs.prelude in
 rel_program anyPullRan where
@@ -31,6 +39,13 @@ rel_program anyPullRan where
 
     out : K ⟶ K ≜ ran(c) ∩ Q
     test out = {(A,A),(C,C)}
-    theorem anyPull if Q ⊑ 𝟙, c° c ⊑ 𝟙 : any(c, pull(c, Q)) = out by Rel.Lang.Tm.anyCall_pullCall_den
+    theorem qCorefl : Q ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
+    theorem cSimple : c° c ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
+    theorem pullLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 : any(c, pull(c, Q)) = out by Rel.Lang.Tm.anyCall_pullCall_den
+    -- `pullLaw`'s `if`s are `qCorefl` and `cSimple`
+    theorem anyPull : any(c, pull(c, Q)) = out := calc
+      any(c, pull(c, Q))
+        = := pullLaw
+      out
 
 end Rel.Programs
