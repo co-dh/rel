@@ -4713,7 +4713,8 @@
     "deps": [],
     "content": "compB emits Tab.compOne only; Tab.compPairs runs compBlocks when compCuts blockRows splits — find where the emitted C covers the block branch, or add the builder, then drop OneBlock from pairB_builds",
     "what": "E9c：Lean 模型 compPairs 在大连接时走 compBlocks（分块再 union），而 EmitC 的 compB 只对应 compOne。查清 C 代码是否覆盖分块分支；有则证明，无则补 builder，然后去掉 pairB_builds 的 OneBlock 前提。",
-    "note": "E9c-k merged: compCutBlocksB run and G2 proved; left: BlocksPre hk (per block) and hU (fold), Kv < 2^63"
+    "note": "E9c-k merged: compCutBlocksB run and G2 proved; left: BlocksPre hk (per block) and hU (fold), Kv < 2^63",
+    "hold": "E9c-l agent running (hk, hU, Kv bound); remove on its merge"
   },
   {
     "id": "RISK-1",
@@ -4970,15 +4971,14 @@
   },
   {
     "id": "FIXF-2",
-    "mark": "○",
+    "mark": "✓",
     "sha": "",
     "deps": [
       "FIXF-1"
     ],
     "content": "步 2：<code>PF.mapDen</code>、<code>PF.map_den</code>；<code>Relator</code> 结构及 <code>×</code> <code>+</code> 恒等、复合实例在 <code>Rel/Core/Relator.lean</code>（构造性）；<code>PF</code>、list、<code>E</code> 实例在 <code>Rel/Lang/Laws/Relator.lean</code>",
-    "note": "",
-    "what": "给「把关系套进函子」写出意义并证明它满足四条基本定律（保持恒等、复合、包含、逆），各种函子共用一个结构。",
-    "hold": "FIXF-2 agent running; remove on merge"
+    "note": "E is not a Relator (comp needs totality, converse fails): kept as lax functor, doc §8.2 P5 to say so in FIXF-9; rprodMap_comp_id (AopA5_5:21) is now a special case of Core rprodMap_comp: inline in FIXF-4",
+    "what": "给「把关系套进函子」写出意义并证明它满足四条基本定律（保持恒等、复合、包含、逆），各种函子共用一个结构。"
   },
   {
     "id": "FIXF-3",
