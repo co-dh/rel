@@ -131,6 +131,36 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
   modify fun st => { st with known := outer, ovars := [] }
   pure (.«theorem» p n ps e f eq on hyps steps proof)
 
+/-- `φ : G₁ ⇝ G₂ by lemma` (P4 = J) as the theorem `φLax(R : α ⟶ β) : G₁(R) φ ⊑ φ G₂(R)`, `⊑` since a lax natural
+    transformation is natural only up to `⊑`. A relator `G` is a name that takes one relation (`F`, `E`, a definition of
+    one parameter) or `𝟙`, the identity relator, where `G(R)` is `R`. -/
+def laxDecl (s : Syntax) (p : Pos) : C Decl := do
+  let name (t : Syntax) : C (Lang.Pos × String) := do
+    match ← namesOf t[0] with
+    | [q] => pure q
+    | _ => failAt t "expected one name"
+  let (q, φ) ← name s[0]; let (q₁, g₁) ← name s[2]; let (q₂, g₂) ← name s[4]
+  let th := φ ++ "Lax"
+  Parse.fresh p th (← get).taken
+  let R := (["R", "S", "T", "U", "V"].find? fun r => !([φ, g₁, g₂].contains r)).getD "R"
+  let r : Expr := .name p R
+  let rel (g : String) (q : Lang.Pos) : C Expr := do
+    let st ← get
+    let bad {α : Type} (why : String) : C α := throw ⟨q, s!"`{g}` is no relator: {why}"⟩
+    match st.known.lookup g, Parse.builtin g with
+    | some 1, _ => pure (.app q g [r])
+    | some k, _ => bad s!"it takes {k} arguments, a relator takes one"
+    | none, some (.id, 0) => pure r
+    | none, some (o, 1) => pure (.op q o [] [r])
+    | none, some _ => bad "a builtin that does not take one relation"
+    | none, none => match st.ext g with
+      | some e => if e.arity == 1 && !e.isInfix && !e.obj && !e.thm then pure (.app q g [r]) else
+          bad "it is no definition of one parameter"
+      | none => bad "it is not in scope"
+  let e := Expr.comp (← rel g₁ q₁) (.name q φ); let f := Expr.comp (.name q φ) (← rel g₂ q₂)
+  let proof := if s[5].getNumArgs == 0 then none else some s[5][1].getId
+  pure (.«theorem» p th [⟨R, some (.var p "α", .var p "β")⟩] e f false none [] [] proof)
+
 def stmt (s : Syntax) : C Decl := do
   let p ← posOf s
   let objName : C String := do
@@ -212,6 +242,7 @@ def stmt (s : Syntax) : C Decl := do
     defn s w key (opt s[1]) s[2] s[4] s[5] s[6]
   | ``sInfix => do let n ← wordOf s[1]; defn s n (Parse.infixKey n) s[4].getSepArgs s[6] s[8] s[9] s[10]
   | ``sTheorem => theoremDecl s p
+  | ``sLax => laxDecl s p
   | _ => failAt s "expected a declaration"
 
 /-- `schema S from "dir"` (F1): the schema `diskOf` read from `dir`, each column at the unbounded object of its atom,
