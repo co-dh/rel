@@ -5118,15 +5118,14 @@
   },
   {
     "id": "ADJ-D1",
-    "mark": "○",
+    "mark": "✓",
     "sha": "",
     "deps": [
       "ADJ-A0"
     ],
     "content": "文档：rel-architecture 末尾新顶层节（计划 §7 大纲），新名字标「设计」，编译 PDF",
-    "note": "",
-    "what": "在设计文档末尾写一节，讲清三个运算和它们的伴随关系，以及程序里的三种用法。",
-    "hold": "ADJ-D1 agent running; remove on merge"
+    "note": "doc lines 1205-1306",
+    "what": "在设计文档末尾写一节，讲清三个运算和它们的伴随关系，以及程序里的三种用法。"
   },
   {
     "id": "ADJ-C0",
@@ -5137,7 +5136,8 @@
     ],
     "content": "定义：Core <code>pull</code> <code>any</code> <code>every</code>（新 <code>Rel/Core/Along.lean</code>）；prelude <code>pull</code> <code>any</code> <code>all</code> 文本；<code>Tm.pullDef</code> <code>anyDef</code> <code>allDef</code>；<code>pullDef_den</code> <code>anyDef_den</code>",
     "note": "",
-    "what": "把三个运算定义在核心库和程序的 prelude 里，并证明 prelude 的写法与核心定义意义相同。"
+    "what": "把三个运算定义在核心库和程序的 prelude 里，并证明 prelude 的写法与核心定义意义相同。",
+    "hold": "ADJ-C0 agent running; remove on merge"
   },
   {
     "id": "ADJ-C1",
