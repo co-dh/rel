@@ -706,7 +706,7 @@ index-complete · axioms · noreduce · panic · externs；`syms` 读 `RELK.txt`
 - `flat` 已不是构造子（行 `flatRow`，定理 `Tm.flat_den`）；`foldI` 改为「定义 + fused 行」（tm-minimal-design §3.2）。`fold` `foldr` `hylo` 是 AOP 的标准递归组合子，留作构造子。
 - ✅ cdcb7fc（原：去掉 `Syn`、`Tm.Le`、`Tm.Eqv`、`Hom.den`（`Rel/Lang/Syn.lean`）与 #9；`Tm.Ax` 改为改写引理 `⟦lhs⟧ρ = ⟦rhs⟧ρ`；freyd 需要的范畴在 `relaop` 自建。）`relaop` 在 freyd，不在本仓库，这里没有核对。
 - symmetric division 不加构造子：它是定义 `R/S ∩ (S/R)°`（`Pre.symDiv`），由 `rdiv` `meet` `conv` 组成，表层语法 `R ÷ S`（已完成）。
-- 改名 ✅：`Den` 304facc；`CRel`（索引中已无此名）；`Rel A B`（`tab` ┃ `lazy` ┃ `bits`）3a00d75，原 `Rel k v` 是 `Tab`；`Tm : Obj → Obj → Type` 没有 `d`，`d` 在环境 `δ` 里 04d6115；`Fn` 96f0426
+- 改名 ✅：`Den` 304facc；旧的 `Dem` 类型 be8198d 删除，名字 `Dem`（`abbrev Dem := Nat → Bool`）现在是环境 `δ` 的类型，`Tm.dem` 读它，保留这个名字（04d6115）；`CRel`（索引中已无此名）；`Rel A B`（`tab` ┃ `lazy` ┃ `bits`）3a00d75，原 `Rel k v` 是 `Tab`；`Tm : Obj → Obj → Type` 没有 `d`，`d` 在环境 `δ` 里 04d6115；`Fn` 96f0426
   （原：去掉 `Den` `Dem` `CRel`，`Rel k v` 改为 `Rel A B`（`tab` ┃ `lazy`），`Tm` 去掉 `d`：做法是 `d` 移入环境 `δ`（tm-minimal-design §5）；`Fn d A B` 仍在 `GenK` 里使用，本文不处理）。
   余下一处：名字 `Dem` 还在。旧类型 `Dem` 已删（be8198d 的记录），04d6115 把同一个名字用作环境 `δ` 的类型（`abbrev Dem := Nat → Bool`，`Rel/Run/Lang/Tm.lean`，`Tm.dem` 的参数）。
 - kernel 缩到 5 个：原语 `scan` `scatter`，优化 `gather` `asc` `seen`（各配「= 原语复合」的定理）、编码只留 foR（块长 `lg` 每列可选 ✅ a2dca9e（原：未做））、原子 u1 char i8–i64 f32 f64 sym；q 专用 kernel 留在 qlean 的副本（tag `qlean-base`）。
