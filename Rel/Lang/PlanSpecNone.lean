@@ -238,7 +238,7 @@ theorem noneB_builds {fg fg' : Array Fun × Array Fun} {z : Nat} (A : Obj) :
       simp only [Array.append_assoc] at h1 ⊢
       refine noneB_builds a (get_app hz) ha fun U ys hU hr => ?_
       simp only [Array.append_assoc] at hr ⊢
-      refine ihb (get_app hz) hb fun U2 ys2 hU2 hr2 => ?_
+      refine noneB_builds b (get_app hz) hb fun U2 ys2 hU2 hr2 => ?_
       simp only [Array.append_assoc] at hr2 ⊢
       refine hkk _ _ (by simp only [ColsOf, hband]; exact ⟨p, r1, U, U2, rfl, hU, hU2⟩) ?_
       have e1 : (rs ++ (xs ++ (xs1 ++ (ys ++ ys2))))[r1]? = some (Reg.put (wordsFoR #[])) := by

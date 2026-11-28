@@ -94,6 +94,7 @@ def sumB {α : Type} (what : String) : Bld α :=
 def objWidth : Obj → Nat
   | .prod a b => objWidth a + objWidth b
   | .one => 0
+  | .fix _ => 0
   | _ => 1
 
 /-- A table in registers: its row count (a `size`), its key's and value's columns. -/
