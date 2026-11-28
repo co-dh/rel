@@ -4530,7 +4530,7 @@
   {
     "id": "9.9",
     "mark": "○",
-    "hold": "after 9.10 (dep); Claude agent, not codex",
+    "hold": "owner: no new agent (2026-11-28); 9.9(b) diagram exporter: owner to pick A/B/C",
     "deps": [
       "9.6",
       "9.8"
@@ -5288,5 +5288,14 @@
     "content": "<code>⦇h⦈</code> 与 <code>α</code> 在 <code>fix F</code> 上的 elaboration：<code>OTy.fix</code>，fold 的源取左因子的目标",
     "note": "",
     "what": "程序里写树上的折叠时，按左边的类型自动选树折叠还是列表折叠。"
+  },
+  {
+    "id": "CYL-TR",
+    "mark": "○",
+    "sha": "97e2a51",
+    "deps": [],
+    "content": "trans is the book transpose (B&dM p.180), transLax restated F(F(S)) trans ⊑ trans F(P(S)) with Egli-Milner P; fusion calc via estConcatP",
+    "hold": "owner: no new agent (2026-11-28 shutdown)",
+    "note": "WIP 97e2a51 on worktree-agent-ad181b08298d698b3: Laws.Cylinder green; Programs.Cylinder whnf timeout at transLax = Tm.transCall/powerTm not the elaborated Tm shape; merge master (then-syntax) first; handoff tmp/handoff.md in that worktree"
   }
 ]
