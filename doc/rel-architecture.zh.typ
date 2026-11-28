@@ -1201,3 +1201,106 @@ Rel 比 Fun 多出的：
   索引里没有这条定理（未证）。`Party` 的 `best ≜ Λ(party(B)) est(R(r)°)` 是左边的形状，`gfold` 是集合上的函数 fold；已证的是包含式 `gfoldBest` `guestsBest`，各带自己的前提。
 - 用 `⊑` 推理：最小解（`μ`）与 lax 同态，上表「同态」行；Fun 里只有等式。
 - 余代数是代数的 converse，上表「F-余代数」行；所以 `hylo` 只要一个 `μ`，不需要第二套对偶的定律。
+
+= 沿函数的三个运算：`f*`、`∃_f`、`∀_f` 与伴随（设计，待审；未动代码）
+
+记号：`f : A ⟶ B` 是关系，`P ⊑ 𝟙_A`，`Q, X ⊑ 𝟙_B`（余自反 = 集合）。本节所有定义体都是已有运算的复合，没有 `∃`，没有新类型。
+标「（设计）」的名字在索引里还没有；其余按索引名引用。
+
+== 例：一个点上的三个运算
+
+`t` 4 行，`f = dept`：`0 {f} a`、`1 {f} a`、`2 {f} b`、`3 {f} b`；`P` = passed = `{1, 2, 3}`；`Q = {b}`。每条 trace 读一个点：
+
+```
+b {f°} 2 {P} 2 {f} b            // b ∈ ∃_f(P)：b 的某一行 2 通过
+2 {f} b {Q} b {f°} 2            // 2 ∈ f*(Q)：2 的 dept 在 Q 里
+b ∈ ∀_f(P)：f° b = {2, 3}       // b 的每一行 2、3 都在 P；a：f° a = {0, 1}，0 ∉ P，所以 a ∉ ∀_f(P)
+```
+
+一般式（`f` 任意关系）：
+
+- `f*(Q) = 𝟙 ∩ f Q f°`：`{a : f a 落在 Q}`，把 `Q` 沿 `f` 拉回 `A`。
+- `∃_f(P) = 𝟙 ∩ f° P f`：`{b : f° b 里有 P 的点}`。
+- `∀_f(P) = 𝟙 ∩ f \ (P f)`：`{b : f° b 的每个点都在 P}`；`b ∉ ran f` 时 `f° b` 为空，空真，所以 `b` 属于它。
+
+== 三个定义
+
+`pull`、`any`、`every` 是 Core 的定义（`Rel/Core/Along.lean`，新文件，因为改 `Rel/Core/Rel.lean` 会重编所有模块）；prelude 里是同一批的 `.rel` 文本。
+三者都是重要概念，所以单独命名，不受「禁止一行包装」的限制。
+
+#tbl(c-sem, (auto, 1.4fr, 1.4fr, auto), ([数学], [Core 定义（设计）], [prelude 定义（设计）], [q]),
+  [`f*(Q)`], [`Rel.Core.Rel.pull f Q := 𝟙 ∩ f ≫ Q ≫ f°`], [`pull(f, Q) ≜ dom(f Q)`], [`where f in Q`],
+  [`∃_f(P)`], [`Rel.Core.Rel.any f P := 𝟙 ∩ f° ≫ P ≫ f`], [`any(f, P) ≜ ran(P f)`], [`any P by f`],
+  [`∀_f(P)`], [`Rel.Core.Rel.every f P := 𝟙 ∩ ldiv f (P ≫ f)`], [`all(f, P) ≜ ran(f) − ran((dom(f) − P) f)`], [`all P by f`],
+)
+
+- 定义体只用 `dom` `ran` `\` `−` 与复合，没有新类型，也没有 `Fibration` 一类的结构。
+- `every` 对照 `Rel.Core.Rel.ldiv_apply`（`ldiv R S b c = ∀ a, R a b → S a c`）：取 `R = f`，`S = P ≫ f`，`b = c`，读作 `∀ a, f a b → P a`；`b ∉ ran f` 时成立。
+- 为什么有两个名字：prelude 的 `all` = `ran(f) ∩ every`（q 的 `all … by` 只给 `ran f` 的组，不含空纤维），两者不相等，所以不共用一个名字。
+  prelude 的名字取 q 函数名（规则「定义按 q 的函数命名」），Core 里 q 没有的右伴随叫 `every`。`pull` `any` 在 Core 与 prelude 里指同一个关系，共用名字。
+- prelude 的 `∀` 用 `−` 写法，不用 `𝟙 ∩ f \ (P f)`：`\` 需要 universe，prelude 在无界对象上拒绝它（见语法一节对 `\` 的说明）；`−` 写法在每个对象上都能建。
+- q 的 `any`/`all`（对一个 list）是沿 `f = !`（到 `1` 的映射）的这两个运算；q 的 `where` 已被「位置的集合」占用。
+- prelude 层要加的 `Tm.pullDef` `Tm.anyDef` `Tm.allDef`（设计），各配一条 `_den` 引理，做法同 B10c；不加 `Gen.*` 常量、`Tm` 构造子、`prims` 行。
+
+== 定律
+
+Core 里的定理在新文件 `Rel/Core/Along.lean`，constructive（公理 ⊆ {propext, Quot.sound}）；Core 里没有 `dom` `ran` `simple` `entire` 的声明，所以前提写成 `f° ≫ f ⊑ 𝟙`、`P ⊑ f ≫ f°`。
+T5 与带撇的版本在 `Rel/Lang/Laws/Along.lean`，形式同 `Laws/AopS2_10` 的 `Tm.*_den`，因为 `rel_program` 引用的是关于 `Tm.den` 的定律。
+
+#tbl(c-sem, (auto, 1.7fr, auto, 1.3fr), ([编号], [陈述（设计）], [前提], [由哪条已有定律]),
+  [T1 `pull_le_iff_le_every`], [`pull f X ⊑ P ↔ X ⊑ every f P`（`f* ⊣ ∀_f`）], [`f` 任意；`X, P ⊑ 𝟙`], [`Rel.Core.Rel.le_ldiv_iff`：`X ⊑ ldiv f (P≫f) ↔ f ≫ X ⊑ P ≫ f`，再 `f ≫ X ⊑ P ≫ f ↔ pull f X ⊑ P`],
+  [T2 `any_le_iff_le_pull`], [`any f P ⊑ Q ↔ P ⊑ pull f Q`（`∃_f ⊣ f*`）], [`f° ≫ f ⊑ 𝟙`（simple）；`P ⊑ f ≫ f°`（`P ⊑ dom f`）；`P, Q ⊑ 𝟙`], [`⇐` 只用 simple，`⇒` 只用 `P ⊑ dom f`；两个方向各陈述，`↔` 由两者得到。`Lang.simple_of_fun`],
+  [T3 `any_inter_pull`], [Frobenius：`any f (P ∩ pull f Q) = any f P ∩ Q`], [`f° ≫ f ⊑ 𝟙`], [`⊒` 对任意 `f` 成立，是 `Rel.Core.Rel.modular` 的一个实例；`⊑` 才要 simple],
+  [T4 `any_comp` `pull_comp`], [`any (f ≫ g) P = any g (any f P)`；`pull (f ≫ g) Q = pull f (pull g Q)`], [`f` `g` 任意], [`comp_assoc` 加一次 `ran`/`dom` 的吸收；`Tm.dom_comp_le_den`],
+  [T5 `Tm.allDef_den`], [`(Tm.allDef f P).den ρ = (𝟙 ∩ ⟦f⟧° ≫ ⟦f⟧) ∩ every ⟦f⟧ ⟦P⟧`，即 `∀_f = ¬∃_f¬`], [`P` 余自反；classical（在 `Rel.Core` 外）], [`¬∃a. f a b ∧ ¬P a ⟹ ∀a. f a b → P a`。推论：在 `U ⊒ ran f` 内，`meet (ran f) (ldiv f (comp P f) U U)` 与 `Tm.allDef f P` 同一个 `den`（经 `Lang.ldivDen`）],
+  [T1'–T4'], [T1–T4 对 `Tm.pullDef` `Tm.anyDef`，经 `pullDef_den` `anyDef_den`；T3' 写成 `any(c, pull(c, Q)).den = (meet (ran c) Q).den`（`c` simple）], [同 T1–T4], [T1–T4 与 `_den` 引理],
+)
+
+已有、不用重证：`Tm.dom_den` `Tm.ran_den` `dom_den'`、`Tm.dom_inter_den`、`Lang.fun_of_simple` `Lang.dom_of_entire`、`le_rdiv_iff`。
+`Tm.map_inter_coreflexive_den`（`Laws/AopA5_1`）讲的是数组上的 `map`，不是这些形状，不复用。
+
+== 用途 1：`ran(c) ∩ Q` 改写成 `ran(c*(Q) c)`（T3'）
+
+- 例：`c` 是 `m` 行的表（simple），`Q` 是谓词。左边 `ran(c) ∩ Q` 对 `c` 的 `m` 行取 `ran`，再与 `Q` 求交；右边 `ran(pull(c, Q) c)` 的 `ran` 只作用在被留下的 `k` 行上。
+- 一般式：`c` simple ⟹ `any(c, pull(c, Q)) = ran(c) ∩ Q`（T3，`P := 𝟙`）。
+- 今天没有任何 `Tm` 项在 `c` 的 `m` 行上算出 `c*(Q)` 而不排序（A0 对 `Rel/Run/Lang/GenK.lean` 与 `Run/*` 的读结果，没有测量）：
+  - `dom(c Q)`（`pull` 的 prelude 文本）：`Tab.ran c` 一次 `kasc`，`compGroups` 一次 `kasc`（`m + |Q|` 行），`canon`/`compMat` 一次，再加 `Tab.dom` 一次，约 3 轮 `kasc`+`kseen`，每轮 ≥ `m` 行。
+  - `T ∩ ≤`（`T` 是表 `c`）：`bound` 的 `Tab.dom` `Tab.ran`、`cut` 的两次 `Tab.comp`、`Tab.inter` 的 `select`，约 5 轮。
+  - 只有叶子 `Tab.cmpPairs`（`colMap` + `Tab.keep`，即 `Rel.whereCol` 的 scan、scatter、gather）不排序；但每条通向它的路都先经过 `Tab.comp` `Tab.dom` `Tab.ran` `Tab.canon` 或 `Tab.inter`，各是一次 `kasc`。
+- 所以这一项不是今天的 O(m) 过滤：T3' 的两边在今天有同样量级的排序，本用途现在只是一条等式，不是加速。
+- 能使它成为加速的是一个不排序的 `pull` 行：在 `c.val` 处 gather `Q` 的谓词位，再 `whereCol`/`keep`，配一条定理。这是 P1 的测量才能证明值得做的优化，条目 ADJ-R，没做。
+- 不做自动改写（Goal：程序按写的运行）：程序员写右边的形状并引用 T3'。
+
+== 用途 2：`∀_f` 不走除法路径（T5）
+
+- 今天 `\` 的运行是 `Tab.ldivOf`（`Rel/Run/Div.lean`）：不取补，而是 join `r° ≫ ⟨𝟙, s⟩`（`compOne`），对 join 排序，再对 `r.val ++ Q.key` 排序，按组比较两个计数，
+  最后补上空真部分 `(ran UB − ran R) × ran UC`；两个输入各 `canon` 一次，加至少 4 次 ≥ `m` 行的排序。
+- `¬∃¬` 的程序（prelude `all`）：先取不满足 `P` 的行，再对这 `k` 行取 `ran`（`asc` + `seen`），最后与 `U` 做一次 `−`（`asc`，`|U| + k'` 行）。这一次 `−` 总是在：补是相对 `U` 的。
+  「取不满足的行」一步的代价按用途 1：今天是 `−` 加 `comp`，不是 O(m) 过滤。两边都包含 `U` 的空纤维。
+- 与 §4 的 `R\S` 行并存：该行（按计数比较，`Tab.ldivSel` 按大小选 bitrows）仍是程序里每个 `\` 的运行，包括 `𝟙 ∩ f \ (P f)`。
+  识别「`S = P ≫ R`、`P` 余自反」是按项形状的改写，Goal 排除；`all` 是另一个程序文本，由 T5 的推论与除法文本相连。
+- 融合行（prelude 文本 = 定义，行 = 快速运行，`Tm.<sym>Def_den` 相连，B10c 的规则）等第二个真实程序与一次测量；P2 对 `\` 的计时就是那次测量。
+
+== 用途 3：证明里组级检查变成行级检查（T1'、T2'）
+
+- 例：要证 `ran f ⊑ ∀_f(P)`（每个非空的 dept 组全通过）。T1 取 `X := ran f`：`ran f ⊑ every f P ⟺ pull f (ran f) ⊑ P`，而 `pull f (ran f) = 𝟙 ∩ f ≫ ran f ≫ f° = dom f`，所以只要证 `dom f ⊑ P`：每一行通过。
+- 一般式：`X ⊑ ∀_f(P) ⟺ f*(X) ⊑ P`；左边是对组的断言，右边是对行的断言，由 `dom_den'` 推出，不用打开 `kseen`。
+
+== Beck–Chevalley
+
+不需要 pullback 类型：`f : A ⟶ C`、`g : B ⟶ C` 的 join 就是 `p = f ≫ g° : A ⟶ B`。`g*(∃_f(P)) = ∃_p(P)`：先沿 `f` 取存在，再沿 `g` 拉回，等于沿 join 取存在。
+一条 trace（`B` 是另一张表 `s`，`g = s.dept`，`g(5) = b`；`P`、`f` 同上例）：
+
+```
+5 {g} b {∃_f(P)} b {g°} 5       // 5 ∈ g*(∃_f(P))：5 的 dept b 有通过的行
+5 {p°} 2 {P} 2 {p} 5            // 5 ∈ ∃_p(P)，p° = g f°，p = f g°；经 b：5 {g} b {f°} 2
+```
+
+一般式：`g*(X) = any(g°, X)`（`recip_recip`），所以 `g*(∃_f(P)) = any(g°, any(f, P)) = any(f ≫ g°, P)`，即 T4 的 `any_comp` 取 `g := g°`，一步 `comp_assoc`。
+含义：谓词可以下推过 join，不用物化 join。
+
+== 已定
+
+- 位置：本节放在文件末尾，作顶层 `=`。原因：主题不是 `fix F`（上一节 `F-代数在 Rel 中的对应` 的父节），放在末尾不改变 §0 §1 §4 §7 的编号。
+- §4 的「allegory 运算 → kernel」不加行：三个运算是已有行的复合。
+- 没有未定的问题；工作项见 `items.json` 的 ADJ。
