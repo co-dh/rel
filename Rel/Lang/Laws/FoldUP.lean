@@ -131,6 +131,18 @@ theorem foldrUP {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel
   rw [foldrStep_eq]
   exact hyloUP _ _ _ (foldrF E).mem (fun R S s h t => (foldrF E).mapDen_local R S s h t) (foldrWf E) X
 
+/-- `⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])`: the fold is the least fixed point of `c F(X) h`. -/
+theorem fold_eq_hylo {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)) :
+    foldDen Te TS = mu (hyloStep (foldF E).relator.toMonoRelator (foldC E) (foldH Te TS)) := by
+  show mu (foldStep Te TS) = _
+  rw [foldStep_eq]
+
+/-- `⦇e,S⦈ʳ = hylo([nil,cons]°, [⊤ ran(e), S])`. -/
+theorem foldr_eq_hylo {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V)) :
+    foldrDen Te TS = mu (hyloStep (foldrF E).relator.toMonoRelator (foldrC E) (foldrH Te TS)) := by
+  show mu (foldrStep Te TS) = _
+  rw [foldrStep_eq]
+
 /-- `nil` closed over the singleton source universe, as built before taking its converse. -/
 abbrev Tm.closedNil (E : Obj) : Tm .one (.arr E) :=
   .comp (.uni (Gen.oneV false 1).1) .nil
