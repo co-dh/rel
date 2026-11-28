@@ -173,7 +173,7 @@ def fillBad (dir : String) : {o : Bool} → {A : Obj} → {n : USize} → String
   | _, .sum a b, _, p, own, s => sumFill dir p own (fun q w x => fillBad (o := true) (A := a) dir q w x)
       (fun q w y => fillBad (o := true) (A := b) dir q w y) (ValsB.view s)
 /-- `fillBad` of the columns of `F`'s shape rows. -/
-def Lang.PF.fillBad (dir : String) : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → String → Array Bool →
+def _root_.Rel.Lang.PF.fillBad (dir : String) : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → String → Array Bool →
     Lang.PF.Cols o F n → IO Unit
   | _, _, .one, _, _, _, _ => pure ()
   | _, _, .const _, _, p, own, x => fillBad dir p own x
@@ -251,7 +251,7 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     return (file dir p, ⟨f.count, ()⟩)
 /-- The columns of `m` shape rows of `F` (the count `d`, in the file `fd`, gave) mapped from the files under `p`: a
     constant's side, a sum's band or tag and summands, a product's two halves, as `readValsB` reads them. -/
-def Lang.PF.readCols (o : Bool) : {b : Bool} → (F : Lang.PF Obj b) → (dir fd p : String) → (m : USize) →
+def _root_.Rel.Lang.PF.readCols (o : Bool) : {b : Bool} → (F : Lang.PF Obj b) → (dir fd p : String) → (m : USize) →
     IO (Lang.PF.Cols o F m)
   | _, .one, _, _, _, _ => pure ()
   | _, .const A, dir, fd, p, m => do
@@ -515,14 +515,21 @@ def readSym (D : Dict) (dir p : String) : IO ((n : USize) × Arr .sym n) := do
   IO.ofExcept (checkSyms (A := .atom .sym) dir p D y)
   return ⟨n, y⟩
 
+mutual
 /-- Whether `A` has a symbol atom: a side of it then holds ids into a library's dictionary. -/
 def symIn : Obj → Bool
   | .atom t => decide (t = .sym)
   | .prod a b | .sum a b => symIn a || symIn b
   | .arr a => symIn a
   | .one => false
-  -- FIXF-7 recurses into the constants of `F` when `fix F` has a column
-  | .fix _ => false
+  | .fix F => Lang.PF.symIn F
+/-- `symIn` of the constants of `F`: the shape rows hold a symbol where a constant's side does. -/
+def _root_.Rel.Lang.PF.symIn : {b : Bool} → Lang.PF Obj b → Bool
+  | _, .one => false
+  | _, .const A => symIn A
+  | _, .X => false
+  | _, .sum f g _ | _, .prod f g _ => Lang.PF.symIn f || Lang.PF.symIn g
+end
 
 /-- The library of the table directory `dir` (§0.2, q's database root): the directory holding it, where the one
     dictionary of every table in it lies (`writeDict`, the files `sym` and `sym.rank`). Where a table lies is the one
@@ -606,8 +613,34 @@ def encCol : (o : Bool) → (t : QAtomicType) → (path : String) → List (USiz
   | false, t, path, es => encArr path t es
   | true, t, path, es => encOpt path t es
 
+/-- The cell columns `lo`, `hi` of an `arr` or `fix F` side from the first two parts of `es`, of one count. -/
+def encCells (o : Bool) (path : String) (es : List (USize × Enc)) :
+    Except String ((n : USize) × ColB o .i64 n × ColB o .i64 n × List (USize × Enc)) := do
+  let ⟨n, lo, es⟩ ← encCol o .i64 path es
+  let ⟨m, hi, es⟩ ← encCol o .i64 path es
+  if h : m = n then pure ⟨n, lo, h ▸ hi, es⟩ else .error s!"{path}: list bounds of {n} and {m} rows"
+
+/-- A sum side's columns from the parts `es`, read as `encValsB` reads one: the band's one nullable column, or the tag and
+    the two summands (`el`, `er` take their parts), of the one count. -/
+def encSumOf {va vb : USize → Type} (path : String) (bd : Option QAtomicType)
+    (el : List (USize × Enc) → Except String ((n : USize) × va n × List (USize × Enc)))
+    (er : List (USize × Enc) → Except String ((n : USize) × vb n × List (USize × Enc))) (es : List (USize × Enc)) :
+    Except String ((n : USize) × SV va vb n bd × List (USize × Enc)) :=
+  match hb : bd with
+  | some t => do let ⟨k, x, es⟩ ← encOpt path t es; pure ⟨k, .opt hb x, es⟩
+  | none => do
+    let ⟨n, tag, es⟩ ← encArr path .u1 es
+    let ⟨l, x, es⟩ ← el es
+    let ⟨r, y, es⟩ ← er es
+    if h : l = n then
+      if h' : r = n then pure ⟨n, .gen hb tag (h ▸ x) (h' ▸ y), es⟩
+      else .error s!"{path}: sum tags of {n} and a right summand of {r} rows"
+    else .error s!"{path}: sum tags of {n} and a left summand of {l} rows"
+
+mutual
 /-- A side of object `A` at ownership `o` from its atom columns' encodings `es`, each with its count, in `cols`' order (a
-    sum's tag and two summands of the sum's count, a band sum's one nullable column, a list's bounds and payload), the
+    sum's tag and two summands of the sum's count, a band sum's one nullable column, a list's bounds and payload, a
+    `fix F` side's bounds, `d` and the columns of `F`'s shape rows), the
     converse of `csvEncs`: each entered as `readValsB` enters a mapped one; the side's count, and the parts left over. -/
 def encValsB (path : String) : (o : Bool) → (A : Obj) → List (USize × Enc) →
     Except String ((n : USize) × ValsB o A n × List (USize × Enc))
@@ -617,24 +650,38 @@ def encValsB (path : String) : (o : Bool) → (A : Obj) → List (USize × Enc) 
     let ⟨m, y, es⟩ ← encValsB path o b es
     if h : m = n then pure ⟨n, (x, h ▸ y), es⟩ else .error s!"{path}: columns of {n} and {m} rows on one side"
   | o, .arr b, es => do
-    let ⟨n, lo, es⟩ ← encCol o .i64 path es
-    let ⟨m, hi, es⟩ ← encCol o .i64 path es
+    let ⟨n, lo, hi, es⟩ ← encCells o path es
     let ⟨k, f, es⟩ ← encValsB path false b es
-    if h : m = n then pure ⟨n, ⟨k, lo, h ▸ hi, f⟩, es⟩ else .error s!"{path}: list bounds of {n} and {m} rows"
-  | _, .sum a b, es => match hb : Obj.band a b, es with
-    | some t, es => do let ⟨k, x, es⟩ ← encOpt path t es; pure ⟨k, ValsB.ofOpt hb x, es⟩
-    | none, es => do
-    let ⟨n, tag, es⟩ ← encArr path .u1 es
-    let ⟨l, x, es⟩ ← encValsB path true a es
-    let ⟨r, y, es⟩ ← encValsB path true b es
-    if h : l = n then
-      if h' : r = n then pure ⟨n, ValsB.ofGen hb tag (h ▸ x) (h' ▸ y), es⟩
-      else .error s!"{path}: sum tags of {n} and a right summand of {r} rows"
-    else .error s!"{path}: sum tags of {n} and a left summand of {l} rows"
+    pure ⟨n, ⟨k, lo, hi, f⟩, es⟩
+  | _, .sum a b, es => do
+    let ⟨n, v, es⟩ ← encSumOf path (Obj.band a b) (encValsB path true a) (encValsB path true b) es
+    pure ⟨n, v.cols, es⟩
+  | o, .fix F, es => do
+    let ⟨n, lo, hi, es⟩ ← encCells o path es
+    let ⟨m, d, es⟩ ← encArr path .i64 es
+    let ⟨e, es⟩ ← Lang.PF.encCols path false F m es
+    pure ⟨n, ⟨m, lo, hi, d, e⟩, es⟩
   -- a side of `1`: its part (a CSV column of its one element's code, or a sum's empty right side) gives the count
-  | _, .fix _, _ => .error s!"{path}: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
   | _, .one, (n, _) :: es => pure ⟨n, (), es⟩
   | _, .one, [] => .error s!"{path}: no column part left for a side of `1`"
+/-- The columns of `m` shape rows of `F` from the parts `es`, as `encValsB` enters a side's. -/
+def _root_.Rel.Lang.PF.encCols (path : String) (o : Bool) : {b : Bool} → (F : Lang.PF Obj b) → (m : USize) →
+    List (USize × Enc) → Except String (Lang.PF.Cols o F m × List (USize × Enc))
+  | _, .one, _, es => pure ((), es)
+  | _, .const A, m, es => do
+    let ⟨n, x, es⟩ ← encValsB path o A es
+    if h : n = m then pure (h ▸ x, es) else .error s!"{path}: a shape column of {n} rows, the tree has {m} nodes"
+  | _, .X, _, es => pure ((), es)
+  | _, .sum f g _, m, es => do
+    let ⟨n, v, es⟩ ← encSumOf path (Obj.band (f.app .one) (g.app .one))
+      (fun es => do let ⟨x, es⟩ ← Lang.PF.encCols path true f m es; pure ⟨m, x, es⟩)
+      (fun es => do let ⟨y, es⟩ ← Lang.PF.encCols path true g m es; pure ⟨m, y, es⟩) es
+    if h : n = m then pure ((h ▸ v).cols, es) else .error s!"{path}: a shape sum of {n} rows, the tree has {m} nodes"
+  | _, .prod f g _, m, es => do
+    let ⟨x, es⟩ ← Lang.PF.encCols path o f m es
+    let ⟨y, es⟩ ← Lang.PF.encCols path o g m es
+    pure ((x, y), es)
+end
 
 /-- `encValsB` of a side every row of which is owned: the sides of a table. -/
 abbrev encVals (path : String) (A : Obj) (es : List (USize × Enc)) := encValsB path false A es
