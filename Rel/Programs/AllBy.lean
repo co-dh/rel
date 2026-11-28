@@ -1,0 +1,34 @@
+import Rel.Programs.Prelude
+import Rel.Lang.Laws.Along
+
+/-! # q's `all … by`: every row of a group satisfies `P` (`doc/rel-architecture.zh.typ`, use 2 of `∀_f`)
+
+`f : N ⟶ K` sends a row position to its group, `P ⊑ 𝟙_N` is the set of passing rows. `all(f, P)` is the set of groups
+of `ran f` all of whose rows pass; it is written with `−` (`¬∃¬`, prelude), `allDivision` writes the same set with `\`.
+Rows 0 1 | 2 3 | 4 5 fall in groups A B C, and row 5 fails, so only A and B pass. -/
+
+namespace Rel.Programs
+
+open Rel.Programs.prelude in
+rel_program allBy where
+    obj K = {A,B,C}                               -- the groups
+    obj N = 0…5                                   -- the row positions
+
+    f : N ⟶ K ≜ {(0,A),(1,A),(2,B),(3,B),(4,C),(5,C)}   -- the group of each row
+    P : N ⟶ N ≜ {(0,0),(1,1),(2,2),(3,3),(4,4)}         -- the rows that pass
+
+    out : K ⟶ K ≜ all(f, P)
+    test out = {(A,A),(B,B)}
+
+open Rel.Programs.prelude in
+rel_program allByDiv where
+    obj K = {A,B,C}
+    obj N = 0…5
+
+    f : N ⟶ K ≜ {(0,A),(1,A),(2,B),(3,B),(4,C),(5,C)}
+    P : N ⟶ N ≜ {(0,0),(1,1),(2,2),(3,3),(4,4)}
+
+    out : K ⟶ K ≜ ran(f) ∩ (f \ (P f))
+    test out = {(A,A),(B,B)}
+
+end Rel.Programs
