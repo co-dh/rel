@@ -5026,15 +5026,14 @@
   },
   {
     "id": "FIXF-7",
-    "mark": "○",
+    "mark": "✓",
     "sha": "",
     "deps": [
       "FIXF-6"
     ],
     "content": "步 7：<code>fix F</code> 列 = <code>arr</code> 布局（<code>lo</code> <code>hi</code>，节点行 <code>d</code> 加 <code>F(1)</code> 列）；<code>α</code>、<code>α°</code>；<code>ValsB.cols</code> 的 <code>.fix</code> 一支；<code>Tab.treeCheck</code>；新 <code>Gen.*</code> 同步 <code>Expand.node</code>",
     "note": "",
-    "what": "把树存进列：用现有的数组列布局（每格一段 lo..hi，元素是带深度的节点行），并支持比较、排序、检查格式是否是一棵树。",
-    "hold": "ade09a7 (7c: Tree/RepTree/Cols/Table/RepCols green); 7d TableIO and 7e RepPack+RepStruct running; remove on merge"
+    "what": "把树存进列：用现有的数组列布局（每格一段 lo..hi，元素是带深度的节点行），并支持比较、排序、检查格式是否是一棵树。"
   },
   {
     "id": "FIXF-8",
