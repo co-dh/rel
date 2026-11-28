@@ -699,7 +699,7 @@ theorem concatArr {B : Obj} (ih : ConcatSpec B) (hc : CatOff) (h63 : (2 ^ 63 : U
   obtain ⟨q, m₂, lo₂, hi₂, f₂, rfl, hf₂⟩ := id hA'
   obtain ⟨a0, xlo, xhi, xf⟩ := x
   obtain ⟨b0, ylo, yhi, yf⟩ := y
-  simp only [ValsB.concat] at hz
+  simp only [ValsB.concat, catCells] at hz
   split at hz
   · rename_i hlt
     obtain ⟨pp, hp, hz⟩ := except_bind_ok hz
@@ -810,8 +810,8 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
     · rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr1, Array.append_assoc, hr2]
       rfl
   | .fix _ =>
-    intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
-    simp [ValsB.concat] at hz
+    intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA
+    simp only [ColsOf] at hA
   | .arr b =>
     have ih : ConcatSpec b := concatB_builds hc h63 b
     exact @concatArr b ih hc h63
@@ -827,7 +827,7 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
         have hA3 := hA'
         simp only [ColsOf, h] at hA3
         obtain ⟨q, e', rfl⟩ := hA3
-        simp only [ValsB.concat, hv, hw] at hz
+        simp only [ValsB.concat, hv, hw, sumCatOf] at hz
         obtain ⟨zo, hzo, rfl⟩ : ∃ zo, Opt.concat nv xo (Option.some.inj (h'.symm.trans h) ▸ yo) = .ok zo ∧
             z = ValsB.ofOpt h zo := by
           cases hh : Opt.concat nv xo (Option.some.inj (h'.symm.trans h) ▸ yo) with
@@ -847,14 +847,17 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
         have hA3 := hA'
         simp only [ColsOf, h] at hA3
         obtain ⟨q, tg', xs', ys', rfl, hxs', hys'⟩ := hA3
-        simp only [ValsB.concat, hv, hw] at hz
+        simp only [ValsB.concat, hv, hw, sumCatOf] at hz
         obtain ⟨tagz, htag, hz⟩ := except_bind_ok hz
         obtain ⟨za, hza, hz⟩ := except_bind_ok hz
         obtain ⟨zb, hzb, hz⟩ := except_bind_ok hz
         cases hz
         have hxv : x.regVals = Reg.put tag.enc :: (xa.regVals ++ xb.regVals) := by simp [ValsB.regVals, hv]
         have hyv : y.regVals = Reg.put tag'.enc :: (ya.regVals ++ yb.regVals) := by simp [ValsB.regVals, hw]
-        have hzv : (ValsB.ofGen (o := o) h tagz za zb).regVals = Reg.put tagz.enc :: (za.regVals ++ zb.regVals) := by
+        -- `SV.cols` of a `gen` view is `ValsB.ofGen` by definition (both `h ▸ ⟨tag, x, y⟩`)
+        have hzv : ValsB.regVals (o := o) (A := .sum a b) (SV.gen h tagz za zb).cols =
+            Reg.put tagz.enc :: (za.regVals ++ zb.regVals) := by
+          show (ValsB.ofGen (o := o) h tagz za zb).regVals = _
           simp [ValsB.regVals]
         refine concatCol_funC hA (by simpa only [Cols.regs, List.append_nil] using hx)
           (by simpa only [Cols.regs, List.append_nil] using hy) hn h1 h2 hfo ?_ hkk
@@ -884,8 +887,8 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
         intro fg3 Y' ys4 he3 hf3 ho3 hcs2 hrs2
         refine ⟨fg3, hkc fg3 (Col.sum _ tgc X' Y') ((R4 ++ ys3) ++ ys4) (fun h => get_app (get_app (hE4 h))) ?_ ?_⟩
         · simp [Col.shape, hcs, hcs2, hx', hy']
-        · simp only [Col.regs, hzv, List.append_eq, List.nil_append]
-          refine omapM_cons.mpr ⟨_, _, get_app (get_app htgc), ?_, rfl⟩
+        · simp only [Col.regs]
+          refine omapM_cons.mpr ⟨_, _, get_app (get_app htgc), ?_, hzv⟩
           show List.mapM _ (Cols.regs X' ++ Cols.regs Y') = _
           rw [List.mapM_append, mapM_get_app hrs, hrs2]
           rfl
