@@ -63,4 +63,73 @@ theorem Tm.allDef_ldiv_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (U :
     refine Classical.byContradiction fun hPx => ?_
     exact hn ⟨rfl, x, ⟨_, hx⟩, hPx, hx⟩
 
+/-! ## T1′–T4′: the Core adjunction laws on the prelude `pullDef`, `anyDef` -/
+
+/-- A `∀ x y, … → x = y` hypothesis is `⊑ 𝟙`. -/
+theorem le_id_of_corefl {A : Obj} {R : Core.Rel A.El A.El} (h : ∀ x y, R x y → x = y) : R ⊑ 𝟙 A.El :=
+  Core.Rel.le_iff.2 fun a b hab => h a b hab
+
+/-- T1′ `f* ⊣ ∀_f`: `pull(f, X) ⊑ P ↔ X ⊑ ∀_f(P)` for coreflexives `X`, `P`. -/
+theorem Tm.pullDef_le_iff (ρ : Val) {A B : Obj} (f : Tm A B) (X : Tm B B) (P : Tm A A)
+    (hX : ∀ x y, X.den ρ x y → x = y) (hP : ∀ x y, P.den ρ x y → x = y) :
+    Core.Rel.le ((Tm.pullDef f X).den ρ) (P.den ρ) ↔ Core.Rel.le (X.den ρ) (every (f.den ρ) (P.den ρ)) := by
+  rw [Tm.pullDef_den ρ f X hX]
+  exact Core.Rel.pull_le_iff_le_every (le_id_of_corefl hX) (le_id_of_corefl hP)
+
+/-- T2′ `∃_f ⊣ f*`: `any(f, P) ⊑ Q ↔ P ⊑ pull(f, Q)` for simple `f` and a coreflexive `P` inside the domain of `f`. -/
+theorem Tm.anyDef_le_iff (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (Q : Tm B B)
+    (hP : ∀ x y, P.den ρ x y → x = y) (hf : ∀ a b c, f.den ρ a b → f.den ρ a c → b = c)
+    (hd : ∀ a, P.den ρ a a → ∃ b, f.den ρ a b) :
+    Core.Rel.le ((Tm.anyDef f P).den ρ) (Q.den ρ) ↔ Core.Rel.le (P.den ρ) (Core.Rel.pull (f.den ρ) (Q.den ρ)) := by
+  rw [Tm.anyDef_den ρ f P hP]
+  refine Core.Rel.any_le_iff_le_pull (le_id_of_corefl hP)
+    (Core.Rel.le_iff.2 fun b c ⟨a, h1, h2⟩ => hf a b c h1 h2) (Core.Rel.le_iff.2 fun a a' ha => ?_)
+  obtain rfl := hP a a' ha
+  obtain ⟨b, hb⟩ := hd a ha
+  exact ⟨b, hb, hb⟩
+
+/-- T3′ Frobenius: `any(f, P ∩ pull(f, Q)) = any(f, P) ∩ Q` for simple `f` and coreflexive `P`, `Q`. -/
+theorem Tm.anyDef_inter_pullDef (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (Q : Tm B B)
+    (hP : ∀ x y, P.den ρ x y → x = y) (hQ : ∀ x y, Q.den ρ x y → x = y)
+    (hf : ∀ a b c, f.den ρ a b → f.den ρ a c → b = c) :
+    (Tm.anyDef f (Tm.meet P (Tm.pullDef f Q))).den ρ = (Tm.meet (Tm.anyDef f P) Q).den ρ := by
+  have hpq : ∀ x y, (Tm.meet P (Tm.pullDef f Q)).den ρ x y → x = y := fun x y h => hP x y h.1
+  rw [Tm.anyDef_den ρ f _ hpq]
+  show Core.Rel.any _ (P.den ρ ∩ (Tm.pullDef f Q).den ρ) = (Tm.anyDef f P).den ρ ∩ Q.den ρ
+  rw [Tm.pullDef_den ρ f Q hQ, Tm.anyDef_den ρ f P hP]
+  exact Core.Rel.any_inter_pull (Core.Rel.le_iff.2 fun b c ⟨a, h1, h2⟩ => hf a b c h1 h2) (le_id_of_corefl hP)
+
+/-- T3′ in program form: `any(c, pull(c, Q)) = ran(c) ∩ Q` for simple `c` and coreflexive `Q`. -/
+theorem Tm.anyDef_pullDef (ρ : Val) {A B : Obj} (c : Tm A B) (Q : Tm B B)
+    (hQ : ∀ x y, Q.den ρ x y → x = y) (hc : ∀ a b b', c.den ρ a b → c.den ρ a b' → b = b') :
+    (Tm.anyDef c (Tm.pullDef c Q)).den ρ = (Tm.meet (Tm.ran c) Q).den ρ := by
+  have hpull : ∀ x y, (Tm.pullDef c Q).den ρ x y → x = y := fun x y h => by
+    rw [Tm.pullDef_den ρ c Q hQ] at h; exact h.1
+  have hs : (c.den ρ)° ≫ c.den ρ ⊑ 𝟙 B.El := Core.Rel.le_iff.2 fun b b' ⟨a, h1, h2⟩ => hc a b b' h1 h2
+  have h := Core.Rel.any_inter_pull (P := 𝟙 A.El) (Q := Q.den ρ) hs (Core.Rel.le_refl _)
+  have e : 𝟙 A.El ∩ Core.Rel.pull (c.den ρ) (Q.den ρ) = Core.Rel.pull (c.den ρ) (Q.den ρ) :=
+    Core.Rel.ext fun _ _ => ⟨fun h => h.2, fun h => ⟨h.1, h⟩⟩
+  rw [Tm.anyDef_den ρ c _ hpull, Tm.pullDef_den ρ c Q hQ, ← e, h]
+  show _ = (Tm.ran c).den ρ ∩ Q.den ρ
+  rw [Tm.ran_den ρ c]
+  simp only [Core.Rel.any, Core.Rel.id_comp, Core.Rel.comp_id, Core.Rel.recip_recip]
+
+/-- T4′ `∃_{f g} = ∃_g ∃_f` for a coreflexive `P`. -/
+theorem Tm.anyDef_comp (ρ : Val) {A B C : Obj} (f : Tm A B) (g : Tm B C) (P : Tm A A)
+    (hP : ∀ x y, P.den ρ x y → x = y) :
+    (Tm.anyDef (.comp f g) P).den ρ = (Tm.anyDef g (Tm.anyDef f P)).den ρ := by
+  have h1 : ∀ x y, (Tm.anyDef f P).den ρ x y → x = y := fun x y h => by
+    rw [Tm.anyDef_den ρ f P hP] at h; exact h.1
+  rw [Tm.anyDef_den ρ _ P hP, Tm.anyDef_den ρ g _ h1, Tm.anyDef_den ρ f P hP]
+  exact Core.Rel.any_comp _ _ _ (le_id_of_corefl hP)
+
+/-- T4′ `f g`-pullback `= f*(g*(Q))` for a coreflexive `Q`. -/
+theorem Tm.pullDef_comp (ρ : Val) {A B C : Obj} (f : Tm A B) (g : Tm B C) (Q : Tm C C)
+    (hQ : ∀ x y, Q.den ρ x y → x = y) :
+    (Tm.pullDef (.comp f g) Q).den ρ = (Tm.pullDef f (Tm.pullDef g Q)).den ρ := by
+  have h1 : ∀ x y, (Tm.pullDef g Q).den ρ x y → x = y := fun x y h => by
+    rw [Tm.pullDef_den ρ g Q hQ] at h; exact h.1
+  rw [Tm.pullDef_den ρ _ Q hQ, Tm.pullDef_den ρ f _ h1, Tm.pullDef_den ρ g Q hQ]
+  exact Core.Rel.pull_comp _ _ _ (le_id_of_corefl hQ)
+
 end Rel.Lang

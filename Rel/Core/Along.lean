@@ -67,7 +67,7 @@ theorem le_pull_of_any_le {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hP : 
   obtain ⟨b, hf, _⟩ := hd a a ha
   exact ⟨rfl, b, hf, b, h b b ⟨rfl, a, hf, a, ha, hf⟩, hf⟩
 
-theorem any_le_iff_le_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hP : P ⊑ 𝟙 α) (_hQ : Q ⊑ 𝟙 β)
+theorem any_le_iff_le_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hP : P ⊑ 𝟙 α)
     (hf : f° ≫ f ⊑ 𝟙 β) (hd : P ⊑ f ≫ f°) : any f P ⊑ Q ↔ P ⊑ pull f Q :=
   ⟨le_pull_of_any_le hP hd, any_le_of_le_pull hf⟩
 
