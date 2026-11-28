@@ -4713,8 +4713,8 @@
     "deps": [],
     "content": "compB emits Tab.compOne only; Tab.compPairs runs compBlocks when compCuts blockRows splits — find where the emitted C covers the block branch, or add the builder, then drop OneBlock from pairB_builds",
     "what": "E9c：Lean 模型 compPairs 在大连接时走 compBlocks（分块再 union），而 EmitC 的 compB 只对应 compOne。查清 C 代码是否覆盖分块分支；有则证明，无则补 builder，然后去掉 pairB_builds 的 OneBlock 前提。",
-    "note": "E9c-k merged: compCutBlocksB run and G2 proved; left: BlocksPre hk (per block) and hU (fold), Kv < 2^63",
-    "hold": "E9c-l agent running (hk, hU, Kv bound); remove on its merge"
+    "note": "E9c-l: Kv bound proved. hk FALSE: CompPost quantifies any W with W.canon = .ok Xb, W.n > 2^63 passes canon (also makes compWithB_builds vacuous for non-empty T). Decided A: Vals.nub refuses n > 2^63 (by principle: one guard makes the lemma true for every W). hU needs hG threaded + count lemmas",
+    "hold": "E9c-m agent running (canon row bound guard, hk, hU); remove on its merge"
   },
   {
     "id": "RISK-1",
@@ -4989,7 +4989,8 @@
     ],
     "content": "步 3：<code>∋ᶠ</code>、<code>F(R) ∋ᶠ ⊑ ∋ᶠ R</code>、局部性；<code>Tm.kids</code> <code>Tm.den_local</code> 按它重述（先查 <code>∋</code> <code>est</code> <code>front</code> 已有的 lax natural 定理）",
     "note": "",
-    "what": "定义函子的「成员关系」（从一个结构取出它的元素），证明它与函子的配合定律，并用它重新表述已有的局部性结论。"
+    "what": "定义函子的「成员关系」（从一个结构取出它的元素），证明它与函子的配合定律，并用它重新表述已有的局部性结论。",
+    "hold": "FIXF-3 agent running; remove on merge"
   },
   {
     "id": "FIXF-4",
@@ -5023,7 +5024,7 @@
     "content": "步 6：<code>Obj.fix</code>（与 <code>PF</code> 互归纳）、<code>PF.Sh</code>、<code>El(fix F)</code> = 节点行加 <code>TreeOK</code>、<code>α</code> 及其 <code>den</code>、Lambek；<code>⦇h⦈</code> 在 <code>fix F</code> 上 elaborate 为 <code>hylo(α°, h)</code>",
     "note": "",
     "what": "让「树」成为语言里的一种对象类型：定义它的值、构造子和拆开构造子的同构，折叠在树上自动变成 hylo。",
-    "hold": "FIXF-6 agent running; remove on merge"
+    "hold": "WIP 4b897f6 blocked: El(fix F) empty without base row, Obj.dflt needs an inhabitant; fable deciding"
   },
   {
     "id": "FIXF-7",
