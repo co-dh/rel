@@ -2747,9 +2747,7 @@ theorem Runs.concatB : ∀ (A : Obj) {xs ys : Cols}, ColsOf A xs → ColsOf A ys
   | .one, _, _, rfl, rfl, n, n₁, n₂, off => by
     unfold Plan.concatB
     exact Runs.pure rfl
-  | .fix _, _, _, rfl, rfl, n, n₁, n₂, off => by
-    unfold Plan.concatB
-    exact Runs.pure rfl
+  | .fix _, _, _, h, _, _, _, _, _ => by simp only [ColsOf] at h
 
 theorem Runs.unionB {A C : Obj} {R S : TabB} (hRk : ColsOf A R.key) (hRv : ColsOf C R.val) (hSk : ColsOf A S.key)
     (hSv : ColsOf C S.val) :
