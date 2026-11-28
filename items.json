@@ -4962,11 +4962,11 @@
   },
   {
     "id": "FIXF-1",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "5858ed8",
     "deps": [],
     "content": "步 1：<code>PF</code>（<code>1 | A | X | + | ×</code>）、<code>PF.app</code>、<code>PF.map : Tm A B → Tm F(A) F(B)</code>；<code>hyloG</code> 的 <code>X</code> <code>×</code> <code>+</code> 规则调 <code>PF.map</code>，<code>[ ]</code> 规则不变",
-    "note": "",
+    "note": "PF parametric in the object type (PF.Ob) so Tm and Pre share one PF.map; compile-diff 1220 ok",
     "what": "在语言里加入多项式函子的描述（由 1、常量、X、和、积组成），并能把一个关系套进函子里得到新关系。"
   },
   {
