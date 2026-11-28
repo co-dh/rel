@@ -898,6 +898,8 @@ def repath (A : Obj) (pre : String) (cs : Cols) : Bld Cols := match A, cs with
       (← repath b (pre ++ ".2") (cs.drop (objWidth a)))
   | .arr b, [.arr _ m lo hi f] => return [.arr pre m lo hi (← repath b (pre ++ ".e") f)]
   | .one, [] => pure []
+  -- a `fix F` side has no column yet (FIXF-7), as `ColsOf`: renaming no column is the identity
+  | .fix _, [] => pure []
   | .sum a b, cs => match Obj.band a b, cs with
     | some t, [.atom _ _ e] => pure [.atom pre t e]
     | none, [.sum _ tag x y] => do
