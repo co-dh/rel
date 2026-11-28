@@ -85,7 +85,7 @@ def Tab.treeCheck {k v : Obj} (R : Tab k v) : Except String Unit := do
 abbrev F3 : Lang.PF Obj true := .sum (.const (.atom .i64)) (.prod .X .X rfl) rfl
 
 /-- One cell `[0, e)` over the 3 nodes of a tree of `F3` whose child counts are `d` (the root's right: `2, 0, 0`). -/
-def tree3 (d : Fin (3 : USize).toNat → UInt64) (e : El .i64 := 3) : Tab (.fix F3) .one :=
+def tree3 (d : Fin (3 : USize).toNat → UInt64) (e : UInt64 := 3) : Tab (.fix F3) .one :=
   ⟨1, ⟨3, Arr.ofFn .i64 1 fun _ => 0, Arr.ofFn .i64 1 fun _ => e, Arr.ofFn .i64 3 d,
     Arr.bools 3 (· == 0), Opt.ofArr (Arr.ofFn .i64 3 fun j => j.1.toUInt64), ((), ())⟩, ()⟩
 

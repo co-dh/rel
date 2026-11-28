@@ -47,7 +47,7 @@ theorem sliceRows_eq {α : Type} {o : Bool} {n m : USize} (r : Fin m.toNat → �
         (((ColB.rowsImpl hi)[i.1]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat) := by
   have e := congrArg (·[i.1]?) (sliceRowsImpl_eq r lo hi)
   simp only [sliceRowsImpl, Array.getElem?_ofFn, i.2, ↓reduceDIte, Option.some.injEq] at e
-  rw [← e, Array.toList_extract, List.extract_eq_drop_take]
+  rw [← e, Array.toList_extract, List.extract_eq_drop_take]; rfl
 
 /-- **`treeBad` that finds no cell**: every cell `P` owns is one tree of the payload rows `r`. -/
 theorem treeBad_none {α : Type} {o : Bool} {n m : USize} (ar : α → Nat) (r : Fin m.toNat → α) (lo hi : ColB o .i64 n)
