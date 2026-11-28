@@ -1,5 +1,9 @@
-import Rel.Core.Relator
-import Rel.Lang.Laws.Cylinder
+module
+
+public import Rel.Core.Relator
+public import Rel.Lang.Den
+
+@[expose] public section
 
 /-! # Relator instances for `PF` and list (architecture §8.4 step 2, P5 = L)
 
@@ -109,7 +113,10 @@ def listRelator : Core.Relator where
         obtain ⟨b, hr, hs⟩ := hr
         obtain ⟨ys, h1, h2⟩ := ih
         exact ⟨b :: ys, .cons hr h1, .cons hs h2⟩
-  map_mono h := Core.Rel.le_iff.2 fun _ _ hx => All2.mono (fun a b => Core.Rel.le_iff.1 h a b) hx
+  map_mono h := Core.Rel.le_iff.2 fun _ _ hx => by
+    induction hx with
+    | nil => exact .nil
+    | cons hr _ ih => exact .cons (Core.Rel.le_iff.1 h _ _ hr) ih
   map_recip R := Core.Rel.ext fun ys xs => ⟨fun h => All2.flip h, fun h => All2.flip h⟩
 
 theorem mapDen_eq_listRelator {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :

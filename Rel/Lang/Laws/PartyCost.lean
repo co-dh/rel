@@ -1,4 +1,5 @@
 import Rel.Lang.Laws.AopA7_3_Party
+import Rel.Lang.Laws.HyloUP
 import Rel.Lang.Laws.AopA6_2
 import Rel.Lang.Laws.MssFused
 import Rel.Lang.Laws.MssGreedy
@@ -46,16 +47,26 @@ theorem forest_unfold (K : Core.Rel A.El (Obj.El (.arr A))) (S : Core.Rel (Obj.E
     mu (forestStep K S) e v ↔ ∃ ks vs, K e ks ∧ mapDen (mu (forestStep K S)) ks vs ∧ S (e, vs) v := by
   rw [← forestStep_iff, mu_fix (forestStep_mono K S)]
 
-/-- Induction over the derivation of a least fixed point value: `P` holds at `e` once it holds at its children. -/
+/-- The monotone relator `E × T(X)` of the forest step: `A` times lists. -/
+abbrev forestM (A : Obj) : Core.MonoRelator :=
+  (Core.Relator.prod (Core.Relator.const A.El) listRelator).toMonoRelator
+
+/-- `forestStep K S` is `hyloStep` at `E × T(X)` with `c = ⟨𝟙, K⟩` and `h = S`. -/
+theorem forestStep_eq (K : Core.Rel A.El (Obj.El (.arr A))) (S : Core.Rel (Obj.El (.prod A (.arr V))) V.El) :
+    forestStep K S = hyloStep (forestM A) (rpair (𝟙 _) K) S := by
+  funext X; unfold forestStep hyloStep; rw [mapDen_eq_listRelator X]; rfl
+
+/-- Induction over the derivation of a least fixed point value: `P` holds at `e` once it holds at its children. It is
+    `hyloInd` at `E × T(X)`. -/
 theorem forest_ind (K : Core.Rel A.El (Obj.El (.arr A))) (S : Core.Rel (Obj.El (.prod A (.arr V))) V.El)
     (P : A.El → V.El → Prop)
     (h : ∀ e ks vs v, K e ks → mapDen (fun a b => mu (forestStep K S) a b ∧ P a b) ks vs → S (e, vs) v → P e v)
     (e : A.El) (v : V.El) (hv : mu (forestStep K S) e v) : P e v := by
-  have hY : forestStep K S (fun a b => mu (forestStep K S) a b ∧ P a b) ⊑ fun a b => mu (forestStep K S) a b ∧ P a b :=
-    Core.Rel.le_iff.2 fun e v hx => have ⟨ks, vs, hk, hm, hs⟩ := (forestStep_iff _ _ _ _ _).1 hx
-      ⟨(forest_unfold K S e v).2 ⟨ks, vs, hk, Core.Rel.le_iff.1 (mapDen_mono (Core.Rel.le_iff.2 fun _ _ h => h.1)) _ _ hm, hs⟩,
-        h e ks vs v hk hm hs⟩
-  exact (Core.Rel.le_iff.1 (mu_le hY) e v hv).2
+  rw [forestStep_eq] at hv
+  refine hyloInd (forestM A) (rpair (𝟙 _) K) S P ?_ hv
+  rintro a ⟨_, ks⟩ ⟨_, vs⟩ b ⟨rfl, hk⟩ ⟨rfl, hm⟩ hh
+  rw [← forestStep_eq, ← mapDen_eq_listRelator] at hm
+  exact h a ks vs b hk hm hh
 
 end Forest
 

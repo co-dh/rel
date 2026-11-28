@@ -111,14 +111,19 @@ theorem Rel.sumMap_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
 
 /-! ### Relators -/
 
-/-- A relator (B&dM 5.1): an object map `F` with an action `map` on relations, `F(𝟙) = 𝟙`, `F(R)F(S) = F(RS)`,
-    `R ⊑ S ⟹ F(R) ⊑ F(S)` and `F(R°) = F(R)°`. -/
-structure Relator where
+/-- What the hylo laws read of a relator: an object map with a monotone action on relations. The power relator `E`
+    (`F(R)` totality-dependent, converse law false) has this much but is not a `Relator`; `Relator` extends it, so its
+    projection `Relator.toMonoRelator` is the one way a relator is used as one. -/
+structure MonoRelator where
   F : Type → Type
   map : {α β : Type} → Rel α β → Rel (F α) (F β)
+  map_mono : ∀ {α β : Type} {R S : Rel α β}, R ⊑ S → map R ⊑ map S
+
+/-- A relator (B&dM 5.1): an object map `F` with an action `map` on relations, `F(𝟙) = 𝟙`, `F(R)F(S) = F(RS)`,
+    `R ⊑ S ⟹ F(R) ⊑ F(S)` and `F(R°) = F(R)°`. -/
+structure Relator extends MonoRelator where
   map_id : ∀ α, map (Rel.id α) = Rel.id (F α)
   map_comp : ∀ {α β γ : Type} (R : Rel α β) (S : Rel β γ), map R ≫ map S = map (R ≫ S)
-  map_mono : ∀ {α β : Type} {R S : Rel α β}, R ⊑ S → map R ⊑ map S
   map_recip : ∀ {α β : Type} (R : Rel α β), map R° = (map R)°
 
 namespace Relator

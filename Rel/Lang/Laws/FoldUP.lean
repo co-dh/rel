@@ -2,6 +2,7 @@ module
 
 public import Rel.Lang.Den
 public import Rel.Lang.PreludeRows
+public import Rel.Lang.Laws.HyloUP
 
 public section
 
@@ -10,76 +11,125 @@ open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-/-- B&dM (5.12), the fold's universal property on arrays: `foldStep` has the one fixed point `foldDen`.
-    Any fixed point `X` meets `foldDen_empty`/`foldDen_snoc`'s equations, so it agrees with `foldDen` by length. -/
+/-! ### `foldStep = [nil, snoc]° F(X) [⊤ ran(e), S]` and its `ʳ` twin, so `foldUP` `foldrUP` are `hyloUP` -/
+
+/-- `F(X) = 1 + X × E`, the shape of `[nil, snoc]`. -/
+abbrev foldF (E : Obj) : PF Obj := .sum .one (.prod .X (.const E))
+
+/-- `F(X) = 1 + E × X`, the shape of `[nil, cons]`. -/
+abbrev foldrF (E : Obj) : PF Obj := .sum .one (.prod (.const E) .X)
+
+/-- `[nil, snoc]°`: an array to `inl ()` when empty, to `inr (xs, x)` when it is `xs ++ [x]`. -/
+abbrev foldC (E : Obj) : Core.Rel (List E.El) ((foldF E).El (List E.El)) :=
+  (Core.Rel.junc (graph fun _ : Unit => ([] : List E.El)) (graph fun p : List E.El × E.El => p.1 ++ [p.2]))°
+
+/-- `[nil, cons]°`. -/
+abbrev foldrC (E : Obj) : Core.Rel (List E.El) ((foldrF E).El (List E.El)) :=
+  (Core.Rel.junc (graph fun _ : Unit => ([] : List E.El)) (graph fun p : E.El × List E.El => p.1 :: p.2))°
+
+/-- `[⊤ ran(e), S]`: the empty array's value is the range of `e`, a step is `S`. -/
+abbrev foldH {E V : Obj} (Te : Core.Rel V.El V.El) (TS : Core.Rel (V.El × E.El) V.El) :
+    Core.Rel ((foldF E).El V.El) V.El :=
+  Core.Rel.junc (top ≫ (𝟙 _ ∩ Te° ≫ top)) TS
+
+abbrev foldrH {E V : Obj} (Te : Core.Rel V.El V.El) (TS : Core.Rel (E.El × V.El) V.El) :
+    Core.Rel ((foldrF E).El V.El) V.El :=
+  Core.Rel.junc (top ≫ (𝟙 _ ∩ Te° ≫ top)) TS
+
+theorem foldStep_eq {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)) :
+    foldStep Te TS = hyloStep (foldF E).relator.toMonoRelator (foldC E) (foldH Te TS) := by
+  funext X xs w
+  refine propext ?_
+  simp only [foldStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
+    Core.Rel.id, Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap]
+  have hm : ∀ Y : Core.Rel E.arr.El V.El, (foldF E).relator.map Y = Core.Rel.sumMap (𝟙 Unit) (rprodMap Y (𝟙 E.El)) :=
+    fun _ => rfl
+  simp only [hm]
+  constructor
+  · rintro (⟨_, ⟨rfl, h0⟩, w', -, hw, b1, hb1, -⟩ | ⟨b, hxs, b1, hb1, hS⟩)
+    · exact ⟨.inl (), junc_inl.2 h0.symm, .inl (), Core.Rel.sumMap_inl_inl.2 rfl, junc_inl.2 ⟨w', trivial, hw, b1, hb1, trivial⟩⟩
+    · exact ⟨.inr b, junc_inr.2 hxs, .inr b1, Core.Rel.sumMap_inr_inr.2 hb1, junc_inr.2 hS⟩
+  · rintro ⟨s, hs, t, ht, hh⟩
+    rcases s with u | b <;> rcases t with v | b1
+    · obtain ⟨w', -, hw, b1, hb1, -⟩ := junc_inl.1 hh
+      exact Or.inl ⟨xs, ⟨rfl, (junc_inl.1 hs).symm⟩, w', trivial, hw, b1, hb1, trivial⟩
+    · exact (Core.Rel.sumMap_inl_inr ht).elim
+    · exact (Core.Rel.sumMap_inr_inl ht).elim
+    · have h2 := (Core.Rel.sumMap_inr_inr (R := 𝟙 Unit) (S := rprodMap X (𝟙 E.El))).1 ht
+      have h1 := junc_inr.1 hs
+      have h3 := junc_inr.1 hh
+      exact Or.inr ⟨b, h1, b1, h2, h3⟩
+
+theorem foldrStep_eq {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V)) :
+    foldrStep Te TS = hyloStep (foldrF E).relator.toMonoRelator (foldrC E) (foldrH Te TS) := by
+  funext X xs w
+  refine propext ?_
+  simp only [foldrStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
+    Core.Rel.id, Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap]
+  have hm : ∀ Y : Core.Rel E.arr.El V.El, (foldrF E).relator.map Y = Core.Rel.sumMap (𝟙 Unit) (rprodMap (𝟙 E.El) Y) :=
+    fun _ => rfl
+  simp only [hm]
+  constructor
+  · rintro (⟨_, ⟨rfl, h0⟩, w', -, hw, b1, hb1, -⟩ | ⟨b, hxs, b1, hb1, hS⟩)
+    · exact ⟨.inl (), junc_inl.2 h0.symm, .inl (), Core.Rel.sumMap_inl_inl.2 rfl, junc_inl.2 ⟨w', trivial, hw, b1, hb1, trivial⟩⟩
+    · exact ⟨.inr b, junc_inr.2 hxs, .inr b1, Core.Rel.sumMap_inr_inr.2 hb1, junc_inr.2 hS⟩
+  · rintro ⟨s, hs, t, ht, hh⟩
+    rcases s with u | b <;> rcases t with v | b1
+    · obtain ⟨w', -, hw, b1, hb1, -⟩ := junc_inl.1 hh
+      exact Or.inl ⟨xs, ⟨rfl, (junc_inl.1 hs).symm⟩, w', trivial, hw, b1, hb1, trivial⟩
+    · exact (Core.Rel.sumMap_inl_inr ht).elim
+    · exact (Core.Rel.sumMap_inr_inl ht).elim
+    · have h2 := (Core.Rel.sumMap_inr_inr (R := 𝟙 Unit) (S := rprodMap (𝟙 E.El) X)).1 ht
+      have h1 := junc_inr.1 hs
+      have h3 := junc_inr.1 hh
+      exact Or.inr ⟨b, h1, b1, h2, h3⟩
+
+/-- `c ∋ᶠ` of the left fold: below `xs ++ [x]` is `xs`, so it is well-founded by length. -/
+theorem foldWf (E : Obj) (xs : List E.El) :
+    Acc (fun x a => ∃ s, foldC E a s ∧ (foldF E).mem (List E.El) s x) xs := by
+  induction h : xs.length using Nat.strongRecOn generalizing xs with
+  | _ n ih =>
+    refine Acc.intro xs fun y ⟨s, hs, hy⟩ => ?_
+    rcases s with u | ⟨ys, x⟩
+    · exact (junc_inl.1 hy).elim
+    · have h1 := junc_inr.1 hs
+      have hxs : xs = (show List E.El from ys) ++ [(show E.El from x)] := h1
+      rcases junc_inr.1 hy with ⟨c, hc, hcy⟩ | ⟨c, hc, hz⟩
+      · obtain rfl : c = ys := hc
+        obtain rfl : c = y := hcy
+        exact ih c.length (by simp [hxs] at h; omega) c rfl
+      · exact hz.elim
+
+/-- `c ∋ᶠ` of the right fold: below `x :: xs` is `xs`. -/
+theorem foldrWf (E : Obj) (xs : List E.El) :
+    Acc (fun x a => ∃ s, foldrC E a s ∧ (foldrF E).mem (List E.El) s x) xs := by
+  induction h : xs.length using Nat.strongRecOn generalizing xs with
+  | _ n ih =>
+    refine Acc.intro xs fun y ⟨s, hs, hy⟩ => ?_
+    rcases s with u | ⟨x, ys⟩
+    · exact (junc_inl.1 hy).elim
+    · have h1 := junc_inr.1 hs
+      have hxs : xs = (show E.El from x) :: (show List E.El from ys) := h1
+      rcases junc_inr.1 hy with ⟨c, hc, hz⟩ | ⟨c, hc, hcy⟩
+      · exact hz.elim
+      · obtain rfl : c = ys := hc
+        obtain rfl : c = y := hcy
+        exact ih c.length (by simp [hxs] at h; omega) c rfl
+
+/-- B&dM (5.12), the fold's universal property on arrays: `foldStep` has the one fixed point `foldDen`. It is `hyloUP`
+    at `F(X) = 1 + X × E`, `c = [nil, snoc]°`, well-founded by length. -/
 theorem foldUP {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V))
     (X : Core.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldStep Te TS X ↔ X = foldDen Te TS := by
-  refine ⟨fun hX => ?_, fun hX => hX ▸ (mu_fix (foldStep_mono Te TS)).symm⟩
-  have Xe (w : V.El) : X [] w ↔ ∃ a, Te a w := by
-    refine (Iff.of_eq (congrFun (congrFun hX _) _)).trans ?_
-    simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id,
-      Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap]
-    constructor
-    · rintro (⟨_, ⟨-, -⟩, _, -, rfl, e, he, -⟩ | ⟨p, hp, -⟩)
-      · exact ⟨e, he⟩
-      · exact absurd (List.append_eq_nil_iff.1 hp.symm).2 (List.cons_ne_nil _ _)
-    · rintro ⟨a, ha⟩
-      exact Or.inl ⟨[], ⟨rfl, trivial⟩, w, trivial, rfl, a, ha, trivial⟩
-  have Xs (xs : List E.El) (x : E.El) (w : V.El) : X (xs ++ [x]) w ↔ ∃ u, X xs u ∧ TS (u, x) w := by
-    refine (Iff.of_eq (congrFun (congrFun hX _) _)).trans ?_
-    simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.recip, Core.Rel.graph,
-      Core.Rel.rprodMap, Core.Rel.id]
-    constructor
-    · rintro (⟨_, ⟨-, h⟩, -⟩ | ⟨⟨ys, y⟩, hp, ⟨u, z⟩, ⟨hu, hz⟩, hS⟩)
-      · exact absurd (List.append_eq_nil_iff.1 h.symm).2 (List.cons_ne_nil _ _)
-      · obtain ⟨rfl, h⟩ := List.append_inj' hp rfl
-        obtain rfl := (List.cons.inj h).1
-        obtain rfl := hz
-        exact ⟨u, hu, hS⟩
-    · rintro ⟨u, hu, hS⟩
-      exact Or.inr ⟨(xs, x), rfl, (u, x), ⟨hu, rfl⟩, hS⟩
-  funext xs w
-  refine propext ?_
-  induction h : xs.length generalizing xs w with
-  | zero => obtain rfl := List.length_eq_zero_iff.1 h; exact (Xe w).trans (foldDen_empty Te TS w).symm
-  | succ n ih =>
-    obtain ⟨L, x, rfl⟩ := List.eq_nil_or_concat xs |>.resolve_left (by rintro rfl; simp at h)
-    rw [List.concat_eq_append]
-    exact (Xs L x w).trans (Iff.trans (exists_congr fun u => and_congr_left' (ih L u (by simpa using h)))
-      (foldDen_snoc Te TS L x w).symm)
+  show X = foldStep Te TS X ↔ X = mu (foldStep Te TS)
+  rw [foldStep_eq]
+  exact hyloUP _ _ _ (foldF E).mem (fun R S s h t => (foldF E).mapDen_local R S s h t) (foldWf E) X
 
 /-- Universal property of `fold(e, S)` over `[nil, cons]`: `foldrStep` has the one fixed point `foldrDen`. -/
 theorem foldrUP {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
     (X : Core.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldrStep Te TS X ↔ X = foldrDen Te TS := by
-  refine ⟨fun hX => ?_, fun hX => hX ▸ (mu_fix (foldrStep_mono Te TS)).symm⟩
-  have Xe (w : V.El) : X [] w ↔ ∃ a, Te a w := by
-    refine (Iff.of_eq (congrFun (congrFun hX _) _)).trans ?_
-    simp only [foldrStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id,
-      Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap]
-    constructor
-    · rintro (⟨_, ⟨-, -⟩, _, -, rfl, e, he, -⟩ | ⟨p, hp, -⟩)
-      · exact ⟨e, he⟩
-      · exact absurd hp.symm (List.cons_ne_nil _ _)
-    · rintro ⟨a, ha⟩
-      exact Or.inl ⟨[], ⟨rfl, trivial⟩, w, trivial, rfl, a, ha, trivial⟩
-  have Xc (x : E.El) (xs : List E.El) (w : V.El) : X (x :: xs) w ↔ ∃ u, X xs u ∧ TS (x, u) w := by
-    refine (Iff.of_eq (congrFun (congrFun hX _) _)).trans ?_
-    simp only [foldrStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.recip, Core.Rel.graph,
-      Core.Rel.rprodMap, Core.Rel.id]
-    constructor
-    · rintro (⟨_, ⟨-, h⟩, -⟩ | ⟨⟨y, ys⟩, hp, ⟨z, u⟩, ⟨hz, hu⟩, hS⟩)
-      · exact absurd h.symm (List.cons_ne_nil _ _)
-      · obtain ⟨rfl, rfl⟩ := List.cons.inj hp
-        obtain rfl := hz
-        exact ⟨u, hu, hS⟩
-    · rintro ⟨u, hu, hS⟩
-      exact Or.inr ⟨(x, xs), rfl, (x, u), ⟨rfl, hu⟩, hS⟩
-  funext xs w
-  refine propext ?_
-  induction xs generalizing w with
-  | nil => exact (Xe w).trans (foldrDen_empty Te TS w).symm
-  | cons x xs ih =>
-    exact (Xc x xs w).trans (Iff.trans (exists_congr fun u => and_congr_left' (ih u)) (foldrDen_cons Te TS x xs w).symm)
+  show X = foldrStep Te TS X ↔ X = mu (foldrStep Te TS)
+  rw [foldrStep_eq]
+  exact hyloUP _ _ _ (foldrF E).mem (fun R S s h t => (foldrF E).mapDen_local R S s h t) (foldrWf E) X
 
 /-- `nil` closed over the singleton source universe, as built before taking its converse. -/
 abbrev Tm.closedNil (E : Obj) : Tm .one (.arr E) :=
