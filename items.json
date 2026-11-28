@@ -5015,15 +5015,14 @@
   },
   {
     "id": "FIXF-6",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "3cc0a32",
     "deps": [
       "FIXF-1"
     ],
     "content": "步 6：<code>Obj.fix</code>（与 <code>PF</code> 互归纳）、<code>PF.Sh</code>、<code>El(fix F)</code> = 节点行加 <code>TreeOK</code>、<code>α</code> 及其 <code>den</code>、Lambek；<code>⦇h⦈</code> 在 <code>fix F</code> 上 elaborate 为 <code>hylo(α°, h)</code>",
     "note": "",
-    "what": "让「树」成为语言里的一种对象类型：定义它的值、构造子和拆开构造子的同构，折叠在树上自动变成 hylo。",
-    "hold": "6c/6d merged a397535/bf4e543; FIXF-6e fixing PlanSpecConcat/GenSoundTest + downstream; remove on green full build"
+    "what": "让「树」成为语言里的一种对象类型：定义它的值、构造子和拆开构造子的同构，折叠在树上自动变成 hylo。"
   },
   {
     "id": "FIXF-7",
