@@ -5046,7 +5046,7 @@
     "content": "步 8：对象参数、<code>fix( )</code>、<code>G(R)</code>、<code>φ : G₁ ⇝ G₂</code>；B&amp;dM §2.6 例子（<code>(+m)</code> <code>even</code> <code>≥</code>）作为程序；relator 与 lax 定律对 <code>G</code> 陈述",
     "note": "",
     "what": "加声明函子的语法和 lax natural 的陈述形式，用书里的例子（加 m、偶数、≥）写成程序。",
-    "hold": "agent running from 50a86c3; remove on merge"
+    "hold": "partial bcf7425 (φ : G₁ ⇝ G₂ only); rest blocked on FIXF-6f (Tm α leaf, ⦇h⦈ on fix) and declared-functor syntax"
   },
   {
     "id": "FIXF-9",
@@ -5266,5 +5266,17 @@
     "content": "AllBy/AnyPull 的前提 <code>P ⊑ 𝟙</code>、<code>c° c ⊑ 𝟙</code> 对字面量数据给出证明（decide 或 Tab 引理），去掉定理上的假设",
     "note": "theorems are kernel-checked implications; premises not yet discharged for the literals",
     "what": "现在两个程序的定理是“若前提成立则等式成立”；补上前提本身对这份数据成立的证明。"
+  },
+  {
+    "id": "FIXF-6f",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "FIXF-6"
+    ],
+    "content": "<code>Tm</code> 的 <code>α</code> 叶子与 <code>⦇h⦈</code> 在 <code>fix F</code> 源上 elaborate 为 <code>hylo(α°, h)</code>（§8 步 6 未落地的部分）；<code>OTy</code> 的 <code>fix</code>",
+    "note": "",
+    "what": "让程序里能写树上的折叠：加构造子 α，折叠在树上自动展开成 hylo。",
+    "hold": "waits for fable FIXF-7 design (Obj.fix shape decides α leaf type)"
   }
 ]
