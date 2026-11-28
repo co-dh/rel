@@ -26,6 +26,7 @@ def OTy.poly : OTy → Bool
   | .prod a b | .sum a b => a.poly || b.poly
   | .arr a => a.poly
   | .base _ => false
+  | o@(.fix _) => !o.mvs.isEmpty
 
 def objInfo (env : Env) (n : String) : ObjDef → EM ObjInfo
   -- one element is the terminal object: stored at `1`, no column (`Obj.one`)
@@ -328,7 +329,26 @@ def pfExpr : {c : Bool} → Rel.Lang.PF Obj c → Lean.Expr
 end
 open Lean in instance : ToExpr Obj := ⟨objExpr, mkConst ``Rel.Obj⟩
 open Lean in deriving instance ToExpr for MVarId
-open Lean in deriving instance ToExpr for OTy
+-- `deriving ToExpr` refuses `OTy.fix`'s nested, indexed `PF OTy`, as it does `Obj.fix`'s (`objExpr`)
+open Lean in
+mutual
+def otyExpr : OTy → Lean.Expr
+  | .base n => mkApp (mkConst ``Rel.Lang.OTy.base) (toExpr n)
+  | .prod a b => mkApp2 (mkConst ``Rel.Lang.OTy.prod) (otyExpr a) (otyExpr b)
+  | .sum a b => mkApp2 (mkConst ``Rel.Lang.OTy.sum) (otyExpr a) (otyExpr b)
+  | .arr a => mkApp (mkConst ``Rel.Lang.OTy.arr) (otyExpr a)
+  | .mv m => mkApp (mkConst ``Rel.Lang.OTy.mv) (toExpr m)
+  | .fix F => mkApp (mkConst ``Rel.Lang.OTy.fix) (pfOtyExpr F)
+def pfOtyExpr : {c : Bool} → Rel.Lang.PF OTy c → Lean.Expr
+  | _, .one => mkApp (mkConst ``Rel.Lang.PF.one) (mkConst ``Rel.Lang.OTy)
+  | _, .const A => mkApp2 (mkConst ``Rel.Lang.PF.const) (mkConst ``Rel.Lang.OTy) (otyExpr A)
+  | _, .X => mkApp (mkConst ``Rel.Lang.PF.X) (mkConst ``Rel.Lang.OTy)
+  | c, .sum (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.sum)
+    #[mkConst ``Rel.Lang.OTy, toExpr a, toExpr b, toExpr c, pfOtyExpr f, pfOtyExpr g, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (toExpr c)]
+  | c, .prod (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.prod)
+    #[mkConst ``Rel.Lang.OTy, toExpr a, toExpr b, toExpr c, pfOtyExpr f, pfOtyExpr g, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (toExpr c)]
+end
+open Lean in instance : ToExpr OTy := ⟨otyExpr, mkConst ``Rel.Lang.OTy⟩
 open Lean in deriving instance ToExpr for Rel.Db.CsvShape
 
 open Lean in def oE (A : Obj) : Lean.Expr := toExpr A
@@ -647,6 +667,8 @@ def citationArgs (env : Env) (p : Pos) (r : Arg) (sig? : Option ThmSig) (xs : Li
     | .sum a b => .sum (inst a) (inst b)
     | .arr a => .arr (inst a)
     | .mv m => .mv m
+    -- a signature names no `fix F` until FIXF-8 (`fix( )`), so no variable of it is replaced
+    | .fix F => .fix F
   -- The step term fixes the cited result's objects first, so each argument is elaborated at the objects of its
   -- occurrence there; a result that does not match leaves them to the parameters.
   let (_, s, t) := r.plain
