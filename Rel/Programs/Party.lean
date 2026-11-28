@@ -40,14 +40,14 @@ rel_program partyPlan where
     -- the premises of partySet at the sample: each employee has at most one boss, and a party
     test boss°boss ⊑ 𝟙
     test dom(party(boss)) = 𝟙
-    theorem partySet(B : E ⟶ E) if B°B ⊑ 𝟙, dom(party(B)) = 𝟙 : party(B) setify = Λ(under(B))subseq (𝟙 − dom(∋ ∩ (∋ B)))setify by Rel.Lang.Tm.partySet_den
+    theorem partySet(B : E ⟶ E) if B°B ⊑ 𝟙, dom(party(B)) = 𝟙 then party(B) setify = Λ(under(B))subseq (𝟙 − dom(∋ ∩ (∋ B)))setify by Rel.Lang.Tm.partySet_den
 
     /- The greedy form (p. 178): exclude keeps only the best party of each child. -/
 
     exclude₁(r : E ⟶ N) : E×[[E]×[E]] ⟶ [E] ≜ π₂F(Λ(choose)est(R(r)°))concat
     gfold(B : E ⟶ E, r : E ⟶ N) : E ⟶ [E]×[E] ≜ hylo(⟨𝟙, kids(B)⟩, ⟨include, exclude₁(r)⟩)
     test gfold(boss, rating) Λ(choose)est(R(rating)°) ⊑ best(boss, rating)
-    theorem gfoldBest(B : E ⟶ E, r : E ⟶ N) if r°r ⊑ 𝟙, B ⊑ 𝟙B, dom(Λ(party(B))) = 𝟙, party(B) ⊑ party(B) dom(cost(r)) : gfold(B, r) Λ(choose)est(R(r)°) ⊑ best(B, r) by Rel.Lang.Tm.gfoldBest_den
+    theorem gfoldBest(B : E ⟶ E, r : E ⟶ N) if r°r ⊑ 𝟙, B ⊑ 𝟙B, dom(Λ(party(B))) = 𝟙, party(B) ⊑ party(B) dom(cost(r)) then gfold(B, r) Λ(choose)est(R(r)°) ⊑ best(B, r) by Rel.Lang.Tm.gfoldBest_den
 
     /- The efficient form: c is (cost with e, cost without e), win the employees whose best party holds them, ties
        to include, and guests the party as a relation into E. -/
@@ -63,11 +63,11 @@ rel_program partyPlan where
     test boss ⊑ 𝟙boss
     test dom(Λ(party(boss))) = 𝟙
     test party(boss) ⊑ party(boss) dom(cost(rating))
-    theorem cMax(B : E ⟶ E, r : E ⟶ N) if r°r ⊑ 𝟙, B ⊑ 𝟙B, dom(Λ(party(B))) = 𝟙, party(B) ⊑ party(B) dom(cost(r)) : c(B, r) max = best(B, r) cost(r) by Rel.Lang.Tm.cMax_den
+    theorem cMax(B : E ⟶ E, r : E ⟶ N) if r°r ⊑ 𝟙, B ⊑ 𝟙B, dom(Λ(party(B))) = 𝟙, party(B) ⊑ party(B) dom(cost(r)) then c(B, r) max = best(B, r) cost(r) by Rel.Lang.Tm.cMax_den
     -- law 53 compared as sets (the list orders differ); the premises are cMax's (rating simple, so win reads c's one
     -- value) and partySet's dom(party(boss)) = 𝟙 (each employee has a fold value, so c has one), all tested above
     test Λ(guests(boss, rating)) setify ⊑ best(boss, rating) setify
-    theorem guestsBest(B : E ⟶ E, r : E ⟶ N) if r°r ⊑ 𝟙, B ⊑ 𝟙B, dom(party(B)) = 𝟙, dom(Λ(party(B))) = 𝟙, party(B) ⊑ party(B) dom(cost(r)) : Λ(guests(B, r)) setify ⊑ best(B, r) setify by Rel.Lang.Tm.guestsBest_den
+    theorem guestsBest(B : E ⟶ E, r : E ⟶ N) if r°r ⊑ 𝟙, B ⊑ 𝟙B, dom(party(B)) = 𝟙, dom(Λ(party(B))) = 𝟙, party(B) ⊑ party(B) dom(cost(r)) then Λ(guests(B, r)) setify ⊑ best(B, r) setify by Rel.Lang.Tm.guestsBest_den
     root   : E ⟶ E         ≜ {(a,a)}
     test root best(boss, rating) = {(a,a d e f)}
     test root c(boss, rating) max = {(a,17)}

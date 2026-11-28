@@ -10,7 +10,7 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA6_5 where
-    theorem divDivCompLe(X : β ⟶ α, R : α ⟶ α, S : α ⟶ α) if R R ⊑ S R : ((X / R) / S) R R ⊑ X by Rel.Lang.Tm.div_div_comp_le_den  -- Freyd.Alg.div_div_comp_le, 06-recursive.typ:188
+    theorem divDivCompLe(X : β ⟶ α, R : α ⟶ α, S : α ⟶ α) if R R ⊑ S R then ((X / R) / S) R R ⊑ X by Rel.Lang.Tm.div_div_comp_le_den  -- Freyd.Alg.div_div_comp_le, 06-recursive.typ:188
 
 -- not ported: inductive_of_comp_le (Freyd.Alg.inductive_of_comp_le): `Inductive S` is `∀ X, X/S ⊑ X → ⊤ ⊑ X`, a quantifier over relations that a `theorem … if` premise (one relation formula) cannot state
 -- not ported: member_const, member_prod, member_sum (Freyd.Alg.member_*): equations of a `LaxMembership` structure on a relator F; a rel_program has no variable for a relator or its membership

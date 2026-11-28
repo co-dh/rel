@@ -92,7 +92,7 @@ private theorem hypId {A B : Obj} {R S : Tm A B} (ρ : Val) (h : R.den ρ = S.de
 
 rel_program hypThm where
     obj N = 0…3
-    theorem hy(R : N ⟶ N, S : N ⟶ N) if R = S : R = S by hypId
+    theorem hy(R : N ⟶ N, S : N ⟶ N) if R = S then R = S by hypId
 
 #check hypThm.proof.hy
 
@@ -101,11 +101,11 @@ rel_program hypCalc where
     obj N = 0…3
     x : 1 ⟶ [N] ≜ {(∗,3 1 2)}
     y : 1 ⟶ [N] ≜ x
-    theorem cy(R : N ⟶ N, S : N ⟶ N) if R = S : y = x := calc
+    theorem cy(R : N ⟶ N, S : N ⟶ N) if R = S then y = x := calc
       y
         := ≜ y
       x
-    theorem citeCy(R : N ⟶ N, S : N ⟶ N) if R = S : y = x := calc
+    theorem citeCy(R : N ⟶ N, S : N ⟶ N) if R = S then y = x := calc
       y
         := cy
       x
@@ -160,13 +160,13 @@ rel_program citeSibling where
     obj N = 0…3
     x : N ⟶ N ≜ 𝟘
     y : N ⟶ N ≜ x
-    theorem given(R : α ⟶ β, S : α ⟶ β) if R = S : R = S by hypId
+    theorem given(R : α ⟶ β, S : α ⟶ β) if R = S then R = S by hypId
     theorem witness : x = y by denEqRefl
     theorem fromSibling : x = y := calc
       x
         := given(x, y)
       y
-    theorem fromHypothesis(Q : α ⟶ β, R : α ⟶ β, S : α ⟶ β) if R = S : R = S := calc
+    theorem fromHypothesis(Q : α ⟶ β, R : α ⟶ β, S : α ⟶ β) if R = S then R = S := calc
       R
         := given(R, S)
       S
@@ -181,7 +181,7 @@ rel_program citeMissingPremise where
     obj N = 0…3
     x : N ⟶ N ≜ 𝟘
     y : N ⟶ N ≜ x
-    theorem given(R : N ⟶ N, S : N ⟶ N) if R = S : R = S by hypId
+    theorem given(R : N ⟶ N, S : N ⟶ N) if R = S then R = S by hypId
     theorem blocked : x = y := calc
       x
         := given(x, y)

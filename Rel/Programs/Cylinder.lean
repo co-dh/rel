@@ -79,15 +79,15 @@ rel_program cylinder where
     /- B&dM p.182, the three laws behind `cyl_laws`: the greedy path is among the generated (`Qfold_le_genFold`), and a
        cheapest of the rows' cheapest is a cheapest of the laid end to end (`est_concat`, `R` transitive). -/
 
-    theorem qfoldLe if (𝟙×F(est(R)))qStep ⊑ genStep F(est(R)) : qFold ⊑ genFold F(est(R)) by Rel.Lang.Tm.qfoldLe_den
-    theorem estConcat(S : α ⟶ α) if S S ⊑ S : F(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcat_den
+    theorem qfoldLe if (𝟙×F(est(R)))qStep ⊑ genStep F(est(R)) then qFold ⊑ genFold F(est(R)) by Rel.Lang.Tm.qfoldLe_den
+    theorem estConcat(S : α ⟶ α) if S S ⊑ S then F(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcat_den
     test x qFold ⊑ x genFold F(est(R))
     test c F(est(R)) est(R) ⊑ c concat est(R)
 
     /- B&dM p.183 (7.13) on `Vec`: the new square in front of each of the candidates and then the cheapest of them is
        beaten by the cheapest first (`cyl_7_13`); with `zip`, `trans` and `moves` lax natural it is `fusion`. -/
 
-    theorem cons713 if (𝟙×R) ⊑ cons R cons° : (𝟙×est(R))cons ⊑ cp F(cons) est(R) by Rel.Lang.Tm.cons713_den
+    theorem cons713 if (𝟙×R) ⊑ cons R cons° then (𝟙×est(R))cons ⊑ cp F(cons) est(R) by Rel.Lang.Tm.cons713_den
     test w (𝟙×F(est(R)))Q ⊑ w gen F(est(R))
 
     /- The laws `fusion` cites besides `cons713` and `estConcat`: `×` and `F` are functors, and `moves`, `trans`, `zip`
@@ -99,7 +99,7 @@ rel_program cylinder where
     theorem transLax(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(F(S)) by Rel.Lang.Tm.transLax_den
     theorem zipLax(S : α ⟶ β) : (𝟙×F(S)) zip ⊑ zip F(𝟙×S) by Rel.Lang.Tm.zipLax_den
 
-    theorem fusion if (𝟙×R) ⊑ cons R cons°, R R ⊑ R : (𝟙×F(est(R)))Q ⊑ gen F(est(R)) := calc
+    theorem fusion if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then (𝟙×F(est(R)))Q ⊑ gen F(est(R)) := calc
       (𝟙×F(est(R)))Q
         := ≜ Q
       (𝟙×F(est(R))) (𝟙×(moves trans F(est(R)))) zip F(cons)
@@ -139,7 +139,7 @@ rel_program cylinder where
     theorem pi1Lax(T : α ⟶ β) : (𝟙×T) π₁ ⊑ π₁ by Rel.Lang.Tm.pi1Lax_den
     theorem tauEst(S : [α] ⟶ [α]) : F(τ) ⊑ F(τ τ) F(est(S)) by Rel.Lang.Tm.tauEst_den
 
-    theorem stepFuse if (𝟙×R) ⊑ cons R cons°, R R ⊑ R : (𝟙×F(est(R))) qStep ⊑ genStep F(est(R)) := calc
+    theorem stepFuse if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then (𝟙×F(est(R))) qStep ⊑ genStep F(est(R)) := calc
       (𝟙×F(est(R))) qStep
         := ≜ qStep
       (𝟙×F(est(R))) ((dom(π₂ head)Q) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ)))
@@ -161,7 +161,7 @@ rel_program cylinder where
       genStep F(est(R))
 
     -- `qfoldLe`'s `if` is `stepFuse`, under the hypotheses `fusion` and `estConcat` take of `R`
-    theorem cylLaws if (𝟙×R) ⊑ cons R cons°, R R ⊑ R : qFold est(R) ⊑ paths est(R) := calc
+    theorem cylLaws if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then qFold est(R) ⊑ paths est(R) := calc
       qFold est(R)
         ⊑ := qfoldLe
       genFold F(est(R)) est(R)

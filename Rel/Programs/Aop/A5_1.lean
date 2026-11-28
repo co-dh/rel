@@ -9,8 +9,8 @@ namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program aopA5_1 where
     -- Relator.map_is_map (05-datatypes:19) at F(R) = list relator: `Map f` is the two halves, entire and simple
-    theorem mapIsMapEntire(f : α ⟶ β) if 𝟙 ⊑ f f° : 𝟙 ⊑ F(f) F(f)° by Rel.Lang.Tm.map_is_map_entire_den
-    theorem mapIsMapSimple(f : α ⟶ β) if f° f ⊑ 𝟙 : F(f)° F(f) ⊑ 𝟙 by Rel.Lang.Tm.map_is_map_simple_den
+    theorem mapIsMapEntire(f : α ⟶ β) if 𝟙 ⊑ f f° then 𝟙 ⊑ F(f) F(f)° by Rel.Lang.Tm.map_is_map_entire_den
+    theorem mapIsMapSimple(f : α ⟶ β) if f° f ⊑ 𝟙 then F(f)° F(f) ⊑ 𝟙 by Rel.Lang.Tm.map_is_map_simple_den
     -- Relator.map_inter_le (05-datatypes:37) at the list relator
     theorem mapInterLe(R : α ⟶ β, S : α ⟶ β) : F(R ∩ S) ⊑ F(R) ∩ F(S) by Rel.Lang.Tm.map_inter_le_den
     -- Relator.map_inter_coreflexive (05-datatypes:34) at the list relator; stated for any R, S (stronger: no coreflexivity needed)

@@ -20,7 +20,7 @@ rel_program aopA5_2 where
     theorem recipPairPairLe(R : α ⟶ β, S : α ⟶ γ, U : α ⟶ δ, V : α ⟶ ε) : ⟨R,S⟩°⟨U,V⟩ ⊑ ⟨π₁|(R° U),π₂|(S° V)⟩ by Rel.Lang.Tm.recip_pair_pair_le_den  -- Freyd.Alg.RelProd.recip_pair_pair_le, 05-datatypes.typ:120
     theorem compPairLe(X : α ⟶ β, R : β ⟶ γ, S : β ⟶ δ) : X ⟨R,S⟩ ⊑ ⟨X R, X S⟩ by Rel.Lang.Tm.comp_pair_le_den  -- Freyd.Alg.RelProd.comp_pair_le, 05-datatypes.typ:129
     -- only the simple half of `Map f` is used, so the premise is `f°f ⊑ 𝟙`
-    theorem mapCompPair(f : α ⟶ β, R : β ⟶ γ, S : β ⟶ δ) if f°f ⊑ 𝟙 : f ⟨R,S⟩ = ⟨f R, f S⟩ by Rel.Lang.Tm.map_comp_pair_den  -- Freyd.Alg.RelProd.map_comp_pair, 05-datatypes.typ:124
+    theorem mapCompPair(f : α ⟶ β, R : β ⟶ γ, S : β ⟶ δ) if f°f ⊑ 𝟙 then f ⟨R,S⟩ = ⟨f R, f S⟩ by Rel.Lang.Tm.map_comp_pair_den  -- Freyd.Alg.RelProd.map_comp_pair, 05-datatypes.typ:124
     theorem prodMapOutlLe(R : α ⟶ γ, S : β ⟶ δ) : ⟨π₁R,π₂S⟩π₁ ⊑ π₁ R by Rel.Lang.Tm.prodMap_outl_le_den  -- Freyd.Alg.prodMap_outl_le, 05-datatypes.typ:87
     theorem prodMapOutrLe(R : α ⟶ γ, S : β ⟶ δ) : ⟨π₁R,π₂S⟩π₂ ⊑ π₂ S by Rel.Lang.Tm.prodMap_outr_le_den  -- Freyd.Alg.prodMap_outr_le, 05-datatypes.typ:87
 
