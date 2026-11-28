@@ -4993,15 +4993,14 @@
   },
   {
     "id": "FIXF-4",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "fac3a23",
     "deps": [
       "FIXF-3"
     ],
     "content": "步 4：<code>hyloUP</code>、<code>hyloInd</code>（在 <code>Relator</code> 上）；<code>foldUP</code> <code>foldrUP</code> <code>forest_ind</code> 改为其特例，陈述不变",
-    "note": "",
-    "what": "证明折叠的唯一性定律和归纳定律一次，然后把已有的三条折叠定律改成它们的特例。",
-    "hold": "FIXF-4 agent running; remove on merge"
+    "note": "Relator extends MonoRelator; open: Tm.den_local via PF.mapDen_local (circular: Laws.Relator imports Den — move mapDen_local into Den), E as MonoRelator, All2.mono move into Den",
+    "what": "证明折叠的唯一性定律和归纳定律一次，然后把已有的三条折叠定律改成它们的特例。"
   },
   {
     "id": "FIXF-5",
