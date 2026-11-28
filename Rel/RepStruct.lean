@@ -208,14 +208,7 @@ mutual
 theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → Vals.WF x
   | .atom _, _, _ => trivial
   | .one, _, _ => trivial
-  | .fix F, x, h => by
-    simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
-    split at h; · cases h
-    split at h; · cases h
-    split at h; · cases h
-    split at h; · cases h
-    rename_i f hf; cases h
-    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Lang.PF.none_wf F hf, fun i _ => absurd i.2 (by simp)⟩
+  | .fix _, _, h => by simp [Vals.none] at h
   | .prod a b, x, h => by
     simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h

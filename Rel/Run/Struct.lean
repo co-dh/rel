@@ -66,7 +66,7 @@ def sumNilOf {va vb : USize → Type} (bd : Option QAtomicType) (n : USize) (zl 
 
 mutual
 /-- No row of `A`: no zero word per atom, an `arr` side of no cells, a sum of no rows (its summands `Vals.lift`ed). A
-`fix F` side has no cells and no shape rows. -/
+`fix F` side is refused. -/
 def Vals.none : (A : Obj) → Except String (Vals A 0)
   | .atom t => Arr.zeros t 0
   | .prod a b => do pure (← Vals.none a, ← Vals.none b)
@@ -75,7 +75,8 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 0))
     | .none => do pure (ValsB.ofGen h (← tagCol 0 false) (Vals.lift (← Vals.none a)) (Vals.lift (← Vals.none b)))
   | .one => pure ()
-  | .fix F => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Lang.PF.none F⟩
+  -- refused as `noneB` refuses it, so the run side and the plan side agree until `fix` has a plan layout
+  | .fix _ => throw "Vals.none: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
 /-- The columns of no shape row of `F`; a sum's summands are the null rows (`Lang.PF.zeros`) of no row. -/
 def Lang.PF.none : {b : Bool} → (F : Lang.PF Obj b) → Except String (Lang.PF.Cols false F 0)
   | _, .one => pure ()
