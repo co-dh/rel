@@ -235,11 +235,6 @@ theorem Tm.movesCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs : Obj.El (.arr
     exact ⟨([as ++ [a]], [xs, c :: bs]), ⟨⟨as ++ [a], ⟨(as, [a]), ⟨⟨a, h1⟩, a, ⟨by simp [h1], by simp [h1]⟩, rfl⟩, rfl⟩, rfl⟩,
       ⟨([xs], [c :: bs]), ⟨rfl, c :: bs, ⟨([c], bs), ⟨⟨c, ⟨bs, h2⟩, rfl⟩, ⟨c, h2⟩⟩, rfl⟩, rfl⟩, rfl⟩⟩, rfl⟩
 
-/-- Two lists related elementwise (Mathlib's `List.Forall₂`, which this repository does not import). -/
-inductive All2 {α β : Type} (R : α → β → Prop) : List α → List β → Prop
-  | nil : All2 R [] []
-  | cons {a b l l'} : R a b → All2 R l l' → All2 R (a :: l) (b :: l')
-
 theorem All2.append {α β : Type} {R : α → β → Prop} {l₁ l₁' l₂ l₂'} (h1 : All2 R l₁ l₁') (h2 : All2 R l₂ l₂') :
     All2 R (l₁ ++ l₂) (l₁' ++ l₂') := by
   induction h1 with
@@ -254,32 +249,6 @@ theorem All2.snoc_right {α β : Type} {R : α → β → Prop} :
   | cons b bs ih =>
     intro xs c h
     cases h with | cons hr ht => obtain ⟨ys, d, rfl, h1, h2⟩ := ih ht; exact ⟨_ :: ys, d, rfl, .cons hr h1, h2⟩
-
-/-- `F(T)` relates two lists exactly when they are `All2 T`. -/
-theorem mapDen_all2 {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :
-    ∀ (xs : List A.El) (ys : List B.El), mapDen T xs ys ↔ All2 T xs ys := by
-  intro xs
-  induction xs with
-  | nil =>
-    intro ys; rw [mapDen_iff]; constructor
-    · rintro ⟨hl, -⟩; cases ys with | nil => exact .nil | cons => simp at hl
-    · intro h; cases h; exact ⟨rfl, fun t ht => absurd ht (by simp)⟩
-  | cons x xs ih =>
-    intro ys; rw [mapDen_iff]; constructor
-    · rintro ⟨hl, h⟩
-      cases ys with
-      | nil => simp at hl
-      | cons y ys =>
-        exact .cons (h 0 (by simp) (by simp)) ((ih ys).1 ((mapDen_iff _ _ _).2 ⟨by simpa using hl,
-          fun t ht ht' => h (t + 1) (by simpa using ht) (by simpa using ht')⟩))
-    · intro h
-      cases h with
-      | cons hr ht =>
-        obtain ⟨hl, h'⟩ := (mapDen_iff _ _ _).1 ((ih _).2 ht)
-        exact ⟨by simp [hl], fun t ht ht' => by
-          cases t with
-          | zero => exact hr
-          | succ t => exact h' t (by simpa using ht) (by simpa using ht')⟩
 
 /-- `F(S) moves ⊑ moves F(F(S))` as the program elaborates it, `S` the variable `0`, the calls of `moves` at the object
     instantiations `os` (of `S`'s target) and `os'` (of its source). -/

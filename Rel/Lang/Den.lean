@@ -1630,6 +1630,49 @@ theorem Tm.den_linIn {k : Nat} {A' B' : Obj} {t : Tm A' B'} (h : t.linIn k = tru
 
 
 
+/-- Two lists related elementwise (Mathlib's `List.Forall₂`, which this repository does not import). -/
+inductive All2 {α β : Type} (R : α → β → Prop) : List α → List β → Prop
+  | nil : All2 R [] []
+  | cons {a b l l'} : R a b → All2 R l l' → All2 R (a :: l) (b :: l')
+
+/-- `F(T)` relates two lists exactly when they are `All2 T`. -/
+theorem mapDen_all2 {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :
+    ∀ (xs : List A.El) (ys : List B.El), mapDen T xs ys ↔ All2 T xs ys := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro ys; rw [mapDen_iff]; constructor
+    · rintro ⟨hl, -⟩; cases ys with | nil => exact .nil | cons => simp at hl
+    · intro h; cases h; exact ⟨rfl, fun t ht => absurd ht (by simp)⟩
+  | cons x xs ih =>
+    intro ys; rw [mapDen_iff]; constructor
+    · rintro ⟨hl, h⟩
+      cases ys with
+      | nil => simp at hl
+      | cons y ys =>
+        exact .cons (h 0 (by simp) (by simp)) ((ih ys).1 ((mapDen_iff _ _ _).2 ⟨by simpa using hl,
+          fun t ht ht' => h (t + 1) (by simpa using ht) (by simpa using ht')⟩))
+    · intro h
+      cases h with
+      | cons hr ht =>
+        obtain ⟨hl, h'⟩ := (mapDen_iff _ _ _).1 ((ih _).2 ht)
+        exact ⟨by simp [hl], fun t ht ht' => by
+          cases t with
+          | zero => exact hr
+          | succ t => exact h' t (by simpa using ht) (by simpa using ht')⟩
+
+/-- **Locality of `T(R)` (list)**: `T(R)` at `xs` reads `R` only at the members of `xs`. The one proof of it; a row's
+    `F(x)` (`Prim.den_map_congr`) and the composite `G(T(X))` (`PF.memT_local`) are instances. -/
+theorem All2.local_iff {α β : Type} {R S : α → β → Prop} {xs : List α} {ys : List β}
+    (h : ∀ x ∈ xs, ∀ y, R x y ↔ S x y) : All2 R xs ys ↔ All2 S xs ys := by
+  have go : ∀ {R S : α → β → Prop} {xs : List α} {ys : List β}, (∀ x ∈ xs, ∀ y, R x y ↔ S x y) →
+      All2 R xs ys → All2 S xs ys := fun {R S xs ys} h a => by
+    induction a with
+    | nil => exact .nil
+    | cons hr _ ih =>
+      exact .cons ((h _ List.mem_cons_self _).1 hr) (ih fun x hx y => h x (List.mem_cons_of_mem _ hx) y)
+  exact ⟨go h, go fun x hx y => (h x hx y).symm⟩
+
 /-- `Tm.memAt` at `[E] ⟶ E` is `∋`: it relates a list to its members. -/
 theorem Tm.den_memAt {ρ : Val} {E : Obj} : (Tm.memAt (.arr E) E).den ρ = fun (xs : (Obj.arr E).El) x => x ∈ xs := by
   simp only [Tm.memAt, dite_true]; rfl
@@ -1656,9 +1699,8 @@ theorem Prim.den_map_congr {r : Prim} (hr : (r.sym == mapRow.sym) = true) {A B C
       simp only [Sem.one]
       by_cases hc : C = σ₁ σ ∧ D = σ₂ σ
       · obtain ⟨rfl, rfl⟩ := hc
-        rw [dif_pos ⟨rfl, rfl⟩, dif_pos ⟨rfl, rfl⟩, mapDen_iff, mapDen_iff]
-        exact and_congr_right fun _ => forall_congr' fun t => forall_congr' fun ht => forall_congr' fun ht' =>
-          h _ (Tm.den_memAt ▸ List.getElem_mem ht) _
+        rw [dif_pos ⟨rfl, rfl⟩, dif_pos ⟨rfl, rfl⟩, mapDen_all2, mapDen_all2]
+        exact All2.local_iff fun x hx y => h x (Tm.den_memAt ▸ hx) y
       · rw [dif_neg hc, dif_neg hc]
     · rw [dif_neg hh, dif_neg hh]
 
