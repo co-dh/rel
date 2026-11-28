@@ -1364,6 +1364,159 @@ theorem Pushes.compCutBlocksB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat 
   exact ((Pushes.typed (Typed.compCutsB (m := 0) fun _ _ => Nat.zero_le _)).bind fun ⟨_, _⟩ =>
     Pushes.compBlocksB _ _ _ _).le (by omega)
 
+theorem Pushes.emit1 (i : Instr) : Pushes 1 (Plan.emit1 i) := fun is n fs gs x s' h => by
+  have : (Plan.emit1 i).run (is, n, fs, gs) = .ok (n, (is.push i, n + 1, fs, gs)) := rfl
+  rw [this] at h
+  obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+  simp
+
+theorem Pushes.call1 (k : Kernel) (args : Array Nat) : Pushes 1 (Plan.call1 k args) := by
+  unfold Plan.call1
+  dsimp only
+  split
+  · exact ((Pushes.typed (Typed.pure (m := 0) (Q := fun _ : PUnit => True) trivial)).bind fun _ =>
+      Pushes.emit1 _).le (by omega)
+  · exact ((Pushes.throw (k := 0) _).bind fun _ => Pushes.emit1 _).le (by omega)
+
+theorem Pushes.apply (f : Nat) (args : Array Nat) (nres : Nat) : Pushes 1 (Plan.apply f args nres) :=
+    fun is n fs gs x s' h => by
+  by_cases hf : f < fs.size
+  · rw [apply_run hf, emit_ok] at h
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+    simp
+  · simp [Plan.apply, StateT.run_bind, StateT.run_get, hf, throwThe, MonadExceptOf.throw, MonadExcept.throw,
+      err_bind_eq, Functor.map, Except.map] at h
+
+/-- `funB` pushes an instruction when its body does: the body spliced, or one `apply`. -/
+theorem Pushes.funB {α : Type} {tys : List Ty} {args : List Nat} {b : List Nat → Bld (Array Nat × List Ty × α)}
+    (hb : ∀ ps, ps.length = tys.length → Pushes 1 (b ps)) : Pushes 1 (Plan.funB tys args b) := by
+  intro is n fs gs x s' h
+  by_cases hk : args.length = tys.length
+  · cases hr : (b (List.range' n tys.length)).run (#[], n + tys.length, fs, gs) with
+    | error _ => simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr,
+        err_bind_eq, Functor.map, Except.map] at h
+    | ok p =>
+      obtain ⟨⟨r, rtys, x0⟩, body, n1, fs1, gs1⟩ := p
+      have hb1 := hb _ (by simp) _ _ _ _ _ _ hr
+      simp only [List.size_toArray, List.length_nil] at hb1
+      by_cases hC : spliceable body = true
+      · simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr, hC,
+          ok_bind, Functor.map, Except.map] at h
+        obtain ⟨-, rfl⟩ := h
+        simp only [Array.size_append, Array.size_map]; omega
+      · simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr, hC,
+          ok_bind, -List.filter_append] at h
+        obtain ⟨ctys, hty, h⟩ := bind_ok h
+        simp only [Functor.map, Except.map] at h
+        split at h
+        · cases h
+        · rename_i v hv
+          obtain ⟨r', s1⟩ := v
+          obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+          exact Pushes.apply _ _ _ _ _ _ _ _ _ hv
+  · simp [Plan.funB, StateT.run_bind, StateT.run_get, hk, throwThe, MonadExceptOf.throw, MonadExcept.throw,
+      err_bind_eq, Functor.map, Except.map] at h
+
+theorem Pushes.tabsAt (Ts : List TabB) (rs : List Nat) : Pushes 0 (Plan.tabsAt Ts rs) := by
+  unfold Plan.tabsAt
+  refine Pushes.typed (Typed.foldlM (m := 0) (P := fun _ => True) Ts (fun T _ ⟨Us, rs⟩ _ => ?_) _ trivial)
+  match rs with
+  | n :: rs => exact (Typed.withRegs _ rs fun a _ => Nat.zero_le a).bind fun _ _ => Typed.pure trivial
+  | [] => exact Typed.throw _
+
+theorem Pushes.funT {Ts : List TabB} {b : List TabB → Bld TabB} (hb : ∀ Us, Pushes 1 (b Us)) :
+    Pushes 1 (Plan.funT Ts b) := by
+  obtain ⟨A, Y, h1, h2, h3, -⟩ := tabs_spec Ts
+  obtain rfl : A = Ts.flatMap TabB.regs := pure_inj (h1.symm.trans (tabsRegs_eq Ts))
+  unfold Plan.funT
+  rw [h2, h1]
+  simp only [pure_bind]
+  refine (Pushes.bind (l := 0) (Pushes.funB fun ps hlen => ?_) fun x => ?_).le (by omega)
+  · obtain ⟨Us, hat, -⟩ := tabsAt_regs (Ts := Ts) (ps := ps) (hlen.trans h3.symm)
+    rw [hat]
+    simp only [pure_bind]
+    refine (Pushes.bind (l := 0) (hb Us) fun U => ?_).le (by omega)
+    obtain ⟨A1, Y1, g1, g2, -⟩ := tab_spec U
+    rw [g1, g2]
+    simp only [pure_bind]
+    exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+  · rcases x with ⟨rs, U⟩
+    dsimp only
+    refine (Pushes.bind (l := 0) (Pushes.tabsAt _ _) fun r => ?_).le (by omega)
+    split
+    · exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+    · exact Pushes.throw _
+
+theorem Pushes.funV {n : Nat} {X : Cols} {Ts : List TabB} {b : Nat → Cols → List TabB → Bld TabB}
+    (hb : ∀ n X Ts, Pushes 1 (b n X Ts)) : Pushes 1 (Plan.funV n X Ts b) := by
+  unfold Plan.funV
+  exact Pushes.funT fun Us => by rcases Us with _ | ⟨T, Us⟩ <;> first | exact Pushes.throw _ | exact hb _ _ _
+
+theorem Pushes.funW {n : Nat} {ws : List Nat} {b : Nat → List Nat → Bld (Nat × List Nat)}
+    (hb : ∀ n ws, Pushes 1 (b n ws)) : Pushes 1 (Plan.funW n ws b) := by
+  unfold Plan.funW
+  dsimp only
+  refine (Pushes.bind (l := 0) (Pushes.funV fun n' X _ => ?_) fun T => ?_).le (by omega)
+  · refine (Pushes.bind (k := 0) (l := 1)
+      (Pushes.typed (Typed.atomWords (m := 0) (X := X) fun a _ => Nat.zero_le a)) fun es => ?_).le (by omega)
+    refine (Pushes.bind (l := 0) (hb n' es) fun p => ?_).le (by omega)
+    obtain ⟨k, xs⟩ := p
+    exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+  · exact Pushes.typed ((Typed.atomWords (m := 0) (X := T.key) fun a _ => Nat.zero_le a).bind fun _ _ =>
+      Typed.pure (Q := fun _ => True) trivial)
+
+/-- `compFromB`'s `funW` body pushes its first `gatherB` after `expandB`. -/
+theorem Pushes.compW (nr N p K : Nat) (ws : List Nat) : Pushes 1 (Plan.compW nr N p K ws) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  unfold Plan.compW
+  split
+  · refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.expandB (m := 0) (z _) (z _))) fun q => ?_).le
+      (by omega)
+    obtain ⟨T, G, u⟩ := q
+    dsimp only
+    refine (Pushes.bind (l := 0) (Pushes.call1 _ _) fun _ => Pushes.typed (Q := fun _ => True) ?_).le (by omega)
+    exact Typed.gatherB.bind fun _ _ => (Typed.mapB (z _) (z _) (z _)).bind fun _ _ =>
+      (Typed.mapB (z _) (z _) (z _)).bind fun _ _ => Typed.gatherB.bind fun _ _ => Typed.gatherB.bind fun _ _ =>
+      (Typed.mapB (z _) (z _) (z _)).bind fun _ _ => (Typed.mapB (z _) (z _) (z _)).bind fun _ _ =>
+      (Typed.mapB (z _) (z _) (z _)).bind fun _ _ => Typed.gatherB.bind fun _ _ => Typed.u64B.bind fun _ _ =>
+      Typed.constB.bind fun _ _ => (Typed.mapB (z _) (z _) (z _)).bind fun _ _ =>
+      Typed.pure (Q := fun _ => True) trivial
+  · exact Pushes.throw _
+
+/-- `nubB`'s body pushes its `gatherB` after `ascSeenB`. -/
+theorem Pushes.nubB (n : Nat) (cs : Cols) : Pushes 1 (Plan.nubB n cs) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  unfold Plan.nubB
+  refine (Pushes.bind (l := 0) (Pushes.funV fun n' X _ => ?_) fun _ =>
+    Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.ascSeenB (m := 0) X (z _) fun a _ => z a))
+    fun r => ?_).le (by omega)
+  obtain ⟨k, g, f, p⟩ := r
+  dsimp only
+  exact (Pushes.bind (l := 0) (Pushes.call1 _ _) fun q => Pushes.typed
+    ((Typed.gatherCols (m := 0) (ix := q) (z _) n' X (z _) fun a _ => z a).bind fun _ _ =>
+      Typed.pure (Q := fun _ => True) trivial)).le (by omega)
+
+theorem Pushes.canonT (T : TabB) : Pushes 1 (Plan.canonT T) := by
+  unfold Plan.canonT
+  exact (Pushes.bind (l := 0) (Pushes.nubB _ _) fun r => by
+    obtain ⟨k, cs⟩ := r; exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)).le (by omega)
+
+/-- `compFromB` is two plan functions (`funW`, then `canonT`'s), so it is never spliced (`Pushes.ns`). -/
+theorem Pushes.compFromB (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) :
+    Pushes 2 (Plan.compFromB R S x) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  unfold Plan.compFromB
+  dsimp only
+  refine (Pushes.bind (l := 1) (Pushes.funW fun n ws => Pushes.compW _ _ _ _ _) fun q => ?_).le (by omega)
+  obtain ⟨T, es⟩ := q
+  split
+  · exact ((Pushes.typed (Typed.gatherCols (m := 0) (z _) _ _ (z _) fun a _ => z a)).bind fun _ =>
+      (Pushes.typed (Typed.gatherCols (m := 0) (z _) _ _ (z _) fun a _ => z a)).bind fun _ =>
+      Pushes.canonT _).le (by omega)
+  · exact Pushes.throw _
+
 /-! ### `compGroupsT`: a branch as a plan function of the sides and the groups -/
 
 theorem Grows.compGroupsBody {b : TabB → TabB → Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld TabB}
@@ -1565,6 +1718,247 @@ def BranchRuns (ks vs : Cols) (b : Bld TabB) : Prop := ∀ (c n : Nat) (fg1 : Ar
   (iteFlat c ks vs (Cols.regs (ks ++ vs)).length (funT [] fun _ => b)).run (#[], n, fg1) = .ok (re, je, n', fg2) ∧
     (∃ a, fg2.1 = fg1.1 ++ a) ∧ GExt fg1.2 fg2.2
 
+/-! ### `Runs`: a builder's run succeeds (run totality: `BranchRuns`, G2, E12) -/
+
+/-- Every run of `b` succeeds, answering `x` with `Q x`, and only extends the globals. The block, the registers and the
+    functions of that run are `Typed`'s (applied to the run this gives), so `Q` holds only shape facts. -/
+def Runs {α : Type} (Q : α → Prop) (b : Bld α) : Prop :=
+  ∀ s, ∃ x s', b.run s = .ok (x, s') ∧ GExt s.2.2.2 s'.2.2.2 ∧ Q x
+
+theorem Runs.mono {α : Type} {Q Q' : α → Prop} {b : Bld α} (h : Runs Q b) (hq : ∀ x, Q x → Q' x) : Runs Q' b :=
+  fun s => let ⟨x, s', e, g, q⟩ := h s; ⟨x, s', e, g, hq x q⟩
+
+theorem Runs.pure {α : Type} {Q : α → Prop} {x : α} (hx : Q x) : Runs Q (Pure.pure x : Bld α) :=
+  fun s => ⟨x, s, rfl, GExt.refl _, hx⟩
+
+theorem Runs.bind {α β : Type} {Q : α → Prop} {R : β → Prop} {b : Bld α} {f : α → Bld β} (hb : Runs Q b)
+    (hf : ∀ a, Q a → Runs R (f a)) : Runs R (b >>= f) := fun s => by
+  obtain ⟨a, s1, e1, g1, q1⟩ := hb s
+  obtain ⟨x, s2, e2, g2, q2⟩ := hf a q1 s1
+  exact ⟨x, s2, by rw [StateT.run_bind, e1, ok_bind]; exact e2, g1.trans g2, q2⟩
+
+theorem Runs.emit (i : Instr) (nres : Nat) : Runs (fun r : Array Nat => r.size = nres) (Plan.emit i nres) :=
+  fun ⟨is, n, fs, gs⟩ => ⟨_, _, emit_ok i nres is n fs gs, GExt.refl _, by simp⟩
+
+theorem Runs.emit1 (i : Instr) : Runs (fun _ => True) (Plan.emit1 i) :=
+  fun ⟨is, n, fs, gs⟩ => ⟨n, (is.push i, n + 1, fs, gs), rfl, GExt.refl _, trivial⟩
+
+theorem Runs.lit (v : Val) : Runs (fun _ => True) (Plan.lit v) := Runs.emit1 _
+
+/-- `call1` of a kernel declared with one result (`k.res.size = 1`, by `rfl` at a named kernel). -/
+theorem Runs.call1 {k : Kernel} (args : Array Nat) (hk : k.res.size = 1) : Runs (fun _ => True) (Plan.call1 k args) := by
+  unfold Plan.call1
+  dsimp only
+  split
+  · exact (Runs.pure (Q := fun _ : PUnit => True) trivial).bind fun _ _ => Runs.emit1 _
+  · rename_i h; simp [hk] at h
+
+theorem Runs.callK (k : Kernel) (args : Array Nat) : Runs (fun r => r.size = k.res.size) (Plan.callK k args) :=
+  Runs.emit _ _
+
+theorem Runs.nth {rs : Array Nat} {i : Nat} (who : String) (hi : i < rs.size) :
+    Runs (fun r => rs[i]? = some r) (Plan.nth rs i who) := by
+  unfold Plan.nth
+  simp only [Array.getElem?_eq_getElem hi]
+  exact Runs.pure rfl
+
+/-- `funB` runs when its body runs at every register count, answering no more result registers than types, and is
+    `Typed` there: `cloTys` then types every register below the call that the body reads (`Typed`) or answers (`rtys`),
+    and `addFun`'s function is earlier than the `apply`. -/
+theorem Runs.funB {α : Type} {Q : Array Nat × List Ty × α → Prop} {tys : List Ty} {args : List Nat}
+    {b : List Nat → Bld (Array Nat × List Ty × α)} (hk : args.length = tys.length)
+    (hb : ∀ n, Runs (fun x => x.1.size ≤ x.2.1.length ∧ Q x) (b (List.range' n tys.length)))
+    (ht : ∀ n, Typed n (fun _ => True) (b (List.range' n tys.length))) :
+    Runs (fun x : Array Nat × α => ∃ r rtys, Q (r, rtys, x.2) ∧ r.size = x.1.size) (Plan.funB tys args b) := by
+  have hm : ∀ {β : Type} (f : PUnit → β) (s st : Array Instr × Nat × Array Fun × Array Fun),
+      (StateT.map f (set s : Bld PUnit)).run st = .ok (f ⟨⟩, s) := fun _ _ _ => rfl
+  rintro ⟨is, n, fs, gs⟩
+  obtain ⟨⟨r, rtys, x0⟩, ⟨body, n1, fs1, gs1⟩, hr, hg1, hsz, hq⟩ := hb n (#[], n + tys.length, fs, gs)
+  obtain ⟨js, fa, e1, f1, -, -, t1⟩ := ht n _ _ _ _ _ _ (by omega) hr
+  simp only [Array.empty_append] at e1 f1 hsz
+  subst e1 f1
+  obtain ⟨ts, hts⟩ : ∃ ts, Plan.cloTys (fs ++ fa) gs1 is body n r rtys
+      ((readsB n body.toList ++ r.toList).filter (· < n)).eraseDups = .ok ts := by
+    unfold Plan.cloTys
+    refine Rel.mapM_ok_of fun a ha => ?_
+    simp only [mem_eraseDups, List.mem_filter, List.mem_append, decide_eq_true_eq] at ha
+    obtain ⟨ha | ha, hlt⟩ := ha
+    · obtain ⟨t, ht'⟩ := t1 #[] a ha hlt
+      rw [Array.append_empty] at ht'
+      exact ⟨t, by simp [ht'] <;> rfl⟩
+    · obtain ⟨j, hj, hjl⟩ := idxOf?_of_mem ha
+      have hjt : j < rtys.length := by simp only [Array.length_toList] at hjl; omega
+      cases hu : useTyB (fs ++ fa) a body.toList with
+      | some t => exact ⟨t, by simp <;> rfl⟩
+      | none => exact ⟨rtys[j], by simp [hj, List.getElem?_eq_getElem hjt] <;> rfl⟩
+  cases hrun : (Plan.funB tys args b).run (is, n, fs, gs) with
+  | error e =>
+    exfalso
+    by_cases hC : spliceable body = true
+    · simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr, hC,
+        ok_bind, Functor.map, Except.map] at hrun
+      rw [hm] at hrun; cases hrun
+    · simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr, hC,
+        ok_bind, -List.filter_append] at hrun
+      rw [hts] at hrun; simp only [monadLift, MonadLift.monadLift, Except.mapError, ok_bind] at hrun
+      simp only [Functor.map, Except.map] at hrun
+      split at hrun
+      · rename_i e' hv
+        rcases addFun_spec (fs ++ fa) _ with ⟨e2, hlt, -⟩ | ⟨e2, e3⟩
+        · rw [e2] at hv; rw [apply_run hlt, emit_ok] at hv; cases hv
+        · rw [e2] at hv; rw [apply_run (by rw [e3]; simp), emit_ok] at hv; cases hv
+      · cases hrun
+  | ok v =>
+    obtain ⟨x, s'⟩ := v
+    refine ⟨x, s', rfl, ?_⟩
+    by_cases hC : spliceable body = true
+    · simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr, hC,
+        ok_bind, Functor.map, Except.map] at hrun
+      rw [hm] at hrun
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hrun)
+      exact ⟨hg1, r, rtys, hq, by simp⟩
+    · simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr, hC,
+        ok_bind, -List.filter_append] at hrun
+      rw [hts] at hrun; simp only [monadLift, MonadLift.monadLift, Except.mapError, ok_bind] at hrun
+      simp only [Functor.map, Except.map] at hrun
+      split at hrun
+      · cases hrun
+      · rename_i v hv
+        obtain ⟨r', s1⟩ := v
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hrun)
+        rcases addFun_spec (fs ++ fa) _ with ⟨e2, hlt, -⟩ | ⟨e2, e3⟩
+        · rw [e2] at hv; rw [apply_run hlt, emit_ok] at hv
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hv)
+          exact ⟨hg1, r, rtys, hq, by simp⟩
+        · rw [e2] at hv; rw [apply_run (by rw [e3]; simp), emit_ok] at hv
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hv)
+          exact ⟨hg1, r, rtys, hq, by simp⟩
+
+/-- `funT` runs when its body runs on every tables of the shapes of `Ts` and is `Typed` on tables above any `m`; its
+    answer has the shapes of the body's. -/
+theorem Runs.funT {Ts : List TabB} {Q : TabB → Prop} {b : List TabB → Bld TabB}
+    (hb : ∀ Us, Us.map (fun U => (Cols.shape U.key, Cols.shape U.val)) =
+      Ts.map (fun T => (Cols.shape T.key, Cols.shape T.val)) → Runs Q (b Us))
+    (ht : ∀ m Us, AllGe m (Us.flatMap TabB.regs) → Typed m (fun _ => True) (b Us)) :
+    Runs (fun V => ∃ U, Q U ∧ Cols.shape V.key = Cols.shape U.key ∧ Cols.shape V.val = Cols.shape U.val)
+      (Plan.funT Ts b) := by
+  obtain ⟨A, Y, h1, h2, h3, -⟩ := tabs_spec Ts
+  obtain rfl : A = Ts.flatMap TabB.regs := pure_inj (h1.symm.trans (tabsRegs_eq Ts))
+  unfold Plan.funT
+  rw [h2, h1]
+  simp only [pure_bind]
+  refine (Runs.funB (Q := fun x => x.2.2.regs = x.1.toList ∧ Q x.2.2) h3 (fun n => ?_) (fun n => ?_)).bind
+    fun x hx => ?_
+  · obtain ⟨Us, hat, hsh, -⟩ := tabsAt_range Ts n []
+    rw [List.append_nil, h3] at hat
+    rw [hat]
+    simp only [pure_bind]
+    refine (hb Us hsh).bind fun U hU => ?_
+    obtain ⟨A1, Y1, g1, g2, g3, -⟩ := tab_spec U
+    obtain rfl : A1 = U.regs := by simpa using pure_inj (g1.symm.trans (tabsRegs_eq [U]))
+    rw [g1, g2]
+    simp only [pure_bind]
+    exact Runs.pure ⟨by simp [g3], by simp, hU⟩
+  · obtain ⟨Us, hat, hUs⟩ := tabsAt_regs (Ts := Ts) (ps := List.range' n Y.flatten.length) (by simp [h3])
+    rw [hat]
+    simp only [pure_bind]
+    refine (ht n Us (by rw [hUs]; intro a ha; simp [List.mem_range'] at ha; omega)).bind fun U _ => ?_
+    obtain ⟨A1, Y1, g1, g2, -⟩ := tab_spec U
+    rw [g1, g2]
+    simp only [pure_bind]
+    exact Typed.pure trivial
+  · rcases x with ⟨rs, U⟩
+    obtain ⟨r, rtys, ⟨hr, hQ⟩, hsz⟩ := hx
+    simp only at hr hQ hsz
+    obtain ⟨A1, Y1, g1, -, -, g4⟩ := tab_spec U
+    obtain rfl : A1 = U.regs := by simpa using pure_inj (g1.symm.trans (tabsRegs_eq [U]))
+    obtain ⟨V, hV, -, -, s1, s2⟩ := g4 rs.toList [] (by rw [hr]; simp [hsz])
+    rw [List.append_nil] at hV
+    dsimp only
+    rw [hV]
+    simp only [pure_bind]
+    exact Runs.pure ⟨U, hQ, s1, s2⟩
+
+/-- `iteFlat`'s width check holds of a branch answering a table of the shapes `ks`, `vs`. -/
+theorem Runs.iteFlat {c : Nat} {ks vs : Cols} {b : Bld TabB}
+    (hb : Runs (fun T => Cols.shape T.key = Cols.shape ks ∧ Cols.shape T.val = Cols.shape vs) b) :
+    Runs (fun _ => True) (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length b) := by
+  unfold Plan.iteFlat
+  refine hb.bind fun T ⟨h1, h2⟩ => ?_
+  rw [regsOf_eq, pure_bind]
+  have e : Cols.shape (T.key ++ T.val) = Cols.shape (ks ++ vs) := by
+    simp only [Cols.shape_eq_map, List.map_append] at h1 h2 ⊢; rw [h1, h2]
+  have hk : T.key.length = ks.length := by
+    simpa using congrArg List.length ((Cols.shape_eq_map _).symm.trans (h1.trans (Cols.shape_eq_map _)))
+  have hv : T.val.length = vs.length := by
+    simpa using congrArg List.length ((Cols.shape_eq_map _).symm.trans (h2.trans (Cols.shape_eq_map _)))
+  have hw : (Cols.regs (T.key ++ T.val)).length = (Cols.regs (ks ++ vs)).length := by
+    rw [← Cols.regs_shape (T.key ++ T.val), e, Cols.regs_shape]
+  split
+  · exact Runs.pure trivial
+  · rename_i h; simp [hk, hv, hw] at h
+
+/-- **`BranchRuns` of a plan function** `funT Ts b`: `b` runs on every tables of `Ts`' shapes, answering a table of the
+    shapes `ks`, `vs`, and is typed above any `m` and never spliced (`Typed.funTNS`). -/
+theorem BranchRuns.funT {ks vs : Cols} {Ts : List TabB} {b : List TabB → Bld TabB}
+    (hb : ∀ Us, Us.map (fun U => (Cols.shape U.key, Cols.shape U.val)) =
+      Ts.map (fun T => (Cols.shape T.key, Cols.shape T.val)) →
+      Runs (fun U => Cols.shape U.key = Cols.shape ks ∧ Cols.shape U.val = Cols.shape vs) (b Us))
+    (ht : ∀ m Us, AllGe m (Us.flatMap TabB.regs) → Typed m (fun _ => True) (b Us))
+    (hns : ∀ Us n fg U s', (b Us).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false) :
+    BranchRuns ks vs (funT Ts b) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  have hsh : ∀ {V : TabB} {Q : TabB → Prop}, (∃ U, Q U ∧ Cols.shape V.key = Cols.shape U.key ∧
+      Cols.shape V.val = Cols.shape U.val) → (∀ U, Q U → Cols.shape U.key = Cols.shape ks ∧
+      Cols.shape U.val = Cols.shape vs) → Cols.shape V.key = Cols.shape ks ∧ Cols.shape V.val = Cols.shape vs :=
+    fun ⟨U, q, v1, v2⟩ h => ⟨v1.trans (h U q).1, v2.trans (h U q).2⟩
+  have htin : ∀ m, Typed m (fun V => AllGe m V.regs) (Plan.funT Ts b) := fun m => Typed.funTNS (ht m) hns
+  intro c n fg1
+  obtain ⟨re, ⟨je, n', fg2⟩, hr, hg, -⟩ := Runs.iteFlat (c := c)
+    ((Runs.funT (Ts := []) (fun _ _ => ((Runs.funT hb ht).mono fun _ h => hsh h fun _ q => q))
+      fun m _ _ => (htin m).mono fun _ _ => trivial).mono fun _ h => hsh h fun _ q => q) (#[], n, fg1)
+  obtain ⟨-, fa, -, f1, -⟩ := Typed.iteFlat (m := 0) (c := c) (ks := ks) (vs := vs)
+    (w := (Cols.regs (ks ++ vs)).length) (Typed.funT (fun a ha => by simp at ha) fun _ _ => htin 0)
+    _ _ _ _ _ _ (z _) hr
+  exact ⟨re, je, n', fg2, hr, ⟨fa, f1⟩, hg⟩
+
+/-- **`BranchRuns` of a `compGroupsT` branch**: its body `b` runs at every pair of tables of `R1`'s, `S1`'s shapes and
+    any groups, answering a table of `R`'s key and `S`'s value shape, and is typed and never spliced (as
+    `compFromWithB_builds` asks of it). -/
+theorem BranchRuns.compGroupsT {R1 S1 : TabB} {x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat}
+    {b : TabB → TabB → Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld TabB}
+    (hb : ∀ R S y, Cols.shape R.key = Cols.shape R1.key → Cols.shape R.val = Cols.shape R1.val →
+      Cols.shape S.key = Cols.shape S1.key → Cols.shape S.val = Cols.shape S1.val →
+      Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val) (b R S y))
+    (ht : ∀ m R S y, AllGe m R.regs → AllGe m S.regs → AllGe m (reg8 y) →
+      Typed m (fun U => AllGe m U.regs) (b R S y))
+    (hns : ∀ R S y n fg U s', (b R S y).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false) :
+    BranchRuns R1.key S1.val (compGroupsT R1 S1 x b) := by
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  unfold Plan.compGroupsT
+  refine BranchRuns.funT (fun Us hsh => ?_) (fun m Us hU =>
+    (Typed.compGroupsBody (fun R S y hR hS hy => ht m R S y hR hS hy) hU).mono fun _ _ => trivial)
+    (compGroupsBody_ns hns)
+  rcases Us with _ | ⟨R, _ | ⟨S, _ | ⟨G, _ | ⟨H, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
+    simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false] at hsh
+  obtain ⟨⟨a1, a2⟩, ⟨a3, a4⟩, ⟨a5, -⟩, ⟨a6, -⟩, -⟩ := hsh
+  obtain ⟨es, hG, hl⟩ := Cols.shape_atoms (p := "") (t := .i64) (es := [p, g]) a5
+  obtain ⟨fs, hH, hl'⟩ := Cols.shape_atoms (p := "") (t := .i64) (es := [f, cR, cS, w]) a6
+  rcases es with _ | ⟨p', _ | ⟨g', _ | ⟨_, _⟩⟩⟩ <;> simp at hl
+  rcases fs with _ | ⟨f', _ | ⟨cR', _ | ⟨cS', _ | ⟨w', _ | ⟨_, _⟩⟩⟩⟩⟩ <;> simp at hl'
+  simp only [Plan.compGroupsBody, hG, hH, List.map_cons, List.map_nil]
+  exact (hb R S _ a1 a2 a3 a4).mono fun U ⟨u1, u2⟩ => ⟨u1.trans a1, u2.trans a4⟩
+
+/-- **G2 (`CompLoopRuns`) from the loop body's run**: `compLoopBody` runs on every tables of the shapes of `A0`, `C`,
+    `R`, `S`, answering `R`'s key and `S`'s value shape. -/
+theorem CompLoopRuns.of_runs {C R S : TabB}
+    (hb : ∀ A0 Us, Us.map (fun U => (Cols.shape U.key, Cols.shape U.val)) =
+      [A0, C, R, S].map (fun T => (Cols.shape T.key, Cols.shape T.val)) →
+      Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val) (compLoopBody Us)) :
+    CompLoopRuns C R S := fun A0 c n fg1 _ _ =>
+  BranchRuns.funT (hb A0) (fun _ _ hU => (Typed.compLoopBody hU).mono fun _ _ => trivial)
+    (fun Us n fg U s' h => compLoopBody_ns Us n fg U s' h) c n fg1
+
 /-- `compBlocksB_builds`' block premises `hk`, `hU`, `he` at `nb` blocks of the words `X`. -/
 def BlocksPre (A B C : Obj) (R : Tab A B) (S : Tab B C) (R' S' : TabB) (nb : Nat) (X : Arr .i64 R.n) : Prop :=
   (∀ Y : Arr .i64 R.n, X.clampShift (nb - 1).toUInt64 0 = .ok Y → ∀ (jv : USize) (Xb : Tab A C),
@@ -1583,7 +1977,7 @@ def BlocksPre (A B C : Obj) (R : Tab A B) (S : Tab B C) (R' S' : TabB) (nb : Nat
     `compGroups`' answer. Within `bound` (`compCuts` is `none`) it is `compFromB_builds` with that lemma's kernel
     premises (`hcn` only there); past it `compCutsB_builds` then `compBlocksB_builds` (`hpre` at the cuts' blocks).
     Each `iteT` branch is a plan function of `R'`, `S'` and the groups (`compGroupsT`), typed by `Typed.funTNS` when its
-    body is never spliced: `hns` says so of `compFromB`, which no lemma counts; `hrt`/`hre`: the branch not taken runs
+    body is never spliced (`Pushes.compFromB`, `Pushes.compCutBlocksB`); `hrt`/`hre`: the branch not taken runs
     (as G2). `kk` gets no `Ordered`, which `iteT` does not hand on. -/
 theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) {bound : Nat}
     {R : Tab A B} {S : Tab B C} {T : Tab A C} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs out : Array Val}
@@ -1605,7 +1999,6 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
         ∃ r, kscan .max false .i64 .i64 W.n (some z) [(W.n, z), (W.n, g)] [] [] = .ok r)
     (hpre : ∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) →
       BlocksPre A B C R S R' S' nb X)
-    (hns : ∀ R S x n fg U s', (compFromB R S x).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false)
     (hrt : BranchRuns R'.key S'.val (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) (compCutBlocksB bound)))
     (hre : BranchRuns R'.key S'.val (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) compFromB))
     (hfo : Ordered fg.1)
@@ -1694,7 +2087,8 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
     refine iteT_false_builds (T := T) hRk hSv hd' hr ⟨h31, h32⟩ (fun kt ot hc' => ?_) hkk'
     refine funTab0_builds (Y := T) hRk hSv hot (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compFromB _ _ _) _ _ _)
       ((Typed.funTNS (fun Us hU => Typed.compGroupsBody (fun _ _ _ hR hS hx =>
-        (Typed.compFromB hR hS hx).mono fun _ _ => trivial) hU) (compGroupsBody_ns hns)).mono fun _ _ => trivial)
+        (Typed.compFromB hR hS hx).mono fun _ _ => trivial) hU)
+        (compGroupsBody_ns fun R S x _ _ _ _ h => Pushes.ns (Pushes.compFromB R S x) h)).mono fun _ _ => trivial)
       (fun kt' ot' h' => ?_)
       fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, hc' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
     refine compGroupsT_builds hRk hRv hSk hSv (mapM_extends hE2 hR) (mapM_extends hE2 hS) (mapM_extends hE2 hx) hot
@@ -1791,18 +2185,18 @@ theorem Typed.compWithBody {m bound : Nat} {Us : List TabB} (hU : AllGe m (Us.fl
 
 /-- What `compFromWithB_builds` takes beyond `CompPre`/`CompPost`, at the groups of `R ≫ S`: the group count below
     `2^63`, the block premises at the cuts' blocks, and, at every pair of tables `R1`, `S1` of the shapes of `R'`, `S'`
-    (the parameters of `compWithB`'s function) and any group registers `x`, the branches' runs; and that `compFromB` is
-    never spliced (its body is two plan functions at least, which no lemma counts). -/
+    (the parameters of `compWithB`'s function) and any group registers `x`, the branch builders' runs (`Runs`, answering
+    `R1`'s key and `S1`'s value shape), from which `BranchRuns.compGroupsT` gives the branches'. -/
 def CompWithPre (A B C : Obj) (bound : Nat) (R : Tab A B) (S : Tab B C) (R' S' : TabB) : Prop :=
   ∀ Nv pv gv fv Kv cRv cSv wv, R.compGroups S = .ok (Nv, pv, gv, fv, Kv, cRv, cSv, wv) → Kv.toNat < 2 ^ 63 ∧
     (∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) →
       BlocksPre A B C R S R' S' nb X) ∧
-    (∀ R1 S1 x n fg U s', (compFromB R1 S1 x).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false) ∧
     ∀ (R1 S1 : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat), Cols.shape R1.key = Cols.shape R'.key →
       Cols.shape R1.val = Cols.shape R'.val → Cols.shape S1.key = Cols.shape S'.key →
       Cols.shape S1.val = Cols.shape S'.val →
-      BranchRuns R1.key S1.val (compGroupsT R1 S1 x (compCutBlocksB bound)) ∧
-      BranchRuns R1.key S1.val (compGroupsT R1 S1 x compFromB)
+      Runs (fun U => Cols.shape U.key = Cols.shape R1.key ∧ Cols.shape U.val = Cols.shape S1.val)
+        (compCutBlocksB bound R1 S1 x) ∧
+      Runs (fun U => Cols.shape U.key = Cols.shape R1.key ∧ Cols.shape U.val = Cols.shape S1.val) (compFromB R1 S1 x)
 
 /-- **`compWithB` builds `compGroups` then `Tab.compFrom bound`**: `R'`, `S'` hold `R`, `S` in `rs`; the kernel premises
     are `CompPre`, `CompPost` and `CompWithPre`; `kk` continues on a table of `R'`'s key and `S'`'s value shape holding
@@ -1845,17 +2239,24 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     (fun Ts => Grows.compWithBody bound Ts) ((Typed.compWithBody hge).mono fun _ _ => trivial) (fun kt ot h' => ?_) hkk
   obtain ⟨⟨Nv, pv, gv, fv, Kv, cRv, cSv, wv⟩, hG, hT'⟩ := except_bind_ok hT
   obtain ⟨hz, hn, hwn, hlt⟩ := hpre _ _ _ _ _ _ _ _ hG
-  obtain ⟨hK, hbl, hns, hbr⟩ := hw _ _ _ _ _ _ _ _ hG
+  obtain ⟨hK, hbl, hbr⟩ := hw _ _ _ _ _ _ _ _ hG
   unfold compWithBody
   simp only [bind_assoc]
   refine groupsB_builds hc h63 A B C hA1k hA1v hB2k hC2v hU1 hU2 hG hz hn hfo ?_
   intro fg2 Rn a b c d e f' g' h he hf ho hext hread
-  obtain ⟨hrt, hre⟩ := hbr U1 U2 (a, b, c, d, e, f', g', h) s1k s1v s2k s2v
+  have hrt := BranchRuns.compGroupsT (x := (a, b, c, d, e, f', g', h))
+    (fun R S y a1 a2 a3 a4 => (hbr R S y (a1.trans s1k) (a2.trans s1v) (a3.trans s2k) (a4.trans s2v)).1)
+    (fun _ _ _ _ hR hS hy => Typed.compCutBlocksB hR hS hy)
+    fun R S y _ _ _ _ h => Pushes.ns (Pushes.compCutBlocksB bound R S y) h
+  have hre := BranchRuns.compGroupsT (x := (a, b, c, d, e, f', g', h))
+    (fun R S y a1 a2 a3 a4 => (hbr R S y (a1.trans s1k) (a2.trans s1v) (a3.trans s2k) (a4.trans s2v)).2)
+    (fun _ _ _ _ hR hS hy => Typed.compFromB hR hS hy)
+    fun R S y _ _ _ _ h => Pushes.ns (Pushes.compFromB R S y) h
   exact compFromWithB_builds hc h63 A B C hP hA1k hA1v hB2k hC2v (mapM_extends hext hU1) (mapM_extends hext hU2)
     hread hT' hK hwn hlt hpost.1 (fun _ => hpost.2)
     (fun nb X hC => let ⟨hk, hU, he⟩ := hbl nb X hC
       ⟨hk, hU, fun h1 cn cr R1 S1 a b c d => he h1 cn cr R1 S1 (a.trans s1k) (b.trans s1v) (c.trans s2k) (d.trans s2v)⟩)
-    hns hrt hre ho
+    hrt hre ho
     fun fg3 W Rn' ext _ _ s1 s2 h => ⟨fg3, h' fg3 W Rn' (fun h => ext (hext h)) (s1.trans s1k) (s2.trans s2v) h⟩
 
 /-- `compPairs` is `compGroups` then `compFrom blockRows` where, below `L.n · S.n ≤ blockRows` (`compWith`'s `compOne`
