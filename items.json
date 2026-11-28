@@ -5034,7 +5034,7 @@
     "content": "步 7：<code>fix F</code> 列 = <code>arr</code> 布局（<code>lo</code> <code>hi</code>，节点行 <code>d</code> 加 <code>F(1)</code> 列）；<code>α</code>、<code>α°</code>；<code>ValsB.cols</code> 的 <code>.fix</code> 一支；<code>Tab.treeCheck</code>；新 <code>Gen.*</code> 同步 <code>Expand.node</code>",
     "note": "",
     "what": "把树存进列：用现有的数组列布局（每格一段 lo..hi，元素是带深度的节点行），并支持比较、排序、检查格式是否是一棵树。",
-    "hold": "blocked: ValsB .fix arm not structural (F.app .one not a subterm); fable deciding Obj.fix shape (A twin / B1 row field / B2 PF ⊂ Obj)"
+    "hold": "fable decided M (ValsB + mutual PF.Cols, Obj.fix unchanged; /data/tmp/fixf7/M.lean); dispatch after FIXF-6f merges (it moves PF.app into Core)"
   },
   {
     "id": "FIXF-8",
@@ -5277,6 +5277,6 @@
     "content": "<code>Tm</code> 的 <code>α</code> 叶子与 <code>⦇h⦈</code> 在 <code>fix F</code> 源上 elaborate 为 <code>hylo(α°, h)</code>（§8 步 6 未落地的部分）；<code>OTy</code> 的 <code>fix</code>",
     "note": "",
     "what": "让程序里能写树上的折叠：加构造子 α，折叠在树上自动展开成 hylo。",
-    "hold": "waits for fable FIXF-7 design (Obj.fix shape decides α leaf type)"
+    "hold": "agent running from 7e0f158; remove on merge"
   }
 ]
