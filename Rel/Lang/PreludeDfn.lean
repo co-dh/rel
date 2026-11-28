@@ -1,5 +1,6 @@
 module
 
+public import Rel.Core.Along
 public import Rel.Lang.DfnLaw
 public import Rel.Programs.Prelude
 
@@ -29,6 +30,16 @@ def Tm.domDef {A B : Obj} (R : Tm A B) : Tm A A := .comp (.pair .id R) .outl
 
 /-- `ran(R) ≜ dom(R°)`. -/
 def Tm.ranDef {A B : Obj} (R : Tm A B) : Tm B B := .dom (.conv R)
+
+/-- `pull(f, Q) ≜ dom(f Q)`. -/
+def Tm.pullDef {A B : Obj} (f : Tm A B) (Q : Tm B B) : Tm A A := .dom (.comp f Q)
+
+/-- `any(f, P) ≜ ran(P f)`. -/
+def Tm.anyDef {A B : Obj} (f : Tm A B) (P : Tm A A) : Tm B B := .ran (.comp P f)
+
+/-- `all(f, P) ≜ ran(f) − ran((dom(f) − P) f)`. -/
+def Tm.allDef {A B : Obj} (f : Tm A B) (P : Tm A A) : Tm B B :=
+  .diff (.ran f) (.ran (.comp (.diff (.dom f) P) f))
 
 /-- `nil ≜ Λ(𝟘)`. -/
 def Tm.nilDef {A B : Obj} : Tm A (.arr B) := .lam .zero
@@ -278,6 +289,32 @@ theorem Gen.relVZero_rep (ρ : Val) (a : Obj.one.El) (b : Int64) : Rep.rep (Gen.
   (Tm.relV_den (A := .one) (B := .atom .i64) (n := USize.ofNat 1) ρ (Gen.oneV false (USize.ofNat 1))
       ((zeroCol .i64 rfl : Arr .i64 (USize.ofNat 1)), true) a b).trans ⟨fun ⟨i, _, h⟩ => by rw [← h, zeroCol_row]; rfl,
     fun h => ⟨⟨0, by simp [USize.toNat_ofNat]⟩, Subsingleton.elim _ _, by rw [h, zeroCol_row]; rfl⟩⟩
+
+/-- `pull(f, Q) ≜ dom(f Q)` is `f*(Q)` for a coreflexive `Q`: `f Q Q° f° = f Q f°` as `Q Q° = Q`. -/
+theorem Tm.pullDef_den (ρ : Val) {A B : Obj} (f : Tm A B) (Q : Tm B B) (hQ : ∀ x y, Q.den ρ x y → x = y) :
+    (Tm.pullDef f Q).den ρ = Core.Rel.pull (f.den ρ) (Q.den ρ) := by
+  funext a a'; apply propext
+  simp only [Tm.pullDef, Tm.dom_den, Tm.den, Core.Rel.pull, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip]
+  constructor
+  · rintro ⟨h1, b, ⟨c, hf, hQc⟩, c', hf', hQc'⟩
+    subst h1; obtain rfl := hQ _ _ hQc
+    exact ⟨rfl, _, hf, _, hQc, hf⟩
+  · rintro ⟨h1, b, hf, c, hQc, hf'⟩
+    obtain rfl := hQ _ _ hQc
+    exact ⟨h1, _, ⟨_, hf, hQc⟩, _, hf', hQc⟩
+
+/-- `any(f, P) ≜ ran(P f)` is `∃_f(P)` for a coreflexive `P`: `f° P° P f = f° P f` as `P° P = P`. -/
+theorem Tm.anyDef_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (hP : ∀ x y, P.den ρ x y → x = y) :
+    (Tm.anyDef f P).den ρ = Core.Rel.any (f.den ρ) (P.den ρ) := by
+  funext b b'; apply propext
+  simp only [Tm.anyDef, Tm.ran_den, Tm.den, Core.Rel.any, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip]
+  constructor
+  · rintro ⟨h1, x, ⟨c, hP1, hf⟩, c', hP2, hf'⟩
+    obtain rfl := hP _ _ hP1
+    exact ⟨h1, _, hf, _, hP1, h1 ▸ hf⟩
+  · rintro ⟨h1, x, hf, c, hP1, hf'⟩
+    obtain rfl := hP _ _ hP1
+    exact ⟨h1, _, ⟨_, hP1, hf⟩, _, hP1, hf'⟩
 
 /-- **`length`'s text means the row** (Q3 = H): `prelude.length.body` at any objects `σ` is `Tm.lengthDef` with both
     universes the variable 1 (`P`, every number or an initial segment), but seeded by `ran` of the literal `{((), 0)}`,

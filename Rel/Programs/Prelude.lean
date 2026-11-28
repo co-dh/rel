@@ -17,6 +17,9 @@ rel_program prelude where
 
     dom(R : α ⟶ β) : α ⟶ α ≜ ⟨𝟙,R⟩π₁              -- the domain of R as a subset of 𝟙
     ran(R : α ⟶ β) : β ⟶ β ≜ dom(R°)              -- the range of R as a subset of 𝟙
+    pull(f : α ⟶ β, Q : β ⟶ β) : α ⟶ α ≜ dom(f Q)                 -- f*(Q): the a whose f-image lies in the set Q (Q ⊑ 𝟙)
+    any(f : α ⟶ β, P : α ⟶ α) : β ⟶ β ≜ ran(P f)                  -- ∃_f(P): the b with some f-preimage in the set P (P ⊑ 𝟙); q's any P by f
+    all(f : α ⟶ β, P : α ⟶ α) : β ⟶ β ≜ ran(f) − ran((dom(f) − P) f)   -- ∀_f(P): the b of ran(f) whose f-preimages all lie in P (P ⊑ 𝟙); q's all P by f
     nil : α ⟶ [β] ≜ Λ(𝟘)                          -- every source to the empty list
     τ : α ⟶ [α] ≜ Λ(𝟙)                            -- each value to its one-element list
     front(Q : β ⟶ β) : [β] ⟶ [β] ≜ Λ(∋ − (∋ (Q − Q°)))   -- the list's elements with no Q-predecessor in it
