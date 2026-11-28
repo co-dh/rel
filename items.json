@@ -5194,8 +5194,8 @@
   },
   {
     "id": "ADJ-L1",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "924a893",
     "deps": [
       "ADJ-C1",
       "ADJ-C2",
@@ -5203,9 +5203,8 @@
       "ADJ-C4"
     ],
     "content": "T1′–T4′ 于 <code>Rel/Lang/Laws/Along.lean</code>，由 C1–C4 经 <code>_den</code> 引理得出",
-    "note": "",
-    "what": "把核心库里证好的四条定理搬到程序语言的层面，供程序引用。",
-    "hold": "ADJ-L1 agent running; remove on merge"
+    "note": "T1′–T4′ + T3′ program form anyDef_pullDef; _hQ dropped",
+    "what": "把核心库里证好的四条定理搬到程序语言的层面，供程序引用。"
   },
   {
     "id": "ADJ-P1",
@@ -5228,7 +5227,8 @@
     ],
     "content": "<code>rel_program</code> 写 <code>all(f, P)</code>，check 引 T5；与 <code>\\</code> 比时间",
     "note": "",
-    "what": "写一个带证明的程序，用「全称」做按组检查，并和用除法的写法比较速度。"
+    "what": "写一个带证明的程序，用「全称」做按组检查，并和用除法的写法比较速度。",
+    "hold": "ADJ-P2 agent running; remove on merge"
   },
   {
     "id": "ADJ-D2",
