@@ -185,6 +185,7 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   | .arr B, _, .mem => GenK.ofVals (.arr B) B Tab.mem
   | A, .sum _ B, .inl => GenK.ofVals A _ (Tab.inl (B := B))
   | B, .sum A _, .inr => GenK.ofVals B _ (Tab.inr (A := A))
+  | _, _, .alpha .. => .tab (.error "α: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out")
   | .arr Y, V, .foldr e S => GenK.foldr Y V (e.code η) (S.code η)
   | .arr Y, V, .fold e S => GenK.fold Y V (e.code η) (S.code η)
   | A, B, .var k => η k A B
@@ -244,6 +245,8 @@ def Tm.hasCode {A B : Obj} (t : Tm A B) : Bool :=
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .mem
   | _, _, .inl | _, _, .inr
   | _, _, .var .. => true
+  -- no column of a `fix F` side yet (FIXF-7): `gen` returns its error table
+  | _, _, .alpha .. => false
   | _, _, .top R | _, _, .conv R | _, _, .lam R
   | _, _, .mu _ _ _ R => R.hasCode
   | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
@@ -316,6 +319,8 @@ def tmE (sh : Array Lean.Expr) : {A B : Obj} → Tm A B → Except String Lean.E
   | _, _, .mem (B := B) => return g ``Tm.mem #[oE B]
   | _, _, .inl (A := A) (B := B) => return g ``Tm.inl #[oE A, oE B]
   | _, _, .inr (A := A) (B := B) => return g ``Tm.inr #[oE A, oE B]
+  | _, _, .alpha (A := A) F _ =>
+    return g ``Tm.alpha #[oE A, pfExpr F, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Rel.Obj) (oE A)]
   | _, _, .prim (A := A) (B := B) r => return g ``Tm.prim #[oE A, oE B, toExpr r]
   | _, _, .foldr (E := E) (V := V) e S => return g ``Tm.foldr #[oE E, oE V, ← tmE sh e, ← tmE sh S]
   | _, _, .fold (E := E) (V := V) e S => return g ``Tm.fold #[oE E, oE V, ← tmE sh e, ← tmE sh S]

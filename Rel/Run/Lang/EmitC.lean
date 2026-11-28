@@ -2269,6 +2269,7 @@ def nodeB (σ : Vars) (D : Dom) : {A B : Obj} → Tm A B → Bld TabB
   | _, _, .mem (B := b) => do let (n, X) ← known "∋" D.dom; memB b n X
   | _, _, .inl (A := A) (B := B) => do let (n, X) ← known "inl" D.dom; injB A B false n X
   | _, _, .inr (A := A) (B := B) => do let (n, X) ← known "inr" D.dom; injB A B true n X
+  | _, _, .alpha .. => throw "α: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
   | _, _, .id => do let (n, X) ← known "𝟙" (D.dom <|> D.ran); coreflB n X
   | _, _, .top V => do
     let (n, X) ← known "⊤" D.dom

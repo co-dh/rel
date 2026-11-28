@@ -192,12 +192,12 @@ theorem Tm.positionsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {
     have hz := Tm.zeroLit_den ρ
     simp only [Tm.den] at hz
     rw [Tm.den, Tm.argDen, Tm.argDen, Tm.argDen]
-    -- `Tm.den.eq_25` is the `.arg` clause: a bare `Tm.den` would unfold a `.var` of the argument list first
-    rw [Tm.den.eq_25, Tm.argDen, Tm.argDen, Tm.argDen]
+    -- `Tm.den.eq_26` is the `.arg` clause: a bare `Tm.den` would unfold a `.var` of the argument list first
+    rw [Tm.den.eq_26, Tm.argDen, Tm.argDen, Tm.argDen]
     refine (Tm.positionsBody_key _ (P := P) (.var 2) _ _ ?_ x hx ?_ w).trans ?_
-    -- the variables bound by the two calls: `Tm.den.eq_23` (the `.var` clause) unfolds them and nothing else
+    -- the variables bound by the two calls: `Tm.den.eq_24` (the `.var` clause) unfolds them and nothing else
     · intro xs pre
-      simp (config := { decide := true }) only [Tm.den.eq_23, Val.args, Val.bind, ↓reduceIte,
+      simp (config := { decide := true }) only [Tm.den.eq_24, Val.args, Val.bind, ↓reduceIte,
         and_self, dite_true]
       -- `[β].inst ph σ = [β.inst ph σ]` holds by `rfl`, so the binder's cast is the identity
       rw [dif_pos (show (Obj.atom .general).arr.inst ph σ = ((Obj.atom .general).inst ph σ).arr from rfl)]
@@ -205,12 +205,12 @@ theorem Tm.positionsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {
       simp only [Tm.positionsS, Tm.at0, Tm.dom, Tm.den, Tm.argDen, Gen.atom_zero, cast_eq, hz, Core.Rel.comp_assoc]
       exact Iff.rfl
     · intro zs n hs
-      simp (config := { decide := true }) only [Tm.den.eq_23, Val.args, Val.bind, ↓reduceIte,
+      simp (config := { decide := true }) only [Tm.den.eq_24, Val.args, Val.bind, ↓reduceIte,
         and_self, dite_true]
-      rw [Tm.den.eq_25, Tm.argDen, dif_pos ⟨rfl, rfl⟩]
+      rw [Tm.den.eq_26, Tm.argDen, dif_pos ⟨rfl, rfl⟩]
       refine ((Tm.lengthDef_den [.general] [(Obj.atom .general).inst ph σ] _ hP ?_ h0 rfl zs hs n).1).trans ?_
       · intro x y
-        simp (config := { decide := true }) only [Tm.den.eq_23, Val.args, Val.bind, ↓reduceIte,
+        simp (config := { decide := true }) only [Tm.den.eq_24, Val.args, Val.bind, ↓reduceIte,
           and_self, dite_true]
         exact hU' x y
       -- `length` is called at `[β]`: its row at `(Obj.arr α).inst [α] [β]`, which is `[β]`
@@ -221,7 +221,7 @@ theorem Tm.positionsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {
       constructor
       · rintro ⟨b, hb, h⟩; obtain rfl := (hl b).1 hb; obtain ⟨rfl, hb⟩ := (hU' _ _).1 h; exact ⟨rfl, hb⟩
       · rintro ⟨rfl, hb⟩; exact ⟨_, (hl _).2 rfl, (hU' _ _).2 ⟨rfl, hb⟩⟩
-    · simp (config := { decide := true }) only [Tm.den.eq_23, Val.args, Val.bind, ↓reduceIte,
+    · simp (config := { decide := true }) only [Tm.den.eq_24, Val.args, Val.bind, ↓reduceIte,
         and_self, dite_true]
   -- the row at `[β].inst ph σ`, which is `[β.inst ph σ]`
   have hp := Prim.den_positions (B := (Obj.atom .general).inst ph σ) (ρ 2 _ _)

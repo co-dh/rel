@@ -44,6 +44,9 @@ inductive Tm : Obj → Obj → Type where
       demand (`Tm.dem`, `Tab.inlConv`). -/
   | inl {A B : Obj} : Tm A (.sum A B)
   | inr {A B : Obj} : Tm B (.sum A B)
+  /-- `α : F(fix F) ⟶ fix F`, the constructor of the least fixed point; `α°` is `conv (alpha F rfl)`. The equation
+      `h` stands for the index `Tm (F.app (.fix F)) (.fix F)`, which `cases` cannot take. -/
+  | alpha {A : Obj} (F : Lang.PF Obj true) (h : A = F.app (.fix F)) : Tm A (.fix F)
   /-- The row `r` of `prims` at `A ⟶ B`, an instance of its constant's type; its relations given by `arg`. -/
   | prim {A B : Obj} (r : Prim) : Tm A B
   /-- `⦇e,S⦈ʳ`, the right fold, on the arrays in demand: each read from its end, `S` on `(x, acc)`. -/
@@ -78,22 +81,6 @@ inductive Tm : Obj → Obj → Type where
 /-! ### Polynomial functors `PF` (architecture §8.1 item 1) -/
 
 -- `PF` itself is declared in `Rel.Run.Core`, before `Obj`, which holds a `PF Obj` in `Obj.fix`.
-
-/-- The objects `PF` is read over: the unit and the two constructors `F(A)` is built with. -/
-class PF.Ob (O : Type) where
-  one : O
-  prod : O → O → O
-  sum : O → O → O
-
-instance : PF.Ob Obj := ⟨.one, .prod, .sum⟩
-
-/-- `F(A)`: `X` replaced by `A`, every other node its same-named object constructor. -/
-def PF.app {O : Type} [o : PF.Ob O] : {b : Bool} → PF O b → O → O
-  | _, .one, _ => o.one
-  | _, .const C, _ => C
-  | _, .X, A => A
-  | _, .sum F G _, A => o.sum (F.app A) (G.app A)
-  | _, .prod F G _, A => o.prod (F.app A) (G.app A)
 
 /-- The term constructors `PF.map` is written with, over objects `O` and terms `T A B` (`tmAlg`: `Tm`; the
     elaborator: `Pre`, whose terms carry their objects as arguments). One definition of `F(R)` serves both, so the
@@ -240,7 +227,8 @@ def Tm.dem : {A B : Obj} → Tm A B → Dem → List Bool → optParam Bool fals
   | _, _, .conv R, δ, _, lz => (R matches .inl | .inr) || (lz && R.dem δ [] lz)
   -- every leaf listed, as in `Tm.fv`
   | _, _, .val _, _, _, _ | _, _, .uni _, _, _, _ | _, _, .zero, _, _, _ | _, _, .ldiv .., _, _, _
-  | _, _, .rdiv .., _, _, _ | _, _, .nu .., _, _, _ | _, _, .mu .., _, _, _ => false
+  -- `α` reads the universe of `F(fix F)`, which a run lays out only with FIXF-7
+  | _, _, .rdiv .., _, _, _ | _, _, .nu .., _, _, _ | _, _, .mu .., _, _, _ | _, _, .alpha .., _, _, _ => false
   | _, _, .id, _, _, _ | _, _, .top _, _, _, _ | _, _, .outl, _, _, _ | _, _, .outr, _, _, _ | _, _, .lam _, _, _, _
   | _, _, .mem, _, _, _ | _, _, .inl, _, _, _ | _, _, .inr, _, _, _ | _, _, .prim _, _, _, _
   | _, _, .foldr .., _, _, _ | _, _, .fold .., _, _, _ | _, _, .hylo .., _, _, _ => true
@@ -323,7 +311,7 @@ def Tm.size : {A B : Obj} → Tm A B → Nat
   | _, _, .nu _ R S => R.size + S.size + 1
   | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.size + S.size + U.size + V.size + 1
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .mem
-  | _, _, .inl | _, _, .inr | _, _, .prim _ | _, _, .var .. => 1
+  | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var .. => 1
 
 local macro "lt_size" : term => `(by simp only [Tm.size]; omega)
 
@@ -387,7 +375,7 @@ def Tm.fv : {A B : Obj} → Tm A B → List Nat
   | _, _, .hylo k _ b => b.fv.filter (· != k)
   -- every leaf listed: a wildcard makes the equation lemmas of this 40-constructor family slow to build
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr
-  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .prim _ | _, _, .call .. => []
+  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .call .. => []
 
 mutual
 /-- `X`, the variable `k`, occurs in `t` only with sign `s` (`true` positive): the one monotonicity check (D5 = J),
@@ -413,7 +401,7 @@ def Tm.pol (s : Bool) (k : Nat) : {A B : Obj} → Tm A B → Bool
   | _, _, t@(.arg f x) => f.spinePol s k && x.pol s k || !t.fv.contains k
   | _, _, t@(.lam _) => !t.fv.contains k
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr
-  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .prim _ | _, _, .call .. => true
+  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .call .. => true
 
 /-- `t` a `mono` row (`prims`) given relations, each occurring with sign `s` in `k` (`Tm.pol`): the spine
     `.arg (… (.arg (.prim r) x₁) …) xₙ`, of any length `n` (`Tm.den_pol_spine`). -/

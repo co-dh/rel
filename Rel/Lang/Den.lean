@@ -13,6 +13,7 @@ public import Rel.ObjOrder
 public import Rel.Core.Fix
 public import Rel.Core.Div
 public import Rel.Kernel.Cast
+public import Rel.Lang.Alpha
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -982,6 +983,7 @@ noncomputable def Tm.den : Val → {A B : Obj} → Tm A B → Core.Rel (Obj.El A
   | _, _, _, .mem => memDen
   | _, _, _, .inl => Core.Rel.inl
   | _, _, _, .inr => Core.Rel.inr
+  | _, _, _, .alpha F h => h ▸ F.alphaDen
   | _, A, B, .prim r => Prim.den r A B []
   | ρ, _, _, .foldr e S => foldrDen (e.den ρ) (S.den ρ)
   | ρ, _, _, .fold e S => foldDen (e.den ρ) (S.den ρ)
@@ -1004,6 +1006,8 @@ noncomputable def Tm.argDen : Val → {A B : Obj} → Tm A B → List Sem → Co
   | ρ, _, _, .conv R, ss => (R.argDen ρ ss)°
   | _, _, _, _, _ => 𝟘
 end
+
+example (F : PF Obj true) (ρ : Val) : (Tm.alpha F rfl).den ρ = F.alphaDen := rfl
 
 /-- A nonempty universe at the unit, in front of any `t` from the unit, changes nothing: `uni U` there is `𝟙`, so
     `uni U ; t` and `t` mean one relation (`calcMatch` reads a closed term up to this). -/

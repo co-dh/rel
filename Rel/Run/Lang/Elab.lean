@@ -350,6 +350,7 @@ def Tm.instObj (ph : List Rel.QAtomicType) (σ : List Obj) : {A B : Obj} → Tm 
   | _, _, .mem => pure .mem
   | _, _, .inl => pure .inl
   | _, _, .inr => pure .inr
+  | _, _, .alpha F h => fixed (.alpha F h)
   | _, _, .prim r => pure (.prim r)
   | _, _, .foldr e S => return .foldr (← e.instObj ph σ) (← S.instObj ph σ)
   | _, _, .fold e S => return .fold (← e.instObj ph σ) (← S.instObj ph σ)
@@ -2362,6 +2363,7 @@ def convTm {A B : Obj} (δ : Dem) (ds : List Bool) (t : Tm A B) : Except String 
   | .mem => throw "∋"
   | .inl => pure (.conv .inl)
   | .inr => pure (.conv .inr)
+  | .alpha F h => pure (.conv (.alpha F h))
   | .hylo .. => throw "hylo( )"
   | .foldr .. => throw "⦇e,S⦈ʳ"
   | .fold .. => throw "⦇e,S⦈"
