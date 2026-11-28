@@ -419,14 +419,24 @@ end Column
 
 /-- A polynomial functor of one position `X`: `1 | const A | X | F+F | F×F`, over objects `O` (`Obj`; the elaborator's
     `OTy`, whose objects may still be variables). Parametric in `O` so that `Obj.fix` holds a `PF Obj` (a nested
-    inductive) and the elaborator reads the same grammar. -/
-inductive Lang.PF (O : Type) where
-  | one
-  | const (A : O)
-  | X
-  | sum (F G : Lang.PF O)
-  | prod (F G : Lang.PF O)
-  deriving BEq
+    inductive) and the elaborator reads the same grammar. The index says whether `F` has a row with no `X` (`fix F` is
+    non-empty exactly then, so `Obj.dflt` has a value of every type): a variable with the equation as a field, since a
+    computed index breaks `cases`. -/
+inductive Lang.PF (O : Type) : Bool → Type where
+  | one : Lang.PF O true
+  | const (A : O) : Lang.PF O true
+  | X : Lang.PF O false
+  | sum {a b c : Bool} (F : Lang.PF O a) (G : Lang.PF O b) (h : c = (a || b)) : Lang.PF O c
+  | prod {a b c : Bool} (F : Lang.PF O a) (G : Lang.PF O b) (h : c = (a && b)) : Lang.PF O c
+
+/-- `deriving BEq` refuses the indexed type, so the one comparison is written out. -/
+def Lang.PF.beq {O : Type} [BEq O] : {a b : Bool} → Lang.PF O a → Lang.PF O b → Bool
+  | _, _, .one, .one => true
+  | _, _, .const A, .const B => A == B
+  | _, _, .X, .X => true
+  | _, _, .sum f g _, .sum f' g' _ => f.beq f' && g.beq g'
+  | _, _, .prod f g _, .prod f' g' _ => f.beq f' && g.beq g'
+  | _, _, _, _ => false
 
 /-- A side of a relation: an atomic type, a product of sides, an array of a side, a sum, `1`, or the initial algebra
     `fix F` of a polynomial functor. A tree, so `Vals (.atom t)` is `Arr t` itself and every one-column path is
@@ -439,7 +449,7 @@ inductive Obj
   /-- The unit (terminal) object `1`: one value, so a side of it stores nothing. -/
   | one
   /-- `fix F = μX. F(X)` (architecture §8.2 P1 = U): an element is the preorder rows of one tree (`Obj.El`). -/
-  | fix (F : Lang.PF Obj)
+  | fix (F : Lang.PF Obj true)
 
 instance : Coe QAtomicType Obj := ⟨.atom⟩
 
@@ -540,14 +550,15 @@ mutual
 
 /-- The shape row type `El(F(1))` of `F` with its count of `X` places: one function, since the count's type names
     the row type. -/
-@[reducible] def Lang.PF.Sh : Lang.PF Obj → (S : Type) × (S → Nat)
-  | .one => ⟨Unit, fun _ => 0⟩
-  | .const A => ⟨A.El, fun _ => 0⟩
-  | .X => ⟨Unit, fun _ => 1⟩
-  | .sum f g => ⟨Sum f.Sh.1 g.Sh.1, Sum.elim f.Sh.2 g.Sh.2⟩
-  | .prod f g => ⟨f.Sh.1 × g.Sh.1, fun p => f.Sh.2 p.1 + g.Sh.2 p.2⟩
+@[reducible] def Lang.PF.Sh : {b : Bool} → Lang.PF Obj b → (S : Type) × (S → Nat)
+  | _, .one => ⟨Unit, fun _ => 0⟩
+  | _, .const A => ⟨A.El, fun _ => 0⟩
+  | _, .X => ⟨Unit, fun _ => 1⟩
+  | _, .sum f g _ => ⟨Sum f.Sh.1 g.Sh.1, Sum.elim f.Sh.2 g.Sh.2⟩
+  | _, .prod f g _ => ⟨f.Sh.1 × g.Sh.1, fun p => f.Sh.2 p.1 + g.Sh.2 p.2⟩
 end
 
+mutual
 /-- The element a row reads where its side holds no value at all (a side of `0` values), the one position no
     clamp can land in: what a gather past the side reads — an atom's `default` (q's null), an empty array, a
     sum's `inl` of its left side's own. -/
@@ -557,6 +568,20 @@ def Obj.dflt : (A : Obj) → A.El
   | .arr _ => []
   | .sum a _ => .inl a.dflt
   | .one => ()
+  | .fix F => ⟨[(F.base rfl).1], by simp [TreeOK, treeNeed, (F.base rfl).2]⟩
+
+/-- A row of `F` with no `X` place (`F` has one: its index), the leaf of the default tree `Obj.dflt (fix F)`. -/
+def Lang.PF.base : {c : Bool} → (F : Lang.PF Obj c) → c = true → {s : F.Sh.1 // F.Sh.2 s = 0}
+  | _, .one, _ => ⟨(), rfl⟩
+  | _, .const A, _ => ⟨A.dflt, rfl⟩
+  | _, .X, h => nomatch h
+  | _, .sum (a := true) f _ _, _ => ⟨.inl (f.base rfl).1, (f.base rfl).2⟩
+  | _, .sum (a := false) _ g e, h => ⟨.inr (g.base (by simp_all)).1, (g.base (by simp_all)).2⟩
+  | _, .prod (a := a) (b := b) f g e, h =>
+    have ha : a = true := by cases a <;> simp_all
+    have hb : b = true := by cases b <;> simp_all
+    ⟨((f.base ha).1, (g.base hb).1), by simp [(f.base ha).2, (g.base hb).2]⟩
+end
 
 /-- The atom a sum side `a + b` stores in band, if any: `1+t` with `t` a type whose column has blocks
     (`QAtomicType.width`) is ONE nullable column `Opt t` (design card "atom+1", decision K), the null `inl ()` first in
@@ -605,6 +630,9 @@ def Obj.optOf {a b : Obj} {t : QAtomicType} (h : Obj.band a b = some t) (v : (Ob
   | .arr b, n => (m : USize) × ColB o .i64 n × ColB o .i64 n × ValsB false b m
   | .sum a b, n => SumCols (fun l => ValsB true a l) (fun r => ValsB true b r) n (Obj.band a b)
   | .one, _ => Unit
+  -- Placeholder until FIXF-7 gives `fix F` the `arr` layout of architecture §8.7: no column, so a table of one reads
+  -- `Obj.dflt`; the run path refuses such a table (`Expand`).
+  | .fix _, _ => Unit
 
 /-- Every row owned: the sides of a table. -/
 @[reducible] def Vals : Obj → USize → Type := ValsB false
@@ -668,6 +696,7 @@ def ValsB.row : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Fin
     | .opt h x => Obj.optEl h (x.get i)
     | .gen _ tag x y => if tag.get i then .inr (ValsB.row y i) else .inl (ValsB.row x i)
   | _, .one, _, _, _ => ()
+  | _, .fix _, _, _, _ => Obj.dflt _
 
 -- Kept with no caller: an atom side's row is the `Arr`'s element, the `List` reading of a side.
 @[simp] theorem Vals.row_atom {t : QAtomicType} {n : USize} (x : Arr t n) (i : Fin n.toNat) :
@@ -700,6 +729,7 @@ def ValsB.rowsImpl : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n �
     Array.ofFn (n := n.toNat) fun i =>
       if tags[i]?.getD false then .inr (ys[i]?.getD b.dflt) else .inl (xs[i]?.getD a.dflt)
   | _, .one, n, _ => Array.replicate n.toNat ()
+  | _, .fix _, n, _ => Array.replicate n.toNat (Obj.dflt _)
 
 private theorem slice_aux {α : Type} (n : Nat) (g : Fin n → α) (a b : Nat) :
     (List.finRange n).filterMap (fun j => if a ≤ j.1 ∧ j.1 < b then some (g j) else none) =
@@ -757,6 +787,7 @@ theorem ValsB.rowsImpl_eq : {o : Bool} → {A : Obj} → {n : USize} → (x : Va
       refine congrArg Array.ofFn (funext fun i => ?_)
       simp [i.2]
   | _, .one, _, _ => by ext i <;> simp [ValsB.rowsImpl, ValsB.row]
+  | _, .fix _, _, _ => by ext i <;> simp [ValsB.rowsImpl, ValsB.row]
 
 /-- A relation from `k` to `v`: `n` positions, a key and a value at each — q's dict, two arrays at atoms,
     one column per atom of a product side, so `B×C` stored as two columns IS one side of pairs. -/

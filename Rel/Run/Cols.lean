@@ -127,6 +127,7 @@ clause of a leaf (`ColB.ownedOk`), the tag `false` off `P` and each summand owni
 def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Bool) → Bool
   | _, .atom _, _, x, P => ColB.ownedOk x P
   | _, .one, _, _, _ => true
+  | _, .fix _, _, _, _ => true
   | _, .prod _ _, _, x, P => ValsB.cellsOkOn x.1 P && ValsB.cellsOkOn x.2 P
   | _, .arr _, n, ⟨m, lo, hi, f⟩, P => ColB.ownedOk lo P && ColB.ownedOk hi P &&
     (List.finRange n.toNat).all (fun i => !P i || decide (0 ≤ (ColB.get lo i).toInt ∧
@@ -246,5 +247,6 @@ def ValsB.concat : {o : Bool} → {A : Obj} → {n₁ n₂ : USize} → (n : USi
     | .gen h tag₁ x₁ y₁, .gen _ tag₂ x₂ y₂ =>
       do pure (ValsB.ofGen h (← Arr.concat n tag₁ tag₂) (← ValsB.concat n x₁ x₂) (← ValsB.concat n y₁ y₂))
   | _, .one, _, _, _, _, _ => pure ()
+  | _, .fix _, _, _, _, _, _ => throw "concat: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
 
 end Rel

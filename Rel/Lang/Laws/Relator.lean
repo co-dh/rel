@@ -15,50 +15,50 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- `F` as a relator on types: `1` and `const C` are constant relators, `X` the identity, `+` and `×` the relator
     combinators. `F(R)` uses only `rprodMap`, `junc`, `inl`, `inr` and `𝟙`. -/
-def PF.relator : PF Obj → Core.Relator
-  | .one => .const Unit
-  | .const C => .const C.El
-  | .X => .idR
-  | .sum F G => .sum F.relator G.relator
-  | .prod F G => .prod F.relator G.relator
+def PF.relator : {b : Bool} → PF Obj b → Core.Relator
+  | _, .one => .const Unit
+  | _, .const C => .const C.El
+  | _, .X => .idR
+  | _, .sum F G _ => .sum F.relator G.relator
+  | _, .prod F G _ => .prod F.relator G.relator
 
 /-- `F(X)` at a type `X`. -/
-abbrev PF.El (F : PF Obj) (X : Type) : Type := F.relator.F X
+abbrev PF.El {b : Bool} (F : PF Obj b) (X : Type) : Type := F.relator.F X
 
 /-- `F(R)` on relations between types: the denotation of `PF.app` on `Core.Rel`. -/
-abbrev PF.mapDen (F : PF Obj) {α β : Type} (R : Core.Rel α β) : Core.Rel (F.El α) (F.El β) := F.relator.map R
+abbrev PF.mapDen {b : Bool} (F : PF Obj b) {α β : Type} (R : Core.Rel α β) : Core.Rel (F.El α) (F.El β) := F.relator.map R
 
 /-- The element of `F(A)` (an object) that an element of `F` of the elements of `A` stands for. -/
-def PF.toEl : (F : PF Obj) → {A : Obj} → F.El A.El → Obj.El (F.app A)
-  | .one, _, x => x
-  | .const _, _, x => x
-  | .X, _, x => x
-  | .sum F _, _, .inl a => .inl (F.toEl a)
-  | .sum _ G, _, .inr b => .inr (G.toEl b)
-  | .prod F G, _, (a, b) => (F.toEl a, G.toEl b)
+def PF.toEl : {b : Bool} → (F : PF Obj b) → {A : Obj} → F.El A.El → Obj.El (F.app A)
+  | _, .one, _, x => x
+  | _, .const _, _, x => x
+  | _, .X, _, x => x
+  | _, .sum F _ _, _, .inl a => .inl (F.toEl a)
+  | _, .sum _ G _, _, .inr b => .inr (G.toEl b)
+  | _, .prod F G _, _, (a, b) => (F.toEl a, G.toEl b)
 
-theorem PF.toEl_surj : (F : PF Obj) → {A : Obj} → (u : Obj.El (F.app A)) → ∃ x : F.El A.El, F.toEl x = u
-  | .one, _, u => ⟨u, rfl⟩
-  | .const _, _, u => ⟨u, rfl⟩
-  | .X, _, u => ⟨u, rfl⟩
-  | .sum F _, _, .inl a => let ⟨x, h⟩ := F.toEl_surj a; ⟨.inl x, by simp [PF.toEl, h]⟩
-  | .sum F G, _, .inr b => let ⟨x, h⟩ := G.toEl_surj b; ⟨.inr x, by simp [PF.toEl, h]⟩
-  | .prod F G, _, (a, b) =>
+theorem PF.toEl_surj : {b : Bool} → (F : PF Obj b) → {A : Obj} → (u : Obj.El (F.app A)) → ∃ x : F.El A.El, F.toEl x = u
+  | _, .one, _, u => ⟨u, rfl⟩
+  | _, .const _, _, u => ⟨u, rfl⟩
+  | _, .X, _, u => ⟨u, rfl⟩
+  | _, .sum F _ _, _, .inl a => let ⟨x, h⟩ := F.toEl_surj a; ⟨.inl x, by simp [PF.toEl, h]⟩
+  | _, .sum F G _, _, .inr b => let ⟨x, h⟩ := G.toEl_surj b; ⟨.inr x, by simp [PF.toEl, h]⟩
+  | _, .prod F G _, _, (a, b) =>
     let ⟨x, h⟩ := F.toEl_surj a; let ⟨y, h'⟩ := G.toEl_surj b; ⟨(x, y), by simp [PF.toEl, h, h']⟩
 
 /-- `⟦F(R)⟧ = F(⟦R⟧)`: the term `PF.map PF.tmAlg F R` relates `toEl x` to `toEl y` exactly when `PF.mapDen F ⟦R⟧`
     relates `x` to `y` (every element of `F(A)` is some `toEl x`, `PF.toEl_surj`). -/
-theorem PF.map_den (F : PF Obj) {A B : Obj} (R : Tm A B) (ρ : Val) (x : F.El A.El) (y : F.El B.El) :
+theorem PF.map_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val) (x : F.El A.El) (y : F.El B.El) :
     (PF.map PF.tmAlg F R).den ρ (F.toEl x) (F.toEl y) ↔ F.mapDen (R.den ρ) x y := by
   induction F with
   | one => exact Iff.rfl
   | const C => exact Iff.rfl
   | X => exact Iff.rfl
-  | prod F G ihF ihG =>
+  | prod F G _ ihF ihG =>
     obtain ⟨a, b⟩ := x; obtain ⟨c, d⟩ := y
     simp only [PF.map, PF.tmAlg, Tm.den, PF.toEl, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, exists_eq_left]
     exact and_congr (ihF a c) (ihG b d)
-  | sum F G ihF ihG =>
+  | sum F G _ ihF ihG =>
     rw [PF.map]
     generalize PF.map PF.tmAlg F R = FM at ihF ⊢
     generalize PF.map PF.tmAlg G R = GM at ihG ⊢

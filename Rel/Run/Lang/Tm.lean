@@ -88,12 +88,12 @@ class PF.Ob (O : Type) where
 instance : PF.Ob Obj := ⟨.one, .prod, .sum⟩
 
 /-- `F(A)`: `X` replaced by `A`, every other node its same-named object constructor. -/
-def PF.app {O : Type} [o : PF.Ob O] : PF O → O → O
-  | .one, _ => o.one
-  | .const C, _ => C
-  | .X, A => A
-  | .sum F G, A => o.sum (F.app A) (G.app A)
-  | .prod F G, A => o.prod (F.app A) (G.app A)
+def PF.app {O : Type} [o : PF.Ob O] : {b : Bool} → PF O b → O → O
+  | _, .one, _ => o.one
+  | _, .const C, _ => C
+  | _, .X, A => A
+  | _, .sum F G _, A => o.sum (F.app A) (G.app A)
+  | _, .prod F G _, A => o.prod (F.app A) (G.app A)
 
 /-- The term constructors `PF.map` is written with, over objects `O` and terms `T A B` (`tmAlg`: `Tm`; the
     elaborator: `Pre`, whose terms carry their objects as arguments). One definition of `F(R)` serves both, so the
@@ -112,13 +112,13 @@ structure PF.Alg (O : Type) [PF.Ob O] (T : O → O → Type) where
 /-- `F(R) : F(A) ⟶ F(B)` for `R : A ⟶ B` (§8.5): `X` ↦ `R`; `1` and `const` ↦ `𝟙`; `F₁×F₂` ↦
     `⟨π₁F₁(R), π₂F₂(R)⟩`; `F₁+F₂` ↦ `inl° F₁(R) inl ∪ inr° F₂(R) inr`. -/
 def PF.map {O : Type} [PF.Ob O] {T : O → O → Type} (g : PF.Alg O T) :
-    (F : PF O) → {A B : O} → T A B → T (F.app A) (F.app B)
-  | .one, _, _, _ => g.id _
-  | .const C, _, _, _ => g.id C
-  | .X, _, _, R => R
-  | .prod F G, A, _, R =>
+    {b : Bool} → (F : PF O b) → {A B : O} → T A B → T (F.app A) (F.app B)
+  | _, .one, _, _, _ => g.id _
+  | _, .const C, _, _, _ => g.id C
+  | _, .X, _, _, R => R
+  | _, .prod F G _, A, _, R =>
     g.pair (g.comp (g.outl (F.app A) (G.app A)) (F.map g R)) (g.comp (g.outr (F.app A) (G.app A)) (G.map g R))
-  | .sum F G, A, B, R =>
+  | _, .sum F G _, A, B, R =>
     g.join (g.comp (g.conv (g.inl (F.app A) (G.app A))) (g.comp (F.map g R) (g.inl (F.app B) (G.app B))))
       (g.comp (g.conv (g.inr (F.app A) (G.app A))) (g.comp (G.map g R) (g.inr (F.app B) (G.app B))))
 
@@ -135,7 +135,7 @@ def PF.tmAlg : PF.Alg Obj Tm where
   join := .join
 
 -- `1 + X×A` at `R : i64 ⟶ i32`: `inl° 𝟙 inl ∪ inr° ⟨π₁R, π₂𝟙⟩ inr`
-#guard match PF.map PF.tmAlg (.sum .one (.prod .X (.const (.atom .i64)))) (A := .atom .i64) (B := .atom .i32) (.var 0) with
+#guard match PF.map PF.tmAlg (.sum .one (.prod .X (.const (.atom .i64)) rfl) rfl) (A := .atom .i64) (B := .atom .i32) (.var 0) with
   | .join (.comp (.conv .inl) (.comp .id .inl))
       (.comp (.conv .inr) (.comp (.pair (.comp .outl (.var 0)) (.comp .outr .id)) .inr)) => true
   | _ => false
@@ -148,6 +148,7 @@ def _root_.Rel.Obj.flat : Obj → Bool
   | .prod a b | .sum a b => a.flat && b.flat
   | .arr _ => false
   | .one => true
+  | .fix _ => false
 
 /-- `Λ(S) E(∋ X) = Λ(S X)` as a term, where `S`'s target is flat so `Λ(S)` has an array at every point
     (`Tm.fuseLam_den`); any other pair is the composition. -/
