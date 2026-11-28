@@ -17,7 +17,66 @@ public import Rel.Run.Cast
 
 namespace Rel.Lang
 
-deriving instance DecidableEq for Rel.Obj
+-- `deriving DecidableEq` refuses the nested `Obj.fix (F : PF Obj)`, so the one decision is written over both types.
+mutual
+def Obj.decEq : (a b : Obj) → Decidable (a = b)
+  | .atom s, .atom t => if h : s = t then isTrue (h ▸ rfl) else isFalse fun e => h (by injection e)
+  | .prod a b, .prod c d => match Obj.decEq a c, Obj.decEq b d with
+    | isTrue h1, isTrue h2 => isTrue (by subst h1 h2; rfl)
+    | isFalse h, _ => isFalse fun e => h (by injection e)
+    | _, isFalse h => isFalse fun e => h (by injection e)
+  | .arr a, .arr c => match Obj.decEq a c with
+    | isTrue h1 => isTrue (by subst h1; rfl)
+    | isFalse h => isFalse fun e => h (by injection e)
+  | .sum a b, .sum c d => match Obj.decEq a c, Obj.decEq b d with
+    | isTrue h1, isTrue h2 => isTrue (by subst h1 h2; rfl)
+    | isFalse h, _ => isFalse fun e => h (by injection e)
+    | _, isFalse h => isFalse fun e => h (by injection e)
+  | .one, .one => isTrue rfl
+  | .fix F, .fix G => match PF.decEq F G with
+    | isTrue h1 => isTrue (by subst h1; rfl)
+    | isFalse h => isFalse fun e => by cases e; exact h rfl
+  | .atom _, .prod .. | .atom _, .arr _ | .atom _, .sum .. | .atom _, .one | .atom _, .fix _
+  | .prod .., .atom _ | .prod .., .arr _ | .prod .., .sum .. | .prod .., .one | .prod .., .fix _
+  | .arr _, .atom _ | .arr _, .prod .. | .arr _, .sum .. | .arr _, .one | .arr _, .fix _
+  | .sum .., .atom _ | .sum .., .prod .. | .sum .., .arr _ | .sum .., .one | .sum .., .fix _
+  | .one, .atom _ | .one, .prod .. | .one, .arr _ | .one, .sum .. | .one, .fix _
+  | .fix _, .atom _ | .fix _, .prod .. | .fix _, .arr _ | .fix _, .sum .. | .fix _, .one =>
+    isFalse (by intro e; cases e)
+def PF.decEq : {c : Bool} → (x y : PF Obj c) → Decidable (x = y)
+  | _, .one, .one => isTrue rfl
+  | _, .X, .X => isTrue rfl
+  | _, .const a, .const b => match Obj.decEq a b with
+    | isTrue h1 => isTrue (by subst h1; rfl)
+    | isFalse h => isFalse fun e => by cases e; exact h rfl
+  | _, .sum (a := a1) (b := b1) f g _, .sum (a := a2) (b := b2) f' g' _ =>
+    if ha : a1 = a2 then
+      if hb : b1 = b2 then by
+        subst ha hb
+        exact match PF.decEq f f', PF.decEq g g' with
+          | isTrue rfl, isTrue rfl => isTrue rfl
+          | isFalse h, _ => isFalse fun e => h (by injection e)
+          | _, isFalse h => isFalse fun e => h (by injection e)
+      else isFalse fun e => hb (by injection e)
+    else isFalse fun e => ha (by injection e)
+  | _, .prod (a := a1) (b := b1) f g _, .prod (a := a2) (b := b2) f' g' _ =>
+    if ha : a1 = a2 then
+      if hb : b1 = b2 then by
+        subst ha hb
+        exact match PF.decEq f f', PF.decEq g g' with
+          | isTrue rfl, isTrue rfl => isTrue rfl
+          | isFalse h, _ => isFalse fun e => h (by injection e)
+          | _, isFalse h => isFalse fun e => h (by injection e)
+      else isFalse fun e => hb (by injection e)
+    else isFalse fun e => ha (by injection e)
+  | _, .one, .const _ | _, .one, .sum .. | _, .one, .prod ..
+  | _, .const _, .one | _, .const _, .sum .. | _, .const _, .prod ..
+  | _, .X, .sum .. | _, .X, .prod ..
+  | _, .sum .., .one | _, .sum .., .const _ | _, .sum .., .X | _, .sum .., .prod ..
+  | _, .prod .., .one | _, .prod .., .const _ | _, .prod .., .X | _, .prod .., .sum .. =>
+    isFalse (by intro e; cases e)
+end
+instance : DecidableEq Obj := Obj.decEq
 
 /-- A source position: line and column, both from 1. -/
 structure Pos where

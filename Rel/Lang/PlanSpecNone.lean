@@ -150,6 +150,7 @@ theorem Vals.regVals_lift : ∀ {A : Obj} {n : USize} (x : Vals A n), (Vals.lift
   | .arr _, _, ⟨_, _, _, _⟩ => rfl
   | .sum _ _, _, _ => rfl
   | .one, _, _ => rfl
+  | .fix _, _, _ => rfl
 
 /-- `noneB z A p` builds the columns of a side of `A` (`ColsOf`) whose registers hold `Vals.none A`'s, `z` holding
     the count `0`. -/
@@ -159,14 +160,17 @@ theorem noneB_builds {fg fg' : Array Fun × Array Fun} {z : Nat} (A : Obj) :
     (∀ (U : Cols) (ys : Array Val), ColsOf A U → (Cols.regs U).mapM (fun i => (rs ++ ys)[i]?) = some x.regVals →
       Builds abiOf fg fg' (kk U) (rs ++ ys) out) →
     Builds abiOf fg fg' (noneB z A p >>= kk) rs out := by
-  induction A with
-  | atom t =>
+  match A with
+  | .fix _ =>
+    intro p rs x kk out hz hx hkk
+    simp [Vals.none] at hx
+  | .atom t =>
     intro p rs x kk out hz hx hkk
     obtain ⟨he, ht⟩ := Arr.zeros_zero (by unfold Vals.none at hx; exact hx)
     unfold noneB
     exact noneAtomB_builds hz ht fun U ys ⟨e, hU⟩ hr => hkk U ys ⟨p, e, hU⟩
       (by rw [hr]; simp [ValsB.regVals, ColB.enc, he])
-  | prod a b iha ihb =>
+  | .prod a b =>
     intro p rs x kk out hz hx hkk
     unfold Vals.none at hx
     obtain ⟨xa, ha, hx⟩ := except_bind_ok hx
@@ -174,12 +178,12 @@ theorem noneB_builds {fg fg' : Array Fun × Array Fun} {z : Nat} (A : Obj) :
     cases hx
     unfold noneB
     simp only [bind_assoc, pure_bind]
-    refine iha hz ha fun U ys hU hr => ihb (get_app hz) hb fun U2 ys2 hU2 hr2 => ?_
+    refine noneB_builds a hz ha fun U ys hU hr => noneB_builds b (get_app hz) hb fun U2 ys2 hU2 hr2 => ?_
     rw [Array.append_assoc] at hr2 ⊢
     refine hkk (U ++ U2) (ys ++ ys2) ⟨U, U2, rfl, hU, hU2⟩ ?_
     rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr, Array.append_assoc, hr2]
     rfl
-  | arr b ih =>
+  | .arr b =>
     intro p rs x kk out hz hx hkk
     unfold Vals.none at hx
     obtain ⟨lo, hlo, hx⟩ := except_bind_ok hx
@@ -195,7 +199,7 @@ theorem noneB_builds {fg fg' : Array Fun × Array Fun} {z : Nat} (A : Obj) :
     refine zeroMapB_builds (get_app hz) rfl (by simpa only [Array.append_assoc] using get_app (xs := xs1) hc) hcc
       fun r2 xs2 h2 => ?_
     simp only [Array.append_assoc] at h2 ⊢
-    refine ih (get_app hz) hf fun U ys hU hr => ?_
+    refine noneB_builds b (get_app hz) hf fun U ys hU hr => ?_
     simp only [Array.append_assoc] at hr ⊢
     refine hkk _ _ ⟨p, z, r1, r2, U, rfl, hU⟩ ?_
     have e1 : (rs ++ (xs ++ (xs1 ++ (xs2 ++ ys))))[z]? = some (.size 0) := get_app hz
@@ -204,13 +208,13 @@ theorem noneB_builds {fg fg' : Array Fun × Array Fun} {z : Nat} (A : Obj) :
     have e3 : (rs ++ (xs ++ (xs1 ++ (xs2 ++ ys))))[r2]? = some (Reg.put (wordsFoR #[])) := by
       simpa only [Array.append_assoc] using get_app (xs := ys) h2
     simp [Cols.regs, Col.regs, ValsB.regVals, ColB.enc, (Arr.zeros_zero hlo).1, (Arr.zeros_zero hhi).1, e1, e2, e3, hr]
-  | one =>
+  | .one =>
     intro p rs x kk out hz hx hkk
     unfold noneB
     simp only [pure_bind]
     have h := hkk [] #[] rfl rfl
     rwa [Array.append_empty] at h
-  | sum a b iha ihb =>
+  | .sum a b =>
     intro p rs x kk out hz hx hkk
     unfold Vals.none at hx
     unfold noneB
@@ -232,9 +236,9 @@ theorem noneB_builds {fg fg' : Array Fun × Array Fun} {z : Nat} (A : Obj) :
       refine Builds.bind1 (wordsB_builds hz hcc) fun c xs hc => zeroMapB_builds (get_app hz) rfl hc hcc
         fun r1 xs1 h1 => ?_
       simp only [Array.append_assoc] at h1 ⊢
-      refine iha (get_app hz) ha fun U ys hU hr => ?_
+      refine noneB_builds a (get_app hz) ha fun U ys hU hr => ?_
       simp only [Array.append_assoc] at hr ⊢
-      refine ihb (get_app hz) hb fun U2 ys2 hU2 hr2 => ?_
+      refine noneB_builds b (get_app hz) hb fun U2 ys2 hU2 hr2 => ?_
       simp only [Array.append_assoc] at hr2 ⊢
       refine hkk _ _ (by simp only [ColsOf, hband]; exact ⟨p, r1, U, U2, rfl, hU, hU2⟩) ?_
       have e1 : (rs ++ (xs ++ (xs1 ++ (ys ++ ys2))))[r1]? = some (Reg.put (wordsFoR #[])) := by
@@ -275,6 +279,7 @@ theorem ColsOf.length_eq : ∀ {A : Obj} {cs : Cols}, ColsOf A cs → cs.length 
   | .prod _ _, _, ⟨_, _, h, h1, h2⟩ => by subst h; simp [objWidth, ColsOf.length_eq h1, ColsOf.length_eq h2]
   | .arr _, _, ⟨_, _, _, _, _, h, _⟩ => by subst h; simp [objWidth]
   | .one, _, h => by subst h; simp [objWidth]
+  | .fix _, _, h => by subst h; simp [objWidth]
   | .sum a b, _, h => by
     unfold ColsOf at h
     split at h
@@ -300,6 +305,7 @@ theorem repath_eq : ∀ (A : Obj) {pre : String} {cs : Cols}, ColsOf A cs →
     obtain ⟨f', e, g, r⟩ := repath_eq b (pre := pre ++ ".e") hf
     exact ⟨[.arr pre m lo hi f'], by simp [repath, e], ⟨pre, m, lo, hi, f', rfl, g⟩, by simp [Cols.regs, Col.regs, r]⟩
   | .one, pre, _, h => by subst h; exact ⟨[], by simp [repath], rfl, rfl⟩
+  | .fix _, pre, _, h => by subst h; exact ⟨[], by simp [repath], rfl, rfl⟩
   | .sum a b, pre, cs, h => by
     unfold ColsOf at h
     split at h
@@ -321,22 +327,23 @@ theorem Grows.noneAtomB (z : Nat) (t : QAtomicType) (p : String) : Grows (Plan.n
   exact (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => Grows.pure _
 
 theorem Grows.noneB (z : Nat) (A : Obj) : ∀ p, Grows (Plan.noneB z A p) := by
-  induction A with
-  | atom t => intro p; unfold Plan.noneB; exact Grows.noneAtomB _ _ _
-  | prod a b iha ihb =>
+  match A with
+  | .atom t => intro p; unfold Plan.noneB; exact Grows.noneAtomB _ _ _
+  | .prod a b =>
     intro p; unfold Plan.noneB
-    exact (iha _).bind fun _ => (ihb _).bind fun _ => Grows.pure _
-  | arr b ih =>
+    exact (Grows.noneB z a _).bind fun _ => (Grows.noneB z b _).bind fun _ => Grows.pure _
+  | .arr b =>
     intro p; unfold Plan.noneB
     exact (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
-      (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (ih _).bind fun _ => Grows.pure _
-  | one => intro p; unfold Plan.noneB; exact Grows.pure _
-  | sum a b iha ihb =>
+      (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.noneB z b _).bind fun _ => Grows.pure _
+  | .one => intro p; unfold Plan.noneB; exact Grows.pure _
+  | .fix _ => intro p; unfold Plan.noneB; exact Grows.throw _
+  | .sum a b =>
     intro p; unfold Plan.noneB
     split
     · exact Grows.noneAtomB _ _ _
     · exact (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
-        (iha _).bind fun _ => (ihb _).bind fun _ => Grows.pure _
+        (Grows.noneB z a _).bind fun _ => (Grows.noneB z b _).bind fun _ => Grows.pure _
 
 theorem Grows.zeroB (A B : Obj) : Grows (Plan.zeroB A B) := by
   unfold Plan.zeroB
@@ -351,25 +358,26 @@ theorem Typed.noneAtomB {m z : Nat} {t : QAtomicType} {p : String} (hz : m ≤ z
 
 theorem Typed.noneB {m z : Nat} (hz : m ≤ z) (A : Obj) :
     ∀ p, Typed m (fun r => AllGe m (Cols.regs r)) (Plan.noneB z A p) := by
-  induction A with
-  | atom t => intro p; unfold Plan.noneB; exact Typed.noneAtomB hz
-  | prod a b iha ihb =>
+  match A with
+  | .atom t => intro p; unfold Plan.noneB; exact Typed.noneAtomB hz
+  | .prod a b =>
     intro p; unfold Plan.noneB
-    exact (iha _).bind fun x hx => (ihb _).bind fun y hy => Typed.pure fun a ha => by
+    exact (Typed.noneB hz a _).bind fun x hx => (Typed.noneB hz b _).bind fun y hy => Typed.pure fun a ha => by
       rw [Cols.regs_append] at ha; rcases List.mem_append.1 ha with ha | ha <;> first | exact hx a ha | exact hy a ha
-  | arr b ih =>
+  | .arr b =>
     intro p; unfold Plan.noneB
     exact Typed.wordsB.bind fun c hc => (Typed.mapB hz hc hc).bind fun lo hlo =>
-      (Typed.mapB hz hc hc).bind fun hi hhi => (ih _).bind fun f hf => Typed.pure fun a ha => by
+      (Typed.mapB hz hc hc).bind fun hi hhi => (Typed.noneB hz b _).bind fun f hf => Typed.pure fun a ha => by
         simp only [Cols.regs, Col.regs, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at ha
         rcases ha with (rfl | rfl | rfl) | ha <;> first | exact hz | exact hlo | exact hhi | exact hf _ ha
-  | one => intro p; unfold Plan.noneB; exact Typed.pure fun a ha => by simp [Cols.regs] at ha
-  | sum a b iha ihb =>
+  | .one => intro p; unfold Plan.noneB; exact Typed.pure fun a ha => by simp [Cols.regs] at ha
+  | .fix _ => intro p; unfold Plan.noneB; exact Typed.throw _
+  | .sum a b =>
     intro p; unfold Plan.noneB
     split
     · exact Typed.noneAtomB hz
     · exact Typed.wordsB.bind fun c hc => (Typed.mapB hz hc hc).bind fun tag htag =>
-        (iha _).bind fun x hx => (ihb _).bind fun y hy => Typed.pure fun a ha => by
+        (Typed.noneB hz a _).bind fun x hx => (Typed.noneB hz b _).bind fun y hy => Typed.pure fun a ha => by
           simp only [Cols.regs, Col.regs, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false,
             List.append_nil] at ha
           rcases ha with (rfl | ha) | ha <;> first | exact htag | exact hx _ ha | exact hy _ ha
@@ -389,38 +397,42 @@ theorem AllGe.sub {m : Nat} {cs ds : Cols} (h : AllGe m (Cols.regs cs)) (hs : �
 theorem Typed.repath {m : Nat} (A : Obj) :
     ∀ (pre : String) (cs : Cols), AllGe m (Cols.regs cs) →
       Typed m (fun r => AllGe m (Cols.regs r)) (Plan.repath A pre cs) := by
-  induction A with
-  | atom t =>
+  match A with
+  | .atom t =>
     intro pre cs hcs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Typed.throw _ | exact Typed.pure fun a ha => hcs a (by simpa [Cols.regs, Col.regs] using ha)
-  | prod a b iha ihb =>
+  | .prod a b =>
     intro pre cs hcs; simp only [Plan.repath]
-    exact (iha _ _ (hcs.sub fun c hc => List.mem_of_mem_take hc)).bind fun x hx =>
-      (ihb _ _ (hcs.sub fun c hc => List.mem_of_mem_drop hc)).bind fun y hy => Typed.pure fun r hr => by
+    exact (Typed.repath a _ _ (hcs.sub fun c hc => List.mem_of_mem_take hc)).bind fun x hx =>
+      (Typed.repath b _ _ (hcs.sub fun c hc => List.mem_of_mem_drop hc)).bind fun y hy => Typed.pure fun r hr => by
         rw [Cols.regs_append] at hr
         rcases List.mem_append.1 hr with hr | hr <;> first | exact hx r hr | exact hy r hr
-  | arr b ih =>
+  | .arr b =>
     intro pre cs hcs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Typed.throw _ | skip
     have hf : AllGe m (Cols.regs f) := fun a ha => hcs a (by simp [Cols.regs, Col.regs, ha])
-    exact (ih _ _ hf).bind fun f' hf' => Typed.pure fun a ha => by
+    exact (Typed.repath b _ _ hf).bind fun f' hf' => Typed.pure fun a ha => by
       simp only [Cols.regs, Col.regs, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at ha
       rcases ha with (rfl | rfl | rfl) | ha <;>
         first | exact hf' _ ha | exact hcs _ (by simp [Cols.regs, Col.regs])
-  | one =>
+  | .one =>
     intro pre cs hcs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Typed.throw _ | exact Typed.pure fun a ha => by simp [Cols.regs] at ha
-  | sum a b iha ihb =>
+  | .fix _ =>
+    intro pre cs hcs
+    rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
+      first | exact Typed.throw _ | exact Typed.pure fun a ha => by simp [Cols.regs] at ha
+  | .sum a b =>
     intro pre cs hcs
     rcases hb : Obj.band a b with _ | t
     · rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;>
         simp only [Plan.repath, hb] <;> first | exact Typed.throw _ | skip
       have hx : AllGe m (Cols.regs x) := fun a ha => hcs a (by simp [Cols.regs, Col.regs, ha])
       have hy : AllGe m (Cols.regs y) := fun a ha => hcs a (by simp [Cols.regs, Col.regs, ha])
-      exact (iha _ _ hx).bind fun x' hx' => (ihb _ _ hy).bind fun y' hy' => Typed.pure fun a ha => by
+      exact (Typed.repath a _ _ hx).bind fun x' hx' => (Typed.repath b _ _ hy).bind fun y' hy' => Typed.pure fun a ha => by
         simp only [Cols.regs, Col.regs, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false,
           List.append_nil] at ha
         rcases ha with (rfl | ha) | ha <;>
@@ -430,28 +442,32 @@ theorem Typed.repath {m : Nat} (A : Obj) :
         first | exact Typed.throw _ | exact Typed.pure fun a ha => hcs a (by simpa [Cols.regs, Col.regs] using ha)
 
 theorem Grows.repath (A : Obj) : ∀ (pre : String) (cs : Cols), Grows (Plan.repath A pre cs) := by
-  induction A with
-  | atom t =>
+  match A with
+  | .atom t =>
     intro pre cs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Grows.throw _ | exact Grows.pure _
-  | prod a b iha ihb =>
+  | .prod a b =>
     intro pre cs; simp only [Plan.repath]
-    exact (iha _ _).bind fun _ => (ihb _ _).bind fun _ => Grows.pure _
-  | arr b ih =>
+    exact (Grows.repath a _ _).bind fun _ => (Grows.repath b _ _).bind fun _ => Grows.pure _
+  | .arr b =>
     intro pre cs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
-      first | exact Grows.throw _ | exact (ih _ _).bind fun _ => Grows.pure _
-  | one =>
+      first | exact Grows.throw _ | exact (Grows.repath b _ _).bind fun _ => Grows.pure _
+  | .one =>
     intro pre cs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Grows.throw _ | exact Grows.pure _
-  | sum a b iha ihb =>
+  | .fix _ =>
+    intro pre cs
+    rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
+      first | exact Grows.throw _ | exact Grows.pure _
+  | .sum a b =>
     intro pre cs
     rcases hb : Obj.band a b with _ | t <;>
       rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;>
       simp only [Plan.repath, hb] <;>
-      first | exact Grows.throw _ | exact Grows.pure _ | exact (iha _ _).bind fun _ => (ihb _ _).bind fun _ => Grows.pure _
+      first | exact Grows.throw _ | exact Grows.pure _ | exact (Grows.repath a _ _).bind fun _ => (Grows.repath b _ _).bind fun _ => Grows.pure _
 
 end Rel.Lang.Plan
 

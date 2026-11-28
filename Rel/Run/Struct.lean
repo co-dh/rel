@@ -55,6 +55,7 @@ def Vals.lift : {A : Obj} → {n : USize} → Vals A n → ValsB true A n
   | .arr _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
   | .sum _ _, _, x => x
   | .one, _, _ => ()
+  | .fix _, _, x => x
 
 /-- No row of `A`: no zero word per atom, an `arr` side of no cells, a sum of no rows (its summands `Vals.lift`ed). -/
 def Vals.none : (A : Obj) → Except String (Vals A 0)
@@ -65,6 +66,7 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 0))
     | .none => do pure (ValsB.ofGen h (← tagCol 0 false) (Vals.lift (← Vals.none a)) (Vals.lift (← Vals.none b)))
   | .one => pure ()
+  | .fix _ => throw "none: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
 
 /-- `n` rows of `A` all in-band null, the filler of the rows a summand of a dense sum does not own (`ValsB true`): `Opt.fill`
 per atom column; an `arr` side of `n` null cells over no payload; a band sum `n` nulls; another `sum` side of tag `0` over
@@ -77,6 +79,7 @@ def Vals.zeros : (A : Obj) → (n : USize) → Except String (ValsB true A n)
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t n))
     | .none => do pure (ValsB.ofGen h (← tagCol n false) (← Vals.zeros a n) (← Vals.zeros b n))
   | .one, _ => pure ()
+  | .fix _, _ => throw "zeros: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
 
 /-- A summand column whose rows are all owned (`inl°`, `inr°` after the gather), as an `Arr` per atom: `Arr.of` refuses a
 column holding a null, which no owned row is; `what` names the producer. -/
@@ -86,6 +89,7 @@ def Vals.unlift (what : String) : {A : Obj} → {n : USize} → ValsB true A n �
   | .arr _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
   | .sum _ _, _, x => pure x
   | .one, _, _ => pure ()
+  | .fix _, _, x => pure x
 
 /-- The index columns of CROSS: `T = n · m` rows, `iR = pos / m`, `iS = pos % m` (`colMap` of the positions and
 the post steps `(.rdiv, m)`, `(.rmod, m)`). `.rdiv`, `.rmod` read their words signed, so `n · m + m` stays below

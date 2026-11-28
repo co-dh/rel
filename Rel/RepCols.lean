@@ -717,6 +717,7 @@ theorem ValsB.cellsOkOn_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     {Q : Fin n.toNat → Prop} → (∀ i, Q i ↔ P i = true) → ValsB.cellsOkOn x P = true → ValsB.WFOn x Q
   | _, .atom _, _, x, _, _, hQ, h => ColB.ownedOk_on x hQ h
   | _, .one, _, _, _, _, _, _ => trivial
+  | _, .fix _, _, _, _, _, _, _ => trivial
   | _, .prod _ _, _, x, _, _, hQ, h => by
     simp only [ValsB.cellsOkOn, Bool.and_eq_true] at h
     exact ⟨ValsB.cellsOkOn_wf x.1 hQ h.1, ValsB.cellsOkOn_wf x.2 hQ h.2⟩

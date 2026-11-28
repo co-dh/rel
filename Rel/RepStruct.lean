@@ -86,6 +86,7 @@ theorem Vals.lift_row : {A : Obj} → {n : USize} → (x : Vals A n) → (i : Fi
   | .arr _, _, ⟨m, lo, hi, f⟩, i => by simp only [Vals.lift, ValsB.row, ColB.get, Opt.get_ofArr, Option.getD_some]
   | .sum _ _, _, _, _ => rfl
   | .one, _, _, _ => rfl
+  | .fix _, _, _, _ => rfl
 
 /-- **`Vals.lift` of a `Vals.WF` side owns every row**: no `Opt.ofArr` row is null. -/
 theorem Vals.lift_wf : {A : Obj} → {n : USize} → (x : Vals A n) → Vals.WF x → ValsB.WFOn (Vals.lift x) fun _ => True
@@ -102,6 +103,7 @@ theorem Vals.lift_wf : {A : Obj} → {n : USize} → (x : Vals A n) → Vals.WF 
     exact this
   | .sum _ _, _, _, hx => hx
   | .one, _, _, _ => trivial
+  | .fix _, _, _, _ => trivial
 
 /-- **`Arr.of` of an `Opt`'s words is that `Opt`**: it refuses a null and keeps the words. -/
 theorem Arr.of_ofArr {t : QAtomicType} {n : USize} {w : String} {y : Arr t n} (x : Opt t n)
@@ -115,44 +117,47 @@ theorem Arr.of_ofArr {t : QAtomicType} {n : USize} {w : String} {y : Arr t n} (x
 /-- **`Vals.unlift` undoes `Vals.lift`**: each `Arr.of` reads back the `Opt` it was given (`Arr.of_ofArr`). -/
 theorem Vals.unlift_lift {w : String} {A : Obj} {n : USize} (x : ValsB true A n) (u : Vals A n)
     (h : Vals.unlift w x = .ok u) : Vals.lift u = x := by
-  induction A with
-  | atom t => simp only [Vals.unlift] at h; exact Arr.of_ofArr x h
-  | one => rfl
-  | prod a b iha ihb =>
+  match A with
+  | .atom t => simp only [Vals.unlift] at h; exact Arr.of_ofArr x h
+  | .one => rfl
+  | .fix _ => rfl
+  | .prod a b =>
     simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i p hp; split at h; · cases h
     rename_i q hq; cases h
-    simp only [Vals.lift, iha _ _ hp, ihb _ _ hq]
-  | arr b _ =>
+    simp only [Vals.lift, Vals.unlift_lift (A := a) _ _ hp, Vals.unlift_lift (A := b) _ _ hq]
+  | .arr b =>
     obtain ⟨m, lo, hi, f⟩ := x
     simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
     simp only [Vals.lift, Arr.of_ofArr lo ha, Arr.of_ofArr hi hc]
-  | sum a b _ _ => simp only [Vals.unlift, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
+  | .sum a b => simp only [Vals.unlift, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
 
 /-- **A side whose `Vals.lift` owns every row is `Vals.WF`**: the converse of `Vals.lift_wf`. -/
 theorem Vals.wf_of_lift {A : Obj} {n : USize} (u : Vals A n) (h : ValsB.WFOn (Vals.lift u) fun _ => True) :
     Vals.WF u := by
-  induction A with
-  | atom t => trivial
-  | one => trivial
-  | prod a b iha ihb => exact ⟨iha _ h.1, ihb _ h.2⟩
-  | arr b _ =>
+  match A with
+  | .atom t => trivial
+  | .one => trivial
+  | .fix _ => trivial
+  | .prod a b => exact ⟨Vals.wf_of_lift (A := a) _ h.1, Vals.wf_of_lift (A := b) _ h.2⟩
+  | .arr b =>
     obtain ⟨m, lo, hi, f⟩ := u
     obtain ⟨-, -, hb, hf⟩ := h
     refine ⟨trivial, trivial, fun i hp => ?_, hf⟩
     have := hb i hp
     simp only [ColB.get, Opt.get_ofArr, Option.getD_some] at this ⊢
     exact this
-  | sum a b _ _ => exact h
+  | .sum a b => exact h
 
 /-- **A side of no rows is `Vals.WF`**: an `arr` side of it has no cell. -/
 theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → Vals.WF x
   | .atom _, _, _ => trivial
   | .one, _, _ => trivial
+  | .fix _, _, _ => trivial
   | .prod a b, x, h => by
     simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -193,16 +198,17 @@ an `arr` side's payload `Vals.none`, a sum's tag `false` over two such summands.
 as a discriminant: that match's compilation reduces `Opt.fill`'s `Enc.WF` decision and hits Lean's missing splitter. -/
 theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros A n = .ok x) :
     ValsB.WFOn x fun _ => False := by
-  induction A with
-  | atom t => simp only [Vals.zeros] at h; exact Opt.fill_owned h
-  | one => trivial
-  | prod a b iha ihb =>
+  match A with
+  | .atom t => simp only [Vals.zeros] at h; exact Opt.fill_owned h
+  | .one => trivial
+  | .fix _ => trivial
+  | .prod a b =>
     simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i p hp; split at h; · cases h
     rename_i q hq; cases h
-    exact ⟨iha _ hp, ihb _ hq⟩
-  | arr b _ =>
+    exact ⟨Vals.zeros_ok a _ _ hp, Vals.zeros_ok b _ _ hq⟩
+  | .arr b =>
     simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i lo hlo; split at h; · cases h
@@ -210,7 +216,7 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
     rename_i hi hhi; split at h; · cases h
     rename_i f hf; cases h; cases hhi
     exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.none_wf b hf⟩
-  | sum a b iha ihb =>
+  | .sum a b =>
     unfold Vals.zeros at h
     split at h
     · simp only [bind, Except.bind, pure, Except.pure] at h
@@ -225,7 +231,7 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
       rename_i q hq; cases h
       simp only [ValsB.WFOn, ValsB.view_ofGen]
       exact ⟨fun i _ => tagCol_get htg i, (ValsB.WFOn_congr _ fun i => iff_of_false id fun h => h.1).1
-        (iha _ hp), (ValsB.WFOn_congr _ fun i => iff_of_false id fun h => h.1).1 (ihb _ hq)⟩
+        (Vals.zeros_ok a _ _ hp), (ValsB.WFOn_congr _ fun i => iff_of_false id fun h => h.1).1 (Vals.zeros_ok b _ _ hq)⟩
 
 /-- **`ValsB.ofGen` is `Vals.WF`** on summands owning the rows their tag names. -/
 theorem Vals.ofGen_wf {a b : Obj} {n : USize} {h : Obj.band a b = Option.none} {tag : Arr .u1 n} {x : ValsB true a n}

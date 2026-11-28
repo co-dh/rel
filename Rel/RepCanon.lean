@@ -515,6 +515,7 @@ def ColB.OwnedOn : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t
 def ValsB.WFOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Prop) → Prop
   | _, .atom _, _, x, P => ColB.OwnedOn x P
   | _, .one, _, _, _ => True
+  | _, .fix _, _, _, _ => True
   | _, .prod _ _, _, x, P => ValsB.WFOn x.1 P ∧ ValsB.WFOn x.2 P
   | _, .arr _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
@@ -542,6 +543,7 @@ theorem ValsB.WFOn_congr : {o : Bool} → {A : Obj} → {n : USize} → (x : Val
     (∀ i, P i ↔ Q i) → (ValsB.WFOn x P ↔ ValsB.WFOn x Q)
   | _, .atom _, _, x, _, _, h => ColB.OwnedOn_congr x h
   | _, .one, _, _, _, _, _ => Iff.rfl
+  | _, .fix _, _, _, _, _, _ => Iff.rfl
   | _, .prod _ _, _, x, _, _, h => and_congr (ValsB.WFOn_congr x.1 h) (ValsB.WFOn_congr x.2 h)
   | _, .arr _, _, ⟨m, lo, hi, f⟩, _, _, h => by
     simp only [ValsB.WFOn]

@@ -22,6 +22,7 @@ def Obj.ascBad : Obj → Option QAtomicType
   | .prod a b | .sum a b => a.ascBad <|> b.ascBad
   | .arr b => b.ascBad
   | .one => none
+  | .fix _ => none
 
 namespace Tab
 
