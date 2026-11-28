@@ -4530,13 +4530,13 @@
   {
     "id": "9.9",
     "mark": "○",
-    "hold": "owner: no new agent (2026-11-28); 9.9(b) diagram exporter: owner to pick A/B/C",
+    "hold": "owner: no new agent (2026-11-28)",
     "deps": [
       "9.6",
       "9.8"
     ],
     "sha": "",
-    "content": "companion Lean proofs also as rel_program calc; diagram reader (open: where it lives)",
+    "content": "companion Lean proofs also as rel_program calc (9.9a); diagram exporter is 9.9b",
     "note": "决定（owner 2026-11-26）：companion 的 Lean 证明与 Rel 版本两份都留；freyd AOP/A*.lean 的 Lean 证明不动。决定（owner 2026-11-26，定 D）：rel 自带图导出器（读 rel_program 的 calc，经 rel 的 parser/Tm，不做字符串匹配）暂不做；freyd 的 diag-export 不能 import rel，所以导出器若做就在 rel 里，输出与 freyd 同一种图数据",
     "what": "freyd 仓库的伴读材料里有一批用 Lean 写的算法推导证明。这一项把它们逐条改写成 Rel 语言里的推导（calc），让 rel 自己就能检查。"
   },
@@ -5298,5 +5298,17 @@
     "hold": "owner: no new agent (2026-11-28 shutdown)",
     "note": "WIP 97e2a51 on worktree-agent-ad181b08298d698b3: Laws.Cylinder green; Programs.Cylinder whnf timeout at transLax = Tm.transCall/powerTm not the elaborated Tm shape; merge master (then-syntax) first; handoff tmp/handoff.md in that worktree",
     "what": "柱面程序的 trans 按书改成集合转置，transLax 用 Egli-Milner P 重述"
+  },
+  {
+    "id": "9.9b",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "9.9"
+    ],
+    "content": "rel diagram exporter: read rel_program theorem calc via rel parser/Tm, emit the same diagram data as freyd strdiag.typ (copy or shared typst package)",
+    "what": "让 typst 的 string diagram 生成器（strdiag）直接读真实的 rel_program 推导画图，导出器放在 rel 里，经 parser 读 calc，不做字符串匹配。",
+    "hold": "owner: no new agent (2026-11-28); owner to pick A start now / B after 9.9(a) / C after FIXF",
+    "note": "owner chose D 2026-11-26 (deferred, 7b44c16); deps 9.6 9.8 9.10 done"
   }
 ]
