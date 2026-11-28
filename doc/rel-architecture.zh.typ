@@ -748,7 +748,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     不写第二个函子作用。`hyloG` 的前三条改为「先从两个类型读出 `PF`，再调 `PF.map`」，`[ ]` 一条不变。
     显式的 `PF` 还消去它今天的歧义：`hylo` 的源与目标是同一个对象（或 `S` 的源尚未解出）时，等于该对象的常量也被读成 `X`。
     范围：`PF` 只有一个位置 `X`；`[X]×X` 这样 `T(X)` 与单独的 `X` 混用的复合要两个位置（`G(Y, X)` 在 `Y` 处代入 `T(X)`），等 P3 = G 的编号位置，
-    今天没有程序用它（`Rel/Programs` 与 `Rel/Lang/Test*` 的 `hylo` 只有 `E×[X]`、`1 + X×N×X` 与 `1 + X`）；两个位置的 `F(A, X)`（type functor 要它）与幂 relator `E` 不在其中，见待定 P3、P5],
+    今天没有程序用它（`Rel/Programs` 与 `Rel/Lang/Test*` 的 `hylo` 只有 `E×[X]`、`1 + X×N×X` 与 `1 + X`）；两个位置的 `F(A, X)`（type functor 要它）与幂 relator `E` 不在其中，它们是 P3 = G 的编号位置与 P5 = L 的 `Relator`（§8.2，已定）],
   [2 relator], [每个 `PF` 的 `F(R)` 是 relator（B&dM 5.1）：`F(𝟙) = 𝟙`，`F(R)F(S) = F(RS)`，`R ⊑ S ⟹ F(R) ⊑ F(S)`，`F(R°) = F(R)°`。
     对 `PF` 归纳证一次（`PF.mapDen_id` `_comp` `_mono` `_recip`）。语义 `PF.mapDen` 在 `Core.Rel` 上只用已有的 `rprodMap`、`junc` 配 `inl` `inr`。
     relator 的复合仍是 relator（四律各由两边的同一律得到），所以 `G(T(X))` 也是；`T` 的四律是 list 已证的那一份（`mapDen`）],
@@ -773,7 +773,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     特例：`c = [nil,snoc]°`（按长度良基）得 `foldUP`，`[nil,cons]°` 得 `foldrUP`，`c = α°` 得 B&dM 2.10。
     `forest_ind` 不是它的特例：它没有良基前提（`K` 有环也成立），是 `μ` 上的归纳，只用单调；它改为第二条泛型引理 `hyloInd`
     （`P` 在子节点的值上成立则在该点成立 ⟹ `P` 在 `μX. c F(X) h` 上成立）在复合 `E×T(X)`（项 1；`Party` 的函子，不是 `PF`）的特例。两条都不需要 `El(fix F)`],
-    [DRY：强定理证一次，弱的按特例得到。陈述在 `PF` 上还是在抽象 relator 上，见待定 P5；只在 `PF` 上陈述时 `forest_ind` 不是特例],
+    [DRY：强定理证一次，弱的按特例得到。P5 = L（§8.2）：两条陈述在 `Relator` 上，所以 `forest_ind` 是 `hyloInd` 在实例的复合 `E×T(X)` 上的特例],
   [8 布局], [数组：平坦的 `lo` `hi` 布局不变。`lo` `hi` 是#emph[一列数组]的布局，不是一个数组的：`arr b` 的列 = `els` 加 `lo` 加 `hi`，第 `i` 行是格 `els[lo[i], hi[i])`，
     所以各格可以共享、重叠同一份 `els`；单独一个数组不需要 `lo` `hi`。`arr (arr b)` 把内层的 `lo` `hi` 放进它自己的 payload。
     非 list 的 `F`：`fix F` 的一列原样复用这个布局，是树表（tree table，§8.7）：第 `i` 行的 `[lo, hi)` 划出该树的 preorder 节点行，节点行是这一列共享的 payload；
@@ -793,82 +793,112 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     未逐条读：`∋` `est` `front` 是否已有形如 `F(R) φ ⊑ φ G(R)` 的定理（索引里没有以 lax 命名的），步骤 3 先核对],
 )
 
-== 待 owner 决定
+== P1–P5：已定（2026-11-28）
 
-`Obj.El` 在 `Rel/Run/Core.lean`（RelRun），不在 `Rel/Core`；`{propext, Quot.sound}` 的限制只管 `Rel/Core`，所以它不挡下面任何一项，挡路的是 Lean 的归纳类型规则。
-探针 `/data/tmp/fixf/probe.lean`（玩具 `Obj`，不在仓库里）：直接写 `inductive Fix (F) | mk : F.app (Fix F) → Fix F` 被 kernel 拒绝（经计算出的类型出现，非严格正）；
-`Obj` 与 `PF` 互归纳、下面 B 的族都被接受且不依赖任何公理。探针没有量的：互归纳之后 `Obj.El` 的等式是否仍按 `rfl` 成立、`Obj` 的派生实例（`DecidableEq` 等）是否还能派生。
-问题编号 P1–P5（§2.1 已有一个未决的 Q2）；P6–P8 在 §8.6，P9–P10 在 §8.7。树表（§8.7）给 P1 加了选项 U，并改写了 P2 两个选项的代价。
+P3 P4 P5 由 owner 决定；P1 P2 由 owner 交给 fable 按已有规则决定（CLAUDE.md、§0 §1 §4、§8.7–§8.8 与 G J L）。P1 P2 的首要标准是 owner 给的（CLAUDE.md「a program and its proof go together」）：哪个选项让 `fix F` 上的 `rel_program` 与它的证明写成一个，即含义陈述的值类型 `El(fix F)` 就是 kernel-checked 的断言所说的那张存储的树表，没有第二个表示要手工对应。本节没有待定项；§8 仍待 owner 的是 §8.6 的 P6–P8 与 §8.7 的 P9 P10。
+`Obj.El` 在 `Rel/Run/Core.lean`（RelRun），不在 `Rel/Core`；`{propext, Quot.sound}` 的限制只管 `Rel/Core`，所以它只约束 P5 = L 放进 `Rel/Core` 的那一部分，不约束 P1。
 
-#tbl(c-run, (auto, 1fr, 1.3fr), ([问题], [选项（首字母即答案）], [代价与推荐]),
+#strong[P1 白话。]问题：程序里的 `bin(tip(a), tip(b))`，在证明里是 Lean 的什么值。U 的回答：就是 q 里会存的那张表，节点按 preorder 一行一个，每行只写种类与 payload：
+
+```
+bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没有指针，没有深度
+欠的子树数：1 {bin：−1 +2} 2 {tip a：−1} 1 {tip b：−1} 0          // 从欠 1 棵起，每行还 1 棵、再欠它的子节点数；恰在末行到 0
+[bin, tip a] 读完还欠 1；[tip a, tip b] 第一行后已到 0 却还有行      // 这两个行表都不是值
+```
+
+规则：`El(fix F)` = 形状行的 list，加一个条件 `TreeOK`「欠数从 1 起，恰在末行到 0」。`α` 是「根行后接各子树的行」，`α°` 把它拆回去；两棵树相等 ⇔ 两个行 list 相等。
+含义与存储是同一个东西，与 `El(arr b) = List b.El` 对 `lo` `hi` 的关系相同；A、B 说的是同一批值，但各要另证一次「含义 = 存储的行表」。
+
+#strong[P2 白话。]问题：`fix F` 的值能不能像数、symbol、数组那样放进表的一列，被 `=` `∪` `asc` `distinct`（`seen`）使用。E 的回答：能，办法就是数组列的办法。取 `a = 5`、`b = 6`，四个格共享一份节点行：
+
+```
+格 0  bin(tip(5), tip(6))  =  [bin, tip 5, tip 6]          asc 给出的次序：格 3 0 1 2      // 行表逐行比较，字典序，tip 在 bin 前
+格 1  bin(tip(5), tip(6))  =  [bin, tip 5, tip 6]          seen 给出的组号：0 1 1 2，共 3 组  // 格 0 与格 1 是同一个值，同一组
+格 2  bin(tip(5), tip(7))  =  [bin, tip 5, tip 7]
+格 3  tip(5)               =  [tip 5]
+```
+
+规则：两个值相等 ⇔ 两格的行逐行相等（P1 = U），所以比较一列树就是比较一列数组（`AscKey.cells`，`els` 取形状列）：不加 kernel，不要字典表。
+不进列（F）的话，一侧是 `fix F` 的表不能 `canon`、不能 `≫`、不能 `∪`，连 `⦇h⦈ : fix F ⟶ B` 自己也得不到 canonical 的表。
+
+#tbl(c-run, (auto, 1fr, 1.3fr), ([问题], [已定（决定者）], [理由；未取的选项]),
   [P1 `El(fix F)`：语义里 `fix F` 的元素是什么], [
-    A　W-type：`W F.Shape F.Pos`，子节点是函数 `Pos s → W`。\
-    B　按 `F` 内位置索引的一个归纳族 `PEl F : PF → Type`（构造子 `one const roll inl inr pair`），`El(fix F) = PEl F F`。\
-    C　一棵无类型的树 `Raw`（嵌套 `List`）加良形谓词：`{t : Raw // Fits F t}`。\
-    D　不加 `Obj.fix`：`fix F` 只出现在定律里，程序只有键上的余代数 `c`（今天的状态加已定 1–7）。\
-    U　树表本身：形状行的 preorder 表加良形谓词，`El(fix F) = {l : List (El(F(1))) // TreeOK F l}`（§8.7 的形状行；`TreeOK` = 恰好是一棵树的 preorder。
-    存储里的 `d` 列由形状决定，不在 `El` 里）],
-    [A：相等要 `funext`（由 `Quot.sound` 可得），没有 `DecidableEq`；`Pos s` 是对 `PF` 归纳算出的有限类型（`X` 处 `Unit`，`×` 处和，`+` 处按 `s` 取一支）。
-    B：一阶、结构相等、无公理；`const A` 处要 `A.El`，而 `El` 又要 `PEl`（归纳–递归，Lean 不支持），所以 `F` 里的常量对象须不含 `fix`
-    （`El₀`，证 `El₀ A = El A` 一次）；rose tree `A × fix(1 + A×X×X)` 的 `fix` 在积的外层、不在 `F` 的常量里，不受影响。C：每个值带证明，atom 的字要统一成一个类型。
-    A B C 共同的代价：`Obj` 多一个构造子（`Obj.El` 被 116 个模块、`Obj.arr` 被 139 个模块使用，每个对 `Obj` 的 `match` 加一支），
-    `α` 的语义是同构 `El(F(fix F)) ≃ El(fix F)` 的图而不是 defeq。D：零代价，但 `⦇h⦈` 没有类型为 `fix F ⟶ B` 的项，树表也就没有可存的值
-    （树表只在 P1 ≠ D 时有内容）。U：C 的一个具体形式，`Raw` 取为存储本身，所以 `rep` 在 `fix F` 的列上是「读出每格的行」，
-    与 `El (.arr b) = List b.El` 对 `lo` `hi` 的关系相同；一阶、相等可判定、相等 = 行序列相等；`F(1)` 是不含 `fix` 的 `Obj`，没有 B 的归纳–递归问题。
-    代价：每个值带证明；`α` 的语义是拼接，Lambek 同构要证「合法的 preorder 行序列唯一地分解为根行与各子树」；共同代价同 A B C。未探针。
-    推荐由 B 改为 U（存储与含义同一个东西，P2 的相等不必再证一次），前提是探针通过],
+    #strong[已定：U]（fable）。`El(fix F) = {l : List (El(F(1))) // TreeOK F l}`：形状行（§8.7）的 preorder 表加良形谓词。
+    `TreeOK` 只看形状行：欠的子树数从 1 起，每行减 1 再加该行的 `X` 位置数 `m`，恰在末行到 0。存储里的 `d` 列由形状决定，不在 `El` 里],
+    [理由：程序与证明写成一个（首要标准）：U 下 `⟦−⟧` 陈述的 `El(fix F)` 的值就是树表一格读出的行表，所以程序关于存储的树表的 kernel-checked 断言（check、spec、发出代码的 soundness）与含义说的是同一个值；A B C 的含义是另一个类型，每个程序的证明都要先过一条手工的「含义 ↔ 行表」对应。存储与含义是同一个东西（CLAUDE.md「`Arr` 是实现，`List` 只用于证明」：`rep` 在 `fix F` 的列上是读出每格的行，同 `arr`）；DRY：相等就是行表相等，P2 的「相等 ⇔ code 相等」不必再证一次。
+    D 不成立：owner 定的树表与 G 的 `fix(G)` 都要 `fix F` 有值。探针通过（下表）。\
+    未取：A　W-type `W F.Shape F.Pos`（相等要 `funext`，没有 `DecidableEq`）。B　按 `F` 内位置索引的归纳族 `PEl F`（一阶，但 `F` 的常量须不含 `fix`）。
+    C　无类型的树 `Raw` 加谓词（U 是它把 `Raw` 取为存储的形式）。D　不加 `Obj.fix`（`⦇h⦈` 没有类型为 `fix F ⟶ B` 的项）。\
+    代价（步 6）：`Obj` 与 `PF` 互归纳，`Obj` 多一个构造子（`Obj.El` 被 116 个模块、`Obj.arr` 被 139 个模块使用，每个对 `Obj` 的 `match` 加一支）；
+    `α` 的语义是行的拼接，不是 defeq；行类型与 `m` 要写成一个函数 `PF.Sh : PF → (S : Type) × (S → ℕ)`，与 `El` 互递归（`m` 的类型里有行类型，两个函数的签名不能互指）；
+    `(PF.Sh F).1 = El(F(1))` 对闭的 `F` 是 `rfl`，对变量 `F` 是一条定理，所以 `rep` 按 `PF` 递归读形状列，不经 `Vals (F(1))` 转换],
   [P2 `fix F` 的值进不进列（相等 ⇔ code 相等）], [
-    E　进：`fix F` 的列是普通的列，`=` `∪` `asc` `seen` 在它上面成立。树表下一个值的行序列是唯一的（preorder、每行的形状带着自己的子节点数），
-    所以两个值相等 ⇔ 两格的形状行逐行相等：就是数组的 `AscKey.cells`，`els` 取形状列；不要字典表，不要 hash-consing，`d` 不参与比较。\
-    F　不进：`fix F` 的列只能作 `⦇h⦈` `T(f)` `α°` 的源，`=` `∪` `asc` 在它上面 elaboration 时报错],
-    [E：不加 kernel、不加运行时的表（原设计的 E 要一张随程序增长的 canonical 节点表，树表下不需要）；`<` 是形状行的字典序，
-    即 `Obj.lt` 在 `[F(1)]` 上已有的那一条，不要另写递归的 `lt` 文本；要做的是 `AscKey.cells` 接受多列的 `els`（形状是 `sum` `prod` 时不止一列，未核对今天是否支持）。
-    F：零工作量；今天的 `Party` `Quicksort` 没有 `fix F` 的值，两项都用不到。推荐由 F 改为 E：代价已降到与数组相同],
+    #strong[已定：E]（fable）。进：`fix F` 的列是普通的列，`=` `∪` `asc` `seen` `canon` 在它上面成立。一格的键是数组的 `AscKey.cells`，`els` 取形状列，`d` 不参与；
+    `<` 是形状行的字典序，即 `Obj.lt` 在 `[F(1)]` 上已有的那一条],
+    [理由：程序与证明写成一个（首要标准）：E 下程序里 `=` `∪` `asc` 用的 code 相等与证明里 `El(fix F)` 的相等是同一个行表相等，check 与定理引用同一个事实；F 下 `fix F` 上的 `=` 只在证明里有、程序里写不出，带 `fix F` 一侧的断言没有可运行的 check。「一切都是关系」：一侧是 `fix F` 的表也是 `Tab`，而 `canon` `≫` `∪` `÷` 都先取 `ValsB.cols`（`use_site`：`Rel/Run` 的 `Canon` `Comp` `SetOps` `Div` `Merge` `Bits`），
+    所以 F 不是零工作量，它让 `⦇h⦈` 的结果不能 canonical。DRY：P1 = U 下相等是行表相等，就是 `arr` 已有的 `cells`；不加 kernel，不要字典表，不要 hash-consing。
+    探针：`cells` 今天已接受多列的 `els`（下表）。要做的只有 `ValsB.cols` 的 `.fix` 一支（步 7）。\
+    未取：F　不进（`=` `∪` `asc` 在 `fix F` 上 elaboration 时报错）],
   [P3 程序怎样叫一个声明的 `F` 的 `F(R)`], [
-    G　带参数的对象声明就是 `PF`：`obj G(X) = 1 + X×A`；`G(B)` 是对象，`G(R)` 是它的 relator，`fix(G)` 是初始代数。
+    #strong[已定：G]（owner）。带参数的对象声明就是 `PF`：`obj G(X) = 1 + X×A`；`G(B)` 是对象，`G(R)` 是它的 relator，`fix(G)` 是初始代数。
     参数可以多个：`obj G(A, X) = 1 + X×A`，`G(R, S)` 是两个位置的 relator，type functor 是 `T(R) ≜ ⦇G(R, 𝟙) α⦈`；prelude 的 `F( )`（list 的 relator）是这个 `T`。
-    右侧的 `[ ]` 套着 `X` 时 `G` 是与 `T` 的复合：`G(B)` `G(R)` 照常，`fix(G)` 在 elaboration 时报错并写出该位置。\
-    H　不命名：`F(R)` 用已有的 `×`、`[· inl, · inr]`、`F( )`、`𝟙` 写出；递归对象写 `obj T = 1 + T×A`],
-    [G：`Grammar` 加对象参数与 `fix( )`，`PF` 的位置从一个 `X` 改为编号的位置；定律才能对一个有名字的 relator 陈述，声明的 `fix F` 才有可写的 type functor。
-    H：不加语法，但 relator 与 type functor 在程序里没有名字。推荐 G],
+    右侧的 `[ ]` 套着 `X` 时 `G` 是与 `T` 的复合：`G(B)` `G(R)` 照常，`fix(G)` 在 elaboration 时报错并写出该位置],
+    [理由：定律才能对一个有名字的 relator 陈述，声明的 `fix F` 才有可写的 type functor。代价（步 8）：`Grammar` 加对象参数与 `fix( )`，`PF` 的位置从一个 `X` 改为编号的位置。\
+    未取：H　不命名，`F(R)` 用已有的 `×`、`[· inl, · inr]`、`F( )`、`𝟙` 写出],
   [P4 lax natural 的声明形式], [
-    I　不加：仍是普通定理 `theorem …(R : α ⟶ β) : G₁(R) φ ⊑ φ G₂(R) by …`。\
-    J　加陈述形式 `φ : G₁ ⇝ G₂`，展开为 I 的包含式，并可作另一条定理的前提],
-    [I：零工作量，名字含 lax 的已有 7 条。J：泛型定律（lax natural 的复合、`∋ᶠ` 是最大的 lax natural `F ⇝ id`）才有可引用的前提；它依赖 P3 = G。
-    推荐 I，J 等第一条以 lax natural 为前提的定理],
+    #strong[已定：J]（owner）。陈述形式 `φ : G₁ ⇝ G₂`，展开为包含式 `theorem …(R : α ⟶ β) : G₁(R) φ ⊑ φ G₂(R)`，并可作另一条定理的前提。
+    `G₁` `G₂` 是 P3 = G 声明的名字（J 依赖 G）],
+    [理由：泛型定律（lax natural 的复合、`∋ᶠ` 是最大的 lax natural `F ⇝ id`）才有可引用的前提。名字含 lax 的已有 7 条定理是它展开后的形式，陈述不变。\
+    未取：I　不加，仍只写展开后的普通定理],
   [P5 relator 这个概念放在哪里], [
-    K　只有 `PF`：四律与 UP 陈述在 `PF` 与 `Obj.El` 上，放 `Rel/Lang/Laws`；`E` 的律仍是自己的一份。\
-    L　`Rel/Core` 加结构 `Relator`（`map` 及 id、复合、单调、converse 四律）；list、`×`、`+`、`E`、每个 `PF` 是实例，实例的复合也是实例，UP、fusion、lax natural 的定律陈述在它上面],
-    [K：不动 `Rel/Core`；`φ : F ⇝ E`（如 `Λ(∋ᶠ)`）的两端不是同一种东西，泛型定律写不出；`Party` 的函子 `E×[X]` 是 `PF` 与 `T` 的复合，不是 `PF`，
-    所以 `hyloInd` 要对复合再陈述一次，`forest_ind` 才是它的特例。
-    L：已有四个实例（list、`×`、`+`、`E`），不是为单个使用者造的抽象；`E×[X]` 是实例的复合，`hyloInd` 陈述一次；`Rel/Core` 在 `Type` 上，实例的 `map` 要在 `Core.Rel` 上给出，且证明须留在 `{propext, Quot.sound}` 内
-    （`mapDen` 的四律今天在 Lang 里证，是否构造性未核对）。推荐 L],
+    #strong[已定：L]（owner）。`Rel/Core` 加结构 `Relator`（`map` 及 id、复合、单调、converse 四律）；list、`×`、`+`、`E`、每个 `PF` 是实例，实例的复合也是实例；
+    UP、fusion、lax natural 的定律陈述在它上面],
+    [理由：已有四个实例（list、`×`、`+`、`E`），不是为单个使用者造的抽象；`φ : F ⇝ E`（如 `Λ(∋ᶠ)`）的两端是同一种东西；`Party` 的函子 `E×[X]` 是实例的复合，`hyloInd` 陈述一次，`forest_ind` 是它的特例。\
+    约束：放进 `Rel/Core` 的（结构，`×` `+` 恒等与复合的实例，陈述在它上面的定律）须留在 `{propext, Quot.sound}` 内。探针：list 的四律今天依赖 `Classical.choice`（下表），
+    所以 list、`E`、`PF` 的实例留在 `Rel/Lang/Laws`（它们的 `map` 在 `Obj.El` 上，本来就不在 Core），不搬进 Core。\
+    未取：K　只有 `PF`，四律与 UP 陈述在 `PF` 与 `Obj.El` 上],
 )
+
+探针（`/data/tmp/fixf/`，不在仓库里；`lean` 对主检出 `cd2e5de` 的 olean 检查，各 0 error）：
+
+#tbl(c-run, (auto, 1.5fr, 1fr), ([探针], [量了什么], [结果]),
+  [`probe.lean`], [直接写 `inductive Fix (F) | mk : F.app (Fix F) → Fix F`；`Obj` 与 `PF` 互归纳], [前者被 kernel 拒绝（非严格正）；后者被接受，无公理],
+  [`probeU.lean`（P1）], [`F = 1 + X×A×X` 在 `Rel.Core.Rel` 上：行类型、`TreeOK`、函数 `α`（结果保持 `TreeOK`）、`α° = (graph α)°`、
+    `F(X)` 只用 `junc` `rprodMap` `inl` `inr`、`⦇h⦈ = μX. α° F(X) h`；Lambek（`α` 单且满）；一个值 `node(null, a, null) {⦇size⦈} 1`；相等用 `decide`],
+    [都能陈述；Lambek 与该值已证；公理只有 `propext` `Quot.sound`],
+  [`probeObj.lean`（P1）], [玩具 `Obj` 与 `PF` 互归纳并带 `fix`：`El` 与 `PF.Sh` 的互递归；`El` 原有五条等式；`deriving DecidableEq, Repr`；`El` 上的 `DecidableEq`；常量里含 `fix` 的 `F`（树的树）],
+    [都通过，无公理；五条等式仍是 `rfl`。`(PF.Sh F).1 = El(F(1))`：闭的 `F` 是 `rfl`，变量 `F` 不是（归纳证出）],
+  [`probeCells.lean`（P2）], [一个 `cells` 键，`els` 两列（`sum` 布局：`u1` 的 tag 加带 null 的 `A` 列），4 个格即上面白话里的四个值；Lean 体 `ascCodes` `ascGrade` 与 Rust 的 `kasc` `kseen`],
+    [两边都给出次序 `3 0 1 2`；`kseen` 给 3 组、组号 `0 1 1 2`。`ValsB.cols`（`Rel/Run/Canon.lean:32`）对任何 `arr` 侧已把 payload 的全部列作为 `els` 传入],
+  [`probeAx.lean`（P5）], [`#print axioms`：list 的四律与 `×`、`E` 已证的律], [`mapDen_id` `mapDen_comp` `mapDen_recip` `mapDen_mono` 依赖 `Classical.choice`；`rprodMap_comp_id` `EDen_comp` 只用 `propext` `Quot.sound`],
+)
+
+- 没有量的：真实的 `Obj` 加一支之后各模块的 `match` 与派生实例；对任意 `PF` 的 Lambek（只证了 `1 + X×A×X` 一例）；`hyloUP`；一侧是 `fix F` 的真实 `Tab` 经 `canon` 的全程。都在步 6、7、11 里做。
 
 == 取代什么、保留什么
 
-- 取代：`hyloG` 的「从两个类型猜 `G`」→ 显式 `PF`；`foldUP` `foldrUP` `forest_ind` 三份各自的归纳 → `hyloUP` 与 `hyloInd` 的特例；relator 定律今天只有 list 的一份：它是 type functor `T` 的，留下；对 `PF` 的一份是新加的，不取代它；
+- 取代：`hyloG` 的「从两个类型猜 `G`」→ 显式 `PF`；`foldUP` `foldrUP` `forest_ind` 三份各自的归纳 → `hyloUP` 与 `hyloInd` 的特例；relator 定律今天只有 list 的一份：它是 type functor `T` 的，留下；对 `PF` 的一份是新加的，不取代它；两份与 `×` `+` `E` 的律都成为 `Relator` 的实例（P5 = L），陈述不变；
   `fix F` 的值的布局「节点表加根键」→ 树表（§8.7）；`⦇h⦈` 在 `fix F` 的值上的运行「`GenK.hylo` 读 `α°` 这张表」→ 按层运行 `Tab.cataRounds`（新，§8.7）。
-- 保留：`Tm` 的 28 个构造子（P1 取 A–C 或 U 时加叶子 `α`）；`fold` `foldr` `mu` 的运行（`Tab.foldRounds`、`Tab.muLin`、`Tab.fixOn`）；5 个 kernel；数组布局；
+- 保留：`Tm` 的 28 个构造子（P1 = U：加叶子 `α`）；`fold` `foldr` `mu` 的运行（`Tab.foldRounds`、`Tab.muLin`、`Tab.fixOn`）；5 个 kernel；数组布局；
   `hylo(c, h)` 在键上余代数 `c` 上的运行 `GenK.hylo`（P10 取 X 时原样保留；它的两处 `Tab.mu` 与环检查 `Tab.nu` 不变）；
   `Party` 的 `UnderR`（`μX. 𝟙 ∪ B° X` 是线性 `μ`，不是 hylo，不受影响）。
 
-== 工作表（owner 批准后；1 不依赖待定项，2–5 只依赖 P5）
+== 工作表（P1–P5 已定；步 7 还依赖 P9）
 
 #tbl(c-run, (auto, 1.4fr, 1fr, auto), ([步], [内容], [文件], [依赖]),
-  [1], [`PF`（`const (A : Obj)`，暂不互归纳）、`PF.app`、`PF.map : Tm A B → Tm F(A) F(B)`；`hyloG` 的 `X` `×` `+` 规则改为读出 `PF` 再调 `PF.map`，`[ ]` 规则（`mapRow`，与 `T` 的复合）不变], [`Rel/Run/Lang/Tm.lean`、`Elab.lean`], [—],
-  [2], [`PF.mapDen`、`PF.map_den`；relator 四律（`+` 与 `×` 两例；list 的已证）；复合保持四律], [新 `Rel/Lang/Laws/Relator.lean`；`Den.lean`（P5 = L 时结构在 `Rel/Core`）], [1、P5],
+  [1], [`PF`（`const (A : Obj)`，暂不互归纳；步 6 改为互归纳）、`PF.app`、`PF.map : Tm A B → Tm F(A) F(B)`；`hyloG` 的 `X` `×` `+` 规则改为读出 `PF` 再调 `PF.map`，`[ ]` 规则（`mapRow`，与 `T` 的复合）不变], [`Rel/Run/Lang/Tm.lean`、`Elab.lean`], [—],
+  [2], [`PF.mapDen`、`PF.map_den`；结构 `Relator` 与 `×` `+` 恒等、复合的实例（在 `Rel/Core`，构造性；P5 = L）；`PF`、list、`E` 的实例（在 Lang；list 的四律已证，依赖 `Classical.choice`）], [新 `Rel/Core/Relator.lean`、新 `Rel/Lang/Laws/Relator.lean`；`Den.lean`], [1],
   [3], [`∋ᶠ`、`F(R) ∋ᶠ ⊑ ∋ᶠ R`、局部性；`Tm.kids` `Tm.den_local` 按它重述], [`Relator.lean`、`Tm.lean`、`Den.lean`], [2],
-  [4], [`hyloUP`、`hyloInd`；引理 `foldStep = [nil,snoc]° F(X) [⊤ ran(e), S]`（与 `ʳ` 的一条）；`foldUP` `foldrUP` 改为 `hyloUP` 的特例、`forest_ind` 改为 `hyloInd` 的特例（三条的陈述不变）], [新 `Rel/Lang/Laws/HyloUP.lean`；`FoldUP.lean`、`PartyCost.lean`], [3、P5],
+  [4], [`hyloUP`、`hyloInd`（陈述在 `Relator` 上）；引理 `foldStep = [nil,snoc]° F(X) [⊤ ran(e), S]`（与 `ʳ` 的一条）；`foldUP` `foldrUP` 改为 `hyloUP` 的特例、`forest_ind` 改为 `hyloInd` 的特例（三条的陈述不变）], [新 `Rel/Lang/Laws/HyloUP.lean`；`FoldUP.lean`、`PartyCost.lean`], [3],
   [5], [`⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])` 与 `ʳ` 的一条：构造子与定义的绑定定理], [`Rel/Lang/Laws/FoldUP.lean`], [4],
-  [6], [`Obj.fix`、`El(fix F)`、叶子 `α` 及其 `den`、Lambek 同构；`⦇h⦈` 在源为 `fix F` 时 elaborate 为 `hylo(α°, h)`], [`Rel/Run/Core.lean`、`Tm.lean`、`Den.lean`、`Elab.lean`], [P1],
+  [6], [`Obj.fix`（`Obj` 与 `PF` 互归纳）、`PF.Sh`（行类型与子节点数 `m`）、`El(fix F)` = 行表加 `TreeOK`（P1 = U，§8.2）、叶子 `α` 及其 `den`、Lambek 同构；`⦇h⦈` 在源为 `fix F` 时 elaborate 为 `hylo(α°, h)`], [`Rel/Run/Core.lean`、`Tm.lean`、`Den.lean`、`Elab.lean`], [1],
   [7], [`fix F` 的列 = 树表（§8.7）：`Schema` 把 `fix F` 布局为格 `lo` `hi` 加节点行 `d`、`F(1)` 的列；`α`（`cat` 加一行）、`α°`（一遍 `scan` → where，共享节点行）；
-    良形谓词 `TreeOK` 与检查 `Tab.treeCheck`（报错写出节点与两个子节点数）；新的 `Gen.*` 常量同步改 `Expand.node`], [`Rel/Run/Lang/GenK.lean`、`Expand.lean`、`Schema.lean`；新 `Rel/Run/Tree.lean`], [6、P2、P9],
-  [8], [表层：对象参数、`fix( )`、`G(R)`；B&dM §2.6 的例子作为程序（`(+m)` `even` `≥`）；relator 与 lax 定律对 `G` 陈述], [`Grammar.lean`、`Elab.lean`、`Rel/Programs/Aop/`], [6、P3、P4],
+    `ValsB.cols` 的 `.fix` 一支：一个 `cells` 键，`els` 取形状列，不含 `d`（P2 = E）；检查 `Tab.treeCheck`（`d` 与形状一致，报错写出节点与两个子节点数）；新的 `Gen.*` 常量同步改 `Expand.node`], [`Rel/Run/Lang/GenK.lean`、`Expand.lean`、`Schema.lean`、`Rel/Run/Canon.lean`；新 `Rel/Run/Tree.lean`], [6、P9],
+  [8], [表层（P3 = G、P4 = J）：对象参数（`PF` 的位置改为编号的位置）、`fix( )`、`G(R)`、陈述形式 `φ : G₁ ⇝ G₂`；B&dM §2.6 的例子作为程序（`(+m)` `even` `≥`）；relator 与 lax 定律对 `G` 陈述], [`Grammar.lean`、`Elab.lean`、`Rel/Programs/Aop/`], [6],
   [9], [本文 §2 的「递归」行、§4.2 的 `hylo` 行、§7 的归属表按结果改写], [本文], [各步之后],
   [10], [`Tab.cataRounds`：`⦇h⦈` 在树表上的按层运行（§8.7 的五步；函数快路与关系路）；`d → p`（`Tab.parents`）只给检查与显示用], [`Rel/Run/Tree.lean`], [7],
   [11], [定理 `cataRounds` 的结果 `= ⟦hylo(α°, h)⟧`（待证）：证它满足 `X = α° F(X) h`，再由 `hyloUP` 得唯一（良基量 = 格的行数）；`Tab.treeCheck` 通过 ⟹ `TreeOK`；`α` `α°` 保持 `TreeOK`], [新 `Rel/RepTree.lean`], [4、10],
-  [12], [`T(f)`：`f` 在 payload 上是函数时的一遍列 map，定理 `= ⟦⦇F(f, 𝟙) α⦈⟧`；其余情形运行定义本身（经步 10）], [`Rel/Run/Tree.lean`、`Rel/RepTree.lean`], [8、10、P3],
+  [12], [`T(f)`：`f` 在 payload 上是函数时的一遍列 map，定理 `= ⟦⦇F(f, 𝟙) α⦈⟧`；其余情形运行定义本身（经步 10）], [`Rel/Run/Tree.lean`、`Rel/RepTree.lean`], [8、10],
 )
 
 == 程序里的多项式 relator：`F(R)` 怎样写、怎样运行
@@ -880,7 +910,7 @@ inr(1,a) {inr°} (1,a) {⟨π₁R, π₂⟩} (7,a) {inr} inr(7,a)     以及 inr
 G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr                       // PF.map 展开成已有的构造子，没有新的运行路径
 ```
 
-- 声明（待定 P3）：取 G 时写 `obj G(X) = 1 + X×A`，文法即 `1 | A | X | F+F | F×F`，右侧是已有的对象表达式加参数名（`[ ]` 套着 `X` 时是与 `T` 的复合，下表末行，不可取 `fix`）；取 H 时不声明，
+- 声明（P3 = G）：写 `obj G(X) = 1 + X×A`，文法即 `1 | A | X | F+F | F×F`，右侧是已有的对象表达式加参数名（`[ ]` 套着 `X` 时是与 `T` 的复合，下表末行，不可取 `fix`）。不声明时仍可
   直接写上面第二行的右侧（`×`、`[· , ·]`、`inl` `inr`、list 的 `F( )` 今天都可写）。
 - `R` 是任意关系时每一例都能运行，结果是有限表：`F(R)` 在需求键（`Known.dom`）上求值，同 §1 的 `lazy`。
 - `F(R)` 作用的是 `F(A)` 的值，它按 §1 的 `sum` `prod` `arr` 列布局，不是树：下表与树表无关，树表不改它。树表里出现的是形状 `F(1)` 的列（同一套布局），
@@ -940,7 +970,7 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
     归并与二分已写好并已证（`Tab.mergeDiff_holds`，`RepMerge.lean:698`），但 `use_site` 显示调用者只有 `Rel/Run/Merge.lean`、`RepMerge`、`MergeTest`：
     没有运行路径用它。这与 §4.4（草稿）写的选用规则「`m·L ≤ n` 时用 `mergeDiff`」不一致，代码里 `Tab.muLin` 不调用它], [类型（P7）；接线（P8）],
   [「树」= 带键的节点表数组], [现状（`Party`、`Quicksort`）是程序自己的键关系，不是 `fix F` 的值。owner 否决把它作为 `fix F` 的布局（2026-11-28）；
-    `fix F` 的值改为树表（§8.7）：preorder 的节点行，没有键], [P1、P2、P9、P10],
+    `fix F` 的值改为树表（§8.7）：preorder 的节点行，没有键], [P9、P10],
 )
 
 待 owner 决定：
@@ -988,7 +1018,7 @@ t {⦇[𝟙, plus]⦈} 12：
   [格 `lo` `hi`], [一个 `fix F` 的值 = 节点行的区间 `[lo, hi)`：一棵子树的全部节点，按 preorder 连续。与 `arr` 的格同一个东西（§4「5 个 kernel」的 `lo` `hi`）：
     多个格可以共享、嵌套同一份节点行（一个节点的子树是它所在格的子区间）],
   [`d`], [节点到所在树的根的步数。存的是它被建造时所在的树里的深度；读一个格时用相对值 `d − d[lo]`。
-    `d` 不是独立的事实：形状行的序列已经决定了树（每行带着自己的子节点数），所以相等与含义都不看 `d`（P1 的 U、P2 的 E）。
+    `d` 不是独立的事实：形状行的序列已经决定了树（每行带着自己的子节点数），所以相等与含义都不看 `d`（P1 = U、P2 = E）。
     存它是因为由形状算深度要一遍带栈的顺序扫描（一行可以同时结束任意多个祖先），不是 `Op` 集里某个运算的 `scan`；有了 `d`，分层是一次 `asc`。
     它由 `α` 生成（`scan(add)`），不由人维护；`TreeOK` 说它与形状一致],
   [形状 `F(1)`], [一行 = `F` 把每个 `X` 换成 `1` 的值，按 §1 的 `sum` `prod` `arr` 列布局：`+` 是 tag 列（节点的种类），`A` 是 payload 列（`A = [A′]` 时是普通的 `arr A′` 列），`1` 不占列。
@@ -1001,7 +1031,7 @@ t {⦇[𝟙, plus]⦈} 12：
 - `d → p`：`p[i] = max{ j < i : d[j] = d[i] − 1 }`，没有这样的 `j` 时 `p[i] = i`（根）。运行：每个节点出两行，作为父的 `(d[i] + 1, i)` 与作为子的 `(d[i], i)`，
   拼接 → `asc`（层、位置）→ 层内 `scan(max)` 向后填「最近的父行」→ `scatter` 回 `i`。与 §4「5 个 kernel」里 `gather` 用原语写出的那一条同形，不加 kernel。
 - `p → d`：`d[i]` = `i` 沿 `p` 走到根的步数，即 Vector §2 的路径 `p scan i` 的长度减 1。运行：`d ← 0`，再每轮 `d ← d[p] + 1`（`gather` 加 `scan(add)`，根不动），轮数 = 最大深度。
-- 良形 `TreeOK`（一个格）：`d[lo]` 在格内最小且只出现一次；相邻行 `d[i+1] ≤ d[i] + 1`；每个节点按 `d → p` 得到的子节点数 = 它的形状的 `m`。
+- 良形（一个格）：`El` 里的 `TreeOK` 只看形状行（P1 = U，§8.2）。存储多一列 `d`，它与形状一致即下面三条，三条合起来推出 `TreeOK`（步 11）：`d[lo]` 在格内最小且只出现一次；相邻行 `d[i+1] ≤ d[i] + 1`；每个节点按 `d → p` 得到的子节点数 = 它的形状的 `m`。
   检查 `Tab.treeCheck` 是 `d → p` 加一次 `scatter(add)` 计数，不过则报错并写出节点与两个数（`tree table: node 4 has 1 child, its shape (bin) has 2`）。
   它在表从外面进来时跑一次（`input`）；`α` `α°` `T(f)` 造出的表由定理保持 `TreeOK`，不再检查（同 `Tab.Canonical` 与 `…Of` 形式的关系）。
 - `α°`（拆根）：根行给出形状；它的子节点是格内 `d = d[lo] + 1` 的行，`scan` 测出 → where 得各子树的起点，相邻起点成格。一遍，只写新的 `lo` `hi`，共享节点行（同 `cons°`）。
@@ -1078,8 +1108,8 @@ t {⦇[𝟙, plus]⦈} 12：
 
 - 含义仍是关系：树表只是 `fix F` 的列的 `rep`，`⦇h⦈` `T(R)` `α` 的 `den` 仍在 `Core.Rel` 里；§8.1 项 1–7、9 不变（`PF`、relator 四律、`∋ᶠ`、`hyloUP`、`hyloInd`、lax natural）。
 - `hyloUP` 多一个用处：步 11 的定理由它证（`cataRounds` 的结果满足 `X = α° F(X) h`，`α° ∋ᶠ` 按格的行数良基，所以它就是 `μ`）。
-- P1：树表只在 P1 ≠ D 时有内容；加了选项 U（`El(fix F)` 就是合法的 preorder 行表）。P2：E 的代价降到与数组相同，推荐改为 E。
-- P5（relator 放哪里）不受影响。P3 = G 才有可写的 `T(f)`。
+- P1 = U（§8.2）：`El(fix F)` 就是合法的 preorder 行表，树表是它的存储。P2 = E：`fix F` 的列的键是 `cells`，代价与数组相同。
+- P5 = L 不受树表影响。P3 = G 给出可写的 `T(f)`。
 
 #tbl(c-run, (auto, 1fr, 1.2fr), ([问题], [选项], [代价与推荐]),
   [P9 结构列存哪一个（`d` 与 `p` 都由形状行决定，存一个作索引；两个都存不列为选项）], [
@@ -1142,15 +1172,15 @@ UP = universal property（泛性质）：`α X = F(X) h ⟺ X = ⦇h⦈`。先�
 「代码/文档」列的名字都对照过索引（`decl_info`）；标「设计」的是本节提出、索引里还没有的。
 
 #tbl(c-syn, (auto, 1.5fr, 1fr), ([F-Alg 的概念], [Rel 中的对应], [代码/文档]),
-  [函子 `F`], [relator `F(R)`：单调，保持复合与 `𝟙`，`F(R°) = F(R)°`], [§8.1 项 2、§8.5、P5；list 一例 `mapDen_mono` `mapDen_recip`；`PF.map`（设计）],
+  [函子 `F`], [relator `F(R)`：单调，保持复合与 `𝟙`，`F(R°) = F(R)°`], [§8.1 项 2、§8.5；`Relator`（设计，P5 = L，`Rel/Core`）；list 一例 `mapDen_mono` `mapDen_recip`；`PF.map`（设计）],
   [代数 `h : F(B) → B`], [任意关系 `h : F(B) ⟶ B`，可以多值、可以部分；`⦇e,f⦈` 的 `[e, f]`], [`Pre.junc`；§8.1 项 4],
-  [初始代数 `α : F(T) ≅ T`], [同一个 `α`，是函数；在 Rel 里仍是初始的（对任意关系 `h` 都有唯一的 `⦇h⦈`）。list 的 `[nil, cons]`], [`Obj.fix`（设计，P1）；§8.1 项 6],
+  [初始代数 `α : F(T) ≅ T`], [同一个 `α`，是函数；在 Rel 里仍是初始的（对任意关系 `h` 都有唯一的 `⦇h⦈`）。list 的 `[nil, cons]`], [`Obj.fix`（设计，P1 = U：行表加 `TreeOK`）；§8.1 项 6],
   [catamorphism `⦇h⦈`], [`α X = F(X) h` 的唯一解，即 `X = α° F(X) h`；`⦇h⦈ ≜ hylo(α°, h)`], [`foldUP` `foldrUP`；`hyloUP`（设计，§8.1 项 7）],
   [同态 `α X = F(X) h`], [lax 的两半：`F(X) h ⊑ α X ⟹ ⦇h⦈ ⊑ X`（`⦇h⦈` 是最小解）；`α X ⊑ F(X) h ⟹ X ⊑ ⦇h⦈`（也是最大解）。
     fusion：`h g = F(g) k ⟹ ⦇h⦈ g = ⦇k⦈`，把 `=` 换成 `⊑` 或 `⊒` 仍成立], [`forest_ind`；`Tm.fold_fusion_den`（list）；`hyloInd`（设计）],
   [F-余代数 `c : K → F(K)`], [不是另一个概念：`c = d°`，是代数 `d : F(K) ⟶ K` 的 converse。`hylo(c, h) = μX. c F(X) h`；它是 `X = c F(X) h` 的唯一解要 `c ∋ᶠ` 良基],
     [`Tm.hylo`、`GenK.hylo`；P10],
-  [自然变换 `φ : F → G`], [lax natural：`F(R) φ ⊑ φ G(R)`；`R` 是函数时取等号。`∋` `est` `front`], [`Tm.mem_den` `Tm.est_den` `Tm.front_den`；`prefixLaxNatural`；§8.1 项 9、P4],
+  [自然变换 `φ : F → G`], [lax natural：`F(R) φ ⊑ φ G(R)`；`R` 是函数时取等号。`∋` `est` `front`], [`Tm.mem_den` `Tm.est_den` `Tm.front_den`；`prefixLaxNatural`；§8.1 项 9；`φ : F ⇝ G`（设计，P4 = J）],
 )
 
 Rel 比 Fun 多出的：
