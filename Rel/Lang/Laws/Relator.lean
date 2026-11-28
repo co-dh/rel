@@ -17,31 +17,8 @@ open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-/-- `F` as a relator on types: `1` and `const C` are constant relators, `X` the identity, `+` and `×` the relator
-    combinators. `F(R)` uses only `rprodMap`, `junc`, `inl`, `inr` and `𝟙`. -/
-def PF.relator : {b : Bool} → PF Obj b → Core.Relator
-  | _, .one => .const Unit
-  | _, .const C => .const C.El
-  | _, .X => .idR
-  | _, .sum F G _ => .sum F.relator G.relator
-  | _, .prod F G _ => .prod F.relator G.relator
-
-/-- `F(X)` at a type `X`. -/
-abbrev PF.El {b : Bool} (F : PF Obj b) (X : Type) : Type := F.relator.F X
-
 /-- `F(R)` on relations between types: the denotation of `PF.app` on `Core.Rel`. -/
 abbrev PF.mapDen {b : Bool} (F : PF Obj b) {α β : Type} (R : Core.Rel α β) : Core.Rel (F.El α) (F.El β) := F.relator.map R
-
-/-- The element of `F(A)` (an object) that an element of `F` of the elements of `A` stands for. -/
-def PF.toEl : {b : Bool} → (F : PF Obj b) → {A : Obj} → F.El A.El → Obj.El (F.app A)
-  | _, .one, _, x => x
-  | _, .const _, _, x => x
-  | _, .X, _, x => x
-  | _, .sum F G _, _, x => match x with
-    | .inl a => .inl (F.toEl a)
-    | .inr b => .inr (G.toEl b)
-  | _, .prod F G _, _, x => match x with
-    | (a, b) => (F.toEl a, G.toEl b)
 
 theorem PF.toEl_surj : {b : Bool} → (F : PF Obj b) → {A : Obj} → (u : Obj.El (F.app A)) → ∃ x : F.El A.El, F.toEl x = u
   | _, .one, _, u => ⟨u, rfl⟩

@@ -583,6 +583,22 @@ def Lang.PF.base : {c : Bool} → (F : Lang.PF Obj c) → c = true → {s : F.Sh
     ⟨((f.base ha).1, (g.base hb).1), by simp [(f.base ha).2, (g.base hb).2]⟩
 end
 
+/-- The objects `PF` is read over: the unit and the two constructors `F(A)` is built with. -/
+class Lang.PF.Ob (O : Type) where
+  one : O
+  prod : O → O → O
+  sum : O → O → O
+
+instance : Lang.PF.Ob Obj := ⟨.one, .prod, .sum⟩
+
+/-- `F(A)`: `X` replaced by `A`, every other node its same-named object constructor. -/
+def Lang.PF.app {O : Type} [o : Lang.PF.Ob O] : {b : Bool} → Lang.PF O b → O → O
+  | _, .one, _ => o.one
+  | _, .const C, _ => C
+  | _, .X, A => A
+  | _, .sum F G _, A => o.sum (F.app A) (G.app A)
+  | _, .prod F G _, A => o.prod (F.app A) (G.app A)
+
 /-- The atom a sum side `a + b` stores in band, if any: `1+t` with `t` a type whose column has blocks
     (`QAtomicType.width`) is ONE nullable column `Opt t` (design card "atom+1", decision K), the null `inl ()` first in
     the standard sum order as in q; every other sum, `1+general` included (its payload has no block to flag), a tag and

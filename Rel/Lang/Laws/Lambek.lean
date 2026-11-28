@@ -10,17 +10,6 @@ are a prefix of no other tree) and `treeNeed_split` (rows that clear `k` owed tr
 namespace Rel.Lang
 open Tab
 
-/-- `x : G(X)` as its shape row and the values at its `X` places, in preorder. -/
-def PF.split : {b : Bool} → (G : PF Obj b) → {X : Type} → G.El X → G.Sh.1 × List X
-  | _, .one, _, _ => ((), [])
-  | _, .const _, _, x => (x, [])
-  | _, .X, _, x => ((), [x])
-  | _, .sum f g _, _, x => match x with
-    | .inl a => ((Sum.inl (f.split a).1 : Sum _ _), (f.split a).2)
-    | .inr b => ((Sum.inr (g.split b).1 : Sum _ _), (g.split b).2)
-  | _, .prod f g _, _, x => match x with
-    | (a, b) => (((f.split a).1, (g.split b).1), (f.split a).2 ++ (g.split b).2)
-
 /-- The converse of `PF.split`: the element of `G(X)` of shape `s` whose `X` places hold `ts`. -/
 def PF.join : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.Sh.1) → (ts : List X) → ts.length = G.Sh.2 s →
     G.El X
@@ -36,18 +25,6 @@ def PF.join : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.Sh.1) → 
     | (s, s') =>
     (f.join s (ts.take (f.Sh.2 s)) (by simp [PF.Sh] at h; simp; omega),
      g.join s' (ts.drop (f.Sh.2 s)) (by simp [PF.Sh] at h; simp; omega))
-
-theorem PF.split_len : {b : Bool} → (G : PF Obj b) → {X : Type} → (x : G.El X) →
-    (G.split x).2.length = G.Sh.2 (G.split x).1
-  | _, .one, _, _ => rfl
-  | _, .const _, _, _ => rfl
-  | _, .X, _, _ => rfl
-  | _, .sum f g _, _, x => match x with
-    | .inl a => f.split_len a
-    | .inr b => g.split_len b
-  | _, .prod f g _, _, x => match x with
-    | (a, b) => by
-      simp only [PF.split, List.length_append, PF.Sh]; rw [f.split_len a, g.split_len b]
 
 theorem PF.split_join : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.Sh.1) → (ts : List X) →
     (h : ts.length = G.Sh.2 s) → G.split (G.join s ts h) = (s, ts)
@@ -84,19 +61,6 @@ theorem PF.join_split : {b : Bool} → (G : PF Obj b) → {X : Type} → (x : G.
     | (a, b) => by
       have h1 := f.split_len a; have h2 := g.split_len b
       simp only [PF.split, PF.join, List.take_left' h1, List.drop_left' h1, f.join_split a, g.join_split b]
-
-/-- `α`: the root row of `x : F(fix F)` followed by the rows of its subtrees, one tree. -/
-def PF.alpha (F : PF Obj true) (x : F.El (Obj.fix F).El) : (Obj.fix F).El :=
-  ⟨(F.split x).1 :: ((F.split x).2.map (·.1)).flatten, by
-    have e := treeNeed_flatten F.Sh.2 ((F.split x).2.map (·.1)) fun l hl => by
-      obtain ⟨t, _, rfl⟩ := List.mem_map.1 hl; exact t.2
-    rw [List.length_map, F.split_len x] at e
-    show treeNeed F.Sh.2 (0 + F.Sh.2 (F.split x).1) _ = some 0
-    simpa using e⟩
-
-/-- `⟦α⟧`: `F(fix F)` is `F.El (fix F).El` read through `PF.toEl`. -/
-def PF.alphaDen (F : PF Obj true) : Core.Rel (Obj.El (F.app (.fix F))) (Obj.El (.fix F)) :=
-  fun u t => ∃ x : F.El (Obj.fix F).El, F.toEl x = u ∧ F.alpha x = t
 
 /-- Subtrees with the same rows, owing the same number, are the same trees. -/
 theorem trees_eq (F : PF Obj true) : ∀ ts ts' : List (Obj.fix F).El, ts.length = ts'.length →

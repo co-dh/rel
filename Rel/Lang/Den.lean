@@ -13,6 +13,7 @@ public import Rel.ObjOrder
 public import Rel.Core.Fix
 public import Rel.Core.Div
 public import Rel.Kernel.Cast
+public import Rel.Lang.Alpha
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -982,6 +983,7 @@ noncomputable def Tm.den : Val → {A B : Obj} → Tm A B → Core.Rel (Obj.El A
   | _, _, _, .mem => memDen
   | _, _, _, .inl => Core.Rel.inl
   | _, _, _, .inr => Core.Rel.inr
+  | _, _, _, .alpha F h => h ▸ F.alphaDen
   | _, A, B, .prim r => Prim.den r A B []
   | ρ, _, _, .foldr e S => foldrDen (e.den ρ) (S.den ρ)
   | ρ, _, _, .fold e S => foldDen (e.den ρ) (S.den ρ)
