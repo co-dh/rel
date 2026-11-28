@@ -771,20 +771,20 @@ theorem concatArr {B : Obj} (ih : ConcatSpec B) (hc : CatOff) (h63 : (2 ^ 63 : U
 
 
 theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A : Obj) : ConcatSpec A := by
-  induction A with
-  | atom t =>
+  match A with
+  | .atom t =>
     intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
     obtain ⟨p, e, rfl⟩ := id hA
     obtain ⟨q, e', rfl⟩ := id hA'
     exact concatAtom_builds hA rfl rfl rfl hx hy hn h1 h2 (ColB.concat_kscan hz).choose_spec hfo hkk
-  | one =>
+  | .one =>
     intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
     subst hA hA'
     unfold concatB
     simp only [List.zip_nil_left, List.attach_nil, List.mapM_nil, pure_bind]
     have := hkk fg [] #[] ⟨#[], by simp⟩ (GExt.refl _) hfo rfl rfl
     rwa [Array.append_empty] at this
-  | prod a b iha ihb =>
+  | .prod a b =>
     intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
     obtain ⟨c1, c2, rfl, hc1, hc2⟩ := hA
     obtain ⟨d1, d2, rfl, hd1, hd2⟩ := hA'
@@ -799,8 +799,8 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
     obtain ⟨hy1, hy2⟩ := mapM_split (ColsOf.regs_length hd1 y1) hy
     rw [concatB_append _ _ _ _ (by rw [ColsOf.length_eq hc1, ColsOf.length_eq hd1])]
     simp only [bind_assoc, pure_bind]
-    refine iha hc1 hd1 hx1 hy1 hn h1 h2 hz1 hfo fun fg2 c1' ys he hf ho hs1 hr1 => ?_
-    refine ihb hc2 hd2 (mapM_get_app hx2) (mapM_get_app hy2) (get_app hn) (get_app h1) (get_app h2) hz2 ho
+    refine concatB_builds hc h63 a hc1 hd1 hx1 hy1 hn h1 h2 hz1 hfo fun fg2 c1' ys he hf ho hs1 hr1 => ?_
+    refine concatB_builds hc h63 b hc2 hd2 (mapM_get_app hx2) (mapM_get_app hy2) (get_app hn) (get_app h1) (get_app h2) hz2 ho
       fun fg3 c2' ys2 he3 hf3 ho3 hs2 hr2 => ?_
     rw [Array.append_assoc] at hr2 ⊢
     obtain ⟨e1, he1⟩ := he; obtain ⟨e3, he3⟩ := he3
@@ -809,8 +809,13 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
       rw [hs1, hs2]
     · rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr1, Array.append_assoc, hr2]
       rfl
-  | arr b ih => exact concatArr ih hc h63
-  | sum a b iha ihb =>
+  | .fix _ =>
+    intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
+    simp [ValsB.concat] at hz
+  | .arr b =>
+    have ih : ConcatSpec b := concatB_builds hc h63 b
+    exact @concatArr b ih hc h63
+  | .sum a b =>
     intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
     cases hv : ValsB.view x with
     | @opt t h xo =>
@@ -871,10 +876,10 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
         simp only [Plan.concatColB, bind_assoc, pure_bind]
         refine Builds.bind1F (Free.catColB _ _ _ _ _ _) (catColB_builds (hext hn) ha1 ha2 htg1 (enc_get_put _) htg2
           (enc_get_put _) (Arr.concat_kscan htag).choose_spec) fun tgc R4 htgc hE4 => ?_
-        refine iha hxa' hxa'' (mapM_extends hE4 hra) (mapM_extends hE4 hra2) (hE4 (hext hn)) (hE4 ha1) (hE4 ha2) hza
+        refine concatB_builds hc h63 a hxa' hxa'' (mapM_extends hE4 hra) (mapM_extends hE4 hra2) (hE4 (hext hn)) (hE4 ha1) (hE4 ha2) hza
           hfo ?_
         intro fg2 X' ys3 he2 hf2 ho2 hcs hrs
-        refine ihb hyb' hyb'' (mapM_extends (fun h => get_app (hE4 h)) hrb) (mapM_extends (fun h => get_app (hE4 h)) hrb2)
+        refine concatB_builds hc h63 b hyb' hyb'' (mapM_extends (fun h => get_app (hE4 h)) hrb) (mapM_extends (fun h => get_app (hE4 h)) hrb2)
           (get_app (hE4 (hext hn))) (get_app (hE4 ha1)) (get_app (hE4 ha2)) hzb ho2 ?_
         intro fg3 Y' ys4 he3 hf3 ho3 hcs2 hrs2
         refine ⟨fg3, hkc fg3 (Col.sum _ tgc X' Y') ((R4 ++ ys3) ++ ys4) (fun h => get_app (get_app (hE4 h))) ?_ ?_⟩
