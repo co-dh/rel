@@ -137,16 +137,16 @@ def listMem (X : Type) : Core.Rel (List X) X := fun xs x => x ∈ xs
 
 /-- `∋ᶠ : F(X) ⟶ X`, `F(X)` to the elements of `X` it holds: `X` ↦ `𝟙`; `1` and `const` ↦ `𝟘`; `F₁×F₂` ↦
     `π₁ ∋ᶠ¹ ∪ π₂ ∋ᶠ²`; `F₁+F₂` ↦ `[∋ᶠ¹, ∋ᶠ²]`. -/
-def PF.mem : (F : PF Obj) → (T : Type) → Core.Rel (F.El T) T
-  | .one, _ => Core.Rel.zero
-  | .const _, _ => Core.Rel.zero
-  | .X, T => Core.Rel.id T
-  | .sum F G, T => Core.Rel.junc (F.mem T) (G.mem T)
-  | .prod F G, T =>
+def PF.mem : {b : Bool} → (F : PF Obj b) → (T : Type) → Core.Rel (F.El T) T
+  | _, .one, _ => Core.Rel.zero
+  | _, .const _, _ => Core.Rel.zero
+  | _, .X, T => Core.Rel.id T
+  | _, .sum F G _, T => Core.Rel.junc (F.mem T) (G.mem T)
+  | _, .prod F G _, T =>
     Core.Rel.union (Core.Rel.comp (Core.Rel.graph Prod.fst) (F.mem T)) (Core.Rel.comp (Core.Rel.graph Prod.snd) (G.mem T))
 
 /-- `∋ᶠ` of the composite `F(T(X))`, `F` over lists: `∋ᶠ ∋`. -/
-def PF.memT (F : PF Obj) (X : Type) : Core.Rel (F.El (List X)) X := Core.Rel.comp (F.mem (List X)) (listMem X)
+def PF.memT {b : Bool} (F : PF Obj b) (X : Type) : Core.Rel (F.El (List X)) X := Core.Rel.comp (F.mem (List X)) (listMem X)
 
 /-- `T(R) ∋ ⊑ ∋ R`: lax naturality of list membership. -/
 theorem listMem_lax {X Y : Type} (R : Core.Rel X Y) :
@@ -162,13 +162,13 @@ theorem listMem_lax {X Y : Type} (R : Core.Rel X Y) :
       exact ⟨w, List.mem_cons_of_mem _ hw, hR⟩
 
 /-- **`F(R) ∋ᶠ ⊑ ∋ᶠ R`**: `∋ᶠ` is lax natural, `F ⇝ id`. -/
-theorem PF.mem_lax (F : PF Obj) {X Y : Type} (R : Core.Rel X Y) :
+theorem PF.mem_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : Core.Rel X Y) :
     Core.Rel.comp (F.mapDen R) (F.mem Y) ⊑ Core.Rel.comp (F.mem X) R := by
   induction F with
   | one => exact Core.Rel.le_iff.2 fun _ _ ⟨_, _, h⟩ => False.elim h
   | const C => exact Core.Rel.le_iff.2 fun _ _ ⟨_, _, h⟩ => False.elim h
   | X => exact Core.Rel.le_iff.2 fun x y ⟨b, hb, hy⟩ => by obtain rfl := hy; exact ⟨x, rfl, hb⟩
-  | prod F G ihF ihG =>
+  | prod F G _ ihF ihG =>
     refine Core.Rel.le_iff.2 fun x y ⟨b, hb, hy⟩ => ?_
     rcases hy with ⟨c, hc, hm⟩ | ⟨c, hc, hm⟩
     · obtain rfl := hc
@@ -177,7 +177,7 @@ theorem PF.mem_lax (F : PF Obj) {X Y : Type} (R : Core.Rel X Y) :
     · obtain rfl := hc
       obtain ⟨z, hz, hR⟩ := Core.Rel.le_iff.1 ihG x.2 y ⟨_, hb.2, hm⟩
       exact ⟨z, Or.inr ⟨x.2, rfl, hz⟩, hR⟩
-  | sum F G ihF ihG =>
+  | sum F G _ ihF ihG =>
     refine Core.Rel.le_iff.2 fun x y ⟨b, hb, hy⟩ => ?_
     rcases x with a | a <;> rcases b with c | c
     · obtain ⟨z, hz, hR⟩ := Core.Rel.le_iff.1 ihF a y ⟨c, Core.Rel.sumMap_inl_inl.1 hb, junc_inl.1 hy⟩
@@ -188,7 +188,7 @@ theorem PF.mem_lax (F : PF Obj) {X Y : Type} (R : Core.Rel X Y) :
       exact ⟨z, junc_inr.2 hz, hR⟩
 
 /-- `F(T(R)) ∋ᶠ ∋ ⊑ ∋ᶠ ∋ R`: lax naturality of the composite's membership, from `PF.mem_lax` at `T(R)` and `listMem_lax`. -/
-theorem PF.memT_lax (F : PF Obj) {X Y : Type} (R : Core.Rel X Y) :
+theorem PF.memT_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : Core.Rel X Y) :
     Core.Rel.comp (F.mapDen (listRelator.map R)) (F.memT Y) ⊑ Core.Rel.comp (F.memT X) R := by
   refine Core.Rel.le_iff.2 fun x y ⟨b, hb, c, hc, hy⟩ => ?_
   obtain ⟨z, hz, hall⟩ := Core.Rel.le_iff.1 (F.mem_lax (listRelator.map R)) x c ⟨b, hb, hc⟩
@@ -198,16 +198,16 @@ theorem PF.memT_lax (F : PF Obj) {X Y : Type} (R : Core.Rel X Y) :
 /-! ### locality: `F(R)` at `a` reads `R` only at the points `a ∋ᶠ` -/
 
 /-- **Locality of `F(R)`**: if `R` and `S` agree at the points `a ∋ᶠ`, then `F(R)` and `F(S)` agree at `a`. -/
-theorem PF.mapDen_local (F : PF Obj) {X Y : Type} (R S : Core.Rel X Y) (a : F.El X)
+theorem PF.mapDen_local {b : Bool} (F : PF Obj b) {X Y : Type} (R S : Core.Rel X Y) (a : F.El X)
     (h : ∀ x, F.mem X a x → ∀ y, R x y ↔ S x y) (b : F.El Y) : F.mapDen R a b ↔ F.mapDen S a b := by
   induction F with
   | one => exact Iff.rfl
   | const C => exact Iff.rfl
   | X => exact h a rfl b
-  | prod F G ihF ihG =>
+  | prod F G _ ihF ihG =>
     exact and_congr (ihF a.1 (fun x hx => h x (Or.inl ⟨a.1, rfl, hx⟩)) b.1)
       (ihG a.2 (fun x hx => h x (Or.inr ⟨a.2, rfl, hx⟩)) b.2)
-  | sum F G ihF ihG =>
+  | sum F G _ ihF ihG =>
     rcases a with a | a <;> rcases b with c | c
     · exact (Core.Rel.sumMap_inl_inl.trans (ihF a (fun x hx => h x (junc_inl.2 hx)) c)).trans
         Core.Rel.sumMap_inl_inl.symm
@@ -217,7 +217,7 @@ theorem PF.mapDen_local (F : PF Obj) {X Y : Type} (R S : Core.Rel X Y) (a : F.El
         Core.Rel.sumMap_inr_inr.symm
 
 /-- Locality of the composite `F(T(R))`: it reads `R` only at the points `a ∋ᶠ ∋`. -/
-theorem PF.memT_local (F : PF Obj) {X Y : Type} (R S : Core.Rel X Y) (a : F.El (List X))
+theorem PF.memT_local {b : Bool} (F : PF Obj b) {X Y : Type} (R S : Core.Rel X Y) (a : F.El (List X))
     (h : ∀ x, F.memT X a x → ∀ y, R x y ↔ S x y) (b : F.El (List Y)) :
     F.mapDen (listRelator.map R) a b ↔ F.mapDen (listRelator.map S) a b :=
   F.mapDen_local _ _ a (fun l hl _ => All2.local_iff fun x hx y => h x ⟨l, hl, hx⟩ y) b
