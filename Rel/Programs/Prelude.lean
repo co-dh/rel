@@ -62,7 +62,6 @@ rel_program prelude where
     -- first element `inr`, the reversed `xs` (`r`, the left fold of `cons`) follows as `inl`s; `s` is `cons` on (acc, x)
     cat : [α]×[α] ⟶ [α] ≜ ⟨π₂ inr, π₁ r F(inl)⟩ cons ⦇[nil, ((𝟙×inr°) π₂) ∪ ((𝟙×inl°) s)]⦈ where s ≜ ⟨π₂,π₁⟩cons, r ≜ ⦇[nil, s]⦈   -- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys
     snoc : [α]×α ⟶ [α] ≜ (𝟙×τ) cat                                 -- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x]
-    alpha : 1+(α×[α]) ⟶ [α] ≜ [nil, cons]
     fold1(w : α ⟶ β, S : α×β ⟶ β) : [α] ⟶ β ≜ ⦇[inl, (((𝟙×inl°) π₁ w) ∪ ((𝟙×inr°) S)) inr]⦈ʳ inr°
 
     head : [α] ⟶ α ≜ at(0)                                       -- B&dM p.267 head = outl cons°
