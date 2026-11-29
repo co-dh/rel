@@ -86,7 +86,7 @@ run_cmd do
     let gT := listT (pairT (mkConst ``String) (mkConst ``Gen.Gv))
     let (η1, gs) ← liftTermElabM (unsafe Meta.evalExpr (Code × List (String × Gen.Gv)) (pairT (mkConst ``Code) gT)
       (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``Code) gT (mkConst (n ++ `shares)) (mkConst (n ++ `expanded))))
-    let (ds, _, _, _, _, fs, _) ← match ← liftTermElabM (Expand.reread n) with
+    let (ds, _, _, _, _, fs, _) ← match ← liftTermElabM (Expand.reread n (check := false)) with
       | .ok r => pure r
       | .error e => throwError "TestCompile: re-reading {n}: {e}"
     for (x, _) in ds do
@@ -195,4 +195,15 @@ run_cmd do
     throwError "TestCompile: {slow.length} programs cost this gate over {gateMs} ms each (program, ms): {slow}; \
       give each a small instance, and move the large one to Bench/ (`make bench`)"
 
+
+-- `reread ... (check := false)` skips the certificates (`theoremChecks`); its definitions and the `Once`s it builds
+-- are those of the full read. One program here: the full read of every program costs what the skip saves.
+run_cmd do
+  let n := ``Rel.Programs.cylinder
+  let .ok (ds, _, _, _, _, fs, _) ← liftTermElabM (Expand.reread n (check := false))
+    | throwError "TestCompile: re-reading {n} without certificates"
+  let .ok (ds', _, _, _, _, fs', _) ← liftTermElabM (Expand.reread n)
+    | throwError "TestCompile: re-reading {n}"
+  unless ds.length == ds'.length && (ds.zip ds').all (fun ((x, r), (y, r')) => x == y && (Tm.diffAt id (fun _ => "") [] r r').isNone) && fs.map (·.key) == fs'.map (·.key) do
+    throwError "TestCompile: the read of {n} without certificates differs from the full read"
 end Rel.Lang.TestCompile
