@@ -242,4 +242,60 @@ theorem packT_tabSpecWF (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} :
       mapM_extends hE3 hr1, hr3]
     rfl
 
+/-- **`compB` builds `Tab.compPairs`**, one block or many: `compWithB_builds` at `compPairs_eq_compFrom`. -/
+theorem compPairsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (a b c : Obj) : CompPairsSpec compB a b c :=
+  fun hLk hLv hSk hSv hL hS hLW hSW hp hpre hpost hw hfo hkk =>
+    compWithB_builds hc h63 a b c (packT_tabSpecWF h63) hLW hSW hLk hLv hSk hSv hL hS (compPairs_eq_compFrom hp) hpre hpost hw hfo
+      fun fg2 W ys he hf ho2 hsk hsv hr => hkk fg2 W ys he hf ho2 (ColsOf.shape a hLk hsk) (ColsOf.shape c hSv hsv) hr
+
+/-- **`pairB` builds `Tab.pair`**: the rebracketing of the key (`repath`) keeps the registers, and `compB` builds the
+    `compPairs` of the rebracketed `R` with `S` (`compPairsB_builds`). -/
+theorem pairB_builds {A B C : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    {fg : Array Fun × Array Fun} {R : Tab A B}
+    {S : Tab A C} {T : Tab A (.prod B C)} {RB SB : TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
+    (hRW : R.WF) (hSW : S.WF) (hRk : ColsOf A RB.key) (hRv : ColsOf B RB.val) (hSk : ColsOf A SB.key) (hSv : ColsOf C SB.val)
+    (hR : RB.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
+    (hS : SB.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
+    (hp : R.pair S = .ok T) (hfo : Ordered fg.1)
+    (hpre : CompPre (.prod A B) A C ⟨R.n, (R.key, R.val), R.key⟩ S)
+    (hpost : ∀ T' : Tab (.prod A B) C, Tab.compPairs (⟨R.n, (R.key, R.val), R.key⟩ : Tab (.prod A B) A) S = .ok T' →
+      CompPost (.prod A B) A C ⟨R.n, (R.key, R.val), R.key⟩ T')
+    (hw : CompWithPre (.prod A B) A C Tab.blockRows ⟨R.n, (R.key, R.val), R.key⟩ S)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+      Ordered fg2.1 → ColsOf A U.key → ColsOf (.prod B C) U.val →
+      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
+      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (pairB A B C RB SB >>= kk) rs out := by
+  simp only [Tab.pair, Functor.map, Except.map] at hp
+  split at hp
+  · cases hp
+  rename_i T' hT'
+  cases hp
+  simp only [TabB.regs] at hR hS
+  obtain ⟨hn, hx⟩ := mapM_get_cons hR
+  simp only [Cols.regs_append] at hx
+  obtain ⟨hx1, hx2⟩ := mapM_split (ColsOf.regs_length hRk R.key) hx
+  obtain ⟨k1, e1, g1, r1⟩ := repath_eq A (pre := ".1") hRk
+  obtain ⟨v1, e2, g2, r2⟩ := repath_eq B (pre := ".2") hRv
+  unfold pairB
+  simp only [bind_assoc, e1, e2, pure_bind]
+  refine compPairsB_builds hc h63 (.prod A B) A C (L := ⟨R.n, (R.key, R.val), R.key⟩) (TL := ⟨RB.n, k1 ++ v1, RB.key⟩)
+    ?_ ?_ hSk hSv ?_ ?_ (show Vals.WF (A := .prod A B) (R.key, R.val) ∧ Vals.WF R.key from ⟨⟨hRW.1, hRW.2⟩, hRW.1⟩) hSW hT' hpre (hpost _ hT') hw hfo ?_
+  · exact ⟨k1, v1, rfl, g1, g2⟩
+  · exact hRk
+  · simp only [TabB.regs, Cols.regs_append, r1, r2, List.mapM_cons, hn, List.mapM_append, hx2, hx1]
+    rfl
+  · exact hS
+  · intro fg2 U ys he hf ho hU1 hU2 hU
+    obtain ⟨c1, c2, h, h1, h2⟩ := hU1
+    obtain ⟨c1', e3, g3, r3⟩ := repath_eq A (pre := "") h1
+    obtain ⟨c2', e4, g4, r4⟩ := repath_eq B (pre := ".1") h2
+    obtain ⟨v', e5, g5, r5⟩ := repath_eq C (pre := ".2") hU2
+    have ht : U.key.take (objWidth A) = c1 := by rw [h]; simp [← ColsOf.length_eq h1]
+    have hd : U.key.drop (objWidth A) = c2 := by rw [h]; simp [← ColsOf.length_eq h1]
+    simp only [ht, hd, e3, e4, e5, pure_bind]
+    refine hkk fg2 ⟨U.n, c1', c2' ++ v'⟩ ys he hf ho g3 ⟨c2', v', rfl, g4, g5⟩ ?_
+    simp only [TabB.regs, h, Cols.regs_append, r3, r4, r5] at hU ⊢
+    simpa [ValsB.regVals, List.append_assoc] using hU
+
 end Rel.Lang.Plan
