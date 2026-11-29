@@ -2,6 +2,9 @@ module
 
 public import Rel.RepCata
 public import Rel.RepWhere
+public import Rel.RepSeen
+public import Rel.RepMerge
+public import Rel.Lang.GenKFold
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -89,14 +92,14 @@ theorem levels_prologue {n m T : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {w
 /-- **A stable grade by `key` keeps each key class in index order**: the class `k` read through the grade is the
 class read in place (`levelOf` is the latter when `key` is a node's depth). -/
 theorem grade_filter {g : List Nat} {N : Nat} {le : Nat → Nat → Bool} (key : Nat → Nat)
-    (hle : ∀ i j, le i j = true ↔ key i ≤ key j) (hp : g.Perm (List.range N))
+    (hle : ∀ i < N, ∀ j < N, le i j = true ↔ key i ≤ key j) (hp : g.Perm (List.range N))
     (hs : g.Pairwise fun i j => le i j = true ∧ (le j i = true → i < j)) (k : Nat) :
     g.filter (key · == k) = (List.range N).filter (key · == k) := by
   apply List.Perm.eq_of_pairwise (le := (· < ·)) (fun a b _ _ h1 h2 => by omega) _
     (List.pairwise_lt_range.filter _) (hp.filter _)
   refine List.Pairwise.imp_of_mem (fun {a b} ha hb h => ?_) (hs.filter _)
-  simp only [List.mem_filter, beq_iff_eq] at ha hb
-  exact h.2 ((hle b a).2 (by omega))
+  simp only [List.mem_filter, beq_iff_eq, hp.mem_iff, List.mem_range] at ha hb
+  exact h.2 ((hle b hb.1 a ha.1).2 (by omega))
 
 /-- Positions of a list holding `k` under `key`, mapped through the list, are its elements holding `k`. -/
 theorem filter_positions (g : List Nat) (key : Nat → Nat) (k : Nat) :
@@ -162,5 +165,85 @@ theorem dn_depth {α : Type} {m : USize} (d : Arr .i64 m) (ar : α → Nat) (rs 
   rw [ofFn_ds d _ hau, ofFn_ds d _ ha] at hD
   rw [Arr.get_i64, Arr.get_i64] at hD
   exact word_diff _ _ D (by simp at hD2; omega) hD
+
+/-- The `kasc` key of a depth: the order code of its word. -/
+def depKey (a : Nat) : List UInt64 := [ordCode 8 false true a.toUInt64]
+
+theorem depKey_inj {a b : Nat} (ha : a < 2 ^ 63) (hb : b < 2 ^ 63) : depKey a = depKey b ↔ a = b := by
+  have h1 := Lang.ordCode_i64_nonneg ha
+  have h2 := Lang.ordCode_i64_nonneg hb
+  simp only [depKey, List.cons.injEq, and_true]
+  constructor
+  · intro h; have := congrArg UInt64.toNat h; omega
+  · rintro rfl; rfl
+
+/-- A null-free `i64` key column is its words' order codes. -/
+theorem ascKeys_i64 (T : USize) {dn : Enc} (hn : hasNul dn = false) :
+    ascKeys T [(.atom .i64, dn)] = [(raw .i64 T dn).map (ordCode 8 false true)] := by
+  simp [ascKeys, ascKey, nulCodes, nulWords, hn, ascOrd, ascLayout, orderKind]
+  intro a _; rfl
+
+/-- Row `i` of the code column of depths `dep` is `depKey (dep i)`. -/
+theorem dn_code {T : USize} {dn : Enc} {dep : Nat → Nat} (hs : (raw .i64 T dn).size = T.toNat)
+    (hd : ∀ t < T.toNat, (raw .i64 T dn)[t]?.getD 0 = (dep t).toUInt64) {i : Nat} (hi : i < T.toNat) :
+    ((raw .i64 T dn).map (ordCode 8 false true))[i]?.getD 0 = ordCode 8 false true (dep i).toUInt64 := by
+  have h := hd i hi
+  rw [Array.getElem?_eq_getElem (by omega), Option.getD_some] at h
+  rw [Array.getElem?_map, Array.getElem?_eq_getElem (by omega)]
+  simp [h]
+
+/-- On depths below `2^63`, `lexLe` of the code column is the order of the depths. -/
+theorem dn_lexLe {T : USize} {dn : Enc} {dep : Nat → Nat} (hs : (raw .i64 T dn).size = T.toNat)
+    (hd : ∀ t < T.toNat, (raw .i64 T dn)[t]?.getD 0 = (dep t).toUInt64) (h63 : ∀ t < T.toNat, dep t < 2 ^ 63)
+    {i j : Nat} (hi : i < T.toNat) (hj : j < T.toNat) :
+    lexLe [(raw .i64 T dn).map (ordCode 8 false true)] i j = true ↔ dep i ≤ dep j := by
+  have h1 := Lang.ordCode_i64_nonneg (h63 i hi)
+  have h2 := Lang.ordCode_i64_nonneg (h63 j hj)
+  simp only [lexLe, dn_code hs hd hi, dn_code hs hd hj, Bool.and_true, Bool.or_eq_true, decide_eq_true_eq,
+    beq_iff_eq]
+  constructor
+  · rintro (h | h)
+    · have := UInt64.lt_iff_toNat_lt.1 h; omega
+    · have := congrArg UInt64.toNat h; omega
+  · intro h
+    rcases Nat.lt_or_eq_of_le h with h | h
+    · exact Or.inl (UInt64.lt_iff_toNat_lt.2 (by omega))
+    · exact Or.inr (by rw [h])
+
+/-- **The kasc step of `Tab.levels`** (c6.2): sorting the nodes by their depths `dep` (the `dn` words) answers one sorted
+column `dv` and a grade `g` that is a permutation of the nodes, keeps each depth's nodes in node order (`grade_filter`),
+puts the depths in order, and sorted row `q` has the key `depKey (dep g[q])` (what `kseen` reads). -/
+theorem levels_kasc {T : USize} {dr db dn : Enc} {dep : Nat → Nat} (hdn : colMap .sub T dr db = .ok dn)
+    (hd : ∀ t < T.toNat, (raw .i64 T dn)[t]?.getD 0 = (dep t).toUInt64) (h63 : ∀ t < T.toNat, dep t < 2 ^ 63)
+    {vs : List Enc} {p : Enc} (ha : kasc T [(.atom .i64, dn)] = .ok (vs, p)) :
+    ∃ (dv : Enc) (g : List Nat), vs = [dv] ∧ g.Perm (List.range T.toNat) ∧ raw .i64 T p = (g.map Nat.toUInt64).toArray ∧
+      (∀ k, g.filter (dep · == k) = (List.range T.toNat).filter (dep · == k)) ∧
+      (g.Pairwise fun i j => dep i ≤ dep j) ∧
+      ∀ q < T.toNat, seenKey T [(.atom .i64, dv)] q = depKey (dep (g.getD q 0)) := by
+  obtain ⟨-, hwf, hnn⟩ := colMap_closed (by lockstep) hdn
+  have hs := size_raw (t := .i64) T dn hwf (by decide) (by decide) (by decide)
+  obtain ⟨-, -, hperm, hvl, -⟩ := asc_perm T _ vs p ha
+  obtain ⟨dv, rfl⟩ : ∃ dv, vs = [dv] := by
+    match vs, hvl with
+    | [dv], _ => exact ⟨dv, rfl⟩
+  obtain ⟨-, -, hraw, hseen⟩ := kasc_grade ha (fun x hx => ⟨.i64, by simp at hx; subst hx; exact hwf⟩)
+  obtain ⟨hgp, hgs⟩ := ascGrade_spec T.toNat (ascKeys T [(.atom .i64, dn)])
+  rw [ascKeys_i64 T hnn] at hgp hgs hraw
+  simp only [ascKeys_i64 T hnn] at hseen
+  refine ⟨dv, _, rfl, hgp, hraw, fun k => ?_, ?_, fun q hq => ?_⟩
+  · exact grade_filter (le := lexLe [(raw .i64 T dn).map (ordCode 8 false true)]) dep
+      (fun i hi j hj => dn_lexLe hs hd h63 hi hj) hgp hgs k
+  · refine List.Pairwise.imp_of_mem (fun {a b} ha hb h => ?_) hgs
+    rw [hgp.mem_iff, List.mem_range] at ha hb
+    exact (dn_lexLe hs hd h63 ha hb).1 h.1
+  · have hql : q < (ascGrade T.toNat [(raw .i64 T dn).map (ordCode 8 false true)]).length := by
+      rw [hgp.length_eq]; simpa using hq
+    have hz : (List.map (fun x => x.fst) [((AscKey.atom QAtomicType.i64), dn)]).zip [dv] = [(.atom .i64, dv)] := rfl
+    rw [hz] at hseen
+    rw [hseen q hql]
+    have hm := (hgp.mem_iff (a := _)).1 (List.getElem_mem hql)
+    rw [List.mem_range] at hm
+    simp only [seenKey, ascKeys_i64 T hnn, List.map_cons, List.map_nil, dn_code hs hd hm, depKey,
+      List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hql, Option.getD_some]
 
 end Rel
