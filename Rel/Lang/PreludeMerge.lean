@@ -174,11 +174,13 @@ def Tm.mergeDef {B : Obj} (Q : Tm B B) : Tm (.prod (.arr B) (.arr B)) (.arr B) :
         (.comp (.comp (.pair (.pair .id Tm.nil) (.prim (rowOf "cat")) : Tm (.prod (.arr B) (.arr B)) (.prod 𝕊 (.arr B))) (.arg (.prim (rowOf "loop") : Tm (.prod 𝕊 (.arr B)) 𝕊)
           (.comp (.outl : Tm (.prod 𝕊 B) 𝕊) (.join
             (.comp (.var 4 : Tm 𝕊 𝕊)
-              (.pair (.pair (.comp (.comp .outl .outl) (Tm.cutLit B `drop 5 .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
+              (.pair (.pair (.comp (.comp .outl .outl) (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) [B] 1
+                .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
                   "000000000000008001000000000000000a0000000000000000"])) (.comp .outl .outr))
                 (.comp (.pair .outr (.var 2 : Tm 𝕊 B)) (.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B)))))
             (.comp (.diff .id (.var 4))
-              (.pair (.pair (.comp .outl .outl) (.comp (.comp .outl .outr) (Tm.cutLit B `drop 5 .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
+              (.pair (.pair (.comp .outl .outl) (.comp (.comp .outl .outr) (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) [B] 1
+                .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
                   "000000000000008001000000000000000a0000000000000000"])))
                 (.comp (.pair .outr (.var 3 : Tm 𝕊 B)) (.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))))))))) .outr))
         (.join (.dom (.comp (.pair (.var 2 : Tm 𝕊 B) (.var 3))
