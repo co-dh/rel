@@ -9,12 +9,11 @@ open Tab Rel.Lang Rel.Alg Rel
 open Rel.Programs.prelude in
 rel_program takeDrop where
     obj N = 0…9
-    obj Z
     obj K = {a,b}
     x : K ⟶ [N] ≜ {(a, 3 1 2), (b, [1])}
-    m1 : 1 ⟶ Z ≜ {(∗,-1)}
-    p1 : 1 ⟶ Z ≜ {(∗,1)}
-    p2 : 1 ⟶ Z ≜ {(∗,2)}
+    m1 : 1 ⟶ ℤ ≜ {(∗,-1)}
+    p1 : 1 ⟶ ℤ ≜ {(∗,1)}
+    p2 : 1 ⟶ ℤ ≜ {(∗,2)}
     test x take(p2) = {(a, 3 1)}
     test x take(m1) = {(a, [2]), (b, [1])}
     test x drop(p1) = {(a, 1 2), (b, [])}

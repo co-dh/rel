@@ -105,8 +105,8 @@ rel_program native1a where
     bc : N ⟶ N ≜ bn [{(∗,0)}, 𝟙]
     -- `sum` and `sums` at `i64` with a wrapping row (cell 1, key 1 from position 1 on: dropped), and `sum` at `f64`
     obj I
-    d1 : 1 ⟶ N ≜ {(∗,1)}
-    m1 : 1 ⟶ I ≜ {(∗,-1)}
+    d1 : 1 ⟶ ℤ ≜ {(∗,1)}
+    m1 : 1 ⟶ ℤ ≜ {(∗,-1)}
     obj F : f64
     bg : N ⟶ [I] ≜ {(1,9223372036854775807 1),(2,5 6),(3,[]),(4,7 0)}
     sb : N ⟶ I ≜ bg sum

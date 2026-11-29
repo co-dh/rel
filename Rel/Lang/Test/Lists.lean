@@ -60,7 +60,7 @@ rel_program ats where
     obj N = 0…9
     obj K = {a,b}
     x : K ⟶ [N] ≜ ⟨{(a,3),(b,1)}, Λ({(a,1),(a,2),(b,5)})⟩cons
-    d1 : 1 ⟶ N ≜ {(∗,1)}
+    d1 : 1 ⟶ ℤ ≜ {(∗,1)}
     print x at(0)
     print x at(1)
     print x at(2)
