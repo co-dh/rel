@@ -945,6 +945,15 @@ partial def OExp.open (xs : List String) (vs : List (String × OTy)) : OExp → 
   | .list a | .fix _ a => a.open xs vs
   | .app _ _ as => as.flatMap (·.open xs vs)
 
+/-- The rows of `F` in sum-of-products form, each as (number of `X` positions, has a payload): a payload is a `const`
+    other than the unit `u`. Products distribute over sums, so `(1+A)×X` has the rows of `X + A×X`. -/
+def PF.rows (u : OTy) : {b : Bool} → PF OTy b → List (Nat × Bool)
+  | _, .one => [(0, false)]
+  | _, .const A => [(0, A != u)]
+  | _, .X _ => [(1, false)]
+  | _, .sum f g _ => f.rows u ++ g.rows u
+  | _, .prod f g _ => (f.rows u).flatMap fun (m, p) => (g.rows u).map fun (n, q) => (m + n, p || q)
+
 mutual
 /-- `o` as the program wrote it, resolved: an alias stands for its definition, a variable for its object in `vs`,
     one use's instantiation (§e). -/
@@ -976,7 +985,13 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
     if args.length + 1 != xs.length then
       throw ⟨q, s!"fix({n}): `{n}` has {xs.length} positions and fix takes the last as the recursion, so it needs {xs.length - 1} objects, found {args.length}"⟩
     match ← pfOfExp env s!"fix({n})" xs ((xs.zip (← args.mapM (oty env vs)))) body with
-    | ⟨true, F⟩ => pure (.fix F)
+    | ⟨true, F⟩ =>
+      -- LF-6: a chain (every row at most one `X`) with a payload is a list; one object has one spelling, `[A]`
+      let rs := F.rows env.one
+      if rs.all (·.1 ≤ 1) && rs.any (·.2) then
+        throw ⟨q, if rs.any (· == (0, false)) then "fix(…) is the list [A]; write [A]"
+          else "fix(…) is the non-empty list, a sub-object of [A]; write [A] and use fold1"⟩
+      pure (.fix F)
     | ⟨false, _⟩ => throw ⟨q, s!"fix({n}): every row of `{n}` has the position, so fix({n}) has no value; `{n}` needs a base row (a constant, 1, or a + with a summand that has no position)"⟩
 
 /-- The body of `obj G(xs) = …` as a `PF`: the position `i` of `xs` is `X i` unless `vs` gives it an object, then a
