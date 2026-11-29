@@ -405,5 +405,119 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
   exact hkk fg8 W R8 (fun h => hE8 (X22 (X3 h))) (FExt.trans hF19' he8) (hG19'.trans hf8) ho8 (hsk.trans hsh2)
     (hsv.trans hsh3) hreg
 
-end Rel.Lang.Plan
+/-! ### `ldivOfB`'s builders: `Typed`, `Runs` -/
 
+theorem Typed.selectB {m : Nat} {keep : Nat → Nat → Nat → Bld Nat} {R S : TabB}
+    (hkeep : ∀ a b c, m ≤ a → m ≤ b → m ≤ c → Typed m (fun r => m ≤ r) (keep a b c))
+    (hR : AllGe m R.regs) (hS : AllGe m S.regs) : Typed m (fun U => AllGe m U.regs) (Plan.selectB keep R S) := by
+  rw [selectB_eq]
+  refine Typed.funT (fun a ha => ?_) fun Us hU => ?_
+  · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_append] at ha
+    exact ha.elim (hR a) (hS a)
+  rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+  exact Typed.selBody hkeep (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))
+
+theorem Typed.crossB {m n k : Nat} {xs ys : Cols} (hn : m ≤ n) (hk : m ≤ k) (hxs : AllGe m (Cols.regs xs))
+    (hys : AllGe m (Cols.regs ys)) :
+    Typed m (fun r : Nat × Cols × Cols => m ≤ r.1 ∧ AllGe m (Cols.regs r.2.1) ∧ AllGe m (Cols.regs r.2.2))
+      (Plan.crossB n k xs ys) := by
+  unfold Plan.crossB; simp only [discard_eq]
+  refine (Typed.lit _).bind fun z hz => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
+    fun c hc => ?_
+  refine (Typed.ite hc ((Typed.lit _).bind fun l hl => Typed.pure fun a ha => by simp at ha; subst ha; exact hl)
+    ((Typed.lit _).bind fun l hl => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
+      fun d hd => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
+      fun e he => Typed.pure fun a ha => by simp at ha; subst ha; exact he)).bind fun r hr => ?_
+  refine (Typed.nth hr 0 _).bind fun past hpast => ?_
+  refine Typed.bind (Q := fun _ : PUnit => True) ((Typed.ite hpast (Typed.bind (Q := fun _ : PUnit => True)
+    ((Typed.emitGe (i := .fail _ #[n, k]) (by
+      intro a ha; simp [reads] at ha; rcases ha with rfl | rfl <;> assumption) 0).bind fun _ _ => Typed.pure ?_)
+    fun _ _ => Typed.pure ?_) (Typed.pure ?_)).bind fun _ _ => Typed.pure ?_) fun _ _ => ?_
+  any_goals (first | trivial | (intro a h; simp at h))
+  refine (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun T hT => ?_
+  refine (Typed.lit _).bind fun l2 hl2 => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
+    fun s hs => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun lt hlt => ?_
+  refine (Typed.guard hlt (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun _ _ => ?_
+  refine (Typed.call1 (by intro a ha; simp at ha; subst ha; assumption)).bind fun w hw => ?_
+  refine Typed.constB.bind fun cc hcc => Typed.posB.bind fun p1 hp1 => (Typed.mapB hT hp1 hcc).bind fun i1 hi1 =>
+    (Typed.gatherCols hT n xs hn hxs).bind fun c1 hc1 => Typed.posB.bind fun p2 hp2 => (Typed.mapB hT hp2 hcc).bind
+    fun i2 hi2 => (Typed.gatherCols hT k ys hk hys).bind fun c2 hc2 => Typed.pure ⟨hT, hc1, hc2⟩
+
+/-- `groupFoldB` runs: its `funW` body does, and is typed there (as `Typed.groupFoldB`). -/
+theorem Runs.groupFoldB (op : Kernel.Op) (n g f m : Nat) (z : UInt64) (x : Nat) :
+    Runs (fun _ => True) (Plan.groupFoldB op n g f m z x) := by
+  unfold Plan.groupFoldB
+  refine (Runs.funW (k := 1) (P := fun _ _ => True) (fun n' es hl => ?_) fun m' n' es hn hes => ?_).bind fun q hq => ?_
+  · match es, hl with
+    | [g', x'], _ =>
+      exact (Runs.wordsB _ _).bind fun _ _ => (Runs.scatterB _ _ _ _ _ _).bind fun _ _ => (Runs.wordsB _ _).bind
+        fun _ _ => (Runs.scanB _ _ _ _ _).bind fun r hr => (Runs.nth _ (by omega)).bind fun _ _ =>
+        (Runs.scatterB _ _ _ _ _ _).bind fun _ _ => Runs.pure rfl
+    | [], h | [_], h | _ :: _ :: _ :: _, h => exact absurd h (by simp)
+  · rcases es with _ | ⟨g', _ | ⟨x', _ | ⟨_, _⟩⟩⟩
+    · exact Typed.throw _
+    · exact Typed.throw _
+    · have hx' : m' ≤ x' := hes x' (by simp)
+      exact Typed.wordsB.bind fun _ _ => Typed.scatterB.bind fun s hs => Typed.wordsB.bind
+        fun zr hzr => (Typed.scanB hn (fun s' h => by cases h; exact hs)
+          (by intro a ha; simp at ha; omega)).bind fun r hr => (Typed.nth hr 0 _).bind fun _ _ =>
+        Typed.scatterB.bind fun o ho => Typed.pure trivial
+    · exact Typed.throw _
+  · obtain ⟨l, es⟩ := q
+    match es, hq with
+    | [P], _ => exact Runs.pure trivial
+    | [], h | _ :: _ :: _, h => exact absurd h (by simp)
+
+theorem Runs.coreflB (n : Nat) (cs : Cols) :
+    Runs (fun U => Cols.shape U.key = Cols.shape cs ∧ Cols.shape U.val = Cols.shape cs) (Plan.coreflB n cs) := by
+  unfold Plan.coreflB
+  exact (Runs.nubB n cs).bind fun r hr => Runs.pure ⟨hr, hr⟩
+
+theorem Runs.crossB (n k : Nat) (xs ys : Cols) :
+    Runs (fun r : Nat × Cols × Cols => Cols.shape r.2.1 = Cols.shape xs ∧ Cols.shape r.2.2 = Cols.shape ys)
+      (Plan.crossB n k xs ys) := by
+  unfold Plan.crossB; simp only [discard_eq]
+  refine (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun c _ => ?_
+  refine (Runs.ite (k := 1) ((Runs.lit _).bind fun _ _ => Runs.pure rfl)
+    ((Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+      Runs.pure rfl)).bind fun r hr => ?_
+  refine (Runs.nth _ (by omega)).bind fun past _ => ?_
+  refine Runs.bind (Q := fun _ : PUnit => True) ((Runs.ite (k := 0) (Runs.bind (Q := fun _ : PUnit => True) ((Runs.emit _ _).bind fun _ _ => Runs.pure (Q := fun _ => True) trivial) fun _ _ => Runs.pure rfl) (Runs.pure rfl)).bind fun _ _ => Runs.pure (Q := fun _ => True) trivial) fun _ _ => ?_
+  refine (Runs.call1 _ (by rfl)).bind fun T _ => (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+    (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.guard _ _ _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+    (Runs.constB _ _).bind fun _ _ => Runs.posB.bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ =>
+    (Runs.gatherCols _ _ _ _).bind fun _ h1 => Runs.posB.bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ =>
+    (Runs.gatherCols _ _ _ _).bind fun _ h2 => Runs.pure ⟨h1, h2⟩
+
+theorem Runs.selectB {A C : Obj} {keep : Nat → Nat → Nat → Bld Nat} {R S : TabB}
+    (hkeep : ∀ a b c, Runs (fun _ => True) (keep a b c))
+    (htk : ∀ lv a b c, lv ≤ a → lv ≤ b → lv ≤ c → Typed lv (fun r => lv ≤ r) (keep a b c))
+    (hRk : ColsOf A R.key) (hRv : ColsOf C R.val) (hSk : ColsOf A S.key) (hSv : ColsOf C S.val) :
+    Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape R.val) (Plan.selectB keep R S) := by
+  rw [selectB_eq]
+  refine (Runs.funT (Q := fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape R.val)
+    (fun Us hsh => ?_) fun m Us hU => ?_).mono fun V ⟨U, hU, h1, h2⟩ => ⟨h1.trans hU.1, h2.trans hU.2⟩
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨_, _⟩⟩⟩ <;>
+      simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false, and_true] at hsh
+    obtain ⟨⟨a1, a2⟩, a3, a4⟩ := hsh
+    try dsimp only
+    unfold Plan.selBody
+    refine (Runs.catB _ _).bind fun q _ => ?_
+    obtain ⟨n, off⟩ := q
+    dsimp only
+    refine (Runs.wordsB _ _).bind fun _ _ => (Runs.scatterB _ _ _ _ _ _).bind fun _ _ => ?_
+    refine (Runs.concatB A (ColsOf.shape A hRk a1) (ColsOf.shape A hSk a3) _ _ _ _).bind fun ks hk => ?_
+    refine (Runs.concatB C (ColsOf.shape C hRv a2) (ColsOf.shape C hSv a4) _ _ _ _).bind fun vs hv => ?_
+    refine (Runs.ascSeenB _ _).bind fun q _ => ?_
+    obtain ⟨M, g, f, p⟩ := q
+    refine (Runs.gatherB _ _ _ _).bind fun _ _ => (Runs.groupFoldB _ _ _ _ _ _ _).bind fun _ _ =>
+      (Runs.groupFoldB _ _ _ _ _ _ _).bind fun _ _ => (hkeep _ _ _).bind fun _ _ => (Runs.whereB _ _).bind fun q _ => ?_
+    obtain ⟨k, sel⟩ := q
+    exact (Runs.gatherB _ _ _ _).bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ =>
+      (Runs.gatherCols _ _ _ _).bind fun _ h1 => (Runs.gatherCols _ _ _ _).bind fun _ h2 =>
+      Runs.pure ⟨h1.trans (hk.trans a1), h2.trans (hv.trans a2)⟩
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+    exact (Typed.selBody (htk m) (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))).mono
+      fun _ _ => trivial
+
+end Rel.Lang.Plan
