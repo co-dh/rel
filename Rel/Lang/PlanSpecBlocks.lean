@@ -55,9 +55,9 @@ theorem addB_buildsE {fg : Array Fun × Array Fun} {rs : Array Val} {a b : Nat} 
 theorem compRound_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A C : Obj} {A0 : TabB}
     {blk : Nat → Bld TabB} {bm : Nat → Except String (Tab A C)} {rs0 : Array Val} {Cn one : Nat} {nb i : USize}
     {X Y Bk X' : Tab A C} {fg : Array Fun × Array Fun}
-    (hP : TabSpec A C Tab.pack (fun T => packT T)) (hB : BlockSpec A C rs0 bm blk)
+    (hP : TabSpecWF A C Tab.pack (fun T => packT T)) (hB : BlockSpec A C rs0 bm blk)
     (hAk : ColsOf A A0.key) (hAv : ColsOf C A0.val) (hCn : rs0[Cn]? = some (.size nb))
-    (hone : rs0[one]? = some (.size 1)) (hfo : Ordered fg.1)
+    (hone : rs0[one]? = some (.size 1)) (hfo : Ordered fg.1) (hXW : X.WF)
     (hpack : X.pack = .ok Y) (hb : bm (i + 1).toNat = .ok Bk) (hu : Y.union Bk = .ok X') (hU : UnionPre Y Bk) :
     ∃ fg', Builds abiOf fg fg'
       ((fun p => p.1.push p.2) <$> compRoundB A0 Cn one blk (List.range' rs0.size (A0.regs.length + 1)).toArray)
@@ -84,7 +84,7 @@ theorem compRound_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
   rw [e, hV]
   simp only [pure_bind, map_bind, map_pure]
   refine addB_buildsE hj (hE0 hone) fun j1 R1 hj1 m1 => ?_
-  refine hP (ColsOf.shape A hAk hsk) (ColsOf.shape C hAv hsv) (mapM_extends m1 hVX) hpack hfo
+  refine hP (ColsOf.shape A hAk hsk) (ColsOf.shape C hAv hsv) (mapM_extends m1 hVX) hXW hpack hfo
     fun fg2 W ys he2 hf2 ho2 hW1 hW2 hW => ?_
   have hWk : ColsOf A W.key := ColsOf.shape A (ColsOf.shape A hAk hsk) hW1
   have hWv : ColsOf C W.val := ColsOf.shape C (ColsOf.shape C hAv hsv) hW2
@@ -117,9 +117,10 @@ theorem usize_succ_toNat (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {i : USize} (h 
 theorem compLoop_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A C : Obj} {A0 : TabB}
     {blk : Nat → Bld TabB} {bm : Nat → Except String (Tab A C)} {rs0 : Array Val} {Cn one : Nat} {nb : USize}
     {X0 Yf : Tab A C} {fg : Array Fun × Array Fun} {init : Array Nat} {msg : String}
-    (hP : TabSpec A C Tab.pack (fun T => packT T)) (hB : BlockSpec A C rs0 bm blk)
+    (hP : TabSpecWF A C Tab.pack (fun T => packT T)) (hB : BlockSpec A C rs0 bm blk)
     (hAk : ColsOf A A0.key) (hAv : ColsOf C A0.val) (hCn : rs0[Cn]? = some (.size nb))
-    (hone : rs0[one]? = some (.size 1)) (hfo : Ordered fg.1) (hsz : init.size = A0.regs.length + 1)
+    (hone : rs0[one]? = some (.size 1)) (hfo : Ordered fg.1) (hX0 : X0.WF)
+    (hBW : ∀ j Bk, j + 1 < nb.toNat → bm (j + 1) = .ok Bk → Bk.WF) (hsz : init.size = A0.regs.length + 1)
     (hi : init.mapM (reg rs0 "loop") = .ok (tabVals X0 ++ [Val.size 0]).toArray) (h2 : 2 ≤ nb.toNat)
     (hnb : nb.toNat < 2 ^ 63)
     (hY : (List.range (nb.toNat - 1)).foldlM (fun acc j => do (← acc.pack).union (← bm (j + 1))) X0 = .ok Yf)
@@ -130,7 +131,7 @@ theorem compLoop_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
   let step : Tab A C → Nat → Except String (Tab A C) := fun acc j => do (← acc.pack).union (← bm (j + 1))
   let I : Nat → Array Val → Prop := fun left s => ∃ (i : USize) (acc : Tab A C), s = (tabVals acc ++ [Val.size i]).toArray ∧
     i.toNat + left = nb.toNat ∧ i.toNat + 2 ≤ nb.toNat ∧ (List.range i.toNat).foldlM step X0 = .ok acc ∧
-    (List.range' i.toNat (nb.toNat - 1 - i.toNat)).foldlM step acc = .ok Yf
+    (List.range' i.toNat (nb.toNat - 1 - i.toNat)).foldlM step acc = .ok Yf ∧ acc.WF
   let J : Array Val → Prop := fun o => ∃ i, o = (tabVals Yf ++ [Val.size i]).toArray
   have hsl : ∀ acc : Tab A C, ∀ i : USize, (tabVals acc ++ [Val.size i]).toArray.size = init.size := fun acc i => by
     simp [hsz, ← TabB.regs_length hAk hAv acc]
@@ -138,14 +139,14 @@ theorem compLoop_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
       s'.size = init.size ∧ (if bt then J s' else I j s') ∧ Builds abiOf fg fg'
         ((fun p => p.1.push p.2) <$> compRoundB A0 Cn one blk (List.range' rs0.size init.size).toArray)
         (rs0 ++ s) (s'.push (.bit bt)) := by
-    rintro j s ⟨i, acc, rfl, hj, hi2, hpre, hrest⟩
+    rintro j s ⟨i, acc, rfl, hj, hi2, hpre, hrest, hacc⟩
     obtain ⟨k, hk⟩ : ∃ k, nb.toNat - 1 - i.toNat = k + 1 := ⟨nb.toNat - 2 - i.toNat, by omega⟩
     rw [hk, List.range'_succ, List.foldlM_cons] at hrest
     obtain ⟨acc', hst, hrest'⟩ := except_bind_ok hrest
     obtain ⟨Y, hpk, h⟩ := except_bind_ok hst
     obtain ⟨Bk, hbk, hun⟩ := except_bind_ok h
     have hi1 := usize_succ_toNat h63 (i := i) (by omega)
-    obtain ⟨fg', hB'⟩ := compRound_builds hc h63 (i := i) (nb := nb) hP hB hAk hAv hCn hone hfo hpk (by rw [hi1]; exact hbk)
+    obtain ⟨fg', hB'⟩ := compRound_builds hc h63 (i := i) (nb := nb) hP hB hAk hAv hCn hone hfo hacc hpk (by rw [hi1]; exact hbk)
       hun (hU _ _ _ _ (by omega) hpre hpk hbk)
     refine ⟨(tabVals acc' ++ [Val.size (i + 1)]).toArray, decide (i + 1 + 1 = nb), fg', hsl acc' (i + 1), ?_,
       by rw [hsz]; simpa using hB'⟩
@@ -160,7 +161,8 @@ theorem compLoop_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
     · have hb : decide (i + 1 + 1 = nb) = false := decide_eq_false fun h => hq (hd.1 h)
       rw [hb]
       simp only [Bool.false_eq_true, if_false]
-      refine ⟨i + 1, acc', rfl, by omega, by omega, ?_, ?_⟩
+      refine ⟨i + 1, acc', rfl, by omega, by omega, ?_, ?_, Tab.union_wf hun (Tab.pack_wf hpk hacc)
+        (hBW i.toNat Bk (by omega) hbk)⟩
       · rw [hi1, List.range_succ, List.foldlM_append, hpre]
         simp only [List.foldlM_cons, List.foldlM_nil]
         show (step acc i.toNat >>= fun a => pure a) = _
@@ -168,7 +170,7 @@ theorem compLoop_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
       · rw [hi1, show nb.toNat - 1 - (i.toNat + 1) = k by omega]
         exact hrest'
   have hI0 : I nb.toNat (tabVals X0 ++ [Val.size 0]).toArray :=
-    ⟨0, X0, rfl, by simp, by simpa using h2, by simp; rfl, by simpa [List.range_eq_range'] using hY⟩
+    ⟨0, X0, rfl, by simp, by simpa using h2, by simp; rfl, by simpa [List.range_eq_range'] using hY, hX0⟩
   obtain ⟨j0, hj0⟩ : ∃ j, nb.toNat = j + 1 := ⟨nb.toNat - 1, by omega⟩
   obtain ⟨s1, bt1, fg1, -, -, hB1⟩ := hround j0 _ (hj0 ▸ hI0)
   refine ⟨fg1, ?_⟩
@@ -912,7 +914,7 @@ theorem compBlkB_atom (cn cr : Nat) (p : String) (t : QAtomicType) (cvs : Cols) 
 theorem compLoopBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) {R : Tab A B}
     {S : Tab B C} {X0 Yf : Tab A C} {A1 R1 S1 : TabB} {cn cr : Nat} {p : String} {t : QAtomicType} {cvs : Cols}
     {ce : Enc} {nb : USize} {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
-    (hP : TabSpec A C Tab.pack (fun T => packT T))
+    (hP : TabSpecWF A C Tab.pack (fun T => packT T)) (hRW : R.WF) (hSW : S.WF) (hX0 : X0.WF)
     (hAk : ColsOf A A1.key) (hAv : ColsOf C A1.val) (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val)
     (hSk : ColsOf B S1.key) (hSv : ColsOf C S1.val) (hA : TabHolds A1 X0 rs) (hR : TabHolds R1 R rs)
     (hS : TabHolds S1 S rs) (hcn : rs[cn]? = some (.size nb)) (hce : rs[cr]? = some (Reg.put ce))
@@ -942,7 +944,7 @@ theorem compLoopBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63
     exact reads_of (by rw [List.mapM_append, mapM_extends hE hA]; simp [hz])
   have hB := @compBlockB_spec hc h63 A B C _ _ _ _ _ _ _ hRk hRv hSk hSv (mapM_extends hE hR) (mapM_extends hE hS) (hE hce) hk
   obtain ⟨fg1, i, hL⟩ := compLoop_builds (msg := "comp: a block loop ran past its blocks") hc h63 hP hB hAk hAv
-    (hE hcn) (m1 hone) hfo (by simp) hi h2 hnb hY hU
+    (hE hcn) (m1 hone) hfo hX0 (fun _ _ _ h => Tab.compBlock_wf h hRW hSW) (by simp) hi h2 hnb hY hU
   refine ⟨fg1, Builds.bind hL fun r xs hr => ?_⟩
   have hrr := holds_of_reg (hr "")
   have hlr : (r.toList.take A1.regs.length).length = A1.regs.length := by
@@ -1028,7 +1030,7 @@ def CompLoopRuns (C R S : TabB) : Prop := ∀ (A0 : TabB) (c n : Nat) (fg1 : Arr
 theorem compBlocksBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) {R : Tab A B}
     {S : Tab B C} {X0 Yf : Tab A C} {R1 S1 : TabB} {cn cr : Nat} {p : String} {t : QAtomicType} {ce : Enc}
     {nb : USize} {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
-    (hP : TabSpec A C Tab.pack (fun T => packT T))
+    (hP : TabSpecWF A C Tab.pack (fun T => packT T)) (hRW : R.WF) (hSW : S.WF)
     (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val) (hSk : ColsOf B S1.key) (hSv : ColsOf C S1.val)
     (hR : TabHolds R1 R rs) (hS : TabHolds S1 S rs) (hcn : rs[cn]? = some (.size nb))
     (hce : rs[cr]? = some (Reg.put ce)) (h1 : 1 ≤ nb.toNat) (hnb : nb.toNat < 2 ^ 63)
@@ -1130,7 +1132,7 @@ theorem compBlocksBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 
     refine funTab_builds (K := R1.key) (V := S1.val) hRk hSv (fun _ => reads_of hpv) hUs hot
       (fun Ts => Grows.compLoopBody Ts) ((Typed.compLoopBody hge).mono fun _ _ => trivial) (fun kt2 ot2 h2' => ?_)
       fun fg6 U ys _ _ _ s1 s2 h => ⟨fg6, h' fg6 U (R4 ++ ys) (fun h => get_app h) s1 s2 h⟩
-    exact compLoopBody_builds hc h63 A B C hP hA1k hA1v (ColsOf.shape A hRk s3k) (ColsOf.shape B hRv s3v)
+    exact compLoopBody_builds hc h63 A B C hP hRW hSW (Tab.compBlock_wf h0 hRW hSW) hA1k hA1v (ColsOf.shape A hRk s3k) (ColsOf.shape B hRv s3v)
       (ColsOf.shape B hSk s4k) (ColsOf.shape C hSv s4v) hU1 hU3 hU4 hcn' (mapM_get_cons hU2'').1 h2 hnb hk hY hU
       hot fun fg6 U Rn ext s1 s2 h => h2' fg6 U Rn ext (s1.trans (s1k.trans hWk)) (s2.trans (s1v.trans hWv)) h
 
@@ -1144,7 +1146,7 @@ theorem Free.clampB (n x c : Nat) : Free (Plan.clampB n x c) := by
 theorem compBlocksB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) {R : Tab A B}
     {S : Tab B C} {T : Tab A C} {R' S' : TabB} {nb bid : Nat} {nv : USize} {X : Arr .i64 R.n}
     {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
-    (hP : TabSpec A C Tab.pack (fun T => packT T))
+    (hP : TabSpecWF A C Tab.pack (fun T => packT T)) (hRW : R.WF) (hSW : S.WF)
     (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hSk : ColsOf B S'.key) (hSv : ColsOf C S'.val)
     (hR : TabHolds R' R rs) (hS : TabHolds S' S rs) (hnb : rs[nb]? = some (.size nv))
     (hbid : rs[bid]? = some (Reg.put X.enc)) (hpos : 0 < nv.toNat) (hT : Tab.compBlocks R S nv.toNat X = .ok T)
@@ -1228,7 +1230,7 @@ theorem compBlocksB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
   refine funTab_builds (K := R'.key) (V := S'.val) hRk hSv (fun _ => reads_of hpv) hUs hfo
     (fun Ts => Grows.compBlocksBody Ts) ((Typed.compBlocksBody hge).mono fun _ _ => trivial) (fun kt ot h' => ?_)
     fun fg2 W ys he' hf ho s1 s2 h => hkk fg2 W (R4 ++ ys) (fun h => get_app (hE4 h)) he' hf ho s1 s2 h
-  exact compBlocksBody_builds hc h63 A B C hP (ColsOf.shape A hRk s2k) (ColsOf.shape B hRv s2v)
+  exact compBlocksBody_builds hc h63 A B C hP hRW hSW (ColsOf.shape A hRk s2k) (ColsOf.shape B hRv s2v)
     (ColsOf.shape B hSk s3k) (ColsOf.shape C hSv s3v) hU2 hU3 hcn' (mapM_get_cons hU1'').1 (by omega) hlt (hk Y hY)
     h0 hT (hU Y hY X0 h0) (fun h => he h n1 e1 _ _ s2k s2v s3k s3v) hfo
     fun fg2 W Rn ext s1 s2 h => h' fg2 W Rn ext (s1.trans s2k) (s2.trans s3v) h
@@ -3119,7 +3121,7 @@ def BlocksPre (A B C : Obj) (R : Tab A B) (S : Tab B C) (nb : Nat) (X : Arr .i64
 theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) {bound : Nat}
     {R : Tab A B} {S : Tab B C} {T : Tab A C} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs out : Array Val}
     {Nv Kv : USize} {pv gv fv cRv cSv wv : Enc} {x1 x2 x3 x4 x5 x6 x7 x8 : Nat} {kk : TabB → Bld (Array Nat)}
-    (hP : TabSpec A C Tab.pack (fun T => packT T))
+    (hP : TabSpecWF A C Tab.pack (fun T => packT T)) (hRW : R.WF) (hSW : S.WF)
     (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hSk : ColsOf B S'.key) (hSv : ColsOf C S'.val)
     (hR : TabHolds R' R rs) (hS : TabHolds S' S rs)
     (hx : [x1, x2, x3, x4, x5, x6, x7, x8].mapM (fun i => rs[i]?) = some [.size Nv, Reg.put pv, Reg.put gv,
@@ -3268,7 +3270,7 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
     refine compCutsB_builds hR1n hy hK hC ho2 ?_
     intro fg5 a b R5 he5 hf5 ho5 hE5 ha hb5
     dsimp only
-    exact compBlocksB_builds hc h63 A B C (nv := nb.toUSize) hP (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2)
+    exact compBlocksB_builds hc h63 A B C (nv := nb.toUSize) hP hRW hSW (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2)
       (ColsOf.shape B hSk a3) (ColsOf.shape C hSv a4) (mapM_extends hE5 hR1) (mapM_extends hE5 hS1) ha hb5
       (by rw [e]; exact hpos) (by rw [e]; exact hT) (by rw [e]; exact hk) (by rw [e]; exact hU)
       (fun _ cn cr R3 S3 b1 b2 b3 b4 => CompLoopRuns.of_runs fun A0 h0k h0v =>
@@ -3365,7 +3367,7 @@ def CompWithPre (A B C : Obj) (bound : Nat) (R : Tab A B) (S : Tab B C) : Prop :
     `T`. -/
 theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) {bound : Nat}
     {R : Tab A B} {S : Tab B C} {T : Tab A C} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs out : Array Val}
-    {kk : TabB → Bld (Array Nat)} (hP : TabSpec A C Tab.pack (fun T => packT T))
+    {kk : TabB → Bld (Array Nat)} (hP : TabSpecWF A C Tab.pack (fun T => packT T)) (hRW : R.WF) (hSW : S.WF)
     (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hSk : ColsOf B S'.key) (hSv : ColsOf C S'.val)
     (hR : TabHolds R' R rs) (hS : TabHolds S' S rs) (hT : (R.compGroups S >>= Tab.compFrom bound R S) = .ok T)
     (hpre : CompPre A B C R S) (hpost : CompPost A B C R T) (hw : CompWithPre A B C bound R S)
@@ -3416,7 +3418,7 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     (fun R S y _ _ _ _ => Runs.compFromB R S y)
     (fun _ _ _ _ hR hS hy => Typed.compFromB hR hS hy)
     fun R S y _ _ _ _ h => Pushes.ns (Pushes.compFromB R S y) h
-  exact compFromWithB_builds hc h63 A B C hP hA1k hA1v hB2k hC2v (mapM_extends hext hU1) (mapM_extends hext hU2)
+  exact compFromWithB_builds hc h63 A B C hP hRW hSW hA1k hA1v hB2k hC2v (mapM_extends hext hU1) (mapM_extends hext hU2)
     hread hT' hK hwn hlt hpost.1 (fun _ => hpost.2)
     hbl hrt hre ho
     fun fg3 W Rn' ext _ _ s1 s2 h => ⟨fg3, h' fg3 W Rn' (fun h => ext (hext h)) (s1.trans s1k) (s2.trans s2v) h⟩
@@ -3451,7 +3453,7 @@ def CompPairsSpec (comp : TabB → TabB → Bld TabB) (a b c : Obj) : Prop := �
     ColsOf b TL.val → ColsOf b TS.key → ColsOf c TS.val →
     TL.regs.mapM (fun i => rs[i]?) = some (.size L.n :: (L.key.regVals ++ L.val.regVals)) →
     TS.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
-    Tab.compPairs L S = .ok T → CompPre a b c L S → CompPost a b c L T → CompWithPre a b c Tab.blockRows L S →
+    L.WF → S.WF → Tab.compPairs L S = .ok T → CompPre a b c L S → CompPost a b c L T → CompWithPre a b c Tab.blockRows L S →
     Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → ColsOf a U.key → ColsOf c U.val →
@@ -3461,17 +3463,17 @@ def CompPairsSpec (comp : TabB → TabB → Bld TabB) (a b c : Obj) : Prop := �
 
 /-- **`compB` builds `Tab.compPairs`**, one block or many: `compWithB_builds` at `compPairs_eq_compFrom`. -/
 theorem compPairsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (a b c : Obj)
-    (hP : TabSpec a c Tab.pack (fun T => packT T)) : CompPairsSpec compB a b c :=
-  fun hLk hLv hSk hSv hL hS hp hpre hpost hw hfo hkk =>
-    compWithB_builds hc h63 a b c hP hLk hLv hSk hSv hL hS (compPairs_eq_compFrom hp) hpre hpost hw hfo
+    (hP : TabSpecWF a c Tab.pack (fun T => packT T)) : CompPairsSpec compB a b c :=
+  fun hLk hLv hSk hSv hL hS hLW hSW hp hpre hpost hw hfo hkk =>
+    compWithB_builds hc h63 a b c hP hLW hSW hLk hLv hSk hSv hL hS (compPairs_eq_compFrom hp) hpre hpost hw hfo
       fun fg2 W ys he hf ho2 hsk hsv hr => hkk fg2 W ys he hf ho2 (ColsOf.shape a hLk hsk) (ColsOf.shape c hSv hsv) hr
 
 /-- **`pairB` builds `Tab.pair`**: the rebracketing of the key (`repath`) keeps the registers, and `compB` builds the
     `compPairs` of the rebracketed `R` with `S` (`compPairsB_builds`). -/
 theorem pairB_builds {A B C : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (hP : TabSpec (.prod A B) C Tab.pack (fun T => packT T)) {fg : Array Fun × Array Fun} {R : Tab A B}
+    (hP : TabSpecWF (.prod A B) C Tab.pack (fun T => packT T)) {fg : Array Fun × Array Fun} {R : Tab A B}
     {S : Tab A C} {T : Tab A (.prod B C)} {RB SB : TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
-    (hRk : ColsOf A RB.key) (hRv : ColsOf B RB.val) (hSk : ColsOf A SB.key) (hSv : ColsOf C SB.val)
+    (hRW : R.WF) (hSW : S.WF) (hRk : ColsOf A RB.key) (hRv : ColsOf B RB.val) (hSk : ColsOf A SB.key) (hSv : ColsOf C SB.val)
     (hR : RB.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
     (hS : SB.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
     (hp : R.pair S = .ok T) (hfo : Ordered fg.1)
@@ -3498,7 +3500,7 @@ theorem pairB_builds {A B C : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat =
   unfold pairB
   simp only [bind_assoc, e1, e2, pure_bind]
   refine compPairsB_builds hc h63 (.prod A B) A C hP (L := ⟨R.n, (R.key, R.val), R.key⟩) (TL := ⟨RB.n, k1 ++ v1, RB.key⟩)
-    ?_ ?_ hSk hSv ?_ ?_ hT' hpre (hpost _ hT') hw hfo ?_
+    ?_ ?_ hSk hSv ?_ ?_ (show Vals.WF (A := .prod A B) (R.key, R.val) ∧ Vals.WF R.key from ⟨⟨hRW.1, hRW.2⟩, hRW.1⟩) hSW hT' hpre (hpost _ hT') hw hfo ?_
   · exact ⟨k1, v1, rfl, g1, g2⟩
   · exact hRk
   · simp only [TabB.regs, Cols.regs_append, r1, r2, List.mapM_cons, hn, List.mapM_append, hx2, hx1]

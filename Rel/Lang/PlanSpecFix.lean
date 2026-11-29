@@ -36,6 +36,16 @@ def TabSpec (A B : Obj) (f : Tab A B → Except String (Tab A B)) (bld : TabB �
       TabHolds W S (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (bld X' >>= kk) rs out
 
+/-- `TabSpec` for the tables a `Tab.WF` holds: `Tab.pack` is the one function whose kernel answers (`lastCount`, the
+    widths) need `X` well-formed, so its spec carries the premise (the `2^63` guards read `lo ≤ hi ≤ m`). -/
+def TabSpecWF (A B : Obj) (f : Tab A B → Except String (Tab A B)) (bld : TabB → Bld TabB) : Prop :=
+  ∀ {X S : Tab A B} {X' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)}
+    {out : Array Val}, ColsOf A X'.key → ColsOf B X'.val → TabHolds X' X rs → X.WF → f X = .ok S → Ordered fg.1 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+      Ordered fg2.1 → Cols.shape W.key = Cols.shape X'.key → Cols.shape W.val = Cols.shape X'.val →
+      TabHolds W S (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf fg fg' (bld X' >>= kk) rs out
+
 
 /-- `Plan.loop` is typed as `Plan.ite` is: its state registers `init` at or above `m`, its round answering registers at
     or above `m`; the cap register `k` is read as a `size` (`useTy`), whether it is captured or not. -/
