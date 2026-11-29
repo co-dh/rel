@@ -5306,7 +5306,7 @@
     "deps": [],
     "content": "rel diagram exporter: read rel_program theorem calc via rel parser/Tm, emit the same diagram data as freyd strdiag.typ (copy or shared typst package)",
     "what": "让 typst 的 string diagram 生成器（strdiag）直接读真实的 rel_program 推导画图，导出器放在 rel 里，经 parser 读 calc，不做字符串匹配。",
-    "hold": null,
+    "hold": "parent of 9.9b-P1..P5; pieces running or waiting on their deps",
     "note": "owner chose D 2026-11-26 (deferred, 7b44c16); deps 9.6 9.8 9.10 done; design A+D decided by principle (dpanel = companion style; walk parser Expr, no string match); plan /data/tmp/diag-exp/plan.md"
   },
   {
