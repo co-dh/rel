@@ -2630,7 +2630,8 @@ def convTm {A B : Obj} (δ : Dem) (ds : List Bool) (t : Tm A B) : Except String 
         | _, _ => throw l
       | _, _, _ => throw l
   -- a row by its converse's row (`cons° = uncons`); any other row's converse is lazy (§0): `(c, a) ∈ r°` is `a r c`,
-  -- run by `GenK.conv` on the side its context knows, as `<` is, so no row's converse is refused
+  -- run by `GenK.conv` on the side its context knows, as `<` is; `build` closes such a leaf with its source's universe
+  -- (`closeLeaves`)
   | .prim r => match r.conv.bind Prim.find? with
     | some r' => pure (.prim r')
     | none => pure (.conv (.prim r))
@@ -2993,7 +2994,8 @@ def build (δ : Dem) : Pre → Except Err Res
   -- a call's converse is its expansion's, pushed to the leaves as below
   | .conv (.close pos (.callE _ _ _ _ alt _ _ _ _) a w) => build δ (.conv (.close pos alt a w))
   | .conv (.close pos q a _) => do
-    let ⟨A, B, t⟩ ← build δ q
+    -- leaves under the converse's `.comp`/`.join` are read on their own source's universe; a theorem's statement keeps its term
+    let ⟨A, B, t⟩ ← if den then build δ q else buildLeaves δ pos q
     match convPre δ q t with
     -- the lazy converse of the whole `R` (a row with no converse row): nothing inside `R` bounds its source side,
     -- so it is read on its source's universe, the context still bounding its target
@@ -3281,6 +3283,27 @@ def callArgs (δ : Dem) (pos : Pos) (c : Lean.Name) (us : List (OTy × Bool × B
     if ts.getD i false then let ⟨_, _, t⟩ ← test δ x; return .arg f t
     let ⟨_, _, t⟩ ← build δ x; pure (.arg f t)
 termination_by (sizeOf xs, 3)
+
+/-- `build` of the body of a converse, each leaf that `convTm` conjugates lazily (`nil`, a row with no converse row, run on
+    demand) read on its source's universe where it has one: `(RS)° = S°R°` pushes `°` to the leaves, and a leaf alone has
+    no domain. A leaf with no universe is built as it is, so `build`'s error for it names the leaf. -/
+def buildLeaves (δ : Dem) (pos : Pos) : Pre → Except Err Res
+  | .comp p q => do
+    let ⟨A, B, t⟩ ← buildLeaves δ pos p; let ⟨B', C, u⟩ ← buildLeaves δ pos q
+    if h : B' = B then pure ⟨A, C, .comp t (h ▸ u)⟩ else internal dp s!"composition objects disagree: {repr A} ⟶ {repr B} then {repr B'} ⟶ {repr C}"
+  | .join p q => do
+    let ⟨A, B, t⟩ ← buildLeaves δ pos p; let u ← at? dp (A := A) (B := B) (← buildLeaves δ pos q); pure ⟨A, B, .join t u⟩
+  | .nil a b => buildLeaf δ pos (.nil a b) a
+  | .prim r xs s t q => if r.conv.isNone && r.dem matches .keys then buildLeaf δ pos (.prim r xs s t q) s else build δ (.prim r xs s t q)
+  | p => build δ p
+termination_by p => (sizeOf p, 4)
+
+/-- `build` of the leaf `l` of a converse, read on the universe of its source `a` when `a` has one. -/
+def buildLeaf (δ : Dem) (pos : Pos) (l : Pre) (a : OTy) : Except Err Res := do
+  match ← uniPart objs dp δ (zonk mc a) (← toObj objs mc dp a) with
+  | some _ => closeRes objs mc dp den δ pos a "the lazy converse of a row, R° reads R on its source's universe" (← build δ l)
+  | none => build δ l
+termination_by (sizeOf l, 3)
 
 /-- `τ(R)`, the pair test δ of `R : A ⟶ B` (`Cor`), for `R` that cannot enumerate its targets: a term that
     builds is tested as `dom(π₂ ∩ π₁R)`; otherwise by its form — `R/S`, `R\S`, `frac`, `∼`, `−`, `∩`, `∪`, `°`,

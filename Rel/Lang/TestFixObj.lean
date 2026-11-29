@@ -100,8 +100,8 @@ rel_program fixFoldRight where
     sR' : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈ʳ
 
 -- LF-6c: `α` at a declared view is the tree `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×ne) cons]`; `α° α` elaborates in each view
--- (§2.5: `𝟙` on the lists, `ne` on the non-empty ones). Its value is not tested: `nil°` is a leaf on demand with no
--- domain, so the tree's converse does not run (the array `[nil, cons]°` fails the same way).
+-- (§2.5: `𝟙` on the lists, `ne` on the non-empty ones). The converse's leaves (`nil°`, `τ°`) are closed with their
+-- source's universe (`closeLeaves`), so the values run: on a list `x`, `x α° α = x`, on a `ne` list it is `x ne`.
 open Rel.Programs.prelude in
 rel_program fixAlpha where
     obj N = 0…2
@@ -114,5 +114,10 @@ rel_program fixAlpha where
     aL : TL ⟶ TL ≜ α(L(N,TL), TL)° α(L(N,TL), TL)
     aR : TR ⟶ TR ≜ α(R(N,TR), TR)° α(R(N,TR), TR)
     aN : TN ⟶ TN ≜ α(NE(N,TN), TN)° α(NE(N,TN), TN)
+    obj K = {a,b,c}
+    x : K ⟶ [N] ≜ {(a,1 2)} ∪ ({(b,∗)} nil) ∪ ({(c,2)} τ)
+    test x aL = x
+    test x aR = x
+    test x aN = x ne
 
 end Rel.Lang.TestFixObj
