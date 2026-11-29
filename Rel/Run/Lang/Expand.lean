@@ -41,6 +41,7 @@ def objInfo (env : Env) (n : String) : ObjDef → EM ObjInfo
   | .range lo hi =>
     pure { ty := .base n, range := some (lo, hi), uni := some ⟨_, col ((List.range (hi + 1 - lo).toNat).map fun k : Nat => Int64.ofInt (lo + k))⟩, seg := lo == 0 }
   | .alias o => do let (t, _) ← (oty env [] o).run {}; pure { ty := t }
+  | .pf .. => throw ⟨default, .internal s!"the parametric object `{n}` has no ObjInfo; it is read through `Env.pfs`"⟩
   | .num t => pure { ty := .base n, num := true, obj := .atom t }
   -- the object `Schema.obj` lays out, at the program's objects; `col` reads the columns back (`elabE`)
   | .schema cs => do
@@ -322,7 +323,7 @@ def objExpr : Obj → Lean.Expr
 def pfExpr : {c : Bool} → Rel.Lang.PF Obj c → Lean.Expr
   | _, .one => mkApp (mkConst ``Rel.Lang.PF.one) (mkConst ``Rel.Obj)
   | _, .const A => mkApp2 (mkConst ``Rel.Lang.PF.const) (mkConst ``Rel.Obj) (objExpr A)
-  | _, .X => mkApp (mkConst ``Rel.Lang.PF.X) (mkConst ``Rel.Obj)
+  | _, .X i => mkApp2 (mkConst ``Rel.Lang.PF.X) (mkConst ``Rel.Obj) (toExpr i)
   | c, .sum (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.sum)
     #[mkConst ``Rel.Obj, toExpr a, toExpr b, toExpr c, pfExpr f, pfExpr g, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (toExpr c)]
   | c, .prod (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.prod)
@@ -343,7 +344,7 @@ def otyExpr : OTy → Lean.Expr
 def pfOtyExpr : {c : Bool} → Rel.Lang.PF OTy c → Lean.Expr
   | _, .one => mkApp (mkConst ``Rel.Lang.PF.one) (mkConst ``Rel.Lang.OTy)
   | _, .const A => mkApp2 (mkConst ``Rel.Lang.PF.const) (mkConst ``Rel.Lang.OTy) (otyExpr A)
-  | _, .X => mkApp (mkConst ``Rel.Lang.PF.X) (mkConst ``Rel.Lang.OTy)
+  | _, .X i => mkApp2 (mkConst ``Rel.Lang.PF.X) (mkConst ``Rel.Lang.OTy) (toExpr i)
   | c, .sum (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.sum)
     #[mkConst ``Rel.Lang.OTy, toExpr a, toExpr b, toExpr c, pfOtyExpr f, pfOtyExpr g, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (toExpr c)]
   | c, .prod (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.prod)
@@ -943,6 +944,8 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       let (A, B, K, S, hdr) ← ioCols env p what ty csv.isSome
       io := io ++ [.output n A B K S (csv.map (·, hdr)) path (if (rt.lookup n).isSome then none else some (Parse.constOf own n))]
       outs := outs ++ [(path, p)]
+    | .obj _ n (.pf xs body) =>
+      env := { env with pfs := (n, (xs, body)) :: env.pfs, defs := (n, ⟨xs.length, pfRelator env n xs body⟩) :: env.defs }
     | .obj _ n od =>
       -- an imported program's object is its constant's, so the importer's types name the same object (§2.3);
       -- an alias stays the object it stands for

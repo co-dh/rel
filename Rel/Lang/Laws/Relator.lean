@@ -20,20 +20,20 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 /-- `F(R)` on relations between types: the denotation of `PF.app` on `Core.Rel`. -/
 abbrev PF.mapDen {b : Bool} (F : PF Obj b) {α β : Type} (R : Core.Rel α β) : Core.Rel (F.El α) (F.El β) := F.relator.map R
 
-theorem PF.toEl_surj : {b : Bool} → (F : PF Obj b) → {A : Obj} → (u : Obj.El (F.app A)) → ∃ x : F.El A.El, F.toEl x = u
+theorem PF.toEl_surj : {b : Bool} → (F : PF Obj b) → {A : Obj} → (u : Obj.El (F.app fun _ => A)) → ∃ x : F.El A.El, F.toEl x = u
   | _, .one, _, u => ⟨u, rfl⟩
   | _, .const _, _, u => ⟨u, rfl⟩
-  | _, .X, _, u => ⟨u, rfl⟩
+  | _, .X _, _, u => ⟨u, rfl⟩
   | _, .sum F G _, _, u => match u with
     | .inl a => let ⟨x, h⟩ := F.toEl_surj a; ⟨Sum.inl x, by simp [PF.toEl, h]⟩
     | .inr b => let ⟨x, h⟩ := G.toEl_surj b; ⟨Sum.inr x, by simp [PF.toEl, h]⟩
   | _, .prod F G _, _, u => match u with
     | (a, b) => let ⟨x, h⟩ := F.toEl_surj a; let ⟨y, h'⟩ := G.toEl_surj b; ⟨(x, y), by simp [PF.toEl, h, h']⟩
 
-/-- `⟦F(R)⟧ = F(⟦R⟧)`: the term `PF.map PF.tmAlg F R` relates `toEl x` to `toEl y` exactly when `PF.mapDen F ⟦R⟧`
+/-- `⟦F(R)⟧ = F(⟦R⟧)`: the term `PF.map PF.tmAlg F (fun _ => R)` relates `toEl x` to `toEl y` exactly when `PF.mapDen F ⟦R⟧`
     relates `x` to `y` (every element of `F(A)` is some `toEl x`, `PF.toEl_surj`). -/
 theorem PF.map_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val) (x : F.El A.El) (y : F.El B.El) :
-    (PF.map PF.tmAlg F R).den ρ (F.toEl x) (F.toEl y) ↔ F.mapDen (R.den ρ) x y := by
+    (PF.map PF.tmAlg F fun _ => R).den ρ (F.toEl x) (F.toEl y) ↔ F.mapDen (R.den ρ) x y := by
   induction F with
   | one => exact Iff.rfl
   | const C => exact Iff.rfl
@@ -44,8 +44,8 @@ theorem PF.map_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val)
     exact and_congr (ihF a c) (ihG b d)
   | sum F G _ ihF ihG =>
     rw [PF.map]
-    generalize PF.map PF.tmAlg F R = FM at ihF ⊢
-    generalize PF.map PF.tmAlg G R = GM at ihG ⊢
+    generalize PF.map PF.tmAlg F (fun _ => R) = FM at ihF ⊢
+    generalize PF.map PF.tmAlg G (fun _ => R) = GM at ihG ⊢
     rcases x with a | b <;> rcases y with c | d <;>
     simp only [PF.tmAlg, Tm.den, PF.toEl, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph, Sum.inl.injEq, Sum.inr.injEq, reduceCtorEq, exists_eq_left', exists_eq_right', false_and, and_false, or_false, false_or,
@@ -120,7 +120,7 @@ def listMem (X : Type) : Core.Rel (List X) X := fun xs x => x ∈ xs
 def PF.mem : {b : Bool} → (F : PF Obj b) → (T : Type) → Core.Rel (F.El T) T
   | _, .one, _ => Core.Rel.zero
   | _, .const _, _ => Core.Rel.zero
-  | _, .X, T => Core.Rel.id T
+  | _, .X _, T => Core.Rel.id T
   | _, .sum F G _, T => Core.Rel.junc (F.mem T) (G.mem T)
   | _, .prod F G _, T =>
     Core.Rel.union (Core.Rel.comp (Core.Rel.graph Prod.fst) (F.mem T)) (Core.Rel.comp (Core.Rel.graph Prod.snd) (G.mem T))

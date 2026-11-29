@@ -81,7 +81,7 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
 def Lang.PF.none : {b : Bool} → (F : Lang.PF Obj b) → Except String (Lang.PF.Cols false F 0)
   | _, .one => pure ()
   | _, .const A => Vals.none A
-  | _, .X => pure ()
+  | _, .X _ => pure ()
   | _, .sum f g _ => sumNilOf _ 0 (Lang.PF.zeros f 0) (Lang.PF.zeros g 0)
   | _, .prod f g _ => do pure (← Lang.PF.none f, ← Lang.PF.none g)
 
@@ -101,7 +101,7 @@ def Vals.zeros : (A : Obj) → (n : USize) → Except String (ValsB true A n)
 def Lang.PF.zeros : {b : Bool} → (F : Lang.PF Obj b) → (n : USize) → Except String (Lang.PF.Cols true F n)
   | _, .one, _ => pure ()
   | _, .const A, n => Vals.zeros A n
-  | _, .X, _ => pure ()
+  | _, .X _, _ => pure ()
   | _, .sum f g _, n => sumNilOf _ n (Lang.PF.zeros f n) (Lang.PF.zeros g n)
   | _, .prod f g _, n => do pure (← Lang.PF.zeros f n, ← Lang.PF.zeros g n)
 end

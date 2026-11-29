@@ -425,7 +425,7 @@ end Column
 inductive Lang.PF (O : Type) : Bool → Type where
   | one : Lang.PF O true
   | const (A : O) : Lang.PF O true
-  | X : Lang.PF O false
+  | X (i : Nat) : Lang.PF O false
   | sum {a b c : Bool} (F : Lang.PF O a) (G : Lang.PF O b) (h : c = (a || b)) : Lang.PF O c
   | prod {a b c : Bool} (F : Lang.PF O a) (G : Lang.PF O b) (h : c = (a && b)) : Lang.PF O c
 
@@ -433,7 +433,7 @@ inductive Lang.PF (O : Type) : Bool → Type where
 def Lang.PF.beq {O : Type} [BEq O] : {a b : Bool} → Lang.PF O a → Lang.PF O b → Bool
   | _, _, .one, .one => true
   | _, _, .const A, .const B => A == B
-  | _, _, .X, .X => true
+  | _, _, .X i, .X j => i == j
   | _, _, .sum f g _, .sum f' g' _ => f.beq f' && g.beq g'
   | _, _, .prod f g _, .prod f' g' _ => f.beq f' && g.beq g'
   | _, _, _, _ => false
@@ -553,7 +553,7 @@ mutual
 @[reducible] def Lang.PF.Sh : {b : Bool} → Lang.PF Obj b → (S : Type) × (S → Nat)
   | _, .one => ⟨Unit, fun _ => 0⟩
   | _, .const A => ⟨A.El, fun _ => 0⟩
-  | _, .X => ⟨Unit, fun _ => 1⟩
+  | _, .X _ => ⟨Unit, fun _ => 1⟩
   | _, .sum f g _ => ⟨Sum f.Sh.1 g.Sh.1, Sum.elim f.Sh.2 g.Sh.2⟩
   | _, .prod f g _ => ⟨f.Sh.1 × g.Sh.1, fun p => f.Sh.2 p.1 + g.Sh.2 p.2⟩
 end
@@ -574,7 +574,7 @@ def Obj.dflt : (A : Obj) → A.El
 def Lang.PF.base : {c : Bool} → (F : Lang.PF Obj c) → c = true → {s : F.Sh.1 // F.Sh.2 s = 0}
   | _, .one, _ => ⟨(), rfl⟩
   | _, .const A, _ => ⟨A.dflt, rfl⟩
-  | _, .X, h => nomatch h
+  | _, .X _, h => nomatch h
   | _, .sum (a := true) f _ _, _ => ⟨.inl (f.base rfl).1, (f.base rfl).2⟩
   | _, .sum (a := false) _ g e, h => ⟨.inr (g.base (by simp_all)).1, (g.base (by simp_all)).2⟩
   | _, .prod (a := a) (b := b) f g e, h =>
@@ -586,7 +586,7 @@ def Lang.PF.base : {c : Bool} → (F : Lang.PF Obj c) → c = true → {s : F.Sh
 def Lang.PF.shDflt : {b : Bool} → (F : Lang.PF Obj b) → F.Sh.1
   | _, .one => ()
   | _, .const A => A.dflt
-  | _, .X => ()
+  | _, .X _ => ()
   | _, .sum f _ _ => .inl f.shDflt
   | _, .prod f g _ => (f.shDflt, g.shDflt)
 end
@@ -603,13 +603,14 @@ class Lang.PF.Ob (O : Type) where
 
 instance : Lang.PF.Ob Obj := ⟨.one, .prod, .sum⟩
 
-/-- `F(A)`: `X` replaced by `A`, every other node its same-named object constructor. -/
-def Lang.PF.app {O : Type} [o : Lang.PF.Ob O] : {b : Bool} → Lang.PF O b → O → O
+/-- `F(σ)`: the position `X i` replaced by `σ i`, every other node its same-named object constructor. A `PF` under
+    `Obj.fix` has every position the recursion place, read at one object (`fun _ => A`). -/
+def Lang.PF.app {O : Type} [o : Lang.PF.Ob O] : {b : Bool} → Lang.PF O b → (Nat → O) → O
   | _, .one, _ => o.one
   | _, .const C, _ => C
-  | _, .X, A => A
-  | _, .sum F G _, A => o.sum (F.app A) (G.app A)
-  | _, .prod F G _, A => o.prod (F.app A) (G.app A)
+  | _, .X i, σ => σ i
+  | _, .sum F G _, σ => o.sum (F.app σ) (G.app σ)
+  | _, .prod F G _, σ => o.prod (F.app σ) (G.app σ)
 
 /-- The atom a sum side `a + b` stores in band, if any: `1+t` with `t` a type whose column has blocks
     (`QAtomicType.width`) is ONE nullable column `Opt t` (design card "atom+1", decision K), the null `inl ()` first in
@@ -684,9 +685,9 @@ mutual
 @[reducible] def Lang.PF.Cols (o : Bool) : {b : Bool} → Lang.PF Obj b → USize → Type
   | _, .one, _ => Unit
   | _, .const A, n => ValsB o A n
-  | _, .X, _ => Unit
+  | _, .X _, _ => Unit
   | _, .sum f g _, n => SumCols (fun l => Lang.PF.Cols true f l) (fun r => Lang.PF.Cols true g r) n
-      (Obj.band (f.app .one) (g.app .one))
+      (Obj.band (f.app fun _ => .one) (g.app fun _ => .one))
   | _, .prod f g _, n => Lang.PF.Cols o f n × Lang.PF.Cols o g n
 end
 
@@ -756,7 +757,7 @@ def sumRowOf {va vb : USize → Type} {α β : Type} {n : USize} {bd : Option QA
 
 /-- The band row of a `PF` sum read as `Sum f.Sh.1 g.Sh.1`, as `Obj.optEl` reads `a + b`: the null `inl`, a value `inr`. -/
 def Lang.PF.optEl {a b : Bool} (f : Lang.PF Obj a) (g : Lang.PF Obj b) {t : QAtomicType}
-    (h : Obj.band (f.app .one) (g.app .one) = some t) (v : Option (El t)) : Sum f.Sh.1 g.Sh.1 := by
+    (h : Obj.band (f.app fun _ => .one) (g.app fun _ => .one) = some t) (v : Option (El t)) : Sum f.Sh.1 g.Sh.1 := by
   obtain ⟨hf, hg⟩ := Obj.band_some h
   cases g with
   | const A =>
@@ -788,7 +789,7 @@ def ValsB.row : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Fin
 def Lang.PF.row : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Fin n.toNat → F.Sh.1
   | _, _, .one, _, _, _ => ()
   | _, _, .const _, _, x, i => ValsB.row x i
-  | _, _, .X, _, _, _ => ()
+  | _, _, .X _, _, _, _ => ()
   | _, _, .sum f g _, _, s, i => sumRowOf (Lang.PF.optEl f g) (fun x j => Lang.PF.row (o := true) (F := f) x j)
       (fun y j => Lang.PF.row (o := true) (F := g) y j) i (scView _ s)
   | _, _, .prod _ _ _, _, x, i => (Lang.PF.row x.1 i, Lang.PF.row x.2 i)
@@ -838,7 +839,7 @@ def ValsB.rowsImpl : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n �
 def Lang.PF.rowsImpl : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Array F.Sh.1
   | _, _, .one, n, _ => Array.replicate n.toNat ()
   | _, _, .const _, _, x => ValsB.rowsImpl x
-  | _, _, .X, n, _ => Array.replicate n.toNat ()
+  | _, _, .X _, n, _ => Array.replicate n.toNat ()
   | _, _, .sum f g _, _, s => sumRowsOf (Lang.PF.optEl f g) (fun x => Lang.PF.rowsImpl (o := true) (F := f) x)
       (fun y => Lang.PF.rowsImpl (o := true) (F := g) y) f.shDflt g.shDflt (scView _ s)
   | _, _, .prod _ _ _, _, x => (Lang.PF.rowsImpl x.1).zip (Lang.PF.rowsImpl x.2)
@@ -921,7 +922,7 @@ theorem Lang.PF.rowsImpl_eq : {o b : Bool} → {F : Lang.PF Obj b} → {n : USiz
     Lang.PF.rowsImpl x = Array.ofFn (Lang.PF.row x)
   | _, _, .one, _, _ => by ext i <;> simp [Lang.PF.rowsImpl, Lang.PF.row]
   | _, _, .const _, _, x => ValsB.rowsImpl_eq x
-  | _, _, .X, _, _ => by ext i <;> simp [Lang.PF.rowsImpl, Lang.PF.row]
+  | _, _, .X _, _, _ => by ext i <;> simp [Lang.PF.rowsImpl, Lang.PF.row]
   | _, _, .sum f g _, _, s => by
     unfold Lang.PF.rowsImpl
     exact sumRowsOf_eq _ _ _ _ _ _ _ (fun x => Lang.PF.rowsImpl_eq x) (fun y => Lang.PF.rowsImpl_eq y) _

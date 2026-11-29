@@ -45,7 +45,7 @@ def Obj.decEq : (a b : Obj) → Decidable (a = b)
     isFalse (by intro e; cases e)
 def PF.decEq : {c : Bool} → (x y : PF Obj c) → Decidable (x = y)
   | _, .one, .one => isTrue rfl
-  | _, .X, .X => isTrue rfl
+  | _, .X i, .X j => if h : i = j then isTrue (h ▸ rfl) else isFalse fun e => h (by injection e)
   | _, .const a, .const b => match Obj.decEq a b with
     | isTrue h1 => isTrue (by subst h1; rfl)
     | isFalse h => isFalse fun e => by cases e; exact h rfl
@@ -71,9 +71,9 @@ def PF.decEq : {c : Bool} → (x y : PF Obj c) → Decidable (x = y)
     else isFalse fun e => ha (by injection e)
   | _, .one, .const _ | _, .one, .sum .. | _, .one, .prod ..
   | _, .const _, .one | _, .const _, .sum .. | _, .const _, .prod ..
-  | _, .X, .sum .. | _, .X, .prod ..
-  | _, .sum .., .one | _, .sum .., .const _ | _, .sum .., .X | _, .sum .., .prod ..
-  | _, .prod .., .one | _, .prod .., .const _ | _, .prod .., .X | _, .prod .., .sum .. =>
+  | _, .X _, .sum .. | _, .X _, .prod ..
+  | _, .sum .., .one | _, .sum .., .const _ | _, .sum .., .X _ | _, .sum .., .prod ..
+  | _, .prod .., .one | _, .prod .., .const _ | _, .prod .., .X _ | _, .prod .., .sum .. =>
     isFalse (by intro e; cases e)
 end
 instance : DecidableEq Obj := Obj.decEq
@@ -149,6 +149,10 @@ inductive OExp
   /-- `⟨θ ↦ A⟩`: the object `A` once per element of the finite object `θ`, laid out as `Schema.objAt` lays a schema's
       columns; `θ` may be an object variable, whose elements are read at each use (F1). -/
   | each (p : Pos) (o a : OExp)
+  /-- `G(B, …)`: the declared parametric object `G` (`obj G(X, …) = …`, `ObjDef.pf`) at the objects `args`. -/
+  | app (p : Pos) (n : String) (args : List OExp)
+  /-- `fix(G)`, `fix(G(B, …))`: the initial algebra of `G` at its last position, the object `OTy.fix`. -/
+  | fix (p : Pos) (o : OExp)
   deriving Repr, Inhabited, BEq
 
 /-- The builtin operators of §b. A constant (arity 0) may take its objects, `⊤(A,B)`; the others take relations.
@@ -620,6 +624,9 @@ inductive ObjDef
   | coded (t : Rel.QAtomicType) (ws : List String) (codes : List Int)
   | range (lo hi : Int)
   | alias (o : OExp)
+  /-- `obj G(X, …) = o`: a parametric object, a `PF` with a numbered position per parameter; `o` reads each as an
+      object variable (`OExp.var`), instantiated at `G(B, …)` (`oty`) and read as the `PF` by `fix` and `G(R, …)`. -/
+  | pf (xs : List String) (o : OExp)
   /-- `schema S = {k : K, v : N}`: the `Schema` of these columns, the object `Schema.obj` of it (`Expand.objInfo`). -/
   | schema (cs : List (String × OExp))
   /-- `obj N` with no right side: an unbounded number object, every `Int64` its element and `𝟙` its universe, so
@@ -680,6 +687,8 @@ def OExp.render (inner : Bool) : OExp → String
   | .sum a b => let s := s!"{a.render true}+{b.render true}"; if inner then s!"({s})" else s
   | .list a => s!"[{a.render false}]"
   | .each _ o a => s!"⟨{o.render false} ↦ {a.render false}⟩"
+  | .app _ n as => s!"{n}({", ".intercalate (as.attach.map fun ⟨a, _⟩ => a.render false)})"
+  | .fix _ o => s!"fix({o.render false})"
 
 def OExp.show (o : OExp) : String := o.render false
 
@@ -690,6 +699,8 @@ def OExp.vars : OExp → List String
   | .prod a b | .sum a b => (a.vars ++ b.vars).eraseDups
   | .list a => a.vars
   | .each _ o a => (o.vars ++ a.vars).eraseDups
+  | .app _ _ as => (as.attach.flatMap fun ⟨a, _⟩ => a.vars).eraseDups
+  | .fix _ o => o.vars
 
 /-- The object variables of a row's parameters and type, in order, each once. -/
 def Prim.vars (r : Prim) : List String :=
@@ -710,6 +721,8 @@ def OExp.eachVars : OExp → List String
   | .prod a b | .sum a b => a.eachVars ++ b.eachVars
   | .list a => a.eachVars
   | .each _ o a => o.vars ++ o.eachVars ++ a.eachVars
+  | .app _ _ as => as.attach.flatMap (fun ⟨a, _⟩ => a.eachVars)
+  | .fix _ o => o.eachVars
 
 /-- Whether `o` has a `⟨θ ↦ A⟩`. -/
 def OExp.hasEach : OExp → Bool
@@ -717,6 +730,8 @@ def OExp.hasEach : OExp → Bool
   | .prod a b | .sum a b => a.hasEach || b.hasEach
   | .list a => a.hasEach
   | .each .. => true
+  | .app _ _ as => as.attach.any fun ⟨a, _⟩ => a.hasEach
+  | .fix _ o => o.hasEach
 
 /-- The same for the term `e`: its objects and its own `⟨v ∈ V ↦ …⟩`. -/
 partial def Expr.eachVars : Expr → List String

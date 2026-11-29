@@ -71,7 +71,7 @@ def OTy.toExpr : OTy → Lean.Expr
 def PF.toExpr : {c : Bool} → PF OTy c → Lean.Expr
   | _, .one => .app (.const ``Lang.PF.one []) (.const ``Obj [])
   | _, .const A => Lean.mkApp2 (.const ``Lang.PF.const []) (.const ``Obj []) A.toExpr
-  | _, .X => .app (.const ``Lang.PF.X []) (.const ``Obj [])
+  | _, .X i => Lean.mkApp2 (.const ``Lang.PF.X []) (.const ``Obj []) (Lean.toExpr i)
   | c, .sum (a := a) (b := b) f g _ => Lean.mkAppN (.const ``Lang.PF.sum []) #[.const ``Obj [], boolExpr a, boolExpr b,
       boolExpr c, f.toExpr, g.toExpr, Lean.mkApp2 (.const ``Eq.refl [1]) (.const ``Bool []) (boolExpr c)]
   | c, .prod (a := a) (b := b) f g _ => Lean.mkAppN (.const ``Lang.PF.prod []) #[.const ``Obj [], boolExpr a, boolExpr b,
@@ -94,7 +94,7 @@ partial def PF.ofExpr (e : Lean.Expr) : Option ((b : Bool) × PF OTy b) :=
   match e.getAppFn, e.getAppArgs with
   | .const ``Lang.PF.one _, #[_] => some ⟨true, .one⟩
   | .const ``Lang.PF.const _, #[_, A] => some ⟨true, .const (OTy.ofExpr A)⟩
-  | .const ``Lang.PF.X _, #[_] => some ⟨false, .X⟩
+  | .const ``Lang.PF.X _, #[_, i] => do let k ← i.nat?; some ⟨false, .X k⟩
   | .const ``Lang.PF.sum _, #[_, _, _, _, f, g, _] => do
     let ⟨a, f⟩ ← PF.ofExpr f; let ⟨b, g⟩ ← PF.ofExpr g; some ⟨a || b, .sum f g rfl⟩
   | .const ``Lang.PF.prod _, #[_, _, _, _, f, g, _] => do
@@ -337,7 +337,7 @@ def _root_.Rel.Obj.atoms : Obj → List Rel.QAtomicType
 
 /-- The atoms of the constants of `F`. -/
 def PF.atoms : {b : Bool} → PF Obj b → List Rel.QAtomicType
-  | _, .one | _, .X => []
+  | _, .one | _, .X _ => []
   | _, .const A => A.atoms
   | _, .sum f g _ | _, .prod f g _ => f.atoms ++ g.atoms
 end
@@ -368,7 +368,7 @@ def _root_.Rel.Obj.inst (ph : List Rel.QAtomicType) (σ : List Obj) : Obj → Ob
 /-- `F` with `Obj.inst` applied to the objects of its constants. -/
 def PF.inst (ph : List Rel.QAtomicType) (σ : List Obj) : {b : Bool} → PF Obj b → PF Obj b
   | _, .one => .one
-  | _, .X => .X
+  | _, .X i => .X i
   | _, .const A => .const (A.inst ph σ)
   | _, .sum f g h => .sum (f.inst ph σ) (g.inst ph σ) h
   | _, .prod f g h => .prod (f.inst ph σ) (g.inst ph σ) h
@@ -897,6 +897,8 @@ structure Def where
 
 structure Env where
   objs : Objs := []
+  /-- The parametric objects `obj G(X, …) = o` (`ObjDef.pf`): parameters and body. -/
+  pfs : List (String × (List String × OExp)) := []
   defs : List (String × Def) := []
   params : List (String × Arg) := []
   /-- The resolver (module design §2.3), and the other programs' definitions and objects by constant: where a name
@@ -935,10 +937,18 @@ def Env.obj? (env : Env) (n : String) : Option ObjInfo :=
 /-- The object `1` in scope, the source a `nil` no context fixes starts at (`settleNil`). -/
 def Env.one (env : Env) : OTy := ((env.obj? "1").map (·.ty)).getD (.base "1")
 
+/-- The positions of `o` not yet given an object by `vs`, each with its source position. -/
+partial def OExp.open (xs : List String) (vs : List (String × OTy)) : OExp → List (Pos × String)
+  | .var p x => if xs.contains x && (vs.lookup x).isNone then [(p, x)] else []
+  | .name .. => []
+  | .prod a b | .sum a b | .each _ a b => a.open xs vs ++ b.open xs vs
+  | .list a | .fix _ a => a.open xs vs
+  | .app _ _ as => as.flatMap (·.open xs vs)
+
 mutual
 /-- `o` as the program wrote it, resolved: an alias stands for its definition, a variable for its object in `vs`,
     one use's instantiation (§e). -/
-def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
+partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
   | .name p n => match env.obj? n with
     | some i => pure i.ty
     | none => throw ⟨p, s!"unknown object '{n}'"⟩
@@ -952,10 +962,44 @@ def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
     let ws ← eachWords env vs p o
     let b ← oty env vs a
     pure (Schema.objAt b .prod (ws.map (·, b)))
+  | .app p n args => do
+    let some (xs, body) := env.pfs.lookup n | throw ⟨p, s!"unknown object '{n}'"⟩
+    if args.length != xs.length then throw ⟨p, s!"the object `{n}` takes {xs.length} objects, found {args.length}"⟩
+    oty env (xs.zip (← args.mapM (oty env vs))) body
+  -- `fix(G(B, …))`: `G` with the objects `B, …` at its first positions, its last position the recursion
+  | .fix p o => do
+    let (q, n, args) ← match o with
+      | .name q n => pure (q, n, [])
+      | .app q n args => pure (q, n, args)
+      | _ => throw ⟨p, "fix( ) takes a declared parametric object, G or G(B, …)"⟩
+    let some (xs, body) := env.pfs.lookup n | throw ⟨q, s!"fix({n}): `{n}` is no parametric object (`obj {n}(X) = …`)"⟩
+    if args.length + 1 != xs.length then
+      throw ⟨q, s!"fix({n}): `{n}` has {xs.length} positions and fix takes the last as the recursion, so it needs {xs.length - 1} objects, found {args.length}"⟩
+    match ← pfOfExp env s!"fix({n})" xs ((xs.zip (← args.mapM (oty env vs)))) body with
+    | ⟨true, F⟩ => pure (.fix F)
+    | ⟨false, _⟩ => throw ⟨q, s!"fix({n}): every row of `{n}` has the position, so fix({n}) has no value; `{n}` needs a base row (a constant, 1, or a + with a summand that has no position)"⟩
+
+/-- The body of `obj G(xs) = …` as a `PF`: the position `i` of `xs` is `X i` unless `vs` gives it an object, then a
+    constant. A `[ ]` over a position is no `PF` node (it is a composite with `T`, as `hyloPF`'s), so it is refused
+    naming the position; `what` is the use that refuses (`fix(G)`). -/
+partial def pfOfExp (env : Env) (what : String) (xs : List String) (vs : List (String × OTy)) :
+    OExp → M ((b : Bool) × PF OTy b)
+  | .var p x => match vs.lookup x with
+    | some o => pure ⟨_, .const o⟩
+    | none => match xs.idxOf? x with
+      | some i => pure ⟨_, .X i⟩
+      | none => throw ⟨p, s!"`{x}` is no parameter of the declaration"⟩
+  | .prod a b => do
+    let ⟨_, f⟩ ← pfOfExp env what xs vs a; let ⟨_, g⟩ ← pfOfExp env what xs vs b; pure ⟨_, .prod f g rfl⟩
+  | .sum a b => do
+    let ⟨_, f⟩ ← pfOfExp env what xs vs a; let ⟨_, g⟩ ← pfOfExp env what xs vs b; pure ⟨_, .sum f g rfl⟩
+  | o => match o.open xs vs with
+    | (p, x) :: _ => throw ⟨p, s!"{what}: the position {x} is under {match o with | .list _ => "[ ]" | _ => "an object application"}, a composite with the list functor T, which is no PF node; the position must be bare"⟩
+    | [] => do pure ⟨_, .const (← oty env vs o)⟩
 
 /-- The words of the elements of the finite object `o` (an object variable's, the call's, at this use): `o` resolved
     and solved to a declared base object, its `ObjInfo.words`. -/
-def eachWords (env : Env) (vs : List (String × OTy)) (p : Pos) (o : OExp) : M (List String) := do
+partial def eachWords (env : Env) (vs : List (String × OTy)) (p : Pos) (o : OExp) : M (List String) := do
   let ot ← oty env vs o
   let n ← match zonk (← Lean.getMCtx) ot with
     | .base n => pure n
@@ -980,7 +1024,7 @@ def objOf (objs : Objs) (dp : Pos) : OTy → Except Err Obj
 /-- `F` with its constants' objects read by `objOf`. -/
 def pfObjOf (objs : Objs) (dp : Pos) : {c : Bool} → PF OTy c → Except Err (PF Obj c)
   | _, .one => pure .one
-  | _, .X => pure .X
+  | _, .X i => pure (.X i)
   | _, .const A => return .const (← objOf objs dp A)
   | _, .sum f g h => return .sum (← pfObjOf objs dp f) (← pfObjOf objs dp g) h
   | _, .prod f g h => return .prod (← pfObjOf objs dp f) (← pfObjOf objs dp g) h
@@ -1327,7 +1371,7 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
   | [x, y] => do unify p s!"the source of {o.sym}" s (← oty env [] x); unify p s!"the target of {o.sym}" t (← oty env [] y)
   | _ => throw ⟨p, s!"{o.sym} takes at most two objects, found {objs.length}"⟩
   if o == .alpha then match zonk (← Lean.getMCtx) t with
-    | .fix F => letI : PF.Ob OTy := ⟨env.one, .prod, .sum⟩; unify p "the source of α, F(fix F)" s (F.app (.fix F))
+    | .fix F => letI : PF.Ob OTy := ⟨env.one, .prod, .sum⟩; unify p "the source of α, F(fix F)" s (F.app fun _ => .fix F)
     | _ => unify p "the source of α, 1 + B×[B]" s (.sum a (.prod b (.arr b))); unify p "the target of α, [B]" t (.arr b)
   pure (.rel q s t)
 
@@ -1690,7 +1734,7 @@ mutual
     where `G` is constant; two places with other objects need two positions (P3, architecture §8.1 item 1). -/
 partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PFS OTy × Option (Pre × OTy × OTy)) := do
   let any := match s with | .mv _ => true | _ => false
-  if t == a && (s == b || any) then return (⟨_, .X⟩, some (.var p k a b none, a, b))
+  if t == a && (s == b || any) then return (⟨_, .X 0⟩, some (.var p k a b none, a, b))
   -- both parts' positions are one position: the same objects, whichever term stands for it
   let two (mk : PFS OTy → PFS OTy → PFS OTy) (x y : PFS OTy × Option (Pre × OTy × OTy)) :
       M (PFS OTy × Option (Pre × OTy × OTy)) := match x.2, y.2 with
@@ -1709,7 +1753,7 @@ partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PFS OTy × O
   | .arr t₁, .arr s₁ | .arr t₁, s₁@(.mv _) =>
     let (g₁, u₁, m₁) ← hyloG p k a b t₁ s₁
     if !m₁ then return (⟨_, .const t⟩, none)
-    return (⟨_, .X⟩, some (.prim mapRow [g₁] (.arr t₁) (.arr u₁) none, .arr t₁, .arr u₁))
+    return (⟨_, .X 0⟩, some (.prim mapRow [g₁] (.arr t₁) (.arr u₁) none, .arr t₁, .arr u₁))
   | _, _ =>
     if t == s || any then return (⟨_, .const t⟩, none)
     throw ⟨p, s!"hylo(c, S): c's target and S's source differ at {t} against {s}, which is neither {a} against {b} \
@@ -1721,8 +1765,20 @@ partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PFS OTy × O
 partial def hyloG (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (Pre × OTy × Bool) := do
   match ← hyloPF p k a b t s with
   | (_, none) => return (.id t, t, false)
-  | (G, some (R, A, B)) => return (PF.map preAlg G.2 (A := A) (B := B) R, G.2.app B, true)
+  | (G, some (R, A, B)) => return (PF.map preAlg G.2 (σ := fun _ => A) (τ := fun _ => B) (fun _ => R), G.2.app fun _ => B, true)
 end
+
+/-- `G(R, …)`, the relator of `obj G(xs) = body`: `PF.map` of its `PF` at the relations, one per position, so `G(B, …)`
+    (`oty`) is its source and target objects with the relations' sources and targets there. -/
+def pfRelator (env : Env) (n : String) (xs : List String) (body : OExp) (p : Pos) (as : List Arg) : M Arg := do
+  let rs ← as.mapM fun | .rel q s t => pure (q, s, t) | _ => throw ⟨p, s!"`{n}` takes relations"⟩
+  let ⟨_, F⟩ ← pfOfExp env s!"{n}(R)" xs [] body
+  -- every position is below `xs.length = rs.length` (the arity of the definition), so the default is never read
+  let σ i := (rs.getD i default).2.1
+  let τ i := (rs.getD i default).2.2
+  let q : Pre := PF.map preAlg F (σ := σ) (τ := τ) fun i => (rs.getD i default).1
+  let _ : PF.Ob OTy := ⟨env.one, .prod, .sum⟩
+  pure (.rel q (F.app σ) (F.app τ))
 
 /-- `⦇h⦈` on a `fix F` (the left factor's target), the book's `hylo(α°, h)`, `h : F(B) ⟶ B`: `F` read off
     `α° : fix F ⟶ F(fix F)` and `h`'s source by `hyloG`, as `hylo( )`'s is, so `h` unifies with `F` at the fold's
@@ -1732,7 +1788,7 @@ def hyloFold (env : Env) (p : Pos) (F : PF OTy true) (h : Arg) : M Arg := inScop
   let a : OTy := .fix F
   let k ← modifyGet fun st => (st.fixes, { st with fixes := st.fixes + 1 })
   let _ : PF.Ob OTy := ⟨env.one, .prod, .sum⟩
-  let t := F.app a
+  let t := F.app fun _ => a
   let mc ← Lean.getMCtx
   let (gx, gb, _) ← hyloG p k a (zonk mc b) (zonk mc t) (zonk mc s')
   unify p "the source of the fold's algebra h, F(B)" s' gb
@@ -2010,7 +2066,7 @@ def pmatch (env : Env) (p : Pos) (vs : List (String × OTy)) : OExp → OTy → 
     | some (a, _) => pmatch env p vs x a
     | none => pure .no
   -- a declared name or a `⟨θ ↦ A⟩` is one object once resolved, at the variables met so far
-  | o@(.name ..), t | o@(.each ..), t => do
+  | o@(.name ..), t | o@(.each ..), t | o@(.app ..), t | o@(.fix ..), t => do
     let O ← oty env vs o
     pure (if ← defEq t O then .ok vs else .no)
 
@@ -2072,7 +2128,7 @@ def OTy.mvs : OTy → List Lean.MVarId
   | .base _ => []
   | .fix F => F.mvs
 def PF.mvs : {c : Bool} → PF OTy c → List Lean.MVarId
-  | _, .one | _, .X => []
+  | _, .one | _, .X _ => []
   | _, .const A => A.mvs
   | _, .sum f g _ | _, .prod f g _ => f.mvs ++ g.mvs
 end
@@ -2085,7 +2141,7 @@ def OTy.bases : OTy → List String
   | .mv _ => []
   | .fix F => F.bases
 def PF.bases : {c : Bool} → PF OTy c → List String
-  | _, .one | _, .X => []
+  | _, .one | _, .X _ => []
   | _, .const A => A.bases
   | _, .sum f g _ | _, .prod f g _ => f.bases ++ g.bases
 end
@@ -2553,7 +2609,7 @@ def OTy.fixed (objs : Objs) : OTy → Bool
   | .mv _ => false
   | .fix F => F.fixed objs
 def PF.fixed (objs : Objs) : {c : Bool} → PF OTy c → Bool
-  | _, .one | _, .X => true
+  | _, .one | _, .X _ => true
   | _, .const A => A.fixed objs
   | _, .sum f g _ | _, .prod f g _ => f.fixed objs && g.fixed objs
 end

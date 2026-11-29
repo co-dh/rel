@@ -154,6 +154,8 @@ syntax (name := hSym) relSym : relHead
 
 syntax:max (name := oWord) relWord : relObj
 syntax (name := oList) "[" relObj "]" : relObj
+-- `G(B, …)` and `fix(G)`: `fix` is a head read as a name (`Embed.obj`), no token
+syntax:max (name := oApp) relWord noWs "(" relObj,+ ")" : relObj
 syntax (name := oParen) "(" relObj ")" : relObj
 syntax:60 (name := oProd) relObj:60 "×" relObj:61 : relObj
 syntax:60 (name := oSum) relObj:60 "+" relObj:61 : relObj
@@ -210,6 +212,8 @@ syntax (name := iDecl) relWord "≜" rel : relItem
 syntax (name := sElems) &"obj" relWord "=" "{" relWord,+ "}" : relStmt
 syntax (name := sRange) &"obj" relWord "=" relWord "…" relWord : relStmt
 syntax (name := sAlias) &"obj" relWord "=" relObj : relStmt
+-- `obj G(X, …) = o`: a parametric object, `o` over the parameters (`ObjDef.pf`)
+syntax (name := sPf) &"obj" relWord noWs "(" relWord,+ ")" "=" relObj : relStmt
 syntax (name := sNum) &"obj" relWord : relStmt
 -- `obj F : f64`: an unbounded object of the atom named so (`atomNames`)
 syntax (name := sNumAt) &"obj" relWord ":" ident : relStmt
@@ -322,6 +326,15 @@ partial def obj (s : Syntax) : C OExp := match s.getKind with
   | ``oProd => do pure (.prod (← obj s[0]) (← obj s[2]))
   | ``oSum => do pure (.sum (← obj s[0]) (← obj s[2]))
   | ``oEach => do pure (.each (← posOf s[0]) (← obj s[1]) (← obj s[3]))
+  -- `fix(G)`: the head `fix` is a name here, not a declared object; any other head is the declared parametric object
+  | ``oApp => do
+    let args ← s[2].getSepArgs.toList.mapM obj
+    if tokText s[0][0] == "fix" then match args with
+      | [a] => pure (.fix (← posOf s[0]) a)
+      | _ => failAt s "fix( ) takes one object, G or G(B, …)"
+    else match ← onText s (tokText s[0][0]) Parse.object with
+      | .name p n => pure (.app p n args)
+      | _ => failAt s[0] "expected a declared object"
   | _ => failAt s "expected an object"
 
 /-- `: A ⟶ B`, its objects possibly object variables (§e). -/

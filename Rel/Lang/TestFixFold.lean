@@ -7,7 +7,7 @@ import Rel.Programs.Prelude
 namespace Rel.Lang.TestFixFold
 
 /-- `fix(1 + X)`, the natural numbers, as the elaborator holds it. -/
-def F : PF OTy true := .sum (.const (.base "1")) .X rfl
+def F : PF OTy true := .sum (.const (.base "1")) (.X 0) rfl
 
 /-- `x ⦇h⦈` elaborates to `x ≫ hylo(α°, h)`, `α` at `fix F`, the objects `fix F ⟶ N`. -/
 def isFixFold : Arg → Bool

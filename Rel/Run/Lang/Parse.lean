@@ -240,7 +240,7 @@ def finOf (n : String) : P (Option (List String)) := do
 def after (s : S) (prog : Program) : S := prog.foldl (init := s) fun s d => match d with
   | .defn p k ps _ _ => { s with known := (k, ps.length) :: s.known, taken := (k, at_ p) :: s.taken }
   | .obj p n d =>
-    { s with objs := n :: s.objs, taken := (n, at_ p) :: s.taken, finHere := (d.words.map fun w => (n, w) :: s.finHere).getD s.finHere }
+    { s with known := match d with | .pf xs _ => (n, xs.length) :: s.known | _ => s.known, objs := n :: s.objs, taken := (n, at_ p) :: s.taken, finHere := (d.words.map fun w => (n, w) :: s.finHere).getD s.finHere }
   | .«theorem» p n .. => { s with thms := n :: s.thms, taken := (n, at_ p) :: s.taken }
   | .input p n .. | .dict p n .. => { s with known := (n, 0) :: s.known, taken := (n, at_ p) :: s.taken }
   | _ => s

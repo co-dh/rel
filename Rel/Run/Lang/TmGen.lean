@@ -63,7 +63,7 @@ def OExp.at (vs : List String) (σ : List Obj) : OExp → Obj
   | .sum a b => .sum (a.at vs σ) (b.at vs σ)
   | .list a => .arr (a.at vs σ)
   -- no row's signature has a `⟨θ ↦ A⟩` (the `#guard` below), so no row is read at one
-  | .each .. => .long
+  | .each .. | .app .. | .fix .. => .long
 
 #guard prims.all fun r =>
   !(r.sig.1.any fun ((x, y), _) => x.hasEach || y.hasEach) && !r.sig.2.1.hasEach && !r.sig.2.2.hasEach
