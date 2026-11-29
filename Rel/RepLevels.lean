@@ -804,4 +804,36 @@ theorem treeCheck_fix {o : Bool} {F : Lang.PF Obj true} {n m : USize} {lo hi : C
   · simp only [hc] at h
     cases h
 
+/-- Cell bound `SN` read back through `ColB.rowsImpl`'s `Int64` value: the word is `SN`'s. -/
+theorem cellLo_eq {n : USize} (x : Arr .i64 n) {i SN : Nat} (hi : i < n.toNat) (hS : SN < 2 ^ 63)
+    (h : (raw .i64 n x.enc)[i]?.getD 0 = SN.toUInt64) :
+    ((ColB.rowsImpl (o := false) x)[i]?.getD 0).toInt.toNat = SN := by
+  have e : (ColB.rowsImpl (o := false) x)[i]?.getD 0 = x.get ⟨i, hi⟩ := by
+    rw [ColB.rowsImpl_eq]; simp [ColB.get, hi]
+  rw [e, Arr.get_i64, h]
+  unfold Int64.toInt BitVec.toInt
+  have : SN.toUInt64.toInt64.toBitVec.toNat = SN := by
+    show SN.toUInt64.toNat = SN
+    simp [Nat.toUInt64]; omega
+  rw [this]
+  split <;> omega
+
+/-- The `(depth, arity)` rows of the cells `[SN i, EN i)` of the payload rows `rs`, cell after cell (`depthRows` per cell,
+depths `ds - ds[SN i]`). -/
+def cellForest {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (n : Nat) (SN EN : Nat → Nat) :
+    List (Nat × Nat) :=
+  (List.range n).flatMap fun i => depthRows ar ds (ds[SN i]?.getD 0) ((rs.toList.drop (SN i)).take (EN i - SN i)) (SN i)
+
+/-- Each cell contributes its width: `EN i - SN i` rows, as `cellNodes` lays them out. -/
+theorem cellForest_length {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (n : Nat) (SN EN : Nat → Nat)
+    (hb : ∀ i < n, EN i ≤ rs.size ∨ EN i = SN i) :
+    (cellForest ar rs ds n SN EN).length = (cellNodes n SN fun i => EN i - SN i).length := by
+  rw [cellNodes_length, cellForest, List.length_flatMap]
+  congr 1
+  apply List.map_congr_left
+  intro i hi
+  have := hb i (List.mem_range.1 hi)
+  simp only [depthRows, List.length_map, List.length_zipIdx, List.length_take, List.length_drop, Array.length_toList]
+  omega
+
 end Rel
