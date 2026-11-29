@@ -386,6 +386,8 @@ def denRules : MetaM Meta.SimpTheorems := do
   -- `uni U ; t` and `t` are one closed term; the rule fires before `Tm.den` unfolds its `comp`
   rules ← rules.addConst `Rel.Lang.Tm.uni_comp_den (post := false)
   rules ← rules.addConst `Rel.Lang.Tm.uni_cast_comp_den (post := false)
+  -- likewise the guard `dom A × dom B` of a product of two closed operands: a raw `A×B` is the same relation
+  rules ← rules.addConst `Rel.Lang.Tm.prodUni_dom_comp_den (post := false)
   rules ← rules.addConst `Rel.Lang.Val.bind_apply
   rules ← rules.addConst `Rel.Lang.Val.bind_ne
   -- a call is its body read under its arguments (`Tm.den`'s `call` and `argDen`), where a converse's operand
@@ -664,6 +666,13 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
                 opens := opens ++ [(m, ph)]
                 os := os.push m
             σ' := some (← Meta.mkListLit (mkConst ``Rel.Obj) os.toList)
+          -- a generic law cited without arguments: each of its objects is open, since its object variables are its
+          -- own and not the caller's by position (`concatFold` at `[[α]]` and at `[[β]]` in one calc)
+          else if let some ph := siblings.lookup c then
+            unless ph.isEmpty do
+              let os ← ph.mapM fun a => do pure (← Meta.mkFreshExprMVar (mkConst ``Rel.Obj), a)
+              opens := opens ++ os
+              σ' := some (← Meta.mkListLit (mkConst ``Rel.Obj) (os.map (·.1)))
           let mut pr := mkConst c
           if let .forallE _ dom _ _ := (← Meta.inferType pr) then
             if dom == substTy then

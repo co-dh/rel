@@ -1175,6 +1175,24 @@ theorem Tm.prodUni_den (ρ : Val) {A B : Obj} (u : Tm A A) (v : Tm B B) (hu : �
     obtain rfl := hu _ _ h1; obtain rfl := hv _ _ h2
     exact ⟨rfl, a, ⟨h1, b, trivial, h2⟩, h1, b, trivial, h2⟩
 
+/-- The guard `dom A × dom B` the elaborator puts in front of a product `A×B` of two closed operands is redundant:
+    `dom(R) R = R` on each side. Stated at the constructors the elaborator emits, the rows as variables equal to
+    `domRow`, `ranRow` (a quoted row is a `Prim.mk` literal), so `Embed.denRules` drops it as it drops `uni`. -/
+theorem Tm.prodUni_dom_comp_den {P P' Q Q' : Obj} {d d' r : Prim} (hd : d = domRow) (hd' : d' = domRow)
+    (hr : r = ranRow) (ρ : Val) (A : Tm P P') (B : Tm Q Q') :
+    Tm.den ρ (Tm.comp (Tm.arg (Tm.prim r) (Tm.pair (Tm.arg (Tm.prim d) A : Tm P P)
+        (Tm.top (Tm.arg (Tm.prim d') B : Tm Q Q)))) (Tm.pair (.comp .outl A) (.comp .outr B))) =
+      Tm.den ρ (Tm.pair (.comp .outl A) (.comp .outr B)) := by
+  subst hd hd' hr
+  have hd : ∀ {X Y : Obj} (R : Tm X Y), (Tm.dom R).den ρ ≫ R.den ρ = R.den ρ := fun R => by
+    funext x y; apply propext
+    simp only [Tm.dom_den, Core.Rel.comp, Core.Rel.inter, Core.Rel.id, Core.Rel.recip]
+    exact ⟨fun ⟨_, ⟨rfl, _⟩, h⟩ => h, fun h => ⟨x, ⟨rfl, y, h, h⟩, h⟩⟩
+  have hc : ∀ {X Y : Obj} (R : Tm X Y) (x v : X.El), (Tm.dom R).den ρ x v → x = v :=
+    fun R x v h => by rw [Tm.dom_den] at h; exact h.1
+  change (Tm.prodUni (Tm.dom A) (Tm.dom B)).den ρ ≫ (A.prod B).den ρ = (A.prod B).den ρ
+  rw [Tm.prodUni_den ρ _ _ (hc A) (hc B), Tm.prod_den, Core.Rel.rprodMap_comp, hd, hd]
+
 /-- **Symmetric division is a definition**: the term `R/S ∩ (S/R)°` that `Pre.symDiv` builds means `R÷S` within the
     universes `UA`, `UB`. -/
 theorem Tm.symDiv_den (ρ : Val) {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB : Tm B B) :

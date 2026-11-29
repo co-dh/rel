@@ -1,12 +1,12 @@
 import Rel.Programs.Prelude
+import Rel.Programs.ListFix
 import Rel.Lang.Laws.AopA5_5
 
 namespace Rel.Programs
 
-open Rel.Programs.prelude in
+open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program aopA5_5 where
     theorem foldCancel(e : 1 ⟶ β, S : β×α ⟶ β) : ⦇[e, S]⦈ = nil°e ∪ (snoc°(⦇[e, S]⦈×𝟙)S) by Rel.Lang.Tm.fold_cancel_den  -- Freyd.Alg.relCata_cancel, 02-categories.typ:42
-    theorem foldFusion(e : 1 ⟶ β, f : β×α ⟶ β, e' : 1 ⟶ γ, g : γ×α ⟶ γ, T : β ⟶ γ) if e T = e', f T = (T×𝟙) g then ⦇[e, f]⦈ T = ⦇[e', g]⦈ by Rel.Lang.Tm.fold_fusion_den  -- Freyd.Alg.relCata_fusion, 02-categories.typ:96
 
 
 -- the list instance: `α = [nil, snoc]`, `⦇[e,S]⦈` the prelude fold; `relCata_UP` (iff) is `foldCancel` (←) with the prelude's `foldUP` (→)
