@@ -5433,12 +5433,12 @@
   },
   {
     "id": "GATE-P9",
-    "mark": "▶",
+    "mark": "✓",
     "what": "让 master 的 make check 全绿后 push：逐个修 gate 报出的新问题（allcov 缺 import、bang 的 ! 访问、pointfree 的逐点定义）。",
     "content": "make check green on master after the 9.9b/ELAB merges: ALLCOV-FIX ca520cf (49 imports), BANG-FIX 74e246f (2 ! accessors), PF-FIX (alphaDen, listMem, permDen point-free), then push",
     "note": "2026-11-28 owner: why not make check; runs check-p9b..e failed at pc9-time, allcov, bang, pointfree in turn",
     "deps": [],
-    "hold": "main thread: merging PF-FIX 30dc93b after the master build, then make check",
+    "hold": null,
     "sha": null
   },
   {
