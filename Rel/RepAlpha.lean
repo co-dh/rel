@@ -117,7 +117,8 @@ theorem Arr.of_enc {t : QAtomicType} {n : USize} {w : String} {y : Arr t n} (a :
 
 /-- **`ColB.bound`**: a row that is a value `≥ 0` reads unchanged, a null row (`o = true`) reads `0`. -/
 theorem ColB.bound_get {o : Bool} {n : USize} {x : ColB o .i64 n} {y : Arr .i64 n} (h : ColB.bound x = .ok y)
-    (i : Fin n.toNat) : (y.get i).toInt = max (ColB.get x i).toInt 0 ∨ (o = false ∧ y.get i = ColB.get x i) := by
+    (i : Fin n.toNat) : (ColB.get (o := false) y i).toInt = max (ColB.get x i).toInt 0 ∨
+      (o = false ∧ ColB.get (o := false) y i = ColB.get x i) := by
   cases o
   · simp only [ColB.bound, pure, Except.pure, Except.ok.injEq] at h; subst h; exact .inr ⟨rfl, rfl⟩
   · simp only [ColB.bound, bind, Except.bind] at h
@@ -127,5 +128,46 @@ theorem ColB.bound_get {o : Bool} {n : USize} {x : ColB o .i64 n} {y : Arr .i64 
     rename_i s hs
     obtain ⟨a, rfl, ha⟩ := Opt.maxZero x hz hs
     rw [Arr.of_enc a h]; exact .inl (ha i)
+
+/-- **`Vals.child`**: a well-formed side of cells whose owned row `i` is the tree `x[i]`'s preorder rows (each read as
+its shape, `Lang.PF.shOf`), an unowned row the empty cell. -/
+theorem Vals.child_spec {F : Lang.PF Obj true} {o : Bool} {n : USize} {x : ValsB o (.fix F) n}
+    {c : Vals (.arr (.prod .long (F.app fun _ => .one))) n} (h : Vals.child x = .ok c) {P : Fin n.toNat → Prop}
+    (hP : o = false → ∀ i, P i) (hx : ValsB.WFOn x P) :
+    Vals.WF c ∧ (∀ i, P i → (ValsB.row c i).map (fun p => Lang.PF.shOf F p.2) = (ValsB.row x i).1) ∧
+      ∀ i, ¬P i → ValsB.row c i = [] := by
+  obtain ⟨m, lo, hi, d, f⟩ := x
+  simp only [Vals.child, bind, Except.bind, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i lo' hlo
+  split at h; · cases h
+  rename_i hi' hhi
+  cases h
+  obtain ⟨hl, hh, hb, hf, ht⟩ := hx
+  have own : ∀ i, P i → (ColB.get (o := false) lo' i).toInt = (ColB.get lo i).toInt ∧
+      (ColB.get (o := false) hi' i).toInt = (ColB.get hi i).toInt :=
+    fun i hp => by
+      have b := hb i hp
+      rcases ColB.bound_get hlo i with e₁ | ⟨-, e₁⟩ <;> rcases ColB.bound_get hhi i with e₂ | ⟨-, e₂⟩ <;>
+        (simp only [e₁, e₂, and_true, true_and]; try omega)
+  have unown : ∀ i, ¬P i → (ColB.get (o := false) lo' i).toInt = 0 ∧ (ColB.get (o := false) hi' i).toInt = 0 :=
+    fun i hp => by
+    cases o
+    · exact absurd (hP rfl i) hp
+    · rcases ColB.bound_get hlo i with e₁ | ⟨h₁, -⟩
+      · rcases ColB.bound_get hhi i with e₂ | ⟨h₂, -⟩
+        · rw [e₁, e₂, ColB.get_unowned hl hp, ColB.get_unowned hh hp]; omega
+        · cases h₂
+      · cases h₁
+  refine ⟨⟨trivial, trivial, fun i _ => ?_, trivial, Lang.PF.toV_wf f _ hf⟩, fun i hp => ?_, fun i hp => ?_⟩
+  · by_cases hp : P i
+    · have := hb i hp; have := own i hp; omega
+    · have := unown i hp; omega
+  · simp only [ValsB.row, sliceRows_map]
+    rw [show (fun j => Lang.PF.shOf F (ValsB.row (Lang.PF.toV f) j)) = Lang.PF.row f from
+      funext fun j => Lang.PF.toV_row f j, sliceRows_congr _ (own i hp).1 (own i hp).2]
+    simp only [Obj.treeOf, dif_pos (ht i hp)]
+  · simp only [ValsB.row, sliceRows, (unown i hp).1, (unown i hp).2]
+    exact List.filterMap_eq_nil_iff.2 fun j _ => if_neg fun ⟨h1, h2⟩ => by omega
 
 end Rel
