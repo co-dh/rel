@@ -5448,7 +5448,7 @@
     "content": "Design the interface between typst and Lean code: what a #rel_diagram export hands typst (panels, beads, nat marks, citations) and how typst refers back to Lean declarations.",
     "note": "owner 2026-11-29: rel does it, not Freyd.",
     "deps": [],
-    "hold": null,
+    "hold": "owner reviewing doc/typst-lean-interface.zh.pdf (878f679)",
     "sha": null
   },
   {
