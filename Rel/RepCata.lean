@@ -591,4 +591,50 @@ theorem DepthForest.of_tree {xs : List (Nat × Nat)} (ht : TreeOK Prod.snd xs) {
       subst e
       exact depthRun_sum xs [x.2] st (by simpa [TreeOK, treeNeed] using ht) hr
 
+/-- The `(depth, arity)` rows `depthBadAt` reads from the payload rows `l` starting at row `j`: depth `ds[i] - base`. -/
+def depthRows {α : Type} (ar : α → Nat) (ds : Array Int) (base : Int) (l : List α) (j : Nat) : List (Nat × Nat) :=
+  (l.zipIdx j).map fun p => (((ds[p.2]?.getD 0) - base).toNat, ar p.1)
+
+/-- The rows' arities are the payload's: `treeNeed` reads the same counts. -/
+theorem treeNeed_depthRows {α : Type} (ar : α → Nat) (ds : Array Int) (base : Int) :
+    ∀ (l : List α) (j k : Nat), treeNeed Prod.snd k (depthRows ar ds base l j) = treeNeed ar k l
+  | [], _, k => by simp [depthRows, treeNeed]
+  | a :: l, j, 0 => by simp [depthRows, treeNeed]
+  | a :: l, j, k + 1 => by
+    have := treeNeed_depthRows ar ds base l (j + 1) (k + ar a)
+    simp only [depthRows] at this ⊢
+    simpa [treeNeed] using this
+
+/-- **`depthBadAt` that finds no node**: its scan from `st` over the `fuel` payload rows from `j` passes. -/
+theorem depthBadAt_none {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (base : Int) :
+    ∀ fuel j st, depthBadAt ar rs ds base fuel j st = none →
+      ∃ st', depthRun st (depthRows ar ds base ((rs.toList.drop j).take fuel) j) = some st'
+  | 0, _, st, _ => ⟨st, by simp [depthRows, depthRun]⟩
+  | fuel + 1, j, st, h => by
+    by_cases hj : j < rs.size
+    · rw [List.drop_eq_getElem_cons (by simpa using hj)]
+      simp only [depthBadAt, hj, ↓reduceDIte] at h
+      split at h
+      · rename_i he
+        obtain ⟨st', h'⟩ := depthBadAt_none ar rs ds base fuel (j + 1) _ h
+        refine ⟨st', ?_⟩
+        simp only [depthRows, List.take_succ_cons, List.zipIdx_cons, List.map_cons, depthRun, Array.getElem_toList]
+        simp only [depthRows] at h'
+        have hs : depthStep st (((ds[j]?.getD 0) - base).toNat, ar rs[j]) =
+            some (ar rs[j] :: match st.dropWhile (· == 0) with | [] => [] | k :: r => (k - 1) :: r) := by
+          simp only [depthStep, beq_iff_eq] at he ⊢
+          rw [if_pos (by omega)]
+        rw [hs, Option.bind_some]
+        exact h'
+      · cases h
+    · rw [List.drop_eq_nil_of_le (by simp; omega)]
+      exact ⟨st, by simp [depthRows, depthRun]⟩
+
+/-- **A cell `treeCheck` passes is a `DepthForest`**: one tree (`treeBad_none`) whose depths `depthBadAt` finds right. -/
+theorem DepthForest.of_cell {α : Type} {ar : α → Nat} {rs : Array α} {ds : Array Int} {base : Int} {fuel j : Nat}
+    (ht : TreeOK ar ((rs.toList.drop j).take fuel)) (h : depthBadAt ar rs ds base fuel j [] = none) :
+    DepthForest (depthRows ar ds base ((rs.toList.drop j).take fuel) j) :=
+  let ⟨_, hr⟩ := depthBadAt_none ar rs ds base fuel j [] h
+  DepthForest.of_tree (by unfold TreeOK; rw [treeNeed_depthRows]; exact ht) hr
+
 end Rel
