@@ -5043,7 +5043,7 @@
       "FIXF-6"
     ],
     "content": "步 8：对象参数、<code>fix( )</code>、<code>G(R)</code>、<code>φ : G₁ ⇝ G₂</code>；B&amp;dM §2.6 例子（<code>(+m)</code> <code>even</code> <code>≥</code>）作为程序；relator 与 lax 定律对 <code>G</code> 陈述",
-    "note": "bcf7425 φ:G₁⇝G₂ done; FIXF-8a running: obj G(X), G(R), fix(G), numbered PF positions; FIXF-8b next: B&dM §2.6 programs + relator/lax laws on G",
+    "note": "bcf7425 φ:G₁⇝G₂ done; FIXF-8a running: obj G(X), G(R), fix(G), numbered PF positions; FIXF-8b next: B&dM §2.6 programs + relator/lax laws on G 8a merged 71fab8a (obj G(X), fix(G), G(R)); 8b next: B&dM §2.6 (+m), even, ≥.",
     "what": "加声明函子的语法和 lax natural 的陈述形式，用书里的例子（加 m、偶数、≥）写成程序。",
     "hold": "running: FIXF-8a agent (obj G, G(R), fix(G)); 8b after it merges"
   },
