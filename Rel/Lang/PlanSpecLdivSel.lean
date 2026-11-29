@@ -66,4 +66,41 @@ theorem funT4_builds {A C : Obj} {Y : Tab A C} {K V : Cols} {nm : String}
   rcases Ts with _ | ⟨T1, _ | ⟨T2, _ | ⟨T3, _ | ⟨T4, _ | ⟨T5, Ts⟩⟩⟩⟩⟩ <;> try exact Grows.throw _
   exact hG T1 T2 T3 T4
 
+/-- **`colCatB` builds `colCat`**: `catB` (its kernel answers from `TagOff`), then `concatB` of the two one-column sides
+    (`concatAtom_builds` at `colCat`'s answer read as the one `kscan .first` stream `hk`, which `colCat`'s `kscatter`
+    and `.add` do not state), then `col1`. `kk` continues with the registers of the count `N` and the column `c`. -/
+theorem colCatB_builds (hT : TagOff) {n₁ n₂ a b : Nat} {n1v n2v N : USize} {av bv c : Enc} {fg : Array Fun × Array Fun}
+    {rs out : Array Val} {kk : Nat × Nat → Bld (Array Nat)} (hfo : Ordered fg.1)
+    (h1 : rs[n₁]? = some (.size n1v)) (h2 : rs[n₂]? = some (.size n2v))
+    (ha : rs[a]? = some (Reg.put av)) (hb : rs[b]? = some (Reg.put bv)) (hlt : n1v.toNat + n2v.toNat < 2 ^ 63)
+    (hc : colCat n1v n2v av bv = .ok (N, c))
+    (hk : ∃ f, kscan .first false .i64 .i64 N none [(n1v, av), (n2v, bv)] [] [] = .ok (c, f))
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (r1 r2 : Nat), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+      Ordered fg2.1 → Extends rs R → R[r1]? = some (.size N) → R[r2]? = some (Reg.put c) →
+      ∃ fg', Builds abiOf fg2 fg' (kk (r1, r2)) R out) :
+    ∃ fg', Builds abiOf fg fg' (colCatB n₁ n₂ a b >>= kk) rs out := by
+  unfold colCat at hc
+  obtain ⟨p, hp, hc⟩ := except_bind_ok hc
+  obtain ⟨zc, oc, f0, hzc, hoc, -⟩ := hT n1v n2v hlt
+  have hNp : p = N := by
+    obtain ⟨sh, -, hc⟩ := except_bind_ok hc
+    obtain ⟨m, -, hc⟩ := except_bind_ok hc
+    obtain ⟨m2, -, hc⟩ := except_bind_ok hc
+    obtain ⟨m3, -, hc⟩ := except_bind_ok hc
+    have := (Except.ok.inj hc); simp only [Prod.mk.injEq] at this; exact this.1
+  subst hNp
+  obtain ⟨f, hf⟩ := hk
+  unfold colCatB
+  simp only [bind_assoc]
+  refine Builds.bind2F (Free.catB _ _) (catB_builds h1 h2 hp hzc hoc) fun r1 r2 R2 hr1 hr2 hE => ?_
+  refine concatAtom_builds (ev := av) (ev' := bv) (ov := c) (f := f) (by simp [Col.regs, hE ha])
+    (by simp [Col.regs, hE hb]) hr1 (hE h1) (hE h2) hf hfo ?_
+  intro fg3 cs' ys he hfe ho hs hr
+  rcases cs' with _ | ⟨d, _ | ⟨d', cs'⟩⟩ <;> simp [Cols.shape] at hs
+  cases d <;> simp [Col.shape] at hs
+  simp only [Cols.regs, Col.regs, List.append_nil] at hr
+  obtain ⟨hr, -⟩ := mapM_get_cons hr
+  simp only [col1, pure_bind]
+  exact hkk fg3 _ r1 _ he hfe ho (fun h => get_app (hE h)) (get_app hr1) hr
+
 end Rel.Lang.Plan
