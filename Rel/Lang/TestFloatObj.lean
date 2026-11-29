@@ -48,19 +48,19 @@ rel_program generalT where
 rel_program unknownT where
     obj U : float
 
-/-- error: line 55, col 17: no declared object has the elements [2.5] ('2.5' is not an element of N, an object of i64) -/
+/-- error: line 55, col 17: '2.5' is not an element of N, an object of i64 -/
 #guard_msgs in
 rel_program floatAtLongT where
     obj N
     x : N ⟶ N ≜ {(2.5,1)}
 
-/-- error: line 61, col 17: no declared object has the elements [nan] ('nan' is not an element of F, an object of f64) -/
+/-- error: line 61, col 17: 'nan' is not an element of F, an object of f64 -/
 #guard_msgs in
 rel_program nanT where
     obj F : f64
     x : F ⟶ F ≜ {(nan,1)}
 
-/-- error: line 67, col 17: no declared object has the elements [1e400] ('1e400' is not an element of F, an object of f64: it is beyond the range of f64) -/
+/-- error: line 67, col 17: '1e400' is not an element of F, an object of f64: it is beyond the range of f64 -/
 #guard_msgs in
 rel_program hugeT where
     obj F : f64
