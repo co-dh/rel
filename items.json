@@ -5321,13 +5321,13 @@
   },
   {
     "id": "ELAB-UNI",
-    "mark": "▶",
-    "sha": "",
+    "mark": "✓",
+    "sha": "c115531",
     "deps": [],
     "content": "theorem steps give a universe to composite objects of theorem variables ([[[N]]]); fusion cites transLax/Fcomp/estConcatP directly, transEstConcat removed",
     "what": "让 theorem 里由类型变量构成的复合对象也有 universe，fusion 直接引用三条定律，去掉合并的绕道定理。",
-    "hold": "running: opus agent",
-    "note": ""
+    "hold": null,
+    "note": "universe rule in uniTm for den-only terms; three-step fusion chain moved to ELAB-CALL"
   },
   {
     "id": "9.9b-P1",
@@ -5397,5 +5397,15 @@
     "what": "#rel_diagram 命令，第一张图画 cylLaws。",
     "hold": null,
     "note": ""
+  },
+  {
+    "id": "ELAB-CALL",
+    "mark": "▶",
+    "sha": "",
+    "deps": [],
+    "note": "",
+    "content": "a call argument and an inline argument of one definition (P(est(R)) as Tm.call vs Tm.powerTm) match in calcMatch; fusion cites transLax/Fcomp/estConcatP directly, transEstConcat removed",
+    "what": "让推导中同一个定义的调用形式和展开形式能互相匹配，fusion 直接引用三条定律。",
+    "hold": null
   }
 ]
