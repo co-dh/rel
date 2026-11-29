@@ -50,9 +50,9 @@ rel_program frame where
     diff(n : 1 ⟶ ν, x : ν ⟶ γ) : ν ⟶ 1+γ ≜ dom(x) tot(⟨x, ⟨𝟙, ⊤ n⟩minus x⟩minus)
     -- q's next, `n` rows ahead (polars shift(−n), q's `(−n) xprev`): `plus`, as `−n` is no element of a bounded `ν`
     next(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ 1+β ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)
-    -- the first and last row, null on an empty frame (`head` of the ascending positions is the first)
-    firstOrNothing(x : ν ⟶ β) : 1 ⟶ 1+β ≜ tot(summarize(head, x) x)
-    lastOrNothing(x : ν ⟶ β) : 1 ⟶ 1+β ≜ tot(summarize(last, x) x)
+    -- the first and last row, null on an empty frame (`at(0)` of the ascending positions is the first)
+    firstOrNothing(x : ν ⟶ β) : 1 ⟶ 1+β ≜ tot(summarize(at(0), x) x)
+    lastOrNothing(x : ν ⟶ β) : 1 ⟶ 1+β ≜ tot(summarize(take({(∗,-1)}) at(0), x) x)
     -- the null rows of the nullable column `c`
     nulls(c : β ⟶ 1+γ, x : ν ⟶ β) : 1 ⟶ ν ≜ count(filterNothing(c, x))
     -- q's fills: `r(i)` counts the valued rows `j ≤ i`, so `p` sends `i` to the valued row of equal count, the last
@@ -76,7 +76,7 @@ rel_program frame where
     -- q's `vs` at the separator `s` (a coreflexive, as `contains` takes it): a left fold appends each element to the
     -- last piece and cuts that piece where it ends in `s`; a fold, not `where` of the matches, because q keeps the
     -- leftmost non-overlapping ones, which only a left-to-right scan can pick (`"aba"` in `"ababa"` once)
-    splitOn(s : [α] ⟶ [α]) : [α] ⟶ [[α]] ≜ ⦇[nil τ, a (e ∪ ((𝟙 − dom(e)) snoc))]⦈ where a ≜ ⟨π₁ init, ⟨π₁ last, π₂⟩snoc⟩, e ≜ (𝟙 × (cat° (𝟙 × s))) ⟨⟨π₁, π₂ π₁⟩snoc, nil⟩snoc
+    splitOn(s : [α] ⟶ [α]) : [α] ⟶ [[α]] ≜ ⦇[nil τ, a (e ∪ ((𝟙 − dom(e)) snoc))]⦈ where a ≜ ⟨π₁ drop({(∗,-1)}), ⟨π₁ take({(∗,-1)}) at(0), π₂⟩snoc⟩, e ≜ (𝟙 × (cat° (𝟙 × s))) ⟨⟨π₁, π₂ π₁⟩snoc, nil⟩snoc
     -- a regex as its automaton, the cells some run from the start `q` ends in an accepting state of `A`: the fold's
     -- step is the transition relation `T` (a relation, so `T` may be an NFA); compiling a regex to `T` is outside
     match(T : σ×α ⟶ σ, q : 1 ⟶ σ, A : σ ⟶ σ) : [α] ⟶ [α] ≜ dom(⦇[q, T]⦈ A)

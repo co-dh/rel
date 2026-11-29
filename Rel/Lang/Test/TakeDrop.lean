@@ -21,6 +21,7 @@ rel_program takeDrop where
     test x drop(m1) = {(a, 3 1), (b, [])}
     test x take(p1) at(0) = x head
     test x take(m1) at(0) = x last
+    test x take(m1) at(0) = {(a, 2), (b, 1)}
     test x drop(p1) = x tail
     test x drop(m1) = x init
     test x ⟨take(p2), drop(p2)⟩cat ⊑ x
