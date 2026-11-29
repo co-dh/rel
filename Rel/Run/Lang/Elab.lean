@@ -969,6 +969,30 @@ def PF.listView (isUnit : OTy → Bool) : PF OTy true → Option (ListView × OT
     | _ => Option.none
   | _ => Option.none
 
+/-- `o` with each list view replaced by the array it elaborates to (`objOf`): what a composition's middle object and
+    an assertion's two sides are compared at (`unifyC`), the view forgotten. -/
+partial def OTy.carrier (isUnit : OTy → Bool) : OTy → OTy
+  | .fix F => match F.listView isUnit with
+    | some (_, A) => .arr (A.carrier isUnit)
+    | Option.none => .fix F
+  | .prod a b => .prod (a.carrier isUnit) (b.carrier isUnit)
+  | .sum a b => .sum (a.carrier isUnit) (b.carrier isUnit)
+  | .arr a => .arr (a.carrier isUnit)
+  | o => o
+
+/-- The declared object stored as `Obj.one` (`oty` accepted `F` with `env.one`, a one-element object). -/
+def unitIn (objs : Objs) : OTy → Bool
+  | .base n => (objs.lookup n).any (·.obj matches .one)
+  | _ => false
+
+/-- `unify` at the two places a list view is forgotten (design H §2.3): the objects are unified as they are, and
+    when that fails, at their carriers (`.fix F` of a list view as `[A]`). -/
+def unifyC (p : Pos) (what : String) (x y : OTy) : M Unit := do
+  if ← defEq x y then return
+  let mc ← Lean.getMCtx
+  let u := unitIn (← get).objs
+  unify p what ((zonk mc x).carrier u) ((zonk mc y).carrier u)
+
 mutual
 /-- `o` as the program wrote it, resolved: an alias stands for its definition, a variable for its object in `vs`,
     one use's instantiation (§e). -/
@@ -1050,7 +1074,7 @@ partial def objOf (objs : Objs) (dp : Pos) : OTy → Except Err Obj
   | .arr a => return .arr (← objOf objs dp a)
   | .mv _ => throw ⟨dp, "an object is not determined; write the constant's objects, as in ⊤(A,B) or 𝟙(A)"⟩
   -- the unit is the declared object stored as `Obj.one` (`oty` accepted F with `env.one`, a one-element object)
-  | .fix F => match F.listView fun | .base n => (objs.lookup n).any (·.obj matches .one) | _ => false with
+  | .fix F => match F.listView (unitIn objs) with
     | some (_, A) => return .arr (← objOf objs dp A)
     | none => return .fix (← pfObjOf objs dp F)
 /-- `F` with its constants' objects read by `objOf`. -/
@@ -1252,12 +1276,12 @@ partial def keyed (R : Pre) (a b : OTy) : Pre :=
 
 def lComp : Pre × OTy × OTy → Pre × OTy × OTy → M (Pre × OTy × OTy)
   | (R, a, b), (S, b', c) => do
-    unify p "the middle object of a composition" b' b
+    unifyC p "the middle object of a composition" b' b
     pure (compSh I a b R (keyed I S b c), a, c)
 
 def lThen : Pre × OTy × OTy → Pre × OTy × OTy → M (Pre × OTy × OTy)
   | (F, a, b), (C, s, t) => do
-    unify p "the middle object of a composition" s b
+    unifyC p "the middle object of a composition" s b
     pure (thenSh a b F C, a, t)
 
 def lConv : Pre × OTy × OTy → Pre × OTy × OTy
@@ -1638,20 +1662,21 @@ def appliedL (I : OTy) (p : Pos) (o : Op) (as : List Arg) : M Arg := do
     | o, _ => notLiftable p s!"{o.sym}( )"
   pure (.fam r.1 I r.2.1 r.2.2)
 
+/-- The injection `o` (`inl` or `inr`) composed with the algebra `x` of a fold. -/
+def foldInj (env : Env) (m : Option OTy) (p : Pos) (x : Arg) (o : Op) : M Arg := do
+  let i ← constant env p o []
+  match m, x with
+  | some I, .fam .. => let q ← lComp I p (← famOf I p i) (← famOf I p x); pure (.fam q.1 I q.2.1 q.2.2)
+  | _, _ =>
+    let (q, s, t) := i.plain; let (q', s', t') := x.plain
+    unify p "the source of ⦇R⦈'s algebra R, 1 + E×V" s' t; pure (.rel (.comp q q') s t')
+
 /-- `⦇R⦈`, `R : 1 + E×V ⟶ V`, as the kernel's start `ran(inl R)` and step `inr R`, given `R` elaborated (`.inr`) or
     `R` written `[a,S]` with `a`, `S` elaborated (`.inl`): then `ran(a)` and `S` by `inl[a,S] = a`, `inr[a,S] = S`, so
     no injection runs. The parts come elaborated because `elabE` recurses only on subterms. -/
 def foldParts (env : Env) (m : Option OTy) (p : Pos) : (Arg × Arg) ⊕ Arg → M (Arg × Arg)
   | .inl (a, s) => base a s
-  | .inr x => do
-    let inj (o : Op) : M Arg := do
-      let i ← constant env p o []
-      match m, x with
-      | some I, .fam .. => let q ← lComp I p (← famOf I p i) (← famOf I p x); pure (.fam q.1 I q.2.1 q.2.2)
-      | _, _ =>
-        let (q, s, t) := i.plain; let (q', s', t') := x.plain
-        unify p "the source of ⦇R⦈'s algebra R, 1 + E×V" s' t; pure (.rel (.comp q q') s t')
-    base (← inj .inl) (← inj .inr)
+  | .inr x => do base (← foldInj env m p x .inl) (← foldInj env m p x .inr)
 where
   base (a s : Arg) : M (Arg × Arg) := do
     let (src, tgt) := match a with | .rel _ s t | .fam _ _ s t => (s, t)
@@ -1832,6 +1857,14 @@ def fixSource (m : Option OTy) (x : Arg) : M (Option (PF OTy true)) := do
   | none, .rel _ _ t => match zonk (← Lean.getMCtx) t with | .fix F => pure (some F) | _ => pure none
   | _, _ => pure none
 
+/-- The `F` of the declared source `fix F` of a definition whose body `e` is a fold: the body reads its source there, as
+    after a left factor ending at `fix F` (`fixSource`); `vs` are the declared type's object variables. -/
+def declaredSource (env : Env) (vs : List (String × OTy)) (e : Expr) (ty : Option (OExp × OExp)) :
+    M (Option (PF OTy true)) := do
+  match e, ty with
+  | .fold .., some ty => match zonk (← Lean.getMCtx) (← oty env vs ty.1) with | .fix F => pure (some F) | _ => pure none
+  | _, _ => pure none
+
 /-- The body `body` of `c` elaborated once, each name of `bs` in it a variable of its own (`St.fixes`), applied to
     the argument `bs` gives it (`Pre.callE`), so each argument is computed once however often the body reads it. An
     argument or a body that is a family is the expansion (`bs` put in place), which §e lifts by its shape. The
@@ -1987,7 +2020,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
         pure (.fam r.1 I r.2.1 r.2.2)
       | _, _ =>
         let (q, s, t) := x.plain; let (r, s', t') := y.plain
-        unify p "the source of the right factor of a composition" s' t
+        unifyC p "the source of the right factor of a composition" s' t
         pure (.rel (Pre.compFuse q r) s t')
   | .bin p o a b => do
     let x ← elabE env m a; let y ← elabE env m b
@@ -2023,7 +2056,25 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       unify p "the target of the case's second part" t' t
       pure (.rel (.junc q r s s') (.sum s s') t)
   | .fold p d r => do
-    if let some F := env.foldOver then return ← hyloFold env p F (← elabE { env with foldOver := none } none r)
+    -- a declared list view fixes the algebra the fold reads (design H §2.2): cons `A×B` (right fold), snoc `B×A`
+    -- (left fold), ne `[w, S]` (the prelude's `fold1`); any other `fix F` is `hylo(α°, h)`
+    let view ← match env.foldOver with
+      | none => pure none
+      | some F => match F.listView (· == env.one) with
+        | some (v, A) => pure (some (F, v, A))
+        | Option.none => return ← hyloFold env p F (← elabE { env with foldOver := none } none r)
+    let env := { env with foldOver := none }
+    if view.isSome && d then throw ⟨p, "⦇h⦈ʳ on a declared fix(…): the declaration fixes the fold; write ⦇h⦈"⟩
+    if let some (F, .ne, A) := view then
+      let some fold1 := env.def? "fold1"
+        | throw ⟨p, "⦇h⦈ on fix(A + A×X) is the prelude fold1(w, S); open Rel.Programs.prelude"⟩
+      let (w, S) ← match r with
+        | .junc _ a s => do pure (← elabE env none a, ← elabE env none s)
+        | r => do let x ← elabE env none r; pure (← foldInj env none p x .inl, ← foldInj env none p x .inr)
+      let (q, s, t) := (← settle none p [w, S] (← fold1.apply p [w, S])).plain
+      unify p "the source of the fold, the declared list" s (.arr A)
+      return .rel q (.fix F) t
+    let d := match view with | some (_, v, _) => v == .cons | none => d
     let (x, y) ← foldParts env m p (← match r with
       | .junc _ a s => do pure (.inl (← elabE env m a, ← elabE env m s))
       | r => do pure (.inr (← elabE env m r)))
@@ -2034,7 +2085,10 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
     let e ← fresh
     unify p "the source of the fold's step" ev (if d then .prod e v else .prod v e)
     unify p "the target of the fold's step" w v
-    pure (.rel (.fold d (.close p q v "the fold's start is read whole") r) (.arr e) v)
+    let src ← match view with
+      | some (F, _, A) => do unify p "the source of the fold, the declared list" (.arr e) (.arr A); pure (.fix F)
+      | none => pure (.arr e)
+    pure (.rel (.fold d (.close p q v "the fold's start is read whole") r) src v)
   | .lit p ps ty => litArg env p ps ty
   -- a built term, as a closed definition is (`walk`)
   | .col p s c => do let (r, a, b) ← MonadExcept.ofExcept (colOf env p s c); settle m p [] (.rel (.tm r) a b)
@@ -2434,7 +2488,8 @@ def mkDef (env : Env) (n : String) (dp : Pos) (ps : List Param) (body : Body) (t
     let env' := { env with params := bound, ovars := vs, gdef }
     let r : Arg ← match body, idx with
     | .rel e, none => do
-      let r ← callOf env' p n bound fun env'' => elabE env'' none e
+      let fo ← declaredSource env' vs e ty
+      let r ← callOf env' p n bound fun env'' => elabE { env'' with foldOver := fo } none e
       let (_, s, t) := r.plain; check s t; pure r
     | .rel e, some I => do
       let r ← famOf I p (← elabE env' (some I) e)

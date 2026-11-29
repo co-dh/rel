@@ -635,7 +635,7 @@ def top (env : Env) (mc : Lean.MetavarContext) (p : Pos) (e : Expr) (r : Arg) (d
 def unifySides (p : Pos) (r r' : Arg) : M Unit := do
   let (_, s, t) := r.plain; let (_, s', t') := r'.plain
   let mc ← Lean.getMCtx
-  try unify p "" s' s; unify p "" t' t
+  try unifyC p "" s' s; unifyC p "" t' t
   catch _ => throw ⟨p, s!"check: the sides have types {zonk mc s} ⟶ {zonk mc t} and {zonk mc s'} ⟶ {zonk mc t'}"⟩
 
 def buildCheck (env : Env) (mc : Lean.MetavarContext) (p : Pos) (e f : Expr) (eq : Bool) (r r' : Arg)
@@ -986,7 +986,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       | [], .rel e, ty, [] =>
         let (r, st) ← (do
           let k := (← Lean.getMCtx).mvarCounter
-          let r ← elabE env none e
+          let r ← elabE { env with foldOver := ← declaredSource env [] e ty } none e
           if let some ty := ty then let (_, s, t) := r.plain; declared env p n [] ty s t
           settleOpen env p [r.plain.1]
           let (q, s, t) := r.plain; generalise n p k [s, t] q
@@ -1049,7 +1049,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
           for (q, x, what) in (p, f, "its right side") :: steps.map fun (q, _, x, _) => (q, x, "this step") do
             let (_, s', t') := (← elabE env' none x).plain
             let mc ← Lean.getMCtx
-            try unify q "" s' s; unify q "" t' t
+            try unifyC q "" s' s; unifyC q "" t' t
             catch _ => throw ⟨q, s!"theorem `{n}`: {what} {x.show} is {zonk mc s'} ⟶ {zonk mc t'}, " ++
               s!"the statement's {e.show} is {zonk mc s} ⟶ {zonk mc t}"⟩
         : M Unit).run { specs, objs := env.objs }
