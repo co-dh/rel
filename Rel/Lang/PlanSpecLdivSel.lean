@@ -142,4 +142,27 @@ theorem code2B_ok (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A : Obj
   obtain ⟨zz, hzz, rr, hrr⟩ := hP N Z hp hZ esZ vsZ pZ kZ gZ fZ hesZ haZ hkZ
   exact code2B_builds hT h63 A hxs hys hx hy h1 h2 hlt hp hZ hsh hesZ haZ hkZ hzz hrr hcZ hdZ hg1 hg2 hfo hkk
 
+/-- The kernel facts `ldivBitsB_builds` leaves open for `Tab.ldivBits R S UB UC`, as `CompBitsPre` does for `compBits`:
+    the `2^63` bounds of the three `code2` joins and of the two `colCat`s over `UC`, `CodePre` of the three joined sides,
+    `bitMatrix`'s plan answers, `colCat`'s answer read as one `kscan .first` stream (`colCatB_builds`' `hk`), and where
+    `whereCol (ka * kc) o` agrees with the plan's `whereB`, `.rdiv`, `.rmod` (`ldivMat`'s output, as `compMat`'s). -/
+def LdivBitsPre {A B C : Obj} (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop :=
+  R.n.toNat + S.n.toNat < 2 ^ 63 ∧ R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63 ∧
+  (∀ N Z, catRows R.n S.n = .ok N → ValsB.concat N R.key S.key = .ok Z → CodePre Z) ∧
+  (∀ N Z, catRows R.n UB.n = .ok N → ValsB.concat N R.val UB.val = .ok Z → CodePre Z) ∧
+  (∀ N Z, catRows S.n UC.n = .ok N → ValsB.concat N S.val UC.val = .ok Z → CodePre Z) ∧
+  (∀ n na w r c m, bitMatrix n na w r c = .ok m → ∃ wcol mc ac one f1 f2,
+    kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n w.toUInt64 = .ok wcol ∧
+    kscan .mul false .i64 .i64 n none [(n, r), (n, wcol)] [] [] = .ok (mc, f1) ∧
+    kscan .add false .i64 .i64 n none [(n, mc), (n, c)] [] [] = .ok (ac, f2) ∧
+    kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n 1 = .ok one ∧ kscatter .last n ac one (na * w) 0 = .ok m) ∧
+  (∀ n₁ n₂ a b N c, colCat n₁ n₂ a b = .ok (N, c) →
+    ∃ f, kscan .first false .i64 .i64 N none [(n₁, a), (n₂, b)] [] [] = .ok (c, f)) ∧
+  (∀ kb kc o zb zc, Tab.ldivMat R S UB UC = .ok (kb, kc, o, zb, zc) → ∀ M sel, whereCol (kb * kc) o = .ok (M, sel) →
+    WhereAgree (kb * kc) M o sel ∧ ∃ wcol, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) M kc.toUInt64 = .ok wcol ∧
+      (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rdiv, kc.toUInt64)] = .ok d →
+        ∃ f, kscan .div false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)) ∧
+      (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rmod, kc.toUInt64)] = .ok d →
+        ∃ f, kscan .mod false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)))
+
 end Rel.Lang.Plan
