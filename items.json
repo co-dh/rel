@@ -5306,7 +5306,88 @@
     "deps": [],
     "content": "rel diagram exporter: read rel_program theorem calc via rel parser/Tm, emit the same diagram data as freyd strdiag.typ (copy or shared typst package)",
     "what": "让 typst 的 string diagram 生成器（strdiag）直接读真实的 rel_program 推导画图，导出器放在 rel 里，经 parser 读 calc，不做字符串匹配。",
-    "hold": "running: 9.9b design agent (fable); owner chose A 2026-11-28",
-    "note": "owner chose D 2026-11-26 (deferred, 7b44c16); deps 9.6 9.8 9.10 done"
+    "hold": null,
+    "note": "owner chose D 2026-11-26 (deferred, 7b44c16); deps 9.6 9.8 9.10 done; design A+D decided by principle (dpanel = companion style; walk parser Expr, no string match); plan /data/tmp/diag-exp/plan.md"
+  },
+  {
+    "id": "ELAB-WHERE",
+    "mark": "▶",
+    "sha": "",
+    "deps": [],
+    "content": "a where binder is one variable per definition, shared by every use (cylinder ix was 319 vs 539)",
+    "what": "where 定义的局部名在每次使用时编号不同，导致推导两边对不上；改成每个定义只编一次号。",
+    "hold": null
+  },
+  {
+    "id": "ELAB-UNI",
+    "mark": "▶",
+    "sha": "",
+    "deps": [],
+    "content": "theorem steps give a universe to composite objects of theorem variables ([[[N]]]); fusion cites transLax/Fcomp/estConcatP directly, transEstConcat removed",
+    "what": "让 theorem 里由类型变量构成的复合对象也有 universe，fusion 直接引用三条定律，去掉合并的绕道定理。",
+    "hold": null
+  },
+  {
+    "id": "9.9b-P1",
+    "mark": "▶",
+    "sha": "",
+    "deps": [],
+    "content": "ThmChecks.env + Embed.readAt/reread (plan /data/tmp/diag-exp/plan.md P1)",
+    "what": "让画图程序能重新读出已定义程序的推导和类型环境。",
+    "hold": null
+  },
+  {
+    "id": "9.9b-P2",
+    "mark": "▶",
+    "sha": "",
+    "deps": [],
+    "content": "copy freyd dpanel typst closure to doc/diag, sample render",
+    "what": "把 freyd 画 string diagram 的 typst 代码复制到 rel 的 doc/diag。",
+    "hold": null
+  },
+  {
+    "id": "9.9b-P3a",
+    "mark": "▶",
+    "sha": "",
+    "deps": [],
+    "content": "Rel/Diag/Panel.lean: dpanel model (Lane Row Diagram, id/bead/flip/vcomp/beside)",
+    "what": "把 freyd 的图模型（lane、row、diagram）移植到 rel。",
+    "hold": null
+  },
+  {
+    "id": "9.9b-P3b",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "9.9b-P3a"
+    ],
+    "content": "Rel/Diag/Emit.lean: layout and panelCode (plan P3b)",
+    "what": "图的排版和输出 typst 代码。",
+    "hold": null
+  },
+  {
+    "id": "9.9b-P4",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "9.9b-P1",
+      "9.9b-P3a"
+    ],
+    "content": "Rel/Diag/Walk.lean: interp over surface Expr (plan P4)",
+    "what": "按 parser 输出的表达式逐节点画成图。",
+    "hold": null
+  },
+  {
+    "id": "9.9b-P5",
+    "mark": "○",
+    "sha": "",
+    "deps": [
+      "9.9b-P2",
+      "9.9b-P3b",
+      "9.9b-P4"
+    ],
+    "content": "#rel_diagram command + cylinder.cylLaws first render (plan P5)",
+    "what": "#rel_diagram 命令，第一张图画 cylLaws。",
+    "hold": null
   }
 ]
