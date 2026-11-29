@@ -3585,6 +3585,74 @@ theorem compGroups_K {A B C : Obj} {R : Tab A B} {S : Tab B C} {Nv Kv : USize} {
   rw [USize.toNat_ofNat_of_lt' (by omega)]
   omega
 
+section
+open Rel.Verify
+/-- **The `max` scan of a group column answers**: the seed `colConst N 0` (as `kscatter .last` over an empty column) and
+    any group column `g` of `N` words with no null, which `kseen` and `kscatter` answers are. -/
+theorem zMax_ok (N : USize) : ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) N 0 = .ok z ∧
+    ∀ g, hasNul g = false → (Enc.raw .i64 N g).size = N.toNat →
+      ∃ r, kscan .max false .i64 .i64 N (some z) [(N, z), (N, g)] [] [] = .ok r := by
+  obtain ⟨md, pk, hz⟩ := colConst_ok N 0
+  rw [Rel.colConst_eq] at hz
+  obtain ⟨hzw, hzn⟩ := colConst_plain (by rw [Rel.colConst_eq]; exact hz)
+  refine ⟨_, hz, fun g hg sg => ?_⟩
+  have sz : ((Enc.foR md pk).raw .i64 N).size = N.toNat := Rel.Verify.raw_size_wf rfl hzw
+  refine kscan_post_ok (c := .foR md pk) (cs := [g]) (fun e he => ?_) ?_ (by simp [hzn, hg])
+    (Rel.Verify.kscanStream_ne (by decide) _ _ _) rfl (fun x hx i hi a => ⟨_, rfl⟩) (by simp)
+  · cases he; rw [raw_u1_foR]; simpa using sz
+  · simp [sz, sg]
+
+/-- `kseen`'s group column holds `n` words and no null. -/
+theorem kseen_g {n : USize} {es : List (AscKey × Enc)} {k : Nat} {g f : Enc} (h : kseen n es = .ok (k, g, f)) :
+    hasNul g = false ∧ (Enc.raw .i64 n g).size = n.toNat := by
+  obtain ⟨-, hg, -⟩ := Rel.Verify.kseen_ok h
+  rw [hg]
+  exact ⟨hasNul_wordsFoR _, by rw [(wordsFoR_closed _ (by simp)).2.1]; simp⟩
+
+/-- **`CompPost` holds**, for every `R` and answer `T'`: `hsub` is `colMap_first_sub`, and the `max` scan over `kseen`'s
+    groups of the canonical `W` answers (`zMax_ok`). -/
+theorem compPost_total (A B C : Obj) (R : Tab A B) (T' : Tab A C) : CompPost A B C R T' :=
+  ⟨fun _ _ _ _ h hk => colMap_first_sub (by simp) h hk, fun W _ => by
+    obtain ⟨z, hz, hr⟩ := zMax_ok W.n
+    exact ⟨z, hz, fun _ _ _ _ g _ _ _ hks => hr g (kseen_g hks).1 (kseen_g hks).2⟩⟩
+
+
+/-- **`CompPre` holds**, for every `R`, `S`: at `compGroups`' answer the `max` scan of the groups (`zMax_ok`), the
+    `colMap .lt` of the grade `p` against `colConst` (`colMap_ok`), `w` without null and the last prefix word below `2^63`
+    (`compGroups_rows`). -/
+theorem compPre_total (A B C : Obj) (R : Tab A B) (S : Tab B C) : CompPre A B C R S := by
+  intro N p g f K cR cS wc h
+  have hrows := compGroups_rows h
+  dsimp only [Tab.compGroups] at h
+  split at h; · cases h
+  rw [pure_bind] at h
+  obtain ⟨N0, hcat, h⟩ := except_bind_ok h; try dsimp only at h
+  obtain ⟨z, hz, h⟩ := except_bind_ok h
+  obtain ⟨es, hes, h⟩ := except_bind_ok h
+  obtain ⟨⟨vs, p0⟩, hasc, h⟩ := except_bind_ok h; try dsimp only at h
+  obtain ⟨⟨k, g0, f0⟩, hseen, h⟩ := except_bind_ok h; try dsimp only at h
+  obtain ⟨lt, hlt, h⟩ := except_bind_ok h
+  obtain ⟨cR0, hcR, h⟩ := except_bind_ok h
+  obtain ⟨c1, hc1, h⟩ := except_bind_ok h
+  obtain ⟨cnt, hcnt, h⟩ := except_bind_ok h
+  obtain ⟨cS0, hcS, h⟩ := except_bind_ok h
+  obtain ⟨w0, hw, h⟩ := except_bind_ok h
+  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  obtain ⟨hN, hp, hg, -, hK, -, -, hwc⟩ := h
+  subst hN hp hg hK hwc
+  obtain ⟨cs, hcs, hpg, -⟩ := kasc_grade hasc (ValsB.cols_wf _ hes)
+  obtain ⟨hperm, -⟩ := Rel.Verify.ascGrade_spec N0.toNat (ascKeys N0 es)
+  obtain ⟨cs2, hcs2, r2, hr2, wss2, hw2, ns2, hn2, hvs2, hpd⟩ := kasc_ok hasc
+  obtain ⟨z0, hz0, hr⟩ := zMax_ok N0
+  refine ⟨⟨z0, hz0, hr g0 (kseen_g hseen).1 (kseen_g hseen).2⟩, ?_, (colMap_closed (by lockstep) hw).2.2,
+    fun P hP h0 => ((hrows.2 P hP).2 h0)⟩
+  obtain ⟨md, pk, hk⟩ := colConst_ok N0 R.n.toUInt64
+  refine ⟨_, hk, colMap_ok rfl ?_ (by rw [colConst_raw hk]; simp) (by rw [hpd]; exact hasNul_wordsFoR _)
+    (colConst_plain hk).2 (fun i hi c => ⟨_, rfl⟩)⟩
+  rw [hpg]; simp [hperm.length_eq]
+
+end
+
 /-- What `compFromWithB_builds` takes beyond `CompPre`/`CompPost`, at the groups of `R ≫ S`: the block premises at
     the cuts' blocks. The group count below `2^63` is `compGroups_K`; both branch runs are lemmas
     (`Runs.compCutBlocksB`, `Runs.compFromB`). -/
