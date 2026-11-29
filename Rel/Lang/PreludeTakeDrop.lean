@@ -94,4 +94,115 @@ theorem stepDen_zero_sub (n w : Int64) :
       have : (0 : Int64) - (0 - n) = n := by first | simp | bv_decide | (rw [Int64.sub_eq_add_neg]; simp)
       rw [← this, e]; decide
 
+/-- `cutBody` whose first half has length `n` and second half length `−n` (`0 − n` by `minus`): for `0 ≤ n` the cut
+    at `n` read by `f₁`, else the cut `|n|` from the end read by `f₂`; `|n|` past the length has no image. `n = 0`
+    is both cuts, so `f₁` and `f₂` must agree there (`h0`). -/
+theorem Tm.cutBody_int (ρ : Val) {B : Obj} (L : Tm (.arr B) .long) (N M : Tm .one .long)
+    (s₁ s₂ : Tm (.prod (.arr B) (.arr B)) (.arr B)) (n : Int64) (f₁ f₂ : List B.El × List B.El → List B.El)
+    (hL : ∀ zs w, zs.length < 2 ^ 63 → (L.den ρ zs w ↔ w = Int64.ofNat zs.length ∧ (fun _ => True) w))
+    (hN : ∀ w, N.den ρ () w ↔ w = n) (hM : ∀ w, M.den ρ () w ↔ n ≠ Alg.nul ∧ w = 0 - n ∧ (0 ≤ n ↔ w ≤ 0))
+    (h₁ : ∀ p ys, s₁.den ρ p ys ↔ ys = f₁ p) (h₂ : ∀ p ys, s₂.den ρ p ys ↔ ys = f₂ p)
+    (h0 : ∀ xs, f₂ (xs, []) = f₁ ([], xs)) (xs ys : List B.El) (hx : xs.length < 2 ^ 63) :
+    (Tm.cutBody L N M s₁ s₂).den ρ xs ys ↔ n.toInt.natAbs ≤ xs.length ∧
+      ys = if 0 ≤ n.toInt then f₁ (xs.take n.toInt.toNat, xs.drop n.toInt.toNat)
+        else f₂ (xs.take (xs.length - n.toInt.natAbs), xs.drop (xs.length - n.toInt.natAbs)) := by
+  rw [Tm.cutBody_key ρ L N M s₁ s₂ (fun _ => True) (· = n) (fun w => n ≠ Alg.nul ∧ w = 0 - n ∧ (0 ≤ n ↔ w ≤ 0))
+    f₁ f₂ hL hN hM h₁ h₂ xs ys hx]
+  have hk : ∀ k ≤ xs.length, (Int64.ofNat k).toInt = k := fun k h => Int64.toInt_ofNat_of_lt (by omega)
+  have hlo := n.le_toInt; have hhi := n.toInt_lt
+  have hmin : (Alg.nul : Int64).toInt = -2 ^ 63 := by decide
+  have e1 : ∀ k ≤ xs.length, (Int64.ofNat k = n ↔ (k : Int) = n.toInt) := by
+    intro k h; rw [← Int64.toInt_inj, hk k h]
+  have e2 : ∀ k ≤ xs.length, (n ≠ Alg.nul ∧ Int64.ofNat k = 0 - n ∧ (0 ≤ n ↔ Int64.ofNat k ≤ 0)) ↔
+      (k : Int) = -n.toInt := by
+    intro k h
+    rw [Int64.le_iff_toInt_le, Int64.le_iff_toInt_le, ← Int64.toInt_inj, Int64.toInt_sub, hk k h, Ne,
+      ← Int64.toInt_inj, hmin]
+    simp only [Int64.toInt_zero, Int.zero_sub, Int.bmod]
+    split <;> omega
+  simp only [true_and]
+  constructor
+  · rintro (⟨k, hk', he, rfl⟩ | ⟨k, hk', he, rfl⟩)
+    · rw [e1 k hk'] at he
+      rw [if_pos (by omega), show n.toInt.toNat = k by omega]; exact ⟨by omega, rfl⟩
+    · rw [e2 k hk'] at he
+      by_cases hz : n.toInt = 0
+      · rw [if_pos (by omega), show n.toInt.toNat = 0 by omega, show k = 0 by omega]
+        refine ⟨by omega, ?_⟩
+        simp only [Nat.sub_zero, List.take_zero, List.drop_zero, List.take_length, List.drop_length]
+        exact h0 xs
+      · rw [if_neg (by omega), show n.toInt.natAbs = k by omega]; exact ⟨by omega, rfl⟩
+  · rintro ⟨hl, rfl⟩
+    by_cases hz : 0 ≤ n.toInt
+    · exact Or.inl ⟨n.toInt.toNat, by omega, (e1 _ (by omega)).2 (by omega), by rw [if_pos hz]⟩
+    · exact Or.inr ⟨n.toInt.natAbs, hl, (e2 _ hl).2 (by omega), by rw [if_neg hz]⟩
+
+/-- **`take`'s text means q's `n#xs`** (`n` the variable 2, `ζ`'s universe the variable 0, every number): the first
+    `n` elements for `0 ≤ n`, the last `|n|` for `n < 0`; none when `|n|` exceeds the length. -/
+theorem Tm.takeDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
+    (hU : ∀ x y, ρ 0 .long .long x y ↔ x = y) (n : Int64) (hn : ∀ u v, ρ 2 .one .long u v ↔ v = n)
+    {t' : Tm ((Obj.arr (Obj.atom .u1)).inst ph σ) ((Obj.arr (Obj.atom .u1)).inst ph σ)}
+    (ht : Rel.Programs.prelude.take.body.instObj ph σ = .ok t') (xs ys) (hx : xs.length < 2 ^ 63) :
+    t'.den ρ xs ys ↔ n.toInt.natAbs ≤ xs.length ∧
+      ys = if 0 ≤ n.toInt then xs.take n.toInt.toNat else xs.drop (xs.length - n.toInt.natAbs) := by
+  obtain rfl := Except.ok.inj ht
+  show (Tm.cutBody _ _ _ Tm.outl Tm.outr).den ρ xs ys ↔ _
+  refine Tm.cutBody_int ρ _ _ _ _ _ n Prod.fst Prod.snd ?_ ?_ ?_ ?_ ?_ (fun _ => rfl) xs ys hx
+  · intro zs w hz
+    have hU1 : ∀ x y, (Val.args [1] [⟨.long, .long, ρ 0 .long .long⟩]) 1 .long .long x y ↔ x = y ∧ (fun _ => True) x := by
+      intro x y; simp [Val.args, Val.bind, hU]
+    refine Iff.trans ((Tm.lengthDef_den [.general] [Obj.inst ph σ (.atom .u1)] _ (Or.inl fun _ => trivial) hU1 trivial
+      (by rfl) zs hz w).2 fun _ => trivial) ?_
+    simp only [Tm.den]; erw [Prim.den_lengthRow]; simp
+  · intro w; simp only [Tm.den, hn]
+  · intro w
+    simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, cast_eq, Gen.atom_zero, Gen.relVZero_rep ρ]
+    constructor
+    · rintro ⟨⟨z, m⟩, ⟨hz, hm⟩, ⟨a, b⟩, ⟨⟨_, rfl, ha⟩, _, rfl, hb⟩, v, hv, hw⟩
+      obtain rfl := hz
+      obtain rfl := (hn _ _).1 hm
+      obtain rfl := (hU _ _).1 ha; obtain rfl := (hU _ _).1 hb; obtain rfl := (hU _ _).1 hw
+      erw [Prim.den_minusRow] at hv
+      exact (stepDen_zero_sub _ _).1 hv
+    · intro h
+      refine ⟨⟨(0 : Int64), n⟩, ⟨rfl, (hn _ _).2 rfl⟩, ⟨(0 : Int64), n⟩, ⟨⟨_, rfl, (hU _ _).2 rfl⟩, _, rfl,
+        (hU _ _).2 rfl⟩, w, ?_, (hU _ _).2 rfl⟩
+      erw [Prim.den_minusRow]; exact (stepDen_zero_sub _ _).2 h
+  · intro p ys; simp [Tm.den, Core.Rel.graph]
+  · intro p ys; simp [Tm.den, Core.Rel.graph]
+
+/-- **`drop`'s text means q's `n_xs`**, as `Tm.takeDef_den`: all but the first `n` for `0 ≤ n`, all but the last `|n|`
+    for `n < 0`; none when `|n|` exceeds the length. -/
+theorem Tm.dropDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
+    (hU : ∀ x y, ρ 0 .long .long x y ↔ x = y) (n : Int64) (hn : ∀ u v, ρ 2 .one .long u v ↔ v = n)
+    {t' : Tm ((Obj.arr (Obj.atom .u1)).inst ph σ) ((Obj.arr (Obj.atom .u1)).inst ph σ)}
+    (ht : Rel.Programs.prelude.drop.body.instObj ph σ = .ok t') (xs ys) (hx : xs.length < 2 ^ 63) :
+    t'.den ρ xs ys ↔ n.toInt.natAbs ≤ xs.length ∧
+      ys = if 0 ≤ n.toInt then xs.drop n.toInt.toNat else xs.take (xs.length - n.toInt.natAbs) := by
+  obtain rfl := Except.ok.inj ht
+  show (Tm.cutBody _ _ _ Tm.outr Tm.outl).den ρ xs ys ↔ _
+  refine Tm.cutBody_int ρ _ _ _ _ _ n Prod.snd Prod.fst ?_ ?_ ?_ ?_ ?_ (fun _ => rfl) xs ys hx
+  · intro zs w hz
+    have hU1 : ∀ x y, (Val.args [1] [⟨.long, .long, ρ 0 .long .long⟩]) 1 .long .long x y ↔ x = y ∧ (fun _ => True) x := by
+      intro x y; simp [Val.args, Val.bind, hU]
+    refine Iff.trans ((Tm.lengthDef_den [.general] [Obj.inst ph σ (.atom .u1)] _ (Or.inl fun _ => trivial) hU1 trivial
+      (by rfl) zs hz w).2 fun _ => trivial) ?_
+    simp only [Tm.den]; erw [Prim.den_lengthRow]; simp
+  · intro w; simp only [Tm.den, hn]
+  · intro w
+    simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, cast_eq, Gen.atom_zero, Gen.relVZero_rep ρ]
+    constructor
+    · rintro ⟨⟨z, m⟩, ⟨hz, hm⟩, ⟨a, b⟩, ⟨⟨_, rfl, ha⟩, _, rfl, hb⟩, v, hv, hw⟩
+      obtain rfl := hz
+      obtain rfl := (hn _ _).1 hm
+      obtain rfl := (hU _ _).1 ha; obtain rfl := (hU _ _).1 hb; obtain rfl := (hU _ _).1 hw
+      erw [Prim.den_minusRow] at hv
+      exact (stepDen_zero_sub _ _).1 hv
+    · intro h
+      refine ⟨⟨(0 : Int64), n⟩, ⟨rfl, (hn _ _).2 rfl⟩, ⟨(0 : Int64), n⟩, ⟨⟨_, rfl, (hU _ _).2 rfl⟩, _, rfl,
+        (hU _ _).2 rfl⟩, w, ?_, (hU _ _).2 rfl⟩
+      erw [Prim.den_minusRow]; exact (stepDen_zero_sub _ _).2 h
+  · intro p ys; simp [Tm.den, Core.Rel.graph]
+  · intro p ys; simp [Tm.den, Core.Rel.graph]
+
 end Rel.Lang

@@ -18,6 +18,7 @@ public import Rel.Lang.PreludePositions
 public import Rel.Lang.PreludeMerge
 public import Rel.Lang.PreludeCat
 public import Rel.Lang.PreludeSnoc
+public import Rel.Lang.PreludeTakeDrop
 import Lean
 meta import Rel.Run.Lang.Syntax
 
