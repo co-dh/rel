@@ -867,4 +867,75 @@ theorem fix_forest {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d 
     have := hd i hi rfl
     rwa [cellLo_eq lo hi (hS i) (hse i hi).1, cellLo_eq up hi (hE i) (hse i hi).2] at this
 
+/-- Node `u` of cell `i` is entry `u` of that cell's `depthRows`, at `Σ_{<i} width + u` in `cellForest`. -/
+theorem cellForest_getD {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (n : Nat) (SN EN : Nat → Nat)
+    (hb : ∀ i < n, EN i ≤ rs.size ∨ EN i = SN i) {i u : Nat} (hi : i < n) (hu : u < EN i - SN i)
+    (hr : SN i + u < rs.size) :
+    (cellForest ar rs ds n SN EN).getD (((List.range i).map fun j => EN j - SN j).sum + u) (0, 0) =
+      (((ds[SN i + u]?.getD 0) - (ds[SN i]?.getD 0)).toNat, ar rs[SN i + u]) := by
+  have hlen : ∀ g, g < n → (depthRows ar ds (ds[SN g]?.getD 0) ((rs.toList.drop (SN g)).take (EN g - SN g)) (SN g)).length
+      = EN g - SN g := fun g hg => by
+    have := hb g hg
+    simp only [depthRows, List.length_map, List.length_zipIdx, List.length_take, List.length_drop, Array.length_toList]
+    omega
+  have hl : ((List.range i).map fun g => (depthRows ar ds (ds[SN g]?.getD 0) ((rs.toList.drop (SN g)).take (EN g - SN g))
+      (SN g)).length).sum = ((List.range i).map fun j => EN j - SN j).sum := by
+    congr 1
+    apply List.map_congr_left
+    intro g hg
+    exact hlen g (by have := List.mem_range.1 hg; omega)
+  have := getElem?_flatten_runs (fun g => depthRows ar ds (ds[SN g]?.getD 0) ((rs.toList.drop (SN g)).take (EN g - SN g))
+    (SN g)) n i u hi (by rw [hlen i hi]; exact hu)
+  rw [hl] at this
+  rw [List.getD_eq_getElem?_getD, cellForest, List.flatMap_def, this]
+  simp [depthRows, hu, hr]
+
+/-- A position of `cellNodes` is node `u` of a cell `i`, and its `cellForest` entry is that node's `(depth, arity)`. -/
+theorem cellForest_entry {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (n : Nat) (SN EN : Nat → Nat)
+    (hb : ∀ i < n, EN i ≤ rs.size ∨ EN i = SN i) {t : Nat}
+    (ht : t < (cellNodes n SN fun i => EN i - SN i).length) :
+    ∃ i u, i < n ∧ u < EN i - SN i ∧ ∃ hr : SN i + u < rs.size,
+      (cellNodes n SN fun i => EN i - SN i).getD t (0, 0) = (SN i, SN i + u) ∧
+      (cellForest ar rs ds n SN EN).getD t (0, 0) =
+        (((ds[SN i + u]?.getD 0) - (ds[SN i]?.getD 0)).toNat, ar rs[SN i + u]) := by
+  rw [cellNodes_length] at ht
+  obtain ⟨i, hi, h1, h2⟩ := exists_run (fun i => EN i - SN i) n t ht
+  obtain ⟨u, rfl⟩ : ∃ u, t = ((List.range i).map fun j => EN j - SN j).sum + u := ⟨_, (Nat.add_sub_cancel' h1).symm⟩
+  have hu : u < EN i - SN i := by omega
+  have hr : SN i + u < rs.size := by have := hb i hi; omega
+  exact ⟨i, u, hi, hu, hr, cellNodes_getD hi hu, cellForest_getD ar rs ds n SN EN hb hi hu hr⟩
+
+/-- **`hdn` of `levels_children`**: for the `cellForest` of a `fix F` side that passes `treeCheck`, the `d`-difference word of
+node `t` is its depth (a natural below `2^63`). -/
+theorem fix_dn {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m}
+    {f : Lang.PF.Cols false F m} {SN EN : Nat → Nat}
+    (h : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, f⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
+    (hse : ∀ i < n.toNat, (raw .i64 n lo.enc)[i]?.getD 0 = (SN i).toUInt64 ∧
+      (raw .i64 n up.enc)[i]?.getD 0 = (EN i).toUInt64)
+    (hb : ∀ i, SN i ≤ EN i ∧ SN i < 2 ^ 63 ∧ (EN i ≤ m.toNat ∨ EN i = SN i)) (hE : ∀ i, EN i < 2 ^ 63) :
+    ∀ t < (cellNodes n.toNat SN fun i => EN i - SN i).length,
+      ((cellForest F.Sh.2 (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN).getD t
+          (0, 0)).1 < 2 ^ 63 ∧
+      (raw .i64 m d.enc)[((cellNodes n.toNat SN fun i => EN i - SN i).getD t (0, 0)).2]?.getD 0 -
+        (raw .i64 m d.enc)[((cellNodes n.toNat SN fun i => EN i - SN i).getD t (0, 0)).1]?.getD 0 =
+        ((cellForest F.Sh.2 (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN).getD t
+          (0, 0)).1.toUInt64 := by
+  obtain ⟨-, hd⟩ := treeCheck_fix h
+  have hsz : (Lang.PF.rowsImpl f).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
+  intro t ht
+  obtain ⟨i, u, hi, hu, hr, e1, e2⟩ := cellForest_entry F.Sh.2 (Lang.PF.rowsImpl f)
+    (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN (fun i _ => by have := (hb i).2.2; omega) ht
+  rw [e1, e2]
+  have hbad := hd i hi rfl
+  rw [cellLo_eq lo hi (hb i).2.1 (hse i hi).1, cellLo_eq up hi (hE i) (hse i hi).2] at hbad
+  have hEm : EN i ≤ m.toNat := by have := (hb i).2.2; omega
+  have hn := depthBadAt_nonneg F.Sh.2 (Lang.PF.rowsImpl f) _ _ _ _ _ hbad (SN i + u) (by omega) (by omega) hr
+  obtain ⟨D, hD, hD2⟩ := hn
+  refine ⟨?_, dn_depth d F.Sh.2 (Lang.PF.rowsImpl f) (by have := hE i; omega) hu (by omega) (by omega) hr hbad⟩
+  simp only
+  rw [hD, Int.toNat_natCast]
+  have := hE i
+  simp at hD2
+  omega
+
 end Rel
