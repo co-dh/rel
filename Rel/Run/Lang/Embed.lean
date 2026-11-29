@@ -456,7 +456,8 @@ def leOfEq (h : Lean.Expr) : MetaM Lean.Expr := do
   let refl ← Meta.mkAppM `Rel.Core.Rel.le_refl #[r]
   -- `le R R` rewritten along `h` in its second argument
   let motive ← Meta.withLocalDeclD `x ty fun x => do
-    Meta.mkLambdaFVars #[x] (.app (← Meta.inferType refl).appFn! x)
+    let .app f _ ← Meta.inferType refl | throwError "rel_program: leOfEq: the type of le_refl is not an application"
+    Meta.mkLambdaFVars #[x] (.app f x)
   Meta.mkEqMP (← Meta.mkCongrArg motive h) refl
 
 /-- The factors of a composition, whatever its bracketing. -/
