@@ -1,6 +1,7 @@
 module
 
 public import Rel.RepCata
+public import Rel.RepTree
 public import Rel.RepWhere
 public import Rel.RepSeen
 public import Rel.RepMerge
@@ -754,5 +755,53 @@ theorem levels_block_children {xs : List (Nat × Nat)} (h : DepthForest xs) {g F
     apply List.map_congr_left
     intro a ha
     rw [hel a (by have := List.mem_range.1 ha; omega)]
+theorem forIn'_list_ok {ε α : Type} : ∀ (l : List α) (f : (a : α) → a ∈ l → PUnit → Except ε (ForInStep PUnit)) (r : PUnit),
+    (∀ a ha, f a ha ⟨⟩ = .ok (.yield ⟨⟩) ∨ ∃ e, f a ha ⟨⟩ = .error e) →
+    forIn' l PUnit.unit f = .ok r → ∀ a ha, f a ha ⟨⟩ = .ok (.yield ⟨⟩)
+  | [], f, r, hy, h, a, ha => by cases ha
+  | b :: l, f, r, hy, h, a, ha => by
+    rw [List.forIn'_cons] at h
+    rcases hy b (List.mem_cons_self) with hb | ⟨e, hb⟩
+    · rw [hb] at h
+      simp only [bind] at h
+      rcases List.mem_cons.1 ha with rfl | hl
+      · exact hb
+      · exact forIn'_list_ok l (fun a' m => f a' (List.mem_cons_of_mem _ m)) r
+          (fun a' m => hy a' _) h a hl
+    · rw [hb] at h; simp [bind, Except.bind] at h
+
+/-- **A `fix F` side that passes `treeCheck`**: its cell check finds no cell, and `depthBadAt` finds no node in any owned cell. -/
+theorem treeCheck_fix {o : Bool} {F : Lang.PF Obj true} {n m : USize} {lo hi : ColB o .i64 n} {d : Arr .i64 m}
+    {f : Lang.PF.Cols false F m} {P : Fin n.toNat → Bool}
+    (h : ValsB.treeCheck (A := .fix F) (⟨m, lo, hi, d, f⟩ : ValsB o (.fix F) n) P = .ok ()) :
+    cellTreeBad F lo hi f P = none ∧ ∀ i (hi' : i < n.toNat), P ⟨i, hi'⟩ = true →
+      depthBadAt F.Sh.2 (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
+        ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[((ColB.rowsImpl lo)[i]?.getD 0).toInt.toNat]?.getD 0)
+        (((ColB.rowsImpl hi)[i]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i]?.getD 0).toInt.toNat)
+        ((ColB.rowsImpl lo)[i]?.getD 0).toInt.toNat [] = none := by
+  simp only [ValsB.treeCheck, bind] at h
+  rcases hc : cellTreeBad F lo hi f P with _ | c
+  · simp only [hc] at h
+    refine ⟨rfl, fun i hi' hp => ?_⟩
+    simp only [pure, Except.pure] at h
+    obtain ⟨-, -, h⟩ := Except.bind_eq_ok'.1 h
+    obtain ⟨r, hr, -⟩ := Except.bind_eq_ok'.1 h
+    rw [Std.Legacy.Range.forIn'_eq_forIn'_range'] at hr
+    have key := forIn'_list_ok _ _ r (fun a ha => ?_) hr i (by simp [Std.Legacy.Range.size]; omega)
+    · rw [if_pos hp] at key
+      rcases hb : depthBadAt F.Sh.snd (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
+        ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[((ColB.rowsImpl lo)[i]?.getD 0).toInt.toNat]?.getD 0)
+        (((ColB.rowsImpl hi)[i]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i]?.getD 0).toInt.toNat)
+        ((ColB.rowsImpl lo)[i]?.getD 0).toInt.toNat [] with _ | ⟨j, e⟩
+      · rfl
+      · simp only [hb] at key
+        simp [Except.bind] at key
+    · split
+      · split
+        · right; exact ⟨_, rfl⟩
+        · left; rfl
+      · left; rfl
+  · simp only [hc] at h
+    cases h
 
 end Rel
