@@ -59,7 +59,7 @@ theorem omapM_append_mk {α β : Type} {f : α → Option β} {l1 l2 : List α} 
   simp [List.mapM_append, h1, h2]
 
 theorem packB_atom (o : Bool) (k : Nat) (t : QAtomicType) : PackIHo o k (.atom t) := by
-  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain ⟨p, e, rfl⟩ := hA
   have hy : x = y := Except.ok.inj hp
   subst hy
@@ -68,14 +68,14 @@ theorem packB_atom (o : Bool) (k : Nat) (t : QAtomicType) : PackIHo o k (.atom t
   exact hkk fg rs _ ⟨#[], by simp⟩ (GExt.refl _) hfo (fun h => h) rfl hx
 
 theorem packB_one (o : Bool) (k : Nat) : PackIHo o k .one := by
-  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain rfl : cs = [] := hA
   rw [packB_nil]
   simp only [pure_bind]
   exact hkk fg rs [] ⟨#[], by simp⟩ (GExt.refl _) hfo (fun h => h) rfl rfl
 
 theorem packB_fix (o : Bool) (k : Nat) (F) : PackIHo o k (.fix F) := by
-  intro nv x y cs fg rs n kk out hA
+  intro nv x y P cs fg rs n kk out hA
   exact hA.elim
 
 /-- A band sum is one `Opt` column: `ValsB.pack` leaves it alone and `packB` leaves its atom column alone. The general
@@ -83,7 +83,7 @@ sum is not here: its summands are `o = true` cells whose `WFOn` holds on the own
 `fun _ => True` that `PackIHo` takes. -/
 theorem packB_sum_band {o : Bool} {k : Nat} {a b : Obj} {t : QAtomicType} (h : Obj.band a b = some t) :
     PackIHo o k (.sum a b) := by
-  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   simp only [ColsOf, h] at hA
   obtain ⟨p, e, rfl⟩ := hA
   have hy : x = y := by
@@ -97,7 +97,7 @@ theorem packB_sum_band {o : Bool} {k : Nat} {a b : Obj} {t : QAtomicType} (h : O
 
 theorem packB_prod{o : Bool} {k : Nat} {A B : Obj} (ihA : PackIHo o k A) (ihB : PackIHo o k B) :
     PackIHo o k (.prod A B) := by
-  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain ⟨c1, c2, rfl, hA1, hA2⟩ := hA
   obtain ⟨x1, x2⟩ := x
   obtain ⟨hW1, hW2⟩ := hW
@@ -115,9 +115,9 @@ theorem packB_prod{o : Bool} {k : Nat} {A B : Obj} (ihA : PackIHo o k A) (ihB : 
   obtain ⟨rfl, rfl⟩ := List.append_inj hv ((hA1.regs_length x1).symm.trans (omapM_length e1))
   rw [packB_append]
   simp only [bind_assoc, pure_bind]
-  refine ihA hA1 e1 hn hW1 hp1 hfo ?_
+  refine ihA hA1 e1 hn hP hW1 hp1 hfo ?_
   intro fg2 R cs1' ⟨a, ha⟩ hge ho hE hs hr
-  refine ihB hA2 (mapM_extends hE e2) (hE hn) hW2 hp2 ho ?_
+  refine ihB hA2 (mapM_extends hE e2) (hE hn) hP hW2 hp2 ho ?_
   intro fg3 R3 cs2' ⟨b, hb⟩ hge3 ho3 hE3 hs3 hr3
   refine hkk fg3 R3 (cs1' ++ cs2') ⟨a ++ b, by rw [hb, ha, Array.append_assoc]⟩ (hge.trans hge3) ho3
     (fun h => hE3 (hE h)) ?_ ?_
