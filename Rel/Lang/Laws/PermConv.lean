@@ -13,11 +13,11 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
     `nilDen`, `×` is `rprodMap`, a pair `rpair`, and the rows `cat`, `snoc` mean `zs = p.1 ++ p.2`, `zs = p.1 ++ [p.2]`. -/
 abbrev permDen {B : Obj} : Core.Rel (Obj.El (.arr B)) (Obj.El (.arr B)) :=
   foldDen (E := B) nilDen
-    (rprodMap (fun xs p => xs = p.1 ++ p.2 : Core.Rel (Obj.El (.arr B)) (Obj.El (.prod (.arr B) (.arr B)))) (𝟙 _) ≫
+    (rprodMap (graph fun p : Obj.El (.prod (.arr B) (.arr B)) => p.1 ++ p.2)° (𝟙 _) ≫
       rpair (rpair (graph Prod.fst ≫ graph Prod.fst) (graph Prod.snd) ≫
-        (fun p ys => ys = p.1 ++ [p.2] : Core.Rel (Obj.El (.prod (.arr B) B)) (Obj.El (.arr B))))
+        graph fun p : Obj.El (.prod (.arr B) B) => p.1 ++ [p.2])
         (graph Prod.fst ≫ graph Prod.snd) ≫
-      (fun p zs => zs = p.1 ++ p.2 : Core.Rel (Obj.El (.prod (.arr B) (.arr B))) (Obj.El (.arr B))))
+      graph fun p : Obj.El (.prod (.arr B) (.arr B)) => p.1 ++ p.2)
 
 /-- `perm` relates an array to exactly its permutations: `add` inserts the new element at any position. -/
 theorem permDen_iff {B : Obj} (xs ys : List B.El) : permDen xs ys ↔ xs.Perm ys := by
@@ -31,7 +31,8 @@ theorem permDen_iff {B : Obj} (xs ys : List B.El) : permDen xs ys ↔ xs.Perm ys
     obtain ⟨L, x, rfl⟩ := (List.eq_nil_or_concat xs).resolve_left (by rintro rfl; simp at hn)
     rw [List.concat_eq_append] at *
     refine (foldDen_snoc _ _ _ _ _).trans ?_
-    simp only [Core.Rel.comp_apply, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id]
+    simp only [Core.Rel.comp_apply, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id,
+      Core.Rel.comp, Core.Rel.recip]
     constructor
     · rintro ⟨u, hu, ⟨⟨l, r⟩, x'⟩, ⟨hu', hx⟩, b1, ⟨⟨b2, ⟨⟨b3, rfl, h3⟩, h4⟩, h5⟩, ⟨b4, rfl, h6⟩⟩, h7⟩
       have hy : ys = l ++ x :: r := by simp_all
@@ -66,6 +67,7 @@ theorem Tm.permFold_den {B : Obj} (ρ : Val) :
   rw [foldDen_iff, foldDen_iff]
   simp only [hseed, Tm.den, Tm.prod_den, Prim.den_uncat, Prim.den_snoc, Prim.den_cat,
     nilDen, Core.Rel.graph, Core.Rel.comp_assoc, exists_const]
+  rfl
 
 /-- The converse contains the expanded fold. The forward term binds its insertion step through the local call. -/
 theorem Tm.permConv_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ : Val) :
