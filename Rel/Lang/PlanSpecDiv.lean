@@ -32,10 +32,12 @@ def CanPre {A B : Obj} (R : Tab A B) : Prop :=
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 R.n (some z) [(R.n, z), (R.n, g)] [] [] = .ok r
 
-/-- **A plan builder `d` of four tables builds `Tab.ldivOf`** (under the kernel facts `Tot`): the tables `r'`, `s'`, `ub`,
-    `uc` hold `r`, `s`, `UB`, `UC`, `r.ldivOf s UB UC = U`; `kk` continues with a table of `ub.key`'s and `uc.key`'s shapes
-    whose registers hold `U`. `ldivOfB` and `ldivSelB ldivOfB bits` are its two instances. -/
+/-- **A plan builder `d` of four tables builds the division `f`** (under the kernel facts `Tot`): the tables `r'`, `s'`,
+    `ub`, `uc` hold `r`, `s`, `UB`, `UC`, `f r s UB UC = U`; `kk` continues with a table of `ub.key`'s and `uc.key`'s
+    shapes whose registers hold `U`. `ldivOfB` (`f = Tab.ldivOf`) and `ldivSelB ldivOfB bits` (`Tab.ldivSel`) are its
+    two instances. -/
 def DivSpec (A B C : Obj) (Tot : Tab A B → Tab A C → Tab B B → Tab C C → Prop)
+    (f : Tab A B → Tab A C → Tab B B → Tab C C → Except String (Tab B C))
     (d : TabB → TabB → TabB → TabB → Bld TabB) : Prop :=
   ∀ {r : Tab A B} {s : Tab A C} {UB : Tab B B} {UC : Tab C C} {U : Tab B C} {r' s' ub uc : TabB}
     {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val},
@@ -45,7 +47,7 @@ def DivSpec (A B C : Obj) (Tot : Tab A B → Tab A C → Tab B B → Tab C C →
     s'.regs.mapM (fun i => rs[i]?) = some (.size s.n :: (s.key.regVals ++ s.val.regVals)) →
     ub.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)) →
     uc.regs.mapM (fun i => rs[i]?) = some (.size UC.n :: (UC.key.regVals ++ UC.val.regVals)) →
-    r.ldivOf s UB UC = .ok U → Tot r s UB UC → Ordered fg.1 →
+    f r s UB UC = .ok U → Tot r s UB UC → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape ub.key → Cols.shape W.val = Cols.shape uc.key →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
@@ -54,12 +56,14 @@ def DivSpec (A B C : Obj) (Tot : Tab A B → Tab A C → Tab B B → Tab C C →
 
 /-- `ldivOfB` builds `Tab.ldivOf`: the owed spec (the chain `compOneB`, `ascSeenB`, `groupFoldB`, `whereB`, `gatherB`,
     `selectB`, `crossB`, `unionB`). -/
-abbrev LdivOfSpec (A B C : Obj) (Tot : Tab A B → Tab A C → Tab B B → Tab C C → Prop) : Prop := DivSpec A B C Tot ldivOfB
+abbrev LdivOfSpec (A B C : Obj) (Tot : Tab A B → Tab A C → Tab B B → Tab C C → Prop) : Prop :=
+  DivSpec A B C Tot Tab.ldivOf ldivOfB
 
-/-- `ldivSelB ldivOfB bits` builds `Tab.ldivOf` (as `rdivB`'s call): the owed spec (`ldivBitsB` where `bitsWinB` holds,
-    else `ldivOfB`; `Tot` includes that the bit matrix answers as `ldivOf` does, `Tab.ldivBits_holds`). -/
+/-- `ldivSelB ldivOfB bits` builds `Tab.ldivSel Tab.ldivOf bits` (`GenK.rdiv`'s division): `ldivBitsB` where `bitsWinB`
+    holds, else `ldivOfB`. Its answer is `Tab.ofBits`' table in the bit branch, which equals `ldivOf`'s only up to
+    `Holds` (`Tab.ldivBits_holds`), so the model is `ldivSel`, not `ldivOf`. -/
 abbrev LdivSelSpec (A B C : Obj) (Tot : Tab A B → Tab A C → Tab B B → Tab C C → Prop) (bits : Nat) : Prop :=
-  DivSpec A B C Tot (ldivSelB ldivOfB bits)
+  DivSpec A B C Tot (Tab.ldivSel Tab.ldivOf bits) (ldivSelB ldivOfB bits)
 
 /-- **`ldivB` builds `Tab.ldiv`**: `canonT` of each side (`canonT_builds`), then `ldivOfB` on the canonical answers
     (`LdivOfSpec Tot`, `Tot` holding of them). `CanPre` is the kernel facts of the two `canon`s. -/
@@ -485,8 +489,9 @@ def ConvPre {A B : Obj} (R : Tab A B) : Prop :=
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 R.n (some z) [(R.n, z), (R.n, g)] [] [] = .ok r
 
-/-- **`rdivB` builds `Tab.rdiv`**: `convB` of each side (`convT_builds`), `ldivSelB ldivOfB` on the converses
-    (`LdivSelSpec`, `Tot` holding of them), then `convB` of the quotient (`ConvPre` of it, `hQ`). -/
+/-- **`rdivB` builds `GenK.rdiv`'s table** (`ldivSel ldivOf bitsMax` of the converses, conversed): `convB` of each
+    side (`convT_builds`), `ldivSelB ldivOfB` on the converses (`LdivSelSpec`, `Tot` holding of them), then `convB` of
+    the quotient (`ConvPre` of it, `hQ`). -/
 theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Tab A A → Prop}
     (hL : LdivSelSpec C B A Tot Tab.bitsMax) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
     ∀ {R : Tab A C} {S : Tab B C} {UA : Tab A A} {UB : Tab B B} {U : Tab A B} {R' S' ua ub : TabB}
@@ -497,9 +502,10 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
     S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
     ua.regs.mapM (fun i => rs[i]?) = some (.size UA.n :: (UA.key.regVals ++ UA.val.regVals)) →
     ub.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)) →
-    R.rdiv S UA UB = .ok U → ConvPre S → ConvPre R →
+    (do (← Tab.ldivSel Tab.ldivOf Tab.bitsMax (← S.conv) (← R.conv) UB UA).conv) = .ok U → ConvPre S → ConvPre R →
     (∀ Sc Rc, S.conv = .ok Sc → R.conv = .ok Rc → Tot Sc Rc UB UA) →
-    (∀ Sc Rc L, S.conv = .ok Sc → R.conv = .ok Rc → Sc.ldivOf Rc UB UA = .ok L → ConvPre L) → Ordered fg.1 →
+    (∀ Sc Rc L, S.conv = .ok Sc → R.conv = .ok Rc → Tab.ldivSel Tab.ldivOf Tab.bitsMax Sc Rc UB UA = .ok L → ConvPre L) →
+    Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape ua.key → Cols.shape W.val = Cols.shape ub.key →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
@@ -507,7 +513,6 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
     ∃ fg', Builds abiOf fg fg' (rdivB R' S' ua ub >>= kk) rs out := by
   intro R S UA UB U R' S' ua ub fg rs kk out hRk hRv hSk hSv hak hav hbk hbv hR hS hA hB hU ⟨zS, hzS, hscS⟩
     ⟨zR, hzR, hscR⟩ hTot hQ hfo hkk
-  unfold Tab.rdiv at hU
   obtain ⟨Sc, hSc, hU⟩ := except_bind_ok hU
   obtain ⟨Rc, hRc, hU⟩ := except_bind_ok hU
   obtain ⟨L, hLd, hU⟩ := except_bind_ok hU
