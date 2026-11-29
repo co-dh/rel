@@ -677,5 +677,111 @@ theorem Lang.PF.roll_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64
         · exact congrArg _ (s₂ i ⟨hp, ht⟩ _ he hs)
       · cases h
 
+/-- `lo + 1` (`colArr` with the chain `add 1`) read signed, below `2^63`: no wrap. -/
+theorem Arr.succ_get {n : USize} {lo lo1 : Arr .i64 n}
+    (h : colArr .first n lo.enc lo.enc .i64 .i64 [] [(.add, 1)] = .ok lo1) (i : Fin n.toNat)
+    (h₀ : 0 ≤ (lo.get i).toInt) (h₁ : (lo.get i).toInt + 1 < 2 ^ 63) : (lo1.get i).toInt = (lo.get i).toInt + 1 := by
+  obtain ⟨w, hw, hkw⟩ := colMap_first_chain (colArr_ok h) i.1 i.2
+  simp only [if_neg (by decide : QAtomicType.i64 ≠ .u1)] at hkw
+  simp only [chain, Op.eval, List.foldlM_cons, List.foldlM_nil, bind, Except.bind, pure, Except.pure,
+    Except.ok.injEq] at hw
+  rw [Arr.get_i64 lo] at h₀ h₁ ⊢
+  rw [Arr.get_i64 lo1, hkw, Option.getD_some, ← hw]
+  obtain ⟨hl, e⟩ := toInt64_nonneg h₀
+  rw [e] at h₁ ⊢
+  rw [toInt64_toInt (by rw [UInt64.toNat_add]; simp; omega), UInt64.toNat_add]; simp; omega
+
+/-- `Arr.pos n` names every row. -/
+theorem Arr.pos_ixOn {n : USize} {p : Arr .i64 n} (h : Arr.pos n = .ok p) (hn : n.toNat < 2 ^ 63) (i : Fin n.toNat) :
+    ((Enc.raw .i64 n p.enc)[i.1]?.getD 0).toNat = i.1 := by
+  have := i.2
+  have e := Arr.pos_get h i; rw [Arr.get_i64] at e
+  have e₂ : ((Enc.raw .i64 n p.enc)[i.1]?.getD 0).toInt64.toInt = i.1 := by
+    rw [e, toInt64_toInt (by simp; omega)]; simp; omega
+  have := (toInt64_nonneg (x := (Enc.raw .i64 n p.enc)[i.1]?.getD 0) (by omega)).2; omega
+
+/-- **`Vals.alphaConv` is `α°` row by row**: a well-formed side whose row `i` is the `e` with `α(e) = X[i]`. -/
+theorem Vals.alphaConv_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F) n}
+    {Y : Vals (F.app fun _ => .fix F) n} (h : Vals.alphaConv X = .ok Y) (hX : Vals.WF X) :
+    Vals.WF Y ∧ ∀ i (e : F.El (Obj.fix F).El), F.alpha e = ValsB.row X i → ValsB.row Y i = F.toEl e := by
+  obtain ⟨m, lo, hi, d, f⟩ := X
+  simp only [Vals.alphaConv] at h
+  split at h; · cases h
+  rename_i hpl
+  split at h; · cases h
+  rename_i hn
+  have hn' : n.toNat < 2 ^ 63 := by omega
+  simp only [bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨r, hr, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨lo1, hlo1, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨cl, hcl, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨ch, hch, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨p, hp, h⟩ := h
+  obtain ⟨-, -, hb, hf, ht⟩ := hX
+  -- the root row of tree `i` is the gathered row `lo[i]`, its subtree the slice `[lo + 1, hi)`
+  have hroot : ∀ i, ∃ hk : (ColB.get (o := false) lo i).toInt.toNat < m.toNat,
+      Lang.PF.shOf F (ValsB.row r i) = Lang.PF.row f ⟨_, hk⟩ := fun i => by
+    obtain ⟨k, hk, he⟩ := ValsB.gather_row _ hr i
+    have hk' : ((Enc.raw .i64 n (Arr.enc lo))[i.1]?.getD 0).toNat = k.1 := hk
+    obtain ⟨h₀, -, -⟩ := hb i trivial
+    have h₀' : 0 ≤ (Arr.get lo i).toInt := h₀
+    rw [Arr.get_i64] at h₀'
+    have e := (toInt64_nonneg h₀').2
+    have hl : (ColB.get (o := false) lo i).toInt.toNat = k.1 := by
+      show (Arr.get lo i).toInt.toNat = k.1; rw [Arr.get_i64, e]; omega
+    exact ⟨hl ▸ k.2, by rw [he, Lang.PF.toV_row]; congr 1; exact Fin.ext hl.symm⟩
+  have hcons : ∀ i, sliceRows lo hi i (Lang.PF.row f) ≠ [] →
+      (ColB.get (o := false) lo1 i).toInt = (ColB.get (o := false) lo i).toInt + 1 ∧
+      (ColB.get (o := false) lo i).toInt < (ColB.get (o := false) hi i).toInt ∧
+      sliceRows lo hi i (Lang.PF.row f) = Lang.PF.row f ⟨_, (hroot i).1⟩ :: sliceRows lo1 hi i (Lang.PF.row f) :=
+      fun i hne => by
+    obtain ⟨h₀, h₁, h₂⟩ := hb i trivial
+    have hlt : (ColB.get (o := false) lo i).toInt < (ColB.get (o := false) hi i).toInt := by
+      rcases Int.lt_or_eq_of_le h₁ with hc | hc
+      · exact hc
+      exfalso; apply hne
+      rw [sliceRows_eq]
+      simp only [ColB.rowsImpl_eq, Array.getElem?_ofFn, i.2, ↓reduceDIte, Option.getD_some, hc, Nat.sub_self,
+        List.take_zero]
+    have e₀ : (ColB.get (o := false) lo i).toInt = (Arr.get lo i).toInt := rfl
+    have e₁ : (ColB.get (o := false) lo1 i).toInt = (ColB.get (o := false) lo i).toInt + 1 :=
+      Arr.succ_get hlo1 i h₀ (by omega)
+    exact ⟨e₁, hlt, sliceRows_cons (o := false) (o' := false) _ i h₀ hlt h₂ e₁ rfl⟩
+  have hr' : ValsB.WFOn r fun _ => True := (ValsB.WFOn_congr r fun i => iff_of_true (by
+    obtain ⟨k, hk, -⟩ := ValsB.gather_row _ hr i; exact ⟨k, hk, trivial⟩) trivial).1
+    (ValsB.gather_wf hr _ (Lang.PF.toV_wf f _ hf))
+  have hix : IxOn p fun _ => True := fun i => ⟨fun _ => Arr.pos_ixOn hp hn' i, fun hq => absurd trivial hq⟩
+  have hpl1 : ∀ s, F.Sh.2 s ≤ 1 := fun s => by have := F.sh_le_places s; omega
+  have wc : ValsB.WFOn (o := false) (A := .fix F) ⟨m, lo1, hi, d, f⟩ fun i =>
+      sliceRows lo hi i (Lang.PF.row f) ≠ [] ∧ 0 < F.Sh.2 (Lang.PF.shOf F (ValsB.row r i)) :=
+    ⟨trivial, trivial, fun i hc => by
+      obtain ⟨e₁, hlt, -⟩ := hcons i hc.1; obtain ⟨h₀, -, h₂⟩ := hb i trivial; omega, hf, fun i hc => by
+      have hti := ht i trivial
+      rw [(hcons i hc.1).2.2] at hti
+      have h1 : F.Sh.2 (Lang.PF.row f ⟨_, (hroot i).1⟩) = 1 := by
+        have := hpl1 (Lang.PF.row f ⟨_, (hroot i).1⟩); have := hc.2; rw [(hroot i).2] at this; omega
+      simp only [TreeOK, treeNeed, Nat.zero_add] at hti; rw [h1] at hti; exact hti⟩
+  obtain ⟨wY, sY⟩ := Lang.PF.roll_spec F hcl hch (by omega) hn' wc F p r Y h _ (fun _ _ => trivial) hr' hix
+    fun i _ h0 => ⟨fun hn => by have := ht i trivial; rw [hn] at this; simp [TreeOK, treeNeed] at this, h0⟩
+  refine ⟨wY, fun i e he => ?_⟩
+  have hv := congrArg Subtype.val he
+  simp only [ValsB.row, Obj.treeOf, dif_pos (ht i trivial), Lang.PF.alpha] at hv
+  obtain ⟨-, -, hc⟩ := hcons i (by rw [← hv]; exact List.cons_ne_nil _ _)
+  rw [hc, List.cons.injEq] at hv
+  obtain ⟨h1, h2⟩ := hv
+  refine sY i trivial e (h1.trans (hroot i).2.symm) fun s hs => ?_
+  have hl := F.split_len e
+  have := hpl1 (F.split e).1
+  generalize (F.split e).2 = L at h2 hl hs
+  rcases L with _ | ⟨a, _ | ⟨b, l⟩⟩
+  · simp at hs
+  · simp only [List.mem_singleton] at hs; subst hs
+    simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil] at h2
+    show s = Obj.treeOf F (sliceRows lo1 hi i (Lang.PF.row f))
+    rw [← h2]; unfold Obj.treeOf; rw [dif_pos s.2]
+  · simp at hl; omega
+
 end Rel
 
