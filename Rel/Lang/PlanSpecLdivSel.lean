@@ -608,4 +608,72 @@ theorem Pushes.coreflB (n : Nat) (cs : Cols) : Pushes 1 (Plan.coreflB n cs) := b
   exact (Pushes.bind (l := 0) (Pushes.nubB n cs) fun _ => Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)).le
     (by omega)
 
+
+/-- The count, key and value registers of a table are each at least `m` when all its registers are, and conversely. -/
+theorem AllGe.tabN {m : Nat} {T : TabB} (h : AllGe m T.regs) : m ≤ T.n := h _ (by simp [TabB.regs_eq])
+
+theorem AllGe.tabK {m : Nat} {T : TabB} (h : AllGe m T.regs) : AllGe m (Cols.regs T.key) :=
+  fun a ha => h a (by simp [TabB.regs_eq, Cols.regs_append, ha])
+
+theorem AllGe.tabV {m : Nat} {T : TabB} (h : AllGe m T.regs) : AllGe m (Cols.regs T.val) :=
+  fun a ha => h a (by simp [TabB.regs_eq, Cols.regs_append, ha])
+
+theorem AllGe.mkTab {m : Nat} {T : TabB} (hn : m ≤ T.n) (hk : AllGe m (Cols.regs T.key))
+    (hv : AllGe m (Cols.regs T.val)) : AllGe m T.regs := by
+  intro a ha
+  simp only [TabB.regs_eq, Cols.regs_append, List.mem_cons, List.mem_append] at ha
+  rcases ha with rfl | ha | ha
+  all_goals first | exact hn | exact hk a ha | exact hv a ha
+
+/-- `ldivOfB` is typed: every register it reads is one it was given. -/
+theorem Typed.ldivOfB {m : Nat} {r s UB UC : TabB} (hr : AllGe m r.regs) (hs : AllGe m s.regs)
+    (hUB : AllGe m UB.regs) (hUC : AllGe m UC.regs) :
+    Typed m (fun U => AllGe m U.regs) (Plan.ldivOfB r s UB UC) := by
+  have hsKV : AllGe m (Cols.regs (s.key ++ s.val)) := by
+    intro a ha; rw [Cols.regs_append] at ha; rcases List.mem_append.1 ha with ha | ha
+    all_goals first | exact hs.tabK a ha | exact hs.tabV a ha
+  unfold Plan.ldivOfB
+  refine (Typed.compOneB (R := ⟨r.n, r.val, r.key⟩) (S := ⟨s.n, s.key, s.key ++ s.val⟩)
+    (AllGe.mkTab hr.tabN hr.tabV hr.tabK) (AllGe.mkTab hs.tabN hs.tabK hsKV)).bind fun Q hQ => ?_
+  have hQn := hQ.tabN
+  have hQC : AllGe m (Cols.regs (Q.val.drop s.key.length)) := hQ.tabV.sub fun c hc => List.mem_of_mem_drop hc
+  have hQKC : AllGe m (Cols.regs (Q.key ++ Q.val.drop s.key.length)) := by
+    intro a ha; rw [Cols.regs_append] at ha; rcases List.mem_append.1 ha with ha | ha
+    all_goals first | exact hQ.tabK a ha | exact hQC a ha
+  refine (Typed.ascSeenB _ hQn hQKC).bind fun q hq => ?_
+  obtain ⟨K, g, f, p⟩ := q
+  obtain ⟨hK, hg, hf, hp⟩ := hq
+  dsimp only at hK hg hf hp ⊢
+  refine Typed.wordsB.bind fun w hw => (Typed.groupFoldB hQn hg hK hw).bind fun cnt hcnt => ?_
+  refine (Typed.catB hr.tabN hQn).bind fun q hq => ?_
+  obtain ⟨N, sh⟩ := q
+  obtain ⟨hN, hsh⟩ := hq
+  dsimp only at hN hsh ⊢
+  refine (Typed.lit _).bind fun l hl => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
+    fun c hc => (Typed.guard hc (by intro a ha; simp at ha; subst ha; assumption)).bind fun _ _ => ?_
+  refine ((Typed.concatBOf (S := []) (Col.sizes r.val + 1) N r.n Q.n sh r.val Q.key (Nat.lt_succ_self _) (.inl hN)
+    hr.tabN hQn hr.tabV hQ.tabK).mono fun r h a ha => (h a ha).resolve_right (by simp)).bind fun cs hcs => ?_
+  refine (Typed.ascSeenB cs hN hcs).bind fun q hq => ?_
+  obtain ⟨bk, bg, bf, bp⟩ := q
+  obtain ⟨hbk, hbg, hbf, hbp⟩ := hq
+  dsimp only at hbk hbg hbf hbp ⊢
+  refine (Typed.call1 (by intro a ha; simp at ha; subst ha; exact hr.tabN)).bind fun wr hwr => Typed.constB.bind fun cr hcr =>
+    (Typed.mapB hN hbp hcr).bind fun lt hlt => (Typed.groupFoldB hN hbg hbk hlt).bind fun cR hcR => ?_
+  refine Typed.scatterB.bind fun code hcode => Typed.gatherB.bind fun q hq => ?_
+  refine (Typed.call1 (by intro a ha; simp at ha; subst ha; exact hr.tabN)).bind fun wr' hwr' => Typed.constB.bind fun cr' hcr' =>
+    (Typed.mapB hK hq hcr').bind fun qa hqa => Typed.gatherB.bind fun qc hqc => Typed.gatherB.bind fun d hd => ?_
+  refine (Typed.mapB hK hcnt hd).bind fun eq heq => (Typed.whereB hK heq).bind fun q hq' => ?_
+  obtain ⟨M, sel⟩ := q
+  obtain ⟨hM, hsel⟩ := hq'
+  dsimp only at hM hsel ⊢
+  refine Typed.gatherB.bind fun ix hix => (Typed.gatherCols hM Q.n Q.key hQn hQ.tabK).bind fun P1 hP1 =>
+    (Typed.gatherCols hM Q.n _ hQn hQC).bind fun P2 hP2 => ?_
+  refine (Typed.coreflB UB.val hUB.tabN hUB.tabV).bind fun cB hcB => (Typed.coreflB r.val hr.tabN hr.tabV).bind fun cr'' hcr'' => ?_
+  refine (Typed.selectB (fun a b c ha hb hc => Typed.mapB ha hc hc) hcB hcr'').bind fun V hV => ?_
+  refine (Typed.coreflB UC.val hUC.tabN hUC.tabV).bind fun W hW => ?_
+  refine (Typed.crossB hV.tabN hW.tabN hV.tabK hW.tabK).bind fun q hq => ?_
+  obtain ⟨T, x, y⟩ := q
+  obtain ⟨hT, hx, hy⟩ := hq
+  exact (Typed.unionB (AllGe.mkTab hM hP1 hP2) (AllGe.mkTab hT hx hy))
+
 end Rel.Lang.Plan
