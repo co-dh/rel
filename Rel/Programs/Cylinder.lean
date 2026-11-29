@@ -173,6 +173,10 @@ rel_program cylinder where
     theorem diffLax(S : α ⟶ β) : (𝟙×F(S)) (𝟙 − dom(π₂ head)) ⊑ (𝟙 − dom(π₂ head)) (𝟙×F(S)) by Rel.Lang.Tm.diffLax_den
     theorem pi1Lax(T : α ⟶ β) : (𝟙×T) π₁ ⊑ π₁ by Rel.Lang.Tm.pi1Lax_den
     theorem tauEst(S : [α] ⟶ [α]) : F(τ) ⊑ F(τ τ) F(est(S)) by Rel.Lang.Tm.tauEst_den
+    theorem tauEstR : F(τ) ⊑ F(τ τ) F(est(R)) := calc
+      F(τ)
+        ⊑ := tauEst(R)
+      F(τ τ) F(est(R))
 
     theorem stepFuse if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then (𝟙×F(est(R))) qStep ⊑ genStep F(est(R)) := calc
       (𝟙×F(est(R))) qStep
