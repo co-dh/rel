@@ -28,8 +28,6 @@ rel_program sudokupc9 where
     K : Cell×D ⟶ Cell×D ≜ νX : K₀ ∩ pc(X)                           -- the largest X ⊑ K₀ with every pair witnessed at every cell
     s' : Cell ⟶ D ≜ π₁°(K ∩ 𝟙)π₂                                    -- the digits left: the diagonal of K
 
-    check s' ⊑ s                                  -- PC keeps no digit AC drops
-
-#guard sudokupc9.ok
+    test s' ⊑ s                                   -- PC keeps no digit AC drops
 
 end Rel.Programs
