@@ -50,7 +50,7 @@ owner 的两个决定（2026-11-29）。F：`[A]` 是 `G(A,X) = 1 + A×X` 的初
   - 视图在类型里是严格的（两个类型相等要连视图相等），只在「没有类型流出」的两处被忘掉：复合的中间对象、一条断言的两边。所以没有静默选错折叠方向的路径：选不到视图的折叠在签名处报错（§2.3）。
   - `[A]` 传给要 `[A]⁺` 的关系：接受，空 list 没有像（就是复合）；不拒绝、不插入 `ne`。视图不对 `[]` 作任何断言；关于 `[]` 的事实是定理 `fold1Ne`（§2.4）。
   - 只在 `ne` 下成立的定律有四条（§2.5）；UP 与 fusion 不需要 `ne`。
-  - 目标程序 `trans` 写成 `obj NE(A, X) = A + (A×X)` 加 `trans : fix(NE([α])) ⟶ [[α]] ≜ ⦇[F(τ), zip F(cons)]⦈`。与 owner 写的形式差两处：`fix( )` 里要声明的函子（P3 = G；内联的 `X` 今天是语法错），代数写在 `[ ]` 里（§5.2）。
+  - 目标程序 `trans` 写成 `obj NE(A, X) = A + (A×X)` 加 `trans : fix(NE([α])) ⟶ [[α]] ≜ ⦇[F(τ), zip F(cons)]⦈`。与 owner 写的形式差两处：`fix( )` 里要声明的函子（P3 = G；内联形式今天不被接受），代数写在 `[ ]` 里（§5.2）。
   - 定律行不进 prelude（import 成环）：放进 prelude 之后的程序 `listFix`（§3）。
   - `F(F(S)) trans ⊑ trans F(F(S))` 成立，等式不成立（§5.3）；cp 的方形作为 `⊑` 成立（§6）。
 ]
@@ -138,7 +138,7 @@ fix(L(N))   {oty}  OTy.fix (1 + N×X)   {objOf}  Obj.arr N        El = List ℕ 
 
 ```
 s : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈ 𝟙      // 折叠不是体，也没有左因子：按裸数组是左折叠，源 [N]
-error: `s` is declared fix(L(N)) ⟶ N, but its body is [N] ⟶ N                       // declared（Elab.lean:2195-2206），已有的消息
+error: `s` is declared fix(L(N)) ⟶ N, but its body is [N] ⟶ N                       // declared（Elab.lean:2195-2206），已有的消息形式，LF-6b 的 test 钉实际文本
 ```
 
 - 没有取的做法：让视图与 `[A]` 在 `unify` 里相等（视图只是注记）。那样上面的 `s` 通过检查，折叠方向静默地是左；两个视图在 `∩` 处相遇时留下哪一个取决于合一的次序。
@@ -289,7 +289,7 @@ trans : fix(NE([α])) ⟶ [[α]] ≜ ⦇[F(τ), zip F(cons)]⦈            // B&
 ```
 
 - 与 owner 写的 `trans : fix([α]+[α]×X) ⟶ [[α]] ≜ ⦇F(τ), zip F(cons)⦈` 差两处，都是已有的语法规则，不是新的决定：
-  - `fix( )` 只取声明的 `G` 或 `G(B, …)`（P3 = G，`Elab.lean:979-984`）；内联的 `X` 今天是语法错（探针 `ProbeH.lean`：「expected an object, found 'X'」）。加内联形式是给同一个东西第二个写法，本文不加。
+  - `fix( )` 只取声明的 `G` 或 `G(B, …)`（P3 = G，`Elab.lean:979-984`）；内联形式里没有绑定位置 `X` 的写法，今天被拒（探针 `ProbeH.lean`：「expected an object, found 'X'」）。加内联形式是给同一个东西第二个写法，本文不加。
   - 折叠的括号里是一个代数，写 `[w, S]`（`Grammar.lean:187`）。
 - 对象变量可以出现在 `fix(G(…))` 里：`fix(NE([α]))` 在签名里走到了 LF-6 的拒绝处，树函子上 `fix(G([α]))` elaborate 通过（探针 `ProbeH.lean`）。
 - 四行中前三行是 `/data/tmp/listfix/Probe.lean` 里对 `fold1(F(τ), zip F(cons))` 通过的 test；视图下的 elaboration 给出同一个项（§2.6）。
@@ -392,13 +392,12 @@ theorem transNat(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(F(S)) := calc
 - 折叠，`Elab.lean:2008-2009`（`.fold p d r` 一支开头）：`env.foldOver = some F` 且 `F.listView = some (v, A)` 时不走 `hyloFold`：
   - `d = true`：报错 `⦇h⦈ʳ on a declared fix(…): the declaration fixes the fold; write ⦇h⦈`。
   - `v` 是 cons 或 snoc：以 `foldOver := none`、方向 `v == .cons` 走本支余下的数组折叠（`2010-2021`），得 `.rel q (.arr e) w`；`unify` `e` 与 `A`；返回 `.rel q (.fix F) w`。
-  - `v` 是 ne：`r` 是 `.junc _ w S` 时取 `w` `S`，否则 `w` 是 `inl` 复合 `r`、`S` 是 `inr` 复合 `r`（表达式层）；以 `foldOver := none` elaborate 表达式 `fold1(w, S)`（调用 prelude 定义的那个 `Expr` 形式），得 `.rel q (.arr e) b`；`unify` `e` 与 `A`；返回 `.rel q (.fix F) b`。
+  - `v` 是 ne：`r` 是 `.junc _ w S` 时取 `w` `S`，否则 `w` 是 `inl` 复合 `r`、`S` 是 `inr` 复合 `r`（表达式层）；以 `foldOver := none` elaborate 表达式 `fold1(w, S)`（调用 prelude 定义的那个 `Expr` 形式），得 `.rel q (.arr e) b`；`unify` `e` 与 `A`；返回 `.rel q (.fix F) b`。`fold1` 不在作用域（程序没有打开 prelude）时报错 `⦇h⦈ on fix(A + A×X) is the prelude fold1(w, S); open Rel.Programs.prelude`。
   - `listView = none`：`hyloFold`，不变。
-- 注入声明的源，`mkDef`（`Elab.lean:2392`）：体是 `.rel e`、`e` 是 `.fold ..`、`ty = some ty` 时，`zonk` 后的 `oty env vs ty.1` 若是 `.fix F`，以 `foldOver := some F` elaborate 体（`2420` 的 `elabE env'' none e`）。族的一支（`2423`）不注入，与 `fixSource` 一致。
-- 未定点（唯一）：无参数定义的体在 `Expand.lean:989` 或 `1027` 的 `elabE env none e` 处 elaborate；找出带声明类型的那一处，作同样的注入。找不到带类型的入口时停下报告。
+- 注入声明的源，`mkDef`（`Elab.lean:2392`）：体是 `.rel e`、`e` 是 `.fold ..`、`ty = some ty` 时，`zonk` 后的 `oty env vs ty.1` 若是 `.fix F`，以 `foldOver := some F` elaborate 体（`2420` 的 `elabE env'' none e`）。这是类型里有对象变量的定义走的路（`trans`；没有族参数，所以不是 `2423` 的族一支，那一支不注入，与 `fixSource` 一致）。类型里没有对象变量的无参数定义（`sR` `sL` `s1`）在 `Expand.lean:986-990` 的 `[], .rel e, ty, []` 一支：同样的条件下，`989` 的 `elabE env none e` 改为以 `foldOver := some F` 调用，`F` 取 `oty env [] ty.1`。未定点：无。
 - test，加在 `Lang/TestFixObj.lean` 末尾（`obj N = 0…9`，`obj K = {a}`，`x : K ⟶ [N] ≜ {(a,1 2 3)}`，`L` `R` `NE` 三个声明如 §2.2、§5.2）：
   - `sR : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈`，`test x sR = {(a,1)}`；`sL : fix(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈`，`test x sL = {(a,0)}`。
-  - `s1 : fix(NE(N)) ⟶ N ≜ ⦇[𝟙, π₁]⦈`，`test x s1 = {(a,1)}`，`test x s1 = x fold1(𝟙, π₁)`，`test x 𝟙 sR = x sR`；空 list：`x nil s1` 没有对（按已有 test 写 `𝟘` 的写法）。
+  - `s1 : fix(NE(N)) ⟶ N ≜ ⦇[𝟙, π₁]⦈`，`test x s1 = {(a,1)}`，`test x s1 = x fold1(𝟙, π₁)`，`test x 𝟙 sR = x sR`；空 list：`test nil s1 = 𝟘`（`nil : 1 ⟶ [N]`，复合的中间对象处忘掉视图）。
   - 两个被拒绝的程序，各钉报错：`s : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈ 𝟙`（签名处，§2.3 的消息）与 `sR' : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈ʳ`。
 - build：`Rel.Run.Lang.Elab`、`Rel.Run.Lang.Expand`、`Rel.Programs.Prelude`、`Rel.Lang.TestFixObj`、`Rel.Lang.TestFixFold`、`Rel.Programs.Cylinder`（确认没有程序因 `unifyC` 改变）。
 
@@ -407,7 +406,7 @@ theorem transNat(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(F(S)) := calc
 - `Programs/Prelude.lean:68`（`head`）之后加一行：`ne : [α] ⟶ [α] ≜ dom(head)`，注释「the non-empty lists, as a coreflexive」。
 - 新文件 `Programs/ListFix.lean`：import `Rel.Programs.Prelude`、`Rel.Lang.Laws.ListFix`、`Rel.Lang.Laws.AopA5_5`、`Rel.Lang.Laws.AopA5_5_TypeFunctor`；`open Rel.Programs.prelude in rel_program listFix where`。在 `Lang/AllPrograms.lean:141` 旁加 `import Rel.Programs.ListFix`。
 - 定理行，陈述照 §3 的表，`by Rel.Lang.Tm.<名>_den`：`foldrNil` `foldrCons` `foldrFusion`（`Tm.foldr_fusion_den`）`typeFunctor` `prodCross` `zipLax2` `tauNat` `fold1Fmap` `fold1Lax` `catNat` `concatFold`，加 `nilF(S : α ⟶ β) : nil F(S) = nil`（`Tm.fmap_nil_den`，`Laws/AopA5_5_TypeFunctor.lean:107`）。参数的类型照 prelude 的 `foldrUP`（`Prelude.lean:106`）的写法。
-- 把 `foldFusion`（`Programs/Aop/A5_5.lean:9`）与 `fmapFusion`（`Programs/Aop/A5_5_TypeFunctor.lean:16`）两行原样移入；那两个程序的 `open`（`A5_5.lean:6`、`A5_5_TypeFunctor.lean:7`）加 `Rel.Programs.listFix`，文件加 import。
+- 把 `foldFusion`（`Programs/Aop/A5_5.lean:9`）与 `fmapFusion`（`Programs/Aop/A5_5_TypeFunctor.lean:16`）两行原样移入；那两个程序的 `open`（`A5_5.lean:6`、`A5_5_TypeFunctor.lean:7`）加 `Rel.Programs.listFix`，文件加 import。引用这两条的程序只有它们自己所在的两个（`Rel/Programs` 下的文本搜索，f17abd8），没有别的 `open` 要改。
 - §4 的两个 calc `consNat` `concatNat`。
 - 某一行的陈述与 Lean 定理的项对不上时：照该定理的 doc comment 调整陈述的写法（不改 Lean）；仍不过则停下报告。未定点（唯一）：`foldFusion` 的前提的交付（§4 末）。
 - build：`Rel.Programs.Prelude`、`Rel.Lang.Laws.ListFix`、`Rel.Programs.ListFix`、`Rel.Programs.Aop.A5_5`、`Rel.Programs.Aop.A5_5_TypeFunctor`、`Rel.Lang.AllPrograms`。
@@ -429,12 +428,12 @@ theorem transNat(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(F(S)) := calc
   - `101`（`transLax`）换成 §5.3 的 `transNat` calc；`102-103`（`estConcatP` 与它的注释）删；`27` 的 `P` 留给 cp 的方形。
   - `fusion` 的 `114-118` 换成三步：`⊑ := transNat(est(R))` 得 `(𝟙×(moves trans F(F(est(R))) F(est(R)))) zip F(cons)`；`= := Fcomp(F(est(R)), est(R))` 得 `(𝟙×(moves trans F(F(est(R)) est(R)))) zip F(cons)`；`⊑ := estConcat(R)` 得 `119` 行已有的 `(𝟙×(moves trans F(concat est(R)))) zip F(cons)`。
 - `Laws/Cylinder.lean`：删 `estConcatP_den`（`47` 起）、`Tm.transLax_den`（`461` 起）、`Tm.estConcatP_den`（`520` 起）；`colAt`（`368`）`colAt_lax`（`372`）`Tm.ixTm`（`387`）`Tm.ixTm_den`（`391`）`Tm.transCall`（`404`）`positionsL_true`（`414`）`Tm.transCall_iff`（`420`）`Tm.powerTm`（`449`）`Tm.powerTm_den`（`455`）逐个查 `use_site`，只被已删的声明使用的一并删。
-- build：`Rel.Lang.Laws.Cylinder`、`Rel.Programs.Cylinder`、`Rel.Diag.WalkTest`；`#rel_diagram` 的 pin 与 `test/DiagCylLaws.lean` 由 master 的 gate 重钉。未定点：无（test 的值由运行给出）。
+- build：`Rel.Lang.Laws.Cylinder`、`Rel.Programs.Cylinder`、`Rel.Diag.WalkTest`、`Rel.Lang.Laws.ListFix`、`Rel.Programs.ListFix`（两者都 import `Laws.Cylinder`）；`#rel_diagram` 的 pin 与 `test/DiagCylLaws.lean` 由 master 的 gate 重钉。未定点：无（test 的值由运行给出）。
 
 == LF-6c（sonnet）：视图下的 `α`
 
 - `Elab.lean:1388-1390`（`constant` 的 `.alpha` 结尾）：目标 `zonk` 后是 `.fix F` 且 `F.listView = some (v, A)` 时，elaborate 表达式 `[nil, cons]`（cons）、`[nil, snoc]`（snoc）、`[τ, (𝟙×ne) cons]`（ne），用 `unifyC` 把它的类型对到 `F(fix F) ⟶ fix F`（`1389` 行已有的 `F.app fun _ => .fix F`），返回这个 `Pre` 而不是 `.alpha`；`build` 的 `.alpha` 一支（`2957-2960`）因此只见到树的 `fix F`。
-- `Programs/Prelude.lean:65` 的 `alpha` 与内建的 `α` 在裸 `[A]` 上是同一个东西（`Elab.lean:1376`）：查 `use_site`，没有使用者则删这一行。
+- `Programs/Prelude.lean:65` 的 `alpha` 与内建的 `α` 在裸 `[A]` 上是同一个东西（`Elab.lean:1376`）：`Rel/Programs` 下没有使用者（文本搜索，f17abd8）；再查 `Rel/Lang` 与 `test/`，没有则删这一行。`ne` `snoc` `τ` 不在作用域时报错，文本与 LF-6b 的同形：`α on fix(…) needs the prelude; open Rel.Programs.prelude`。
 - test（`Lang/TestFixObj.lean`）：三个视图上各一条 `α° α` 的 test，期望照 §2.5 的表（cons、snoc：等于 `𝟙`；ne：等于 `ne`）。未定点（唯一）：`α` 在程序里给对象的写法（`Elab.lean:1378-1387` 的 `objs`），照已有 test 的写法；没有先例时停下报告。
 - build：`Rel.Run.Lang.Elab`、`Rel.Programs.Prelude`、`Rel.Lang.TestFixObj`、`Rel.Lang.TestFixFold`。不挡 LF-5：目标程序不用 `α`。
 
@@ -459,7 +458,7 @@ theorem transNat(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(F(S)) := calc
 #tbl(c-run, (auto, 1.4fr, 1fr), ([文件], [量了什么], [结果]),
   [`Probe.lean`（878f679）], [`fold1`、`trans ≜ fold1(F(τ), zip F(cons))` 的 elaboration；`trans` 在一列、两列、不等长三个矩阵上的 test], [0 error；把期望值改错时报 claim failed],
   [`Probe2.lean`（878f679）], [`concatNat` 的 calc，`≜ concat` 作第一步], [被拒：`concat` 是行，`≜` 不展开；因此要 `concatFold`],
-  [`ProbeH.lean`（f17abd8 的 olean）], [对象变量在 `fix(G(…))` 里；内联的 `fix([α]+([α]×X))`], [树函子上 `fix(G(α))`、`fix(G([α]))` 通过；`fix(NE([α]))` 走到 LF-6 的拒绝处；内联形式是语法错（「expected an object, found 'X'」）],
+  [`ProbeH.lean`（f17abd8 的 olean）], [对象变量在 `fix(G(…))` 里；内联的 `fix([α]+([α]×X))`], [树函子上 `fix(G(α))`、`fix(G([α]))` 通过；`fix(NE([α]))` 走到 LF-6 的拒绝处；内联形式被拒（「expected an object, found 'X'」）],
 )
 
 没有量的：
