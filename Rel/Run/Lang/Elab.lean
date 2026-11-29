@@ -954,6 +954,21 @@ def PF.rows (u : OTy) : {b : Bool} → PF OTy b → List (Nat × Bool)
   | _, .sum f g _ => f.rows u ++ g.rows u
   | _, .prod f g _ => (f.rows u).flatMap fun (m, p) => (g.rows u).map fun (n, q) => (m + n, p || q)
 
+/-- The three list forms of a declared `fix(F)`: `1 + A×X` (cons), `1 + X×A` (snoc), `A + A×X` (non-empty). -/
+inductive ListView | cons | snoc | ne deriving BEq
+
+/-- `F` read as one of the three list forms, with its payload `A`; the number of `X` is not read (one position). -/
+def PF.listView (isUnit : OTy → Bool) : PF OTy true → Option (ListView × OTy)
+  | .sum e (.prod (.const A) (.X _) _) _ => match e with
+    | .one => some (.cons, A)
+    | .const B => if isUnit B then some (.cons, A) else if B == A then some (.ne, A) else Option.none
+    | _ => Option.none
+  | .sum e (.prod (.X _) (.const A) _) _ => match e with
+    | .one => some (.snoc, A)
+    | .const B => if isUnit B then some (.snoc, A) else Option.none
+    | _ => Option.none
+  | _ => Option.none
+
 mutual
 /-- `o` as the program wrote it, resolved: an alias stands for its definition, a variable for its object in `vs`,
     one use's instantiation (§e). -/
@@ -986,11 +1001,10 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
       throw ⟨q, s!"fix({n}): `{n}` has {xs.length} positions and fix takes the last as the recursion, so it needs {xs.length - 1} objects, found {args.length}"⟩
     match ← pfOfExp env s!"fix({n})" xs ((xs.zip (← args.mapM (oty env vs)))) body with
     | ⟨true, F⟩ =>
-      -- LF-6: a chain (every row at most one `X`) with a payload is a list; one object has one spelling, `[A]`
+      -- LF-6a: a chain (every row at most one `X`) with a payload is a list; only the three views are accepted
       let rs := F.rows env.one
-      if rs.all (·.1 ≤ 1) && rs.any (·.2) then
-        throw ⟨q, if rs.any (· == (0, false)) then "fix(…) is the list [A]; write [A]"
-          else "fix(…) is the non-empty list, a sub-object of [A]; write [A] and use fold1"⟩
+      if rs.all (·.1 ≤ 1) && rs.any (·.2) && (F.listView (· == env.one)).isNone then
+        throw ⟨q, "fix(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list)"⟩
       pure (.fix F)
     | ⟨false, _⟩ => throw ⟨q, s!"fix({n}): every row of `{n}` has the position, so fix({n}) has no value; `{n}` needs a base row (a constant, 1, or a + with a summand that has no position)"⟩
 
@@ -1029,15 +1043,18 @@ end
 mutual
 /-- A solved object's `Obj`: a declared base object as `ObjInfo.obj` stores it (`long` but for `obj F : t`), an
     object variable likewise. -/
-def objOf (objs : Objs) (dp : Pos) : OTy → Except Err Obj
+partial def objOf (objs : Objs) (dp : Pos) : OTy → Except Err Obj
   | .base n => pure ((objs.lookup n).elim .long (·.obj))
   | .prod a b => return .prod (← objOf objs dp a) (← objOf objs dp b)
   | .sum a b => return .sum (← objOf objs dp a) (← objOf objs dp b)
   | .arr a => return .arr (← objOf objs dp a)
   | .mv _ => throw ⟨dp, "an object is not determined; write the constant's objects, as in ⊤(A,B) or 𝟙(A)"⟩
-  | .fix F => return .fix (← pfObjOf objs dp F)
+  -- the unit is the declared object stored as `Obj.one` (`oty` accepted F with `env.one`, a one-element object)
+  | .fix F => match F.listView fun | .base n => (objs.lookup n).any (·.obj matches .one) | _ => false with
+    | some (_, A) => return .arr (← objOf objs dp A)
+    | none => return .fix (← pfObjOf objs dp F)
 /-- `F` with its constants' objects read by `objOf`. -/
-def pfObjOf (objs : Objs) (dp : Pos) : {c : Bool} → PF OTy c → Except Err (PF Obj c)
+partial def pfObjOf (objs : Objs) (dp : Pos) : {c : Bool} → PF OTy c → Except Err (PF Obj c)
   | _, .one => pure .one
   | _, .X i => pure (.X i)
   | _, .const A => return .const (← objOf objs dp A)
