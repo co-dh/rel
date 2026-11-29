@@ -431,14 +431,17 @@ theorem Tm.ixTm_den (ρ : Val) {A : Obj} (r : List A.El) (k : Int64) (a : A.El) 
     exact ⟨(r.take j, r.drop j), (List.take_append_drop j r).symm,
       ⟨_, rfl, by rw [List.length_take, Nat.min_eq_left (Nat.le_of_lt hj)]⟩, ⟨_, rfl, by rw [List.length_drop]; omega, by simp⟩⟩
 
-/-- `trans : [[α]] ⟶ [[α]]` as the program elaborates it, `⟨𝟙, head positions(𝟙)⟩cp F(Λ(flat(∋ ix)))` with the
-    definition `ix` inlined. -/
+/-- `trans : [[α]] ⟶ [[α]]` as the program elaborates it, `⟨𝟙, head positions(𝟙)⟩cp F(Λ(flat(∋ ix)))` with its
+    `where` item `ix` the variable `1` of a call around the body, applied to `ix`'s term. -/
 def Tm.transCall (A : Obj) (os : List Obj) : Tm (.arr (.arr A)) (.arr (.arr A)) :=
-  (((Tm.id : Tm (.arr (.arr A)) _).pair ((Tm.headCall (.arr A) os).comp
+  .arg (Tm.call [1] `ix none []
+    ((((Tm.id : Tm (.arr (.arr A)) _).pair ((Tm.headCall (.arr A) os).comp
       ((Tm.prim (rowOf "positions") : Tm (.arr A) (.arr .long)).arg (Tm.id : Tm A A)))).comp
     (cpTm (.arr (.arr A)) .long)).comp
     ((Tm.prim mapRow : Tm (.arr (.prod (.arr (.arr A)) .long)) (.arr (.arr A))).arg
-      (Tm.lam ((Tm.prim flatRow : Tm (.prod (.arr (.arr A)) .long) A).arg (Tm.mem.comp (Tm.ixTm A)))))
+      (Tm.lam ((Tm.prim flatRow : Tm (.prod (.arr (.arr A)) .long) A).arg
+        (Tm.mem.comp (Tm.var 1 : Tm (.arr A) (.prod .long A))))))))
+    (Tm.ixTm A)
 
 theorem positionsL_true {α : Type} {p : α → Bool} (hp : ∀ x, p x = true) (xs : List α) :
     positionsL p xs = (List.range xs.length).map Int64.ofNat := by
@@ -456,7 +459,13 @@ theorem Tm.transCall_iff (ρ : Val) {A : Obj} {os : List Obj} (xss zss : List (L
     rw [flatDen_iff]
     simp only [Core.Rel.comp, memDen, colAt]
     exact exists_congr fun r => and_congr_right fun _ => Tm.ixTm_den ρ r p.2 a
-  simp only [Tm.transCall, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_flatRow, hfl]
+  -- the call's body reads only `ix`, bound at `1`; `cp` reads no variable
+  have hv : Val.args [1] [⟨_, _, (Tm.ixTm A).den ρ⟩] 1 (.arr A) (.prod .long A) = (Tm.ixTm A).den ρ := by
+    simp [Val.args, Val.bind]
+  have hcp : (cpTm (.arr (.arr A)) .long).den (Val.args [1] [⟨_, _, (Tm.ixTm A).den ρ⟩]) =
+      (cpTm (.arr (.arr A)) .long).den ρ :=
+    (Tm.den_congr _ _ _ fun i hi => by simp [cpTm, Tm.fv] at hi).1
+  simp only [Tm.transCall, Tm.den, Tm.argDen, hv, hcp, Prim.den_mapRow, Prim.den_flatRow, hfl]
   simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.id, Prim.den_positions, Tm.headCall_den]
   constructor
   · rintro ⟨ws, ⟨⟨q1, q2⟩, ⟨hq1, r, ⟨h0, rfl⟩, hq2⟩, hcp⟩, hm⟩

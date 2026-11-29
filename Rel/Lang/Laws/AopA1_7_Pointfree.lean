@@ -243,7 +243,7 @@ theorem Tm.pairConditional_den {A B C D : Obj} {c c' : Lean.Name} {cv cv' : Opti
         ((Tm.outr : Tm (.prod A B) B).comp (Tm.var 2 : Tm B C))).arg
         ((Tm.outl : Tm (.prod A B) A).comp (Tm.var 3 : Tm A D))).arg
         ((Tm.outl : Tm (.prod A B) A).comp (Tm.var 4 : Tm A D)))) =
-    Tm.den ρ (((((Tm.call [9, 10, 3, 4] c' cv' os' (Tm.condBody A D C 9 10 3 4)).arg
+    Tm.den ρ (((((Tm.call [5, 6, 3, 4] c' cv' os' (Tm.condBody A D C 5 6 3 4)).arg
       ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))).arg ((Tm.var 0 : Tm A B).comp (Tm.var 2 : Tm B C))).arg
       (Tm.var 3 : Tm A D)).arg (Tm.var 4 : Tm A D)) := by
   funext x z; apply propext
