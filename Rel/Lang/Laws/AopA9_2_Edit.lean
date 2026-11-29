@@ -121,17 +121,16 @@ theorem Tm.dropStepT_iff (ρ : Val) {B : Obj} (o : Obj.El (.sum B (.sum B B)))
     simp [Tm.dropStepT, Tm.den, Prim.den_cons, dropStep, Core.Rel.union, Core.Rel.comp, Core.Rel.rpair,
       Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, and_assoc, exists_eq_left, exists_eq_left', eq_comm]
 
-/-- **edit-tail, the drop**: `edit (𝟙×tail) ⊑ dropTgt edit` (freyd `edit_dropTgt` is `=`; the prelude `tail` is
-    partial at `[]`, so only `⊑` holds). `P` is the seed's prefix, `t'` the body of the `tail` call. -/
-theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} {t' : Tm (.arr B) (.arr B)}
-    (ht : Rel.Programs.prelude.tail.body.instObj [.general] [B] = .ok t' := by rfl) (ρ : Val) :
+/-- **edit-tail, the drop**: `edit (𝟙×drop({(∗,1)})) ⊑ dropTgt edit` (freyd `edit_dropTgt` is `=`; `drop({(∗,1)})`
+    is partial at `[]`, so only `⊑` holds). `P` is the seed's prefix, `os` the objects of the `drop` call. -/
+theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} (ρ : Val) :
     Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B)).comp
         ((Tm.outl.comp Tm.id).pair
-          (Tm.outr.comp (Tm.call [] `Rel.Programs.prelude.tail (some `Rel.Programs.prelude.tail.conv) os t')))) ⊑
+          (Tm.outr.comp (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
+            ["0100000000000000010000000000000000000000000000000100000000000000",
+              "000000000000008001000000000000000a0000000000000000"])))) ⊑
       Tm.den ρ (((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr).comp
         (Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B))) := by
-  have hT : ∀ xs ys, t'.den (Val.args [] []) xs ys ↔ ∃ a, xs = a :: ys := fun xs ys =>
-    Tm.tailDef_den [.general] [B] (Val.args [] []) ht xs ys
   have hE := Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.editStepT_iff ρ)
   have hD := Tm.foldrRan_fun ρ _ (Tm.dropStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
@@ -140,24 +139,25 @@ theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} {t' : Tm (
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id, hT] at hw
+  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id, Tm.cutLit_dropOne] at hw
   obtain ⟨⟨_, rfl, rfl⟩, _, rfl, a, rfl⟩ := hw
   refine ⟨(es.foldr dropStep ([], [])).2, ⟨_, (hD es _).2 ⟨⟨m, (Tm.nilPairSeed_iff ρ P m _).2 ⟨rfl, u, hu⟩⟩, rfl⟩, rfl⟩,
     (hE _ _).2 ⟨⟨m, hm⟩, ?_⟩⟩
   rw [editDrop_core, ← hxy]; rfl
 
 /-- **edit-tail** at a generic `Q` for `R°` (stronger form of freyd `edit_tail_snd`): `dropTgt ⊑ Q` gives
-    `edit (𝟙×tail) ⊑ Q edit` (`Tm.editDropTgt_den`). -/
-theorem Tm.editTailSnd_den {B X M : Obj} {P : Tm X M} {os : List Obj} {t' : Tm (.arr B) (.arr B)}
-    {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
-    (ht : Rel.Programs.prelude.tail.body.instObj [.general] [B] = .ok t' := by rfl) (ρ : Val)
+    `edit (𝟙×drop({(∗,1)})) ⊑ Q edit` (`Tm.editDropTgt_den`). -/
+theorem Tm.editTailSnd_den {B X M : Obj} {P : Tm X M} {os : List Obj}
+    {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))} (ρ : Val)
     (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ⊑ Tm.den ρ Q) :
     Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B)).comp
         ((Tm.outl.comp Tm.id).pair
-          (Tm.outr.comp (Tm.call [] `Rel.Programs.prelude.tail (some `Rel.Programs.prelude.tail.conv) os t')))) ⊑
+          (Tm.outr.comp (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
+            ["0100000000000000010000000000000000000000000000000100000000000000",
+              "000000000000008001000000000000000a0000000000000000"])))) ⊑
       Tm.den ρ (Q.comp (Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B))) := by
   refine Core.Rel.le_iff.2 fun es w h => ?_
-  obtain ⟨fs, hd, he⟩ := Core.Rel.le_iff.1 (Tm.editDropTgt_den ht ρ) es w h
+  obtain ⟨fs, hd, he⟩ := Core.Rel.le_iff.1 (Tm.editDropTgt_den (os := os) ρ) es w h
   exact ⟨fs, Core.Rel.le_iff.1 hQ es fs hd, he⟩
 
 theorem dropFold_cons {A : Type} (o : A ⊕ (A ⊕ A)) (es : List (A ⊕ (A ⊕ A))) :

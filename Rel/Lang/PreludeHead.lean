@@ -4,9 +4,8 @@ public import Rel.Lang.PreludeMerge
 
 @[expose] public section
 
-/-! `head ≜ at(0)` (`Programs/Prelude.lean`) is a call whose body is `Tm.headAt`, and `head°` a call whose body is
-    `at° ⟨π₁,π₂⟩ dom(π₂ ∩ π₁⊤₀) π₁` (the converse of a body is restricted to the index `0`). Both mean
-    `xs[0] = b` on a nonempty `xs`. -/
+/-! `at(0)°` elaborates to a call whose body is `Tm.headConvBody`, `at° ⟨π₁,π₂⟩ dom(π₂ ∩ π₁⊤₀) π₁` (the converse of a
+    body is restricted to the index `0`); like `at(0)`, `Tm.headAt`, it means `xs[0] = b` on a nonempty `xs`. -/
 
 namespace Rel.Lang
 
@@ -31,13 +30,5 @@ theorem Tm.headConvBody_den (ρ : Val) {B : Obj} (b : B.El) (xs : List B.El) :
   simp only [Tm.headConvBody, Tm.headAt, Tm.den, Tm.dom_den, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Core.Rel.id,
     Core.Rel.inter, Core.Rel.rpair, Tm.zeroTop_den, Prod.exists]
   grind
-
-theorem Tm.headDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-    {t' : Tm ((Obj.atom .general).inst ph σ).arr ((Obj.atom .general).inst ph σ)}
-    (ht : Rel.Programs.prelude.head.body.instObj ph σ = .ok t')
-    (xs : Obj.El ((Obj.atom .general).inst ph σ).arr) (b : Obj.El ((Obj.atom .general).inst ph σ)) :
-    t'.den ρ xs b ↔ ∃ h : 0 < xs.length, b = xs[0]'h := by
-  obtain rfl := Except.ok.inj ht
-  exact Tm.headAt_den ρ xs b
 
 end Rel.Lang

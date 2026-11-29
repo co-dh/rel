@@ -130,37 +130,12 @@ def Tm.zeroTop {A : Obj} : Tm A (.atom .i64) :=
 
 def Tm.headAt {B : Obj} : Tm (.arr B) B := .comp (.pair .id Tm.zeroTop) (.prim indexRow)
 
-/-- The prelude's `tail`, `cat° dom(π₁ (at(0)τ ∩ 𝟙))π₂`, as a call. -/
-def Tm.tailCall (B : Obj) (os : List Obj := [B]) : Tm (.arr B) (.arr B) :=
-  .call [] `Rel.Programs.prelude.tail (some `Rel.Programs.prelude.tail.conv) os
-    (.comp (.comp (.prim (rowOf "uncat")) (.dom (.comp .outl (.meet (.comp (Tm.headAt (B := B)) (.prim (rowOf "τ"))) .id)))) .outr)
-
 theorem Tm.headAt_den (ρ : Val) {B : Obj} (xs : Obj.El (.arr B)) (b : Obj.El B) :
     (Tm.headAt (B := B)).den ρ xs b ↔ ∃ h : 0 < xs.length, b = xs[0]'h := by
   rw [← Tm.at0_den ρ xs b]
   have hz := Tm.zeroLit_den ρ
   simp only [Tm.den] at hz
   simp only [Tm.headAt, Tm.zeroTop, Tm.at0, Tm.den, Gen.atom_zero, hz]
-
-theorem Tm.tailCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr B)) :
-    (Tm.tailCall B os).den ρ xs ys ↔ ∃ a, xs = a :: ys := by
-  simp only [Tm.tailCall, Tm.den, Val.args, Tm.dom_den, Prim.den_uncat, Prim.den_tau, Core.Rel.comp, Core.Rel.inter,
-    Core.Rel.recip, Core.Rel.graph, Core.Rel.id, Tm.headAt_den, exists_eq_left]
-  constructor
-  · rintro ⟨b, ⟨b1, hx, rfl, b2, ⟨⟨b', -, hb2⟩, hfst⟩, -⟩, rfl⟩
-    exact ⟨b', by rw [hx, hfst, hb2]; rfl⟩
-  · rintro ⟨a, rfl⟩
-    exact ⟨([a], ys), ⟨([a], ys), rfl, rfl, [a], ⟨⟨a, ⟨by simp, rfl⟩, rfl⟩, rfl⟩, ⟨a, ⟨by simp, rfl⟩, rfl⟩, rfl⟩, rfl⟩
-
-/-- **`tail`'s text drops the head**: the body the prelude elaborates, `prelude.tail.body`, at any objects
-    `σ` (`Tm.instObj`), relates `xs` to `ys` iff `xs = a :: ys`. A law about a call of `tail` takes
-    `(ht : prelude.tail.body.instObj [.general] [B] = .ok t' := by rfl)` and states the node `Tm.call ks c cv os t'`. -/
-theorem Tm.tailDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-    {t' : Tm ((Obj.atom .general).arr.inst ph σ) ((Obj.atom .general).arr.inst ph σ)}
-    (ht : Rel.Programs.prelude.tail.body.instObj ph σ = .ok t') (xs ys : Obj.El ((Obj.atom .general).inst ph σ).arr) :
-    t'.den ρ xs ys ↔ ∃ a, xs = a :: ys := by
-  obtain rfl := Except.ok.inj ht
-  exact Tm.tailCall_den ρ (os := []) xs ys
 
 set_option hygiene false in
 /-- The merge loop's state `((xs, ys), acc)`. -/

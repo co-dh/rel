@@ -64,11 +64,7 @@ rel_program prelude where
     snoc : [α]×α ⟶ [α] ≜ (𝟙×τ) cat                                 -- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x]
     fold1(w : α ⟶ β, S : α×β ⟶ β) : [α] ⟶ β ≜ ⦇[inl, (((𝟙×inl°) π₁ w) ∪ ((𝟙×inr°) S)) inr]⦈ʳ inr°
 
-    head : [α] ⟶ α ≜ at(0)                                       -- B&dM p.267 head = outl cons°
     ne : [α] ⟶ [α] ≜ dom(at(0))                                    -- the non-empty lists, as a coreflexive
-    tail : [α] ⟶ [α] ≜ cat° dom(π₁ (at(0)τ ∩ 𝟙))π₂                -- B&dM p.149 tail = outr cons°
-    init : [α] ⟶ [α] ≜ cat° dom(π₂ (at(0)τ ∩ 𝟙))π₁                -- B&dM p.249 init = outl snoc°
-    last : [α] ⟶ α ≜ cat° π₂ (at(0)τ ∩ 𝟙)at(0)                    -- B&dM p.267 last = outr snoc°
     -- `⦇[a, S]⦈` is the left fold, `S` on (acc, x), building by snoc; `⦇[a, S]⦈ʳ` the right fold, `S` on (x, acc),
     -- kept where the meaning reads the input from its end (doc/rel-rows.md, column `reads`).
 

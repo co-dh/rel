@@ -19,11 +19,11 @@ rel_program aopA9_2_Edit where
     dropStep : (α+(α+α))×([α+(α+α)]×[α+(α+α)]) ⟶ [α+(α+α)]×[α+(α+α)] ≜ ⟨⟨π₁ (cpy°cpy),π₂π₁⟩cons,⟨π₁cpy°del,π₂π₁⟩cons⟩ ∪ ⟨⟨π₁ (del°del),π₂π₁⟩cons,⟨π₁ (del°del),π₂π₂⟩cons⟩ ∪ ⟨⟨π₁ (ins°ins),π₂π₁⟩cons,π₂π₁⟩
     dropT : [α+(α+α)] ⟶ [α+(α+α)]×[α+(α+α)] ≜ ⦇[⟨nil,nil⟩, dropStep]⦈ʳ
     dropTgt : [α+(α+α)] ⟶ [α+(α+α)] ≜ dropT π₂
-    -- freyd's `edit_dropTgt` is `=`; the prelude `tail` is partial at `[]` (freyd's maps `[]` to `[]`), so only `⊑` holds
-    theorem editDropTgt : edit (𝟙×tail) ⊑ dropTgt edit by Rel.Lang.Tm.editDropTgt_den  -- Freyd.Alg.RelSet.Edit.edit_dropTgt, 09-dynamic.typ:433
+    -- freyd's `edit_dropTgt` is `=`; `drop({(∗,1)})` is partial at `[]` (freyd's maps `[]` to `[]`), so only `⊑` holds
+    theorem editDropTgt : edit (𝟙×drop({(∗,1)})) ⊑ dropTgt edit by Rel.Lang.Tm.editDropTgt_den  -- Freyd.Alg.RelSet.Edit.edit_dropTgt, 09-dynamic.typ:433
     -- `R°` at a generic `Q` (stronger form): `R = length ≤(N,N) length°` compares `Int64.ofNat` lengths, which wrap at 2^63, so the rows are stated with what `R°` supplies as premises
     theorem dropTgtLe(Q : [α+(α+α)] ⟶ [α+(α+α)]) if nil°nil ⊑ Q, ⟨π₁, π₂ Q⟩cons ⊑ cons Q, ⟨π₁ cpy°del, π₂⟩cons ⊑ ⟨π₁ (cpy°cpy), π₂⟩cons Q, ⟨π₁ (ins°ins), π₂⟩π₂ ⊑ ⟨π₁ (ins°ins), π₂⟩cons Q then dropTgt ⊑ Q by Rel.Lang.Tm.dropTgtLe_den  -- Freyd.Alg.RelSet.Edit.dropTgt_le, 09-dynamic.typ:434
-    theorem editTailSnd(Q : [α+(α+α)] ⟶ [α+(α+α)]) if dropTgt ⊑ Q then edit (𝟙×tail) ⊑ Q edit by Rel.Lang.Tm.editTailSnd_den  -- Freyd.Alg.RelSet.Edit.edit_tail_snd, 09-dynamic.typ:449
+    theorem editTailSnd(Q : [α+(α+α)] ⟶ [α+(α+α)]) if dropTgt ⊑ Q then edit (𝟙×drop({(∗,1)})) ⊑ Q edit by Rel.Lang.Tm.editTailSnd_den  -- Freyd.Alg.RelSet.Edit.edit_tail_snd, 09-dynamic.typ:449
     dropStepS : (α+(α+α))×([α+(α+α)]×[α+(α+α)]) ⟶ [α+(α+α)]×[α+(α+α)] ≜ ⟨⟨π₁ (cpy°cpy),π₂π₁⟩cons,⟨π₁cpy°ins,π₂π₁⟩cons⟩ ∪ ⟨⟨π₁ (del°del),π₂π₁⟩cons,π₂π₁⟩ ∪ ⟨⟨π₁ (ins°ins),π₂π₁⟩cons,⟨π₁ (ins°ins),π₂π₂⟩cons⟩
     dropS : [α+(α+α)] ⟶ [α+(α+α)]×[α+(α+α)] ≜ ⦇[⟨nil,nil⟩, dropStepS]⦈ʳ
     dropSrc : [α+(α+α)] ⟶ [α+(α+α)] ≜ dropS π₂
