@@ -5311,12 +5311,12 @@
   },
   {
     "id": "ELAB-WHERE",
-    "mark": "▶",
-    "sha": "",
+    "mark": "✓",
+    "sha": "1488e7a",
     "deps": [],
     "content": "a where binder is one variable per definition, shared by every use (cylinder ix was 319 vs 539)",
     "what": "where 定义的局部名在每次使用时编号不同，导致推导两边对不上；改成每个定义只编一次号。",
-    "hold": "running: agent re-pinning mergeDef after depth numbering (WIP 24819bc)",
+    "hold": null,
     "note": ""
   },
   {
