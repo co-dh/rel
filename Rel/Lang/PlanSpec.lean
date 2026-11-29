@@ -1153,6 +1153,24 @@ macro "up " m:ident " [" hs:ident* "]" : tactic => do
 /-- The `Op` a `kscan` map takes reads back from its register. -/
 macro "rop" : tactic => `(tactic| with_unfolding_all rfl)
 
+theorem out_decLt {a b : USize} (h : a < b) : Out.out (a.decLt b) = .ok #[Val.bit true] := by
+  rw [Subsingleton.elim (a.decLt b) (isTrue h)]
+  rfl
+
+theorem out_decLt_not {a b : USize} (h : ¬ a < b) : Out.out (a.decLt b) = .ok #[Val.bit false] := by
+  rw [Subsingleton.elim (a.decLt b) (isFalse h)]
+  rfl
+
+/-- `Extends rs R` is `R = rs ++ ys`. -/
+theorem Extends.exists_app {rs R : Array Val} (h : Extends rs R) : ∃ ys, R = rs ++ ys := by
+  refine ⟨(R.toList.drop rs.size).toArray, Array.ext_getElem? fun i => ?_⟩
+  by_cases hi : i < rs.size
+  · have := h (Array.getElem?_eq_getElem hi)
+    rw [Array.getElem?_append_left hi, this]
+    exact (Array.getElem?_eq_getElem hi).symm
+  · rw [Array.getElem?_append_right (by omega)]
+    simp [List.getElem?_drop, show rs.size + (i - rs.size) = i by omega]
+
 theorem arithTail_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n u v s nul ex : Nat} {nv K : USize}
     {uv vv : Val} {uc vc zc nc sc ec k1 k2 k3 k4 k5 kc pc ixc ix1c zrc onec cutc w gu gv gs : Enc}
     {fo ixf cutf : Option UInt64} {f : UInt64}
@@ -2453,8 +2471,19 @@ theorem Grows.ascSeenB (n : Nat) (cs : Cols) : Grows (Plan.ascSeenB n cs) := by
   unfold Plan.ascSeenB; grows
   all_goals first | exact Grows.funV fun n X Ts => (Grows.ascSeenOnB _ _).bind fun _ => Grows.pure _
 
+theorem Grows.guard (c : Nat) (msg : String) (as : Array Nat) : Grows (Plan.guard c msg as) := by
+  unfold Plan.guard discard
+  exact Grows.bind (Grows.ite (Grows.pure _) ((Grows.bind (Grows.emit rfl _) fun _ => Grows.pure _).bind
+    fun _ => Grows.pure _)) fun _ => Grows.pure _
+
+theorem Grows.nubBoundB (n : Nat) : Grows (Plan.nubBoundB n) := by
+  unfold Plan.nubBoundB
+  exact (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => Grows.guard _ _ _
+
 theorem Grows.nubB (n : Nat) (cs : Cols) : Grows (Plan.nubB n cs) := by
-  unfold Plan.nubB; grows
+  unfold Plan.nubB Plan.nubFunB
+  refine (Grows.nubBoundB n).bind fun _ => ?_
+  grows
   all_goals first | exact Grows.funV fun n X Ts => (Grows.ascSeenB _ _).bind fun _ =>
     (Grows.gatherB _ _ _ _).bind fun _ => (Grows.gatherCols _ _ _ _).bind fun _ => Grows.pure _
 
@@ -3414,9 +3443,22 @@ theorem Typed.nubBody {m n : Nat} (cs : Cols) (hn : m ≤ n) (hcs : AllGe m (Col
   · exact hk
   · exact hcs' a ha
 
+theorem Typed.guard {m : Nat} {c : Nat} {msg : String} {as : Array Nat} (hc : m ≤ c) (has : ∀ a ∈ as, m ≤ a) :
+    Typed m (fun _ : Unit => True) (Plan.guard c msg as) := by
+  unfold Plan.guard discard
+  exact (Typed.ite hc (Typed.pure fun _ h => by simp at h)
+    ((Typed.emitGe (i := .fail msg as) (by simpa [reads] using has) 0).bind fun _ _ => Typed.pure fun _ h => by simp at h)).bind
+    fun _ _ => Typed.pure trivial
+
+theorem Typed.nubBoundB {m n : Nat} (hn : m ≤ n) : Typed m (fun _ => True) (Plan.nubBoundB n) := by
+  unfold Plan.nubBoundB
+  exact (Typed.lit _).bind fun _ _ => (Typed.call1 (by simp; omega)).bind fun _ _ =>
+    Typed.guard (by assumption) (by intro a ha; simp at ha; omega)
+
 theorem Typed.nubB {m n : Nat} (cs : Cols) (hn : m ≤ n) (hcs : AllGe m (Cols.regs cs)) :
     Typed m (fun r : Nat × Cols => m ≤ r.1 ∧ AllGe m (Cols.regs r.2)) (Plan.nubB n cs) := by
-  unfold Plan.nubB
+  unfold Plan.nubB Plan.nubFunB
+  refine (Typed.nubBoundB hn).bind fun _ _ => ?_
   refine (Typed.funV hn hcs (fun a ha => by simp at ha) fun n X Ts hn hX hT => Typed.nubBody X hn hX).bind
     fun T hT => Typed.pure ?_
   · refine ⟨hT _ (by simp [TabB.regs]), fun a ha => hT a (by simp [TabB.regs, Cols.regs_append, ha])⟩
@@ -3432,5 +3474,82 @@ theorem Typed.canonT {m : Nat} (T : TabB) (hT : AllGe m T.regs) :
   rcases ha with rfl | ha
   · exact hr.1
   · exact hr.2 a ha
+
+/-- `b` reads nothing of the block it is built after: whatever block it starts from, it appends the same instructions
+    `js` and answers the same, so a register number it answers is fixed before the block is known. -/
+def Free {α : Type} (b : Bld α) : Prop :=
+  ∀ is n fg r is' n' fg', b.run (is, n, fg) = .ok (r, is', n', fg') →
+    ∃ js, is' = is ++ js ∧ ∀ is2, b.run (is2, n, fg) = .ok (r, is2 ++ js, n', fg')
+
+theorem Free.pure {α : Type} (a : α) : Free (Pure.pure a : Bld α) := by
+  intro is n fg r is' n' fg' h
+  cases h; exact ⟨#[], by simp, fun _ => by simp; rfl⟩
+
+theorem Free.throw {α : Type} (e : String) : Free (throw e : Bld α) := by
+  intro is n fg r is' n' fg' h; cases h
+
+theorem Free.bind {α β : Type} {b : Bld α} {k : α → Bld β} (hb : Free b) (hk : ∀ a, Free (k a)) :
+    Free (b >>= k) := by
+  intro is n fg r is' n' fg' h
+  simp only [StateT.run_bind] at h
+  cases h1 : b.run (is, n, fg) with
+  | error e => rw [h1] at h; cases h
+  | ok p =>
+    obtain ⟨a, is1, n1, fg1⟩ := p
+    rw [h1] at h
+    obtain ⟨js, rfl, hb'⟩ := hb _ _ _ _ _ _ _ h1
+    obtain ⟨js2, rfl, hk'⟩ := hk a _ _ _ _ _ _ _ h
+    refine ⟨js ++ js2, by simp [Array.append_assoc], fun is2 => ?_⟩
+    simp only [StateT.run_bind, hb' is2]
+    exact (hk' _).trans (by simp [Array.append_assoc])
+
+theorem Free.emit (i : Instr) (k : Nat) : Free (Plan.emit i k) := by
+  intro is n fg r is' n' fg' h
+  simp only [Plan.emit, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, StateT.run] at h
+  cases h; exact ⟨#[i], by simp, fun _ => by simp [Plan.emit, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, StateT.run]; rfl⟩
+
+theorem Free.emit1 (i : Instr) : Free (Plan.emit1 i) := by
+  intro is n fg r is' n' fg' h
+  simp only [Plan.emit1, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, StateT.run] at h
+  cases h; exact ⟨#[i], by simp, fun _ => by simp [Plan.emit1, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, StateT.run]; rfl⟩
+
+theorem Free.lit (v : Val) : Free (Plan.lit v) := Free.emit1 _
+theorem Free.call1 (k : Kernel) (as : Array Nat) : Free (Plan.call1 k as) := by
+  unfold Plan.call1; dsimp only
+  split
+  · exact Free.bind (Free.pure _) fun _ => Free.emit1 _
+  · exact Free.bind (Free.throw _) fun _ => Free.emit1 _
+
+/-- `Builds.bind` where `b` reads nothing of its block (`Free`): its registers are fixed, so `k`'s functions and globals
+    may depend on them. -/
+theorem Builds.bindF {fg fg1 : Array Fun × Array Fun} {b : Bld (Array Nat)} {k : Array Nat → Bld (Array Nat)}
+    {rs o out : Array Val} (hF : Free b) (hb : Builds abiOf fg fg1 b rs o)
+    (hk : ∀ r xs, (∀ who, r.mapM (reg (rs ++ xs) who) = .ok o) → ∃ fg', Builds abiOf fg1 fg' (k r) (rs ++ xs) out) :
+    ∃ fg', Builds abiOf fg fg' (b >>= k) rs out := by
+  obtain ⟨⟨a1, ha1⟩, hb1, hb⟩ := hb
+  obtain ⟨js0, xs0, r0, hr0, hs0, hm0⟩ := hb #[]
+  obtain ⟨w, hw, hF0⟩ := hF _ _ _ _ _ _ _ hr0
+  simp only [Array.empty_append] at hw; subst hw
+  obtain ⟨fg', ⟨a2, ha2⟩, hb2, hk'⟩ := hk r0 xs0 hm0
+  refine ⟨fg', ⟨a1 ++ a2, by rw [ha2, ha1, Array.append_assoc]⟩, hb1.trans hb2, fun is => ?_⟩
+  obtain ⟨js2, xs2, r2, hr2, hs2, hm2⟩ := hk' (is ++ js0)
+  refine ⟨js0 ++ js2, xs0 ++ xs2, r2, ?_, fun fs gs hE ws => ?_, fun who => by simpa [Array.append_assoc] using hm2 who⟩
+  · rw [StateT.run_bind, hF0 is]
+    show (k r0).run (is ++ js0, (rs ++ xs0).size, fg1) = _
+    rw [hr2]; simp [Array.append_assoc]
+  · rw [Array.toList_append, runB_append, hs0 fs gs (Env.mono ⟨a2, ha2⟩ hb2 hE) ws, ok_bind]
+    simpa [Array.append_assoc] using hs2 fs gs hE ws
+
+theorem Builds.bind1F {fg fg1 : Array Fun × Array Fun} {b : Bld Nat} {k : Nat → Bld (Array Nat)}
+    {rs out : Array Val} {o : Val} (hF : Free b) (hb : Builds abiOf fg fg1 (do let r ← b; Pure.pure #[r]) rs #[o])
+    (hk : ∀ r R, R[r]? = some o → Extends rs R → ∃ fg', Builds abiOf fg1 fg' (k r) R out) :
+    ∃ fg', Builds abiOf fg fg' (b >>= k) rs out := by
+  have e : b >>= k = (do let r ← b; Pure.pure #[r]) >>= fun a => k (a[0]?.getD 0) := by simp
+  rw [e]
+  refine Builds.bindF (hF.bind fun _ => Free.pure _) hb fun a xs h => ?_
+  obtain ⟨r, hr, hR⟩ := holds_at (holds_of_reg (h "")) (i := 0) (v := o) rfl
+  rw [show a[0]?.getD 0 = r by simp at hr; simp [hr]]
+  exact hk r _ hR fun h => get_app h
+
 
 end Rel.Lang.Plan

@@ -63,7 +63,8 @@ abbrev LdivSelSpec (A B C : Obj) (Tot : Tab A B → Tab A C → Tab B B → Tab 
 
 /-- **`ldivB` builds `Tab.ldiv`**: `canonT` of each side (`canonT_builds`), then `ldivOfB` on the canonical answers
     (`LdivOfSpec Tot`, `Tot` holding of them). `CanPre` is the kernel facts of the two `canon`s. -/
-theorem ldivB_builds {A B C : Obj} {Tot : Tab A B → Tab A C → Tab B B → Tab C C → Prop} (hL : LdivOfSpec A B C Tot) :
+theorem ldivB_builds {A B C : Obj} {Tot : Tab A B → Tab A C → Tab B B → Tab C C → Prop} (hL : LdivOfSpec A B C Tot)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
     ∀ {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab C C} {U : Tab B C} {R' S' ub uc : TabB}
       {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val},
     ColsOf A R'.key → ColsOf B R'.val → ColsOf A S'.key → ColsOf C S'.val → ColsOf B ub.key → ColsOf B ub.val →
@@ -86,9 +87,9 @@ theorem ldivB_builds {A B C : Obj} {Tot : Tab A B → Tab A C → Tab B B → Ta
   obtain ⟨S1, hS1, hU⟩ := except_bind_ok hU
   unfold ldivB
   simp only [bind_assoc]
-  refine canonT_builds hRk hRv hR hR1 hzR hscR hfo ?_
+  refine canonT_builds h63 hRk hRv hR hR1 hzR hscR hfo ?_
   intro fg2 R2 ys he hf ho hsk hsv hr2
-  refine canonT_builds (R := S) (R' := S1) hSk hSv (mapM_get_app hS) hS1 hzS hscS ho ?_
+  refine canonT_builds (R := S) (R' := S1) h63 hSk hSv (mapM_get_app hS) hS1 hzS hscS ho ?_
   intro fg3 S2 ys2 he2 hf2 ho2 hsk2 hsv2 hr3
   obtain ⟨e1, h1⟩ := he
   obtain ⟨e2, h2⟩ := he2
@@ -395,16 +396,6 @@ def CrossPre (Tv mv : USize) : Prop := ∃ (k d r : Enc) (f1 f2 : Option UInt64)
   kscan .div false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (d, f1) ∧
   kscan .mod false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (r, f2)
 
-/-- `Extends rs R` is `R = rs ++ ys`. -/
-theorem Extends.exists_app {rs R : Array Val} (h : Extends rs R) : ∃ ys, R = rs ++ ys := by
-  refine ⟨(R.toList.drop rs.size).toArray, Array.ext_getElem? fun i => ?_⟩
-  by_cases hi : i < rs.size
-  · have := h (Array.getElem?_eq_getElem hi)
-    rw [Array.getElem?_append_left hi, this]
-    exact (Array.getElem?_eq_getElem hi).symm
-  · rw [Array.getElem?_append_right (by omega)]
-    simp [List.getElem?_drop, show rs.size + (i - rs.size) = i by omega]
-
 /-- **`ldivOfB`, stage D** (`(ran UB − ran r) × ran UC` unioned into `P`): `coreflB` of `UB`'s and `r`'s values
     (`coreflB_ran_builds`), `selectB` of them (`diffB_builds`), `coreflB` of `UC`'s, `crossB` of the two key sides
     (`crossB_cross_builds`), `unionB` of `P` and the product (`unionB_builds`). `hunion` states `P.union` of the raw
@@ -440,15 +431,15 @@ theorem ldivTail_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
   obtain ⟨z3, hz3, hsc3⟩ := hpre3
   obtain ⟨hlt, hzs, hscs, hWs⟩ := hsel
   obtain ⟨kc, dc, rc, f1, f2, hkc, hdc, hrc⟩ := hcpre
-  refine coreflB_ran_builds (R := UB) (R' := RU) hubv hubx hubn hran1 hz1 hsc1 hfo ?_
+  refine coreflB_ran_builds (R := UB) (R' := RU) h63 hubv hubx hubn hran1 hz1 hsc1 hfo ?_
   intro fg1 U1 ys1 he1 hf1 ho1 hsk1 hsv1 hr1
-  refine coreflB_ran_builds (R := r) (R' := RR) hrv (mapM_get_app hrx) (get_app hrn) hran2 hz2 hsc2 ho1 ?_
+  refine coreflB_ran_builds (R := r) (R' := RR) h63 hrv (mapM_get_app hrx) (get_app hrn) hran2 hz2 hsc2 ho1 ?_
   intro fg2 U2 ys2 he2 hf2 ho2 hsk2 hsv2 hr2
   refine diffB_builds hT h63 B B (R := RU) (S := RR) (T' := V) (R' := U1) (S' := U2)
     (ColsOf.shape B hubv hsk1) (ColsOf.shape B hubv hsv1) (ColsOf.shape B hrv hsk2) (ColsOf.shape B hrv hsv2)
     (mapM_get_app hr1) hr2 hdiff hlt hzs hscs hWs ho2 ?_
   intro fg3 V1 ys3 he3 hf3 ho3 hsk3 hsv3 hr3
-  refine coreflB_ran_builds (R := UC) (R' := WC) hucv (mapM_get_app (mapM_get_app (mapM_get_app hucx)))
+  refine coreflB_ran_builds (R := UC) (R' := WC) h63 hucv (mapM_get_app (mapM_get_app (mapM_get_app hucx)))
     (get_app (get_app (get_app hucn))) hran3 hz3 hsc3 ho3 ?_
   intro fg4 W1 ys4 he4 hf4 ho4 hsk4 hsv4 hr4
   have hVk : ColsOf B V1.key := ColsOf.shape B hubv (hsk3.trans hsk1)
@@ -497,7 +488,7 @@ def ConvPre {A B : Obj} (R : Tab A B) : Prop :=
 /-- **`rdivB` builds `Tab.rdiv`**: `convB` of each side (`convT_builds`), `ldivSelB ldivOfB` on the converses
     (`LdivSelSpec`, `Tot` holding of them), then `convB` of the quotient (`ConvPre` of it, `hQ`). -/
 theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Tab A A → Prop}
-    (hL : LdivSelSpec C B A Tot Tab.bitsMax) :
+    (hL : LdivSelSpec C B A Tot Tab.bitsMax) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
     ∀ {R : Tab A C} {S : Tab B C} {UA : Tab A A} {UB : Tab B B} {U : Tab A B} {R' S' ua ub : TabB}
       {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val},
     ColsOf A R'.key → ColsOf C R'.val → ColsOf B S'.key → ColsOf C S'.val → ColsOf A ua.key → ColsOf A ua.val →
@@ -522,9 +513,9 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
   obtain ⟨L, hLd, hU⟩ := except_bind_ok hU
   unfold rdivB
   simp only [convB, bind_assoc]
-  refine convT_builds hSk hSv hS hSc hzS hscS hfo ?_
+  refine convT_builds h63 hSk hSv hS hSc hzS hscS hfo ?_
   intro fg2 S2 ys he hf ho hsk hsv hr2
-  refine convT_builds (R := R) (R' := Rc) hRk hRv (mapM_get_app hR) hRc hzR hscR ho ?_
+  refine convT_builds (R := R) (R' := Rc) h63 hRk hRv (mapM_get_app hR) hRc hzR hscR ho ?_
   intro fg3 R2 ys2 he2 hf2 ho2 hrk hrv hr3
   obtain ⟨zL, hzL, hscL⟩ := hQ Sc Rc L hSc hRc hLd
   obtain ⟨e1, h1⟩ := he
@@ -536,7 +527,7 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
   intro fg4 W ys3 he3 hf3 ho3 hWk hWv hr4
   obtain ⟨e3, h3⟩ := he3
   have hLU : L.conv = .ok U := hU
-  refine convT_builds (R := L) (R' := U) (ColsOf.shape B hbk hWk) (ColsOf.shape A hak hWv) hr4 hLU hzL hscL ho3 ?_
+  refine convT_builds (R := L) (R' := U) h63 (ColsOf.shape B hbk hWk) (ColsOf.shape A hak hWv) hr4 hLU hzL hscL ho3 ?_
   intro fg5 W' ys4 he4 hf4 ho4 hWk' hWv' hr5
   obtain ⟨e4, h4⟩ := he4
   have := hkk fg5 W' (ys ++ ys2 ++ ys3 ++ ys4)

@@ -48,30 +48,6 @@ theorem Builds.bindFG {fg fg1 : Array Fun × Array Fun} {b : Bld (Array Nat)} {k
       ∃ fg', Builds abiOf fg1 fg' (k a) R out) : ∃ fg', Builds abiOf fg fg' (b >>= k) rs out :=
   Builds.bindF hF hb fun a _ h => hk a _ (holds_of_reg (h "")) fun h => get_app h
 
-/-- `lit x`, then `k` on a register holding `x`. -/
-theorem litE {fg : Array Fun × Array Fun} {rs out : Array Val} {x : Val} {k : Nat → Bld (Array Nat)}
-    (hk : ∀ r R, R[r]? = some x → Extends rs R → ∃ fg', Builds abiOf fg fg' (k r) R out) :
-    ∃ fg', Builds abiOf fg fg' (Plan.lit x >>= k) rs out :=
-  Builds.bind1F (Free.lit x) (Builds.litG fun r R hr _ => Builds.pure fun _ => reads_of (l := [r]) (vs := [x])
-    (by simp [hr])) hk
-
-/-- `call1 kn as`, then `c` on a register holding its one value `v`. -/
-theorem call1E {fg : Array Fun × Array Fun} {rs out vs : Array Val} {kn : Kernel}
-    {f : Array Val → Except String (Array Val)} {as : Array Nat} {v : Val} {c : Nat → Bld (Array Nat)}
-    (hk : abiOf kn.sym = some kn) (hf : kn.run = .inl f) (ha : as.mapM (reg rs kn.sym) = .ok vs)
-    (ho : f vs = .ok #[v]) (hs : kn.res.size = 1)
-    (hc : ∀ r R, R[r]? = some v → Extends rs R → ∃ fg', Builds abiOf fg fg' (c r) R out) :
-    ∃ fg', Builds abiOf fg fg' (Plan.call1 kn as >>= c) rs out :=
-  Builds.bind1F (Free.call1 kn as) (Builds.call1G hk hf ha ho hs fun r R hr _ => Builds.pure fun _ =>
-    reads_of (l := [r]) (vs := [v]) (by simp [hr])) hc
-
-/-- `guard c` with the bit in `c` set builds nothing: `k` follows. -/
-theorem Builds.guardE {fg : Array Fun × Array Fun} {c : Nat} {msg : String} {as : Array Nat} {k : Bld (Array Nat)}
-    {rs out : Array Val} (hc : rs[c]? = some (.bit true)) (hk : ∃ fg', Builds abiOf fg fg' k rs out) :
-    ∃ fg', Builds abiOf fg fg' (Plan.guard c msg as >>= fun _ => k) rs out :=
-  let ⟨fg', h⟩ := hk
-  ⟨fg', Builds.guard hc h⟩
-
 theorem discard_eq {α : Type} (x : Bld α) : discard x = (x >>= fun _ => Pure.pure PUnit.unit) := rfl
 
 theorem ext_trans {R R1 R2 : Array Val} (h1 : ∀ (i : Nat) (v : Val), R[i]? = some v → R1[i]? = some v) (h2 : Extends R1 R2) :

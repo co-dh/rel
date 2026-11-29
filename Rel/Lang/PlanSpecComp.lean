@@ -148,7 +148,7 @@ def CompFromSpec (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {T' : T
       ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (compFromB R' S' (x1, x2, x3, x4, x5, x6, x7, x8) >>= kk) rs out
 
-theorem compFromB_builds (A B C : Obj) : CompFromSpec A B C := by
+theorem compFromB_builds (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) : CompFromSpec A B C := by
   intro R S T' R' S' fg rs Nv Kv pv gv fv cRv cSv wv x1 x2 x3 x4 x5 x6 x7 x8 kk out hRk hRv hSk hSv hR hS hx hE hwn hlt
     hsub hcn hfo hkk
   unfold Tab.compExpand at hE
@@ -281,7 +281,7 @@ theorem compFromB_builds (A B C : Obj) : CompFromSpec A B C := by
       refine gatherCols_builds C (x := S.val) (y := y2) hSv (mapM_get_app (mapM_get_app hSv')) (get_app hm)
         (get_app hiS') (get_app (get_app hSn)) hy2 ho1 ?_
       intro fg4 cs2 ys2 he2 hf2 ho2 hs2 hr2
-      refine canonT_builds (R := ⟨Tv, y1, y2⟩) (R' := T') (T := ⟨m, cs1, cs2⟩) (ColsOf.shape A hRk hs1)
+      refine canonT_builds (R := ⟨Tv, y1, y2⟩) (R' := T') (T := ⟨m, cs1, cs2⟩) h63 (ColsOf.shape A hRk hs1)
         (ColsOf.shape C hSv hs2) ?_ hE hcz hcs ho2 ?_
       · simp only [TabB.regs, Cols.regs_append]
         refine omapM_cons.mpr ⟨_, _, get_app (get_app hm), ?_, rfl⟩
@@ -455,7 +455,7 @@ theorem compBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A
   simp only [bind_assoc]
   refine groupsB_builds hc h63 A B C hRk hRv hSk hSv hR hS hG hz hn hfo ?_
   intro fg2 Rn a b c d e f' g' h he hf ho hext hread
-  refine compFromB_builds A B C hRk hRv hSk hSv (mapM_extends hext hR) (mapM_extends hext hS) hread hE hwn hlt
+  refine compFromB_builds h63 A B C hRk hRv hSk hSv (mapM_extends hext hR) (mapM_extends hext hS) hread hE hwn hlt
     hpost.1 hpost.2 ho ?_
   intro fg3 U ys he3 hf3 ho3 hsk hsv hreg
   obtain ⟨e1, h1⟩ := he
