@@ -5427,7 +5427,7 @@
     "deps": [
       "9.9b"
     ],
-    "hold": null,
+    "hold": "80% auto-dispatch stopped by owner 2026-11-27; 9.9c waits for an owner start",
     "sha": null
   }
 ]
