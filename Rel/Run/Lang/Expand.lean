@@ -505,7 +505,7 @@ def once (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty : O
   -- to each use (`ObjInfo.deferred`) is well formed and has no constant: each use builds its expansion at the call's
   -- objects, where those checks run (monomorphised, `Pre.call`'s `alt`); a body that fails both is refused with `err`
   let some first ← tryCatch (some <$> run fl) fun err => err.user do
-      discard <| tryCatch (run fl (deferred := true)) fun e => e.user (throw err)
+      discard <| tryCatch (run fl (deferred := true)) fun e => e.user (throw { err with msg := err.msg.map (· ++ s!"; with the number checks left to each use: {e.msg}") })
       pure none
     | return (none, specs)
   let mut out := first
