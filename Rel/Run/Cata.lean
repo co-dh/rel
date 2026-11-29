@@ -216,4 +216,69 @@ def binT : Vals (.fix Bin) 2 := ⟨5, Arr.ofFn .i64 2 fun j => if j.1 = 0 then 0
     l L.first 3 == [0, 2, 6] && l L.m 8 == [2, 2, 2, 0, 0, 0, 0, 0] && l L.s 8 == [0, 2, 0, 2, 2, 2, 0, 0]
   | .error _ => false
 
+/-! ### Level slicing and the function path of a round (architecture §8.7.1, step 3)
+
+Level `l` is the sorted rows `[first[l], first[l+1])` (`first[nlev] = T`). A round reads the shape rows of its nodes
+(`levelShapes`), rolls them with the values of the next level (`rollF`: those are the children of the level's nodes in
+order, so the state `V` holds one level, keyed by node number within it) and applies `h`. -/
+
+/-- The shape columns of the sorted rows `[a, a + c)`: `L.row` gathered there, then `S` gathered at those payload rows
+(`Lang.PF.toV`, `Lang.PF.ofV`, as `Vals.alphaConv`). -/
+def Tab.levelShapes {F : Lang.PF Obj true} {m : USize} (S : Lang.PF.Cols false F m) (L : Levels) (a c : USize) :
+    Except String (Lang.PF.Cols false F c) := do
+  let p ← Arr.pos c
+  let ix ← colMap .first c p.enc p.enc .i64 .i64 [] [(.add, a.toUInt64)]
+  let r ← kgather c ix L.T L.row
+  pure (Lang.PF.ofV (← ValsB.gather c r (Lang.PF.toV S)))
+
+/-- Level `l`: its first sorted row `a`, its node count `c` and the first row `a'` of level `l + 1`. These are the
+`nlev` control words of `first`, not columns. -/
+def Levels.bounds (L : Levels) (l : Nat) : Except String (USize × USize × USize) := do
+  if L.nlev ≤ l then throw s!"cata: level {l} of {L.nlev}"
+  let f := Enc.raw .i64 L.nlev.toUSize L.first
+  let a := (f.getD l 0).toUSize
+  let a' := if l + 1 < L.nlev then (f.getD (l + 1) 0).toUSize else L.T
+  if a' < a then throw s!"cata: level {l} starts at row {a}, past the next level's {a'}"
+  pure (a, a' - a, a')
+
+/-- **One round of the function path**: the values of level `l`'s nodes from `V`, those of level `l + 1` (the children,
+in the order `rollF` reads them). `h` takes the rolled rows `F(B)` keyed by node number and answers `B`; a node with no
+image or with two is the error naming the level. -/
+def Tab.cataFnStep {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix F) n) (L : Levels)
+    (h : Tab (.atom .i64) (F.app fun _ => B) → Except String (Tab (.atom .i64) B))
+    (l : Nat) (V : Tab (.atom .i64) B) : Except String (Tab (.atom .i64) B) :=
+  match X with
+  | ⟨_, _, _, _, S⟩ => do
+    let (a, c, _) ← L.bounds l
+    let R ← Tab.rollF (B := B) (← Tab.levelShapes S L a c) V.val
+    let T ← h ⟨c, ← Arr.pos c, R⟩
+    let bad := s!"cata: level {l} has {c} nodes, h gave {T.n} rows: a node has no image or two"
+    if T.n ≠ c then throw bad
+    -- `T.n = c` rows keyed by `0 … c - 1` in order: every node has one image
+    let e ← colMap .ne T.n T.key.enc (← Arr.pos T.n).enc .i64 .u1
+    match hP : colPrefix .add T.n e with
+    | .error er => throw er
+    | .ok P => if lastCount T.n P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 ≠ 0 then throw bad else pure T
+
+/-- Naturals `0, 1, 2` have trees of 1, 2, 3 nodes: levels of 3, 2, 1 nodes; `h` answers `7` at every node. -/
+def seven (R : Tab (.atom .i64) (NatF.app fun _ => .atom .i64)) : Except String (Tab (.atom .i64) (.atom .i64)) :=
+  pure ⟨R.n, R.key, Arr.ofFn .i64 R.n fun _ => 7⟩
+
+def emptyI : Tab (.atom .i64) (.atom .i64) := ⟨0, Arr.ofFn .i64 0 fun _ => 0, Arr.ofFn .i64 0 fun _ => 0⟩
+
+#guard (do
+    let L ← Tab.levels natX
+    let r ← Tab.cataRounds (Tab.cataFnStep natX L seven) L.nlev emptyI
+    pure (r.n == 3 && r.toList == [(0, 7), (1, 7), (2, 7)]) : Except String Bool) matches .ok true
+-- the deepest level has no children: round `nlev - 1` over a state of one row counts one child too many
+#guard (do
+    let L ← Tab.levels natX
+    Tab.cataRounds (Tab.cataFnStep natX L seven) L.nlev (Tab.mk 1 (Arr.ofFn .i64 1 fun _ => 0) (Arr.ofFn .i64 1 fun _ => 0))
+  : Except String _) matches .error _
+-- `h` that drops the odd node: the node count differs
+#guard (do
+    let L ← Tab.levels natX
+    Tab.cataRounds (Tab.cataFnStep natX L fun _ => pure ⟨0, Arr.ofFn .i64 0 fun _ => 0, Arr.ofFn .i64 0 fun _ => 0⟩) L.nlev emptyI
+  : Except String _) matches .error _
+
 end Rel
