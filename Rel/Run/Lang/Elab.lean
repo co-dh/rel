@@ -1914,6 +1914,27 @@ def symRank (env : Env) (p : Pos) : M (Option Pre) := do
     let (q, _, _) := (← settle none p [a'] (← df.apply p [a'])).plain; pure (some q)
   | _, _ => pure none
 
+/-- `α` at a declared list view `v`, the prelude's tree: `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×ne) cons]` (design H §2.5).
+    Built from the parts, not by `elabE` on the text, which is no subterm of `α`. -/
+def alphaView (env : Env) (p : Pos) (v : ListView) : M Arg := do
+  let name (n : String) : M (Pre × OTy × OTy) := match env.def? n with
+    | some d => do pure (← settle none p [] (← d.apply p [])).plain
+    | none => throw ⟨p, "α on fix(…) needs the prelude; open Rel.Programs.prelude"⟩
+  let cons := (← constant env p (.prim "cons") []).plain
+  let (a, sa, ta) ← name (if v == .ne then "τ" else "nil")
+  let (b, sb, tb) ← match v with
+    | .cons => pure cons
+    | .snoc => name "snoc"
+    | .ne => do
+      let (e, s, t) := (← constant env p .id []).plain
+      let (n, s', t') := (← name "ne")
+      let (c, sc, tc) := cons
+      let (x, sx, tx) := (← binary p .prod (e, s, t) (n, s', t')).plain
+      unify p "the source of the right factor of a composition" sc tx
+      pure (Pre.compFuse x c, sx, tc)
+  unify p "the target of the case's second part" tb ta
+  pure (.rel (.junc a b sa sb) (.sum sa sb) ta)
+
 mutual
 
 /-- Elaborate `e` in the mode `m`: plain, or the body of a definition lifted to the index `I`. -/
@@ -1945,8 +1966,18 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
     let rk : Option Pre ← match o with
       | .lt | .leq | .prim "asc" => if args.isEmpty != asc then symRank env p else pure none
       | _ => pure none
-    if args.isEmpty then constant env p o objs rk (cmpTest env p o)
-      else match m with
+    if args.isEmpty then do
+      let r ← constant env p o objs rk (cmpTest env p o)
+      -- `α` at a declared list view is the tree `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×ne) cons]` (design H §2.5): the
+      -- fix is only the declaration, its objects the arrays', so `build` sees `fix F` only for a non-list `F`
+      if let (.alpha, .rel _ s t) := (o, r) then
+        if let .fix F := zonk (← Lean.getMCtx) t then
+          if let some (v, _) := F.listView (· == env.one) then
+            let (q, s', t') := (← alphaView env p v).plain
+            unifyC p "the source of α, F(fix F)" s' s; unifyC p "the target of α, fix F" t' t
+            return .rel q s t
+      pure r
+    else match m with
         | some I => if as.any Arg.isFam then appliedL I p o as else applied env p o (as.map Arg.plain)
         | none => do
           let r ← applied env p o (as.map Arg.plain)

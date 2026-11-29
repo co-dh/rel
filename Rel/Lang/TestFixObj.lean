@@ -99,4 +99,20 @@ rel_program fixFoldRight where
     obj L(A, X) = 1 + (A×X)
     sR' : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈ʳ
 
+-- LF-6c: `α` at a declared view is the tree `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×ne) cons]`; `α° α` elaborates in each view
+-- (§2.5: `𝟙` on the lists, `ne` on the non-empty ones). Its value is not tested: `nil°` is a leaf on demand with no
+-- domain, so the tree's converse does not run (the array `[nil, cons]°` fails the same way).
+open Rel.Programs.prelude in
+rel_program fixAlpha where
+    obj N = 0…2
+    obj L(A, X) = 1 + (A×X)
+    obj R(A, X) = 1 + (X×A)
+    obj NE(A, X) = A + (A×X)
+    obj TL = fix(L(N))
+    obj TR = fix(R(N))
+    obj TN = fix(NE(N))
+    aL : TL ⟶ TL ≜ α(L(N,TL), TL)° α(L(N,TL), TL)
+    aR : TR ⟶ TR ≜ α(R(N,TR), TR)° α(R(N,TR), TR)
+    aN : TN ⟶ TN ≜ α(NE(N,TN), TN)° α(NE(N,TN), TN)
+
 end Rel.Lang.TestFixObj
