@@ -587,7 +587,7 @@ theorem funT2_builds {A B C D E F : Obj} {R : Tab A B} {S : Tab C D} {T' : Tab E
       R1.regs.mapM (fun i => rs'[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
       S1.regs.mapM (fun i => rs'[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
       (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs' Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-        GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape K → Cols.shape U.val = Cols.shape V →
+        GExt fg.2 fg2.2 → Cols.shape U.key = Cols.shape K → Cols.shape U.val = Cols.shape V →
         U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
         ∃ fg', Builds abiOf fg2 fg' (kk' U) Rn out') →
       ∃ fg', Builds abiOf fg fg' (body R1 S1 >>= kk') rs' out')
@@ -612,7 +612,7 @@ theorem funT2_builds {A B C D E F : Obj} {R : Tab A B} {S : Tab C D} {T' : Tab E
   let o : Array Val := (Val.size T'.n :: (T'.key.regVals ++ T'.val.regVals)).toArray
   have hB : ∃ fg1, Builds abiOf fg fg1 (body R1 S1 >>= answerRegs P) (rs ++ pv.toArray) o := by
     refine hbody hsR1 hsR2 hsS1 hsS2 gR gS ?_
-    intro fg4 U' ys3 he4 hf4 ho4 hs4 hs5 hs6 hr4
+    intro fg4 U' ys3 he4 hf4 hs4 hs5 hs6 hr4
     refine ⟨fg4, Builds.answerRegs (P := P) ⟨hs5, hs6⟩ (tabsRegs_eq _) fun _ => ?_⟩
     simpa [o] using reads_of hr4
   obtain ⟨fg1, ⟨a1, ha1⟩, hb1, hB1⟩ := hB
@@ -869,6 +869,6 @@ theorem compBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
   intro R1 S1 rs' kk' out' h1 h2 h3 h4 hr hs hk'
   exact compBitsBody_builds hT h63 (ColsOf.shape A hRk h1) (ColsOf.shape B hRv h2) (ColsOf.shape B hSk h3)
     (ColsOf.shape C hSv h4) hr hs hc hpre hfo fun fg2 U Rn he hfe hge hoo hsk hsv hreg =>
-      hk' fg2 U Rn he hfe hge hoo (hsk.trans h1) (hsv.trans h4) hreg
+      hk' fg2 U Rn he hfe hge (hsk.trans h1) (hsv.trans h4) hreg
 
 end Rel.Lang.Plan
