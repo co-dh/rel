@@ -2821,14 +2821,18 @@ def numU (p : Pos) (o : OTy) (op : String) (ok : QAtomicType → Bool) :
   return ⟨t, ← declared n t⟩
 where
   -- an object stored at another atom than `i64` is a declared number object, its universe `𝟙` (S1)
+  -- an object no declaration lists (`litBase`) is stored at `i64` by `storeAtom` and is unbounded: its
+  -- universe is `𝟙`, as a `num` object's
   declared (n : String) : (t : QAtomicType) → Except Err (Tm (.atom t) (.atom t))
     | .i64 => match objs.lookup n with
       | some { uni := some ⟨_, U⟩, .. } => pure (.uni (A := .long) U)
       | some { num := true, .. } => pure .id
       | some { uniVar := some k, obj := .atom .i64, .. } => pure (.var k)
+      | none => pure .id
       | i => refuse n i
     | _ => match objs.lookup n with
       | some { num := true, .. } => pure .id
+      | none => pure .id
       | i => refuse n i
   refuse {X : Type} (n : String) : Option ObjInfo → Except Err X
     | some { uniVar := some _, .. } => throw ⟨p, s!"{op} on {n}: a number object, which its constant is not generic over"⟩
