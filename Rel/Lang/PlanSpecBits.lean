@@ -1,6 +1,7 @@
 module
 
 public import Rel.Lang.PlanSpecSelect
+public import Rel.Lang.PlanSpecBlocks
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -461,6 +462,48 @@ theorem Typed.compBitsBody {m : Nat} {R S : TabB} (hR : AllGe m R.regs) (hS : Al
   refine (Typed.bitMatrixB hSn hkb hkc hbS hcS).bind fun mm hmm => (Typed.lit _).bind fun lb hlb =>
     (Typed.callK (by intro a ha; simp at ha; rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption)).bind
     fun os hos => (Typed.nth hos _ _).bind fun o ho => Typed.ofBitsB hka hkc ho hRn hSn hRk hSv
+
+/-! ### `Runs` of `compBitsB`'s builders: each answers, from no premise but the shapes of its columns -/
+
+theorem Runs.codeB (n : Nat) (cs : Cols) : Runs (fun _ => True) (Plan.codeB n cs) := by
+  unfold Plan.codeB
+  refine (Runs.ascSeenB _ _).bind fun q _ => ?_
+  obtain ⟨k, g, f, p⟩ := q
+  exact (Runs.scatterB _ _ _ _ _ _).bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ => Runs.pure trivial
+
+theorem Runs.code2B {A : Obj} {xs ys : Cols} (hx : ColsOf A xs) (hy : ColsOf A ys) (n₁ n₂ : Nat) :
+    Runs (fun _ => True) (Plan.code2B n₁ n₂ xs ys) := by
+  unfold Plan.code2B
+  refine (Runs.catB _ _).bind fun q _ => ?_
+  obtain ⟨N, off⟩ := q
+  refine (Runs.concatB A hx hy _ _ _ _).bind fun _ _ => (Runs.codeB _ _).bind fun q _ => ?_
+  obtain ⟨k, c, rep⟩ := q
+  exact Runs.posB.bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ =>
+    Runs.pure trivial
+
+theorem Runs.csrB (n g gid x : Nat) : Runs (fun _ => True) (Plan.csrB n g gid x) := by
+  simp only [Plan.csrB, Plan.keyB, Plan.keysB, bind_assoc, pure_bind]
+  exact (Runs.wordsB _ _).bind fun _ _ => (Runs.scatterB _ _ _ _ _ _).bind fun _ _ => (Runs.prefixB _ _ _).bind fun _ _ =>
+    (Runs.lit _).bind fun _ _ => (Runs.ctorB _ _ _).bind fun _ _ => (Runs.ctorB _ _ _).bind fun _ _ =>
+    (Runs.listB _).bind fun _ _ => (Runs.callK _ _).bind fun r hr => (Runs.nth _ (by rw [hr]; decide)).bind fun _ _ =>
+    (Runs.gatherB _ _ _ _).bind fun _ _ => Runs.pure trivial
+
+theorem Runs.bitMatrixB (n na w r c : Nat) : Runs (fun _ => True) (Plan.bitMatrixB n na w r c) := by
+  unfold Plan.bitMatrixB
+  exact (Runs.u64B _).bind fun _ _ => (Runs.constB _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ =>
+    (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.wordsB _ _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+    Runs.scatterB _ _ _ _ _ _
+
+/-- `ofBitsB` answers a table of `x`'s key and `y`'s value shape. -/
+theorem Runs.ofBitsB (g w o nx : Nat) (x : Cols) (ra ny : Nat) (y : Cols) (rc : Nat) :
+    Runs (fun U => Cols.shape U.key = Cols.shape x ∧ Cols.shape U.val = Cols.shape y)
+      (Plan.ofBitsB g w o nx x ra ny y rc) := by
+  unfold Plan.ofBitsB
+  refine (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.whereB _ _).bind fun q _ => ?_
+  obtain ⟨M, sel⟩ := q
+  exact (Runs.u64B _).bind fun _ _ => (Runs.constB _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ =>
+    (Runs.gatherB _ _ _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ =>
+    (Runs.gatherCols _ _ _ _).bind fun _ h1 => (Runs.gatherCols _ _ _ _).bind fun _ h2 => Runs.pure ⟨h1, h2⟩
 
 
 /-! ### `funT` of a two-table body
