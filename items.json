@@ -5456,9 +5456,9 @@
     "mark": "▶",
     "what": "列表对象 [A] 定义为 fix(1+A×X)：F 即 type functor，nil/cons 为 initial algebra，cons/concat 方形由 fold 定律推出",
     "content": "owner 2026-11-29 chose F. Design first (fable): how Obj.arr / mapRow become the fix(G) of FIXF-8a while the Arr implementation stays; then pieces.",
-    "note": "",
+    "note": "design e2d4948: pieces LF-1..LF-8 in note §7",
     "deps": [],
-    "hold": null,
+    "hold": "owner reviewing doc/list-as-fix.zh.pdf (e2d4948) and LF-6 G/H",
     "sha": null
   }
 ]
