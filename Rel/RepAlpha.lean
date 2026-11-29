@@ -5,6 +5,7 @@ public import Rel.RepTabDiv
 public import Rel.RepPack
 public import Rel.Lang.Alpha
 public import Rel.Lang.Laws.Relator
+public import Rel.Lang.Laws.Lambek
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -783,5 +784,29 @@ theorem Vals.alphaConv_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F
     rw [← h2]; unfold Obj.treeOf; rw [dif_pos s.2]
   · simp at hl; omega
 
-end Rel
+/-- **`Tab.alphaConv X` denotes `α°` on the trees `X`**: a tree of `X` beside the `F(fix F)` value `α` takes to it
+(`Vals.alphaConv_spec`, `Tab.canon_holds`; every tree is some `α(e)`, `PF.alpha_surjective`). -/
+theorem Tab.alphaConv_holds {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F) n}
+    {T : Tab (.fix F) (F.app fun _ => .fix F)} (h : Tab.alphaConv X = .ok T) (hX : Vals.WF X)
+    (t : (Obj.fix F).El) (x : (F.app fun _ => Obj.fix F).El) :
+    T.Holds t x ↔ (∃ i, ValsB.row X i = t) ∧ F.alphaDen x t := by
+  simp only [Tab.alphaConv, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨Y, hY, h⟩ := h
+  obtain ⟨wY, rY⟩ := Vals.alphaConv_spec hY hX
+  rw [Tab.canon_holds h ⟨hX, wY⟩]
+  simp only [Tab.Holds, Lang.PF.alphaDen, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
+  constructor
+  · rintro ⟨i, rfl, rfl⟩
+    obtain ⟨e, he⟩ := F.alpha_surjective (ValsB.row X i)
+    exact ⟨⟨i, rfl⟩, e, rY i e he, he.symm⟩
+  · rintro ⟨⟨i, rfl⟩, e, rfl, he⟩
+    exact ⟨i, rfl, rY i e he.symm⟩
 
+/-- **`Tab.alphaConv` keeps `Tab.WF`** (`Vals.alphaConv_spec`, `Tab.canon_wf`). -/
+theorem Tab.alphaConv_wf {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F) n}
+    {T : Tab (.fix F) (F.app fun _ => .fix F)} (h : Tab.alphaConv X = .ok T) (hX : Vals.WF X) : Tab.WF T := by
+  simp only [Tab.alphaConv, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨Y, hY, h⟩ := h
+  exact Tab.canon_wf h ⟨hX, (Vals.alphaConv_spec hY hX).1⟩
+
+end Rel

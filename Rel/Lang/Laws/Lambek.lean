@@ -1,4 +1,8 @@
-import Rel.Lang.Laws.HyloUP
+module
+
+public import Rel.Lang.Laws.HyloUP
+
+@[expose] public section
 
 /-! # `α : F(fix F) ⟶ fix F` and Lambek's lemma (architecture §8.4 step 6, P1 = U)
 
