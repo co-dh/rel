@@ -5,6 +5,8 @@ public import Rel.Lang.PreludeDfn
 public import Rel.Lang.PreludeCat
 public import Rel.Lang.PreludePositions
 public import Rel.Programs.Prelude
+-- `Array.range`, read when an autoParam of `Gen.relVLit_den` unfolds `wordsFoR`
+import all Init.Data.Array.Basic
 
 @[expose] public section
 
@@ -250,6 +252,18 @@ def Tm.negVar (k : Nat) (z : Tm .one .long) : Tm .one .long :=
   .comp (B := .prod .long .long) (.pair z (.var k))
     (.comp (B := .prod .long .long) (.pair (.comp .outl .id) (.comp .outr .id)) (.comp (.prim (arithRow "minus")) .id))
 
+/-- The `i64` literal `{(∗, w)}` of a body, `m` the payload `Expand.atomE` writes for `w` (`Gen.relVLit_den`). -/
+def Tm.litI64 (m : List String) : Tm .one .long :=
+  .val (Gen.relV .one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1)) (Gen.atom .i64 (USize.ofNat 1) m [])).fst
+
+/-- `take({(∗,w)})` (`c = take`, `s₁ = π₁`, `s₂ = π₂`) or `drop({(∗,w)})` (the converse) as a body elaborates it,
+    the call binding the variable `k`, `m` the payload of `w`. -/
+def Tm.cutLit (B : Obj) (c : Lean.Name) (k : Nat) (s₁ s₂ : Tm (.prod (.arr B) (.arr B)) (.arr B)) (m : List String) :
+    Tm (.arr B) (.arr B) :=
+  (Tm.call [k] c none [] (Tm.cutBody (.prim {lengthRow with num := [("ℕ", [.i64])]}) (.var k)
+    (Tm.negVar k (Tm.litI64 ["0000000000000000000000000000000000000000000000000000000000000000",
+      "000000000000008001000000000000000a0000000000000000"])) s₁ s₂)).arg (Tm.litI64 m)
+
 /-- **A call `take(a)` or `drop(a)` at an `i64` count**, the node `rel_program` emits: the body `cutBody` with
     `length` at `i64`, the count the variable `k` that the call binds to `a` (`k` the number of the caller's binders
     plus 2), the second half's count `Tm.negVar k z`. `take` picks `s₁ = π₁`, `s₂ = π₂`; `drop` the converse. The
@@ -279,5 +293,18 @@ theorem Tm.cutCall_den (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Na
     constructor
     · rintro ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, h⟩; exact h
     · intro h; exact ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, h⟩
+
+/-- `drop({(∗,1)})` drops the head: `Tm.cutCall_den` at the count `1`. -/
+theorem Tm.cutLit_dropOne (ρ : Val) {B : Obj} (k : Nat) (xs ys : (Obj.arr B).El) :
+    (Tm.cutLit B `drop k .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
+      "000000000000008001000000000000000a0000000000000000"]).den ρ xs ys ↔ ∃ a, xs = a :: ys := by
+  refine (Tm.cutCall_den ρ k .outr .outl Prod.snd Prod.fst (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
+    (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl) _ _ ?hz 1
+    ?ha xs ys).trans ?_
+  case hz => exact fun ρ u w => Gen.relVLit_den ρ 0 (a := u) (b := w)
+  case ha => exact fun u w => Gen.relVLit_den ρ 1 (a := u) (b := w)
+  have h1 : (1 : Int64).toInt = 1 := by decide
+  simp only [h1]
+  cases xs <;> simp [eq_comm, show Alg.nul ≠ (1 : Int64) by decide]
 
 end Rel.Lang
