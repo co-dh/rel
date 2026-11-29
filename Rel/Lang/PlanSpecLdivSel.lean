@@ -906,4 +906,48 @@ theorem Typed.ldivBitsB {m : Nat} {R S UB UC : TabB} (hr : AllGe m R.regs) (hs :
     fun os hos => (Typed.nth hos _ _).bind fun o ho => Typed.ofBitsB hkb hkc ho hNB hNC hzb hzc
 
 
+/-- `code2B` runs and its concatenation `z` (the fifth answer) has `xs`' shape: `Runs.code2B` with that fact kept. -/
+theorem Runs.code2Bs {A : Obj} {xs ys : Cols} (hx : ColsOf A xs) (hy : ColsOf A ys) (n₁ n₂ : Nat) :
+    Runs (fun r => Cols.shape r.2.2.2.2.1 = Cols.shape xs) (Plan.code2B n₁ n₂ xs ys) := by
+  unfold Plan.code2B
+  refine (Runs.catB _ _).bind fun q _ => ?_
+  obtain ⟨N, off⟩ := q
+  refine (Runs.concatB A hx hy _ _ _ _).bind fun z hz => (Runs.codeB _ _).bind fun q _ => ?_
+  obtain ⟨k, c, rep⟩ := q
+  exact Runs.posB.bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ =>
+    Runs.pure hz
+
+/-- `ldivBitsB` runs, answering a key of `R.val`'s shape and a value of `S.val`'s (`ofBitsB` of the two `code2B`
+    concatenations, which have the shapes of `R.val` and `S.val`). -/
+theorem Runs.ldivBitsB {A B C : Obj} {R S UB UC : TabB} (hrk : ColsOf A R.key) (hrv : ColsOf B R.val)
+    (hsk : ColsOf A S.key) (hsv : ColsOf C S.val) (hUB : ColsOf B UB.val) (hUC : ColsOf C UC.val) :
+    Runs (fun U => Cols.shape U.key = Cols.shape R.val ∧ Cols.shape U.val = Cols.shape S.val)
+      (Plan.ldivBitsB R S UB UC) := by
+  unfold Plan.ldivBitsB
+  refine (Runs.code2B hrk hsk _ _).bind fun q _ => ?_
+  obtain ⟨ka, aR, aS, NA, za, ra⟩ := q
+  refine (Runs.code2Bs hrv hUB _ _).bind fun q hzb => ?_
+  obtain ⟨kb, bR, bU, NB, zb, rb⟩ := q
+  refine (Runs.code2Bs hsv hUC _ _).bind fun q hzc => ?_
+  obtain ⟨kc, cS, cU, NC, zc, rc⟩ := q
+  dsimp only at hzb hzc
+  refine (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.wordsB _ _).bind fun _ _ =>
+    (Runs.scatterB _ _ _ _ _ _).bind fun _ _ => (Runs.wordsB _ _).bind fun _ _ =>
+    (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.whereB _ _).bind fun q _ => ?_
+  obtain ⟨E, eb⟩ := q
+  refine (Runs.colCatB _ _ _ _).bind fun q _ => ?_
+  obtain ⟨N, gid⟩ := q
+  refine (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.constB _ _).bind fun _ _ => (Runs.colCatB _ _ _ _).bind fun q _ => ?_
+  obtain ⟨N2, ix⟩ := q
+  refine (Runs.csrB _ _ _ _).bind fun q _ => ?_
+  obtain ⟨ends, idx⟩ := q
+  refine (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.constB _ _).bind fun _ _ => (Runs.colCatB _ _ _ _).bind fun q _ => ?_
+  obtain ⟨NS, rr⟩ := q
+  refine (Runs.colCatB _ _ _ _).bind fun q _ => ?_
+  obtain ⟨N3, cc⟩ := q
+  exact (Runs.bitMatrixB _ _ _ _ _).bind fun _ _ => (Runs.lit _).bind fun _ _ =>
+    (Runs.callK _ _).bind fun r hr => (Runs.nth _ (by rw [hr]; decide)).bind fun _ _ =>
+    (Runs.ofBitsB _ _ _ _ _ _ _ _ _).mono fun U ⟨u1, u2⟩ => ⟨u1.trans hzb, u2.trans hzc⟩
+
+
 end Rel.Lang.Plan
