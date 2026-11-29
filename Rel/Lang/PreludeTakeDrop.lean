@@ -221,28 +221,52 @@ theorem Tm.dropDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
 theorem Prim.den_num (r : Prim) (ns : List (String × List QAtomicType)) :
     Prim.den {r with num := ns} = Prim.den r := rfl
 
-/-- `0 − n` as a specialised call's body states it: the literal `z` (`0`) paired with the count, the variable 2, then
+/-- **An `i64` literal `{(∗, w)}`** of a body, its column the payload `m`, `p` that `Expand.atomE` writes for
+    `wordsFoR #[w]`: its one value is `w`. `he` evaluates both payloads, as `Gen.atom_zero` does for `0`. -/
+theorem Gen.relVLit_den (ρ : Val) (w : Int64) {m p : List String}
+    (he : Enc.foR (Gen.unhex m) (Gen.unhex p) = Kernel.wordsFoR #[w.toUInt64] := by
+      set_option maxRecDepth 100000 in
+      (unfold Kernel.wordsFoR; congr 1 <;> apply ByteArray.ext <;> apply Array.toList_inj.1 <;>
+        rw [Gen.unhex_toList] <;> with_unfolding_all rfl))
+    (a : Obj.one.El) (b : Int64) :
+    (Tm.val (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
+      (Gen.atom .i64 (USize.ofNat 1) m p)).fst).den ρ a b ↔ b = w := by
+  have hc := Rel.Verify.wordsFoR_closed #[w.toUInt64] (n := USize.ofNat 1) (by simp [USize.toNat_ofNat])
+  rw [Gen.atom_eq he (hc.2.2 rfl (fun h => absurd h (by decide))) (fun _ _ _ h => absurd h (by decide))
+    (Rel.Verify.hasNul_wordsFoR _)]
+  have hr : ∀ i, ValsB.row (o := false) (A := .atom .i64) (Arr.mk (Kernel.wordsFoR #[w.toUInt64])
+      (hc.2.2 rfl (fun h => absurd h (by decide))) (Rel.Verify.hasNul_wordsFoR _)) i = w := by
+    intro i
+    have hi : i.1 = 0 := by have := i.2; simp [USize.toNat_ofNat] at this; omega
+    rw [Vals.row_atom, Arr.get_word _ rfl]
+    have h1 : Enc.raw .i64 1 (Kernel.wordsFoR #[w.toUInt64]) = #[w.toUInt64] := hc.2.1
+    simp only [Arr.enc, hi]; erw [h1]; simp [QAtomicType.ofBits]
+  exact (Tm.relV_den (A := .one) (B := .atom .i64) (n := USize.ofNat 1) ρ (Gen.oneV false (USize.ofNat 1)) _ a b).trans
+    ⟨fun ⟨i, _, h⟩ => by rw [← h, hr], fun h => ⟨⟨0, by simp [USize.toNat_ofNat]⟩, Subsingleton.elim _ _, by rw [hr, h]⟩⟩
+
+/-- `0 − n` as a specialised call's body states it: the literal `z` (`0`) paired with the count, the variable `k`, then
     `minus`, every universe `𝟙`. -/
-def Tm.negVar (z : Tm .one .long) : Tm .one .long :=
-  .comp (B := .prod .long .long) (.pair z (.var 2))
+def Tm.negVar (k : Nat) (z : Tm .one .long) : Tm .one .long :=
+  .comp (B := .prod .long .long) (.pair z (.var k))
     (.comp (B := .prod .long .long) (.pair (.comp .outl .id) (.comp .outr .id)) (.comp (.prim (arithRow "minus")) .id))
 
 /-- **A call `take(a)` or `drop(a)` at an `i64` count**, the node `rel_program` emits: the body `cutBody` with
-    `length` at `i64`, the count the variable 2 that the call binds to `a`, the second half's count `Tm.negVar z`.
-    `take` picks `s₁ = π₁`, `s₂ = π₂`; `drop` the converse. The names `c`, `cv` and the objects `os` are free:
-    `Tm.den` does not read them, and the emitted name is qualified by the calling program. -/
-theorem Tm.cutCall_den (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
+    `length` at `i64`, the count the variable `k` that the call binds to `a` (`k` the number of the caller's binders
+    plus 2), the second half's count `Tm.negVar k z`. `take` picks `s₁ = π₁`, `s₂ = π₂`; `drop` the converse. The
+    names `c`, `cv` and the objects `os` are free: `Tm.den` does not read them, and the emitted name is qualified by
+    the calling program. -/
+theorem Tm.cutCall_den (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (k : Nat)
     (s₁ s₂ : Tm (.prod (.arr B) (.arr B)) (.arr B)) (f₁ f₂ : List B.El × List B.El → List B.El)
     (h₁ : ∀ ρ p ys, s₁.den ρ p ys ↔ ys = f₁ p) (h₂ : ∀ ρ p ys, s₂.den ρ p ys ↔ ys = f₂ p)
     (h0 : ∀ xs, f₂ (xs, []) = f₁ ([], xs)) (z a : Tm .one .long) (hz : ∀ ρ u w, z.den ρ u w ↔ w = 0) (n : Int64)
     (ha : ∀ u w, a.den ρ u w ↔ w = n) (xs ys : List B.El) :
-    ((Tm.call [2] c cv os (Tm.cutBody (.prim {lengthRow with num := [("ℕ", [.i64])]}) (.var 2) (Tm.negVar z)
+    ((Tm.call [k] c cv os (Tm.cutBody (.prim {lengthRow with num := [("ℕ", [.i64])]}) (.var k) (Tm.negVar k z)
         s₁ s₂)).arg a).den ρ xs ys ↔ n ≠ Alg.nul ∧ n.toInt.natAbs ≤ xs.length ∧
       ys = if 0 ≤ n.toInt then f₁ (xs.take n.toInt.toNat, xs.drop n.toInt.toNat)
         else f₂ (xs.take (xs.length - n.toInt.natAbs), xs.drop (xs.length - n.toInt.natAbs)) := by
-  have hn : ∀ u v, (Val.args [2] [⟨.one, .long, a.den ρ⟩]) 2 .one .long u v ↔ v = n := by
+  have hn : ∀ u v, (Val.args [k] [⟨.one, .long, a.den ρ⟩]) k .one .long u v ↔ v = n := by
     intro u v; simp [Val.args, Val.bind, ha]
-  show (Tm.cutBody _ _ _ s₁ s₂).den (Val.args [2] [⟨.one, .long, a.den ρ⟩]) xs ys ↔ _
+  show (Tm.cutBody _ _ _ s₁ s₂).den (Val.args [k] [⟨.one, .long, a.den ρ⟩]) xs ys ↔ _
   refine Tm.cutBody_int _ _ _ _ _ _ n f₁ f₂ xs ys ?_ ?_ ?_ (h₁ _) (h₂ _) h0
   · intro zs w _; simp only [Tm.den]; rw [Prim.den_num, Prim.den_lengthRow]; simp
   · intro w; simp only [Tm.den, hn]
