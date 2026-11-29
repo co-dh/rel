@@ -2408,6 +2408,11 @@ theorem Runs.ascSeenB (n : Nat) (cs : Cols) : Runs (fun _ => True) (Plan.ascSeen
     simp only [he, List.map_cons, List.map_nil]
     exact Runs.pure trivial
 
+theorem Runs.guard (c : Nat) (msg : String) (args : Array Nat) : Runs (fun _ => True) (Plan.guard c msg args) := by
+  unfold Plan.guard discard
+  exact (Runs.ite (k := 0) (Runs.pure rfl) ((Runs.emit _ _).bind fun _ _ => Runs.pure rfl)).bind fun _ _ =>
+    Runs.pure trivial
+
 theorem Runs.nubBoundB (n : Nat) : Runs (fun _ => True) (Plan.nubBoundB n) := by
   unfold Plan.nubBoundB
   exact (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => Runs.guard _ _ _
@@ -2570,12 +2575,7 @@ theorem Runs.compCutsB (bound n : Nat) (x : Nat × Nat × Nat × Nat × Nat × N
         (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ =>
         Runs.pure trivial
 
-theorem Runs.guard (c : Nat) (msg : String) (args : Array Nat) : Runs (fun _ => True) (Plan.guard c msg args) := by
-  unfold Plan.guard discard
-  exact (Runs.ite (k := 0) (Runs.pure rfl) ((Runs.emit _ _).bind fun _ _ => Runs.pure rfl)).bind fun _ _ =>
-    Runs.pure trivial
-
-theorem Runs.ite1 {c : Nat} {t e : Bld Nat} (ht : Runs (fun _ => True) t) (he : Runs (fun _ => True) e) :
+theorem Runs.ite1{c : Nat} {t e : Bld Nat} (ht : Runs (fun _ => True) t) (he : Runs (fun _ => True) e) :
     Runs (fun _ => True) (Plan.ite1 c t e) := by
   unfold Plan.ite1
   exact (Runs.ite (k := 1) (ht.bind fun _ _ => Runs.pure rfl) (he.bind fun _ _ => Runs.pure rfl)).bind fun _ hr =>
@@ -3175,7 +3175,7 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
   · obtain rfl : o = none := hon.2 (by rw [hy]; omega)
     dsimp only at hT
     rw [compFromWithB_eq, if_pos hb]
-    exact compFromB_builds A B C hRk hRv hSk hSv hR hS hx hT hwn hlt hsub (hcn hC) hfo
+    exact compFromB_builds h63 A B C hRk hRv hSk hSv hR hS hx hT hwn hlt hsub (hcn hC) hfo
       fun fg2 W ys he hf _ s1 s2 h => hkk fg2 W (rs ++ ys) (fun h => get_app h) he hf s1 s2 h
   rw [compFromWithB_eq, if_neg hb]
   simp only [bind_assoc]
@@ -3216,7 +3216,7 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
       (fun _ _ _ => Grows.compFromB _ _ _) (fun _ _ _ _ hR hS hx => (Typed.compFromB hR hS hx).mono fun _ _ => trivial)
       ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
     intro R1 S1 y1 y2 y3 y4 y5 y6 y7 y8 Rn _ a1 a2 a3 a4 hR1 hS1 hy kt2 ot2 hc2
-    exact compFromB_builds A B C (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2) (ColsOf.shape B hSk a3)
+    exact compFromB_builds h63 A B C (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2) (ColsOf.shape B hSk a3)
       (ColsOf.shape C hSv a4) hR1 hS1 hy hT hwn hlt hsub (hcn hC) hot
       fun fg5 W ys5 _ _ _ s1 s2 h => ⟨fg5, hc2 fg5 W (Rn ++ ys5) (fun h => get_app h) (s1.trans a1) (s2.trans a4) h⟩
   · -- past `bound`: the `then` branch, `compCutsB` then `compBlocksB`; the `else` branch only runs

@@ -431,9 +431,9 @@ theorem ldivTail_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
   obtain ⟨z3, hz3, hsc3⟩ := hpre3
   obtain ⟨hlt, hzs, hscs, hWs⟩ := hsel
   obtain ⟨kc, dc, rc, f1, f2, hkc, hdc, hrc⟩ := hcpre
-  refine coreflB_ran_builds (R := UB) (R' := RU) hubv hubx hubn hran1 hz1 hsc1 hfo ?_
+  refine coreflB_ran_builds (R := UB) (R' := RU) h63 hubv hubx hubn hran1 hz1 hsc1 hfo ?_
   intro fg1 U1 ys1 he1 hf1 ho1 hsk1 hsv1 hr1
-  refine coreflB_ran_builds (R := r) (R' := RR) hrv (mapM_get_app hrx) (get_app hrn) hran2 hz2 hsc2 ho1 ?_
+  refine coreflB_ran_builds (R := r) (R' := RR) h63 hrv (mapM_get_app hrx) (get_app hrn) hran2 hz2 hsc2 ho1 ?_
   intro fg2 U2 ys2 he2 hf2 ho2 hsk2 hsv2 hr2
   refine diffB_builds hT h63 B B (R := RU) (S := RR) (T' := V) (R' := U1) (S' := U2)
     (ColsOf.shape B hubv hsk1) (ColsOf.shape B hubv hsv1) (ColsOf.shape B hrv hsk2) (ColsOf.shape B hrv hsv2)
