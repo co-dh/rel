@@ -49,12 +49,24 @@ theorem Tm.fmap_recip_den {A B : Obj} {R : Tm A B} (ρ : Val) :
 
 theorem mapDen_snoc {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (xs : List A.El) (x : A.El) (zs : List B.El) :
     mapDen T (xs ++ [x]) zs ↔ ∃ ws y, zs = ws ++ [y] ∧ mapDen T xs ws ∧ T x y := by
-  unfold mapDen; rw [foldDen_snoc]
-  simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
+  rw [mapDen_iff]
   constructor
-  · rintro ⟨u, hu, ⟨p1, p2⟩, ⟨h1, c, h2, h3⟩, rfl⟩
-    cases h1; cases h2; exact ⟨_, p2, rfl, hu, h3⟩
-  · rintro ⟨ws, y, rfl, hw, hy⟩; exact ⟨ws, hw, (ws, y), ⟨rfl, x, rfl, hy⟩, rfl⟩
+  · rintro ⟨hl, hT⟩
+    obtain ⟨ws, y, hz⟩ := (List.eq_nil_or_concat zs).resolve_left (by rintro rfl; simp at hl)
+    rw [List.concat_eq_append] at hz; subst hz
+    simp only [List.length_append, List.length_singleton] at hl
+    refine ⟨ws, y, rfl, (mapDen_iff _ _ _).2 ⟨by omega, fun t ht ht' => ?_⟩, ?_⟩
+    · have := hT t (by simp; omega) (by simp; omega)
+      rwa [List.getElem_append_left ht, List.getElem_append_left ht'] at this
+    · have := hT xs.length (by simp) (by simp; omega)
+      simpa [List.getElem_append_right, show ws.length = xs.length by omega] using this
+  · rintro ⟨ws, y, rfl, hw, hy⟩
+    obtain ⟨hl, hT⟩ := (mapDen_iff _ _ _).1 hw
+    refine ⟨by simp [hl], fun t ht ht' => ?_⟩
+    by_cases h : t < xs.length
+    · simpa [List.getElem_append_left (show t < ws.length by omega), List.getElem_append_left h] using hT t h (by omega)
+    · obtain rfl : t = xs.length := by simp at ht; omega
+      simpa [hl] using hy
 
 /-- Type functor fusion (2.14) on lists: `F(T) ⦇Te,TS⦈ = ⦇Te, ⟨π₁, π₂ T⟩ TS⦈`. -/
 theorem mapDen_foldDen {A B V : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (Te : Core.Rel (Obj.El V) (Obj.El V))
