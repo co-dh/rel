@@ -146,6 +146,7 @@ theorem pack_arr_split_false (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {k : Nat} (
     (hse : ∀ i : Fin n.toNat, 0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧
       (hi.get i).toInt ≤ (m.toNat : Int))
     (h : ValsB.pack k (⟨m, lo, hi, f⟩ : Vals (.arr B) n) = .ok Y) :
+    ¬ 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat ∧
     ∃ (w z0 : Enc) (r0 : Enc × Option UInt64) (f4 : Option UInt64) (Tv : USize),
       kscan .sub false .i64 .i64 n none [(n, hi.enc), (n, lo.enc)] [] [] = .ok (w, f4) ∧ colConst n 0 = .ok z0 ∧
       kscan .add false .i64 .i64 n (some z0) [(n, z0), (n, w)] [] [] = .ok r0 ∧ (n ≠ 0 → r0.2.isSome) ∧
@@ -163,7 +164,7 @@ theorem pack_arr_split_false (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {k : Nat} (
   split at h; · cases h
   rename_i P hP
   obtain ⟨hwn, hlt, z0, r0, f4, Tv, hwb, hz0, hk0, hr0, hTv, hr0e, hci⟩ := pack_pre h63 hk (f := f) hb hse hw hP
-  refine ⟨w, z0, r0, f4, Tv, hwb, hz0, hk0, hr0, hTv, ?_⟩
+  refine ⟨hb, w, z0, r0, f4, Tv, hwb, hz0, hk0, hr0, hTv, ?_⟩
   split at h
   case isFalse hc =>
     rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h
@@ -193,6 +194,7 @@ theorem pack_arr_split_true (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {k : Nat} (h
     (hse : ∀ i : Fin n.toNat, max (ColB.get (o := true) lo i).toInt 0 ≤ max (ColB.get (o := true) hi i).toInt 0 ∧
       max (ColB.get (o := true) hi i).toInt 0 ≤ (m.toNat : Int))
     (h : ValsB.pack k (⟨m, lo, hi, f⟩ : ValsB true (.arr B) n) = .ok Y) :
+    ¬ 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat ∧
     ∃ (z sc ec w z0 : Enc) (r0 : Enc × Option UInt64) (f4 : Option UInt64) (Tv : USize),
       kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n 0 = .ok z ∧
       (∃ f, kscan .max false .i64 .i64 n none [(n, lo.enc), (n, z)] [] [] = .ok (sc, f)) ∧
@@ -224,7 +226,7 @@ theorem pack_arr_split_true (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {k : Nat} (h
       (eA.get i).toInt ≤ (m.toNat : Int) := fun i => by
     have := hse i; rw [hsA i, heA i]; omega
   obtain ⟨hwn, hlt, z0, r0, f4, Tv, hwb, hz0, hk0, hr0, hTv, hr0e, hci⟩ := pack_pre h63 hk (f := f) hb hse' hw hP
-  refine ⟨z, sA.enc, eA.enc, w, z0, r0, f4, Tv, (colConst_eq n 0 ▸ hz), colMap_kscan hs, colMap_kscan he, hwb, hz0, hk0,
+  refine ⟨hb, z, sA.enc, eA.enc, w, z0, r0, f4, Tv, (colConst_eq n 0 ▸ hz), colMap_kscan hs, colMap_kscan he, hwb, hz0, hk0,
     hr0, hTv, ?_⟩
   split at h
   case isFalse hc =>
