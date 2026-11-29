@@ -77,14 +77,6 @@ theorem andB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {c : Nat} {d 
     Builds abiOf fg fg (do let r ← andB c d; Pure.pure #[r]) rs #[vd] :=
   ite1_builds hc hd (Builds.litG fun r R hr m => Builds.pure fun who => by simp [reg, hr]; rfl)
 
-theorem out_decLt {a b : USize} (h : a < b) : Out.out (a.decLt b) = .ok #[Val.bit true] := by
-  rw [Subsingleton.elim (a.decLt b) (isTrue h)]
-  rfl
-
-theorem out_decLt_not {a b : USize} (h : ¬ a < b) : Out.out (a.decLt b) = .ok #[Val.bit false] := by
-  rw [Subsingleton.elim (a.decLt b) (isFalse h)]
-  rfl
-
 /-- **`cellsBoundB` passes where `ValsB.pack`'s check does**: the registers hold the counts `nv`, `mv`, and the three
     `USize` tests it builds hold (`nv < 2^63`, `mv < 2^63`, not `2^63 / (mv + 1) < nv + 1`, each as the kernel
     `USize.decLt`, `div`, `add` read them); `k` then runs on the registers it pushed. -/

@@ -1005,11 +1005,53 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
 
 /-! ### `nubB` means `Vals.nub`, `canonT` means `Tab.canon` -/
 
-/-- **`nubB` builds `Vals.nub`**: the columns `cs` of a side `x` of `A` (registers holding `x`, `n` its count `nv`),
+/-- `lit x`, then `k` on a register holding `x`. -/
+theorem litE {fg : Array Fun × Array Fun} {rs out : Array Val} {x : Val} {k : Nat → Bld (Array Nat)}
+    (hk : ∀ r R, R[r]? = some x → Extends rs R → ∃ fg', Builds abiOf fg fg' (k r) R out) :
+    ∃ fg', Builds abiOf fg fg' (Plan.lit x >>= k) rs out :=
+  Builds.bind1F (Free.lit x) (Builds.litG fun r R hr _ => Builds.pure fun _ => reads_of (l := [r]) (vs := [x])
+    (by simp [hr])) hk
+
+/-- `call1 kn as`, then `c` on a register holding its one value `v`. -/
+theorem call1E {fg : Array Fun × Array Fun} {rs out vs : Array Val} {kn : Kernel}
+    {f : Array Val → Except String (Array Val)} {as : Array Nat} {v : Val} {c : Nat → Bld (Array Nat)}
+    (hk : abiOf kn.sym = some kn) (hf : kn.run = .inl f) (ha : as.mapM (reg rs kn.sym) = .ok vs)
+    (ho : f vs = .ok #[v]) (hs : kn.res.size = 1)
+    (hc : ∀ r R, R[r]? = some v → Extends rs R → ∃ fg', Builds abiOf fg fg' (c r) R out) :
+    ∃ fg', Builds abiOf fg fg' (Plan.call1 kn as >>= c) rs out :=
+  Builds.bind1F (Free.call1 kn as) (Builds.call1G hk hf ha ho hs fun r R hr _ => Builds.pure fun _ =>
+    reads_of (l := [r]) (vs := [v]) (by simp [hr])) hc
+
+/-- `guard c` with the bit in `c` set builds nothing: `k` follows. -/
+theorem Builds.guardE {fg : Array Fun × Array Fun} {c : Nat} {msg : String} {as : Array Nat} {k : Bld (Array Nat)}
+    {rs out : Array Val} (hc : rs[c]? = some (.bit true)) (hk : ∃ fg', Builds abiOf fg fg' k rs out) :
+    ∃ fg', Builds abiOf fg fg' (Plan.guard c msg as >>= fun _ => k) rs out :=
+  let ⟨fg', h⟩ := hk
+  ⟨fg', Builds.guard hc h⟩
+
+
+/-- **`nubBoundB` passes where `Vals.nub`'s check does**: the count register holds `nv < 2^63`; `k` runs after it. -/
+theorem nubBoundB_builds {fg : Array Fun × Array Fun} {rs out : Array Val} {n : Nat} {nv : USize} {k : Bld (Array Nat)}
+    (hn : rs[n]? = some (.size nv)) (h : nv < 2 ^ 63)
+    (hk : ∀ R, Extends rs R → ∃ fg', Builds abiOf fg fg' k R out) :
+    ∃ fg', Builds abiOf fg fg' (nubBoundB n >>= fun _ => k) rs out := by
+  unfold nubBoundB
+  simp only [bind_assoc]
+  refine litE fun c R1 hc1 m1 => ?_
+  up m1 [hn]
+  refine call1E (v := .bit true) (vs := #[.size nv, .size (2 ^ 63)]) (by abiK) (by rop) ?_ ?_ rfl fun a R2 ha2 m2 => ?_
+  · rw [List.mapM_toArray]
+    simp [reg, hn, hc1]
+    rfl
+  · simp [arg]
+    exact out_decLt h
+  exact Builds.guardE ha2 (hk R2 fun h => m2 (m1 h))
+
+/-- **`nubFunB` builds `Vals.nub`'s body**: the columns `cs` of a side `x` of `A` (registers holding `x`, `n` its count `nv`),
     `Vals.nub x = ⟨mv, y⟩`: `funV` (`funV_builds`) of `ascSeenB` (`ascSeenB_builds`), `gatherB` of `p` at `f`, and
     `gatherCols` there (`gatherCols_builds`); `kk` continues with a count register holding `mv` and columns of `cs`'s
     shape holding `y`. `hz`, `hsc` are `ascSeenB_builds`' premises at the `g` that `kseen` answers. -/
-theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x : Vals A nv} {y : Vals A mv}
+theorem nubFunB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x : Vals A nv} {y : Vals A mv}
     {cs : Cols} {rs : Array Val} {n : Nat} {z : Enc} {kk : Nat × Cols → Bld (Array Nat)} {out : Array Val}
     (hcs : ColsOf A cs) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals)
     (hn : rs[n]? = some (.size nv)) (hnub : Vals.nub x = .ok ⟨mv, y⟩)
@@ -1021,7 +1063,7 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
       GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
       (k :: Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some (.size mv :: y.regVals) →
       ∃ fg', Builds abiOf fg2 fg' (kk (k, cs')) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (nubB n cs >>= kk) rs out := by
+    ∃ fg', Builds abiOf fg fg' (nubFunB n cs >>= kk) rs out := by
   have hN := Vals.nub_n_lt hnub
   obtain ⟨es, vs, p, k, g, f, ix, y', hes, ha, hk, hix, hy, he⟩ := Vals.nub_ok hnub
   cases he
@@ -1074,7 +1116,7 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
   have hge : AllGe rs.size (Cols.regs cs') := fun a h => by rw [hr', List.mem_range'_1] at h; omega
   obtain ⟨ctys, hcl⟩ := Typed.cloTys (fg := fg) (fg1 := fg1) (k := (n :: Cols.regs cs).length) (rs := rs)
     (Typed.nubBody cs' (Nat.le_refl _) hge)
-  unfold nubB
+  unfold nubFunB
   rw [bind_assoc]
   refine funV_builds (P := P) (fg1 := fg1) (Us := []) (T := ⟨rs.size, cs', []⟩) (pv := pv)
     (o := (Val.size k.toUSize :: y'.regVals).toArray) (ctys := ctys) hA
@@ -1110,6 +1152,31 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
   obtain ⟨e2, he2⟩ := he
   exact hkk fg2 vn vkey ys ⟨a1 ++ e2, by rw [he2, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho
     (f4.trans hs) hread
+
+/-- **`nubB` builds `Vals.nub`**: `nubBoundB` (`Vals.nub_n_lt`: the guard `n < 2^63` holds), then `nubFunB_builds` on the
+    registers it pushed. -/
+theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x : Vals A nv} {y : Vals A mv}
+    {cs : Cols} {rs : Array Val} {n : Nat} {z : Enc} {kk : Nat × Cols → Bld (Array Nat)} {out : Array Val}
+    (hcs : ColsOf A cs) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals)
+    (hn : rs[n]? = some (.size nv)) (hnub : Vals.nub x = .ok ⟨mv, y⟩)
+    (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) nv 0 = .ok z)
+    (hsc : ∀ es vs p k g f, ValsB.cols x = .ok es → kasc nv es = .ok (vs, p) →
+      kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 nv (some z) [(nv, z), (nv, g)] [] [] = .ok r) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (k : Nat) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
+      (k :: Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some (.size mv :: y.regVals) →
+      ∃ fg', Builds abiOf fg2 fg' (kk (k, cs')) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (nubB n cs >>= kk) rs out := by
+  have hN := Vals.nub_n_lt hnub
+  unfold nubB
+  simp only [bind_assoc]
+  have h63 : (2 ^ 63 : USize).toNat = 2 ^ 63 := by
+    rw [USize.toNat_pow]; rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
+  refine nubBoundB_builds hn (by rw [USize.lt_iff_toNat_lt]; omega) fun R hR => ?_
+  obtain ⟨ys0, rfl⟩ := hR.exists_app
+  exact nubFunB_builds A hcs (mapM_extends hR hx) (hR hn) hnub hz hsc hfo fun fg2 k cs' ys he hf ho hs hr => by
+    rw [Array.append_assoc]; exact hkk fg2 k cs' (ys0 ++ ys) he hf ho hs (by rwa [← Array.append_assoc])
 
 /-- **`canonT` builds `Tab.canon`**: the table `T` of a key side of `a` and a value side of `b`, its registers
     holding `R`, `R.canon = R'`: `nubB` of the pair side (`nubB_builds` at `a × b`), split back at `T.key`'s length;
