@@ -5423,11 +5423,12 @@
     "mark": "▶",
     "what": "把 9.9b 的导出器推广到所有带 calc 的 rel_program：补 ∪/∩/[R,S] 的并排 panel、sum lane、naturality mark，并给 fusion/stepFuse 出图。",
     "content": "9.9b follow-up: ∪ ∩ [R,S] panels side by side (freyd branchWalk), sum lane a+− with inl/inr beads, naturality marks read from Why.thm, then a #rel_diagram for every rel_program whose theorem has a calc (fusion, stepFuse first)",
-    "note": "opened 2026-11-28: 9.9b v1 drew only cylinder.cylLaws; deferred list is in /data/tmp/diag-exp/plan.md §1; 2026-11-28 owner: gen drawing must match companion 7.4.1a (freyd generated/Freyd.Alg.Vec.gen.typ): beads span the lanes they eat, nat verdicts",
+    "note": "opened 2026-11-28: 9.9b v1 drew only cylinder.cylLaws; deferred list is in /data/tmp/diag-exp/plan.md §1; 2026-11-28 owner: gen drawing must match companion 7.4.1a (freyd generated/Freyd.Alg.Vec.gen.typ): beads span the lanes they eat, nat verdicts owner 2026-11-29: F — cons/concat squares from [A]=fix(1+A×X); cp square is the P-form (S×P(T)) cp = cp P(S×T).",
     "deps": [
-      "9.9b"
+      "9.9b",
+      "LISTFIX"
     ],
-    "hold": "owner: cons/concat proof route D/E/F (cp square is P-form, decided)",
+    "hold": null,
     "sha": null
   },
   {
@@ -5446,6 +5447,16 @@
     "what": "设计 typst 与 Lean 代码之间的接口（rel_program → 图、图 → 证明引用），rel 自己做",
     "content": "Design the interface between typst and Lean code: what a #rel_diagram export hands typst (panels, beads, nat marks, citations) and how typst refers back to Lean declarations.",
     "note": "owner 2026-11-29: rel does it, not Freyd.",
+    "deps": [],
+    "hold": null,
+    "sha": null
+  },
+  {
+    "id": "LISTFIX",
+    "mark": "▶",
+    "what": "列表对象 [A] 定义为 fix(1+A×X)：F 即 type functor，nil/cons 为 initial algebra，cons/concat 方形由 fold 定律推出",
+    "content": "owner 2026-11-29 chose F. Design first (fable): how Obj.arr / mapRow become the fix(G) of FIXF-8a while the Arr implementation stays; then pieces.",
+    "note": "",
     "deps": [],
     "hold": null,
     "sha": null
