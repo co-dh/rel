@@ -145,7 +145,8 @@ theorem code2B_ok (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A : Obj
 /-- The kernel facts `ldivBitsB_builds` leaves open for `Tab.ldivBits R S UB UC`, as `CompBitsPre` does for `compBits`:
     the `2^63` bounds of the three `code2` joins and of the two `colCat`s over `UC`, `CodePre` of the three joined sides,
     `bitMatrix`'s plan answers, `colCat`'s answer read as one `kscan .first` stream (`colCatB_builds`' `hk`), and where
-    `whereCol (ka * kc) o` agrees with the plan's `whereB`, `.rdiv`, `.rmod` (`ldivMat`'s output, as `compMat`'s). -/
+    `whereCol (ka * kc) o` agrees with the plan's `whereB`, `.rdiv`, `.rmod` (`ldivMat`'s output, as `compMat`'s), and the same for the mask of the groups no `R` row holds (`colMap .eq` against a
+    zero column, then `whereCol` of it, whose count `E` also keeps `R.n + E` below `2^63`). -/
 def LdivBitsPre {A B C : Obj} (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop :=
   R.n.toNat + S.n.toNat < 2 ^ 63 ∧ R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63 ∧
   (∀ N Z, catRows R.n S.n = .ok N → ValsB.concat N R.key S.key = .ok Z → CodePre Z) ∧
@@ -163,6 +164,246 @@ def LdivBitsPre {A B C : Obj} (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : T
       (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rdiv, kc.toUInt64)] = .ok d →
         ∃ f, kscan .div false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)) ∧
       (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rmod, kc.toUInt64)] = .ok d →
-        ∃ f, kscan .mod false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)))
+        ∃ f, kscan .mod false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f))) ∧
+  (∀ kb cnt m, colMap .first kb cnt cnt .i64 .i64 [] [(.eq, 0)] = .ok m →
+    (∃ w0 f, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) kb 0 = .ok w0 ∧
+      kscan .eq false .i64 .i64 kb none [(kb, cnt), (kb, w0)] [] [] = .ok (m, f)) ∧
+    ∀ E eb, whereCol kb m = .ok (E, eb) → WhereAgree kb E m eb ∧ R.n.toNat + E.toNat < 2 ^ 63)
+
+/-- **`ldivBitsB` builds `Tab.ldivBits`** (as `compBitsBody_builds`): the chain is `ldivMat`'s binds, each by its `_builds`:
+    three `code2B`, `USize.add`, `scatterB`, `mapB`, `whereB`, four `colCatB`, `csrB`, `bitMatrixB`, `kbitrows` (`callK`),
+    `ofBitsB`; the answers they run are read off `ldivBits = .ok`, the facts that are not (`LdivBitsPre`) are premises. -/
+theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B C : Obj}
+    {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab C C} {T' : Tab B C} {R' S' UB' UC' : TabB}
+    {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val}
+    (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hSk : ColsOf A S'.key) (hSv : ColsOf C S'.val)
+    (hUBk : ColsOf B UB'.key) (hUBv : ColsOf B UB'.val) (hUCk : ColsOf C UC'.key) (hUCv : ColsOf C UC'.val)
+    (hR : R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
+    (hS : S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
+    (hUB : UB'.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)))
+    (hUC : UC'.regs.mapM (fun i => rs[i]?) = some (.size UC.n :: (UC.key.regVals ++ UC.val.regVals)))
+    (hc : Tab.ldivBits R S UB UC = .ok T') (hpre : LdivBitsPre R S UB UC) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R'.val → Cols.shape U.val = Cols.shape S'.val →
+      U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
+      ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) :
+    ∃ fg', Builds abiOf fg fg' (Plan.ldivBitsB R' S' UB' UC' >>= kk) rs out := by
+  obtain ⟨hlt1, hlt2, hlt3, hP1, hP2, hP3, hBM, hCat, hOB, hEq⟩ := hpre
+  simp only [Tab.ldivBits] at hc
+  obtain ⟨⟨kb, kc, o, ⟨NB, zb, rb⟩, ⟨NC, zc, rc⟩⟩, hm, hof⟩ := except_bind_ok hc
+  have hm0 := hm
+  unfold Tab.ldivMat at hm
+  obtain ⟨⟨ka, aR, aS, Z1⟩, h1, hm⟩ := except_bind_ok hm
+  obtain ⟨⟨kb', bR, bU, Z2⟩, h2, hm⟩ := except_bind_ok hm
+  obtain ⟨⟨kc', cS, cU, Z3⟩, h3, hm⟩ := except_bind_ok hm
+  dsimp only at hm
+  by_cases hbig : 2 ^ 63 ≤ (ka.toNat + 1 + kb'.toNat) * kc'.toNat + kb'.toNat
+  · rw [if_pos hbig] at hm; cases hm
+  rw [if_neg hbig] at hm
+  simp only [pure_bind] at hm
+  obtain ⟨c1, hc1, hm⟩ := except_bind_ok hm
+  obtain ⟨cnt, hcnt, hm⟩ := except_bind_ok hm
+  obtain ⟨mk, hmk, hm⟩ := except_bind_ok hm
+  obtain ⟨⟨E, eb⟩, hwh, hm⟩ := except_bind_ok hm
+  obtain ⟨⟨N, gid⟩, hcat1, hm⟩ := except_bind_ok hm
+  obtain ⟨ce, hce, hm⟩ := except_bind_ok hm
+  obtain ⟨⟨N2, ix⟩, hcat2, hm⟩ := except_bind_ok hm
+  obtain ⟨⟨ends, idx⟩, hcsr, hm⟩ := except_bind_ok hm
+  obtain ⟨cu, hcu, hm⟩ := except_bind_ok hm
+  obtain ⟨⟨NS, r⟩, hcat3, hm⟩ := except_bind_ok hm
+  obtain ⟨⟨N4, c⟩, hcat4, hm⟩ := except_bind_ok hm
+  obtain ⟨bm, hbm, hm⟩ := except_bind_ok hm
+  obtain ⟨ob, hkbr, hm⟩ := except_bind_ok hm
+  have hmi := Except.ok.inj hm
+  simp only [Prod.mk.injEq] at hmi
+  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hmi
+  unfold csr at hcsr
+  obtain ⟨one, hone, hcsr⟩ := except_bind_ok hcsr
+  obtain ⟨sc, hsc, hcsr⟩ := except_bind_ok hcsr
+  obtain ⟨P, hP, hcsr⟩ := except_bind_ok hcsr
+  obtain ⟨⟨vsR, pR⟩, haR, hcsr⟩ := except_bind_ok hcsr
+  obtain ⟨y, hy, hcsr⟩ := except_bind_ok hcsr
+  have hi5 := Except.ok.inj hcsr
+  simp only [Prod.mk.injEq] at hi5
+  obtain ⟨rfl, rfl⟩ := hi5
+  unfold Tab.ofBits at hof
+  obtain ⟨⟨M, sel⟩, hwh2, hof⟩ := except_bind_ok hof
+  dsimp only [Rel.expandNote] at hof
+  obtain ⟨d1, hd1, hof⟩ := except_bind_ok hof
+  obtain ⟨ixo, hixo, hof⟩ := except_bind_ok hof
+  obtain ⟨d2, hd2, hof⟩ := except_bind_ok hof
+  obtain ⟨iyo, hiyo, hof⟩ := except_bind_ok hof
+  obtain ⟨X', hgx, hof⟩ := except_bind_ok hof
+  obtain ⟨Y', hgy, hof⟩ := except_bind_ok hof
+  obtain rfl := (Except.ok.inj hof).symm
+  have hRe : R'.regs = R'.n :: (Cols.regs R'.key ++ Cols.regs R'.val) := by simp [TabB.regs, Cols.regs_append]
+  have hSe : S'.regs = S'.n :: (Cols.regs S'.key ++ Cols.regs S'.val) := by simp [TabB.regs, Cols.regs_append]
+  have hUBe : UB'.regs = UB'.n :: (Cols.regs UB'.key ++ Cols.regs UB'.val) := by simp [TabB.regs, Cols.regs_append]
+  have hUCe : UC'.regs = UC'.n :: (Cols.regs UC'.key ++ Cols.regs UC'.val) := by simp [TabB.regs, Cols.regs_append]
+  rw [hRe] at hR
+  rw [hSe] at hS
+  rw [hUBe] at hUB
+  rw [hUCe] at hUC
+  obtain ⟨hRn, hR⟩ := mapM_get_cons hR
+  obtain ⟨hSn, hS⟩ := mapM_get_cons hS
+  obtain ⟨hUBn, hUB⟩ := mapM_get_cons hUB
+  obtain ⟨hUCn, hUC⟩ := mapM_get_cons hUC
+  obtain ⟨hRk', hRv'⟩ := mapM_split (ColsOf.regs_length hRk R.key) hR
+  obtain ⟨hSk', hSv'⟩ := mapM_split (ColsOf.regs_length hSk S.key) hS
+  obtain ⟨hUBk', hUBv'⟩ := mapM_split (ColsOf.regs_length hUBk UB.key) hUB
+  obtain ⟨hUCk', hUCv'⟩ := mapM_split (ColsOf.regs_length hUCk UC.key) hUC
+  have hone' : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) R.n 1 = .ok c1 := (Rel.colConst_eq _ _).symm.trans hc1
+  have honeN : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) N 1 = .ok one := (Rel.colConst_eq _ _).symm.trans hone
+  have hce' : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) E ka.toUInt64 = .ok ce := (Rel.colConst_eq _ _).symm.trans hce
+  have hcu' : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) UC.n ka.toUInt64 = .ok cu := (Rel.colConst_eq _ _).symm.trans hcu
+  obtain ⟨wcol, mc, ac, one2, f1, f2, hwc, hmul, hadd, hone2, hsc2⟩ := hBM _ _ _ _ _ _ hbm
+  obtain ⟨hWA, wcol2, hwc2, hdiv', hmod'⟩ := hOB _ _ _ _ _ hm0 M sel hwh2
+  obtain ⟨fd, hdiv⟩ := hdiv' d1 hd1
+  obtain ⟨fm, hmod⟩ := hmod' d2 hd2
+  obtain ⟨⟨w0, fe, hw0, hmk'⟩, hEW⟩ := hEq _ _ _ hmk
+  obtain ⟨hWE, hRE⟩ := hEW _ _ hwh
+  obtain ⟨zE, pE, ixE, ix1E, zrE, oneE, cutE, foE, ixfE, cutfE, fE, hz2, hp2, hf2, hK2, hix2, hs2, hzr, hone2E, hcut, hg2,
+    hrt⟩ := hWE
+  unfold Plan.ldivBitsB
+  simp only [bind_assoc]
+  refine code2B_ok hT h63 A hRk hSk hRk' hSk' hRn hSn hlt1 h1 hP1 hfo ?_
+  intro fg1 R1 a1 b1 c1' d1' zs1 e1' he1 hf1 ho1 hE1 hsh1 hzs1 hr1
+  obtain ⟨hka1, hr1⟩ := mapM_get_cons hr1
+  obtain ⟨haR1, hr1⟩ := mapM_get_cons hr1
+  obtain ⟨haS1, -⟩ := mapM_get_cons hr1
+  dsimp only
+  refine code2B_ok hT h63 B hRv hUBv (mapM_extends hE1 hRv') (mapM_extends hE1 hUBv') (hE1 hRn) (hE1 hUBn) hlt2 h2 hP2
+    ho1 ?_
+  intro fg2 R2 a2 b2 c2 d2 zs2 e2 he2 hf2' ho2 hE2 hsh2 hzs2 hr2
+  obtain ⟨hkb2, hr2⟩ := mapM_get_cons hr2
+  obtain ⟨hbR2, hr2⟩ := mapM_get_cons hr2
+  obtain ⟨hbU2, hr2⟩ := mapM_get_cons hr2
+  obtain ⟨hNB2, hrb2⟩ := mapM_get_cons hr2
+  obtain ⟨hrb2', -⟩ := mapM_get_cons hrb2
+  have X2 : Extends rs R2 := fun h => hE2 (hE1 h)
+  dsimp only
+  refine code2B_ok hT h63 C hSv hUCv (mapM_extends X2 hSv') (mapM_extends X2 hUCv') (X2 hSn) (X2 hUCn) hlt3 h3 hP3
+    ho2 ?_
+  intro fg3 R3 a3 b3 c3 d3 zs3 e3 he3 hf3 ho3 hE3 hsh3 hzs3 hr3
+  obtain ⟨hkc3, hr3⟩ := mapM_get_cons hr3
+  obtain ⟨hcS3, hr3⟩ := mapM_get_cons hr3
+  obtain ⟨hcU3, hr3⟩ := mapM_get_cons hr3
+  obtain ⟨hNC3, hrc3⟩ := mapM_get_cons hr3
+  obtain ⟨hrc3', -⟩ := mapM_get_cons hrc3
+  have X3 : Extends rs R3 := fun h => hE3 (X2 h)
+  dsimp only
+  have hka : R3[a1]? = some (.size ka) := hE3 (hE2 hka1)
+  have hkb : R3[a2]? = some (.size kb') := hE3 hkb2
+  have hbR : R3[b2]? = some (Reg.put bR) := hE3 hbR2
+  have hAr : R3[b1]? = some (Reg.put aR) := hE3 (hE2 haR1)
+  have hAs : R3[c1']? = some (Reg.put aS) := hE3 (hE2 haS1)
+  have hF3 := FExt.trans (FExt.trans he1 he2) he3
+  have hG3 := (hf1.trans hf2').trans hf3
+  refine Builds.litF fun l1 R4 hl1 hE4 => ?_
+  have E4 : Extends R3 R4 := hE4
+  refine Builds.bind1F (Free.call1 _ _) (addB_builds (E4 hka) hl1) fun a4 R5 ha4 hE5 => ?_
+  have E5 : Extends R3 R5 := fun h => hE5 (E4 h)
+  refine Builds.bind1F (Free.wordsB _ _) (wordsB_builds (E5 (X3 hRn)) hone') fun w1 R6 hw1 hE6 => ?_
+  have E6 : Extends R3 R6 := fun h => hE6 (E5 h)
+  refine Builds.bind1F (Free.scatterB _ _ _ _ _ _) (scatterB_builds (E6 (X3 hRn)) (E6 hbR) hw1 (E6 hkb) (by rop) hcnt)
+    fun cr R7 hcr hE7 => ?_
+  have E7 : Extends R3 R7 := fun h => hE7 (E6 h)
+  refine Builds.bind1F (Free.wordsB _ _) (wordsB_builds (E7 hkb) hw0) fun z0 R8 hz0 hE8 => ?_
+  have E8 : Extends R3 R8 := fun h => hE8 (E7 h)
+  refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds (E8 hkb) (hE8 hcr) (enc_get_put _) hz0 (enc_get_put _)
+    (by rop) (qtype_get_put _) (qtype_get_put _) (by rop) (by rop) hmk') fun mr R9 hmr hE9 => ?_
+  have E9 : Extends R3 R9 := fun h => hE9 (E8 h)
+  refine Builds.bind2F (Free.whereB _ _) (whereB_builds (E9 hkb) (by simp [hmr, enc_get_put]) hz2 hp2 hf2 hK2 hix2 hs2
+    hzr hone2E hcut hg2 hrt) fun Er ebr R10 hEr hebr hE10 => ?_
+  have E10 : Extends R3 R10 := fun h => hE10 (E9 h)
+  dsimp only
+  refine colCatB_builds hT ho3 (E10 (X3 hRn)) hEr (E10 hbR) hebr hRE hcat1 (hCat _ _ _ _ _ _ hcat1) ?_
+  intro fg11 R11 N1 gd1 hF11 hG11 hO11 hE11 hN1 hgd1
+  simp only [show wordOf = u64B from rfl]
+  have hF11' := FExt.trans hF3 hF11
+  have hG11' := hG3.trans hG11
+  have E11 : Extends R3 R11 := fun h => hE11 (E10 h)
+  have hEr1 := hE11 hEr
+  have hRn1 := E11 (X3 hRn)
+  have hSn1 := E11 (X3 hSn)
+  have hUCn1 := E11 (X3 hUCn)
+  have hka1' := E11 hka
+  have hkb1' := E11 hkb
+  have hbR1' := E11 hbR
+  have hAr1 := E11 hAr
+  have hAs1 := E11 hAs
+  have hkc1 := E11 hkc3
+  have hcS1 := E11 hcS3
+  have hcU1 := E11 hcU3
+  have ha41 : R11[a4]? = some (.size (ka + 1)) := hE11 (hE10 (hE9 (hE8 (hE7 (hE6 ha4)))))
+  refine Builds.bind1F (Free.call1 _ _) (u64B_builds hka1') fun wa R12 hwa hE12 => ?_
+  have E12 : Extends R11 R12 := hE12
+  refine Builds.bind1F (Free.constB _ _) (constB_builds (E12 hEr1) hwa hce') fun cE R13 hcE hE13 => ?_
+  have E13 : Extends R11 R13 := fun h => hE13 (E12 h)
+  refine colCatB_builds hT hO11 (E13 hRn1) (E13 hEr1) (E13 hAr1) hcE hRE hcat2 (hCat _ _ _ _ _ _ hcat2) ?_
+  intro fg14 R14 N2' ix' hF14 hG14 hO14 hE14 hN2 hix
+  dsimp only
+  have E14 : Extends R11 R14 := fun h => hE14 (E13 h)
+  have hF14' := FExt.trans hF11' hF14
+  have hG14' := hG11'.trans hG14
+  refine csrB_builds (E14 hN1) (E14 hkb1') (E14 hgd1) hix honeN hsc hP haR hy hO14 ?_
+  intro fg15 R15 ends' idx' hF15 hG15 hO15 hE15 hr15
+  obtain ⟨hends, hr15⟩ := mapM_get_cons hr15
+  obtain ⟨hidx, -⟩ := mapM_get_cons hr15
+  have E15 : Extends R11 R15 := fun h => hE15 (E14 h)
+  have hF15' := FExt.trans hF14' hF15
+  have hG15' := hG14'.trans hG15
+  refine Builds.bind1F (Free.call1 _ _) (u64B_builds (E15 hka1')) fun wb R16 hwb hE16 => ?_
+  have E16 : Extends R11 R16 := fun h => hE16 (E15 h)
+  refine Builds.bind1F (Free.constB _ _) (constB_builds (E16 hUCn1) hwb hcu') fun cU' R17 hcU' hE17 => ?_
+  have E17 : Extends R11 R17 := fun h => hE17 (E16 h)
+  refine colCatB_builds hT hO15 (E17 hSn1) (E17 hUCn1) (E17 hAs1) hcU' hlt3 hcat3 (hCat _ _ _ _ _ _ hcat3) ?_
+  intro fg18 R18 NS' r' hF18 hG18 hO18 hE18 hNS hr
+  dsimp only
+  have E18 : Extends R11 R18 := fun h => hE18 (E17 h)
+  have hF18' := FExt.trans hF15' hF18
+  have hG18' := hG15'.trans hG18
+  refine colCatB_builds hT hO18 (E18 hSn1) (E18 hUCn1) (E18 hcS1) (E18 hcU1) hlt3 hcat4 (hCat _ _ _ _ _ _ hcat4) ?_
+  intro fg19 R19 N4' c' hF19 hG19 hO19 hE19 hN4 hc
+  dsimp only
+  have E19 : Extends R11 R19 := fun h => hE19 (E18 h)
+  have hF19' := FExt.trans hF18' hF19
+  have hG19' := hG18'.trans hG19
+  refine Builds.bind1F (Free.bitMatrixB _ _ _ _ _) (bitMatrixB_builds (hE19 hNS) (E19 ha41) (E19 hkc1)
+    (hE19 hr) hc hwc hmul hadd hone2 hsc2) fun mr R20 hmr hE20 => ?_
+  have E20 : Extends R19 R20 := hE20
+  refine Builds.litF fun lb R21 hlb hE21 => ?_
+  have E21 : Extends R19 R21 := fun h => hE21 (hE20 h)
+  have E22 : Extends R3 R21 := fun h => E21 (E19 (E11 h))
+  have hkc21 := E21 (E19 hkc1)
+  have ha421 := E21 (E19 ha41)
+  have hN121 := E21 (E19 hN1)
+  have hkb21 := E21 (E19 hkb1')
+  have hends21 := E21 (hE19 (hE18 (hE17 (hE16 hends))))
+  have hidx21 := E21 (hE19 (hE18 (hE17 (hE16 hidx))))
+  refine Builds.callKF (o := #[Reg.put ob]) (by abiK) rfl
+    (reads_of (l := [lb, a3, a4, N1, a2, ends', idx', mr]) (vs := [.bit true, .size kc', .size (ka + 1), .size N,
+      .size kb', Reg.put P, Reg.put y, Reg.put bm])
+      (by simp [hlb, hkc21, ha421, hN121, hkb21, hends21, hidx21, hE21 hmr])) ?_ rfl fun sp R22 hsp hE22 => ?_
+  · have hsz : ∀ x : USize, (Reg.get? (Val.size x) : Option USize) = some x := fun _ => rfl
+    have hbit : (Reg.get? (Val.bit true) : Option Bool) = some true := rfl
+    simp [arg, hsz, hbit, enc_get_put, hkbr, Out.out]
+    rfl
+  have X22 : Extends R3 R22 := fun h => hE22 (E22 h)
+  obtain ⟨p1, hp1, hpR1⟩ := holds_at hsp (i := 0) rfl
+  rw [nth_of (by simpa using hp1), pure_bind]
+  have hNB22 := X22 (hE3 hNB2)
+  have hrb22 := X22 (hE3 hrb2')
+  have hNC22 := X22 hNC3
+  have hrc22 := X22 hrc3'
+  have hkb22 := X22 hkb
+  have hkc22 := X22 hkc3
+  refine ofBitsB_builds B C (X := zb) (Y := zc) (xs := zs2) (ys := zs3) (ColsOf.shape B hRv hsh2)
+    (ColsOf.shape C hSv hsh3) (mapM_extends (fun h => X22 (hE3 h)) hzs2) (mapM_extends X22 hzs3) hkb22 hkc22 hpR1 hNB22
+    hrb22 hNC22 hrc22 hWA hwc2 hdiv hmod hixo hiyo hgx hgy hO19 ?_
+  intro fg8 R8 W he8 hf8 ho8 hE8 hsk hsv hreg
+  exact hkk fg8 W R8 (fun h => hE8 (X22 (X3 h))) (FExt.trans hF19' he8) (hG19'.trans hf8) ho8 (hsk.trans hsh2)
+    (hsv.trans hsh3) hreg
 
 end Rel.Lang.Plan
+
