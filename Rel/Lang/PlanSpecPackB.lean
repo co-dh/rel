@@ -78,7 +78,24 @@ theorem packB_fix (o : Bool) (k : Nat) (F) : PackIHo o k (.fix F) := by
   intro nv x y cs fg rs n kk out hA
   exact hA.elim
 
-theorem packB_prod {o : Bool} {k : Nat} {A B : Obj} (ihA : PackIHo o k A) (ihB : PackIHo o k B) :
+/-- A band sum is one `Opt` column: `ValsB.pack` leaves it alone and `packB` leaves its atom column alone. The general
+sum is not here: its summands are `o = true` cells whose `WFOn` holds on the owned rows only (`sumWFOf`), not the
+`fun _ => True` that `PackIHo` takes. -/
+theorem packB_sum_band {o : Bool} {k : Nat} {a b : Obj} {t : QAtomicType} (h : Obj.band a b = some t) :
+    PackIHo o k (.sum a b) := by
+  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  simp only [ColsOf, h] at hA
+  obtain ⟨p, e, rfl⟩ := hA
+  have hy : x = y := by
+    rcases hv : ValsB.view x with ⟨h', xo⟩ | ⟨h', tg, xa, xb⟩
+    · simp only [ValsB.pack, hv] at hp; exact Except.ok.inj hp
+    · exact absurd (h'.symm.trans h) (by simp)
+  subst hy
+  rw [packB_atoms o k n _ (by simp)]
+  simp only [pure_bind]
+  exact hkk fg rs _ ⟨#[], by simp⟩ (GExt.refl _) hfo (fun h => h) rfl hx
+
+theorem packB_prod{o : Bool} {k : Nat} {A B : Obj} (ihA : PackIHo o k A) (ihB : PackIHo o k B) :
     PackIHo o k (.prod A B) := by
   intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
   obtain ⟨c1, c2, rfl, hA1, hA2⟩ := hA
