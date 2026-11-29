@@ -5351,8 +5351,8 @@
   },
   {
     "id": "9.9b-P3a",
-    "mark": "▶",
-    "sha": "",
+    "mark": "✓",
+    "sha": "9bd7b6b",
     "deps": [],
     "content": "Rel/Diag/Panel.lean: dpanel model (Lane Row Diagram, id/bead/flip/vcomp/beside)",
     "what": "把 freyd 的图模型（lane、row、diagram）移植到 rel。",
@@ -5361,7 +5361,7 @@
   },
   {
     "id": "9.9b-P3b",
-    "mark": "○",
+    "mark": "▶",
     "sha": "",
     "deps": [
       "9.9b-P3a"
