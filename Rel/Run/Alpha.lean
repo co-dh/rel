@@ -205,7 +205,7 @@ def Vals.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
       preorder rows (`treeNeed`), which needs the owner's approval: only F with at most one X place per row is built"
   match X with
   | ⟨m, lo, hi, d, f⟩ =>
-    if 2 ^ 63 ≤ n.toNat + m.toNat + 1 then throw s!"α°: {n} trees over {m} rows past 2^63"
+    if 2 ^ 63 ≤ n.toNat + m.toNat + 1 ∨ USize.size ≤ n.toNat + 1 then throw s!"α°: {n} trees over {m} rows past 2^63"
     let r ← ValsB.gather n lo.enc (Lang.PF.toV f)
     let lo1 ← colArr .first n lo.enc lo.enc .i64 .i64 [] [(.add, 1)]
     Lang.PF.roll F ⟨m, lo1, hi, d, f⟩ (← Opt.nulRow lo1) (← Opt.nulRow hi) F (← Arr.pos n) r

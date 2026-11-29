@@ -395,4 +395,95 @@ theorem Tab.alpha_wf {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun _ =
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
   exact Tab.canon_wf h ⟨hX, (Vals.alpha_spec hZ hX).1⟩
 
+/-- The column `ix` names the rows `Q`: row `i`'s word is `i` on `Q` and `n` off `Q` (`Arr.ownIx`). -/
+def IxOn {n : USize} (ix : Arr .i64 n) (Q : Fin n.toNat → Prop) : Prop :=
+  ∀ i : Fin n.toNat, (Q i → ((Enc.raw .i64 n ix.enc)[i.1]?.getD 0).toNat = i.1) ∧
+    (¬Q i → ((Enc.raw .i64 n ix.enc)[i.1]?.getD 0).toNat = n.toNat)
+
+/-- **`Arr.ownIx s tag`** narrows the rows `ix` names to those whose tag is `s`. -/
+theorem Arr.ownIx_spec {n : USize} {s : Bool} {tag : Arr .u1 n} {ix ix' : Arr .i64 n} {Q : Fin n.toNat → Prop}
+    (h : Arr.ownIx s tag ix = .ok ix') (hn : n.toNat < 2 ^ 63) (hix : IxOn ix Q) :
+    IxOn ix' fun i => Q i ∧ tag.get i = s := by
+  simp only [Arr.ownIx, bind, Except.bind] at h
+  split at h; · cases h
+  rename_i k hk
+  intro i
+  have hi := i.2
+  obtain ⟨w, hw, hkw⟩ := colMap_first_chain (colArr_ok hk) i.1 i.2
+  obtain ⟨v, hv, hov⟩ := (colMap_get (colArr_ok h) (hF := .inr (nulFree₂ ix.plain k.plain))).2 i.1 i.2
+  simp only [if_neg (by decide : QAtomicType.i64 ≠ .u1)] at hkw hov
+  rw [Tab.Arr.u1_mask] at hw
+  -- the word of `k`: `n` where the tag is not `s`, else `0`
+  have ek : ((Enc.raw .i64 n k.enc)[i.1]?.getD 0).toNat = if tag.get i = s then 0 else n.toNat := by
+    rw [hkw, Option.getD_some]
+    cases ht : tag.get i <;> cases s <;>
+      simp [ht, chain, Op.eval, List.foldlM_cons, List.foldlM_nil, bind, Except.bind, pure, Except.pure] at hw <;>
+      subst hw <;> simp
+  have ex := hix i
+  have ha : ((Enc.raw .i64 n ix.enc)[i.1]?.getD 0).toNat ≤ n.toNat := by
+    by_cases hq : Q i
+    · have := ex.1 hq; omega
+    · have := ex.2 hq; omega
+  have hb : ((Enc.raw .i64 n k.enc)[i.1]?.getD 0).toNat ≤ n.toNat := by rw [ek]; split <;> omega
+  rw [eval_max (by omega) (by omega)] at hv
+  cases hv
+  rw [hov, Option.getD_some]
+  by_cases hq : Q i <;> by_cases ht : tag.get i = s
+  · have e₁ := ex.1 hq; rw [if_pos ht] at ek
+    exact ⟨fun _ => by rw [if_neg (by omega)]; exact e₁, fun h => absurd ⟨hq, ht⟩ h⟩
+  · have e₁ := ex.1 hq; rw [if_neg ht] at ek
+    exact ⟨fun h => absurd h.2 ht, fun _ => by rw [if_pos (by omega)]; exact ek⟩
+  · have e₁ := ex.2 hq; rw [if_pos ht] at ek
+    exact ⟨fun h => absurd h.1 hq, fun _ => by rw [if_neg (by omega)]; exact e₁⟩
+  · have e₁ := ex.2 hq; rw [if_neg ht] at ek
+    exact ⟨fun h => absurd h.1 hq, fun _ => by split <;> omega⟩
+
+/-- **The tag of a band** (`kscan .null`, then `not`): `true` exactly at a row that is no null. -/
+theorem Arr.nulTag_get {t : QAtomicType} {n : USize} {x : Opt t n} {tag : Arr .u1 n}
+    (h : scanArr .null false t .u1 n Option.none [(n, x.enc)] [] [(.not, 0)] = .ok tag) (i : Fin n.toNat) :
+    tag.get i = !x.isNul i := by
+  unfold scanArr at h
+  split at h
+  · rename_i r hr
+    have henc : tag.enc = r.1 := by cases h; rfl
+    obtain ⟨-, hw⟩ := kscan_null_chain (by simp [kscanStream]) hr
+    obtain ⟨w, hc, ho⟩ := hw i.1 i.2
+    obtain ⟨a, ha, he⟩ := Arr.get_u1 tag i
+    rw [henc, ho] at ha
+    simp only [if_pos rfl, Option.some.injEq] at ha
+    subst ha
+    have hb := foRNuls_bit n x.enc i.2
+    have hnul := Opt.isNul_eq_false x i
+    rcases hq : (foRNuls n x.enc)[i.1]? with _ | v
+    · rw [hq] at hb; cases hb
+    · rw [hq] at hb
+      simp only [Option.some.injEq, Option.getD_some] at hb
+      simp only [hq, Option.getD_some, chain, Op.eval, List.foldlM_cons, List.foldlM_nil, bind, Except.bind, pure,
+        Except.pure, Except.ok.injEq] at hc
+      subst hc
+      by_cases hv0 : v = 0
+      · subst hv0; rw [hnul.2 hq]; revert he; cases tag.get i <;> decide
+      · have h1 : v = 1 := by simpa [hv0] using hb
+        subst h1
+        have hn : x.isNul i = true := by
+          cases e : x.isNul i
+          · exact absurd ((hnul.1 e).symm.trans hq) (by simp)
+          · rfl
+        rw [hn]; revert he; cases tag.get i <;> decide
+  · cases h
+
+/-- **`Opt.nulRow x`**: `x`'s rows, then one null row `n`. -/
+theorem Opt.nulRow_get {n : USize} {x : Arr .i64 n} {y : Opt .i64 (n + 1)} (h : Opt.nulRow x = .ok y)
+    (hn : n.toNat + 1 < USize.size) (j : Fin (n + 1).toNat) :
+    y.get j = if hj : j.1 < n.toNat then some (x.get ⟨j.1, hj⟩) else none := by
+  simp only [Opt.nulRow, bind, Except.bind] at h
+  split at h; · cases h
+  rename_i z hz
+  have hn1 : (n + 1).toNat = n.toNat + (1 : USize).toNat := by
+    rw [USize.toNat_add, Nat.mod_eq_of_lt (by simpa using hn)]
+  rw [Opt.concat_get hn1 h j]
+  split
+  · exact Opt.get_ofArr x _
+  · exact Opt.nuls_get hz _
+
 end Rel
