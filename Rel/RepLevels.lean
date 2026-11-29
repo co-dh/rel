@@ -359,5 +359,93 @@ theorem levels_kseen {T : USize} {dv : Enc} {dep : Nat → Nat} {g : List Nat} (
   obtain ⟨hk1, hk2, hk3⟩ := kseen_ok hk
   refine ⟨firstsOf (seenKey T [(.atom .i64, dv)]) T.toNat, hk1, ?_, hk3, hB⟩
   rw [hk2]; congr 3; funext i; rw [hA i.1 i.2]
+/-- Sum of `w` below `a + d` is the sum below `a` and the sum over `[a, a + d)`. -/
+theorem sum_range_add (w : Nat → Nat) (a d : Nat) :
+    ((List.range (a + d)).map w).sum = ((List.range a).map w).sum + ((List.range d).map fun i => w (a + i)).sum := by
+  rw [List.range_add]; simp [List.map_map, Function.comp_def]
+
+/-- `kgather` of a null-free column is null-free. -/
+theorem kgather_nul {m n : USize} {ix e o : Enc} (h : kgather m ix n e = .ok o) (hN : hasNul e = false) :
+    hasNul o = false := by
+  rw [kgather_plain h hN]; exact hasNul_wordsFoR _
+
+/-- **The row/m/s steps of `Tab.levels`** (c7.2): with `r'` the payload rows in sorted order (`row (g q)`), `c` their
+arities `ar (row (g q))`, `e` the arities summed before each (`Σ_{u<t} w u`, `w u = ar (row (g u))`), and `s` that sum
+less the one before the level's first sorted row `F[lev t]`: `s[t] = Σ_{F[lev t] ≤ u < t} w u`, as words. -/
+theorem levels_rows {T m : USize} {r p r' nx c P e gw f h1 h2 s : Enc} {g F : List Nat} {row ar lev : Nat → Nat}
+    {k : Nat} (hT63 : T.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
+    (hgp : g.Perm (List.range T.toNat)) (hp : raw .i64 T p = (g.map Nat.toUInt64).toArray)
+    (hrn : hasNul r = false) (hrow : ∀ t < T.toNat, row t < m.toNat ∧ (raw .i64 T r)[t]?.getD 0 = (row t).toUInt64)
+    (hr' : kgather T p T r = .ok r') (hnn : hasNul nx = false)
+    (hnx : ∀ j < m.toNat, (raw .i64 m nx)[j]?.getD 0 = (ar j).toUInt64) (hc : kgather T r' m nx = .ok c)
+    (hP : colPrefix .add T c = .ok P) (he : colMap .sub T P c = .ok e)
+    (hF : ∀ j (hj : j < F.length), F[j] < T.toNat ∧ lev F[j] = j ∧ ∀ q < F[j], lev q ≠ j)
+    (hkU : k.toUSize.toNat = k) (hkF : k = F.length) (hl63 : ∀ t < T.toNat, lev t < 2 ^ 63)
+    (hgw : gw = wordsFoR (Array.ofFn (n := T.toNat) fun i => (lev i.1).toUInt64))
+    (hf : f = wordsFoR (F.map Nat.toUInt64).toArray)
+    (h1h : kgather k.toUSize f T e = .ok h1) (h2h : kgather T gw k.toUSize h1 = .ok h2)
+    (hs : colMap .sub T e h2 = .ok s) :
+    ∀ t < T.toNat, (raw .i64 T r')[t]?.getD 0 = (row (g.getD t 0)).toUInt64 ∧
+      (raw .i64 T c)[t]?.getD 0 = (ar (row (g.getD t 0))).toUInt64 ∧
+      (raw .i64 T e)[t]?.getD 0 = ((List.range t).map fun u => ar (row (g.getD u 0))).sum.toUInt64 ∧
+      ∃ hj : lev t < F.length, F[lev t] ≤ t ∧ (raw .i64 T s)[t]?.getD 0 =
+        ((List.range (t - F[lev t])).map fun i => ar (row (g.getD (F[lev t] + i) 0))).sum.toUInt64 := by
+  have hgl : g.length = T.toNat := by simpa using hgp.length_eq
+  have hgt : ∀ t (h : t < T.toNat), g.getD t 0 = g[t]'(by omega) := fun t h => by
+    simp [List.getD_eq_getElem?_getD, h, hgl]
+  have hgT : ∀ t, t < T.toNat → g.getD t 0 < T.toNat := fun t h => by
+    have := hgp.mem_iff.1 (List.getElem_mem (show t < g.length by omega))
+    rw [hgt t h]; simpa using this
+  have hpw : ∀ t < T.toNat, (raw .i64 T p)[t]?.getD 0 = (g.getD t 0).toUInt64 := fun t h => by
+    rw [hp, hgt t h]; simp [hgl, h]
+  have R' : ∀ t < T.toNat, (raw .i64 T r')[t]?.getD 0 = (row (g.getD t 0)).toUInt64 := fun t ht => by
+    rw [(kgather_word hr' hrn t ht).2, hpw t ht, toNat_toUInt64 (by have := hgT t ht; omega)]
+    exact (hrow _ (hgT t ht)).2
+  have hcn := kgather_nul hc hnn
+  have C : ∀ t < T.toNat, (raw .i64 T c)[t]?.getD 0 = (ar (row (g.getD t 0))).toUInt64 := fun t ht => by
+    have hb := (hrow _ (hgT t ht)).1
+    rw [(kgather_word hc hnn t ht).2, R' t ht, toNat_toUInt64 (by omega)]
+    exact hnx _ hb
+  have hPs := colPrefix_add_sum hP (fun u => ar (row (g.getD u 0))) C
+  have hPn := (colPrefix_closed hP).2.2
+  have hen := (colMap_closed (by lockstep) he).2.2
+  have E : ∀ t < T.toNat, (raw .i64 T e)[t]?.getD 0 = ((List.range t).map fun u => ar (row (g.getD u 0))).sum.toUInt64 :=
+    fun t ht => by
+    obtain ⟨-, -, -, hev⟩ := colMap_raw he
+    have := hev t ht
+    rw [hPs t ht, C t ht] at this
+    simp only [Op.eval, Except.ok.injEq] at this
+    rw [← this, ← toUInt64_sub (by simp [List.range_succ])]
+    congr 1
+    simp [List.range_succ]
+  have hfw : raw .i64 k.toUSize f = (F.map Nat.toUInt64).toArray := by
+    rw [hf]; exact (wordsFoR_closed _ (by rw [hkU, hkF]; simp)).2.1
+  have hgww : raw .i64 T gw = Array.ofFn (n := T.toNat) fun i => (lev i.1).toUInt64 := by
+    rw [hgw]; exact (wordsFoR_closed _ (by simp)).2.1
+  have hh1n := kgather_nul h1h hen
+  have h2n := kgather_nul h2h hh1n
+  intro t ht
+  refine ⟨R' t ht, C t ht, E t ht, ?_⟩
+  obtain ⟨hlk, hh2⟩ := kgather_word h2h hh1n t ht
+  have hiw : (raw .i64 T gw)[t]?.getD 0 = (lev t).toUInt64 := by rw [hgww]; simp [ht]
+  rw [hiw, toNat_toUInt64 (by have := hl63 t ht; omega)] at hlk hh2
+  have hj : lev t < F.length := by omega
+  obtain ⟨hFT, hFl, hFq⟩ := hF (lev t) hj
+  have hFle : F[lev t] ≤ t := Decidable.byContradiction fun hc => hFq t (by omega) rfl
+  refine ⟨hj, hFle, ?_⟩
+  obtain ⟨-, hh1⟩ := kgather_word h1h hen (lev t) (by omega)
+  have hfi : (raw .i64 k.toUSize f)[lev t]?.getD 0 = F[lev t].toUInt64 := by rw [hfw]; simp [hj]
+  rw [hfi, toNat_toUInt64 (by omega), E _ hFT] at hh1
+  obtain ⟨-, -, -, hsv⟩ := colMap_raw hs
+  have := hsv t ht
+  rw [hh2, hh1, E t ht] at this
+  simp only [Op.eval, Except.ok.injEq] at this
+  rw [← this, ← toUInt64_sub (by
+    have := sum_range_add (fun u => ar (row (g.getD u 0))) F[lev t] (t - F[lev t])
+    rw [Nat.add_sub_cancel' hFle] at this; omega)]
+  have := sum_range_add (fun u => ar (row (g.getD u 0))) F[lev t] (t - F[lev t])
+  rw [Nat.add_sub_cancel' hFle] at this
+  congr 1; omega
+
 
 end Rel
