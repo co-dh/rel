@@ -506,4 +506,125 @@ theorem Lang.PF.nX_nul : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} �
       have nm : hasNul m = false := (colMap_closed (by lockstep) hm).2.2
       exact (colMap_closed (by lockstep) h).2.2
 
+/-- The count of `X` places of payload row `j` of a `fix F` side `S` (`nX_spec`'s words, as a natural; `0` past the rows). -/
+def Lang.PF.arAt {F : Lang.PF Obj true} {m : USize} (S : Lang.PF.Cols false F m) (j : Nat) : Nat :=
+  if h : j < m.toNat then F.Sh.2 (Lang.PF.row S ⟨j, h⟩) else 0
+
+/-- **`Tab.levels`, assembled** (c8.1): over cells `[SN i, EN i)` whose nodes `cellNodes` read as the `DepthForest xs`
+(`xs[t] = (depth, arity)` of node `t`, the depth as the `d`-difference to its root, the arity as the shape row's `X`
+count), `Tab.levels` answers a grade `g` of the nodes (a permutation, stable by depth) whose sorted row `q`
+(node `g[q]`, depth `lev q`) carries: the level `lev q`, the payload row, the arity, and the arities summed from the first
+sorted row `F[lev q]` of its level up to it. The levels are `levelOf`: level `k` is the nodes of the sorted rows of depth `k`. -/
+theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
+    {S : Lang.PF.Cols false F m} {L : Levels} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+    (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
+    (hse : ∀ i < n.toNat, (raw .i64 n lo.enc)[i]?.getD 0 = (SN i).toUInt64 ∧
+      (raw .i64 n up.enc)[i]?.getD 0 = (EN i).toUInt64)
+    (hb : ∀ i, SN i ≤ EN i ∧ SN i < 2 ^ 63 ∧ (EN i ≤ m.toNat ∨ EN i = SN i))
+    (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
+    (hxs : DepthForest xs) (hlen : xs.length = (cellNodes n.toNat SN fun i => EN i - SN i).length)
+    (hdn : ∀ t < xs.length, (xs.getD t (0, 0)).1 < 2 ^ 63 ∧
+      (raw .i64 m d.enc)[((cellNodes n.toNat SN fun i => EN i - SN i).getD t (0, 0)).2]?.getD 0 -
+        (raw .i64 m d.enc)[((cellNodes n.toNat SN fun i => EN i - SN i).getD t (0, 0)).1]?.getD 0 =
+        (xs.getD t (0, 0)).1.toUInt64)
+    (har : ∀ t < xs.length, (xs.getD t (0, 0)).2 =
+      Lang.PF.arAt S ((cellNodes n.toNat SN fun i => EN i - SN i).getD t (0, 0)).2)
+    (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
+    ∃ (g Fs : List Nat), g.Perm (List.range xs.length) ∧ L.T.toNat = xs.length ∧
+      (∀ k, levelOf xs k = ((List.range xs.length).filter fun q => (xs.getD (g.getD q 0) (0, 0)).1 == k).map (g.getD · 0)) ∧
+      (∀ a b, a ≤ b → b < xs.length → (xs.getD (g.getD a 0) (0, 0)).1 ≤ (xs.getD (g.getD b 0) (0, 0)).1) ∧
+      L.nlev = Fs.length ∧
+      (∀ j (hj : j < Fs.length), Fs[j] < xs.length ∧ (xs.getD (g.getD Fs[j] 0) (0, 0)).1 = j ∧
+        ∀ q < Fs[j], (xs.getD (g.getD q 0) (0, 0)).1 ≠ j) ∧
+      ∀ q < xs.length, (raw .i64 L.T L.lev)[q]?.getD 0 = (xs.getD (g.getD q 0) (0, 0)).1.toUInt64 ∧
+        (raw .i64 L.T L.row)[q]?.getD 0 =
+          ((cellNodes n.toNat SN fun i => EN i - SN i).getD (g.getD q 0) (0, 0)).2.toUInt64 ∧
+        (raw .i64 L.T L.m)[q]?.getD 0 = (xs.getD (g.getD q 0) (0, 0)).2.toUInt64 ∧
+        ∃ hj : (xs.getD (g.getD q 0) (0, 0)).1 < Fs.length, Fs[(xs.getD (g.getD q 0) (0, 0)).1] ≤ q ∧
+          (raw .i64 L.T L.s)[q]?.getD 0 =
+            ((List.range (q - Fs[(xs.getD (g.getD q 0) (0, 0)).1])).map fun i =>
+              (xs.getD (g.getD (Fs[(xs.getD (g.getD q 0) (0, 0)).1] + i) 0) (0, 0)).2).sum.toUInt64 := by
+  obtain ⟨w, G, u, b, r, dr, db, dn, nx, T, dv, p, k, gw, f, r', c, P, e, h1, h2, s, hw, hex, hgb, hr, hdr, hdb, hdn',
+    ha, hk, hr', hnS, hc, hP, he, h1h, h2h, hs', rfl⟩ := Tab.levels_unfold h
+  obtain ⟨hTn, hpro⟩ := levels_prologue hn63 hm63 hse hb hs hw hex hgb hr hdr hdb hdn'
+  have hTx : T.toNat = xs.length := by rw [hTn, hlen]
+  have hT63 : T.toNat < 2 ^ 63 := by rw [hTn, cellNodes_length]; exact hs
+  have hnb : hasNul b = false := kgather_nul hgb lo.plain
+  have hnu : hasNul u = false := expand_plain hex
+  have hrn : hasNul r = false := (colMap_closed (by lockstep) hr).2.2
+  have hnn : hasNul nx = false := Lang.PF.nX_nul S hnS
+  have hd : ∀ t < T.toNat, (raw .i64 T dn)[t]?.getD 0 = ((xs.getD t (0, 0)).1).toUInt64 := fun t ht => by
+    obtain ⟨-, -, -, h4⟩ := hpro t ht
+    rw [h4]; exact (hdn t (by omega)).2
+  have h63 : ∀ t < T.toNat, (xs.getD t (0, 0)).1 < 2 ^ 63 := fun t ht => (hdn t (by omega)).1
+  obtain ⟨dv', g, hvs, hgp, hraw, hgf, hmono, hseen⟩ := levels_kasc (dep := fun t => (xs.getD t (0, 0)).1) hdn' hd h63 ha
+  have hdv : dv' = dv := by simpa using hvs.symm
+  subst hdv
+  have hcont := forest_cont hxs hTx (dep := fun t => (xs.getD t (0, 0)).1) (fun t _ => rfl)
+  obtain ⟨Fs, hkF, hgw, hf, hFs⟩ :=
+    levels_kseen (dep := fun t => (xs.getD t (0, 0)).1) hgp hmono h63 hcont hseen hk
+  have hgl : g.length = T.toNat := by simpa using hgp.length_eq
+  have hgt : ∀ t (h : t < T.toNat), g.getD t 0 = g[t]'(by omega) := fun t h => by
+    simp [List.getD_eq_getElem?_getD, h, hgl]
+  have hmo : ∀ a b, a ≤ b → b < T.toNat → (xs.getD (g.getD a 0) (0, 0)).1 ≤ (xs.getD (g.getD b 0) (0, 0)).1 :=
+    fun a b hab hb => by
+    rcases Nat.lt_or_eq_of_le hab with hl | rfl
+    · rw [hgt a (by omega), hgt b (by omega)]
+      exact List.pairwise_iff_getElem.1 hmono a b (by omega) (by omega) hl
+    · exact Nat.le_refl _
+  have hge : ∀ j (hj : j < Fs.length), j ≤ Fs[j] := fun j => by
+    induction j with
+    | zero => intro _; omega
+    | succ j ih =>
+      intro hj
+      have h1 := ih (by omega)
+      have hlt : Fs[j] < Fs[j + 1] := Decidable.byContradiction fun hc => by
+        have := hmo _ _ (by omega : Fs[j + 1] ≤ Fs[j]) (hFs j (by omega)).1
+        rw [(hFs (j + 1) hj).2.1, (hFs j (by omega)).2.1] at this; omega
+      omega
+  have hkT : k ≤ T.toNat := by
+    rcases Nat.eq_zero_or_pos k with h0 | h0
+    · omega
+    · have := hge (k - 1) (by omega); have := (hFs (k - 1) (by omega)).1; omega
+  have hkU : k.toUSize.toNat = k := USize.toNat_ofNat_of_lt' (by have := T.toNat_lt_size; omega)
+  have hgT : ∀ t, t < T.toNat → g.getD t 0 < T.toNat := fun t h => by
+    have := hgp.mem_iff.1 (List.getElem_mem (show t < g.length by omega))
+    rw [hgt t h]; simpa using this
+  have hnx' : ∀ j < m.toNat, (raw .i64 m nx)[j]?.getD 0 = (Lang.PF.arAt S j).toUInt64 := fun j hj => by
+    have := ((Lang.PF.nX_spec S hnS).2 ⟨j, hj⟩)
+    simpa [Lang.PF.arAt, hj] using this
+  have hR := levels_rows (T := T) (m := m) (p := p) (r' := r') (nx := nx) (c := c) (P := P) (e := e) (gw := gw)
+    (f := f) (h1 := h1) (h2 := h2) (s := s) (g := g) (F := Fs)
+    (row := fun t => ((cellNodes n.toNat SN fun i => EN i - SN i).getD t (0, 0)).2) (ar := Lang.PF.arAt S)
+    (lev := fun q => (xs.getD (g.getD q 0) (0, 0)).1) hT63 hm63 hgp hraw hrn
+    (fun t ht => ⟨(hpro t ht).1, (hpro t ht).2.2.1⟩) hr' hnn hnx' hc hP he (fun j hj => hFs j hj) hkU hkF
+    (fun t ht => h63 _ (hgT t ht)) hgw hf h1h h2h hs'
+  have hgww : raw .i64 T gw = Array.ofFn (n := T.toNat) fun i => ((xs.getD (g.getD i.1 0) (0, 0)).1).toUInt64 := by
+    rw [hgw]; exact (wordsFoR_closed _ (by simp)).2.1
+  refine ⟨g, Fs, by rw [← hTx]; exact hgp, hTx, fun k' => ?_, fun a b hab hb => ?_, hkF,
+    fun j hj => ⟨by have := (hFs j hj).1; omega, (hFs j hj).2⟩, fun q hq' => ?_⟩
+  · have e1 := filter_positions g (fun t => (xs.getD t (0, 0)).1) k'
+    have e2 := hgf k'
+    rw [hgl, hTx] at e1
+    rw [hTx] at e2
+    unfold levelOf
+    rw [e1, e2]
+  · exact hmo a b hab (by omega)
+  · have hq : q < T.toNat := by omega
+    obtain ⟨R1, C1, -, hjx, hFle, hsv⟩ := hR q hq
+    have hFle' : Fs[(xs.getD (g.getD q 0) (0, 0)).1] ≤ q := hFle
+    refine ⟨?_, R1, ?_, hjx, hFle, ?_⟩
+    · show (raw .i64 T gw)[q]?.getD 0 = _
+      rw [hgww]; simp [hq]
+    · show (raw .i64 T c)[q]?.getD 0 = _
+      rw [C1, har _ (by have := hgT q hq; omega)]
+    · show (raw .i64 T s)[q]?.getD 0 = _
+      rw [hsv]
+      congr 2
+      apply List.map_congr_left
+      intro i hi
+      have hi' : i < q - Fs[(xs.getD (g.getD q 0) (0, 0)).1] := List.mem_range.1 hi
+      have hgi := hgT (Fs[(xs.getD (g.getD q 0) (0, 0)).1] + i) (by omega)
+      exact (har (g.getD (Fs[(xs.getD (g.getD q 0) (0, 0)).1] + i) 0) (by omega)).symm
+
 end Rel
