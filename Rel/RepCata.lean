@@ -1,5 +1,6 @@
 module
 
+public import Rel.Rep
 public import Rel.Run.Cata
 public import Rel.RepPack
 public import Rel.RepCols
@@ -43,6 +44,31 @@ theorem Tab.cataRounds_holds {K V : Obj} {step : Nat → Tab K V → Except Stri
       exact ⟨v, hv, v', hs, hd⟩
     · rintro ⟨v, hv, v', hs, hd⟩
       exact ⟨v', (Tab.pack_holds hT' wT k v').2 ((hTh k v').2 ⟨v, hv, hs⟩), hd⟩
+
+/-- Rounds `n-1, …, 0` of a global step: `Step l` takes the relation `rep P` to `rep T`. -/
+def cataRel {K V : Obj} (Step : Nat → Core.Rel K.El V.El → Core.Rel K.El V.El) :
+    Nat → Core.Rel K.El V.El → Core.Rel K.El V.El
+  | 0, X => X
+  | n + 1, X => cataRel Step n (Step n X)
+
+/-- **`Tab.cataRounds` at the state level**: each `step l` is well-formed and takes `rep P` to `Step l (rep P)`
+(`Step l` reads other keys too), so `n` rounds take `rep P` to `cataRel Step n (rep P)`. -/
+theorem Tab.cataRounds_rel {K V : Obj} {step : Nat → Tab K V → Except String (Tab K V)}
+    (Step : Nat → Core.Rel K.El V.El → Core.Rel K.El V.El)
+    (hstep : ∀ l P T, step l P = .ok T → P.WF → T.WF ∧ Rep.rep T = Step l (Rep.rep P)) :
+    ∀ n P res, Tab.cataRounds step n P = .ok res → P.WF → res.WF ∧ Rep.rep res = cataRel Step n (Rep.rep P)
+  | 0, P, res, h, wP => by
+    simp only [Tab.cataRounds, pure, Except.pure] at h; cases h
+    exact ⟨wP, rfl⟩
+  | n + 1, P, res, h, wP => by
+    simp only [Tab.cataRounds, bind, Except.bind_eq_ok'] at h
+    obtain ⟨T, hT, T', hT', h⟩ := h
+    obtain ⟨wT, hTr⟩ := hstep _ _ _ hT wP
+    have wT' := Tab.pack_wf hT' wT
+    obtain ⟨wres, ih⟩ := Tab.cataRounds_rel Step hstep n T' res h wT'
+    refine ⟨wres, ?_⟩
+    have : Rep.rep T' = Rep.rep T := funext fun k => funext fun v => propext (Tab.pack_holds hT' wT k v)
+    rw [ih, this, hTr]; rfl
 
 
 open Rel.Kernel Rel.Verify
