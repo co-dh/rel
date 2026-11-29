@@ -1,5 +1,5 @@
 import Rel.Programs.Prelude
-import Rel.Lang.Laws.Cylinder
+import Rel.Lang.Laws.ListFix
 
 /-! # Shortest paths on a cylinder
 
