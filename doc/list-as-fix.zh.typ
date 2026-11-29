@@ -256,7 +256,7 @@ theorem concatNat(S : α ⟶ β) : concat F(S) = F(F(S)) concat := calc
 ```
 
 - `foldFusion`（`Rel/Programs/Aop/A5_5.lean:9`）与 `fmapFusion`（`Aop/A5_5_TypeFunctor.lean:16`）移进 `listFix`，原处的两个程序改为打开 `listFix`。
-- `foldFusion` 的两个前提在 calc 的一步里怎样交付，照 `cylLaws` 引 `qfoldLe` 的先例（`Rel/Programs/Cylinder.lean:168-171`：前提是程序里已有的定理）；交付不了时把前提 2 写成一条两步的 calc 定理 `catStep`。这是 LF-4b 唯一的未定点。
+- `foldFusion` 的两个前提在 calc 的一步里怎样交付，照 `cylLaws` 引 `qfoldLe` 的先例（`Rel/Programs/Cylinder.lean:171-178`：前提是程序里已有的定理）；交付不了时把前提 2 写成一条两步的 calc 定理 `catStep`。这是 LF-4b 唯一的未定点。
 
 = 非空 list `[α]⁺` 与 `trans`
 
@@ -273,7 +273,7 @@ fold1(w : α ⟶ β, S : α×β ⟶ β) : [α] ⟶ β ≜ ⦇[inl, (((𝟙×inl�
 ```
 
 - 常量初值 `inl : 1 ⟶ 1 + β`，所以是普通的 `⦇[e,S]⦈ʳ`，不用 `loop`、不用 `hylo`；运行是 `Tab.foldRounds`。
-- 不用 `genStep` 的「累加器为空」分支：那要求 fold 的值从不为空，`trans` 不满足（一列为 `[]` 时 `F(τ)` 给 `[]`）。
+- `genStep`、`qStep` 的「累加器为空」分支已删（LF-9）：`genFold` `qFold` 现在是 `fix(NE(…))` 上的 `fold1`，基例是 `F(τ τ)` `F(τ)`；`qfoldLe` 由 `fold1Lax` 加 `tauEstR` 与 `fusion` 给出。
 - 「`⦇[w,S]⦈` 就是 `fold1(w,S)`」由 `fold1UP` 说出（§2.5）。证明由 `foldrUP` 搭：令 `Y ≜ nil° inl ∪ X inr`，由 `X` 的方程得 `Y = nil° inl ∪ (cons° (𝟙×Y) step)`，`foldrUP` 给 `Y = ⦇[inl, step]⦈ʳ`，再 `X = Y inr°`（LF-4c）。
 
 == `trans`：目标程序
@@ -363,6 +363,7 @@ theorem transNat(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(F(S)) := calc
   [LF-4b], [sonnet], [程序 `listFix`：定律行、`consNat` `concatNat`；prelude 加 `ne`], [—],
   [LF-4c], [opus], [`fold1UP` `fold1Ne` `fold1Tau` `fold1Cons` 的 Lean 定理与程序行], [LF-4b],
   [LF-5], [sonnet], [`Cylinder`：`trans` 写成目标程序，`transNat`，`fusion` 变短，删 `transLax` `estConcatP`], [LF-4b、LF-6b],
+  [LF-9], [sonnet], [✅ 00f66f3、22f2bbb、0ca0216：`Cylinder` 的 `genFold` `qFold` 写成 `fold1`，删 `genStep` `qStep`、`stepFuse` 与只被它们用的 `den` 引理], [LF-5],
   [LF-6c], [sonnet], [视图下的 `α`；删 prelude 的 `alpha`], [LF-6b、LF-4b],
   [LF-7], [sonnet], [架构文档对齐（§1 的 7 处）], [以上合入后],
   [LF-8（可选）], [opus], [`catNat` 由基础定律换成 calc], [LF-4b],

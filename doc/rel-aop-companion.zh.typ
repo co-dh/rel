@@ -502,7 +502,7 @@
     [`Vec.Rel.Q_run`], [§1607], [`AOP/A7_4_CylinderVecRel:460`], [#cX[语法缺]], [Lean 函数 fun 作关系（graph）：需先给 rel 原语或 prelude 定义],
     [`Vec.Rel.cyl_laws`], [§1610], [`AOP/A7_4_CylinderVecRel:445`], [#cR[rel ✓]], [Cylinder.lean:164 cylLaws (calc)],
     [`Vec.Rel.est_concat`], [§1628], [`AOP/A7_4_CylinderVecRel:335`], [#cR[rel ✓]], [Cylinder.lean:83 estConcat],
-    [`Vec.Rel.Qfold_le_genFold`], [§1634], [`AOP/A7_4_CylinderVecRel:397`], [#cR[rel ✓]], [Cylinder.lean:82 qfoldLe],
+    [`Vec.Rel.Qfold_le_genFold`], [§1634], [`AOP/A7_4_CylinderVecRel:397`], [#cR[rel ✓]], [Cylinder.lean:171 qfoldLe (calc)],
     [`Vec.Rel.cyl_fusion`], [§1644], [`AOP/A7_4_CylinderVecRel:366`], [#cR[rel ✓]], [Cylinder.lean:102 fusion (calc)],
     [`Vec.Rel.cyl_7_13`], [§1653], [`AOP/A7_4_CylinderVecRel:346`], [#cR[rel ✓]], [Cylinder.lean:90 cons713],
     [`Vec.Rel.run_input`], [§1663], [`AOP/A7_4_CylinderVecRel:592`], [#cX[语法缺]], [宿主类型 List/Nat/Decidable 出现在陈述里],
