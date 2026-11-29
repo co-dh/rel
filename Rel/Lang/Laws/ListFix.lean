@@ -259,5 +259,49 @@ theorem Tm.fold1Lax_den {A B B' : Obj} (ρ : Val) {w : Tm A B} {S : Tm (.prod A 
           exact ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, hT0⟩⟩
         obtain ⟨v1, hS', hT1⟩ := Core.Rel.le_iff.1 hS (a, c0) b1 ⟨(a, b0), hp, hS0⟩
         exact ⟨Sum.inr v1, ⟨v1, ⟨a, c0, ⟨rfl, rfl⟩, hS'⟩, rfl⟩, Or.inr ⟨v1, rfl, b1, hT1, rfl⟩⟩
+/-- `All2 R` of an append splits along it. -/
+theorem All2.split_append {α β : Type} {R : α → β → Prop} :
+    ∀ {l₁ l₂ : List α} {w : List β}, All2 R (l₁ ++ l₂) w → ∃ w₁ w₂, w = w₁ ++ w₂ ∧ All2 R l₁ w₁ ∧ All2 R l₂ w₂ := by
+  intro l₁
+  induction l₁ with
+  | nil => intro l₂ w h; exact ⟨[], w, rfl, .nil, by simpa using h⟩
+  | cons x l ih =>
+    intro l₂ w h
+    cases h with
+    | cons h1 h2 =>
+      obtain ⟨w₁, w₂, rfl, h3, h4⟩ := ih h2
+      exact ⟨_ :: w₁, w₂, rfl, .cons h1 h3, h4⟩
+
+/-- `(F(S)×F(S)) cat = cat F(S)`: `cat` is natural. -/
+theorem Tm.catNat_den {A B : Obj} (ρ : Val) (S : Tm A B) :
+    Tm.den ρ (Tm.comp (Tm.pair (.comp .outl ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))
+        (.comp .outr ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) (Tm.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))) =
+      Tm.den ρ (Tm.comp (Tm.prim (rowOf "cat") : Tm (.prod (.arr A) (.arr A)) (.arr A)) ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S)) := by
+  funext p w
+  apply propext
+  obtain ⟨xs, ys⟩ := p
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_cat, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
+  constructor
+  · rintro ⟨⟨a, b⟩, ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩, rfl⟩
+    exact ⟨_, rfl, (mapDen_all2 _ _ _).2 (All2.append ((mapDen_all2 _ _ _).1 h1) ((mapDen_all2 _ _ _).1 h2))⟩
+  · rintro ⟨_, rfl, h⟩
+    obtain ⟨w₁, w₂, rfl, h1, h2⟩ := All2.split_append ((mapDen_all2 _ _ _).1 h)
+    exact ⟨(w₁, w₂), ⟨⟨_, rfl, (mapDen_all2 _ _ _).2 h1⟩, ⟨_, rfl, (mapDen_all2 _ _ _).2 h2⟩⟩, rfl⟩
+
+/-- `concat = ⦇[nil, cat]⦈`: the row `concat` is the left fold of the row `cat` from the seed `ran(nil)` the prelude
+    elaborates (a coreflexive on `[]`); `foldDen` asks only that the seed have a source, so it agrees with `nil`. -/
+theorem Tm.concatFold_den {B : Obj} (ρ : Val) :
+    Tm.den ρ (Tm.fold (Tm.ran (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) (Tm.nil : Tm .one (.arr B))))
+      (Tm.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))) =
+      Tm.den ρ (Tm.prim (rowOf "concat") : Tm (.arr (.arr B)) (.arr B)) := by
+  funext xss ys
+  apply propext
+  refine Iff.trans ?_ (Tm.concatDef_row ρ xss ys)
+  simp only [Tm.concatDef, Tm.den]
+  rw [foldDen_iff, foldDen_iff]
+  refine exists_congr fun l => exists_congr fun hl => and_congr_left' ?_
+  simp only [Tm.ran_den', Tm.nil, Tm.den, Prim.den_nilRow, nilDen, Core.Rel.graph]
+  simp [Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
+  exact fun _ => ⟨⟨0, by simp⟩, trivial⟩
 
 end Rel.Lang
