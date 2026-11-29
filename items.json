@@ -5303,9 +5303,7 @@
     "id": "9.9b",
     "mark": "▶",
     "sha": "",
-    "deps": [
-      "9.9"
-    ],
+    "deps": [],
     "content": "rel diagram exporter: read rel_program theorem calc via rel parser/Tm, emit the same diagram data as freyd strdiag.typ (copy or shared typst package)",
     "what": "让 typst 的 string diagram 生成器（strdiag）直接读真实的 rel_program 推导画图，导出器放在 rel 里，经 parser 读 calc，不做字符串匹配。",
     "hold": "running: 9.9b design agent (fable); owner chose A 2026-11-28",
