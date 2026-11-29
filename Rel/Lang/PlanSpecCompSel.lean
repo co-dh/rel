@@ -242,4 +242,45 @@ theorem compTB_builds_closed {A B C : Obj} {Tot : Tab A B → Tab B C → Prop}
   obtain ⟨fg', h⟩ := hs hD hfo (compSel_cont hsel hRk hRv hR hT hTot hkk)
   exact ⟨fg', Builds.tryCatch h⟩
 
+/-! ### `andB` whose operand defines functions (`codeB`), the big bit -/
+
+/-- `ite1_builds` where the taken branch `t` may define functions (`fg → fg1`). -/
+theorem ite1_buildsG {fg fg1 : Array Fun × Array Fun} {rs : Array Val} {c : Nat} {bt : Bool} {t e : Bld Nat}
+    {vt ve : Val} (hc : rs[c]? = some (.bit bt)) (ht : Builds abiOf fg fg1 (do let r ← t; Pure.pure #[r]) rs #[vt])
+    (he : Builds abiOf fg1 fg1 (do let r ← e; Pure.pure #[r]) rs #[ve]) :
+    Builds abiOf fg fg1 (do let r ← ite1 c t e; Pure.pure #[r]) rs #[if bt then vt else ve] := by
+  unfold ite1
+  simp only [bind_assoc]
+  refine Builds.bindG (Builds.ite hc ht he rfl) fun a R h m => ?_
+  cases bt <;> simp only [Bool.false_eq_true, if_false, if_true] at h ⊢ <;>
+  · obtain ⟨p, hp, hpR⟩ := holds_at h (i := 0) rfl
+    rw [nth_of (by simpa using hp), pure_bind]
+    exact Builds.pure fun who => by simp [reg, hpR]; rfl
+
+/-- `andB_builds` where the operand `d` may define functions. -/
+theorem andB_buildsG {fg fg1 : Array Fun × Array Fun} {rs : Array Val} {c : Nat} {d : Bld Nat} {vd : Val}
+    (hc : rs[c]? = some (.bit true)) (hd : Builds abiOf fg fg1 (do let r ← d; Pure.pure #[r]) rs #[vd]) :
+    Builds abiOf fg fg1 (do let r ← andB c d; Pure.pure #[r]) rs #[vd] :=
+  ite1_buildsG hc hd (Builds.litG fun r R hr m => Builds.pure fun who => by simp [reg, hr]; rfl)
+
+/-- **`andB` of a clear bit builds `false`**: `d` is only built (it must run, `Runs`), never executed; the functions it
+    defines stay (`Grows`). -/
+theorem andB_false_builds {fg : Array Fun × Array Fun} {rs : Array Val} {c : Nat} {d : Bld Nat}
+    (hc : rs[c]? = some (.bit false)) (hd : Runs (fun _ => True) d) (hg : Grows d) (hfo : Ordered fg.1) :
+    ∃ fg1, (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt fg.2 fg1.2 ∧ Ordered fg1.1 ∧
+      Builds abiOf fg fg1 (do let r ← andB c d; Pure.pure #[r]) rs #[.bit false] := by
+  obtain ⟨f0, g0⟩ := fg
+  have hR : Runs (fun a : Array Nat => a.size = 1) (do let r ← d; Pure.pure #[r]) := hd.bind fun _ _ => Runs.pure rfl
+  obtain ⟨rt, ⟨jt, n', f1, g1⟩, hrun, -, hsz⟩ := hR (#[], rs.size, f0, g0)
+  obtain ⟨ho1, -, he1, hg1⟩ := (hg.bind fun _ => Grows.pure _) _ _ _ hrun hfo (by simp [Instr.callsB])
+  refine ⟨(f1, g1), he1, hg1, ho1, ?_⟩
+  unfold andB ite1
+  simp only [bind_assoc]
+  refine Builds.bindG (Builds.ite_false hc hrun
+    (Builds.litG fun r R hr m => Builds.pure (out := #[.bit false]) fun who => by simp [reg, hr]; rfl) hsz ⟨he1, hg1⟩)
+    fun a R h m => ?_
+  obtain ⟨p, hp, hpR⟩ := holds_at h (i := 0) rfl
+  rw [nth_of (by simpa using hp), pure_bind]
+  exact Builds.pure fun who => by simp [reg, hpR]; rfl
+
 end Rel.Lang.Plan
