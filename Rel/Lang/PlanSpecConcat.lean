@@ -412,58 +412,56 @@ theorem concatBody_grows (n off : Nat) (c : Col) (ys : List (Nat × Col)) : Grow
 /-- `funC2_builds` at the pair of columns `c`, `d` of two sides of `A` that `concatB` hands its body: the parameter
     registers after `rs` hold the counts `n1v`, `n2v` and `x`'s, `y`'s registers; `hB` is the body's `concatColB`, with
     any continuation `kc` that holds on the column `e` of `c`'s shape whose registers hold `z`'s (`z` the concatenation). -/
-theorem concatCol_funC {A : Obj} {o : Bool} {nv n1v n2v : USize} {x : ValsB o A n1v} {y : ValsB o A n2v}
-    {z : ValsB o A nv} {c d : Col} {fg : Array Fun × Array Fun} {rs : Array Val} {n n₁ n₂ off : Nat}
+theorem concatCol_funC {nv n1v n2v : USize} {xv yv zv : List Val} {c d : Col} {fg : Array Fun × Array Fun} {rs : Array Val} {n n₁ n₂ off : Nat}
     {kk : Cols → Bld (Array Nat)} {out : Array Val}
-    (hA : ColsOf A [c])
-    (hx : (Col.regs c).mapM (fun i => rs[i]?) = some x.regVals)
-    (hy : (Col.regs d).mapM (fun i => rs[i]?) = some y.regVals)
+    (hlz : (Col.regs c).length = zv.length)
+    (hx : (Col.regs c).mapM (fun i => rs[i]?) = some xv)
+    (hy : (Col.regs d).mapM (fun i => rs[i]?) = some yv)
     (hn : rs[n]? = some (.size nv)) (h1 : rs[n₁]? = some (.size n1v)) (h2 : rs[n₂]? = some (.size n2v))
     (hfo : Ordered fg.1)
     (hB : ∀ (c' d' : Col) (a₁ a₂ : Nat) (rs' out' : Array Val) (kc : Col → Bld (Array Nat)),
        Col.shape c' = Col.shape c → Col.shape d' = Col.shape d → Extends rs rs' →
        rs'[a₁]? = some (.size n1v) → rs'[a₂]? = some (.size n2v) →
-       (Col.regs c').mapM (fun i => rs'[i]?) = some x.regVals → (Col.regs d').mapM (fun i => rs'[i]?) = some y.regVals →
+       (Col.regs c').mapM (fun i => rs'[i]?) = some xv → (Col.regs d').mapM (fun i => rs'[i]?) = some yv →
        (∀ (fg3 : Array Fun × Array Fun) (e : Col) (R : Array Val), Extends rs' R → Col.shape e = Col.shape c →
-          (Col.regs e).mapM (fun i => R[i]?) = some z.regVals → Builds abiOf fg3 fg3 (kc e) R out') →
+          (Col.regs e).mapM (fun i => R[i]?) = some zv → Builds abiOf fg3 fg3 (kc e) R out') →
        ∃ fg', Builds abiOf fg fg' (concatColB n a₁ a₂ off c' d' >>= kc) rs' out')
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
       GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape [c] →
-      (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some z.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) :
+      (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some zv → ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) :
     ∃ fg', Builds abiOf fg fg' (concatB n n₁ n₂ off [c] [d] >>= kk) rs out := by
   have hlx := mapM_get_length hx
   have hly := mapM_get_length hy
-  have hlz : (Col.regs c).length = z.regVals.length := by simpa [Cols.regs] using ColsOf.regs_length hA z
   rw [concatB_single]
   simp only [bind_assoc, pure_bind]
-  have hpa : (rs.push (Val.size n1v) ++ x.regVals.toArray).push (Val.size n2v) ++ y.regVals.toArray =
-      rs ++ (Val.size n1v :: x.regVals ++ Val.size n2v :: y.regVals).toArray := by simp
-  refine funC2_builds (pv := (Val.size n1v :: x.regVals ++ Val.size n2v :: y.regVals).toArray)
-    (o := (Val.size nv :: z.regVals).toArray) (c₁ := c) (c₂ := d) (b := concatBody n off c) (kk := fun w => kk [w])
+  have hpa : (rs.push (Val.size n1v) ++ xv.toArray).push (Val.size n2v) ++ yv.toArray =
+      rs ++ (Val.size n1v :: xv ++ Val.size n2v :: yv).toArray := by simp
+  refine funC2_builds (pv := (Val.size n1v :: xv ++ Val.size n2v :: yv).toArray)
+    (o := (Val.size nv :: zv).toArray) (c₁ := c) (c₂ := d) (b := concatBody n off c) (kk := fun w => kk [w])
     (fun _ => reads_of (by rw [List.mapM_append, List.mapM_cons, List.mapM_cons, h1, hx, h2, hy]; rfl))
     (by simp [hlz]) ?_ ?_ (fun ys => concatBody_grows n off c ys) hfo ?_
   · intro c₁' c₂' hs1 hs2 hr1 hr2
     have hle := Nat.le_of_eq (Col.size_of_shape hs1)
     simp only [concatBody, dif_pos hle, bind_assoc, pure_bind]
-    have e1 : (rs.push (Val.size n1v) ++ x.regVals.toArray) ++ (Val.size n2v :: y.regVals).toArray =
-        rs ++ (Val.size n1v :: x.regVals ++ Val.size n2v :: y.regVals).toArray := by simp
-    have g1 := mapM_range_append (rs.push (.size n1v)) x.regVals
+    have e1 : (rs.push (Val.size n1v) ++ xv.toArray) ++ (Val.size n2v :: yv).toArray =
+        rs ++ (Val.size n1v :: xv ++ Val.size n2v :: yv).toArray := by simp
+    have g1 := mapM_range_append (rs.push (.size n1v)) xv
     rw [Array.size_push, ← hlx, ← hr1] at g1
-    have g2 := mapM_range_append ((rs.push (Val.size n1v) ++ x.regVals.toArray).push (Val.size n2v)) y.regVals
+    have g2 := mapM_range_append ((rs.push (Val.size n1v) ++ xv.toArray).push (Val.size n2v)) yv
     rw [hpa] at g2
-    have hsz : ((rs.push (Val.size n1v) ++ x.regVals.toArray).push (Val.size n2v)).size =
+    have hsz : ((rs.push (Val.size n1v) ++ xv.toArray).push (Val.size n2v)).size =
         rs.size + (Col.regs c).length + 1 + 1 := by simp [hlx]; omega
     rw [hsz, ← hly, ← hr2] at g2
     refine hB c₁' c₂' _ _ _ _ _ hs1 hs2 (fun h => get_app h) (by simp) ?_ (by rw [← e1]; exact mapM_get_app g1) g2 ?_
     · rw [← hpa, hlx]
       refine get_app ?_
-      have h := Array.getElem?_push_size (xs := rs.push (Val.size n1v) ++ x.regVals.toArray) (x := Val.size n2v)
+      have h := Array.getElem?_push_size (xs := rs.push (Val.size n1v) ++ xv.toArray) (x := Val.size n2v)
       simp only [Array.size_append, Array.size_push, List.size_toArray] at h
-      rwa [show rs.size + 1 + x.regVals.length = rs.size + x.regVals.length + 1 by omega] at h
+      rwa [show rs.size + 1 + xv.length = rs.size + xv.length + 1 by omega] at h
     · intro fg3 e R hext hse hr
       refine Builds.answerRegs ⟨rfl, e, rfl, hse⟩ (tabsRegs_eq _) fun _ => reads_of ?_
       simp only [List.flatMap_cons, List.flatMap_nil, TabB.regs, Cols.regs, List.append_nil]
-      exact omapM_cons.mpr ⟨.size nv, z.regVals, hext (get_app hn), by simpa [Cols.regs] using hr, rfl⟩
+      exact omapM_cons.mpr ⟨.size nv, zv, hext (get_app hn), by simpa [Cols.regs] using hr, rfl⟩
   · intro c₁' c₂' hs1 hs2 hr1 hr2
     have hle := Nat.le_of_eq (Col.size_of_shape hs1)
     simp only [concatBody, dif_pos hle]
@@ -477,34 +475,32 @@ theorem concatCol_funC {A : Obj} {o : Bool} {nv n1v n2v : USize} {x : ValsB o A 
     exact hkk fg2 [d'] ys he hf ho (by simp [Cols.shape, hs]) (by simpa [Cols.regs] using hd)
 
 /-- **`concatB` of one atom column pair builds** (an atom side, or a band sum's `Opt`): `catColB_builds` at the one
-    `kscan .first` stream `ColB.concat_kscan` states, `kk` continuing on the column it answers. -/
-theorem concatAtom_builds {A : Obj} {o : Bool} {nv n1v n2v : USize} {x : ValsB o A n1v} {y : ValsB o A n2v}
-    {z : ValsB o A nv} {p q : String} {t : QAtomicType} {e e' : Nat} {ev ev' ov : Enc} {f : Option UInt64}
-    {fg : Array Fun × Array Fun} {rs : Array Val} {n n₁ n₂ off : Nat} {kk : Cols → Bld (Array Nat)} {out : Array Val}
-    (hA : ColsOf A [.atom p t e]) (hxv : x.regVals = [Reg.put ev]) (hyv : y.regVals = [Reg.put ev'])
-    (hzv : z.regVals = [Reg.put ov])
-    (hx : (Col.regs (.atom p t e)).mapM (fun i => rs[i]?) = some x.regVals)
-    (hy : (Col.regs (.atom q t e')).mapM (fun i => rs[i]?) = some y.regVals)
+    `kscan .first` stream `ColB.concat_kscan` states, `kk` continuing on the column it answers. The sides are bare
+    columns `ev`, `ev'` and the answer `ov`, so `colCat`'s, which no `ValsB` holds, are served too. -/
+theorem concatAtom_builds {nv n1v n2v : USize} {p q : String} {t : QAtomicType} {e e' : Nat} {ev ev' ov : Enc}
+    {f : Option UInt64} {fg : Array Fun × Array Fun} {rs : Array Val} {n n₁ n₂ off : Nat} {kk : Cols → Bld (Array Nat)}
+    {out : Array Val}
+    (hx : (Col.regs (.atom p t e)).mapM (fun i => rs[i]?) = some [Reg.put ev])
+    (hy : (Col.regs (.atom q t e')).mapM (fun i => rs[i]?) = some [Reg.put ev'])
     (hn : rs[n]? = some (.size nv)) (h1 : rs[n₁]? = some (.size n1v)) (h2 : rs[n₂]? = some (.size n2v))
     (hk : kscan .first false t t nv none [(n1v, ev), (n2v, ev')] [] [] = .ok (ov, f)) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
       GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape [.atom p t e] →
-      (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some z.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) :
+      (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some [Reg.put ov] →
+      ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) :
     ∃ fg', Builds abiOf fg fg' (concatB n n₁ n₂ off [.atom p t e] [.atom q t e'] >>= kk) rs out := by
-  refine concatCol_funC hA hx hy hn h1 h2 hfo ?_ hkk
+  refine concatCol_funC rfl hx hy hn h1 h2 hfo ?_ hkk
   intro c' d' a₁ a₂ rs' out' kc hs hs' hext ha1 ha2 hr1 hr2 hkc
   cases c' <;> simp only [Col.shape, Col.atom.injEq, reduceCtorEq] at hs
   cases d' <;> simp only [Col.shape, Col.atom.injEq, reduceCtorEq] at hs'
   obtain ⟨rfl, rfl, -⟩ := hs
   rename_i e1 e2
-  simp only [hxv, Col.regs] at hr1
-  simp only [hyv, Col.regs] at hr2
+  simp only [Col.regs] at hr1 hr2
   obtain ⟨hx1, -⟩ := mapM_get_cons hr1
   obtain ⟨hy1, -⟩ := mapM_get_cons hr2
   simp only [Plan.concatColB, bind_assoc, pure_bind]
   refine ⟨fg, Builds.bind1G (catColB_builds (hext hn) ha1 ha2 hx1 (enc_get_put _) hy1 (enc_get_put _) hk) fun r R hr hE => ?_⟩
-  exact hkc _ _ R hE (by simp [Col.shape])
-    (omapM_cons.mpr ⟨_, _, hr, rfl, by simp [hzv]⟩)
+  exact hkc _ _ R hE (by simp [Col.shape]) (omapM_cons.mpr ⟨_, _, hr, rfl, rfl⟩)
 
 
 theorem Free.ctorB (t : Nat) (o s : Array Nat) : Free (Plan.ctorB t o s) := Free.emit1 _
@@ -621,7 +617,9 @@ theorem concatArr {B : Obj} (ih : ConcatSpec B) (hc : CatOff) (h63 : (2 ^ 63 : U
     obtain ⟨zhi, hzhi, hz⟩ := except_bind_ok hz
     obtain ⟨zf, hzf, hz⟩ := except_bind_ok hz
     cases hz
-    refine concatCol_funC (z := (⟨pp, zlo, zhi, zf⟩ : ValsB o (.arr B) nv)) hA (by simpa only [Cols.regs, List.append_nil] using hx)
+    refine concatCol_funC (zv := ValsB.regVals (⟨pp, zlo, zhi, zf⟩ : ValsB o (.arr B) nv))
+      (by simpa only [Cols.regs, List.append_nil] using ColsOf.regs_length hA (⟨pp, zlo, zhi, zf⟩ : ValsB o (.arr B) nv))
+      (by simpa only [Cols.regs, List.append_nil] using hx)
       (by simpa only [Cols.regs, List.append_nil] using hy) hn h1 h2 hfo ?_ hkk
     intro c' d' a₁ a₂ rs' out' kc hs hs' hext ha1 ha2 hr1 hr2 hkc
     rcases c' with _ | ⟨_, m', lo', hi', f'⟩ | _ <;> simp only [Col.shape, Col.arr.injEq, reduceCtorEq, true_and] at hs
@@ -688,7 +686,8 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
     intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
     obtain ⟨p, e, rfl⟩ := id hA
     obtain ⟨q, e', rfl⟩ := id hA'
-    exact concatAtom_builds hA rfl rfl rfl hx hy hn h1 h2 (ColB.concat_kscan hz).choose_spec hfo hkk
+    exact concatAtom_builds (ev := ColB.enc x) (ev' := ColB.enc y) (ov := ColB.enc z) hx hy hn h1 h2
+      (ColB.concat_kscan hz).choose_spec hfo hkk
   | .one =>
     intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
     subst hA hA'
@@ -746,8 +745,14 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
           | error e => rw [hh] at hz; cases hz
           | ok zo => rw [hh] at hz; exact ⟨zo, rfl, (Except.ok.inj hz).symm⟩
         obtain rfl : t' = t := Option.some.inj (h'.symm.trans h)
-        exact concatAtom_builds (ev := xo.enc) (ev' := yo.enc) (ov := zo.enc) hA (by simp [ValsB.regVals, hv])
-          (by simp [ValsB.regVals, hw]) (by simp [ValsB.regVals]) hx hy hn h1 h2 (Opt.concat_kscan hzo).choose_spec hfo hkk
+        have ex : x.regVals = [Reg.put xo.enc] := by simp [ValsB.regVals, hv]
+        have ey : y.regVals = [Reg.put yo.enc] := by simp [ValsB.regVals, hw]
+        have ez : ValsB.regVals (o := o) (ValsB.ofOpt h zo) = [Reg.put zo.enc] := by simp [ValsB.regVals]
+        rw [ex] at hx
+        rw [ey] at hy
+        rw [ez] at hkk
+        exact concatAtom_builds (ev := xo.enc) (ev' := yo.enc) (ov := zo.enc) hx hy hn h1 h2
+          (Opt.concat_kscan hzo).choose_spec hfo hkk
       | gen h' _ _ _ => exact absurd (h.symm.trans h') nofun
     | gen h tag xa xb =>
       cases hw : ValsB.view y with
@@ -771,7 +776,8 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
             Reg.put tagz.enc :: (za.regVals ++ zb.regVals) := by
           show (ValsB.ofGen (o := o) h tagz za zb).regVals = _
           simp [ValsB.regVals]
-        refine concatCol_funC hA (by simpa only [Cols.regs, List.append_nil] using hx)
+        refine concatCol_funC (by simpa only [Cols.regs, List.append_nil] using ColsOf.regs_length hA (SV.gen h tagz za zb).cols)
+          (by simpa only [Cols.regs, List.append_nil] using hx)
           (by simpa only [Cols.regs, List.append_nil] using hy) hn h1 h2 hfo ?_ hkk
         intro c' d' a₁ a₂ rs' out' kc hs hs' hext ha1 ha2 hr1 hr2 hkc
         rcases c' with _ | _ | ⟨p', tg1, xs1, ys1⟩ <;> simp only [Col.shape, Col.sum.injEq, reduceCtorEq, true_and] at hs
