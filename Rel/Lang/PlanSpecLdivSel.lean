@@ -405,5 +405,52 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
   exact hkk fg8 W R8 (fun h => hE8 (X22 (X3 h))) (FExt.trans hF19' he8) (hG19'.trans hf8) ho8 (hsk.trans hsh2)
     (hsv.trans hsh3) hreg
 
-end Rel.Lang.Plan
+/-! ### `ldivOfB`'s builders: `Typed`, `Runs` -/
 
+theorem Typed.selectB {m : Nat} {keep : Nat → Nat → Nat → Bld Nat} {R S : TabB}
+    (hkeep : ∀ {lv a b c : Nat}, lv ≤ a → lv ≤ b → lv ≤ c → Typed lv (fun r => lv ≤ r) (keep a b c))
+    (hR : AllGe m R.regs) (hS : AllGe m S.regs) : Typed m (fun U => AllGe m U.regs) (Plan.selectB keep R S) := by
+  unfold Plan.selectB
+  refine Typed.funT (fun a ha => ?_) fun Us hU => ?_
+  · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_append] at ha
+    exact ha.elim (hR a) (hS a)
+  rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+  have hm1 : AllGe m R1.regs := fun a ha => hU a (by simp [ha])
+  have hm2 : AllGe m S1.regs := fun a ha => hU a (by simp [ha])
+  have hnR : m ≤ R1.n := hm1 _ (by rw [TabB.regs_eq]; simp)
+  have hnS : m ≤ S1.n := hm2 _ (by rw [TabB.regs_eq]; simp)
+  have hkR : AllGe m (Cols.regs R1.key) := fun a ha => hm1 a (by rw [TabB.regs_eq]; simp [ha])
+  have hvR : AllGe m (Cols.regs R1.val) := fun a ha => hm1 a (by rw [TabB.regs_eq]; simp [ha])
+  have hkS : AllGe m (Cols.regs S1.key) := fun a ha => hm2 a (by rw [TabB.regs_eq]; simp [ha])
+  have hvS : AllGe m (Cols.regs S1.val) := fun a ha => hm2 a (by rw [TabB.regs_eq]; simp [ha])
+  refine (Typed.catB hnR hnS).bind fun ⟨n, off⟩ hno => ?_
+  obtain ⟨hn, hoff⟩ := hno
+  dsimp only at hn hoff ⊢
+  refine Typed.wordsB.bind fun w hw => Typed.scatterB.bind fun tag htag => ?_
+  refine (Typed.concatBOf (S := []) (Col.sizes R1.key + 1) n R1.n S1.n off R1.key S1.key (Nat.lt_succ_self _)
+    (.inl hn) hnR hnS hkR hkS).bind fun ks hks => ?_
+  refine (Typed.concatBOf (S := []) (Col.sizes R1.val + 1) n R1.n S1.n off R1.val S1.val (Nat.lt_succ_self _)
+    (.inl hn) hnR hnS hvR hvS).bind fun vs hvs => ?_
+  have hks' : AllGe m (Cols.regs ks) := fun a ha => (hks a ha).resolve_right (by simp)
+  have hvs' : AllGe m (Cols.regs vs) := fun a ha => (hvs a ha).resolve_right (by simp)
+  refine (Typed.ascSeenB (ks ++ vs) hn (by
+    intro a ha; rw [Cols.regs_append, List.mem_append] at ha; exact ha.elim (hks' a) (hvs' a))).bind fun q hq => ?_
+  obtain ⟨M, g, f, p⟩ := q
+  obtain ⟨hM, hg, hf, hp⟩ := hq
+  dsimp only at hM hg hf hp ⊢
+  refine Typed.gatherB.bind fun ts hts => (Typed.groupFoldB hn hg hM hts).bind fun mn hmn =>
+    (Typed.groupFoldB hn hg hM hts).bind fun mx hmx => (hkeep hM hmn hmx).bind fun kp hkp =>
+    (Typed.whereB hM hkp).bind fun q hq => ?_
+  obtain ⟨k, sel⟩ := q
+  obtain ⟨hk, hsel⟩ := hq
+  dsimp only at hk hsel ⊢
+  refine Typed.gatherB.bind fun i1 hi1 => Typed.gatherB.bind fun ix hix =>
+    (Typed.gatherCols hk n ks hn hks').bind fun c1 hc1 => (Typed.gatherCols hk n vs hn hvs').bind fun c2 hc2 =>
+    Typed.pure fun a ha => ?_
+  simp only [TabB.regs, Cols.regs_append, List.mem_cons, List.mem_append] at ha
+  rcases ha with rfl | ha | ha
+  · exact hk
+  · exact hc1 a ha
+  · exact hc2 a ha
+
+end Rel.Lang.Plan
