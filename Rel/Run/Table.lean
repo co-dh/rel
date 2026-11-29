@@ -185,7 +185,7 @@ def _root_.Rel.Lang.PF.fillBad (dir : String) : {o b : Bool} → {F : Lang.PF Ob
     Lang.PF.Cols o F n → IO Unit
   | _, _, .one, _, _, _, _ => pure ()
   | _, _, .const _, _, p, own, x => fillBad dir p own x
-  | _, _, .X, _, _, _, _ => pure ()
+  | _, _, .X _, _, _, _, _ => pure ()
   | _, _, .sum f g _, _, p, own, s => sumFill dir p own (fun q w x => Lang.PF.fillBad (o := true) (F := f) dir q w x)
       (fun q w y => Lang.PF.fillBad (o := true) (F := g) dir q w y) (scView _ s)
   | _, _, .prod _ _ _, _, p, own, x => do
@@ -267,13 +267,13 @@ def _root_.Rel.Lang.PF.readCols (o : Bool) : {b : Bool} → (F : Lang.PF Obj b) 
   | _, .const A, dir, fd, p, m => do
     let (fx, x) ← readValsB o A dir p
     same (F := ValsB o A) fd m fx x
-  | _, .X, _, _, _, _ => pure ()
+  | _, .X _, _, _, _, _ => pure ()
   | _, .sum f g hc, dir, fd, p, m => do
-    let (ft, ⟨n, v⟩) ← readSumOf (Obj.band (f.app .one) (g.app .one)) dir p
+    let (ft, ⟨n, v⟩) ← readSumOf (Obj.band (f.app fun _ => .one) (g.app fun _ => .one)) dir p
       (fun q => do let x ← Lang.PF.readCols true f dir fd q m; return (file dir q, ⟨m, x⟩))
       (fun q => do let y ← Lang.PF.readCols true g dir fd q m; return (file dir q, ⟨m, y⟩))
     let v ← same (F := fun k => SV (fun l => Lang.PF.Cols true f l) (fun r => Lang.PF.Cols true g r) k
-      (Obj.band (f.app .one) (g.app .one))) fd m ft ⟨n, v⟩
+      (Obj.band (f.app fun _ => .one) (g.app fun _ => .one))) fd m ft ⟨n, v⟩
     if let .gen .. := v then unless o do Lang.PF.fillBad (o := o) (F := .sum f g hc) (n := m) dir p (Array.replicate m.toNat true) v.cols
     return v.cols
   | _, .prod f g _, dir, fd, p, m => do
@@ -537,7 +537,7 @@ def symIn : Obj → Bool
 def _root_.Rel.Lang.PF.symIn : {b : Bool} → Lang.PF Obj b → Bool
   | _, .one => false
   | _, .const A => symIn A
-  | _, .X => false
+  | _, .X _ => false
   | _, .sum f g _ | _, .prod f g _ => Lang.PF.symIn f || Lang.PF.symIn g
 end
 
@@ -681,9 +681,9 @@ def _root_.Rel.Lang.PF.encCols (path : String) (o : Bool) : {b : Bool} → (F : 
   | _, .const A, m, es => do
     let ⟨n, x, es⟩ ← encValsB path o A es
     if h : n = m then pure (h ▸ x, es) else .error s!"{path}: a shape column of {n} rows, the tree has {m} nodes"
-  | _, .X, _, es => pure ((), es)
+  | _, .X _, _, es => pure ((), es)
   | _, .sum f g _, m, es => do
-    let ⟨n, v, es⟩ ← encSumOf path (Obj.band (f.app .one) (g.app .one))
+    let ⟨n, v, es⟩ ← encSumOf path (Obj.band (f.app fun _ => .one) (g.app fun _ => .one))
       (fun es => do let ⟨x, es⟩ ← Lang.PF.encCols path true f m es; pure ⟨m, x, es⟩)
       (fun es => do let ⟨y, es⟩ ← Lang.PF.encCols path true g m es; pure ⟨m, y, es⟩) es
     if h : n = m then pure ((h ▸ v).cols, es) else .error s!"{path}: a shape sum of {n} rows, the tree has {m} nodes"

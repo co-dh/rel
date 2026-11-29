@@ -766,7 +766,7 @@ theorem Lang.PF.cellsOkOn_wf : {o b : Bool} → {F : Lang.PF Obj b} → {n : USi
     {P : Fin n.toNat → Bool} → {Q : Fin n.toNat → Prop} → (∀ i, Q i ↔ P i = true) → Lang.PF.cellsOkOn x P = true →
     Lang.PF.WFOn x Q
   | _, _, .one, _, _, _, _, _, _ => trivial
-  | _, _, .X, _, _, _, _, _, _ => trivial
+  | _, _, .X _, _, _, _, _, _, _ => trivial
   | _, _, .const _, _, x, _, _, hQ, h => ValsB.cellsOkOn_wf x hQ h
   | _, _, .prod _ _ _, _, x, _, _, hQ, h => by
     simp only [Lang.PF.cellsOkOn, Bool.and_eq_true] at h
@@ -1083,7 +1083,7 @@ theorem Lang.PF.concat_row : {o b : Bool} → {F : Lang.PF Obj b} → {n₁ n₂
         Lang.PF.row z c =
           if hc : c.1 < n₁.toNat then Lang.PF.row x ⟨c.1, hc⟩ else Lang.PF.row y ⟨c.1 - n₁.toNat, by omega⟩
   | _, _, .one, _, _, _, _, _, _, _, _, _, _, _, _, c, _ => by split <;> rfl
-  | _, _, .X, _, _, _, _, _, _, _, _, _, _, _, _, c, _ => by split <;> rfl
+  | _, _, .X _, _, _, _, _, _, _, _, _, _, _, _, _, c, _ => by split <;> rfl
   | _, _, .const _, _, _, _, hn, x, y, _, h, _, _, hx, hy, c, hP => ValsB.concat_row hn x y h hx hy c hP
   | _, _, .prod _ _ _, _, _, _, hn, x, y, _, h, _, _, hx, hy, c, hP => by
     simp only [Lang.PF.concat, bind, Except.bind, pure, Except.pure] at h
@@ -1158,7 +1158,7 @@ theorem Lang.PF.concat_wf : {o b : Bool} → {F : Lang.PF Obj b} → {n₁ n₂ 
     {P₁ : Fin n₁.toNat → Prop} → {P₂ : Fin n₂.toNat → Prop} → Lang.PF.WFOn x P₁ → Lang.PF.WFOn y P₂ →
       Lang.PF.WFOn z fun c => if hc : c.1 < n₁.toNat then P₁ ⟨c.1, hc⟩ else P₂ ⟨c.1 - n₁.toNat, by omega⟩
   | _, _, .one, _, _, _, _, _, _, _, _, _, _, _, _ => trivial
-  | _, _, .X, _, _, _, _, _, _, _, _, _, _, _, _ => trivial
+  | _, _, .X _, _, _, _, _, _, _, _, _, _, _, _, _ => trivial
   | _, _, .const _, _, _, _, hn, _, _, _, h, _, _, hx, hy => ValsB.concat_wf hn h hx hy
   | _, _, .prod _ _ _, _, _, _, hn, _, _, _, h, _, _, hx, hy => by
     simp only [Lang.PF.concat, bind, Except.bind, pure, Except.pure] at h

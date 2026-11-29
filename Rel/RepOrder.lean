@@ -292,7 +292,7 @@ theorem sumLt_of_codes {va vb : USize → Type} {α β : Type} {n : USize} {bd :
 
 /-- A band shape row's key is `1+t`'s: `Lang.PF.optEl` reads the null as `inl ()`, a value as its `inr`. -/
 theorem Lang.PF.optEl_key {a b c : Bool} (f : Lang.PF Obj a) (g : Lang.PF Obj b) (e : c = (a || b)) {t : QAtomicType}
-    (h : Obj.band (f.app .one) (g.app .one) = some t) (v : Option (El t)) :
+    (h : Obj.band (f.app fun _ => .one) (g.app fun _ => .one) = some t) (v : Option (El t)) :
     (Lang.PF.sum f g e).shKey (Lang.PF.optEl f g h v) = (Obj.opt (.atom t)).key (v.elim (.inl ()) .inr) := by
   -- `optEl` takes `Obj.band_some h` apart with a motive that ignores it
   have k : ∀ {a b : Prop} {α : Type} (c : α) (p : a ∧ b), @And.rec a b (fun _ => α) (fun _ _ => c) p = c :=
@@ -395,7 +395,7 @@ theorem Lang.PF.lt_of_codes : {o b : Bool} → {F : Lang.PF Obj b} → {n : USiz
       F.shKey (Lang.PF.row x i) < F.shKey (Lang.PF.row x i')
   | _, _, .one, _, _, _, _, es, hes, _, _, _, _, _, _, h => by
     simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys] at h
-  | _, _, .X, _, _, _, _, es, hes, _, _, _, _, _, _, h => by
+  | _, _, .X _, _, _, _, _, es, hes, _, _, _, _, _, _, h => by
     simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys] at h
   | _, _, .const _, _, x, P, hw, _, hes, _, hc, i, i', hPi, hPi', h => ValsB.lt_of_codes x P hw hes hc i i' hPi hPi' h
   | _, _, .prod f g _, n, x, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by

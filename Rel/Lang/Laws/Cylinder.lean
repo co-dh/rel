@@ -149,7 +149,7 @@ theorem Obj.key_inj : (A : Obj) → (x y : A.El) → A.key x = A.key y → x = y
 /-- The keys of the shape rows of `F` tell them apart, `Obj.key_inj` of `F(1)`. -/
 theorem PF.shKey_inj : {b : Bool} → (F : Lang.PF Obj b) → (x y : F.Sh.1) → F.shKey x = F.shKey y → x = y
   | _, .one, _, _, _ => rfl
-  | _, .X, _, _, _ => rfl
+  | _, .X _, _, _, _ => rfl
   | _, .const A, x, y, h => Obj.key_inj A x y h
   | _, .prod f g _, x, x', h => by
     simp only [Lang.PF.shKey] at h

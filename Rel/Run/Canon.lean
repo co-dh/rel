@@ -50,7 +50,7 @@ def Lang.PF.cols : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang
     Except String (List (AscKey × Enc))
   | _, _, .one, _, _ => .ok []
   | _, _, .const _, _, x => ValsB.cols x
-  | _, _, .X, _, _ => .ok []
+  | _, _, .X _, _, _ => .ok []
   | _, _, .sum f g _, _, s => sumColsOf (fun x => Lang.PF.cols (o := true) (F := f) x)
       (fun y => Lang.PF.cols (o := true) (F := g) y) (scView _ s)
   | _, _, .prod _ _ _, _, x => do pure ((← Lang.PF.cols x.1) ++ (← Lang.PF.cols x.2))

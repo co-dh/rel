@@ -155,7 +155,7 @@ def _root_.Rel.ValsB.Shape : {o : Bool} → {A : Obj} → {n : USize} → ValsB 
 def _root_.Rel.Lang.PF.Shape : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Prop
   | _, _, .one, _, _ => True
   | _, _, .const _, _, x => ValsB.Shape x
-  | _, _, .X, _, _ => True
+  | _, _, .X _, _, _ => True
   | _, _, .sum f g _, _, s => sumShapeOf (fun x => Lang.PF.Shape (o := true) (F := f) x)
       (fun y => Lang.PF.Shape (o := true) (F := g) y) (scView _ s)
   | _, _, .prod _ _ _, _, x => Lang.PF.Shape x.1 ∧ Lang.PF.Shape x.2
@@ -278,7 +278,7 @@ theorem _root_.Rel.Lang.PF.fillBad_wf (dir : String) : {o b : Bool} → (F : Lan
     ∀ {u : PUnit} {st st' : Void IO.RealWorld}, Lang.PF.fillBad dir p own s st = .ok u st' →
     ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ own.getD i.1 true = true) → Lang.PF.WFOn s P
   | _, _, .one, _, _, _, _, _, _, _, _, _, _, _ => trivial
-  | _, _, .X, _, _, _, _, _, _, _, _, _, _, _ => trivial
+  | _, _, .X _, _, _, _, _, _, _, _, _, _, _, _ => trivial
   | _, _, .const A, _, p, own, x, hS, _, st, st', h, P, hP => by
     rw [Lang.PF.fillBad] at h
     exact Rel.Lang.Table.fillBad_wf dir A p own x hS h P hP
@@ -410,7 +410,7 @@ theorem _root_.Rel.Lang.PF.readCols_wf : (o : Bool) → {b : Bool} → (F : Lang
     ∀ {dir fd p : String} {m : USize} {s s' : Void IO.RealWorld} {r : Lang.PF.Cols o F m},
     Lang.PF.readCols o F dir fd p m s = .ok r s' → Lang.PF.Shape r ∧ (o = false → Lang.PF.WFOn r fun _ => True)
   | o, _, .one, dir, fd, p, m, s, s', r, h => ⟨trivial, fun _ => trivial⟩
-  | o, _, .X, dir, fd, p, m, s, s', r, h => ⟨trivial, fun _ => trivial⟩
+  | o, _, .X _, dir, fd, p, m, s, s', r, h => ⟨trivial, fun _ => trivial⟩
   | o, _, .const A, dir, fd, p, m, s, s', r, h => by
     rw [Lang.PF.readCols] at h
     obtain ⟨⟨fx, x⟩, s1, h1, h⟩ := io_bind_ok h

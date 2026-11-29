@@ -71,7 +71,7 @@ def OTy.toExpr : OTy → Lean.Expr
 def PF.toExpr : {c : Bool} → PF OTy c → Lean.Expr
   | _, .one => .app (.const ``Lang.PF.one []) (.const ``Obj [])
   | _, .const A => Lean.mkApp2 (.const ``Lang.PF.const []) (.const ``Obj []) A.toExpr
-  | _, .X => .app (.const ``Lang.PF.X []) (.const ``Obj [])
+  | _, .X i => Lean.mkApp2 (.const ``Lang.PF.X []) (.const ``Obj []) (Lean.toExpr i)
   | c, .sum (a := a) (b := b) f g _ => Lean.mkAppN (.const ``Lang.PF.sum []) #[.const ``Obj [], boolExpr a, boolExpr b,
       boolExpr c, f.toExpr, g.toExpr, Lean.mkApp2 (.const ``Eq.refl [1]) (.const ``Bool []) (boolExpr c)]
   | c, .prod (a := a) (b := b) f g _ => Lean.mkAppN (.const ``Lang.PF.prod []) #[.const ``Obj [], boolExpr a, boolExpr b,
@@ -94,7 +94,7 @@ partial def PF.ofExpr (e : Lean.Expr) : Option ((b : Bool) × PF OTy b) :=
   match e.getAppFn, e.getAppArgs with
   | .const ``Lang.PF.one _, #[_] => some ⟨true, .one⟩
   | .const ``Lang.PF.const _, #[_, A] => some ⟨true, .const (OTy.ofExpr A)⟩
-  | .const ``Lang.PF.X _, #[_] => some ⟨false, .X⟩
+  | .const ``Lang.PF.X _, #[_, i] => do let k ← i.nat?; some ⟨false, .X k⟩
   | .const ``Lang.PF.sum _, #[_, _, _, _, f, g, _] => do
     let ⟨a, f⟩ ← PF.ofExpr f; let ⟨b, g⟩ ← PF.ofExpr g; some ⟨a || b, .sum f g rfl⟩
   | .const ``Lang.PF.prod _, #[_, _, _, _, f, g, _] => do
@@ -337,7 +337,7 @@ def _root_.Rel.Obj.atoms : Obj → List Rel.QAtomicType
 
 /-- The atoms of the constants of `F`. -/
 def PF.atoms : {b : Bool} → PF Obj b → List Rel.QAtomicType
-  | _, .one | _, .X => []
+  | _, .one | _, .X _ => []
   | _, .const A => A.atoms
   | _, .sum f g _ | _, .prod f g _ => f.atoms ++ g.atoms
 end
@@ -368,7 +368,7 @@ def _root_.Rel.Obj.inst (ph : List Rel.QAtomicType) (σ : List Obj) : Obj → Ob
 /-- `F` with `Obj.inst` applied to the objects of its constants. -/
 def PF.inst (ph : List Rel.QAtomicType) (σ : List Obj) : {b : Bool} → PF Obj b → PF Obj b
   | _, .one => .one
-  | _, .X => .X
+  | _, .X i => .X i
   | _, .const A => .const (A.inst ph σ)
   | _, .sum f g h => .sum (f.inst ph σ) (g.inst ph σ) h
   | _, .prod f g h => .prod (f.inst ph σ) (g.inst ph σ) h
@@ -980,7 +980,7 @@ def objOf (objs : Objs) (dp : Pos) : OTy → Except Err Obj
 /-- `F` with its constants' objects read by `objOf`. -/
 def pfObjOf (objs : Objs) (dp : Pos) : {c : Bool} → PF OTy c → Except Err (PF Obj c)
   | _, .one => pure .one
-  | _, .X => pure .X
+  | _, .X i => pure (.X i)
   | _, .const A => return .const (← objOf objs dp A)
   | _, .sum f g h => return .sum (← pfObjOf objs dp f) (← pfObjOf objs dp g) h
   | _, .prod f g h => return .prod (← pfObjOf objs dp f) (← pfObjOf objs dp g) h
@@ -1327,7 +1327,7 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
   | [x, y] => do unify p s!"the source of {o.sym}" s (← oty env [] x); unify p s!"the target of {o.sym}" t (← oty env [] y)
   | _ => throw ⟨p, s!"{o.sym} takes at most two objects, found {objs.length}"⟩
   if o == .alpha then match zonk (← Lean.getMCtx) t with
-    | .fix F => letI : PF.Ob OTy := ⟨env.one, .prod, .sum⟩; unify p "the source of α, F(fix F)" s (F.app (.fix F))
+    | .fix F => letI : PF.Ob OTy := ⟨env.one, .prod, .sum⟩; unify p "the source of α, F(fix F)" s (F.app fun _ => .fix F)
     | _ => unify p "the source of α, 1 + B×[B]" s (.sum a (.prod b (.arr b))); unify p "the target of α, [B]" t (.arr b)
   pure (.rel q s t)
 
@@ -1690,7 +1690,7 @@ mutual
     where `G` is constant; two places with other objects need two positions (P3, architecture §8.1 item 1). -/
 partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PFS OTy × Option (Pre × OTy × OTy)) := do
   let any := match s with | .mv _ => true | _ => false
-  if t == a && (s == b || any) then return (⟨_, .X⟩, some (.var p k a b none, a, b))
+  if t == a && (s == b || any) then return (⟨_, .X 0⟩, some (.var p k a b none, a, b))
   -- both parts' positions are one position: the same objects, whichever term stands for it
   let two (mk : PFS OTy → PFS OTy → PFS OTy) (x y : PFS OTy × Option (Pre × OTy × OTy)) :
       M (PFS OTy × Option (Pre × OTy × OTy)) := match x.2, y.2 with
@@ -1709,7 +1709,7 @@ partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PFS OTy × O
   | .arr t₁, .arr s₁ | .arr t₁, s₁@(.mv _) =>
     let (g₁, u₁, m₁) ← hyloG p k a b t₁ s₁
     if !m₁ then return (⟨_, .const t⟩, none)
-    return (⟨_, .X⟩, some (.prim mapRow [g₁] (.arr t₁) (.arr u₁) none, .arr t₁, .arr u₁))
+    return (⟨_, .X 0⟩, some (.prim mapRow [g₁] (.arr t₁) (.arr u₁) none, .arr t₁, .arr u₁))
   | _, _ =>
     if t == s || any then return (⟨_, .const t⟩, none)
     throw ⟨p, s!"hylo(c, S): c's target and S's source differ at {t} against {s}, which is neither {a} against {b} \
@@ -1721,7 +1721,7 @@ partial def hyloPF (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (PFS OTy × O
 partial def hyloG (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (Pre × OTy × Bool) := do
   match ← hyloPF p k a b t s with
   | (_, none) => return (.id t, t, false)
-  | (G, some (R, A, B)) => return (PF.map preAlg G.2 (A := A) (B := B) R, G.2.app B, true)
+  | (G, some (R, A, B)) => return (PF.map preAlg G.2 (σ := fun _ => A) (τ := fun _ => B) (fun _ => R), G.2.app fun _ => B, true)
 end
 
 /-- `⦇h⦈` on a `fix F` (the left factor's target), the book's `hylo(α°, h)`, `h : F(B) ⟶ B`: `F` read off
@@ -1732,7 +1732,7 @@ def hyloFold (env : Env) (p : Pos) (F : PF OTy true) (h : Arg) : M Arg := inScop
   let a : OTy := .fix F
   let k ← modifyGet fun st => (st.fixes, { st with fixes := st.fixes + 1 })
   let _ : PF.Ob OTy := ⟨env.one, .prod, .sum⟩
-  let t := F.app a
+  let t := F.app fun _ => a
   let mc ← Lean.getMCtx
   let (gx, gb, _) ← hyloG p k a (zonk mc b) (zonk mc t) (zonk mc s')
   unify p "the source of the fold's algebra h, F(B)" s' gb
@@ -2072,7 +2072,7 @@ def OTy.mvs : OTy → List Lean.MVarId
   | .base _ => []
   | .fix F => F.mvs
 def PF.mvs : {c : Bool} → PF OTy c → List Lean.MVarId
-  | _, .one | _, .X => []
+  | _, .one | _, .X _ => []
   | _, .const A => A.mvs
   | _, .sum f g _ | _, .prod f g _ => f.mvs ++ g.mvs
 end
@@ -2085,7 +2085,7 @@ def OTy.bases : OTy → List String
   | .mv _ => []
   | .fix F => F.bases
 def PF.bases : {c : Bool} → PF OTy c → List String
-  | _, .one | _, .X => []
+  | _, .one | _, .X _ => []
   | _, .const A => A.bases
   | _, .sum f g _ | _, .prod f g _ => f.bases ++ g.bases
 end
@@ -2553,7 +2553,7 @@ def OTy.fixed (objs : Objs) : OTy → Bool
   | .mv _ => false
   | .fix F => F.fixed objs
 def PF.fixed (objs : Objs) : {c : Bool} → PF OTy c → Bool
-  | _, .one | _, .X => true
+  | _, .one | _, .X _ => true
   | _, .const A => A.fixed objs
   | _, .sum f g _ | _, .prod f g _ => f.fixed objs && g.fixed objs
 end

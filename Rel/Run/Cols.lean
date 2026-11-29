@@ -157,7 +157,7 @@ def Lang.PF.cellsOkOn : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} →
     (Fin n.toNat → Bool) → Bool
   | _, _, .one, _, _, _ => true
   | _, _, .const _, _, x, P => ValsB.cellsOkOn x P
-  | _, _, .X, _, _, _ => true
+  | _, _, .X _, _, _, _ => true
   | _, _, .sum f g _, _, s, P => sumCellsOk (fun x P => Lang.PF.cellsOkOn (o := true) (F := f) x P)
       (fun y P => Lang.PF.cellsOkOn (o := true) (F := g) y P) P (scView _ s)
   | _, _, .prod _ _ _, _, x, P => Lang.PF.cellsOkOn x.1 P && Lang.PF.cellsOkOn x.2 P
@@ -296,7 +296,7 @@ def Lang.PF.concat : {o b : Bool} → {F : Lang.PF Obj b} → {n₁ n₂ : USize
     Lang.PF.Cols o F n₂ → Except String (Lang.PF.Cols o F n)
   | _, _, .one, _, _, _, _, _ => pure ()
   | _, _, .const _, _, _, n, x, y => ValsB.concat n x y
-  | _, _, .X, _, _, _, _, _ => pure ()
+  | _, _, .X _, _, _, _, _, _ => pure ()
   | _, _, .sum f g _, _, _, n, s₁, s₂ => sumCatOf n (fun x y => Lang.PF.concat (o := true) (F := f) n x y)
       (fun x y => Lang.PF.concat (o := true) (F := g) n x y) (scView _ s₁) (scView _ s₂)
   | _, _, .prod _ _ _, _, _, n, x, y => do pure (← Lang.PF.concat n x.1 y.1, ← Lang.PF.concat n x.2 y.2)

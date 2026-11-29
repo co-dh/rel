@@ -244,7 +244,7 @@ theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → 
 theorem Lang.PF.none_wf : {b : Bool} → (F : Lang.PF Obj b) → {x : Lang.PF.Cols false F 0} → Lang.PF.none F = .ok x →
     Lang.PF.WFOn x fun _ => True
   | _, .one, _, _ => trivial
-  | _, .X, _, _ => trivial
+  | _, .X _, _, _ => trivial
   | _, .const A, _, h => Vals.none_wf A h
   | _, .prod f g _, x, h => by
     simp only [Lang.PF.none, bind, Except.bind, pure, Except.pure] at h
@@ -309,7 +309,7 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
 theorem Lang.PF.zeros_ok : {b : Bool} → (F : Lang.PF Obj b) → (n : USize) → {x : Lang.PF.Cols true F n} →
     Lang.PF.zeros F n = .ok x → Lang.PF.WFOn x fun _ => False
   | _, .one, _, _, _ => trivial
-  | _, .X, _, _, _ => trivial
+  | _, .X _, _, _, _ => trivial
   | _, .const A, n, _, h => Vals.zeros_ok A n _ h
   | _, .prod f g _, n, x, h => by
     simp only [Lang.PF.zeros, bind, Except.bind, pure, Except.pure] at h

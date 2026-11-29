@@ -15,9 +15,9 @@ def PF.join : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.Sh.1) → 
     G.El X
   | _, .one, _, _, _, _ => ()
   | _, .const _, _, s, _, _ => s
-  | _, .X, _, _, [t], _ => t
-  | _, .X, _, _, [], h => absurd h (by simp [PF.Sh])
-  | _, .X, _, _, _ :: _ :: _, h => absurd h (by simp [PF.Sh])
+  | _, .X _, _, _, [t], _ => t
+  | _, .X _, _, _, [], h => absurd h (by simp [PF.Sh])
+  | _, .X _, _, _, _ :: _ :: _, h => absurd h (by simp [PF.Sh])
   | _, .sum f g _, _, s, ts, h => match s with
     | .inl s => Sum.inl (f.join s ts h)
     | .inr s => Sum.inr (g.join s ts h)
@@ -34,9 +34,9 @@ theorem PF.split_join : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.
   | _, .const _, _, _, ts, h => by
     obtain rfl : ts = [] := List.length_eq_zero_iff.1 h
     rfl
-  | _, .X, _, _, [t], _ => rfl
-  | _, .X, _, _, [], h => absurd h (by simp [PF.Sh])
-  | _, .X, _, _, _ :: _ :: _, h => absurd h (by simp [PF.Sh])
+  | _, .X _, _, _, [t], _ => rfl
+  | _, .X _, _, _, [], h => absurd h (by simp [PF.Sh])
+  | _, .X _, _, _, _ :: _ :: _, h => absurd h (by simp [PF.Sh])
   | _, .sum f g _, _, s, ts, h => match s with
     | .inl s => by
       have := f.split_join s ts h; simp only [PF.join, PF.split, this]
@@ -53,7 +53,7 @@ theorem PF.join_split : {b : Bool} → (G : PF Obj b) → {X : Type} → (x : G.
     G.join (G.split x).1 (G.split x).2 (G.split_len x) = x
   | _, .one, _, _ => rfl
   | _, .const _, _, _ => rfl
-  | _, .X, _, _ => rfl
+  | _, .X _, _, _ => rfl
   | _, .sum f g _, _, x => match x with
     | .inl a => by simp only [PF.split, PF.join, f.join_split a]
     | .inr b => by simp only [PF.split, PF.join, g.join_split b]

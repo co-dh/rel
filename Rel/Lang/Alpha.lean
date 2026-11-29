@@ -18,7 +18,7 @@ namespace Rel.Lang
 def PF.relator : {b : Bool} → PF Obj b → Core.Relator
   | _, .one => .const Unit
   | _, .const C => .const C.El
-  | _, .X => .idR
+  | _, .X _ => .idR
   | _, .sum F G _ => .sum F.relator G.relator
   | _, .prod F G _ => .prod F.relator G.relator
 
@@ -26,10 +26,10 @@ def PF.relator : {b : Bool} → PF Obj b → Core.Relator
 abbrev PF.El {b : Bool} (F : PF Obj b) (X : Type) : Type := F.relator.F X
 
 /-- The element of `F(A)` (an object) that an element of `F` of the elements of `A` stands for. -/
-def PF.toEl : {b : Bool} → (F : PF Obj b) → {A : Obj} → F.El A.El → Obj.El (F.app A)
+def PF.toEl : {b : Bool} → (F : PF Obj b) → {A : Obj} → F.El A.El → Obj.El (F.app fun _ => A)
   | _, .one, _, x => x
   | _, .const _, _, x => x
-  | _, .X, _, x => x
+  | _, .X _, _, x => x
   | _, .sum F G _, _, x => match x with
     | .inl a => .inl (F.toEl a)
     | .inr b => .inr (G.toEl b)
@@ -40,7 +40,7 @@ def PF.toEl : {b : Bool} → (F : PF Obj b) → {A : Obj} → F.El A.El → Obj.
 def PF.split : {b : Bool} → (G : PF Obj b) → {X : Type} → G.El X → G.Sh.1 × List X
   | _, .one, _, _ => ((), [])
   | _, .const _, _, x => (x, [])
-  | _, .X, _, x => ((), [x])
+  | _, .X _, _, x => ((), [x])
   | _, .sum f g _, _, x => match x with
     | .inl a => ((Sum.inl (f.split a).1 : Sum _ _), (f.split a).2)
     | .inr b => ((Sum.inr (g.split b).1 : Sum _ _), (g.split b).2)
@@ -51,7 +51,7 @@ theorem PF.split_len : {b : Bool} → (G : PF Obj b) → {X : Type} → (x : G.E
     (G.split x).2.length = G.Sh.2 (G.split x).1
   | _, .one, _, _ => rfl
   | _, .const _, _, _ => rfl
-  | _, .X, _, _ => rfl
+  | _, .X _, _, _ => rfl
   | _, .sum f g _, _, x => match x with
     | .inl a => f.split_len a
     | .inr b => g.split_len b
@@ -69,7 +69,7 @@ def PF.alpha (F : PF Obj true) (x : F.El (Obj.fix F).El) : (Obj.fix F).El :=
     simpa using e⟩
 
 /-- `⟦α⟧`: `F(fix F)` is `F.El (fix F).El` read through `PF.toEl`. -/
-def PF.alphaDen (F : PF Obj true) : Core.Rel (Obj.El (F.app (.fix F))) (Obj.El (.fix F)) :=
+def PF.alphaDen (F : PF Obj true) : Core.Rel (Obj.El (F.app fun _ => .fix F)) (Obj.El (.fix F)) :=
   fun u t => ∃ x : F.El (Obj.fix F).El, F.toEl x = u ∧ F.alpha x = t
 
 end Rel.Lang

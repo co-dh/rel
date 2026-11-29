@@ -322,7 +322,7 @@ def objExpr : Obj → Lean.Expr
 def pfExpr : {c : Bool} → Rel.Lang.PF Obj c → Lean.Expr
   | _, .one => mkApp (mkConst ``Rel.Lang.PF.one) (mkConst ``Rel.Obj)
   | _, .const A => mkApp2 (mkConst ``Rel.Lang.PF.const) (mkConst ``Rel.Obj) (objExpr A)
-  | _, .X => mkApp (mkConst ``Rel.Lang.PF.X) (mkConst ``Rel.Obj)
+  | _, .X i => mkApp2 (mkConst ``Rel.Lang.PF.X) (mkConst ``Rel.Obj) (toExpr i)
   | c, .sum (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.sum)
     #[mkConst ``Rel.Obj, toExpr a, toExpr b, toExpr c, pfExpr f, pfExpr g, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (toExpr c)]
   | c, .prod (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.prod)
@@ -343,7 +343,7 @@ def otyExpr : OTy → Lean.Expr
 def pfOtyExpr : {c : Bool} → Rel.Lang.PF OTy c → Lean.Expr
   | _, .one => mkApp (mkConst ``Rel.Lang.PF.one) (mkConst ``Rel.Lang.OTy)
   | _, .const A => mkApp2 (mkConst ``Rel.Lang.PF.const) (mkConst ``Rel.Lang.OTy) (otyExpr A)
-  | _, .X => mkApp (mkConst ``Rel.Lang.PF.X) (mkConst ``Rel.Lang.OTy)
+  | _, .X i => mkApp2 (mkConst ``Rel.Lang.PF.X) (mkConst ``Rel.Lang.OTy) (toExpr i)
   | c, .sum (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.sum)
     #[mkConst ``Rel.Lang.OTy, toExpr a, toExpr b, toExpr c, pfOtyExpr f, pfOtyExpr g, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (toExpr c)]
   | c, .prod (a := a) (b := b) f g _ => mkAppN (mkConst ``Rel.Lang.PF.prod)

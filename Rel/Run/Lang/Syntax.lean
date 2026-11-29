@@ -45,7 +45,7 @@ def Obj.decEq : (a b : Obj) → Decidable (a = b)
     isFalse (by intro e; cases e)
 def PF.decEq : {c : Bool} → (x y : PF Obj c) → Decidable (x = y)
   | _, .one, .one => isTrue rfl
-  | _, .X, .X => isTrue rfl
+  | _, .X i, .X j => if h : i = j then isTrue (h ▸ rfl) else isFalse fun e => h (by injection e)
   | _, .const a, .const b => match Obj.decEq a b with
     | isTrue h1 => isTrue (by subst h1; rfl)
     | isFalse h => isFalse fun e => by cases e; exact h rfl
@@ -71,9 +71,9 @@ def PF.decEq : {c : Bool} → (x y : PF Obj c) → Decidable (x = y)
     else isFalse fun e => ha (by injection e)
   | _, .one, .const _ | _, .one, .sum .. | _, .one, .prod ..
   | _, .const _, .one | _, .const _, .sum .. | _, .const _, .prod ..
-  | _, .X, .sum .. | _, .X, .prod ..
-  | _, .sum .., .one | _, .sum .., .const _ | _, .sum .., .X | _, .sum .., .prod ..
-  | _, .prod .., .one | _, .prod .., .const _ | _, .prod .., .X | _, .prod .., .sum .. =>
+  | _, .X _, .sum .. | _, .X _, .prod ..
+  | _, .sum .., .one | _, .sum .., .const _ | _, .sum .., .X _ | _, .sum .., .prod ..
+  | _, .prod .., .one | _, .prod .., .const _ | _, .prod .., .X _ | _, .prod .., .sum .. =>
     isFalse (by intro e; cases e)
 end
 instance : DecidableEq Obj := Obj.decEq

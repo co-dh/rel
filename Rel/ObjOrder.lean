@@ -54,7 +54,7 @@ null `inl` first), a product its components' keys side by side, `1` and `X` noth
 def Lang.PF.shKey : {b : Bool} → (F : Lang.PF Obj b) → F.Sh.1 → List Nat
   | _, .one, _ => []
   | _, .const A, x => A.key x
-  | _, .X, _ => []
+  | _, .X _, _ => []
   | _, .sum f g _, x => match (x : Sum f.Sh.1 g.Sh.1) with
     | .inl x => 0 :: f.shKey x
     | .inr y => 1 :: g.shKey y
@@ -131,7 +131,7 @@ theorem Obj.key_prefix : (A : Obj) → (x y : A.El) → (r s : List Nat) →
 theorem Lang.PF.shKey_prefix : {b : Bool} → (F : Lang.PF Obj b) → (x y : F.Sh.1) → (r s : List Nat) →
     F.shKey x ++ r = F.shKey y ++ s → F.shKey x = F.shKey y
   | _, .one, _, _, _, _, _ => rfl
-  | _, .X, _, _, _, _, _ => rfl
+  | _, .X _, _, _, _, _, _ => rfl
   | _, .const A, x, y, r, s, h => Obj.key_prefix A x y r s h
   | _, .prod f g _, x, x', r, s, h => by
     simp only [Lang.PF.shKey, List.append_assoc] at h ⊢

@@ -70,7 +70,7 @@ def Lang.PF.treeCheck : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} →
     (Fin n.toNat → Bool) → Except String Unit
   | _, _, .one, _, _, _ => pure ()
   | _, _, .const _, _, x, P => ValsB.treeCheck x P
-  | _, _, .X, _, _, _ => pure ()
+  | _, _, .X _, _, _, _ => pure ()
   | _, _, .sum f g _, _, s, P => sumTreeOf (fun x P => Lang.PF.treeCheck (o := true) (F := f) x P)
       (fun y P => Lang.PF.treeCheck (o := true) (F := g) y P) P (scView _ s)
   | _, _, .prod _ _ _, _, x, P => do Lang.PF.treeCheck x.1 P; Lang.PF.treeCheck x.2 P
@@ -82,7 +82,7 @@ def Tab.treeCheck {k v : Obj} (R : Tab k v) : Except String Unit := do
   ValsB.treeCheck R.key (fun _ => true); ValsB.treeCheck R.val (fun _ => true)
 
 /-- The tree `root(1, 2)` of `F3 = i64 + X × X`: three nodes in preorder, the root a product row. -/
-abbrev F3 : Lang.PF Obj true := .sum (.const (.atom .i64)) (.prod .X .X rfl) rfl
+abbrev F3 : Lang.PF Obj true := .sum (.const (.atom .i64)) (.prod (.X 0) (.X 0) rfl) rfl
 
 /-- One cell `[0, e)` over the 3 nodes of a tree of `F3` whose child counts are `d` (the root's right: `2, 0, 0`). -/
 def tree3 (d : Fin (3 : USize).toNat → UInt64) (e : UInt64 := 3) : Tab (.fix F3) .one :=

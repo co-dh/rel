@@ -550,7 +550,7 @@ def ValsB.WFOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (F
 def Lang.PF.WFOn : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → (Fin n.toNat → Prop) → Prop
   | _, _, .one, _, _, _ => True
   | _, _, .const _, _, x, P => ValsB.WFOn x P
-  | _, _, .X, _, _, _ => True
+  | _, _, .X _, _, _, _ => True
   | _, _, .sum f g _, _, s, P => sumWFOf (fun x P => Lang.PF.WFOn (o := true) (F := f) x P)
       (fun y P => Lang.PF.WFOn (o := true) (F := g) y P) P (scView _ s)
   | _, _, .prod _ _ _, _, x, P => Lang.PF.WFOn x.1 P ∧ Lang.PF.WFOn x.2 P
@@ -604,7 +604,7 @@ theorem Lang.PF.WFOn_congr : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize
     {P Q : Fin n.toNat → Prop} → (∀ i, P i ↔ Q i) → (Lang.PF.WFOn x P ↔ Lang.PF.WFOn x Q)
   | _, _, .one, _, _, _, _, _ => Iff.rfl
   | _, _, .const _, _, x, _, _, h => ValsB.WFOn_congr x h
-  | _, _, .X, _, _, _, _, _ => Iff.rfl
+  | _, _, .X _, _, _, _, _, _ => Iff.rfl
   | _, _, .sum f g _, _, s, _, _, h => by
     simp only [Lang.PF.WFOn]
     exact sumWFOf_congr (fun x _ _ h => Lang.PF.WFOn_congr x h) (fun y _ _ h => Lang.PF.WFOn_congr y h) h _
@@ -1545,7 +1545,7 @@ theorem Lang.PF.row_of_codes : {o b : Bool} → {F : Lang.PF Obj b} → {n : USi
     ∀ {cs}, es.mapM (ascCol n) = .ok cs →
     ∀ i i' : Fin n.toNat, P i → P i' → seenKey n es i = seenKey n es i' → Lang.PF.row x i = Lang.PF.row x i'
   | _, _, .one, _, _, _, _, _, _, _, _, _, _, _, _, _ => rfl
-  | _, _, .X, _, _, _, _, _, _, _, _, _, _, _, _, _ => rfl
+  | _, _, .X _, _, _, _, _, _, _, _, _, _, _, _, _, _ => rfl
   | _, _, .const _, _, x, P, hw, _, hes, _, hc, i, i', hp, hp', hk => ValsB.row_of_codes x P hw hes hc i i' hp hp' hk
   | _, _, .prod _ _ _, n, x, P, hw, es, hes, cs, hc, i, i', hp, hp', hk => by
     simp only [Lang.PF.cols, bind, Except.bind, pure, Except.pure] at hes
@@ -1742,7 +1742,7 @@ theorem Lang.PF.codes_of_unowned : {b : Bool} → {F : Lang.PF Obj b} → {n : U
     ∀ {cs}, es.mapM (ascCol n) = .ok cs → ∀ i i' : Fin n.toNat, ¬P i → ¬P i' → seenKey n es i = seenKey n es i'
   | _, .one, n, _, _, _, es, hes, _, _, _, _, _, _ => by
     simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
-  | _, .X, n, _, _, _, es, hes, _, _, _, _, _, _ => by
+  | _, .X _, n, _, _, _, es, hes, _, _, _, _, _, _ => by
     simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
   | _, .const _, _, x, P, hw, _, hes, _, hc, i, i', hp, hp' => ValsB.codes_of_unowned x P hw hes hc i i' hp hp'
   | _, .prod _ _ _, n, x, P, hw, es, hes, cs, hc, i, i', hp, hp' => by
@@ -1764,7 +1764,7 @@ theorem Lang.PF.codes_of_unowned : {b : Bool} → {F : Lang.PF Obj b} → {n : U
 
 /-- `Lang.PF.optEl` reads two band rows alike only where they are one: the null `inl ()`, a value its `inr`. -/
 theorem Lang.PF.optEl_inj {a b : Bool} (f : Lang.PF Obj a) (g : Lang.PF Obj b) {t : QAtomicType}
-    (h : Obj.band (f.app .one) (g.app .one) = some t) {v v' : Option (El t)}
+    (h : Obj.band (f.app fun _ => .one) (g.app fun _ => .one) = some t) {v v' : Option (El t)}
     (e : Lang.PF.optEl f g h v = Lang.PF.optEl f g h v') : v = v' := by
   -- `optEl` takes `Obj.band_some h` apart with a motive that ignores it
   have k : ∀ {a b : Prop} {α : Type} (c : α) (p : a ∧ b), @And.rec a b (fun _ => α) (fun _ _ => c) p = c :=
@@ -1908,7 +1908,7 @@ theorem Lang.PF.codes_of_row : {o b : Bool} → {F : Lang.PF Obj b} → {n : USi
     ∀ i i' : Fin n.toNat, P i → P i' → Lang.PF.row x i = Lang.PF.row x i' → seenKey n es i = seenKey n es i'
   | _, _, .one, n, _, _, _, es, hes, _, _, _, _, _, _, _ => by
     simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
-  | _, _, .X, n, _, _, _, es, hes, _, _, _, _, _, _, _ => by
+  | _, _, .X _, n, _, _, _, es, hes, _, _, _, _, _, _, _ => by
     simp only [Lang.PF.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
   | _, _, .const _, _, x, P, hw, _, hes, _, hc, i, i', hp, hp', hr => ValsB.codes_of_row x P hw hes hc i i' hp hp' hr
   | _, _, .prod _ _ _, n, x, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
