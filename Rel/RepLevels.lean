@@ -938,4 +938,20 @@ theorem fix_dn {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Ar
   simp at hD2
   omega
 
+/-- **`har` of `levels_children`**: the arity of node `t` in the `cellForest` is its shape row's `X` count (`arAt`). -/
+theorem fix_ar {F : Lang.PF Obj true} {m : USize} {f : Lang.PF.Cols false F m} {n : Nat} {SN EN : Nat → Nat}
+    {ds : Array Int} (hb : ∀ i, SN i ≤ EN i ∧ SN i < 2 ^ 63 ∧ (EN i ≤ m.toNat ∨ EN i = SN i)) :
+    ∀ t < (cellNodes n SN fun i => EN i - SN i).length,
+      ((cellForest F.Sh.2 (Lang.PF.rowsImpl f) ds n SN EN).getD t (0, 0)).2 =
+        Lang.PF.arAt f ((cellNodes n SN fun i => EN i - SN i).getD t (0, 0)).2 := by
+  have hsz : (Lang.PF.rowsImpl f).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
+  intro t ht
+  obtain ⟨i, u, hi, hu, hr, e1, e2⟩ := cellForest_entry F.Sh.2 (Lang.PF.rowsImpl f) ds n SN EN
+    (fun i _ => by have := (hb i).2.2; omega) ht
+  rw [e1, e2]
+  have hm : SN i + u < m.toNat := by omega
+  simp only [Lang.PF.arAt, hm, ↓reduceDIte]
+  congr 1
+  simp [Lang.PF.rowsImpl_eq]
+
 end Rel
