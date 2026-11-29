@@ -573,34 +573,6 @@ theorem Tm.estConcatP_den {B : Obj} {k : Nat} {os : List Obj} (ρ : Val)
   subst hc
   exact ⟨_, rfl, hb⟩
 
-/-- **`transEstConcat`** as the program elaborates it, `S` the variable `0` transitive:
-    `F(F(est(S))) trans F(est(S)) ⊑ trans F(concat est(S))`, `transLax` at `est(S)` then `estConcatP` in each entry. -/
-theorem Tm.transEstConcat_den {B : Obj} {os os' : List Obj} (ρ : Val)
-    (h : Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm B B).comp (Tm.var 0))) (Tm.den ρ (Tm.var 0 : Tm B B))) :
-    Core.Rel.le
-      (Tm.den ρ ((((Tm.prim mapRow : Tm (.arr (.arr (.arr B))) (.arr (.arr B))).arg
-        ((Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)).arg (Tm.est (pairTest (Tm.var 0 : Tm B B))))).comp
-        (Tm.transCall B os)).comp
-        ((Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)).arg (Tm.est (pairTest (Tm.var 0 : Tm B B))))))
-      (Tm.den ρ ((Tm.transCall (.arr B) os').comp
-        ((Tm.prim mapRow : Tm (.arr (.arr (.arr B))) (.arr B)).arg
-          ((Tm.prim (rowOf "concat") : Tm (.arr (.arr B)) (.arr B)).comp (Tm.est (pairTest (Tm.var 0 : Tm B B))))))) := by
-  have htr : ∀ b c d, (pairTest (Tm.var 0 : Tm B B)).den ρ (b, c) (b, c) →
-      (pairTest (Tm.var 0 : Tm B B)).den ρ (c, d) (c, d) → (pairTest (Tm.var 0 : Tm B B)).den ρ (b, d) (b, d) :=
-    fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (Core.Rel.le_iff.1 h b d
-      ⟨c, (Tm.pairTest_den ρ _ b c).1 h1, (Tm.pairTest_den ρ _ c d).1 h2⟩)
-  have key := Rel.Lang.estConcatP_den ((pairTest (Tm.var 0 : Tm B B)).den ρ) htr
-    ((Tm.powerTm (Tm.est (pairTest (Tm.var 0 : Tm B B)))).den ρ) fun X Y hXY => by
-      simpa only [Tm.est_den] using (Tm.powerTm_den ρ _ _ X Y).1 hXY
-  have hl := Tm.transLax_den (S := Tm.est (pairTest (Tm.var 0 : Tm B B))) (os := os)
-    (os' := os') ρ
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Tm.est_den, Prim.den_concat] at hl ⊢
-  refine Core.Rel.le_iff.2 fun xss z ⟨w, hw, hz⟩ => ?_
-  obtain ⟨v, hv, hpv⟩ := Core.Rel.le_iff.1 hl xss w hw
-  have hc := (mapDen_iff _ _ _).1 (by rw [← mapDen_comp]; exact ⟨w, hpv, hz⟩ :
-    mapDen ((Tm.powerTm (Tm.est (pairTest (Tm.var 0 : Tm B B)))).den ρ ≫ estDen ((pairTest (Tm.var 0 : Tm B B)).den ρ)) v z)
-  exact ⟨v, hv, (mapDen_iff _ _ _).2 ⟨hc.1, fun t ht ht' => Core.Rel.le_iff.1 key _ _ (hc.2 t ht ht')⟩⟩
-
 end Rel.Lang
 
 namespace Rel.Lang

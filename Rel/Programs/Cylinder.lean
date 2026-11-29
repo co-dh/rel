@@ -102,9 +102,6 @@ rel_program cylinder where
     -- B&dM p.181 `P(est(R)) est(R) ⊑ union est(R)`, `union` laid end to end
     theorem estConcatP(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcatP_den
     theorem zipLax(S : α ⟶ β) : (𝟙×F(S)) zip ⊑ zip F(𝟙×S) by Rel.Lang.Tm.zipLax_den
-    -- `transLax(est(S))`, `Fcomp`, `estConcatP(S)` as one law: `fusion` at `R : [N] ⟶ [N]` would put `P`'s `/` on
-    -- `[[[N]]]`, which has no universe (§a), and a citation with a non-variable argument meets `P` as a call
-    theorem transEstConcat(S : α ⟶ α) if S S ⊑ S then F(F(est(S))) trans F(est(S)) ⊑ trans F(concat est(S)) by Rel.Lang.Tm.transEstConcat_den
 
     theorem fusion if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then (𝟙×F(est(R)))Q ⊑ gen F(est(R)) := calc
       (𝟙×F(est(R)))Q
@@ -114,7 +111,11 @@ rel_program cylinder where
       (𝟙×(F(est(R)) moves trans F(est(R)))) zip F(cons)
         ⊑ := movesLax(est(R))
       (𝟙×(moves F(F(est(R))) trans F(est(R)))) zip F(cons)
-        ⊑ := transEstConcat(R)
+        ⊑ := transLax(est(R))
+      (𝟙×(moves trans F(P(est(R))) F(est(R)))) zip F(cons)
+        = := Fcomp(P(est(R)), est(R))
+      (𝟙×(moves trans F(P(est(R)) est(R)))) zip F(cons)
+        ⊑ := estConcatP(R)
       (𝟙×(moves trans F(concat est(R)))) zip F(cons)
         = := Fcomp(concat, est(R))
       (𝟙×(moves trans F(concat) F(est(R)))) zip F(cons)
