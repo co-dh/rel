@@ -2,6 +2,8 @@ module
 
 public import Rel.Run.Cata
 public import Rel.RepPack
+public import Rel.RepCols
+public import Rel.RepTabDiv
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -39,5 +41,179 @@ theorem Tab.cataRounds_holds {K V : Obj} {step : Nat → Tab K V → Except Stri
       exact ⟨v, hv, v', hs, hd⟩
     · rintro ⟨v, hv, v', hs, hd⟩
       exact ⟨v', (Tab.pack_holds hT' wT k v').2 ((hTh k v').2 ⟨v, hv, hs⟩), hd⟩
+
+
+open Rel.Kernel Rel.Verify
+
+/-- A boolean column's words read at `u1` are its `i64` words cut to the bit (`raw_u1_foR`: a `u1` column is a `foR`). -/
+theorem raw_u1_arr {n : USize} (x : Arr .u1 n) (i : Fin n.toNat) :
+    (Enc.raw .u1 n x.enc)[i.1]?.getD 0 = if x.get i then 1 else 0 := by
+  obtain ⟨a, ha, e⟩ := Arr.get_u1 x i
+  have hw : Enc.WF .u1 n x.enc := x.2.1
+  cases hx : x.enc with
+  | foR md pk =>
+    rw [raw_u1_foR, Array.getElem?_map]
+    rw [hx] at ha
+    simp only [ha, Option.map_some, Option.getD_some, e]
+    split <;> rfl
+  | _ => rw [hx] at hw; simp [Enc.WF] at hw
+
+
+/-- `Lang.PF.optEl` reads a band row's null as `inl` and a value as `inr`. -/
+theorem Lang.PF.optEl_isLeft {a b : Bool} (f : Lang.PF Obj a) (g : Lang.PF Obj b) {t : QAtomicType}
+    (h : Obj.band (f.app fun _ => .one) (g.app fun _ => .one) = some t) (v : Option (Rel.El t)) :
+    (Lang.PF.optEl f g h v).isLeft = v.isNone := by
+  -- `optEl` takes `Obj.band_some h` apart with a motive that ignores it
+  have k : ∀ {a b : Prop} {α : Type} (c : α) (p : a ∧ b), @And.rec a b (fun _ => α) (fun _ _ => c) p = c :=
+    fun _ p => by cases p; rfl
+  unfold Lang.PF.optEl
+  obtain ⟨hf, hg⟩ := Obj.band_some h
+  cases g with
+  | const A =>
+    simp only [Lang.PF.app] at hg; subst hg
+    cases f with
+    | one => cases v <;> simp [k]
+    | X => cases v <;> simp [k]
+    | const B =>
+      simp only [Lang.PF.app] at hf; subst hf
+      cases v <;> simp [k]
+    | sum _ _ _ => exact nomatch hf
+    | prod _ _ _ => exact nomatch hf
+  | one => exact nomatch hg
+  | X => exact nomatch hg
+  | sum _ _ _ => exact nomatch hg
+  | prod _ _ _ => exact nomatch hg
+
+/-- An `X + A` band row has one `X` place at the null and none at a value. -/
+theorem Lang.PF.optEl_X_count {f : Lang.PF Obj false} {A : Obj} (k : Nat) (hf : f = Lang.PF.X k) {t : QAtomicType}
+    (h : Obj.band (f.app fun _ => .one) ((Lang.PF.const A).app fun _ => .one) = some t) (v : Option (Rel.El t)) :
+    Sum.elim (fun _ => 1) (fun _ => 0) (Lang.PF.optEl f (.const A) h v) = v.elim 1 (fun _ => 0) := by
+  have e := Lang.PF.optEl_isLeft f (.const A) h v
+  generalize Lang.PF.optEl f (.const A) h v = r at e ⊢
+  cases v <;> cases r <;> simp_all
+
+/-- `colConst n w` is `n` words `w`. -/
+theorem colConst_get {n : USize} {w : UInt64} {e : Enc} (h : colConst n w = .ok e) :
+    (Enc.raw .i64 n e).size = n.toNat ∧ ∀ i < n.toNat, (Enc.raw .i64 n e)[i]?.getD 0 = w := by
+  rw [colConst_raw h]; exact ⟨by simp, fun i hi => by simp [hi]⟩
+
+/-- **`Lang.PF.nX`'s words are the `X` counts of the shape rows** (`Lang.PF.Sh`'s count of the row `Lang.PF.row`), as
+words (the count mod `2^64`). -/
+theorem Lang.PF.nX_spec : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (c : Lang.PF.Cols o F n) → {e : Enc} →
+    Lang.PF.nX c = .ok e → (Enc.raw .i64 n e).size = n.toNat ∧ ∀ i : Fin n.toNat,
+      (Enc.raw .i64 n e)[i.1]?.getD 0 = UInt64.ofNat (F.Sh.2 (Lang.PF.row c i))
+  | _, _, .one, n, _, e, h => by
+    obtain ⟨s, r⟩ := colConst_get h
+    exact ⟨s, fun i => by rw [r i i.2]; rfl⟩
+  | _, _, .const _, n, _, e, h => by
+    obtain ⟨s, r⟩ := colConst_get h
+    exact ⟨s, fun i => by rw [r i i.2]; rfl⟩
+  | _, _, .X _, n, _, e, h => by
+    obtain ⟨s, r⟩ := colConst_get h
+    exact ⟨s, fun i => by rw [r i i.2]; rfl⟩
+  | _, _, .prod f g _, n, x, e, h => by
+    simp only [Lang.PF.nX, bind, Except.bind_eq_ok'] at h
+    obtain ⟨a, ha, b, hb, h⟩ := h
+    obtain ⟨-, ra⟩ := Lang.PF.nX_spec x.1 ha
+    obtain ⟨-, rb⟩ := Lang.PF.nX_spec x.2 hb
+    obtain ⟨-, -, so, ro⟩ := colMap_raw h
+    refine ⟨so, fun i => ?_⟩
+    have := ro i.1 i.2
+    simp only [Op.eval, Except.ok.injEq] at this
+    rw [← this, ra i, rb i]
+    simp [Lang.PF.row, Lang.PF.Sh, UInt64.ofNat_add]
+  | _, _, .sum f g _, n, s, e, h => by
+    rcases hv : scView _ s with ⟨hh, x⟩ | ⟨hh, tag, x, y⟩
+    · cases f with
+      | X _ =>
+        simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok', pure, Except.pure] at h
+        obtain ⟨r, hr, hre⟩ := h
+        cases hre
+        obtain ⟨sz, rr⟩ := kscan_null_chain (by simp [kscanStream]) hr
+        refine ⟨sz, fun i => ?_⟩
+        obtain ⟨w, hw, hwo⟩ := rr i.1 i.2
+        simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hw
+        subst hw
+        simp only [hwo, Option.getD_some, if_neg (by decide : QAtomicType.i64 ≠ .u1)]
+        cases g with
+        | const A =>
+          simp only [Lang.PF.row, hv, sumRowOf, Lang.PF.Sh, Opt.get_eq]
+          have hb := foRNuls_bit n x.enc i.2
+          by_cases hn : x.isNul i = true
+          · rw [if_pos hn]
+            have hn' : (foRNuls n x.enc)[i.1]? ≠ some 0 := fun e => by
+              have := (Opt.isNul_eq_false x i).2 e; rw [this] at hn; exact Bool.noConfusion hn
+            refine Eq.trans ?_ (congrArg UInt64.ofNat (Lang.PF.optEl_X_count _ rfl hh Option.none).symm)
+            show _ = UInt64.ofNat 1
+            obtain ⟨w, hw⟩ : ∃ w, (foRNuls n x.enc)[i.1]? = some w := ⟨_, by rw [hb]⟩
+            rw [hw] at hb hn' ⊢
+            simp only [Option.some.injEq, Option.getD_some] at hb ⊢
+            by_cases h0 : w = 0
+            · exact absurd (by rw [h0]) hn'
+            · simp [h0] at hb; simpa using hb
+          · rw [if_neg hn]
+            refine Eq.trans ?_ (congrArg UInt64.ofNat (Lang.PF.optEl_X_count _ rfl hh _).symm)
+            show _ = UInt64.ofNat 0
+            have := (Opt.isNul_eq_false x i).1 (by simpa using hn)
+            rw [this]; rfl
+        | one => exact nomatch (Obj.band_some hh).2
+        | X => exact nomatch (Obj.band_some hh).2
+        | sum _ _ _ => exact nomatch (Obj.band_some hh).2
+        | prod _ _ _ => exact nomatch (Obj.band_some hh).2
+      | one | const _ =>
+        simp only [Lang.PF.nX, hv] at h
+        obtain ⟨sz, r⟩ := colConst_get h
+        refine ⟨sz, fun i => ?_⟩
+        rw [r i i.2]
+        cases g with
+        | const A =>
+          simp only [Lang.PF.row, hv, sumRowOf, Lang.PF.Sh]
+          cases Lang.PF.optEl _ _ hh _ <;> rfl
+        | one => exact nomatch (Obj.band_some hh).2
+        | X => exact nomatch (Obj.band_some hh).2
+        | sum _ _ _ => exact nomatch (Obj.band_some hh).2
+        | prod _ _ _ => exact nomatch (Obj.band_some hh).2
+      | sum _ _ _ => exact nomatch (Obj.band_some hh).1
+      | prod _ _ _ => exact nomatch (Obj.band_some hh).1
+    · simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok'] at h
+      obtain ⟨a, ha, w, hw, d₀, hd₀, d, hd, m, hm, h⟩ := h
+      obtain ⟨-, ra⟩ := Lang.PF.nX_spec x ha
+      obtain ⟨-, rb⟩ := Lang.PF.nX_spec y hd₀
+      obtain ⟨-, -, -, rd⟩ := colMap_raw hd
+      obtain ⟨-, -, -, rm⟩ := colMap_raw hm
+      obtain ⟨-, -, so, ro⟩ := colMap_raw h
+      refine ⟨so, fun i => ?_⟩
+      obtain ⟨w', hw', hwo⟩ := colMap_first_chain hw i.1 i.2 (by simp [kscanStream])
+      have hd' := rd i.1 i.2
+      have hm' := rm i.1 i.2
+      have ho' := ro i.1 i.2
+      simp only [Op.eval, Except.ok.injEq] at hd' hm' ho'
+      simp only [chain, List.foldlM_cons, List.foldlM_nil, Op.eval, bind, Except.bind, pure, Except.pure,
+        Except.ok.injEq] at hw'
+      rw [raw_u1_arr tag i] at hw'
+      have hwi : (Enc.raw .i64 n w)[i.1]?.getD 0 = w' := by simp [hwo]
+      rw [← ho', ← hm', ← hd', hwi, ← hw', ra i, rb i]
+      simp only [Lang.PF.row, hv, sumRowOf]
+      split <;> simp [Lang.PF.Sh]
+      · rw [UInt64.add_comm]; exact UInt64.sub_add_cancel _ _
+
+/-- `Arr.of` keeps the payload it accepts. -/
+theorem Arr.of_enc {t : QAtomicType} {n : USize} {e : Enc} {w : String} {y : Arr t n} (h : Arr.of t n e w = .ok y) :
+    y.enc = e := by
+  unfold Arr.of at h
+  split at h
+  · split at h
+    · cases h; rfl
+    · cases h
+  · cases h
+
+/-- **`Lang.PF.childCount` is the number of `X` places of each shape row**: row `i` is `F`'s count of `Lang.PF.row c i`,
+as an `i64` (the count mod `2^64`: a shape's count is not bounded below `2^63` for an arbitrary `F`). -/
+theorem Lang.PF.childCount_spec {F : Lang.PF Obj true} {m : USize} (c : Lang.PF.Cols false F m) {y : Arr .i64 m}
+    (h : Lang.PF.childCount c = .ok y) (i : Fin m.toNat) :
+    y.get i = (UInt64.ofNat (F.Sh.2 (Lang.PF.row c i))).toInt64 := by
+  simp only [Lang.PF.childCount, bind, Except.bind_eq_ok'] at h
+  obtain ⟨e, he, hy⟩ := h
+  rw [Arr.get_i64, Arr.of_enc hy, (Lang.PF.nX_spec c he).2 i]
 
 end Rel
