@@ -106,4 +106,61 @@ theorem filter_positions (g : List Nat) (key : Nat → Nat) (k : Nat) :
   conv => rhs; rw [← hg]
   rw [List.filter_map]; rfl
 
+theorem dropZ_len : ∀ st : List Nat, (st.dropWhile (· == 0)).length ≤ st.length
+  | [] => by simp
+  | a :: t => by simp only [List.dropWhile_cons]; split <;> simp <;> have := dropZ_len t <;> omega
+
+/-- **`depthBadAt` that finds no node reads depths as nonnegative counts**: row `i` of the scanned span has
+`ds[i] - base = D` for a natural `D`, at most the stack's length plus the rows passed since `j`. -/
+theorem depthBadAt_nonneg {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (base : Int) :
+    ∀ fuel j st, depthBadAt ar rs ds base fuel j st = none → ∀ i, j ≤ i → i < j + fuel → i < rs.size →
+      ∃ D : Nat, (ds[i]?.getD 0) - base = D ∧ D ≤ st.length + (i - j)
+  | 0, j, st, _, i, h1, h2, _ => by omega
+  | fuel + 1, j, st, h, i, h1, h2, h3 => by
+    have hj : j < rs.size := by omega
+    simp only [depthBadAt, hj, ↓reduceDIte] at h
+    have hl := dropZ_len st
+    by_cases he : (ds[j]?.getD 0 - base == ((st.dropWhile (· == 0)).length : Int)) = true
+    · simp only [he, if_true] at h
+      simp only [beq_iff_eq] at he
+      by_cases hij : i = j
+      · subst hij; exact ⟨_, he, by omega⟩
+      · obtain ⟨D, hD, hD2⟩ := depthBadAt_nonneg ar rs ds base fuel (j + 1) _ h i (by omega) (by omega) h3
+        refine ⟨D, hD, ?_⟩
+        rcases hS : st.dropWhile (· == 0) with _ | ⟨k, r⟩ <;> simp only [hS, List.length_cons, List.length_nil] at hD2 hl <;> omega
+    · simp only [he] at h; cases h
+
+/-- Words whose Int64 values differ by the natural `D < 2^63` subtract (as words) to `D`. -/
+theorem word_diff (x y : UInt64) (D : Nat) (hD : D < 2 ^ 63) (h : x.toInt64.toInt - y.toInt64.toInt = (D : Int)) :
+    x - y = D.toUInt64 := by
+  unfold Int64.toInt BitVec.toInt at h
+  have e1 : x.toInt64.toBitVec.toNat = x.toNat := rfl
+  have e2 : y.toInt64.toBitVec.toNat = y.toNat := rfl
+  rw [e1, e2] at h
+  apply UInt64.toNat_inj.1
+  have hDn : D.toUInt64.toNat = D := by simp [Nat.toUInt64]; omega
+  rw [UInt64.toNat_sub, hDn]
+  have := x.toNat_lt; have := y.toNat_lt
+  split at h <;> split at h <;> omega
+
+/-- `treeCheck`'s `ds`: its entry `j` is row `j` of `d`. -/
+theorem ofFn_ds {m : USize} (d : Arr .i64 m) (j : Nat) (hj : j < m.toNat) :
+    (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[j]?.getD 0 = (d.get ⟨j, hj⟩).toInt := by
+  simp [hj]
+
+/-- **The `dn` word is the depth** (step c6.1): in a cell `[a, a + w)` that `depthBadAt` passes, row `a + u`'s word
+`d[a + u] - d[a]` is its depth `(ds[a + u] - ds[a]).toNat` (what `depthRows` reads), a natural below `2^63`. -/
+theorem dn_depth {α : Type} {m : USize} (d : Arr .i64 m) (ar : α → Nat) (rs : Array α) {a w u : Nat}
+    (hw : w < 2 ^ 63) (hu : u < w) (ha : a < m.toNat) (hau : a + u < m.toNat) (hrs : a + u < rs.size)
+    (hbad : depthBadAt ar rs (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
+      ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[a]?.getD 0) w a [] = none) :
+    (raw .i64 m d.enc)[a + u]?.getD 0 - (raw .i64 m d.enc)[a]?.getD 0 =
+      ((((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[a + u]?.getD 0) -
+        ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[a]?.getD 0)).toNat).toUInt64 := by
+  obtain ⟨D, hD, hD2⟩ := depthBadAt_nonneg ar rs _ _ w a [] hbad (a + u) (by omega) (by omega) hrs
+  rw [hD, Int.toNat_natCast]
+  rw [ofFn_ds d _ hau, ofFn_ds d _ ha] at hD
+  rw [Arr.get_i64, Arr.get_i64] at hD
+  exact word_diff _ _ D (by simp at hD2; omega) hD
+
 end Rel
