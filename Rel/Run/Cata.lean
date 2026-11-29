@@ -2,6 +2,7 @@ module
 
 public import Rel.Run.Fix
 public import Rel.Run.Alpha
+public import Rel.Run.Struct
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -55,6 +56,20 @@ abbrev NatF : Lang.PF Obj true := .sum .one (.X 0) rfl
   | .error _ => false
 #guard match Lang.PF.childCount (F := NatF) (m := 3) (Arr.bools 3 (· ≥ 1), (), ()) with
   | .ok c => (List.finRange (3 : USize).toNat).map (fun i => (c.get i).toInt) == [0, 1, 1]
+  | .error _ => false
+
+
+/-- `fix(X + i64)`: a band sum, the null `inl` the `X` summand. -/
+abbrev XA : Lang.PF Obj true := .sum (.X 0) (.const (.atom .i64)) rfl
+
+-- all-null band rows are `inl` (one place each), all-value rows `inr` (none)
+#guard match Opt.nuls .i64 3 with
+  | .ok x => match Lang.PF.childCount (F := XA) (m := 3) x with
+    | .ok c => (List.finRange (3 : USize).toNat).map (fun i => (c.get i).toInt) == [1, 1, 1]
+    | .error _ => false
+  | .error _ => false
+#guard match Lang.PF.childCount (F := XA) (m := 3) (Opt.ofArr (Arr.ofFn .i64 3 fun _ => 5)) with
+  | .ok c => (List.finRange (3 : USize).toNat).map (fun i => (c.get i).toInt) == [0, 0, 0]
   | .error _ => false
 
 end Rel
