@@ -2631,7 +2631,7 @@ def convTm {A B : Obj} (δ : Dem) (ds : List Bool) (t : Tm A B) : Except String 
       | _, _, _ => throw l
   -- a row by its converse's row (`cons° = uncons`); any other row's converse is lazy (§0): `(c, a) ∈ r°` is `a r c`,
   -- run by `GenK.conv` on the side its context knows, as `<` is; `build` closes such a leaf with its source's universe
-  -- (`closeLeaves`)
+  -- (`buildLeaves`)
   | .prim r => match r.conv.bind Prim.find? with
     | some r' => pure (.prim r')
     | none => pure (.conv (.prim r))
