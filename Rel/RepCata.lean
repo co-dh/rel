@@ -278,4 +278,18 @@ theorem Tab.rollF_unfold {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} 
       (by simp [hj])
     rw [this, dif_pos hj, Vals.lift_row]
 
+/-- `min` on words below `2^63` is the unsigned minimum (`Op.eval` compares as `Int64`): the product case of `rollGo`
+clamps `ix + nX` to `k` with it. -/
+theorem Kernel.Op.eval_min {a x : UInt64} (ha : a.toNat < 2 ^ 63) (hx : x.toNat < 2 ^ 63) :
+    Kernel.Op.eval .min a x = .ok (if x.toNat < a.toNat then x else a) := by
+  have : (Kernel.Op.i x < Kernel.Op.i a) ↔ x.toNat < a.toNat := by
+    simp only [Kernel.Op.i, Int64.lt_iff_toInt_lt, UInt64.toInt64]
+    simp only [Int64.toInt, BitVec.toInt]
+    have e1 : ({ toUInt64 := x } : Int64).toBitVec.toNat = x.toNat := rfl
+    have e2 : ({ toUInt64 := a } : Int64).toBitVec.toNat = a.toNat := rfl
+    rw [e1, e2]
+    split <;> split <;> omega
+  show (Except.ok (if Kernel.Op.i x < Kernel.Op.i a then x else a) : Except String UInt64) = _
+  simp only [this]
+
 end Rel
