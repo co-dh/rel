@@ -181,4 +181,65 @@ theorem packB_builds {k : Nat} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize
     | some t => exact packB_sum_band hb
     | none => exact packB_sum_gen hb (packB_builds hk h63 a true) (packB_builds hk h63 b true)
 
+/-- **`packT` builds `Tab.pack`** on well-formed tables: `funTab_builds` at the body, whose key and value `packB`s are
+`packB_builds` at `k = 2` (`PackIHo false`, all rows well-formed). -/
+theorem packT_tabSpecWF (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} :
+    TabSpecWF A B Tab.pack (fun T => packT T) := by
+  intro X S X' fg rs kk out hK hV hX hW hp hfo hkk
+  have hk2 : (2 : Nat).toUSize.toNat = 2 := by
+    show (USize.ofNat 2).toNat = 2
+    refine USize.toNat_ofNat_of_lt' ?_
+    rcases USize.size_eq with h | h <;> rw [h] <;> decide
+  have hpv : ([X'].flatMap TabB.regs).mapM (fun i => rs[i]?) = some (tabVals X) := by
+    simpa [TabHolds] using hX
+  obtain ⟨Us, hUs, hsh, hreg⟩ := tabsAt_range [X'] rs.size []
+  rw [List.append_nil] at hUs
+  have hall := mapM_range_append rs (tabVals X)
+  rw [← mapM_get_length hpv, ← hreg] at hall
+  have hge : AllGe rs.size (Us.flatMap TabB.regs) := fun a ha => by
+    rw [hreg] at ha; exact (List.mem_range'_1.1 ha).1
+  obtain ⟨U, rfl⟩ : ∃ U, Us = [U] := by
+    have hl : Us.length = 1 := by simpa using congrArg List.length hsh
+    rcases Us with _ | ⟨U, _ | ⟨U2, Us⟩⟩ <;> simp at hl
+    exact ⟨U, rfl⟩
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, and_true] at hsh
+  obtain ⟨hsk, hsv⟩ := hsh
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hall hge
+  have hUk : ColsOf A U.key := ColsOf.shape A hK hsk
+  have hUv : ColsOf B U.val := ColsOf.shape B hV hsv
+  have hall' : U.regs.mapM (fun i => (rs ++ (tabVals X).toArray)[i]?) = some (tabVals X) := hall
+  obtain ⟨hn, hx⟩ := mapM_get_cons hall'
+  simp only [Cols.regs_append] at hx
+  obtain ⟨hx1, hx2⟩ := mapM_split (ColsOf.regs_length hUk X.key) hx
+  have hm : AllGe rs.size U.regs := hge
+  have hnm : rs.size ≤ U.n := hm _ (by rw [TabB.regs_eq]; simp)
+  have hkm : AllGe rs.size (Cols.regs U.key) := fun a ha => hm a (by rw [TabB.regs_eq]; simp [ha])
+  have hvm : AllGe rs.size (Cols.regs U.val) := fun a ha => hm a (by rw [TabB.regs_eq]; simp [ha])
+  -- the pack answer
+  simp only [Tab.pack, pure, Except.pure] at hp
+  rcases hy1 : ValsB.pack 2 X.key with e | y1
+  · rw [hy1] at hp; cases hp
+  rcases hy2 : ValsB.pack 2 X.val with e' | y2
+  · rw [hy1, hy2] at hp; cases hp
+  rw [hy1, hy2] at hp
+  obtain rfl := Except.ok.inj hp
+  unfold Plan.packT
+  refine funTab_builds (K := X'.key) (V := X'.val) (Y := (⟨X.n, y1, y2⟩ : Tab A B)) hK hV (fun _ => reads_of hpv) hUs hfo
+    (fun Us => ?_) ?_ (fun kt ot h' => ?_) hkk
+  · rcases Us with _ | ⟨T1, _ | ⟨T2, Us⟩⟩ <;> try exact Grows.throw _
+    exact (Grows.packB _ _ _ _).bind fun _ => (Grows.packB _ _ _ _).bind fun _ => Grows.pure _
+  · exact (Typed.packB 2 false _ _ hnm hkm).bind fun _ _ => (Typed.packB 2 false _ _ hnm hvm).bind fun _ _ =>
+      Typed.pure trivial
+  · dsimp only
+    simp only [bind_assoc, pure_bind]
+    refine packB_builds hk2 h63 A false (P := fun _ => True) hUk hx1 (mapM_get_cons hall').1 (fun _ _ => trivial) hW.1 hy1 hfo ?_
+    intro fg2 R cs1 ⟨a, ha⟩ hge1 ho1 hE1 hs1 hr1
+    refine packB_builds hk2 h63 B false (P := fun _ => True) (ColsOf.shape B hUv rfl) (mapM_extends hE1 hx2)
+      (hE1 (mapM_get_cons hall').1) (fun _ _ => trivial) hW.2 hy2 ho1 ?_
+    intro fg3 R3 cs2 ⟨b, hb⟩ hge3 ho3 hE3 hs3 hr3
+    refine ⟨fg3, h' fg3 ⟨U.n, cs1, cs2⟩ R3 (fun h => hE3 (hE1 h)) (hs1.trans hsk) (hs3.trans hsv) ?_⟩
+    simp only [TabHolds, TabB.regs, Cols.regs_append, tabVals, List.mapM_cons, List.mapM_append, hE3 (hE1 hn),
+      mapM_extends hE3 hr1, hr3]
+    rfl
+
 end Rel.Lang.Plan
