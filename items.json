@@ -5446,7 +5446,7 @@
     "mark": "▶",
     "what": "设计 typst 与 Lean 代码之间的接口（rel_program → 图、图 → 证明引用），rel 自己做",
     "content": "Design the interface between typst and Lean code: what a #rel_diagram export hands typst (panels, beads, nat marks, citations) and how typst refers back to Lean declarations.",
-    "note": "owner 2026-11-29: rel does it, not Freyd.",
+    "note": "owner 2026-11-29: rel does it, not Freyd. freyd plan P0–P15 (layout in Lean, JSON pt, per-glyph metrics); freyd runs it.",
     "deps": [],
     "hold": "owner 2026-11-29: freyd splits its interface first and rebuilds companion.pdf (float tolerance); rel follows with the same format",
     "sha": null
@@ -5456,9 +5456,9 @@
     "mark": "▶",
     "what": "列表对象 [A] 定义为 fix(1+A×X)：F 即 type functor，nil/cons 为 initial algebra，cons/concat 方形由 fold 定律推出",
     "content": "owner 2026-11-29 chose F. Design first (fable): how Obj.arr / mapRow become the fix(G) of FIXF-8a while the Arr implementation stays; then pieces.",
-    "note": "design e2d4948: pieces LF-1..LF-8 in note §7",
+    "note": "design e2d4948: pieces LF-1..LF-8 in note §7; owner chose G (refuse fix(1+A×X), point to [A]); LF-1, LF-4a, LF-6 dispatched",
     "deps": [],
-    "hold": "owner reviewing doc/list-as-fix.zh.pdf (e2d4948) and LF-6 G/H",
+    "hold": null,
     "sha": null
   }
 ]
