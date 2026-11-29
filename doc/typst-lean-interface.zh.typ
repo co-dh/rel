@@ -68,7 +68,7 @@ typst → Lean   #lean("Rel.Programs.cylinder.proof.cylLaws", "3f997843")  (doc/
 
 规则（任务给的）：改画法不重建 Lean，改语义不改 typst。
 
-#tbl(c-syn, (auto, auto, auto, auto, 1fr), ([候选], [改 `DX` 要重建 Lean？], [文件里有路径？], [diff 稳定？], [结论]),
+#tbl(c-syn, (auto, auto, auto, auto, 1fr), ([候选], [改 DX 要重建 Lean？], [文件里有路径？], [diff 稳定？], [结论]),
   [A 生成 typst 代码（现状）], [要], [有 `#import`], [浮点数随布局常数变], [不满足],
   [B JSON，带坐标], [要：`x` 仍由 `columns` 算], [无], [同 A], [只解决路径],
   [*C JSON，只有拓扑*], [不要：文件里没有数], [无], [只有名字、下标、标签], [*推荐*],
@@ -112,7 +112,7 @@ typst → Lean   #lean("Rel.Programs.cylinder.proof.cylLaws", "3f997843")  (doc/
 
 == 两侧各自拥有什么
 
-#tbl(c-run, (auto, 1fr, 1fr), ([], [Lean（`Rel/Diag/`）], [typst（`doc/diag/`）]),
+#tbl(c-run, (auto, 1fr, 1fr), ([], [Lean（Rel/Diag/）], [typst（doc/diag/）]),
   [拥有], [哪些 bead、哪些 lane、谁生谁死、上下边的次序；对象与标签（树）；关系 `⊑` `=`；理由的文字与全名；mark 的词], [列与行的位置、间距、panel 的框；标签的排版与宽度；每个 mark 的墨迹；颜色、字体；panel 之间的排列；页面],
   [文件], [`Panel.lean`（模型）、`Walk.lean`、`Json.lean`（新）、`Export.lean`], [`dpanel.typ`（不变）、`layout.typ`（新：拓扑 → `dpanel` 的参数）、`lean.typ`（新：`lean-diagram`、`lean`）],
   [改动的例子], [新的 `Tm` 节点怎样读成 bead：只改 `Walk.lean`，重新生成 JSON，typst 不动], [列距、mark 的形状、step 的理由放在哪：只改 `.typ`，JSON 不变，Lean 不重建],
@@ -143,6 +143,8 @@ typst → Lean   #lean("Rel.Programs.cylinder.proof.cylLaws", "3f997843")  (doc/
   在 rel 里再写一份会与索引不一致；`Makefile` 的 `noreduce` `panic` 已经这样读索引。
 - key 固定的是什么：定理是它的类型（statement）；定义是类型加值。所以 note 里的断言引用定理
   （`…proof.cylLaws`，或 `Rel.Lang.*` 的律）；引用 `rel_program` 的定义时，生成的 body 一变 key 就变。
+  已查：`…proof.cylLaws` 的类型用到 71 个常量，没有一个在 `Rel.Programs.*` 下（没有编号的 `c.tN`），
+  所以程序别处的改动不动它的 key。
 - 名字改了而 statement 没变：key 不变。gate 用 key 在索引里找到新名字并打印，作者只改名字。
 - 引用是结构化的 `(name, key)`，不是 freyd 的 `lean:…@key` 字符串：typst 自己读出来（`typst query`），没有正则。
 - 作者怎样得到 key：先写 `#lean("…", "")`，运行 `make cites`，错误信息给出当前 key 和 statement。
@@ -155,18 +157,23 @@ typst → Lean   #lean("Rel.Programs.cylinder.proof.cylLaws", "3f997843")  (doc/
 cites: index
   对 doc/ 下每个 .typ：  typst query <note> "<lean-cite>" --field value > $(T)/cites/<note>.json
   sqlite3 -readonly $(DB)：
-    select c.value ->> 'name', c.value ->> 'key', printf('%08x', i.stmt_key & 4294967295), i.stmt
+    select c.value ->> 'name', c.value ->> 'key',
+           (select group_concat(printf('%08x', i.stmt_key & 4294967295)) from decl_info i
+             where i.name = c.value ->> 'name' and i.internal = 0)
     from json_each(readfile('$(T)/cites/<note>.json')) c
-    left join decl_info i on i.name = c.value ->> 'name' and i.internal = 0
-    where i.name is null or printf('%08x', i.stmt_key & 4294967295) != c.value ->> 'key'
-  有行就失败，每行打印：note、name、引用的 key、当前 key、当前 statement（rel_program 生成的声明在索引里没有源文本，为空）；
-  name 不存在时再打印 stmt_key 相同的声明（改名的去向）。这条查询已对现在的索引试过。
+    where not exists (select 1 from decl_info i where i.name = c.value ->> 'name' and i.internal = 0
+                        and printf('%08x', i.stmt_key & 4294967295) = c.value ->> 'key')
+  有行就失败，每行打印：note、name、引用的 key、当前 key；再各查一次打印当前 statement
+  （rel_program 生成的声明在索引里没有源文本，为空）和 stmt_key 相同的声明（改名的去向）。
+  not exists 而不是 left join：decl_info 的主键是 (name, module)，同名的行有 7 组（Rel.Lang.junc_inl 两行），
+  left join 会把 key 不同的那一行报成失败。这条查询已对现在的索引试过。
 ```
 
 == gate `diagrams`：生成文件与程序不一致
 
 ```
 diagrams: build
+  rm -rf $(T)/diagrams; mkdir -p $(T)/diagrams                    # 上一次运行留下的文件不能算数
   REL_DIAG_OUT=$(T)/diagrams  lake lean test/Diagrams.lean        # 每个 #rel_diagram 写一个 JSON
   diff -r $(T)/diagrams doc/diag/generated                        # 两个方向：内容不同、缺文件、多文件都失败
   typst compile doc/diag/layout-test.typ                          # 布局的 assert（原 EmitTest.lean 的值）
@@ -181,14 +188,15 @@ make diagrams-write：同一次运行，REL_DIAG_OUT=doc/diag/generated
 == 放进 `make check`，不变慢
 
 #tbl(c-run, (auto, auto, auto, 1fr), ([gate], [前提], [测得], [说明]),
-  [`cites`], [`index`（已有）], [最大的 note `rel-architecture.zh.typ`：`typst query` 0.83 s；10 个 `.typ` 合计 < 8 s；sqlite 毫秒级], [放在 `noreduce` 之后。只读索引与 `doc/`，不触发任何 Lean 构建],
+  [`cites`], [`index`（已有）], [最大的 note `rel-architecture.zh.typ`：`typst query` 0.83 s；`doc/` 下 10 个 `.typ` 全部跑一遍合计 2.9 s，都能编译；sqlite 毫秒级], [放在 `noreduce` 之后。只读索引与 `doc/`，不触发任何 Lean 构建],
   [`diagrams`], [`build`（已有）], [只 import：0.7 s；加 cylLaws 一张图：2.6 s（多出的 1.9 s 是 `Embed.reread` 读一个程序）], [放在 `allcov` 之后。每多一个程序约 2 s],
 )
 
 - 预算：两个 gate 各 10 s。`GATE` 已经打印每个 gate 的用时。
 - `diagrams` 超过 10 s 时再加 `UNCHANGED`/`PASSED`（`Makefile` 已有的宏），输入是 `test/Diagrams.lean`、它 import 的模块的
   `.trace`、`Rel/Diag` 的 olean 和 `doc/diag/generated`。现在一张图不需要，所以不加。
-- worktree 的 agent 不运行这两个 gate（`main-only`）；改了 `Rel/Diag` 或 `doc/diag` 的 agent 运行 `make diagrams-write` 并提交 JSON。
+- worktree 的 agent 不运行这两个 gate（`main-only`）；改了 `Rel/Diag`、`test/Diagrams.lean`
+  或清单里某个程序的 calc 的 agent 运行 `make diagrams-write` 并提交 JSON。漏了的，主线的 `diagrams` 失败并打印这条命令。
 
 = 与 `rel-architecture.zh.typ` 的关系
 
@@ -199,21 +207,25 @@ make diagrams-write：同一次运行，REL_DIAG_OUT=doc/diag/generated
 
 = 实施计划
 
-每一项一个 agent，按顺序；P3 是唯一不是机械改动的一项。
+每一项一个 agent，按顺序；P3c、P3d 是仅有的不是机械改动的两项。`Lane.pad` 没有任何地方设它（索引 `use_site`：只有 `columns`
+读），所以 JSON 不写它不影响逐字节比较。
 
 #tbl(c-syn, (auto, auto, 1fr, 1fr), ([项], [模型], [文件与锚点], [做什么；完成的判据]),
   [P1 JSON], [sonnet], [新 `Rel/Diag/Json.lean`；读 `Panel.lean:61-182`（`Wire` `Lbl` `Conv` `Lane` `Cut` `Mark` `Row` `Diagram`）], [`Lbl.toJson`、`Diagram.toJson`，字段如 §3.2，不写 `x` `pad` `src` `tgt`；`JsonTest.lean` 里用 `EmitTest.lean:6-9` 的 `step1` 写一个 `#guard`],
-  [P2 导出], [sonnet], [`Export.lean:12-51`（`Why.text`、`panelOf`、`#rel_diagram`）；`Embed.lean:716`（proof 常量的命名）；`test/DiagCylLaws.lean` 改名为 `test/Diagrams.lean`], [`#rel_diagram C`：去掉 `to path`，写 `$REL_DIAG_OUT/<C>.json`（`v` `lean` `proof` `panels` `steps`），每个 `lean` 名字用 `env.contains` 检查；判据：生成 `Rel.Programs.cylinder.cylLaws.json`，4 个 panel、3 个 step],
-  [P3 typst 布局], [opus], [新 `doc/diag/layout.typ`、`doc/diag/lean.typ`、`doc/diag/layout-test.typ`；移植 `Emit.lean:17-58`（`Lbl.bare` `norm` `typst`、`Mark.ink`）、`69-146` `columns`、`150-190`（frame、`heldLanes`、`spreadEdge`）、`197-357`（`pairUp`、`panelCode`）、`Panel.lean:18-57`（常数、`roundTo`、`num`）、`Export.lean:48-50`（`between`、`stack`）], [`lean-diagram(name)` 读 JSON，算出 `dpanel` 的参数并画；判据：对 cylLaws，SVG 与现有 `doc/diag/generated/cylinder.cylLaws.typ` 渲染的 SVG 逐字节相同；`layout-test.typ` 用 `assert.eq` 重写 `EmitTest.lean:11-14`。本项不改用 `measure`（那会改变图，另开一项）],
+  [P2 导出], [sonnet], [`Export.lean:12-51`（`Why.text`、`panelOf`、`#rel_diagram`）；`Embed.lean:716`（proof 常量的命名）；`test/DiagCylLaws.lean` 改名为 `test/Diagrams.lean`], [`#rel_diagram C`：去掉 `to path`，写 `$REL_DIAG_OUT/<C>.json`（`v` `lean` `proof` `panels` `steps`），`unfold n` 的全名是 `sc.progs`（自己的程序在前，再是它读的程序，`Walk.lean:37-48` `declared` 的次序）里第一个有 `.defn n` 的程序名加 `n`；每个 `lean` 名字用 `env.contains` 检查；判据：生成 `Rel.Programs.cylinder.cylLaws.json`，4 个 panel、3 个 step],
+  [P3a 固定现有输出], [sonnet], [`EmitTest.lean`（加 `#guard`）；`Emit.lean:203-357` `panelCode`], [cylLaws 没有 `conv`、unit、mark。为这三条路径各手写一个 `Diagram`，把 `panelCode` 现在的输出记进 `#guard`，并同时写出它们的 JSON 与期望的 `dpanel` 文本到 `doc/diag/golden/`；P3c、P3d 对着它比],
+  [P3b 标签与入口], [sonnet], [新 `doc/diag/lean.typ`、`doc/diag/layout.typ`；移植 `Emit.lean:17-58`（`Lbl.bare` `norm` `typst`、`Mark.ink`）、`Export.lean:48-50`（`between`、`stack`）], [`lean-diagram(name)` 读 JSON、检查 `v`、排 panel 与 step；标签树 → content。判据：`layout-test.typ` 里每种 `Lbl` 一个 `assert.eq`],
+  [P3c 列], [opus], [`doc/diag/layout.typ`；移植 `Panel.lean:18-57`（常数、`roundTo`、`num`）、`Emit.lean:69-146` `columns`、`150-190`（frame、`heldLanes`、`spreadEdge`）], [拓扑 → 每个 lane 的 `x`。判据：对 golden 里每个 JSON，`x` 与期望文本里的列相同（`assert.eq`）],
+  [P3d `dpanel` 参数], [opus], [`doc/diag/layout.typ`；移植 `Emit.lean:197-357`（`pairUp`、`panelCode`）], [判据：cylLaws 的 SVG 与现有 `doc/diag/generated/cylinder.cylLaws.typ` 渲染的 SVG 逐字节相同；golden 的三个也相同。不改用 `measure`（那会改变图，另开一项）],
   [P4 删 Lean 布局], [sonnet], [`Emit.lean`、`EmitTest.lean` 整个文件；`Panel.lean:18-57`；`Lane.x` `Lane.pad`（`Panel.lean:123-124`）；`doc/diag/generated/cylinder.cylLaws.typ`], [P3 判据通过后删除；先用索引 `use_site` 查每个名字没有别的使用者；判据：`lake build Rel.Diag.Export Rel.Diag.JsonTest Rel.Diag.WalkTest` 通过],
-  [P5 gate `diagrams`], [sonnet], [`Makefile:36` `GATES_LIST`（在 `allcov` 后加 `diagrams`）、`:59` `allcov` 规则之后加两条规则], [`diagrams` 与 `diagrams-write`，如 §4.3；判据：删掉一个 JSON、改一个 JSON、多放一个 JSON，三次都失败],
+  [P5 gate `diagrams`], [sonnet], [`Makefile:36` `GATES_LIST`（在 `allcov` 后加 `diagrams`）、`:59` `allcov` 规则之后加两条规则], [`diagrams` 与 `diagrams-write`，如 §4.3；判据：删掉一个 JSON、改一个 JSON、多放一个 JSON、删掉一行 `#rel_diagram`，四次都失败],
   [P6 引用与 gate `cites`], [sonnet], [`doc/diag/lean.typ`（加 `lean(name, key)`）；`Makefile:36`（在 `noreduce` 后加 `cites`）、`:186` `noreduce` 规则之后加规则], [SQL 如 §4.2；判据：key 写错、名字写错各失败一次，信息里有当前 key 与 statement],
   [P7 第一次使用], [sonnet], [`doc/rel-architecture.zh.typ:663-678`（§分层、§Gate）；`doc/rel-aop-companion.zh.typ`], [架构文档加 §5 说的一行和两个 gate 名；companion 里放 `#lean-diagram("Rel.Programs.cylinder.cylLaws")` 和一个 `#lean(…)`，重新编译 PDF],
 )
 
 = 没有定的点
 
-- *P3 的大小*：布局移到 typst 是这个设计里唯一有风险的一项（290 行 Lean 变成没有类型的 typst 脚本，靠 SVG 逐字节比较与
+- *P3c、P3d 的大小*：布局移到 typst 是这个设计里唯一有风险的部分（290 行 Lean 变成没有类型的 typst 脚本，靠 SVG 逐字节比较与
   `assert` 保证）。如果不接受，退路是候选 B（JSON 带坐标）：路径与 gate 两个缺陷照样解决，但「改画法不重建 Lean」不成立。
 - *图的清单*：现在是 `test/Diagrams.lean` 里手写的行。items.json 的 9.9b follow-up 要「每个有 calc 的定理一张图」；
   那时清单应由 `Expand.relRegistry` 枚举，每个程序约 2 s 的 `reread` 需要先分进程或加 `UNCHANGED`，本设计没有做。
