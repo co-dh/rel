@@ -379,6 +379,9 @@ def denRules : MetaM Meta.SimpTheorems := do
   rules ← rules.addConst `Rel.Lang.Tm.uni_cast_comp_den (post := false)
   rules ← rules.addConst `Rel.Lang.Val.bind_apply
   rules ← rules.addConst `Rel.Lang.Val.bind_ne
+  -- a call is its body read under its arguments (`Tm.den`'s `call` and `argDen`), where a converse's operand
+  -- elaborates as `𝟙 ≫ S`: so a definition applied inline and called mean one relation once `𝟙 ≫` is dropped
+  rules ← rules.addConst `Rel.Core.Rel.id_comp
   pure rules
 
 /-- `a = b` for two denotations that differ only in how a composition is bracketed (a `≜` step unfolds a definition
