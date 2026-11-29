@@ -104,6 +104,25 @@ theorem Grows.compSelBody (bits : Nat) (R S : TabB) : Grows (Plan.compSelBody bi
   refine (Grows.andB ((Grows.codeB _ _).bind fun _ => (Grows.codeB _ _).bind fun _ => Grows.bitsWinB _ _ _ _ _)).bind
     fun _ => Grows.iteT (Grows.compBitsB _ _) (Grows.compGroupsT (fun _ _ _ => Grows.compFromWithB _ _ _ _) _ _ _)
 
+theorem Typed.compSelBody {m : Nat} (bits : Nat) {R S : TabB} (hR : AllGe m R.regs) (hS : AllGe m S.regs) :
+    Typed m (fun U => AllGe m U.regs) (Plan.compSelBody bits R S) := by
+  have hRn : m ≤ R.n := hR _ (by simp [TabB.regs])
+  have hSn : m ≤ S.n := hS _ (by simp [TabB.regs])
+  have hRk : AllGe m (Cols.regs R.key) := fun a ha => hR a (by simp [TabB.regs, Cols.regs_append, ha])
+  have hSv : AllGe m (Cols.regs S.val) := fun a ha => hS a (by simp [TabB.regs, Cols.regs_append, ha])
+  unfold Plan.compSelBody
+  refine (Typed.groupsB hR hS).bind fun x hx => ?_
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  have hK : m ≤ K := hx K (by simp [reg8])
+  have hw : m ≤ w := hx w (by simp [reg8])
+  refine (Typed.prefixB (lv := m) hK hw).bind fun ⟨_, T⟩ hT => (Typed.lit _).bind fun l1 h1 => ?_
+  refine (Typed.call1 (by simp; omega)).bind fun a1 h2 => (Typed.lit _).bind fun l2 h3 => ?_
+  refine (Typed.call1 (by simp; omega)).bind fun a2 h4 => (Typed.call1 (by simp; omega)).bind fun big hbig => ?_
+  refine (Typed.andB hbig ?_).bind fun win hwin => Typed.iteT hwin (Typed.compBitsB hR hS)
+    (Typed.compGroupsT hR hS hx fun _ _ _ hR hS hx => Typed.compFromWithB hR hS hx)
+  refine (Typed.codeB _ hRn hRk).bind fun a ha => (Typed.codeB _ hSn hSv).bind fun b hb => ?_
+  exact Typed.bitsWinB (by simp at hT; omega) hK ha.1 hb.1
+
 /-- **A plan builder `compSelB bits` of two tables builds `Tab.compSel bits`** (under the facts `Tot` of `R`, `S`): the tables
     `R'`, `S'` hold `R`, `S`, `R.compSel bits S = T'`; `kk` continues with a table of `R'`'s key shape and `S'`'s value
     shape whose registers hold `T'`. The owed spec of `compSelB`. -/
