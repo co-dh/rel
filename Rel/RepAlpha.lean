@@ -486,4 +486,196 @@ theorem Opt.nulRow_get {n : USize} {x : Arr .i64 n} {y : Opt .i64 (n + 1)} (h : 
   · exact Opt.get_ofArr x _
   · exact Opt.nuls_get hz _
 
+/-- `Lang.PF.places` bounds every shape row's count of `X` places. -/
+theorem Lang.PF.sh_le_places : {b : Bool} → (G : Lang.PF Obj b) → (s : G.Sh.1) → G.Sh.2 s ≤ G.places
+  | _, .one, _ | _, .const _, _ | _, .X _, _ => by simp [Lang.PF.places]
+  | _, .sum f g _, s => by
+    cases s with
+    | inl a => have := f.sh_le_places a; simp only [Lang.PF.places, Sum.elim_inl]; omega
+    | inr b => have := g.sh_le_places b; simp only [Lang.PF.places, Sum.elim_inr]; omega
+  | _, .prod f g _, s => by
+    have := f.sh_le_places s.1; have := g.sh_le_places s.2; simp only [Lang.PF.places]; omega
+
+/-- A non-empty slice `[lo, hi)` is its row `lo` followed by the slice `[lo + 1, hi)`. -/
+theorem sliceRows_cons {α : Type} {o o' : Bool} {n m : USize} {lo hi : ColB o .i64 n} {lo' hi' : ColB o' .i64 n}
+    (r : Fin m.toNat → α) (i : Fin n.toNat) (h₀ : 0 ≤ (ColB.get lo i).toInt)
+    (h₁ : (ColB.get lo i).toInt < (ColB.get hi i).toInt) (h₂ : (ColB.get hi i).toInt ≤ m.toNat)
+    (e₁ : (ColB.get lo' i).toInt = (ColB.get lo i).toInt + 1) (e₂ : (ColB.get hi' i).toInt = (ColB.get hi i).toInt) :
+    sliceRows lo hi i r = r ⟨(ColB.get lo i).toInt.toNat, by omega⟩ :: sliceRows lo' hi' i r := by
+  rw [sliceRows_eq, sliceRows_eq]
+  simp only [ColB.rowsImpl_eq, Array.getElem?_ofFn, i.2, ↓reduceDIte, Option.getD_some, Array.toList_ofFn, e₁, e₂]
+  have hl : (ColB.get lo i).toInt.toNat < (List.ofFn r).length := by simp only [List.length_ofFn]; omega
+  rw [List.drop_eq_getElem_cons hl, show (ColB.get hi i).toInt.toNat - (ColB.get lo i).toInt.toNat =
+    (ColB.get hi i).toInt.toNat - ((ColB.get lo i).toInt + 1).toNat + 1 by omega, List.take_succ_cons,
+    show ((ColB.get lo i).toInt + 1).toNat = (ColB.get lo i).toInt.toNat + 1 by omega]
+  simp
+
+/-- **`α°` at an `X` place of a summand**: the subtree `c[i]` at the rows `ix` names (`IxOn`), the null cell elsewhere. -/
+theorem Lang.PF.rollX_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64 n} {d : Arr .i64 m}
+    {cf : Lang.PF.Cols false F m} {cl ch : Opt .i64 (n + 1)} (hcl : Opt.nulRow lo = .ok cl)
+    (hch : Opt.nulRow hi = .ok ch) (hn : n.toNat + 1 < USize.size) {C : Fin n.toNat → Prop}
+    (wc : ValsB.WFOn (o := false) (A := .fix F) ⟨m, lo, hi, d, cf⟩ C) (a : Nat) {ix : Arr .i64 n}
+    {r : ValsB true ((Lang.PF.X a).app fun _ => .one) n} {x : ValsB true ((Lang.PF.X a).app fun _ => .fix F) n}
+    (h : Lang.PF.roll F ⟨m, lo, hi, d, cf⟩ cl ch (.X a) ix r = .ok x) {P : Fin n.toNat → Prop} (hix : IxOn ix P)
+    (hC : ∀ i, P i → C i) :
+    ValsB.WFOn x P ∧ ∀ i, P i → ValsB.row x i = ValsB.row (o := false) (A := .fix F) ⟨m, lo, hi, d, cf⟩ i := by
+  simp only [Lang.PF.roll, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨gl, hgl, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨gh, hgh, h⟩ := h
+  simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+  -- a gathered bound is `c`'s at an owned row, the null row `n` elsewhere
+  have hg : ∀ (z : Arr .i64 n) (cz : Opt .i64 (n + 1)) (gz : Opt .i64 n), Opt.nulRow z = .ok cz →
+      Opt.gather n ix.enc cz = .ok gz → ∀ i, (P i → gz.get i = some (z.get i)) ∧ (¬P i → gz.get i = Option.none) := by
+    intro z cz gz hz hgz i
+    have := i.2
+    obtain ⟨k, hk, he⟩ := Opt.gather_row cz hgz i
+    rw [he, Opt.nulRow_get hz hn k]
+    refine ⟨fun hp => ?_, fun hp => ?_⟩
+    · rw [(hix i).1 hp] at hk
+      rw [dif_pos (by omega), Option.some.injEq]; exact congrArg z.get (Fin.ext hk.symm)
+    · rw [(hix i).2 hp] at hk
+      rw [dif_neg (by omega)]
+  have e₁ := hg lo cl gl hcl hgl
+  have e₂ := hg hi ch gh hch hgh
+  obtain ⟨-, -, hb, hf, ht⟩ := wc
+  have own : ∀ i, P i → (ColB.get (o := true) gl i).toInt = (ColB.get (o := false) lo i).toInt ∧
+      (ColB.get (o := true) gh i).toInt = (ColB.get (o := false) hi i).toInt := fun i hp => by
+    simp [ColB.get, (e₁ i).1 hp, (e₂ i).1 hp]
+  have ow : ∀ (gz : Opt .i64 n) (z : Arr .i64 n), (∀ i, (P i → gz.get i = some (z.get i)) ∧
+      (¬P i → gz.get i = Option.none)) → ColB.OwnedOn (o := true) gz P := fun gz z e i =>
+    ⟨fun hp => by rw [(e i).1 hp]; simp, fun hp => by rw [(e i).2 hp]; exact (Opt.filler_ne (by decide)).symm⟩
+  refine ⟨⟨ow gl lo e₁, ow gh hi e₂, fun i hp => ?_, hf, fun i hp => ?_⟩, fun i hp => ?_⟩
+  · rw [(own i hp).1, (own i hp).2]; exact hb i (hC i hp)
+  · rw [sliceRows_congr _ (own i hp).1 (own i hp).2]; exact ht i (hC i hp)
+  · exact congrArg (Obj.treeOf F) (sliceRows_congr _ (own i hp).1 (own i hp).2)
+
+/-- **`Lang.PF.roll`** on root shape rows `r` owned on `P` and positions `ix` naming `P`: a side owned on `P` whose row
+`i` is the `e` of shape row `r[i]` with the subtree `c[i]` at its `X` places. `c[i]` must be a tree (`C`) only where the
+shape row has an `X` place. -/
+theorem Lang.PF.roll_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64 n} {d : Arr .i64 m}
+    {cf : Lang.PF.Cols false F m} {cl ch : Opt .i64 (n + 1)} (hcl : Opt.nulRow lo = .ok cl)
+    (hch : Opt.nulRow hi = .ok ch) (hn : n.toNat + 1 < USize.size) (hn' : n.toNat < 2 ^ 63) {C : Fin n.toNat → Prop}
+    (wc : ValsB.WFOn (o := false) (A := .fix F) ⟨m, lo, hi, d, cf⟩ C) :
+    {o b : Bool} → (G : Lang.PF Obj b) → (ix : Arr .i64 n) → (r : ValsB o (G.app fun _ => .one) n) →
+    (x : ValsB o (G.app fun _ => .fix F) n) → Lang.PF.roll F ⟨m, lo, hi, d, cf⟩ cl ch G ix r = .ok x →
+    (P : Fin n.toNat → Prop) → (o = false → ∀ i, P i) → ValsB.WFOn r P → IxOn ix P →
+    (∀ i, P i → 0 < G.Sh.2 (Lang.PF.shOf G (ValsB.row r i)) → C i) →
+    ValsB.WFOn x P ∧ ∀ i, P i → ∀ e : G.El (Obj.fix F).El, (G.split e).1 = Lang.PF.shOf G (ValsB.row r i) →
+      (∀ s ∈ (G.split e).2, s = ValsB.row (o := false) (A := .fix F) ⟨m, lo, hi, d, cf⟩ i) → ValsB.row x i = G.toEl e
+  | _, _, .one, _, _, x, h, _, _, _, _, _ => by
+    simp only [Lang.PF.roll, pure, Except.pure, Except.ok.injEq] at h; subst h
+    exact ⟨trivial, fun _ _ _ _ _ => rfl⟩
+  | _, _, .const _, _, r, x, h, _, _, hr, _, _ => by
+    simp only [Lang.PF.roll, pure, Except.pure, Except.ok.injEq] at h; subst h
+    exact ⟨hr, fun _ _ _ he _ => he.symm⟩
+  | false, _, .X _, _, _, x, h, _, hP, _, _, hC => by
+    simp only [Lang.PF.roll, pure, Except.pure, Except.ok.injEq] at h; subst h
+    obtain ⟨-, -, hb, hf, ht⟩ := wc
+    have hc : ∀ i, C i := fun i => hC i (hP rfl i) Nat.one_pos
+    exact ⟨⟨trivial, trivial, fun i _ => hb i (hc i), hf, fun i _ => ht i (hc i)⟩,
+      fun _ _ e _ hs => (hs e (by simp [Lang.PF.split])).symm⟩
+  | true, _, .X a, _, _, x, h, _, _, _, hix, hC => by
+    obtain ⟨w, s⟩ := Lang.PF.rollX_spec F hcl hch hn wc a h hix fun i hp => hC i hp Nat.one_pos
+    exact ⟨w, fun i hp e _ hs => (s i hp).trans (hs e (by simp [Lang.PF.split])).symm⟩
+  | _, _, .prod f g _, ix, r, x, h, P, hP, hr, hix, hC => by
+    simp only [Lang.PF.roll, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨x₁, h₁, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨x₂, h₂, h⟩ := h
+    simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+    obtain ⟨w₁, s₁⟩ := Lang.PF.roll_spec F hcl hch hn hn' wc f ix r.1 x₁ h₁ P hP hr.1 hix fun i hp h0 =>
+      hC i hp (by simp only [ValsB.row, Lang.PF.shOf]; omega)
+    obtain ⟨w₂, s₂⟩ := Lang.PF.roll_spec F hcl hch hn hn' wc g ix r.2 x₂ h₂ P hP hr.2 hix fun i hp h0 =>
+      hC i hp (by simp only [ValsB.row, Lang.PF.shOf]; omega)
+    refine ⟨⟨w₁, w₂⟩, fun i hp e he hs => ?_⟩
+    obtain ⟨a, b⟩ := e
+    simp only [Lang.PF.split, Lang.PF.shOf, ValsB.row, Prod.mk.injEq, List.mem_append] at he hs
+    simp only [ValsB.row, Lang.PF.toEl, s₁ i hp a he.1 fun s h => hs s (.inl h),
+      s₂ i hp b he.2 fun s h => hs s (.inr h)]
+  | _, _, .sum f g hfg, ix, r, x, h, P, hP, hr, hix, hC => by
+    -- `optEl` takes `Obj.band_some h` apart with a motive that ignores it (as `Lang.PF.optEl_inj`)
+    have k : ∀ {a b : Prop} {α : Type} (c : α) (p : a ∧ b), @And.rec a b (fun _ => α) (fun _ _ => c) p = c :=
+      fun _ p => by cases p; rfl
+    rcases hv : ValsB.view r with @⟨t, hb, y⟩ | ⟨hb, tag, r₁, r₂⟩
+    · have hw : ∀ i, ¬P i → y.get i = Option.none := by simpa only [ValsB.WFOn, hv, sumWFOf] using hr
+      have hrow : ∀ i, ValsB.row r i = Obj.optEl hb (y.get i) := fun i => by simp only [ValsB.row, hv, sumRowOf]
+      simp only [Lang.PF.roll, hv] at h
+      obtain ⟨hf, hg⟩ := Obj.band_some hb
+      cases g <;> simp only [Lang.PF.app, reduceCtorEq] at hg
+      subst hg
+      cases f <;> simp only [Lang.PF.app, reduceCtorEq] at hf
+      all_goals (try subst hf)
+      all_goals split at h
+      rotate_left 4
+      -- `f` is `X`: no band at `G(fix F)`; the tag is where the band holds a value, the atom's column the band
+      · rename_i t' h'; simp [Obj.band, Lang.PF.app] at h'
+      · rename_i h'
+        have hg : t ≠ .general := by rintro rfl; simp [Obj.band, QAtomicType.width, Lang.PF.app] at hb
+        simp only [bind] at h
+        rw [Except.bind_eq_ok'] at h; obtain ⟨tag, htag, h⟩ := h
+        simp only [ValsB.unitOf, ValsB.ofOptAt, Lang.PF.app, dite_true] at h
+        rw [Except.bind_eq_ok'] at h; obtain ⟨ix₁, hix₁, h⟩ := h
+        rw [Except.bind_eq_ok'] at h; obtain ⟨u, hu, h⟩ := h
+        simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+        have hz : ∀ i, tag.get i = false ↔ y.get i = Option.none := fun i => by
+          rw [Arr.nulTag_get htag, Opt.get_eq]; cases y.isNul i <;> simp
+        obtain ⟨wu, su⟩ := Lang.PF.rollX_spec F hcl hch hn wc _ hu (Arr.ownIx_spec hix₁ hn' hix) fun i hp =>
+          hC i hp.1 (by rw [hrow, Lang.PF.shOf_optEl, (hz i).1 hp.2]; unfold Lang.PF.optEl; simp [k])
+        refine ⟨?_, fun i hp e he hs => ?_⟩
+        · simp only [ValsB.WFOn, ValsB.view_ofGen, sumWFOf, ColB.OwnedOn]
+          refine ⟨fun i hp => (hz i).2 (hw i hp), wu, fun i => ⟨fun hp hn => ?_, fun hp => ?_⟩⟩
+          · have := (hz i).2 hn; rw [hp.2] at this; cases this
+          · rw [Opt.filler_ne hg]
+            by_cases hq : P i
+            · exact (hz i).1 (Bool.eq_false_iff.2 fun ht => hp ⟨hq, ht⟩)
+            · exact hw i hq
+        · rw [hrow, Lang.PF.shOf_optEl] at he
+          simp only [ValsB.row, ValsB.view_ofGen, sumRowOf]
+          cases ht : tag.get i
+          · rw [(hz i).1 ht] at he
+            unfold Lang.PF.optEl at he
+            cases e <;> simp [k, Lang.PF.split] at he hs ⊢
+            exact congrArg Sum.inl ((su i ⟨hp, ht⟩).trans hs.symm)
+          · obtain ⟨v, hv'⟩ := Option.ne_none_iff_exists'.1 fun hn => by rw [(hz i).2 hn] at ht; cases ht
+            rw [hv'] at he
+            unfold Lang.PF.optEl at he
+            cases e <;> simp [k, Lang.PF.split] at he ⊢
+            simp [ColB.get, hv', he, Lang.PF.toEl]
+      -- `f` is `1` or the constant `1`: the band at `G(fix F)` too
+      all_goals first
+        | (rename_i h'; cases h'.symm.trans hb; done)
+        | (split at h
+           · rename_i ht; cases ht
+             simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+             refine ⟨by simpa only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf] using hw, fun i hp e he _ => ?_⟩
+             rw [hrow, Lang.PF.shOf_optEl] at he
+             simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf]
+             revert he; generalize y.get i = v; unfold Obj.optEl Lang.PF.optEl
+             cases v <;> cases e <;> simp [k, Lang.PF.toEl, Lang.PF.split] <;> first | rfl | (intro h; subst h; rfl)
+           · cases h)
+    · obtain ⟨htag, v₁, v₂⟩ : (∀ i, ¬P i → tag.get i = false) ∧ ValsB.WFOn r₁ (fun i => P i ∧ tag.get i = false) ∧
+          ValsB.WFOn r₂ (fun i => P i ∧ tag.get i = true) := by simpa only [ValsB.WFOn, hv, sumWFOf] using hr
+      have hrow : ∀ i, ValsB.row r i = if tag.get i then .inr (ValsB.row r₂ i) else .inl (ValsB.row r₁ i) :=
+        fun i => by simp only [ValsB.row, hv, sumRowOf]
+      simp only [Lang.PF.roll, hv] at h
+      split at h
+      · simp only [bind] at h
+        rw [Except.bind_eq_ok'] at h; obtain ⟨ix₁, hix₁, h⟩ := h
+        rw [Except.bind_eq_ok'] at h; obtain ⟨x₁, h₁, h⟩ := h
+        rw [Except.bind_eq_ok'] at h; obtain ⟨ix₂, hix₂, h⟩ := h
+        rw [Except.bind_eq_ok'] at h; obtain ⟨x₂, h₂, h⟩ := h
+        simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+        obtain ⟨w₁, s₁⟩ := Lang.PF.roll_spec F hcl hch hn hn' wc f ix₁ r₁ x₁ h₁ _ nofun v₁
+          (Arr.ownIx_spec hix₁ hn' hix) fun i hp h0 => hC i hp.1 (by rw [hrow, hp.2]; simpa [Lang.PF.shOf] using h0)
+        obtain ⟨w₂, s₂⟩ := Lang.PF.roll_spec F hcl hch hn hn' wc g ix₂ r₂ x₂ h₂ _ nofun v₂
+          (Arr.ownIx_spec hix₂ hn' hix) fun i hp h0 => hC i hp.1 (by rw [hrow, hp.2]; simpa [Lang.PF.shOf] using h0)
+        refine ⟨by simp only [ValsB.WFOn, ValsB.view_ofGen, sumWFOf]; exact ⟨htag, w₁, w₂⟩, fun i hp e he hs => ?_⟩
+        rw [hrow] at he
+        simp only [ValsB.row, ValsB.view_ofGen, sumRowOf]
+        cases ht : tag.get i <;> cases e <;> simp only [ht, Lang.PF.split, Lang.PF.shOf, Lang.PF.toEl,
+          Bool.false_eq_true, ite_false, ite_true, reduceCtorEq, Sum.inl.injEq, Sum.inr.injEq] at he hs ⊢
+        · exact congrArg _ (s₁ i ⟨hp, ht⟩ _ he hs)
+        · exact congrArg _ (s₂ i ⟨hp, ht⟩ _ he hs)
+      · cases h
+
 end Rel
+
