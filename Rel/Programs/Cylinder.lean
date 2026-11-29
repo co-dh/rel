@@ -30,17 +30,15 @@ rel_program cylinder where
 
     /- `gen` (table `vec-defn-cyl`): the new column's squares each in front of every candidate path of their three
        neighbours. `⦇gen⦈` and `⦇Q⦈` are folds over the non-empty array of columns, from the last column (one
-       one-square path per square, `F(τ τ)`, `F(τ)`: the step on the empty accumulator) to the first. -/
+       one-square path per square, the base case `F(τ τ)`, `F(τ)`) to the first. -/
 
     gen : [α]×[[[α]]] ⟶ [[[α]]] ≜ (𝟙×(moves trans F(concat)))zip F(cp F(cons))
-    genStep : [α]×[[[α]]] ⟶ [[[α]]] ≜ (dom(π₂ head)gen) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ τ))
-    genFold : [[α]] ⟶ [[[α]]] ≜ ⦇[nil, genStep]⦈ʳ
-    paths : [[α]] ⟶ [[α]] ≜ genFold concat
+    genFold : fix(NE([α])) ⟶ [[[α]]] ≜ ⦇[F(τ τ), gen]⦈
+    paths : fix(NE([α])) ⟶ [[α]] ≜ genFold concat
 
     R : [N] ⟶ [N] ≜ sum ≤ sum°                    -- a path is R-below another when its cost is at most the other's
     Q : [N]×[[N]] ⟶ [[N]] ≜ (𝟙×(moves trans F(est(R))))zip F(cons)
-    qStep : [N]×[[N]] ⟶ [[N]] ≜ (dom(π₂ head)Q) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ))
-    qFold : [[N]] ⟶ [[N]] ≜ ⦇[nil, qStep]⦈ʳ
+    qFold : fix(NE([N])) ⟶ [[N]] ≜ ⦇[F(τ), Q]⦈
 
     /- The run of the book on the columns `1 2 3 4` and `5 6 7 8` (m = 2, n = 4, p = 3). -/
 
@@ -67,11 +65,11 @@ rel_program cylinder where
     test w π₂ moves trans F(concat) = {(a,[[6] [5] [8]] [[7] [6] [5]] [[8] [7] [6]] [[5] [8] [7]])}
     test w gen = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
 
-    /- The defining equation of the folds at the first column (`cons_genFold`), and the whole fold. -/
+    /- The defining equation of the folds at the first column (`cons_genFold`), the fold as `fold1`, and the whole fold. -/
 
     test x genFold = x ⟨head, tail genFold⟩gen
     test x qFold = x ⟨head, tail qFold⟩Q
-    test x genFold = x ⦇nil, genStep⦈ʳ    -- `⦇w, S⦈ʳ` is `⦇[w, S]⦈ʳ`
+    test x genFold = x fold1(F(τ τ), gen)
     test x genFold = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
     test x paths = {(a,[1 5] [1 6] [1 8] [2 5] [2 6] [2 7] [3 6] [3 7] [3 8] [4 5] [4 7] [4 8])}
 
@@ -85,7 +83,6 @@ rel_program cylinder where
     /- B&dM p.182, the three laws behind `cyl_laws`: the greedy path is among the generated (`Qfold_le_genFold`), and a
        cheapest of the rows' cheapest is a cheapest of the laid end to end (`est_concat`, `R` transitive). -/
 
-    theorem qfoldLe if (𝟙×F(est(R)))qStep ⊑ genStep F(est(R)) then qFold ⊑ genFold F(est(R)) by Rel.Lang.Tm.qfoldLe_den
     theorem estConcat(S : α ⟶ α) if S S ⊑ S then F(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcat_den
     test x qFold ⊑ x genFold F(est(R))
     test c F(est(R)) est(R) ⊑ c concat est(R)
@@ -163,43 +160,24 @@ rel_program cylinder where
         = := ≜ gen
       gen F(est(R))
 
-    /- The step of the fold: the `dom(π₂ head)` branch is `Q` (`gen`), the other starts from the singletons. `F(S)` keeps
-       the length of the accumulator, so the branch test and `π₁` pass through `(𝟙×F(S))`; `F(τ) ⊑ F(τ τ) F(est(S))`
-       as `est` of a singleton is its member; composition distributes over `∪`. -/
+    /- The base case of the fold: `F(τ) ⊑ F(τ τ) F(est(S))`, as `est` of a singleton is its member. -/
 
-    theorem compUnion(X : α ⟶ β, A : β ⟶ γ, B : β ⟶ γ) : X (A ∪ B) = (X A) ∪ (X B) by Rel.Lang.Tm.compUnion_den
-    theorem unionComp(A : α ⟶ β, B : α ⟶ β, X : β ⟶ γ) : (A ∪ B) X = (A X) ∪ (B X) by Rel.Lang.Tm.unionComp_den
-    theorem domLax(S : α ⟶ β) : (𝟙×F(S)) dom(π₂ head) ⊑ dom(π₂ head) (𝟙×F(S)) by Rel.Lang.Tm.domLax_den
-    theorem diffLax(S : α ⟶ β) : (𝟙×F(S)) (𝟙 − dom(π₂ head)) ⊑ (𝟙 − dom(π₂ head)) (𝟙×F(S)) by Rel.Lang.Tm.diffLax_den
-    theorem pi1Lax(T : α ⟶ β) : (𝟙×T) π₁ ⊑ π₁ by Rel.Lang.Tm.pi1Lax_den
     theorem tauEst(S : [α] ⟶ [α]) : F(τ) ⊑ F(τ τ) F(est(S)) by Rel.Lang.Tm.tauEst_den
     theorem tauEstR : F(τ) ⊑ F(τ τ) F(est(R)) := calc
       F(τ)
         ⊑ := tauEst(R)
       F(τ τ) F(est(R))
 
-    theorem stepFuse if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then (𝟙×F(est(R))) qStep ⊑ genStep F(est(R)) := calc
-      (𝟙×F(est(R))) qStep
-        := ≜ qStep
-      (𝟙×F(est(R))) ((dom(π₂ head)Q) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ)))
-        = := compUnion(𝟙×F(est(R)), dom(π₂ head)Q, (𝟙 − dom(π₂ head))π₁ F(τ))
-      ((𝟙×F(est(R))) (dom(π₂ head)Q)) ∪ ((𝟙×F(est(R))) ((𝟙 − dom(π₂ head))π₁ F(τ)))
-        ⊑ := domLax(est(R))
-      (dom(π₂ head)(𝟙×F(est(R)))Q) ∪ ((𝟙×F(est(R))) ((𝟙 − dom(π₂ head))π₁ F(τ)))
-        ⊑ := diffLax(est(R))
-      (dom(π₂ head)(𝟙×F(est(R)))Q) ∪ ((𝟙 − dom(π₂ head))(𝟙×F(est(R)))π₁ F(τ))
-        ⊑ := pi1Lax(F(est(R)))
-      (dom(π₂ head)(𝟙×F(est(R)))Q) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ))
-        ⊑ := fusion
-      (dom(π₂ head)gen F(est(R))) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ))
-        ⊑ := tauEst(R)
-      (dom(π₂ head)gen F(est(R))) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ τ) F(est(R)))
-        = := unionComp(dom(π₂ head)gen, (𝟙 − dom(π₂ head))π₁ F(τ τ), F(est(R)))
-      ((dom(π₂ head)gen) ∪ ((𝟙 − dom(π₂ head))π₁ F(τ τ))) F(est(R))
-        = := ≜ genStep
-      genStep F(est(R))
+    theorem qfoldLe if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then qFold ⊑ genFold F(est(R)) := calc
+      qFold
+        := ≜ qFold
+      fold1(F(τ), Q)
+        ⊑ := fold1Lax(F(τ), Q, F(τ τ), gen, F(est(R)))
+      fold1(F(τ τ), gen) F(est(R))
+        := ≜ genFold
+      genFold F(est(R))
 
-    -- `qfoldLe`'s `if` is `stepFuse`, under the hypotheses `fusion` and `estConcat` take of `R`
+    -- `qfoldLe`'s premises of `fold1Lax` are `tauEstR` (base case) and `fusion` (step), under the hypotheses `fusion` and `estConcat` take of `R`
     theorem cylLaws if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then qFold est(R) ⊑ paths est(R) := calc
       qFold est(R)
         ⊑ := qfoldLe
