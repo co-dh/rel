@@ -198,8 +198,47 @@ def ExpandSpec : Prop := ∀ {Kv Tv : USize} {wv G0 uc : Enc} {fg : Array Fun ×
         some [.size Tv, Reg.put G0, Reg.put uc] → ∃ fg', Builds abiOf fg2 fg' (kk (a, b, c)) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (expandB K w >>= kk) rs out
 
-theorem expandB_spec : ExpandSpec := by
-  intro Kv Tv wv G0 uc fg rs K w kk out hK hw hwn hlt h hfo hkk
+/-- **`lastCount` of a prefix sum is its `kscan`'s fold word** (`0` at no rows): what a plan reads as the count `T` where
+    the model reads `lastCount`, the last prefix word being below `2^63`. -/
+theorem lastCount_kscan {Kv : USize} {wv P z0 : Enc} {r0 : Enc × Option UInt64} (hP : colPrefix .add Kv wv = .ok P)
+    (hwn : hasNul wv = false) (hlt : 0 < Kv.toNat → ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat < 2 ^ 63)
+    (hz0 : colConst Kv 0 = .ok z0) (hk0 : kscan .add false .i64 .i64 Kv (some z0) [(Kv, z0), (Kv, wv)] [] [] = .ok r0) :
+    (lastCount Kv P (colPrefix_closed hP (hF := Or.inr hwn)).2.1 (colPrefix_closed hP (hF := Or.inr hwn)).2.2).toUSize =
+      if Kv = 0 then 0 else (r0.2.getD 0).toUSize + 0 := by
+  obtain ⟨z0', r0', hz0', hk0', hr0e⟩ := colPrefix_kscan hP
+  obtain rfl : z0 = z0' := Except.ok.inj (hz0.symm.trans hz0')
+  obtain rfl : r0 = r0' := Except.ok.inj (hk0.symm.trans hk0')
+  have hf : ∃ md pk, P = .foR md pk := hr0e ▸ kscan_foR hk0
+  by_cases h0 : Kv = 0
+  · have := lastCount_eq (colPrefix_closed hP (hF := Or.inr hwn)).2.1 (colPrefix_closed hP (hF := Or.inr hwn)).2.2 hf
+      (x := 0) (by omega) (fun h => by simp [h0] at h) (fun _ => rfl)
+    rw [this]; simp [h0]; rfl
+  · have hk : 0 < Kv.toNat := by
+      have : Kv.toNat ≠ 0 := fun h => h0 (USize.toNat_inj.mp (by simpa using h))
+      omega
+    have hl := kscan_last (w := 8) rfl (kscanStream_ne (by decide) _ _ _) (colPrefix_hF hz0 (Or.inr hwn)) hk0
+    rw [hr0e] at hl
+    simp only [Bool.false_eq_true, ↓reduceIte] at hl
+    have := lastCount_eq (colPrefix_closed hP (hF := Or.inr hwn)).2.1 (colPrefix_closed hP (hF := Or.inr hwn)).2.2 hf
+      (x := ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat) (hlt hk)
+      (fun _ => by simp) (fun h => absurd h (by omega))
+    rw [if_neg h0, hl, this]
+    rw [USize.add_zero]; exact USize.ofNat_uInt64ToNat _
+
+/-- **`expand`'s kernel answers**: `expand Kv wv = .ok (Tv, G0, uc)` names each kernel call `expandB_builds` asks — the
+    prefix sum `r0` (its fold word the count `Tv`), the offsets `oc`, the scatter `scx`, its `max` prefix `r1`, the
+    groups `G0`, `g1 = oc[G0]` and `uc = pos - g1`. -/
+theorem expand_kernels {Kv Tv : USize} {wv G0 uc : Enc} (hwn : hasNul wv = false)
+    (hlt : ∀ P, colPrefix .add Kv wv = .ok P → 0 < Kv.toNat → ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat < 2 ^ 63)
+    (h : expand Kv wv = .ok (Tv, G0, uc)) :
+    ∃ (z0 oc scx z1 g1 : Enc) (r0 r1 : Enc × Option UInt64) (f0 f2 : Option UInt64),
+      colConst Kv 0 = .ok z0 ∧ kscan .add false .i64 .i64 Kv (some z0) [(Kv, z0), (Kv, wv)] [] [] = .ok r0 ∧
+      (Kv ≠ 0 → r0.2.isSome) ∧ Tv = (if Kv = 0 then 0 else (r0.2.getD 0).toUSize + 0) ∧
+      kscan .sub false .i64 .i64 Kv none [(Kv, r0.1), (Kv, wv)] [] [] = .ok (oc, f0) ∧
+      kscatter .max Kv oc .pos (Tv + 1) 0 = .ok scx ∧ colConst (Tv + 1) 0 = .ok z1 ∧
+      kscan .max false .i64 .i64 (Tv + 1) (some z1) [(Tv + 1, z1), (Tv + 1, scx)] [] [] = .ok r1 ∧
+      (Tv + 1 ≠ 0 → r1.2.isSome) ∧ kgather Tv .pos (Tv + 1) r1.1 = .ok G0 ∧ kgather Tv G0 Kv oc = .ok g1 ∧
+      kscan .sub false .i64 .i64 Tv none [(Tv, .pos), (Tv, g1)] [] [] = .ok (uc, f2) := by
   unfold expand at h
   split at h; · cases h
   rename_i P hP
@@ -244,26 +283,16 @@ theorem expandB_spec : ExpandSpec := by
     (colPrefix_hF hz0 (Or.inr hwn)) hk0
   have hr1 : T.toUSize + 1 ≠ 0 → r1.2.isSome := kscan_last_isSome (w := 8) rfl (kscanStream_ne (by decide) _ _ _)
     (colPrefix_hF hz1 (Or.inr hNsc)) hk1
-  have hT' : T.toUSize = if Kv = 0 then 0 else (r0.2.getD 0).toUSize + 0 := by
-    have hf : ∃ md pk, P = .foR md pk := hr0e ▸ kscan_foR hk0
-    by_cases h0 : Kv = 0
-    · have := lastCount_eq (colPrefix_closed hP (hF := Or.inr hwn)).2.1 (colPrefix_closed hP (hF := Or.inr hwn)).2.2 hf
-        (x := 0) (by omega) (fun h => by simp [h0] at h) (fun _ => rfl)
-      rw [hT] at this; subst this; simp [h0]; rfl
-    · have hk : 0 < Kv.toNat := by
-        have : Kv.toNat ≠ 0 := fun h => h0 (USize.toNat_inj.mp (by simpa using h))
-        omega
-      have hl := kscan_last (w := 8) rfl (kscanStream_ne (by decide) _ _ _) (colPrefix_hF hz0 (Or.inr hwn)) hk0
-      rw [hr0e] at hl
-      simp only [Bool.false_eq_true, ↓reduceIte] at hl
-      have := lastCount_eq (colPrefix_closed hP (hF := Or.inr hwn)).2.1 (colPrefix_closed hP (hF := Or.inr hwn)).2.2 hf
-        (x := ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat) (hlt P hP hk)
-        (fun _ => by simp) (fun h => absurd h (by omega))
-      rw [hT] at this
-      rw [if_neg h0, hl, this]
-      rw [USize.add_zero]; exact USize.ofNat_uInt64ToNat _
+  have hT' := lastCount_kscan hP hwn (hlt P hP) hz0 hk0
+  rw [hT] at hT'
   rw [← hr0e] at ho; rw [← hr1e] at hGe
-  exact expandB_builds hK hw hz0 hk0 hr0 hT' ho hsce hz1 hk1 hr1 hGe hg1 hu hfo hkk
+  exact ⟨z0, o, sc, z1, g1, r0, r1, f0, f2, hz0, hk0, hr0, hT', ho, hsce, hz1, hk1, hr1, hGe, hg1, hu⟩
+
+theorem expandB_spec : ExpandSpec := by
+  intro Kv Tv wv G0 uc fg rs K w kk out hK hw hwn hlt h hfo hkk
+  obtain ⟨z0, oc, scx, z1, g1, r0, r1, f0, f2, hz0, hk0, hr0, hT, ho, hsc, hz1, hk1, hr1, hG, hg1, hu⟩ :=
+    expand_kernels hwn hlt h
+  exact expandB_builds hK hw hz0 hk0 hr0 hT ho hsc hz1 hk1 hr1 hG hg1 hu hfo hkk
 
 /-! ### `groupsB`'s counts (`groupsW`): a plan function reading two enclosing registers
 
