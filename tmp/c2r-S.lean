@@ -1,0 +1,166 @@
+import Rel.RepCata
+import Rel.Lang.Laws.Lambek
+
+namespace Rel
+open Rel.Kernel Rel.Verify
+
+/-- The `c` children of `C` from child `a` on, in child order: row `a + j`, `B.dflt` past the last. -/
+def Vals.rowsAt {B : Obj} {k : USize} (C : Vals B k) (a c : Nat) : List B.El :=
+  (List.range c).map fun j => if h : a + j < k.toNat then ValsB.row C ⟨a + j, h⟩ else B.dflt
+
+theorem Vals.rowsAt_add {B : Obj} {k : USize} (C : Vals B k) (a c d : Nat) :
+    Vals.rowsAt C a (c + d) = Vals.rowsAt C a c ++ Vals.rowsAt C (a + c) d := by
+  simp only [Vals.rowsAt, List.range_add, List.map_append, List.map_map]
+  congr 1; apply List.map_congr_left; intro j _; simp [Nat.add_assoc]
+
+example {t : QAtomicType} (h : Obj.band .one (.atom t) = some t) : Obj.optEl h none = .inl () := rfl
+example {t : QAtomicType} (h : Obj.band .one (.atom t) = some t) (u : El t) : Obj.optEl h (some u) = .inr u := rfl
+example {t : QAtomicType} (hh : Obj.band ((Lang.PF.one).app fun _ => .one) ((Lang.PF.const (.atom t)).app fun _ => .one) = some t) :
+    Lang.PF.optEl .one (.const (.atom t)) hh none = .inl () := rfl
+
+theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true B (k + 1))
+    (wB : ValsB.WFOn Bt fun j => j.1 < k.toNat)
+    (rB : ∀ (j : Fin (k + 1).toNat) (hj : j.1 < k.toNat), ValsB.row Bt j = ValsB.row C ⟨j.1, hj⟩)
+    (h63 : k.toNat < 2 ^ 63) :
+    {o b : Bool} → (G : Lang.PF Obj b) → {n : USize} → (ix : Enc) → (S : Lang.PF.Cols o G n) →
+    {R : ValsB o (G.app fun _ => B) n} → Lang.PF.rollGo C Bt G ix S = .ok R → (P : Fin n.toNat → Prop) →
+    (∀ i, P i → ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat + G.Sh.2 (Lang.PF.row S i) ≤ k.toNat) →
+    ∀ i, P i → ValsB.row R i = G.toEl (G.join (Lang.PF.row S i)
+      (Vals.rowsAt C ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat (G.Sh.2 (Lang.PF.row S i)))
+      (by simp [Vals.rowsAt]))
+  | _, _, .one, _, _, _, _, h, _, _, _, _ => by
+    simp only [Lang.PF.rollGo, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
+  | _, _, .const _, _, _, _, _, h, _, _, _, _ => by
+    simp only [Lang.PF.rollGo, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
+  | false, _, .X _, n, ix, _, R, h, P, hP, i, hi => by
+    simp only [Lang.PF.rollGo] at h
+    obtain ⟨j, e, r⟩ := ValsB.gather_row C h i
+    have hj : j.1 < k.toNat := by have := hP i hi; simp only [Lang.PF.Sh] at this; omega
+    have hc : Vals.rowsAt C ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat 1 = [ValsB.row C j] := by
+      simp [Vals.rowsAt, e, hj]
+    rw [r]; simp only [Lang.PF.Sh, hc]; rfl
+  | true, _, .X _, n, ix, _, R, h, P, hP, i, hi => by
+    simp only [Lang.PF.rollGo] at h
+    obtain ⟨j, e, r⟩ := ValsB.gather_row Bt h i
+    have hj : j.1 < k.toNat := by have := hP i hi; simp only [Lang.PF.Sh] at this; omega
+    have hc : Vals.rowsAt C ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat 1 = [ValsB.row C ⟨j.1, hj⟩] := by
+      simp [Vals.rowsAt, e, hj]
+    rw [r, rB j hj]; simp only [Lang.PF.Sh, hc]; rfl
+  | _, _, .prod f g _, n, ix, x, R, h, P, hP, i, hi => by
+    simp only [Lang.PF.rollGo, bind, Except.bind_eq_ok', pure, Except.pure, Except.ok.injEq] at h
+    obtain ⟨c, hc, a, ha, kk, hkk, ix₂, hix₂, r₁, h₁, r₂, h₂, h⟩ := h
+    subst h
+    obtain ⟨-, rc⟩ := Lang.PF.nX_spec x.1 hc
+    obtain ⟨-, rk⟩ := colConst_get hkk
+    obtain ⟨-, -, -, ra⟩ := colMap_raw ha
+    obtain ⟨-, -, -, rm⟩ := colMap_raw hix₂ (hF := Or.inr (nulFree₂ (colMap_closed (by lockstep) ha).2.2
+      (colConst_plain hkk).2))
+    -- below `k`, the `min` with `k` keeps `ix + nX`: row `i`'s second factor starts after the first's children
+    have hw₂ : ∀ i, P i → ((Enc.raw .i64 n ix₂)[i.1]?.getD 0).toNat =
+        ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat + f.Sh.2 (Lang.PF.row x.1 i) := fun i hi => by
+      have hp := hP i hi
+      simp only [Lang.PF.row] at hp
+      have ea := ra i.1 i.2
+      simp only [Op.eval, Except.ok.injEq, rc i] at ea
+      have hs : ((Enc.raw .i64 n a)[i.1]?.getD 0).toNat =
+          ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat + f.Sh.2 (Lang.PF.row x.1 i) := by
+        have e : ∀ m : Nat, (UInt64.ofNat m).toNat = m % 2 ^ 64 := fun m => by simp
+        rw [← ea, UInt64.toNat_add, e]; omega
+      have em := rm i.1 i.2
+      rw [rk i.1 i.2, Op.eval_min (by omega) (by rw [USize.toNat_toUInt64]; omega)] at em
+      rw [← Except.ok.inj em, if_neg (by rw [USize.toNat_toUInt64]; omega), hs]
+    have i1 := Lang.PF.rollGo_row C Bt wB rB h63 f ix x.1 h₁ P (fun i hi => by
+      have := hP i hi; simp only [Lang.PF.row] at this; omega) i hi
+    have i2 := Lang.PF.rollGo_row C Bt wB rB h63 g ix₂ x.2 h₂ P (fun i hi => by
+      have := hP i hi; simp only [Lang.PF.row] at this; rw [hw₂ i hi]; omega) i hi
+    rw [hw₂ i hi] at i2
+    have l1 := Vals.rowsAt_add C ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat (f.Sh.2 (Lang.PF.row x.1 i))
+      (g.Sh.2 (Lang.PF.row x.2 i))
+    have hl : (Vals.rowsAt C ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat (f.Sh.2 (Lang.PF.row x.1 i))).length =
+        f.Sh.2 (Lang.PF.row x.1 i) := by simp [Vals.rowsAt]
+    simp only [ValsB.row, i1, i2, Lang.PF.row, Lang.PF.join, Lang.PF.toEl, l1, List.take_left' hl,
+      List.drop_left' hl]
+  | _, _, .sum f g _, n, ix, s, R, h, P, hP, i, hi => by
+    rcases hv : scView _ s with ⟨hh, x⟩ | ⟨hh, tag, x, y⟩
+    · -- a band at `F(1)`: `f` is `1`, `g` the atom, and the column is read as it is
+      have k : ∀ {a b : Prop} {α : Type} (c : α) (p : a ∧ b), @And.rec a b (fun _ => α) (fun _ _ => c) p = c :=
+        fun _ p => by cases p; rfl
+      simp only [Lang.PF.rollGo, hv] at h
+      obtain ⟨hf, hg⟩ := Obj.band_some hh
+      cases g with
+      | const A =>
+        simp only [Lang.PF.app] at hg; subst hg
+        cases f with
+        | X => simp [Lang.PF.isX, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+        | one =>
+          simp only [Lang.PF.isX, Bool.false_eq_true, if_false, pure, Except.pure, bind, Except.bind] at h
+          split at h
+          · split at h
+            · rename_i ht; subst ht; cases h
+              cases hx : x.get i <;>
+                simp [ValsB.row, sumRowOf, Lang.PF.row, hv, hx, Obj.optEl, Lang.PF.optEl, k, Lang.PF.join,
+                  Lang.PF.toEl]
+            · cases h
+          · cases h
+        | const B =>
+          simp only [Lang.PF.app] at hf; subst hf
+          simp only [Lang.PF.isX, Bool.false_eq_true, if_false, pure, Except.pure, bind, Except.bind] at h
+          split at h
+          · split at h
+            · rename_i ht; subst ht; cases h
+              cases hx : x.get i <;>
+                simp [ValsB.row, sumRowOf, Lang.PF.row, hv, hx, Obj.optEl, Lang.PF.optEl, k, Lang.PF.join,
+                  Lang.PF.toEl]
+            · cases h
+          · cases h
+        | sum _ _ _ => exact nomatch hf
+        | prod _ _ _ => exact nomatch hf
+      | one => exact nomatch hg
+      | X => exact nomatch hg
+      | sum _ _ _ => exact nomatch hg
+      | prod _ _ _ => exact nomatch hg
+    · simp only [Lang.PF.rollGo, hv, bind, Except.bind_eq_ok'] at h
+      obtain ⟨kk, hkk, d, hd, td, htd, a₁, ha₁, r₁, h₁, a₂, ha₂, r₂, h₂, h⟩ := h
+      obtain ⟨-, rk⟩ := colConst_get hkk
+      obtain ⟨-, -, -, rd⟩ := colMap_raw hd
+      obtain ⟨-, -, -, rt⟩ := colMap_raw htd
+      obtain ⟨-, -, -, r1⟩ := colMap_raw ha₁
+      obtain ⟨-, -, -, r2⟩ := colMap_raw ha₂
+      -- `ix + tag·(k - ix)` and `k - tag·(k - ix)`: the summand the tag names reads at `ix`, the other at `k`
+      have hw : ∀ j : Fin n.toNat, (Enc.raw .i64 n a₁)[j.1]?.getD 0 =
+          (if tag.get j then k.toUInt64 else (Enc.raw .i64 n ix)[j.1]?.getD 0) ∧
+          (Enc.raw .i64 n a₂)[j.1]?.getD 0 = (if tag.get j then (Enc.raw .i64 n ix)[j.1]?.getD 0 else k.toUInt64) := by
+        intro j
+        obtain ⟨b, hb, eb⟩ := Arr.get_u1 tag j
+        have e1 := rd j.1 j.2
+        have e2 := rt j.1 j.2
+        have e3 := r1 j.1 j.2
+        have e4 := r2 j.1 j.2
+        simp only [Op.eval, Except.ok.injEq, rk j.1 j.2, hb, Option.getD_some, eb] at e1 e2 e3 e4
+        rw [← e3, ← e4, ← e2, ← e1]
+        cases tag.get j <;> simp
+      have hr : ∀ j, Lang.PF.row s j = if tag.get j then .inr (Lang.PF.row y j) else .inl (Lang.PF.row x j) := by
+        intro j; simp only [Lang.PF.row, hv, sumRowOf]
+      have hp := hP i hi
+      rw [hr i] at hp
+      obtain ⟨e1, e2⟩ := hw i
+      split at h
+      · simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+        simp only [ValsB.row, ValsB.view_ofGen, sumRowOf, hr i]
+        cases ht : tag.get i
+        · simp only [ht, Bool.false_eq_true, if_false] at hp e1 ⊢
+          have i1 := Lang.PF.rollGo_row C Bt wB rB h63 f a₁ x h₁ (fun j => P j ∧ tag.get j = false)
+            (fun j ⟨hj, htj⟩ => by
+              have := hP j hj; rw [hr j, htj] at this; rw [(hw j).1, htj]; simpa using this) i ⟨hi, ht⟩
+          rw [e1] at i1
+          simp only [i1, Lang.PF.join, Lang.PF.toEl]
+        · simp only [ht, if_true] at hp e2 ⊢
+          have i2 := Lang.PF.rollGo_row C Bt wB rB h63 g a₂ y h₂ (fun j => P j ∧ tag.get j = true)
+            (fun j ⟨hj, htj⟩ => by
+              have := hP j hj; rw [hr j, htj] at this; rw [(hw j).2, htj]; simpa using this) i ⟨hi, ht⟩
+          rw [e2] at i2
+          simp only [i2, Lang.PF.join, Lang.PF.toEl]
+      · trace_state
+        sorry
+
+end Rel
