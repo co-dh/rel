@@ -5386,8 +5386,8 @@
   },
   {
     "id": "9.9b-P5",
-    "mark": "▶",
-    "sha": "",
+    "mark": "✓",
+    "sha": "62d8fc0",
     "deps": [
       "9.9b-P2",
       "9.9b-P3b",
@@ -5406,6 +5406,16 @@
     "note": "",
     "content": "a call argument and an inline argument of one definition (P(est(R)) as Tm.call vs Tm.powerTm) match in calcMatch; fusion cites transLax/Fcomp/estConcatP directly, transEstConcat removed",
     "what": "让推导中同一个定义的调用形式和展开形式能互相匹配，fusion 直接引用三条定律。",
+    "hold": null
+  },
+  {
+    "id": "9.9b-P6",
+    "mark": "▶",
+    "sha": "",
+    "deps": [],
+    "note": "",
+    "content": "cylLaws render: panel 3 est(R) wire bulges left, left wires overlap genFold bar; lanes uncoloured and unlettered vs freyd",
+    "what": "修正 cylLaws 图的排版：第 3 张图的连线绕弯、与 bead 重叠，lane 没有颜色和字母。",
     "hold": null
   }
 ]
