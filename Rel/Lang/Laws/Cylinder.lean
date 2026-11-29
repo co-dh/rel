@@ -473,14 +473,16 @@ theorem Tm.transCall_iff (ρ : Val) {A : Obj} {k : Nat} {os os' : List Obj} (xss
     exact ⟨ws, ⟨(xss, (List.range (xss[0]'h0).length).map Int64.ofNat),
       ⟨rfl, _, ⟨h0, rfl⟩, (positionsL_true (fun _ => by simp) _).symm⟩, hcp⟩, hm⟩
 
-/-- `P(S) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°` as the program elaborates it, the divisions within the universes `𝟙`. -/
-def Tm.powerTm {A B : Obj} (S : Tm A B) : Tm (.arr A) (.arr B) :=
+/-- `P(S) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°` as the program elaborates it, the divisions within the universes `𝟙`; `Sc` is
+    the `S` under the converse, which a call's body elaborates as `𝟙 ≫ S`. -/
+def Tm.powerTm {A B : Obj} (S : Tm A B) (Sc : Tm A B := S) : Tm (.arr A) (.arr B) :=
   ((Tm.id.comp (Tm.mem.comp S)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).meet
-    ((Tm.id.comp (Tm.mem.comp S.conv)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).conv
+    ((Tm.id.comp (Tm.mem.comp Sc.conv)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).conv
 
-/-- **Egli-Milner**: `X P(S) Y` when each member of `Y` has an `S`-preimage in `X` and each of `X` an `S`-image in `Y`. -/
-theorem Tm.powerTm_den (ρ : Val) {A B : Obj} (S : Tm A B) (X : List A.El) (Y : List B.El) :
-    (Tm.powerTm S).den ρ X Y ↔ (∀ y ∈ Y, ∃ x ∈ X, S.den ρ x y) ∧ ∀ x ∈ X, ∃ y ∈ Y, S.den ρ x y := by
+/-- **Egli-Milner**: `X P(S) Y` when each member of `Y` has an `S`-preimage in `X` and each of `X` an `Sc`-image
+    in `Y`. -/
+theorem Tm.powerTm_den (ρ : Val) {A B : Obj} (S Sc : Tm A B) (X : List A.El) (Y : List B.El) :
+    (Tm.powerTm S Sc).den ρ X Y ↔ (∀ y ∈ Y, ∃ x ∈ X, S.den ρ x y) ∧ ∀ x ∈ X, ∃ y ∈ Y, Sc.den ρ x y := by
   simp [Tm.powerTm, Tm.den, Core.Rel.inter, Core.Rel.recip, Core.Rel.comp, Core.Rel.id, Core.Rel.top, memDen]
 
 /-- `F(F(S)) trans ⊑ trans F(P(S))` as the program elaborates it (B&dM p.180), `S` the variable `0`: the `k`-th
@@ -536,33 +538,37 @@ theorem Tm.transLax_den {A B : Obj} {k k' : Nat} {os os' oa ob : List Obj} (ρ :
   rw [hx] at hwi
   rw [hy] at hzi
   obtain ⟨hA, hB⟩ := colAt_lax hxy (ws[i]'hi1).2
-  refine (Tm.powerTm_den ρ _ _ _).2 ⟨fun y hyz => ?_, fun x hxw => ?_⟩
+  refine (Tm.powerTm_den ρ _ _ _ _).2 ⟨fun y hyz => ?_, fun x hxw => ?_⟩
   · obtain ⟨a, ha, hs⟩ := hB y ((hzi y).1 hyz)
     exact ⟨a, (hwi a).2 ha, hs⟩
   · obtain ⟨b, hb, hs⟩ := hA x ((hwi x).1 hxw)
     exact ⟨b, (hzi b).2 hb, hs⟩
 
-/-- **`estConcatP`** as the program elaborates it, `S` the variable `0` transitive: `P(est(S)) est(S) ⊑ concat est(S)`. -/
-theorem Tm.estConcatP_den {B : Obj} (ρ : Val)
+/-- **`estConcatP`** as the program elaborates it, `S` the variable `0` transitive: `P(est(S)) est(S) ⊑ concat est(S)`;
+    `P(est(S))` is the call of `P`'s body with `est(S)` bound at `k`. -/
+theorem Tm.estConcatP_den {B : Obj} {k : Nat} {os : List Obj} (ρ : Val)
     (h : Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm B B).comp (Tm.var 0))) (Tm.den ρ (Tm.var 0 : Tm B B))) :
     Core.Rel.le
-      (Tm.den ρ ((Tm.powerTm (Tm.est (pairTest (Tm.var 0 : Tm B B)))).comp (Tm.est (pairTest (Tm.var 0 : Tm B B)))))
+      (Tm.den ρ (((Tm.call [k] `P none os (Tm.powerTm (Tm.var k : Tm (.arr B) B) (Tm.id.comp (Tm.var k)))).arg
+        (Tm.est (pairTest (Tm.var 0 : Tm B B)))).comp (Tm.est (pairTest (Tm.var 0 : Tm B B)))))
       (Tm.den ρ (((Tm.prim (rowOf "concat") : Tm (.arr (.arr B)) (.arr B)).comp (Tm.est (pairTest (Tm.var 0 : Tm B B)))))) := by
   have htr : ∀ b c d, (pairTest (Tm.var 0 : Tm B B)).den ρ (b, c) (b, c) →
       (pairTest (Tm.var 0 : Tm B B)).den ρ (c, d) (c, d) → (pairTest (Tm.var 0 : Tm B B)).den ρ (b, d) (b, d) :=
     fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (Core.Rel.le_iff.1 h b d
       ⟨c, (Tm.pairTest_den ρ _ b c).1 h1, (Tm.pairTest_den ρ _ c d).1 h2⟩)
+  have hv : Val.args [k] [⟨_, _, estDen ((pairTest (Tm.var 0 : Tm B B)).den ρ)⟩] k (.arr B) B =
+      estDen ((pairTest (Tm.var 0 : Tm B B)).den ρ) := by
+    simp [Val.args, Val.bind]
   have key := Rel.Lang.estConcatP_den ((pairTest (Tm.var 0 : Tm B B)).den ρ) htr
-    ((Tm.powerTm (Tm.est (pairTest (Tm.var 0 : Tm B B)))).den ρ) fun X Y hXY => by
-      simpa only [Tm.est_den] using (Tm.powerTm_den ρ _ X Y).1 hXY
-  simp only [Tm.den, Tm.est_den, Prim.den_concat]
+    ((Tm.powerTm (Tm.var k : Tm (.arr B) B) (Tm.id.comp (Tm.var k))).den
+      (Val.args [k] [⟨_, _, estDen ((pairTest (Tm.var 0 : Tm B B)).den ρ)⟩])) fun X Y hXY => by
+      have := (Tm.powerTm_den _ _ _ X Y).1 hXY
+      simpa only [Tm.den, hv, Core.Rel.comp, Core.Rel.id, exists_eq_left'] using this
+  simp only [Tm.den, Tm.argDen, Tm.est_den, Prim.den_concat]
   refine Core.Rel.le_iff.2 fun xss b hxb => ?_
   obtain ⟨c, hc, hb⟩ := Core.Rel.le_iff.1 key xss b hxb
   subst hc
   exact ⟨_, rfl, hb⟩
-
-theorem Tm.probeRefl_den {A B : Obj} {t : Tm A B} (ρ : Val) : Core.Rel.le (Tm.den ρ t) (Tm.den ρ t) :=
-  Core.Rel.le_iff.2 fun _ _ h => h
 
 end Rel.Lang
 
