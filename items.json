@@ -5437,7 +5437,7 @@
     "content": "make check green on master after the 9.9b/ELAB merges: ALLCOV-FIX ca520cf (49 imports), BANG-FIX 74e246f (2 ! accessors), PF-FIX (alphaDen, listMem, permDen point-free), then push",
     "note": "2026-11-28 owner: why not make check; runs check-p9b..e failed at pc9-time, allcov, bang, pointfree in turn",
     "deps": [],
-    "hold": null,
+    "hold": "main thread: merging PF-FIX 30dc93b after the master build, then make check",
     "sha": null
   }
 ]
