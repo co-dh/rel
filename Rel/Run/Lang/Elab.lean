@@ -2610,11 +2610,13 @@ def initSeg (objs : Objs) : OTy → Bool
     unbounded (`ObjInfo.num`) and whether its universe is an initial segment (`ObjInfo.seg`). -/
 def numSeg (objs : Objs) (o : OTy) : Bool × Bool := (unbounded objs o, initSeg objs o)
 
-/-- `uniPart`, or the error naming the whole object `o` that has no universe. -/
+/-- `uniPart`, or the error naming the whole object `o` that has no universe. `den`: a term typed for its
+    denotation only (a theorem's statement, premise or step) is never run, so there `o` has `𝟙`, the universe a
+    theorem's object variable has: a law cited at `[[N]]` reads its variable's `𝟙` there, as the step must. -/
 def uniTm (δ : Dem) (p : Pos) (o : OTy) (A : Obj) (what : String) : Except Err (Tm A A) := do
   match ← uniPart objs dp δ (zonk mc o) A with
   | some t => pure t
-  | none => throw ⟨p, s!"{what}: {zonk mc o} has no universe; compose a set of its elements before it (§a)"⟩
+  | none => if den then pure .id else throw ⟨p, s!"{what}: {zonk mc o} has no universe; compose a set of its elements before it (§a)"⟩
 
 /-- The universe of a number object, for `succ`, the value verbs (`plus`, …), `≤`, `<`: a declared object's,
     or the one a constant is given for an object variable. -/
@@ -2695,7 +2697,7 @@ def corAt(A B : Obj) : Cor → Except Err (Tm (.prod A B) (.prod A B))
 
 /-- A built term read whole: closed as it is, or on demand run on the universe of its source `a`. -/
 def closeRes (δ : Dem) (p : Pos) (a : OTy) (why : String) : Res → Except Err Res
-  | ⟨A, B, t⟩ => if t.dem δ [] then return ⟨A, B, .comp (← uniTm objs mc dp δ p a A why) t⟩ else pure ⟨A, B, t⟩
+  | ⟨A, B, t⟩ => if t.dem δ [] then return ⟨A, B, .comp (← uniTm objs mc dp den δ p a A why) t⟩ else pure ⟨A, B, t⟩
 
 /-- The pair test of an order parameter at its object `B`,or the error naming the leaf that is not testable. -/
 def paramOf (why : String) : Except Err Cor → Except Err ((B : Obj) × Tm (.prod B B) (.prod B B))
@@ -2790,7 +2792,7 @@ def build (δ : Dem) : Pre → Except Err Res
   | .top p a b tgt => do
     let A ← toObj objs mc dp a; let B ← toObj objs mc dp b
     let V ← match tgt with
-      | none => uniTm objs mc dp δ p b B "⊤'s target"
+      | none => uniTm objs mc dp den δ p b B "⊤'s target"
       | some q => do closed? dp den δ (← build δ q)
     pure ⟨A, B, .top V⟩
   | .outl a b => return ⟨_, _, .outl (A := ← toObj objs mc dp a) (B := ← toObj objs mc dp b)⟩
@@ -2813,11 +2815,11 @@ def build (δ : Dem) : Pre → Except Err Res
     | .ok (.conv t') =>
       if t.dem δ [] && !(Tm.conv t').dem δ [] then
         (fun U => ⟨B, A, .conv (.comp U t')⟩) <$>
-          uniTm objs mc dp δ pos a A "the lazy converse of a row, R° reads R on its source's universe"
+          uniTm objs mc dp den δ pos a A "the lazy converse of a row, R° reads R on its source's universe"
       else pure ⟨B, A, .conv t'⟩
     | .ok u => pure ⟨B, A, u⟩
     | .error leaf => do
-      let U ← uniTm objs mc dp δ pos a A s!"the converse of {leaf} does not run on demand, so R° reads R whole"
+      let U ← uniTm objs mc dp den δ pos a A s!"the converse of {leaf} does not run on demand, so R° reads R whole"
       pure ⟨B, A, .conv (.comp U t)⟩
   -- closed, or a converse that runs on demand itself (`Tm.dem`: `inl°`, `inr°`)
   | .conv p => do
@@ -2845,11 +2847,11 @@ def build (δ : Dem) : Pre → Except Err Res
   | .ldiv pos p q b c => do
     let r ← build δ p; let s ← build δ q; let ⟨A, B, _⟩ := r; let ⟨_, C, _⟩ := s
     let R ← closed? dp den δ (A := A) (B := B) r; let S ← closed? dp den δ (A := A) (B := C) s
-    pure ⟨B, C, .ldiv R S (← uniTm objs mc dp δ pos b B "R\\S") (← uniTm objs mc dp δ pos c C "R\\S")⟩
+    pure ⟨B, C, .ldiv R S (← uniTm objs mc dp den δ pos b B "R\\S") (← uniTm objs mc dp den δ pos c C "R\\S")⟩
   | .rdiv pos p q a b => do
     let r ← build δ p; let s ← build δ q; let ⟨A, C, _⟩ := r; let ⟨B, _, _⟩ := s
     let R ← closed? dp den δ (A := A) (B := C) r; let S ← closed? dp den δ (A := B) (B := C) s
-    pure ⟨A, B, .rdiv R S (← uniTm objs mc dp δ pos a A "R/S") (← uniTm objs mc dp δ pos b B "R/S")⟩
+    pure ⟨A, B, .rdiv R S (← uniTm objs mc dp den δ pos a A "R/S") (← uniTm objs mc dp den δ pos b B "R/S")⟩
   | .pair p q => do
     let ⟨A, _, t⟩ ← build δ p; let s ← build δ q; let ⟨_, C, _⟩ := s
     let u ← at? dp (A := A) (B := C) s; pure ⟨A, _, .pair t u⟩
@@ -2932,7 +2934,7 @@ def build (δ : Dem) : Pre → Except Err Res
       unless (match ← objOf objs dp u with | .one => true | _ => false) do
         throw ⟨p, s!"{(Op.arith k).sym} on {zonk mc n}: the left summand {u} is not the unit, so the sum is no nullable `1+N`"⟩
       unless t == .i64 do throw ⟨p, s!"{(Op.arith k).sym} on {zonk mc n}: only `1+i64` runs a verb on null, found {repr t}"⟩
-      return ⟨_, _, Tm.cut2 (arithRow s) (← uniTm objs mc dp δ p n (.opt .long) (Op.arith k).sym)⟩
+      return ⟨_, _, Tm.cut2 (arithRow s) (← uniTm objs mc dp den δ p n (.opt .long) (Op.arith k).sym)⟩
     let ⟨t, U⟩ ← numU objs mc p n (Op.arith k).sym (arithOk k)
     if valueAtom t then
       let some (s, _) := arithOps.find? (·.2 == k) | internal dp s!"no row of arithOps has the verb {k}"
@@ -2949,7 +2951,7 @@ def build (δ : Dem) : Pre → Except Err Res
       let ⟨t, U⟩ ← numU objs mc p n "≤" (·.ordNum.isSome); return ⟨_, _, Tm.leq U⟩
     let B ← ordObj objs mc dp p "≤" n df.isSome
     let some d := df | internal dp "≤: the order test"
-    let U ← uniTm objs mc dp δ p n B "≤"
+    let U ← uniTm objs mc dp den δ p n B "≤"
     let ⟨X, Y, c⟩ ← build δ d
     if h : X = .prod B B ∧ Y = .prod B B then
       match X, Y, c, h with | _, _, c, ⟨rfl, rfl⟩ => pure ⟨_, _, Tm.cmpDef c U⟩
@@ -2961,7 +2963,7 @@ def build (δ : Dem) : Pre → Except Err Res
       let ⟨t, U⟩ ← numU objs mc p n "<" (·.ordNum.isSome); return ⟨_, _, Tm.lt U⟩
     let B ← ordObj objs mc dp p "<" n df.isSome
     let some d := df | internal dp "<: the order test"
-    let U ← uniTm objs mc dp δ p n B "<"
+    let U ← uniTm objs mc dp den δ p n B "<"
     let ⟨X, Y, c⟩ ← build δ d
     if h : X = .prod B B ∧ Y = .prod B B then
       match X, Y, c, h with | _, _, c, ⟨rfl, rfl⟩ => pure ⟨_, _, Tm.cmpDef c U⟩
@@ -2992,7 +2994,7 @@ def build (δ : Dem) : Pre → Except Err Res
       else internal dp "the fold's objects"
     | _ => internal dp "the fold's step"
   | .lit p a b ps gd => litRes objs mc dp p a b ps gd
-  | .close p q a why => do closeRes objs mc dp δ p a why (← build δ q)
+  | .close p q a why => do closeRes objs mc dp den δ p a why (← build δ q)
   -- the children and the body run on the nodes in demand, no universe read
   | .hylo p k q a b => do
     let A ← toObj objs mc dp a; let B ← toObj objs mc dp b
@@ -3060,7 +3062,7 @@ def build (δ : Dem) : Pre → Except Err Res
     let A ← toObj objs mc dp a; let B ← toObj objs mc dp b
     let why := s!"{if least then "μ" else "ν"}'s body is read whole each round"
     let δ' := δ.bind k false
-    let body ← closed? dp den δ' (A := A) (B := B) (← closeRes objs mc dp δ' p a why (← build δ' q))
+    let body ← closed? dp den δ' (A := A) (B := B) (← closeRes objs mc dp den δ' p a why (← build δ' q))
     unless body.pol true k do
       -- `Tm.pol` answers a Bool and `Tm.var` holds no position, so the source term gives the first occurrence
       let some o := q.occ k | internal dp s!"{x} is not positive in {if least then "μ" else "ν"}{x} at {p} but does not occur"
@@ -3075,7 +3077,7 @@ def build (δ : Dem) : Pre → Except Err Res
       pure ⟨A, B, .mu k s!"the μ at {p}" cap body⟩
     else match S with
       | some s => do
-        let s ← closed? dp den δ' (A := A) (B := B) (← closeRes objs mc dp δ' p a why (← build δ' s))
+        let s ← closed? dp den δ' (A := A) (B := B) (← closeRes objs mc dp den δ' p a why (← build δ' s))
         pure ⟨A, B, .nu k s body⟩
       | none => internal dp "ν without its bound"
 termination_by x => (sizeOf x, 0)
@@ -3088,7 +3090,7 @@ def callArgs (δ : Dem) (pos : Pos) (c : Lean.Name) (us : List (OTy × Bool × B
   -- a variable it is not generic over is `.long` here (`callTm` refused any other)
   let f ← us.foldlM (init := f) fun f (u, _, reads) => do
     let U ← toObj objs mc dp u
-    if reads then return .arg f (← uniTm objs mc dp δ pos u U s!"`{c}`") else pure f
+    if reads then return .arg f (← uniTm objs mc dp den δ pos u U s!"`{c}`") else pure f
   xs.attach.zipIdx.foldlM (init := f) fun f (⟨x, h⟩, i) => do
     have : sizeOf x < sizeOf xs := List.sizeOf_lt_of_mem h
     if ts.getD i false then let ⟨_, _, t⟩ ← test δ x; return .arg f t
