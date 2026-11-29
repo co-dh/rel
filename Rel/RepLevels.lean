@@ -836,4 +836,35 @@ theorem cellForest_length {α : Type} (ar : α → Nat) (rs : Array α) (ds : Ar
   simp only [depthRows, List.length_map, List.length_zipIdx, List.length_take, List.length_drop, Array.length_toList]
   omega
 
+/-- **The cells `treeCheck` passes are one `DepthForest`**: each cell one tree (`TreeOK`) whose depths `depthBadAt` finds
+right, cell after cell. -/
+theorem cellForest_forest {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (n : Nat) (SN EN : Nat → Nat)
+    (ht : ∀ i < n, TreeOK ar ((rs.toList.drop (SN i)).take (EN i - SN i)))
+    (hd : ∀ i < n, depthBadAt ar rs ds (ds[SN i]?.getD 0) (EN i - SN i) (SN i) [] = none) :
+    DepthForest (cellForest ar rs ds n SN EN) := by
+  rw [cellForest, List.flatMap_def]
+  apply DepthForest.flatten
+  intro c hc
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hc
+  exact DepthForest.of_cell (ht i (List.mem_range.1 hi)) (hd i (List.mem_range.1 hi))
+
+/-- **`hxs` of `levels_children`**: a `fix F` side that passes `treeCheck`, over cells `[SN i, EN i)` (the `lo`/`up` words),
+reads as the `DepthForest` `cellForest`. -/
+theorem fix_forest {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m}
+    {f : Lang.PF.Cols false F m} {SN EN : Nat → Nat}
+    (h : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, f⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
+    (hse : ∀ i < n.toNat, (raw .i64 n lo.enc)[i]?.getD 0 = (SN i).toUInt64 ∧
+      (raw .i64 n up.enc)[i]?.getD 0 = (EN i).toUInt64)
+    (hS : ∀ i, SN i < 2 ^ 63) (hE : ∀ i, EN i < 2 ^ 63) :
+    DepthForest (cellForest F.Sh.2 (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN) := by
+  obtain ⟨hc, hd⟩ := treeCheck_fix h
+  apply cellForest_forest
+  · intro i hi
+    have := cellTreeBad_none hc ⟨i, hi⟩ rfl
+    rw [sliceRows_eq, cellLo_eq lo hi (hS i) (hse i hi).1, cellLo_eq up hi (hE i) (hse i hi).2] at this
+    rwa [Lang.PF.rowsImpl_eq]
+  · intro i hi
+    have := hd i hi rfl
+    rwa [cellLo_eq lo hi (hS i) (hse i hi).1, cellLo_eq up hi (hE i) (hse i hi).2] at this
+
 end Rel
