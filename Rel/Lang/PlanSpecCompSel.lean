@@ -283,4 +283,46 @@ theorem andB_false_builds {fg : Array Fun × Array Fun} {rs : Array Val} {c : Na
   rw [nth_of (by simpa using hp), pure_bind]
   exact Builds.pure fun who => by simp [reg, hpR]; rfl
 
+/-- **`prefixB .add` of the groups' counts builds `compRows`' row count `y`**: `K` holds the group count, `w` the
+    per-group counts; `kk` continues with `l` holding `y` (below `2^63` by `hlt`, the same premise `compFromWithB` takes). -/
+theorem prefixB_rows_builds {fg : Array Fun × Array Fun} {rs : Array Val} {K w : Nat} {Nv Kv : USize}
+    {pv gv fv cRv cSv wv : Enc} {y : Nat} {kk : Nat × Nat → Bld (Array Nat)} {out : Array Val}
+    (hK : rs[K]? = some (.size Kv)) (hw : rs[w]? = some (Reg.put wv))
+    (hy : Tab.compRows (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok y)
+    (hlt : ∀ P, colPrefix .add Kv wv = .ok P → 0 < Kv.toNat → ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat < 2 ^ 63)
+    (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (p l : Nat) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → y < 2 ^ 63 → (rs ++ ys)[l]? = some (.size y.toUSize) →
+      ∃ fg', Builds abiOf fg2 fg' (kk (p, l)) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (prefixB .add K w >>= kk) rs out := by
+  unfold Tab.compRows at hy
+  dsimp only at hy
+  split at hy
+  · cases hy
+  rename_i P hPw
+  have hcl := colPrefix_closed hPw
+  have hy : lastCount Kv P hcl.2.1 hcl.2.2 = y := Except.ok.inj hy
+  obtain ⟨z0, r0, hz0, hk0, hr0e⟩ := colPrefix_kscan hPw
+  have hr0 : Kv ≠ 0 → r0.2.isSome :=
+    kscan_last_isSome (w := 8) rfl (Rel.Verify.kscanStream_ne (by decide) _ _ _) (colPrefix_hF hz0 (Or.inl rfl)) hk0
+  -- the plan's last word of the prefix sum is `compRows`' `lastCount`
+  have hy63 : y < 2 ^ 63 ∧ (if Kv = 0 then 0 else (r0.2.getD 0).toUSize + 0) = y.toUSize := by
+    have hf : ∃ md pk, P = .foR md pk := hr0e ▸ kscan_foR hk0
+    by_cases h0 : Kv = 0
+    · have := lastCount_eq hcl.2.1 hcl.2.2 hf (x := 0) (by omega) (fun h => by simp [h0] at h) (fun _ => rfl)
+      rw [hy] at this; subst this; simp [h0]; rfl
+    · have hk : 0 < Kv.toNat := by
+        have : Kv.toNat ≠ 0 := fun h => h0 (USize.toNat_inj.mp (by simpa using h))
+        omega
+      have hl := kscan_last (w := 8) rfl (Rel.Verify.kscanStream_ne (by decide) _ _ _) (colPrefix_hF hz0 (Or.inl rfl)) hk0
+      rw [hr0e] at hl
+      simp only [Bool.false_eq_true, ↓reduceIte] at hl
+      have := lastCount_eq hcl.2.1 hcl.2.2 hf (x := ((Enc.raw .i64 Kv P)[Kv.toNat - 1]?.getD 0).toNat)
+        (hlt P hPw hk) (fun _ => by simp) (fun h => absurd h (by omega))
+      rw [hy] at this
+      refine ⟨by rw [this]; exact hlt P hPw hk, ?_⟩
+      rw [if_neg h0, hl, this, USize.add_zero, ← USize.ofNat_uInt64ToNat, Nat.toUSize]
+  exact prefixB_builds (by rop) hK hw hz0 hk0 hr0 hfo fun fg2 p l ys he hf ho _ hl =>
+    hkk fg2 p l ys he hf ho hy63.1 (hy63.2 ▸ hl)
+
 end Rel.Lang.Plan
