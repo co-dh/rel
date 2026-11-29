@@ -187,9 +187,9 @@ syntax (name := rList) "⟦" rel,+ "⟧" : rel
 syntax (name := rEach) "⟨" relWord "∈" relWord "↦" rel "⟩" : rel
 syntax (name := rJunc) "[" rel "," rel "]" : rel
 -- the left fold `⦇R⦈`, `R : 1 + V×E ⟶ V`, index 0 first: on arrays a program reads it from `inl R`, `inr R` (`elabE`)
-syntax (name := rFold1) "⦇" rel "⦈" : rel
+syntax (name := rFold1) "⦇" rel,+ "⦈" : rel
 -- the right fold `⦇R⦈ʳ`, `R : 1 + E×V ⟶ V`, the array read from its end: for a row whose meaning runs right to left
-syntax (name := rFoldR) "⦇" rel "⦈ʳ" : rel
+syntax (name := rFoldR) "⦇" rel,+ "⦈ʳ" : rel
 syntax (name := rLit) "{" relLit,+ "}" : rel
 syntax:max (name := rCompl) "∼" rel:max : rel
 syntax:max (name := rConv) rel:max "°" : rel
@@ -375,6 +375,13 @@ partial def pairOf (p : Lang.Pos) (s : Syntax) : C Lang.Expr := do
   | x :: xs@(_ :: _) => pure (xs.foldl (.pair p) x)
   | _ => failAt s "`⟨R⟩` has one component: a pair needs two"
 
+/-- The body of `⦇R⦈`; `⦇w, S⦈` is `⦇[w, S]⦈`. -/
+partial def foldArg (p : Lang.Pos) (s : Syntax) : C Lang.Expr := do
+  match ← s.getSepArgs.toList.mapM expr with
+  | [r] => pure r
+  | [w, r] => pure (.junc p w r)
+  | _ => failAt s "a fold takes one term `⦇R⦈` or two `⦇w, S⦈`, the sum `[w, S]`"
+
 /-- A term: its items folded left to right, a declared infix name taking the primary after it (§c). -/
 partial def expr (s : Syntax) : C Lang.Expr := do
   match ← items s with
@@ -445,8 +452,8 @@ partial def prim (s : Syntax) : C (List Lang.Expr) := do
     modify fun st => { st with known := k }
     pure [.each p v o b]
   | ``rJunc => pure [.junc p (← expr s[1]) (← expr s[3])]
-  | ``rFold1 => pure [.fold p false (← expr s[1])]
-  | ``rFoldR => pure [.fold p true (← expr s[1])]
+  | ``rFold1 => pure [.fold p false (← foldArg p s[1])]
+  | ``rFoldR => pure [.fold p true (← foldArg p s[1])]
   | ``rCol => do
     unless s[0].getId == `col do failAt s[0] "a string is a column name, read only as `col S \"v\"`"
     let some c := s[2].isStrLit? | failAt s[2] "expected a column name, a string"

@@ -69,6 +69,7 @@ rel_program cylinder where
 
     test x genFold = x ⟨head, tail genFold⟩gen
     test x qFold = x ⟨head, tail qFold⟩Q
+    test x genFold = x ⦇nil, genStep⦈ʳ    -- `⦇w, S⦈ʳ` is `⦇[w, S]⦈ʳ`
     test x genFold = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
     test x paths = {(a,[1 5] [1 6] [1 8] [2 5] [2 6] [2 7] [3 6] [3 7] [3 8] [4 5] [4 7] [4 8])}
 
