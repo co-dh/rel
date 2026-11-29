@@ -280,38 +280,37 @@ theorem Prim.den_zip {A B : Obj} :
   rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `moves` of the cylinder program as it elaborates (`moves(x) = (up(x), x, down(x))`, `up = ⟨tail, head τ⟩cat`,
-    `down = ⟨last τ, init⟩cat`), the four calls each at the object instantiation `os`. -/
+    `down = ⟨last τ, init⟩cat`, `moves ≜ ⟦up, 𝟙, down⟧ = ⟨up, ⟨𝟙, down τ⟩cons⟩cons`), the four calls each at the object instantiation `os`. -/
 def Tm.movesCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr (.arr B)) :=
-  .comp (B := .prod (.arr (.arr B)) (.arr (.arr B)))
+  .comp (B := .prod (.arr B) (.arr (.arr B)))
     (.pair
-      (.comp (B := .arr B) (.comp (B := .prod (.arr B) (.arr B))
+      (.comp (B := .prod (.arr B) (.arr B))
         (.pair (Tm.tailCall B os) (.comp (B := B) (Tm.headCall B os) (.prim (rowOf "τ")))) (.prim (rowOf "cat")))
-        (.prim (rowOf "τ")))
-      (.comp (B := .prod (.arr (.arr B)) (.arr (.arr B)))
-        (.pair (.prim (rowOf "τ"))
+      (.comp (B := .prod (.arr B) (.arr (.arr B)))
+        (.pair .id
           (.comp (B := .arr B) (.comp (B := .prod (.arr B) (.arr B))
             (.pair (.comp (B := B) (Tm.lastCall B os) (.prim (rowOf "τ"))) (Tm.initCall B os)) (.prim (rowOf "cat")))
             (.prim (rowOf "τ"))))
-        (.prim (rowOf "cat"))))
-    (.prim (rowOf "cat"))
+        (.prim (rowOf "cons"))))
+    (.prim (rowOf "cons"))
 
 theorem Tm.movesCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs : Obj.El (.arr B)) (zs : Obj.El (.arr (.arr B))) :
     (Tm.movesCall B os).den ρ xs zs ↔
       ∃ a as bs c, xs = a :: as ∧ xs = bs ++ [c] ∧ zs = [as ++ [a], xs, c :: bs] := by
-  simp only [Tm.movesCall, Tm.den, Core.Rel.comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat,
+  simp only [Tm.movesCall, Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.id, Prim.den_tau, Prim.den_cat, Prim.den_cons,
     Tm.tailCall_den, Tm.headCall_den, Tm.lastCall_den, Tm.initCall_den]
   constructor
-  · rintro ⟨p, ⟨⟨u, ⟨q, ⟨⟨a, hxa⟩, c', ⟨h, hc'⟩, hq2⟩, hu⟩, hpu⟩,
+  · rintro ⟨p, ⟨⟨q, ⟨⟨a, hxa⟩, c', ⟨h, hc'⟩, hq2⟩, hpq⟩,
       ⟨r, ⟨hr1, d, ⟨s, ⟨⟨e, ⟨ys, hys⟩, hs1⟩, ⟨f, hf⟩⟩, hd⟩, hr2⟩, hpr⟩⟩, hz⟩
     have hc : c' = a := by subst hxa; simpa using hc'
     obtain ⟨-, he⟩ := List.append_inj' (hys.symm.trans hf) (by simp)
     have he' : e = f := List.singleton_inj.1 he
     refine ⟨a, q.1, s.2, f, hxa, hf, ?_⟩
-    rw [hz, hpu, hpr, hr1, hr2, hd, hs1, hu, hq2, hc]
+    rw [hz, hpq, hpr, hr1, hr2, hd, hs1, hq2, hc]
     simp [he']
   · rintro ⟨a, as, bs, c, h1, h2, rfl⟩
-    exact ⟨([as ++ [a]], [xs, c :: bs]), ⟨⟨as ++ [a], ⟨(as, [a]), ⟨⟨a, h1⟩, a, ⟨by simp [h1], by simp [h1]⟩, rfl⟩, rfl⟩, rfl⟩,
-      ⟨([xs], [c :: bs]), ⟨rfl, c :: bs, ⟨([c], bs), ⟨⟨c, ⟨bs, h2⟩, rfl⟩, ⟨c, h2⟩⟩, rfl⟩, rfl⟩, rfl⟩⟩, rfl⟩
+    exact ⟨(as ++ [a], [xs, c :: bs]), ⟨⟨(as, [a]), ⟨⟨a, h1⟩, a, ⟨by simp [h1], by simp [h1]⟩, rfl⟩, rfl⟩,
+      ⟨(xs, [c :: bs]), ⟨rfl, c :: bs, ⟨([c], bs), ⟨⟨c, ⟨bs, h2⟩, rfl⟩, ⟨c, h2⟩⟩, rfl⟩, rfl⟩, rfl⟩⟩, rfl⟩
 
 theorem All2.append {α β : Type} {R : α → β → Prop} {l₁ l₁' l₂ l₂'} (h1 : All2 R l₁ l₁') (h2 : All2 R l₂ l₂') :
     All2 R (l₁ ++ l₂) (l₁' ++ l₂') := by
