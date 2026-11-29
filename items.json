@@ -5400,8 +5400,8 @@
   },
   {
     "id": "ELAB-CALL",
-    "mark": "▶",
-    "sha": "",
+    "mark": "✓",
+    "sha": "a6357bf",
     "deps": [],
     "note": "",
     "content": "a call argument and an inline argument of one definition (P(est(R)) as Tm.call vs Tm.powerTm) match in calcMatch; fusion cites transLax/Fcomp/estConcatP directly, transEstConcat removed",
