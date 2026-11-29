@@ -5331,8 +5331,8 @@
   },
   {
     "id": "9.9b-P1",
-    "mark": "▶",
-    "sha": "",
+    "mark": "✓",
+    "sha": "164647f",
     "deps": [],
     "content": "ThmChecks.env + Embed.readAt/reread (plan /data/tmp/diag-exp/plan.md P1)",
     "what": "让画图程序能重新读出已定义程序的推导和类型环境。",
@@ -5373,7 +5373,7 @@
   },
   {
     "id": "9.9b-P4",
-    "mark": "○",
+    "mark": "▶",
     "sha": "",
     "deps": [
       "9.9b-P1",
