@@ -4530,7 +4530,7 @@
   {
     "id": "9.9",
     "mark": "○",
-    "hold": "owner: no new agent (2026-11-28)",
+    "hold": "9.9b first decision: owner A/B/C",
     "deps": [
       "9.6",
       "9.8"
@@ -5295,7 +5295,7 @@
     "sha": "daf1e8d",
     "deps": [],
     "content": "trans is the book transpose (B&dM p.180), transLax restated F(F(S)) trans ⊑ trans F(P(S)) with Egli-Milner P; fusion calc via estConcatP",
-    "hold": "owner: no new agent (2026-11-28 shutdown)",
+    "hold": null,
     "note": "WIP daf1e8d on worktree-agent-acdb21b4ae0497137 (then-syntax merged). transLax is fine; timeout is estConcatP: P(est(S)) elaborates as Tm.call `P … with converse (Tm.id.comp (var k)).conv. Fix: Tm.powerTm S (Sc := S), restate Tm.estConcatP_den in call form, drop Tm.probeRefl_den + tmp/Probe.lean, restore Programs/Cylinder.lean from 1f700db with transLax by Tm.transLax_den; then fusion/stepFuse/cylLaws/tests",
     "what": "柱面程序的 trans 按书改成集合转置，transLax 用 Egli-Milner P 重述"
   },
@@ -5308,7 +5308,7 @@
     ],
     "content": "rel diagram exporter: read rel_program theorem calc via rel parser/Tm, emit the same diagram data as freyd strdiag.typ (copy or shared typst package)",
     "what": "让 typst 的 string diagram 生成器（strdiag）直接读真实的 rel_program 推导画图，导出器放在 rel 里，经 parser 读 calc，不做字符串匹配。",
-    "hold": "owner: no new agent (2026-11-28); owner to pick A start now / B after 9.9(a) / C after FIXF",
+    "hold": "owner to pick A start now / B after 9.9(a) / C after FIXF",
     "note": "owner chose D 2026-11-26 (deferred, 7b44c16); deps 9.6 9.8 9.10 done"
   }
 ]
