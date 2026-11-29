@@ -4530,7 +4530,7 @@
   {
     "id": "9.9",
     "mark": "○",
-    "hold": null,
+    "hold": "80% auto-dispatch stopped by owner 2026-11-27; 9.9a waits for an owner start",
     "deps": [
       "9.6",
       "9.8"
