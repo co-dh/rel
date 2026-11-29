@@ -1080,11 +1080,14 @@ theorem chainAll_ok {c : List (Op × UInt64)} (h : ∀ p ∈ c, p.1.stepFails p.
 
 /-- **`kscan` with a `post` chain answers** on columns of `n` raw words, a seed column first, at a type of fixed width,
     where `op` answers on every row's word of every column after the seed and, where a row exists, no step of `post`
-    `Op.stepFails`. -/
-theorem kscan_post_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc} {c : Enc}
+    `Op.stepFails`. The sources hold no null row (`noNul`, `hnn`), and no source holds a null at all where `op` has a
+    null order (`hF`, `nulFillOf_none`). -/
+theorem kscan_post_ok' {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc} {c : Enc}
     {cs : List Enc} {post : List (Op × UInt64)}
     (hseg : ∀ e, seg = some e → (e.raw .u1 n).size = n.toNat) (hes : ∀ x ∈ c :: cs, (x.raw s n).size = n.toNat)
-    (hpl : ∀ x ∈ c :: cs, hasNul x = false) (hst : kscanStream op ((c :: cs).map (n, ·)) [] post = false)
+    (hF : op.nulFold = none ∨ ∀ x ∈ c :: cs, hasNul x = false)
+    (hnn : ((c :: cs).map (n, ·)).forM (fun p => noNul "kscan" p.1 p.2) = .ok ())
+    (hst : kscanStream op ((c :: cs).map (n, ·)) [] post = false)
     (ht : t.width.isSome) (hop : ∀ x ∈ cs, ∀ i < n.toNat, ∀ a, ∃ v, op.eval a ((x.raw s n)[i]?.getD 0) = .ok v)
     (hpost : n.toNat ≠ 0 → ∀ p ∈ post, p.1.stepFails p.2 = false) (hnl : op ≠ .null := by decide) :
     ∃ r, kscan op rev s t n seg ((c :: cs).map (n, ·)) [] post = .ok r := by
@@ -1095,21 +1098,13 @@ theorem kscan_post_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {se
     | cons x l ih =>
       simp only [List.map_cons, List.mapM_cons, ih (fun y hy => hl y (List.mem_cons_of_mem _ hy))]
       simp only [rawAll, hl x List.mem_cons_self, if_true, chainAll_nil, bind, Except.bind, pure, Except.pure]
-  have hnn : ∀ l : List Enc, (∀ x ∈ l, hasNul x = false) →
-      (l.map (n, ·)).forM (fun p => noNul "kscan" p.1 p.2) = .ok () := by
-    intro l hl; induction l with
-    | nil => rfl
-    | cons x l ih =>
-      simp only [List.map_cons, List.forM]
-      simp only [noNul, hl x List.mem_cons_self, Bool.false_eq_true, if_false, bind, Except.bind]
-      exact ih (fun y hy => hl y (List.mem_cons_of_mem _ hy))
   have hany : ∀ l : List Enc, (l.map (n, ·)).any (·.1 != n) = false := fun l => by simp
   -- every column after the seed folds at every row
   have hx : ∀ i < n.toNat, ∀ a, ∃ v, ((cs.map (·.raw s n)).map fun a => if rev then a.reverse else a).foldlM
       (fun a x => op.eval a (x[i]?.getD 0)) a = .ok v := by
     intro i hi
     have hcs : ∀ x ∈ cs, (x.raw s n).size = n.toNat := fun x hx => hes x (List.mem_cons_of_mem _ hx)
-    clear hes hm hpl hst
+    clear hes hm hF hnn hst
     induction cs with
     | nil => exact fun a => ⟨a, rfl⟩
     | cons x cs ih =>
@@ -1139,15 +1134,12 @@ theorem kscan_post_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {se
     cases seg with
     | none => exact ⟨_, rfl⟩
     | some e => exact ⟨_, by simp only [segAll, rawAll, hseg e rfl, if_true]; rfl⟩
-  have hnf : nulFillOf op ((c :: cs).map (n, ·)) = none := by
-    have : ((c :: cs).map (n, ·)).any (fun p => hasNul p.2) = false := by
-      simp only [List.any_eq_false, List.mem_map]; rintro _ ⟨x, hx, rfl⟩; simp [hpl x hx]
-    simp [nulFillOf]
-    exact fun _ _ _ => ⟨hpl c List.mem_cons_self, fun x hx => hpl x (List.mem_cons_of_mem _ hx)⟩
+  have hnf : nulFillOf op ((c :: cs).map (n, ·)) = none :=
+    nulFillOf_none (hF.imp_right fun h p hp => by obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hp; exact h x hx)
   have hcols : kscanCols op s n ((c :: cs).map (n, ·)) [] post = .ok ((c :: cs).map (·.raw s n), []) := by
     unfold kscanCols
     rw [hm _ hes]
-    simp only [hnf, hst, hnl, hnn _ hpl, hany, Bool.false_eq_true, if_false, ↓reduceIte, List.length_nil, List.drop_zero, List.map_nil, List.nil_append, bind, Except.bind, pure, Except.pure]
+    simp only [hnf, hst, hnl, hnn, hany, Bool.false_eq_true, if_false, ↓reduceIte, List.length_nil, List.drop_zero, List.map_nil, List.nil_append, bind, Except.bind, pure, Except.pure]
   -- `hop` at a row and the carry 0 rules out a folded op reading its divisor from the carry
   have hd : kscanRefuses op n ((c :: cs).map (n, ·)) [] post = false := by
     unfold kscanRefuses
@@ -1177,6 +1169,73 @@ theorem kscan_post_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {se
   simp only [bind, Except.bind, List.map_cons, pure, Except.pure]
   rw [hout]; simp only [List.headD_nil, List.drop_nil, List.map_nil, List.any_nil, ho2, hnl, Except.pure, hw]
   exact ⟨_, rfl⟩
+
+theorem kscan_post_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc} {c : Enc}
+    {cs : List Enc} {post : List (Op × UInt64)}
+    (hseg : ∀ e, seg = some e → (e.raw .u1 n).size = n.toNat) (hes : ∀ x ∈ c :: cs, (x.raw s n).size = n.toNat)
+    (hpl : ∀ x ∈ c :: cs, hasNul x = false) (hst : kscanStream op ((c :: cs).map (n, ·)) [] post = false)
+    (ht : t.width.isSome) (hop : ∀ x ∈ cs, ∀ i < n.toNat, ∀ a, ∃ v, op.eval a ((x.raw s n)[i]?.getD 0) = .ok v)
+    (hpost : n.toNat ≠ 0 → ∀ p ∈ post, p.1.stepFails p.2 = false) (hnl : op ≠ .null := by decide) :
+    ∃ r, kscan op rev s t n seg ((c :: cs).map (n, ·)) [] post = .ok r := by
+  refine kscan_post_ok' hseg hes (.inr hpl) ?_ hst ht hop hpost hnl
+  have hnn : ∀ l : List Enc, (∀ x ∈ l, hasNul x = false) →
+      (l.map (n, ·)).forM (fun p => noNul "kscan" p.1 p.2) = .ok () := by
+    intro l hl; induction l with
+    | nil => rfl
+    | cons x l ih =>
+      simp only [List.map_cons, List.forM]
+      simp only [noNul, hl x List.mem_cons_self, Bool.false_eq_true, if_false, bind, Except.bind]
+      exact ih (fun y hy => hl y (List.mem_cons_of_mem _ hy))
+  exact hnn _ hpl
+
+/-- A `kscanCols` answer of an op with no null order refused no source for a null row (`noNul`). -/
+theorem kscanCols_noNul {op : Op} {s : QAtomicType} {n : USize} {es : List (USize × Enc)} {pre post : List (Op × UInt64)}
+    {r : List (Array UInt64) × List (Array UInt64)} (hF : op.nulFold = none) (hn : op ≠ .null)
+    (h : kscanCols op s n es pre post = .ok r) (hs : kscanStream op es pre post = false) :
+    es.forM (fun p => noNul "kscan" p.1 p.2) = .ok () := by
+  unfold kscanCols at h
+  simp only [hs, Bool.false_eq_true, if_false, bind, Except.bind] at h
+  split at h; · cases h
+  split at h; · cases h
+  simp only [nulFillOf_none (.inl hF), List.length_nil, List.drop_zero] at h
+  cases hf : es.forM fun p => noNul "kscan" p.1 p.2 with
+  | error m => simp [hf, pure, Except.pure] at h
+  | ok u => cases u; rfl
+
+/-- **A `colMap .first` through a `post` chain answered**, so `colMap .sub` of the same column and a constant column does
+(`CompPost.hsub`): both refuse a null row alike, hold the `n` words, and `.sub` has no step to fail. -/
+theorem colMap_first_sub {T : USize} {pq e k : Enc} {post : List (Op × UInt64)} {c : UInt64} (hp : post ≠ [])
+    (h : colMap .first T pq pq .i64 .i64 [] post = .ok e) (hk : colConst T c = .ok k) :
+    ∃ o, colMap .sub T pq k = .ok o := by
+  have hs : kscanStream .first [(T, pq), (T, pq)] [] post = false := by
+    cases post with | nil => exact absurd rfl hp | cons _ _ => simp [kscanStream]
+  have hc : ∃ r, kscanCols .first .i64 T [(T, pq), (T, pq)] [] post = .ok r := by
+    unfold colMap at h
+    simp only [bind, Except.bind] at h
+    split at h; · cases h
+    rename_i r0 hr
+    unfold kscan at hr
+    by_cases hd : kscanRefuses .first T [(T, pq), (T, pq)] [] post = true
+    · simp only [hd, ↓reduceIte] at hr; simp [bind, Except.bind] at hr
+    simp only [hd, Bool.false_eq_true, if_false, bind, Except.bind, pure, Except.pure, segAll] at hr
+    split at hr; · cases hr
+    rename_i cs hc; split at hr; · cases hr
+    exact ⟨_, hc⟩
+  obtain ⟨r, hr⟩ := hc
+  have hnn := kscanCols_noNul rfl (by decide) hr hs
+  have hpN : noNul "kscan" T pq = .ok () := by
+    cases hq : noNul "kscan" T pq with
+    | ok u => cases u; rfl
+    | error m => simp [List.forM, hq, bind, Except.bind] at hnn
+  obtain ⟨hsz, -⟩ := colMap_chain h hs
+  obtain ⟨hkz, hkN⟩ := colConst_plain hk
+  have hkn : noNul "kscan" T k = .ok () := by simp [noNul, hkN]
+  obtain ⟨r2, hr2⟩ := kscan_post_ok' (op := .sub) (rev := false) (s := .i64) (t := .i64) (n := T) (seg := none)
+    (post := []) (c := pq) (cs := [k]) (fun _ h => by cases h) (by simp [hsz, colConst_raw hk])
+    (.inl rfl) (by simp [hpN, hkn, List.forM, bind, Except.bind, pure, Except.pure]) (kscanStream_ne (by decide) _ _ _)
+    (by decide) (fun x hx i hi a => by simp at hx; subst hx; exact ⟨_, rfl⟩) (fun _ p hp => by cases hp) (by decide)
+  have hr' : kscan .sub false .i64 .i64 T none [(T, pq), (T, k)] = .ok r2 := hr2
+  unfold colMap; simp only [hr', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
 
 /-- **`kscan` answers** on columns of `n` raw words, a seed column first, at a type of fixed width, where `op` answers
     on every row's word of every column after the seed. -/
