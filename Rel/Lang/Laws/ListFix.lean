@@ -97,25 +97,25 @@ theorem Tm.typeFunctor_den {A B : Obj} {S : Tm A B} (ρ : Val) :
   simp only [Tm.nil, Tm.den, Prim.den_nilRow, nilDen]
   exact ⟨fun ⟨_, h⟩ => ⟨(), h⟩, fun ⟨_, h⟩ => ⟨u, h⟩⟩
 
-/-- The guard `dom A × dom B` the elaborator puts in front of a product `A×B` of two closed operands is redundant:
-    `dom(R) R = R` on each side (`Tm.prodUni_den`, `Tm.prod_den`). -/
-theorem Tm.prodUni_dom_comp_den {P P' Q Q' : Obj} (ρ : Val) (A : Tm P P') (B : Tm Q Q') :
-    Tm.den ρ (Tm.comp ((Tm.dom A).prodUni (Tm.dom B)) (A.prod B)) = Tm.den ρ (A.prod B) := by
-  have hd : ∀ {X Y : Obj} (R : Tm X Y), (Tm.dom R).den ρ ≫ R.den ρ = R.den ρ := fun R => by
-    funext x y; apply propext
-    simp only [Core.Rel.comp, Tm.dom_den']
-    exact ⟨fun ⟨_, ⟨rfl, _⟩, h⟩ => h, fun h => ⟨x, ⟨rfl, y, h⟩, h⟩⟩
-  have hc : ∀ {X Y : Obj} (R : Tm X Y) (x v : X.El), (Tm.dom R).den ρ x v → x = v :=
-    fun R x v h => ((Tm.dom_den' ρ R x v).1 h).1
-  change (Tm.prodUni (Tm.dom A) (Tm.dom B)).den ρ ≫ (A.prod B).den ρ = _
-  rw [Tm.prodUni_den ρ _ _ (hc A) (hc B), Tm.prod_den, Core.Rel.rprodMap_comp, hd, hd]
-
 /-- `(𝟙×B)(A×𝟙) = A×B`, the right side behind the guard `dom A × dom B` the program elaborates. -/
 theorem Tm.prodCross_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Val) :
     Tm.den ρ (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr B)) (Tm.pair (.comp .outl A) (.comp .outr .id))) =
       Tm.den ρ (Tm.comp ((Tm.dom A).prodUni (Tm.dom B)) (A.prod B)) := by
-  rw [Tm.prodUni_dom_comp_den, Tm.prod_den]
+  erw [Tm.prodUni_dom_comp_den rfl rfl rfl]
+  change _ = (A.prod B).den ρ
+  rw [Tm.prod_den]
   change (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ ≫ (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ = _
+  rw [pairComp_den, pairComp_den, Core.Rel.rprodMap_comp]
+  simp only [Tm.den, Core.Rel.id_comp, Core.Rel.comp_id]
+
+/-- `(A×𝟙)(𝟙×B) = A×B`, `Tm.prodCross_den` in the other order. -/
+theorem Tm.prodCrossR_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Val) :
+    Tm.den ρ (Tm.comp (Tm.pair (.comp .outl A) (.comp .outr .id)) (Tm.pair (.comp .outl .id) (.comp .outr B))) =
+      Tm.den ρ (Tm.comp ((Tm.dom A).prodUni (Tm.dom B)) (A.prod B)) := by
+  erw [Tm.prodUni_dom_comp_den rfl rfl rfl]
+  change _ = (A.prod B).den ρ
+  rw [Tm.prod_den]
+  change (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ ≫ (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ = _
   rw [pairComp_den, pairComp_den, Core.Rel.rprodMap_comp]
   simp only [Tm.den, Core.Rel.id_comp, Core.Rel.comp_id]
 
@@ -132,7 +132,8 @@ theorem Tm.zipLax2_den {A B C D : Obj} {S : Tm A B} {T : Tm C D} (ρ : Val) :
         ((Tm.prim mapRow : Tm (.arr (.prod A C)) (.arr (.prod B D))).arg
           (Tm.comp ((Tm.dom S).prodUni (Tm.dom T)) (S.prod T))))) := by
   refine Core.Rel.le_iff.2 fun ⟨xs, ys⟩ zs h => ?_
-  simp only [↓Tm.prodUni_dom_comp_den, Tm.prod, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph,
+  simp only [Tm.prodUni, Tm.dom, Tm.ran, Tm.prod]
+  simp only [↓Tm.prodUni_dom_comp_den rfl rfl rfl, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph,
     Core.Rel.id] at h ⊢
   obtain ⟨⟨a, b⟩, ⟨⟨_, rfl, hxs⟩, ⟨_, rfl, hys⟩⟩, rfl⟩ := h
   obtain ⟨hl1, hS⟩ := (mapDen_iff _ _ _).1 hxs
@@ -152,7 +153,8 @@ theorem Tm.zipLax_den {A B C : Obj} (ρ : Val) :
         ((Tm.prim mapRow : Tm (.arr (.prod A B)) (.arr (.prod A C))).arg
           ((Tm.outl.comp Tm.id : Tm (.prod A B) A).pair (Tm.outr.comp (Tm.var 0 : Tm B C)))))) := by
   have h := Tm.zipLax2_den (S := (Tm.id : Tm A A)) (T := (Tm.var 0 : Tm B C)) ρ
-  simp only [↓Tm.prodUni_dom_comp_den, Tm.prod, Tm.den, Tm.argDen, Prim.den_mapRow] at h ⊢
+  simp only [Tm.prodUni, Tm.dom, Tm.ran, Tm.prod] at h ⊢
+  simp only [↓Tm.prodUni_dom_comp_den rfl rfl rfl, Tm.den, Tm.argDen, Prim.den_mapRow] at h ⊢
   rw [mapDen_id A] at h
   exact h
 
