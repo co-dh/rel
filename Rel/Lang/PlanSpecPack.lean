@@ -263,27 +263,6 @@ theorem exFun_trans {a b c : Array Fun} (h1 : ∃ d, b = a ++ d) (h2 : ∃ d, c 
   obtain ⟨e, rfl⟩ := h2
   exact ⟨d ++ e, by simp [Array.append_assoc]⟩
 
-/-- **`ite c t (ite d t e)` builds**, `t` (`keep`) twice and `e` (`cut`) once from every `fg0` that extends `fg`, then
-    `k` on the registers the bits `bc`, `bd` pick: `packB`'s choice between keeping and cutting a payload. -/
-theorem Builds.ite2E {fg : Array Fun × Array Fun} {c d : Nat} {bc bd : Bool} {t e : Bld (Array Nat)}
-    {k : Array Nat → Bld (Array Nat)} {rs ot oe out : Array Val}
-    (hc : rs[c]? = some (.bit bc)) (hd : rs[d]? = some (.bit bd)) (hs : ot.size = oe.size) (hfo : Ordered fg.1)
-    (ht : ∀ fg0 : Array Fun × Array Fun, (∃ x, fg0.1 = fg.1 ++ x) → GExt fg.2 fg0.2 → Ordered fg0.1 →
-      ∃ fg1, Builds abiOf fg0 fg1 t rs ot ∧ Ordered fg1.1)
-    (he : ∀ fg0 : Array Fun × Array Fun, (∃ x, fg0.1 = fg.1 ++ x) → GExt fg.2 fg0.2 → Ordered fg0.1 →
-      ∃ fg1, Builds abiOf fg0 fg1 e rs oe)
-    (hk : ∀ (fg1 : Array Fun × Array Fun) (a : Array Nat) (R : Array Val), (∃ x, fg1.1 = fg.1 ++ x) →
-      GExt fg.2 fg1.2 → a.toList.mapM (fun x => R[x]?) = some (if bc then ot else if bd then ot else oe).toList →
-      Extends rs R → ∃ fg', Builds abiOf fg1 fg' (k a) R out) :
-    ∃ fg', Builds abiOf fg fg' (Plan.ite c t (Plan.ite d t e) >>= k) rs out := by
-  obtain ⟨f1, h1, o1⟩ := ht fg ⟨#[], by simp⟩ (GExt.refl _) hfo
-  obtain ⟨f2, h2, o2⟩ := ht f1 h1.1 h1.2.1 o1
-  obtain ⟨f3, h3⟩ := he f2 (exFun_trans h1.1 h2.1) (h1.2.1.trans h2.2.1) o2
-  refine Builds.bindFG (Free.ite _ _ _) (Builds.ite hc h1 (Builds.ite hd h2 h3 hs) (by cases bd <;> simp [hs]))
-    fun a R h hE => ?_
-  exact hk f3 a R (exFun_trans (exFun_trans h1.1 h2.1) h3.1) ((h1.2.1.trans h2.2.1).trans h3.2.1) h hE
-
-
 /-- **`packB`'s test of an empty payload**: `m = 0` on the size register `m`, as `USize.decEq` reads it. -/
 theorem decEq0B_builds {fg : Array Fun × Array Fun} {rs : Array Val} {m : Nat} {mv : USize}
     (hm : rs[m]? = some (.size mv)) :
@@ -458,132 +437,11 @@ theorem Free.packWideB (k m T : Nat) : Free (Plan.packWideB k m T) := by
 theorem decEq0B_free (m : Nat) : Free (do
     let c ← lit (.size 0); call1 (kernel% USize.decEq) #[m, c]) := by free''
 
-
-
-
 theorem omapM_length {R : Array Val} : ∀ {l : List Nat} {vs : List Val}, l.mapM (fun x => R[x]?) = some vs →
     l.length = vs.length
   | [], _, h => by cases h; rfl
   | _ :: _, _, h => by
     obtain ⟨v, vs, hx, hl, rfl⟩ := omapM_cons.mp h
     simp [omapM_length hl]
-
-/-- **`packB` of one array column over atom columns builds**, branch by branch: the widths `w` (`hwb`, from the starts
-    `s`: at `o` a null bound read as `0`, `max` with the zeros `z`, else `[lo, hi)` as is), `prefixB`, the bits
-    `m = 0` (`decEq0B_builds`) and `m / k < T` (`wideB_builds`; `k = 0` the literal `false`), `Builds.ite2E` over
-    `ite (m = 0) keep (ite wide keep cut)`. `keep` is the recursion `hrecK` on the registers it was given; `cut` is
-    `packCutB_builds`, whose recursion on the cut payload is `hrecC`. Then `withRegs` hands the one column `c` back
-    to `kk`, which reads, per branch, `Kl` (`m`, `lo`, `hi` and `xk`'s registers) or `Cl` (the count `Tv`, the
-    new bounds `loc`, `hic`, and `yk`'s registers). The link to `ValsB.pack` (that `Tv` is its `lastCount`, that
-    `T ≤ m / k` where `cut` runs) is not in this statement. -/
-theorem packLeafB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Bool} {k n m lo hi : Nat} {p : String}
-    {f : Cols} {A : Obj} {ox : Bool} {nv mv Tv : USize} {x xk : ValsB ox A mv} {y yk : ValsB ox A Tv}
-    {lc hcl z sc ec z0 wc oc z1 scx G0 g1 uc gs ac hic0 bc loc hic : Enc} {f4 f6 f7 f8 f9 : Option UInt64}
-    {r0 r1 : Enc × Option UInt64} {kk : Cols → Bld (Array Nat)} {out : Array Val}
-    (hA : ColsOf A f)
-    (hn : rs[n]? = some (.size nv)) (hm : rs[m]? = some (.size mv)) (hlo : rs[lo]? = some (Reg.put lc))
-    (hhi : rs[hi]? = some (Reg.put hcl)) (hx : (Cols.regs f).mapM (fun i => rs[i]?) = some x.regVals)
-    (h1 : nv < 2 ^ 63) (h2 : mv < 2 ^ 63) (h3 : ¬ 2 ^ 63 / (mv + 1) < nv + 1)
-    (hz : o = true → kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) nv 0 = .ok z)
-    (hsm : o = true → ∃ f, kscan .max false .i64 .i64 nv none [(nv, lc), (nv, z)] [] [] = .ok (sc, f))
-    (hem : o = true → ∃ f, kscan .max false .i64 .i64 nv none [(nv, hcl), (nv, z)] [] [] = .ok (ec, f))
-    (hsc0 : o = false → sc = lc) (hec0 : o = false → ec = hcl)
-    (hwb : kscan .sub false .i64 .i64 nv none [(nv, ec), (nv, sc)] [] [] = .ok (wc, f4))
-    (hz0 : colConst nv 0 = .ok z0)
-    (hk0 : kscan .add false .i64 .i64 nv (some z0) [(nv, z0), (nv, wc)] [] [] = .ok r0) (hr0 : nv ≠ 0 → r0.2.isSome)
-    (hT : Tv = if nv = 0 then 0 else (r0.2.getD 0).toUSize + 0)
-    (ho : kscan .sub false .i64 .i64 nv none [(nv, r0.1), (nv, wc)] [] [] = .ok (oc, f7))
-    (hsc : kscatter .max nv oc .pos (Tv + 1) 0 = .ok scx)
-    (hz1 : colConst (Tv + 1) 0 = .ok z1)
-    (hk1 : kscan .max false .i64 .i64 (Tv + 1) (some z1) [(Tv + 1, z1), (Tv + 1, scx)] [] [] = .ok r1)
-    (hr1 : Tv + 1 ≠ 0 → r1.2.isSome) (hG : kgather Tv .pos (Tv + 1) r1.1 = .ok G0)
-    (hg1 : kgather Tv G0 nv oc = .ok g1)
-    (hu : kscan .sub false .i64 .i64 Tv none [(Tv, .pos), (Tv, g1)] [] [] = .ok (uc, f8))
-    (hgs : kgather Tv G0 nv sc = .ok gs)
-    (hac : kscan .add false .i64 .i64 Tv none [(Tv, gs), (Tv, uc)] [] [] = .ok (ac, f9))
-    (hgy : ValsB.gather Tv ac x = .ok y)
-    (hhi0 : kscan .first false .i64 .i64 nv none [(nv, r0.1)] [] [] = .ok (hic0, f6))
-    (hbig : o = true → ∃ f, kscan .max false .i64 .i64 nv none [(nv, lc), (nv, lc)] [] [(.and, 0), (.or, 0x7fffffffffffffff)] =
-      .ok (bc, f))
-    (hloc : o = true → ∃ f, kscan .min false .i64 .i64 nv none [(nv, bc), (nv, oc)] [] [] = .ok (loc, f))
-    (hhic : o = true → ∃ f, kscan .min false .i64 .i64 nv none [(nv, bc), (nv, hic0)] [] [] = .ok (hic, f))
-    (hloc0 : o = false → loc = oc) (hhic0 : o = false → hic = hic0) (hfo : Ordered fg.1)
-    (hrecK : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val), (∃ a, fg2.1 = fg.1 ++ a) → GExt fg.2 fg2.2 →
-      Ordered fg2.1 → Extends rs R → R[m]? = some (.size mv) → R[lo]? = some (Reg.put lc) →
-      R[hi]? = some (Reg.put hcl) → (Cols.regs f).mapM (fun i => R[i]?) = some x.regVals →
-      ∃ fg', Builds abiOf fg2 fg' (do
-        let f' ← packB false k m f
-        let L ← regsOf [.arr p m lo hi f']
-        Pure.pure L.toArray) R ([.size mv, Reg.put lc, Reg.put hcl] ++ xk.regVals).toArray ∧ Ordered fg'.1)
-    (hrecC : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (T' l2 h2 : Nat) (g' : Cols), (∃ a, fg2.1 = fg.1 ++ a) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → R[T']? = some (.size Tv) → R[l2]? = some (Reg.put loc) →
-      R[h2]? = some (Reg.put hic) → Cols.shape g' = Cols.shape f →
-      (Cols.regs g').mapM (fun i => R[i]?) = some y.regVals →
-      ∃ fg', Builds abiOf fg2 fg' (do
-        let f' ← packB false k T' g'
-        let L ← regsOf [.arr p T' l2 h2 f']
-        Pure.pure L.toArray) R ([.size Tv, Reg.put loc, Reg.put hic] ++ yk.regVals).toArray)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (c : Col), (∃ a, fg2.1 = fg.1 ++ a) → GExt fg.2 fg2.2 →
-      Extends rs R → ColsOf (.arr A) [c] →
-      (Cols.regs [c]).mapM (fun i => R[i]?) = some (if decide (mv = 0) then [.size mv, Reg.put lc, Reg.put hcl] ++ xk.regVals
-        else if decide (k ≠ 0 ∧ mv / k.toUSize < Tv) then [.size mv, Reg.put lc, Reg.put hcl] ++ xk.regVals
-        else [.size Tv, Reg.put loc, Reg.put hic] ++ yk.regVals) →
-      ∃ fg', Builds abiOf fg2 fg' (kk [c]) R out) :
-    ∃ fg', Builds abiOf fg fg' (packB o k n [.arr p m lo hi f] >>= kk) rs out := by
-  unfold packB
-  simp (config := { etaStruct := .none }) only [List.attach_cons, List.attach_nil, List.map_nil, List.mapM_cons,
-    List.mapM_nil, bind_assoc, pure_bind]
-  have key : ∀ X : Unit → Bld (Array Nat), (cellsBoundB "pack" n m >>= X) =
-      ((cellsBoundB "pack" n m >>= fun _ => Pure.pure (#[] : Array Nat)) >>= fun _ => X ()) := fun X => by simp
-  rw [key]
-  refine Builds.bindF (Free.bind (Free.cellsBoundB _ _ _) fun _ => Free.pure _)
-    (cellsBoundB_builds (out := (#[] : Array Val)) hn hm h1 h2 h3 fun R _ => Builds.pure fun who => by simp; rfl)
-    fun r xs hr => ?_
-  have hE0 : Extends rs (rs ++ xs) := fun h => get_app h
-  have hx0 := mapM_extends hE0 hx
-  up hE0 [hn hm hlo hhi]
-  refine Builds.bind2F (Free.packWidthsB _ _ _ _) (packWidthsB_builds hn hlo hhi hz hsm hem hsc0 hec0 hwb)
-    fun s w R hsR hwR hE => ?_
-  up hE [hn hm hlo hhi]
-  replace hx0 := mapM_extends hE hx0
-  dsimp only
-  simp (config := { etaStruct := .none }) only [bind_assoc]
-  refine prefixB_builds (nv := nv) (av := wc) (z := z0) (r := r0) (by rop) hn hwR hz0 hk0 hr0 hfo ?_
-  intro fg3 P Tr ys' he3 hf3 hfo3 hP hTr
-  rw [← hT] at hTr
-  have hE1 : Extends R (R ++ ys') := fun h => get_app h
-  up hE1 [hn hm hlo hhi hsR hwR]
-  replace hx0 := mapM_extends hE1 hx0
-  refine Builds.bind1F (Free.packWideB _ _ _) (packWideB_builds hm hTr) fun xw R1 hxw hE2 => ?_
-  up hE2 [hn hm hlo hhi hsR hwR hP hTr]
-  replace hx0 := mapM_extends hE2 hx0
-  rw [← bind_assoc (lit (.size 0)) (fun c => call1 (kernel% USize.decEq) #[m, c])]
-  refine Builds.bind1F (decEq0B_free _) (decEq0B_builds hm) fun xz R2 hxz hE3 => ?_
-  up hE3 [hn hm hlo hhi hsR hwR hP hTr hxw]
-  replace hx0 := mapM_extends hE3 hx0
-  have hlen := hA.regs_length xk
-  have hlen' := hA.regs_length yk
-  have hER2 : Extends rs R2 := fun h => hE3 (hE2 (hE1 (hE (hE0 h))))
-  refine Builds.ite2E hxz hxw (by simp [← hlen, ← hlen']) hfo3
-    (fun fg0 h0 g0 o0 => hrecK fg0 R2 (exFun_trans he3 h0) (hf3.trans g0) o0 hER2 hm hlo hhi hx0)
-    (fun fg0 h0 g0 o0 => packCutB_builds (hi := hi) hA hn hm hlo hsR hwR hP hx0 hz0 hk0 hr0 hT ho hsc hz1 hk1 hr1
-      hG hg1 hu hgs hac hgy hhi0 hbig hloc hhic hloc0 hhic0 o0 fun fg2' R' T' l2 h2' g' he hf hfo' hE' hT' hl2 hh2
-      hsh hreg => hrecC fg2' R' T' l2 h2' g' (exFun_trans (exFun_trans he3 h0) he) ((hf3.trans g0).trans hf) hfo'
-      (fun h => hE' (hER2 h)) hT' hl2 hh2 hsh hreg) ?_
-  intro fgc a R3 hext hgext hread hE4
-  have hEa : Extends rs R3 := fun h => hE4 (hER2 h)
-  have hl : a.toList.length = (Cols.regs [Col.arr p m lo hi f]).length := by
-    rw [omapM_length hread]; split <;> (try split) <;> simp [Cols.regs, Col.regs, ← hlen, ← hlen']
-  obtain ⟨cs', hw, hcs', hreg, hlen1⟩ := withRegs_colsOf (.arr A) (cs := [Col.arr p m lo hi f])
-    ⟨p, m, lo, hi, f, rfl, hA⟩ a.toList [] (by simpa using hl)
-  rw [List.append_nil] at hw
-  obtain ⟨c, rfl⟩ : ∃ c, cs' = [c] := by
-    cases cs' with
-    | nil => simp at hlen1
-    | cons c t => cases t <;> simp at hlen1 ⊢
-  simp only [hw, pure_bind]
-  refine hkk fgc R3 c (exFun_trans he3 hext) (hf3.trans hgext) hEa hcs' ?_
-  rw [hreg, hread]; congr 1
-  split <;> (try split) <;> simp
 
 end Rel.Lang.Plan
