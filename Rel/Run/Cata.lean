@@ -3,6 +3,7 @@ module
 public import Rel.Run.Fix
 public import Rel.Run.Alpha
 public import Rel.Run.Struct
+public import Rel.Run.Lang.Lazy
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -280,5 +281,56 @@ def emptyI : Tab (.atom .i64) (.atom .i64) := ⟨0, Arr.ofFn .i64 0 fun _ => 0, 
     let L ← Tab.levels natX
     Tab.cataRounds (Tab.cataFnStep natX L fun _ => pure ⟨0, Arr.ofFn .i64 0 fun _ => 0, Arr.ofFn .i64 0 fun _ => 0⟩) L.nlev emptyI
   : Except String _) matches .error _
+
+/-- **One round of the relation path**, `F` with at most one `X` place per shape row: `W` holds the rows `(node, w)` of
+the levels above `l` keyed by sorted node number, and the round adds level `l`'s. Node `q` with one child joins its child
+key `first[l+1] + s q` with `W` by `Tab.comp`, so a child with no image or two gives no row or two (`h` partial or
+multi-valued is no error); a leaf has no child. The rolled rows `F(B)` are composed with `h`, keyed `first[l] + q`, and
+joined to `W` by `∪`. -/
+def Tab.cataRelStep {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix F) n) (L : Levels)
+    (h : Rel (F.app fun _ => B) B) (l : Nat) (W : Tab (.atom .i64) B) : Except String (Tab (.atom .i64) B) :=
+  match X with
+  | ⟨_, _, _, _, S⟩ => do
+    let (a, c, a') ← L.bounds l
+    let p ← Arr.pos c
+    let ix ← colMap .first c p.enc p.enc .i64 .i64 [] [(.add, a.toUInt64)]
+    let ms ← kgather c ix L.T L.m
+    let sl ← kgather c ix L.T L.s
+    let on (k : UInt64) (op : Op) := do whereCol c (← colMap op c ms (← colConst c k))
+    let (big, _) ← on 1 .gt
+    if big ≠ 0 then
+      throw s!"cata: a shape row of F has {(Enc.raw .i64 c ms).foldl max 0} X places; the relation path joins one child per row (see Vals.alphaConv)"
+    let Sl ← Tab.levelShapes S L a c
+    -- the leaves: shape rows with no child, rolled over no values
+    let (nl, pl) ← on 0 .eq
+    let none0 ← ValsB.gather 0 (← colConst 0 0) W.val
+    let TL : Tab (.atom .i64) (F.app fun _ => B) :=
+      ⟨nl, ← Arr.of .i64 nl pl "cata leaves", ← Tab.rollF (B := B) (Lang.PF.ofV (← ValsB.gather nl pl (Lang.PF.toV Sl))) none0⟩
+    -- the nodes with one child: `(q, child key)` composed with `W` gives `(q, w)`, one row per image of the child
+    let (nu, pu) ← on 1 .eq
+    let ck ← colMap .add nu (← kgather nu pu c sl) (← colConst nu a'.toUInt64)
+    let P ← Tab.comp (⟨nu, ← Arr.of .i64 nu pu "cata nodes", ← Arr.of .i64 nu ck "cata child keys"⟩ :
+      Tab (.atom .i64) (.atom .i64)) W
+    let TU : Tab (.atom .i64) (F.app fun _ => B) :=
+      ⟨P.n, P.key, ← Tab.rollF (B := B) (Lang.PF.ofV (← ValsB.gather P.n P.key.enc (Lang.PF.toV Sl))) P.val⟩
+    let V ← TU.union TL
+    let N ← Tab.comp V (← (h.runE { dom := some ⟨V.n, V.val⟩ }))
+    W.union ⟨N.n, ← Arr.of .i64 N.n (← colMap .add N.n N.key.enc (← colConst N.n a.toUInt64)) "cata keys", N.val⟩
+
+/-- `h` on `1 + i64` rows, as a table: `null ↦ 0` and `v ↦ v, v + 1` for `v = 0, 1, 2`. -/
+def natH : Rel (NatF.app fun _ => .atom .i64) (.atom .i64) := .tab (do
+  let k ← Opt.concat 7 (← Opt.nuls .i64 1) (Opt.ofArr (Arr.ofFn .i64 6 fun j => j.1.toUInt64 / 2))
+  pure ⟨7, ValsB.ofOpt (a := .one) (b := .atom .i64) rfl k, Arr.ofFn .i64 7 fun j => #[0, 0, 1, 1, 2, 2, 3][j.1]?.getD 0⟩)
+
+-- `⦇[0, 𝟙 ∪ suc]⦈`-like fold on the naturals `0, 1, 2`: the images of each root are `0 … value`
+#guard (do
+    let L ← Tab.levels natX
+    let r ← Tab.cataRounds (Tab.cataRelStep natX L natH) L.nlev emptyI
+    pure (r.toList.filter (·.1 < 3) == [(0, 0), (1, 0), (1, 1), (2, 0), (2, 1), (2, 2)]) : Except String Bool) matches .ok true
+-- a 2-place `F` is refused
+#guard (do
+    let L ← Tab.levels binT
+    Tab.cataRelStep binT L (.lazy fun _ => .tab (.error "unused")) 0 emptyI : Except String _) matches
+  .error "cata: a shape row of F has 2 X places; the relation path joins one child per row (see Vals.alphaConv)"
 
 end Rel
