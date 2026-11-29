@@ -62,13 +62,15 @@ def lifted {α : Type} (e : Expr) : Except String α → M α
   | .ok a => pure a
   | .error s => throw ⟨e.pos, s!"the diagram of `{e.show}`: {s}"⟩
 
-/-- `e`'s ends `s ⟶ t` elaborated and made equal to the cut `c` at the source; the error names `e` and both types. -/
+/-- `e`'s ends `s ⟶ t` elaborated and made equal to the cut `c` at the source; the error names `e` and both types. A list
+    view `fix(1+A×X)` is read as the array `[A]` (`OTy.carrier`): the cut reads a list as the lane `F`, as `unifyC` forgets the view. -/
 def typesAt (sc : Scope) (e : Expr) (c : OTy) : M (OTy × OTy × OTy) := do
   try
     let (_, s, t) := (← elabE sc.env none e).plain
-    unify e.pos "" s c
+    unifyC e.pos "" s c
     let mc ← Lean.getMCtx
-    pure (zonk mc c, zonk mc s, zonk mc t)
+    let u := unitIn (← get).objs
+    pure ((zonk mc c).carrier u, (zonk mc s).carrier u, (zonk mc t).carrier u)
   catch err =>
     throw { err with msg := err.msg.map (s!"the term `{e.show}` read at the cut `{c}`: " ++ ·) }
 
@@ -131,5 +133,31 @@ def walk (sc : Scope) (specs : List Once) (e : Expr) : Lean.MetaM (Except String
   pure (match r with
     | .ok ((d, t), _) => .ok ({ d with lanes := d.lanes.map fun l => if l.dies == LIVE then { l with dies := d.rows.size } else l }, t)
     | .error err => .error (toString err))
+
+/-- The first branching node on the spine of `e` (freyd's `branchWalk`: "a union's operand is a local choice"): the
+    symbol set between its panels and `e` with the node replaced by each operand, so every panel is a whole term of the
+    same ends. The spine runs through composition, `F(–)` and `°`. A junction `[R,S]` is a choice of summand, so its
+    operand is a term only where it is the first factor (`head`), the one reading the sum itself; deeper it stays one bead. -/
+partial def branches (head : Bool) : Expr → Option (String × Expr × Expr)
+  | .bin _ .meet a b => some ("∩", a, b)
+  | .bin _ .join a b => some ("∪", a, b)
+  | .junc _ a b => if head then some ("+", a, b) else none
+  | .comp a b =>
+    match branches head a with
+    | some (s, x, y) => some (s, .comp x b, .comp y b)
+    | none => (branches false b).map fun (s, x, y) => (s, .comp a x, .comp a y)
+  | .op p .map os [x] => (branches false x).map fun (s, a, b) => (s, .op p .map os [a], .op p .map os [b])
+  | .conv p x => (branches false x).map fun (s, a, b) => (s, .conv p a, .conv p b)
+  | _ => none
+
+/-- The panels of `e` set side by side, and the symbol between them: one panel when `e` has no branching node on its
+    spine. A branch is drawn once, not recursively: a second node inside an operand stays one bead. -/
+def walks (sc : Scope) (specs : List Once) (e : Expr) : Lean.MetaM (Except String (String × Array Diagram)) := do
+  match branches true e with
+  | none => pure ((fun (d, _) => ("", #[d])) <$> (← walk sc specs e))
+  | some (sym, x, y) =>
+    match ← walk sc specs x, ← walk sc specs y with
+    | .ok (d, _), .ok (d', _) => pure (.ok (sym, #[d, d']))
+    | .error m, _ | _, .error m => pure (.error m)
 
 end Rel.Diag

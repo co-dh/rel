@@ -15,14 +15,18 @@ def Why.text : Why → String
   | .thm _ n _ args => n ++ "(" ++ ", ".intercalate (args.map (·.show)) ++ ")"
   | .unfold _ n => "≜ " ++ n
 
-/-- One panel of the calc line `e`, its error naming the line. -/
+/-- The panels of the calc line `e`: one, or the operands of its branching node set side by side in a dashed box with the
+    symbol between, its error naming the line. -/
 def panelOf (sc : Scope) (specs : List Once) (what : String) (e : Rel.Lang.Expr) : CommandElabM String := do
-  match ← liftTermElabM (walk sc specs e) with
+  match ← liftTermElabM (walks sc specs e) with
   | .error msg => throwError "{what} `{e.show}`: {msg}"
-  | .ok (d, _) =>
-    match panelCode d none with
-    | .error msg => throwError "{what} `{e.show}`: {msg}"
-    | .ok c => pure c
+  | .ok (sym, ds) =>
+    let cs ← ds.mapM fun d => match panelCode d none with
+      | .error msg => throwError "{what} `{e.show}`: {msg}"
+      | .ok c => pure c
+    if sym.isEmpty then pure (cs.getD 0 "") else
+      pure ("box(stroke: (dash: \"dashed\", paint: gray), inset: 4pt, stack(dir: ltr, spacing: 8pt,\n"
+        ++ (",\nsep(" ++ typStr sym ++ "),\n").intercalate cs.toList ++ "))")
 
 /-- `#rel_diagram C to "path"`: the theorem constant `C` (`<program>.<theorem>`) drawn as one panel per calc line, the
     relation symbol and the reason between two panels, written as one typst file. -/
@@ -46,6 +50,7 @@ elab "#rel_diagram " c:ident " to " path:str : command => do
     items := items.push s!"between({typStr (if eq then "=" else "⊑")}, {typStr (Why.text why)})"
     items := items.push (← panelOf sc specs s!"{tn}, step {i}" x)
   let body := "#set page(width: auto, height: auto, margin: 12pt)\n"
+    ++ "#let sep(s) = align(horizon, text(size: 14pt, s))\n"
     ++ "#let between(s, r) = align(horizon, stack(dir: ttb, spacing: 4pt, text(size: 14pt, s), text(size: 6pt, r)))\n"
     ++ "#stack(dir: ltr, spacing: 10pt,\n" ++ ",\n".intercalate items.toList ++ ")\n"
   IO.FS.writeFile path.getString (fileHead "../" ++ body)
