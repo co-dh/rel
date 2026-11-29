@@ -651,6 +651,19 @@ theorem kscatter_closed {op : Op} {m n : USize} {ix e o : Enc} {fill : UInt64}
     exact ⟨(wordsFoR_nul _ _ hs).1, (wordsFoR_nul _ _ hs).2.1,
       fun ht hu => (wordsFoR_nul _ _ hs).2.2.2 ht fun h1 => absurd h1 hu⟩
 
+/-- **`kscatter` answers a `foR` column**, whatever it is called with: its last line is `wordsFoR` of the cells. -/
+theorem kscatter_foR {op : Op} {m n : USize} {ix e o : Enc} {fill : UInt64}
+    (h : kscatter op m ix e n fill = .ok o) : ∃ md pk, o = .foR md pk := by
+  unfold kscatter at h
+  split at h; · cases h
+  simp only [bind, Except.bind] at h
+  repeat' (split at h <;> try (cases h; done))
+  all_goals
+    change Except.ok (wordsFoR _ _) = _ at h
+    simp only [Except.ok.injEq] at h
+    subst h
+    exact ⟨_, _, rfl⟩
+
 /-- A `kscatter` answer holds a null only where `e` does: with no null in `e` it is `wordsFoR` of its words alone. -/
 theorem kscatter_plain {op : Op} {m n : USize} {ix e o : Enc} {fill : UInt64}
     (h : kscatter op m ix e n fill = .ok o) (hN : hasNul e = false) : hasNul o = false := by
