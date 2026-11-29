@@ -751,6 +751,35 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
     if let .«theorem» .. := decl then siblings := (c, cert.ph) :: siblings
   unless unproved.isEmpty do throwError "{"\n".intercalate unproved}"
 
+/-- Read `prog` as the program `n`, whose scope is `ns` with `os` open, after the programs `homes` it reads. -/
+def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : List OpenDecl) :
+    CommandElabM Expand.Read := do
+  let env ← getEnv
+  let opts ← getOptions
+  let reg := Expand.relRegistry.getState env
+  let progs ← homes.mapM fun m => return (m, ← programOf m)
+  let resOf (h : Name) : String → Found :=
+    -- a re-read sees the scope `define` saw, where the constants under `n` were not yet declared
+    if h == n then (resolverAt env opts reg ns os n.isPrefixOf).1 else
+    match reg.progs.find? (·.1 == h) with
+    | some (_, ns, os) => (resolverAt env opts reg ns os).1
+    | none => fun _ => .none
+  let calls ← liftTermElabM reg.call?
+  let seen (c : Name) := !n.isPrefixOf c
+  match ← liftTermElabM (Expand.read (fun c => if seen c then calls c else none) progs prog n resOf
+    (thmSigs := fun c => if seen c then reg.thms.lookup c else none)).run with
+  | .error e => throwError "{e}"
+  | .ok r => pure r
+
+/-- The program `n` read again as `define` read it: its definitions, the programs it reads, and its `Expand.Read`. -/
+def reread (n : Name) : CommandElabM (Program × List (Name × Program) × Expand.Read) := do
+  let prog ← programOf n
+  let reg := Expand.relRegistry.getState (← getEnv)
+  let some (_, ns, os) := reg.progs.find? (·.1 == n) | throwError "`{n}` is no rel_program"
+  let homes := (reg.chains.lookup n).getD []
+  let progs ← homes.mapM fun m => return (m, ← programOf m)
+  return (prog, progs, ← readAt n prog homes ns os)
+
 /-- The program `n` named by `id`, read in the scope `s` that left `used`, what it reads (`Expand.emit`): each closed
     definition as the Lean definition `n.x`, its prints, its checks; then its definitions and objects registered,
     each a constant (`n.x : Decl`, its declaration, where it is not built once), with its scope and homes; the doc
@@ -770,16 +799,8 @@ def define (stx id : Syntax) (prog : Program) (used : List Name) (more : List Na
   -- `nil` starts at the `1` in scope (`Env.one`) though no token names it, so its home is read too
   let one := match (resolverAt env opts reg ns os).1 "1" with | .ext e => [e.const] | _ => []
   let homes := (reg.progs.toList.map (·.1)).filter ((more ++ homesOf reg (one ++ used)).contains ·)
-  let progs ← homes.mapM fun m => return (m, ← programOf m)
-  let resOf (h : Name) : String → Found :=
-    if h == n then (resolverAt env opts reg ns os).1 else
-    match reg.progs.find? (·.1 == h) with
-    | some (_, ns, os) => (resolverAt env opts reg ns os).1
-    | none => fun _ => .none
-  let calls ← liftTermElabM reg.call?
-  match ← liftTermElabM (Expand.read calls progs prog n resOf (thmSigs := (reg.thms.lookup ·))).run with
-  | .error e => throwErrorAt stx "{e}"
-  | .ok r =>
+  let r ← withRef stx (readAt n prog homes ns os)
+  do
     let thms := r.2.2.2.1
     let prelude := reg.thms.filterMap fun (c, sig) =>
       match c with
