@@ -2,6 +2,7 @@ import Rel.Lang.Laws.AopA5_5
 import Rel.Lang.Laws.AopA10_4_Tex
 import Rel.Lang.Laws.MssShape
 import Rel.Lang.Laws.Cylinder
+import Rel.Lang.Laws.AopA5_5_TypeFunctor
 import Rel.Lang.PreludeRows
 
 /-! # List as the initial algebra of `1 + E × X`: the right fold's laws (`doc/list-as-fix.zh.typ` §4, LF-2)
@@ -97,5 +98,121 @@ theorem Tm.prodCross_den {P P' Q Q' : Obj} (ρ : Val) (A : Tm P P') (B : Tm Q Q'
   change (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ ≫ (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ = _
   rw [pairComp_den, pairComp_den, pairComp_den, Core.Rel.rprodMap_comp]
   simp only [Tm.den, Core.Rel.id_comp, Core.Rel.comp_id]
+
+/-! ### LF-3b: `zip`, `τ` and `fold1` (§3, §5) -/
+
+/-- `(F(S)×F(T)) zip ⊑ zip F(S×T)`: `zip` truncates to the shorter list and `F` keeps the length, so `S` and `T` move
+    along. -/
+theorem Tm.zipLax2_den {A B C D : Obj} (ρ : Val) (S : Tm A B) (T : Tm C D) :
+    Core.Rel.le
+      (Tm.den ρ (((Tm.pair (.comp .outl ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))
+          (.comp .outr ((Tm.prim mapRow : Tm (.arr C) (.arr D)).arg T))) : Tm (.prod (.arr A) (.arr C)) (.prod (.arr B) (.arr D))).comp
+        (Tm.prim (rowOf "zip") : Tm (.prod (.arr B) (.arr D)) (.arr (.prod B D)))))
+      (Tm.den ρ ((Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr C)) (.arr (.prod A C))).comp
+        ((Tm.prim mapRow : Tm (.arr (.prod A C)) (.arr (.prod B D))).arg
+          (Tm.pair (.comp .outl S) (.comp .outr T))))) := by
+  refine Core.Rel.le_iff.2 fun ⟨xs, ys⟩ zs h => ?_
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph,
+    Core.Rel.id] at h ⊢
+  obtain ⟨⟨a, b⟩, ⟨⟨_, rfl, hxs⟩, ⟨_, rfl, hys⟩⟩, rfl⟩ := h
+  obtain ⟨hl1, hS⟩ := (mapDen_iff _ _ _).1 hxs
+  obtain ⟨hl2, hT⟩ := (mapDen_iff _ _ _).1 hys
+  refine ⟨_, rfl, (mapDen_iff _ _ _).2 ⟨by simp [hl1, hl2], fun t ht ht' => ?_⟩⟩
+  obtain ⟨h1, h2⟩ := Nat.lt_min.1 (List.length_zip ▸ ht)
+  simp only [List.getElem_zip]
+  exact ⟨⟨_, rfl, hS t h1 (by omega)⟩, ⟨_, rfl, hT t h2 (by omega)⟩⟩
+
+/-- `(𝟙×F(T)) zip ⊑ zip F(𝟙×T)` as the program elaborates it: `Tm.zipLax2_den` at `S = 𝟙`, `F(𝟙) = 𝟙`. -/
+theorem Tm.zipLax_den {A B C : Obj} (ρ : Val) :
+    Core.Rel.le
+      (Tm.den ρ (((Tm.outl.comp Tm.id : Tm (.prod (.arr A) (.arr B)) (.arr A)).pair
+        (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg (Tm.var 0 : Tm B C)))).comp
+        (Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr C)) (.arr (.prod A C)))))
+      (Tm.den ρ ((Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr B)) (.arr (.prod A B))).comp
+        ((Tm.prim mapRow : Tm (.arr (.prod A B)) (.arr (.prod A C))).arg
+          ((Tm.outl.comp Tm.id : Tm (.prod A B) A).pair (Tm.outr.comp (Tm.var 0 : Tm B C)))))) := by
+  have h := Tm.zipLax2_den ρ (Tm.id : Tm A A) (Tm.var 0 : Tm B C)
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow] at h ⊢
+  rw [mapDen_id A] at h
+  exact h
+
+/-- `τ F(S) = S τ` for any relation `S`: the singleton list of an `S`-image is the `F(S)`-image of the singleton. -/
+theorem Tm.tauNat_den {A B : Obj} (ρ : Val) (S : Tm A B) :
+    Tm.den ρ (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S)) =
+      Tm.den ρ (Tm.comp S (Tm.prim (rowOf "τ") : Tm B (.arr B))) := by
+  funext a ys
+  apply propext
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_tau, Core.Rel.comp]
+  constructor
+  · rintro ⟨_, rfl, h⟩
+    obtain ⟨hl, hS⟩ := (mapDen_iff _ _ _).1 h
+    obtain ⟨b, rfl⟩ := List.length_eq_one_iff.1 (by simpa using hl)
+    exact ⟨b, hS 0 (by simp) (by simp), rfl⟩
+  · rintro ⟨b, hS, rfl⟩
+    exact ⟨_, rfl, (mapDen_iff _ _ _).2 ⟨rfl, fun t ht ht' => by simpa using hS⟩⟩
+
+/-- The step of `fold1(w,S)` as the prelude writes it: `((𝟙×inl°) π₁ w ∪ (𝟙×inr°) S) inr`, on `α × (1+β)`. -/
+def Tm.fold1Step {A B : Obj} (w : Tm A B) (S : Tm (.prod A B) B) : Tm (.prod A (.sum .one B)) (.sum .one B) :=
+  .comp (.join (.comp (.pair (.comp .outl .id) (.comp .outr (.conv .inl))) (.comp .outl w))
+    (.comp (.pair (.comp .outl .id) (.comp .outr (.conv .inr))) S)) .inr
+
+/-- `fold1(w,S) = ⦇[inl, step]⦈ʳ inr°`: the fold into `1+β`, `inl` for the empty list. -/
+def Tm.fold1Of {A B : Obj} (w : Tm A B) (S : Tm (.prod A B) B) : Tm (.arr A) B :=
+  .comp (.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B))) (Tm.fold1Step w S)) (.conv .inr)
+
+/-- `(f×𝟙)` commutes into the step: `(f×𝟙) step(w,S) = step(f w, (f×𝟙) S)`. -/
+theorem Tm.fold1Step_map {C A B : Obj} (ρ : Val) (f : Tm C A) (w : Tm A B) (S : Tm (.prod A B) B) :
+    Tm.den ρ (Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) (Tm.fold1Step w S)) =
+      Tm.den ρ (Tm.fold1Step (Tm.comp f w) (Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) S)) := by
+  funext ⟨c, s⟩ v
+  apply propext
+  simp only [Tm.fold1Step, Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.union,
+    Core.Rel.recip]
+  rcases s with u | b0 <;> rcases v with v0 | v1 <;> simp [Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prod.exists]
+  case inl.inr =>
+    constructor
+    · rintro ⟨a, b, ⟨hf, rfl⟩, ⟨a1, ⟨rfl, x, hx⟩, hw⟩ | ⟨a1, b1, ⟨rfl, hb⟩, _⟩⟩
+      · exact ⟨_, hf, hw⟩
+      · cases hb
+    · rintro ⟨b, hf, hw⟩
+      exact ⟨b, _, ⟨hf, rfl⟩, Or.inl ⟨b, ⟨rfl, u, rfl⟩, hw⟩⟩
+  case inr.inr =>
+    constructor
+    · rintro ⟨a, b, ⟨hf, rfl⟩, ⟨a1, ⟨rfl, x, hx⟩, hw⟩ | ⟨a1, b1, ⟨rfl, hb⟩, hS⟩⟩
+      · cases hx
+      · obtain rfl := Sum.inr.inj hb
+        exact ⟨c, _, ⟨rfl, rfl⟩, a, _, ⟨hf, rfl⟩, hS⟩
+    · rintro ⟨a, b, ⟨rfl, rfl⟩, a1, b1, ⟨hf, rfl⟩, hS⟩
+      exact ⟨a1, Sum.inr _, ⟨hf, rfl⟩, Or.inr ⟨a1, _, ⟨rfl, rfl⟩, hS⟩⟩
+
+/-- `F(f) fold1(w, S) = fold1(f w, (f×𝟙) S)`: `F(f)` is the fold `⦇[nil, (f×𝟙)cons]⦈ʳ` (`typeFunctor`), fused into
+    `fold1`'s fold (`foldr_fusion`), `cons ⦇⦈ʳ = (𝟙×⦇⦈ʳ) step` (`foldrCons`) and `step_map` carrying `f×𝟙` through. -/
+theorem Tm.fold1Fmap_den {C A B : Obj} (ρ : Val) (f : Tm C A) (w : Tm A B) (S : Tm (.prod A B) B) :
+    Tm.den ρ (Tm.comp ((Tm.prim mapRow : Tm (.arr C) (.arr A)).arg f) (Tm.fold1Of w S)) =
+      Tm.den ρ (Tm.fold1Of (Tm.comp f w) (Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) S)) := by
+  have key : Tm.den ρ (Tm.comp ((Tm.prim mapRow : Tm (.arr C) (.arr A)).arg f)
+        (Tm.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B))) (Tm.fold1Step w S))) =
+      Tm.den ρ (Tm.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B)))
+        (Tm.fold1Step (Tm.comp f w) (Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) S))) := by
+    have h1 := Tm.typeFunctor_den ρ f
+    change Tm.den ρ _ ≫ Tm.den ρ _ = _
+    rw [h1]
+    refine Tm.foldr_fusion_den (e := (Tm.nil : Tm .one (.arr A))) (e' := (Tm.inl : Tm .one (.sum .one B)))
+      (S := Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) (Tm.prim (rowOf "cons")))
+      (T := Tm.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B))) (Tm.fold1Step w S)) ρ (Tm.foldrNil_den ρ) ?_
+    have hc := Tm.foldrCons_den (E := A) (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ
+    have hm := Tm.fold1Step_map ρ f w S
+    change (Tm.den ρ _ ≫ Tm.den ρ _) ≫ Tm.den ρ _ = Tm.den ρ _ ≫ Tm.den ρ _
+    rw [Core.Rel.comp_assoc]
+    change _ ≫ Tm.den ρ _ = _ at hc
+    rw [hc, ← hm]
+    show Tm.den ρ _ ≫ (Tm.den ρ _ ≫ Tm.den ρ _) = Tm.den ρ _ ≫ (Tm.den ρ _ ≫ Tm.den ρ _)
+    rw [pairComp_den, pairComp_den, pairComp_den, pairComp_den, ← Core.Rel.comp_assoc, ← Core.Rel.comp_assoc]
+    congr 1
+    rw [Core.Rel.rprodMap_comp, Core.Rel.rprodMap_comp]
+    simp only [Tm.den, Core.Rel.id_comp, Core.Rel.comp_id]
+  change Tm.den ρ _ ≫ (Tm.den ρ _ ≫ Tm.den ρ _) = Tm.den ρ _ ≫ Tm.den ρ _
+  rw [← Core.Rel.comp_assoc]
+  exact congrArg (· ≫ _) key
 
 end Rel.Lang

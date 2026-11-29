@@ -291,26 +291,6 @@ theorem Prim.den_zip {A B : Obj} :
   unfold Prim.den; simp only [List.map_nil]
   rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
 
-/-- `(𝟙×F(S)) zip ⊑ zip F(𝟙×S)` as the program elaborates it: `zip` truncates to the shorter list and `F(S)` keeps
-    the length, so `S` moves along. -/
-theorem Tm.zipLax_den {A B C : Obj} (ρ : Val) :
-    Core.Rel.le
-      (Tm.den ρ (((Tm.outl.comp Tm.id : Tm (.prod (.arr A) (.arr B)) (.arr A)).pair
-        (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg (Tm.var 0 : Tm B C)))).comp
-        (Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr C)) (.arr (.prod A C)))))
-      (Tm.den ρ ((Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr B)) (.arr (.prod A B))).comp
-        ((Tm.prim mapRow : Tm (.arr (.prod A B)) (.arr (.prod A C))).arg
-          ((Tm.outl.comp Tm.id : Tm (.prod A B) A).pair (Tm.outr.comp (Tm.var 0 : Tm B C)))))) := by
-  refine Core.Rel.le_iff.2 fun ⟨xs, ys⟩ zs h => ?_
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph,
-    Core.Rel.id] at h ⊢
-  obtain ⟨⟨a, b⟩, ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, hys⟩⟩, rfl⟩ := h
-  obtain ⟨hl, hS⟩ := (mapDen_iff _ _ _).1 hys
-  refine ⟨_, rfl, (mapDen_iff _ _ _).2 ⟨by simp [hl], fun t ht ht' => ?_⟩⟩
-  obtain ⟨h1, h2⟩ := Nat.lt_min.1 (List.length_zip ▸ ht)
-  simp only [List.getElem_zip]
-  exact ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, hS t h2 (by omega)⟩⟩
-
 /-- `moves` of the cylinder program as it elaborates (`moves(x) = (up(x), x, down(x))`, `up = ⟨tail, head τ⟩cat`,
     `down = ⟨last τ, init⟩cat`), the four calls each at the object instantiation `os`. -/
 def Tm.movesCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr (.arr B)) :=
