@@ -372,15 +372,16 @@ mutual
 
 /-- `⟨a,b,c⟩`, the comma list `s`: `⟨⟨a,b⟩,c⟩`, as the pair of a schema is nested. -/
 partial def pairOf (p : Lang.Pos) (s : Syntax) : C Lang.Expr := do
-  match ← s.getSepArgs.toList.mapM expr with
-  | x :: xs@(_ :: _) => pure (xs.foldl (.pair p) x)
-  | _ => failAt s "`⟨R⟩` has one component: a pair needs two"
+  let xs ← s.getSepArgs.mapM expr
+  match xs[0]? with
+  | some x => if xs.size < 2 then failAt s "`⟨R⟩` has one component: a pair needs two" else pure ((xs.extract 1 xs.size).foldl (.pair p) x)
+  | none => failAt s "`⟨R⟩` has one component: a pair needs two"
 
 /-- The body of `⦇R⦈`; `⦇w, S⦈` is `⦇[w, S]⦈`. -/
 partial def foldArg (p : Lang.Pos) (s : Syntax) : C Lang.Expr := do
-  match ← s.getSepArgs.toList.mapM expr with
-  | [r] => pure r
-  | [w, r] => pure (.junc p w r)
+  match ← s.getSepArgs.mapM expr with
+  | #[r] => pure r
+  | #[w, r] => pure (.junc p w r)
   | _ => failAt s "a fold takes one term `⦇R⦈` or two `⦇w, S⦈`, the sum `[w, S]`"
 
 /-- A term: its items folded left to right, a declared infix name taking the primary after it (§c). -/
