@@ -13,11 +13,6 @@ theorem Vals.rowsAt_add {B : Obj} {k : USize} (C : Vals B k) (a c d : Nat) :
   simp only [Vals.rowsAt, List.range_add, List.map_append, List.map_map]
   congr 1; apply List.map_congr_left; intro j _; simp [Nat.add_assoc]
 
-example {t : QAtomicType} (h : Obj.band .one (.atom t) = some t) : Obj.optEl h none = .inl () := rfl
-example {t : QAtomicType} (h : Obj.band .one (.atom t) = some t) (u : El t) : Obj.optEl h (some u) = .inr u := rfl
-example {t : QAtomicType} (hh : Obj.band ((Lang.PF.one).app fun _ => .one) ((Lang.PF.const (.atom t)).app fun _ => .one) = some t) :
-    Lang.PF.optEl .one (.const (.atom t)) hh none = .inl () := rfl
-
 theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true B (k + 1))
     (wB : ValsB.WFOn Bt fun j => j.1 < k.toNat)
     (rB : ∀ (j : Fin (k + 1).toNat) (hj : j.1 < k.toNat), ValsB.row Bt j = ValsB.row C ⟨j.1, hj⟩)
@@ -97,9 +92,16 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
           split at h
           · split at h
             · rename_i ht; subst ht; cases h
-              cases hx : x.get i <;>
-                simp [ValsB.row, sumRowOf, Lang.PF.row, hv, hx, Obj.optEl, Lang.PF.optEl, k, Lang.PF.join,
-                  Lang.PF.toEl]
+              have hr : Lang.PF.row s i = Lang.PF.optEl _ _ hh (x.get i) := by
+                simp only [Lang.PF.row]; rw [hv]; rfl
+              obtain hx | ⟨u, hx⟩ : x.get i = Option.none ∨ ∃ u, x.get i = some u := by
+                cases x.get i <;> simp
+              · have hr' : Lang.PF.row s i = .inl () := by rw [hr, hx]; simp [Lang.PF.optEl, k]
+                simp only [hr']
+                simp [ValsB.row, sumRowOf, hx, Obj.optEl, k, Lang.PF.join, Lang.PF.toEl]
+              · have hr' : Lang.PF.row s i = .inr u := by rw [hr, hx]; simp [Lang.PF.optEl, k]
+                simp only [hr']
+                simp [ValsB.row, sumRowOf, hx, Obj.optEl, k, Lang.PF.join, Lang.PF.toEl]
             · cases h
           · cases h
         | const B =>
@@ -108,9 +110,16 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
           split at h
           · split at h
             · rename_i ht; subst ht; cases h
-              cases hx : x.get i <;>
-                simp [ValsB.row, sumRowOf, Lang.PF.row, hv, hx, Obj.optEl, Lang.PF.optEl, k, Lang.PF.join,
-                  Lang.PF.toEl]
+              have hr : Lang.PF.row s i = Lang.PF.optEl _ _ hh (x.get i) := by
+                simp only [Lang.PF.row]; rw [hv]; rfl
+              obtain hx | ⟨u, hx⟩ : x.get i = Option.none ∨ ∃ u, x.get i = some u := by
+                cases x.get i <;> simp
+              · have hr' : Lang.PF.row s i = .inl () := by rw [hr, hx]; simp [Lang.PF.optEl, k]
+                simp only [hr']
+                simp [ValsB.row, sumRowOf, hx, Obj.optEl, k, Lang.PF.join, Lang.PF.toEl]
+              · have hr' : Lang.PF.row s i = .inr u := by rw [hr, hx]; simp [Lang.PF.optEl, k]
+                simp only [hr']
+                simp [ValsB.row, sumRowOf, hx, Obj.optEl, k, Lang.PF.join, Lang.PF.toEl]
             · cases h
           · cases h
         | sum _ _ _ => exact nomatch hf
@@ -130,6 +139,11 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
       have hw : ∀ j : Fin n.toNat, (Enc.raw .i64 n a₁)[j.1]?.getD 0 =
           (if tag.get j then k.toUInt64 else (Enc.raw .i64 n ix)[j.1]?.getD 0) ∧
           (Enc.raw .i64 n a₂)[j.1]?.getD 0 = (if tag.get j then (Enc.raw .i64 n ix)[j.1]?.getD 0 else k.toUInt64) := by
+        -- `k - (k - w) = w` read as `(w + (k - w)) - (k - w)`, from the two cancellations both directions have
+        have u : ∀ K W : UInt64, K - (K - W) = W := fun K W => by
+          have e : W + (K - W) = K := by rw [UInt64.add_comm, UInt64.sub_add_cancel]
+          calc K - (K - W) = (W + (K - W)) - (K - W) := by rw [e]
+            _ = W := UInt64.add_sub_cancel _ _
         intro j
         obtain ⟨b, hb, eb⟩ := Arr.get_u1 tag j
         have e1 := rd j.1 j.2
@@ -138,7 +152,9 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
         have e4 := r2 j.1 j.2
         simp only [Op.eval, Except.ok.injEq, rk j.1 j.2, hb, Option.getD_some, eb] at e1 e2 e3 e4
         rw [← e3, ← e4, ← e2, ← e1]
-        cases tag.get j <;> simp
+        cases tag.get j <;> simp only [if_true, if_false, Bool.false_eq_true, UInt64.mul_one, UInt64.mul_zero,
+          UInt64.add_zero, UInt64.sub_zero, true_and, and_true] <;>
+          exact ⟨by rw [UInt64.add_comm, UInt64.sub_add_cancel], u _ _⟩
       have hr : ∀ j, Lang.PF.row s j = if tag.get j then .inr (Lang.PF.row y j) else .inl (Lang.PF.row x j) := by
         intro j; simp only [Lang.PF.row, hv, sumRowOf]
       have hp := hP i hi
@@ -146,20 +162,24 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
       obtain ⟨e1, e2⟩ := hw i
       split at h
       · simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
-        simp only [ValsB.row, ValsB.view_ofGen, sumRowOf, hr i]
-        cases ht : tag.get i
-        · simp only [ht, Bool.false_eq_true, if_false] at hp e1 ⊢
-          have i1 := Lang.PF.rollGo_row C Bt wB rB h63 f a₁ x h₁ (fun j => P j ∧ tag.get j = false)
-            (fun j ⟨hj, htj⟩ => by
-              have := hP j hj; rw [hr j, htj] at this; rw [(hw j).1, htj]; simpa using this) i ⟨hi, ht⟩
-          rw [e1] at i1
-          simp only [i1, Lang.PF.join, Lang.PF.toEl]
-        · simp only [ht, if_true] at hp e2 ⊢
+        simp only [ValsB.row, ValsB.view_ofGen, sumRowOf]
+        by_cases ht' : tag.get i = true
+        · have ht : tag.get i = true := ht'
+          have hri : Lang.PF.row s i = .inr (Lang.PF.row y i) := by rw [hr i, if_pos ht]
+          simp only [ht, if_true, hri] at hp e2 ⊢
           have i2 := Lang.PF.rollGo_row C Bt wB rB h63 g a₂ y h₂ (fun j => P j ∧ tag.get j = true)
             (fun j ⟨hj, htj⟩ => by
               have := hP j hj; rw [hr j, htj] at this; rw [(hw j).2, htj]; simpa using this) i ⟨hi, ht⟩
           rw [e2] at i2
-          simp only [i2, Lang.PF.join, Lang.PF.toEl]
+          simp only [i2, Lang.PF.join, Lang.PF.toEl] <;> rfl
+        · have ht : tag.get i = false := by simpa using ht'
+          have hri : Lang.PF.row s i = .inl (Lang.PF.row x i) := by rw [hr i, if_neg ht']
+          simp only [ht, Bool.false_eq_true, if_false, hri] at hp e1 ⊢
+          have i1 := Lang.PF.rollGo_row C Bt wB rB h63 f a₁ x h₁ (fun j => P j ∧ tag.get j = false)
+            (fun j ⟨hj, htj⟩ => by
+              have := hP j hj; rw [hr j, htj] at this; rw [(hw j).1, htj]; simpa using this) i ⟨hi, ht⟩
+          rw [e1] at i1
+          simp only [i1, Lang.PF.join, Lang.PF.toEl] <;> rfl
       · trace_state
         sorry
 
