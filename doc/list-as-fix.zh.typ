@@ -39,7 +39,7 @@ owner 的两个决定（2026-11-29）。F：`[A]` 是 `G(A,X) = 1 + A×X` 的初
 #tbl(c-syn, (auto, auto, 1fr, 1fr), ([声明], [elaborate 成], [`α`], [`⦇h⦈`]),
   [`fix(1 + A×X)`], [`[A]`], [`[nil, cons]`], [右折叠 `⦇[e,S]⦈ʳ`],
   [`fix(1 + X×A)`], [`[A]`], [`[nil, snoc]`], [左折叠 `⦇[e,S]⦈`],
-  [`fix(A + A×X)`], [`[A]⁺`：`[A]` 上的 coreflexive `ne ≜ dom(head)`], [`[τ, cons]`（载体上是 `[τ, (𝟙×ne) cons]`，§2.3）], [`⦇[w,S]⦈ = fold1(w, S)`],
+  [`fix(A + A×X)`], [`[A]⁺`：`[A]` 上的 coreflexive `ne ≜ dom(at(0))`], [`[τ, cons]`（载体上是 `[τ, (𝟙×ne) cons]`，§2.3）], [`⦇[w,S]⦈ = fold1(w, S)`],
 )
 
 本文回答它怎样落到代码上，以及 owner 的问题「载体永远是数组，list 与非空 list 都是，会不会出问题」。记号沿用架构文档：图序复合，`F(S)` 是 list 的 relator（行 `mapRow`）。
@@ -152,8 +152,8 @@ error: `s` is declared fix(L(N)) ⟶ N, but its body is [N] ⟶ N               
 ```
 
 #tbl(c-sem, (auto, 1.3fr, auto), ([做法], [依据], [判定]),
-  [拒绝（`[A]` 与 `[A]⁺` 是两个类型，之间要一个转换项）], [转换项的两端是同一个 `Obj.arr A`，它的含义只能是 `𝟙` 或 `ne`：`[A]⁺` 成了要到处搬运的孪生类型。「一切都是关系」：传值是复合，复合本来就可以是部分的（`x head` 在空 list 上也没有像，没有人拒绝它）], [不取],
-  [插入 `ne`（`x trans` elaborate 成 `x ne trans`）], [`ne fold1(w, S) = fold1(w, S)`（`fold1Ne`）：插入的项不改变关系，只多跑一次 `dom(head)`], [不取],
+  [拒绝（`[A]` 与 `[A]⁺` 是两个类型，之间要一个转换项）], [转换项的两端是同一个 `Obj.arr A`，它的含义只能是 `𝟙` 或 `ne`：`[A]⁺` 成了要到处搬运的孪生类型。「一切都是关系」：传值是复合，复合本来就可以是部分的（`x at(0)` 在空 list 上也没有像，没有人拒绝它）], [不取],
+  [插入 `ne`（`x trans` elaborate 成 `x ne trans`）], [`ne fold1(w, S) = fold1(w, S)`（`fold1Ne`）：插入的项不改变关系，只多跑一次 `dom(at(0))`], [不取],
   [接受：中间对象处忘掉视图（§2.3）], [结果就是复合：`x trans` 在 `x` 给出 `[]` 的行上没有像], [#strong[取]],
 )
 

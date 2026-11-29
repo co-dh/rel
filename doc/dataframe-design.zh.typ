@@ -185,11 +185,9 @@ over(a, f, x)     ≜ ⟨x, x a agg((x a)°, f)⟩      每行带上它那一组
 win(w, x)         ≜ (dom(x) ⟨𝟙, ⊤ (dom(x) < w°)°⟩plus dom(x))°   对偏移 d < w 形成 i = j + d，所以建 (行数 × w) 个对
 rolling(w, f, x)  ≜ agg(win(w, x), f)
 // 行的窗口
-Take(n, x)        ≜ dom(< n°) x
-Drop(n, x)        ≜ (dom(x) dom(≥ n°) ⟨𝟙, ⊤ n⟩minus)° x
+Take(n, x)        ≜ dom(< n°) x                            n ≥ 0；n < 0 时取后 −n 行，由 asc 重新编号
+Drop(n, x)        ≜ (dom(x) dom(≥ n°) ⟨𝟙, ⊤ n⟩minus)° x    n ≥ 0；n < 0 时去掉后 −n 行
 range(a, b, x)    ≜ Take(⟨b, a⟩minus, Drop(a, x))
-dropLast(n, x)    ≜ Take(⟨count(x), n⟩minus, x)  m − n < 0 时为空
-takeLast(n, x)    ≜ dom(x) asc(dom(x) − dom(dropLast(n, x))) x
 filterBy(p, x)    ≜ dom(x) asc(dom(x p)) x
 // null（1.3）
 tot(R)            ≜ R inl ∪ ((𝟙 − dom(R)) ⊤ inr)
@@ -226,8 +224,8 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
   ([`filter` `filterWhere` `filterBy`], [`filterBy(p, x)`，如 `p = dom(a < ∩ b)`], [], "full"),
   ([`filterJust` `filterAllJust`], [`filterJust(c, x)`], [], "full"),
   ([`filterNothing` `filterAllNothing`], [`filterNothing(c, x)`], [], "full"),
-  ([`Take` `Drop` `takeLast` `dropLast` `range` `byIndexRange` `cube`],
-    [`Take(n, x)` `Drop(n, x)` `takeLast(n, x)` `dropLast(n, x)` `range(a, b, x)`], [], "full"),
+  ([`Take` `Drop` `range` `byIndexRange` `cube`],
+    [`Take(n, x)` `Drop(n, x)` `range(a, b, x)`], [], "full"),
   ([`selectRows`], [`ix x`，`ix : N ⟶ N` 是输入的下标 frame], [], "full"),
   ([`sortBy`], [`sortBy(a, x) ≜ dom(x) iasc(x a) x`；`sortByDesc(a, x) ≜ dom(x) idesc(x a) x`],
     [`iasc` `idesc` 稳定：稳定排序就是规格，是相等而不是 refinement], "full"),
