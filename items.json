@@ -5316,7 +5316,7 @@
     "deps": [],
     "content": "a where binder is one variable per definition, shared by every use (cylinder ix was 319 vs 539)",
     "what": "where 定义的局部名在每次使用时编号不同，导致推导两边对不上；改成每个定义只编一次号。",
-    "hold": null,
+    "hold": "running: agent re-pinning mergeDef after depth numbering (WIP 24819bc)",
     "note": ""
   },
   {
@@ -5326,7 +5326,7 @@
     "deps": [],
     "content": "theorem steps give a universe to composite objects of theorem variables ([[[N]]]); fusion cites transLax/Fcomp/estConcatP directly, transEstConcat removed",
     "what": "让 theorem 里由类型变量构成的复合对象也有 universe，fusion 直接引用三条定律，去掉合并的绕道定理。",
-    "hold": null,
+    "hold": "running: opus agent",
     "note": ""
   },
   {
