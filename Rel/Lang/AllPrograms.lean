@@ -140,6 +140,7 @@ import Rel.Programs.Aop.S2_40
 import Rel.Programs.Aop.S2_50
 import Rel.Programs.Cylinder
 import Rel.Programs.ListFix
+import Rel.Lang.TestFixFold
 
 /-! The one list of the modules holding a `rel_program`, imported by the two gates that visit every registered
     program (`GenSoundTest`, `test/TestCompile.lean`): a registry read from an environment holds only the programs of
