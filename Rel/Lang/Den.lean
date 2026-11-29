@@ -480,8 +480,11 @@ theorem flatDen_iff {I A B : Obj} (T : Core.Rel (Obj.El I) (Obj.El (.prod A B)))
    fun h => ⟨(x.2, b), ⟨⟨_, rfl, h⟩, _, rfl, rfl⟩, rfl⟩⟩
 
 
+/-- `∋` at lists: a list to its members. The one base-relation leaf of membership. -/
+abbrev listMem (X : Type) : Core.Rel (List X) X := fun xs x => x ∈ xs
+
 /-- `∋`: an array to each of its elements. The leaf every power operation composes. -/
-abbrev memDen : Core.Rel (Obj.El (.arr A)) (Obj.El A) := fun xs a => a ∈ xs
+abbrev memDen : Core.Rel (Obj.El (.arr A)) (Obj.El A) := listMem _
 
 /-- The pair test `TQ` read at `(b, c)` as a relation `B ⟶ B`: `qtDen TQ b c ↔ TQ (b, c) (b, c)`. -/
 abbrev qtDen (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) : Core.Rel (Obj.El B) (Obj.El B) :=

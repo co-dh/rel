@@ -112,9 +112,6 @@ theorem junc_inr {α β γ : Type} {R : Core.Rel α γ} {S : Core.Rel β γ} {b 
     Core.Rel.junc R S (.inr b) c ↔ S b c :=
   ⟨fun h => h.elim (fun ⟨_, h, _⟩ => by cases h) (fun ⟨_, h, hS⟩ => by cases h; exact hS), fun h => Or.inr ⟨b, rfl, h⟩⟩
 
-/-- `∋` at lists: a list to its members. -/
-def listMem (X : Type) : Core.Rel (List X) X := fun xs x => x ∈ xs
-
 /-- `∋ᶠ : F(X) ⟶ X`, `F(X)` to the elements of `X` it holds: `X` ↦ `𝟙`; `1` and `const` ↦ `𝟘`; `F₁×F₂` ↦
     `π₁ ∋ᶠ¹ ∪ π₂ ∋ᶠ²`; `F₁+F₂` ↦ `[∋ᶠ¹, ∋ᶠ²]`. -/
 def PF.mem : {b : Bool} → (F : PF Obj b) → (T : Type) → Core.Rel (F.El T) T
