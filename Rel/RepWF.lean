@@ -62,9 +62,19 @@ theorem keepBits_wf {T t : Tab A C} {n m : USize} {g w : USize} {o ra rc : Enc} 
 /-- **`ldivBits` keeps `Tab.WF`**: its matrix read back over the joined sides of `Vals.code2` (`code2_wf`). -/
 theorem ldivBits_wf {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab C C} {t : Tab B C}
     (h : ldivBits R S UB UC = .ok t) (hR : R.WF) (hS : S.WF) (hB : UB.WF) (hC : UC.WF) : t.WF := by
-  simp only [Tab.ldivBits, bind, Except.bind, pure, Except.pure] at h
-  okSplit
-  exact ofBits_wf h (Vals.code2_wf ‹_› hR.2 hB.2) (Vals.code2_wf ‹_› hS.2 hC.2)
+  simp only [Tab.ldivBits, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨kb', kc', o', zbS, zcS⟩, h, hof⟩ := h
+  simp only [Tab.ldivMat, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨ka, aR, aS, Za⟩, ha2, h⟩ := h; try dsimp only at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨kb, bR, bU, Nb, zb, rb⟩, hb2, h⟩ := h; try dsimp only at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨kc, cS, cU, Nc, zc, rc⟩, hc2, h⟩ := h; try dsimp only at h
+  split at h
+  · cases h
+  repeat (rw [Except.bind_eq_ok'] at h; obtain ⟨_, _, h⟩ := h; try dsimp only at h)
+  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+  dsimp only at hof
+  exact ofBits_wf hof (Vals.code2_wf hb2 hR.2 hB.2) (Vals.code2_wf hc2 hS.2 hC.2)
 
 
 

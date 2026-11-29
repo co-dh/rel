@@ -772,6 +772,8 @@ theorem Tab.ldivBits_holds {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab 
     (h : Tab.ldivBits R S UB UC = .ok T) (hR : R.WF) (hS : S.WF) (hUB : UB.WF) (hUC : UC.WF) (b : B.El) (c : C.El) :
     T.Holds b c ↔ Lang.ldivDen R.Holds S.Holds UB.Holds UC.Holds b c := by
   simp only [Tab.ldivBits, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨kb', kc', o', zbS, zcS⟩, h, hof⟩ := h
+  simp only [Tab.ldivMat, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨ka, aR, aS, Za⟩, ha2, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨kb, bR, bU, Nb, zb, rb⟩, hb2, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨kc, cS, cU, Nc, zc, rc⟩, hc2, h⟩ := h; try dsimp only at h
@@ -792,6 +794,10 @@ theorem Tab.ldivBits_holds {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab 
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨NS2, cc⟩, hcc, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨m, hm, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨o, hk, h⟩ := h
+  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+  dsimp only at hof
+  replace h := hof
   obtain ⟨ax, as, -, hax, has, -, -, haxs, -⟩ := Vals.code2_spec ha2  hR.1 hS.1
   obtain ⟨bx, bu, -, hbx, hbu, -, -, -, hrb⟩ := Vals.code2_spec hb2 hR.2 hUB.2
   obtain ⟨cs, cu, -, hcs, hcu, -, -, -, hrc⟩ := Vals.code2_spec hc2 hS.2 hUC.2
@@ -1071,6 +1077,8 @@ theorem Tab.ldivBits_eq {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab C C
   obtain ⟨U, hU, hUw⟩ := Tab.ldivOf_canon hd (Tab.canon_wf hr hR) (Tab.canon_wf hs hS) hUB hUC
   refine Tab.toList_eq_of_lt (Tab.ldivBits_ldiv h h' hR hS hUB hUC) ?_ (Tab.canon_lt hU hUw)
   simp only [Tab.ldivBits, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨kb', kc', o', zbS, zcS⟩, h, hof⟩ := h
+  simp only [Tab.ldivMat, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨ka, aR, aS, Za⟩, ha2, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨kb, bR, bU, Nb, zb, rb⟩, hb2, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨kc, cS, cU, Nc, zc, rc⟩, hc2, h⟩ := h; try dsimp only at h
@@ -1079,6 +1087,10 @@ theorem Tab.ldivBits_eq {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab C C
   rename_i hov
   repeat (rw [Except.bind_eq_ok'] at h; obtain ⟨_, _, h⟩ := h; try dsimp only at h)
   rename_i hk
+  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+  dsimp only at hof
+  replace h := hof
   obtain ⟨-, hgw, -, -, -, -, -, hbit⟩ := raw_kbitrows hk
   exact Tab.ofBits_sorted h (Vals.code2_plain hb2).2.2 (Vals.code2_plain hc2).2.2 hgw
     (by have := Nat.mul_le_mul_right kc.toNat (show kb.toNat ≤ ka.toNat + 1 + kb.toNat by omega); omega)
