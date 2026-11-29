@@ -19,7 +19,7 @@ def cellNodes (n : Nat) (SN wN : Nat → Nat) : List (Nat × Nat) :=
 
 theorem cellNodes_length (n : Nat) (SN wN : Nat → Nat) :
     (cellNodes n SN wN).length = ((List.range n).map wN).sum := by
-  simp [cellNodes, List.length_flatMap, Function.comp_def]
+  simp [cellNodes, List.length_flatMap]
 
 /-- Node `u` of cell `i` sits at `Σ_{<i} wN + u`. -/
 theorem cellNodes_getD {n : Nat} {SN wN : Nat → Nat} {i u : Nat} (hi : i < n) (hu : u < wN i) :
@@ -85,5 +85,25 @@ theorem levels_prologue {n m T : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {w
     toNat_toUInt64 (by omega), toNat_toUInt64 (by omega)] at ed
   simp only [Op.eval, Except.ok.injEq] at ed
   exact ed.symm
+
+/-- **A stable grade by `key` keeps each key class in index order**: the class `k` read through the grade is the
+class read in place (`levelOf` is the latter when `key` is a node's depth). -/
+theorem grade_filter {g : List Nat} {N : Nat} {le : Nat → Nat → Bool} (key : Nat → Nat)
+    (hle : ∀ i j, le i j = true ↔ key i ≤ key j) (hp : g.Perm (List.range N))
+    (hs : g.Pairwise fun i j => le i j = true ∧ (le j i = true → i < j)) (k : Nat) :
+    g.filter (key · == k) = (List.range N).filter (key · == k) := by
+  apply List.Perm.eq_of_pairwise (le := (· < ·)) (fun a b _ _ h1 h2 => by omega) _
+    (List.pairwise_lt_range.filter _) (hp.filter _)
+  refine List.Pairwise.imp_of_mem (fun {a b} ha hb h => ?_) (hs.filter _)
+  simp only [List.mem_filter, beq_iff_eq] at ha hb
+  exact h.2 ((hle b a).2 (by omega))
+
+/-- Positions of a list holding `k` under `key`, mapped through the list, are its elements holding `k`. -/
+theorem filter_positions (g : List Nat) (key : Nat → Nat) (k : Nat) :
+    ((List.range g.length).filter fun t => key (g.getD t 0) == k).map (g.getD · 0) = g.filter (key · == k) := by
+  have hg : (List.range g.length).map (g.getD · 0) = g :=
+    List.ext_getElem (by simp) fun t h1 h2 => by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
+  conv => rhs; rw [← hg]
+  rw [List.filter_map]; rfl
 
 end Rel
