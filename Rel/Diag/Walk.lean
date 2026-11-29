@@ -127,8 +127,9 @@ def walk (sc : Scope) (specs : List Once) (e : Expr) : Lean.MetaM (Except String
   let r ← ((do
     let (_, s, _) := (← elabE sc.env none e).plain
     interp sc s e : M (Diagram × OTy)).run { specs, objs := sc.env.objs }).run
+  -- A lane no bead ate is told how deep the picture turned out (freyd's `panelOf`); left at `LIVE` it reads as dying at row 0.
   pure (match r with
-    | .ok (r, _) => .ok r
+    | .ok ((d, t), _) => .ok ({ d with lanes := d.lanes.map fun l => if l.dies == LIVE then { l with dies := d.rows.size } else l }, t)
     | .error err => .error (toString err))
 
 end Rel.Diag
