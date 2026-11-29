@@ -5,7 +5,7 @@ import Rel.Lang.Laws.AopA7_5_Van
 
 A segment is a list `[α]` and a schedule a list of segments `[[α]]`. `new ≜ (τ×𝟙) cons` is B&dM p.185's `(wrap×𝟙) cons`.
 The orders `R`, `H` of the book are parameters `R`, `H : α ⟶ α` where the proof reads nothing of them (stronger form,
-`R = length ≤ length°` and `H = head prefix° head° ∪ nil° nil` are instances), and `R;H ≜ R ∩ (R° ⇒ H)` is written out. -/
+`R = length ≤ length°` and `H = at(0) prefix° at(0)° ∪ nil° nil` are instances), and `R;H ≜ R ∩ (R° ⇒ H)` is written out. -/
 
 namespace Rel.Programs
 
@@ -23,8 +23,8 @@ rel_program aopA7_5_Van where
     -- Freyd.Alg.RelSet.Van.inter_le_RH, 07-optimisation.typ:1952
     theorem interLeRH(R : α ⟶ α, H : α ⟶ α) : (R ∩ H) ⊑ (R ∩ (R° ⇒ H)) by Rel.Lang.Tm.inter_le_rh_den
 
-    -- Freyd.Alg.RelSet.Van.van_7_18, 07-optimisation.typ:1920. Stronger form: any `T` for the book's `⊤` (the proof reads nothing of it); `H = head prefix° head° ∪ nil° nil` written out
-    theorem van718(T : [[α]] ⟶ [[α]]) : (𝟙×T) new ⊑ new (head prefix° head° ∪ (nil° nil)) by Rel.Lang.Tm.van718_den
+    -- Freyd.Alg.RelSet.Van.van_7_18, 07-optimisation.typ:1920. Stronger form: any `T` for the book's `⊤` (the proof reads nothing of it); `H = at(0) prefix° at(0)° ∪ nil° nil` written out
+    theorem van718(T : [[α]] ⟶ [[α]]) : (𝟙×T) new ⊑ new (at(0) prefix° at(0)° ∪ (nil° nil)) by Rel.Lang.Tm.van718_den
 
 -- not ported: RH_eq (07-optimisation.typ:1745): `R;H` is written R ∩ (R° ⇒ H) here, so the equation is a syntactic identity
 -- not ported: new_eq (07-optimisation.typ:1806): `new` is defined as `(τ×𝟙) cons`, so `new = (τ×𝟙) cons` is a syntactic identity

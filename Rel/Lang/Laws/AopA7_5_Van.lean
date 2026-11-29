@@ -67,19 +67,18 @@ theorem Tm.cons_mono_r_den {L G V : Obj} {K : Tm (.prod V L) L} {l : Tm L G} {O 
   have hO' := Core.Rel.le_iff.1 hb m' v ⟨g, ⟨m, hu1, hO⟩, hug⟩
   exact ⟨c, hKc, v, ⟨m', hlc, hO'⟩, hlw⟩
 
-/-- **(7.18)** `(𝟙×T) new ⊑ new H` for `H = head prefix° head° ∪ X`, any `T` and `X`: both sides open the segment `[a]`
+/-- **(7.18)** `(𝟙×T) new ⊑ new H` for `H = at(0) prefix° at(0)° ∪ X`, any `T` and `X`: both sides open the segment `[a]`
     of their own, so the two first segments are equal and the first branch of `H` holds by `prefix` reflexive. -/
-theorem Tm.van718_den {B : Obj} {T X : Tm (.arr (.arr B)) (.arr (.arr B))} {t1 : Tm (.arr (.arr B)) (.arr B)}
-    {os1 os2 : List Obj}
-    (ht1 : Rel.Programs.prelude.head.body.instObj [.general] [.arr B] = .ok t1 := by rfl) (ρ : Val) :
+theorem Tm.van718_den {B : Obj} {T X : Tm (.arr (.arr B)) (.arr (.arr B))}
+    (ρ : Val) :
     (Tm.comp (Tm.pair (Tm.comp Tm.outl Tm.id) (Tm.comp Tm.outr T))
       (Tm.comp (Tm.pair (Tm.comp Tm.outl (Tm.prim (rowOf "τ") : Tm B (.arr B))) (Tm.comp Tm.outr Tm.id))
         (Tm.prim (rowOf "cons") : Tm (.prod (.arr B) (.arr (.arr B))) (.arr (.arr B))))).den ρ ⊑
     (Tm.comp (Tm.comp (Tm.pair (Tm.comp Tm.outl (Tm.prim (rowOf "τ") : Tm B (.arr B))) (Tm.comp Tm.outr Tm.id))
         (Tm.prim (rowOf "cons") : Tm (.prod (.arr B) (.arr (.arr B))) (.arr (.arr B))))
-      (Tm.join (Tm.comp (Tm.comp (Tm.call [] `Rel.Programs.prelude.head (some `Rel.Programs.prelude.head.conv) os1 t1)
+      (Tm.join (Tm.comp (Tm.comp (Tm.headAt (B := .arr B))
         (Tm.conv (Tm.comp Tm.id (Tm.prim (rowOf "prefix") : Tm (.arr B) (.arr B)))))
-        (Tm.call [] `Rel.Programs.prelude.head.conv (some `Rel.Programs.prelude.head) os2 (Tm.headConvBody (B := .arr B)))) X)).den ρ := by
+        (Tm.headConvBody (B := .arr B))) X)).den ρ := by
   refine Core.Rel.le_iff.2 fun p r h => ?_
   obtain ⟨a, x⟩ := p
   simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Core.Rel.union, Prim.den_tau, Prim.den_cons, Prod.exists] at h ⊢
@@ -93,7 +92,7 @@ theorem Tm.van718_den {B : Obj} {T X : Tm (.arr (.arr B)) (.arr (.arr B))} {t1 :
   obtain rfl := h7
   obtain rfl := h8
   exact ⟨[a] :: x, ⟨[a], x, ⟨⟨a, rfl, rfl⟩, x, rfl, rfl⟩, rfl⟩, Or.inl ⟨[a],
-    ⟨[a], (Tm.headDef_den [.general] [.arr B] _ ht1 _ _).2 ⟨by simp, rfl⟩, [a], rfl,
+    ⟨[a], (Tm.headAt_den ρ _ _).2 ⟨by simp, rfl⟩, [a], rfl,
       (Tm.prefixRow_iff ρ [a] [a]).2 (List.prefix_refl _)⟩,
     (Tm.headConvBody_den _ [a] ([a] :: y)).2 ⟨by simp, rfl⟩⟩⟩
 
