@@ -1,6 +1,7 @@
 module
 
 public import Rel.Run.Tree
+public import Rel.Run.TreeMap
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -62,5 +63,73 @@ theorem cellTreeBad_none {o : Bool} {n m : USize} {F : Lang.PF Obj true} {lo hi 
     {f : Lang.PF.Cols false F m} {P : Fin n.toNat → Bool} (h : cellTreeBad F lo hi f P = none) (i : Fin n.toNat)
     (hp : P i = true) : TreeOK F.Sh.2 (sliceRows lo hi i (Lang.PF.row f)) := by
   unfold cellTreeBad at h; rw [Lang.PF.rowsImpl_eq] at h; exact treeBad_none _ _ lo hi P h i hp
+
+/-- **What `Tab.treeMap` returns** (`T(f)`, work-table step 12): a result `T` is the input column with only its shape
+columns replaced, by `ofV` of the images `C` of the `m` positions' shape rows (`pos ≫ R`, one image each: `C` has `m`
+rows and `m` keys); `lo`, `hi`, `d` and the key side are the input's, and `T` passed `Tab.treeCheck`. -/
+theorem Tab.treeMap_ok {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)}
+    {m : USize} {lo hi : ColB false .i64 n} {d : Arr .i64 m} {f : Lang.PF.Cols false F m}
+    {T : Tab (.fix F) (.fix F')} (h : Tab.treeMap R ⟨m, lo, hi, d, f⟩ = .ok (some T)) :
+    ∃ (P : Arr .i64 m) (C : Tab .long (F'.app fun _ => .one)) (D : Tab .long .long) (hC : C.n = m),
+      Arr.pos m = .ok P ∧ Tab.comp ⟨m, P, Lang.PF.toV f⟩ R = .ok C ∧ C.dom = .ok D ∧ D.n = m ∧
+      T = ⟨n, ⟨m, lo, hi, d, f⟩, ⟨m, lo, hi, d, Lang.PF.ofV (hC ▸ C.val)⟩⟩ ∧ T.treeCheck = .ok () := by
+  unfold Tab.treeMap at h
+  simp only [bind, Except.bind] at h
+  split at h <;> try (cases h; done)
+  rename_i P hP
+  split at h <;> try (cases h; done)
+  rename_i C hC
+  split at h <;> try (cases h; done)
+  rename_i hn
+  split at h <;> try (cases h; done)
+  rename_i D hD
+  split at h <;> try (cases h; done)
+  rename_i hD'
+  split at h <;> try (cases h; done)
+  rename_i u hu
+  cases h
+  exact ⟨P, C, D, hn, hP, hC, hD, by simpa using hD', rfl, hu⟩
+
+/-- A cell's rows read through `g` are `g` of the cell's rows: `sliceRows` is a slice of the row function. -/
+theorem sliceRows_map_fn {α β : Type} {o : Bool} {n m : USize} (g : α → β) (lo hi : ColB o .i64 n) (i : Fin n.toNat)
+    (r : Fin m.toNat → α) : sliceRows lo hi i (fun j => g (r j)) = (sliceRows lo hi i r).map g := by
+  rw [sliceRows_eq, sliceRows_eq]
+  have : Array.ofFn (fun j => g (r j)) = (Array.ofFn r).map g := by ext <;> simp
+  rw [this, Array.toList_map, List.map_take, List.map_drop]
+
+/-- A `fix F` side that passes `ValsB.treeCheck` has no cell `cellTreeBad` finds. -/
+theorem treeCheck_fix_cell {F : Lang.PF Obj true} {n m : USize} {lo hi : ColB false .i64 n} {d : Arr .i64 m}
+    {f : Lang.PF.Cols false F m} {P : Fin n.toNat → Bool}
+    (h : ValsB.treeCheck (A := .fix F) (⟨m, lo, hi, d, f⟩ : ValsB false (.fix F) n) P = .ok ()) :
+    cellTreeBad F lo hi f P = none := by
+  cases hb : cellTreeBad F lo hi f P with
+  | none => rfl
+  | some i => unfold ValsB.treeCheck at h; simp [hb, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+
+/-- A table that passes `Tab.treeCheck` passes it on its value side. -/
+theorem Tab.treeCheck_val {k v : Obj} {R : Tab k v} (h : R.treeCheck = .ok ()) :
+    ValsB.treeCheck R.val (fun _ => true) = .ok () := by
+  unfold Tab.treeCheck at h
+  cases hk : ValsB.treeCheck R.key (fun _ => true) with
+  | error e => simp [bind, Except.bind, hk] at h
+  | ok u => simpa [bind, Except.bind, hk] using h
+
+/-- **`Tab.treeMap`'s node-row spec** (`T(f)`, work-table step 12; `= ⟦⦇F(f, 𝟙) α⦈⟧` waits for FIXF-11). The result has the
+input's key side, `lo`, `hi`, `d`, and shape columns `f'` whose every cell is one tree of `F'` (`TreeOK`, from
+`Tab.treeCheck`); where `g` is the function `R` gives on the shape rows (`f'` row `j` is `g` of `f` row `j`), each cell's
+node rows are the input's mapped by `g`, in the input's order. -/
+theorem Tab.treeMap_spec {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)}
+    {m : USize} {lo hi : ColB false .i64 n} {d : Arr .i64 m} {f : Lang.PF.Cols false F m}
+    {T : Tab (.fix F) (.fix F')} (h : Tab.treeMap R ⟨m, lo, hi, d, f⟩ = .ok (some T)) :
+    ∃ f' : Lang.PF.Cols false F' m, T = ⟨n, ⟨m, lo, hi, d, f⟩, ⟨m, lo, hi, d, f'⟩⟩ ∧
+      (∀ i, TreeOK F'.Sh.2 (sliceRows lo hi i (Lang.PF.row f'))) ∧
+      ∀ g : F.Sh.1 → F'.Sh.1, (∀ j, Lang.PF.row f' j = g (Lang.PF.row f j)) →
+        ∀ i, sliceRows lo hi i (Lang.PF.row f') = (sliceRows lo hi i (Lang.PF.row f)).map g := by
+  obtain ⟨P, C, D, hC, -, -, -, -, rfl, hT⟩ := Tab.treeMap_ok h
+  refine ⟨_, rfl, ?_, fun g hg i => ?_⟩
+  · intro i
+    have hv := Tab.treeCheck_val hT
+    exact cellTreeBad_none (treeCheck_fix_cell hv) i rfl
+  · rw [show Lang.PF.row _ = _ from funext hg, sliceRows_map_fn]
 
 end Rel
