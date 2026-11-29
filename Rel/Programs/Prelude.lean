@@ -74,8 +74,8 @@ rel_program prelude where
 
     prefix : [α] ⟶ [α] ≜ cat° π₁                                  -- B&dM p.126 prefix: x ⧺ y ↦ x
     suffix : [α] ⟶ [α] ≜ cat° π₂                                  -- B&dM p.127 suffix, dual to prefix: x ⧺ y ↦ y
-    take(n : 1 ⟶ ζ) : [α] ⟶ [α] ≜ (cat° dom(π₁ length n°) π₁) ∪ (cat° dom(π₂ length (⟨{(∗,0)}, n⟩minus)°) π₂)   -- q's n#x: the first n, or for n < 0 the last −n; no image when |n| > length
-    drop(n : 1 ⟶ ζ) : [α] ⟶ [α] ≜ (cat° dom(π₁ length n°) π₂) ∪ (cat° dom(π₂ length (⟨{(∗,0)}, n⟩minus)°) π₁)   -- q's n_x: all but the first n, or for n < 0 all but the last −n
+    take(n : 1 ⟶ ℤ) : [α] ⟶ [α] ≜ (cat° dom(π₁ length n°) π₁) ∪ (cat° dom(π₂ length (⟨{(∗,0)}, n⟩minus)°) π₂)   -- q's n#x: the first n, or for n < 0 the last −n; no image when |n| > length
+    drop(n : 1 ⟶ ℤ) : [α] ⟶ [α] ≜ (cat° dom(π₁ length n°) π₂) ∪ (cat° dom(π₂ length (⟨{(∗,0)}, n⟩minus)°) π₁)   -- q's n_x: all but the first n, or for n < 0 all but the last −n
     inits : [α] ⟶ [[α]] ≜ Λ(prefix)                                -- the prefixes of a list, shortest first
     setify : [α] ⟶ [α] ≜ Λ(∋)                                       -- the elements of a list as a set: sorted, no repeats
     cup : [α]×[α] ⟶ [α] ≜ cat setify                                -- the union of two sets (sorted, no repeats): their join as a set

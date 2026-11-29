@@ -146,7 +146,7 @@ theorem Tm.cutBody_int (ρ : Val) {B : Obj} (L : Tm (.arr B) .long) (N M : Tm .o
     `n` elements for `0 ≤ n`, the last `|n|` for `n < 0`; none when `|n|` exceeds the length. -/
 theorem Tm.takeDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     (hU : ∀ x y, ρ 0 .long .long x y ↔ x = y) (n : Int64) (hn : ∀ u v, ρ 2 .one .long u v ↔ v = n)
-    {t' : Tm ((Obj.arr (Obj.atom .u1)).inst ph σ) ((Obj.arr (Obj.atom .u1)).inst ph σ)}
+    {t' : Tm ((Obj.arr (Obj.atom .general)).inst ph σ) ((Obj.arr (Obj.atom .general)).inst ph σ)}
     (ht : Rel.Programs.prelude.take.body.instObj ph σ = .ok t') (xs ys) (hx : xs.length < 2 ^ 63) :
     t'.den ρ xs ys ↔ n.toInt.natAbs ≤ xs.length ∧
       ys = if 0 ≤ n.toInt then xs.take n.toInt.toNat else xs.drop (xs.length - n.toInt.natAbs) := by
@@ -157,7 +157,7 @@ theorem Tm.takeDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     have hz : zs.length < 2 ^ 63 := by omega
     have hU1 : ∀ x y, (Val.args [1] [⟨.long, .long, ρ 0 .long .long⟩]) 1 .long .long x y ↔ x = y ∧ (fun _ => True) x := by
       intro x y; simp [Val.args, Val.bind, hU]
-    refine Iff.trans ((Tm.lengthDef_den [.general] [Obj.inst ph σ (.atom .u1)] _ (Or.inl fun _ => trivial) hU1 trivial
+    refine Iff.trans ((Tm.lengthDef_den [.general] [Obj.inst ph σ (.atom .general)] _ (Or.inl fun _ => trivial) hU1 trivial
       (by rfl) zs hz w).2 fun _ => trivial) ?_
     simp only [Tm.den]; erw [Prim.den_lengthRow]; simp [hz]
   · intro w; simp only [Tm.den, hn]
@@ -184,7 +184,7 @@ theorem Tm.takeDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     for `n < 0`; none when `|n|` exceeds the length. -/
 theorem Tm.dropDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     (hU : ∀ x y, ρ 0 .long .long x y ↔ x = y) (n : Int64) (hn : ∀ u v, ρ 2 .one .long u v ↔ v = n)
-    {t' : Tm ((Obj.arr (Obj.atom .u1)).inst ph σ) ((Obj.arr (Obj.atom .u1)).inst ph σ)}
+    {t' : Tm ((Obj.arr (Obj.atom .general)).inst ph σ) ((Obj.arr (Obj.atom .general)).inst ph σ)}
     (ht : Rel.Programs.prelude.drop.body.instObj ph σ = .ok t') (xs ys) (hx : xs.length < 2 ^ 63) :
     t'.den ρ xs ys ↔ n.toInt.natAbs ≤ xs.length ∧
       ys = if 0 ≤ n.toInt then xs.drop n.toInt.toNat else xs.take (xs.length - n.toInt.natAbs) := by
@@ -195,7 +195,7 @@ theorem Tm.dropDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     have hz : zs.length < 2 ^ 63 := by omega
     have hU1 : ∀ x y, (Val.args [1] [⟨.long, .long, ρ 0 .long .long⟩]) 1 .long .long x y ↔ x = y ∧ (fun _ => True) x := by
       intro x y; simp [Val.args, Val.bind, hU]
-    refine Iff.trans ((Tm.lengthDef_den [.general] [Obj.inst ph σ (.atom .u1)] _ (Or.inl fun _ => trivial) hU1 trivial
+    refine Iff.trans ((Tm.lengthDef_den [.general] [Obj.inst ph σ (.atom .general)] _ (Or.inl fun _ => trivial) hU1 trivial
       (by rfl) zs hz w).2 fun _ => trivial) ?_
     simp only [Tm.den]; erw [Prim.den_lengthRow]; simp [hz]
   · intro w; simp only [Tm.den, hn]

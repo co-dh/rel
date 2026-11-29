@@ -658,7 +658,7 @@ def checkOf (env : Env) (p : Pos) (e f : Expr) (eq : Bool) (specs : List Once) :
 /-- Instantiate the cited signature with fresh objects and use its parameter types to elaborate the arguments. -/
 def citationArgs (env : Env) (p : Pos) (r : Arg) (sig? : Option ThmSig) (xs : List Expr) :
     M (List Arg × List (OTy × QAtomicType)) := do
-  let some sig := sig? | return (← elabArgs env none xs, [])
+  let some sig := sig? | return (← elabArgs env none [] xs, [])
   unless xs.length == sig.params.length do
     throw ⟨p, s!"the citation expects {sig.params.length} arguments, found {xs.length}"⟩
   let os ← sig.vars.mapM fun _ => fresh
@@ -945,7 +945,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       io := io ++ [.output n A B K S (csv.map (·, hdr)) path (if (rt.lookup n).isSome then none else some (Parse.constOf own n))]
       outs := outs ++ [(path, p)]
     | .obj _ n (.pf xs body) =>
-      env := { env with pfs := (n, (xs, body)) :: env.pfs, defs := (n, ⟨xs.length, pfRelator env n xs body⟩) :: env.defs }
+      env := { env with pfs := (n, (xs, body)) :: env.pfs, defs := (n, ⟨xs.length, pfRelator env n xs body, []⟩) :: env.defs }
     | .obj _ n od =>
       -- an imported program's object is its constant's, so the importer's types name the same object (§2.3);
       -- an alias stays the object it stands for

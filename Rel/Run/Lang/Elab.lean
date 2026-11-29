@@ -894,6 +894,8 @@ instance : Inhabited Arg := ⟨.rel default default default⟩
 structure Def where
   arity : Nat
   apply : Pos → List Arg → M Arg
+  /-- The declared parameter types, `none` where undeclared; `[]` for a definition that states none (`elabArgs`). -/
+  tys : List (Option (OExp × OExp)) := []
 
 structure Env where
   objs : Objs := []
@@ -993,13 +995,18 @@ def unifyC (p : Pos) (what : String) (x y : OTy) : M Unit := do
   let u := unitIn (← get).objs
   unify p what ((zonk mc x).carrier u) ((zonk mc y).carrier u)
 
+/-- The one shared object of an integer literal no declared object holds (`litTy`, `settleLit`): unlisted as `at(k)`'s,
+    so `objOf` stores it as `.long` and only `ℤ` in a signature names it (`oty`); two defaulted literals compose. -/
+def litBase : OTy := .base "ℤ#lit"
+
 mutual
 /-- `o` as the program wrote it, resolved: an alias stands for its definition, a variable for its object in `vs`,
     one use's instantiation (§e). -/
 partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
   | .name p n => match env.obj? n with
     | some i => pure i.ty
-    | none => throw ⟨p, s!"unknown object '{n}'"⟩
+    -- `ℤ` names the base of an integer literal no declared object holds: built in, so `holders` never lists it
+    | none => if n == "ℤ" then pure litBase else throw ⟨p, s!"unknown object '{n}'"⟩
   | .var p n => match (vs.lookup n).orElse fun _ => env.ovars.lookup n with
     | some o => pure o
     | none => throw ⟨p, s!"the object variable '{n}' is not instantiated here"⟩
@@ -1385,10 +1392,6 @@ def indexAt (p : Pos) (k : Nat) (b : OTy) : Pre :=
   let v := Int64.ofNat k
   .comp (.pair (.id (.arr b)) (.top p (.arr b) n (some (.tm ⟨.long, .long, .val ⟨1, col [v], col [v]⟩⟩))))
     (.prim indexRow [] (.prod (.arr b) n) b none)
-
-/-- The one shared object of an integer literal no declared object holds (`litTy`, `settleLit`): unlisted as `at(k)`'s,
-    so `objOf` stores it as `.long` and no program can write its name; two defaulted literals compose. -/
-def litBase : OTy := .base "ℤ#lit"
 
 /-- Whether every word `ws` reads at `i64`, the atom of `litBase` (`storeAtom`). -/
 def litWords (ws : List String) : Bool := ws.all fun w => (wordAt {} "ℤ#lit" .i64 w).toBool
@@ -1898,11 +1901,17 @@ def callOf (env : Env) (p : Pos) (c : String) (bs : List (String × Arg)) (body 
     | .rel q s t => .rel (.callE p c ks (rels.map (·.2.1)) (alt q) (form q none) (form q (some false)) s t) s t
     | .fam q i s t => .fam (alt q) i s t
 
-/-- A table at `p`, its objects read from its words and unified with the declared type `ty` where there is one. -/
-def litArg (env : Env) (p : Pos) (ps : List (Tup × Tup)) (ty : Option (OExp × OExp)) : M Arg := do
-  let a ← litTy env.objs env.gdef p (ps.map (·.1)); let b ← litTy env.objs env.gdef p (ps.map (·.2))
+/-- A table at `p`, its objects read from its words and unified with the declared type `ty` where there is one. With
+    `callee`, `ty` is a called definition's parameter type: a position it fixes (no object variable) is that object,
+    read by no `litTy`, one it leaves open is read off the words as an undeclared table's. -/
+def litArg (env : Env) (p : Pos) (ps : List (Tup × Tup)) (ty : Option (OExp × OExp)) (callee := false) : M Arg := do
+  let pos (o : Option OExp) (ts : List Tup) : M OTy := match o with
+    | some O => if !callee || O.vars.isEmpty then oty env [] O else litTy env.objs env.gdef p ts
+    | none => litTy env.objs env.gdef p ts
+  let a ← pos (ty.map (·.1)) (ps.map (·.1)); let b ← pos (ty.map (·.2)) (ps.map (·.2))
   if let some (A, B) := ty then
-    unify p "the table's source" a (← oty env [] A); unify p "the table's target" b (← oty env [] B)
+    if !callee || A.vars.isEmpty then unify p "the table's source" a (← oty env [] A)
+    if !callee || B.vars.isEmpty then unify p "the table's target" b (← oty env [] B)
   pure (.rel (.lit p a b ps env.gdef) a b)
 
 /-- The pair `⟨x, y⟩` at `p`, lifted when one of them is a family and `m` an index. -/
@@ -1968,7 +1977,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
     unify p "the source of hylo's algebra S, G(B)" s' gb
     pure (.rel (.hylo c.pos k (.comp (.comp qc gx) qs) a b) a b)
   | .op p o objs args => do
-    let as ← elabArgs env m args
+    let as ← elabArgs env m [] args
     -- `<` and `≤` at `sym` are `rank(D) < rank(D)°` (`symOrd`): the rank is elaborated here, where `D` is a parameter
     -- the same for the `asc` row, which takes its set as an argument where the two orders take none
     let asc := o == .prim "asc"
@@ -1994,7 +2003,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
           | .rel q s t => pure (if asc then .rel (.ranked q rk) s t else r)
           | r => pure r
   | .app p n args => do
-    let as ← elabArgs env m args
+    let as ← elabArgs env m ((env.def? n).map (·.tys) |>.getD []) args
     match env.def? n with
     | some d =>
       if d.arity != as.length then throw ⟨p, s!"'{n}' takes {d.arity} arguments, found {as.length}"⟩
@@ -2153,10 +2162,16 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       throw ⟨p, s!"{fx} needs a bound: write S ∩ φ with S not mentioning {x} (⊤(A,B) for the whole object)"⟩
     pure (.rel (.fix p least k x S q a c) a c)
 
-def elabArgs (env : Env) (m : Option OTy) :
+/-- The arguments `es` of a call, `tys` the callee's declared parameter types: a table literal at a declared type is
+    typed by it (`litArg`), not by the objects that hold its words. -/
+def elabArgs (env : Env) (m : Option OTy) (tys : List (Option (OExp × OExp)) := []) :
     List Expr → M (List Arg)
   | [] => pure []
-  | e :: es => do let a ← elabE env m e; pure (a :: (← elabArgs env m es))
+  | e :: es => do
+    let a ← match e, tys.head? with
+      | .lit p ps none, some (some ty) => litArg env p ps (some ty) (callee := true)
+      | _, _ => elabE env m e
+    pure (a :: (← elabArgs env m tys.tail es))
 
 end
 
@@ -2503,6 +2518,7 @@ def settleUses : M Unit := do
 def mkDef (env : Env) (n : String) (dp : Pos) (ps : List Param) (body : Body) (ty : Option (OExp × OExp)) :
     Def where
   arity := ps.length
+  tys := ps.map (·.ty)
   apply p args := do
     let k := (← Lean.getMCtx).mvarCounter
     -- one instantiation of the object variables per use, shared by the parameters left to right (§e)

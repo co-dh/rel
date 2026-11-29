@@ -58,14 +58,13 @@ rel_program edit where
 
     step'(b : 1 ⟶ A) : [[Op]]×(A×([Op]×[Op])) ⟶ [[Op]] ≜ dom(π₂π₁ ∩ (⊤b))⟨π₁,⟨π₂π₂π₁,π₂π₁cpy⟩snoc⟩snoc ∪ (dom(⟨π₂π₁,⊤b⟩ne)⟨π₁,⟨⟨π₁ take({(∗,-1)}) at(0),π₂π₁del⟩snoc,⟨π₂π₂π₂,⊤b ins⟩snoc⟩bmin⟩snoc)
 
-    one : 1 ⟶ N ≜ {(∗,1)}                           -- the count of `drop`: all but the first entry
 
     /- `nextcol(x,b,us)` is the next column, a fold over `xus` from `base'(b,us at(0))` by `step'(b)` (p.228,
        `nextcol x (b, us) = ([base (b, last us), step b]) xus`); its seed depends on `(b,us)`, a family over the key of
        the fold's own left (§e), so the fold is the left one. `xus` pairs each character of `x` with the entries of `us`
        for the prefix before it and the prefix ending at it (p.229, `xus = zip (x, zip (init us, tail us))`). -/
 
-    nextcol(x : 1 ⟶ [A], b : 1 ⟶ A, us : 1 ⟶ [[Op]]) : 1 ⟶ [[Op]] ≜ xus⦇[base'(b,us at(0)), step'(b)]⦈ where xus ≜ ⟨x,⟨us drop({(∗,-1)}),us drop(one)⟩zip⟩zip
+    nextcol(x : 1 ⟶ [A], b : 1 ⟶ A, us : 1 ⟶ [[Op]]) : 1 ⟶ [[Op]] ≜ xus⦇[base'(b,us at(0)), step'(b)]⦈ where xus ≜ ⟨x,⟨us drop({(∗,-1)}),us drop({(∗,1)})⟩zip⟩zip
 
     /- `column(x,y)` is the fold over `y` from `fstcol(x)` by `nextcol x` (p.228, `column x = ([fstcol x, nextcol x])`):
        the step takes `(us,b)` to `nextcol(x,b,us)`, applied to the closed families of `(x,(b,us))`. -/

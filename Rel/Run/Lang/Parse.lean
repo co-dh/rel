@@ -193,6 +193,7 @@ partial def object : P OExp := do
   -- a variable is not a declared object and not a definition in scope (§e)
   if s.objs.contains w then pure (.name p w)
   else if (s.vars && isVar w || s.ovars.contains w) && !s.known.any (·.1 == w) then pure (.var p w)
+  else if w == "ℤ" && (s.res w matches .none) then pure (.name p w)  -- the built-in literal base (`Elab.oty`)
   else match s.res w with
     | .ext e => if e.obj then do set { s with used := e.const :: s.used }; pure (.name p w) else throw ⟨p, s!"expected an object, found '{w}'"⟩
     | .bad _ m => throw ⟨p, m⟩
