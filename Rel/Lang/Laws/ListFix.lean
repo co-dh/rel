@@ -215,4 +215,49 @@ theorem Tm.fold1Fmap_den {C A B : Obj} (ρ : Val) (f : Tm C A) (w : Tm A B) (S :
   rw [← Core.Rel.comp_assoc]
   exact congrArg (· ≫ _) key
 
+/-- `fold1(w, S) ⊑ fold1(w', S') T` when `w ⊑ w' T` and `(𝟙×T) S ⊑ S' T`: `tex_fusion` along `inl° inl ∪ inr° T inr`,
+    the sum functor `1+T`, which meets `inr°` as `(1+T) inr° = inr° T`. -/
+theorem Tm.fold1Lax_den {A B B' : Obj} (ρ : Val) {w : Tm A B} {S : Tm (.prod A B) B} {w' : Tm A B'}
+    {S' : Tm (.prod A B') B'} {T : Tm B' B}
+    (hw : (Tm.den ρ w) ⊑ (Tm.comp w' T).den ρ)
+    (hS : (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) S).den ρ ⊑ (Tm.comp S' T).den ρ) :
+    (Tm.fold1Of w S).den ρ ⊑ (Tm.comp (Tm.fold1Of w' S') T).den ρ := by
+  have hx := Tm.tex_fusion_den (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S)
+    (e' := (Tm.inl : Tm .one (.sum .one B'))) (S' := Tm.fold1Step w' S')
+    (R := Tm.join (.comp (.conv .inl) (.comp .id .inl)) (.comp (.conv .inr) (.comp T .inr))) ρ ?_ ?_
+  · refine Core.Rel.le_iff.2 fun xs b h => ?_
+    obtain ⟨v, hv, hb⟩ := h
+    obtain ⟨v', hv', hR⟩ := Core.Rel.le_iff.1 hx xs v hv
+    rcases v with u | v1
+    · simp [Tm.den, Core.Rel.recip, Core.Rel.inr, Core.Rel.graph] at hb
+    rcases v' with u' | c
+    · simp [Tm.den, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hR
+    · simp [Tm.den, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hR hb
+      subst hb
+      simp only [Tm.fold1Of, Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inr]
+      exact ⟨c, ⟨_, hv', rfl⟩, hR⟩
+  · refine Core.Rel.le_iff.2 fun u x h => ?_
+    simp at h
+    subst h
+    simp [Tm.den, Core.Rel.inl, Core.Rel.recip, Core.Rel.graph]
+    exact Or.inl ⟨u, u, rfl⟩
+  · refine Core.Rel.le_iff.2 fun ⟨d, c⟩ v h => ?_
+    simp only [Tm.fold1Step, Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.union,
+      Core.Rel.recip] at h ⊢
+    rcases c with u0 | c0 <;> simp [Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prod.exists] at h ⊢
+    · obtain ⟨a, b, ⟨rfl, u1, rfl⟩, b1, hcase, rfl⟩ := h
+      rcases hcase with ⟨a1, ⟨rfl, b2, hb⟩, hw0⟩ | ⟨a1, b2, ⟨rfl, hb⟩, _⟩
+      · obtain ⟨b', hw', hT⟩ := Core.Rel.le_iff.1 hw a b1 hw0
+        exact ⟨Sum.inr b', ⟨b', hw', rfl⟩, Or.inr ⟨b', rfl, b1, hT, rfl⟩⟩
+      · cases hb
+    · obtain ⟨a, b, ⟨rfl, b0, hT0, rfl⟩, b1, hcase, rfl⟩ := h
+      rcases hcase with ⟨a1, ⟨rfl, b2, hb⟩, _⟩ | ⟨a1, b2, ⟨rfl, hb⟩, hS0⟩
+      · cases hb
+      · obtain rfl := Sum.inr.inj hb
+        have hp : (Tm.pair (.comp .outl .id) (.comp .outr T) : Tm (A.prod B') (A.prod B)).den ρ (a, c0) (a, b0) := by
+          simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id]
+          exact ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, hT0⟩⟩
+        obtain ⟨v1, hS', hT1⟩ := Core.Rel.le_iff.1 hS (a, c0) b1 ⟨(a, b0), hp, hS0⟩
+        exact ⟨Sum.inr v1, ⟨v1, ⟨a, c0, ⟨rfl, rfl⟩, hS'⟩, rfl⟩, Or.inr ⟨v1, rfl, b1, hT1, rfl⟩⟩
+
 end Rel.Lang
