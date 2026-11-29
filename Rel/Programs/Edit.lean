@@ -19,15 +19,15 @@ rel_program edit where
 
     r₂ : 1 ⟶ [N] ≜ Λ(⊤{(0,0)})                    -- the array 0, one fold round
     r₄ : 1 ⟶ [N] ≜ Λ(⊤{(0,0),(1,1)})              -- the array 0…1
-    Ss : [A] ⟶ [A] ≜ ran(r₂⦇[nil, π₁ ∪ (⟨π₁,π₁⊤⟩snoc)]⦈)    -- the strings
-    Es : [A+(A+A)] ⟶ [A+(A+A)] ≜ ran(r₄⦇[nil, π₁ ∪ (⟨π₁,π₁⊤⟩snoc)]⦈)   -- the edit sequences
+    Ss : [A] ⟶ [A] ≜ ran(r₂⦇nil, π₁ ∪ (⟨π₁,π₁⊤⟩snoc)⦈)    -- the strings
+    Es : [A+(A+A)] ⟶ [A+(A+A)] ≜ ran(r₄⦇nil, π₁ ∪ (⟨π₁,π₁⊤⟩snoc)⦈)   -- the edit sequences
     D : [A]×[A] ⟶ [A]×[A] ≜ Ss×Ss                 -- the pairs of strings
 
     /- The specification (09:485, edit-defn). -/
 
     base : 1 ⟶ [A]×[A] ≜ ⟨nil,nil⟩                -- ([],[])
     step : ([A]×[A])×(A+(A+A)) ⟶ [A]×[A] ≜ ⟨⟨π₁π₁,π₂cpy°⟩snoc,⟨π₁π₂,π₂cpy°⟩snoc⟩ ∪ ⟨⟨π₁π₁,π₂del°⟩snoc,π₁π₂⟩ ∪ ⟨π₁π₁,⟨π₁π₂,π₂ins°⟩snoc⟩
-    edit : [A+(A+A)] ⟶ [A]×[A] ≜ Es⦇[base, step]⦈   -- edit ≜ ⦇[base,step]⦈, on the sequences Es
+    edit : [A+(A+A)] ⟶ [A]×[A] ≜ Es⦇base, step⦈   -- edit ≜ ⦇base,step⦈, on the sequences Es
     R : [α] ⟶ [β] ≜ length ≤(N,N) length°         -- R ≜ length ≤ length°, run on the pairs est compares
     spec : [A]×[A] ⟶ [A+(A+A)] ≜ DΛ(edit°)est(R)  -- Λ(edit°) est(R): a shortest sequence of each pair
 
@@ -38,7 +38,7 @@ rel_program edit where
 
        `fstcol` is the first column, the edit sequences that delete a prefix of `x` (p.228 `fstcol = tails · list del`). -/
 
-    fstcol(x : 1 ⟶ [A]) : 1 ⟶ [[A+(A+A)]] ≜ x F(del) ⦇[nil τ, ⟨π₁,⟨π₁ take({(∗,-1)}) at(0),π₂⟩snoc⟩snoc]⦈   -- the prefixes of list(del) x
+    fstcol(x : 1 ⟶ [A]) : 1 ⟶ [[A+(A+A)]] ≜ x F(del) ⦇nil τ, ⟨π₁,⟨π₁ take({(∗,-1)}) at(0),π₂⟩snoc⟩snoc⦈   -- the prefixes of list(del) x
 
     /- `base'(b,u)` is the one-element array holding `u` then the insertion of `b` (p.229, `base(b,u) = [[ins(b)]⧺u]`). -/
 
@@ -64,12 +64,12 @@ rel_program edit where
        the fold's own left (§e), so the fold is the left one. `xus` pairs each character of `x` with the entries of `us`
        for the prefix before it and the prefix ending at it (p.229, `xus = zip (x, zip (init us, tail us))`). -/
 
-    nextcol(x : 1 ⟶ [A], b : 1 ⟶ A, us : 1 ⟶ [[Op]]) : 1 ⟶ [[Op]] ≜ xus⦇[base'(b,us at(0)), step'(b)]⦈ where xus ≜ ⟨x,⟨us drop({(∗,-1)}),us drop({(∗,1)})⟩zip⟩zip
+    nextcol(x : 1 ⟶ [A], b : 1 ⟶ A, us : 1 ⟶ [[Op]]) : 1 ⟶ [[Op]] ≜ xus⦇base'(b,us at(0)), step'(b)⦈ where xus ≜ ⟨x,⟨us drop({(∗,-1)}),us drop({(∗,1)})⟩zip⟩zip
 
     /- `column(x,y)` is the fold over `y` from `fstcol(x)` by `nextcol x` (p.228, `column x = ([fstcol x, nextcol x])`):
        the step takes `(us,b)` to `nextcol(x,b,us)`, applied to the closed families of `(x,(b,us))`. -/
 
-    column(x : 1 ⟶ [A], y : 1 ⟶ [A]) : 1 ⟶ [[Op]] ≜ y⦇[fstcol(x), ⟨⊤x,⟨π₂,π₁⟩⟩(nextcol(⟨⊤,π₁⟩,⟨⊤,π₂π₁⟩,⟨⊤,π₂π₂⟩)π₂)]⦈
+    column(x : 1 ⟶ [A], y : 1 ⟶ [A]) : 1 ⟶ [[Op]] ≜ y⦇fstcol(x), ⟨⊤x,⟨π₂,π₁⟩⟩(nextcol(⟨⊤,π₁⟩,⟨⊤,π₂π₁⟩,⟨⊤,π₂π₂⟩)π₂)⦈
 
     /- `mle` is the last entry of the column, a minimal edit sequence (p.229, `mle (x,y) = outl (head (column x y))`). -/
 

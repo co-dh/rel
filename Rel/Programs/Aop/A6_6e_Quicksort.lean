@@ -22,8 +22,8 @@ rel_program aopA6_6e_Quicksort where
 -- not ported: flatten_ordered (06-recursive.typ:354), quicksort (342): element ∀ over `tree A` (`flatten`, `inordered`, `check`, `fork` are folds over the recursive datatype `tree A ::= null | fork(tree A, A, tree A)`, which rel does not have)
 -- not ported: check_flatten (366), split_proviso (401): `flatten`/`check`/`fork` are over `tree A`
 -- not ported: split_step (434): host `List`/`Nat`/`Decidable` (step by `if R a b`), `embed`/`list⁺` object
--- not ported: split_cata (411): `embed ⦇[base, step]⦈` is a fold on the non-empty list `list⁺ A`, which rel does not have
+-- not ported: split_cata (411): `embed ⦇base, step⦈` is a fold on the non-empty list `list⁺ A`, which rel does not have
 
--- not ported: qsort_rec (445): `X = (⦇[nil, split°]⦈)° flatten` is a fold over `tree A`, which rel does not have
+-- not ported: qsort_rec (445): `X = (⦇nil, split°⦈)° flatten` is a fold over `tree A`, which rel does not have
 
 end Rel.Programs

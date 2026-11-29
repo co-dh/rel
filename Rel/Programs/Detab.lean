@@ -23,7 +23,7 @@ rel_program detab where
 
     /- S(r,A): the strings over the characters A, one round of r per character (each round keeps or appends one). -/
 
-    S(r : α ⟶ [β], A : γ ⟶ Ch) : [Ch] ⟶ [Ch] ≜ ran(r⦇[e, π₁ ∪ (⟨π₁,π₂⊤A⟩snoc)]⦈)
+    S(r : α ⟶ [β], A : γ ⟶ Ch) : [Ch] ⟶ [Ch] ≜ ran(r⦇e, π₁ ∪ (⟨π₁,π₂⊤A⟩snoc)⦈)
 
     /- blanks k = k blanks: the converse of length on the all-blank strings, which step needs up to m of. -/
 
@@ -37,7 +37,7 @@ rel_program detab where
        ``` -/
 
     step : ([Ch]×N)×Ch ⟶ [Ch]×N ≜ dom(π₂nl)⟨⟨π₁π₁,π₂⟩snoc,z⟩ ∪ (dom(π₂tb)⟨⟨π₁π₁,w blanks⟩cat,⟨π₁π₂,w⟩plus⟩) ∪ (dom(π₂ (𝟙(Ch) − nl − tb))⟨⟨π₁π₁,π₂⟩snoc,π₁π₂ succ⟩) where w ≜ ⟨⊤m,⟨π₁π₂,⊤m⟩mod⟩minus
-    detab : [Ch] ⟶ [Ch] ≜ ⦇[⟨nil,z⟩, step]⦈π₁
+    detab : [Ch] ⟶ [Ch] ≜ ⦇⟨nil,z⟩, step⦈π₁
 
     /- The specification Λ(detab°)est(R), R ≜ length ≤ length° (entab_laws, 10:148), on the candidates C: every string of
        length ≤ 5 over {a,BL,TB}. detab never shortens, so C holds every preimage of a string of D. H ≜ detab° is
@@ -48,7 +48,7 @@ rel_program detab where
     R : [α] ⟶ [β] ≜ length ≤(N,N) length°
     D : [Ch] ⟶ [Ch] ≜ ran(C detab)C               -- the outputs of detab that are candidates
 
-    /- The derived program (triple_fold 10:247, entab_triple 10:259): triple ≜ ⦇[base,op]⦈ on snoc-lists, run as the left
+    /- The derived program (triple_fold 10:247, entab_triple 10:259): triple ≜ ⦇base,op⦈ on snoc-lists, run as the left
        loop of op from base = ([],(0,0)); h: the character a is a blank off a tab stop, on ((t,c),a); tc: ⟨tbc,col⟩'s step. -/
 
     h : (α×N)×Ch ⟶ (α×N)×Ch ≜ dom(π₂bl) ∩ dom(π₁π₂ succ⟨𝟙,⊤m⟩mod (𝟙(N) − {(0,0)}))
@@ -57,7 +57,7 @@ rel_program detab where
     /- op((x,(t,c)),a): hold the blank, or emit a tab on a tab stop, or cash the t held blanks in and append a. -/
 
     op : ([Ch]×(N×N))×Ch ⟶ [Ch]×(N×N) ≜ ⟨g π₁π₁ ∪ ((dom(π₂bl) − g)⟨π₁π₁,⊤tb⟩snoc) ∪ (dom(π₂ (𝟙(Ch) − bl))⟨⟨π₁π₁,π₁π₂π₁ blanks⟩cat,π₂⟩snoc),⟨π₁π₂,π₂⟩tc⟩ where g ≜ dom(⟨π₁π₂,π₂⟩h)
-    triple : [Ch] ⟶ [Ch]×(N×N) ≜ ⦇[⟨nil,⟨z,z⟩⟩, op]⦈
+    triple : [Ch] ⟶ [Ch]×(N×N) ≜ ⦇⟨nil,⟨z,z⟩⟩, op⦈
     assocl : α×(β×γ) ⟶ (α×β)×γ ≜ ⟨⟨π₁,π₂π₁⟩,π₂π₂⟩
     entab : [Ch] ⟶ [Ch] ≜ triple assocl π₁ (𝟙×blanks) cat
 

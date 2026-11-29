@@ -32,26 +32,26 @@ rel_program knapsack where
 
     s : K ⟶ [N×N] ≜ Λ(X subseq within(w))est(R)
 
-    /- The specification as a fold, knap_spec: subseq within(w) = ⦇[nil, snoc within(w) ∪ π₁]⦈; the base
+    /- The specification as a fold, knap_spec: subseq within(w) = ⦇nil, snoc within(w) ∪ π₁⦈; the base
        case is X nil, the item case its step S. -/
 
     S : [α×N]×(α×N) ⟶ [α×N] ≜ snoc within(w) ∪ π₁   -- at each item, keep it if the packing still fits, or drop it
-    p : K ⟶ [N×N] ≜ Λ(X⦇[X nil, S]⦈)est(R)     -- knap_laws_step2's left side: Λ⦇S⦈ est(R)
+    p : K ⟶ [N×N] ≜ Λ(X⦇X nil, S⦈)est(R)     -- knap_laws_step2's left side: Λ⦇S⦈ est(R)
 
     /- The derived program, knap_fold (08-thinning.typ:727):
 
        ```
-         ⦇[nil τ, cpr ⟨list(cons) filter(within w), list(π₂)⟩ merge(R) thinL(Q)]⦈ minL(R)
+         ⦇nil τ, cpr ⟨list(cons) filter(within w), list(π₂)⟩ merge(R) thinL(Q)⦈ minL(R)
        ```
 
        cpr(a,ps) = [(p,a) ∣ p ← ps], the fold over ps that pairs each packing with a; its arguments are families (§e), so
        the step passes the item and the packings as ⟨⊤,π₂⟩, ⟨⊤,π₁⟩ and drops the 1 of the result. -/
 
-    cpr(a : 1 ⟶ N×N, ps : 1 ⟶ [[N×N]]) : 1 ⟶ [[N×N]×(N×N)] ≜ ps⦇[nil, ⟨π₁, ⟨π₂, ⊤ a⟩⟩snoc]⦈
+    cpr(a : 1 ⟶ N×N, ps : 1 ⟶ [[N×N]]) : 1 ⟶ [[N×N]×(N×N)] ≜ ps⦇nil, ⟨π₁, ⟨π₂, ⊤ a⟩⟩snoc⦈
     step : [[N×N]]×(N×N) ⟶ [[N×N]] ≜ cpr(⟨⊤,π₂⟩,⟨⊤,π₁⟩)π₂⟨F(snoc)filter(within(w)), F(π₁)⟩merge(R)thinL(Q)
-    knap : K ⟶ [N×N] ≜ X⦇[X nil τ, step]⦈est(R)   -- minL(R) is est(R) on the thinned array
+    knap : K ⟶ [N×N] ≜ X⦇X nil τ, step⦈est(R)   -- minL(R) is est(R) on the thinned array
 
-    test X⦇[X nil, S]⦈ = X subseq within(w)   -- knap_spec
+    test X⦇X nil, S⦈ = X subseq within(w)   -- knap_spec
     test p = s                                   -- knap_laws_step2
     test knap ⊑ s                                -- knap_fold: the derived program refines the specification
 

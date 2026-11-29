@@ -73,9 +73,9 @@ rel_program fixFold where
     obj R(A, X) = 1 + (X×A)
     obj NE(A, X) = A + (A×X)
     x : K ⟶ [N] ≜ {(a,1 2 3)}
-    sR : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈
-    sL : fix(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈
-    s1 : fix(NE(N)) ⟶ N ≜ ⦇[𝟙, π₁]⦈
+    sR : fix(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈
+    sL : fix(R(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈
+    s1 : fix(NE(N)) ⟶ N ≜ ⦇𝟙, π₁⦈
     test x sR = {(a,1)}
     test x sL = {(a,0)}
     test x s1 = {(a,1)}
@@ -89,7 +89,7 @@ open Rel.Programs.prelude in
 rel_program fixFoldBare where
     obj N = 0…9
     obj L(A, X) = 1 + (A×X)
-    s : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈ 𝟙
+    s : fix(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈ 𝟙
 
 /-- error: line 100, col 27: ⦇h⦈ʳ on a declared fix(…): the declaration fixes the fold; write ⦇h⦈ -/
 #guard_msgs in
@@ -97,7 +97,7 @@ open Rel.Programs.prelude in
 rel_program fixFoldRight where
     obj N = 0…9
     obj L(A, X) = 1 + (A×X)
-    sR' : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈ʳ
+    sR' : fix(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈ʳ
 
 -- LF-6c: `α` at a declared view is the tree `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×ne) cons]`; `α° α` elaborates in each view
 -- (§2.5: `𝟙` on the lists, `ne` on the non-empty ones). The converse's leaves (`nil°`, `τ°`) are closed with their

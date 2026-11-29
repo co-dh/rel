@@ -16,7 +16,7 @@ namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program aopA1_7_Pointfree where
     -- freyd's `filter q = F((q → τ, nil)) concat` as one fold: keep `x` where `dom(K)`, drop it where `dom(D)`
-    cfilter(K : α ⟶ γ, D : α ⟶ γ) : [α] ⟶ [α] ≜ ⦇[nil, dom(π₁K)cons ∪ (dom(π₁D)π₂)]⦈ʳ
+    cfilter(K : α ⟶ γ, D : α ⟶ γ) : [α] ⟶ [α] ≜ ⦇nil, dom(π₁K)cons ∪ (dom(π₁D)π₂)⦈ʳ
     cond(K : α ⟶ γ, D : α ⟶ γ, R : α ⟶ β, S : α ⟶ β) : α ⟶ β ≜ dom(K) R ∪ (dom(D) S)
     theorem conditionalComp(K : α ⟶ γ, D : α ⟶ γ, R : α ⟶ β, S : α ⟶ β, T : β ⟶ δ) : cond(K, D, R, S) T = cond(K, D, R T, S T) by Rel.Lang.Tm.conditionalComp_den  -- Freyd.Alg.RelSet.Pointfree.conditional_comp, 01-programs.typ:23
     theorem pairConditional(p : α ⟶ β, K : β ⟶ γ, D : β ⟶ γ, R : α ⟶ δ, S : α ⟶ δ) : ⟨𝟙, p⟩ cond(π₂K, π₂D, π₁R, π₁S) = cond(p K, p D, R, S) by Rel.Lang.Tm.pairConditional_den  -- Freyd.Alg.RelSet.Pointfree.pair_conditional, 01-programs.typ:23 (freyd: `R = τ`, `S = nil`, `β = Bool`)

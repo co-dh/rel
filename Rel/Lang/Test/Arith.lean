@@ -67,7 +67,7 @@ rel_program digits where
     r : N ⟶ [K] ≜ xΛ(⊤(N,K))
     nz : N ⟶ N ≜ 𝟙(N) − {(0,0)}
     step : N×[N] ⟶ N×[N] ≜ ⟨π₁{(0,0)},π₂⟩ ∪ ⟨π₁ nz op° π₁,⟨π₁ nz op° π₂,π₂⟩cons⟩
-    ds : N ⟶ [N] ≜ r⦇[x⟨𝟙,nil⟩, π₁ step]⦈π₂
+    ds : N ⟶ [N] ≜ r⦇x⟨𝟙,nil⟩, π₁ step⦈π₂
     print ds
 
 #guard digits.prints == ["ds = {(107, 1 0 7)}"]
@@ -78,10 +78,10 @@ open Rel.Programs.prelude in
 rel_program foldNamed where
     obj X = {A,B}
     R : 1+([X]×X) ⟶ [X] ≜ [nil, snoc]
-    As : [X] ⟶ [X] ≜ ran(Λ(⊤(1,X))⦇[⊤(1,1)nil, π₁ ∪ (⟨π₁,⊤⟩snoc)]⦈)
+    As : [X] ⟶ [X] ≜ ran(Λ(⊤(1,X))⦇⊤(1,1)nil, π₁ ∪ (⟨π₁,⊤⟩snoc)⦈)
     test As⦇R⦈ = As
     test As⦇R 𝟙⦈ = As
-    test As⦇[nil, snoc]⦈ = As
+    test As⦇nil, snoc⦈ = As
 
 
 

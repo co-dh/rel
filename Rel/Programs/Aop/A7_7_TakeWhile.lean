@@ -6,10 +6,10 @@ namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program aopA7_7_TakeWhile where
     discNil : α×[α] ⟶ [α] ≜ nil   -- freyd's `⊸ nil`, typed so the mono rows state it at `α×[α]`
-    prefC : [α] ⟶ [α] ≜ ⦇[nil, nil ∪ cons]⦈ʳ   -- freyd's `prefix` on cons lists (the prelude's `prefix` is the same relation, `cat° π₁`)
+    prefC : [α] ⟶ [α] ≜ ⦇nil, nil ∪ cons⦈ʳ   -- freyd's `prefix` on cons lists (the prelude's `prefix` is the same relation, `cat° π₁`)
     -- Stronger form of takewhile_alg_comm / takewhile_alg: `p` is any relation, not only a coreflexive (`⊸ nil` is `nil` at `α×[α]`)
     theorem takewhileAlgComm(p : α ⟶ α) : prefC F(p) = nil°nil ∪ (cons°(𝟙×(prefC F(p)))(⟨π₁ p, π₂⟩cons ∪ nil)) by Rel.Lang.Tm.takewhileAlgComm_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_alg_comm, 07-optimisation.typ:534
-    theorem takewhileAlg(p : α ⟶ α) : prefC F(p) = ⦇[nil, ⟨π₁ p, π₂⟩cons ∪ nil]⦈ʳ by Rel.Lang.Tm.takewhileAlg_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_alg, 07-optimisation.typ:528
+    theorem takewhileAlg(p : α ⟶ α) : prefC F(p) = ⦇nil, ⟨π₁ p, π₂⟩cons ∪ nil⦈ʳ by Rel.Lang.Tm.takewhileAlg_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_alg, 07-optimisation.typ:528
     -- takewhile-mono at a generic `Q` for `R°` (stronger form; `Q = R°`, `R = length ≤ length°`, is an instance): premises are what `R°` provides
     theorem takewhileMonoDisc(Q : [α] ⟶ [α]) : ⟨π₁, π₂ Q⟩ discNil ⊑ discNil by Rel.Lang.Tm.takewhileMonoDisc_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_disc, 07-optimisation.typ:592
     theorem takewhileMonoFork(p : α ⟶ α, Q : [α] ⟶ [α]) : ⟨π₁, π₂ Q⟩(⟨π₁ p, π₂⟩cons ∪ discNil) = (⟨π₁ p, π₂ Q⟩cons) ∪ (⟨π₁, π₂ Q⟩discNil) by Rel.Lang.Tm.takewhileMonoFork_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_fork, 07-optimisation.typ:585

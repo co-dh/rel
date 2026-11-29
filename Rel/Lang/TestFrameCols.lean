@@ -55,7 +55,7 @@ rel_program frameCols where
     cl : P ⟶ N ≜ c length
     test cl = {(0,3),(1,2),(2,3)}
     -- reduce by a given `arith`: `max` from 0 over 5 3 5 1 7 2 1 3
-    test summarize(F(x π₂) ⦇[{(∗,0)}, max]⦈, x) = {(∗,7)}
+    test summarize(F(x π₂) ⦇{(∗,0)}, max⦈, x) = {(∗,7)}
     -- arith verbs: `v div 2`, `v mod 2`; `and`, `or`, `not` of tests as `∩`, `∪`, `−` of coreflexives
     test x π₂ ⟨𝟙, ⊤ {(∗,2)}⟩div = {(0,2),(1,1),(2,2),(3,0),(4,3),(5,1),(6,0),(7,1)}
     test x π₂ ⟨𝟙, ⊤ {(∗,2)}⟩mod = {(0,1),(1,1),(2,1),(3,1),(4,1),(5,0),(6,1),(7,1)}

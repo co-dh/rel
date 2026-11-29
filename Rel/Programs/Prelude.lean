@@ -24,11 +24,11 @@ rel_program prelude where
     τ : α ⟶ [α] ≜ Λ(𝟙)                            -- each value to its one-element list
     front(Q : β ⟶ β) : [β] ⟶ [β] ≜ Λ(∋ − (∋ (Q − Q°)))   -- the list's elements with no Q-predecessor in it
     flat(R : ι ⟶ α×β) : ι×α ⟶ β ≜ ⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂   -- the family R as one relation of key and source
-    foldI(e : ι ⟶ β×β, S : (ι×β)×α ⟶ ι×β) : ι×[α] ⟶ β ≜ (π₁π₁° ∩ (π₂⦇[⊤ ran(⟨𝟙,e π₂⟩), S ∩ (π₁π₁π₁°)]⦈))π₂   -- the fold of a family: one fold per (key, list)
+    foldI(e : ι ⟶ β×β, S : (ι×β)×α ⟶ ι×β) : ι×[α] ⟶ β ≜ (π₁π₁° ∩ (π₂⦇⊤ ran(⟨𝟙,e π₂⟩), S ∩ (π₁π₁π₁°)⦈))π₂   -- the fold of a family: one fold per (key, list)
     loop(T : χ×υ ⟶ χ) : χ×[υ] ⟶ χ ≜ foldI(⟨𝟙,𝟙⟩, ⟨π₁π₁, ⟨π₁π₂,π₂⟩T⟩)   -- the left fold of T from the pair's own first component
 
-    length : [α] ⟶ β ≜ ⦇[{(∗,0)}, π₁ succ]⦈               -- the count of a list: the fold from 0 adding 1 per element
-    sum : [β] ⟶ β ≜ ⦇[{(∗,0)}, plus]⦈                       -- the sum of a list: the fold from 0 adding each element
+    length : [α] ⟶ β ≜ ⦇{(∗,0)}, π₁ succ⦈               -- the count of a list: the fold from 0 adding 1 per element
+    sum : [β] ⟶ β ≜ ⦇{(∗,0)}, plus⦈                       -- the sum of a list: the fold from 0 adding each element
 
     -- the order of any object (O2): `Obj.lt`, the sorted pair `Λ(π₁ ∪ π₂)` starting with `x`; the row `cmpRow` runs
     -- instead at an integer-stored atom (`Tm.ltDef_den`), and as itself at a float atom, where IEEE's `<` is not this.
@@ -60,12 +60,12 @@ rel_program prelude where
 
     -- `cat` is a plain fold with a constant seed, by `cons` alone (`snoc` is defined from `cat`): `ys` enters as the tagged
     -- first element `inr`, the reversed `xs` (`r`, the left fold of `cons`) follows as `inl`s; `s` is `cons` on (acc, x)
-    cat : [α]×[α] ⟶ [α] ≜ ⟨π₂ inr, π₁ r F(inl)⟩ cons ⦇[nil, ((𝟙×inr°) π₂) ∪ ((𝟙×inl°) s)]⦈ where s ≜ ⟨π₂,π₁⟩cons, r ≜ ⦇[nil, s]⦈   -- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys
+    cat : [α]×[α] ⟶ [α] ≜ ⟨π₂ inr, π₁ r F(inl)⟩ cons ⦇nil, ((𝟙×inr°) π₂) ∪ ((𝟙×inl°) s)⦈ where s ≜ ⟨π₂,π₁⟩cons, r ≜ ⦇nil, s⦈   -- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys
     snoc : [α]×α ⟶ [α] ≜ (𝟙×τ) cat                                 -- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x]
-    fold1(w : α ⟶ β, S : α×β ⟶ β) : [α] ⟶ β ≜ ⦇[inl, (((𝟙×inl°) π₁ w) ∪ ((𝟙×inr°) S)) inr]⦈ʳ inr°
+    fold1(w : α ⟶ β, S : α×β ⟶ β) : [α] ⟶ β ≜ ⦇inl, (((𝟙×inl°) π₁ w) ∪ ((𝟙×inr°) S)) inr⦈ʳ inr°
 
     ne : [α] ⟶ [α] ≜ dom(at(0))                                    -- the non-empty lists, as a coreflexive
-    -- `⦇[a, S]⦈` is the left fold, `S` on (acc, x), building by snoc; `⦇[a, S]⦈ʳ` the right fold, `S` on (x, acc),
+    -- `⦇a, S⦈` is the left fold, `S` on (acc, x), building by snoc; `⦇a, S⦈ʳ` the right fold, `S` on (x, acc),
     -- kept where the meaning reads the input from its end (doc/rel-rows.md, column `reads`).
 
     prefix : [α] ⟶ [α] ≜ cat° π₁                                  -- B&dM p.126 prefix: x ⧺ y ↦ x
@@ -75,20 +75,20 @@ rel_program prelude where
     inits : [α] ⟶ [[α]] ≜ Λ(prefix)                                -- the prefixes of a list, shortest first
     setify : [α] ⟶ [α] ≜ Λ(∋)                                       -- the elements of a list as a set: sorted, no repeats
     cup : [α]×[α] ⟶ [α] ≜ cat setify                                -- the union of two sets (sorted, no repeats): their join as a set
-    concat : [[α]] ⟶ [α] ≜ ⦇[nil, cat]⦈                    -- B&dM p.129
-    subseq : [α] ⟶ [α] ≜ ⦇[nil, snoc ∪ π₁]⦈                -- B&dM p.123, on snoc lists
-    tails : [α] ⟶ [[α]] ≜ ⦇[nil τ, ⟨⟨π₁,π₂ at(0)⟩cons,π₂⟩cons]⦈ʳ   -- B&dM p.127 tails = ⦇[wrap nil, extend]⦈
-    filter(p : α ⟶ α) : [α] ⟶ [α] ≜ ⦇[nil, dom(π₂p)snoc ∪ ((𝟙 − dom(π₂p))π₁)]⦈      -- B&dM p.66 ⦇[nil, p outl → cons, outr]⦈
-    takewhile(p : α ⟶ α) : [α] ⟶ [α] ≜ ⦇[nil, dom(π₁p)cons ∪ ((𝟙 − dom(π₁p))nil)]⦈ʳ  -- B&dM p.174 (7.39) ⦇[nil, p outl → cons, nil]⦈
-    -- B&dM thinning `⦇[nil, bump(Q)]⦈ʳ`, `h = (x, head ys)`: `x Q b` gives `x :: tail ys`; `b Q x` gives `ys`; neither, or `ys = []`, gives `x :: ys`
-    thinL(Q : α ⟶ α) : [α] ⟶ [α] ≜ ⦇[nil, (dom(h cor(Q)) ⟨π₁, π₂ drop({(∗,1)})⟩cons) ∪ (dom(h ⟨π₂,π₁⟩ cor(Q)) π₂) ∪ ((𝟙 − dom(h cor(Q)) − dom(h ⟨π₂,π₁⟩ cor(Q))) cons)]⦈ʳ where h ≜ ⟨π₁, π₂ at(0)⟩
+    concat : [[α]] ⟶ [α] ≜ ⦇nil, cat⦈                    -- B&dM p.129
+    subseq : [α] ⟶ [α] ≜ ⦇nil, snoc ∪ π₁⦈                -- B&dM p.123, on snoc lists
+    tails : [α] ⟶ [[α]] ≜ ⦇nil τ, ⟨⟨π₁,π₂ at(0)⟩cons,π₂⟩cons⦈ʳ   -- B&dM p.127 tails = ⦇wrap nil, extend⦈
+    filter(p : α ⟶ α) : [α] ⟶ [α] ≜ ⦇nil, dom(π₂p)snoc ∪ ((𝟙 − dom(π₂p))π₁)⦈      -- B&dM p.66 ⦇[nil, p outl → cons, outr]⦈
+    takewhile(p : α ⟶ α) : [α] ⟶ [α] ≜ ⦇nil, dom(π₁p)cons ∪ ((𝟙 − dom(π₁p))nil)⦈ʳ  -- B&dM p.174 (7.39) ⦇[nil, p outl → cons, nil]⦈
+    -- B&dM thinning `⦇nil, bump(Q)⦈ʳ`, `h = (x, head ys)`: `x Q b` gives `x :: tail ys`; `b Q x` gives `ys`; neither, or `ys = []`, gives `x :: ys`
+    thinL(Q : α ⟶ α) : [α] ⟶ [α] ≜ ⦇nil, (dom(h cor(Q)) ⟨π₁, π₂ drop({(∗,1)})⟩cons) ∪ (dom(h ⟨π₂,π₁⟩ cor(Q)) π₂) ∪ ((𝟙 − dom(h cor(Q)) − dom(h ⟨π₂,π₁⟩ cor(Q))) cons)⦈ʳ where h ≜ ⟨π₁, π₂ at(0)⟩
     positions(p : α ⟶ α) : [α] ⟶ [ν] ≜ (𝟙 − dom(s (𝟙 − dom(len)))) Λ(s len) where s ≜ cat° dom(π₂ at(0) p) π₁, len ≜ length   -- q's where of the mask dom(p): the positions of the passing elements, ascending
     merge(Q : α ⟶ α) : [α]×[α] ⟶ [α] ≜ ⟨⟨𝟙, nil⟩, cat⟩ loop(π₁ (l ⟨⟨π₁π₁ drop({(∗,1)}), π₁π₂⟩, ⟨π₂, a⟩snoc⟩ ∪ ((𝟙 − l) ⟨⟨π₁π₁, π₁π₂ drop({(∗,1)})⟩, ⟨π₂, b⟩snoc⟩))) π₂ where a ≜ π₁π₁ at(0), b ≜ π₁π₂ at(0), l ≜ dom(⟨a,b⟩ cor(Q)) ∪ (dom(a) − dom(b))   -- merge by a clocked loop: take the head `a` of the first when `a Q b` or the second is empty
 
-    -- B&dM p.130 `perm ≜ ⦇[nil, add]⦈`: add puts the new element anywhere in the array so far. Its converse is
+    -- B&dM p.130 `perm ≜ ⦇nil, add⦈`: add puts the new element anywhere in the array so far. Its converse is
     -- itself, stated by the theorem `permConv` below (`Elab.convs`), because `perm° = perm` cannot be derived.
 
-    perm : [α] ⟶ [α] ≜ ⦇[nil, add]⦈ where add ≜ (cat°×𝟙)⟨⟨π₁π₁,π₂⟩snoc,π₁π₂⟩cat
+    perm : [α] ⟶ [α] ≜ ⦇nil, add⦈ where add ≜ (cat°×𝟙)⟨⟨π₁π₁,π₂⟩snoc,π₁π₂⟩cat
     ordered(Q : α ⟶ α) : [α] ⟶ [α] ≜ 𝟙 − dom(tails ∋ ⟨at(0),drop({(∗,1)})⟩(π₁∼Q ∩ (π₂∋)))   -- every element is Q-related to each later one
     sort(Q : α ⟶ α) : [α] ⟶ [α] ≜ perm ordered(Q)
     -- Laws of any relation; a map is `dom(f) = 𝟙` and `simple(f)`.
@@ -100,8 +100,8 @@ rel_program prelude where
     theorem estMap(f : α ⟶ β, R : β ⟶ β) if f°f ⊑ 𝟙 then (𝟙÷∋)E(f)est(R) = f by Rel.Lang.Tm.estMap_den
     theorem permConv : perm° = perm by Rel.Lang.Tm.permConv_den
     theorem starLinear(R : α ⟶ α, S : α ⟶ β) : μX : S ∪ (R X) = star(R) S by Rel.Lang.Tm.starLinear_den  -- a linear recursion is star(R) on S
-    theorem foldUP(e : 1 ⟶ β, S : β×α ⟶ β, X : [α] ⟶ β) if X = nil°e ∪ (snoc°(X×𝟙)S) then X = ⦇[e, S]⦈ by Rel.Lang.Tm.foldUP_den  -- B&dM (5.12): the left fold's universal property
-    theorem foldrUP(e : 1 ⟶ β, S : α×β ⟶ β, X : [α] ⟶ β) if X = nil°e ∪ (cons°(𝟙×X)S) then X = ⦇[e, S]⦈ʳ by Rel.Lang.Tm.foldrUP_den  -- B&dM (5.12): the right fold's universal property
+    theorem foldUP(e : 1 ⟶ β, S : β×α ⟶ β, X : [α] ⟶ β) if X = nil°e ∪ (snoc°(X×𝟙)S) then X = ⦇e, S⦈ by Rel.Lang.Tm.foldUP_den  -- B&dM (5.12): the left fold's universal property
+    theorem foldrUP(e : 1 ⟶ β, S : α×β ⟶ β, X : [α] ⟶ β) if X = nil°e ∪ (cons°(𝟙×X)S) then X = ⦇e, S⦈ʳ by Rel.Lang.Tm.foldrUP_den  -- B&dM (5.12): the right fold's universal property
 
 end Rel.Programs
 

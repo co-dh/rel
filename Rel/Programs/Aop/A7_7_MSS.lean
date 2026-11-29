@@ -19,9 +19,9 @@ rel_program aopA7_7_MSS where
     theorem mssStepPlus(P : δ×β ⟶ β, Q : β ⟶ β) if P°P ⊑ 𝟙 then Λ(P) est(Q) = P by Rel.Lang.Tm.estMap_den
     -- Freyd.Alg.RelSet.MSS.mss_step, 07-optimisation.typ:810: Λ([zero, S]) est(≥) = [zero, Λ(S) est(≥)]; S = ⊤zero ∪ plus gives ⊕ = Λ(S) est(≥)
     theorem mssStep(e : 1 ⟶ β, S : δ×β ⟶ β, Q : β ⟶ β) if e°e ⊑ 𝟙 then Λ([e, S]) est(Q) = [e, Λ(S) est(Q)] by Rel.Lang.Tm.mssStep_den
-    -- Freyd.Alg.RelSet.MSS.cons_comp_sum, 07-optimisation.typ:732: cons sum = (𝟙×sum) plus, at the right fold sum = ⦇[e, P]⦈ʳ
+    -- Freyd.Alg.RelSet.MSS.cons_comp_sum, 07-optimisation.typ:732: cons sum = (𝟙×sum) plus, at the right fold sum = ⦇e, P⦈ʳ
     -- (the prelude's left-fold `sum` agrees with it only where the bounded sums do not overflow)
-    theorem consCompSum(e : 1 ⟶ β, P : α×β ⟶ β) : cons ⦇[e, P]⦈ʳ = ⟨π₁,π₂⦇[e, P]⦈ʳ⟩ P by Rel.Lang.Tm.consCompSum_den
+    theorem consCompSum(e : 1 ⟶ β, P : α×β ⟶ β) : cons ⦇e, P⦈ʳ = ⟨π₁,π₂⦇e, P⦈ʳ⟩ P by Rel.Lang.Tm.consCompSum_den
     -- Freyd.Alg.RelSet.MSS.prefAlg_comp_sum, 07-optimisation.typ:748: [nil, ⊤nil ∪ cons] sum = F(sum) [zero, ⊤zero ∪ plus],
     -- F(X)[e,S] = [e, ⟨π₁,π₂X⟩ S]; for any entire X with sum's two equations nil X = e and cons X = ⟨π₁,π₂X⟩ P
     theorem prefAlgCompSum(X : [α] ⟶ β, e : 1 ⟶ β, P : α×β ⟶ β) if nil X = e, cons X = ⟨π₁,π₂X⟩ P, dom(X) = 𝟙 then [nil, ⊤nil ∪ cons] X = [e, ⟨π₁,π₂X⟩ (⊤e ∪ P)] by Rel.Lang.Tm.prefAlgCompSum_den

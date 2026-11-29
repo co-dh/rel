@@ -6,10 +6,10 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program aopA5_5 where
-    theorem foldCancel(e : 1 ⟶ β, S : β×α ⟶ β) : ⦇[e, S]⦈ = nil°e ∪ (snoc°(⦇[e, S]⦈×𝟙)S) by Rel.Lang.Tm.fold_cancel_den  -- Freyd.Alg.relCata_cancel, 02-categories.typ:42
+    theorem foldCancel(e : 1 ⟶ β, S : β×α ⟶ β) : ⦇e, S⦈ = nil°e ∪ (snoc°(⦇e, S⦈×𝟙)S) by Rel.Lang.Tm.fold_cancel_den  -- Freyd.Alg.relCata_cancel, 02-categories.typ:42
 
 
--- the list instance: `α = [nil, snoc]`, `⦇[e,S]⦈` the prelude fold; `relCata_UP` (iff) is `foldCancel` (←) with the prelude's `foldUP` (→)
+-- the list instance: `α = [nil, snoc]`, `⦇e,S⦈` the prelude fold; `relCata_UP` (iff) is `foldCancel` (←) with the prelude's `foldUP` (→)
 -- not ported: relCata_UP (Freyd.Alg.relCata_UP, 05-datatypes.typ:410): an iff; its two halves are the prelude `foldUP` and `foldCancel` above
 -- not ported: InitialAlgebra.cata_comm (02-categories.typ:24): a class field with no statement of its own; its list instance is `foldCancel`
 -- not ported: relCata_unfold (05-datatypes.typ:461): `rfl` of freyd's definition `⦇R⦈ = cata(Λ(F∋ R)) ≫ ∋`; the language's fold is not defined through `Λ`

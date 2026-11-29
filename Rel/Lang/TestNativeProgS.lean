@@ -17,7 +17,7 @@ open Tab Rel.Lang Rel.Lang.Plan Rel.Kernel Rel.Lang.TestNative
 
 open Rel.Programs.prelude Rel.Programs.knapsack in
 rel_program natK where
-    k1 : K ⟶ [N×N] ≜ X⦇[X nil, S]⦈
+    k1 : K ⟶ [N×N] ≜ X⦇X nil, S⦈
     k2 : K ⟶ [N×N] ≜ X subseq within(w)
     k3 : K ⟶ [N×N] ≜ s
     k4 : K ⟶ [N×N] ≜ p

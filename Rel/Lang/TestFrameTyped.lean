@@ -121,7 +121,7 @@ rel_program sumsFloatPosT where
     x : K×G ⟶ N ≜ {((A,1.5),1)}
     s : K×G ⟶ N ≜ sums(x)
 
--- `sum` at an `f64` column: the left fold `⦇[0, plus]⦈` of the IEEE sums, from the first element (q's order)
+-- `sum` at an `f64` column: the left fold `⦇0, plus⦈` of the IEEE sums, from the first element (q's order)
 open Rel.Programs.prelude Rel.Programs.frame in
 rel_program sumFloatT where
     obj N

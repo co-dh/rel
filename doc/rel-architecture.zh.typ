@@ -187,7 +187,7 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
   [product / sum], [`outl` `outr` `pair` `inl` `inr`；`prod` → 定义；`inl` `inr` 由行升为构造子，行 `inl°` `inr°` 删除；`[R,S]` 已是定义 `Pre.junc`（`inl° ≫ R ∪ inr° ≫ S`）],
   [power], [`lam`（`R÷∋` 的内部构造子）与 `mem`（`∋`）；表层原语 `Λ(R)` 表示幂转置，等于 `(𝟙÷∋)E(R)`，`(𝟙÷∋)` 将一个值映为单元素数组；`E` 保留为原语，定义为 `E(R) ≜ (∋R)÷∋`；`nil` `est` `front` 是定义（`Tm.nil` `Tm.est` `Tm.front`）+ fused 行（`nilRow` `estRow` `frontRow`）；`at` 是 native 二元行 `[B]×ℕ ⟶ B`（`indexRow`；写作 `at(k)` 的是 `⟨𝟙, ⊤{k}⟩ at`），不再有构造子 `atPos`],
   [数据], [`val R` `uni U`；`succ` `arith` 等 atom 运算是行（`succRow` `arithRow`；`mix` `$`、浮点运算、`at` 同）；`<` `≤`（带 universe `U`）在有序 atom 上是行 `cmpRelRow`（`dem := bounds`，`GenK.cmpRel`），在其它 object 上是 `Tm.cmpDef c U`（`Tm.cmpDef_den`；`c` 是 prelude 的 `lt` `le`，`Pre.lt` 的 `df` 字段，已定 9），测试行 `le` `lt`（`cmpRow`）是它的定义 `Tm.cmpDef` 里的一块（`Tm.cmpDef_lt_den`），也是 prelude 定义 `lt` `le` 的 fused 行：`num` 是有序 atom，`native := floatAtoms`，整数存储的 atom 上由 `Tm.ltDef_den`、`Tm.leDef_den` 绑定，其余 object 上运行文本（已定 8）；`asc(P)` 是 prelude 定义 `asc ≜ (dom(P) Λ(> dom(P)) length)°`（即 `Tm.ascDef`，含义 `Tm.ascDef_den`），行 `asc`（`ascRow`，`prelude := prelude.asc`）是它的 fused 行],
-  [递归], [`mu` `nu` `fold`（`⦇e,S⦈`，代数 `[nil, snoc]` 上的 catamorphism：左折叠，步骤读 `(acc, x)`，从下标 0 向上；尽量从左到右读，程序的含义需要时才用从右到左读的 `foldr`（`⦇e,S⦈ʳ`，步骤读 `(x, acc)`，如 `thinL`）；输出数组只用 `snoc` 在末尾追加构造，从不在前面插入） `fold1`（`⦇w,S⦈ = ⦇[w,S]⦈` 在 `[A]⁺ = fix(A+A×X)` 上，写作 `fold1(w, S)`） `hylo`（`μX. c ≫ G(X) ≫ S`）；`foldI` → 定义 + fused 行],
+  [递归], [`mu` `nu` `fold`（`⦇e,S⦈`，代数 `[nil, snoc]` 上的 catamorphism：左折叠，步骤读 `(acc, x)`，从下标 0 向上；尽量从左到右读，程序的含义需要时才用从右到左读的 `foldr`（`⦇e,S⦈ʳ`，步骤读 `(x, acc)`，如 `thinL`）；输出数组只用 `snoc` 在末尾追加构造，从不在前面插入） `fold1`（`⦇w,S⦈ = ⦇[w,S]⦈`（写法糖）在 `[A]⁺ = fix(A+A×X)` 上，写作 `fold1(w, S)`） `hylo`（`μX. c ≫ G(X) ≫ S`）；`foldI` → 定义 + fused 行],
   [绑定 / 复用], [`var` `arg` `call`（带逆常量 `cv : Option Name`，`own` `callCv` 已删；闭部分的共享槽是零元 `call`，`share` 已删）],
   [库原语], [`prim r`：`prims` 表的一行（`inits` `tails` `prefix` `concat` `zip` …；`asc` `seen` 是 kernel，行 `asc` 另有 prelude 定义 `asc`（`Tm.ascDef`）），在某个类型上实例化，参数由 `arg` 给出],
   [三层], [上面只列 `Tm` 的构造子（今天 28 个 ✅ 66ca7d9 c0f68ea（原：今天 30 个，目标 28 个：再删 `leq` `lt`））。其余运算在另两层：prelude 里的一条 point-free 定义；`prims` 的一行，是某条定义的快速实现并由定理 `行.den = 定义.den` 绑定（fused 行），或不可定义的 native 行。判定规则见 `doc/tm-minimal-design.zh.typ` §1.2],
@@ -201,15 +201,15 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
 先例后式，`[5 7]` 经 `length` 的定义走一遍：
 
 ```
-length : [α] ⟶ β ≜ ⦇[{(∗,0)}, π₁ succ]⦈
+length : [α] ⟶ β ≜ ⦇{(∗,0)}, π₁ succ⦈
 ∗ {{(∗,0)}} 0      (0,5) {π₁ succ} 1      (1,7) {π₁ succ} 2      所以 [5 7] {length} 2     // 行 length 读 hi − lo = 2
 ```
 
 #tbl(c-syn, (auto, 1.2fr, 1.2fr, 1fr), ([决定], [规则], [理由], [例]),
   [1 fold 的初值], [初值是关系 `1 ⟶ V`；数就是已有的关系字面量 `{(∗,0)}`。不加语法。它在泛型定义体里先是开放对象、由上下文定在对象变量上，
     每次使用按该对象的 atom 读词（上文「泛型定义体里的数字面量」，`Elab.litTy`、`litCol`）],
-    [一切皆关系：`⦇[a, S]⦈` 的 `a` 本来就是 `1 ⟶ V`（`concat` 的 `nil`）。读数词的只有 `relLit` 一处（DRY）；`0`、`{0}` 这类新形式是第二个读者],
-    [`sum : [β] ⟶ β ≜ ⦇[{(∗,0)}, plus]⦈`：在 `N`、`0…5`、`−3…3`、f64 上与行 `sum` 同值（已用 probe 验证）],
+    [一切皆关系：`⦇a, S⦈` 的 `a` 本来就是 `1 ⟶ V`（`concat` 的 `nil`）。读数词的只有 `relLit` 一处（DRY）；`0`、`{0}` 这类新形式是第二个读者],
+    [`sum : [β] ⟶ β ≜ ⦇{(∗,0)}, plus⦈`：在 `N`、`0…5`、`−3…3`、f64 上与行 `sum` 同值（已用 probe 验证）],
   [2 数对象变量], [类型里不写 `num`：`β` 是普通对象变量，体里的数动词（`succ`、`plus`、字面量）作用在它上面，它就是数变量，检查留给每次使用
     （上文 `ObjInfo.deferred`、`numCheck`）。universe 只有一条规则：对象变量的 universe 是常量的实参（`uniVar`），由调用处按调用的对象给出。
     行能跑的 atom 仍写在行上（`Prim.num`），由 `useDef` 换上的 `.prim` 节点检查。`build` 只有一条 `.prim` 规则（B10cd 已做）：无 `q` → 行；无 universe（无界）→ 行；初始段或 `r.native` atom → `Prim.cut`；其余（非 atom 的 object、其它 atom）→ 文本 `build δ q`（`Pre.textAt`）；universe 只用来选这三者，不再用来造定义项],
@@ -218,7 +218,7 @@ length : [α] ⟶ β ≜ ⦇[{(∗,0)}, π₁ succ]⦈
   [3 float atom 上的 `sum`], [行按 atom 限定它的定义：`sumRow` 的定义文本只在 `t ∉ floatAtoms` 上是它的定义（定理 `Tm.sumDef_den` 的前提）；
     在 float atom 上 `sum` 是 native 行，含义 `sumDen`，有界对象上按 atom 运算的统一写法切到 universe：`F(u) sum u`。
     限定写在行上（`Prim.native : List QAtomicType`，`dfns` 已删，float 分支由它承接：`r.native` atom → `Prim.cut`），定理的前提读同一个字段],
-    [§4「power 与 list」的 `sum` 行已定：float 上 `⦇[0, plus]⦈` 每步舍入、`sumDen` 只舍入一次，二者不等。不用两行：q 只有一个 `sum`，
+    [§4「power 与 list」的 `sum` 行已定：float 上 `⦇0, plus⦈` 每步舍入、`sumDen` 只舍入一次，二者不等。不用两行：q 只有一个 `sum`，
     `sumDen` 是 `sumAtoms` 上的一个含义。不进 `unproved`：名单只能变短，而这条定理在 f32 上为假],
     [f32 `[2^24, 1, 1]`：`sumDen` 得 `2^24+2`，fold 得 `2^24`；所以 f32 上运行的是行，不是文本],
   [4 `dom` `ran` `nil` `est` `front` `foldI`], [六个都不是 `Tm` 的构造子，都是「定义 + fused 行」：文本进 prelude，行指名它；表层 `Op` 的
@@ -237,9 +237,9 @@ ran(R : α ⟶ β) : β ⟶ β ≜ dom(R°)
 nil : α ⟶ [β] ≜ Λ(𝟘)
 front(Q : β ⟶ β) : [β] ⟶ [β] ≜ Λ(∋ − (∋ (Q − Q°)))
 flat(R : ι ⟶ α×β) : ι×α ⟶ β ≜ ⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂
-foldI(e : ι ⟶ β×β, S : (ι×β)×α ⟶ ι×β) : ι×[α] ⟶ β ≜ (π₁π₁° ∩ (π₂⦇[⊤ ran(⟨𝟙,e π₂⟩), S ∩ (π₁π₁π₁°)]⦈))π₂
-length : [α] ⟶ β ≜ ⦇[{(∗,0)}, π₁ succ]⦈
-sum : [β] ⟶ β ≜ ⦇[{(∗,0)}, plus]⦈
+foldI(e : ι ⟶ β×β, S : (ι×β)×α ⟶ ι×β) : ι×[α] ⟶ β ≜ (π₁π₁° ∩ (π₂⦇⊤ ran(⟨𝟙,e π₂⟩), S ∩ (π₁π₁π₁°)⦈))π₂
+length : [α] ⟶ β ≜ ⦇{(∗,0)}, π₁ succ⦈
+sum : [β] ⟶ β ≜ ⦇{(∗,0)}, plus⦈
 lt : α×α ⟶ α×α ≜ dom(Λ(π₁ ∪ π₂) at(0) ∩ π₁) − dom(π₁ ∩ π₂)
 asc(P : β ⟶ β) : ν ⟶ β ≜ (dom(P) Λ(> dom(P)) length)°
 ```
@@ -250,7 +250,7 @@ asc(P : β ⟶ β) : ν ⟶ β ≜ (dom(P) Λ(> dom(P)) length)°
   [5 不含 `0` 的对象上的初值（Q1 = A）], [字面量只有一条规则：`obj Q = 1…5`、`w : N ⟶ [Q]` 上 `w length`、`w sum` 在该使用处报错
     `` `length` at this call, where α is Q, β is Q: 0 is not in Q = 1…5 ``，不再是 `𝟘`。`zeroTm` 已随 `dfns` 删除。
     `length` 的签名不变（`[α] ⟶ β`），不把目标固定为 ℕ],
-    [调用的含义是定义在调用处对象上的展开（上文单态化）：展开 `⦇[{(∗,0)}, π₁ succ]⦈ : [α] ⟶ Q` 由用户直接写出时就报这个错。
+    [调用的含义是定义在调用处对象上的展开（上文单态化）：展开 `⦇{(∗,0)}, π₁ succ⦈ : [α] ⟶ Q` 由用户直接写出时就报这个错。
     把泛型体里的字面量切到变量的 universe，是同一段文本在泛型体内为 `𝟘`、体外报错：第二条字面量规则，并把错误换成一张看似合理的空表。
     留 `zeroTm` 是只为两行保留的并行机制。目标固定为 ℕ 不能消去这个问题：`sum : [β] ⟶ β` 的初值在元素对象上，不可能是 ℕ，
     规则仍然要有，有了它 `length` 无需另改；`length` 的目标本来就是自己的变量而不是参数的 universe（`asc` 里是 `ν`，
@@ -515,9 +515,9 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     （`sumAtoms`），含义是 `sumDen`（`Tab.sum_holds`）：i64 上是 `stepAt add` 的左折叠；float atom 上每个元素
     加宽到 f64、在 f64 上左折叠 `⦇0, fadd⦈`、结果舍入一次到 `t`（f32 `[2^24, 1, 1]` 得 `2^24+2`，逐步舍入会得
     `2^24`；f64 上舍入是恒等，结果不变）。融合行只用在没有 universe 的对象上；target 有 universe
-    （声明的有限对象，或泛型常量里的数变量）时 elaborator 展开 prelude 里的定义文本（行带 `prelude :=`，由 `.prim` 规则选行或文本：`sum` 是 `⦇[{(∗,0)}, plus]⦈`，
-    `length` 是 `⦇[{(∗,0)}, π₁ succ]⦈`，定理 `Tm.sumDef_den`、`Tm.lengthDef_den`），所以每一步都留在对象内：`−3…3` 上 `[3,3,−3] sum` 无结果（中间和 6），`1…5` 上
-    `length` 被拒（fold 的基是字面量 `0`，按字面量读在目标上，`0 ∉ 1…5`）；float atom 上定义 `⦇[0, plus]⦈` 每步舍入，与 `sumDen` 不同，故
+    （声明的有限对象，或泛型常量里的数变量）时 elaborator 展开 prelude 里的定义文本（行带 `prelude :=`，由 `.prim` 规则选行或文本：`sum` 是 `⦇{(∗,0)}, plus⦈`，
+    `length` 是 `⦇{(∗,0)}, π₁ succ⦈`，定理 `Tm.sumDef_den`、`Tm.lengthDef_den`），所以每一步都留在对象内：`−3…3` 上 `[3,3,−3] sum` 无结果（中间和 6），`1…5` 上
+    `length` 被拒（fold 的基是字面量 `0`，按字面量读在目标上，`0 ∉ 1…5`）；float atom 上定义 `⦇0, plus⦈` 每步舍入，与 `sumDen` 不同，故
     float atom（`r.native`）上规则选 `Prim.cut`，融合行照跑。造出新数的 row 必须带 `dfn`],
   [`sums`（q 的 `sums`，`x : κ×ν ⟶ γ` ↦ `κ×ν ⟶ γ`）], [`canon(x)` → 全 key 列 `seen`（组数少于行数即 `x` 不简单，
     报错并给出该位置）→ `κ` 列 `seen` 得每个 key 的首行 → `scatter(last)` 得段标 `seg` → 分段 `scan(add)`（种子 0）得
@@ -719,7 +719,7 @@ index-complete · axioms · noreduce · panic · externs；`syms` 读 `RELK.txt`
 = `fix F`：多项式函子的初始代数（工作表步 1–6 ✅ 已在 master，步 7–12 未完；原：设计，待审；未动代码）
 
 数据类型是多项式函子 `F` 的初始代数 `α : F(fix F) ⟶ fix F`（B&dM §2.6）：`F` 的每个 `+` 是一个构造子，`α = [c₁,…,cₖ]`；
-`B` 上的 `F`-代数也是一个 `[h₁,…,hₖ]`，`⦇[h₁,…,hₖ]⦈` 把每个 `cᵢ` 换成 `hᵢ`。先例后式，`F = 1 + X`（Nat），`(+m) = ⦇[m, succ]⦈`，跟踪 `2`：
+`B` 上的 `F`-代数也是一个 `[h₁,…,hₖ]`，`⦇[h₁,…,hₖ]⦈` 把每个 `cᵢ` 换成 `hᵢ`。先例后式，`F = 1 + X`（Nat），`(+m) = ⦇m, succ⦈`，跟踪 `2`：
 
 ```
 2 {α°} inr(1) {𝟙 + X} inr(m+1) {[m, succ]} m+2        // 已知 1 {X} m+1；α° 拆开构造子，F(X) 在子节点上递归，代数合并
@@ -727,11 +727,11 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
 ```
 
 #tbl(c-syn, (auto, auto, auto, 1fr), ([数据类型], [函子 F], [初始代数 α], [例（每个都是一个 catamorphism）]),
-  [Nat], [`1 + X`], [`[zero, succ]`], [`(+m) = ⦇[m, succ]⦈`；`⦇[zero, succ ∪ 𝟙]⦈` 是 `≥`],
-  [Bool], [`1 + 1`], [`[true, false]`], [`not = ⦇[false, true]⦈`；`even = ⦇[true, not]⦈`（在 Nat 上）],
+  [Nat], [`1 + X`], [`[zero, succ]`], [`(+m) = ⦇m, succ⦈`；`⦇zero, succ ∪ 𝟙⦈` 是 `≥`],
+  [Bool], [`1 + 1`], [`[true, false]`], [`not = ⦇false, true⦈`；`even = ⦇true, not⦈`（在 Nat 上）],
   [snoc list], [`1 + X×A`（`fix(1+X×A)`，snoc 视图）], [`[nil, snoc]`], [今天的 `fold`：`⦇e,S⦈`],
-  [cons list], [`1 + A×X`（`fix(1+A×X)` 即 `[A]`，cons 视图）], [`[nil, cons]`], [今天的 `foldr`：`length = ⦇[zero, π₂ succ]⦈ʳ`],
-  [非空 list `[A]⁺`], [`A + A×X`], [`[τ, (𝟙×ne) cons]`（载体上；`ne ≜ dom(at(0))`）], [`fold1(w, S) = ⦇[w,S]⦈`；见 `list-as-fix.zh.typ`],
+  [cons list], [`1 + A×X`（`fix(1+A×X)` 即 `[A]`，cons 视图）], [`[nil, cons]`], [今天的 `foldr`：`length = ⦇zero, π₂ succ⦈ʳ`],
+  [非空 list `[A]⁺`], [`A + A×X`], [`[τ, (𝟙×ne) cons]`（载体上；`ne ≜ dom(at(0))`）], [`fold1(w, S) = ⦇w,S⦈`；见 `list-as-fix.zh.typ`],
   [tip tree], [`A + X×X`], [`[tip, bin]`], [],
   [node tree], [`1 + X×A×X`], [`[null, node]`], [`Quicksort` 的 `hylo(c, [nil, join])` 的中间结构],
   [forest], [`1 + A×X×X`], [`[nil, cons]`], [`cons(a, 子节点的 forest, 其余兄弟的 forest)`；rose tree 是积 `A × fix(1 + A×X×X)`（根的 `A` 配子节点的 forest）],
@@ -1036,7 +1036,7 @@ i  tag  A  d  p                              i  tag  A  d  p        // i = preor
 2  tip  b  1  0                              2  tip  3  2  1        // d = 到根的步数；p = 左边最近的 d 少 1 的行
                                              3  tip  4  2  1
                                              4  tip  5  1  0
-t {⦇[𝟙, plus]⦈} 12：
+t {⦇𝟙, plus⦈} 12：
 层 2  节点 2 3        tip           值列 v₂ = 3 4
 层 1  节点 1 4        bin, tip      节点 1 的子节点 = 层 2 的第 [0, 2) 个：(3, 4) {plus} 7；节点 4：5      v₁ = 7 5
 层 0  节点 0          bin           子节点 = 层 1 的第 [0, 2) 个：(7, 5) {plus} 12                         // 3 轮 = 最大深度 + 1

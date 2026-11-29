@@ -16,7 +16,7 @@ rel_program aopA9_4_Code where
     -- Freyd.Alg.RelSet.Code.code_thin_step4, 09-dynamic.typ:1131: F(V)F(U,W) = F(U,VW)
     theorem codeThinStep4(V : α ⟶ β, W : β ⟶ γ, U : δ ⟶ ε) : [𝟙(1) inl, ⟨π₁V,π₂𝟙⟩ inr] [𝟙(1) inl, ⟨π₁W,π₂U⟩ inr] = [𝟙(1) inl, ⟨π₁|(V W),π₂U⟩ inr] by Rel.Lang.Tm.snocBi_comp_left_den
 
--- not ported (identity): Q_eq (09-dynamic.typ:1048), U_eq (1045), R_eq (1039), prefixR_eq (1042), size_cata (1036), code_thin_step1 (1111): `Q = F(⊤+⊤,prefix°)`, `U = ⊤+⊤` (`Code` is the sum `Char+(String×String)`, so `[sym,ptr]` is 𝟙), `R = size≤size°`, `prefix = cat°π₁` (the prelude's own definition), `size = ⦇[0,distr[𝟙×c,𝟙×p] plus]⦈` are definitions here, a syntactic identity
+-- not ported (identity): Q_eq (09-dynamic.typ:1048), U_eq (1045), R_eq (1039), prefixR_eq (1042), size_cata (1036), code_thin_step1 (1111): `Q = F(⊤+⊤,prefix°)`, `U = ⊤+⊤` (`Code` is the sum `Char+(String×String)`, so `[sym,ptr]` is 𝟙), `R = size≤size°`, `prefix = cat°π₁` (the prelude's own definition), `size = ⦇0,distr[𝟙×c,𝟙×p] plus⦈` are definitions here, a syntactic identity
 -- not ported: code_thin_step3 (1124): needs `code_V` (`decode_prefix`), an induction on the fold `decode` over `prefix`/`cat` of snoc-strings with the partial `extend`; no lemma on the prelude `cat` fold-with-guard exists in rel
 -- not ported: code_thin_step5 (1136): needs `size` as a fold over `Nat` costs with `plus` and `≤` (`bytes_U`, snoc adds a constant); the prelude `plus` wraps on overflow, so monotonicity has no premise-free statement
 -- not ported: code_thin_condition (1104): the calc of steps 1-5, blocked by steps 3 and 5

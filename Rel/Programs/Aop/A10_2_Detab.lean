@@ -14,7 +14,7 @@ rel_program aopA10_2_Detab where
     test x detab entab = {(∗,a b TB c BL d)}                                       -- run_entab, 10-greedy.typ:289
 
 -- not ported: Q_eq (Freyd.Alg.RelSet.Detab.Q_eq, 10-greedy.typ:108): `Q` is a relation by cases on `F(String)`; written `𝟙+(V×U)` it is its own definition, a syntactic identity
--- not ported: detab_cata (10-greedy.typ:87): identifies the fold `⦇[nil,expand]⦈` with `graph detabFn`, a host function with no relation in Rel; needs the snoc-list relator F
+-- not ported: detab_cata (10-greedy.typ:87): identifies the fold `⦇nil,expand⦈` with `graph detabFn`, a host function with no relation in Rel; needs the snoc-list relator F
 -- not ported: detab_V_R, expand_V (10-greedy.typ:49,48): need `fill`, `V` and the `fill V° = fill`, `snoc V° ⊑ snoc ∪ π₁V°` laws over `col mod n`, proved by induction on the input; no proof attempted at unbounded N (Programs.detab has N = 0…24)
 -- not ported: detab_prefix_false (10-greedy.typ:167): a negation `¬(detab prefix ⊑ R° detab)`; a theorem states an equation or inclusion, and the witness needs tab width 8, beyond the program's N
 -- not ported: detab_tupled, outl_loop (10-greedy.typ:187,203): need `loop'` and the host `loop` on lists; `loop` is a prelude definition over `foldI` that every proof must unfold, and the tupling law of two folds has no lemma in rel
