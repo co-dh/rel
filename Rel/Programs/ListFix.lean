@@ -24,6 +24,13 @@ rel_program listFix where
     -- `listFix.…fold1.form.0.1`), not as `Tm.fold1Of`; these two rows wait for a statement at the call
     -- theorem fold1Fmap(f : γ ⟶ α, w : α ⟶ β, S : α×β ⟶ β) : F(f) fold1(w, S) = fold1(f w, (f×𝟙) S) by Rel.Lang.Tm.fold1Fmap_den
     -- theorem fold1Lax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if w ⊑ w' T, (𝟙×T) S ⊑ S' T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.fold1Lax_den
+    -- BLOCKED like fold1Fmap: the Lean theorems `Tm.fold1UP_den` `Tm.fold1Ne_den` `Tm.fold1Tau_den` `Tm.fold1Cons_den` are
+    -- stated at `Tm.fold1Of` (ne at `Tm.neCall`), the row elaborates `fold1(w, S)` as a `Tm.call` of the prelude `fold1`
+    -- (`Type mismatch` against `∀ ρ, … Tm.call [2, 3] `Rel.Programs.prelude.fold1 …`); the bridge is a separate piece
+    -- theorem fold1UP(w : α ⟶ β, S : α×β ⟶ β, X : [α] ⟶ β) if X = τ°w ∪ (cons°(𝟙×X)S) then X = fold1(w, S) by Rel.Lang.Tm.fold1UP_den
+    -- theorem fold1Ne(w : α ⟶ β, S : α×β ⟶ β) : ne fold1(w, S) = fold1(w, S) by Rel.Lang.Tm.fold1Ne_den
+    -- theorem fold1Tau(w : α ⟶ β, S : α×β ⟶ β) : τ fold1(w, S) = w by Rel.Lang.Tm.fold1Tau_den
+    -- theorem fold1Cons(w : α ⟶ β, S : α×β ⟶ β) : (𝟙×ne) cons fold1(w, S) = (𝟙×fold1(w, S)) S by Rel.Lang.Tm.fold1Cons_den
     theorem catNat(S : α ⟶ β) : (F(S)×F(S)) cat = cat F(S) by Rel.Lang.Tm.catNat_den
     theorem concatFold : ⦇[nil, cat]⦈ = concat by Rel.Lang.Tm.concatFold_den
     theorem nilF(S : α ⟶ β) : nil F(S) = nil by Rel.Lang.Tm.fmap_nil_den

@@ -284,6 +284,188 @@ theorem Tm.fold1Lax_den {A B B' : Obj} (ρ : Val) {w : Tm A B} {S : Tm (.prod A 
           exact ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, hT0⟩⟩
         obtain ⟨v1, hS', hT1⟩ := Core.Rel.le_iff.1 hS (a, c0) b1 ⟨(a, b0), hp, hS0⟩
         exact ⟨Sum.inr v1, ⟨v1, ⟨a, c0, ⟨rfl, rfl⟩, hS'⟩, rfl⟩, Or.inr ⟨v1, rfl, b1, hT1, rfl⟩⟩
+/-! ### LF-4c: `fold1` is the unique solution of its equation, and lives on the non-empty lists -/
+
+/-- The step of `fold1` at `(a, u)`: `inl` (the empty tail) meets `w`, `inr c` meets `S`, and the result is `inr`. -/
+theorem Tm.fold1Step_iff {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) B) (a : A.El)
+    (u v : (Obj.sum .one B).El) :
+    (Tm.fold1Step w S).den ρ (a, u) v ↔ ∃ b, v = Sum.inr b ∧
+      ((∃ x, u = Sum.inl x) ∧ w.den ρ a b ∨ ∃ c, u = Sum.inr c ∧ S.den ρ (a, c) b) := by
+  simp only [Tm.fold1Step, Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.union,
+    Core.Rel.recip]
+  simp [Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prod.exists]
+  constructor
+  · rintro ⟨b, (⟨a1, ⟨rfl, hx⟩, hw⟩ | ⟨a1, c, ⟨rfl, rfl⟩, hS⟩), rfl⟩
+    · exact ⟨b, rfl, Or.inl ⟨hx, hw⟩⟩
+    · exact ⟨b, rfl, Or.inr ⟨c, rfl, hS⟩⟩
+  · rintro ⟨b, rfl, ⟨hx, hw⟩ | ⟨c, rfl, hS⟩⟩
+    · exact ⟨b, Or.inl ⟨a, ⟨rfl, hx⟩, hw⟩, rfl⟩
+    · exact ⟨b, Or.inr ⟨a, c, ⟨rfl, rfl⟩, hS⟩, rfl⟩
+
+/-- The fold into `1 + B` reaches `inl` exactly on the empty list. -/
+theorem Tm.fold1F_inl {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) B) (ys : List A.El) (x : Unit) :
+    foldrDen (Tm.den ρ (Tm.ran (Tm.inl : Tm .one (.sum .one B)))) (Tm.den ρ (Tm.fold1Step w S)) ys (Sum.inl x) ↔
+      ys = [] := by
+  cases ys with
+  | nil =>
+    exact ⟨fun _ => rfl, fun _ => (foldrDen_empty _ _ _).2 ⟨_, (Tm.ran_den' ρ _ _ _).2 ⟨rfl, x, rfl⟩⟩⟩
+  | cons a ys =>
+    refine ⟨fun h => ?_, fun h => nomatch h⟩
+    obtain ⟨u, -, hs⟩ := (foldrDen_cons _ _ _ _ _).1 h
+    obtain ⟨b, hb, -⟩ := (Tm.fold1Step_iff ρ w S a u _).1 hs
+    cases hb
+
+/-- `fold1(w,S)` has no image on `[]`. -/
+theorem Tm.fold1Of_nil {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) B) (b : B.El) :
+    ¬ (Tm.fold1Of w S).den ρ [] b := by
+  simp only [Tm.fold1Of, Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inr, Core.Rel.graph]
+  rintro ⟨v, hv, rfl⟩
+  obtain ⟨a, ha⟩ := (foldrDen_empty _ _ _).1 hv
+  obtain ⟨rfl, m, hm⟩ := (Tm.ran_den' ρ _ a _).1 ha
+  simp [Tm.den, Core.Rel.inl, Core.Rel.graph] at hm
+
+/-- `fold1(w,S)` on `a :: ys`: `ys` empty and `w a`, or a `fold1` of `ys` and `S` of `(a, c)`. -/
+theorem Tm.fold1Of_cons {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) B) (a : A.El) (ys : List A.El) (b : B.El) :
+    (Tm.fold1Of w S).den ρ (a :: ys) b ↔
+      (ys = [] ∧ w.den ρ a b) ∨ ∃ c, (Tm.fold1Of w S).den ρ ys c ∧ S.den ρ (a, c) b := by
+  simp only [Tm.fold1Of, Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inr, Core.Rel.graph]
+  constructor
+  · rintro ⟨_, hF, rfl⟩
+    obtain ⟨u, hu, hs⟩ := (foldrDen_cons _ _ _ _ _).1 hF
+    obtain ⟨b', hb', (⟨⟨x, rfl⟩, hw⟩ | ⟨c, rfl, hS⟩)⟩ := (Tm.fold1Step_iff ρ w S a u _).1 hs
+    · obtain rfl := Sum.inr.inj hb'
+      exact Or.inl ⟨(Tm.fold1F_inl ρ w S ys x).1 hu, hw⟩
+    · obtain rfl := Sum.inr.inj hb'
+      exact Or.inr ⟨c, ⟨_, hu, rfl⟩, hS⟩
+  · rintro (⟨rfl, hw⟩ | ⟨c, ⟨_, hc, rfl⟩, hS⟩)
+    · exact ⟨_, (foldrDen_cons _ _ _ _ _).2 ⟨Sum.inl (), (Tm.fold1F_inl ρ w S [] ()).2 rfl,
+        (Tm.fold1Step_iff ρ w S a _ _).2 ⟨b, rfl, Or.inl ⟨⟨(), rfl⟩, hw⟩⟩⟩, rfl⟩
+    · exact ⟨_, (foldrDen_cons _ _ _ _ _).2 ⟨Sum.inr c, hc,
+        (Tm.fold1Step_iff ρ w S a _ _).2 ⟨b, rfl, Or.inr ⟨c, rfl, hS⟩⟩⟩, rfl⟩
+
+/-- The prelude's `ne`, `dom(head)`, as a call. -/
+def Tm.neCall (B : Obj) (os : List Obj := [B]) : Tm (.arr B) (.arr B) :=
+  .call [] `Rel.Programs.prelude.ne (some `Rel.Programs.prelude.ne.conv) os (Tm.dom (Tm.headCall B os))
+
+/-- `ne` is the coreflexive of the non-empty lists. -/
+theorem Tm.neCall_den {B : Obj} {os : List Obj} (ρ : Val) (xs ys : B.arr.El) :
+    (Tm.neCall B os).den ρ xs ys ↔ ys = xs ∧ 0 < xs.length := by
+  change (Tm.dom (Tm.headCall B os)).den (Val.args [] []) xs ys ↔ _
+  rw [Tm.dom_den]
+  simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Tm.headCall_den]
+  constructor
+  · rintro ⟨rfl, b, ⟨h, _⟩, _⟩
+    exact ⟨rfl, h⟩
+  · rintro ⟨rfl, h⟩
+    exact ⟨rfl, _, ⟨h, rfl⟩, h, rfl⟩
+
+/-- `ne fold1(w,S) = fold1(w,S)`: `fold1` has no image on `[]`. -/
+theorem Tm.fold1Ne_den {A B : Obj} {osN : List Obj} {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
+    Tm.den ρ (Tm.comp (Tm.neCall A osN) (Tm.fold1Of w S)) = Tm.den ρ (Tm.fold1Of w S) := by
+  funext xs b
+  apply propext
+  change (∃ ys, (Tm.neCall A osN).den ρ xs ys ∧ _) ↔ _
+  constructor
+  · rintro ⟨ys, hn, h⟩
+    obtain ⟨rfl, -⟩ := (Tm.neCall_den ρ _ _).1 hn
+    exact h
+  · intro h
+    cases xs with
+    | nil => exact absurd h (Tm.fold1Of_nil ρ w S b)
+    | cons a ys => exact ⟨_, (Tm.neCall_den ρ _ _).2 ⟨rfl, by simp⟩, h⟩
+
+/-- `τ fold1(w,S) = w`: the singleton `[a]` has no tail to recurse on. -/
+theorem Tm.fold1Tau_den {A B : Obj} {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
+    Tm.den ρ (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.fold1Of w S)) = Tm.den ρ w := by
+  have ht : Tm.den ρ (Tm.prim (rowOf "τ") : Tm A (.arr A)) = fun a Y => Y = [a] := Prim.den_tau
+  change Tm.den ρ (Tm.prim (rowOf "τ") : Tm A (.arr A)) ≫ _ = _
+  rw [ht]
+  funext a b
+  apply propext
+  constructor
+  · rintro ⟨_, rfl, h⟩
+    rcases (Tm.fold1Of_cons ρ w S a [] b).1 h with ⟨-, hw⟩ | ⟨c, hc, -⟩
+    · exact hw
+    · exact absurd hc (Tm.fold1Of_nil ρ w S c)
+  · intro hw
+    exact ⟨[a], rfl, (Tm.fold1Of_cons ρ w S a [] b).2 (Or.inl ⟨rfl, hw⟩)⟩
+
+/-- `(𝟙×ne) cons fold1(w,S) = (𝟙×fold1(w,S)) S`: the tail's `fold1` already forces it non-empty. -/
+theorem Tm.fold1Cons_den {A B : Obj} {osN : List Obj} {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
+    Tm.den ρ (Tm.comp (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.neCall A osN)))
+      (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))) (Tm.fold1Of w S)) =
+    Tm.den ρ (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.fold1Of w S))) S) := by
+  funext p b
+  apply propext
+  obtain ⟨a, ys⟩ := p
+  have hc : Tm.den ρ (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A)) =
+      graph fun p : Obj.El (.prod A (.arr A)) => p.1 :: p.2 := by
+    show Prim.den (rowOf "cons") _ _ [] = _
+    rw [Prim.den_cons]; funext p q; refine propext ?_
+    simp only [Core.Rel.graph]
+  change ((Tm.den ρ (Tm.pair (.comp .outl .id) (.comp .outr (Tm.neCall A osN))) ≫
+    Tm.den ρ (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))) ≫ Tm.den ρ (Tm.fold1Of w S)) (a, ys) b ↔
+    (Tm.den ρ (Tm.pair (.comp .outl .id) (.comp .outr (Tm.fold1Of w S))) ≫ Tm.den ρ S) (a, ys) b
+  rw [hc]
+  simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id]
+  constructor
+  · rintro ⟨z, ⟨q, ⟨⟨x, hx, h1⟩, ⟨y, hy, hne⟩⟩, hz⟩, hF⟩
+    obtain ⟨hq, hlen⟩ := (Tm.neCall_den ρ _ _).1 hne
+    subst hz
+    rcases (Tm.fold1Of_cons ρ w S q.1 q.2 b).1 hF with ⟨h0, -⟩ | ⟨c, hc, hS⟩
+    · rw [← hq, h0] at hlen
+      exact absurd hlen (by simp)
+    · exact ⟨(q.1, c), ⟨⟨x, hx, h1⟩, ⟨q.2, hq.trans hy, hc⟩⟩, hS⟩
+  · rintro ⟨⟨p1, p2⟩, ⟨⟨x, hx, h1⟩, ⟨y, hy, hF⟩⟩, hS⟩
+    have hx' : p1 = a := h1.symm.trans hx
+    subst hx'; subst hy
+    exact ⟨_, ⟨(p1, y), ⟨⟨p1, rfl, rfl⟩, ⟨y, rfl, (Tm.neCall_den ρ _ _).2 ⟨rfl, by
+      cases y with
+      | nil => exact absurd hF (Tm.fold1Of_nil ρ w S _)
+      | cons _ _ => simp⟩⟩⟩, rfl⟩,
+      (Tm.fold1Of_cons ρ w S p1 y b).2 (Or.inr ⟨p2, hF, hS⟩)⟩
+
+/-- `fold1(w,S)` is the one solution of `X = τ° w ∪ cons° (𝟙×X) S` (the form of `Tm.foldrUP_den`): by induction on the list. -/
+theorem Tm.fold1UP_den {A B : Obj} {w : Tm A B} {S : Tm (.prod A B) B} {X : Tm (.arr A) B}
+    (ρ : Val)
+    (h : X.den ρ = (Tm.join (.comp (.conv (.comp .id (Tm.prim (rowOf "τ") : Tm A (.arr A)))) w)
+      (.comp (.comp (.prim (rowOf "uncons")) (.pair (.comp .outl .id) (.comp .outr X))) S)).den ρ) :
+    X.den ρ = (Tm.fold1Of w S).den ρ := by
+  have hp : ∀ xs b, X.den ρ xs b ↔ (∃ a, xs = [a] ∧ w.den ρ a b) ∨
+      ∃ a ys c, xs = a :: ys ∧ X.den ρ ys c ∧ S.den ρ (a, c) b := by
+    intro xs b
+    refine (Iff.of_eq (congrFun (congrFun h xs) b)).trans ?_
+    simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.id, Prim.den_tau, Prim.den_uncons,
+      Core.Rel.rpair, Core.Rel.graph]
+    constructor
+    · rintro (⟨b1, ⟨b', h1, hxs⟩, hw⟩ | ⟨⟨a, c⟩, ⟨q, hxs, ⟨_, rfl, h1⟩, ⟨_, rfl, hX⟩⟩, hS⟩)
+      · subst h1
+        exact Or.inl ⟨b1, hxs, hw⟩
+      · exact Or.inr ⟨a, q.2, c, by rw [hxs]; exact congrArg (· :: q.2) h1, hX, hS⟩
+    · rintro (⟨a, hxs, hw⟩ | ⟨a, ys, c, hxs, hX, hS⟩)
+      · exact Or.inl ⟨a, ⟨a, rfl, hxs⟩, hw⟩
+      · exact Or.inr ⟨(a, c), ⟨(a, ys), hxs, ⟨a, rfl, rfl⟩, ⟨ys, rfl, hX⟩⟩, hS⟩
+  have key : ∀ xs b, X.den ρ xs b ↔ (Tm.fold1Of w S).den ρ xs b := by
+    intro xs
+    induction xs with
+    | nil =>
+      intro b
+      refine ⟨fun hx => ?_, fun hF => absurd hF (Tm.fold1Of_nil ρ w S b)⟩
+      rcases (hp [] b).1 hx with ⟨a, ha, -⟩ | ⟨a, ys, c, ha, -⟩ <;> cases ha
+    | cons a ys ih =>
+      intro b
+      rw [hp, Tm.fold1Of_cons]
+      constructor
+      · rintro (⟨a', hxs, hw⟩ | ⟨a', ys', c, hxs, hX, hS⟩)
+        · obtain ⟨rfl, rfl⟩ := List.cons.inj hxs
+          exact Or.inl ⟨rfl, hw⟩
+        · obtain ⟨rfl, rfl⟩ := List.cons.inj hxs
+          exact Or.inr ⟨c, (ih c).1 hX, hS⟩
+      · rintro (⟨rfl, hw⟩ | ⟨c, hF, hS⟩)
+        · exact Or.inl ⟨a, rfl, hw⟩
+        · exact Or.inr ⟨a, ys, c, rfl, (ih c).2 hF, hS⟩
+  exact funext fun xs => funext fun b => propext (key xs b)
+
 /-- `All2 R` of an append splits along it. -/
 theorem All2.split_append {α β : Type} {R : α → β → Prop} :
     ∀ {l₁ l₂ : List α} {w : List β}, All2 R (l₁ ++ l₂) w → ∃ w₁ w₂, w = w₁ ++ w₂ ∧ All2 R l₁ w₁ ∧ All2 R l₂ w₂ := by
