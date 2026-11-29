@@ -485,14 +485,14 @@ theorem Tm.powerTm_den (ρ : Val) {A B : Obj} (S Sc : Tm A B) (X : List A.El) (Y
     (Tm.powerTm S Sc).den ρ X Y ↔ (∀ y ∈ Y, ∃ x ∈ X, S.den ρ x y) ∧ ∀ x ∈ X, ∃ y ∈ Y, Sc.den ρ x y := by
   simp [Tm.powerTm, Tm.den, Core.Rel.inter, Core.Rel.recip, Core.Rel.comp, Core.Rel.id, Core.Rel.top, memDen]
 
-/-- `F(F(S)) trans ⊑ trans F(P(S))` as the program elaborates it (B&dM p.180), `S` the variable `0`: the `k`-th
+/-- `F(F(S)) trans ⊑ trans F(P(S))` as the program elaborates it (B&dM p.180), any `S`: the `k`-th
     components of rows related by `F(F(S))` are related by `P(S)`. -/
-theorem Tm.transLax_den {A B : Obj} {k k' : Nat} {os os' oa ob : List Obj} (ρ : Val) :
+theorem Tm.transLax_den {A B : Obj} {k k' : Nat} {os os' oa ob : List Obj} {S : Tm A B} (ρ : Val) :
     Core.Rel.le
       (Tm.den ρ (((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg
-        ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).comp (Tm.transCall B k os oa)))
+        ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S)).comp (Tm.transCall B k os oa)))
       (Tm.den ρ ((Tm.transCall A k' os' ob).comp ((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg
-        (Tm.powerTm (Tm.var 0 : Tm A B))))) := by
+        (Tm.powerTm S)))) := by
   refine Core.Rel.le_iff.2 fun xss zss h => ?_
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.comp] at h ⊢
   obtain ⟨yss, hxy, ht⟩ := h
@@ -569,6 +569,34 @@ theorem Tm.estConcatP_den {B : Obj} {k : Nat} {os : List Obj} (ρ : Val)
   obtain ⟨c, hc, hb⟩ := Core.Rel.le_iff.1 key xss b hxb
   subst hc
   exact ⟨_, rfl, hb⟩
+
+/-- **`transEstConcat`** as the program elaborates it, `S` the variable `0` transitive:
+    `F(F(est(S))) trans F(est(S)) ⊑ trans F(concat est(S))`, `transLax` at `est(S)` then `estConcatP` in each entry. -/
+theorem Tm.transEstConcat_den {B : Obj} {k k' : Nat} {os os' oa ob : List Obj} (ρ : Val)
+    (h : Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm B B).comp (Tm.var 0))) (Tm.den ρ (Tm.var 0 : Tm B B))) :
+    Core.Rel.le
+      (Tm.den ρ ((((Tm.prim mapRow : Tm (.arr (.arr (.arr B))) (.arr (.arr B))).arg
+        ((Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)).arg (Tm.est (pairTest (Tm.var 0 : Tm B B))))).comp
+        (Tm.transCall B k os oa)).comp
+        ((Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)).arg (Tm.est (pairTest (Tm.var 0 : Tm B B))))))
+      (Tm.den ρ ((Tm.transCall (.arr B) k' os' ob).comp
+        ((Tm.prim mapRow : Tm (.arr (.arr (.arr B))) (.arr B)).arg
+          ((Tm.prim (rowOf "concat") : Tm (.arr (.arr B)) (.arr B)).comp (Tm.est (pairTest (Tm.var 0 : Tm B B))))))) := by
+  have htr : ∀ b c d, (pairTest (Tm.var 0 : Tm B B)).den ρ (b, c) (b, c) →
+      (pairTest (Tm.var 0 : Tm B B)).den ρ (c, d) (c, d) → (pairTest (Tm.var 0 : Tm B B)).den ρ (b, d) (b, d) :=
+    fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (Core.Rel.le_iff.1 h b d
+      ⟨c, (Tm.pairTest_den ρ _ b c).1 h1, (Tm.pairTest_den ρ _ c d).1 h2⟩)
+  have key := Rel.Lang.estConcatP_den ((pairTest (Tm.var 0 : Tm B B)).den ρ) htr
+    ((Tm.powerTm (Tm.est (pairTest (Tm.var 0 : Tm B B)))).den ρ) fun X Y hXY => by
+      simpa only [Tm.est_den] using (Tm.powerTm_den ρ _ _ X Y).1 hXY
+  have hl := Tm.transLax_den (S := Tm.est (pairTest (Tm.var 0 : Tm B B))) (k := k) (k' := k') (os := os)
+    (os' := os') (oa := oa) (ob := ob) ρ
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Tm.est_den, Prim.den_concat] at hl ⊢
+  refine Core.Rel.le_iff.2 fun xss z ⟨w, hw, hz⟩ => ?_
+  obtain ⟨v, hv, hpv⟩ := Core.Rel.le_iff.1 hl xss w hw
+  have hc := (mapDen_iff _ _ _).1 (by rw [← mapDen_comp]; exact ⟨w, hpv, hz⟩ :
+    mapDen ((Tm.powerTm (Tm.est (pairTest (Tm.var 0 : Tm B B)))).den ρ ≫ estDen ((pairTest (Tm.var 0 : Tm B B)).den ρ)) v z)
+  exact ⟨v, hv, (mapDen_iff _ _ _).2 ⟨hc.1, fun t ht ht' => Core.Rel.le_iff.1 key _ _ (hc.2 t ht ht')⟩⟩
 
 end Rel.Lang
 
