@@ -152,6 +152,21 @@ def Tm.convInj {A B : Obj} : Tm A B → Option (Rel B A)
   | .alpha F rfl => some (GenK.ofVals _ _ (Tab.alphaConv (F := F)))
   | _ => none
 
+/-- `⦇h⦈ = (α° ≫ F(k)) ≫ h` at `fix F` with `h` free of the variable `k` (`hyloG`'s body for a catamorphism): its `h`.
+    `F(k)` is compared with `PF.map PF.tmAlg F (var k)` node by node (`Expand.Tm.diffAt`, which sees every object and
+    field), since `Tm` has no equality. -/
+def Tm.cataOf? (k : Nat) (A B : Obj) (b : Tm A B) :
+    Option ((F : Lang.PF Obj true) ×' (A = .fix F) ×' {h : Tm (F.app fun _ => B) B // h.size < b.size}) :=
+  match A, B, b with
+  | _, B, .comp (B := M) (.comp (.conv (.alpha F _)) m) h =>
+    if hM : M = F.app fun _ => B then
+      if h.fv.contains k = false &&
+          (Expand.Tm.diffAt _root_.id toString [] ⟨_, _, m⟩
+            ⟨_, _, Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => B) fun _ => .var k⟩).isNone
+      then some ⟨F, rfl, hM ▸ h, by subst hM; simp only [Tm.size]; omega⟩ else none
+    else none
+  | _, _, _ => none
+
 mutual
 /-- `Expand.code`, its shared constants the slots of `η.sh` (`Tm.gen`): a `t` that needs no keys memoised
     (`GenK.memo`), any other its node. -/
@@ -195,9 +210,13 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   | A, B, .mu k w n b => GenK.mu A B w n (b.linIn k) fun X => b.code (η.bind k (GenK.const A B (.ok X)))
   -- children `Tm.kids` reads in no shape bound no recursion: `Expand.node` refuses it, as here
   | A, B, .hylo k w b =>
-    have : ((b.kids k A).getD .zero).size ≤ b.size := Tm.size_kids k A b
-    if (b.kids k A).isNone then .tab (.error s!"Tm.gen: {w} gives the hylo no children (Tm.kids)") else
-    GenK.hylo A B w (((b.kids k A).getD .zero).code η) fun X => b.code (η.bind k (GenK.const A B (.ok X)))
+    -- a catamorphism `⦇h⦈` at `fix F` runs by levels (`GenK.cata`), any other hylo by its nodes
+    match Tm.cataOf? k A B b with
+    | some ⟨F, e, h, hs⟩ => e ▸ GenK.cata F B (h.code η)
+    | none =>
+      have : ((b.kids k A).getD .zero).size ≤ b.size := Tm.size_kids k A b
+      if (b.kids k A).isNone then .tab (.error s!"Tm.gen: {w} gives the hylo no children (Tm.kids)") else
+      GenK.hylo A B w (((b.kids k A).getD .zero).code η) fun X => b.code (η.bind k (GenK.const A B (.ok X)))
   | A, B, .prim r => primGen r A B []
   | _, _, .arg f x => f.argGen η [⟨_, _, x.code η⟩] [x.dem η.dem []]
   -- a slot (`Name.slot?`) is read from the table, computed once per program; where the table has none, built here
@@ -272,6 +291,17 @@ def Tm.argHasCode {A B : Obj} (t : Tm A B) (xs : List (Obj × Obj)) : Bool :=
 termination_by t.size
 decreasing_by all_goals simp only [Tm.size] at *; omega
 end
+
+-- `⦇𝟘⦈` at `fix(1+X)`, the body `(α° ≫ F(k)) ≫ h`: `cataOf?` finds `h`, and not where `h` reads `k` or `F(k)` is another map
+def cataBodyT (h : Tm (NatF.app fun _ => .atom .i64) (.atom .i64)) (m : Tm (NatF.app fun _ => .fix NatF) (NatF.app fun _ => .atom .i64)) :
+    Tm (.fix NatF) (.atom .i64) := .comp (.comp (.conv (.alpha NatF rfl)) m) h
+def cataMapT : Tm (NatF.app fun _ => .fix NatF) (NatF.app fun _ => .atom .i64) :=
+  Lang.PF.map Lang.PF.tmAlg NatF (σ := fun _ => .fix NatF) (τ := fun _ => .atom .i64) fun _ => .var 0
+#guard (Tm.cataOf? 0 _ _ (cataBodyT .zero cataMapT)).isSome
+#guard (Tm.cataOf? 0 _ _ (cataBodyT (.var 0) cataMapT)).isNone
+#guard (Tm.cataOf? 0 _ _ (cataBodyT .zero (Lang.PF.map Lang.PF.tmAlg NatF (σ := fun _ => .fix NatF) (τ := fun _ => .atom .i64) fun _ => .var 1))).isNone
+-- the code it emits, `GenK.cata`, run on the cells `0, 1, 2` of `natX`: six `(cell, w)` rows
+#guard (do pure ((← (GenK.cata NatF (.atom .i64) natH).runE { dom := some ⟨_, natX⟩ }).n == 6) : Except String Bool) matches .ok true
 
 #guard (Tm.comp (Tm.call (A := .long) (B := .long) [] `c none [] .zero) .id).hasCode
 #guard !(Tm.call [] `c none [] (Tm.arg (Tm.zero (A := .long) (B := .long)) (Tm.id (A := .long)))).hasCode
