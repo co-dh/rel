@@ -90,6 +90,7 @@ import Rel.Lang.TestWumpus
 import Rel.Lang.TestFixObj
 import Rel.Lang.TestNullMaxMin
 import Rel.Lang.Test.FoldBase
+import Rel.Lang.Test.TakeDrop
 import Rel.Programs.AllBy
 import Rel.Programs.AnyPull
 import Rel.Programs.Aop.A10_1
