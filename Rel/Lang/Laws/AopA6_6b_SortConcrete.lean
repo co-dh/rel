@@ -124,10 +124,12 @@ def Tm.orderedNotQ (B : Obj) : Tm (.prod B B) (.prod B B) :=
   Tm.id.diff (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.var 1 : Tm B B))))
 
 /-- What breaks `ordered(Q)`: `tails ∋ ⟨at(0),tail⟩ (π₁∼Q ∩ π₂∋)` relates `xs` to `x` at a suffix `h :: t` with `x ∈ t`
-    and not `h Q x`; `at(0)` is `Tm.headAt`, `tail` the call `Tm.tailCall`. -/
+    and not `h Q x`; `at(0)` is `Tm.headAt`, `drop({(∗,1)})` the call `Tm.cutLit`. -/
 def Tm.orderedBad (B : Obj) (os : List Obj) : Tm (.arr B) B :=
   (((Tm.prim (rowOf "tails") : Tm (.arr B) (.arr (.arr B))).comp Tm.mem).comp
-      ((Tm.headAt (B := B)).pair (Tm.tailCall B os))).comp
+      ((Tm.headAt (B := B)).pair (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1
+        .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
+          "000000000000008001000000000000000a0000000000000000"]))).comp
     (((Tm.id : Tm (.prod B (.arr B)) (.prod B (.arr B))).pair (Tm.outr.comp Tm.mem)).comp
       ((Tm.dom ((((Tm.outl : Tm (.prod (.prod B (.arr B)) B) (.prod B (.arr B))).comp Tm.outl).pair Tm.outr).comp
         (Tm.orderedNotQ B))).comp Tm.outr))
@@ -152,8 +154,10 @@ theorem Tm.orderedDef_iff {B : Obj} (ρ : Val) (Q : Core.Rel B.El B.El) (hv : ρ
       fun xs yss => yss = (List.range (xs.length + 1)).map fun k => xs.drop k := Prim.den_tails
   have hH : (Tm.headAt (B := B)).den ρ = fun xs b => ∃ h : 0 < xs.length, b = xs[0]'h :=
     funext fun xs => funext fun b => propext (Tm.headAt_den ρ xs b)
-  have hT : (Tm.tailCall B [B]).den ρ = fun xs ys => ∃ a, xs = a :: ys :=
-    funext fun xs => funext fun ys => propext (Tm.tailCall_den ρ xs ys)
+  have hT : (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) [B] 1 .outr .outl
+      ["0100000000000000010000000000000000000000000000000100000000000000",
+        "000000000000008001000000000000000a0000000000000000"]).den ρ = fun xs ys => ∃ a, xs = a :: ys :=
+    funext fun xs => funext fun ys => propext (Tm.cutLit_dropOne ρ 1 xs ys)
   have hN : (Tm.orderedNotQ B).den ρ = fun p q => p = q ∧ ¬ Q p.1 p.2 := by
     funext p q; apply propext
     simp only [Tm.orderedNotQ, dd, di, Tm.dom_den, dm, dc, dl, dr, dv, Core.Rel.diff, Core.Rel.inter,
