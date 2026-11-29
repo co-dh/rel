@@ -393,13 +393,16 @@ def denAssocEq (a b : Lean.Expr) : MetaM (Option Lean.Expr) := do
   unless ← Meta.isDefEq ra.expr rb.expr do return none
   some <$> Meta.mkEqTrans (← ra.getProof) (← Meta.mkEqSymm (← rb.getProof))
 
-/-- Use definitional equality first, then expose the denotation equations and evaluate typed variable lookups, reading
-    compositions modulo bracketing (`comp_assoc`): a chain is written flat, so a law's `A B` with `B` a chain is
-    `A (B₁ B₂)` where the step's `A B₁ B₂` elaborates left-nested. -/
+/-- Use syntactic (reducible) equality first, then expose the denotation equations and evaluate typed variable lookups,
+    reading compositions modulo bracketing (`comp_assoc`): a chain is written flat, so a law's `A B` with `B` a chain
+    is `A (B₁ B₂)` where the step's `A B₁ B₂` elaborates left-nested; full definitional equality last. -/
 def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) := do
   let proofTy ← Meta.inferType proof
-  if ← Meta.isDefEq proofTy ty then return some proof
-  unless subst && proofTy.getAppFn == ty.getAppFn do return none
+  if ← Meta.withReducible (Meta.isDefEq proofTy ty) then return some proof
+  -- unfolding `Tm.den` by `whnf` reaches every universe's encoded column: two terms that differ only in a call's bound
+  -- variable (`call [1] ix` against `call [0] ix`) cost the program's heartbeats there, where the rules below are cheap
+  let defEq : MetaM (Option Lean.Expr) := do return if ← Meta.isDefEq proofTy ty then some proof else none
+  unless subst && proofTy.getAppFn == ty.getAppFn do return ← defEq
   -- the relation types first (`Eq`'s, `⊑`'s two objects): they assign the citation's open objects, which simp cannot
   let (pa, ta) := (proofTy.getAppArgs, ty.getAppArgs)
   if pa.size == ta.size then
@@ -420,7 +423,7 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
     if r.expr.isConstOf ``True then some <$> Meta.mkOfEqTrue (← r.getProof) else pure none
   let (a, _) ← Meta.simp proofTy ctx #[] (discharge? := some discharge)
   let (b, _) ← Meta.simp ty ctx #[] (discharge? := some discharge)
-  unless ← Meta.isDefEq a.expr b.expr do return none
+  unless ← Meta.isDefEq a.expr b.expr do return ← defEq
   let pr ← a.proof?.elim (pure proof) (Meta.mkEqMP · proof)
   return some (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr))
 
