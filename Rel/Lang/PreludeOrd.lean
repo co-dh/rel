@@ -141,11 +141,11 @@ theorem Tm.ascDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {Q : Ob
     · intro x y; simp only [Tm.den, Val.args, Val.bind, if_true, and_self]; exact hU' x y
     -- `length` is called at `[β]`: its row at `(Obj.arr α).inst [α] [β]`, which is `[β]`
     have hl : ∀ b, Prim.den lengthRow ((Obj.arr (.atom .general)).inst [.general] [(Obj.atom .general).inst ph σ])
-        .long [] zs b ↔ b = Int64.ofNat zs.length :=
+        .long [] zs b ↔ b = Int64.ofNat zs.length ∧ zs.length < 2 ^ 63 :=
       fun b => iff_of_eq (congrFun (congrFun (Prim.den_lengthRow (E := (Obj.atom .general).inst ph σ)) zs) b)
     simp only [Tm.den, Core.Rel.comp, Val.args, Val.bind, if_true, and_self]
     constructor
-    · rintro ⟨b, hb, h⟩; obtain rfl := (hl b).1 hb; obtain ⟨rfl, hb⟩ := (hU' _ _).1 h; exact ⟨rfl, hb⟩
-    · rintro ⟨rfl, hb⟩; exact ⟨_, (hl _).2 rfl, (hU' _ _).2 ⟨rfl, hb⟩⟩
+    · rintro ⟨b, hb, h⟩; obtain ⟨rfl, -⟩ := (hl b).1 hb; obtain ⟨rfl, hb⟩ := (hU' _ _).1 h; exact ⟨rfl, hb⟩
+    · rintro ⟨rfl, hb⟩; exact ⟨_, (hl _).2 ⟨rfl, hs⟩, (hU' _ _).2 ⟨rfl, hb⟩⟩
 
 end Rel.Lang

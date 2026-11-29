@@ -490,7 +490,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   [`E(R)`], [`(∋R)÷∋`：`∋` 行 → `≫` 行 → `lam` 行],
   [`τ` = `Λ(𝟙)`], [`𝟙` on `X` = `dom ⟨X, X⟩`（`asc → seen → gather`）→ `lam` 行；其中 `X` 与表共 `N` 行，`N ≥ 2^63` 拒绝。`τ ≜ Λ(𝟙)` 是 prelude 定义，`Tm.τDef_den`（9fee149）],
   [`setify` = `Λ(∋)`], [`∋` 行 → `lam` 行],
-  [`length`], [格界 → `scan(sub)` 得宽 `e − s`；payload `m ≥ 2^63` 拒绝。是 `fold` 定义（§1、§7「`prims` 行改为
+  [`length`], [格界 → `scan(sub)` 得宽 `e − s`；payload `m ≥ 2^63` 拒绝；行的 den 在 |xs| ≥ 2^63 时无像。是 `fold` 定义（§1、§7「`prims` 行改为
     `fold`」）的融合形式，定理 `⟦length 行⟧ = ⟦fold 定义⟧` 即 `Tm.lengthDef_den`（已证）],
   [`at(k)`], [格界 → `scan` 测 `k < e − s` → where → `gather`（格，及 payload 第 `s + k` 个）；`m + k ≥ 2^63` 拒绝],
   [`est(Q)`], [`G = ∋`、`D = ran ⟨G, G⟩`、`V = ran G`；`Y = (D − Q(D)) − ran ⟨V, V⟩`（失败的对，去掉对角）；

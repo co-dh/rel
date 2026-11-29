@@ -275,12 +275,12 @@ theorem Tm.cut2_plus_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t
 
 /-- `lengthRow` at `[E] ⟶ ℕ` is the count of its list. -/
 theorem Prim.den_lengthRow {E : Obj} :
-    Prim.den lengthRow (.arr E) .long [] = fun (xs : List E.El) w => w = Int64.ofNat xs.length := by
+    Prim.den lengthRow (.arr E) .long [] = fun (xs : List E.El) w => w = Int64.ofNat xs.length ∧ xs.length < 2 ^ 63 := by
   have ho : ∀ ps, lengthRow.objs (.arr E) .long ps = some [E, .long] := by
     simp [Prim.objs, Option.orElse, lengthRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == lengthRow.sym) =
-      some ⟨RowCode.length, fun _ _ xs w => w = Int64.ofNat xs.length⟩ := rfl
+      some ⟨RowCode.length, fun _ _ xs w => w = Int64.ofNat xs.length ∧ xs.length < 2 ^ 63⟩ := rfl
   unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- At an atom no float, `sumDen` is the fold of `stepAt t add` from the word `0`, the definition `⦇[0, plus]⦈`'s
