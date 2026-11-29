@@ -115,11 +115,6 @@ theorem ColB.shift_kscan {o : Bool} {n : USize} {s : UInt64} {x z : ColB o .i64 
 
 /-! ### `Grows` -/
 
-theorem Grows.guard (c : Nat) (msg : String) (as : Array Nat) : Grows (Plan.guard c msg as) := by
-  unfold Plan.guard discard
-  exact Grows.bind (Grows.ite (Grows.pure _) ((Grows.bind (Grows.emit rfl _) fun _ => Grows.pure _).bind
-    fun _ => Grows.pure _)) fun _ => Grows.pure _
-
 -- reducible only: a leaf `concatB` (well-founded) must not be unfolded by a failing `exact`
 local macro "growsC" : tactic => `(tactic| repeat' first
   | with_reducible exact Grows.pure _ | with_reducible exact Grows.throw _
@@ -296,13 +291,6 @@ theorem Typed.catColBOf {m : Nat} {t : QAtomicType} {n n₁ n₂ x y : Nat} (h1 
     (Typed.listB (rs := [x', y']) (by intro a ha; simp at ha; omega)).bind fun l hl =>
     (Typed.lit _).bind fun c4 h4 => (Typed.lit _).bind fun c5 h5 =>
     (Typed.callKOf fun fs a ha _ => useTy_kscan fs _ rfl a ha).bind fun o ho => Typed.nth ho 0 "kscan"
-
-theorem Typed.guard {m : Nat} {c : Nat} {msg : String} {as : Array Nat} (hc : m ≤ c) (has : ∀ a ∈ as, m ≤ a) :
-    Typed m (fun _ : Unit => True) (Plan.guard c msg as) := by
-  unfold Plan.guard discard
-  exact (Typed.ite hc (Typed.pure fun _ h => by simp at h)
-    ((Typed.emitGe (i := .fail msg as) (by simpa [reads] using has) 0).bind fun _ _ => Typed.pure fun _ h => by simp at h)).bind
-    fun _ _ => Typed.pure trivial
 
 /-- `concatColB` of columns of at most `k` nodes, given `concatB` of fewer than `k`: the row count `n` is a register above
     `m` or captured (of `S`), every register it answers is too. -/

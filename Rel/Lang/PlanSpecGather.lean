@@ -1171,10 +1171,12 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
   have hN := Vals.nub_n_lt hnub
   unfold nubB
   simp only [bind_assoc]
-  refine nubBoundB_builds hn (by rw [USize.lt_iff_toNat_lt]; simpa using hN) fun R hR => ?_
+  have h63 : (2 ^ 63 : USize).toNat = 2 ^ 63 := by
+    rw [USize.toNat_pow]; rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
+  refine nubBoundB_builds hn (by rw [USize.lt_iff_toNat_lt]; omega) fun R hR => ?_
   obtain ⟨ys0, rfl⟩ := hR.exists_app
-  exact nubFunB_builds A hcs (mapM_extends hR hx) (hR hn) hnub hz hsc hfo fun fg2 k cs' ys he hf ho hs hr =>
-    hkk fg2 k cs' (ys0 ++ ys) he hf ho hs (by rwa [← Array.append_assoc])
+  exact nubFunB_builds A hcs (mapM_extends hR hx) (hR hn) hnub hz hsc hfo fun fg2 k cs' ys he hf ho hs hr => by
+    rw [Array.append_assoc]; exact hkk fg2 k cs' (ys0 ++ ys) he hf ho hs (by rwa [← Array.append_assoc])
 
 /-- **`canonT` builds `Tab.canon`**: the table `T` of a key side of `a` and a value side of `b`, its registers
     holding `R`, `R.canon = R'`: `nubB` of the pair side (`nubB_builds` at `a × b`), split back at `T.key`'s length;

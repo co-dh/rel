@@ -2471,6 +2471,11 @@ theorem Grows.ascSeenB (n : Nat) (cs : Cols) : Grows (Plan.ascSeenB n cs) := by
   unfold Plan.ascSeenB; grows
   all_goals first | exact Grows.funV fun n X Ts => (Grows.ascSeenOnB _ _).bind fun _ => Grows.pure _
 
+theorem Grows.guard (c : Nat) (msg : String) (as : Array Nat) : Grows (Plan.guard c msg as) := by
+  unfold Plan.guard discard
+  exact Grows.bind (Grows.ite (Grows.pure _) ((Grows.bind (Grows.emit rfl _) fun _ => Grows.pure _).bind
+    fun _ => Grows.pure _)) fun _ => Grows.pure _
+
 theorem Grows.nubBoundB (n : Nat) : Grows (Plan.nubBoundB n) := by
   unfold Plan.nubBoundB
   exact (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => Grows.guard _ _ _
@@ -3437,6 +3442,13 @@ theorem Typed.nubBody {m n : Nat} (cs : Cols) (hn : m ≤ n) (hcs : AllGe m (Col
   rcases ha with rfl | ha
   · exact hk
   · exact hcs' a ha
+
+theorem Typed.guard {m : Nat} {c : Nat} {msg : String} {as : Array Nat} (hc : m ≤ c) (has : ∀ a ∈ as, m ≤ a) :
+    Typed m (fun _ : Unit => True) (Plan.guard c msg as) := by
+  unfold Plan.guard discard
+  exact (Typed.ite hc (Typed.pure fun _ h => by simp at h)
+    ((Typed.emitGe (i := .fail msg as) (by simpa [reads] using has) 0).bind fun _ _ => Typed.pure fun _ h => by simp at h)).bind
+    fun _ _ => Typed.pure trivial
 
 theorem Typed.nubBoundB {m n : Nat} (hn : m ≤ n) : Typed m (fun _ => True) (Plan.nubBoundB n) := by
   unfold Plan.nubBoundB
