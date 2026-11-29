@@ -198,16 +198,6 @@ theorem Lang.PF.nX_spec : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} �
       split <;> simp [Lang.PF.Sh]
       · rw [UInt64.add_comm]; exact UInt64.sub_add_cancel _ _
 
-/-- `Arr.of` keeps the payload it accepts. -/
-theorem Arr.of_enc {t : QAtomicType} {n : USize} {e : Enc} {w : String} {y : Arr t n} (h : Arr.of t n e w = .ok y) :
-    y.enc = e := by
-  unfold Arr.of at h
-  split at h
-  · split at h
-    · cases h; rfl
-    · cases h
-  · cases h
-
 /-- **`Lang.PF.childCount` is the number of `X` places of each shape row**: row `i` is `F`'s count of `Lang.PF.row c i`,
 as an `i64` (the count mod `2^64`: a shape's count is not bounded below `2^63` for an arbitrary `F`). -/
 theorem Lang.PF.childCount_spec {F : Lang.PF Obj true} {m : USize} (c : Lang.PF.Cols false F m) {y : Arr .i64 m}

@@ -107,15 +107,6 @@ theorem sliceRows_congr {α : Type} {o o' : Bool} {n n' m : USize} {lo hi : ColB
     (h₂ : (ColB.get hi i).toInt = (ColB.get hi' i').toInt) : sliceRows lo hi i r = sliceRows lo' hi' i' r := by
   simp only [sliceRows, h₁, h₂]
 
-theorem Arr.of_enc {t : QAtomicType} {n : USize} {w : String} {y : Arr t n} (a : Arr t n)
-    (h : Arr.of t n a.enc w = .ok y) : y = a := by
-  unfold Arr.of at h
-  split at h
-  · split at h
-    · cases h; rfl
-    · cases h
-  · cases h
-
 /-- **`ColB.bound`**: a row that is a value `≥ 0` reads unchanged, a null row (`o = true`) reads `0`. -/
 theorem ColB.bound_get {o : Bool} {n : USize} {x : ColB o .i64 n} {y : Arr .i64 n} (h : ColB.bound x = .ok y)
     (i : Fin n.toNat) : (ColB.get (o := false) y i).toInt = max (ColB.get x i).toInt 0 ∨
@@ -128,7 +119,7 @@ theorem ColB.bound_get {o : Bool} {n : USize} {x : ColB o .i64 n} {y : Arr .i64 
     split at h; · cases h
     rename_i s hs
     obtain ⟨a, rfl, ha⟩ := Opt.maxZero x hz hs
-    rw [Arr.of_enc a h]; exact .inl (ha i)
+    rw [Subtype.ext (Arr.of_enc h)]; exact .inl (ha i)
 
 /-- **`Vals.child`**: a well-formed side of cells whose owned row `i` is the tree `x[i]`'s preorder rows (each read as
 its shape, `Lang.PF.shOf`), an unowned row the empty cell. -/

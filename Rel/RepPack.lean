@@ -762,4 +762,14 @@ theorem pack_holds {k v : Obj} {R R' : Tab k v} (h : R.pack = .ok R') (wR : R.WF
 
 end Tab
 
+/-- `Arr.of` keeps the payload it accepts. -/
+theorem Arr.of_enc {t : QAtomicType} {n : USize} {e : Enc} {w : String} {y : Arr t n} (h : Arr.of t n e w = .ok y) :
+    y.enc = e := by
+  unfold Arr.of at h
+  split at h
+  · split at h
+    · cases h; rfl
+    · cases h
+  · cases h
+
 end Rel
