@@ -165,4 +165,55 @@ def binK : Vals (.fix Bin) 2 := ⟨1, Arr.ofFn .i64 2 fun _ => 0, Arr.ofFn .i64 
     Tab.rollF (B := .fix Bin) (Lang.PF.ofV r) (⟨1, Arr.ofFn .i64 1 fun _ => 0, Arr.ofFn .i64 1 fun _ => 1,
       Arr.ofFn .i64 1 fun _ => 0, (Arr.bools 1 fun _ => false, (), ((), ()))⟩ : Vals (.fix Bin) 1) : Except String _) matches .error _
 
+/-! ### `levels`: steps 1-2 of the level run (architecture §8.7.1)
+
+The nodes of the demanded cells, laid out by relative depth. Node rows come from the cells' widths (`expand`) and are
+sorted stably by relative depth (`kasc`), so a level lists its nodes cell after cell, each cell in preorder; `kseen` gives
+the level bounds. In that order the children of a level's `j`-th node are the next level's rows `[s j, s j + m j)`, `m`
+the node's child count (`Lang.PF.nX` of its shape row) and `s` the prefix sum of `m` within the level: no `p`, no join. -/
+
+/-- The nodes of the demanded cells in level order, `T` rows: `row` the payload row of each node, `nlev` the number of
+levels, `lev` each node's level (words), `first` each level's first node (words), `m` each node's child count and `s`
+the sum of `m` over the nodes before it in its level. -/
+structure Levels where
+  T : USize
+  row : Enc
+  nlev : Nat
+  lev : Enc
+  first : Enc
+  m : Enc
+  s : Enc
+
+/-- **`levels`** of the `n` cells of a `fix F` column (`Levels`). -/
+def Tab.levels {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) : Except String Levels :=
+  match X with
+  | ⟨m, lo, hi, d, S⟩ => do
+    let (T, G, u) ← expand n (← colMap .sub n hi.enc lo.enc)
+    let b ← kgather T G n lo.enc
+    let r ← colMap .add T b u
+    let dn ← colMap .sub T (← kgather T r m d.enc) (← kgather T b m d.enc)
+    match ← kasc T [(.atom .i64, dn)] with
+    | ([dv], p) => do
+      let (k, g, f) ← kseen T [(.atom .i64, dv)]
+      let r' ← kgather T p T r
+      let c ← kgather T r' m (← Lang.PF.nX S)
+      let e ← colMap .sub T (← colPrefix .add T c) c
+      let s ← colMap .sub T e (← kgather T g k.toUSize (← kgather k.toUSize f T e))
+      pure ⟨T, r', k, g, f, c, s⟩
+    | (vs, _) => throw s!"levels: kasc returned {vs.length} columns for one key"
+
+/-- Nodes `N L L` and `N N L L L` (preorder, depths `0 1 1`, `0 1 2 2 1`): cell 0 the whole tree, cell 1 its first
+subtree. -/
+def binT : Vals (.fix Bin) 2 := ⟨5, Arr.ofFn .i64 2 fun j => if j.1 = 0 then 0 else 1,
+  Arr.ofFn .i64 2 fun j => if j.1 = 0 then 5 else 4,
+  Arr.ofFn .i64 5 fun j => #[0, 1, 2, 2, 1][j.1]?.getD 0,
+  (Arr.bools 5 (· < 2), (), ((), ()))⟩
+
+-- level 0: both roots, level 1: their children, cell 0 then cell 1, level 2: cell 0's two leaves
+#guard match Tab.levels binT with
+  | .ok L => let l (e : Enc) (k : USize) := (Enc.raw .i64 k e).toList.map (·.toNat)
+    L.T == 8 && L.nlev == 3 && l L.row 8 == [0, 1, 1, 4, 2, 3, 2, 3] && l L.lev 8 == [0, 0, 1, 1, 1, 1, 2, 2] &&
+    l L.first 3 == [0, 2, 6] && l L.m 8 == [2, 2, 2, 0, 0, 0, 0, 0] && l L.s 8 == [0, 2, 0, 2, 2, 2, 0, 0]
+  | .error _ => false
+
 end Rel
