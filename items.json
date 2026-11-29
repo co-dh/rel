@@ -5456,10 +5456,10 @@
   "mark": "▶",
   "what": "列表对象 [A] 定义为 fix(1+A×X)：F 即 type functor，nil/cons 为 initial algebra，cons/concat 方形由 fold 定律推出",
   "content": "owner 2026-11-29 chose F. Design first (fable): how Obj.arr / mapRow become the fix(G) of FIXF-8a while the Arr implementation stays; then pieces.",
-  "note": "design e2d4948; owner 2026-11-29 switched G→H (accept fix(1+A×X), fix(1+X×A), fix(A+A×X)); LF-H re-design running; LF-1,2,3a,3b,4a,6 merged",
+  "note": "design e2d4948; owner 2026-11-29 switched G→H (accept fix(1+A×X), fix(1+X×A), fix(A+A×X)); LF-1..6c, LF-7 (arch doc 45ad7a9), LF-9 (genFold/qFold as fold1 on fix(NE), 7a3add7), diagram regen b694252 merged. Left: runnable nil° for α°α value tests, doc PDFs recompile, LF-8 (optional); open owner question implicit nil (A/B/C)",
   "deps": [],
-  "hold": "pieces running as LF-4c, LF-5, LF-6c agents",
-  "sha": null
+  "hold": "owner question: implicit nil (A default nil / B keep writing nil / C ne folds only — C done)",
+  "sha": "45ad7a9"
  },
  {
   "id": "TAKEDROP",
