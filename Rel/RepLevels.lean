@@ -627,4 +627,32 @@ theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F :
       have hgi := hgT (Fs[(xs.getD (g.getD q 0) (0, 0)).1] + i) (by omega)
       exact (har (g.getD (Fs[(xs.getD (g.getD q 0) (0, 0)).1] + i) 0) (by omega)).symm
 
+/-- **The children of a level, by position** (c8.2, architecture §8.7.1): the `j`-th child, `j` below the arity, of the
+`p`-th node of level `k` is the entry of level `k + 1` at `Σ_{i<p} arity(level k [i]) + j` (the `s` word of the node's sorted
+row, once its level's nodes are `g[F[k] + p]`). -/
+theorem levels_child_pos {xs : List (Nat × Nat)} (h : DepthForest xs) (k p j : Nat) (hp : p < (levelOf xs k).length)
+    (hj : j < (xs.getD ((levelOf xs k).getD p 0) (0, 0)).2) :
+    ∃ i, (levelOf xs (k + 1))[((List.range p).map fun i => (xs.getD ((levelOf xs k).getD i 0) (0, 0)).2).sum + j]? =
+        some i ∧ parentOf xs i = some ((levelOf xs k).getD p 0) := by
+  have hl := levels_parents h k
+  have hg : (List.range (levelOf xs k).length).map ((levelOf xs k).getD · 0) = levelOf xs k :=
+    List.ext_getElem (by simp) fun t h1 h2 => by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
+  have hf : (levelOf xs k).flatMap (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) =
+      ((List.range (levelOf xs k).length).map fun p =>
+        List.replicate (xs.getD ((levelOf xs k).getD p 0) (0, 0)).2 (some ((levelOf xs k).getD p 0))).flatten := by
+    conv => lhs; rw [← hg]
+    rw [List.flatMap_def, List.map_map]; rfl
+  have := getElem?_flatten_runs (fun p =>
+    List.replicate (xs.getD ((levelOf xs k).getD p 0) (0, 0)).2 (some ((levelOf xs k).getD p 0))) _ p j hp
+    (by simpa using hj)
+  simp only [List.length_replicate] at this
+  rw [← hf, ← hl, List.getElem?_map, List.getElem?_replicate] at this
+  cases e : (levelOf xs (k + 1))[((List.range p).map fun i => (xs.getD ((levelOf xs k).getD i 0) (0, 0)).2).sum + j]? with
+  | none =>
+    rw [e] at this; simp only [Option.map_none] at this
+    simp [List.getD_eq_getElem?_getD] at hj this; omega
+  | some i =>
+    rw [e] at this; simp only [Option.map_some, if_pos hj, Option.some.injEq] at this
+    exact ⟨i, rfl, this⟩
+
 end Rel
