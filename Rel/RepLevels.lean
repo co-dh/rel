@@ -2,6 +2,9 @@ module
 
 public import Rel.RepCata
 public import Rel.RepWhere
+public import Rel.RepSeen
+public import Rel.RepMerge
+public import Rel.Lang.GenKFold
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -89,14 +92,14 @@ theorem levels_prologue {n m T : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {w
 /-- **A stable grade by `key` keeps each key class in index order**: the class `k` read through the grade is the
 class read in place (`levelOf` is the latter when `key` is a node's depth). -/
 theorem grade_filter {g : List Nat} {N : Nat} {le : Nat → Nat → Bool} (key : Nat → Nat)
-    (hle : ∀ i j, le i j = true ↔ key i ≤ key j) (hp : g.Perm (List.range N))
+    (hle : ∀ i < N, ∀ j < N, le i j = true ↔ key i ≤ key j) (hp : g.Perm (List.range N))
     (hs : g.Pairwise fun i j => le i j = true ∧ (le j i = true → i < j)) (k : Nat) :
     g.filter (key · == k) = (List.range N).filter (key · == k) := by
   apply List.Perm.eq_of_pairwise (le := (· < ·)) (fun a b _ _ h1 h2 => by omega) _
     (List.pairwise_lt_range.filter _) (hp.filter _)
   refine List.Pairwise.imp_of_mem (fun {a b} ha hb h => ?_) (hs.filter _)
-  simp only [List.mem_filter, beq_iff_eq] at ha hb
-  exact h.2 ((hle b a).2 (by omega))
+  simp only [List.mem_filter, beq_iff_eq, hp.mem_iff, List.mem_range] at ha hb
+  exact h.2 ((hle b hb.1 a ha.1).2 (by omega))
 
 /-- Positions of a list holding `k` under `key`, mapped through the list, are its elements holding `k`. -/
 theorem filter_positions (g : List Nat) (key : Nat → Nat) (k : Nat) :
@@ -105,5 +108,234 @@ theorem filter_positions (g : List Nat) (key : Nat → Nat) (k : Nat) :
     List.ext_getElem (by simp) fun t h1 h2 => by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
   conv => rhs; rw [← hg]
   rw [List.filter_map]; rfl
+
+theorem dropZ_len : ∀ st : List Nat, (st.dropWhile (· == 0)).length ≤ st.length
+  | [] => by simp
+  | a :: t => by simp only [List.dropWhile_cons]; split <;> simp <;> have := dropZ_len t <;> omega
+
+/-- **`depthBadAt` that finds no node reads depths as nonnegative counts**: row `i` of the scanned span has
+`ds[i] - base = D` for a natural `D`, at most the stack's length plus the rows passed since `j`. -/
+theorem depthBadAt_nonneg {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (base : Int) :
+    ∀ fuel j st, depthBadAt ar rs ds base fuel j st = none → ∀ i, j ≤ i → i < j + fuel → i < rs.size →
+      ∃ D : Nat, (ds[i]?.getD 0) - base = D ∧ D ≤ st.length + (i - j)
+  | 0, j, st, _, i, h1, h2, _ => by omega
+  | fuel + 1, j, st, h, i, h1, h2, h3 => by
+    have hj : j < rs.size := by omega
+    simp only [depthBadAt, hj, ↓reduceDIte] at h
+    have hl := dropZ_len st
+    by_cases he : (ds[j]?.getD 0 - base == ((st.dropWhile (· == 0)).length : Int)) = true
+    · simp only [he, if_true] at h
+      simp only [beq_iff_eq] at he
+      by_cases hij : i = j
+      · subst hij; exact ⟨_, he, by omega⟩
+      · obtain ⟨D, hD, hD2⟩ := depthBadAt_nonneg ar rs ds base fuel (j + 1) _ h i (by omega) (by omega) h3
+        refine ⟨D, hD, ?_⟩
+        rcases hS : st.dropWhile (· == 0) with _ | ⟨k, r⟩ <;> simp only [hS, List.length_cons, List.length_nil] at hD2 hl <;> omega
+    · simp only [he] at h; cases h
+
+/-- Words whose Int64 values differ by the natural `D < 2^63` subtract (as words) to `D`. -/
+theorem word_diff (x y : UInt64) (D : Nat) (hD : D < 2 ^ 63) (h : x.toInt64.toInt - y.toInt64.toInt = (D : Int)) :
+    x - y = D.toUInt64 := by
+  unfold Int64.toInt BitVec.toInt at h
+  have e1 : x.toInt64.toBitVec.toNat = x.toNat := rfl
+  have e2 : y.toInt64.toBitVec.toNat = y.toNat := rfl
+  rw [e1, e2] at h
+  apply UInt64.toNat_inj.1
+  have hDn : D.toUInt64.toNat = D := by simp [Nat.toUInt64]; omega
+  rw [UInt64.toNat_sub, hDn]
+  have := x.toNat_lt; have := y.toNat_lt
+  split at h <;> split at h <;> omega
+
+/-- `treeCheck`'s `ds`: its entry `j` is row `j` of `d`. -/
+theorem ofFn_ds {m : USize} (d : Arr .i64 m) (j : Nat) (hj : j < m.toNat) :
+    (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[j]?.getD 0 = (d.get ⟨j, hj⟩).toInt := by
+  simp [hj]
+
+/-- **The `dn` word is the depth** (step c6.1): in a cell `[a, a + w)` that `depthBadAt` passes, row `a + u`'s word
+`d[a + u] - d[a]` is its depth `(ds[a + u] - ds[a]).toNat` (what `depthRows` reads), a natural below `2^63`. -/
+theorem dn_depth {α : Type} {m : USize} (d : Arr .i64 m) (ar : α → Nat) (rs : Array α) {a w u : Nat}
+    (hw : w < 2 ^ 63) (hu : u < w) (ha : a < m.toNat) (hau : a + u < m.toNat) (hrs : a + u < rs.size)
+    (hbad : depthBadAt ar rs (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
+      ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[a]?.getD 0) w a [] = none) :
+    (raw .i64 m d.enc)[a + u]?.getD 0 - (raw .i64 m d.enc)[a]?.getD 0 =
+      ((((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[a + u]?.getD 0) -
+        ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[a]?.getD 0)).toNat).toUInt64 := by
+  obtain ⟨D, hD, hD2⟩ := depthBadAt_nonneg ar rs _ _ w a [] hbad (a + u) (by omega) (by omega) hrs
+  rw [hD, Int.toNat_natCast]
+  rw [ofFn_ds d _ hau, ofFn_ds d _ ha] at hD
+  rw [Arr.get_i64, Arr.get_i64] at hD
+  exact word_diff _ _ D (by simp at hD2; omega) hD
+
+/-- The `kasc` key of a depth: the order code of its word. -/
+def depKey (a : Nat) : List UInt64 := [ordCode 8 false true a.toUInt64]
+
+theorem depKey_inj {a b : Nat} (ha : a < 2 ^ 63) (hb : b < 2 ^ 63) : depKey a = depKey b ↔ a = b := by
+  have h1 := Lang.ordCode_i64_nonneg ha
+  have h2 := Lang.ordCode_i64_nonneg hb
+  simp only [depKey, List.cons.injEq, and_true]
+  constructor
+  · intro h; have := congrArg UInt64.toNat h; omega
+  · rintro rfl; rfl
+
+/-- A null-free `i64` key column is its words' order codes. -/
+theorem ascKeys_i64 (T : USize) {dn : Enc} (hn : hasNul dn = false) :
+    ascKeys T [(.atom .i64, dn)] = [(raw .i64 T dn).map (ordCode 8 false true)] := by
+  simp [ascKeys, ascKey, nulCodes, nulWords, hn, ascOrd, ascLayout, orderKind]
+  intro a _; rfl
+
+/-- Row `i` of the code column of depths `dep` is `depKey (dep i)`. -/
+theorem dn_code {T : USize} {dn : Enc} {dep : Nat → Nat} (hs : (raw .i64 T dn).size = T.toNat)
+    (hd : ∀ t < T.toNat, (raw .i64 T dn)[t]?.getD 0 = (dep t).toUInt64) {i : Nat} (hi : i < T.toNat) :
+    ((raw .i64 T dn).map (ordCode 8 false true))[i]?.getD 0 = ordCode 8 false true (dep i).toUInt64 := by
+  have h := hd i hi
+  rw [Array.getElem?_eq_getElem (by omega), Option.getD_some] at h
+  rw [Array.getElem?_map, Array.getElem?_eq_getElem (by omega)]
+  simp [h]
+
+/-- On depths below `2^63`, `lexLe` of the code column is the order of the depths. -/
+theorem dn_lexLe {T : USize} {dn : Enc} {dep : Nat → Nat} (hs : (raw .i64 T dn).size = T.toNat)
+    (hd : ∀ t < T.toNat, (raw .i64 T dn)[t]?.getD 0 = (dep t).toUInt64) (h63 : ∀ t < T.toNat, dep t < 2 ^ 63)
+    {i j : Nat} (hi : i < T.toNat) (hj : j < T.toNat) :
+    lexLe [(raw .i64 T dn).map (ordCode 8 false true)] i j = true ↔ dep i ≤ dep j := by
+  have h1 := Lang.ordCode_i64_nonneg (h63 i hi)
+  have h2 := Lang.ordCode_i64_nonneg (h63 j hj)
+  simp only [lexLe, dn_code hs hd hi, dn_code hs hd hj, Bool.and_true, Bool.or_eq_true, decide_eq_true_eq,
+    beq_iff_eq]
+  constructor
+  · rintro (h | h)
+    · have := UInt64.lt_iff_toNat_lt.1 h; omega
+    · have := congrArg UInt64.toNat h; omega
+  · intro h
+    rcases Nat.lt_or_eq_of_le h with h | h
+    · exact Or.inl (UInt64.lt_iff_toNat_lt.2 (by omega))
+    · exact Or.inr (by rw [h])
+
+/-- **The kasc step of `Tab.levels`** (c6.2): sorting the nodes by their depths `dep` (the `dn` words) answers one sorted
+column `dv` and a grade `g` that is a permutation of the nodes, keeps each depth's nodes in node order (`grade_filter`),
+puts the depths in order, and sorted row `q` has the key `depKey (dep g[q])` (what `kseen` reads). -/
+theorem levels_kasc {T : USize} {dr db dn : Enc} {dep : Nat → Nat} (hdn : colMap .sub T dr db = .ok dn)
+    (hd : ∀ t < T.toNat, (raw .i64 T dn)[t]?.getD 0 = (dep t).toUInt64) (h63 : ∀ t < T.toNat, dep t < 2 ^ 63)
+    {vs : List Enc} {p : Enc} (ha : kasc T [(.atom .i64, dn)] = .ok (vs, p)) :
+    ∃ (dv : Enc) (g : List Nat), vs = [dv] ∧ g.Perm (List.range T.toNat) ∧ raw .i64 T p = (g.map Nat.toUInt64).toArray ∧
+      (∀ k, g.filter (dep · == k) = (List.range T.toNat).filter (dep · == k)) ∧
+      (g.Pairwise fun i j => dep i ≤ dep j) ∧
+      ∀ q < T.toNat, seenKey T [(.atom .i64, dv)] q = depKey (dep (g.getD q 0)) := by
+  obtain ⟨-, hwf, hnn⟩ := colMap_closed (by lockstep) hdn
+  have hs := size_raw (t := .i64) T dn hwf (by decide) (by decide) (by decide)
+  obtain ⟨-, -, hperm, hvl, -⟩ := asc_perm T _ vs p ha
+  obtain ⟨dv, rfl⟩ : ∃ dv, vs = [dv] := by
+    match vs, hvl with
+    | [dv], _ => exact ⟨dv, rfl⟩
+  obtain ⟨-, -, hraw, hseen⟩ := kasc_grade ha (fun x hx => ⟨.i64, by simp at hx; subst hx; exact hwf⟩)
+  obtain ⟨hgp, hgs⟩ := ascGrade_spec T.toNat (ascKeys T [(.atom .i64, dn)])
+  rw [ascKeys_i64 T hnn] at hgp hgs hraw
+  simp only [ascKeys_i64 T hnn] at hseen
+  refine ⟨dv, _, rfl, hgp, hraw, fun k => ?_, ?_, fun q hq => ?_⟩
+  · exact grade_filter (le := lexLe [(raw .i64 T dn).map (ordCode 8 false true)]) dep
+      (fun i hi j hj => dn_lexLe hs hd h63 hi hj) hgp hgs k
+  · refine List.Pairwise.imp_of_mem (fun {a b} ha hb h => ?_) hgs
+    rw [hgp.mem_iff, List.mem_range] at ha hb
+    exact (dn_lexLe hs hd h63 ha hb).1 h.1
+  · have hql : q < (ascGrade T.toNat [(raw .i64 T dn).map (ordCode 8 false true)]).length := by
+      rw [hgp.length_eq]; simpa using hq
+    have hz : (List.map (fun x => x.fst) [((AscKey.atom QAtomicType.i64), dn)]).zip [dv] = [(.atom .i64, dv)] := rfl
+    rw [hz] at hseen
+    rw [hseen q hql]
+    have hm := (hgp.mem_iff (a := _)).1 (List.getElem_mem hql)
+    rw [List.mem_range] at hm
+    simp only [seenKey, ascKeys_i64 T hnn, List.map_cons, List.map_nil, dn_code hs hd hm, depKey,
+      List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hql, Option.getD_some]
+
+/-- **Groups of a depth-sorted key column are the depths** (c6.3): where the keys `K` of `T` rows are equal exactly when
+their depths `D` are, `D` is nondecreasing and no depth below an occurring one is missing, row `q` is in group `D q`, and
+the first row of group `j` is the least row of depth `j`. -/
+theorem groups_depth {K : Nat → List UInt64} {D : Nat → Nat} {T : Nat}
+    (hK : ∀ a < T, ∀ b < T, K a = K b ↔ D a = D b) (hmono : ∀ a b, a ≤ b → b < T → D a ≤ D b)
+    (hcont : ∀ q < T, ∀ v < D q, ∃ q' < T, D q' = v) :
+    (∀ q < T, groupOf K T q = D q) ∧ ∀ j (hj : j < (firstsOf K T).length),
+      (firstsOf K T)[j] < T ∧ D (firstsOf K T)[j] = j ∧ ∀ q < (firstsOf K T)[j], D q ≠ j := by
+  obtain ⟨fp, hmem, hg, hg4, -, hf⟩ := firsts_spec K T
+  have runs : ∀ a b c, a ≤ b → b ≤ c → c < T → K a = K c → K b = K a := fun a b c h1 h2 h3 h4 => by
+    have e := (hK a (by omega) c h3).1 h4
+    have := hmono a b h1 (by omega); have := hmono b c h2 h3
+    exact (hK b (by omega) a (by omega)).2 (by omega)
+  have hA : ∀ v, ∀ q < T, D q = v → groupOf K T q = v := by
+    intro v
+    induction v using Nat.strongRecOn with
+    | _ v ih =>
+    intro q hq hDq
+    cases v with
+    | zero =>
+      have h0 : D 0 = 0 := by
+        refine Decidable.byContradiction fun hne => ?_
+        obtain ⟨q', hq', hD'⟩ := hcont 0 (by omega) 0 (by omega)
+        have := hmono 0 q' (by omega) hq'; omega
+      obtain ⟨hj, hle, -⟩ := hf 0 (by omega)
+      have hz : groupOf K T 0 = 0 := by
+        refine Decidable.byContradiction fun hne => ?_
+        have := List.pairwise_iff_getElem.1 fp 0 (groupOf K T 0) (by omega) hj (by omega)
+        omega
+      rw [← hz]; exact (hg q hq 0 (by omega)).2 ((hK q hq 0 (by omega)).2 (by omega))
+    | succ v =>
+      obtain ⟨q', hq', hD'⟩ := hcont q hq v (by omega)
+      have hq'q : q' < q := by
+        refine Decidable.byContradiction fun hc => ?_
+        have := hmono q q' (by omega) hq'; omega
+      have hne : K q' ≠ K q := fun h => by have := (hK q' hq' q hq).1 h; omega
+      have h1 := groupOf_lt_of_runs runs hq hq'q hne
+      rw [ih v (by omega) q' hq' hD'] at h1
+      refine Decidable.byContradiction fun hjne => ?_
+      have hjl := groupOf_lt (g := K) (m := T) hq
+      obtain ⟨hpT, -⟩ := (hmem _).1 (List.getElem_mem (show v + 1 < (firstsOf K T).length by omega))
+      have hgp := hg4 (v + 1) (by omega)
+      rcases Nat.lt_trichotomy (D (firstsOf K T)[v + 1]) (v + 1) with hw | hw | hw
+      · have := ih _ hw _ hpT rfl; omega
+      · have := (hg _ hpT q hq).2 ((hK _ hpT q hq).2 (by omega)); omega
+      · have hqp : q < (firstsOf K T)[v + 1] := by
+          refine Decidable.byContradiction fun hc => ?_
+          have := hmono (firstsOf K T)[v + 1] q (by omega) hq; omega
+        have := groupOf_lt_of_runs runs hpT hqp (fun h => by have := (hK _ hq _ hpT).1 h; omega)
+        omega
+  refine ⟨fun q hq => hA _ q hq rfl, fun j hj => ?_⟩
+  obtain ⟨hpT, hfirst⟩ := (hmem _).1 (List.getElem_mem hj)
+  have hDj : D (firstsOf K T)[j] = j := by rw [← hA _ _ hpT rfl]; exact hg4 j hj
+  exact ⟨hpT, hDj, fun q hq e => hfirst q hq ((hK q (by omega) _ hpT).2 (by omega))⟩
+
+
+/-- **The kseen step of `Tab.levels`** (c6.3): over the sorted depths of `levels_kasc` (grade `g`, `dep` nondecreasing along
+it, no depth below an occurring one missing), `kseen` answers the level `lev q = dep g[q]` of every sorted row as its
+group words, and `F`, the first sorted row of each level `j` (the least `q` with `lev q = j`), as its firsts words. -/
+theorem levels_kseen {T : USize} {dv : Enc} {dep : Nat → Nat} {g : List Nat} (hgp : g.Perm (List.range T.toNat))
+    (hmono : g.Pairwise fun i j => dep i ≤ dep j) (h63 : ∀ t < T.toNat, dep t < 2 ^ 63)
+    (hcont : ∀ t < T.toNat, ∀ v < dep t, ∃ s < T.toNat, dep s = v)
+    (hseen : ∀ q < T.toNat, seenKey T [(.atom .i64, dv)] q = depKey (dep (g.getD q 0)))
+    {k : Nat} {gw f : Enc} (hk : kseen T [(.atom .i64, dv)] = .ok (k, gw, f)) :
+    ∃ F : List Nat, k = F.length ∧
+      gw = wordsFoR (Array.ofFn (n := T.toNat) fun i => (dep (g.getD i.1 0)).toUInt64) ∧
+      f = wordsFoR (F.map Nat.toUInt64).toArray ∧
+      ∀ j (hj : j < F.length), F[j] < T.toNat ∧ dep (g.getD F[j] 0) = j ∧ ∀ q < F[j], dep (g.getD q 0) ≠ j := by
+  have hgl : g.length = T.toNat := by simpa using hgp.length_eq
+  have hget : ∀ q (h : q < T.toNat), g.getD q 0 = g[q]'(by omega) := fun q h => by
+    simp [List.getD_eq_getElem?_getD, h, hgl]
+  have hlt : ∀ q (h : q < T.toNat), g.getD q 0 < T.toNat := fun q h => by
+    have := hgp.mem_iff.1 (List.getElem_mem (show q < g.length by omega))
+    rw [hget q h]; simpa using this
+  have hmo : ∀ a b, a ≤ b → b < T.toNat → dep (g.getD a 0) ≤ dep (g.getD b 0) := fun a b hab hb => by
+    rcases Nat.lt_or_eq_of_le hab with h | rfl
+    · rw [hget a (by omega), hget b hb]
+      exact List.pairwise_iff_getElem.1 hmono a b (by omega) (by omega) h
+    · exact Nat.le_refl _
+  have hco : ∀ q < T.toNat, ∀ v < dep (g.getD q 0), ∃ q' < T.toNat, dep (g.getD q' 0) = v := fun q hq v hv => by
+    obtain ⟨s, hs, hsv⟩ := hcont _ (hlt q hq) v hv
+    obtain ⟨q', hq', hq's⟩ := List.getElem_of_mem (hgp.mem_iff.2 (List.mem_range.2 hs))
+    exact ⟨q', by omega, by rw [hget q' (by omega), hq's, hsv]⟩
+  obtain ⟨hA, hB⟩ := groups_depth (K := seenKey T [(.atom .i64, dv)]) (D := fun q => dep (g.getD q 0)) (T := T.toNat)
+    (fun a ha b hb => by
+      rw [hseen a ha, hseen b hb]
+      exact depKey_inj (h63 _ (hlt a ha)) (h63 _ (hlt b hb)))
+    hmo hco
+  obtain ⟨hk1, hk2, hk3⟩ := kseen_ok hk
+  refine ⟨firstsOf (seenKey T [(.atom .i64, dv)]) T.toNat, hk1, ?_, hk3, hB⟩
+  rw [hk2]; congr 3; funext i; rw [hA i.1 i.2]
 
 end Rel
