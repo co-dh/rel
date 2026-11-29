@@ -986,4 +986,56 @@ theorem cellWord_hse {n : USize} (x : Arr .i64 n) {i : Nat} (hi : i < n.toNat) (
   rw [g] at h ⊢
   exact word_of_toInt _ h
 
+/-- **`levels_children` from `WF` and `treeCheck` alone** (item 6): a `fix F` side that is `WFOn` (cell bounds `0 ≤ lo ≤ up ≤ m`)
+and passes `treeCheck` has its cells `[cellWord lo i, cellWord up i)` read as the `DepthForest` `cellForest`; `hs` (the cell
+widths sum below `2^63`) is the one hypothesis neither supplies. -/
+theorem levels_wf {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
+    {S : Lang.PF.Cols false F m} {L : Levels} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+    (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
+    (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
+    (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
+    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
+    (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
+    (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
+    ∃ (g Fs : List Nat), g.Perm (List.range xs.length) ∧ L.T.toNat = xs.length ∧
+      (∀ k, levelOf xs k = ((List.range xs.length).filter fun q => (xs.getD (g.getD q 0) (0, 0)).1 == k).map (g.getD · 0)) ∧
+      (∀ a b, a ≤ b → b < xs.length → (xs.getD (g.getD a 0) (0, 0)).1 ≤ (xs.getD (g.getD b 0) (0, 0)).1) ∧
+      L.nlev = Fs.length ∧
+      (∀ j (hj : j < Fs.length), Fs[j] < xs.length ∧ (xs.getD (g.getD Fs[j] 0) (0, 0)).1 = j ∧
+        ∀ q < Fs[j], (xs.getD (g.getD q 0) (0, 0)).1 ≠ j) ∧
+      (∀ q < xs.length, (xs.getD (g.getD q 0) (0, 0)).1 < Fs.length) ∧
+      ∀ q < xs.length, (raw .i64 L.T L.lev)[q]?.getD 0 = (xs.getD (g.getD q 0) (0, 0)).1.toUInt64 ∧
+        (raw .i64 L.T L.row)[q]?.getD 0 =
+          ((cellNodes n.toNat SN fun i => EN i - SN i).getD (g.getD q 0) (0, 0)).2.toUInt64 ∧
+        (raw .i64 L.T L.m)[q]?.getD 0 = (xs.getD (g.getD q 0) (0, 0)).2.toUInt64 ∧
+        ∃ hj : (xs.getD (g.getD q 0) (0, 0)).1 < Fs.length, Fs[(xs.getD (g.getD q 0) (0, 0)).1] ≤ q ∧
+          (raw .i64 L.T L.s)[q]?.getD 0 =
+            ((List.range (q - Fs[(xs.getD (g.getD q 0) (0, 0)).1])).map fun i =>
+              (xs.getD (g.getD (Fs[(xs.getD (g.getD q 0) (0, 0)).1] + i) 0) (0, 0)).2).sum.toUInt64 := by
+  subst hxs
+  obtain ⟨-, -, hbd, -, -⟩ := hwf
+  have hb : ∀ i, SN i ≤ EN i ∧ SN i < 2 ^ 63 ∧ (EN i ≤ m.toNat ∨ EN i = SN i) := by
+    intro i
+    subst hSN hEN
+    by_cases hi : i < n.toNat
+    · have : 0 ≤ (lo.get ⟨i, hi⟩).toInt ∧ (lo.get ⟨i, hi⟩).toInt ≤ (up.get ⟨i, hi⟩).toInt ∧
+          (up.get ⟨i, hi⟩).toInt ≤ (m.toNat : Int) := hbd ⟨i, hi⟩ trivial
+      rw [cellWord_get lo hi, cellWord_get up hi]
+      omega
+    · rw [cellWord_nil lo hi, cellWord_nil up hi]; omega
+  have hE : ∀ i, EN i < 2 ^ 63 := fun i => by have := hb i; omega
+  have hse : ∀ i < n.toNat, (raw .i64 n lo.enc)[i]?.getD 0 = (SN i).toUInt64 ∧
+      (raw .i64 n up.enc)[i]?.getD 0 = (EN i).toUInt64 := by
+    intro i hi
+    subst hSN hEN
+    have : 0 ≤ (lo.get ⟨i, hi⟩).toInt ∧ (lo.get ⟨i, hi⟩).toInt ≤ (up.get ⟨i, hi⟩).toInt ∧
+        (up.get ⟨i, hi⟩).toInt ≤ (m.toNat : Int) := hbd ⟨i, hi⟩ trivial
+    exact ⟨cellWord_hse lo hi (by omega), cellWord_hse up hi (by omega)⟩
+  have hsz : (Lang.PF.rowsImpl S).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
+  have hlen := cellForest_length F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN
+    (fun i _ => by have := (hb i).2.2; omega)
+  exact levels_children hn63 hm63 hse hb hs (fix_forest htc hse (fun i => (hb i).2.1) hE) hlen
+    (fun t ht => fix_dn htc hse hb hE t (hlen ▸ ht)) (fun t ht => fix_ar hb t (hlen ▸ ht)) h
+
 end Rel
