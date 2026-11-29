@@ -205,4 +205,44 @@ theorem Tm.dropDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   · intro p ys; simp [Tm.den, Core.Rel.graph]
   · intro p ys; simp [Tm.den, Core.Rel.graph]
 
+/-- A row elaborated at its number atoms (`num`, set when a call is specialised) means what the row means: `Prim.den`
+    reads only `sym` and `sig`. -/
+theorem Prim.den_num (r : Prim) (ns : List (String × List QAtomicType)) :
+    Prim.den {r with num := ns} = Prim.den r := rfl
+
+/-- `0 − n` as a specialised call's body states it: the literal `z` (`0`) paired with the count, the variable 2, then
+    `minus`, every universe `𝟙`. -/
+def Tm.negVar (z : Tm .one .long) : Tm .one .long :=
+  .comp (B := .prod .long .long) (.pair z (.var 2))
+    (.comp (B := .prod .long .long) (.pair (.comp .outl .id) (.comp .outr .id)) (.comp (.prim (arithRow "minus")) .id))
+
+/-- **A call `take(a)` or `drop(a)` at an `i64` count**, the node `rel_program` emits: the body `cutBody` with
+    `length` at `i64`, the count the variable 2 that the call binds to `a`, the second half's count `Tm.negVar z`.
+    `take` picks `s₁ = π₁`, `s₂ = π₂`; `drop` the converse. The names `c`, `cv` and the objects `os` are free:
+    `Tm.den` does not read them, and the emitted name is qualified by the calling program. -/
+theorem Tm.cutCall_den (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
+    (s₁ s₂ : Tm (.prod (.arr B) (.arr B)) (.arr B)) (f₁ f₂ : List B.El × List B.El → List B.El)
+    (h₁ : ∀ ρ p ys, s₁.den ρ p ys ↔ ys = f₁ p) (h₂ : ∀ ρ p ys, s₂.den ρ p ys ↔ ys = f₂ p)
+    (h0 : ∀ xs, f₂ (xs, []) = f₁ ([], xs)) (z a : Tm .one .long) (hz : ∀ ρ u w, z.den ρ u w ↔ w = 0) (n : Int64)
+    (ha : ∀ u w, a.den ρ u w ↔ w = n) (xs ys : List B.El) (hx : xs.length < 2 ^ 63) :
+    ((Tm.call [2] c cv os (Tm.cutBody (.prim {lengthRow with num := [("ℕ", [.i64])]}) (.var 2) (Tm.negVar z)
+        s₁ s₂)).arg a).den ρ xs ys ↔ n.toInt.natAbs ≤ xs.length ∧
+      ys = if 0 ≤ n.toInt then f₁ (xs.take n.toInt.toNat, xs.drop n.toInt.toNat)
+        else f₂ (xs.take (xs.length - n.toInt.natAbs), xs.drop (xs.length - n.toInt.natAbs)) := by
+  have hn : ∀ u v, (Val.args [2] [⟨.one, .long, a.den ρ⟩]) 2 .one .long u v ↔ v = n := by
+    intro u v; simp [Val.args, Val.bind, ha]
+  show (Tm.cutBody _ _ _ s₁ s₂).den (Val.args [2] [⟨.one, .long, a.den ρ⟩]) xs ys ↔ _
+  refine Tm.cutBody_int _ _ _ _ _ _ n f₁ f₂ ?_ ?_ ?_ (h₁ _) (h₂ _) h0 xs ys hx
+  · intro zs w _; simp only [Tm.den]; rw [Prim.den_num, Prim.den_lengthRow]; simp
+  · intro w; simp only [Tm.den, hn]
+  · intro w
+    simp only [Tm.negVar, Tm.den]
+    erw [Prim.den_minusRow]
+    simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, hz, hn, Prod.exists, exists_eq_left,
+      exists_eq_right]
+    rw [← stepDen_zero_sub]
+    constructor
+    · rintro ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, h⟩; exact h
+    · intro h; exact ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, h⟩
+
 end Rel.Lang
