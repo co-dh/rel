@@ -448,4 +448,62 @@ theorem levels_rows {T m : USize} {r p r' nx c P e gw f h1 h2 s : Enc} {g F : Li
   congr 1; omega
 
 
+/-- `Tab.levels` succeeding is its kernel steps succeeding, in order (the `rollF_unfold` style). -/
+theorem Tab.levels_unfold {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m}
+    {S : Lang.PF.Cols false F m} {L : Levels} (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
+    ∃ (w G u b r dr db dn nx : Enc) (T : USize) (dv p : Enc) (k : Nat) (gw f r' c P e h1 h2 s : Enc),
+      colMap .sub n up.enc lo.enc = .ok w ∧ expand n w = .ok (T, G, u) ∧ kgather T G n lo.enc = .ok b ∧
+      colMap .add T b u = .ok r ∧ kgather T r m d.enc = .ok dr ∧ kgather T b m d.enc = .ok db ∧
+      colMap .sub T dr db = .ok dn ∧ kasc T [(.atom .i64, dn)] = .ok ([dv], p) ∧
+      kseen T [(.atom .i64, dv)] = .ok (k, gw, f) ∧ kgather T p T r = .ok r' ∧ Lang.PF.nX S = .ok nx ∧
+      kgather T r' m nx = .ok c ∧ colPrefix .add T c = .ok P ∧ colMap .sub T P c = .ok e ∧
+      kgather k.toUSize f T e = .ok h1 ∧ kgather T gw k.toUSize h1 = .ok h2 ∧ colMap .sub T e h2 = .ok s ∧
+      L = ⟨T, r', k, gw, f, c, s⟩ := by
+  unfold Tab.levels at h
+  simp only [bind, Except.bind_eq_ok', pure, Except.pure] at h
+  obtain ⟨w, hw, ⟨T, G, u⟩, hex, b, hgb, r, hr, dr, hdr, db, hdb, dn, hdn, ⟨vs, p⟩, ha, h⟩ := h
+  rcases vs with _ | ⟨dv, _ | ⟨dv2, vs⟩⟩
+  · cases h
+  · simp only [Except.bind_eq_ok'] at h
+    obtain ⟨⟨k, gw, f⟩, hk, r', hr', nx, hnx, c, hc, P, hP, e, he, h1, h1h, h2, h2h, s, hs, h⟩ := h
+    simp only [Except.ok.injEq] at h
+    exact ⟨w, G, u, b, r, dr, db, dn, nx, T, dv, p, k, gw, f, r', c, P, e, h1, h2, s, hw, hex, hgb, hr, hdr, hdb, hdn,
+      ha, hk, hr', hnx, hc, hP, he, h1h, h2h, hs, h.symm⟩
+  · cases h
+
+/-- `Lang.PF.nX`'s words hold no null (`nX_spec` states their values, this their plainness: `colMap` of null-free columns
+by `add`/`sub`/`mul`, a constant, or `kscan .null` whose output has none). -/
+theorem Lang.PF.nX_nul : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (c : Lang.PF.Cols o F n) → {e : Enc} →
+    Lang.PF.nX c = .ok e → hasNul e = false
+  | _, _, .one, n, _, e, h => (colConst_plain h).2
+  | _, _, .const _, n, _, e, h => (colConst_plain h).2
+  | _, _, .X _, n, _, e, h => (colConst_plain h).2
+  | _, _, .prod f g _, n, x, e, h => by
+    simp only [Lang.PF.nX, bind, Except.bind_eq_ok'] at h
+    obtain ⟨a, ha, b, hb, h⟩ := h
+    have na := Lang.PF.nX_nul x.1 ha
+    have nb := Lang.PF.nX_nul x.2 hb
+    exact (colMap_closed (by lockstep) h).2.2
+  | _, _, .sum f g _, n, s, e, h => by
+    rcases hv : scView _ s with ⟨hh, x⟩ | ⟨hh, tag, x, y⟩
+    · cases f with
+      | X _ =>
+        simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok', pure, Except.pure] at h
+        obtain ⟨r, hr, hre⟩ := h
+        cases hre
+        exact (kscan_closed (by simp [kscanStream]) (Or.inl (by decide)) hr).2.2
+      | one | const _ =>
+        simp only [Lang.PF.nX, hv] at h
+        exact (colConst_plain h).2
+      | sum _ _ _ => exact nomatch (Obj.band_some hh).1
+      | prod _ _ _ => exact nomatch (Obj.band_some hh).1
+    · simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok'] at h
+      obtain ⟨a, ha, w, hw, d₀, hd₀, d, hd, m, hm, h⟩ := h
+      have na := Lang.PF.nX_nul x ha
+      have nb := Lang.PF.nX_nul y hd₀
+      have nw : hasNul w = false := (colMap_closed (by lockstep) hw (Or.inl (by decide))).2.2
+      have nd : hasNul d = false := (colMap_closed (by lockstep) hd).2.2
+      have nm : hasNul m = false := (colMap_closed (by lockstep) hm).2.2
+      exact (colMap_closed (by lockstep) h).2.2
+
 end Rel
