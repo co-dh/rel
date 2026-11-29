@@ -5442,12 +5442,12 @@
   },
   {
     "id": "TYPST-IF",
-    "mark": "○",
-    "what": "设计 typst 与 Lean 代码之间的接口（rel_program → 图、图 → 证明引用），由 Freyd 侧来做",
+    "mark": "▶",
+    "what": "设计 typst 与 Lean 代码之间的接口（rel_program → 图、图 → 证明引用），rel 自己做",
     "content": "Design the interface between typst and Lean code: what a #rel_diagram export hands typst (panels, beads, nat marks, citations) and how typst refers back to Lean declarations.",
-    "note": "",
+    "note": "owner 2026-11-29: rel does it, not Freyd.",
     "deps": [],
-    "hold": "owner: Freyd does it later",
+    "hold": null,
     "sha": null
   }
 ]
