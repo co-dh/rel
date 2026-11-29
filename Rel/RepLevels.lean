@@ -301,4 +301,41 @@ theorem groups_depth {K : Nat → List UInt64} {D : Nat → Nat} {T : Nat}
   have hDj : D (firstsOf K T)[j] = j := by rw [← hA _ _ hpT rfl]; exact hg4 j hj
   exact ⟨hpT, hDj, fun q hq e => hfirst q hq ((hK q (by omega) _ hpT).2 (by omega))⟩
 
+
+/-- **The kseen step of `Tab.levels`** (c6.3): over the sorted depths of `levels_kasc` (grade `g`, `dep` nondecreasing along
+it, no depth below an occurring one missing), `kseen` answers the level `lev q = dep g[q]` of every sorted row as its
+group words, and `F`, the first sorted row of each level `j` (the least `q` with `lev q = j`), as its firsts words. -/
+theorem levels_kseen {T : USize} {dv : Enc} {dep : Nat → Nat} {g : List Nat} (hgp : g.Perm (List.range T.toNat))
+    (hmono : g.Pairwise fun i j => dep i ≤ dep j) (h63 : ∀ t < T.toNat, dep t < 2 ^ 63)
+    (hcont : ∀ t < T.toNat, ∀ v < dep t, ∃ s < T.toNat, dep s = v)
+    (hseen : ∀ q < T.toNat, seenKey T [(.atom .i64, dv)] q = depKey (dep (g.getD q 0)))
+    {k : Nat} {gw f : Enc} (hk : kseen T [(.atom .i64, dv)] = .ok (k, gw, f)) :
+    ∃ F : List Nat, k = F.length ∧
+      gw = wordsFoR (Array.ofFn (n := T.toNat) fun i => (dep (g.getD i.1 0)).toUInt64) ∧
+      f = wordsFoR (F.map Nat.toUInt64).toArray ∧
+      ∀ j (hj : j < F.length), F[j] < T.toNat ∧ dep (g.getD F[j] 0) = j ∧ ∀ q < F[j], dep (g.getD q 0) ≠ j := by
+  have hgl : g.length = T.toNat := by simpa using hgp.length_eq
+  have hget : ∀ q (h : q < T.toNat), g.getD q 0 = g[q]'(by omega) := fun q h => by
+    simp [List.getD_eq_getElem?_getD, h, hgl]
+  have hlt : ∀ q (h : q < T.toNat), g.getD q 0 < T.toNat := fun q h => by
+    have := hgp.mem_iff.1 (List.getElem_mem (show q < g.length by omega))
+    rw [hget q h]; simpa using this
+  have hmo : ∀ a b, a ≤ b → b < T.toNat → dep (g.getD a 0) ≤ dep (g.getD b 0) := fun a b hab hb => by
+    rcases Nat.lt_or_eq_of_le hab with h | rfl
+    · rw [hget a (by omega), hget b hb]
+      exact List.pairwise_iff_getElem.1 hmono a b (by omega) (by omega) h
+    · exact Nat.le_refl _
+  have hco : ∀ q < T.toNat, ∀ v < dep (g.getD q 0), ∃ q' < T.toNat, dep (g.getD q' 0) = v := fun q hq v hv => by
+    obtain ⟨s, hs, hsv⟩ := hcont _ (hlt q hq) v hv
+    obtain ⟨q', hq', hq's⟩ := List.getElem_of_mem (hgp.mem_iff.2 (List.mem_range.2 hs))
+    exact ⟨q', by omega, by rw [hget q' (by omega), hq's, hsv]⟩
+  obtain ⟨hA, hB⟩ := groups_depth (K := seenKey T [(.atom .i64, dv)]) (D := fun q => dep (g.getD q 0)) (T := T.toNat)
+    (fun a ha b hb => by
+      rw [hseen a ha, hseen b hb]
+      exact depKey_inj (h63 _ (hlt a ha)) (h63 _ (hlt b hb)))
+    hmo hco
+  obtain ⟨hk1, hk2, hk3⟩ := kseen_ok hk
+  refine ⟨firstsOf (seenKey T [(.atom .i64, dv)]) T.toNat, hk1, ?_, hk3, hB⟩
+  rw [hk2]; congr 3; funext i; rw [hA i.1 i.2]
+
 end Rel
