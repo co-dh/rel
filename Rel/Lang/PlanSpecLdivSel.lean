@@ -520,4 +520,27 @@ theorem Runs.selectB {A C : Obj} {keep : Nat → Nat → Nat → Bld Nat} {R S :
     exact (Typed.selBody (htk m) (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))).mono
       fun _ _ => trivial
 
+/-- `groupFoldB` pushes: its `funW` pushes one instruction (the first `scatterB`'s `lit`), the rest is `Typed 0`. -/
+theorem Pushes.groupFoldB (op : Kernel.Op) (n g f m : Nat) (z : UInt64) (x : Nat) :
+    Pushes 1 (Plan.groupFoldB op n g f m z x) := by
+  unfold Plan.groupFoldB
+  refine (Pushes.bind (l := 0) (Pushes.funW fun n ws => ?_) fun p => ?_).le (by omega)
+  · rcases ws with _ | ⟨g', _ | ⟨x', _ | ⟨_, _⟩⟩⟩ <;> try exact Pushes.throw _
+    refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed Typed.wordsB) fun _ => ?_).le (by omega)
+    refine Pushes.le (k := 3 + 0) (Pushes.bind (k := 3) (l := 0) ?_ fun s => ?_) (by omega)
+    · unfold Plan.scatterB
+      exact Pushes.bind (Pushes.lit _) fun _ => Pushes.bind (Pushes.lit _) fun _ => Pushes.call1 _ _
+    exact Pushes.typed (Typed.wordsB.bind fun _ _ => (Typed.scanB (Nat.zero_le _) (fun _ _ => Nat.zero_le _)
+      (fun a _ => Nat.zero_le _)).bind fun r hr => (Typed.nth hr 0 _).bind fun _ _ =>
+        Typed.scatterB.bind fun _ _ => Typed.pure (Q := fun _ => True) trivial)
+  · obtain ⟨l, _ | ⟨q, _ | ⟨_, _⟩⟩⟩ := p
+    · exact Pushes.throw _
+    · exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+    · exact Pushes.throw _
+
+theorem Pushes.coreflB (n : Nat) (cs : Cols) : Pushes 1 (Plan.coreflB n cs) := by
+  unfold Plan.coreflB
+  exact (Pushes.bind (l := 0) (Pushes.nubB n cs) fun _ => Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)).le
+    (by omega)
+
 end Rel.Lang.Plan
