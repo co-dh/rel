@@ -3609,12 +3609,18 @@ theorem kseen_g {n : USize} {es : List (AscKey × Enc)} {k : Nat} {g f : Enc} (h
   rw [hg]
   exact ⟨hasNul_wordsFoR _, by rw [(wordsFoR_closed _ (by simp)).2.1]; simp⟩
 
-/-- **`CompPost` holds**, for every `R` and answer `T'`: `hsub` is `colMap_first_sub`, and the `max` scan over `kseen`'s
-    groups of the canonical `W` answers (`zMax_ok`). -/
+/-- **`CanOK` holds** of every table: the `max` scan over `kseen`'s groups (`zMax_ok`). -/
+theorem canOK_total {A B : Obj} (W : Tab A B) : CanOK W := by
+  obtain ⟨z, hz, hr⟩ := zMax_ok W.n
+  exact ⟨z, hz, fun _ _ _ _ g _ _ _ hks => hr g (kseen_g hks).1 (kseen_g hks).2⟩
+
+/-- **`UnionPre` holds**, for every pair: `canOK_total` of the concatenation. -/
+theorem unionPre_total {A B : Obj} (R S : Tab A B) : UnionPre R S := fun C _ => canOK_total C
+
+/-- **`CompPost` holds**, for every `R` and answer `T'`: `hsub` is `colMap_first_sub`, and `canOK_total` of the
+    canonical `W` answers. -/
 theorem compPost_total (A B C : Obj) (R : Tab A B) (T' : Tab A C) : CompPost A B C R T' :=
-  ⟨fun _ _ _ _ h hk => colMap_first_sub (by simp) h hk, fun W _ => by
-    obtain ⟨z, hz, hr⟩ := zMax_ok W.n
-    exact ⟨z, hz, fun _ _ _ _ g _ _ _ hks => hr g (kseen_g hks).1 (kseen_g hks).2⟩⟩
+  ⟨fun _ _ _ _ h hk => colMap_first_sub (by simp) h hk, fun W _ => canOK_total W⟩
 
 
 /-- **`CompPre` holds**, for every `R`, `S`: at `compGroups`' answer the `max` scan of the groups (`zMax_ok`), the
