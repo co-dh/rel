@@ -395,16 +395,6 @@ def CrossPre (Tv mv : USize) : Prop := ∃ (k d r : Enc) (f1 f2 : Option UInt64)
   kscan .div false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (d, f1) ∧
   kscan .mod false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (r, f2)
 
-/-- `Extends rs R` is `R = rs ++ ys`. -/
-theorem Extends.exists_app {rs R : Array Val} (h : Extends rs R) : ∃ ys, R = rs ++ ys := by
-  refine ⟨(R.toList.drop rs.size).toArray, Array.ext_getElem? fun i => ?_⟩
-  by_cases hi : i < rs.size
-  · have := h (Array.getElem?_eq_getElem hi)
-    rw [Array.getElem?_append_left hi, this]
-    exact (Array.getElem?_eq_getElem hi).symm
-  · rw [Array.getElem?_append_right (by omega)]
-    simp [List.getElem?_drop, show rs.size + (i - rs.size) = i by omega]
-
 /-- **`ldivOfB`, stage D** (`(ran UB − ran r) × ran UC` unioned into `P`): `coreflB` of `UB`'s and `r`'s values
     (`coreflB_ran_builds`), `selectB` of them (`diffB_builds`), `coreflB` of `UC`'s, `crossB` of the two key sides
     (`crossB_cross_builds`), `unionB` of `P` and the product (`unionB_builds`). `hunion` states `P.union` of the raw

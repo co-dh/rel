@@ -497,12 +497,21 @@ where ascSeenOnB (n : Nat) (cs : Cols) : Bld (Nat × Nat × Nat × Nat) := do
   let (k, g, f) ← seenB n (← sortedB (← nth sp 0 "kasc") ks)
   pure (k, g, f, ← nth sp 1 "kasc")
 
-/-- **`Vals.nub`**: the `n` rows of `cs` without duplicates, ascending: each run's first input row (`kgather` of
+/-- `Vals.nub`'s check: `kseen`'s groups are compared signed, so `n < 2^63` rows, else `fail` with the count. -/
+def nubBoundB (n : Nat) : Bld Unit := do
+  guard (← call1 (kernel% USize.decLt) #[n, ← lit (.size (2 ^ 63))]) "nub: n rows at or past 2^63" #[n]
+
+/-- `nubB` past its check: the `n` rows of `cs` without duplicates, ascending: each run's first input row (`kgather` of
     `p` at `f`), every column gathered there. One plan function per shape of `cs` (`funT`). -/
-def nubB (n : Nat) (cs : Cols) : Bld (Nat × Cols) := do
+def nubFunB (n : Nat) (cs : Cols) : Bld (Nat × Cols) := do
   let T ← funV n cs [] fun n cs _ => do
     let (k, _, f, p) ← ascSeenB n cs; pure ⟨k, ← gatherCols k (← gatherB k f n p) n cs, []⟩
   pure (T.n, T.key)
+
+/-- **`Vals.nub`**: its check `nubBoundB`, then `nubFunB`. -/
+def nubB (n : Nat) (cs : Cols) : Bld (Nat × Cols) := do
+  nubBoundB n
+  nubFunB n cs
 
 /-- **`Tab.canon`**: `nubB` of the pair side, the key's columns then the value's. -/
 def canonT (T : TabB) : Bld TabB := do

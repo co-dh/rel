@@ -1486,7 +1486,8 @@ theorem Pushes.compW (nr N p K : Nat) (ws : List Nat) : Pushes 1 (Plan.compW nr 
 /-- `nubB`'s body pushes its `gatherB` after `ascSeenB`. -/
 theorem Pushes.nubB (n : Nat) (cs : Cols) : Pushes 1 (Plan.nubB n cs) := by
   have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
-  unfold Plan.nubB
+  unfold Plan.nubB Plan.nubFunB
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.nubBoundB (m := 0) (z _))) fun _ => ?_).le (by omega)
   refine (Pushes.bind (l := 0) (Pushes.funV fun n' X _ => ?_) fun _ =>
     Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)).le (by omega)
   refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.ascSeenB (m := 0) X (z _) fun a _ => z a))
@@ -2407,8 +2408,13 @@ theorem Runs.ascSeenB (n : Nat) (cs : Cols) : Runs (fun _ => True) (Plan.ascSeen
     simp only [he, List.map_cons, List.map_nil]
     exact Runs.pure trivial
 
+theorem Runs.nubBoundB (n : Nat) : Runs (fun _ => True) (Plan.nubBoundB n) := by
+  unfold Plan.nubBoundB
+  exact (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => Runs.guard _ _ _
+
 theorem Runs.nubB (n : Nat) (cs : Cols) : Runs (fun r => Cols.shape r.2 = Cols.shape cs) (Plan.nubB n cs) := by
-  unfold Plan.nubB
+  unfold Plan.nubB Plan.nubFunB
+  refine (Runs.nubBoundB n).bind fun _ _ => ?_
   refine (Runs.funV (Q := fun U => Cols.shape U.key = Cols.shape cs) (fun n' X' _ hX _ => ?_)
     (fun m n' X' _ hn hX _ => (Typed.nubBody X' hn hX).mono fun _ _ => trivial)).bind fun T hT => Runs.pure ?_
   · refine (Runs.ascSeenB n' X').bind fun r _ => ?_
