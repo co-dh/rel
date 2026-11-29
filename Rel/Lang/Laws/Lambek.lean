@@ -1,4 +1,4 @@
-import Rel.Lang.Laws.Relator
+import Rel.Lang.Laws.HyloUP
 
 /-! # `α : F(fix F) ⟶ fix F` and Lambek's lemma (architecture §8.4 step 6, P1 = U)
 
@@ -104,5 +104,108 @@ theorem PF.alpha_surjective (F : PF Obj true) : Function.Surjective F.alpha := b
 /-- Lambek's lemma for `fix F`: `α : F(fix F) → fix F` is a bijection. -/
 theorem PF.alpha_bijective (F : PF Obj true) : Function.Injective F.alpha ∧ Function.Surjective F.alpha :=
   ⟨F.alpha_injective, F.alpha_surjective⟩
+
+/-! ### The unique fold over `fix F` (B&dM 2.10) -/
+
+section Cata
+open scoped Rel.Core.Rel
+
+/-- `toEl` loses nothing: with `toEl_surj`, `F.El A.El` and `F(A)` are the same elements read two ways. -/
+theorem PF.toEl_injective : {b : Bool} → (F : PF Obj b) → {A : Obj} → Function.Injective (F.toEl (A := A))
+  | _, .one, _ => fun _ _ h => h
+  | _, .const _, _ => fun _ _ h => h
+  | _, .X _, _ => fun _ _ h => h
+  | _, .sum F G _, _ => fun x y h => by
+    rcases x with a | a <;> rcases y with c | c <;> simp only [PF.toEl] at h
+    · exact congrArg Sum.inl (F.toEl_injective (Sum.inl.inj h))
+    · cases h
+    · cases h
+    · exact congrArg Sum.inr (G.toEl_injective (Sum.inr.inj h))
+  | _, .prod F G _, _ => fun x y h => by
+    obtain ⟨a, b⟩ := x; obtain ⟨c, d⟩ := y
+    simp only [PF.toEl] at h
+    rw [F.toEl_injective (congrArg Prod.fst h), G.toEl_injective (congrArg Prod.snd h)]
+
+/-- A place `x` of `s` (`s ∋ᶠ x`) is one of the values `split` lists. -/
+theorem PF.mem_split : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.El X) → (x : X) → G.mem X s x →
+    x ∈ (G.split s).2
+  | _, .one, _, _, _, h => False.elim h
+  | _, .const _, _, _, _, h => False.elim h
+  | _, .X _, _, s, _, h => show _ ∈ [s] from h ▸ List.mem_singleton_self s
+  | _, .sum f g _, _, s, x, h => match s with
+    | .inl a => f.mem_split a x (junc_inl.1 h)
+    | .inr b => g.mem_split b x (junc_inr.1 h)
+  | _, .prod f g _, _, s, x, h => match s with
+    | (a, b) => by
+      rcases h with ⟨y, hy, h⟩ | ⟨y, hy, h⟩
+      · exact List.mem_append_left _ (f.mem_split a x ((show y = a from hy) ▸ h))
+      · exact List.mem_append_right _ (g.mem_split b x ((show y = b from hy) ▸ h))
+
+/-- `α° ∋ᶠ` is well-founded: a place of `s` is a subtree of `α s`, whose rows are fewer. -/
+theorem PF.alpha_wf (F : PF Obj true) (t : (Obj.fix F).El) :
+    Acc (fun x a => ∃ s, (Core.Rel.graph F.alpha)° a s ∧ F.mem _ s x) t := by
+  induction h : t.1.length using Nat.strongRecOn generalizing t with
+  | _ n ih =>
+    refine Acc.intro t fun x ⟨s, hs, hx⟩ => ih _ ?_ x rfl
+    have hs : t = F.alpha s := hs
+    have hm := List.Sublist.length_le (List.sublist_flatten_of_mem (List.mem_map_of_mem (f := (·.1))
+      (F.mem_split s x hx)))
+    rw [← h, hs]
+    simp only [PF.alpha, List.length_cons] at hm ⊢
+    omega
+
+/-- **B&dM 2.10, the unique fold over `fix F`**: `α X = F(X) h` has the one solution `⦇h⦈ = μY. α° F(Y) h`, read as
+    the program elaborates both (`F(−)` the term `PF.map`, the fold `hylo j` with `j` not free in `h`). It is `hyloUP`
+    at `c = α°`, well-founded by `alpha_wf`; `α` is a bijection (Lambek), so `α X = F(X) h` is `X = α° F(X) h`. -/
+theorem Tm.cataUP_den {F : PF Obj true} {B : Obj} {X : Tm (.fix F) B} {h : Tm (F.app fun _ => B) B} {j : Nat}
+    {what : String} (hj : h.fv.contains j = false := by decide) (ρ : Val)
+    (hX : (Tm.comp (Tm.alpha (A := F.app fun _ => .fix F) F rfl) X).den ρ =
+      (Tm.comp (PF.map PF.tmAlg F fun _ => X) h).den ρ) :
+    X.den ρ = (Tm.hylo j what (.comp (.comp (.conv (Tm.alpha (A := F.app fun _ => .fix F) F rfl))
+      (PF.map PF.tmAlg F fun _ => (.var j : Tm (.fix F) B))) h)).den ρ := by
+  -- `F(R)` as a term relates `toEl s` to `v` iff `v` is some `toEl y` with `F(⟦R⟧) s y`
+  have mapIff : ∀ (R : Tm (.fix F) B) (ρ' : Val) (s : F.El (Obj.fix F).El) v,
+      (PF.map PF.tmAlg F fun _ => R).den ρ' (F.toEl s) v ↔ ∃ y, v = F.toEl y ∧ F.mapDen (R.den ρ') s y :=
+    fun R ρ' s v => ⟨fun hv => let ⟨y, hy⟩ := F.toEl_surj v; ⟨y, hy.symm, (F.map_den R ρ' s y).1 (hy ▸ hv)⟩,
+      fun ⟨y, hy, hm⟩ => hy ▸ (F.map_den R ρ' s y).2 hm⟩
+  let M := F.relator.toMonoRelator
+  let c : Core.Rel (Obj.fix F).El (F.El (Obj.fix F).El) := (Core.Rel.graph F.alpha)°
+  let H : Core.Rel (F.El B.El) B.El := fun y b => h.den ρ (F.toEl y) b
+  have hstep : X.den ρ = hyloStep M c H (X.den ρ) := by
+    funext t b
+    refine propext ⟨fun hx => ?_, fun ⟨s, hs, y, hm, hh⟩ => ?_⟩
+    · obtain ⟨s, rfl⟩ := F.alpha_surjective t
+      have hr : (Tm.comp (PF.map PF.tmAlg F fun _ => X) h).den ρ (F.toEl s) b :=
+        hX ▸ ⟨F.alpha s, ⟨s, rfl, rfl⟩, hx⟩
+      obtain ⟨v, hv, hh⟩ := hr
+      obtain ⟨y, rfl, hm⟩ := (mapIff X ρ s v).1 hv
+      exact ⟨s, rfl, y, hm, hh⟩
+    · have hs : t = F.alpha s := hs
+      have hr : (Tm.comp (Tm.alpha (A := F.app fun _ => .fix F) F rfl) X).den ρ (F.toEl s) b :=
+        hX ▸ ⟨F.toEl y, (mapIff X ρ s _).2 ⟨y, rfl, hm⟩, hh⟩
+      obtain ⟨u, ⟨s', hs', hu⟩, hx⟩ := hr
+      obtain rfl := F.toEl_injective hs'
+      exact (hs.trans hu.symm) ▸ hx
+  have hbody : ∀ Y : Core.Rel (Obj.fix F).El B.El,
+      (Tm.comp (.comp (.conv (Tm.alpha (A := F.app fun _ => .fix F) F rfl))
+        (PF.map PF.tmAlg F fun _ => (.var j : Tm (.fix F) B))) h).den (ρ.bind j Y) = hyloStep M c H Y := by
+    intro Y
+    have hh : h.den (ρ.bind j Y) = h.den ρ := (h.den_congr _ _ fun i hi => Val.bind_ne fun e => by
+      subst e; simp [hi] at hj).1
+    have hv : (Tm.var j : Tm (.fix F) B).den (ρ.bind j Y) = Y := Val.bind_apply ρ j Y rfl rfl
+    funext t b
+    refine propext ⟨fun ⟨v, ⟨u, ⟨s, hs, ht⟩, hu⟩, hb⟩ => ?_, fun ⟨s, hs, y, hm, hb⟩ => ?_⟩
+    · have hs : u = F.toEl s := hs
+      subst hs
+      obtain ⟨y, rfl, hm⟩ := (mapIff _ _ s v).1 hu
+      rw [hv] at hm
+      exact ⟨s, ht, y, hm, (congrFun (congrFun hh _) b).mp hb⟩
+    · rw [← hv] at hm
+      exact ⟨F.toEl y, ⟨F.toEl s, ⟨s, rfl, hs⟩, (mapIff _ _ s _).2 ⟨y, rfl, hm⟩⟩, (congrFun (congrFun hh _) b).mpr hb⟩
+  show X.den ρ = Core.Rel.mu fun Y => _
+  simp only [hbody]
+  exact (hyloUP M c H F.mem (fun R S s hl t => F.mapDen_local R S s hl t) F.alpha_wf (X.den ρ)).1 hstep
+
+end Cata
 
 end Rel.Lang
