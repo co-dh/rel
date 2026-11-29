@@ -15,11 +15,12 @@ namespace Rel.Lang.Plan
 open Rel Rel.Kernel Rel.Verify
 
 /-- **`packB` builds `ValsB.pack`** at the object `A` (`o = false`): the columns `cs` of a side of `A` whose registers hold
-`x`, `ValsB.pack k x = y` on well-formed `x`: `kk` continues with columns of `cs`'s shape whose registers hold `y`. -/
-def PackIHo (o : Bool) (k : Nat) (A : Obj) : Prop := ∀ {nv : USize} {x y : ValsB o A nv} {cs : Cols}
+`x`, `ValsB.pack k x = y` on `x` well-formed on the rows `P` (all rows at `o = false`): `kk` continues with columns of `cs`'s shape whose registers hold `y`. -/
+def PackIHo (o : Bool) (k : Nat) (A : Obj) : Prop := ∀ {nv : USize} {x y : ValsB o A nv}
+    {P : Fin nv.toNat → Prop} {cs : Cols}
     {fg : Array Fun × Array Fun} {rs : Array Val} {n : Nat} {kk : Cols → Bld (Array Nat)} {out : Array Val},
     ColsOf A cs → (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals → rs[n]? = some (.size nv) →
-    ValsB.WFOn x (fun _ => True) → ValsB.pack k x = .ok y → Ordered fg.1 →
+    (o = false → ∀ i, P i) → ValsB.WFOn x P → ValsB.pack k x = .ok y → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (cs' : Cols), (∃ a, fg2.1 = fg.1 ++ a) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → Extends rs R → Cols.shape cs' = Cols.shape cs →
       (Cols.regs cs').mapM (fun i => R[i]?) = some y.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') R out) →
@@ -42,7 +43,7 @@ theorem PackIH.build {k : Nat} {B : Obj} (ih : PackIH k B) {nv : USize} {x y : V
         let L ← regsOf [.arr p T l h f']
         Pure.pure L.toArray) R ([.size nv, Reg.put lc, Reg.put hc] ++ y.regVals).toArray ∧ Ordered fg'.1 := by
   obtain ⟨fg', hB⟩ := ih (cs := g) (kk := fun f'' => regsOf [.arr p T l h f''] >>= fun L => Pure.pure L.toArray)
-    (out := ([.size nv, Reg.put lc, Reg.put hc] ++ y.regVals).toArray) (ColsOf.shape B hA hsh) hg hT hW hp hfo
+    (out := ([.size nv, Reg.put lc, Reg.put hc] ++ y.regVals).toArray) (ColsOf.shape B hA hsh) hg hT (fun _ _ => trivial) hW hp hfo
     (fun fg2 R' cs' he hgx ho hE hs hr => by
       refine ⟨fg2, ?_⟩
       simp only [regsOf_eq, pure_bind]
@@ -54,7 +55,7 @@ theorem PackIH.build {k : Nat} {B : Obj} (ih : PackIH k B) {nv : USize} {x y : V
 
 theorem packArr_builds_false {k : Nat} {B : Obj} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (ih : PackIH k B) : PackIH k (.arr B) := by
-  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain ⟨p, m, lo, hi, f, rfl, hf⟩ := id hA
   obtain ⟨mv, xlo, xhi, xf⟩ := x
   obtain ⟨hOlo, hOhi, hse, hWf⟩ := hW
@@ -63,7 +64,7 @@ theorem packArr_builds_false {k : Nat} {B : Obj} (hk : k.toUSize.toNat = k) (h63
   obtain ⟨hlo, hx⟩ := mapM_get_cons hx
   obtain ⟨hhi, hx⟩ := mapM_get_cons hx
   obtain ⟨hb, w, z0, r0, f4, Tv, hwb, hz0, hk0, hr0, hTv, hsplit⟩ :=
-    pack_arr_split_false h63 hk (fun i => hse i trivial) hp
+    pack_arr_split_false h63 hk (fun i => hse i (hP rfl i)) hp
   obtain ⟨h1, h2, h3⟩ := cellsBound_facts h63 hb
   rcases hsplit with ⟨hkeep, f', hf', rfl⟩ | ⟨hm0, hnw, y', p', hpp, oc, hic0, lo', hi', hK, rfl, hlo', hhi'⟩
   · have hye := hf.regs_length f'
@@ -99,7 +100,7 @@ theorem packArr_builds_false {k : Nat} {B : Obj} (hk : k.toUSize.toNat = k) (h63
 bounds are the two `min`s with the `big` mask `bc` (`hcut`'s last three conjuncts). -/
 theorem packArr_builds_true {k : Nat} {B : Obj} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (ih : PackIH k B) : PackIHo true k (.arr B) := by
-  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain ⟨p, m, lo, hi, f, rfl, hf⟩ := id hA
   obtain ⟨mv, xlo, xhi, xf⟩ := x
   obtain ⟨hOlo, hOhi, hse, hWf⟩ := hW
@@ -108,7 +109,10 @@ theorem packArr_builds_true {k : Nat} {B : Obj} (hk : k.toUSize.toNat = k) (h63 
   obtain ⟨hlo, hx⟩ := mapM_get_cons hx
   obtain ⟨hhi, hx⟩ := mapM_get_cons hx
   obtain ⟨hb, z, sc, ec, w, z0, r0, f4, Tv, hz, hsm, hem, hwb, hz0, hk0, hr0, hTv, hsplit⟩ :=
-    pack_arr_split_true h63 hk (fun i => by have := hse i trivial; omega) hp
+    pack_arr_split_true h63 hk (fun i => by
+      by_cases hi : P i
+      · have := hse i hi; omega
+      · rw [ColB.get_unowned hOlo hi, ColB.get_unowned hOhi hi]; omega) hp
   obtain ⟨h1, h2, h3⟩ := cellsBound_facts h63 hb
   rcases hsplit with ⟨hkeep, f', hf', rfl⟩ | ⟨hm0, hnw, y', p', hpp, oc, hic0, bc, y1, y2, hK, rfl, hbc, hlc, hhc⟩
   · have hye := hf.regs_length f'

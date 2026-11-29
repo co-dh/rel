@@ -59,7 +59,7 @@ theorem omapM_append_mk {α β : Type} {f : α → Option β} {l1 l2 : List α} 
   simp [List.mapM_append, h1, h2]
 
 theorem packB_atom (o : Bool) (k : Nat) (t : QAtomicType) : PackIHo o k (.atom t) := by
-  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain ⟨p, e, rfl⟩ := hA
   have hy : x = y := Except.ok.inj hp
   subst hy
@@ -68,14 +68,14 @@ theorem packB_atom (o : Bool) (k : Nat) (t : QAtomicType) : PackIHo o k (.atom t
   exact hkk fg rs _ ⟨#[], by simp⟩ (GExt.refl _) hfo (fun h => h) rfl hx
 
 theorem packB_one (o : Bool) (k : Nat) : PackIHo o k .one := by
-  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain rfl : cs = [] := hA
   rw [packB_nil]
   simp only [pure_bind]
   exact hkk fg rs [] ⟨#[], by simp⟩ (GExt.refl _) hfo (fun h => h) rfl rfl
 
 theorem packB_fix (o : Bool) (k : Nat) (F) : PackIHo o k (.fix F) := by
-  intro nv x y cs fg rs n kk out hA
+  intro nv x y P cs fg rs n kk out hA
   exact hA.elim
 
 /-- A band sum is one `Opt` column: `ValsB.pack` leaves it alone and `packB` leaves its atom column alone. The general
@@ -83,7 +83,7 @@ sum is not here: its summands are `o = true` cells whose `WFOn` holds on the own
 `fun _ => True` that `PackIHo` takes. -/
 theorem packB_sum_band {o : Bool} {k : Nat} {a b : Obj} {t : QAtomicType} (h : Obj.band a b = some t) :
     PackIHo o k (.sum a b) := by
-  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   simp only [ColsOf, h] at hA
   obtain ⟨p, e, rfl⟩ := hA
   have hy : x = y := by
@@ -95,9 +95,49 @@ theorem packB_sum_band {o : Bool} {k : Nat} {a b : Obj} {t : QAtomicType} (h : O
   simp only [pure_bind]
   exact hkk fg rs _ ⟨#[], by simp⟩ (GExt.refl _) hfo (fun h => h) rfl hx
 
+/-- A general sum: `packB` recurses on both summands at `o = true`, where `WFOn` holds on the rows of the side whose tag
+is that summand's (`sumWFOf`), the mask `P ∧ tag = false` resp. `P ∧ tag = true`. -/
+theorem packB_sum_gen {o : Bool} {k : Nat} {a b : Obj} (h : Obj.band a b = none) (ihA : PackIHo true k a)
+    (ihB : PackIHo true k b) : PackIHo o k (.sum a b) := by
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
+  simp only [ColsOf, h] at hA
+  obtain ⟨p, tag, cx, cy, rfl, hA1, hA2⟩ := hA
+  rcases hv : ValsB.view x with ⟨h', xo⟩ | ⟨h', tg, xa, xb⟩
+  · exact absurd (h'.symm.trans h) (by simp)
+  have hxe : x.regVals = Reg.put tg.enc :: (xa.regVals ++ xb.regVals) := by simp only [ValsB.regVals, hv]
+  simp only [ValsB.pack, hv] at hp
+  rcases h1 : ValsB.pack k xa with e | ya
+  · rw [h1] at hp; cases hp
+  rcases h2 : ValsB.pack k xb with e' | yb
+  · rw [h1, h2] at hp; cases hp
+  rw [h1, h2] at hp
+  have hy := Except.ok.inj hp
+  subst hy
+  have hye : (ValsB.ofGen (o := o) h tg ya yb).regVals = Reg.put tg.enc :: (ya.regVals ++ yb.regVals) := by
+    simp only [ValsB.regVals, ValsB.view_ofGen]
+  simp only [ValsB.WFOn, hv, sumWFOf] at hW
+  obtain ⟨-, hWa, hWb⟩ := hW
+  simp only [Cols.regs, Col.regs, List.append_nil, List.cons_append, List.nil_append, hxe] at hx
+  obtain ⟨ht, hx⟩ := mapM_get_cons hx
+  obtain ⟨v1, v2, e1, e2, hv12⟩ := omapM_append hx
+  obtain ⟨rfl, rfl⟩ := List.append_inj hv12 ((hA1.regs_length xa).symm.trans (omapM_length e1))
+  rw [packB_sum]
+  simp only [bind_assoc, pure_bind]
+  refine ihA hA1 e1 hn (fun h => nomatch h) hWa h1 hfo ?_
+  intro fg2 R cs1' ⟨a, ha⟩ hge ho hE hs hr
+  refine ihB hA2 (mapM_extends hE e2) (hE hn) (fun h => nomatch h) hWb h2 ho ?_
+  intro fg3 R3 cs2' ⟨b, hb⟩ hge3 ho3 hE3 hs3 hr3
+  refine hkk fg3 R3 [.sum p tag cs1' cs2'] ⟨a ++ b, by rw [hb, ha, Array.append_assoc]⟩ (hge.trans hge3) ho3
+    (fun h => hE3 (hE h)) ?_ ?_
+  · simp only [Cols.shape_eq_map, List.map_cons, List.map_nil, Col.shape] at hs hs3 ⊢
+    rw [hs, hs3]
+  · rw [hye]
+    simp only [Cols.regs, Col.regs, List.append_nil, List.cons_append, List.nil_append]
+    exact omapM_cons.mpr ⟨_, _, hE3 (hE ht), omapM_append_mk (mapM_extends hE3 hr) hr3, rfl⟩
+
 theorem packB_prod{o : Bool} {k : Nat} {A B : Obj} (ihA : PackIHo o k A) (ihB : PackIHo o k B) :
     PackIHo o k (.prod A B) := by
-  intro nv x y cs fg rs n kk out hA hx hn hW hp hfo hkk
+  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain ⟨c1, c2, rfl, hA1, hA2⟩ := hA
   obtain ⟨x1, x2⟩ := x
   obtain ⟨hW1, hW2⟩ := hW
@@ -115,9 +155,9 @@ theorem packB_prod{o : Bool} {k : Nat} {A B : Obj} (ihA : PackIHo o k A) (ihB : 
   obtain ⟨rfl, rfl⟩ := List.append_inj hv ((hA1.regs_length x1).symm.trans (omapM_length e1))
   rw [packB_append]
   simp only [bind_assoc, pure_bind]
-  refine ihA hA1 e1 hn hW1 hp1 hfo ?_
+  refine ihA hA1 e1 hn hP hW1 hp1 hfo ?_
   intro fg2 R cs1' ⟨a, ha⟩ hge ho hE hs hr
-  refine ihB hA2 (mapM_extends hE e2) (hE hn) hW2 hp2 ho ?_
+  refine ihB hA2 (mapM_extends hE e2) (hE hn) hP hW2 hp2 ho ?_
   intro fg3 R3 cs2' ⟨b, hb⟩ hge3 ho3 hE3 hs3 hr3
   refine hkk fg3 R3 (cs1' ++ cs2') ⟨a ++ b, by rw [hb, ha, Array.append_assoc]⟩ (hge.trans hge3) ho3
     (fun h => hE3 (hE h)) ?_ ?_
@@ -125,5 +165,20 @@ theorem packB_prod{o : Bool} {k : Nat} {A B : Obj} (ihA : PackIHo o k A) (ihB : 
     rw [hs, hs3]
   · simp only [Cols.regs_append, ValsB.regVals]
     exact omapM_append_mk (mapM_extends hE3 hr) hr3
+
+/-- **`packB` builds `ValsB.pack`** at every object and ownership, on the rows `P` the side is well-formed on (`Obj` is
+nested, so the recursion is structural, not `induction`). -/
+theorem packB_builds {k : Nat} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
+    ∀ (A : Obj) (o : Bool), PackIHo o k A
+  | .atom t, o => packB_atom o k t
+  | .one, o => packB_one o k
+  | .fix F, o => packB_fix o k F
+  | .prod A B, o => packB_prod (packB_builds hk h63 A o) (packB_builds hk h63 B o)
+  | .arr B, false => packArr_builds_false hk h63 (packB_builds hk h63 B false)
+  | .arr B, true => packArr_builds_true hk h63 (packB_builds hk h63 B false)
+  | .sum a b, o => by
+    cases hb : Obj.band a b with
+    | some t => exact packB_sum_band hb
+    | none => exact packB_sum_gen hb (packB_builds hk h63 a true) (packB_builds hk h63 b true)
 
 end Rel.Lang.Plan
