@@ -208,6 +208,7 @@ def Vals.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
     if 2 ^ 63 ≤ n.toNat + m.toNat + 1 ∨ USize.size ≤ n.toNat + 1 then throw s!"α°: {n} trees over {m} rows past 2^63"
     let r ← ValsB.gather n lo.enc (Lang.PF.toV f)
     let lo1 ← colArr .first n lo.enc lo.enc .i64 .i64 [] [(.add, 1)]
+    -- `d` unchanged: the subtree cell `[lo + 1, hi)` reads its depths as `d - d[lo + 1]` (§8.7), its root's `0`
     Lang.PF.roll F ⟨m, lo1, hi, d, f⟩ (← Opt.nulRow lo1) (← Opt.nulRow hi) F (← Arr.pos n) r
 
 /-- **`X ≫ α°`** as a table: the graph of `α°` on the trees `X`, then `canon`. -/
@@ -218,11 +219,12 @@ def Tab.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
 /-- `fix(1 + X)`, the naturals. -/
 abbrev NatF : Lang.PF Obj true := .sum .one (.X 0) rfl
 
-/-- The naturals `0`, `1`, `2` as trees: six preorder rows `[0 | 1 0 | 2 1 0]` (`inl ()` is zero). -/
+/-- The naturals `0`, `1`, `2` as trees: six preorder rows `[0 | 1 0 | 2 1 0]` (`inl ()` is zero), `d` their depths
+`[0 | 0 1 | 0 1 2]`. -/
 def natX : Vals (.fix NatF) 3 :=
   ⟨6, Arr.ofFn .i64 3 (fun j => (j.1 * (j.1 + 1) / 2).toUInt64),
     Arr.ofFn .i64 3 (fun j => ((j.1 + 1) * (j.1 + 2) / 2).toUInt64),
-    Arr.ofFn .i64 6 (fun j => if j.1 == 1 || j.1 == 3 || j.1 == 4 then 1 else 0),
+    Arr.ofFn .i64 6 (fun j => if j.1 == 5 then 2 else if j.1 == 2 || j.1 == 4 then 1 else 0),
     (Arr.bools 6 fun j => j == 1 || j == 3 || j == 4, (), ())⟩
 
 -- `α°` of `0, 1, 2` is `inl ()`, `inr 0`, `inr 1`, and `α` takes each back to its tree
