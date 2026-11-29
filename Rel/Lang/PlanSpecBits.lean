@@ -505,6 +505,67 @@ theorem Runs.ofBitsB (g w o nx : Nat) (x : Cols) (ra ny : Nat) (y : Cols) (rc : 
     (Runs.gatherB _ _ _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ =>
     (Runs.gatherCols _ _ _ _).bind fun _ h1 => (Runs.gatherCols _ _ _ _).bind fun _ h2 => Runs.pure ⟨h1, h2⟩
 
+/-! ### `BranchRuns` of `compBitsB` -/
+
+/-- `bitMatrixB` opens with its `wordOf` call. -/
+theorem Pushes.bitMatrixB (n na w r c : Nat) : Pushes 1 (Plan.bitMatrixB n na w r c) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  unfold Plan.bitMatrixB
+  exact (Pushes.bind (l := 0) (Pushes.call1 _ _) fun _ => Pushes.typed
+    ((Typed.constB (m := 0)).bind fun _ _ => (Typed.mapB (z _) (z _) (z _)).bind fun _ _ =>
+      (Typed.mapB (z _) (z _) (z _)).bind fun _ _ => Typed.wordsB.bind fun _ _ =>
+      (Typed.call1 fun a _ => z a).bind fun _ _ => Typed.scatterB)).le (by omega)
+
+/-- `compBitsBody` pushes its `bitMatrixB`'s first call and its `kbitrows` flag, so it is never spliced (`Pushes.ns`). -/
+theorem Pushes.compBitsBody (R S : TabB) : Pushes 2 (Plan.compBitsBody R S) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  unfold Plan.compBitsBody
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.code2B (m := 0) _ _ (z _) (z _) (fun a _ => z a)
+    fun a _ => z a)) fun q => ?_).le (by omega)
+  obtain ⟨kb, bR, bS, NB, zb, rb⟩ := q
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.codeB (m := 0) _ (z _) fun a _ => z a)) fun q => ?_).le
+    (by omega)
+  obtain ⟨ka, aR, ra⟩ := q
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.codeB (m := 0) _ (z _) fun a _ => z a)) fun q => ?_).le
+    (by omega)
+  obtain ⟨kc, cS, rc⟩ := q
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.csrB (m := 0) (z _) (z _) (z _))) fun q => ?_).le
+    (by omega)
+  obtain ⟨ends, idx⟩ := q
+  refine (Pushes.bind (k := 1) (l := 1) (Pushes.bitMatrixB _ _ _ _ _) fun _ => ?_)
+  refine (Pushes.bind (k := 1) (l := 0) (Pushes.lit _) fun _ => Pushes.typed (Q := fun _ => True) ?_).le (by omega)
+  exact (Typed.callK fun a _ => z a).bind fun _ hos => (Typed.nth hos _ _).bind fun o _ =>
+    (Typed.ofBitsB (z _) (z _) (z _) (z _) (z _) (fun a _ => z a) fun a _ => z a).mono fun _ _ => trivial
+
+/-- **`BranchRuns` of `compBitsB R S`**: its body runs on every two tables of `R`'s, `S`'s shapes (the middle columns
+    `R.val`, `S.key` of one object `B`), answering `R`'s key and `S`'s value shape. -/
+theorem BranchRuns.compBitsB {B : Obj} {R S : TabB} (hR : ColsOf B R.val) (hS : ColsOf B S.key) :
+    BranchRuns R.key S.val (Plan.compBitsB R S) := by
+  rw [compBitsB_eq]
+  refine BranchRuns.funT (fun Us hsh => ?_) (fun m Us hU => ?_) (fun Us n fg U s' h => ?_)
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨_, _⟩⟩⟩ <;>
+      simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false, and_true] at hsh
+    obtain ⟨⟨a1, a2⟩, a3, a4⟩ := hsh
+    dsimp only
+    have hR1 := ColsOf.shape B hR a2
+    have hS1 := ColsOf.shape B hS a3
+    unfold Plan.compBitsBody
+    refine (Runs.code2B hR1 hS1 _ _).bind fun q _ => ?_
+    obtain ⟨kb, bR, bS, NB, zb, rb⟩ := q
+    refine (Runs.codeB _ _).bind fun q _ => ?_
+    obtain ⟨ka, aR, ra⟩ := q
+    refine (Runs.codeB _ _).bind fun q _ => ?_
+    obtain ⟨kc, cS, rc⟩ := q
+    refine (Runs.csrB _ _ _ _).bind fun q _ => ?_
+    obtain ⟨ends, idx⟩ := q
+    exact (Runs.bitMatrixB _ _ _ _ _).bind fun _ _ => (Runs.lit _).bind fun _ _ =>
+      (Runs.callK _ _).bind fun r hr => (Runs.nth _ (by rw [hr]; decide)).bind fun _ _ =>
+      (Runs.ofBitsB _ _ _ _ _ _ _ _ _).mono fun U ⟨u1, u2⟩ => ⟨u1.trans a1, u2.trans a4⟩
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+    exact (Typed.compBitsBody (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> dsimp only at h <;> try exact Pushes.ns (Pushes.throw _) h
+    exact Pushes.ns (Pushes.compBitsBody _ _) h
+
 
 /-! ### `funT` of a two-table body
 
