@@ -21,7 +21,7 @@ rel_program cylinder where
 
     up : [α] ⟶ [α] ≜ ⟨tail, head τ⟩cat
     down : [α] ⟶ [α] ≜ ⟨last τ, init⟩cat
-    moves : [α] ⟶ [[α]] ≜ ⟨up τ, ⟨τ, down τ⟩cat⟩cat
+    moves : [α] ⟶ [[α]] ≜ ⟦up, 𝟙, down⟧
     cp : α×[β] ⟶ [α×β] ≜ Λ(𝟙×∋)    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
     trans : [[α]] ⟶ [[α]] ≜ ⟨𝟙, head positions(𝟙)⟩cp F(Λ(flat(∋ ix))) where ix ≜ cat° ⟨π₁ length, π₂ at(0)⟩
     P(S : α ⟶ β) : [α] ⟶ [β] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- each member of the target has an S-preimage in the source, and each of the source an S-image in the target
@@ -45,7 +45,8 @@ rel_program cylinder where
     obj K = {a}
     row : K ⟶ [N] ≜ {(a,5 6 7 8)}
     test row moves = {(a,[6 7 8 5] [5 6 7 8] [8 5 6 7])}
-    test row moves trans = {(a,[5 6 8] [5 6 7] [6 7 8] [5 7 8])}
+    test row ⟨head, last, head⟩ = row ⟨⟨head, last⟩, head⟩    -- `⟨a,b,c⟩` is left-nested, as `A×B×C`
+    test row moves trans ={(a,[5 6 8] [5 6 7] [6 7 8] [5 7 8])}
 
     x : K ⟶ [[N]] ≜ {(a,[1 2 3 4] [5 6 7 8])}
     y : K ⟶ [[N]] ≜ {(a,[[5 6 7 8]])}

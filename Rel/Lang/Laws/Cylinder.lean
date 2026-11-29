@@ -280,25 +280,24 @@ theorem Prim.den_zip {A B : Obj} :
   rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `moves` of the cylinder program as it elaborates (`moves(x) = (up(x), x, down(x))`, `up = ⟨tail, head τ⟩cat`,
-    `down = ⟨last τ, init⟩cat`), the four calls each at the object instantiation `os`. -/
+    `down = ⟨last τ, init⟩cat`, `moves ≜ ⟦up, 𝟙, down⟧ = ⟨up, ⟨𝟙, down τ⟩cons⟩cons`), the four calls each at the object instantiation `os`. -/
 def Tm.movesCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr (.arr B)) :=
-  .comp (B := .prod (.arr (.arr B)) (.arr (.arr B)))
+  .comp (B := .prod (.arr B) (.arr (.arr B)))
     (.pair
-      (.comp (B := .arr B) (.comp (B := .prod (.arr B) (.arr B))
+      (.comp (B := .prod (.arr B) (.arr B))
         (.pair (Tm.tailCall B os) (.comp (B := B) (Tm.headCall B os) (.prim (rowOf "τ")))) (.prim (rowOf "cat")))
-        (.prim (rowOf "τ")))
-      (.comp (B := .prod (.arr (.arr B)) (.arr (.arr B)))
-        (.pair (.prim (rowOf "τ"))
+      (.comp (B := .prod (.arr B) (.arr (.arr B)))
+        (.pair .id
           (.comp (B := .arr B) (.comp (B := .prod (.arr B) (.arr B))
             (.pair (.comp (B := B) (Tm.lastCall B os) (.prim (rowOf "τ"))) (Tm.initCall B os)) (.prim (rowOf "cat")))
             (.prim (rowOf "τ"))))
-        (.prim (rowOf "cat"))))
-    (.prim (rowOf "cat"))
+        (.prim (rowOf "cons"))))
+    (.prim (rowOf "cons"))
 
 theorem Tm.movesCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs : Obj.El (.arr B)) (zs : Obj.El (.arr (.arr B))) :
     (Tm.movesCall B os).den ρ xs zs ↔
       ∃ a as bs c, xs = a :: as ∧ xs = bs ++ [c] ∧ zs = [as ++ [a], xs, c :: bs] := by
-  simp only [Tm.movesCall, Tm.den, Core.Rel.comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat,
+  simp only [Tm.movesCall, Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.id, Prim.den_tau, Prim.den_cat, Prim.den_cons,
     Tm.tailCall_den, Tm.headCall_den, Tm.lastCall_den, Tm.initCall_den]
   constructor
   · rintro ⟨p, ⟨⟨u, ⟨q, ⟨⟨a, hxa⟩, c', ⟨h, hc'⟩, hq2⟩, hu⟩, hpu⟩,

@@ -177,9 +177,12 @@ syntax:max (name := rSym) relSym : rel
 syntax:max (name := rQSym) ident noWs "." noWs relSym : rel
 syntax:max (name := rApp) relHead noWs "(" rel,+ ")" : rel
 syntax:max (name := rObjs) relHead noWs "(" relObj,+ ")" : rel
-syntax:max (name := rAppPair) relHead noWs "⟨" rel "," rel "⟩" : rel
+syntax:max (name := rAppPair) relHead noWs "⟨" rel,+ "⟩" : rel
 syntax (name := rParen) "(" rel ")" : rel
-syntax (name := rPair) "⟨" rel "," rel "⟩" : rel
+-- `⟨a,b,c⟩` is `⟨⟨a,b⟩,c⟩`, left-nested as `A×B×C` and `⟨v ∈ V ↦ e⟩` are; one item is an error (`pairOf`)
+syntax (name := rPair) "⟨" rel,+ "⟩" : rel
+-- `⟦R₁,…,Rₙ⟧ : A ⟶ [B]`: `x ↦ [b₁,…,bₙ]` with `x Rᵢ bᵢ`, right-nested `cons`, the last `Rₙ τ` (`prim`)
+syntax (name := rList) "⟦" rel,+ "⟧" : rel
 -- `⟨v ∈ V ↦ e⟩`: the pair of `e` at each element `v` of the finite object `V`, left-nested as a schema is (F1)
 syntax (name := rEach) "⟨" relWord "∈" relWord "↦" rel "⟩" : rel
 syntax (name := rJunc) "[" rel "," rel "]" : rel
@@ -359,7 +362,18 @@ def infixFree (e : Lang.Expr) : C Unit := do
   if let .name p n := e then if ← Parse.isInfix n then
     throw ⟨p, s!"`{n}` is an infix operator: it stands between two terms, `R {n} S`"⟩
 
+/-- Juxtaposition of the terms, left to right. -/
+def seq : List Lang.Expr → Lang.Expr
+  | x :: xs => xs.foldl .comp x
+  | [] => default
+
 mutual
+
+/-- `⟨a,b,c⟩`, the comma list `s`: `⟨⟨a,b⟩,c⟩`, as the pair of a schema is nested. -/
+partial def pairOf (p : Lang.Pos) (s : Syntax) : C Lang.Expr := do
+  match ← s.getSepArgs.toList.mapM expr with
+  | x :: xs@(_ :: _) => pure (xs.foldl (.pair p) x)
+  | _ => failAt s "`⟨R⟩` has one component: a pair needs two"
 
 /-- A term: its items folded left to right, a declared infix name taking the primary after it (§c). -/
 partial def expr (s : Syntax) : C Lang.Expr := do
@@ -409,7 +423,16 @@ partial def prim (s : Syntax) : C (List Lang.Expr) := do
     let b ← expr s[2]
     modify fun st => { st with known := k }
     pure [.fix p (c == 'μ') x b]
-  | ``rPair => pure [.pair p (← expr s[1]) (← expr s[3])]
+  | ``rPair => pure [← pairOf p s[1]]
+  | ``rList => do
+    -- `⟨R₁, ⟨…, Rₙ τ⟩cons⟩cons`: `cons` the list's own algebra, the terms the text reads as
+    let τ ← atomOf s p "τ" none none none
+    let cons ← atomOf s p "cons" none none none
+    let rec nest : List Lang.Expr → Lang.Expr
+      | [] => seq τ
+      | [x] => seq (x :: τ)
+      | x :: xs => seq (.pair p x (nest xs) :: cons)
+    pure [nest (← s[1].getSepArgs.toList.mapM expr)]
   -- `v` in scope in the body only; the elements of `V` are read where it is elaborated (`Elab.elabE`), an object
   -- variable's at each use
   | ``rEach => do
@@ -462,7 +485,7 @@ partial def atomOf (s : Syntax) (p : Lang.Pos) (n : String) (app objs pair : Opt
   -- term composed after it; a pair right after it is composed after it
   let compose := s!"write `{n} (…)` or `{n}|(…)` to compose"
   let after : C (List Lang.Expr) := match app, objs, pair with
-    | none, none, some q => do pure [.pair (← posOf q[1]) (← expr q[2]) (← expr q[4])]
+    | none, none, some q => do pure [← pairOf (← posOf q[1]) q[2]]
     | none, none, none => pure []
     | _, _, _ => failAt s s!"`{n}` takes no arguments; {compose}"
   let args (a : Syntax) : C (List Lang.Expr) := a[2].getSepArgs.toList.mapM expr
@@ -493,7 +516,7 @@ partial def atomOf (s : Syntax) (p : Lang.Pos) (n : String) (app objs pair : Opt
       | some _ => failAt s s!"`{n}` takes objects, not terms; {compose}"
       | none => do pure (.op p o [] [] :: (← after))
   | none, some (o, _) => match pair, app with
-    | some q, _ => do pure [.op p o [] [.pair (← posOf q[1]) (← expr q[2]) (← expr q[4])]]
+    | some q, _ => do pure [.op p o [] [← pairOf (← posOf q[1]) q[2]]]
     | none, some a => do pure [.op p o [] (← args a)]
     | none, none => failAt s "expected '('"
   | none, none =>
