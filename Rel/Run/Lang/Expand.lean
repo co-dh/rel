@@ -984,6 +984,8 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       -- use instantiates its variables, one only the result names from the use's expected type (`mkDef`, `callDef`)
       match ps, b, ty, ty.toList.flatMap fun (a, b) => a.vars ++ b.vars with
       | [], .rel e, ty, [] =>
+        -- a literal body takes its declared type, as a literal argument takes its parameter's (`elabArgs`)
+        let e := match e, ty with | .lit q ps none, some _ => .lit q ps ty | e, _ => e
         let (r, st) ← (do
           let k := (← Lean.getMCtx).mvarCounter
           let r ← elabE { env with foldOver := ← declaredSource env [] e ty } none e
