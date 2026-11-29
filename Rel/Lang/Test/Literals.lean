@@ -150,7 +150,12 @@ rel_program testFails where
     obj N = 0…9
     x : 1 ⟶ [N] ≜ {(∗,1 2)}
     test x = {(∗,[])}
-#eval errAt (arrE ++ "e ≜ {(∗,1 12)}\n") 2 "no declared object has the elements [1, 12]"
+-- integer words no declared object holds take the one shared unlisted number object (`litBase`, as `at(k)`'s)
+open Rel.Programs.prelude in
+rel_program defaulted where
+    obj N = 0…9
+    print {(∗,1 12)}
+#guard defaulted.prints == ["{(∗, 1 12)} = {(∗, 1 12)}"]
 #eval errAt (arrE ++ "e ≜ {(∗,1 2),(∗,3)}\n") 2
   "the rows of a literal nest alike: found 3, expected the form of 1 2"
 #eval errAt (arrE ++ "e ≜ {(∗,(1,2) 3)}\n") 2 "the rows of a literal nest alike: found 3, expected the form of (1, 2)"
@@ -208,7 +213,11 @@ rel_program negRange where
     print 𝟙(Z) succ
 #guard negRange.prints == ["𝟙(Z) succ = {(-5, -4), (-4, -3), (-3, -2), (-2, -1)}"]
 #eval errAt "obj X = {A}\nobj Z = 3…-3\n" 2 "the range 3…-3 is empty: -3 is below 3" (col := some 11)
-#eval errAt "obj Z = -3…3\nf ≜ {(-4,0)}\n" 2 "no declared object has the elements [-4]"
+open Rel.Programs.prelude in
+rel_program outRange where
+    obj Z = -3…3
+    print {(-4,0)}
+#guard outRange.prints == ["{(-4, 0)} = {(-4, 0)}"]
 #eval trips ["{(A, -1)}", "{((-1, B), -20)}", "R − S"]
 
 

@@ -1386,6 +1386,13 @@ def indexAt (p : Pos) (k : Nat) (b : OTy) : Pre :=
   .comp (.pair (.id (.arr b)) (.top p (.arr b) n (some (.tm ⟨.long, .long, .val ⟨1, col [v], col [v]⟩⟩))))
     (.prim indexRow [] (.prod (.arr b) n) b none)
 
+/-- The one shared object of an integer literal no declared object holds (`litTy`, `settleLit`): unlisted as `at(k)`'s,
+    so `objOf` stores it as `.long` and no program can write its name; two defaulted literals compose. -/
+def litBase : OTy := .base "ℤ#lit"
+
+/-- Whether every word `ws` reads at `i64`, the atom of `litBase` (`storeAtom`). -/
+def litWords (ws : List String) : Bool := ws.all fun w => (wordAt {} "ℤ#lit" .i64 w).toBool
+
 /-- A constant: fresh objects for its type, the explicit ones `(A,B)` unified with source and target; `df` the
     prelude's order test of an order at its object (`cmpTest`). -/
 def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre := none)
@@ -1547,7 +1554,7 @@ partial def litTy (objs : Objs) (gd : Option String) (p : Pos) (ts : List Tup) :
     if gd.isSome && ws.all (numParts · |>.isSome) then fresh else
     match holders objs ws with
     | [o] => pure o
-    | [] => throw ⟨p, refusals objs ws⟩
+    | [] => if litWords ws then pure litBase else throw ⟨p, refusals objs ws⟩
     | _ => fresh
   | _, .pair .. =>
     pure (.prod (← litTy objs gd p (ts.map fun | .pair a _ => a | r => r))
@@ -1572,6 +1579,8 @@ partial def settleLit (objs : Objs) (ns : List (OTy × String × (QAtomicType �
     match hs.filter fun h => vs.all fun (_, op, ok) => (numObj objs mc p h op ok).toBool with
     | [h] => unify p "the literal's object" o h
     | [] =>
+      if hs.isEmpty && litWords ws && vs.all fun (_, op, ok) => (numObj objs mc p litBase op ok).toBool then
+        return ← unify p "the literal's object" o litBase
       let who := match d with | some d => s!"`{d}`: " | none => ""
       if hs.isEmpty then throw ⟨p, s!"{who}{refusals objs ws}, and no object variable is put at them"⟩
       throw ⟨p, s!"{who}the elements {ws} are in {hs}, and {", ".intercalate (vs.map (·.2.1)).eraseDups} runs on none of them"⟩
