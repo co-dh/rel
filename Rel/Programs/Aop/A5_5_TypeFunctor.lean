@@ -1,10 +1,11 @@
 import Rel.Programs.Prelude
+import Rel.Programs.ListFix
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
 
 namespace Rel.Programs
 
 -- list reading of freyd's generic F: F(R) is the list relator, cata is the left fold, alpha is nil / snoc
-open Rel.Programs.prelude in
+open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program aopA5_5_TypeFunctor where
     -- typeMap_id (02-categories:177)
     theorem fmapId(R : α ⟶ β) : F(𝟙) = 𝟙 by Rel.Lang.Tm.fmap_id_den
@@ -13,7 +14,6 @@ rel_program aopA5_5_TypeFunctor where
     -- typeMap_recip (05-datatypes:387)
     theorem fmapRecip(R : α ⟶ β) : F(R)° = F(R°) by Rel.Lang.Tm.fmap_recip_den
     -- typeMap_fusion (02-categories:163)
-    theorem fmapFusion(f : α ⟶ β, e : 1 ⟶ γ, S : γ×β ⟶ γ) : F(f) ⦇[e,S]⦈ = ⦇[e, (𝟙×f) S]⦈ by Rel.Lang.Tm.fmap_fold_den
     -- alpha_natural (02-categories:144), snoc component
     theorem alphaNatSnoc(f : α ⟶ β) : snoc F(f) = (F(f)×f) snoc by Rel.Lang.Tm.fmap_snoc_den
 

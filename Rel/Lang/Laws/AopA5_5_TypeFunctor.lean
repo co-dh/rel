@@ -104,11 +104,12 @@ theorem Tm.fmap_fold_den {A B V : Obj} {f : Tm A B} {e : Tm .one V} {S : Tm (.pr
   show (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ ≫ foldDen ((Tm.ran e).den ρ) (S.den ρ) = _
   rw [Tm.fmap_den]; exact mapDen_foldDen _ _ _
 
+/-- `nil F(f) = nil`, behind the universe `U` of `nil`'s source, bracketed as the program elaborates it. -/
 theorem Tm.fmap_nil_den {X A B : Obj} {U : Tm X X} {f : Tm A B} (ρ : Val) :
-    (Tm.comp (U.comp (Tm.nil : Tm X (.arr A))) (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f)).den ρ =
+    (U.comp (Tm.comp (Tm.nil : Tm X (.arr A)) (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f))).den ρ =
       (U.comp (Tm.nil : Tm X (.arr B))).den ρ := by
-  show (U.den ρ ≫ Prim.den nilRow X (.arr A) []) ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ = U.den ρ ≫ Prim.den nilRow X (.arr B) []
-  rw [Tm.fmap_den, Prim.den_nilRow, Prim.den_nilRow, Core.Rel.comp_assoc]; congr 1
+  show U.den ρ ≫ (Prim.den nilRow X (.arr A) [] ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ) = U.den ρ ≫ Prim.den nilRow X (.arr B) []
+  rw [Tm.fmap_den, Prim.den_nilRow, Prim.den_nilRow]; congr 1
   refine Core.Rel.ext fun x zs => ?_
   constructor
   · rintro ⟨ys, hy, h⟩

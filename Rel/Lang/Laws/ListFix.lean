@@ -15,9 +15,12 @@ open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-/-- `nil ⦇[e,S]⦈ʳ = e`. -/
+/-- `nil ⦇[e,S]⦈ʳ = e`, at the term the program elaborates: `nil` behind the universe `uni(1)` of its source, which
+    `Tm.uni_one_comp` drops. -/
 theorem Tm.foldrNil_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ : Val) :
-    (Tm.comp (Tm.nil : Tm .one (.arr E)) (Tm.foldr (Tm.ran e) S)).den ρ = e.den ρ := by
+    (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)
+      (Tm.comp (Tm.nil : Tm .one (.arr E)) (Tm.foldr (Tm.ran e) S))).den ρ = e.den ρ := by
+  rw [Tm.uni_one_comp]
   funext u w
   apply propext
   simp only [Tm.nil, Tm.den, Prim.den_nilRow, Core.Rel.comp, Core.Rel.graph, nilDen]
@@ -64,10 +67,11 @@ theorem Tm.foldr_fusion_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod E V) V}
   simp only [↓pairComp_den, Tm.den, Core.Rel.union_comp, Core.Rel.comp_assoc] at he ⊢
   rw [he, hS', ← Core.Rel.comp_assoc ((𝟙 _).rprodMap _), Core.Rel.rprodMap_comp, Core.Rel.id_comp]
 
-/-- `F(S) = ⦇[nil, (S×𝟙)cons]⦈ʳ`: the row `mapRow` is the type functor of the list. -/
-theorem Tm.typeFunctor_den {A B : Obj} (ρ : Val) (S : Tm A B) :
+/-- `F(S) = ⦇[nil, (S×𝟙)cons]⦈ʳ`: the row `mapRow` is the type functor of the list; the seed `nil` behind `uni(1)`, as
+    the program elaborates it. -/
+theorem Tm.typeFunctor_den {A B : Obj} {S : Tm A B} (ρ : Val) :
     Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S) =
-      Tm.den ρ (Tm.foldr (Tm.ran (Tm.nil : Tm .one (.arr B)))
+      Tm.den ρ (Tm.foldr (Tm.ran (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) (Tm.nil : Tm .one (.arr B))))
         (Tm.comp (Tm.pair (.comp .outl S) (.comp .outr .id)) (Tm.prim (rowOf "cons")))) := by
   have hstep : (Tm.comp (Tm.pair (.comp .outl S) (.comp .outr .id)) (Tm.prim (rowOf "cons") : Tm (.prod B (.arr B)) (.arr B))).den ρ =
       Core.Rel.rprodMap (S.den ρ) (𝟙 _) ≫ graph fun p : Obj.El (.prod B (.arr B)) => p.1 :: p.2 := by
@@ -87,32 +91,48 @@ theorem Tm.typeFunctor_den {A B : Obj} (ρ : Val) (S : Tm A B) :
     (fun _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ => Iff.rfl) xs (fun _ _ => trivial) w)
   intro u
   rw [Tm.ran_seed_iff]
-  show (∃ a, graph (fun _ => ([] : List B.El)) a u) ↔ ∃ t, (Tm.nil : Tm .one (.arr B)).den ρ t u
+  show (∃ a, graph (fun _ => ([] : List B.El)) a u) ↔
+    ∃ t, (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) (Tm.nil : Tm .one (.arr B))).den ρ t u
+  rw [Tm.uni_one_comp]
   simp only [Tm.nil, Tm.den, Prim.den_nilRow, nilDen]
   exact ⟨fun ⟨_, h⟩ => ⟨(), h⟩, fun ⟨_, h⟩ => ⟨u, h⟩⟩
 
-/-- `(𝟙×B)(A×𝟙) = A×B`. -/
-theorem Tm.prodCross_den {P P' Q Q' : Obj} (ρ : Val) (A : Tm P P') (B : Tm Q Q') :
+/-- The guard `dom A × dom B` the elaborator puts in front of a product `A×B` of two closed operands is redundant:
+    `dom(R) R = R` on each side (`Tm.prodUni_den`, `Tm.prod_den`). -/
+theorem Tm.prodUni_dom_comp_den {P P' Q Q' : Obj} (ρ : Val) (A : Tm P P') (B : Tm Q Q') :
+    Tm.den ρ (Tm.comp ((Tm.dom A).prodUni (Tm.dom B)) (A.prod B)) = Tm.den ρ (A.prod B) := by
+  have hd : ∀ {X Y : Obj} (R : Tm X Y), (Tm.dom R).den ρ ≫ R.den ρ = R.den ρ := fun R => by
+    funext x y; apply propext
+    simp only [Core.Rel.comp, Tm.dom_den']
+    exact ⟨fun ⟨_, ⟨rfl, _⟩, h⟩ => h, fun h => ⟨x, ⟨rfl, y, h⟩, h⟩⟩
+  have hc : ∀ {X Y : Obj} (R : Tm X Y) (x v : X.El), (Tm.dom R).den ρ x v → x = v :=
+    fun R x v h => ((Tm.dom_den' ρ R x v).1 h).1
+  change (Tm.prodUni (Tm.dom A) (Tm.dom B)).den ρ ≫ (A.prod B).den ρ = _
+  rw [Tm.prodUni_den ρ _ _ (hc A) (hc B), Tm.prod_den, Core.Rel.rprodMap_comp, hd, hd]
+
+/-- `(𝟙×B)(A×𝟙) = A×B`, the right side behind the guard `dom A × dom B` the program elaborates. -/
+theorem Tm.prodCross_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Val) :
     Tm.den ρ (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr B)) (Tm.pair (.comp .outl A) (.comp .outr .id))) =
-      Tm.den ρ (Tm.pair (.comp .outl A) (.comp .outr B)) := by
+      Tm.den ρ (Tm.comp ((Tm.dom A).prodUni (Tm.dom B)) (A.prod B)) := by
+  rw [Tm.prodUni_dom_comp_den, Tm.prod_den]
   change (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ ≫ (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ = _
-  rw [pairComp_den, pairComp_den, pairComp_den, Core.Rel.rprodMap_comp]
+  rw [pairComp_den, pairComp_den, Core.Rel.rprodMap_comp]
   simp only [Tm.den, Core.Rel.id_comp, Core.Rel.comp_id]
 
 /-! ### LF-3b: `zip`, `τ` and `fold1` (§3, §5) -/
 
 /-- `(F(S)×F(T)) zip ⊑ zip F(S×T)`: `zip` truncates to the shorter list and `F` keeps the length, so `S` and `T` move
-    along. -/
-theorem Tm.zipLax2_den {A B C D : Obj} (ρ : Val) (S : Tm A B) (T : Tm C D) :
+    along; `S×T` behind the guard `dom S × dom T` the program elaborates. -/
+theorem Tm.zipLax2_den {A B C D : Obj} {S : Tm A B} {T : Tm C D} (ρ : Val) :
     Core.Rel.le
       (Tm.den ρ (((Tm.pair (.comp .outl ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))
           (.comp .outr ((Tm.prim mapRow : Tm (.arr C) (.arr D)).arg T))) : Tm (.prod (.arr A) (.arr C)) (.prod (.arr B) (.arr D))).comp
         (Tm.prim (rowOf "zip") : Tm (.prod (.arr B) (.arr D)) (.arr (.prod B D)))))
       (Tm.den ρ ((Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr C)) (.arr (.prod A C))).comp
         ((Tm.prim mapRow : Tm (.arr (.prod A C)) (.arr (.prod B D))).arg
-          (Tm.pair (.comp .outl S) (.comp .outr T))))) := by
+          (Tm.comp ((Tm.dom S).prodUni (Tm.dom T)) (S.prod T))))) := by
   refine Core.Rel.le_iff.2 fun ⟨xs, ys⟩ zs h => ?_
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph,
+  simp only [↓Tm.prodUni_dom_comp_den, Tm.prod, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph,
     Core.Rel.id] at h ⊢
   obtain ⟨⟨a, b⟩, ⟨⟨_, rfl, hxs⟩, ⟨_, rfl, hys⟩⟩, rfl⟩ := h
   obtain ⟨hl1, hS⟩ := (mapDen_iff _ _ _).1 hxs
@@ -131,13 +151,13 @@ theorem Tm.zipLax_den {A B C : Obj} (ρ : Val) :
       (Tm.den ρ ((Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr B)) (.arr (.prod A B))).comp
         ((Tm.prim mapRow : Tm (.arr (.prod A B)) (.arr (.prod A C))).arg
           ((Tm.outl.comp Tm.id : Tm (.prod A B) A).pair (Tm.outr.comp (Tm.var 0 : Tm B C)))))) := by
-  have h := Tm.zipLax2_den ρ (Tm.id : Tm A A) (Tm.var 0 : Tm B C)
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow] at h ⊢
+  have h := Tm.zipLax2_den (S := (Tm.id : Tm A A)) (T := (Tm.var 0 : Tm B C)) ρ
+  simp only [↓Tm.prodUni_dom_comp_den, Tm.prod, Tm.den, Tm.argDen, Prim.den_mapRow] at h ⊢
   rw [mapDen_id A] at h
   exact h
 
 /-- `τ F(S) = S τ` for any relation `S`: the singleton list of an `S`-image is the `F(S)`-image of the singleton. -/
-theorem Tm.tauNat_den {A B : Obj} (ρ : Val) (S : Tm A B) :
+theorem Tm.tauNat_den {A B : Obj} {S : Tm A B} (ρ : Val) :
     Tm.den ρ (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S)) =
       Tm.den ρ (Tm.comp S (Tm.prim (rowOf "τ") : Tm B (.arr B))) := by
   funext a ys
@@ -187,19 +207,22 @@ theorem Tm.fold1Step_map {C A B : Obj} (ρ : Val) (f : Tm C A) (w : Tm A B) (S :
 
 /-- `F(f) fold1(w, S) = fold1(f w, (f×𝟙) S)`: `F(f)` is the fold `⦇[nil, (f×𝟙)cons]⦈ʳ` (`typeFunctor`), fused into
     `fold1`'s fold (`foldr_fusion`), `cons ⦇⦈ʳ = (𝟙×⦇⦈ʳ) step` (`foldrCons`) and `step_map` carrying `f×𝟙` through. -/
-theorem Tm.fold1Fmap_den {C A B : Obj} (ρ : Val) (f : Tm C A) (w : Tm A B) (S : Tm (.prod A B) B) :
+theorem Tm.fold1Fmap_den {C A B : Obj} {f : Tm C A} {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
     Tm.den ρ (Tm.comp ((Tm.prim mapRow : Tm (.arr C) (.arr A)).arg f) (Tm.fold1Of w S)) =
       Tm.den ρ (Tm.fold1Of (Tm.comp f w) (Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) S)) := by
   have key : Tm.den ρ (Tm.comp ((Tm.prim mapRow : Tm (.arr C) (.arr A)).arg f)
         (Tm.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B))) (Tm.fold1Step w S))) =
       Tm.den ρ (Tm.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B)))
         (Tm.fold1Step (Tm.comp f w) (Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) S))) := by
-    have h1 := Tm.typeFunctor_den ρ f
+    have h1 := Tm.typeFunctor_den (S := f) ρ
     change Tm.den ρ _ ≫ Tm.den ρ _ = _
     rw [h1]
-    refine Tm.foldr_fusion_den (e := (Tm.nil : Tm .one (.arr A))) (e' := (Tm.inl : Tm .one (.sum .one B)))
+    refine Tm.foldr_fusion_den (e := Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) (Tm.nil : Tm .one (.arr A)))
+      (e' := (Tm.inl : Tm .one (.sum .one B)))
       (S := Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) (Tm.prim (rowOf "cons")))
-      (T := Tm.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B))) (Tm.fold1Step w S)) ρ (Tm.foldrNil_den ρ) ?_
+      (T := Tm.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B))) (Tm.fold1Step w S)) ρ
+      ((Core.Rel.comp_assoc _ _ _).trans
+        (Tm.foldrNil_den (E := A) (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ)) ?_
     have hc := Tm.foldrCons_den (E := A) (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ
     have hm := Tm.fold1Step_map ρ f w S
     change (Tm.den ρ _ ≫ Tm.den ρ _) ≫ Tm.den ρ _ = Tm.den ρ _ ≫ Tm.den ρ _
@@ -273,7 +296,7 @@ theorem All2.split_append {α β : Type} {R : α → β → Prop} :
       exact ⟨_ :: w₁, w₂, rfl, .cons h1 h3, h4⟩
 
 /-- `(F(S)×F(S)) cat = cat F(S)`: `cat` is natural. -/
-theorem Tm.catNat_den {A B : Obj} (ρ : Val) (S : Tm A B) :
+theorem Tm.catNat_den {A B : Obj} {S : Tm A B} (ρ : Val) :
     Tm.den ρ (Tm.comp (Tm.pair (.comp .outl ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))
         (.comp .outr ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) (Tm.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))) =
       Tm.den ρ (Tm.comp (Tm.prim (rowOf "cat") : Tm (.prod (.arr A) (.arr A)) (.arr A)) ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S)) := by
