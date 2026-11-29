@@ -903,7 +903,7 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
       graph fun p => List.merge p.1 p.2 fun a b => decide (T (a, b) (a, b))⟩,
    ⟨loop, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₂ σ)) (Y := σ₁ σ) loopDen⟩,
    ⟨uncons, fun _ _ => (graph fun p => p.1 :: p.2)°⟩,
-   ⟨length, fun _ _ => fun xs w => w = Int64.ofNat xs.length ∧ xs.length < 2 ^ 63⟩,
+   ⟨length, fun _ _ => Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫ graph fun xs => Int64.ofNat xs.length⟩,
    ⟨sum, fun σ _ => sumAt (σ₁ σ)⟩,
    ⟨inits, fun _ _ => graph fun xs => (List.range (xs.length + 1)).map fun k => xs.take k⟩,
    ⟨tails, fun _ _ => graph fun xs => (List.range (xs.length + 1)).map fun k => xs.drop k⟩,

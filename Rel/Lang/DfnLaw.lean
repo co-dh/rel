@@ -280,8 +280,11 @@ theorem Prim.den_lengthRow {E : Obj} :
     simp [Prim.objs, Option.orElse, lengthRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == lengthRow.sym) =
-      some ⟨RowCode.length, fun _ _ xs w => w = Int64.ofNat xs.length ∧ xs.length < 2 ^ 63⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+      some ⟨RowCode.length, fun _ _ => Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫
+        Core.Rel.graph fun xs => Int64.ofNat xs.length⟩ := rfl
+  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  funext xs w; refine propext ⟨?_, fun ⟨e, hl⟩ => ⟨xs, ⟨rfl, hl⟩, e⟩⟩
+  rintro ⟨_, ⟨rfl, hl⟩, e⟩; exact ⟨e, hl⟩
 
 /-- At an atom no float, `sumDen` is the fold of `stepAt t add` from the word `0`, the definition `⦇[0, plus]⦈`'s
     step; at a float atom it adds in `f64` and rounds once, which no fold of `plus` (rounding each step) is. -/

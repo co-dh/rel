@@ -723,7 +723,8 @@ theorem rowOK_concat : RowOK "concat" := rowOK_of (c := RowCode.concat) rfl rfl 
 
 theorem rowOK_length : RowOK "length" := rowOK_of (c := RowCode.length) rfl rfl fun _ σ _ _ _ _ hv => by
   cases hv
-  cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.length_wf h hX, ⟨⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.length_holds h hX⟩⟩
+  cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.length_wf h hX, ⟨⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h a b =>
+    (Tab.length_holds h hX a b).trans (and_congr_right fun _ => ⟨fun ⟨e, l⟩ => ⟨a, ⟨rfl, l⟩, e⟩, fun ⟨_, ⟨h, l⟩, e⟩ => by subst h; exact ⟨e, l⟩⟩)⟩⟩
 
 /-- `$` at the objects `σ` names: the graph `castDen`, no ordering hypothesis. -/
 theorem rowOK_cast : RowOK "$" := rowOK_of (c := RowCode.cast) rfl rfl fun _ σ _ _ _ _ hv => by
