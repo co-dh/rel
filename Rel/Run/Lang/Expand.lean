@@ -197,6 +197,7 @@ structure ThmChecks where
   statement : Chk
   premises : List Chk
   links : List CalcLink
+  env : Option Env := none
 
 def ThmChecks.ph (c : ThmChecks) : List QAtomicType := c.sig.vars.map (·.2)
 
@@ -743,7 +744,7 @@ def theoremChecks (env : Env) (p : Pos) (n : String) (ps : List Param) (e f : Ex
     let params := params.map fun (_, s, t) => (keep s, keep t)
     let (_, _, _, _, source, target, _) := statement
     let vars := vs.zip ph ++ (names.zip (ph.drop vs.length)).filter (used.contains ·.2)
-    pure { sig := { vars, params, source, target }, statement, premises, links } : M ThmChecks
+    pure { sig := { vars, params, source, target }, statement, premises, links, env := some env' } : M ThmChecks
     ).run { specs, objs := env'.objs }
   pure (checks, st.specs)
 
