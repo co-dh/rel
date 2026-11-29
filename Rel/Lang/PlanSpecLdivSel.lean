@@ -771,4 +771,28 @@ theorem Pushes.ldivOfB (r s UB UC : TabB) : Pushes 2 (Plan.ldivOfB r s UB UC) :=
   obtain ⟨T, x, y⟩ := q
   exact (Typed.unionB (h0 _) (h0 _)).mono fun _ _ => trivial
 
+
+/-- **`BranchRuns` of `funT4 "ldivSel" ldivOfB R S UB UC`**: `ldivOfB` on every four tables of `R`'s, `S`'s, `UB`'s,
+    `UC`'s shapes, answering `R.val`'s key and `S.val`'s value shape. -/
+theorem BranchRuns.ldivOfB {A B C : Obj} {R S UB UC : TabB} (hrk : ColsOf A R.key) (hrv : ColsOf B R.val)
+    (hsk : ColsOf A S.key) (hsv : ColsOf C S.val) (hUB : ColsOf B UB.val) (hUC : ColsOf C UC.val) :
+    BranchRuns R.val S.val (funT4 "ldivSel" Plan.ldivOfB R S UB UC) := by
+  unfold funT4
+  refine BranchRuns.funT (fun Us hsh => ?_) (fun m Us hU => ?_) (fun Us n fg U s' h => ?_)
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨B1, _ | ⟨C1, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
+      simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false, and_true] at hsh
+    obtain ⟨⟨a1, a2⟩, ⟨a3, a4⟩, ⟨a5, a6⟩, a7, a8⟩ := hsh
+    dsimp only
+    exact (Runs.ldivOfB (ColsOf.shape A hrk a1) (ColsOf.shape B hrv a2) (ColsOf.shape A hsk a3)
+      (ColsOf.shape C hsv a4) (ColsOf.shape B hUB a6) (ColsOf.shape C hUC a8)).mono
+      fun U ⟨u1, u2⟩ => ⟨u1.trans a2, u2.trans a4⟩
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨B1, _ | ⟨C1, _ | ⟨T5, Us⟩⟩⟩⟩⟩ <;> try exact Typed.throw _
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, AllGe, List.mem_append] at hU
+    exact (Typed.ldivOfB (fun a ha => hU a (Or.inl ha)) (fun a ha => hU a (Or.inr (Or.inl ha)))
+      (fun a ha => hU a (Or.inr (Or.inr (Or.inl ha)))) (fun a ha => hU a (Or.inr (Or.inr (Or.inr ha))))).mono
+      fun _ _ => trivial
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨B1, _ | ⟨C1, _ | ⟨T5, Us⟩⟩⟩⟩⟩ <;> dsimp only at h <;>
+      try exact Pushes.ns (Pushes.throw _) h
+    exact Pushes.ns (Pushes.ldivOfB _ _ _ _) h
+
 end Rel.Lang.Plan
