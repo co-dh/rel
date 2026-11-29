@@ -2,6 +2,7 @@ module
 
 public import Rel.Run.Lang.Expand
 public import Rel.Run.Lang.Grammar
+public import Rel.Run.Alpha
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -185,7 +186,7 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   | .arr B, _, .mem => GenK.ofVals (.arr B) B Tab.mem
   | A, .sum _ B, .inl => GenK.ofVals A _ (Tab.inl (B := B))
   | B, .sum A _, .inr => GenK.ofVals B _ (Tab.inr (A := A))
-  | _, _, .alpha .. => .tab (.error "α: the column of a `fix F` side is laid out (FIXF-7), but its run (cat plus one row) is not built yet")
+  | _, _, .alpha F rfl => GenK.ofVals _ _ (Tab.alpha (F := F))
   | .arr Y, V, .foldr e S => GenK.foldr Y V (e.code η) (S.code η)
   | .arr Y, V, .fold e S => GenK.fold Y V (e.code η) (S.code η)
   | A, B, .var k => η k A B
@@ -243,10 +244,8 @@ mutual
 def Tm.hasCode {A B : Obj} (t : Tm A B) : Bool :=
   match A, B, t with
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .mem
-  | _, _, .inl | _, _, .inr
+  | _, _, .inl | _, _, .inr | _, _, .alpha ..
   | _, _, .var .. => true
-  -- no column of a `fix F` side yet (FIXF-7): `gen` returns its error table
-  | _, _, .alpha .. => false
   | _, _, .top R | _, _, .conv R | _, _, .lam R
   | _, _, .mu _ _ _ R => R.hasCode
   | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S

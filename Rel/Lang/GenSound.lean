@@ -10,6 +10,7 @@ public import Rel.Lang.GenKHylo
 public import Rel.Lang.Den
 public import Rel.Run.Lang.TmGen
 public import Rel.RepCast
+public import Rel.RepAlpha
 public import Rel.Lang.TableIO
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
@@ -1365,6 +1366,7 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
     · exact c b (by omega) _ (Code.args_wf hη ks xs ds hx)
   -- a spine headed by neither a row nor a call is an error table
   all_goals refine ⟨fun η hη => ?_, fun η xs ds _ _ => by unfold Tm.argGen; exact trivial⟩
+  case alpha F h => subst h; simp only [Tm.gen]; exact GenK.ofVals_wf fun _ _ _ hX h => Tab.alpha_wf h hX
   all_goals simp only [Tm.gen]
   case var k => exact hη.1 k _ _
   case hylo k w b =>
@@ -1386,7 +1388,6 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
   case mem => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.mem_wf h hX
   case inl => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.inl_wf h hX
   case inr => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.inr_wf h hX
-  case alpha => trivial
   case comp => exact GenK.comp_wf (w _ (by omega)) (w _ (by omega))
   case conv R =>
     split
@@ -1464,6 +1465,7 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
         (Sound.args hs ks xs ss ds hx hr))
   -- a spine headed by neither a row nor a call is an error table
   all_goals refine ⟨fun η ρ hl hs => ?_, fun η ρ xs ss ds _ _ _ _ => by unfold Tm.argGen; exact herr _ _⟩
+  case alpha F h => subst h; simp only [Tm.gen, Tm.den]; exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.alpha_holds h hX
   all_goals simp only [Tm.GenHyp] at hl <;> simp only [Tm.gen, Tm.den]
   case val R => exact GenK.val_sound _ fun h => by simp only [Bool.and_eq_true] at h; exact ⟨Vals.cellsOk_wf h.1, Vals.cellsOk_wf h.2⟩
   case uni U => exact GenK.uni_sound _ Vals.cellsOk_wf
@@ -1509,7 +1511,6 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
   case mem => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.mem_holds h hX
   case inl => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.inl_holds h hX
   case inr => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.inr_holds h hX
-  case alpha => exact herr _ _
   case var k => exact hs.1 k _ _
   case nu k S b ihS ihb =>
     exact GenK.nu_sound (code_of ((ihS (by omega)).1 η ρ hl.2.1 hs)) (code_wf (gen_wf S η hs.2))

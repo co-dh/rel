@@ -120,4 +120,12 @@ rel_program fixAlpha where
     test x aR = x
     test x aN = x ne
 
+-- FIXF-10a: `α` at a non-list `fix F` runs on the Lean path (`Tab.alpha`): the naturals' successor, one tree per row
+open Rel.Programs.prelude in
+rel_program fixAlphaNat where
+    obj N(X) = 1 + X
+    obj T = fix(N)
+    obj K = {a}
+    zero : K ⟶ T ≜ {(a,∗)} inl α(N(T), T)
+
 end Rel.Lang.TestFixObj
