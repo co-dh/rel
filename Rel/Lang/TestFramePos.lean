@@ -14,11 +14,11 @@ rel_program framePos where
     pz : P ⟶ P ≜ asc(dom(x π₂ big))
     test pz = {(0,0),(1,1),(2,2),(3,4),(4,7)}
     test filterBy(dom(π₂ big), x) = {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(A,7)),(4,(A,3))}
-    -- the last 3 rows are 5 6 7; asking for more rows than there are keeps all (takeLast) or none (dropLast)
-    test takeLast({(∗,3)}, x) = {(0,(C,2)),(1,(B,1)),(2,(A,3))}
-    test takeLast({(∗,10)}, x) = x
-    test dropLast({(∗,3)}, x) = {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(C,1)),(4,(A,7))}
-    test dropLast({(∗,10)}, x) = 𝟘
+    -- the last 3 rows are 5 6 7; asking for more rows than there are keeps all (Take) or none (Drop)
+    test Take({(∗,-3)}, x) = {(0,(C,2)),(1,(B,1)),(2,(A,3))}
+    test Take({(∗,-10)}, x) = x
+    test Drop({(∗,-3)}, x) = {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(C,1)),(4,(A,7))}
+    test Drop({(∗,-10)}, x) = 𝟘
     -- sum of `v` over positions i−2…i: 5, 5+3, 5+3+5, 3+5+1, 5+1+7, 1+7+2, 7+2+1, 2+1+3
     test rolling({(∗,3)}, F(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,9),(4,13),(5,10),(6,10),(7,6)}
     -- running sum and running max of `v = 5 3 5 1 7 2 1 3`

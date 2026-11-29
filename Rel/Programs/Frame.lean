@@ -15,17 +15,17 @@ rel_program frame where
     count(x : ν ⟶ β) : 1 ⟶ ν ≜ summarize(length, x)
     over(a : β ⟶ γ, f : [ν] ⟶ δ, x : ν ⟶ β) : ν ⟶ β×δ ≜ ⟨x, x a agg((x a)°, f)⟩
 
-    -- row windows: `(<n)` keeps `hi`; `Drop` moves `x`'s own positions down by `n` (`(+n)` on demand has no domain
-    -- at an unbounded `ν`), keeping those `≥ n` since below 0 is a position there
-    Take(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ dom(< n°) x
-    Drop(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ (dom(x) dom(≥ n°) ⟨𝟙, ⊤ n⟩minus)° x
-    range(a : 1 ⟶ ν, b : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ Take(⟨b, a⟩minus, Drop(a, x))
+    -- row windows, q's `n#x` and `n_x`: `n : 1 ⟶ ℤ` is a signed count, as `−n` is no element of a bounded `ν`. `(<n)`
+    -- keeps `hi` and `Drop` moves `x`'s own positions down by `n` (`(+n)` has no domain at an unbounded `ν`, and below 0
+    -- is a position there), each gated by the sign of `n`; for `n < 0` the last `−n` rows are `Take`'s, renumbered by
+    -- `asc`, and the others `Drop`'s, `count + n` being negative when `−n` exceeds the rows
+    pos(n : 1 ⟶ ℤ) : 1 ⟶ ν ≜ n $ ν
+    cut(n : 1 ⟶ ℤ, x : ν ⟶ β) : 1 ⟶ ℤ ≜ ⟨count(x) $ ℤ, n⟩plus
+    Take(n : 1 ⟶ ℤ, x : ν ⟶ β) : ν ⟶ β ≜ (dom(dom(x) ⊤ dom(n ≥ {(∗,0)}°)) dom(< pos(n)°) x) ∪ (dom(dom(x) ⊤ dom(n < {(∗,0)}°)) dom(x) asc(dom(dom(x) $ ℤ dom(≥ cut(n, x)°))) x)
+    Drop(n : 1 ⟶ ℤ, x : ν ⟶ β) : ν ⟶ β ≜ (dom(dom(x) ⊤ dom(n ≥ {(∗,0)}°)) (dom(x) dom(≥ pos(n)°) ⟨𝟙, ⊤ pos(n)⟩minus)° x) ∪ (dom(dom(x) ⊤ dom(n < {(∗,0)}°)) dom(dom(x) $ ℤ dom(< cut(n, x)°)) x)
+    range(a : 1 ⟶ ℤ, b : 1 ⟶ ℤ, x : ν ⟶ β) : ν ⟶ β ≜ Take(⟨b, a⟩minus, Drop(a, x))
     -- `dom(x)` before `asc`: a kept row's new position is one of `x`'s, the demand `asc` needs at an unbounded `ν`
     filterBy(p : β ⟶ β, x : ν ⟶ β) : ν ⟶ β ≜ dom(x) asc(dom(x p)) x
-    -- `count − n` is negative when `n` exceeds the rows: `Take` of it is empty; `takeLast` keeps what `dropLast`
-    -- drops, since `i + n` or `count − n` may fall outside a declared object
-    dropLast(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ Take(⟨count(x), n⟩minus, x)
-    takeLast(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ dom(x) asc(dom(x) − dom(dropLast(n, x))) x
     -- rolling window: `i = j + d`, `d < w`, written from the `j` side so no position below 0 is formed; the offsets
     -- `d` are `x`'s own positions below `w`, so m·w pairs are built, not the m²/2 of `≥ ∩ (j + w > i)`
     win(w : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ ν ≜ (dom(x) ⟨𝟙, ⊤ (dom(x) < w°)°⟩plus dom(x))°
