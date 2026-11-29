@@ -67,6 +67,43 @@ theorem Runs.compFromWithB {A B C : Obj} {R S : TabB} (hRk : ColsOf A R.key) (hR
         (fun m R' S' y hR hS hy => Typed.compFromB hR hS hy)
         (fun R' S' y n fg U s' h => Pushes.ns (Pushes.compFromB R' S' y) h)) c)
 
+/-! ### `Grows`, `Typed` of `compBitsB` and of `compSelB`'s plan function -/
+
+theorem Grows.compBitsB (R S : TabB) : Grows (Plan.compBitsB R S) := by
+  rw [compBitsB_eq]; exact Grows.funT fun Us => by
+    rcases Us with _ | ⟨R, _ | ⟨S, _ | ⟨_, _⟩⟩⟩ <;> first | exact Grows.throw _ | exact Grows.compBitsBody R S
+
+theorem Typed.compBitsB {m : Nat} {R S : TabB} (hR : AllGe m R.regs) (hS : AllGe m S.regs) :
+    Typed m (fun U => AllGe m U.regs) (Plan.compBitsB R S) := by
+  rw [compBitsB_eq]
+  refine Typed.funTNS (fun Us hU => ?_) (fun Us n fg U s' h => ?_)
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+    exact (Typed.compBitsBody (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> dsimp only at h <;> try exact Pushes.ns (Pushes.throw _) h
+    exact Pushes.ns (Pushes.compBitsBody _ _) h
+
+/-- `compSelB`'s plan function on the sides `R`, `S`, named. -/
+def compSelBody (bits : Nat) (R S : TabB) : Bld TabB := do
+  let x ← groupsB R S
+  let (_, _, _, _, K, _, _, w) := x
+  let T := (← prefixB .add K w).2
+  let big ← call1 (kernel% USize.decLt)
+    #[← call1 (kernel% USize.div) #[← call1 (kernel% USize.add) #[K, ← lit (.size 1)], ← lit (.size Tab.rowBits.toUSize)], T]
+  let win ← andB big do bitsWinB bits T K (← codeB R.n R.key).1 (← codeB S.n S.val).1
+  iteT win R.key S.val (compBitsB R S) (compGroupsT R S x (compFromWithB Tab.blockRows))
+
+theorem compSelB_eq (bits : Nat) (R S : TabB) :
+    compSelB bits R S = funT [R, S] (fun | [R, S] => compSelBody bits R S | _ => throw "compSel: not two tables") := rfl
+
+theorem Grows.compSelBody (bits : Nat) (R S : TabB) : Grows (Plan.compSelBody bits R S) := by
+  unfold Plan.compSelBody
+  refine (Grows.groupsB R S).bind fun x => ?_
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  refine (Grows.prefixB _ _ _).bind fun ⟨_, T⟩ => (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
+    (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.call1 _ _).bind fun _ => ?_
+  refine (Grows.andB ((Grows.codeB _ _).bind fun _ => (Grows.codeB _ _).bind fun _ => Grows.bitsWinB _ _ _ _ _)).bind
+    fun _ => Grows.iteT (Grows.compBitsB _ _) (Grows.compGroupsT (fun _ _ _ => Grows.compFromWithB _ _ _ _) _ _ _)
+
 /-- **A plan builder `compSelB bits` of two tables builds `Tab.compSel bits`** (under the facts `Tot` of `R`, `S`): the tables
     `R'`, `S'` hold `R`, `S`, `R.compSel bits S = T'`; `kk` continues with a table of `R'`'s key shape and `S'`'s value
     shape whose registers hold `T'`. The owed spec of `compSelB`. -/
