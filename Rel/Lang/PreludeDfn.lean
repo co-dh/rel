@@ -237,9 +237,9 @@ theorem Tm.lengthDef_row (ρ : Val) {E : Obj} (u₀ u : Tm .long .long) {P : Obj
   have hc : (∀ t ≤ x.length, P (Int64.ofNat t)) ↔ P (Int64.ofNat x.length) :=
     chain_in hP Int64.ofNat x.length fun _ => ⟨by decide, fun t ht => by
       rw [Int64.toInt_ofNat_of_lt (by omega), Int64.toInt_ofNat_of_lt (by omega)]; omega⟩
-  refine ⟨⟨fun ⟨hp, hw⟩ => Exists.intro _ ⟨rfl, (hU _ _).2 ⟨hw.symm, hc.1 hp⟩⟩, ?_⟩,
-    fun hall => ⟨fun h => h.2, fun h => ⟨fun _ _ => hall _, h⟩⟩⟩
-  rintro ⟨b, rfl, hbw⟩
+  refine ⟨⟨fun ⟨hp, hw⟩ => Exists.intro _ ⟨⟨rfl, hx⟩, (hU _ _).2 ⟨hw.symm, hc.1 hp⟩⟩, ?_⟩,
+    fun hall => ⟨fun h => ⟨h.2, hx⟩, fun h => ⟨fun _ _ => hall _, h.1⟩⟩⟩
+  rintro ⟨b, ⟨rfl, -⟩, hbw⟩
   obtain ⟨hw, hp⟩ := (hU _ _).1 hbw
   exact ⟨hc.2 hp, hw.symm⟩
 
@@ -278,8 +278,8 @@ theorem Tm.ascDef_row (ρ : Val) {B : Obj} (Pa G : Tm B B) (u₀ u : Tm .long .l
     rw [(Tm.lengthDef_row ρ u₀ u hP hU₀ hU zs hs w).1]
     simp only [Tm.den, Prim.den_lengthRow, Core.Rel.comp, hU]
     constructor
-    · rintro ⟨b, rfl, rfl, hb⟩; exact ⟨rfl, hb⟩
-    · rintro ⟨rfl, hb⟩; exact ⟨_, rfl, rfl, hb⟩) hp j a
+    · rintro ⟨b, ⟨rfl, -⟩, rfl, hb⟩; exact ⟨rfl, hb⟩
+    · rintro ⟨rfl, hb⟩; exact ⟨_, ⟨rfl, hs⟩, rfl, hb⟩) hp j a
   exact ⟨h, fun hall => by rw [h]; exact ⟨fun h => h.2, fun h => ⟨hall j, h⟩⟩⟩
 
 /-- The seed of the `length` and `sum` bodies, the table `{((), 0)}` (its column the literal `0`, `Gen.atom_zero`):

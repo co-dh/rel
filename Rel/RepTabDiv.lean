@@ -748,7 +748,8 @@ theorem zip_holds {A : Obj} {P : Tab K (.prod (.arr A) (.arr B))} {T : Tab K (.a
 /-- **`length X` denotes `length` on the arrays `X`**: each cell `[SN, EN)` (`cellSpan_spec`) to its width
 `EN - SN`. -/
 theorem length_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) .long} (h : Tab.length X = .ok T)
-    (hX : Vals.WF X) (xs : List B.El) (w : Int64) : T.Holds xs w ↔ (∃ i, X.row i = xs) ∧ w = Int64.ofNat xs.length := by
+    (hX : Vals.WF X) (xs : List B.El) (w : Int64) :
+    T.Holds xs w ↔ (∃ i, X.row i = xs) ∧ w = Int64.ofNat xs.length ∧ xs.length < 2 ^ 63 := by
   obtain ⟨m, lo, up, f⟩ := X
   dsimp only [Tab.length] at h
   split at h; · cases h
@@ -767,10 +768,14 @@ theorem length_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) .long} 
     rw [hrow i, List.length_map, List.length_range', Vals.row_atom, Arr.get_i64, ← es,
       ← toUInt64_sub (hb1 i).1]
     rfl
+  have hl : ∀ i : Fin n.toNat, (ValsB.row (o := false) (A := .arr B) ⟨m, lo, up, f⟩ i).length < 2 ^ 63 := by
+    intro i
+    have h1 := (hb1 i).1; have h3 := (hb1 i).2.2
+    rw [hrow i, List.length_map, List.length_range']; omega
   simp only [Tab.Holds]
   constructor
-  · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, hv i⟩
-  · rintro ⟨⟨i, rfl⟩, rfl⟩; exact ⟨i, rfl, hv i⟩
+  · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, hv i, hl i⟩
+  · rintro ⟨⟨i, rfl⟩, rfl, -⟩; exact ⟨i, rfl, hv i⟩
 
 end Tab
 

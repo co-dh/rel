@@ -159,8 +159,8 @@ theorem Tm.positionsDef_row (ρ : Val) {B : Obj} (p : Tm B B) (u₀ u : Tm .long
     rw [(Tm.lengthDef_row ρ u₀ u hP hU₀ hU zs hs n).1]
     simp only [Tm.den, Prim.den_lengthRow, Core.Rel.comp, hU]
     constructor
-    · rintro ⟨b, rfl, rfl, hb⟩; exact ⟨rfl, hb⟩
-    · rintro ⟨rfl, hb⟩; exact ⟨_, rfl, rfl, hb⟩
+    · rintro ⟨b, ⟨rfl, -⟩, rfl, hb⟩; exact ⟨rfl, hb⟩
+    · rintro ⟨rfl, hb⟩; exact ⟨_, ⟨rfl, hs⟩, rfl, hb⟩
   have key := Tm.positionsBody_key ρ p _ _ (Tm.positionsS_den ρ p) x hx hL w
   have e : Tm.positionsDef p u₀ u = Tm.positionsBody (Tm.positionsS p) (Tm.lengthDef u₀ u) := rfl
   refine ⟨?_, fun hall => ?_⟩
@@ -215,12 +215,12 @@ theorem Tm.positionsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {
         exact hU' x y
       -- `length` is called at `[β]`: its row at `(Obj.arr α).inst [α] [β]`, which is `[β]`
       have hl : ∀ b, Prim.den lengthRow ((Obj.arr (.atom .general)).inst [.general] [(Obj.atom .general).inst ph σ])
-          .long [] zs b ↔ b = Int64.ofNat zs.length :=
+          .long [] zs b ↔ b = Int64.ofNat zs.length ∧ zs.length < 2 ^ 63 :=
         fun b => iff_of_eq (congrFun (congrFun (Prim.den_lengthRow (E := (Obj.atom .general).inst ph σ)) zs) b)
       simp only [Tm.den, Core.Rel.comp, Val.args, Val.bind, if_true, and_self]
       constructor
-      · rintro ⟨b, hb, h⟩; obtain rfl := (hl b).1 hb; obtain ⟨rfl, hb⟩ := (hU' _ _).1 h; exact ⟨rfl, hb⟩
-      · rintro ⟨rfl, hb⟩; exact ⟨_, (hl _).2 rfl, (hU' _ _).2 ⟨rfl, hb⟩⟩
+      · rintro ⟨b, hb, h⟩; obtain ⟨rfl, -⟩ := (hl b).1 hb; obtain ⟨rfl, hb⟩ := (hU' _ _).1 h; exact ⟨rfl, hb⟩
+      · rintro ⟨rfl, hb⟩; exact ⟨_, (hl _).2 ⟨rfl, hs⟩, (hU' _ _).2 ⟨rfl, hb⟩⟩
     · simp (config := { decide := true }) only [Tm.den.eq_24, Val.args, Val.bind, ↓reduceIte,
         and_self, dite_true]
   -- the row at `[β].inst ph σ`, which is `[β.inst ph σ]`
