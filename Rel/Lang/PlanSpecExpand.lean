@@ -294,6 +294,35 @@ theorem expandB_spec : ExpandSpec := by
     expand_kernels hwn hlt h
   exact expandB_builds hK hw hz0 hk0 hr0 hT ho hsc hz1 hk1 hr1 hG hg1 hu hfo hkk
 
+/-- **`Vals.cells`'s kernel answers**: its prefix sum `P`, `lo = P - w` and `hi = P` (a `.first` copy), the payload and
+    count kept. -/
+theorem cells_kernels {B : Obj} {n T : USize} {w : Enc} {pay : Vals B T} {Y : Vals (.arr B) n}
+    (hY : Vals.cells n w pay = .ok Y) : ∃ (P : Enc) (lo hi : Arr .i64 n) (f7 f6 : Option UInt64),
+      Y = ⟨T, lo, hi, pay⟩ ∧ colPrefix .add n w = .ok P ∧
+      kscan .sub false .i64 .i64 n none [(n, P), (n, w)] [] [] = .ok (lo.enc, f7) ∧
+      kscan .first false .i64 .i64 n none [(n, P)] [] [] = .ok (hi.enc, f6) := by
+  simp only [Vals.cells, Bind.bind] at hY
+  rw [Except.bind_eq_ok'] at hY; obtain ⟨P, hP, hY⟩ := hY
+  rw [Except.bind_eq_ok'] at hY; obtain ⟨lo, hlo, hY⟩ := hY
+  rw [Except.bind_eq_ok'] at hY; obtain ⟨hi, hhi, hY⟩ := hY
+  cases hY
+  obtain ⟨f7, h7⟩ := colMap_kscan (colArr_ok hlo)
+  unfold scanArr at hhi; split at hhi
+  · rename_i r hr; cases hhi; exact ⟨P, lo, _, f7, r.2, rfl, hP, h7, hr⟩
+  · cases hhi
+
+/-- **`Opt.maskWith big x`'s kernel answer**: the `min` of `big` and `x` in lock step. -/
+theorem maskWith_kernel {n : USize} {big : Enc} {x : Arr .i64 n} {y : Opt .i64 n} (h : Opt.maskWith big x = .ok y) :
+    ∃ f, kscan .min false .i64 .i64 n none [(n, big), (n, x.enc)] [] [] = .ok (y.enc, f) := by
+  unfold Opt.maskWith at h
+  simp only [Bind.bind, Except.bind] at h
+  split at h; · cases h
+  rename_i e he
+  split at h
+  case h_2 => cases h
+  simp only [pure, Except.pure, Except.ok.injEq] at h
+  subst h; exact colMap_kscan he
+
 /-! ### `groupsB`'s counts (`groupsW`): a plan function reading two enclosing registers
 
 The body reads `R.n` and the group count `K` from the enclosing block, which `funW_builds` takes as it is: `hT` is `Typed
