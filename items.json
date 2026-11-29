@@ -5422,18 +5422,8 @@
     "id": "9.9c",
     "mark": "○",
     "what": "把 9.9b 的导出器推广到所有带 calc 的 rel_program：补 ∪/∩/[R,S] 的并排 panel、sum lane、naturality mark，并给 fusion/stepFuse 出图。",
-    "content": [
-      [
-        "9.9b follow-up: ∪ ∩ [R,S] panels side by side (freyd branchWalk), sum lane a+− with inl/inr beads, naturality marks read from Why.thm, then a #rel_diagram for every rel_program whose theorem has a calc (fusion, stepFuse first)",
-        false
-      ]
-    ],
-    "note": [
-      [
-        "opened 2026-11-28: 9.9b v1 drew only cylinder.cylLaws; deferred list is in /data/tmp/diag-exp/plan.md §1",
-        false
-      ]
-    ],
+    "content": "9.9b follow-up: ∪ ∩ [R,S] panels side by side (freyd branchWalk), sum lane a+− with inl/inr beads, naturality marks read from Why.thm, then a #rel_diagram for every rel_program whose theorem has a calc (fusion, stepFuse first)",
+    "note": "opened 2026-11-28: 9.9b v1 drew only cylinder.cylLaws; deferred list is in /data/tmp/diag-exp/plan.md §1",
     "deps": [
       "9.9b"
     ],
