@@ -2,7 +2,7 @@ import Rel.Lang.TestNative
 import Rel.Programs.Prelude
 
 /-! An array in a sum summand written canonically (`ValsB.pack 0`, the `true, .arr` case): a result of type `N ⟶ [N]+N`
-    whose `[N]` summand has cells over a payload with dead elements (`cat` then `tail`), in the rows `0`, `1`; row `2`
+    whose `[N]` summand has cells over a payload with dead elements (`cat` then `drop(1)`), in the rows `0`, `1`; row `2`
     is the other summand, whose cell bounds are null. The plan's `outSides` and the Lean writer agree
     (`writesAgree`). -/
 
@@ -13,8 +13,9 @@ open Tab Rel.Lang Rel.Lang.Plan Rel.Kernel Rel.Lang.TestNative
 open Rel.Programs.prelude in
 rel_program natSum where
     obj N = 0…3
+    d1 : 1 ⟶ N ≜ {(∗,1)}
     r : 1 ⟶ [N] ≜ Λ(⊤{(0,0),(1,1)})
-    c : 1 ⟶ [N] ≜ ⟨r,r⟩ cat tail
+    c : 1 ⟶ [N] ≜ ⟨r,r⟩ cat drop(d1)
     s : N ⟶ [N]+N ≜ (dom({(0,0),(1,1)}) ⊤c inl) ∪ ({(2,2)} inr)
     mx : N ⟶ N+N ≜ ({(0,0),(1,1)} inl) ∪ ({(2,2)} inr)
     v : N ⟶ [N] ≜ dom({(0,0),(1,1)}) ⊤c

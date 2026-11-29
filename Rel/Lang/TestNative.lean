@@ -105,6 +105,8 @@ rel_program native1a where
     bc : N ⟶ N ≜ bn [{(∗,0)}, 𝟙]
     -- `sum` and `sums` at `i64` with a wrapping row (cell 1, key 1 from position 1 on: dropped), and `sum` at `f64`
     obj I
+    d1 : 1 ⟶ N ≜ {(∗,1)}
+    m1 : 1 ⟶ I ≜ {(∗,-1)}
     obj F : f64
     bg : N ⟶ [I] ≜ {(1,9223372036854775807 1),(2,5 6),(3,[]),(4,7 0)}
     sb : N ⟶ I ≜ bg sum
@@ -129,9 +131,9 @@ rel_program native1a where
     -- the rows `prefix`, `suffix`, `τ` and the prelude's `last`, `init`, `tail` (`at(0)τ ∩ 𝟙`, `cat°`), on the same cells
     pfx : N ⟶ [N] ≜ xs prefix
     sfx : N ⟶ [N] ≜ xs suffix
-    la : N ⟶ N ≜ xs last
-    ini : N ⟶ [N] ≜ xs init
-    tl : N ⟶ [N] ≜ xs tail
+    la : N ⟶ N ≜ xs take(m1) at(0)
+    ini : N ⟶ [N] ≜ xs drop(m1)
+    tl : N ⟶ [N] ≜ xs drop(d1)
     tw : N ⟶ [[N]] ≜ xs τ
 
 /-- `output x to "out"`. -/
