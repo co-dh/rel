@@ -135,14 +135,14 @@ Rel 本身（`Obj`、`Tm`、kernel、编码、原子、`compile`）见 `rel-arch
   有序且无重复，不需要排序。`a° b : A ⟶ B`（排序并去重）只在运算的规格需要它时才形成：join、`distinct`、成员判断。
 - *新 frame = 位置关系后接列。* 结果是新 frame 的运算给出 `ι : N ⟶ N`（新位置 ↦ 旧位置），结果是 `ι x`。
 - *`(lo, hi)` 窗口在 frame 上，所有列共用。* 每个运算对所有列施加同一个 `ι : N ⟶ N`，所以窗口不属于某一列。
-  key 仍是位置 `pos`，`m = hi − lo`；`take`、`drop` 只移动 `lo`、`hi`；其余的 `ι`（`sortBy`、`filterBy`、`groupBy`）
+  key 仍是位置 `pos`，`m = hi − lo`；`Take`、`Drop` 只移动 `lo`、`hi`；其余的 `ι`（`sortBy`、`filterBy`、`groupBy`）
   得到 `lo = 0` 的新 frame。
 
 #tbl(c-sem, (auto, 1fr), ([运算的类别], [ι : N ⟶ N]),
   [`x R`：`select` `derive` `apply` `impute` `over`], [`𝟙`],
   [`filterBy`、`distinct`、semi / anti join、`sample`], [`dom(x) asc(P)`，`P ⊑ dom(x)` 是保留的位置：按原位置顺序重新编号],
   [`sortBy`、`shuffle`], [`dom(x) iasc(x a)`：`dom(x)` 上的置换],
-  [`take` `drop` `range`], [`(<n)`、`(+n)`、`(<b−a) (+a)`],
+  [`Take` `Drop` `range`], [`(<n)`、`(+n)`、`(<b−a) (+a)`],
   [`<>`、`union`、`melt`], [第二个 frame 的位置经 `(dom(y) (+m₁))°`：`x ∪ ((dom(y) (+m₁))° y)`],
   [join], [`asc(ran(⟨𝟙, K⟩)) : N ⟶ N×N`，`K : N ⟶ N` 是匹配的位置对，按 `(i, j)` 的字典序；结果后接 `⟨π₁ x, π₂ y⟩`],
   [`groupBy`、`aggregate`、pivot], [`firstOcc(x k)`：每组一行，按 key 第一次出现的顺序；组是 `group(x k) : N ⟶ N`（3.1）],
@@ -185,10 +185,10 @@ over(a, f, x)     ≜ ⟨x, x a agg((x a)°, f)⟩      每行带上它那一组
 win(w, x)         ≜ (dom(x) ⟨𝟙, ⊤ (dom(x) < w°)°⟩plus dom(x))°   对偏移 d < w 形成 i = j + d，所以建 (行数 × w) 个对
 rolling(w, f, x)  ≜ agg(win(w, x), f)
 // 行的窗口
-take(n, x)        ≜ dom(< n°) x
-drop(n, x)        ≜ (dom(x) dom(≥ n°) ⟨𝟙, ⊤ n⟩minus)° x
-range(a, b, x)    ≜ take(⟨b, a⟩minus, drop(a, x))
-dropLast(n, x)    ≜ take(⟨count(x), n⟩minus, x)  m − n < 0 时为空
+Take(n, x)        ≜ dom(< n°) x
+Drop(n, x)        ≜ (dom(x) dom(≥ n°) ⟨𝟙, ⊤ n⟩minus)° x
+range(a, b, x)    ≜ Take(⟨b, a⟩minus, Drop(a, x))
+dropLast(n, x)    ≜ Take(⟨count(x), n⟩minus, x)  m − n < 0 时为空
 takeLast(n, x)    ≜ dom(x) asc(dom(x) − dom(dropLast(n, x))) x
 filterBy(p, x)    ≜ dom(x) asc(dom(x p)) x
 // null（1.3）
@@ -213,7 +213,7 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
 - 一个实例：`c = x a = B A B`：`agg(c°, head)` 是 `A ↦ 1`、`B ↦ 0`，`asc` 把 `{0, 1}` 编号，`firstOcc = 0 1`；
   `group(c)` 是 `0 ↦ {0, 2}`、`1 ↦ {1}`；`iasc(c)`：`⟨c, 𝟙⟩` 的像 `(A,1) (B,0) (B,2)` 升序，`π₂` 得 `1 0 2`。
   规则：每个编号都是一次 `asc`：先形成要编号的集合（位置、`(值, 位置)` 对、位置对），`asc` 按 `Obj.lt` 编号。
-- 一个实例：`take(3, x)` 在 `m = 4` 的 `x` 上：`2 {(<3)} 2 {x} (A,1)`；`3` 被 `(<3)` 挡住，没有像。
+- 一个实例：`Take(3, x)` 在 `m = 4` 的 `x` 上：`2 {(<3)} 2 {x} (A,1)`；`3` 被 `(<3)` 挡住，没有像。
   规则：结果是 `ι x`；`(<n)` 收 `hi`，`(+n)` 移 `lo`，其余的 `ι` 得到 `lo = 0` 的新 frame（第 2 节）。
 
 #let dh = (
@@ -226,12 +226,12 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
   ([`filter` `filterWhere` `filterBy`], [`filterBy(p, x)`，如 `p = dom(a < ∩ b)`], [], "full"),
   ([`filterJust` `filterAllJust`], [`filterJust(c, x)`], [], "full"),
   ([`filterNothing` `filterAllNothing`], [`filterNothing(c, x)`], [], "full"),
-  ([`take` `drop` `takeLast` `dropLast` `range` `byIndexRange` `cube`],
-    [`take(n, x)` `drop(n, x)` `takeLast(n, x)` `dropLast(n, x)` `range(a, b, x)`], [], "full"),
+  ([`Take` `Drop` `takeLast` `dropLast` `range` `byIndexRange` `cube`],
+    [`Take(n, x)` `Drop(n, x)` `takeLast(n, x)` `dropLast(n, x)` `range(a, b, x)`], [], "full"),
   ([`selectRows`], [`ix x`，`ix : N ⟶ N` 是输入的下标 frame], [], "full"),
   ([`sortBy`], [`sortBy(a, x) ≜ dom(x) iasc(x a) x`；`sortByDesc(a, x) ≜ dom(x) idesc(x a) x`],
     [`iasc` `idesc` 稳定：稳定排序就是规格，是相等而不是 refinement], "full"),
-  ([`topBy`], [`topBy(n, a, x) ≜ take(n, sortBy(a, x))`], [], "full"),
+  ([`topBy`], [`topBy(n, a, x) ≜ Take(n, sortBy(a, x))`], [], "full"),
   ([`distinct`], [`distinct(x) ≜ firstOcc(x) x`], [按第一次出现的顺序：`B A B` → `B A`], "full"),
   ([`groupBy`], [组 `group(x k)`；组的 key `firstOcc(x k) x k`], [], "full"),
   ([`aggregate`], [`aggregate(a, f, x) ≜ ⟨firstOcc(x a) x a, agg(group(x a), f)⟩`], [], "full"),
@@ -264,7 +264,7 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
   ([`collect`], [`collect(a, c, x) ≜ aggregate(a, F(x c), x)`], [结果列的类型是 `Obj.arr V`], "full"),
   ([`firstOrNothing` `lastOrNothing`], [`firstOrNothing(x) ≜ tot(summarize(head, x) x)`；`lastOrNothing(x) ≜ tot(summarize(last, x) x)`],
     [空 frame 得 null；每组一行：`firstOcc(x k) x`、`lastOcc(x k) x`], "full"),
-  ([`topK` `bottomK` `kExtremes`], [`topK(n, a, x) ≜ take(n, sortByDesc(a, x))`；`bottomK` 是 `topBy`], [并列按位置顺序], "full"),
+  ([`topK` `bottomK` `kExtremes`], [`topK(n, a, x) ≜ Take(n, sortByDesc(a, x))`；`bottomK` 是 `topBy`], [并列按位置顺序], "full"),
   ([`valueCounts` `valueProportions` `frequencies`], [`valueCounts(a, x) ≜ aggregate(a, length, x)`；
     `valueProportions(a, x) ≜ valueCounts(a, x) ⟨π₁, ⟨π₂ $ φ, ⊤ count(x) $ φ⟩%⟩`], [比例是计数经 `$ φ` 后的真商 `%`], "full"),
   ([`summarize` `describeColumns`],
@@ -307,7 +307,7 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
   ([`parseDate` `daysBetween`], [`daysBetween(a, b) ≜ ⟨a $ Z, b $ Z⟩minus`],
     [日期读作其天数（`a`、`b` 在任一 `date` 对象上，`Z : i64` 是库声明的对象）；`date` 上的 `minus` 仍被拒：差不是日期；`parseDate` 即行 `ymd : [C] ⟶ D`（F3）], "full"),
   ([`sample` `shuffle` `randomSplit` `kFolds` `stratifiedSample` `mkRandom`],
-    [`mkRandom(s) ≜ ⟨𝟙 $ R, ⊤ s⟩plus mix`；`rand(s, x) ≜ dom(x) mkRandom(s)`；`shuffle(s, x) ≜ dom(x) iasc(rand(s, x)) x`；`sample(s, n, x) ≜ take(n, shuffle(s, x))`；
+    [`mkRandom(s) ≜ ⟨𝟙 $ R, ⊤ s⟩plus mix`；`rand(s, x) ≜ dom(x) mkRandom(s)`；`shuffle(s, x) ≜ dom(x) iasc(rand(s, x)) x`；`sample(s, n, x) ≜ Take(n, shuffle(s, x))`；
     `randomSplit(s, p, x)`：抽签 `div 2^10` 小于 `p·2^53` 的行，`randomRest` 是其余行；`kFolds(s, k, x) ≜ ⟨rand(s, x), ⊤ k⟩mod`；`stratifiedSample(s, n, a, x) ≜ dom(y) asc(dom(⟨sumsBy(y a, dom(y) ⊤ 1), ⊤ n $ R⟩ cor(≤))) y`，`y = shuffle(s, x)`],
     [随机源是纯哈希 `mix`（splitmix64 在计数 `i + s` 处，`Op.mixWord`，值在 `[0, 2^63)`），同一种子同一答案，程序仍是关系（F8）；
     `relc` 把 `mix` 编成一次 `kscan`（`mixOpB`）], "full"),
@@ -418,7 +418,7 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
   `rand(s, x)` 在位置 `i` 上取 `mix(i + s)`。种子 `s` 是参数，同一种子同一答案，`shuffle` `sample` `randomSplit`
   `kFolds` 都是 `frameRand` 中的定义（`TestFrameRand` 以手算的 splitmix64 值钉住）。
   `mkRandom` 本文原未定义，这里定为带种子的流（numpy `default_rng(s)` 的关系形式，不是有状态的对象）：
-  `mkRandom(s) : ν ⟶ R` 把位置 `i` 连到 `mix(i + s)`，自身没有定义域，由读它的一方限定（`take(n, mkRandom(s))`），
+  `mkRandom(s) : ν ⟶ R` 把位置 `i` 连到 `mix(i + s)`，自身没有定义域，由读它的一方限定（`Take(n, mkRandom(s))`），
   `rand(s, x) ≜ dom(x) mkRandom(s)` 即其限定。`stratifiedSample(s, n, a, x)`（pandas `groupby(a).sample(n)`）复合
   `shuffle`、`sumsBy`（组内从 1 起的计数）与 `cor(≤)`：按 `shuffle` 的顺序保留组内计数不超过 `n` 的行；只有一组时就是
   `sample`。`relc` 把 `mix` 行编成一次 `kscan`（`Op.mix`，Rust `op_word` 分支 49），native gate 的 `mx` 逐字节比较。

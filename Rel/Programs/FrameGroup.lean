@@ -11,10 +11,10 @@ rel_program frameGroup where
     -- q's idesc, stable: `asc` on (value, m−1−i) read from its end, so `r : i ↦ m−1−i` on both sides
     idesc(c : ν ⟶ γ) : ν ⟶ ν ≜ r asc(ran(⟨c, r⟩)) π₂ r where r ≜ dom(c) ⟨⊤ count(c), succ⟩minus
     sortBy(a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ dom(x) iasc(x a) x
-    topBy(n : 1 ⟶ ν, a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ take(n, sortBy(a, x))
+    topBy(n : 1 ⟶ ν, a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ Take(n, sortBy(a, x))
     sortByDesc(a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ dom(x) idesc(x a) x
     -- the `n` rows of largest `a`, ties in position order (`bottomK` is `topBy`)
-    topK(n : 1 ⟶ ν, a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ take(n, sortByDesc(a, x))
+    topK(n : 1 ⟶ ν, a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ Take(n, sortByDesc(a, x))
 
     -- `head` of the ascending image is the first position of each key: no self-join
     firstOcc(c : ν ⟶ γ) : ν ⟶ ν ≜ dom(c) asc(ran(agg(c°, head)))
@@ -78,12 +78,12 @@ rel_program frameRand where
     obj R : i64
     obj Q : f64
     -- the seeded stream (numpy `default_rng(s)`, as a relation, not a stateful object): position `i` to the draw
-    -- `mix(i + s)`; it has no domain of its own, so a reader bounds it (`rand`, `take(n, mkRandom(s))`)
+    -- `mix(i + s)`; it has no domain of its own, so a reader bounds it (`rand`, `Take(n, mkRandom(s))`)
     mkRandom(s : 1 ⟶ R) : ν ⟶ R ≜ ⟨𝟙 $ R, ⊤ s⟩plus mix
     rand(s : 1 ⟶ R, x : ν ⟶ β) : ν ⟶ R ≜ dom(x) mkRandom(s)
     -- the rows in the order of their draws (`iasc` is stable, so equal draws keep position order)
     shuffle(s : 1 ⟶ R, x : ν ⟶ β) : ν ⟶ β ≜ dom(x) iasc(rand(s, x)) x
-    sample(s : 1 ⟶ R, n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ take(n, shuffle(s, x))
+    sample(s : 1 ⟶ R, n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ Take(n, shuffle(s, x))
     -- `sample` within each group of `x a` (pandas `groupby(a).sample(n)`): in `shuffle`'s order, the rows whose
     -- count within their group (`sumsBy` of ones, from 1) is at most `n`; one group is `sample`
     stratifiedSample(s : 1 ⟶ R, n : 1 ⟶ ν, a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ dom(y) asc(dom(⟨sumsBy(y a, dom(y) ⊤ one), ⊤ n $ R⟩ cor(≤))) y where y ≜ shuffle(s, x), one ≜ {(∗,1)}

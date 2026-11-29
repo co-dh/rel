@@ -42,7 +42,7 @@ rel_program frameCols where
     -- the pair: rows where both frames have one; `|||` (hstack): none unless the lengths agree
     test ⟨x, z⟩ = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
     test hstack(x, z) = 𝟘
-    test hstack(take({(∗,3)}, x), z) = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
+    test hstack(Take({(∗,3)}, x), z) = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
     -- impute, recode, recode with default
     test w [{(∗,0)}, 𝟙] = {(0,5),(1,0),(2,3)}
     test x π₁ code = {(0,2),(1,1),(2,2),(4,1),(6,2),(7,1)}

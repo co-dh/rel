@@ -32,9 +32,9 @@ rel_program frameScaleN3 where
     test aggregate(π₁, F(xf π₂) sum, xf) = k50 ⟨𝟙, ⟨⟨𝟙, ⊤ {(∗,10)}⟩times, ⊤ {(∗,4500)}⟩plus⟩
     -- the comparison rows, `x π₂ = i`: `take`/`drop` of n/2 sum to h(h−1)/2 and the rest of n(n−1)/2; the window of
     -- 3 ending at `i` sums all three times but rows 0, 1, n−2, n−1: 3n(n−1)/2 − 3n + 4
-    t : N ⟶ N×N ≜ take({(∗,500)}, x)
+    t : N ⟶ N×N ≜ Take({(∗,500)}, x)
     test summarize(F(t π₂) sum, t) = {(∗,124750)}
-    dr : N ⟶ N×N ≜ drop({(∗,500)}, x)
+    dr : N ⟶ N×N ≜ Drop({(∗,500)}, x)
     test summarize(F(dr π₂) sum, dr) = {(∗,374750)}
     r : N ⟶ N ≜ rolling({(∗,3)}, F(x π₂) sum, x)
     test summarize(F(r) sum, r) = {(∗,1495504)}

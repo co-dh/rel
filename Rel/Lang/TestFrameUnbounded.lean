@@ -38,7 +38,7 @@ rel_program frameUnboundedT where
     test summarize(F(x π₁), x) = {(∗,B A B C A C B A)}
     test ⟨x, z⟩ = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
     test hstack(x, z) = 𝟘
-    test hstack(take({(∗,3)}, x), z) = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
+    test hstack(Take({(∗,3)}, x), z) = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
     test w [{(∗,0)}, 𝟙] = {(0,5),(1,0),(2,3)}
     test x π₁ code = {(0,2),(1,1),(2,2),(4,1),(6,2),(7,1)}
     test x π₁ tot(code) [{(∗,0)}, 𝟙] = {(0,2),(1,1),(2,2),(3,0),(4,1),(5,0),(6,2),(7,1)}
@@ -56,8 +56,8 @@ rel_program frameUnboundedT where
     test filterBy(𝟙 − dom(π₂ dom(<°{(2,∗)})), x) = {(0,(C,1)),(1,(C,2)),(2,(B,1))}
 
     -- TestFramePos
-    test take({(∗,3)}, x) = {(0,(B,5)),(1,(A,3)),(2,(B,5))}
-    test drop({(∗,3)}, x) = {(0,(C,1)),(1,(A,7)),(2,(C,2)),(3,(B,1)),(4,(A,3))}
+    test Take({(∗,3)}, x) = {(0,(B,5)),(1,(A,3)),(2,(B,5))}
+    test Drop({(∗,3)}, x) = {(0,(C,1)),(1,(A,7)),(2,(C,2)),(3,(B,1)),(4,(A,3))}
     test range({(∗,2)}, {(∗,5)}, x) = {(0,(B,5)),(1,(C,1)),(2,(A,7))}
     pz : N ⟶ N ≜ asc(dom(x π₂ dom(<°{(2,∗)})))
     test pz = {(0,0),(1,1),(2,2),(3,4),(4,7)}
@@ -73,7 +73,7 @@ rel_program frameUnboundedT where
     test sumsBy(x π₁, x π₂) = {(0,5),(1,3),(2,10),(3,1),(4,10),(5,3),(6,11),(7,13)}
     test firstOrNothing(x π₂) [{(∗,40)}, 𝟙] = {(∗,5)}
     test lastOrNothing(x π₂) [{(∗,40)}, 𝟙] = {(∗,3)}
-    test firstOrNothing(take({(∗,0)}, x π₂)) [{(∗,40)}, 𝟙] = {(∗,40)}
+    test firstOrNothing(Take({(∗,0)}, x π₂)) [{(∗,40)}, 𝟙] = {(∗,40)}
 
     -- TestFrameGroup
     test iasc(x π₁) = {(0,1),(1,4),(2,7),(3,0),(4,2),(5,6),(6,3),(7,5)}

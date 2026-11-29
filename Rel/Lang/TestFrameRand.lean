@@ -28,8 +28,8 @@ rel_program frameRandT where
     test count(randomSplit(s42, half, y)) = {(∗,6)}
     test kFolds(s42, three, y) = {(0,1),(1,1),(2,0),(3,0),(4,0),(5,1),(6,1),(7,2)}
     -- the stream's first two draws: splitmix64 at counters 0, 1 and at 42, 43
-    test take(two, mkRandom(s0)) = {(0,8147104208329303767),(1,3980143261097177850)}
-    test take(two, mkRandom(s42)) = {(0,283244664701664340),(1,675551852842775707)}
+    test Take(two, mkRandom(s0)) = {(0,8147104208329303767),(1,3980143261097177850)}
+    test Take(two, mkRandom(s42)) = {(0,283244664701664340),(1,675551852842775707)}
     -- groups u = A…D, v = E…H; seed 0 shuffles `y` to C E G F B H A D, so the first two of u are C B, of v E G;
     -- seed 42 to A B H E F G C D: A B of u, H E of v
     test stratifiedSample(s0, two, g, y) = {(0,C),(1,E),(2,G),(3,B)}

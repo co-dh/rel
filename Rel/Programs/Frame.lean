@@ -15,16 +15,16 @@ rel_program frame where
     count(x : ν ⟶ β) : 1 ⟶ ν ≜ summarize(length, x)
     over(a : β ⟶ γ, f : [ν] ⟶ δ, x : ν ⟶ β) : ν ⟶ β×δ ≜ ⟨x, x a agg((x a)°, f)⟩
 
-    -- row windows: `(<n)` keeps `hi`; `drop` moves `x`'s own positions down by `n` (`(+n)` on demand has no domain
+    -- row windows: `(<n)` keeps `hi`; `Drop` moves `x`'s own positions down by `n` (`(+n)` on demand has no domain
     -- at an unbounded `ν`), keeping those `≥ n` since below 0 is a position there
-    take(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ dom(< n°) x
-    drop(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ (dom(x) dom(≥ n°) ⟨𝟙, ⊤ n⟩minus)° x
-    range(a : 1 ⟶ ν, b : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ take(⟨b, a⟩minus, drop(a, x))
+    Take(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ dom(< n°) x
+    Drop(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ (dom(x) dom(≥ n°) ⟨𝟙, ⊤ n⟩minus)° x
+    range(a : 1 ⟶ ν, b : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ Take(⟨b, a⟩minus, Drop(a, x))
     -- `dom(x)` before `asc`: a kept row's new position is one of `x`'s, the demand `asc` needs at an unbounded `ν`
     filterBy(p : β ⟶ β, x : ν ⟶ β) : ν ⟶ β ≜ dom(x) asc(dom(x p)) x
-    -- `count − n` is negative when `n` exceeds the rows: `take` of it is empty; `takeLast` keeps what `dropLast`
+    -- `count − n` is negative when `n` exceeds the rows: `Take` of it is empty; `takeLast` keeps what `dropLast`
     -- drops, since `i + n` or `count − n` may fall outside a declared object
-    dropLast(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ take(⟨count(x), n⟩minus, x)
+    dropLast(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ Take(⟨count(x), n⟩minus, x)
     takeLast(n : 1 ⟶ ν, x : ν ⟶ β) : ν ⟶ β ≜ dom(x) asc(dom(x) − dom(dropLast(n, x))) x
     -- rolling window: `i = j + d`, `d < w`, written from the `j` side so no position below 0 is formed; the offsets
     -- `d` are `x`'s own positions below `w`, so m·w pairs are built, not the m²/2 of `≥ ∩ (j + w > i)`

@@ -7,8 +7,8 @@ namespace Rel.Lang.TestFramePos
 
 open Rel.Programs.prelude Rel.Programs.frame Rel.Lang.TestFrameCols.frameData in
 rel_program framePos where
-    test take({(∗,3)}, x) = {(0,(B,5)),(1,(A,3)),(2,(B,5))}
-    test drop({(∗,3)}, x) = {(0,(C,1)),(1,(A,7)),(2,(C,2)),(3,(B,1)),(4,(A,3))}
+    test Take({(∗,3)}, x) = {(0,(B,5)),(1,(A,3)),(2,(B,5))}
+    test Drop({(∗,3)}, x) = {(0,(C,1)),(1,(A,7)),(2,(C,2)),(3,(B,1)),(4,(A,3))}
     test range({(∗,2)}, {(∗,5)}, x) = {(0,(B,5)),(1,(C,1)),(2,(A,7))}
     -- `v > 2` holds at positions 0 1 2 4 7: `asc` numbers them, `filterBy` reads the rows
     pz : P ⟶ P ≜ asc(dom(x π₂ big))
@@ -31,7 +31,7 @@ rel_program framePos where
     -- first and last `v`; an empty frame gives the null, read here as 40
     test firstOrNothing(x π₂) [{(∗,40)}, 𝟙] = {(∗,5)}
     test lastOrNothing(x π₂) [{(∗,40)}, 𝟙] = {(∗,3)}
-    test firstOrNothing(take({(∗,0)}, x π₂)) [{(∗,40)}, 𝟙] = {(∗,40)}
+    test firstOrNothing(Take({(∗,0)}, x π₂)) [{(∗,40)}, 𝟙] = {(∗,40)}
 
 
 
