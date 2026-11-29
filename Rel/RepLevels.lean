@@ -335,7 +335,8 @@ theorem levels_kseen {T : USize} {dv : Enc} {dep : Nat → Nat} {g : List Nat} (
     ∃ F : List Nat, k = F.length ∧
       gw = wordsFoR (Array.ofFn (n := T.toNat) fun i => (dep (g.getD i.1 0)).toUInt64) ∧
       f = wordsFoR (F.map Nat.toUInt64).toArray ∧
-      ∀ j (hj : j < F.length), F[j] < T.toNat ∧ dep (g.getD F[j] 0) = j ∧ ∀ q < F[j], dep (g.getD q 0) ≠ j := by
+      (∀ j (hj : j < F.length), F[j] < T.toNat ∧ dep (g.getD F[j] 0) = j ∧ ∀ q < F[j], dep (g.getD q 0) ≠ j) ∧
+      ∀ q < T.toNat, dep (g.getD q 0) < F.length := by
   have hgl : g.length = T.toNat := by simpa using hgp.length_eq
   have hget : ∀ q (h : q < T.toNat), g.getD q 0 = g[q]'(by omega) := fun q h => by
     simp [List.getD_eq_getElem?_getD, h, hgl]
@@ -357,8 +358,9 @@ theorem levels_kseen {T : USize} {dv : Enc} {dep : Nat → Nat} {g : List Nat} (
       exact depKey_inj (h63 _ (hlt a ha)) (h63 _ (hlt b hb)))
     hmo hco
   obtain ⟨hk1, hk2, hk3⟩ := kseen_ok hk
-  refine ⟨firstsOf (seenKey T [(.atom .i64, dv)]) T.toNat, hk1, ?_, hk3, hB⟩
-  rw [hk2]; congr 3; funext i; rw [hA i.1 i.2]
+  refine ⟨firstsOf (seenKey T [(.atom .i64, dv)]) T.toNat, hk1, ?_, hk3, hB, fun q hq => ?_⟩
+  · rw [hk2]; congr 3; funext i; rw [hA i.1 i.2]
+  · rw [← hA q hq]; exact groupOf_lt hq
 /-- Sum of `w` below `a + d` is the sum below `a` and the sum over `[a, a + d)`. -/
 theorem sum_range_add (w : Nat → Nat) (a d : Nat) :
     ((List.range (a + d)).map w).sum = ((List.range a).map w).sum + ((List.range d).map fun i => w (a + i)).sum := by
@@ -536,6 +538,7 @@ theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F :
       L.nlev = Fs.length ∧
       (∀ j (hj : j < Fs.length), Fs[j] < xs.length ∧ (xs.getD (g.getD Fs[j] 0) (0, 0)).1 = j ∧
         ∀ q < Fs[j], (xs.getD (g.getD q 0) (0, 0)).1 ≠ j) ∧
+      (∀ q < xs.length, (xs.getD (g.getD q 0) (0, 0)).1 < Fs.length) ∧
       ∀ q < xs.length, (raw .i64 L.T L.lev)[q]?.getD 0 = (xs.getD (g.getD q 0) (0, 0)).1.toUInt64 ∧
         (raw .i64 L.T L.row)[q]?.getD 0 =
           ((cellNodes n.toNat SN fun i => EN i - SN i).getD (g.getD q 0) (0, 0)).2.toUInt64 ∧
@@ -561,7 +564,7 @@ theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F :
   have hdv : dv' = dv := by simpa using hvs.symm
   subst hdv
   have hcont := forest_cont hxs hTx (dep := fun t => (xs.getD t (0, 0)).1) (fun t _ => rfl)
-  obtain ⟨Fs, hkF, hgw, hf, hFs⟩ :=
+  obtain ⟨Fs, hkF, hgw, hf, hFs, hcov⟩ :=
     levels_kseen (dep := fun t => (xs.getD t (0, 0)).1) hgp hmono h63 hcont hseen hk
   have hgl : g.length = T.toNat := by simpa using hgp.length_eq
   have hgt : ∀ t (h : t < T.toNat), g.getD t 0 = g[t]'(by omega) := fun t h => by
@@ -602,7 +605,8 @@ theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F :
   have hgww : raw .i64 T gw = Array.ofFn (n := T.toNat) fun i => ((xs.getD (g.getD i.1 0) (0, 0)).1).toUInt64 := by
     rw [hgw]; exact (wordsFoR_closed _ (by simp)).2.1
   refine ⟨g, Fs, by rw [← hTx]; exact hgp, hTx, fun k' => ?_, fun a b hab hb => ?_, hkF,
-    fun j hj => ⟨by have := (hFs j hj).1; omega, (hFs j hj).2⟩, fun q hq' => ?_⟩
+    fun j hj => ⟨by have := (hFs j hj).1; omega, (hFs j hj).2⟩, fun q hq' => by rw [← hTx] at hq'; exact hcov q hq',
+    fun q hq' => ?_⟩
   · have e1 := filter_positions g (fun t => (xs.getD t (0, 0)).1) k'
     have e2 := hgf k'
     rw [hgl, hTx] at e1
@@ -654,5 +658,101 @@ theorem levels_child_pos {xs : List (Nat × Nat)} (h : DepthForest xs) (k p j : 
   | some i =>
     rw [e] at this; simp only [Option.map_some, if_pos hj, Option.some.injEq] at this
     exact ⟨i, rfl, this⟩
+
+/-- **A level is a block of sorted rows** (c9.1): with `lev` nondecreasing, every level below `Fs.length` met, and `Fs[k]` the
+least row of level `k`, level `k` is exactly the rows `[Fs[k], Fs[k+1])` (`N` past the last level). -/
+theorem levels_blk {N : Nat} {lev : Nat → Nat} {Fs : List Nat}
+    (hmono : ∀ a b, a ≤ b → b < N → lev a ≤ lev b) (hcov : ∀ q < N, lev q < Fs.length)
+    (hF : ∀ j (hj : j < Fs.length), Fs[j] < N ∧ lev Fs[j] = j ∧ ∀ q < Fs[j], lev q ≠ j)
+    {k : Nat} (hk : k < Fs.length) (q : Nat) :
+    (q < N ∧ lev q = k) ↔ (Fs[k] ≤ q ∧ q < Fs.getD (k + 1) N) := by
+  obtain ⟨hk1, hk2, hk3⟩ := hF k hk
+  by_cases hs : k + 1 < Fs.length
+  · obtain ⟨hs1, hs2, hs3⟩ := hF (k + 1) hs
+    have hg : Fs.getD (k + 1) N = Fs[k + 1] := by simp [List.getD_eq_getElem?_getD, hs]
+    rw [hg]
+    constructor
+    · rintro ⟨hq, hl⟩
+      refine ⟨Decidable.byContradiction fun hc => hk3 q (by omega) hl, Decidable.byContradiction fun hc => ?_⟩
+      have := hmono _ _ (by omega : Fs[k + 1] ≤ q) hq
+      omega
+    · rintro ⟨h1, h2⟩
+      have a1 := hmono _ _ h1 (by omega : q < N)
+      have a2 := hmono q Fs[k + 1] (by omega) hs1
+      have a3 := hs3 q h2
+      rw [hk2] at a1
+      rw [hs2] at a2
+      exact ⟨by omega, by omega⟩
+  · have hg : Fs.getD (k + 1) N = N := by
+      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (show Fs.length ≤ k + 1 by omega)]
+    rw [hg]
+    constructor
+    · rintro ⟨hq, hl⟩
+      exact ⟨Decidable.byContradiction fun hc => hk3 q (by omega) hl, hq⟩
+    · rintro ⟨h1, h2⟩
+      have a1 := hmono _ _ h1 h2
+      have a2 := hcov q h2
+      rw [hk2] at a1
+      exact ⟨h2, by omega⟩
+
+/-- The level-`k` rows are the contiguous block `range' Fs[k] (Fs[k+1] - Fs[k])`. -/
+theorem levels_filter {N : Nat} {lev : Nat → Nat} {Fs : List Nat}
+    (hmono : ∀ a b, a ≤ b → b < N → lev a ≤ lev b) (hcov : ∀ q < N, lev q < Fs.length)
+    (hF : ∀ j (hj : j < Fs.length), Fs[j] < N ∧ lev Fs[j] = j ∧ ∀ q < Fs[j], lev q ≠ j)
+    {k : Nat} (hk : k < Fs.length) :
+    (List.range N).filter (fun q => lev q == k) = List.range' Fs[k] (Fs.getD (k + 1) N - Fs[k]) := by
+  have hmem : ∀ q, q ∈ (List.range N).filter (fun q => lev q == k) ↔ q ∈ List.range' Fs[k] (Fs.getD (k + 1) N - Fs[k]) :=
+    fun q => by
+    rw [List.mem_filter, List.mem_range, List.mem_range'_1, beq_iff_eq, levels_blk hmono hcov hF hk q]
+    have := (levels_blk hmono hcov hF hk (Fs[k])).1 ⟨(hF k hk).1, (hF k hk).2.1⟩
+    omega
+  refine List.Perm.eq_of_pairwise (le := (· < ·)) (fun a b _ _ h1 h2 => by omega)
+    (List.pairwise_lt_range.filter _) List.pairwise_lt_range' (List.perm_iff_count.2 fun a => ?_)
+  rw [List.Nodup.count (List.nodup_range.filter _), List.Nodup.count (List.nodup_range' 1)]
+  simp only [hmem]
+
+/-- **The children block** (c9.1): level `k` is the block of sorted rows `[Fs[k], Fs[k] + |level k|)`, which ends at the next
+level's first row; level `k + 1` has as many nodes as level `k` has child places; and the children of the `p`-th node `t` of
+level `k` are the level-`(k+1)` entries from `s_t = Σ_{i<p} arity(g[Fs[k] + i])` (the `s` word of `levels_children`), as many as
+`t`'s arity. -/
+theorem levels_block_children {xs : List (Nat × Nat)} (h : DepthForest xs) {g Fs : List Nat}
+    (hlev : ∀ k, levelOf xs k =
+      ((List.range xs.length).filter fun q => (xs.getD (g.getD q 0) (0, 0)).1 == k).map (g.getD · 0))
+    (hmono : ∀ a b, a ≤ b → b < xs.length → (xs.getD (g.getD a 0) (0, 0)).1 ≤ (xs.getD (g.getD b 0) (0, 0)).1)
+    (hcov : ∀ q < xs.length, (xs.getD (g.getD q 0) (0, 0)).1 < Fs.length)
+    (hF : ∀ j (hj : j < Fs.length), Fs[j] < xs.length ∧ (xs.getD (g.getD Fs[j] 0) (0, 0)).1 = j ∧
+      ∀ q < Fs[j], (xs.getD (g.getD q 0) (0, 0)).1 ≠ j)
+    {k : Nat} (hk : k < Fs.length) :
+    Fs.getD (k + 1) xs.length = Fs[k] + (levelOf xs k).length ∧
+    (∀ p < (levelOf xs k).length, Fs[k] + p < xs.length ∧ (xs.getD (g.getD (Fs[k] + p) 0) (0, 0)).1 = k ∧
+      g.getD (Fs[k] + p) 0 = (levelOf xs k).getD p 0) ∧
+    (levelOf xs (k + 1)).length = ((levelOf xs k).map fun i => (xs.getD i (0, 0)).2).sum ∧
+    ∀ p < (levelOf xs k).length, ∀ j < (xs.getD ((levelOf xs k).getD p 0) (0, 0)).2,
+      ∃ i, (levelOf xs (k + 1))[((List.range p).map fun i => (xs.getD (g.getD (Fs[k] + i) 0) (0, 0)).2).sum + j]? =
+        some i ∧ parentOf xs i = some ((levelOf xs k).getD p 0) := by
+  have e := levels_filter hmono hcov hF hk
+  have hlk : levelOf xs k = (List.range' Fs[k] (Fs.getD (k + 1) xs.length - Fs[k])).map (g.getD · 0) := by
+    rw [hlev k, e]
+  have hle : Fs[k] < Fs.getD (k + 1) xs.length :=
+    ((levels_blk hmono hcov hF hk (Fs[k])).1 ⟨(hF k hk).1, (hF k hk).2.1⟩).2
+  have hlen : (levelOf xs k).length = Fs.getD (k + 1) xs.length - Fs[k] := by rw [hlk]; simp
+  have hel : ∀ p < (levelOf xs k).length, g.getD (Fs[k] + p) 0 = (levelOf xs k).getD p 0 := fun p hp => by
+    rw [hlk]
+    rw [hlen] at hp
+    generalize Fs.getD (k + 1) xs.length - Fs[k] = c at hp ⊢
+    simp [List.getD_eq_getElem?_getD, hp]
+  refine ⟨by omega, fun p hp => ?_, ?_, fun p hp j hj => ?_⟩
+  · have := (levels_blk hmono hcov hF hk (Fs[k] + p)).2 ⟨by omega, by omega⟩
+    exact ⟨this.1, this.2, hel p hp⟩
+  · have := congrArg List.length (levels_parents h k)
+    simp only [List.length_map, List.length_flatMap, List.length_replicate] at this
+    rw [this]
+  · obtain ⟨i, hi, hpar⟩ := levels_child_pos h k p j hp hj
+    refine ⟨i, ?_, hpar⟩
+    rw [← hi]
+    congr 3
+    apply List.map_congr_left
+    intro a ha
+    rw [hel a (by have := List.mem_range.1 ha; omega)]
 
 end Rel
