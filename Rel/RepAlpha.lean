@@ -274,7 +274,7 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
         intro i hp e he
         rw [hrow] at he
         cases ht : tag.get i <;> cases e <;> simp only [ht, Lang.PF.toEl, Bool.false_eq_true, ite_false, ite_true,
-          reduceCtorEq, Sum.inl.injEq, Sum.inr.injEq] at he ⊢
+          reduceCtorEq] at he ⊢
         · obtain ⟨e₁, e₂⟩ := s₁ i ⟨hp, ht⟩ _ (Sum.inl.inj he)
           simp only [Lang.PF.split, e₁, List.map_append, List.flatten_append, e₂,
             flatten_rows_nil _ c₂ i (u₂ i fun h => by simp_all), List.append_nil, and_self]
@@ -314,5 +314,77 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
           cases ht : tag.get i
           · rw [hn i fun h => by simp_all]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf]
           · obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.1 ((w₂ i).1 ⟨hp, ht⟩)
-            simp only [ValsB.row, ColB.get, hw]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf, hw]
+            simp only [ColB.get, hw]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf]
+
+/-- **`Vals.cat` folded over `cs`** keeps `Vals.WF` and joins each row's cells in order. -/
+theorem Vals.cat_foldlM {B : Obj} {n : USize} : (cs : List (Vals (.arr B) n)) → (Z₀ Z : Vals (.arr B) n) →
+    cs.foldlM Vals.cat Z₀ = .ok Z → Vals.WF Z₀ → (∀ c ∈ cs, Vals.WF c) →
+    Vals.WF Z ∧ ∀ i, ValsB.row Z i = ValsB.row Z₀ i ++ (cs.map (ValsB.row · i)).flatten
+  | [], Z₀, Z, h, w, _ => by
+    simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at h; subst h; simp [w]
+  | c :: cs, Z₀, Z, h, w, wc => by
+    rw [List.foldlM_cons] at h; simp only [bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨Z₁, h₁, h⟩ := h
+    have wc₀ := wc c List.mem_cons_self
+    obtain ⟨wZ, rZ⟩ := Vals.cat_foldlM cs Z₁ Z h (Vals.cat_wf h₁ w wc₀) fun c hc => wc c (List.mem_cons_of_mem _ hc)
+    exact ⟨wZ, fun i => by rw [rZ, (Vals.cat_row h₁ w wc₀).2]; simp⟩
+
+/-- **`Vals.alpha` is `α` row by row**: a well-formed side whose row `i` is the tree `α(e)` of the `e` that `X[i]`
+stands for. -/
+theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun _ => .fix F) n}
+    {Z : Vals (.fix F) n} (h : Vals.alpha X = .ok Z) (hX : Vals.WF X) :
+    Vals.WF Z ∧ ∀ i (e : F.El (Obj.fix F).El), F.toEl e = ValsB.row X i → ValsB.row Z i = F.alpha e := by
+  simp only [Vals.alpha] at h
+  split at h; · cases h
+  rename_i hn; have hn : n.toNat < 2 ^ 63 := by omega
+  simp only [bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r, cs⟩, hu, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨d, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨Z₀, h₀, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨m, lo, hi, d', g⟩, hf, h⟩ := h
+  simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+  obtain ⟨wr, kc, -, s⟩ := Lang.PF.unroll_spec F F X (fun _ => True) (fun _ _ => trivial) hX r cs hu
+  obtain ⟨⟨-, -, hb, wg⟩, rZ⟩ := Vals.cat_foldlM cs Z₀ _ hf (Vals.tau_wf h₀ hn ⟨trivial, wr⟩) kc
+  -- the owned slice of row `i` read as shape rows is `α(e)`'s preorder
+  have hl : ∀ i e, F.toEl e = ValsB.row X i → sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) = (F.alpha e).1 := by
+    intro i e he
+    obtain ⟨e₁, e₂⟩ := s i trivial e he
+    have hz : List.map (fun p => Lang.PF.shOf F p.2)
+        (ValsB.row (o := false) (A := .arr (.prod .long (F.app fun _ => .one))) ⟨m, lo, hi, (d', g)⟩ i) =sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) := by
+      simp only [ValsB.row, sliceRows_map]; congr 1; funext j; exact (Lang.PF.ofV_row g j).symm
+    rw [← hz, rZ i, Vals.tau_row h₀ hn]
+    simp only [List.map_append, List.map_cons, List.map_nil, List.map_flatten, List.map_map, Function.comp_def]
+    rw [e₂]; simp only [ValsB.row, e₁, Lang.PF.alpha, List.singleton_append]
+  refine ⟨⟨trivial, trivial, hb, Lang.PF.ofV_wf g _ wg.2, fun i _ => ?_⟩, fun i e he => ?_⟩
+  · obtain ⟨e, he⟩ := F.toEl_surj (ValsB.row X i)
+    rw [hl i e he]; exact (F.alpha e).2
+  · simp only [ValsB.row, Obj.treeOf]
+    rw [dif_pos (by rw [hl i e he]; exact (F.alpha e).2)]
+    exact Subtype.ext (hl i e he)
+
+/-- **`Tab.alpha X` denotes `X ≫ α`**: the rows of `X`, each to its tree (`Lang.PF.alphaDen`). -/
+theorem Tab.alpha_holds {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun _ => .fix F) n}
+    {T : Tab (F.app fun _ => .fix F) (.fix F)} (h : Tab.alpha X = .ok T) (hX : Vals.WF X)
+    (x : (F.app fun _ => Obj.fix F).El) (t : (Obj.fix F).El) :
+    T.Holds x t ↔ (∃ i, ValsB.row X i = x) ∧ F.alphaDen x t := by
+  simp only [Tab.alpha, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
+  obtain ⟨wZ, rZ⟩ := Vals.alpha_spec hZ hX
+  rw [Tab.canon_holds h ⟨hX, wZ⟩]
+  simp only [Tab.Holds, Lang.PF.alphaDen, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
+  constructor
+  · rintro ⟨i, rfl, rfl⟩
+    obtain ⟨e, he⟩ := F.toEl_surj (ValsB.row X i)
+    exact ⟨⟨i, rfl⟩, e, he.symm, rZ i e he⟩
+  · rintro ⟨⟨i, rfl⟩, e, he, rfl⟩
+    exact ⟨i, rfl, rZ i e he.symm⟩
+
+/-- **`Tab.alpha` keeps `Tab.WF`** (`Vals.alpha_spec`, `Tab.canon_wf`). -/
+theorem Tab.alpha_wf {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun _ => .fix F) n}
+    {T : Tab (F.app fun _ => .fix F) (.fix F)} (h : Tab.alpha X = .ok T) (hX : Vals.WF X) : Tab.WF T := by
+  simp only [Tab.alpha, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
+  exact Tab.canon_wf h ⟨hX, (Vals.alpha_spec hZ hX).1⟩
+
 end Rel
