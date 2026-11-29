@@ -87,6 +87,7 @@ import Rel.Lang.TestLiftDiv
 import Rel.Lang.TestSymDiv
 import Rel.Lang.TestUnbounded
 import Rel.Lang.TestWumpus
+import Rel.Lang.TestFixObj
 import Rel.Lang.TestNullMaxMin
 import Rel.Lang.Test.FoldBase
 import Rel.Programs.AllBy
