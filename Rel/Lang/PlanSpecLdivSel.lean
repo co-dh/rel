@@ -795,4 +795,37 @@ theorem BranchRuns.ldivOfB {A B C : Obj} {R S UB UC : TabB} (hrk : ColsOf A R.ke
       try exact Pushes.ns (Pushes.throw _) h
     exact Pushes.ns (Pushes.ldivOfB _ _ _ _) h
 
+/-! ### `ldivBitsB`'s builders: `colCatB` -/
+
+theorem Grows.colCatB (n₁ n₂ a b : Nat) : Grows (Plan.colCatB n₁ n₂ a b) := by
+  unfold Plan.colCatB
+  refine (Grows.catB _ _).bind fun q => ?_
+  obtain ⟨N, off⟩ := q
+  exact (Grows.concatB (Col.sizes [Col.atom "" .i64 a] + 1) _ _ _ _ _ _ (Nat.lt_succ_self _)).bind fun _ =>
+    (Grows.col1 _).bind fun _ => Grows.pure _
+
+theorem Typed.colCatB {m n₁ n₂ a b : Nat} (h1 : m ≤ n₁) (h2 : m ≤ n₂) (ha : m ≤ a) (hb : m ≤ b) :
+    Typed m (fun r : Nat × Nat => m ≤ r.1 ∧ m ≤ r.2) (Plan.colCatB n₁ n₂ a b) := by
+  unfold Plan.colCatB
+  refine (Typed.catB h1 h2).bind fun q hq => ?_
+  obtain ⟨N, off⟩ := q
+  obtain ⟨hN, hoff⟩ := hq
+  dsimp only at hN hoff ⊢
+  refine ((Typed.concatBOf (S := []) (Col.sizes [Col.atom "" .i64 a] + 1) N n₁ n₂ off _ _ (Nat.lt_succ_self _)
+    (.inl hN) h1 h2 ?_ ?_).mono fun r h a ha => (h a ha).resolve_right (by simp)).bind fun cs hcs => ?_
+  · intro x hx; simp only [Cols.regs, Col.regs, List.append_nil, List.mem_singleton] at hx; subst hx; exact ha
+  · intro x hx; simp only [Cols.regs, Col.regs, List.append_nil, List.mem_singleton] at hx; subst hx; exact hb
+  exact (Typed.col1 hcs).bind fun c hc => Typed.pure ⟨hN, hc⟩
+
+theorem Runs.colCatB (n₁ n₂ a b : Nat) : Runs (fun _ => True) (Plan.colCatB n₁ n₂ a b) := by
+  unfold Plan.colCatB
+  refine (Runs.catB _ _).bind fun q _ => ?_
+  obtain ⟨N, off⟩ := q
+  refine (Runs.concatB_atom _ _ _ _ "" "" .i64 .i64 a b).bind fun cs hs => ?_
+  rcases cs with _ | ⟨c, _ | ⟨d, cs⟩⟩ <;> simp only [Cols.shape, reduceCtorEq, List.cons.injEq] at hs
+  · cases c <;> simp [Col.shape] at hs
+    exact (Runs.col1 _ _ _).bind fun _ _ => Runs.pure trivial
+  · exact hs.2.elim
+
+
 end Rel.Lang.Plan
