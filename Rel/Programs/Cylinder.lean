@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude
+import Rel.Programs.ListFix
 import Rel.Lang.Laws.ListFix
 
 /-! # Shortest paths on a cylinder
@@ -10,9 +11,10 @@ path by one column; `Q` keeps one path per square. `cp` is the book's `Λ(𝟙×
 
 namespace Rel.Programs
 
-open Rel.Programs.prelude in
+open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program cylinder where
     obj N = 0…40                                  -- the squares and their sums, non-negative
+    obj NE(A, X) = A + (A×X)                      -- the non-empty list `fix(NE(A))`: `A` alone, or `A` in front of the rest
 
     /- The moves of a row: rotate it up, leave it, rotate it down (`moves(x) = (up(x), x, down(x))`, a 3×n matrix), and
        the book's transpose `trans : PNX ⟶ NPX` (p.180, `trans{(a,b,c),(x,y,z)} = ({a,x},{b,y},{c,z})`): entry `k`, for
@@ -23,7 +25,7 @@ rel_program cylinder where
     down : [α] ⟶ [α] ≜ ⟨last τ, init⟩cat
     moves : [α] ⟶ [[α]] ≜ ⟦up, 𝟙, down⟧
     cp : α×[β] ⟶ [α×β] ≜ Λ(𝟙×∋)    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
-    trans : [[α]] ⟶ [[α]] ≜ ⟨𝟙, head positions(𝟙)⟩cp F(Λ(flat(∋ ix))) where ix ≜ cat° ⟨π₁ length, π₂ at(0)⟩
+    trans : fix(NE([α])) ⟶ [[α]] ≜ ⦇[F(τ), zip F(cons)]⦈    -- B&dM p.269: the rows laid out as columns, cut at the shortest
     P(S : α ⟶ β) : [α] ⟶ [β] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- each member of the target has an S-preimage in the source, and each of the source an S-image in the target
 
     /- `gen` (table `vec-defn-cyl`): the new column's squares each in front of every candidate path of their three
@@ -46,7 +48,7 @@ rel_program cylinder where
     row : K ⟶ [N] ≜ {(a,5 6 7 8)}
     test row moves = {(a,[6 7 8 5] [5 6 7 8] [8 5 6 7])}
     test row ⟨head, last, head⟩ = row ⟨⟨head, last⟩, head⟩    -- `⟨a,b,c⟩` is left-nested, as `A×B×C`
-    test row moves trans ={(a,[5 6 8] [5 6 7] [6 7 8] [5 7 8])}
+    test row moves trans ={(a,[6 5 8] [7 6 5] [8 7 6] [5 8 7])}
 
     x : K ⟶ [[N]] ≜ {(a,[1 2 3 4] [5 6 7 8])}
     y : K ⟶ [[N]] ≜ {(a,[[5 6 7 8]])}
@@ -61,8 +63,8 @@ rel_program cylinder where
     c : K ⟶ [[[N]]] ≜ y genFold
     w : K ⟶ [N]×[[[N]]] ≜ ⟨x head, c⟩
     test c moves = {(a,[[[6]] [[7]] [[8]] [[5]]] [[[5]] [[6]] [[7]] [[8]]] [[[8]] [[5]] [[6]] [[7]]])}
-    test c moves trans = {(a,[[[5]] [[6]] [[8]]] [[[5]] [[6]] [[7]]] [[[6]] [[7]] [[8]]] [[[5]] [[7]] [[8]]])}
-    test w π₂ moves trans F(concat) = {(a,[[5] [6] [8]] [[5] [6] [7]] [[6] [7] [8]] [[5] [7] [8]])}
+    test c moves trans = {(a,[[[6]] [[5]] [[8]]] [[[7]] [[6]] [[5]]] [[[8]] [[7]] [[6]]] [[[5]] [[8]] [[7]]])}
+    test w π₂ moves trans F(concat) = {(a,[[6] [5] [8]] [[7] [6] [5]] [[8] [7] [6]] [[5] [8] [7]])}
     test w gen = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
 
     /- The defining equation of the folds at the first column (`cons_genFold`), and the whole fold. -/
@@ -100,9 +102,36 @@ rel_program cylinder where
     theorem prodComp(A : α ⟶ β, B : β ⟶ γ) : (𝟙×A)(𝟙×B) = (𝟙×(A B)) by Rel.Lang.Tm.prodComp_den
     theorem Fcomp(A : α ⟶ β, B : β ⟶ γ) : F(A)F(B) = F(A B) by Rel.Lang.Tm.Fcomp_den
     theorem movesLax(S : α ⟶ β) : F(S) moves ⊑ moves F(F(S)) by Rel.Lang.Tm.movesLax_den
-    theorem transLax(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(P(S)) by Rel.Lang.Tm.transLax_den
-    -- B&dM p.181 `P(est(R)) est(R) ⊑ union est(R)`, `union` laid end to end
-    theorem estConcatP(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcatP_den
+    theorem transW(S : α ⟶ β) : F(S) F(τ) ⊑ F(τ) F(F(S)) := calc
+      F(S) F(τ)
+        = := Fcomp(S, τ)
+      F(S τ)
+        = := tauNat
+      F(τ F(S))
+        = := Fcomp(τ, F(S))
+      F(τ) F(F(S))
+    theorem transS(S : α ⟶ β) : (𝟙×F(F(S))) (F(S)×𝟙) zip F(cons) ⊑ zip F(cons) F(F(S)) := calc
+      (𝟙×F(F(S))) (F(S)×𝟙) zip F(cons)
+        = := prodCross(F(S), F(F(S)))
+      (F(S)×F(F(S))) zip F(cons)
+        ⊑ := zipLax2(S, F(S))
+      zip F(S×F(S)) F(cons)
+        = := Fcomp(S×F(S), cons)
+      zip F((S×F(S)) cons)
+        = := consNat
+      zip F(cons F(S))
+        = := Fcomp(cons, F(S))
+      zip F(cons) F(F(S))
+    theorem transNat(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(F(S)) := calc
+      F(F(S)) trans
+        := ≜ trans
+      F(F(S)) fold1(F(τ), zip F(cons))
+        = := fold1Fmap(F(S), F(τ), zip F(cons))
+      fold1(F(S) F(τ), (F(S)×𝟙) zip F(cons))
+        ⊑ := fold1Lax(F(S) F(τ), (F(S)×𝟙) zip F(cons), F(τ), zip F(cons), F(F(S)))
+      fold1(F(τ), zip F(cons)) F(F(S))
+        := ≜ trans
+      trans F(F(S))
     theorem zipLax(S : α ⟶ β) : (𝟙×F(S)) zip ⊑ zip F(𝟙×S) by Rel.Lang.Tm.zipLax_den
 
     theorem fusion if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then (𝟙×F(est(R)))Q ⊑ gen F(est(R)) := calc
@@ -113,11 +142,11 @@ rel_program cylinder where
       (𝟙×(F(est(R)) moves trans F(est(R)))) zip F(cons)
         ⊑ := movesLax(est(R))
       (𝟙×(moves F(F(est(R))) trans F(est(R)))) zip F(cons)
-        ⊑ := transLax(est(R))
-      (𝟙×(moves trans F(P(est(R))) F(est(R)))) zip F(cons)
-        = := Fcomp(P(est(R)), est(R))
-      (𝟙×(moves trans F(P(est(R)) est(R)))) zip F(cons)
-        ⊑ := estConcatP(R)
+        ⊑ := transNat(est(R))
+      (𝟙×(moves trans F(F(est(R))) F(est(R)))) zip F(cons)
+        = := Fcomp(F(est(R)), est(R))
+      (𝟙×(moves trans F(F(est(R)) est(R)))) zip F(cons)
+        ⊑ := estConcat(R)
       (𝟙×(moves trans F(concat est(R)))) zip F(cons)
         = := Fcomp(concat, est(R))
       (𝟙×(moves trans F(concat) F(est(R)))) zip F(cons)
