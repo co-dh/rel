@@ -2903,7 +2903,8 @@ theorem Builds.ite2R {fg : Array Fun × Array Fun} {c d L : Nat} {bc bd : Bool} 
     (he : bc = false → bd = false → ∀ fg0 : Array Fun × Array Fun, (∃ x, fg0.1 = fg.1 ++ x) → GExt fg.2 fg0.2 →
       Ordered fg0.1 → ∃ fg1, Builds abiOf fg0 fg1 e rs oe)
     (hk : ∀ (fg1 : Array Fun × Array Fun) (a : Array Nat) (R : Array Val), (∃ x, fg1.1 = fg.1 ++ x) →
-      GExt fg.2 fg1.2 → a.toList.mapM (fun x => R[x]?) = some (if bc then ot else if bd then ot else oe).toList →
+      GExt fg.2 fg1.2 → Ordered fg1.1 →
+      a.toList.mapM (fun x => R[x]?) = some (if bc then ot else if bd then ot else oe).toList →
       Extends rs R → ∃ fg', Builds abiOf fg1 fg' (k a) R out) :
     ∃ fg', Builds abiOf fg fg' (Plan.ite c t (Plan.ite d t e) >>= k) rs out := by
   have hB : ∃ fg2 : Array Fun × Array Fun, (∃ x, fg2.1 = fg.1 ++ x) ∧ GExt fg.2 fg2.2 ∧
@@ -2926,7 +2927,8 @@ theorem Builds.ite2R {fg : Array Fun × Array Fun} {c d L : Nat} {bc bd : Bool} 
       obtain ⟨r2, j2, n2, f2, e2, s2, -, x2, g2⟩ := (Runs.ite (c := d) hrt hre).runG (Grows.ite hgt hge) rs.size f1 o1
       exact ⟨f2, exFun_trans x1 x2, g1.trans g2, Builds.ite_true hc h1 e2 (by simp [s2, hst]) ⟨x2, g2⟩⟩
   obtain ⟨fg2, x2, g2, h2⟩ := hB
-  exact Builds.bindFG (Free.ite _ _ _) h2 fun a R h hE => hk fg2 a R x2 g2 h hE
+  exact Builds.bindFG (Free.ite _ _ _) h2 fun a R h hE =>
+    hk fg2 a R x2 g2 (Builds.ordered h2 (Grows.ite hgt (Grows.ite hgt hge)) hfo) h hE
 
 /-- **`packB` of one array column over atom columns builds**, branch by branch: the widths `w` (`hwb`, from the starts
     `s`: at `o` a null bound read as `0`, `max` with the zeros `z`, else `[lo, hi)` as is), `prefixB`, the bits
@@ -2936,7 +2938,7 @@ theorem Builds.ite2R {fg : Array Fun × Array Fun} {c d L : Nat} {bc bd : Bool} 
     `withRegs` hands the one column `c` back to `kk`, which reads, per branch, `m`, `lo`, `hi` and `xk`'s registers or
     the count `Tv`, the new bounds `loc`, `hic`, and `yk`'s registers. -/
 theorem packLeafB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Bool} {k n m lo hi : Nat} {p : String}
-    {f : Cols} {A : Obj} {ox : Bool} {nv mv Tv : USize} {x xk : ValsB ox A mv} {y yk : ValsB ox A Tv}
+    {f : Cols} {A : Obj} {ox : Bool} {nv mv Tv : USize} {x xk : ValsB ox A mv} {ye : List Val}
     {lc hcl z sc ec z0 wc oc z1 scx G0 g1 uc gs ac hic0 bc loc hic : Enc} {f4 f6 f7 f8 f9 : Option UInt64}
     {r0 r1 : Enc × Option UInt64} {kk : Cols → Bld (Array Nat)} {out : Array Val}
     (hA : ColsOf A f)
@@ -2951,7 +2953,8 @@ theorem packLeafB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Boo
     (hz0 : colConst nv 0 = .ok z0)
     (hk0 : kscan .add false .i64 .i64 nv (some z0) [(nv, z0), (nv, wc)] [] [] = .ok r0) (hr0 : nv ≠ 0 → r0.2.isSome)
     (hT : Tv = if nv = 0 then 0 else (r0.2.getD 0).toUSize + 0)
-    (hcut : mv ≠ 0 → ¬ (k ≠ 0 ∧ mv / k.toUSize < Tv) →
+    (hye : (Cols.regs f).length = ye.length)
+    (hcut : mv ≠ 0 → ¬ (k ≠ 0 ∧ mv / k.toUSize < Tv) → ∃ y : ValsB ox A Tv,
       kscan .sub false .i64 .i64 nv none [(nv, r0.1), (nv, wc)] [] [] = .ok (oc, f7) ∧
       kscatter .max nv oc .pos (Tv + 1) 0 = .ok scx ∧ colConst (Tv + 1) 0 = .ok z1 ∧
       kscan .max false .i64 .i64 (Tv + 1) (some z1) [(Tv + 1, z1), (Tv + 1, scx)] [] [] = .ok r1 ∧
@@ -2973,7 +2976,8 @@ theorem packLeafB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Boo
         let f' ← packB false k m f
         let L ← regsOf [.arr p m lo hi f']
         Pure.pure L.toArray) R ([.size mv, Reg.put lc, Reg.put hcl] ++ xk.regVals).toArray ∧ Ordered fg'.1)
-    (hrecC : mv ≠ 0 → ¬ (k ≠ 0 ∧ mv / k.toUSize < Tv) → ∀ (fg2 : Array Fun × Array Fun) (R : Array Val)
+    (hrecC : mv ≠ 0 → ¬ (k ≠ 0 ∧ mv / k.toUSize < Tv) → ∀ y : ValsB ox A Tv, ValsB.gather Tv ac x = .ok y →
+      ∀ (fg2 : Array Fun × Array Fun) (R : Array Val)
       (T' l2 h2 : Nat) (g' : Cols), (∃ a, fg2.1 = fg.1 ++ a) →
       GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → R[T']? = some (.size Tv) → R[l2]? = some (Reg.put loc) →
       R[h2]? = some (Reg.put hic) → Cols.shape g' = Cols.shape f →
@@ -2981,12 +2985,12 @@ theorem packLeafB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Boo
       ∃ fg', Builds abiOf fg2 fg' (do
         let f' ← packB false k T' g'
         let L ← regsOf [.arr p T' l2 h2 f']
-        Pure.pure L.toArray) R ([.size Tv, Reg.put loc, Reg.put hic] ++ yk.regVals).toArray)
+        Pure.pure L.toArray) R ([.size Tv, Reg.put loc, Reg.put hic] ++ ye).toArray)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (c : Col), (∃ a, fg2.1 = fg.1 ++ a) → GExt fg.2 fg2.2 →
-      Extends rs R → ColsOf (.arr A) [c] →
+      Ordered fg2.1 → Extends rs R → ColsOf (.arr A) [c] → Cols.shape [c] = Cols.shape [Col.arr p m lo hi f] →
       (Cols.regs [c]).mapM (fun i => R[i]?) = some (if decide (mv = 0) then [.size mv, Reg.put lc, Reg.put hcl] ++ xk.regVals
         else if decide (k ≠ 0 ∧ mv / k.toUSize < Tv) then [.size mv, Reg.put lc, Reg.put hcl] ++ xk.regVals
-        else [.size Tv, Reg.put loc, Reg.put hic] ++ yk.regVals) →
+        else [.size Tv, Reg.put loc, Reg.put hic] ++ ye) →
       ∃ fg', Builds abiOf fg2 fg' (kk [c]) R out) :
     ∃ fg', Builds abiOf fg fg' (packB o k n [.arr p m lo hi f] >>= kk) rs out := by
   unfold packB
@@ -3021,7 +3025,7 @@ theorem packLeafB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Boo
   up hE3 [hn hm hlo hhi hsR hwR hP hTr hxw]
   replace hx0 := mapM_extends hE3 hx0
   have hlen := hA.regs_length xk
-  have hlen' := hA.regs_length yk
+  have hlen' := hye
   have hER2 : Extends rs R2 := fun h => hE3 (hE2 (hE1 (hE (hE0 h))))
   have hrR : ∀ (n' l h : Nat) (g : Cols), Cols.shape g = Cols.shape f →
       Runs (fun r : Array Nat => r.size = (Cols.regs [Col.arr p m lo hi f]).length)
@@ -3035,7 +3039,7 @@ theorem packLeafB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Boo
       simp [Cols.regs, Col.regs, e]
   refine Builds.ite2R (L := (Cols.regs [Col.arr p m lo hi f]).length)
     (ot := ([.size mv, Reg.put lc, Reg.put hcl] ++ xk.regVals).toArray)
-    (oe := ([.size Tv, Reg.put loc, Reg.put hic] ++ yk.regVals).toArray) hxz hxw
+    (oe := ([.size Tv, Reg.put loc, Reg.put hic] ++ ye).toArray) hxz hxw
     (by simp [Cols.regs, Col.regs, ← hlen]) (by simp [Cols.regs, Col.regs, ← hlen']) hfo3 (hrR _ _ _ _ rfl)
     ((Grows.packB k false m f).bind fun _ => (Grows.of_pure (regsOf_eq _)).bind fun _ => Grows.pure _) ?rc ?gc
     (fun hb fg0 h0 g0 o0 => hrecK (by simpa using hb) fg0 R2 (exFun_trans he3 h0) (hf3.trans g0) o0 hER2 hm hlo hhi
@@ -3043,10 +3047,10 @@ theorem packLeafB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Boo
     (fun hb hd fg0 h0 g0 o0 => by
       have hb' : mv ≠ 0 := by simpa using hb
       have hd' : ¬ (k ≠ 0 ∧ mv / k.toUSize < Tv) := by simpa using hd
-      obtain ⟨ho, hsc, hz1, hk1, hr1, hG, hg1, hu, hgs, hac, hgy, hhi0, hbig, hloc, hhic⟩ := hcut hb' hd'
+      obtain ⟨y, ho, hsc, hz1, hk1, hr1, hG, hg1, hu, hgs, hac, hgy, hhi0, hbig, hloc, hhic⟩ := hcut hb' hd'
       exact packCutB_builds (hi := hi) hA hn hm hlo hsR hwR hP hx0 hz0 hk0 hr0 hT ho hsc hz1 hk1 hr1
         hG hg1 hu hgs hac hgy hhi0 hbig hloc hhic hloc0 hhic0 o0 fun fg2' R' T' l2 h2' g' he hf hfo' hE' hT' hl2 hh2
-        hsh hreg => hrecC hb' hd' fg2' R' T' l2 h2' g' (exFun_trans (exFun_trans he3 h0) he) ((hf3.trans g0).trans hf)
+        hsh hreg => hrecC hb' hd' y hgy fg2' R' T' l2 h2' g' (exFun_trans (exFun_trans he3 h0) he) ((hf3.trans g0).trans hf)
         hfo' (fun h => hE' (hER2 h)) hT' hl2 hh2 hsh hreg) ?_
   case rc =>
     refine (Runs.expandB _ _).bind fun q _ => ?_
@@ -3076,7 +3080,7 @@ theorem packLeafB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Boo
     · split
       · exact (Grows.packB k false _ _).bind fun _ => (Grows.of_pure (regsOf_eq _)).bind fun _ => Grows.pure _
       · exact Grows.throw _
-  intro fgc a R3 hext hgext hread hE4
+  intro fgc a R3 hext hgext hfoc hread hE4
   have hEa : Extends rs R3 := fun h => hE4 (hER2 h)
   have hl : a.toList.length = (Cols.regs [Col.arr p m lo hi f]).length := by
     rw [omapM_length hread]; split <;> (try split) <;> simp [Cols.regs, Col.regs, ← hlen, ← hlen']
@@ -3087,8 +3091,18 @@ theorem packLeafB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Boo
     cases cs' with
     | nil => simp at hlen1
     | cons c t => cases t <;> simp at hlen1 ⊢
+  -- `withRegs` answers one column; `regsOf_spec` says that answer keeps the shape.
+  have hsh : Cols.shape [c] = Cols.shape [Col.arr p m lo hi f] := by
+    obtain ⟨L, T, hL, -, -, hsp⟩ := regsOf_spec [Col.arr p m lo hi f]
+    have hLe := congrArg (fun g => g (#[], 0, #[], #[])) (hL.symm.trans (regsOf_eq _))
+    simp only [Pure.pure, StateT.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hLe
+    obtain ⟨c', hw', -, -, hs'⟩ := hsp a.toList [] (by rw [hLe.1]; simpa using hl)
+    rw [List.append_nil, hw] at hw'
+    have hc := congrArg (fun g => g (#[], 0, #[], #[])) hw'
+    simp only [Pure.pure, StateT.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hc
+    rw [hc.1.1]; exact hs'
   simp only [hw, pure_bind]
-  refine hkk fgc R3 c (exFun_trans he3 hext) (hf3.trans hgext) hEa hcs' ?_
+  refine hkk fgc R3 c (exFun_trans he3 hext) (hf3.trans hgext) hfoc hEa hcs' hsh ?_
   rw [hreg, hread]; congr 1
   split <;> (try split) <;> simp
 
