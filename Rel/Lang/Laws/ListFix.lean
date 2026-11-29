@@ -366,16 +366,16 @@ theorem Tm.fold1Of_cons {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) 
     · exact ⟨_, (foldrDen_cons _ _ _ _ _).2 ⟨Sum.inr c, hc,
         (Tm.fold1Step_iff ρ w S a _ _).2 ⟨b, rfl, Or.inr ⟨c, rfl, hS⟩⟩⟩, rfl⟩
 
-/-- The prelude's `ne`, `dom(head)`, as a call. -/
+/-- The prelude's `ne`, `dom(at(0))`, as a call. -/
 def Tm.neCall (B : Obj) (os : List Obj := [B]) : Tm (.arr B) (.arr B) :=
-  .call [] `Rel.Programs.prelude.ne (some `Rel.Programs.prelude.ne.conv) os (Tm.dom (Tm.headCall B os))
+  .call [] `Rel.Programs.prelude.ne (some `Rel.Programs.prelude.ne.conv) os (Tm.dom (Tm.headAt (B := B)))
 
 /-- `ne` is the coreflexive of the non-empty lists. -/
 theorem Tm.neCall_den {B : Obj} {os : List Obj} (ρ : Val) (xs ys : B.arr.El) :
     (Tm.neCall B os).den ρ xs ys ↔ ys = xs ∧ 0 < xs.length := by
-  change (Tm.dom (Tm.headCall B os)).den (Val.args [] []) xs ys ↔ _
+  change (Tm.dom (Tm.headAt (B := B))).den (Val.args [] []) xs ys ↔ _
   rw [Tm.dom_den]
-  simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Tm.headCall_den]
+  simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Tm.headAt_den]
   constructor
   · rintro ⟨rfl, b, ⟨h, _⟩, _⟩
     exact ⟨rfl, h⟩
