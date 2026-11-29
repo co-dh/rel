@@ -676,4 +676,56 @@ theorem Typed.ldivOfB {m : Nat} {r s UB UC : TabB} (hr : AllGe m r.regs) (hs : A
   obtain ⟨hT, hx, hy⟩ := hq
   exact (Typed.unionB (AllGe.mkTab hM hP1 hP2) (AllGe.mkTab hT hx hy))
 
+
+/-- `ldivOfB` runs, answering a key of `r.val`'s shape and a value of `s.val`'s: `Q`'s key is `r.val`'s shape, its value
+    `s.key ++ s.val`'s, of which the divided part `C` is the `s.val` tail. -/
+theorem Runs.ldivOfB {A B C : Obj} {r s UB UC : TabB} (hrk : ColsOf A r.key) (hrv : ColsOf B r.val)
+    (hsk : ColsOf A s.key) (hsv : ColsOf C s.val) (hUB : ColsOf B UB.val) (hUC : ColsOf C UC.val) :
+    Runs (fun U => Cols.shape U.key = Cols.shape r.val ∧ Cols.shape U.val = Cols.shape s.val)
+      (Plan.ldivOfB r s UB UC) := by
+  unfold Plan.ldivOfB
+  refine (Runs.compOneB (R := ⟨r.n, r.val, r.key⟩) (S := ⟨s.n, s.key, s.key ++ s.val⟩) hrk hsk).bind fun Q hQ => ?_
+  obtain ⟨hQk, hQv⟩ := hQ
+  dsimp only at hQk hQv
+  have hQC : Cols.shape (Q.val.drop s.key.length) = Cols.shape s.val := by
+    rw [Cols.shape_eq_map] at hQv ⊢
+    rw [Cols.shape_eq_map, List.map_append] at hQv
+    rw [List.map_drop, hQv, Cols.shape_eq_map s.val]
+    refine List.drop_left' ?_
+    simp
+  refine (Runs.ascSeenB _ _).bind fun q _ => ?_
+  obtain ⟨K, g, f, p⟩ := q
+  dsimp only
+  refine (Runs.wordsB _ _).bind fun _ _ => (Runs.groupFoldB _ _ _ _ _ _ _).bind fun _ _ =>
+    (Runs.catB _ _).bind fun q _ => ?_
+  obtain ⟨N, sh⟩ := q
+  dsimp only
+  refine (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.guard _ _ _).bind fun _ _ => ?_
+  refine (Runs.concatB B hrv (ColsOf.shape B hrv hQk) _ _ _ _).bind fun cs _ =>
+    (Runs.ascSeenB _ _).bind fun q _ => ?_
+  obtain ⟨bk, bg, bf, bp⟩ := q
+  dsimp only
+  refine (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.constB _ _).bind fun _ _ =>
+    (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.groupFoldB _ _ _ _ _ _ _).bind fun _ _ =>
+    (Runs.scatterB _ _ _ _ _ _).bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ =>
+    (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.constB _ _).bind fun _ _ =>
+    (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => (Runs.gatherB _ _ _ _).bind fun _ _ =>
+    (Runs.gatherB _ _ _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ =>
+    (Runs.whereB _ _).bind fun q _ => ?_
+  obtain ⟨M, sel⟩ := q
+  dsimp only
+  refine (Runs.gatherB _ _ _ _).bind fun _ _ => (Runs.gatherCols _ _ _ _).bind fun P1 h1 =>
+    (Runs.gatherCols _ _ _ _).bind fun P2 h2 => ?_
+  refine (Runs.coreflB _ _).bind fun cB hcB => (Runs.coreflB _ _).bind fun cr hcr => ?_
+  refine (Runs.selectB (A := B) (C := B) (fun a b c => Runs.mapB _ _ _ _ _ _ _ _)
+    (fun lv a b c ha hb hc => Typed.mapB ha hc hc) (ColsOf.shape B hUB hcB.1) (ColsOf.shape B hUB hcB.2)
+    (ColsOf.shape B hrv hcr.1) (ColsOf.shape B hrv hcr.2)).bind fun V hV => ?_
+  refine (Runs.coreflB _ _).bind fun W hW => (Runs.crossB _ _ _ _).bind fun q hq => ?_
+  obtain ⟨T, x, y⟩ := q
+  obtain ⟨hx, hy⟩ := hq
+  dsimp only at hx hy
+  exact (Runs.unionB (A := B) (C := C) (ColsOf.shape B hrv (h1.trans hQk)) (ColsOf.shape C hsv (h2.trans hQC))
+    (ColsOf.shape B hUB (hx.trans (hV.1.trans hcB.1))) (ColsOf.shape C hUC (hy.trans hW.1))).mono
+    fun U ⟨u1, u2⟩ => ⟨u1.trans (h1.trans hQk), u2.trans (h2.trans hQC)⟩
+
 end Rel.Lang.Plan
