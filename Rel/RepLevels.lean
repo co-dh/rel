@@ -301,6 +301,28 @@ theorem groups_depth {K : Nat → List UInt64} {D : Nat → Nat} {T : Nat}
   have hDj : D (firstsOf K T)[j] = j := by rw [← hA _ _ hpT rfl]; exact hg4 j hj
   exact ⟨hpT, hDj, fun q hq e => hfirst q hq ((hK q (by omega) _ hpT).2 (by omega))⟩
 
+/-- Below a level that occurs, every level occurs (`levelOf_gap`). -/
+theorem levelOf_ne_nil_of_le {xs : List (Nat × Nat)} (h : DepthForest xs) {v : Nat} :
+    ∀ i, levelOf xs (v + i) ≠ [] → levelOf xs v ≠ []
+  | 0, hne => hne
+  | i + 1, hne => levelOf_ne_nil_of_le h i fun e => hne (by
+      rw [← Nat.add_assoc]; exact levelOf_gap h (k := v + i) e)
+
+/-- **`hcont` of `levels_kseen`** (c7.1): on the depths `dep t = (xs[t]).1` of a `DepthForest` (the cellNodes rows
+`depthRows` reads, cell after cell), no depth below an occurring one is missing. -/
+theorem forest_cont {xs : List (Nat × Nat)} (h : DepthForest xs) {T : Nat} {dep : Nat → Nat} (hT : T = xs.length)
+    (hd : ∀ t < T, dep t = (xs.getD t (0, 0)).1) : ∀ t < T, ∀ v < dep t, ∃ s < T, dep s = v := by
+  intro t ht v hv
+  have hmem : t ∈ levelOf xs (dep t) := by
+    simp only [levelOf, List.mem_filter, List.mem_range, beq_iff_eq]
+    exact ⟨by omega, (hd t ht).symm⟩
+  have hne := levelOf_ne_nil_of_le h (v := v) (dep t - v) (by
+    rw [Nat.add_sub_cancel' (by omega)]; exact fun e => by rw [e] at hmem; cases hmem)
+  obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
+  have := lt_of_mem_levelOf hs
+  simp only [levelOf, List.mem_filter, beq_iff_eq] at hs
+  exact ⟨s, by omega, by rw [hd s (by omega)]; exact hs.2⟩
+
 
 /-- **The kseen step of `Tab.levels`** (c6.3): over the sorted depths of `levels_kasc` (grade `g`, `dep` nondecreasing along
 it, no depth below an occurring one missing), `kseen` answers the level `lev q = dep g[q]` of every sorted row as its
