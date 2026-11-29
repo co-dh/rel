@@ -149,6 +149,7 @@ def primGen (r : Prim) (A B : Obj) (xs : Codes) : Rel A B :=
 def Tm.convInj {A B : Obj} : Tm A B → Option (Rel B A)
   | .inl (B := B) => some (GenK.ofVals _ _ (Tab.inlConv (B := B)))
   | .inr (A := A) => some (GenK.ofVals _ _ (Tab.inrConv (A := A)))
+  | .alpha F rfl => some (GenK.ofVals _ _ (Tab.alphaConv (F := F)))
   | _ => none
 
 mutual
