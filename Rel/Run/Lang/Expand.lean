@@ -875,7 +875,7 @@ def rtNamesE (env : Env) (rt : Rt) (e : Expr) : Expr :=
     (`rt₀` those of its imports), and the statements `n.io` runs (`Io`). -/
 def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lean.Name) (calls : Lean.Name → Option Once)
     (emitting : Bool) (emitter : Lean.Name) (specs : List Once) (imported : Bool := false) (rt₀ : Rt := [])
-    (thmSigs : Lean.Name → Option ThmSig := fun _ => none) :
+    (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true) :
     EM (Env × List (String × Res) × List (String × Top) × List Chk × Thms × List Once × Rt × List Io) := do
   let mut env := env
   let mut specs := specs
@@ -1058,7 +1058,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       -- A `calc` is certified step by step: an `=` statement by `=` steps, a `⊑` one by `=` and `⊑` steps.
       let calcOk := proof.isNone && !steps.isEmpty && (!eq || steps.all (·.2.1))
       -- Both certificate forms use the same denotation checks for the premises and conclusion.
-      if proof.isSome || calcOk then
+      if check && (proof.isSome || calcOk) then
         try
           let rename := rtNamesE env rt
           let premises ← hyps.mapM fun (a, b) => do
@@ -1100,7 +1100,8 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
 def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program)) (prog : Program)
     (own : Lean.Name := .anonymous)
     (res : Lean.Name → String → Found := fun h => Parse.openAll (homes.takeWhile (·.1 != h)))
-    (seed : List Once := []) (thmSigs : Lean.Name → Option ThmSig := fun _ => none) : EM Read := do
+    (seed : List Once := []) (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true) :
+    EM Read := do
   let mut ext : List (Lean.Name × Def) := []
   let mut xo : List (Lean.Name × ObjInfo) := []
   -- the constants a call builds at a form no registered constant takes (`callDef`), which `own` emits
@@ -1111,7 +1112,7 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
   for (h, hp) in homes do
     let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i) }
     let (e, _, _, _, _, sp, rt', io') ←
-      (walk hp env (fun k => useDef (Parse.constOf h k) true) h calls false own specs true rt).adapt (Err.inProg h.toString)
+      (walk hp env (fun k => useDef (Parse.constOf h k) true) h calls false own specs true rt (check := check)).adapt (Err.inProg h.toString)
     specs := sp
     let cn (y : String) : String := if rt.any (·.1 == y) then y else (Parse.constOf h y).toString
     io := io ++ io'.map (·.rename cn)
@@ -1124,7 +1125,7 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
         | _, _, _ => pure ()
   let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i) }
   let (e, ds, ps, cs, ths, os, _, io') ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
-    false rt thmSigs
+    false rt thmSigs check
   pure (ds, ps, cs, ths, e.objs, os, io ++ io')
 
 /-! ### Constants as the `Expr` that builds them (`tmE`), and the registry -/
@@ -1370,8 +1371,9 @@ def resolverAt (env : Environment) (opts : Options) (reg : Expand.Registry) (ns 
     registered after `n`'s read: so `n` is re-read as it was read, each such call holding its own `call`, not a
     call of the registered constant (`callCv`), and its terms equal `emit`'s. A key a later program registered is
     one `n` never reached, since `n` would have built it; a key registered twice is read at its first `Once`, the
-    second checked to be the same definition (`Registry.call?`). -/
-def reread (n : Name) : MetaM (Except Err Expand.Read) := do
+    second checked to be the same definition (`Registry.call?`). `check := false` skips the certificates
+    (`theoremChecks`), which only `Read.ths` and `localSigs` read, for a caller that discards them. -/
+def reread (n : Name) (check : Bool := true) : MetaM (Except Err Expand.Read) := do
   let env ← getEnv; let opts ← getOptions
   let reg := Expand.relRegistry.getState env
   -- a `Once` `n` built is the constant `n ++ …` (`callDef`), unless a program inside `n`'s namespace built it
@@ -1385,7 +1387,7 @@ def reread (n : Name) : MetaM (Except Err Expand.Read) := do
   let calls ← reg.call?
   -- the bodies `n` built are `emit`'s (`seed`), not elaborated again; a use of one is still `n`'s own `call`
   (Expand.read (fun k => if mine.contains k then none else calls k) progs (← programOf n) n resOf
-    built (reg.thms.lookup ·)).run
+    built (reg.thms.lookup ·) check).run
 end Expand
 
 end Rel.Lang
