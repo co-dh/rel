@@ -19,8 +19,10 @@ rel_program listFix where
     theorem prodCross(A : α ⟶ γ, B : β ⟶ δ) : (𝟙×B)(A×𝟙) = A×B by Rel.Lang.Tm.prodCross_den
     theorem zipLax2(S : α ⟶ β, T : γ ⟶ δ) : (F(S)×F(T)) zip ⊑ zip F(S×T) by Rel.Lang.Tm.zipLax2_den
     theorem tauNat(S : α ⟶ β) : τ F(S) = S τ by Rel.Lang.Tm.tauNat_den
-    theorem fold1Fmap(f : γ ⟶ α, w : α ⟶ β, S : α×β ⟶ β) : F(f) fold1(w, S) = fold1(f w, (f×𝟙) S) by Rel.Lang.Tm.fold1Fmap_den
-    theorem fold1Lax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if w ⊑ w' T, (𝟙×T) S ⊑ S' T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.fold1Lax_den
+    -- BLOCKED: `fold1(w, S)` elaborates as a `Tm.call` of the prelude `fold1` (the right side as the program-local form
+    -- `listFix.…fold1.form.0.1`), not as `Tm.fold1Of`; these two rows wait for a statement at the call
+    -- theorem fold1Fmap(f : γ ⟶ α, w : α ⟶ β, S : α×β ⟶ β) : F(f) fold1(w, S) = fold1(f w, (f×𝟙) S) by Rel.Lang.Tm.fold1Fmap_den
+    -- theorem fold1Lax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if w ⊑ w' T, (𝟙×T) S ⊑ S' T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.fold1Lax_den
     theorem catNat(S : α ⟶ β) : (F(S)×F(S)) cat = cat F(S) by Rel.Lang.Tm.catNat_den
     theorem concatFold : ⦇[nil, cat]⦈ = concat by Rel.Lang.Tm.concatFold_den
     theorem nilF(S : α ⟶ β) : nil F(S) = nil by Rel.Lang.Tm.fmap_nil_den
