@@ -88,7 +88,8 @@ theorem compSel_cont {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel : 
 theorem compTB_builds_ds {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel : CompSelSpec A B C Tot Tab.bitsMax)
     {s : Dom → Bld TabB} {ran : Option (Nat × Cols)} {D : Dom → Array Val → Prop} {R : Tab A B} {S : Tab B C}
     {T' : Tab A C} {mv : USize} {y : Vals B mv} {R' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
-    {kk : TabB → Bld (Array Nat)} {out : Array Val} (hs : SSpec S s D) (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val)
+    {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hs : SSpec S s D)
+    (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val)
     (hR : R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
     (hnub : Vals.nub R.val = .ok ⟨mv, y⟩) (hpre : AscPre R.val)
     (hD : ∀ (k : Nat) (cs' : Cols) (ys : Array Val), ColsOf B cs' →
@@ -108,7 +109,7 @@ theorem compTB_builds_ds {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hse
   obtain ⟨z, hz, hsc⟩ := hpre
   unfold compTB
   simp only [if_true, bind_assoc]
-  refine nubB_builds B hRv hRv' hRn hnub hz hsc hfo ?_
+  refine nubB_builds B h63 hRv hRv' hRn hnub hz hsc hfo ?_
   intro fg2 k cs' ys he hf ho hshape hr
   have hcs := ColsOf.shape B hRv hshape
   refine hs (hD k cs' ys hcs hr) ho ?_

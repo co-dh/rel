@@ -281,7 +281,7 @@ theorem compFromB_builds (A B C : Obj) : CompFromSpec A B C := by
       refine gatherCols_builds C (x := S.val) (y := y2) hSv (mapM_get_app (mapM_get_app hSv')) (get_app hm)
         (get_app hiS') (get_app (get_app hSn)) hy2 ho1 ?_
       intro fg4 cs2 ys2 he2 hf2 ho2 hs2 hr2
-      refine canonT_builds (R := ⟨Tv, y1, y2⟩) (R' := T') (T := ⟨m, cs1, cs2⟩) (ColsOf.shape A hRk hs1)
+      refine canonT_builds (R := ⟨Tv, y1, y2⟩) (R' := T') (T := ⟨m, cs1, cs2⟩) h63 (ColsOf.shape A hRk hs1)
         (ColsOf.shape C hSv hs2) ?_ hE hcz hcs ho2 ?_
       · simp only [TabB.regs, Cols.regs_append]
         refine omapM_cons.mpr ⟨_, _, get_app (get_app hm), ?_, rfl⟩

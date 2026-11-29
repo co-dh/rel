@@ -474,7 +474,7 @@ theorem muStep_eq (f : TabB → Bld TabB) (T : TabB) : muStep f [T] = (fun W => 
     facts) has `T.n + 2` not wrapping (`hn`), the rounds' `∩` take `InterPre` (`hpre`), `fT` is built by `bldF` and
     `Tab.pack` by `packT` (`TabSpec`); `kk` continues with a table of `top'`'s shape holding `Y`. -/
 theorem nuB_builds {A B : Obj} {fT : Tab A B → Except String (Tab A B)} {bldF : TabB → Bld TabB}
-    (hF : TabSpec A B fT bldF) (hGF : ∀ T, Grows (bldF T))
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hF : TabSpec A B fT bldF) (hGF : ∀ T, Grows (bldF T))
     (hTF : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (bldF T))
     (hP : TabSpec A B Tab.pack (fun T => packT T)) (hGP : ∀ T, Grows (packT T))
     (hTP : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (packT T))
@@ -491,7 +491,7 @@ theorem nuB_builds {A B : Obj} {fT : Tab A B → Except String (Tab A B)} {bldF 
   obtain ⟨T, hT, hfix⟩ := except_bind_ok hY
   rw [nuB_eq, bind_assoc]
   obtain ⟨z, hz, hsc⟩ := hcan
-  refine canonT_builds (R := top) (R' := T) hk hv hX hT hz hsc hfo ?_
+  refine canonT_builds (R := top) (R' := T) h63 hk hv hX hT hz hsc hfo ?_
   intro fg2 U ys he hf ho hs1 hs2 hU
   simp only [bind_assoc]
   have hUn : (rs ++ ys)[U.n]? = some (.size T.n) := TabHolds.count hU

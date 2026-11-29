@@ -63,7 +63,8 @@ abbrev LdivSelSpec (A B C : Obj) (Tot : Tab A B → Tab A C → Tab B B → Tab 
 
 /-- **`ldivB` builds `Tab.ldiv`**: `canonT` of each side (`canonT_builds`), then `ldivOfB` on the canonical answers
     (`LdivOfSpec Tot`, `Tot` holding of them). `CanPre` is the kernel facts of the two `canon`s. -/
-theorem ldivB_builds {A B C : Obj} {Tot : Tab A B → Tab A C → Tab B B → Tab C C → Prop} (hL : LdivOfSpec A B C Tot) :
+theorem ldivB_builds {A B C : Obj} {Tot : Tab A B → Tab A C → Tab B B → Tab C C → Prop} (hL : LdivOfSpec A B C Tot)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
     ∀ {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab C C} {U : Tab B C} {R' S' ub uc : TabB}
       {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val},
     ColsOf A R'.key → ColsOf B R'.val → ColsOf A S'.key → ColsOf C S'.val → ColsOf B ub.key → ColsOf B ub.val →
@@ -86,9 +87,9 @@ theorem ldivB_builds {A B C : Obj} {Tot : Tab A B → Tab A C → Tab B B → Ta
   obtain ⟨S1, hS1, hU⟩ := except_bind_ok hU
   unfold ldivB
   simp only [bind_assoc]
-  refine canonT_builds hRk hRv hR hR1 hzR hscR hfo ?_
+  refine canonT_builds h63 hRk hRv hR hR1 hzR hscR hfo ?_
   intro fg2 R2 ys he hf ho hsk hsv hr2
-  refine canonT_builds (R := S) (R' := S1) hSk hSv (mapM_get_app hS) hS1 hzS hscS ho ?_
+  refine canonT_builds (R := S) (R' := S1) h63 hSk hSv (mapM_get_app hS) hS1 hzS hscS ho ?_
   intro fg3 S2 ys2 he2 hf2 ho2 hsk2 hsv2 hr3
   obtain ⟨e1, h1⟩ := he
   obtain ⟨e2, h2⟩ := he2
@@ -438,7 +439,7 @@ theorem ldivTail_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
     (ColsOf.shape B hubv hsk1) (ColsOf.shape B hubv hsv1) (ColsOf.shape B hrv hsk2) (ColsOf.shape B hrv hsv2)
     (mapM_get_app hr1) hr2 hdiff hlt hzs hscs hWs ho2 ?_
   intro fg3 V1 ys3 he3 hf3 ho3 hsk3 hsv3 hr3
-  refine coreflB_ran_builds (R := UC) (R' := WC) hucv (mapM_get_app (mapM_get_app (mapM_get_app hucx)))
+  refine coreflB_ran_builds (R := UC) (R' := WC) h63 hucv (mapM_get_app (mapM_get_app (mapM_get_app hucx)))
     (get_app (get_app (get_app hucn))) hran3 hz3 hsc3 ho3 ?_
   intro fg4 W1 ys4 he4 hf4 ho4 hsk4 hsv4 hr4
   have hVk : ColsOf B V1.key := ColsOf.shape B hubv (hsk3.trans hsk1)
@@ -487,7 +488,7 @@ def ConvPre {A B : Obj} (R : Tab A B) : Prop :=
 /-- **`rdivB` builds `Tab.rdiv`**: `convB` of each side (`convT_builds`), `ldivSelB ldivOfB` on the converses
     (`LdivSelSpec`, `Tot` holding of them), then `convB` of the quotient (`ConvPre` of it, `hQ`). -/
 theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Tab A A → Prop}
-    (hL : LdivSelSpec C B A Tot Tab.bitsMax) :
+    (hL : LdivSelSpec C B A Tot Tab.bitsMax) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
     ∀ {R : Tab A C} {S : Tab B C} {UA : Tab A A} {UB : Tab B B} {U : Tab A B} {R' S' ua ub : TabB}
       {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val},
     ColsOf A R'.key → ColsOf C R'.val → ColsOf B S'.key → ColsOf C S'.val → ColsOf A ua.key → ColsOf A ua.val →
@@ -512,9 +513,9 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
   obtain ⟨L, hLd, hU⟩ := except_bind_ok hU
   unfold rdivB
   simp only [convB, bind_assoc]
-  refine convT_builds hSk hSv hS hSc hzS hscS hfo ?_
+  refine convT_builds h63 hSk hSv hS hSc hzS hscS hfo ?_
   intro fg2 S2 ys he hf ho hsk hsv hr2
-  refine convT_builds (R := R) (R' := Rc) hRk hRv (mapM_get_app hR) hRc hzR hscR ho ?_
+  refine convT_builds (R := R) (R' := Rc) h63 hRk hRv (mapM_get_app hR) hRc hzR hscR ho ?_
   intro fg3 R2 ys2 he2 hf2 ho2 hrk hrv hr3
   obtain ⟨zL, hzL, hscL⟩ := hQ Sc Rc L hSc hRc hLd
   obtain ⟨e1, h1⟩ := he
@@ -526,7 +527,7 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
   intro fg4 W ys3 he3 hf3 ho3 hWk hWv hr4
   obtain ⟨e3, h3⟩ := he3
   have hLU : L.conv = .ok U := hU
-  refine convT_builds (R := L) (R' := U) (ColsOf.shape B hbk hWk) (ColsOf.shape A hak hWv) hr4 hLU hzL hscL ho3 ?_
+  refine convT_builds (R := L) (R' := U) h63 (ColsOf.shape B hbk hWk) (ColsOf.shape A hak hWv) hr4 hLU hzL hscL ho3 ?_
   intro fg5 W' ys4 he4 hf4 ho4 hWk' hWv' hr5
   obtain ⟨e4, h4⟩ := he4
   have := hkk fg5 W' (ys ++ ys2 ++ ys3 ++ ys4)

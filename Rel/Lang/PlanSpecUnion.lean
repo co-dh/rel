@@ -107,7 +107,7 @@ theorem unionB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B
     refine concatB_builds hc h63 B (x := R.val) (y := S.val) (z := cv) hAv1 hAv2 (mapM_get_app (mapM_extends hE gRv))
       (mapM_get_app (mapM_extends hE gSv)) (get_app hr1') (get_app (hE hn1)) (get_app (hE hn2)) hcv ho ?_
     intro fg3 cs'' ys2 he3 hf3 ho3 hs3 hr3
-    refine canonT_builds (R := ⟨p, ck, cv⟩) (R' := U) (T := ⟨r1, cs', cs''⟩) (z := z) (ColsOf.shape A hAk1 hs)
+    refine canonT_builds (R := ⟨p, ck, cv⟩) (R' := U) (T := ⟨r1, cs', cs''⟩) (z := z) h63 (ColsOf.shape A hAk1 hs)
       (ColsOf.shape B hAv1 hs3) ?_ hcn hz hsc ho3 ?_
     · show (r1 :: Cols.regs (cs' ++ cs'')).mapM _ = _
       rw [Cols.regs_append]

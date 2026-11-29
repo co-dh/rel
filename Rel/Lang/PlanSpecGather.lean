@@ -1157,7 +1157,8 @@ theorem nubFunB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {
     registers it pushed. -/
 theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x : Vals A nv} {y : Vals A mv}
     {cs : Cols} {rs : Array Val} {n : Nat} {z : Enc} {kk : Nat × Cols → Bld (Array Nat)} {out : Array Val}
-    (hcs : ColsOf A cs) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hcs : ColsOf A cs)
+    (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals)
     (hn : rs[n]? = some (.size nv)) (hnub : Vals.nub x = .ok ⟨mv, y⟩)
     (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) nv 0 = .ok z)
     (hsc : ∀ es vs p k g f, ValsB.cols x = .ok es → kasc nv es = .ok (vs, p) →
@@ -1171,9 +1172,7 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
   have hN := Vals.nub_n_lt hnub
   unfold nubB
   simp only [bind_assoc]
-  have h63 : (2 ^ 63 : USize).toNat = 2 ^ 63 := by
-    rw [USize.toNat_pow]; rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
-  refine nubBoundB_builds hn (by rw [USize.lt_iff_toNat_lt]; omega) fun R hR => ?_
+  refine nubBoundB_builds hn (by rw [USize.lt_iff_toNat_lt, h63]; omega) fun R hR => ?_
   obtain ⟨ys0, rfl⟩ := hR.exists_app
   exact nubFunB_builds A hcs (mapM_extends hR hx) (hR hn) hnub hz hsc hfo fun fg2 k cs' ys he hf ho hs hr => by
     rw [Array.append_assoc]; exact hkk fg2 k cs' (ys0 ++ ys) he hf ho hs (by rwa [← Array.append_assoc])
@@ -1182,7 +1181,8 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
     holding `R`, `R.canon = R'`: `nubB` of the pair side (`nubB_builds` at `a × b`), split back at `T.key`'s length;
     `kk` continues with a table of `T`'s shape whose registers hold `R'`. -/
 theorem canonT_builds {fg : Array Fun × Array Fun} {a b : Obj} {R R' : Tab a b} {T : TabB} {rs : Array Val}
-    {z : Enc} {kk : TabB → Bld (Array Nat)} {out : Array Val} (hk : ColsOf a T.key) (hv : ColsOf b T.val)
+    {z : Enc} {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hk : ColsOf a T.key) (hv : ColsOf b T.val)
     (hT : T.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
     (hc : R.canon = .ok R')
     (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) R.n 0 = .ok z)
@@ -1203,7 +1203,7 @@ theorem canonT_builds {fg : Array Fun × Array Fun} {a b : Obj} {R R' : Tab a b}
   obtain ⟨hn, hx⟩ := mapM_get_cons hT
   unfold canonT
   rw [bind_assoc]
-  refine nubB_builds (.prod a b) (x := (R.key, R.val)) ⟨T.key, T.val, rfl, hk, hv⟩ hx hn hnub hz hsc hfo
+  refine nubB_builds (.prod a b) (x := (R.key, R.val)) h63 ⟨T.key, T.val, rfl, hk, hv⟩ hx hn hnub hz hsc hfo
     fun fg2 k cs' ys he hf ho hs hr => ?_
   rw [Cols.shape_eq_map, Cols.shape_eq_map, List.map_append, List.map_eq_append_iff] at hs
   obtain ⟨k', v', rfl, hk', hv'⟩ := hs
