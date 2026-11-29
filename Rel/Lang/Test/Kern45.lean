@@ -89,7 +89,7 @@ rel_program kernT45 where
 
 
 
-/-! `sum = ⦇[0, plus]⦈` and `length = ⦇[0, π₁ succ]⦈` at an object with a universe run as their folds, so every
+/-! `sum = ⦇0, plus⦈` and `length = ⦇0, π₁ succ⦈` at an object with a universe run as their folds, so every
     step, not only the result, is in the object: `3 3 -3` has the partial sum `3+3 = 6 ∉ M`; `length` starts at
     `0 ∉ P`. `g` the same inside a constant generic over its number variable. -/
 open Rel.Programs.prelude in

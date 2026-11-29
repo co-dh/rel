@@ -3,7 +3,7 @@ import Rel.Programs.Prelude
 /-! # Quicksort
 
 B&dM §6.6 "Quicksort" (p.154–156): the specification `perm ordered(≤)` of sorting by selection, derived through the
-type `tree A ::= null | fork(tree A, A, tree A)` to `flatten ⦇[nil, split°]⦈°`, an unfold then a fold. The tree is
+type `tree A ::= null | fork(tree A, A, tree A)` to `flatten ⦇nil, split°⦈°`, an unfold then a fold. The tree is
 never built: the program is the least `X` with `X = c (𝟙 + X×𝟙×X) [nil, join]`, on arrays. -/
 
 namespace Rel.Programs
@@ -38,7 +38,7 @@ rel_program quicksort where
     test y sort' = {(∗,1 2 2)}
     test z sort' = {(∗,1 2 3 4)}
     test e sort' = {(∗,[])}
-    test C sort' ⊑ C perm ordered(≤)             -- p.154 flatten ⦇[nil, split°]⦈° ⊆ ordered · perm
+    test C sort' ⊑ C perm ordered(≤)             -- p.154 flatten ⦇nil, split°⦈° ⊆ ordered · perm
     test C sort' = C perm ordered(≤)
 
 

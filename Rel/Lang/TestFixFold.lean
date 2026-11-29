@@ -57,4 +57,19 @@ rel_program fixFoldDir where
     test x sR = {(a,0)}
     test x sL = {(a,3)}
 
+-- LISTFIX-SUGAR: `⦇e, S⦈` is `⦇[e, S]⦈` (and `ʳ`), the same node
+open Rel.Programs.prelude in
+rel_program fixFoldSugar where
+    obj N = 0…9
+    obj K = {a}
+    obj L(A, X) = 1 + (A×X)
+    obj R(A, X) = 1 + (X×A)
+    x : K ⟶ [N] ≜ {(a,1 2 3)}
+    sR : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
+    sR' : fix(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₂⦈
+    sL : fix(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
+    sL' : fix(R(N)) ⟶ N ≜ ⦇{(∗,0)}, π₂⦈
+    test x sR = x sR'
+    test x sL = x sL'
+
 end Rel.Lang.TestFixFold

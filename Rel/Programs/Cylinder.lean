@@ -25,7 +25,7 @@ rel_program cylinder where
     down : [α] ⟶ [α] ≜ ⟨take({(∗,-1)}) at(0) τ, drop({(∗,-1)})⟩cat
     moves : [α] ⟶ [[α]] ≜ ⟦up, 𝟙, down⟧
     cp : α×[β] ⟶ [α×β] ≜ Λ(𝟙×∋)    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
-    trans : fix(NE([α])) ⟶ [[α]] ≜ ⦇[F(τ), zip F(cons)]⦈    -- B&dM p.269: the rows laid out as columns, cut at the shortest
+    trans : fix(NE([α])) ⟶ [[α]] ≜ ⦇F(τ), zip F(cons)⦈    -- B&dM p.269: the rows laid out as columns, cut at the shortest
     P(S : α ⟶ β) : [α] ⟶ [β] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- each member of the target has an S-preimage in the source, and each of the source an S-image in the target
 
     /- `gen` (table `vec-defn-cyl`): the new column's squares each in front of every candidate path of their three
@@ -33,12 +33,12 @@ rel_program cylinder where
        one-square path per square, the base case `F(τ τ)`, `F(τ)`) to the first. -/
 
     gen : [α]×[[[α]]] ⟶ [[[α]]] ≜ (𝟙×(moves trans F(concat)))zip F(cp F(cons))
-    genFold : fix(NE([α])) ⟶ [[[α]]] ≜ ⦇[F(τ τ), gen]⦈
+    genFold : fix(NE([α])) ⟶ [[[α]]] ≜ ⦇F(τ τ), gen⦈
     paths : fix(NE([α])) ⟶ [[α]] ≜ genFold concat
 
     R : [N] ⟶ [N] ≜ sum ≤ sum°                    -- a path is R-below another when its cost is at most the other's
     Q : [N]×[[N]] ⟶ [[N]] ≜ (𝟙×(moves trans F(est(R))))zip F(cons)
-    qFold : fix(NE([N])) ⟶ [[N]] ≜ ⦇[F(τ), Q]⦈
+    qFold : fix(NE([N])) ⟶ [[N]] ≜ ⦇F(τ), Q⦈
 
     /- The run of the book on the columns `1 2 3 4` and `5 6 7 8` (m = 2, n = 4, p = 3). -/
 

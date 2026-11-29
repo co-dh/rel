@@ -64,13 +64,13 @@ rel_program native1a where
     gc : X ⟶ N ≜ g(succ)
     xs : N ⟶ [N] ≜ {(1,3 1 2),(2,[]),(3,1 2),(4,2 2)}
     z0 : N ⟶ N ≜ {(0,0)}
-    f1 : N ⟶ N ≜ xs ⦇[z0, plus]⦈
-    f3 : N ⟶ N ≜ xs ⦇[z0, π₁ ∪ π₂]⦈ʳ
+    f1 : N ⟶ N ≜ xs ⦇z0, plus⦈
+    f3 : N ⟶ N ≜ xs ⦇z0, π₁ ∪ π₂⦈ʳ
     es : N ⟶ N ≜ xs est(≤)
     th : N ⟶ [N] ≜ xs front(≤)
     obj L = 5…6
     ℓ : 1 ⟶ [L] ≜ Λ(⊤(1,L))
-    pf(R : X ⟶ X) : X×X ⟶ X×X ≜ ran(ℓ⦇[⟨𝟙,𝟙⟩, π₁ ∪ (π₁ (𝟙×R))]⦈)
+    pf(R : X ⟶ X) : X×X ⟶ X×X ≜ ran(ℓ⦇⟨𝟙,𝟙⟩, π₁ ∪ (π₁ (𝟙×R))⦈)
     q1 : X ⟶ X ≜ {(A,B),(B,C)}
     fa : N ⟶ X×X ≜ {(0,0)}⊤(N,X)⟨𝟙,bo⟩ ∪ ({(1,1)}⊤(N,X)⟨𝟙,q1⟩)
     fi : N ⟶ (X×X)×(X×X) ≜ pf(fa)

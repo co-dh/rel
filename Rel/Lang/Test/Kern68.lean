@@ -24,16 +24,16 @@ rel_program kernT68 where
     j1 : N ⟶ N ≜ sm [r°, s]
     j2 : N ⟶ N×N ≜ sm [w, ⟨𝟙,𝟙⟩]
     j3 : N ⟶ N ≜ sm [𝟘, 𝟙]
-    f1 : N ⟶ N ≜ x ⦇[zr, plus]⦈
-    f2 : N ⟶ N ≜ x ⦇[zr, π₂ ∪ π₁]⦈
-    f3 : N ⟶ N ≜ x ⦇[zr, π₁ ∪ π₂]⦈ʳ
-    f4 : N ⟶ [N] ≜ x ⦇[nil, snoc ∪ π₁]⦈
-    f5 : N ⟶ [N] ≜ x ⦇[nil, ⟨π₂,π₁⟩cons]⦈
-    f6 : N ⟶ [N] ≜ x ⦇[nil, cons]⦈ʳ
-    f7 : N ⟶ N×N ≜ x ⦇[⟨zr,zr⟩, ⟨⟨π₁π₁,π₂⟩plus, π₁π₂ succ⟩]⦈
-    f8 : N ⟶ N ≜ x ⦇[zr, 𝟘]⦈
-    f9 : N ⟶ N ≜ z x ⦇[zr, plus]⦈
-    p(R : N ⟶ N) : N ⟶ N ≜ ran(x ⦇[zr, π₁ ∪ (π₂ R)]⦈)
+    f1 : N ⟶ N ≜ x ⦇zr, plus⦈
+    f2 : N ⟶ N ≜ x ⦇zr, π₂ ∪ π₁⦈
+    f3 : N ⟶ N ≜ x ⦇zr, π₁ ∪ π₂⦈ʳ
+    f4 : N ⟶ [N] ≜ x ⦇nil, snoc ∪ π₁⦈
+    f5 : N ⟶ [N] ≜ x ⦇nil, ⟨π₂,π₁⟩cons⦈
+    f6 : N ⟶ [N] ≜ x ⦇nil, cons⦈ʳ
+    f7 : N ⟶ N×N ≜ x ⦇⟨zr,zr⟩, ⟨⟨π₁π₁,π₂⟩plus, π₁π₂ succ⟩⦈
+    f8 : N ⟶ N ≜ x ⦇zr, 𝟘⦈
+    f9 : N ⟶ N ≜ z x ⦇zr, plus⦈
+    p(R : N ⟶ N) : N ⟶ N ≜ ran(x ⦇zr, π₁ ∪ (π₂ R)⦈)
     Fm : K ⟶ N×N ≜ {(0,(1,2)),(0,(2,3)),(1,(3,3)),(2,(1,1))}
     pF : K ⟶ N×N ≜ p(Fm)
     pr : N ⟶ [N] ≜ x prefix

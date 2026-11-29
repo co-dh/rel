@@ -12,7 +12,7 @@ rel_program foldLaw where
     obj K = 0…2
     obj L = 5…6
     ℓ : 1 ⟶ [L] ≜ Λ(⊤(1,L))
-    p(R : X ⟶ X) : X×X ⟶ X×X ≜ ran(ℓ⦇[⟨𝟙,𝟙⟩, π₁ ∪ (π₁ (𝟙×R))]⦈)
+    p(R : X ⟶ X) : X×X ⟶ X×X ≜ ran(ℓ⦇⟨𝟙,𝟙⟩, π₁ ∪ (π₁ (𝟙×R))⦈)
     R₀ : X ⟶ X ≜ {(A,B)}
     R₁ : X ⟶ X ≜ {(A,B),(B,C)}
     R₂ : X ⟶ X ≜ {(A,B),(B,C),(C,A)}
@@ -43,7 +43,7 @@ rel_program foldClosed where
     obj L = 5…6
     ℓ : 1 ⟶ [L] ≜ Λ(⊤(1,L))
     G : X ⟶ X ≜ {(A,B),(C,C)}
-    p(R : X ⟶ X) : X×X ⟶ X×X ≜ ran(ℓ⦇[⟨𝟙,𝟙⟩, π₁ (𝟙×G) ∪ (π₁ (𝟙×(∼R ∩ G))) ∪ (π₁ (𝟙×dom(R))) ∪ (π₁⟨π₁,π₁⟩)]⦈)
+    p(R : X ⟶ X) : X×X ⟶ X×X ≜ ran(ℓ⦇⟨𝟙,𝟙⟩, π₁ (𝟙×G) ∪ (π₁ (𝟙×(∼R ∩ G))) ∪ (π₁ (𝟙×dom(R))) ∪ (π₁⟨π₁,π₁⟩)⦈)
     R₀ : X ⟶ X ≜ {(A,B)}
     R₁ : X ⟶ X ≜ {(A,B),(B,C)}
     R₂ : X ⟶ X ≜ {(A,B),(B,C),(C,A)}

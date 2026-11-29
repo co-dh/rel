@@ -5,7 +5,7 @@ import Rel.Lang.Laws.AopA10_4_Tex
 
 The Set-model objects of the TeX problem (`Real`, `Interval`, `Decimal`) are host types (`Int × Nat` quotient, `Fin`),
 so a statement about them is not a statement about relations. The fusion step (B&dM p.260) is stated for any seeds `e`,
-`e'`, steps `S`, `S'` and the relation `R` (freyd's `inrange°`): `e` and `e'` are `1 ⟶ _` and `⦇[e,S]⦈ʳ` is the fold
+`e'`, steps `S`, `S'` and the relation `R` (freyd's `inrange°`): `e` and `e'` are `1 ⟶ _` and `⦇e,S⦈ʳ` is the fold
 over lists of `δ`. -/
 
 namespace Rel.Programs
@@ -13,7 +13,7 @@ namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program aopA10_4_Tex where
     -- Freyd.Alg.RelSet.Tex.tex_fusion, 10-greedy.typ:583
-    theorem texFusion(e : 1 ⟶ β, S : δ×β ⟶ β, e' : 1 ⟶ γ, S' : δ×γ ⟶ γ, R : γ ⟶ β) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R then ⦇[e, S]⦈ʳ ⊑ ⦇[e', S']⦈ʳ R by Rel.Lang.Tm.tex_fusion_den
+    theorem texFusion(e : 1 ⟶ β, S : δ×β ⟶ β, e' : 1 ⟶ γ, S' : δ×γ ⟶ γ, R : γ ⟶ β) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R then ⦇e, S⦈ʳ ⊑ ⦇e', S'⦈ʳ R by Rel.Lang.Tm.tex_fusion_den
     -- Freyd.Alg.RelSet.Tex.tex_fusion_condition, 10-greedy.typ:44
     theorem texFusionCondition(e : 1 ⟶ β, S : δ×β ⟶ β, e' : 1 ⟶ γ, S' : δ×γ ⟶ γ, R : γ ⟶ β) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R then [e, ⟨π₁,π₂R⟩ S] ⊑ [e', S'] R by Rel.Lang.Tm.tex_fusion_condition_den
     -- Freyd.Alg.RelSet.Tex.tex_greedy, 10-greedy.typ:46

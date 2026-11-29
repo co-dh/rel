@@ -13,11 +13,11 @@ rel_program aopA9_2_Edit where
     del : α ⟶ α+(α+α) ≜ inl inr
     ins : α ⟶ α+(α+α) ≜ inr inr
     step : (α+(α+α))×([α]×[α]) ⟶ [α]×[α] ≜ ⟨⟨π₁cpy°,π₂π₁⟩cons,⟨π₁cpy°,π₂π₂⟩cons⟩ ∪ ⟨⟨π₁del°,π₂π₁⟩cons,π₂π₂⟩ ∪ ⟨π₂π₁,⟨π₁ins°,π₂π₂⟩cons⟩
-    edit : [α+(α+α)] ⟶ [α]×[α] ≜ ⦇[⟨nil,nil⟩, step]⦈ʳ
+    edit : [α+(α+α)] ⟶ [α]×[α] ≜ ⦇⟨nil,nil⟩, step⦈ʳ
     R(U : [α] ⟶ [α]) : [α] ⟶ [α] ≜ length ≤(N,N) (U length)°
     Rfull : [α+(α+α)] ⟶ [α+(α+α)] ≜ length ≤(N,N) length°
     dropStep : (α+(α+α))×([α+(α+α)]×[α+(α+α)]) ⟶ [α+(α+α)]×[α+(α+α)] ≜ ⟨⟨π₁ (cpy°cpy),π₂π₁⟩cons,⟨π₁cpy°del,π₂π₁⟩cons⟩ ∪ ⟨⟨π₁ (del°del),π₂π₁⟩cons,⟨π₁ (del°del),π₂π₂⟩cons⟩ ∪ ⟨⟨π₁ (ins°ins),π₂π₁⟩cons,π₂π₁⟩
-    dropT : [α+(α+α)] ⟶ [α+(α+α)]×[α+(α+α)] ≜ ⦇[⟨nil,nil⟩, dropStep]⦈ʳ
+    dropT : [α+(α+α)] ⟶ [α+(α+α)]×[α+(α+α)] ≜ ⦇⟨nil,nil⟩, dropStep⦈ʳ
     dropTgt : [α+(α+α)] ⟶ [α+(α+α)] ≜ dropT π₂
     -- freyd's `edit_dropTgt` is `=`; `drop({(∗,1)})` is partial at `[]` (freyd's maps `[]` to `[]`), so only `⊑` holds
     theorem editDropTgt : edit (𝟙×drop({(∗,1)})) ⊑ dropTgt edit by Rel.Lang.Tm.editDropTgt_den  -- Freyd.Alg.RelSet.Edit.edit_dropTgt, 09-dynamic.typ:433
@@ -25,7 +25,7 @@ rel_program aopA9_2_Edit where
     theorem dropTgtLe(Q : [α+(α+α)] ⟶ [α+(α+α)]) if nil°nil ⊑ Q, ⟨π₁, π₂ Q⟩cons ⊑ cons Q, ⟨π₁ cpy°del, π₂⟩cons ⊑ ⟨π₁ (cpy°cpy), π₂⟩cons Q, ⟨π₁ (ins°ins), π₂⟩π₂ ⊑ ⟨π₁ (ins°ins), π₂⟩cons Q then dropTgt ⊑ Q by Rel.Lang.Tm.dropTgtLe_den  -- Freyd.Alg.RelSet.Edit.dropTgt_le, 09-dynamic.typ:434
     theorem editTailSnd(Q : [α+(α+α)] ⟶ [α+(α+α)]) if dropTgt ⊑ Q then edit (𝟙×drop({(∗,1)})) ⊑ Q edit by Rel.Lang.Tm.editTailSnd_den  -- Freyd.Alg.RelSet.Edit.edit_tail_snd, 09-dynamic.typ:449
     dropStepS : (α+(α+α))×([α+(α+α)]×[α+(α+α)]) ⟶ [α+(α+α)]×[α+(α+α)] ≜ ⟨⟨π₁ (cpy°cpy),π₂π₁⟩cons,⟨π₁cpy°ins,π₂π₁⟩cons⟩ ∪ ⟨⟨π₁ (del°del),π₂π₁⟩cons,π₂π₁⟩ ∪ ⟨⟨π₁ (ins°ins),π₂π₁⟩cons,⟨π₁ (ins°ins),π₂π₂⟩cons⟩
-    dropS : [α+(α+α)] ⟶ [α+(α+α)]×[α+(α+α)] ≜ ⦇[⟨nil,nil⟩, dropStepS]⦈ʳ
+    dropS : [α+(α+α)] ⟶ [α+(α+α)]×[α+(α+α)] ≜ ⦇⟨nil,nil⟩, dropStepS⦈ʳ
     dropSrc : [α+(α+α)] ⟶ [α+(α+α)] ≜ dropS π₂
     Vc : [α]×[α] ⟶ [α]×[α] ≜ suffix×suffix
     -- the rows below iterate `editTailSnd`'s step along `suffix = tail*`, `Q` standing for `R°` (reflexive, transitive)

@@ -3,7 +3,7 @@ import Rel.Programs.Prelude
 /-! # Sorting by selection
 
 B&dM §6.6 "Sorting by selection" (diag/aop/06-recursive.typ:286-344): the specification `perm ordered(≤)` and the
-derived program `X ≜ ⦇[nil, select°]⦈°`, on arrays built by snoc, so `select` takes the largest element last;
+derived program `X ≜ ⦇nil, select°⦈°`, on arrays built by snoc, so `select` takes the largest element last;
 B&dM's preorder `R`, fixed for the whole of §6.6, is `≤`. -/
 
 namespace Rel.Programs
@@ -25,7 +25,7 @@ rel_program selsort where
     /- The converse of a fold needs the arrays it folds: `C`, every rearrangement of an input. -/
 
     C : [N] ⟶ [N] ≜ ran((x ∪ y ∪ z ∪ e)perm)
-    X : [N] ⟶ [N] ≜ (C⦇[nil, select°]⦈)°       -- 06:316 ⦇[nil, select°]⦈°
+    X : [N] ⟶ [N] ≜ (C⦇nil, select°⦈)°       -- 06:316 ⦇nil, select°⦈°
 
     test x perm ordered(≤) = {(∗,1 2 3)}
     test y perm ordered(≤) = {(∗,1 2 2)}

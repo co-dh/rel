@@ -20,16 +20,16 @@ rel_program frameStatT where
     v : N ⟶ N ≜ {(0,5),(1,3)}
     x : N ⟶ K×F ≜ {(0,(A,1.5)),(1,(B,0.25)),(2,(A,2.0))}
     -- 1.5 + 0.25 + 2 = 3.75; squares 2.25 + 0.0625 + 4 = 6.3125
-    test summarize(F(f) ⦇[{(∗,0)}, plus]⦈ʳ, f) = {(∗,3.75)}
-    test summarize(F(f ⟨𝟙, 𝟙⟩times) ⦇[{(∗,0)}, plus]⦈ʳ, f) = {(∗,6.3125)}
+    test summarize(F(f) ⦇{(∗,0)}, plus⦈ʳ, f) = {(∗,3.75)}
+    test summarize(F(f ⟨𝟙, 𝟙⟩times) ⦇{(∗,0)}, plus⦈ʳ, f) = {(∗,6.3125)}
     -- one row: its value; no rows: `summarize` has no point to answer at
-    test summarize(F(w1) ⦇[{(∗,0)}, plus]⦈ʳ, w1) = {(∗,0.5)}
-    test summarize(F(e) ⦇[{(∗,0)}, plus]⦈ʳ, e) = 𝟘
+    test summarize(F(w1) ⦇{(∗,0)}, plus⦈ʳ, w1) = {(∗,0.5)}
+    test summarize(F(e) ⦇{(∗,0)}, plus⦈ʳ, e) = 𝟘
     -- integers 5 3 cast to `f64`: 8; the count of `f` cast: 3
-    test summarize(F(v $ F) ⦇[{(∗,0)}, plus]⦈ʳ, v $ F) = {(∗,8.0)}
+    test summarize(F(v $ F) ⦇{(∗,0)}, plus⦈ʳ, v $ F) = {(∗,8.0)}
     test count(f) $ F = {(∗,3.0)}
     -- groups A (rows 0, 2) and B (row 1): 1.5 + 2 = 3.5, 0.25
-    test aggregate(π₁, F(x π₂) ⦇[{(∗,0)}, plus]⦈ʳ, x) = {(0,(A,3.5)),(1,(B,0.25))}
+    test aggregate(π₁, F(x π₂) ⦇{(∗,0)}, plus⦈ʳ, x) = {(0,(A,3.5)),(1,(B,0.25))}
     -- prefix sums left to right: 1.5, 1.5 + 0.25 = 1.75, 1.75 + 2 = 3.75; per group A (rows 0, 2): 1.5, 3.5; B: 0.25
     test cumSum(f) = {(0,1.5),(1,1.75),(2,3.75)}
     gk : N ⟶ K ≜ {(0,A),(1,B),(2,A)}
