@@ -163,4 +163,60 @@ theorem bitsWinB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {bits T n
   up m7 [hT]
   exact ltB_builds hq hT
 
+/-! ### `Grows`, `Typed`, `Runs` of `leWB` and `bitsWinB` (what `compSelB`'s plan-function build needs) -/
+
+theorem Grows.leWB (bits w x : Nat) : Grows (leWB bits w x) := by
+  unfold Plan.leWB
+  exact (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => Grows.ite1 (Grows.lit _)
+    ((Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
+      Grows.ite1 (Grows.lit _) (Grows.lit _))
+
+theorem Typed.leWB {m : Nat} {bits w x : Nat} (hw : m ≤ w) (hx : m ≤ x) : Typed m (fun r => m ≤ r) (leWB bits w x) := by
+  unfold Plan.leWB
+  exact (Typed.lit _).bind fun z hz => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
+    fun c hc => Typed.ite1 hc (Typed.lit _)
+    ((Typed.lit _).bind fun l hl => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
+      fun q hq => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
+      fun c2 hc2 => Typed.ite1 hc2 (Typed.lit _) (Typed.lit _))
+
+theorem Runs.leWB (bits w x : Nat) : Runs (fun _ => True) (leWB bits w x) := by
+  unfold Plan.leWB
+  exact (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => Runs.ite1 (Runs.lit _)
+    ((Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+      Runs.ite1 (Runs.lit _) (Runs.lit _))
+
+theorem Grows.bitsWinB (bits T na g w : Nat) : Grows (bitsWinB bits T na g w) := by
+  rw [bitsWinB_eq]
+  by_cases hb : bits < 2 ^ 32
+  · simp [hb]
+    exact (Plan.Grows.leWB _ _ _).bind fun _ => Grows.andB ((Grows.leWB _ _ _).bind fun _ => Grows.andB
+      ((Grows.call1 _ _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
+        (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => Grows.call1 _ _))
+  · simp [hb]
+    exact Grows.throw _
+
+theorem Typed.bitsWinB {m : Nat} {bits T na g w : Nat} (hT : m ≤ T) (hna : m ≤ na) (hg : m ≤ g) (hw : m ≤ w) :
+    Typed m (fun r => m ≤ r) (bitsWinB bits T na g w) := by
+  rw [bitsWinB_eq]
+  by_cases hb : bits < 2 ^ 32
+  · simp [hb]
+    exact (Typed.leWB hw hna).bind fun c hc => Typed.andB hc ((Typed.leWB hw hg).bind fun c2 hc2 => Typed.andB hc2
+      ((Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun p1 hp1 =>
+        (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun p2 hp2 =>
+        (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun s hs =>
+        (Typed.lit _).bind fun l hl =>
+        (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun q hq =>
+        Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)))
+  · simp [hb]
+    exact Typed.throw _
+
+theorem Runs.bitsWinB {bits : Nat} (hb : bits < 2 ^ 32) (T na g w : Nat) :
+    Runs (fun _ => True) (bitsWinB bits T na g w) := by
+  rw [bitsWinB_eq]
+  simp [hb]
+  exact (Runs.leWB _ _ _).bind fun _ _ => Runs.andB ((Runs.leWB _ _ _).bind fun _ _ => Runs.andB
+    ((Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+      (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => Runs.call1 _ (by rfl)))
+
+
 end Rel.Lang.Plan

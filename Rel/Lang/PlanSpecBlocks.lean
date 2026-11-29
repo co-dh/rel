@@ -2144,16 +2144,23 @@ theorem Runs.block {Q : Array Nat → Prop} {b : Bld (Array Nat)} (hb : Runs Q b
   obtain ⟨r, ⟨is', n', fs', gs'⟩, e, g, q⟩ := hb (#[], n, fs, gs)
   exact ⟨_, _, block_ok e, g, q⟩
 
-/-- `ite` of two branches answering `k` registers each. -/
-theorem Runs.ite {c k : Nat} {t e : Bld (Array Nat)} (ht : Runs (fun r => r.size = k) t)
-    (he : Runs (fun r => r.size = k) e) : Runs (fun r => r.size = k) (Plan.ite c t e) := fun ⟨is, n, fs, gs⟩ => by
-  obtain ⟨⟨ti, rt⟩, ⟨is₁, n₁, fs₁, gs₁⟩, e1, g1, q1⟩ := Runs.block ht (is, n, fs, gs)
-  obtain ⟨⟨ei, re⟩, ⟨is₂, n₂, fs₂, gs₂⟩, e2, g2, q2⟩ := Runs.block he (is₁, n₁, fs₁, gs₁)
+/-- `ite` of two branches whose blocks run, each answering `k` registers. -/
+theorem Runs.ite_of_block {c k : Nat} {t e : Bld (Array Nat)}
+    (ht : Runs (fun p : List Instr × Array Nat => p.2.size = k) (Plan.block t))
+    (he : Runs (fun p : List Instr × Array Nat => p.2.size = k) (Plan.block e)) :
+    Runs (fun r => r.size = k) (Plan.ite c t e) := fun ⟨is, n, fs, gs⟩ => by
+  obtain ⟨⟨ti, rt⟩, ⟨is₁, n₁, fs₁, gs₁⟩, e1, g1, q1⟩ := ht (is, n, fs, gs)
+  obtain ⟨⟨ei, re⟩, ⟨is₂, n₂, fs₂, gs₂⟩, e2, g2, q2⟩ := he (is₁, n₁, fs₁, gs₁)
   simp only at q1 q2
   have hs : rt.size = re.size := q1.trans q2.symm
   refine ⟨(List.range' n₂ rt.size).toArray, (is₂.push (.ite c ti rt ei re), n₂ + rt.size, fs₂, gs₂), ?_,
     g1.trans g2, by simp [q1]⟩
   simp [Plan.ite, StateT.run_bind, e1, e2, ok_bind, hs, emit_ok]
+
+/-- `ite` of two branches answering `k` registers each. -/
+theorem Runs.ite {c k : Nat} {t e : Bld (Array Nat)} (ht : Runs (fun r => r.size = k) t)
+    (he : Runs (fun r => r.size = k) e) : Runs (fun r => r.size = k) (Plan.ite c t e) :=
+  Runs.ite_of_block (Runs.block ht) (Runs.block he)
 
 theorem Runs.constB (n fill : Nat) : Runs (fun _ => True) (Plan.constB n fill) := by
   unfold Plan.constB
@@ -2915,6 +2922,28 @@ theorem Runs.compOneB {B : Obj} {R S : TabB} (hR : ColsOf B R.val) (hS : ColsOf 
     have hm2 : AllGe m S1.regs := fun a ha => hU a (by simp [ha])
     exact (Typed.groupsB hm1 hm2).bind fun x hx => (Typed.compFromB hm1 hm2 hx).mono fun _ _ => trivial
 
+/-- `iteT` runs when the blocks of both its branches do, answering tables of the shapes `ks`, `vs`. -/
+theorem Runs.iteT_of_block {c : Nat} {ks vs : Cols} {t e : Bld TabB}
+    (ht : Runs (fun p : List Instr × Array Nat => p.2.size = (Cols.regs (ks ++ vs)).length + 1)
+      (Plan.block (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length (Plan.funT [] fun _ => t))))
+    (he : Runs (fun p : List Instr × Array Nat => p.2.size = (Cols.regs (ks ++ vs)).length + 1)
+      (Plan.block (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length (Plan.funT [] fun _ => e)))) :
+    Runs (fun U => Cols.shape U.key = Cols.shape ks ∧ Cols.shape U.val = Cols.shape vs) (Plan.iteT c ks vs t e) := by
+  unfold Plan.iteT
+  rw [regsOf_eq, pure_bind]
+  obtain ⟨L, Y, h1, -, -, h4⟩ := regsOf_spec (ks ++ vs)
+  rw [regsOf_eq] at h1
+  obtain rfl := pure_inj h1
+  refine (Runs.ite_of_block ht he).bind fun rs hrs => ?_
+  obtain ⟨cs, hw, -, -, hcs⟩ := h4 (rs.toList.drop 1) [] (by simp [hrs])
+  rw [List.append_nil] at hw
+  rw [hw, pure_bind]
+  dsimp only
+  refine (Runs.nth _ (by omega)).bind fun n0 _ => Runs.pure ?_
+  simp only [Cols.shape_eq_map, List.map_append] at hcs ⊢
+  have hl : (ks.map Col.shape).length = ks.length := List.length_map ..
+  exact ⟨by rw [List.map_take, hcs, List.take_left' hl], by rw [List.map_drop, hcs, List.drop_left' hl]⟩
+
 /-- `iteT` runs when both branches do, answering tables of the shapes `ks`, `vs`, and are typed above any `m`. -/
 theorem Runs.iteT {c : Nat} {ks vs : Cols} {t e : Bld TabB}
     (ht : Runs (fun T => Cols.shape T.key = Cols.shape ks ∧ Cols.shape T.val = Cols.shape vs) t)
@@ -2930,20 +2959,7 @@ theorem Runs.iteT {c : Nat} {ks vs : Cols} {t e : Bld TabB}
         (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length (Plan.funT [] fun _ => b)) :=
     fun hb ht => Runs.iteFlat ((Runs.funT (Ts := []) (fun _ _ => hb) fun m _ _ => ht m).mono
       fun _ h => hsh h fun _ q => q)
-  unfold Plan.iteT
-  rw [regsOf_eq, pure_bind]
-  obtain ⟨L, Y, h1, -, -, h4⟩ := regsOf_spec (ks ++ vs)
-  rw [regsOf_eq] at h1
-  obtain rfl := pure_inj h1
-  refine (Runs.ite (hb ht htt) (hb he het)).bind fun rs hrs => ?_
-  obtain ⟨cs, hw, -, -, hcs⟩ := h4 (rs.toList.drop 1) [] (by simp [hrs])
-  rw [List.append_nil] at hw
-  rw [hw, pure_bind]
-  dsimp only
-  refine (Runs.nth _ (by omega)).bind fun n0 _ => Runs.pure ?_
-  simp only [Cols.shape_eq_map, List.map_append] at hcs ⊢
-  have hl : (ks.map Col.shape).length = ks.length := List.length_map ..
-  exact ⟨by rw [List.map_take, hcs, List.take_left' hl], by rw [List.map_drop, hcs, List.drop_left' hl]⟩
+  exact Runs.iteT_of_block (Runs.block (hb ht htt)) (Runs.block (hb he het))
 
 theorem Runs.col1 (p : String) (t : QAtomicType) (e : Nat) : Runs (fun r => r = e) (Plan.col1 [.atom p t e]) := by
   unfold Plan.col1; exact Runs.pure rfl
