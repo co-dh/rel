@@ -170,4 +170,149 @@ theorem Vals.child_spec {F : Lang.PF Obj true} {o : Bool} {n : USize} {x : ValsB
   · simp only [ValsB.row, sliceRows, (unown i hp).1, (unown i hp).2]
     exact List.filterMap_eq_nil_iff.2 fun j _ => if_neg fun ⟨h1, h2⟩ => by omega
 
+/-- Cells that are all empty at row `i` join to no shape row there. -/
+theorem flatten_rows_nil {B : Obj} {S : Type} {n : USize} (φ : B.El → S) (cs : List (Vals (.arr B) n))
+    (i : Fin n.toNat) (h : ∀ c ∈ cs, ValsB.row c i = []) : (cs.map fun c => List.map φ (ValsB.row c i)).flatten = [] := by
+  simp only [List.flatten_eq_nil_iff, List.mem_map]
+  rintro _ ⟨c, hc, rfl⟩; rw [h c hc, List.map_nil]
+
+/-- **`Lang.PF.unroll`** on a side `x` of `G(fix F)` owned on `P`: the root shape rows `r` owned on `P`, well-formed
+cells `cs`, empty off `P`; on `P`, for the `e` that `x[i]` stands for, `r[i]` is `e`'s shape row and the cells joined
+are the preorder rows of `e`'s subtrees. -/
+theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.PF Obj b) → {n : USize} →
+    (x : ValsB o (G.app fun _ => .fix F) n) → (P : Fin n.toNat → Prop) → (o = false → ∀ i, P i) →
+    ValsB.WFOn x P → (r : ValsB o (G.app fun _ => .one) n) →
+    (cs : List (Vals (.arr (.prod .long (F.app fun _ => .one))) n)) → Lang.PF.unroll F G x = .ok (r, cs) →
+    ValsB.WFOn r P ∧ (∀ c ∈ cs, Vals.WF c) ∧ (∀ i, ¬P i → ∀ c ∈ cs, ValsB.row c i = []) ∧
+    ∀ i, P i → ∀ e : G.El (Obj.fix F).El, G.toEl e = ValsB.row x i →
+      Lang.PF.shOf G (ValsB.row r i) = (G.split e).1 ∧
+      (cs.map fun c => List.map (fun p => Lang.PF.shOf F p.2) (ValsB.row c i)).flatten =
+        ((G.split e).2.map (·.1)).flatten
+  | _, _, .one, _, _, _, _, _, r, cs, h => by
+    simp only [Lang.PF.unroll, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨trivial, by simp, by simp, fun _ _ _ _ => ⟨rfl, by simp [Lang.PF.split]⟩⟩
+  | _, _, .const _, _, x, _, _, hx, r, cs, h => by
+    simp only [Lang.PF.unroll, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨hx, by simp, by simp, fun _ _ e he => ⟨he.symm, by simp [Lang.PF.split]⟩⟩
+  | _, _, .X _, _, x, P, hP, hx, r, cs, h => by
+    simp only [Lang.PF.unroll, bind, pure, Except.pure] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
+    simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+    obtain ⟨wc, own, unown⟩ := Vals.child_spec hc hP hx
+    refine ⟨trivial, by simpa using wc, fun i hp => by simpa using unown i hp, fun i hp e he => ⟨rfl, ?_⟩⟩
+    simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil, Lang.PF.split]
+    rw [own i hp]; simp only [Lang.PF.toEl] at he; rw [he]
+  | _, _, .prod f g _, _, x, P, hP, hx, r, cs, h => by
+    simp only [Lang.PF.unroll, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r₁, c₁⟩, h₁, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r₂, c₂⟩, h₂, h⟩ := h
+    simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+    obtain ⟨w₁, k₁, u₁, s₁⟩ := Lang.PF.unroll_spec F f x.1 P hP hx.1 r₁ c₁ h₁
+    obtain ⟨w₂, k₂, u₂, s₂⟩ := Lang.PF.unroll_spec F g x.2 P hP hx.2 r₂ c₂ h₂
+    refine ⟨⟨w₁, w₂⟩, fun c hc => ?_, fun i hp c hc => ?_, fun i hp e he => ?_⟩
+    · rcases List.mem_append.1 hc with hc | hc
+      · exact k₁ c hc
+      · exact k₂ c hc
+    · rcases List.mem_append.1 hc with hc | hc
+      · exact u₁ i hp c hc
+      · exact u₂ i hp c hc
+    · obtain ⟨a, b⟩ := e
+      simp only [Lang.PF.toEl, ValsB.row] at he
+      obtain ⟨e₁, e₂⟩ := s₁ i hp a (Prod.mk.inj he).1
+      obtain ⟨e₃, e₄⟩ := s₂ i hp b (Prod.mk.inj he).2
+      refine ⟨by simp only [ValsB.row, Lang.PF.shOf, Lang.PF.split, e₁, e₃], ?_⟩
+      simp only [Lang.PF.split, List.map_append, List.flatten_append, e₂, e₄]
+  | _, _, .sum f g hfg, _, x, P, hP, hx, r, cs, h => by
+    -- `optEl` takes `Obj.band_some h` apart with a motive that ignores it (as `Lang.PF.optEl_inj`)
+    have k : ∀ {a b : Prop} {α : Type} (c : α) (p : a ∧ b), @And.rec a b (fun _ => α) (fun _ _ => c) p = c :=
+      fun _ p => by cases p; rfl
+    rcases hv : ValsB.view x with ⟨hb, y⟩ | ⟨hb, tag, x₁, x₂⟩
+    · -- a band `1 + t` at `G(fix F)`: `f` is `1` (or the constant `1`), `g` the constant `t`, no `X` place
+      have hw : ∀ i, ¬P i → y.get i = Option.none := by simpa only [ValsB.WFOn, hv, sumWFOf] using hx
+      have hrow : ∀ i, ValsB.row x i = Obj.optEl hb (y.get i) := fun i => by simp only [ValsB.row, hv, sumRowOf]
+      simp only [Lang.PF.unroll, hv] at h
+      obtain ⟨hf, hg⟩ := Obj.band_some hb
+      cases g <;> simp only [Lang.PF.app, reduceCtorEq] at hg
+      subst hg
+      cases f <;> simp only [Lang.PF.app, reduceCtorEq] at hf
+      all_goals (try subst hf)
+      all_goals
+        split at h
+        · rename_i t' h'
+          split at h
+          · rename_i ht; subst ht
+            simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+            refine ⟨by simpa only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf] using hw, by simp, by simp,
+              fun i hp e he => ⟨?_, by cases e <;> simp [Lang.PF.split]⟩⟩
+            rw [hrow] at he
+            simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf, Lang.PF.shOf_optEl]
+            revert he; generalize y.get i = v; unfold Obj.optEl Lang.PF.optEl
+            cases v <;> cases e <;> simp [k, Lang.PF.toEl, Lang.PF.split]
+            all_goals (intro he; cases he; rfl)
+          · cases h
+        · rename_i h'; cases h'.symm.trans hb
+    · obtain ⟨htag, w₁, w₂⟩ : (∀ i, ¬P i → tag.get i = false) ∧ ValsB.WFOn x₁ (fun i => P i ∧ tag.get i = false) ∧
+          ValsB.WFOn x₂ (fun i => P i ∧ tag.get i = true) := by simpa only [ValsB.WFOn, hv, sumWFOf] using hx
+      have hrow : ∀ i, ValsB.row x i = if tag.get i then .inr (ValsB.row x₂ i) else .inl (ValsB.row x₁ i) :=
+        fun i => by simp only [ValsB.row, hv, sumRowOf]
+      simp only [Lang.PF.unroll, hv, bind] at h
+      rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r₁, c₁⟩, h₁, h⟩ := h
+      rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r₂, c₂⟩, h₂, h⟩ := h
+      obtain ⟨v₁, k₁, u₁, s₁⟩ := Lang.PF.unroll_spec F f x₁ _ nofun w₁ r₁ c₁ h₁
+      obtain ⟨v₂, k₂, u₂, s₂⟩ := Lang.PF.unroll_spec F g x₂ _ nofun w₂ r₂ c₂ h₂
+      have kc : ∀ c ∈ c₁ ++ c₂, Vals.WF c := fun c hc => (List.mem_append.1 hc).elim (k₁ c) (k₂ c)
+      have uc : ∀ i, ¬P i → ∀ c ∈ c₁ ++ c₂, ValsB.row c i = [] := fun i hp c hc =>
+        (List.mem_append.1 hc).elim (u₁ i (hp ·.1) c) (u₂ i (hp ·.1) c)
+      -- `e`'s summand: its root shape row and its cells; the other summand's cells are empty at this row
+      have cl : ∀ i, P i → ∀ e : (Lang.PF.sum f g hfg).El (Obj.fix F).El, Lang.PF.toEl _ e = ValsB.row x i →
+          (if tag.get i then .inr (Lang.PF.shOf g (ValsB.row r₂ i)) else .inl (Lang.PF.shOf f (ValsB.row r₁ i)) :
+            Sum f.Sh.1 g.Sh.1) = ((Lang.PF.sum f g hfg).split e).1 ∧
+          ((c₁ ++ c₂).map fun c => List.map (fun p => Lang.PF.shOf F p.2) (ValsB.row c i)).flatten =
+            (((Lang.PF.sum f g hfg).split e).2.map (·.1)).flatten := by
+        intro i hp e he
+        rw [hrow] at he
+        cases ht : tag.get i <;> cases e <;> simp only [ht, Lang.PF.toEl, Bool.false_eq_true, ite_false, ite_true,
+          reduceCtorEq, Sum.inl.injEq, Sum.inr.injEq] at he ⊢
+        · obtain ⟨e₁, e₂⟩ := s₁ i ⟨hp, ht⟩ _ (Sum.inl.inj he)
+          simp only [Lang.PF.split, e₁, List.map_append, List.flatten_append, e₂,
+            flatten_rows_nil _ c₂ i (u₂ i fun h => by simp_all), List.append_nil, and_self]
+        · obtain ⟨e₁, e₂⟩ := s₂ i ⟨hp, ht⟩ _ (Sum.inr.inj he)
+          simp only [Lang.PF.split, e₁, List.map_append, List.flatten_append, e₂,
+            flatten_rows_nil _ c₁ i (u₁ i fun h => by simp_all), List.nil_append, and_self]
+      split at h
+      · rename_i h'
+        simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+        refine ⟨?_, kc, uc, fun i hp e he => ?_⟩
+        · simp only [ValsB.WFOn, ValsB.view_ofGen, sumWFOf]; exact ⟨htag, v₁, v₂⟩
+        · obtain ⟨e₁, e₂⟩ := cl i hp e he
+          refine ⟨?_, e₂⟩; rw [← e₁]
+          simp only [ValsB.row, ValsB.view_ofGen, sumRowOf]; split <;> rfl
+      · -- a band `1 + t` at `G(1)` only: `f` is `X`, `g` the constant `t`, whose column is the band
+        rename_i t h'
+        obtain ⟨hf, hg⟩ := Obj.band_some h'
+        cases g <;> simp only [Lang.PF.app, reduceCtorEq] at hg
+        subst hg
+        cases f <;> simp only [Lang.PF.app, reduceCtorEq] at hf
+        all_goals (try subst hf)
+        all_goals (try cases h'.symm.trans hb)
+        simp only [Lang.PF.unroll, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h₂
+        obtain ⟨rfl, rfl⟩ := h₂
+        simp only [ValsB.asOpt, Lang.PF.app, dite_true] at h
+        simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+        have hg : t ≠ .general := by rintro rfl; simp [Obj.band, QAtomicType.width, Lang.PF.app] at h'
+        -- the band is null exactly where the tag names `X`
+        have hn : ∀ i, ¬(P i ∧ tag.get i = true) → Opt.get x₂ i = Option.none := fun i hp =>
+          ((w₂ i).2 hp).trans (Opt.filler_ne hg)
+        refine ⟨?_, kc, uc, fun i hp e he => ?_⟩
+        · simp only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf]
+          exact fun i hp => hn i fun h => hp h.1
+        · obtain ⟨e₁, e₂⟩ := cl i hp e he
+          refine ⟨?_, e₂⟩; rw [← e₁]
+          simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf, Lang.PF.shOf_optEl]
+          cases ht : tag.get i
+          · rw [hn i fun h => by simp_all]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf]
+          · obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.1 ((w₂ i).1 ⟨hp, ht⟩)
+            simp only [ValsB.row, ColB.get, hw]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf, hw]
 end Rel
