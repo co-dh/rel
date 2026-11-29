@@ -70,4 +70,28 @@ theorem Tm.cutBody_key (ρ : Val) {B : Obj} (L : Tm (.arr B) .long) (N M : Tm .o
         Or.inr ⟨⟨Int64.ofNat k, ?_, (hM _).2 hn⟩, (h₂ _ _).2 rfl⟩⟩
       rw [hl _ (by simp <;> omega), hlen]; exact ⟨rfl, hP⟩
 
+theorem Prim.den_minusRow {t : QAtomicType} :
+    Prim.den (arithRow "minus") (.prod (.atom t) (.atom t)) (.atom t) [] = stepAt t Kernel.Ew.sub := by
+  have ho : ∀ ps, (arithRow "minus").objs (.prod (.atom t) (.atom t)) (.atom t) ps = some [.atom t] := by
+    simp [Prim.objs, Option.orElse, arithRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == (arithRow "minus").sym) =
+      some ⟨⟨"minus", fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn Kernel.Ew.sub (σ₁ σ)⟩ := rfl
+  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+
+/-- `0 − n` in `Int64` as the verb `minus` answers it: `−n`, none at the null `n`. -/
+theorem stepDen_zero_sub (n w : Int64) :
+    stepDen Kernel.Ew.sub (0, n) w ↔ n ≠ Alg.nul ∧ w = 0 - n ∧ (0 ≤ n ↔ w ≤ 0) := by
+  rw [stepDen_iff, Rel.Verify.Ew.intStep_sub]
+  by_cases h : n = Alg.nul
+  · subst h; simp only [show (0 : Int64) ≠ Alg.nul by decide, or_true, if_true]; simp; exact fun a b => absurd a b
+  · simp only [h, show (0 : Int64) ≠ Alg.nul by decide, or_self, if_false, show (Kernel.Ew.sub == Kernel.Ew.add) = false by decide,
+      show (Kernel.Ew.sub == Kernel.Ew.sub) = true by decide, Bool.false_eq_true, ne_eq, not_false_eq_true, true_and]
+    constructor
+    · rintro ⟨rfl, -, h2⟩; exact ⟨rfl, h2⟩
+    · rintro ⟨rfl, h2⟩
+      refine ⟨rfl, fun e => h ?_, h2⟩
+      have : (0 : Int64) - (0 - n) = n := by first | simp | bv_decide | (rw [Int64.sub_eq_add_neg]; simp)
+      rw [← this, e]; decide
+
 end Rel.Lang
