@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude
+import Rel.Programs.Cylinder
 import Rel.Diag.Export
 
 /-! 9.9c: a calc whose lines hold `∪`, `∩`, `[R,S]` and `inl`, drawn by `#rel_diagram` (the lines are `≜` unfoldings, so
@@ -32,8 +33,17 @@ rel_program diagBranch where
         = := ≜ R
       R inl
 
+-- a step citing the lax law `movesLax`: `F(S) η ⊑ η G(S)` marks `moves` lax, in both lines the step joins
+open Rel.Programs.prelude Rel.Programs.cylinder in
+rel_program diagLax where
+    theorem movesLaw(S : α ⟶ β) : F(S) moves ⊑ moves F(F(S)) := calc
+      F(S) moves
+        ⊑ := movesLax(S)
+      moves F(F(S))
+
 end Rel.Programs
 
+#rel_diagram Rel.Programs.diagLax.movesLaw to "doc/diag/generated/branch.lax.typ"
 #rel_diagram Rel.Programs.diagBranch.uDef to "doc/diag/generated/branch.u.typ"
 #rel_diagram Rel.Programs.diagBranch.mDef to "doc/diag/generated/branch.m.typ"
 #rel_diagram Rel.Programs.diagBranch.jDef to "doc/diag/generated/branch.j.typ"

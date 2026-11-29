@@ -15,18 +15,25 @@ def Why.text : Why → String
   | .thm _ n _ args => n ++ "(" ++ ", ".intercalate (args.map (·.show)) ++ ")"
   | .unfold _ n => "≜ " ++ n
 
-/-- The panels of the calc line `e`: one, or the operands of its branching node set side by side in a dashed box with the
-    symbol between, its error naming the line. -/
-def panelOf (sc : Scope) (specs : List Once) (what : String) (e : Rel.Lang.Expr) : CommandElabM String := do
+/-- The panels of the calc line `e`: one, or the operands of its branching node, and the symbol between them. -/
+def panelsOf (sc : Scope) (specs : List Once) (what : String) (e : Rel.Lang.Expr) :
+    CommandElabM (String × Array Diagram) := do
   match ← liftTermElabM (walks sc specs e) with
   | .error msg => throwError "{what} `{e.show}`: {msg}"
-  | .ok (sym, ds) =>
-    let cs ← ds.mapM fun d => match panelCode d none with
-      | .error msg => throwError "{what} `{e.show}`: {msg}"
-      | .ok c => pure c
-    if sym.isEmpty then pure (cs.getD 0 "") else
-      pure ("box(stroke: (dash: \"dashed\", paint: gray), inset: 4pt, stack(dir: ltr, spacing: 8pt,\n"
-        ++ (",\nsep(" ++ typStr sym ++ "),\n").intercalate cs.toList ++ "))")
+  | .ok r => pure r
+
+/-- The beads of `ds` that carry a mark. -/
+def markedIn (ds : Array Diagram) : Nat := ds.foldl (fun n d => n + (d.rows.filter (·.nat.isSome)).size) 0
+
+/-- The panels as typst: one, or the operands set side by side in a dashed box with the symbol between, its error naming
+    the line. -/
+def panelOf (what : String) (e : Rel.Lang.Expr) (sym : String) (ds : Array Diagram) : CommandElabM String := do
+  let cs ← ds.mapM fun d => match panelCode d none with
+    | .error msg => throwError "{what} `{e.show}`: {msg}"
+    | .ok c => pure c
+  if sym.isEmpty then pure (cs.getD 0 "") else
+    pure ("box(stroke: (dash: \"dashed\", paint: gray), inset: 4pt, stack(dir: ltr, spacing: 8pt,\n"
+      ++ (",\nsep(" ++ typStr sym ++ "),\n").intercalate cs.toList ++ "))")
 
 /-- `#rel_diagram C to "path"`: the theorem constant `C` (`<program>.<theorem>`) drawn as one panel per calc line, the
     relation symbol and the reason between two panels, written as one typst file. -/
@@ -42,13 +49,27 @@ elab "#rel_diagram " c:ident " to " path:str : command => do
   let some cert := thms.1.lookup p | throwError "no checks for {tn} at {p}"
   let some env := cert.env | throwError "{tn}'s checks carry no environment"
   let sc : Scope := { env, params := ps, progs := prg :: homes.map (·.2) }
-  let first ← panelOf sc specs s!"{tn}, the statement's left side" e
-  let mut items := #[first]
+  -- law `k` joins line `k` and line `k+1` (line 0 the statement's left side) and marks its η on both
+  let lines := #[e] ++ steps.toArray.map (·.2.2.1)
+  let laws := steps.toArray.map fun (_, _, _, why) => lawMark sc.progs why
+  let draw (j : Nat) : CommandElabM String := do
+    let what := if j == 0 then s!"{tn}, the statement's left side" else s!"{tn}, step {j}"
+    let x := lines.getD j e
+    let ms := (if j == 0 then none else (laws[j - 1]?).bind id).toList ++ ((laws[j]?).bind id).toList
+    let (sym, ds) ← panelsOf { sc with marks := ms } specs what x
+    panelOf what x sym ds
+  let mut items := #[← draw 0]
   let mut i := 0
-  for (_, eq, x, why) in steps do
+  for (_, eq, _, why) in steps do
     i := i + 1
     items := items.push s!"between({typStr (if eq then "=" else "⊑")}, {typStr (Why.text why)})"
-    items := items.push (← panelOf sc specs s!"{tn}, step {i}" x)
+    items := items.push (← draw i)
+    -- a recognised law whose η is no bead of either line it joins is told, never drawn
+    if let some (η, m) := (laws[i - 1]?).bind id then
+      let mut n := 0
+      for y in [lines.getD (i - 1) e, lines.getD i e] do
+        n := n + markedIn (← panelsOf { sc with marks := [(η, m)] } specs s!"{tn}, step {i}" y).2
+      if n == 0 then logInfo m!"{tn}, step {i}: the law `{Why.text why}` marks `{η.show}` {m.key}, but no bead of either line is that term"
   let body := "#set page(width: auto, height: auto, margin: 12pt)\n"
     ++ "#let sep(s) = align(horizon, text(size: 14pt, s))\n"
     ++ "#let between(s, r) = align(horizon, stack(dir: ttb, spacing: 4pt, text(size: 14pt, s), text(size: 6pt, r)))\n"

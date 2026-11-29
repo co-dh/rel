@@ -18,6 +18,41 @@ structure Scope where
   env    : Env
   params : List Param
   progs  : List Program
+  /-- The terms a cited law marks natural, each with its verdict (`lawMark`): a bead made for a term structurally equal to
+      one of them carries that mark. -/
+  marks  : List (Expr × Mark) := []
+
+/-- Structural equality of two surface terms, positions ignored; a term with a binder or a literal is never equal, so a
+    law over one marks nothing. -/
+partial def _root_.Rel.Lang.Expr.same : Expr → Expr → Bool
+  | .name _ a, .name _ b => a == b
+  | .op _ o os as, .op _ o' os' as' => o == o' && os == os' && sameList as as'
+  | .app _ n as, .app _ n' as' => n == n' && sameList as as'
+  | .comp a b, .comp a' b' | .bin _ _ a b, .bin _ _ a' b' => a.same a' && b.same b'
+  | .inf _ n a b, .inf _ n' a' b' => n == n' && a.same a' && b.same b'
+  | .conv _ a, .conv _ a' | .compl _ a, .compl _ a' => a.same a'
+  | .pair _ a b, .pair _ a' b' | .junc _ a b, .junc _ a' b' => a.same a' && b.same b'
+  | .fold _ d a, .fold _ d' a' => d == d' && a.same a'
+  | _, _ => false
+where sameList (as bs : List Expr) : Bool := as.length == bs.length && (as.zip bs).all fun (a, b) => a.same b
+
+/-- The term a cited law says is natural, with the verdict, read from the law's statement as the parser gave it:
+    `F(S) η ⊑ η G(S)` marks `η` lax, `η G(S) ⊑ F(S) η` oplax, either side of an `=` strict. `η` is put at the arguments
+    the step cites; a law the program or the programs it reads do not state, or of another shape, marks nothing. -/
+def lawMark (progs : List Program) : Why → Option (Expr × Mark)
+  | .thm _ n _ args => do
+    let (ps, e, f, eq) ← progs.findSome? fun prog => prog.findSome? fun
+      | .«theorem» _ m ps e f eq .. => if m == n then some (ps, e, f, eq) else none
+      | _ => none
+    let lax : Option Expr := match e, f with
+      | .comp _ η, .comp η' _ => if η.same η' then some η else none
+      | _, _ => none
+    let oplax : Option Expr := match e, f with
+      | .comp η _, .comp _ η' => if η.same η' then some η else none
+      | _, _ => none
+    let (η, m) ← (lax.map (·, if eq then Mark.strict else .lax)) <|> (oplax.map (·, if eq then Mark.strict else .oplax))
+    some (η.subst ((ps.map (·.name)).zip args), m)
+  | .unfold .. => none
 
 /-- A cut as freyd reads it, `F|a`: `[a]` is the lane `F` then `a`; `a×b` the lane `a×−` then `b`; `a+b` the lane
     `a+−` then `b`; any other object is the object wire. -/
@@ -88,7 +123,8 @@ def beadOf (sc : Scope) (e : Expr) (s t : OTy) : M (Diagram × OTy) := do
   unless over == vs.extract (vs.size - k) vs.size do
     throw ⟨e.pos, s!"`{e.show}`: the {k} lanes east of the bead differ, source `{s}` and target `{t}`"⟩
   let d ← lifted e (Diagram.bead (.text e.show) (ws.extract 0 (ws.size - k)) (vs.extract 0 (vs.size - k)) ox oy over)
-  pure (d, t)
+  let nat := sc.marks.findSome? fun (η, m) => if η.same e then some m else none
+  pure ({ d with rows := d.rows.map fun r => { r with nat } }, t)
 
 /-- The diagram of `e` read at the cut `c` (§1 of the plan), and `e`'s target. -/
 partial def interp (sc : Scope) (c : OTy) (e : Expr) : M (Diagram × OTy) := do
