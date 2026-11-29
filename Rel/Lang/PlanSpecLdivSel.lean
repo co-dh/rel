@@ -950,4 +950,65 @@ theorem Runs.ldivBitsB {A B C : Obj} {R S UB UC : TabB} (hrk : ColsOf A R.key) (
     (Runs.ofBitsB _ _ _ _ _ _ _ _ _).mono fun U ⟨u1, u2⟩ => ⟨u1.trans hzb, u2.trans hzc⟩
 
 
+/-- `ldivBitsB` pushes its `kbitrows` flag and its `bitMatrixB`'s first call, so it is never spliced (`Pushes.ns`). -/
+theorem Pushes.ldivBitsB (R S UB UC : TabB) : Pushes 2 (Plan.ldivBitsB R S UB UC) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  unfold Plan.ldivBitsB
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.code2B (m := 0) _ _ (z _) (z _) (fun a _ => z a) fun a _ => z a)) fun q => ?_).le (by omega)
+  obtain ⟨ka, aR, aS, NA, za, ra⟩ := q
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.code2B (m := 0) _ _ (z _) (z _) (fun a _ => z a) fun a _ => z a)) fun q => ?_).le (by omega)
+  obtain ⟨kb, bR, bU, NB, zb, rb⟩ := q
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.code2B (m := 0) _ _ (z _) (z _) (fun a _ => z a) fun a _ => z a)) fun q => ?_).le (by omega)
+  obtain ⟨kc, cS, cU, NC, zc, rc⟩ := q
+  refine Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun l => ?_
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.call1 (m := 0) fun a _ => z a)) fun ka1 => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.wordsB (m := 0))) fun w1 => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.scatterB (m := 0))) fun cnt => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.wordsB (m := 0))) fun w0 => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.mapB (m := 0) (z _) (z _) (z _))) fun eq => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.whereB (m := 0) (z _) (z _))) fun q => ?_).le (by omega)
+  obtain ⟨E, eb⟩ := q
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.colCatB (m := 0) (z _) (z _) (z _) (z _))) fun q => ?_).le (by omega)
+  obtain ⟨N, gid⟩ := q
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.call1 (m := 0) fun a _ => z a)) fun wa => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.constB (m := 0))) fun ca => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.colCatB (m := 0) (z _) (z _) (z _) (z _))) fun q => ?_).le (by omega)
+  obtain ⟨N2, ix⟩ := q
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.csrB (m := 0) (z _) (z _) (z _))) fun q => ?_).le (by omega)
+  obtain ⟨ends, idx⟩ := q
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.call1 (m := 0) fun a _ => z a)) fun wa' => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.constB (m := 0))) fun ca' => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.colCatB (m := 0) (z _) (z _) (z _) (z _))) fun q => ?_).le (by omega)
+  obtain ⟨NS, rr⟩ := q
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.colCatB (m := 0) (z _) (z _) (z _) (z _))) fun q => ?_).le (by omega)
+  obtain ⟨N3, cc⟩ := q
+  refine Pushes.bind (k := 1) (l := 0) (Pushes.bitMatrixB _ _ _ _ _) fun mm => Pushes.typed (Q := fun _ => True) ?_
+  exact (Typed.lit _).bind fun lb _ => (Typed.callK fun a _ => z a).bind fun os hos => (Typed.nth hos _ _).bind fun o _ =>
+    (Typed.ofBitsB (z _) (z _) (z _) (z _) (z _) (fun a _ => z a) fun a _ => z a).mono fun _ _ => trivial
+
+
+/-- **`BranchRuns` of `funT4 "ldivBits" ldivBitsB R S UB UC`**: `ldivBitsB` on every four tables of `R`'s, `S`'s, `UB`'s,
+    `UC`'s shapes, answering `R.val`'s key and `S.val`'s value shape. -/
+theorem BranchRuns.ldivBitsB {A B C : Obj} {R S UB UC : TabB} (hrk : ColsOf A R.key) (hrv : ColsOf B R.val)
+    (hsk : ColsOf A S.key) (hsv : ColsOf C S.val) (hUB : ColsOf B UB.val) (hUC : ColsOf C UC.val) :
+    BranchRuns R.val S.val (funT4 "ldivBits" Plan.ldivBitsB R S UB UC) := by
+  unfold funT4
+  refine BranchRuns.funT (fun Us hsh => ?_) (fun m Us hU => ?_) (fun Us n fg U s' h => ?_)
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨B1, _ | ⟨C1, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
+      simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false, and_true] at hsh
+    obtain ⟨⟨a1, a2⟩, ⟨a3, a4⟩, ⟨a5, a6⟩, a7, a8⟩ := hsh
+    dsimp only
+    exact (Runs.ldivBitsB (ColsOf.shape A hrk a1) (ColsOf.shape B hrv a2) (ColsOf.shape A hsk a3)
+      (ColsOf.shape C hsv a4) (ColsOf.shape B hUB a6) (ColsOf.shape C hUC a8)).mono
+      fun U ⟨u1, u2⟩ => ⟨u1.trans a2, u2.trans a4⟩
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨B1, _ | ⟨C1, _ | ⟨T5, Us⟩⟩⟩⟩⟩ <;> try exact Typed.throw _
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, AllGe, List.mem_append] at hU
+    exact (Typed.ldivBitsB (fun a ha => hU a (Or.inl ha)) (fun a ha => hU a (Or.inr (Or.inl ha)))
+      (fun a ha => hU a (Or.inr (Or.inr (Or.inl ha)))) (fun a ha => hU a (Or.inr (Or.inr (Or.inr ha))))).mono
+      fun _ _ => trivial
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨B1, _ | ⟨C1, _ | ⟨T5, Us⟩⟩⟩⟩⟩ <;> dsimp only at h <;>
+      try exact Pushes.ns (Pushes.throw _) h
+    exact Pushes.ns (Pushes.ldivBitsB _ _ _ _) h
+
+
 end Rel.Lang.Plan
