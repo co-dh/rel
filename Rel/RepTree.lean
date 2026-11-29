@@ -114,22 +114,4 @@ theorem Tab.treeCheck_val {k v : Obj} {R : Tab k v} (h : R.treeCheck = .ok ()) :
   | error e => simp [bind, Except.bind, hk] at h
   | ok u => simpa [bind, Except.bind, hk] using h
 
-/-- **`Tab.treeMap`'s node-row spec** (`T(f)`, work-table step 12; `= ⟦⦇F(f, 𝟙) α⦈⟧` waits for FIXF-11). The result has the
-input's key side, `lo`, `hi`, `d`, and shape columns `f'` whose every cell is one tree of `F'` (`TreeOK`, from
-`Tab.treeCheck`); where `g` is the function `R` gives on the shape rows (`f'` row `j` is `g` of `f` row `j`), each cell's
-node rows are the input's mapped by `g`, in the input's order. -/
-theorem Tab.treeMap_spec {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)}
-    {m : USize} {lo hi : ColB false .i64 n} {d : Arr .i64 m} {f : Lang.PF.Cols false F m}
-    {T : Tab (.fix F) (.fix F')} (h : Tab.treeMap R ⟨m, lo, hi, d, f⟩ = .ok (some T)) :
-    ∃ f' : Lang.PF.Cols false F' m, T = ⟨n, ⟨m, lo, hi, d, f⟩, ⟨m, lo, hi, d, f'⟩⟩ ∧
-      (∀ i, TreeOK F'.Sh.2 (sliceRows lo hi i (Lang.PF.row f'))) ∧
-      ∀ g : F.Sh.1 → F'.Sh.1, (∀ j, Lang.PF.row f' j = g (Lang.PF.row f j)) →
-        ∀ i, sliceRows lo hi i (Lang.PF.row f') = (sliceRows lo hi i (Lang.PF.row f)).map g := by
-  obtain ⟨P, C, D, hC, -, -, -, -, rfl, hT⟩ := Tab.treeMap_ok h
-  refine ⟨_, rfl, ?_, fun g hg i => ?_⟩
-  · intro i
-    have hv := Tab.treeCheck_val hT
-    exact cellTreeBad_none (treeCheck_fix_cell hv) i rfl
-  · rw [show Lang.PF.row _ = _ from funext hg, sliceRows_map_fn]
-
 end Rel
