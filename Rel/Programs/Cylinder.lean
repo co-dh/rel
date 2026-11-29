@@ -21,8 +21,8 @@ rel_program cylinder where
        each position `k` of the first row, is the set `Λ` of the `k`-th components; `ix` relates a row to each
        `(k, x)` with `x` at position `k`. `P` is the power relator of B&dM §5.4 (Egli-Milner). -/
 
-    up : [α] ⟶ [α] ≜ ⟨tail, head τ⟩cat
-    down : [α] ⟶ [α] ≜ ⟨last τ, init⟩cat
+    up : [α] ⟶ [α] ≜ ⟨drop({(∗,1)}), at(0) τ⟩cat
+    down : [α] ⟶ [α] ≜ ⟨take({(∗,-1)}) at(0) τ, drop({(∗,-1)})⟩cat
     moves : [α] ⟶ [[α]] ≜ ⟦up, 𝟙, down⟧
     cp : α×[β] ⟶ [α×β] ≜ Λ(𝟙×∋)    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
     trans : fix(NE([α])) ⟶ [[α]] ≜ ⦇[F(τ), zip F(cons)]⦈    -- B&dM p.269: the rows laid out as columns, cut at the shortest
@@ -45,7 +45,7 @@ rel_program cylinder where
     obj K = {a}
     row : K ⟶ [N] ≜ {(a,5 6 7 8)}
     test row moves = {(a,[6 7 8 5] [5 6 7 8] [8 5 6 7])}
-    test row ⟨head, last, head⟩ = row ⟨⟨head, last⟩, head⟩    -- `⟨a,b,c⟩` is left-nested, as `A×B×C`
+    test row ⟨at(0), take({(∗,-1)}) at(0), at(0)⟩ = row ⟨⟨at(0), take({(∗,-1)}) at(0)⟩, at(0)⟩    -- `⟨a,b,c⟩` is left-nested, as `A×B×C`
     test row moves trans ={(a,[6 5 8] [7 6 5] [8 7 6] [5 8 7])}
 
     x : K ⟶ [[N]] ≜ {(a,[1 2 3 4] [5 6 7 8])}
@@ -59,7 +59,7 @@ rel_program cylinder where
     /- `vec-step`: one `gen` on the column `1 2 3 4` and that fold, stage by stage. -/
 
     c : K ⟶ [[[N]]] ≜ y genFold
-    w : K ⟶ [N]×[[[N]]] ≜ ⟨x head, c⟩
+    w : K ⟶ [N]×[[[N]]] ≜ ⟨x at(0), c⟩
     test c moves = {(a,[[[6]] [[7]] [[8]] [[5]]] [[[5]] [[6]] [[7]] [[8]]] [[[8]] [[5]] [[6]] [[7]]])}
     test c moves trans = {(a,[[[6]] [[5]] [[8]]] [[[7]] [[6]] [[5]]] [[[8]] [[7]] [[6]]] [[[5]] [[8]] [[7]]])}
     test w π₂ moves trans F(concat) = {(a,[[6] [5] [8]] [[7] [6] [5]] [[8] [7] [6]] [[5] [8] [7]])}
@@ -67,8 +67,8 @@ rel_program cylinder where
 
     /- The defining equation of the folds at the first column (`cons_genFold`), the fold as `fold1`, and the whole fold. -/
 
-    test x genFold = x ⟨head, tail genFold⟩gen
-    test x qFold = x ⟨head, tail qFold⟩Q
+    test x genFold = x ⟨at(0), drop({(∗,1)}) genFold⟩gen
+    test x qFold = x ⟨at(0), drop({(∗,1)}) qFold⟩Q
     test x genFold = x fold1(F(τ τ), gen)
     test x genFold = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
     test x paths = {(a,[1 5] [1 6] [1 8] [2 5] [2 6] [2 7] [3 6] [3 7] [3 8] [4 5] [4 7] [4 8])}
