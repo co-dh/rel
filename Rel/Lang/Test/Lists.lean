@@ -52,7 +52,7 @@ rel_program lists where
   "⟨Λ({(a, 1), (a, 5)}), Λ({(a, 2), (a, 3)})⟩ merge(≤) = {(a, 1 2 3 5), (b, [])}",
   "⟨{(a, 0), (b, 1)}, x⟩ loop(plus) = {(a, 6), (b, 7)}"]
 
-/-! `at(i)`, positions from `0`, on the arrays `x` above: `at(0) = head`, `tail at(i) = at(i+1)`, and a position
+/-! `at(i)`, positions from `0`, on the arrays `x` above: `drop(1) at(i) = at(i+1)`, and a position
     past every array's end the empty relation. -/
 #eval trips ["at(0)", "at(12)", "R at(2) S"]
 open Rel.Programs.prelude in
@@ -60,19 +60,18 @@ rel_program ats where
     obj N = 0…9
     obj K = {a,b}
     x : K ⟶ [N] ≜ ⟨{(a,3),(b,1)}, Λ({(a,1),(a,2),(b,5)})⟩cons
+    d1 : 1 ⟶ N ≜ {(∗,1)}
     print x at(0)
     print x at(1)
     print x at(2)
     print x at(3)
-    test x at(0) = x head
-    test x tail at(0) = x at(1)
-    test x tail at(1) = x at(2)
-    test x tail at(2) = x at(3)
+    test x drop(d1) at(0) = x at(1)
+    test x drop(d1) at(1) = x at(2)
+    test x drop(d1) at(2) = x at(3)
     test x at(3) = 𝟘
 #guard ats.prints == ["x at(0) = {(a, 3), (b, 1)}", "x at(1) = {(a, 1), (b, 5)}", "x at(2) = {(a, 2)}",
   "x at(3) = {}"]
--- `at(k)` is `⟨𝟙, ⊤ {k}⟩ at` on an i64 index: the first, the third and an out-of-range position of a list column, and
--- `head` of an empty list has no row
+-- `at(k)` is `⟨𝟙, ⊤ {k}⟩ at` on an i64 index: the first, the third and an out-of-range position of a list column
 open Rel.Programs.prelude in
 rel_program atsE where
     obj N = 0…9
@@ -81,8 +80,7 @@ rel_program atsE where
     print e at(0)
     print e at(2)
     print e at(12)
-    print e head
-#guard atsE.prints == ["e at(0) = {(a, 3)}", "e at(2) = {(a, 2)}", "e at(12) = {}", "e head = {(a, 3)}"]
+#guard atsE.prints == ["e at(0) = {(a, 3)}", "e at(2) = {(a, 2)}", "e at(12) = {}"]
 #eval errAt "obj N = 0…9\nf : [N] ⟶ N ≜ at(x)\n" 2 "at( ) takes a position, a number from 0, found 'x'"
 #eval errAt "obj N = 0…9\nf : [N] ⟶ N ≜ at(-1)\n" 2 "at( ) takes a position from 0 that fits a long, found -1"
 
