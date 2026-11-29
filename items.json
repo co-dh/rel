@@ -5400,10 +5400,10 @@
   },
   {
     "id": "ELAB-CALL",
-    "mark": "✓",
+    "mark": "▶",
     "sha": "a6357bf",
     "deps": [],
-    "note": "",
+    "note": "master 560f9a0 red: Cylinder.lean:14 isDefEq timeout after merging with ELAB-WHERE; agent fixing",
     "content": "a call argument and an inline argument of one definition (P(est(R)) as Tm.call vs Tm.powerTm) match in calcMatch; fusion cites transLax/Fcomp/estConcatP directly, transEstConcat removed",
     "what": "让推导中同一个定义的调用形式和展开形式能互相匹配，fusion 直接引用三条定律。",
     "hold": null
