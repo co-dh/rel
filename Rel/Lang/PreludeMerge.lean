@@ -166,16 +166,16 @@ set_option hygiene false in
 local notation "𝕊" => Obj.prod (Obj.prod (Obj.arr B) (Obj.arr B)) (Obj.arr B)
 
 /-- `merge(Q)` as the prelude elaborates it: the calls `a`, `b`, `l` of its `where` around the clocked `loop`, the
-    state `S = ((xs, ys), acc)`; `.var 6 : S ⟶ S` is `l`, `.var 2`, `.var 3 : S ⟶ B` are `a`, `b`, `.var 1` is `Q`. -/
+    state `S = ((xs, ys), acc)`; `.var 4 : S ⟶ S` is `l`, `.var 2`, `.var 3 : S ⟶ B` are `a`, `b`, `.var 1` is `Q`. -/
 def Tm.mergeDef {B : Obj} (Q : Tm B B) : Tm (.prod (.arr B) (.arr B)) (.arr B) :=
   .arg (.arg (.call [2, 1] `a none [] (.arg (.arg (.arg (.call [3, 2, 1] `b none []
-      (.arg (.arg (.arg (.arg (.call [6, 3, 2, 1] `l none []
+      (.arg (.arg (.arg (.arg (.call [4, 3, 2, 1] `l none []
         (.comp (.comp (.pair (.pair .id Tm.nil) (.prim (rowOf "cat")) : Tm (.prod (.arr B) (.arr B)) (.prod 𝕊 (.arr B))) (.arg (.prim (rowOf "loop") : Tm (.prod 𝕊 (.arr B)) 𝕊)
           (.comp (.outl : Tm (.prod 𝕊 B) 𝕊) (.join
-            (.comp (.var 6 : Tm 𝕊 𝕊)
+            (.comp (.var 4 : Tm 𝕊 𝕊)
               (.pair (.pair (.comp (.comp .outl .outl) (Tm.tailCall B)) (.comp .outl .outr))
                 (.comp (.pair .outr (.var 2 : Tm 𝕊 B)) (.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B)))))
-            (.comp (.diff .id (.var 6))
+            (.comp (.diff .id (.var 4))
               (.pair (.pair (.comp .outl .outl) (.comp (.comp .outl .outr) (Tm.tailCall B)))
                 (.comp (.pair .outr (.var 3 : Tm 𝕊 B)) (.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))))))))) .outr))
         (.join (.dom (.comp (.pair (.var 2 : Tm 𝕊 B) (.var 3))

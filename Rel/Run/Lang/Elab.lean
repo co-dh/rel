@@ -662,6 +662,15 @@ def fresh : M OTy := do
   modify fun st => { st with made := m :: st.made }
   pure (.mv m)
 
+/-- `x` with the variables it binds (`St.fixes`) and their arguments (`St.args`) given back after it: a binder's
+    number is the count of binders around it, not of those elaborated before it, so every use of a definition numbers
+    its `where` items, calls and fixed points alike, and the two sides of a step share their context (`holes`). -/
+def inScope {α : Type} (x : M α) : M α := do
+  let st ← get
+  let r ← x
+  modify fun s => { s with fixes := st.fixes, args := st.args }
+  pure r
+
 /-- `o` with every solved variable replaced, as the metavariable context `mc` has them. -/
 def zonk (mc : Lean.MetavarContext) (o : OTy) : OTy := .ofExpr (Lean.instantiateMVarsCore mc o.toExpr).1
 
@@ -1718,7 +1727,7 @@ end
 /-- `⦇h⦈` on a `fix F` (the left factor's target), the book's `hylo(α°, h)`, `h : F(B) ⟶ B`: `F` read off
     `α° : fix F ⟶ F(fix F)` and `h`'s source by `hyloG`, as `hylo( )`'s is, so `h` unifies with `F` at the fold's
     target. A fold on any other source stays the array's fold (`elabE`), so `⦇0,+⦈` infers its element as before. -/
-def hyloFold (env : Env) (p : Pos) (F : PF OTy true) (h : Arg) : M Arg := do
+def hyloFold (env : Env) (p : Pos) (F : PF OTy true) (h : Arg) : M Arg := inScope do
   let (qh, s', b) := h.plain
   let a : OTy := .fix F
   let k ← modifyGet fun st => (st.fixes, { st with fixes := st.fixes + 1 })
@@ -1737,8 +1746,9 @@ def fixSource (m : Option OTy) (x : Arg) : M (Option (PF OTy true)) := do
 
 /-- The body `body` of `c` elaborated once, each name of `bs` in it a variable of its own (`St.fixes`), applied to
     the argument `bs` gives it (`Pre.callE`), so each argument is computed once however often the body reads it. An
-    argument or a body that is a family is the expansion (`bs` put in place), which §e lifts by its shape. -/
-def callOf (env : Env) (p : Pos) (c : String) (bs : List (String × Arg)) (body : Env → M Arg) : M Arg := do
+    argument or a body that is a family is the expansion (`bs` put in place), which §e lifts by its shape. The
+    variables are `inScope`: numbered by the binders around the call, so each use of `c` binds the same ones. -/
+def callOf (env : Env) (p : Pos) (c : String) (bs : List (String × Arg)) (body : Env → M Arg) : M Arg := inScope do
   let rels := bs.filterMap fun | (n, .rel q s t) => some (n, q, s, t) | _ => none
   -- a variable is bound to itself, read in its own form: copying it recomputes nothing
   let own : Pre → Option Nat := fun | .var _ k _ _ _ => some k | _ => none
@@ -1798,7 +1808,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
         else throw ⟨p, s!"'{n}' takes {d.arity} arguments, found none"⟩
       | none => throw ⟨p, s!"unknown name '{n}'"⟩
   -- `μX : c G(X) S` as written out by hand, `G` read off the types of `c` and `S`, and the children `c ∈_G`
-  | .op p .hylo _ [c, s] => do
+  | .op p .hylo _ [c, s] => inScope do
     if m.isSome then notLiftable p "hylo( )"
     let (qc, a, t) := (← elabE env none c).plain; let (qs, s', b) := (← elabE env none s).plain
     let k ← modifyGet fun st => (st.fixes, { st with fixes := st.fixes + 1 })
@@ -1943,11 +1953,12 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
   -- `X : a ⟶ b` in scope in the body, which has that type and is monotonic in `X`; `ν` from the conjuncts
   -- without `X`, `μ` from `𝟘` on any object, its rounds capped at run time (`muCap`)
   -- the item elaborated once and computed once: a parameter of the term it scopes over, which binds every name in
-  -- scope as its parameters too (`callOf`), so the call's body reads no variable of the caller
+  -- scope as its parameters too (`callOf`), so the call's body reads no variable of the caller; its variable is
+  -- numbered by the binders around it (`inScope`), so every use of the definition binds the same one
   | .whr p x e b => do
     let a ← elabE env m e
     callOf env p x ((x, a) :: env.params) fun env' => elabE env' m b
-  | .fix p least x b => do
+  | .fix p least x b => inScope do
     let fx := s!"{if least then "μ" else "ν"}{x}"
     if m.isSome then notLiftable p fx
     let a ← fresh; let c ← fresh

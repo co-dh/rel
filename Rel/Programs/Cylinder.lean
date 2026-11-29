@@ -23,10 +23,7 @@ rel_program cylinder where
     down : [α] ⟶ [α] ≜ ⟨last τ, init⟩cat
     moves : [α] ⟶ [[α]] ≜ ⟨up τ, ⟨τ, down τ⟩cat⟩cat
     cp : α×[β] ⟶ [α×β] ≜ Λ(𝟙×∋)    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
-    -- `ix` a definition, not trans's `where`: a `where` binds a variable numbered per use, so the two sides of a step
-    -- would read two `trans` and share no context
-    ix : [α] ⟶ ν×α ≜ cat° ⟨π₁ length, π₂ at(0)⟩
-    trans : [[α]] ⟶ [[α]] ≜ ⟨𝟙, head positions(𝟙)⟩cp F(Λ(flat(∋ ix)))
+    trans : [[α]] ⟶ [[α]] ≜ ⟨𝟙, head positions(𝟙)⟩cp F(Λ(flat(∋ ix))) where ix ≜ cat° ⟨π₁ length, π₂ at(0)⟩
     P(S : α ⟶ β) : [α] ⟶ [β] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- each member of the target has an S-preimage in the source, and each of the source an S-image in the target
 
     /- `gen` (table `vec-defn-cyl`): the new column's squares each in front of every candidate path of their three

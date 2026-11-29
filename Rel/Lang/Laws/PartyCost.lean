@@ -665,7 +665,7 @@ theorem Tm.cutPlus_den (ρ : Val) : (Tm.cut2 (arithRow "plus") (Tm.uni U)).den �
 
 /-- `tally(r) = ⟨(π₁r) + (π₂F(π₂)sum), π₂F(max)sum⟩`, `r` at variable 1, as the elaborator writes it; `+` binds its
     arguments at `i`, `j`, which the elaborator numbers per occurrence. -/
-abbrev Tm.tallyT (i : Nat := 4) (j : Nat := 5) : Tm (.prod .long (.arr (.prod .long .long))) (.prod .long .long) :=
+abbrev Tm.tallyT (i j : Nat) : Tm (.prod .long (.arr (.prod .long .long))) (.prod .long .long) :=
   Tm.pair (Tm.arg (Tm.arg (Tm.call [i, j] `«_+_» none []
       (Tm.comp (Tm.pair (Tm.var i) (Tm.var j)) (Tm.cut2 (arithRow "plus") (Tm.uni U)))) (Tm.comp Tm.outl (Tm.var 1) : Tm (.prod .long (.arr (.prod .long .long))) .long))
       (Tm.comp (Tm.comp Tm.outr (Tm.fmapT (Tm.outr (A := .long)))) (Tm.sumU U) : Tm (.prod .long (.arr (.prod .long .long))) .long))
@@ -756,8 +756,8 @@ end Bridge
     `E`); `dom(Λ(party(B))) = 𝟙` (each node's parties form a list); `party(B) ⊑ party(B) dom(cost(r))` (every party
     has a cost in `N`, so no sum overflows). The hylo indices `k*` are the elaborator's, one per occurrence. -/
 theorem Tm.cMax_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
-    {hw12 hw41 : QAtomicType.i64.width.isSome = true} {k8 k9 k22 k24 k25 : Nat} {w8 w9 w22 w24 w25 : String}
-    (hk8 : k8 ≠ 0 := by decide) (hk81 : 1 ≠ k8 := by decide) (hk9 : k9 ≠ 0 := by decide)
+    {hw12 hw41 : QAtomicType.i64.width.isSome = true} {k8 k9 k22 k24 k25 i8 j8 : Nat} {w8 w9 w22 w24 w25 : String}
+    (hk8 : k8 ≠ 0 := by decide) (hij8 : j8 ≠ i8 := by decide) (hk81 : 1 ≠ k8 := by decide) (hk9 : k9 ≠ 0 := by decide)
     (hk22 : k22 ≠ 0 := by decide) (hk24 : k24 ≠ 0 := by decide) (hk25 : k25 ≠ 0 := by decide)
     (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 m41 p41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by
       intro U hU i; subst hU
@@ -774,7 +774,7 @@ theorem Tm.cMax_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.forestHylo k24 w24 Tm.partyS) Tm.chooseT)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.comp (Tm.forestHylo k25 w25 Tm.partyS) Tm.chooseT)
         (Tm.dom (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N))))) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.forestHylo k8 w8 (Tm.tallyT N)) (Tm.cut2 (arithRow "max") (Tm.uni N)))) =
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.forestHylo k8 w8 (Tm.tallyT N i8 j8)) (Tm.cut2 (arithRow "max") (Tm.uni N)))) =
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.comp (Tm.lam (Tm.comp (Tm.forestHylo k9 w9 Tm.partyS) Tm.chooseT))
         (Tm.est (pairTest (Tm.costQ N (Tm.var 1))))) (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)))) := by
   intro U N h1 h4 h2 h3
@@ -785,9 +785,9 @@ theorem Tm.cMax_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
   have hPC : ∀ k w, k ≠ 0 → (Tm.comp (Tm.forestHylo k w Tm.partyS) Tm.chooseT).den ρ =
       Core.Rel.comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH :=
     fun k w hk => by show Core.Rel.comp _ _ = _; rw [hF k w hk]; rfl
-  have hT : (Tm.forestHylo k8 w8 (Tm.tallyT N)).den ρ =
+  have hT : (Tm.forestHylo k8 w8 (Tm.tallyT N i8 j8)).den ρ =
       Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) (ST (ρ 1 .long .long) (InU N))) :=
-    Tm.forestHylo_den w8 _ _ ρ hk8 (fun X => by rw [Tm.tallyT_den (i := 4) (j := 5) N hN, Val.bind_ne hk81])
+    Tm.forestHylo_den w8 _ _ ρ hk8 (fun X => by rw [Tm.tallyT_den N hN _ hij8, Val.bind_ne hk81])
   have hcost : (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)).den ρ = Cost (ρ 1 .long .long) (InU N) :=
     Tm.costU_den N hN ρ _
   have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ∩ R.den ρ ≫ (R.den ρ)° :=
@@ -812,7 +812,7 @@ theorem Tm.cMax_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
   funext a n; apply propext
   rw [uniComp_den U ρ, uniComp_den U ρ]
   refine and_congr_right fun he => ?_
-  show (∃ w, (Tm.forestHylo k8 w8 (Tm.tallyT N)).den ρ a w ∧ (Tm.cut2 (arithRow "max") (Tm.uni N)).den ρ w n) ↔
+  show (∃ w, (Tm.forestHylo k8 w8 (Tm.tallyT N i8 j8)).den ρ a w ∧ (Tm.cut2 (arithRow "max") (Tm.uni N)).den ρ w n) ↔
     (∃ p, (∃ Lp, lamDen ((Tm.comp (Tm.forestHylo k9 w9 Tm.partyS) Tm.chooseT).den ρ) a Lp ∧
       (Tm.est (pairTest (Tm.costQ N (Tm.var 1)))).den ρ Lp p) ∧
       (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)).den ρ p n)
