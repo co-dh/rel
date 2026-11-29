@@ -5463,14 +5463,14 @@
  },
  {
   "id": "TAKEDROP",
-  "mark": "○",
+  "mark": "✓",
   "what": "[α] 上用 q 的 take/drop（n : 1 ⟶ ℤ，负数取尾部），删掉 head/tail/init/last 与 takeLast/dropLast",
   "content": "owner 2026-11-29 chose A: programs write take/drop only, as q. take(n,x) ≜ dom(n≥0)·prefix ∪ dom(n<0)·suffix; one name per q verb. Rewrite every program and law that names head/tail/init/last/takeLast/dropLast.",
-  "note": "after LISTFIX (both edit Prelude)",
+  "note": "T0–T13 merged; make check green at f5866a6, pushed",
   "deps": [
    "LISTFIX"
   ],
   "hold": null,
-  "sha": null
+  "sha": "f5866a6"
  }
 ]
