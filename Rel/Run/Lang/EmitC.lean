@@ -1363,6 +1363,12 @@ def ldivOfB (r s UB UC : TabB) : Bld TabB := do
 /-- **`Tab.ldiv`**: `ldivOfB` of `canonT R`, `canonT S`. -/
 def ldivB (R S UB UC : TabB) : Bld TabB := do ldivOfB (← canonT R) (← canonT S) UB UC
 
+/-- `funT` of four tables: `b` on them as a plan function's parameters (`ldivSelB`, each of its branches). -/
+def funT4 (nm : String) (b : TabB → TabB → TabB → TabB → Bld TabB) (R S UB UC : TabB) : Bld TabB :=
+  funT [R, S, UB, UC] fun
+  | [R, S, UB, UC] => b R S UB UC
+  | _ => throw s!"{nm}: not four tables"
+
 /-- **`Tab.ldivBits`**: `S` as `ka + 1` rows (keys numbered with `R.key`'s, row `ka` holding `ran UC`) of `kc` bits,
     `R`'s rows grouped by value over `ran R ∪ ran UB` (`kb` groups, a value of no `R` row given row `ka`), each the
     `∧` of its rows (`kbitrows true`). Its `2^63` check is left out: its one caller `ldivSelB` runs it where
@@ -1399,8 +1405,7 @@ def bitsWinB (bits : Nat) (T na g w : Nat) : Bld Nat := do
     `rowBits · T ≤ ka + 2` (tested as `(ka + 2) / rowBits < T`, no product), else `ldivBitsB` where `bitsWinB T
     (ka + 1) kb kc` holds, else `d`. -/
 def ldivSelB (d : TabB → TabB → TabB → TabB → Bld TabB) (bits : Nat) (R S UB UC : TabB) : Bld TabB :=
-  funT [R, S, UB, UC] fun
-  | [R, S, UB, UC] => do
+  funT4 "ldivSel" (fun R S UB UC => do
     let (_, _, _, _, ka, _, _, w) ← groupsB ⟨R.n, R.val, R.key⟩ S
     let T := (← prefixB .add ka w).2
     let big ← call1 (kernel% USize.decLt)
@@ -1409,8 +1414,8 @@ def ldivSelB (d : TabB → TabB → TabB → TabB → Bld TabB) (bits : Nat) (R 
     let win ← andB big do
       bitsWinB bits T (← call1 (kernel% USize.add) #[ka, ← lit (.size 1)]) (← code2B R.n UB.n R.val UB.val).1
         (← code2B S.n UC.n S.val UC.val).1
-    iteT win R.val S.val (ldivBitsB R S UB UC) (d R S UB UC)
-  | _ => throw "ldivSel: not four tables"
+    -- each branch a plan function of the four tables (as `compBitsB`), so it reads no register of this one
+    iteT win R.val S.val (funT4 "ldivBits" ldivBitsB R S UB UC) (funT4 "ldivSel" d R S UB UC)) R S UB UC
 
 /-- `T°` (`Tab.conv`): the sides swapped, then `canonT`. -/
 def convB (T : TabB) : Bld TabB := canonT ⟨T.n, T.val, T.key⟩
