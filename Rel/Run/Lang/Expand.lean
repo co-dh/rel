@@ -1043,14 +1043,15 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
           s!"parameter: `theorem {n}({y}{(Y.ty.map (s!" : {OExp.arrow ·}")).getD ""}, …)`"⟩
       -- every term of the chain at the statement's type, the parameters at their declared ones (§3)
       let ((), st) ← (do
-        let (_, env') ← bindSig { env with ovars := (paramVars ps).map fun v => (v, .base v) } ps
-        let (_, s, t) := (← elabE env' none e).plain
-        for (q, x, what) in (p, f, "its right side") :: steps.map fun (q, _, x, _) => (q, x, "this step") do
-          let (_, s', t') := (← elabE env' none x).plain
-          let mc ← Lean.getMCtx
-          try unify q "" s' s; unify q "" t' t
-          catch _ => throw ⟨q, s!"theorem `{n}`: {what} {x.show} is {zonk mc s'} ⟶ {zonk mc t'}, " ++
-            s!"the statement's {e.show} is {zonk mc s} ⟶ {zonk mc t}"⟩
+        if check then
+          let (_, env') ← bindSig { env with ovars := (paramVars ps).map fun v => (v, .base v) } ps
+          let (_, s, t) := (← elabE env' none e).plain
+          for (q, x, what) in (p, f, "its right side") :: steps.map fun (q, _, x, _) => (q, x, "this step") do
+            let (_, s', t') := (← elabE env' none x).plain
+            let mc ← Lean.getMCtx
+            try unify q "" s' s; unify q "" t' t
+            catch _ => throw ⟨q, s!"theorem `{n}`: {what} {x.show} is {zonk mc s'} ⟶ {zonk mc t'}, " ++
+              s!"the statement's {e.show} is {zonk mc s} ⟶ {zonk mc t}"⟩
         : M Unit).run { specs, objs := env.objs }
       specs := st.specs
       if proof.isNone && steps.isEmpty then
@@ -1371,8 +1372,9 @@ def resolverAt (env : Environment) (opts : Options) (reg : Expand.Registry) (ns 
     registered after `n`'s read: so `n` is re-read as it was read, each such call holding its own `call`, not a
     call of the registered constant (`callCv`), and its terms equal `emit`'s. A key a later program registered is
     one `n` never reached, since `n` would have built it; a key registered twice is read at its first `Once`, the
-    second checked to be the same definition (`Registry.call?`). `check := false` skips the certificates
-    (`theoremChecks`), which only `Read.ths` and `localSigs` read, for a caller that discards them. -/
+    second checked to be the same definition (`Registry.call?`). `check := false` skips the theorems' statement
+    check and certificates (`theoremChecks`), which only `Read.ths` and `localSigs` read, for a caller that discards
+    them. -/
 def reread (n : Name) (check : Bool := true) : MetaM (Except Err Expand.Read) := do
   let env ← getEnv; let opts ← getOptions
   let reg := Expand.relRegistry.getState env

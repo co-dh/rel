@@ -204,6 +204,6 @@ run_cmd do
     | throwError "TestCompile: re-reading {n} without certificates"
   let .ok (ds', _, _, _, _, fs', _) ← liftTermElabM (Expand.reread n)
     | throwError "TestCompile: re-reading {n}"
-  unless ds == ds' && fs.map (·.key) == fs'.map (·.key) do
+  unless ds.length == ds'.length && (ds.zip ds').all (fun ((x, r), (y, r')) => x == y && (Tm.diffAt id (fun _ => "") [] r r').isNone) && fs.map (·.key) == fs'.map (·.key) do
     throwError "TestCompile: the read of {n} without certificates differs from the full read"
 end Rel.Lang.TestCompile
