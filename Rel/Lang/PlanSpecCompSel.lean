@@ -2,6 +2,7 @@ module
 
 public import Rel.Lang.PlanSpecDiv
 public import Rel.Lang.PlanSpecBits
+public import Rel.Lang.PlanSpecBitsWin
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -16,6 +17,55 @@ specified by `SSpec`: the table it builds from a context `D` the caller establis
 namespace Rel.Lang.Plan
 
 open Rel Rel.Kernel Rel.Verify
+
+/-! ### `Runs` and `Pushes` of `compFromWithB`: what `compSelB`'s plan-function branch needs -/
+
+/-- A `BranchRuns` branch's block runs, answering the `w + 1` registers of `iteFlat`. -/
+theorem BranchRuns.block {ks vs : Cols} {b : Bld TabB} (h : BranchRuns ks vs b) (c : Nat) :
+    Runs (fun p : List Instr × Array Nat => p.2.size = (Cols.regs (ks ++ vs)).length + 1)
+      (Plan.block (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length (Plan.funT [] fun _ => b))) :=
+  fun ⟨is, n, fs, gs⟩ => by
+  obtain ⟨re, je, n', fg2, hr, -, hg⟩ := h c n (fs, gs)
+  exact ⟨_, _, block_ok hr, hg, iteFlat_size hr⟩
+
+/-- `compFromWithB` pushes at least two instructions (a `lit` and a `call1` before its `iteT`), so it is never spliced. -/
+theorem Pushes.compFromWithB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) :
+    Pushes 2 (Plan.compFromWithB bound R S x) := by
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  rw [compFromWithB_eq]
+  split
+  · exact Pushes.compFromB _ _ _
+  · refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.prefixB (lv := 0) (z _) (z _))) fun q => ?_).le (by omega)
+    obtain ⟨_, T⟩ := q
+    refine (Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun l => ?_)
+    refine (Pushes.bind (k := 1) (l := 0) (Pushes.call1 _ _) fun c => ?_).le (by omega)
+    exact Pushes.typed (Typed.iteT (Nat.zero_le _)
+      (Typed.compGroupsT (fun a _ => z a) (fun a _ => z a) (fun a _ => z a)
+        fun _ _ _ hR hS hx => Typed.compCutBlocksB hR hS hx)
+      (Typed.compGroupsT (fun a _ => z a) (fun a _ => z a) (fun a _ => z a)
+        fun _ _ _ hR hS hx => Typed.compFromB hR hS hx))
+
+/-- **`compFromWithB` runs** on tables of `R`'s, `S`'s shapes, answering `R`'s key and `S`'s value shape. -/
+theorem Runs.compFromWithB {A B C : Obj} {R S : TabB} (hRk : ColsOf A R.key) (hRv : ColsOf B R.val)
+    (hSk : ColsOf B S.key) (hSv : ColsOf C S.val) (bound : Nat) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) :
+    Runs (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val)
+      (Plan.compFromWithB bound R S x) := by
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  rw [compFromWithB_eq]
+  split
+  · exact Runs.compFromB _ _ _
+  · refine (Runs.prefixB _ _ _).bind fun q _ => ?_
+    obtain ⟨_, T⟩ := q
+    refine (Runs.lit _).bind fun l _ => (Runs.call1 _ (by rfl)).bind fun c _ => Runs.iteT_of_block
+      (BranchRuns.block (BranchRuns.compGroupsT (fun R' S' y h1 h2 h3 h4 =>
+        Runs.compCutBlocksB (ColsOf.shape A hRk h1) (ColsOf.shape B hRv h2) (ColsOf.shape B hSk h3)
+          (ColsOf.shape C hSv h4) bound y)
+        (fun m R' S' y hR hS hy => Typed.compCutBlocksB hR hS hy)
+        (fun R' S' y n fg U s' h => Pushes.ns (Pushes.compCutBlocksB bound R' S' y) h)) c)
+      (BranchRuns.block (BranchRuns.compGroupsT (fun R' S' y _ _ _ _ => Runs.compFromB R' S' y)
+        (fun m R' S' y hR hS hy => Typed.compFromB hR hS hy)
+        (fun R' S' y n fg U s' h => Pushes.ns (Pushes.compFromB R' S' y) h)) c)
 
 /-- **A plan builder `compSelB bits` of two tables builds `Tab.compSel bits`** (under the facts `Tot` of `R`, `S`): the tables
     `R'`, `S'` hold `R`, `S`, `R.compSel bits S = T'`; `kk` continues with a table of `R'`'s key shape and `S'`'s value

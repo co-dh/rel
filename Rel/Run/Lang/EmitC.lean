@@ -1445,9 +1445,10 @@ def compSelB (bits : Nat) (R S : TabB) : Bld TabB := funT [R, S] fun
     let T := (← prefixB .add K w).2
     let big ← call1 (kernel% USize.decLt)
       #[← call1 (kernel% USize.div) #[← call1 (kernel% USize.add) #[K, ← lit (.size 1)], ← lit (.size Tab.rowBits.toUSize)], T]
-    -- one choice bit, so each form is built once in the plan (two copies of the expansion per `≫` outgrow `cc`)
+    -- the else branch is a plan function: `Typed` needs a closure-free branch, and the model (`Tab.compSelM`) takes
+    -- the block branch (`Tab.blockRows`) where `compRows > 2^24`, which `compFromB` alone does not cover
     let win ← andB big do bitsWinB bits T K (← codeB R.n R.key).1 (← codeB S.n S.val).1
-    iteT win R.key S.val (compBitsB R S) (compFromB R S x)
+    iteT win R.key S.val (compBitsB R S) (compGroupsT R S x (compFromWithB Tab.blockRows))
   | _ => throw "compSel: not two tables"
 
 /-- **`compT`**: `R ≫ S` (`compSelB`, as `GenK.compV`), `S` (the table `s` in a context, on demand where `ds`) read at
