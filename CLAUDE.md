@@ -20,7 +20,7 @@ kernels its programs run on. It was split out of freyd's `leetq/` and qlean's `Q
   kernel tests, read from the directory), `RelGate` (`test/TestCompile.lean`, the differential test `make compile-diff`
   builds). `extern_lib relk` builds `crate/` with `crate/build.sh`. `lean_exe relc` prints a plan as C; `target
   rel-native` links it with `librelk.a` and `qrt.o`.
-- No `require`: rel depends on the Lean toolchain alone. Lean namespaces say nothing about qlean or freyd; qlean
+- One `require`, `lean-diagram` (diagram layout, shared with freyd; owner 2026-11-29); otherwise the Lean toolchain alone. Lean namespaces say nothing about qlean or freyd; qlean
   `require`s this package and names `Rel.*`.
 
 ## What RelRep is
@@ -112,7 +112,7 @@ Rel is a programming language of its own, not an implementation of k or q:
 - **Search before creating a type** — a `Rel k v`, `RelRep`, `FinRel` or `Column` twin is the duplicate this
   repository was split to avoid; extend the one that exists.
 - **DRY**: one authoritative definition per fact; a stronger theorem with the weaker by specialisation.
-- **Depend on nothing outside the Lean toolchain** — no `require`, no import of freyd, no script or path reaching
+- **Depend on nothing outside the Lean toolchain** — no `require` but `lean-diagram`, no import of freyd, no script or path reaching
   `~/repo/freyd`; a law, a proof, a script or a tool rel needs lives in rel, because rel stands alone and freyd no
   longer bridges to it.
 - **Break a task into small pieces and give each piece to a sonnet agent** — the main thread does the analysis and
