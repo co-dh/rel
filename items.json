@@ -5316,7 +5316,8 @@
     "deps": [],
     "content": "a where binder is one variable per definition, shared by every use (cylinder ix was 319 vs 539)",
     "what": "where 定义的局部名在每次使用时编号不同，导致推导两边对不上；改成每个定义只编一次号。",
-    "hold": null
+    "hold": null,
+    "note": ""
   },
   {
     "id": "ELAB-UNI",
@@ -5325,7 +5326,8 @@
     "deps": [],
     "content": "theorem steps give a universe to composite objects of theorem variables ([[[N]]]); fusion cites transLax/Fcomp/estConcatP directly, transEstConcat removed",
     "what": "让 theorem 里由类型变量构成的复合对象也有 universe，fusion 直接引用三条定律，去掉合并的绕道定理。",
-    "hold": null
+    "hold": null,
+    "note": ""
   },
   {
     "id": "9.9b-P1",
@@ -5334,16 +5336,18 @@
     "deps": [],
     "content": "ThmChecks.env + Embed.readAt/reread (plan /data/tmp/diag-exp/plan.md P1)",
     "what": "让画图程序能重新读出已定义程序的推导和类型环境。",
-    "hold": null
+    "hold": null,
+    "note": ""
   },
   {
     "id": "9.9b-P2",
-    "mark": "▶",
-    "sha": "",
+    "mark": "✓",
+    "sha": "c33a90c",
     "deps": [],
     "content": "copy freyd dpanel typst closure to doc/diag, sample render",
     "what": "把 freyd 画 string diagram 的 typst 代码复制到 rel 的 doc/diag。",
-    "hold": null
+    "hold": null,
+    "note": ""
   },
   {
     "id": "9.9b-P3a",
@@ -5352,7 +5356,8 @@
     "deps": [],
     "content": "Rel/Diag/Panel.lean: dpanel model (Lane Row Diagram, id/bead/flip/vcomp/beside)",
     "what": "把 freyd 的图模型（lane、row、diagram）移植到 rel。",
-    "hold": null
+    "hold": null,
+    "note": ""
   },
   {
     "id": "9.9b-P3b",
@@ -5363,7 +5368,8 @@
     ],
     "content": "Rel/Diag/Emit.lean: layout and panelCode (plan P3b)",
     "what": "图的排版和输出 typst 代码。",
-    "hold": null
+    "hold": null,
+    "note": ""
   },
   {
     "id": "9.9b-P4",
@@ -5375,7 +5381,8 @@
     ],
     "content": "Rel/Diag/Walk.lean: interp over surface Expr (plan P4)",
     "what": "按 parser 输出的表达式逐节点画成图。",
-    "hold": null
+    "hold": null,
+    "note": ""
   },
   {
     "id": "9.9b-P5",
@@ -5388,6 +5395,7 @@
     ],
     "content": "#rel_diagram command + cylinder.cylLaws first render (plan P5)",
     "what": "#rel_diagram 命令，第一张图画 cylLaws。",
-    "hold": null
+    "hold": null,
+    "note": ""
   }
 ]
