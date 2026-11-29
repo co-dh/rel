@@ -36,7 +36,7 @@ theorem Pushes.compFromWithB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat �
   rw [compFromWithB_eq]
   split
   · exact Pushes.compFromB _ _ _
-  · refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.prefixB (m := 0) (z _) (z _))) fun q => ?_).le (by omega)
+  · refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.prefixB (lv := 0) (z _) (z _))) fun q => ?_).le (by omega)
     obtain ⟨_, T⟩ := q
     refine (Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun l => ?_)
     refine (Pushes.bind (k := 1) (l := 0) (Pushes.call1 _ _) fun c => ?_).le (by omega)
