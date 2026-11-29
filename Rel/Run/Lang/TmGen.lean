@@ -144,11 +144,12 @@ def primGen (r : Prim) (A B : Obj) (xs : Codes) : Rel A B :=
 
 #guard rowGens.length = kernRows.length
 
-/-- `inl°`, `inr°` on the sum values in demand (`Tab.inlConv`, `Tab.inrConv`), where `GenK.conv` of an injection would
-    read its source's universe; none for any other term. -/
+/-- `inl°`, `inr°`, `α°` on the values in demand (`Tab.inlConv`, `Tab.inrConv`, `Tab.alphaConv`), where `GenK.conv`
+    of an injection would read its source's universe; none for any other term. -/
 def Tm.convInj {A B : Obj} : Tm A B → Option (Rel B A)
   | .inl (B := B) => some (GenK.ofVals _ _ (Tab.inlConv (B := B)))
   | .inr (A := A) => some (GenK.ofVals _ _ (Tab.inrConv (A := A)))
+  | .alpha F rfl => some (GenK.ofVals _ _ (Tab.alphaConv (F := F)))
   | _ => none
 
 mutual

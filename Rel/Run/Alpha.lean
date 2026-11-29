@@ -136,4 +136,106 @@ def binX (d₁ d₂ : UInt64) : Vals (Bin.app fun _ => .fix Bin) 2 :=
       (T.toList.map (·.2.1)) == [[.inl ()], [.inr ((), ()), .inl (), .inl ()]]
   | .error _ => false
 
+/-! `α° : fix F ⟶ F(fix F)` on columns: the root shape rows gathered at `lo`, the one subtree of a tree the rest of its
+rows `[lo + 1, hi)` over the same payload. Only `F` with at most one `X` place per shape row (`Lang.PF.places`): with
+two, where the first subtree ends needs a walk over the preorder rows (`treeNeed`), not built here. -/
+
+/-- The most `X` places a shape row of `G` has. -/
+def Lang.PF.places : {b : Bool} → Lang.PF Obj b → Nat
+  | _, .one => 0
+  | _, .const _ => 0
+  | _, .X _ => 1
+  | _, .sum f g _ => max f.places g.places
+  | _, .prod f g _ => f.places + g.places
+
+/-- The positions `ix` that the summand `s` of the tags `tag` owns: `ix` where the tag is `s`, else `n` (`max` with
+`n` times the other tag), the row past the `n` rows that `Opt.nulRow` makes null. -/
+def Arr.ownIx {n : USize} (s : Bool) (tag : Arr .u1 n) (ix : Arr .i64 n) : Except String (Arr .i64 n) := do
+  let k ← colArr .first n tag.enc tag.enc .i64 .i64 [] ((if s then [(.not, 0)] else []) ++ [(.mul, n.toUInt64)])
+  colArr .max n ix.enc k.enc .i64 .i64 [] [] (by lockstep) (.inr (nulFree₂ ix.plain k.plain))
+
+/-- The bound column `x` with one null row after its `n` rows, where a gather at `n` reads a null. -/
+def Opt.nulRow {n : USize} (x : Arr .i64 n) : Except String (Opt .i64 (n + 1)) := do
+  Opt.concat (n + 1) (Opt.ofArr x) (← Opt.nuls .i64 1)
+
+/-- The unit side, where `A` is `1`. -/
+def ValsB.unitOf {o : Bool} {n : USize} : (A : Obj) → Option (ValsB o A n)
+  | .one => some ()
+  | _ => none
+
+/-- The band column `x` as the summand side `A`, where `A` is its atom (`ValsB.asOpt`'s inverse). -/
+def ValsB.ofOptAt {n : USize} {t : QAtomicType} : (A : Obj) → Opt t n → Option (ValsB true A n)
+  | .atom t', x => if h : t = t' then some (h ▸ x) else none
+  | _, _ => none
+
+/-- `Lang.PF.unroll`'s inverse: the root shape rows `r` of `G(1)` and the one subtree cell `c` as a side of `G(fix F)`.
+An `X` place of a summand (`o = true`) reads `c`'s bounds gathered at the owned positions `ix` from `cl`, `ch` (the
+bounds of `c` with a null row `n`), so the rows the summand does not own are null. A sum whose summands are `X` and an
+atom `t` is the band `Opt t` at `G(1)` and a tag at `G(fix F)`: the tag is where the band holds a value (`kscan .null`,
+`not`), the atom's column the band itself. -/
+def Lang.PF.roll (F : Lang.PF Obj true) {n : USize} (c : Vals (.fix F) n) (cl ch : Opt .i64 (n + 1)) :
+    {o b : Bool} → (G : Lang.PF Obj b) → Arr .i64 n → ValsB o (G.app fun _ => .one) n →
+    Except String (ValsB o (G.app fun _ => .fix F) n)
+  | _, _, .one, _, _ => pure ()
+  | _, _, .const _, _, x => pure x
+  | false, _, .X _, _, _ => pure c
+  | true, _, .X _, ix, _ => match c with
+    | ⟨m, _, _, d, f⟩ => do pure ⟨m, ← Opt.gather n ix.enc cl, ← Opt.gather n ix.enc ch, d, f⟩
+  | _, _, .prod f g _, ix, x => do pure (← Lang.PF.roll F c cl ch f ix x.1, ← Lang.PF.roll F c cl ch g ix x.2)
+  | _, _, .sum f g _, ix, s => match ValsB.view s with
+    | .gen _ tag x y => match h : Obj.band (f.app fun _ => .fix F) (g.app fun _ => .fix F) with
+      | .none => do
+        pure (ValsB.ofGen h tag (← Lang.PF.roll F c cl ch f (← Arr.ownIx false tag ix) x)
+          (← Lang.PF.roll F c cl ch g (← Arr.ownIx true tag ix) y))
+      | .some _ => throw "α°: a band at F(fix F) and none at F(1)"
+    | .opt (t := t) _ x => match h : Obj.band (f.app fun _ => .fix F) (g.app fun _ => .fix F) with
+      | .some t' => if ht : t = t' then pure (ValsB.ofOpt h (ht ▸ x)) else throw "α°: the band atoms differ"
+      | .none => do
+        let tag ← scanArr .null false t .u1 n Option.none [(n, x.enc)] [] [(.not, 0)]
+        match ValsB.unitOf (o := true) (n := n) (f.app fun _ => .one), ValsB.ofOptAt (g.app fun _ => .fix F) x with
+        | some u, some y => pure (ValsB.ofGen h tag (← Lang.PF.roll F c cl ch f (← Arr.ownIx false tag ix) u) y)
+        | _, _ => throw "α°: a band at F(1) whose summands are no `X` and atom"
+
+/-- **`α°` on the trees `X`**: row `i` the root shape row of `X[i]` (gathered at `lo`) with its subtree, the rows
+`[lo + 1, hi)`, at its `X` place. -/
+def Vals.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
+    Except String (Vals (F.app fun _ => .fix F) n) := do
+  if 1 < F.places then
+    throw s!"α°: a shape row of F has {F.places} X places; where its first subtree ends needs a walk over the \
+      preorder rows (`treeNeed`), which needs the owner's approval: only F with at most one X place per row is built"
+  match X with
+  | ⟨m, lo, hi, d, f⟩ =>
+    if 2 ^ 63 ≤ n.toNat + m.toNat + 1 ∨ USize.size ≤ n.toNat + 1 then throw s!"α°: {n} trees over {m} rows past 2^63"
+    let r ← ValsB.gather n lo.enc (Lang.PF.toV f)
+    let lo1 ← colArr .first n lo.enc lo.enc .i64 .i64 [] [(.add, 1)]
+    -- `d` unchanged: the subtree cell `[lo + 1, hi)` reads its depths as `d - d[lo + 1]` (§8.7), its root's `0`
+    Lang.PF.roll F ⟨m, lo1, hi, d, f⟩ (← Opt.nulRow lo1) (← Opt.nulRow hi) F (← Arr.pos n) r
+
+/-- **`X ≫ α°`** as a table: the graph of `α°` on the trees `X`, then `canon`. -/
+def Tab.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
+    Except String (Tab (.fix F) (F.app fun _ => .fix F)) := do
+  Tab.canon ⟨n, X, ← Vals.alphaConv X⟩
+
+/-- `fix(1 + X)`, the naturals. -/
+abbrev NatF : Lang.PF Obj true := .sum .one (.X 0) rfl
+
+/-- The naturals `0`, `1`, `2` as trees: six preorder rows `[0 | 1 0 | 2 1 0]` (`inl ()` is zero), `d` their depths
+`[0 | 0 1 | 0 1 2]`. -/
+def natX : Vals (.fix NatF) 3 :=
+  ⟨6, Arr.ofFn .i64 3 (fun j => (j.1 * (j.1 + 1) / 2).toUInt64),
+    Arr.ofFn .i64 3 (fun j => ((j.1 + 1) * (j.1 + 2) / 2).toUInt64),
+    Arr.ofFn .i64 6 (fun j => if j.1 == 5 then 2 else if j.1 == 2 || j.1 == 4 then 1 else 0),
+    (Arr.bools 6 fun j => j == 1 || j == 3 || j == 4, (), ())⟩
+
+-- `α°` of `0, 1, 2` is `inl ()`, `inr 0`, `inr 1`, and `α` takes each back to its tree
+#guard match Tab.alphaConv natX with
+  | .ok T => T.n == 3 && T.treeCheck matches .ok () &&
+      (T.toList.map fun p => match p.2 with | .inl _ => none | .inr t => some t.1) ==
+        [none, some [.inl ()], some [.inr (), .inl ()]] &&
+      match Tab.alpha T.val with
+      | .ok U => U.treeCheck matches .ok () &&
+          (U.toList.map (·.2.1)) == [[.inl ()], [.inr (), .inl ()], [.inr (), .inr (), .inl ()]]
+      | .error _ => false
+  | .error _ => false
+
 end Rel

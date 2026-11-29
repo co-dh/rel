@@ -264,17 +264,19 @@ theorem Tm.genHyp_memAt {P : {A B : Obj} → Nat → Tm A B → Prop} (C E : Obj
 theorem Tm.genHyp_idAt {P : {A B : Obj} → Nat → Tm A B → Prop} (C E : Obj) : (Tm.idAt C E).GenHyp P := by
   unfold Tm.idAt; split <;> (try subst_vars) <;> simp [Tm.GenHyp]
 
-/-- `inl°`, `inr°`'s code (`Tm.convInj`) is `Wf` and is their meaning, on the sum values in demand. -/
+/-- `inl°`, `inr°`, `α°`'s code (`Tm.convInj`) is `Wf` and is their meaning, on the sum values in demand. -/
 theorem Tm.convInj_wf {A B : Obj} {R : Tm A B} {c : Rel B A} (h : R.convInj = some c) : c.Wf := by
-  cases R <;> simp [Tm.convInj] at h <;> subst h
+  cases R <;> (try subst_vars) <;> simp [Tm.convInj] at h <;> subst h
   · exact GenK.ofVals_wf fun _ _ _ hX h => Tab.inlConv_wf h hX
   · exact GenK.ofVals_wf fun _ _ _ hX h => Tab.inrConv_wf h hX
+  · exact GenK.ofVals_wf fun _ _ _ hX h => Tab.alphaConv_wf h hX
 
 theorem Tm.convInj_sound {A B : Obj} {R : Tm A B} {c : Rel B A} (ρ : Val) (h : R.convInj = some c) :
     ∀ K, K.WF → c.Reps K (R.den ρ)° := by
-  cases R <;> simp [Tm.convInj] at h <;> subst h
+  cases R <;> (try subst_vars) <;> simp [Tm.convInj] at h <;> subst h
   · exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.inlConv_holds h hX
   · exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.inrConv_holds h hX
+  · exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.alphaConv_holds h hX
 
 /-- The children's term of `t` (`Tm.kids`) asks no more than `t`: `kids` builds it of `t`'s parts, `𝟙`, `𝟘`, `∪`,
     `juncD` and `∋`, none of which asks anything. -/
