@@ -284,7 +284,8 @@ agent 交回前跑的便宜 gate：pointfree、listban、axioms 与所列 import
 模块名省去前缀 `Rel.Lang.`（`Laws.Cylinder` = `Rel.Lang.Laws.Cylinder`），文件名省去 `Rel/Lang/`。
 
 #tbl(c-run, (auto, auto, 1.5fr, 0.9fr, auto), ([项], [模型], [改什么（文件:行）], [build / gate], [依赖]),
-  [LF-1], [opus], [`mapDen` 改为 `foldrDen nil ((T×𝟙) ≫ cons)`：`Den.lean:548-551`；重证 `mapDen_iff`（`553-583`，由 `foldrDen_empty` `foldrDen_cons` `301-327`）与 `mapDen_snoc`（`Laws/` 下 `AopA5_5_TypeFunctor.lean:50-57`）。陈述都不变。
+  [LF-1], [opus], [`mapDen` 改为 `foldrDen nil ((T×𝟙) ≫ cons)`：`Den.lean:548-551`；重证 `mapDen_iff`（`553-583`，由 `foldrDen_empty` `foldrDen_cons` `301-327`）与 `mapDen_snoc`。
+    后者在 `Laws/` 下的 `AopA5_5_TypeFunctor.lean`，行 `50-57`。陈述都不变。
     出现第三处展开且重证不了时停下报告（退路见 §2）],
     [`Den`、`GenKFold`、`Laws.Relator`、`Laws.Cylinder`、`Rel.RepSums` 与 `Laws` 下的 `AopA5_5_TypeFunctor`；pointfree、axioms], [—],
   [LF-2], [opus], [新 `Laws/ListFix.lean`：`Tm.foldrNil_den` `Tm.foldrCons_den`（由 `Den.lean:301-327`，形式照 `Tm.fold_cancel_den`，`Laws/AopA5_5.lean:13-19`）、`Tm.foldr_fusion_den`（照 `28-39`，用 `Tm.foldrUP_den` `Laws/FoldUP.lean:189-196`）、
@@ -298,7 +299,7 @@ agent 交回前跑的便宜 gate：pointfree、listban、axioms 与所列 import
     [新模块、`Laws.Cylinder`], [LF-2、LF-4a],
   [LF-4b], [sonnet], [`Rel/Programs/Prelude.lean`：`2-10` 加 import `Laws.ListFix` 与两个 `AopA5_5*`；`103-104` 之后加定律行 `foldrNil` `foldrCons` `foldrFusion` `typeFunctor` `prodCross` `catNat` `concatDef` `nilF`（`Tm.fmap_nil_den`）`zipLax2` `tauNat` `fold1Fmap` `fold1Lax`，
     把 `foldFusion`（`Rel/Programs/Aop/A5_5.lean:9`）与 `fmapFusion`（`Aop/A5_5_TypeFunctor.lean:16`）移入，再加 §4 的两个 calc。calc 不过（含 `foldFusion` 的前提交付不了）即停下报告，转 opus],
-    [`Rel.Programs.Prelude`、`Rel.Programs.Aop.A5_5`、`Rel.Programs.Aop.A5_5_TypeFunctor`、`Rel.Programs.Cylinder`], [LF-3a、LF-3b],
+    [`Rel.Programs` 下的 `Prelude`、`Cylinder`、`Aop.A5_5`、`Aop.A5_5_TypeFunctor`], [LF-3a、LF-3b],
   [LF-5], [sonnet（calc 不过转 opus）], [`Rel/Programs/Cylinder.lean`：`26` 换成 `trans ≜ fold1(F(τ), zip F(cons))`；`48`、`63`、`64` 的 test 按运行结果重钉；`101` 换成 §5 的 `transNat` calc；`103`（`estConcatP`）换成程序定理 `estConcat` `by Rel.Lang.Tm.estConcat_den`（陈述照 `Laws/Cylinder.lean:80-96`；程序里今天没有这一行）；
     `fusion` 的 `112-118` 按 §5 改；`27` 的 `P` 留给 cp 的方形。`Laws/Cylinder.lean`：删 `44-66`、`491-548`、`550-574` 与只被它们用的引理（`use_site` 逐个查）],
     [`Rel.Programs.Cylinder`、`Laws.Cylinder`；`#rel_diagram` 的 pin 由 master 的 gate 重钉], [LF-4b],
