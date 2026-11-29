@@ -62,6 +62,8 @@ rel_program prelude where
     -- `r` reverses a list (the left fold of `cons` from `[]`), `s` is `cons` on (acc, x)
     cat : [α]×[α] ⟶ [α] ≜ ⟨π₂, π₁ r⟩ loop(s) where s ≜ ⟨π₂,π₁⟩cons, r ≜ ⦇[nil, s]⦈   -- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys
     snoc : [α]×α ⟶ [α] ≜ (𝟙×τ) cat                                 -- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x]
+    alpha : 1+(α×[α]) ⟶ [α] ≜ [nil, cons]
+    fold1(w : α ⟶ β, S : α×β ⟶ β) : [α] ⟶ β ≜ ⦇[inl, (((𝟙×inl°) π₁ w) ∪ ((𝟙×inr°) S)) inr]⦈ʳ inr°
 
     head : [α] ⟶ α ≜ at(0)                                       -- B&dM p.267 head = outl cons°
     tail : [α] ⟶ [α] ≜ cat° dom(π₁ (at(0)τ ∩ 𝟙))π₂                -- B&dM p.149 tail = outr cons°
