@@ -2,6 +2,7 @@ module
 
 public import Rel.Lang.PreludeRows
 public import Rel.Lang.DfnLaw
+public import Rel.Lang.PreludeTakeDrop
 public import Rel.Programs.Prelude
 
 @[expose] public section
@@ -161,26 +162,8 @@ theorem Tm.thinLDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     · rintro ⟨rfl, h⟩; simp_all
   case htl =>
     intro a as w
-    simp only [Tm.den, Tm.argDen, Val.args, cast_eq]
-    erw [Prim.den_uncat, Prim.den_domRow, Prim.den_tau]
-    simp only [Gen.atom_zero]
-    have hu : Rep.rep (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64 rfl, true)
-        (zeroCol .i64 rfl, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64 rfl)).den ρ := by
-      funext x y; apply propext
-      refine (Tm.relV_den ρ (zeroCol .i64 rfl, true) (zeroCol .i64 rfl, true) x y).trans ?_
-      simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
-      exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩, fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩⟩
-    rw [hu]
-    have h0 := fun xs b => Tm.at0_den ρ (B := (Obj.atom .general).inst ph σ) xs b
-    simp only [Tm.at0, Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, indexRow] at h0
-    simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.inter, Core.Rel.id, Core.Rel.recip]
-    have hX := fun (a : (Obj.inst ph σ (Obj.atom .general)).El) => (h0 [a] a).2 ⟨by simp, rfl⟩
-    constructor
-    · rintro ⟨p, ⟨_, hcat, rfl, _, ⟨_, rfl, ⟨y, -, rfl⟩, hq⟩, -⟩, rfl⟩
-      simp only [hq, List.singleton_append] at hcat
-      exact (List.cons.inj hcat).2.symm
-    · intro hw
-      exact ⟨([a], as), ⟨([a], as), rfl, rfl, [a], ⟨[a], rfl, ⟨a, hX a, rfl⟩, rfl⟩, [a], rfl, ⟨a, hX a, rfl⟩, rfl⟩, hw⟩
+    refine (Tm.cutLit_dropOne _ 1 (a :: as) w).trans ?_
+    exact ⟨fun ⟨b, h⟩ => (List.cons.inj h).2.symm, fun h => ⟨a, by rw [h]⟩⟩
   exact Iff.rfl
 
 end Rel.Lang
