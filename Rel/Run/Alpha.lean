@@ -229,7 +229,7 @@ def natX : Vals (.fix NatF) 3 :=
 
 -- `α°` of `0, 1, 2` is `inl ()`, `inr 0`, `inr 1`, and `α` takes each back to its tree
 #guard match Tab.alphaConv natX with
-  | .ok T => T.n == 3 &&
+  | .ok T => T.n == 3 && T.treeCheck matches .ok () &&
       (T.toList.map fun p => match p.2 with | .inl _ => none | .inr t => some t.1) ==
         [none, some [.inl ()], some [.inr (), .inl ()]] &&
       match Tab.alpha T.val with
