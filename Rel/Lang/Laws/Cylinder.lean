@@ -4,6 +4,7 @@ import Rel.Lang.PreludeDfn
 import Rel.Lang.PreludeLoop
 import Rel.Lang.PreludeEnds
 import Rel.Lang.Laws.LamTotal
+import Rel.Lang.PreludePositions
 
 /-! The two laws of B&dM §7.4 (pp.182-183) on the `Vec` model, over any element type and any pair test `TQ`:
 
@@ -40,6 +41,30 @@ theorem estConcat_den (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
       · exact hmb ▸ hmax c hcx hcm
       · exact htr _ _ _ (hbmax _ hmy hmb) (hmax c hcx hcm)
 
+/-- **`estConcatP`** (B&dM p.181 `P(est(R)) est(R) ⊑ union est(R)`): with `TQ` transitive, after any `PE` that
+    relates the lists `X` to `Y` only where each member of `Y` is an extreme of some member of `X` and each member of
+    `X` has an extreme in `Y`, an extreme of `Y` is an extreme of `X.flatten`. -/
+theorem estConcatP_den (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
+    (htr : ∀ b c d, TQ (b, c) (b, c) → TQ (c, d) (c, d) → TQ (b, d) (b, d))
+    (PE : Core.Rel (Obj.El (.arr (.arr B))) (Obj.El (.arr B)))
+    (hP : ∀ X Y, PE X Y → (∀ y ∈ Y, ∃ x ∈ X, estDen TQ x y) ∧ ∀ x ∈ X, ∃ y ∈ Y, estDen TQ x y) :
+    PE ≫ estDen TQ ⊑ graph (fun xss : List (List B.El) => xss.flatten) ≫ estDen TQ := by
+  refine Core.Rel.le_iff.2 ?_
+  rintro X b ⟨Y, hXY, hb⟩
+  obtain ⟨h1, h2⟩ := hP X Y hXY
+  obtain ⟨hby, hbmax⟩ := (estDen_iff' TQ Y b).1 hb
+  refine ⟨X.flatten, rfl, (estDen_iff' _ _ _).2 ⟨?_, fun c hc hcb => ?_⟩⟩
+  · obtain ⟨x, hx, hm⟩ := h1 b hby
+    exact List.mem_flatten.2 ⟨x, hx, ((estDen_iff' _ _ _).1 hm).1⟩
+  · obtain ⟨x, hx, hcx⟩ := List.mem_flatten.1 hc
+    obtain ⟨m, hmy, hmx⟩ := h2 x hx
+    obtain ⟨hm, hmax⟩ := (estDen_iff' _ _ _).1 hmx
+    by_cases hcm : c = m
+    · exact hcm ▸ hbmax _ hmy (hcm ▸ hcb)
+    · by_cases hmb : m = b
+      · exact hmb ▸ hmax c hcx hcm
+      · exact htr _ _ _ (hbmax _ hmy hmb) (hmax c hcx hcm)
+
 /-- `F(T)` at `[A] ⟶ [B]`: `mapDen`. -/
 theorem Prim.den_mapRow {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :
     Prim.den mapRow (.arr A) (.arr B) [⟨A, B, T⟩] = mapDen T := by
@@ -70,36 +95,111 @@ theorem Tm.estConcat_den {B : Obj} (ρ : Val)
   subst hc
   exact ⟨_, rfl, hb⟩
 
+/-- A list keyed element by element is told apart by its key where each element's key `k` is. -/
+theorem listKey_inj {β : Type} (k : β → List Nat) (hp : ∀ x y r s, k x ++ r = k y ++ s → k x = k y)
+    (hk : ∀ x y, k x = k y → x = y) : ∀ xs ys : List β,
+    xs.foldr (fun x t => 1 :: k x ++ t) [0] = ys.foldr (fun x t => 1 :: k x ++ t) [0] → xs = ys
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | x :: xs, y :: ys, h => by
+    simp only [List.foldr_cons, List.cons_append, List.cons.injEq, true_and] at h
+    have e := hp x y _ _ h
+    rw [e, List.append_cancel_left_eq] at h
+    rw [hk x y e, listKey_inj k hp hk xs ys h]
+
+mutual
+/-- **Keys tell the elements of every object apart** (a `general` atom has one element), so `Λ` has an array wherever
+    the image is finite (`lamDen_total`). -/
+theorem Obj.key_inj : (A : Obj) → (x y : A.El) → A.key x = A.key y → x = y
+  | .atom t, x, y, h => by
+    cases t
+    case general => cases x; cases y; rfl
+    all_goals simp only [Obj.key] at h
+    case u1 => simpa using atomKey_inj (t := .u1) (a := .u1 x) (b := .u1 y) rfl rfl (by decide) h
+    case u8 => simpa using atomKey_inj (t := .u8) (a := .u8 x) (b := .u8 y) rfl rfl (by decide) h
+    case char => simpa using atomKey_inj (t := .char) (a := .char x) (b := .char y) rfl rfl (by decide) h
+    case i8 => simpa using atomKey_inj (t := .i8) (a := .i8 x) (b := .i8 y) rfl rfl (by decide) h
+    case i16 => simpa using atomKey_inj (t := .i16) (a := .i16 x) (b := .i16 y) rfl rfl (by decide) h
+    case i32 => simpa using atomKey_inj (t := .i32) (a := .i32 x) (b := .i32 y) rfl rfl (by decide) h
+    case date => simpa using atomKey_inj (t := .date) (a := .date x) (b := .date y) rfl rfl (by decide) h
+    case i64 => simpa using atomKey_inj (t := .i64) (a := .i64 x) (b := .i64 y) rfl rfl (by decide) h
+    case datetime => simpa using atomKey_inj (t := .datetime) (a := .datetime x) (b := .datetime y) rfl rfl (by decide) h
+    case f32 => simpa using atomKey_inj (t := .f32) (a := .f32 x) (b := .f32 y) rfl rfl (by decide) h
+    case f64 => simpa using atomKey_inj (t := .f64) (a := .f64 x) (b := .f64 y) rfl rfl (by decide) h
+    case sym => simpa using atomKey_inj (t := .sym) (a := .sym x) (b := .sym y) rfl rfl (by decide) h
+  | .prod a b, (x, y), (x', y'), h => by
+    simp only [Obj.key] at h
+    have e := Obj.key_prefix a x x' _ _ h
+    rw [e, List.append_cancel_left_eq] at h
+    rw [Obj.key_inj a x x' e, Obj.key_inj b y y' h]
+  | .arr b, xs, ys, h => listKey_inj b.key (fun x y r s h => Obj.key_prefix b x y r s h)
+      (fun x y h => Obj.key_inj b x y h) xs ys h
+  | .sum a b, .inl x, .inl x', h => by
+    simp only [Obj.key, List.cons.injEq, true_and] at h
+    rw [Obj.key_inj a x x' h]
+  | .sum a b, .inr y, .inr y', h => by
+    simp only [Obj.key, List.cons.injEq, true_and] at h
+    rw [Obj.key_inj b y y' h]
+  | .sum _ _, .inl _, .inr _, h => by simp [Obj.key] at h
+  | .sum _ _, .inr _, .inl _, h => by simp [Obj.key] at h
+  | .one, (), (), _ => rfl
+  | .fix F, x, y, h => Subtype.ext (listKey_inj F.shKey (fun x y r s h => Lang.PF.shKey_prefix F x y r s h)
+      (fun x y h => PF.shKey_inj F x y h) x.1 y.1 h)
+/-- The keys of the shape rows of `F` tell them apart, `Obj.key_inj` of `F(1)`. -/
+theorem PF.shKey_inj : {b : Bool} → (F : Lang.PF Obj b) → (x y : F.Sh.1) → F.shKey x = F.shKey y → x = y
+  | _, .one, _, _, _ => rfl
+  | _, .X, _, _, _ => rfl
+  | _, .const A, x, y, h => Obj.key_inj A x y h
+  | _, .prod f g _, x, x', h => by
+    simp only [Lang.PF.shKey] at h
+    have e := Lang.PF.shKey_prefix f _ _ _ _ h
+    rw [e, List.append_cancel_left_eq] at h
+    exact Prod.ext (PF.shKey_inj f _ _ e) (PF.shKey_inj g _ _ h)
+  | _, .sum f g _, x, y, h => by
+    revert h
+    match (x : Sum f.Sh.1 g.Sh.1), (y : Sum f.Sh.1 g.Sh.1) with
+    | .inl x, .inl y => simp only [Lang.PF.shKey, List.cons.injEq, true_and]
+                        exact fun h => congrArg Sum.inl (PF.shKey_inj f x y h)
+    | .inr x, .inr y => simp only [Lang.PF.shKey, List.cons.injEq, true_and]
+                        exact fun h => congrArg Sum.inr (PF.shKey_inj g x y h)
+    | .inl _, .inr _ => simp [Lang.PF.shKey]
+    | .inr _, .inl _ => simp [Lang.PF.shKey]
+end
+
 /-- `cp : α×[β] ⟶ [α×β] ≜ Λ(𝟙×∋)`, B&dM p.126 `cp(F) ≜ Λ(F(𝟙,∋))` at `F(A,X) = A×X`, as the program elaborates it. -/
-def cpTm (E : Obj) : Tm (.prod E (.arr (.arr E))) (.arr (.prod E (.arr E))) :=
+def cpTm (E X : Obj) : Tm (.prod E (.arr X)) (.arr (.prod E X)) :=
   Tm.lam ((Tm.outl.comp Tm.id).pair (Tm.outr.comp Tm.mem))
 
-/-- `cp(a, xss)` is the ascending list of the pairs `(a, x)`, `x` in `xss`; it exists where `E` is flat, as `Obj.key`
-    then tells two such pairs apart. -/
-theorem cp_den (ρ : Val) {E : Obj} (hE : E.flat = true) (a : E.El) (xss : List (List E.El)) :
-    ∃ ys, (cpTm E).den ρ (a, xss) ys ∧ ∀ p : (Obj.prod E (.arr E)).El, p ∈ ys ↔ p.1 = a ∧ p.2 ∈ xss := by
-  let T : Core.Rel (Obj.El (.prod E (.arr (.arr E)))) (Obj.El (.prod E (.arr E))) :=
-    ((Tm.outl.comp Tm.id).pair (Tm.outr.comp Tm.mem) : Tm (.prod E (.arr (.arr E))) (.prod E (.arr E))).den ρ
-  have hT : ∀ p : (Obj.prod E (.arr E)).El, T (a, xss) p ↔ p.1 = a ∧ p.2 ∈ xss := fun ⟨b, x⟩ => by
-    simp only [T, Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id, memDen]
-    exact ⟨fun ⟨⟨_, rfl, h⟩, ⟨_, rfl, hx⟩⟩ => ⟨h.symm, hx⟩, fun ⟨h, hx⟩ => ⟨⟨_, rfl, h.symm⟩, ⟨_, rfl, hx⟩⟩⟩
-  obtain ⟨ys, hys⟩ := lamDen_total T (a, xss) (xss.map (a, ·)) (fun p hp => by
-      obtain ⟨h1, h2⟩ := (hT p).1 hp
-      exact List.mem_map.2 ⟨p.2, h2, by rw [← h1]⟩)
-    fun (p q : (Obj.prod E (.arr E)).El) hp hq e => by
+/-- `cp(a, xs)` is the ascending list of the pairs `(a, x)`, `x` in `xs`. -/
+theorem cp_iff (ρ : Val) {E X : Obj} (a : E.El) (xs : List X.El) (ys : List (Obj.prod E X).El) :
+    (cpTm E X).den ρ (a, xs) ys ↔ ys.Pairwise (Obj.prod E X).lt ∧ ∀ p, p ∈ ys ↔ p.1 = a ∧ p.2 ∈ xs := by
+  simp only [cpTm, Tm.den, lamDen_iff]
+  refine and_congr_right fun _ => forall_congr' fun ⟨b, x⟩ => iff_congr Iff.rfl ?_
+  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id, memDen]
+  exact ⟨fun ⟨⟨_, rfl, h⟩, ⟨_, rfl, hx⟩⟩ => ⟨h.symm, hx⟩, fun ⟨h, hx⟩ => ⟨⟨_, rfl, h.symm⟩, ⟨_, rfl, hx⟩⟩⟩
+
+/-- `cp(a, xs)` exists: `Obj.key` tells the pairs `(a, x)` apart. -/
+theorem cp_den (ρ : Val) {E X : Obj} (a : E.El) (xs : List X.El) :
+    ∃ ys, (cpTm E X).den ρ (a, xs) ys ∧ ∀ p : (Obj.prod E X).El, p ∈ ys ↔ p.1 = a ∧ p.2 ∈ xs := by
+  let T : Core.Rel (Obj.El (.prod E (.arr X))) (Obj.El (.prod E X)) := fun q p => p.1 = q.1 ∧ p.2 ∈ q.2
+  obtain ⟨ys, hys⟩ := lamDen_total T (a, xs) (xs.map (a, ·)) (fun p ⟨h1, h2⟩ =>
+      List.mem_map.2 ⟨p.2, h2, Prod.ext h1.symm rfl⟩)
+    fun (p q : (Obj.prod E X).El) hp hq e => by
       obtain ⟨b, x⟩ := p
       obtain ⟨c, y⟩ := q
-      obtain ⟨h1, -⟩ := (hT _).1 hp
-      obtain ⟨h2, -⟩ := (hT _).1 hq
+      obtain ⟨h1, -⟩ := hp
+      obtain ⟨h2, -⟩ := hq
       dsimp only at h1 h2
       subst h1 h2
       simp only [Obj.key] at e
-      rw [arr_key_inj E x y (fun u _ v _ h => Obj.key_inj_of_flat E hE u v h) (List.append_cancel_left e)]
-  exact ⟨ys, by simpa only [cpTm, Tm.den] using hys, fun p => (((lamDen_iff _ _ _).1 hys).2 p).trans (hT p)⟩
+      rw [Obj.key_inj X x y (List.append_cancel_left e)]
+  obtain ⟨hpw, hm⟩ := (lamDen_iff _ _ _).1 hys
+  exact ⟨ys, (cp_iff ρ a xs ys).2 ⟨hpw, hm⟩, hm⟩
 
 /-- **`cons713`** as the program elaborates it, `R` monotone for `cons`: the new element in front of the cheapest of the
     candidates is beaten by the cheapest of the candidates with the element in front of each. -/
-theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val) (hE : E.flat = true := by rfl)
+theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val)
     (hmono : Core.Rel.le
       (Tm.den ρ ((Tm.outl.comp Tm.id).pair (Tm.outr.comp R) : Tm (.prod E (.arr E)) (.prod E (.arr E))))
       (Tm.den ρ (((Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)).comp R).comp
@@ -107,7 +207,7 @@ theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val) (hE : E.f
     Core.Rel.le
       (Tm.den ρ (((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.est (pairTest R)))).comp
         (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) : Tm (.prod E (.arr (.arr E))) (.arr E)))
-      (Tm.den ρ (((cpTm E).comp ((Tm.prim mapRow : Tm (.arr (.prod E (.arr E))) (.arr (.arr E))).arg
+      (Tm.den ρ (((cpTm E (.arr E)).comp ((Tm.prim mapRow : Tm (.arr (.prod E (.arr E))) (.arr (.arr E))).arg
         (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)))).comp (Tm.est (pairTest R)))) := by
   refine Core.Rel.le_iff.2 fun ⟨a, xss⟩ c hc => ?_
   simp only [Tm.den, Tm.argDen, Tm.est_den, Prim.den_cons, Prim.den_mapRow, Core.Rel.comp, Core.Rel.rpair,
@@ -124,7 +224,7 @@ theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val) (hE : E.f
   have ha : a = a' := h1.symm.trans h2
   subst ha
   obtain ⟨hmx, hmax⟩ := (estDen_iff' _ _ _).1 (h3 ▸ hm : estDen _ xss m)
-  obtain ⟨ys, hys, hm⟩ := cp_den ρ hE a xss
+  obtain ⟨ys, hys, hm⟩ := cp_den ρ a xss
   refine ⟨ys.map fun p => p.1 :: p.2, ⟨ys, hys, (mapDen_iff _ _ _).2 ⟨by simp, fun t ht ht' => by simp⟩⟩,
     (estDen_iff' _ _ _).2 ⟨List.mem_map.2 ⟨(a, m), (hm _).2 ⟨rfl, hmx⟩, rfl⟩, ?_⟩⟩
   intro d hd hne
@@ -281,12 +381,6 @@ theorem Tm.movesLax_den {A B : Obj} {os os' : List Obj} (ρ : Val) :
     exact .cons ((mapDen_all2 _ _ _).2 (All2.append hSas (.cons hSa .nil)))
       (.cons ((mapDen_all2 _ _ _).2 (.cons hSa hSas)) (.cons ((mapDen_all2 _ _ _).2 (.cons hSc hb)) .nil))
 
-theorem All2.mono {α β : Type} {R R' : α → β → Prop} (hR : ∀ a b, R a b → R' a b) {l : List α} {l' : List β}
-    (h : All2 R l l') : All2 R' l l' := by
-  induction h with
-  | nil => exact .nil
-  | cons h _ ih => exact .cons (hR _ _ h) ih
-
 /-- `F` of a function `f` maps it over the list. -/
 theorem mapDen_graph {A B : Obj} (f : A.El → B.El) (m : List A.El) (w : List B.El) :
     mapDen (fun p ys => ys = f p : Core.Rel (Obj.El A) (Obj.El B)) m w ↔ w = m.map f := by
@@ -302,113 +396,201 @@ abbrev ranNil (V : Obj) : Tm (.arr V) (.arr V) :=
   (Tm.prim ranRow : Tm (.arr V) (.arr V)).arg (((Tm.uni (Gen.oneV false (USize.ofNat 1)).fst : Tm .one .one).comp
     (Tm.prim nilRow : Tm .one (.arr V))))
 
-/-- `dom(π₁ head)` at the accumulator `[[B]]` and the row `[B]`: the accumulator is not `nil`. -/
-abbrev Tm.accHead (B : Obj) (os : List Obj) : Tm (.prod (.arr (.arr B)) (.arr B)) (.arr B) :=
-  .comp Tm.outl (Tm.headCall (.arr B) os)
+/-- `a` is a `k`-th component of a row of `xss`: what `flat(∋ ix)` relates `(xss, k)` to. -/
+def colAt {α : Type} (xss : List (List α)) (k : Int64) (a : α) : Prop :=
+  ∃ r ∈ xss, ∃ j, ∃ h : j < r.length, k = Int64.ofNat j ∧ a = r[j]
 
-/-- The step of `trans`, `(dom(π₁ head) zip F(snoc)) ∪ ((𝟙 − dom(π₁ head)) π₂ F(τ))`, as the program elaborates it,
-    the calls of `head` at `os`. -/
-def Tm.transStep (B : Obj) (os : List Obj) : Tm (.prod (.arr (.arr B)) (.arr B)) (.arr (.arr B)) :=
-  .join
-    (.comp (B := .arr (.prod (.arr B) B)) (.comp (Tm.dom (Tm.accHead B os)) (.prim (rowOf "zip")))
-      ((Tm.prim mapRow : Tm (.arr (.prod (.arr B) B)) (.arr (.arr B))).arg (.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))))
-    (.comp (B := .arr B) (.comp (.diff .id (Tm.dom (Tm.accHead B os))) .outr)
-      ((Tm.prim mapRow : Tm (.arr B) (.arr (.arr B))).arg (.prim (rowOf "τ") : Tm B (.arr B))))
+/-- Rows related by `F(F(S))` have their `k`-th components related by `S`, both ways. -/
+theorem colAt_lax {A B : Obj} {S : Core.Rel (Obj.El A) (Obj.El B)} {xss : List (List A.El)} {yss : List (List B.El)}
+    (h : mapDen (mapDen S) xss yss) (k : Int64) :
+    (∀ a, colAt xss k a → ∃ b, colAt yss k b ∧ S a b) ∧ ∀ b, colAt yss k b → ∃ a, colAt xss k a ∧ S a b := by
+  obtain ⟨hl, hS⟩ := (mapDen_iff _ _ _).1 h
+  constructor
+  · rintro a ⟨r, hr, j, hj, rfl, rfl⟩
+    obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hr
+    obtain ⟨hl', hS'⟩ := (mapDen_iff _ _ _).1 (hS t ht (by omega))
+    exact ⟨_, ⟨_, List.getElem_mem _, j, by omega, rfl, rfl⟩, hS' j hj (by omega)⟩
+  · rintro b ⟨r, hr, j, hj, rfl, rfl⟩
+    obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hr
+    obtain ⟨hl', hS'⟩ := (mapDen_iff _ _ _).1 (hS t (by omega) ht)
+    exact ⟨_, ⟨_, List.getElem_mem _, j, by omega, rfl, rfl⟩, hS' j (by omega) hj⟩
 
-/-- `trans : [[α]] ⟶ [[α]] ≜ ⦇[nil, (dom(π₁ head) zip F(snoc)) ∪ ((𝟙 − dom(π₁ head)) π₂ F(τ))]⦈` as it elaborates. -/
-def Tm.transCall (B : Obj) (os : List Obj) : Tm (.arr (.arr B)) (.arr (.arr B)) :=
-  (ranNil (.arr B)).fold (Tm.transStep B os)
+/-- `ix ≜ cat° ⟨π₁ length, π₂ at(0)⟩`, the `where` of `trans`, as it elaborates. -/
+def Tm.ixTm (A : Obj) : Tm (.arr A) (.prod .long A) :=
+  (Tm.prim (rowOf "uncat") : Tm (.arr A) (.prod (.arr A) (.arr A))).comp
+    ((Tm.outl.comp (Tm.prim lengthRow : Tm (.arr A) .long)).pair (Tm.outr.comp (Tm.headAt (B := A))))
 
-/-- One row `y` laid under the columns `acc`. -/
-def snocRow {α : Type} (acc : List (List α)) (y : List α) : List (List α) := (acc.zip y).map fun p => p.1 ++ [p.2]
+theorem Tm.ixTm_den (ρ : Val) {A : Obj} (r : List A.El) (k : Int64) (a : A.El) :
+    (Tm.ixTm A).den ρ r (k, a) ↔ ∃ j, ∃ h : j < r.length, k = Int64.ofNat j ∧ a = r[j] := by
+  simp only [Tm.ixTm, Tm.den, Prim.den_uncat, Prim.den_lengthRow, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph,
+    Tm.headAt_den]
+  constructor
+  · rintro ⟨p, rfl, ⟨_, rfl, hk⟩, ⟨_, rfl, h0, ha⟩⟩
+    exact ⟨p.1.length, by simp; omega, hk, by rw [ha, List.getElem_append_right (by omega)]; simp⟩
+  · rintro ⟨j, hj, rfl, rfl⟩
+    exact ⟨(r.take j, r.drop j), (List.take_append_drop j r).symm,
+      ⟨_, rfl, by rw [List.length_take, Nat.min_eq_left (Nat.le_of_lt hj)]⟩, ⟨_, rfl, by rw [List.length_drop]; omega, by simp⟩⟩
 
-/-- The step of `trans` on `(acc, y)`: the row's singletons on the empty accumulator, `snocRow` after. -/
-def transF {α : Type} (acc : List (List α)) (y : List α) : List (List α) :=
-  if acc = [] then y.map fun a => [a] else snocRow acc y
+/-- `trans : [[α]] ⟶ [[α]]` as the program elaborates it, `⟨𝟙, head positions(𝟙)⟩cp F(Λ(flat(∋ ix)))` with the
+    definition `ix` inlined. -/
+def Tm.transCall (A : Obj) (os : List Obj) : Tm (.arr (.arr A)) (.arr (.arr A)) :=
+  (((Tm.id : Tm (.arr (.arr A)) _).pair ((Tm.headCall (.arr A) os).comp
+      ((Tm.prim (rowOf "positions") : Tm (.arr A) (.arr .long)).arg (Tm.id : Tm A A)))).comp
+    (cpTm (.arr (.arr A)) .long)).comp
+    ((Tm.prim mapRow : Tm (.arr (.prod (.arr (.arr A)) .long)) (.arr (.arr A))).arg
+      (Tm.lam ((Tm.prim flatRow : Tm (.prod (.arr (.arr A)) .long) A).arg (Tm.mem.comp (Tm.ixTm A)))))
 
-theorem Tm.transStep_den (ρ : Val) {B : Obj} {os : List Obj} (acc : List (List B.El)) (y : List B.El)
-    (w : List (List B.El)) : (Tm.transStep B os).den ρ (acc, y) w ↔ w = transF acc y := by
-  have e1 (m : List (List B.El × B.El)) (w : List (List B.El)) :
-      mapDen (fun p ys => ys = p.1 ++ [p.2] : Core.Rel (Obj.El (.prod (.arr B) B)) (Obj.El (.arr B))) m w ↔
-        w = m.map fun p => p.1 ++ [p.2] :=
-    mapDen_graph (A := .prod (.arr B) B) (B := .arr B) (fun p => p.1 ++ [p.2]) m w
-  have e2 (m : List B.El) (w : List (List B.El)) :
-      mapDen (fun a Y => Y = [a] : Core.Rel (Obj.El B) (Obj.El (.arr B))) m w ↔ w = m.map fun a => [a] :=
-    mapDen_graph (A := B) (B := .arr B) (fun a => [a]) m w
-  by_cases h : acc = []
-  · subst h
-    simp only [Tm.transStep, Tm.accHead, transF, Tm.den, Tm.argDen, Tm.dom_den, Core.Rel.union, Core.Rel.diff,
-      Core.Rel.comp, Core.Rel.inter, Core.Rel.id, Core.Rel.recip, Core.Rel.graph, Prim.den_zip, Prim.den_mapRow,
-      Prim.den_snoc, Prim.den_tau, Tm.headCall_den]
-    simp [e1, e2]
-  · simp only [Tm.transStep, Tm.accHead, transF, if_neg h, Tm.den, Tm.argDen, Tm.dom_den, Core.Rel.union,
-      Core.Rel.diff, Core.Rel.comp, Core.Rel.inter, Core.Rel.id, Core.Rel.recip, Core.Rel.graph, Prim.den_zip,
-      Prim.den_mapRow, Prim.den_snoc, Prim.den_tau, Tm.headCall_den]
-    simp [e1, e2, snocRow, List.length_pos_iff.2 h]
-    constructor
-    · rintro (⟨b, ⟨a, b1, ⟨⟨rfl, rfl⟩, -⟩, rfl⟩, hw⟩ | ⟨b, ⟨a, ⟨rfl, rfl⟩, hne⟩, hw⟩)
-      · exact hw
-      · exact absurd rfl (hne rfl rfl (List.length_pos_iff.2 h))
-    · intro hw
-      exact Or.inl ⟨_, ⟨acc, y, ⟨⟨rfl, rfl⟩, List.length_pos_iff.2 h, rfl⟩, rfl⟩, hw⟩
+theorem positionsL_true {α : Type} {p : α → Bool} (hp : ∀ x, p x = true) (xs : List α) :
+    positionsL p xs = (List.range xs.length).map Int64.ofNat := by
+  unfold positionsL
+  rw [List.filter_eq_self.2 fun t ht => by simp [List.getElem?_eq_getElem (List.mem_range.1 ht), hp]]
 
-theorem Tm.transCall_den (ρ : Val) {B : Obj} {os : List Obj} (xss zss : List (List B.El)) :
-    (Tm.transCall B os).den ρ xss zss ↔ zss = xss.foldl transF [] := by
-  have hseed (v : List (List B.El)) : (∃ a, (ranNil (.arr B)).den ρ a v) ↔ v = [] := by
-    simp only [Tm.den, Tm.argDen, Prim.den_ranRow, Prim.den_nilRow, Core.Rel.comp, Core.Rel.inter, Core.Rel.recip,
-      Core.Rel.id, nilDen, Core.Rel.graph]
-    simp
-    exact fun _ => ⟨⟨0, by simp⟩, trivial⟩
-  show foldDen ((ranNil (.arr B)).den ρ) ((Tm.transStep B os).den ρ) xss zss ↔ _
-  rw [foldDen_start]
-  simp only [hseed, exists_eq_left]
-  exact foldDen_foldl (E := .arr B) (V := .arr (.arr B)) (f := transF) (fun a x w => Tm.transStep_den ρ a x w) xss [] zss
+/-- `trans(xss)`: `cp` of `xss` with the positions of its first row, then `Λ` of the `k`-th components at each. -/
+theorem Tm.transCall_iff (ρ : Val) {A : Obj} {os : List Obj} (xss zss : List (List A.El)) :
+    (Tm.transCall A os).den ρ xss zss ↔ ∃ ws, (∃ h : 0 < xss.length,
+      (cpTm (.arr (.arr A)) .long).den ρ (xss, (List.range (xss[0]'h).length).map Int64.ofNat) ws) ∧
+      mapDen (lamDen fun (p : Obj.El (.prod (.arr (.arr A)) .long)) a => colAt p.1 p.2 a) ws zss := by
+  have hfl : flatDen (memDen ≫ (Tm.ixTm A).den ρ) = fun (p : Obj.El (.prod (.arr (.arr A)) .long)) a =>
+      colAt p.1 p.2 a := by
+    funext p a; apply propext
+    rw [flatDen_iff]
+    simp only [Core.Rel.comp, memDen, colAt]
+    exact exists_congr fun r => and_congr_right fun _ => Tm.ixTm_den ρ r p.2 a
+  simp only [Tm.transCall, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_flatRow, hfl]
+  simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.id, Prim.den_positions, Tm.headCall_den]
+  constructor
+  · rintro ⟨ws, ⟨⟨q1, q2⟩, ⟨hq1, r, ⟨h0, rfl⟩, hq2⟩, hcp⟩, hm⟩
+    dsimp only at hq1 hq2
+    subst hq1 hq2
+    exact ⟨ws, ⟨h0, by rwa [positionsL_true (by simp)] at hcp⟩, hm⟩
+  · rintro ⟨ws, ⟨h0, hcp⟩, hm⟩
+    exact ⟨ws, ⟨(xss, (List.range (xss[0]'h0).length).map Int64.ofNat),
+      ⟨rfl, _, ⟨h0, rfl⟩, (positionsL_true (fun _ => by simp) _).symm⟩, hcp⟩, hm⟩
 
-theorem snocRow_all2 {α β : Type} {S : α → β → Prop} {acc : List (List α)} {acc' : List (List β)}
-    (h : All2 (All2 S) acc acc') : ∀ {y y'}, All2 S y y' → All2 (All2 S) (snocRow acc y) (snocRow acc' y') := by
-  induction h with
-  | nil => intro y y' _; exact .nil
-  | cons hl _ ih =>
-    intro y y' hy
-    cases hy with
-    | nil => exact .nil
-    | cons hx hys => exact .cons (All2.append hl (.cons hx .nil)) (ih hys)
+/-- `P(S) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°` as the program elaborates it, the divisions within the universes `𝟙`; `Sc` is
+    the `S` under the converse, which a call's body elaborates as `𝟙 ≫ S`. -/
+def Tm.powerTm {A B : Obj} (S : Tm A B) (Sc : Tm A B := S) : Tm (.arr A) (.arr B) :=
+  ((Tm.id.comp (Tm.mem.comp S)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).meet
+    ((Tm.id.comp (Tm.mem.comp Sc.conv)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).conv
 
-theorem singleton_all2 {α β : Type} {S : α → β → Prop} {r : List α} {r' : List β} (h : All2 S r r') :
-    All2 (All2 S) (r.map fun a => [a]) (r'.map fun a => [a]) := by
-  induction h with
-  | nil => exact .nil
-  | cons hx _ ih => exact .cons (.cons hx .nil) ih
+/-- **Egli-Milner**: `X P(S) Y` when each member of `Y` has an `S`-preimage in `X` and each of `X` an `Sc`-image
+    in `Y`. -/
+theorem Tm.powerTm_den (ρ : Val) {A B : Obj} (S Sc : Tm A B) (X : List A.El) (Y : List B.El) :
+    (Tm.powerTm S Sc).den ρ X Y ↔ (∀ y ∈ Y, ∃ x ∈ X, S.den ρ x y) ∧ ∀ x ∈ X, ∃ y ∈ Y, Sc.den ρ x y := by
+  simp [Tm.powerTm, Tm.den, Core.Rel.inter, Core.Rel.recip, Core.Rel.comp, Core.Rel.id, Core.Rel.top, memDen]
 
-theorem transF_all2 {α β : Type} {S : α → β → Prop} {acc : List (List α)} {acc' : List (List β)}
-    (h : All2 (All2 S) acc acc') {y y'} (hy : All2 S y y') : All2 (All2 S) (transF acc y) (transF acc' y') := by
-  cases h with
-  | nil => simpa [transF] using singleton_all2 hy
-  | cons hl ht => simpa [transF] using snocRow_all2 (.cons hl ht) hy
-
-theorem foldl_transF_all2 {α β : Type} {S : α → β → Prop} {rs : List (List α)} {rs' : List (List β)}
-    (h : All2 (All2 S) rs rs') : ∀ {acc acc'}, All2 (All2 S) acc acc' →
-      All2 (All2 S) (rs.foldl transF acc) (rs'.foldl transF acc') := by
-  induction h with
-  | nil => intro acc acc' ha; exact ha
-  | cons hy _ ih => intro acc acc' ha; exact ih (transF_all2 ha hy)
-
-/-- `F(F(S)) trans ⊑ trans F(F(S))` as the program elaborates it, `S` the variable `0`, the calls of `trans` at the object
-    instantiations `os` (of `S`'s target) and `os'` (of its source). -/
-theorem Tm.transLax_den {A B : Obj} {os os' : List Obj} (ρ : Val) :
+/-- `F(F(S)) trans ⊑ trans F(P(S))` as the program elaborates it (B&dM p.180), any `S`: the `k`-th
+    components of rows related by `F(F(S))` are related by `P(S)`. -/
+theorem Tm.transLax_den {A B : Obj} {os os' : List Obj} {S : Tm A B} (ρ : Val) :
     Core.Rel.le
       (Tm.den ρ (((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg
-        ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).comp (Tm.transCall B os)))
+        ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S)).comp (Tm.transCall B os)))
       (Tm.den ρ ((Tm.transCall A os').comp ((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg
-        ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))))) := by
+        (Tm.powerTm S)))) := by
   refine Core.Rel.le_iff.2 fun xss zss h => ?_
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.comp] at h ⊢
   obtain ⟨yss, hxy, ht⟩ := h
-  obtain rfl := (Tm.transCall_den ρ _ _).1 ht
-  rw [mapDen_all2] at hxy
-  have hxy' := hxy.mono fun a b h => (mapDen_all2 _ a b).1 h
-  exact ⟨_, (Tm.transCall_den ρ _ _).2 rfl, (mapDen_all2 _ _ _).2
-    ((foldl_transF_all2 hxy' .nil).mono fun a b h => (mapDen_all2 _ a b).2 h)⟩
+  obtain ⟨ws, ⟨h0, hcp⟩, hm⟩ := (Tm.transCall_iff ρ yss zss).1 ht
+  obtain ⟨hl, hS⟩ := (mapDen_iff _ _ _).1 hxy
+  have h0' : 0 < xss.length := by omega
+  have hlen : (yss[0]'h0).length = (xss[0]'h0').length := ((mapDen_iff _ _ _).1 (hS 0 h0' h0)).1
+  obtain ⟨hpw, hmem⟩ := (cp_iff ρ _ _ _).1 hcp
+  have h1 : ∀ q ∈ ws, q.1 = yss := fun q hq => ((hmem q).1 hq).1
+  let ws' := ws.map fun p => (xss, p.2)
+  have hcp' : (cpTm (.arr (.arr A)) .long).den ρ (xss, (List.range (xss[0]'h0').length).map Int64.ofNat) ws' := by
+    refine (cp_iff ρ _ _ _).2 ⟨List.pairwise_map.2 (hpw.imp_of_mem fun {p q} hp hq hpq => ?_), fun p => ?_⟩
+    · obtain ⟨p1, p2⟩ := p
+      obtain ⟨q1, q2⟩ := q
+      have e1 := h1 _ hp
+      have e2 := h1 _ hq
+      dsimp only at e1 e2
+      subst e1 e2
+      rcases (Obj.lt_prod _ _ _ _ _ _).1 hpq with h | ⟨-, h⟩
+      · exact absurd h (Obj.lt_irrefl _ _)
+      · exact (Obj.lt_prod _ _ _ _ _ _).2 (.inr ⟨rfl, h⟩)
+    · constructor
+      · intro hp
+        obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hp
+        exact ⟨rfl, hlen ▸ ((hmem q).1 hq).2⟩
+      · rintro ⟨e, hp⟩
+        exact List.mem_map.2 ⟨(yss, p.2), (hmem _).2 ⟨rfl, hlen ▸ hp⟩, by rw [← e]⟩
+  have hex : ∀ i (hi : i < ws'.length), ∃ w, lamDen (fun (p : Obj.El (.prod (.arr (.arr A)) .long)) a => colAt p.1 p.2 a) (ws'[i]'hi) w := fun i hi =>
+    lamDen_total _ _ ((ws'[i]'hi).1.flatten)
+      (fun a ⟨r, hr, j, hj, _, ha⟩ => List.mem_flatten.2 ⟨r, hr, ha ▸ List.getElem_mem _⟩)
+      fun b c _ _ e => Obj.key_inj A b c e
+  let wss := List.ofFn fun i : Fin ws'.length => Classical.choose (hex i i.2)
+  have hw : ∀ i (hi : i < ws'.length) (hi' : i < wss.length), lamDen (fun (p : Obj.El (.prod (.arr (.arr A)) .long)) a => colAt p.1 p.2 a) (ws'[i]'hi) (wss[i]'hi') :=
+    fun i hi hi' => by simpa [wss] using Classical.choose_spec (hex i hi)
+  obtain ⟨hlz, hz⟩ := (mapDen_iff _ _ _).1 hm
+  refine ⟨wss, (Tm.transCall_iff ρ xss wss).2 ⟨ws', ⟨h0', hcp'⟩, (mapDen_iff _ _ _).2 ⟨by simp [wss], hw⟩⟩,
+    (mapDen_iff _ _ _).2 ⟨by simp [wss, ws', hlz], fun i hi hi' => ?_⟩⟩
+  have hi1 : i < ws.length := by simp [wss, ws'] at hi; omega
+  have hzi := ((lamDen_iff _ _ _).1 (hz i hi1 hi')).2
+  have hwi := ((lamDen_iff _ _ _).1 (hw i (by simp [ws']; omega) hi)).2
+  have hy := h1 _ (List.getElem_mem hi1)
+  have hx : (ws'[i]'(by simp [ws']; omega)) = (xss, (ws[i]'hi1).2) := by simp [ws']
+  rw [hx] at hwi
+  rw [hy] at hzi
+  obtain ⟨hA, hB⟩ := colAt_lax hxy (ws[i]'hi1).2
+  refine (Tm.powerTm_den ρ _ _ _ _).2 ⟨fun y hyz => ?_, fun x hxw => ?_⟩
+  · obtain ⟨a, ha, hs⟩ := hB y ((hzi y).1 hyz)
+    exact ⟨a, (hwi a).2 ha, hs⟩
+  · obtain ⟨b, hb, hs⟩ := hA x ((hwi x).1 hxw)
+    exact ⟨b, (hzi b).2 hb, hs⟩
+
+/-- **`estConcatP`** as the program elaborates it, `S` the variable `0` transitive: `P(est(S)) est(S) ⊑ concat est(S)`;
+    `P(est(S))` is the call of `P`'s body with `est(S)` bound at `k`. -/
+theorem Tm.estConcatP_den {B : Obj} {k : Nat} {os : List Obj} (ρ : Val)
+    (h : Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm B B).comp (Tm.var 0))) (Tm.den ρ (Tm.var 0 : Tm B B))) :
+    Core.Rel.le
+      (Tm.den ρ (((Tm.call [k] `P none os (Tm.powerTm (Tm.var k : Tm (.arr B) B) (Tm.id.comp (Tm.var k)))).arg
+        (Tm.est (pairTest (Tm.var 0 : Tm B B)))).comp (Tm.est (pairTest (Tm.var 0 : Tm B B)))))
+      (Tm.den ρ (((Tm.prim (rowOf "concat") : Tm (.arr (.arr B)) (.arr B)).comp (Tm.est (pairTest (Tm.var 0 : Tm B B)))))) := by
+  have htr : ∀ b c d, (pairTest (Tm.var 0 : Tm B B)).den ρ (b, c) (b, c) →
+      (pairTest (Tm.var 0 : Tm B B)).den ρ (c, d) (c, d) → (pairTest (Tm.var 0 : Tm B B)).den ρ (b, d) (b, d) :=
+    fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (Core.Rel.le_iff.1 h b d
+      ⟨c, (Tm.pairTest_den ρ _ b c).1 h1, (Tm.pairTest_den ρ _ c d).1 h2⟩)
+  have hv : Val.args [k] [⟨_, _, estDen ((pairTest (Tm.var 0 : Tm B B)).den ρ)⟩] k (.arr B) B =
+      estDen ((pairTest (Tm.var 0 : Tm B B)).den ρ) := by
+    simp [Val.args, Val.bind]
+  have key := Rel.Lang.estConcatP_den ((pairTest (Tm.var 0 : Tm B B)).den ρ) htr
+    ((Tm.powerTm (Tm.var k : Tm (.arr B) B) (Tm.id.comp (Tm.var k))).den
+      (Val.args [k] [⟨_, _, estDen ((pairTest (Tm.var 0 : Tm B B)).den ρ)⟩])) fun X Y hXY => by
+      have := (Tm.powerTm_den _ _ _ X Y).1 hXY
+      simpa only [Tm.den, hv, Core.Rel.comp, Core.Rel.id, exists_eq_left'] using this
+  simp only [Tm.den, Tm.argDen, Tm.est_den, Prim.den_concat]
+  refine Core.Rel.le_iff.2 fun xss b hxb => ?_
+  obtain ⟨c, hc, hb⟩ := Core.Rel.le_iff.1 key xss b hxb
+  subst hc
+  exact ⟨_, rfl, hb⟩
+
+/-- **`transEstConcat`** as the program elaborates it, `S` the variable `0` transitive:
+    `F(F(est(S))) trans F(est(S)) ⊑ trans F(concat est(S))`, `transLax` at `est(S)` then `estConcatP` in each entry. -/
+theorem Tm.transEstConcat_den {B : Obj} {os os' : List Obj} (ρ : Val)
+    (h : Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm B B).comp (Tm.var 0))) (Tm.den ρ (Tm.var 0 : Tm B B))) :
+    Core.Rel.le
+      (Tm.den ρ ((((Tm.prim mapRow : Tm (.arr (.arr (.arr B))) (.arr (.arr B))).arg
+        ((Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)).arg (Tm.est (pairTest (Tm.var 0 : Tm B B))))).comp
+        (Tm.transCall B os)).comp
+        ((Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)).arg (Tm.est (pairTest (Tm.var 0 : Tm B B))))))
+      (Tm.den ρ ((Tm.transCall (.arr B) os').comp
+        ((Tm.prim mapRow : Tm (.arr (.arr (.arr B))) (.arr B)).arg
+          ((Tm.prim (rowOf "concat") : Tm (.arr (.arr B)) (.arr B)).comp (Tm.est (pairTest (Tm.var 0 : Tm B B))))))) := by
+  have htr : ∀ b c d, (pairTest (Tm.var 0 : Tm B B)).den ρ (b, c) (b, c) →
+      (pairTest (Tm.var 0 : Tm B B)).den ρ (c, d) (c, d) → (pairTest (Tm.var 0 : Tm B B)).den ρ (b, d) (b, d) :=
+    fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (Core.Rel.le_iff.1 h b d
+      ⟨c, (Tm.pairTest_den ρ _ b c).1 h1, (Tm.pairTest_den ρ _ c d).1 h2⟩)
+  have key := Rel.Lang.estConcatP_den ((pairTest (Tm.var 0 : Tm B B)).den ρ) htr
+    ((Tm.powerTm (Tm.est (pairTest (Tm.var 0 : Tm B B)))).den ρ) fun X Y hXY => by
+      simpa only [Tm.est_den] using (Tm.powerTm_den ρ _ _ X Y).1 hXY
+  have hl := Tm.transLax_den (S := Tm.est (pairTest (Tm.var 0 : Tm B B))) (os := os)
+    (os' := os') ρ
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Tm.est_den, Prim.den_concat] at hl ⊢
+  refine Core.Rel.le_iff.2 fun xss z ⟨w, hw, hz⟩ => ?_
+  obtain ⟨v, hv, hpv⟩ := Core.Rel.le_iff.1 hl xss w hw
+  have hc := (mapDen_iff _ _ _).1 (by rw [← mapDen_comp]; exact ⟨w, hpv, hz⟩ :
+    mapDen ((Tm.powerTm (Tm.est (pairTest (Tm.var 0 : Tm B B)))).den ρ ≫ estDen ((pairTest (Tm.var 0 : Tm B B)).den ρ)) v z)
+  exact ⟨v, hv, (mapDen_iff _ _ _).2 ⟨hc.1, fun t ht ht' => Core.Rel.le_iff.1 key _ _ (hc.2 t ht ht')⟩⟩
 
 end Rel.Lang
 
