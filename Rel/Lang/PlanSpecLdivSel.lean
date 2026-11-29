@@ -443,6 +443,32 @@ theorem Typed.crossB {m n k : Nat} {xs ys : Cols} (hn : m ≤ n) (hk : m ≤ k) 
     (Typed.gatherCols hT n xs hn hxs).bind fun c1 hc1 => Typed.posB.bind fun p2 hp2 => (Typed.mapB hT hp2 hcc).bind
     fun i2 hi2 => (Typed.gatherCols hT k ys hk hys).bind fun c2 hc2 => Typed.pure ⟨hT, hc1, hc2⟩
 
+/-- `crossB` pushes: its first `lit`; the rest is `Typed 0` as `Typed.crossB`. -/
+theorem Pushes.crossB (n k : Nat) (xs ys : Cols) : Pushes 1 (Plan.crossB n k xs ys) := by
+  unfold Plan.crossB; simp only [discard_eq]
+  refine (Pushes.bind (l := 0) (Pushes.lit _) fun z => ?_).le (by omega)
+  refine Pushes.typed (Q := fun _ => True) ?_
+  refine (Typed.call1 (fun a _ => Nat.zero_le a)).bind fun c hc => ?_
+  refine (Typed.ite hc ((Typed.lit _).bind fun l hl => Typed.pure fun a ha => by simp at ha; subst ha; exact hl)
+    ((Typed.lit _).bind fun l hl => (Typed.call1 (fun a _ => Nat.zero_le a)).bind
+      fun d hd => (Typed.call1 (fun a _ => Nat.zero_le a)).bind
+      fun e he => Typed.pure fun a ha => by simp at ha; subst ha; exact he)).bind fun r hr => ?_
+  refine (Typed.nth hr 0 _).bind fun past hpast => ?_
+  refine Typed.bind (Q := fun _ : PUnit => True) ((Typed.ite hpast (Typed.bind (Q := fun _ : PUnit => True)
+    ((Typed.emitGe (i := .fail _ #[n, k]) (fun a _ => Nat.zero_le a) 0).bind fun _ _ => Typed.pure ?_)
+    fun _ _ => Typed.pure ?_) (Typed.pure ?_)).bind fun _ _ => Typed.pure ?_) fun _ _ => ?_
+  any_goals (first | trivial | (intro a h; simp at h))
+  refine (Typed.call1 (fun a _ => Nat.zero_le a)).bind fun T hT => ?_
+  refine (Typed.lit _).bind fun l2 hl2 => (Typed.call1 (fun a _ => Nat.zero_le a)).bind
+    fun s hs => (Typed.call1 (fun a _ => Nat.zero_le a)).bind fun lt hlt => ?_
+  refine (Typed.guard hlt (fun a _ => Nat.zero_le a)).bind fun _ _ => ?_
+  refine (Typed.call1 (fun a _ => Nat.zero_le a)).bind fun w hw => ?_
+  refine Typed.constB.bind fun cc hcc => Typed.posB.bind fun p1 hp1 => (Typed.mapB hT hp1 hcc).bind fun i1 hi1 =>
+    (Typed.gatherCols hT n xs (Nat.zero_le _) (fun a _ => Nat.zero_le a)).bind fun c1 hc1 =>
+    Typed.posB.bind fun p2 hp2 => (Typed.mapB hT hp2 hcc).bind fun i2 hi2 =>
+    (Typed.gatherCols hT k ys (Nat.zero_le _) (fun a _ => Nat.zero_le a)).bind fun c2 hc2 =>
+    Typed.pure (Q := fun _ => True) trivial
+
 /-- `groupFoldB` runs: its `funW` body does, and is typed there (as `Typed.groupFoldB`). -/
 theorem Runs.groupFoldB (op : Kernel.Op) (n g f m : Nat) (z : UInt64) (x : Nat) :
     Runs (fun _ => True) (Plan.groupFoldB op n g f m z x) := by
@@ -537,6 +563,45 @@ theorem Pushes.groupFoldB (op : Kernel.Op) (n g f m : Nat) (z : UInt64) (x : Nat
     · exact Pushes.throw _
     · exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
     · exact Pushes.throw _
+
+/-- `selBody` pushes: its `scatterB` (three `lit`/`call1` instructions); the rest is `Typed 0` as `Typed.selBody`. -/
+theorem Pushes.selBody {kb : Nat → Nat → Nat → Bld Nat}
+    (hkb : ∀ a b c, Typed 0 (fun r => 0 ≤ r) (kb a b c)) (R S : TabB) : Pushes 1 (Plan.selBody kb R S) := by
+  have h0 : ∀ l : List Nat, AllGe 0 l := fun l a _ => Nat.zero_le a
+  unfold Plan.selBody
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.catB (Nat.zero_le R.n) (Nat.zero_le S.n))) fun p => ?_).le
+    (by omega)
+  obtain ⟨n, off⟩ := p
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed Typed.wordsB) fun w => ?_).le (by omega)
+  refine Pushes.le (k := 3 + 0) (Pushes.bind (k := 3) (l := 0) ?_ fun tag => ?_) (by omega)
+  · unfold Plan.scatterB
+    exact Pushes.bind (Pushes.lit _) fun _ => Pushes.bind (Pushes.lit _) fun _ => Pushes.call1 _ _
+  refine Pushes.typed (Q := fun _ => True) ?_
+  refine ((Typed.concatBOf (S := []) (Col.sizes R.key + 1) n R.n S.n off R.key S.key (Nat.lt_succ_self _)
+    (.inl (Nat.zero_le _)) (Nat.zero_le _) (Nat.zero_le _) (h0 _) (h0 _)).mono
+    fun r h a ha => (h a ha).resolve_right (by simp)).bind fun ks hks => ?_
+  refine ((Typed.concatBOf (S := []) (Col.sizes R.val + 1) n R.n S.n off R.val S.val (Nat.lt_succ_self _)
+    (.inl (Nat.zero_le _)) (Nat.zero_le _) (Nat.zero_le _) (h0 _) (h0 _)).mono
+    fun r h a ha => (h a ha).resolve_right (by simp)).bind fun vs hvs => ?_
+  refine (Typed.ascSeenB (ks ++ vs) (Nat.zero_le _) (h0 _)).bind fun q hq => ?_
+  obtain ⟨mm, g, f, p⟩ := q
+  obtain ⟨hm, hg, hf, hp⟩ := hq
+  dsimp only at hm hg hf hp ⊢
+  refine Typed.gatherB.bind fun ts hts => (Typed.groupFoldB (Nat.zero_le _) hg hm hts).bind fun mn hmn =>
+    (Typed.groupFoldB (Nat.zero_le _) hg hm hts).bind fun mx hmx => (hkb _ _ _).bind fun bits hbits =>
+    (Typed.whereB hm hbits).bind fun q hq => ?_
+  obtain ⟨k, sel⟩ := q
+  obtain ⟨hk, hsel⟩ := hq
+  dsimp only at hk hsel ⊢
+  exact Typed.gatherB.bind fun i0 hi0 => Typed.gatherB.bind fun ix hix =>
+    (Typed.gatherCols hk n ks (Nat.zero_le _) hks).bind fun ks' hks' =>
+    (Typed.gatherCols hk n vs (Nat.zero_le _) hvs).bind fun vs' hvs' => Typed.pure (Q := fun _ => True) trivial
+
+theorem Pushes.selectB {keep : Nat → Nat → Nat → Bld Nat}
+    (hkeep : ∀ a b c, Typed 0 (fun r => 0 ≤ r) (keep a b c)) (R S : TabB) : Pushes 1 (Plan.selectB keep R S) := by
+  rw [selectB_eq]
+  exact Pushes.funT fun Us => by rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> first
+    | exact Pushes.throw _ | exact Pushes.selBody hkeep _ _
 
 theorem Pushes.coreflB (n : Nat) (cs : Cols) : Pushes 1 (Plan.coreflB n cs) := by
   unfold Plan.coreflB
