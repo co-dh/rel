@@ -158,57 +158,74 @@ theorem PF.alpha_wf (F : PF Obj true) (t : (Obj.fix F).El) :
     simp only [PF.alpha, List.length_cons] at hm ⊢
     omega
 
+/-- `⦇h⦈ = μY. α° F(Y) h`, Core: the `X` with `X (α s) b ↔ ∃ y, F(X) s y ∧ H y b` is the `mu` (`hyloUP` at `c = α°`,
+    well-founded by `alpha_wf`; `α` is a bijection, so `α X = F(X) H` is `X = α° F(X) H`). -/
+theorem PF.cataUP_core {F : PF Obj true} {B : Obj} (H : Core.Rel (F.El B.El) B.El) (X : Core.Rel (Obj.fix F).El B.El)
+    (hX : ∀ s b, X (F.alpha s) b ↔ ∃ y, F.mapDen X s y ∧ H y b) :
+    X = Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° H) := by
+  have hstep : X = hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° H X := by
+    funext t b
+    refine propext ⟨fun hx => ?_, fun ⟨s, hs, y, hm, hh⟩ => ?_⟩
+    · obtain ⟨s, rfl⟩ := F.alpha_surjective t
+      obtain ⟨y, hm, hh⟩ := (hX s b).1 hx
+      exact ⟨s, rfl, y, hm, hh⟩
+    · have hs : t = F.alpha s := hs
+      subst hs
+      exact (hX s b).2 ⟨y, hm, hh⟩
+  exact (hyloUP F.relator.toMonoRelator (Core.Rel.graph F.alpha)° H F.mem
+    (fun R S s hl t => F.mapDen_local R S s hl t) F.alpha_wf X).1 hstep
+
+/-- The body of `⦇h⦈` is one unfolding `hyloStep` with `Y` for the variable `j`. -/
+theorem Tm.cataBody_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B} {j : Nat}
+    (hj : h.fv.contains j = false) (ρ : Val) (Y : Core.Rel (Obj.fix F).El B.El) :
+    (Tm.comp (.comp (.conv (Tm.alpha (A := F.app fun _ => .fix F) F rfl))
+      (PF.map PF.tmAlg F fun _ => (.var j : Tm (.fix F) B))) h).den (ρ.bind j Y) =
+    hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => h.den ρ (F.toEl y) b) Y := by
+  have mapIff : ∀ (R : Tm (.fix F) B) (ρ' : Val) (s : F.El (Obj.fix F).El) v,
+      (PF.map PF.tmAlg F fun _ => R).den ρ' (F.toEl s) v ↔ ∃ y, v = F.toEl y ∧ F.mapDen (R.den ρ') s y :=
+    fun R ρ' s v => ⟨fun hv => let ⟨y, hy⟩ := F.toEl_surj v; ⟨y, hy.symm, (F.map_den R ρ' s y).1 (hy ▸ hv)⟩,
+      fun ⟨y, hy, hm⟩ => hy ▸ (F.map_den R ρ' s y).2 hm⟩
+  have hh : h.den (ρ.bind j Y) = h.den ρ := (h.den_congr _ _ fun i hi => Val.bind_ne fun e => by
+    subst e; simp [hi] at hj).1
+  have hv : (Tm.var j : Tm (.fix F) B).den (ρ.bind j Y) = Y := Val.bind_apply ρ j Y rfl rfl
+  funext t b
+  refine propext ⟨fun ⟨v, ⟨u, ⟨s, hs, ht⟩, hu⟩, hb⟩ => ?_, fun ⟨s, hs, y, hm, hb⟩ => ?_⟩
+  · have hs : u = F.toEl s := hs
+    subst hs
+    obtain ⟨y, rfl, hm⟩ := (mapIff _ _ s v).1 hu
+    rw [hv] at hm
+    exact ⟨s, ht, y, hm, (congrFun (congrFun hh _) b).mp hb⟩
+  · rw [← hv] at hm
+    exact ⟨F.toEl y, ⟨F.toEl s, ⟨s, rfl, hs⟩, (mapIff _ _ s _).2 ⟨y, rfl, hm⟩⟩, (congrFun (congrFun hh _) b).mpr hb⟩
+
 /-- **B&dM 2.10, the unique fold over `fix F`**: `α X = F(X) h` has the one solution `⦇h⦈ = μY. α° F(Y) h`, read as
-    the program elaborates both (`F(−)` the term `PF.map`, the fold `hylo j` with `j` not free in `h`). It is `hyloUP`
-    at `c = α°`, well-founded by `alpha_wf`; `α` is a bijection (Lambek), so `α X = F(X) h` is `X = α° F(X) h`. -/
+    the program elaborates both (`F(−)` the term `PF.map`, the fold `hylo j` with `j` not free in `h`): `cataUP_core`
+    for the relation, `cataBody_den` for the body. -/
 theorem Tm.cataUP_den {F : PF Obj true} {B : Obj} {X : Tm (.fix F) B} {h : Tm (F.app fun _ => B) B} {j : Nat}
     {what : String} (hj : h.fv.contains j = false := by decide) (ρ : Val)
     (hX : (Tm.comp (Tm.alpha (A := F.app fun _ => .fix F) F rfl) X).den ρ =
       (Tm.comp (PF.map PF.tmAlg F fun _ => X) h).den ρ) :
     X.den ρ = (Tm.hylo j what (.comp (.comp (.conv (Tm.alpha (A := F.app fun _ => .fix F) F rfl))
       (PF.map PF.tmAlg F fun _ => (.var j : Tm (.fix F) B))) h)).den ρ := by
-  -- `F(R)` as a term relates `toEl s` to `v` iff `v` is some `toEl y` with `F(⟦R⟧) s y`
   have mapIff : ∀ (R : Tm (.fix F) B) (ρ' : Val) (s : F.El (Obj.fix F).El) v,
       (PF.map PF.tmAlg F fun _ => R).den ρ' (F.toEl s) v ↔ ∃ y, v = F.toEl y ∧ F.mapDen (R.den ρ') s y :=
     fun R ρ' s v => ⟨fun hv => let ⟨y, hy⟩ := F.toEl_surj v; ⟨y, hy.symm, (F.map_den R ρ' s y).1 (hy ▸ hv)⟩,
       fun ⟨y, hy, hm⟩ => hy ▸ (F.map_den R ρ' s y).2 hm⟩
-  let M := F.relator.toMonoRelator
-  let c : Core.Rel (Obj.fix F).El (F.El (Obj.fix F).El) := (Core.Rel.graph F.alpha)°
-  let H : Core.Rel (F.El B.El) B.El := fun y b => h.den ρ (F.toEl y) b
-  have hstep : X.den ρ = hyloStep M c H (X.den ρ) := by
-    funext t b
-    refine propext ⟨fun hx => ?_, fun ⟨s, hs, y, hm, hh⟩ => ?_⟩
-    · obtain ⟨s, rfl⟩ := F.alpha_surjective t
-      have hr : (Tm.comp (PF.map PF.tmAlg F fun _ => X) h).den ρ (F.toEl s) b :=
+  have hX' : ∀ s b, X.den ρ (F.alpha s) b ↔ ∃ y, F.mapDen (X.den ρ) s y ∧ h.den ρ (F.toEl y) b := fun s b => by
+    refine ⟨fun hx => ?_, fun ⟨y, hm, hh⟩ => ?_⟩
+    · have hr : (Tm.comp (PF.map PF.tmAlg F fun _ => X) h).den ρ (F.toEl s) b :=
         hX ▸ ⟨F.alpha s, ⟨s, rfl, rfl⟩, hx⟩
       obtain ⟨v, hv, hh⟩ := hr
       obtain ⟨y, rfl, hm⟩ := (mapIff X ρ s v).1 hv
-      exact ⟨s, rfl, y, hm, hh⟩
-    · have hs : t = F.alpha s := hs
-      have hr : (Tm.comp (Tm.alpha (A := F.app fun _ => .fix F) F rfl) X).den ρ (F.toEl s) b :=
+      exact ⟨y, hm, hh⟩
+    · have hr : (Tm.comp (Tm.alpha (A := F.app fun _ => .fix F) F rfl) X).den ρ (F.toEl s) b :=
         hX ▸ ⟨F.toEl y, (mapIff X ρ s _).2 ⟨y, rfl, hm⟩, hh⟩
       obtain ⟨u, ⟨s', hs', hu⟩, hx⟩ := hr
       obtain rfl := F.toEl_injective hs'
-      exact (hs.trans hu.symm) ▸ hx
-  have hbody : ∀ Y : Core.Rel (Obj.fix F).El B.El,
-      (Tm.comp (.comp (.conv (Tm.alpha (A := F.app fun _ => .fix F) F rfl))
-        (PF.map PF.tmAlg F fun _ => (.var j : Tm (.fix F) B))) h).den (ρ.bind j Y) = hyloStep M c H Y := by
-    intro Y
-    have hh : h.den (ρ.bind j Y) = h.den ρ := (h.den_congr _ _ fun i hi => Val.bind_ne fun e => by
-      subst e; simp [hi] at hj).1
-    have hv : (Tm.var j : Tm (.fix F) B).den (ρ.bind j Y) = Y := Val.bind_apply ρ j Y rfl rfl
-    funext t b
-    refine propext ⟨fun ⟨v, ⟨u, ⟨s, hs, ht⟩, hu⟩, hb⟩ => ?_, fun ⟨s, hs, y, hm, hb⟩ => ?_⟩
-    · have hs : u = F.toEl s := hs
-      subst hs
-      obtain ⟨y, rfl, hm⟩ := (mapIff _ _ s v).1 hu
-      rw [hv] at hm
-      exact ⟨s, ht, y, hm, (congrFun (congrFun hh _) b).mp hb⟩
-    · rw [← hv] at hm
-      exact ⟨F.toEl y, ⟨F.toEl s, ⟨s, rfl, hs⟩, (mapIff _ _ s _).2 ⟨y, rfl, hm⟩⟩, (congrFun (congrFun hh _) b).mpr hb⟩
-  show X.den ρ = Core.Rel.mu fun Y => _
-  simp only [hbody]
-  exact (hyloUP M c H F.mem (fun R S s hl t => F.mapDen_local R S s hl t) F.alpha_wf (X.den ρ)).1 hstep
+      exact hu ▸ hx
+  refine (PF.cataUP_core (fun y b => h.den ρ (F.toEl y) b) (X.den ρ) hX').trans ?_
+  show _ = Core.Rel.mu fun Y => _
+  simp only [Tm.cataBody_den hj ρ]
 
 end Cata
 
