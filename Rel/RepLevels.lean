@@ -954,4 +954,36 @@ theorem fix_ar {F : Lang.PF Obj true} {m : USize} {f : Lang.PF.Cols false F m} {
   congr 1
   simp [Lang.PF.rowsImpl_eq]
 
+/-- A cell bound's word as the natural it stands for (`Int64.toInt.toNat`); `0` past the column. -/
+def cellWord {n : USize} (x : Arr .i64 n) (i : Nat) : Nat := ((ColB.rowsImpl (o := false) x)[i]?.getD 0).toInt.toNat
+
+/-- A word whose `Int64` value is nonnegative is the `UInt64` of that value. -/
+theorem word_of_toInt (w : UInt64) (h : 0 ≤ w.toInt64.toInt) : w = w.toInt64.toInt.toNat.toUInt64 := by
+  have e : w.toInt64.toBitVec.toNat = w.toNat := rfl
+  unfold Int64.toInt BitVec.toInt at *
+  have hw := w.toNat_lt
+  have : w.toNat < 2 ^ 63 := by split at h <;> omega
+  split
+  · simp [Nat.toUInt64] <;> omega
+  · omega
+
+theorem cellWord_get {n : USize} (x : Arr .i64 n) {i : Nat} (hi : i < n.toNat) :
+    cellWord x i = (x.get ⟨i, hi⟩).toInt.toNat := by
+  have e : (ColB.rowsImpl (o := false) x)[i]?.getD 0 = x.get ⟨i, hi⟩ := by
+    rw [ColB.rowsImpl_eq]; simp [ColB.get, hi]
+  rw [cellWord, e]
+
+theorem cellWord_nil {n : USize} (x : Arr .i64 n) {i : Nat} (hi : ¬ i < n.toNat) : cellWord x i = 0 := by
+  have e : (ColB.rowsImpl (o := false) x)[i]?.getD 0 = 0 := by
+    rw [ColB.rowsImpl_eq]; simp [hi]
+  rw [cellWord, e]; rfl
+
+/-- A cell bound in `[0, m]` has its raw word equal to `cellWord`'s natural. -/
+theorem cellWord_hse {n : USize} (x : Arr .i64 n) {i : Nat} (hi : i < n.toNat) (h : 0 ≤ (x.get ⟨i, hi⟩).toInt) :
+    (raw .i64 n x.enc)[i]?.getD 0 = (cellWord x i).toUInt64 := by
+  rw [cellWord_get x hi]
+  have g := Arr.get_i64 x ⟨i, hi⟩
+  rw [g] at h ⊢
+  exact word_of_toInt _ h
+
 end Rel
