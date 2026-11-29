@@ -184,7 +184,8 @@ syntax (name := rPair) "⟨" rel,+ "⟩" : rel
 -- `⟦R₁,…,Rₙ⟧ : A ⟶ [B]`: `x ↦ [b₁,…,bₙ]` with `x Rᵢ bᵢ`, right-nested `cons`, the last `Rₙ τ` (`prim`)
 syntax (name := rList) "⟦" rel,+ "⟧" : rel
 -- `⟨v ∈ V ↦ e⟩`: the pair of `e` at each element `v` of the finite object `V`, left-nested as a schema is (F1)
-syntax (name := rEach) "⟨" relWord "∈" relWord "↦" rel "⟩" : rel
+-- high priority: `⟨e ∈ θ ↦ b⟩` also reads as a one-item `rPair` of the infix terms, which must not make a choice node
+syntax (name := rEach) (priority := high) "⟨" relWord "∈" relWord "↦" rel "⟩" : rel
 syntax (name := rJunc) "[" rel "," rel "]" : rel
 -- the left fold `⦇R⦈`, `R : 1 + V×E ⟶ V`, index 0 first: on arrays a program reads it from `inl R`, `inr R` (`elabE`)
 syntax (name := rFold1) "⦇" rel,+ "⦈" : rel
