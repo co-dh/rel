@@ -103,4 +103,66 @@ theorem colCatB_builds (hT : TagOff) {n₁ n₂ a b : Nat} {n1v n2v N : USize} {
   simp only [col1, pure_bind]
   exact hkk fg3 _ r1 _ he hfe ho (fun h => get_app (hE h)) (get_app hr1) hr
 
+/-- **`code2B` builds `Vals.code2`'s answer** `hc`: `code2B_builds` with the model's kernel answers read off the
+    unfolded `Vals.code2` (as `compBitsBody_builds` does for its one `code2`); `hP` is `CompBitsPre`'s `CodePre` clause. -/
+theorem code2B_ok (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A : Obj) {a b : USize}
+    {x : Vals A a} {y : Vals A b} {xs ys : Cols} {fg : Array Fun × Array Fun} {rs : Array Val} {n₁ n₂ : Nat}
+    {k : USize} {e1 e2 : Enc} {Zs : (N : USize) × Vals A N × Enc}
+    {kk : Nat × Nat × Nat × Nat × Cols × Nat → Bld (Array Nat)} {out : Array Val}
+    (hxs : ColsOf A xs) (hys : ColsOf A ys) (hx : (Cols.regs xs).mapM (fun i => rs[i]?) = some x.regVals)
+    (hy : (Cols.regs ys).mapM (fun i => rs[i]?) = some y.regVals) (h1 : rs[n₁]? = some (.size a))
+    (h2 : rs[n₂]? = some (.size b)) (hlt : a.toNat + b.toNat < 2 ^ 63) (hc : Vals.code2 x y = .ok (k, e1, e2, Zs))
+    (hP : ∀ N Z, catRows a b = .ok N → ValsB.concat N x y = .ok Z → CodePre Z) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a' b' c' d' : Nat) (zs : Cols) (e' : Nat),
+      (∃ x, fg2.1 = fg.1 ++ x) → GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → Cols.shape zs = Cols.shape xs →
+      (Cols.regs zs).mapM (fun i => R[i]?) = some Zs.2.1.regVals →
+      [a', b', c', d', e'].mapM (fun i => R[i]?) =
+        some [.size k, Reg.put e1, Reg.put e2, .size Zs.1, Reg.put Zs.2.2] →
+      ∃ fg', Builds abiOf fg2 fg' (kk (a', b', c', d', zs, e')) R out) :
+    ∃ fg', Builds abiOf fg fg' (code2B n₁ n₂ xs ys >>= kk) rs out := by
+  unfold Vals.code2 at hc
+  obtain ⟨N, hp, h2a⟩ := except_bind_ok hc
+  obtain ⟨sh, hsh, h2b⟩ := except_bind_ok h2a
+  obtain ⟨Z, hZ, h2c⟩ := except_bind_ok h2b
+  obtain ⟨⟨k2, c2, rep2⟩, hcz, h2d⟩ := except_bind_ok h2c
+  obtain ⟨e1', hg1, h2e⟩ := except_bind_ok h2d
+  obtain ⟨e2', hg2, h2f⟩ := except_bind_ok h2e
+  unfold Vals.code at hcz
+  obtain ⟨esZ, hesZ, hcz⟩ := except_bind_ok hcz
+  obtain ⟨⟨vsZ, pZ⟩, haZ, hcz⟩ := except_bind_ok hcz
+  obtain ⟨⟨kZ, gZ, fZ⟩, hkZ, hcz⟩ := except_bind_ok hcz
+  obtain ⟨cZ, hcZ, hcz⟩ := except_bind_ok hcz
+  obtain ⟨dZ, hdZ, hcz⟩ := except_bind_ok hcz
+  have hi1 := Except.ok.inj hcz
+  simp only [Prod.mk.injEq] at hi1
+  obtain ⟨rfl, rfl, rfl⟩ := hi1
+  have hi2 := Except.ok.inj h2f
+  simp only [Prod.mk.injEq] at hi2
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := hi2
+  obtain ⟨zz, hzz, rr, hrr⟩ := hP N Z hp hZ esZ vsZ pZ kZ gZ fZ hesZ haZ hkZ
+  exact code2B_builds hT h63 A hxs hys hx hy h1 h2 hlt hp hZ hsh hesZ haZ hkZ hzz hrr hcZ hdZ hg1 hg2 hfo hkk
+
+/-- The kernel facts `ldivBitsB_builds` leaves open for `Tab.ldivBits R S UB UC`, as `CompBitsPre` does for `compBits`:
+    the `2^63` bounds of the three `code2` joins and of the two `colCat`s over `UC`, `CodePre` of the three joined sides,
+    `bitMatrix`'s plan answers, `colCat`'s answer read as one `kscan .first` stream (`colCatB_builds`' `hk`), and where
+    `whereCol (ka * kc) o` agrees with the plan's `whereB`, `.rdiv`, `.rmod` (`ldivMat`'s output, as `compMat`'s). -/
+def LdivBitsPre {A B C : Obj} (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop :=
+  R.n.toNat + S.n.toNat < 2 ^ 63 ∧ R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63 ∧
+  (∀ N Z, catRows R.n S.n = .ok N → ValsB.concat N R.key S.key = .ok Z → CodePre Z) ∧
+  (∀ N Z, catRows R.n UB.n = .ok N → ValsB.concat N R.val UB.val = .ok Z → CodePre Z) ∧
+  (∀ N Z, catRows S.n UC.n = .ok N → ValsB.concat N S.val UC.val = .ok Z → CodePre Z) ∧
+  (∀ n na w r c m, bitMatrix n na w r c = .ok m → ∃ wcol mc ac one f1 f2,
+    kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n w.toUInt64 = .ok wcol ∧
+    kscan .mul false .i64 .i64 n none [(n, r), (n, wcol)] [] [] = .ok (mc, f1) ∧
+    kscan .add false .i64 .i64 n none [(n, mc), (n, c)] [] [] = .ok (ac, f2) ∧
+    kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n 1 = .ok one ∧ kscatter .last n ac one (na * w) 0 = .ok m) ∧
+  (∀ n₁ n₂ a b N c, colCat n₁ n₂ a b = .ok (N, c) →
+    ∃ f, kscan .first false .i64 .i64 N none [(n₁, a), (n₂, b)] [] [] = .ok (c, f)) ∧
+  (∀ kb kc o zb zc, Tab.ldivMat R S UB UC = .ok (kb, kc, o, zb, zc) → ∀ M sel, whereCol (kb * kc) o = .ok (M, sel) →
+    WhereAgree (kb * kc) M o sel ∧ ∃ wcol, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) M kc.toUInt64 = .ok wcol ∧
+      (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rdiv, kc.toUInt64)] = .ok d →
+        ∃ f, kscan .div false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)) ∧
+      (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rmod, kc.toUInt64)] = .ok d →
+        ∃ f, kscan .mod false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)))
+
 end Rel.Lang.Plan

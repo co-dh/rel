@@ -73,11 +73,13 @@ def compBits (R : Tab A B) (S : Tab B C) : Except String (Tab A C) := do
 /-- **`R \ S` within `UB`, `UC` on a bit matrix** (`ldivDen`): `S` as `ka` rows (keys, numbered with `R.key`'s) of `kc`
 bits (values, numbered with `UC`'s), plus row `ka` holding `ran UC`; `R`'s rows grouped by value over `ran R ∪ ran UB`
 (`kb` groups), each the `∧` of the rows of its keys (`kbitrows true`). A value of no `R` row is given the one row `ka`,
-so its `∧` is `ran UC`: the vacuous part `(ran UB − ran R) × ran UC`. -/
-def ldivBits (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Except String (Tab B C) := do
+so its `∧` is `ran UC`: the vacuous part `(ran UB − ran R) × ran UC`. This is the matrix `o` with `kb`, `kc` and the
+joined sides (`zb`, `rb`), (`zc`, `rc`) it is read back over. -/
+def ldivMat (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) :
+    Except String (USize × USize × Enc × ((N : USize) × Vals B N × Enc) × ((N : USize) × Vals C N × Enc)) := do
   let (ka, aR, aS, _) ← Vals.code2 R.key S.key
-  let (kb, bR, _, ⟨_, zb, rb⟩) ← Vals.code2 R.val UB.val
-  let (kc, cS, cU, ⟨_, zc, rc⟩) ← Vals.code2 S.val UC.val
+  let (kb, bR, _, zb) ← Vals.code2 R.val UB.val
+  let (kc, cS, cU, zc) ← Vals.code2 S.val UC.val
   if 2 ^ 63 ≤ (ka.toNat + 1 + kb.toNat) * kc.toNat + kb.toNat then
     throw s!"ldivBits: {ka} or {kb} rows of {kc} bits past 2^63"
   let cnt ← kscatter .add R.n bR (← colConst R.n 1) kb 0
@@ -87,7 +89,12 @@ def ldivBits (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Except 
   let (ends, idx) ← csr N kb gid ix
   let (NS, r) ← colCat S.n UC.n aS (← colConst UC.n ka.toUInt64)
   let (_, c) ← colCat S.n UC.n cS cU
-  Tab.ofBits kb kc (← kbitrows true kc (ka + 1) N kb ends idx (← bitMatrix NS (ka + 1) kc r c)) zb rb zc rc
+  pure (kb, kc, ← kbitrows true kc (ka + 1) N kb ends idx (← bitMatrix NS (ka + 1) kc r c), zb, zc)
+
+/-- `ldivMat`'s matrix read back as rows (`Tab.ofBits`). -/
+def ldivBits (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Except String (Tab B C) := do
+  let (kb, kc, o, ⟨_, zb, rb⟩, ⟨_, zc, rc⟩) ← ldivMat R S UB UC
+  Tab.ofBits kb kc o zb rb zc rc
 
 /-- The most bits a matrix `compSel`, `ldivSel` build (`doc/rel-architecture.zh.typ` §4, `bitrows`). -/
 def bitsMax : Nat := 2 ^ 27
