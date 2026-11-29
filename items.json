@@ -5301,12 +5301,12 @@
   },
   {
     "id": "9.9b",
-    "mark": "▶",
+    "mark": "✓",
     "sha": "",
     "deps": [],
     "content": "rel diagram exporter: read rel_program theorem calc via rel parser/Tm, emit the same diagram data as freyd strdiag.typ (copy or shared typst package)",
     "what": "让 typst 的 string diagram 生成器（strdiag）直接读真实的 rel_program 推导画图，导出器放在 rel 里，经 parser 读 calc，不做字符串匹配。",
-    "hold": "parent of 9.9b-P1..P5; pieces running or waiting on their deps",
+    "hold": null,
     "note": "owner chose D 2026-11-26 (deferred, 7b44c16); deps 9.6 9.8 9.10 done; design A+D decided by principle (dpanel = companion style; walk parser Expr, no string match); plan /data/tmp/diag-exp/plan.md"
   },
   {
@@ -5410,10 +5410,10 @@
   },
   {
     "id": "9.9b-P6",
-    "mark": "▶",
-    "sha": "",
+    "mark": "✓",
+    "sha": "7e5b29c",
     "deps": [],
-    "note": "",
+    "note": "root: unclosed lanes left at LIVE; one colour per lane is right (every lane is the one functor [−])",
     "content": "cylLaws render: panel 3 est(R) wire bulges left, left wires overlap genFold bar; lanes uncoloured and unlettered vs freyd",
     "what": "修正 cylLaws 图的排版：第 3 张图的连线绕弯、与 bead 重叠，lane 没有颜色和字母。",
     "hold": null
