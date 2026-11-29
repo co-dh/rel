@@ -44,4 +44,17 @@ run_meta do
   | .ok _ => throwError "α elaborated to something but the array's [nil, cons] under Pre.alpha"
   | .error e => throwError "α: {e.msg}"
 
+-- LF-6b: the declared view fixes the direction: the step π₂ (the accumulator) keeps the seed under cons, the last element under snoc
+open Rel.Programs.prelude in
+rel_program fixFoldDir where
+    obj N = 0…9
+    obj K = {a}
+    obj L(A, X) = 1 + (A×X)
+    obj R(A, X) = 1 + (X×A)
+    x : K ⟶ [N] ≜ {(a,1 2 3)}
+    sR : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
+    sL : fix(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
+    test x sR = {(a,0)}
+    test x sL = {(a,3)}
+
 end Rel.Lang.TestFixFold

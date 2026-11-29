@@ -64,4 +64,39 @@ rel_program fixListBad where
     obj T = fix(G)
     idT : T ⟶ T ≜ 𝟙
 
+-- LF-6b: `⦇h⦈` reads its algebra from the declared view: one text, the array `[1 2 3]`, the two results of §2.2
+open Rel.Programs.prelude in
+rel_program fixFold where
+    obj N = 0…9
+    obj K = {a}
+    obj L(A, X) = 1 + (A×X)
+    obj R(A, X) = 1 + (X×A)
+    obj NE(A, X) = A + (A×X)
+    x : K ⟶ [N] ≜ {(a,1 2 3)}
+    sR : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈
+    sL : fix(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈
+    s1 : fix(NE(N)) ⟶ N ≜ ⦇[𝟙, π₁]⦈
+    test x sR = {(a,1)}
+    test x sL = {(a,0)}
+    test x s1 = {(a,1)}
+    test x s1 = x fold1(𝟙, π₁)
+    test x 𝟙 sR = x sR
+    test nil s1 = 𝟘
+
+/-- error: line 92, col 5: `s` is declared fix(L(N)) ⟶ N, but its body is [α] ⟶ N -/
+#guard_msgs in
+open Rel.Programs.prelude in
+rel_program fixFoldBare where
+    obj N = 0…9
+    obj L(A, X) = 1 + (A×X)
+    s : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈ 𝟙
+
+/-- error: line 100, col 27: ⦇h⦈ʳ on a declared fix(…): the declaration fixes the fold; write ⦇h⦈ -/
+#guard_msgs in
+open Rel.Programs.prelude in
+rel_program fixFoldRight where
+    obj N = 0…9
+    obj L(A, X) = 1 + (A×X)
+    sR' : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈ʳ
+
 end Rel.Lang.TestFixObj
