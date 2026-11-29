@@ -156,15 +156,25 @@ theorem Lang.PF.nX_spec : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} �
             show _ = UInt64.ofNat 0
             have := (Opt.isNul_eq_false x i).1 (by simpa using hn)
             rw [this]; rfl
-        | _ => sorry
-      | one =>
+        | one => exact nomatch (Obj.band_some hh).2
+        | X => exact nomatch (Obj.band_some hh).2
+        | sum _ _ _ => exact nomatch (Obj.band_some hh).2
+        | prod _ _ _ => exact nomatch (Obj.band_some hh).2
+      | one | const _ =>
         simp only [Lang.PF.nX, hv] at h
-        obtain ⟨s, r⟩ := colConst_get h
-        refine ⟨s, fun i => ?_⟩
+        obtain ⟨sz, r⟩ := colConst_get h
+        refine ⟨sz, fun i => ?_⟩
         rw [r i i.2]
-        trace_state
-        sorry
-      | _ => sorry
+        cases g with
+        | const A =>
+          simp only [Lang.PF.row, hv, sumRowOf, Lang.PF.Sh]
+          cases Lang.PF.optEl _ _ hh _ <;> rfl
+        | one => exact nomatch (Obj.band_some hh).2
+        | X => exact nomatch (Obj.band_some hh).2
+        | sum _ _ _ => exact nomatch (Obj.band_some hh).2
+        | prod _ _ _ => exact nomatch (Obj.band_some hh).2
+      | sum _ _ _ => exact nomatch (Obj.band_some hh).1
+      | prod _ _ _ => exact nomatch (Obj.band_some hh).1
     · simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok'] at h
       obtain ⟨a, ha, w, hw, d₀, hd₀, d, hd, m, hm, h⟩ := h
       obtain ⟨-, ra⟩ := Lang.PF.nX_spec x ha
@@ -186,5 +196,24 @@ theorem Lang.PF.nX_spec : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} �
       simp only [Lang.PF.row, hv, sumRowOf]
       split <;> simp [Lang.PF.Sh]
       · rw [UInt64.add_comm]; exact UInt64.sub_add_cancel _ _
+
+/-- `Arr.of` keeps the payload it accepts. -/
+theorem Arr.of_enc {t : QAtomicType} {n : USize} {e : Enc} {w : String} {y : Arr t n} (h : Arr.of t n e w = .ok y) :
+    y.enc = e := by
+  unfold Arr.of at h
+  split at h
+  · split at h
+    · cases h; rfl
+    · cases h
+  · cases h
+
+/-- **`Lang.PF.childCount` is the number of `X` places of each shape row**: row `i` is `F`'s count of `Lang.PF.row c i`,
+as an `i64` (the count mod `2^64`: a shape's count is not bounded below `2^63` for an arbitrary `F`). -/
+theorem Lang.PF.childCount_spec {F : Lang.PF Obj true} {m : USize} (c : Lang.PF.Cols false F m) {y : Arr .i64 m}
+    (h : Lang.PF.childCount c = .ok y) (i : Fin m.toNat) :
+    y.get i = (UInt64.ofNat (F.Sh.2 (Lang.PF.row c i))).toInt64 := by
+  simp only [Lang.PF.childCount, bind, Except.bind_eq_ok'] at h
+  obtain ⟨e, he, hy⟩ := h
+  rw [Arr.get_i64, Arr.of_enc hy, (Lang.PF.nX_spec c he).2 i]
 
 end Rel
