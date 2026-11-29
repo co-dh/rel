@@ -20,4 +20,114 @@ def Tab.cataRounds {K V : Obj} (step : Nat → Tab K V → Except String (Tab K 
   | 0, V => pure V
   | n + 1, V => do Tab.cataRounds step n (← (← step n V).pack)
 
+/-! ### `rollF`: the inverse of `Lang.PF.unroll` on columns (architecture §8.7.1)
+
+A level of the fold holds `n` shape rows of `F` (`Lang.PF.Cols`, no value at an `X` place) and the `k` values of the
+children, row after row, each row's in the order of its `X` places. `rollF` puts them back into the column of `F(B)`:
+row `i` takes the next `Sh.2` (its shape) values (`Lang.PF.join`). The first child of row `i` is the prefix sum of the
+counts below it; a summand reads its children at that offset on the rows its tag gives it, and at `k` on the others, the
+row `k` of the children being one null row appended (`ValsB.concat`), so an unowned row gathers a null. -/
+
+open Rel.Kernel Rel.Verify
+
+/-- `G` is the place `X` itself. -/
+def Lang.PF.isX : {b : Bool} → Lang.PF Obj b → Bool
+  | _, .X _ => true
+  | _, _ => false
+
+/-- The `X` places of each of the `n` shape rows of `G`, as `i64` words: a sum reads its tag's summand's count. A band
+sum `1 + t` has no `X` place; `X + t` would need the nulls of its band as a count, and is refused. -/
+def Lang.PF.rollCnt : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o G n → Except String Enc
+  | _, _, .one, n, _ => colConst n 0
+  | _, _, .const _, n, _ => colConst n 0
+  | _, _, .X _, n, _ => colConst n 1
+  | _, _, .prod _ _ _, n, x => do colMap .add n (← Lang.PF.rollCnt x.1) (← Lang.PF.rollCnt x.2)
+  | _, _, .sum f g _, n, s => match scView _ s with
+    | .opt _ _ => if f.isX then throw "rollF: a sum X + t with a band column has no count of X places (nulls are not read as a count)" else colConst n 0
+    | .gen _ tag x y => do
+      let a ← Lang.PF.rollCnt (G := f) x
+      colMap .add n a (← colMap .mul n tag.enc (← colMap .sub n (← Lang.PF.rollCnt (G := g) y) a))
+
+/-- **`F(B)` from the shape columns `S` and the children `C`**: row `i` of `G` takes, at the first child index `ix[i]`,
+the values of its `X` places from `C` (`Bt`: `C` and one null row, the index `k` of an unowned row). A product reads its
+second factor after the first's count (`min` with `k` keeps an unowned row at `k`), a sum its summands at `ix` where the
+tag selects them and at `k` elsewhere (`ix + tag·(k - ix)`, `k - tag·(k - ix)`). Where `F(B)`'s sum is a band `1 + t`
+(`B = t`) the column is the right summand's, null where the tag is `false`. -/
+def Lang.PF.rollGo {B : Obj} {k : USize} (C : ValsB false B k) (Bt : ValsB true B (k + 1)) :
+    {o b : Bool} → (G : Lang.PF Obj b) → {n : USize} → Enc → Lang.PF.Cols o G n →
+    Except String (ValsB o (G.app fun _ => B) n)
+  | _, _, .one, _, _, _ => pure ()
+  | _, _, .const _, _, _, x => pure x
+  | false, _, .X _, n, ix, _ => ValsB.gather n ix C
+  | true, _, .X _, n, ix, _ => ValsB.gather n ix Bt
+  | _, _, .prod f g _, n, ix, x => do
+    let ix₂ ← colMap .min n (← colMap .add n ix (← Lang.PF.rollCnt x.1)) (← colConst n k.toUInt64)
+    pure (← Lang.PF.rollGo C Bt f ix x.1, ← Lang.PF.rollGo C Bt g ix₂ x.2)
+  | _, _, .sum f g _, n, ix, s => match scView _ s with
+    | .opt (t := t) _ x => do
+      if f.isX then throw "rollF: a sum X + t with a band column has no count of X places (nulls are not read as a count)"
+      match h : Obj.band (f.app fun _ => B) (g.app fun _ => B) with
+      | .some t' => if ht : t = t' then pure (ValsB.ofOpt h (ht ▸ x)) else throw "rollF: the band atoms differ"
+      | .none => throw "rollF: a band at F(1) and none at F(B)"
+    | .gen _ tag x y => do
+      let kk ← colConst n k.toUInt64
+      let td ← colMap .mul n (← colMap .sub n kk ix) tag.enc
+      let r₁ ← Lang.PF.rollGo C Bt f (← colMap .add n ix td) x
+      let r₂ ← Lang.PF.rollGo C Bt g (← colMap .sub n kk td) y
+      match h : Obj.band (f.app fun _ => B) (g.app fun _ => B) with
+      | .none => pure (ValsB.ofGen h tag r₁ r₂)
+      | .some t => match ValsB.asOpt t r₂ with
+        | .some b => pure (ValsB.ofOpt h b)
+        | .none => throw "rollF: a band at F(B) whose right summand is no atom column"
+
+/-- **`rollF`**: the `n` rows of `F(B)` from their shape columns `S` and the `k` children `C` in child order
+(`Lang.PF.unroll`'s inverse). The counts' prefix sums give each row's first child; they must total `k`. -/
+def Tab.rollF {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} (S : Lang.PF.Cols false F n) (C : Vals B k) :
+    Except String (Vals (F.app fun _ => B) n) := do
+  if 2 ^ 63 ≤ n.toNat + k.toNat + 1 then throw s!"rollF: {n} rows and {k} children past 2^63"
+  let c ← Lang.PF.rollCnt S
+  match hP : colPrefix .add n c with
+  | .error e => throw e
+  | .ok P =>
+    let tot := lastCount n P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2
+    if tot ≠ k.toNat then throw s!"rollF: the shapes have {tot} X places, {k} children given"
+    let Bt ← ValsB.concat (k + 1) (Vals.lift C) (← Vals.zeros B 1)
+    Lang.PF.rollGo C Bt F (← colMap .sub n P c) S
+
+/-- `fix(1 + X)`, the naturals. -/
+abbrev Nat1 : Lang.PF Obj true := .sum .one (.X 0) rfl
+
+/-- Two rows of `Nat1(fix Nat1)`: `inl ()` and `inr` of the tree `inr inl` stored at depth `d₀`. -/
+def nat1X (d₀ : UInt64) : Vals (Nat1.app fun _ => .fix Nat1) 2 :=
+  ValsB.ofGen (a := .one) (b := .fix Nat1) rfl (Arr.bools 2 (· == 1)) ()
+    ⟨1, Opt.ofArr (Arr.ofFn .i64 2 fun _ => 0), Opt.ofArr (Arr.ofFn .i64 2 fun j => j.1.toUInt64),
+      Arr.ofFn .i64 1 fun _ => d₀, (Arr.bools 1 fun _ => false, (), ())⟩
+
+/-- The one child of `nat1X`: the tree `inl ()`. -/
+def nat1K : Vals (.fix Nat1) 1 := ⟨1, Arr.ofFn .i64 1 fun _ => 0, Arr.ofFn .i64 1 fun _ => 1,
+  Arr.ofFn .i64 1 fun _ => 0, (Arr.bools 1 fun _ => false, (), ())⟩
+
+/-- The two children of `binX`: the leaf `inl ()` twice, over one shape row. -/
+def binK : Vals (.fix Bin) 2 := ⟨1, Arr.ofFn .i64 2 fun _ => 0, Arr.ofFn .i64 2 fun _ => 1,
+  Arr.ofFn .i64 1 fun _ => 0, (Arr.bools 1 fun _ => false, (), ((), ()))⟩
+
+-- `unroll` then `rollF` rebuilds the rows: the trees `α` makes of the rolled rows are those of the input
+#guard (do
+    let (r, _) ← Lang.PF.unroll Nat1 Nat1 (nat1X 5)
+    let T ← Tab.alpha (← Tab.rollF (B := .fix Nat1) (Lang.PF.ofV r) nat1K)
+    let T₀ ← Tab.alpha (nat1X 5)
+    pure (T.n == 2 && T.toList.map (·.2.1) == T₀.toList.map (·.2.1) &&
+      T.toList.map (·.2.1) == [[.inl ()], [.inr (), .inl ()]]) : Except String Bool) matches .ok true
+#guard (do
+    let (r, _) ← Lang.PF.unroll Bin Bin (binX 7 3)
+    let T ← Tab.alpha (← Tab.rollF (B := .fix Bin) (Lang.PF.ofV r) binK)
+    let T₀ ← Tab.alpha (binX 7 3)
+    pure (T.n == 2 && T.toList.map (·.2.1) == T₀.toList.map (·.2.1) &&
+      T.toList.map (·.2.1) == [[.inl ()], [.inr ((), ()), .inl (), .inl ()]]) : Except String Bool) matches .ok true
+-- the shapes count 3 `X` places, 2 children given
+#guard (do
+    let (r, _) ← Lang.PF.unroll Bin Bin (binX 7 3)
+    Tab.rollF (B := .fix Bin) (Lang.PF.ofV r) (⟨1, Arr.ofFn .i64 1 fun _ => 0, Arr.ofFn .i64 1 fun _ => 1,
+      Arr.ofFn .i64 1 fun _ => 0, (Arr.bools 1 fun _ => false, (), ((), ()))⟩ : Vals (.fix Bin) 1) : Except String _) matches .error _
+
 end Rel
