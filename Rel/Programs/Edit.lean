@@ -38,7 +38,7 @@ rel_program edit where
 
        `fstcol` is the first column, the edit sequences that delete a prefix of `x` (p.228 `fstcol = tails · list del`). -/
 
-    fstcol(x : 1 ⟶ [A]) : 1 ⟶ [[A+(A+A)]] ≜ x F(del) ⦇[nil τ, ⟨π₁,⟨π₁ last,π₂⟩snoc⟩snoc]⦈   -- the prefixes of list(del) x
+    fstcol(x : 1 ⟶ [A]) : 1 ⟶ [[A+(A+A)]] ≜ x F(del) ⦇[nil τ, ⟨π₁,⟨π₁ take({(∗,-1)}) at(0),π₂⟩snoc⟩snoc]⦈   -- the prefixes of list(del) x
 
     /- `base'(b,u)` is the one-element array holding `u` then the insertion of `b` (p.229, `base(b,u) = [[ins(b)]⧺u]`). -/
 

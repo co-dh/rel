@@ -18,11 +18,11 @@ rel_program takeDrop where
     test x take(m1) = {(a, [2]), (b, [1])}
     test x drop(p1) = {(a, 1 2), (b, [])}
     test x drop(m1) = {(a, 3 1), (b, [])}
-    test x take(p1) at(0) = x head
-    test x take(m1) at(0) = x last
+    test x take(p1) at(0) = x cons° π₁
+    test x take(m1) at(0) = x snoc° π₂
     test x take(m1) at(0) = {(a, 2), (b, 1)}
-    test x drop(p1) = x tail
-    test x drop(m1) = x init
+    test x drop(p1) = x cons° π₂
+    test x drop(m1) = x snoc° π₁
     test x ⟨take(p2), drop(p2)⟩cat ⊑ x
 
 end Rel.Lang.Test

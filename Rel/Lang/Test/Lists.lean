@@ -20,7 +20,7 @@ rel_program lists where
     print ⟨x,y⟩zip
     print ⟨x,{(a,4),(b,6)}⟩snoc
     print x snoc°
-    print x init
+    print x drop({(∗,-1)})
     print x inits concat
     print y perm
     print z setify
@@ -41,7 +41,7 @@ rel_program lists where
   "⟨x, y⟩ zip = {(a, [(3, 7)]), (b, (1, 8) (5, 9))}",
   "⟨x, {(a, 4), (b, 6)}⟩ snoc = {(a, 3 1 2 4), (b, 1 5 6)}",
   "x snoc° = {(a, (3 1, 2)), (b, ([1], 5))}",
-  "x init = {(a, 3 1), (b, [1])}",
+  "x drop({(∗, -1)}) = {(a, 3 1), (b, [1])}",
   "x inits concat = {(a, 3 3 1 3 1 2), (b, 1 1 5)}",
   "y perm = {(a, [7]), (b, 8 9), (b, 9 8)}",
   "z setify = {(a, 1 2 3)}",

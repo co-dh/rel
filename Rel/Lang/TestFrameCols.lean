@@ -36,8 +36,8 @@ rel_program frameCols where
     test summarize(F(x π₂) sum, x) = {(∗,27)}
     test count(x) = {(∗,8)}
     test summarize(F(x π₂) ⟨sum, length⟩div, x) = {(∗,3)}
-    test summarize(F(x π₂) Λ(∋) last, x) = {(∗,7)}
-    test summarize(F(x π₂) Λ(∋) head, x) = {(∗,1)}
+    test summarize(F(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,7)}
+    test summarize(F(x π₂) Λ(∋) at(0), x) = {(∗,1)}
     test summarize(F(x π₁), x) = {(∗,B A B C A C B A)}
     -- the pair: rows where both frames have one; `|||` (hstack): none unless the lengths agree
     test ⟨x, z⟩ = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}

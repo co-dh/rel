@@ -36,7 +36,7 @@ rel_program queryN where
     -- Q4: sorted by key, (key, running sum of the value within the key)
     q4(x : N ⟶ N×N) : N ⟶ N×N ≜ ⟨s π₁, sumsBy(s π₁, s π₂)⟩ where s ≜ sortBy(π₁, x)
     -- Q4': on `r` = Q4's frame, the last running sum of each key is the key's total
-    q4t(r : N ⟶ N×N) : N ⟶ N×N ≜ aggregate(π₁, F(r π₂) last, r)
+    q4t(r : N ⟶ N×N) : N ⟶ N×N ≜ aggregate(π₁, F(r π₂) take({(∗,-1)}) at(0), r)
 
     -- dimension keys 0…49 only: (p, p+1)
     dim50 : N ⟶ N×N ≜ k50 ⟨𝟙, succ⟩
