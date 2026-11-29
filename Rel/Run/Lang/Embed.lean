@@ -759,12 +759,15 @@ def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : Lis
   let reg := Expand.relRegistry.getState env
   let progs ← homes.mapM fun m => return (m, ← programOf m)
   let resOf (h : Name) : String → Found :=
-    if h == n then (resolverAt env opts reg ns os).1 else
+    -- a re-read sees the scope `define` saw, where the constants under `n` were not yet declared
+    if h == n then (resolverAt env opts reg ns os n.isPrefixOf).1 else
     match reg.progs.find? (·.1 == h) with
     | some (_, ns, os) => (resolverAt env opts reg ns os).1
     | none => fun _ => .none
   let calls ← liftTermElabM reg.call?
-  match ← liftTermElabM (Expand.read calls progs prog n resOf (thmSigs := (reg.thms.lookup ·))).run with
+  let seen (c : Name) := !n.isPrefixOf c
+  match ← liftTermElabM (Expand.read (fun c => if seen c then calls c else none) progs prog n resOf
+    (thmSigs := fun c => if seen c then reg.thms.lookup c else none)).run with
   | .error e => throwError "{e}"
   | .ok r => pure r
 

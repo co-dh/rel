@@ -1341,11 +1341,12 @@ def finOfConst (env : Environment) (opts : Options) (c : Name) : Except String (
 /-- The resolver in the namespace `ns` with the `open`s `opens` (module design §2.3): Lean's `resolveGlobalName`
     gives the candidates of a written name, the registry keeps its own; and whether a written prefix is a
     namespace. -/
-def resolverAt (env : Environment) (opts : Options) (reg : Expand.Registry) (ns : Name) (opens : List OpenDecl) :
+def resolverAt (env : Environment) (opts : Options) (reg : Expand.Registry) (ns : Name) (opens : List OpenDecl)
+    (hide : Name → Bool := fun _ => false) :
     (String → Found) × (String → Bool) :=
   let id (t : String) : Name := (Parse.parts t).foldl Name.str .anonymous
   let at_ (ns : Name) (t : String) : List Name := ((ResolveName.resolveGlobalName env opts ns opens (id t)).filterMap
-    fun (c, fs) => if fs.isEmpty then some c else none).eraseDups
+    fun (c, fs) => if fs.isEmpty && !hide c then some c else none).eraseDups
   -- Lean's resolution from the namespace `ns` outwards, where a constant that is no Rel definition shadows nothing:
   -- the first namespace level whose resolution has Rel definitions gives them
   let levels := (ns.components.length + 1 |> List.range).map fun k => ns.components.take (ns.components.length - k)
