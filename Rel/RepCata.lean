@@ -282,4 +282,359 @@ theorem Kernel.Op.eval_min {a x : UInt64} (ha : a.toNat < 2 ^ 63) (hx : x.toNat 
   show (Except.ok (if Kernel.Op.i x < Kernel.Op.i a then x else a) : Except String UInt64) = _
   simp only [this]
 
+/-! The level structure of a preorder forest (architecture §8.7.1), on its `(depth, arity)` rows: the combinatorial
+core `Tab.levels` (`Rel/Run/Cata.lean`) computes with kernels. -/
+
+/-- One row `x = (depth, arity)` of `depthBadAt`'s scan on the owing stack `st` (innermost first): the open ancestors
+owing none are closed, `x`'s depth must be the count still open; `x` then owes its arity, its parent one child less. -/
+def depthStep (st : List Nat) (x : Nat × Nat) : Option (List Nat) :=
+  let st := st.dropWhile (· == 0)
+  if x.1 = st.length then some (x.2 :: match st with | [] => [] | k :: r => (k - 1) :: r) else none
+
+/-- `depthStep` over the rows `xs`: the stack at the end, `none` at the first row whose depth is wrong. -/
+def depthRun : List Nat → List (Nat × Nat) → Option (List Nat)
+  | st, [] => some st
+  | st, x :: xs => (depthStep st x).bind (depthRun · xs)
+
+/-- Rows `(depth, arity)` in preorder that are trees one after another with the depths their arities give: the scan
+passes and nothing is owed at the end. -/
+def DepthForest (xs : List (Nat × Nat)) : Prop := ∃ st, depthRun [] xs = some st ∧ st.sum = 0
+
+/-- The positions of `xs` at depth `k`, in order: level `k`. -/
+def levelOf (xs : List (Nat × Nat)) (k : Nat) : List Nat :=
+  (List.range xs.length).filter fun i => (xs.getD i (0, 0)).1 == k
+
+/-- The parent of position `j`: the last position before it one level up. -/
+def parentOf (xs : List (Nat × Nat)) (j : Nat) : Option Nat :=
+  ((List.range j).filter fun i => (xs.getD i (0, 0)).1 + 1 == (xs.getD j (0, 0)).1).getLast?
+
+theorem depthRun_append : ∀ (st : List Nat) (xs ys : List (Nat × Nat)),
+    depthRun st (xs ++ ys) = (depthRun st xs).bind (depthRun · ys)
+  | st, [], ys => by simp [depthRun]
+  | st, x :: xs, ys => by
+    simp only [List.cons_append, depthRun]
+    cases depthStep st x <;> simp [depthRun_append _ xs ys]
+
+theorem getD_snoc {xs : List (Nat × Nat)} {x : Nat × Nat} {i : Nat} (h : i < xs.length) :
+    (xs ++ [x]).getD i (0, 0) = xs.getD i (0, 0) := by
+  simp [List.getD_eq_getElem?_getD, List.getElem?_append_left h]
+
+theorem levelOf_snoc (xs : List (Nat × Nat)) (x : Nat × Nat) (k : Nat) :
+    levelOf (xs ++ [x]) k = levelOf xs k ++ if x.1 = k then [xs.length] else [] := by
+  unfold levelOf
+  rw [List.length_append, List.length_singleton, List.range_succ, List.filter_append]
+  congr 1
+  · exact List.filter_congr fun i hi => by rw [getD_snoc (List.mem_range.1 hi)]
+  · by_cases h : x.1 = k <;> simp [List.getD_eq_getElem?_getD, h]
+
+theorem lt_of_mem_levelOf {xs : List (Nat × Nat)} {k i : Nat} (h : i ∈ levelOf xs k) : i < xs.length :=
+  List.mem_range.1 (List.mem_filter.1 h).1
+
+theorem parentOf_snoc {xs : List (Nat × Nat)} {x : Nat × Nat} {j : Nat} (h : j < xs.length) :
+    parentOf (xs ++ [x]) j = parentOf xs j := by
+  unfold parentOf
+  rw [getD_snoc h]
+  exact congrArg _ (List.filter_congr fun i hi => by rw [getD_snoc (by have := List.mem_range.1 hi; omega)])
+
+theorem parentOf_last (xs : List (Nat × Nat)) (x : Nat × Nat) :
+    parentOf (xs ++ [x]) xs.length = if x.1 = 0 then none else (levelOf xs (x.1 - 1)).getLast? := by
+  unfold parentOf levelOf
+  have e : (xs ++ [x]).getD xs.length (0, 0) = x := by simp [List.getD_eq_getElem?_getD]
+  rw [e]
+  split
+  · rename_i h; rw [h]; simp
+  · rename_i h
+    congr 1
+    exact List.filter_congr fun i hi => by
+      rw [getD_snoc (List.mem_range.1 hi)]; apply Bool.eq_iff_iff.2; simp only [beq_iff_eq]; omega
+
+theorem getD_rev_cons (v : Nat) (s : List Nat) (k : Nat) :
+    (v :: s).reverse.getD k 0 = if k < s.length then s.reverse.getD k 0 else if k = s.length then v else 0 := by
+  simp only [List.reverse_cons, List.getD_eq_getElem?_getD]
+  split
+  · rename_i h; rw [List.getElem?_append_left (by simpa using h)]
+  · rename_i h
+    rw [List.getElem?_append_right (by simp; omega)]
+    simp only [List.length_reverse]
+    split
+    · rename_i h'; subst h'; simp
+    · rw [List.getElem?_eq_none (by simp; omega)]; rfl
+
+/-- Closing the levels that owe nothing changes no level's count. -/
+theorem getD_rev_dropZ : ∀ (st : List Nat) (k : Nat), st.reverse.getD k 0 =
+    if k < (st.dropWhile (· == 0)).length then (st.dropWhile (· == 0)).reverse.getD k 0 else 0
+  | [], k => by simp
+  | v :: st, k => by
+    by_cases hv : v = 0
+    · subst hv
+      have e : (0 :: st).dropWhile (· == 0) = st.dropWhile (· == 0) := by simp
+      have hl := (List.dropWhile_suffix (p := (· == 0)) (l := st)).length_le
+      rw [e, getD_rev_cons, getD_rev_dropZ st k]
+      (repeat' split) <;> omega
+    · have e : (v :: st).dropWhile (· == 0) = v :: st := by simp [hv]
+      rw [e, getD_rev_cons]
+      simp only [List.length_cons]
+      (repeat' split) <;> omega
+
+theorem dropZ_head : ∀ (st : List Nat) (t : Nat) (r : List Nat), st.dropWhile (· == 0) = t :: r → t ≠ 0
+  | [], _, _, h => by simp at h
+  | v :: st, t, r, h => by
+    by_cases hv : v = 0
+    · subst hv; exact dropZ_head st t r (by simpa [List.dropWhile_cons] using h)
+    · have e : (v :: st).dropWhile (· == 0) = v :: st := by simp [hv]
+      rw [e] at h; injection h with h1; omega
+
+/-- The step's stack, read by level (`st.reverse.getD k 0`, the children level `k`'s last node still owes): the new
+row's level `d` owes its arity, the level above one less (it owed at least one), every other level as before, and the
+levels from `d` down owed nothing before. -/
+theorem depthStep_owe {st st2 : List Nat} {d a : Nat} (h : depthStep st (d, a) = some st2) :
+    st2.reverse.getD d 0 = a ∧ (∀ k, d < k → st2.reverse.getD k 0 = 0) ∧ (∀ k, d ≤ k → st.reverse.getD k 0 = 0) ∧
+      (∀ k, k + 1 < d → st2.reverse.getD k 0 = st.reverse.getD k 0) ∧
+      (∀ k, k + 1 = d → 1 ≤ st.reverse.getD k 0 ∧ st2.reverse.getD k 0 = st.reverse.getD k 0 - 1) ∧
+      d ≤ st.length ∧ st2.length = d + 1 := by
+  unfold depthStep at h
+  simp only at h
+  split at h
+  · rename_i hd
+    simp only [Option.some.injEq] at h
+    subst h
+    have hold := getD_rev_dropZ st
+    have hlen : (st.dropWhile (· == 0)).length ≤ st.length := (List.dropWhile_suffix _).length_le
+    have hne := dropZ_head st
+    generalize st.dropWhile (· == 0) = S at hold hlen hd hne
+    subst hd
+    rcases S with _ | ⟨t, r⟩
+    · simp only [List.length_nil] at hold hlen ⊢
+      refine ⟨?_, fun k hk => ?_, fun k hk => ?_, fun k hk => ?_, fun k hk => ?_, hlen, by simp⟩ <;>
+        simp only [getD_rev_cons, List.length_nil, hold, Nat.lt_irrefl, Nat.not_lt_zero, ↓reduceIte] <;>
+        (repeat' split) <;> omega
+    · have ht := hne t r rfl
+      simp only [List.length_cons] at hold hlen ⊢
+      refine ⟨?_, fun k hk => ?_, fun k hk => ?_, fun k hk => ?_, fun k hk => ?_, hlen, by simp⟩ <;>
+        simp only [getD_rev_cons, List.length_cons, hold, Nat.lt_irrefl, ↓reduceIte] <;> (repeat' split) <;> omega
+  · simp at h
+
+theorem sum_zero_iff {l : List Nat} : l.sum = 0 ↔ ∀ v ∈ l, v = 0 := by
+  induction l with
+  | nil => simp
+  | cons v l ih => simp [ih, Nat.add_eq_zero_iff]
+
+/-- Closing the levels that owe nothing leaves the sum owed. -/
+theorem dropZ_sum : ∀ st : List Nat, (st.dropWhile (· == 0)).sum = st.sum
+  | [] => rfl
+  | v :: st => by
+    by_cases hv : v = 0
+    · subst hv; simpa using dropZ_sum st
+    · simp [hv]
+
+/-- **The scan's invariant** over a prefix `xs`: each open level `p` has a node, and the children level `k` gives (each
+node `i` its arity's worth of `some i`) are the parents of level `k + 1` so far followed by what level `k`'s last node
+still owes. -/
+theorem depthRun_levels (xs : List (Nat × Nat)) : ∀ st, depthRun [] xs = some st →
+    (∀ p < st.length, levelOf xs p ≠ []) ∧ ∀ k,
+      (levelOf xs k).flatMap (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) =
+        (levelOf xs (k + 1)).map (parentOf xs) ++ List.replicate (st.reverse.getD k 0) (levelOf xs k).getLast? := by
+  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, by simp⟩
+  induction ys with
+  | nil => intro st h; simp [depthRun] at h; subst h; simp [levelOf]
+  | cons x ys ih =>
+    rw [List.reverse_cons]
+    generalize ys.reverse = xs at ih ⊢
+    intro st2 h
+    rw [depthRun_append] at h
+    cases hr : depthRun [] xs with
+    | none => simp [hr] at h
+    | some st =>
+      have h' : depthStep st x = some st2 := by simpa [hr, depthRun] using h
+      obtain ⟨hD, hB⟩ := ih st hr
+      obtain ⟨d, a⟩ := x
+      obtain ⟨o1, o2, o3, o4, o5, o6, o7⟩ := depthStep_owe h'
+      have hf : ∀ l : List Nat, (∀ i ∈ l, i < xs.length) →
+          l.flatMap (fun i => List.replicate ((xs ++ [(d, a)]).getD i (0, 0)).2 (some i)) =
+            l.flatMap (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) := fun l hl => by
+        induction l with
+        | nil => rfl
+        | cons i l ihl =>
+          simp only [List.flatMap_cons]
+          rw [getD_snoc (hl i (by simp)), ihl fun j hj => hl j (by simp [hj])]
+      have hp : ∀ l : List Nat, (∀ i ∈ l, i < xs.length) →
+          l.map (parentOf (xs ++ [(d, a)])) = l.map (parentOf xs) := fun l hl =>
+        List.map_congr_left fun i hi => parentOf_snoc (hl i hi)
+      have hn : (xs ++ [(d, a)]).getD xs.length (0, 0) = (d, a) := by simp [List.getD_eq_getElem?_getD]
+      refine ⟨fun p hp' => ?_, fun k => ?_⟩
+      · rw [levelOf_snoc]
+        by_cases hpd : d = p
+        · simp [hpd]
+        · have := hD p (by omega)
+          simp [hpd, this]
+      · have hk := hB k
+        rw [levelOf_snoc, levelOf_snoc, List.flatMap_append, List.map_append,
+          hf _ fun i hi => lt_of_mem_levelOf hi, hp _ fun i hi => lt_of_mem_levelOf hi]
+        by_cases hkd : d = k
+        · subst hkd
+          have hz := o3 d (Nat.le_refl d)
+          rw [hz, List.replicate_zero, List.append_nil] at hk
+          have hne : ¬d = d + 1 := by omega
+          simp only [↓reduceIte, hne, List.append_nil, List.map_nil, List.flatMap_cons, List.flatMap_nil, hn, o1, hk,
+            List.getLast?_concat]
+        · by_cases hk1 : d = k + 1
+          · subst hk1
+            obtain ⟨g1, g2⟩ := o5 k rfl
+            have hpl := parentOf_last xs (k + 1, a)
+            simp only [Nat.add_one_ne_zero, if_false, Nat.add_sub_cancel] at hpl
+            obtain ⟨m, hm⟩ : ∃ m, st.reverse.getD k 0 = m + 1 := ⟨_, (Nat.succ_pred_eq_of_pos g1).symm⟩
+            rw [hm] at hk g2
+            rw [g2, hk]
+            simp only [hkd, ↓reduceIte, List.flatMap_nil, List.append_nil, List.map_cons, List.map_nil, hpl,
+              List.append_assoc, List.singleton_append, List.replicate_succ, Nat.add_sub_cancel]
+          · have e : st2.reverse.getD k 0 = st.reverse.getD k 0 := by
+              by_cases hlt : k + 1 < d
+              · exact o4 k hlt
+              · rw [o2 k (by omega), o3 k (by omega)]
+            simp only [hkd, hk1, ↓reduceIte, List.append_nil, List.map_nil, List.flatMap_nil, e, hk]
+
+/-- **The children of a level** (architecture §8.7.1): in a forest whose depths are right, the parents of level `k + 1`
+in order are level `k`'s nodes in order, each repeated its arity's times; so the children of level `k`'s `j`-th node are
+level `k + 1`'s positions from the sum of the arities before it, as many as its arity. -/
+theorem levels_parents {xs : List (Nat × Nat)} (h : DepthForest xs) (k : Nat) :
+    (levelOf xs (k + 1)).map (parentOf xs) =
+      (levelOf xs k).flatMap fun i => List.replicate (xs.getD i (0, 0)).2 (some i) := by
+  obtain ⟨st, hr, hs⟩ := h
+  rw [(depthRun_levels xs st hr).2 k]
+  have : st.reverse.getD k 0 = 0 := by
+    rw [List.getD_eq_getElem?_getD]
+    cases e : st.reverse[k]? with
+    | none => rfl
+    | some v => exact sum_zero_iff.1 hs v (List.mem_reverse.1 (List.mem_of_getElem? e))
+  rw [this, List.replicate_zero, List.append_nil]
+
+/-- No level is skipped: an empty level has none below it. -/
+theorem levelOf_gap {xs : List (Nat × Nat)} (h : DepthForest xs) {k : Nat} (hk : levelOf xs k = []) :
+    levelOf xs (k + 1) = [] := by
+  have := levels_parents h k
+  rw [hk, List.flatMap_nil] at this
+  exact List.map_eq_nil_iff.1 this
+
+/-- A scan on a stack owing nothing reads as from the empty stack. -/
+theorem depthStep_zero {st : List Nat} (h : st.sum = 0) (x : Nat × Nat) : depthStep st x = depthStep [] x := by
+  have : st.dropWhile (· == 0) = [] := by
+    induction st with
+    | nil => rfl
+    | cons v st ih =>
+      have hv : v = 0 := by simp at h; omega
+      subst hv; simp only [List.dropWhile_cons, beq_self_eq_true, if_true]; exact ih (by simpa using h)
+  unfold depthStep; simp only [this]; rfl
+
+theorem DepthForest.append {xs ys : List (Nat × Nat)} (hx : DepthForest xs) (hy : DepthForest ys) :
+    DepthForest (xs ++ ys) := by
+  obtain ⟨s, hs, hs0⟩ := hx
+  obtain ⟨t, ht, ht0⟩ := hy
+  rw [DepthForest, depthRun_append, hs, Option.bind_some]
+  cases ys with
+  | nil => exact ⟨s, rfl, hs0⟩
+  | cons y ys =>
+    refine ⟨t, ?_, ht0⟩
+    simp only [depthRun] at ht ⊢
+    rw [depthStep_zero hs0]; exact ht
+
+theorem DepthForest.flatten : ∀ cs : List (List (Nat × Nat)), (∀ c ∈ cs, DepthForest c) → DepthForest cs.flatten
+  | [], _ => ⟨[], rfl, rfl⟩
+  | c :: cs, h => by
+    rw [List.flatten_cons]
+    exact (h c (by simp)).append (DepthForest.flatten cs fun c' hc => h c' (by simp [hc]))
+
+/-- While the scan runs, the subtrees owed (`treeNeed`) are the sum of the stack: at the end nothing is owed. -/
+theorem depthRun_sum : ∀ (xs : List (Nat × Nat)) (st st' : List Nat), treeNeed Prod.snd st.sum xs = some 0 →
+    depthRun st xs = some st' → st'.sum = 0
+  | [], st, st', hn, hr => by
+    simp only [treeNeed, Option.some.injEq] at hn
+    simp only [depthRun, Option.some.injEq] at hr
+    rw [← hr, hn]
+  | x :: xs, st, st', hn, hr => by
+    simp only [depthRun] at hr
+    cases hs : depthStep st x with
+    | none => simp [hs] at hr
+    | some s2 =>
+      rw [hs, Option.bind_some] at hr
+      have hsum := dropZ_sum st
+      have hne := dropZ_head st
+      unfold depthStep at hs
+      simp only at hs
+      split at hs
+      · simp only [Option.some.injEq] at hs
+        subst hs
+        generalize st.dropWhile (· == 0) = S at hsum hne hr
+        rcases S with _ | ⟨t, r⟩
+        · simp only [List.sum_nil] at hsum; rw [← hsum] at hn; simp [treeNeed] at hn
+        · have ht := hne t r rfl
+          simp only [List.sum_cons] at hsum
+          obtain ⟨k, hk⟩ : ∃ k, st.sum = k + 1 := ⟨st.sum - 1, by omega⟩
+          rw [hk, treeNeed] at hn
+          refine depthRun_sum xs (x.2 :: (t - 1) :: r) st' ?_ hr
+          show treeNeed Prod.snd (x.2 + (t - 1 + r.sum)) xs = some 0
+          rwa [show x.2 + (t - 1 + r.sum) = k + x.2 by omega]
+      · simp at hs
+
+/-- One tree whose scan passes is a `DepthForest`. -/
+theorem DepthForest.of_tree {xs : List (Nat × Nat)} (ht : TreeOK Prod.snd xs) {st : List Nat}
+    (hr : depthRun [] xs = some st) : DepthForest xs := by
+  refine ⟨st, hr, ?_⟩
+  match xs, ht, hr with
+  | [], ht, _ => simp [TreeOK, treeNeed] at ht
+  | x :: xs, ht, hr =>
+    simp only [depthRun] at hr
+    cases hs : depthStep [] x with
+    | none => simp [hs] at hr
+    | some s2 =>
+      rw [hs, Option.bind_some] at hr
+      have e : s2 = [x.2] := by simp [depthStep] at hs; exact hs.2.symm
+      subst e
+      exact depthRun_sum xs [x.2] st (by simpa [TreeOK, treeNeed] using ht) hr
+
+/-- The `(depth, arity)` rows `depthBadAt` reads from the payload rows `l` starting at row `j`: depth `ds[i] - base`. -/
+def depthRows {α : Type} (ar : α → Nat) (ds : Array Int) (base : Int) (l : List α) (j : Nat) : List (Nat × Nat) :=
+  (l.zipIdx j).map fun p => (((ds[p.2]?.getD 0) - base).toNat, ar p.1)
+
+/-- The rows' arities are the payload's: `treeNeed` reads the same counts. -/
+theorem treeNeed_depthRows {α : Type} (ar : α → Nat) (ds : Array Int) (base : Int) :
+    ∀ (l : List α) (j k : Nat), treeNeed Prod.snd k (depthRows ar ds base l j) = treeNeed ar k l
+  | [], _, k => by simp [depthRows, treeNeed]
+  | a :: l, j, 0 => by simp [depthRows, treeNeed]
+  | a :: l, j, k + 1 => by
+    have := treeNeed_depthRows ar ds base l (j + 1) (k + ar a)
+    simp only [depthRows] at this ⊢
+    simpa [treeNeed] using this
+
+/-- **`depthBadAt` that finds no node**: its scan from `st` over the `fuel` payload rows from `j` passes. -/
+theorem depthBadAt_none {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (base : Int) :
+    ∀ fuel j st, depthBadAt ar rs ds base fuel j st = none →
+      ∃ st', depthRun st (depthRows ar ds base ((rs.toList.drop j).take fuel) j) = some st'
+  | 0, _, st, _ => ⟨st, by simp [depthRows, depthRun]⟩
+  | fuel + 1, j, st, h => by
+    by_cases hj : j < rs.size
+    · rw [List.drop_eq_getElem_cons (by simpa using hj)]
+      simp only [depthBadAt, hj, ↓reduceDIte] at h
+      split at h
+      · rename_i he
+        obtain ⟨st', h'⟩ := depthBadAt_none ar rs ds base fuel (j + 1) _ h
+        refine ⟨st', ?_⟩
+        simp only [depthRows, List.take_succ_cons, List.zipIdx_cons, List.map_cons, depthRun, Array.getElem_toList]
+        simp only [depthRows] at h'
+        have hs : depthStep st (((ds[j]?.getD 0) - base).toNat, ar rs[j]) =
+            some (ar rs[j] :: match st.dropWhile (· == 0) with | [] => [] | k :: r => (k - 1) :: r) := by
+          simp only [depthStep, beq_iff_eq] at he ⊢
+          rw [if_pos (by omega)]
+        rw [hs, Option.bind_some]
+        exact h'
+      · cases h
+    · rw [List.drop_eq_nil_of_le (by simp; omega)]
+      exact ⟨st, by simp [depthRows, depthRun]⟩
+
+/-- **A cell `treeCheck` passes is a `DepthForest`**: one tree (`treeBad_none`) whose depths `depthBadAt` finds right. -/
+theorem DepthForest.of_cell {α : Type} {ar : α → Nat} {rs : Array α} {ds : Array Int} {base : Int} {fuel j : Nat}
+    (ht : TreeOK ar ((rs.toList.drop j).take fuel)) (h : depthBadAt ar rs ds base fuel j [] = none) :
+    DepthForest (depthRows ar ds base ((rs.toList.drop j).take fuel) j) :=
+  let ⟨_, hr⟩ := depthBadAt_none ar rs ds base fuel j [] h
+  DepthForest.of_tree (by unfold TreeOK; rw [treeNeed_depthRows]; exact ht) hr
+
 end Rel
