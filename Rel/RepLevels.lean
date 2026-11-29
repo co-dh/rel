@@ -246,4 +246,59 @@ theorem levels_kasc {T : USize} {dr db dn : Enc} {dep : Nat → Nat} (hdn : colM
     simp only [seenKey, ascKeys_i64 T hnn, List.map_cons, List.map_nil, dn_code hs hd hm, depKey,
       List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hql, Option.getD_some]
 
+/-- **Groups of a depth-sorted key column are the depths** (c6.3): where the keys `K` of `T` rows are equal exactly when
+their depths `D` are, `D` is nondecreasing and no depth below an occurring one is missing, row `q` is in group `D q`, and
+the first row of group `j` is the least row of depth `j`. -/
+theorem groups_depth {K : Nat → List UInt64} {D : Nat → Nat} {T : Nat}
+    (hK : ∀ a < T, ∀ b < T, K a = K b ↔ D a = D b) (hmono : ∀ a b, a ≤ b → b < T → D a ≤ D b)
+    (hcont : ∀ q < T, ∀ v < D q, ∃ q' < T, D q' = v) :
+    (∀ q < T, groupOf K T q = D q) ∧ ∀ j (hj : j < (firstsOf K T).length),
+      (firstsOf K T)[j] < T ∧ D (firstsOf K T)[j] = j ∧ ∀ q < (firstsOf K T)[j], D q ≠ j := by
+  obtain ⟨fp, hmem, hg, hg4, -, hf⟩ := firsts_spec K T
+  have runs : ∀ a b c, a ≤ b → b ≤ c → c < T → K a = K c → K b = K a := fun a b c h1 h2 h3 h4 => by
+    have e := (hK a (by omega) c h3).1 h4
+    have := hmono a b h1 (by omega); have := hmono b c h2 h3
+    exact (hK b (by omega) a (by omega)).2 (by omega)
+  have hA : ∀ v, ∀ q < T, D q = v → groupOf K T q = v := by
+    intro v
+    induction v using Nat.strongRecOn with
+    | _ v ih =>
+    intro q hq hDq
+    cases v with
+    | zero =>
+      have h0 : D 0 = 0 := by
+        refine Decidable.byContradiction fun hne => ?_
+        obtain ⟨q', hq', hD'⟩ := hcont 0 (by omega) 0 (by omega)
+        have := hmono 0 q' (by omega) hq'; omega
+      obtain ⟨hj, hle, -⟩ := hf 0 (by omega)
+      have hz : groupOf K T 0 = 0 := by
+        refine Decidable.byContradiction fun hne => ?_
+        have := List.pairwise_iff_getElem.1 fp 0 (groupOf K T 0) (by omega) hj (by omega)
+        omega
+      rw [← hz]; exact (hg q hq 0 (by omega)).2 ((hK q hq 0 (by omega)).2 (by omega))
+    | succ v =>
+      obtain ⟨q', hq', hD'⟩ := hcont q hq v (by omega)
+      have hq'q : q' < q := by
+        refine Decidable.byContradiction fun hc => ?_
+        have := hmono q q' (by omega) hq'; omega
+      have hne : K q' ≠ K q := fun h => by have := (hK q' hq' q hq).1 h; omega
+      have h1 := groupOf_lt_of_runs runs hq hq'q hne
+      rw [ih v (by omega) q' hq' hD'] at h1
+      refine Decidable.byContradiction fun hjne => ?_
+      have hjl := groupOf_lt (g := K) (m := T) hq
+      obtain ⟨hpT, -⟩ := (hmem _).1 (List.getElem_mem (show v + 1 < (firstsOf K T).length by omega))
+      have hgp := hg4 (v + 1) (by omega)
+      rcases Nat.lt_trichotomy (D (firstsOf K T)[v + 1]) (v + 1) with hw | hw | hw
+      · have := ih _ hw _ hpT rfl; omega
+      · have := (hg _ hpT q hq).2 ((hK _ hpT q hq).2 (by omega)); omega
+      · have hqp : q < (firstsOf K T)[v + 1] := by
+          refine Decidable.byContradiction fun hc => ?_
+          have := hmono (firstsOf K T)[v + 1] q (by omega) hq; omega
+        have := groupOf_lt_of_runs runs hpT hqp (fun h => by have := (hK _ hq _ hpT).1 h; omega)
+        omega
+  refine ⟨fun q hq => hA _ q hq rfl, fun j hj => ?_⟩
+  obtain ⟨hpT, hfirst⟩ := (hmem _).1 (List.getElem_mem hj)
+  have hDj : D (firstsOf K T)[j] = j := by rw [← hA _ _ hpT rfl]; exact hg4 j hj
+  exact ⟨hpT, hDj, fun q hq e => hfirst q hq ((hK q (by omega) _ hpT).2 (by omega))⟩
+
 end Rel
