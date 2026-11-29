@@ -194,6 +194,15 @@ def stmt (s : Syntax) : C Decl := do
     if hi < lo then failAt s[5] s!"the range {lo}…{hi} is empty: {hi} is below {lo}"
     pure (.range lo hi)
   | ``sAlias => objDecl do pure (.alias (← obj s[3]))
+  -- the parameters are object variables in the body only, as a definition's are in its type
+  | ``sPf => objDecl do
+    let xs ← s[3].getSepArgs.toList.mapM wordOf
+    if let some x := xs.find? fun x => xs.count x > 1 then failAt s[3] s!"the parameter `{x}` is declared twice"
+    let k := (← get).ovars
+    modify fun st => { st with ovars := xs ++ k }
+    let o ← obj s[6]
+    modify fun st => { st with ovars := k }
+    pure (.pf xs o)
   | ``sNum => objDecl do pure (.num .i64)
   -- the atom by its constructor's name (`atomNames`), refused where no literal column of it is built (`litLayout`)
   | ``sNumAt => objDecl do

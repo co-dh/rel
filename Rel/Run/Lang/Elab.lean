@@ -897,6 +897,8 @@ structure Def where
 
 structure Env where
   objs : Objs := []
+  /-- The parametric objects `obj G(X, …) = o` (`ObjDef.pf`): parameters and body. -/
+  pfs : List (String × (List String × OExp)) := []
   defs : List (String × Def) := []
   params : List (String × Arg) := []
   /-- The resolver (module design §2.3), and the other programs' definitions and objects by constant: where a name
@@ -935,10 +937,18 @@ def Env.obj? (env : Env) (n : String) : Option ObjInfo :=
 /-- The object `1` in scope, the source a `nil` no context fixes starts at (`settleNil`). -/
 def Env.one (env : Env) : OTy := ((env.obj? "1").map (·.ty)).getD (.base "1")
 
+/-- The positions of `o` not yet given an object by `vs`, each with its source position. -/
+partial def OExp.open (xs : List String) (vs : List (String × OTy)) : OExp → List (Pos × String)
+  | .var p x => if xs.contains x && (vs.lookup x).isNone then [(p, x)] else []
+  | .name .. => []
+  | .prod a b | .sum a b | .each _ a b => a.open xs vs ++ b.open xs vs
+  | .list a | .fix _ a => a.open xs vs
+  | .app _ _ as => as.flatMap (·.open xs vs)
+
 mutual
 /-- `o` as the program wrote it, resolved: an alias stands for its definition, a variable for its object in `vs`,
     one use's instantiation (§e). -/
-def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
+partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
   | .name p n => match env.obj? n with
     | some i => pure i.ty
     | none => throw ⟨p, s!"unknown object '{n}'"⟩
@@ -952,10 +962,44 @@ def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
     let ws ← eachWords env vs p o
     let b ← oty env vs a
     pure (Schema.objAt b .prod (ws.map (·, b)))
+  | .app p n args => do
+    let some (xs, body) := env.pfs.lookup n | throw ⟨p, s!"unknown object '{n}'"⟩
+    if args.length != xs.length then throw ⟨p, s!"the object `{n}` takes {xs.length} objects, found {args.length}"⟩
+    oty env (xs.zip (← args.mapM (oty env vs))) body
+  -- `fix(G(B, …))`: `G` with the objects `B, …` at its first positions, its last position the recursion
+  | .fix p o => do
+    let (q, n, args) ← match o with
+      | .name q n => pure (q, n, [])
+      | .app q n args => pure (q, n, args)
+      | _ => throw ⟨p, "fix( ) takes a declared parametric object, G or G(B, …)"⟩
+    let some (xs, body) := env.pfs.lookup n | throw ⟨q, s!"fix({n}): `{n}` is no parametric object (`obj {n}(X) = …`)"⟩
+    if args.length + 1 != xs.length then
+      throw ⟨q, s!"fix({n}): `{n}` has {xs.length} positions and fix takes the last as the recursion, so it needs {xs.length - 1} objects, found {args.length}"⟩
+    match ← pfOfExp env s!"fix({n})" xs ((xs.zip (← args.mapM (oty env vs)))) body with
+    | ⟨true, F⟩ => pure (.fix F)
+    | ⟨false, _⟩ => throw ⟨q, s!"fix({n}): every row of `{n}` has the position, so fix({n}) has no value; `{n}` needs a base row (a constant, 1, or a + with a summand that has no position)"⟩
+
+/-- The body of `obj G(xs) = …` as a `PF`: the position `i` of `xs` is `X i` unless `vs` gives it an object, then a
+    constant. A `[ ]` over a position is no `PF` node (it is a composite with `T`, as `hyloPF`'s), so it is refused
+    naming the position; `what` is the use that refuses (`fix(G)`). -/
+partial def pfOfExp (env : Env) (what : String) (xs : List String) (vs : List (String × OTy)) :
+    OExp → M ((b : Bool) × PF OTy b)
+  | .var p x => match vs.lookup x with
+    | some o => pure ⟨_, .const o⟩
+    | none => match xs.idxOf? x with
+      | some i => pure ⟨_, .X i⟩
+      | none => throw ⟨p, s!"`{x}` is no parameter of the declaration"⟩
+  | .prod a b => do
+    let ⟨_, f⟩ ← pfOfExp env what xs vs a; let ⟨_, g⟩ ← pfOfExp env what xs vs b; pure ⟨_, .prod f g rfl⟩
+  | .sum a b => do
+    let ⟨_, f⟩ ← pfOfExp env what xs vs a; let ⟨_, g⟩ ← pfOfExp env what xs vs b; pure ⟨_, .sum f g rfl⟩
+  | o => match o.open xs vs with
+    | (p, x) :: _ => throw ⟨p, s!"{what}: the position {x} is under {match o with | .list _ => "[ ]" | _ => "an object application"}, a composite with the list functor T, which is no PF node; the position must be bare"⟩
+    | [] => do pure ⟨_, .const (← oty env vs o)⟩
 
 /-- The words of the elements of the finite object `o` (an object variable's, the call's, at this use): `o` resolved
     and solved to a declared base object, its `ObjInfo.words`. -/
-def eachWords (env : Env) (vs : List (String × OTy)) (p : Pos) (o : OExp) : M (List String) := do
+partial def eachWords (env : Env) (vs : List (String × OTy)) (p : Pos) (o : OExp) : M (List String) := do
   let ot ← oty env vs o
   let n ← match zonk (← Lean.getMCtx) ot with
     | .base n => pure n
@@ -1724,6 +1768,18 @@ partial def hyloG (p : Pos) (k : Nat) (a b : OTy) (t s : OTy) : M (Pre × OTy ×
   | (G, some (R, A, B)) => return (PF.map preAlg G.2 (σ := fun _ => A) (τ := fun _ => B) (fun _ => R), G.2.app fun _ => B, true)
 end
 
+/-- `G(R, …)`, the relator of `obj G(xs) = body`: `PF.map` of its `PF` at the relations, one per position, so `G(B, …)`
+    (`oty`) is its source and target objects with the relations' sources and targets there. -/
+def pfRelator (env : Env) (n : String) (xs : List String) (body : OExp) (p : Pos) (as : List Arg) : M Arg := do
+  let rs ← as.mapM fun | .rel q s t => pure (q, s, t) | _ => throw ⟨p, s!"`{n}` takes relations"⟩
+  let ⟨_, F⟩ ← pfOfExp env s!"{n}(R)" xs [] body
+  -- every position is below `xs.length = rs.length` (the arity of the definition), so the default is never read
+  let σ i := (rs.getD i default).2.1
+  let τ i := (rs.getD i default).2.2
+  let q : Pre := PF.map preAlg F (σ := σ) (τ := τ) fun i => (rs.getD i default).1
+  let _ : PF.Ob OTy := ⟨env.one, .prod, .sum⟩
+  pure (.rel q (F.app σ) (F.app τ))
+
 /-- `⦇h⦈` on a `fix F` (the left factor's target), the book's `hylo(α°, h)`, `h : F(B) ⟶ B`: `F` read off
     `α° : fix F ⟶ F(fix F)` and `h`'s source by `hyloG`, as `hylo( )`'s is, so `h` unifies with `F` at the fold's
     target. A fold on any other source stays the array's fold (`elabE`), so `⦇0,+⦈` infers its element as before. -/
@@ -2010,7 +2066,7 @@ def pmatch (env : Env) (p : Pos) (vs : List (String × OTy)) : OExp → OTy → 
     | some (a, _) => pmatch env p vs x a
     | none => pure .no
   -- a declared name or a `⟨θ ↦ A⟩` is one object once resolved, at the variables met so far
-  | o@(.name ..), t | o@(.each ..), t => do
+  | o@(.name ..), t | o@(.each ..), t | o@(.app ..), t | o@(.fix ..), t => do
     let O ← oty env vs o
     pure (if ← defEq t O then .ok vs else .no)
 
