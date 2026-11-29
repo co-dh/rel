@@ -180,7 +180,66 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
               have := hP j hj; rw [hr j, htj] at this; rw [(hw j).1, htj]; simpa using this) i ⟨hi, ht⟩
           rw [e1] at i1
           simp only [i1, Lang.PF.join, Lang.PF.toEl] <;> rfl
-      · trace_state
-        sorry
+      · -- none at `F(1)` but a band at `F(B)`: `g = X`, `B = t`, `f` a unit; the column is the gathered children
+        rename_i t hB
+        have k' : ∀ {a b : Prop} {α : Type} (c : α) (p : a ∧ b), @And.rec a b (fun _ => α) (fun _ _ => c) p = c :=
+          fun _ p => by cases p; rfl
+        obtain ⟨hf1, hg1⟩ := Obj.band_some hB
+        have hgen : t ≠ .general := by
+          rintro rfl; rw [hf1, hg1] at hB; simp [Obj.band, QAtomicType.width] at hB
+        cases g with
+        | X =>
+          simp only [Lang.PF.app] at hg1; subst hg1
+          -- `f` is a unit: `1` or `const 1`; `X`, sums and products have no `.one` value at `F(B)`
+          cases f <;> try (simp [Lang.PF.app] at hf1; done)
+          all_goals try (simp only [Lang.PF.app] at hf1; subst hf1)
+          all_goals
+            split at h
+            · rename_i b hab
+              simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+              dsimp only [Lang.PF.app, ValsB.asOpt] at hab
+              simp at hab
+              subst hab
+              simp only [Lang.PF.rollGo, ValsB.gather, ColB.gather] at h₂
+              obtain ⟨j, ej, rj⟩ := Opt.gather_row Bt h₂ i
+              simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf, rj]
+              simp only [ValsB.WFOn, ColB.OwnedOn] at wB
+              by_cases ht' : tag.get i = true
+              · -- the tag names the child: row `ix[i] < k` of `Bt`, owned, so `C`'s row
+                have hri : Lang.PF.row s i = .inr () := by rw [hr i, if_pos ht']
+                rw [if_pos ht'] at e2
+                have hp' : ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat + 1 ≤ k.toNat := by
+                  simpa [if_pos ht'] using hp
+                have ej' : ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat = j.1 := by rw [← e2]; exact ej
+                have hj : j.1 < k.toNat := by omega
+                obtain ⟨u, hu⟩ := Option.ne_none_iff_exists'.mp ((wB j).1 hj)
+                have hrow := rB j hj
+                simp only [ValsB.row, ColB.get, hu, Option.getD_some] at hrow
+                have hc : Vals.rowsAt C ((Enc.raw .i64 n ix)[i.1]?.getD 0).toNat 1 =
+                    [ValsB.row C ⟨j.1, hj⟩] := by simp [Vals.rowsAt, ej', hj]
+                rw [hu]; simp only [hri]
+                simp only [Lang.PF.Sh, Sum.elim_inr, hc]
+                simp [Obj.optEl, k', Lang.PF.join, Lang.PF.toEl, hrow]
+              · -- the tag names the unit: row `k` of `Bt`, the appended null
+                have hri : Lang.PF.row s i = .inl (Lang.PF.row x i) := by rw [hr i, if_neg ht']
+                rw [if_neg ht'] at e2
+                have hj : ¬ j.1 < k.toNat := by rw [← ej, e2, USize.toNat_toUInt64]; omega
+                have hnull := (wB j).2 hj
+                rw [Opt.filler_ne hgen] at hnull
+                rw [hnull]; simp only [hri]
+                simp [Obj.optEl, k', Lang.PF.join, Lang.PF.toEl]
+            · simp [throw, throwThe, MonadExceptOf.throw] at h
+        | const A =>
+          simp only [Lang.PF.app] at hg1; subst hg1
+          exfalso
+          cases f with
+          | X => simp only [Lang.PF.app] at hf1 hh hB; subst hf1; rw [hh] at hB; cases hB
+          | one => simp only [Lang.PF.app] at hh hB; rw [hh] at hB; cases hB
+          | const A => simp only [Lang.PF.app] at hf1 hh hB; subst hf1; rw [hh] at hB; cases hB
+          | sum _ _ _ => simp [Lang.PF.app] at hf1
+          | prod _ _ _ => simp [Lang.PF.app] at hf1
+        | one => simp [Lang.PF.app] at hg1
+        | sum _ _ _ => simp [Lang.PF.app] at hg1
+        | prod _ _ _ => simp [Lang.PF.app] at hg1
 
 end Rel
