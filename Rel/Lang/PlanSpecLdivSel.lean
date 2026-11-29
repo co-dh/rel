@@ -728,4 +728,47 @@ theorem Runs.ldivOfB {A B C : Obj} {r s UB UC : TabB} (hrk : ColsOf A r.key) (hr
     (ColsOf.shape B hUB (hx.trans (hV.1.trans hcB.1))) (ColsOf.shape C hUC (hy.trans hW.1))).mono
     fun U ⟨u1, u2⟩ => ⟨u1.trans (h1.trans hQk), u2.trans (h2.trans hQC)⟩
 
+
+/-- `ldivOfB` pushes: its `groupFoldB` (one instruction) and the guard's `lit`; the rest is `Typed 0` as
+    `Typed.ldivOfB`. -/
+theorem Pushes.ldivOfB (r s UB UC : TabB) : Pushes 2 (Plan.ldivOfB r s UB UC) := by
+  have h0 : ∀ l : List Nat, AllGe 0 l := fun l a _ => Nat.zero_le a
+  unfold Plan.ldivOfB
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.compOneB (h0 _) (h0 _))) fun Q => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.ascSeenB _ (Nat.zero_le _) (h0 _))) fun q => ?_).le
+    (by omega)
+  obtain ⟨K, g, f, p⟩ := q
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed Typed.wordsB) fun w => ?_).le (by omega)
+  refine Pushes.bind (k := 1) (l := 1) (Pushes.groupFoldB _ _ _ _ _ _ _) fun cnt => ?_
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.catB (Nat.zero_le _) (Nat.zero_le _))) fun q => ?_).le
+    (by omega)
+  obtain ⟨N, sh⟩ := q
+  refine Pushes.bind (k := 1) (l := 0) (Pushes.lit _) fun l => ?_
+  refine Pushes.typed (Q := fun _ => True) ?_
+  refine (Typed.call1 (fun a _ => Nat.zero_le a)).bind fun c hc =>
+    (Typed.guard hc (fun a _ => Nat.zero_le a)).bind fun _ _ => ?_
+  refine ((Typed.concatBOf (S := []) (Col.sizes r.val + 1) N r.n Q.n sh r.val Q.key (Nat.lt_succ_self _)
+    (.inl (Nat.zero_le _)) (Nat.zero_le _) (Nat.zero_le _) (h0 _) (h0 _)).mono
+    fun r h a ha => (h a ha).resolve_right (by simp)).bind fun cs hcs => ?_
+  refine (Typed.ascSeenB cs (Nat.zero_le _) (h0 _)).bind fun q hq => ?_
+  obtain ⟨bk, bg, bf, bp⟩ := q
+  refine (Typed.call1 (fun a _ => Nat.zero_le a)).bind fun wr hwr => Typed.constB.bind fun cr hcr =>
+    (Typed.mapB (Nat.zero_le _) (Nat.zero_le _) (Nat.zero_le _)).bind fun lt hlt =>
+    (Typed.groupFoldB (Nat.zero_le _) (Nat.zero_le _) (Nat.zero_le _) (Nat.zero_le _)).bind fun cR hcR => ?_
+  refine Typed.scatterB.bind fun code hcode => Typed.gatherB.bind fun q hq => ?_
+  refine (Typed.call1 (fun a _ => Nat.zero_le a)).bind fun wr' hwr' => Typed.constB.bind fun cr' hcr' =>
+    (Typed.mapB (Nat.zero_le _) (Nat.zero_le _) (Nat.zero_le _)).bind fun qa hqa => Typed.gatherB.bind fun qc hqc =>
+    Typed.gatherB.bind fun d hd => (Typed.mapB (Nat.zero_le _) (Nat.zero_le _) (Nat.zero_le _)).bind fun eq heq =>
+    (Typed.whereB (Nat.zero_le _) (Nat.zero_le _)).bind fun q hq' => ?_
+  obtain ⟨M, sel⟩ := q
+  refine Typed.gatherB.bind fun ix hix => (Typed.gatherCols (Nat.zero_le _) Q.n Q.key (Nat.zero_le _) (h0 _)).bind
+    fun P1 hP1 => (Typed.gatherCols (Nat.zero_le _) Q.n _ (Nat.zero_le _) (h0 _)).bind fun P2 hP2 => ?_
+  refine (Typed.coreflB UB.val (Nat.zero_le _) (h0 _)).bind fun cB hcB =>
+    (Typed.coreflB r.val (Nat.zero_le _) (h0 _)).bind fun cr'' hcr'' => ?_
+  refine (Typed.selectB (fun a b c ha hb hc => Typed.mapB ha hc hc) hcB hcr'').bind fun V hV => ?_
+  refine (Typed.coreflB UC.val (Nat.zero_le _) (h0 _)).bind fun W hW => ?_
+  refine (Typed.crossB (Nat.zero_le _) (Nat.zero_le _) (h0 _) (h0 _)).bind fun q hq => ?_
+  obtain ⟨T, x, y⟩ := q
+  exact (Typed.unionB (h0 _) (h0 _)).mono fun _ _ => trivial
+
 end Rel.Lang.Plan
