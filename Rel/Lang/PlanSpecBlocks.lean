@@ -1722,7 +1722,8 @@ open Rel.Verify in
 theorem compGroups_rows {A B C : Obj} {L : Tab A B} {S : Tab B C} {N K : USize} {p g f cR cS w : Enc}
     (h : L.compGroups S = .ok (N, p, g, f, K, cR, cS, w)) :
     (∃ P, colPrefix .add K w = .ok P) ∧ ∀ P (hP : colPrefix .add K w = .ok P),
-      lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 ≤ L.n.toNat * S.n.toNat := by
+      lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 ≤ L.n.toNat * S.n.toNat ∧
+      (0 < K.toNat → ((Enc.raw .i64 K P)[K.toNat - 1]?.getD 0).toNat < 2 ^ 63) := by
   dsimp only [Tab.compGroups] at h
   split at h; · cases h
   rename_i hnm
@@ -1840,11 +1841,15 @@ theorem compGroups_rows {A B C : Obj} {L : Tab A B} {S : Tab B C} {N K : USize} 
     exact ⟨sk.1, by unfold colPrefix; simp only [hz', hsk', Bind.bind, Except.bind, Pure.pure, Except.pure]⟩
   · obtain ⟨_, _, -, hk0, hr0e⟩ := colPrefix_kscan hP
     have hl := colPrefix_add_sum hP wN hww
-    rw [lastCount_eq (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 (hr0e ▸ kscan_foR hk0)
-      (x := ((List.range k).map wN).sum) (by omega)
-      (fun h0 => by rw [hl _ (by omega), hK, Nat.sub_add_cancel (by omega)])
-      (fun h0 => by rw [hK] at h0; subst h0; rfl)]
-    exact hSk
+    have hlw : 0 < k.toUSize.toNat → (Enc.raw .i64 k.toUSize P)[k.toUSize.toNat - 1]?.getD 0 =
+        (((List.range k).map wN).sum).toUInt64 :=
+      fun h0 => by rw [hl _ (by omega), hK, Nat.sub_add_cancel (by omega)]
+    refine ⟨?_, fun h0 => ?_⟩
+    · rw [lastCount_eq (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 (hr0e ▸ kscan_foR hk0)
+        (x := ((List.range k).map wN).sum) (by omega) hlw
+        (fun h0 => by rw [hK] at h0; subst h0; rfl)]
+      exact hSk
+    · rw [hlw h0, toNat_toUInt64 (by omega)]; omega
 
 /-- **Within `bound ≥ n · m` the cuts are one block**: `compCuts` answers `none` (`compGroups_rows`). -/
 theorem compCuts_none {A B C : Obj} {L : Tab A B} {S : Tab B C} {bound : Nat} (hb : L.n.toNat * S.n.toNat ≤ bound)
@@ -1857,7 +1862,7 @@ theorem compCuts_none {A B C : Obj} {L : Tab A B} {S : Tab B C} {bound : Nat} (h
   split
   · rename_i hP'; rw [hP] at hP'; cases hP'
   · rename_i P' hP'
-    rw [if_pos (Nat.le_trans (hle P' hP') hb)]; rfl
+    rw [if_pos (Nat.le_trans (hle P' hP').1 hb)]; rfl
 
 /-- A branch `b` of an `iteT` on sides of the shapes `ks`, `vs` runs from any register count and functions: what
     `iteT_true_builds` / `iteT_false_builds` ask of the branch not taken, which no lemma proves (as G2, E12). -/
