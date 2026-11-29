@@ -12,11 +12,11 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program listFix where
-    -- theorem foldrNil(e : 1 ⟶ β, S : α×β ⟶ β) : nil ⦇[e, S]⦈ʳ = e by Rel.Lang.Tm.foldrNil_den
+    theorem foldrNil(e : 1 ⟶ β, S : α×β ⟶ β) : nil ⦇[e, S]⦈ʳ = e by Rel.Lang.Tm.foldrNil_den
     theorem foldrCons(e : 1 ⟶ β, S : α×β ⟶ β) : cons ⦇[e, S]⦈ʳ = (𝟙×⦇[e, S]⦈ʳ) S by Rel.Lang.Tm.foldrCons_den
     theorem foldrFusion(e : 1 ⟶ β, S : α×β ⟶ β, e' : 1 ⟶ γ, S' : α×γ ⟶ γ, T : β ⟶ γ) if e T = e', S T = (𝟙×T) S' then ⦇[e, S]⦈ʳ T = ⦇[e', S']⦈ʳ by Rel.Lang.Tm.foldr_fusion_den
-    -- theorem typeFunctor(S : α ⟶ β) : F(S) = ⦇[nil, (S×𝟙)cons]⦈ʳ by Rel.Lang.Tm.typeFunctor_den
-    -- theorem prodCross(A : α ⟶ γ, B : β ⟶ δ) : (𝟙×B)(A×𝟙) = A×B by Rel.Lang.Tm.prodCross_den
+    theorem typeFunctor(S : α ⟶ β) : F(S) = ⦇[nil, (S×𝟙)cons]⦈ʳ by Rel.Lang.Tm.typeFunctor_den
+    theorem prodCross(A : α ⟶ γ, B : β ⟶ δ) : (𝟙×B)(A×𝟙) = A×B by Rel.Lang.Tm.prodCross_den
     theorem zipLax2(S : α ⟶ β, T : γ ⟶ δ) : (F(S)×F(T)) zip ⊑ zip F(S×T) by Rel.Lang.Tm.zipLax2_den
     theorem tauNat(S : α ⟶ β) : τ F(S) = S τ by Rel.Lang.Tm.tauNat_den
     theorem fold1Fmap(f : γ ⟶ α, w : α ⟶ β, S : α×β ⟶ β) : F(f) fold1(w, S) = fold1(f w, (f×𝟙) S) by Rel.Lang.Tm.fold1Fmap_den
@@ -27,35 +27,34 @@ rel_program listFix where
     theorem foldFusion(e : 1 ⟶ β, f : β×α ⟶ β, e' : 1 ⟶ γ, g : γ×α ⟶ γ, T : β ⟶ γ) if e T = e', f T = (T×𝟙) g then ⦇[e, f]⦈ T = ⦇[e', g]⦈ by Rel.Lang.Tm.fold_fusion_den  -- Freyd.Alg.relCata_fusion, 02-categories.typ:96
     theorem fmapFusion(f : α ⟶ β, e : 1 ⟶ γ, S : γ×β ⟶ γ) : F(f) ⦇[e,S]⦈ = ⦇[e, (𝟙×f) S]⦈ by Rel.Lang.Tm.fmap_fold_den
 
-    -- LF-4b BLOCKED (foldrNil, typeFunctor, prodCross and both calcs; lessons.md): the Lean theorems state raw terms, the elaborator emits a nil universe guard and a dom-guarded `A×B`
-    --     theorem consNat(S : α ⟶ β) : cons F(S) = (S×F(S)) cons := calc
-    --       cons F(S)
-    --         = := typeFunctor(S)
-    --       cons ⦇[nil, (S×𝟙)cons]⦈ʳ
-    --         = := foldrCons(nil, (S×𝟙)cons)
-    --       (𝟙×⦇[nil, (S×𝟙)cons]⦈ʳ) (S×𝟙) cons
-    --         = := typeFunctor(S)
-    --       (𝟙×F(S)) (S×𝟙) cons
-    --         = := prodCross(S, F(S))
-    --       (S×F(S)) cons
-    -- 
-    --     -- the second premise of `foldFusion` at `concat`: `cat` is natural, then the two products fuse
-    --     theorem catStep(S : α ⟶ β) : cat F(S) = (F(S)×𝟙)((𝟙×F(S))cat) := calc
-    --       cat F(S)
-    --         = := catNat(S)
-    --       (F(S)×F(S)) cat
-    --         = := prodCross(F(S), F(S))
-    --       (F(S)×𝟙)((𝟙×F(S))cat)
-    -- 
-    --     theorem concatNat(S : α ⟶ β) : concat F(S) = F(F(S)) concat := calc
-    --       concat F(S)
-    --         = := concatFold
-    --       ⦇[nil, cat]⦈ F(S)
-    --         = := foldFusion(nil, cat, nil, (𝟙×F(S))cat, F(S))
-    --       ⦇[nil, (𝟙×F(S))cat]⦈
-    --         = := fmapFusion(F(S), nil, cat)
-    --       F(F(S)) ⦇[nil, cat]⦈
-    --         = := concatFold
-    --       F(F(S)) concat
+    theorem consNat(S : α ⟶ β) : cons F(S) = (S×F(S)) cons := calc
+      cons F(S)
+        = := typeFunctor(S)
+      cons ⦇[nil, (S×𝟙)cons]⦈ʳ
+        = := foldrCons(nil, (S×𝟙)cons)
+      (𝟙×⦇[nil, (S×𝟙)cons]⦈ʳ) (S×𝟙) cons
+        = := typeFunctor(S)
+      (𝟙×F(S)) (S×𝟙) cons
+        = := prodCross(S, F(S))
+      (S×F(S)) cons
+
+    -- the second premise of `foldFusion` at `concat`: `cat` is natural, then the two products fuse
+    theorem catStep(S : α ⟶ β) : cat F(S) = (F(S)×𝟙)((𝟙×F(S))cat) := calc
+      cat F(S)
+        = := catNat(S)
+      (F(S)×F(S)) cat
+        = := prodCross(F(S), F(S))
+      (F(S)×𝟙)((𝟙×F(S))cat)
+
+    theorem concatNat(S : α ⟶ β) : concat F(S) = F(F(S)) concat := calc
+      concat F(S)
+        = := concatFold
+      ⦇[nil, cat]⦈ F(S)
+        = := foldFusion(nil, cat, nil, (𝟙×F(S))cat, F(S))
+      ⦇[nil, (𝟙×F(S))cat]⦈
+        = := fmapFusion(F(S), nil, cat)
+      F(F(S)) ⦇[nil, cat]⦈
+        = := concatFold
+      F(F(S)) concat
 
 end Rel.Programs
