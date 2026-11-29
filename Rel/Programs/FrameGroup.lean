@@ -16,11 +16,11 @@ rel_program frameGroup where
     -- the `n` rows of largest `a`, ties in position order (`bottomK` is `topBy`)
     topK(n : 1 ⟶ ν, a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ Take(n, sortByDesc(a, x))
 
-    -- `head` of the ascending image is the first position of each key: no self-join
-    firstOcc(c : ν ⟶ γ) : ν ⟶ ν ≜ dom(c) asc(ran(agg(c°, head)))
+    -- `at(0)` of the ascending image is the first position of each key: no self-join
+    firstOcc(c : ν ⟶ γ) : ν ⟶ ν ≜ dom(c) asc(ran(agg(c°, at(0))))
     -- q's group as a relation: group number ↦ the positions holding its key
     group(c : ν ⟶ γ) : ν ⟶ ν ≜ firstOcc(c) c c°
-    lastOcc(c : ν ⟶ γ) : ν ⟶ ν ≜ agg(group(c), last)
+    lastOcc(c : ν ⟶ γ) : ν ⟶ ν ≜ agg(group(c), take({(∗,-1)}) at(0))
     distinct(x : ν ⟶ β) : ν ⟶ β ≜ firstOcc(x) x
 
     aggregate(a : β ⟶ γ, f : [ν] ⟶ δ, x : ν ⟶ β) : ν ⟶ γ×δ ≜ ⟨firstOcc(x a) x a, agg(group(x a), f)⟩
@@ -28,7 +28,7 @@ rel_program frameGroup where
     valueCounts(a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ γ×ν ≜ aggregate(a, length, x)
     countDistinct(x : ν ⟶ β) : 1 ⟶ ν ≜ count(distinct(x))
     -- the most frequent value; among ties the first to occur (`idesc` is stable)
-    mode(a : β ⟶ γ, x : ν ⟶ β) : 1 ⟶ γ ≜ summarize(head, s) s where s ≜ idesc(valueCounts(a, x) π₂) valueCounts(a, x) π₁
+    mode(a : β ⟶ γ, x : ν ⟶ β) : 1 ⟶ γ ≜ summarize(at(0), s) s where s ≜ idesc(valueCounts(a, x) π₂) valueCounts(a, x) π₁
 
 /-! Real-valued statistics (q's names), never an integer quotient, each generic over the float object `φ` its result
     lives in, which the expected type at each use fixes: values are cast to `φ` before they are summed or multiplied,
@@ -44,7 +44,7 @@ rel_program frameStat where
     avg : [γ] ⟶ φ ≜ F(𝟙 $ φ) ⟨sum, length $ φ⟩%
     -- `var` and `svar` are `cov`, `scov` of a column with itself; `scov` scales by n/(n−1), none at one row
     cov : [γ×γ] ⟶ φ ≜ F(⟨π₁ $ φ, π₂ $ φ⟩) ⟨F(times 𝟙(φ)) avg 𝟙(φ), ⟨F(π₁) avg 𝟙(φ), F(π₂) avg 𝟙(φ)⟩times⟩minus
-    scov : [γ×γ] ⟶ φ ≜ ⟨cov 𝟙(φ), ⟨length $ φ, tail length $ φ⟩%⟩times
+    scov : [γ×γ] ⟶ φ ≜ ⟨cov 𝟙(φ), ⟨length $ φ, drop({(∗,1)}) length $ φ⟩%⟩times
     var : [γ] ⟶ φ ≜ F(⟨𝟙, 𝟙⟩) cov
     svar : [γ] ⟶ φ ≜ F(⟨𝟙, 𝟙⟩) scov
     dev : [γ] ⟶ φ ≜ var 𝟙(φ) sqrt
@@ -66,7 +66,7 @@ rel_program frameStat where
     zScore(c : ν ⟶ γ) : ν ⟶ φ ≜ ⟨⟨c $ φ, ⊤ m⟩minus, ⊤ s⟩% where m ≜ summarize(F(c) avg 𝟙(φ), c), s ≜ summarize(F(c) sdev 𝟙(φ), c)
     valueProportions(a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ γ×φ ≜ valueCounts(a, x) ⟨π₁, ⟨π₂ $ φ, ⊤ count(x) $ φ⟩%⟩
     -- count, mean, std (pandas: the sample one, null at one row), min, max of a column
-    describe(c : ν ⟶ γ) : 1 ⟶ ν×(φ×((1+φ)×(γ×γ))) ≜ ⟨count(c), ⟨summarize(F(c) avg, c), ⟨tot(summarize(F(c) sdev, c)), ⟨summarize(F(c) Λ(∋) head, c), summarize(F(c) Λ(∋) last, c)⟩⟩⟩⟩
+    describe(c : ν ⟶ γ) : 1 ⟶ ν×(φ×((1+φ)×(γ×γ))) ≜ ⟨count(c), ⟨summarize(F(c) avg, c), ⟨tot(summarize(F(c) sdev, c)), ⟨summarize(F(c) Λ(∋) at(0), c), summarize(F(c) Λ(∋) take({(∗,-1)}) at(0), c)⟩⟩⟩⟩
     -- the days from `b` to `a`, at any date object `δ`: each date read as its day count
     daysBetween(a : ν ⟶ δ, b : ν ⟶ δ) : ν ⟶ Z ≜ ⟨a $ Z, b $ Z⟩minus
 
