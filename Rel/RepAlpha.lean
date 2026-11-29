@@ -340,9 +340,17 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
   simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r, cs⟩, hu, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨d, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨z, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z₀, h₀, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨m, lo, hi, d', g⟩, hf, h⟩ := h
+  -- the depths (`alphaDepth`) are no part of a row: only their count is read
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨m', _, _, d⟩, -, h⟩ := h
+  obtain rfl : m = m' := by
+    split at h
+    · exact (by assumption : m' = m).symm
+    · cases h
+  rw [dif_pos rfl] at h
   simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
   obtain ⟨wr, kc, -, s⟩ := Lang.PF.unroll_spec F F X (fun _ => True) (fun _ _ => trivial) hX r cs hu
   obtain ⟨⟨-, -, hb, wg⟩, rZ⟩ := Vals.cat_foldlM cs Z₀ _ hf (Vals.tau_wf h₀ hn ⟨trivial, wr⟩) kc
