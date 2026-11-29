@@ -545,42 +545,36 @@ theorem lamDen_absorb (S : Core.Rel (Obj.El A) (Obj.El B)) (T : Core.Rel (Obj.El
     exact ⟨ys, h1, (lamDen_iff (memDen ≫ T) ys zs).2 ⟨hq, fun c => (hz c).trans
       ⟨fun ⟨y, hSy, hTy⟩ => ⟨y, (hy y).2 hSy, hTy⟩, fun ⟨y, hyy, hTy⟩ => ⟨y, (hy y).1 hyy, hTy⟩⟩⟩⟩
 
-/-- `F(T)`: two arrays of one length, related elementwise by `T`. -/
+/-- `F(T)`: the right fold with seed `nil` and step `(T × 𝟙) cons` (the type functor `⦇[nil, (T×𝟙)cons]⦈ʳ`); `mapDen_iff`
+    reads it as two arrays of one length, related elementwise by `T`. -/
 abbrev mapDen {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) : Core.Rel (Obj.El (.arr A)) (Obj.El (.arr B)) :=
-  foldDen (E := A) (V := .arr B) ((graph fun _ : Unit => ([] : Obj.El (.arr B)))° ≫ graph fun _ : Unit => [])
-    (rpair (graph Prod.fst) (graph Prod.snd ≫ T) ≫ graph fun p : Obj.El (.prod (.arr B) B) => p.1 ++ [p.2])
+  foldrDen (E := A) (V := .arr B) nilDen
+    (Core.Rel.rprodMap T (𝟙 _) ≫ graph fun p : Obj.El (.prod B (.arr B)) => p.1 :: p.2)
 
 theorem mapDen_iff {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (xs : Obj.El (.arr A)) (ys : Obj.El (.arr B)) :
     mapDen T xs ys ↔ ys.length = xs.length ∧ ∀ t (ht : t < xs.length) (ht' : t < ys.length), T (xs[t]'ht) (ys[t]'ht') := by
-  unfold mapDen
-  rw [foldDen_iff]
-  simp only [Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Core.Rel.rpair]
-  constructor
-  · rintro ⟨zs, hz, ⟨_, _, rfl, h0⟩, hs, rfl⟩
-    -- the chain's `t`-th value is the first `t` answers
-    have key : ∀ t (h : t ≤ xs.length), (zs[t]'(by omega)).length = t ∧
-        ∀ i (hi : i < t) (hi' : i < (zs[t]'(by omega)).length), T (xs[i]'(by omega)) ((zs[t]'(by omega))[i]'hi') := by
-      intro t
-      induction t with
-      | zero => intro _; simp [h0]
-      | succ t ih =>
-        intro h
-        obtain ⟨⟨a, y⟩, ⟨rfl, x, rfl, hT⟩, he⟩ := hs t (by omega)
-        obtain ⟨hl, hT'⟩ := ih (by omega)
-        simp only [he, List.length_append, List.length_singleton, hl, true_and]
-        intro i hi hi'
-        by_cases hit : i < t
-        · rw [List.getElem_append_left (by omega)]; exact hT' i hit _
-        · have : i = t := by omega
-          subst this
-          rw [List.getElem_concat_length hl.symm]
-          exact hT
-    obtain ⟨hl, hT⟩ := key xs.length (Nat.le_refl _)
-    exact ⟨hl, fun t ht ht' => hT t ht ht'⟩
-  · rintro ⟨hl, hT⟩
-    refine ⟨(List.range (xs.length + 1)).map ys.take, by simp, ⟨[], (), rfl, by simp⟩, fun t ht => ?_, by simp [← hl]⟩
-    refine ⟨(ys.take t, ys[t]'(by omega)), ⟨by simp, xs[t], rfl, hT t ht _⟩, ?_⟩
-    simp only [List.getElem_map, List.getElem_range, List.take_succ_eq_append_getElem (by omega : t < ys.length)]
+  induction xs generalizing ys with
+  | nil =>
+    unfold mapDen
+    rw [foldrDen_empty]
+    simp [Core.Rel.graph]
+  | cons x xs ih =>
+    unfold mapDen at ih ⊢
+    rw [foldrDen_cons]
+    simp only [Core.Rel.comp, Core.Rel.graph, Core.Rel.rprodMap, Core.Rel.id, ih]
+    constructor
+    · rintro ⟨u, ⟨hl, hT⟩, ⟨y, w⟩, ⟨hy, rfl⟩, h⟩
+      cases h
+      refine ⟨by simp [hl], fun t ht ht' => ?_⟩
+      cases t with
+      | zero => exact hy
+      | succ t => exact hT t (by simpa using ht) (by simpa [hl] using ht')
+    · rintro ⟨hl, hT⟩
+      cases ys with
+      | nil => simp at hl
+      | cons y ys =>
+        refine ⟨ys, ⟨by simpa using hl, fun t ht ht' => hT (t + 1) (by simpa using ht) (by simpa using ht')⟩,
+          (y, ys), ⟨hT 0 (by simp) (by simp), rfl⟩, rfl⟩
 
 /-- `dom(T) (𝟙 × ≥) dom(T)`: `(k, i)` to `(k, j)`, both in `dom(T)`, `j ≤ i` in the order `leAt t` of the position
     atom `t`; `𝟙 × ≥` is `π₁ π₁° ∩ π₂ ≥ π₂°`. -/
