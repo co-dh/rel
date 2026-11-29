@@ -828,4 +828,82 @@ theorem Runs.colCatB (n₁ n₂ a b : Nat) : Runs (fun _ => True) (Plan.colCatB 
   · exact hs.2.elim
 
 
+/-! ### `ldivBitsB`: `Grows`, `Typed`, `Runs`, `Pushes` -/
+
+theorem Grows.ldivBitsB (R S UB UC : TabB) : Grows (Plan.ldivBitsB R S UB UC) := by
+  unfold Plan.ldivBitsB
+  refine (Grows.code2B _ _ _ _).bind fun q => ?_
+  obtain ⟨ka, aR, aS, NA, za, ra⟩ := q
+  refine (Grows.code2B _ _ _ _).bind fun q => ?_
+  obtain ⟨kb, bR, bU, NB, zb, rb⟩ := q
+  refine (Grows.code2B _ _ _ _).bind fun q => ?_
+  obtain ⟨kc, cS, cU, NC, zc, rc⟩ := q
+  refine (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.wordsB _ _).bind fun _ =>
+    (Grows.scatterB _ _ _ _ _ _).bind fun _ => (Grows.wordsB _ _).bind fun _ =>
+    (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.whereB _ _).bind fun q => ?_
+  obtain ⟨E, eb⟩ := q
+  refine (Grows.colCatB _ _ _ _).bind fun q => ?_
+  obtain ⟨N, gid⟩ := q
+  refine (Grows.call1 _ _).bind fun _ => (Grows.constB _ _).bind fun _ => (Grows.colCatB _ _ _ _).bind fun q => ?_
+  obtain ⟨N2, ix⟩ := q
+  refine (Grows.csrB _ _ _ _).bind fun q => ?_
+  obtain ⟨ends, idx⟩ := q
+  refine (Grows.call1 _ _).bind fun _ => (Grows.constB _ _).bind fun _ => (Grows.colCatB _ _ _ _).bind fun q => ?_
+  obtain ⟨NS, rr⟩ := q
+  refine (Grows.colCatB _ _ _ _).bind fun q => ?_
+  obtain ⟨N3, cc⟩ := q
+  exact (Grows.bitMatrixB _ _ _ _ _).bind fun _ => (Grows.lit _).bind fun _ => (Grows.callK _ _).bind fun _ =>
+    (Grows.nth _ _ _).bind fun _ => Grows.ofBitsB _ _ _ _ _ _ _ _ _
+
+/-- `ldivBitsB` is typed: every register it reads is one it was given. -/
+theorem Typed.ldivBitsB {m : Nat} {R S UB UC : TabB} (hr : AllGe m R.regs) (hs : AllGe m S.regs)
+    (hUB : AllGe m UB.regs) (hUC : AllGe m UC.regs) :
+    Typed m (fun U => AllGe m U.regs) (Plan.ldivBitsB R S UB UC) := by
+  unfold Plan.ldivBitsB
+  refine (Typed.code2B R.key S.key hr.tabN hs.tabN hr.tabK hs.tabK).bind fun q hq => ?_
+  obtain ⟨ka, aR, aS, NA, za, ra⟩ := q
+  obtain ⟨hka, haR, haS, hNA, hza, hra⟩ := hq
+  dsimp only at hka haR haS hNA hza hra ⊢
+  refine (Typed.code2B R.val UB.val hr.tabN hUB.tabN hr.tabV hUB.tabV).bind fun q hq => ?_
+  obtain ⟨kb, bR, bU, NB, zb, rb⟩ := q
+  obtain ⟨hkb, hbR, hbU, hNB, hzb, hrb⟩ := hq
+  dsimp only at hkb hbR hbU hNB hzb hrb ⊢
+  refine (Typed.code2B S.val UC.val hs.tabN hUC.tabN hs.tabV hUC.tabV).bind fun q hq => ?_
+  obtain ⟨kc, cS, cU, NC, zc, rc⟩ := q
+  obtain ⟨hkc, hcS, hcU, hNC, hzc, hrc⟩ := hq
+  dsimp only at hkc hcS hcU hNC hzc hrc ⊢
+  refine (Typed.lit _).bind fun l hl => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
+    fun ka1 hka1 => ?_
+  refine Typed.wordsB.bind fun w1 hw1 => Typed.scatterB.bind fun cnt hcnt => Typed.wordsB.bind fun w0 hw0 =>
+    (Typed.mapB hkb hcnt hw0).bind fun eq heq => (Typed.whereB hkb heq).bind fun q hq => ?_
+  obtain ⟨E, eb⟩ := q
+  obtain ⟨hE, heb⟩ := hq
+  dsimp only at hE heb ⊢
+  refine (Typed.colCatB hr.tabN hE hbR heb).bind fun q hq => ?_
+  obtain ⟨N, gid⟩ := q
+  obtain ⟨hN, hgid⟩ := hq
+  dsimp only at hN hgid ⊢
+  refine (Typed.call1 (by intro a ha; simp at ha; subst ha; exact hka)).bind fun wa hwa => Typed.constB.bind fun ca hca =>
+    (Typed.colCatB hr.tabN hE haR hca).bind fun q hq => ?_
+  obtain ⟨N2, ix⟩ := q
+  obtain ⟨hN2, hix⟩ := hq
+  dsimp only at hN2 hix ⊢
+  refine (Typed.csrB hN hkb hgid).bind fun q hq => ?_
+  obtain ⟨ends, idx⟩ := q
+  obtain ⟨hends, hidx⟩ := hq
+  dsimp only at hends hidx ⊢
+  refine (Typed.call1 (by intro a ha; simp at ha; subst ha; exact hka)).bind fun wa' hwa' => Typed.constB.bind fun ca' hca' =>
+    (Typed.colCatB hs.tabN hUC.tabN haS hca').bind fun q hq => ?_
+  obtain ⟨NS, rr⟩ := q
+  obtain ⟨hNS, hrr⟩ := hq
+  dsimp only at hNS hrr ⊢
+  refine (Typed.colCatB hs.tabN hUC.tabN hcS hcU).bind fun q hq => ?_
+  obtain ⟨N3, cc⟩ := q
+  obtain ⟨hN3, hcc⟩ := hq
+  dsimp only at hN3 hcc ⊢
+  refine (Typed.bitMatrixB hNS hka1 hkc hrr hcc).bind fun mm hmm => (Typed.lit _).bind fun lb hlb =>
+    (Typed.callK (by intro a ha; simp at ha; rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption)).bind
+    fun os hos => (Typed.nth hos _ _).bind fun o ho => Typed.ofBitsB hkb hkc ho hNB hNC hzb hzc
+
+
 end Rel.Lang.Plan
