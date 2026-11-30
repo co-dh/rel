@@ -46,7 +46,8 @@ def PF.convIn {S : Obj} : {b : Bool} → (F : PF Obj b) → {σ τ : Nat → Obj
 
 /-- `F(R)°` as `convTm` pushes it to closed leaves `R i`: `1` ↦ `𝟙`, `X i` ↦ `(R i)°`, `F₁×F₂` ↦
     `⟨π₁(F₁(R)° 𝟙), π₂(F₂(R)° 𝟙)⟩` (`convProj`, `π₁° = 𝟙π₁°`), `F₁+F₂` ↦ `(inl° F₁(R)… inl)° = (F₁(R) inl)° inl ∪ …`
-    (`PF.convIn`). The program's `G(R)°` at a parameter `R` is this term. -/
+    (`PF.convIn`). The program's `G(R)°` at a parameter `R` is this term: checked by certification at
+    `N + X×X` and `X + ((N + X)×(X×X))`; the theorem tying it to `convTm` is open. -/
 def PF.mapConv : {b : Bool} → (F : PF Obj b) → {σ τ : Nat → Obj} → ((i : Nat) → Tm (σ i) (τ i)) →
     Tm (F.app τ) (F.app σ)
   | _, .one, _, _, _ => .id
