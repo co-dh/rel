@@ -148,6 +148,16 @@ theorem shiftKey_row {n : USize} {x y : Arr .i64 n} {a : UInt64} {kk e : Enc} {w
     y.get i = x.get i + a.toInt64 := by
   rw [Arr.get_i64, Arr.get_i64, Arr.of_enc hy, shift_word hc hm i.1 i.2]; rfl
 
+/-- **The child keys `ck`** of `Tab.cataRelStep`: `colMap .add` of `kgather nu pu c sl` and `colConst nu a'` has word `j`
+the word `sl[pu[j]]` of the selected position `pu[j] < c`, plus `a'`. -/
+theorem childKey_word {nu c : USize} {pu sl g kc ck : Enc} {a' : UInt64} (hsl : hasNul sl = false)
+    (hg : kgather nu pu c sl = .ok g) (hkc : colConst nu a' = .ok kc) (hck : colMap .add nu g kc = .ok ck) (j : Nat)
+    (hj : j < nu.toNat) :
+    (raw .i64 nu ck)[j]?.getD 0 = (raw .i64 c sl)[((raw .i64 nu pu)[j]?.getD 0).toNat]?.getD 0 + a' ∧
+      ((raw .i64 nu pu)[j]?.getD 0).toNat < c.toNat := by
+  obtain ⟨hlt, hw⟩ := kgather_word hg hsl j hj
+  exact ⟨by rw [shift_word hkc hck j hj, hw], hlt⟩
+
 /-- **`big = 0`**: the count `K` of `on k .gt` is `0` iff no word of `ms` exceeds `k`. -/
 theorem onGt_zero {c K : USize} {ms kk o' o : Enc} {k : UInt64} (hk : k.toNat < 2 ^ 63) (hms : hasNul ms = false)
     (hb : ∀ i < c.toNat, ((raw .i64 c ms)[i]?.getD 0).toNat < 2 ^ 63) (hkk : colConst c k = .ok kk)
