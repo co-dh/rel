@@ -308,4 +308,48 @@ theorem Tm.movesLaxP_den {A B : Obj} {os os' os₁ : List Obj} {k : Nat} {c : Le
   rw [e]
   exact h
 
+/-- `NE(𝟙,S) = 𝟙 + (𝟙×S)` on `NE(A,X) = A + A×X`, as the program elaborates the two-place `NE`. -/
+abbrev Tm.neMap {A B C : Obj} (S : Tm B C) : Tm (.sum A (.prod A B)) (.sum A (.prod A C)) :=
+  .join (.comp (.conv .inl) (.comp .id .inl)) (.comp (.conv .inr) (.comp (.pair (.comp .outl .id) (.comp .outr S)) .inr))
+
+/-- `zipF = [F(inl), zip F(inr)] : NE([A],[B]) ⟶ [NE(A,B)]`, inlined as the program elaborates it. -/
+abbrev Tm.zipFOf (A B : Obj) : Tm (.sum (.arr A) (.prod (.arr A) (.arr B))) (.arr (.sum A (.prod A B))) :=
+  .join (.comp (.conv .inl) ((Tm.prim mapRow : Tm (.arr A) (.arr (.sum A (.prod A B)))).arg (Tm.inl : Tm A (.sum A (.prod A B)))))
+    (.comp (.conv .inr) ((Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr B)) (.arr (.prod A B))).comp
+      ((Tm.prim mapRow : Tm (.arr (.prod A B)) (.arr (.sum A (.prod A B)))).arg (Tm.inr : Tm (.prod A B) (.sum A (.prod A B))))))
+
+/-- **`zipFLax`**, `S` the variable `0`: `NE(𝟙,F(S)) zipF ⊑ zipF F(NE(𝟙,S))`. On `inl` both sides are `F(inl)`; on
+    `inr` it is `zipLax`: `zip` truncates to the shorter row and `F(S)` keeps the length. -/
+theorem Tm.zipFLax_den {A B C : Obj} (ρ : Val) :
+    Core.Rel.le
+      (Tm.den ρ ((Tm.neMap (A := .arr A) ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg (Tm.var 0 : Tm B C))).comp
+        (Tm.zipFOf A C)))
+      (Tm.den ρ ((Tm.zipFOf A B).comp
+        ((Tm.prim mapRow : Tm (.arr (.sum A (.prod A B))) (.arr (.sum A (.prod A C)))).arg
+          (Tm.neMap (A := A) (Tm.var 0 : Tm B C))))) := by
+  refine Core.Rel.le_iff.2 fun x zs h => ?_
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp] at h ⊢
+  rcases x with xs | ⟨xs, ys⟩ <;>
+    simp [Core.Rel.union, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Core.Rel.id] at h ⊢
+  · obtain ⟨hl, hz⟩ := (mapDen_iff _ _ _).1 h
+    refine ⟨xs.map Sum.inl, (mapDen_graph (A := A) (B := .sum A (.prod A B)) Sum.inl _ _).2 rfl,
+      (mapDen_iff _ _ _).2 ⟨by simp [hl], fun t ht ht' => ?_⟩⟩
+    simp only [List.length_map] at ht
+    have e : zs[t] = Sum.inl (xs[t]'ht) := hz t ht ht'
+    rw [e]
+    simp [Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Core.Rel.id]
+  · obtain ⟨b, ⟨a, ys', ⟨rfl, hS⟩, rfl⟩, hc⟩ := h
+    rcases hc with ⟨_, hb, _⟩ | ⟨a, b1, hb, hz⟩
+    · cases hb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Sum.inr.inj hb)
+    obtain ⟨hl, hSt⟩ := (mapDen_iff _ _ _).1 hS
+    obtain ⟨hlz, hzt⟩ := (mapDen_iff _ _ _).1 hz
+    refine ⟨(xs.zip ys).map Sum.inr, (mapDen_graph (A := .prod A B) (B := .sum A (.prod A B)) Sum.inr _ _).2 rfl,
+      (mapDen_iff _ _ _).2 ⟨by simp [hlz, hl], fun t ht ht' => ?_⟩⟩
+    simp only [List.length_map, List.length_zip] at ht
+    have e : zs[t] = Sum.inr ((xs.zip ys')[t]'(by simp; omega)) := hzt t (by simp; omega) ht'
+    rw [e]
+    simpa [Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Core.Rel.id, Core.Rel.rpair] using
+      hSt t (by omega) (by omega)
+
 end Rel.Lang
