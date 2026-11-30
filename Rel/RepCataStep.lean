@@ -2,6 +2,10 @@ module
 
 public import Rel.RepLevels
 public import Rel.RepCata
+public import Rel.RepAlpha
+public import Rel.RepCanon
+public import Rel.RepCols
+public import Rel.RepTabCompBase
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -57,5 +61,37 @@ theorem Levels.bounds_eq {L : Levels} {Fs : List Nat} {N : Nat} {dep : Nat → N
     rw [if_neg (by rw [USize.lt_iff_toNat_lt, hat, ha]; omega)]
     rfl
   · rw [USize.toNat_sub_of_le _ _ hle, ha, hat]
+
+/-- **`Tab.levelShapes`, row by row**: row `r` of the shape columns is the shape row of payload row `L.row[a + r]`, the
+node of sorted row `a + r` (`ix` words `a + r`, `kgather` of `L.row`, `ValsB.gather` of `S`). -/
+theorem Tab.levelShapes_row {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols false F m} {L : Levels} {a c : USize}
+    {Sl : Lang.PF.Cols false F c} (h : Tab.levelShapes S L a c = .ok Sl) (hc : c.toNat < 2 ^ 63)
+    (hn : hasNul L.row = false) (haT : a.toNat + c.toNat ≤ L.T.toNat) (r : Fin c.toNat) :
+    ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[a.toNat + r.1]?.getD 0).toNat = i.1 ∧
+      Lang.PF.row Sl r = Lang.PF.row S i := by
+  unfold Tab.levelShapes at h
+  obtain ⟨p, hp, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨ix, hix, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨rr, hr, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨y, hy, h⟩ := Except.bind_eq_ok'.1 h
+  have hSl : Lang.PF.ofV y = Sl := Except.ok.inj h
+  have hpos := Arr.pos_ixOn hp hc r
+  obtain ⟨w, hw, hixr⟩ := colMap_first_chain hix r.1 r.2
+  have hw' : w = a.toUInt64 + (raw .i64 c p.enc)[r.1]?.getD 0 := by
+    simp [chain, Op.eval] at hw; exact hw.symm
+  have hixw : (raw .i64 c ix)[r.1]?.getD 0 = w := by simp [hixr]
+  have hU : USize.size ≤ 2 ^ 64 := by
+    rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
+  have hTs := L.T.toNat_lt_size
+  have hixn : ((raw .i64 c ix)[r.1]?.getD 0).toNat = a.toNat + r.1 := by
+    rw [hixw, hw', UInt64.toNat_add, USize.toNat_toUInt64, hpos]
+    have : UInt64.size = 2 ^ 64 := rfl
+    have := r.2
+    exact Nat.mod_eq_of_lt (by omega)
+  obtain ⟨hlt, hrw⟩ := kgather_word hr hn r.1 r.2
+  obtain ⟨i, hi, hrow⟩ := ValsB.gather_row (Lang.PF.toV S) hy r
+  refine ⟨i, ?_, ?_⟩
+  · rw [← hi, hrw, hixn]
+  · rw [← hSl, Lang.PF.ofV_row, hrow, Lang.PF.toV_row]
 
 end Rel
