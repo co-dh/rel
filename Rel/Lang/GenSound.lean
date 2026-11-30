@@ -12,6 +12,8 @@ public import Rel.Run.Lang.TmGen
 public import Rel.RepCast
 public import Rel.RepAlpha
 public import Rel.Lang.TableIO
+public import Rel.RepCataSound
+public import Rel.RepCataLink
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

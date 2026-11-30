@@ -1,4 +1,8 @@
-import Rel.RepCataDen
+module
+
+public import Rel.RepCataDen
+
+@[expose] public section
 
 namespace Rel
 open Rel.Kernel Rel.Verify Enc Rel.Rep Rel.Lang

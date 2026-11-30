@@ -1,5 +1,9 @@
-import Rel.RepCataDen
-import Rel.Lang.CataOfDen
+module
+
+public import Rel.RepCataDen
+public import Rel.Lang.CataOfDen
+
+@[expose] public section
 
 namespace Rel
 open Rel.Lang
