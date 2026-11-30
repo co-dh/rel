@@ -1,6 +1,7 @@
 module
 
 public import Rel.Run.Cols
+public import Rel.Run.SetOps
 public import Rel.RepCanon
 public import Rel.RepTree
 public import Rel.KernelSpec.Closure
@@ -470,7 +471,44 @@ theorem Opt.shift_get {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift
     · rw [Opt.get_ne y i (by decide), Opt.get_ne x i (by decide), hn, hx]; rfl
   · cases h
 
-/-- **Element `c` of `ColB.concat`** at either ownership: `Arr.concat_get`, or `Opt.concat_get` read through `getD`. -/
+/-- **The raw flag and word of `Opt.shift s x`**: row `i` has `x`'s flag, and at flag `0` the word `s + x`'s word
+(`colMap_max_self`; at `t = .i64`, `cutBit` is the identity, so no cut is stated). -/
+theorem Opt.shift_raw {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift s x = .ok y) (i : Fin n.toNat) :
+    (foRNuls n y.enc)[i.1]? = (foRNuls n x.enc)[i.1]? ∧
+      ((foRNuls n x.enc)[i.1]? = some 0 → (raw .i64 n y.enc)[i.1]? = some (s + (raw .i64 n x.enc)[i.1]?.getD 0)) := by
+  unfold Opt.shift at h
+  split at h
+  · rename_i o ho
+    have hy : y.enc = o := (congrArg Opt.enc (Except.ok.inj h)).symm
+    rw [hy]; exact colMap_max_self x.wf ho i.1 i.2
+  · cases h
+
+/-- **The raw flag and word of `ColB.shift s x`** at either ownership: `x`'s flag at row `i` (an `Arr` has none, `0`
+throughout, `foRNuls_plain`), and at flag `0` the word `s + x`'s word (`Opt.shift_raw`, or `colMap_post` for `Arr.shift`). -/
+theorem ColB.shift_raw {o : Bool} {n : USize} {s : UInt64} {x y : ColB o .i64 n} (h : ColB.shift s x = .ok y)
+    (i : Fin n.toNat) : (foRNuls n (ColB.enc y))[i.1]? = (foRNuls n (ColB.enc x))[i.1]? ∧
+      ((foRNuls n (ColB.enc x))[i.1]? = some 0 →
+        (raw .i64 n (ColB.enc y))[i.1]? = some (s + (raw .i64 n (ColB.enc x))[i.1]?.getD 0)) := by
+  cases o
+  · replace h : Arr.shift s x = .ok y := h
+    unfold Arr.shift colArr at h
+    split at h
+    · rename_i o ho
+      cases h
+      refine ⟨by simp only [ColB.enc]; rw [foRNuls_plain (Arr.wf _) (Arr.plain _) i.2,
+        foRNuls_plain (Arr.wf x) (Arr.plain x) i.2], fun _ => ?_⟩
+      obtain ⟨hsz, hr⟩ := colMap_post ho
+      have r3 := hr i.1 i.2
+      simp only [Op.eval] at r3
+      have hlt : i.1 < (raw .i64 n o).size := by omega
+      show (raw .i64 n o)[i.1]? = some (s + (raw .i64 n (Arr.enc x))[i.1]?.getD 0)
+      rw [Array.getElem?_eq_getElem hlt]
+      rw [Array.getElem?_eq_getElem hlt, Option.getD_some] at r3
+      rw [Except.ok.inj r3]
+    · cases h
+  · exact Opt.shift_raw h i
+
+/-- **Element `c` of `ColB.concat`** at either ownership:`Arr.concat_get`, or `Opt.concat_get` read through `getD`. -/
 theorem ColB.concat_get {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : ColB o t n₁} {y : ColB o t n₂} {z : ColB o t n}
     (hn : n.toNat = n₁.toNat + n₂.toNat) (h : ColB.concat n x y = .ok z) (c : Fin n.toNat) :
     ColB.get z c = if hc : c.1 < n₁.toNat then ColB.get x ⟨c.1, hc⟩ else ColB.get y ⟨c.1 - n₁.toNat, by omega⟩ := by
@@ -1291,7 +1329,35 @@ theorem ValsB.concat_fix_payload {o : Bool} {F : Lang.PF Obj true} {n₁ n₂ n 
   obtain ⟨rfl, rfl⟩ := hG
   exact ⟨hd', hG', hpn, L₂, H₂, hL₂, hlo, hH₂, hhi⟩
 
-/-- **Row `c` of `ValsB.concat`** of two sides owning every row (`Vals.WF`): `ValsB.concat_row` at `P = True`. -/
+/-- **What a successful `Tab.concat` is** (so `Tab.union R S = canon (R.concat S)`): the summed count `catRows`, and
+`ValsB.concat` at it of the keys and of the values. -/
+theorem Tab.concat_vals {k v : Obj} {R S C : Tab k v} (h : R.concat S = .ok C) :
+    catRows R.n S.n = .ok C.n ∧ ValsB.concat C.n R.key S.key = .ok C.key ∧ ValsB.concat C.n R.val S.val = .ok C.val := by
+  unfold Tab.concat at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i n hp
+  split at h; · cases h
+  rename_i K hK
+  split at h; · cases h
+  rename_i V hV
+  cases h
+  exact ⟨hp, hK, hV⟩
+
+/-- **The `.arr` payload of `Tab.concat`'s key is the concat of the two keys' payloads** `f₁ ++ f₂` (`ValsB.concat` of
+them at the summed payload count `p`); `Tab.concat_vals` and `ValsB.concat_arr_payload`. The value side is the same at
+`Tab.concat_vals`'s third conjunct. -/
+theorem Tab.concat_key_arr_payload {b : Obj} {v : Obj} {R S C : Tab (.arr b) v} {m₁ m₂ p : USize}
+    {lo₁ hi₁ : ColB false .i64 R.n} {lo₂ hi₂ : ColB false .i64 S.n} {f₁ : ValsB false b m₁} {f₂ : ValsB false b m₂}
+    {lo hi : ColB false .i64 C.n} {F : ValsB false b p} (h : R.concat S = .ok C) (hR : R.key = ⟨m₁, lo₁, hi₁, f₁⟩)
+    (hS : S.key = ⟨m₂, lo₂, hi₂, f₂⟩) (hC : C.key = ⟨p, lo, hi, F⟩) :
+    ValsB.concat p f₁ f₂ = .ok F ∧ p.toNat = m₁.toNat + m₂.toNat := by
+  have := (Tab.concat_vals h).2.1
+  rw [hR, hS, hC] at this
+  obtain ⟨h1, h2, -⟩ := ValsB.concat_arr_payload this
+  exact ⟨h1, h2⟩
+
+/-- **Row `c` of `ValsB.concat`** of two sides owning every row (`Vals.WF`):`ValsB.concat_row` at `P = True`. -/
 theorem Vals.concat_row {A : Obj} {n₁ n₂ n : USize} (hn : n.toNat = n₁.toNat + n₂.toNat) (x : Vals A n₁)
     (y : Vals A n₂) {z : Vals A n} (h : ValsB.concat n x y = .ok z) (hx : Vals.WF x) (hy : Vals.WF y)
     (c : Fin n.toNat) : ValsB.row z c =
