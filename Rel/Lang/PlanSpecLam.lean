@@ -837,19 +837,126 @@ theorem lamMask_builds {kv K : USize} {z ce e sel : Enc} {k cD : Nat} {fg : Arra
   simp only [List.mapM_cons, List.mapM_nil, hk3, hsr3]
   rfl
 
+/-- **`lamB`'s tail**: the kept groups' first rows `iD` (`kgather` of `f` at `sel`, then of `p` at that), the keys `gD` =
+    `D` gathered at `iD`, the bounds gathered at `sel`, the payload `Pv` (`pay`'s registers after its count `pn`)
+    relocated by `withRegs` and `repath`ed; `canonT` of that table builds `Tab.canon` of the model's `⟨M, gD, ⟨pn, lo',
+    hi', Pv⟩⟩` (`hc`; `hcan` the kernel facts `canonT_builds` asks of it). `kk` continues with a table of `T`'s shape. -/
+theorem lamTail_builds {A B : Obj} {Mv Nv kv nv pn : USize} {D : Vals A nv} {Pv : Vals B pn} {lo hi : Arr .i64 kv}
+    {lo' hi' : Arr .i64 Mv} {gD : Vals A Mv} {T : Tab A (.arr B)} {X rv : Cols} {se fe pe t1 iD : Enc}
+    {rM rsel rk rf rN rp rn rlo rhi : Nat} {pay : Array Nat} {fg : Array Fun × Array Fun} {rs out : Array Val}
+    {kk : TabB → Bld (Array Nat)} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hX : ColsOf A X) (hrv : ColsOf B rv)
+    (hM : rs[rM]? = some (.size Mv)) (hsel : rs[rsel]? = some (Reg.put se)) (hk : rs[rk]? = some (.size kv))
+    (hf : rs[rf]? = some (Reg.put fe)) (hN : rs[rN]? = some (.size Nv)) (hp : rs[rp]? = some (Reg.put pe))
+    (hn : rs[rn]? = some (.size nv)) (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some D.regVals)
+    (hpay : pay.toList.mapM (fun i => rs[i]?) = some (.size pn :: Pv.regVals))
+    (hlo : rs[rlo]? = some (Reg.put lo.enc)) (hhi : rs[rhi]? = some (Reg.put hi.enc))
+    (hg1 : kgather Mv se kv fe = .ok t1) (hg2 : kgather Mv t1 Nv pe = .ok iD) (hgD : ValsB.gather Mv iD D = .ok gD)
+    (hglo : Arr.gather Mv se lo = .ok lo') (hghi : Arr.gather Mv se hi = .ok hi')
+    (hcan : CanPre (⟨Mv, gD, ⟨pn, lo', hi', Pv⟩⟩ : Tab A (.arr B)))
+    (hc : Tab.canon (⟨Mv, gD, ⟨pn, lo', hi', Pv⟩⟩ : Tab A (.arr B)) = .ok T) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (R : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → ColsOf A U.key → ColsOf (.arr B) U.val →
+      U.regs.mapM (fun i => R[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
+      ∃ fg', Builds abiOf fg2 fg' (kk U) R out) :
+    ∃ fg', Builds abiOf fg fg' (do
+      let iD ← gatherB rM (← gatherB rM rsel rk rf) rN rp
+      let (pv, _) ← withRegs rv (pay.toList.drop 1)
+      let U ← canonT ⟨rM, ← gatherCols rM iD rn X,
+        [.arr "" (← nth pay 0 "if") (← gatherB rM rsel rk rlo) (← gatherB rM rsel rk rhi) (← repath B ".e" pv)]⟩
+      kk U) rs out := by
+  obtain ⟨a0, as, hpl⟩ : ∃ a0 as, pay.toList = a0 :: as := by
+    cases hl : pay.toList with
+    | nil => rw [hl] at hpay; simp at hpay
+    | cons a as => exact ⟨a, as, rfl⟩
+  have hpay' := hpay
+  rw [hpl] at hpay'
+  obtain ⟨ha0, hras⟩ := mapM_get_cons hpay'
+  have hdrop : pay.toList.drop 1 = as := by rw [hpl]; rfl
+  have hn0 : pay[0]? = some a0 := by rw [← Array.getElem?_toList, hpl]; rfl
+  obtain ⟨pv, hw, hpvc, hpvr, -⟩ := withRegs_colsOf B hrv as [] (by rw [omapM_length hras, ColsOf.regs_length hrv Pv])
+  rw [List.append_nil] at hw
+  have hglo' : kgather Mv se kv lo.enc = .ok lo'.enc := ColB.gather_kgather (o := false) (x := lo) (y := lo') hglo
+  have hghi' : kgather Mv se kv hi.enc = .ok hi'.enc := ColB.gather_kgather (o := false) (x := hi) (y := hi') hghi
+  simp only [hdrop, hw, pure_bind, nth_of hn0]
+  refine Builds.bind1F (Free.gatherB _ _ _ _) (gatherB_builds1 hM hsel hk hf hg1) fun s1 R1 hs1 m1 => ?_
+  up m1 [hM hsel hk hf hN hp hn hlo hhi ha0]
+  have hx1 := mapM_extends m1 hx
+  have hras1 := mapM_extends m1 hras
+  refine Builds.bind1F (Free.gatherB _ _ _ _) (gatherB_builds1 hM hs1 hN hp hg2) fun s2 R2 hs2 m2 => ?_
+  up m2 [hM hsel hk hf hN hp hn hlo hhi ha0 hs1]
+  have hx2 := mapM_extends m2 hx1
+  have hras2 := mapM_extends m2 hras1
+  obtain ⟨z, hz, hsc⟩ := hcan
+  refine gatherCols_builds A (x := D) (y := gD) hX hx2 hM hs2 hn hgD hfo ?_
+  intro fg3 cs' ys3 he3 hf3 ho3 hs3 hr3
+  have mg : Extends R2 (R2 ++ ys3) := fun h => get_app h
+  up mg [hM hsel hk hf hN hp hn hlo hhi ha0 hs1 hs2]
+  have hras3 := mapM_extends mg hras2
+  refine Builds.bind1F (Free.gatherB _ _ _ _) (gatherB_builds1 hM hsel hk hlo hglo')
+    fun s3 R3 hs3' m3 => ?_
+  up m3 [hM hsel hk hf hN hp hn hlo hhi ha0 hs1 hs2]
+  have hras4 := mapM_extends m3 hras3
+  have hr4 := mapM_extends m3 hr3
+  refine Builds.bind1F (Free.gatherB _ _ _ _) (gatherB_builds1 hM hsel hk hhi hghi')
+    fun s4 R4 hs4' m4 => ?_
+  up m4 [hM hsel hk hf hN hp hn hlo hhi ha0 hs1 hs2 hs3']
+  have hras5 := mapM_extends m4 hras4
+  have hr5 := mapM_extends m4 hr4
+  refine repath_builds (A := B) hpvc fun pv' hpv' hpvr' => ?_
+  refine canonT_builds (R := (⟨Mv, gD, ⟨pn, lo', hi', Pv⟩⟩ : Tab A (.arr B))) (R' := T) h63 (ColsOf.shape A hX hs3)
+    ⟨"", a0, s3, s4, pv', rfl, hpv'⟩ ?_ hc hz hsc (ho3) ?_
+  · show (rM :: Cols.regs (cs' ++ [Col.arr "" a0 s3 s4 pv'])).mapM _ = some (.size Mv :: (gD.regVals ++
+      ([.size pn, Reg.put lo'.enc, Reg.put hi'.enc] ++ Pv.regVals)))
+    rw [Cols.regs_append]
+    refine omapM_cons.mpr ⟨_, _, hM, omapM_append_mk hr5 ?_, rfl⟩
+    simp only [Cols.regs, Col.regs, List.append_nil]
+    refine omapM_cons.mpr ⟨_, _, ha0, omapM_cons.mpr ⟨_, _, hs3', omapM_cons.mpr ⟨_, _, hs4', ?_, rfl⟩, rfl⟩, rfl⟩
+    rw [hpvr', hpvr]; exact hras5
+  · intro fg4 U ys4 he4 hf4 ho4 hsk hsv hU
+    obtain ⟨e1, h1⟩ := he3
+    obtain ⟨e2, h2⟩ := he4
+    exact hkk fg4 U _ ⟨e1 ++ e2, by rw [h2, h1, Array.append_assoc]⟩ (hf3.trans hf4) ho4
+      (fun h => get_app (m4 (m3 (mg (m2 (m1 h)))))) (ColsOf.shape A hX (hsk.trans hs3))
+      (ColsOf.shape (.arr B) ⟨"", a0, s3, s4, pv', rfl, hpv'⟩ hsv) hU
+
 /-! # `lamB`'s body: `Grows` and `Typed`
 
 `lamB` is a `funV` whose body is a lambda inside the definition, so its facts are stated of that body `b` as an
 existential: `funV_builds` takes `hb` (`Grows`) and `hty` (via `Typed.cloTys`) of the body, `Typed.funV` the typing at
 every `m` below the captured registers. -/
 
-theorem lamB_body (B : Obj) (n : Nat) (X : Cols) (R : TabB) :
-    ∃ b : Nat → Cols → List TabB → Bld TabB, lamB B n X R = funV n X [R] b ∧ (∀ n X Ts, Grows (b n X Ts)) ∧
+/-- The lambda of `lamB` (`EmitC`), named so that `funVR_builds` can read the body it builds: `lamB_eq` is `rfl`, so a
+    change of `lamB` that this copy does not follow fails there. -/
+def lamBody (B : Obj) (n : Nat) (X : Cols) (Rs : List TabB) : Bld TabB := do
+  let [R] := Rs | throw "Λ: not one table"
+  let r ← canonT R
+  let (N, sh) ← catB n r.n
+  guard (← call1 (kernel% USize.decLt) #[N, ← lit (.size (2 ^ 63))]) "lam: rows past 2^63" #[N]
+  let (k, g, f, p) ← ascSeenB N (← concatB N n r.n sh X r.key)
+  let nc ← constB N (← u64B n)
+  let cD ← scatterB .add N g (← mapB .lt N p nc) k
+  let pay ← ite (← call1 (kernel% USize.decEq) #[r.n, ← lit (.size 0)]) (do pure (#[r.n] ++ (← regsOf r.val).toArray))
+    (do
+      let ix ← mapB .max N (← mapB .sub N p nc) (← wordsB N 0)
+      pure (#[N] ++ (← regsOf (← gatherCols N ix r.n r.val)).toArray))
+  let m ← constB k (← u64B (← nth pay 0 "if"))
+  let lo ← mapB .min k (← mapB .add k f cD) m
+  let hi ← mapB .min k (← mapB .add k f (← scatterB .add N g (← wordsB N 1) k)) m
+  let (M, sel) ← whereB k (← mapB .lt k (← wordsB k 0) cD)
+  let iD ← gatherB M (← gatherB M sel k f) N p
+  let (pv, _) ← withRegs r.val (pay.toList.drop 1)
+  canonT ⟨M, ← gatherCols M iD n X,
+    [.arr "" (← nth pay 0 "if") (← gatherB M sel k lo) (← gatherB M sel k hi) (← repath B ".e" pv)]⟩
+
+theorem lamB_eq (B : Obj) (n : Nat) (X : Cols) (R : TabB) : lamB B n X R = funV n X [R] (lamBody B) := rfl
+
+theorem lamB_body (B : Obj) :
+    (∀ n X Ts, Grows (lamBody B n X Ts)) ∧
       ∀ m n X Ts, m ≤ n → AllGe m (Cols.regs X) → AllGe m (Ts.flatMap TabB.regs) →
-        Typed m (fun U => AllGe m U.regs) (b n X Ts) := by
-  unfold lamB
-  refine ⟨_, rfl, fun n X Rs => ?_, fun m n X Rs hn hX hR => ?_⟩
-  · rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
+        Typed m (fun U => AllGe m U.regs) (lamBody B n X Ts) := by
+  refine ⟨fun n X Rs => ?_, fun m n X Rs hn hX hR => ?_⟩
+  · unfold lamBody
+    rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
     · exact Grows.throw _
     · refine (Grows.canonT R').bind fun r => (Grows.catB _ _).bind fun ⟨N, sh⟩ => ?_
       refine (Grows.lit _).bind fun l => (Grows.call1 _ _).bind fun c => (Grows.guard _ _ _).bind fun _ => ?_
@@ -873,7 +980,8 @@ theorem lamB_body (B : Obj) (n : Nat) (X : Cols) (R : TabB) :
         (Grows.nth _ _ _).bind fun p1 => (Grows.gatherB _ _ _ _).bind fun lo' => (Grows.gatherB _ _ _ _).bind
         fun hi' => (Grows.repath _ _ _).bind fun pv' => Grows.canonT _
     · exact Grows.throw _
-  · rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
+  · unfold lamBody
+    rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
     · dsimp only; exact Typed.throw _
     · dsimp only
       have hR1 : AllGe m (TabB.regs R') := fun a ha => hR a (by simpa using ha)
