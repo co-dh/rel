@@ -130,4 +130,103 @@ theorem Tab.treeCheck_ok {k : Obj} {F : Lang.PF Obj true} {R : Tab k (.fix F)} (
   rcases R with ⟨n, key, ⟨m, lo, hi, d, f⟩⟩
   exact treeCheck_fix_treeOK this i rfl
 
+/-! ### Preorder slices of a node (FIXF-11g)
+
+Over a plain row list `rows` whose rows are one tree (`TreeOK`): the node at position `p` owns the run of rows
+`rowSlice rows p sz`, `sz` the length `treeNeed` consumes from `p`; that run is again one tree, `row :: children`, the
+children being `rowSlices rows (p+1) szs`, each starting where the previous one ends. -/
+
+/-- The `sz` rows from position `p` on. -/
+def rowSlice {S : Type} (rows : List S) (p sz : Nat) : List S := (rows.drop p).take sz
+
+/-- The slices of sizes `szs` at consecutive offsets `c, c + s₀, c + s₀ + s₁, …`. -/
+def rowSlices {S : Type} (rows : List S) : Nat → List Nat → List (List S)
+  | _, [] => []
+  | c, s :: ss => rowSlice rows c s :: rowSlices rows (c + s) ss
+
+/-- Consecutive slices concatenate to the one slice of the total size. -/
+theorem rowSlices_flatten {S : Type} (rows : List S) :
+    ∀ (szs : List Nat) (c : Nat), (rowSlices rows c szs).flatten = rowSlice rows c szs.sum
+  | [], c => by simp [rowSlices, rowSlice]
+  | s :: ss, c => by
+    rw [rowSlices, List.flatten_cons, rowSlices_flatten rows ss (c + s), List.sum_cons]
+    simp only [rowSlice, List.take_add, List.drop_drop]
+
+/-- Trees laid end to end at `c` are the consecutive slices of their own lengths. -/
+theorem rowSlices_of_flatten {S : Type} (rows : List S) :
+    ∀ (ts : List (List S)) (c : Nat) (rest : List S), rows.drop c = ts.flatten ++ rest →
+      rowSlices rows c (ts.map List.length) = ts
+  | [], _, _, _ => rfl
+  | t :: ts, c, rest, h => by
+    rw [List.flatten_cons, List.append_assoc] at h
+    have h2 : rows.drop (c + t.length) = ts.flatten ++ rest := by
+      rw [← List.drop_drop, h, List.drop_left]
+    rw [List.map_cons, rowSlices, rowSlices_of_flatten rows ts _ rest h2]
+    simp [rowSlice, h]
+
+/-- A slice of a slice is the slice at the summed offset, when it fits. -/
+theorem rowSlice_rowSlice {S : Type} (rows : List S) (a n u sz : Nat) (h : u + sz ≤ n) :
+    rowSlice (rowSlice rows a n) u sz = rowSlice rows (a + u) sz := by
+  simp only [rowSlice, List.drop_take, List.take_take, List.drop_drop]
+  rw [show min sz (n - u) = sz by omega]
+
+/-- **A tree slice splits**: a `TreeOK` slice at `p` is its row `r` followed by the consecutive child slices from
+`p + 1`, each `TreeOK`, `ar r` of them. -/
+theorem treeSlice_cons {S : Type} (ar : S → Nat) (rows : List S) (p sz : Nat) (h : TreeOK ar (rowSlice rows p sz)) :
+    ∃ (r : S) (szs : List Nat), rows[p]? = some r ∧ szs.length = ar r ∧
+      (rowSlice rows p sz).length = 1 + szs.sum ∧
+      rowSlice rows p sz = r :: (rowSlices rows (p + 1) szs).flatten ∧
+      ∀ c ∈ rowSlices rows (p + 1) szs, TreeOK ar c := by
+  generalize ht : rowSlice rows p sz = t at h
+  cases t with
+  | nil => simp [TreeOK, treeNeed] at h
+  | cons r l' =>
+    have h' : treeNeed ar (ar r) l' = some 0 := by simpa [TreeOK, treeNeed] using h
+    obtain ⟨ts, hl, hflat, hok⟩ := treeNeed_split ar l' _ h'
+    obtain ⟨rest, hrest⟩ : ∃ rest, rest = (rows.drop p).drop sz := ⟨_, rfl⟩
+    have hd : rows.drop p = r :: (ts.flatten ++ rest) := by
+      rw [← hflat, ← List.cons_append, ← ht, rowSlice, hrest, List.take_append_drop]
+    have hd1 : rows.drop (p + 1) = ts.flatten ++ rest := by
+      rw [show rows.drop (p + 1) = (rows.drop p).drop 1 by rw [List.drop_drop, Nat.add_comm], hd]; simp
+    have hs := rowSlices_of_flatten rows ts (p + 1) _ hd1
+    have hsum : (ts.map List.length).sum = l'.length := by
+      rw [hflat, List.length_flatten]
+    refine ⟨r, ts.map List.length, ?_, by simp [hl], by simp [hsum, Nat.add_comm], ?_, ?_⟩
+    · have := congrArg (·[0]?) hd
+      simpa [List.getElem?_drop] using this
+    · rw [hs, ← hflat]
+    · rw [hs]; exact hok
+
+/-- **Every node owns a tree slice**: in one tree `rows`, the rows from position `p < length` on start with one tree. -/
+theorem treeSlice_exists {S : Type} (ar : S → Nat) (rows : List S) (hok : TreeOK ar rows) (p : Nat)
+    (hp : p < rows.length) : ∃ sz, TreeOK ar (rowSlice rows p sz) := by
+  have e := treeNeed_append ar (rows.take p) (rows.drop p) 1
+  rw [List.take_append_drop] at e
+  unfold TreeOK at hok
+  rw [e] at hok
+  cases hk : treeNeed ar 1 (rows.take p) with
+  | none => simp [hk] at hok
+  | some k =>
+    rw [hk] at hok
+    have hok : treeNeed ar k (rows.drop p) = some 0 := hok
+    cases k with
+    | zero =>
+      rw [List.drop_eq_getElem_cons hp] at hok; simp [treeNeed] at hok
+    | succ k =>
+      obtain ⟨ts, hl, hflat, hts⟩ := treeNeed_split ar _ _ hok
+      cases ts with
+      | nil => simp at hl
+      | cons t ts =>
+        refine ⟨t.length, ?_⟩
+        rw [rowSlice, hflat, List.flatten_cons, List.take_left]
+        exact hts t (by simp)
+
+/-- **The size is unique**: two `TreeOK` slices at one position have one length (`treeNeed_prefix`). -/
+theorem treeSlice_length_unique {S : Type} (ar : S → Nat) (rows : List S) (p a b : Nat)
+    (ha : TreeOK ar (rowSlice rows p a)) (hb : TreeOK ar (rowSlice rows p b)) :
+    (rowSlice rows p a).length = (rowSlice rows p b).length := by
+  have := treeNeed_prefix ar (rowSlice rows p a) (rowSlice rows p b) ((rows.drop p).drop a) ((rows.drop p).drop b) 1
+    (by simp only [rowSlice, List.take_append_drop]) ha hb
+  rw [this]
+
 end Rel
