@@ -13,6 +13,7 @@ public import Rel.Run.Fix
 public import Rel.Run.Where
 public import Rel.Run.Asc
 public import Rel.Run.Cast
+public import Rel.Run.Cata
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -354,6 +355,15 @@ def hylo (A B : Obj) (what : String) (ch : Rel A A) (φ : Tab A B → Rel A B) :
   let cyc ← Tab.nu (fun P => do (← C.comp P).dom) N
   if cyc.n != 0 then throw s!"{cycleMsg what} ({cyc.n} of {N.n} nodes)"
   D.comp (← Tab.mu what (N.n.toNat + 3) fun Y => (compT (.ok N) (φ Y)).runE {})
+
+/-- `⦇h⦈` at `fix F` on the cells `X` in demand: each cell checked one tree (`ValsB.treeCheck`), the levels, the rounds
+    deepest first (`Tab.cataRounds`), then each cell's root value (`Tab.rootOf`). -/
+def cata (F : Lang.PF Obj true) (B : Obj) (h : Rel (F.app fun _ => B) B) : Rel (.fix F) B :=
+  ofVals _ _ fun X => do
+    ValsB.treeCheck X fun _ => true
+    let L ← Tab.levels X
+    let X₀ ← Tab.cataRounds (Tab.cataRelStep X L h) L.nlev (← Tab.zero)
+    Tab.rootOf X L X₀
 
 end GenK
 

@@ -335,4 +335,25 @@ def natH : Rel (NatF.app fun _ => .atom .i64) (.atom .i64) := .tab (do
     Tab.cataRelStep binT L (.lazy fun _ => .tab (.error "unused")) 0 emptyI : Except String _) matches
   .error "cata: a shape row of F has 2 X places; the relation path joins one child per row (see Vals.alphaConv)"
 
+/-- **`rootOf`**: the root value of each demanded cell. Level 0 lists the cells' roots in cell order, so cell `i`'s root
+is sorted node `i`; the cells joined to `X₀` (every level's rows) give `(cell, w)`, canonical as `GenK.fold`'s output.
+A cell with no row has no root: the error names the first. -/
+def Tab.rootOf {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix F) n) (L : Levels)
+    (X₀ : Tab (.atom .i64) B) : Except String (Tab (.fix F) B) :=
+  do
+    let ⟨_, lo, hi, _, _⟩ := X
+    if n = 0 then return ← Tab.zero
+    let w ← colMap .sub n hi.enc lo.enc
+    let (e, ps) ← whereCol n (← colMap .eq n w (← colConst n 0))
+    if e ≠ 0 then throw s!"cata: cell {(Enc.raw .i64 e ps).getD 0 0} is empty"
+    let (_, c0, _) ← L.bounds 0
+    if c0 ≠ n then throw s!"cata: level 0 has {c0} roots for {n} cells"
+    Tab.canon (← Tab.comp (⟨n, X, ← Arr.pos n⟩ : Tab (.fix F) (.atom .i64)) X₀)
+
+-- the roots of the cells `0, 1, 2` of `natX`: their images are `{0}`, `{0, 1}`, `{0, 1, 2}`, six rows
+#guard (do
+    let L ← Tab.levels natX
+    let r ← Tab.rootOf natX L (← Tab.cataRounds (Tab.cataRelStep natX L natH) L.nlev emptyI)
+    pure (r.n == 6) : Except String Bool) matches .ok true
+
 end Rel
