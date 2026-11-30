@@ -3657,6 +3657,204 @@ theorem compPre_total (A B C : Obj) (R : Tab A B) (S : Tab B C) : CompPre A B C 
     (colConst_plain hk).2 (fun i hi c => ⟨_, rfl⟩)⟩
   rw [hpg]; simp [hperm.length_eq]
 
+
+private theorem filterAt (f : Nat → Bool) {n i : Nat} (hi : i < n) (hf : f i) :
+    ∃ h : ((List.range i).filter f).length < ((List.range n).filter f).length,
+      ((List.range n).filter f)[((List.range i).filter f).length] = i := by
+  have hp : ((List.range (i + 1)).filter f) <+: ((List.range n).filter f) := List.IsPrefix.filter f
+    (List.prefix_iff_eq_take.2 (by rw [List.length_range, List.take_range, Nat.min_eq_left (by omega)]))
+  have hl : (List.range (i + 1)).filter f = (List.range i).filter f ++ [i] := by
+    rw [List.range_succ, List.filter_append]; simp [hf]
+  have hlt : ((List.range i).filter f).length < ((List.range (i + 1)).filter f).length := by rw [hl]; simp
+  exact ⟨Nat.lt_of_lt_of_le hlt hp.length_le, by rw [← hp.getElem hlt]; simp [hl]⟩
+
+theorem whereCol_agree {n K : USize} {m sel : Enc} (sm : (Enc.raw .i64 n m).size = n.toNat) (hN : hasNul m = false)
+    (hb : ∀ i < n.toNat, (Enc.raw .i64 n m)[i]?.getD 0 < 2) (h : whereCol n m = .ok (K, sel)) :
+    WhereAgree n K m sel := by
+  have hspec := whereCol_spec h hb
+  unfold whereCol at h
+  have hB : n.toNat < min (USize.size - 1) (2 ^ 63) := by
+    refine Classical.byContradiction fun hn => ?_; simp only [hn, if_false] at h; cases h
+  simp only [hB, if_true, Bind.bind, Except.bind, Functor.map, Except.map] at h
+  repeat (split at h; · cases h)
+  rename_i _ z hz _ sk hsk _ d hd _ e he _ o' ho'
+  obtain ⟨hK, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+  rw [hK] at he ho'
+  have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+  have hUS : USize.size = 2 ^ System.Platform.numBits := rfl
+  have hc64 : ∀ a, a < 2 ^ 63 → a.toUInt64.toNat = a := fun a ha => by simp; omega
+  obtain ⟨f, hf⟩ : ∃ f : Nat → Bool, f = fun i => decide ((Enc.raw .i64 n m)[i]?.getD 0 ≠ 0) := ⟨_, rfl⟩
+  have hspec' : (Enc.raw .i64 K o').toList.map UInt64.toNat = (List.range n.toNat).filter f := by
+    rw [hf]; exact hspec
+  obtain ⟨C, hC⟩ : ∃ C : Nat → Nat, C = fun a => ((List.range a).filter f).length := ⟨_, rfl⟩
+  have hbit : ∀ i < n.toNat, (Enc.raw .i64 n m)[i]?.getD 0 = if f i then 1 else 0 := by
+    intro i hi
+    have h2 := UInt64.lt_iff_toNat_lt.1 (hb i hi)
+    rw [hf]
+    by_cases h0 : (Enc.raw .i64 n m)[i]?.getD 0 = 0
+    · simp [h0]
+    · simp only [h0, ne_eq, not_false_eq_true, decide_true, if_true]
+      have : ((Enc.raw .i64 n m)[i]?.getD 0).toNat ≠ 0 := fun e0 => h0 (UInt64.toNat_inj.1 (by simpa using e0))
+      apply UInt64.toNat_inj.1; simp at h2 ⊢; omega
+  have hstep : ∀ a, C (a + 1) = C a + if f a then 1 else 0 := fun a => by
+    rw [hC]; dsimp only; rw [List.range_succ, List.filter_append, List.length_append]; by_cases hfa : f a <;> simp [hfa]
+  have hCle : ∀ a, C a ≤ a := fun a => by
+    rw [hC]; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+  have hmono : ∀ a a', a ≤ a' → C a ≤ C a' := fun a a' h => by
+    rw [hC]; exact (List.IsPrefix.filter f (List.prefix_iff_eq_take.2
+      (by rw [List.length_range, List.take_range, Nat.min_eq_left h]))).length_le
+  have hsk' : kscan .add false .i64 .i64 n (some z) [(n, z), (n, m)] = .ok sk := hsk
+  have hP : colPrefix .add n m = .ok sk.1 := by
+    unfold colPrefix; simp only [hz, hsk', Bind.bind, Except.bind, pure, Except.pure]
+  have hsum : ∀ a, ((List.range a).map fun G => if f G then 1 else 0).sum = C a := by
+    intro a; induction a with
+    | zero => rw [hC]; rfl
+    | succ a ih => rw [hstep, ← ih, List.range_succ, List.map_append, sum_append_nat]; simp
+  have hs : ∀ i < n.toNat, (Enc.raw .i64 n sk.1)[i]?.getD 0 = (C (i + 1)).toUInt64 := fun i hi => by
+    rw [colPrefix_add_sum hP (fun G => if f G then 1 else 0)
+      (fun G hG => by rw [hbit G hG]; by_cases hfg : f G <;> simp [hfg]) i hi, hsum]
+  have hk : sk.2.getD 0 = (C n.toNat).toUInt64 := by
+    rw [kscan_last (w := 8) rfl (kscanStream_ne (by decide) _ _ _) (Or.inl rfl) hsk']
+    simp only [Bool.false_eq_true, if_false]
+    rcases Nat.eq_zero_or_pos n.toNat with h0 | h0
+    · rw [h0, hC]; simp [(colPrefix_raw hP).2.1, h0]
+    · have := hs (n.toNat - 1) (by omega)
+      rw [Nat.sub_add_cancel h0] at this
+      rw [← this, Array.getElem?_eq_getElem (by rw [(colPrefix_raw hP).2.1]; omega)]
+  have hKn : K.toNat = C n.toNat := by
+    rw [← hK, hk, hc64 _ (by have := hCle n.toNat; omega)]
+    exact USize.toNat_ofNat_of_lt' (by have := hCle n.toNat; omega)
+  have hnK : K.toNat ≤ n.toNat := by rw [hKn]; exact hCle _
+  have hK1 : (K.toNat + 1).toUSize = K + 1 := by
+    apply USize.toNat_inj.1
+    rw [USize.toNat_ofNat_of_lt' (by omega), USize.toNat_add]; simp; exact (Nat.mod_eq_of_lt (by omega)).symm
+  have hK1' : (K + 1).toNat = K.toNat + 1 := by rw [← hK1]; exact USize.toNat_ofNat_of_lt' (by omega)
+  rw [hK1] at he ho'
+  have hsN : hasNul sk.1 = false := (kscan_lock_closed (kscanStream_ne (by decide) _ _ _) (Or.inl rfl) hsk').2.2
+  have hpos : ∀ n : USize, ∀ k < n.toNat, (Enc.raw .i64 n (.pos : Enc))[k]?.getD 0 = k.toUInt64 := fun n k hk => by
+    simp only [Enc.raw, Array.getElem?_map, Array.getElem?_range, hk, if_true, Option.map_some, Option.getD_some]
+  -- the destinations `d` and the cells `e` of `whereCol`'s own route
+  have hdv : ∀ i < n.toNat, (Enc.raw .i64 n d)[i]?.getD 0 = (C i).toUInt64 := by
+    intro i hi
+    have := (colMap_raw hd).2.2.2 i hi
+    rw [hs i hi, hbit i hi, hstep] at this
+    simp only [Op.eval, Except.ok.injEq] at this
+    rw [← this]
+    cases f i
+    · simp
+    · show UInt64.ofNat (C i + 1) - 1 = UInt64.ofNat (C i); rw [UInt64.ofNat_add]; simp
+  obtain ⟨-, -, -, hws, -, -, hlast⟩ := raw_scatter n d .pos _ 0 e rfl he
+  have hcell : ∀ i < n.toNat, f i → (Enc.raw .i64 (K + 1) e)[C i]? = some i.toUInt64 := by
+    intro i hi hfi
+    have := hlast i hi fun k' h1 h2 e' => by
+      rw [hdv k' h2, hdv i hi] at e'
+      have := congrArg UInt64.toNat e'
+      rw [hc64 _ (by have := hCle k'; omega), hc64 _ (by have := hCle i; omega)] at this
+      have := hmono (i + 1) k' h1; rw [hstep, if_pos hfi] at this; omega
+    rwa [hdv i hi, hc64 _ (by have := hCle i; omega), hpos n i hi] at this
+  -- the second route: `ix = b * s`, kept row `i` goes to cell `C (i + 1)`, dropped rows to cell `0`
+  obtain ⟨ix, hix⟩ := colMap_ok (op := .mul) (n := n) (a := m) (b := sk.1) (t := .i64) rfl sm (colPrefix_raw hP).2.1 hN
+    hsN (fun _ _ _ => ⟨_, rfl⟩)
+  obtain ⟨ixf, hixk⟩ := colMap_kscan hix
+  have hixc := colMap_closed (by lockstep) hix
+  have hixv : ∀ i < n.toNat, (Enc.raw .i64 n ix)[i]?.getD 0 = if f i then (C (i + 1)).toUInt64 else 0 := by
+    intro i hi
+    have := (colMap_raw hix).2.2.2 i hi
+    rw [hs i hi, hbit i hi] at this
+    simp only [Op.eval, Except.ok.injEq] at this
+    rw [← this]; cases f i <;> simp
+  obtain ⟨ix1, hix1⟩ := kscatter_ok (op := .last) (m := n) (ix := ix) (e := .pos) (n := K + 1) (fill := 0) hixc.1 trivial
+    hixc.2.2 rfl (fun _ _ _ => ⟨_, rfl⟩) (fun k hk => by
+      rw [hixv k hk, hK1', hKn]
+      have := hmono (k + 1) n.toNat hk
+      split
+      · rw [hc64 _ (by have := hCle (k + 1); omega)]; omega
+      · simp)
+  obtain ⟨-, -, -, hws1, -, -, hlast1⟩ := raw_scatter n ix .pos _ 0 ix1 rfl hix1
+  have hcell1 : ∀ i < n.toNat, f i → (Enc.raw .i64 (K + 1) ix1)[C i + 1]? = some i.toUInt64 := by
+    intro i hi hfi
+    have hCi : C (i + 1) = C i + 1 := by rw [hstep]; simp [hfi]
+    have := hlast1 i hi fun k' h1 h2 e' => by
+      rw [hixv k' h2, hixv i hi, if_pos hfi] at e'
+      have hCk := hCle (k' + 1)
+      have hCi' := hCle (i + 1)
+      split at e'
+      · rename_i hfk
+        have h5 := congrArg UInt64.toNat e'
+        rw [hc64 _ (by omega), hc64 _ (by omega)] at h5
+        have h6 := hmono (i + 1) k' h1; have h7 := hstep k'; rw [if_pos hfk] at h7; omega
+      · have := congrArg UInt64.toNat e'
+        rw [hc64 _ (by omega)] at this; simp at this; omega
+    rwa [hixv i hi, if_pos hfi, hCi, hc64 _ (by have := hCle i; omega), hpos n i hi] at this
+  -- the cut column `1 … K` and the gather
+  obtain ⟨mz, pz, hz2⟩ := colConst_ok K 0
+  obtain ⟨mo, po, ho1⟩ := colConst_ok K 1
+  have zl := colConst_plain hz2
+  have ol := colConst_plain ho1
+  have sz := colConst_raw hz2
+  have so := colConst_raw ho1
+  obtain ⟨cr, hcr⟩ := kscan_ok (op := .add) (rev := false) (s := .i64) (t := .i64) (n := K) (seg := some (.foR mz pz))
+    (c := .foR mz pz) (cs := [.foR mo po]) (fun _ h => by cases h; simp [Enc.raw]) (by simp [sz, so])
+    (by simp [zl.2, ol.2]) (kscanStream_ne (by decide) _ _ _) rfl (by simp [Op.eval])
+  have hcr' : kscan .add false .i64 .i64 K (some (.foR mz pz)) [(K, .foR mz pz), (K, .foR mo po)] [] [] = .ok cr := hcr
+  have hP2 : colPrefix .add K (.foR mo po) = .ok cr.1 := by
+    unfold colPrefix; simp only [hz2, hcr', Bind.bind, Except.bind, pure, Except.pure]
+  have cutv : ∀ G < K.toNat, (Enc.raw .i64 K cr.1)[G]?.getD 0 = (G + 1).toUInt64 := fun G hG => by
+    rw [colPrefix_add_sum hP2 (fun _ => 1) (fun G' hG' => by rw [so, Array.getElem?_replicate, if_pos hG']; rfl) G hG]
+    have : ((List.range (G + 1)).map fun _ => 1).sum = G + 1 := by
+      generalize G + 1 = N
+      induction N with
+      | zero => rfl
+      | succ N ih => simp [List.range_succ, ih]
+    rw [this]
+  have hcl := colPrefix_closed hP2
+  obtain ⟨w, hw⟩ := kgather_ok (m := K) (n := K + 1) (ix := cr.1) (e := ix1) hcl.1 (kscatter_closed hix1).1 hcl.2.2
+    (fun k hk => by rw [cutv k hk, hK1', hc64 _ (by omega)]; omega)
+  -- both gathers are `wordsFoR` of the kept rows
+  have hex : ∀ c < K.toNat, ∃ j < n.toNat, f j ∧ C j = c := by
+    intro c hc
+    have hpw := List.pairwise_iff_getElem.1 ((List.pairwise_lt_range (n := n.toNat)).filter f)
+    have h2 : c < ((List.range n.toNat).filter f).length := by rw [hKn, hC] at hc; exact hc
+    have hj := List.getElem_mem h2
+    rw [List.mem_filter, List.mem_range] at hj
+    obtain ⟨hlt, hat⟩ := filterAt f hj.1 hj.2
+    refine ⟨_, hj.1, hj.2, ?_⟩
+    rw [hC]; dsimp only
+    rcases Nat.lt_trichotomy ((List.range ((List.range n.toNat).filter f)[c]).filter f).length c with h | h | h
+    · have := hpw _ _ hlt h2 h; rw [hat] at this; omega
+    · exact h
+    · have := hpw _ _ h2 hlt h; rw [hat] at this; omega
+  have hwe : w = o' := by
+    rw [kgather_plain hw (kscatter_plain hix1 rfl), kgather_plain ho' (kscatter_plain he rfl)]
+    congr 1
+    apply Array.ext
+    · rw [Array.size_map, Array.size_map, (colPrefix_raw hP2).2.1]; simp [Enc.raw]
+    · intro c h1 h2
+      have hcK : c < K.toNat := by simpa [(colPrefix_raw hP2).2.1] using h1
+      obtain ⟨j, hjn, hfj, hCj⟩ := hex c hcK
+      have l1 : (Enc.raw .i64 K cr.1)[c]'(by rw [(colPrefix_raw hP2).2.1]; exact hcK) = (c + 1).toUInt64 := by
+        have := cutv c hcK
+        rwa [Array.getElem?_eq_getElem (by rw [(colPrefix_raw hP2).2.1]; exact hcK), Option.getD_some] at this
+      have l2 := hcell1 j hjn hfj
+      have l3 := hcell j hjn hfj
+      rw [hCj] at l2 l3
+      have hpc : (Enc.raw .i64 K Enc.pos)[c]'(by simp [Enc.raw]; omega) = c.toUInt64 := by simp [Enc.raw]
+      rw [Array.getElem_map, Array.getElem_map, l1, hpc, hc64 _ (by omega), hc64 _ (by omega), l2, l3]
+  subst hwe
+  refine ⟨z, sk.1, ix, ix1, .foR mz pz, .foR mo po, cr.1, sk.2, ixf, cr.2, sk.2.getD 0, ?_, hsk', ?_, ?_, hixk, hix1, ?_, ?_,
+    hcr', hw, fun e _ => enc_get_put e⟩
+  · rw [← Rel.colConst_eq]; exact hz
+  · intro hn0
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 (kscan_last_isSome (w := 8) rfl (kscanStream_ne (by decide) _ _ _) (Or.inl rfl) hsk' hn0)
+    rw [hv]; rfl
+  · by_cases h0 : n = 0
+    · rw [if_pos h0]
+      have : n.toNat = 0 := by rw [h0]; rfl
+      have h1 := hk; rw [this, hC] at h1; simp at h1
+      rw [← hK, h1]; rfl
+    · rw [if_neg h0, ← hK]; exact (USize.ofNat_uInt64ToNat _).symm
+  · rw [← Rel.colConst_eq]; exact hz2
+  · rw [← Rel.colConst_eq]; exact ho1
 end
 
 /-- What `compFromWithB_builds` takes beyond `CompPre`/`CompPost`, at the groups of `R ≫ S`: the block premises at
