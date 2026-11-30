@@ -311,4 +311,49 @@ theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : La
     have h2 := sliceRows_length_le (o := false) lo up ⟨i, hi⟩ (Lang.PF.row S)
     omega
 
+/-- A sum of naturals as a word is the sum of their words' naturals. -/
+theorem sum_toUInt64 : ∀ l : List Nat, l.sum.toUInt64 = (l.map fun x : Nat => x.toUInt64.toNat).sum.toUInt64
+  | [] => rfl
+  | x :: l => by
+    have ih := sum_toUInt64 l
+    simp only [List.sum_cons, List.map_cons]
+    show UInt64.ofNat (x + l.sum) = UInt64.ofNat (x.toUInt64.toNat + (l.map fun x : Nat => x.toUInt64.toNat).sum)
+    rw [UInt64.ofNat_add, UInt64.ofNat_add, UInt64.ofNat_toNat]
+    exact congrArg (UInt64.ofNat x + ·) ih
+
+/-- **The level starts and the `s` words of `Tab.levels`** (item 2): with `Fs` the first sorted row of each level, level `j`
+is `[Fs[j], Fs[j+1])` (`Levels.bounds_eq`, `Fs[nlev]` read as `T`), sorted row `q` has level word `j` with `Fs[j] ≤ q`, and
+its `s` word is the sum of the arity words `L.m` of the rows of its level before it. -/
+theorem levels_side {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
+    {S : Lang.PF.Cols false F m} {L : Levels} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+    (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
+    (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
+    (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
+    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
+    (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
+    (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
+    ∃ Fs : List Nat, L.nlev = Fs.length ∧
+      (∀ l (hl : l < Fs.length), ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat = Fs[l] ∧
+        a'.toNat = (Fs ++ [L.T.toNat]).getD (l + 1) 0 ∧ c.toNat = (Fs ++ [L.T.toNat]).getD (l + 1) 0 - Fs[l]) ∧
+      ∀ q < L.T.toNat, ∃ j, ∃ hj : j < Fs.length, (raw .i64 L.T L.lev)[q]?.getD 0 = j.toUInt64 ∧ Fs[j] ≤ q ∧
+        (raw .i64 L.T L.s)[q]?.getD 0 =
+          ((List.range (q - Fs[j])).map fun i => ((raw .i64 L.T L.m)[Fs[j] + i]?.getD 0).toNat).sum.toUInt64 := by
+  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, -, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs h
+  refine ⟨Fs, hnl, fun l hl => ?_, fun q hqT => ?_⟩
+  · have := Levels.bounds_eq hT hnl hfw hmono hFs l hl
+    rw [← hT] at this
+    exact this
+  rw [hT] at hqT
+  obtain ⟨hlev, -, -, hj, hFq, hsw⟩ := hq q hqT
+  refine ⟨_, hj, hlev, hFq, ?_⟩
+  rw [hsw, sum_toUInt64]
+  congr 2
+  rw [List.map_map]
+  refine List.map_congr_left fun i hi => ?_
+  have hi' := List.mem_range.1 hi
+  have hlt : Fs[(xs.getD (g.getD q 0) (0, 0)).1] + i < xs.length := by omega
+  obtain ⟨-, -, hw, -⟩ := hq _ hlt
+  rw [hw]; rfl
+
 end Rel
