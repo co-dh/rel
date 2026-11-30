@@ -56,6 +56,34 @@ rel_program aopA2_6 where
         = := u2Junc(m, suc)
       addN(m) suc
 
+    -- `even zero = true`, `even (succ n) = not (even n)`
+    theorem evenZer : zer even = {(∗,t)} := calc
+      zer even
+        = := ≜ zer
+      inl α(N(T), T) even
+        = := evenAlg
+      inl N(even) [{(∗,t)}, flip]
+        = := juncComp(𝟙 inl, even inr, [{(∗,t)}, flip])
+      inl [𝟙 inl [{(∗,t)}, flip], even inr [{(∗,t)}, flip]]
+        = := u1Junc(𝟙 inl [{(∗,t)}, flip], even inr [{(∗,t)}, flip])
+      𝟙 inl [{(∗,t)}, flip]
+        = := ≜ zer
+      inl [{(∗,t)}, flip]
+        = := u1Junc({(∗,t)}, flip)
+      {(∗,t)}
+
+    theorem evenSuc : suc even = even flip := calc
+      suc even
+        = := ≜ suc
+      inr α(N(T), T) even
+        = := evenAlg
+      inr N(even) [{(∗,t)}, flip]
+        = := juncComp(𝟙 inl, even inr, [{(∗,t)}, flip])
+      inr [𝟙 inl [{(∗,t)}, flip], even inr [{(∗,t)}, flip]]
+        = := u2Junc(𝟙 inl [{(∗,t)}, flip], even inr [{(∗,t)}, flip])
+      even inr [{(∗,t)}, flip]
+        = := u2Junc({(∗,t)}, flip)
+      even flip
 
     -- `0 ≥ n` iff `n = 0`; `suc m ≥ n` iff `m ≥ k` and `n` is `k` or `suc k`
     theorem geqZer : zer geq = zer := calc
