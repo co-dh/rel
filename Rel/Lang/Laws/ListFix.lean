@@ -333,6 +333,35 @@ theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
           exact ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, hT0⟩⟩
         obtain ⟨v1, hS', hT1⟩ := Core.Rel.le_iff.1 hS (a, c0) b1 ⟨(a, b0), hp, hS0⟩
         exact ⟨Sum.inr v1, ⟨v1, ⟨a, c0, ⟨rfl, rfl⟩, hS'⟩, rfl⟩, Or.inr ⟨v1, rfl, b1, hT1, rfl⟩⟩
+
+/-- `fold1Lax_den` with its two premises read as the one `NE(𝟙,T) [w,S] ⊑ [w',S'] T` (`NE(𝟙,T) = 𝟙+(𝟙×T)`,
+    `NE(A,X) = A + A×X`): its `inl` and `inr` components are `w ⊑ w' T` and `(𝟙×T) S ⊑ S' T`. -/
+theorem Tm.neLax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
+    {w : Tm A B} {S : Tm (.prod A B) B} {w' : Tm A B'} {S' : Tm (.prod A B') B'} {T : Tm B' B} (ρ : Val)
+    (h : (Tm.comp (Tm.join (.comp (.conv .inl) (.comp .id .inl))
+          (.comp (.conv .inr) (.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) .inr)))
+        (Tm.join (.comp (.conv .inl) w) (.comp (.conv .inr) S))).den ρ ⊑
+      (Tm.comp (Tm.join (.comp (.conv .inl) w') (.comp (.conv .inr) S')) T).den ρ) :
+    (Tm.fold1Call n nv os w S).den ρ ⊑ (Tm.comp (Tm.fold1Call n' nv' os' w' S') T).den ρ := by
+  refine Tm.fold1Lax_den ρ ?_ ?_
+  · refine Core.Rel.le_iff.2 fun a b hab => ?_
+    obtain ⟨x, hx, hT⟩ := Core.Rel.le_iff.1 h (Sum.inl a) b
+      ⟨Sum.inl a, by simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.id],
+        by simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, hab]⟩
+    simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hx ⊢
+    exact ⟨x, hx, hT⟩
+  · refine Core.Rel.le_iff.2 fun ⟨a, c⟩ b hab => ?_
+    simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id] at hab
+    obtain ⟨⟨a1, b1⟩, ⟨⟨_, ha, ha1⟩, ⟨_, hc, hT0⟩⟩, hS0⟩ := hab
+    obtain ⟨x, hx, hT⟩ := Core.Rel.le_iff.1 h (Sum.inr (a, c)) b
+      ⟨Sum.inr (a1, b1), by
+        simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair,
+          Core.Rel.id]
+        subst ha hc; exact ⟨ha1, hT0⟩,
+        by simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, hS0]⟩
+    simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hx ⊢
+    exact ⟨x, hx, hT⟩
+
 /-! ### LF-4c: `fold1` is the unique solution of its equation, and lives on the non-empty lists -/
 
 /-- The step of `fold1` at `(a, u)`: `inl` (the empty tail) meets `w`, `inr c` meets `S`, and the result is `inr`. -/
