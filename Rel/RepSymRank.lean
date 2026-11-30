@@ -279,15 +279,6 @@ namespace Rel.Lang
 
 open Rel Rel.Rep Table
 
-/-- `ran(R)` relates `x` to itself when `x` is a target of `R` (`Tm.ran_den`). -/
-theorem Tm.ran_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El B) :
-    (Tm.ran R).den ρ x v ↔ x = v ∧ ∃ m, R.den ρ m x := by
-  rw [Tm.ran_den]
-  simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip]
-  constructor
-  · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
-  · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
-
 /-- `dom(R)` relates `x` to itself when `x` is a source of `R` (`Tm.dom_den`). -/
 theorem Tm.dom_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El A) :
     (Tm.dom R).den ρ x v ↔ x = v ∧ ∃ y, R.den ρ x y := by

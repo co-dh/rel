@@ -19,15 +19,20 @@ theorem foldrDen_fusion {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {TS 
     {Te' : Core.Rel (Obj.El W) (Obj.El W)} {TS' : Core.Rel (Obj.El (.prod E W)) (Obj.El W)} {R : Core.Rel (Obj.El W) (Obj.El V)}
     (he : ∀ v, (∃ a, Te a v) → ∃ w, (∃ a, Te' a w) ∧ R w v)
     (hS : ∀ x w u v, R w u → TS (x, u) v → ∃ w', TS' (x, w) w' ∧ R w' v) :
-    ∀ (xs : List E.El) v, foldrDen Te TS xs v → ∃ w, foldrDen Te' TS' xs w ∧ R w v
-  | [], v, h => by
-    obtain ⟨w, hw, hR⟩ := he v ((foldrDen_empty Te TS v).1 h)
-    exact ⟨w, (foldrDen_empty Te' TS' w).2 hw, hR⟩
-  | x :: xs, v, h => by
-    obtain ⟨u, hu, hs⟩ := (foldrDen_cons Te TS x xs v).1 h
-    obtain ⟨w, hw, hR⟩ := foldrDen_fusion he hS xs u hu
-    obtain ⟨w', hs', hR'⟩ := hS x w u v hR hs
-    exact ⟨w', (foldrDen_cons Te' TS' x xs w').2 ⟨w, hw, hs'⟩, hR'⟩
+    ∀ (xs : List E.El) v, foldrDen Te TS xs v → ∃ w, foldrDen Te' TS' xs w ∧ R w v := fun xs v h => by
+  rw [foldr_eq_hylo] at h
+  rw [foldr_eq_hylo]
+  refine le_iff.1 (hyloLax (foldrF E).relator (foldrC E) (foldrH Te TS) (foldrH Te' TS') R (le_iff.2 ?_)) xs v h
+  rintro s v ⟨t, ht, hh⟩
+  rcases s with u | ⟨x, w⟩ <;> rcases t with u' | ⟨x', u⟩
+  · obtain ⟨w', -, hw, b1, hb1, -⟩ := junc_inl.1 hh
+    obtain ⟨w2, ⟨a, ha⟩, hR⟩ := he v ⟨b1, hw ▸ hb1⟩
+    exact ⟨w2, junc_inl.2 ⟨w2, trivial, rfl, a, ha, trivial⟩, hR⟩
+  · exact (Core.Rel.sumMap_inl_inr ht).elim
+  · exact (Core.Rel.sumMap_inr_inl ht).elim
+  · obtain ⟨rfl, hR⟩ := (Core.Rel.sumMap_inr_inr (R := 𝟙 Unit) (S := rprodMap (𝟙 E.El) R)).1 ht
+    obtain ⟨w', hs', hR'⟩ := hS x w u v hR (junc_inr.1 hh)
+    exact ⟨w', junc_inr.2 hs', hR'⟩
 
 /-- `ran(e)` as a seed: `ran(e) a w` iff `a = w` and `w` is an image of `e`. -/
 theorem ranArg_den {A B : Obj} (ρ : Val) (e : Tm A B) (a w : Obj.El B) :

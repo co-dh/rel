@@ -1077,6 +1077,15 @@ theorem Tm.entire_of_dom {A B : Obj} {ρ : Val} {R : Tm A B}
 theorem Tm.ran_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.ran R).den ρ = 𝟙 _ ∩ (R.den ρ)° ≫ (R.den ρ)°° := by
   simp only [Tm.ran, Tm.den, Tm.argDen]; exact Prim.den_ranRow _
 
+/-- `ran(R)` relates `x` to itself when `x` is a target of `R` (`Tm.ran_den`). -/
+theorem Tm.ran_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El B) :
+    (Tm.ran R).den ρ x v ↔ x = v ∧ ∃ m, R.den ρ m x := by
+  rw [Tm.ran_den]
+  simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip]
+  constructor
+  · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
+  · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
+
 /-- `estRow` at `[B] ⟶ B` given the pair test `T` means `estDen T`; its definition `∋ ∩ (∈ \ (Q ∪ 𝟙)°)` means the
     same where `T` is `τ(Q)` (`Tm.estDef_den`). -/
 theorem Prim.den_estRow {B : Obj} (T : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
