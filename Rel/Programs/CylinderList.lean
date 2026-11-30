@@ -64,17 +64,61 @@ rel_program cylinderList where
     theorem pEst(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ union est(S) by Rel.Lang.Tm.pEst_den
     theorem transLax(S : α ⟶ β) : P(F(S)) trans ⊑ trans F(P(S)) by Rel.Lang.Tm.transLax_den
     theorem zipFLax(S : β ⟶ γ) : NE(𝟙,F(S)) zipF ⊑ zipF F(NE(𝟙,S)) by Rel.Lang.Tm.zipFLax_den
-    theorem alpha713(R : [α] ⟶ [α]) if NE(𝟙,R) ⊑ al R al° then NE(𝟙,est(R)) al ⊑ cp E(al) est(R) by Rel.Lang.Tm.alpha713_den
+    theorem alpha713 if NE(𝟙,R) ⊑ al R al° then NE(𝟙,est(R)) al ⊑ cp E(al) est(R) by Rel.Lang.Tm.alpha713_den
     theorem neLax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
     theorem neComp(A : α ⟶ β, B : β ⟶ γ) : C(A) C(B) = C(A B) by Rel.Lang.Tm.gmapComp_den(C)
 
-    -- the first steps of `fusion` (p.183), `T = F(est(R))`: `NE(𝟙,−)` a functor, then `movesLax`. It starts at `Q`'s body:
+    -- `fusion` (p.183), `T = F(est(R))`. It starts at `Q`'s body:
     -- a step `:= ≜ Q` from `NE(𝟙, F(est(R))) Q` times out at `whnf` (200000 heartbeats)
-    theorem fusionMoves : NE(𝟙, F(est(R))) NE(𝟙, moves trans F(est(R))) zipF F(al) ⊑ NE(𝟙, moves P(F(est(R))) trans F(est(R))) zipF F(al) := calc
+    theorem fusion if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then NE(𝟙, F(est(R))) NE(𝟙, moves trans F(est(R))) zipF F(al) ⊑ gen F(est(R)) := calc
       NE(𝟙, F(est(R))) NE(𝟙, moves trans F(est(R))) zipF F(al)
         = := neComp(F(est(R)), moves trans F(est(R)))
       NE(𝟙, F(est(R)) moves trans F(est(R))) zipF F(al)
         ⊑ := movesLax(est(R))
       NE(𝟙, moves P(F(est(R))) trans F(est(R))) zipF F(al)
+        ⊑ := transLax(est(R))
+      NE(𝟙, moves trans F(P(est(R))) F(est(R))) zipF F(al)
+        = := Fcomp(P(est(R)), est(R))
+      NE(𝟙, moves trans F(P(est(R)) est(R))) zipF F(al)
+        ⊑ := pEst(R)
+      NE(𝟙, moves trans F(union est(R))) zipF F(al)
+        = := Fcomp(union, est(R))
+      NE(𝟙, moves trans F(union) F(est(R))) zipF F(al)
+        = := neComp(moves trans F(union), F(est(R)))
+      NE(𝟙, moves trans F(union)) NE(𝟙, F(est(R))) zipF F(al)
+        ⊑ := zipFLax(est(R))
+      NE(𝟙, moves trans F(union)) zipF F(NE(𝟙, est(R))) F(al)
+        = := Fcomp(NE(𝟙, est(R)), al)
+      NE(𝟙, moves trans F(union)) zipF F(NE(𝟙, est(R)) al)
+        ⊑ := alpha713
+      NE(𝟙, moves trans F(union)) zipF F(cp E(al) est(R))
+        = := Fcomp(cp E(al), est(R))
+      NE(𝟙, moves trans F(union)) zipF F(cp E(al)) F(est(R))
+        = := ≜ gen
+      gen F(est(R))
+
+    -- lax fold fusion with the step `h` whole (`⦇h⦈ = fold1(inl h, inr h)`), so its premise is `fusion`
+    theorem neLaxF(h : NE([N],β) ⟶ β, k : NE([N],γ) ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
+    theorem setifyLax(S : α ⟶ β) : F(S) setify ⊑ setify P(S) by Rel.Lang.Tm.movesLaxP_den
+
+    theorem qfoldLe if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold F(est(R)) := calc
+      qFold
+        := ≜ qFold
+      fold1(inl Q, inr Q)
+        ⊑ := neLaxF(Q, gen, F(est(R)))
+      fold1(inl gen, inr gen) F(est(R))
+        := ≜ genFold
+      genFold F(est(R))
+
+    theorem cylLaws if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold setify est(R) ⊑ paths est(R) := calc
+      qFold setify est(R)
+        ⊑ := qfoldLe
+      genFold F(est(R)) setify est(R)
+        ⊑ := setifyLax(est(R))
+      genFold setify P(est(R)) est(R)
+        ⊑ := pEst(R)
+      genFold setify union est(R)
+        = := ≜ paths
+      paths est(R)
 
 end Rel.Programs
