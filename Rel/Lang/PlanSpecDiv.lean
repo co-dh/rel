@@ -547,10 +547,10 @@ def AscPre {B : Obj} {n : USize} (x : Vals B n) : Prop :=
     ∀ es vs p k g f, ValsB.cols x = .ok es → kasc n es = .ok (vs, p) → kseen n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 n (some z) [(n, z), (n, g)] [] [] = .ok r
 
-/-- **The premises the four stages of `ldivOfB` leave open**, for the tables `r'`, `s'`, `ub`, `uc` holding `r`, `s`,
-    `UB`, `UC`: kernel facts of the run of `r.ldivOf s UB UC` (each gated by the run's own earlier values) and three
-    that the plan and the model do not yet agree on. -/
-structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC : Tab C C) (r' s' ub uc : TabB) : Prop where
+/-- **The premises the four stages of `ldivOfB` leave open**, for `r`, `s`, `UB`, `UC`: kernel facts of the run of
+    `r.ldivOf s UB UC` (each gated by the run's own earlier values) and two that the plan and the model do not yet
+    agree on (`hunion`, `whereC`). It names no plan table: `LdivOfSpec` takes it as `Tot`. -/
+structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop where
   /-- `Tab.cross` canonises its product and `ldivOfB` unions the raw one, so the unions agree only if `canon` of the
       concatenation ignores that (open). -/
   hunion : ∀ (P : Tab B C) (V : Tab B B) (WC : Tab C C) (Tv : USize) (x' : Vals B Tv) (y' : Vals C Tv) (Cr U : Tab B C),
@@ -622,7 +622,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
     (hS : s'.regs.mapM (fun i => rs[i]?) = some (.size s.n :: (s.key.regVals ++ s.val.regVals)))
     (hB : ub.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)))
     (hC : uc.regs.mapM (fun i => rs[i]?) = some (.size UC.n :: (UC.key.regVals ++ UC.val.regVals)))
-    (hU : r.ldivOf s UB UC = .ok U) (hTot : LdivTot r s UB UC r' s' ub uc) (hfo : Ordered fg.1)
+    (hU : r.ldivOf s UB UC = .ok U) (hTot : LdivTot r s UB UC) (hfo : Ordered fg.1)
     (hkk0 : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape r'.val → Cols.shape W.val = Cols.shape s'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
@@ -729,5 +729,11 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
   obtain ⟨ys, rfl⟩ := Extends.exists_app fun h => hex5 (hE3 h)
   exact hkk0 fg5 W' ys (FExt.trans (FExt.trans (FExt.trans he he3) he4) he5) (hf.trans (hf3.trans (hf4.trans hf5))) ho5
     (hsk.trans (hPk.trans hshK)) (hsv.trans (hPv.trans hshC)) hr5'
+
+/-- **`LdivOfSpec` holds** with `LdivTot` as its `Tot`: `ldivOfB_builds` is the body, `LdivTot` names no plan table. -/
+theorem ldivOfSpec (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) :
+    LdivOfSpec A B C (fun r s UB UC => LdivTot r s UB UC) :=
+  fun hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hU hTot hfo hkk =>
+    ldivOfB_builds hT h63 hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hU hTot hfo hkk
 
 end Rel.Lang.Plan
