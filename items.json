@@ -5547,8 +5547,7 @@
     ],
     "content": "R7: `GenK.cata` picks the path; drop `places ≤ 1`.",
     "note": "`GenK.cata` runs the relation step where `F.places ≤ 1` (today), else the function step; a level where a node has no image or two falls back to the node path (`GenK.hylo`). This is §8.7 step 4 (\"选路\") with the node path as the relation path for many places. Sound by R6 and `GenK.cata_sound`. Sonnet.",
-    "what": "让 GenK.cata 自己选路：一个像用快路，其余回到节点路径，并去掉「至多一个位置」的限制。",
-    "hold": "waits for main-build-r6 (seed from a finished main build)"
+    "what": "让 GenK.cata 自己选路：一个像用快路，其余回到节点路径，并去掉「至多一个位置」的限制。"
   },
   {
     "id": "FIXF-R4t",
