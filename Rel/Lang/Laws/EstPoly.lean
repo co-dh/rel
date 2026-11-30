@@ -14,11 +14,15 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 variable {A B : Obj}
 
-/-- The Egli-Milner relator at arrays: each member of the target has an `S`-preimage in the source, each member of the
-    source an `S`-image in the target. -/
+/-- The Egli-Milner relator at arrays, `P(S) = (∋ S)/∋ ∩ ((∋ S°)/∋)°` as the program defines it. -/
 def pDen (S : Core.Rel (Obj.El A) (Obj.El B)) : Core.Rel (Obj.El (.arr A)) (Obj.El (.arr B)) :=
-  fun xs ys => (∀ c ∈ ys, ∃ a ∈ xs, S a c) ∧ ∀ a ∈ xs, ∃ c ∈ ys, S a c
+  Core.Rel.rdiv (memDen ≫ S) memDen ∩ (Core.Rel.rdiv (memDen ≫ S°) memDen)°
 
+/-- Pointwise: each member of the target has an `S`-preimage in the source, each member of the source an `S`-image in
+    the target. -/
+theorem pDen_iff (S : Core.Rel (Obj.El A) (Obj.El B)) (xs ys) :
+    pDen S xs ys ↔ (∀ c ∈ ys, ∃ a ∈ xs, S a c) ∧ ∀ a ∈ xs, ∃ c ∈ ys, S a c := by
+  simp only [pDen, Core.Rel.inter_apply, Core.Rel.recip_apply, Core.Rel.rdiv_apply, Core.Rel.comp_apply]
 /-- The body of the program's `P(S) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°` at the term `S`, its converse written `T` (`𝟙 S` in a call, `S` where
     `P(S)` is inlined as an argument). -/
 def Tm.pBody (S T : Tm A B) : Tm (.arr A) (.arr B) :=
@@ -33,7 +37,8 @@ theorem Tm.pBody_den (ρ : Val) (S T : Tm A B) (hT : T.den ρ = S.den ρ) :
     (Tm.pBody S T).den ρ = pDen (S.den ρ) := by
   funext xs ys
   apply propext
-  simp only [Tm.pBody, Tm.den, pDen, hT]
+  rw [pDen_iff]
+  simp only [Tm.pBody, Tm.den, hT]
   constructor
   · rintro ⟨h1, h2⟩
     have hA := (rdivDen_iff.1 h1).1
@@ -65,7 +70,8 @@ theorem pEst_den (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
     (htr : ∀ b c d, TQ (b, c) (b, c) → TQ (c, d) (c, d) → TQ (b, d) (b, d)) :
     pDen (estDen TQ) ≫ estDen TQ ⊑ lamDen (memDen ≫ memDen) ≫ estDen TQ := by
   refine Core.Rel.le_iff.2 ?_
-  rintro xss b ⟨ys, ⟨hP1, hP2⟩, hb⟩
+  rintro xss b ⟨ys, hP, hb⟩
+  obtain ⟨hP1, hP2⟩ := (pDen_iff _ _ _).1 hP
   obtain ⟨hby, hbmax⟩ := (estDen_iff' TQ ys b).1 hb
   obtain ⟨z, hz⟩ := lamDen_total (memDen ≫ memDen) xss xss.flatten
     (fun c ⟨xs, hxs, hc⟩ => List.mem_flatten.2 ⟨xs, hxs, hc⟩) (fun b c _ _ h => Obj.key_inj B b c h)
