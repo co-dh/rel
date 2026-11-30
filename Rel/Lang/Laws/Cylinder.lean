@@ -367,3 +367,45 @@ theorem Tm.tauEstPt_den {A : Obj} (ρ : Val) :
   exact hne (by simp [hc])
 
 end Rel.Lang
+
+namespace Rel.Lang
+open scoped Rel.Core.Rel
+open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+
+/-- **`Λ` is lax natural for the Egli-Milner relator**: `G φ ⊑ φ S` and `G° φ ⊑ φ S°` give `G Λ(φ) ⊑ Λ(φ) P(S)`, with
+    `P(S) = (∋ S)/∋ ∩ ((∋ S°)/∋)°` (B&dM §7.4, `Λ` as `movesLax`/`setifyLax`). `Λ(φ)` must exist at every point:
+    where it does not, the left side can hold and the right cannot. -/
+theorem lamDen_lax {A B : Obj} (G : Core.Rel (Obj.El A) (Obj.El A)) (φ : Core.Rel (Obj.El A) (Obj.El B))
+    (S : Core.Rel (Obj.El B) (Obj.El B)) (hφ : ∀ a, ∃ ys, lamDen φ a ys)
+    (h1 : Core.Rel.le (Core.Rel.comp G φ) (Core.Rel.comp φ S))
+    (h2 : Core.Rel.le (Core.Rel.comp (Core.Rel.recip G) φ) (Core.Rel.comp φ (Core.Rel.recip S))) :
+    Core.Rel.le (Core.Rel.comp G (lamDen φ))
+      (Core.Rel.comp (lamDen φ)
+        (Core.Rel.inter
+          (rdivDen (Core.Rel.comp (Core.Rel.id _) (Core.Rel.comp memDen S)) (Core.Rel.comp (Core.Rel.id _) memDen)
+            (Core.Rel.id _) (Core.Rel.id _))
+          (Core.Rel.recip (rdivDen (Core.Rel.comp (Core.Rel.id _) (Core.Rel.comp memDen (Core.Rel.recip S)))
+            (Core.Rel.comp (Core.Rel.id _) memDen) (Core.Rel.id _) (Core.Rel.id _))))) := by
+  refine Core.Rel.le_iff.2 fun a zs ⟨a', hG, hl⟩ => ?_
+  obtain ⟨ys, hy⟩ := hφ a
+  obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 hy
+  obtain ⟨-, hm'⟩ := (lamDen_iff _ _ _).1 hl
+  refine ⟨ys, hy, rdivDen_iff.2 ⟨fun c hc => ?_, .inr ⟨⟨ys, rfl⟩, zs, rfl⟩⟩, rdivDen_iff.2 ⟨fun b hb => ?_, .inr ⟨⟨zs, rfl⟩, ys, rfl⟩⟩⟩
+  · obtain ⟨x, hx, hS⟩ := Core.Rel.le_iff.1 h1 a c ⟨a', hG, ((hm' c).1 (by obtain ⟨_, rfl, hc'⟩ := hc; exact hc'))⟩
+    exact ⟨ys, rfl, x, (hm x).2 hx, hS⟩
+  · obtain ⟨_, rfl, hb'⟩ := hb
+    obtain ⟨z, hz, hS⟩ := Core.Rel.le_iff.1 h2 a' b ⟨a, hG, (hm b).1 hb'⟩
+    exact ⟨zs, rfl, z, (hm' z).2 hz, hS⟩
+
+/-- `lamDen_lax` as the program elaborates it (`P(S)` with the universes `𝟙`), `Λ(φ)` defined at every point. -/
+theorem Tm.lamLax_den {A B : Obj} {G : Tm A A} {φ : Tm A B} {S : Tm B B} (ρ : Val)
+    (h : (Tm.dom (.lam φ)).den ρ = (Tm.id (A := A)).den ρ)
+    (h1 : Core.Rel.le (Tm.den ρ (G.comp φ)) (Tm.den ρ (φ.comp S)))
+    (h2 : Core.Rel.le (Tm.den ρ (G.conv.comp φ)) (Tm.den ρ (φ.comp S.conv))) :
+    Core.Rel.le (Tm.den ρ (G.comp φ.lam))
+      (Tm.den ρ (φ.lam.comp
+        (((Tm.id.comp (Tm.mem.comp S)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).meet
+          ((Tm.id.comp (Tm.mem.comp S.conv)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).conv))) :=
+  lamDen_lax _ _ _ (Tm.entire_of_dom h) h1 h2
+
+end Rel.Lang
