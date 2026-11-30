@@ -48,4 +48,41 @@ theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name
       obtain ⟨c, hc, hS⟩ := hB a ha
       exact ⟨ys, rfl, c, hc, a, rfl, hS⟩
 
+/-- **`pEst`**: with `TQ` transitive, a member `b` of a `TQ`-extreme `ys` of the extremes of each `xs ∈ xss` is `TQ`-below
+    every `c` of the union `z` of `xss`: `c` is in some `xs`, whose extreme `y ∈ ys` is `TQ`-below `c` and `b` is below `y`. -/
+theorem pEst_den (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
+    (htr : ∀ b c d, TQ (b, c) (b, c) → TQ (c, d) (c, d) → TQ (b, d) (b, d)) :
+    pDen (estDen TQ) ≫ estDen TQ ⊑ lamDen (memDen ≫ memDen) ≫ estDen TQ := by
+  refine Core.Rel.le_iff.2 ?_
+  rintro xss b ⟨ys, ⟨hP1, hP2⟩, hb⟩
+  obtain ⟨hby, hbmax⟩ := (estDen_iff' TQ ys b).1 hb
+  obtain ⟨z, hz⟩ := lamDen_total (memDen ≫ memDen) xss xss.flatten
+    (fun c ⟨xs, hxs, hc⟩ => List.mem_flatten.2 ⟨xs, hxs, hc⟩) (fun b c _ _ h => Obj.key_inj B b c h)
+  obtain ⟨-, hzm⟩ := (lamDen_iff _ xss z).1 hz
+  refine ⟨z, hz, (estDen_iff' _ _ _).2 ⟨?_, fun c hc hcb => ?_⟩⟩
+  · obtain ⟨xs, hxs, hest⟩ := hP1 b hby
+    exact (hzm b).2 ⟨xs, hxs, ((estDen_iff' _ _ _).1 hest).1⟩
+  · obtain ⟨xs, hxs, hcx⟩ := (hzm c).1 hc
+    obtain ⟨y, hy, hest⟩ := hP2 xs hxs
+    obtain ⟨-, hymax⟩ := (estDen_iff' _ _ _).1 hest
+    by_cases hcy : c = y
+    · subst hcy; exact hbmax c hy hcb
+    · by_cases hyb : y = b
+      · subst hyb; exact hymax c hcx hcy
+      · exact htr b y c (hbmax y hy hyb) (hymax c hcx hcy)
+
+/-- `pEst` as the program elaborates it, `S` the variable `0` with `S S ⊑ S`: `P(est(S)) est(S) ⊑ union est(S)`. -/
+theorem Tm.pEst_den {B : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val)
+    (h : Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm B B).comp (Tm.var 0))) (Tm.den ρ (Tm.var 0 : Tm B B))) :
+    Core.Rel.le
+      (Tm.den ρ ((Tm.pCall k c cv os (Tm.est (pairTest (Tm.var 0 : Tm B B)))).comp (Tm.est (pairTest (Tm.var 0 : Tm B B)))))
+      (Tm.den ρ ((Tm.lam (.comp .mem .mem) : Tm (.arr (.arr B)) (.arr B)).comp (Tm.est (pairTest (Tm.var 0 : Tm B B))))) := by
+  have htr : ∀ b c d, (pairTest (Tm.var 0 : Tm B B)).den ρ (b, c) (b, c) →
+      (pairTest (Tm.var 0 : Tm B B)).den ρ (c, d) (c, d) → (pairTest (Tm.var 0 : Tm B B)).den ρ (b, d) (b, d) :=
+    fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (Core.Rel.le_iff.1 h b d
+      ⟨c, (Tm.pairTest_den ρ _ b c).1 h1, (Tm.pairTest_den ρ _ c d).1 h2⟩)
+  have key := Rel.Lang.pEst_den ((pairTest (Tm.var 0 : Tm B B)).den ρ) htr
+  simp only [Tm.den, Tm.pCall_den, Tm.est_den]
+  exact key
+
 end Rel.Lang
