@@ -61,7 +61,7 @@ rel_program fixTreeMap where
     test y = t3
     print y
 
-#guard fixTreeMap.prints == ["y = {(a, ?)}"]
+#guard fixTreeMap.prints == ["y = {(a, inr (3, inl ()))}"]
 
 -- FIXF-12e: `fix(1 + (A×X))` above is a list since LISTFIX (`α` = `[nil, cons]`, `inc` a `foldr`), and so is
 -- `fix(A + (A×X))`; the binary tree `fix(A + (X×X))` stays a `fix` and keeps the hylo `⦇L(s, 𝟙) α⦈`
@@ -85,7 +85,7 @@ rel_program fixTreeMapBin where
 #guard (Tm.cmapOf? .long (.X 0) (.X 0) Tm.zero).isNone
 
 -- FIXF-12g: `inc` on the binary tree `bin(tip 2, tip 3)` runs as `GenK.treeMap` (one pass over the shape rows); the
--- node path stops at `α°` (2 `X` places per row), so the passing `test` is the treeMap path. `print` of a `fix` is `?` (R5)
+-- node path stops at `α°` (2 `X` places per row), so the passing `test` is the treeMap path.
 open Rel.Programs.prelude in
 rel_program fixTreeMapBin2 where
     obj N = 0…9
@@ -103,7 +103,7 @@ rel_program fixTreeMapBin2 where
     test y = t34
     print y
 
-#guard fixTreeMapBin2.prints == ["y = {(a, ?)}"]
+#guard fixTreeMapBin2.prints == ["y = {(a, inr (inl 3, inl 4))}"]
 
 -- FIXF-R1: `α°` at 2 `X` places per row (`Vals.alphaConvK`): `bin(bin(tip 3, tip 4), tip 5)` comes back as the pair
 -- of its subtrees under `inr`, and `α` takes it back to the tree
@@ -129,9 +129,10 @@ rel_program fixAlphaConvBin where
     f2 : K ⟶ N ≜ two first
     print f3
     print f2
+    print two
 
 -- `first ≜ ⦇[𝟙, π₁]⦈` (the leftmost tip) on a tip and on `bin(bin(tip 3, tip 4), tip 5)`
-#guard fixAlphaConvBin.prints == ["f3 = {(a, 3)}", "f2 = {(a, 3)}"]
+#guard fixAlphaConvBin.prints == ["f3 = {(a, 3)}", "f2 = {(a, 3)}", "two = {(a, inr (inr (inl 3, inl 4), inl 5))}"]
 
 -- FIXF-R4: the goal-B acceptance program on `two = bin(bin(tip 3, tip 4), tip 5)`: `tips ≜ ⦇[𝟙, plus]⦈` reads both
 -- children of a `bin` (12 on `two`, 3 on a tip), and the type functor `T(s) = ⦇L(s, 𝟙) α⦈` adds 1 at every tip
