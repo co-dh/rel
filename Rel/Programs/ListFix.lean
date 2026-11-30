@@ -22,6 +22,15 @@ rel_program listFix where
     theorem tauNat(S : α ⟶ β) : τ F(S) = S τ by Rel.Lang.Tm.tauNat_den
     theorem fold1Fmap(f : γ ⟶ α, w : α ⟶ β, S : α×β ⟶ β) : F(f) fold1(w, S) = fold1(f w, (f×𝟙) S) by Rel.Lang.Tm.fold1Fmap_den
     theorem fold1Lax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if w ⊑ w' T, (𝟙×T) S ⊑ S' T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.fold1Lax_den
+    theorem Fcomp(A : α ⟶ β, B : β ⟶ γ) : F(A)F(B) = F(A B) by Rel.Lang.Tm.Fcomp_den
+    -- `est` of a singleton is its member: `F(τ) ⊑ F(τ τ) F(est(S))`
+    theorem tauEstPt(S : [α] ⟶ [α]) : τ ⊑ τ τ est(S) by Rel.Lang.Tm.tauEstPt_den
+    theorem tauEst(S : [α] ⟶ [α]) : F(τ) ⊑ F(τ τ) F(est(S)) := calc
+      F(τ)
+        ⊑ := tauEstPt(S)
+      F(τ τ est(S))
+        = := Fcomp(τ τ, est(S))
+      F(τ τ) F(est(S))
     theorem fold1UP(w : α ⟶ β, S : α×β ⟶ β, X : [α] ⟶ β) if X = τ°w ∪ (cons°(𝟙×X)S) then X = fold1(w, S) by Rel.Lang.Tm.fold1UP_den
     theorem fold1Ne(w : α ⟶ β, S : α×β ⟶ β) : ne fold1(w, S) = fold1(w, S) by Rel.Lang.Tm.fold1Ne_den
     theorem fold1Tau(w : α ⟶ β, S : α×β ⟶ β) : τ fold1(w, S) = w by Rel.Lang.Tm.fold1Tau_den

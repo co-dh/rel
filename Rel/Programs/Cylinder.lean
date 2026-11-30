@@ -87,8 +87,8 @@ rel_program cylinder where
        are lax natural (a natural function `η` has `F(S) η ⊑ η G(S)`). -/
 
     theorem prodComp(A : α ⟶ β, B : β ⟶ γ) : (𝟙×A)(𝟙×B) = (𝟙×(A B)) by Rel.Lang.Tm.prodComp_den
-    theorem Fcomp(A : α ⟶ β, B : β ⟶ γ) : F(A)F(B) = F(A B) by Rel.Lang.Tm.Fcomp_den
     theorem movesLax(S : α ⟶ β) : F(S) moves ⊑ moves F(F(S)) by Rel.Lang.Tm.movesLax_den
+    -- stays here: a premise of `fold1Lax` is looked up in the program of the calc (`transNat`), not in `listFix`
     theorem transW(S : α ⟶ β) : F(S) F(τ) ⊑ F(τ) F(F(S)) := calc
       F(S) F(τ)
         = := Fcomp(S, τ)
@@ -150,15 +150,7 @@ rel_program cylinder where
         = := ≜ gen
       gen F(est(R))
 
-    /- The base case of the fold: `F(τ) ⊑ F(τ τ) F(est(S))`, as `est` of a singleton is its member. -/
-
-    theorem tauEstPt(S : [α] ⟶ [α]) : τ ⊑ τ τ est(S) by Rel.Lang.Tm.tauEstPt_den
-    theorem tauEst(S : [α] ⟶ [α]) : F(τ) ⊑ F(τ τ) F(est(S)) := calc
-      F(τ)
-        ⊑ := tauEstPt(S)
-      F(τ τ est(S))
-        = := Fcomp(τ τ, est(S))
-      F(τ τ) F(est(S))
+    -- the base case of the fold, `tauEst` (listFix)
     theorem tauEstR : F(τ) ⊑ F(τ τ) F(est(R)) := calc
       F(τ)
         ⊑ := tauEst(R)
