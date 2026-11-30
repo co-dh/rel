@@ -351,7 +351,6 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
   obtain ⟨y, hy, hm⟩ := except_bind_ok hm
   obtain ⟨hz, hn, hwn, hlt⟩ := hpre _ _ _ _ _ _ _ _ hG
   have hK := compGroups_K hG
-  have hbl := hw _ _ _ _ _ _ _ _ hG
   dsimp only at hm
   rw [compSelB_eq]
   refine funT2_builds (body := compSelBody bits) (nm := "compSel: not two tables") (E := A) (F := C) (K := R'.key)
@@ -411,8 +410,7 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
       (fun R S z _ _ _ _ => Runs.compFromB R S z) (fun _ _ _ _ hR hS hy => Typed.compFromB hR hS hy)
       fun R S z _ _ _ _ h => Pushes.ns (Pushes.compFromB R S z) h
     exact compFromWithB_builds hc h63 A B C hP hRW hSW (ColsOf.shape A hA1k a1) (ColsOf.shape B hA1v a2)
-      (ColsOf.shape B hB2k a3) (ColsOf.shape C hC2v a4) hR2 hS2 hy2 hT' hK hwn hlt (hpost _ hTo).1
-      (fun _ => (hpost _ hTo).2) hbl hrt hre hot
+      (ColsOf.shape B hB2k a3) (ColsOf.shape C hC2v a4) hR2 hS2 hy2 hT' hK hwn hlt hrt hre hot
       fun fg6 W Rn6 ext _ _ u1 u2 hu => ⟨fg6, hc2 fg6 W Rn6 ext (u1.trans a1) (u2.trans a4) hu⟩
   refine prefixB_rows_builds hx5 hx8 hy hlt ho2 ?_
   intro fg3 p0 l0 ys he3 hf3 ho3 hy63 hl0

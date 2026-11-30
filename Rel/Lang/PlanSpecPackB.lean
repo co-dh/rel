@@ -245,8 +245,7 @@ theorem packT_tabSpecWF (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} :
 /-- **`compB` builds `Tab.compPairs`**, one block or many: `compWithB_builds` at `compPairs_eq_compFrom`. -/
 theorem compPairsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (a b c : Obj) : CompPairsSpec compB a b c :=
   fun hLk hLv hSk hSv hL hS hLW hSW hp hfo hkk =>
-    compWithB_builds hc h63 a b c (packT_tabSpecWF h63) hLW hSW hLk hLv hSk hSv hL hS (compPairs_eq_compFrom hp) (compPre_total _ _ _ _ _)
-      (compPost_total _ _ _ _ _) (compWithPre_total _ _ _ _ _ _) hfo
+    compWithB_builds hc h63 a b c (packT_tabSpecWF h63) hLW hSW hLk hLv hSk hSv hL hS (compPairs_eq_compFrom hp) hfo
       fun fg2 W ys he hf ho2 hsk hsv hr => hkk fg2 W ys he hf ho2 (ColsOf.shape a hLk hsk) (ColsOf.shape c hSv hsv) hr
 
 /-- **`pairB` builds `Tab.pair`**: the rebracketing of the key (`repath`) keeps the registers, and `compB` builds the

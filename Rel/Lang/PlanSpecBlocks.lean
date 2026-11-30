@@ -3342,172 +3342,6 @@ def BlocksPre (A B C : Obj) (R : Tab A B) (S : Tab B C) (nb : Nat) (X : Arr .i64
     (List.range i).foldlM (fun acc j => do (← acc.pack).union (← Tab.compBlock R S Y.enc (j + 1))) X0 = .ok acc →
     acc.pack = .ok Yb → Tab.compBlock R S Y.enc (i + 1) = .ok Bk → UnionPre Yb Bk)
 
-/-- **`compFromWithB` builds `Tab.compFrom bound`**: `R'`, `S'` hold `R`, `S` in `rs`, the registers `x1 … x8`
-    `compGroups`' answer. Within `bound` (`compCuts` is `none`) it is `compFromB_builds` with that lemma's kernel
-    premises (`hcn` only there); past it `compCutsB_builds` then `compBlocksB_builds` (`hpre` at the cuts' blocks).
-    Each `iteT` branch is a plan function of `R'`, `S'` and the groups (`compGroupsT`), typed by `Typed.funTNS` when its
-    body is never spliced (`Pushes.compFromB`, `Pushes.compCutBlocksB`); `hrt`/`hre`: the branch not taken runs
-    (as G2). `kk` gets no `Ordered`, which `iteT` does not hand on. -/
-theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) {bound : Nat}
-    {R : Tab A B} {S : Tab B C} {T : Tab A C} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs out : Array Val}
-    {Nv Kv : USize} {pv gv fv cRv cSv wv : Enc} {x1 x2 x3 x4 x5 x6 x7 x8 : Nat} {kk : TabB → Bld (Array Nat)}
-    (hP : TabSpecWF A C Tab.pack (fun T => packT T)) (hRW : R.WF) (hSW : S.WF)
-    (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hSk : ColsOf B S'.key) (hSv : ColsOf C S'.val)
-    (hR : TabHolds R' R rs) (hS : TabHolds S' S rs)
-    (hx : [x1, x2, x3, x4, x5, x6, x7, x8].mapM (fun i => rs[i]?) = some [.size Nv, Reg.put pv, Reg.put gv,
-      Reg.put fv, .size Kv, Reg.put cRv, Reg.put cSv, Reg.put wv])
-    (hT : Tab.compFrom bound R S (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok T) (hK : Kv.toNat < 2 ^ 63)
-    (hwn : hasNul wv = false)
-    (hlt : ∀ P, colPrefix .add Kv wv = .ok P → 0 < Kv.toNat → ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat < 2 ^ 63)
-    (hsub : ∀ T pq e k, colMap .first T pq pq .i64 .i64 [] [(.add, 0 - R.n.toUInt64)] = .ok e →
-      colConst T R.n.toUInt64 = .ok k → ∃ o, colMap .sub T pq k = .ok o)
-    (hcn : Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok none → ∀ W : Tab A C, W.canon = .ok T →
-      ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) W.n 0 = .ok z ∧
-      ∀ es vs p k g f, ValsB.cols (A := .prod A C) (W.key, W.val) = .ok es → kasc W.n es = .ok (vs, p) →
-        kseen W.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
-        ∃ r, kscan .max false .i64 .i64 W.n (some z) [(W.n, z), (W.n, g)] [] [] = .ok r)
-    (hpre : ∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) →
-      BlocksPre A B C R S nb X)
-    (hrt : BranchRuns R'.key S'.val (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) (compCutBlocksB bound)))
-    (hre : BranchRuns R'.key S'.val (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) compFromB))
-    (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
-      TabHolds W T Rn → ∃ fg', Builds abiOf fg2 fg' (kk W) Rn out) :
-    ∃ fg', Builds abiOf fg fg' (compFromWithB bound R' S' (x1, x2, x3, x4, x5, x6, x7, x8) >>= kk) rs out := by
-  have hsz : ∀ x : USize, (Reg.get? (Val.size x) : Option USize) = some x := fun _ => rfl
-  have hRn : rs[R'.n]? = some (.size R.n) := (mapM_get_cons (l := Cols.regs (R'.key ++ R'.val)) hR).1
-  obtain ⟨-, hx'⟩ := mapM_get_cons hx
-  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
-  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
-  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
-  obtain ⟨hx5, hx'⟩ := mapM_get_cons hx'
-  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
-  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
-  obtain ⟨hx8, -⟩ := mapM_get_cons hx'
-  unfold Tab.compFrom at hT
-  obtain ⟨o, hC, hT⟩ := except_bind_ok hT
-  obtain ⟨P, hPw⟩ : ∃ P, colPrefix .add Kv wv = .ok P := by
-    unfold Tab.compCuts at hC
-    dsimp only at hC
-    split at hC
-    · cases hC
-    · rename_i P hP; exact ⟨P, hP⟩
-  obtain ⟨hon, hop⟩ := compCuts_ok hPw hC
-  have hcl := colPrefix_closed hPw
-  obtain ⟨y, hy⟩ : ∃ y, lastCount Kv P hcl.2.1 hcl.2.2 = y := ⟨_, rfl⟩
-  obtain ⟨z0, r0, hz0, hk0, hr0e⟩ := colPrefix_kscan hPw
-  have hr0 : Kv ≠ 0 → r0.2.isSome :=
-    kscan_last_isSome (w := 8) rfl (Rel.Verify.kscanStream_ne (by decide) _ _ _) (colPrefix_hF hz0 (Or.inl rfl)) hk0
-  -- the plan's last word of the prefix sum is `compCuts`' `lastCount`
-  have hy63 : y < 2 ^ 63 ∧ (if Kv = 0 then 0 else (r0.2.getD 0).toUSize + 0) = y.toUSize := by
-    have hf : ∃ md pk, P = .foR md pk := hr0e ▸ kscan_foR hk0
-    by_cases h0 : Kv = 0
-    · have := lastCount_eq hcl.2.1 hcl.2.2 hf (x := 0) (by omega) (fun h => by simp [h0] at h) (fun _ => rfl)
-      rw [hy] at this; subst this; simp [h0]; rfl
-    · have hk : 0 < Kv.toNat := by
-        have : Kv.toNat ≠ 0 := fun h => h0 (USize.toNat_inj.mp (by simpa using h))
-        omega
-      have hl := kscan_last (w := 8) rfl (Rel.Verify.kscanStream_ne (by decide) _ _ _) (colPrefix_hF hz0 (Or.inl rfl)) hk0
-      rw [hr0e] at hl
-      simp only [Bool.false_eq_true, ↓reduceIte] at hl
-      have := lastCount_eq hcl.2.1 hcl.2.2 hf (x := ((Enc.raw .i64 Kv P)[Kv.toNat - 1]?.getD 0).toNat)
-        (hlt P hPw hk) (fun _ => by simp) (fun h => absurd h (by omega))
-      rw [hy] at this
-      refine ⟨by rw [this]; exact hlt P hPw hk, ?_⟩
-      rw [if_neg h0, hl, this, USize.add_zero, ← USize.ofNat_uInt64ToNat, Nat.toUSize]
-  have hs63 : 2 ^ 63 < USize.size := by have := USize.toNat_lt_size (2 ^ 63 : USize); omega
-  have htn : ∀ k, k < 2 ^ 63 → k.toUSize.toNat = k := fun k hk => by
-    exact USize.toNat_ofNat_of_lt' (by omega)
-  by_cases hb : 2 ^ 63 ≤ bound
-  · obtain rfl : o = none := hon.2 (by rw [hy]; omega)
-    dsimp only at hT
-    rw [compFromWithB_eq, if_pos hb]
-    exact compFromB_builds h63 A B C hRk hRv hSk hSv hR hS hx hT hwn hlt hsub (hcn hC) hfo
-      fun fg2 W ys he hf _ s1 s2 h => hkk fg2 W (rs ++ ys) (fun h => get_app h) he hf s1 s2 h
-  rw [compFromWithB_eq, if_neg hb]
-  simp only [bind_assoc]
-  refine prefixB_builds (by rop) hx5 hx8 hz0 hk0 hr0 hfo ?_
-  intro fg2 p0 l0 ys he2 hf2 ho2 _ hl0
-  rw [hy63.2] at hl0
-  dsimp only
-  refine litE fun l R1 hl m1 => ?_
-  refine call1E (v := .bit (decide (bound.toUSize < y.toUSize))) (by abiK) rfl (reads_of (l := [l, l0])
-    (vs := [.size bound.toUSize, .size y.toUSize]) (by simp [hl, m1 hl0])) (by simp [arg, hsz, Out.out]; rfl) rfl
-    fun d R2 hd m2 => ?_
-  have hlt' : decide (bound.toUSize < y.toUSize) = decide (bound < y) := by
-    simp only [USize.lt_iff_toNat_lt, htn bound (by omega), htn y hy63.1]
-  rw [hlt'] at hd
-  have hE2 : Extends rs R2 := fun h => m2 (m1 (get_app h))
-  have hkk' : ∀ (fg4 : Array Fun × Array Fun) (U : TabB) (ys4 : Array Val), (∃ a, fg4.1 = fg2.1 ++ a) →
-      GExt fg2.2 fg4.2 → Cols.shape U.key = Cols.shape R'.key → Cols.shape U.val = Cols.shape S'.val →
-      U.regs.mapM (fun i => (R2 ++ ys4)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
-      ∃ fg', Builds abiOf fg4 fg' (kk U) (R2 ++ ys4) out := fun fg4 U ys4 e4 g4 s1 s2 h =>
-    hkk fg4 U (R2 ++ ys4) (fun h => get_app (hE2 h)) (FExt.trans he2 e4) (hf2.trans g4) s1 s2 h
-  rcases o with _ | ⟨nb, X⟩
-  · -- within `bound`: the `else` branch, `compFromB`; the `then` branch only runs
-    dsimp only at hT
-    have hd' : R2[d]? = some (.bit false) := by
-      simpa [show ¬ bound < y by have := hon.1 rfl; omega] using hd
-    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := hrt d R2.size fg2
-    have hot : Ordered fg3.1 :=
-      ((Grows.iteFlat (Grows.funT fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compCutBlocksB _ _ _ _) _ _ _))
-        _ _ _ hr ho2 (by simp [Instr.callsB])).1
-    refine iteT_false_builds (T := T) hRk hSv hd' hr ⟨h31, h32⟩ (fun kt ot hc' => ?_) hkk'
-    refine funTab0_builds (Y := T) hRk hSv hot (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compFromB _ _ _) _ _ _)
-      ((Typed.funTNS (fun Us hU => Typed.compGroupsBody (fun _ _ _ hR hS hx =>
-        (Typed.compFromB hR hS hx).mono fun _ _ => trivial) hU)
-        (compGroupsBody_ns fun R S x _ _ _ _ h => Pushes.ns (Pushes.compFromB R S x) h)).mono fun _ _ => trivial)
-      (fun kt' ot' h' => ?_)
-      fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, hc' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
-    refine compGroupsT_builds hRk hRv hSk hSv (mapM_extends hE2 hR) (mapM_extends hE2 hS) (mapM_extends hE2 hx) hot
-      (fun _ _ _ => Grows.compFromB _ _ _) (fun _ _ _ _ hR hS hx => (Typed.compFromB hR hS hx).mono fun _ _ => trivial)
-      ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
-    intro R1 S1 y1 y2 y3 y4 y5 y6 y7 y8 Rn _ a1 a2 a3 a4 hR1 hS1 hy kt2 ot2 hc2
-    exact compFromB_builds h63 A B C (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2) (ColsOf.shape B hSk a3)
-      (ColsOf.shape C hSv a4) hR1 hS1 hy hT hwn hlt hsub (hcn hC) hot
-      fun fg5 W ys5 _ _ _ s1 s2 h => ⟨fg5, hc2 fg5 W (Rn ++ ys5) (fun h => get_app h) (s1.trans a1) (s2.trans a4) h⟩
-  · -- past `bound`: the `then` branch, `compCutsB` then `compBlocksB`; the `else` branch only runs
-    dsimp only at hT
-    have hgt : bound < y := by
-      have : ¬ lastCount Kv P hcl.2.1 hcl.2.2 ≤ bound := fun h => by cases hon.2 h
-      rw [hy] at this; omega
-    have hd' : R2[d]? = some (.bit true) := by simpa [hgt] using hd
-    have hpos : 0 < nb := hop nb X rfl
-    have hnb63 : nb < 2 ^ 63 := Nat.lt_of_not_le fun h => by
-      unfold Tab.compBlocks at hT
-      simp only [if_pos h] at hT
-      first | cases hT | exact Except.noConfusion hT | simp at hT
-    have e : nb.toUSize.toNat = nb := htn nb hnb63
-    obtain ⟨hk, hU⟩ := hpre nb X hC
-    refine iteT_true_builds (T := T) hRk hSv hd' (fun kt ot hc' => ?_) (fun fg1 _ _ => hre d R2.size fg1) hkk'
-    refine funTab0_builds (Y := T) hRk hSv ho2
-      (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compCutBlocksB _ _ _ _) _ _ _)
-      ((Typed.funTNS (fun Us hU => Typed.compGroupsBody (fun _ _ _ hR hS hx =>
-        (Typed.compCutBlocksB hR hS hx).mono fun _ _ => trivial) hU)
-        (compGroupsBody_ns fun R S x _ _ _ _ h => Pushes.ns (Pushes.compCutBlocksB bound R S x) h)).mono
-        fun _ _ => trivial)
-      (fun kt' ot' h' => ?_)
-      fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, hc' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
-    refine compGroupsT_builds hRk hRv hSk hSv (mapM_extends hE2 hR) (mapM_extends hE2 hS) (mapM_extends hE2 hx) ho2
-      (fun _ _ _ => Grows.compCutBlocksB _ _ _ _)
-      (fun _ _ _ _ hR hS hx => (Typed.compCutBlocksB hR hS hx).mono fun _ _ => trivial)
-      ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
-    intro R1 S1 y1 y2 y3 y4 y5 y6 y7 y8 Rn _ a1 a2 a3 a4 hR1 hS1 hy kt2 ot2 hc2
-    have hR1n : Rn[R1.n]? = some (.size R.n) := (mapM_get_cons (l := Cols.regs (R1.key ++ R1.val)) hR1).1
-    unfold compCutBlocksB
-    simp only [bind_assoc]
-    refine compCutsB_builds hR1n hy hK hC ho2 ?_
-    intro fg5 a b R5 he5 hf5 ho5 hE5 ha hb5
-    dsimp only
-    exact compBlocksB_builds hc h63 A B C (nv := nb.toUSize) hP hRW hSW (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2)
-      (ColsOf.shape B hSk a3) (ColsOf.shape C hSv a4) (mapM_extends hE5 hR1) (mapM_extends hE5 hS1) ha hb5
-      (by rw [e]; exact hpos) (by rw [e]; exact hT) (by rw [e]; exact hk) (by rw [e]; exact hU)
-      (fun _ cn cr R3 S3 b1 b2 b3 b4 => CompLoopRuns.of_runs fun A0 h0k h0v =>
-        Runs.compLoopBodyOf (ColsOf.shape A hRk (b1.trans a1)) (ColsOf.shape B hRv (b2.trans a2))
-          (ColsOf.shape B hSk (b3.trans a3)) (ColsOf.shape C hSv (b4.trans a4)) ⟨cr, rfl⟩ h0k h0v)
-      ho5 fun fg6 W Rn6 ext _ _ _ s1 s2 h => ⟨fg6, hc2 fg6 W Rn6 (fun h => ext (hE5 h)) (s1.trans a1) (s2.trans a4) h⟩
-
 /-! ### `compWithB` builds `Tab.compGroups` then `Tab.compFrom` -/
 
 /-- `compWithB`'s plan function on the sides `R`, `S`, named. -/
@@ -3887,6 +3721,172 @@ theorem blocksPre_total (A B C : Obj) (R : Tab A B) (S : Tab B C) (nb : Nat) (X 
 theorem compWithPre_total (A B C : Obj) (bound : Nat) (R : Tab A B) (S : Tab B C) : CompWithPre A B C bound R S :=
   fun _ _ _ _ _ _ _ _ _ nb X _ => blocksPre_total A B C R S nb X
 
+/-- **`compFromWithB` builds `Tab.compFrom bound`**: `R'`, `S'` hold `R`, `S` in `rs`, the registers `x1 … x8`
+    `compGroups`' answer. Within `bound` (`compCuts` is `none`) it is `compFromB_builds` with that lemma's kernel
+    premises (`hcn` only there); past it `compCutsB_builds` then `compBlocksB_builds` (`hpre` at the cuts' blocks).
+    Each `iteT` branch is a plan function of `R'`, `S'` and the groups (`compGroupsT`), typed by `Typed.funTNS` when its
+    body is never spliced (`Pushes.compFromB`, `Pushes.compCutBlocksB`); `hrt`/`hre`: the branch not taken runs
+    (as G2). `kk` gets no `Ordered`, which `iteT` does not hand on. -/
+theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) {bound : Nat}
+    {R : Tab A B} {S : Tab B C} {T : Tab A C} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs out : Array Val}
+    {Nv Kv : USize} {pv gv fv cRv cSv wv : Enc} {x1 x2 x3 x4 x5 x6 x7 x8 : Nat} {kk : TabB → Bld (Array Nat)}
+    (hP : TabSpecWF A C Tab.pack (fun T => packT T)) (hRW : R.WF) (hSW : S.WF)
+    (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hSk : ColsOf B S'.key) (hSv : ColsOf C S'.val)
+    (hR : TabHolds R' R rs) (hS : TabHolds S' S rs)
+    (hx : [x1, x2, x3, x4, x5, x6, x7, x8].mapM (fun i => rs[i]?) = some [.size Nv, Reg.put pv, Reg.put gv,
+      Reg.put fv, .size Kv, Reg.put cRv, Reg.put cSv, Reg.put wv])
+    (hT : Tab.compFrom bound R S (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok T) (hK : Kv.toNat < 2 ^ 63)
+    (hwn : hasNul wv = false)
+    (hlt : ∀ P, colPrefix .add Kv wv = .ok P → 0 < Kv.toNat → ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat < 2 ^ 63)
+    (hrt : BranchRuns R'.key S'.val (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) (compCutBlocksB bound)))
+    (hre : BranchRuns R'.key S'.val (compGroupsT R' S' (x1, x2, x3, x4, x5, x6, x7, x8) compFromB))
+    (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
+      TabHolds W T Rn → ∃ fg', Builds abiOf fg2 fg' (kk W) Rn out) :
+    ∃ fg', Builds abiOf fg fg' (compFromWithB bound R' S' (x1, x2, x3, x4, x5, x6, x7, x8) >>= kk) rs out := by
+  have hsub := (compPost_total A B C R T).1
+  have hcn : Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok none → ∀ W : Tab A C, W.canon = .ok T →
+      ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) W.n 0 = .ok z ∧
+      ∀ es vs p k g f, ValsB.cols (A := .prod A C) (W.key, W.val) = .ok es → kasc W.n es = .ok (vs, p) →
+        kseen W.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+        ∃ r, kscan .max false .i64 .i64 W.n (some z) [(W.n, z), (W.n, g)] [] [] = .ok r :=
+    fun _ => (compPost_total A B C R T).2
+  have hpre : ∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) →
+      BlocksPre A B C R S nb X := fun nb X _ => blocksPre_total A B C R S nb X
+  have hsz : ∀ x : USize, (Reg.get? (Val.size x) : Option USize) = some x := fun _ => rfl
+  have hRn : rs[R'.n]? = some (.size R.n) := (mapM_get_cons (l := Cols.regs (R'.key ++ R'.val)) hR).1
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨hx5, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨hx8, -⟩ := mapM_get_cons hx'
+  unfold Tab.compFrom at hT
+  obtain ⟨o, hC, hT⟩ := except_bind_ok hT
+  obtain ⟨P, hPw⟩ : ∃ P, colPrefix .add Kv wv = .ok P := by
+    unfold Tab.compCuts at hC
+    dsimp only at hC
+    split at hC
+    · cases hC
+    · rename_i P hP; exact ⟨P, hP⟩
+  obtain ⟨hon, hop⟩ := compCuts_ok hPw hC
+  have hcl := colPrefix_closed hPw
+  obtain ⟨y, hy⟩ : ∃ y, lastCount Kv P hcl.2.1 hcl.2.2 = y := ⟨_, rfl⟩
+  obtain ⟨z0, r0, hz0, hk0, hr0e⟩ := colPrefix_kscan hPw
+  have hr0 : Kv ≠ 0 → r0.2.isSome :=
+    kscan_last_isSome (w := 8) rfl (Rel.Verify.kscanStream_ne (by decide) _ _ _) (colPrefix_hF hz0 (Or.inl rfl)) hk0
+  -- the plan's last word of the prefix sum is `compCuts`' `lastCount`
+  have hy63 : y < 2 ^ 63 ∧ (if Kv = 0 then 0 else (r0.2.getD 0).toUSize + 0) = y.toUSize := by
+    have hf : ∃ md pk, P = .foR md pk := hr0e ▸ kscan_foR hk0
+    by_cases h0 : Kv = 0
+    · have := lastCount_eq hcl.2.1 hcl.2.2 hf (x := 0) (by omega) (fun h => by simp [h0] at h) (fun _ => rfl)
+      rw [hy] at this; subst this; simp [h0]; rfl
+    · have hk : 0 < Kv.toNat := by
+        have : Kv.toNat ≠ 0 := fun h => h0 (USize.toNat_inj.mp (by simpa using h))
+        omega
+      have hl := kscan_last (w := 8) rfl (Rel.Verify.kscanStream_ne (by decide) _ _ _) (colPrefix_hF hz0 (Or.inl rfl)) hk0
+      rw [hr0e] at hl
+      simp only [Bool.false_eq_true, ↓reduceIte] at hl
+      have := lastCount_eq hcl.2.1 hcl.2.2 hf (x := ((Enc.raw .i64 Kv P)[Kv.toNat - 1]?.getD 0).toNat)
+        (hlt P hPw hk) (fun _ => by simp) (fun h => absurd h (by omega))
+      rw [hy] at this
+      refine ⟨by rw [this]; exact hlt P hPw hk, ?_⟩
+      rw [if_neg h0, hl, this, USize.add_zero, ← USize.ofNat_uInt64ToNat, Nat.toUSize]
+  have hs63 : 2 ^ 63 < USize.size := by have := USize.toNat_lt_size (2 ^ 63 : USize); omega
+  have htn : ∀ k, k < 2 ^ 63 → k.toUSize.toNat = k := fun k hk => by
+    exact USize.toNat_ofNat_of_lt' (by omega)
+  by_cases hb : 2 ^ 63 ≤ bound
+  · obtain rfl : o = none := hon.2 (by rw [hy]; omega)
+    dsimp only at hT
+    rw [compFromWithB_eq, if_pos hb]
+    exact compFromB_builds h63 A B C hRk hRv hSk hSv hR hS hx hT hwn hlt hsub (hcn hC) hfo
+      fun fg2 W ys he hf _ s1 s2 h => hkk fg2 W (rs ++ ys) (fun h => get_app h) he hf s1 s2 h
+  rw [compFromWithB_eq, if_neg hb]
+  simp only [bind_assoc]
+  refine prefixB_builds (by rop) hx5 hx8 hz0 hk0 hr0 hfo ?_
+  intro fg2 p0 l0 ys he2 hf2 ho2 _ hl0
+  rw [hy63.2] at hl0
+  dsimp only
+  refine litE fun l R1 hl m1 => ?_
+  refine call1E (v := .bit (decide (bound.toUSize < y.toUSize))) (by abiK) rfl (reads_of (l := [l, l0])
+    (vs := [.size bound.toUSize, .size y.toUSize]) (by simp [hl, m1 hl0])) (by simp [arg, hsz, Out.out]; rfl) rfl
+    fun d R2 hd m2 => ?_
+  have hlt' : decide (bound.toUSize < y.toUSize) = decide (bound < y) := by
+    simp only [USize.lt_iff_toNat_lt, htn bound (by omega), htn y hy63.1]
+  rw [hlt'] at hd
+  have hE2 : Extends rs R2 := fun h => m2 (m1 (get_app h))
+  have hkk' : ∀ (fg4 : Array Fun × Array Fun) (U : TabB) (ys4 : Array Val), (∃ a, fg4.1 = fg2.1 ++ a) →
+      GExt fg2.2 fg4.2 → Cols.shape U.key = Cols.shape R'.key → Cols.shape U.val = Cols.shape S'.val →
+      U.regs.mapM (fun i => (R2 ++ ys4)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
+      ∃ fg', Builds abiOf fg4 fg' (kk U) (R2 ++ ys4) out := fun fg4 U ys4 e4 g4 s1 s2 h =>
+    hkk fg4 U (R2 ++ ys4) (fun h => get_app (hE2 h)) (FExt.trans he2 e4) (hf2.trans g4) s1 s2 h
+  rcases o with _ | ⟨nb, X⟩
+  · -- within `bound`: the `else` branch, `compFromB`; the `then` branch only runs
+    dsimp only at hT
+    have hd' : R2[d]? = some (.bit false) := by
+      simpa [show ¬ bound < y by have := hon.1 rfl; omega] using hd
+    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := hrt d R2.size fg2
+    have hot : Ordered fg3.1 :=
+      ((Grows.iteFlat (Grows.funT fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compCutBlocksB _ _ _ _) _ _ _))
+        _ _ _ hr ho2 (by simp [Instr.callsB])).1
+    refine iteT_false_builds (T := T) hRk hSv hd' hr ⟨h31, h32⟩ (fun kt ot hc' => ?_) hkk'
+    refine funTab0_builds (Y := T) hRk hSv hot (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compFromB _ _ _) _ _ _)
+      ((Typed.funTNS (fun Us hU => Typed.compGroupsBody (fun _ _ _ hR hS hx =>
+        (Typed.compFromB hR hS hx).mono fun _ _ => trivial) hU)
+        (compGroupsBody_ns fun R S x _ _ _ _ h => Pushes.ns (Pushes.compFromB R S x) h)).mono fun _ _ => trivial)
+      (fun kt' ot' h' => ?_)
+      fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, hc' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
+    refine compGroupsT_builds hRk hRv hSk hSv (mapM_extends hE2 hR) (mapM_extends hE2 hS) (mapM_extends hE2 hx) hot
+      (fun _ _ _ => Grows.compFromB _ _ _) (fun _ _ _ _ hR hS hx => (Typed.compFromB hR hS hx).mono fun _ _ => trivial)
+      ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
+    intro R1 S1 y1 y2 y3 y4 y5 y6 y7 y8 Rn _ a1 a2 a3 a4 hR1 hS1 hy kt2 ot2 hc2
+    exact compFromB_builds h63 A B C (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2) (ColsOf.shape B hSk a3)
+      (ColsOf.shape C hSv a4) hR1 hS1 hy hT hwn hlt hsub (hcn hC) hot
+      fun fg5 W ys5 _ _ _ s1 s2 h => ⟨fg5, hc2 fg5 W (Rn ++ ys5) (fun h => get_app h) (s1.trans a1) (s2.trans a4) h⟩
+  · -- past `bound`: the `then` branch, `compCutsB` then `compBlocksB`; the `else` branch only runs
+    dsimp only at hT
+    have hgt : bound < y := by
+      have : ¬ lastCount Kv P hcl.2.1 hcl.2.2 ≤ bound := fun h => by cases hon.2 h
+      rw [hy] at this; omega
+    have hd' : R2[d]? = some (.bit true) := by simpa [hgt] using hd
+    have hpos : 0 < nb := hop nb X rfl
+    have hnb63 : nb < 2 ^ 63 := Nat.lt_of_not_le fun h => by
+      unfold Tab.compBlocks at hT
+      simp only [if_pos h] at hT
+      first | cases hT | exact Except.noConfusion hT | simp at hT
+    have e : nb.toUSize.toNat = nb := htn nb hnb63
+    obtain ⟨hk, hU⟩ := hpre nb X hC
+    refine iteT_true_builds (T := T) hRk hSv hd' (fun kt ot hc' => ?_) (fun fg1 _ _ => hre d R2.size fg1) hkk'
+    refine funTab0_builds (Y := T) hRk hSv ho2
+      (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compCutBlocksB _ _ _ _) _ _ _)
+      ((Typed.funTNS (fun Us hU => Typed.compGroupsBody (fun _ _ _ hR hS hx =>
+        (Typed.compCutBlocksB hR hS hx).mono fun _ _ => trivial) hU)
+        (compGroupsBody_ns fun R S x _ _ _ _ h => Pushes.ns (Pushes.compCutBlocksB bound R S x) h)).mono
+        fun _ _ => trivial)
+      (fun kt' ot' h' => ?_)
+      fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, hc' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
+    refine compGroupsT_builds hRk hRv hSk hSv (mapM_extends hE2 hR) (mapM_extends hE2 hS) (mapM_extends hE2 hx) ho2
+      (fun _ _ _ => Grows.compCutBlocksB _ _ _ _)
+      (fun _ _ _ _ hR hS hx => (Typed.compCutBlocksB hR hS hx).mono fun _ _ => trivial)
+      ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
+    intro R1 S1 y1 y2 y3 y4 y5 y6 y7 y8 Rn _ a1 a2 a3 a4 hR1 hS1 hy kt2 ot2 hc2
+    have hR1n : Rn[R1.n]? = some (.size R.n) := (mapM_get_cons (l := Cols.regs (R1.key ++ R1.val)) hR1).1
+    unfold compCutBlocksB
+    simp only [bind_assoc]
+    refine compCutsB_builds hR1n hy hK hC ho2 ?_
+    intro fg5 a b R5 he5 hf5 ho5 hE5 ha hb5
+    dsimp only
+    exact compBlocksB_builds hc h63 A B C (nv := nb.toUSize) hP hRW hSW (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2)
+      (ColsOf.shape B hSk a3) (ColsOf.shape C hSv a4) (mapM_extends hE5 hR1) (mapM_extends hE5 hS1) ha hb5
+      (by rw [e]; exact hpos) (by rw [e]; exact hT) (by rw [e]; exact hk) (by rw [e]; exact hU)
+      (fun _ cn cr R3 S3 b1 b2 b3 b4 => CompLoopRuns.of_runs fun A0 h0k h0v =>
+        Runs.compLoopBodyOf (ColsOf.shape A hRk (b1.trans a1)) (ColsOf.shape B hRv (b2.trans a2))
+          (ColsOf.shape B hSk (b3.trans a3)) (ColsOf.shape C hSv (b4.trans a4)) ⟨cr, rfl⟩ h0k h0v)
+      ho5 fun fg6 W Rn6 ext _ _ _ s1 s2 h => ⟨fg6, hc2 fg6 W Rn6 (fun h => ext (hE5 h)) (s1.trans a1) (s2.trans a4) h⟩
+
 /-- **`compWithB` builds `compGroups` then `Tab.compFrom bound`**: `R'`, `S'` hold `R`, `S` in `rs`; the kernel premises
     are `CompPre`, `CompPost` and `CompWithPre`; `kk` continues on a table of `R'`'s key and `S'`'s value shape holding
     `T`. -/
@@ -3895,7 +3895,6 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     {kk : TabB → Bld (Array Nat)} (hP : TabSpecWF A C Tab.pack (fun T => packT T)) (hRW : R.WF) (hSW : S.WF)
     (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hSk : ColsOf B S'.key) (hSv : ColsOf C S'.val)
     (hR : TabHolds R' R rs) (hS : TabHolds S' S rs) (hT : (R.compGroups S >>= Tab.compFrom bound R S) = .ok T)
-    (hpre : CompPre A B C R S) (hpost : CompPost A B C R T) (hw : CompWithPre A B C bound R S)
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
@@ -3927,9 +3926,8 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
   refine funTab_builds (K := R'.key) (V := S'.val) hRk hSv (fun _ => reads_of hpv) hUs hfo
     (fun Ts => Grows.compWithBody bound Ts) ((Typed.compWithBody hge).mono fun _ _ => trivial) (fun kt ot h' => ?_) hkk
   obtain ⟨⟨Nv, pv, gv, fv, Kv, cRv, cSv, wv⟩, hG, hT'⟩ := except_bind_ok hT
-  obtain ⟨hz, hn, hwn, hlt⟩ := hpre _ _ _ _ _ _ _ _ hG
+  obtain ⟨hz, hn, hwn, hlt⟩ := compPre_total A B C R S _ _ _ _ _ _ _ _ hG
   have hK := compGroups_K hG
-  have hbl := hw _ _ _ _ _ _ _ _ hG
   unfold compWithBody
   simp only [bind_assoc]
   refine groupsB_builds hc h63 A B C hA1k hA1v hB2k hC2v hU1 hU2 hG hz hn hfo ?_
@@ -3944,8 +3942,7 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     (fun _ _ _ _ hR hS hy => Typed.compFromB hR hS hy)
     fun R S y _ _ _ _ h => Pushes.ns (Pushes.compFromB R S y) h
   exact compFromWithB_builds hc h63 A B C hP hRW hSW hA1k hA1v hB2k hC2v (mapM_extends hext hU1) (mapM_extends hext hU2)
-    hread hT' hK hwn hlt hpost.1 (fun _ => hpost.2)
-    hbl hrt hre ho
+    hread hT' hK hwn hlt hrt hre ho
     fun fg3 W Rn' ext _ _ s1 s2 h => ⟨fg3, h' fg3 W Rn' (fun h => ext (hext h)) (s1.trans s1k) (s2.trans s2v) h⟩
 
 /-- `compPairs` is `compGroups` then `compFrom blockRows`: below `L.n · S.n ≤ blockRows` (`compWith`'s `compOne`
