@@ -328,11 +328,10 @@ theorem prefixB_rows_builds {fg : Array Fun × Array Fun} {rs : Array Val} {K w 
 theorem Free.andB (c : Nat) (d : Bld Nat) : Free (Plan.andB c d) := by
   unfold Plan.andB ite1; exact Free.bind (Free.ite _ _ _) fun _ => Free.nth _ _ _
 
-/-- The kernel facts `compSelB_builds` takes of `R ≫ S`: both tables well formed, the premises of the `compFrom
-    blockRows` branch (`CompPre`, `CompWithPre`, `CompPost` of its answer) and of the bit-matrix branch (`CompBitsPre`). -/
+/-- The kernel facts `compSelB_builds` takes of `R ≫ S`: both tables well formed and the premise of the bit-matrix
+    branch (`CompBitsPre`); the `compFrom blockRows` branch's premises are the totals `compPre_total` etc. -/
 def CompSelTot (A B C : Obj) (R : Tab A B) (S : Tab B C) : Prop :=
-  R.WF ∧ S.WF ∧ CompPre A B C R S ∧ CompWithPre A B C Tab.blockRows R S ∧
-    (∀ T, (R.compGroups S >>= Tab.compFrom Tab.blockRows R S) = .ok T → CompPost A B C R T) ∧ CompBitsPre R S
+  R.WF ∧ S.WF ∧ CompBitsPre R S
 
 /-- **`compSelB bits` builds `Tab.compSel bits`** under `CompSelTot` (the owed `CompSelSpec`): `groupsB_builds`,
     `prefixB_rows_builds`, the bit `rowBits · T > K + 1` (the model's first test), `andB` of `bitsWinB` over the two
@@ -341,7 +340,7 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     (h64 : System.Platform.numBits = 64) {bits : Nat} (hbits : bits < 2 ^ 32) (A B C : Obj)
     (hP : TabSpecWF A C Tab.pack (fun T => packT T)) : CompSelSpec A B C (CompSelTot A B C) bits := by
   intro R S T' R' S' fg rs kk out hRk hRv hSk hSv hR hS hsel htot hfo hkk
-  obtain ⟨hRW, hSW, hpre, hw, hpost, hbp⟩ := htot
+  obtain ⟨hRW, hSW, hbp⟩ := htot
   have hs63 : 2 ^ 63 < USize.size := by have := USize.toNat_lt_size (2 ^ 63 : USize); omega
   have htn : ∀ k, k < 2 ^ 63 → k.toUSize.toNat = k := fun k hk => USize.toNat_ofNat_of_lt' (by omega)
   unfold Tab.compSel at hsel
@@ -349,7 +348,7 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
   unfold Tab.compSelM at hm
   obtain ⟨⟨Nv, pv, gv, fv, Kv, cRv, cSv, wv⟩, hG, hm⟩ := except_bind_ok hm
   obtain ⟨y, hy, hm⟩ := except_bind_ok hm
-  obtain ⟨hz, hn, hwn, hlt⟩ := hpre _ _ _ _ _ _ _ _ hG
+  obtain ⟨hz, hn, hwn, hlt⟩ := compPre_total A B C R S _ _ _ _ _ _ _ _ hG
   have hK := compGroups_K hG
   dsimp only at hm
   rw [compSelB_eq]
