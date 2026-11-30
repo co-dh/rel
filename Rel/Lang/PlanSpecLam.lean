@@ -738,6 +738,47 @@ theorem lamPayP_builds {B : Obj} {rn N kv : USize} {Yv : ValsB false B rn} {y : 
     rw [hpl]
     exact mapM_extends hx (by rw [List.mapM_cons]; simp [ha0, hras])
 
+/-- **`lamB`'s cell bounds** (`lo`, `hi` clamped to the payload count): `lo = f + cD` (the model's `colArr .add K f cD`,
+    `hadd`), `hi = f + (the group sizes)`, the sizes the `scatterB .add` of the `1` words (`Rel.colConst_eq`: the model's
+    `kscatter .add N g (colConst N 1) K 0`, `hsc`). The clamp `.min` against the payload-count column `mc` is the identity
+    where the model's bounds are `≤` the payload count (`hmin`, `hmin2`: the premise at the concrete values, the model
+    table's `Vals.WF`), so the registers hold `s1`, `s2` themselves. -/
+theorem lamLoHi_builds {kv N : USize} {fe ce ge mc s1 s2 w1 h : Enc} {f1 f2 f3 f4 : Option UInt64}
+    {f k Nr cD g m : Nat} {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : Nat → Nat → Bld (Array Nat)}
+    (hk : rs[k]? = some (.size kv)) (hN : rs[Nr]? = some (.size N)) (hf : rs[f]? = some (Reg.put fe))
+    (hc : rs[cD]? = some (Reg.put ce)) (hg : rs[g]? = some (Reg.put ge)) (hm : rs[m]? = some (Reg.put mc))
+    (hadd : kscan .add false .i64 .i64 kv none [(kv, fe), (kv, ce)] [] [] = .ok (s1, f1))
+    (hmin : kscan .min false .i64 .i64 kv none [(kv, s1), (kv, mc)] [] [] = .ok (s1, f2))
+    (hw : colConst N 1 = .ok w1) (hsc : kscatter .add N ge w1 kv 0 = .ok h)
+    (hadd2 : kscan .add false .i64 .i64 kv none [(kv, fe), (kv, h)] [] [] = .ok (s2, f3))
+    (hmin2 : kscan .min false .i64 .i64 kv none [(kv, s2), (kv, mc)] [] [] = .ok (s2, f4)) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a b : Nat), (∃ y, fg2.1 = fg.1 ++ y) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → [a, b].mapM (fun i => R[i]?) = some [Reg.put s1, Reg.put s2] →
+      ∃ fg', Builds abiOf fg2 fg' (kk a b) R out) :
+    ∃ fg', Builds abiOf fg fg' (do
+      let lo ← mapB .min k (← mapB .add k f cD) m
+      let hi ← mapB .min k (← mapB .add k f (← scatterB .add Nr g (← wordsB Nr 1) k)) m
+      kk lo hi) rs out := by
+  refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds hk hf (enc_get_put _) hc (enc_get_put _) (by rop)
+    (qtype_get_put _) (qtype_get_put _) (by rop) (by rop) hadd) fun a R1 ha m1 => ?_
+  up m1 [hk hN hf hc hg hm]
+  refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds hk ha (enc_get_put _) hm (enc_get_put _) (by rop)
+    (qtype_get_put _) (qtype_get_put _) (by rop) (by rop) hmin) fun lo R2 hlo m2 => ?_
+  up m2 [hk hN hf hc hg hm ha]
+  refine Builds.bind1F (Free.wordsB _ _) (wordsB_builds hN (by rw [← Rel.colConst_eq]; exact hw)) fun wr R3 hwr m3 => ?_
+  up m3 [hk hN hf hc hg hm ha hlo]
+  refine Builds.bind1F (Free.scatterB _ _ _ _ _ _) (scatterB_builds hN hg hwr hk (by rop) hsc) fun hr R4 hhr m4 => ?_
+  up m4 [hk hN hf hc hg hm ha hlo hwr]
+  refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds hk hf (enc_get_put _) hhr (enc_get_put _) (by rop)
+    (qtype_get_put _) (qtype_get_put _) (by rop) (by rop) hadd2) fun b R5 hb m5 => ?_
+  up m5 [hk hN hf hc hg hm ha hlo hwr hhr]
+  refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds hk hb (enc_get_put _) hm (enc_get_put _) (by rop)
+    (qtype_get_put _) (qtype_get_put _) (by rop) (by rop) hmin2) fun hi R6 hhi m6 => ?_
+  up m6 [hk hN hf hc hg hm ha hlo hwr hhr hb]
+  refine hkk fg R6 lo hi ⟨#[], by simp⟩ (GExt.refl _) hfo (fun h => m6 (m5 (m4 (m3 (m2 (m1 h)))))) ?_
+  simp only [List.mapM_cons, List.mapM_nil, hlo, hhi]
+  rfl
+
 /-! # `lamB`'s body: `Grows` and `Typed`
 
 `lamB` is a `funV` whose body is a lambda inside the definition, so its facts are stated of that body `b` as an
