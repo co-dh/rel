@@ -101,24 +101,4 @@ rel_program cylinderList where
     theorem neLaxF(h : NE([N],β) ⟶ β, k : NE([N],γ) ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
     theorem setifyLax(S : α ⟶ β) : F(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
 
-    theorem qfoldLe if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold F(est(R)) := calc
-      qFold
-        := ≜ qFold
-      fold1(inl Q, inr Q)
-        ⊑ := neLaxF(Q, gen, F(est(R)))
-      fold1(inl gen, inr gen) F(est(R))
-        := ≜ genFold
-      genFold F(est(R))
-
-    theorem cylLaws if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold setify est(R) ⊑ paths est(R) := calc
-      qFold setify est(R)
-        ⊑ := qfoldLe
-      genFold F(est(R)) setify est(R)
-        ⊑ := setifyLax(est(R))
-      genFold setify P(est(R)) est(R)
-        ⊑ := pEst(R)
-      genFold setify union est(R)
-        = := ≜ paths
-      paths est(R)
-
 end Rel.Programs
