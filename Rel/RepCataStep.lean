@@ -94,4 +94,20 @@ theorem Tab.levelShapes_row {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols
   · rw [← hi, hrw, hixn]
   · rw [← hSl, Lang.PF.ofV_row, hrow, Lang.PF.toV_row]
 
+/-- **A selection `whereCol c (colMap op c ms (colConst c k))`** (`on k op` of `Tab.cataRelStep`): with `op x k = 1`
+exactly where `P x` and `0` elsewhere, it lists the positions `i < c` with `P ms[i]`, ascending. -/
+theorem onSel_spec {op : Op} {c K : USize} {ms kk o' o : Enc} {k : UInt64} {P : UInt64 → Bool}
+    (hP : ∀ x, op.eval x k = .ok (if P x then 1 else 0)) (hkk : colConst c k = .ok kk)
+    (hcm : ∀ i < c.toNat, op.eval ((raw .i64 c ms)[i]?.getD 0) ((raw .i64 c kk)[i]?.getD 0) = .ok ((raw .i64 c o')[i]?.getD 0))
+    (hw : whereCol c o' = .ok (K, o)) :
+    (raw .i64 K o).toList.map UInt64.toNat = (List.range c.toNat).filter fun i => P ((raw .i64 c ms)[i]?.getD 0) := by
+  have hb : ∀ i < c.toNat, (raw .i64 c o')[i]?.getD 0 = if P ((raw .i64 c ms)[i]?.getD 0) then 1 else 0 := fun i hi => by
+    have := hcm i hi
+    rw [(colConst_get hkk).2 i hi, hP] at this
+    exact (Except.ok.inj this).symm
+  rw [whereCol_spec hw (fun i hi => by rw [hb i hi]; split <;> decide)]
+  refine List.filter_congr fun i hi => ?_
+  rw [hb i (List.mem_range.1 hi)]
+  by_cases hp : P ((raw .i64 c ms)[i]?.getD 0) <;> simp [hp]
+
 end Rel
