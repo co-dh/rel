@@ -470,7 +470,44 @@ theorem Opt.shift_get {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift
     · rw [Opt.get_ne y i (by decide), Opt.get_ne x i (by decide), hn, hx]; rfl
   · cases h
 
-/-- **Element `c` of `ColB.concat`** at either ownership: `Arr.concat_get`, or `Opt.concat_get` read through `getD`. -/
+/-- **The raw flag and word of `Opt.shift s x`**: row `i` has `x`'s flag, and at flag `0` the word `s + x`'s word
+(`colMap_max_self`; at `t = .i64`, `cutBit` is the identity, so no cut is stated). -/
+theorem Opt.shift_raw {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift s x = .ok y) (i : Fin n.toNat) :
+    (foRNuls n y.enc)[i.1]? = (foRNuls n x.enc)[i.1]? ∧
+      ((foRNuls n x.enc)[i.1]? = some 0 → (raw .i64 n y.enc)[i.1]? = some (s + (raw .i64 n x.enc)[i.1]?.getD 0)) := by
+  unfold Opt.shift at h
+  split at h
+  · rename_i o ho
+    have hy : y.enc = o := (congrArg Opt.enc (Except.ok.inj h)).symm
+    rw [hy]; exact colMap_max_self x.wf ho i.1 i.2
+  · cases h
+
+/-- **The raw flag and word of `ColB.shift s x`** at either ownership: `x`'s flag at row `i` (an `Arr` has none, `0`
+throughout, `foRNuls_plain`), and at flag `0` the word `s + x`'s word (`Opt.shift_raw`, or `colMap_post` for `Arr.shift`). -/
+theorem ColB.shift_raw {o : Bool} {n : USize} {s : UInt64} {x y : ColB o .i64 n} (h : ColB.shift s x = .ok y)
+    (i : Fin n.toNat) : (foRNuls n (ColB.enc y))[i.1]? = (foRNuls n (ColB.enc x))[i.1]? ∧
+      ((foRNuls n (ColB.enc x))[i.1]? = some 0 →
+        (raw .i64 n (ColB.enc y))[i.1]? = some (s + (raw .i64 n (ColB.enc x))[i.1]?.getD 0)) := by
+  cases o
+  · replace h : Arr.shift s x = .ok y := h
+    unfold Arr.shift colArr at h
+    split at h
+    · rename_i o ho
+      cases h
+      refine ⟨by simp only [ColB.enc]; rw [foRNuls_plain (Arr.wf _) (Arr.plain _) i.2,
+        foRNuls_plain (Arr.wf x) (Arr.plain x) i.2], fun _ => ?_⟩
+      obtain ⟨hsz, hr⟩ := colMap_post ho
+      have r3 := hr i.1 i.2
+      simp only [Op.eval] at r3
+      have hlt : i.1 < (raw .i64 n o).size := by omega
+      show (raw .i64 n o)[i.1]? = some (s + (raw .i64 n (Arr.enc x))[i.1]?.getD 0)
+      rw [Array.getElem?_eq_getElem hlt]
+      rw [Array.getElem?_eq_getElem hlt, Option.getD_some] at r3
+      rw [Except.ok.inj r3]
+    · cases h
+  · exact Opt.shift_raw h i
+
+/-- **Element `c` of `ColB.concat`** at either ownership:`Arr.concat_get`, or `Opt.concat_get` read through `getD`. -/
 theorem ColB.concat_get {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : ColB o t n₁} {y : ColB o t n₂} {z : ColB o t n}
     (hn : n.toNat = n₁.toNat + n₂.toNat) (h : ColB.concat n x y = .ok z) (c : Fin n.toNat) :
     ColB.get z c = if hc : c.1 < n₁.toNat then ColB.get x ⟨c.1, hc⟩ else ColB.get y ⟨c.1 - n₁.toNat, by omega⟩ := by
