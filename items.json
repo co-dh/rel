@@ -5092,16 +5092,16 @@
   },
   {
     "id": "FIXF-12",
-    "mark": "○",
-    "sha": "",
+    "mark": "✓",
+    "sha": "f24ae60",
     "deps": [
       "FIXF-8",
       "FIXF-10"
     ],
     "content": "步 12：<code>T(f)</code>：<code>f</code> 在 payload 上是函数时一遍列 map，定理 <code>= ⟦⦇F(f, 𝟙) α⦈⟧</code>；其余经步 10",
-    "note": "",
+    "note": " 2026-11-30: 12g merged f24ae60 (Tm.treeMapGen + GenK.treeMap_sound; fixTreeMapBin2 tests T(s) on bin(tip 2, tip 3)); other cases run cata-or-node.",
     "what": "实现树上的 map：当函数作用在节点数据上时，一遍列运算即可，并证明它等于定义。",
-    "hold": "running as FIXF-12g until its hand-back (Stop hook maps sub-step ids only after cc-guard a839237 is installed)"
+    "hold": null
   },
   {
     "id": "ADJ",
