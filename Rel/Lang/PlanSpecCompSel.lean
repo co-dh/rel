@@ -189,58 +189,56 @@ theorem compSel_cont {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel : 
     (ColsOf.shape _ hSv hWv) (by simpa [Array.append_assoc] using hW)
   simpa [Array.append_assoc] using this
 
-/-- **`compTB` with `ds` builds `Tab.compSel`**: `nubB` of `R'.val` (`nubB_builds`, `hnub`, `hpre` its premises),
-    `s` at the context `D` that `hD` reads off the `nub` registers (`SSpec`), then `compSelB` (`CompSelSpec`). -/
-theorem compTB_builds_ds {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel : CompSelSpec A B C Tot Tab.bitsMax)
-    {s : Dom → Bld TabB} {ran : Option (Nat × Cols)} {D : Dom → Array Val → Prop} {R : Tab A B} {S : Tab B C}
-    {T' : Tab A C} {mv : USize} {y : Vals B mv} {R' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
+/-- **The context `compTB R' s ds ran` runs `s` at, holding in the registers `rs`** (`R'` holds `R`): closed (`ds = false`),
+    `D {}`; with `ds`, `nub R.val` succeeds (a kernel fact at `R`: `Vals.nub` throws past `2^63` rows and where `kasc`
+    does) and `D` holds of the domain read off any registers holding that nub. -/
+def CompTBDom {A B : Obj} (D : Dom → Array Val → Prop) (ran : Option (Nat × Cols)) (R : Tab A B) (rs : Array Val) :
+    Bool → Prop
+  | false => D {} rs
+  | true => ∃ (mv : USize) (y : Vals B mv), Vals.nub R.val = .ok ⟨mv, y⟩ ∧
+      ∀ (k : Nat) (cs' : Cols) (ys : Array Val), ColsOf B cs' →
+        (k :: Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some (.size mv :: y.regVals) →
+        D { dom := some (k, cs'), ran } (rs ++ ys)
+
+/-- **`compTB` builds `Tab.compSel`** on both branches of `ds`: closed, `s {}` builds (not its fallback) at `D {}`; with
+    `ds`, `nubB` of `R'.val` (`nubB_builds`, its `kscan .max` fact by `ascPre_total`), then `s` at the nub's domain.
+    Then `compSelB` (`CompSelSpec`, `compSel_cont`). -/
+theorem compTB_builds {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel : CompSelSpec A B C Tot Tab.bitsMax)
+    {s : Dom → Bld TabB} {ds : Bool} {ran : Option (Nat × Cols)} {D : Dom → Array Val → Prop} {R : Tab A B}
+    {S : Tab B C} {T' : Tab A C} {R' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hs : SSpec S s D)
     (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val)
     (hR : R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
-    (hnub : Vals.nub R.val = .ok ⟨mv, y⟩) (hpre : AscPre R.val)
-    (hD : ∀ (k : Nat) (cs' : Cols) (ys : Array Val), ColsOf B cs' →
-      (k :: Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some (.size mv :: y.regVals) →
-      D { dom := some (k, cs'), ran } (rs ++ ys))
-    (hT : R.compSel Tab.bitsMax S = .ok T') (hTot : Tot R S) (hfo : Ordered fg.1)
+    (hD : CompTBDom D ran R rs ds) (hT : R.compSel Tab.bitsMax S = .ok T') (hTot : Tot R S) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → ColsOf A W.key → ColsOf C W.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (compTB R' s true ran >>= kk) rs out := by
-  have hRe : R'.regs = R'.n :: (Cols.regs R'.key ++ Cols.regs R'.val) := by simp [TabB.regs, Cols.regs_append]
-  have hR0 := hR
-  rw [hRe] at hR
-  obtain ⟨hRn, hR⟩ := mapM_get_cons hR
-  obtain ⟨-, hRv'⟩ := mapM_split (ColsOf.regs_length hRk R.key) hR
-  obtain ⟨z, hz, hsc⟩ := hpre
-  unfold compTB
-  simp only [if_true, bind_assoc]
-  refine nubB_builds B h63 hRv hRv' hRn hnub hz hsc hfo ?_
-  intro fg2 k cs' ys he hf ho hshape hr
-  have hcs := ColsOf.shape B hRv hshape
-  refine hs (hD k cs' ys hcs hr) ho ?_
-  have hc := compSel_cont hsel hRk hRv hR0 hT hTot hkk
-  intro fg3 S' ys2 he2 hf2 ho2 hSk hSv hS'
-  have := hc fg3 S' (ys ++ ys2) (FExt.trans he he2) (hf.trans hf2) ho2 hSk hSv (by simpa [Array.append_assoc] using hS')
-  simpa [Array.append_assoc] using this
-
-/-- **`compTB` of a closed `S` builds `Tab.compSel`**, where `s {}` builds (not its fallback): `s` at the context `D {}`
-    (`SSpec`), then `compSelB`. -/
-theorem compTB_builds_closed {A B C : Obj} {Tot : Tab A B → Tab B C → Prop}
-    (hsel : CompSelSpec A B C Tot Tab.bitsMax) {s : Dom → Bld TabB} {ran : Option (Nat × Cols)}
-    {D : Dom → Array Val → Prop} {R : Tab A B} {S : Tab B C} {T' : Tab A C} {R' : TabB} {fg : Array Fun × Array Fun}
-    {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val} (hs : SSpec S s D) (hRk : ColsOf A R'.key)
-    (hRv : ColsOf B R'.val) (hR : R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
-    (hD : D {} rs) (hT : R.compSel Tab.bitsMax S = .ok T') (hTot : Tot R S) (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
-      Ordered fg2.1 → ColsOf A W.key → ColsOf C W.val →
-      W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (compTB R' s false ran >>= kk) rs out := by
-  unfold compTB
-  simp only [Bool.false_eq_true, if_false, bind_assoc]
-  obtain ⟨fg', h⟩ := hs hD hfo (compSel_cont hsel hRk hRv hR hT hTot hkk)
-  exact ⟨fg', Builds.tryCatch h⟩
+    ∃ fg', Builds abiOf fg fg' (compTB R' s ds ran >>= kk) rs out := by
+  cases ds with
+  | false =>
+    unfold compTB
+    simp only [Bool.false_eq_true, if_false, bind_assoc]
+    obtain ⟨fg', h⟩ := hs hD hfo (compSel_cont hsel hRk hRv hR hT hTot hkk)
+    exact ⟨fg', Builds.tryCatch h⟩
+  | true =>
+    obtain ⟨mv, y, hnub, hD⟩ := hD
+    have hRe : R'.regs = R'.n :: (Cols.regs R'.key ++ Cols.regs R'.val) := by simp [TabB.regs, Cols.regs_append]
+    have hR0 := hR
+    rw [hRe] at hR
+    obtain ⟨hRn, hR⟩ := mapM_get_cons hR
+    obtain ⟨-, hRv'⟩ := mapM_split (ColsOf.regs_length hRk R.key) hR
+    obtain ⟨z, hz, hsc⟩ := ascPre_total R.val
+    unfold compTB
+    simp only [if_true, bind_assoc]
+    refine nubB_builds B h63 hRv hRv' hRn hnub hz hsc hfo ?_
+    intro fg2 k cs' ys he hf ho hshape hr
+    have hcs := ColsOf.shape B hRv hshape
+    refine hs (hD k cs' ys hcs hr) ho ?_
+    have hc := compSel_cont hsel hRk hRv hR0 hT hTot hkk
+    intro fg3 S' ys2 he2 hf2 ho2 hSk hSv hS'
+    have := hc fg3 S' (ys ++ ys2) (FExt.trans he he2) (hf.trans hf2) ho2 hSk hSv (by simpa [Array.append_assoc] using hS')
+    simpa [Array.append_assoc] using this
 
 /-! ### `andB` whose operand defines functions (`codeB`), the big bit -/
 
