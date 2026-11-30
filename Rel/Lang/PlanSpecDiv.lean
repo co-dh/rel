@@ -452,8 +452,8 @@ theorem crossPre_ok {A B : Obj} {n m : USize} {x : Vals A n} {y : Vals B m} {r :
 
 /-- **`ldivOfB`, stage D** (`(ran UB − ran r) × ran UC` unioned into `P`): `coreflB` of `UB`'s and `r`'s values
     (`coreflB_ran_builds`), `selectB` of them (`diffB_builds`), `coreflB` of `UC`'s, `crossB` of the two key sides
-    (`crossB_cross_builds`), `unionB` of `P` and the product (`unionB_builds`). `hunion` states `P.union` of the raw
-    product: `Tab.cross` canonises it first, and `union` canonises again. -/
+    (`crossB_cross_builds`), `unionB` of `P` and the product (`unionB_builds`). `hunion` is `P.union` of the raw
+    product, as `Tab.ldivOf` runs it. -/
 theorem ldivTail_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B C : Obj} {r : Tab A B}
     {UB : Tab B B} {UC : Tab C C} {RU RR V : Tab B B} {WC : Tab C C} {Tv Mv : USize} {x' : Vals B Tv}
     {y' : Vals C Tv} {yk : Vals B Mv} {yv : Vals C Mv} {U : Tab B C} {r' ub uc P : TabB} {fg : Array Fun × Array Fun}
@@ -659,15 +659,9 @@ theorem selPre_total {a b : Obj} (R S : Tab a b) :
   · intro m mn mx bits K sel hk hf hw
     exact notKeep_total m mn mx bits K sel hk hf hw
 
-/-- **The premises the four stages of `ldivOfB` leave open**, for `r`, `s`, `UB`, `UC`: kernel facts of the run of
-    `r.ldivOf s UB UC` (each gated by the run's own earlier values) and one that the plan and the model do not yet
-    agree on (`hunion`). It names no plan table: `LdivOfSpec` takes it as `Tot`. -/
-structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop where
-  /-- `Tab.cross` canonises its product and `ldivOfB` unions the raw one, so the unions agree only if `canon` of the
-      concatenation ignores that (open). -/
-  hunion : ∀ (P : Tab B C) (V : Tab B B) (WC : Tab C C) (Tv : USize) (x' : Vals B Tv) (y' : Vals C Tv) (Cr U : Tab B C),
-    P.WF → V.WF → WC.WF → Vals.cross V.key WC.key = .ok ⟨Tv, x', y'⟩ → Tab.cross V.key WC.key = .ok Cr →
-    P.union Cr = .ok U → P.union ⟨Tv, x', y'⟩ = .ok U
+/-- **The premises the four stages of `ldivOfB` leave open**, for `r`, `s`, `UB`, `UC`: none now, the plan and
+    `Tab.ldivOf` agree on every stage. It names no plan table: `LdivOfSpec` takes it as `Tot`. -/
+structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop
 
 /-! `ldivOfB` then `kk`, cut into the continuations of its stages. Each stage theorem states its goal with `kk` innermost
 and `bind_assoc` cannot commute `kk` into `ldivOfB`'s pair matches (`simp` turns them into projections that the
@@ -758,10 +752,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
   obtain ⟨RR, hran2, hU⟩ := except_bind_ok hU
   obtain ⟨V, hdiff, hU⟩ := except_bind_ok hU
   obtain ⟨WC, hran3, hU⟩ := except_bind_ok hU
-  obtain ⟨Cr, hCr, hU⟩ := except_bind_ok hU
-  have hcr' : Tab.cross V.key WC.key = .ok Cr := hCr
-  unfold Tab.cross at hCr
-  obtain ⟨⟨Tv, x', y'⟩, hcr, -⟩ := except_bind_ok hCr
+  obtain ⟨⟨Tv, x', y'⟩, hcr, hU⟩ := except_bind_ok hU
   have hQN : Q.n.toNat ≤ 2 ^ 63 := by have := catRows_ok hcat; omega
   obtain ⟨zA, hzA, hscA⟩ := ascPre_total (B := .prod B C) (n := Q.n) (Q.key, (Q.val : Vals A Q.n × Vals C Q.n).2)
   obtain ⟨rrA, hsA⟩ := hscA es vs p k g f hes hka hks
@@ -815,14 +806,10 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
   intro fg4 P R3 he4 hf4 ho4 hex4 hPk hPv hPr
   unfold ldivR3
   have hE3 : Extends rs R3 := fun h => hex4 (hex3 (hex h))
-  have hQW : Q.WF := Tab.compOne_wf hone ⟨hrW.2, hrW.1⟩ ⟨hsW.1, hsW.1, hsW.2⟩
-  have hPW : Tab.WF (⟨M, yk, yv⟩ : Tab B C) := ⟨Vals.gather_wf hgk hQW.1, Vals.gather_wf hgv hQW.2.2⟩
   refine ldivTail_builds hT h63 (r := r) (UB := UB) (UC := UC) (RU := RU) (RR := RR) (V := V) (WC := WC) (Tv := Tv)
     (Mv := M) (x' := x') (y' := y') (yk := yk) (yv := yv) (U := U) (r' := r') (ub := ub) (uc := uc) (P := P)
     (fg := fg4) (rs := R3) hRv hbv hcv (ColsOf.shape B hWk hPk) (ColsOf.shape C hWc hPv) (mapM_extends hE3 gRv)
-    (hE3 hrn) (mapM_extends hE3 gBv) (hE3 hubn) (mapM_extends hE3 gCv) (hE3 hucn) hPr hran1 hran2 hran3 hdiff hcr
-    (hTot.hunion _ V WC Tv x' y' Cr U hPW (Tab.diff_wf hdiff (Tab.ran_wf hran1 hbW) (Tab.ran_wf hran2 hrW))
-      (Tab.ran_wf hran3 hcW) hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (selPre_total RU RR)
+    (hE3 hrn) (mapM_extends hE3 gBv) (hE3 hubn) (mapM_extends hE3 gCv) (hE3 hucn) hPr hran1 hran2 hran3 hdiff hcr hU (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (selPre_total RU RR)
     (crossPre_ok hcr) (fun Cc _ => canOK_total Cc) ho4 ?_
   intro fg5 W' R5 he5 hf5 ho5 hex5 hsk hsv hr5'
   obtain ⟨ys, rfl⟩ := Extends.exists_app fun h => hex5 (hE3 h)

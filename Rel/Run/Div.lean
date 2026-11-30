@@ -93,7 +93,9 @@ def ldivOf (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC : Tab C C) : Except St
   let (M, sel) ← whereCol K (← colMap .eq K cnt d)
   let ix ← kgather M sel K q
   let P : Tab B C := ⟨M, ← ValsB.gather M ix Q.key, ← ValsB.gather M ix (Q.val : Vals A Q.n × Vals C Q.n).2⟩
-  P.union (← cross (← (← UB.ran).diff (← r.ran)).key (← UC.ran).key)
+  -- the raw product, as `ldivOfB` unions it: `union` canonises the concatenation once
+  let ⟨T, x, y⟩ ← Vals.cross (← (← UB.ran).diff (← r.ran)).key (← UC.ran).key
+  P.union ⟨T, x, y⟩
 
 /-- **`R \ S` within `UB`, `UC`**: `ldivOf` of `canon R`, `canon S`; a caller whose `R`, `S` are `Tab.Canonical`
 calls `ldivOf`. -/
