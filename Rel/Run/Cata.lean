@@ -395,9 +395,11 @@ def Tab.cataRelStep {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix
     let ms ← kgather c ix L.T L.m
     let sl ← kgather c ix L.T L.s
     let on (k : UInt64) (op : Op) := do whereCol c (← colMap op c ms (← colConst c k))
-    let (big, _) ← on 1 .gt
+    let (big, pb) ← on 1 .gt
     if big ≠ 0 then
-      throw s!"cata: a shape row of F has {(Enc.raw .i64 c ms).foldl max 0} X places; the relation path joins one child per row (see Vals.alphaConv)"
+      -- the first wide row's count: the message names one wide row, not the maximum, so no whole-column decode
+      let (ma, pa) := (← Arr.of .i64 c ms "cata shape rows", ← Arr.of .i64 big pb "cata wide rows")
+      throw s!"cata: a shape row of F has {ma.word (pa.word 0).toNat} X places; the relation path joins one child per row (see Vals.alphaConv)"
     let Sl ← Tab.levelShapes S L a c
     -- the leaves: shape rows with no child, rolled over no values
     let (nl, pl) ← on 0 .eq

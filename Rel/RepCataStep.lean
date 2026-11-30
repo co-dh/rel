@@ -1268,6 +1268,9 @@ theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo u
   obtain ⟨⟨K1, o1⟩, ⟨kk1, hkk1, o1', hm1, hw1⟩, hT⟩ := hT
   have hK1 : K1 = 0 := Decidable.byContradiction fun hne => by
     simp [hne, Except.bind] at hT
+    split at hT
+    · cases hT
+    · split at hT <;> cases hT
   simp only [hK1, ne_eq, not_true_eq_false, ↓reduceIte] at hT
   simp only [Except.bind_eq_ok'] at hT
   obtain ⟨u, hu, Sl, hSl, hT⟩ := hT
@@ -1345,6 +1348,9 @@ theorem Tab.cataRelStep_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up
   obtain ⟨⟨K1, o1⟩, ⟨kk1, hkk1, o1', hm1, hw1⟩, hT⟩ := hT
   have hK1 : K1 = 0 := Decidable.byContradiction fun hne => by
     simp [hne, Except.bind] at hT
+    split at hT
+    · cases hT
+    · split at hT <;> cases hT
   simp only [hK1, ne_eq, not_true_eq_false, ↓reduceIte] at hT
   simp only [Except.bind_eq_ok'] at hT
   obtain ⟨u, hu, Sl, hSl, hT⟩ := hT
