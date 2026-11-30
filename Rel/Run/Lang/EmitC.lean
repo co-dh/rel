@@ -612,6 +612,7 @@ def groupFoldB (op : Kernel.Op) (n g f m : Nat) (z : UInt64) (x : Nat) : Bld Nat
 def selectB (keep : Nat → Nat → Nat → Bld Nat) (R S : TabB) : Bld TabB := funT [R, S] fun
   | [R, S] => do
     let (n, off) ← catB R.n S.n
+    guard (← call1 (kernel% USize.decLt) #[n, ← lit (.size (2 ^ 63))]) "select: rows past 2^63" #[R.n, S.n]
     let tag ← scatterB .last S.n off (← wordsB S.n 1) n
     let ks ← concatB n R.n S.n off R.key S.key
     let vs ← concatB n R.n S.n off R.val S.val
