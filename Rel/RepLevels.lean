@@ -110,30 +110,6 @@ theorem filter_positions (g : List Nat) (key : Nat → Nat) (k : Nat) :
   conv => rhs; rw [← hg]
   rw [List.filter_map]; rfl
 
-theorem dropZ_len : ∀ st : List Nat, (st.dropWhile (· == 0)).length ≤ st.length
-  | [] => by simp
-  | a :: t => by simp only [List.dropWhile_cons]; split <;> simp <;> have := dropZ_len t <;> omega
-
-/-- **`depthBadAt` that finds no node reads depths as nonnegative counts**: row `i` of the scanned span has
-`ds[i] - base = D` for a natural `D`, at most the stack's length plus the rows passed since `j`. -/
-theorem depthBadAt_nonneg {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (base : Int) :
-    ∀ fuel j st, depthBadAt ar rs ds base fuel j st = none → ∀ i, j ≤ i → i < j + fuel → i < rs.size →
-      ∃ D : Nat, (ds[i]?.getD 0) - base = D ∧ D ≤ st.length + (i - j)
-  | 0, j, st, _, i, h1, h2, _ => by omega
-  | fuel + 1, j, st, h, i, h1, h2, h3 => by
-    have hj : j < rs.size := by omega
-    simp only [depthBadAt, hj, ↓reduceDIte] at h
-    have hl := dropZ_len st
-    by_cases he : (ds[j]?.getD 0 - base == ((st.dropWhile (· == 0)).length : Int)) = true
-    · simp only [he, if_true] at h
-      simp only [beq_iff_eq] at he
-      by_cases hij : i = j
-      · subst hij; exact ⟨_, he, by omega⟩
-      · obtain ⟨D, hD, hD2⟩ := depthBadAt_nonneg ar rs ds base fuel (j + 1) _ h i (by omega) (by omega) h3
-        refine ⟨D, hD, ?_⟩
-        rcases hS : st.dropWhile (· == 0) with _ | ⟨k, r⟩ <;> simp only [hS, List.length_cons, List.length_nil] at hD2 hl <;> omega
-    · simp only [he] at h; cases h
-
 /-- Words whose Int64 values differ by the natural `D < 2^63` subtract (as words) to `D`. -/
 theorem word_diff (x y : UInt64) (D : Nat) (hD : D < 2 ^ 63) (h : x.toInt64.toInt - y.toInt64.toInt = (D : Int)) :
     x - y = D.toUInt64 := by

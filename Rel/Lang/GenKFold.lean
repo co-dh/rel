@@ -1023,7 +1023,7 @@ theorem Tab.map_holds {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n
       simp only [g, dif_pos hx]; exact (himg t _).1 (Classical.choose_spec hx)
     have hrow := Vals.cells_expand_row hb (fun i => wX.2.2.1 i trivial) hw hex hsg hix (fun _ => g) (fun t => by
       obtain ⟨j, hj, hvj⟩ := ValsB.gather_row f hv t
-      exact ⟨j, hj, fun _ _ => by rw [← hvj, hg]⟩) hY
+      exact ⟨j, hj, fun _ _ => by rw [← hvj]; exact (hg t).symm⟩) hY
     obtain ⟨lo', hi', -, hY'⟩ := Vals.cells_pay hY v
     have hrow' := Vals.cells_expand_row hb (fun i => wX.2.2.1 i trivial) hw hex hsg hix (fun _ => id) (fun t => by
       obtain ⟨j, hj, hvj⟩ := ValsB.gather_row f hv t

@@ -355,6 +355,170 @@ theorem Vals.cat_foldlM {B : Obj} {n : USize} : (cs : List (Vals (.arr B) n)) �
     obtain ⟨wZ, rZ⟩ := Vals.cat_foldlM cs Z₁ Z h (Vals.cat_wf h₁ w wc₀) fun c hc => wc c (List.mem_cons_of_mem _ hc)
     exact ⟨wZ, fun i => by rw [rZ, (Vals.cat_row h₁ w wc₀).2.1]; simp⟩
 
+
+theorem dropZ_append {T : List Nat} (S : List Nat) (h : 0 < T.sum) :
+    (T ++ S).dropWhile (· == 0) = T.dropWhile (· == 0) ++ S := by
+  induction T with
+  | nil => simp at h
+  | cons t T ih =>
+    by_cases ht : t = 0
+    · subst ht; simpa [List.dropWhile_cons] using ih (by simpa using h)
+    · simp [ht]
+/-- `treeNeed` of the rows `l` read through `f`: `treeNeed` of `l` under `ar ∘ f`. -/
+theorem treeNeed_map {α β : Type} (ar : β → Nat) (f : α → β) :
+    ∀ (k : Nat) (l : List α), treeNeed ar k (l.map f) = treeNeed (ar ∘ f) k l
+  | _, [] => rfl
+  | 0, _ :: _ => rfl
+  | k + 1, a :: l => by simp only [List.map_cons, treeNeed]; exact treeNeed_map ar f _ l
+
+/-- `depthRows` of a cell's own `(depth, shape)` rows `l`, read from `j` where `ds` holds `l`'s depths: each row its
+depth less `base` and its arity. -/
+theorem depthRows_eq {S : Type} (ar : S → Nat) (ds : Array Int) (base : Int) :
+    ∀ (l : List (Int × S)) (j : Nat), (∀ k (h : k < l.length), ds[j + k]?.getD 0 = l[k].1) →
+      depthRows ar ds base (l.map (·.2)) j = l.map fun p => ((p.1 - base).toNat, ar p.2)
+  | [], _, _ => rfl
+  | p :: l, j, h => by
+    have h0 := h 0 (by simp)
+    simp only [Nat.add_zero, List.getElem_cons_zero] at h0
+    have ih := depthRows_eq ar ds base l (j + 1) fun k hk => by
+      have := h (k + 1) (by simp; omega); rwa [show j + (k + 1) = j + 1 + k by omega] at this
+    simp only [depthRows, List.map_cons, List.zipIdx_cons] at ih ⊢
+    rw [h0, ih]
+
+/-- **`depthBadAt` passes where `depthRun` does** on the rows it reads, each depth `ds - base` nonnegative
+(`depthBadAt_none`'s converse). -/
+theorem depthBadAt_of_run {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (base : Int) :
+    ∀ fuel j st st', (∀ i, j ≤ i → i < j + fuel → i < rs.size → 0 ≤ (ds[i]?.getD 0) - base) →
+      depthRun st (depthRows ar ds base ((rs.toList.drop j).take fuel) j) = some st' →
+      depthBadAt ar rs ds base fuel j st = none
+  | 0, _, _, _, _, _ => rfl
+  | fuel + 1, j, st, st', hn, h => by
+    by_cases hj : j < rs.size
+    · rw [List.drop_eq_getElem_cons (by simpa using hj)] at h
+      simp only [depthRows, List.take_succ_cons, List.zipIdx_cons, List.map_cons, depthRun, depthStep,
+        Array.getElem_toList] at h
+      split at h
+      · rename_i he
+        simp only [Option.bind_some] at h
+        have h0 := hn j (Nat.le_refl _) (by omega) hj
+        simp only [depthBadAt, dif_pos hj]
+        rw [if_pos (by simp only [beq_iff_eq]; omega)]
+        exact depthBadAt_of_run ar rs ds base fuel (j + 1) _ st' (fun i h1 h2 h3 => hn i (by omega) (by omega) h3) h
+      · simp at h
+    · simp [depthBadAt, dif_neg hj]
+
+/-- Levels that owe nothing close away: below them the scan reads only `S`. -/
+theorem dropZ_zeros : ∀ (T S : List Nat), T.sum = 0 → (T ++ S).dropWhile (· == 0) = S.dropWhile (· == 0)
+  | [], _, _ => rfl
+  | v :: T, S, h => by
+    rw [List.sum_cons] at h
+    obtain rfl : v = 0 := by omega
+    simpa [List.dropWhile_cons] using dropZ_zeros T S (by omega)
+
+/-- **A forest one level deeper**: rows that run from `st` to `st'` run, each one level deeper, from `st ++ [c]` to
+`st' ++ [c']`, where the level `c` owes a tree for each one the rows start at the bottom (`treeNeed` never at `0`). -/
+theorem depthRun_deeper : ∀ (xs : List (Nat × Nat)) (st st' : List Nat) (c : Nat),
+    depthRun st xs = some st' → treeNeed Prod.snd (st.sum + c) xs ≠ none →
+    ∃ c', depthRun (st ++ [c]) (xs.map fun x => (x.1 + 1, x.2)) = some (st' ++ [c'])
+  | [], st, st', c, h, _ => by
+    simp only [depthRun, Option.some.injEq] at h; subst h; exact ⟨c, by simp [depthRun]⟩
+  | x :: xs, st, st', c, h, hn => by
+    obtain ⟨k, hk⟩ : ∃ k, st.sum + c = k + 1 := by
+      cases e : st.sum + c with
+      | zero => rw [e] at hn; simp [treeNeed] at hn
+      | succ k => exact ⟨k, rfl⟩
+    rw [hk] at hn; simp only [treeNeed] at hn
+    simp only [depthRun, depthStep] at h
+    simp only [List.map_cons, depthRun, depthStep]
+    split at h
+    · rename_i hd
+      simp only [Option.bind_some] at h
+      by_cases h0 : st.sum = 0
+      · have e1 : st.dropWhile (· == 0) = [] := by simpa using dropZ_zeros st [] h0
+        have e2 : (st ++ [c]).dropWhile (· == 0) = [c] := by
+          rw [dropZ_zeros st [c] h0]; simp only [List.dropWhile_cons, List.dropWhile_nil]
+          rw [if_neg (by simp only [beq_iff_eq]; omega)]
+        rw [e1] at hd h; rw [e2, if_pos (by simp at hd ⊢; omega), Option.bind_some]
+        obtain ⟨c', hc'⟩ := depthRun_deeper xs [x.2] st' (c - 1) h (by
+          rw [show [x.2].sum + (c - 1) = k + x.2 by simp; omega]; exact hn)
+        exact ⟨c', by simpa using hc'⟩
+      · have e2 := dropZ_append [c] (T := st) (by omega)
+        have hsum := dropZ_sum st
+        have hne := dropZ_head st
+        rcases e : st.dropWhile (· == 0) with _ | ⟨t, r⟩
+        · rw [e] at hsum; simp at hsum; omega
+        · have ht := hne t r e
+          rw [e] at hd h e2 hsum
+          rw [e2, if_pos (by simp at hd ⊢; omega), Option.bind_some]
+          obtain ⟨c', hc'⟩ := depthRun_deeper xs (x.2 :: (t - 1) :: r) st' c h (by
+            rw [show (x.2 :: (t - 1) :: r).sum + c = k + x.2 by simp at hsum ⊢; omega]; exact hn)
+          exact ⟨c', by simpa using hc'⟩
+    · simp at h
+
+/-- A `DepthCell`'s depths, less its first, are naturals: row `i` at most `i`. -/
+theorem DepthCell.depth {S : Type} {ar : S → Nat} {l : List (Int × S)} (h : DepthCell ar l) (i : Nat)
+    (hi : i < l.length) : ∃ D : Nat, l[i].1 - (l.map (·.1)).headD 0 = D ∧ D ≤ i := by
+  obtain ⟨D, hD, hD2⟩ := depthBadAt_nonneg ar _ _ _ _ 0 [] h.2 i (Nat.zero_le _) (by omega) (by simpa using hi)
+  exact ⟨D, by simpa [hi] using hD, by simpa using hD2⟩
+
+/-- A `DepthCell`'s `(depth − first depth, arity)` rows are a `DepthForest`. -/
+theorem DepthCell.forest {S : Type} {ar : S → Nat} {l : List (Int × S)} (h : DepthCell ar l) :
+    DepthForest (l.map fun p => ((p.1 - (l.map (·.1)).headD 0).toNat, ar p.2)) := by
+  rcases h.1 with rfl | ht
+  · exact ⟨[], rfl, rfl⟩
+  have e : ((l.map (·.2)).toArray.toList.drop 0).take l.length = l.map (·.2) := by simp; exact List.take_of_length_le (by simp)
+  have hf := DepthForest.of_cell (by rw [e]; exact ht) h.2
+  rwa [e, depthRows_eq ar _ _ l 0 fun k hk => by simp [hk]] at hf
+
+/-- **A root over its subtree cells is one `DepthCell`**: the root `s` at depth `0` owing `ar s` trees, which the
+cells `ls` (each a `DepthCell`) are in turn, each read one level deeper than its own first depth. -/
+theorem DepthCell.root {S : Type} (ar : S → Nat) (s : S) (ls : List (List (Int × S)))
+    (hc : ∀ l ∈ ls, DepthCell ar l) (ht : treeNeed ar (ar s) (ls.map (·.map (·.2))).flatten = some 0) :
+    DepthCell ar ((0, s) :: (ls.map fun l => l.map fun p => (p.1 - (l.map (·.1)).headD 0 + 1, p.2)).flatten) := by
+  generalize hW : (0, s) :: (ls.map fun l => l.map fun p => (p.1 - (l.map (·.1)).headD 0 + 1, p.2)).flatten = W
+  have hpos : ∀ l ∈ ls, ∀ p ∈ l, 0 ≤ p.1 - (l.map (·.1)).headD 0 := fun l hl p hp => by
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
+    obtain ⟨D, hD, -⟩ := (hc l hl).depth i hi; omega
+  have hWpos : ∀ p ∈ W, 0 ≤ p.1 := by
+    subst hW; intro p hp
+    rcases List.mem_cons.1 hp with rfl | hp
+    · exact Int.le_refl 0
+    · obtain ⟨_, hl', hq⟩ := List.mem_flatten.1 hp
+      obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hl'
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hq
+      have := hpos l hl q hq; dsimp only; omega
+  let ys := (ls.map fun l => l.map fun p => ((p.1 - (l.map (·.1)).headD 0).toNat, ar p.2)).flatten
+  have hrows : W.map (fun p => ((p.1 - 0).toNat, ar p.2)) = (0, ar s) :: ys.map fun x => (x.1 + 1, x.2) := by
+    subst hW
+    simp only [ys, List.map_cons, List.map_flatten, List.map_map, Int.sub_zero, Int.toNat_zero, List.cons.injEq,
+      true_and]
+    congr 1; apply List.map_congr_left; intro l hl
+    simp only [Function.comp_apply, List.map_map]
+    apply List.map_congr_left; intro p hp
+    have := hpos l hl p hp
+    simp only [Function.comp_apply, Prod.mk.injEq, and_true]; omega
+  have hf : DepthForest ys := DepthForest.flatten _ fun c hc' => by
+    obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hc'; exact (hc l hl).forest
+  obtain ⟨st', hr, -⟩ := hf
+  have hys : ys.map Prod.snd = ((ls.map (·.map (·.2))).flatten).map ar := by
+    simp [ys, List.map_flatten, List.map_map, Function.comp_def]
+  obtain ⟨c', hc'⟩ := depthRun_deeper ys [] st' (ar s) hr (by
+    have := treeNeed_map id Prod.snd (ar s) ys
+    rw [Function.id_comp] at this
+    rw [List.sum_nil, Nat.zero_add, ← this, hys, treeNeed_map, Function.id_comp, ht]; simp)
+  have hW0 : (W.map (·.1)).headD 0 = 0 := by subst hW; rfl
+  refine ⟨.inr ?_, ?_⟩
+  · subst hW
+    simp only [TreeOK, List.map_cons, treeNeed, Nat.zero_add, List.map_flatten, List.map_map, Function.comp_def]
+    simpa [Function.comp_def] using ht
+  · rw [hW0]
+    have e : ((W.map (·.2)).toArray.toList.drop 0).take W.length = W.map (·.2) := by simp; exact List.take_of_length_le (by simp)
+    refine depthBadAt_of_run ar _ _ 0 W.length 0 [] (st' ++ [c']) (fun i _ h2 h3 => ?_) ?_
+    · have hi : i < W.length := by simpa using h3
+      simpa [hi] using hWpos _ (List.getElem_mem hi)
+    · rw [e, depthRows_eq ar _ 0 W 0 fun k hk => by simp [hk], hrows]
+      simpa [depthRun, depthStep] using hc'
+
 /-- **`Vals.alpha` is `α` row by row**: a well-formed side whose row `i` is the tree `α(e)` of the `e` that `X[i]`
 stands for. -/
 theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun _ => .fix F) n}
@@ -730,15 +894,6 @@ theorem Arr.pos_ixOn {n : USize} {p : Arr .i64 n} (h : Arr.pos n = .ok p) (hn : 
   have e₂ : ((Enc.raw .i64 n p.enc)[i.1]?.getD 0).toInt64.toInt = i.1 := by
     rw [e, toInt64_toInt (by simp; omega)]; simp; omega
   have := (toInt64_nonneg (x := (Enc.raw .i64 n p.enc)[i.1]?.getD 0) (by omega)).2; omega
-
-theorem dropZ_append {T : List Nat} (S : List Nat) (h : 0 < T.sum) :
-    (T ++ S).dropWhile (· == 0) = T.dropWhile (· == 0) ++ S := by
-  induction T with
-  | nil => simp at h
-  | cons t T ih =>
-    by_cases ht : t = 0
-    · subst ht; simpa [List.dropWhile_cons] using ih (by simpa using h)
-    · simp [ht]
 
 /-- **A scan under `S` closed levels is the scan shifted by `|S|`**: while the stack `T` still owes a subtree before every
 row (`treeNeed` meets no `0`), the levels `S` below it are never reached, so they only add `|S|` to each depth. -/
