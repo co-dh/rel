@@ -134,6 +134,23 @@ theorem GenK.cata_run {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
       rw [Iff.of_eq (rep_apply _ _ _)] at this
       exact this ▸ (hfold i hi y).2 hf
 
+/-- **`GenK.cata` of a `Wf` step reads back `WF`** (no meaning needed: `Tab.cataRounds_wf`, `Tab.rootOf_spec`). -/
+theorem GenK.cata_wf {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B} (wH : h.Wf)
+    (h64 : System.Platform.numBits = 64) (hpl : F.places < 2 ^ 63) : (GenK.cata F B h).Wf := by
+  refine GenK.ofVals_wf fun n X t wX ht => ?_
+  obtain ⟨m, lo, up, d, S⟩ := X
+  obtain ⟨u, hu, ht⟩ := bind_ok ht
+  obtain ⟨u', hsz, ht⟩ := bind_ok ht
+  cases u
+  cases u'
+  obtain ⟨hn63, hm63, hs⟩ := Tab.cataSizes_ok hsz
+  obtain ⟨L, hL, ht⟩ := bind_ok ht
+  obtain ⟨z, hz, ht⟩ := bind_ok ht
+  obtain ⟨X₀, hX₀, ht⟩ := bind_ok ht
+  have wX₀ := Tab.cataRounds_wf wH rfl rfl rfl hn63 hm63 wX hu hs hL h64 wX.2.2.2.1 hpl L.nlev (Nat.le_refl _) z X₀ hX₀
+    (Tab.zero_wf hz)
+  exact (Tab.rootOf_spec ht wX wX₀).1
+
 /-- **`GenK.cata` represents `Y`** on every well-formed input (the sizes are `Tab.cataSizes`' guard), given the link `hlink` from a cell's
 slice-level fold to `Y` at the cell's value: `Y (X.row i) y ↔ foldRel H (slice of cell i) y` (FIXF-10f, `Obj.treeOf`). -/
 theorem GenK.cata_sound {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
