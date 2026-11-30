@@ -67,10 +67,9 @@ rel_program cylinderList where
     theorem neLax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
     theorem neComp(A : α ⟶ β, B : β ⟶ γ) : C(A) C(B) = C(A B) by Rel.Lang.Tm.gmapComp_den(C)
 
-    -- the first steps of `fusion` (p.183), `T = F(est(R))`: `NE(𝟙,−)` a functor, then `movesLax`
-    theorem fusionMoves : NE(𝟙, F(est(R))) Q ⊑ NE(𝟙, moves P(F(est(R))) trans F(est(R))) zipF F(al) := calc
-      NE(𝟙, F(est(R))) Q
-        := ≜ Q
+    -- the first steps of `fusion` (p.183), `T = F(est(R))`: `NE(𝟙,−)` a functor, then `movesLax`. It starts at `Q`'s body:
+    -- a step `:= ≜ Q` from `NE(𝟙, F(est(R))) Q` times out at `whnf` (200000 heartbeats)
+    theorem fusionMoves : NE(𝟙, F(est(R))) NE(𝟙, moves trans F(est(R))) zipF F(al) ⊑ NE(𝟙, moves P(F(est(R))) trans F(est(R))) zipF F(al) := calc
       NE(𝟙, F(est(R))) NE(𝟙, moves trans F(est(R))) zipF F(al)
         = := neComp(F(est(R)), moves trans F(est(R)))
       NE(𝟙, F(est(R)) moves trans F(est(R))) zipF F(al)
