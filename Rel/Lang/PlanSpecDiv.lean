@@ -636,8 +636,11 @@ structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC :
   /-- `Tab.cross` canonises its product and `ldivOfB` unions the raw one, so the unions agree only if `canon` of the
       concatenation ignores that (open). -/
   hunion : ∀ (P : Tab B C) (V : Tab B B) (WC : Tab C C) (Tv : USize) (x' : Vals B Tv) (y' : Vals C Tv) (Cr U : Tab B C),
-    Vals.cross V.key WC.key = .ok ⟨Tv, x', y'⟩ → Tab.cross V.key WC.key = .ok Cr → P.union Cr = .ok U →
-    P.union ⟨Tv, x', y'⟩ = .ok U
+    P.WF → V.WF → WC.WF → Vals.cross V.key WC.key = .ok ⟨Tv, x', y'⟩ → Tab.cross V.key WC.key = .ok Cr →
+    P.union Cr = .ok U → P.union ⟨Tv, x', y'⟩ = .ok U
+  /-- The four inputs own every row (`Tab.WF`): true of the `canon`ised tables `ldivB` passes (`Tab.canon_wf`); `hunion`'s
+      `P`, `V`, `WC` are WF only through it (`compOne_wf`, `ran_wf`, `diff_wf`). -/
+  wf : r.WF ∧ s.WF ∧ UB.WF ∧ UC.WF
   comp : ∀ Q, (⟨r.n, r.val, r.key⟩ : Tab B A).compOne (⟨s.n, s.key, (s.key, s.val)⟩ : Tab A (.prod A C)) = .ok Q →
     CompPre B A (.prod A C) (⟨r.n, r.val, r.key⟩ : Tab B A) (⟨s.n, s.key, (s.key, s.val)⟩ : Tab A (.prod A C)) ∧
     CompPost B A (.prod A C) (⟨r.n, r.val, r.key⟩ : Tab B A) Q ∧
@@ -792,11 +795,14 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
   intro fg4 P R3 he4 hf4 ho4 hex4 hPk hPv hPr
   unfold ldivR3
   have hE3 : Extends rs R3 := fun h => hex4 (hex3 (hex h))
+  have hQW : Q.WF := Tab.compOne_wf hone ⟨hTot.wf.1.2, hTot.wf.1.1⟩ ⟨hTot.wf.2.1.1, hTot.wf.2.1.1, hTot.wf.2.1.2⟩
+  have hPW : Tab.WF (⟨M, yk, yv⟩ : Tab B C) := ⟨Vals.gather_wf hgk hQW.1, Vals.gather_wf hgv hQW.2.2⟩
   refine ldivTail_builds hT h63 (r := r) (UB := UB) (UC := UC) (RU := RU) (RR := RR) (V := V) (WC := WC) (Tv := Tv)
     (Mv := M) (x' := x') (y' := y') (yk := yk) (yv := yv) (U := U) (r' := r') (ub := ub) (uc := uc) (P := P)
     (fg := fg4) (rs := R3) hRv hbv hcv (ColsOf.shape B hWk hPk) (ColsOf.shape C hWc hPv) (mapM_extends hE3 gRv)
     (hE3 hrn) (mapM_extends hE3 gBv) (hE3 hubn) (mapM_extends hE3 gCv) (hE3 hucn) hPr hran1 hran2 hran3 hdiff hcr
-    (hTot.hunion _ V WC Tv x' y' Cr U hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (selPre_total RU RR)
+    (hTot.hunion _ V WC Tv x' y' Cr U hPW (Tab.diff_wf hdiff (Tab.ran_wf hran1 hTot.wf.2.2.1) (Tab.ran_wf hran2 hTot.wf.1))
+      (Tab.ran_wf hran3 hTot.wf.2.2.2) hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (selPre_total RU RR)
     (crossPre_ok hcr) (fun Cc _ => canOK_total Cc) ho4 ?_
   intro fg5 W' R5 he5 hf5 ho5 hex5 hsk hsv hr5'
   obtain ⟨ys, rfl⟩ := Extends.exists_app fun h => hex5 (hE3 h)
