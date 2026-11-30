@@ -588,6 +588,78 @@ theorem lamA_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {B : O
   simp only [List.mapM_cons, List.mapM_nil, hr1x, ha, hb, hc', hd, hcc, hcd]
   rfl
 
+/-- `lamB`'s payload registers where `r` has rows (`ite`'s else branch): the count `N` and `r.val`'s columns `cv`
+    gathered at the index `max(p - nc, 0)` (the model's `[(.add, 0 - n), (.max, 0)]` post-ops). -/
+def lamIx (N p nc rn : Nat) (cv : Cols) : Bld (Array Nat) := do
+  let ix ← mapB .max N (← mapB .sub N p nc) (← wordsB N 0)
+  pure (#[N] ++ (← regsOf (← gatherCols N ix rn cv)).toArray)
+
+theorem Grows.lamIx (N p nc rn : Nat) (cv : Cols) : Grows (lamIx N p nc rn cv) := by
+  unfold Plan.lamIx
+  refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun s1 => (Grows.wordsB _ _).bind fun w0 =>
+    (Grows.mapB _ _ _ _ _ _ _ _).bind fun ix => (Grows.gatherCols _ _ _ _).bind fun gc => ?_
+  rw [regsOf_eq, pure_bind]; exact Grows.pure _
+
+theorem Runs.lamIx (N p nc rn : Nat) (cv : Cols) :
+    Runs (fun r => r.size = (Cols.regs cv).length + 1) (lamIx N p nc rn cv) := by
+  unfold Plan.lamIx
+  refine (Runs.mapB _ _ _ _ _ _ _ _).bind fun s1 _ => (Runs.wordsB _ _).bind fun w0 _ =>
+    (Runs.mapB _ _ _ _ _ _ _ _).bind fun ix _ => (Runs.gatherCols _ _ _ _).bind fun gc hgc => ?_
+  rw [regsOf_eq, pure_bind]
+  have : (Cols.regs gc).length = (Cols.regs cv).length := by rw [← Cols.regs_shape gc, hgc]; exact Cols.regs_shape cv
+  exact Runs.pure (by simp [this])
+
+/-- **`lamB`'s payload `ite`, `r` empty** (`rn = 0`): the true branch answers `r.n` and `r.val`'s registers (`Yv`), the
+    else branch is only run (`Runs.lamIx`); `m` the constant column of the payload count `rn`. -/
+theorem lamPayZ_builds {B : Obj} {rn kv : USize} {Yv : ValsB false B rn} {mc : Enc} {cv : Cols}
+    {rnr k N p nc : Nat} {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : Array Nat → Nat → Bld (Array Nat)}
+    (hcv : ColsOf B cv) (hrn : rs[rnr]? = some (.size rn)) (h0 : rn = 0)
+    (hv : (Cols.regs cv).mapM (fun i => rs[i]?) = some Yv.regVals) (hk : rs[k]? = some (.size kv))
+    (hmc : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) kv rn.toUInt64 = .ok mc) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (pay : Array Nat) (m : Nat), (∃ y, fg2.1 = fg.1 ++ y) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → pay.toList.mapM (fun i => R[i]?) = some (.size rn :: Yv.regVals) →
+      R[m]? = some (Reg.put mc) → ∃ fg', Builds abiOf fg2 fg' (kk pay m) R out) :
+    ∃ fg', Builds abiOf fg fg' (do
+      let z ← lit (.size 0)
+      let e ← call1 (kernel% USize.decEq) #[rnr, z]
+      let pay ← ite e (do pure (#[rnr] ++ (← regsOf cv).toArray)) (lamIx N p nc rnr cv)
+      let m ← constB k (← u64B (← nth pay 0 "if"))
+      kk pay m) rs out := by
+  have hsz : ∀ x : USize, (Reg.get? (Val.size x) : Option USize) = some x := fun _ => rfl
+  refine litE fun c1 R5 h1 m5 => ?_
+  up m5 [hrn hk]
+  replace hv := mapM_extends m5 hv
+  refine call1E (v := .bit (decide (rn = 0))) (by abiK) rfl
+    (reads_of (l := [rnr, c1]) (vs := [.size rn, .size 0]) (by simp [hrn, h1])) (by simp [arg, hsz, Out.out]; rfl)
+    rfl fun e R6 he m6 => ?_
+  up m6 [hrn hk]
+  replace hv := mapM_extends m6 hv
+  have hbit : R6[e]? = some (.bit true) := by rw [he]; simp [h0]
+  obtain ⟨re, je, n', fg2, hrun, hsz', hog, hext, hg⟩ :=
+    Runs.runG (Runs.lamIx N p nc rnr cv) (Grows.lamIx N p nc rnr cv) R6.size fg hfo
+  have hl : (rnr :: Cols.regs cv).mapM (fun i => R6[i]?) = some (.size rn :: Yv.regVals) := by
+    rw [List.mapM_cons, hrn, hv]; rfl
+  have htB : Builds abiOf fg fg (do pure (#[rnr] ++ (← regsOf cv).toArray) : Bld (Array Nat)) R6
+      (Val.size rn :: Yv.regVals).toArray := by
+    rw [regsOf_eq, pure_bind]
+    exact Builds.pure fun who => by simpa using reads_of (who := who) hl
+  refine Builds.bindF (Free.ite _ _ _) (Builds.ite_true hbit htB hrun
+    (by simp [hsz', ColsOf.regs_length hcv Yv]) ⟨hext, hg⟩) fun pay ys hpay => ?_
+  have hpr := holds_of_reg (hpay "")
+  cases hpl : pay.toList with
+  | nil => rw [hpl] at hpr; simp at hpr
+  | cons a0 as =>
+    rw [hpl] at hpr
+    obtain ⟨ha0, hras⟩ := mapM_get_cons hpr
+    rw [nth_of (show pay[0]? = some a0 by rw [← Array.getElem?_toList, hpl]; rfl), pure_bind]
+    refine Builds.bind1F (Free.call1 _ _) (u64B_builds ha0) fun w R9 hw m9 => ?_
+    refine Builds.bind1F (Free.constB _ _) (constB_builds (m9 (get_app hk)) hw hmc) fun mm R10 hmm m10 => ?_
+    obtain ⟨e1, h1'⟩ := hext
+    refine hkk fg2 R10 pay mm ⟨e1, h1'⟩ hg hog (fun h => m10 (m9 (get_app (m6 (m5 h))))) ?_ hmm
+    have hx : Extends (R6 ++ ys) R10 := fun h => m10 (m9 h)
+    rw [hpl]
+    exact mapM_extends hx (by rw [List.mapM_cons]; simp [ha0, hras])
+
 /-! # `lamB`'s body: `Grows` and `Typed`
 
 `lamB` is a `funV` whose body is a lambda inside the definition, so its facts are stated of that body `b` as an
