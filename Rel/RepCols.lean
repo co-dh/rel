@@ -189,6 +189,43 @@ theorem Opt.stream_get {t : QAtomicType} {n : USize} {es : List (USize × Enc)} 
     rw [this]
   · rw [hae]; simp only [cutBit, tu, if_false]; exact atomOfBits_mod ht tu b
 
+/-- **A stream's answer reads each source's raw word and flag**: at row `S + k` (`S` the rows before source `j`) the flag
+is the source's, and where it is `0` the `i64` word is the source's word read at `t`, cut to `t`'s reading (`cutBit`).
+At a flagged row the word is the block's top residual (`raw_wordsFoR_of_bit`), so no word is claimed there. -/
+theorem Opt.stream_raw {t : QAtomicType} {n : USize} {es : List (USize × Enc)} (hwid : t.width.isSome)
+    (hW : ∀ p ∈ es, Enc.WF t p.1 p.2) (hn : (es.map (·.1.toNat)).sum = n.toNat) {j k : Nat} (hj : j < es.length)
+    (hk : k < es[j].1.toNat) {i : Nat} (hi : i = ((es.take j).map (·.1.toNat)).sum + k) (hlt : i < n.toNat) :
+    (foRNuls n (streamEnc t t es))[i]? = (foRNuls es[j].1 es[j].2)[k]? ∧ ((foRNuls es[j].1 es[j].2)[k]? = some 0 →
+      (raw .i64 n (streamEnc t t es))[i]? = some (cutBit t ((raw t es[j].1 es[j].2)[k]?.getD 0))) := by
+  subst hi
+  have hws : n.toNat = ((streamRaw t es).map (cutBit t)).size := by
+    rw [Array.size_map, streamRaw_size hwid hW, hn]
+  have hlt' : ((es.take j).map (·.1.toNat)).sum + k < ((streamRaw t es).map (cutBit t)).size := by rw [← hws]; exact hlt
+  have hnn : ((es.take j).map (·.1.toNat)).sum + k < (streamNul es).size := by rw [streamNul_size, hn]; exact hlt
+  have e1 : (streamNul es)[((es.take j).map (·.1.toNat)).sum + k]? = (foRNuls es[j].1 es[j].2)[k]? := by
+    rw [streamNul_eq]; exact joined_get (fun p => foRNuls p.1 p.2) (fun p _ => foRNuls_size _ _) hj hk
+  have hf : (foRNuls n (streamEnc t t es))[((es.take j).map (·.1.toNat)).sum + k]? =
+      (foRNuls es[j].1 es[j].2)[k]? := by
+    unfold streamEnc
+    rw [foRNuls_wordsFoR _ _ hws _ hlt', bitAt_stream hnn, e1]
+    exact (foRNuls_bit _ _ hk).symm
+  refine ⟨hf, fun h0 => ?_⟩
+  have e2 : (streamRaw t es)[((es.take j).map (·.1.toNat)).sum + k]? = (raw t es[j].1 es[j].2)[k]? := by
+    unfold streamRaw
+    exact joined_get (fun p => p.2.raw t p.1) (fun p hp => raw_size_wf hwid (hW p hp)) hj hk
+  have hS : ((es.take j).map (·.1.toNat)).sum + k < (streamRaw t es).size := by
+    rw [streamRaw_size hwid hW, hn]; exact hlt
+  rw [Array.getElem?_eq_getElem hS] at e2
+  unfold streamEnc at hf ⊢
+  generalize (if (streamNul es).any (· != 0) then nulMap (streamNul es) else .empty) = X at hf ⊢
+  have hb : Column.bitAt X (((es.take j).map (·.1.toNat)).sum + k) = false := by
+    have := foRNuls_wordsFoR ((streamRaw t es).map (cutBit t)) X hws _ hlt'
+    rw [hf, h0] at this
+    by_cases hb : Column.bitAt X (((es.take j).map (·.1.toNat)).sum + k) = false
+    · exact hb
+    · rw [Bool.not_eq_false] at hb; rw [hb] at this; exact absurd (Option.some.inj this) (by decide)
+  rw [raw_wordsFoR_of_bit _ X (m := n) hws.symm _ hlt' hb, ← e2, Option.getD_some, Array.getElem_map]
+
 /-- **What a successful `Opt.concat` is**: its answer is the stream `streamEnc` of the two sources, a column every kernel
 reads, and the sources are `foROk` and sum to `n` rows at a type with a width. -/
 theorem Opt.concat_enc {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁} {y : Opt t n₂} {z : Opt t n}
@@ -229,6 +266,28 @@ theorem Opt.concat_get {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁} 
   · rename_i hc
     exact Opt.stream_get hwid hW hs (j := 1) (k := c.1 - n₁.toNat) (by simp) (by simp; omega) z hz hV y rfl
       (foROk_valid hy) c (by simp; omega)
+
+/-- **The raw flag and word at row `c` of `Opt.concat`**: the flag of `x` below `n₁`, of `y` at `c - n₁` from there
+(`Opt.stream_raw`); where it is `0`, the `i64` word is that source's word read at `t`, cut by `cutBit t`. -/
+theorem Opt.concat_raw {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁} {y : Opt t n₂} {z : Opt t n}
+    (hn : n.toNat = n₁.toNat + n₂.toNat) (h : Opt.concat n x y = .ok z) (c : Fin n.toNat) :
+    (foRNuls n z.enc)[c.1]? = (if hc : c.1 < n₁.toNat then (foRNuls n₁ x.enc)[c.1]?
+        else (foRNuls n₂ y.enc)[c.1 - n₁.toNat]?) ∧
+      ((foRNuls n z.enc)[c.1]? = some 0 → (raw .i64 n z.enc)[c.1]? = some (cutBit t ((if hc : c.1 < n₁.toNat then
+        (raw t n₁ x.enc)[c.1]? else (raw t n₂ y.enc)[c.1 - n₁.toNat]?).getD 0))) := by
+  obtain ⟨hz, hV, -, hx, hy, hwid⟩ := Opt.concat_enc h
+  have hW : ∀ p ∈ [(n₁, x.enc), (n₂, y.enc)], Enc.WF t p.1 p.2 := by simp; exact ⟨x.wf, y.wf⟩
+  have hs : (([(n₁, x.enc), (n₂, y.enc)] : List (USize × Enc)).map (·.1.toNat)).sum = n.toNat := by simp; omega
+  rw [hz]
+  by_cases hc : c.1 < n₁.toNat
+  · simp only [dif_pos hc]
+    obtain ⟨h1, h2⟩ := Opt.stream_raw (es := [(n₁, x.enc), (n₂, y.enc)]) hwid hW hs (j := 0) (k := c.1) (by simp)
+      (by simpa using hc) (i := c.1) (by simp) c.2
+    exact ⟨h1, fun h0 => h2 (h1.symm.trans h0)⟩
+  · simp only [dif_neg hc]
+    obtain ⟨h1, h2⟩ := Opt.stream_raw (es := [(n₁, x.enc), (n₂, y.enc)]) hwid hW hs (j := 1) (k := c.1 - n₁.toNat)
+      (by simp) (by simp; omega) (i := c.1) (by simp; omega) c.2
+    exact ⟨h1, fun h0 => h2 (h1.symm.trans h0)⟩
 
 /-- **Element `c` of `Arr.concat`**: `Opt.concat_get` read through `Opt.ofArr` (`Opt.get_ofArr`). -/
 theorem Arr.concat_get {t : QAtomicType} {n₁ n₂ n : USize} {x : Arr t n₁} {y : Arr t n₂} {z : Arr t n}
@@ -418,6 +477,29 @@ theorem ColB.concat_get {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : 
   cases o
   · exact Arr.concat_get hn h c
   · simp only [ColB.get, Opt.concat_get hn h c]; split <;> rfl
+
+/-- **The raw flag and word at row `c` of `ColB.concat`** at either ownership: `Opt.concat_raw` (an `Arr` is an `Opt`
+with no flag, `Opt.ofArr`). The flag and, where it is `0`, the `i64` word (cut by `cutBit t`) are those of `x` below
+`n₁` and of `y` at `c - n₁` from there. -/
+theorem ColB.concat_raw {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : ColB o t n₁} {y : ColB o t n₂}
+    {z : ColB o t n} (hn : n.toNat = n₁.toNat + n₂.toNat) (h : ColB.concat n x y = .ok z) (c : Fin n.toNat) :
+    (foRNuls n (ColB.enc z))[c.1]? = (if hc : c.1 < n₁.toNat then (foRNuls n₁ (ColB.enc x))[c.1]?
+        else (foRNuls n₂ (ColB.enc y))[c.1 - n₁.toNat]?) ∧
+      ((foRNuls n (ColB.enc z))[c.1]? = some 0 → (raw .i64 n (ColB.enc z))[c.1]? =
+        some (cutBit t ((if hc : c.1 < n₁.toNat then (raw t n₁ (ColB.enc x))[c.1]?
+          else (raw t n₂ (ColB.enc y))[c.1 - n₁.toNat]?).getD 0))) := by
+  cases o
+  · unfold ColB.concat at h
+    unfold Arr.concat at h
+    simp only [bind, Except.bind] at h
+    split at h; · cases h
+    rename_i zo hzo
+    split at h
+    · simp only [pure, Except.pure, Except.ok.injEq] at h
+      subst h
+      exact Opt.concat_raw hn hzo c
+    · cases h
+  · exact Opt.concat_raw hn h c
 
 /-- **`ColB.shift s x` reads each long of `x` plus `s`** at a row of `P`, the rows `x` owns (`ColB.OwnedOn`: a null `Opt`
 row reads `default`, no long), where that long is in `[0, 2^63 - s)`: `Arr.shift_get`, or `Opt.shift_get` through `getD`. -/
@@ -1175,6 +1257,39 @@ theorem Lang.PF.concat_wf : {o b : Bool} → {F : Lang.PF Obj b} → {n₁ n₂ 
       (fun y₁ y₂ _ h _ _ hx hy _ hQ => (Lang.PF.WFOn_congr _ hQ).2 (Lang.PF.concat_wf hn h hx hy)) scView_cols _ _ h
       hx hy
 end
+
+/-- **The payload of an `arr` side's `ValsB.concat` is the concat of the payloads** `f₁ ++ f₂`, at the summed count `p`;
+`lo` and `hi` are `ColB.concat` of the first side's and the shifted second side's bounds (`catCells_ok`). -/
+theorem ValsB.concat_arr_payload {o : Bool} {b : Obj} {n₁ n₂ n m₁ m₂ p : USize} {lo₁ hi₁ : ColB o .i64 n₁}
+    {lo₂ hi₂ : ColB o .i64 n₂} {f₁ : ValsB false b m₁} {f₂ : ValsB false b m₂} {lo hi : ColB o .i64 n}
+    {F : ValsB false b p}
+    (h : ValsB.concat (A := .arr b) n ⟨m₁, lo₁, hi₁, f₁⟩ ⟨m₂, lo₂, hi₂, f₂⟩ = .ok ⟨p, lo, hi, F⟩) :
+    ValsB.concat p f₁ f₂ = .ok F ∧ p.toNat = m₁.toNat + m₂.toNat ∧ ∃ L₂ H₂, ColB.shift m₁.toUInt64 lo₂ = .ok L₂ ∧
+      ColB.concat n lo₁ L₂ = .ok lo ∧ ColB.shift m₁.toUInt64 hi₂ = .ok H₂ ∧ ColB.concat n hi₁ H₂ = .ok hi := by
+  simp only [ValsB.concat] at h
+  obtain ⟨-, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
+  exact ⟨hF, hpn, L₂, H₂, hL₂, hlo, hH₂, hhi⟩
+
+/-- **The payload of a `fix F` side's `ValsB.concat` is the concat of the depths and of the shape rows' columns**
+`d₁ ++ d₂`, `f₁ ++ f₂` at the summed count `p`; `lo`, `hi` as in `ValsB.concat_arr_payload`. -/
+theorem ValsB.concat_fix_payload {o : Bool} {F : Lang.PF Obj true} {n₁ n₂ n m₁ m₂ p : USize}
+    {lo₁ hi₁ : ColB o .i64 n₁} {lo₂ hi₂ : ColB o .i64 n₂} {d₁ : Arr .i64 m₁} {d₂ : Arr .i64 m₂}
+    {f₁ : Lang.PF.Cols false F m₁} {f₂ : Lang.PF.Cols false F m₂} {lo hi : ColB o .i64 n} {d : Arr .i64 p}
+    {G : Lang.PF.Cols false F p}
+    (h : ValsB.concat (A := .fix F) n ⟨m₁, lo₁, hi₁, d₁, f₁⟩ ⟨m₂, lo₂, hi₂, d₂, f₂⟩ = .ok ⟨p, lo, hi, d, G⟩) :
+    Arr.concat p d₁ d₂ = .ok d ∧ Lang.PF.concat p f₁ f₂ = .ok G ∧ p.toNat = m₁.toNat + m₂.toNat ∧
+      ∃ L₂ H₂, ColB.shift m₁.toUInt64 lo₂ = .ok L₂ ∧ ColB.concat n lo₁ L₂ = .ok lo ∧
+        ColB.shift m₁.toUInt64 hi₂ = .ok H₂ ∧ ColB.concat n hi₁ H₂ = .ok hi := by
+  simp only [ValsB.concat] at h
+  obtain ⟨-, hpn, hG, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
+  simp only [bind, Except.bind, pure, Except.pure] at hG
+  split at hG; · cases hG
+  rename_i d' hd'
+  split at hG; · cases hG
+  rename_i G' hG'
+  simp only [Except.ok.injEq, Prod.mk.injEq] at hG
+  obtain ⟨rfl, rfl⟩ := hG
+  exact ⟨hd', hG', hpn, L₂, H₂, hL₂, hlo, hH₂, hhi⟩
 
 /-- **Row `c` of `ValsB.concat`** of two sides owning every row (`Vals.WF`): `ValsB.concat_row` at `P = True`. -/
 theorem Vals.concat_row {A : Obj} {n₁ n₂ n : USize} (hn : n.toNat = n₁.toNat + n₂.toNat) (x : Vals A n₁)
