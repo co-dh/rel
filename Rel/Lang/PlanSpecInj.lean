@@ -150,4 +150,54 @@ theorem injConvB_inr_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
     exact injConvB_builds_gen (Xv := Xv) (xc := xb) h63 hX hys hn hx0
       hxb (by simp [htg, enc_get_put]) (hW tag xa xb K sel hv hwh) hKv hyv hu hR (hcan _ hinr) hfo hkk
 
+/-- **`injConvB … false` in a non-band sum builds `Tab.inlConv`**: the mask is `colMap .not` of the tag column in the
+    model and one `kscan .first` with the post step `(.not, 0)` at `u1` in the builder; `hmask` says the builder's
+    answers the model's `bits` (their words agree where the tag words are `0` or `1`; not derived here). -/
+theorem injConvB_inl_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} {Xv : Vals (.sum A B) nv}
+    {R : Tab (.sum A B) A} {X : Cols} {n : Nat} {fg : Array Fun × Array Fun} {rs : Array Val}
+    {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hR : Tab.inlConv Xv = .ok R) (hX : ColsOf (.sum A B) X) (hn : rs[n]? = some (.size nv))
+    (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some Xv.regVals)
+    (hmask : ∀ tag xa xb bits, Xv.view = .gen hb tag xa xb → colMap .not nv tag.enc tag.enc = .ok bits →
+      ∃ f, kscan .first false .i64 .u1 nv none [(nv, tag.enc), (nv, tag.enc)] [] [(.not, 0)] = .ok (bits, f))
+    (hW : ∀ tag xa xb bits K sel, Xv.view = .gen hb tag xa xb → colMap .not nv tag.enc tag.enc = .ok bits →
+      whereCol nv bits = .ok (K, sel) → WhereAgree nv K bits sel)
+    (hcan : ∀ P : Tab (.sum A B) A, Tab.inlConv Xv = P.canon → CanPre P) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf A U.val →
+      U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+      ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) :
+    ∃ fg', Builds abiOf fg fg' (injConvB A B false n X >>= kk) rs out := by
+  cases hv : ValsB.view Xv with
+  | opt h _ => rw [hb] at h; cases h
+  | gen h tag xa xb =>
+    unfold Tab.inlConv at hR
+    simp only [hv] at hR
+    obtain ⟨bits, hbits, hR⟩ := except_bind_ok hR
+    obtain ⟨⟨K, sel⟩, hwh, hR⟩ := except_bind_ok hR
+    obtain ⟨Kv, hKv, hR⟩ := except_bind_ok hR
+    obtain ⟨yv, hyv, hR⟩ := except_bind_ok hR
+    obtain ⟨u, hu, hR⟩ := except_bind_ok hR
+    have hinl : Tab.inlConv Xv = Tab.canon (⟨K, Kv, u⟩ : Tab (.sum A B) A) := by
+      unfold Tab.inlConv
+      simp only [hv, hbits, Bind.bind, Except.bind, hwh]
+      simp only [hKv, hyv, hu]
+    have hX' := hX
+    simp only [ColsOf, hb] at hX'
+    obtain ⟨p, tg, xs, ys, rfl, hxs, hys⟩ := hX'
+    have hxv : Xv.regVals = Reg.put tag.enc :: (xa.regVals ++ xb.regVals) := by simp [ValsB.regVals, hv]
+    have hx0 := hx
+    simp only [Cols.regs, Col.regs, List.cons_append, List.nil_append, List.append_nil, hxv] at hx
+    obtain ⟨htg, hx2⟩ := mapM_get_cons hx
+    obtain ⟨hxa, -⟩ := mapM_split (ColsOf.regs_length hxs xa) hx2
+    obtain ⟨f, hf⟩ := hmask tag xa xb bits hv hbits
+    unfold injConvB
+    simp only [hb, Bool.false_eq_true, if_false, bind_assoc]
+    refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds (op := .first) (s := .i64) (t := .u1)
+      (pre := []) (post := [(.not, 0)]) hn htg (enc_get_put _) htg (enc_get_put _) (by with_unfolding_all rfl)
+      (reg_ty _) (reg_ty _) reg_nil (by with_unfolding_all rfl) hf) fun r R hr hE => ?_
+    simpa only [bind_assoc] using injConvB_builds_gen (Xv := Xv) (xc := xa) (rs := R) h63 hX hxs (hE hn)
+      (mapM_extends hE hx0) (mapM_extends hE hxa) (by simp [hr, enc_get_put]) (hW tag xa xb bits K sel hv hbits hwh)
+      hKv hyv hu hR (hcan _ hinl) hfo fun fg2 U Rn he' => hkk fg2 U Rn (fun h => he' (hE h))
+
 end Rel.Lang.Plan
