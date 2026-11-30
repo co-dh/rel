@@ -1903,8 +1903,65 @@ theorem foldElse_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab
     rfl
   simpa [stateVals, List.append_assoc] using reads_of (who := who) hall
 
+/-! ### the step of a fold: `compTB (← pairB ..) s` builds `step` -/
+
+/-- **`stepB = pb ≫ compTB · s` builds `step`** where the model's step is `mdl` (a pairing of `P` and `el`) followed by
+    `compSel` with the table `Sm` of `s` (`SSpec`, `s` closed): `pb` builds `mdl` (`hpb`, `pairB_builds`'s conclusion),
+    then `compTB_builds_closed`. `hD`: the context of a closed `s` holds in every registers. -/
+theorem stepSpec_comp {M : Obj} {step : Tab K V → Tab K E → Except String (Tab K V)} {pb : TabB → TabB → Bld TabB}
+    {mdl : Tab K V → Tab K E → Except String (Tab K M)} {Sm : Tab M V} {s : Dom → Bld TabB}
+    {D : Dom → Array Val → Prop} {ran : Option (Nat × Cols)} {Tot : Tab K M → Tab M V → Prop}
+    (hsel : CompSelSpec K M V Tot Tab.bitsMax) (hs : SSpec Sm s D) (hD : ∀ rs, D {} rs)
+    (hpb : ∀ {P : Tab K V} {el : Tab K E} {T : Tab K M} {Q El : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
+      {kk : TabB → Bld (Array Nat)} {out : Array Val}, ColsOf K Q.key → ColsOf V Q.val → ColsOf K El.key →
+      ColsOf E El.val → TabHolds Q P rs → TabHolds El el rs → P.WF → el.WF → mdl P el = .ok T → Ordered fg.1 →
+      (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+        Ordered fg2.1 → ColsOf K U.key → ColsOf M U.val → TabHolds U T (rs ++ ys) →
+        ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) →
+      ∃ fg', Builds abiOf fg fg' (pb Q El >>= kk) rs out)
+    (hstp : ∀ P el S', step P el = .ok S' → ∃ T, mdl P el = .ok T ∧ T.compSel Tab.bitsMax Sm = .ok S' ∧ Tot T Sm) :
+    StepSpec step (fun Q El => do compTB (← pb Q El) s false ran) := by
+  intro P el S Q El fg rs kk out hQk hQv hEk hEv hQ hEl wp wel hst hfo hkk
+  obtain ⟨T, hT, hc, hTot⟩ := hstp _ _ _ hst
+  simp only [bind_assoc]
+  refine hpb hQk hQv hEk hEv hQ hEl wp wel hT hfo ?_
+  rintro fg2 U ys he hf ho hUk hUv hU
+  refine compTB_builds_closed hsel hs hUk hUv hU (hD _) hc hTot ho ?_
+  rintro fg3 W ys3 he3 hf3 ho3 hWk hWv hW
+  obtain ⟨e1, h1⟩ := he
+  obtain ⟨e2, h2⟩ := he3
+  have := hkk fg3 W (ys ++ ys3) ⟨e1 ++ e2, by rw [h2, h1, Array.append_assoc]⟩ (hf.trans hf3) ho3 hWk hWv
+    (by simpa only [TabHolds, tabVals, Array.append_assoc] using hW)
+  simpa only [Array.append_assoc] using this
+
+/-- `stepSpec_comp` for `GenK.fold`'s step: `compTB (← pairB (.arr E) V E P el) s` (`EmitC` `.fold`), `mdl = Tab.pair`. -/
+theorem stepSpec_left {E V : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    {step : Tab (.arr E) V → Tab (.arr E) E → Except String (Tab (.arr E) V)} {Sm : Tab (.prod V E) V}
+    {s : Dom → Bld TabB} {D : Dom → Array Val → Prop} {ran : Option (Nat × Cols)}
+    {Tot : Tab (.arr E) (.prod V E) → Tab (.prod V E) V → Prop} (hsel : CompSelSpec (.arr E) (.prod V E) V Tot Tab.bitsMax)
+    (hs : SSpec Sm s D) (hD : ∀ rs, D {} rs)
+    (hstp : ∀ P el S', step P el = .ok S' →
+      ∃ T, P.pair el = .ok T ∧ T.compSel Tab.bitsMax Sm = .ok S' ∧ Tot T Sm) :
+    StepSpec step (fun Q El => do compTB (← pairB (.arr E) V E Q El) s false ran) := by
+  refine stepSpec_comp (K := .arr E) (E := E) (V := V) (M := .prod V E) (Sm := Sm) (s := s) (D := D) (ran := ran) (Tot := Tot) (pb := pairB (.arr E) V E) (mdl := fun P el => P.pair el) hsel hs hD ?_ hstp
+  intro P el T Q El fg rs kk out hQk hQv hEk hEv hQ hEl wp wel hT hfo hkk
+  exact pairB_builds hc h63 wp wel hQk hQv hEk hEv hQ hEl hT hfo hkk
+
+/-- `stepSpec_comp` for `GenK.foldr`'s step: `compTB (← pairB (.arr E) E V el P) s`, `mdl = fun P el => el.pair P`. -/
+theorem stepSpec_right {E V : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    {step : Tab (.arr E) V → Tab (.arr E) E → Except String (Tab (.arr E) V)} {Sm : Tab (.prod E V) V}
+    {s : Dom → Bld TabB} {D : Dom → Array Val → Prop} {ran : Option (Nat × Cols)}
+    {Tot : Tab (.arr E) (.prod E V) → Tab (.prod E V) V → Prop} (hsel : CompSelSpec (.arr E) (.prod E V) V Tot Tab.bitsMax)
+    (hs : SSpec Sm s D) (hD : ∀ rs, D {} rs)
+    (hstp : ∀ P el S', step P el = .ok S' →
+      ∃ T, el.pair P = .ok T ∧ T.compSel Tab.bitsMax Sm = .ok S' ∧ Tot T Sm) :
+    StepSpec step (fun Q El => do compTB (← pairB (.arr E) E V El Q) s false ran) := by
+  refine stepSpec_comp (K := .arr E) (E := E) (V := V) (M := .prod E V) (Sm := Sm) (s := s) (D := D) (ran := ran) (Tot := Tot) (pb := fun Q El => pairB (.arr E) E V El Q) (mdl := fun P el => el.pair P) hsel hs hD ?_ hstp
+  intro P el T Q El fg rs kk out hQk hQv hEk hEv hQ hEl wp wel hT hfo hkk
+  exact pairB_builds hc h63 wel wp hEk hEv hQk hQv hEl hQ hT hfo hkk
+
 /-- The first register of an array side holds its payload's count. -/
-theorem Vals.regVals_arr {E : Obj} {n : USize} (x : Vals (.arr E) n) : ∃ t, x.regVals = .size x.1 :: t := by
+theorem Vals.regVals_arr{E : Obj} {n : USize} (x : Vals (.arr E) n) : ∃ t, x.regVals = .size x.1 :: t := by
   obtain ⟨c, lo, hi, f⟩ := x
   exact ⟨[Reg.put lo.enc, Reg.put hi.enc] ++ f.regVals, by simp [ValsB.regVals]⟩
 
