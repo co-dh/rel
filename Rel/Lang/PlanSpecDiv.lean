@@ -596,9 +596,21 @@ def AscPre {B : Obj} {n : USize} (x : Vals B n) : Prop :=
     ∀ es vs p k g f, ValsB.cols x = .ok es → kasc n es = .ok (vs, p) → kseen n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 n (some z) [(n, z), (n, g)] [] [] = .ok r
 
+/-- The mask `colMap .eq` answers holds `0`/`1` words and no null, so `whereCol_agree` applies: the plan's `whereB`
+    chain agrees with `whereCol` (`ldivOfB_builds`' `hkeep`, `hwh`). -/
+theorem whereC_total (Kv : USize) (cnt d bits : Enc) (M : USize) (sel : Enc) (hk : colMap .eq Kv cnt d = .ok bits)
+    (hw : whereCol Kv bits = .ok (M, sel)) : WhereAgree Kv M bits sel := by
+  obtain ⟨hs, hv⟩ := colMap_get hk
+  refine whereCol_agree hs (colMap_closed (op := .eq) (by lockstep) hk).2.2 (fun i hi => ?_) hw
+  obtain ⟨v, hv, hi'⟩ := hv i hi
+  simp only [Rel.Kernel.Op.eval, Except.ok.injEq] at hv
+  subst hv
+  simp only [hi', Option.getD_some, if_false]
+  cases (cnt.raw .i64 Kv)[i]?.getD 0 == (d.raw .i64 Kv)[i]?.getD 0 <;> simp [Rel.Kernel.Op.w]
+
 /-- **The premises the four stages of `ldivOfB` leave open**, for `r`, `s`, `UB`, `UC`: kernel facts of the run of
-    `r.ldivOf s UB UC` (each gated by the run's own earlier values) and two that the plan and the model do not yet
-    agree on (`hunion`, `whereC`). It names no plan table: `LdivOfSpec` takes it as `Tot`. -/
+    `r.ldivOf s UB UC` (each gated by the run's own earlier values) and one that the plan and the model do not yet
+    agree on (`hunion`). It names no plan table: `LdivOfSpec` takes it as `Tot`. -/
 structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop where
   /-- `Tab.cross` canonises its product and `ldivOfB` unions the raw one, so the unions agree only if `canon` of the
       concatenation ignores that (open). -/
@@ -613,8 +625,6 @@ structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC :
     AscPre Z ∧ ∃ k, colConst N r.n.toUInt64 = .ok k ∧ ∃ o, colMap .lt N bp k = .ok o
   addC : ∀ (K Qn : USize) f p q, kgather K f Qn p = .ok q →
     ∃ k, colConst K r.n.toUInt64 = .ok k ∧ ∃ o, colMap .add K q k = .ok o
-  whereC : ∀ Kv cnt d bits M sel, colMap .eq Kv cnt d = .ok bits → whereCol Kv bits = .ok (M, sel) →
-    WhereAgree Kv M bits sel
   sel : ∀ RU RR, UB.ran = .ok RU → r.ran = .ok RR → SelPre (fun m _ mx => colMap .not m mx mx) RU RR
 
 /-! `ldivOfB` then `kk`, cut into the continuations of its stages. Each stage theorem states its goal with `kk` innermost
@@ -757,7 +767,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
     (cs2 := W.val.drop s'.key.length) (fg := fg3) (rs := R2) (rK := a) (rF := c) (rP := d) (rcnt := e) (rN := a')
     (rBk := b') (rCode := g') (rCR := f') (rQn := W.n) (a1 := r'.n) hWk hWc (mapM_extends hex3 hy)
     (mapM_extends hex3 hz2) (hex3 hWn) (hex3 (hex hrn)) (hex3 hKa) (hex3 hFc) (hex3 hPd) (hex3 hCe) hNa hBb hCRf
-    hCodeg hq ⟨kc, hkc, o, ho'⟩ hqa hd1 hd hkeep (hTot.whereC _ _ _ _ _ _ hkeep hwh) hix hgk hgv ho3
+    hCodeg hq ⟨kc, hkc, o, ho'⟩ hqa hd1 hd hkeep (whereC_total _ _ _ _ _ _ hkeep hwh) hix hgk hgv ho3
     (kk := ldivR3 r' ub uc kk) ?_
   intro fg4 P R3 he4 hf4 ho4 hex4 hPk hPv hPr
   unfold ldivR3
