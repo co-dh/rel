@@ -185,6 +185,10 @@ structure Levels where
   m : Enc
   s : Enc
 
+/-- `first` as a column: `Tab.levels` checks it (`Enc.wf?`), so `bounds` reads it through `Arr.get`, the one reader. -/
+def Levels.firstA (L : Levels) : Except String (Arr .i64 L.nlev.toUSize) :=
+  Arr.of .i64 L.nlev.toUSize L.first "cata levels: first rows"
+
 /-- **`levels`** of the `n` cells of a `fix F` column (`Levels`). -/
 def Tab.levels {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) : Except String Levels :=
   match X with
@@ -200,7 +204,9 @@ def Tab.levels {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) : Except
       let c ← kgather T r' m (← Lang.PF.nX S)
       let e ← colMap .sub T (← colPrefix .add T c) c
       let s ← colMap .sub T e (← kgather T g k.toUSize (← kgather k.toUSize f T e))
-      pure ⟨T, r', k, g, f, c, s⟩
+      let L : Levels := ⟨T, r', k, g, f, c, s⟩
+      let _ ← L.firstA
+      pure L
     | (vs, _) => throw s!"levels: kasc returned {vs.length} columns for one key"
 
 /-- `a + f 0 + … + f (k - 1)`, a loop (the proofs' `List.range` sum would allocate the list). -/
@@ -323,13 +329,16 @@ def Tab.levelShapes {F : Lang.PF Obj true} {m : USize} (S : Lang.PF.Cols false F
   let r ← kgather c ix L.T L.row
   pure (Lang.PF.ofV (← ValsB.gather c r (Lang.PF.toV S)))
 
+/-- Word `i` of `f` as an unsigned, `0` past its end. -/
+def Arr.word {n : USize} (f : Arr .i64 n) (i : Nat) : UInt64 := if h : i < n.toNat then (f.get ⟨i, h⟩).toUInt64 else 0
+
 /-- Level `l`: its first sorted row `a`, its node count `c` and the first row `a'` of level `l + 1`. These are the
 `nlev` control words of `first`, not columns. -/
 def Levels.bounds (L : Levels) (l : Nat) : Except String (USize × USize × USize) := do
   if L.nlev ≤ l then throw s!"cata: level {l} of {L.nlev}"
-  let f := Enc.raw .i64 L.nlev.toUSize L.first
-  let a := (f.getD l 0).toUSize
-  let a' := if l + 1 < L.nlev then (f.getD (l + 1) 0).toUSize else L.T
+  let f ← L.firstA
+  let a := (f.word l).toUSize
+  let a' := if l + 1 < L.nlev then (f.word (l + 1)).toUSize else L.T
   if a' < a then throw s!"cata: level {l} starts at row {a}, past the next level's {a'}"
   pure (a, a' - a, a')
 
@@ -386,9 +395,11 @@ def Tab.cataRelStep {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix
     let ms ← kgather c ix L.T L.m
     let sl ← kgather c ix L.T L.s
     let on (k : UInt64) (op : Op) := do whereCol c (← colMap op c ms (← colConst c k))
-    let (big, _) ← on 1 .gt
+    let (big, pb) ← on 1 .gt
     if big ≠ 0 then
-      throw s!"cata: a shape row of F has {(Enc.raw .i64 c ms).foldl max 0} X places; the relation path joins one child per row (see Vals.alphaConv)"
+      -- the first wide row's count: the message names one wide row, not the maximum, so no whole-column decode
+      let (ma, pa) := (← Arr.of .i64 c ms "cata shape rows", ← Arr.of .i64 big pb "cata wide rows")
+      throw s!"cata: a shape row of F has {ma.word (pa.word 0).toNat} X places; the relation path joins one child per row (see Vals.alphaConv)"
     let Sl ← Tab.levelShapes S L a c
     -- the leaves: shape rows with no child, rolled over no values
     let (nl, pl) ← on 0 .eq
@@ -434,7 +445,7 @@ def Tab.rootOf {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix F) n
     if n = 0 then return ← Tab.zero
     let w ← colMap .sub n hi.enc lo.enc
     let (e, ps) ← whereCol n (← colMap .eq n w (← colConst n 0))
-    if e ≠ 0 then throw s!"cata: cell {(Enc.raw .i64 e ps).getD 0 0} is empty"
+    if h : 0 < e.toNat then throw s!"cata: cell {(← Arr.of .i64 e ps "cata: the empty cells").get ⟨0, h⟩} is empty"
     let (_, c0, _) ← L.bounds 0
     if c0 ≠ n then throw s!"cata: level 0 has {c0} roots for {n} cells"
     Tab.canon (← Tab.comp (⟨n, X, ← Arr.pos n⟩ : Tab (.fix F) (.atom .i64)) X₀)
