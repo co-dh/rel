@@ -643,7 +643,7 @@ theorem foldB_builds {E V C : Obj} {left : Bool}
     intro fg4 U2 ys2 he4 hf4 ho4 hU2k hU2v hU2
     have hcU2k : ColsOf (.arr E) U2.key := ColsOf.shape _ hxs' hU2k
     have hcU2v : ColsOf V U2.val := ColsOf.shape _ hys' hU2v
-    refine zeroB_builds_ex hZ fun U3 ys3 hcU3k hcU3v hU3 => ?_
+    refine zeroB_builds hZ fun U3 ys3 hcU3k hcU3v hU3 => ?_
     have hcR : ((R2 ++ ys ++ ys2) ++ ys3)[c]? = some (.size (x.1 + 2)) := get_app (get_app (get_app hc))
     have hRU : TabHolds U R0 (R2 ++ ys ++ ys2 ++ ys3) := by
       unfold TabHolds; exact mapM_get_app (mapM_get_app hU)
