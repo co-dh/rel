@@ -911,7 +911,7 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
   [12], [`T(f)`：`f` 在 payload 上是函数时的一遍列 map，定理 `= ⟦⦇F(f, 𝟙) α⦈⟧`；其余情形运行定义本身（经步 10）], [`Rel/Run/Tree.lean`、`Rel/RepTree.lean`], [8、10],
 )
 
-- 步 8 的现状：陈述形式 `φ : G₁ ⇝ G₂` ✅ bcf7425（`prefix : F ⇝ F`，`A5_7_ListBeads`）；relator 与 lax 定律对声明的 `G` 陈述，以 `by lemma(G)` 引用对 functor 泛化的引理（`theorem` 与 `φ : G ⇝ G` 都可）：`by` 把引理先作用于 `G` 的 `PF`（`Embed.certify`），因为 `G(R)` 展开后的项无法反推 `G`；程序的 `G(R)°` 是 `convTm` 把逆推到叶的项，故 `gmapConv_den` 的左边写作 `PF.mapConv`（叶为闭关系时与之一致，由认证在 `N + X×X` 与 `X + ((N + X)×(X×X))` 上检查；与 `convTm` 相等的定理尚未证）（`A6_TreeTip` 的 `gmapId` `gmapComp` `gmapConv` `gmapMeet` `idG`）。
+- 步 8 的现状：陈述形式 `φ : G₁ ⇝ G₂` ✅ bcf7425（`prefix : F ⇝ F`，`A5_7_ListBeads`）；relator 与 lax 定律对声明的 `G` 陈述，以 `by lemma(G)` 引用对 functor 泛化的引理（`theorem` 与 `φ : G ⇝ G` 都可）：`by` 把引理先作用于 `G` 的 `PF`（`Embed.certify`），因为 `G(R)` 展开后的项无法反推 `G`；程序的 `G(R)°` 是 `convTm` 把逆推到叶的项，故 `gmapConv_den` 的左边写作 `PF.mapConv`（叶为闭关系时二者在每个 `F` 上相等，已证：`PF.convTm_map`）（`A6_TreeTip` 的 `gmapId` `gmapComp` `gmapConv` `gmapMeet` `idG`）。
 
 == 决定（2026-11-30）
 

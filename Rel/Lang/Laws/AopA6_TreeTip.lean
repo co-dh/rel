@@ -1,4 +1,5 @@
 import Rel.Lang.Laws.Lambek
+import Rel.Lang.ConvSpec
 
 /-! # Relator laws of a declared polynomial functor `G` (B&dM 5.1), read as the program elaborates `G(R)`
 
@@ -46,8 +47,8 @@ def PF.convIn {S : Obj} : {b : Bool} → (F : PF Obj b) → {σ τ : Nat → Obj
 
 /-- `F(R)°` as `convTm` pushes it to closed leaves `R i`: `1` ↦ `𝟙`, `X i` ↦ `(R i)°`, `F₁×F₂` ↦
     `⟨π₁(F₁(R)° 𝟙), π₂(F₂(R)° 𝟙)⟩` (`convProj`, `π₁° = 𝟙π₁°`), `F₁+F₂` ↦ `(inl° F₁(R)… inl)° = (F₁(R) inl)° inl ∪ …`
-    (`PF.convIn`). The program's `G(R)°` at a parameter `R` is this term: checked by certification at
-    `N + X×X` and `X + ((N + X)×(X×X))`; the theorem tying it to `convTm` is open. -/
+    (`PF.convIn`). The program's `G(R)°` at closed leaves `R` is this term at every `F` (`PF.convTm_map`); it is
+    written out structurally because `convTm` is well-founded and does not unfold in a cited lemma's statement. -/
 def PF.mapConv : {b : Bool} → (F : PF Obj b) → {σ τ : Nat → Obj} → ((i : Nat) → Tm (σ i) (τ i)) →
     Tm (F.app τ) (F.app σ)
   | _, .one, _, _, _ => .id
@@ -83,6 +84,56 @@ theorem PF.mapConv_den (ρ : Val) : ∀ {b : Bool} (F : PF Obj b) {σ τ : Nat �
     funext x y
     exact propext ⟨fun h => h.elim (fun ⟨z, h, e⟩ => .inl ⟨z, e, h⟩) (fun ⟨z, h, e⟩ => .inr ⟨z, e, h⟩),
       fun h => h.elim (fun ⟨z, e, h⟩ => .inl ⟨z, h, e⟩) (fun ⟨z, e, h⟩ => .inr ⟨z, h, e⟩)⟩
+
+/-- `convTm` makes `PF.convIn` of `F(R) j`, given it makes `PF.mapConv` of `F(R)` and `j°` of `j`. -/
+theorem PF.convTm_convIn (δ : Dem) {S : Obj} {b : Bool} (F : PF Obj b) {σ τ : Nat → Obj}
+    (R : (i : Nat) → Tm (σ i) (τ i)) (hR : ∀ i, (R i).dem δ [] = false) (j : Tm (F.app τ) S)
+    (hj : convTm δ [] j = .ok (.conv j)) (h : convTm δ [] (PF.map PF.tmAlg F R) = .ok (F.mapConv R)) :
+    convTm δ [] (Tm.comp (PF.map PF.tmAlg F R) j) = .ok (F.convIn R (F.mapConv R) j) := by
+  cases F with
+  | X i => exact convTm_of_false (hR i)
+  | _ => rw [convTm.eq_def, if_neg (by simp [Tm.dem, PF.map, PF.tmAlg])]; dsimp only; rw [hj, h]; rfl
+
+/-- **`convTm` makes `PF.mapConv` of `F(R)`** when every leaf `R i` is closed (`Tm.dem` false, so conversed whole):
+    `F(R)` itself runs on demand at every other node, and `convTm` takes the branch `PF.mapConv` writes out. -/
+theorem PF.convTm_map (δ : Dem) : ∀ {b : Bool} (F : PF Obj b) {σ τ : Nat → Obj} (R : (i : Nat) → Tm (σ i) (τ i)),
+    (∀ i, (R i).dem δ [] = false) → convTm δ [] (PF.map PF.tmAlg F R) = .ok (F.mapConv R)
+  | _, .one, _, _, _, _ | _, .const _, _, _, _, _ => by rw [convTm.eq_def]; rfl
+  | _, .X i, _, _, _, hR => convTm_of_false (hR i)
+  | _, .prod F G _, σ, _, R, hR => by
+    have hF := F.convTm_map δ R hR
+    have hG := G.convTm_map δ R hR
+    -- each side reads its source through one projection: `convTm` fails on `π₁`, `convProj` gives `Zπᵢ°`
+    have hl : convTm δ [] (Tm.comp (Tm.outl : Tm (.prod (F.app σ) (G.app σ)) _) (PF.map PF.tmAlg F R)) =
+        .error "π₁" := by
+      rw [convTm.eq_def, if_neg (by simp [Tm.dem])]; dsimp only; rw [hF, convTm.eq_def]; rfl
+    have hr : convTm δ [] (Tm.comp (Tm.outr : Tm (.prod (F.app σ) (G.app σ)) _) (PF.map PF.tmAlg G R)) =
+        .error "π₂" := by
+      rw [convTm.eq_def, if_neg (by simp [Tm.dem])]; dsimp only; rw [hG, convTm.eq_def]; rfl
+    have pl : convProj δ (Tm.comp (Tm.outl : Tm (.prod (F.app σ) (G.app σ)) _) (PF.map PF.tmAlg F R)) =
+        .ok (.inl (.comp (F.mapConv R) .id)) := by
+      rw [convProj.eq_def]; dsimp only; rw [hF, convProj.eq_def]; rfl
+    have pr : convProj δ (Tm.comp (Tm.outr : Tm (.prod (F.app σ) (G.app σ)) _) (PF.map PF.tmAlg G R)) =
+        .ok (.inr (.comp (G.mapConv R) .id)) := by
+      rw [convProj.eq_def]; dsimp only; rw [hG, convProj.eq_def]; rfl
+    show convTm δ [] (Tm.pair (Tm.comp Tm.outl (PF.map PF.tmAlg F R)) (Tm.comp Tm.outr (PF.map PF.tmAlg G R))) = _
+    rw [convTm.eq_def, if_neg (by simp [Tm.dem])]; dsimp only; rw [hl, hr]; dsimp only; rw [pl, pr]; rfl
+  | _, .sum F G _, σ, τ, R, hR => by
+    have jl := F.convTm_convIn δ R hR (Tm.inl : Tm _ (.sum (F.app τ) (G.app τ))) (by rw [convTm.eq_def]; rfl)
+      (F.convTm_map δ R hR)
+    have jr := G.convTm_convIn δ R hR (Tm.inr : Tm _ (.sum (F.app τ) (G.app τ))) (by rw [convTm.eq_def]; rfl)
+      (G.convTm_map δ R hR)
+    have sl : convTm δ [] (Tm.comp (Tm.conv (Tm.inl : Tm (F.app σ) (.sum (F.app σ) (G.app σ))))
+        (Tm.comp (PF.map PF.tmAlg F R) (Tm.inl : Tm _ (.sum (F.app τ) (G.app τ))))) =
+        .ok (.comp (F.convIn R (F.mapConv R) .inl) .inl) := by
+      rw [convTm.eq_def, if_neg (by simp [Tm.dem])]; dsimp only; rw [jl, convTm.eq_def]; rfl
+    have sr : convTm δ [] (Tm.comp (Tm.conv (Tm.inr : Tm (G.app σ) (.sum (F.app σ) (G.app σ))))
+        (Tm.comp (PF.map PF.tmAlg G R) (Tm.inr : Tm _ (.sum (F.app τ) (G.app τ))))) =
+        .ok (.comp (G.convIn R (G.mapConv R) .inr) .inr) := by
+      rw [convTm.eq_def, if_neg (by simp [Tm.dem])]; dsimp only; rw [jr, convTm.eq_def]; rfl
+    show convTm δ [] (Tm.join (Tm.comp (Tm.conv Tm.inl) (Tm.comp (PF.map PF.tmAlg F R) Tm.inl))
+      (Tm.comp (Tm.conv Tm.inr) (Tm.comp (PF.map PF.tmAlg G R) Tm.inr))) = _
+    rw [convTm.eq_def, if_neg (by simp [Tm.dem])]; dsimp only; rw [sl, sr]; rfl
 
 /-- **`G(R)° = G(R°)`**, `G(R)°` as the program elaborates it (`PF.mapConv`): `Relator.map_recip`. -/
 theorem Tm.gmapConv_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val) :
