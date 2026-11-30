@@ -320,7 +320,7 @@ theorem Vals.cat_foldlM {B : Obj} {n : USize} : (cs : List (Vals (.arr B) n)) �
     rw [Except.bind_eq_ok'] at h; obtain ⟨Z₁, h₁, h⟩ := h
     have wc₀ := wc c List.mem_cons_self
     obtain ⟨wZ, rZ⟩ := Vals.cat_foldlM cs Z₁ Z h (Vals.cat_wf h₁ w wc₀) fun c hc => wc c (List.mem_cons_of_mem _ hc)
-    exact ⟨wZ, fun i => by rw [rZ, (Vals.cat_row h₁ w wc₀).2]; simp⟩
+    exact ⟨wZ, fun i => by rw [rZ, (Vals.cat_row h₁ w wc₀).2.1]; simp⟩
 
 /-- **`Vals.alpha` is `α` row by row**: a well-formed side whose row `i` is the tree `α(e)` of the `e` that `X[i]`
 stands for. -/
