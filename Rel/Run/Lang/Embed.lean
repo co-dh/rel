@@ -57,15 +57,20 @@ def defn (s : Syntax) (w key : String) (ps : Array Syntax) (ty body test wh : Sy
   modify fun st => { st with known := outer, ovars := [] }
   pure (.defn p key ps b ty)
 
-/-- The lemma `theorem n … by lemma` names, refused beside a `calc` or `on`: a Lean proof states the
+/-- The lemma and the functors of `by lemma(G, …)` (`b`, a `by` group of `sTheorem` or `sLax`). -/
+def citeOf (b : Syntax) : C (Option (Lean.Name × List String)) := do
+  if b.getNumArgs == 0 then return none
+  let fs ← if b[2].getNumArgs == 0 then pure [] else b[2][1].getSepArgs.toList.mapM wordOf
+  pure (some (b[1].getId, fs))
+
+/-- The citation `theorem n … by lemma(G, …)` names, refused beside a `calc` or `on`: a Lean proof states the
     whole theorem, which has neither (an `if` hypothesis is a premise of its statement). -/
-def proofOf (s : Syntax) (n : String) : C (Option Lean.Name) := do
-  if s[10].getNumArgs == 0 then return none
-  let l := s[10][1].getId
+def proofOf (s : Syntax) (n : String) : C (Option (Lean.Name × List String)) := do
+  let some (l, fs) ← citeOf s[10] | return none
   let bad := [(s[9].getNumArgs != 0, "a `calc`"), (s[3].getNumArgs != 0, "`on`")].filter (·.1)
   if let some (_, what) := bad.head? then
     failAt s[10] s!"theorem `{n}` has `by {l}` and {what}: a Lean proof is written for a theorem with none"
-  pure (some l)
+  pure (some (l, fs))
 
 /-- `theorem n(ps) on A if hs : e = f := calc … by lemma` (split from `stmt`, whose elaboration it would push past the
     heartbeat limit). -/
@@ -136,7 +141,8 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
 
 /-- `φ : G₁ ⇝ G₂ by lemma` (P4 = J) as the theorem `φLax(R : α ⟶ β) : G₁(R) φ ⊑ φ G₂(R)`, `⊑` since a lax natural
     transformation is natural only up to `⊑`. A relator `G` is a name that takes one relation (`F`, `E`, a definition of
-    one parameter) or `𝟙`, the identity relator, where `G(R)` is `R`. -/
+    one parameter, a functor `obj G(X) = …` of this program or an imported one) or `𝟙`, the identity relator, where
+    `G(R)` is `R`; `by lemma(G)` applies the lemma to the functor `G` first, as a theorem's does. -/
 def laxDecl (s : Syntax) (p : Pos) : C Decl := do
   let name (t : Syntax) : C (Lang.Pos × String) := do
     match ← namesOf t[0] with
@@ -157,11 +163,11 @@ def laxDecl (s : Syntax) (p : Pos) : C Decl := do
     | none, some (o, 1) => pure (.op q o [] [r])
     | none, some _ => bad "a builtin that does not take one relation"
     | none, none => match st.ext g with
-      | some e => if e.arity == 1 && !e.isInfix && !e.obj && !e.thm then pure (.app q g [r]) else
+      | some e => if e.arity == 1 && !e.isInfix && !e.thm then pure (.app q g [r]) else
           bad "it is no definition of one parameter"
       | none => bad "it is not in scope"
   let e := Expr.comp (← rel g₁ q₁) (.name q φ); let f := Expr.comp (.name q φ) (← rel g₂ q₂)
-  let proof := if s[5].getNumArgs == 0 then none else some s[5][1].getId
+  let proof ← citeOf s[5]
   pure (.«theorem» p th [⟨R, some (.var p "α", .var p "β")⟩] e f false none [] [] proof)
 
 def stmt (s : Syntax) : C Decl := do
@@ -741,7 +747,7 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
       | .check p _ _ _ _ (some proof) =>
         index := index + 1
         pure (p, proof, Name.mkSimple s!"check{index - 1}")
-      | .«theorem» p t _ _ _ _ _ _ _ (some proof) => pure (p, proof, Name.mkSimple t)
+      | .«theorem» p t _ _ _ _ _ _ _ (some (proof, _)) => pure (p, proof, Name.mkSimple t)
       | .«theorem» p t _ _ _ eq _ _ steps none =>
         if steps.isEmpty then continue
         -- a theorem is checked against the heartbeat budget of its own, as a `theorem` command is, not the program's
@@ -758,19 +764,32 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
         pure ({ sig := { vars := [], params := [], source, target }, statement := c, premises := [], links := [] } :
           Expand.ThmChecks)
     let goal ← goalOf cert.statement cert.premises cert.ph
-    let elabProof (ty : Lean.Expr) := Term.withoutErrToSorry do
-      let value ← Term.elabTermEnsuringType (mkIdent proof) ty
+    -- `by lemma(G, …)`: the lemma at each functor's `PF` (at the objects `σ` under object variables), its arguments
+    -- before the goal's own binders left to unification, as a statement on `G(R)` names no `R` of the lemma's
+    let cite (σ : Option Lean.Expr) (ty : Lean.Expr) : TermElabM Lean.Expr := do
+      let fs := cert.functors.map fun ⟨b, F⟩ => Term.Arg.expr <| match σ with
+        | none => Expand.pfExpr F
+        | some σ => mkAppN (mkConst ``Rel.Lang.PF.inst) #[toExpr cert.ph, σ, toExpr b, Expand.pfExpr F]
+      let f ← Term.elabAppArgs (← mkConstWithFreshMVarLevels proof) #[] fs.toArray none false false
+      let n := (← Meta.forallTelescope (← Meta.inferType f) fun xs _ => pure xs.size) -
+        (← Meta.forallTelescope ty fun xs _ => pure xs.size)
+      let (ms, _, t) ← Meta.forallMetaBoundedTelescope (← Meta.inferType f) n
+      unless ← Meta.isDefEq t ty do
+        throwError "rel_program: {proof} at {cert.functors.length} functor(s) proves {← Meta.ppExpr t}, not {← Meta.ppExpr ty}"
+      pure (mkAppN f ms)
+    let elabProof (σ : Option Lean.Expr) (ty : Lean.Expr) := Term.withoutErrToSorry do
+      let value ← if cert.functors.isEmpty then Term.elabTermEnsuringType (mkIdent proof) ty else cite σ ty
       Term.synthesizeSyntheticMVarsNoPostponing
       let value ← instantiateMVars value
-      if value.hasSorry then
+      if value.hasSorry || (!cert.functors.isEmpty && value.hasExprMVar) then
         throwError "rel_program: proof of {name} at {p} contains an unresolved goal"
       pure value
-    let value ← if cert.ph.isEmpty then elabProof goal else
+    let value ← if cert.ph.isEmpty then elabProof none goal else
       -- A lemma can take the object list itself or infer its object arguments at a fixed `σ`.
-      match ← observing? (elabProof goal) with
+      match ← observing? (elabProof none goal) with
       | some v => pure v
       | none => Meta.forallBoundedTelescope goal (some 1) fun args ty => do
-        Meta.mkLambdaFVars args (← elabProof ty)
+        Meta.mkLambdaFVars args (← elabProof args[0]? ty)
     let c := n ++ `proof ++ name
     addDecl (.thmDecl { name := c, levelParams := [], type := goal, value })
     if let .«theorem» .. := decl then siblings := (c, cert.ph) :: siblings

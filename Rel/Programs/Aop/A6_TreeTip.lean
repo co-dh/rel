@@ -55,8 +55,13 @@ rel_program aopA6_TreeTip where
     two : 1 ⟶ T ≜ ⟨⟨l3, l4⟩ bin, l5⟩ bin
     test two tips = {(∗,12)}
 
--- not ported yet: the relator laws of `G` (`G(𝟙) = 𝟙`, `G(R) G(S) = G(R S)`, `G(R)° = G(R°)`, `G(R ∩ S) ⊑ G(R) ∩ G(S)`):
--- proved generic in the functor as `Rel.Lang.Tm.gmap*_den`, but `G(R)` elaborates to the unfolded term, so a lemma
--- generic in `F` cannot be unified with the statement (FIXF-R4 handoff)
+    -- the relator laws of `G` (B&dM 5.1), each a lemma generic in the functor cited at `G`
+    theorem gmapId : G(𝟙) = 𝟙 by Rel.Lang.Tm.gmapId_den(G)
+    theorem gmapComp(R : α ⟶ β, S : β ⟶ γ) : G(R) G(S) = G(R S) by Rel.Lang.Tm.gmapComp_den(G)
+    theorem gmapConv(R : α ⟶ β) : G(R)° = G(R°) by Rel.Lang.Tm.gmapConv_den(G)
+    theorem gmapMeet(R : α ⟶ β, S : α ⟶ β) : G(R ∩ S) ⊑ G(R) ∩ G(S) by Rel.Lang.Tm.gmapMeet_den(G)
+    -- `𝟙` lax natural from `G` to itself, the theorem `idGLax(R : α ⟶ β) : G(R) idG ⊑ idG G(R)`
+    idG : G(α) ⟶ G(α) ≜ 𝟙
+    idG : G ⇝ G by Rel.Lang.Tm.gmapIdLax_den(G)
 
 end Rel.Programs

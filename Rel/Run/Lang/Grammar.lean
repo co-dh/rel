@@ -254,12 +254,14 @@ syntax (name := cTerm) rel : relStep
 syntax relLink := colGt withPosition(relStep) colGt withPosition(relStep)
 -- a hypothesis: `e = f`, `e ⊑ f`, or a test applied; above level 0, so no fixed point `μX : φ` starts one
 syntax relHyp := rel:1 (cmpOp rel:1)?
+-- `by lemma(G, …)` applies the lemma to the declared functors `G`, … first: a statement on `G(R)` holds the unfolded
+-- `PF.map`, from which no unifier recovers `G`, so the citation names it (`Embed.certify`)
 syntax (name := sTheorem) &"theorem " relWord ("(" relParam,+ ")")? (&" on " rel:max)? (&" if " relHyp,+ " then ")? (":")?
-  rel cmpOp rel (" := " &"calc" colGt withPosition(relStep) relLink+)? (" by " ident)? : relStmt
+  rel cmpOp rel (" := " &"calc" colGt withPosition(relStep) relLink+)? (" by " ident (noWs "(" relWord,+ ")")?)? : relStmt
 
 -- `φ : G₁ ⇝ G₂` (P4 = J, architecture §8.2): `φ` is lax natural from the relator `G₁` to `G₂`. It reads as the theorem
 -- `φLax(R : α ⟶ β) : G₁(R) φ ⊑ φ G₂(R)`, which `by lemma` certifies as any theorem's `by` does (`Embed.laxDecl`)
-syntax (name := sLax) relWord ":" relWord "⇝" relWord (" by " ident)? : relStmt
+syntax (name := sLax) relWord ":" relWord "⇝" relWord (" by " ident (noWs "(" relWord,+ ")")?)? : relStmt
 
 /-- A program's statements, each at its own position, read with the program's tokens (`relTokens`). -/
 @[run_parser_attribute_hooks] def relStmts : Parser := relTokens (many (withPosition (kwBack (categoryParser `relStmt 0))))

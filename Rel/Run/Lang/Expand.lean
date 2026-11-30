@@ -199,6 +199,8 @@ structure ThmChecks where
   premises : List Chk
   links : List CalcLink
   env : Option Env := none
+  /-- The functors `by lemma(G, …)` names, in order, which `certify` applies the lemma to. -/
+  functors : List ((b : Bool) × PF Obj b) := []
 
 def ThmChecks.ph (c : ThmChecks) : List QAtomicType := c.sig.vars.map (·.2)
 
@@ -1077,7 +1079,13 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
               (q, rename x, xs.map rename, c.elim (localSigs.lookup m) thmSigs)
             | .unfold .. => (q, rename x, [], none)
           let (c, sp) ← theoremChecks env p n ps (rename e) (rename f) eq premises links specs
-          specs := sp; ths := ths ++ [(p, c)]
+          -- the functors of `by lemma(G, …)`, each read from its `obj G(X) = …` as `pfRelator` reads `G(R)`
+          let functors ← ((proof.map (·.2)).getD []).mapM fun g => do
+            let some (xs, body) := env.pfs.lookup g |
+              throw ⟨p, s!"theorem `{n}` cites `{g}`: it is no functor `obj {g}(X) = …` in scope"⟩
+            let (⟨_, F⟩, _) ← (pfOfExp env s!"{g}(R)" xs [] body).run { objs := env.objs }
+            pure (⟨_, ← liftExcept (pfObjOf env.objs p F)⟩ : (b : Bool) × PF Obj b)
+          specs := sp; ths := ths ++ [(p, { c with functors })]
           localSigs := (n, c.sig) :: localSigs
         catch e =>
           if proof.isSome then throw e

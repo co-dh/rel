@@ -54,4 +54,10 @@ theorem Tm.gmapMeet_den {b : Bool} (F : PF Obj b) {A B : Obj} (R S : Tm A B) (ρ
   exact ⟨(F.map_den R ρ x y).2 (Core.Rel.le_iff.1 (F.relator.map_mono (Core.Rel.le_iff.2 fun _ _ h => h.1)) _ _ h),
     (F.map_den S ρ x y).2 (Core.Rel.le_iff.1 (F.relator.map_mono (Core.Rel.le_iff.2 fun _ _ h => h.2)) _ _ h)⟩
 
+/-- **`G(R) 𝟙 ⊑ 𝟙 G(R)`**: `𝟙` lax natural from `G` to itself, both sides `G(R)` (`comp_id`, `id_comp`). -/
+theorem Tm.gmapIdLax_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val) :
+    (Tm.comp (PF.map PF.tmAlg F fun _ => R) Tm.id).den ρ ⊑ (Tm.comp Tm.id (PF.map PF.tmAlg F fun _ => R)).den ρ := by
+  show Core.Rel.comp _ (Core.Rel.id _) ⊑ Core.Rel.comp (Core.Rel.id _) _
+  rw [Core.Rel.comp_id, Core.Rel.id_comp]; exact Core.Rel.le_refl _
+
 end Rel.Lang
