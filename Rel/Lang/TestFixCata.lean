@@ -21,6 +21,17 @@ rel_program fixCataNat where
     print d3
 
 #guard fixCataNat.prints == ["dz = {}", "d3 = {(a, 3)}"]
+
+/-- Whether a `hylo` node of `t` has a body `p` matches, read off the term `Tm.gen` runs. -/
+partial def hasHylo (p : {A B : Obj} → Nat → Tm A B → Bool) {A B : Obj} : Tm A B → Bool
+  | .hylo k _ b => p k b || hasHylo p b
+  | .call _ _ _ _ b => hasHylo p b
+  | .comp R S => hasHylo p R || hasHylo p S
+  | _ => false
+
+-- FIXF-10l: the numbered terms (`Code.program`), `α°` wrapped in slot calls (`call [] _slot.k`): `depth`'s body is
+-- `(α° ≫ F(k)) ≫ h` read through them (`Tm.CataPeel`), so `Tm.gen` runs it as `GenK.cata`
+#guard (Code.program fixCataNat.proof.input).1.any fun ⟨_, _, t⟩ => hasHylo (fun k b => (Tm.cataOf? k _ _ b).isSome) t
 #guard (fixCataNat.expanded.map fun (x, ⟨_, _, c⟩) => (x, match c with | .ok t => some t.n.toNat | .error _ => none)) ==
   [("s", some 9), ("three", some 1), ("dz", some 0), ("d3", some 1)]
 
@@ -67,16 +78,9 @@ rel_program fixTreeMapBin where
 
 #guard fixTreeMapBin.prints == ["dz = {}"]
 
-/-- Whether a `hylo` node of `t` has a body `Tm.treeMapOf?` matches: `T(f)` read off the term `Tm.gen` runs. -/
-partial def hasTreeMap {A B : Obj} : Tm A B → Bool
-  | .hylo k _ b => (Tm.treeMapOf? k b).isSome || hasTreeMap b
-  | .call _ _ _ _ b => hasTreeMap b
-  | .comp R S => hasTreeMap R || hasTreeMap S
-  | _ => false
-
 -- the numbered terms (`Code.program`, what `Tm.gen` runs): `inc`'s body, its closed parts wrapped in slot calls
 -- (`call [] _slot.k`), is `(α° ≫ F(k)) ≫ (F(s, 𝟙) ≫ α)` read through them (`Tm.Peel`)
-#guard (Code.program fixTreeMapBin.proof.input).1.any fun ⟨_, _, t⟩ => hasTreeMap t
+#guard (Code.program fixTreeMapBin.proof.input).1.any fun ⟨_, _, t⟩ => hasHylo (fun k b => (Tm.treeMapOf? k b).isSome) t
 -- `cmapOf?` refuses a map that is not `𝟙` at an `X` place
 #guard (Tm.cmapOf? .long (.X 0) (.X 0) Tm.zero).isNone
 
