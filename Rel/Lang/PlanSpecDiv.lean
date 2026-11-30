@@ -600,6 +600,32 @@ def AscPre {B : Obj} {n : USize} (x : Vals B n) : Prop :=
     ∀ es vs p k g f, ValsB.cols x = .ok es → kasc n es = .ok (vs, p) → kseen n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 n (some z) [(n, z), (n, g)] [] [] = .ok r
 
+/-- **`AscPre` holds** of every columns `x`: the `max` scan over `kseen`'s groups (`zMax_ok`), as `ranPre_total`. -/
+theorem ascPre_total {B : Obj} {n : USize} (x : Vals B n) : AscPre x := by
+  obtain ⟨z, hz, hr⟩ := zMax_ok n
+  exact ⟨z, hz, fun _ _ _ _ g _ _ _ hks => hr g (kseen_g hks).1 (kseen_g hks).2⟩
+
+/-- **The `cat` facts hold** of the concatenation's columns `Z`: `ascPre_total`, and `colMap .lt` of the grade `bp`
+    (`n` words, no null: `kasc_grade`, `kasc_plain`) against `colConst` (`colMap_ok`), as in `compPre_total`. -/
+theorem cat_total {B : Obj} {N : USize} (Z : Vals B N) (m : UInt64) {bs bv bp} (hbs : ValsB.cols Z = .ok bs)
+    (hka : kasc N bs = .ok (bv, bp)) :
+    AscPre Z ∧ ∃ k, colConst N m = .ok k ∧ ∃ o, colMap .lt N bp k = .ok o := by
+  refine ⟨ascPre_total Z, ?_⟩
+  obtain ⟨cs, hcs, hpg, -⟩ := kasc_grade hka (ValsB.cols_wf _ hbs)
+  obtain ⟨hperm, -⟩ := Rel.Verify.ascGrade_spec N.toNat (Rel.Verify.ascKeys N bs)
+  obtain ⟨md, pk, hk⟩ := colConst_ok N m
+  refine ⟨_, hk, colMap_ok rfl ?_ (by rw [colConst_raw hk]; simp) (kasc_plain hka) (colConst_plain hk).2
+    (fun i hi c => ⟨_, rfl⟩)⟩
+  rw [hpg]; simp [hperm.length_eq]
+
+/-- **The `addC` facts hold** of the gather `q` of a source `p` with no null (`kasc`'s grade): `q` has `K` words and no
+    null (`kgather_closed`, `kgather_noNul`), `colConst` always answers, and `.add` never fails (`colMap_ok`). -/
+theorem addC_total {K Qn : USize} {f p q : Enc} (m : UInt64) (hp : hasNul p = false) (h : kgather K f Qn p = .ok q) :
+    ∃ k, colConst K m = .ok k ∧ ∃ o, colMap .add K q k = .ok o := by
+  obtain ⟨md, pk, hk⟩ := colConst_ok K m
+  exact ⟨_, hk, colMap_ok rfl (Rel.Verify.kgather_closed h).2.1 (by rw [colConst_raw hk]; simp) (Rel.Verify.kgather_noNul h hp)
+    (colConst_plain hk).2 (fun i hi c => ⟨_, rfl⟩)⟩
+
 /-- The mask `colMap .eq` answers holds `0`/`1` words and no null, so `whereCol_agree` applies: the plan's `whereB`
     chain agrees with `whereCol` (`ldivOfB_builds`' `hkeep`, `hwh`). -/
 theorem whereC_total (Kv : USize) (cnt d bits : Enc) (M : USize) (sel : Enc) (hk : colMap .eq Kv cnt d = .ok bits)
@@ -642,14 +668,6 @@ structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC :
   hunion : ∀ (P : Tab B C) (V : Tab B B) (WC : Tab C C) (Tv : USize) (x' : Vals B Tv) (y' : Vals C Tv) (Cr U : Tab B C),
     P.WF → V.WF → WC.WF → Vals.cross V.key WC.key = .ok ⟨Tv, x', y'⟩ → Tab.cross V.key WC.key = .ok Cr →
     P.union Cr = .ok U → P.union ⟨Tv, x', y'⟩ = .ok U
-  comp : ∀ Q, (⟨r.n, r.val, r.key⟩ : Tab B A).compOne (⟨s.n, s.key, (s.key, s.val)⟩ : Tab A (.prod A C)) = .ok Q →
-    CompPre B A (.prod A C) (⟨r.n, r.val, r.key⟩ : Tab B A) (⟨s.n, s.key, (s.key, s.val)⟩ : Tab A (.prod A C)) ∧
-    CompPost B A (.prod A C) (⟨r.n, r.val, r.key⟩ : Tab B A) Q ∧
-    AscPre (B := .prod B C) (n := Q.n) (Q.key, (Q.val : Vals A Q.n × Vals C Q.n).2)
-  cat : ∀ {N : USize} (Z : Vals B N) bs bv bp, ValsB.cols Z = .ok bs → kasc N bs = .ok (bv, bp) →
-    AscPre Z ∧ ∃ k, colConst N r.n.toUInt64 = .ok k ∧ ∃ o, colMap .lt N bp k = .ok o
-  addC : ∀ (K Qn : USize) f p q, kgather K f Qn p = .ok q →
-    ∃ k, colConst K r.n.toUInt64 = .ok k ∧ ∃ o, colMap .add K q k = .ok o
 
 /-! `ldivOfB` then `kk`, cut into the continuations of its stages. Each stage theorem states its goal with `kk` innermost
 and `bind_assoc` cannot commute `kk` into `ldivOfB`'s pair matches (`simp` turns them into projections that the
@@ -745,9 +763,9 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
   unfold Tab.cross at hCr
   obtain ⟨⟨Tv, x', y'⟩, hcr, -⟩ := except_bind_ok hCr
   have hQN : Q.n.toNat ≤ 2 ^ 63 := by have := catRows_ok hcat; omega
-  obtain ⟨hpre, hpost, zA, hzA, hscA⟩ := hTot.comp Q hone
+  obtain ⟨zA, hzA, hscA⟩ := ascPre_total (B := .prod B C) (n := Q.n) (Q.key, (Q.val : Vals A Q.n × Vals C Q.n).2)
   obtain ⟨rrA, hsA⟩ := hscA es vs p k g f hes hka hks
-  obtain ⟨⟨zB, hzB, hscB⟩, hknB⟩ := hTot.cat Z bs bv bp hbs hka2
+  obtain ⟨⟨zB, hzB, hscB⟩, hknB⟩ := cat_total Z r.n.toUInt64 hbs hka2
   obtain ⟨rrB, hsB⟩ := hscB bs bv bp bk bg bf hbs hka2 hks2
   have hcO := hT.catOff
   have eR : r'.regs = r'.n :: (Cols.regs r'.key ++ Cols.regs r'.val) := by simp [TabB.regs, Cols.regs_append]
@@ -760,7 +778,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
   obtain ⟨hucn, gC⟩ := mapM_get_cons (eC ▸ hC)
   obtain ⟨-, gCv⟩ := mapM_split (ColsOf.regs_length (A := C) hck UC.key) gC
   rw [ldivOfB_cps]
-  refine ldivA_builds (r := r) (s := s) (r' := r') (s' := s') (fg := fg) (rs := rs) (out := out) hcO h63 (Q := Q) rfl hRk hRv hSk hSv hR hS hone hpre hpost hes hka hks hQN hzA hsA hseg h1 hgf hfo
+  refine ldivA_builds (r := r) (s := s) (r' := r') (s' := s') (fg := fg) (rs := rs) (out := out) hcO h63 (Q := Q) rfl hRk hRv hSk hSv hR hS hone (compPre_total _ _ _ _ _) (compPost_total _ _ _ _ _) hes hka hks hQN hzA hsA hseg h1 hgf hfo
     (kk := fun W K _ f p cnt => ldivR1 r' s' ub uc kk W K f p cnt) ?_
   intro fg2 W R a b c d e he hf ho hex hWk hWc hshK hshC hWn hWx hr5
   unfold ldivR1
@@ -786,7 +804,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
   obtain ⟨-, hr3⟩ := mapM_get_cons hr3
   obtain ⟨hCRf, hr3⟩ := mapM_get_cons hr3
   obtain ⟨hCodeg, -⟩ := mapM_get_cons hr3
-  obtain ⟨kc, hkc, o, ho'⟩ := hTot.addC _ _ _ _ _ hq
+  obtain ⟨kc, hkc, o, ho'⟩ := addC_total r.n.toUInt64 (kasc_plain hka) hq
   refine ldivSel_builds (B := B) (C := C) (Kv := k.toUSize) (Qn := Q.n) (n1 := r.n) (Nv := N) (bkv := bk.toUSize)
     (Mv := M) (Qk := Q.key) (Qc := (Q.val : Vals A Q.n × Vals C Q.n).2) (yk := yk) (yv := yv) (cs1 := W.key)
     (cs2 := W.val.drop s'.key.length) (fg := fg3) (rs := R2) (rK := a) (rF := c) (rP := d) (rcnt := e) (rN := a')
