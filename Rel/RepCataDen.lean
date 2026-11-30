@@ -888,6 +888,30 @@ theorem Tab.levels_slice_trees (T : Nat → (Obj.fix F).El) (hT : LevelTrees S L
   · rw [LevelTrees.unique hT hT' hlev hri h0 k hk, hT'v k hk]
   · rw [← hgd k hk]
 
+/-- **The level-by-level fold is `foldRel H` of the cell slice** (FIXF-11i; `cataRel_levels_fold` + `levels_slice_trees`): for every
+sorted node `k < T`, the forest node `v` it is has the preorder slice at its payload row `L.ri k` of length `size xs v`, which is a
+`TreeOK` tree, and the `L.nlev` rounds relate `keyN k` to `w` exactly when `foldRel H` of that slice does. No `T` in the statement. -/
+theorem Tab.cataRel_levels_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
+    ∀ k < L.T.toNat, ∃ v < xs.length, L.ri k = cellRow n.toNat SN (fun i => EN i - SN i) v ∧
+      ∃ hok : TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs v)),
+        ∀ w, cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) (keyN k) w ↔
+          foldRel H ⟨rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs v), hok⟩ w := by
+  obtain ⟨h0, hlev, hri, hch⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf htc hs hL
+  intro k hk
+  have hN : L.T.toNat < 2 ^ 64 := by
+    have := L.T.toNat_lt_size
+    have hU : USize.size ≤ 2 ^ 64 := by rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
+    omega
+  obtain ⟨T, hT⟩ := (Tab.cataRel_levels_trees (H := H) hSN hEN hxs hn63 hm63 hwf htc hs hL).2.1 (by omega)
+  obtain ⟨v, hv, hr, he, -⟩ := Tab.levels_slice_trees hSN hEN hxs hn63 hm63 hwf htc hs hL T hT k hk
+  have hok : TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs v)) := he ▸ (T k).2
+  refine ⟨v, hv, hr, hok, fun w => ?_⟩
+  have hTk : T k = ⟨rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs v), hok⟩ := Subtype.ext he
+  rw [cataRel_levels_fold hT hlev hri h0]
+  refine ⟨fun ⟨k', hk', hkk, hf⟩ => ?_, fun hf => ⟨k, hk, rfl, hTk ▸ hf⟩⟩
+  rw [← keyN_inj (by omega) (by omega) hkk, hTk] at hf
+  exact hf
+
 end Slice
 
 end Rel
