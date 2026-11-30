@@ -770,7 +770,7 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
       let fs := cert.functors.map fun ⟨b, F⟩ => Term.Arg.expr <| match σ with
         | none => Expand.pfExpr F
         | some σ => mkAppN (mkConst ``Rel.Lang.PF.inst) #[toExpr cert.ph, σ, toExpr b, Expand.pfExpr F]
-      let f ← Term.elabAppArgs (← mkConstWithFreshMVarLevels proof) #[] fs.toArray none false false
+      let f ← Term.elabAppArgs (← Meta.mkConstWithFreshMVarLevels proof) #[] fs.toArray none false false
       let n := (← Meta.forallTelescope (← Meta.inferType f) fun xs _ => pure xs.size) -
         (← Meta.forallTelescope ty fun xs _ => pure xs.size)
       let (ms, _, t) ← Meta.forallMetaBoundedTelescope (← Meta.inferType f) n

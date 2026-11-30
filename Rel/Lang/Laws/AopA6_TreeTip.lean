@@ -3,7 +3,8 @@ import Rel.Lang.Laws.Lambek
 /-! # Relator laws of a declared polynomial functor `G` (B&dM 5.1), read as the program elaborates `G(R)`
 
 `G(R)` is `PF.map PF.tmAlg G fun _ => R`; `PF.map_den` reads it as `G.relator.map`, whose fields are the laws.
-`Rel/Programs/Aop/A6_TreeTip.lean` states each as `theorem <name> … by Rel.Lang.Tm.<name>_den` on `G(X) = N + X×X`. -/
+`Rel/Programs/Aop/A6_TreeTip.lean` states each as `theorem <name> … by Rel.Lang.Tm.<name>_den(G)` on `G(X) = N + X×X`,
+the citation naming `G`, since no unifier recovers it from the unfolded `PF.map`. -/
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel

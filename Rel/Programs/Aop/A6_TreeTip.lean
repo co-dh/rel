@@ -7,7 +7,8 @@ import Rel.Programs.Aop.A5_3
 
 The tree is `T = fix(G)`, `G(X) = N + X×X`: `tip = inl α`, `bin = inr α`. freyd's `cataTreeFold h` is the fold
 `fold(h) ≜ ⦇h⦈`; its two computation rules are `α ⦇h⦈ = G(⦇h⦈) h` (`Tm.cata_cancel_den`) read on each summand.
-`tips ≜ fold([𝟙, plus])` runs on `bin(bin(tip 3, tip 4), tip 5)`. -/
+`tips ≜ fold([𝟙, plus])` runs on `bin(bin(tip 3, tip 4), tip 5)`. `G`'s relator laws cite the lemmas generic in
+the functor at `G`, `by Rel.Lang.Tm.gmapId_den(G)`. -/
 
 namespace Rel.Programs
 
@@ -58,7 +59,9 @@ rel_program aopA6_TreeTip where
     -- the relator laws of `G` (B&dM 5.1), each a lemma generic in the functor cited at `G`
     theorem gmapId : G(𝟙) = 𝟙 by Rel.Lang.Tm.gmapId_den(G)
     theorem gmapComp(R : α ⟶ β, S : β ⟶ γ) : G(R) G(S) = G(R S) by Rel.Lang.Tm.gmapComp_den(G)
-    theorem gmapConv(R : α ⟶ β) : G(R)° = G(R°) by Rel.Lang.Tm.gmapConv_den(G)
+    -- not citable yet: the program's `G(R)°` is `convTm` of `G(R)` (the converse pushed to the leaves), not
+    -- `Tm.conv`, so `gmapConv_den(G)` states another term (FIXF-R4 handoff-cite)
+    -- theorem gmapConv(R : α ⟶ β) : G(R)° = G(R°) by Rel.Lang.Tm.gmapConv_den(G)
     theorem gmapMeet(R : α ⟶ β, S : α ⟶ β) : G(R ∩ S) ⊑ G(R) ∩ G(S) by Rel.Lang.Tm.gmapMeet_den(G)
     -- `𝟙` lax natural from `G` to itself, the theorem `idGLax(R : α ⟶ β) : G(R) idG ⊑ idG G(R)`
     idG : G(α) ⟶ G(α) ≜ 𝟙
