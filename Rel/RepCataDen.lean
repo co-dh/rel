@@ -259,4 +259,213 @@ theorem cataRel_levels_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols
   funext key w
   exact propext ⟨fun ⟨k, _, h2, h3, h4⟩ => ⟨k, h2, h3, h4⟩, fun ⟨k, h2, h3, h4⟩ => ⟨k, Nat.zero_le _, h2, h3, h4⟩⟩
 
+/-! ## The trees the levels describe, built from the levels (FIXF-11c)
+
+`T k` is read off `L` alone: node `k` sits in one level block, its children are at `L.ck k j`, and its rows are its payload row
+followed by the rows of its children's trees. -/
+
+/-- Sorted row `k` lies in the block `[a, a + c)` of some level. -/
+def Levels.InBlk (L : Levels) (k : Nat) : Prop :=
+  ∃ (l : Nat) (a c a' : USize), L.bounds l = .ok (a, c, a') ∧ ∃ q < c.toNat, k = a.toNat + q
+
+theorem Levels.bounds_add {L : Levels}
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    {l : Nat} {a c a' : USize} (hb : L.bounds l = .ok (a, c, a')) : a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat := by
+  obtain ⟨a₀, c₀, a₀', hb₀, h⟩ := hlev l (Levels.bounds_ok hb).1
+  rw [hb] at hb₀
+  obtain ⟨rfl, rfl, rfl⟩ : a = a₀ ∧ c = c₀ ∧ a' = a₀' := by simpa using hb₀
+  exact h
+
+theorem Levels.start_eq {L : Levels} {l : Nat} {a c a' : USize} (hb : L.bounds l = .ok (a, c, a')) : L.start l = a.toNat := by
+  simp [Levels.start, hb]
+
+theorem Levels.InBlk.lt {L : Levels}
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    {k : Nat} (h : L.InBlk k) : k < L.T.toNat := by
+  obtain ⟨l, a, c, a', hb, q, hq, rfl⟩ := h
+  have := Levels.bounds_add hlev hb
+  omega
+
+theorem Levels.start_mono {L : Levels}
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) :
+    ∀ l₂ l₁, l₁ ≤ l₂ → l₂ ≤ L.nlev → L.start l₁ ≤ L.start l₂ := by
+  intro l₂
+  induction l₂ with
+  | zero =>
+    intro l₁ h _
+    obtain rfl : l₁ = 0 := by omega
+    exact Nat.le_refl _
+  | succ n ih =>
+    intro l₁ h1 h2
+    by_cases he : l₁ = n + 1
+    · subst he; exact Nat.le_refl _
+    · refine Nat.le_trans (ih l₁ (by omega) (by omega)) ?_
+      obtain ⟨a, c, a', hb, hbd, -⟩ := hlev n (by omega)
+      rw [Levels.start_succ hlev hb, Levels.start_eq hb]
+      omega
+
+/-- Level blocks are disjoint: a row in the blocks of levels `l₁ < l₂` lies past the first and before the end of it. -/
+theorem Levels.blk_lt {L : Levels}
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    {l₁ l₂ : Nat} {a₁ c₁ a₁' a₂ c₂ a₂' : USize} (h1 : L.bounds l₁ = .ok (a₁, c₁, a₁'))
+    (h2 : L.bounds l₂ = .ok (a₂, c₂, a₂')) (hl : l₁ < l₂) : a₁.toNat + c₁.toNat ≤ a₂.toNat := by
+  have hm := Levels.start_mono hlev l₂ (l₁ + 1) hl (Nat.le_of_lt (Levels.bounds_ok h2).1)
+  rw [Levels.start_succ hlev h1, Levels.start_eq h2] at hm
+  have := Levels.bounds_add hlev h1
+  omega
+
+theorem Levels.blk_unique {L : Levels}
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    {l₁ l₂ : Nat} {a₁ c₁ a₁' a₂ c₂ a₂' : USize} (h1 : L.bounds l₁ = .ok (a₁, c₁, a₁'))
+    (h2 : L.bounds l₂ = .ok (a₂, c₂, a₂')) {k : Nat} (hk1 : a₁.toNat ≤ k ∧ k < a₁.toNat + c₁.toNat)
+    (hk2 : a₂.toNat ≤ k ∧ k < a₂.toNat + c₂.toNat) : l₁ = l₂ := by
+  rcases Nat.lt_trichotomy l₁ l₂ with hl | hl | hl
+  · have := Levels.blk_lt hlev h1 h2 hl; omega
+  · exact hl
+  · have := Levels.blk_lt hlev h2 h1 hl; omega
+
+open Classical in
+/-- The level of sorted row `k` (`0` outside every block). -/
+noncomputable def Levels.lvl (L : Levels) (k : Nat) : Nat := if h : L.InBlk k then h.choose else 0
+
+theorem Levels.lvl_eq {L : Levels}
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    {l : Nat} {a c a' : USize} (hb : L.bounds l = .ok (a, c, a')) {q : Nat} (hq : q < c.toNat) :
+    L.lvl (a.toNat + q) = l := by
+  have h : L.InBlk (a.toNat + q) := ⟨l, a, c, a', hb, q, hq, rfl⟩
+  unfold Levels.lvl
+  rw [dif_pos h]
+  obtain ⟨a₂, c₂, a₂', h2, q₂, hq₂, e⟩ := h.choose_spec
+  exact Levels.blk_unique hlev h2 hb (k := a.toNat + q) ⟨by omega, by omega⟩ ⟨by omega, by omega⟩
+
+/-- The sorted key of the `j`-th child of sorted row `k`: the next level's start, the side word of `k`, and `j`. -/
+noncomputable def Levels.ck (L : Levels) (k j : Nat) : Nat := L.start (L.lvl k + 1) + L.so k + j
+
+theorem Levels.ck_eq {L : Levels}
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    {l : Nat} {a c a' : USize} (hb : L.bounds l = .ok (a, c, a')) {q : Nat} (hq : q < c.toNat) (j : Nat) :
+    L.ck (a.toNat + q) j = a'.toNat + L.so (a.toNat + q) + j := by
+  rw [Levels.ck, Levels.lvl_eq hlev hb hq, Levels.start_succ hlev hb]
+
+/-- The rows of the tree of sorted row `k` with `f` levels of fuel: its payload row, then the rows of its children's trees. -/
+noncomputable def treeRows {F : PF Obj true} {m : USize} (S : PF.Cols false F m) (L : Levels) : Nat → Nat → List F.Sh.1
+  | 0, _ => []
+  | f + 1, k =>
+    if h : L.ri k < m.toNat then
+      PF.row S ⟨L.ri k, h⟩ :: ((List.range (F.Sh.2 (PF.row S ⟨L.ri k, h⟩))).map fun j => treeRows S L f (L.ck k j)).flatten
+    else []
+
+section Trees
+variable {F : PF Obj true} {m : USize} {S : PF.Cols false F m} {L : Levels}
+
+/-- The children of a node in a block lie in the next level's block, past the node. -/
+theorem child_blk
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    (hch : ∀ l (a c a' : USize), L.bounds l = .ok (a, c, a') → ∀ q < c.toNat, ∀ i : Fin m.toNat, L.ri (a.toNat + q) = i.1 →
+      ∀ j < F.Sh.2 (PF.row S i), ∃ a2 c2 a2' : USize, L.bounds (l + 1) = .ok (a2, c2, a2') ∧ a2.toNat = a'.toNat ∧
+        L.so (a.toNat + q) + j < c2.toNat)
+    {k : Nat} (hk : L.InBlk k) (h : L.ri k < m.toNat) {j : Nat} (hj : j < F.Sh.2 (PF.row S ⟨L.ri k, h⟩)) :
+    L.InBlk (L.ck k j) ∧ k < L.ck k j := by
+  obtain ⟨l, a, c, a', hb, q, hq, rfl⟩ := hk
+  obtain ⟨hbd, -⟩ := Levels.bounds_add hlev hb
+  obtain ⟨a2, c2, a2', hb2, ha2, hs⟩ := hch l a c a' hb q hq ⟨L.ri (a.toNat + q), h⟩ rfl j hj
+  rw [Levels.ck_eq hlev hb hq]
+  exact ⟨⟨l + 1, a2, c2, a2', hb2, L.so (a.toNat + q) + j, hs, by omega⟩, by omega⟩
+
+theorem treeRows_fuel
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    (hch : ∀ l (a c a' : USize), L.bounds l = .ok (a, c, a') → ∀ q < c.toNat, ∀ i : Fin m.toNat, L.ri (a.toNat + q) = i.1 →
+      ∀ j < F.Sh.2 (PF.row S i), ∃ a2 c2 a2' : USize, L.bounds (l + 1) = .ok (a2, c2, a2') ∧ a2.toNat = a'.toNat ∧
+        L.so (a.toNat + q) + j < c2.toNat) :
+    ∀ f f' k, L.InBlk k → L.T.toNat - k ≤ f → L.T.toNat - k ≤ f' → treeRows S L f k = treeRows S L f' k := by
+  intro f
+  induction f with
+  | zero => intro f' k hk h1 _; have := hk.lt hlev; omega
+  | succ f ih =>
+    intro f' k hk h1 h2
+    cases f' with
+    | zero => have := hk.lt hlev; omega
+    | succ f' =>
+      have hkT := hk.lt hlev
+      by_cases h : L.ri k < m.toNat
+      · simp only [treeRows, dif_pos h]
+        refine congrArg _ (congrArg _ (List.map_congr_left fun j hj => ?_))
+        obtain ⟨hc, hlt⟩ := child_blk hlev hch hk h (List.mem_range.1 hj)
+        exact ih f' _ hc (by omega) (by omega)
+      · simp only [treeRows, dif_neg h]
+
+theorem treeRows_ok
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    (hri : ∀ q < L.T.toNat, L.ri q < m.toNat)
+    (hch : ∀ l (a c a' : USize), L.bounds l = .ok (a, c, a') → ∀ q < c.toNat, ∀ i : Fin m.toNat, L.ri (a.toNat + q) = i.1 →
+      ∀ j < F.Sh.2 (PF.row S i), ∃ a2 c2 a2' : USize, L.bounds (l + 1) = .ok (a2, c2, a2') ∧ a2.toNat = a'.toNat ∧
+        L.so (a.toNat + q) + j < c2.toNat) :
+    ∀ f k, L.InBlk k → L.T.toNat - k ≤ f → TreeOK F.Sh.2 (treeRows S L f k) := by
+  intro f
+  induction f with
+  | zero => intro k hk h1; have := hk.lt hlev; omega
+  | succ f ih =>
+    intro k hk h1
+    have hkT := hk.lt hlev
+    have h := hri k hkT
+    simp only [treeRows, dif_pos h]
+    have e := treeNeed_flatten F.Sh.2 ((List.range (F.Sh.2 (PF.row S ⟨L.ri k, h⟩))).map fun j => treeRows S L f (L.ck k j))
+      (fun l hl => by
+        obtain ⟨j, hj, rfl⟩ := List.mem_map.1 hl
+        obtain ⟨hc, hlt⟩ := child_blk hlev hch hk h (List.mem_range.1 hj)
+        exact ih _ hc (by omega))
+    rw [List.length_map, List.length_range] at e
+    show treeNeed F.Sh.2 (0 + F.Sh.2 (PF.row S ⟨L.ri k, h⟩)) _ = some 0
+    simpa using e
+
+open Classical in
+/-- `T k` for a row in a block is the tree `treeRows` describes; off the blocks an arbitrary tree. -/
+noncomputable def treeAt (hne : Nonempty (Obj.fix F).El)
+    (hok : ∀ k, L.InBlk k → TreeOK F.Sh.2 (treeRows S L L.T.toNat k)) (k : Nat) : (Obj.fix F).El :=
+  if h : L.InBlk k then ⟨treeRows S L L.T.toNat k, hok k h⟩ else Classical.choice hne
+
+/-- **The levels describe trees** (`LevelTrees`): from the per-level bounds, the payload rows and the children keys, `treeAt`
+is a tree map for every sorted row, built from the levels alone. -/
+theorem levelTrees_exists
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    (hri : ∀ q < L.T.toNat, L.ri q < m.toNat)
+    (hch : ∀ l (a c a' : USize), L.bounds l = .ok (a, c, a') → ∀ q < c.toNat, ∀ i : Fin m.toNat, L.ri (a.toNat + q) = i.1 →
+      ∀ j < F.Sh.2 (PF.row S i), ∃ a2 c2 a2' : USize, L.bounds (l + 1) = .ok (a2, c2, a2') ∧ a2.toNat = a'.toNat ∧
+        L.so (a.toNat + q) + j < c2.toNat)
+    (hne : Nonempty (Obj.fix F).El) : ∃ T, LevelTrees S L T := by
+  have hok : ∀ k, L.InBlk k → TreeOK F.Sh.2 (treeRows S L L.T.toNat k) := fun k hk =>
+    treeRows_ok hlev hri hch _ k hk (by omega)
+  refine ⟨treeAt hne hok, ?_⟩
+  intro l a c a' hb q hq i hi
+  obtain ⟨hbd, -⟩ := Levels.bounds_add hlev hb
+  have hk : L.InBlk (a.toNat + q) := ⟨l, a, c, a', hb, q, hq, rfl⟩
+  have hkT := hk.lt hlev
+  have hm : L.ri (a.toNat + q) < m.toNat := hri _ hkT
+  have hfi : (⟨L.ri (a.toNat + q), hm⟩ : Fin m.toNat) = i := Fin.ext hi
+  refine ⟨fun j hj => ?_, fun ts hts hts' => ?_⟩
+  · obtain ⟨a2, c2, a2', hb2, ha2, hs⟩ := hch l a c a' hb q hq i hi j hj
+    have := Levels.bounds_add hlev hb2
+    omega
+  · apply Subtype.ext
+    have hv : ∀ k, L.InBlk k → (treeAt hne hok k).1 = treeRows S L L.T.toNat k := fun k hk => by simp [treeAt, hk]
+    rw [hv _ hk]
+    obtain ⟨f, hf⟩ : ∃ f, L.T.toNat = f + 1 := ⟨L.T.toNat - 1, by omega⟩
+    show _ = (F.split (F.join (PF.row S i) ts hts)).1 :: ((F.split (F.join (PF.row S i) ts hts)).2.map (·.1)).flatten
+    rw [F.split_join]
+    rw [hf]
+    simp only [treeRows, dif_pos hm, hfi]
+    refine congrArg _ (congrArg _ ?_)
+    apply List.ext_getElem
+    · simp [hts]
+    · intro j h1 h2
+      have hj : j < F.Sh.2 (PF.row S i) := by simpa using h1
+      have hj' : j < F.Sh.2 (PF.row S ⟨L.ri (a.toNat + q), hm⟩) := by rw [hfi]; exact hj
+      obtain ⟨hc, hlt⟩ := child_blk hlev hch hk hm hj'
+      rw [Levels.ck_eq hlev hb hq j] at hc hlt
+      simp only [List.getElem_map, List.getElem_range]
+      rw [Levels.ck_eq hlev hb hq j, hts' j (by simpa using h2), hv _ hc]
+      exact treeRows_fuel hlev hch f L.T.toNat _ hc (by omega) (by omega)
+
+end Trees
+
 end Rel
