@@ -1,4 +1,5 @@
 import Rel.Lang.Laws.EstUnion
+import Rel.Lang.Laws.Relator
 import Rel.Lang.PreludeConcat
 import Rel.Lang.PreludeDfn
 import Rel.Lang.PreludeLoop
@@ -202,24 +203,7 @@ theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val)
 /-- `F` is a functor on `mapDen`: `F(T) F(U) = F(T U)`. -/
 theorem mapDen_comp {A B C : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (U : Core.Rel (Obj.El B) (Obj.El C)) :
     mapDen T ≫ mapDen U = mapDen (T ≫ U) := by
-  funext xs zs; apply propext
-  show (∃ ys, mapDen T xs ys ∧ mapDen U ys zs) ↔ mapDen (T ≫ U) xs zs
-  constructor
-  · rintro ⟨ys, h1, h2⟩
-    obtain ⟨hl, hT⟩ := (mapDen_iff _ _ _).1 h1
-    obtain ⟨hl', hU⟩ := (mapDen_iff _ _ _).1 h2
-    exact (mapDen_iff _ _ _).2 ⟨hl'.trans hl, fun t ht ht' =>
-      ⟨ys[t]'(by omega), hT t ht (by omega), hU t (by omega) ht'⟩⟩
-  · intro h0
-    obtain ⟨hl, h⟩ := (mapDen_iff _ _ _).1 h0
-    have h' := fun t : Fin xs.length => h t t.2 (by omega)
-    obtain ⟨f, hf⟩ : ∃ f : Fin xs.length → B.El, ∀ t : Fin xs.length,
-        T (xs[t.1]'t.2) (f t) ∧ U (f t) (zs[t.1]'(by omega)) :=
-      ⟨fun t => Classical.choose (h' t), fun t => Classical.choose_spec (h' t)⟩
-    refine ⟨List.ofFn f, (mapDen_iff _ _ _).2 ⟨by simp, fun t ht ht' => ?_⟩,
-      (mapDen_iff _ _ _).2 ⟨by simp [hl], fun t ht ht' => ?_⟩⟩
-    · simpa using (hf ⟨t, ht⟩).1
-    · simpa using (hf ⟨t, by omega⟩).2
+  rw [mapDen_eq_listRelator, mapDen_eq_listRelator, mapDen_eq_listRelator]; exact listRelator.map_comp T U
 
 /-- `F(T) F(U) = F(T U)` as the program elaborates it. -/
 theorem Tm.Fcomp_den {A B C : Obj} (ρ : Val) :

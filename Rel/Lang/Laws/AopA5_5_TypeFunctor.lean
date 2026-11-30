@@ -16,18 +16,11 @@ theorem Tm.fmap_den (ρ : Val) {A B : Obj} (R : Tm A B) :
     (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ = mapDen (R.den ρ) := by
   simp only [Tm.den, Tm.argDen]; exact Prim.den_mapRow _
 
-theorem mapDen_id (A : Obj) : mapDen (𝟙 (Obj.El A)) = 𝟙 (Obj.El (.arr A)) :=
-  Core.Rel.ext fun xs ys => by
-    rw [mapDen_iff]
-    constructor
-    · rintro ⟨hl, h⟩
-      exact List.ext_getElem hl.symm fun t h1 h2 => h t h1 h2
-    · rintro (rfl : xs = ys); exact ⟨rfl, fun t _ _ => rfl⟩
+theorem mapDen_id (A : Obj) : mapDen (𝟙 (Obj.El A)) = 𝟙 (Obj.El (.arr A)) := by
+  rw [mapDen_eq_listRelator]; exact listRelator.map_id _
 
-theorem mapDen_recip {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) : (mapDen T)° = mapDen T° :=
-  Core.Rel.ext fun ys xs => by
-    show mapDen T xs ys ↔ mapDen T° ys xs; rw [mapDen_iff, mapDen_iff]; exact ⟨fun ⟨hl, h⟩ => ⟨hl.symm, fun t h1 h2 => h t h2 h1⟩,
-      fun ⟨hl, h⟩ => ⟨hl.symm, fun t h1 h2 => h t h2 h1⟩⟩
+theorem mapDen_recip {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) : (mapDen T)° = mapDen T° := by
+  rw [mapDen_eq_listRelator, mapDen_eq_listRelator]; exact (listRelator.map_recip T).symm
 
 theorem Tm.fmap_id_den {A : Obj} (ρ : Val) :
     (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr A)) (Tm.id (A := A))).den ρ = (Tm.id (A := .arr A)).den ρ := by
