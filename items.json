@@ -5075,7 +5075,8 @@
     ],
     "content": "步 10：<code>Tab.cataRounds</code>：<code>⦇h⦈</code> 在 <code>fix F</code> 列上按层运行（函数快路与关系路）；<code>Tab.parents</code> 只给检查与显示",
     "note": "run path = `GenK.cata` for `F.places ≤ 1` (973dd15); open: `α°` and fused run at ≥ 2 places (FIXF-R1, FIXF-R6, FIXF-R7)",
-    "what": "实现树上的折叠：从最深一层往上，每层用现有的五个 kernel 一次算完。"
+    "what": "实现树上的折叠：从最深一层往上，每层用现有的五个 kernel 一次算完。",
+    "hold": "open work moved to FIXF-R6/R7 (owner plan 2026-11-30); the one-place run path is done (973dd15)"
   },
   {
     "id": "FIXF-11",
