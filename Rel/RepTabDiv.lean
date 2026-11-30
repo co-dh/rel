@@ -1782,19 +1782,6 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
       ∃ L : List Nat, L.Pairwise (· < ·) ∧ (∀ j, j ∈ L ↔ ∃ hj : j < r.n.toNat, r.key.row ⟨j, hj⟩ = a) ∧
         ys = L.map fun j => if hj : j < r.n.toNat then r.val.row ⟨j, hj⟩ else B.dflt := by
   dsimp only [Tab.lamOf] at h
-  split at h
-  · rename_i hr0
-    unfold Tab.nil at h; simp only [bind, Except.bind] at h
-    split at h; · cases h
-    rename_i z hz; split at h; · cases h
-    refine ⟨_, h, ⟨wD, trivial, trivial, fun i _ => by simp [ColB.get, Arr.zeros_get hz], Vals.none_wf _ ‹_›⟩, fun a ys => ?_⟩
-    simp only [Tab.Holds, ValsB.row]
-    constructor
-    · rintro ⟨i, h1, h2⟩
-      exact ⟨⟨i, h1⟩, [], List.Pairwise.nil, fun j => ⟨nofun, fun ⟨hj, _⟩ => absurd hj (by omega)⟩, h2.symm⟩
-    · rintro ⟨⟨i, h1⟩, L, -, hL, rfl⟩
-      have : L = [] := List.eq_nil_iff_forall_not_mem.2 fun j hj => by obtain ⟨hj', _⟩ := (hL j).1 hj; omega
-      subst this; exact ⟨i, h1, rfl⟩
   simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨N, hcat, h⟩ := h; try dsimp only at h
   split at h; · cases h
@@ -1806,9 +1793,13 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨k, g, f⟩, hseen, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨lt, hlt, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨cD, hcD, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨m, pay⟩, hpay, h⟩ := h; try dsimp only at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨mc, hmc, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨lo0, hlo0, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨lo, hlo, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨c1, hc1, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨cnt, hcnt, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨hi0, hhi0, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨hi, hhi, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨b, hb, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨M, sel⟩, hwh, h⟩ := h; try dsimp only at h
@@ -1958,14 +1949,34 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
         have := ((sgR q).2 ⟨h1.1, hc⟩).2.2; omega
       exact ⟨q, List.mem_range'_1.2 ⟨h2, by omega⟩, by omega⟩
   ------------------------------------------------------------------ the words `lo`, `hi`, the kept groups
-  have hlow : ∀ G < k, (raw .i64 k.toUSize lo.enc)[G]?.getD 0 = (Fs G + cDN G).toUInt64 := fun G hG => by
-    have e := (colMap_raw (colArr_ok hlo)).2.2.2 G (by omega)
+  have hlow0 : ∀ G < k, (raw .i64 k.toUSize lo0.enc)[G]?.getD 0 = (Fs G + cDN G).toUInt64 := fun G hG => by
+    have e := (colMap_raw (colArr_ok hlo0)).2.2.2 G (by omega)
     rw [hfw G hG, hcDw G hG] at e; simp only [Op.eval, Except.ok.injEq] at e
     rw [← e, hFs]; exact (UInt64.ofNat_add _ _).symm
-  have hhiw : ∀ G < k, (raw .i64 k.toUSize hi.enc)[G]?.getD 0 = (Fs G + cntN G).toUInt64 := fun G hG => by
-    have e := (colMap_raw (colArr_ok hhi)).2.2.2 G (by omega)
+  have hhiw0 : ∀ G < k, (raw .i64 k.toUSize hi0.enc)[G]?.getD 0 = (Fs G + cntN G).toUInt64 := fun G hG => by
+    have e := (colMap_raw (colArr_ok hhi0)).2.2.2 G (by omega)
     rw [hfw G hG, hcntw G hG] at e; simp only [Op.eval, Except.ok.injEq] at e
     rw [← e, hFs]; exact (UInt64.ofNat_add _ _).symm
+  -- the payload's row count `m` is `r.n` or `N`; the bounds are clamped to it (`min` with the constant `mc`)
+  have hmN : m.toNat ≤ N.toNat := by
+    split at hpay
+    · cases hpay; omega
+    · rw [Except.bind_eq_ok'] at hpay; obtain ⟨_, -, hpay⟩ := hpay
+      rw [Except.bind_eq_ok'] at hpay; obtain ⟨_, -, hpay⟩ := hpay
+      cases hpay; omega
+  have hmU : m.toUInt64 = m.toNat.toUInt64 := UInt64.toNat_inj.mp (by simp <;> omega)
+  have hclamp : ∀ {x y : Arr .i64 k.toUSize} {w : Nat → Nat},
+      colArr .min k.toUSize x.enc mc.enc (hF := Or.inr (nulFree₂ x.plain mc.plain)) = .ok y →
+      (∀ G < k, (raw .i64 k.toUSize x.enc)[G]?.getD 0 = (w G).toUInt64) → (∀ G < k, w G < 2 ^ 63) →
+      ∀ G < k, (raw .i64 k.toUSize y.enc)[G]?.getD 0 = (min (w G) m.toNat).toUInt64 := by
+    intro x y w hxy hw hw63 G hG
+    have e := (colMap_raw (colArr_ok hxy) (hF := Or.inr (nulFree₂ x.plain mc.plain))).2.2.2 G (by omega)
+    rw [hw G hG, colConst_raw (constArr_ok hmc), Array.getElem?_replicate, if_pos (by omega), Option.getD_some, hmU,
+      eval_min_nat (by rw [toNat_toUInt64 (by have := hw63 G hG; omega)]; exact hw63 G hG) (by rw [toNat_toUInt64 (by omega)]; omega),
+      Except.ok.injEq, toNat_toUInt64 (by omega), toNat_toUInt64 (by have := hw63 G hG; omega)] at e
+    rw [← e]; split <;> congr 1 <;> omega
+  have hlow := hclamp hlo hlow0 fun G hG => by have := hcN G hG; have := hle G; omega
+  have hhiw := hclamp hhi hhiw0 fun G hG => by have := hcN G hG; omega
   have hbw : ∀ G < k, (raw .i64 k.toUSize b)[G]?.getD 0 = if 0 < cDN G then 1 else 0 := fun G hG => by
     have e := (colMap_post hb).2 G (by omega)
     have := hle G; have := hcN G hG
@@ -2009,14 +2020,14 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
     have e' := congrArg Int64.toUInt64 e; simp only [UInt64.toUInt64_toInt64] at e'
     rw [e', hw i.1 (by omega)]; rw [hi]
   ------------------------------------------------------------------ the rows of the table before `canon`
-  have key : ∀ {m : USize} (y : Vals B m), (∀ q (hq : q < N.toNat), n.toNat ≤ ps[q]?.getD 0 →
+  have key : ∀ (y : Vals B m), (∀ q (hq : q < N.toNat), n.toNat ≤ ps[q]?.getD 0 →
         ∃ hm : q < m.toNat, ∃ hj : ps[q]?.getD 0 - n.toNat < r.n.toNat, y.row ⟨q, hm⟩ = r.val.row ⟨_, hj⟩) →
       ∀ {xk : Vals A M} {alo ahi : Arr .i64 M}, ValsB.gather M iD D = .ok xk → Arr.gather M sel lo = .ok alo →
         Arr.gather M sel hi = .ok ahi → ∀ a ys,
         (Tab.mk M xk ⟨m, alo, ahi, y⟩ : Tab A (.arr B)).Holds a ys ↔ (∃ i, D.row i = a) ∧
           ∃ L : List Nat, L.Pairwise (· < ·) ∧ (∀ j, j ∈ L ↔ ∃ hj : j < r.n.toNat, r.key.row ⟨j, hj⟩ = a) ∧
             ys = L.map fun j => if hj : j < r.n.toNat then r.val.row ⟨j, hj⟩ else B.dflt := by
-    intro m y hy xk alo ahi hxk halo hahi a ys
+    intro y hy xk alo ahi hxk halo hahi a ys
     have walo := hgat halo hlow
     have wahi := hgat hahi hhiw
     have hcell : ∀ j (hj : j < M.toNat), ValsB.row (o := false) (A := .arr B) ⟨m, alo, ahi, y⟩ ⟨j, hj⟩ =
@@ -2031,6 +2042,8 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
       by_cases hne : cDN G < cntN G
       · obtain ⟨hqN, -, hnq⟩ := hLin G hG (Fs G + cntN G - 1) (by omega) (by omega)
         obtain ⟨hm, -, -⟩ := hy _ hqN hnq
+        rw [Nat.min_eq_left (show Fs G + cDN G ≤ m.toNat by omega)] at wl
+        rw [Nat.min_eq_left (show Fs G + cntN G ≤ m.toNat by omega)] at wh
         have e1 : cellStart (raw .i64 M alo.enc) j.toUInt64 = Fs G + cDN G := by
           unfold cellStart; rw [hjU, wl, toInt64_toInt_nat (by omega)]; omega
         have e2 : cellLen (raw .i64 M alo.enc) (raw .i64 M ahi.enc) j.toUInt64 =
@@ -2088,22 +2101,22 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
       congr 1
       exact pairwise_eq_of_mem Nat.lt_irrefl (fun _ _ => Nat.lt_asymm) (hLp G hG) hLp' fun j' => by
         rw [hLm G hG hi0, hLm' j', hDi]
-  ------------------------------------------------------------------ the payload: `r.val` at `p - n`
-  rw [Except.bind_eq_ok'] at h; obtain ⟨mx, hmx, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨y, hy, h⟩ := h
+  ------------------------------------------------------------------ the payload: `r.val` itself at `r.n = 0`, else at `p - n`
   rw [Except.bind_eq_ok'] at h; obtain ⟨xk, hxk, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨alo, halo, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨ahi, hahi, h⟩ := h
-  -- the cell of a kept group `G` is `[Fs G + cDN G, Fs G + cntN G)`, inside the `N` sorted rows (`hcN`)
-  refine ⟨_, h, ⟨Vals.gather_wf hxk wD, trivial, trivial, fun j _ => ?_, Vals.gather_wf hy wr.2⟩,
-    key y (fun q hq hnq => ?_) hxk halo hahi⟩
-  · obtain ⟨hG, -⟩ := hselj j.1 j.2
-    have wl := hgat halo hlow j.1 j.2; have wh := hgat hahi hhiw j.1 j.2
-    generalize ((raw .i64 M sel)[j.1]?.getD 0).toNat = G at hG wl wh
-    have hcN' := hcN G hG; have hle' := hle G
-    simp only [ColB.get, Arr.get_i64]; rw [wl, wh, toInt64_toInt_nat (by omega), toInt64_toInt_nat (by omega)]
-    omega
-  · have hs63 : ps[q]?.getD 0 - n.toNat < 2 ^ 63 := by have := hpsN q hq; omega
+  have wpay : Vals.WF pay ∧ ∀ q (hq : q < N.toNat), n.toNat ≤ ps[q]?.getD 0 →
+      ∃ hm : q < m.toNat, ∃ hj : ps[q]?.getD 0 - n.toNat < r.n.toNat, pay.row ⟨q, hm⟩ = r.val.row ⟨_, hj⟩ := by
+    split at hpay
+    · rename_i hr0
+      cases hpay
+      have := congrArg USize.toNat hr0; simp only [USize.toNat_zero] at this
+      exact ⟨wr.2, fun q hq hnq => absurd (hpsN q hq) (by omega)⟩
+    rw [Except.bind_eq_ok'] at hpay; obtain ⟨mx, hmx, hpay⟩ := hpay
+    rw [Except.bind_eq_ok'] at hpay; obtain ⟨y, hy, hpay⟩ := hpay
+    cases hpay
+    refine ⟨Vals.gather_wf hy wr.2, fun q hq hnq => ?_⟩
+    have hs63 : ps[q]?.getD 0 - n.toNat < 2 ^ 63 := by have := hpsN q hq; omega
     have hmxw : (raw .i64 N mx)[q]?.getD 0 = (ps[q]?.getD 0 - n.toNat).toUInt64 := by
       -- one `kscan`: `p + (0 - n)`, then `max` with `0` (`colMap_chain`)
       obtain ⟨-, -, -, hr⟩ := colMap_chain hmx
@@ -2124,6 +2137,14 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
     simp only at hi
     rw [hmxw, toNat_toUInt64 (by omega)] at hi
     exact ⟨hq, by omega, by rw [e]; congr 1; exact Fin.ext hi.symm⟩
+  -- the cell of a kept group `G` is `[Fs G + cDN G, Fs G + cntN G)` clamped to the payload's `m` rows
+  refine ⟨_, h, ⟨Vals.gather_wf hxk wD, trivial, trivial, fun j _ => ?_, wpay.1⟩, key pay wpay.2 hxk halo hahi⟩
+  obtain ⟨hG, -⟩ := hselj j.1 j.2
+  have wl := hgat halo hlow j.1 j.2; have wh := hgat hahi hhiw j.1 j.2
+  generalize ((raw .i64 M sel)[j.1]?.getD 0).toNat = G at hG wl wh
+  have hcN' := hcN G hG; have hle' := hle G
+  simp only [ColB.get, Arr.get_i64]; rw [wl, wh, toInt64_toInt_nat (by omega), toInt64_toInt_nat (by omega)]
+  omega
 
 
 /-- **`lam D R` denotes `Λ(R)` on the keys `D`, each cell in `R`'s order codes**: `a` of `D` to the list `ys` of its

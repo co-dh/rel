@@ -126,6 +126,13 @@ theorem eval_lt_nat {x y : Nat} (hx : x < 2 ^ 63) (hy : y < 2 ^ 63) :
   show Except.ok (if decide (x.toUInt64.toInt64 < y.toUInt64.toInt64) = true then 1 else 0) = _
   simp only [decide_eq_true_eq, e]
 
+/-- `min` of two words below `2^63`, signed as `Op.eval` reads them. -/
+theorem eval_min_nat {a x : UInt64} (ha : a.toNat < 2 ^ 63) (hx : x.toNat < 2 ^ 63) :
+    Op.eval .min a x = .ok (if x.toNat < a.toNat then x else a) := by
+  show Except.ok (if x.toInt64 < a.toInt64 then x else a) = _
+  simp only [Int64.lt_iff_toInt_lt, toInt64_toInt ha, toInt64_toInt hx]
+  simp
+
 theorem eval_max {a x : UInt64} (ha : a.toNat < 2 ^ 63) (hx : x.toNat < 2 ^ 63) :
     Op.eval .max a x = .ok (if a.toNat < x.toNat then x else a) := by
   show Except.ok (if a.toInt64 < x.toInt64 then x else a) = _
