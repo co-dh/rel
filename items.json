@@ -5482,11 +5482,11 @@
   },
   {
     "id": "FIXF-R2",
-    "mark": "○",
-    "sha": null,
+    "mark": "✓",
+    "sha": "f13af83",
     "deps": [],
     "content": "R2 (decision A): `d` in `ValsB.WFOn` at `.fix`; then drop the per-call `ValsB.treeCheck`.",
-    "note": "Add to the `.fix` arm of `ValsB.WFOn` (`Rel/RepCanon.lean:565-567`, the `_`) the clause: for each owned cell, `d − d[lo]` is the preorder depth of the row (`d[i]` = steps from row i to the root of its tree; the Prop `treeCheck_fix`, `Rel/RepLevels.lean:776-808`, already extracts from a passing check). Producers prove it: `α` (`Vals.alpha_spec`, `Rel/RepAlpha.lean:324-364`), `α°` and `gather` (payload unchanged), `concat` (payload appended), `T(f)` (`d` untouched); `input` keeps the check (1ce661f). Then delete the `ValsB.treeCheck` call in `GenK.cata` (`Rel/Run/Lang/GenK.lean:362`) and in `Tab.treeMap` (`Rel/Run/TreeMap.lean:29`); `α°` (FIXF-R1) never gets one. Fallout: the files of FIXF-7b-7g (`RepCanon`, `RepCols`, `RepStruct`, `RepPack`, `TableIO`); that pass took 20 commits in 70 minutes the first time. Plan: one opus agent lands the clause and the first file, then one sonnet agent per file (sub-steps on one file run in sequence). Before FIXF-R1. Reuses `treeCheck_fix`, `Vals.alpha_spec`.",
+    "note": "Add to the `.fix` arm of `ValsB.WFOn` (`Rel/RepCanon.lean:565-567`, the `_`) the clause: for each owned cell, `d − d[lo]` is the preorder depth of the row (`d[i]` = steps from row i to the root of its tree; the Prop `treeCheck_fix`, `Rel/RepLevels.lean:776-808`, already extracts from a passing check). Producers prove it: `α` (`Vals.alpha_spec`, `Rel/RepAlpha.lean:324-364`), `α°` and `gather` (payload unchanged), `concat` (payload appended), `T(f)` (`d` untouched); `input` keeps the check (1ce661f). Then delete the `ValsB.treeCheck` call in `GenK.cata` (`Rel/Run/Lang/GenK.lean:362`) and in `Tab.treeMap` (`Rel/Run/TreeMap.lean:29`); `α°` (FIXF-R1) never gets one. Fallout: the files of FIXF-7b-7g (`RepCanon`, `RepCols`, `RepStruct`, `RepPack`, `TableIO`); that pass took 20 commits in 70 minutes the first time. Plan: one opus agent lands the clause and the first file, then one sonnet agent per file (sub-steps on one file run in sequence). Before FIXF-R1. Reuses `treeCheck_fix`, `Vals.alpha_spec`. 2026-11-30: merged f13af83 (4 legs); Tab.treeMap keeps its output treeCheck (owner question Q-TMAP).",
     "what": "让树的列格式本身保证「深度列 d 正确」，运行时不再每次扫描检查。",
     "hold": null
   },
