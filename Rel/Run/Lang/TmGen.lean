@@ -152,18 +152,42 @@ def Tm.convInj {A B : Obj} : Tm A B → Option (Rel B A)
   | .alpha F rfl => some (GenK.ofVals _ _ (Tab.alphaConv (F := F)))
   | _ => none
 
-/-- `⦇h⦈ = (α° ≫ F(k)) ≫ h` at `fix F` with `h` free of the variable `k` (`hyloG`'s body for a catamorphism): its `h`.
-    `F(k)` is compared with `PF.map PF.tmAlg F (var k)` node by node (`Expand.Tm.diffAt`, which sees every object and
-    field), since `Tm` has no equality. -/
+/-- `m` is `F(k)` = `PF.map PF.tmAlg F (var k)`, matched node by node by recursion on `F` (`Tm` has no equality; a
+    missed match is `none`, never a wrong answer), the match as its evidence. -/
+def Tm.mapOf? (k : Nat) {S T : Obj} : {b : Bool} → (F : Lang.PF Obj b) → (m : Tm (F.app fun _ => S) (F.app fun _ => T)) →
+    Option (PLift (m = Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => S) (τ := fun _ => T) fun _ => .var k))
+  | _, .one, .id => some ⟨rfl⟩
+  | _, .const C, (.id : Tm C C) => some ⟨rfl⟩
+  | _, .X _, .var j => if h : j = k then some ⟨by subst h; rfl⟩ else none
+  | _, .prod F G _, m => match m with
+    | .pair (.comp .outl m₁) (.comp .outr m₂) => match Tm.mapOf? k F m₁, Tm.mapOf? k G m₂ with
+      | some ⟨h₁⟩, some ⟨h₂⟩ => some ⟨by subst h₁ h₂; rfl⟩
+      | _, _ => none
+    | _ => none
+  | _, .sum F G _, m => match m with
+    | .join (.comp (.conv .inl) (.comp m₁ .inl)) (.comp (.conv .inr) (.comp m₂ .inr)) =>
+      match Tm.mapOf? k F m₁, Tm.mapOf? k G m₂ with
+      | some ⟨h₁⟩, some ⟨h₂⟩ => some ⟨by subst h₁ h₂; rfl⟩
+      | _, _ => none
+    | _ => none
+  | _, _, _ => none
+
+/-- `(α° ≫ F(k)) ≫ h`, `⦇h⦈`'s body at `fix F` (`hyloG`'s for a catamorphism). -/
+def Tm.cataBody (k : Nat) {B : Obj} (F : Lang.PF Obj true) (h : Tm (F.app fun _ => B) B) : Tm (.fix F) B :=
+  .comp (.comp (.conv (.alpha F rfl)) (Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => B) fun _ => .var k)) h
+
+/-- `b = cataBody k F h` with `h` free of the variable `k`: its `h`, smaller than `b`, with the evidence of the match. -/
 def Tm.cataOf? (k : Nat) (A B : Obj) (b : Tm A B) :
-    Option ((F : Lang.PF Obj true) ×' (A = .fix F) ×' {h : Tm (F.app fun _ => B) B // h.size < b.size}) :=
+    Option ((F : Lang.PF Obj true) ×' (A = .fix F) ×'
+      {h : Tm (F.app fun _ => B) B // h.size < b.size ∧ h.fv.contains k = false ∧ HEq b (Tm.cataBody k F h)}) :=
   match A, B, b with
-  | _, B, .comp (B := M) (.comp (.conv (.alpha F _)) m) h =>
-    if hM : M = F.app fun _ => B then
-      if h.fv.contains k = false &&
-          (Expand.Tm.diffAt _root_.id toString [] ⟨_, _, m⟩
-            ⟨_, _, Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => B) fun _ => .var k⟩).isNone
-      then some ⟨F, rfl, hM ▸ h, by subst hM; simp only [Tm.size]; omega⟩ else none
+  | _, B, .comp (B := M) (.comp (.conv (.alpha F hX)) m) h =>
+    if hM : M = F.app fun _ => B then by
+      subst hM hX
+      exact if hk : h.fv.contains k = false then match Tm.mapOf? k F (S := .fix F) (T := B) m with
+        | some ⟨hm⟩ => some ⟨F, rfl, h, by simp only [Tm.size]; omega, hk, by subst hm; exact HEq.rfl⟩
+        | none => none
+      else none
     else none
   | _, _, _ => none
 
