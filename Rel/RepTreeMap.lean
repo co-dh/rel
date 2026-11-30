@@ -154,7 +154,7 @@ theorem Tab.comp_pos_row {B C : Obj} {m : USize} {P : Arr .i64 m} {v : Vals B m}
   have e2 : κ j = ⟨j.1, hj⟩ := hPinj _ _ ((hκ1 j).symm.trans e0)
   have := hκ2 j; rw [e2] at this; exact this
 
-/-- **`Tab.treeMap`'s node-row spec** (`T(f)`, work-table step 12; `= ⟦⦇F(f, 𝟙) α⦈⟧` waits for FIXF-11). The result has the
+/-- **`Tab.treeMap`'s node-row spec** (`T(f)`, work-table step 12; `= ⟦⦇F(f, 𝟙) α⦈⟧` is `Tab.treeMap_holds`). The result has the
 input's key side, `lo`, `hi`, `d`, and shape columns `f'` whose every cell is one tree of `F'` (`TreeOK`, from
 `Tab.treeCheck`); where `R` is a function on the shape rows that occur, up to shape (every `R`-image `y` of the row
 `toV f` row `j` has shape `g` of that row's), `f'` row `j` is `g` of `f` row `j`, so each cell's node rows are the
@@ -330,8 +330,9 @@ def Tab.shRel {F F' : Lang.PF Obj true} (R : Tab (F.app fun _ => .one) (F'.app f
 
 /-- **`Tab.treeMap` is `X ≫ T(R)`** (`T(f) = ⦇F(f, 𝟙) α⦈`, work-table step 12): where `R` is, up to shape, the function
 `g` on the shape rows that occur and `g` keeps each row's number of `X` places, the result relates the tree of cell `i`
-to its `⦇F(σ_R, 𝟙) α'⦈` images and nothing else. `har` is not checked by the run (`Tab.treeCheck` only checks that each
-output cell is a tree): `[2,0,0] ↦ [1,1,0]` passes it and has no `T(R)` image. -/
+to its `⦇F(σ_R, 𝟙) α'⦈` images and nothing else. `har` holds on every passed run in principle (`Tab.treeCheck` checks the
+one `d` against both sides' rows, and a preorder depth list fixes each row's child count), but no lemma yet reads
+arities off `depthBadAt`, so it stays a premise. -/
 theorem Tab.treeMap_holds {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)}
     {m : USize} {lo hi : ColB false .i64 n} {d : Arr .i64 m} {f : Lang.PF.Cols false F m}
     {T : Tab (.fix F) (.fix F')} (hf : Lang.PF.WFOn f (fun _ => True)) (hR : R.WF)
