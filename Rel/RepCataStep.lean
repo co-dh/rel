@@ -268,6 +268,23 @@ theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : La
   · rw [hm, har, e1]
     simp only [Lang.PF.arAt, hlt, ↓reduceDIte]
 
+/-- **No null words in the level columns** (`L.row`, `L.m`, `L.s` of `Tab.levels`): `kgather` and `colMap` of null-free
+columns are null-free, so `kgather_word`/`levelGather_word` read them as plain words. -/
+theorem levels_nul {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
+    {S : Lang.PF.Cols false F m} {L : Levels} (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
+    hasNul L.row = false ∧ hasNul L.m = false ∧ hasNul L.s = false := by
+  obtain ⟨w, G, u, b, r, dr, db, dn, nx, T, dv, p, k, gw, f, r', c, P, e, h1, h2, s, hw, hex, hgb, hr, hdr, hdb, hdn,
+    ha, hk, hr', hnS, hc, hP, he, h1h, h2h, hs, hL⟩ := Tab.levels_unfold h
+  subst hL
+  have hnb : hasNul b = false := kgather_nul hgb lo.plain
+  have hnu : hasNul u = false := expand_plain hex
+  have hrn : hasNul r = false := (colMap_closed (by lockstep) hr).2.2
+  have hnn : hasNul nx = false := Lang.PF.nX_nul S hnS
+  have hen : hasNul e = false := (colMap_closed (by lockstep) he).2.2
+  have hh1n : hasNul h1 = false := kgather_nul h1h hen
+  have h2n : hasNul h2 = false := kgather_nul h2h hh1n
+  exact ⟨kgather_nul hr' hrn, kgather_nul hc hnn, (colMap_closed (by lockstep) hs).2.2⟩
+
 /-- A band column `b` that `ValsB.asOpt` reads off a side `WFOn` at `P` is null off `P`. -/
 theorem ValsB.asOpt_null {n : USize} {t : QAtomicType} (ht : t ≠ .general) {A : Obj} {r : ValsB true A n}
     {b : Opt t n} (h : ValsB.asOpt t r = some b) {P : Fin n.toNat → Prop} (hw : ValsB.WFOn r P) :
