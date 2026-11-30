@@ -741,6 +741,19 @@ def Flags01 (m : USize) (mn mx : Enc) : Prop :=
   ∀ G < m.toNat, ((Enc.raw .i64 m mn)[G]?.getD 0 = 0 ∨ (Enc.raw .i64 m mn)[G]?.getD 0 = 1) ∧
     ((Enc.raw .i64 m mx)[G]?.getD 0 = 0 ∨ (Enc.raw .i64 m mx)[G]?.getD 0 = 1)
 
+/-- **A `select` that succeeds ran on fewer than `2^63` rows** (its guard). -/
+theorem select_lt {kp : USize → Enc → Enc → Except String Enc} {R S T : Tab k v} (h : select kp R S = .ok T) :
+    R.n.toNat + S.n.toNat < 2 ^ 63 := by
+  unfold select at h
+  simp only [bind, Except.bind] at h
+  split at h
+  · cases h
+  · rename_i C hC
+    obtain ⟨-, hn, -⟩ := tagged_ok (R := R) (S := S) (C := C.1) (tag := C.2) hC
+    split at h
+    · cases h
+    · omega
+
 /-- **The per-group flags of `select` are `0`/`1` words**: the `and` and `or` of a group's tags (`groupFold` over the
 tags `kgather`ed into sorted order) read only `tagged_ok`'s `0`/`1` tags, so `keep` is only ever shown `0`/`1` words —
 needing no well-formedness of `R`, `S`. -/
@@ -798,7 +811,7 @@ theorem select_ok {keep : USize → Enc → Enc → Except String Enc} {κ : Pro
   unfold select at h
   simp only [bind, Except.bind, Functor.map, Except.map] at h
   repeat (split at h; · cases h)
-  rename_i _ Ct hCt _ es hes _ vp hvp _ r hr _ ts hts _ sg hsg _ mn hmn _ mx hmx _ kb hkb _ Ks hKs _ ix1 hix1 _ ix hix _ y hy
+  rename_i _ Ct hCt hltC _ _ _ _ es hes _ vp hvp _ r hr _ ts hts _ sg hsg _ mn hmn _ mx hmx _ kb hkb _ Ks hKs _ ix1 hix1 _ ix hix _ y hy
   obtain ⟨C, tag⟩ := Ct; obtain ⟨vs, p⟩ := vp; obtain ⟨mm, g, f⟩ := r; obtain ⟨K, sel⟩ := Ks
   injection h with h; subst h
   dsimp only at *
@@ -1118,7 +1131,7 @@ theorem unionDiff_ok {R S V U : Tab k v} (h : R.unionDiff S = .ok (V, U)) : R.un
   · simp only [Tab.union, (tagged_ok hCt).1, Tab.canon, Vals.nub, bind, Except.bind, hlt, ↓reduceIte, pure, Except.pure, hes, hvp, hr,
       hiu, hu, Functor.map, Except.map]
   · simp only [Tab.rdiff, Tab.select, hCt, hes, hvp, hr, hts, hsg, hmn, hmx, hkb, hKs, hix1, hix, hd, bind, Except.bind,
-      Functor.map, Except.map]
+      Functor.map, Except.map, hlt, ↓reduceIte, pure, Except.pure]
 
 /-- **`R.le S` answers `R ⊑ S`**: `R.diff S` has no row iff every pair of `R` is one of `S` (`diff_holds`). -/
 theorem le_holds {R S : Tab k v} {r : Bool} (h : R.le S = .ok r) (hR : R.WF) (hS : S.WF) : r = true ↔ ∀ a b, R.Holds a b → S.Holds a b := by

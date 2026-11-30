@@ -59,6 +59,8 @@ of its tags (`0` iff it holds a row of `R`) and their `or` (`1` iff it holds a r
 the two (one `0`/`1` word per group), `whereCol` of that, and each kept group's first input row gathered. -/
 def select (keep : USize → Enc → Enc → Except String Enc) (R S : Tab k v) : Except String (Tab k v) := do
   let (C, tag) ← R.tagged S
+  -- the `lt` of `keep` and the group positions read signed: every row index is below `2^63`
+  if 2 ^ 63 ≤ C.n.toNat then throw s!"select: {C.n} rows past 2^63"
   let x : Vals (.prod k v) C.n := (C.key, C.val)
   let es ← ValsB.cols x
   let (vs, p) ← kasc C.n es

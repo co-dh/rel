@@ -420,7 +420,7 @@ def BinSpec (A B : Obj) (op : Tab A B → Tab A B → Except String (Tab A B)) (
 def UnionPre {A B : Obj} (R S : Tab A B) : Prop := ∀ C, R.concat S = .ok C → CanOK C
 
 /-- The kernel facts `∩` takes of its operands (`SelectSpec`'s, at `inter`'s `keep`). -/
-def InterPre {A B : Obj} (R S : Tab A B) : Prop := R.n.toNat + S.n.toNat < 2 ^ 63 ∧
+def InterPre {A B : Obj} (R S : Tab A B) : Prop :=
   (∀ C tag, R.tagged S = .ok (C, tag) → ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) C.n 0 = .ok z) ∧
   (∀ C tag es vs p k g f z, R.tagged S = .ok (C, tag) →
     kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) C.n 0 = .ok z →
@@ -436,7 +436,7 @@ theorem binSpec_inter (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hW : ∀ m mn mx bits K sel, colMap .lt m mn mx = .ok bits → Tab.Flags01 m mn mx → whereCol m bits = .ok (K, sel) →
       WhereAgree m K bits sel) (A B : Obj) : BinSpec A B Tab.inter interB InterPre :=
   fun hk hv hk' hv' hR hS hU hP hfo hkk =>
-    interB_builds hT h63 A B hk hv hk' hv' hR hS hU hP.1 hP.2.1 hP.2.2 hW hfo hkk
+    interB_builds hT h63 A B hk hv hk' hv' hR hS hU hP.1 hP.2 hW hfo hkk
 
 /-- **A round `X ↦ g(X)` of a loop builds**: `g` is `f` then the binary operation `op` of `X` and `f(X)`. -/
 theorem TabSpec.after {A B : Obj} {fT : Tab A B → Except String (Tab A B)} {bldF : TabB → Bld TabB}

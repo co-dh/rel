@@ -245,7 +245,7 @@ theorem selBody_builds {a b : Obj} {Rv Sv T' : Tab a b} {kp : USize → Enc → 
     (hK : KeepSpec kp kb) (hRk : ColsOf a R.key) (hRv : ColsOf b R.val) (hSk : ColsOf a S.key) (hSv : ColsOf b S.val)
     (hR : R.regs.mapM (fun i => rs[i]?) = some (.size Rv.n :: (Rv.key.regVals ++ Rv.val.regVals)))
     (hS : S.regs.mapM (fun i => rs[i]?) = some (.size Sv.n :: (Sv.key.regVals ++ Sv.val.regVals)))
-    (hsel : Tab.select kp Rv Sv = .ok T') (hlt : Rv.n.toNat + Sv.n.toNat < 2 ^ 63)
+    (hsel : Tab.select kp Rv Sv = .ok T')
     (hz : ∀ C tag, Rv.tagged Sv = .ok (C, tag) → ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) C.n 0 = .ok z)
     (hsc : ∀ C tag es vs p k g f z, Rv.tagged Sv = .ok (C, tag) →
       kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) C.n 0 = .ok z →
@@ -260,10 +260,13 @@ theorem selBody_builds {a b : Obj} {Rv Sv T' : Tab a b} {kp : USize → Enc → 
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) :
     ∃ fg', Builds abiOf fg fg' (Plan.selBody kb R S >>= kk) rs out := by
+  have hlt := Tab.select_lt hsel
   have hsel' := hsel
   unfold Tab.select at hsel'
   obtain ⟨⟨C, tag⟩, hct, h⟩ := except_bind_ok hsel'
   dsimp only at h
+  rw [if_neg (by rw [(Tab.tagged_ok hct).2.1]; omega)] at h
+  simp only [pure_bind] at h
   obtain ⟨es, hes, h⟩ := except_bind_ok h
   obtain ⟨⟨vs, p⟩, hka, h⟩ := except_bind_ok h
   obtain ⟨⟨m, g, f⟩, hks, h⟩ := except_bind_ok h
@@ -402,7 +405,7 @@ def SelectSpec (A B : Obj) (kp : USize → Enc → Enc → Except String Enc) (k
     {kk : TabB → Bld (Array Nat)} {out : Array Val}, ColsOf A R'.key → ColsOf B R'.val → ColsOf A S'.key →
     ColsOf B S'.val → R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
     S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
-    Tab.select kp R S = .ok T' → R.n.toNat + S.n.toNat < 2 ^ 63 →
+    Tab.select kp R S = .ok T' →
     (∀ C tag, R.tagged S = .ok (C, tag) → ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) C.n 0 = .ok z) →
     (∀ C tag es vs p k g f z, R.tagged S = .ok (C, tag) →
       kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) C.n 0 = .ok z →
@@ -420,7 +423,7 @@ def SelectSpec (A B : Obj) (kp : USize → Enc → Enc → Except String Enc) (k
 
 theorem selectB_builds {kp : USize → Enc → Enc → Except String Enc} {kb : Nat → Nat → Nat → Bld Nat} (hT : TagOff)
     (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hK : KeepSpec kp kb) (A B : Obj) : SelectSpec A B kp kb := by
-  intro R S T' R' S' fg rs kk out hRk hRv hSk hSv hR hS hsel hlt hz hsc hW hfo hkk
+  intro R S T' R' S' fg rs kk out hRk hRv hSk hSv hR hS hsel hz hsc hW hfo hkk
   have hlR := mapM_get_length hR
   have hlS := mapM_get_length hS
   obtain ⟨R1, S1, hUs, hsR1, hsR2, hsS1, hsS2, hr1, hs1⟩ := tabsAt_two R' S' rs.size
@@ -439,7 +442,7 @@ theorem selectB_builds {kp : USize → Enc → Enc → Except String Enc} {kb : 
   let o : Array Val := (Val.size T'.n :: (T'.key.regVals ++ T'.val.regVals)).toArray
   have hB : ∃ fg1, Builds abiOf fg fg1 (selBody kb R1 S1 >>= answerRegs P) (rs ++ pv.toArray) o := by
     refine selBody_builds (Rv := R) (Sv := S) (T' := T') hT h63 hK (ColsOf.shape A hRk hsR1) (ColsOf.shape B hRv hsR2)
-      (ColsOf.shape A hSk hsS1) (ColsOf.shape B hSv hsS2) gR gS hsel hlt hz hsc hW hfo ?_
+      (ColsOf.shape A hSk hsS1) (ColsOf.shape B hSv hsS2) gR gS hsel hz hsc hW hfo ?_
     intro fg4 U' ys3 he4 hf4 ho4 hs4 hs5 hs6 hr4
     refine ⟨fg4, Builds.answerRegs (P := P) ⟨hs5.trans hsR1, hs6.trans hsR2⟩ (tabsRegs_eq _) fun _ => ?_⟩
     simpa [o] using reads_of hr4
