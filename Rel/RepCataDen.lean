@@ -717,6 +717,11 @@ theorem cells_treeOK {F : PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : A
   rw [sliceRows_eq, cellLo_eq lo hi (hb i).2.1 (hse i hi).1, cellLo_eq up hi (hE i) (hse i hi).2] at this
   rw [PF.rowsImpl_eq]; exact this
 
+/-- The first block of `L` is level `0` from row `0`, and sorted node `q` of it is entry `q` of `levelOf xs 0` under `g`. -/
+def Lvl0 (L : Levels) (xs : List (Nat × Nat)) (g : List Nat) : Prop :=
+  ∀ a c a' : USize, L.bounds 0 = .ok (a, c, a') →
+    a.toNat = 0 ∧ c.toNat = (levelOf xs 0).length ∧ ∀ q < c.toNat, g.getD q 0 = (levelOf xs 0).getD q 0
+
 section Slice
 variable {F : PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {S : PF.Cols false F m} {L : Levels}
   {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
@@ -738,7 +743,7 @@ theorem Tab.levels_node_facts : ∃ g : List Nat, (∀ k < L.T.toNat, g.getD k 0
     (∀ k < L.T.toNat, (xs.getD (g.getD k 0) (0, 0)).1 = L.lvl k) ∧
     (∀ l (a c a' : USize), L.bounds l = .ok (a, c, a') → ∀ q < c.toNat, ∀ j < (xs.getD (g.getD (a.toNat + q) 0) (0, 0)).2,
       a'.toNat + L.so (a.toNat + q) + j < L.T.toNat ∧
-      (kids xs (g.getD (a.toNat + q) 0))[j]? = some (g.getD (a'.toNat + L.so (a.toNat + q) + j) 0)) := by
+      (kids xs (g.getD (a.toNat + q) 0))[j]? = some (g.getD (a'.toNat + L.so (a.toNat + q) + j) 0)) ∧ Lvl0 L xs g := by
   have hxf := levels_forest hSN hEN hxs hm63 hwf htc
   have hxl := levels_xs_lt hSN hEN hxs hm63 hwf hs
   obtain ⟨hbc, -⟩ := cells_treeOK hSN hEN hm63 hwf htc
@@ -783,7 +788,19 @@ theorem Tab.levels_node_facts : ∃ g : List Nat, (∀ k < L.T.toNat, g.getD k 0
     refine ⟨k, by omega, ?_⟩
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
     simpa using hkv
-  refine ⟨g, hgl, hsur, fun k hk => ?_, fun k hk => ?_, fun l a c a' hb q hq j hj => ?_⟩
+  have h00 : Lvl0 L xs g := by
+    intro a c a' hb
+    obtain ⟨hlF, ha, -, hc, hq'⟩ := hnode 0 a c a' hb
+    obtain ⟨hF1, hF2, hF3⟩ := hFs 0 hlF
+    have h0le := hmono 0 Fs[0] (Nat.zero_le _) hF1
+    have ha0 : a.toNat = 0 := by
+      rw [ha]
+      refine Nat.eq_zero_of_not_pos fun hp => hF3 0 hp ?_
+      omega
+    refine ⟨ha0, hc, fun q hq => ?_⟩
+    have := (hq' q hq).1
+    rwa [ha0, Nat.zero_add] at this
+  refine ⟨g, hgl, hsur, fun k hk => ?_, fun k hk => ?_, fun l a c a' hb q hq j hj => ?_, h00⟩
   · obtain ⟨-, hr, -⟩ := hrow k (by omega)
     obtain ⟨i, u, hi, hu, -, hP⟩ := cellRow_spec n.toNat SN (fun i => EN i - SN i) (v := g.getD k 0) (by rw [← hxlen]; exact hgl k hk)
     have hlt : cellRow n.toNat SN (fun i => EN i - SN i) (g.getD k 0) < 2 ^ 63 := by
@@ -851,11 +868,11 @@ of the levels sends sorted node `k` to the preorder slice at its payload row `L.
 depth `L.lvl k`, and the slice has the depth-run extent `size xs v`. The node `v = g k` is read off one `g` that hits every forest node
 (FIXF-11j: so a caller can ask for the `k` of a given `v`). -/
 theorem Tab.levels_slice_trees (T : Nat → (Obj.fix F).El) (hT : LevelTrees S L T) :
-    ∃ g : List Nat, (∀ v < xs.length, ∃ k < L.T.toNat, g.getD k 0 = v) ∧
+    ∃ g : List Nat, (∀ v < xs.length, ∃ k < L.T.toNat, g.getD k 0 = v) ∧ Lvl0 L xs g ∧
     ∀ k < L.T.toNat, g.getD k 0 < xs.length ∧ L.ri k = cellRow n.toNat SN (fun i => EN i - SN i) (g.getD k 0) ∧
       (T k).1 = rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs (g.getD k 0)) ∧
       (xs.getD (g.getD k 0) (0, 0)).1 = L.lvl k := by
-  obtain ⟨g, hgl, hsur, hgr, hgd, hgc⟩ := Tab.levels_node_facts hSN hEN hxs hn63 hm63 hwf htc hs hL
+  obtain ⟨g, hgl, hsur, hgr, hgd, hgc, h00⟩ := Tab.levels_node_facts hSN hEN hxs hn63 hm63 hwf htc hs hL
   have hxf := levels_forest hSN hEN hxs hm63 hwf htc
   obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf htc
   have hfs := forest_slices F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN hxs hxf hb ht
@@ -895,7 +912,7 @@ theorem Tab.levels_slice_trees (T : Nat → (Obj.fix F).El) (hT : LevelTrees S L
         exact Option.some.inj this
       simp only [List.getElem_map]
       rw [hts' j (by simpa using h1), hT'v _ hlt, hgr _ hlt, e]
-  refine ⟨g, hsur, fun k hk => ⟨hgl k hk, hgr k hk, ?_, ?_⟩⟩
+  refine ⟨g, hsur, h00, fun k hk => ⟨hgl k hk, hgr k hk, ?_, ?_⟩⟩
   · rw [LevelTrees.unique hT hT' hlev hri h0 k hk, hT'v k hk]
   · rw [← hgd k hk]
 
@@ -904,7 +921,7 @@ sorted node `k < T`, the forest node `v = g k` it is (`g` hits every forest node
 at its payload row `L.ri k` of length `size xs v`, which is a `TreeOK` tree, and the `L.nlev` rounds relate `keyN k` to `w` exactly
 when `foldRel H` of that slice does. No `T` in the statement. -/
 theorem Tab.cataRel_levels_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
-    ∃ g : List Nat, (∀ v < xs.length, ∃ k < L.T.toNat, g.getD k 0 = v) ∧
+    ∃ g : List Nat, (∀ v < xs.length, ∃ k < L.T.toNat, g.getD k 0 = v) ∧ Lvl0 L xs g ∧
     ∀ k < L.T.toNat, g.getD k 0 < xs.length ∧ L.ri k = cellRow n.toNat SN (fun i => EN i - SN i) (g.getD k 0) ∧
       (xs.getD (g.getD k 0) (0, 0)).1 = L.lvl k ∧
       ∃ hok : TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs (g.getD k 0))),
@@ -916,11 +933,11 @@ theorem Tab.cataRel_levels_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B
     have hU : USize.size ≤ 2 ^ 64 := by rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
     omega
   by_cases hT0 : L.T.toNat = 0
-  · obtain ⟨g, -, hsur, -⟩ := Tab.levels_node_facts hSN hEN hxs hn63 hm63 hwf htc hs hL
-    exact ⟨g, hsur, fun k hk => absurd hk (by omega)⟩
+  · obtain ⟨g, -, hsur, -, -, -, h00⟩ := Tab.levels_node_facts hSN hEN hxs hn63 hm63 hwf htc hs hL
+    exact ⟨g, hsur, h00, fun k hk => absurd hk (by omega)⟩
   obtain ⟨T, hT⟩ := (Tab.cataRel_levels_trees (H := H) hSN hEN hxs hn63 hm63 hwf htc hs hL).2.1 (by omega)
-  obtain ⟨g, hsur, hg⟩ := Tab.levels_slice_trees hSN hEN hxs hn63 hm63 hwf htc hs hL T hT
-  refine ⟨g, hsur, fun k hk => ?_⟩
+  obtain ⟨g, hsur, h00, hg⟩ := Tab.levels_slice_trees hSN hEN hxs hn63 hm63 hwf htc hs hL T hT
+  refine ⟨g, hsur, h00, fun k hk => ?_⟩
   obtain ⟨hv, hr, he, hd⟩ := hg k hk
   refine ⟨hv, hr, hd, ?_⟩
   generalize g.getD k 0 = v at he ⊢
@@ -942,7 +959,7 @@ theorem Tab.cataRel_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
         ∀ w, cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) (keyN k) w ↔
           foldRel H ⟨rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i), hok⟩ w := by
   intro i hi hu
-  obtain ⟨g, hsur, hg⟩ := Tab.cataRel_levels_cells hSN hEN hxs hn63 hm63 hwf htc hs hL H
+  obtain ⟨g, hsur, -, hg⟩ := Tab.cataRel_levels_cells hSN hEN hxs hn63 hm63 hwf htc hs hL H
   obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf htc
   have hxf := levels_forest hSN hEN hxs hm63 hwf htc
   obtain ⟨v, hv, -, hcr, hdp, hsz⟩ := cell_root F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
@@ -958,6 +975,45 @@ theorem Tab.cataRel_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
   · have : dp xs v = 0 := hdp
     exact hd.symm.trans this
   · exact Iff.of_eq (congrArg (fun x => foldRel H x w) (Subtype.ext e3))
+
+/-- **The level fold on sorted node `i` is the fold of cell `i`** (FIXF-10d, the join of `rootOf`): when level 0 has `n` nodes
+(`c0 = n`), every cell is nonempty (`levelOf_zero_cells`: level 0 lists the nonempty cells' roots), so sorted node `i < n` is
+the root of cell `i` (`g i = Σ_{<i} width`, `Lvl0`), its payload row is `SN i`, and its rounds read `foldRel H` of the cell slice. -/
+theorem Tab.cataRel_roots {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) {a c a' : USize}
+    (hb0 : L.bounds 0 = .ok (a, c, a')) (hc0 : c.toNat = n.toNat) :
+    (∀ i < n.toNat, SN i < EN i) ∧ ∀ i < n.toNat, i < L.T.toNat ∧ L.ri i = SN i ∧
+      ∃ hok : TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i)),
+        ∀ w, cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) (keyN i) w ↔
+          foldRel H ⟨rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i), hok⟩ w := by
+  obtain ⟨g, -, h00, hg⟩ := Tab.cataRel_levels_cells hSN hEN hxs hn63 hm63 hwf htc hs hL H
+  obtain ⟨-, hlev, -, -⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf htc hs hL
+  obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf htc
+  have hxf := levels_forest hSN hEN hxs hm63 hwf htc
+  have hlz := levelOf_zero_cells F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN
+    hxs hxf hb ht
+  obtain ⟨ha0, hcl, hgq⟩ := h00 a c a' hb0
+  have hne : ∀ i < n.toNat, SN i < EN i := by
+    intro i hi
+    rw [hlz, List.length_map] at hcl
+    have := List.length_filter_eq_length_iff.1 (by rw [← hcl, hc0, List.length_range]) i (List.mem_range.2 hi)
+    simpa using this
+  refine ⟨hne, fun i hi => ?_⟩
+  have hfil : ((List.range n.toNat).filter fun i => SN i < EN i) = List.range n.toNat :=
+    List.filter_eq_self.2 fun i hi => decide_eq_true (hne i (List.mem_range.1 hi))
+  have hgi : g.getD i 0 = ((List.range i).map fun j => EN j - SN j).sum := by
+    rw [hgq i (by omega), hlz, hfil]
+    simp [List.getD_eq_getElem?_getD, hi]
+  obtain ⟨hbd, hbT⟩ := Levels.bounds_add hlev hb0
+  have hiT : i < L.T.toNat := by omega
+  obtain ⟨hgl, hr, hd, hok, hiff⟩ := hg i hiT
+  obtain ⟨v, hv, hvs, hcr, hdp, hsz⟩ := cell_root F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
+    n.toNat SN EN hxs hxf hb ht hi (hne i hi)
+  have hgv : g.getD i 0 = v := hgi.trans hvs.symm
+  have e1 : L.ri i = SN i := by rw [hr, hgv]; exact hcr
+  have e2 : size xs (g.getD i 0) = EN i - SN i := by rw [hgv]; exact hsz
+  have e3 : rowSlice (PF.rowsImpl S).toList (L.ri i) (size xs (g.getD i 0)) =
+      rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i) := by rw [e2, e1]
+  exact ⟨hiT, e1, by rw [← e3]; exact hok, fun w => (hiff w).trans (Iff.of_eq (congrArg (fun x => foldRel H x w) (Subtype.ext e3)))⟩
 
 end Slice
 
