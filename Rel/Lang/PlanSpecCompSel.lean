@@ -470,8 +470,8 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
   obtain ⟨rfl, rfl, rfl⟩ := hi4
   obtain ⟨zA, hzA, rA, hrA⟩ := codePre_total _ esA vsA pA kA gA fA hesA haA hkA
   obtain ⟨zC, hzC, rC, hrC⟩ := codePre_total _ esC vsC pC kC gC fC hesC haC hkC
-  have hNR : R.n.toNat ≤ 2 ^ 63 := by have := hbp.1; omega
-  have hNS : S.n.toNat ≤ 2 ^ 63 := by have := hbp.1; omega
+  have hNR : R.n.toNat ≤ 2 ^ 63 := by have : R.n.toNat + S.n.toNat < 2 ^ 63 := hbp; omega
+  have hNS : S.n.toNat ≤ 2 ^ 63 := by have : R.n.toNat + S.n.toNat < 2 ^ 63 := hbp; omega
   have hRe : R1.regs = R1.n :: (Cols.regs R1.key ++ Cols.regs R1.val) := by simp [TabB.regs, Cols.regs_append]
   have hSe : S1.regs = S1.n :: (Cols.regs S1.key ++ Cols.regs S1.val) := by simp [TabB.regs, Cols.regs_append]
   have hR1' := hR1
