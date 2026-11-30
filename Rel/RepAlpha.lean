@@ -410,7 +410,7 @@ theorem alphaDepth_spec {B : Obj} {n : USize} {z : Arr .i64 n} {cs : List (Vals 
     -- payload row `t` of group `i` is `d[ix[t]] - d[lo[i]] + 1`
     have hpay : ∀ t : Fin T.toNat, ∃ j : Fin m.toNat, ((Enc.raw .i64 T ix)[t.1]?.getD 0).toNat = j.1 ∧
         ∀ i : Fin n.toNat, ((Enc.raw .i64 T G)[t.1]?.getD 0).toNat = i.1 →
-          ValsB.row p t = ValsB.row d j - ((Enc.raw .i64 m d.enc)[SN i.1]?.getD 0).toInt64 + 1 := fun t => by
+          ValsB.row (o := false) (A := .long) p t = ValsB.row d j - ((Enc.raw .i64 m d.enc)[SN i.1]?.getD 0).toInt64 + 1 := fun t => by
       obtain ⟨hjm, ea⟩ := kgather_word hga d.plain t.1 t.2
       obtain ⟨-, es⟩ := kgather_word hsg lo.plain t.1 t.2
       obtain ⟨-, eb⟩ := kgather_word hgb d.plain t.1 t.2
@@ -419,17 +419,18 @@ theorem alphaDepth_spec {B : Obj} {n : USize} {z : Arr .i64 n} {cs : List (Vals 
       simp [chain, Op.eval, pure, Except.pure] at hx hy hv hw'
       rw [hi, (hse' i.1 i.2).1] at es
       rw [es, toNat_toUInt64 (by have := hb1 i.1; omega)] at eb
-      subst hx hy hv hw'
+      simp only [bind, Except.bind, Except.ok.injEq] at hw'; subst hw' hx hy hv
       rw [ea, eb] at hE
-      simp only [ValsB.row, Arr.get_i64, Arr.of_enc hp, hE]
-      apply Int64.toBitVec_inj.1; simp
+      simp only [ValsB.row, ColB.get, Arr.get_i64, Arr.of_enc hp, hE]
+      apply Int64.toBitVec_inj.1; simp <;> ac_rfl
     have hrY : ∀ i, ValsB.row Y i = (ValsB.row (o := false) (A := .arr (.prod .long B)) ⟨m, lo, hi, (d, fs)⟩ i).map
         fun q => q.1 - ((ValsB.row (o := false) (A := .arr (.prod .long B)) ⟨m, lo, hi, (d, fs)⟩ i).map
           (·.1)).headD 0 + 1 := fun i => by
       have e1 : ValsB.row (o := false) (A := .arr .long) ⟨m, lo, hi, d⟩ i =
           (ValsB.row (o := false) (A := .arr (.prod .long B)) ⟨m, lo, hi, (d, fs)⟩ i).map (·.1) := by
-        simp only [ValsB.row, sliceRows_map]; rfl
-      rw [Vals.cells_expand_row (f := d) hb' hse hw hex hsg hix _ hpay hY i, e1, List.map_map, hrow i]
+        simp only [ValsB.row, sliceRows_map]
+      rw [Vals.cells_expand_row (f := d) (g := fun i x => x - ((Enc.raw .i64 m d.enc)[SN i.1]?.getD 0).toInt64 + 1)
+        hb' hse hw hex hsg hix hpay hY i, e1, List.map_map, hrow i]
       rcases Nat.eq_zero_or_pos (EN i.1 - SN i.1) with h0 | h0
       · simp [h0]
       · have hS : SN i.1 < m.toNat := by have := hb1 i.1; omega
@@ -439,7 +440,7 @@ theorem alphaDepth_spec {B : Obj} {n : USize} {z : Arr .i64 n} {cs : List (Vals 
               (·.1)).headD 0 = ((Enc.raw .i64 m d.enc)[SN i.1]?.getD 0).toInt64 := by
           rw [hk, List.range'_succ]
           simp only [List.map_cons, List.headD_cons, dif_pos hS]
-          simp [ValsB.row, Arr.get_i64]
+          simp [ValsB.row, ColB.get, Arr.get_i64]
         rw [hh]; rfl
     have wY : Vals.WF Y := Vals.cells_dense_wf hb' hse hw hex hY trivial
     obtain ⟨-, rC, dC⟩ := Vals.cat_row h₁ wZ wY
@@ -637,22 +638,87 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
   obtain ⟨⟨-, -, hb, wg⟩, rZ, dZ, bc⟩ := Vals.cat_foldlM cs Z₀ _ hf (Vals.tau_wf h₀ hn ⟨trivial, wr⟩)
     (Vals.tau_dense h₀ hn) fun c hc => (kc c hc).1
   obtain ⟨-, dD, rD⟩ := alphaDepth_spec hD hn fun c hc => ⟨(kc c hc).1, bc c hc⟩
-  -- the owned slice of row `i` read as shape rows is `α(e)`'s preorder
-  have hl : ∀ i e, F.toEl e = ValsB.row X i → sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) = (F.alpha e).1 := by
-    intro i e he
-    obtain ⟨e₁, e₂⟩ := s i trivial e he
+  -- the owned slice of row `i` read as shape rows: the root's shape row, then its cells'
+  have hS : ∀ i, sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) = Lang.PF.shOf F (ValsB.row r i) ::
+      (cs.map fun (c : Vals (.arr (.prod .long (F.app fun _ => .one))) n) =>
+        List.map (fun p => Lang.PF.shOf F p.2) (ValsB.row c i)).flatten := fun i => by
     have hz : List.map (fun p => Lang.PF.shOf F p.2)
         (ValsB.row (o := false) (A := .arr (.prod .long (F.app fun _ => .one))) ⟨m, lo, hi, (d', g)⟩ i) =
         sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) := by
       simp only [ValsB.row, sliceRows_map]; congr 1; funext j; exact (Lang.PF.ofV_row g j).symm
     rw [← hz, rZ i, Vals.tau_row h₀ hn]
-    simp only [List.map_append, List.map_cons, List.map_nil, List.map_flatten, List.map_map, Function.comp_def]
-    rw [e₂]; simp only [ValsB.row, e₁, Lang.PF.alpha, List.singleton_append]
+    simp only [List.map_append, List.map_cons, List.map_nil, List.map_flatten, List.map_map, Function.comp_def,
+      List.singleton_append]
+    rfl
+  -- read through `e`, it is `α(e)`'s preorder
+  have hl : ∀ i e, F.toEl e = ValsB.row X i → sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) = (F.alpha e).1 := by
+    intro i e he
+    obtain ⟨e₁, e₂⟩ := s i trivial e he
+    rw [hS i, e₂]; simp only [ValsB.row, e₁, Lang.PF.alpha, List.singleton_append]
   refine ⟨⟨trivial, trivial, hb, Lang.PF.ofV_wf g _ wg.2, fun i _ => ?_, fun i _ => ?_⟩, fun i e he => ?_⟩
   · obtain ⟨e, he⟩ := F.toEl_surj (ValsB.row X i)
     rw [hl i e he]; exact (F.alpha e).2
-  · rw [Lang.PF.rowsImpl_eq, depthBadAt_cell F.Sh.2 (Lang.PF.row (Lang.PF.ofV g)) (fun j => (Arr.get d j).toInt) lo hi i]
-    exact depth_goal_open
+  · obtain ⟨e, he⟩ := F.toEl_surj (ValsB.row X i)
+    rw [Lang.PF.rowsImpl_eq,
+      depthBadAt_cell F.Sh.2 (Lang.PF.row (Lang.PF.ofV g)) (fun j => (Arr.get d j).toInt) lo hi i]
+    -- row `i`'s cells as `(depth, shape)` rows: under the root at depth `0` they are one `DepthCell` `W`
+    let ls := cs.map fun (c : Vals (.arr (.prod .long (F.app fun _ => .one))) n) =>
+      List.map (fun p => (p.1.toInt, Lang.PF.shOf F p.2)) (ValsB.row c i)
+    let W := ((0 : Int), Lang.PF.shOf F (ValsB.row r i)) ::
+      (ls.map fun l => l.map fun p => (p.1 - (l.map (·.1)).headD 0 + 1, p.2)).flatten
+    have hc : ∀ l ∈ ls, DepthCell F.Sh.2 l := fun l hl' => by
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hl'; exact (kc c hc).2 i
+    have ht : treeNeed F.Sh.2 (F.Sh.2 (Lang.PF.shOf F (ValsB.row r i))) (ls.map (·.map (·.2))).flatten = some 0 := by
+      have := (F.alpha e).2; rw [← hl i e he, hS i] at this
+      simpa [TreeOK, treeNeed, ls, List.map_flatten, Function.comp_def] using this
+    have hR : DepthCell F.Sh.2 W := DepthCell.root F.Sh.2 _ ls hc ht
+    have hSW : sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) = W.map (·.2) := by
+      rw [hS i]; simp [W, ls, List.map_flatten, Function.comp_def]
+    -- the depths are laid out as the shapes are (both `Vals.Dense`, rows of equal lengths)
+    obtain ⟨wZ, lZ, bZ⟩ := dZ
+    obtain ⟨wD, lD, bD⟩ := dD
+    have hlen : ∀ j : Fin n.toNat, wZ j.1 = wD j.1 := fun j => by
+      rw [← lZ j, ← lD j, rZ j, Vals.tau_row h₀ hn, rD j]; simp [List.length_flatten, Function.comp_def]
+    have hsum : ((List.range i.1).map wZ).sum = ((List.range i.1).map wD).sum := by
+      congr 1; apply List.map_congr_left; intro k hk
+      exact hlen ⟨k, by have := List.mem_range.1 hk; omega⟩
+    have elo : (ColB.get lo i).toInt = (ColB.get loD i).toInt := by
+      show (Arr.get lo i).toInt = (Arr.get loD i).toInt
+      rw [Arr.get_i64, Arr.get_i64]
+      exact congrArg (fun w : UInt64 => w.toInt64.toInt) (((bZ i).1.trans (by rw [hsum])).trans (bD i).1.symm)
+    have ehi : (ColB.get hi i).toInt = (ColB.get hiD i).toInt := by
+      show (Arr.get hi i).toInt = (Arr.get hiD i).toInt
+      rw [Arr.get_i64, Arr.get_i64]
+      exact congrArg (fun w : UInt64 => w.toInt64.toInt) (((bZ i).2.trans (by rw [hsum, hlen i])).trans (bD i).2.symm)
+    have hz0 : (z.get i).toInt = 0 := by simp [Arr.get_i64, Arr.of_enc hz, colConst_raw hcz, i.2]
+    -- `p - p₀ + 1` in `Int64` is the `Int` one: `0 ≤ p - p₀ ≤ i < c.m` and `c.m + 1 < 2^63` (`Vals.cat`'s bound)
+    have i64 : ∀ a b : Int64, 0 ≤ a.toInt - b.toInt → a.toInt - b.toInt + 1 < 2 ^ 63 →
+        (a - b + 1).toInt = a.toInt - b.toInt + 1 := fun a b h0 h1 => by
+      have e1 : (a.toInt - b.toInt).bmod (2 ^ 64) = a.toInt - b.toInt := Int.bmod_eq_of_le (by omega) (by omega)
+      rw [Int64.toInt_add, Int64.toInt_sub, Int64.toInt_one, e1]
+      exact Int.bmod_eq_of_le (by omega) (by omega)
+    have hDW : (sliceRows lo hi i fun j => (Arr.get d j).toInt) = W.map (·.1) := by
+      rw [sliceRows_congr _ elo ehi, ← sliceRows_map loD hiD i (Arr.get d) Int64.toInt,
+        show sliceRows loD hiD i (Arr.get d) = ValsB.row (o := false) (A := .arr .long) ⟨m, loD, hiD, d⟩ i from rfl,
+        rD i]
+      simp only [W, ls, List.map_cons, hz0, List.map_flatten, List.map_map, List.cons.injEq, true_and]
+      congr 1; apply List.map_congr_left; intro c hc'
+      simp only [Function.comp_def, List.map_map]
+      apply List.map_congr_left; intro p hp
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hp
+      obtain ⟨D, hD, hDk⟩ := ((kc c hc').2 i).depth k (by simpa using hk)
+      rw [List.getElem_map] at hD; dsimp only at hD
+      have hm : (ValsB.row c i).length ≤ c.1.toNat := by
+        obtain ⟨mc, loc, hic, fc⟩ := c; simp only [ValsB.row]; rw [sliceRows_eq]; simp; omega
+      have hb := bc c hc'
+      have hn1 : 1 ≤ n.toNat := by have := i.2; omega
+      generalize ValsB.row c i = L at hk hD hm ⊢
+      cases L with
+      | nil => simp at hk
+      | cons q L =>
+        simp only [List.map_cons, List.headD_cons, List.getElem_map] at hD ⊢
+        exact i64 _ _ (by omega) (by omega)
+    rw [hSW, hDW, List.length_map]; exact hR.2
   · simp only [ValsB.row, Obj.treeOf]
     rw [dif_pos (by rw [hl i e he]; exact (F.alpha e).2)]
     exact Subtype.ext (hl i e he)
