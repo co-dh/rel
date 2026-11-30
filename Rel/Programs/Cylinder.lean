@@ -66,7 +66,9 @@ rel_program cylinder where
     /- `vec-q-step`: the greedy fold keeps one path per square (`run_kept`), the cheapest of those costs 6 (`run_cyl`). -/
 
     test x qFold = {(a,[1 5] [2 5] [3 6] [4 5])}
+    test x qFold est(R) = {(a,1 5)}
     test x qFold est(R) sum = {(a,6)}
+    test x paths est(R) = {(a,1 5)}
 
     /- B&dM p.182, the three laws behind `cyl_laws`: the greedy path is among the generated (`Qfold_le_genFold`), and a
        cheapest of the rows' cheapest is a cheapest of the laid end to end (`est_concat`, `R` transitive). -/
