@@ -608,7 +608,7 @@ theorem _root_.Rel.Tab.lamOf_steps {A B : Obj} {n : USize} {D : Vals A n} {r : T
 theorem lamA_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {B : Obj} {n1 n2 N : USize}
     {X : Vals B n1} {Y : Vals B n2} {Z : Vals B N} {cx cy : Cols} {a1 a2 : Nat} {fg : Array Fun × Array Fun}
     {rs out : Array Val} {bs : List (AscKey × Enc)} {bv : List Enc} {bp bg bf z cm cD nc : Enc} {kc : Nat}
-    {rr : Enc × Option UInt64} {kk : Nat → Nat → Nat → Nat → Nat → Nat → Nat → Bld (Array Nat)}
+    {rr : Enc × Option UInt64} {kk : Nat × Nat → Nat × Nat × Nat × Nat → Nat → Nat → Bld (Array Nat)}
     (hcx : ColsOf B cx) (hcy : ColsOf B cy) (hn1 : rs[a1]? = some (.size n1)) (hn2 : rs[a2]? = some (.size n2))
     (hx : (Cols.regs cx).mapM (fun i => rs[i]?) = some X.regVals)
     (hy : (Cols.regs cy).mapM (fun i => rs[i]?) = some Y.regVals)
@@ -620,18 +620,18 @@ theorem lamA_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {B : O
     (hkc : colConst N n1.toUInt64 = .ok nc) (hkn : ∃ o, colMap .lt N bp nc = .ok o)
     (hcm : colMap .first N bp bp .i64 .i64 [] [(.gt, n1.toUInt64)] = .ok cm)
     (hsca : kscatter .add N bg cm kc.toUSize 0 = .ok cD) (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a b c d e f g : Nat), (∃ y, fg2.1 = fg.1 ++ y) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R →
-      [a, b, c, d, e, f, g].mapM (fun i => R[i]?) =
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (r : Nat × Nat) (q : Nat × Nat × Nat × Nat) (c d : Nat),
+      (∃ y, fg2.1 = fg.1 ++ y) → GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R →
+      [r.1, q.1, q.2.1, q.2.2.1, q.2.2.2, c, d].mapM (fun i => R[i]?) =
         some [.size N, .size kc.toUSize, Reg.put bg, Reg.put bf, Reg.put bp, Reg.put nc, Reg.put cD] →
-      ∃ fg', Builds abiOf fg2 fg' (kk a b c d e f g) R out) :
+      ∃ fg', Builds abiOf fg2 fg' (kk r q c d) R out) :
     ∃ fg', Builds abiOf fg fg' (do
-      let (N, sh) ← catB a1 a2
-      guard (← call1 (kernel% USize.decLt) #[N, ← lit (.size (2 ^ 63))]) "lam: rows past 2^63" #[N]
-      let (bk, bg, bf, bp) ← ascSeenB N (← concatB N a1 a2 sh cx cy)
-      let nc ← constB N (← u64B a1)
-      let cD ← scatterB .add N bg (← mapB .lt N bp nc) bk
-      kk N bk bg bf bp nc cD) rs out := by
+      let r ← catB a1 a2
+      guard (← call1 (kernel% USize.decLt) #[r.1, ← lit (.size (2 ^ 63))]) "lam: rows past 2^63" #[r.1]
+      let q ← ascSeenB r.1 (← concatB r.1 a1 a2 r.2 cx cy)
+      let nc ← constB r.1 (← u64B a1)
+      let cD ← scatterB .add r.1 q.2.1 (← mapB .lt r.1 q.2.2.2 nc) q.1
+      kk r q nc cD) rs out := by
   have hNs : N.toNat = n1.toNat + n2.toNat := catRows_ok hcat
   have hnm : n1.toNat + n2.toNat < 2 ^ 63 := hNs ▸ hlt
   have hsz : ∀ x : USize, (Reg.get? (Val.size x) : Option USize) = some x := fun _ => rfl
@@ -639,7 +639,6 @@ theorem lamA_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {B : O
   obtain ⟨o, ho⟩ := hkn
   obtain ⟨f1, ho'⟩ := colMap_kscan ho
   obtain rfl : o = cm := colMap_const_eq hkc ho hcm (fun w v h => by simpa [Op.eval] using h)
-  simp only [bind_assoc]
   refine Builds.bind2F (Free.catB _ _) (catB_builds hn1 hn2 hcat hzc hoc) fun r1 r2 R2 hr1 hr2 hE => ?_
   dsimp only
   refine litE fun c1 R5 h1 m5 => ?_
@@ -676,7 +675,7 @@ theorem lamA_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {B : O
   up m12 [ha hb hc' hd hr1x hcc hmm]
   obtain ⟨e1', h1'⟩ := heC
   obtain ⟨e2', h2'⟩ := he3
-  refine hkk fg3 R12 r1 a b c d cc cd ⟨e1' ++ e2', by rw [h2', h1', Array.append_assoc]⟩ (by rw [hf3]; exact hfC) ho3
+  refine hkk fg3 R12 (r1, r2) (a, b, c, d) cc cd ⟨e1' ++ e2', by rw [h2', h1', Array.append_assoc]⟩ (by rw [hf3]; exact hfC) ho3
     (fun h => m12 (m11 (m10 (m9 (get_app (get_app (hE6 h))))))) ?_
   simp only [List.mapM_cons, List.mapM_nil, hr1x, ha, hb, hc', hd, hcc, hcd]
   rfl
@@ -831,6 +830,39 @@ theorem lamPayP_builds {B : Obj} {rn N kv : USize} {Yv : ValsB false B rn} {y : 
     rw [hpl]
     exact mapM_extends hx (by rw [List.mapM_cons]; simp [ha0, hras])
 
+/-- **`lamB`'s payload `ite`, either branch**: `lamPayZ_builds` at `rn = 0` (the payload is `r.val`, `pn = rn`),
+    `lamPayP_builds` otherwise (`pn = N`, `Pv` the gathered rows `y`); the caller states the branch as implications. -/
+theorem lamPay_builds {B : Obj} {rn N kv pn : USize} {Yv : ValsB false B rn} {Pv : ValsB false B pn}
+    {mc pe nce s1 w0 ix : Enc} {f1 f2 : Option UInt64} {cv : Cols} {rnr k Nr p nc : Nat}
+    {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : Array Nat → Nat → Bld (Array Nat)}
+    (hcv : ColsOf B cv) (hrn : rs[rnr]? = some (.size rn))
+    (hv : (Cols.regs cv).mapM (fun i => rs[i]?) = some Yv.regVals) (hk : rs[k]? = some (.size kv))
+    (hN : rs[Nr]? = some (.size N)) (hp : rs[p]? = some (Reg.put pe)) (hnc : rs[nc]? = some (Reg.put nce))
+    (hpnZ : rn = 0 → pn = rn) (hPvZ : rn = 0 → HEq Pv Yv) (hpnP : rn ≠ 0 → pn = N)
+    (hPvP : rn ≠ 0 → ∃ y : ValsB false B N, HEq Pv y ∧ ValsB.gather N ix Yv = .ok y)
+    (hsub : rn ≠ 0 → kscan .sub false .i64 .i64 N none [(N, pe), (N, nce)] [] [] = .ok (s1, f1))
+    (hw0 : rn ≠ 0 → kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) N 0 = .ok w0)
+    (hmx : rn ≠ 0 → kscan .max false .i64 .i64 N none [(N, s1), (N, w0)] [] [] = .ok (ix, f2))
+    (hmc : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) kv pn.toUInt64 = .ok mc) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (pay : Array Nat) (m : Nat), (∃ y, fg2.1 = fg.1 ++ y) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R →
+      pay.toList.mapM (fun i => R[i]?) = some (.size pn :: Pv.regVals) →
+      R[m]? = some (Reg.put mc) → ∃ fg', Builds abiOf fg2 fg' (kk pay m) R out) :
+    ∃ fg', Builds abiOf fg fg' (do
+      let z ← lit (.size 0)
+      let e ← call1 (kernel% USize.decEq) #[rnr, z]
+      let pay ← ite e (do pure (#[rnr] ++ (← regsOf cv).toArray)) (lamIx Nr p nc rnr cv)
+      let m ← constB k (← u64B (← nth pay 0 "if"))
+      kk pay m) rs out := by
+  by_cases h0 : rn = 0
+  · obtain rfl := hpnZ h0
+    obtain rfl := eq_of_heq (hPvZ h0)
+    exact lamPayZ_builds (N := Nr) (p := p) (nc := nc) hcv hrn h0 hv hk hmc hfo hkk
+  · obtain rfl := hpnP h0
+    obtain ⟨y, hy, hgy⟩ := hPvP h0
+    obtain rfl := eq_of_heq hy
+    exact lamPayP_builds hcv hrn h0 hv hk hN hp hnc (hsub h0) (hw0 h0) (hmx h0) hgy hmc hfo hkk
+
 /-- **`lamB`'s cell bounds** (`lo`, `hi` clamped to the payload count): `lo = f + cD` (the model's `colArr .add K f cD`,
     `hadd`), `hi = f + (the group sizes)`, the sizes the `scatterB .add` of the `1` words (`Rel.colConst_eq`: the model's
     `kscatter .add N g (colConst N 1) K 0`, `hsc`). The clamp `.min` against the payload-count column `mc` is the identity
@@ -877,16 +909,16 @@ theorem lamLoHi_builds {kv N : USize} {fe ce ge mc s1 s2 w1 h : Enc} {f1 f2 f3 f
     mask answers the count `K` and the positions `sel` (`WhereAgree` against `whereCol`, as `keepB_builds`' `hW`). `kk`
     continues with the registers of `K` and `sel`. -/
 theorem lamMask_builds {kv K : USize} {z ce e sel : Enc} {k cD : Nat} {fg : Array Fun × Array Fun} {rs out : Array Val}
-    {kk : Nat → Nat → Bld (Array Nat)}
+    {kk : Nat × Nat → Bld (Array Nat)}
     (hk : rs[k]? = some (.size kv)) (hc : rs[cD]? = some (Reg.put ce)) (hz : colConst kv 0 = .ok z)
     (hkn : ∃ o, colMap .lt kv z ce = .ok o) (he : colMap .first kv ce ce .i64 .i64 [] [(.lt, 0)] = .ok e)
     (hwh : whereCol kv e = .ok (K, sel)) (hW : WhereAgree kv K e sel) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a b : Nat), (∃ y, fg2.1 = fg.1 ++ y) →
       GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → [a, b].mapM (fun i => R[i]?) = some [.size K, Reg.put sel] →
-      ∃ fg', Builds abiOf fg2 fg' (kk a b) R out) :
+      ∃ fg', Builds abiOf fg2 fg' (kk (a, b)) R out) :
     ∃ fg', Builds abiOf fg fg' (do
-      let (M, sel) ← whereB k (← mapB .lt k (← wordsB k 0) cD)
-      kk M sel) rs out := by
+      let p ← whereB k (← mapB .lt k (← wordsB k 0) cD)
+      kk p) rs out := by
   obtain ⟨o, ho⟩ := hkn
   obtain ⟨f1, ho'⟩ := colMap_kscan ho
   obtain rfl : o = e := colMap_const_eq_left hz ho he (fun w v h => by simpa [Op.eval] using h)
@@ -987,34 +1019,8 @@ theorem lamTail_builds {A B : Obj} {Mv Nv kv nv pn : USize} {D : Vals A nv} {Pv 
 
 /-! # `lamB`'s body: `Grows` and `Typed`
 
-`lamB` is a `funV` whose body is a lambda inside the definition, so its facts are stated of that body `b` as an
-existential: `funV_builds` takes `hb` (`Grows`) and `hty` (via `Typed.cloTys`) of the body, `Typed.funV` the typing at
-every `m` below the captured registers. -/
-
-/-- The lambda of `lamB` (`EmitC`), named so that `funVR_builds` can read the body it builds: `lamB_eq` is `rfl`, so a
-    change of `lamB` that this copy does not follow fails there. -/
-def lamBody (B : Obj) (n : Nat) (X : Cols) (Rs : List TabB) : Bld TabB := do
-  let [R] := Rs | throw "Λ: not one table"
-  let r ← canonT R
-  let (N, sh) ← catB n r.n
-  guard (← call1 (kernel% USize.decLt) #[N, ← lit (.size (2 ^ 63))]) "lam: rows past 2^63" #[N]
-  let (k, g, f, p) ← ascSeenB N (← concatB N n r.n sh X r.key)
-  let nc ← constB N (← u64B n)
-  let cD ← scatterB .add N g (← mapB .lt N p nc) k
-  let pay ← ite (← call1 (kernel% USize.decEq) #[r.n, ← lit (.size 0)]) (do pure (#[r.n] ++ (← regsOf r.val).toArray))
-    (do
-      let ix ← mapB .max N (← mapB .sub N p nc) (← wordsB N 0)
-      pure (#[N] ++ (← regsOf (← gatherCols N ix r.n r.val)).toArray))
-  let m ← constB k (← u64B (← nth pay 0 "if"))
-  let lo ← mapB .min k (← mapB .add k f cD) m
-  let hi ← mapB .min k (← mapB .add k f (← scatterB .add N g (← wordsB N 1) k)) m
-  let (M, sel) ← whereB k (← mapB .lt k (← wordsB k 0) cD)
-  let iD ← gatherB M (← gatherB M sel k f) N p
-  let (pv, _) ← withRegs r.val (pay.toList.drop 1)
-  canonT ⟨M, ← gatherCols M iD n X,
-    [.arr "" (← nth pay 0 "if") (← gatherB M sel k lo) (← gatherB M sel k hi) (← repath B ".e" pv)]⟩
-
-theorem lamB_eq (B : Obj) (n : Nat) (X : Cols) (R : TabB) : lamB B n X R = funV n X [R] (lamBody B) := rfl
+`lamB B n X R` is `funV n X [R] (lamBody B)`: `funV_builds` takes `hb` (`Grows`) and `hty` (via `Typed.cloTys`) of the
+body, `Typed.funV` the typing at every `m` below the captured registers. -/
 
 theorem lamB_body (B : Obj) :
     (∀ n X Ts, Grows (lamBody B n X Ts)) ∧
@@ -1101,6 +1107,206 @@ theorem lamB_body (B : Obj) :
       simp [TabB.regs, Cols.regs, Col.regs, Cols.regs_append] at ha
       rcases ha with rfl | ha | rfl | rfl | rfl | ha <;> first | assumption | exact hgX _ ha | exact hpv' _ ha
     · dsimp only; exact Typed.throw _
+
+/-- A bound table's registers split: the count, then `Cols.regs` of its key and value sides. -/
+theorem TabB.regs_read {A B : Obj} {U : TabB} {rs : Array Val} {nv : USize} {X : Vals A nv} {Y : Vals B nv}
+    (hk : ColsOf A U.key)
+    (h : U.regs.mapM (fun i => rs[i]?) = some (.size nv :: (X.regVals ++ Y.regVals))) :
+    rs[U.n]? = some (.size nv) ∧ (Cols.regs U.key).mapM (fun i => rs[i]?) = some X.regVals ∧
+      (Cols.regs U.val).mapM (fun i => rs[i]?) = some Y.regVals := by
+  obtain ⟨hn, h⟩ := mapM_get_cons (by simpa [TabB.regs] using h)
+  obtain ⟨v1, v2, h1, h2, he⟩ := omapM_append (by simpa [Cols.regs_append] using h)
+  have hl := omapM_length h1
+  rw [ColsOf.regs_length hk X] at hl
+  obtain ⟨rfl, rfl⟩ := List.append_inj he.symm hl.symm
+  exact ⟨hn, h1, h2⟩
+
+/-- **`lamB` after its payload**: the bounds `lo`, `hi` (`lamLoHi_builds`), the group mask (`lamMask_builds`), the tail
+    (`lamTail_builds`), the payload `pay` (count `pn`, rows `Pv`) and its count column `m` (`mc`) read in `rs`. -/
+theorem lamPost_builds {A B : Obj} {Mv Nv kv nv pn : USize} {D : Vals A nv} {Pv : Vals B pn} {lo hi : Arr .i64 kv}
+    {lo' hi' : Arr .i64 Mv} {gD : Vals A Mv} {T : Tab A (.arr B)} {X rv : Cols}
+    {fe ce ge pe mc w1 hh zk e se t1 iD : Enc} {k cD f g p rN rn m : Nat} {pay : Array Nat}
+    {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hX : ColsOf A X) (hrv : ColsOf B rv)
+    (hk : rs[k]? = some (.size kv)) (hN : rs[rN]? = some (.size Nv)) (hf : rs[f]? = some (Reg.put fe))
+    (hcD : rs[cD]? = some (Reg.put ce)) (hg : rs[g]? = some (Reg.put ge)) (hp : rs[p]? = some (Reg.put pe))
+    (hm : rs[m]? = some (Reg.put mc)) (hn : rs[rn]? = some (.size nv))
+    (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some D.regVals)
+    (hpay : pay.toList.mapM (fun i => rs[i]?) = some (.size pn :: Pv.regVals))
+    (hlo : colMap .add kv fe ce .i64 .i64 [] [] = .ok lo.enc)
+    (hmin : ∃ f2, kscan .min false .i64 .i64 kv none [(kv, lo.enc), (kv, mc)] [] [] = .ok (lo.enc, f2))
+    (hw : colConst Nv 1 = .ok w1) (hsc : kscatter .add Nv ge w1 kv 0 = .ok hh)
+    (hhi : colMap .add kv fe hh .i64 .i64 [] [] = .ok hi.enc)
+    (hmin2 : ∃ f4, kscan .min false .i64 .i64 kv none [(kv, hi.enc), (kv, mc)] [] [] = .ok (hi.enc, f4))
+    (hz : colConst kv 0 = .ok zk) (hkn : ∃ o, colMap .lt kv zk ce = .ok o)
+    (he : colMap .first kv ce ce .i64 .i64 [] [(.lt, 0)] = .ok e) (hwh : whereCol kv e = .ok (Mv, se))
+    (hW : WhereAgree kv Mv e se)
+    (hg1 : kgather Mv se kv fe = .ok t1) (hg2 : kgather Mv t1 Nv pe = .ok iD) (hgD : ValsB.gather Mv iD D = .ok gD)
+    (hglo : Arr.gather Mv se lo = .ok lo') (hghi : Arr.gather Mv se hi = .ok hi')
+    (hcan : CanPre (⟨Mv, gD, ⟨pn, lo', hi', Pv⟩⟩ : Tab A (.arr B)))
+    (hc : Tab.canon (⟨Mv, gD, ⟨pn, lo', hi', Pv⟩⟩ : Tab A (.arr B)) = .ok T) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (R : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → ColsOf A U.key → ColsOf (.arr B) U.val →
+      U.regs.mapM (fun i => R[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
+      ∃ fg', Builds abiOf fg2 fg' (kk U) R out) :
+    ∃ fg', Builds abiOf fg fg' (do
+      let lo ← mapB .min k (← mapB .add k f cD) m
+      let hi ← mapB .min k (← mapB .add k f (← scatterB .add rN g (← wordsB rN 1) k)) m
+      let s ← whereB k (← mapB .lt k (← wordsB k 0) cD)
+      let iD ← gatherB s.1 (← gatherB s.1 s.2 k f) rN p
+      let v ← withRegs rv (pay.toList.drop 1)
+      let U ← canonT ⟨s.1, ← gatherCols s.1 iD rn X,
+        [.arr "" (← nth pay 0 "if") (← gatherB s.1 s.2 k lo) (← gatherB s.1 s.2 k hi) (← repath B ".e" v.1)]⟩
+      kk U) rs out := by
+  obtain ⟨f2, hmin⟩ := hmin
+  obtain ⟨f4, hmin2⟩ := hmin2
+  obtain ⟨f1, hadd⟩ := colMap_kscan hlo
+  obtain ⟨f3, hadd2⟩ := colMap_kscan hhi
+  refine lamLoHi_builds hk hN hf hcD hg hm hadd hmin hw hsc hadd2 hmin2 hfo ?_
+  intro fg2 R1 a b he1 hg1' ho1 hx1 hrd
+  obtain ⟨hra, hrd⟩ := mapM_get_cons hrd
+  obtain ⟨hrb, -⟩ := mapM_get_cons hrd
+  refine lamMask_builds (fg := fg2) (rs := R1) (hx1 hk) (hx1 hcD) hz hkn he hwh hW ho1 ?_
+  intro fg3 R2 rM rsel he2 hg2' ho2 hx2 hrd2
+  obtain ⟨hrM, hrd2⟩ := mapM_get_cons hrd2
+  obtain ⟨hrsel, -⟩ := mapM_get_cons hrd2
+  obtain ⟨e1, h1⟩ := he1
+  obtain ⟨e2, h2⟩ := he2
+  dsimp only
+  refine lamTail_builds (fg := fg3) (rs := R2) h63 hX hrv hrM hrsel (hx2 (hx1 hk)) (hx2 (hx1 hf)) (hx2 (hx1 hN))
+    (hx2 (hx1 hp)) (hx2 (hx1 hn)) (mapM_extends hx2 (mapM_extends hx1 hx)) (mapM_extends hx2 (mapM_extends hx1 hpay))
+    (hx2 hra) (hx2 hrb) hg1 hg2 hgD hglo hghi hcan hc ho2 ?_
+  intro fg4 U R he3 hg3' ho3 hx3 hUk hUv hrU
+  obtain ⟨e3, h3⟩ := he3
+  exact hkk fg4 U R ⟨e1 ++ e2 ++ e3, by rw [h3, h2, h1]; simp only [Array.append_assoc]⟩
+    ((hg1'.trans hg2').trans hg3') ho3 (fun h => hx3 (hx2 (hx1 h))) hUk hUv hrU
+
+/-- The registers `funV` hands its body: the count `a`, then `xv` (the keys' columns), then `rv` (the table `R`). -/
+theorem lamV_reads (rs : Array Val) (a : Val) (xv rv : List Val) :
+    (rs ++ ((a :: xv) ++ rv).toArray)[rs.size]? = some a ∧
+    (List.range' (rs.size + 1) xv.length).mapM (fun i => (rs ++ ((a :: xv) ++ rv).toArray)[i]?) = some xv ∧
+    (List.range' (rs.size + 1 + xv.length) rv.length).mapM (fun i => (rs ++ ((a :: xv) ++ rv).toArray)[i]?) =
+      some rv := by
+  have e : rs ++ ((a :: xv) ++ rv).toArray = ((rs ++ #[a]) ++ xv.toArray) ++ rv.toArray := by
+    simp [Array.append_assoc]
+  rw [e]
+  have h1 := mapM_range_append (rs ++ #[a]) xv
+  have h2 := mapM_range_append ((rs ++ #[a]) ++ xv.toArray) rv
+  simp only [Array.size_append, List.size_toArray, List.length_singleton] at h1 h2
+  refine ⟨get_app (get_app (by simp)), mapM_extends (fun h => get_app h) h1, h2⟩
+
+/-- **`lamB` builds `Tab.lam`**, up to the kernel facts: the chain of `lamOf D rc` (`rc` the canonical `Rm`) as plan-value
+    premises. `lamA`'s (`catB` to `cD`), the payload `ite` (`pn`, `Pv`, `mc` by the branch: `rc.n = 0` the table's own
+    payload, else `y` gathered at `ix`), the bounds `lo`, `hi` (`colMap`, clamped by `mc`), the group mask and `whereCol`,
+    the tail (`hg1`..`hc`: `Tab.canon` of the kept groups is `T`; at `rc.n = 0` the plan's table equals the model's
+    `nil D`, `hnil`). `lamOf_steps` (to come) discharges them from `Tab.lam D Rm = .ok T`. -/
+theorem lamB_builds (hcat : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} {nv N Mv pn : USize}
+    {D : Vals A nv} {Rm rc : Tab A B} {T : Tab A (.arr B)} {Z : Vals A N} {Pv : Vals B pn} {X : Cols} {n : Nat}
+    {R : TabB} {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
+    {bs : List (AscKey × Enc)} {bv : List Enc} {kc : Nat} {rr : Enc × Option UInt64}
+    {z bp bg bf cm cD nc mc ix s1 w0 pe : Enc} {f1 f2 : Option UInt64}
+    {zR w1 hh zk e se t1 iD : Enc} {lo hi : Arr .i64 kc.toUSize} {lo' hi' : Arr .i64 Mv} {gD : Vals A Mv}
+    (hX : ColsOf A X) (hRk : ColsOf A R.key) (hRv : ColsOf B R.val)
+    (hzR : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) Rm.n 0 = .ok zR)
+    (hscR : ∀ es vs p k g f, ValsB.cols (A := .prod A B) (Rm.key, Rm.val) = .ok es → kasc Rm.n es = .ok (vs, p) →
+      kseen Rm.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 Rm.n (some zR) [(Rm.n, zR), (Rm.n, g)] [] [] = .ok r)
+    (hlo : colMap .add kc.toUSize bf cD .i64 .i64 [] [] = .ok lo.enc)
+    (hmin : ∃ f2, kscan .min false .i64 .i64 kc.toUSize none [(kc.toUSize, lo.enc), (kc.toUSize, mc)] [] [] =
+      .ok (lo.enc, f2))
+    (hw : colConst N 1 = .ok w1) (hscH : kscatter .add N bg w1 kc.toUSize 0 = .ok hh)
+    (hhi : colMap .add kc.toUSize bf hh .i64 .i64 [] [] = .ok hi.enc)
+    (hmin2 : ∃ f4, kscan .min false .i64 .i64 kc.toUSize none [(kc.toUSize, hi.enc), (kc.toUSize, mc)] [] [] =
+      .ok (hi.enc, f4))
+    (hzk : colConst kc.toUSize 0 = .ok zk) (hknk : ∃ o, colMap .lt kc.toUSize zk cD = .ok o)
+    (he : colMap .first kc.toUSize cD cD .i64 .i64 [] [(.lt, 0)] = .ok e) (hwh : whereCol kc.toUSize e = .ok (Mv, se))
+    (hW : WhereAgree kc.toUSize Mv e se)
+    (hg1 : kgather Mv se kc.toUSize bf = .ok t1) (hg2 : kgather Mv t1 N bp = .ok iD)
+    (hgD : ValsB.gather Mv iD D = .ok gD)
+    (hglo : Arr.gather Mv se lo = .ok lo') (hghi : Arr.gather Mv se hi = .ok hi')
+    (hcan : CanPre (⟨Mv, gD, ⟨pn, lo', hi', Pv⟩⟩ : Tab A (.arr B)))
+    (hcT : Tab.canon (⟨Mv, gD, ⟨pn, lo', hi', Pv⟩⟩ : Tab A (.arr B)) = .ok T)
+    (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some D.regVals)
+    (hR : R.regs.mapM (fun i => rs[i]?) = some (.size Rm.n :: (Rm.key.regVals ++ Rm.val.regVals)))
+    (hrc : Rm.canon = .ok rc) (hcanR : CanPre Rm)
+    (hcat' : catRows nv rc.n = .ok N) (hlt : N.toNat < 2 ^ 63) (hconc : ValsB.concat N D rc.key = .ok Z)
+    (hbs : ValsB.cols Z = .ok bs) (hka : kasc N bs = .ok (bv, bp))
+    (hks : kseen N ((bs.map (·.1)).zip bv) = .ok (kc, bg, bf))
+    (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) N 0 = .ok z)
+    (hsc : kscan .max false .i64 .i64 N (some z) [(N, z), (N, bg)] [] [] = .ok rr)
+    (hkc : colConst N nv.toUInt64 = .ok nc) (hkn : ∃ o, colMap .lt N bp nc = .ok o)
+    (hcm : colMap .first N bp bp .i64 .i64 [] [(.gt, nv.toUInt64)] = .ok cm)
+    (hsca : kscatter .add N bg cm kc.toUSize 0 = .ok cD)
+    (hpnZ : rc.n = 0 → pn = rc.n) (hPvZ : rc.n = 0 → HEq Pv rc.val)
+    (hpnP : rc.n ≠ 0 → pn = N) (hPvP : rc.n ≠ 0 → ∃ y : ValsB false B N, HEq Pv y ∧ ValsB.gather N ix rc.val = .ok y)
+    (hmc : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) kc.toUSize pn.toUInt64 = .ok mc)
+    (hsub : rc.n ≠ 0 → kscan .sub false .i64 .i64 N none [(N, bp), (N, nc)] [] [] = .ok (s1, f1))
+    (hw0 : rc.n ≠ 0 → kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) N 0 = .ok w0)
+    (hmx : rc.n ≠ 0 → kscan .max false .i64 .i64 N none [(N, s1), (N, w0)] [] [] = .ok (ix, f2))
+    (hfo : Ordered fg.1) (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val),
+      (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf A U.key → ColsOf (.arr B) U.val →
+      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
+      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (lamB B n X R >>= kk) rs out := by
+  unfold lamB
+  refine funVR_builds (P := fun U => ColsOf A U.key ∧ ColsOf (.arr B) U.val)
+    (o := (Val.size T.n :: (T.key.regVals ++ T.val.regVals)).toArray) hx hn hR hfo (lamB_body B).1 ?_ ?_ ?_ ?_ ?_
+  · rintro U ⟨hk, hv⟩
+    have h1 := ColsOf.regs_length hk T.key
+    have h2 := ColsOf.regs_length hv T.val
+    simp [TabB.regs, Cols.regs_append] <;> omega
+  · rintro U V hk hv ⟨h1, h2⟩
+    exact ⟨ColsOf.shape _ h1 hk, ColsOf.shape _ h2 hv⟩
+  · intro cs' R' hsX hsK hsV hrX hrR
+    have hge : AllGe rs.size (Cols.regs cs') := fun a h => by
+      rw [hrX, List.mem_range'_1] at h; omega
+    have hge' : AllGe rs.size ([R'].flatMap TabB.regs) := fun a h => by
+      simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at h
+      rw [hrR, List.mem_range'_1] at h; omega
+    exact ((lamB_body B).2 rs.size rs.size cs' [R'] (Nat.le_refl _) hge hge').mono (fun _ _ => trivial)
+  · intro cs' R' hsX hsK hsV hrX hrR
+    have hX' : ColsOf A cs' := ColsOf.shape _ hX hsX
+    have hRk' : ColsOf A R'.key := ColsOf.shape _ hRk hsK
+    have hRv' : ColsOf B R'.val := ColsOf.shape _ hRv hsV
+    obtain ⟨hnr, hxr, hRr⟩ := lamV_reads rs (.size nv) D.regVals (.size Rm.n :: (Rm.key.regVals ++ Rm.val.regVals))
+    have hlx : (Cols.regs X).length = D.regVals.length := ColsOf.regs_length hX D
+    have hlR := omapM_length hR
+    rw [hlx] at hrX
+    rw [hlx, hlR] at hrR
+    replace hxr : (Cols.regs cs').mapM (fun i => (rs ++ ((Val.size nv :: D.regVals) ++
+        (Val.size Rm.n :: (Rm.key.regVals ++ Rm.val.regVals))).toArray)[i]?) = some D.regVals := by rw [hrX]; exact hxr
+    unfold lamBody
+    simp only [bind_assoc]
+    refine canonT_builds h63 hRk' hRv' (by rw [hrR]; exact hRr) hrc hzR hscR hfo ?_
+    intro fg2 x ys1 he1 hgc ho1 hsk hsv hrx
+    have hxk : ColsOf A x.key := ColsOf.shape _ hRk' hsk
+    have hxv : ColsOf B x.val := ColsOf.shape _ hRv' hsv
+    obtain ⟨hnx, hxkr, hxvr⟩ := TabB.regs_read hxk hrx
+    have hn1 := get_app (xs := ys1) hnr
+    have hxs1 := mapM_extends (fun h => get_app (xs := ys1) h) hxr
+    refine lamA_builds hcat h63 (X := D) hX' hxk hn1 hnx hxs1 hxkr hcat' hlt hconc hbs hka hks hz hsc hkc hkn hcm hsca ho1 ?_
+    intro fg3 R3 r q c d he2 hg2' ho2 hx2 hrd
+    obtain ⟨ra, hrd⟩ := mapM_get_cons hrd
+    obtain ⟨rk, hrd⟩ := mapM_get_cons hrd
+    obtain ⟨rg, hrd⟩ := mapM_get_cons hrd
+    obtain ⟨rf, hrd⟩ := mapM_get_cons hrd
+    obtain ⟨rp, hrd⟩ := mapM_get_cons hrd
+    obtain ⟨rnc, hrd⟩ := mapM_get_cons hrd
+    obtain ⟨rcd, -⟩ := mapM_get_cons hrd
+    have hn2 := hx2 hn1
+    have hnx2 := hx2 hnx
+    have hxs2 := mapM_extends hx2 hxs1
+    have hxvr2 := mapM_extends hx2 hxvr
+    refine lamPay_builds (hcv := hxv) hnx2 hxvr2 rk ra rp rnc hpnZ hPvZ hpnP hPvP hsub hw0 hmx hmc ho2 ?_
+    intro fg4 R4 pay m he3 hg3' ho3 hx3 hpay hm
+    refine lamPost_builds (fg := fg4) (rs := R4) h63 hX' hxv (hx3 rk) (hx3 ra) (hx3 rf) (hx3 rcd) (hx3 rg) (hx3 rp) hm
+      (hx3 hn2) (mapM_extends hx3 hxs2) hpay hlo hmin hw hscH hhi hmin2 hzk hknk he hwh hW hg1 hg2 hgD hglo hghi hcan hcT
+      ho3 ?_
+    intro fg5 U R he4 hg4' ho4 hx4 hUk hUv hrU
+    exact ⟨fg5, Builds.answerRegs ⟨hUk, hUv⟩ (by rw [tabsRegs_eq])
+      (fun who => by simpa using reads_of (who := who) hrU)⟩
+  · intro fg2 V ys he hf ho ⟨hk, hv⟩ hr
+    exact hkk fg2 V ys he hf ho hk hv (by simpa using hr)
 
 /-! ### peel/step: the pieces of `peelB` (`piB`, `projT`) -/
 
