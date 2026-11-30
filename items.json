@@ -5570,11 +5570,11 @@
   },
   {
     "id": "GATE-DEC",
-    "mark": "○",
+    "mark": "✓",
     "content": "GATE-DEC: `Levels.bounds` and `Tab.rootOf` read single words with `Arr.getWith`, not `Enc.raw`, so `make decode` is green.",
     "note": "2026-11-30 check-fixf4 red at decode only: Levels.bounds (Run/Cata.lean:328) decodes the nlev control words with Enc.raw to read two; Tab.rootOf (:430) decodes whereCol positions for its error message. Every other flagged name (cataFnStep, cataRelStep, GenK.cata, Tm.gen, …) reaches a reader only through these two. Blocks the push.",
     "what": "把运行路径上两处整列解码改成只读单个元素，让 decode 检查通过，然后才能 push。",
     "deps": [],
-    "sha": null
+    "sha": "1e338a6"
   }
 ]
