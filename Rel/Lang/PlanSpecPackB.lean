@@ -244,8 +244,9 @@ theorem packT_tabSpecWF (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} :
 
 /-- **`compB` builds `Tab.compPairs`**, one block or many: `compWithB_builds` at `compPairs_eq_compFrom`. -/
 theorem compPairsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (a b c : Obj) : CompPairsSpec compB a b c :=
-  fun hLk hLv hSk hSv hL hS hLW hSW hp hpre hpost hw hfo hkk =>
-    compWithB_builds hc h63 a b c (packT_tabSpecWF h63) hLW hSW hLk hLv hSk hSv hL hS (compPairs_eq_compFrom hp) hpre hpost hw hfo
+  fun hLk hLv hSk hSv hL hS hLW hSW hp hfo hkk =>
+    compWithB_builds hc h63 a b c (packT_tabSpecWF h63) hLW hSW hLk hLv hSk hSv hL hS (compPairs_eq_compFrom hp) (compPre_total _ _ _ _ _)
+      (compPost_total _ _ _ _ _) (compWithPre_total _ _ _ _ _ _) hfo
       fun fg2 W ys he hf ho2 hsk hsv hr => hkk fg2 W ys he hf ho2 (ColsOf.shape a hLk hsk) (ColsOf.shape c hSv hsv) hr
 
 /-- **`pairB` builds `Tab.pair`**: the rebracketing of the key (`repath`) keeps the registers, and `compB` builds the
@@ -257,10 +258,6 @@ theorem pairB_builds {A B C : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat =
     (hR : RB.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
     (hS : SB.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
     (hp : R.pair S = .ok T) (hfo : Ordered fg.1)
-    (hpre : CompPre (.prod A B) A C ⟨R.n, (R.key, R.val), R.key⟩ S)
-    (hpost : ∀ T' : Tab (.prod A B) C, Tab.compPairs (⟨R.n, (R.key, R.val), R.key⟩ : Tab (.prod A B) A) S = .ok T' →
-      CompPost (.prod A B) A C ⟨R.n, (R.key, R.val), R.key⟩ T')
-    (hw : CompWithPre (.prod A B) A C Tab.blockRows ⟨R.n, (R.key, R.val), R.key⟩ S)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → ColsOf A U.key → ColsOf (.prod B C) U.val →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
@@ -280,7 +277,7 @@ theorem pairB_builds {A B C : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat =
   unfold pairB
   simp only [bind_assoc, e1, e2, pure_bind]
   refine compPairsB_builds hc h63 (.prod A B) A C (L := ⟨R.n, (R.key, R.val), R.key⟩) (TL := ⟨RB.n, k1 ++ v1, RB.key⟩)
-    ?_ ?_ hSk hSv ?_ ?_ (show Vals.WF (A := .prod A B) (R.key, R.val) ∧ Vals.WF R.key from ⟨⟨hRW.1, hRW.2⟩, hRW.1⟩) hSW hT' hpre (hpost _ hT') hw hfo ?_
+    ?_ ?_ hSk hSv ?_ ?_ (show Vals.WF (A := .prod A B) (R.key, R.val) ∧ Vals.WF R.key from ⟨⟨hRW.1, hRW.2⟩, hRW.1⟩) hSW hT' hfo ?_
   · exact ⟨k1, v1, rfl, g1, g2⟩
   · exact hRk
   · simp only [TabB.regs, Cols.regs_append, r1, r2, List.mapM_cons, hn, List.mapM_append, hx2, hx1]

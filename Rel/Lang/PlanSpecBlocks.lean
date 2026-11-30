@@ -3864,6 +3864,29 @@ def CompWithPre (A B C : Obj) (bound : Nat) (R : Tab A B) (S : Tab B C) : Prop :
   ∀ Nv pv gv fv Kv cRv cSv wv, R.compGroups S = .ok (Nv, pv, gv, fv, Kv, cRv, cSv, wv) →
     ∀ nb X, Tab.compCuts bound R.n (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, X)) → BlocksPre A B C R S nb X
 
+/-- the mask `colMap .first … [(.eq, c)]` over a word column is a bit column: size `n`, no null, words `< 2`. -/
+theorem eqMask_bits {n : USize} {Y : Arr .i64 n} {c : UInt64} {m : Enc}
+    (h : colMap .first n Y.enc Y.enc .i64 .i64 [] [(.eq, c)] = .ok m) :
+    (Enc.raw .i64 n m).size = n.toNat ∧ hasNul m = false ∧ ∀ i < n.toNat, (Enc.raw .i64 n m)[i]?.getD 0 < 2 := by
+  have hF := nulFree₂ (n := n) Y.plain Y.plain
+  obtain ⟨-, -, hs, hw⟩ := colMap_chain h (by lockstep) (by decide) (Or.inr hF)
+  refine ⟨hs, (colMap_closed (by lockstep) h (Or.inr hF)).2.2, fun i hi => ?_⟩
+  obtain ⟨x, y, v, w, -, -, -, hc, hi'⟩ := hw i hi
+  simp only [Kernel.chain, List.foldlM_cons, List.foldlM_nil, bind, Except.bind] at hc
+  rw [hi']; simp only [Option.getD_some, if_neg (by decide : ¬ QAtomicType.i64 = QAtomicType.u1)]
+  cases he : Op.eq.eval c v with
+  | error e => rw [he] at hc; cases hc
+  | ok o => rw [he] at hc; cases hc; rw [eval_eq_word he]; split <;> decide
+
+theorem blocksPre_total (A B C : Obj) (R : Tab A B) (S : Tab B C) (nb : Nat) (X : Arr .i64 R.n) :
+    BlocksPre A B C R S nb X :=
+  ⟨fun _ _ _ _ _ m _ hm _ => ⟨fun _ _ hw => whereCol_agree (eqMask_bits hm).1 (eqMask_bits hm).2.1
+    (eqMask_bits hm).2.2 hw, compPre_total _ _ _ _ _, compPost_total _ _ _ _ _⟩,
+   fun _ _ _ _ _ _ _ _ _ _ _ _ => unionPre_total _ _⟩
+
+theorem compWithPre_total (A B C : Obj) (bound : Nat) (R : Tab A B) (S : Tab B C) : CompWithPre A B C bound R S :=
+  fun _ _ _ _ _ _ _ _ _ nb X _ => blocksPre_total A B C R S nb X
+
 /-- **`compWithB` builds `compGroups` then `Tab.compFrom bound`**: `R'`, `S'` hold `R`, `S` in `rs`; the kernel premises
     are `CompPre`, `CompPost` and `CompWithPre`; `kk` continues on a table of `R'`'s key and `S'`'s value shape holding
     `T`. -/
@@ -3948,14 +3971,14 @@ theorem compPairs_eq_compFrom {A B C : Obj} {L : Tab A B} {S : Tab B C} {T : Tab
     · simpa only [hx, bind, Except.bind] using h
 
 /-- **`comp` builds `Tab.compPairs`** (what `pairB` runs): a table `L` of `a`-key and `b`-value columns in registers,
-    `S` of `b` and `c`; `kk` continues on a table of `a` and `c` columns holding the answer `T`. The kernel premises are
-    `CompPre`, `CompPost` and, for the blocks past `blockRows`, `CompWithPre`. -/
+    `S` of `b` and `c`; `kk` continues on a table of `a` and `c` columns holding the answer `T`. No kernel premise is taken:
+    `CompPre`, `CompPost`, `CompWithPre` hold for all (`compPre_total`, `compPost_total`, `compWithPre_total`). -/
 def CompPairsSpec (comp : TabB → TabB → Bld TabB) (a b c : Obj) : Prop := ∀ {fg : Array Fun × Array Fun} {L : Tab a b}
     {S : Tab b c} {T : Tab a c} {TL TS : TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}, ColsOf a TL.key →
     ColsOf b TL.val → ColsOf b TS.key → ColsOf c TS.val →
     TL.regs.mapM (fun i => rs[i]?) = some (.size L.n :: (L.key.regVals ++ L.val.regVals)) →
     TS.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
-    L.WF → S.WF → Tab.compPairs L S = .ok T → CompPre a b c L S → CompPost a b c L T → CompWithPre a b c Tab.blockRows L S →
+    L.WF → S.WF → Tab.compPairs L S = .ok T →
     Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → ColsOf a U.key → ColsOf c U.val →
