@@ -967,57 +967,6 @@ theorem projT_right_builds {K A B : Obj} {c : Tab K (.prod A B)} {Sr : Tab (.pro
   exact projT_builds hc h63 hRk hRv hR hcW (Tab.outr_wf hSr hcW.2)
     (fun h => piB_right_builds h63 hRv hn hx hSr hz hsc hfo h) hbr hfo hkk
 
-/-- **`peelB` (`left`) builds `Tab.peelL`**: `unconsB` (the premise `hunc`: `unconsB_builds` is not proved), `compB`
-    (`compWithB_builds`), then two `projT`s (`projT_left_builds`, `projT_right_builds`). Premises at the concrete tables:
-    `hbr1 hbr2 hbr3` (`Tab.comp` as `compGroups >>= compFrom`), `hz1 hsc1 hz2 hsc2` (the `piB` kernel facts). -/
-theorem peelB_left_builds {K E : Obj} {rest rest' : Tab K (.arr E)} {u : Tab (.arr E) (.prod E (.arr E))}
-    {c : Tab K (.prod E (.arr E))} {So : Tab (.prod E (.arr E)) E} {Sr : Tab (.prod E (.arr E)) (.arr E)}
-    {el : Tab K E} {R : TabB} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB × TabB → Bld (Array Nat)}
-    {out : Array Val} {z1 z2 : Enc} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hRk : ColsOf K R.key)
-    (hRv : ColsOf (.arr E) R.val) (hR : TabHolds R rest rs) (hrW : rest.WF) (hu : Tab.uncons rest.val = .ok u)
-    (hunc : ∀ {kk' : TabB → Bld (Array Nat)} {out' : Array Val},
-      (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
-        Ordered fg2.1 → ColsOf (.arr E) U.key → ColsOf (.prod E (.arr E)) U.val → TabHolds U u (rs ++ ys) →
-        ∃ fg', Builds abiOf fg2 fg' (kk' U) (rs ++ ys) out') →
-      ∃ fg', Builds abiOf fg fg' (unconsB E true R.n R.val >>= kk') rs out')
-    (hbr1 : (rest.compGroups u >>= Tab.compFrom Tab.blockRows rest u) = .ok c)
-    (hSo : Tab.outl c.val = .ok So) (hSr : Tab.outr c.val = .ok Sr)
-    (hz1 : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) c.n 0 = .ok z1)
-    (hsc1 : ∀ es vs p k g f, ValsB.cols (A := .prod (.prod E (.arr E)) E) (c.val, c.val.1) = .ok es →
-      kasc c.n es = .ok (vs, p) → kseen c.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
-      ∃ r, kscan .max false .i64 .i64 c.n (some z1) [(c.n, z1), (c.n, g)] [] [] = .ok r)
-    (hz2 : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) c.n 0 = .ok z2)
-    (hsc2 : ∀ es vs p k g f, ValsB.cols (A := .prod (.prod E (.arr E)) (.arr E)) (c.val, c.val.2) = .ok es →
-      kasc c.n es = .ok (vs, p) → kseen c.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
-      ∃ r, kscan .max false .i64 .i64 c.n (some z2) [(c.n, z2), (c.n, g)] [] [] = .ok r)
-    (hbr2 : (c.compGroups So >>= Tab.compFrom Tab.blockRows c So) = .ok el)
-    (hbr3 : (c.compGroups Sr >>= Tab.compFrom Tab.blockRows c Sr) = .ok rest') (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (P : TabB × TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf K P.1.key → ColsOf E P.1.val → ColsOf K P.2.key →
-      ColsOf (.arr E) P.2.val → TabHolds P.1 el (rs ++ ys) → TabHolds P.2 rest' (rs ++ ys) →
-      ∃ fg', Builds abiOf fg2 fg' (kk P) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (peelB E true R >>= kk) rs out := by
-  obtain ⟨x, hx, hf1⟩ := except_bind_ok hbr1
-  have hcW : c.WF := Tab.compFrom_wf hf1 hrW (Tab.uncons_wf hu hrW.2)
-  unfold peelB
-  simp only [if_true, bind_assoc, pure_bind]
-  refine hunc ?_
-  intro fg2 U ys he hf ho hUk hUv hU
-  refine compWithB_builds hc h63 K (.arr E) (.prod E (.arr E)) (bound := Tab.blockRows) (packT_tabSpecWF h63) hrW
-    (Tab.uncons_wf hu hrW.2) hRk hRv hUk hUv (mapM_extends (fun h => get_app h) hR) hU hbr1 ho ?_
-  intro fg3 C ys3 he3 hf3 ho3 hCk hCv hC
-  have hCk' := ColsOf.shape _ hRk hCk
-  have hCv' := ColsOf.shape _ hUv hCv
-  refine projT_left_builds hc h63 hCk' hCv' hC hcW hSo hz1 hsc1 hbr2 ho3 ?_
-  intro fg4 El ys4 he4 hf4 ho4 hEk hEv hEl
-  refine projT_right_builds hc h63 hCk' hCv' (mapM_extends (fun h => get_app h) hC) hcW hSr hz2 hsc2 hbr3 ho4 ?_
-  intro fg5 Re ys5 he5 hf5 ho5 hRek hRev hRe
-  have := hkk fg5 (El, Re) (ys ++ ys3 ++ ys4 ++ ys5) (FExt.trans he (FExt.trans he3 (FExt.trans he4 he5)))
-    (hf.trans (hf3.trans (hf4.trans hf5))) ho5 hEk hEv hRek hRev
-    (by simpa [Array.append_assoc] using mapM_extends (fun h => get_app h) hEl)
-    (by simpa [Array.append_assoc] using hRe)
-  simpa [Array.append_assoc] using this
-
 /-! ### `unconsB`, `unsnocB` -/
 
 theorem Grows.sumBoundB (what : String) (n m : Nat) : Grows (Plan.sumBoundB what n m) := by
@@ -1317,6 +1266,58 @@ theorem unconsB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv} {u : Tab (.
   · intro fg2 V ys he hf ho ⟨hk, hv⟩ hr
     exact hkk fg2 V ys he hf ho hk hv (by unfold TabHolds tabVals; simpa using hr)
 
+/-- **`peelB` (`left`) builds `Tab.peelL`**: `unconsB`, `compB`
+    (`compWithB_builds`), then two `projT`s (`projT_left_builds`, `projT_right_builds`). Premises at the concrete tables:
+    `hbr1 hbr2 hbr3` (`Tab.comp` as `compGroups >>= compFrom`), `hz1 hsc1 hz2 hsc2` (the `piB` kernel facts). -/
+theorem peelB_left_builds {K E : Obj} {rest rest' : Tab K (.arr E)} {u : Tab (.arr E) (.prod E (.arr E))}
+    {c : Tab K (.prod E (.arr E))} {So : Tab (.prod E (.arr E)) E} {Sr : Tab (.prod E (.arr E)) (.arr E)}
+    {el : Tab K E} {R : TabB} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB × TabB → Bld (Array Nat)}
+    {out : Array Val} {z1 z2 : Enc} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hRk : ColsOf K R.key)
+    (hRv : ColsOf (.arr E) R.val) (hR : TabHolds R rest rs) (hrW : rest.WF) (hu : Tab.uncons rest.val = .ok u)
+    (hW : ∀ lt K sel, colMap .lt rest.n rest.val.2.1.enc rest.val.2.2.1.enc = .ok lt →
+      whereCol rest.n lt = .ok (K, sel) → WhereAgree rest.n K lt sel)
+    (hadd : ∀ lt K sel (sM : Arr .i64 K), colMap .lt rest.n rest.val.2.1.enc rest.val.2.2.1.enc = .ok lt →
+      whereCol rest.n lt = .ok (K, sel) → Arr.gather K sel rest.val.2.1 = .ok sM →
+      ∃ k o, colConst K 1 = .ok k ∧ colMap .add K sM.enc k = .ok o)
+    (hcan : ∀ P : Tab (.arr E) (.prod E (.arr E)), Tab.uncons rest.val = P.canon → CanPre P)
+    (hbr1 : (rest.compGroups u >>= Tab.compFrom Tab.blockRows rest u) = .ok c)
+    (hSo : Tab.outl c.val = .ok So) (hSr : Tab.outr c.val = .ok Sr)
+    (hz1 : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) c.n 0 = .ok z1)
+    (hsc1 : ∀ es vs p k g f, ValsB.cols (A := .prod (.prod E (.arr E)) E) (c.val, c.val.1) = .ok es →
+      kasc c.n es = .ok (vs, p) → kseen c.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 c.n (some z1) [(c.n, z1), (c.n, g)] [] [] = .ok r)
+    (hz2 : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) c.n 0 = .ok z2)
+    (hsc2 : ∀ es vs p k g f, ValsB.cols (A := .prod (.prod E (.arr E)) (.arr E)) (c.val, c.val.2) = .ok es →
+      kasc c.n es = .ok (vs, p) → kseen c.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 c.n (some z2) [(c.n, z2), (c.n, g)] [] [] = .ok r)
+    (hbr2 : (c.compGroups So >>= Tab.compFrom Tab.blockRows c So) = .ok el)
+    (hbr3 : (c.compGroups Sr >>= Tab.compFrom Tab.blockRows c Sr) = .ok rest') (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (P : TabB × TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf K P.1.key → ColsOf E P.1.val → ColsOf K P.2.key →
+      ColsOf (.arr E) P.2.val → TabHolds P.1 el (rs ++ ys) → TabHolds P.2 rest' (rs ++ ys) →
+      ∃ fg', Builds abiOf fg2 fg' (kk P) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (peelB E true R >>= kk) rs out := by
+  obtain ⟨x, hx, hf1⟩ := except_bind_ok hbr1
+  have hcW : c.WF := Tab.compFrom_wf hf1 hrW (Tab.uncons_wf hu hrW.2)
+  unfold peelB
+  simp only [if_true, bind_assoc, pure_bind]
+  obtain ⟨hn, -, hx⟩ := TabHolds.parts hRk hR
+  refine unconsB_builds h63 hu hRv hn hx hW hadd hcan hfo ?_
+  intro fg2 U ys he hf ho hUk hUv hU
+  refine compWithB_builds hc h63 K (.arr E) (.prod E (.arr E)) (bound := Tab.blockRows) (packT_tabSpecWF h63) hrW
+    (Tab.uncons_wf hu hrW.2) hRk hRv hUk hUv (mapM_extends (fun h => get_app h) hR) hU hbr1 ho ?_
+  intro fg3 C ys3 he3 hf3 ho3 hCk hCv hC
+  have hCk' := ColsOf.shape _ hRk hCk
+  have hCv' := ColsOf.shape _ hUv hCv
+  refine projT_left_builds hc h63 hCk' hCv' hC hcW hSo hz1 hsc1 hbr2 ho3 ?_
+  intro fg4 El ys4 he4 hf4 ho4 hEk hEv hEl
+  refine projT_right_builds hc h63 hCk' hCv' (mapM_extends (fun h => get_app h) hC) hcW hSr hz2 hsc2 hbr3 ho4 ?_
+  intro fg5 Re ys5 he5 hf5 ho5 hRek hRev hRe
+  have := hkk fg5 (El, Re) (ys ++ ys3 ++ ys4 ++ ys5) (FExt.trans he (FExt.trans he3 (FExt.trans he4 he5)))
+    (hf.trans (hf3.trans (hf4.trans hf5))) ho5 hEk hEv hRek hRev
+    (by simpa [Array.append_assoc] using mapM_extends (fun h => get_app h) hEl)
+    (by simpa [Array.append_assoc] using hRe)
+  simpa [Array.append_assoc] using this
 /-! ### `foldB` builds `Tab.foldRounds` from `idU`, `top` and `𝟘` -/
 
 /-- The loop's answer registers `ps`, holding a state `(r, p, o')`, are read by `foldThree` as three tables whose last
