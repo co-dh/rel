@@ -575,5 +575,38 @@ theorem take_sum_range (f : Nat → Nat) (l : List Nat) : ∀ p, p ≤ l.length 
     simp only [Option.toList_some, List.map_append, List.map_cons, List.map_nil, sum_append_nat, List.sum_cons,
       List.sum_nil, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hp, Option.getD_some, Nat.add_zero]
 
+/-- **The root of a nonempty cell** (FIXF-11j): the cell's first forest node `b` has payload row `SN i`, depth `0`, and its
+depth-run extent is the whole cell (`cell_slice_kids` bounds `size ≤ width`; the cell and the `size` slice are both trees at
+`SN i`, so `treeSlice_length_unique` makes them equal). -/
+theorem cell_root {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (n : Nat) (SN EN : Nat → Nat)
+    {xs : List (Nat × Nat)} (hxs : xs = cellForest ar rs ds n SN EN) (h : DepthForest xs)
+    (hb : ∀ i < n, EN i ≤ rs.size ∨ EN i = SN i)
+    (ht : ∀ i < n, TreeOK ar (rowSlice rs.toList (SN i) (EN i - SN i))) {i : Nat} (hi : i < n) (hu : SN i < EN i) :
+    ∃ v < xs.length, cellRow n SN (fun j => EN j - SN j) v = SN i ∧ dp xs v = 0 ∧ size xs v = EN i - SN i := by
+  obtain ⟨b, hbs⟩ : ∃ b, b = ((List.range i).map fun j => EN j - SN j).sum := ⟨_, rfl⟩
+  have hu0 : 0 < EN i - SN i := by omega
+  have hrs : EN i ≤ rs.size := by have := hb i hi; omega
+  have hlen : xs.length = ((List.range n).map fun j => EN j - SN j).sum := by
+    rw [hxs, cellForest_length ar rs ds n SN EN hb, cellNodes_length]
+  obtain ⟨hfit, hok, r, -⟩ := cell_slice_kids ar rs ds n SN EN hxs h hb ht hbs hi hu0
+  have hG := rowSlice_rowSlice rs.toList (SN i) (EN i - SN i) 0 (size xs (b + 0)) (by omega)
+  have hlu := treeSlice_length_unique ar rs.toList (SN i) (EN i - SN i) (size xs (b + 0)) (ht i hi)
+    (by simp only [Nat.add_zero] at hG ⊢; rw [← hG]; simpa only [Nat.add_zero] using hok)
+  have hs1 : (rowSlice rs.toList (SN i) (EN i - SN i)).length = EN i - SN i := by
+    simp only [rowSlice, List.length_take, List.length_drop, Array.length_toList]; omega
+  have hs2 : (rowSlice rs.toList (SN i) (size xs (b + 0))).length = size xs (b + 0) := by
+    simp only [rowSlice, List.length_take, List.length_drop, Array.length_toList]; omega
+  refine ⟨b, ?_, ?_, ?_, ?_⟩
+  · have := sum_range_mono (fun j => EN j - SN j) (show i + 1 ≤ n by omega)
+    simp only [sum_range_succ'] at this
+    rw [hlen]; omega
+  · have := cellNodes_getD (n := n) (SN := SN) (wN := fun j => EN j - SN j) hi hu0
+    rw [Nat.add_zero] at this
+    unfold cellRow; rw [hbs, this]; rfl
+  · have := cellForest_getD ar rs ds n SN EN hb hi hu0 (by omega)
+    rw [← hxs, ← hbs] at this
+    unfold dp; rw [Nat.add_zero] at this; rw [this]; simp
+  · rw [Nat.add_zero] at hlu hs2; omega
+
 end Rel
 
