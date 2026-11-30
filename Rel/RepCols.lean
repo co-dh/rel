@@ -863,10 +863,11 @@ theorem ValsB.cellsOkOn_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : V
   | _, .fix _, _, ⟨m, lo, hi, d, f⟩, P, Q, hQ, h => by
     simp only [ValsB.cellsOkOn, cellsBoundsOk, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
       Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq, Option.isNone_iff_eq_none] at h
-    obtain ⟨⟨⟨⟨hl, hh⟩, hc⟩, ht⟩, hf⟩ := h
+    obtain ⟨⟨⟨⟨⟨hl, hh⟩, hc⟩, ht⟩, hd⟩, hf⟩ := h
     exact ⟨ColB.ownedOk_on lo hQ hl, ColB.ownedOk_on hi hQ hh,
       fun i hq => (hc i).resolve_left (by simp [(hQ i).1 hq]),
-      Lang.PF.cellsOkOn_wf f (fun _ => iff_of_true trivial rfl) hf, fun i hq => cellTreeBad_none ht i ((hQ i).1 hq)⟩
+      Lang.PF.cellsOkOn_wf f (fun _ => iff_of_true trivial rfl) hf, fun i hq => cellTreeBad_none ht i ((hQ i).1 hq),
+      fun i hq => cellDepthBad_none hd i ((hQ i).1 hq)⟩
   | _, .prod _ _, _, x, _, _, hQ, h => by
     simp only [ValsB.cellsOkOn, Bool.and_eq_true] at h
     exact ⟨ValsB.cellsOkOn_wf x.1 hQ h.1, ValsB.cellsOkOn_wf x.2 hQ h.2⟩
@@ -1253,19 +1254,33 @@ theorem ValsB.concat_wf : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} →
     obtain ⟨hs, hpn, hG, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
     simp only [bind, Except.bind, pure, Except.pure] at hG
     split at hG; · cases hG
+    rename_i D' hD'
     split at hG; · cases hG
     rename_i G' hG'
     simp only [Except.ok.injEq, Prod.mk.injEq] at hG
-    obtain ⟨-, rfl⟩ := hG
-    obtain ⟨hl₁, hh₁, hb₁, hf₁, ht₁⟩ := hx
-    obtain ⟨hl₂, hh₂, hb₂, hf₂, ht₂⟩ := hy
+    obtain ⟨rfl, rfl⟩ := hG
+    obtain ⟨hl₁, hh₁, hb₁, hf₁, ht₁, hd₁⟩ := hx
+    obtain ⟨hl₂, hh₂, hb₂, hf₂, ht₂, hd₂⟩ := hy
     obtain ⟨cl, ch, cb, cs⟩ := catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+    have hrow := fun j => Lang.PF.concat_row hpn f₁ f₂ hG' hf₁ hf₂ j (by split <;> trivial)
+    have hdj : ∀ j : Fin p.toNat, (fun j => (D'.get j).toInt) j = if hj : j.1 < m₁.toNat then
+        (fun j => (d₁.get j).toInt) ⟨j.1, hj⟩ else (fun j => (d₂.get j).toInt) ⟨j.1 - m₁.toNat, by omega⟩ :=
+      fun j => by simp only [Arr.concat_get hpn hD' j]; split <;> rfl
     refine ⟨cl, ch, cb, (Lang.PF.WFOn_congr _ fun _ => ⟨fun _ => trivial, fun _ => by split <;> trivial⟩).1
-      (Lang.PF.concat_wf hpn hG' hf₁ hf₂), fun c hP => ?_⟩
-    rw [cs _ _ _ (fun j => Lang.PF.concat_row hpn f₁ f₂ hG' hf₁ hf₂ j (by split <;> trivial)) c hP]
-    split
-    · rename_i hc; exact ht₁ _ (by simpa only [dif_pos hc] using hP)
-    · rename_i hc; exact ht₂ _ (by simpa only [dif_neg hc] using hP)
+      (Lang.PF.concat_wf hpn hG' hf₁ hf₂), fun c hP => ?_, fun c hP => ?_⟩
+    · rw [cs _ _ _ hrow c hP]
+      split
+      · rename_i hc; exact ht₁ _ (by simpa only [dif_pos hc] using hP)
+      · rename_i hc; exact ht₂ _ (by simpa only [dif_neg hc] using hP)
+    · rw [Lang.PF.rowsImpl_eq, depthBadAt_cell, cs _ _ _ hrow c hP,
+      cs (fun j => (D'.get j).toInt) (fun j => (d₁.get j).toInt) (fun j => (d₂.get j).toInt) hdj c hP]
+      by_cases hc : c.1 < n₁.toNat
+      · have := hd₁ _ (by simpa only [dif_pos hc] using hP)
+        rw [Lang.PF.rowsImpl_eq, depthBadAt_cell] at this
+        simpa only [dif_pos hc] using this
+      · have := hd₂ _ (by simpa only [dif_neg hc] using hP)
+        rw [Lang.PF.rowsImpl_eq, depthBadAt_cell] at this
+        simpa only [dif_neg hc] using this
   | _, .sum _ _, n₁, n₂, n, hn, s₁, s₂, _, h, P₁, P₂, hx, hy => by
     simp only [ValsB.concat] at h; simp only [ValsB.WFOn] at hx hy ⊢
     exact sumCatOf_wf hn (fun x₁ x₂ _ h _ _ hx hy _ hQ => (ValsB.WFOn_congr _ hQ).2 (ValsB.concat_wf hn h hx hy))
