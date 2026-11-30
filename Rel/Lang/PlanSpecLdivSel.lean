@@ -1481,4 +1481,32 @@ theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
   rw [hwn2] at hwin
   exact hElse fg5 Q6 win he5 hf5 ho5 (fun h => m6 (X5 h)) hwin hsel
 
+/-- `ldivSelB ldivOfB bitsMax` builds `Tab.ldivSel Tab.ldivOf bitsMax` under `LdivBitsPre`: `ldivSelB_builds` at `bitsMax`. -/
+theorem ldivBits_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64)
+    (hbits : Tab.bitsMax < 2 ^ 32) (A B C : Obj) : LdivSelSpec A B C LdivBitsPre Tab.bitsMax :=
+  ldivSelB_builds hT hT.catOff h63 h64 hbits A B C (ldivOfSpec hT h63 A B C)
+
+/-- **`rdivB` builds `GenK.rdiv`'s table** with `Tot := LdivBitsPre` of the converses: `rdivB_builds` at the bits plan. The
+    premises beyond the registers are `LdivBitsPre Sc Rc UB UA` (the two `USize` bounds and `Sc.WF`, `UB.WF`). -/
+theorem rdivBits_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64)
+    (hbits : Tab.bitsMax < 2 ^ 32) {A B C : Obj} :
+    ∀ {R : Tab A C} {S : Tab B C} {UA : Tab A A} {UB : Tab B B} {U : Tab A B} {R' S' ua ub : TabB}
+      {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val},
+    ColsOf A R'.key → ColsOf C R'.val → ColsOf B S'.key → ColsOf C S'.val → ColsOf A ua.key → ColsOf A ua.val →
+    ColsOf B ub.key → ColsOf B ub.val →
+    R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+    S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
+    ua.regs.mapM (fun i => rs[i]?) = some (.size UA.n :: (UA.key.regVals ++ UA.val.regVals)) →
+    ub.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)) →
+    (do (← Tab.ldivSel Tab.ldivOf Tab.bitsMax (← S.conv) (← R.conv) UB UA).conv) = .ok U → ConvPre S → ConvPre R →
+    (∀ Sc Rc, S.conv = .ok Sc → R.conv = .ok Rc → LdivBitsPre Sc Rc UB UA) →
+    (∀ Sc Rc L, S.conv = .ok Sc → R.conv = .ok Rc → Tab.ldivSel Tab.ldivOf Tab.bitsMax Sc Rc UB UA = .ok L → ConvPre L) →
+    Ordered fg.1 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+      Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.key →
+      W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
+      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf fg fg' (rdivB R' S' ua ub >>= kk) rs out :=
+  rdivB_builds (ldivBits_builds hT h63 h64 hbits C B A) h63
+
 end Rel.Lang.Plan
