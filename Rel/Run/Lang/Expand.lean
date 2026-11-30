@@ -86,8 +86,19 @@ def useDef (c : Lean.Name) (imported : Bool) (d : Def) : Def :=
 def arrText (item : Bool) (xs : List String) : String :=
   Tup.render item (.arr (xs.map .leaf))
 
+/-- The tree whose preorder shape rows are `l`: row `r` is printed by `pr r` over its children's texts, the next
+    `cnt r` trees of the rest (`fuel` the number of rows left, so a malformed list ends at `?`). -/
+def showTree {S : Type} (cnt : S → Nat) (pr : S → List String → String) : Nat → List S → String × List S
+  | 0, l => ("?", l)
+  | _, [] => ("?", [])
+  | n + 1, r :: l =>
+    let (ks, l') := (List.range (cnt r)).foldl (fun (ks, l) _ => let (s, l') := showTree cnt pr n l; (ks ++ [s], l')) ([], l)
+    (pr r ks, l')
+
+mutual
 /-- An element printed with the program's names, as a literal's side reads it (§c): a named element by its name,
-    a number as itself, an array by `arrText`, its elements as items. -/
+    a number as itself, an array by `arrText`, its elements as items; a tree of `fix F` as its root row with each
+    `X` place replaced by the subtree there (`showSh`). -/
 def showEl (objs : Objs) (item : Bool) : OTy → (A : Obj) → A.El → String
   | .base n, .atom .i64, x =>
     let v : Int64 := x
@@ -102,8 +113,33 @@ def showEl (objs : Objs) (item : Bool) : OTy → (A : Obj) → A.El → String
   | .sum a _, .sum A _, .inl x => s!"inl {showEl objs true a A x}"
   | .sum _ b, .sum _ B, .inr y => s!"inr {showEl objs true b B y}"
   | .arr a, .arr A, xs => arrText item (xs.map (showEl objs true a A))
+  | .fix f, .fix F, ⟨l, _⟩ => (showTree F.Sh.2 (fun r ks => showSh objs item f F r ks) l.length l).1
+  | .fix f, .arr A, xs => showList objs f A xs
   | _, _, _ => "?"
-
+/-- The shape row `x` of `F` printed like an element of `F(1)`, its `X` places replaced by the texts `ks`
+    (each product splits them by its left row's count); `item` as in `showEl`. -/
+def showSh (objs : Objs) (item : Bool) : {b c : Bool} → (f : PF OTy c) → (F : PF Obj b) → F.Sh.1 → List String → String
+  | _, _, .one, .one, _, _ => "()"
+  | _, _, .const a, .const A, x, _ => showEl objs item a A x
+  | _, _, .X _, .X _, _, ks => ks.headD "?"
+  | _, _, .sum f g _, .sum F G _, x, ks => match (x : F.Sh.1 ⊕ G.Sh.1) with
+    | .inl x => s!"inl {showSh objs true f F x ks}"
+    | .inr y => s!"inr {showSh objs true g G y ks}"
+  | _, _, .prod f g _, .prod F G _, p, ks => match (p : F.Sh.1 × G.Sh.1) with
+    | (x, y) => s!"({showSh objs false f F x (ks.take (F.Sh.2 x))}, {showSh objs false g G y (ks.drop (F.Sh.2 x))})"
+  | _, _, _, _, _, _ => "?"
+/-- A list stored as an array (`fix(1+(A×X))`, `fix(A+(A×X))`, LISTFIX) printed as the tree it stands for; the nil
+    side is the unit `1` for the first, the element object `A` itself for the second (a non-empty list). -/
+def showList (objs : Objs) : {c : Bool} → PF OTy c → (A : Obj) → List A.El → String
+  | _, .sum .one (.prod (.const a) (.X _) _) _, A, xs =>
+    xs.foldr (fun x s => s!"inr ({showEl objs false a A x}, {s})") "inl ()"
+  | _, .sum (.const n) (.prod (.const a) (.X _) _) _, A, xs =>
+    if n.beq a then match xs.reverse with
+      | [] => "?"
+      | x :: r => r.foldl (fun s y => s!"inr ({showEl objs false a A y}, {s})") s!"inl {showEl objs true a A x}"
+    else xs.foldr (fun x s => s!"inr ({showEl objs false a A x}, {s})") "inl ()"
+  | _, _, _, _ => "?"
+end
 /-- The order a print lists elements in: a number by its value (`-2` before `-1`, `2` before `10`), a named
     element by its name, a pair and an array lexicographically, `inl` before `inr`. -/
 def cmpEl (objs : Objs) : OTy → (A : Obj) → A.El → A.El → Ordering
