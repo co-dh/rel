@@ -11,7 +11,7 @@ def F : PF OTy true := .sum (.const (.base "1")) (.X 0) rfl
 
 /-- `x ⦇h⦈` elaborates to `x ≫ hylo(α°, h)`, `α` at `fix F`, the objects `fix F ⟶ N`. -/
 def isFixFold : Arg → Bool
-  | .rel (.comp _ (.hylo _ _ (.comp (.comp (.conv (.close _ (.alpha (.fix G) none) _ _)) _) (.zero ..)) a b)) s t =>
+  | .rel (.comp _ (.hylo _ _ (.comp (.comp (.conv (.alpha (.fix G) none)) _) (.zero ..)) a b)) s t =>
     G.beq F && a == .fix F && b == .base "N" && s == .fix F && t == .base "N"
   | _ => false
 

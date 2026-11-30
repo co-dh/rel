@@ -1861,7 +1861,7 @@ def hyloFold (env : Env) (p : Pos) (F : PF OTy true) (h : Arg) : M Arg := inScop
   let mc ← Lean.getMCtx
   let (gx, gb, _) ← hyloG p k a (zonk mc b) (zonk mc t) (zonk mc s')
   unify p "the source of the fold's algebra h, F(B)" s' gb
-  pure (.rel (.hylo p k (.comp (.comp (.conv (.close p (.alpha a none) t "α°")) gx) qh) a b) a b)
+  pure (.rel (.hylo p k (.comp (.comp (.conv (.alpha a none)) gx) qh) a b) a b)
 
 /-- The `F` where a fold's left factor `x` ends at `fix F`, outside the family mode (`hyloFold`); none elsewhere. -/
 def fixSource (m : Option OTy) (x : Arg) : M (Option (PF OTy true)) := do
@@ -3037,7 +3037,7 @@ def build (δ : Dem) : Pre → Except Err Res
     | .error leaf => do
       let U ← uniTm objs mc dp den δ pos a A s!"the converse of {leaf} does not run on demand, so R° reads R whole"
       pure ⟨B, A, .conv (.comp U t)⟩
-  -- closed, or a converse that runs on demand itself (`Tm.dem`: `inl°`, `inr°`)
+  -- closed, or a converse that runs on demand itself (`Tm.dem`: `inl°`, `inr°`, `α°`)
   | .conv p => do
     let r ← build δ p; let ⟨A, B, _⟩ := r; let t ← at? dp (A := A) (B := B) r
     if (Tm.conv t).dem δ [] then pure ⟨B, A, .conv t⟩ else pure ⟨B, A, .conv (← closed? dp den δ (A := A) (B := B) r)⟩

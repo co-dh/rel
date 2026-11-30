@@ -223,15 +223,14 @@ def Tm.dem : {A B : Obj} → Tm A B → Dem → List Bool → optParam Bool fals
   | _, _, .pair R S, δ, _, lz | _, _, .meet R S, δ, _, lz => R.dem δ [] lz && S.dem δ [] lz
   | _, _, .diff R _, δ, _, lz => R.dem δ [] lz
   | _, _, .var k, δ, _, _ => δ k
-  -- an injection's converse runs on the sum values in demand (`Tab.inlConv`); any other converse is read whole
-  -- (`lz`: `GenK.conv` is `lift1`, lazy where `R` is)
-  | _, _, .conv R, δ, _, lz => (R matches .inl | .inr) || (lz && R.dem δ [] lz)
+  -- an injection's or `α`'s converse runs on the values in demand (`Tab.inlConv`, `Tab.alphaConv`); any other
+  -- converse is read whole (`lz`: `GenK.conv` is `lift1`, lazy where `R` is)
+  | _, _, .conv R, δ, _, lz => (R matches .inl | .inr | .alpha ..) || (lz && R.dem δ [] lz)
   -- every leaf listed, as in `Tm.fv`
   | _, _, .val _, _, _, _ | _, _, .uni _, _, _, _ | _, _, .zero, _, _, _ | _, _, .ldiv .., _, _, _
-  -- `α` reads the universe of `F(fix F)`, which a run lays out only with FIXF-7
-  | _, _, .rdiv .., _, _, _ | _, _, .nu .., _, _, _ | _, _, .mu .., _, _, _ | _, _, .alpha .., _, _, _ => false
+  | _, _, .rdiv .., _, _, _ | _, _, .nu .., _, _, _ | _, _, .mu .., _, _, _ => false
   | _, _, .id, _, _, _ | _, _, .top _, _, _, _ | _, _, .outl, _, _, _ | _, _, .outr, _, _, _ | _, _, .lam _, _, _, _
-  | _, _, .mem, _, _, _ | _, _, .inl, _, _, _ | _, _, .inr, _, _, _ | _, _, .prim _, _, _, _
+  | _, _, .mem, _, _, _ | _, _, .inl, _, _, _ | _, _, .inr, _, _, _ | _, _, .alpha .., _, _, _ | _, _, .prim _, _, _, _
   | _, _, .foldr .., _, _, _ | _, _, .fold .., _, _, _ | _, _, .hylo .., _, _, _ => true
 
 /-- `R × S ≜ ⟨π₁R, π₂S⟩` (`Tm.prod_den`): on demand, each operand on its side of the pairs in demand; where none
