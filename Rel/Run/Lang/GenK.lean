@@ -14,6 +14,7 @@ public import Rel.Run.Where
 public import Rel.Run.Asc
 public import Rel.Run.Cast
 public import Rel.Run.Cata
+public import Rel.Run.TreeMap
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -365,6 +366,18 @@ def cata (F : Lang.PF Obj true) (B : Obj) (h : Rel (F.app fun _ => B) B) : Rel (
     let L ← Tab.levels X
     let X₀ ← Tab.cataRounds (Tab.cataRelStep X L h) L.nlev (← Tab.zero)
     Tab.rootOf X L X₀
+
+/-- `T(f) = ⦇F(f, 𝟙) α'⦈` at `fix F` on the cells in demand (`Tab.treeMap`): `r`, `F(f, 𝟙)` at the shape rows, run on
+    the stored shape rows; where it is no function there (`none`) the definition `node` runs instead. -/
+def treeMap (F F' : Lang.PF Obj true) (r : Rel (F.app fun _ => .one) (F'.app fun _ => .one))
+    (node : Rel (.fix F) (.fix F')) : Rel (.fix F) (.fix F') :=
+  .lazy fun K => match K.dom with
+    | some ⟨_, ⟨m, lo, hi, d, f⟩⟩ =>
+      match r.runE ⟨some ⟨m, Lang.PF.toV f⟩, none, none⟩ >>= fun R => Tab.treeMap R ⟨m, lo, hi, d, f⟩ with
+      | .ok (some T) => .tab (.ok T)
+      | .ok none => node
+      | .error e => .tab (.error e)
+    | none => node
 
 end GenK
 

@@ -84,4 +84,40 @@ rel_program fixTreeMapBin where
 -- `cmapOf?` refuses a map that is not `𝟙` at an `X` place
 #guard (Tm.cmapOf? .long (.X 0) (.X 0) Tm.zero).isNone
 
+open Rel.Programs.prelude in
+rel_program fixTreeMapBin2 where
+    obj N = 0…9
+    obj K = {a}
+    obj L(A, X) = A + (X×X)
+    obj T = fix(L(N))
+    s : N ⟶ N ≜ {(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,9),(9,0)}
+    inc : T ⟶ T ≜ ⦇L(s, 𝟙) α(L(N, T), T)⦈
+    l2 : K ⟶ T ≜ {(a,2)} inl α(L(N, T), T)
+    l3 : K ⟶ T ≜ {(a,3)} inl α(L(N, T), T)
+    l4 : K ⟶ T ≜ {(a,4)} inl α(L(N, T), T)
+    t23 : K ⟶ T ≜ ⟨l2, l3⟩ inr α(L(N, T), T)
+    t34 : K ⟶ T ≜ ⟨l3, l4⟩ inr α(L(N, T), T)
+    y : K ⟶ T ≜ t23 inc
+    test y = t34
+    print y
+
+#eval fixTreeMapBin2.prints
+
+open Rel.Programs.prelude in
+rel_program fixTreeMapBinWrong where
+    obj N = 0…9
+    obj K = {a}
+    obj L(A, X) = A + (X×X)
+    obj T = fix(L(N))
+    s : N ⟶ N ≜ {(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,9),(9,0)}
+    inc : T ⟶ T ≜ ⦇L(s, 𝟙) α(L(N, T), T)⦈
+    l2 : K ⟶ T ≜ {(a,2)} inl α(L(N, T), T)
+    l3 : K ⟶ T ≜ {(a,3)} inl α(L(N, T), T)
+    l5 : K ⟶ T ≜ {(a,5)} inl α(L(N, T), T)
+    t23 : K ⟶ T ≜ ⟨l2, l3⟩ inr α(L(N, T), T)
+    t35 : K ⟶ T ≜ ⟨l3, l5⟩ inr α(L(N, T), T)
+    y : K ⟶ T ≜ t23 inc
+    test y = t35
+    print y
+
 end Rel.Lang.TestFixCata

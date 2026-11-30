@@ -327,6 +327,12 @@ inductive Tm.TreeMapBody (k : Nat) (F F' : Lang.PF Obj true) (m : Tm (F.app fun 
       (hc : Tm.Peel c (.conv c')) (hc' : Tm.Peel c' (.alpha F rfl)) (hh : Tm.Peel h (.comp m al))
       (hal : Tm.Peel al (.alpha F' rfl)) (hk : m.fv.contains k = false) : Tm.TreeMapBody k F F' m b
 
+/-- The map `m` of a `Tm.TreeMapBody` is smaller than the body, so `Tm.gen` may emit code for its shape-row map. -/
+theorem Tm.TreeMapBody.size_lt {k : Nat} {F F' : Lang.PF Obj true} {m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')}
+    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody k F F' m b) : m.size < b.size := by
+  obtain ⟨hb, -, -, -, hh, -, -⟩ := e
+  have := hb.size_le; have := hh.size_le; simp only [Tm.size] at *; omega
+
 /-- **`b = (α° ≫ F(k)) ≫ (m ≫ α')` with `m = F(f, 𝟙)` free of `k`**, each node read through wrappers (`Tm.Peel`): the
     hylo body of the type functor `T(f) = ⦇F(f, 𝟙) α'⦈` at `fix F`, which `Tab.treeMap` runs as a column map. Returns
     `F`, `F'`, `m`, its map `n` at the shape rows (`Tm.cmapOf?`) and the match (`Tm.TreeMapBody`). -/
@@ -353,6 +359,18 @@ def Tm.treeMapOf? (k : Nat) {A B : Obj} (b : Tm A B) : Option ((F F' : Lang.PF O
       | _ => none
     | _ => none
   | _ => none
+
+/-- A hylo body `b` that `Tm.treeMapOf?` matches runs as `GenK.treeMap` of its shape-row map's code (`code`, given
+    on terms smaller than `b`) with `other` as the fallback; any other body runs `other`. Outside `Tm.gen`, whose
+    termination proof loses its size facts under this dependent match. -/
+def Tm.treeMapGen (k : Nat) {A B : Obj} (b : Tm A B) (code : {C D : Obj} → (s : Tm C D) → s.size < b.size → Rel C D)
+    (other : Rel A B) : Rel A B :=
+  match Tm.treeMapOf? k b with
+  | some ⟨F, F', hA, hB, _, g, c, t⟩ =>
+    cast (by rw [hA, hB]) (GenK.treeMap F F' (code g (by
+      subst hA hB; exact Nat.lt_of_le_of_lt c.size_le (by simpa only [cast_eq] using t.size_lt)))
+      (cast (by rw [hA, hB]) other))
+  | none => other
 
 mutual
 /-- `Expand.code`, its shared constants the slots of `η.sh` (`Tm.gen`): a `t` that needs no keys memoised
@@ -403,9 +421,11 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
     let node : Rel A B :=
       if (b.kids k A).isNone then .tab (.error s!"Tm.gen: {w} gives the hylo no children (Tm.kids)") else
       GenK.hylo A B w (((b.kids k A).getD .zero).code η) fun X => b.code (η.bind k (GenK.const A B (.ok X)))
-    match Tm.cataOf? k A B b with
-    | some ⟨F, e, h, hs⟩ => if F.places ≤ 1 ∧ System.Platform.numBits = 64 then e ▸ GenK.cata F B (h.code η) else node
-    | none => node
+    -- the type functor `T(f) = ⦇F(f, 𝟙) α'⦈` (`Tm.treeMapOf?`) maps the shape rows in one pass (`GenK.treeMap`), its
+    -- body also a catamorphism's, so tried first
+    Tm.treeMapGen k b (fun s _ => s.code η) <| match Tm.cataOf? k A B b with
+      | some ⟨F, e, h, hs⟩ => if F.places ≤ 1 ∧ System.Platform.numBits = 64 then e ▸ GenK.cata F B (h.code η) else node
+      | none => node
   | A, B, .prim r => primGen r A B []
   | _, _, .arg f x => f.argGen η [⟨_, _, x.code η⟩] [x.dem η.dem []]
   -- a slot (`Name.slot?`) is read from the table, computed once per program; where the table has none, built here
