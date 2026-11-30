@@ -779,6 +779,37 @@ theorem lamLoHi_builds {kv N : USize} {fe ce ge mc s1 s2 w1 h : Enc} {f1 f2 f3 f
   simp only [List.mapM_cons, List.mapM_nil, hlo, hhi]
   rfl
 
+/-- **`lamB`'s group mask and `whereB`**: `mapB .lt k (wordsB k 0) cD` has the constant on the left, so it is the model's
+    `colMap .first K cD cD [] [(.lt, 0)]` (`colMap_const_eq_left`: `.lt.eval 0 w` is the post step's own); `whereB` of that
+    mask answers the count `K` and the positions `sel` (`WhereAgree` against `whereCol`, as `keepB_builds`' `hW`). `kk`
+    continues with the registers of `K` and `sel`. -/
+theorem lamMask_builds {kv K : USize} {z ce e sel : Enc} {k cD : Nat} {fg : Array Fun × Array Fun} {rs out : Array Val}
+    {kk : Nat → Nat → Bld (Array Nat)}
+    (hk : rs[k]? = some (.size kv)) (hc : rs[cD]? = some (Reg.put ce)) (hz : colConst kv 0 = .ok z)
+    (hkn : ∃ o, colMap .lt kv z ce = .ok o) (he : colMap .first kv ce ce .i64 .i64 [] [(.lt, 0)] = .ok e)
+    (hwh : whereCol kv e = .ok (K, sel)) (hW : WhereAgree kv K e sel) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a b : Nat), (∃ y, fg2.1 = fg.1 ++ y) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → [a, b].mapM (fun i => R[i]?) = some [.size K, Reg.put sel] →
+      ∃ fg', Builds abiOf fg2 fg' (kk a b) R out) :
+    ∃ fg', Builds abiOf fg fg' (do
+      let (M, sel) ← whereB k (← mapB .lt k (← wordsB k 0) cD)
+      kk M sel) rs out := by
+  obtain ⟨o, ho⟩ := hkn
+  obtain ⟨f1, ho'⟩ := colMap_kscan ho
+  obtain rfl : o = e := colMap_const_eq_left hz ho he (fun w v h => by simpa [Op.eval] using h)
+  obtain ⟨zc2, pc, ixc, ix1c, zrc, onec, cutc, fo, ixf, cutf, f2, hz2, hp2, hf2, hK2, hix2, hs2, hzr, hone2, hcut, hg2,
+    hrt⟩ := hW
+  refine Builds.bind1F (Free.wordsB _ _) (wordsB_builds hk (by rw [← Rel.colConst_eq]; exact hz)) fun wr R1 hwr m1 => ?_
+  up m1 [hk hc]
+  refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds hk hwr (enc_get_put _) hc (enc_get_put _) (by rop)
+    (qtype_get_put _) (qtype_get_put _) (by rop) (by rop) ho') fun mr R2 hmr m2 => ?_
+  up m2 [hk hc hwr]
+  refine Builds.bind2F (Free.whereB _ _) (whereB_builds hk (by simp [hmr, enc_get_put]) hz2 hp2 hf2 hK2 hix2 hs2 hzr
+    hone2 hcut hg2 hrt) fun kr sr R3 hk3 hsr3 hE3 => ?_
+  refine hkk fg R3 kr sr ⟨#[], by simp⟩ (GExt.refl _) hfo (fun h => hE3 (m2 (m1 h))) ?_
+  simp only [List.mapM_cons, List.mapM_nil, hk3, hsr3]
+  rfl
+
 /-! # `lamB`'s body: `Grows` and `Typed`
 
 `lamB` is a `funV` whose body is a lambda inside the definition, so its facts are stated of that body `b` as an
