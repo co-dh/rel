@@ -1017,6 +1017,86 @@ theorem peelB_left_builds {K E : Obj} {rest rest' : Tab K (.arr E)} {u : Tab (.a
     (by simpa [Array.append_assoc] using hRe)
   simpa [Array.append_assoc] using this
 
+/-! ### `unconsB`, `unsnocB` -/
+
+theorem Grows.sumBoundB (what : String) (n m : Nat) : Grows (Plan.sumBoundB what n m) := by
+  unfold Plan.sumBoundB
+  repeat' first
+    | with_reducible exact Grows.pure _ | with_reducible exact Grows.lit _ | with_reducible exact Grows.call1 _ _
+    | with_reducible exact Grows.guard _ _ _ | (with_reducible refine Grows.bind ?_ (fun _ => ?_))
+    | refine Grows.andB ?_ | refine Grows.ite1 ?_ ?_ | dsimp only
+
+theorem Typed.sumBoundB {lv : Nat} {what : String} {n m : Nat} (hn : lv ≤ n) (hm : lv ≤ m) :
+    Typed lv (fun _ => True) (Plan.sumBoundB what n m) := by
+  unfold Plan.sumBoundB
+  repeat' first
+    | exact Typed.lit _ | refine Typed.call1 ?_ | refine Typed.pure ?_ | (with_reducible apply Typed.bind (hf := fun _ _ => ?_))
+    | refine Typed.andB ?_ ?_ | refine Typed.ite1 ?_ ?_ ?_ | dsimp only
+  all_goals first
+    | assumption
+    | (intro a ha; simp at ha; omega)
+    | exact Typed.guard (by assumption) (by intro a ha; simp at ha; omega)
+
+/-- **`sumBoundB` passes where `Tab.uncons`' check does**: the registers hold the counts `nv`, `mv`, `n + m + 1 < 2^63`
+    (so no `USize` sum wraps); `k` then runs on the registers it pushed. -/
+theorem sumBoundB_builds {fg fg' : Array Fun × Array Fun} {rs : Array Val} {n m : Nat} {nv mv : USize} {what : String}
+    {k : Bld (Array Nat)} {out : Array Val} (hn : rs[n]? = some (.size nv)) (hm : rs[m]? = some (.size mv))
+    (h1 : nv < 2 ^ 63) (h2 : mv < 2 ^ 63) (h3 : nv + mv + 1 < 2 ^ 63)
+    (hk : ∀ R, Extends rs R → Builds abiOf fg fg' k R out) :
+    Builds abiOf fg fg' (sumBoundB what n m >>= fun _ => k) rs out := by
+  unfold sumBoundB
+  simp only [bind_assoc]
+  refine Builds.litG fun c R1 hc1 m1 => ?_
+  up m1 [hn hm]
+  refine Builds.call1G (vs := #[.size nv, .size (2 ^ 63)]) (v := .bit true) (by abiK) (by rop) ?_ ?_ rfl
+    fun a R3 ha3 m3 => ?_
+  · rw [List.mapM_toArray]
+    simp [reg, hn, hc1]
+    rfl
+  · simp [arg]
+    exact out_decLt h1
+  up m3 [hn hm hc1]
+  refine Builds.bind1G (o := Val.bit true) (andB_builds ha3 ?_) fun ok R4 hok4 m4 => ?_
+  · simp only [bind_assoc]
+    refine Builds.call1G (vs := #[.size mv, .size (2 ^ 63)]) (v := .bit true) (by abiK) (by rop) ?_ ?_ rfl
+      fun b R5 hb5 m5 => ?_
+    · rw [List.mapM_toArray]
+      simp [reg, hm, hc1]
+      rfl
+    · simp [arg]
+      exact out_decLt h2
+    up m5 [hn hm hc1]
+    refine andB_builds hb5 ?_
+    simp only [bind_assoc]
+    refine Builds.call1G (vs := #[.size nv, .size mv]) (v := .size (nv + mv)) (by abiK) (by rop) ?_ ?_ rfl
+      fun t1 R6 ht6 m6 => ?_
+    · rw [List.mapM_toArray]
+      simp [reg, hn, hm]
+      rfl
+    · simp [arg]
+      rfl
+    up m6 [hc1]
+    refine Builds.litG fun one R7 ho7 m7 => ?_
+    up m7 [hc1 ht6]
+    refine Builds.call1G (vs := #[.size (nv + mv), .size 1]) (v := .size (nv + mv + 1)) (by abiK) (by rop) ?_ ?_ rfl
+      fun t2 R8 ht8 m8 => ?_
+    · rw [List.mapM_toArray]
+      simp [reg, ht6, ho7]
+      rfl
+    · simp [arg]
+      rfl
+    up m8 [hc1]
+    refine Builds.call1G (vs := #[.size (nv + mv + 1), .size (2 ^ 63)]) (v := .bit true) (by abiK) (by rop) ?_ ?_ rfl
+      fun t3 R9 ht9 m9 => Builds.pure fun who => ?_
+    · rw [List.mapM_toArray]
+      simp [reg, ht8, hc1]
+      rfl
+    · simp [arg]
+      exact out_decLt h3
+    · simp [reg, ht9]
+      rfl
+  · exact Builds.guard hok4 (hk R4 fun h => m4 (m3 (m1 h)))
+
 /-! ### `foldB` builds `Tab.foldRounds` from `idU`, `top` and `𝟘` -/
 
 /-- The loop's answer registers `ps`, holding a state `(r, p, o')`, are read by `foldThree` as three tables whose last
