@@ -49,6 +49,7 @@ run_cmd do
   for x in ["Rel.Programs.chess.K", "Rel.Programs.chess.N", "Rel.Programs.blocks.r", "Rel.Programs.edit.ne"] do
     unless ok.contains x do throwError "GenSoundTest: {x} has an error table, fails Tm.monoOK, or is no definition"
 
+mutual
 /-- Whether `Obj.key` reads `A`'s elements as values: every atom but `general`, which keys as `[]` (all tie). A
     float's key merges NaNs and `±0`, as q's equality does. -/
 def keyed : Obj → Bool
@@ -56,7 +57,13 @@ def keyed : Obj → Bool
   | .prod a b | .sum a b => keyed a && keyed b
   | .arr b => keyed b
   | .one => true -- `1` has one element, so its one key reads it exactly
-  | .fix _ => false -- conservative: a `fix F` key reads its shape rows, keyed where `F`'s constants are
+  | .fix F => keyedPF F -- the array of its preorder shape rows (`Lang.PF.shKey`)
+/-- Whether `Lang.PF.shKey` reads a shape row of `F` as a value: where every constant of `F` is `keyed`. -/
+def keyedPF : {b : Bool} → Lang.PF Obj b → Bool
+  | _, .one | _, .X _ => true
+  | _, .const A => keyed A
+  | _, .sum f g _ | _, .prod f g _ => keyedPF f && keyedPF g
+end
 
 /-- `R`'s rows as a set of values: each row `Obj.key` of the pair (the order code q's `asc` sorts by, independent
     of row order and of the storage encoding), sorted, each once. -/
