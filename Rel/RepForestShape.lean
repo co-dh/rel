@@ -370,5 +370,210 @@ theorem kids_getElem? {xs : List (Nat × Nat)} (h : DepthForest xs) {v p j : Nat
     (kids xs v)[j]? = (levelOf xs (dp xs v + 1))[(((levelOf xs (dp xs v)).take p).map fun i => (xs.getD i (0, 0)).2).sum + j]? := by
   rw [kids_eq_slice h hp, List.getElem?_take, if_pos hj, List.getElem?_drop]
 
+/-! ### Tree slices of a node and its children (FIXF-11h) -/
+
+/-- **The sibling chain**: the children `kids v` from index `j` are the consecutive slices `rowSlices rows c szs`, given the
+slice lengths (`hIH`: a `TreeOK` slice at `c > u` has the extent `size` of the forest node `b + c`); the last one ends where
+the slices end. -/
+theorem slice_chain {S : Type} (ar : S → Nat) {xs : List (Nat × Nat)} (h : DepthForest xs) (rows : List S) (b u : Nat)
+    (hv : b + u < xs.length)
+    (hIH : ∀ c sz, u < c → TreeOK ar (rowSlice rows c sz) → (rowSlice rows c sz).length = size xs (b + c)) :
+    ∀ (szs : List Nat) (c j : Nat), j + szs.length = (kids xs (b + u)).length → c + szs.sum ≤ rows.length → u < c →
+      (∀ s ∈ rowSlices rows c szs, TreeOK ar s) → (szs ≠ [] → (kids xs (b + u))[j]? = some (b + c)) →
+      ((kids xs (b + u)).drop j).map (fun x => rowSlice rows (x - b) (size xs x)) = rowSlices rows c szs ∧
+      (szs ≠ [] → ∃ x, (kids xs (b + u))[j + szs.length - 1]? = some x ∧ x + size xs x = b + c + szs.sum) := by
+  intro szs
+  induction szs with
+  | nil =>
+    intro c j hK _ _ _ _
+    refine ⟨?_, fun hne => absurd rfl hne⟩
+    rw [List.drop_eq_nil_of_le (by simp at hK; omega)]; rfl
+  | cons s ss ih =>
+    intro c j hK hfit hu hok hfirst
+    have hk0 := hfirst (by simp)
+    have hok0 := hok (rowSlice rows c s) (by simp [rowSlices])
+    have hlen0 : (rowSlice rows c s).length = s := by
+      simp only [rowSlice, List.length_take, List.length_drop]; simp at hfit; omega
+    have hsz : size xs (b + c) = s := (hIH c s hu hok0).symm.trans hlen0
+    obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.1 hk0
+    by_cases hss : ss = []
+    · subst hss
+      refine ⟨?_, fun _ => ⟨b + c, ?_, ?_⟩⟩
+      · rw [List.drop_eq_getElem_cons hlt, List.map_cons, heq, hsz, Nat.add_sub_cancel_left,
+          List.drop_eq_nil_of_le (by simp at hK; omega)]
+        rfl
+      · simpa using hk0
+      · simp [hsz]
+    · have hy : (kids xs (b + u))[j + 1]? = some (b + (c + s)) := by
+        obtain ⟨y, hy⟩ : ∃ y, (kids xs (b + u))[j + 1]? = some y :=
+          ⟨_, List.getElem?_eq_getElem (by cases ss with | nil => exact absurd rfl hss | cons _ _ => simp at hK; omega)⟩
+        have := kids_next h hv hk0 hy
+        rw [hsz] at this
+        rw [hy, this]; congr 1; omega
+      obtain ⟨ih1, ih2⟩ := ih (c + s) (j + 1) (by simp at hK ⊢; omega) (by simp at hfit ⊢; omega) (by omega)
+        (fun t ht => hok t (by simp only [rowSlices, List.mem_cons]; exact Or.inr ht)) (fun _ => hy)
+      refine ⟨?_, fun _ => ?_⟩
+      · rw [List.drop_eq_getElem_cons hlt, List.map_cons, heq, hsz, Nat.add_sub_cancel_left, ih1]; rfl
+      · obtain ⟨x, hx, hx'⟩ := ih2 hss
+        refine ⟨x, ?_, ?_⟩
+        · rw [show j + (s :: ss).length - 1 = j + 1 + ss.length - 1 by simp]; exact hx
+        · simp only [List.sum_cons] at hx' ⊢; omega
+
+/-- **A node's tree slice is its row and its children's slices** (`TreeOK` slice at `u` of `rows`, the rows of forest nodes
+`b + u`): its length is the node's `size`, and the slices of the children `kids (b + u)` laid end to end follow the row. -/
+theorem slice_kids {S : Type} (ar : S → Nat) {xs : List (Nat × Nat)} (h : DepthForest xs) (rows : List S) (b : Nat)
+    (hrow : ∀ u (hu : u < rows.length), b + u < xs.length ∧ (xs.getD (b + u) (0, 0)).2 = ar rows[u]) :
+    ∀ N u sz, rows.length - u ≤ N → TreeOK ar (rowSlice rows u sz) →
+      (rowSlice rows u sz).length = size xs (b + u) ∧ ∃ r, rows[u]? = some r ∧
+        rowSlice rows u sz = r :: ((kids xs (b + u)).map fun c => rowSlice rows (c - b) (size xs c)).flatten := by
+  intro N
+  induction N with
+  | zero =>
+    intro u sz hN hok
+    have : rowSlice rows u sz = [] := by
+      simp [rowSlice, List.drop_eq_nil_of_le (show rows.length ≤ u by omega)]
+    rw [this] at hok; simp [TreeOK, treeNeed] at hok
+  | succ N ih =>
+    intro u sz hN hok
+    obtain ⟨r, szs, hr, hlen, htot, hsl, hkids⟩ := treeSlice_cons ar rows u sz hok
+    obtain ⟨hu, hur⟩ := List.getElem?_eq_some_iff.1 hr
+    obtain ⟨hv, har⟩ := hrow u hu
+    rw [hur] at har
+    have hK := kids_length h hv
+    rw [har] at hK
+    have hfit : u + 1 + szs.sum ≤ rows.length := by
+      have : (rowSlice rows u sz).length ≤ rows.length - u := by
+        simp only [rowSlice, List.length_take, List.length_drop]; omega
+      omega
+    have hIH : ∀ c sz', u < c → TreeOK ar (rowSlice rows c sz') → (rowSlice rows c sz').length = size xs (b + c) :=
+      fun c sz' hc hok' => (ih c sz' (by omega) hok').1
+    by_cases hz : szs = []
+    · subst hz
+      have hk0 : (xs.getD (b + u) (0, 0)).2 = 0 := by rw [har]; simpa using hlen.symm
+      refine ⟨by rw [size_leaf h hv hk0]; simpa using htot, r, hr, ?_⟩
+      have : kids xs (b + u) = [] := List.length_eq_zero_iff.1 (by simp at hlen; omega)
+      rw [hsl, this]; simp [rowSlices]
+    · have hpos : 0 < szs.length := List.length_pos_iff.2 hz
+      have hfirst : (kids xs (b + u))[0]? = some (b + u + 1) := kids_first h hv (by omega)
+      obtain ⟨hmap, hlast⟩ := slice_chain ar h rows b u hv hIH szs (u + 1) 0 (by omega) hfit (by omega) hkids
+        (fun _ => by rw [show b + (u + 1) = b + u + 1 by omega]; exact hfirst)
+      obtain ⟨x, hx, hx'⟩ := hlast hz
+      have hn : (kids xs (b + u))[0 + szs.length - 1 + 1]? = none := List.getElem?_eq_none (by omega)
+      have := kids_last h hv hx hn
+      rw [List.drop_zero] at hmap
+      refine ⟨by omega, r, hr, ?_⟩
+      rw [hsl, hmap]
+
+/-- A slice is determined by its length: the slice of the length of `rowSlice rows p sz` is that slice. -/
+theorem rowSlice_length_self {S : Type} (rows : List S) (p sz : Nat) :
+    rowSlice rows p (rowSlice rows p sz).length = rowSlice rows p sz := by
+  simp only [rowSlice, List.length_take, List.length_drop]
+  by_cases h : sz ≤ rows.length - p
+  · rw [Nat.min_eq_left h]
+  · rw [Nat.min_eq_right (by omega), List.take_of_length_le (by simp), List.take_of_length_le (by simp; omega)]
+
+/-- The payload row of forest node `v` of `cellForest`: `cellNodes` at `v`, second component. -/
+def cellRow (n : Nat) (SN w : Nat → Nat) (v : Nat) : Nat := ((cellNodes n SN w).getD v (0, 0)).2
+
+/-- **The cell-level slice facts**: node `u` of cell `i` is forest node `b + u` (`b` the widths of the earlier cells); its
+`size` fits in the cell, the cell's slice of that size is one tree, and it is its row followed by the children's slices. -/
+theorem cell_slice_kids {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (n : Nat) (SN EN : Nat → Nat)
+    {xs : List (Nat × Nat)} (hxs : xs = cellForest ar rs ds n SN EN) (h : DepthForest xs)
+    (hb : ∀ i < n, EN i ≤ rs.size ∨ EN i = SN i)
+    (ht : ∀ i < n, TreeOK ar (rowSlice rs.toList (SN i) (EN i - SN i))) {i u b : Nat}
+    (hbs : b = ((List.range i).map fun j => EN j - SN j).sum) (hi : i < n) (hu : u < EN i - SN i) :
+    u + size xs (b + u) ≤ EN i - SN i ∧ TreeOK ar (rowSlice (rowSlice rs.toList (SN i) (EN i - SN i)) u (size xs (b + u))) ∧
+    ∃ r, (rowSlice rs.toList (SN i) (EN i - SN i))[u]? = some r ∧ (kids xs (b + u)).length = ar r ∧
+      rowSlice (rowSlice rs.toList (SN i) (EN i - SN i)) u (size xs (b + u)) =
+        r :: ((kids xs (b + u)).map fun c => rowSlice (rowSlice rs.toList (SN i) (EN i - SN i)) (c - b) (size xs c)).flatten := by
+  generalize hcell : rowSlice rs.toList (SN i) (EN i - SN i) = cell
+  have hcl : cell.length = EN i - SN i := by
+    have := hb i hi
+    simp only [← hcell, rowSlice, List.length_take, List.length_drop, Array.length_toList]; omega
+  have hlen : xs.length = ((List.range n).map fun j => EN j - SN j).sum := by
+    rw [hxs, cellForest_length ar rs ds n SN EN hb, cellNodes_length]
+  have hrow : ∀ u' (hu' : u' < cell.length), b + u' < xs.length ∧ (xs.getD (b + u') (0, 0)).2 = ar cell[u'] := by
+    intro u' hu'
+    rw [hcl] at hu'
+    have hr : SN i + u' < rs.size := by have := hb i hi; omega
+    refine ⟨?_, ?_⟩
+    · have := sum_range_mono (fun j => EN j - SN j) (show i + 1 ≤ n by omega)
+      simp only [sum_range_succ'] at this
+      rw [hlen]; omega
+    · have := cellForest_getD ar rs ds n SN EN hb hi hu' hr
+      rw [← hxs, ← hbs] at this
+      rw [this]
+      simp [← hcell, rowSlice]
+  obtain ⟨sz, hsz⟩ := treeSlice_exists ar cell (hcell ▸ ht i hi) u (by omega)
+  obtain ⟨hlen', r, hr, hsl⟩ := slice_kids ar h cell b hrow (cell.length - u) u sz (Nat.le_refl _) hsz
+  have e := rowSlice_length_self cell u sz
+  have hfit : u + size xs (b + u) ≤ EN i - SN i := by
+    rw [← hlen']; simp only [rowSlice, List.length_take, List.length_drop]; omega
+  have hv := (hrow u (by omega)).1
+  refine ⟨hfit, ?_, r, hr, ?_, ?_⟩
+  · rw [← hlen', e]; exact hsz
+  · have := kids_length h hv
+    rw [(hrow u (by omega)).2] at this
+    have hur := (List.getElem?_eq_some_iff.1 hr).2
+    rw [this, hur]
+  · rw [← hlen', e]; exact hsl
+
+/-- **Every forest node of `cellForest` owns a tree slice of the payload rows**: for node `v` with payload row `cellRow v`,
+the rows from there of length `size v` are one tree, its row `r` (`ar r` children) followed by the slices of `kids v`. -/
+theorem forest_slices {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (n : Nat) (SN EN : Nat → Nat)
+    {xs : List (Nat × Nat)} (hxs : xs = cellForest ar rs ds n SN EN) (h : DepthForest xs)
+    (hb : ∀ i < n, EN i ≤ rs.size ∨ EN i = SN i)
+    (ht : ∀ i < n, TreeOK ar (rowSlice rs.toList (SN i) (EN i - SN i))) :
+    ∀ v < xs.length, ∃ r, rs.toList[cellRow n SN (fun j => EN j - SN j) v]? = some r ∧ (kids xs v).length = ar r ∧
+      TreeOK ar (rowSlice rs.toList (cellRow n SN (fun j => EN j - SN j) v) (size xs v)) ∧
+      rowSlice rs.toList (cellRow n SN (fun j => EN j - SN j) v) (size xs v) =
+        r :: ((kids xs v).map fun c => rowSlice rs.toList (cellRow n SN (fun j => EN j - SN j) c) (size xs c)).flatten := by
+  intro v hv
+  have hlen : xs.length = ((List.range n).map fun j => EN j - SN j).sum := by
+    rw [hxs, cellForest_length ar rs ds n SN EN hb, cellNodes_length]
+  obtain ⟨i, hi, h1, h2⟩ := exists_run (fun j => EN j - SN j) n v (hlen ▸ hv)
+  obtain ⟨b, hbs⟩ : ∃ b, b = ((List.range i).map fun j => EN j - SN j).sum := ⟨_, rfl⟩
+  rw [← hbs] at h1 h2
+  obtain ⟨u, rfl⟩ : ∃ u, v = b + u := ⟨v - b, by omega⟩
+  have hu : u < EN i - SN i := by omega
+  have hP : ∀ u', u' < EN i - SN i → cellRow n SN (fun j => EN j - SN j) (b + u') = SN i + u' := by
+    intro u' hu'; rw [hbs]; unfold cellRow; rw [cellNodes_getD hi hu']
+  obtain ⟨hfit, hok, r, hr, hK, hsl⟩ := cell_slice_kids ar rs ds n SN EN hxs h hb ht hbs hi hu
+  have hG : ∀ u' sz, u' + sz ≤ EN i - SN i →
+      rowSlice (rowSlice rs.toList (SN i) (EN i - SN i)) u' sz = rowSlice rs.toList (SN i + u') sz :=
+    fun u' sz hf => rowSlice_rowSlice _ _ _ _ _ hf
+  refine ⟨r, ?_, hK, ?_, ?_⟩
+  · rw [hP u hu]; simpa [rowSlice, hu] using hr
+  · rw [hP u hu, ← hG u _ hfit]; exact hok
+  · rw [hP u hu, ← hG u _ hfit, hsl]
+    congr 2
+    apply List.map_congr_left
+    intro c hc
+    obtain ⟨hc1, hc2, hc3, hc4⟩ := (mem_kids h hv).1 hc
+    have hcu : c - b < EN i - SN i := by omega
+    obtain ⟨hfit', -⟩ := cell_slice_kids ar rs ds n SN EN hxs h hb ht hbs hi hcu
+    have hcb : b + (c - b) = c := by omega
+    rw [hcb] at hfit'
+    have hPc : cellRow n SN (fun j => EN j - SN j) c = SN i + (c - b) := by
+      have := hP (c - b) hcu; rwa [hcb] at this
+    rw [hPc, hG _ _ hfit']
+
+/-- Forest node `v` of `cellForest` is node `u` of cell `i`, and its payload row is `SN i + u`. -/
+theorem cellRow_spec (n : Nat) (SN w : Nat → Nat) {v : Nat} (hv : v < ((List.range n).map w).sum) :
+    ∃ i u, i < n ∧ u < w i ∧ v = ((List.range i).map w).sum + u ∧ cellRow n SN w v = SN i + u := by
+  obtain ⟨i, hi, h1, h2⟩ := exists_run w n v hv
+  obtain ⟨u, rfl⟩ : ∃ u, v = ((List.range i).map w).sum + u := ⟨v - ((List.range i).map w).sum, by omega⟩
+  exact ⟨i, u, hi, by omega, rfl, by unfold cellRow; rw [cellNodes_getD hi (by omega)]⟩
+
+/-- The sum over a prefix of a list is the sum over the range of its entries (`levels_block_children`'s form). -/
+theorem take_sum_range (f : Nat → Nat) (l : List Nat) : ∀ p, p ≤ l.length →
+    ((l.take p).map f).sum = ((List.range p).map fun i => f (l.getD i 0)).sum
+  | 0, _ => by simp
+  | p + 1, h => by
+    have hp : p < l.length := by omega
+    rw [List.take_add_one, List.getElem?_eq_getElem hp, sum_range_succ', ← take_sum_range f l p (by omega)]
+    simp only [Option.toList_some, List.map_append, List.map_cons, List.map_nil, sum_append_nat, List.sum_cons,
+      List.sum_nil, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hp, Option.getD_some, Nat.add_zero]
+
 end Rel
 
