@@ -293,17 +293,62 @@ theorem funV1_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n : Nat} {c
   exact hkk fg2 V ys ⟨a1 ++ e2, by rw [he2, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho'
     (hPs U V f4 f5 hP) hread
 
+/-- One width of `Vals.WF` cells: words `a ≥ b` (`0 ≤ b ≤ a ≤ m` read signed) subtract to the `Nat` `a - b ≤ m`. -/
+theorem sub_width {a b w : UInt64} {m : Nat} (h1 : 0 ≤ b.toInt64.toInt)
+    (h2 : b.toInt64.toInt ≤ a.toInt64.toInt) (h3 : a.toInt64.toInt ≤ m) (hw : w = a - b) :
+    a.toNat - b.toNat ≤ m ∧ w = (a.toNat - b.toNat).toUInt64 := by
+  simp only [toInt64_toInt_cond] at h1 h2 h3
+  have ha : a.toNat < 2 ^ 63 ∧ b.toNat < 2 ^ 63 := by
+    have := a.toNat_lt; have := b.toNat_lt
+    by_cases ha : a.toNat < 2 ^ 63 <;> by_cases hb : b.toNat < 2 ^ 63 <;>
+      simp only [ha, hb, ↓reduceIte] at h1 h2 h3 <;> omega
+  rw [if_pos ha.1] at h3
+  rw [if_pos ha.1, if_pos ha.2] at h2
+  have hle : b.toNat ≤ a.toNat := by omega
+  refine ⟨by omega, ?_⟩
+  apply UInt64.toNat_inj.1
+  rw [hw, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 hle), toNat_toUInt64 (by omega)]
+
+/-- **The widths `hi - lo` of `Vals.WF` cells sum below `2^63`**: `0 ≤ lo ≤ hi ≤ m` makes each width at most `m`, so the
+    last prefix word is at most `nv * m`, below `2^63` by the `Tab.mem` guard `hb`. -/
+theorem memB_hlt {nv m : USize} (hb : ¬ 2 ^ 63 ≤ nv.toNat * m.toNat + nv.toNat + m.toNat) (lo hi : Arr .i64 nv)
+    (hw : ∀ i : Fin nv.toNat, 0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧
+      (hi.get i).toInt ≤ (m.toNat : Int))
+    (wv P : Enc) (hwd : colMap .sub nv hi.enc lo.enc = .ok wv) (hP : colPrefix .add nv wv = .ok P)
+    (hpos : 0 < nv.toNat) : ((P.raw .i64 nv)[nv.toNat - 1]?.getD 0).toNat < 2 ^ 63 := by
+  obtain ⟨-, -, -, hr⟩ := colMap_raw hwd (by lockstep) (by decide) (Or.inr (nulFree₂ hi.plain lo.plain))
+  have hws : hasNul wv = false := (colMap_closed (by lockstep) hwd (Or.inr (nulFree₂ hi.plain lo.plain))).2.2
+  have hm : m.toNat < 2 ^ 63 := by omega
+  let wN : Nat → Nat := fun G => ((hi.enc.raw .i64 nv)[G]?.getD 0).toNat - ((lo.enc.raw .i64 nv)[G]?.getD 0).toNat
+  have hG : ∀ G, G < nv.toNat → wN G ≤ m.toNat ∧ (wv.raw .i64 nv)[G]?.getD 0 = (wN G).toUInt64 := fun G hG => by
+    obtain ⟨h1, h2, h3⟩ := hw ⟨G, hG⟩
+    simp only [Arr.get_i64] at h1 h2 h3
+    have hev := hr G hG
+    simp only [Op.eval, Except.ok.injEq] at hev
+    exact sub_width h1 h2 h3 hev.symm
+  have hs := colPrefix_add_sum hP wN (fun G hG' => (hG G hG').2) (nv.toNat - 1) (by omega)
+  have hsum : ∀ k, k ≤ nv.toNat → ((List.range k).map wN).sum ≤ k * m.toNat := by
+    intro k; induction k with
+    | zero => intro _; simp
+    | succ k ih =>
+      intro hk
+      rw [List.range_succ, List.map_append, sum_append_nat]
+      simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
+      have := ih (by omega); have := (hG k (by omega)).1; rw [Nat.succ_mul]; omega
+  have hk := hsum (nv.toNat - 1 + 1) (by omega)
+  have e : nv.toNat - 1 + 1 = nv.toNat := by omega
+  rw [e] at hk hs
+  rw [hs, toNat_toUInt64 (by omega)]
+  omega
+
 /-- **`memB` builds `Tab.mem`**: the registers `Xc` (an array column over `B`'s columns) hold the cells `X` (`n` their
-    count `nv`); `Tab.mem X = R`. `hlt` is the kernel fact `expandB_spec` asks of the widths `hi - lo` (their prefix sum's
-    last word is below `2^63`: `Vals.WF`, `0 ≤ lo ≤ hi ≤ m`); `hcan` those `canonT_builds` asks of the table `canon`
+    count `nv`), `Vals.WF`; `Tab.mem X = R`. `hcan` is the kernel fact `canonT_builds` asks of the table `canon`
     receives. `kk` continues with a table of `R`'s shape holding `R`. -/
 theorem memB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv} {R : Tab (.arr B) B} {Xc : Cols} {n : Nat}
     {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val}
     (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hR : Tab.mem X = .ok R) (hX : ColsOf (.arr B) Xc)
     (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs Xc).mapM (fun i => rs[i]?) = some X.regVals)
-    (hlt : ∀ (m : USize) (lo hi : Arr .i64 nv) (f : Vals B m), X = ⟨m, lo, hi, f⟩ → ∀ wv P,
-      colMap .sub nv hi.enc lo.enc = .ok wv → colPrefix .add nv wv = .ok P → 0 < nv.toNat →
-      ((P.raw .i64 nv)[nv.toNat - 1]?.getD 0).toNat < 2 ^ 63)
+    (hwf : Vals.WF X)
     (hcan : ∀ P : Tab (.arr B) B, Tab.mem X = P.canon → CanPre P) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
       GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.arr B) U.key → ColsOf B U.val →
@@ -339,7 +384,8 @@ theorem memB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv} {R : Tab (.arr
   obtain ⟨p, mR, loR, hiR, fcs, rfl, hfc⟩ := id hX
   have hws : hasNul wd = false :=
     (colMap_closed (by lockstep) hwd (Or.inr (nulFree₂ hi.plain lo.plain))).2.2
-  have hlt' := fun P (hP : colPrefix .add nv wd = .ok P) hpos => hlt m lo hi f rfl wd P hwd hP hpos
+  have hlt' := fun P (hP : colPrefix .add nv wd = .ok P) hpos =>
+    memB_hlt hb lo hi (fun i => (hwf.2.2.1 i trivial)) wd P hwd hP hpos
   obtain ⟨fk, hfk⟩ := colMap_kscan hwd
   obtain ⟨fa, hfa⟩ := colMap_kscan hix
   have key : ∀ cs', Cols.shape cs' = Cols.shape [Col.arr p mR loR hiR fcs] →
