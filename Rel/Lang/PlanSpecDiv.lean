@@ -10,6 +10,7 @@ public import Rel.Lang.PlanSpecComp
 public import Rel.Lang.PlanSpecPrefix
 public import Rel.Lang.PlanSpecNone
 public import Rel.Lang.PlanSpecBlocks
+public import Rel.RepCata
 public import Rel.Lang.PlanSpecCross
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
@@ -406,6 +407,48 @@ def CrossPre (Tv mv : USize) : Prop := ∃ (k d r : Enc) (f1 f2 : Option UInt64)
   kscan .div false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (d, f1) ∧
   kscan .mod false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (r, f2)
 
+/-- **`CrossPre` holds** of the `T` rows of a `Vals.cross` of `n` by `m` rows: `T = n · m`, so `m ≠ 0` where `T ≠ 0`,
+    and `kscan_post_ok` answers `.div` and `.mod` of `.pos` by the constant column `m`. -/
+theorem crossPre_ok {A B : Obj} {n m : USize} {x : Vals A n} {y : Vals B m} {r : (T : USize) × Vals A T × Vals B T}
+    (h : Vals.cross x y = .ok r) : CrossPre r.1 m := by
+  unfold Vals.cross at h
+  simp only [expandNote, Bind.bind, Except.bind, pure, Pure.pure, Except.pure] at h
+  split at h; · cases h
+  split at h; · cases h
+  rename_i c hc
+  obtain ⟨T, iR, iS⟩ := c
+  split at h; · cases h
+  split at h; · cases h
+  cases h
+  obtain ⟨hT, -⟩ := crossIx_ok hc
+  obtain ⟨md, pk, hk⟩ := colConst_ok T m.toUInt64
+  obtain ⟨hsz, hval⟩ := colConst_get hk
+  obtain ⟨-, hnul⟩ := colConst_plain hk
+  have hop : ∀ i < T.toNat, m.toUInt64 ≠ 0 := fun i hi => by
+    have : 0 < m.toNat := Nat.pos_of_ne_zero fun h0 => by rw [hT, h0] at hi; omega
+    intro h0; have := congrArg UInt64.toNat h0; simp at this; omega
+  have hes : ∀ e ∈ [(.pos : Enc), .foR md pk], (e.raw .i64 T).size = T.toNat := fun e he => by
+    rcases List.mem_cons.1 he with rfl | he
+    · simp [Enc.raw]
+    · cases List.mem_singleton.1 he; exact hsz
+  have hpl : ∀ e ∈ [(.pos : Enc), .foR md pk], hasNul e = false := fun e he => by
+    rcases List.mem_cons.1 he with rfl | he
+    · rfl
+    · cases List.mem_singleton.1 he; exact hnul
+  have hops : ∀ o : Rel.Kernel.Op, (o = .div ∨ o = .mod) → ∀ x ∈ [(Enc.foR md pk)], ∀ i < T.toNat, ∀ a,
+      ∃ v, o.eval a ((x.raw .i64 T)[i]?.getD 0) = .ok v := fun o ho x hx i hi a => by
+    cases List.mem_singleton.1 hx
+    rw [hval i hi]
+    have : (m.toUInt64 == 0) = false := by simpa using hop i hi
+    rcases ho with rfl | rfl <;> simp [Rel.Kernel.Op.eval, this]
+  obtain ⟨⟨d, f1⟩, hd⟩ := kscan_post_ok (op := .div) (rev := false) (s := .i64) (t := .i64) (n := T) (seg := none)
+    (c := .pos) (cs := [.foR md pk]) (post := []) (fun e he => by cases he) hes hpl
+    (Rel.Verify.kscanStream_ne (by decide) _ _ _) rfl (hops .div (Or.inl rfl)) (by simp)
+  obtain ⟨⟨r', f2⟩, hm⟩ := kscan_post_ok (op := .mod) (rev := false) (s := .i64) (t := .i64) (n := T) (seg := none)
+    (c := .pos) (cs := [.foR md pk]) (post := []) (fun e he => by cases he) hes hpl
+    (Rel.Verify.kscanStream_ne (by decide) _ _ _) rfl (hops .mod (Or.inr rfl)) (by simp)
+  exact ⟨.foR md pk, d, r', f1, f2, hk, hd, hm⟩
+
 /-- **`ldivOfB`, stage D** (`(ran UB − ran r) × ran UC` unioned into `P`): `coreflB` of `UB`'s and `r`'s values
     (`coreflB_ran_builds`), `selectB` of them (`diffB_builds`), `coreflB` of `UC`'s, `crossB` of the two key sides
     (`crossB_cross_builds`), `unionB` of `P` and the product (`unionB_builds`). `hunion` states `P.union` of the raw
@@ -573,7 +616,6 @@ structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC :
   whereC : ∀ Kv cnt d bits M sel, colMap .eq Kv cnt d = .ok bits → whereCol Kv bits = .ok (M, sel) →
     WhereAgree Kv M bits sel
   sel : ∀ RU RR, UB.ran = .ok RU → r.ran = .ok RR → SelPre (fun m _ mx => colMap .not m mx mx) RU RR
-  cross : ∀ (V : Tab B B) (WC : Tab C C) Tv x' y', Vals.cross V.key WC.key = .ok ⟨Tv, x', y'⟩ → CrossPre Tv WC.n
 
 /-! `ldivOfB` then `kk`, cut into the continuations of its stages. Each stage theorem states its goal with `kk` innermost
 and `bind_assoc` cannot commute `kk` into `ldivOfB`'s pair matches (`simp` turns them into projections that the
@@ -725,7 +767,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
     (fg := fg4) (rs := R3) hRv hbv hcv (ColsOf.shape B hWk hPk) (ColsOf.shape C hWc hPv) (mapM_extends hE3 gRv)
     (hE3 hrn) (mapM_extends hE3 gBv) (hE3 hubn) (mapM_extends hE3 gCv) (hE3 hucn) hPr hran1 hran2 hran3 hdiff hcr
     (hTot.hunion _ V WC Tv x' y' Cr U hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (hTot.sel RU RR hran1 hran2)
-    (hTot.cross V WC Tv x' y' hcr) (fun Cc _ => canOK_total Cc) ho4 ?_
+    (crossPre_ok hcr) (fun Cc _ => canOK_total Cc) ho4 ?_
   intro fg5 W' R5 he5 hf5 ho5 hex5 hsk hsv hr5'
   obtain ⟨ys, rfl⟩ := Extends.exists_app fun h => hex5 (hE3 h)
   exact hkk0 fg5 W' ys (FExt.trans (FExt.trans (FExt.trans he he3) he4) he5) (hf.trans (hf3.trans (hf4.trans hf5))) ho5
