@@ -154,13 +154,13 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
     (∀ A₁ A₂ (h : A = .prod A₁ A₂) p, convProj δ (h ▸ t) = .ok p → p.den ρ = ((h ▸ t).den ρ)°) := by
   intro A B t δ ds
   induction t generalizing ρ δ ds with
-  | val _ | uni _ | zero | alpha _ _ | ldiv _ _ _ _ _ _ _ _ | rdiv _ _ _ _ _ _ _ _
+  | val _ | uni _ | zero | ldiv _ _ _ _ _ _ _ _ | rdiv _ _ _ _ _ _ _ _
   | nu _ _ _ _ _ | mu _ _ _ _ _ =>
     exact fun _ => ⟨fun u hu => conv_false_den ρ u hu rfl, by noproj⟩
   | top _ _ | lam _ _ | mem | foldr _ _ _ _ | fold _ _ _ _
   | hylo _ _ _ _ => exact fun _ => ⟨by noconv, by noproj⟩
-  -- an injection's converse is `conv` of it, which runs on demand (`Tm.dem`), and its converse the injection
-  | inl | inr => exact fun _ => ⟨fun u hu => by
+  -- an injection's or `α`'s converse is `conv` of it, which runs on demand (`Tm.dem`), and its converse it
+  | inl | inr | alpha _ _ => exact fun _ => ⟨fun u hu => by
       rw [convTm.eq_def, if_neg (by simp [Tm.dem])] at hu; cases hu; exact ⟨rfl, fun _ _ => rfl⟩, by noproj⟩
   | conv R _ =>
     refine fun _ => ⟨fun u hu => ?_, by noproj⟩
@@ -529,7 +529,7 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
       p'.den ρ = ((h ▸ t' : Tm ((Obj.prod A₁ A₂).inst ph σ) (B.inst ph σ)).den ρ)°) := by
   intro A B t δ ds
   induction t generalizing ρ δ ds with
-  | val _ | uni _ | zero | alpha _ _ | ldiv _ _ _ _ _ _ _ _ | rdiv _ _ _ _ _ _ _ _
+  | val _ | uni _ | zero | ldiv _ _ _ _ _ _ _ _ | rdiv _ _ _ _ _ _ _ _
   | nu _ _ _ _ _ | mu _ _ _ _ _ =>
     exact fun t' ht _ => ⟨fun u u' hu hu' => inst_false_den ph σ ρ rfl hu hu' ht, by noproj'⟩
   | top _ _ | lam _ _ | mem | foldr _ _ _ _ | fold _ _ _ _
@@ -539,6 +539,11 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
     rw [convTm.eq_def, if_neg (by simp [Tm.dem])] at hu; cases hu
     simp only [Tm.instObj, pure_ok_iff] at ht hu'; subst ht hu'
     exact ⟨funext fun _ => funext fun _ => propext ⟨Eq.symm, Eq.symm⟩, fun _ _ => rfl⟩
+  | alpha _ _ =>
+    refine fun t' ht _ => ⟨fun u u' hu hu' => ?_, by noproj'⟩
+    rw [convTm.eq_def, if_neg (by simp [Tm.dem])] at hu; cases hu
+    simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at ht hu'; obtain ⟨_, ha, rfl⟩ := hu'
+    cases ha.symm.trans ht; exact ⟨rfl, fun _ _ => rfl⟩
   | inl | inr =>
     refine fun t' ht _ => ⟨fun u u' hu hu' => ?_, by noproj'⟩
     rw [convTm.eq_def, if_neg (by simp [Tm.dem])] at hu; cases hu
@@ -550,8 +555,11 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
     · exact inst_false_den ph σ ρ hd hu hu' ht
     cases R <;> simp [Tm.dem] at hd <;>
       (rw [convTm.eq_def, if_neg (by simp [Tm.dem])] at hu; cases hu
-       simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at ht hu'; obtain ⟨_, rfl, rfl⟩ := ht; subst hu'
-       exact ⟨rfl, fun _ _ => rfl⟩)
+       simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at ht hu'
+       -- `α` keeps its objects (`Tm.instObj.fixed`), so its instance is the one `ht` and `hu'` share
+       first
+       | (obtain ⟨_, rfl, rfl⟩ := ht; subst hu'; exact ⟨rfl, fun _ _ => rfl⟩)
+       | (obtain ⟨_, ha, rfl⟩ := ht; cases ha.symm.trans hu'; exact ⟨rfl, fun _ _ => rfl⟩))
   | outl =>
     refine fun t' ht _ => ⟨by noconv', fun A₁ A₂ h p p' hp hp' => ?_⟩
     cases h; dsimp only at hp ⊢; unfold convProj at hp; cases hp
