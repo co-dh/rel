@@ -645,4 +645,47 @@ theorem cata_ar_le_one {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols fals
   rw [e r] at this
   exact this
 
+/-- **A shape gather by an index column** (`ValsB.gather k ix (toV Sl)`, the TL and TU shape gathers of `Tab.cataRelStep`):
+row `j` of the gathered shapes is the shape row at the index word. -/
+theorem shapeGather_row {F : Lang.PF Obj true} {c k : USize} {Sl : Lang.PF.Cols false F c} {ix : Enc}
+    {y : ValsB false (F.app fun _ => .one) k} (h : ValsB.gather k ix (Lang.PF.toV Sl) = .ok y) (j : Fin k.toNat) :
+    ∃ i : Fin c.toNat, ((raw .i64 k ix)[j.1]?.getD 0).toNat = i.1 ∧
+      Lang.PF.row (Lang.PF.ofV (G := F) y) j = Lang.PF.row Sl i := by
+  obtain ⟨i, hi, hrow⟩ := ValsB.gather_row (Lang.PF.toV Sl) h j
+  exact ⟨i, hi, by rw [Lang.PF.ofV_row, hrow, Lang.PF.toV_row]⟩
+
+/-- **The positions a selection lists**: with `(raw K o).toList.map toNat = l`, word `j < K` is a member of `l`, and every member
+of `l` is some word. -/
+theorem selList_mem {K : USize} {o : Enc} {l : List Nat} (hl : (raw .i64 K o).toList.map UInt64.toNat = l) (hK : (raw .i64 K o).size = K.toNat) :
+    (∀ j < K.toNat, ((raw .i64 K o)[j]?.getD 0).toNat ∈ l) ∧ ∀ q ∈ l, ∃ j, j < K.toNat ∧ ((raw .i64 K o)[j]?.getD 0).toNat = q := by
+  refine ⟨fun j hj => ?_, fun q hq => ?_⟩
+  · rw [← hl]
+    refine List.mem_map.2 ⟨_, ?_, rfl⟩
+    rw [Array.getElem?_eq_getElem (by omega)]
+    simpa using Array.getElem_mem (by omega : j < (raw .i64 K o).size)
+  · rw [← hl] at hq
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hq
+    obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.1 hx
+    refine ⟨j, by simp at hj; omega, ?_⟩
+    rw [Array.getElem?_eq_getElem (by simpa using hj)]
+    simp
+
+/-- **`on k .eq` over the arity words**: with the word of row `r` the count `ar r` (below `2^63`), the positions listed are
+exactly the rows with count `k`. -/
+theorem onEq_ar {c K : USize} {ms kk o' o : Enc} {k : UInt64} {ar : Fin c.toNat → Nat} (hlt : ∀ r, ar r < 2 ^ 63)
+    (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (ar r).toUInt64) (hms : hasNul ms = false)
+    (hkk : colConst c k = .ok kk) (hm : colMap .eq c ms kk = .ok o') (hw : whereCol c o' = .ok (K, o)) :
+    (∀ j < K.toNat, ∃ r : Fin c.toNat, ((raw .i64 K o)[j]?.getD 0).toNat = r.1 ∧ ar r = k.toNat) ∧
+      ∀ r : Fin c.toNat, ar r = k.toNat → ∃ j, j < K.toNat ∧ ((raw .i64 K o)[j]?.getD 0).toNat = r.1 := by
+  obtain ⟨h1, h2⟩ := selList_mem (onEq_spec hms hkk hm hw) (whereCol_size hw)
+  have e : ∀ r : Fin c.toNat, ((raw .i64 c ms)[r.1]?.getD 0 == k) = true ↔ ar r = k.toNat := fun r => by
+    rw [hw64 r, beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_ofNat_of_lt' (by have := hlt r; have : UInt64.size = 2 ^ 64 := rfl; omega)]
+  refine ⟨fun j hj => ?_, fun r hr => ?_⟩
+  · have := h1 j hj
+    obtain ⟨hq, hp⟩ := List.mem_filter.1 this
+    have hq' := List.mem_range.1 hq
+    exact ⟨⟨_, hq'⟩, rfl, (e ⟨_, hq'⟩).1 hp⟩
+  · obtain ⟨j, hj, hjr⟩ := h2 r.1 (List.mem_filter.2 ⟨List.mem_range.2 r.2, (e r).2 hr⟩)
+    exact ⟨j, hj, hjr⟩
+
 end Rel
