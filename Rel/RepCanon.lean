@@ -2129,6 +2129,20 @@ theorem canon_holds {R S : Tab k v} (h : R.canon = .ok S) (hw : R.WF) (a : k.El)
     simp only [Tab.Holds, ValsB.row, Prod.mk.injEq] at this ⊢
     exact this
 
+/-- **`R.canon` picks the FIRST input row of each run of equal codes**: `Vals.nub_first` of its pair side. -/
+theorem canon_first {R U : Tab k v} (h : R.canon = .ok U) {es : List (AscKey × Enc)}
+    (hes : ValsB.cols (A := .prod k v) (R.key, R.val) = .ok es) :
+    ∃ sel : Fin U.n.toNat → Fin R.n.toNat,
+      (∀ j, (U.key.row j, U.val.row j) = (R.key.row (sel j), R.val.row (sel j))) ∧
+      ∀ (j : Fin U.n.toNat) (i : Fin R.n.toNat), seenKey R.n es i = seenKey R.n es (sel j) → (sel j).1 ≤ i.1 := by
+  unfold Tab.canon at h
+  cases hn : Vals.nub (A := .prod k v) (R.key, R.val) with
+  | error s => simp [hn, Functor.map, Except.map] at h
+  | ok r =>
+    simp only [hn, Functor.map, Except.map, Except.ok.injEq] at h
+    subst h
+    exact Vals.nub_first hn hes
+
 /-- **`R.ran` denotes `𝟙 ∩ R° ≫ R°°`** (`CRel.rep_ran`'s statement, pointwise). -/
 theorem ran_holds {R : Tab k v} {S : Tab v v} (h : R.ran = .ok S) (hw : Vals.WF R.val) (a b : v.El) : S.Holds a b ↔ a = b ∧ ∃ x, R.Holds x a := by
   unfold Tab.ran at h
