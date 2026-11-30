@@ -753,16 +753,15 @@ theorem compMat_kbitrows {A B C : Obj} {R : Tab A B} {S : Tab B C} {ka kc : USiz
 /-- **`Tab.ofBits`' agreement** (`CompBitsPre`'s third conjunct): the matrix `compMat` answers is a bit column
     (`kbitrows_bits`), so `whereCol_agree` gives `WhereAgree`; the positions' quotient and remainder by `kc` are the
     `kscan .div`, `.mod` against the constant column (`colMap_const_kscan`, `rdiv`/`rmod` at `kc` as `div`/`mod`). -/
-theorem compMatAgree_total {A B C : Obj} (R : Tab A B) (S : Tab B C) :
-    ∀ ka kc o ra rc, Tab.compMat R S = .ok (ka, kc, o, ra, rc) → ∀ M sel, whereCol (ka * kc) o = .ok (M, sel) →
-    WhereAgree (ka * kc) M o sel ∧ ∃ wcol, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) M kc.toUInt64 = .ok wcol ∧
+theorem matAgree_total {g kc : USize} {o : Enc} (hs : (Enc.raw .i64 (g * kc) o).size = (g * kc).toNat)
+    (hN : hasNul o = false) (hb : ∀ i < (g * kc).toNat, (Enc.raw .i64 (g * kc) o)[i]?.getD 0 < 2) :
+    ∀ M sel, whereCol (g * kc) o = .ok (M, sel) →
+    WhereAgree (g * kc) M o sel ∧ ∃ wcol, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) M kc.toUInt64 = .ok wcol ∧
       (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rdiv, kc.toUInt64)] = .ok d →
         ∃ f, kscan .div false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)) ∧
       (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rmod, kc.toUInt64)] = .ok d →
         ∃ f, kscan .mod false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)) := by
-  intro ka kc o ra rc hm M sel hwh
-  obtain ⟨_, _, _, _, hkb⟩ := compMat_kbitrows hm
-  obtain ⟨hs, hN, hb⟩ := kbitrows_bits hkb
+  intro M sel hwh
   have hsel := Tab.whereCol_plain hwh
   obtain ⟨md, pk, hk⟩ := colConst_ok M kc.toUInt64
   refine ⟨whereCol_agree hs hN hb hwh, _, (colConst_eq _ _).symm.trans hk, fun d hd => ?_, fun d hd => ?_⟩
@@ -782,6 +781,18 @@ theorem compMatAgree_total {A B C : Obj} (R : Tab A B) (S : Tab B C) :
         by_cases h0 : (kc.toUInt64 == 0) = true
         · simp [Kernel.Op.eval, h0] at hv
         · simp [Kernel.Op.eval, h0]) (fun _ => by simp [kscanStream]) rfl
+
+theorem compMatAgree_total {A B C : Obj} (R : Tab A B) (S : Tab B C) :
+    ∀ ka kc o ra rc, Tab.compMat R S = .ok (ka, kc, o, ra, rc) → ∀ M sel, whereCol (ka * kc) o = .ok (M, sel) →
+    WhereAgree (ka * kc) M o sel ∧ ∃ wcol, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) M kc.toUInt64 = .ok wcol ∧
+      (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rdiv, kc.toUInt64)] = .ok d →
+        ∃ f, kscan .div false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)) ∧
+      (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rmod, kc.toUInt64)] = .ok d →
+        ∃ f, kscan .mod false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)) := by
+  intro ka kc o ra rc hm
+  obtain ⟨_, _, _, _, hkb⟩ := compMat_kbitrows hm
+  obtain ⟨hs, hN, hb⟩ := kbitrows_bits hkb
+  exact matAgree_total hs hN hb
 
 
 /-- The one kernel fact `compBitsBody_builds` leaves open for `Tab.compBits R S`: the `2^63` bound on the two row counts, a
