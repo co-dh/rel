@@ -1334,19 +1334,38 @@ theorem sumBound_facts (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {n m : USize} (hb
   refine ⟨USize.lt_iff_toNat_lt.2 (by rw [h63]; omega), USize.lt_iff_toNat_lt.2 (by rw [h63]; omega),
     USize.lt_iff_toNat_lt.2 (by rw [e2, h63]; omega)⟩
 
+/-- The mask `colMap .lt` of two columns holds `0`/`1` words and no null, so `whereCol_agree` applies: `whereB`'s kernel
+    chain agrees with `whereCol` on it (`uncons`, `unsnoc`). -/
+theorem ltMask_agree {n : USize} (lo hi : Arr .i64 n) {lt K sel : _} (hlt : colMap .lt n lo.enc hi.enc = .ok lt)
+    (hw : whereCol n lt = .ok (K, sel)) : WhereAgree n K lt sel := by
+  obtain ⟨hs, hv⟩ := colMap_get hlt
+  refine whereCol_agree hs (colMap_closed (op := .lt) (by lockstep) hlt).2.2
+    (fun i hi' => ?_) hw
+  obtain ⟨v, hv, hi''⟩ := hv i hi'
+  simp only [Rel.Kernel.Op.eval, Except.ok.injEq] at hv
+  subst hv
+  have hne : (QAtomicType.i64 = QAtomicType.u1) = False := by decide
+  simp only [hi'', Option.getD_some, hne, if_false]
+  cases decide (Rel.Kernel.Op.i ((lo.enc.raw .i64 n)[i]?.getD 0) < Rel.Kernel.Op.i ((hi.enc.raw .i64 n)[i]?.getD 0)) <;>
+    simp [Rel.Kernel.Op.w]
+
+/-- `colConst` answers, and a total `op` over the words of a column `sM` of `K` words (no null) against it answers:
+    the new bounds of `uncons` (`.add`) and `unsnoc` (`.sub`). -/
+theorem constOp_total {op : Rel.Kernel.Op} (hop : ∀ c b, ∃ v, op.eval c b = .ok v) (ho : op ≠ .first) (hn : op ≠ .null)
+    {K : USize} (sM : Arr .i64 K) (m : UInt64) : ∃ k o, colConst K m = .ok k ∧ colMap op K sM.enc k = .ok o := by
+  obtain ⟨md, pk, hk⟩ := colConst_ok K m
+  obtain ⟨o, ho'⟩ := colMap_ok (t := .i64) rfl (Rel.Verify.raw_size_wf rfl sM.wf) (by rw [colConst_raw hk]; simp) sM.plain
+    (colConst_plain hk).2 (fun i _ c => hop c _) ho hn
+  exact ⟨_, o, hk, ho'⟩
+
 /-- **`unconsB` (`left`) builds `Tab.uncons`**: `funV1_builds` over the one array column `cs` (registers `X`), then
-    `sumBoundB`, the mask `mapB .lt` and its `whereB`, the gathers, `canonT` (`canonT_builds`). Premises at the model's
-    concrete values: `hW` (`whereB`'s kernel chain, `WhereAgree`), `hadd` (the `colConst`/`colMap .add` totality of the
-    new lower bounds), `hcan` (the kernel facts of `canonT_builds`). -/
+    `sumBoundB`, the mask `mapB .lt` and its `whereB`, the gathers, `canonT` (`canonT_builds`). The kernel facts hold of
+    every `X`: `ltMask_agree` (`whereB`'s chain), `constOp_total` (the new lower bounds), `canOK_total`. -/
 theorem unconsB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv} {u : Tab (.arr B) (.prod B (.arr B))} {cs : Cols}
     {n : Nat} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val}
     (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hu : Tab.uncons X = .ok u) (hcs : ColsOf (.arr B) cs)
     (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals)
-    (hW : ∀ lt K sel, colMap .lt nv X.2.1.enc X.2.2.1.enc = .ok lt → whereCol nv lt = .ok (K, sel) →
-      WhereAgree nv K lt sel)
-    (hadd : ∀ lt K sel (sM : Arr .i64 K), colMap .lt nv X.2.1.enc X.2.2.1.enc = .ok lt → whereCol nv lt = .ok (K, sel) →
-      Arr.gather K sel X.2.1 = .ok sM → ∃ k o, colConst K 1 = .ok k ∧ colMap .add K sM.enc k = .ok o)
-    (hcan : ∀ P : Tab (.arr B) (.prod B (.arr B)), Tab.uncons X = P.canon → CanPre P) (hfo : Ordered fg.1)
+    (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
       GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.arr B) U.key → ColsOf (.prod B (.arr B)) U.val →
       TabHolds U u (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
@@ -1376,12 +1395,12 @@ theorem unconsB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv} {u : Tab (.
   have hmemP : Tab.uncons ⟨m, (lo, hi, f)⟩ = Tab.canon ⟨M, gX, (gf, ⟨m, (l, eM, f)⟩)⟩ := by
     simp only [Tab.uncons, if_neg hb, Bind.bind, Except.bind, Pure.pure, Except.pure, hlt, hwh, hsM, hgX, hgf, hl, heM]
   obtain ⟨hn1, hm1, hs1⟩ := sumBound_facts h63 hb
-  obtain ⟨z, hz, hsc⟩ := hcan _ hmemP
+  obtain ⟨z, hz, hsc⟩ := canOK_total _
   have hRc : Tab.canon ⟨M, gX, (gf, ⟨m, (l, eM, f)⟩)⟩ = .ok u := hu
   obtain ⟨fk, hfk⟩ := colMap_kscan hlt
   obtain ⟨zc2, pc, ixc, ix1c, zrc, onec, cutc, fo, ixf, cutf, f1, hz2, hp2, hf2, hK2, hix2, hs2, hzr, hone2, hcut, hg2,
-    hrt⟩ := hW lt M sel hlt hwh
-  obtain ⟨k1, o1, hk1, ho1⟩ := hadd lt M sel sM hlt hwh hsM
+    hrt⟩ := ltMask_agree lo hi hlt hwh
+  obtain ⟨k1, o1, hk1, ho1⟩ := constOp_total (op := .add) (fun c b => ⟨_, rfl⟩) (by decide) (by decide) sM 1
   obtain ⟨fa, hfa⟩ := colMap_kscan ho1
   obtain rfl : o1 = l.enc := colMap_const_eq hk1 ho1 (colArr_ok hl) (fun w v h => by
     simp only [Op.eval, Except.ok.injEq] at h ⊢; rw [← h, UInt64.add_comm])
@@ -1545,12 +1564,6 @@ theorem peelB_left_builds {K E : Obj} {rest rest' : Tab K (.arr E)} {u : Tab (.a
     {el : Tab K E} {R : TabB} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB × TabB → Bld (Array Nat)}
     {out : Array Val} {z1 z2 : Enc} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hRk : ColsOf K R.key)
     (hRv : ColsOf (.arr E) R.val) (hR : TabHolds R rest rs) (hrW : rest.WF) (hu : Tab.uncons rest.val = .ok u)
-    (hW : ∀ lt K sel, colMap .lt rest.n rest.val.2.1.enc rest.val.2.2.1.enc = .ok lt →
-      whereCol rest.n lt = .ok (K, sel) → WhereAgree rest.n K lt sel)
-    (hadd : ∀ lt K sel (sM : Arr .i64 K), colMap .lt rest.n rest.val.2.1.enc rest.val.2.2.1.enc = .ok lt →
-      whereCol rest.n lt = .ok (K, sel) → Arr.gather K sel rest.val.2.1 = .ok sM →
-      ∃ k o, colConst K 1 = .ok k ∧ colMap .add K sM.enc k = .ok o)
-    (hcan : ∀ P : Tab (.arr E) (.prod E (.arr E)), Tab.uncons rest.val = P.canon → CanPre P)
     (hcm1 : rest.comp u = .ok c)
     (hSo : Tab.outl c.val = .ok So) (hSr : Tab.outr c.val = .ok Sr)
     (hz1 : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) c.n 0 = .ok z1)
@@ -1577,7 +1590,7 @@ theorem peelB_left_builds {K E : Obj} {rest rest' : Tab K (.arr E)} {u : Tab (.a
   unfold peelB
   simp only [if_true, bind_assoc, pure_bind]
   obtain ⟨hn, -, hx⟩ := TabHolds.parts hRk hR
-  refine unconsB_builds h63 hu hRv hn hx hW hadd hcan hfo ?_
+  refine unconsB_builds h63 hu hRv hn hx hfo ?_
   intro fg2 U ys he hf ho hUk hUv hU
   refine compWithB_builds hc h63 K (.arr E) (.prod E (.arr E)) (bound := Tab.blockRows) (packT_tabSpecWF h63) hrW
     (Tab.uncons_wf hu hrW.2) hRk hRv hUk hUv (mapM_extends (fun h => get_app h) hR) hU hbr1 ho ?_
@@ -1600,11 +1613,7 @@ theorem unsnocB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv} {u : Tab (.
     {n : Nat} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val}
     (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hu : Tab.unsnoc X = .ok u) (hcs : ColsOf (.arr B) cs)
     (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals)
-    (hW : ∀ lt K sel, colMap .lt nv X.2.1.enc X.2.2.1.enc = .ok lt → whereCol nv lt = .ok (K, sel) →
-      WhereAgree nv K lt sel)
-    (hsub : ∀ lt K sel (hM : Arr .i64 K), colMap .lt nv X.2.1.enc X.2.2.1.enc = .ok lt → whereCol nv lt = .ok (K, sel) →
-      Arr.gather K sel X.2.2.1 = .ok hM → ∃ k o, colConst K 1 = .ok k ∧ colMap .sub K hM.enc k = .ok o)
-    (hcan : ∀ P : Tab (.arr B) (.prod (.arr B) B), Tab.unsnoc X = P.canon → CanPre P) (hfo : Ordered fg.1)
+    (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
       GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.arr B) U.key → ColsOf (.prod (.arr B) B) U.val →
       TabHolds U u (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
@@ -1634,12 +1643,12 @@ theorem unsnocB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv} {u : Tab (.
   have hmemP : Tab.unsnoc ⟨m, (lo, hi, f)⟩ = Tab.canon ⟨M, gX, (⟨m, (sL, l, f)⟩, gf)⟩ := by
     simp only [Tab.unsnoc, if_neg hb, Bind.bind, Except.bind, Pure.pure, Except.pure, hlt, hwh, hhM, hl, hgX, hsL, hgf]
   obtain ⟨hn1, hm1, hs1⟩ := sumBound_facts h63 hb
-  obtain ⟨z, hz, hsc⟩ := hcan _ hmemP
+  obtain ⟨z, hz, hsc⟩ := canOK_total _
   have hRc : Tab.canon ⟨M, gX, (⟨m, (sL, l, f)⟩, gf)⟩ = .ok u := hu
   obtain ⟨fk, hfk⟩ := colMap_kscan hlt
   obtain ⟨zc2, pc, ixc, ix1c, zrc, onec, cutc, fo, ixf, cutf, f1, hz2, hp2, hf2, hK2, hix2, hs2, hzr, hone2, hcut, hg2,
-    hrt⟩ := hW lt M sel hlt hwh
-  obtain ⟨k1, o1, hk1, ho1⟩ := hsub lt M sel hM hlt hwh hhM
+    hrt⟩ := ltMask_agree lo hi hlt hwh
+  obtain ⟨k1, o1, hk1, ho1⟩ := constOp_total (op := .sub) (fun c b => ⟨_, rfl⟩) (by decide) (by decide) hM 1
   obtain ⟨fa, hfa⟩ := colMap_kscan ho1
   obtain rfl : o1 = l.enc := colMap_const_eq hk1 ho1 (colArr_ok hl) (fun w v h => by
     simp only [Op.eval, Except.ok.injEq] at h ⊢; rw [← h, UInt64.add_comm, UInt64.sub_eq_add_neg]; congr 1)
@@ -1802,12 +1811,6 @@ theorem peelB_right_builds {K E : Obj} {rest rest' : Tab K (.arr E)} {u : Tab (.
     {el : Tab K E} {R : TabB} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB × TabB → Bld (Array Nat)}
     {out : Array Val} {z1 z2 : Enc} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hRk : ColsOf K R.key)
     (hRv : ColsOf (.arr E) R.val) (hR : TabHolds R rest rs) (hrW : rest.WF) (hu : Tab.unsnoc rest.val = .ok u)
-    (hW : ∀ lt K sel, colMap .lt rest.n rest.val.2.1.enc rest.val.2.2.1.enc = .ok lt →
-      whereCol rest.n lt = .ok (K, sel) → WhereAgree rest.n K lt sel)
-    (hsub : ∀ lt K sel (hM : Arr .i64 K), colMap .lt rest.n rest.val.2.1.enc rest.val.2.2.1.enc = .ok lt →
-      whereCol rest.n lt = .ok (K, sel) → Arr.gather K sel rest.val.2.2.1 = .ok hM →
-      ∃ k o, colConst K 1 = .ok k ∧ colMap .sub K hM.enc k = .ok o)
-    (hcan : ∀ P : Tab (.arr E) (.prod (.arr E) E), Tab.unsnoc rest.val = P.canon → CanPre P)
     (hcm1 : rest.comp u = .ok c)
     (hSo : Tab.outr c.val = .ok So) (hSr : Tab.outl c.val = .ok Sr)
     (hz1 : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) c.n 0 = .ok z1)
@@ -1834,7 +1837,7 @@ theorem peelB_right_builds {K E : Obj} {rest rest' : Tab K (.arr E)} {u : Tab (.
   unfold peelB
   simp only [Bool.false_eq_true, if_false, bind_assoc, pure_bind]
   obtain ⟨hn, -, hx⟩ := TabHolds.parts hRk hR
-  refine unsnocB_builds h63 hu hRv hn hx hW hsub hcan hfo ?_
+  refine unsnocB_builds h63 hu hRv hn hx hfo ?_
   intro fg2 U ys he hf ho hUk hUv hU
   refine compWithB_builds hc h63 K (.arr E) (.prod (.arr E) E) (bound := Tab.blockRows) (packT_tabSpecWF h63) hrW
     (Tab.unsnoc_wf hu hrW.2) hRk hRv hUk hUv (mapM_extends (fun h => get_app h) hR) hU hbr1 ho ?_
@@ -1888,18 +1891,10 @@ def PeelSpec (peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E)
       TabHolds P.1 el (rs ++ ys) → TabHolds P.2 rest' (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk P) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (peelB R >>= kk) rs out
 
-/-- **`peelB E true` builds `Tab.peelL`** (the fold callers `flattenB`, `mapFoldB`). `PeelSpec` quantifies over every
-    `rest`, so the kernel facts about `rest.val` stay premises in the `∀ rest`, `rest.WF` form (`hW hadd hcan`); `hz1 hsc1
-    hz2 hsc2` need none (`zMax_ok`, `kseen_g`). -/
-theorem peelL_spec {K E : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (hW : ∀ rest : Tab K (.arr E), rest.WF → ∀ lt K sel,
-      colMap .lt rest.n rest.val.2.1.enc rest.val.2.2.1.enc = .ok lt → whereCol rest.n lt = .ok (K, sel) →
-      WhereAgree rest.n K lt sel)
-    (hadd : ∀ rest : Tab K (.arr E), rest.WF → ∀ lt K sel (sM : Arr .i64 K),
-      colMap .lt rest.n rest.val.2.1.enc rest.val.2.2.1.enc = .ok lt → whereCol rest.n lt = .ok (K, sel) →
-      Arr.gather K sel rest.val.2.1 = .ok sM → ∃ k o, colConst K 1 = .ok k ∧ colMap .add K sM.enc k = .ok o)
-    (hcan : ∀ rest : Tab K (.arr E), rest.WF → ∀ P : Tab (.arr E) (.prod E (.arr E)),
-      Tab.uncons rest.val = P.canon → CanPre P) :
+/-- **`peelB E true` builds `Tab.peelL`** (the fold callers `flattenB`, `mapFoldB`): `PeelSpec` quantifies over every
+    `rest`, and the kernel facts about `rest.val` hold of every one (`ltMask_agree`, `constOp_total`, `canOK_total` inside
+    `unconsB_builds`; `hz1 hsc1 hz2 hsc2` by `zMax_ok`, `kseen_g`). -/
+theorem peelL_spec {K E : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
     PeelSpec (K := K) (E := E) Tab.peelL (peelB E true) := by
   intro rest rest' el R fg rs kk out hRk hRv hR wr hp hfo hkk
   unfold Tab.peelL at hp
@@ -1912,20 +1907,12 @@ theorem peelL_spec {K E : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^
   cases hp
   obtain ⟨z1, hz1, hzs1⟩ := zMax_ok c.n
   obtain ⟨z2, hz2, hzs2⟩ := zMax_ok c.n
-  exact peelB_left_builds hc h63 hRk hRv hR wr hu (hW rest wr) (hadd rest wr) (hcan rest wr) hcm1 hSo hSr hz1
+  exact peelB_left_builds hc h63 hRk hRv hR wr hu hcm1 hSo hSr hz1
     (fun es vs p k g f _ _ hks => hzs1 g (kseen_g hks).1 (kseen_g hks).2) hz2
     (fun es vs p k g f _ _ hks => hzs2 g (kseen_g hks).1 (kseen_g hks).2) hcm2 hcm3 hfo hkk
 
-/-- **`peelB E false` builds `Tab.peelR`**: `peelL_spec`'s mirror (`unsnoc`, `hsub`). -/
-theorem peelR_spec {K E : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (hW : ∀ rest : Tab K (.arr E), rest.WF → ∀ lt K sel,
-      colMap .lt rest.n rest.val.2.1.enc rest.val.2.2.1.enc = .ok lt → whereCol rest.n lt = .ok (K, sel) →
-      WhereAgree rest.n K lt sel)
-    (hsub : ∀ rest : Tab K (.arr E), rest.WF → ∀ lt K sel (hM : Arr .i64 K),
-      colMap .lt rest.n rest.val.2.1.enc rest.val.2.2.1.enc = .ok lt → whereCol rest.n lt = .ok (K, sel) →
-      Arr.gather K sel rest.val.2.2.1 = .ok hM → ∃ k o, colConst K 1 = .ok k ∧ colMap .sub K hM.enc k = .ok o)
-    (hcan : ∀ rest : Tab K (.arr E), rest.WF → ∀ P : Tab (.arr E) (.prod (.arr E) E),
-      Tab.unsnoc rest.val = P.canon → CanPre P) :
+/-- **`peelB E false` builds `Tab.peelR`**: `peelL_spec`'s mirror (`unsnoc`). -/
+theorem peelR_spec {K E : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
     PeelSpec (K := K) (E := E) Tab.peelR (peelB E false) := by
   intro rest rest' el R fg rs kk out hRk hRv hR wr hp hfo hkk
   unfold Tab.peelR at hp
@@ -1938,7 +1925,7 @@ theorem peelR_spec {K E : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^
   cases hp
   obtain ⟨z1, hz1, hzs1⟩ := zMax_ok c.n
   obtain ⟨z2, hz2, hzs2⟩ := zMax_ok c.n
-  exact peelB_right_builds hc h63 hRk hRv hR wr hu (hW rest wr) (hsub rest wr) (hcan rest wr) hcm1 hSo hSr hz1
+  exact peelB_right_builds hc h63 hRk hRv hR wr hu hcm1 hSo hSr hz1
     (fun es vs p k g f _ _ hks => hzs1 g (kseen_g hks).1 (kseen_g hks).2) hz2
     (fun es vs p k g f _ _ hks => hzs2 g (kseen_g hks).1 (kseen_g hks).2) hcm2 hcm3 hfo hkk
 
