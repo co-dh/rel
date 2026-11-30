@@ -158,6 +158,26 @@ theorem childKey_word {nu c : USize} {pu sl g kc ck : Enc} {a' : UInt64} (hsl : 
   obtain ⟨hlt, hw⟩ := kgather_word hg hsl j hj
   exact ⟨by rw [shift_word hkc hck j hj, hw], hlt⟩
 
+/-- A constant count `d` below `m` sums to `d * m`. -/
+theorem sum_range_const {f : Nat → Nat} {d : Nat} : ∀ m, (∀ j < m, f j = d) → ((List.range m).map f).sum = d * m
+  | 0, _ => rfl
+  | m + 1, h => by
+    simp [List.range_succ, sum_range_const m fun j hj => h j (by omega), h m (Nat.lt_succ_self m), Nat.mul_succ]
+
+/-- **`Tab.rollF` at a constant count** (`d = 0` the leaves, `d = 1` the nodes with one child): row `i` is shape row `i`
+filled by the `d` children from child row `d * i` on. -/
+theorem Tab.rollF_row_const {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} (S : Lang.PF.Cols false F n)
+    (C : Vals B k) (R : Vals (F.app fun _ => B) n) (h : Tab.rollF S C = .ok R) (hC : Vals.WF C) (d : Nat)
+    (hd : ∀ j < n.toNat, Lang.PF.cntAt S j = d) (hs : d * n.toNat < 2 ^ 63) (h64 : System.Platform.numBits = 64)
+    (i : Fin n.toNat) :
+    ValsB.row R i = F.toEl (F.join (Lang.PF.row S i) (Vals.rowsAt C (d * i.1) (F.Sh.2 (Lang.PF.row S i)))
+      (Vals.rowsAt_length C _ _)) := by
+  have e := Tab.rollF_row S C R h hC (by rw [sum_range_const _ hd]; exact hs) h64 i
+  have hi : ((List.range i.1).map (Lang.PF.cntAt S)).sum = d * i.1 :=
+    sum_range_const _ fun j hj => hd j (Nat.lt_trans hj i.2)
+  generalize ((List.range i.1).map (Lang.PF.cntAt S)).sum = s at e hi
+  subst hi; exact e
+
 /-- **`big = 0`**: the count `K` of `on k .gt` is `0` iff no word of `ms` exceeds `k`. -/
 theorem onGt_zero {c K : USize} {ms kk o' o : Enc} {k : UInt64} (hk : k.toNat < 2 ^ 63) (hms : hasNul ms = false)
     (hb : ∀ i < c.toNat, ((raw .i64 c ms)[i]?.getD 0).toNat < 2 ^ 63) (hkk : colConst c k = .ok kk)
