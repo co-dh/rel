@@ -260,7 +260,7 @@ def constOf (home : Lean.Name) (k : String) : Lean.Name := home.str ((unInfix k)
 /-- The entry of the program `home`'s declaration `d`, when it is a definition or an object. -/
 def extOf (home : Lean.Name) : Decl → Option (String × Ext)
   | .defn _ k ps .. => some (k, { const := constOf home k, arity := ps.length, isInfix := (unInfix k).isSome })
-  | .obj _ k _ => some (k, { const := home.str k, obj := true })
+  | .obj _ k d => some (k, { const := home.str k, obj := true, arity := match d with | .pf xs _ => xs.length | _ => 0 })
   | .«theorem» _ k .. => some (k, { const := home.str k, thm := true })
   | _ => none
 

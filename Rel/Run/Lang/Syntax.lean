@@ -672,8 +672,9 @@ inductive Decl
   | «theorem» (p : Pos) (n : String) (ps : List Param) (e f : Expr) (eq : Bool) (on : Option Expr)
       -- each hypothesis after `if`: `e = f` or `e ⊑ f` (`some (eq, f)`), or a test applied, `t(R)` (`none`)
       (hyps : List (Expr × Option (Bool × Expr))) (steps : List (Pos × Bool × Expr × Why))
-      -- `by lemma`: a Lean proof of the statement, checked at elaboration as a `check`'s (`certify`)
-      (proof : Option Lean.Name)
+      -- `by lemma(G, …)`: a Lean proof of the statement, checked at elaboration as a `check`'s (`certify`), applied
+      -- first to the declared functors it names (none for `by lemma`)
+      (proof : Option (Lean.Name × List String))
   deriving Repr, Inhabited
 
 abbrev Program := List Decl
