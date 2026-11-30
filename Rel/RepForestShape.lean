@@ -558,5 +558,22 @@ theorem forest_slices {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array 
       have := hP (c - b) hcu; rwa [hcb] at this
     rw [hPc, hG _ _ hfit']
 
+/-- Forest node `v` of `cellForest` is node `u` of cell `i`, and its payload row is `SN i + u`. -/
+theorem cellRow_spec (n : Nat) (SN w : Nat → Nat) {v : Nat} (hv : v < ((List.range n).map w).sum) :
+    ∃ i u, i < n ∧ u < w i ∧ v = ((List.range i).map w).sum + u ∧ cellRow n SN w v = SN i + u := by
+  obtain ⟨i, hi, h1, h2⟩ := exists_run w n v hv
+  obtain ⟨u, rfl⟩ : ∃ u, v = ((List.range i).map w).sum + u := ⟨v - ((List.range i).map w).sum, by omega⟩
+  exact ⟨i, u, hi, by omega, rfl, by unfold cellRow; rw [cellNodes_getD hi (by omega)]⟩
+
+/-- The sum over a prefix of a list is the sum over the range of its entries (`levels_block_children`'s form). -/
+theorem take_sum_range (f : Nat → Nat) (l : List Nat) : ∀ p, p ≤ l.length →
+    ((l.take p).map f).sum = ((List.range p).map fun i => f (l.getD i 0)).sum
+  | 0, _ => by simp
+  | p + 1, h => by
+    have hp : p < l.length := by omega
+    rw [List.take_add_one, List.getElem?_eq_getElem hp, sum_range_succ', ← take_sum_range f l p (by omega)]
+    simp only [Option.toList_some, List.map_append, List.map_cons, List.map_nil, sum_append_nat, List.sum_cons,
+      List.sum_nil, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hp, Option.getD_some, Nat.add_zero]
+
 end Rel
 
