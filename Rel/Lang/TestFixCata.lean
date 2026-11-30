@@ -133,4 +133,51 @@ rel_program fixAlphaConvBin where
 -- `first ≜ ⦇[𝟙, π₁]⦈` (the leftmost tip) on a tip and on `bin(bin(tip 3, tip 4), tip 5)`
 #guard fixAlphaConvBin.prints == ["f3 = {(a, 3)}", "f2 = {(a, 3)}"]
 
+-- FIXF-R4: the goal-B acceptance program on `two = bin(bin(tip 3, tip 4), tip 5)`: `tips ≜ ⦇[𝟙, plus]⦈` reads both
+-- children of a `bin` (12 on `two`, 3 on a tip), and the type functor `T(s) = ⦇L(s, 𝟙) α⦈` adds 1 at every tip
+open Rel.Programs.prelude in
+rel_program fixBinAccept where
+    obj N = 0…20
+    obj K = {a}
+    obj L(A, X) = A + (X×X)
+    obj T = fix(L(N))
+    s : N ⟶ N ≜ {(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,9),(9,10),(10,11),(11,12)}
+    l3 : K ⟶ T ≜ {(a,3)} inl α(L(N, T), T)
+    l4 : K ⟶ T ≜ {(a,4)} inl α(L(N, T), T)
+    l5 : K ⟶ T ≜ {(a,5)} inl α(L(N, T), T)
+    l6 : K ⟶ T ≜ {(a,6)} inl α(L(N, T), T)
+    t34 : K ⟶ T ≜ ⟨l3, l4⟩ inr α(L(N, T), T)
+    t45 : K ⟶ T ≜ ⟨l4, l5⟩ inr α(L(N, T), T)
+    two : K ⟶ T ≜ ⟨t34, l5⟩ inr α(L(N, T), T)
+    two1 : K ⟶ T ≜ ⟨t45, l6⟩ inr α(L(N, T), T)
+    tips : T ⟶ N ≜ ⦇[𝟙, plus]⦈
+    sl : K ⟶ N ≜ l3 tips
+    s2 : K ⟶ N ≜ two tips
+    test sl = {(a,3)}
+    test s2 = {(a,12)}
+    inc : T ⟶ T ≜ ⦇L(s, 𝟙) α(L(N, T), T)⦈
+    y : K ⟶ T ≜ two inc
+    test y = two1
+    print s2
+
+#guard fixBinAccept.prints == ["s2 = {(a, 12)}"]
+
+-- the run path of each test line, read off the re-read terms `Tm.gen` runs: `s2`'s hylo is a catamorphism
+-- (`Tm.cataOf?`) at 2 `X` places, so `GenK.hylo` (by nodes, `α°` per node); `y`'s is `T(s)` (`Tm.treeMapOf?`), so
+-- `GenK.treeMap`
+run_meta do
+  match ← Expand.reread `Rel.Lang.TestFixCata.fixBinAccept (check := false) with
+  | .error e => throwError "re-reading fixBinAccept: {e}"
+  | .ok (ds, _, _, _, _, _, _) =>
+    match ds.lookup "s2" with
+    | some ⟨_, _, .comp _ (.hylo k _ b)⟩ =>
+      unless (Tm.treeMapOf? k b).isNone do throwError "s2: Tm.treeMapOf? matches"
+      match Tm.cataOf? k _ _ b with
+      | some ⟨F, _, _⟩ => unless F.places = 2 do throwError "s2: {F.places} X places, not 2"
+      | none => throwError "s2: Tm.cataOf? is none"
+    | _ => throwError "s2 is not `two` then a hylo"
+    match ds.lookup "y" with
+    | some ⟨_, _, .comp _ (.hylo k _ b)⟩ => unless (Tm.treeMapOf? k b).isSome do throwError "y: Tm.treeMapOf? is none"
+    | _ => throwError "y is not `two` then a hylo"
+
 end Rel.Lang.TestFixCata
