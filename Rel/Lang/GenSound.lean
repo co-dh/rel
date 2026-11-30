@@ -14,6 +14,7 @@ public import Rel.RepAlpha
 public import Rel.Lang.TableIO
 public import Rel.RepCataSound
 public import Rel.RepCataLink
+public import Rel.RepTreeMapSound
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -1359,6 +1360,24 @@ theorem Tm.code_wf {η : Code} {A B : Obj} {t : Tm A B} (h : (t.gen η).Wf) : (t
   intro c _; split
   all_goals first | exact GenK.memo_wf h | exact h
 
+/-- **`Tm.treeMapGen` represents the hylo's meaning** where `other` does and `code` is sound on the smaller terms: a
+    `Tm.treeMapOf?` hit runs `GenK.treeMap` of its shape-row map `g`, whose `GenHyp` is the body's (`Tm.CMap.genHyp`),
+    and the hylo means `T(g.den ρ)` (`Tm.TreeMapBody.mu_den`). -/
+theorem Tm.treeMapGen_reps {P : {A B : Obj} → Nat → Tm A B → Prop} {k : Nat} {A B : Obj} {b : Tm A B}
+    {code : {C D : Obj} → (s : Tm C D) → s.size < b.size → Rel C D} {other : Rel A B} {ρ : Val} (hb : b.GenHyp P)
+    (hc : ∀ {C D : Obj} (s : Tm C D) hs, s.GenHyp P → (∀ K, K.WF → (code s hs).Reps K (s.den ρ)) ∧ (code s hs).Wf)
+    (ho : ∀ K, K.WF → other.Reps K (Core.Rel.mu fun X => b.den (ρ.bind k X))) :
+    ∀ K, K.WF → (Tm.treeMapGen k b code other).Reps K (Core.Rel.mu fun X => b.den (ρ.bind k X)) := by
+  unfold Tm.treeMapGen
+  split
+  · next F F' hA hB m g c t _ =>
+    subst hA hB
+    simp only [cast_eq] at t
+    obtain ⟨hb', -, -, -, hh, -, -⟩ := _root_.id t
+    have hg : g.GenHyp P := c.genHyp (hh.genHyp (hb'.genHyp hb).2).1
+    exact GenK.treeMap_sound (hc g _ hg).1 (hc g _ hg).2 (t.mu_den c ρ) ho
+  · exact ho
+
 /-- **Every bit matrix `Tm.gen` passes on is `Rel.Wf`**: only `comp` builds one (`GenK.comp_wf`), a variable reads
     `η`'s, and every other op returns tables. -/
 theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
@@ -1403,6 +1422,7 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
       intro a ha; subst ha; split
       · trivial
       · exact GenK.hylo_wf (c _ (by omega) η hη) fun X wX => c b (by omega) _ (hη.bind k (GenK.const_wf wX))
+    refine Tm.treeMapGen_wf (fun s hsb => c s (by omega) η hη) ?_
     split
     · next F e h hz _ =>
       split
@@ -1574,6 +1594,8 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
           (fun Y wY => code_of ((ih (by omega)).1 _ _ hl.2 (hs.bind k (hconst Y) wY)))
           (fun Y wY => code_wf (gen_wf b _ (hs.bind k (hconst Y) wY).2))
           (fun _ _ h => Tm.den_mono hl.1 h) (fun X Y a h => Tm.den_local k ρ X Y b c hk a h)
+    -- the type functor `T(f)` (`Tm.treeMapOf?`): `GenK.treeMap`, its meaning the fold `T(Q)` (`Tm.treeMapGen_reps`)
+    refine Tm.treeMapGen_reps hl.2 (fun s hsb hg => ⟨code_of ((H s (by omega)).1 η ρ hg hs), code_wf (gen_wf s η hs.2)⟩) ?_
     -- a catamorphism at a one-place `F` on a 64-bit platform: `GenK.cata`, its meaning the slice fold (`cata_den_slice`)
     cases hco : Tm.cataOf? k A' B' b with
     | none => simp only [Tm.gen, hco]; exact node rfl
