@@ -786,4 +786,50 @@ theorem cataStep_TU_rows {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : L
   rw [this]
   simp only [hrow, h0, hrs]
 
+/-- **A key column of node numbers** (the `ku`/`kl` of `Tab.cataRelStep`, `Arr.of` of a selection `pl`): row `j` is `keyN q` when
+word `j` of the selection is `q`. -/
+theorem cataStep_TL_key {n : USize} {pl : Enc} {kl : Arr .i64 n} {w : String} (hkl : Arr.of .i64 n pl w = .ok kl)
+    (j : Fin n.toNat) (q : Nat) (hq : ((raw .i64 n pl)[j.1]?.getD 0).toNat = q) : kl.get j = keyN q := by
+  rw [Arr.get_i64, Arr.of_enc hkl]
+  have : (raw .i64 n pl)[j.1]?.getD 0 = q.toUInt64 := by rw [← hq]; simp
+  rw [this]; rfl
+
+/-- **Every leaf node is a row of `TL`**: a shape row `q` of arity `0` is at some word `j` of the `on 0 .eq` selection `pl`. -/
+theorem cataStep_TL_cover {F : Lang.PF Obj true} {c nl : USize} {Sl : Lang.PF.Cols false F c} {ms kk o' pl : Enc}
+    (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
+    (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
+    (hmn : hasNul ms = false) (hkk : colConst c 0 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
+    (hw : whereCol c o' = .ok (nl, pl)) (q : Fin c.toNat) (h0 : F.Sh.2 (Lang.PF.row Sl q) = 0) :
+    ∃ j : Fin nl.toNat, ((raw .i64 nl pl)[j.1]?.getD 0).toNat = q.1 := by
+  obtain ⟨j, hj, hjr⟩ := (onEq_ar (ar := fun r => F.Sh.2 (Lang.PF.row Sl r)) hlt hw64 hmn hkk hm hw).2 q (by simpa using h0)
+  exact ⟨⟨j, hj⟩, hjr⟩
+
+/-- **Every node with one child whose child key holds is a row of `P`** (the converse of `cataStep_TU_rows`): a shape row `q` of
+arity `1` with `W.Holds (keyN (a' + sw q)) x` is row `i` of `P = comp (pu, child keys) W`, with key `keyN q` and value `x`. -/
+theorem cataStep_TU_cover {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.PF.Cols false F c}
+    {ms kk o' pu sl g kc ck : Enc} {a' : USize} {ku kck : Arr .i64 nu} {what1 what2 : String}
+    {P : Tab (.atom .i64) B} {W : Tab (.atom .i64) B} (wW : W.WF)
+    (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
+    (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
+    (hmn : hasNul ms = false) (hkk : colConst c 1 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
+    (hw : whereCol c o' = .ok (nu, pu)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
+    (hslw : ∀ r : Fin c.toNat, (raw .i64 c sl)[r.1]?.getD 0 = (sw r).toUInt64)
+    (hg : kgather nu pu c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc) (hck : colMap .add nu g kc = .ok ck)
+    (hku : Arr.of .i64 nu pu what1 = .ok ku) (hkck : Arr.of .i64 nu ck what2 = .ok kck)
+    (hP : Tab.comp (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) W = .ok P)
+    (q : Fin c.toNat) (h1 : F.Sh.2 (Lang.PF.row Sl q) = 1) (x : B.El)
+    (hx : W.Holds (keyN (a'.toNat + sw q)) x) :
+    ∃ i : Fin P.n.toNat, P.key.row i = keyN q.1 ∧ P.val.row i = x := by
+  have wR : Tab.WF (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) :=
+    ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn]⟩
+  have hadd : ∀ x y : UInt64, (x + y).toInt64 = x.toInt64 + y.toInt64 := fun x y => by
+    apply Int64.toBitVec_inj.1; simp only [UInt64.toInt64, Int64.toBitVec_add]; exact UInt64.toBitVec_add
+  obtain ⟨j, hj, hjr⟩ := (onEq_ar (ar := fun r => F.Sh.2 (Lang.PF.row Sl r)) hlt hw64 hmn hkk hm hw).2 q (by simpa using h1)
+  have e4 : kck.get ⟨j, hj⟩ = ((raw .i64 nu ck)[j]?.getD 0).toInt64 := by rw [Arr.get_i64, Arr.of_enc hkck]
+  obtain ⟨hc1, -⟩ := childKey_word hsl hg hkc hck j hj
+  have hkey : kck.get ⟨j, hj⟩ = keyN (a'.toNat + sw q) := by
+    rw [e4, hc1, hjr, hslw q, hadd]; exact keyN_add (sw q) a'
+  exact (Tab.comp_holds hP wR wW (keyN q.1) x).2 ⟨kck.get ⟨j, hj⟩, ⟨⟨j, hj⟩, cataStep_TL_key hku ⟨j, hj⟩ q.1 hjr, rfl⟩,
+    hkey ▸ hx⟩
+
 end Rel
