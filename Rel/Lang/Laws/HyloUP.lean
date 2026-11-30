@@ -55,4 +55,36 @@ theorem hyloInd (P : A → B → Prop)
 
 end Hylo
 
+section HyloFusion
+variable {A B B' : Type} (M : Core.Relator) (c : Core.Rel A (M.F A))
+
+/-- **`hyloLax`** (lax fusion, B&dM p.260): `F(T) h ⊑ h' T ⟹ μX. c F(X) h ⊑ (μX. c F(X) h') T`, for `T : B' → B`. The right
+    side is a prefixed point of `X ↦ c F(X) h` by `F(μ' T) = F(μ') F(T)`, so `mu_le` applies. -/
+theorem hyloLax (h : Core.Rel (M.F B) B) (h' : Core.Rel (M.F B') B') (T : Core.Rel B' B) (hT : M.map T ≫ h ⊑ h' ≫ T) :
+    mu (hyloStep M.toMonoRelator c h) ⊑ mu (hyloStep M.toMonoRelator c h') ≫ T :=
+  mu_le (le_iff.2 fun a b ⟨s, hs, t, ht, hh⟩ => by
+    obtain ⟨u, hu, hut⟩ := (M.map_comp _ _ ▸ ht : (M.map _ ≫ M.map T) s t)
+    obtain ⟨b', hb', hb'T⟩ := le_iff.1 hT _ _ ⟨t, hut, hh⟩
+    exact ⟨b', (Iff.of_eq (congrFun (congrFun (hyloStep_mu M.toMonoRelator c h') a) b')).1 ⟨s, hs, u, hu, hb'⟩, hb'T⟩)
+
+/-- **`hyloFusion`**: `h T = F(T) h' ⟹ (μX. c F(X) h) T = μX. c F(X) h'`, for `T : B → B'`, under the premises of
+    `hyloUP` (it is the uniqueness of the solution that gives `⊒`). `(μ T)` is a fixed point of `X ↦ c F(X) h'` by
+    `F(μ T) = F(μ) F(T)` and `hyloStep_mu`. -/
+theorem hyloFusion (h : Core.Rel (M.F B) B) (h' : Core.Rel (M.F B') B') (T : Core.Rel B B') (hT : h ≫ T = M.map T ≫ h')
+    (mem : ∀ T, Core.Rel (M.F T) T)
+    (loc : ∀ {X Y : Type} (R S : Core.Rel X Y) (s : M.F X), (∀ x, mem X s x → ∀ y, R x y ↔ S x y) →
+      ∀ t, M.map R s t ↔ M.map S s t)
+    (wf : ∀ a, Acc (fun x a => ∃ s, c a s ∧ mem A s x) a) :
+    mu (hyloStep M.toMonoRelator c h) ≫ T = mu (hyloStep M.toMonoRelator c h') :=
+  (hyloUP M.toMonoRelator c h' mem loc wf _).1 <| by
+    have e := hyloStep_mu M.toMonoRelator c h
+    symm
+    calc hyloStep M.toMonoRelator c h' (mu (hyloStep M.toMonoRelator c h) ≫ T)
+        = c ≫ (M.map (mu (hyloStep M.toMonoRelator c h)) ≫ M.map T) ≫ h' := by rw [M.map_comp]; rfl
+      _ = c ≫ M.map (mu (hyloStep M.toMonoRelator c h)) ≫ h ≫ T := by rw [comp_assoc (M.map _), hT]
+      _ = hyloStep M.toMonoRelator c h (mu (hyloStep M.toMonoRelator c h)) ≫ T := by simp only [hyloStep, comp_assoc]
+      _ = _ := by rw [e]
+
+end HyloFusion
+
 end Rel.Lang
