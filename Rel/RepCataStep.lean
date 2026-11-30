@@ -889,4 +889,17 @@ theorem cataStep_N_holds {F : Lang.PF Obj true} {B : Obj} {V : Tab (.atom .i64) 
   exact ag b w ((Lang.GenK.side_some (o := (some ⟨V.n, V.val⟩ : Option ((n : USize) × Vals (F.app fun _ => B) n))) rfl b).2 ⟨i, hi⟩)
     rfl trivial
 
+/-- **The last union of `Tab.cataRelStep`**: `W ∪ (N with every key shifted by the level start `a`)` holds `(k, v)` iff `W` does, or
+`N` holds `(k', v)` with `k = k' + a` as `Int64`s. -/
+theorem cataStep_T_holds {B : Obj} {N W T : Tab (.atom .i64) B} {a : USize} {kk e : Enc} {ky : Arr .i64 N.n} {w : String}
+    (wN : N.WF) (wW : W.WF) (hc : colConst N.n a.toUInt64 = .ok kk) (hm : colMap .add N.n N.key.enc kk = .ok e)
+    (hy : Arr.of .i64 N.n e w = .ok ky) (hT : W.union ⟨N.n, ky, N.val⟩ = .ok T) :
+    T.WF ∧ ∀ k v, T.Holds k v ↔ W.Holds k v ∨ ∃ k', N.Holds k' v ∧ k = k' + a.toUInt64.toInt64 := by
+  have wK : Tab.WF (⟨N.n, ky, N.val⟩ : Tab (.atom .i64) B) := ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], wN.2⟩
+  refine ⟨Tab.union_wf hT wW wK, fun k v => ?_⟩
+  rw [Tab.union_holds hT wW wK]
+  refine or_congr_right ⟨fun ⟨i, hk, hv⟩ => ⟨N.key.row i, ⟨i, rfl, hv⟩, ?_⟩, fun ⟨k', ⟨i, hk', hv⟩, hk⟩ => ⟨i, ?_, hv⟩⟩
+  · rw [← hk]; exact (shiftKey_row hc hm hy i)
+  · rw [hk, ← hk']; exact (shiftKey_row hc hm hy i)
+
 end Rel
