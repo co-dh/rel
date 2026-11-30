@@ -1,6 +1,7 @@
 module
 
 public import Rel.Lang.PlanSpecCompSel
+public import Rel.Lang.PlanSpecDiv
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -1125,5 +1126,217 @@ theorem Grows.ldivSelBody {d : TabB → TabB → TabB → TabB → Bld TabB} (hd
   refine (Grows.andB ((Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.code2B _ _ _ _).bind fun _ =>
     (Grows.code2B _ _ _ _).bind fun _ => Grows.bitsWinB _ _ _ _ _)).bind fun _ =>
     Grows.iteT (Grows.funT4 (fun _ _ _ _ => Grows.ldivBitsB _ _ _ _) _ _ _ _) (Grows.funT4 hd _ _ _ _)
+
+/-! ### `ldivSelB` builds `Tab.ldivSel Tab.ldivOf` -/
+
+/-- The kernel facts `ldivSelB_builds` takes of `R ≫ S`: those of the division `d` (`TotD`), of `compGroups` over the
+    converse of `R` and `S` (`CompPre`), and of the bit-matrix branch (`LdivBitsPre`). -/
+def LdivSelTot (A B C : Obj) (TotD : Tab A B → Tab A C → Tab B B → Tab C C → Prop) (R : Tab A B) (S : Tab A C)
+    (UB : Tab B B) (UC : Tab C C) : Prop :=
+  TotD R S UB UC ∧ CompPre B A C (⟨R.n, R.val, R.key⟩ : Tab B A) S ∧ LdivBitsPre R S UB UC
+
+/-- **`ldivSelB ldivOfB bits` builds `Tab.ldivSel Tab.ldivOf bits`** (the owed `LdivSelSpec`), as `compSelB_builds`:
+    `funT4_builds`, `groupsB_builds`, `prefixB_rows_builds`, the bit `rowBits · T > ka + 2`, `andB` of `bitsWinB` over the two
+    `code2B`s, then `iteT` of `ldivBitsB_builds` or of `ldivOfB` (`hL`); the other branch runs. -/
+theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h64 : System.Platform.numBits = 64) {bits : Nat} (hbits : bits < 2 ^ 32) (A B C : Obj)
+    {TotD : Tab A B → Tab A C → Tab B B → Tab C C → Prop} (hL : LdivOfSpec A B C TotD) :
+    LdivSelSpec A B C (LdivSelTot A B C TotD) bits := by
+  intro R S UB UC U R' S' ub uc fg rs kk out hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hsel htot hfo hkk
+  obtain ⟨hD, hpre, hbp⟩ := htot
+  have hs63 : 2 ^ 63 < USize.size := by have := USize.toNat_lt_size (2 ^ 63 : USize); omega
+  have htn : ∀ k, k < 2 ^ 63 → k.toUSize.toNat = k := fun k hk => USize.toNat_ofNat_of_lt' (by omega)
+  unfold Tab.ldivSel at hsel
+  obtain ⟨⟨Nv, pv, gv, fv, Kv, cRv, cSv, wv⟩, hG, hsel⟩ := except_bind_ok hsel
+  obtain ⟨y, hy, hsel⟩ := except_bind_ok hsel
+  obtain ⟨hz, hn, hwn, hlt⟩ := hpre _ _ _ _ _ _ _ _ hG
+  have hK := compGroups_K hG
+  dsimp only at hsel
+  rw [ldivSelB_eq]
+  refine funT4_builds (Y := U) (K := R'.val) (V := S'.val) hRv hSv hfo
+    (Grows.ldivSelBody (fun _ _ _ _ => Grows.ldivOfB _ _ _ _) bits)
+    (fun hR hS hB hC => (Typed.ldivSelBody bits (fun hR hS hB hC => (Typed.ldivOfB hR hS hB hC).mono fun _ _ => trivial)
+      (fun R S B C n fg U s' h => Pushes.ns (Pushes.ldivOfB R S B C) h) hR hS hB hC).mono fun _ _ => trivial)
+    hR hS hB hC ?_ hkk
+  intro R1 S1 B1 C1 rs' kt ot s1k s1v s2k s2v s3k s3v s4k s4v hR1 hS1 hB1 hC1 hk'
+  have hA1k := ColsOf.shape A hRk s1k
+  have hB1v := ColsOf.shape B hRv s1v
+  have hA2k := ColsOf.shape A hSk s2k
+  have hC2v := ColsOf.shape C hSv s2v
+  have hbk' := ColsOf.shape B hbk s3k
+  have hbv' := ColsOf.shape B hbv s3v
+  have hck' := ColsOf.shape C hck s4k
+  have hcv' := ColsOf.shape C hcv s4v
+  unfold ldivSelBody
+  simp only [bind_assoc]
+  -- the registers of each table's columns, and the read of `R1` in the order `groupsB` of the converse expects
+  have hRe : R1.regs = R1.n :: (Cols.regs R1.key ++ Cols.regs R1.val) := by simp [TabB.regs, Cols.regs_append]
+  have hSe : S1.regs = S1.n :: (Cols.regs S1.key ++ Cols.regs S1.val) := by simp [TabB.regs, Cols.regs_append]
+  have hBe : B1.regs = B1.n :: (Cols.regs B1.key ++ Cols.regs B1.val) := by simp [TabB.regs, Cols.regs_append]
+  have hCe : C1.regs = C1.n :: (Cols.regs C1.key ++ Cols.regs C1.val) := by simp [TabB.regs, Cols.regs_append]
+  have hR1' := hR1
+  have hS1' := hS1
+  have hB1' := hB1
+  have hC1' := hC1
+  rw [hRe] at hR1'
+  rw [hSe] at hS1'
+  rw [hBe] at hB1'
+  rw [hCe] at hC1'
+  obtain ⟨hRn, hR1'⟩ := mapM_get_cons hR1'
+  obtain ⟨hSn, hS1'⟩ := mapM_get_cons hS1'
+  obtain ⟨hBn, hB1'⟩ := mapM_get_cons hB1'
+  obtain ⟨hCn, hC1'⟩ := mapM_get_cons hC1'
+  obtain ⟨hRk', hRv'⟩ := mapM_split (ColsOf.regs_length hA1k R.key) hR1'
+  obtain ⟨-, hSv'⟩ := mapM_split (ColsOf.regs_length hA2k S.key) hS1'
+  obtain ⟨-, hBv'⟩ := mapM_split (ColsOf.regs_length hbk' UB.key) hB1'
+  obtain ⟨-, hCv'⟩ := mapM_split (ColsOf.regs_length hck' UC.key) hC1'
+  have hRsw : (⟨R1.n, R1.val, R1.key⟩ : TabB).regs.mapM (fun i => rs'[i]?) =
+      some (.size R.n :: (R.val.regVals ++ R.key.regVals)) := by
+    have e : (⟨R1.n, R1.val, R1.key⟩ : TabB).regs = R1.n :: (Cols.regs R1.val ++ Cols.regs R1.key) := by
+      simp [TabB.regs, Cols.regs_append]
+    rw [e]; simp [List.mapM_cons, List.mapM_append, hRn, hRv', hRk']
+  refine groupsB_builds hc h63 B A C hB1v hA1k hA2k hC2v hRsw hS1 hG hz hn hfo ?_
+  intro fg2 Rn x1 x2 x3 x4 x5 x6 x7 x8 he2 hf2 ho2 hext hread
+  obtain ⟨-, hx'⟩ := mapM_get_cons hread
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨hx5, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨-, hx'⟩ := mapM_get_cons hx'
+  obtain ⟨hx8, -⟩ := mapM_get_cons hx'
+  dsimp only
+  -- the division `d`, taken where either test fails, from any registers past the groups
+  have hElse : ∀ (fgw : Array Fun × Array Fun) (Rw : Array Val) (wn : Nat), (∃ x, fgw.1 = fg.1 ++ x) →
+      GExt fg.2 fgw.2 → Ordered fgw.1 → Extends Rn Rw → Rw[wn]? = some (.bit false) →
+      Tab.ldivOf R S UB UC = .ok U →
+      ∃ fg', Builds abiOf fgw fg' (iteT wn R1.val S1.val (funT4 "ldivBits" ldivBitsB R1 S1 B1 C1)
+        (funT4 "ldivSel" ldivOfB R1 S1 B1 C1) >>= kt) Rw ot := by
+    intro fgw Rw wn hew hfw how hEw hwn' hT'
+    have hE : Extends rs' Rw := fun h => hEw (hext h)
+    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := BranchRuns.ldivBitsB hA1k hB1v hA2k hC2v hbv' hcv' wn Rw.size fgw
+    have hot : Ordered fg3.1 :=
+      ((Grows.iteFlat (Grows.funT fun _ => Grows.funT4 (fun _ _ _ _ => Grows.ldivBitsB _ _ _ _) _ _ _ _)) _ _ _ hr how
+        (by simp [Instr.callsB])).1
+    refine iteT_false_builds (T := U) hB1v hC2v hwn' hr ⟨h31, h32⟩ (fun kt' ot' hc' => ?_)
+      fun fg4 W ys e4 g4 u1 u2 hu => ⟨fg4, hk' fg4 W (Rw ++ ys) (fun h => get_app (hE h)) (u1.trans s1v)
+        (u2.trans s2v) hu⟩
+    refine funTab0_builds (Y := U) hB1v hC2v hot
+      (fun _ => Grows.funT4 (fun _ _ _ _ => Grows.ldivOfB _ _ _ _) _ _ _ _)
+      ((Typed.funT4 (fun hR hS hB hC => (Typed.ldivOfB hR hS hB hC).mono fun _ _ => trivial)
+        (fun R S B C n fg U s' h => Pushes.ns (Pushes.ldivOfB R S B C) h)).mono fun _ _ => trivial)
+      (fun kt'' ot'' h'' => ?_)
+      fun fg5 W ys5 _ _ _ u1 u2 hu => ⟨fg5, hc' fg5 W (Rw ++ ys5) (fun h => get_app h) u1 u2 hu⟩
+    refine funT4_builds (Y := U) hB1v hC2v hot (fun _ _ _ _ => Grows.ldivOfB _ _ _ _)
+      (fun hR hS hB hC => (Typed.ldivOfB hR hS hB hC).mono fun _ _ => trivial) (mapM_extends hE hR1)
+      (mapM_extends hE hS1) (mapM_extends hE hB1) (mapM_extends hE hC1) ?_
+      fun fg5 W ys5 _ _ _ u1 u2 hu => ⟨fg5, h'' fg5 W (Rw ++ ys5) (fun h => get_app h) u1 u2 hu⟩
+    intro R2 S2 B2 C2 rs2 kt2 ot2 t1 t2 t3 t4 t5 t6 t7 t8 hR2 hS2 hB2 hC2 hc2
+    exact hL (r := R) (s := S) (UB := UB) (UC := UC) (U := U) (r' := R2) (s' := S2) (ub := B2) (uc := C2)
+      (ColsOf.shape A hA1k t1) (ColsOf.shape B hB1v t2) (ColsOf.shape A hA2k t3) (ColsOf.shape C hC2v t4)
+      (ColsOf.shape B hbk' t5) (ColsOf.shape B hbv' t6) (ColsOf.shape C hck' t7) (ColsOf.shape C hcv' t8)
+      hR2 hS2 hB2 hC2 hT' hD hot
+      fun fg6 W ys6 _ _ _ w1 w2 hw => ⟨fg6, hc2 fg6 W (rs2 ++ ys6) (fun h => get_app h) (w1.trans t2) (w2.trans t4) hw⟩
+  refine prefixB_rows_builds hx5 hx8 hy hlt ho2 ?_
+  intro fg3 p0 l0 ys he3 hf3 ho3 hy63 hl0
+  dsimp only
+  refine litE fun l1 Q1 hl1 m1 => ?_
+  refine Builds.bind1F (Free.call1 _ _) (addB_builds (m1 (get_app hx5)) hl1) fun a1 Q2 ha1 m2 => ?_
+  refine litE fun l2 Q3 hl2 m3 => ?_
+  refine Builds.bind1F (Free.call1 _ _) (divB_builds (m3 ha1) hl2) fun a2 Q4 ha2 m4 => ?_
+  refine Builds.bind1F (Free.call1 _ _) (ltB_builds ha2 (m4 (m3 (m2 (m1 hl0))))) fun big Q5 hbig m5 => ?_
+  have X5 : Extends Rn Q5 := fun h => m5 (m4 (m3 (m2 (m1 (get_app h)))))
+  have X5' : Extends rs' Q5 := fun h => X5 (hext h)
+  have hl05 : Q5[l0]? = some (.size y.toUSize) := m5 (m4 (m3 (m2 (m1 hl0))))
+  have he3' : ∃ x, fg3.1 = fg.1 ++ x := FExt.trans he2 he3
+  -- the model's first test, `rowBits · T ≤ ka + 2`, as the plan's `(ka + 2) / rowBits < T` in `USize`
+  have hbv2 : decide ((Kv + 2) / Tab.rowBits.toUSize < y.toUSize) = decide ¬ (Tab.rowBits * y ≤ Kv.toNat + 2) := by
+    have hrb : Tab.rowBits.toUSize.toNat = 64 := by
+      rw [Nat.toUSize, USize.toNat_ofNat', h64]; exact Nat.mod_eq_of_lt (by unfold Tab.rowBits; omega)
+    have hk2 : (Kv + 2).toNat = Kv.toNat + 2 := by
+      rw [USize.toNat_add, show (2 : USize).toNat = 2 from htn 2 (by omega)]
+      exact Nat.mod_eq_of_lt (by rw [h64]; omega)
+    simp only [decide_eq_decide, USize.lt_iff_toNat_lt, USize.toNat_div, hrb, hk2, htn y hy63,
+      Nat.div_lt_iff_lt_mul (by omega : 0 < 64)]
+    unfold Tab.rowBits; omega
+  rw [hbv2] at hbig
+  have hk1 : (Kv + 1).toNat = Kv.toNat + 1 := by
+    rw [USize.toNat_add, show (1 : USize).toNat = 1 from htn 1 (by omega)]
+    exact Nat.mod_eq_of_lt (by rw [h64]; omega)
+  have hdR : Runs (fun _ => True) (lit (.size 1) >>= fun l3 => call1 (kernel% USize.add) #[x5, l3] >>= fun a3 =>
+      code2B R1.n B1.n R1.val B1.val >>= fun a => code2B S1.n C1.n S1.val C1.val >>= fun b =>
+      bitsWinB bits l0 a3 a.1 b.1) :=
+    (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.code2B hB1v hbv' _ _).bind fun _ _ =>
+      (Runs.code2B hC2v hcv' _ _).bind fun _ _ => Runs.bitsWinB hbits _ _ _ _
+  have hdG : Grows (lit (.size 1) >>= fun l3 => call1 (kernel% USize.add) #[x5, l3] >>= fun a3 =>
+      code2B R1.n B1.n R1.val B1.val >>= fun a => code2B S1.n C1.n S1.val C1.val >>= fun b =>
+      bitsWinB bits l0 a3 a.1 b.1) :=
+    (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.code2B _ _ _ _).bind fun _ =>
+      (Grows.code2B _ _ _ _).bind fun _ => Grows.bitsWinB _ _ _ _ _
+  by_cases hsm : Tab.rowBits * y ≤ Kv.toNat + 2
+  · rw [if_pos hsm] at hsel
+    have hb5 : Q5[big]? = some (.bit false) := by simpa [hsm] using hbig
+    obtain ⟨fg4, he4, hf4, ho4, hB4⟩ := andB_false_builds hb5 hdR hdG ho3
+    refine Builds.bind1F (Free.andB _ _) hB4 fun win Q6 hwin m6 => ?_
+    exact hElse fg4 Q6 win (FExt.trans he3' he4) (hf2.trans (hf3.trans hf4)) ho4 (fun h => m6 (X5 h)) hwin hsel
+  rw [if_neg hsm] at hsel
+  have hb5 : Q5[big]? = some (.bit true) := by simpa [hsm] using hbig
+  obtain ⟨⟨k1, e1, e2, Zs1⟩, hc1, hsel⟩ := except_bind_ok hsel
+  obtain ⟨⟨k2, e3, e4, Zs2⟩, hc2, hsel⟩ := except_bind_ok hsel
+  dsimp only at hsel
+  have hD2 : ∃ fg5, Builds abiOf fg3 fg5 ((lit (.size 1) >>= fun l3 => call1 (kernel% USize.add) #[x5, l3] >>= fun a3 =>
+      code2B R1.n B1.n R1.val B1.val >>= fun a => code2B S1.n C1.n S1.val C1.val >>= fun b =>
+      bitsWinB bits l0 a3 a.1 b.1) >>= fun r => pure #[r]) Q5
+      #[.bit (Tab.bitsWin bits y (Kv.toNat + 1) k1.toNat k2.toNat)] := by
+    simp only [bind_assoc]
+    refine litE fun l3 Q6 hl3 m6 => ?_
+    refine Builds.bind1F (Free.call1 _ _) (addB_builds (m6 (X5 hx5)) hl3) fun a3 Q7 ha3 m7 => ?_
+    refine code2B_ok hT h63 B (x := R.val) (y := UB.val) hB1v hbv' (mapM_extends (fun h => m7 (m6 (X5' h))) hRv')
+      (mapM_extends (fun h => m7 (m6 (X5' h))) hBv') (m7 (m6 (X5' hRn))) (m7 (m6 (X5' hBn))) hbp.2.1 hc1
+      hbp.2.2.2.2.1 ho3 ?_
+    intro fg6 Q8 a6 b6 c6 d6 zs6 e6 _ _ ho6 m8 _ _ hr6
+    obtain ⟨hka6, -⟩ := mapM_get_cons hr6
+    dsimp only
+    refine code2B_ok hT h63 C (x := S.val) (y := UC.val) hC2v hcv'
+      (mapM_extends (fun h => m8 (m7 (m6 (X5' h)))) hSv') (mapM_extends (fun h => m8 (m7 (m6 (X5' h)))) hCv')
+      (m8 (m7 (m6 (X5' hSn)))) (m8 (m7 (m6 (X5' hCn)))) hbp.2.2.1 hc2 hbp.2.2.2.2.2.1 ho6 ?_
+    intro fg7 Q9 a7 b7 c7 d7 zs7 e7 _ _ _ m9 _ _ hr7
+    obtain ⟨hkc7, -⟩ := mapM_get_cons hr7
+    dsimp only
+    have hwb := bitsWinB_builds (fg := fg7) (bits := bits) (m9 (m8 (m7 (m6 hl05)))) (m9 (m8 ha3)) (m9 hka6) hkc7 hbits h64
+    rw [htn y hy63, hk1] at hwb
+    exact ⟨fg7, hwb⟩
+  obtain ⟨fg5, hD2⟩ := hD2
+  have ho5 : Ordered fg5.1 := Builds.ordered hD2 (hdG.bind fun _ => Grows.pure _) ho3
+  have he5 : ∃ x, fg5.1 = fg.1 ++ x := FExt.trans he3' hD2.1
+  have hf5 : GExt fg.2 fg5.2 := hf2.trans (hf3.trans hD2.2.1)
+  refine Builds.bind1F (Free.andB _ _) (andB_buildsG hb5 hD2) fun win Q6 hwin m6 => ?_
+  by_cases hwn2 : Tab.bitsWin bits y (Kv.toNat + 1) k1.toNat k2.toNat = true
+  · rw [if_pos hwn2] at hsel
+    rw [hwn2] at hwin
+    refine iteT_true_builds (T := U) hB1v hC2v hwin (fun kt' ot' hc' => ?_)
+      (fun fg1 _ _ => BranchRuns.ldivOfB hA1k hB1v hA2k hC2v hbv' hcv' win Q6.size fg1)
+      fun fg4 W ys4 e4 g4 u1 u2 hu => ⟨fg4, hk' fg4 W (Q6 ++ ys4) (fun h => get_app (m6 (X5' h))) (u1.trans s1v)
+        (u2.trans s2v) hu⟩
+    refine funTab0_builds (Y := U) hB1v hC2v ho5
+      (fun _ => Grows.funT4 (fun _ _ _ _ => Grows.ldivBitsB _ _ _ _) _ _ _ _)
+      ((Typed.funT4 (fun hR hS hB hC => (Typed.ldivBitsB hR hS hB hC).mono fun _ _ => trivial)
+        (fun R S B C n fg U s' h => Pushes.ns (Pushes.ldivBitsB R S B C) h)).mono fun _ _ => trivial)
+      (fun kt'' ot'' h'' => ?_)
+      fun fg7 W ys7 _ _ _ u1 u2 hu => ⟨fg7, hc' fg7 W (Q6 ++ ys7) (fun h => get_app h) u1 u2 hu⟩
+    refine funT4_builds (Y := U) hB1v hC2v ho5 (fun _ _ _ _ => Grows.ldivBitsB _ _ _ _)
+      (fun hR hS hB hC => (Typed.ldivBitsB hR hS hB hC).mono fun _ _ => trivial)
+      (mapM_extends (fun h => m6 (X5' h)) hR1) (mapM_extends (fun h => m6 (X5' h)) hS1)
+      (mapM_extends (fun h => m6 (X5' h)) hB1) (mapM_extends (fun h => m6 (X5' h)) hC1) ?_
+      fun fg7 W ys7 _ _ _ u1 u2 hu => ⟨fg7, h'' fg7 W (Q6 ++ ys7) (fun h => get_app h) u1 u2 hu⟩
+    intro R2 S2 B2 C2 rs2 kt2 ot2 t1 t2 t3 t4 t5 t6 t7 t8 hR2 hS2 hB2 hC2 hc2
+    exact ldivBitsB_builds hT h63 (ColsOf.shape A hA1k t1) (ColsOf.shape B hB1v t2) (ColsOf.shape A hA2k t3)
+      (ColsOf.shape C hC2v t4) (ColsOf.shape B hbk' t5) (ColsOf.shape B hbv' t6) (ColsOf.shape C hck' t7)
+      (ColsOf.shape C hcv' t8) hR2 hS2 hB2 hC2 hsel hbp ho5
+      fun fg9 W Rn9 ext _ _ _ u1 u2 hu => ⟨fg9, hc2 fg9 W Rn9 ext (u1.trans t2) (u2.trans t4) hu⟩
+  rw [if_neg hwn2] at hsel
+  rw [Bool.not_eq_true] at hwn2
+  rw [hwn2] at hwin
+  exact hElse fg5 Q6 win he5 hf5 ho5 (fun h => m6 (X5 h)) hwin hsel
 
 end Rel.Lang.Plan
