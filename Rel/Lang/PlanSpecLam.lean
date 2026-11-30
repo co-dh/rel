@@ -424,6 +424,90 @@ theorem Typed.foldBody {E V : Obj} {peelB : TabB → Bld (TabB × TabB)} {step :
     · exact ht.1
     · exact ht.2.1 a ha
     · exact ht.2.2 a ha
+-- lamB
+
+/-- **`funV` of one parameter table `⟨n, cs, []⟩` and one more table `R`** (`funV_builds`, `Us = [R']`): the registers
+    `cs`, `R.regs` hold `xv`, `rv`, `n` the count `nv`; the body `b` on the registers after them (`R'` of `R`'s shape)
+    answers a table `U` with `P U` whose registers hold `o`; `kk` continues with a table with `P` holding `o`.
+    `funV1_builds` with a second table. -/
+theorem funVR_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n : Nat} {cs : Cols} {R : TabB} {xv rv : List Val}
+    {nv : USize} {P : TabB → Prop} {b : Nat → Cols → List TabB → Bld TabB} {kk : TabB → Bld (Array Nat)}
+    {o out : Array Val}
+    (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some xv) (hn : rs[n]? = some (.size nv))
+    (hR : R.regs.mapM (fun i => rs[i]?) = some rv) (hfo : Ordered fg.1)
+    (hb : ∀ n X Ts, Grows (b n X Ts)) (hlen : ∀ U, P U → U.regs.length = o.size)
+    (hPs : ∀ U V : TabB, Cols.shape V.key = Cols.shape U.key → Cols.shape V.val = Cols.shape U.val → P U → P V)
+    (hT : ∀ (cs' : Cols) (R' : TabB), Cols.shape cs' = Cols.shape cs → Cols.shape R'.key = Cols.shape R.key →
+      Cols.shape R'.val = Cols.shape R.val → Cols.regs cs' = List.range' (rs.size + 1) (Cols.regs cs).length →
+      R'.regs = List.range' (rs.size + 1 + (Cols.regs cs).length) R.regs.length →
+      Typed rs.size (fun _ => True) (b rs.size cs' [R']))
+    (hB : ∀ (cs' : Cols) (R' : TabB), Cols.shape cs' = Cols.shape cs → Cols.shape R'.key = Cols.shape R.key →
+      Cols.shape R'.val = Cols.shape R.val → Cols.regs cs' = List.range' (rs.size + 1) (Cols.regs cs).length →
+      R'.regs = List.range' (rs.size + 1 + (Cols.regs cs).length) R.regs.length →
+      ∃ fg1, Builds abiOf fg fg1 (b rs.size cs' [R'] >>= answerRegs P) (rs ++ ((Val.size nv :: xv) ++ rv).toArray) o)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (V : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → P V → V.regs.mapM (fun i => (rs ++ ys)[i]?) = some o.toList →
+      ∃ fg', Builds abiOf fg2 fg' (kk V) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (funV n cs [R] b >>= kk) rs out := by
+  have hA0 : tabsRegs [(⟨n, cs, []⟩ : TabB)] = Pure.pure (n :: Cols.regs cs) := by
+    rw [tabsRegs_eq]; simp [TabB.regs]
+  have hA : tabsRegs [(⟨n, cs, []⟩ : TabB), R] = Pure.pure ((n :: Cols.regs cs) ++ R.regs) := by
+    rw [tabsRegs_eq]; simp [TabB.regs]
+  obtain ⟨A', Y, t1, -, -, t4⟩ := tab_spec (⟨n, cs, []⟩ : TabB)
+  obtain rfl := pure_inj (t1.symm.trans hA0)
+  obtain ⟨V0', v1, v2, -, v4, v5⟩ := t4 (List.range' rs.size (n :: Cols.regs cs).length)
+    (List.range' (rs.size + (n :: Cols.regs cs).length) R.regs.length) (by simp)
+  obtain ⟨V2, w1, w3, w4, w5⟩ := tabsAt_rest R (List.range' (rs.size + (n :: Cols.regs cs).length) R.regs.length) []
+    (by simp)
+  rw [List.append_nil] at w1
+  have hrng : List.range' rs.size (((n :: Cols.regs cs) ++ R.regs).length) =
+      List.range' rs.size (n :: Cols.regs cs).length ++
+        List.range' (rs.size + (n :: Cols.regs cs).length) R.regs.length := by
+    rw [List.length_append, ← List.range'_append_1]
+  have hUs : tabsAt ((⟨n, cs, []⟩ : TabB) :: [R]) (List.range' rs.size ((n :: Cols.regs cs) ++ R.regs).length) =
+      Pure.pure (V0' :: [V2], []) := by
+    rw [show ((⟨n, cs, []⟩ : TabB) :: [R]) = [⟨n, cs, []⟩] ++ [R] from rfl, tabsAt_append, hrng, v1, pure_bind]
+    dsimp only; rw [w1, pure_bind]
+    rfl
+  obtain ⟨n0, cs', val⟩ := V0'
+  dsimp only at v4 v5
+  obtain rfl : val = [] := by rw [Cols.shape_eq_map, Cols.shape_eq_map] at v5; simpa using v5
+  rw [tabsRegs_eq] at v2
+  have v2' := pure_inj v2
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, TabB.regs, List.length_cons, List.range'_succ,
+    List.cons.injEq] at v2'
+  obtain ⟨rfl, hr'⟩ := v2'
+  have hw : rs.size + (Cols.regs cs).length + 1 = rs.size + 1 + (Cols.regs cs).length := by omega
+  have hr2 : V2.regs = List.range' (rs.size + 1 + (Cols.regs cs).length) R.regs.length := by
+    rw [w5, List.length_cons, show rs.size + ((Cols.regs cs).length + 1) = rs.size + 1 + (Cols.regs cs).length by omega]
+  obtain ⟨fg1, ⟨a1, ha1⟩, hb1, hB1⟩ := hB cs' V2 v4 w3 w4 hr' hr2
+  obtain ⟨ctys, hcl⟩ := Typed.cloTys (fg := fg) (fg1 := fg1) (k := ((n :: Cols.regs cs) ++ R.regs).length) (rs := rs)
+    (hT cs' V2 v4 w3 w4 hr' hr2)
+  refine funV_builds (P := P) (fg1 := fg1) (Us := [V2]) (T := ⟨rs.size, cs', []⟩)
+    (pv := ((Val.size nv :: xv) ++ rv).toArray) (o := o) (ctys := ctys) hA
+    (fun _ => reads_of (by rw [List.mapM_append, List.mapM_cons, hn, hx, hR]; rfl)) hUs (hB1 #[]) hfo hb
+    (fun U body xs R rtys h _ hR hy is => hcl U body _ R rtys h hR hy is) ?_
+  intro U hP fg2 R' V ys he hf ho' hR hV
+  obtain ⟨AU, YU, u1, -, -, u4⟩ := tab_spec U
+  rw [tabsRegs_eq] at u1
+  obtain rfl := (pure_inj u1).symm
+  have hl : R'.toList.length = (U.regs).length := by
+    have h1 := mapM_ok_size (hR "")
+    rw [hlen U hP]
+    simpa using h1.symm
+  obtain ⟨V', f1, f2, -, f4, f5⟩ := u4 R'.toList [] (by simpa using hl)
+  rw [List.append_nil] at f1
+  obtain rfl : V = V' := by
+    have := pure_inj (hV.symm.trans f1); simp only [Prod.mk.injEq, List.cons.injEq, and_true] at this; exact this
+  rw [tabsRegs_eq] at f2
+  have f2' := pure_inj f2
+  have hread := holds_of_reg (hR "")
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at f2'
+  rw [← f2'] at hread
+  obtain ⟨e2, he2⟩ := he
+  exact hkk fg2 V ys ⟨a1 ++ e2, by rw [he2, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho'
+    (hPs U V f4 f5 hP) hread
+
 /-! # `lamB`'s body: `Grows` and `Typed`
 
 `lamB` is a `funV` whose body is a lambda inside the definition, so its facts are stated of that body `b` as an
