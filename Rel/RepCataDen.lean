@@ -59,14 +59,17 @@ theorem Levels.bounds_ok {L : Levels} {l : Nat} {a c a' : USize} (h : L.bounds l
   · rw [if_pos hl] at h; cases h
   · rw [if_neg hl] at h
     simp only [bind, Except.bind, pure, Except.pure] at h
-    generalize (if l + 1 < L.nlev then ((raw QAtomicType.i64 L.nlev.toUSize L.first).getD (l + 1) 0).toUSize else L.T) = x
-      at h ⊢
-    split at h
-    · cases h
-    · simp only [Except.ok.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, -, rfl⟩ := h
-      exact ⟨by omega, rfl, rfl⟩
+    rcases hA : L.firstA with e | f
+    · simp only [hA] at h; cases h
+    · simp only [hA] at h
+      simp only [Array.getD_eq_getD_getElem?, ← Levels.word_eq hA]
+      generalize (if l + 1 < L.nlev then (f.word (l + 1)).toUSize else L.T) = x at h ⊢
+      split at h
+      · cases h
+      · simp only [Except.ok.injEq, Prod.mk.injEq] at h
 
+        obtain ⟨rfl, -, rfl⟩ := h
+        exact ⟨by omega, rfl, rfl⟩
 theorem Levels.bounds_err {L : Levels} {l : Nat} (h : L.nlev ≤ l) : ∃ e, L.bounds l = .error e := by
   unfold Levels.bounds
   rw [if_pos h]
@@ -452,7 +455,7 @@ theorem Tab.levels_trees_data {F : PF Obj true} {n m : USize} {lo up : Arr .i64 
       a'.toNat ≤ L.T.toNat := by
     intro l hl
     rw [hnl] at hl
-    obtain ⟨a, c, a', hb, ha, ha', hc⟩ := Levels.bounds_eq hT hnl hfw hmono hFs l hl
+    obtain ⟨a, c, a', hb, ha, ha', hc⟩ := Levels.bounds_eq (Tab.levels_first hL) hT hnl hfw hmono hFs l hl
     have h1 := (hFs l hl).1
     have h2 : Fs[l] ≤ (Fs ++ [xs.length]).getD (l + 1) 0 ∧ (Fs ++ [xs.length]).getD (l + 1) 0 ≤ xs.length := by
       by_cases h' : l + 1 < Fs.length
@@ -478,7 +481,7 @@ theorem Tab.levels_trees_data {F : PF Obj true} {n m : USize} {lo up : Arr .i64 
       simp only [Levels.start, he]
       omega
     · have h0l : 0 < Fs.length := by omega
-      obtain ⟨a, c, a', hb, ha, -⟩ := Levels.bounds_eq hT hnl hfw hmono hFs 0 h0l
+      obtain ⟨a, c, a', hb, ha, -⟩ := Levels.bounds_eq (Tab.levels_first hL) hT hnl hfw hmono hFs 0 h0l
       rw [Levels.start_eq hb, ha]
       refine Decidable.byContradiction fun hne => ?_
       have h1 := (hFs 0 h0l).1
@@ -498,7 +501,7 @@ theorem Tab.levels_trees_data {F : PF Obj true} {n m : USize} {lo up : Arr .i64 
     have hq' : q < (levelOf xs l).length := by omega
     have hlF' : l < Fs.length := by omega
     obtain ⟨-, hB2, -, -⟩ := levels_block_children hxf hlev' hmono hcov hFs hlF'
-    obtain ⟨a1, c1, a1', hb1, ha1, -⟩ := Levels.bounds_eq hT hnl hfw hmono hFs l hlF'
+    obtain ⟨a1, c1, a1', hb1, ha1, -⟩ := Levels.bounds_eq (Tab.levels_first hL) hT hnl hfw hmono hFs l hlF'
     rw [hb] at hb1
     obtain ⟨rfl, -, -⟩ : a = a1 ∧ c = c1 ∧ a' = a1' := by simpa using hb1
     have hg : g.getD (a.toNat + q) 0 = (levelOf xs l).getD q 0 := by rw [ha1]; exact (hB2 q hq').2.2
@@ -696,7 +699,7 @@ theorem Tab.levels_node_facts : ∃ g : List Nat, (∀ k < L.T.toNat, g.getD k 0
     obtain ⟨hl, -, -⟩ := Levels.bounds_ok hb
     have hlF : l < Fs.length := by omega
     obtain ⟨hB1, hB2, -, -⟩ := levels_block_children hxf hlev' hmono hcov hFs hlF
-    obtain ⟨a1, c1, a1', hb1, ha1, ha1', hc1⟩ := Levels.bounds_eq hT hnl hfw hmono hFs l hlF
+    obtain ⟨a1, c1, a1', hb1, ha1, ha1', hc1⟩ := Levels.bounds_eq (Tab.levels_first hL) hT hnl hfw hmono hFs l hlF
     rw [hb] at hb1
     obtain ⟨rfl, rfl, rfl⟩ : a = a1 ∧ c = c1 ∧ a' = a1' := by simpa using hb1
     have hF1 : a'.toNat = Fs[l] + (levelOf xs l).length := by rw [ha1', hget l hlF]; exact hB1
@@ -772,7 +775,7 @@ theorem Tab.levels_node_facts : ∃ g : List Nat, (∀ k < L.T.toNat, g.getD k 0
       have h3 := (beq_iff_eq.1 (List.mem_filter.1 hq').2)
       omega
     obtain ⟨a2, c2, a2', hb2⟩ : ∃ a2 c2 a2' : USize, L.bounds (l + 1) = .ok (a2, c2, a2') := by
-      obtain ⟨a2, c2, a2', hb2, -⟩ := Levels.bounds_eq hT hnl hfw hmono hFs (l + 1) hl1
+      obtain ⟨a2, c2, a2', hb2, -⟩ := Levels.bounds_eq (Tab.levels_first hL) hT hnl hfw hmono hFs (l + 1) hl1
       exact ⟨a2, c2, a2', hb2⟩
     obtain ⟨hl1', ha2', hF2, hc2', hq2⟩ := hnode (l + 1) a2 c2 a2' hb2
     obtain ⟨hbd2, hbT2⟩ := Levels.bounds_add hlev hb2

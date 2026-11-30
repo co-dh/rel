@@ -444,10 +444,26 @@ theorem Tab.levels_unfold {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64
   rcases vs with _ | ⟨dv, _ | ⟨dv2, vs⟩⟩
   · cases h
   · simp only [Except.bind_eq_ok'] at h
-    obtain ⟨⟨k, gw, f⟩, hk, r', hr', nx, hnx, c, hc, P, hP, e, he, h1, h1h, h2, h2h, s, hs, h⟩ := h
+    obtain ⟨⟨k, gw, f⟩, hk, r', hr', nx, hnx, c, hc, P, hP, e, he, h1, h1h, h2, h2h, s, hs, y, -, h⟩ := h
     simp only [Except.ok.injEq] at h
     exact ⟨w, G, u, b, r, dr, db, dn, nx, T, dv, p, k, gw, f, r', c, P, e, h1, h2, s, hw, hex, hgb, hr, hdr, hdb, hdn,
       ha, hk, hr', hnx, hc, hP, he, h1h, h2h, hs, h.symm⟩
+  · cases h
+
+/-- `Tab.levels` checks `first` as a column, so `Levels.bounds` can read it. -/
+theorem Tab.levels_first {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m}
+    {S : Lang.PF.Cols false F m} {L : Levels} (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
+    ∃ y, L.firstA = .ok y := by
+  unfold Tab.levels at h
+  simp only [bind, Except.bind_eq_ok', pure, Except.pure] at h
+  obtain ⟨w, hw, ⟨T, G, u⟩, hex, b, hgb, r, hr, dr, hdr, db, hdb, dn, hdn, ⟨vs, p⟩, ha, h⟩ := h
+  rcases vs with _ | ⟨dv, _ | ⟨dv2, vs⟩⟩
+  · cases h
+  · simp only [Except.bind_eq_ok'] at h
+    obtain ⟨⟨k, gw, f⟩, hk, r', hr', nx, hnx, c, hc, P, hP, e, he, h1, h1h, h2, h2h, s, hs, y, hy, h⟩ := h
+    simp only [Except.ok.injEq] at h
+    subst h
+    exact ⟨y, hy⟩
   · cases h
 
 /-- `Lang.PF.nX`'s words hold no null (`nX_spec` states their values, this their plainness: `colMap` of null-free columns

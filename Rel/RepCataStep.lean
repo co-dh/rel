@@ -112,9 +112,23 @@ end Rel.Lang
 namespace Rel
 open Rel.Kernel Rel.Verify Enc Rel.Rep
 
+/-- `Arr.word` of the checked `first` column is the raw word, `0` past its end (`raw` has `n` words under `wf`). -/
+theorem Levels.word_eq {L : Levels} {y : Arr .i64 L.nlev.toUSize} (hy : L.firstA = .ok y) (i : Nat) :
+    y.word i = (raw .i64 L.nlev.toUSize L.first)[i]?.getD 0 := by
+  have he : y.enc = L.first := Arr.of_enc hy
+  unfold Arr.word
+  split
+  · rename_i h
+    rw [Arr.get_i64, he]
+    exact UInt64.toUInt64_toInt64 _
+  · rename_i h
+    rw [← he, Array.getElem?_eq_none (by rw [raw_size_wf (by decide) y.wf]; omega)]
+    rfl
+
 /-- **`Levels.bounds` from the first words** (`levels_wf`): with `Fs` the first sorted row of each level (word `j` of
-`L.first` is `Fs[j]`) and `N` the node count, level `l` starts at `Fs[l]` and ends at `Fs[l+1]`, `N` at the last level. -/
-theorem Levels.bounds_eq {L : Levels} {Fs : List Nat} {N : Nat} {dep : Nat → Nat} (hT : L.T.toNat = N)
+`L.first` is `Fs[j]`) and `N` the node count, level `l` starts at `Fs[l]` and ends at `Fs[l+1]`, `N` at the last level.
+`hA`: `Tab.levels` checked `first` as a column (`Tab.levels_first`). -/
+theorem Levels.bounds_eq {L : Levels} (hA : ∃ y, L.firstA = .ok y) {Fs : List Nat} {N : Nat} {dep : Nat → Nat} (hT : L.T.toNat = N)
     (hnl : L.nlev = Fs.length)
     (hfw : ∀ j (hj : j < Fs.length), (raw .i64 L.nlev.toUSize L.first)[j]?.getD 0 = Fs[j].toUInt64)
     (hmono : ∀ a b, a ≤ b → b < N → dep a ≤ dep b)
@@ -137,12 +151,12 @@ theorem Levels.bounds_eq {L : Levels} {Fs : List Nat} {N : Nat} {dep : Nat → N
       rw [e]; exact ⟨hlt l hl, Nat.le_refl _⟩
   have hU : USize.size ≤ 2 ^ 64 := by
     rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
-  have hw : ∀ j (hj : j < Fs.length), ((raw .i64 L.nlev.toUSize L.first).getD j 0).toUSize.toNat = Fs[j] := fun j hj => by
-    rw [Array.getD_eq_getD_getElem?, hfw j hj, UInt64.toNat_toUSize, UInt64.toNat_ofNat_of_lt' (by have := hlt j hj; have : UInt64.size = 2 ^ 64 := rfl; omega)]
+  obtain ⟨f, hf⟩ := hA
+  have hw : ∀ j (hj : j < Fs.length), (f.word j).toUSize.toNat = Fs[j] := fun j hj => by
+    rw [Levels.word_eq hf, hfw j hj, UInt64.toNat_toUSize, UInt64.toNat_ofNat_of_lt' (by have := hlt j hj; have : UInt64.size = 2 ^ 64 := rfl; omega)]
     exact Nat.mod_eq_of_lt (by have := hlt j hj; have : USize.size = 2 ^ System.Platform.numBits := rfl; omega)
-  generalize hf : raw .i64 L.nlev.toUSize L.first = f at hw
-  have ha : (f.getD l 0).toUSize.toNat = Fs[l] := hw l hl
-  obtain ⟨a', hae, hat⟩ : ∃ a' : USize, (if l + 1 < L.nlev then (f.getD (l + 1) 0).toUSize else L.T) = a' ∧
+  have ha : (f.word l).toUSize.toNat = Fs[l] := hw l hl
+  obtain ⟨a', hae, hat⟩ : ∃ a' : USize, (if l + 1 < L.nlev then (f.word (l + 1)).toUSize else L.T) = a' ∧
       a'.toNat = (Fs ++ [N]).getD (l + 1) 0 := by
     by_cases h : l + 1 < Fs.length
     · refine ⟨_, if_pos (by omega), ?_⟩
@@ -150,11 +164,11 @@ theorem Levels.bounds_eq {L : Levels} {Fs : List Nat} {N : Nat} {dep : Nat → N
     · refine ⟨_, if_neg (by omega), ?_⟩
       have : l + 1 = Fs.length := by omega
       rw [hT]; simp [List.getD_eq_getElem?_getD, this]
-  have hle : (f.getD l 0).toUSize ≤ a' := by rw [USize.le_iff_toNat_le, ha, hat]; omega
-  refine ⟨(f.getD l 0).toUSize, a' - (f.getD l 0).toUSize, a', ?_, ha, hat, ?_⟩
+  have hle : (f.word l).toUSize ≤ a' := by rw [USize.le_iff_toNat_le, ha, hat]; omega
+  refine ⟨(f.word l).toUSize, a' - (f.word l).toUSize, a', ?_, ha, hat, ?_⟩
   · unfold Levels.bounds
     rw [if_neg (by omega)]
-    simp only [hf, hae]
+    simp only [hf, hae, bind, Except.bind]
     rw [if_neg (by rw [USize.lt_iff_toNat_lt, hat, ha]; omega)]
     rfl
   · rw [USize.toNat_sub_of_le _ _ hle, ha, hat]
@@ -468,7 +482,7 @@ theorem levels_side {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lan
     · simp [List.getD_eq_getElem?_getD, List.getElem?_append_left h, h]
     · simp [List.getD_eq_getElem?_getD, show l + 1 = Fs.length by omega, hT]
   refine ⟨Fs, hnl, fun l hl => ?_, fun q hqT => ?_, fun l hl q h1 h2 => ?_⟩
-  · have := Levels.bounds_eq hT hnl hfw hmono hFs l hl
+  · have := Levels.bounds_eq (Tab.levels_first h) hT hnl hfw hmono hFs l hl
     rw [← hT] at this
     exact this
   rotate_left
@@ -1431,7 +1445,7 @@ theorem Tab.cataRounds_levels {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo
       (a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) ∧ c.toNat < 2 ^ 63 := by
     intro l hl
     rw [hnl] at hl
-    obtain ⟨a, c, a', hb, ha, ha', hc⟩ := Levels.bounds_eq hT hnl hfw hmono hFs l hl
+    obtain ⟨a, c, a', hb, ha, ha', hc⟩ := Levels.bounds_eq (Tab.levels_first hL) hT hnl hfw hmono hFs l hl
     have h1 := (hFs l hl).1
     have h2 : Fs[l] ≤ (Fs ++ [xs.length]).getD (l + 1) 0 ∧ (Fs ++ [xs.length]).getD (l + 1) 0 ≤ xs.length := by
       by_cases h' : l + 1 < Fs.length
@@ -1489,7 +1503,7 @@ theorem Tab.cataRounds_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up 
       (a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) ∧ c.toNat < 2 ^ 63 := by
     intro l hl
     rw [hnl] at hl
-    obtain ⟨a, c, a', hb, ha, ha', hc⟩ := Levels.bounds_eq hT hnl hfw hmono hFs l hl
+    obtain ⟨a, c, a', hb, ha, ha', hc⟩ := Levels.bounds_eq (Tab.levels_first hL) hT hnl hfw hmono hFs l hl
     have h1 := (hFs l hl).1
     have h2 : Fs[l] ≤ (Fs ++ [xs.length]).getD (l + 1) 0 ∧ (Fs ++ [xs.length]).getD (l + 1) 0 ≤ xs.length := by
       by_cases h' : l + 1 < Fs.length
@@ -1554,7 +1568,7 @@ theorem Tab.levels_children_keys {F : Lang.PF Obj true} {n m : USize} {lo up : A
     · simp [List.getD_eq_getElem?_getD, show l' + 1 = Fs.length by omega]
   refine ⟨g, Fs, hg, hnl, fun l hl => ?_⟩
   obtain ⟨hB1, hB2, hB3, hB4⟩ := levels_block_children hxf hlev hmono hcov hFs hl
-  obtain ⟨a, c, a', hb, ha, ha', hc⟩ := Levels.bounds_eq hT hnl hfw hmono hFs l hl
+  obtain ⟨a, c, a', hb, ha, ha', hc⟩ := Levels.bounds_eq (Tab.levels_first hL) hT hnl hfw hmono hFs l hl
   have hF1 : a'.toNat = Fs[l] + (levelOf xs l).length := by rw [ha', hget l hl]; exact hB1
   have hc' : c.toNat = (levelOf xs l).length := by rw [hc, hget l hl, hB1]; omega
   refine ⟨a, c, a', hb, ha, hc', by omega, fun p hp j hj => ?_⟩
@@ -1580,7 +1594,7 @@ theorem Tab.levels_children_keys {F : Lang.PF Obj true} {n m : USize} {lo up : A
     have := hcov q' (List.mem_range.1 (List.mem_filter.1 hq').1)
     have h3 := (beq_iff_eq.1 (List.mem_filter.1 hq').2)
     omega
-  obtain ⟨a2, c2, a2', hb2, ha2, ha2', hc2⟩ := Levels.bounds_eq hT hnl hfw hmono hFs (l + 1) hl1
+  obtain ⟨a2, c2, a2', hb2, ha2, ha2', hc2⟩ := Levels.bounds_eq (Tab.levels_first hL) hT hnl hfw hmono hFs (l + 1) hl1
   obtain ⟨hC1, hC2, -, -⟩ := levels_block_children hxf hlev hmono hcov hFs hl1
   have hFg : Fs.getD (l + 1) xs.length = Fs[l + 1] := by
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl1]

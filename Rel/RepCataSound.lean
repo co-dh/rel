@@ -29,9 +29,11 @@ theorem Tab.rootOf_spec {F : PF Obj true} {n : USize} {B : Obj} {X : Vals (.fix 
     obtain ⟨k, hk, h⟩ := bind_ok h
     obtain ⟨b, hb, h⟩ := bind_ok h
     obtain ⟨u, hu, h⟩ := bind_ok h
-    by_cases he : u.1 ≠ 0
-    · simp [he, bind, Except.bind] at h
-    simp only [if_neg he] at h
+    by_cases he : 0 < u.1.toNat
+    · rw [dif_pos he] at h
+      rcases hA : Arr.of .i64 u.1 u.2 "cata: the empty cells" with e' | y <;>
+        simp [hA, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+    rw [dif_neg he] at h
     obtain ⟨u1, -, h⟩ := bind_ok h
     obtain ⟨⟨a, c0, a'⟩, hL, h⟩ := bind_ok h
     by_cases hc : c0 ≠ n
