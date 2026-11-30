@@ -403,34 +403,60 @@ theorem Tm.cutLit_lastAt (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.
 /-- `moves` of the cylinder program as it elaborates (`moves(x) = (up(x), x, down(x))`, `up = ⟨drop(1), at(0) τ⟩cat`,
     `down = ⟨take(-1) at(0) τ, drop(-1)⟩cat`, `moves ≜ ⟦up, 𝟙, down⟧ = ⟨up, ⟨𝟙, down τ⟩cons⟩cons`): `take`/`drop` are
     `Tm.cutLit` calls of the prelude at the object instantiation `os`, `at(0)` is `Tm.headAt`. -/
+def Tm.upCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
+  Tm.call [] `Rel.Programs.listFix.up (some `Rel.Programs.listFix.up.conv) os
+    (.comp (B := .prod (.arr B) (.arr B))
+    (.pair (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
+        ["0100000000000000010000000000000000000000000000000100000000000000",
+          "000000000000008001000000000000000a0000000000000000"])
+      (.comp (B := B) Tm.headAt (.prim (rowOf "τ")))) (.prim (rowOf "cat")))
+
+def Tm.downCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
+  Tm.call [] `Rel.Programs.listFix.down (some `Rel.Programs.listFix.down.conv) os
+    (.comp (B := .prod (.arr B) (.arr B))
+    (.pair (.comp (B := B) (.comp (B := .arr B)
+        (Tm.cutLit B `Rel.Programs.prelude.take (some `Rel.Programs.prelude.take.conv) os 1 .outl .outr
+          ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
+            "000000000000008001000000000000000a0000000000000000"]) Tm.headAt) (.prim (rowOf "τ")))
+      (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
+        ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
+          "000000000000008001000000000000000a0000000000000000"])) (.prim (rowOf "cat")))
+
+theorem Tm.upCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr B)) :
+    (Tm.upCall B os).den ρ xs ys ↔ ∃ a as, xs = a :: as ∧ ys = as ++ [a] := by
+  simp only [Tm.upCall, Tm.den, Core.Rel.comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat, Tm.cutLit_dropOne,
+    Tm.headAt_den]
+  constructor
+  · rintro ⟨q, ⟨⟨a, hxa⟩, c', ⟨h, hc'⟩, hq2⟩, hy⟩
+    refine ⟨a, q.1, hxa, ?_⟩
+    rw [hy, hq2]; subst hxa; simpa using hc'
+  · rintro ⟨a, as, rfl, rfl⟩
+    exact ⟨(as, [a]), ⟨⟨a, rfl⟩, a, ⟨by simp, by simp⟩, rfl⟩, rfl⟩
+
+theorem Tm.downCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr B)) :
+    (Tm.downCall B os).den ρ xs ys ↔ ∃ bs c, xs = bs ++ [c] ∧ ys = c :: bs := by
+  simp only [Tm.downCall, ↓Tm.cutLit_lastAt, Tm.den, Core.Rel.comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat,
+    Tm.cutLit_dropLast]
+  constructor
+  · rintro ⟨s, ⟨⟨e, ⟨zs, hzs⟩, hs1⟩, ⟨f, hf⟩⟩, hy⟩
+    obtain ⟨-, he⟩ := List.append_inj' (hzs.symm.trans hf) (by simp)
+    obtain rfl : e = f := List.singleton_inj.1 he
+    exact ⟨s.2, e, hf, by rw [hy, hs1]; rfl⟩
+  · rintro ⟨bs, c, rfl, rfl⟩
+    exact ⟨([c], bs), ⟨⟨c, ⟨bs, rfl⟩, rfl⟩, ⟨c, rfl⟩⟩, rfl⟩
+
 def Tm.movesCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr (.arr B)) :=
   .comp (B := .prod (.arr B) (.arr (.arr B)))
-    (.pair
-      (Tm.call [] `Rel.Programs.listFix.up (some `Rel.Programs.listFix.up.conv) os
-        (.comp (B := .prod (.arr B) (.arr B))
-        (.pair (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
-            ["0100000000000000010000000000000000000000000000000100000000000000",
-              "000000000000008001000000000000000a0000000000000000"])
-          (.comp (B := B) Tm.headAt (.prim (rowOf "τ")))) (.prim (rowOf "cat"))))
+    (.pair (Tm.upCall B os)
       (.comp (B := .prod (.arr B) (.arr (.arr B)))
-        (.pair .id
-          (.comp (B := .arr B) (Tm.call [] `Rel.Programs.listFix.down (some `Rel.Programs.listFix.down.conv) os
-            (.comp (B := .prod (.arr B) (.arr B))
-            (.pair (.comp (B := B) (.comp (B := .arr B)
-                (Tm.cutLit B `Rel.Programs.prelude.take (some `Rel.Programs.prelude.take.conv) os 1 .outl .outr
-                  ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
-                    "000000000000008001000000000000000a0000000000000000"]) Tm.headAt) (.prim (rowOf "τ")))
-              (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
-                ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
-                  "000000000000008001000000000000000a0000000000000000"])) (.prim (rowOf "cat"))))
-            (.prim (rowOf "τ"))))
+        (.pair .id (.comp (B := .arr B) (Tm.downCall B os) (.prim (rowOf "τ"))))
         (.prim (rowOf "cons"))))
     (.prim (rowOf "cons"))
 
 theorem Tm.movesCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs : Obj.El (.arr B)) (zs : Obj.El (.arr (.arr B))) :
     (Tm.movesCall B os).den ρ xs zs ↔
       ∃ a as bs c, xs = a :: as ∧ xs = bs ++ [c] ∧ zs = [as ++ [a], xs, c :: bs] := by
-  simp only [Tm.movesCall, ↓Tm.cutLit_lastAt, Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.id, Prim.den_tau,
+  simp only [Tm.movesCall, Tm.upCall, Tm.downCall, ↓Tm.cutLit_lastAt, Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.id, Prim.den_tau,
     Prim.den_cat, Prim.den_cons, Tm.cutLit_dropOne, Tm.headAt_den, Tm.cutLit_dropLast]
   constructor
   · rintro ⟨p, ⟨⟨q, ⟨⟨a, hxa⟩, c', ⟨h, hc'⟩, hq2⟩, hpq⟩,
@@ -522,22 +548,22 @@ namespace Rel.Lang
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-/-- **`Λ` is lax natural for the Egli-Milner relator**: `G φ ⊑ φ S` and `G° φ ⊑ φ S°` give `G Λ(φ) ⊑ Λ(φ) P(S)`, with
-    `P(S) = (∋ S)/∋ ∩ ((∋ S°)/∋)°` (B&dM §7.4, `Λ` as `movesLax`/`setifyLax`). `Λ(φ)` must exist at every point:
-    where it does not, the left side can hold and the right cannot. -/
-theorem lamDen_lax {A B : Obj} (G : Core.Rel (Obj.El A) (Obj.El A)) (φ : Core.Rel (Obj.El A) (Obj.El B))
-    (S : Core.Rel (Obj.El B) (Obj.El B)) (hφ : ∀ a, ∃ ys, lamDen φ a ys)
-    (h1 : Core.Rel.le (Core.Rel.comp G φ) (Core.Rel.comp φ S))
-    (h2 : Core.Rel.le (Core.Rel.comp (Core.Rel.recip G) φ) (Core.Rel.comp φ (Core.Rel.recip S))) :
+/-- **`Λ` is lax natural for the Egli-Milner relator**: `G φ ⊑ ψ S` and `G° ψ ⊑ φ S°` give `G Λ(φ) ⊑ Λ(ψ) P(S)`, with
+    `P(S) = (∋ S)/∋ ∩ ((∋ S°)/∋)°` (B&dM §7.4). `movesLax` has `φ`, `ψ` the one `up ∪ 𝟙 ∪ down` at `G`'s two objects.
+    `Λ(ψ)` must exist at every point: where it does not, the left side can hold and the right cannot. -/
+theorem lamDen_lax {A B C D : Obj} (G : Core.Rel (Obj.El C) (Obj.El A)) (φ : Core.Rel (Obj.El A) (Obj.El B))
+    (ψ : Core.Rel (Obj.El C) (Obj.El D)) (S : Core.Rel (Obj.El D) (Obj.El B)) (hψ : ∀ c, ∃ ys, lamDen ψ c ys)
+    (h1 : Core.Rel.le (Core.Rel.comp G φ) (Core.Rel.comp ψ S))
+    (h2 : Core.Rel.le (Core.Rel.comp (Core.Rel.recip G) ψ) (Core.Rel.comp φ (Core.Rel.recip S))) :
     Core.Rel.le (Core.Rel.comp G (lamDen φ))
-      (Core.Rel.comp (lamDen φ)
+      (Core.Rel.comp (lamDen ψ)
         (Core.Rel.inter
           (rdivDen (Core.Rel.comp (Core.Rel.id _) (Core.Rel.comp memDen S)) (Core.Rel.comp (Core.Rel.id _) memDen)
             (Core.Rel.id _) (Core.Rel.id _))
           (Core.Rel.recip (rdivDen (Core.Rel.comp (Core.Rel.id _) (Core.Rel.comp memDen (Core.Rel.recip S)))
             (Core.Rel.comp (Core.Rel.id _) memDen) (Core.Rel.id _) (Core.Rel.id _))))) := by
   refine Core.Rel.le_iff.2 fun a zs ⟨a', hG, hl⟩ => ?_
-  obtain ⟨ys, hy⟩ := hφ a
+  obtain ⟨ys, hy⟩ := hψ a
   obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 hy
   obtain ⟨-, hm'⟩ := (lamDen_iff _ _ _).1 hl
   refine ⟨ys, hy, rdivDen_iff.2 ⟨fun c hc => ?_, .inr ⟨⟨ys, rfl⟩, zs, rfl⟩⟩, rdivDen_iff.2 ⟨fun b hb => ?_, .inr ⟨⟨zs, rfl⟩, ys, rfl⟩⟩⟩
@@ -547,15 +573,15 @@ theorem lamDen_lax {A B : Obj} (G : Core.Rel (Obj.El A) (Obj.El A)) (φ : Core.R
     obtain ⟨z, hz, hS⟩ := Core.Rel.le_iff.1 h2 a' b ⟨a, hG, (hm b).1 hb'⟩
     exact ⟨zs, rfl, z, (hm' z).2 hz, hS⟩
 
-/-- `lamDen_lax` as the program elaborates it (`P(S)` with the universes `𝟙`), `Λ(φ)` defined at every point. -/
-theorem Tm.lamLax_den {A B : Obj} {G : Tm A A} {φ : Tm A B} {S : Tm B B} (ρ : Val)
-    (h : (Tm.dom (.lam φ)).den ρ = (Tm.id (A := A)).den ρ)
-    (h1 : Core.Rel.le (Tm.den ρ (G.comp φ)) (Tm.den ρ (φ.comp S)))
-    (h2 : Core.Rel.le (Tm.den ρ (G.conv.comp φ)) (Tm.den ρ (φ.comp S.conv))) :
+/-- `lamDen_lax` as the program elaborates it (`P(S)` with the universes `𝟙`), `Λ(ψ)` defined at every point. -/
+theorem Tm.lamLax_den {A B C D : Obj} {G : Tm C A} {φ : Tm A B} {ψ : Tm C D} {S : Tm D B} (ρ : Val)
+    (h : (Tm.dom (.lam ψ)).den ρ = (Tm.id (A := C)).den ρ)
+    (h1 : Core.Rel.le (Tm.den ρ (G.comp φ)) (Tm.den ρ (ψ.comp S)))
+    (h2 : Core.Rel.le (Tm.den ρ (G.conv.comp ψ)) (Tm.den ρ (φ.comp S.conv))) :
     Core.Rel.le (Tm.den ρ (G.comp φ.lam))
-      (Tm.den ρ (φ.lam.comp
+      (Tm.den ρ (ψ.lam.comp
         (((Tm.id.comp (Tm.mem.comp S)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).meet
           ((Tm.id.comp (Tm.mem.comp S.conv)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).conv))) :=
-  lamDen_lax _ _ _ (Tm.entire_of_dom h) h1 h2
+  lamDen_lax _ _ _ _ (Tm.entire_of_dom h) h1 h2
 
 end Rel.Lang
