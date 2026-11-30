@@ -187,7 +187,7 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
   [product / sum], [`outl` `outr` `pair` `inl` `inr`；`prod` → 定义；`inl` `inr` 由行升为构造子，行 `inl°` `inr°` 删除；`[R,S]` 已是定义 `Pre.junc`（`inl° ≫ R ∪ inr° ≫ S`）],
   [power], [`lam`（`R÷∋` 的内部构造子）与 `mem`（`∋`）；表层原语 `Λ(R)` 表示幂转置，等于 `(𝟙÷∋)E(R)`，`(𝟙÷∋)` 将一个值映为单元素数组；`E` 保留为原语，定义为 `E(R) ≜ (∋R)÷∋`；`nil` `est` `front` 是定义（`Tm.nil` `Tm.est` `Tm.front`）+ fused 行（`nilRow` `estRow` `frontRow`）；`at` 是 native 二元行 `[B]×ℕ ⟶ B`（`indexRow`；写作 `at(k)` 的是 `⟨𝟙, ⊤{k}⟩ at`），不再有构造子 `atPos`],
   [数据], [`val R` `uni U`；`succ` `arith` 等 atom 运算是行（`succRow` `arithRow`；`mix` `$`、浮点运算、`at` 同）；`<` `≤`（带 universe `U`）在有序 atom 上是行 `cmpRelRow`（`dem := bounds`，`GenK.cmpRel`），在其它 object 上是 `Tm.cmpDef c U`（`Tm.cmpDef_den`；`c` 是 prelude 的 `lt` `le`，`Pre.lt` 的 `df` 字段，已定 9），测试行 `le` `lt`（`cmpRow`）是它的定义 `Tm.cmpDef` 里的一块（`Tm.cmpDef_lt_den`），也是 prelude 定义 `lt` `le` 的 fused 行：`num` 是有序 atom，`native := floatAtoms`，整数存储的 atom 上由 `Tm.ltDef_den`、`Tm.leDef_den` 绑定，其余 object 上运行文本（已定 8）；`asc(P)` 是 prelude 定义 `asc ≜ (dom(P) Λ(> dom(P)) length)°`（即 `Tm.ascDef`，含义 `Tm.ascDef_den`），行 `asc`（`ascRow`，`prelude := prelude.asc`）是它的 fused 行],
-  [递归], [`mu` `nu` `fold`（`⦇e,S⦈`，代数 `[nil, snoc]` 上的 catamorphism：左折叠，步骤读 `(acc, x)`，从下标 0 向上；尽量从左到右读，程序的含义需要时才用从右到左读的 `foldr`（`⦇e,S⦈ʳ`，步骤读 `(x, acc)`，如 `thinL`）；输出数组只用 `snoc` 在末尾追加构造，从不在前面插入） `fold1`（`⦇w,S⦈ = ⦇[w,S]⦈`（写法糖）在 `[A]⁺ = fix(A+A×X)` 上，写作 `fold1(w, S)`） `hylo`（`μX. c ≫ G(X) ≫ S`）；`foldI` → 定义 + fused 行],
+  [递归], [`mu` `nu` `fold`（`⦇e,S⦈`，代数 `[nil, snoc]` 上的 catamorphism：左折叠，步骤读 `(acc, x)`，从下标 0 向上；尽量从左到右读，程序的含义需要时才用从右到左读的 `foldr`（`⦇e,S⦈ʳ`，步骤读 `(x, acc)`，如 `thinL`）；输出数组只用 `snoc` 在末尾追加构造，从不在前面插入） `fold1`（`⦇w,S⦈ = ⦇[w,S]⦈`（写法糖）在 `[A]⁺ = fix(A+A×X)` 上，写作 `fold1(w, S)`） `hylo`（`μX. c ≫ G(X) ≫ S`；`fix F` 上的 `⦇h⦈ ≜ hylo(α°, h)` 按层运行，不适用时走节点路径，§8.7 ✅ 986fbaa、1f3a255）；`foldI` → 定义 + fused 行],
   [绑定 / 复用], [`var` `arg` `call`（带逆常量 `cv : Option Name`，`own` `callCv` 已删；闭部分的共享槽是零元 `call`，`share` 已删）],
   [库原语], [`prim r`：`prims` 表的一行（`inits` `tails` `prefix` `concat` `zip` …；`asc` `seen` 是 kernel，行 `asc` 另有 prelude 定义 `asc`（`Tm.ascDef`）），在某个类型上实例化，参数由 `arg` 给出],
   [三层], [上面只列 `Tm` 的构造子（今天 28 个 ✅ 66ca7d9 c0f68ea（原：今天 30 个，目标 28 个：再删 `leq` `lt`））。其余运算在另两层：prelude 里的一条 point-free 定义；`prims` 的一行，是某条定义的快速实现并由定理 `行.den = 定义.den` 绑定（fused 行），或不可定义的 native 行。判定规则见 `doc/tm-minimal-design.zh.typ` §1.2],
@@ -560,7 +560,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   [`takewhile(p)` ✅ 8d5f17e `Tm.takewhileDef_den`（原：草稿，待审）], [`⦇nil, dom(π₁p) cons ∪ (𝟙 − dom(π₁p)) nil⦈ʳ`：`foldr` 行（每轮 `snoc°`），每轮 `≫ dom p`、`⟨,⟩`、`cons` 行、`−`、`nil`、`∪`],
   [`hylo(c, S)` ✅ bb475b4 `GenK.hylo_sound`（原：草稿，待审）], [`μX. c ≫ G(X) ≫ S` 在需求键 `D` 上：节点 `N = μN. D ∪ ran(N ≫ ch)`（`ch` = `c` 后接
     `G` 的成员关系），再 `D ≫ μX. N ≫ φ(X)`；两处都是 `Tab.mu`（`∪` 行的轮次），不建中间结构；无环时至多 `|N| + 2` 轮；
-    有环则报错 ✅ d514044（原：草稿，待审）：`νP. dom(N ≫ ch ≫ P)`（`Tab.nu`）自 `N` 起，非空即有节点从自身可达，不给静默的 `𝟘`],
+    有环则报错 ✅ d514044（原：草稿，待审）：`νP. dom(N ≫ ch ≫ P)`（`Tab.nu`）自 `N` 起，非空即有节点从自身可达，不给静默的 `𝟘`。`fix F` 上的 `⦇h⦈` 先走按层运行 `Tab.cataRounds`（§8.7 ✅ 986fbaa、1f3a255），本行是它不适用时的节点路径],
   [`μX : F(X)`，`F` 对 `X` 线性（semi-naive，owner 2026-11-22 定 D）], [`Tm.linIn k b`（`X` 只出现在 `∪`、`°`、`own`
     之下，或 `≫` `∩` `⟨,⟩` 的一侧）时编译为 `Tab.muLin`：状态 `(X, Δ)` 自 `(𝟘, 𝟘)` 起，每轮 `T = F(Δ)`（`pack`），
     `X' = T ∪ X` 与 `Δ' = T − X`（再 `pack`）共用 `T ++ X` 的一次 `asc` + `seen`（`Tab.unionDiff`：`∪` 行取各组首行，`−`
@@ -698,7 +698,7 @@ index-complete · axioms · noreduce · panic · externs；`syms` 读 `RELK.txt`
 - 每个运算的归属（构造子 / 定义 / native 行 / fused 行），结论取自 `doc/tm-minimal-design.zh.typ` §3：
 
 #block(breakable: false)[#tbl(c-syn, (auto, 1fr), ([归属], [运算]),
-  [构造子], [`mem`（`∋`） `inl` `inr`；`fold` `foldr` `hylo`（AOP 的标准递归组合子）],
+  [构造子], [`mem`（`∋`） `inl` `inr`；`fold` `foldr` `hylo`（AOP 的标准递归组合子；`fix F` 上 `⦇h⦈` 是定义 `hylo(α°, h)`，其 fused 行 `Tab.cataRounds` 由 `GenK.cata_sound` 绑定 ✅ 1f3a255）],
   [纯定义], [`E` `×` 积 object 的 universe `<`（对 native 行 `lt`）],
   [定义 + fused 行], [`dom` `ran` `nil` `est` `front` `foldI` `length` `sum` `flat` `succ` `max` `min` `lt`（任意 object 上的序，决定 F）`le`（`lt ∪ dom(π₁ ∩ π₂)`，`Tm.leDef_den`）`τ`（`Tm.τDef_den`（9fee149））`cat`（`Tm.catDef_den`（e6adc7a））`snoc`（`Tm.snocDef_den`（e6adc7a））`positions`（`Tm.positionsDef_den`（fc6214f））`loop`（`Tm.loopDef_den`（11d846a））`thinL`（`Tm.thinLDef_den`（09a7562））`merge`（`Tm.mergeDef_den`（a58f429））`asc`（`Tm.asc_den` ✅ b34db9e；行 = 定义定理 ✅ e96e272（原：待 D3e-asc，定理未证））],
   [native 行], [`cons` `zip` `cons°`；`at`（二元行）；`plus minus times div mod divide`；`$`；浮点运算],
@@ -716,7 +716,7 @@ index-complete · axioms · noreduce · panic · externs；`syms` 读 `RELK.txt`
   - 未做：`seen` 的「= 原语复合」定理（§4.4 的表写着它未写成 `scan` / `scatter` 的复合），`gather` `asc` 的这条定理这次没有核到。
 
 // ───────────────────────────── 8
-= `fix F`：多项式函子的初始代数（工作表步 1–6 ✅ 已在 master；余下步 R0–R8 见「决定（2026-11-30）」一节；原：设计，待审；未动代码）
+= `fix F`：多项式函子的初始代数（工作表步 1–12 与 R0–R8 ✅ 已在 master；原：设计，待审）
 
 数据类型是多项式函子 `F` 的初始代数 `α : F(fix F) ⟶ fix F`（B&dM §2.6）：`F` 的每个 `+` 是一个构造子，`α = [c₁,…,cₖ]`；
 `B` 上的 `F`-代数也是一个 `[h₁,…,hₖ]`，`⦇[h₁,…,hₖ]⦈` 把每个 `cᵢ` 换成 `hᵢ`。先例后式，`F = 1 + X`（Nat），`(+m) = ⦇m, succ⦈`，跟踪 `2`：
@@ -754,7 +754,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     不写第二个函子作用。`hyloG` 的前三条改为「先从两个类型读出 `PF`，再调 `PF.map`」，`[ ]` 一条不变。
     显式的 `PF` 还消去它今天的歧义：`hylo` 的源与目标是同一个对象（或 `S` 的源尚未解出）时，等于该对象的常量也被读成 `X`。
     范围：`PF` 只有一个位置 `X`；`[X]×X` 这样 `T(X)` 与单独的 `X` 混用的复合要两个位置（`G(Y, X)` 在 `Y` 处代入 `T(X)`），等 P3 = G 的编号位置，
-    今天没有程序用它（`Rel/Programs` 与 `Rel/Lang/Test*` 的 `hylo` 只有 `E×[X]`、`1 + X×N×X` 与 `1 + X`）；两个位置的 `F(A, X)`（type functor 要它）与幂 relator `E` 不在其中，它们是 P3 = G 的编号位置与 P5 = L 的 `Relator`（§8.2，已定）],
+    今天没有程序用它（`Rel/Programs` 与 `Rel/Lang/Test*` 的 `hylo` 只有 `E×[X]`、`1 + X×N×X` 与 `1 + X`）；两个位置的 `F(A, X)`（type functor 要它）不在其中，它是 P3 = G 的编号位置；幂 `E` 也不在其中，它是 lax，不是 `Relator`（P5 = L，§8.2）],
   [2 relator], [每个 `PF` 的 `F(R)` 是 relator（B&dM 5.1）：`F(𝟙) = 𝟙`，`F(R)F(S) = F(RS)`，`R ⊑ S ⟹ F(R) ⊑ F(S)`，`F(R°) = F(R)°`。
     对 `PF` 归纳证一次（`PF.mapDen_id` `_comp` `_mono` `_recip`）。语义 `PF.mapDen` 在 `Core.Rel` 上只用已有的 `rprodMap`、`junc` 配 `inl` `inr`。
     relator 的复合仍是 relator（四律各由两边的同一律得到），所以 `G(T(X))` 也是；`T` 的四律是 list 已证的那一份（`mapDen`）],
@@ -767,8 +767,8 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
   [4 代数], [`F`-代数 `[h₁,…,hₖ] : F(B) ⟶ B` 是已有的和情形 `[R,S]`（`Pre.junc`）；构造子 `cᵢ ≜ inᵢ α` 是普通定义。不加语法],
     [§2.1 的规则：定义用语言已有的形式写出],
   [5 `⦇h⦈`], [`⦇h⦈ ≜ hylo(α°, h) = μX. α° F(X) h`。`hylo(c, h)` 对任意余代数 `c : K ⟶ F(K)` 不变；`hylo(c, h) = hylo(c, α) ⦇h⦈`
-    （先展开成 `fix F` 的值，再折叠）是定律，不是执行路径。`⦇h⦈` 在 `fix F` 的值上，按层的 fused 运行（§8.7，由待证定理绑定到本定义）适用时用它；
-    不适用时按定义走节点路径 `GenK.hylo`（读 `α°`；决定 D，2026-11-30）。✅ 6f19ec2：源为 `fix F` 的 `⦇h⦈` elaborate 为 `hylo(α°, h)`（`Env.foldOver`）；按层运行与绑定定理未做（步 10、11）],
+    （先展开成 `fix F` 的值，再折叠）是定律，不是执行路径。`⦇h⦈` 在 `fix F` 的值上，按层的 fused 运行（§8.7）适用时用它；
+    不适用时按定义走节点路径 `GenK.hylo`（读 `α°`；决定 D，2026-11-30）。✅ 6f19ec2：源为 `fix F` 的 `⦇h⦈` elaborate 为 `hylo(α°, h)`（`Env.foldOver`）；✅ 986fbaa、1f3a255：按层运行由 `GenK.cata_sound` 绑定到本定义（步 10、11）],
     [`hylo` 已是构造子，`⦇h⦈` 没有其余构造子写不出的 `den`，所以是定义（tm-minimal-design §1.2 条件 1）],
   [6 数组], [`arr E` 留作对象，它同时是 `1 + X×E`（`α = [nil, snoc]`）与 `1 + E×X`（`α = [nil, cons]`）的初始代数；不加 `fix(1 + X×E)` 这个孪生类型（list-as-fix 之后：`fix(1+A×X)` 与 `fix(1+X×A)` 是 `arr A` 上的两个视图，`fix(A+A×X)` 是 `[A]⁺`，其上的 `⦇⦈` 是 `fold1`；`α` 在 list 视图下由 Elab 的 `alphaView` 构造，prelude 的 `alpha` 已删；见 `list-as-fix.zh.typ`）。
     `⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])`，`⦇e,S⦈ʳ = hylo([nil,cons]°, [⊤ ran(e), S])`（`Tm.fold` 的 `e : V ⟶ V`，代数的 `1 ⟶ V` 分量是 `⊤ ran(e)`，
@@ -859,9 +859,9 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
     [理由：泛型定律（lax natural 的复合、`∋ᶠ` 是最大的 lax natural `F ⇝ id`）才有可引用的前提。名字含 lax 的已有 7 条定理是它展开后的形式，陈述不变。\
     未取：I　不加，仍只写展开后的普通定理],
   [P5 relator 这个概念放在哪里], [
-    #strong[已定：L]（owner）。`Rel/Core` 加结构 `Relator`（`map` 及 id、复合、单调、converse 四律）；list、`×`、`+`、`E`、每个 `PF` 是实例，实例的复合也是实例；
+    #strong[已定：L]（owner）。`Rel/Core` 加结构 `Relator`（`map` 及 id、复合、单调、converse 四律）；list、`×`、`+`、每个 `PF` 是实例，实例的复合也是实例；`E`（存在像）是 lax，不是 `Relator`；
     UP、fusion、lax natural 的定律陈述在它上面],
-    [理由：已有四个实例（list、`×`、`+`、`E`），不是为单个使用者造的抽象；`φ : F ⇝ E`（如 `Λ(∋ᶠ)`）的两端是同一种东西；`Party` 的函子 `E×[X]` 是实例的复合，`hyloInd` 陈述一次，`forest_ind` 是它的特例。\
+    [理由：已有三个实例（list、`×`、`+`），不是为单个使用者造的抽象；`Party` 的函子 `E×[X]` 是实例的复合，`hyloInd` 陈述一次，`forest_ind` 是它的特例。\
     约束：放进 `Rel/Core` 的（结构，`×` `+` 恒等与复合的实例，陈述在它上面的定律）须留在 `{propext, Quot.sound}` 内。探针：list 的四律今天依赖 `Classical.choice`（下表），
     所以 list、`E`、`PF` 的实例留在 `Rel/Lang/Laws`（它们的 `map` 在 `Obj.El` 上，本来就不在 Core），不搬进 Core。\
     未取：K　只有 `PF`，四律与 UP 陈述在 `PF` 与 `Obj.El` 上],
@@ -886,8 +886,8 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
 
 == 取代什么、保留什么
 
-- 取代：`hyloG` 的「从两个类型猜 `G`」→ 显式 `PF`；`foldUP` `foldrUP` `forest_ind` 三份各自的归纳 → `hyloUP` 与 `hyloInd` 的特例；relator 定律今天只有 list 的一份：它是 type functor `T` 的，留下；对 `PF` 的一份是新加的，不取代它；两份与 `×` `+` `E` 的律都成为 `Relator` 的实例（P5 = L），陈述不变；
-  `fix F` 的值的布局「节点表加根键」→ 树的数组布局（§8.7）；`⦇h⦈` 在 `fix F` 的值上的运行「`GenK.hylo` 读 `α°` 这张表」→ 适用时按层运行 `Tab.cataRounds`（新，§8.7），否则仍走 `GenK.hylo` 读 `α°`（节点路径，决定 D）。
+- 取代：`hyloG` 的「从两个类型猜 `G`」→ 显式 `PF`；`foldUP` `foldrUP` `forest_ind` 三份各自的归纳 → `hyloUP` 与 `hyloInd` 的特例；relator 定律今天只有 list 的一份：它是 type functor `T` 的，留下；对 `PF` 的一份是新加的，不取代它；两份与 `×` `+` 的律都成为 `Relator` 的实例（P5 = L；`E` 是 lax，不是），陈述不变；
+  `fix F` 的值的布局「节点表加根键」→ 树的数组布局（§8.7）；`⦇h⦈` 在 `fix F` 的值上的运行「`GenK.hylo` 读 `α°` 这张表」→ 适用时按层运行 `Tab.cataRounds`（✅ 986fbaa、1f3a255，§8.7），否则仍走 `GenK.hylo` 读 `α°`（节点路径，决定 D）。
 - 保留：`Tm` 的 28 个构造子（P1 = U：加叶子 `α` ✅ 3f80c85）；`fold` `foldr` `mu` 的运行（`Tab.foldRounds`、`Tab.muLin`、`Tab.fixOn`）；5 个 kernel；数组布局；
   `hylo(c, h)` 在键上余代数 `c` 上的运行 `GenK.hylo`（P10 = X：原样保留；它的两处 `Tab.mu` 与环检查 `Tab.nu` 不变）；
   `Party` 的 `UnderR`（`μX. 𝟙 ∪ B° X` 是线性 `μ`，不是 hylo，不受影响）。
@@ -896,45 +896,45 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
 
 #tbl(c-run, (auto, 1.4fr, 1fr, auto), ([步], [内容], [文件], [依赖]),
   [1], [✅ 5858ed8。`PF`（`const (A : Obj)`，暂不互归纳；步 6 改为互归纳）、`PF.app`、`PF.map : Tm A B → Tm F(A) F(B)`；`hyloG` 的 `X` `×` `+` 规则改为读出 `PF` 再调 `PF.map`，`[ ]` 规则（`mapRow`，与 `T` 的复合）不变], [`Rel/Run/Lang/Tm.lean`、`Elab.lean`], [—],
-  [2], [✅ a45d46d。`PF.mapDen`、`PF.map_den`；结构 `Relator` 与 `×` `+` 恒等、复合的实例（在 `Rel/Core`，构造性；P5 = L）；`PF`、list、`E` 的实例（在 Lang；list 的四律已证，依赖 `Classical.choice`）], [新 `Rel/Core/Relator.lean`、新 `Rel/Lang/Laws/Relator.lean`；`Den.lean`], [1],
+  [2], [✅ a45d46d。`PF.mapDen`、`PF.map_den`；结构 `Relator` 与 `×` `+` 恒等、复合的实例（在 `Rel/Core`，构造性；P5 = L）；`PF`、list 的实例（在 Lang；`E` 是 lax，不是实例；list 的四律已证，依赖 `Classical.choice`）], [新 `Rel/Core/Relator.lean`、新 `Rel/Lang/Laws/Relator.lean`；`Den.lean`], [1],
   [3], [✅ c36ceae。`∋ᶠ`、`F(R) ∋ᶠ ⊑ ∋ᶠ R`、局部性；`Tm.kids` `Tm.den_local` 按它重述], [`Relator.lean`、`Tm.lean`、`Den.lean`], [2],
   [4], [✅ fac3a23。`hyloUP`、`hyloInd`（陈述在 `Relator` 上）；引理 `foldStep = [nil,snoc]° F(X) [⊤ ran(e), S]`（与 `ʳ` 的一条）；`foldUP` `foldrUP` 改为 `hyloUP` 的特例、`forest_ind` 改为 `hyloInd` 的特例（三条的陈述不变）], [新 `Rel/Lang/Laws/HyloUP.lean`；`FoldUP.lean`、`PartyCost.lean`], [3],
   [5], [✅ dcc6737。`⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])` 与 `ʳ` 的一条：构造子与定义的绑定定理], [`Rel/Lang/Laws/FoldUP.lean`], [4],
   [6], [✅ 3cc0a32、3f80c85（叶子 `α`）、6f19ec2（elaboration）。`Obj.fix`（`Obj` 与 `PF` 互归纳）、`PF.Sh`（行类型与子节点数 `m`）、`El(fix F)` = 行表加 `TreeOK`（P1 = U，§8.2）、叶子 `α` 及其 `den`、Lambek 同构；`⦇h⦈` 在源为 `fix F` 时 elaborate 为 `hylo(α°, h)`], [`Rel/Run/Core.lean`、`Tm.lean`、`Den.lean`、`Elab.lean`], [1],
   [7], [`fix F` 的列 = `arr` 布局，`els` = preorder 节点行（§8.7）：`Schema` 把 `fix F` 布局为格 `lo` `hi` 加节点行 `d`、`F(1)` 的列（P9 = V：存 `d`，不存 `p`）；`α`（`cat` 加一行）、`α°`（一遍 `scan` → where，共享节点行）；
-    `ValsB.cols` 的 `.fix` 一支：一个 `cells` 键，`els` 取形状列，不含 `d`（P2 = E）；检查 `Tab.treeCheck`（`d` 与形状一致，报错写出节点与两个子节点数）；新的 `Gen.*` 常量同步改 `Expand.node`], [`Rel/Run/Lang/GenK.lean`、`Expand.lean`、`Schema.lean`、`Rel/Run/Canon.lean`；新 `Rel/Run/Tree.lean`。
-    已做（列与 `PF` 伙伴）：`Rel/Run/Core.lean`（`ValsB` `.fix` 一支、`PF.Cols`、`row` `rowsImpl` `rowsImpl_eq`）、`Canon` `Gather` `Cols` `Struct` `Table`、`Tree`；`α` `α°` 的运行未做（`Tm.gen` 与 `EmitC.nodeB` 仍报错）；`Obj.key` 与 `Rel/Rep*`、`ObjOrder` 的定理未改], [6],
-  [8], [表层（P3 = G、P4 = J）：对象参数（`PF` 的位置改为编号的位置）、`fix( )`、`G(R)`、陈述形式 `φ : G₁ ⇝ G₂`；B&dM §2.6 的例子作为程序（`(+m)` `even` `≥`）；relator 与 lax 定律对 `G` 陈述], [`Grammar.lean`、`Elab.lean`、`Rel/Programs/Aop/`], [6],
-  [9], [本文 §2 的「递归」行、§4.2 的 `hylo` 行、§7 的归属表按结果改写], [本文], [各步之后],
-  [10], [`Tab.cataRounds`：`⦇h⦈` 在 `fix F` 列上的按层运行（§8.7 的五步；函数快路与关系路）；`d → p`（`Tab.parents`）只给检查与显示用], [`Rel/Run/Tree.lean`], [7],
-  [11], [定理 `cataRounds` 的结果 `= ⟦hylo(α°, h)⟧`（待证）：证它满足 `X = α° F(X) h`，再由 `hyloUP` 得唯一（良基量 = 格的行数）；`Tab.treeCheck` 通过 ⟹ `TreeOK`；`α` `α°` 保持 `TreeOK`], [新 `Rel/RepTree.lean`], [4、10],
-  [12], [`T(f)`：`f` 在 payload 上是函数时的一遍列 map，定理 `= ⟦⦇F(f, 𝟙) α⦈⟧`；其余情形运行定义本身（经步 10）], [`Rel/Run/Tree.lean`、`Rel/RepTree.lean`], [8、10],
+    `ValsB.cols` 的 `.fix` 一支：一个 `cells` 键，`els` 取形状列，不含 `d`（P2 = E）；检查 `Tab.treeCheck`（`d` 与形状一致，报错写出节点与两个子节点数；现只在 `input` 跑，✅ f13af83）；新的 `Gen.*` 常量同步改 `Expand.node`], [`Rel/Run/Lang/GenK.lean`、`Expand.lean`、`Schema.lean`、`Rel/Run/Canon.lean`；新 `Rel/Run/Tree.lean`。
+    已做（列与 `PF` 伙伴）：`Rel/Run/Core.lean`（`ValsB` `.fix` 一支、`PF.Cols`、`row` `rowsImpl` `rowsImpl_eq`）、`Canon` `Gather` `Cols` `Struct` `Table`、`Tree`；✅ 232b221：`α` 按需运行（`GenK.ofVals`，`α°` 为 `Tab.alphaConv`）；✅ 38fbc13：`α°` 对任意 `F`（`Vals.alphaConvK`，`alphaConv` 在至多一个 `X` 位置时派给 `alphaConv1`）；原生 / C 计划布局（`Plan.colsOf` 在 `.fix`）推迟（决定 G）；`Obj.key` 与 `Rel/Rep*`、`ObjOrder` 的定理未改], [6],
+  [8], [✅ 42160d5、b1c5e7b、795054e。表层（P3 = G、P4 = J）：对象参数（`PF` 的位置改为编号的位置）、`fix( )`、`G(R)`、陈述形式 `φ : G₁ ⇝ G₂`；B&dM §2.6 的例子作为程序（`(+m)` `even` `≥`）；relator 与 lax 定律对 `G` 陈述], [`Grammar.lean`、`Elab.lean`、`Rel/Programs/Aop/`], [6],
+  [9], [✅ FIXF-9。本文 §2 的「递归」行、§4.2 的 `hylo` 行、§7 的归属表按结果改写], [本文], [各步之后],
+  [10], [✅ 986fbaa、1f3a255。`Tab.cataRounds`：`⦇h⦈` 在 `fix F` 列上的按层运行（§8.7 的五步；函数快路与关系路）；`d → p`（`Tab.parents`）只给检查与显示用], [`Rel/Run/Tree.lean`], [7],
+  [11], [✅ 986fbaa、1f3a255：`Tab.cataRelStep_rep`、`Tab.cataFnStep_rep`、`Tab.cataFnRounds_levels`、`GenK.cata_sound`（`cataRounds` 的结果 `= ⟦hylo(α°, h)⟧`，无 `places` 前提）。思路：证它满足 `X = α° F(X) h`，再由 `hyloUP` 得唯一（良基量 = 格的行数）；`Tab.treeCheck` 通过 ⟹ `TreeOK`；`α` `α°` 保持 `TreeOK`], [新 `Rel/RepTree.lean`], [4、10],
+  [12], [✅ f24ae60（`Tm.treeMapGen`、`GenK.treeMap_sound`）。`T(f)`：`f` 在 payload 上是函数时的一遍列 map，定理 `= ⟦⦇F(f, 𝟙) α⦈⟧`；其余情形运行定义本身（经步 10）], [`Rel/Run/Tree.lean`、`Rel/RepTree.lean`], [8、10],
 )
 
-- 步 8 的现状：陈述形式 `φ : G₁ ⇝ G₂` ✅ bcf7425（`prefix : F ⇝ F`，`A5_7_ListBeads`）；relator 与 lax 定律对声明的 `G` 陈述，以 `by lemma(G)` 引用对 functor 泛化的引理（`theorem` 与 `φ : G ⇝ G` 都可）：`by` 把引理先作用于 `G` 的 `PF`（`Embed.certify`），因为 `G(R)` 展开后的项无法反推 `G`；程序的 `G(R)°` 是 `convTm` 把逆推到叶的项，故 `gmapConv_den` 的左边写作 `PF.mapConv`（叶为闭关系时二者在每个 `F` 上相等，已证：`PF.convTm_map`）（`A6_TreeTip` 的 `gmapId` `gmapComp` `gmapConv` `gmapMeet` `idG`）。
+- 步 8 的现状：陈述形式 `φ : G₁ ⇝ G₂` ✅ bcf7425（`prefix : F ⇝ F`，`A5_7_ListBeads`）；relator 与 lax 定律对声明的 `G` 陈述，以 `by lemma(G)` 引用对 functor 泛化的引理（`theorem` 与 `φ : G ⇝ G` 都可）：`by` 把引理先作用于 `G` 的 `PF`（`Embed.certify`），因为 `G(R)` 展开后的项无法反推 `G`；程序的 `G(R)°` 是 `convTm` 把逆推到叶的项，故 `gmapConv_den` 的左边写作 `PF.mapConv`（叶为闭关系时二者在每个 `F` 上相等，已证：`PF.convTm_map`）（`A6_TreeTip` 的 `gmapId` `gmapComp` `gmapConv` `gmapMeet` 与 lax 的 `idG : G ⇝ G`，✅ 42160d5、b1c5e7b；`PF.convTm_map` ✅ 795054e）。表层写法 `obj G(X) = …`、`fix( )`、`G(R)`、`by lemma(G, …)` 已可用（✅ 42160d5）。
 
 == 决定（2026-11-30）
 
 FIXF 复核（`/data/tmp/fixf-review/review.md` §4）的五项，owner 都选了推荐项：
 
 - D：按层运行不适用的 `fix F` 上的 `⦇h⦈` 走节点路径 `GenK.hylo`；目标 B 以验收程序收口。因为 CLAUDE.md 的目标是「程序按所写运行，fused kernel 是由定理绑定的优化」，`⦇h⦈ ≜ hylo(α°, h)` 照写就是节点路径，代码已如此（`TmGen.lean:407`）。
-- A：「`d − d[lo]` 是 preorder 深度」成为 `ValsB.WFOn` 在 `.fix` 一支的子句，由生产者证；`GenK.cata`、`α°`、`Tab.treeMap` 的逐次 `ValsB.treeCheck` 删去（`input` 保留）。因为 `d` 不在 `WF` 里时每个读者都要用解码加栈扫描重查，违反「kernel 在编码块上计算」。
+- A：「`d − d[lo]` 是 preorder 深度」成为 `ValsB.WFOn` 在 `.fix` 一支的子句，由生产者证；`GenK.cata`、`α°`、`Tab.treeMap` 的逐次 `ValsB.treeCheck` 删去（`input` 保留；✅ f13af83）。因为 `d` 不在 `WF` 里时每个读者都要用解码加栈扫描重查，违反「kernel 在编码块上计算」。
 - G：`fix F` 列的原生 / C 计划布局（`Plan.colsOf` 在 `.fix`，`EmitC.lean:1026`）推迟，记为无日期的项。因为它不在验收程序的路径上。
 - K：保留 `Obj.fix`，树不改成 LISTFIX 式的视图。因为它已绿、P2 = E 成立；改动要推翻 P1 = U 与决定 M 并重做步 6、7。
 - M：保留 `Tm.gen` 里已证的折叠匹配器（`cataOf?_den`、`CataPeel.den`），不加 `Tm` 构造子 `cata`。因为匹配器已有证明；加构造子要推翻 §8.1 项 5，并给每个 `Tm` 遍历加一支（`alpha` 叶子用了 3 次提交）；下一个 fused 模式再加构造子。
 
-余下的步（每步一个 agent；R0 与 R8 是机械步）：
+决定的落实（每步一个 agent；R0 与 R8 是机械步；全部 ✅）：
 
 #tbl(c-run, (auto, 1.6fr, 1fr, auto), ([步], [内容], [复用], [依赖]),
-  [R0], [`items.json` 与本文的状态修复（FIXF-8、10、11、12 的备注与依赖；本节）], [—], [—],
-  [R1], [`α°` 对任意 `F` 运行（解除一个 `X` 位置的限制，`Vals.alphaConv`）：相对深度、`whereCol` 取子节点起点、`Tab.rollF` 放到 `X` 位置。验收：节点路径到 `α°`], [`Tab.levels` 的前四行、`whereCol`、`Tab.rollF`], [R2],
-  [R2], [`d` 进 `WFOn`：子句加生产者的证明，再删 `GenK.cata`、`Tab.treeMap` 的逐次检查（先一个 opus 步，再每个文件一个 sonnet 步）], [`treeCheck_fix`、`Vals.alpha_spec`], [—],
-  [R3], [FIXF-12g：`Tm.gen` 接 `Tab.treeMap`，`GenSound`（运行中）], [`Tab.treeMap_holds_rel`、`TreeMapBody.den`], [—],
-  [R4], [验收程序（二叉树 `fix(1 + X×X)`：`two α°`、`leaf ⦇h⦈`、`two ⦇h⦈`、一个非空树上的 `T(f)`），放进 `Rel/Lang/TestFixCata.lean`，之后移植 `A6_TreeTip`], [`Tm.cata_cancel_den`、`Tm.cataUP_den`], [R1],
-  [R5], [`print` 一个 `fix F` 的值], [`ValsB.row` 在 `.fix`], [R1],
-  [R6], [融合运行在多个位置：`Tab.cataFnStep` 的定理与单层的轮数定理（优化，R4 通过后）], [`rollF_row`、`levels_children`、`Tab.cataRelStep_rep` 的类比], [R4],
-  [R7], [`GenK.cata` 选路：一个像用快路，否则退到节点路径；去掉 `places ≤ 1`], [R6、`GenK.cata_sound`], [R6],
-  [R8], [FIXF-9 的文档行（§2、§4.2 `hylo`、§7、§8.4、§8.7）], [—], [R1–R7],
+  [R0], [✅ 8aadd0f。`items.json` 与本文的状态修复（FIXF-8、10、11、12 的备注与依赖；本节）], [—], [—],
+  [R1], [✅ 38fbc13。`α°` 对任意 `F` 运行（解除一个 `X` 位置的限制，`Vals.alphaConv`）：相对深度、`whereCol` 取子节点起点、`Tab.rollF` 放到 `X` 位置。验收：节点路径到 `α°`], [`Tab.levels` 的前四行、`whereCol`、`Tab.rollF`], [R2],
+  [R2], [✅ f13af83。`d` 进 `WFOn`：子句加生产者的证明，再删 `GenK.cata`、`Tab.treeMap` 的逐次检查（先一个 opus 步，再每个文件一个 sonnet 步）], [`treeCheck_fix`、`Vals.alpha_spec`], [—],
+  [R3], [FIXF-12g：`Tm.gen` 接 `Tab.treeMap`，`GenSound`（✅ f24ae60）], [`Tab.treeMap_holds_rel`、`TreeMapBody.den`], [—],
+  [R4], [✅ 90cf688（`fixBinAccept`）、02cb6d7（`A6_TreeTip` 移植）。验收程序（二叉树 `fix(1 + X×X)`：`two α°`、`leaf ⦇h⦈`、`two ⦇h⦈`、一个非空树上的 `T(f)`），放进 `Rel/Lang/TestFixCata.lean`，之后移植 `A6_TreeTip`], [`Tm.cata_cancel_den`、`Tm.cataUP_den`], [R1],
+  [R5], [✅ bcd76d0（`showTree`）。`print` 一个 `fix F` 的值], [`ValsB.row` 在 `.fix`], [R1],
+  [R6], [✅ 986fbaa。融合运行在多个位置：`Tab.cataFnStep` 的定理与单层的轮数定理（优化，R4 通过后）], [`rollF_row`、`levels_children`、`Tab.cataRelStep_rep` 的类比], [R4],
+  [R7], [✅ 1f3a255。`GenK.cata` 选路（`GenK.cataLevels`，§8.7 第 4 步）：多个 `X` 位置走函数步，守卫不过或报错退到节点路径；`places ≤ 1` 的限制去掉], [R6、`GenK.cata_sound`], [R6],
+  [R8], [✅ FIXF-9。文档行（§2、§4.2 `hylo`、§7、§8.4、§8.7）], [—], [R1–R7],
 )
 
 == 步 6、7 落地时定的两项
@@ -942,7 +942,7 @@ FIXF 复核（`/data/tmp/fixf-review/review.md` §4）的五项，owner 都选�
 #tbl(c-run, (auto, 1fr, 1.2fr), ([问题], [已定（决定者）], [理由]),
   [步 7：`fix F` 的列在 Lean 里是什么类型], [
     #strong[已定：M]（fable）。`ValsB` 加 `.fix` 一支，它的 payload 是与 `ValsB` 互递归的伙伴 `PF.Cols`；`Obj.fix` 与 `PF` 不改。
-    实现在步 7（FIXF-7），还不在 master],
+    ✅ 已在 master（步 7）],
     [`.fix F` 一支若递归到 `F.app .one`，它不是子项，结构递归不过；所以 payload 由 `PF` 上的伙伴给出],
   [步 6：叶子 `α` 的类型], [
     #strong[已定：带等式字段]（FIXF-6f，3f80c85）。`alpha (F) (h : A = F.app (.fix F)) : Tm A (.fix F)`；`α°` 是 `conv (alpha F rfl)`],
@@ -1036,7 +1036,7 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
     [不加 kernel，`∪` `−` 的定理已有（`mergeDiff_holds`）；`≫` 用二分是新代码加新定理，且小调用多（§4.4 的代价表），要先量。未取：S　现状（`union` = 拼接 → `canon`；`mergeDiff` 无调用者）],
 )
 
-== `fix F` 的列是树的数组布局：布局与 `⦇h⦈` 的运行（设计，待审；余下步 R0–R8 见 §8「决定（2026-11-30）」一节）
+== `fix F` 的列是树的数组布局：布局与 `⦇h⦈` 的运行（✅ 已在 master，见各行；原：设计，待审）
 
 `fix F` 的一列不是新种类的表：它就是 §8.1 项 8 的 `arr` 布局，`els` 取 preorder 的节点行（`d` 加形状 `F(1)` 的列），第 `i` 格 `[lo[i], hi[i])` 读成 `els` 的一段，即一棵树。
 字段与 `arr` 相同（`m` `lo` `hi` 与 payload），但在 Lean 里它是 `ValsB` 自己的 `.fix` 一支，不是 `arr` 的特例：payload 是 `d`（`Arr .i64 m`）加 `PF.Cols F m`，行类型是 `F.Sh.1`，不是 `Obj.El`。
@@ -1084,16 +1084,16 @@ t {⦇𝟙, plus⦈} 12：
   拼接 → `asc`（层、位置）→ 层内 `scan(max)` 向后填「最近的父行」→ `scatter` 回 `i`。与 §4「5 个 kernel」里 `gather` 用原语写出的那一条同形，不加 kernel。
 - `p → d`：`d[i]` = `i` 沿 `p` 走到根的步数，即 Vector §2 的路径 `p scan i` 的长度减 1。运行：`d ← 0`，再每轮 `d ← d[p] + 1`（`gather` 加 `scan(add)`，根不动），轮数 = 最大深度。
 - 良形（一个格）：`El` 里的 `TreeOK` 只看形状行（P1 = U，§8.2）。存储多一列 `d`，它与形状一致即下面三条，三条合起来推出 `TreeOK`（步 11）：`d[lo]` 在格内最小且只出现一次；相邻行 `d[i+1] ≤ d[i] + 1`；每个节点按 `d → p` 得到的子节点数 = 它的形状的 `m`。
-  决定 A（2026-11-30）：「每个格内 `d − d[lo]` 是该行的 preorder 深度」是 `ValsB.WFOn` 在 `.fix` 一支的一条子句，由生产者各证一次：`α`（`Vals.alpha_spec`）、`α°` 与 `gather`（payload 不变）、`concat`（payload 追加）、`T(f)`（`d` 不动）。
+  决定 A（2026-11-30，✅ f13af83）：「每个格内 `d − d[lo]` 是该行的 preorder 深度」是 `ValsB.WFOn` 在 `.fix` 一支的一条子句，由生产者各证一次：`α`（`Vals.alpha_spec`）、`α°` 与 `gather`（payload 不变）、`concat`（payload 追加）、`T(f)`（`d` 不动）。
   所以运行路径（`GenK.cata`、`α°`、`Tab.treeMap`）不再逐次检查；只有表从外面进来时跑一次检查（`input`）：`Tab.treeCheck` 是 `d → p` 加一次 `scatter(add)` 计数，不过则报错并写出节点与两个数（`fix F column: node 4 has 1 child, its shape (bin) has 2`）。
   `α` `α°` `T(f)` 造出的表由定理保持 `TreeOK` 与这条子句（同 `Tab.Canonical` 与 `…Of` 形式的关系）。
-- `α°`（拆根）：根行给出形状；它的子节点是格内 `d = d[lo] + 1` 的行，`scan` 测出 → where 得各子树的起点，相邻起点成格。一遍，只写新的 `lo` `hi`，共享节点行（同 `cons°`）。
+- `α°`（拆根；任意 `F` ✅ 38fbc13，`Vals.alphaConvK`；未了：它重复了 `Tab.levels` 的前几行）：根行给出形状；它的子节点是格内 `d = d[lo] + 1` 的行，`scan` 测出 → where 得各子树的起点，相邻起点成格。一遍，只写新的 `lo` `hi`，共享节点行（同 `cons°`）。
 - `α`（造节点）：新的根行后接各子树的行，子树的 `d` 加上（新深度 − 原相对深度）（`scan(add)`）：是 `cat` 行加一行。复制子树的行，代价 = 子树的大小；
   所以结果仍是树的 `⦇h⦈`（`h` 里有 `α`）总代价是各节点子树大小之和，至多 `n ·` 深度。
 
-=== `⦇h⦈` 的运行：按层，自最深层向上（`Tab.cataRounds`，新）
+=== `⦇h⦈` 的运行：按层，自最深层向上（`Tab.cataRounds`，✅ 986fbaa、1f3a255）
 
-含义不变：`⦇h⦈ = μX. α° F(X) h`（§8.1 项 5），是 `Core.Rel` 里的关系。下面是它在 `fix F` 列上的 fused 运行，由工作表步 11 的定理（待证）绑定；与 `fold` 之于 `Tab.foldRounds` 同一种关系。
+含义不变：`⦇h⦈ = μX. α° F(X) h`（§8.1 项 5），是 `Core.Rel` 里的关系。下面是它在 `fix F` 列上的 fused 运行，由工作表步 11 的定理（`GenK.cata_sound`）绑定；与 `fold` 之于 `Tab.foldRounds` 同一种关系。
 
 #tbl(c-run, (auto, 1.6fr, auto), ([步], [做什么], [kernel]),
   [1 展开], [需求的格 → 节点行，带格号 `G` 与相对深度（`∋` 行的 EXPAND 与 `gather`，§4.3）], [`scan` `scatter` `gather`],
@@ -1102,14 +1102,14 @@ t {⦇𝟙, plus⦈} 12：
   [3 一层一轮], [自最深层向上。本层的 `F(X)` = 形状列，加每个 `X` 位置一列（`gather` 下一层值列的第 `s + j` 个，`j` 是该节点里这个位置之前的 `X` 位置数，
     由 tag 决定，同 `m`）。没有别的情形：`PF` 里 `X` 只单独出现，值列不复制、不拼接。
     按 tag 取行（where），各自 `≫ hᵢ`，结果按节点 `scatter` 成本层的值列], [`gather` `scan` `scatter`；`hᵢ` 自己的行],
-  [4 选路], [快路的条件：这一层每个节点恰有一个像（`hᵢ` 的结果行数 = 节点数，且按节点 `seen` 的组数 = 节点数），值是与节点对齐的一列。
-    否则转关系路：本层的值是表 `X : 节点 ⟶ B`，每个 `X` 位置是 `子节点ⱼ ≫ X`（`≫` 行与 `Tab.pair`）。
-    决定 D（2026-11-30）：不满足快路条件的节点，以及 `X` 位置多于一个而关系路尚未实现的情形，退到节点路径 `GenK.hylo`（读 `α°`），含义由定义给出；关系路的多位置推广不做，先量（§4.5 规则）。
-    没有像的节点没有行，它的祖先经 `≫` 也没有像：`h` 是部分的或多值的都由这一路给出，不报错], [五个都用],
+  [4 选路], [`GenK.cataLevels` 选路（✅ 986fbaa、1f3a255）：至多一个 `X` 位置时走关系步 `Tab.cataRelStep`，本层的值是表 `X : 节点 ⟶ B`，`X` 位置是 `子节点 ≫ X`（`≫` 行与 `Tab.pair`）；
+    多于一个时走函数步 `Tab.cataFnStep`，值是与节点对齐的一列，先过运行时守卫 `F.places + L.T < 2^63`。守卫不过或任一轮报错，退到节点路径 `GenK.hylo`（读 `α°`；决定 D，2026-11-30），含义由定义给出。
+    定理：`Tab.cataRelStep_rep`、`Tab.cataFnStep_rep`、`Tab.cataFnRounds_levels`（`Rel/RepCataFn.lean`）、`GenK.cata_sound`（= ⟦hylo(α°, h)⟧，无 `places` 前提）。
+    关系步里没有像的节点没有行，它的祖先经 `≫` 也没有像：`h` 是部分的或多值的都由这一路给出，不报错], [五个都用],
   [5 取根], [层 0 的值按格号 `G` 给回需求的格], [`gather`],
 )
 
-- 轮数 = 最大深度 + 1，每轮只读相邻的一层。原设计（`GenK.hylo` 读 `α°`）是 `Tab.mu` 的至多 `|N| + 3` 轮，每轮在全部节点上重算并 `canon`，另加可达节点 `μ` 与环检查 `ν`。
+- 轮数 = 最大深度 + 1，每轮只读相邻的一层。节点路径（`GenK.hylo` 读 `α°`，现只作退路）是 `Tab.mu` 的至多 `|N| + 3` 轮，每轮在全部节点上重算并 `canon`，另加可达节点 `μ` 与环检查 `ν`。
   按层运行不需要这两个：格内的行就是全部节点，非根的 `p[i] < i` 所以没有环。
 - 「把子节点归并到父，以 `p` 为键」的特例：`h` 是结合的 `Op`（如求和）时，一层就是一次以 `p` 为下标的 `scatter(add)`；Vector §2 的 `@[count[d]#0;i;+;d]`
   （叶数据加到每个祖先，那里的 `d` 是叶数据不是深度）与 §3 的 rollup 是这个特例。它可作 fused 行，配定理「= 上表的五步」；未提议，等量出需要。
@@ -1119,7 +1119,7 @@ t {⦇𝟙, plus⦈} 12：
 === `T(f)` 与 `F(R)`
 
 - `T(f)`（type functor，`F(A, X)` 两个位置，P3 = G）：`f : A ⟶ A'` 在出现的 payload 值上是函数时，`T(f)` 是 payload 列上的一遍 map，`d` 与 tag 列不动，`lo` `hi` 不动：
-  取 payload 列 → `⟨pos, v⟩ ≫ f` → 像按位置序即新的 payload 列（§4.3 `F(R)` 行的函数情形，同一个检查「每个位置恰一个像」）。定理 `= ⟦⦇F(f, 𝟙) α⦈⟧`（工作表步 12）。
+  取 payload 列 → `⟨pos, v⟩ ≫ f` → 像按位置序即新的 payload 列（§4.3 `F(R)` 行的函数情形，同一个检查「每个位置恰一个像」）。定理 `= ⟦⦇F(f, 𝟙) α⦈⟧`（工作表步 12，✅ f24ae60：`Tm.treeMapGen`、`GenK.treeMap_sound`）；`f` 不是 payload 上的函数时走 cata 或节点路径。
 - `T(R)`，`R` 不是函数：一棵树对应到各节点独立取像得到的每一棵树（像数是各节点像数之积），某节点无像则整棵树无像。不走列 map：运行定义 `⦇F(R, 𝟙) α⦈` 本身，
   即上面的关系路，值是树（`α` = `cat`）。正确但贵：结果行数可以是指数的，这是关系本身的大小，不是布局造成的。
 - `F(R)`（一层的 relator，§8.5）作用在 `F(A)` 的值上，那不是树，§8.5 的表不变。`fix F` 列里它只以「第 3 步拼出的 `F(X)`」出现：`X` 是函数时是 `gather`，`X` 是关系时是第 4 步的关系路。
@@ -1166,7 +1166,7 @@ t {⦇𝟙, plus⦈} 12：
 - P5 = L 不受这个布局影响。P3 = G 给出可写的 `T(f)`。
 
 已定（fable，按 owner 的「DRY, efficient」，2026-11-28）。owner 把 P9 P10 交给 fable；标准依次是：程序与证明写成一个（CLAUDE.md），DRY（`fix F` 的列是 §8.1 项 8 的 `arr` 布局），高效（内存 IO 是速度上限，在编码列上算）。
-引用的代码都按索引（`decl_range`）读过；`Tab.cataRounds` `Tab.treeCheck` 不在索引里，凡说按层运行的都是 §8.7 的设计，不是量出的。
+引用的代码都按索引（`decl_range`）读过；`Tab.cataRounds` 已在 master（§8.7），但 P9 的位宽比较仍是推导，没有量。
 
 #tbl(c-run, (auto, 1fr, 1.3fr), ([问题], [已定（决定者）], [理由；未取的选项]),
   [P9 结构列存哪一个（`d` 与 `p` 都由形状行决定，存一个作索引；两个都存不列为选项）], [
@@ -1196,7 +1196,7 @@ t {⦇𝟙, plus⦈} 12：
 
 #tbl(c-run, (auto, 1.5fr, auto), ([说法], [核对], [判定]),
   [`F` 由 `1` `A` `X` `+` `×` 组成时（`PF`，§8.1 项 1），`fix F` 的每个值是一棵有限的有序树], [成立：初始代数的值由有限次 `α` 造出，每个节点的子节点数有限。
-    `F` 没有不含 `X` 的分支时（`F = X`、`F = A×X`）`fix F` 是空的，说法空洞地成立], [成立],
+    `F` 没有不含 `X` 的分支时（`F = X`、`F = A×X`）没有基例：elaboration 拒绝 `fix X` 与 `fix (A×X)`，不是空的类型，所以说法对被接受的 `F` 成立], [成立],
   [每个 `+` 分支是一种节点], [只对积之和的形式成立。`(1 + X)×A` 的 `+` 在 `×` 之下：不必先展开成 `A + X×A`，因为节点的种类就是形状 `F(1) = (1 + 1)×A` 的各 tag 列的值], [改为：节点的种类 = 形状的 tag 列],
   [分支里 `X` 的出现次数是子节点数，`A` 的位置是 payload], [成立：`PF` 是多项式，节点的种类（各 tag 列的值）定了，`X` 的出现次数就定了，是每个 tag 的常数，不随行变（`m` 的算法见 §8.7 的形状行）。
     rose tree 的「各行不同的子节点数」不在一行里：它是 forest `1 + A×X×X` 的一串 `cons` 行], [成立],
@@ -1234,18 +1234,18 @@ UP = universal property（泛性质）：`α X = F(X) h ⟺ X = ⦇h⦈`。先�
 2 {α°} inr(1) {F(X)} inr(m+1) {h} m+2        // X = α° F(X) h 在 2 上读一次；已知 1 {X} m+1
 ```
 
-「代码/文档」列的名字都对照过索引（`decl_info`）；标「设计」的是本节提出、索引里还没有的。
+「代码/文档」列的名字都对照过索引（`decl_info`）；原标「设计」的现都已在 master，见各行 ✅。
 
 #tbl(c-syn, (auto, 1.5fr, 1fr), ([F-Alg 的概念], [Rel 中的对应], [代码/文档]),
-  [函子 `F`], [relator `F(R)`：单调，保持复合与 `𝟙`，`F(R°) = F(R)°`], [§8.1 项 2、§8.5；`Relator`（设计，P5 = L，`Rel/Core`）；list 一例 `mapDen_mono` `mapDen_recip`；`PF.map`（设计）],
+  [函子 `F`], [relator `F(R)`：单调，保持复合与 `𝟙`，`F(R°) = F(R)°`], [§8.1 项 2、§8.5；`Relator`（✅ a45d46d，P5 = L，`Rel/Core`）；list 一例 `mapDen_mono` `mapDen_recip`；`PF.map`（✅ 5858ed8）],
   [代数 `h : F(B) → B`], [任意关系 `h : F(B) ⟶ B`，可以多值、可以部分；`⦇e,f⦈` 的 `[e, f]`], [`Pre.junc`；§8.1 项 4],
-  [初始代数 `α : F(T) ≅ T`], [同一个 `α`，是函数；在 Rel 里仍是初始的（对任意关系 `h` 都有唯一的 `⦇h⦈`）。list 的 `[nil, cons]`], [`Obj.fix`（设计，P1 = U：行表加 `TreeOK`）；§8.1 项 6],
-  [catamorphism `⦇h⦈`], [`α X = F(X) h` 的唯一解，即 `X = α° F(X) h`；`⦇h⦈ ≜ hylo(α°, h)`], [`foldUP` `foldrUP`；`hyloUP`（设计，§8.1 项 7）],
+  [初始代数 `α : F(T) ≅ T`], [同一个 `α`，是函数；在 Rel 里仍是初始的（对任意关系 `h` 都有唯一的 `⦇h⦈`）。list 的 `[nil, cons]`], [`Obj.fix`（✅ 3cc0a32，P1 = U：行表加 `TreeOK`）；§8.1 项 6],
+  [catamorphism `⦇h⦈`], [`α X = F(X) h` 的唯一解，即 `X = α° F(X) h`；`⦇h⦈ ≜ hylo(α°, h)`], [`foldUP` `foldrUP`；`hyloUP`（✅ fac3a23，§8.1 项 7）],
   [同态 `α X = F(X) h`], [lax 的两半：`F(X) h ⊑ α X ⟹ ⦇h⦈ ⊑ X`（`⦇h⦈` 是最小解）；`α X ⊑ F(X) h ⟹ X ⊑ ⦇h⦈`（也是最大解）。
-    fusion：`h g = F(g) k ⟹ ⦇h⦈ g = ⦇k⦈`，把 `=` 换成 `⊑` 或 `⊒` 仍成立], [`forest_ind`；`Tm.fold_fusion_den`（list）；`hyloInd`（设计）],
+    fusion：`h g = F(g) k ⟹ ⦇h⦈ g = ⦇k⦈`，把 `=` 换成 `⊑` 或 `⊒` 仍成立], [`forest_ind`；`Tm.fold_fusion_den`（list）；`hyloInd`（✅ fac3a23）],
   [F-余代数 `c : K → F(K)`], [不是另一个概念：`c = d°`，是代数 `d : F(K) ⟶ K` 的 converse。`hylo(c, h) = μX. c F(X) h`；它是 `X = c F(X) h` 的唯一解要 `c ∋ᶠ` 良基],
     [`Tm.hylo`、`GenK.hylo`；P10 = X],
-  [自然变换 `φ : F → G`], [lax natural：`F(R) φ ⊑ φ G(R)`；`R` 是函数时取等号。`∋` `est` `front`], [`Tm.mem_den` `Tm.est_den` `Tm.front_den`；`prefixLaxNatural`；§8.1 项 9；`φ : F ⇝ G`（设计，P4 = J）],
+  [自然变换 `φ : F → G`], [lax natural：`F(R) φ ⊑ φ G(R)`；`R` 是函数时取等号。`∋` `est` `front`], [`Tm.mem_den` `Tm.est_den` `Tm.front_den`；`prefixLaxNatural`；§8.1 项 9；`φ : F ⇝ G`（✅ bcf7425，P4 = J）],
 )
 
 Rel 比 Fun 多出的：
