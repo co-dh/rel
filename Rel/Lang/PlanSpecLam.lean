@@ -8,6 +8,7 @@ public import Rel.Lang.PlanSpecLdivSel
 public import Rel.Lang.PlanSpecCorefl
 public import Rel.Lang.PlanSpecBitsWin
 public import Rel.Lang.PlanSpecBlocks
+public import Rel.Lang.PlanSpecInj
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -1096,6 +1097,225 @@ theorem sumBoundB_builds {fg fg' : Array Fun × Array Fun} {rs : Array Val} {n m
     · simp [reg, ht9]
       rfl
   · exact Builds.guard hok4 (hk R4 fun h => m4 (m3 (m1 h)))
+
+theorem Free.sumBoundB (what : String) (n m : Nat) : Free (Plan.sumBoundB what n m) := by
+  unfold Plan.sumBoundB Plan.andB Plan.ite1 Plan.guard
+  free''
+
+/-- The size registers of `Tab.uncons`' check: `n + m + 1 < 2^63` makes `n`, `m` and their `USize` sum plus one lie
+    below `2^63`. -/
+theorem sumBound_facts (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {n m : USize} (hb : ¬ 2 ^ 63 ≤ n.toNat + m.toNat + 1) :
+    n < 2 ^ 63 ∧ m < 2 ^ 63 ∧ n + m + 1 < 2 ^ 63 := by
+  have hsz : 2 ^ 63 < USize.size := h63 ▸ USize.toNat_lt_size (2 ^ 63)
+  have e1 : (n + m).toNat = n.toNat + m.toNat := by
+    rw [USize.toNat_add]; exact Nat.mod_eq_of_lt (by show _ < USize.size; omega)
+  have e2 : (n + m + 1).toNat = n.toNat + m.toNat + 1 := by
+    rw [USize.toNat_add, e1, USize.toNat_one]; exact Nat.mod_eq_of_lt (by show _ < USize.size; omega)
+  refine ⟨USize.lt_iff_toNat_lt.2 (by rw [h63]; omega), USize.lt_iff_toNat_lt.2 (by rw [h63]; omega),
+    USize.lt_iff_toNat_lt.2 (by rw [e2, h63]; omega)⟩
+
+/-- **`unconsB` (`left`) builds `Tab.uncons`**: `funV1_builds` over the one array column `cs` (registers `X`), then
+    `sumBoundB`, the mask `mapB .lt` and its `whereB`, the gathers, `canonT` (`canonT_builds`). Premises at the model's
+    concrete values: `hW` (`whereB`'s kernel chain, `WhereAgree`), `hadd` (the `colConst`/`colMap .add` totality of the
+    new lower bounds), `hcan` (the kernel facts of `canonT_builds`). -/
+theorem unconsB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv} {u : Tab (.arr B) (.prod B (.arr B))} {cs : Cols}
+    {n : Nat} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val}
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hu : Tab.uncons X = .ok u) (hcs : ColsOf (.arr B) cs)
+    (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals)
+    (hW : ∀ lt K sel, colMap .lt nv X.2.1.enc X.2.2.1.enc = .ok lt → whereCol nv lt = .ok (K, sel) →
+      WhereAgree nv K lt sel)
+    (hadd : ∀ lt K sel (sM : Arr .i64 K), colMap .lt nv X.2.1.enc X.2.2.1.enc = .ok lt → whereCol nv lt = .ok (K, sel) →
+      Arr.gather K sel X.2.1 = .ok sM → ∃ k o, colConst K 1 = .ok k ∧ colMap .add K sM.enc k = .ok o)
+    (hcan : ∀ P : Tab (.arr B) (.prod B (.arr B)), Tab.uncons X = P.canon → CanPre P) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.arr B) U.key → ColsOf (.prod B (.arr B)) U.val →
+      TabHolds U u (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (unconsB B true n cs >>= kk) rs out := by
+  obtain ⟨m, lo, hi, f⟩ := X
+  have hmem := hu
+  simp only [Tab.uncons] at hu
+  split at hu; · cases hu
+  rename_i hb
+  simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at hu
+  split at hu; · cases hu
+  rename_i lt hlt
+  split at hu; · cases hu
+  rename_i ex hwh
+  obtain ⟨M, sel⟩ := ex
+  dsimp only at hu
+  split at hu; · cases hu
+  rename_i sM hsM
+  split at hu; · cases hu
+  rename_i gX hgX
+  split at hu; · cases hu
+  rename_i gf hgf
+  split at hu; · cases hu
+  rename_i l hl
+  split at hu; · cases hu
+  rename_i eM heM
+  have hmemP : Tab.uncons ⟨m, (lo, hi, f)⟩ = Tab.canon ⟨M, gX, (gf, ⟨m, (l, eM, f)⟩)⟩ := by
+    simp only [Tab.uncons, if_neg hb, Bind.bind, Except.bind, Pure.pure, Except.pure, hlt, hwh, hsM, hgX, hgf, hl, heM]
+  obtain ⟨hn1, hm1, hs1⟩ := sumBound_facts h63 hb
+  obtain ⟨z, hz, hsc⟩ := hcan _ hmemP
+  have hRc : Tab.canon ⟨M, gX, (gf, ⟨m, (l, eM, f)⟩)⟩ = .ok u := hu
+  obtain ⟨fk, hfk⟩ := colMap_kscan hlt
+  obtain ⟨zc2, pc, ixc, ix1c, zrc, onec, cutc, fo, ixf, cutf, f1, hz2, hp2, hf2, hK2, hix2, hs2, hzr, hone2, hcut, hg2,
+    hrt⟩ := hW lt M sel hlt hwh
+  obtain ⟨k1, o1, hk1, ho1⟩ := hadd lt M sel sM hlt hwh hsM
+  obtain ⟨fa, hfa⟩ := colMap_kscan ho1
+  obtain rfl : o1 = l.enc := colMap_const_eq hk1 ho1 (colArr_ok hl) (fun w v h => by
+    simp only [Op.eval, Except.ok.injEq] at h ⊢; rw [← h, UInt64.add_comm])
+  obtain ⟨p, mR, loR, hiR, fcs, rfl, hfc⟩ := id hcs
+  have key : ∀ cs', Cols.shape cs' = Cols.shape [Col.arr p mR loR hiR fcs] →
+      ∃ p' m' lo' hi' f', cs' = [.arr p' m' lo' hi' f'] ∧ ColsOf B f' := fun cs' hs => by
+    obtain ⟨p', m', lo', hi', f', h, hf'⟩ := ColsOf.shape (.arr B) ⟨p, mR, loR, hiR, fcs, rfl, hfc⟩ hs
+    exact ⟨p', m', lo', hi', f', h, hf'⟩
+  unfold unconsB
+  simp only [if_true]
+  refine funV1_builds (P := fun U => ColsOf (.arr B) U.key ∧ ColsOf (.prod B (.arr B)) U.val)
+    (o := (Val.size u.n :: (u.key.regVals ++ u.val.regVals)).toArray) hx hn hfo ?_ ?_ ?_ ?_ ?_ ?_
+  · intro n X Ts
+    refine Grows.bind (?_ : Grows (arrCol "uncons" X)) fun a => ?_
+    · unfold arrCol; split
+      · exact Grows.pure _
+      · exact Grows.throw _
+    · obtain ⟨m, lo, hi, f⟩ := a
+      dsimp only
+      refine (Grows.sumBoundB _ _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+        (Grows.whereB _ _).bind fun ⟨M, sel⟩ => (Grows.gatherCols _ _ _ _).bind fun _ =>
+        (Grows.gatherB _ _ _ _).bind fun _ => (Grows.gatherCols _ _ _ _).bind fun _ =>
+        (Grows.repath _ _ _).bind fun _ => (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+        (Grows.gatherB _ _ _ _).bind fun _ => (Grows.repath _ _ _).bind fun _ => Grows.canonT _
+  · rintro U ⟨hk, hv⟩
+    have h1 := ColsOf.regs_length hk u.key
+    have h2 := ColsOf.regs_length hv u.val
+    simp [TabB.regs, Cols.regs_append] <;> omega
+  · rintro U V hk hv ⟨h1, h2⟩
+    exact ⟨ColsOf.shape _ h1 hk, ColsOf.shape _ h2 hv⟩
+  · intro cs' hs hr
+    obtain ⟨p', m', lo', hi', f', rfl, hf'⟩ := key cs' hs
+    have hge : AllGe rs.size (Cols.regs [Col.arr p' m' lo' hi' f']) := fun a h => by
+      rw [hr, List.mem_range'_1] at h; omega
+    have gm : rs.size ≤ m' := hge _ (by simp [Cols.regs, Col.regs])
+    have glo : rs.size ≤ lo' := hge _ (by simp [Cols.regs, Col.regs])
+    have ghi : rs.size ≤ hi' := hge _ (by simp [Cols.regs, Col.regs])
+    have gf : AllGe rs.size (Cols.regs f') := fun a h => hge a (by simp [Cols.regs, Col.regs, h])
+    simp only [arrCol, pure_bind]
+    refine (Typed.sumBoundB (Nat.le_refl _) gm).bind fun _ _ => ?_
+    refine (Typed.mapB (Nat.le_refl _) glo ghi).bind fun mk hmk => ?_
+    refine (Typed.whereB (Nat.le_refl _) hmk).bind fun ⟨M, sel⟩ ⟨hM, hsel⟩ => ?_
+    dsimp only
+    refine (Typed.gatherCols hM _ _ (Nat.le_refl _) hge).bind fun kc hkc => ?_
+    refine Typed.gatherB.bind fun sr hsr => ?_
+    refine (Typed.gatherCols hM _ _ gm gf).bind fun cg hcg => ?_
+    refine (Typed.repath _ _ _ hcg).bind fun r1 hr1 => ?_
+    refine Typed.wordsB.bind fun w hw => (Typed.mapB hM hsr hw).bind fun lr hlr => Typed.gatherB.bind fun er her => ?_
+    refine (Typed.repath _ _ _ gf).bind fun r2 hr2 => ?_
+    refine (Typed.canonT _ (fun a h => ?_)).mono fun _ _ => trivial
+    simp only [TabB.regs, Cols.regs_append, Cols.regs, Col.regs, List.mem_cons, List.mem_append, List.not_mem_nil,
+      or_false] at h
+    rcases h with rfl | h | h | (rfl | rfl | rfl) | h
+    · exact hM
+    · exact hkc a h
+    · exact hr1 a h
+    · exact gm
+    · exact hlr
+    · exact her
+    · exact hr2 a h
+  · intro cs' hs hr
+    obtain ⟨p', m', lo', hi', f', rfl, hf'⟩ := key cs' hs
+    have hX' : ColsOf (.arr B) [Col.arr p' m' lo' hi' f'] := ⟨p', m', lo', hi', f', rfl, hf'⟩
+    have hlx := ColsOf.regs_length (A := .arr B) hcs (o := false) (n := nv) ⟨m, (lo, hi, f)⟩
+    let pv : Array Val := (Val.size nv :: ValsB.regVals (o := false) (A := .arr B) (n := nv) ⟨m, (lo, hi, f)⟩).toArray
+    have hn' : (rs ++ pv)[rs.size]? = some (.size nv) := by simp [pv]
+    have hxr : (Cols.regs [Col.arr p' m' lo' hi' f']).mapM (fun i => (rs ++ pv)[i]?) =
+        some (ValsB.regVals (o := false) (A := .arr B) (n := nv) ⟨m, (lo, hi, f)⟩) := by
+      have := mapM_range_append (rs.push (.size nv)) (ValsB.regVals (o := false) (A := .arr B) (n := nv) ⟨m, (lo, hi, f)⟩)
+      rwa [Array.size_push, ← hlx, ← hr, show rs.push (Val.size nv) ++
+        (ValsB.regVals (o := false) (A := .arr B) (n := nv) ⟨m, (lo, hi, f)⟩).toArray = rs ++ pv by simp [pv]] at this
+    have hxc : (m' :: lo' :: hi' :: Cols.regs f').mapM (fun i => (rs ++ pv)[i]?) =
+        some (Val.size m :: Reg.put lo.enc :: Reg.put hi.enc :: ValsB.regVals f) := by
+      simpa [Cols.regs, Col.regs, ValsB.regVals] using hxr
+    obtain ⟨ha, hr1⟩ := mapM_get_cons hxc
+    obtain ⟨hlo0, hr2⟩ := mapM_get_cons hr1
+    obtain ⟨hhi0, hfx⟩ := mapM_get_cons hr2
+    simp only [arrCol, pure_bind, bind_assoc]
+    have key2 : ∀ Y : Unit → Bld (Array Nat), (sumBoundB "uncons" rs.size m' >>= Y) =
+        ((sumBoundB "uncons" rs.size m' >>= fun _ => Pure.pure (#[] : Array Nat)) >>= fun _ => Y ()) := fun Y => by simp
+    rw [key2]
+    refine Builds.bindF (Free.bind (Free.sumBoundB _ _ _) fun _ => Free.pure _)
+      (sumBoundB_builds (out := (#[] : Array Val)) hn' ha hn1 hm1 hs1 fun R _ => Builds.pure fun who => by simp; rfl)
+      fun r xs hr0 => ?_
+    have hE0 : Extends (rs ++ pv) (rs ++ pv ++ xs) := fun h => get_app h
+    up hE0 [hn' ha hlo0 hhi0]
+    have hx0 := mapM_extends hE0 hxr
+    have hfx0 := mapM_extends hE0 hfx
+    refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds hn' hlo0 (enc_get_put _) hhi0 (enc_get_put _)
+      (by rop) (qtype_get_put _) (qtype_get_put _) (by rop) (by rop) hfk) fun mk R1 hmk hE1 => ?_
+    up hE1 [hn' ha hlo0 hhi0]
+    replace hx0 := mapM_extends hE1 hx0
+    replace hfx0 := mapM_extends hE1 hfx0
+    refine Builds.bind2F (Free.whereB _ _) (whereB_builds hn' (by simp [hmk, enc_get_put]) hz2 hp2 hf2 hK2 hix2 hs2
+      hzr hone2 hcut hg2 hrt) fun kr sr R9 hk9 hsr9 hE9 => ?_
+    up hE9 [hn' ha hlo0 hhi0]
+    replace hx0 := mapM_extends hE9 hx0
+    replace hfx0 := mapM_extends hE9 hfx0
+    refine gatherCols_builds (.arr B) hX' hx0 hk9 hsr9 hn' hgX hfo ?_
+    intro fg2 kc ys he hf ho hsh hreg
+    have hE2 : Extends R9 (R9 ++ ys) := fun h => get_app h
+    up hE2 [hn' ha hlo0 hhi0 hk9 hsr9]
+    replace hfx0 := mapM_extends hE2 hfx0
+    refine Builds.bind1F (Free.gatherB _ _ _ _) (gatherB_builds1 hk9 hsr9 hn' hlo0 (ColB.gather_kgather hsM))
+      fun sr' R2 hsMr hE3 => ?_
+    up hE3 [hn' ha hlo0 hhi0 hk9 hsr9]
+    replace hfx0 := mapM_extends hE3 hfx0
+    have hreg' := mapM_extends hE3 hreg
+    refine gatherCols_builds B hf' hfx0 hk9 hsMr ha hgf ho ?_
+    intro fg3 cg ys3 he3 hf3 ho3 hsh3 hreg3
+    have hE4 : Extends R2 (R2 ++ ys3) := fun h => get_app h
+    up hE4 [hn' ha hlo0 hhi0 hk9 hsr9 hsMr]
+    have hreg'' := mapM_extends hE4 hreg'
+    obtain ⟨cs5, hrp, hc5, hr5⟩ := repath_eq B (pre := ".1") (ColsOf.shape B hf' hsh3)
+    rw [hrp, pure_bind]
+    refine Builds.bind1F (Free.wordsB _ _) (wordsB_builds (c := k1) hk9 (by rw [← Rel.colConst_eq]; exact hk1))
+      fun wr R3 hwr hE5 => ?_
+    up hE5 [hn' ha hlo0 hhi0 hk9 hsr9 hsMr]
+    have hreg3' := mapM_extends hE5 hreg3
+    have hreg''' := mapM_extends hE5 hreg''
+    have hfx1 := mapM_extends hE5 (mapM_extends hE4 hfx0)
+    refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds hk9 hsMr (enc_get_put _) hwr (enc_get_put _)
+      (by rop) (qtype_get_put _) (qtype_get_put _) (by rop) (by rop) hfa) fun lr R4 hlr hE6 => ?_
+    up hE6 [hn' ha hlo0 hhi0 hk9 hsr9 hsMr]
+    have hreg4 := mapM_extends hE6 hreg'''
+    have hreg34 := mapM_extends hE6 hreg3'
+    have hfx2 := mapM_extends hE6 hfx1
+    refine Builds.bind1F (Free.gatherB _ _ _ _) (gatherB_builds1 hk9 hsr9 hn' hhi0 (ColB.gather_kgather heM))
+      fun er R5 her hE7 => ?_
+    up hE7 [hn' ha hlo0 hhi0 hk9 hsr9 hsMr hlr]
+    have hreg5 := mapM_extends hE7 hreg4
+    have hreg35 := mapM_extends hE7 hreg34
+    have hfx3 := mapM_extends hE7 hfx2
+    obtain ⟨cs6, hrp2, hc6, hr6⟩ := repath_eq B (pre := ".2.e") hf'
+    rw [hrp2, pure_bind]
+    have hk' : ColsOf (.arr B) kc := ColsOf.shape _ hX' hsh
+    have hvT : ColsOf (.prod B (.arr B)) (cs5 ++ [Col.arr ".2" m' lr er cs6]) :=
+      ⟨cs5, [Col.arr ".2" m' lr er cs6], rfl, hc5, ".2", m', lr, er, cs6, rfl, hc6⟩
+    refine canonT_builds (R := ⟨M, gX, (gf, ⟨m, (l, eM, f)⟩)⟩) (R' := u) (T := ⟨kr, kc, cs5 ++ [Col.arr ".2" m' lr er cs6]⟩)
+      h63 hk' hvT ?_ hRc hz hsc ho3 ?_
+    · simp only [TabB.regs, Cols.regs_append]
+      have hv : (Cols.regs (cs5 ++ [Col.arr ".2" m' lr er cs6])).mapM (fun i => R5[i]?) =
+          some (gf.regVals ++ ValsB.regVals (A := .arr B) (n := M) (o := false) ⟨m, (l, eM, f)⟩) := by
+        rw [Cols.regs_append, List.mapM_append, hr5, hreg35]
+        simp [Cols.regs, Col.regs, hr6, ha, hlr, her, hfx3, ValsB.regVals]
+        rfl
+      refine omapM_cons.mpr ⟨_, _, hk9, ?_, rfl⟩
+      rw [List.mapM_append, hreg5, ← Cols.regs_append, hv]
+      rfl
+    · intro fg5 U ys5 he5 hf5 hfo5 hs1 hs2 hrU
+      refine ⟨fg5, Builds.answerRegs ⟨ColsOf.shape _ hk' hs1, ColsOf.shape _ hvT hs2⟩ (tabsRegs_eq _) fun _ =>
+        reads_of (by simpa using hrU)⟩
+  · intro fg2 V ys he hf ho ⟨hk, hv⟩ hr
+    exact hkk fg2 V ys he hf ho hk hv (by unfold TabHolds tabVals; simpa using hr)
 
 /-! ### `foldB` builds `Tab.foldRounds` from `idU`, `top` and `𝟘` -/
 
