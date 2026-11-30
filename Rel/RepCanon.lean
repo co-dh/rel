@@ -561,7 +561,8 @@ def sumWFOf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType} (wx :
 mutual
 /-- The rows `P` of `x` are the rows `ValsB.WFOn` says it owns. A `fix F` side is an `arr` side whose owned cells are
 each one tree (`TreeOK`): `Obj.treeOf` reads every other slice as `Obj.dflt`, so equal rows are equal cells only there.
-In each owned cell `d − d[lo]` is the preorder depth of the row (`depthBadAt` finds no node), so no reader checks `d`. -/
+In each owned cell `d − d[lo]` is the preorder depth of the row (`depthBadAt` finds no node), so no reader
+checks `d`. -/
 def ValsB.WFOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Prop) → Prop
   | _, .atom _, _, x, P => ColB.OwnedOn x P
   | _, .one, _, _, _ => True

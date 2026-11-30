@@ -345,8 +345,8 @@ theorem Vals.cat_lt {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.ca
   split at h; · cases h
   omega
 
-/-- The cells of `Z` lie one after another in row order: `lo` is the widths `wN` of the rows before, `hi` adds row `i`'s,
-so two such sides with rows of equal lengths have the same bounds. -/
+/-- The cells of `Z` lie one after another in row order: `lo` is the widths `wN` of the rows before, `hi` adds row
+`i`'s, so two such sides with rows of equal lengths have the same bounds. -/
 def Vals.Dense {B : Obj} {n : USize} (Z : Vals (.arr B) n) : Prop :=
   match Z with
   | ⟨_, lo, hi, _⟩ => ∃ wN : Nat → Nat, (∀ i, (ValsB.row Z i).length = wN i.1) ∧ ∀ i : Fin n.toNat,
@@ -473,10 +473,12 @@ theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.c
     have hct : (raw .i64 T c)[((List.range i.1).map wN).sum + d]?.getD 0 =
         if d < E₁ i.1 - S₁ i.1 then 1 else 0 := by
       have es := (colMap_raw hc).2.2.2 _ ht
-      rw [(kgather_word hgw ((colMap_closed (by lockstep) hw₁).2.2) _ ht).2, hGi, hw₁w i.1 i.2, hu, eval_lt_nat hd63 hwl] at es
+      rw [(kgather_word hgw ((colMap_closed (by lockstep) hw₁).2.2) _ ht).2, hGi, hw₁w i.1 i.2,
+        hu, eval_lt_nat hd63 hwl] at es
       exact (Except.ok.inj es).symm
     have hixt : (raw .i64 T ix)[((List.range i.1).map wN).sum + d]?.getD 0 =
-        if d < E₁ i.1 - S₁ i.1 then (S₁ i.1 + d).toUInt64 else (S₂ i.1 + m₁.toNat - (E₁ i.1 - S₁ i.1) + d).toUInt64 := by
+        if d < E₁ i.1 - S₁ i.1 then (S₁ i.1 + d).toUInt64
+          else (S₂ i.1 + m₁.toNat - (E₁ i.1 - S₁ i.1) + d).toUInt64 := by
       have e1 := (colMap_raw hab).2.2.2 _ ht
       have e2 := (colMap_raw hcab).2.2.2 _ ht
       have e3 := (colMap_raw hix).2.2.2 _ ht
@@ -492,7 +494,8 @@ theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.c
       rw [List.getElem_append_left (by simpa using hd), List.getElem_map, List.getElem_range', Nat.one_mul,
         dif_pos (by omega), dif_pos hS]
       congr 1; exact Fin.ext hj.symm
-    · have hS : S₂ i.1 + (d - (E₁ i.1 - S₁ i.1)) < m₂.toNat := by have := hb₁ i.1; have := hb₂ i.1; rw [hwN] at h1; omega
+    · have hS : S₂ i.1 + (d - (E₁ i.1 - S₁ i.1)) < m₂.toNat := by
+        have := hb₁ i.1; have := hb₂ i.1; rw [hwN] at h1; omega
       rw [if_neg hd, toNat_toUInt64 (by omega)] at hj
       rw [List.getElem_append_right (by simpa using hd), List.getElem_map, List.getElem_range', Nat.one_mul,
         dif_neg (by omega)]

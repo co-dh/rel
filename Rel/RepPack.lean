@@ -610,7 +610,8 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     have e2 : (ColB.get (o := false) eA i).toInt = (ColB.get (o := true) up i).toInt := (hge i hp).2
     have hr := Vals.cells_expand_row (lo := sA) (up := eA) (f := f) hb hse hw hex hsg hix (fun _ => id) (fun t => by
       obtain ⟨j, hj, hgj⟩ := ValsB.gather_row f hg' t
-      exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hpk (Vals.gather_wf hg' wx.2.2.2) (fun _ _ => trivial) t trivial).trans hgj⟩)
+      exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hpk (Vals.gather_wf hg' wx.2.2.2)
+        (fun _ _ => trivial) t trivial).trans hgj⟩)
       hY i
     simp only [ValsB.row, sliceRows, e1, e2, e3, e4, List.map_id] at hr ⊢
     exact hr
@@ -638,7 +639,8 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     rw [Except.bind_eq_ok'] at h; obtain ⟨p, hp, h⟩ := h
     rw [Vals.cells_expand_row hb hse hw hex hsg hix (fun _ => id) (fun t => by
       obtain ⟨j, hj, hgj⟩ := ValsB.gather_row f hg' t
-      exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hp (Vals.gather_wf hg' wx.2.2.2) (fun _ _ => trivial) t trivial).trans hgj⟩)
+      exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hp (Vals.gather_wf hg' wx.2.2.2)
+        (fun _ _ => trivial) t trivial).trans hgj⟩)
       h i, List.map_id]
   | _, .one, _, _, _, _, _, _, _, _, _ => rfl
 

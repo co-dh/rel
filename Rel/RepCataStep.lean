@@ -333,7 +333,7 @@ theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : La
     have hle := (hb i).1
     have hmem := sliceRows_mem (o := false) lo up ⟨i, hi⟩ (Lang.PF.row S) ⟨SN i + u, hlt⟩ (by rw [hS1]; show (SN i : Int) ≤ ((SN i + u : Nat) : Int); omega)
       (by rw [hS2]; show ((SN i + u : Nat) : Int) < (EN i : Int); omega)
-    have h1 := TreeOK_ar_le (htr ⟨i, hi⟩ trivial) _ hmem
+    have h1 := TreeOK_ar_le (htr.1 ⟨i, hi⟩ trivial) _ hmem
     have h2 := sliceRows_length_le (o := false) lo up ⟨i, hi⟩ (Lang.PF.row S)
     omega
 

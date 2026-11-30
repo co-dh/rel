@@ -99,10 +99,10 @@ theorem GenK.cata_run {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
   obtain ⟨L, hL, ht⟩ := bind_ok ht
   obtain ⟨z, hz, ht⟩ := bind_ok ht
   obtain ⟨X₀, hX₀, ht⟩ := bind_ok ht
-  cases u
   have hSw := wX.2.2.2.1
   have wz := Tab.zero_wf hz
-  obtain ⟨wX₀, hr⟩ := Tab.cataRounds_levels hH wH rfl rfl rfl hn63 hm63 wX hs hL h64 hSw hpl L.nlev (Nat.le_refl _) z X₀ hX₀ wz
+  obtain ⟨wX₀, hr⟩ := Tab.cataRounds_levels hH wH rfl rfl rfl
+    hn63 hm63 wX hs hL h64 hSw hpl L.nlev (Nat.le_refl _) z X₀ hX₀ wz
   have hz0 : Rep.rep z = fun _ _ => False := funext fun k => funext fun v => propext
     ((Iff.of_eq (rep_apply z k v)).trans (Tab.zero_holds hz k v))
   rw [hz0] at hr
@@ -113,7 +113,8 @@ theorem GenK.cata_run {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
         (rowSlice (PF.rowsImpl S).toList (cellWord lo i) (cellWord up i - cellWord lo i)) :=
       fun i hi => absurd hi (by omega)
     refine ⟨hn, fun x y => (hiff x y).trans ⟨fun ⟨i, _⟩ => absurd i.2 (by omega), fun ⟨i, hi, _⟩ => absurd hi (by omega)⟩⟩
-  · obtain ⟨-, hall⟩ := Tab.cataRel_roots (SN := cellWord lo) (EN := cellWord up) rfl rfl rfl hn63 hm63 wX hs hL H hb0 hc0
+  · obtain ⟨-, hall⟩ := Tab.cataRel_roots (SN := cellWord lo) (EN := cellWord up)
+      rfl rfl rfl hn63 hm63 wX hs hL H hb0 hc0
     have hok : ∀ i (hi : i < n.toNat), TreeOK F.Sh.2
         (rowSlice (PF.rowsImpl S).toList (cellWord lo i) (cellWord up i - cellWord lo i)) :=
       fun i hi => (hall i hi).2.2.elim fun hk _ => hk

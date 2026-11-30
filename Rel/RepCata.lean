@@ -678,7 +678,8 @@ theorem depthBadAt_nonneg {α : Type} (ar : α → Nat) (rs : Array α) (ds : Ar
       · subst hij; exact ⟨_, he, by omega⟩
       · obtain ⟨D, hD, hD2⟩ := depthBadAt_nonneg ar rs ds base fuel (j + 1) _ h i (by omega) (by omega) h3
         refine ⟨D, hD, ?_⟩
-        rcases hS : st.dropWhile (· == 0) with _ | ⟨k, r⟩ <;> simp only [hS, List.length_cons, List.length_nil] at hD2 hl <;> omega
+        rcases hS : st.dropWhile (· == 0) with _ | ⟨k, r⟩
+          <;> simp only [hS, List.length_cons, List.length_nil] at hD2 hl <;> omega
     · simp only [he] at h; cases h
 
 /-- **A cell `treeCheck` passes is a `DepthForest`**: one tree (`treeBad_none`) whose depths `depthBadAt` finds right. -/

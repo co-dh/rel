@@ -119,7 +119,8 @@ theorem Vals.lift_wf : {A : Obj} → {n : USize} → (x : Vals A n) → Vals.WF 
     · have := hd i hp
       have e : ∀ {k : USize} (x : Arr .i64 k), ColB.rowsImpl (o := true) (Opt.ofArr x) = ColB.rowsImpl (o := false) x :=
         fun x => by
-        rw [ColB.rowsImpl_eq, ColB.rowsImpl_eq]; congr 1; funext j; simp only [ColB.get, Opt.get_ofArr, Option.getD_some]
+        rw [ColB.rowsImpl_eq, ColB.rowsImpl_eq]; congr 1; funext j
+        simp only [ColB.get, Opt.get_ofArr, Option.getD_some]
       rw [e lo, e hi]
       exact this
 
@@ -179,7 +180,8 @@ theorem Vals.wf_of_lift {A : Obj} {n : USize} (u : Vals A n) (h : ValsB.WFOn (Va
     · have := hd i hp
       have e : ∀ {k : USize} (x : Arr .i64 k), ColB.rowsImpl (o := true) (Opt.ofArr x) = ColB.rowsImpl (o := false) x :=
         fun x => by
-        rw [ColB.rowsImpl_eq, ColB.rowsImpl_eq]; congr 1; funext j; simp only [ColB.get, Opt.get_ofArr, Option.getD_some]
+        rw [ColB.rowsImpl_eq, ColB.rowsImpl_eq]; congr 1; funext j
+        simp only [ColB.get, Opt.get_ofArr, Option.getD_some]
       rw [e lo, e hi] at this
       exact this
   | .prod a b => exact ⟨Vals.wf_of_lift (A := a) _ h.1, Vals.wf_of_lift (A := b) _ h.2⟩

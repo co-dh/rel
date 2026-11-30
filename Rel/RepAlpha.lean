@@ -375,12 +375,14 @@ theorem alphaDepth_spec {B : Obj} {n : USize} {z : Arr .i64 n} {cs : List (Vals 
     {D : Vals (.arr .long) n} (h : alphaDepth z cs = .ok D) (hn : n.toNat < 2 ^ 63)
     (hc : ∀ c ∈ cs, Vals.WF c ∧ n.toNat * c.1.toNat + n.toNat + c.1.toNat < 2 ^ 63) :
     Vals.WF D ∧ Vals.Dense D ∧ ∀ i, ValsB.row D i = z.get i ::
-      (cs.map fun c => List.map (fun p => p.1 - (List.map (·.1) (ValsB.row c i)).headD 0 + 1) (ValsB.row c i)).flatten := by
+      (cs.map fun c =>
+        List.map (fun p => p.1 - (List.map (·.1) (ValsB.row c i)).headD 0 + 1) (ValsB.row c i)).flatten := by
   simp only [alphaDepth, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z₀, h₀, h⟩ := h
   have r₀ := Vals.tau_row h₀ hn
   suffices key : Vals.WF Z₀ → Vals.Dense Z₀ → Vals.WF D ∧ Vals.Dense D ∧ ∀ i, ValsB.row D i = ValsB.row Z₀ i ++
-      (cs.map fun c => List.map (fun p => p.1 - (List.map (·.1) (ValsB.row c i)).headD 0 + 1) (ValsB.row c i)).flatten by
+      (cs.map fun c =>
+        List.map (fun p => p.1 - (List.map (·.1) (ValsB.row c i)).headD 0 + 1) (ValsB.row c i)).flatten by
     obtain ⟨w, dD, rD⟩ := key (Vals.tau_wf h₀ hn trivial) (Vals.tau_dense h₀ hn)
     exact ⟨w, dD, fun i => by rw [rD, r₀]; rfl⟩
   clear h₀ r₀
@@ -410,7 +412,8 @@ theorem alphaDepth_spec {B : Obj} {n : USize} {z : Arr .i64 n} {cs : List (Vals 
     -- payload row `t` of group `i` is `d[ix[t]] - d[lo[i]] + 1`
     have hpay : ∀ t : Fin T.toNat, ∃ j : Fin m.toNat, ((Enc.raw .i64 T ix)[t.1]?.getD 0).toNat = j.1 ∧
         ∀ i : Fin n.toNat, ((Enc.raw .i64 T G)[t.1]?.getD 0).toNat = i.1 →
-          ValsB.row (o := false) (A := .long) p t = ValsB.row d j - ((Enc.raw .i64 m d.enc)[SN i.1]?.getD 0).toInt64 + 1 := fun t => by
+          ValsB.row (o := false) (A := .long) p t =
+            ValsB.row d j - ((Enc.raw .i64 m d.enc)[SN i.1]?.getD 0).toInt64 + 1 := fun t => by
       obtain ⟨hjm, ea⟩ := kgather_word hga d.plain t.1 t.2
       obtain ⟨-, es⟩ := kgather_word hsg lo.plain t.1 t.2
       obtain ⟨-, eb⟩ := kgather_word hgb d.plain t.1 t.2
@@ -558,7 +561,8 @@ theorem DepthCell.forest {S : Type} {ar : S → Nat} {l : List (Int × S)} (h : 
     DepthForest (l.map fun p => ((p.1 - (l.map (·.1)).headD 0).toNat, ar p.2)) := by
   rcases h.1 with rfl | ht
   · exact ⟨[], rfl, rfl⟩
-  have e : ((l.map (·.2)).toArray.toList.drop 0).take l.length = l.map (·.2) := by simp; exact List.take_of_length_le (by simp)
+  have e : ((l.map (·.2)).toArray.toList.drop 0).take l.length = l.map (·.2) := by
+    simp; exact List.take_of_length_le (by simp)
   have hf := DepthForest.of_cell (by rw [e]; exact ht) h.2
   rwa [e, depthRows_eq ar _ _ l 0 fun k hk => by simp [hk]] at hf
 
@@ -604,7 +608,8 @@ theorem DepthCell.root {S : Type} (ar : S → Nat) (s : S) (ls : List (List (Int
     simp only [TreeOK, List.map_cons, treeNeed, Nat.zero_add, List.map_flatten, List.map_map, Function.comp_def]
     simpa [Function.comp_def] using ht
   · rw [hW0]
-    have e : ((W.map (·.2)).toArray.toList.drop 0).take W.length = W.map (·.2) := by simp; exact List.take_of_length_le (by simp)
+    have e : ((W.map (·.2)).toArray.toList.drop 0).take W.length = W.map (·.2) := by
+      simp; exact List.take_of_length_le (by simp)
     refine depthBadAt_of_run ar _ _ 0 W.length 0 [] (st' ++ [c']) (fun i _ h2 h3 => ?_) ?_
     · have hi : i < W.length := by simpa using h3
       simpa [hi] using hWpos _ (List.getElem_mem hi)
@@ -1055,8 +1060,8 @@ theorem Arr.pos_ixOn {n : USize} {p : Arr .i64 n} (h : Arr.pos n = .ok p) (hn : 
     rw [e, toInt64_toInt (by simp; omega)]; simp; omega
   have := (toInt64_nonneg (x := (Enc.raw .i64 n p.enc)[i.1]?.getD 0) (by omega)).2; omega
 
-/-- **A scan under `S` closed levels is the scan shifted by `|S|`**: while the stack `T` still owes a subtree before every
-row (`treeNeed` meets no `0`), the levels `S` below it are never reached, so they only add `|S|` to each depth. -/
+/-- **A scan under `S` closed levels is the scan shifted by `|S|`**: while the stack `T` still owes a subtree before
+every row (`treeNeed` meets no `0`), the levels `S` below it are never reached, so they only add `|S|` to each depth. -/
 theorem depthBadAt_shift {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (b : Int) (S : List Nat) :
     ∀ fuel j (T : List Nat), treeNeed ar T.sum ((rs.toList.drop j).take fuel) ≠ none →
       (depthBadAt ar rs ds b fuel j (T ++ S) = none ↔ depthBadAt ar rs ds (b + S.length) fuel j T = none)
