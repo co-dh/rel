@@ -164,8 +164,8 @@ rel_program fixBinAccept where
 #guard fixBinAccept.prints == ["s2 = {(a, 12)}"]
 
 -- the run path of each test line, read off the re-read terms `Tm.gen` runs: `s2`'s hylo is a catamorphism
--- (`Tm.cataOf?`) at 2 `X` places, so `GenK.hylo` (by nodes, `α°` per node); `y`'s is `T(s)` (`Tm.treeMapOf?`), so
--- `GenK.treeMap`
+-- (`Tm.cataOf?`) at 2 `X` places, so `GenK.cata`'s function path (`Tab.cataFnStep`, checked below); `y`'s is `T(s)`
+-- (`Tm.treeMapOf?`), so `GenK.treeMap`
 run_meta do
   match ← Expand.reread `Rel.Lang.TestFixCata.fixBinAccept (check := false) with
   | .error e => throwError "re-reading fixBinAccept: {e}"
@@ -180,5 +180,24 @@ run_meta do
     match ds.lookup "y" with
     | some ⟨_, _, .comp _ (.hylo k _ b)⟩ => unless (Tm.treeMapOf? k b).isSome do throwError "y: Tm.treeMapOf? is none"
     | _ => throwError "y is not `two` then a hylo"
+
+-- FIXF-R7: `s2 = two tips` takes the function path. `GenK.cata` of `tips`'s step with an error table as its node path
+-- answers `two`'s one cell, so the level run (`Tab.cataFnStep` rounds, 2 `X` places) applied and no node ran; the
+-- `test s2 = {(a,12)}` above is that run's value
+run_meta do
+  match ← Expand.reread `Rel.Lang.TestFixCata.fixBinAccept (check := false) with
+  | .error e => throwError "re-reading fixBinAccept: {e}"
+  | .ok (ds, _, _, _, _, _, _) => match ds.lookup "s2" with
+    | some ⟨_, _, .comp a (.hylo k _ b)⟩ => match Tm.cataOf? k _ _ b with
+      | some ⟨F, e, h, _⟩ =>
+        let η := Code.shares #[]
+        match (a.code η).runE {} with
+        | .error err => throwError "s2: `two` fails: {err}"
+        | .ok t =>
+          match (GenK.cata F _ (h.code η) (.tab (.error "node path"))).runE { dom := some ⟨t.n, e ▸ t.val⟩ } with
+          | .ok r => unless r.n.toNat = 1 do throwError "s2: the level run gave {r.n} rows, not 1"
+          | .error err => throwError "s2: the level run did not apply: {err}"
+      | none => throwError "s2: Tm.cataOf? is none"
+    | _ => throwError "s2 is not `two` then a hylo"
 
 end Rel.Lang.TestFixCata

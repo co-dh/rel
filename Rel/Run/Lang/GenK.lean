@@ -357,14 +357,33 @@ def hylo (A B : Obj) (what : String) (ch : Rel A A) (φ : Tab A B → Rel A B) :
   if cyc.n != 0 then throw s!"{cycleMsg what} ({cyc.n} of {N.n} nodes)"
   D.comp (← Tab.mu what (N.n.toNat + 3) fun Y => (compT (.ok N) (φ Y)).runE {})
 
-/-- `⦇h⦈` at `fix F` on the cells `X` in demand (each one tree, `d` its depths: `Vals.WF`, so not checked here): the
-    levels, the rounds deepest first (`Tab.cataRounds`), then each cell's root value (`Tab.rootOf`). -/
-def cata (F : Lang.PF Obj true) (B : Obj) (h : Rel (F.app fun _ => B) B) : Rel (.fix F) B :=
-  ofVals _ _ fun X => do
-    Tab.cataSizes X
-    let L ← Tab.levels X
-    let X₀ ← Tab.cataRounds (Tab.cataRelStep X L h) L.nlev (← Tab.zero)
-    Tab.rootOf X L X₀
+/-- The level run of `⦇h⦈` at `fix F` on the cells `X` in demand (each one tree, `d` its depths: `Vals.WF`, so not
+    checked here): the levels, the rounds deepest first (`Tab.cataRounds`), then each cell's root value (`Tab.rootOf`).
+    At most one `X` place per row it is the relation path (`Tab.cataRelStep`); else the function path
+    (`Tab.cataFnStep`, `h` run on a level's rolled rows `R` as `R ≫ h`), which answers `none`, the node path, where its
+    word guard fails or a round throws: a node with no image or two, or an error of `h` (the node path meets it again). -/
+def cataLevels {F : Lang.PF Obj true} {B : Obj} (h : Rel (F.app fun _ => B) B) {n : USize} (X : Vals (.fix F) n) :
+    Except String (Option (Tab (.fix F) B)) := do
+  Tab.cataSizes X
+  let L ← Tab.levels X
+  if F.places ≤ 1 then pure (some (← Tab.rootOf X L (← Tab.cataRounds (Tab.cataRelStep X L h) L.nlev (← Tab.zero))))
+  -- `rollF` reads a level's `places + children` words as `Int64`s (`Tab.cataFnStep_rep`'s `hpl`)
+  else if 2 ^ 63 ≤ F.places + L.T.toNat then pure none
+  else do
+    let z ← Tab.zero
+    match Tab.cataRounds (Tab.cataFnStep X L fun R => do R.comp (← h.runE { dom := some ⟨R.n, R.val⟩ })) L.nlev z with
+    | .ok X₀ => pure (some (← Tab.rootOf X L X₀))
+    | .error _ => pure none
+
+/-- `⦇h⦈` at `fix F` on the cells in demand: the level run (`cataLevels`), else `node`, the definition run by its
+    nodes (`GenK.hylo`, architecture §8.7 step 4, decision D). -/
+def cata (F : Lang.PF Obj true) (B : Obj) (h : Rel (F.app fun _ => B) B) (node : Rel (.fix F) B) : Rel (.fix F) B :=
+  .lazy fun K => match K.dom with
+    | some ⟨_, X⟩ => match cataLevels h X with
+      | .ok (some t) => .tab (.ok t)
+      | .ok none => node
+      | .error e => .tab (.error e)
+    | none => node
 
 /-- `T(f) = ⦇F(f, 𝟙) α'⦈` at `fix F` on the cells in demand (`Tab.treeMap`): `r`, `F(f, 𝟙)` at the shape rows, run on
     the stored shape rows; where it is no function there (`none`) the definition `node` runs instead. -/

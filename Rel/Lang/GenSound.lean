@@ -1427,7 +1427,7 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
     split
     · next F e h hz _ =>
       split
-      · next hp => subst e; exact GenK.cata_wf (c h (by have := hz.1; omega) η hη) hp.2 (by have := hp.1; omega)
+      · next hp => subst e; exact GenK.cata_wf (c h (by have := hz.1; omega) η hη) (node rfl) hp
       · exact node rfl
     · exact node rfl
   -- each op's `GenK.*_wf` on its operands' codes `w`, a fixed point's body under its variable bound to a `WF` table
@@ -1597,20 +1597,20 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
           (fun _ _ h => Tm.den_mono hl.1 h) (fun X Y a h => Tm.den_local k ρ X Y b c hk a h)
     -- the type functor `T(f)` (`Tm.treeMapOf?`): `GenK.treeMap`, its meaning the fold `T(Q)` (`Tm.treeMapGen_reps`)
     refine Tm.treeMapGen_reps hl.2 (fun s hsb hg => ⟨code_of ((H s (by omega)).1 η ρ hg hs), code_wf (gen_wf s η hs.2)⟩) ?_
-    -- a catamorphism at a one-place `F` on a 64-bit platform: `GenK.cata`, its meaning the slice fold (`cata_den_slice`)
+    -- a catamorphism on a 64-bit platform: `GenK.cata`, its meaning the slice fold (`cata_den_slice`), `node` its fallback
     cases hco : Tm.cataOf? k A' B' b with
     | none => simp only [Tm.gen, hco]; exact node rfl
     | some p =>
       obtain ⟨F, e, h, hq⟩ := p
       simp only [Tm.gen, hco]
-      by_cases hp : F.places ≤ 1 ∧ System.Platform.numBits = 64
+      by_cases hp : System.Platform.numBits = 64
       · rw [if_pos hp]
         subst e
         have hh : h.GenHyp η.sh.Shares := by
           obtain ⟨hb, -, -, -⟩ := (hq.2.2 : Tm.CataPeel k F h b); exact (hb.genHyp hl.2).2
         have hsz' : h.size ≤ n := by have := hq.1; omega
         exact GenK.cata_sound (H := h.den ρ) (fun K hK => code_of ((H h hsz').1 η ρ hh hs) K hK)
-          (code_wf (gen_wf h η hs.2)) hp.2 (by have := hp.1; omega) fun {n m lo up d S X} hX wX i hi hok y => by
+          (code_wf (gen_wf h η hs.2)) hp (node rfl) fun {n m lo up d S X} hX wX i hi hok y => by
             subst hX
             change _ ↔ Core.Rel.mu (fun X => den (ρ.bind k X) b) (Obj.treeOf F (sliceRows (o := false) lo up ⟨i, hi⟩ (Lang.PF.row S))) y
             rw [sliceRows_rowSlice]

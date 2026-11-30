@@ -416,15 +416,15 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   -- children `Tm.kids` reads in no shape bound no recursion: `Expand.node` refuses it, as here
   | A, B, .hylo k w b =>
     have : ((b.kids k A).getD .zero).size ≤ b.size := Tm.size_kids k A b
-    -- a catamorphism (`Tm.cataOf?`) runs level by level (`GenK.cata`) where the platform has 64-bit words and `F` has at
-    -- most one `X` place per row (`cataRelStep` joins one child per row); every other hylo by its nodes
+    -- a catamorphism (`Tm.cataOf?`) runs level by level (`GenK.cata`) where the platform has 64-bit words, by its nodes
+    -- where that run does not apply (`GenK.cataLevels` answers `none`); every other hylo by its nodes
     let node : Rel A B :=
       if (b.kids k A).isNone then .tab (.error s!"Tm.gen: {w} gives the hylo no children (Tm.kids)") else
       GenK.hylo A B w (((b.kids k A).getD .zero).code η) fun X => b.code (η.bind k (GenK.const A B (.ok X)))
     -- the type functor `T(f) = ⦇F(f, 𝟙) α'⦈` (`Tm.treeMapOf?`) maps the shape rows in one pass (`GenK.treeMap`), its
     -- body also a catamorphism's, so tried first
     Tm.treeMapGen k b (fun s _ => s.code η) <| match Tm.cataOf? k A B b with
-      | some ⟨F, e, h, hs⟩ => if F.places ≤ 1 ∧ System.Platform.numBits = 64 then e ▸ GenK.cata F B (h.code η) else node
+      | some ⟨F, e, h, _⟩ => if System.Platform.numBits = 64 then e ▸ GenK.cata F B (h.code η) (e ▸ node) else node
       | none => node
   | A, B, .prim r => primGen r A B []
   | _, _, .arg f x => f.argGen η [⟨_, _, x.code η⟩] [x.dem η.dem []]
@@ -510,7 +510,8 @@ def cataMapT : Tm (NatF.app fun _ => .fix NatF) (NatF.app fun _ => .atom .i64) :
 #guard (Tm.cataOf? 0 _ _ (cataBodyT (.var 0) cataMapT)).isNone
 #guard (Tm.cataOf? 0 _ _ (cataBodyT .zero (Lang.PF.map Lang.PF.tmAlg NatF (σ := fun _ => .fix NatF) (τ := fun _ => .atom .i64) fun _ => .var 1))).isNone
 -- the code it emits, `GenK.cata`, run on the cells `0, 1, 2` of `natX`: six `(cell, w)` rows
-#guard (do pure ((← (GenK.cata NatF (.atom .i64) natH).runE { dom := some ⟨_, natX⟩ }).n == 6) : Except String Bool) matches .ok true
+#guard (do pure ((← (GenK.cata NatF (.atom .i64) natH (.tab (.error "node path"))).runE { dom := some ⟨_, natX⟩ }).n == 6) :
+  Except String Bool) matches .ok true
 
 #guard (Tm.comp (Tm.call (A := .long) (B := .long) [] `c none [] .zero) .id).hasCode
 #guard !(Tm.call [] `c none [] (Tm.arg (Tm.zero (A := .long) (B := .long)) (Tm.id (A := .long)))).hasCode
