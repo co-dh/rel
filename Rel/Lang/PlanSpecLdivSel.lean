@@ -233,15 +233,66 @@ theorem eqZero_total {kb : USize} {cnt m : Enc} (hc : hasNul cnt = false)
     rw [← hv']
     cases (0 == (cnt.raw .i64 kb)[i]?.getD 0) <;> simp [Kernel.Op.w]
 
+/-- **The groups of no `R` row are `UB`'s**: `ldivMat`'s `E` (the zero counts of `cnt`, the per-group count of the `n₁`
+    codes of `x = R.val`) is at most `n₂`, the rows of `y = UB.val`, because each such group is a code of `y`. -/
+theorem ldiv_E_le {n₁ n₂ kb E : USize} {A : Obj} {x : Vals A n₁} {y : Vals A n₂} {bR bU cnt c1 mk eb : Enc}
+    {Z : (N : USize) × Vals A N × Enc} (hx : Vals.WF x) (hy : Vals.WF y) (h2 : Vals.code2 x y = .ok (kb, bR, bU, Z))
+    (hc1 : colConst n₁ 1 = .ok c1) (hcnt : kscatter .add n₁ bR c1 kb 0 = .ok cnt)
+    (hmk : colMap .first kb cnt cnt .i64 .i64 [] [(.eq, 0)] = .ok mk) (hwh : whereCol kb mk = .ok (E, eb)) :
+    E.toNat ≤ n₂.toNat := by
+  obtain ⟨cx, cy, -, hcx, -, -, -, -, hG⟩ := Vals.code2_spec h2 hx hy
+  have hU64 : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+  have hn1 := n₁.toNat_lt_size
+  have hcw : ∀ q < n₁.toNat, (Enc.raw .i64 n₁ c1)[q]?.getD 0 = if (fun _ => true) q then 1 else 0 := fun q hq => by
+    rw [colConst_raw hc1]; simp [hq]
+  have hcnt' := scatter_add_count hcnt (colConst_plain hc1).2 cx (fun _ => true)
+    (fun q hq => (hcx q hq).1) (fun q hq => by have := (hcx q hq).2; have := kb.toNat_lt_size; omega) hcw
+  obtain ⟨hs, hv⟩ := colMap_post hmk
+  have hmw : ∀ i < kb.toNat, (Enc.raw .i64 kb mk)[i]?.getD 0 ≠ 0 ↔ (Enc.raw .i64 kb cnt)[i]?.getD 0 = 0 := fun i hi => by
+    have hv' := hv i hi
+    simp only [Kernel.Op.eval, Except.ok.injEq] at hv'
+    rw [← hv']
+    cases h : (0 == (Enc.raw .i64 kb cnt)[i]?.getD 0)
+    · have : (Enc.raw .i64 kb cnt)[i]?.getD 0 ≠ 0 := fun e => by simp [e] at h
+      simp [Kernel.Op.w, this]
+    · have := beq_iff_eq.mp h
+      simp [Kernel.Op.w, ← this]
+  have hb : ∀ i < kb.toNat, (Enc.raw .i64 kb mk)[i]?.getD 0 < 2 := fun i hi => by
+    have hv' := hv i hi
+    simp only [Kernel.Op.eval, Except.ok.injEq] at hv'
+    rw [← hv']
+    cases (0 == (Enc.raw .i64 kb cnt)[i]?.getD 0) <;> simp [Kernel.Op.w]
+  have hlen := congrArg List.length (whereCol_spec hwh hb)
+  rw [List.length_map, Array.length_toList, whereCol_size hwh] at hlen
+  rw [hlen]
+  have hsub : (List.range kb.toNat).filter (fun i => (Enc.raw .i64 kb mk)[i]?.getD 0 ≠ 0) ⊆
+      (List.range n₂.toNat).map (fun j => cy j) := fun G hGm => by
+    obtain ⟨hGr, hGp⟩ := List.mem_filter.1 hGm
+    have hGk := List.mem_range.1 hGr
+    rw [decide_eq_true_iff, hmw G hGk, hcnt' G hGk] at hGp
+    have hcz : ((List.range n₁.toNat).countP fun q => cx q == G && true) = 0 := by
+      have hle := List.countP_le_length (p := fun q => cx q == G && true) (l := List.range n₁.toNat)
+      rw [List.length_range] at hle
+      have hlt : ((List.range n₁.toNat).countP fun q => cx q == G && true) < 2 ^ 64 := by omega
+      have := congrArg UInt64.toNat hGp
+      rw [toNat_toUInt64 hlt] at this
+      simpa using this
+    obtain ⟨t, -, hex, -, -⟩ := hG G hGk
+    rcases hex with ⟨i, hi⟩ | ⟨j, hj⟩
+    · exfalso
+      have := List.countP_eq_zero.1 hcz i (List.mem_range.2 i.2)
+      simp [hi] at this
+    · exact List.mem_map.2 ⟨j, List.mem_range.2 j.2, hj⟩
+  have := Rel.nodup_length_le (List.nodup_range.filter _ : List.Nodup _) hsub
+  simpa using this
+
 /-- The kernel facts `ldivBitsB_builds` leaves open for `Tab.ldivBits R S UB UC` (`CodePre` of the joined sides,
     `bitMatrix`'s, `Tab.ofBits`' and the `eq` mask's agreement with the plan are `codePre_total`, `bitMatrixAgree_total`,
     `matAgree_total`, `eqZero_total`; `R.n + S.n < 2^63` is `compGroups`' guard): the `2^63` bounds of the `code2` joins
-    over `UB`, `UC` (`colCat`'s stream is `colCat_scan`), and the count `E` of
-    the groups no `R` row holds keeping `R.n + E` below `2^63`. -/
+    over `UB`, `UC` (`colCat`'s stream is `colCat_scan`), and `R`, `UB` `Tab.WF`, from which the count `E` of the groups
+    no `R` row holds is at most `UB.n` (`ldiv_E_le`), so `R.n + E` stays below `2^63`. -/
 def LdivBitsPre {A B C : Obj} (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop :=
-  R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63 ∧
-  ∀ kb cnt m E eb, colMap .first kb cnt cnt .i64 .i64 [] [(.eq, 0)] = .ok m → whereCol kb m = .ok (E, eb) →
-    R.n.toNat + E.toNat < 2 ^ 63
+  R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63 ∧ R.WF ∧ UB.WF
 
 /-- **`ldivBitsB` builds `Tab.ldivBits`** (as `compBitsBody_builds`): the chain is `ldivMat`'s binds, each by its `_builds`:
     three `code2B`, `USize.add`, `scatterB`, `mapB`, `whereB`, four `colCatB`, `csrB`, `bitMatrixB`, `kbitrows` (`callK`),
@@ -262,7 +313,7 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) :
     ∃ fg', Builds abiOf fg fg' (Plan.ldivBitsB R' S' UB' UC' >>= kk) rs out := by
-  obtain ⟨hlt2, hlt3, hEbd⟩ := hpre
+  obtain ⟨hlt2, hlt3, hRW, hUBW⟩ := hpre
   simp only [Tab.ldivBits] at hc
   obtain ⟨⟨kb, kc, o, ⟨NB, zb, rb⟩, ⟨NC, zc, rc⟩⟩, hm, hof⟩ := except_bind_ok hc
   unfold Tab.ldivMat at hm
@@ -336,7 +387,8 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
   obtain ⟨fm, hmod⟩ := hmod' d2 hd2
   obtain ⟨⟨w0, fe, hw0, hmk'⟩, hEW⟩ := eqZero_total (Rel.Verify.kscatter_plain hcnt (colConst_plain hc1).2) hmk
   have hWE := hEW _ _ hwh
-  have hRE := hEbd _ _ _ _ _ hmk hwh
+  have hRE : R.n.toNat + E.toNat < 2 ^ 63 := by
+    have := ldiv_E_le hRW.2 hUBW.2 h2 hc1 hcnt hmk hwh; omega
   obtain ⟨zE, pE, ixE, ix1E, zrE, oneE, cutE, foE, ixfE, cutfE, fE, hz2, hp2, hf2, hK2, hix2, hs2, hzr, hone2E, hcut, hg2,
     hrt⟩ := hWE
   unfold Plan.ldivBitsB
