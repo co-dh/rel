@@ -1148,7 +1148,7 @@ theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     (h64 : System.Platform.numBits = 64) {bits : Nat} (hbits : bits < 2 ^ 32) (A B C : Obj)
     {TotD : Tab A B → Tab A C → Tab B B → Tab C C → Prop} (hL : LdivOfSpec A B C TotD) :
     LdivSelSpec A B C (LdivSelTot A B C TotD) bits := by
-  intro R S UB UC U R' S' ub uc fg rs kk out hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hsel htot hfo hkk
+  intro R S UB UC U R' S' ub uc fg rs kk out hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hRW hSW hBW hCW hsel htot hfo hkk
   obtain ⟨hD, hpre, hbp⟩ := htot
   have hs63 : 2 ^ 63 < USize.size := by have := USize.toNat_lt_size (2 ^ 63 : USize); omega
   have htn : ∀ k, k < 2 ^ 63 → k.toUSize.toNat = k := fun k hk => USize.toNat_ofNat_of_lt' (by omega)
@@ -1241,7 +1241,7 @@ theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     exact hL (r := R) (s := S) (UB := UB) (UC := UC) (U := U) (r' := R2) (s' := S2) (ub := B2) (uc := C2)
       (ColsOf.shape A hA1k t1) (ColsOf.shape B hB1v t2) (ColsOf.shape A hA2k t3) (ColsOf.shape C hC2v t4)
       (ColsOf.shape B hbk' t5) (ColsOf.shape B hbv' t6) (ColsOf.shape C hck' t7) (ColsOf.shape C hcv' t8)
-      hR2 hS2 hB2 hC2 hT' hD hot
+      hR2 hS2 hB2 hC2 hRW hSW hBW hCW hT' hD hot
       fun fg6 W ys6 _ _ _ w1 w2 hw => ⟨fg6, hc2 fg6 W (rs2 ++ ys6) (fun h => get_app h) (w1.trans t2) (w2.trans t4) hw⟩
   refine prefixB_rows_builds hx5 hx8 hy hlt ho2 ?_
   intro fg3 p0 l0 ys he3 hf3 ho3 hy63 hl0

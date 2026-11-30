@@ -49,7 +49,7 @@ def DivSpec (A B C : Obj) (Tot : Tab A B → Tab A C → Tab B B → Tab C C →
     s'.regs.mapM (fun i => rs[i]?) = some (.size s.n :: (s.key.regVals ++ s.val.regVals)) →
     ub.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)) →
     uc.regs.mapM (fun i => rs[i]?) = some (.size UC.n :: (UC.key.regVals ++ UC.val.regVals)) →
-    f r s UB UC = .ok U → Tot r s UB UC → Ordered fg.1 →
+    r.WF → s.WF → UB.WF → UC.WF → f r s UB UC = .ok U → Tot r s UB UC → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape r'.val → Cols.shape W.val = Cols.shape s'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
@@ -79,14 +79,15 @@ theorem ldivB_builds {A B C : Obj} {Tot : Tab A B → Tab A C → Tab B B → Ta
     S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
     ub.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)) →
     uc.regs.mapM (fun i => rs[i]?) = some (.size UC.n :: (UC.key.regVals ++ UC.val.regVals)) →
-    R.ldiv S UB UC = .ok U → CanPre R → CanPre S →
+    R.WF → S.WF → UB.WF → UC.WF → R.ldiv S UB UC = .ok U → CanPre R → CanPre S →
     (∀ R1 S1, R.canon = .ok R1 → S.canon = .ok S1 → Tot R1 S1 UB UC) → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.val → Cols.shape W.val = Cols.shape S'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (ldivB R' S' ub uc >>= kk) rs out := by
-  intro R S UB UC U R' S' ub uc fg rs kk out hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hU ⟨zR, hzR, hscR⟩
+  intro R S UB UC U R' S' ub uc fg rs kk out hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hRW hSW hBW hCW hU
+    ⟨zR, hzR, hscR⟩
     ⟨zS, hzS, hscS⟩ hTot hfo hkk
   unfold Tab.ldiv at hU
   obtain ⟨R1, hR1, hU⟩ := except_bind_ok hU
@@ -101,7 +102,7 @@ theorem ldivB_builds {A B C : Obj} {Tot : Tab A B → Tab A C → Tab B B → Ta
   obtain ⟨e2, h2⟩ := he2
   refine hL (r := R1) (s := S1) (UB := UB) (UC := UC) (U := U) (r' := R2) (s' := S2) (ub := ub) (uc := uc)
     (ColsOf.shape A hRk hsk) (ColsOf.shape B hRv hsv) (ColsOf.shape A hSk hsk2) (ColsOf.shape C hSv hsv2) hbk hbv hck hcv
-    ?_ hr3 ?_ ?_ hU (hTot R1 S1 hR1 hS1) ho2 ?_
+    ?_ hr3 ?_ ?_ (Tab.canon_wf hR1 hRW) (Tab.canon_wf hS1 hSW) hBW hCW hU (hTot R1 S1 hR1 hS1) ho2 ?_
   · exact mapM_get_app hr2
   · exact mapM_get_app (mapM_get_app hB)
   · exact mapM_get_app (mapM_get_app hC)
@@ -551,6 +552,7 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
     S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
     ua.regs.mapM (fun i => rs[i]?) = some (.size UA.n :: (UA.key.regVals ++ UA.val.regVals)) →
     ub.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)) →
+    R.WF → S.WF → UA.WF → UB.WF →
     (do (← Tab.ldivSel Tab.ldivOf Tab.bitsMax (← S.conv) (← R.conv) UB UA).conv) = .ok U → ConvPre S → ConvPre R →
     (∀ Sc Rc, S.conv = .ok Sc → R.conv = .ok Rc → Tot Sc Rc UB UA) →
     (∀ Sc Rc L, S.conv = .ok Sc → R.conv = .ok Rc → Tab.ldivSel Tab.ldivOf Tab.bitsMax Sc Rc UB UA = .ok L → ConvPre L) →
@@ -560,7 +562,8 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (rdivB R' S' ua ub >>= kk) rs out := by
-  intro R S UA UB U R' S' ua ub fg rs kk out hRk hRv hSk hSv hak hav hbk hbv hR hS hA hB hU ⟨zS, hzS, hscS⟩
+  intro R S UA UB U R' S' ua ub fg rs kk out hRk hRv hSk hSv hak hav hbk hbv hR hS hA hB hRW hSW hAW hBW hU
+    ⟨zS, hzS, hscS⟩
     ⟨zR, hzR, hscR⟩ hTot hQ hfo hkk
   obtain ⟨Sc, hSc, hU⟩ := except_bind_ok hU
   obtain ⟨Rc, hRc, hU⟩ := except_bind_ok hU
@@ -576,7 +579,8 @@ theorem rdivB_builds {A B C : Obj} {Tot : Tab C B → Tab C A → Tab B B → Ta
   obtain ⟨e2, h2⟩ := he2
   refine hL (r := Sc) (s := Rc) (UB := UB) (UC := UA) (U := L) (r' := S2) (s' := R2) (ub := ub) (uc := ua)
     (ColsOf.shape C hSv hsk) (ColsOf.shape B hSk hsv) (ColsOf.shape C hRv hrk) (ColsOf.shape A hRk hrv) hbk hbv hak hav
-    (mapM_get_app hr2) hr3 (mapM_get_app (mapM_get_app hB)) (mapM_get_app (mapM_get_app hA)) hLd (hTot Sc Rc hSc hRc)
+    (mapM_get_app hr2) hr3 (mapM_get_app (mapM_get_app hB)) (mapM_get_app (mapM_get_app hA))
+    (Tab.canon_wf hSc ⟨hSW.2, hSW.1⟩) (Tab.canon_wf hRc ⟨hRW.2, hRW.1⟩) hBW hAW hLd (hTot Sc Rc hSc hRc)
     ho2 ?_
   intro fg4 W ys3 he3 hf3 ho3 hWk hWv hr4
   obtain ⟨e3, h3⟩ := he3
@@ -638,9 +642,6 @@ structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC :
   hunion : ∀ (P : Tab B C) (V : Tab B B) (WC : Tab C C) (Tv : USize) (x' : Vals B Tv) (y' : Vals C Tv) (Cr U : Tab B C),
     P.WF → V.WF → WC.WF → Vals.cross V.key WC.key = .ok ⟨Tv, x', y'⟩ → Tab.cross V.key WC.key = .ok Cr →
     P.union Cr = .ok U → P.union ⟨Tv, x', y'⟩ = .ok U
-  /-- The four inputs own every row (`Tab.WF`): true of the `canon`ised tables `ldivB` passes (`Tab.canon_wf`); `hunion`'s
-      `P`, `V`, `WC` are WF only through it (`compOne_wf`, `ran_wf`, `diff_wf`). -/
-  wf : r.WF ∧ s.WF ∧ UB.WF ∧ UC.WF
   comp : ∀ Q, (⟨r.n, r.val, r.key⟩ : Tab B A).compOne (⟨s.n, s.key, (s.key, s.val)⟩ : Tab A (.prod A C)) = .ok Q →
     CompPre B A (.prod A C) (⟨r.n, r.val, r.key⟩ : Tab B A) (⟨s.n, s.key, (s.key, s.val)⟩ : Tab A (.prod A C)) ∧
     CompPost B A (.prod A C) (⟨r.n, r.val, r.key⟩ : Tab B A) Q ∧
@@ -698,7 +699,8 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
     (hS : s'.regs.mapM (fun i => rs[i]?) = some (.size s.n :: (s.key.regVals ++ s.val.regVals)))
     (hB : ub.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)))
     (hC : uc.regs.mapM (fun i => rs[i]?) = some (.size UC.n :: (UC.key.regVals ++ UC.val.regVals)))
-    (hU : r.ldivOf s UB UC = .ok U) (hTot : LdivTot r s UB UC) (hfo : Ordered fg.1)
+    (hrW : r.WF) (hsW : s.WF) (hbW : UB.WF) (hcW : UC.WF) (hU : r.ldivOf s UB UC = .ok U) (hTot : LdivTot r s UB UC)
+    (hfo : Ordered fg.1)
     (hkk0 : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape r'.val → Cols.shape W.val = Cols.shape s'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
@@ -795,14 +797,14 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
   intro fg4 P R3 he4 hf4 ho4 hex4 hPk hPv hPr
   unfold ldivR3
   have hE3 : Extends rs R3 := fun h => hex4 (hex3 (hex h))
-  have hQW : Q.WF := Tab.compOne_wf hone ⟨hTot.wf.1.2, hTot.wf.1.1⟩ ⟨hTot.wf.2.1.1, hTot.wf.2.1.1, hTot.wf.2.1.2⟩
+  have hQW : Q.WF := Tab.compOne_wf hone ⟨hrW.2, hrW.1⟩ ⟨hsW.1, hsW.1, hsW.2⟩
   have hPW : Tab.WF (⟨M, yk, yv⟩ : Tab B C) := ⟨Vals.gather_wf hgk hQW.1, Vals.gather_wf hgv hQW.2.2⟩
   refine ldivTail_builds hT h63 (r := r) (UB := UB) (UC := UC) (RU := RU) (RR := RR) (V := V) (WC := WC) (Tv := Tv)
     (Mv := M) (x' := x') (y' := y') (yk := yk) (yv := yv) (U := U) (r' := r') (ub := ub) (uc := uc) (P := P)
     (fg := fg4) (rs := R3) hRv hbv hcv (ColsOf.shape B hWk hPk) (ColsOf.shape C hWc hPv) (mapM_extends hE3 gRv)
     (hE3 hrn) (mapM_extends hE3 gBv) (hE3 hubn) (mapM_extends hE3 gCv) (hE3 hucn) hPr hran1 hran2 hran3 hdiff hcr
-    (hTot.hunion _ V WC Tv x' y' Cr U hPW (Tab.diff_wf hdiff (Tab.ran_wf hran1 hTot.wf.2.2.1) (Tab.ran_wf hran2 hTot.wf.1))
-      (Tab.ran_wf hran3 hTot.wf.2.2.2) hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (selPre_total RU RR)
+    (hTot.hunion _ V WC Tv x' y' Cr U hPW (Tab.diff_wf hdiff (Tab.ran_wf hran1 hbW) (Tab.ran_wf hran2 hrW))
+      (Tab.ran_wf hran3 hcW) hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (selPre_total RU RR)
     (crossPre_ok hcr) (fun Cc _ => canOK_total Cc) ho4 ?_
   intro fg5 W' R5 he5 hf5 ho5 hex5 hsk hsv hr5'
   obtain ⟨ys, rfl⟩ := Extends.exists_app fun h => hex5 (hE3 h)
@@ -812,7 +814,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
 /-- **`LdivOfSpec` holds** with `LdivTot` as its `Tot`: `ldivOfB_builds` is the body, `LdivTot` names no plan table. -/
 theorem ldivOfSpec (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) :
     LdivOfSpec A B C (fun r s UB UC => LdivTot r s UB UC) :=
-  fun hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hU hTot hfo hkk =>
-    ldivOfB_builds hT h63 hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hU hTot hfo hkk
+  fun hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hrW hsW hbW hcW hU hTot hfo hkk =>
+    ldivOfB_builds hT h63 hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hrW hsW hbW hcW hU hTot hfo hkk
 
 end Rel.Lang.Plan
