@@ -108,6 +108,25 @@ theorem Tab.levelShapes_row {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols
   · rw [← hi, hrw, hixn]
   · rw [← hSl, Lang.PF.ofV_row, hrow, Lang.PF.toV_row]
 
+/-- **The TU/TL shape gathers keep `Lang.PF.WFOn`** (`ofV (ValsB.gather k ix (toV Sl))` of `Tab.cataRelStep`): `toV`, `Vals.gather` (every
+index is in range) and `ofV` each keep it. -/
+theorem shapeGather_wf {F : Lang.PF Obj true} {c : USize} {Sl : Lang.PF.Cols false F c} {k : USize} {ix : Enc}
+    {y : ValsB false (F.app fun _ => .one) k} (h : ValsB.gather k ix (Lang.PF.toV Sl) = .ok y)
+    (hS : Lang.PF.WFOn Sl fun _ => True) : Lang.PF.WFOn (Lang.PF.ofV (G := F) y) fun _ => True :=
+  Lang.PF.ofV_wf y _ (Vals.gather_wf h (Lang.PF.toV_wf Sl _ hS))
+
+/-- **`Tab.levelShapes` keeps `Lang.PF.WFOn`**: by `shapeGather_wf` (`hS` of `Tab.rollF_wf`). -/
+theorem Tab.levelShapes_wf {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols false F m} {L : Levels} {a c : USize}
+    {Sl : Lang.PF.Cols false F c} (h : Tab.levelShapes S L a c = .ok Sl) (hS : Lang.PF.WFOn S fun _ => True) :
+    Lang.PF.WFOn Sl fun _ => True := by
+  unfold Tab.levelShapes at h
+  obtain ⟨p, hp, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨ix, hix, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨rr, hr, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨y, hy, h⟩ := Except.bind_eq_ok'.1 h
+  rw [← Except.ok.inj h]
+  exact shapeGather_wf hy hS
+
 /-- **The arity words `ms` of a level are the `X` counts of its shape rows**: word `r` of `ms = kgather c ix L.T L.m` is
 `F.Sh.2` of row `r` of `Tab.levelShapes` (`har` is `levels_arity`). -/
 theorem levelArity_word {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols false F m} {L : Levels} {a c : USize}
