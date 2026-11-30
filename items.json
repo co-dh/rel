@@ -5540,15 +5540,14 @@
   },
   {
     "id": "FIXF-R7",
-    "mark": "○",
-    "sha": null,
+    "mark": "✓",
+    "sha": "1f3a255",
     "deps": [
       "FIXF-R6"
     ],
     "content": "R7: `GenK.cata` picks the path; drop `places ≤ 1`.",
-    "note": "`GenK.cata` runs the relation step where `F.places ≤ 1` (today), else the function step; a level where a node has no image or two falls back to the node path (`GenK.hylo`). This is §8.7 step 4 (\"选路\") with the node path as the relation path for many places. Sound by R6 and `GenK.cata_sound`. Sonnet.",
-    "what": "让 GenK.cata 自己选路：一个像用快路，其余回到节点路径，并去掉「至多一个位置」的限制。",
-    "hold": "merged 1f3a255; waits for main-build-r7 before ✓"
+    "note": "`GenK.cata` runs the relation step where `F.places ≤ 1` (today), else the function step; a level where a node has no image or two falls back to the node path (`GenK.hylo`). This is §8.7 step 4 (\"选路\") with the node path as the relation path for many places. Sound by R6 and `GenK.cata_sound`. Sonnet. 2026-11-30: GenK.cataLevels picks the path; function path at >1 X place with node fallback (also on any error in the rounds); cata_wf/cata_sound lose hpl (1f3a255).",
+    "what": "让 GenK.cata 自己选路：一个像用快路，其余回到节点路径，并去掉「至多一个位置」的限制。"
   },
   {
     "id": "FIXF-R4t",
