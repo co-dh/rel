@@ -143,11 +143,70 @@ theorem code2B_ok (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A : Obj
   obtain ⟨zz, hzz, rr, hrr⟩ := hP N Z hp hZ esZ vsZ pZ kZ gZ fZ hesZ haZ hkZ
   exact code2B_builds hT h63 A hxs hys hx hy h1 h2 hlt hp hZ hsh hesZ haZ hkZ hzz hrr hcZ hdZ hg1 hg2 hfo hkk
 
-/-- **The `colCat` answer as a `kscan .first` stream** (`colCatB_builds`' `hk`): `kscatter`/`.add` of the two shifted
-    columns is one concatenation stream. -/
-def ColCatScan : Prop :=
-  ∀ n₁ n₂ a b N c, colCat n₁ n₂ a b = .ok (N, c) →
-    ∃ f, kscan .first false .i64 .i64 N none [(n₁, a), (n₂, b)] [] [] = .ok (c, f)
+
+/-- `kscatter` reads its payload `e` as a valid column. -/
+theorem kscatter_valid_e {op : Kernel.Op} {m n : USize} {ix e o : Enc} {fill : UInt64}
+    (h : kscatter op m ix e n fill = .ok o) : Enc.Valid m e := by
+  unfold kscatter at h
+  split at h; · cases h
+  cases hi : foRWords "scatter: ix" m ix with
+  | error s => rw [hi] at h; cases h
+  | ok is' =>
+    cases he : foRWords "scatter: e" m e with
+    | error s => rw [hi, he] at h; cases h
+    | ok es' => exact (foRWords_valid _ _ _).2 _ he
+
+/-- A valid column holding no null is `Enc.WF` at `i64`. -/
+theorem wf_of_valid_plain {n : USize} {e : Enc} (hv : Enc.Valid n e) (hN : hasNul e = false) : Enc.WF .i64 n e := by
+  cases e with
+  | foR md pk =>
+    exact hv.wf (by decide) (fun h => absurd h (by decide)) fun b hb hn => by
+      rw [hasNul_foR_false.1 hN b hb] at hn; cases hn
+  | pos => simp [Enc.WF]
+
+/-- **`colCat` as a `kscan .first` stream** (`colCatB_builds`' `hk`): the `kscatter`/`.add` of the two shifted columns is
+    the one concatenation of their words. -/
+theorem colCat_scan {n₁ n₂ N : USize} {a b c : Enc} (h : colCat n₁ n₂ a b = .ok (N, c)) (ha : hasNul a = false)
+    (hb : hasNul b = false) :
+    ∃ f, kscan .first false .i64 .i64 N none [(n₁, a), (n₂, b)] [] [] = .ok (c, f) := by
+  have hraw := colCat_raw h ha hb
+  unfold colCat at h
+  obtain ⟨N', hcat, h⟩ := except_bind_ok h
+  obtain ⟨sh, hsh, h⟩ := except_bind_ok h
+  obtain ⟨s1, hs1, h⟩ := except_bind_ok h
+  obtain ⟨s2, hs2, h⟩ := except_bind_ok h
+  obtain ⟨o', ho, h⟩ := except_bind_ok h
+  have h' := Except.ok.inj h; simp only [Prod.mk.injEq] at h'
+  obtain ⟨rfl, rfl⟩ := h'
+  have hWa := wf_of_valid_plain (kscatter_valid_e hs1) ha
+  have hWb := wf_of_valid_plain (kscatter_valid_e hs2) hb
+  have hNn := catRows_ok hcat
+  have hW : ∀ p ∈ [(n₁, a), (n₂, b)], Enc.WF .i64 p.1 p.2 := by
+    intro p hp; simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> assumption
+  obtain ⟨hco, -, -, hsz, -⟩ := colMap_enc ho
+  refine ⟨_, (kscan_stream (w := 8) rfl (by decide) hW (by simp) (by simpa using hNn.symm)).trans
+    (congrArg Except.ok (Prod.ext ?_ rfl))⟩
+  refine Eq.trans ?_ hco.symm
+  have hn1 := hasNul_flags hWa
+  have hn2 := hasNul_flags hWb
+  rw [ha] at hn1; rw [hb] at hn2
+  have hnul : ((streamNul [(n₁, a), (n₂, b)]).any (· != 0)) = false := by
+    simp [streamNul, Array.any_append, ← hn1, ← hn2]
+  have hsr : streamRaw .i64 [(n₁, a), (n₂, b)] = Enc.raw .i64 n₁ a ++ Enc.raw .i64 n₂ b := by simp [streamRaw]
+  unfold streamEnc
+  rw [hnul]
+  simp only [Bool.false_eq_true, if_false]
+  congr 1
+  have hsa := raw_size_wf (s := .i64) (by decide) hWa
+  have hsb := raw_size_wf (s := .i64) (by decide) hWb
+  refine Array.ext (by simp [hsr, hsz, hsa, hsb, hraw.1]) fun i h1 h2 => ?_
+  have e := hraw.2 i (by omega)
+  rw [Array.getElem?_eq_getElem h2, Option.getD_some] at e
+  simp only [Array.getElem_map, hsr, cutBit, show (QAtomicType.i64 = .u1) = False from by decide, if_false, e]
+  by_cases hi : i < n₁.toNat
+  · rw [if_pos hi, Array.getElem_append_left (by omega), Array.getElem?_eq_getElem (by omega), Option.getD_some]
+  · rw [if_neg hi, Array.getElem_append_right (by omega), Array.getElem?_eq_getElem (by omega), Option.getD_some]
+    simp [hsa]
 
 /-- The mask `colMap .eq` of a null-free count column against `0` is the plan's `kscan .eq` against the zero column, and
     `whereCol` of it agrees with the plan's `whereB` (its words are `0`/`1`, `whereCol_agree`). -/
@@ -177,10 +236,10 @@ theorem eqZero_total {kb : USize} {cnt m : Enc} (hc : hasNul cnt = false)
 /-- The kernel facts `ldivBitsB_builds` leaves open for `Tab.ldivBits R S UB UC` (`CodePre` of the joined sides,
     `bitMatrix`'s, `Tab.ofBits`' and the `eq` mask's agreement with the plan are `codePre_total`, `bitMatrixAgree_total`,
     `matAgree_total`, `eqZero_total`; `R.n + S.n < 2^63` is `compGroups`' guard): the `2^63` bounds of the `code2` joins
-    over `UB`, `UC`, `colCat`'s answer read as one `kscan .first` stream (`colCatB_builds`' `hk`), and the count `E` of
+    over `UB`, `UC` (`colCat`'s stream is `colCat_scan`), and the count `E` of
     the groups no `R` row holds keeping `R.n + E` below `2^63`. -/
 def LdivBitsPre {A B C : Obj} (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop :=
-  R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63 ∧ ColCatScan ∧
+  R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63 ∧
   ∀ kb cnt m E eb, colMap .first kb cnt cnt .i64 .i64 [] [(.eq, 0)] = .ok m → whereCol kb m = .ok (E, eb) →
     R.n.toNat + E.toNat < 2 ^ 63
 
@@ -203,7 +262,7 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) :
     ∃ fg', Builds abiOf fg fg' (Plan.ldivBitsB R' S' UB' UC' >>= kk) rs out := by
-  obtain ⟨hlt2, hlt3, hCat, hEbd⟩ := hpre
+  obtain ⟨hlt2, hlt3, hEbd⟩ := hpre
   simp only [Tab.ldivBits] at hc
   obtain ⟨⟨kb, kc, o, ⟨NB, zb, rb⟩, ⟨NC, zc, rc⟩⟩, hm, hof⟩ := except_bind_ok hc
   unfold Tab.ldivMat at hm
@@ -333,7 +392,7 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
     hzr hone2E hcut hg2 hrt) fun Er ebr R10 hEr hebr hE10 => ?_
   have E10 : Extends R3 R10 := fun h => hE10 (E9 h)
   dsimp only
-  refine colCatB_builds hT ho3 (E10 (X3 hRn)) hEr (E10 hbR) hebr hRE hcat1 (hCat _ _ _ _ _ _ hcat1) ?_
+  refine colCatB_builds hT ho3 (E10 (X3 hRn)) hEr (E10 hbR) hebr hRE hcat1 (colCat_scan hcat1 (Vals.code2_plain h2).1 (Tab.whereCol_plain hwh)) ?_
   intro fg11 R11 N1 gd1 hF11 hG11 hO11 hE11 hN1 hgd1
   simp only [show wordOf = u64B from rfl]
   have hF11' := FExt.trans hF3 hF11
@@ -356,7 +415,7 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
   have E12 : Extends R11 R12 := hE12
   refine Builds.bind1F (Free.constB _ _) (constB_builds (E12 hEr1) hwa hce') fun cE R13 hcE hE13 => ?_
   have E13 : Extends R11 R13 := fun h => hE13 (E12 h)
-  refine colCatB_builds hT hO11 (E13 hRn1) (E13 hEr1) (E13 hAr1) hcE hRE hcat2 (hCat _ _ _ _ _ _ hcat2) ?_
+  refine colCatB_builds hT hO11 (E13 hRn1) (E13 hEr1) (E13 hAr1) hcE hRE hcat2 (colCat_scan hcat2 (Vals.code2_plain h1).1 (colConst_plain hce).2) ?_
   intro fg14 R14 N2' ix' hF14 hG14 hO14 hE14 hN2 hix
   dsimp only
   have E14 : Extends R11 R14 := fun h => hE14 (E13 h)
@@ -373,13 +432,13 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
   have E16 : Extends R11 R16 := fun h => hE16 (E15 h)
   refine Builds.bind1F (Free.constB _ _) (constB_builds (E16 hUCn1) hwb hcu') fun cU' R17 hcU' hE17 => ?_
   have E17 : Extends R11 R17 := fun h => hE17 (E16 h)
-  refine colCatB_builds hT hO15 (E17 hSn1) (E17 hUCn1) (E17 hAs1) hcU' hlt3 hcat3 (hCat _ _ _ _ _ _ hcat3) ?_
+  refine colCatB_builds hT hO15 (E17 hSn1) (E17 hUCn1) (E17 hAs1) hcU' hlt3 hcat3 (colCat_scan hcat3 (Vals.code2_plain h1).2.1 (colConst_plain hcu).2) ?_
   intro fg18 R18 NS' r' hF18 hG18 hO18 hE18 hNS hr
   dsimp only
   have E18 : Extends R11 R18 := fun h => hE18 (E17 h)
   have hF18' := FExt.trans hF15' hF18
   have hG18' := hG15'.trans hG18
-  refine colCatB_builds hT hO18 (E18 hSn1) (E18 hUCn1) (E18 hcS1) (E18 hcU1) hlt3 hcat4 (hCat _ _ _ _ _ _ hcat4) ?_
+  refine colCatB_builds hT hO18 (E18 hSn1) (E18 hUCn1) (E18 hcS1) (E18 hcU1) hlt3 hcat4 (colCat_scan hcat4 (Vals.code2_plain h3).1 (Vals.code2_plain h3).2.1) ?_
   intro fg19 R19 N4' c' hF19 hG19 hO19 hE19 hN4 hc
   dsimp only
   have E19 : Extends R11 R19 := fun h => hE19 (E18 h)
