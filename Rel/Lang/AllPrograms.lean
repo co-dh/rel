@@ -118,6 +118,7 @@ import Rel.Programs.Aop.A6_1_RelSet
 import Rel.Programs.Aop.A6_2
 import Rel.Programs.Aop.A6_3
 import Rel.Programs.Aop.A6_5
+import Rel.Programs.Aop.A6_TreeTip
 import Rel.Programs.Aop.A6_6b_SortConcrete
 import Rel.Programs.Aop.A6_6c_ISort
 import Rel.Programs.Aop.A6_6e_Quicksort
