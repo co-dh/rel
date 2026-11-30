@@ -361,6 +361,7 @@ def hylo (A B : Obj) (what : String) (ch : Rel A A) (φ : Tab A B → Rel A B) :
 def cata (F : Lang.PF Obj true) (B : Obj) (h : Rel (F.app fun _ => B) B) : Rel (.fix F) B :=
   ofVals _ _ fun X => do
     ValsB.treeCheck X fun _ => true
+    Tab.cataSizes X
     let L ← Tab.levels X
     let X₀ ← Tab.cataRounds (Tab.cataRelStep X L h) L.nlev (← Tab.zero)
     Tab.rootOf X L X₀

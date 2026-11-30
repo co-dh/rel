@@ -203,6 +203,22 @@ def Tab.levels {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) : Except
       pure ⟨T, r', k, g, f, c, s⟩
     | (vs, _) => throw s!"levels: kasc returned {vs.length} columns for one key"
 
+/-- `a + f 0 + … + f (k - 1)`, a loop (the proofs' `List.range` sum would allocate the list). -/
+def sumBelow (f : Nat → Nat) : Nat → Nat → Nat
+  | 0, a => a
+  | k + 1, a => sumBelow f k (a + f k)
+
+/-- **The sizes the level run's proofs need**: the cell count `n`, the payload size `m` and the sum of the cell widths below
+`2^63` (`Vals.WF` bounds none of them as a `Nat`); a larger input throws, so no run reads a wrapped `USize`. -/
+def Tab.cataSizes {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) : Except String Unit :=
+  match X with
+  | ⟨m, lo, hi, _, _⟩ =>
+    let los := ColB.rowsImpl (o := false) lo; let his := ColB.rowsImpl (o := false) hi
+    let w := sumBelow (fun i => ((his[i]?.getD 0).toInt.toNat - (los[i]?.getD 0).toInt.toNat)) n.toNat 0
+    if 2 ^ 63 ≤ n.toNat ∨ 2 ^ 63 ≤ m.toNat ∨ 2 ^ 63 ≤ w then
+      throw s!"cata: {n} cells, {m} payload rows, {w} node rows: past 2^63"
+    else pure ()
+
 /-- Nodes `N L L` and `N N L L L` (preorder, depths `0 1 1`, `0 1 2 2 1`): cell 0 the whole tree, cell 1 its first
 subtree. -/
 def binT : Vals (.fix Bin) 2 := ⟨5, Arr.ofFn .i64 2 fun j => if j.1 = 0 then 0 else 1,
