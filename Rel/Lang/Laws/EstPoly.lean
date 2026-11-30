@@ -19,16 +19,21 @@ variable {A B : Obj}
 def pDen (S : Core.Rel (Obj.El A) (Obj.El B)) : Core.Rel (Obj.El (.arr A)) (Obj.El (.arr B)) :=
   fun xs ys => (∀ c ∈ ys, ∃ a ∈ xs, S a c) ∧ ∀ a ∈ xs, ∃ c ∈ ys, S a c
 
-/-- The call of the program's `P(S) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°` (variable `k` the argument, constant `c` at objects `os`). -/
-def Tm.pCall (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (S : Tm A B) : Tm (.arr A) (.arr B) :=
-  .arg (.call [k] c cv os (.meet (.rdiv (.comp .id (.comp .mem (.var k))) (.comp .id .mem) .id .id)
-    (.conv (.rdiv (.comp .id (.comp .mem (.conv (.comp .id (.var k))))) (.comp .id .mem) .id .id)))) S
+/-- The body of the program's `P(S) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°` at the term `S`, its converse written `T` (`𝟙 S` in a call, `S` where
+    `P(S)` is inlined as an argument). -/
+def Tm.pBody (S T : Tm A B) : Tm (.arr A) (.arr B) :=
+  .meet (.rdiv (.comp .id (.comp .mem S)) (.comp .id .mem) .id .id)
+    (.conv (.rdiv (.comp .id (.comp .mem (.conv T))) (.comp .id .mem) .id .id))
 
-theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B) :
-    (Tm.pCall k c cv os S).den ρ = pDen (S.den ρ) := by
+/-- The call of the program's `P(S)` (variable `k` the argument, constant `c` at objects `os`). -/
+def Tm.pCall (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (S : Tm A B) : Tm (.arr A) (.arr B) :=
+  .arg (.call [k] c cv os (Tm.pBody (.var k : Tm A B) (.comp .id (.var k)))) S
+
+theorem Tm.pBody_den (ρ : Val) (S T : Tm A B) (hT : T.den ρ = S.den ρ) :
+    (Tm.pBody S T).den ρ = pDen (S.den ρ) := by
   funext xs ys
   apply propext
-  simp only [Tm.pCall, Tm.den, Tm.argDen, Val.args, Val.bind_apply, pDen]
+  simp only [Tm.pBody, Tm.den, pDen, hT]
   constructor
   · rintro ⟨h1, h2⟩
     have hA := (rdivDen_iff.1 h1).1
@@ -36,7 +41,7 @@ theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name
     refine ⟨fun c hc => ?_, fun a ha => ?_⟩
     · obtain ⟨_, rfl, a, ha, hS⟩ := hA c ⟨ys, rfl, hc⟩
       exact ⟨a, ha, hS⟩
-    · obtain ⟨_, rfl, c, hc, _, rfl, hS⟩ := hB a ⟨xs, rfl, ha⟩
+    · obtain ⟨_, rfl, c, hc, hS⟩ := hB a ⟨xs, rfl, ha⟩
       exact ⟨c, hc, hS⟩
   · rintro ⟨hA, hB⟩
     refine ⟨rdivDen_iff.2 ⟨fun c ⟨_, hm, hc⟩ => ?_, .inr ⟨⟨xs, rfl⟩, ⟨ys, rfl⟩⟩⟩,
@@ -46,7 +51,13 @@ theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name
       exact ⟨xs, rfl, a, ha, hS⟩
     · subst hm
       obtain ⟨c, hc, hS⟩ := hB a ha
-      exact ⟨ys, rfl, c, hc, a, rfl, hS⟩
+      exact ⟨ys, rfl, c, hc, hS⟩
+
+theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B) :
+    (Tm.pCall k c cv os S).den ρ = pDen (S.den ρ) := by
+  simp only [Tm.pCall, Tm.den, Tm.argDen, Val.args]
+  rw [Tm.pBody_den _ _ _ (by simp [Tm.den, Core.Rel.id_comp])]
+  simp [Tm.den, Val.bind_apply]
 
 /-- **`pEst`**: with `TQ` transitive, a member `b` of a `TQ`-extreme `ys` of the extremes of each `xs ∈ xss` is `TQ`-below
     every `c` of the union `z` of `xss`: `c` is in some `xs`, whose extreme `y ∈ ys` is `TQ`-below `c` and `b` is below `y`. -/
@@ -194,15 +205,15 @@ theorem fold1_exists_trans (ρ : Val) : ∀ yss : List (List B.El), yss ≠ [] �
         (.inr ⟨c, hc, (Tm.transS_den ρ y c zs).2 ⟨_, rfl, hz⟩⟩)⟩
 
 /-- **`transLax`** as the program elaborates it, `S` the variable `0`: `P(F(S)) trans ⊑ trans F(P(S))`. -/
-theorem Tm.transLax_den {A B : Obj} {k₁ k₂ k₃ k₄ : Nat} {c₁ c₂ c₃ c₄ : Lean.Name}
-    {cv₁ cv₂ cv₃ cv₄ : Option Lean.Name} {os₁ os₂ os₃ os₄ : List Obj} (ρ : Val) :
+theorem Tm.transLax_den {A B : Obj} {k₁ k₂ k₃ : Nat} {c₁ c₂ c₃ : Lean.Name}
+    {cv₁ cv₂ cv₃ : Option Lean.Name} {os₁ os₂ os₃ : List Obj} (ρ : Val) :
     Core.Rel.le
       (Tm.den ρ ((Tm.pCall k₁ c₁ cv₁ os₁ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).comp
         (Tm.transCall k₂ c₂ cv₂ os₂ B)))
       (Tm.den ρ ((Tm.transCall k₃ c₃ cv₃ os₃ A).comp
-        ((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg (Tm.pCall k₄ c₄ cv₄ os₄ (Tm.var 0 : Tm A B))))) := by
+        ((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0))))) := by
   refine Core.Rel.le_iff.2 fun xss zs h => ?_
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.comp, Tm.pCall_den, Tm.transCall, Tm.fold1CallAt_den] at h ⊢
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.comp, Tm.pCall_den, Tm.pBody_den _ _ _ rfl, Tm.transCall, Tm.fold1CallAt_den] at h ⊢
   obtain ⟨yss, ⟨hP1, hP2⟩, hz⟩ := h
   obtain ⟨hne, hlen, hcol⟩ := transCols_of_fold1 ρ yss zs hz
   have hxne : xss ≠ [] := by
