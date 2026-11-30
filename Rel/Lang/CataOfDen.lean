@@ -2,6 +2,7 @@ module
 
 public import Rel.Lang.Laws.Lambek
 public import Rel.Run.Lang.TmGen
+public import Rel.RepAlpha
 
 @[expose] public section
 
@@ -29,3 +30,82 @@ theorem Tm.Peel.den {A B : Obj} {t u : Tm A B} (h : Tm.Peel t u) (ρ : Val) : t.
   | @call _ _ _ b _ hb _ ih =>
     rw [← ih]
     exact (Tm.den_congr b (Val.args [] []) ρ fun i hi => by rw [hb] at hi; cases hi).1
+
+open Core.Rel in
+/-- Shape rows the map `n` of a `Tm.CMap` relates have one count of `X` places: `n` is `𝟙` at an `X` place and keeps
+    the branch of a sum. -/
+theorem Tm.CMap.sh_len {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
+    {m : Tm (F.app fun _ => S) (F'.app fun _ => S)} {n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)}
+    (c : Tm.CMap S F F' m n) (ρ : Val) :
+    ∀ u w, n.den ρ u w → F'.Sh.2 (PF.shOf F' w) = F.Sh.2 (PF.shOf F u) := by
+  induction c with
+  | one | const | X => intro _ _ _; rfl
+  | prod _ _ _ _ _ ih₁ ih₂ =>
+    intro u w h
+    simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph] at h
+    obtain ⟨⟨_, rfl, h₁⟩, ⟨_, rfl, h₂⟩⟩ := h
+    have := ih₁ _ _ h₁; have := ih₂ _ _ h₂
+    simp only [PF.shOf]; omega
+  | sum _ _ _ _ _ _ _ ih₁ ih₂ =>
+    intro u w h
+    simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at h
+    rcases h with ⟨x, rfl, y, h₁, rfl⟩ | ⟨x, rfl, y, h₂, rfl⟩
+    · exact ih₁ _ _ h₁
+    · exact ih₂ _ _ h₂
+
+open Core.Rel in
+/-- **`m = F(f, 𝟙)` (`Tm.CMap`) relates two elements exactly when its map `n` relates their shape rows and their `X`
+    places are equal** (`PF.split`). The prod case splits `l₁ ++ l₂` by the lengths `Tm.CMap.sh_len` makes equal. -/
+theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
+    {m : Tm (F.app fun _ => S) (F'.app fun _ => S)} {n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)}
+    (c : Tm.CMap S F F' m n) (ρ : Val) : ∀ (y : F.El S.El) (v : F'.El S.El),
+    m.den ρ (F.toEl y) (F'.toEl v) ↔
+      ((graph (PF.shOf F))° ≫ n.den ρ ≫ graph (PF.shOf F')) (F.split y).1 (F'.split v).1 ∧
+        (F.split y).2 = (F'.split v).2 := by
+  induction c with
+  | one h =>
+    intro y v; rw [h.den]; cases y; cases v
+    simp [Tm.den, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, PF.split, PF.toEl]
+    exact ⟨(), trivial⟩
+  | const m =>
+    intro y v
+    simp [Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, PF.split, PF.toEl, PF.shOf]
+  | X h =>
+    intro y v; rw [h.den]
+    simp [Tm.den, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, PF.split, PF.toEl]
+    exact fun _ => ⟨(), trivial⟩
+  | prod h h₁ h₂ c₁ c₂ ih₁ ih₂ =>
+    intro y v; obtain ⟨a, b⟩ := y; obtain ⟨c, d⟩ := v
+    rw [h.den]; simp only [Tm.den, Core.Rel.rpair]; rw [h₁.den, h₂.den]
+    simp only [Tm.den, Core.Rel.comp, Core.Rel.graph, PF.toEl, exists_eq_left]
+    rw [ih₁ a c, ih₂ b d]
+    simp only [PF.split]
+    refine ⟨fun ⟨⟨⟨u₁, e₁, w₁, n₁', e₃⟩, l₁⟩, ⟨⟨u₂, e₂, w₂, n₂', e₄⟩, l₂⟩⟩ =>
+      ⟨⟨(u₁, u₂), Prod.ext e₁ e₂, (w₁, w₂), ⟨⟨_, rfl, n₁'⟩, ⟨_, rfl, n₂'⟩⟩, Prod.ext e₃ e₄⟩, by rw [l₁, l₂]⟩,
+      fun ⟨⟨u, e, w, ⟨⟨_, hx₁, n₁'⟩, ⟨_, hx₂, n₂'⟩⟩, e'⟩, l⟩ => ?_⟩
+    subst hx₁ hx₂
+    simp only [Core.Rel.recip, Core.Rel.graph, PF.shOf, Prod.mk.injEq] at e e'
+    obtain ⟨e₁, e₂⟩ := e; obtain ⟨e₃, e₄⟩ := e'
+    obtain ⟨l₁, l₂⟩ := List.append_inj l (by
+      rw [PF.split_len, PF.split_len, e₁, e₃]; exact (c₁.sh_len ρ _ _ n₁').symm)
+    exact ⟨⟨⟨_, e₁, _, n₁', e₃⟩, l₁⟩, ⟨⟨_, e₂, _, n₂', e₄⟩, l₂⟩⟩
+  | sum h h₁ k₁ h₂ k₂ c₁ c₂ ih₁ ih₂ =>
+    intro y v
+    rw [h.den]; simp only [Tm.den]; rw [h₁.den, h₂.den]; simp only [Tm.den]; rw [k₁.den, k₂.den]
+    rcases y with a | a <;> rcases v with c | c <;>
+      simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, PF.toEl, PF.split, PF.shOf]
+    all_goals simp [ih₁, ih₂, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
+    · intro _
+      refine ⟨fun ⟨x, e, y, hn, e'⟩ => ⟨.inl x, congrArg Sum.inl e, .inl y, .inl ⟨x, rfl, y, hn, rfl⟩,
+        congrArg Sum.inl e'⟩, fun ⟨x, e, y, hn, e'⟩ => ?_⟩
+      rcases hn with ⟨x, rfl, y, hn, rfl⟩ | ⟨x, rfl, y, hn, rfl⟩
+      · exact ⟨x, Sum.inl.inj e, y, hn, Sum.inl.inj e'⟩
+      · simp at e
+    · intro x e y hn e'; rcases hn with ⟨_, rfl, _, _, rfl⟩ | ⟨_, rfl, _, _, rfl⟩ <;> simp at e e'
+    · intro x e y hn e'; rcases hn with ⟨_, rfl, _, _, rfl⟩ | ⟨_, rfl, _, _, rfl⟩ <;> simp at e e'
+    · intro _
+      refine ⟨fun ⟨x, e, y, hn, e'⟩ => ⟨.inr x, congrArg Sum.inr e, .inr y, .inr ⟨x, rfl, y, hn, rfl⟩,
+        congrArg Sum.inr e'⟩, fun ⟨x, e, y, hn, e'⟩ => ?_⟩
+      rcases hn with ⟨x, rfl, y, hn, rfl⟩ | ⟨x, rfl, y, hn, rfl⟩
+      · simp at e
+      · exact ⟨x, Sum.inr.inj e, y, hn, Sum.inr.inj e'⟩
