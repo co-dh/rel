@@ -116,10 +116,11 @@ theorem levelArity_word {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols fal
     (hms : kgather c ix L.T L.m = .ok ms) (hc : c.toNat < 2 ^ 63) (hn : hasNul L.row = false) (hnm : hasNul L.m = false)
     (haT : a.toNat + c.toNat ≤ L.T.toNat)
     (har : ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
-      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64) (r : Fin c.toNat) :
+      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 ∧ F.Sh.2 (Lang.PF.row S i) < 2 ^ 63)
+    (r : Fin c.toNat) :
     (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64 := by
   obtain ⟨i, h1, h2⟩ := Tab.levelShapes_row hSl hc hn haT r
-  obtain ⟨i', h1', h2'⟩ := har (a.toNat + r.1) (by have := r.2; omega)
+  obtain ⟨i', h1', h2', -⟩ := har (a.toNat + r.1) (by have := r.2; omega)
   have : i = i' := Fin.ext (by omega)
   subst this
   rw [levelGather_word hp hix hc haT hms hnm r.1 r.2, h2', h2]
@@ -219,6 +220,36 @@ theorem onGt_zero {c K : USize} {ms kk o' o : Enc} {k : UInt64} (hk : k.toNat < 
   rw [← USize.toNat_inj, USize.toNat_zero, hl, List.length_eq_zero_iff, List.filter_eq_nil_iff]
   simp only [List.mem_range, decide_eq_true_eq, Nat.not_lt]
 
+/-- **A tree has no row owing more children than it has rows**: with `k` owed at the start and `m` at the end, `k` and
+every row's count are at most the rows left plus `m` (the owed count falls by one per row). -/
+theorem treeNeed_ar_le {S : Type} (ar : S → Nat) : ∀ (l : List S) (k m : Nat), treeNeed ar k l = some m →
+    k ≤ l.length + m ∧ ∀ x ∈ l, ar x ≤ l.length + m
+  | [], k, m, h => by simp only [treeNeed, Option.some.injEq] at h; simp [h]
+  | s :: l, 0, m, h => by simp [treeNeed] at h
+  | s :: l, k + 1, m, h => by
+    simp only [treeNeed] at h
+    obtain ⟨h1, h2⟩ := treeNeed_ar_le ar l (k + ar s) m h
+    refine ⟨by simp only [List.length_cons]; omega, fun x hx => ?_⟩
+    rcases List.mem_cons.1 hx with rfl | hx
+    · simp only [List.length_cons]; omega
+    · have := h2 x hx; simp only [List.length_cons]; omega
+
+theorem TreeOK_ar_le {S : Type} {ar : S → Nat} {l : List S} (h : TreeOK ar l) : ∀ x ∈ l, ar x ≤ l.length :=
+  fun x hx => by have := (treeNeed_ar_le ar l 1 0 h).2 x hx; omega
+
+theorem sliceRows_mem {α : Type} {o : Bool} {n m : USize} (lo hi : ColB o .i64 n) (i : Fin n.toNat) (r : Fin m.toNat → α)
+    (j : Fin m.toNat) (h1 : (ColB.get lo i).toInt ≤ (j.1 : Int)) (h2 : (j.1 : Int) < (ColB.get hi i).toInt) :
+    r j ∈ sliceRows lo hi i r := by
+  simp only [sliceRows, List.mem_filterMap]
+  exact ⟨j, List.mem_finRange j, by simp [h1, h2]⟩
+
+theorem sliceRows_length_le {α : Type} {o : Bool} {n m : USize} (lo hi : ColB o .i64 n) (i : Fin n.toNat)
+    (r : Fin m.toNat → α) : (sliceRows lo hi i r).length ≤ m.toNat := by
+  have := List.length_filterMap_le (fun j : Fin m.toNat =>
+    if (ColB.get lo i).toInt ≤ (j.1 : Int) ∧ (j.1 : Int) < (ColB.get hi i).toInt then some (r j) else none)
+    (List.finRange m.toNat)
+  simpa [sliceRows] using this
+
 /-- **The arity words of `Tab.levels`** (`L.m`, item 1): sorted row `q` has payload row `i < m` (word `L.row[q]`) and arity word
 the `X` count `F.Sh.2` of that shape row, so `kgather` of `L.m` at `a + r` is the arity of `Tab.levelShapes_row`'s row `r`. -/
 theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
@@ -231,9 +262,9 @@ theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : La
     (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
     (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
     ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
-      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 := by
+      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 ∧ F.Sh.2 (Lang.PF.row S i) < 2 ^ 63 := by
   obtain ⟨g, Fs, hg, hT, -, -, -, -, -, -, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs h
-  obtain ⟨-, -, hbd, -, -⟩ := hwf
+  obtain ⟨-, -, hbd, -, htr⟩ := hwf
   have hb : ∀ i, SN i ≤ EN i ∧ SN i < 2 ^ 63 ∧ (EN i ≤ m.toNat ∨ EN i = SN i) := by
     intro i
     subst hSN hEN
@@ -260,12 +291,69 @@ theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : La
   have hlt : SN i + u < m.toNat := by omega
   have har := fix_ar (F := F) (f := S) (n := n.toNat) (SN := SN) (EN := EN) (ds := Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) hb
     (g.getD q 0) hgq
-  refine ⟨⟨SN i + u, hlt⟩, ?_, ?_⟩
+  refine ⟨⟨SN i + u, hlt⟩, ?_, ?_, ?_⟩
   · rw [hr, e1]
     simp only
     have : SN i + u < 2 ^ 64 := by omega
     rw [Nat.toUInt64, UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)]
   · rw [hm, har, e1]
     simp only [Lang.PF.arAt, hlt, ↓reduceDIte]
+  · -- the node's slice is one tree (`TreeOK`), so no row owes more children than the slice has rows
+    have hbi := hbd ⟨i, hi⟩ trivial
+    have hS1 : (ColB.get (o := false) (t := .i64) lo ⟨i, hi⟩).toInt = (SN i : Int) := by
+      rw [hSN, cellWord_get lo hi]; exact (Int.toNat_of_nonneg hbi.1).symm
+    have hS2 : (ColB.get (o := false) (t := .i64) up ⟨i, hi⟩).toInt = (EN i : Int) := by
+      rw [hEN, cellWord_get up hi]; exact (Int.toNat_of_nonneg (Int.le_trans hbi.1 hbi.2.1)).symm
+    have hle := (hb i).1
+    have hmem := sliceRows_mem (o := false) lo up ⟨i, hi⟩ (Lang.PF.row S) ⟨SN i + u, hlt⟩ (by rw [hS1]; show (SN i : Int) ≤ ((SN i + u : Nat) : Int); omega)
+      (by rw [hS2]; show ((SN i + u : Nat) : Int) < (EN i : Int); omega)
+    have h1 := TreeOK_ar_le (htr ⟨i, hi⟩ trivial) _ hmem
+    have h2 := sliceRows_length_le (o := false) lo up ⟨i, hi⟩ (Lang.PF.row S)
+    omega
+
+/-- A sum of naturals as a word is the sum of their words' naturals. -/
+theorem sum_toUInt64 : ∀ l : List Nat, l.sum.toUInt64 = (l.map fun x : Nat => x.toUInt64.toNat).sum.toUInt64
+  | [] => rfl
+  | x :: l => by
+    have ih := sum_toUInt64 l
+    simp only [List.sum_cons, List.map_cons]
+    show UInt64.ofNat (x + l.sum) = UInt64.ofNat (x.toUInt64.toNat + (l.map fun x : Nat => x.toUInt64.toNat).sum)
+    rw [UInt64.ofNat_add, UInt64.ofNat_add, UInt64.ofNat_toNat]
+    exact congrArg (UInt64.ofNat x + ·) ih
+
+/-- **The level starts and the `s` words of `Tab.levels`** (item 2): with `Fs` the first sorted row of each level, level `j`
+is `[Fs[j], Fs[j+1])` (`Levels.bounds_eq`, `Fs[nlev]` read as `T`), sorted row `q` has level word `j` with `Fs[j] ≤ q`, and
+its `s` word is the sum of the arity words `L.m` of the rows of its level before it. -/
+theorem levels_side {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
+    {S : Lang.PF.Cols false F m} {L : Levels} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+    (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
+    (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
+    (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
+    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
+    (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
+    (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
+    ∃ Fs : List Nat, L.nlev = Fs.length ∧
+      (∀ l (hl : l < Fs.length), ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat = Fs[l] ∧
+        a'.toNat = (Fs ++ [L.T.toNat]).getD (l + 1) 0 ∧ c.toNat = (Fs ++ [L.T.toNat]).getD (l + 1) 0 - Fs[l]) ∧
+      ∀ q < L.T.toNat, ∃ j, ∃ hj : j < Fs.length, (raw .i64 L.T L.lev)[q]?.getD 0 = j.toUInt64 ∧ Fs[j] ≤ q ∧
+        (raw .i64 L.T L.s)[q]?.getD 0 =
+          ((List.range (q - Fs[j])).map fun i => ((raw .i64 L.T L.m)[Fs[j] + i]?.getD 0).toNat).sum.toUInt64 := by
+  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, -, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs h
+  refine ⟨Fs, hnl, fun l hl => ?_, fun q hqT => ?_⟩
+  · have := Levels.bounds_eq hT hnl hfw hmono hFs l hl
+    rw [← hT] at this
+    exact this
+  rw [hT] at hqT
+  obtain ⟨hlev, -, -, hj, hFq, hsw⟩ := hq q hqT
+  refine ⟨_, hj, hlev, hFq, ?_⟩
+  rw [hsw, sum_toUInt64]
+  congr 2
+  rw [List.map_map]
+  refine List.map_congr_left fun i hi => ?_
+  have hi' := List.mem_range.1 hi
+  have hlt : Fs[(xs.getD (g.getD q 0) (0, 0)).1] + i < xs.length := by omega
+  obtain ⟨-, -, hw, -⟩ := hq _ hlt
+  rw [hw]; rfl
 
 end Rel
