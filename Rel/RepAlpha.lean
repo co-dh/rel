@@ -440,11 +440,11 @@ theorem alphaDepth_spec {B : Obj} {n : USize} {z : Arr .i64 n} {cs : List (Vals 
               (·.1)).headD 0 = ((Enc.raw .i64 m d.enc)[SN i.1]?.getD 0).toInt64 := by
           rw [hk, List.range'_succ]
           simp only [List.map_cons, List.headD_cons, dif_pos hS]
-          simp [ValsB.row, ColB.get, Arr.get_i64]
+          simp [ValsB.row, ColB.get, Arr.get_i64]; rfl
         rw [hh]; rfl
-    have wY : Vals.WF Y := Vals.cells_dense_wf hb' hse hw hex hY trivial
+    have wY : Vals.WF Y := Vals.cells_dense_wf (f := d) hb' hse hw hex hY trivial
     obtain ⟨-, rC, dC⟩ := Vals.cat_row h₁ wZ wY
-    obtain ⟨wD, dD, rD⟩ := ih Z₁ h (fun c hc' => hc c (List.mem_cons_of_mem _ hc')) (Vals.cat_wf h₁ wZ wY) dC
+    obtain ⟨wD, dD, rD⟩ := ih (fun c hc' => hc c (List.mem_cons_of_mem _ hc')) Z₁ h (Vals.cat_wf h₁ wZ wY) dC
     refine ⟨wD, dD, fun i => ?_⟩
     rw [rD, rC, hrY i]; simp only [List.map_cons, List.flatten_cons, List.append_assoc]
 
@@ -647,14 +647,14 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
         sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) := by
       simp only [ValsB.row, sliceRows_map]; congr 1; funext j; exact (Lang.PF.ofV_row g j).symm
     rw [← hz, rZ i, Vals.tau_row h₀ hn]
-    simp only [List.map_append, List.map_cons, List.map_nil, List.map_flatten, List.map_map, Function.comp_def,
+    simp only [List.map_cons, List.map_flatten, List.map_map, Function.comp_def,
       List.singleton_append]
     rfl
   -- read through `e`, it is `α(e)`'s preorder
   have hl : ∀ i e, F.toEl e = ValsB.row X i → sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) = (F.alpha e).1 := by
     intro i e he
     obtain ⟨e₁, e₂⟩ := s i trivial e he
-    rw [hS i, e₂]; simp only [ValsB.row, e₁, Lang.PF.alpha, List.singleton_append]
+    rw [hS i, e₂]; simp only [e₁, Lang.PF.alpha]
   refine ⟨⟨trivial, trivial, hb, Lang.PF.ofV_wf g _ wg.2, fun i _ => ?_, fun i _ => ?_⟩, fun i e he => ?_⟩
   · obtain ⟨e, he⟩ := F.toEl_surj (ValsB.row X i)
     rw [hl i e he]; exact (F.alpha e).2
@@ -716,7 +716,7 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
       cases L with
       | nil => simp at hk
       | cons q L =>
-        simp only [List.map_cons, List.headD_cons, List.getElem_map] at hD ⊢
+        simp only [List.map_cons, List.headD_cons] at hD ⊢
         exact i64 _ _ (by omega) (by omega)
     rw [hSW, hDW, List.length_map]; exact hR.2
   · simp only [ValsB.row, Obj.treeOf]
