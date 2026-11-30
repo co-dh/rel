@@ -379,13 +379,15 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
   rw [dif_pos rfl] at h
   simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
   obtain ⟨wr, kc, -, s⟩ := Lang.PF.unroll_spec F F X (fun _ => True) (fun _ _ => trivial) hX r cs hu
-  obtain ⟨⟨-, -, hb, wg⟩, rZ⟩ := Vals.cat_foldlM cs Z₀ _ hf (Vals.tau_wf h₀ hn ⟨trivial, wr⟩) kc
+  obtain ⟨⟨-, -, hb, wg⟩, rZ⟩ := Vals.cat_foldlM cs Z₀ _ hf (Vals.tau_wf h₀ hn ⟨trivial, wr⟩)
+    fun c hc => (kc c hc).1
   -- the owned slice of row `i` read as shape rows is `α(e)`'s preorder
   have hl : ∀ i e, F.toEl e = ValsB.row X i → sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) = (F.alpha e).1 := by
     intro i e he
     obtain ⟨e₁, e₂⟩ := s i trivial e he
     have hz : List.map (fun p => Lang.PF.shOf F p.2)
-        (ValsB.row (o := false) (A := .arr (.prod .long (F.app fun _ => .one))) ⟨m, lo, hi, (d', g)⟩ i) =sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) := by
+        (ValsB.row (o := false) (A := .arr (.prod .long (F.app fun _ => .one))) ⟨m, lo, hi, (d', g)⟩ i) =
+        sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) := by
       simp only [ValsB.row, sliceRows_map]; congr 1; funext j; exact (Lang.PF.ofV_row g j).symm
     rw [← hz, rZ i, Vals.tau_row h₀ hn]
     simp only [List.map_append, List.map_cons, List.map_nil, List.map_flatten, List.map_map, Function.comp_def]
