@@ -9,6 +9,7 @@ public import Rel.Lang.PlanSpecSelect
 public import Rel.Lang.PlanSpecComp
 public import Rel.Lang.PlanSpecPrefix
 public import Rel.Lang.PlanSpecNone
+public import Rel.Lang.PlanSpecBlocks
 public import Rel.Lang.PlanSpecCross
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
@@ -383,6 +384,11 @@ def RanPre {a b : Obj} (R : Tab a b) : Prop :=
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 R.n (some z) [(R.n, z), (R.n, g)] [] [] = .ok r
 
+/-- **`RanPre` holds** of every table: the `max` scan over `kseen`'s groups (`zMax_ok`), as `canOK_total`. -/
+theorem ranPre_total {a b : Obj} (R : Tab a b) : RanPre R := by
+  obtain ⟨z, hz, hr⟩ := zMax_ok R.n
+  exact ⟨z, hz, fun _ _ _ _ g _ _ _ hks => hr g (kseen_g hks).1 (kseen_g hks).2⟩
+
 /-- The kernel facts `selBody_builds` takes (all but `TagOff`) of the tables `R`, `S` that `Tab.select kp` selects. -/
 def SelPre {a b : Obj} (kp : USize → Enc → Enc → Except String Enc) (R S : Tab a b) : Prop :=
   R.n.toNat + S.n.toNat < 2 ^ 63 ∧
@@ -566,13 +572,8 @@ structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC :
     ∃ k, colConst K r.n.toUInt64 = .ok k ∧ ∃ o, colMap .add K q k = .ok o
   whereC : ∀ Kv cnt d bits M sel, colMap .eq Kv cnt d = .ok bits → whereCol Kv bits = .ok (M, sel) →
     WhereAgree Kv M bits sel
-  ranUB : RanPre UB
-  ranR : RanPre r
-  ranUC : RanPre UC
   sel : ∀ RU RR, UB.ran = .ok RU → r.ran = .ok RR → SelPre (fun m _ mx => colMap .not m mx mx) RU RR
   cross : ∀ (V : Tab B B) (WC : Tab C C) Tv x' y', Vals.cross V.key WC.key = .ok ⟨Tv, x', y'⟩ → CrossPre Tv WC.n
-  can : ∀ (P : Tab B C) (V : Tab B B) (WC : Tab C C) Tv x' y', Vals.cross V.key WC.key = .ok ⟨Tv, x', y'⟩ →
-    ∀ Cc, Tab.concat P ⟨Tv, x', y'⟩ = .ok Cc → CanOK Cc
 
 /-! `ldivOfB` then `kk`, cut into the continuations of its stages. Each stage theorem states its goal with `kk` innermost
 and `bind_assoc` cannot commute `kk` into `ldivOfB`'s pair matches (`simp` turns them into projections that the
@@ -723,8 +724,8 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
     (Mv := M) (x' := x') (y' := y') (yk := yk) (yv := yv) (U := U) (r' := r') (ub := ub) (uc := uc) (P := P)
     (fg := fg4) (rs := R3) hRv hbv hcv (ColsOf.shape B hWk hPk) (ColsOf.shape C hWc hPv) (mapM_extends hE3 gRv)
     (hE3 hrn) (mapM_extends hE3 gBv) (hE3 hubn) (mapM_extends hE3 gCv) (hE3 hucn) hPr hran1 hran2 hran3 hdiff hcr
-    (hTot.hunion _ V WC Tv x' y' Cr U hcr hcr' hU) hTot.ranUB hTot.ranR hTot.ranUC (hTot.sel RU RR hran1 hran2)
-    (hTot.cross V WC Tv x' y' hcr) (hTot.can _ V WC Tv x' y' hcr) ho4 ?_
+    (hTot.hunion _ V WC Tv x' y' Cr U hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (hTot.sel RU RR hran1 hran2)
+    (hTot.cross V WC Tv x' y' hcr) (fun Cc _ => canOK_total Cc) ho4 ?_
   intro fg5 W' R5 he5 hf5 ho5 hex5 hsk hsv hr5'
   obtain ⟨ys, rfl⟩ := Extends.exists_app fun h => hex5 (hE3 h)
   exact hkk0 fg5 W' ys (FExt.trans (FExt.trans (FExt.trans he he3) he4) he5) (hf.trans (hf3.trans (hf4.trans hf5))) ho5
