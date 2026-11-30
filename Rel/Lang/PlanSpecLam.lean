@@ -899,13 +899,38 @@ theorem lamTail_builds {A B : Obj} {Mv Nv kv nv pn : USize} {D : Vals A nv} {Pv 
 existential: `funV_builds` takes `hb` (`Grows`) and `hty` (via `Typed.cloTys`) of the body, `Typed.funV` the typing at
 every `m` below the captured registers. -/
 
-theorem lamB_body (B : Obj) (n : Nat) (X : Cols) (R : TabB) :
-    ∃ b : Nat → Cols → List TabB → Bld TabB, lamB B n X R = funV n X [R] b ∧ (∀ n X Ts, Grows (b n X Ts)) ∧
+/-- The lambda of `lamB` (`EmitC`), named so that `funVR_builds` can read the body it builds: `lamB_eq` is `rfl`, so a
+    change of `lamB` that this copy does not follow fails there. -/
+def lamBody (B : Obj) (n : Nat) (X : Cols) (Rs : List TabB) : Bld TabB := do
+  let [R] := Rs | throw "Λ: not one table"
+  let r ← canonT R
+  let (N, sh) ← catB n r.n
+  guard (← call1 (kernel% USize.decLt) #[N, ← lit (.size (2 ^ 63))]) "lam: rows past 2^63" #[N]
+  let (k, g, f, p) ← ascSeenB N (← concatB N n r.n sh X r.key)
+  let nc ← constB N (← u64B n)
+  let cD ← scatterB .add N g (← mapB .lt N p nc) k
+  let pay ← ite (← call1 (kernel% USize.decEq) #[r.n, ← lit (.size 0)]) (do pure (#[r.n] ++ (← regsOf r.val).toArray))
+    (do
+      let ix ← mapB .max N (← mapB .sub N p nc) (← wordsB N 0)
+      pure (#[N] ++ (← regsOf (← gatherCols N ix r.n r.val)).toArray))
+  let m ← constB k (← u64B (← nth pay 0 "if"))
+  let lo ← mapB .min k (← mapB .add k f cD) m
+  let hi ← mapB .min k (← mapB .add k f (← scatterB .add N g (← wordsB N 1) k)) m
+  let (M, sel) ← whereB k (← mapB .lt k (← wordsB k 0) cD)
+  let iD ← gatherB M (← gatherB M sel k f) N p
+  let (pv, _) ← withRegs r.val (pay.toList.drop 1)
+  canonT ⟨M, ← gatherCols M iD n X,
+    [.arr "" (← nth pay 0 "if") (← gatherB M sel k lo) (← gatherB M sel k hi) (← repath B ".e" pv)]⟩
+
+theorem lamB_eq (B : Obj) (n : Nat) (X : Cols) (R : TabB) : lamB B n X R = funV n X [R] (lamBody B) := rfl
+
+theorem lamB_body (B : Obj) :
+    (∀ n X Ts, Grows (lamBody B n X Ts)) ∧
       ∀ m n X Ts, m ≤ n → AllGe m (Cols.regs X) → AllGe m (Ts.flatMap TabB.regs) →
-        Typed m (fun U => AllGe m U.regs) (b n X Ts) := by
-  unfold lamB
-  refine ⟨_, rfl, fun n X Rs => ?_, fun m n X Rs hn hX hR => ?_⟩
-  · rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
+        Typed m (fun U => AllGe m U.regs) (lamBody B n X Ts) := by
+  refine ⟨fun n X Rs => ?_, fun m n X Rs hn hX hR => ?_⟩
+  · unfold lamBody
+    rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
     · exact Grows.throw _
     · refine (Grows.canonT R').bind fun r => (Grows.catB _ _).bind fun ⟨N, sh⟩ => ?_
       refine (Grows.lit _).bind fun l => (Grows.call1 _ _).bind fun c => (Grows.guard _ _ _).bind fun _ => ?_
@@ -929,7 +954,8 @@ theorem lamB_body (B : Obj) (n : Nat) (X : Cols) (R : TabB) :
         (Grows.nth _ _ _).bind fun p1 => (Grows.gatherB _ _ _ _).bind fun lo' => (Grows.gatherB _ _ _ _).bind
         fun hi' => (Grows.repath _ _ _).bind fun pv' => Grows.canonT _
     · exact Grows.throw _
-  · rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
+  · unfold lamBody
+    rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
     · dsimp only; exact Typed.throw _
     · dsimp only
       have hR1 : AllGe m (TabB.regs R') := fun a ha => hR a (by simpa using ha)
