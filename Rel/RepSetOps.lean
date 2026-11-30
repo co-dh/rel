@@ -730,15 +730,18 @@ theorem foldl_or01 : ∀ (l : List UInt64), (∀ x ∈ l, x = 0 ∨ x = 1) → �
     rw [this.2]
     rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> simp
 
+/-- The `m` words of `mn` and of `mx` are all `0` or `1`: what a `select` `keep` may rely on. -/
+def Flags01 (m : USize) (mn mx : Enc) : Prop :=
+  ∀ G < m.toNat, ((Enc.raw .i64 m mn)[G]?.getD 0 = 0 ∨ (Enc.raw .i64 m mn)[G]?.getD 0 = 1) ∧
+    ((Enc.raw .i64 m mx)[G]?.getD 0 = 0 ∨ (Enc.raw .i64 m mx)[G]?.getD 0 = 1)
+
 /-- **The per-group flags of `select` are `0`/`1` words**: the `and` and `or` of a group's tags (`groupFold` over the
 tags `kgather`ed into sorted order) read only `tagged_ok`'s `0`/`1` tags, so `keep` is only ever shown `0`/`1` words —
 needing no well-formedness of `R`, `S`. -/
 theorem select_flags01 {R S C : Tab k v} {tag p ts g f seg mn mx : Enc} {m : Nat} {es : List (AscKey × Enc)}
     (hCt : R.tagged S = .ok (C, tag)) (hts : kgather C.n p C.n tag = .ok ts) (hr : kseen C.n es = .ok (m, g, f))
     (hsg : seenSeg C.n f m.toUSize = .ok seg) (hmn : groupFold .and C.n g seg m.toUSize 1 ts = .ok mn)
-    (hmx : groupFold .or C.n g seg m.toUSize 0 ts = .ok mx) :
-    ∀ G < m.toUSize.toNat, ((Enc.raw .i64 m.toUSize mn)[G]?.getD 0 = 0 ∨ (Enc.raw .i64 m.toUSize mn)[G]?.getD 0 = 1) ∧
-      ((Enc.raw .i64 m.toUSize mx)[G]?.getD 0 = 0 ∨ (Enc.raw .i64 m.toUSize mx)[G]?.getD 0 = 1) := by
+    (hmx : groupFold .or C.n g seg m.toUSize 0 ts = .ok mx) : Flags01 m.toUSize mn mx := by
   obtain ⟨-, -, -, htag, hTN⟩ := tagged_ok hCt
   have hts' := kgather_plain hts hTN
   obtain ⟨his, -, -, -⟩ := raw_kgather _ _ _ _ _ hts
@@ -763,6 +766,7 @@ theorem select_flags01 {R S C : Tab k v} {tag p ts g f seg mn mx : Enc} {m : Nat
     exact hw q
   have hfmn := (groupFold_ok (fn := (· &&& ·)) (fun _ _ => rfl) hr hsg hmn).2.2
   have hfmx := (groupFold_ok (fn := (· ||| ·)) (fun _ _ => rfl) hr hsg hmx).2.2
+  unfold Flags01
   intro G hG
   rw [hfmn G hG, hfmx G hG]
   exact ⟨(foldl_and01 _ (hl01 G) 1 (.inr rfl)).1, (foldl_or01 _ (hl01 G) 0 (.inl rfl)).1⟩
