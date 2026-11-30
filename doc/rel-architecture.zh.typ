@@ -797,7 +797,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     `Λ` 把 lax natural `∋ᶠ : F ⇝ id` 变成 `Λ(∋ᶠ) : F ⇝ E`（`T` 上即 `setify = Λ(∋)`），对函数 `f` 严格自然：`F(f) Λ(∋ᶠ) = Λ(∋ᶠ) E(f)`；`τ = Λ(𝟙) : id ⇝ E` 同理],
     [已有的认证定理（索引中名字含 lax、natural）：`prefixLaxNatural` `movesLax` `zipLax` `fold1Lax` `zipNatural`
     `singleton_natural`（`τ`，前提 `f` 是函数）；`E` 的 relator 律 `EDen_comp` `EDen_union` `EDen_absorb`；`∋` `est` `front` 有含义与若干律
-    （`Tm.mem_den` `Tm.est_den` `Tm.front_den` `estMap_den` `fmapEstCompLeFmapEpsComp`）。缺：对函子泛型的陈述（每条都写死在 list 的 `F` 或 `E` 上）。
+    （`Tm.mem_den` `Tm.est_den` `Tm.front_den` `estMap_den` `fmapEstCompLeFmapEpsComp`）。对函子泛型的陈述现在有两条：`hyloLax`、`hyloFusion`（`Rel/Lang/Laws/HyloUP.lean`；`hyloFusion` 带 `hyloUP` 的前提 mem/loc/wf）；list 的 `mapDen_id` `mapDen_comp` `mapDen_recip` `mapDen_mono` 是 `listRelator` 的实例，`foldrDen_fusion` `Tm.foldr_fusion_den` `Tm.fold_fusion_den` 是 `hyloFusion` 的实例。仍写死在 list 上的三条各有原因：`Tm.prodComp_den`（`prodComp` 对常量 `E` 泛型，`gmapComp_den` 固定了 `E`，两者不是同一陈述）、`transW` 与 `tauEstR`（`fold1Lax` 的前提在同一程序内按陈述原文查找，不改前提查找就不能换成泛型版）。
     未逐条读：`∋` `est` `front` 是否已有形如 `F(R) φ ⊑ φ G(R)` 的定理（索引里没有以 lax 命名的），步骤 3 先核对],
 )
 
@@ -886,7 +886,7 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
 
 == 取代什么、保留什么
 
-- 取代：`hyloG` 的「从两个类型猜 `G`」→ 显式 `PF`；`foldUP` `foldrUP` `forest_ind` 三份各自的归纳 → `hyloUP` 与 `hyloInd` 的特例；relator 定律今天只有 list 的一份：它是 type functor `T` 的，留下；对 `PF` 的一份是新加的，不取代它；两份与 `×` `+` 的律都成为 `Relator` 的实例（P5 = L；`E` 是 lax，不是），陈述不变；
+- 取代：`hyloG` 的「从两个类型猜 `G`」→ 显式 `PF`；`foldUP` `foldrUP` `forest_ind` 三份各自的归纳 → `hyloUP` 与 `hyloInd` 的特例；list 的三条 fusion → `hyloFusion` 的特例，四条 `mapDen_*` → `listRelator` 的实例；relator 定律今天只有 list 的一份：它是 type functor `T` 的，留下；对 `PF` 的一份是新加的，不取代它；两份与 `×` `+` 的律都成为 `Relator` 的实例（P5 = L；`E` 是 lax，不是），陈述不变；
   `fix F` 的值的布局「节点表加根键」→ 树的数组布局（§8.7）；`⦇h⦈` 在 `fix F` 的值上的运行「`GenK.hylo` 读 `α°` 这张表」→ 适用时按层运行 `Tab.cataRounds`（✅ 986fbaa、1f3a255，§8.7），否则仍走 `GenK.hylo` 读 `α°`（节点路径，决定 D）。
 - 保留：`Tm` 的 28 个构造子（P1 = U：加叶子 `α` ✅ 3f80c85）；`fold` `foldr` `mu` 的运行（`Tab.foldRounds`、`Tab.muLin`、`Tab.fixOn`）；5 个 kernel；数组布局；
   `hylo(c, h)` 在键上余代数 `c` 上的运行 `GenK.hylo`（P10 = X：原样保留；它的两处 `Tab.mu` 与环检查 `Tab.nu` 不变）；
