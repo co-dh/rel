@@ -582,7 +582,8 @@ theorem cell_root {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int)
     {xs : List (Nat × Nat)} (hxs : xs = cellForest ar rs ds n SN EN) (h : DepthForest xs)
     (hb : ∀ i < n, EN i ≤ rs.size ∨ EN i = SN i)
     (ht : ∀ i < n, TreeOK ar (rowSlice rs.toList (SN i) (EN i - SN i))) {i : Nat} (hi : i < n) (hu : SN i < EN i) :
-    ∃ v < xs.length, cellRow n SN (fun j => EN j - SN j) v = SN i ∧ dp xs v = 0 ∧ size xs v = EN i - SN i := by
+    ∃ v < xs.length, v = ((List.range i).map fun j => EN j - SN j).sum ∧ cellRow n SN (fun j => EN j - SN j) v = SN i ∧
+      dp xs v = 0 ∧ size xs v = EN i - SN i := by
   obtain ⟨b, hbs⟩ : ∃ b, b = ((List.range i).map fun j => EN j - SN j).sum := ⟨_, rfl⟩
   have hu0 : 0 < EN i - SN i := by omega
   have hrs : EN i ≤ rs.size := by have := hb i hi; omega
@@ -596,7 +597,7 @@ theorem cell_root {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int)
     simp only [rowSlice, List.length_take, List.length_drop, Array.length_toList]; omega
   have hs2 : (rowSlice rs.toList (SN i) (size xs (b + 0))).length = size xs (b + 0) := by
     simp only [rowSlice, List.length_take, List.length_drop, Array.length_toList]; omega
-  refine ⟨b, ?_, ?_, ?_, ?_⟩
+  refine ⟨b, ?_, hbs, ?_, ?_, ?_⟩
   · have := sum_range_mono (fun j => EN j - SN j) (show i + 1 ≤ n by omega)
     simp only [sum_range_succ'] at this
     rw [hlen]; omega
@@ -607,6 +608,69 @@ theorem cell_root {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int)
     rw [← hxs, ← hbs] at this
     unfold dp; rw [Nat.add_zero] at this; rw [this]; simp
   · rw [Nat.add_zero] at hlu hs2; omega
+
+/-- Strictly increasing lists with the same members are equal. -/
+theorem sorted_ext : ∀ {l l' : List Nat}, l.Pairwise (· < ·) → l'.Pairwise (· < ·) → (∀ x, x ∈ l ↔ x ∈ l') → l = l'
+  | [], [], _, _, _ => rfl
+  | [], y :: _, _, _, h => absurd ((h y).2 (List.mem_cons_self ..)) (by simp)
+  | x :: _, [], _, _, h => absurd ((h x).1 (List.mem_cons_self ..)) (by simp)
+  | x :: l, y :: l', hl, hl', h => by
+    have hxy : x = y := by
+      rcases List.mem_cons.1 ((h x).1 (List.mem_cons_self ..)) with e | hx'
+      · exact e
+      · rcases List.mem_cons.1 ((h y).2 (List.mem_cons_self ..)) with e | hy'
+        · exact e.symm
+        · have := (List.pairwise_cons.1 hl').1 x hx'
+          have := (List.pairwise_cons.1 hl).1 y hy'
+          omega
+    subst hxy
+    congr 1
+    refine sorted_ext (List.pairwise_cons.1 hl).2 (List.pairwise_cons.1 hl').2 fun z => ?_
+    constructor
+    · intro hz
+      have hxz := (List.pairwise_cons.1 hl).1 z hz
+      rcases List.mem_cons.1 ((h z).1 (List.mem_cons_of_mem _ hz)) with e | e
+      · omega
+      · exact e
+    · intro hz
+      have hxz := (List.pairwise_cons.1 hl').1 z hz
+      rcases List.mem_cons.1 ((h z).2 (List.mem_cons_of_mem _ hz)) with e | e
+      · omega
+      · exact e
+
+/-- **Level 0 of a cell forest lists the roots of its nonempty cells**, in cell order: a node of depth `0` is the first node
+of a cell (the rest of the cell lies inside the root's `size`, `size_spec`), at `Σ_{<i} width`. -/
+theorem levelOf_zero_cells {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (n : Nat) (SN EN : Nat → Nat)
+    {xs : List (Nat × Nat)} (hxs : xs = cellForest ar rs ds n SN EN) (h : DepthForest xs)
+    (hb : ∀ i < n, EN i ≤ rs.size ∨ EN i = SN i)
+    (ht : ∀ i < n, TreeOK ar (rowSlice rs.toList (SN i) (EN i - SN i))) :
+    levelOf xs 0 = ((List.range n).filter fun i => SN i < EN i).map fun i => ((List.range i).map fun j => EN j - SN j).sum := by
+  have hlen : xs.length = ((List.range n).map fun j => EN j - SN j).sum := by
+    rw [hxs, cellForest_length ar rs ds n SN EN hb, cellNodes_length]
+  apply sorted_ext
+  · exact List.pairwise_filter.2 (List.Pairwise.imp (fun h _ _ => h) List.pairwise_lt_range)
+  · rw [List.pairwise_map, List.pairwise_filter]
+    refine List.Pairwise.imp_of_mem (fun {a b} ha hb' hab h1 _ => ?_) List.pairwise_lt_range
+    have := sum_range_mono (fun j => EN j - SN j) (show a + 1 ≤ b by omega)
+    simp only [sum_range_succ'] at this
+    simp only [decide_eq_true_eq] at h1
+    omega
+  · intro p
+    simp only [levelOf, List.mem_filter, List.mem_range, beq_iff_eq, List.mem_map, decide_eq_true_eq]
+    constructor
+    · rintro ⟨hp, hd⟩
+      obtain ⟨i, hi, h1, h2⟩ := exists_run (fun j => EN j - SN j) n p (hlen ▸ hp)
+      have hu : SN i < EN i := by simp only at h2; omega
+      obtain ⟨v, hv, hvs, -, hdv, hsz⟩ := cell_root ar rs ds n SN EN hxs h hb ht hi hu
+      refine ⟨i, ⟨hi, hu⟩, ?_⟩
+      refine Classical.byContradiction fun hne => ?_
+      have := (size_spec hv).2.2.1 p (by omega) (by omega)
+      unfold dp at this hdv
+      omega
+    · rintro ⟨i, ⟨hi, hu⟩, rfl⟩
+      obtain ⟨v, hv, hvs, -, hdv, -⟩ := cell_root ar rs ds n SN EN hxs h hb ht hi hu
+      rw [← hvs]
+      exact ⟨hv, hdv⟩
 
 end Rel
 
