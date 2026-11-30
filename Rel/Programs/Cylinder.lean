@@ -21,12 +21,9 @@ rel_program cylinder where
        each position `k` of the first row, is the set `Λ` of the `k`-th components; `ix` relates a row to each
        `(k, x)` with `x` at position `k`. `P` is the power relator of B&dM §5.4 (Egli-Milner). -/
 
-    up : [α] ⟶ [α] ≜ ⟨drop({(∗,1)}), at(0) τ⟩cat
-    down : [α] ⟶ [α] ≜ ⟨take({(∗,-1)}) at(0) τ, drop({(∗,-1)})⟩cat
     moves : [α] ⟶ [[α]] ≜ ⟦up, 𝟙, down⟧
     cp : α×[β] ⟶ [α×β] ≜ Λ(𝟙×∋)    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
     trans : fix(NE([α])) ⟶ [[α]] ≜ ⦇F(τ), zip F(cons)⦈    -- B&dM p.269: the rows laid out as columns, cut at the shortest
-    P(S : α ⟶ β) : [α] ⟶ [β] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- each member of the target has an S-preimage in the source, and each of the source an S-image in the target
 
     /- `gen` (table `vec-defn-cyl`): the new column's squares each in front of every candidate path of their three
        neighbours. `⦇gen⦈` and `⦇Q⦈` are folds over the non-empty array of columns, from the last column (one

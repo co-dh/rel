@@ -256,21 +256,23 @@ theorem Tm.cutLit_lastAt (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.
 def Tm.movesCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr (.arr B)) :=
   .comp (B := .prod (.arr B) (.arr (.arr B)))
     (.pair
-      (.comp (B := .prod (.arr B) (.arr B))
+      (Tm.call [] `Rel.Programs.listFix.up (some `Rel.Programs.listFix.up.conv) os
+        (.comp (B := .prod (.arr B) (.arr B))
         (.pair (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
             ["0100000000000000010000000000000000000000000000000100000000000000",
               "000000000000008001000000000000000a0000000000000000"])
-          (.comp (B := B) Tm.headAt (.prim (rowOf "τ")))) (.prim (rowOf "cat")))
+          (.comp (B := B) Tm.headAt (.prim (rowOf "τ")))) (.prim (rowOf "cat"))))
       (.comp (B := .prod (.arr B) (.arr (.arr B)))
         (.pair .id
-          (.comp (B := .arr B) (.comp (B := .prod (.arr B) (.arr B))
+          (.comp (B := .arr B) (Tm.call [] `Rel.Programs.listFix.down (some `Rel.Programs.listFix.down.conv) os
+            (.comp (B := .prod (.arr B) (.arr B))
             (.pair (.comp (B := B) (.comp (B := .arr B)
                 (Tm.cutLit B `Rel.Programs.prelude.take (some `Rel.Programs.prelude.take.conv) os 1 .outl .outr
                   ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
                     "000000000000008001000000000000000a0000000000000000"]) Tm.headAt) (.prim (rowOf "τ")))
               (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
                 ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
-                  "000000000000008001000000000000000a0000000000000000"])) (.prim (rowOf "cat")))
+                  "000000000000008001000000000000000a0000000000000000"])) (.prim (rowOf "cat"))))
             (.prim (rowOf "τ"))))
         (.prim (rowOf "cons"))))
     (.prim (rowOf "cons"))

@@ -41,6 +41,10 @@ rel_program listFix where
     theorem foldFusion(e : 1 ⟶ β, f : β×α ⟶ β, e' : 1 ⟶ γ, g : γ×α ⟶ γ, T : β ⟶ γ) if e T = e', f T = (T×𝟙) g then ⦇e, f⦈ T = ⦇e', g⦈ by Rel.Lang.Tm.fold_fusion_den  -- Freyd.Alg.relCata_fusion, 02-categories.typ:96
     theorem fmapFusion(f : α ⟶ β, e : 1 ⟶ γ, S : γ×β ⟶ γ) : F(f) ⦇e,S⦈ = ⦇e, (𝟙×f) S⦈ by Rel.Lang.Tm.fmap_fold_den
 
+    up : [α] ⟶ [α] ≜ ⟨drop({(∗,1)}), at(0) τ⟩cat
+    down : [α] ⟶ [α] ≜ ⟨take({(∗,-1)}) at(0) τ, drop({(∗,-1)})⟩cat
+    P(S : α ⟶ β) : [α] ⟶ [β] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- each member of the target has an S-preimage in the source, and each of the source an S-image in the target
+
     theorem consNat(S : α ⟶ β) : cons F(S) = (S×F(S)) cons := calc
       cons F(S)
         = := typeFunctor(S)
