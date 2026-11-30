@@ -304,3 +304,71 @@ theorem size_leaf {xs : List (Nat × Nat)} (h : DepthForest xs) {v : Nat} (hv : 
   have := List.length_pos_of_mem hmem
   omega
 
+/-- **Sibling order is level order** (the form `levels_block_children` states): the children of the `p`-th node `v` of its
+level are the slice of level `dp v + 1` from `s = Σ_{i<p} arity` of length `arity v`, in the same order. -/
+theorem kids_eq_slice {xs : List (Nat × Nat)} (h : DepthForest xs) {v p : Nat} (hp : (levelOf xs (dp xs v))[p]? = some v) :
+    kids xs v = ((levelOf xs (dp xs v + 1)).drop
+      (((levelOf xs (dp xs v)).take p).map fun i => (xs.getD i (0, 0)).2).sum).take (xs.getD v (0, 0)).2 := by
+  have hnd : (levelOf xs (dp xs v)).Nodup := List.nodup_range.filter _
+  obtain ⟨hlt, hv'⟩ := List.getElem?_eq_some_iff.1 hp
+  have hsplit : levelOf xs (dp xs v) = (levelOf xs (dp xs v)).take p ++ v :: (levelOf xs (dp xs v)).drop (p + 1) := by
+    have := List.take_append_drop p (levelOf xs (dp xs v))
+    rw [List.drop_eq_getElem_cons hlt, hv'] at this; exact this.symm
+  have hnd2 := hnd
+  rw [hsplit, List.nodup_append, List.nodup_cons] at hnd2
+  obtain ⟨_, ⟨hvs, _⟩, hdis⟩ := hnd2
+  have e := levels_parents h (dp xs v)
+  have hfl : (levelOf xs (dp xs v)).flatMap (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) =
+      ((levelOf xs (dp xs v)).take p).flatMap (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) ++
+        (List.replicate (xs.getD v (0, 0)).2 (some v) ++
+          ((levelOf xs (dp xs v)).drop (p + 1)).flatMap (fun i => List.replicate (xs.getD i (0, 0)).2 (some i))) := by
+    have := congrArg (fun l => l.flatMap fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) hsplit
+    simp only [List.flatMap_append, List.flatMap_cons] at this; exact this
+  rw [hfl] at e
+  obtain ⟨L1a, L1bc, hL1, hma, hmbc⟩ := List.map_eq_append_iff.1 e
+  obtain ⟨L1b, L1c, hbc, hmb, hmc⟩ := List.map_eq_append_iff.1 hmbc
+  have hlA : L1a.length = (((levelOf xs (dp xs v)).take p).map fun i => (xs.getD i (0, 0)).2).sum := by
+    have := congrArg List.length hma
+    simpa [List.length_flatMap, Function.comp_def] using this
+  have hlB : L1b.length = (xs.getD v (0, 0)).2 := by simpa using congrArg List.length hmb
+  have hA : L1a.filter (fun c => parentOf xs c == some v) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro c hc
+    have := congrArg (fun l => parentOf xs c ∈ l) hma
+    have hm : parentOf xs c ∈ ((levelOf xs (dp xs v)).take p).flatMap
+        (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) := by
+      rw [← hma]; exact List.mem_map_of_mem hc
+    obtain ⟨i, hi, hr⟩ := List.mem_flatMap.1 hm
+    have := (List.mem_replicate.1 hr).2
+    rw [this]
+    simp only [beq_iff_eq, Option.some.injEq]
+    exact fun e => hdis i hi v (by simp) e
+  have hC : L1c.filter (fun c => parentOf xs c == some v) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro c hc
+    have hm : parentOf xs c ∈ ((levelOf xs (dp xs v)).drop (p + 1)).flatMap
+        (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) := by
+      rw [← hmc]; exact List.mem_map_of_mem hc
+    obtain ⟨i, hi, hr⟩ := List.mem_flatMap.1 hm
+    have := (List.mem_replicate.1 hr).2
+    rw [this]
+    simp only [beq_iff_eq, Option.some.injEq]
+    exact fun e => hvs (e ▸ hi)
+  have hB : L1b.filter (fun c => parentOf xs c == some v) = L1b := by
+    rw [List.filter_eq_self]
+    intro c hc
+    have hm : parentOf xs c ∈ List.replicate (xs.getD v (0, 0)).2 (some v) := by
+      rw [← hmb]; exact List.mem_map_of_mem hc
+    simp [(List.mem_replicate.1 hm).2]
+  unfold kids
+  rw [hL1, hbc, List.filter_append, List.filter_append, hA, hB, hC, List.nil_append, List.append_nil,
+    List.drop_left' hlA, List.take_left' hlB]
+
+/-- The `j`-th child is the level's entry `s + j`: the position `levels_block_children` locates. -/
+theorem kids_getElem? {xs : List (Nat × Nat)} (h : DepthForest xs) {v p j : Nat}
+    (hp : (levelOf xs (dp xs v))[p]? = some v) (hj : j < (xs.getD v (0, 0)).2) :
+    (kids xs v)[j]? = (levelOf xs (dp xs v + 1))[(((levelOf xs (dp xs v)).take p).map fun i => (xs.getD i (0, 0)).2).sum + j]? := by
+  rw [kids_eq_slice h hp, List.getElem?_take, if_pos hj, List.getElem?_drop]
+
+end Rel
+
