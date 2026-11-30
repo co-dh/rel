@@ -2,6 +2,7 @@ import Rel.Programs.Prelude
 import Rel.Programs.ListFix
 import Rel.Lang.Laws.ListFix
 import Rel.Lang.Laws.EstPoly
+import Rel.Lang.Laws.AopA6_TreeTip
 
 /-! # Shortest paths on a cylinder, the list version
 
@@ -49,5 +50,19 @@ rel_program cylinderList where
     c : K ⟶ [[fix(NE(N))]] ≜ y genFold
     w : K ⟶ NE([N],[[fix(NE(N))]]) ≜ ⟨x at(0), c⟩ inr
     test w NE(𝟙, F(est(R))) Q ⊑ w gen F(est(R))
+
+    /- The laws `fusion` cites (p.182-183), each by its lemma. `lamLax`: `Λ(φ)` is lax natural from `G` to `P(S)`
+       (`setify` at `φ = ∋`, `moves` at `φ = up ∪ 𝟙 ∪ down`); `pEst`: the cheapest of the rows' cheapest; `alpha713`:
+       (7.13) at both summands of `α`; `neLax`: lax fusion of `⦇w, S⦈` on `fix(NE(A))`; `neComp`: `NE(𝟙,−)` is a functor,
+       as the curried `C(X) = [N] + ([N]×X)`, where `gmapComp` puts one relation at every position. -/
+
+    obj C(X) = [N] + ([N]×X)
+    -- listFix's `P` again: an imported pair-test constant is refused in a theorem row ("`P` is tested on the pairs it compares, not run")
+    P(S : α ⟶ β) : [α] ⟶ [β] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
+    theorem lamLax(G : α ⟶ α, φ : α ⟶ β, S : β ⟶ β) if dom(Λ(φ)) = 𝟙, G φ ⊑ φ S, G° φ ⊑ φ S° then G Λ(φ) ⊑ Λ(φ) P(S) by Rel.Lang.Tm.lamLax_den
+    theorem pEst(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ union est(S) by Rel.Lang.Tm.pEst_den
+    theorem alpha713(R : [α] ⟶ [α]) if NE(𝟙,R) ⊑ al R al° then NE(𝟙,est(R)) al ⊑ cp E(al) est(R) by Rel.Lang.Tm.alpha713_den
+    theorem neLax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
+    theorem neComp(A : α ⟶ β, B : β ⟶ γ) : C(A) C(B) = C(A B) by Rel.Lang.Tm.gmapComp_den(C)
 
 end Rel.Programs
