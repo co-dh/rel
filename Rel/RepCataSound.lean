@@ -151,6 +151,12 @@ theorem GenK.cata_wf {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B} 
     (Tab.zero_wf hz)
   exact (Tab.rootOf_spec ht wX wX₀).1
 
+/-- A `fix F` row's slice (`ValsB.row`) is the `rowSlice` of the payload rows `cata_run` reads (`cellWord` the cell bounds). -/
+theorem sliceRows_rowSlice {n m : USize} {F : PF Obj true} {lo up : Arr .i64 n} {S : PF.Cols false F m} (i : Fin n.toNat) :
+    sliceRows (o := false) lo up i (PF.row S) =
+      rowSlice (PF.rowsImpl S).toList (cellWord lo i.1) (cellWord up i.1 - cellWord lo i.1) := by
+  rw [sliceRows_eq, PF.rowsImpl_eq]; rfl
+
 /-- **`GenK.cata` represents `Y`** on every well-formed input (the sizes are `Tab.cataSizes`' guard), given the link `hlink` from a cell's
 slice-level fold to `Y` at the cell's value: `Y (X.row i) y ↔ foldRel H (slice of cell i) y` (FIXF-10f, `Obj.treeOf`). -/
 theorem GenK.cata_sound {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
