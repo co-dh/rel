@@ -424,5 +424,95 @@ theorem Typed.foldBody {E V : Obj} {peelB : TabB → Bld (TabB × TabB)} {step :
     · exact ht.1
     · exact ht.2.1 a ha
     · exact ht.2.2 a ha
+/-! # `lamB`'s body: `Grows` and `Typed`
+
+`lamB` is a `funV` whose body is a lambda inside the definition, so its facts are stated of that body `b` as an
+existential: `funV_builds` takes `hb` (`Grows`) and `hty` (via `Typed.cloTys`) of the body, `Typed.funV` the typing at
+every `m` below the captured registers. -/
+
+theorem lamB_body (B : Obj) (n : Nat) (X : Cols) (R : TabB) :
+    ∃ b : Nat → Cols → List TabB → Bld TabB, lamB B n X R = funV n X [R] b ∧ (∀ n X Ts, Grows (b n X Ts)) ∧
+      ∀ m n X Ts, m ≤ n → AllGe m (Cols.regs X) → AllGe m (Ts.flatMap TabB.regs) →
+        Typed m (fun U => AllGe m U.regs) (b n X Ts) := by
+  unfold lamB
+  refine ⟨_, rfl, fun n X Rs => ?_, fun m n X Rs hn hX hR => ?_⟩
+  · rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
+    · exact Grows.throw _
+    · refine (Grows.canonT R').bind fun r => (Grows.catB _ _).bind fun ⟨N, sh⟩ => ?_
+      refine (Grows.lit _).bind fun l => (Grows.call1 _ _).bind fun c => (Grows.guard _ _ _).bind fun _ => ?_
+      refine (Grows.concatB (Col.sizes X + 1) _ _ _ _ _ _ (Nat.lt_succ_self _)).bind fun cc =>
+        (Grows.ascSeenB _ _).bind fun ⟨k, g, f, p⟩ => ?_
+      refine (Grows.u64B _).bind fun u => (Grows.constB _ _).bind fun nc => (Grows.mapB _ _ _ _ _ _ _ _).bind
+        fun c1 => (Grows.scatterB _ _ _ _ _ _).bind fun cD => (Grows.lit _).bind fun z => (Grows.call1 _ _).bind
+        fun e => (Grows.ite ?_ ?_).bind fun pay => ?_
+      · rw [regsOf_eq, pure_bind]; exact Grows.pure _
+      · refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun s1 => (Grows.wordsB _ _).bind fun w0 =>
+          (Grows.mapB _ _ _ _ _ _ _ _).bind fun ix => (Grows.gatherCols _ _ _ _).bind fun gc => ?_
+        rw [regsOf_eq, pure_bind]; exact Grows.pure _
+      refine (Grows.nth _ _ _).bind fun p0 => (Grows.u64B _).bind fun u2 => (Grows.constB _ _).bind fun mm =>
+        (Grows.mapB _ _ _ _ _ _ _ _).bind fun s2 => (Grows.mapB _ _ _ _ _ _ _ _).bind fun lo =>
+        (Grows.wordsB _ _).bind fun w1 => (Grows.scatterB _ _ _ _ _ _).bind fun sc =>
+        (Grows.mapB _ _ _ _ _ _ _ _).bind fun s3 => (Grows.mapB _ _ _ _ _ _ _ _).bind fun hi =>
+        (Grows.wordsB _ _).bind fun w2 => (Grows.mapB _ _ _ _ _ _ _ _).bind fun s4 =>
+        (Grows.whereB _ _).bind fun ⟨M, sel⟩ => ?_
+      refine (Grows.gatherB _ _ _ _).bind fun t1 => (Grows.gatherB _ _ _ _).bind fun iD =>
+        (Grows.withRegs _ _).bind fun ⟨pv, rest⟩ => (Grows.gatherCols _ _ _ _).bind fun gX =>
+        (Grows.nth _ _ _).bind fun p1 => (Grows.gatherB _ _ _ _).bind fun lo' => (Grows.gatherB _ _ _ _).bind
+        fun hi' => (Grows.repath _ _ _).bind fun pv' => Grows.canonT _
+    · exact Grows.throw _
+  · rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
+    · dsimp only; exact Typed.throw _
+    · dsimp only
+      have hR1 : AllGe m (TabB.regs R') := fun a ha => hR a (by simpa using ha)
+      refine (Typed.canonT R' hR1).bind fun r hr => ?_
+      have hrn : m ≤ r.n := hr _ (by simp [TabB.regs])
+      have hrk : AllGe m (Cols.regs r.key) := fun a ha => hr a (by simp [TabB.regs, Cols.regs_append, ha])
+      have hrv : AllGe m (Cols.regs r.val) := fun a ha => hr a (by simp [TabB.regs, Cols.regs_append, ha])
+      refine (Typed.catB hn hrn).bind fun ⟨N, sh⟩ ⟨hN, hsh⟩ => ?_
+      dsimp only
+      refine (Typed.lit _).bind fun l hl => (Typed.call1 (args := #[N, l]) ?_).bind fun c hc =>
+        (Typed.guard hc (as := #[N]) ?_).bind fun _ _ => ?_
+      · intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption
+      · intro a ha; simp at ha; subst ha; exact hN
+      refine (Typed.concatBOf (S := []) (Col.sizes X + 1) N n r.n sh X r.key (Nat.lt_succ_self _) (.inl hN) hn hrn hX
+        hrk).bind fun cc hcc => ?_
+      refine (Typed.ascSeenB cc hN fun a ha => (hcc a ha).resolve_right (by simp)).bind
+        fun ⟨k, g, f, p⟩ ⟨hk, hg, hf, hp⟩ => ?_
+      dsimp only
+      refine Typed.u64B.bind fun u hu => Typed.constB.bind fun nc hnc => ?_
+      refine (Typed.mapB hN hp hnc).bind fun c1 hc1 => Typed.scatterB.bind fun cD hcD => ?_
+      refine (Typed.lit _).bind fun z hz => (Typed.call1 (args := #[r.n, z]) ?_).bind fun e he => ?_
+      · intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption
+      refine (Typed.ite he ?_ ?_).bind fun pay hpay => ?_
+      · rw [regsOf_eq, pure_bind]
+        exact Typed.pure fun a ha => by
+          simp at ha; rcases ha with rfl | ha
+          · exact hrn
+          · exact hrv a ha
+      · refine (Typed.mapB hN hp hnc).bind fun s1 hs1 => Typed.wordsB.bind fun w0 hw0 =>
+          (Typed.mapB hN hs1 hw0).bind fun ix hix => (Typed.gatherCols hN r.n r.val hrn hrv).bind fun gc hgc => ?_
+        rw [regsOf_eq, pure_bind]
+        exact Typed.pure fun a ha => by
+          simp at ha; rcases ha with rfl | ha
+          · exact hN
+          · exact hgc a ha
+      refine (Typed.nth hpay 0 _).bind fun p0 hp0 => Typed.u64B.bind fun u2 hu2 =>
+        Typed.constB.bind fun mm hmm => ?_
+      refine (Typed.mapB hk hf hcD).bind fun s2 hs2 => (Typed.mapB hk hs2 hmm).bind fun lo hlo => ?_
+      refine Typed.wordsB.bind fun w1 hw1 => Typed.scatterB.bind fun sc hsc =>
+        (Typed.mapB hk hf hsc).bind fun s3 hs3 => (Typed.mapB hk hs3 hmm).bind fun hi hhi => ?_
+      refine Typed.wordsB.bind fun w2 hw2 => (Typed.mapB hk hw2 hcD).bind fun s4 hs4 =>
+        (Typed.whereB hk hs4).bind fun ⟨M, sel⟩ ⟨hM, hsel⟩ => ?_
+      dsimp only
+      refine Typed.gatherB.bind fun t1 ht1 => Typed.gatherB.bind fun iD hiD => ?_
+      refine (Typed.withRegs r.val (pay.toList.drop 1) fun a ha =>
+        hpay a (Array.mem_toList_iff.1 (List.mem_of_mem_drop ha))).bind fun ⟨pv, rest⟩ ⟨hpv, hrest⟩ => ?_
+      dsimp only
+      refine (Typed.gatherCols hM n X hn hX).bind fun gX hgX => (Typed.nth hpay 0 _).bind fun p1 hp1 =>
+        Typed.gatherB.bind fun lo' hlo' => Typed.gatherB.bind fun hi' hhi' =>
+        (Typed.repath B ".e" pv hpv).bind fun pv' hpv' => Typed.canonT _ fun a ha => ?_
+      simp [TabB.regs, Cols.regs, Col.regs, Cols.regs_append] at ha
+      rcases ha with rfl | ha | rfl | rfl | rfl | ha <;> first | assumption | exact hgX _ ha | exact hpv' _ ha
+    · dsimp only; exact Typed.throw _
 
 end Rel.Lang.Plan
