@@ -1054,4 +1054,52 @@ theorem Grows.ldivOfB (r s UB UC : TabB) : Grows (Plan.ldivOfB r s UB UC) := by
   obtain ⟨T, x, y⟩ := q
   exact Grows.unionB _ _
 
+/-! ### `ldivSelB`'s plan function `ldivSelBody`, as `compSelBody` -/
+
+/-- `ldivSelB`'s plan function on the four tables `R`, `S`, `UB`, `UC`, named. -/
+def ldivSelBody (d : TabB → TabB → TabB → TabB → Bld TabB) (bits : Nat) (R S UB UC : TabB) : Bld TabB := do
+  let (_, _, _, _, ka, _, _, w) ← groupsB ⟨R.n, R.val, R.key⟩ S
+  let T := (← prefixB .add ka w).2
+  let big ← call1 (kernel% USize.decLt)
+    #[← call1 (kernel% USize.div) #[← call1 (kernel% USize.add) #[ka, ← lit (.size 2)], ← lit (.size Tab.rowBits.toUSize)], T]
+  let win ← andB big do
+    bitsWinB bits T (← call1 (kernel% USize.add) #[ka, ← lit (.size 1)]) (← code2B R.n UB.n R.val UB.val).1
+      (← code2B S.n UC.n S.val UC.val).1
+  iteT win R.val S.val (funT4 "ldivBits" ldivBitsB R S UB UC) (funT4 "ldivSel" d R S UB UC)
+
+theorem ldivSelB_eq (d : TabB → TabB → TabB → TabB → Bld TabB) (bits : Nat) (R S UB UC : TabB) :
+    ldivSelB d bits R S UB UC = funT4 "ldivSel" (ldivSelBody d bits) R S UB UC := rfl
+
+theorem Grows.funT4 {nm : String} {b : TabB → TabB → TabB → TabB → Bld TabB} (hG : ∀ R S B C, Grows (b R S B C))
+    (R S UB UC : TabB) : Grows (funT4 nm b R S UB UC) := by
+  unfold Plan.funT4
+  exact Grows.funT fun Us => by
+    rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨B1, _ | ⟨C1, _ | ⟨T5, Us⟩⟩⟩⟩⟩ <;> first | exact Grows.throw _ | exact hG _ _ _ _
+
+theorem Typed.funT4 {m : Nat} {nm : String} {b : TabB → TabB → TabB → TabB → Bld TabB} {R S UB UC : TabB}
+    (hb : ∀ {R S B C : TabB}, AllGe m R.regs → AllGe m S.regs → AllGe m B.regs → AllGe m C.regs →
+      Typed m (fun _ => True) (b R S B C))
+    (hns : ∀ R S B C n fg U s', (b R S B C).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false) :
+    Typed m (fun V => AllGe m V.regs) (funT4 nm b R S UB UC) := by
+  unfold Plan.funT4
+  refine Typed.funTNS (fun Us hU => ?_) (fun Us n fg U s' h => ?_)
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨B1, _ | ⟨C1, _ | ⟨T5, Us⟩⟩⟩⟩⟩ <;> try exact Typed.throw _
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, AllGe, List.mem_append] at hU
+    exact hb (fun a ha => hU a (Or.inl ha)) (fun a ha => hU a (Or.inr (Or.inl ha)))
+      (fun a ha => hU a (Or.inr (Or.inr (Or.inl ha)))) (fun a ha => hU a (Or.inr (Or.inr (Or.inr ha))))
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨B1, _ | ⟨C1, _ | ⟨T5, Us⟩⟩⟩⟩⟩ <;> dsimp only at h <;>
+      try exact Pushes.ns (Pushes.throw _) h
+    exact hns _ _ _ _ _ _ _ _ h
+
+theorem Grows.ldivSelBody {d : TabB → TabB → TabB → TabB → Bld TabB} (hd : ∀ R S B C, Grows (d R S B C)) (bits : Nat)
+    (R S UB UC : TabB) : Grows (Plan.ldivSelBody d bits R S UB UC) := by
+  unfold Plan.ldivSelBody
+  refine (Grows.groupsB _ _).bind fun x => ?_
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  refine (Grows.prefixB _ _ _).bind fun ⟨_, T⟩ => (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
+    (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.call1 _ _).bind fun _ => ?_
+  refine (Grows.andB ((Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.code2B _ _ _ _).bind fun _ =>
+    (Grows.code2B _ _ _ _).bind fun _ => Grows.bitsWinB _ _ _ _ _)).bind fun _ =>
+    Grows.iteT (Grows.funT4 (fun _ _ _ _ => Grows.ldivBitsB _ _ _ _) _ _ _ _) (Grows.funT4 hd _ _ _ _)
+
 end Rel.Lang.Plan
