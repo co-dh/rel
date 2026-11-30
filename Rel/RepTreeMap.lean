@@ -5,6 +5,7 @@ public import Rel.RepAlpha
 public import Rel.RepMerge
 public import Rel.RepSymRank
 public import Rel.RepCataDen
+public import Rel.RepLevels
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -61,13 +62,14 @@ theorem Arr.pos_row_toInt {m : USize} {P : Arr .i64 m} (hP : Arr.pos m = .ok P) 
   have h4 := i.2
   rw [h3]; split <;> omega
 
-/-- **Row `j` of `⟨pos, v⟩ ≫ R` is an `R`-image of row `j` of `v`**, when the result `X` has one row per position and `m`
+/-- **Row `j` of `⟨pos, v⟩ ≫ R` is the one `R`-image of row `j` of `v`**, when the result `X` has one row per position and `m`
 distinct keys (`X.dom.n = m`): `canon` sorts `X` by key, so the keys are `0 … m-1` in order, and row `j` came from
 position `j`. -/
 theorem Tab.comp_pos_row {B C : Obj} {m : USize} {P : Arr .i64 m} {v : Vals B m} {R : Tab B C} {X : Tab .long C}
     {D : Tab .long .long} (hP : Arr.pos m = .ok P) (hv : Vals.WF v) (hR : R.WF)
     (hX : Tab.comp ⟨m, P, v⟩ R = .ok X) (hD : X.dom = .ok D) (hDn : D.n = m) (hC : X.n = m) (j : Fin X.n.toNat) :
-    ∃ hj : j.1 < m.toNat, R.Holds (ValsB.row v ⟨j.1, hj⟩) (ValsB.row X.val j) := by
+    ∃ hj : j.1 < m.toNat, R.Holds (ValsB.row v ⟨j.1, hj⟩) (ValsB.row X.val j) ∧
+      ∀ y, R.Holds (ValsB.row v ⟨j.1, hj⟩) y → y = ValsB.row X.val j := by
   have hLw : (⟨m, P, v⟩ : Tab .long B).WF := ⟨trivial, hv⟩
   have hXw := Tab.comp_wf hX hLw hR
   obtain ⟨U, hU, hUw, -⟩ := Tab.comp_canon hX hLw hR
@@ -147,12 +149,19 @@ theorem Tab.comp_pos_row {B C : Obj} {m : USize} {P : Arr .i64 m} {v : Vals B m}
           have := congrArg Fin.val h1; dsimp only at this; omega)
     intro i; simpa using this i.1 i.2
   have hj : j.1 < m.toNat := by omega
-  refine ⟨hj, ?_⟩
-  have e1 : jx ⟨j.1, hj⟩ = j := Fin.ext (hjxid _)
-  have e0 : ValsB.row X.key j = ValsB.row (o := false) (A := .long) P ⟨j.1, hj⟩ := by
-    have := hjx ⟨j.1, hj⟩; rwa [e1] at this
-  have e2 : κ j = ⟨j.1, hj⟩ := hPinj _ _ ((hκ1 j).symm.trans e0)
-  have := hκ2 j; rw [e2] at this; exact this
+  have hκid : ∀ i : Fin X.n.toNat, (κ i).1 = i.1 := by
+    intro i
+    have := hκjx ⟨i.1, by omega⟩
+    rw [show jx ⟨i.1, _⟩ = i from Fin.ext (hjxid _)] at this
+    rw [this]
+  refine ⟨hj, ?_, fun y hy => ?_⟩
+  · have e2 : κ j = ⟨j.1, hj⟩ := Fin.ext (hκid j)
+    have := hκ2 j; rw [e2] at this; exact this
+  · -- every image of row `j` is a row of `X` keyed by position `j`, and that row is `j`
+    obtain ⟨i, hi1, hi2⟩ := (Tab.comp_holds hX hLw hR _ y).2 ⟨_, ⟨⟨j.1, hj⟩, rfl, rfl⟩, hy⟩
+    have e : κ i = ⟨j.1, hj⟩ := hPinj _ _ ((hκ1 i).symm.trans hi1)
+    obtain rfl : i = j := Fin.ext ((hκid i).symm.trans (congrArg Fin.val e))
+    exact hi2.symm
 
 /-- **`Tab.treeMap`'s node-row spec** (`T(f)`, work-table step 12; `= ⟦⦇F(f, 𝟙) α⦈⟧` is `Tab.treeMap_holds`). The result has the
 input's key side, `lo`, `hi`, `d`, and shape columns `f'` whose every cell is one tree of `F'` (`TreeOK`, from
@@ -179,9 +188,100 @@ theorem Tab.treeMap_spec {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app f
     have hrow : ∀ j, Lang.PF.row (Lang.PF.ofV C.val) j = g (Lang.PF.row f j) := by
       intro j
       rw [Lang.PF.ofV_row]
-      obtain ⟨_, hH⟩ := Tab.comp_pos_row hP hv hR hcomp hCD hDn rfl j
+      obtain ⟨_, hH, -⟩ := Tab.comp_pos_row hP hv hR hcomp hCD hDn rfl j
       exact (hg j _ hH).trans (congrArg g (Lang.PF.toV_row f j))
     rw [show Lang.PF.row _ = _ from funext hrow, sliceRows_map_fn]
+
+/-! ### One depth list fixes the arities (FIXF-12c) -/
+
+/-- **Two scans over one depth list that end owing nothing read one arity per row**, and agree on the stack they start
+from: run backwards from the end, a row's arity is what its level owes right after it (`depthStep_owe`), and the
+levels above owe what they owed before, one less at the parent. -/
+theorem depthRun_arity_eq : ∀ (xs ys : List (Nat × Nat)) (st st' fx fy : List Nat), xs.map (·.1) = ys.map (·.1) →
+    depthRun st xs = some fx → depthRun st' ys = some fy → (∀ k, fx.reverse.getD k 0 = fy.reverse.getD k 0) →
+    (∀ k, st.reverse.getD k 0 = st'.reverse.getD k 0) ∧ xs.map (·.2) = ys.map (·.2)
+  | [], [], _, _, _, _, _, hx, hy, hf => by
+    simp only [depthRun, Option.some.injEq] at hx hy; subst hx; subst hy; exact ⟨hf, rfl⟩
+  | [], _ :: _, _, _, _, _, h, _, _, _ => by simp at h
+  | _ :: _, [], _, _, _, _, h, _, _, _ => by simp at h
+  | (d, a) :: xs, (e, b) :: ys, st, st', fx, fy, h, hx, hy, hf => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    obtain ⟨rfl, h⟩ := h
+    simp only [depthRun] at hx hy
+    cases hs : depthStep st (d, a) with
+    | none => simp [hs] at hx
+    | some s2 =>
+    cases ht : depthStep st' (d, b) with
+    | none => simp [ht] at hy
+    | some t2 =>
+    rw [hs, Option.bind_some] at hx
+    rw [ht, Option.bind_some] at hy
+    obtain ⟨he, hrest⟩ := depthRun_arity_eq xs ys s2 t2 fx fy h hx hy hf
+    obtain ⟨a1, -, a3, a4, a5, -, -⟩ := depthStep_owe hs
+    obtain ⟨b1, -, b3, b4, b5, -, -⟩ := depthStep_owe ht
+    refine ⟨fun k => ?_, ?_⟩
+    · rcases Nat.lt_or_ge (k + 1) d with hk | hk
+      · rw [← a4 k hk, ← b4 k hk]; exact he k
+      · rcases Nat.lt_or_ge k d with hk' | hk'
+        · obtain ⟨x1, x2⟩ := a5 k (by omega); obtain ⟨y1, y2⟩ := b5 k (by omega)
+          have := he k; omega
+        · rw [a3 k hk', b3 k hk']
+    · have hab := he d; rw [a1, b1] at hab
+      simp only [List.map_cons, hrest, hab]
+
+/-- **Two cells with one depth list, each a `DepthForest`, have one arity per row**: `depthRows` reads the depths off
+the positions alone, and a forest's scan ends owing nothing. -/
+theorem depthRows_arity_eq {α β : Type} {ar : α → Nat} {ar' : β → Nat} {ds : Array Int} {base : Int} {j : Nat}
+    {l : List α} {l' : List β} (hlen : l.length = l'.length) (hx : DepthForest (depthRows ar ds base l j))
+    (hy : DepthForest (depthRows ar' ds base l' j)) : l.map ar = l'.map ar' := by
+  have hd : ∀ (l : List α) (l' : List β) j, l.length = l'.length →
+      (depthRows ar ds base l j).map (·.1) = (depthRows ar' ds base l' j).map (·.1) := by
+    intro l; induction l with
+    | nil => intro l' j h; cases l' with | nil => rfl | cons => simp at h
+    | cons a l ih =>
+      intro l' j h
+      cases l' with
+      | nil => simp at h
+      | cons b l' =>
+        have := ih l' (j + 1) (by simpa using h)
+        simp only [depthRows, List.zipIdx_cons, List.map_cons, List.cons.injEq] at this ⊢
+        exact ⟨trivial, this⟩
+  have ha : ∀ {γ : Type} (ar : γ → Nat) (l : List γ) j, (depthRows ar ds base l j).map (·.2) = l.map ar := by
+    intro γ ar l; induction l with
+    | nil => intro j; rfl
+    | cons a l ih =>
+      intro j; have := ih (j + 1)
+      simp only [depthRows, List.zipIdx_cons, List.map_cons] at this ⊢; rw [this]
+  have z : ∀ (s : List Nat), s.sum = 0 → ∀ k, s.reverse.getD k 0 = 0 := by
+    intro s hs k
+    rw [List.getD_eq_getElem?_getD]
+    cases hk : s.reverse[k]? with
+    | none => rfl
+    | some v => exact sum_zero_iff.1 hs v (List.mem_reverse.1 (List.mem_of_getElem? hk))
+  obtain ⟨fx, hfx, hfx0⟩ := hx
+  obtain ⟨fy, hfy, hfy0⟩ := hy
+  have := (depthRun_arity_eq _ _ [] [] fx fy (hd l l' j hlen) hfx hfy
+    fun k => by rw [z fx hfx0, z fy hfy0]).2
+  rwa [ha, ha] at this
+
+/-- **Two `fix` columns with one `lo`, `hi`, `d` that pass `treeCheck` have one child count per row in every cell**
+(`F.Sh.2` against `F'.Sh.2`): a preorder tree's depth list fixes each node's number of children. -/
+theorem treeCheck_fix_arity {o : Bool} {F F' : Lang.PF Obj true} {n m : USize} {lo hi : ColB o .i64 n}
+    {d : Arr .i64 m} {f : Lang.PF.Cols false F m} {f' : Lang.PF.Cols false F' m} {P : Fin n.toNat → Bool}
+    (h : ValsB.treeCheck (A := .fix F) (⟨m, lo, hi, d, f⟩ : ValsB o (.fix F) n) P = .ok ())
+    (h' : ValsB.treeCheck (A := .fix F') (⟨m, lo, hi, d, f'⟩ : ValsB o (.fix F') n) P = .ok ()) (i : Fin n.toNat)
+    (hp : P i = true) :
+    (sliceRows lo hi i (Lang.PF.row f)).map F.Sh.2 = (sliceRows lo hi i (Lang.PF.row f')).map F'.Sh.2 := by
+  obtain ⟨hc, hd⟩ := treeCheck_fix h
+  obtain ⟨hc', hd'⟩ := treeCheck_fix h'
+  have ht := cellTreeBad_none hc i hp
+  have ht' := cellTreeBad_none hc' i hp
+  have hb := hd i.1 i.2 hp
+  have hb' := hd' i.1 i.2 hp
+  rw [Lang.PF.rowsImpl_eq] at hb hb'
+  rw [sliceRows_eq] at ht ht'
+  rw [sliceRows_eq, sliceRows_eq]
+  exact depthRows_arity_eq (by simp) (DepthForest.of_cell ht hb) (DepthForest.of_cell ht' hb')
 
 /-! ### `T(σ) = ⦇F(σ, 𝟙) α'⦈` and `Tab.treeMap` against it (FIXF-12) -/
 
@@ -328,24 +428,55 @@ def Tab.shRel {F F' : Lang.PF Obj true} (R : Tab (F.app fun _ => .one) (F'.app f
     Core.Rel F.Sh.1 F'.Sh.1 :=
   (Core.Rel.graph (Lang.PF.shOf F))° ≫ R.Holds ≫ Core.Rel.graph (Lang.PF.shOf F')
 
-/-- **`Tab.treeMap` is `X ≫ T(R)`** (`T(f) = ⦇F(f, 𝟙) α⦈`, work-table step 12): where `R` is, up to shape, the function
-`g` on the shape rows that occur and `g` keeps each row's number of `X` places, the result relates the tree of cell `i`
-to its `⦇F(σ_R, 𝟙) α'⦈` images and nothing else. `har` holds on every passed run in principle (`Tab.treeCheck` checks the
-one `d` against both sides' rows, and a preorder depth list fixes each row's child count), but no lemma yet reads
-arities off `depthBadAt`, so it stays a premise. -/
+/-- A table that passes `Tab.treeCheck` passes it on its key side. -/
+theorem Tab.treeCheck_key {k v : Obj} {R : Tab k v} (h : R.treeCheck = .ok ()) :
+    ValsB.treeCheck R.key (fun _ => true) = .ok () := by
+  unfold Tab.treeCheck at h
+  cases hk : ValsB.treeCheck R.key (fun _ => true) with
+  | error e => simp [Bind.bind, Except.bind, hk] at h
+  | ok u => rfl
+
+/-- **`Tab.treeMap` is `X ≫ T(R)`** (`T(f) = ⦇F(f, 𝟙) α⦈`, work-table step 12): the result relates the tree of cell `i`
+to its `⦇F(σ_R, 𝟙) α'⦈` images and nothing else, with no premise on `R` beyond `R.WF`. A passed run gives the rest:
+each stored row has exactly one `R`-image (`Tab.comp_pos_row`), so `R` is a function `g` on the stored rows up to
+shape, and `g` keeps each row's number of `X` places, since `Tab.treeCheck` checks the one `d` against both sides and
+one depth list fixes the child counts (`treeCheck_fix_arity`). -/
 theorem Tab.treeMap_holds {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)}
     {m : USize} {lo hi : ColB false .i64 n} {d : Arr .i64 m} {f : Lang.PF.Cols false F m}
     {T : Tab (.fix F) (.fix F')} (hf : Lang.PF.WFOn f (fun _ => True)) (hR : R.WF)
-    (h : Tab.treeMap R ⟨m, lo, hi, d, f⟩ = .ok (some T)) (g : F.Sh.1 → F'.Sh.1)
-    (hg : ∀ (j : Fin m.toNat) (y : (F'.app fun _ => Obj.one).El), R.Holds (ValsB.row (Lang.PF.toV f) j) y →
-      Lang.PF.shOf F' y = g (Lang.PF.shOf F (ValsB.row (Lang.PF.toV f) j)))
-    (har : ∀ j, F'.Sh.2 (g (Lang.PF.row f j)) = F.Sh.2 (Lang.PF.row f j)) (x : (Obj.fix F).El) (y : (Obj.fix F').El) :
+    (h : Tab.treeMap R ⟨m, lo, hi, d, f⟩ = .ok (some T)) (x : (Obj.fix F).El) (y : (Obj.fix F').El) :
     T.Holds x y ↔ ∃ i, ValsB.row (⟨m, lo, hi, d, f⟩ : Vals (.fix F) n) i = x ∧
       foldRel (Lang.PF.treeMapAlg (Tab.shRel R)) x y := by
-  obtain ⟨P, C, D, hC, hP, hcomp, hCD, hDn, -, -⟩ := Tab.treeMap_ok h
   obtain ⟨f', rfl, hok', hmap⟩ := Tab.treeMap_spec hf hR h
-  have hmap := hmap g hg
+  obtain ⟨P, C, D, hC, hP, hcomp, hCD, hDn, -, hT⟩ := Tab.treeMap_ok h
   have hv : Vals.WF (Lang.PF.toV f) := Lang.PF.toV_wf f _ hf
+  -- each stored row has one image (the run's check), so `R` is, up to shape, a function `g` on the stored rows
+  have hex : ∀ s : F.Sh.1, ∃ s' : F'.Sh.1, ∀ (j : Fin m.toNat) (y : (F'.app fun _ => Obj.one).El),
+      R.Holds (ValsB.row (Lang.PF.toV f) j) y → Lang.PF.row f j = s → Lang.PF.shOf F' y = s' := by
+    intro s
+    by_cases hs : ∃ j : Fin m.toNat, Lang.PF.row f j = s
+    · obtain ⟨j0, hj0⟩ := hs
+      obtain ⟨_, -, hu⟩ := Tab.comp_pos_row hP hv hR hcomp hCD hDn hC ⟨j0.1, by rw [hC]; exact j0.2⟩
+      refine ⟨Lang.PF.shOf F' (ValsB.row C.val ⟨j0.1, by rw [hC]; exact j0.2⟩), fun j y hy hjs => ?_⟩
+      have e : ValsB.row (Lang.PF.toV f) j = ValsB.row (Lang.PF.toV f) j0 :=
+        Lang.PF.shOf_injective F (by rw [Lang.PF.toV_row, Lang.PF.toV_row, hjs, hj0])
+      rw [e] at hy
+      rw [hu y hy]
+    · exact ⟨F'.shDflt, fun j _ _ hjs => absurd ⟨j, hjs⟩ hs⟩
+  obtain ⟨g, hg'⟩ := exists_fun hex
+  have hg : ∀ (j : Fin m.toNat) (y : (F'.app fun _ => Obj.one).El), R.Holds (ValsB.row (Lang.PF.toV f) j) y →
+      Lang.PF.shOf F' y = g (Lang.PF.shOf F (ValsB.row (Lang.PF.toV f) j)) :=
+    fun j y hy => by rw [Lang.PF.toV_row]; exact hg' _ j y hy rfl
+  have hmap := hmap g hg
+  have hval := Tab.treeCheck_val hT
+  have hkey : ValsB.treeCheck (A := .fix F) (⟨m, lo, hi, d, f⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok () :=
+    Tab.treeCheck_key hT
+  -- `g` keeps the child count of every row a cell holds: both sides pass one `d`
+  have har : ∀ i, ∀ s ∈ sliceRows lo hi i (Lang.PF.row f), F'.Sh.2 (g s) = F.Sh.2 s := by
+    intro i
+    have := treeCheck_fix_arity hkey hval i rfl
+    rw [hmap i, List.map_map] at this
+    exact fun s hs => (List.map_inj_left.1 this s hs).symm
   -- the stored shape row `j` has exactly the `σ_R`-image `g (row j)`
   have hrow : ∀ (j : Fin m.toNat) s', Tab.shRel R (Lang.PF.row f j) s' ↔ s' = g (Lang.PF.row f j) := by
     intro j s'
@@ -355,23 +486,19 @@ theorem Tab.treeMap_holds {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app 
         Lang.PF.shOf_injective F (ha.symm.trans (Lang.PF.toV_row f j).symm)
       rw [hg j b hab, Lang.PF.toV_row]
     · rintro rfl
-      obtain ⟨_, hH⟩ := Tab.comp_pos_row hP hv hR hcomp hCD hDn hC ⟨j.1, by rw [hC]; exact j.2⟩
+      obtain ⟨_, hH, -⟩ := Tab.comp_pos_row hP hv hR hcomp hCD hDn hC ⟨j.1, by rw [hC]; exact j.2⟩
       refine ⟨ValsB.row (Lang.PF.toV f) j, (Lang.PF.toV_row f j).symm, _, hH, ?_⟩
       show g (Lang.PF.row f j) = Lang.PF.shOf F' _
       rw [hg j _ hH, Lang.PF.toV_row]
   have hQ : ∀ i, ∀ s ∈ sliceRows lo hi i (Lang.PF.row f), ∀ s',
       (Tab.shRel R s s' ∧ F'.Sh.2 s' = F.Sh.2 s) ↔ s' = g s := by
     intro i s hs s'
+    have ha := har i s hs
     obtain ⟨j, rfl⟩ := sliceRows_exists hs
     rw [hrow j]
-    exact ⟨fun h => h.1, fun e => ⟨e, by rw [e]; exact har j⟩⟩
-  -- the input cells are trees: the output cells are (`hok'`) and `g` keeps the places
-  have hin : ∀ i, TreeOK F.Sh.2 (sliceRows lo hi i (Lang.PF.row f)) := by
-    intro i
-    have := hok' i
-    rw [hmap i] at this
-    show treeNeed _ 1 _ = some 0
-    rw [← treeNeed_all2 (fun _ _ h => h.2) ((All2.iff_map (hQ i) _).2 rfl) 1]; exact this
+    exact ⟨fun h => h.1, fun e => ⟨e, by rw [e]; exact ha⟩⟩
+  have hin : ∀ i, TreeOK F.Sh.2 (sliceRows lo hi i (Lang.PF.row f)) :=
+    fun i => cellTreeBad_none (treeCheck_fix_cell hkey) i rfl
   constructor
   · rintro ⟨i, rfl, rfl⟩
     refine ⟨i, rfl, ?_⟩
@@ -387,6 +514,43 @@ theorem Tab.treeMap_holds {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app 
     show Obj.treeOf F' (sliceRows lo hi i (Lang.PF.row f')) = y
     rw [Obj.treeOf, dif_pos (hok' i)]
     exact Subtype.ext ((hmap i).trans ((All2.iff_map (hQ i) _).1 hy).symm)
+
+/-- **`T(f) = ⦇F(f, 𝟙) α'⦈` for a payload function** (architecture §8.7 "`T(f)` 与 `F(R)`"): where `R` stores the function
+`e = F(f, 𝟙)` at `F(1)` on the rows the input holds, the result is `X ≫ ⦇F(σₑ, 𝟙) α'⦈`, `σₑ` being `e` read on shape
+rows, `(graph shOf)° ≫ graph e ≫ graph shOf`. `e` off the stored rows does not count. -/
+theorem Tab.treeMap_holds_graph {F F' : Lang.PF Obj true} {n : USize}
+    {R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)} {m : USize} {lo hi : ColB false .i64 n} {d : Arr .i64 m}
+    {f : Lang.PF.Cols false F m} {T : Tab (.fix F) (.fix F')} (hf : Lang.PF.WFOn f (fun _ => True)) (hR : R.WF)
+    (h : Tab.treeMap R ⟨m, lo, hi, d, f⟩ = .ok (some T))
+    (e : (F.app fun _ => Obj.one).El → (F'.app fun _ => Obj.one).El)
+    (he : ∀ (j : Fin m.toNat) y, R.Holds (ValsB.row (Lang.PF.toV f) j) y ↔ y = e (ValsB.row (Lang.PF.toV f) j))
+    (x : (Obj.fix F).El) (y : (Obj.fix F').El) :
+    T.Holds x y ↔ ∃ i, ValsB.row (⟨m, lo, hi, d, f⟩ : Vals (.fix F) n) i = x ∧
+      foldRel (Lang.PF.treeMapAlg
+        ((Core.Rel.graph (Lang.PF.shOf F))° ≫ Core.Rel.graph e ≫ Core.Rel.graph (Lang.PF.shOf F'))) x y := by
+  rw [Tab.treeMap_holds hf hR h]
+  obtain ⟨_, _, _, _, _, _, _, _, rfl, hT⟩ := Tab.treeMap_ok h
+  have hkey : ValsB.treeCheck (A := .fix F) (⟨m, lo, hi, d, f⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok () :=
+    Tab.treeCheck_key hT
+  refine exists_congr fun i => and_congr_right fun hx => ?_
+  subst hx
+  rw [Lang.PF.treeMap_fold, Lang.PF.treeMap_fold]
+  refine All2.local_iff fun s hs s' => ?_
+  have hs' : s ∈ sliceRows lo hi i (Lang.PF.row f) := by
+    change s ∈ (Obj.treeOf F (sliceRows lo hi i (Lang.PF.row f))).1 at hs
+    rw [Obj.treeOf, dif_pos (cellTreeBad_none (treeCheck_fix_cell hkey) i rfl)] at hs
+    exact hs
+  obtain ⟨j, rfl⟩ := sliceRows_exists hs'
+  refine and_congr_left fun _ => ⟨?_, ?_⟩
+  · rintro ⟨a, ha, b, hab, rfl⟩
+    obtain rfl : a = ValsB.row (Lang.PF.toV f) j :=
+      Lang.PF.shOf_injective F (ha.symm.trans (Lang.PF.toV_row f j).symm)
+    obtain rfl := (he j b).1 hab
+    exact ⟨_, ha, _, rfl, rfl⟩
+  · rintro ⟨a, ha, _, rfl, rfl⟩
+    obtain rfl : a = ValsB.row (Lang.PF.toV f) j :=
+      Lang.PF.shOf_injective F (ha.symm.trans (Lang.PF.toV_row f j).symm)
+    exact ⟨_, ha, _, (he j _).2 rfl, rfl⟩
 
 end TreeMapDen
 
