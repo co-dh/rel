@@ -122,13 +122,20 @@ theorem ColB.bound_get {o : Bool} {n : USize} {x : ColB o .i64 n} {y : Arr .i64 
     obtain ⟨a, rfl, ha⟩ := Opt.maxZero x hz hs
     rw [Subtype.ext (Arr.of_enc h)]; exact .inl (ha i)
 
+/-- A cell of `(depth, shape)` rows that is empty or one tree, whose depths less the first are its preorder depths (the
+depth clause of `ValsB.WFOn`, read on the cell's own rows as `depthBadAt_cell` reads it). -/
+def DepthCell {S : Type} (ar : S → Nat) (l : List (Int × S)) : Prop :=
+  (l = [] ∨ TreeOK ar (l.map (·.2))) ∧
+    depthBadAt ar (l.map (·.2)).toArray (l.map (·.1)).toArray ((l.map (·.1)).headD 0) l.length 0 [] = none
+
 /-- **`Vals.child`**: a well-formed side of cells whose owned row `i` is the tree `x[i]`'s preorder rows (each read as
 its shape, `Lang.PF.shOf`), an unowned row the empty cell. -/
 theorem Vals.child_spec {F : Lang.PF Obj true} {o : Bool} {n : USize} {x : ValsB o (.fix F) n}
     {c : Vals (.arr (.prod .long (F.app fun _ => .one))) n} (h : Vals.child x = .ok c) {P : Fin n.toNat → Prop}
     (hP : o = false → ∀ i, P i) (hx : ValsB.WFOn x P) :
     Vals.WF c ∧ (∀ i, P i → (ValsB.row c i).map (fun p => Lang.PF.shOf F p.2) = (ValsB.row x i).1) ∧
-      ∀ i, ¬P i → ValsB.row c i = [] := by
+      (∀ i, ¬P i → ValsB.row c i = []) ∧
+      ∀ i, DepthCell F.Sh.2 ((ValsB.row c i).map fun p => (p.1.toInt, Lang.PF.shOf F p.2)) := by
   obtain ⟨m, lo, hi, d, f⟩ := x
   simp only [Vals.child, bind, Except.bind, pure, Except.pure] at h
   split at h; · cases h
@@ -136,7 +143,7 @@ theorem Vals.child_spec {F : Lang.PF Obj true} {o : Bool} {n : USize} {x : ValsB
   split at h; · cases h
   rename_i hi' hhi
   cases h
-  obtain ⟨hl, hh, hb, hf, ht, -⟩ := hx
+  obtain ⟨hl, hh, hb, hf, ht, hd⟩ := hx
   have own : ∀ i, P i → (ColB.get (o := false) lo' i).toInt = (ColB.get lo i).toInt ∧
       (ColB.get (o := false) hi' i).toInt = (ColB.get hi i).toInt :=
     fun i hp => by
@@ -152,7 +159,18 @@ theorem Vals.child_spec {F : Lang.PF Obj true} {o : Bool} {n : USize} {x : ValsB
         · rw [e₁, e₂, ColB.get_unowned hl hp, ColB.get_unowned hh hp]; omega
         · cases h₂
       · cases h₁
-  refine ⟨⟨trivial, trivial, fun i _ => ?_, trivial, Lang.PF.toV_wf f _ hf⟩, fun i hp => ?_, fun i hp => ?_⟩
+  have hun : ∀ i, ¬P i → ValsB.row (o := false) (A := .arr (.prod .long (F.app fun _ => .one)))
+      ⟨m, lo', hi', (d, Lang.PF.toV f)⟩ i = [] := fun i hp => by
+    simp only [ValsB.row, sliceRows, (unown i hp).1, (unown i hp).2]
+    exact List.filterMap_eq_nil_iff.2 fun j _ => if_neg fun ⟨h1, h2⟩ => by omega
+  -- an owned cell is the slice `[lo, hi)` of `(d, shape)` rows
+  have hsl : ∀ i, P i → (ValsB.row (o := false) (A := .arr (.prod .long (F.app fun _ => .one)))
+      ⟨m, lo', hi', (d, Lang.PF.toV f)⟩ i).map (fun p => (p.1.toInt, Lang.PF.shOf F p.2)) =
+      sliceRows lo hi i (fun j => ((d.get j).toInt, Lang.PF.row f j)) := fun i hp => by
+    simp only [ValsB.row, sliceRows_map]
+    rw [sliceRows_congr _ (own i hp).1 (own i hp).2]
+    congr 1; funext j; rw [Lang.PF.toV_row]; rfl
+  refine ⟨⟨trivial, trivial, fun i _ => ?_, trivial, Lang.PF.toV_wf f _ hf⟩, fun i hp => ?_, hun, fun i => ?_⟩
   · by_cases hp : P i
     · have := hb i hp; have := own i hp; omega
     · have := unown i hp; omega
@@ -160,8 +178,20 @@ theorem Vals.child_spec {F : Lang.PF Obj true} {o : Bool} {n : USize} {x : ValsB
     rw [show (fun j => Lang.PF.shOf F (ValsB.row (Lang.PF.toV f) j)) = Lang.PF.row f from
       funext fun j => Lang.PF.toV_row f j, sliceRows_congr _ (own i hp).1 (own i hp).2]
     simp only [Obj.treeOf, dif_pos (ht i hp)]
-  · simp only [ValsB.row, sliceRows, (unown i hp).1, (unown i hp).2]
-    exact List.filterMap_eq_nil_iff.2 fun j _ => if_neg fun ⟨h1, h2⟩ => by omega
+  · by_cases hp : P i
+    · rw [hsl i hp]
+      have e1 : (sliceRows lo hi i fun j => ((d.get j).toInt, Lang.PF.row f j)).map (·.2) =
+          sliceRows lo hi i (Lang.PF.row f) := by rw [sliceRows_map]
+      have e2 : (sliceRows lo hi i fun j => ((d.get j).toInt, Lang.PF.row f j)).map (·.1) =
+          sliceRows lo hi i (fun j => (d.get j).toInt) := by rw [sliceRows_map]
+      have e3 : (sliceRows lo hi i fun j => ((d.get j).toInt, Lang.PF.row f j)).length =
+          (sliceRows lo hi i (Lang.PF.row f)).length := by rw [← e1, List.length_map]
+      refine ⟨.inr (by rw [e1]; exact ht i hp), ?_⟩
+      rw [e1, e2, e3]
+      have hdi := hd i hp
+      rw [Lang.PF.rowsImpl_eq] at hdi
+      exact (depthBadAt_cell F.Sh.2 (Lang.PF.row f) (fun j => (d.get j).toInt) lo hi i).1 hdi
+    · rw [hun i hp]; exact ⟨.inl rfl, by simp [depthBadAt]⟩
 
 /-- Cells that are all empty at row `i` join to no shape row there. -/
 theorem flatten_rows_nil {B : Obj} {S : Type} {n : USize} (φ : B.El → S) (cs : List (Vals (.arr B) n))
@@ -176,7 +206,9 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
     (x : ValsB o (G.app fun _ => .fix F) n) → (P : Fin n.toNat → Prop) → (o = false → ∀ i, P i) →
     ValsB.WFOn x P → (r : ValsB o (G.app fun _ => .one) n) →
     (cs : List (Vals (.arr (.prod .long (F.app fun _ => .one))) n)) → Lang.PF.unroll F G x = .ok (r, cs) →
-    ValsB.WFOn r P ∧ (∀ c ∈ cs, Vals.WF c) ∧ (∀ i, ¬P i → ∀ c ∈ cs, ValsB.row c i = []) ∧
+    ValsB.WFOn r P ∧ (∀ c ∈ cs, Vals.WF c ∧
+      ∀ i, DepthCell F.Sh.2 ((ValsB.row c i).map fun p => (p.1.toInt, Lang.PF.shOf F p.2))) ∧
+    (∀ i, ¬P i → ∀ c ∈ cs, ValsB.row c i = []) ∧
     ∀ i, P i → ∀ e : G.El (Obj.fix F).El, G.toEl e = ValsB.row x i →
       Lang.PF.shOf G (ValsB.row r i) = (G.split e).1 ∧
       (cs.map fun c => List.map (fun p => Lang.PF.shOf F p.2) (ValsB.row c i)).flatten =
@@ -193,8 +225,8 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
     simp only [Lang.PF.unroll, bind, pure, Except.pure] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
     simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
-    obtain ⟨wc, own, unown⟩ := Vals.child_spec hc hP hx
-    refine ⟨trivial, by simpa using wc, fun i hp => by simpa using unown i hp, fun i hp e he => ⟨rfl, ?_⟩⟩
+    obtain ⟨wc, own, unown, dc⟩ := Vals.child_spec hc hP hx
+    refine ⟨trivial, by simpa using ⟨wc, dc⟩, fun i hp => by simpa using unown i hp, fun i hp e he => ⟨rfl, ?_⟩⟩
     simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil, Lang.PF.split]
     rw [own i hp]; simp only [Lang.PF.toEl] at he; rw [he]
   | _, _, .prod f g _, _, x, P, hP, hx, r, cs, h => by
@@ -255,7 +287,8 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
       rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r₂, c₂⟩, h₂, h⟩ := h
       obtain ⟨v₁, k₁, u₁, s₁⟩ := Lang.PF.unroll_spec F f x₁ _ nofun w₁ r₁ c₁ h₁
       obtain ⟨v₂, k₂, u₂, s₂⟩ := Lang.PF.unroll_spec F g x₂ _ nofun w₂ r₂ c₂ h₂
-      have kc : ∀ c ∈ c₁ ++ c₂, Vals.WF c := fun c hc => (List.mem_append.1 hc).elim (k₁ c) (k₂ c)
+      have kc : ∀ c ∈ c₁ ++ c₂, Vals.WF c ∧ ∀ i, DepthCell F.Sh.2 ((ValsB.row c i).map fun p =>
+          (p.1.toInt, Lang.PF.shOf F p.2)) := fun c hc => (List.mem_append.1 hc).elim (k₁ c) (k₂ c)
       have uc : ∀ i, ¬P i → ∀ c ∈ c₁ ++ c₂, ValsB.row c i = [] := fun i hp c hc =>
         (List.mem_append.1 hc).elim (u₁ i (hp ·.1) c) (u₂ i (hp ·.1) c)
       -- `e`'s summand: its root shape row and its cells; the other summand's cells are empty at this row
