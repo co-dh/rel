@@ -535,6 +535,71 @@ theorem funVR_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n : Nat} {c
   exact hkk fg2 V ys ⟨a1 ++ e2, by rw [he2, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho'
     (hPs U V f4 f5 hP) hread
 
+-- lamOf steps
+
+/-- **`lamOf` of an empty `r`** (`r.n = 0`) is `nil D`: the empty cell `⟨0, z, z, v⟩` at every key of `D`, then `canon`. -/
+theorem _root_.Rel.Tab.lamOf_zero {A B : Obj} {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)}
+    (h : Tab.lamOf D r = .ok T) (h0 : r.n.toNat = 0) :
+    ∃ (z : Arr .i64 n) (v : Vals B 0), Arr.zeros .i64 n = .ok z ∧ Vals.none B = .ok v ∧
+      Tab.canon (⟨n, D, ⟨0, z, z, v⟩⟩ : Tab A (.arr B)) = .ok T := by
+  unfold Tab.lamOf at h
+  rw [if_pos h0] at h
+  unfold Tab.nil at h
+  obtain ⟨z, hz, h⟩ := except_bind_ok h
+  obtain ⟨v, hv, h⟩ := except_bind_ok h
+  exact ⟨z, v, hz, hv, h⟩
+
+/-- **`lamOf` of a non-empty `r`**, the chain in the order the model computes it, as the premises of `lamA_builds` (`hcat`
+    to `hsca`), `lamLoHi_builds` (`hlo`, `hw`, `hsc`, `hhi` to be turned into `hadd`, `hadd2`), `lamMask_builds`
+    (`hcm2`, `hwh`), `lamPayP_builds` (`hix`, `hy`) and `lamTail_builds` (`hg1 hg2 hgD hglo hghi hc`) state them: `bs` the
+    group columns of `D` then `r.key`, `cm` the `.gt n` mask of the positions, `cD` the `D` row count per group (`K` groups),
+    `lo`, `hi` the cell bounds, `e` the group mask, `sel` the kept groups, `t1`, `iD` their first rows, `ix` the payload
+    index, `y` the payload. -/
+theorem _root_.Rel.Tab.lamOf_steps {A B : Obj} {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)}
+    (h : Tab.lamOf D r = .ok T) (h0 : r.n.toNat ≠ 0) :
+    ∃ (N : USize) (Z : Vals A N) (bs : List (AscKey × Enc)) (bv : List Enc) (bp : Enc) (kc : Nat) (bg bf cm cD w1 h1 e sel t1 iD ix : Enc)
+      (M : USize) (lo hi : Arr .i64 kc.toUSize) (y : Vals B N) (gD : Vals A M) (lo' hi' : Arr .i64 M),
+      catRows n r.n = .ok N ∧ N.toNat < 2 ^ 63 ∧ ValsB.concat N D r.key = .ok Z ∧ ValsB.cols Z = .ok bs ∧
+      kasc N bs = .ok (bv, bp) ∧ kseen N ((bs.map (·.1)).zip bv) = .ok (kc, bg, bf) ∧
+      colMap .first N bp bp .i64 .i64 [] [(.gt, n.toUInt64)] = .ok cm ∧
+      kscatter .add N bg cm kc.toUSize 0 = .ok cD ∧ colArr .add kc.toUSize bf cD = .ok lo ∧
+      colConst N 1 = .ok w1 ∧ kscatter .add N bg w1 kc.toUSize 0 = .ok h1 ∧ colArr .add kc.toUSize bf h1 = .ok hi ∧
+      colMap .first kc.toUSize cD cD .i64 .i64 [] [(.lt, 0)] = .ok e ∧ whereCol kc.toUSize e = .ok (M, sel) ∧
+      kgather M sel kc.toUSize bf = .ok t1 ∧ kgather M t1 N bp = .ok iD ∧
+      colMap .first N bp bp .i64 .i64 [] [(.add, 0 - n.toUInt64), (.max, 0)] = .ok ix ∧ ValsB.gather N ix r.val = .ok y ∧
+      ValsB.gather M iD D = .ok gD ∧ Arr.gather M sel lo = .ok lo' ∧ Arr.gather M sel hi = .ok hi' ∧
+      Tab.canon (⟨M, gD, ⟨N, lo', hi', y⟩⟩ : Tab A (.arr B)) = .ok T := by
+  unfold Tab.lamOf at h
+  rw [if_neg h0] at h
+  obtain ⟨N, hcat, h⟩ := except_bind_ok h
+  dsimp only at h
+  by_cases hge : 2 ^ 63 ≤ N.toNat
+  · rw [if_pos hge] at h; cases h
+  rw [if_neg hge] at h
+  obtain ⟨-, -, h⟩ := except_bind_ok h
+  obtain ⟨Z, hconc, h⟩ := except_bind_ok h
+  obtain ⟨es, hes, h⟩ := except_bind_ok h
+  obtain ⟨⟨vs, p⟩, hka, h⟩ := except_bind_ok h
+  obtain ⟨⟨k, g, f⟩, hks, h⟩ := except_bind_ok h
+  obtain ⟨cm, hcm, h⟩ := except_bind_ok h
+  obtain ⟨cD, hsca, h⟩ := except_bind_ok h
+  obtain ⟨lo, hlo, h⟩ := except_bind_ok h
+  obtain ⟨w1, hw, h⟩ := except_bind_ok h
+  obtain ⟨h1, hsc, h⟩ := except_bind_ok h
+  obtain ⟨hi, hhi, h⟩ := except_bind_ok h
+  obtain ⟨e, he, h⟩ := except_bind_ok h
+  obtain ⟨⟨M, sel⟩, hwh, h⟩ := except_bind_ok h
+  obtain ⟨t1, hg1, h⟩ := except_bind_ok h
+  obtain ⟨iD, hg2, h⟩ := except_bind_ok h
+  obtain ⟨ix, hix, h⟩ := except_bind_ok h
+  obtain ⟨y, hy, h⟩ := except_bind_ok h
+  obtain ⟨gD, hgD, h⟩ := except_bind_ok h
+  obtain ⟨lo', hglo, h⟩ := except_bind_ok h
+  obtain ⟨hi', hghi, h⟩ := except_bind_ok h
+  exact ⟨N, Z, es, vs, p, k, g, f, cm, cD, w1, h1, e, sel, t1, iD, ix, M, lo, hi, y, gD, lo', hi', hcat,
+    Nat.lt_of_not_le hge, hconc, hes, hka, hks, hcm, hsca, hlo, hw, hsc, hhi, he, hwh, hg1, hg2, hix, hy, hgD, hglo,
+    hghi, h⟩
+
 /-- **`lamB`, stage A** (`catB` to `cD`): the rows of `X` (`n1`) then `Y` (`n2`) are `Z` (`N` rows below `2^63`: the guard),
     their groups over `Z` (`ascSeenB_builds` of `concatB_builds`), `nc` the constant column of `n1`, and per group the
     count `cD` of `X`'s rows (`.lt` of the positions against `nc` is the model's `.gt n1` post-op, `colMap_const_eq`;
