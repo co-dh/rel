@@ -252,7 +252,8 @@ theorem selBody_builds {a b : Obj} {Rv Sv T' : Tab a b} {kp : USize → Enc → 
       ValsB.cols (A := .prod a b) (C.key, C.val) = .ok es → kasc C.n es = .ok (vs, p) →
       kseen C.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 C.n (some z) [(C.n, z), (C.n, g)] [] [] = .ok r)
-    (hW : ∀ m mn mx bits K sel, kp m mn mx = .ok bits → whereCol m bits = .ok (K, sel) → WhereAgree m K bits sel)
+    (hW : ∀ m mn mx bits K sel, kp m mn mx = .ok bits → Tab.Flags01 m mn mx → whereCol m bits = .ok (K, sel) →
+      WhereAgree m K bits sel)
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
       GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R.key → Cols.shape U.val = Cols.shape R.val →
@@ -371,7 +372,7 @@ theorem selBody_builds {a b : Obj} {Rv Sv T' : Tab a b} {kp : USize → Enc → 
   subst hT'
   refine Builds.bind1F (hKF _ _ _) (hKB hm7 hmn7 hmx7 hbits) fun bt R8 hbt hE8 => ?_
   obtain ⟨zc2, pc, ixc, ix1c, zrc, onec, cutc, fo, ixf, cutf, f1, hz2, hp2, hf2, hK2, hix2, hs2, hzr, hone2, hcut, hg2,
-    hrt⟩ := hW _ mn mx bits K sel hbits hwh
+    hrt⟩ := hW _ mn mx bits K sel hbits (Tab.select_flags01 hct hts hks hseg hmn hmx) hwh
   refine Builds.bind2F (Free.whereB _ _) (whereB_builds (hE8 hm7) (by simp [hbt, enc_get_put]) hz2 hp2 hf2 hK2 hix2
     hs2 hzr hone2 hcut hg2 hrt) fun kr sr R9 hk9 hsr9 hE9 => ?_
   dsimp only
@@ -408,7 +409,8 @@ def SelectSpec (A B : Obj) (kp : USize → Enc → Enc → Except String Enc) (k
       ValsB.cols (A := .prod A B) (C.key, C.val) = .ok es → kasc C.n es = .ok (vs, p) →
       kseen C.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 C.n (some z) [(C.n, z), (C.n, g)] [] [] = .ok r) →
-    (∀ m mn mx bits K sel, kp m mn mx = .ok bits → whereCol m bits = .ok (K, sel) → WhereAgree m K bits sel) →
+    (∀ m mn mx bits K sel, kp m mn mx = .ok bits → Tab.Flags01 m mn mx → whereCol m bits = .ok (K, sel) →
+      WhereAgree m K bits sel) →
     Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape R'.val →

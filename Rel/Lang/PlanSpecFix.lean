@@ -433,7 +433,7 @@ theorem binSpec_union (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B
   fun hk hv hk' hv' hR hS hU hP hfo hkk => unionB_builds hc h63 A B hk hv hk' hv' hR hS hU hP hfo hkk
 
 theorem binSpec_inter (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (hW : ∀ m mn mx bits K sel, colMap .lt m mn mx = .ok bits → whereCol m bits = .ok (K, sel) →
+    (hW : ∀ m mn mx bits K sel, colMap .lt m mn mx = .ok bits → Tab.Flags01 m mn mx → whereCol m bits = .ok (K, sel) →
       WhereAgree m K bits sel) (A B : Obj) : BinSpec A B Tab.inter interB InterPre :=
   fun hk hv hk' hv' hR hS hU hP hfo hkk =>
     interB_builds hT h63 A B hk hv hk' hv' hR hS hU hP.1 hP.2.1 hP.2.2 hW hfo hkk

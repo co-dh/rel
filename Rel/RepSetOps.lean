@@ -700,6 +700,77 @@ theorem whereCol_plain {m K : USize} {b o : Enc} (h : whereCol m b = .ok (K, o))
     exact kgather_noNul ho' (kscatter_plain he rfl)
   · simp only [hB, if_false] at h; cases h
 
+/-- `and`-folding `0`/`1` words from a `0`/`1` seed stays `0`/`1`, and is `0` iff the seed or a word is. -/
+theorem foldl_and01 : ∀ (l : List UInt64), (∀ x ∈ l, x = 0 ∨ x = 1) → ∀ acc : UInt64, (acc = 0 ∨ acc = 1) →
+    (l.foldl (· &&& ·) acc = 0 ∨ l.foldl (· &&& ·) acc = 1) ∧ (l.foldl (· &&& ·) acc = 0 ↔ acc = 0 ∨ 0 ∈ l) := by
+  intro l; induction l with
+  | nil => intro _ acc hacc; simp only [List.foldl_nil]; exact ⟨hacc, by simp⟩
+  | cons x l ih =>
+    intro hl acc hacc
+    have hx := hl x (.head _)
+    have := ih (fun y hy => hl y (.tail _ hy)) (acc &&& x)
+      (by rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> decide)
+    simp only [List.foldl_cons]
+    refine ⟨this.1, ?_⟩
+    rw [this.2]
+    rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> simp
+
+/-- `or`-folding `0`/`1` words from a `0`/`1` seed stays `0`/`1`, and is `1` iff the seed or a word is. -/
+theorem foldl_or01 : ∀ (l : List UInt64), (∀ x ∈ l, x = 0 ∨ x = 1) → ∀ acc : UInt64, (acc = 0 ∨ acc = 1) →
+    (l.foldl (· ||| ·) acc = 0 ∨ l.foldl (· ||| ·) acc = 1) ∧ (l.foldl (· ||| ·) acc = 1 ↔ acc = 1 ∨ 1 ∈ l) := by
+  intro l; induction l with
+  | nil => intro _ acc hacc; simp only [List.foldl_nil]; exact ⟨hacc, by simp⟩
+  | cons x l ih =>
+    intro hl acc hacc
+    have hx := hl x (.head _)
+    have := ih (fun y hy => hl y (.tail _ hy)) (acc ||| x)
+      (by rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> decide)
+    simp only [List.foldl_cons]
+    refine ⟨this.1, ?_⟩
+    rw [this.2]
+    rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> simp
+
+/-- The `m` words of `mn` and of `mx` are all `0` or `1`: what a `select` `keep` may rely on. -/
+def Flags01 (m : USize) (mn mx : Enc) : Prop :=
+  ∀ G < m.toNat, ((Enc.raw .i64 m mn)[G]?.getD 0 = 0 ∨ (Enc.raw .i64 m mn)[G]?.getD 0 = 1) ∧
+    ((Enc.raw .i64 m mx)[G]?.getD 0 = 0 ∨ (Enc.raw .i64 m mx)[G]?.getD 0 = 1)
+
+/-- **The per-group flags of `select` are `0`/`1` words**: the `and` and `or` of a group's tags (`groupFold` over the
+tags `kgather`ed into sorted order) read only `tagged_ok`'s `0`/`1` tags, so `keep` is only ever shown `0`/`1` words —
+needing no well-formedness of `R`, `S`. -/
+theorem select_flags01 {R S C : Tab k v} {tag p ts g f seg mn mx : Enc} {m : Nat} {es : List (AscKey × Enc)}
+    (hCt : R.tagged S = .ok (C, tag)) (hts : kgather C.n p C.n tag = .ok ts) (hr : kseen C.n es = .ok (m, g, f))
+    (hsg : seenSeg C.n f m.toUSize = .ok seg) (hmn : groupFold .and C.n g seg m.toUSize 1 ts = .ok mn)
+    (hmx : groupFold .or C.n g seg m.toUSize 0 ts = .ok mx) : Flags01 m.toUSize mn mx := by
+  obtain ⟨-, -, -, htag, hTN⟩ := tagged_ok hCt
+  have hts' := kgather_plain hts hTN
+  obtain ⟨his, -, -, -⟩ := raw_kgather _ _ _ _ _ hts
+  have hrt : Enc.raw .i64 C.n ts = (Enc.raw .i64 C.n p).map fun i => (Enc.raw .i64 C.n tag)[i.toNat]?.getD 0 := by
+    rw [hts']; exact (wordsFoR_closed _ (by simp [his])).2.1
+  have hw : ∀ q : Nat, (Enc.raw .i64 C.n ts)[q]?.getD 0 = 0 ∨ (Enc.raw .i64 C.n ts)[q]?.getD 0 = 1 := by
+    intro q
+    rw [hrt, Array.getElem?_map]
+    cases (Enc.raw .i64 C.n p)[q]? with
+    | none => simp
+    | some i =>
+      simp only [Option.map_some, Option.getD_some]
+      by_cases hi : i.toNat < C.n.toNat
+      · rw [htag _ hi]; split <;> simp
+      · rw [Array.getElem?_eq_none (by
+          have := (tagged_ok hCt).2.2.1; omega)]
+        simp
+  have hl01 : ∀ G, ∀ x ∈ ((List.range (Enc.raw .i64 C.n g).size).filter fun q =>
+      ((Enc.raw .i64 C.n g)[q]?.getD 0).toNat = G).map ((Enc.raw .i64 C.n ts)[·]?.getD 0), x = 0 ∨ x = 1 := by
+    intro G x hx
+    obtain ⟨q, -, rfl⟩ := List.mem_map.1 hx
+    exact hw q
+  have hfmn := (groupFold_ok (fn := (· &&& ·)) (fun _ _ => rfl) hr hsg hmn).2.2
+  have hfmx := (groupFold_ok (fn := (· ||| ·)) (fun _ _ => rfl) hr hsg hmx).2.2
+  unfold Flags01
+  intro G hG
+  rw [hfmn G hG, hfmx G hG]
+  exact ⟨(foldl_and01 _ (hl01 G) 1 (.inr rfl)).1, (foldl_or01 _ (hl01 G) 0 (.inl rfl)).1⟩
+
 /-- **What `select keep R S` answers**, `keep` answering per group a `0`/`1` word that is `1` iff
 `κ (and = 0) (or = 1)`: the pairs of `R ∪ S` whose flags pass `κ`, and, in `Tab.canon_sorted`'s form over
 `C = R.concat S`, its rows ascending with unequal codes. A group is a run of equal rows (`Vals.row_of_codes`,
@@ -770,32 +841,6 @@ theorem select_ok {keep : USize → Enc → Enc → Except String Enc} {κ : Pro
     intro q hq
     obtain ⟨hgl, -⟩ := hsp.2.2.2.2.2 q hq
     rw [hgr, Array.getElem?_ofFn, dif_pos hq, Option.getD_some]; exact hc64 (Verify.groupOf Kf C.n.toNat q) (by omega)
-  have hand : ∀ (l : List UInt64), (∀ x ∈ l, x = 0 ∨ x = 1) → ∀ acc : UInt64, (acc = 0 ∨ acc = 1) →
-      (l.foldl (· &&& ·) acc = 0 ∨ l.foldl (· &&& ·) acc = 1) ∧ (l.foldl (· &&& ·) acc = 0 ↔ acc = 0 ∨ 0 ∈ l) := by
-    intro l; induction l with
-    | nil => intro _ acc hacc; simp only [List.foldl_nil]; exact ⟨hacc, by simp⟩
-    | cons x l ih =>
-      intro hl acc hacc
-      have hx := hl x (.head _)
-      have := ih (fun y hy => hl y (.tail _ hy)) (acc &&& x)
-        (by rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> decide)
-      simp only [List.foldl_cons]
-      refine ⟨this.1, ?_⟩
-      rw [this.2]
-      rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> simp
-  have hor : ∀ (l : List UInt64), (∀ x ∈ l, x = 0 ∨ x = 1) → ∀ acc : UInt64, (acc = 0 ∨ acc = 1) →
-      (l.foldl (· ||| ·) acc = 0 ∨ l.foldl (· ||| ·) acc = 1) ∧ (l.foldl (· ||| ·) acc = 1 ↔ acc = 1 ∨ 1 ∈ l) := by
-    intro l; induction l with
-    | nil => intro _ acc hacc; simp only [List.foldl_nil]; exact ⟨hacc, by simp⟩
-    | cons x l ih =>
-      intro hl acc hacc
-      have hx := hl x (.head _)
-      have := ih (fun y hy => hl y (.tail _ hy)) (acc ||| x)
-        (by rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> decide)
-      simp only [List.foldl_cons]
-      refine ⟨this.1, ?_⟩
-      rw [this.2]
-      rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> simp
   obtain ⟨hgs, hfmn⟩ := groupFold_ok (fn := (· &&& ·)) (fun _ _ => rfl) hr hsg hmn
   have hfmx := (groupFold_ok (fn := (· ||| ·)) (fun _ _ => rfl) hr hsg hmx).2
   -- the list a group's fold reads, and its members
@@ -818,9 +863,10 @@ theorem select_ok {keep : USize → Enc → Enc → Except String Enc} {κ : Pro
       ((Enc.raw .i64 mm.toUSize mn)[G]?.getD 0 = 0 ↔
         ∃ q, ∃ hq : q < ps.length, Verify.groupOf Kf C.n.toNat q = G ∧ ps[q] < R.n.toNat) := by
     intro G hG
-    rw [hfmn.2 G (by omega)]
-    obtain ⟨h1, h2⟩ := hand _ (hl01 G) 1 (.inr rfl)
-    refine ⟨h1, h2.trans ?_⟩
+    have h0 := (select_flags01 hCt hts hr hsg hmn hmx G (by rw [hmU]; exact hG)).1
+    rw [hfmn.2 G (by omega)] at h0 ⊢
+    obtain ⟨-, h2⟩ := foldl_and01 _ (hl01 G) 1 (.inr rfl)
+    refine ⟨h0, h2.trans ?_⟩
     rw [hmem]
     simp only [show (1 : UInt64) ≠ 0 by decide, false_or]
     exact exists_congr fun q => exists_congr fun hq => and_congr_right fun _ => by split <;> simp <;> omega
@@ -828,9 +874,10 @@ theorem select_ok {keep : USize → Enc → Enc → Except String Enc} {κ : Pro
       ((Enc.raw .i64 mm.toUSize mx)[G]?.getD 0 = 1 ↔
         ∃ q, ∃ hq : q < ps.length, Verify.groupOf Kf C.n.toNat q = G ∧ R.n.toNat ≤ ps[q]) := by
     intro G hG
-    rw [hfmx.2 G (by omega)]
-    obtain ⟨h1, h2⟩ := hor _ (hl01 G) 0 (.inl rfl)
-    refine ⟨h1, h2.trans ?_⟩
+    have h0 := (select_flags01 hCt hts hr hsg hmn hmx G (by rw [hmU]; exact hG)).2
+    rw [hfmx.2 G (by omega)] at h0 ⊢
+    obtain ⟨-, h2⟩ := foldl_or01 _ (hl01 G) 0 (.inl rfl)
+    refine ⟨h0, h2.trans ?_⟩
     rw [hmem]
     simp only [show (0 : UInt64) ≠ 1 by decide, false_or]
     exact exists_congr fun q => exists_congr fun hq => and_congr_right fun _ => by split <;> simp <;> omega

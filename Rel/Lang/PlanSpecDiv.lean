@@ -399,7 +399,8 @@ def SelPre {a b : Obj} (kp : USize → Enc → Enc → Except String Enc) (R S :
       ValsB.cols (A := .prod a b) (C.key, C.val) = .ok es → kasc C.n es = .ok (vs, p) →
       kseen C.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 C.n (some z) [(C.n, z), (C.n, g)] [] [] = .ok r) ∧
-  (∀ m mn mx bits K sel, kp m mn mx = .ok bits → whereCol m bits = .ok (K, sel) → WhereAgree m K bits sel)
+  (∀ m mn mx bits K sel, kp m mn mx = .ok bits → Tab.Flags01 m mn mx → whereCol m bits = .ok (K, sel) →
+    WhereAgree m K bits sel)
 
 /-- The kernel answers `crossB_cross_builds` takes: the constant column of `mv`, then the `.div` and `.mod` of the `Tv`
     positions by it. -/
@@ -608,6 +609,27 @@ theorem whereC_total (Kv : USize) (cnt d bits : Enc) (M : USize) (sel : Enc) (hk
   simp only [hi', Option.getD_some, if_false]
   cases (cnt.raw .i64 Kv)[i]?.getD 0 == (d.raw .i64 Kv)[i]?.getD 0 <;> simp [Rel.Kernel.Op.w]
 
+/-- The mask `colMap .not` of `0`/`1` flags holds `0`/`1` words and no null (`diff`'s `keep`), so `whereCol_agree`
+    applies (`Tab.Flags01` is what `Tab.select_flags01` proves of the run's own `mx`). -/
+theorem notKeep_total (m : USize) (mn mx bits : Enc) (K : USize) (sel : Enc) (hk : colMap .not m mx mx = .ok bits)
+    (hf : Tab.Flags01 m mn mx) (hw : whereCol m bits = .ok (K, sel)) : WhereAgree m K bits sel := by
+  obtain ⟨hs, hv⟩ := colMap_get hk
+  refine whereCol_agree hs (colMap_closed (op := .not) (by lockstep) hk).2.2 (fun i hi => ?_) hw
+  obtain ⟨v, hv, hi'⟩ := hv i hi
+  rcases (hf i hi).2 with h | h <;> simp only [Rel.Kernel.Op.eval, h, Except.ok.injEq] at hv <;> subst hv <;>
+    simp [hi'] <;> decide
+
+/-- **`SelPre` for `diff`'s `keep` holds of every pair of tables whose rows fit `2^63`**: `zMax_ok`, `kseen_g`
+    (`ranPre_total`) at the concatenation, and `notKeep_total`. -/
+theorem selPre_total {a b : Obj} (R S : Tab a b) (hlt : R.n.toNat + S.n.toNat < 2 ^ 63) :
+    SelPre (fun m _ mx => colMap .not m mx mx) R S := by
+  refine ⟨hlt, fun C _ _ => (zMax_ok C.n).imp fun _ h => h.1, fun C _ es vs p k g f z _ hz _ _ hks => ?_, ?_⟩
+  · obtain ⟨z', hz', hr⟩ := zMax_ok C.n
+    obtain rfl := Except.ok.inj (hz.symm.trans hz')
+    exact hr g (kseen_g hks).1 (kseen_g hks).2
+  · intro m mn mx bits K sel hk hf hw
+    exact notKeep_total m mn mx bits K sel hk hf hw
+
 /-- **The premises the four stages of `ldivOfB` leave open**, for `r`, `s`, `UB`, `UC`: kernel facts of the run of
     `r.ldivOf s UB UC` (each gated by the run's own earlier values) and one that the plan and the model do not yet
     agree on (`hunion`). It names no plan table: `LdivOfSpec` takes it as `Tot`. -/
@@ -625,7 +647,7 @@ structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC :
     AscPre Z ∧ ∃ k, colConst N r.n.toUInt64 = .ok k ∧ ∃ o, colMap .lt N bp k = .ok o
   addC : ∀ (K Qn : USize) f p q, kgather K f Qn p = .ok q →
     ∃ k, colConst K r.n.toUInt64 = .ok k ∧ ∃ o, colMap .add K q k = .ok o
-  sel : ∀ RU RR, UB.ran = .ok RU → r.ran = .ok RR → SelPre (fun m _ mx => colMap .not m mx mx) RU RR
+  sel : ∀ RU RR, UB.ran = .ok RU → r.ran = .ok RR → RU.n.toNat + RR.n.toNat < 2 ^ 63
 
 /-! `ldivOfB` then `kk`, cut into the continuations of its stages. Each stage theorem states its goal with `kk` innermost
 and `bind_assoc` cannot commute `kk` into `ldivOfB`'s pair matches (`simp` turns them into projections that the
@@ -776,7 +798,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
     (Mv := M) (x' := x') (y' := y') (yk := yk) (yv := yv) (U := U) (r' := r') (ub := ub) (uc := uc) (P := P)
     (fg := fg4) (rs := R3) hRv hbv hcv (ColsOf.shape B hWk hPk) (ColsOf.shape C hWc hPv) (mapM_extends hE3 gRv)
     (hE3 hrn) (mapM_extends hE3 gBv) (hE3 hubn) (mapM_extends hE3 gCv) (hE3 hucn) hPr hran1 hran2 hran3 hdiff hcr
-    (hTot.hunion _ V WC Tv x' y' Cr U hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (hTot.sel RU RR hran1 hran2)
+    (hTot.hunion _ V WC Tv x' y' Cr U hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (selPre_total RU RR (hTot.sel RU RR hran1 hran2))
     (crossPre_ok hcr) (fun Cc _ => canOK_total Cc) ho4 ?_
   intro fg5 W' R5 he5 hf5 ho5 hex5 hsk hsv hr5'
   obtain ⟨ys, rfl⟩ := Extends.exists_app fun h => hex5 (hE3 h)
