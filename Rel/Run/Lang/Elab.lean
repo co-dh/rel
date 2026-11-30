@@ -645,6 +645,9 @@ structure St where
   /-- The object metavariables `fresh` made, newest first: `generalise` reads the ones a body made, a prefix, where
       listing the whole metavariable context at each definition cost the square of the program's size. -/
   made : List Lean.MVarId := []
+  /-- The terms are typed for their denotation only (a theorem's, `top`'s `den`): a definition used there is its body
+      elaborated again, built as the theorem's own lines are, never its run-mode build, so `≜` sees one term. -/
+  den : Bool := false
 
 /-- Elaboration outside a term: the program's error, over Lean's metavariables. -/
 abbrev EM := ExceptT Err Lean.Meta.MetaM

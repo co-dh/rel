@@ -13,10 +13,11 @@ namespace Rel.Lang
 open Rel.Kernel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-/-- The program's `oplus`: `(𝟙÷∋)E(⊤zero ∪ plus)est(≥)` behind the universe `𝟙N × 𝟙N` of `N×N`. -/
+/-- The program's `oplus`: `(𝟙÷∋)E(⊤zero ∪ plus)est(≥)`, its body inlined as a theorem builds a definition it uses
+    (no run-mode cast to `N×N` in front). -/
 abbrev Tm.mssOP (T : Tab .one (.atom .i64)) {n : USize} (U : Vals (.atom .i64) n) :
     Tm (.prod (.atom .i64) (.atom .i64)) (.atom .i64) :=
-  Tm.comp (Tm.prodUni (Tm.uni U) (Tm.uni U)) (Tm.comp (Tm.lam (Tm.mssS T U)) (Tm.mssEst U))
+  Tm.comp (Tm.lam (Tm.mssS T U)) (Tm.mssEst U)
 
 /-- **`safe greedy = safe scan`** at `Tm.den`, for the one-row seed table `T` (`hn`) and the universe `U` of `N` (words
     below `2 ^ 62`, `hb`, holding the seed, `hz0`): the premises of `Tm.toScan_den` at the guard `safe`, the seed
@@ -79,18 +80,12 @@ theorem Tm.toScanAt_den {T : Tab .one (.atom .i64)} {n : USize} (U : Vals (.atom
     obtain ⟨-, -, h1⟩ := (hR b c).1 h1
     obtain ⟨-, -, h2⟩ := (hR c b).1 h2
     exact Int64.toInt_inj.1 (by omega)
-  have hOP : ∀ p w, (Tm.mssOP T U).den ρ p w ↔ ((Tm.uni U).den ρ p.1 p.1 ∧ (Tm.uni U).den ρ p.2 p.2) ∧
+  have hOP : ∀ p w, (Tm.mssOP T U).den ρ p w ↔
       (lamDen ((Tm.mssS T U).den ρ) ≫ estDen ((Tm.dom (.meet .outr (.comp .outl (Tm.mssR U)))).den ρ)) p w :=
-    fun p w => by
-    simp only [Tm.mssEst,Tm.prodUni_den ρ _ _ hU hU, Tm.den, Tm.est_den, Core.Rel.comp, Core.Rel.rprodMap]
-    constructor
-    · rintro ⟨p', ⟨h1, h2⟩, h⟩
-      obtain rfl : p = p' := Prod.ext (hU _ _ h1) (hU _ _ h2)
-      exact ⟨⟨h1, h2⟩, h⟩
-    · rintro ⟨h0, h⟩; exact ⟨p, h0, h⟩
+    fun p w => by simp only [Tm.mssEst, Tm.den, Tm.est_den]
   refine Tm.toScan_den (by decide) ρ (fun a b h => ((Tm.safeG_den ρ _ a b).1 h).1) ?_
     (fun x y ⟨m, hm⟩ ⟨m', hm'⟩ => Tab.simple_of_one T hn () x y hm hm')
-    (fun p w w' h h' => lamEst_simple _ _ _ has hX p w w' ((hOP p w).1 h).2 ((hOP p w').1 h').2)
+    (fun p w w' h h' => lamEst_simple _ _ _ has hX p w w' ((hOP p w).1 h) ((hOP p w').1 h'))
   -- on a `safe` list each element lies in `U` (the segment `[x]` has a sum), so the fold has a value
   intro xs hg
   have hgx : SumGood (foldDen ((Tm.ran (Tm.val T)).den ρ) (arithDen .i64 Ew.add ((Tm.uni U).den ρ))) xs := by
@@ -100,11 +95,11 @@ theorem Tm.toScanAt_den {T : Tab .one (.atom .i64)} {n : USize} (U : Vals (.atom
     exact (foldAdd_facts hUb hz _ w hw).2.1 x List.mem_cons_self
   obtain ⟨a, ha⟩ := (hz z).2 rfl
   obtain ⟨g, hg, -⟩ := foldrDen_entire_on (fun x => (Tm.uni U).den ρ x x) (fun x => (Tm.uni U).den ρ x x)
-    ((Tm.ran (Tm.val T)).den ρ) ((Tm.mssOP T U).den ρ) ⟨a, z, ha, hzU⟩ (fun x u hx hu => by
+    ((Tm.ran (Tm.val T)).den ρ) ((Tm.mssOP T U).den ρ) ⟨a, z, ha, hzU⟩ (fun x u _ _ => by
       obtain ⟨w, hw⟩ := lamEst_entire _ _ _ ht htr hX (fun p => lamDen_of_flat (by decide) _ p)
         (fun ⟨x, u⟩ => ⟨z, (hT x u z).2 (Or.inl rfl)⟩) (x, u)
       obtain ⟨ys, hy, he⟩ := hw
-      exact ⟨w, (hOP _ w).2 ⟨⟨hx, hu⟩, ys, hy, he⟩, hX _ _ ((estDen_lam _ hy w).1 he).1⟩) xs hxs
+      exact ⟨w, (hOP _ w).2 ⟨ys, hy, he⟩, hX _ _ ((estDen_lam _ hy w).1 he).1⟩) xs hxs
   exact ⟨g, hg⟩
 
 /-- **`safe greedy = safe scan` on the program `mss`**: `Tm.toScanAt_den` at the literals the program elaborates. `T` is

@@ -150,7 +150,8 @@ theorem foldrDen_congr_inv {E V : Obj} (Z Z' : Core.Rel (Obj.El V) (Obj.El V))
 
 /-- **`toGreedy` on the program `mss`**: `safe fused = safe greedy`. Each suffix `s` of a `safe` list is `safe`, so
     `Tm.greedyMss_den` at `s` turns `Λ(⦇S⦈) est` into `⦇Λ(zero) est, Λ(S) est⦈`; there the seed `Λ(zero) est` is `zero`
-    and the cast `ran⟨U, ⊤U⟩` in front of `oplus` is the identity, the list's elements and the fold's values being in `U`. -/
+    and the steps agree on the fold's values, which stay in `U`. `oplus` is its body inlined, as a theorem builds a
+    definition it uses (no run-mode cast in front). -/
 theorem Tm.toGreedy_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
@@ -167,8 +168,7 @@ theorem Tm.toGreedy_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.
     Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
       (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm (.arr (.atom .i64)) (.arr (.atom .i64))))
         (Tm.lam (Tm.comp Tm.mem (Tm.foldr (Tm.ran (Tm.val T))
-          (Tm.comp (Tm.ran (Tm.pair (Tm.uni U) (Tm.top (Tm.uni U))))
-            (Tm.comp (Tm.lam (Tm.mssS T U)) (Tm.mssEst U)))))))
+          (Tm.comp (Tm.lam (Tm.mssS T U)) (Tm.mssEst U))))))
         (Tm.mssEst U))) := by
   have hGM := Tm.greedyMss_den (hb := hb) (hz0 := hz0) ρ
   dsimp only at hGM ⊢
@@ -233,7 +233,6 @@ theorem Tm.toGreedy_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.
   refine foldrDen_congr_inv _ _ _ _ (fun u => (Tm.uni U).den ρ u u) (fun x => (Tm.uni U).den ρ x x)
     (fun u => (hseed u).trans (hz u).symm) (fun u h => ((hseed u).1 h) ▸ hzU)
     (fun x u w _ _ ⟨ys, hl, he⟩ => hSU x u w ((((lamDen_iff _ _ _).1 hl).2 w).1 (hEst ys w he)))
-    (fun x u w hx hu => ⟨fun h => ⟨(x, u), (Tm.ran_den' ρ _ _ _).2 ⟨rfl, x, show _ ∧ _ from ⟨hx, u, trivial, hu⟩⟩, h⟩,
-      fun ⟨q, hq, h⟩ => ((Tm.ran_den' ρ _ _ _).1 hq).1 ▸ h⟩) s (hgood s hgs) v
+    (fun _ _ _ _ _ => Iff.rfl) s (hgood s hgs) v
 
 end Rel.Lang

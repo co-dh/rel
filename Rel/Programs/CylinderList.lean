@@ -68,9 +68,10 @@ rel_program cylinderList where
     theorem neLax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
     theorem neComp(A : α ⟶ β, B : β ⟶ γ) : C(A) C(B) = C(A B) by Rel.Lang.Tm.gmapComp_den(C)
 
-    -- `fusion` (p.183), `T = F(est(R))`, from `Q`'s body: `≜ Q` times out at `whnf` (after `NE(𝟙,T)` and inside
-    -- `fold1(inl Q, inr Q)` alike), since `Q`'s body as text is not the term `Q` inlines; so `qfoldLe` cannot cite it yet
-    theorem fusion if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then NE(𝟙, F(est(R))) NE(𝟙, moves trans F(est(R))) zipF F(al) ⊑ gen F(est(R)) := calc
+    -- `fusion` (p.183), `T = F(est(R))`, opened at `Q` by its definition
+    theorem fusion if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then NE(𝟙, F(est(R))) Q ⊑ gen F(est(R)) := calc
+      NE(𝟙, F(est(R))) Q
+        := ≜ Q
       NE(𝟙, F(est(R))) NE(𝟙, moves trans F(est(R))) zipF F(al)
         = := neComp(F(est(R)), moves trans F(est(R)))
       NE(𝟙, F(est(R)) moves trans F(est(R))) zipF F(al)
@@ -100,5 +101,25 @@ rel_program cylinderList where
     -- lax fold fusion with the step `h` whole (`⦇h⦈ = fold1(inl h, inr h)`), so its premise is `fusion`
     theorem neLaxF(h : NE([N],β) ⟶ β, k : NE([N],γ) ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
     theorem setifyLax(S : α ⟶ β) : F(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
+
+    theorem qfoldLe if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold F(est(R)) := calc
+      qFold
+        := ≜ qFold
+      fold1(inl Q, inr Q)
+        ⊑ := neLaxF(Q, gen, F(est(R)))
+      fold1(inl gen, inr gen) F(est(R))
+        := ≜ genFold
+      genFold F(est(R))
+
+    theorem cylLaws if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold setify est(R) ⊑ paths est(R) := calc
+      qFold setify est(R)
+        ⊑ := qfoldLe
+      genFold F(est(R)) setify est(R)
+        ⊑ := setifyLax(est(R))
+      genFold setify P(est(R)) est(R)
+        ⊑ := pEst(R)
+      genFold setify union est(R)
+        = := ≜ paths
+      paths est(R)
 
 end Rel.Programs

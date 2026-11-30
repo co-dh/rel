@@ -787,7 +787,7 @@ def theoremChecks (env : Env) (p : Pos) (n : String) (ps : List Param) (e f : Ex
     let (_, _, _, _, source, target, _) := statement
     let vars := vs.zip ph ++ (names.zip (ph.drop vs.length)).filter (used.contains ·.2)
     pure { sig := { vars, params, source, target }, statement, premises, links, env := some env' } : M ThmChecks
-    ).run { specs, objs := env'.objs }
+    ).run { specs, objs := env'.objs, den := true }
   pure (checks, st.specs)
 
 /-- The CSV columns of a side written `o` (IO design D), each with the labels that name it, outermost first, the
@@ -1046,7 +1046,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
           | .ok r, _ => pure r
           | .error _, .ok _ => env := { env with defs := (n, each) :: env.defs }; continue
           | .error e, .error _ => throw e
-        env := { env with defs := (n, wrap n { arity := 0, apply := fun _ _ => pure (.rel (.tm res) s t) }) :: env.defs }
+        env := { env with defs := (n, wrap n { arity := 0, apply := fun p as => do if (← get).den then each.apply p as else pure (.rel (.tm res) s t) }) :: env.defs }
         if !tm.dem δ [] then
           ds := ds ++ [(n, res)]
           if let some ty := ty then whole := whole ++ [(n, ty)]
