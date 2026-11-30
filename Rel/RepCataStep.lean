@@ -1187,6 +1187,57 @@ theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo u
     · rw [tr cs hrow hc'' hc']; exact hH'
     · rw [keyN_add]; exact hk
 
+
+/-- **`Tab.cataRelStep` is `Tab.WF`** with no `H` (`cataRelStep_rep` without its denotation: `gen_wf` has no meaning to represent). -/
+theorem Tab.cataRelStep_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up : Arr .i64 n} {d : Arr .i64 m}
+    {S : Lang.PF.Cols false F m} {L : Levels} {h : Rel (F.app fun _ => B) B}
+    (wH : h.Wf) {l : Nat} {a c a' : USize} (hb : L.bounds l = .ok (a, c, a'))
+    (hbd : a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) (hc : c.toNat < 2 ^ 63)
+    (hn : hasNul L.row = false) (hnm : hasNul L.m = false) (hns : hasNul L.s = false)
+    (har : ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
+      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 ∧ F.Sh.2 (Lang.PF.row S i) < 2 ^ 63)
+    {sOf : Nat → Nat} (hs : ∀ q < L.T.toNat, (raw .i64 L.T L.s)[q]?.getD 0 = (sOf q).toUInt64)
+    (h64 : System.Platform.numBits = 64) (hSw : Lang.PF.WFOn S (fun _ => True)) (hpl : F.places < 2 ^ 63)
+    {W T : Tab (.atom .i64) B} (wW : W.WF) (hT : Tab.cataRelStep ⟨m, lo, up, d, S⟩ L h l W = .ok T) :
+    T.WF := by
+  unfold Tab.cataRelStep at hT
+  rw [hb] at hT
+  simp only [bind, Except.bind_eq_ok'] at hT
+  obtain ⟨p0, hp0, pp, hpp, ix, hix, ms, hms, sl, hsl, hT⟩ := hT
+  cases Except.ok.inj hp0
+  obtain ⟨⟨K1, o1⟩, ⟨kk1, hkk1, o1', hm1, hw1⟩, hT⟩ := hT
+  have hK1 : K1 = 0 := Decidable.byContradiction fun hne => by
+    simp [hne, Except.bind] at hT
+  simp only [hK1, ne_eq, not_true_eq_false, ↓reduceIte] at hT
+  simp only [Except.bind_eq_ok'] at hT
+  obtain ⟨u, hu, Sl, hSl, hT⟩ := hT
+  obtain ⟨r0, ⟨kk0, hkk0, o0', hm0, hw0⟩, hT⟩ := hT
+  obtain ⟨z, hz, none0, hnone0, kl, hkl, gl, hgl, RL, hRL, hT⟩ := hT
+  obtain ⟨ru, ⟨kk1', hkk1', o1'', hm1', hw1'⟩, hT⟩ := hT
+  obtain ⟨g, hg, kc, hkc, ck, hck, ku, hku, kck, hkck, P, hP, hT⟩ := hT
+  obtain ⟨nl, pl⟩ := r0
+  obtain ⟨nu, pu⟩ := ru
+  dsimp only at *
+  have hpP : F.places + P.n.toNat < 2 ^ 63 := Decidable.byContradiction fun hne => by
+    rw [if_pos (Nat.not_lt.1 hne)] at hT
+    simp [Except.bind] at hT
+  rw [if_neg (Nat.not_le.2 hpP)] at hT
+  simp only [Except.bind_eq_ok'] at hT
+  obtain ⟨u2, hu2, gu, hgu, RU, hRU, V, hV, Y, hY, N, hN, kk, hkk, e, hme, ky, hky, hT⟩ := hT
+  have haT : a.toNat + c.toNat ≤ L.T.toNat := by omega
+  obtain ⟨hmn, hw64, hlt⟩ := cata_ar_facts hSl hpp hix hms hc hn hnm haT har
+  have hSl' := Tab.levelShapes_wf hSl hSw
+  have hsln : hasNul sl = false := kgather_nul hsl hns
+  have hslw := levelS_word hpp hix hsl hc hns haT hs
+  have wL : Tab.WF (⟨nl, kl, RL⟩ : Tab (.atom .i64) (F.app fun _ => B)) := cataStep_wL wW hSl' hlt hw64 hmn hkk0 hm0 hw0 hnone0 hgl hRL hpl h64
+  have wR : Tab.WF (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) :=
+    ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn]⟩
+  have hPn := Tab.comp_n_lt hP wR wW
+  have wU := cataStep_wU wW hSl' hlt hw64 hmn hkk1' hm1' hw1' hsln (fun r : Fin c.toNat => sOf (a.toNat + r.1)) hslw hg hkc hck hku
+    hkck hP hgu hRU hpP h64
+  have wV := Tab.union_wf hV wU wL
+  have hK : Known.WF ({ dom := some ⟨V.n, V.val⟩ } : Known (F.app fun _ => B) B) := ⟨by exact wV.2, trivial, trivial⟩
+  exact (cataStep_T_holds (Tab.comp_wf hN wV (Rel.Wf.runE wH hK hY)) wW hkk hme hky hT).1
 /-- **The round of level `l`** at the state level: `cataStepDen` at the bounds of `L.bounds l`, `ri` the payload row of a
 sorted node and `sOf` its side word (`L.row`, `L.s`); a level past the last has no round. -/
 def levelStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols false F m) (L : Levels)
