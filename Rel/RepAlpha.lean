@@ -342,19 +342,110 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
           · obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.1 ((w₂ i).1 ⟨hp, ht⟩)
             simp only [ColB.get, hw]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf]
 
-/-- **`Vals.cat` folded over `cs`** keeps `Vals.WF` and joins each row's cells in order. -/
+/-- **`Vals.cat` stays below its bound**: `n` cells over the right side's payload below `2^63` (its guard). -/
+theorem Vals.cat_bound {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.cat X Y = .ok Z) :
+    n.toNat * Y.1.toNat + n.toNat + Y.1.toNat < 2 ^ 63 := by
+  obtain ⟨m₁, lo₁, up₁, f₁⟩ := X
+  obtain ⟨m₂, lo₂, up₂, f₂⟩ := Y
+  simp only [Vals.cat] at h
+  split at h; · cases h
+  rename_i hb; dsimp only; rw [Nat.mul_add] at hb; omega
+
+/-- **`Vals.cat` folded over `cs`** keeps `Vals.WF` and `Vals.Dense`, joins each row's cells in order, and each cell
+is below `Vals.cat`'s bound. -/
 theorem Vals.cat_foldlM {B : Obj} {n : USize} : (cs : List (Vals (.arr B) n)) → (Z₀ Z : Vals (.arr B) n) →
-    cs.foldlM Vals.cat Z₀ = .ok Z → Vals.WF Z₀ → (∀ c ∈ cs, Vals.WF c) →
-    Vals.WF Z ∧ ∀ i, ValsB.row Z i = ValsB.row Z₀ i ++ (cs.map (ValsB.row · i)).flatten
-  | [], Z₀, Z, h, w, _ => by
-    simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at h; subst h; simp [w]
-  | c :: cs, Z₀, Z, h, w, wc => by
+    cs.foldlM Vals.cat Z₀ = .ok Z → Vals.WF Z₀ → Vals.Dense Z₀ → (∀ c ∈ cs, Vals.WF c) →
+    Vals.WF Z ∧ (∀ i, ValsB.row Z i = ValsB.row Z₀ i ++ (cs.map (ValsB.row · i)).flatten) ∧ Vals.Dense Z ∧
+      ∀ c ∈ cs, n.toNat * c.1.toNat + n.toNat + c.1.toNat < 2 ^ 63
+  | [], Z₀, Z, h, w, d, _ => by
+    simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at h; subst h; simp [w, d]
+  | c :: cs, Z₀, Z, h, w, d, wc => by
     rw [List.foldlM_cons] at h; simp only [bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨Z₁, h₁, h⟩ := h
     have wc₀ := wc c List.mem_cons_self
-    obtain ⟨wZ, rZ⟩ := Vals.cat_foldlM cs Z₁ Z h (Vals.cat_wf h₁ w wc₀) fun c hc => wc c (List.mem_cons_of_mem _ hc)
-    exact ⟨wZ, fun i => by rw [rZ, (Vals.cat_row h₁ w wc₀).2.1]; simp⟩
+    obtain ⟨wZ, rZ, dZ, bZ⟩ := Vals.cat_foldlM cs Z₁ Z h (Vals.cat_wf h₁ w wc₀) (Vals.cat_row h₁ w wc₀).2.2
+      fun c hc => wc c (List.mem_cons_of_mem _ hc)
+    exact ⟨wZ, fun i => by rw [rZ, (Vals.cat_row h₁ w wc₀).2.1]; simp, dZ,
+      fun c' hc' => (List.mem_cons.1 hc').elim (fun e => e ▸ Vals.cat_bound h₁) (bZ c')⟩
 
+
+/-- **`alphaDepth`** over well-formed cells `cs` below `Vals.cat`'s bound: row `i` the root depth `z[i]`, then each
+cell's depths less the cell's first plus one, laid out densely. -/
+theorem alphaDepth_spec {B : Obj} {n : USize} {z : Arr .i64 n} {cs : List (Vals (.arr (.prod .long B)) n)}
+    {D : Vals (.arr .long) n} (h : alphaDepth z cs = .ok D) (hn : n.toNat < 2 ^ 63)
+    (hc : ∀ c ∈ cs, Vals.WF c ∧ n.toNat * c.1.toNat + n.toNat + c.1.toNat < 2 ^ 63) :
+    Vals.WF D ∧ Vals.Dense D ∧ ∀ i, ValsB.row D i = z.get i ::
+      (cs.map fun c => List.map (fun p => p.1 - (List.map (·.1) (ValsB.row c i)).headD 0 + 1) (ValsB.row c i)).flatten := by
+  simp only [alphaDepth, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨Z₀, h₀, h⟩ := h
+  have r₀ := Vals.tau_row h₀ hn
+  suffices key : Vals.WF Z₀ → Vals.Dense Z₀ → Vals.WF D ∧ Vals.Dense D ∧ ∀ i, ValsB.row D i = ValsB.row Z₀ i ++
+      (cs.map fun c => List.map (fun p => p.1 - (List.map (·.1) (ValsB.row c i)).headD 0 + 1) (ValsB.row c i)).flatten by
+    obtain ⟨w, dD, rD⟩ := key (Vals.tau_wf h₀ hn trivial) (Vals.tau_dense h₀ hn)
+    exact ⟨w, dD, fun i => by rw [rD, r₀]; rfl⟩
+  clear h₀ r₀
+  induction cs generalizing Z₀ with
+  | nil =>
+    intro w d; simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at h; subst h; simp [w, d]
+  | cons c cs ih =>
+    intro wZ dZ
+    rw [List.foldlM_cons] at h; simp only [bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨Z₁, h₁, h⟩ := h
+    obtain ⟨wc, hb⟩ := hc c List.mem_cons_self
+    obtain ⟨m, lo, hi, d, fs⟩ := c
+    dsimp only at hb h₁
+    rw [Except.bind_eq_ok'] at h₁; obtain ⟨w, hw, h₁⟩ := h₁
+    rw [Except.bind_eq_ok'] at h₁; obtain ⟨⟨T, G, u⟩, hex, h₁⟩ := h₁; try dsimp only at h₁
+    rw [Except.bind_eq_ok'] at h₁; obtain ⟨sg, hsg, h₁⟩ := h₁
+    rw [Except.bind_eq_ok'] at h₁; obtain ⟨ix, hix, h₁⟩ := h₁
+    rw [Except.bind_eq_ok'] at h₁; obtain ⟨ga, hga, h₁⟩ := h₁
+    rw [Except.bind_eq_ok'] at h₁; obtain ⟨gb, hgb, h₁⟩ := h₁
+    rw [Except.bind_eq_ok'] at h₁; obtain ⟨e, he, h₁⟩ := h₁
+    rw [Except.bind_eq_ok'] at h₁; obtain ⟨p, hp, h₁⟩ := h₁
+    rw [Except.bind_eq_ok'] at h₁; obtain ⟨Y, hY, h₁⟩ := h₁
+    have hb' : ¬2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat := by omega
+    have hse : ∀ i : Fin n.toNat, 0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧
+        (hi.get i).toInt ≤ (m.toNat : Int) := fun i => wc.2.2.1 i trivial
+    obtain ⟨SN, EN, hse', hb1, hrow⟩ := cellSpan_spec (B := .prod .long B) hse (by omega) (d, fs)
+    -- payload row `t` of group `i` is `d[ix[t]] - d[lo[i]] + 1`
+    have hpay : ∀ t : Fin T.toNat, ∃ j : Fin m.toNat, ((Enc.raw .i64 T ix)[t.1]?.getD 0).toNat = j.1 ∧
+        ∀ i : Fin n.toNat, ((Enc.raw .i64 T G)[t.1]?.getD 0).toNat = i.1 →
+          ValsB.row p t = ValsB.row d j - ((Enc.raw .i64 m d.enc)[SN i.1]?.getD 0).toInt64 + 1 := fun t => by
+      obtain ⟨hjm, ea⟩ := kgather_word hga d.plain t.1 t.2
+      obtain ⟨-, es⟩ := kgather_word hsg lo.plain t.1 t.2
+      obtain ⟨-, eb⟩ := kgather_word hgb d.plain t.1 t.2
+      refine ⟨⟨_, hjm⟩, rfl, fun i hi => ?_⟩
+      obtain ⟨x, y, v, w', hx, hy, hv, hw', hE⟩ := (colMap_chain he).2.2.2 t.1 t.2
+      simp [chain, Op.eval, pure, Except.pure] at hx hy hv hw'
+      rw [hi, (hse' i.1 i.2).1] at es
+      rw [es, toNat_toUInt64 (by have := hb1 i.1; omega)] at eb
+      subst hx hy hv hw'
+      rw [ea, eb] at hE
+      simp only [ValsB.row, Arr.get_i64, Arr.of_enc hp, hE]
+      apply Int64.toBitVec_inj.1; simp
+    have hrY : ∀ i, ValsB.row Y i = (ValsB.row (o := false) (A := .arr (.prod .long B)) ⟨m, lo, hi, (d, fs)⟩ i).map
+        fun q => q.1 - ((ValsB.row (o := false) (A := .arr (.prod .long B)) ⟨m, lo, hi, (d, fs)⟩ i).map
+          (·.1)).headD 0 + 1 := fun i => by
+      have e1 : ValsB.row (o := false) (A := .arr .long) ⟨m, lo, hi, d⟩ i =
+          (ValsB.row (o := false) (A := .arr (.prod .long B)) ⟨m, lo, hi, (d, fs)⟩ i).map (·.1) := by
+        simp only [ValsB.row, sliceRows_map]; rfl
+      rw [Vals.cells_expand_row (f := d) hb' hse hw hex hsg hix _ hpay hY i, e1, List.map_map, hrow i]
+      rcases Nat.eq_zero_or_pos (EN i.1 - SN i.1) with h0 | h0
+      · simp [h0]
+      · have hS : SN i.1 < m.toNat := by have := hb1 i.1; omega
+        obtain ⟨k, hk⟩ : ∃ k, EN i.1 - SN i.1 = k + 1 := ⟨_, (Nat.succ_pred_eq_of_pos h0).symm⟩
+        have hh : (((List.range' (SN i.1) (EN i.1 - SN i.1)).map fun k => if h : k < m.toNat then
+            ValsB.row (o := false) (A := .prod .long B) (d, fs) ⟨k, h⟩ else (Obj.prod .long B).dflt).map
+              (·.1)).headD 0 = ((Enc.raw .i64 m d.enc)[SN i.1]?.getD 0).toInt64 := by
+          rw [hk, List.range'_succ]
+          simp only [List.map_cons, List.headD_cons, dif_pos hS]
+          simp [ValsB.row, Arr.get_i64]
+        rw [hh]; rfl
+    have wY : Vals.WF Y := Vals.cells_dense_wf hb' hse hw hex hY trivial
+    obtain ⟨-, rC, dC⟩ := Vals.cat_row h₁ wZ wY
+    obtain ⟨wD, dD, rD⟩ := ih Z₁ h (fun c hc' => hc c (List.mem_cons_of_mem _ hc')) (Vals.cat_wf h₁ wZ wY) dC
+    refine ⟨wD, dD, fun i => ?_⟩
+    rw [rD, rC, hrY i]; simp only [List.map_cons, List.flatten_cons, List.append_assoc]
 
 theorem dropZ_append {T : List Nat} (S : List Nat) (h : 0 < T.sum) :
     (T ++ S).dropWhile (· == 0) = T.dropWhile (· == 0) ++ S := by
@@ -485,8 +576,8 @@ theorem DepthCell.root {S : Type} (ar : S → Nat) (s : S) (ls : List (List (Int
     · exact Int.le_refl 0
     · obtain ⟨_, hl', hq⟩ := List.mem_flatten.1 hp
       obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hl'
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hq
-      have := hpos l hl q hq; dsimp only; omega
+      obtain ⟨q, hq2, rfl⟩ := List.mem_map.1 hq
+      have := hpos l hl q hq2; dsimp only; omega
   let ys := (ls.map fun l => l.map fun p => ((p.1 - (l.map (·.1)).headD 0).toNat, ar p.2)).flatten
   have hrows : W.map (fun p => ((p.1 - 0).toNat, ar p.2)) = (0, ar s) :: ys.map fun x => (x.1 + 1, x.2) := by
     subst hW
@@ -530,12 +621,12 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
   simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r, cs⟩, hu, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨z, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨cz, hcz, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z₀, h₀, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨m, lo, hi, d', g⟩, hf, h⟩ := h
-  -- the depths (`alphaDepth`) are no part of a row: only their count is read
-  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨m', _, _, d⟩, -, h⟩ := h
+  -- the depths (`alphaDepth`): laid out as the shapes are (`Vals.Dense`), each row the root's `0` and the cells' depths
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨m', loD, hiD, d⟩, hD, h⟩ := h
   obtain rfl : m = m' := by
     split at h
     · exact (by assumption : m' = m).symm
@@ -543,8 +634,9 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
   rw [dif_pos rfl] at h
   simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
   obtain ⟨wr, kc, -, s⟩ := Lang.PF.unroll_spec F F X (fun _ => True) (fun _ _ => trivial) hX r cs hu
-  obtain ⟨⟨-, -, hb, wg⟩, rZ⟩ := Vals.cat_foldlM cs Z₀ _ hf (Vals.tau_wf h₀ hn ⟨trivial, wr⟩)
-    fun c hc => (kc c hc).1
+  obtain ⟨⟨-, -, hb, wg⟩, rZ, dZ, bc⟩ := Vals.cat_foldlM cs Z₀ _ hf (Vals.tau_wf h₀ hn ⟨trivial, wr⟩)
+    (Vals.tau_dense h₀ hn) fun c hc => (kc c hc).1
+  obtain ⟨-, dD, rD⟩ := alphaDepth_spec hD hn fun c hc => ⟨(kc c hc).1, bc c hc⟩
   -- the owned slice of row `i` read as shape rows is `α(e)`'s preorder
   have hl : ∀ i e, F.toEl e = ValsB.row X i → sliceRows lo hi i (Lang.PF.row (Lang.PF.ofV g)) = (F.alpha e).1 := by
     intro i e he
@@ -556,9 +648,11 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
     rw [← hz, rZ i, Vals.tau_row h₀ hn]
     simp only [List.map_append, List.map_cons, List.map_nil, List.map_flatten, List.map_map, Function.comp_def]
     rw [e₂]; simp only [ValsB.row, e₁, Lang.PF.alpha, List.singleton_append]
-  refine ⟨⟨trivial, trivial, hb, Lang.PF.ofV_wf g _ wg.2, fun i _ => ?_⟩, fun i e he => ?_⟩
+  refine ⟨⟨trivial, trivial, hb, Lang.PF.ofV_wf g _ wg.2, fun i _ => ?_, fun i _ => ?_⟩, fun i e he => ?_⟩
   · obtain ⟨e, he⟩ := F.toEl_surj (ValsB.row X i)
     rw [hl i e he]; exact (F.alpha e).2
+  · rw [Lang.PF.rowsImpl_eq, depthBadAt_cell F.Sh.2 (Lang.PF.row (Lang.PF.ofV g)) (fun j => (Arr.get d j).toInt) lo hi i]
+    exact depth_goal_open
   · simp only [ValsB.row, Obj.treeOf]
     rw [dif_pos (by rw [hl i e he]; exact (F.alpha e).2)]
     exact Subtype.ext (hl i e he)
