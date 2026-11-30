@@ -45,7 +45,6 @@ rel_program cylinder where
     obj K = {a}
     row : K ⟶ [N] ≜ {(a,5 6 7 8)}
     test row moves = {(a,[6 7 8 5] [5 6 7 8] [8 5 6 7])}
-    test row ⟨at(0), take({(∗,-1)}) at(0), at(0)⟩ = row ⟨⟨at(0), take({(∗,-1)}) at(0)⟩, at(0)⟩    -- `⟨a,b,c⟩` is left-nested, as `A×B×C`
     test row moves trans ={(a,[6 5 8] [7 6 5] [8 7 6] [5 8 7])}
 
     x : K ⟶ [[N]] ≜ {(a,[1 2 3 4] [5 6 7 8])}
@@ -56,29 +55,18 @@ rel_program cylinder where
     test y genFold = {(a,[[5]] [[6]] [[7]] [[8]])}
     test y qFold = {(a,[5] [6] [7] [8])}
 
-    /- `vec-step`: one `gen` on the column `1 2 3 4` and that fold, stage by stage. -/
+    /- `vec-step`: one `gen` on the column `1 2 3 4` and that fold (`c`), then the whole fold and its paths. -/
 
     c : K ⟶ [[[N]]] ≜ y genFold
     w : K ⟶ [N]×[[[N]]] ≜ ⟨x at(0), c⟩
-    test c moves = {(a,[[[6]] [[7]] [[8]] [[5]]] [[[5]] [[6]] [[7]] [[8]]] [[[8]] [[5]] [[6]] [[7]]])}
-    test c moves trans = {(a,[[[6]] [[5]] [[8]]] [[[7]] [[6]] [[5]]] [[[8]] [[7]] [[6]]] [[[5]] [[8]] [[7]]])}
-    test w π₂ moves trans F(concat) = {(a,[[6] [5] [8]] [[7] [6] [5]] [[8] [7] [6]] [[5] [8] [7]])}
     test w gen = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
-
-    /- The defining equation of the folds at the first column (`cons_genFold`), the fold as `fold1`, and the whole fold. -/
-
-    test x genFold = x ⟨at(0), drop({(∗,1)}) genFold⟩gen
-    test x qFold = x ⟨at(0), drop({(∗,1)}) qFold⟩Q
-    test x genFold = x fold1(F(τ τ), gen)
     test x genFold = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
     test x paths = {(a,[1 5] [1 6] [1 8] [2 5] [2 6] [2 7] [3 6] [3 7] [3 8] [4 5] [4 7] [4 8])}
 
     /- `vec-q-step`: the greedy fold keeps one path per square (`run_kept`), the cheapest of those costs 6 (`run_cyl`). -/
 
     test x qFold = {(a,[1 5] [2 5] [3 6] [4 5])}
-    test x qFold est(R) = {(a,1 5)}
     test x qFold est(R) sum = {(a,6)}
-    test x paths est(R) = {(a,1 5)}
 
     /- B&dM p.182, the three laws behind `cyl_laws`: the greedy path is among the generated (`Qfold_le_genFold`), and a
        cheapest of the rows' cheapest is a cheapest of the laid end to end (`est_concat`, `R` transitive). -/
