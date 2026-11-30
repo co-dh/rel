@@ -115,3 +115,148 @@ theorem foldRel_alpha {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => 
   exact ⟨y, hm, hh⟩
 
 end Rel.Lang
+
+namespace Rel
+open Rel.Lang Rel.Kernel Rel.Verify Enc Rel.Rep
+
+/-- The first sorted row of level `l`; `L.T` past the last level. -/
+def Levels.start (L : Levels) (l : Nat) : Nat :=
+  match L.bounds l with
+  | .ok (a, _, _) => a.toNat
+  | .error _ => L.T.toNat
+
+/-- The payload row of sorted node `q` and its side word, as `levelStepDen` reads them. -/
+abbrev Levels.ri (L : Levels) (q : Nat) : Nat := ((raw .i64 L.T L.row)[q]?.getD 0).toNat
+abbrev Levels.so (L : Levels) (q : Nat) : Nat := ((raw .i64 L.T L.s)[q]?.getD 0).toNat
+
+theorem Levels.bounds_ok {L : Levels} {l : Nat} {a c a' : USize} (h : L.bounds l = .ok (a, c, a')) :
+    l < L.nlev ∧ a = ((Enc.raw .i64 L.nlev.toUSize L.first).getD l 0).toUSize ∧
+    a' = if l + 1 < L.nlev then ((Enc.raw .i64 L.nlev.toUSize L.first).getD (l + 1) 0).toUSize else L.T := by
+  unfold Levels.bounds at h
+  by_cases hl : L.nlev ≤ l
+  · rw [if_pos hl] at h; cases h
+  · rw [if_neg hl] at h
+    simp only [bind, Except.bind, pure, Except.pure] at h
+    generalize (if l + 1 < L.nlev then ((raw QAtomicType.i64 L.nlev.toUSize L.first).getD (l + 1) 0).toUSize else L.T) = x
+      at h ⊢
+    split at h
+    · cases h
+    · simp only [Except.ok.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -, rfl⟩ := h
+      exact ⟨by omega, rfl, rfl⟩
+
+theorem Levels.bounds_err {L : Levels} {l : Nat} (h : L.nlev ≤ l) : ∃ e, L.bounds l = .error e := by
+  unfold Levels.bounds
+  rw [if_pos h]
+  exact ⟨_, rfl⟩
+
+/-- Level `l + 1` starts where level `l` ends. -/
+theorem Levels.start_succ {L : Levels} {l : Nat} {a c a' : USize}
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    (hb : L.bounds l = .ok (a, c, a')) : L.start (l + 1) = a'.toNat := by
+  obtain ⟨hl, -, e'⟩ := Levels.bounds_ok hb
+  by_cases h : l + 1 < L.nlev
+  · obtain ⟨a2, c2, a2', hb2, -⟩ := hlev (l + 1) h
+    obtain ⟨-, e2, -⟩ := Levels.bounds_ok hb2
+    simp only [Levels.start, hb2]
+    rw [e2, e', if_pos h]
+  · obtain ⟨e, he⟩ := Levels.bounds_err (L := L) (l := l + 1) (by omega)
+    simp only [Levels.start, he]
+    rw [e', if_neg h]
+
+/-- **The trees the levels describe**: `T q` is the tree of sorted node `q`; the node `a + q` of level `l` (`a`, `a'` the starts
+of levels `l`, `l + 1`) with payload row `i` and `n = F.Sh.2 (row S i)` children has them at the keys `a' + so (a + q) + j`
+(`levels_children`), so `T (a + q) = α (join (row S i) (T of the children))`. -/
+def LevelTrees {F : PF Obj true} {m : USize} (S : PF.Cols false F m) (L : Levels) (T : Nat → (Obj.fix F).El) : Prop :=
+  ∀ l a c a', L.bounds l = .ok (a, c, a') → ∀ q < c.toNat, ∀ i : Fin m.toNat, L.ri (a.toNat + q) = i.1 →
+    (∀ j < F.Sh.2 (PF.row S i), a'.toNat + L.so (a.toNat + q) + j < L.T.toNat) ∧
+    ∀ (ts : List (Obj.fix F).El) (hts : ts.length = F.Sh.2 (PF.row S i)),
+      (∀ j (hj : j < ts.length), ts[j] = T (a'.toNat + L.so (a.toNat + q) + j)) →
+      T (a.toNat + q) = F.alpha (F.join (PF.row S i) ts hts)
+
+/-- The fold on the trees of the nodes `s ≤ k < N`, keyed by `keyN k`. -/
+def foldFrom {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) (T : Nat → (Obj.fix F).El) (N s : Nat) :
+    Core.Rel (Obj.atom .i64).El B.El :=
+  fun key w => ∃ k, s ≤ k ∧ k < N ∧ key = keyN k ∧ foldRel H (T k) w
+
+theorem exists_children {X : Type} (n : Nat) (f : Nat → X) :
+    ∃ ts : List X, ∃ _ : ts.length = n, ∀ j (hj : j < ts.length), ts[j] = f j :=
+  ⟨List.ofFn fun j : Fin n => f j, by simp, fun j hj => by simp⟩
+
+/-- **One round is the fold on the nodes from level `l`**: `levelStepDen` of level `l` takes the fold on the nodes from level
+`l + 1` to the fold on the nodes from level `l`. -/
+theorem levelStepDen_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols false F m} {L : Levels}
+    {H : Core.Rel (F.app fun _ => B).El B.El} {T : Nat → (Obj.fix F).El} (hT : LevelTrees S L T)
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    (hri : ∀ q < L.T.toNat, L.ri q < m.toNat) (hN : L.T.toNat < 2 ^ 64) {l : Nat} (hl : l < L.nlev) :
+    levelStepDen S L H l (foldFrom H T L.T.toNat (L.start (l + 1))) = foldFrom H T L.T.toNat (L.start l) := by
+  obtain ⟨a, c, a', hb, hbd, hT'⟩ := hlev l hl
+  have e1 : L.start l = a.toNat := by simp [Levels.start, hb]
+  rw [e1, Levels.start_succ hlev hb]
+  simp only [levelStepDen, hb]
+  funext key w
+  refine propext ⟨?_, ?_⟩
+  · rintro (⟨k, hk1, hk2, rfl, hf⟩ | ⟨q, hq, i, hi, rfl, cs, hc, hcs, hH⟩)
+    · exact ⟨k, by omega, hk2, rfl, hf⟩
+    · obtain ⟨hch, hTq⟩ := hT l a c a' hb q hq i hi
+      obtain ⟨ts, hts, hts'⟩ := exists_children (F.Sh.2 (PF.row S i)) fun j => T (a'.toNat + L.so (a.toNat + q) + j)
+      refine ⟨a.toNat + q, by omega, by omega, rfl, ?_⟩
+      rw [hTq ts hts hts', foldRel_alpha]
+      refine ⟨_, (PF.mapDen_join F _ _ _ _ _).2 ⟨cs, hc, rfl, All2.of_get (by omega) fun j hj hj' => ?_⟩, hH⟩
+      obtain ⟨k', -, hk2, hk, hf⟩ := hcs j hj'
+      have hk : keyN (a'.toNat + L.so (a.toNat + q) + j) = keyN k' := hk
+      have := keyN_inj (by have := hch j (by omega); omega) (by omega) hk
+      rw [hts' j hj, this]
+      exact hf
+  · rintro ⟨k, hk1, hk2, rfl, hf⟩
+    by_cases hk : a'.toNat ≤ k
+    · exact Or.inl ⟨k, hk, hk2, rfl, hf⟩
+    · obtain ⟨q, rfl⟩ : ∃ q, k = a.toNat + q := ⟨k - a.toNat, by omega⟩
+      have hq : q < c.toNat := by omega
+      obtain ⟨hch, hTq⟩ := hT l a c a' hb q hq ⟨L.ri (a.toNat + q), hri _ hk2⟩ rfl
+      obtain ⟨ts, hts, hts'⟩ := exists_children (F.Sh.2 (PF.row S ⟨L.ri (a.toNat + q), hri _ hk2⟩))
+        fun j => T (a'.toNat + L.so (a.toNat + q) + j)
+      rw [hTq ts hts hts', foldRel_alpha] at hf
+      obtain ⟨y, hm, hh⟩ := hf
+      obtain ⟨ds, hd, rfl, hall⟩ := (PF.mapDen_join F _ _ _ _ _).1 hm
+      refine Or.inr ⟨q, hq, ⟨L.ri (a.toNat + q), hri _ hk2⟩, rfl, rfl, ds, hd, fun j hj => ?_, hh⟩
+      have hj' : j < ts.length := by omega
+      refine ⟨a'.toNat + L.so (a.toNat + q) + j, by omega, hch j (by omega), rfl, ?_⟩
+      have := hall.get j hj' hj
+      rwa [hts' j hj'] at this
+
+/-- **The level-by-level fold is the fold `⦇H⦈ = ⟦hylo(α°, h)⟧` on the trees the levels describe**: from the empty start
+`Tab.cataRounds` runs from, the `L.nlev` rounds `cataRel (levelStepDen S L H)` relate the key `keyN k` of every sorted node
+`k < L.T` to `w` exactly when `foldRel H (T k) w`, `T k` the tree of node `k` (`LevelTrees`). Facts about `L` left as
+hypotheses: `hlev` (each level has bounds `a + c = a' ≤ T`), `hri` (payload rows are `< m`), `h0` (level 0 starts at row 0,
+so the levels cover every node: they are contiguous, `Levels.start_succ`, and end at `T`), `hT` (`LevelTrees`). -/
+theorem cataRel_levels_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols false F m} {L : Levels}
+    {H : Core.Rel (F.app fun _ => B).El B.El} {T : Nat → (Obj.fix F).El} (hT : LevelTrees S L T)
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    (hri : ∀ q < L.T.toNat, L.ri q < m.toNat) (h0 : L.start 0 = 0) :
+    cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) = fun key w => ∃ k < L.T.toNat, key = keyN k ∧ foldRel H (T k) w := by
+  have hN : L.T.toNat < 2 ^ 64 := by
+    have := L.T.toNat_lt_size
+    have hU : USize.size ≤ 2 ^ 64 := by rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
+    omega
+  have chain : ∀ n ≤ L.nlev, cataRel (levelStepDen S L H) n (foldFrom H T L.T.toNat (L.start n)) =
+      foldFrom H T L.T.toNat (L.start 0) := by
+    intro n
+    induction n with
+    | zero => intro _; rfl
+    | succ n ih =>
+      intro hn
+      simp only [cataRel]
+      rw [levelStepDen_fold hT hlev hri hN (by omega)]
+      exact ih (by omega)
+  have := chain L.nlev (Nat.le_refl _)
+  obtain ⟨e, he⟩ := Levels.bounds_err (L := L) (l := L.nlev) (Nat.le_refl _)
+  have hs : L.start L.nlev = L.T.toNat := by simp [Levels.start, he]
+  have z : foldFrom H T L.T.toNat L.T.toNat = fun _ _ => False :=
+    funext fun _ => funext fun _ => propext ⟨fun ⟨_, h1, h2, _⟩ => absurd h2 (by omega), False.elim⟩
+  rw [hs, z, h0] at this
+  rw [this]
+  funext key w
+  exact propext ⟨fun ⟨k, _, h2, h3, h4⟩ => ⟨k, h2, h3, h4⟩, fun ⟨k, h2, h3, h4⟩ => ⟨k, Nat.zero_le _, h2, h3, h4⟩⟩
+
+end Rel
