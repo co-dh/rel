@@ -189,4 +189,53 @@ theorem onGt_zero {c K : USize} {ms kk o' o : Enc} {k : UInt64} (hk : k.toNat < 
   rw [← USize.toNat_inj, USize.toNat_zero, hl, List.length_eq_zero_iff, List.filter_eq_nil_iff]
   simp only [List.mem_range, decide_eq_true_eq, Nat.not_lt]
 
+/-- **The arity words of `Tab.levels`** (`L.m`, item 1): sorted row `q` has payload row `i < m` (word `L.row[q]`) and arity word
+the `X` count `F.Sh.2` of that shape row, so `kgather` of `L.m` at `a + r` is the arity of `Tab.levelShapes_row`'s row `r`. -/
+theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
+    {S : Lang.PF.Cols false F m} {L : Levels} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+    (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
+    (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
+    (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
+    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
+    (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
+    (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
+    ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
+      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 := by
+  obtain ⟨g, Fs, hg, hT, -, -, -, -, -, -, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs h
+  obtain ⟨-, -, hbd, -, -⟩ := hwf
+  have hb : ∀ i, SN i ≤ EN i ∧ SN i < 2 ^ 63 ∧ (EN i ≤ m.toNat ∨ EN i = SN i) := by
+    intro i
+    subst hSN hEN
+    by_cases hi : i < n.toNat
+    · have : 0 ≤ (lo.get ⟨i, hi⟩).toInt ∧ (lo.get ⟨i, hi⟩).toInt ≤ (up.get ⟨i, hi⟩).toInt ∧
+          (up.get ⟨i, hi⟩).toInt ≤ (m.toNat : Int) := hbd ⟨i, hi⟩ trivial
+      rw [cellWord_get lo hi, cellWord_get up hi]
+      omega
+    · rw [cellWord_nil lo hi, cellWord_nil up hi]; omega
+  have hsz : (Lang.PF.rowsImpl S).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
+  have hlen := cellForest_length F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN
+    (fun i _ => by have := (hb i).2.2; omega)
+  subst hxs
+  intro q hqT
+  rw [hT] at hqT
+  obtain ⟨-, hr, hm, -⟩ := hq q hqT
+  have hgq : g.getD q 0 < (cellNodes n.toNat SN fun i => EN i - SN i).length := by
+    have := hg.length_eq
+    have hmem : g.getD q 0 ∈ g := by rw [List.getD_eq_getElem?_getD]; simp [List.getElem?_eq_getElem (by simp at this; omega : q < g.length)]
+    have := List.mem_range.1 (hg.subset hmem)
+    omega
+  obtain ⟨i, u, hi, hu, hrs, e1, e2⟩ := cellForest_entry F.Sh.2 (Lang.PF.rowsImpl S)
+    (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN (fun i _ => by have := (hb i).2.2; omega) hgq
+  have hlt : SN i + u < m.toNat := by omega
+  have har := fix_ar (F := F) (f := S) (n := n.toNat) (SN := SN) (EN := EN) (ds := Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) hb
+    (g.getD q 0) hgq
+  refine ⟨⟨SN i + u, hlt⟩, ?_, ?_⟩
+  · rw [hr, e1]
+    simp only
+    have : SN i + u < 2 ^ 64 := by omega
+    rw [Nat.toUInt64, UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)]
+  · rw [hm, har, e1]
+    simp only [Lang.PF.arAt, hlt, ↓reduceDIte]
+
 end Rel
