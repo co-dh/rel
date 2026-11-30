@@ -945,7 +945,7 @@ theorem Tab.cataRel_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
   obtain ⟨g, hsur, hg⟩ := Tab.cataRel_levels_cells hSN hEN hxs hn63 hm63 hwf htc hs hL H
   obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf htc
   have hxf := levels_forest hSN hEN hxs hm63 hwf htc
-  obtain ⟨v, hv, hcr, hdp, hsz⟩ := cell_root F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
+  obtain ⟨v, hv, -, hcr, hdp, hsz⟩ := cell_root F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
     n.toNat SN EN hxs hxf hb ht hi hu
   obtain ⟨k, hk, hkv⟩ := hsur v hv
   obtain ⟨hgl, hr, hd, hok, hiff⟩ := hg k hk
