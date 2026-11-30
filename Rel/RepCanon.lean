@@ -2,6 +2,7 @@ module
 
 public import Rel.Run.Canon
 public import Rel.KernelSpec.KSeen
+public import Rel.Run.Tree
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -559,14 +560,20 @@ def sumWFOf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType} (wx :
 
 mutual
 /-- The rows `P` of `x` are the rows `ValsB.WFOn` says it owns. A `fix F` side is an `arr` side whose owned cells are
-each one tree (`TreeOK`): `Obj.treeOf` reads every other slice as `Obj.dflt`, so equal rows are equal cells only there. -/
+each one tree (`TreeOK`): `Obj.treeOf` reads every other slice as `Obj.dflt`, so equal rows are equal cells only there.
+In each owned cell `d − d[lo]` is the preorder depth of the row (`depthBadAt` finds no node), so no reader checks `d`. -/
 def ValsB.WFOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Prop) → Prop
   | _, .atom _, _, x, P => ColB.OwnedOn x P
   | _, .one, _, _, _ => True
-  | _, .fix F, _, ⟨m, lo, hi, _, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+  | _, .fix F, _, ⟨m, lo, hi, d, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ Lang.PF.WFOn f (fun _ => True) ∧
-      ∀ i, P i → TreeOK F.Sh.2 (sliceRows lo hi i (Lang.PF.row f))
+      (∀ i, P i → TreeOK F.Sh.2 (sliceRows lo hi i (Lang.PF.row f))) ∧
+      ∀ i, P i →
+        depthBadAt F.Sh.2 (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
+          ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat]?.getD 0)
+          (((ColB.rowsImpl hi)[i.1]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat)
+          ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat [] = none
   | _, .prod _ _, _, x, P => ValsB.WFOn x.1 P ∧ ValsB.WFOn x.2 P
   | _, .arr _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
@@ -617,7 +624,8 @@ theorem ValsB.WFOn_congr : {o : Bool} → {A : Obj} → {n : USize} → (x : Val
   | _, .fix _, _, ⟨m, lo, hi, d, f⟩, _, _, h => by
     simp only [ValsB.WFOn]
     exact and_congr (ColB.OwnedOn_congr lo h) (and_congr (ColB.OwnedOn_congr hi h)
-      (and_congr (forall_congr' fun i => by rw [h i]) (and_congr Iff.rfl (forall_congr' fun i => by rw [h i]))))
+      (and_congr (forall_congr' fun i => by rw [h i]) (and_congr Iff.rfl
+        (and_congr (forall_congr' fun i => by rw [h i]) (forall_congr' fun i => by rw [h i])))))
   | _, .prod _ _, _, x, _, _, h => and_congr (ValsB.WFOn_congr x.1 h) (ValsB.WFOn_congr x.2 h)
   | _, .arr _, _, ⟨m, lo, hi, f⟩, _, _, h => by
     simp only [ValsB.WFOn]
@@ -681,7 +689,7 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
     split at h; · cases h
     rename_i L hL; split at h; · cases h
     rename_i H hH; cases h
-    obtain ⟨hl, hh, hb, hf, ht⟩ := hx
+    obtain ⟨hl, hh, hb, hf, ht, hd⟩ := hx
     -- a gathered cell is its source row's cell, so its bounds and its tree are that row's
     have hc : ∀ j : Fin m.toNat, ∀ i : Fin _, ((Enc.raw .i64 m ix)[j.1]?.getD 0).toNat = i.1 →
         ColB.get L j = ColB.get lo i ∧ ColB.get H j = ColB.get hi i := fun j i e => by
@@ -690,11 +698,17 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
       obtain rfl : i1 = i := Fin.ext (e1.symm.trans e)
       obtain rfl : i2 = i1 := Fin.ext (e2.symm.trans e1)
       exact ⟨r1, r2⟩
-    refine ⟨ColB.gather_wf hL P hl, ColB.gather_wf hH P hh, fun j ⟨i, e, hp⟩ => ?_, hf, fun j ⟨i, e, hp⟩ => ?_⟩
+    refine ⟨ColB.gather_wf hL P hl, ColB.gather_wf hH P hh, fun j ⟨i, e, hp⟩ => ?_, hf, fun j ⟨i, e, hp⟩ => ?_,
+      fun j ⟨i, e, hp⟩ => ?_⟩
     · rw [(hc j i e).1, (hc j i e).2]; exact hb _ hp
     · have hs : sliceRows L H j (Lang.PF.row f) = sliceRows lo hi i (Lang.PF.row f) := by
         simp only [sliceRows, (hc j i e).1, (hc j i e).2]
       rw [hs]; exact ht _ hp
+    · have e1 : (ColB.rowsImpl L)[j.1]?.getD 0 = (ColB.rowsImpl lo)[i.1]?.getD 0 := by
+        simp only [ColB.rowsImpl_eq, Array.getElem?_ofFn, j.2, i.2, ↓reduceDIte, Option.getD_some, (hc j i e).1]
+      have e2 : (ColB.rowsImpl H)[j.1]?.getD 0 = (ColB.rowsImpl hi)[i.1]?.getD 0 := by
+        simp only [ColB.rowsImpl_eq, Array.getElem?_ofFn, j.2, i.2, ↓reduceDIte, Option.getD_some, (hc j i e).2]
+      rw [e1, e2]; exact hd _ hp
   | _, .sum _ _, _, s, y, h, P, hx => by
     simp only [ValsB.gather] at h
     simp only [ValsB.WFOn] at hx
@@ -1907,7 +1921,7 @@ theorem ValsB.codes_of_row : {o : Bool} → {A : Obj} → {n : USize} → (x : V
   | _, .one, n, _, _, _, es, hes, _, _, _, _, _, _, _ => by
     simp only [ValsB.cols, Except.ok.injEq] at hes; subst hes; simp [seenKey, ascKeys]
   | _, .fix F, n, ⟨c, lo, hi, d, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
-    obtain ⟨hl, hh, b, hwf, ht⟩ := hw
+    obtain ⟨hl, hh, b, hwf, ht, -⟩ := hw
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
     split at hes; · cases hes
     rename_i fs hfs
