@@ -1180,5 +1180,45 @@ theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo u
     · rw [tr cs hrow hc'' hc']; exact hH'
     · rw [keyN_add]; exact hk
 
+/-- **The round of level `l`** at the state level: `cataStepDen` at the bounds of `L.bounds l`, `ri` the payload row of a
+sorted node and `sOf` its side word (`L.row`, `L.s`); a level past the last has no round. -/
+def levelStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols false F m) (L : Levels)
+    (H : Core.Rel (F.app fun _ => B).El B.El) (l : Nat) (X : Core.Rel (Obj.atom .i64).El B.El) :
+    Core.Rel (Obj.atom .i64).El B.El :=
+  match L.bounds l with
+  | .ok (a, c, a') => cataStepDen S a.toNat a'.toNat c.toNat (fun q => ((raw .i64 L.T L.row)[q]?.getD 0).toNat)
+      (fun q => ((raw .i64 L.T L.s)[q]?.getD 0).toNat) H X
+  | .error _ => X
+
+/-- **`Tab.cataRounds` of `Tab.cataRelStep` holds the levels' rounds**: with the facts `levels_wf`/`levels_arity` give
+per level `l < L.nlev` (`hlev`: the bounds are `a ≤ a' ≤ T`, `c = a' - a < 2^63`) and the null-freeness of `L.row`, `L.m`,
+`L.s`, `N ≤ L.nlev` rounds from `P` take `rep P` to `cataRel (levelStepDen S L H) N (rep P)`. `sOf` is `L.s` itself. -/
+theorem Tab.cataRounds_levels {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up : Arr .i64 n} {d : Arr .i64 m}
+    {S : Lang.PF.Cols false F m} {L : Levels} {h : Rel (F.app fun _ => B) B} {H : Core.Rel (F.app fun _ => B).El B.El}
+    (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf)
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧
+      (a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) ∧ c.toNat < 2 ^ 63)
+    (hn : hasNul L.row = false) (hnm : hasNul L.m = false) (hns : hasNul L.s = false)
+    (har : ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
+      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 ∧ F.Sh.2 (Lang.PF.row S i) < 2 ^ 63)
+    (h64 : System.Platform.numBits = 64) (hSw : Lang.PF.WFOn S (fun _ => True)) (hpl : F.places < 2 ^ 63) :
+    ∀ N, N ≤ L.nlev → ∀ P res, Tab.cataRounds (Tab.cataRelStep ⟨m, lo, up, d, S⟩ L h) N P = .ok res → P.WF →
+      res.WF ∧ Rep.rep res = cataRel (levelStepDen S L H) N (Rep.rep P)
+  | 0, _, P, res, hr, wP => by
+    simp only [Tab.cataRounds, pure, Except.pure] at hr; cases hr
+    exact ⟨wP, rfl⟩
+  | N + 1, hN, P, res, hr, wP => by
+    simp only [Tab.cataRounds, bind, Except.bind_eq_ok'] at hr
+    obtain ⟨T, hT, T', hT', hr⟩ := hr
+    obtain ⟨a, c, a', hb, hbd, hc⟩ := hlev N hN
+    obtain ⟨wT, hTr⟩ := Tab.cataRelStep_rep hH wH hb hbd hc hn hnm hns har (sOf := fun q => ((raw .i64 L.T L.s)[q]?.getD 0).toNat)
+      (fun q _ => by simp) h64 hSw hpl wP hT
+    have wT' := Tab.pack_wf hT' wT
+    obtain ⟨wres, ih⟩ := Tab.cataRounds_levels hH wH hlev hn hnm hns har h64 hSw hpl N (by omega) T' res hr wT'
+    refine ⟨wres, ?_⟩
+    have : Rep.rep T' = Rep.rep T := funext fun k => funext fun v => propext (Tab.pack_holds hT' wT k v)
+    rw [ih, this, hTr]
+    simp only [cataRel, levelStepDen, hb]
+
 
 end Rel
