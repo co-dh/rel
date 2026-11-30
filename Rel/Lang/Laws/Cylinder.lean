@@ -6,13 +6,16 @@ import Rel.Lang.PreludeLoop
 import Rel.Lang.PreludeEnds
 import Rel.Lang.Laws.LamTotal
 import Rel.Lang.PreludePositions
+import Rel.Lang.PreludeMerge
 
 /-! The two laws of B&dM §7.4 (pp.182-183) on the `Vec` model, over any element type and any pair test `TQ`:
 
 * `estConcat_den`: a cheapest of each of the lists and then a cheapest of those is a cheapest of the lists laid end to
   end, `TQ` transitive (`F(est(S)) est(S) ⊑ concat est(S)`);
 * `cons713_den`: the new element in front of every candidate and then a cheapest of them is beaten by a cheapest first
-  and the element in front of that one, `TQ` monotone for `cons` (`(𝟙×est(R)) cons ⊑ cp F(cons) est(R)`). -/
+  and the element in front of that one, `TQ` monotone for `cons` (`(𝟙×est(R)) cons ⊑ cp F(cons) est(R)`);
+* `alpha713_den`: the same on both summands of the non-empty list's shape `NE(A,X) = A + A×X`
+  (`NE(𝟙,est(R)) α ⊑ cp E(α) est(R)`). -/
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
@@ -199,6 +202,153 @@ theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val)
   subst a'
   exact (Tm.pairTest_den ρ R _ _).2 (hmo a m x ((Tm.pairTest_den ρ R _ _).1
     (hmax x hx fun e => hne (e ▸ rfl))))
+
+/-- The prelude's `ne`, `dom(at(0))`, as a call. -/
+def Tm.neCall (B : Obj) (os : List Obj := [B]) : Tm (.arr B) (.arr B) :=
+  .call [] `Rel.Programs.prelude.ne (some `Rel.Programs.prelude.ne.conv) os (Tm.dom (Tm.headAt (B := B)))
+
+/-- `ne` is the coreflexive of the non-empty lists. -/
+theorem Tm.neCall_den {B : Obj} {os : List Obj} (ρ : Val) (xs ys : B.arr.El) :
+    (Tm.neCall B os).den ρ xs ys ↔ ys = xs ∧ 0 < xs.length := by
+  change (Tm.dom (Tm.headAt (B := B))).den (Val.args [] []) xs ys ↔ _
+  rw [Tm.dom_den]
+  simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Tm.headAt_den]
+  constructor
+  · rintro ⟨rfl, b, ⟨h, _⟩, _⟩
+    exact ⟨rfl, h⟩
+  · rintro ⟨rfl, h⟩
+    exact ⟨rfl, _, ⟨h, rfl⟩, h, rfl⟩
+
+/-- `NE(𝟙, S)`, the sum relator of the non-empty list's shape `A + A×X` with the head kept (B&dM `NE1(S)`), as the
+    program elaborates it. -/
+def ne1Tm {A X Y : Obj} (S : Tm X Y) : Tm (.sum A (.prod A X)) (.sum A (.prod A Y)) :=
+  (Tm.inl.conv.comp (Tm.id.comp Tm.inl)).join
+    (Tm.inr.conv.comp (((Tm.outl.comp Tm.id).pair (Tm.outr.comp S)).comp Tm.inr))
+
+/-- `ne` at its converse's name, as `al°` elaborates it. -/
+def Tm.neConvCall (B : Obj) (os : List Obj := [B]) : Tm (.arr B) (.arr B) :=
+  .call [] `Rel.Programs.prelude.ne.conv (some `Rel.Programs.prelude.ne) os (Tm.dom (Tm.headAt (B := B)))
+
+/-- `α = [τ, (𝟙×ne) cons] : A + A×[A] ⟶ [A]`, the constructor of the non-empty list `fix(NE(A))`. -/
+def alTm (A : Obj) (os : List Obj) : Tm (.sum A (.prod A (.arr A))) (.arr A) :=
+  (Tm.inl.conv.comp (Tm.prim (rowOf "τ") : Tm A (.arr A))).join
+    (Tm.inr.conv.comp (((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.neCall A os))).comp
+      (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))))
+
+/-- `α°` as the program elaborates it: `[τ°, cons° (𝟙×ne)]`. -/
+def alConvTm (A : Obj) (os : List Obj) : Tm (.arr A) (.sum A (.prod A (.arr A))) :=
+  ((Tm.prim (rowOf "τ") : Tm A (.arr A)).conv.comp Tm.inl).join
+    (((Tm.prim (rowOf "uncons") : Tm (.arr A) (.prod A (.arr A))).comp
+      ((Tm.outl.comp (Tm.id.comp Tm.id)).pair (Tm.outr.comp ((Tm.neConvCall A os).comp Tm.id)))).comp Tm.inr)
+
+theorem Tm.neConvCall_den {B : Obj} {os : List Obj} (ρ : Val) (xs ys : B.arr.El) :
+    (Tm.neConvCall B os).den ρ xs ys ↔ ys = xs ∧ 0 < xs.length := Tm.neCall_den (os := os) ρ xs ys
+
+theorem ne1Tm_inl (ρ : Val) {A X Y : Obj} (S : Tm X Y) (a : A.El) (z : (Obj.sum A (.prod A Y)).El) :
+    (ne1Tm S).den ρ (Sum.inl a) z ↔ z = Sum.inl a := by
+  simp only [ne1Tm, Tm.den, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+    Core.Rel.rpair, Core.Rel.id]
+  simp [eq_comm]
+
+theorem ne1Tm_inr (ρ : Val) {A X Y : Obj} (S : Tm X Y) (a : A.El) (x : X.El) (z : (Obj.sum A (.prod A Y)).El) :
+    (ne1Tm S).den ρ (Sum.inr (a, x)) z ↔ ∃ y, z = Sum.inr (a, y) ∧ S.den ρ x y := by
+  simp only [ne1Tm, Tm.den, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+    Core.Rel.rpair, Core.Rel.id]
+  simp [eq_comm]
+  constructor
+  · rintro ⟨_, b, ⟨rfl, h⟩, rfl⟩; exact ⟨b, rfl, h⟩
+  · rintro ⟨y, rfl, h⟩; exact ⟨a, y, ⟨rfl, h⟩, rfl⟩
+
+theorem alTm_inl (ρ : Val) {A : Obj} {os : List Obj} (a : A.El) (y : List A.El) :
+    (alTm A os).den ρ (Sum.inl a) y ↔ y = [a] := by
+  simp only [alTm, Tm.den, Prim.den_tau, Prim.den_cons, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl,
+    Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Core.Rel.id]
+  simp [eq_comm]
+
+theorem alTm_inr (ρ : Val) {A : Obj} {os : List Obj} (a : A.El) (m y : List A.El) :
+    (alTm A os).den ρ (Sum.inr (a, m)) y ↔ y = a :: m ∧ 0 < m.length := by
+  simp only [alTm, Tm.den, Prim.den_tau, Prim.den_cons, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl,
+    Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Core.Rel.id]
+  simp [Tm.neCall_den, eq_comm]
+  constructor
+  · rintro ⟨_, _, ⟨rfl, rfl, h⟩, rfl⟩; exact ⟨rfl, h⟩
+  · rintro ⟨rfl, h⟩; exact ⟨a, m, ⟨rfl, rfl, h⟩, rfl⟩
+
+theorem alConvTm_iff (ρ : Val) {A : Obj} {os : List Obj} (y : List A.El) (x : (Obj.sum A (.prod A (.arr A))).El) :
+    (alConvTm A os).den ρ y x ↔ (alTm A os).den ρ x y := by
+  rcases x with a | ⟨a, m⟩
+  · rw [alTm_inl]
+    simp only [alConvTm, Tm.den, Prim.den_tau, Prim.den_uncons, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl,
+      Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Core.Rel.id]
+    simp [eq_comm]
+  · rw [alTm_inr]
+    simp only [alConvTm, Tm.den, Prim.den_tau, Prim.den_uncons, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl,
+      Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Core.Rel.id]
+    simp [Tm.neConvCall_den, eq_comm]
+    constructor
+    · rintro ⟨_, _, rfl, rfl, rfl, h⟩; exact ⟨rfl, h⟩
+    · rintro ⟨rfl, h⟩; exact ⟨a, m, rfl, rfl, rfl, h⟩
+
+/-- **`alpha713`** (B&dM 7.13 on `NE`): `R` monotone for `α` (`NE(𝟙,R) ⊑ α R α°`, which forces `R` to relate only
+    non-empty lists), then the cheapest of the candidates under `NE(𝟙,est(R))` is beaten by the cheapest of the
+    candidates `cp` makes, each through `α`. The `A+A×X` summand's `inl` is `est` of a singleton, its `inr` follows
+    `cons713_den`'s argument with `ne`. -/
+theorem Tm.alpha713_den {A : Obj} {os : List Obj} {R : Tm (.arr A) (.arr A)} (ρ : Val)
+    (hmono : Core.Rel.le (Tm.den ρ (ne1Tm R)) (Tm.den ρ (((alTm A os).comp R).comp (alConvTm A os)))) :
+    Core.Rel.le (Tm.den ρ ((ne1Tm (Tm.est (pairTest R))).comp (alTm A os)))
+      (Tm.den ρ (((Tm.lam (ne1Tm Tm.mem)).comp (Tm.lam (Tm.mem.comp (alTm A os)))).comp (Tm.est (pairTest R)))) := by
+  have hmo : ∀ (a : A.El) (m x : List A.El), R.den ρ m x → R.den ρ (a :: m) (a :: x) := by
+    intro a m x h
+    have h' := Core.Rel.le_iff.1 hmono (Sum.inr (a, m)) (Sum.inr (a, x)) ((ne1Tm_inr ρ R a m _).2 ⟨x, rfl, h⟩)
+    simp only [Tm.den, Core.Rel.comp] at h'
+    obtain ⟨p, ⟨q, hq, hR⟩, hc⟩ := h'
+    rw [alConvTm_iff] at hc
+    obtain ⟨rfl, -⟩ := (alTm_inr ρ a m q).1 hq
+    obtain ⟨rfl, -⟩ := (alTm_inr ρ a x p).1 hc
+    exact hR
+  refine Core.Rel.le_iff.2 fun x c hc => ?_
+  simp only [Tm.den, Core.Rel.comp] at hc ⊢
+  obtain ⟨z, hz, hal⟩ := hc
+  rcases x with a | ⟨a, xss⟩
+  · obtain rfl := (ne1Tm_inl ρ _ a z).1 hz
+    obtain rfl := (alTm_inl ρ a c).1 hal
+    refine ⟨[[a]], ⟨[Sum.inl a], (lamDen_iff _ _ _).2 ⟨by simp, fun b => ?_⟩, (lamDen_iff _ _ _).2 ⟨by simp, fun b => ?_⟩⟩, ?_⟩
+    · rw [ne1Tm_inl]; simp
+    · simp only [Core.Rel.comp, memDen, List.mem_singleton]
+      constructor
+      · rintro rfl; exact ⟨Sum.inl a, rfl, (alTm_inl ρ a _).2 rfl⟩
+      · rintro ⟨_, rfl, h⟩; exact (alTm_inl ρ a _).1 h
+    · rw [Tm.est_den]
+      exact (estDen_iff' _ _ _).2 ⟨by simp, fun d hd hne => absurd (List.mem_singleton.1 hd) hne⟩
+  · obtain ⟨m, rfl, hm⟩ := (ne1Tm_inr ρ _ a xss z).1 hz
+    obtain ⟨rfl, hpos⟩ := (alTm_inr ρ a m c).1 hal
+    rw [Tm.est_den] at hm
+    obtain ⟨hmx, hmax⟩ := (estDen_iff' _ _ _).1 hm
+    obtain ⟨ys, hys⟩ := lamDen_total ((ne1Tm (Tm.mem : Tm (.arr (.arr A)) (.arr A))).den ρ) (Sum.inr (a, xss))
+      (xss.map fun x => Sum.inr (a, x))
+      (fun b hb => by
+        obtain ⟨y, rfl, hy⟩ := (ne1Tm_inr ρ _ a xss b).1 hb
+        exact List.mem_map.2 ⟨y, hy, rfl⟩)
+      (fun b c _ _ e => Obj.key_inj _ b c e)
+    obtain ⟨hpw, hysm⟩ := (lamDen_iff _ _ _).1 hys
+    obtain ⟨ws, hws⟩ := lamDen_total ((Tm.mem.comp (alTm A os) : Tm (.arr (Obj.sum A (.prod A (.arr A)))) (.arr A)).den ρ) ys
+      (xss.map (a :: ·))
+      (fun b hb => by
+        obtain ⟨z, hz, hb⟩ := hb
+        obtain ⟨y, rfl, hy⟩ := (ne1Tm_inr ρ _ a xss z).1 ((hysm z).1 hz)
+        obtain ⟨rfl, -⟩ := (alTm_inr ρ a y b).1 hb
+        exact List.mem_map.2 ⟨y, hy, rfl⟩)
+      (fun b c _ _ e => Obj.key_inj _ b c e)
+    obtain ⟨-, hwsm⟩ := (lamDen_iff _ _ _).1 hws
+    refine ⟨ws, ⟨ys, hys, hws⟩, ?_⟩
+    rw [Tm.est_den]
+    refine (estDen_iff' _ _ _).2 ⟨(hwsm _).2 ⟨Sum.inr (a, m), (hysm _).2 ((ne1Tm_inr ρ _ a xss _).2 ⟨m, rfl, hmx⟩),
+      (alTm_inr ρ a m _).2 ⟨rfl, hpos⟩⟩, fun d hd hne => ?_⟩
+    obtain ⟨z, hz, hd⟩ := (hwsm d).1 hd
+    obtain ⟨y, rfl, hy⟩ := (ne1Tm_inr ρ _ a xss z).1 ((hysm z).1 hz)
+    obtain ⟨rfl, -⟩ := (alTm_inr ρ a y d).1 hd
+    exact (Tm.pairTest_den ρ R _ _).2 (hmo a m y ((Tm.pairTest_den ρ R _ _).1
+      (hmax y hy fun e => hne (e ▸ rfl))))
 
 /-- `F` is a functor on `mapDen`: `F(T) F(U) = F(T U)`. -/
 theorem mapDen_comp {A B C : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (U : Core.Rel (Obj.El B) (Obj.El C)) :
