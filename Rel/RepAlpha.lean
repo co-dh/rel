@@ -540,8 +540,9 @@ theorem Lang.PF.rollX_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i6
   refine ⟨⟨ow gl lo e₁, ow gh hi e₂, fun i hp => ?_, hf, fun i hp => ?_, fun i hp => ?_⟩, fun i hp => ?_⟩
   · rw [(own i hp).1, (own i hp).2]; exact hb i (hC i hp)
   · rw [sliceRows_congr _ (own i hp).1 (own i hp).2]; exact ht i (hC i hp)
-  · simp only [ColB.rowsImpl_eq, Array.getElem?_ofFn, i.2, ↓reduceDIte, Option.getD_some] at hd ⊢
-    rw [(own i hp).1, (own i hp).2]; exact hd i (hC i hp)
+  · have hdi := hd i (hC i hp)
+    simp only [ColB.rowsImpl_eq, Array.getElem?_ofFn, i.2, ↓reduceDIte, Option.getD_some] at hdi ⊢
+    rw [(own i hp).1, (own i hp).2]; exact hdi
   · exact congrArg (Obj.treeOf F) (sliceRows_congr _ (own i hp).1 (own i hp).2)
 
 /-- **`Lang.PF.roll`** on root shape rows `r` owned on `P` and positions `ix` naming `P`: a side owned on `P` whose row
@@ -702,7 +703,7 @@ theorem dropZ_append {T : List Nat} (S : List Nat) (h : 0 < T.sum) :
   | cons t T ih =>
     by_cases ht : t = 0
     · subst ht; simpa [List.dropWhile_cons] using ih (by simpa using h)
-    · simp [List.dropWhile_cons, ht]
+    · simp [ht]
 
 /-- **A scan under `S` closed levels is the scan shifted by `|S|`**: while the stack `T` still owes a subtree before every
 row (`treeNeed` meets no `0`), the levels `S` below it are never reached, so they only add `|S|` to each depth. -/
@@ -748,24 +749,24 @@ theorem depthBadAt_child {α : Type} (ar : α → Nat) (rs : Array α) (ds : Arr
     (h1 : ar rs[a] = 1) (ht : TreeOK ar ((rs.toList.drop (a + 1)).take L))
     (h : depthBadAt ar rs ds (ds[a]?.getD 0) (L + 1) a [] = none) :
     depthBadAt ar rs ds (ds[a + 1]?.getD 0) L (a + 1) [] = none := by
-  simp only [depthBadAt, dif_pos ha, List.dropWhile_nil, List.length_nil, sub_self, Nat.cast_zero, beq_self_eq_true,
-    ↓reduceIte, h1] at h
+  simp only [depthBadAt, dif_pos ha, List.dropWhile_nil, List.length_nil, h1] at h
+  rw [if_pos (by simp)] at h
   cases L with
   | zero => simp [depthBadAt]
   | succ L =>
     by_cases hj : a + 1 < rs.size
     · rw [List.drop_eq_getElem_cons (by simpa using hj), List.take_succ_cons] at ht
       simp only [TreeOK, treeNeed, Nat.zero_add, Array.getElem_toList] at ht
-      simp only [depthBadAt, dif_pos hj, List.dropWhile_nil, List.length_nil, sub_self, Nat.cast_zero,
-        beq_self_eq_true, ↓reduceIte] at h ⊢
-      simp only [List.dropWhile_cons, Nat.one_ne_zero, beq_iff_eq, ↓reduceIte, List.dropWhile_nil,
-        List.length_cons, List.length_nil, Nat.zero_add, Nat.cast_one, Nat.sub_self] at h
-      split at h
-      · rename_i he
+      simp only [depthBadAt, dif_pos hj, List.dropWhile_nil, List.length_nil] at h ⊢
+      rw [if_pos (by simp)]
+      simp only [List.dropWhile_cons, Nat.one_ne_zero, beq_iff_eq, ↓reduceIte, List.length_cons, List.length_nil,
+        Nat.zero_add, Nat.sub_self] at h
+      by_cases he : ds[a + 1]?.getD 0 - ds[a]?.getD 0 = ((1 : Nat) : Int)
+      · rw [if_pos he] at h
         have hb : ds[a + 1]?.getD 0 = ds[a]?.getD 0 + ([0] : List Nat).length := by simp; omega
         rw [hb, ← depthBadAt_shift ar rs ds _ [0] L (a + 1 + 1) [ar rs[a + 1]] (by simp [ht])]
         exact h
-      · cases h
+      · rw [if_neg he] at h; cases h
     · simp [depthBadAt, dif_neg hj]
 
 /-- **`Vals.alphaConv` is `α°` row by row**: a well-formed side whose row `i` is the `e` with `α(e) = X[i]`. -/
@@ -839,14 +840,21 @@ theorem Vals.alphaConv_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F
       obtain ⟨h₀, -, h₂⟩ := hb i trivial
       obtain ⟨h1, hti⟩ := hct i hc
       have hd0 := hd i trivial
-      rw [sliceRows_eq] at hti
-      simp only [ColB.rowsImpl_eq, Array.getElem?_ofFn, i.2, ↓reduceDIte, Option.getD_some, Lang.PF.rowsImpl_eq]
-        at hd0 hti ⊢
-      have ha : (ColB.get lo1 i).toInt.toNat = (ColB.get lo i).toInt.toNat + 1 := by omega
-      have hL : (ColB.get hi i).toInt.toNat - (ColB.get lo i).toInt.toNat =
-          (ColB.get hi i).toInt.toNat - (ColB.get lo1 i).toInt.toNat + 1 := by omega
-      rw [hL] at hd0; rw [ha] at hti ⊢
-      exact depthBadAt_child _ _ _ _ _ (by simp; omega) (by simpa using h1) hti hd0⟩
+      have r0 : (ColB.rowsImpl (o := false) lo)[i.1]?.getD 0 = ColB.get (o := false) lo i := by
+        simp [ColB.rowsImpl_eq]
+      have r1 : (ColB.rowsImpl (o := false) lo1)[i.1]?.getD 0 = ColB.get (o := false) lo1 i := by
+        simp [ColB.rowsImpl_eq]
+      have r2 : (ColB.rowsImpl (o := false) hi)[i.1]?.getD 0 = ColB.get (o := false) hi i := by
+        simp [ColB.rowsImpl_eq]
+      rw [sliceRows_eq, r1, r2] at hti
+      rw [r0, r2, Lang.PF.rowsImpl_eq] at hd0
+      rw [r1, r2, Lang.PF.rowsImpl_eq]
+      have ha : (ColB.get (o := false) lo1 i).toInt.toNat = (ColB.get (o := false) lo i).toInt.toNat + 1 := by
+        omega
+      have hL : (ColB.get (o := false) hi i).toInt.toNat - (ColB.get (o := false) lo i).toInt.toNat =
+          (ColB.get (o := false) hi i).toInt.toNat - (ColB.get (o := false) lo1 i).toInt.toNat + 1 := by omega
+      rw [hL, ha] at hd0; rw [ha] at hti ⊢
+      exact depthBadAt_child _ _ _ _ _ (by rw [Array.size_ofFn]; exact (hroot i).1) (by simpa using h1) hti hd0⟩
   obtain ⟨wY, sY⟩ := Lang.PF.roll_spec F hcl hch (by omega) hn' wc F p r Y h _ (fun _ _ => trivial) hr' hix
     fun i _ h0 => ⟨fun hn => by have := ht i trivial; rw [hn] at this; simp [TreeOK, treeNeed] at this, h0⟩
   refine ⟨wY, fun i e he => ?_⟩
