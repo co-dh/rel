@@ -1,6 +1,7 @@
 module
 
 public import Rel.Run.Cols
+public import Rel.Run.SetOps
 public import Rel.RepCanon
 public import Rel.RepTree
 public import Rel.KernelSpec.Closure
@@ -1328,7 +1329,35 @@ theorem ValsB.concat_fix_payload {o : Bool} {F : Lang.PF Obj true} {n₁ n₂ n 
   obtain ⟨rfl, rfl⟩ := hG
   exact ⟨hd', hG', hpn, L₂, H₂, hL₂, hlo, hH₂, hhi⟩
 
-/-- **Row `c` of `ValsB.concat`** of two sides owning every row (`Vals.WF`): `ValsB.concat_row` at `P = True`. -/
+/-- **What a successful `Tab.concat` is** (so `Tab.union R S = canon (R.concat S)`): the summed count `catRows`, and
+`ValsB.concat` at it of the keys and of the values. -/
+theorem Tab.concat_vals {k v : Obj} {R S C : Tab k v} (h : R.concat S = .ok C) :
+    catRows R.n S.n = .ok C.n ∧ ValsB.concat C.n R.key S.key = .ok C.key ∧ ValsB.concat C.n R.val S.val = .ok C.val := by
+  unfold Tab.concat at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i n hp
+  split at h; · cases h
+  rename_i K hK
+  split at h; · cases h
+  rename_i V hV
+  cases h
+  exact ⟨hp, hK, hV⟩
+
+/-- **The `.arr` payload of `Tab.concat`'s key is the concat of the two keys' payloads** `f₁ ++ f₂` (`ValsB.concat` of
+them at the summed payload count `p`); `Tab.concat_vals` and `ValsB.concat_arr_payload`. The value side is the same at
+`Tab.concat_vals`'s third conjunct. -/
+theorem Tab.concat_key_arr_payload {b : Obj} {v : Obj} {R S C : Tab (.arr b) v} {m₁ m₂ p : USize}
+    {lo₁ hi₁ : ColB false .i64 R.n} {lo₂ hi₂ : ColB false .i64 S.n} {f₁ : ValsB false b m₁} {f₂ : ValsB false b m₂}
+    {lo hi : ColB false .i64 C.n} {F : ValsB false b p} (h : R.concat S = .ok C) (hR : R.key = ⟨m₁, lo₁, hi₁, f₁⟩)
+    (hS : S.key = ⟨m₂, lo₂, hi₂, f₂⟩) (hC : C.key = ⟨p, lo, hi, F⟩) :
+    ValsB.concat p f₁ f₂ = .ok F ∧ p.toNat = m₁.toNat + m₂.toNat := by
+  have := (Tab.concat_vals h).2.1
+  rw [hR, hS, hC] at this
+  obtain ⟨h1, h2, -⟩ := ValsB.concat_arr_payload this
+  exact ⟨h1, h2⟩
+
+/-- **Row `c` of `ValsB.concat`** of two sides owning every row (`Vals.WF`):`ValsB.concat_row` at `P = True`. -/
 theorem Vals.concat_row {A : Obj} {n₁ n₂ n : USize} (hn : n.toNat = n₁.toNat + n₂.toNat) (x : Vals A n₁)
     (y : Vals A n₂) {z : Vals A n} (h : ValsB.concat n x y = .ok z) (hx : Vals.WF x) (hy : Vals.WF y)
     (c : Fin n.toNat) : ValsB.row z c =
