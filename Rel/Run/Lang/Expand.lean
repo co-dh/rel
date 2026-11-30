@@ -92,7 +92,7 @@ def showTree {S : Type} (cnt : S → Nat) (pr : S → List String → String) : 
   | 0, l => ("?", l)
   | _, [] => ("?", [])
   | n + 1, r :: l =>
-    let (ks, l') := (List.range (cnt r)).foldl (fun (ks, l) _ => let (s, l') := showTree cnt pr n l; (ks ++ [s], l')) ([], l)
+    let (ks, l') := (cnt r).fold (fun _ _ (ks, l) => let (s, l') := showTree cnt pr n l; (ks ++ [s], l')) ([], l)
     (pr r ks, l')
 
 mutual
