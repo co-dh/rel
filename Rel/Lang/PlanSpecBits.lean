@@ -670,23 +670,124 @@ theorem codePre_total {o : Bool} {A : Obj} {n : USize} (x : ValsB o A n) : CodeP
   obtain ⟨z, hz, hr⟩ := zMax_ok n
   exact fun _ _ _ _ g _ _ _ hks => ⟨z, hz, hr g (kseen_g hks).1 (kseen_g hks).2⟩
 
-/-- The kernel facts `compBitsBody_builds` leaves open for `Tab.compBits R S`, as `CompPre` does for `compB`: the `2^63`
-    bound on the two row counts (`CodePre` of the numbered sides is `codePre_total`), and where the model's `colMap` with a post step
-    (`bitMatrix`'s `.mul`, `Tab.ofBits`' `.rdiv`, `.rmod`) and the plan's `kscan` against a constant column are one column
-    (as `WhereAgree` for `whereCol`). -/
-def CompBitsPre {A B C : Obj} (R : Tab A B) (S : Tab B C) : Prop :=
-  R.n.toNat + S.n.toNat < 2 ^ 63 ∧
-  (∀ n na w r c m, bitMatrix n na w r c = .ok m → ∃ wcol mc ac one f1 f2,
-    kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n w.toUInt64 = .ok wcol ∧
-    kscan .mul false .i64 .i64 n none [(n, r), (n, wcol)] [] [] = .ok (mc, f1) ∧
-    kscan .add false .i64 .i64 n none [(n, mc), (n, c)] [] [] = .ok (ac, f2) ∧
-    kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n 1 = .ok one ∧ kscatter .last n ac one (na * w) 0 = .ok m) ∧
-  (∀ ka kc o ra rc, Tab.compMat R S = .ok (ka, kc, o, ra, rc) → ∀ M sel, whereCol (ka * kc) o = .ok (M, sel) →
+/-- **A post step against a constant is one `kscan` against the constant column**: `colMap .first a a` with the post step
+    `(op', c')` (the model) answers what `kscan op` of `a` and `k = colConst n c` does (the plan), where `op' c' w` and
+    `op w c` answer alike (`colMap_const_eq`) and `op` answers on `c` whenever `op'` answers on some word. -/
+theorem colMap_const_kscan {op op' : Kernel.Op} {n : USize} {a e k : Enc} {c c' : UInt64} (hk : colConst n c = .ok k)
+    (he : colMap .first n a a .i64 .i64 [] [(op', c')] = .ok e) (ha : hasNul a = false)
+    (hf : ∀ w v, op'.eval c' w = .ok v → op.eval w c = .ok v)
+    (hop : ∀ x y v, op'.eval c' y = .ok v → ∃ v', op.eval x c = .ok v')
+    (hs : ∀ k, kscanStream op [(n, a), (n, k)] [] [] = false) (hF : op.nulFold = none)
+    (ho1 : op ≠ .first := by decide) (hn : op ≠ .null := by decide) :
+    ∃ f, kscan op false .i64 .i64 n none [(n, a), (n, k)] [] [] = .ok (e, f) := by
+  have hsa := (colMap_chain he (by simp [kscanStream]) (by decide) (Or.inl rfl)).1
+  obtain ⟨-, hkn⟩ := colConst_plain hk
+  have hkr := colConst_raw hk
+  obtain ⟨-, hpost⟩ := colMap_post he
+  obtain ⟨o, ho⟩ := colMap_ok (op := op) (n := n) (a := a) (b := k) (t := .i64) (by decide) hsa
+    (by rw [hkr]; simp) ha hkn (fun i hi x => by
+      rw [hkr, Array.getElem?_replicate, if_pos hi, Option.getD_some]
+      obtain ⟨v, hv⟩ : ∃ v, op'.eval c' ((Enc.raw .i64 n a)[i]?.getD 0) = .ok v := ⟨_, hpost i hi⟩
+      exact hop x _ v hv) ho1 hn
+  have hoe := colMap_const_eq hk ho he hf (hs k) hn (Or.inl hF)
+  subst hoe
+  exact colMap_kscan ho
+
+/-- **`bitMatrix`'s agreement** (`CompBitsPre`'s second conjunct): from `bitMatrix = .ok m` and a null-free `r`, the plan's
+    `kscatter`/`kscan .mul`/`.add` chain answers the same `m`; the product against the constant column is `colMap_const_kscan`. -/
+theorem bitMatrixAgree_total {n na w : USize} {r c m : Enc} (hr : hasNul r = false) (h : bitMatrix n na w r c = .ok m) :
+    ∃ wcol mc ac one f1 f2,
+      kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n w.toUInt64 = .ok wcol ∧
+      kscan .mul false .i64 .i64 n none [(n, r), (n, wcol)] [] [] = .ok (mc, f1) ∧
+      kscan .add false .i64 .i64 n none [(n, mc), (n, c)] [] [] = .ok (ac, f2) ∧
+      kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n 1 = .ok one ∧ kscatter .last n ac one (na * w) 0 = .ok m := by
+  unfold bitMatrix at h
+  obtain ⟨x, hx, h⟩ := except_bind_ok h
+  obtain ⟨y, hy, h⟩ := except_bind_ok h
+  obtain ⟨one, hone, h⟩ := except_bind_ok h
+  obtain ⟨md, pk, hk⟩ := colConst_ok n w.toUInt64
+  obtain ⟨f1, hm⟩ := colMap_const_kscan (op := .mul) hk hx hr
+    (fun v u hv => by simp only [Kernel.Op.eval, Except.ok.injEq] at hv ⊢; rw [← hv, UInt64.mul_comm])
+    (fun x _ _ _ => ⟨_, rfl⟩) (fun _ => by simp [kscanStream]) rfl
+  obtain ⟨f2, ha⟩ := colMap_kscan hy
+  exact ⟨_, x, y, one, f1, f2, (colConst_eq _ _).symm.trans hk, hm, ha, (colConst_eq _ _).symm.trans hone, h⟩
+
+/-- **A bit matrix `kbitrows` writes is a bit column**: `g · w` words of size, no null, each `< 2`. -/
+theorem kbitrows_bits {all : Bool} {w na ni g : USize} {ends idx m o : Enc}
+    (h : kbitrows all w na ni g ends idx m = .ok o) :
+    (Enc.raw .i64 (g * w) o).size = (g * w).toNat ∧ hasNul o = false ∧
+      ∀ i < (g * w).toNat, (Enc.raw .i64 (g * w) o)[i]?.getD 0 < 2 := by
+  obtain ⟨-, hgw, -, -, -, -, -, hbit⟩ := raw_kbitrows h
+  refine ⟨raw_size_of_bits hgw fun a ha j hj => ?_, kbitrows_plain h, fun i hi => ?_⟩
+  · obtain ⟨v, -, hv, -⟩ := hbit a ha j hj; exact ⟨v, hv⟩
+  have hw : 0 < w.toNat := by
+    rcases Nat.eq_zero_or_pos w.toNat with h0 | h0
+    · rw [hgw, h0] at hi; omega
+    · exact h0
+  have hg : i / w.toNat < g.toNat := Nat.div_lt_of_lt_mul (by rw [hgw] at hi; rwa [Nat.mul_comm] at hi)
+  obtain ⟨v, -, hv, hv2, -⟩ := hbit (i / w.toNat) hg (i % w.toNat) (Nat.mod_lt _ hw)
+  rw [Nat.div_add_mod' i w.toNat] at hv
+  rw [hv]; exact hv2
+
+/-- `Tab.compMat`'s matrix is a `kbitrows` answer. -/
+theorem compMat_kbitrows {A B C : Obj} {R : Tab A B} {S : Tab B C} {ka kc : USize} {o ra rc : Enc}
+    (h : Tab.compMat R S = .ok (ka, kc, o, ra, rc)) :
+    ∃ kb ends idx bm, kbitrows false kc kb R.n ka ends idx bm = .ok o := by
+  unfold Tab.compMat at h
+  obtain ⟨⟨kb, bR, bS, Zs⟩, -, h⟩ := except_bind_ok h
+  obtain ⟨⟨ka', aR, ra'⟩, -, h⟩ := except_bind_ok h
+  obtain ⟨⟨kc', cS, rc'⟩, -, h⟩ := except_bind_ok h
+  dsimp only at h
+  by_cases hbig : 2 ^ 63 ≤ (kb.toNat + ka'.toNat) * kc'.toNat
+  · rw [if_pos hbig] at h; cases h
+  rw [if_neg hbig] at h
+  simp only [pure_bind] at h
+  obtain ⟨⟨ends, idx⟩, -, h⟩ := except_bind_ok h
+  obtain ⟨bm, -, h⟩ := except_bind_ok h
+  obtain ⟨ob, hkb, h⟩ := except_bind_ok h
+  have hmi := Except.ok.inj h
+  simp only [Prod.mk.injEq] at hmi
+  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hmi
+  exact ⟨_, _, _, _, hkb⟩
+
+/-- **`Tab.ofBits`' agreement** (`CompBitsPre`'s third conjunct): the matrix `compMat` answers is a bit column
+    (`kbitrows_bits`), so `whereCol_agree` gives `WhereAgree`; the positions' quotient and remainder by `kc` are the
+    `kscan .div`, `.mod` against the constant column (`colMap_const_kscan`, `rdiv`/`rmod` at `kc` as `div`/`mod`). -/
+theorem compMatAgree_total {A B C : Obj} (R : Tab A B) (S : Tab B C) :
+    ∀ ka kc o ra rc, Tab.compMat R S = .ok (ka, kc, o, ra, rc) → ∀ M sel, whereCol (ka * kc) o = .ok (M, sel) →
     WhereAgree (ka * kc) M o sel ∧ ∃ wcol, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) M kc.toUInt64 = .ok wcol ∧
       (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rdiv, kc.toUInt64)] = .ok d →
         ∃ f, kscan .div false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)) ∧
       (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rmod, kc.toUInt64)] = .ok d →
-        ∃ f, kscan .mod false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)))
+        ∃ f, kscan .mod false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)) := by
+  intro ka kc o ra rc hm M sel hwh
+  obtain ⟨_, _, _, _, hkb⟩ := compMat_kbitrows hm
+  obtain ⟨hs, hN, hb⟩ := kbitrows_bits hkb
+  have hsel := Tab.whereCol_plain hwh
+  obtain ⟨md, pk, hk⟩ := colConst_ok M kc.toUInt64
+  refine ⟨whereCol_agree hs hN hb hwh, _, (colConst_eq _ _).symm.trans hk, fun d hd => ?_, fun d hd => ?_⟩
+  · exact colMap_const_kscan (op := .div) hk hd hsel (fun v u hv => by
+        by_cases h0 : (kc.toUInt64 == 0) = true
+        · simp [Kernel.Op.eval, h0] at hv
+        · simp [Kernel.Op.eval, h0] at hv ⊢; exact hv)
+      (fun x y v hv => by
+        by_cases h0 : (kc.toUInt64 == 0) = true
+        · simp [Kernel.Op.eval, h0] at hv
+        · simp [Kernel.Op.eval, h0]) (fun _ => by simp [kscanStream]) rfl
+  · exact colMap_const_kscan (op := .mod) hk hd hsel (fun v u hv => by
+        by_cases h0 : (kc.toUInt64 == 0) = true
+        · simp [Kernel.Op.eval, h0] at hv
+        · simp [Kernel.Op.eval, h0] at hv ⊢; exact hv)
+      (fun x y v hv => by
+        by_cases h0 : (kc.toUInt64 == 0) = true
+        · simp [Kernel.Op.eval, h0] at hv
+        · simp [Kernel.Op.eval, h0]) (fun _ => by simp [kscanStream]) rfl
+
+
+/-- The one kernel fact `compBitsBody_builds` leaves open for `Tab.compBits R S`: the `2^63` bound on the two row counts, a
+    `USize` input fact `compBits` never checks (`CodePre` of the numbered sides is `codePre_total`, `bitMatrix`'s and
+    `Tab.ofBits`' agreement with the plan are `bitMatrixAgree_total`, `compMatAgree_total`). -/
+def CompBitsPre {A B C : Obj} (R : Tab A B) (S : Tab B C) : Prop := R.n.toNat + S.n.toNat < 2 ^ 63
 
 
 /-- **`compBitsBody` builds `Tab.compBits`**: `R'`, `S'"'` hold `R`, `S` in `rs`, `R.compBits S = T'`; `kk` continues with a table of
@@ -705,7 +806,7 @@ theorem compBitsBody_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) :
     ∃ fg', Builds abiOf fg fg' (Plan.compBitsBody R' S' >>= kk) rs out := by
-  obtain ⟨hlt, hBM, hOB⟩ := hpre
+  have hlt : R.n.toNat + S.n.toNat < 2 ^ 63 := hpre
   have hP2 : ∀ N Z, catRows R.n S.n = .ok N → ValsB.concat N R.val S.key = .ok Z → CodePre Z := fun _ _ _ _ => codePre_total _
   have hP1 : CodePre R.key := codePre_total _
   have hP3 : CodePre S.val := codePre_total _
@@ -714,6 +815,7 @@ theorem compBitsBody_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63
   have hm0 := hm
   unfold Tab.compMat at hm
   obtain ⟨⟨kb, bR, bS, Zs⟩, h2, hm⟩ := except_bind_ok hm
+  have hbSN := (Vals.code2_plain h2).2.1
   obtain ⟨⟨ka', aR, ra'⟩, h3, hm⟩ := except_bind_ok hm
   obtain ⟨⟨kc', cS, rc'⟩, h4, hm⟩ := except_bind_ok hm
   dsimp only at hm
@@ -797,8 +899,8 @@ theorem compBitsBody_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63
   have hNR : R.n.toNat ≤ 2 ^ 63 := by omega
   have hNS : S.n.toNat ≤ 2 ^ 63 := by omega
   have hone' : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) R.n 1 = .ok one := (Rel.colConst_eq _ _).symm.trans hone
-  obtain ⟨wcol, mc, ac, one2, f1, f2, hwc, hmul, hadd, hone2, hsc2⟩ := hBM _ _ _ _ _ _ hbm
-  obtain ⟨hWA, wcol2, hwc2, hdiv', hmod'⟩ := hOB _ _ _ _ _ hm0 M sel hwh
+  obtain ⟨wcol, mc, ac, one2, f1, f2, hwc, hmul, hadd, hone2, hsc2⟩ := bitMatrixAgree_total hbSN hbm
+  obtain ⟨hWA, wcol2, hwc2, hdiv', hmod'⟩ := compMatAgree_total R S _ _ _ _ _ hm0 M sel hwh
   obtain ⟨fd, hdiv⟩ := hdiv' d1 hd1
   obtain ⟨fm, hmod⟩ := hmod' d2 hd2
   unfold Plan.compBitsBody
