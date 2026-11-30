@@ -5552,13 +5552,13 @@
   },
   {
     "id": "FIXF-R4t",
-    "mark": "○",
+    "mark": "✓",
     "content": "R4t: prove `convTm δ [] (PF.map PF.tmAlg F R) = .ok (F.mapConv R)` for closed leaves.",
-    "note": "Ties `PF.mapConv` (Rel/Lang/Laws/AopA6_TreeTip.lean) to the elaborator converse `convTm`, so the converse law `gmapConv` holds at every F, not only the two functors it was checked at. Anchors: /data/tmp/fixf-r4/handoff-conv.md. Opus.",
+    "note": "Ties `PF.mapConv` (Rel/Lang/Laws/AopA6_TreeTip.lean) to the elaborator converse `convTm`, so the converse law `gmapConv` holds at every F, not only the two functors it was checked at. Anchors: /data/tmp/fixf-r4/handoff-conv.md. Opus. 2026-11-30: PF.convTm_map proved at every F for closed leaves (795054e).",
     "what": "证明 PF.mapConv 就是 convTm 对 G(R)° 的输出，让 G(R)° = G(R°) 对任意函子都成立。",
     "deps": [
       "FIXF-R4"
     ],
-    "sha": null
+    "sha": "795054e"
   }
 ]
