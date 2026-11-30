@@ -370,4 +370,51 @@ theorem Tm.neLaxFold_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean
   rw [eta h, eta k]
   exact hh
 
+/-- **`setifyLax`**: `F(S) setify ⊑ setify P(S)`, `setify = Λ(∋)` the prelude's row and `P(S)` inlined: `Tm.lamLax_den` at
+    `G = F(S)`, `φ = ψ = ∋`; an `S`-related pair of lists of one length has each member related to one of the other's. -/
+theorem Tm.setifyLaxP_den {A B : Obj} (ρ : Val) :
+    Core.Rel.le
+      (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)).comp
+        (Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B))))
+      (Tm.den ρ ((Tm.prim (rowOf "setify") : Tm (.arr A) (.arr A)).comp
+        (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0 : Tm A B)))) := by
+  have hG : ∀ xs ys, Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)) xs ys ↔
+      All2 (Tm.den ρ (Tm.var 0 : Tm A B)) xs ys := fun xs ys => by
+    simp only [Tm.den, Tm.argDen, Prim.den_mapRow]; exact mapDen_all2 _ xs ys
+  have hset : ∀ {C : Obj}, (Tm.prim (rowOf "setify") : Tm (.arr C) (.arr C)).den ρ = (Tm.lam .mem).den ρ := by
+    intro C; funext xs ys; exact propext (Tm.setifyDef_row ρ xs ys).symm
+  have right : ∀ {R : A.El → B.El → Prop} {xs ys}, All2 R xs ys → ∀ c ∈ ys, ∃ a ∈ xs, R a c := by
+    intro R xs ys h
+    induction h with
+    | nil => simp
+    | cons hab _ ih =>
+      intro c hc
+      rcases List.mem_cons.1 hc with rfl | hc
+      · exact ⟨_, List.mem_cons_self .., hab⟩
+      · obtain ⟨a, ha, hr⟩ := ih c hc; exact ⟨a, List.mem_cons_of_mem _ ha, hr⟩
+  have left : ∀ {R : A.El → B.El → Prop} {xs ys}, All2 R xs ys → ∀ a ∈ xs, ∃ c ∈ ys, R a c := by
+    intro R xs ys h
+    induction h with
+    | nil => simp
+    | cons hab _ ih =>
+      intro a ha
+      rcases List.mem_cons.1 ha with rfl | ha
+      · exact ⟨_, List.mem_cons_self .., hab⟩
+      · obtain ⟨c, hc, hr⟩ := ih a ha; exact ⟨c, List.mem_cons_of_mem _ hc, hr⟩
+  have hdom : (Tm.dom (.lam (Tm.mem : Tm (.arr A) A))).den ρ = (Tm.id (A := .arr A)).den ρ := by
+    rw [Tm.dom_den]
+    funext xs ys
+    refine propext ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
+    obtain ⟨zs, hz⟩ := lamDen_total _ xs xs (fun b hb => hb) (fun b d _ _ => Obj.key_inj _ b d)
+    exact ⟨zs, hz, (show ys = xs from h.symm) ▸ hz⟩
+  have h := Tm.lamLax_den (G := (Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))
+    (φ := (Tm.mem : Tm (.arr B) B)) (ψ := (Tm.mem : Tm (.arr A) A)) (S := (Tm.var 0 : Tm A B)) ρ hdom
+    (Core.Rel.le_iff.2 fun xs c ⟨ys, hxy, hc⟩ => right ((hG xs ys).1 hxy) c hc)
+    (Core.Rel.le_iff.2 fun ys a ⟨xs, hxy, ha⟩ => by
+      obtain ⟨c, hc, hr⟩ := left ((hG xs ys).1 hxy) a ha
+      exact ⟨c, hc, hr⟩)
+  show Core.Rel.le (Core.Rel.comp _ _) (Core.Rel.comp _ _)
+  rw [hset, hset]
+  exact h
+
 end Rel.Lang

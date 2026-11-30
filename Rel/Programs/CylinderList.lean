@@ -99,7 +99,7 @@ rel_program cylinderList where
 
     -- lax fold fusion with the step `h` whole (`⦇h⦈ = fold1(inl h, inr h)`), so its premise is `fusion`
     theorem neLaxF(h : NE([N],β) ⟶ β, k : NE([N],γ) ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
-    theorem setifyLax(S : α ⟶ β) : F(S) setify ⊑ setify P(S) by Rel.Lang.Tm.movesLaxP_den
+    theorem setifyLax(S : α ⟶ β) : F(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
 
     theorem qfoldLe if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold F(est(R)) := calc
       qFold
