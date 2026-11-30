@@ -1,5 +1,6 @@
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.AopA2_6
+import Rel.Programs.Aop.A5_3
 
 /-! # B&dM §2.6: the naturals `T = fix(N)`, `N(X) = 1 + X`, and three folds over them (`AOP/A2_6.lean`)
 
@@ -11,7 +12,7 @@ the fold's defining equation `α ⦇h⦈ = N(⦇h⦈) h` (`Tm.cata_cancel_den`);
 
 namespace Rel.Programs
 
-open Rel.Programs.prelude in
+open Rel.Programs.prelude Rel.Programs.aopA5_3 in
 rel_program aopA2_6 where
     obj N(X) = 1 + X
     obj T = fix(N)
@@ -25,5 +26,64 @@ rel_program aopA2_6 where
     theorem addAlg(m : 1 ⟶ T) : α(N(T), T) addN(m) = N(addN(m)) [m, suc] by Rel.Lang.Tm.cata_cancel_den
     theorem evenAlg : α(N(T), T) even = N(even) [{(∗,t)}, flip] by Rel.Lang.Tm.cata_cancel_den
     theorem geqAlg : α(N(T), T) geq = N(geq) [zer, 𝟙 ∪ suc] by Rel.Lang.Tm.cata_cancel_den
+
+    -- the book's `plus m zero = m`, `plus m (succ n) = succ (plus m n)`: `addAlg` on each summand of `N(T)`
+    theorem addZer(m : 1 ⟶ T) : zer addN(m) = m := calc
+      zer addN(m)
+        = := ≜ zer
+      inl α(N(T), T) addN(m)
+        = := addAlg(m)
+      inl N(addN(m)) [m, suc]
+        = := juncComp(𝟙 inl, addN(m) inr, [m, suc])
+      inl [𝟙 inl [m, suc], addN(m) inr [m, suc]]
+        = := u1Junc(𝟙 inl [m, suc], addN(m) inr [m, suc])
+      𝟙 inl [m, suc]
+        = := ≜ zer
+      inl [m, suc]
+        = := u1Junc(m, suc)
+      m
+
+    theorem addSuc(m : 1 ⟶ T) : suc addN(m) = addN(m) suc := calc
+      suc addN(m)
+        = := ≜ suc
+      inr α(N(T), T) addN(m)
+        = := addAlg(m)
+      inr N(addN(m)) [m, suc]
+        = := juncComp(𝟙 inl, addN(m) inr, [m, suc])
+      inr [𝟙 inl [m, suc], addN(m) inr [m, suc]]
+        = := u2Junc(𝟙 inl [m, suc], addN(m) inr [m, suc])
+      addN(m) inr [m, suc]
+        = := u2Junc(m, suc)
+      addN(m) suc
+
+
+    -- `0 ≥ n` iff `n = 0`; `suc m ≥ n` iff `m ≥ k` and `n` is `k` or `suc k`
+    theorem geqZer : zer geq = zer := calc
+      zer geq
+        = := ≜ zer
+      inl α(N(T), T) geq
+        = := geqAlg
+      inl N(geq) [zer, 𝟙 ∪ suc]
+        = := juncComp(𝟙 inl, geq inr, [zer, 𝟙 ∪ suc])
+      inl [𝟙 inl [zer, 𝟙 ∪ suc], geq inr [zer, 𝟙 ∪ suc]]
+        = := u1Junc(𝟙 inl [zer, 𝟙 ∪ suc], geq inr [zer, 𝟙 ∪ suc])
+      𝟙 inl [zer, 𝟙 ∪ suc]
+        = := ≜ zer
+      inl [zer, 𝟙 ∪ suc]
+        = := u1Junc(zer, 𝟙 ∪ suc)
+      zer
+
+    theorem geqSuc : suc geq = geq (𝟙 ∪ suc) := calc
+      suc geq
+        = := ≜ suc
+      inr α(N(T), T) geq
+        = := geqAlg
+      inr N(geq) [zer, 𝟙 ∪ suc]
+        = := juncComp(𝟙 inl, geq inr, [zer, 𝟙 ∪ suc])
+      inr [𝟙 inl [zer, 𝟙 ∪ suc], geq inr [zer, 𝟙 ∪ suc]]
+        = := u2Junc(𝟙 inl [zer, 𝟙 ∪ suc], geq inr [zer, 𝟙 ∪ suc])
+      geq inr [zer, 𝟙 ∪ suc]
+        = := u2Junc(zer, 𝟙 ∪ suc)
+      geq (𝟙 ∪ suc)
 
 end Rel.Programs
