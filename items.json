@@ -5460,13 +5460,12 @@
   },
   {
     "id": "LISTFIX",
-    "mark": "▶",
+    "mark": "✓",
     "what": "列表对象 [A] 定义为 fix(1+A×X)：F 即 type functor，nil/cons 为 initial algebra，cons/concat 方形由 fold 定律推出",
     "content": "owner 2026-11-29 chose F. Design first (fable): how Obj.arr / mapRow become the fix(G) of FIXF-8a while the Arr implementation stays; then pieces.",
     "note": "LF-1..6d, LF-7 (arch doc 45ad7a9), LF-9 (genFold/qFold as fold1 on fix(NE), 7a3add7), diagram regen b694252, LF-6d (α°α runs on cons/snoc/ne views, 80adab9+1d6e8ca) merged; make check green at 1d6e8ca. Left: LF-8 (optional, catNat as calc); open owner question implicit nil (A/B/C); owner 2026-11-29: implicit nil = B (keep nil explicit); sugar ⦇e,S⦈ for ⦇[e,S]⦈ dispatched (LISTFIX-SUGAR); LISTFIX-SUGAR merged 1aab952 | closed at LF-8: optional, not done (not on the tree path; review 2026-11-30)",
     "deps": [],
-    "hold": "owner question: implicit nil (A default nil / B keep writing nil / C ne folds only — C done)",
-    "sha": "1d6e8ca"
+    "sha": "1aab952"
   },
   {
     "id": "TAKEDROP",
