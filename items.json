@@ -5504,13 +5504,13 @@
   },
   {
     "id": "FIXF-R4",
-    "mark": "○",
-    "sha": null,
+    "mark": "✓",
+    "sha": "b1c5e7b",
     "deps": [
       "FIXF-R1"
     ],
     "content": "R4: acceptance program in `Rel/Lang/TestFixCata.lean`, then the `A6_TreeTip` port.",
-    "note": "Done-condition of goal B: binary tree `fix(1 + X×X)`, `two α°`, `leaf ⦇h⦈`, `two ⦇h⦈`, plus one `T(f)` on a non-empty tree elaborates as a `rel_program` with its proof and its `test` lines; it goes into `Rel/Lang/TestFixCata.lean` in the step that makes it pass, then `A6_TreeTip.lean` (\"no row ported\") is ported. Also adds the relator and lax laws stated on a declared `G` (open clause of FIXF-8). Sonnet. Reuses `Tm.cata_cancel_den`, `Tm.cataUP_den`.",
+    "note": "Done-condition of goal B: binary tree `fix(1 + X×X)`, `two α°`, `leaf ⦇h⦈`, `two ⦇h⦈`, plus one `T(f)` on a non-empty tree elaborates as a `rel_program` with its proof and its `test` lines; it goes into `Rel/Lang/TestFixCata.lean` in the step that makes it pass, then `A6_TreeTip.lean` (\"no row ported\") is ported. Also adds the relator and lax laws stated on a declared `G` (open clause of FIXF-8). Sonnet. Reuses `Tm.cata_cancel_den`, `Tm.cataUP_den`. 2026-11-30: fixBinAccept (90cf688), A6_TreeTip port (02cb6d7), by lemma(G) citation (42160d5), four functor laws + lax idG certify (b1c5e7b). Tie theorem convTm ↔ PF.mapConv split out as FIXF-R4t.",
     "what": "写出并通过验收程序：二叉树上的 α°、⦇h⦈、T(f)，再把 A6_TreeTip 的例子移植过来。",
     "hold": null
   },
@@ -5549,5 +5549,17 @@
     "note": "`GenK.cata` runs the relation step where `F.places ≤ 1` (today), else the function step; a level where a node has no image or two falls back to the node path (`GenK.hylo`). This is §8.7 step 4 (\"选路\") with the node path as the relation path for many places. Sound by R6 and `GenK.cata_sound`. Sonnet.",
     "what": "让 GenK.cata 自己选路：一个像用快路，其余回到节点路径，并去掉「至多一个位置」的限制。",
     "hold": null
+  },
+  {
+    "id": "FIXF-R4t",
+    "mark": "○",
+    "content": "R4t: prove `convTm δ [] (PF.map PF.tmAlg F R) = .ok (F.mapConv R)` for closed leaves.",
+    "note": "Ties `PF.mapConv` (Rel/Lang/Laws/AopA6_TreeTip.lean) to the elaborator converse `convTm`, so the converse law `gmapConv` holds at every F, not only the two functors it was checked at. Anchors: /data/tmp/fixf-r4/handoff-conv.md. Opus.",
+    "what": "证明 PF.mapConv 就是 convTm 对 G(R)° 的输出，让 G(R)° = G(R°) 对任意函子都成立。",
+    "deps": [
+      "FIXF-R4"
+    ],
+    "sha": null,
+    "hold": "waits for main-build-conv (seed from a finished main build)"
   }
 ]
