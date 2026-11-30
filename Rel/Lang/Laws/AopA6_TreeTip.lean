@@ -37,10 +37,57 @@ theorem Tm.gmapComp_den {b : Bool} (F : PF Obj b) {A B C : Obj} (R : Tm A B) (S 
         exact ⟨y, (F.map_den R ρ x y).1 h1, (F.map_den S ρ y z).1 h2⟩,
       fun ⟨y, h1, h2⟩ => ⟨F.toEl y, (F.map_den R ρ x y).2 h1, (F.map_den S ρ y z).2 h2⟩⟩
 
-/-- **`G(R)° = G(R°)`**: `Relator.map_recip`. -/
+/-- A summand `F(R) j` of `F(R)`'s converse as `convTm` builds it: `(R j)°` whole at a position (`R` closed, so
+    `Tm.dem` false), else `j° F(R)°` with `c` the converse of `F(R)` (`(P Q)° = Q° P°`). -/
+def PF.convIn {S : Obj} : {b : Bool} → (F : PF Obj b) → {σ τ : Nat → Obj} → ((i : Nat) → Tm (σ i) (τ i)) →
+    Tm (F.app τ) (F.app σ) → Tm (F.app τ) S → Tm S (F.app σ)
+  | _, .X i, _, _, R, _, j => .conv (.comp (R i) j)
+  | _, _, _, _, _, c, j => .comp (.conv j) c
+
+/-- `F(R)°` as `convTm` pushes it to closed leaves `R i`: `1` ↦ `𝟙`, `X i` ↦ `(R i)°`, `F₁×F₂` ↦
+    `⟨π₁(F₁(R)° 𝟙), π₂(F₂(R)° 𝟙)⟩` (`convProj`, `π₁° = 𝟙π₁°`), `F₁+F₂` ↦ `(inl° F₁(R)… inl)° = (F₁(R) inl)° inl ∪ …`
+    (`PF.convIn`). The program's `G(R)°` at a parameter `R` is this term. -/
+def PF.mapConv : {b : Bool} → (F : PF Obj b) → {σ τ : Nat → Obj} → ((i : Nat) → Tm (σ i) (τ i)) →
+    Tm (F.app τ) (F.app σ)
+  | _, .one, _, _, _ => .id
+  | _, .const _, _, _, _ => .id
+  | _, .X i, _, _, R => .conv (R i)
+  | _, .prod F G _, _, _, R => .pair (.comp .outl (.comp (F.mapConv R) .id)) (.comp .outr (.comp (G.mapConv R) .id))
+  | _, .sum F G _, _, _, R =>
+    .join (.comp (F.convIn R (F.mapConv R) .inl) .inl) (.comp (G.convIn R (G.mapConv R) .inr) .inr)
+
+/-- A summand of `PF.mapConv` is the converse of `F(R) j`, given `c` the converse of `F(R)`. -/
+theorem PF.convIn_den (ρ : Val) {S : Obj} {b : Bool} (F : PF Obj b) {σ τ : Nat → Obj} (R : (i : Nat) → Tm (σ i) (τ i))
+    (c : Tm (F.app τ) (F.app σ)) (j : Tm (F.app τ) S) (hc : c.den ρ = ((PF.map PF.tmAlg F R).den ρ)°) :
+    (F.convIn R c j).den ρ = ((PF.map PF.tmAlg F R).den ρ ≫ j.den ρ)° := by
+  cases F <;> first | rfl | (show (j.den ρ)° ≫ c.den ρ = _; rw [hc, Core.Rel.recip_comp])
+
+/-- `PF.mapConv` denotes the converse of `PF.map`. -/
+theorem PF.mapConv_den (ρ : Val) : ∀ {b : Bool} (F : PF Obj b) {σ τ : Nat → Obj} (R : (i : Nat) → Tm (σ i) (τ i)),
+    (F.mapConv R).den ρ = ((PF.map PF.tmAlg F R).den ρ)°
+  | _, .one, _, _, _ | _, .const _, _, _, _ =>
+    funext fun _ => funext fun _ => propext ⟨Eq.symm, Eq.symm⟩
+  | _, .X _, _, _, _ => rfl
+  | _, .prod F G _, _, _, R => by
+    show Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ ((F.mapConv R).den ρ ≫ 𝟙 _))
+        (Core.Rel.graph Prod.snd ≫ ((G.mapConv R).den ρ ≫ 𝟙 _)) =
+      (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ (PF.map PF.tmAlg F R).den ρ)
+        (Core.Rel.graph Prod.snd ≫ (PF.map PF.tmAlg G R).den ρ))°
+    rw [F.mapConv_den ρ R, G.mapConv_den ρ R, Core.Rel.comp_id, Core.Rel.comp_id]
+    funext p q
+    refine propext ⟨?_, ?_⟩ <;> rintro ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩ <;> exact ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩
+  | _, .sum F G _, _, _, R => by
+    show (_ ≫ _) ∪ (_ ≫ _) = ((_ ≫ (_ ≫ _)) ∪ (_ ≫ (_ ≫ _)))°
+    rw [F.convIn_den ρ R _ _ (F.mapConv_den ρ R), G.convIn_den ρ R _ _ (G.mapConv_den ρ R)]
+    funext x y
+    exact propext ⟨fun h => h.elim (fun ⟨z, h, e⟩ => .inl ⟨z, e, h⟩) (fun ⟨z, h, e⟩ => .inr ⟨z, e, h⟩),
+      fun h => h.elim (fun ⟨z, e, h⟩ => .inl ⟨z, h, e⟩) (fun ⟨z, e, h⟩ => .inr ⟨z, h, e⟩)⟩
+
+/-- **`G(R)° = G(R°)`**, `G(R)°` as the program elaborates it (`PF.mapConv`): `Relator.map_recip`. -/
 theorem Tm.gmapConv_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val) :
-    (Tm.conv (PF.map PF.tmAlg F fun _ => R)).den ρ = (PF.map PF.tmAlg F fun _ => Tm.conv R).den ρ :=
-  F.rel_ext fun y x => by
+    (F.mapConv fun _ => R).den ρ = (PF.map PF.tmAlg F fun _ => Tm.conv R).den ρ := by
+  rw [F.mapConv_den ρ]
+  exact F.rel_ext fun y x => by
     rw [F.map_den, show (Tm.conv R).den ρ = (R.den ρ)° from rfl, PF.mapDen, F.relator.map_recip]
     exact F.map_den R ρ x y
 
