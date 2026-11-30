@@ -1408,10 +1408,11 @@ theorem Tab.ldivOf_canon {A B C : Obj} {r : Tab A B} {s : Tab A C} {UB : Tab B B
   rename_i Q hQ
   have wQ := compOne_wf hQ ⟨hr.2, hr.1⟩ ⟨hs.1, hs.1, hs.2⟩
   okSplit
-  have wX := cross_wf ‹_› (diff_wf ‹_› (ran_wf ‹_› hB) (ran_wf ‹_› hr)).1 (ran_wf ‹_› hC).1
+  have wX := Vals.cross_wf ‹_› (diff_wf ‹_› (ran_wf ‹_› hB) (ran_wf ‹_› hr)).1 (ran_wf ‹_› hC).1
   simp only [Tab.union, bind, Except.bind] at h
   split at h; · cases h
-  exact ⟨_, h, concat_wf ‹_› ⟨Vals.gather_wf ‹_› wQ.1, Vals.gather_wf ‹_› wQ.2.2⟩ wX⟩
+  refine ⟨_, h, concat_wf ‹_› ⟨Vals.gather_wf ‹_› wQ.1, Vals.gather_wf ‹_› wQ.2.2⟩ ?_⟩
+  exact wX
 
 /-- **`r \ s` keeps `Tab.WF`** (`Tab.ldivOf_canon`). -/
 theorem Tab.ldivOf_wf {A B C : Obj} {r : Tab A B} {s : Tab A C} {UB : Tab B B} {UC : Tab C C} {t : Tab B C}
@@ -1467,10 +1468,11 @@ theorem Tab.ldivOf_holds {A B C : Obj} {r : Tab A B} {s : Tab A C} {UB : Tab B B
   rw [Except.bind_eq_ok'] at h; obtain ⟨rr, hrr, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨df, hdf, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨uc, huc, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨cr, hcr, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨Tv, xc, yc⟩, hcr, h⟩ := h
   have wQ := compOne_wf hQ hw.1 hw.2
-  rw [union_holds h ⟨Vals.gather_wf hX1 wQ.1, Vals.gather_wf hY1 wQ.2.2⟩ (cross_wf hcr
-    (diff_wf hdf (ran_wf hub hUB) (ran_wf hrr hrw)).1 (ran_wf huc hUC).1), cross_holds hcr (diff_wf hdf (ran_wf hub hUB) (ran_wf hrr hrw)).1 (ran_wf huc hUC).1]
+  rw [union_holds h ⟨Vals.gather_wf hX1 wQ.1, Vals.gather_wf hY1 wQ.2.2⟩ (Vals.cross_wf hcr
+    (diff_wf hdf (ran_wf hub hUB) (ran_wf hrr hrw)).1 (ran_wf huc hUC).1)]
+  simp only [Tab.Holds, Vals.cross_rows hcr]
   have hP : (∃ j, X1.row j = b ∧ Y1.row j = c) ↔
       (∃ a, R.Holds a b ∧ S.Holds a c) ∧ ∀ a, R.Holds a b → S.Holds a c := by
     have hU64 : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
@@ -1731,7 +1733,7 @@ theorem Tab.ldivOf_holds {A B C : Obj} {r : Tab A B} {s : Tab A C} {UB : Tab B B
       obtain ⟨j, h1, -⟩ := (ran_holds huc hUC.2 c c).2 ⟨rfl, hc⟩
       exact ⟨j, h1⟩
   rw [Lang.ldivDen_iff]
-  rw [show (⟨M, X1, Y1⟩ : Tab B C).Holds b c ↔ _ from hP, hD, hU]
+  rw [hP, hD, hU]
   by_cases hb : ∃ a, R.Holds a b
   · constructor
     · rintro (⟨-, hall⟩ | ⟨⟨-, hn⟩, -⟩)
