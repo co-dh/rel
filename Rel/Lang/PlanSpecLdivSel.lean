@@ -1031,4 +1031,27 @@ theorem Grows.selectB {kb : Nat → Nat → Nat → Bld Nat} (hk : ∀ m mn mx, 
   exact Grows.funT fun Us => by
     rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> first | exact Grows.throw _ | exact Grows.selBody hk _ _
 
+theorem Grows.ldivOfB (r s UB UC : TabB) : Grows (Plan.ldivOfB r s UB UC) := by
+  unfold Plan.ldivOfB
+  refine (Grows.compOneB _ _).bind fun Q => (Grows.ascSeenB _ _).bind fun q => ?_
+  obtain ⟨K, g, f, p⟩ := q
+  refine (Grows.wordsB _ _).bind fun _ => (Grows.groupFoldB _ _ _ _ _ _ _).bind fun _ => (Grows.catB _ _).bind fun q => ?_
+  obtain ⟨N, sh⟩ := q
+  refine (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.guard _ _ _).bind fun _ =>
+    (Grows.concatB (Col.sizes r.val + 1) _ _ _ _ _ _ (Nat.lt_succ_self _)).bind fun _ =>
+    (Grows.ascSeenB _ _).bind fun q => ?_
+  obtain ⟨bk, bg, bf, bp⟩ := q
+  refine (Grows.call1 _ _).bind fun _ => (Grows.constB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+    (Grows.groupFoldB _ _ _ _ _ _ _).bind fun _ => (Grows.scatterB _ _ _ _ _ _).bind fun _ =>
+    (Grows.gatherB _ _ _ _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.constB _ _).bind fun _ =>
+    (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.gatherB _ _ _ _).bind fun _ => (Grows.gatherB _ _ _ _).bind fun _ =>
+    (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.whereB _ _).bind fun q => ?_
+  obtain ⟨M, sel⟩ := q
+  refine (Grows.gatherB _ _ _ _).bind fun _ => (Grows.gatherCols _ _ _ _).bind fun _ =>
+    (Grows.gatherCols _ _ _ _).bind fun _ => (Grows.coreflB _ _).bind fun _ => (Grows.coreflB _ _).bind fun _ =>
+    (Grows.selectB (fun _ _ _ => Grows.mapB _ _ _ _ _ _ _ _) _ _).bind fun _ => (Grows.coreflB _ _).bind fun _ =>
+    (Grows.crossB _ _ _ _).bind fun q => ?_
+  obtain ⟨T, x, y⟩ := q
+  exact Grows.unionB _ _
+
 end Rel.Lang.Plan
