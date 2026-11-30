@@ -3,6 +3,10 @@ module
 public import Rel.Lang.PlanSpecFix
 public import Rel.Lang.PlanSpecPackB
 public import Rel.Lang.PlanSpecLoop
+public import Rel.Lang.PlanSpecCross
+public import Rel.Lang.PlanSpecLdivSel
+public import Rel.Lang.PlanSpecCorefl
+public import Rel.Lang.PlanSpecBitsWin
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -308,5 +312,117 @@ theorem foldLoop_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab
         rw [Array.size_append, Array.size_append, ← hX r p o', ← hX rest0 P0 out0])
       exact ⟨s', bt, by simpa using hs', hc', by simpa using hB'⟩
   exact ⟨fg1, r, p, hp, hB⟩
+
+/-! ### `foldB`: `foldRoundsB` from the cross, the diagonal and the empty table, as one plan function -/
+
+theorem Grows.foldThree (rest P out : TabB) (rs : List Nat) : Grows (foldThree rest P out rs) := by
+  unfold Plan.foldThree
+  refine (Grows.tabsAt _ _).bind fun r => ?_
+  split
+  · exact Grows.pure _
+  · exact Grows.throw _
+
+/-- Registers as many as three tables have, all `≥ m`, are read as three tables whose registers are `≥ m`. -/
+theorem foldThree_ge {m : Nat} {T1 T2 T3 : TabB} {ps : List Nat}
+    (hl : ps.length = T1.regs.length + T2.regs.length + T3.regs.length) (hps : AllGe m ps) :
+    ∃ R Q O : TabB, foldThree T1 T2 T3 ps = Pure.pure (R, Q, O) ∧ AllGe m R.regs ∧ AllGe m Q.regs ∧ AllGe m O.regs := by
+  obtain ⟨R, Q, O, h, -, -, -, -, -, -, hp, -⟩ := tabsAt_three T1 T2 T3 ps hl
+  refine ⟨R, Q, O, h, fun a ha => hps a ?_, fun a ha => hps a ?_, fun a ha => hps a ?_⟩ <;> rw [hp] <;> simp [ha]
+
+theorem Grows.foldRoundsB {peelB : TabB → Bld (TabB × TabB)} {stepB : TabB → TabB → Bld TabB}
+    (hGe : ∀ R Q O, Grows (foldElse peelB stepB R Q O)) (k : Nat) (rest P out : TabB) :
+    Grows (foldRoundsB peelB stepB k rest P out) := by
+  rw [foldRoundsB_eq]
+  refine (Grows.tabsRegs _).bind fun i => (Grows.loop fun ps => ?_).bind fun s =>
+    (Grows.foldThree _ _ _ _).bind fun t => Grows.pure _
+  unfold foldRound
+  refine (Grows.foldThree _ _ _ _).bind fun t => ?_
+  obtain ⟨R, Q, O⟩ := t
+  exact (Grows.lit _).bind fun z => (Grows.call1 _ _).bind fun e => (Grows.ite (Grows.pure _) (hGe _ _ _)).bind
+    fun nx => Grows.pure _
+
+theorem Typed.foldRoundsB {peelB : TabB → Bld (TabB × TabB)} {stepB : TabB → TabB → Bld TabB} {m : Nat}
+    (hTe : ∀ m R Q O, AllGe m R.regs → AllGe m Q.regs → AllGe m O.regs →
+      Typed m (fun r : Array Nat => ∀ a ∈ r, m ≤ a) (foldElse peelB stepB R Q O)) (k : Nat) {rest P out : TabB}
+    (hR : AllGe m rest.regs) (hP : AllGe m P.regs) (ho : AllGe m out.regs) :
+    Typed m (fun _ => True) (foldRoundsB peelB stepB k rest P out) := by
+  rw [foldRoundsB_eq]
+  have hA : tabsRegs [rest, P, out] = Pure.pure (rest.regs ++ P.regs ++ out.regs) := by rw [tabsRegs_eq]; simp
+  rw [hA, pure_bind]
+  have hI : ∀ a ∈ (rest.regs ++ P.regs ++ out.regs).toArray, m ≤ a := fun a ha => by
+    simp only [List.mem_toArray, List.mem_append] at ha; rcases ha with (ha | ha) | ha <;> first | exact hR a ha | exact hP a ha | exact ho a ha
+  refine (Typed.loop (k := k) hI fun n' hn' => ?_).bind fun s hs => ?_
+  · have hl : (List.range' n' (rest.regs ++ P.regs ++ out.regs).toArray.size).length =
+        rest.regs.length + P.regs.length + out.regs.length := by simp; omega
+    obtain ⟨R, Q, O, h3, gR, gQ, gO⟩ := foldThree_ge (m := m) (ps := (List.range' n' (rest.regs ++ P.regs ++ out.regs).toArray.size)) hl
+      (fun a ha => by rw [List.mem_range'_1] at ha; omega)
+    unfold foldRound
+    simp only [List.toList_toArray, h3, pure_bind]
+    refine (Typed.lit _).bind fun z hz => (Typed.call1 (fun a ha => ?_)).bind fun e he => ?_
+    · simp only [List.mem_cons, List.not_mem_nil, or_false, Array.mem_def, List.toList_toArray] at ha
+      rcases ha with rfl | rfl
+      · exact gQ _ (by simp [TabB.regs])
+      · exact hz
+    · refine (Typed.ite he (Typed.pure ?_) (hTe m R Q O gR gQ gO)).bind fun nx hnx => Typed.pure ⟨hnx, he⟩
+      intro a ha; rw [Array.mem_def, List.toList_toArray, List.mem_range'_1] at ha; omega
+  · have hl : s.toList.length = rest.regs.length + P.regs.length + out.regs.length := by simpa [Nat.add_assoc] using hs.1
+    obtain ⟨R, Q, O, h3, gR, gQ, gO⟩ := foldThree_ge (m := m) (ps := s.toList) hl (fun a ha => hs.2 a (by simpa using ha))
+    rw [h3, pure_bind]
+    exact Typed.pure trivial
+
+/-- `foldB`'s body on the tables `I` (the arrays) and `ev`, `peel` and `step` the round's. -/
+def foldBody (E V : Obj) (peel : TabB → Bld (TabB × TabB)) (step : TabB → TabB → Bld TabB) (I ev : TabB) :
+    Bld TabB := do
+  let (m, _, _, _) ← arrCol "fold" I.key
+  let (T, x, y) ← crossB I.n ev.n I.key ev.val
+  foldRoundsB peel step (← call1 (kernel% USize.add) #[m, ← lit (.size 2)]) (← coreflB I.n I.key)
+    (← canonT ⟨T, x, y⟩) (← zeroB (.arr E) V)
+
+theorem foldB_eq (E V : Obj) (left : Bool) (n : Nat) (X : Cols) (ev : TabB) (step : TabB → TabB → Bld TabB) :
+    foldB E V left n X ev step = funT [⟨n, X, []⟩, ev] fun
+      | [I, ev] => foldBody E V (peelB E left) step I ev
+      | _ => throw "fold: not two tables" := rfl
+
+theorem Grows.foldBody {E V : Obj} {peelB : TabB → Bld (TabB × TabB)} {step : TabB → TabB → Bld TabB}
+    (hGe : ∀ R Q O, Grows (foldElse peelB step R Q O)) (I ev : TabB) : Grows (foldBody E V peelB step I ev) := by
+  unfold Plan.foldBody
+  refine (show Grows (arrCol "fold" I.key) by unfold arrCol; split <;> first | exact Grows.pure _ | exact Grows.throw _).bind
+    fun r => ?_
+  obtain ⟨m, a, b, c⟩ := r
+  refine (Grows.crossB _ _ _ _).bind fun t => ?_
+  obtain ⟨T, x, y⟩ := t
+  exact (Grows.lit _).bind fun l => (Grows.call1 _ _).bind fun a => (Grows.coreflB _ _).bind fun R =>
+    (Grows.canonT _).bind fun Q => (Grows.zeroB _ _).bind fun O => Grows.foldRoundsB hGe _ _ _ _
+
+theorem Typed.foldBody {E V : Obj} {peelB : TabB → Bld (TabB × TabB)} {step : TabB → TabB → Bld TabB} {m : Nat}
+    (hTe : ∀ m R Q O, AllGe m R.regs → AllGe m Q.regs → AllGe m O.regs →
+      Typed m (fun r : Array Nat => ∀ a ∈ r, m ≤ a) (foldElse peelB step R Q O)) {I ev : TabB}
+    (hI : AllGe m I.regs) (hev : AllGe m ev.regs) : Typed m (fun _ => True) (foldBody E V peelB step I ev) := by
+  have hIn : m ≤ I.n := hI _ (by simp [TabB.regs])
+  have hIk : AllGe m (Cols.regs I.key) := fun a ha => hI a (by simp [TabB.regs, Cols.regs_append, ha])
+  have hen : m ≤ ev.n := hev _ (by simp [TabB.regs])
+  have hev' : AllGe m (Cols.regs ev.val) := fun a ha => hev a (by simp [TabB.regs, Cols.regs_append, ha])
+  unfold Plan.foldBody
+  refine (show Typed m (fun r : Nat × Nat × Nat × Cols => m ≤ r.1) (arrCol "fold" I.key) by
+    unfold arrCol; split
+    · rename_i _ p mm lo hi f heq
+      exact Typed.pure (hIk _ (by rw [heq]; simp [Cols.regs, Col.regs]))
+    · exact Typed.throw _).bind fun r hr => ?_
+  obtain ⟨mm, a, b, c⟩ := r
+  refine (Typed.crossB hIn hen hIk hev').bind fun t ht => ?_
+  obtain ⟨T, x, y⟩ := t
+  refine (Typed.lit _).bind fun l hl => (Typed.call1 (fun a ha => ?_)).bind fun s hs =>
+    (Typed.coreflB (m := m) _ hIn hIk).bind fun R hR => (Typed.canonT (m := m) ⟨T, x, y⟩ ?_).bind fun Q hQ =>
+    (Typed.zeroB (m := m) _ _).bind fun O hO => Typed.foldRoundsB hTe _ hR hQ hO
+  · simp only [Array.mem_def, List.toList_toArray, List.mem_cons, List.not_mem_nil, or_false] at ha
+    rcases ha with rfl | rfl
+    · exact hr
+    · exact hl
+  · intro a ha
+    simp only [TabB.regs, Cols.regs_append, List.mem_cons, List.mem_append] at ha
+    rcases ha with rfl | ha | ha
+    · exact ht.1
+    · exact ht.2.1 a ha
+    · exact ht.2.2 a ha
 
 end Rel.Lang.Plan
