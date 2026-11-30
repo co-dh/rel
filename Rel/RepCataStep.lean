@@ -336,14 +336,29 @@ theorem levels_side {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lan
     ∃ Fs : List Nat, L.nlev = Fs.length ∧
       (∀ l (hl : l < Fs.length), ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat = Fs[l] ∧
         a'.toNat = (Fs ++ [L.T.toNat]).getD (l + 1) 0 ∧ c.toNat = (Fs ++ [L.T.toNat]).getD (l + 1) 0 - Fs[l]) ∧
-      ∀ q < L.T.toNat, ∃ j, ∃ hj : j < Fs.length, (raw .i64 L.T L.lev)[q]?.getD 0 = j.toUInt64 ∧ Fs[j] ≤ q ∧
+      (∀ q < L.T.toNat, ∃ j, ∃ hj : j < Fs.length, (raw .i64 L.T L.lev)[q]?.getD 0 = j.toUInt64 ∧ Fs[j] ≤ q ∧
         (raw .i64 L.T L.s)[q]?.getD 0 =
-          ((List.range (q - Fs[j])).map fun i => ((raw .i64 L.T L.m)[Fs[j] + i]?.getD 0).toNat).sum.toUInt64 := by
-  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, -, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs h
-  refine ⟨Fs, hnl, fun l hl => ?_, fun q hqT => ?_⟩
+          ((List.range (q - Fs[j])).map fun i => ((raw .i64 L.T L.m)[Fs[j] + i]?.getD 0).toNat).sum.toUInt64) ∧
+    ∀ l (hl : l < Fs.length) (q : Nat), Fs[l] ≤ q → q < (Fs ++ [L.T.toNat]).getD (l + 1) 0 →
+      (raw .i64 L.T L.lev)[q]?.getD 0 = l.toUInt64 := by
+  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, hcov, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs h
+  have hge : ∀ l, l < Fs.length → (Fs ++ [L.T.toNat]).getD (l + 1) 0 = Fs.getD (l + 1) xs.length := fun l hl => by
+    by_cases h : l + 1 < Fs.length
+    · simp [List.getD_eq_getElem?_getD, List.getElem?_append_left h, h]
+    · simp [List.getD_eq_getElem?_getD, show l + 1 = Fs.length by omega, hT]
+  refine ⟨Fs, hnl, fun l hl => ?_, fun q hqT => ?_, fun l hl q h1 h2 => ?_⟩
   · have := Levels.bounds_eq hT hnl hfw hmono hFs l hl
     rw [← hT] at this
     exact this
+  rotate_left
+  · rw [hge l hl] at h2
+    have hNF : ∀ l, Fs.getD (l + 1) xs.length ≤ xs.length := fun l => by
+      by_cases h : l + 1 < Fs.length
+      · simp [List.getD_eq_getElem?_getD, h]; exact Nat.le_of_lt (hFs _ h).1
+      · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (show Fs.length ≤ l + 1 by omega)]
+    have hqN : q < xs.length := by have := hNF l; omega
+    have := (levels_blk (lev := fun q => (xs.getD (g.getD q 0) (0, 0)).1) hmono hcov hFs hl q).2 ⟨h1, h2⟩
+    rw [(hq q hqN).1, this.2]
   rw [hT] at hqT
   obtain ⟨hlev, -, -, hj, hFq, hsw⟩ := hq q hqT
   refine ⟨_, hj, hlev, hFq, ?_⟩
