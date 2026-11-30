@@ -64,6 +64,89 @@ theorem cellTreeBad_none {o : Bool} {n m : USize} {F : Lang.PF Obj true} {lo hi 
     (hp : P i = true) : TreeOK F.Sh.2 (sliceRows lo hi i (Lang.PF.row f)) := by
   unfold cellTreeBad at h; rw [Lang.PF.rowsImpl_eq] at h; exact treeBad_none _ _ lo hi P h i hp
 
+/-- **`cellDepthBad` that finds no cell**: in every cell `P` owns, `d - d[lo]` is each row's depth, the depth clause of
+`ValsB.WFOn`. -/
+theorem cellDepthBad_none {o : Bool} {n m : USize} {F : Lang.PF Obj true} {lo hi : ColB o .i64 n} {d : Arr .i64 m}
+    {f : Lang.PF.Cols false F m} {P : Fin n.toNat → Bool} (h : cellDepthBad F lo hi d f P = none) (i : Fin n.toNat)
+    (hp : P i = true) : depthBadAt F.Sh.2 (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
+      ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat]?.getD 0)
+      (((ColB.rowsImpl hi)[i.1]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat)
+      ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat [] = none := by
+  have := firstBad_none 0 h i (Nat.zero_le _)
+  simpa only [hp, Bool.not_true, Bool.false_or, Option.isNone_iff_eq_none] using this
+
+/-- `depthBadAt` reads only the `fuel` rows and depths from `j` on: two arrays alike there scan alike. -/
+theorem depthBadAt_congr {α : Type} (ar : α → Nat) {rs rs' : Array α} {ds ds' : Array Int} (base : Int) :
+    ∀ fuel j j' st, (∀ k < fuel, rs[j + k]? = rs'[j' + k]? ∧ ds[j + k]?.getD 0 = ds'[j' + k]?.getD 0) →
+      (depthBadAt ar rs ds base fuel j st = none ↔ depthBadAt ar rs' ds' base fuel j' st = none)
+  | 0, _, _, _, _ => by simp [depthBadAt]
+  | fuel + 1, j, j', st, h => by
+    obtain ⟨h1, h2⟩ := h 0 (by omega)
+    simp only [Nat.add_zero] at h1 h2
+    have ih := @depthBadAt_congr α ar rs rs' ds ds' base fuel (j + 1) (j' + 1)
+    have hk : ∀ k < fuel, rs[j + 1 + k]? = rs'[j' + 1 + k]? ∧ ds[j + 1 + k]?.getD 0 = ds'[j' + 1 + k]?.getD 0 :=
+      fun k hk => by
+        have := h (k + 1) (by omega)
+        rwa [show j + (k + 1) = j + 1 + k by omega, show j' + (k + 1) = j' + 1 + k by omega] at this
+    by_cases hj : j < rs.size
+    · have hj' : j' < rs'.size := by
+        refine Nat.lt_of_not_le fun c => ?_
+        rw [Array.getElem?_eq_getElem hj, Array.getElem?_eq_none c] at h1; cases h1
+      have e : rs[j] = rs'[j'] := by
+        rw [Array.getElem?_eq_getElem hj, Array.getElem?_eq_getElem hj'] at h1; exact Option.some.inj h1
+      simp only [depthBadAt, dif_pos hj, dif_pos hj', e, h2]
+      split
+      · exact ih _ hk
+      · simp
+    · have hj' : ¬ j' < rs'.size := by
+        intro c
+        rw [Array.getElem?_eq_none (by omega), Array.getElem?_eq_getElem c] at h1; cases h1
+      simp only [depthBadAt, dif_neg hj, dif_neg hj']
+
+/-- `depthBadAt` stops at the end of the array: `fuel` past it reads nothing more. -/
+theorem depthBadAt_min {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (base : Int) :
+    ∀ fuel j st, depthBadAt ar rs ds base fuel j st = depthBadAt ar rs ds base (min fuel (rs.size - j)) j st
+  | 0, _, _ => by simp
+  | fuel + 1, j, st => by
+    by_cases hj : j < rs.size
+    · rw [show min (fuel + 1) (rs.size - j) = min fuel (rs.size - (j + 1)) + 1 by omega]
+      simp only [depthBadAt, dif_pos hj]
+      split
+      · exact depthBadAt_min ar rs ds base fuel (j + 1) _
+      · rfl
+    · rw [show min (fuel + 1) (rs.size - j) = 0 by omega]
+      simp [depthBadAt, dif_neg hj]
+
+/-- **The depth clause of a cell is a clause of its slices**: the scan of cell `i` over the payload (`r` its rows, `e`
+their depths) passes iff the scan of the cell's own rows and depths, based at its first depth, passes. -/
+theorem depthBadAt_cell {α : Type} {o : Bool} {n m : USize} (ar : α → Nat) (r : Fin m.toNat → α)
+    (e : Fin m.toNat → Int) (lo hi : ColB o .i64 n) (i : Fin n.toNat) :
+    depthBadAt ar (Array.ofFn r) (Array.ofFn e)
+      ((Array.ofFn e)[((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat]?.getD 0)
+      (((ColB.rowsImpl hi)[i.1]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat)
+      ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat [] = none ↔
+    depthBadAt ar (sliceRows lo hi i r).toArray (sliceRows lo hi i e).toArray ((sliceRows lo hi i e).headD 0)
+      (sliceRows lo hi i r).length 0 [] = none := by
+  rw [sliceRows_eq, sliceRows_eq]
+  generalize ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat = a
+  generalize ((ColB.rowsImpl hi)[i.1]?.getD 0).toInt.toNat = b
+  by_cases hab : b - a = 0
+  · rw [hab]; simp [depthBadAt]
+  have hk : ∀ k < b - a, (Array.ofFn r)[a + k]? = (((Array.ofFn r).toList.drop a).take (b - a)).toArray[0 + k]? ∧
+      (Array.ofFn e)[a + k]?.getD 0 = (((Array.ofFn e).toList.drop a).take (b - a)).toArray[0 + k]?.getD 0 := by
+    intro k hk
+    simp only [List.getElem?_toArray, List.getElem?_take, List.getElem?_drop, Array.getElem?_toList, Nat.zero_add,
+      if_pos hk]
+    constructor <;> (try trivial) <;> rfl
+  have hb : (Array.ofFn e)[a]?.getD 0 = (((Array.ofFn e).toList.drop a).take (b - a)).headD 0 := by
+    have := (hk 0 (by omega)).2
+    simp only [Nat.add_zero, Nat.zero_add] at this
+    rw [this]; generalize ((Array.ofFn e).toList.drop a).take (b - a) = l; cases l <;> rfl
+  rw [hb, depthBadAt_congr ar _ (b - a) a 0 [] hk, depthBadAt_min]
+  simp only [List.size_toArray, List.length_take, List.length_drop, Array.length_toList, Array.size_ofFn,
+    Nat.sub_zero]
+  rw [show min (b - a) (min (b - a) (m.toNat - a)) = min (b - a) (m.toNat - a) by omega]
+
 /-- **What `Tab.treeMap` returns** (`T(f)`, work-table step 12): a result `T` is the input column with only its shape
 columns replaced, by `ofV` of the images `C` of the `m` positions' shape rows (`pos ≫ R`, one image each: `C` has `m`
 rows and `m` keys); `lo`, `hi`, `d` and the key side are the input's, and `T` passed `Tab.treeCheck`. -/

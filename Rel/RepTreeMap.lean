@@ -559,7 +559,8 @@ theorem Tab.treeMap_wf {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app fun
   subst hC
   have wC : C.WF := Tab.comp_wf hcomp ⟨trivial, Lang.PF.toV_wf f _ hX.2.2.2.1⟩ hR
   exact ⟨hX, trivial, trivial, hX.2.2.1, Lang.PF.ofV_wf _ _ wC.2,
-    fun i _ => cellTreeBad_none (treeCheck_fix_cell (Tab.treeCheck_val hT)) i rfl⟩
+    fun i _ => cellTreeBad_none (treeCheck_fix_cell (Tab.treeCheck_val hT)) i rfl,
+    fun i _ => (treeCheck_fix (Tab.treeCheck_val hT)).2 i.1 i.2 rfl⟩
 
 end TreeMapDen
 

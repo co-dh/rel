@@ -345,11 +345,19 @@ theorem Vals.cat_lt {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.ca
   split at h; · cases h
   omega
 
+/-- The cells of `Z` lie one after another in row order: `lo` is the widths `wN` of the rows before, `hi` adds row `i`'s,
+so two such sides with rows of equal lengths have the same bounds. -/
+def Vals.Dense {B : Obj} {n : USize} (Z : Vals (.arr B) n) : Prop :=
+  match Z with
+  | ⟨_, lo, hi, _⟩ => ∃ wN : Nat → Nat, (∀ i, (ValsB.row Z i).length = wN i.1) ∧ ∀ i : Fin n.toNat,
+      (raw .i64 n lo.enc)[i.1]?.getD 0 = ((List.range i.1).map wN).sum.toUInt64 ∧
+      (raw .i64 n hi.enc)[i.1]?.getD 0 = (((List.range i.1).map wN).sum + wN i.1).toUInt64
+
 /-- **`Vals.cat` joins cell by cell**, below `2^63` cells (its guard): output element `d` of cell `i` (`expand_spec`)
 reads the joined payload (`Vals.concat_row`) at `SN₁ + d` where `d < w₁`, else at `m₁ + SN₂ + (d - w₁)`. -/
 theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.cat X Y = .ok Z)
     (hX : Vals.WF X) (hY : Vals.WF Y) :
-    n.toNat < 2 ^ 63 ∧ ∀ i, ValsB.row Z i = ValsB.row X i ++ ValsB.row Y i := by
+    n.toNat < 2 ^ 63 ∧ (∀ i, ValsB.row Z i = ValsB.row X i ++ ValsB.row Y i) ∧ Vals.Dense Z := by
   obtain ⟨m₁, lo₁, up₁, f₁⟩ := X
   obtain ⟨m₂, lo₂, up₂, f₂⟩ := Y
   simp only [Vals.cat] at h
@@ -384,7 +392,6 @@ theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.c
   have hm₁ : m₁.toNat < 2 ^ 63 := by omega
   have hm₂ : m₂.toNat < 2 ^ 63 := by omega
   have hn63 : n.toNat < 2 ^ 63 := by omega
-  refine ⟨hn63, fun i => ?_⟩
   have hmU : m₁.toUInt64 = m₁.toNat.toUInt64 := UInt64.toNat_inj.mp (by simp <;> omega)
   obtain ⟨S₁, E₁, hse₁', hb₁, hrow₁⟩ := cellSpan_spec (fun i => hX.2.2.1 i trivial) hm₁ f₁
   obtain ⟨S₂, E₂, hse₂', hb₂, hrow₂⟩ := cellSpan_spec (fun i => hY.2.2.1 i trivial) hm₂ f₂
@@ -409,77 +416,89 @@ theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.c
   have hsn : ((List.range n.toNat).map wN).sum < 2 ^ 63 := by have := hsum n.toNat; omega
   obtain ⟨hTn, hrun⟩ := expand_spec hex wN hww hsn hn63
   have hP'w := colPrefix_add_sum hP' wN hww
-  have hgS : ((List.range i.1).map wN).sum + wN i.1 ≤ ((List.range n.toNat).map wN).sum := by
-    rw [← sum_range_succ']; exact sum_range_mono wN i.2
-  have hlo : (raw .i64 n lo'.enc)[i.1]?.getD 0 = ((List.range i.1).map wN).sum.toUInt64 := by
+  have hgS : ∀ i : Fin n.toNat, ((List.range i.1).map wN).sum + wN i.1 ≤ ((List.range n.toNat).map wN).sum :=
+    fun i => by rw [← sum_range_succ']; exact sum_range_mono wN i.2
+  have hlo : ∀ i : Fin n.toNat, (raw .i64 n lo'.enc)[i.1]?.getD 0 = ((List.range i.1).map wN).sum.toUInt64 :=
+    fun i => by
+    have := hgS i
     have es := (colMap_raw (colArr_ok hlo')).2.2.2 i.1 i.2
     rw [hP'w i.1 i.2, hww i.1 i.2, sum_range_succ'] at es; simp only [Op.eval, Except.ok.injEq] at es
     rw [← es, ← toUInt64_sub (by omega), Nat.add_sub_cancel]
-  have hhi : (raw .i64 n hi'.enc)[i.1]?.getD 0 = (((List.range i.1).map wN).sum + wN i.1).toUInt64 := by
+  have hhi : ∀ i : Fin n.toNat,
+      (raw .i64 n hi'.enc)[i.1]?.getD 0 = (((List.range i.1).map wN).sum + wN i.1).toUInt64 := fun i => by
     rw [scanArr_first_word hhi' i.1 i.2, Option.getD_some, hP'w i.1 i.2]
     simp [List.range_succ]
-  rw [Vals.row_cell lo' hi' g i hlo hhi (by omega) (by omega) (by omega), hrow₁ i, hrow₂ i, Nat.add_sub_cancel_left]
-  apply List.ext_getElem (by simp [hwN])
-  intro d h1 _
-  simp only [List.length_map, List.length_range'] at h1
-  have ht : ((List.range i.1).map wN).sum + d < T.toNat := by omega
-  rw [List.getElem_map, List.getElem_range', Nat.one_mul, dif_pos ht]
-  obtain ⟨j, hj, hgj⟩ := ValsB.gather_row F hg ⟨_, ht⟩
-  rw [hgj, Vals.concat_row hNn f₁ f₂ hF hX.2.2.2 hY.2.2.2]
-  obtain ⟨hG, hu⟩ := hrun i.1 i.2 (((List.range i.1).map wN).sum + d) (by omega) (by omega)
-  rw [Nat.add_sub_cancel_left] at hu
-  have hGi : ((raw .i64 T G)[((List.range i.1).map wN).sum + d]?.getD 0).toNat = i.1 := by
-    rw [hG, toNat_toUInt64 (by omega)]
-  have hwl : E₁ i.1 - S₁ i.1 < 2 ^ 63 := by have := hb₁ i.1; omega
-  have hd63 : d < 2 ^ 63 := by omega
-  -- the words at output row `t`: `a = S₁ + d`, `b = S₂ + m₁ - w₁ + d`, `c = [d < w₁]`
-  have hat : (raw .i64 T a)[((List.range i.1).map wN).sum + d]?.getD 0 = (S₁ i.1 + d).toUInt64 := by
-    have es := (colMap_raw ha).2.2.2 _ ht
-    rw [(kgather_word hga lo₁.plain _ ht).2, hGi, (hse₁' i.1 i.2).1, hu] at es
-    simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, ← UInt64.ofNat_add]
-  have hddw : (raw .i64 n dd)[i.1]?.getD 0 = (S₂ i.1 + m₁.toNat - (E₁ i.1 - S₁ i.1)).toUInt64 := by
-    have es1 := (colMap_post hsm).2 _ i.2
-    rw [(hse₂' i.1 i.2).1, hmU] at es1
-    have es := (colMap_raw hdd).2.2.2 _ i.2
-    simp only [Op.eval, Except.ok.injEq] at es1 es; rw [UInt64.add_comm] at es1
-    have := hb₁ i.1
-    rw [← es, ← es1, hw₁w i.1 i.2, ← UInt64.ofNat_add, ← toUInt64_sub (by omega)]
-  have hbt : (raw .i64 T b)[((List.range i.1).map wN).sum + d]?.getD 0 =
-      (S₂ i.1 + m₁.toNat - (E₁ i.1 - S₁ i.1) + d).toUInt64 := by
-    have es := (colMap_raw hbb).2.2.2 _ ht
-    rw [(kgather_word hgd ((colMap_closed (by lockstep) hdd).2.2) _ ht).2, hGi, hddw, hu] at es
-    simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, ← UInt64.ofNat_add]
-  have hct : (raw .i64 T c)[((List.range i.1).map wN).sum + d]?.getD 0 =
-      if d < E₁ i.1 - S₁ i.1 then 1 else 0 := by
-    have es := (colMap_raw hc).2.2.2 _ ht
-    rw [(kgather_word hgw ((colMap_closed (by lockstep) hw₁).2.2) _ ht).2, hGi, hw₁w i.1 i.2, hu, eval_lt_nat hd63 hwl] at es
-    exact (Except.ok.inj es).symm
-  have hixt : (raw .i64 T ix)[((List.range i.1).map wN).sum + d]?.getD 0 =
-      if d < E₁ i.1 - S₁ i.1 then (S₁ i.1 + d).toUInt64 else (S₂ i.1 + m₁.toNat - (E₁ i.1 - S₁ i.1) + d).toUInt64 := by
-    have e1 := (colMap_raw hab).2.2.2 _ ht
-    have e2 := (colMap_raw hcab).2.2.2 _ ht
-    have e3 := (colMap_raw hix).2.2.2 _ ht
-    rw [hat, hbt] at e1; rw [hct, ← Except.ok.inj e1] at e2; rw [hbt, ← Except.ok.inj e2] at e3
-    simp only [Op.eval, Except.ok.injEq] at e3
-    rw [← e3]; split
-    · rw [UInt64.one_mul, UInt64.add_comm, UInt64.sub_add_cancel]
-    · simp
-  rw [hixt] at hj
-  by_cases hd : d < E₁ i.1 - S₁ i.1
-  · have hS : S₁ i.1 + d < m₁.toNat := by have := hb₁ i.1; omega
-    rw [if_pos hd, toNat_toUInt64 (by omega)] at hj
-    rw [List.getElem_append_left (by simpa using hd), List.getElem_map, List.getElem_range', Nat.one_mul,
-      dif_pos (by omega), dif_pos hS]
-    congr 1; exact Fin.ext hj.symm
-  · have hS : S₂ i.1 + (d - (E₁ i.1 - S₁ i.1)) < m₂.toNat := by have := hb₁ i.1; have := hb₂ i.1; rw [hwN] at h1; omega
-    rw [if_neg hd, toNat_toUInt64 (by omega)] at hj
-    rw [List.getElem_append_right (by simpa using hd), List.getElem_map, List.getElem_range', Nat.one_mul,
-      dif_neg (by omega)]
-    simp only [List.length_map, List.length_range']
-    rw [dif_pos hS]
-    congr 1; apply Fin.ext; simp only; have := hb₁ i.1; omega
+  -- the cells lie one after another (`Vals.Dense`): `lo`, `hi` are the widths `wN` summed
+  refine ⟨hn63, fun i => ?_, wN, fun i => ?_, fun i => ⟨hlo i, hhi i⟩⟩
+  rotate_left
+  · have hgSi := hgS i
+    rw [Vals.row_cell lo' hi' g i (hlo i) (hhi i) (by omega) (by omega) (by omega), List.length_map,
+      List.length_range', Nat.add_sub_cancel_left]
+  · have hgS := hgS i
+    have hlo := hlo i
+    have hhi := hhi i
+    rw [Vals.row_cell lo' hi' g i hlo hhi (by omega) (by omega) (by omega), hrow₁ i, hrow₂ i, Nat.add_sub_cancel_left]
+    apply List.ext_getElem (by simp [hwN])
+    intro d h1 _
+    simp only [List.length_map, List.length_range'] at h1
+    have ht : ((List.range i.1).map wN).sum + d < T.toNat := by omega
+    rw [List.getElem_map, List.getElem_range', Nat.one_mul, dif_pos ht]
+    obtain ⟨j, hj, hgj⟩ := ValsB.gather_row F hg ⟨_, ht⟩
+    rw [hgj, Vals.concat_row hNn f₁ f₂ hF hX.2.2.2 hY.2.2.2]
+    obtain ⟨hG, hu⟩ := hrun i.1 i.2 (((List.range i.1).map wN).sum + d) (by omega) (by omega)
+    rw [Nat.add_sub_cancel_left] at hu
+    have hGi : ((raw .i64 T G)[((List.range i.1).map wN).sum + d]?.getD 0).toNat = i.1 := by
+      rw [hG, toNat_toUInt64 (by omega)]
+    have hwl : E₁ i.1 - S₁ i.1 < 2 ^ 63 := by have := hb₁ i.1; omega
+    have hd63 : d < 2 ^ 63 := by omega
+    -- the words at output row `t`: `a = S₁ + d`, `b = S₂ + m₁ - w₁ + d`, `c = [d < w₁]`
+    have hat : (raw .i64 T a)[((List.range i.1).map wN).sum + d]?.getD 0 = (S₁ i.1 + d).toUInt64 := by
+      have es := (colMap_raw ha).2.2.2 _ ht
+      rw [(kgather_word hga lo₁.plain _ ht).2, hGi, (hse₁' i.1 i.2).1, hu] at es
+      simp only [Op.eval, Except.ok.injEq] at es
+      rw [← es, ← UInt64.ofNat_add]
+    have hddw : (raw .i64 n dd)[i.1]?.getD 0 = (S₂ i.1 + m₁.toNat - (E₁ i.1 - S₁ i.1)).toUInt64 := by
+      have es1 := (colMap_post hsm).2 _ i.2
+      rw [(hse₂' i.1 i.2).1, hmU] at es1
+      have es := (colMap_raw hdd).2.2.2 _ i.2
+      simp only [Op.eval, Except.ok.injEq] at es1 es; rw [UInt64.add_comm] at es1
+      have := hb₁ i.1
+      rw [← es, ← es1, hw₁w i.1 i.2, ← UInt64.ofNat_add, ← toUInt64_sub (by omega)]
+    have hbt : (raw .i64 T b)[((List.range i.1).map wN).sum + d]?.getD 0 =
+        (S₂ i.1 + m₁.toNat - (E₁ i.1 - S₁ i.1) + d).toUInt64 := by
+      have es := (colMap_raw hbb).2.2.2 _ ht
+      rw [(kgather_word hgd ((colMap_closed (by lockstep) hdd).2.2) _ ht).2, hGi, hddw, hu] at es
+      simp only [Op.eval, Except.ok.injEq] at es
+      rw [← es, ← UInt64.ofNat_add]
+    have hct : (raw .i64 T c)[((List.range i.1).map wN).sum + d]?.getD 0 =
+        if d < E₁ i.1 - S₁ i.1 then 1 else 0 := by
+      have es := (colMap_raw hc).2.2.2 _ ht
+      rw [(kgather_word hgw ((colMap_closed (by lockstep) hw₁).2.2) _ ht).2, hGi, hw₁w i.1 i.2, hu, eval_lt_nat hd63 hwl] at es
+      exact (Except.ok.inj es).symm
+    have hixt : (raw .i64 T ix)[((List.range i.1).map wN).sum + d]?.getD 0 =
+        if d < E₁ i.1 - S₁ i.1 then (S₁ i.1 + d).toUInt64 else (S₂ i.1 + m₁.toNat - (E₁ i.1 - S₁ i.1) + d).toUInt64 := by
+      have e1 := (colMap_raw hab).2.2.2 _ ht
+      have e2 := (colMap_raw hcab).2.2.2 _ ht
+      have e3 := (colMap_raw hix).2.2.2 _ ht
+      rw [hat, hbt] at e1; rw [hct, ← Except.ok.inj e1] at e2; rw [hbt, ← Except.ok.inj e2] at e3
+      simp only [Op.eval, Except.ok.injEq] at e3
+      rw [← e3]; split
+      · rw [UInt64.one_mul, UInt64.add_comm, UInt64.sub_add_cancel]
+      · simp
+    rw [hixt] at hj
+    by_cases hd : d < E₁ i.1 - S₁ i.1
+    · have hS : S₁ i.1 + d < m₁.toNat := by have := hb₁ i.1; omega
+      rw [if_pos hd, toNat_toUInt64 (by omega)] at hj
+      rw [List.getElem_append_left (by simpa using hd), List.getElem_map, List.getElem_range', Nat.one_mul,
+        dif_pos (by omega), dif_pos hS]
+      congr 1; exact Fin.ext hj.symm
+    · have hS : S₂ i.1 + (d - (E₁ i.1 - S₁ i.1)) < m₂.toNat := by have := hb₁ i.1; have := hb₂ i.1; rw [hwN] at h1; omega
+      rw [if_neg hd, toNat_toUInt64 (by omega)] at hj
+      rw [List.getElem_append_right (by simpa using hd), List.getElem_map, List.getElem_range', Nat.one_mul,
+        dif_neg (by omega)]
+      simp only [List.length_map, List.length_range']
+      rw [dif_pos hS]
+      congr 1; apply Fin.ext; simp only; have := hb₁ i.1; omega
 
 /-- **`Vals.tau` lays row `i` out as the cell `[i, i + 1)`** over `x`, as the words of `lo` and `hi`. -/
 theorem Vals.tau_spec {B : Obj} {n : USize} {x : Vals B n} {y : Vals (.arr B) n} (h : Vals.tau x = .ok y) :
@@ -510,6 +529,17 @@ theorem Vals.tau_row {B : Obj} {n : USize} {x : Vals B n} {y : Vals (.arr B) n} 
   obtain ⟨P, hi, rfl, hb⟩ := Vals.tau_spec h
   rw [Vals.row_cell P hi x i (hb i).1 (hb i).2 (by omega) (by omega) hn, Nat.add_sub_cancel_left]
   simp
+
+/-- **`Vals.tau`'s one-element cells lie one after another** (`Vals.Dense`, every width `1`). -/
+theorem Vals.tau_dense {B : Obj} {n : USize} {x : Vals B n} {y : Vals (.arr B) n} (h : Vals.tau x = .ok y)
+    (hn : n.toNat < 2 ^ 63) : Vals.Dense y := by
+  have hr := Vals.tau_row h hn
+  obtain ⟨lo, hi, rfl, hb⟩ := Vals.tau_spec h
+  have hs : ∀ k, ((List.range k).map fun _ => 1).sum = k := fun k => by
+    induction k with
+    | zero => rfl
+    | succ k ih => rw [sum_range_succ', ih]
+  exact ⟨fun _ => 1, fun i => by rw [hr i]; rfl, fun i => by rw [hs]; exact hb i⟩
 
 /-- **`Vals.zip` zips cell by cell**: output element `d` of cell `i` (`expand_spec` over the widths `min w₁ w₂`)
 reads `X`'s payload at `SN₁ + d` and `Y`'s at `SN₂ + d`. -/
@@ -700,7 +730,7 @@ theorem cat_holds {P : Tab K (.prod (.arr B) (.arr B))} {T : Tab K (.arr B)} (h 
   simp only [Tab.cat, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
   rw [canon_holds h ⟨hP.1, Vals.cat_wf hZ hP.2.1 hP.2.2⟩]
-  obtain ⟨-, hrow⟩ := Vals.cat_row hZ hP.2.1 hP.2.2
+  obtain ⟨-, hrow, -⟩ := Vals.cat_row hZ hP.2.1 hP.2.2
   simp only [Tab.Holds]
   constructor
   · rintro ⟨j, rfl, rfl⟩; exact ⟨_, ⟨j, rfl, rfl⟩, hrow j⟩
@@ -713,7 +743,7 @@ theorem snoc_holds {P : Tab K (.prod (.arr B) B)} {T : Tab K (.arr B)} (h : Tab.
   rw [Except.bind_eq_ok'] at h; obtain ⟨t, ht, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
   rw [canon_holds h ⟨hP.1, Vals.cat_wf hZ hP.2.1 (Vals.tau_wf ht (Vals.cat_lt hZ) hP.2.2)⟩]
-  obtain ⟨hn, hrow⟩ := Vals.cat_row hZ hP.2.1 (Vals.tau_wf ht (Vals.cat_lt hZ) hP.2.2)
+  obtain ⟨hn, hrow, -⟩ := Vals.cat_row hZ hP.2.1 (Vals.tau_wf ht (Vals.cat_lt hZ) hP.2.2)
   simp only [Tab.Holds]
   constructor
   · rintro ⟨j, rfl, rfl⟩; exact ⟨_, ⟨j, rfl, rfl⟩, by rw [hrow j, Vals.tau_row ht hn j]; rfl⟩
@@ -726,7 +756,7 @@ theorem cons_holds {P : Tab K (.prod B (.arr B))} {T : Tab K (.arr B)} (h : Tab.
   rw [Except.bind_eq_ok'] at h; obtain ⟨t, ht, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
   rw [canon_holds h ⟨hP.1, Vals.cat_wf hZ (Vals.tau_wf ht (Vals.cat_lt hZ) hP.2.1) hP.2.2⟩]
-  obtain ⟨hn, hrow⟩ := Vals.cat_row hZ (Vals.tau_wf ht (Vals.cat_lt hZ) hP.2.1) hP.2.2
+  obtain ⟨hn, hrow, -⟩ := Vals.cat_row hZ (Vals.tau_wf ht (Vals.cat_lt hZ) hP.2.1) hP.2.2
   simp only [Tab.Holds]
   constructor
   · rintro ⟨j, rfl, rfl⟩; exact ⟨_, ⟨j, rfl, rfl⟩, by rw [hrow j, Vals.tau_row ht hn j]; rfl⟩

@@ -275,7 +275,7 @@ theorem cell_bounds {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lan
     {S : Lang.PF.Cols false F m} {SN EN : Nat → Nat} (hSN : SN = cellWord lo) (hEN : EN = cellWord up) (hm63 : m.toNat < 2 ^ 63)
     (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True) :
     ∀ i, SN i ≤ EN i ∧ SN i < 2 ^ 63 ∧ (EN i ≤ m.toNat ∨ EN i = SN i) := by
-  obtain ⟨-, -, hbd, -, -⟩ := hwf
+  have hbd := hwf.2.2.1
   intro i
   subst hSN hEN
   by_cases hi : i < n.toNat
@@ -293,12 +293,11 @@ theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : La
     (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
     (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
     (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
-    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
     (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
     (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
     ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
       (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 ∧ F.Sh.2 (Lang.PF.row S i) < 2 ^ 63 := by
-  obtain ⟨g, Fs, hg, hT, -, -, -, -, -, -, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs h
+  obtain ⟨g, Fs, hg, hT, -, -, -, -, -, -, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf hs h
   have hb := cell_bounds hSN hEN hm63 hwf
   obtain ⟨-, -, hbd, -, htr⟩ := hwf
   have hsz : (Lang.PF.rowsImpl S).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
@@ -357,7 +356,6 @@ theorem levels_side {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lan
     (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
     (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
     (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
-    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
     (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
     (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
     ∃ Fs : List Nat, L.nlev = Fs.length ∧
@@ -368,7 +366,7 @@ theorem levels_side {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lan
           ((List.range (q - Fs[j])).map fun i => ((raw .i64 L.T L.m)[Fs[j] + i]?.getD 0).toNat).sum.toUInt64) ∧
     ∀ l (hl : l < Fs.length) (q : Nat), Fs[l] ≤ q → q < (Fs ++ [L.T.toNat]).getD (l + 1) 0 →
       (raw .i64 L.T L.lev)[q]?.getD 0 = l.toUInt64 := by
-  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, hcov, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs h
+  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, hcov, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf hs h
   have hge : ∀ l, l < Fs.length → (Fs ++ [L.T.toNat]).getD (l + 1) 0 = Fs.getD (l + 1) xs.length := fun l hl => by
     by_cases h : l + 1 < Fs.length
     · simp [List.getD_eq_getElem?_getD, List.getElem?_append_left h, h]
@@ -1254,12 +1252,11 @@ theorem levels_forest {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : L
     (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
     (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
     (hm63 : m.toNat < 2 ^ 63)
-    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
-    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ()) :
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True) :
     DepthForest xs := by
   have hb := cell_bounds hSN hEN hm63 hwf
   have hE : ∀ i, EN i < 2 ^ 63 := fun i => by have := hb i; omega
-  obtain ⟨-, -, hbd, -, -⟩ := hwf
+  have hbd := hwf.2.2.1
   have hse : ∀ i < n.toNat, (raw .i64 n lo.enc)[i]?.getD 0 = (SN i).toUInt64 ∧
       (raw .i64 n up.enc)[i]?.getD 0 = (EN i).toUInt64 := by
     intro i hi
@@ -1268,7 +1265,7 @@ theorem levels_forest {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : L
         (up.get ⟨i, hi⟩).toInt ≤ (m.toNat : Int) := hbd ⟨i, hi⟩ trivial
     exact ⟨cellWord_hse lo hi (by omega), cellWord_hse up hi (by omega)⟩
   subst hxs
-  exact fix_forest htc hse (fun i => (hb i).2.1) hE
+  exact fix_forest hwf hse (fun i => (hb i).2.1) hE
 
 /-- The node count of a forest column whose cell lengths sum below `2^63` is below `2^63`. -/
 theorem levels_xs_lt {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
@@ -1296,15 +1293,14 @@ theorem Tab.cataRounds_levels {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo
     (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
     (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
     (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
-    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
     (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
     (hL : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L)
     (h64 : System.Platform.numBits = 64) (hSw : Lang.PF.WFOn S (fun _ => True)) (hpl : F.places < 2 ^ 63) :
     ∀ N, N ≤ L.nlev → ∀ P res, Tab.cataRounds (Tab.cataRelStep ⟨m, lo, up, d, S⟩ L h) N P = .ok res → P.WF →
       res.WF ∧ Rep.rep res = cataRel (levelStepDen S L H) N (Rep.rep P) := by
   obtain ⟨hn, hnm, hns⟩ := levels_nul hL
-  have har := levels_arity hSN hEN hxs hn63 hm63 hwf htc hs hL
-  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, -, -⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs hL
+  have har := levels_arity hSN hEN hxs hn63 hm63 hwf hs hL
+  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, -, -⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf hs hL
   have hxl := levels_xs_lt hSN hEN hxs hm63 hwf hs
   have hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧
       (a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) ∧ c.toNat < 2 ^ 63 := by
@@ -1355,15 +1351,14 @@ theorem Tab.cataRounds_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up 
     (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
     (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
     (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
-    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
     (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
     (hL : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L)
     (h64 : System.Platform.numBits = 64) (hSw : Lang.PF.WFOn S (fun _ => True)) (hpl : F.places < 2 ^ 63) :
     ∀ N, N ≤ L.nlev → ∀ P res, Tab.cataRounds (Tab.cataRelStep ⟨m, lo, up, d, S⟩ L h) N P = .ok res → P.WF →
       res.WF := by
   obtain ⟨hn, hnm, hns⟩ := levels_nul hL
-  have har := levels_arity hSN hEN hxs hn63 hm63 hwf htc hs hL
-  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, -, -⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs hL
+  have har := levels_arity hSN hEN hxs hn63 hm63 hwf hs hL
+  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, -, -⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf hs hL
   have hxl := levels_xs_lt hSN hEN hxs hm63 hwf hs
   have hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧
       (a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) ∧ c.toNat < 2 ^ 63 := by
@@ -1412,7 +1407,6 @@ theorem Tab.levels_children_keys {F : Lang.PF Obj true} {n m : USize} {lo up : A
     (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
     (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
     (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
-    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
     (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
     (hL : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
     ∃ (g Fs : List Nat), g.Perm (List.range xs.length) ∧ L.nlev = Fs.length ∧
@@ -1425,9 +1419,9 @@ theorem Tab.levels_children_keys {F : Lang.PF Obj true} {n m : USize} {lo up : A
             ∃ i, (levelOf xs (l + 1))[((raw .i64 L.T L.s)[a.toNat + p]?.getD 0).toNat + j]? = some i ∧
               parentOf xs i = some ((levelOf xs l).getD p 0) ∧
               g.getD (a'.toNat + ((raw .i64 L.T L.s)[a.toNat + p]?.getD 0).toNat + j) 0 = i := by
-  have hxf := levels_forest hSN hEN hxs hm63 hwf htc
+  have hxf := levels_forest hSN hEN hxs hm63 hwf
   have hxl := levels_xs_lt hSN hEN hxs hm63 hwf hs
-  obtain ⟨g, Fs, hg, hT, hlev, hmono, hnl, hfw, hFs, hcov, hrow⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs hL
+  obtain ⟨g, Fs, hg, hT, hlev, hmono, hnl, hfw, hFs, hcov, hrow⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf hs hL
   have hget : ∀ l', l' < Fs.length → (Fs ++ [xs.length]).getD (l' + 1) 0 = Fs.getD (l' + 1) xs.length := by
     intro l' h'
     by_cases h2 : l' + 1 < Fs.length

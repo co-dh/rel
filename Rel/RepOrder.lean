@@ -361,7 +361,7 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .fix F, o, n, ⟨c, lo, hi, d, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
-    obtain ⟨hl, hh, hb, hwf, ht⟩ := hw
+    obtain ⟨hl, hh, hb, hwf, ht, -⟩ := hw
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
     split at hes; · cases hes
     rename_i fs hfs

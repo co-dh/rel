@@ -500,7 +500,6 @@ theorem Tab.levels_trees_data {F : PF Obj true} {n m : USize} {lo up : Arr .i64 
     (hxs : xs = cellForest F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
     (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
     (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
-    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
     (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
     (hL : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
     L.start 0 = 0 ∧
@@ -509,11 +508,11 @@ theorem Tab.levels_trees_data {F : PF Obj true} {n m : USize} {lo up : Arr .i64 
     (∀ l (a c a' : USize), L.bounds l = .ok (a, c, a') → ∀ q < c.toNat, ∀ i : Fin m.toNat, L.ri (a.toNat + q) = i.1 →
       ∀ j < F.Sh.2 (PF.row S i), ∃ a2 c2 a2' : USize, L.bounds (l + 1) = .ok (a2, c2, a2') ∧ a2.toNat = a'.toNat ∧
         L.so (a.toNat + q) + j < c2.toNat) := by
-  have hxf := levels_forest hSN hEN hxs hm63 hwf htc
+  have hxf := levels_forest hSN hEN hxs hm63 hwf
   have hxl := levels_xs_lt hSN hEN hxs hm63 hwf hs
-  have har := levels_arity hSN hEN hxs hn63 hm63 hwf htc hs hL
-  obtain ⟨g, Fs, hg, hT, hlev', hmono, hnl, hfw, hFs, hcov, hrow⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs hL
-  obtain ⟨g2, Fs2, hg2, hnl2, hkeys⟩ := Tab.levels_children_keys hSN hEN hxs hn63 hm63 hwf htc hs hL
+  have har := levels_arity hSN hEN hxs hn63 hm63 hwf hs hL
+  obtain ⟨g, Fs, hg, hT, hlev', hmono, hnl, hfw, hFs, hcov, hrow⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf hs hL
+  obtain ⟨g2, Fs2, hg2, hnl2, hkeys⟩ := Tab.levels_children_keys hSN hEN hxs hn63 hm63 hwf hs hL
   have hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧
       a'.toNat ≤ L.T.toNat := by
     intro l hl
@@ -633,14 +632,13 @@ theorem Tab.cataRel_levels_trees {F : PF Obj true} {n m : USize} {B : Obj} {lo u
     (hxs : xs = cellForest F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
     (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
     (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
-    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
     (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
     (hL : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
     (∀ T : Nat → (Obj.fix F).El, LevelTrees S L T →
       cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) = fun key w => ∃ k < L.T.toNat, key = keyN k ∧ foldRel H (T k) w) ∧
     (0 < L.T.toNat → ∃ T : Nat → (Obj.fix F).El, LevelTrees S L T) ∧
     (L.T.toNat = 0 → cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) = fun _ _ => False) := by
-  obtain ⟨h0, hlev, hri, hch⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf htc hs hL
+  obtain ⟨h0, hlev, hri, hch⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf hs hL
   refine ⟨fun T hT => cataRel_levels_fold hT hlev hri h0, fun hpos => ?_, fun hT => cataRel_empty hlev hT⟩
   obtain ⟨k, hk⟩ := Levels.exists_blk hlev h0 hpos
   have hne : Nonempty (Obj.fix F).El :=
@@ -696,13 +694,12 @@ theorem LevelTrees.unique {F : PF Obj true} {m : USize} {S : PF.Cols false F m} 
 /-- The cells of a `fix F` side that passes `treeCheck`: bounds, and each cell one tree in `rowSlice` form. -/
 theorem cells_treeOK {F : PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {S : PF.Cols false F m}
     {SN EN : Nat → Nat} (hSN : SN = cellWord lo) (hEN : EN = cellWord up) (hm63 : m.toNat < 2 ^ 63)
-    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
-    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ()) :
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True) :
     (∀ i < n.toNat, EN i ≤ (PF.rowsImpl S).size ∨ EN i = SN i) ∧
     ∀ i < n.toNat, TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i)) := by
   have hb := cell_bounds hSN hEN hm63 hwf
   have hE : ∀ i, EN i < 2 ^ 63 := fun i => by have := hb i; omega
-  obtain ⟨-, -, hbd, -, -⟩ := hwf
+  have hbd := hwf.2.2.1
   have hse : ∀ i < n.toNat, (raw .i64 n lo.enc)[i]?.getD 0 = (SN i).toUInt64 ∧
       (raw .i64 n up.enc)[i]?.getD 0 = (EN i).toUInt64 := by
     intro i hi
@@ -711,9 +708,8 @@ theorem cells_treeOK {F : PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : A
         (up.get ⟨i, hi⟩).toInt ≤ (m.toNat : Int) := hbd ⟨i, hi⟩ trivial
     exact ⟨cellWord_hse lo hi (by omega), cellWord_hse up hi (by omega)⟩
   have hsz : (PF.rowsImpl S).size = m.toNat := by rw [PF.rowsImpl_eq]; exact Array.size_ofFn
-  obtain ⟨hc, -⟩ := treeCheck_fix htc
   refine ⟨fun i hi => by have := (hb i).2.2; omega, fun i hi => ?_⟩
-  have := cellTreeBad_none hc ⟨i, hi⟩ rfl
+  have := hwf.2.2.2.2.1 ⟨i, hi⟩ trivial
   rw [sliceRows_eq, cellLo_eq lo hi (hb i).2.1 (hse i hi).1, cellLo_eq up hi (hE i) (hse i hi).2] at this
   rw [PF.rowsImpl_eq]; exact this
 
@@ -729,10 +725,9 @@ variable {F : PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {
   (hxs : xs = cellForest F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
   (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
   (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
-  (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
   (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
   (hL : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L)
-include hSN hEN hxs hn63 hm63 hwf htc hs hL
+include hSN hEN hxs hn63 hm63 hwf hs hL
 
 /-- **Sorted node `k` is forest node `g k`** (one `g` from `levels_wf`, read g-free off the blocks): `g k` is in range, its
 payload row is `L.ri k`, its depth is the level of `k`, and the `j`-th child key `a' + so + j` of a node (`j` below its
@@ -744,12 +739,12 @@ theorem Tab.levels_node_facts : ∃ g : List Nat, (∀ k < L.T.toNat, g.getD k 0
     (∀ l (a c a' : USize), L.bounds l = .ok (a, c, a') → ∀ q < c.toNat, ∀ j < (xs.getD (g.getD (a.toNat + q) 0) (0, 0)).2,
       a'.toNat + L.so (a.toNat + q) + j < L.T.toNat ∧
       (kids xs (g.getD (a.toNat + q) 0))[j]? = some (g.getD (a'.toNat + L.so (a.toNat + q) + j) 0)) ∧ Lvl0 L xs g := by
-  have hxf := levels_forest hSN hEN hxs hm63 hwf htc
+  have hxf := levels_forest hSN hEN hxs hm63 hwf
   have hxl := levels_xs_lt hSN hEN hxs hm63 hwf hs
-  obtain ⟨hbc, -⟩ := cells_treeOK hSN hEN hm63 hwf htc
+  obtain ⟨hbc, -⟩ := cells_treeOK hSN hEN hm63 hwf
   have hsz : (PF.rowsImpl S).size = m.toNat := by rw [PF.rowsImpl_eq]; exact Array.size_ofFn
-  obtain ⟨h0, hlev, hri, -⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf htc hs hL
-  obtain ⟨g, Fs, hg, hT, hlev', hmono, hnl, hfw, hFs, hcov, hrow⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs hL
+  obtain ⟨h0, hlev, hri, -⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf hs hL
+  obtain ⟨g, Fs, hg, hT, hlev', hmono, hnl, hfw, hFs, hcov, hrow⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf hs hL
   have hxlen : xs.length = ((List.range n.toNat).map fun i => EN i - SN i).sum := by
     rw [hxs, cellForest_length _ _ _ _ _ _ hbc, cellNodes_length]
   have hget : ∀ l, l < Fs.length → (Fs ++ [xs.length]).getD (l + 1) 0 = Fs.getD (l + 1) xs.length := by
@@ -872,11 +867,11 @@ theorem Tab.levels_slice_trees (T : Nat → (Obj.fix F).El) (hT : LevelTrees S L
     ∀ k < L.T.toNat, g.getD k 0 < xs.length ∧ L.ri k = cellRow n.toNat SN (fun i => EN i - SN i) (g.getD k 0) ∧
       (T k).1 = rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs (g.getD k 0)) ∧
       (xs.getD (g.getD k 0) (0, 0)).1 = L.lvl k := by
-  obtain ⟨g, hgl, hsur, hgr, hgd, hgc, h00⟩ := Tab.levels_node_facts hSN hEN hxs hn63 hm63 hwf htc hs hL
-  have hxf := levels_forest hSN hEN hxs hm63 hwf htc
-  obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf htc
+  obtain ⟨g, hgl, hsur, hgr, hgd, hgc, h00⟩ := Tab.levels_node_facts hSN hEN hxs hn63 hm63 hwf hs hL
+  have hxf := levels_forest hSN hEN hxs hm63 hwf
+  obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf
   have hfs := forest_slices F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN hxs hxf hb ht
-  obtain ⟨h0, hlev, hri, -⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf htc hs hL
+  obtain ⟨h0, hlev, hri, -⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf hs hL
   have hG : ∀ (i : Nat) (hi : i < m.toNat), (PF.rowsImpl S).toList[i]? = some (PF.row S ⟨i, hi⟩) := by
     intro i hi; rw [PF.rowsImpl_eq]; simp [hi]
   have hokk : ∀ k < L.T.toNat, TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs (g.getD k 0))) := by
@@ -927,16 +922,16 @@ theorem Tab.cataRel_levels_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B
       ∃ hok : TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs (g.getD k 0))),
         ∀ w, cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) (keyN k) w ↔
           foldRel H ⟨rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs (g.getD k 0)), hok⟩ w := by
-  obtain ⟨h0, hlev, hri, hch⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf htc hs hL
+  obtain ⟨h0, hlev, hri, hch⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf hs hL
   have hN : L.T.toNat < 2 ^ 64 := by
     have := L.T.toNat_lt_size
     have hU : USize.size ≤ 2 ^ 64 := by rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
     omega
   by_cases hT0 : L.T.toNat = 0
-  · obtain ⟨g, -, hsur, -, -, -, h00⟩ := Tab.levels_node_facts hSN hEN hxs hn63 hm63 hwf htc hs hL
+  · obtain ⟨g, -, hsur, -, -, -, h00⟩ := Tab.levels_node_facts hSN hEN hxs hn63 hm63 hwf hs hL
     exact ⟨g, hsur, h00, fun k hk => absurd hk (by omega)⟩
-  obtain ⟨T, hT⟩ := (Tab.cataRel_levels_trees (H := H) hSN hEN hxs hn63 hm63 hwf htc hs hL).2.1 (by omega)
-  obtain ⟨g, hsur, h00, hg⟩ := Tab.levels_slice_trees hSN hEN hxs hn63 hm63 hwf htc hs hL T hT
+  obtain ⟨T, hT⟩ := (Tab.cataRel_levels_trees (H := H) hSN hEN hxs hn63 hm63 hwf hs hL).2.1 (by omega)
+  obtain ⟨g, hsur, h00, hg⟩ := Tab.levels_slice_trees hSN hEN hxs hn63 hm63 hwf hs hL T hT
   refine ⟨g, hsur, h00, fun k hk => ?_⟩
   obtain ⟨hv, hr, he, hd⟩ := hg k hk
   refine ⟨hv, hr, hd, ?_⟩
@@ -959,9 +954,9 @@ theorem Tab.cataRel_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
         ∀ w, cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) (keyN k) w ↔
           foldRel H ⟨rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i), hok⟩ w := by
   intro i hi hu
-  obtain ⟨g, hsur, -, hg⟩ := Tab.cataRel_levels_cells hSN hEN hxs hn63 hm63 hwf htc hs hL H
-  obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf htc
-  have hxf := levels_forest hSN hEN hxs hm63 hwf htc
+  obtain ⟨g, hsur, -, hg⟩ := Tab.cataRel_levels_cells hSN hEN hxs hn63 hm63 hwf hs hL H
+  obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf
+  have hxf := levels_forest hSN hEN hxs hm63 hwf
   obtain ⟨v, hv, -, hcr, hdp, hsz⟩ := cell_root F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
     n.toNat SN EN hxs hxf hb ht hi hu
   obtain ⟨k, hk, hkv⟩ := hsur v hv
@@ -985,10 +980,10 @@ theorem Tab.cataRel_roots {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) {a
       ∃ hok : TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i)),
         ∀ w, cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) (keyN i) w ↔
           foldRel H ⟨rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i), hok⟩ w := by
-  obtain ⟨g, -, h00, hg⟩ := Tab.cataRel_levels_cells hSN hEN hxs hn63 hm63 hwf htc hs hL H
-  obtain ⟨-, hlev, -, -⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf htc hs hL
-  obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf htc
-  have hxf := levels_forest hSN hEN hxs hm63 hwf htc
+  obtain ⟨g, -, h00, hg⟩ := Tab.cataRel_levels_cells hSN hEN hxs hn63 hm63 hwf hs hL H
+  obtain ⟨-, hlev, -, -⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf hs hL
+  obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf
+  have hxf := levels_forest hSN hEN hxs hm63 hwf
   have hlz := levelOf_zero_cells F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN
     hxs hxf hb ht
   obtain ⟨ha0, hcl, hgq⟩ := h00 a c a' hb0

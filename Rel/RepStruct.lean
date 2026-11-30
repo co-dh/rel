@@ -106,15 +106,21 @@ theorem Vals.lift_wf : {A : Obj} → {n : USize} → (x : Vals A n) → Vals.WF 
   | .sum _ _, _, _, hx => hx
   | .one, _, _, _ => trivial
   | .fix _, _, ⟨m, lo, hi, d, f⟩, hx => by
-    obtain ⟨-, -, hb, hf, ht⟩ := hx
+    obtain ⟨-, -, hb, hf, ht, hd⟩ := hx
     refine ⟨fun i => ⟨fun _ => by show Opt.get (Opt.ofArr lo) i ≠ Option.none; rw [Opt.get_ofArr]; simp,
       fun h => (h trivial).elim⟩, fun i => ⟨fun _ => by show Opt.get (Opt.ofArr hi) i ≠ Option.none; rw [Opt.get_ofArr]; simp,
-      fun h => (h trivial).elim⟩, fun i hp => ?_, hf, fun i hp => ?_⟩
+      fun h => (h trivial).elim⟩, fun i hp => ?_, hf, fun i hp => ?_, fun i hp => ?_⟩
     · have := hb i hp
       simp only [ColB.get, Opt.get_ofArr, Option.getD_some] at this ⊢
       exact this
     · have := ht i hp
       simp only [sliceRows, ColB.get, Opt.get_ofArr, Option.getD_some] at this ⊢
+      exact this
+    · have := hd i hp
+      have e : ∀ {k : USize} (x : Arr .i64 k), ColB.rowsImpl (o := true) (Opt.ofArr x) = ColB.rowsImpl (o := false) x :=
+        fun x => by
+        rw [ColB.rowsImpl_eq, ColB.rowsImpl_eq]; congr 1; funext j; simp only [ColB.get, Opt.get_ofArr, Option.getD_some]
+      rw [e lo, e hi]
       exact this
 
 /-- **`Arr.of` of an `Opt`'s words is that `Opt`**: it refuses a null and keeps the words. -/
@@ -162,13 +168,19 @@ theorem Vals.wf_of_lift {A : Obj} {n : USize} (u : Vals A n) (h : ValsB.WFOn (Va
   | .one => trivial
   | .fix _ =>
     obtain ⟨m, lo, hi, d, f⟩ := u
-    obtain ⟨-, -, hb, hf, ht⟩ := h
-    refine ⟨trivial, trivial, fun i hp => ?_, hf, fun i hp => ?_⟩
+    obtain ⟨-, -, hb, hf, ht, hd⟩ := h
+    refine ⟨trivial, trivial, fun i hp => ?_, hf, fun i hp => ?_, fun i hp => ?_⟩
     · have := hb i hp
       simp only [ColB.get, Opt.get_ofArr, Option.getD_some] at this ⊢
       exact this
     · have := ht i hp
       simp only [sliceRows, ColB.get, Opt.get_ofArr, Option.getD_some] at this ⊢
+      exact this
+    · have := hd i hp
+      have e : ∀ {k : USize} (x : Arr .i64 k), ColB.rowsImpl (o := true) (Opt.ofArr x) = ColB.rowsImpl (o := false) x :=
+        fun x => by
+        rw [ColB.rowsImpl_eq, ColB.rowsImpl_eq]; congr 1; funext j; simp only [ColB.get, Opt.get_ofArr, Option.getD_some]
+      rw [e lo, e hi] at this
       exact this
   | .prod a b => exact ⟨Vals.wf_of_lift (A := a) _ h.1, Vals.wf_of_lift (A := b) _ h.2⟩
   | .arr b =>
@@ -215,7 +227,8 @@ theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → 
     split at h; · cases h
     split at h; · cases h
     rename_i f hf; cases h
-    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Lang.PF.none_wf F hf, fun i _ => absurd i.2 (by simp)⟩
+    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Lang.PF.none_wf F hf, fun i _ => absurd i.2 (by simp),
+      fun i _ => absurd i.2 (by simp)⟩
   | .prod a b, x, h => by
     simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -280,7 +293,8 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
     rename_i hi hhi; split at h; · cases h
     split at h; · cases h
     rename_i f hf; cases h; cases hhi
-    exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Lang.PF.none_wf F hf, fun _ h => h.elim⟩
+    exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Lang.PF.none_wf F hf, fun _ h => h.elim,
+      fun _ h => h.elim⟩
   | .prod a b =>
     simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h

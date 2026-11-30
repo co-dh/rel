@@ -249,11 +249,11 @@ theorem Vals.cells_expand_row {A B : Obj} {n m : USize} {lo up : ColB false .i64
     (hse : ∀ i : Fin n.toNat, 0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (up.get i).toInt ∧
       (up.get i).toInt ≤ (m.toNat : Int))
     (hw : colMap .sub n up.enc lo.enc = .ok w) (hex : expand n w = .ok (T, G, u))
-    (hsg : kgather T G n lo.enc = .ok sg) (hix : colMap .add T sg u = .ok ix) (g : A.El → B.El) {pay : Vals B T}
-    (hp : ∀ t : Fin T.toNat, ∃ j : Fin m.toNat, ((raw .i64 T ix)[t.1]?.getD 0).toNat = j.1 ∧
-      ValsB.row pay t = g (ValsB.row f j))
+    (hsg : kgather T G n lo.enc = .ok sg) (hix : colMap .add T sg u = .ok ix) (g : Fin n.toNat → A.El → B.El)
+    {pay : Vals B T} (hp : ∀ t : Fin T.toNat, ∃ j : Fin m.toNat, ((raw .i64 T ix)[t.1]?.getD 0).toNat = j.1 ∧
+      ∀ i : Fin n.toNat, ((raw .i64 T G)[t.1]?.getD 0).toNat = i.1 → ValsB.row pay t = g i (ValsB.row f j))
     {Y : Vals (.arr B) n} (hY : Vals.cells n w pay = .ok Y) (i : Fin n.toNat) :
-    ValsB.row Y i = (ValsB.row (o := false) (A := .arr A) ⟨m, lo, up, f⟩ i).map g := by
+    ValsB.row Y i = (ValsB.row (o := false) (A := .arr A) ⟨m, lo, up, f⟩ i).map (g i) := by
   have hm63 : m.toNat < 2 ^ 63 := by omega
   have hn63 : n.toNat < 2 ^ 63 := by omega
   have hnm : n.toNat * m.toNat < 2 ^ 63 := by omega
@@ -274,8 +274,8 @@ theorem Vals.cells_expand_row {A B : Obj} {n m : USize} {lo up : ColB false .i64
   have hEm : SN i.1 + d < m.toNat := by have := hb1 i.1; rw [hwN] at hd'; omega
   simp only [Function.comp_apply, dif_pos ht, dif_pos hEm]
   obtain ⟨j, hj, hgj⟩ := hp ⟨_, ht⟩
-  rw [hgj]; congr 2; apply Fin.ext; rw [← hj]; dsimp only
   obtain ⟨hG, hu⟩ := hrun i.1 i.2 (((List.range i.1).map wN).sum + d) (by omega) (by omega)
+  rw [hgj i (by rw [hG, toNat_toUInt64 (by omega)])]; congr 2; apply Fin.ext; rw [← hj]; dsimp only
   have es := (colMap_raw hix).2.2.2 _ ht
   rw [(kgather_word hsg lo.plain _ ht).2, hG, toNat_toUInt64 (by omega), (hse' i.1 i.2).1, hu] at es
   simp only [Op.eval, Except.ok.injEq] at es
@@ -608,9 +608,9 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     have e4 : ColB.get (o := true) y2 i = ColB.get (o := false) hi' i := (Opt.maskWith_get hbW hbw h2 i).2 hb0
     have e1 : (ColB.get (o := false) sA i).toInt = (ColB.get (o := true) lo i).toInt := (hge i hp).1
     have e2 : (ColB.get (o := false) eA i).toInt = (ColB.get (o := true) up i).toInt := (hge i hp).2
-    have hr := Vals.cells_expand_row (lo := sA) (up := eA) (f := f) hb hse hw hex hsg hix id (fun t => by
+    have hr := Vals.cells_expand_row (lo := sA) (up := eA) (f := f) hb hse hw hex hsg hix (fun _ => id) (fun t => by
       obtain ⟨j, hj, hgj⟩ := ValsB.gather_row f hg' t
-      exact ⟨j, hj, (ValsB.pack_row g' hpk (Vals.gather_wf hg' wx.2.2.2) (fun _ _ => trivial) t trivial).trans hgj⟩)
+      exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hpk (Vals.gather_wf hg' wx.2.2.2) (fun _ _ => trivial) t trivial).trans hgj⟩)
       hY i
     simp only [ValsB.row, sliceRows, e1, e2, e3, e4, List.map_id] at hr ⊢
     exact hr
@@ -636,9 +636,9 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     rw [Except.bind_eq_ok'] at h; obtain ⟨ix, hix, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨g', hg', h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨p, hp, h⟩ := h
-    rw [Vals.cells_expand_row hb hse hw hex hsg hix id (fun t => by
+    rw [Vals.cells_expand_row hb hse hw hex hsg hix (fun _ => id) (fun t => by
       obtain ⟨j, hj, hgj⟩ := ValsB.gather_row f hg' t
-      exact ⟨j, hj, (ValsB.pack_row g' hp (Vals.gather_wf hg' wx.2.2.2) (fun _ _ => trivial) t trivial).trans hgj⟩)
+      exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hp (Vals.gather_wf hg' wx.2.2.2) (fun _ _ => trivial) t trivial).trans hgj⟩)
       h i, List.map_id]
   | _, .one, _, _, _, _, _, _, _, _, _ => rfl
 

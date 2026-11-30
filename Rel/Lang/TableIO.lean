@@ -194,12 +194,17 @@ theorem cellsFill_ok {dir p : String} {o : Bool} {n : USize} {own : Array Bool} 
 
 /-- `checkTrees` that returned found no cell `own` owns that is not one tree. -/
 theorem checkTrees_ok {dir p : String} {o : Bool} {n m : USize} {own : Array Bool} {F : Lang.PF Obj true}
-    {lo hi : ColB o .i64 n} {f : Lang.PF.Cols false F m} {u : PUnit} {s s' : Void IO.RealWorld}
-    (h : checkTrees dir p own F lo hi f s = .ok u s') : cellTreeBad F lo hi f (fun i => own.getD i.1 true) = none := by
+    {lo hi : ColB o .i64 n} {d : Arr .i64 m} {f : Lang.PF.Cols false F m} {u : PUnit} {s s' : Void IO.RealWorld}
+    (h : checkTrees dir p own F lo hi d f s = .ok u s') : cellTreeBad F lo hi f (fun i => own.getD i.1 true) = none ∧
+      cellDepthBad F lo hi d f (fun i => own.getD i.1 true) = none := by
   unfold checkTrees at h
   cases hc : cellTreeBad F lo hi f (fun i => own.getD i.1 true) with
-  | none => rfl
   | some i => simp only [hc] at h; exact (io_throw_ne h).elim
+  | none =>
+    simp only [hc] at h
+    cases hd : cellDepthBad F lo hi d f (fun i => own.getD i.1 true) with
+    | none => exact ⟨rfl, rfl⟩
+    | some i => simp only [hd] at h; exact (io_throw_ne h).elim
 
 /-- `sumFill` that returned gives `sumWFOf` over the rows `own` owns, where each summand's filler (`fx`, `fy`) gives
 its clause (`wx`, `wy`) of a summand `Shape`d by `sx`, `sy`. -/
@@ -254,9 +259,9 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
-    have ht := checkTrees_ok h
+    obtain ⟨ht, hd⟩ := checkTrees_ok h
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_bound hl hp, ColB.get_bound hh hp]; exact hS.1 i, hS.2,
-      fun i hp => cellTreeBad_none ht i ((hP i).1 hp)⟩
+      fun i hp => cellTreeBad_none ht i ((hP i).1 hp), fun i hp => cellDepthBad_none hd i ((hP i).1 hp)⟩
   | _, .prod a b, _, p, own, x, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
@@ -398,8 +403,9 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     · simp only [Bool.false_eq_true, ↓reduceIte] at h
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
-      have ht := checkTrees_ok h5
-      exact ⟨⟨hb, he⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, he, fun i _ => cellTreeBad_none ht i (by simp)⟩⟩
+      obtain ⟨ht, hd⟩ := checkTrees_ok h5
+      exact ⟨⟨hb, he⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, he, fun i _ => cellTreeBad_none ht i (by simp),
+        fun i _ => cellDepthBad_none hd i (by simp)⟩⟩
     · simp only [↓reduceIte] at h
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this

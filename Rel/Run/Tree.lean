@@ -51,6 +51,15 @@ def depthBadAt {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (b
       else some (j, st.length)
     else none
 
+/-- The first cell `P` owns in which some node's `d - d[lo]` is not its preorder depth (`depthBadAt`, read as
+`ValsB.treeCheck` reads it): the depth clause of `ValsB.WFOn`, checked where a `fix F` side enters. -/
+def cellDepthBad {o : Bool} {n m : USize} (F : Lang.PF Obj true) (lo hi : ColB o .i64 n) (d : Arr .i64 m)
+    (f : Lang.PF.Cols false F m) (P : Fin n.toNat → Bool) : Option (Fin n.toNat) :=
+  let rs := Lang.PF.rowsImpl f; let ds := Array.ofFn fun i : Fin m.toNat => (d.get i).toInt
+  let los := ColB.rowsImpl lo; let his := ColB.rowsImpl hi
+  firstBad (fun i => let a := (los[i.1]?.getD 0).toInt.toNat; let b := (his[i.1]?.getD 0).toInt.toNat
+    !P i || (depthBadAt F.Sh.2 rs ds (ds[a]?.getD 0) (b - a) a []).isNone) 0
+
 /-- A sum side's check from the view of its columns over the rows `P` owns: the band holds no side, a tag and two
 summands check each over the rows of `P` its tag names. -/
 def sumTreeOf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
