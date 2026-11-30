@@ -20,3 +20,12 @@ theorem Tm.cataOf?_den {k : Nat} {F : PF Obj true} {B : Obj} {b : Tm (.fix F) B}
   obtain ⟨-, hk, hb⟩ := hs
   cases eq_of_heq hb
   exact Tm.cataBody_den hk ρ X
+
+/-- A wrapper read through (`Tm.Peel`) keeps the meaning: a nullary call means its closed body under no variable,
+    which is its meaning under any `ρ` (`Tm.den_congr`). -/
+theorem Tm.Peel.den {A B : Obj} {t u : Tm A B} (h : Tm.Peel t u) (ρ : Val) : t.den ρ = u.den ρ := by
+  induction h with
+  | refl => rfl
+  | @call _ _ _ b _ hb _ ih =>
+    rw [← ih]
+    exact (Tm.den_congr b (Val.args [] []) ρ fun i hi => by rw [hb] at hi; cases hi).1

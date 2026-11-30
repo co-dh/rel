@@ -23,7 +23,7 @@ rel_program fixCataNat where
   [("s", some 9), ("three", some 1), ("dz", some 0)]
 
 -- FIXF-12d: the type functor `T(s) = ⦇L(s, 𝟙) α⦈` on `fix(L(N))` maps the payload of the tree `2 :: nil` to `3 :: nil`
--- (run today as a cata, `GenK.cata`; the column map `Tab.treeMap` hook is not in `Tm.gen` yet)
+-- (`fix(1 + (A×X))` is a list since LISTFIX: `inc` runs as a `foldr`, no hylo; see `fixTreeMapBin` below)
 open Rel.Programs.prelude in
 rel_program fixTreeMap where
     obj N = 0…9
@@ -40,5 +40,33 @@ rel_program fixTreeMap where
     print y
 
 #guard fixTreeMap.prints == ["y = {(a, ?)}"]
+
+-- FIXF-12e: `fix(1 + (A×X))` above is a list since LISTFIX (`α` = `[nil, cons]`, `inc` a `foldr`), and so is
+-- `fix(A + (A×X))`; the binary tree `fix(A + (X×X))` stays a `fix` and keeps the hylo `⦇L(s, 𝟙) α⦈`
+open Rel.Programs.prelude in
+rel_program fixTreeMapBin where
+    obj N = 0…9
+    obj K = {a}
+    obj L(A, X) = A + (X×X)
+    obj T = fix(L(N))
+    s : N ⟶ N ≜ {(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,9),(9,0)}
+    inc : T ⟶ T ≜ ⦇L(s, 𝟙) α(L(N, T), T)⦈
+    dz : K ⟶ T ≜ 𝟘(K,T) inc
+    print dz
+
+#guard fixTreeMapBin.prints == ["dz = {}"]
+
+/-- Whether a `hylo` node of `t` has a body `Tm.treeMapOf?` matches: `T(f)` read off the term `Tm.gen` runs. -/
+partial def hasTreeMap {A B : Obj} : Tm A B → Bool
+  | .hylo k _ b => (Tm.treeMapOf? k b).isSome || hasTreeMap b
+  | .call _ _ _ _ b => hasTreeMap b
+  | .comp R S => hasTreeMap R || hasTreeMap S
+  | _ => false
+
+-- the numbered terms (`Code.program`, what `Tm.gen` runs): `inc`'s body, its closed parts wrapped in slot calls
+-- (`call [] _slot.k`), is `(α° ≫ F(k)) ≫ (F(s, 𝟙) ≫ α)` read through them (`Tm.Peel`)
+#guard (Code.program fixTreeMapBin.proof.input).1.any fun ⟨_, _, t⟩ => hasTreeMap t
+-- `cmapOf?` refuses a map that is not `𝟙` at an `X` place
+#guard (Tm.cmapOf? .long (.X 0) (.X 0) Tm.zero).isNone
 
 end Rel.Lang.TestFixCata

@@ -227,6 +227,29 @@ def Tm.GenHyp (P : {A B : Obj} → Nat → Tm A B → Prop) : {A B : Obj} → Tm
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr
   | _, _, .var .. | _, _, .prim _ | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. => True
 
+/-- A wrapper read through (`Tm.Peel`) asks no more than the term round it. -/
+theorem Tm.Peel.genHyp {P : {A B : Obj} → Nat → Tm A B → Prop} {A B : Obj} {t u : Tm A B} (h : Tm.Peel t u)
+    (ht : t.GenHyp P) : u.GenHyp P := by
+  induction h with
+  | refl => exact ht
+  | call _ _ _ _ _ ih => exact ih ht.2
+
+/-- `F(f, 𝟙)` at the shape rows (`Tm.CMap`) asks no more than `m`: its const parts are `m`'s, the rest asks nothing. -/
+theorem Tm.CMap.genHyp {P : {A B : Obj} → Nat → Tm A B → Prop} {S : Obj} {b b' : Bool} {F : Lang.PF Obj b}
+    {F' : Lang.PF Obj b'} {m : Tm (F.app fun _ => S) (F'.app fun _ => S)}
+    {n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)} (c : Tm.CMap S F F' m n) (hm : m.GenHyp P) :
+    n.GenHyp P := by
+  induction c with
+  | one | X => exact trivial
+  | const => exact hm
+  | prod h h₁ h₂ _ _ ih₁ ih₂ =>
+    have hp := h.genHyp hm
+    exact ⟨⟨trivial, ih₁ (h₁.genHyp hp.1).2⟩, ⟨trivial, ih₂ (h₂.genHyp hp.2).2⟩⟩
+  | sum h h₁ k₁ h₂ k₂ _ _ ih₁ ih₂ =>
+    have hp := h.genHyp hm
+    exact ⟨⟨trivial, ih₁ (k₁.genHyp (h₁.genHyp hp.1).2).1, trivial⟩,
+      ⟨trivial, ih₂ (k₂.genHyp (h₂.genHyp hp.2).2).1, trivial⟩⟩
+
 /-- `Tm.GenHyp` with nothing asked at a slot (`Tm.monoOK_iff`): what `GenSoundTest` evaluates beside
     `Tm.hasCode`. -/
 def Tm.monoOK : {A B : Obj} → Tm A B → Bool

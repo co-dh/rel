@@ -191,6 +191,129 @@ def Tm.cataOf? (k : Nat) (A B : Obj) (b : Tm A B) :
     else none
   | _, _, _ => none
 
+/-- `t` is `u` under nullary calls of closed bodies, the wrapper `Code.program` puts round a shared closed part
+    (`call [] slot none [] R`): such a call means its body (`Tm.den` reads it under `Val.args [] [] = Val.empty`, and a
+    closed body reads no variable, `Tm.den_congr`), so a matcher reads through it. -/
+inductive Tm.Peel : {A B : Obj} → Tm A B → Tm A B → Prop
+  | refl {A B : Obj} (t : Tm A B) : Tm.Peel t t
+  | call {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) {b t : Tm A B} (hb : b.fv = [])
+      (h : Tm.Peel b t) : Tm.Peel (.call [] c cv os b) t
+
+/-- `t` with the nullary calls of closed bodies at its head removed (`Tm.Peel`). -/
+def Tm.peel {A B : Obj} : (t : Tm A B) → (u : Tm A B) ×' Tm.Peel t u
+  | .call [] c cv os b => if hb : b.fv = [] then match Tm.peel b with | ⟨u, h⟩ => ⟨u, .call c cv os hb h⟩
+    else ⟨_, .refl _⟩
+  | t => ⟨t, .refl t⟩
+
+theorem Tm.Peel.size_le {A B : Obj} {t u : Tm A B} (h : Tm.Peel t u) : u.size ≤ t.size := by
+  induction h with
+  | refl => exact Nat.le_refl _
+  | call _ _ _ _ _ ih => simp only [Tm.size]; omega
+
+/-- **`m : F(S) ⟶ F'(S)` is `F(f, 𝟙)`** (architecture §8.7 "`T(f)` 与 `F(R)`"), `F` and `F'` walked together: `𝟙` at
+    a pair of `X` places and of `1`s, any part at a pair of `const` places, `PF.map`'s `⟨π₁ ·, π₂ ·⟩` and
+    `inl° · inl ∪ inr° · inr` between, each read through wrappers (`Tm.Peel`). `n : F(1) ⟶ F'(1)` is the same map at
+    the shape rows: the const parts kept, `𝟙` at `X`. -/
+inductive Tm.CMap (S : Obj) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : Lang.PF Obj b') →
+    Tm (F.app fun _ => S) (F'.app fun _ => S) → Tm (F.app fun _ => .one) (F'.app fun _ => .one) → Prop
+  | one {m : Tm .one .one} (h : Tm.Peel m .id) : Tm.CMap S .one .one m .id
+  | const {C C' : Obj} (m : Tm C C') : Tm.CMap S (.const C) (.const C') m m
+  | X {i j : Nat} {m : Tm S S} (h : Tm.Peel m .id) : Tm.CMap S (.X i) (.X j) m .id
+  | prod {a b c a' b' c' : Bool} {F : Lang.PF Obj a} {G : Lang.PF Obj b} {F' : Lang.PF Obj a'} {G' : Lang.PF Obj b'}
+      {e : c = (a && b)} {e' : c' = (a' && b')}
+      {m : Tm (.prod (F.app fun _ => S) (G.app fun _ => S)) (.prod (F'.app fun _ => S) (G'.app fun _ => S))}
+      {p₁ : Tm (.prod (F.app fun _ => S) (G.app fun _ => S)) (F'.app fun _ => S)}
+      {p₂ : Tm (.prod (F.app fun _ => S) (G.app fun _ => S)) (G'.app fun _ => S)}
+      {m₁ : Tm (F.app fun _ => S) (F'.app fun _ => S)} {m₂ : Tm (G.app fun _ => S) (G'.app fun _ => S)}
+      {n₁ : Tm (F.app fun _ => .one) (F'.app fun _ => .one)} {n₂ : Tm (G.app fun _ => .one) (G'.app fun _ => .one)}
+      (h : Tm.Peel m (.pair p₁ p₂)) (h₁ : Tm.Peel p₁ (.comp .outl m₁)) (h₂ : Tm.Peel p₂ (.comp .outr m₂))
+      (c₁ : Tm.CMap S F F' m₁ n₁) (c₂ : Tm.CMap S G G' m₂ n₂) :
+      Tm.CMap S (.prod F G e) (.prod F' G' e') m (.pair (.comp .outl n₁) (.comp .outr n₂))
+  | sum {a b c a' b' c' : Bool} {F : Lang.PF Obj a} {G : Lang.PF Obj b} {F' : Lang.PF Obj a'} {G' : Lang.PF Obj b'}
+      {e : c = (a || b)} {e' : c' = (a' || b')}
+      {m : Tm (.sum (F.app fun _ => S) (G.app fun _ => S)) (.sum (F'.app fun _ => S) (G'.app fun _ => S))}
+      {r₁ r₂ : Tm (.sum (F.app fun _ => S) (G.app fun _ => S)) (.sum (F'.app fun _ => S) (G'.app fun _ => S))}
+      {q₁ : Tm (F.app fun _ => S) (.sum (F'.app fun _ => S) (G'.app fun _ => S))}
+      {q₂ : Tm (G.app fun _ => S) (.sum (F'.app fun _ => S) (G'.app fun _ => S))}
+      {m₁ : Tm (F.app fun _ => S) (F'.app fun _ => S)} {m₂ : Tm (G.app fun _ => S) (G'.app fun _ => S)}
+      {n₁ : Tm (F.app fun _ => .one) (F'.app fun _ => .one)} {n₂ : Tm (G.app fun _ => .one) (G'.app fun _ => .one)}
+      (h : Tm.Peel m (.join r₁ r₂)) (h₁ : Tm.Peel r₁ (.comp (.conv .inl) q₁)) (k₁ : Tm.Peel q₁ (.comp m₁ .inl))
+      (h₂ : Tm.Peel r₂ (.comp (.conv .inr) q₂)) (k₂ : Tm.Peel q₂ (.comp m₂ .inr))
+      (c₁ : Tm.CMap S F F' m₁ n₁) (c₂ : Tm.CMap S G G' m₂ n₂) :
+      Tm.CMap S (.sum F G e) (.sum F' G' e') m
+        (.join (.comp (.conv .inl) (.comp n₁ .inl)) (.comp (.conv .inr) (.comp n₂ .inr)))
+
+theorem Tm.CMap.size_le {S : Obj} {b b' : Bool} {F : Lang.PF Obj b} {F' : Lang.PF Obj b'}
+    {m : Tm (F.app fun _ => S) (F'.app fun _ => S)} {n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)}
+    (c : Tm.CMap S F F' m n) : n.size ≤ m.size := by
+  induction c with
+  | one h | X h => exact h.size_le
+  | const => exact Nat.le_refl _
+  | prod h h₁ h₂ _ _ ih₁ ih₂ =>
+    have := h.size_le; have := h₁.size_le; have := h₂.size_le; simp only [Tm.size] at *; omega
+  | sum h h₁ k₁ h₂ k₂ _ _ ih₁ ih₂ =>
+    have := h.size_le; have := h₁.size_le; have := k₁.size_le; have := h₂.size_le; have := k₂.size_le
+    simp only [Tm.size] at *; omega
+
+/-- `m` is `F(f, 𝟙)` (`Tm.CMap`): its map `n` at the shape rows, with the evidence; a missed match is `none`. -/
+def Tm.cmapOf? (S : Obj) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : Lang.PF Obj b') →
+    (m : Tm (F.app fun _ => S) (F'.app fun _ => S)) →
+    Option ((n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)) ×' Tm.CMap S F F' m n)
+  | _, _, .const _, .const _, m => some ⟨m, .const m⟩
+  | _, _, .one, .one, m => match Tm.peel m with
+    | ⟨.id, h⟩ => some ⟨.id, .one h⟩
+    | _ => none
+  | _, _, .X _, .X _, m => match Tm.peel m with
+    | ⟨.id, h⟩ => some ⟨.id, .X h⟩
+    | _ => none
+  | _, _, .prod F G _, .prod F' G' _, m => match Tm.peel m with
+    | ⟨.pair p₁ p₂, h⟩ => match Tm.peel p₁, Tm.peel p₂ with
+      | ⟨.comp .outl m₁, h₁⟩, ⟨.comp .outr m₂, h₂⟩ => match Tm.cmapOf? S F F' m₁, Tm.cmapOf? S G G' m₂ with
+        | some ⟨_, c₁⟩, some ⟨_, c₂⟩ => some ⟨_, .prod h h₁ h₂ c₁ c₂⟩
+        | _, _ => none
+      | _, _ => none
+    | _ => none
+  | _, _, .sum F G _, .sum F' G' _, m => match Tm.peel m with
+    | ⟨.join r₁ r₂, h⟩ => match Tm.peel r₁, Tm.peel r₂ with
+      | ⟨.comp (.conv .inl) q₁, h₁⟩, ⟨.comp (.conv .inr) q₂, h₂⟩ => match Tm.peel q₁, Tm.peel q₂ with
+        | ⟨.comp m₁ .inl, k₁⟩, ⟨.comp m₂ .inr, k₂⟩ => match Tm.cmapOf? S F F' m₁, Tm.cmapOf? S G G' m₂ with
+          | some ⟨_, c₁⟩, some ⟨_, c₂⟩ => some ⟨_, .sum h h₁ k₁ h₂ k₂ c₁ c₂⟩
+          | _, _ => none
+        | _, _ => none
+      | _, _ => none
+    | _ => none
+  | _, _, _, _, _ => none
+
+/-- `t` read through wrappers is `α : F(fix F) ⟶ fix F`: its `F`, with the equations of its objects. -/
+def Tm.alphaOf? {A B : Obj} (t : Tm A B) : Option ((F : Lang.PF Obj true) ×' (B = .fix F) ×' (A = F.app fun _ => .fix F)) :=
+  match A, B, (Tm.peel t).1 with
+  | _, _, .alpha F hX => some ⟨F, rfl, hX⟩
+  | _, _, _ => none
+
+/-- **`b = (α° ≫ F(k)) ≫ (m ≫ α')` with `m = F(f, 𝟙)`**, each node read through wrappers (`Tm.Peel`): the hylo body of
+    the type functor `T(f) = ⦇F(f, 𝟙) α'⦈` at `fix F`, which `Tab.treeMap` runs as a column map. Returns `F`, `F'`,
+    `m` and its map `n` at the shape rows (`Tm.cmapOf?`). -/
+def Tm.treeMapOf? (k : Nat) {A B : Obj} (b : Tm A B) : Option ((F F' : Lang.PF Obj true) ×' (A = .fix F) ×'
+    (B = .fix F') ×' (m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')) ×'
+    (n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)) ×' Tm.CMap (.fix F') F F' m n) :=
+  match (Tm.peel b).1 with
+  | .comp (B := M) a h => match (Tm.peel a).1 with
+    | .comp (B := M₁) c fk => match (Tm.peel c).1 with
+      | .conv c' => match Tm.alphaOf? c', Tm.peel h with
+        | some ⟨F, hF, h₁⟩, ⟨.comp (B := M₂) m al, _⟩ => match Tm.alphaOf? al with
+          | some ⟨F', hB, h₂⟩ =>
+            if hM : M = F.app (fun _ => B) then by
+              subst hF hB h₁ h₂ hM
+              exact match Tm.mapOf? k F (S := .fix F) (T := .fix F') fk, Tm.cmapOf? (.fix F') F F' m with
+                | some _, some ⟨n, cm⟩ => some ⟨F, F', rfl, rfl, m, n, cm⟩
+                | _, _ => none
+            else none
+          | none => none
+        | _, _ => none
+      | _ => none
+    | _ => none
+  | _ => none
+
 mutual
 /-- `Expand.code`, its shared constants the slots of `η.sh` (`Tm.gen`): a `t` that needs no keys memoised
     (`GenK.memo`), any other its node. -/
