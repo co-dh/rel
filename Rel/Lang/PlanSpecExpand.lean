@@ -21,10 +21,6 @@ namespace Rel.Lang.Plan
 
 open Rel Rel.Kernel Rel.Verify
 
-theorem Free.mapB (op : Kernel.Op) (n a b : Nat) (t s : QAtomicType) (pre post : List (Kernel.Op × UInt64)) :
-    Free (Plan.mapB op n a b t s pre post) := by
-  unfold Plan.mapB Plan.srcB; free
-
 theorem Free.scatterB (op : Kernel.Op) (rows dst x cells : Nat) (fill : UInt64) :
     Free (Plan.scatterB op rows dst x cells fill) := by
   unfold Plan.scatterB; free
@@ -330,8 +326,6 @@ rs.size` of the body at `Q = True`, and `Typed.mapBAny`, `Typed.scatterB`, `Type
 the kernel call that declares it. -/
 
 theorem Free.constB (n fill : Nat) : Free (Plan.constB n fill) := by unfold Plan.constB; free
-
-theorem Free.wordsB (n : Nat) (w : UInt64) : Free (Plan.wordsB n w) := by unfold Plan.wordsB; free
 
 theorem Grows.groupsW (nr K n : Nat) (ws : List Nat) : Grows (Plan.groupsW nr K n ws) := by
   unfold Plan.groupsW
