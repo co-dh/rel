@@ -4399,13 +4399,14 @@
   },
   {
     "id": "PLAN-THM-E12",
-    "mark": "○",
+    "mark": "✓",
     "hold": "after E8 E10",
     "content": "compBitsB/compSelB/compTB, ldiv*/rdivB vs Bits/Div specs",
     "deps": [],
     "sha": "",
-    "note": "builds lemmas for compBits/compTB/compFrom/ldivB/ldivOfB/rdivB done (8ab0735..13ed9f8); owed: CompSelSpec (compSelB_builds) and LdivSelSpec (ldivBitsB_builds + ldivSelB_builds); E12-a: Runs.codeB/code2B/csrB/bitMatrixB/ofBitsB + BranchRuns compBitsB",
-    "what": "Rel 程序最终编译成 C 代码运行。这一项证明：位集上的复合和关系除法（ldiv、rdiv）这一步生成的 C 代码，算出的结果和它的数学定义完全一样，所以编译不会改变程序的意思。"
+    "note": "done: compSelB/ldivSelB/rdivB builds + ldivBits_builds, rdivBits_builds′ (05f6337); premises left are input facts R/S/UB.WF and the two USize sums, supplied at the GenK.rdiv call (E15)",
+    "what": "Rel 程序最终编译成 C 代码运行。这一项证明：位集上的复合和关系除法（ldiv、rdiv）这一步生成的 C 代码，算出的结果和它的数学定义完全一样，所以编译不会改变程序的意思。",
+    "agent": "E12-d (sonnet)"
   },
   {
     "id": "PLAN-THM-E14",
@@ -4708,12 +4709,12 @@
   },
   {
     "id": "PLAN-THM-E9c",
-    "mark": "○",
+    "mark": "✓",
     "sha": "",
     "deps": [],
     "content": "compB emits Tab.compOne only; Tab.compPairs runs compBlocks when compCuts blockRows splits — find where the emitted C covers the block branch, or add the builder, then drop OneBlock from pairB_builds",
     "what": "E9c：Lean 模型 compPairs 在大连接时走 compBlocks（分块再 union），而 EmitC 的 compB 只对应 compOne。查清 C 代码是否覆盖分块分支；有则证明，无则补 builder，然后去掉 pairB_builds 的 OneBlock 前提。",
-    "note": "E9c-m 1db9a4b: row bound derived; left: guard to 2^63 ≤ n (decided), C guard in nubB, hk = kernel totality, hU kscatter/kscan part; E9c-n 5ae4271: guard 2^63 ≤ n, nub_n_lt/canon_n_lt, CanOK.1 dropped; C nubB guard left; E9c-o: emitted C covers block branch (compWithB→compCutBlocksB); only spec stale; E9c-p 27017be: pairB_builds open premise TabSpec pack",
+    "note": "E9c-m 1db9a4b: row bound derived; left: guard to 2^63 ≤ n (decided), C guard in nubB, hk = kernel totality, hU kscatter/kscan part; E9c-n 5ae4271: guard 2^63 ≤ n, nub_n_lt/canon_n_lt, CanOK.1 dropped; C nubB guard left; E9c-o: emitted C covers block branch (compWithB→compCutBlocksB); only spec stale; E9c-p 27017be: pairB_builds open premise TabSpec pack; E9c-q: WIP a828485 (nubBoundB guard, lemmas lifted to PlanSpec) red on USize.toNat_pow → h63 threading dispatched; hP (TabSpec Tab.pack) needs a new packB_builds induction, open; E9c-q merged 620c4cd (h63 premise threaded through all builders); E9c-r blocked: TabSpec lacks Tab.WF (model clamps, C reads raw word); decided: TabSpecWF threaded through comp chain + ite_true/false pack leaf; E9c-s dispatched",
     "hold": "E9c-p merged 27017be (OneBlock gone); open premise: TabSpec Tab.pack packT has no lemma"
   },
   {
@@ -5037,15 +5038,17 @@
   },
   {
     "id": "FIXF-8",
-    "mark": "▶",
+    "mark": "○",
     "sha": "",
     "deps": [
-      "FIXF-6"
+      "FIXF-6",
+      "FIXF-10",
+      "FIXF-11"
     ],
     "content": "步 8：对象参数、<code>fix( )</code>、<code>G(R)</code>、<code>φ : G₁ ⇝ G₂</code>；B&amp;dM §2.6 例子（<code>(+m)</code> <code>even</code> <code>≥</code>）作为程序；relator 与 lax 定律对 <code>G</code> 陈述",
     "note": "bcf7425 φ:G₁⇝G₂ done; FIXF-8a running: obj G(X), G(R), fix(G), numbered PF positions; FIXF-8b next: B&dM §2.6 programs + relator/lax laws on G 8a merged 71fab8a (obj G(X), fix(G), G(R)); 8b next: B&dM §2.6 (+m), even, ≥. | 2026-11-29 8b-2 blocked: α/⦇⦈ at non-list fix(N) has no GenK lowering (= FIXF-10) and no fold-cancel lemma at fix F (= FIXF-11); draft /data/tmp/BdM2_6Ord.draft.lean; also α under inl/inr needs explicit α(N(T),T)",
     "what": "加声明函子的语法和 lax natural 的陈述形式，用书里的例子（加 m、偶数、≥）写成程序。",
-    "hold": "running: FIXF-8a agent (obj G, G(R), fix(G)); 8b after it merges"
+    "hold": "8a merged 71fab8a; 8b waits on FIXF-10 (fold lowering at non-list fix) and FIXF-11 (fold-cancel at fix F)"
   },
   {
     "id": "FIXF-9",
@@ -5068,7 +5071,7 @@
       "FIXF-7"
     ],
     "content": "步 10：<code>Tab.cataRounds</code>：<code>⦇h⦈</code> 在 <code>fix F</code> 列上按层运行（函数快路与关系路）；<code>Tab.parents</code> 只给检查与显示",
-    "note": "",
+    "note": "; step2 partial 5e6049a: Tab.cataRounds + cataRounds_holds; c1 childCount and c2 rollF dispatched; c3 level structure from d (expand/kgather as alphaDepth) and GenK.cata/cata_sound after; check cataUP_den direction (hyloUP .2, Lambek:207); 10b alphaConv merged 970a467 (α° via Tab.alphaConv, convInj; Lambek now a module); c2 rollF merged 27e1dbc (X+atom band refused; rollCnt to unify with c1 childCount); c2p rollF spec proof dispatched; c1 nX/childCount + nX_spec/childCount_spec merged 29e4ded, rollCnt unified into nX; c2p partial 1bb32d4 (rollF_unfold); c2q dispatched: rebase onto nX + rollGo row lemma + rollF row theorem",
     "what": "实现树上的折叠：从最深一层往上，每层用现有的五个 kernel 一次算完。",
     "hold": "step order: after FIXF-8 remainder and FIXF-9 (fix plan layout); 80% auto-dispatch stopped by owner 2026-11-27"
   },
@@ -5081,20 +5084,18 @@
       "FIXF-10"
     ],
     "content": "步 11：定理 <code>cataRounds</code> 结果 <code>= ⟦hylo(α°, h)⟧</code>；<code>treeCheck ⟹ TreeOK</code>；<code>α</code> <code>α°</code> 保持 <code>TreeOK</code>",
-    "note": "FIXF-11a f033698: Tm.cataUP_den (unique fold at any fix F, B&dM 2.10); left: level-fold = definition, format check ⇒ tree",
+    "note": "11a–11j merged (a6934fb: Tab.cataRel_cells, level fold on cell root = foldRel of cell slice); left: empty cells, consumer = FIXF-10d GenK.cata_sound",
     "what": "证明按层折叠算出的结果等于折叠的数学定义，并证明格式检查通过就真的是一棵树。"
   },
   {
     "id": "FIXF-12",
     "mark": "○",
     "sha": "",
-    "deps": [
-      "FIXF-8",
-      "FIXF-10"
-    ],
+    "deps": [],
     "content": "步 12：<code>T(f)</code>：<code>f</code> 在 payload 上是函数时一遍列 map，定理 <code>= ⟦⦇F(f, 𝟙) α⦈⟧</code>；其余经步 10",
     "note": "",
-    "what": "实现树上的 map：当函数作用在节点数据上时，一遍列运算即可，并证明它等于定义。"
+    "what": "实现树上的 map：当函数作用在节点数据上时，一遍列运算即可，并证明它等于定义。",
+    "hold": "running as FIXF-12g until its hand-back (Stop hook maps sub-step ids only after cc-guard a839237 is installed)"
   },
   {
     "id": "ADJ",
@@ -5423,12 +5424,12 @@
     "mark": "○",
     "what": "把 9.9b 的导出器推广到所有带 calc 的 rel_program：补 ∪/∩/[R,S] 的并排 panel、sum lane、naturality mark，并给 fusion/stepFuse 出图。",
     "content": "9.9b follow-up: ∪ ∩ [R,S] panels side by side (freyd branchWalk), sum lane a+− with inl/inr beads, naturality marks read from Why.thm, then a #rel_diagram for every rel_program whose theorem has a calc (fusion, stepFuse first)",
-    "note": "opened 2026-11-28: 9.9b v1 drew only cylinder.cylLaws; deferred list is in /data/tmp/diag-exp/plan.md §1; 2026-11-28 owner: gen drawing must match companion 7.4.1a (freyd generated/Freyd.Alg.Vec.gen.typ): beads span the lanes they eat, nat verdicts owner 2026-11-29: F — cons/concat squares from [A]=fix(1+A×X); cp square is the P-form (S×P(T)) cp = cp P(S×T).",
+    "note": "opened 2026-11-28: 9.9b v1 drew only cylinder.cylLaws; deferred list is in /data/tmp/diag-exp/plan.md §1; 2026-11-28 owner: gen drawing must match companion 7.4.1a (freyd generated/Freyd.Alg.Vec.gen.typ): beads span the lanes they eat, nat verdicts owner 2026-11-29: F — cons/concat squares from [A]=fix(1+A×X); cp square is the P-form (S×P(T)) cp = cp P(S×T). 2026-11-30: on master d7d78cf (∪/∩/[R,S] side by side, sum lanes, fusion diagram) and 7cb3aa0 (naturality marks); left: stepFuse and every other calc rel_program, after LISTFIX.",
     "deps": [
       "9.9b",
       "LISTFIX"
     ],
-    "hold": null,
+    "hold": "waits on LISTFIX (▶): the remaining diagrams need its cons/concat squares",
     "sha": null
   },
   {
@@ -5456,7 +5457,7 @@
     "mark": "▶",
     "what": "列表对象 [A] 定义为 fix(1+A×X)：F 即 type functor，nil/cons 为 initial algebra，cons/concat 方形由 fold 定律推出",
     "content": "owner 2026-11-29 chose F. Design first (fable): how Obj.arr / mapRow become the fix(G) of FIXF-8a while the Arr implementation stays; then pieces.",
-    "note": "LF-1..6d, LF-7 (arch doc 45ad7a9), LF-9 (genFold/qFold as fold1 on fix(NE), 7a3add7), diagram regen b694252, LF-6d (α°α runs on cons/snoc/ne views, 80adab9+1d6e8ca) merged; make check green at 1d6e8ca. Left: LF-8 (optional, catNat as calc); open owner question implicit nil (A/B/C); owner 2026-11-29: implicit nil = B (keep nil explicit); sugar ⦇e,S⦈ for ⦇[e,S]⦈ dispatched (LISTFIX-SUGAR)",
+    "note": "LF-1..6d, LF-7 (arch doc 45ad7a9), LF-9 (genFold/qFold as fold1 on fix(NE), 7a3add7), diagram regen b694252, LF-6d (α°α runs on cons/snoc/ne views, 80adab9+1d6e8ca) merged; make check green at 1d6e8ca. Left: LF-8 (optional, catNat as calc); open owner question implicit nil (A/B/C); owner 2026-11-29: implicit nil = B (keep nil explicit); sugar ⦇e,S⦈ for ⦇[e,S]⦈ dispatched (LISTFIX-SUGAR); LISTFIX-SUGAR merged 1aab952",
     "deps": [],
     "hold": "owner question: implicit nil (A default nil / B keep writing nil / C ne folds only — C done)",
     "sha": "1d6e8ca"
