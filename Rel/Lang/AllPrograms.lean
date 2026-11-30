@@ -143,6 +143,7 @@ import Rel.Programs.Aop.S2_30
 import Rel.Programs.Aop.S2_40
 import Rel.Programs.Aop.S2_50
 import Rel.Programs.Cylinder
+import Rel.Programs.CylinderList
 import Rel.Programs.ListFix
 import Rel.Lang.TestFixFold
 

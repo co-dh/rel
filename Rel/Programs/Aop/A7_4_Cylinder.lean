@@ -1,10 +1,9 @@
-/-! # Shortest paths on a cylinder, B&dM §7.4 (`AOP/A7_4_Cylinder.lean`), in Rel: no row ported
+/-! # Shortest paths on a cylinder, B&dM §7.4 (`AOP/A7_4_Cylinder.lean`), in Rel
 
-Every row is stated over the abstract setting of the file: a base BIFUNCTOR `F`, the `n`-tuple relator `N`, two initial
-algebras `I`, `J` of its partial applications, and the abstract arrows `moves`, `trans`, `zip`, `setify` carried with
-`LaxNatural` hypotheses. Rel has no relator parameter (Obj is closed), no `N`-tuple relator, no `laxNatural_*`
-statement, and no closed term for the Egli-Milner `powerRel` (`A5_4`) that (7.11) needs. So the 可写 rows cannot be
-stated even at the list instance: `gen`, `Q`, `paths` all contain `N(…)`, `moves`, `trans`, `zip`. -/
+The list version, on the book's own carriers (`N` the array, `L = fix(NE(A))`, the Egli-Milner `P`), is the program
+`cylinderList` of `Rel/Programs/CylinderList.lean`; the `Vec` version is `Rel/Programs/Cylinder.lean`. The rows below are
+stated over an abstract base bifunctor `F`, an `n`-tuple relator `N` and `LaxNatural` hypotheses; Rel has no relator
+parameter (Obj is closed), so they stay unported as such. -/
 
 -- not ported: cyl_cp (10-appendix.typ:233): `cpMap (F.appl A) I.t = Λ(F(𝟙,∋))` is `rfl`, the definition of `cpMap` at a relator parameter; a syntactic identity
 -- not ported: cyl_cp_prod (10-appendix.typ:234): `rfl` on the definition of `cpMap` at `A×−`, with `prodMap`/`relProd` of freyd's Relator structure; a syntactic identity
