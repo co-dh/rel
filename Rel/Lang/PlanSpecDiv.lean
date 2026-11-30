@@ -551,10 +551,6 @@ def AscPre {B : Obj} {n : USize} (x : Vals B n) : Prop :=
     `UB`, `UC`: kernel facts of the run of `r.ldivOf s UB UC` (each gated by the run's own earlier values) and three
     that the plan and the model do not yet agree on. -/
 structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC : Tab C C) (r' s' ub uc : TabB) : Prop where
-  /-- `compOneB`'s output has the columns of `r'.val`, which `ub.key` must share: the plan does not say it (open). -/
-  shapeB : Cols.shape r'.val = Cols.shape ub.key
-  /-- Likewise `s'.val` and `uc.key` (open). -/
-  shapeC : Cols.shape s'.val = Cols.shape uc.key
   /-- `Tab.cross` canonises its product and `ldivOfB` unions the raw one, so the unions agree only if `canon` of the
       concatenation ignores that (open). -/
   hunion : ∀ (P : Tab B C) (V : Tab B B) (WC : Tab C C) (Tv : USize) (x' : Vals B Tv) (y' : Vals C Tv) (Cr U : Tab B C),
@@ -621,7 +617,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
     {UB : Tab B B} {UC : Tab C C} {U : Tab B C} {r' s' ub uc : TabB} {fg : Array Fun × Array Fun}
     {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
     (hRk : ColsOf A r'.key) (hRv : ColsOf B r'.val) (hSk : ColsOf A s'.key) (hSv : ColsOf C s'.val)
-    (hbv : ColsOf B ub.val) (hcv : ColsOf C uc.val)
+    (hbk : ColsOf B ub.key) (hbv : ColsOf B ub.val) (hck : ColsOf C uc.key) (hcv : ColsOf C uc.val)
     (hR : r'.regs.mapM (fun i => rs[i]?) = some (.size r.n :: (r.key.regVals ++ r.val.regVals)))
     (hS : s'.regs.mapM (fun i => rs[i]?) = some (.size s.n :: (s.key.regVals ++ s.val.regVals)))
     (hB : ub.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)))
@@ -632,12 +628,6 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) :
     ∃ fg', Builds abiOf fg fg' (ldivOfB r' s' ub uc >>= kk) rs out := by
-  -- the stages state the continuation's shapes by `ub.key`/`uc.key`; `LdivTot.shapeB/C` converts
-  have hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
-      Ordered fg2.1 → Cols.shape W.key = Cols.shape ub.key → Cols.shape W.val = Cols.shape uc.key →
-      W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out := fun fg2 W ys he hf ho hk hv hr =>
-    hkk0 fg2 W ys he hf ho (hk.trans hTot.shapeB.symm) (hv.trans hTot.shapeC.symm) hr
   unfold Tab.ldivOf at hU
   obtain ⟨Q, hone, hU⟩ := except_bind_ok hU
   obtain ⟨es, hes, hU⟩ := except_bind_ok hU
@@ -688,9 +678,9 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
   obtain ⟨hrn, gR⟩ := mapM_get_cons (eR ▸ hR)
   obtain ⟨-, gRv⟩ := mapM_split (ColsOf.regs_length hRk r.key) gR
   obtain ⟨hubn, gB⟩ := mapM_get_cons (eB ▸ hB)
-  obtain ⟨-, gBv⟩ := mapM_split (ColsOf.regs_length (A := B) (ColsOf.shape B hRv hTot.shapeB.symm) UB.key) gB
+  obtain ⟨-, gBv⟩ := mapM_split (ColsOf.regs_length (A := B) hbk UB.key) gB
   obtain ⟨hucn, gC⟩ := mapM_get_cons (eC ▸ hC)
-  obtain ⟨-, gCv⟩ := mapM_split (ColsOf.regs_length (A := C) (ColsOf.shape C hSv hTot.shapeC.symm) UC.key) gC
+  obtain ⟨-, gCv⟩ := mapM_split (ColsOf.regs_length (A := C) hck UC.key) gC
   rw [ldivOfB_cps]
   refine ldivA_builds (r := r) (s := s) (r' := r') (s' := s') (fg := fg) (rs := rs) (out := out) hcO h63 (Q := Q) rfl hRk hRv hSk hSv hR hS hone hpre hpost hes hka hks hQN hzA hsA hseg h1 hgf hfo
     (kk := fun W K _ f p cnt => ldivR1 r' s' ub uc kk W K f p cnt) ?_
@@ -737,7 +727,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
     (hTot.cross V WC Tv x' y' hcr) (hTot.can _ V WC Tv x' y' hcr) ho4 ?_
   intro fg5 W' R5 he5 hf5 ho5 hex5 hsk hsv hr5'
   obtain ⟨ys, rfl⟩ := Extends.exists_app fun h => hex5 (hE3 h)
-  exact hkk fg5 W' ys (FExt.trans (FExt.trans (FExt.trans he he3) he4) he5) (hf.trans (hf3.trans (hf4.trans hf5))) ho5
-    (hsk.trans (hPk.trans (hshK.trans hTot.shapeB))) (hsv.trans (hPv.trans (hshC.trans hTot.shapeC))) hr5'
+  exact hkk0 fg5 W' ys (FExt.trans (FExt.trans (FExt.trans he he3) he4) he5) (hf.trans (hf3.trans (hf4.trans hf5))) ho5
+    (hsk.trans (hPk.trans hshK)) (hsv.trans (hPv.trans hshC)) hr5'
 
 end Rel.Lang.Plan
