@@ -190,7 +190,18 @@ def LevelTrees {F : PF Obj true} {m : USize} (S : PF.Cols false F m) (L : Levels
 /-- The fold on the trees of the nodes `s ≤ k < N`, keyed by `keyN k`. -/
 def foldFrom {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) (T : Nat → (Obj.fix F).El) (N s : Nat) :
     Core.Rel (Obj.atom .i64).El B.El :=
-  fun key w => ∃ k, s ≤ k ∧ k < N ∧ key = keyN k ∧ foldRel H (T k) w
+  Core.Rel.comp (Core.Rel.recip (Core.Rel.graph keyN)) (Core.Rel.comp (Core.Rel.corefl (Nat.le s))
+    (Core.Rel.comp (Core.Rel.corefl (GT.gt N)) (Core.Rel.comp (Core.Rel.graph T) (foldRel H))))
+
+/-- The pointwise form of `foldFrom`. -/
+theorem foldFrom_iff {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) (T : Nat → (Obj.fix F).El)
+    (N s : Nat) (key : (Obj.atom .i64).El) (w : B.El) :
+    foldFrom H T N s key w ↔ ∃ k, s ≤ k ∧ k < N ∧ key = keyN k ∧ foldRel H (T k) w := by
+  constructor
+  · rintro ⟨k, hk, k', ⟨rfl, hs⟩, k'', ⟨rfl, hN⟩, t, rfl, hf⟩
+    exact ⟨k, hs, hN, hk, hf⟩
+  · rintro ⟨k, hs, hN, hk, hf⟩
+    exact ⟨k, hk, k, ⟨rfl, hs⟩, k, ⟨rfl, hN⟩, T k, rfl, hf⟩
 
 theorem exists_children {X : Type} (n : Nat) (f : Nat → X) :
     ∃ ts : List X, ∃ _ : ts.length = n, ∀ j (hj : j < ts.length), ts[j] = f j :=
@@ -208,6 +219,7 @@ theorem levelStepDen_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols f
   rw [e1, Levels.start_succ hlev hb]
   simp only [levelStepDen, hb]
   funext key w
+  simp only [cataStepDen, foldFrom_iff]
   refine propext ⟨?_, ?_⟩
   · rintro (⟨k, hk1, hk2, rfl, hf⟩ | ⟨q, hq, i, hi, rfl, cs, hc, hcs, hH⟩)
     · exact ⟨k, by omega, hk2, rfl, hf⟩
@@ -266,10 +278,13 @@ theorem cataRel_levels_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols
   obtain ⟨e, he⟩ := Levels.bounds_err (L := L) (l := L.nlev) (Nat.le_refl _)
   have hs : L.start L.nlev = L.T.toNat := by simp [Levels.start, he]
   have z : foldFrom H T L.T.toNat L.T.toNat = fun _ _ => False :=
-    funext fun _ => funext fun _ => propext ⟨fun ⟨_, h1, h2, _⟩ => absurd h2 (by omega), False.elim⟩
+    funext fun _ => funext fun _ => propext ⟨fun h => by
+      obtain ⟨_, h1, h2, _⟩ := (foldFrom_iff ..).1 h
+      omega, False.elim⟩
   rw [hs, z, h0] at this
   rw [this]
   funext key w
+  rw [foldFrom_iff]
   exact propext ⟨fun ⟨k, _, h2, h3, h4⟩ => ⟨k, h2, h3, h4⟩, fun ⟨k, h2, h3, h4⟩ => ⟨k, Nat.zero_le _, h2, h3, h4⟩⟩
 
 -- 11d
