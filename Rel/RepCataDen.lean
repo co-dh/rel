@@ -837,6 +837,57 @@ theorem Tab.levels_node_facts : ∃ g : List Nat, (∀ k < L.T.toNat, g.getD k 0
       congrArg List.sum (List.map_congr_left fun p hp' => by rw [(hB2 p (by have := List.mem_range.1 hp'; omega)).2.2])]
     exact hi
 
+/-- **The level trees are the cell slices** (`LevelTrees.unique` + the `TreeOK` slices of `forest_slices`): every tree map `T`
+of the levels sends sorted node `k` to the preorder slice at its payload row `L.ri k` of the forest node `v` it is, `v` of
+depth `L.lvl k`, and the slice has the depth-run extent `size xs v`. -/
+theorem Tab.levels_slice_trees (T : Nat → (Obj.fix F).El) (hT : LevelTrees S L T) :
+    ∀ k < L.T.toNat, ∃ v < xs.length, L.ri k = cellRow n.toNat SN (fun i => EN i - SN i) v ∧
+      (T k).1 = rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs v) ∧ (xs.getD v (0, 0)).1 = L.lvl k := by
+  obtain ⟨g, hgl, hgr, hgd, hgc⟩ := Tab.levels_node_facts hSN hEN hxs hn63 hm63 hwf htc hs hL
+  have hxf := levels_forest hSN hEN hxs hm63 hwf htc
+  obtain ⟨hb, ht⟩ := cells_treeOK hSN hEN hm63 hwf htc
+  have hfs := forest_slices F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN hxs hxf hb ht
+  obtain ⟨h0, hlev, hri, -⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf htc hs hL
+  have hG : ∀ (i : Nat) (hi : i < m.toNat), (PF.rowsImpl S).toList[i]? = some (PF.row S ⟨i, hi⟩) := by
+    intro i hi; rw [PF.rowsImpl_eq]; simp [hi]
+  have hokk : ∀ k < L.T.toNat, TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs (g.getD k 0))) := by
+    intro k hk
+    obtain ⟨r, -, -, hok, -⟩ := hfs (g.getD k 0) (hgl k hk)
+    rw [hgr k hk]; exact hok
+  obtain ⟨T', hT'v⟩ : ∃ T' : Nat → (Obj.fix F).El, ∀ k < L.T.toNat,
+      (T' k).1 = rowSlice (PF.rowsImpl S).toList (L.ri k) (size xs (g.getD k 0)) :=
+    ⟨fun k => if h : k < L.T.toNat then ⟨_, hokk k h⟩ else T 0, fun k hk => by simp [dif_pos hk]⟩
+  have hT' : LevelTrees S L T' := by
+    intro l a c a' hb' q hq i hi
+    obtain ⟨hbd, hbT⟩ := Levels.bounds_add hlev hb'
+    have hk : a.toNat + q < L.T.toNat := by omega
+    obtain ⟨r, hr, hkl, -, hsl⟩ := hfs (g.getD (a.toNat + q) 0) (hgl _ hk)
+    rw [← hgr _ hk, hi, hG i.1 i.2] at hr
+    have hrr : PF.row S i = r := Option.some.inj hr
+    have hari : F.Sh.2 (PF.row S i) = (xs.getD (g.getD (a.toNat + q) 0) (0, 0)).2 := by
+      rw [hrr, ← hkl]; exact (kids_length hxf (hgl _ hk)).symm.symm ▸ (kids_length hxf (hgl _ hk))
+    refine ⟨fun j hj => (hgc l a c a' hb' q hq j (hari ▸ hj)).1, fun ts hts hts' => ?_⟩
+    apply Subtype.ext
+    show _ = (F.split (F.join (PF.row S i) ts hts)).1 :: ((F.split (F.join (PF.row S i) ts hts)).2.map (·.1)).flatten
+    rw [F.split_join, hT'v _ hk, hgr _ hk, hsl, hrr]
+    refine congrArg _ (congrArg _ ?_)
+    symm
+    apply List.ext_getElem
+    · rw [List.length_map, List.length_map, hts, hrr]; exact hkl.symm
+    · intro j h1 h2
+      have hj : j < F.Sh.2 (PF.row S i) := by simpa [hts] using h1
+      obtain ⟨hlt, hkid⟩ := hgc l a c a' hb' q hq j (hari ▸ hj)
+      have e : (kids xs (g.getD (a.toNat + q) 0))[j]'(by simpa using h2) = g.getD (a'.toNat + L.so (a.toNat + q) + j) 0 := by
+        have := hkid
+        rw [List.getElem?_eq_getElem (by simpa using h2)] at this
+        exact Option.some.inj this
+      simp only [List.getElem_map]
+      rw [hts' j (by simpa using h1), hT'v _ hlt, hgr _ hlt, e]
+  intro k hk
+  refine ⟨g.getD k 0, hgl k hk, hgr k hk, ?_, ?_⟩
+  · rw [LevelTrees.unique hT hT' hlev hri h0 k hk, hT'v k hk]
+  · rw [← hgd k hk]
+
 end Slice
 
 end Rel
