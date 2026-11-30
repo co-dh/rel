@@ -515,4 +515,179 @@ theorem lamB_body (B : Obj) (n : Nat) (X : Cols) (R : TabB) :
       rcases ha with rfl | ha | rfl | rfl | rfl | ha <;> first | assumption | exact hgX _ ha | exact hpv' _ ha
     · dsimp only; exact Typed.throw _
 
+/-! ### `foldB` builds `Tab.foldRounds` from `idU`, `top` and `𝟘` -/
+
+/-- The loop's answer registers `ps`, holding a state `(r, p, o')`, are read by `foldThree` as three tables whose last
+    is of `O0`'s shape and holds `o'`. -/
+theorem three_read {R0 Q0 O0 : TabB} {K E V : Obj} (hRk : ColsOf K R0.key) (hRv : ColsOf (.arr E) R0.val)
+    (hQk : ColsOf K Q0.key) (hQv : ColsOf V Q0.val) (hOk : ColsOf K O0.key) (hOv : ColsOf V O0.val) {rs : Array Val}
+    {ps : List Nat} (r : Tab K (.arr E)) (p o' : Tab K V)
+    (hps : ps.mapM (fun i => rs[i]?) = some (stateVals r p o').toList) :
+    ∃ R Q O : TabB, foldThree R0 Q0 O0 ps = Pure.pure (R, Q, O) ∧ ColsOf K O.key ∧ ColsOf V O.val ∧
+      TabHolds O o' rs := by
+  have hl : ps.length = R0.regs.length + Q0.regs.length + O0.regs.length := by
+    rw [mapM_get_length hps]
+    simp [TabB.regs_length hRk hRv r, TabB.regs_length hQk hQv p, TabB.regs_length hOk hOv o']; omega
+  obtain ⟨R, Q, O, h3, s1, s2, s3, s4, s5, s6, hp, l1, l2, l3⟩ := tabsAt_three R0 Q0 O0 ps hl
+  have hR : R.regs.length = (tabVals r).length := TabB.regs_length (ColsOf.shape _ hRk s1) (ColsOf.shape _ hRv s2) r
+  have hQ : Q.regs.length = (tabVals p).length := TabB.regs_length (ColsOf.shape _ hQk s3) (ColsOf.shape _ hQv s4) p
+  rw [hp, List.append_assoc] at hps
+  simp only [List.append_assoc] at hps
+  obtain ⟨-, m23⟩ := mapM_split hR hps
+  obtain ⟨-, m3⟩ := mapM_split hQ m23
+  exact ⟨R, Q, O, h3, ColsOf.shape _ hOk s5, ColsOf.shape _ hOv s6, m3⟩
+
+/-- The first register of an array side holds its payload's count. -/
+theorem Vals.regVals_arr {E : Obj} {n : USize} (x : Vals (.arr E) n) : ∃ t, x.regVals = .size x.1 :: t := by
+  obtain ⟨c, lo, hi, f⟩ := x
+  exact ⟨[Reg.put lo.enc, Reg.put hi.enc] ++ f.regVals, by simp [ValsB.regVals]⟩
+
+/-- **`foldB` builds `Tab.foldRounds`**: the `n` arrays `x` of `E` (`X`, count in the register `n`) and the table `ev`
+    (`Ev`, of `V` values) are the parameters; `foldRounds` runs from the diagonal `R0` of `x`, the cross `P0` of `x`
+    and `Ev`'s values, and `𝟘`, for the payload's count plus two rounds, answering `Y`; `kk` continues with a table of
+    `Y`'s sides holding `Y`. `peelB`, `stepB` and `packT` enter as `FoldElseSpec`, `FoldElseRuns`, `Grows` and `Typed`
+    (`foldElse`), the kernels `crossB`, `coreflB` and `canonT` call as their answers. -/
+theorem foldB_builds {E V C : Obj} {left : Bool}
+    {peel : Tab (.arr E) (.arr E) → Except String (Tab (.arr E) E × Tab (.arr E) (.arr E))}
+    {step : Tab (.arr E) V → Tab (.arr E) E → Except String (Tab (.arr E) V)} {stepB : TabB → TabB → Bld TabB}
+    (hE : FoldElseSpec peel step (peelB E left) stepB)
+    (hrun : ∀ R0 Q0 O0 : TabB, ColsOf (.arr E) R0.key → ColsOf (.arr E) R0.val → ColsOf (.arr E) Q0.key →
+      ColsOf V Q0.val → ColsOf (.arr E) O0.key → ColsOf V O0.val → FoldElseRuns (peelB E left) stepB R0 Q0 O0)
+    (hGe : ∀ R Q O, Grows (foldElse (peelB E left) stepB R Q O))
+    (hTe : ∀ m R Q O, AllGe m R.regs → AllGe m Q.regs → AllGe m O.regs →
+      Typed m (fun r : Array Nat => ∀ a ∈ r, m ≤ a) (foldElse (peelB E left) stepB R Q O))
+    {n : Nat} {X : Cols} {ev : TabB} {nv Tv : USize} {x : Vals (.arr E) nv} {Ev : Tab C V}
+    {x' : Vals (.arr E) Tv} {y' : Vals V Tv} {R0 : Tab (.arr E) (.arr E)} {P0 Z Y : Tab (.arr E) V}
+    {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val}
+    {kc d r : Enc} {f1 f2 : Option UInt64} {z1 z2 : Enc}
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hXc : ColsOf (.arr E) X) (hevk : ColsOf C ev.key) (hevv : ColsOf V ev.val)
+    (hn : rs[n]? = some (.size nv)) (hX : (Cols.regs X).mapM (fun i => rs[i]?) = some x.regVals)
+    (hev : TabHolds ev Ev rs) (hcr : Vals.cross x Ev.val = .ok ⟨Tv, x', y'⟩)
+    (hk : colConst Tv Ev.n.toUInt64 = .ok kc)
+    (hd : kscan .div false .i64 .i64 Tv none [(Tv, .pos), (Tv, kc)] [] [] = .ok (d, f1))
+    (hr : kscan .mod false .i64 .i64 Tv none [(Tv, .pos), (Tv, kc)] [] [] = .ok (r, f2))
+    (hdom : Tab.idU x = .ok R0)
+    (hz1 : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) nv 0 = .ok z1)
+    (hsc1 : ∀ es vs p k g f, ValsB.cols x = .ok es → kasc nv es = .ok (vs, p) →
+      kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 nv (some z1) [(nv, z1), (nv, g)] [] [] = .ok r)
+    (hcan : Tab.canon (⟨Tv, x', y'⟩ : Tab (.arr E) V) = .ok P0)
+    (hz2 : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) Tv 0 = .ok z2)
+    (hsc2 : ∀ es vs p k g f, ValsB.cols (A := .prod (.arr E) V) (x', y') = .ok es → kasc Tv es = .ok (vs, p) →
+      kseen Tv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 Tv (some z2) [(Tv, z2), (Tv, g)] [] [] = .ok r)
+    (hZ : Tab.zero = .ok Z) (hY : Tab.foldRounds peel step (x.1 + 2).toNat R0 P0 Z = .ok Y) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+      Ordered fg2.1 → ColsOf (.arr E) W.key → ColsOf V W.val → TabHolds W Y (rs ++ ys) →
+      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (foldB E V left n X ev stepB >>= kk) rs out := by
+  rw [foldB_eq]
+  obtain ⟨I1, S1, hUs, hsI1, hsI2, hsS1, hsS2, hr1, hs1⟩ := tabsAt_two ⟨n, X, []⟩ ev rs.size
+  have hlev := mapM_get_length hev
+  have hcI : ColsOf (.arr E) I1.key := ColsOf.shape _ hXc hsI1
+  have hI1v : I1.val = [] := by
+    have := hsI2; simp only [Cols.shape_eq_map, List.map_nil, List.map_eq_nil_iff] at this; exact this
+  let pvl : List Val := (.size nv :: x.regVals) ++ tabVals Ev
+  let A : List Nat := (TabB.regs ⟨n, X, []⟩) ++ ev.regs
+  have hA : tabsRegs [⟨n, X, []⟩, ev] = Pure.pure A := by rw [tabsRegs_eq]; simp [A]
+  have hAI : (TabB.regs ⟨n, X, []⟩).mapM (fun i => rs[i]?) = some (.size nv :: x.regVals) :=
+    omapM_cons.mpr ⟨_, _, hn, by simpa [Cols.regs] using hX, rfl⟩
+  have hAm : A.mapM (fun i => rs[i]?) = some pvl := by
+    simp only [A, pvl]; rw [List.mapM_append, hAI, hev]; rfl
+  have ha : ∀ who, A.toArray.mapM (reg rs who) = .ok pvl.toArray := fun _ => reads_of hAm
+  have hAl : A.length = pvl.length := mapM_get_length hAm
+  let P : TabB → Prop := fun W => ColsOf (.arr E) W.key ∧ ColsOf V W.val
+  let o : Array Val := (tabVals Y).toArray
+  have hB : ∃ fg1, Builds abiOf fg fg1 (foldBody E V (peelB E left) stepB I1 S1 >>= answerRegs P) (rs ++ pvl.toArray) o := by
+    have g : (I1.regs ++ S1.regs).mapM (fun i => (rs ++ pvl.toArray)[i]?) = some pvl := by
+      rw [hr1, hs1, List.range'_append_1, ← List.length_append]
+      have : (TabB.regs ⟨n, X, []⟩ ++ ev.regs).length = pvl.length := hAl
+      rw [this]; exact mapM_range_append rs pvl
+    obtain ⟨gI, gS⟩ := mapM_split (by rw [hr1, List.length_range']; exact mapM_get_length hAI) g
+    have e1 : I1.regs = I1.n :: Cols.regs I1.key := by rw [TabB.regs_eq, hI1v]; simp [Cols.regs]
+    have e2 : S1.regs = S1.n :: (Cols.regs S1.key ++ Cols.regs S1.val) := by simp [TabB.regs, Cols.regs_append]
+    rw [e1] at gI
+    rw [e2] at gS
+    obtain ⟨hn1, gIk⟩ := mapM_get_cons gI
+    obtain ⟨hn2, gS'⟩ := mapM_get_cons gS
+    have hSk : ColsOf C S1.key := ColsOf.shape C hevk hsS1
+    have hSv : ColsOf V S1.val := ColsOf.shape V hevv hsS2
+    obtain ⟨gSk, gSv⟩ := mapM_split (ColsOf.regs_length hSk Ev.key) gS'
+    obtain ⟨t, ht⟩ := Vals.regVals_arr x
+    obtain ⟨p, mm, lo, hi, f, hIk, -⟩ := id hcI
+    have hcol : Cols.regs I1.key = mm :: (lo :: hi :: Cols.regs f) := by rw [hIk]; simp [Cols.regs, Col.regs]
+    have hmm : (rs ++ pvl.toArray)[mm]? = some (.size x.1) := by
+      have := gIk; rw [hcol, ht] at this; exact (mapM_get_cons this).1
+    have harr : arrCol "fold" I1.key = Pure.pure (mm, lo, hi, f) := by rw [hIk]; rfl
+    unfold Plan.foldBody
+    simp only [bind_assoc, harr, pure_bind]
+    refine crossB_cross_builds (x := x) (y := Ev.val) hcr h63 hn1 hn2 hk hd hr hcI hSv gIk gSv hfo ?_
+    intro fg2 T xs' ys' R he hf ho hs1' hs2' hext hTR
+    dsimp only
+    refine litE fun z R1 hz hE1 => ?_
+    refine Builds.bind1F (Free.call1 _ _) (addB_builds (a := mm) (b := z) (av := x.1) (bv := 2) (hE1 (hext hmm)) hz)
+      fun c R2 hc hE2 => ?_
+    have e2 : Extends (rs ++ pvl.toArray) R2 := fun h => hE2 (hE1 (hext h))
+    refine coreflB_dom_builds (R := ⟨nv, x, x⟩) (R' := R0) (cs := I1.key) (n := I1.n) (z := z1) h63 hcI
+      (mapM_extends e2 gIk) (e2 hn1) hdom hz1 hsc1 ho ?_
+    intro fg3 U ys he3 hf3 ho3 hUk hUv hU
+    have e3 : Extends R (R2 ++ ys) := fun h => get_app (hE2 (hE1 h))
+    have hcUk : ColsOf (.arr E) U.key := ColsOf.shape _ hcI hUk
+    have hcUv : ColsOf (.arr E) U.val := ColsOf.shape _ hcI hUv
+    have hxs' : ColsOf (.arr E) xs' := ColsOf.shape _ hcI hs1'
+    have hys' : ColsOf V ys' := ColsOf.shape _ hSv hs2'
+    refine canonT_builds (R := ⟨Tv, x', y'⟩) (R' := P0) (T := ⟨T, xs', ys'⟩) (z := z2) h63 hxs' hys' ?_ hcan hz2 hsc2
+      ho3 ?_
+    · show (T :: Cols.regs (xs' ++ ys')).mapM _ = _
+      rw [Cols.regs_append]; exact mapM_extends e3 hTR
+    intro fg4 U2 ys2 he4 hf4 ho4 hU2k hU2v hU2
+    have hcU2k : ColsOf (.arr E) U2.key := ColsOf.shape _ hxs' hU2k
+    have hcU2v : ColsOf V U2.val := ColsOf.shape _ hys' hU2v
+    refine zeroB_builds_ex hZ fun U3 ys3 hcU3k hcU3v hU3 => ?_
+    have hcR : ((R2 ++ ys ++ ys2) ++ ys3)[c]? = some (.size (x.1 + 2)) := get_app (get_app (get_app hc))
+    have hRU : TabHolds U R0 (R2 ++ ys ++ ys2 ++ ys3) := by
+      unfold TabHolds; exact mapM_get_app (mapM_get_app hU)
+    have hPU : TabHolds U2 P0 (R2 ++ ys ++ ys2 ++ ys3) := by
+      unfold TabHolds; exact mapM_get_app hU2
+    have hOU : TabHolds U3 Z (R2 ++ ys ++ ys2 ++ ys3) := by
+      unfold TabHolds; exact hU3
+    have hA3 : tabsRegs [U, U2, U3] = Pure.pure (U.regs ++ U2.regs ++ U3.regs) := by rw [tabsRegs_eq]; simp
+    rw [foldRoundsB_eq]
+    simp only [hA3, bind_assoc, pure_bind]
+    obtain ⟨fg1, r', p', hp0, hL⟩ := foldLoop_builds (K := .arr E) hE hcUk hcUv hcU2k hcU2v hcU3k hcU3v
+      (hrun U U2 U3 hcUk hcUv hcU2k hcU2v hcU3k hcU3v) ho4 hcR hRU hPU hOU hY
+    refine ⟨fg1, Builds.bind hL fun s xs hs => ?_⟩
+    obtain ⟨Rr, Qq, Oo, h3, hOk, hOv, hOo⟩ := three_read hcUk hcUv hcU2k hcU2v hcU3k hcU3v r' p' Y (holds_of_reg (hs ""))
+    simp only [h3, pure_bind]
+    exact Builds.answerRegs (P := P) ⟨hOk, hOv⟩ (tabsRegs_eq _) fun who => by simpa [o] using reads_of (who := who) hOo
+  obtain ⟨fg1, ⟨a1, ha1⟩, hb1, hB1⟩ := hB
+  have hm1 : AllGe rs.size I1.regs := fun a ha => by rw [hr1, List.mem_range'_1] at ha; omega
+  have hm2 : AllGe rs.size S1.regs := fun a ha => by rw [hs1, List.mem_range'_1] at ha; omega
+  obtain ⟨ctys, hcl⟩ := Typed.cloTys (fg := fg) (fg1 := fg1) (k := A.length) (rs := rs)
+    (Typed.foldBody (E := E) (V := V) (peelB := peelB E left) (step := stepB) hTe hm1 hm2)
+  refine funT_builds (P := P) (Us := [I1, S1]) (ctys := ctys) (o := o) hA ha (by simpa [A] using hUs) (hB1 #[]) hfo
+    (fun Ts => by
+      rcases Ts with _ | ⟨I, _ | ⟨ev', _ | ⟨_, _⟩⟩⟩ <;> first | exact Grows.throw _ | exact Grows.foldBody hGe _ _)
+    (fun U body xs R rtys h _ hR hy is => hcl U body _ R rtys h hR hy is) ?_
+  intro U' ⟨hsk', hsv'⟩ fg2 Rr W ys he hf ho' hRr hW
+  obtain ⟨AU, YU, u1, -, -, u4⟩ := tab_spec U'
+  rw [tabsRegs_eq] at u1
+  obtain rfl := (pure_inj u1).symm
+  have hl : Rr.toList.length = ([U'].flatMap TabB.regs).length := by
+    have h1 := mapM_ok_size (hRr "")
+    simp only [o, List.size_toArray] at h1
+    simp [h1, TabB.regs_length hsk' hsv' Y]
+  obtain ⟨V', f1, f2, -, f4, f5⟩ := u4 Rr.toList [] hl
+  rw [List.append_nil] at f1
+  obtain rfl : W = V' := by
+    have := pure_inj (hW.symm.trans f1); simp only [Prod.mk.injEq, List.cons.injEq, and_true] at this; exact this
+  rw [tabsRegs_eq] at f2
+  have f2' := pure_inj f2
+  have hread := holds_of_reg (hRr "")
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at f2'
+  rw [← f2'] at hread
+  obtain ⟨e1', he1⟩ := he
+  exact hkk fg2 W ys ⟨a1 ++ e1', by rw [he1, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho'
+    (ColsOf.shape _ hsk' f4) (ColsOf.shape _ hsv' f5) (by simpa [o] using hread)
+
 end Rel.Lang.Plan
