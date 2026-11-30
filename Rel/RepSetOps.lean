@@ -254,6 +254,42 @@ theorem concat_holds {R S C : Tab k v} (h : R.concat S = .ok C) (hR : R.WF) (hS 
 
 end Tab
 
+/-- An `or` fold of `0`/`1` words from a `0`/`1` word is `0`/`1`, and `0` exactly when every word is. -/
+theorem foldl_or01 : ∀ (l : List UInt64) (a : UInt64), (a = 0 ∨ a = 1) → (∀ y ∈ l, y = 0 ∨ y = 1) →
+    (l.foldl (· ||| ·) a = 0 ∨ l.foldl (· ||| ·) a = 1) ∧ (l.foldl (· ||| ·) a = 0 ↔ a = 0 ∧ ∀ y ∈ l, y = 0)
+  | [], a, ha, _ => by simpa using ha
+  | y :: l, a, ha, hl => by
+    have hy := hl y List.mem_cons_self
+    have hay : (a ||| y = 0 ∨ a ||| y = 1) ∧ (a ||| y = 0 ↔ a = 0 ∧ y = 0) := by
+      rcases ha with rfl | rfl <;> rcases hy with rfl | rfl <;> decide
+    obtain ⟨h1, h2⟩ := foldl_or01 l (a ||| y) hay.1 fun z hz => hl z (List.mem_cons_of_mem _ hz)
+    simp only [List.foldl_cons, List.forall_mem_cons]
+    exact ⟨h1, h2.trans (by rw [hay.2, and_assoc])⟩
+
+/-- An `or` fold of `0`/`1` words from `0` is `1` exactly when a word is `1`. -/
+theorem foldl_or01_one (l : List UInt64) (hl : ∀ y ∈ l, y = 0 ∨ y = 1) : l.foldl (· ||| ·) 0 = 1 ↔ 1 ∈ l := by
+  obtain ⟨h1, h2⟩ := foldl_or01 l 0 (.inl rfl) hl
+  refine ⟨fun h => ?_, fun hm => ?_⟩
+  · refine Classical.byContradiction fun hn => ?_
+    rw [h2.2 ⟨rfl, fun y hy => (hl y hy).resolve_right fun e => hn (e ▸ hy)⟩] at h; exact absurd h (by decide)
+  · rcases h1 with h | h
+    · exact absurd ((h2.1 h).2 1 hm) (by decide)
+    · exact h
+
+/-- An `and` fold of `0`/`1` words from a `0`/`1` word is `0`/`1`, and `0` exactly when the seed or a word is. -/
+theorem foldl_and01 : ∀ (l : List UInt64) (a : UInt64), (a = 0 ∨ a = 1) → (∀ y ∈ l, y = 0 ∨ y = 1) →
+    (l.foldl (· &&& ·) a = 0 ∨ l.foldl (· &&& ·) a = 1) ∧ (l.foldl (· &&& ·) a = 0 ↔ a = 0 ∨ 0 ∈ l)
+  | [], a, ha, _ => by simpa using ha
+  | y :: l, a, ha, hl => by
+    have hy := hl y List.mem_cons_self
+    have hay : (a &&& y = 0 ∨ a &&& y = 1) ∧ (a &&& y = 0 ↔ a = 0 ∨ y = 0) := by
+      rcases ha with rfl | rfl <;> rcases hy with rfl | rfl <;> decide
+    obtain ⟨h1, h2⟩ := foldl_and01 l (a &&& y) hay.1 fun z hz => hl z (List.mem_cons_of_mem _ hz)
+    simp only [List.foldl_cons]
+    refine ⟨h1, h2.trans ?_⟩
+    rw [hay.2, List.mem_cons]
+    exact ⟨fun h => h.elim (·.elim .inl fun e => .inr (.inl e.symm)) fun m => .inr (.inr m), fun h => h.elim (fun e => .inl (.inl e)) (·.elim (fun e => .inl (.inr e.symm)) .inr)⟩
+
 set_option hygiene false in
 /-- `h : x = .ok t` split through its binds and matches: each error branch closed, each other one kept. -/
 macro "okSplit" : tactic => `(tactic| repeat' (split at h <;> try (cases h; done)))
@@ -700,36 +736,6 @@ theorem whereCol_plain {m K : USize} {b o : Enc} (h : whereCol m b = .ok (K, o))
     exact kgather_noNul ho' (kscatter_plain he rfl)
   · simp only [hB, if_false] at h; cases h
 
-/-- `and`-folding `0`/`1` words from a `0`/`1` seed stays `0`/`1`, and is `0` iff the seed or a word is. -/
-theorem foldl_and01 : ∀ (l : List UInt64), (∀ x ∈ l, x = 0 ∨ x = 1) → ∀ acc : UInt64, (acc = 0 ∨ acc = 1) →
-    (l.foldl (· &&& ·) acc = 0 ∨ l.foldl (· &&& ·) acc = 1) ∧ (l.foldl (· &&& ·) acc = 0 ↔ acc = 0 ∨ 0 ∈ l) := by
-  intro l; induction l with
-  | nil => intro _ acc hacc; simp only [List.foldl_nil]; exact ⟨hacc, by simp⟩
-  | cons x l ih =>
-    intro hl acc hacc
-    have hx := hl x (.head _)
-    have := ih (fun y hy => hl y (.tail _ hy)) (acc &&& x)
-      (by rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> decide)
-    simp only [List.foldl_cons]
-    refine ⟨this.1, ?_⟩
-    rw [this.2]
-    rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> simp
-
-/-- `or`-folding `0`/`1` words from a `0`/`1` seed stays `0`/`1`, and is `1` iff the seed or a word is. -/
-theorem foldl_or01 : ∀ (l : List UInt64), (∀ x ∈ l, x = 0 ∨ x = 1) → ∀ acc : UInt64, (acc = 0 ∨ acc = 1) →
-    (l.foldl (· ||| ·) acc = 0 ∨ l.foldl (· ||| ·) acc = 1) ∧ (l.foldl (· ||| ·) acc = 1 ↔ acc = 1 ∨ 1 ∈ l) := by
-  intro l; induction l with
-  | nil => intro _ acc hacc; simp only [List.foldl_nil]; exact ⟨hacc, by simp⟩
-  | cons x l ih =>
-    intro hl acc hacc
-    have hx := hl x (.head _)
-    have := ih (fun y hy => hl y (.tail _ hy)) (acc ||| x)
-      (by rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> decide)
-    simp only [List.foldl_cons]
-    refine ⟨this.1, ?_⟩
-    rw [this.2]
-    rcases hx with rfl | rfl <;> rcases hacc with rfl | rfl <;> simp
-
 /-- The `m` words of `mn` and of `mx` are all `0` or `1`: what a `select` `keep` may rely on. -/
 def Flags01 (m : USize) (mn mx : Enc) : Prop :=
   ∀ G < m.toNat, ((Enc.raw .i64 m mn)[G]?.getD 0 = 0 ∨ (Enc.raw .i64 m mn)[G]?.getD 0 = 1) ∧
@@ -769,7 +775,7 @@ theorem select_flags01 {R S C : Tab k v} {tag p ts g f seg mn mx : Enc} {m : Nat
   unfold Flags01
   intro G hG
   rw [hfmn G hG, hfmx G hG]
-  exact ⟨(foldl_and01 _ (hl01 G) 1 (.inr rfl)).1, (foldl_or01 _ (hl01 G) 0 (.inl rfl)).1⟩
+  exact ⟨(foldl_and01 _ 1 (.inr rfl) (hl01 G)).1, (foldl_or01 _ 0 (.inl rfl) (hl01 G)).1⟩
 
 /-- **What `select keep R S` answers**, `keep` answering per group a `0`/`1` word that is `1` iff
 `κ (and = 0) (or = 1)`: the pairs of `R ∪ S` whose flags pass `κ`, and, in `Tab.canon_sorted`'s form over
@@ -865,7 +871,7 @@ theorem select_ok {keep : USize → Enc → Enc → Except String Enc} {κ : Pro
     intro G hG
     have h0 := (select_flags01 hCt hts hr hsg hmn hmx G (by rw [hmU]; exact hG)).1
     rw [hfmn.2 G (by omega)] at h0 ⊢
-    obtain ⟨-, h2⟩ := foldl_and01 _ (hl01 G) 1 (.inr rfl)
+    obtain ⟨-, h2⟩ := foldl_and01 _ 1 (.inr rfl) (hl01 G)
     refine ⟨h0, h2.trans ?_⟩
     rw [hmem]
     simp only [show (1 : UInt64) ≠ 0 by decide, false_or]
@@ -876,10 +882,8 @@ theorem select_ok {keep : USize → Enc → Enc → Except String Enc} {κ : Pro
     intro G hG
     have h0 := (select_flags01 hCt hts hr hsg hmn hmx G (by rw [hmU]; exact hG)).2
     rw [hfmx.2 G (by omega)] at h0 ⊢
-    obtain ⟨-, h2⟩ := foldl_or01 _ (hl01 G) 0 (.inl rfl)
-    refine ⟨h0, h2.trans ?_⟩
+    refine ⟨h0, (foldl_or01_one _ (hl01 G)).trans ?_⟩
     rw [hmem]
-    simp only [show (0 : UInt64) ≠ 1 by decide, false_or]
     exact exists_congr fun q => exists_congr fun hq => and_congr_right fun _ => by split <;> simp <;> omega
   -- a group's flags say whether `R` and `S` hold its row
   have hgrpR : ∀ G (hG : G < F.length) (w : (Obj.prod k v).El),
