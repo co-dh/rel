@@ -5516,13 +5516,13 @@
   },
   {
     "id": "FIXF-R5",
-    "mark": "○",
-    "sha": null,
+    "mark": "✓",
+    "sha": "bcd76d0",
     "deps": [
       "FIXF-R1"
     ],
     "content": "R5: `print` of a `fix F` value.",
-    "note": "Reuses `ValsB.row` at `.fix`. Sonnet. Needed for the `test` lines of FIXF-R4 to show a tree.",
+    "note": "Reuses `ValsB.row` at `.fix`. Sonnet. Needed for the `test` lines of FIXF-R4 to show a tree. 2026-11-30: merged 0325536; two prints inr (inr (inl 3, inl 4), inl 5). Native print path at .fix not checked.",
     "what": "让 print 能打印一棵树（fix F 的值）。",
     "hold": null
   },
