@@ -392,7 +392,6 @@ theorem ranPre_total {a b : Obj} (R : Tab a b) : RanPre R := by
 
 /-- The kernel facts `selBody_builds` takes (all but `TagOff`) of the tables `R`, `S` that `Tab.select kp` selects. -/
 def SelPre {a b : Obj} (kp : USize → Enc → Enc → Except String Enc) (R S : Tab a b) : Prop :=
-  R.n.toNat + S.n.toNat < 2 ^ 63 ∧
   (∀ C tag, R.tagged S = .ok (C, tag) → ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) C.n 0 = .ok z) ∧
   (∀ C tag es vs p k g f z, R.tagged S = .ok (C, tag) →
       kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) C.n 0 = .ok z →
@@ -483,7 +482,7 @@ theorem ldivTail_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
   obtain ⟨z1, hz1, hsc1⟩ := hpre1
   obtain ⟨z2, hz2, hsc2⟩ := hpre2
   obtain ⟨z3, hz3, hsc3⟩ := hpre3
-  obtain ⟨hlt, hzs, hscs, hWs⟩ := hsel
+  obtain ⟨hzs, hscs, hWs⟩ := hsel
   obtain ⟨kc, dc, rc, f1, f2, hkc, hdc, hrc⟩ := hcpre
   refine coreflB_ran_builds (R := UB) (R' := RU) h63 hubv hubx hubn hran1 hz1 hsc1 hfo ?_
   intro fg1 U1 ys1 he1 hf1 ho1 hsk1 hsv1 hr1
@@ -491,7 +490,7 @@ theorem ldivTail_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
   intro fg2 U2 ys2 he2 hf2 ho2 hsk2 hsv2 hr2
   refine diffB_builds hT h63 B B (R := RU) (S := RR) (T' := V) (R' := U1) (S' := U2)
     (ColsOf.shape B hubv hsk1) (ColsOf.shape B hubv hsv1) (ColsOf.shape B hrv hsk2) (ColsOf.shape B hrv hsv2)
-    (mapM_get_app hr1) hr2 hdiff hlt hzs hscs hWs ho2 ?_
+    (mapM_get_app hr1) hr2 hdiff hzs hscs hWs ho2 ?_
   intro fg3 V1 ys3 he3 hf3 ho3 hsk3 hsv3 hr3
   refine coreflB_ran_builds (R := UC) (R' := WC) h63 hucv (mapM_get_app (mapM_get_app (mapM_get_app hucx)))
     (get_app (get_app (get_app hucn))) hran3 hz3 hsc3 ho3 ?_
@@ -621,9 +620,9 @@ theorem notKeep_total (m : USize) (mn mx bits : Enc) (K : USize) (sel : Enc) (hk
 
 /-- **`SelPre` for `diff`'s `keep` holds of every pair of tables whose rows fit `2^63`**: `zMax_ok`, `kseen_g`
     (`ranPre_total`) at the concatenation, and `notKeep_total`. -/
-theorem selPre_total {a b : Obj} (R S : Tab a b) (hlt : R.n.toNat + S.n.toNat < 2 ^ 63) :
+theorem selPre_total {a b : Obj} (R S : Tab a b) :
     SelPre (fun m _ mx => colMap .not m mx mx) R S := by
-  refine ⟨hlt, fun C _ _ => (zMax_ok C.n).imp fun _ h => h.1, fun C _ es vs p k g f z _ hz _ _ hks => ?_, ?_⟩
+  refine ⟨fun C _ _ => (zMax_ok C.n).imp fun _ h => h.1, fun C _ es vs p k g f z _ hz _ _ hks => ?_, ?_⟩
   · obtain ⟨z', hz', hr⟩ := zMax_ok C.n
     obtain rfl := Except.ok.inj (hz.symm.trans hz')
     exact hr g (kseen_g hks).1 (kseen_g hks).2
@@ -647,7 +646,6 @@ structure LdivTot {A B C : Obj} (r : Tab A B) (s : Tab A C) (UB : Tab B B) (UC :
     AscPre Z ∧ ∃ k, colConst N r.n.toUInt64 = .ok k ∧ ∃ o, colMap .lt N bp k = .ok o
   addC : ∀ (K Qn : USize) f p q, kgather K f Qn p = .ok q →
     ∃ k, colConst K r.n.toUInt64 = .ok k ∧ ∃ o, colMap .add K q k = .ok o
-  sel : ∀ RU RR, UB.ran = .ok RU → r.ran = .ok RR → RU.n.toNat + RR.n.toNat < 2 ^ 63
 
 /-! `ldivOfB` then `kk`, cut into the continuations of its stages. Each stage theorem states its goal with `kk` innermost
 and `bind_assoc` cannot commute `kk` into `ldivOfB`'s pair matches (`simp` turns them into projections that the
@@ -798,7 +796,7 @@ theorem ldivOfB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
     (Mv := M) (x' := x') (y' := y') (yk := yk) (yv := yv) (U := U) (r' := r') (ub := ub) (uc := uc) (P := P)
     (fg := fg4) (rs := R3) hRv hbv hcv (ColsOf.shape B hWk hPk) (ColsOf.shape C hWc hPv) (mapM_extends hE3 gRv)
     (hE3 hrn) (mapM_extends hE3 gBv) (hE3 hubn) (mapM_extends hE3 gCv) (hE3 hucn) hPr hran1 hran2 hran3 hdiff hcr
-    (hTot.hunion _ V WC Tv x' y' Cr U hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (selPre_total RU RR (hTot.sel RU RR hran1 hran2))
+    (hTot.hunion _ V WC Tv x' y' Cr U hcr hcr' hU) (ranPre_total UB) (ranPre_total r) (ranPre_total UC) (selPre_total RU RR)
     (crossPre_ok hcr) (fun Cc _ => canOK_total Cc) ho4 ?_
   intro fg5 W' R5 he5 hf5 ho5 hex5 hsk hsv hr5'
   obtain ⟨ys, rfl⟩ := Extends.exists_app fun h => hex5 (hE3 h)

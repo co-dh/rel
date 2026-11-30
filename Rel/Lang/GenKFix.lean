@@ -27,9 +27,14 @@ theorem inter_distinct {R S U : Tab k v} (h : R.inter S = .ok U) (wR : R.WF) (wS
     (hjj : j ≠ j') : (U.key.row j, U.val.row j) ≠ (U.key.row j', U.val.row j') := by
   obtain ⟨C, es, hC, hes, sel, hs, hlt⟩ := Tab.inter_sorted h wR wS
   obtain ⟨cs, hc⟩ : ∃ cs, es.mapM (ascCol C.n) = .ok cs := by
+    have h0 := h
     unfold Tab.inter Tab.select at h
     obtain ⟨⟨C', tag⟩, hCt, h⟩ := GenK.bind_ok h
     obtain rfl : C' = C := Except.ok.inj ((Tab.tagged_ok hCt).1.symm.trans hC)
+    dsimp only at h
+    rw [if_neg (by have := Tab.select_lt (kp := fun m mn mx => colMap .lt m mn mx) (R := R) (S := S) (T := U) h0
+                   rw [(Tab.tagged_ok hCt).2.1]; omega)] at h
+    simp only [pure_bind] at h
     obtain ⟨es', hes', h⟩ := GenK.bind_ok h
     obtain rfl : es' = es := Except.ok.inj (hes'.symm.trans hes)
     obtain ⟨⟨vs, p⟩, hvp, -⟩ := GenK.bind_ok h

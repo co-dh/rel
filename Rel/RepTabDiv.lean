@@ -829,18 +829,6 @@ theorem raw_kscan_rev {op : Op} (hnl : op ≠ .null) {s t : QAtomicType} {w : Na
     simpa only [show 0 < n.toNat - 1 - i by omega, true_and, hl] using this
   · simpa only [show ¬ 0 < n.toNat - 1 - i by omega, false_and, hl, if_false] using this
 
-/-- An `or` fold of `0`/`1` words from a `0`/`1` word is `0`/`1`, and `0` exactly when every word is. -/
-theorem foldl_or01 : ∀ (l : List UInt64) (a : UInt64), (a = 0 ∨ a = 1) → (∀ y ∈ l, y = 0 ∨ y = 1) →
-    (l.foldl (· ||| ·) a = 0 ∨ l.foldl (· ||| ·) a = 1) ∧ (l.foldl (· ||| ·) a = 0 ↔ a = 0 ∧ ∀ y ∈ l, y = 0)
-  | [], a, ha, _ => by simpa using ha
-  | y :: l, a, ha, hl => by
-    have hy := hl y List.mem_cons_self
-    have hay : (a ||| y = 0 ∨ a ||| y = 1) ∧ (a ||| y = 0 ↔ a = 0 ∧ y = 0) := by
-      rcases ha with rfl | rfl <;> rcases hy with rfl | rfl <;> decide
-    obtain ⟨h1, h2⟩ := foldl_or01 l (a ||| y) hay.1 fun z hz => hl z (List.mem_cons_of_mem _ hz)
-    simp only [List.foldl_cons, List.forall_mem_cons]
-    exact ⟨h1, h2.trans (by rw [hay.2, and_assoc])⟩
-
 /-- **A long `a + b` is exact** when it is not the null and does not overflow (`a` and `b` of one sign, `a + b` of the
 other): exactly when `a + b` lies strictly inside `(-2^63, 2^63)`. -/
 theorem Int64.add_exact_iff (a b : Int64) : (a + b ≠ Alg.nul ∧ ¬((a < 0 ↔ b < 0) ∧ ¬(a < 0 ↔ a + b < 0))) ↔
