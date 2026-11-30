@@ -1,4 +1,8 @@
-import Rel.RepCataDen
+module
+
+public import Rel.RepCataDen
+
+@[expose] public section
 
 namespace Rel
 open Rel.Kernel Rel.Verify Enc Rel.Rep Rel.Lang
@@ -48,16 +52,38 @@ theorem Tab.rootOf_spec {F : PF Obj true} {n : USize} {B : Obj} {X : Vals (.fix 
     · rintro ⟨i, hk', h0⟩
       exact ⟨keyN i.1, ⟨i, hk', by rw [Vals.row_atom, Arr.pos_get hp]; rfl⟩, h0⟩
 
+theorem sumBelow_eq (f : Nat → Nat) : ∀ k a, sumBelow f k a = a + ((List.range k).map f).sum := by
+  intro k
+  induction k with
+  | zero => intro a; simp [sumBelow]
+  | succ k ih => intro a; rw [sumBelow, ih, List.range_succ]; simp; omega
+
+/-- A passed `Tab.cataSizes` is the three size premises of `Tab.cataRounds_levels` (its sum is `CataSizes`'s, `cellWord` unfolded). -/
+theorem Tab.cataSizes_ok {F : PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {S : PF.Cols false F m}
+    (h : Tab.cataSizes (F := F) (⟨m, lo, up, d, S⟩ : Vals (.fix F) n) = .ok ()) :
+    n.toNat < 2 ^ 63 ∧ m.toNat < 2 ^ 63 ∧
+      ((List.range n.toNat).map fun i => cellWord up i - cellWord lo i).sum < 2 ^ 63 := by
+  unfold Tab.cataSizes at h
+  simp only at h
+  split at h
+  · exact nomatch h
+  · rename_i hn
+    simp only [not_or, Nat.not_le] at hn
+    have e := sumBelow_eq (fun i => (((ColB.rowsImpl (o := false) up)[i]?.getD 0).toInt.toNat -
+      ((ColB.rowsImpl (o := false) lo)[i]?.getD 0).toInt.toNat)) n.toNat 0
+    refine ⟨hn.1, hn.2.1, ?_⟩
+    have := hn.2.2
+    rw [e] at this
+    simpa [cellWord] using this
+
 /-- **`GenK.cata` at the cell-slice level** (FIXF-10e): a run of the emitted level-by-level cata on the well-formed cells `X` (the
 chain `treeCheck`, `Tab.levels`, `Tab.cataRounds` of `cataRelStep`, `Tab.rootOf`) gives a `WF` table `t`, and every cell's
 slice is one tree (`hok`), with `t.Holds x y` exactly when `x` is the value of a cell `i` whose slice folds to `y` by `H`.
-Premises left: `hn63 hm63 hs` (sizes below `2^63`, not bounded by `Vals.WF`), `h64` (word size), `hpl` (`F` is a type, its
+Premises left: `h64` (word size), `hpl` (`F` is a type, its
 place count is not bounded by the input). The link from the slice to `Obj.treeOf` (FIXF-10f) is not here. -/
 theorem GenK.cata_run {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
     {H : Core.Rel (F.app fun _ => B).El B.El} (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf) {n m : USize}
     {lo up : Arr .i64 n} {d : Arr .i64 m} {S : PF.Cols false F m}
-    (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
-    (hs : ((List.range n.toNat).map fun i => cellWord up i - cellWord lo i).sum < 2 ^ 63)
     (h64 : System.Platform.numBits = 64) (hpl : F.places < 2 ^ 63)
     {X : Vals (.fix F) n} (hX : X = ⟨m, lo, up, d, S⟩) (wX : Vals.WF X) {K : Known (.fix F) B}
     (hK : K.dom = some ⟨n, X⟩) {t : Tab (.fix F) B} (ht : (GenK.cata F B h).runE K = .ok t) :
@@ -68,6 +94,9 @@ theorem GenK.cata_run {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
   subst hX
   simp only [GenK.cata, GenK.ofVals, Rel.Rel.runE, hK, Option.elim] at ht
   obtain ⟨u, hu, ht⟩ := bind_ok ht
+  obtain ⟨u', hsz, ht⟩ := bind_ok ht
+  cases u'
+  obtain ⟨hn63, hm63, hs⟩ := Tab.cataSizes_ok hsz
   obtain ⟨L, hL, ht⟩ := bind_ok ht
   obtain ⟨z, hz, ht⟩ := bind_ok ht
   obtain ⟨X₀, hX₀, ht⟩ := bind_ok ht
@@ -105,20 +134,34 @@ theorem GenK.cata_run {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
       rw [Iff.of_eq (rep_apply _ _ _)] at this
       exact this ▸ (hfold i hi y).2 hf
 
-/-- The cell-size premises `cata_run` needs, on the cells `lo, up` of one column: `n`, `m` and the sum of the cell widths below
-`2^63`. They do not follow from `Vals.WF` (it bounds each cell by `m` but says nothing of the `USize` counts `n`, `m` nor of
-the sum of widths), so `GenK.cata_sound` takes them per input. -/
-def CataSizes {F : PF Obj true} {n : USize} (X : Vals (.fix F) n) : Prop :=
-  match X with
-  | ⟨m, lo, up, _, _⟩ => n.toNat < 2 ^ 63 ∧ m.toNat < 2 ^ 63 ∧
-      ((List.range n.toNat).map fun i => cellWord up i - cellWord lo i).sum < 2 ^ 63
+/-- **`GenK.cata` of a `Wf` step reads back `WF`** (no meaning needed: `Tab.cataRounds_wf`, `Tab.rootOf_spec`). -/
+theorem GenK.cata_wf {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B} (wH : h.Wf)
+    (h64 : System.Platform.numBits = 64) (hpl : F.places < 2 ^ 63) : (GenK.cata F B h).Wf := by
+  refine GenK.ofVals_wf fun n X t wX ht => ?_
+  obtain ⟨m, lo, up, d, S⟩ := X
+  obtain ⟨u, hu, ht⟩ := bind_ok ht
+  obtain ⟨u', hsz, ht⟩ := bind_ok ht
+  cases u
+  cases u'
+  obtain ⟨hn63, hm63, hs⟩ := Tab.cataSizes_ok hsz
+  obtain ⟨L, hL, ht⟩ := bind_ok ht
+  obtain ⟨z, hz, ht⟩ := bind_ok ht
+  obtain ⟨X₀, hX₀, ht⟩ := bind_ok ht
+  have wX₀ := Tab.cataRounds_wf wH rfl rfl rfl hn63 hm63 wX hu hs hL h64 wX.2.2.2.1 hpl L.nlev (Nat.le_refl _) z X₀ hX₀
+    (Tab.zero_wf hz)
+  exact (Tab.rootOf_spec ht wX wX₀).1
 
-/-- **`GenK.cata` represents `Y`** on every well-formed input of the sizes `CataSizes`, given the link `hlink` from a cell's
+/-- A `fix F` row's slice (`ValsB.row`) is the `rowSlice` of the payload rows `cata_run` reads (`cellWord` the cell bounds). -/
+theorem sliceRows_rowSlice {n m : USize} {F : PF Obj true} {lo up : Arr .i64 n} {S : PF.Cols false F m} (i : Fin n.toNat) :
+    sliceRows (o := false) lo up i (PF.row S) =
+      rowSlice (PF.rowsImpl S).toList (cellWord lo i.1) (cellWord up i.1 - cellWord lo i.1) := by
+  rw [sliceRows_eq, PF.rowsImpl_eq]; rfl
+
+/-- **`GenK.cata` represents `Y`** on every well-formed input (the sizes are `Tab.cataSizes`' guard), given the link `hlink` from a cell's
 slice-level fold to `Y` at the cell's value: `Y (X.row i) y ↔ foldRel H (slice of cell i) y` (FIXF-10f, `Obj.treeOf`). -/
 theorem GenK.cata_sound {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
     {H : Core.Rel (F.app fun _ => B).El B.El} (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf)
     {Y : Core.Rel (Obj.fix F).El B.El} (h64 : System.Platform.numBits = 64) (hpl : F.places < 2 ^ 63)
-    (hsz : ∀ {n} (X : Vals (.fix F) n), Vals.WF X → CataSizes X)
     (hlink : ∀ {n m} {lo up : Arr .i64 n} {d : Arr .i64 m} {S : PF.Cols false F m} {X : Vals (.fix F) n},
       X = ⟨m, lo, up, d, S⟩ → Vals.WF X →
       ∀ i (hi : i < n.toNat) hok y, foldRel H ⟨rowSlice (PF.rowsImpl S).toList (cellWord lo i) (cellWord up i - cellWord lo i), hok⟩ y ↔
@@ -133,8 +176,7 @@ theorem GenK.cata_sound {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) 
     obtain ⟨n, X⟩ := c
     have wX : Vals.WF X := by have h1 := hK.1; rw [hd] at h1; exact h1
     obtain ⟨m, lo, up, d, S⟩ := X
-    obtain ⟨hn, hm, hs⟩ := hsz _ wX
-    obtain ⟨-, hok, hiff⟩ := GenK.cata_run hH wH hn hm hs h64 hpl rfl wX hd ht
+    obtain ⟨-, hok, hiff⟩ := GenK.cata_run hH wH h64 hpl rfl wX hd ht
     obtain ⟨i0, hx0⟩ := (GenK.side_some hd x).1 hx
     rw [rep_apply, hiff]
     constructor
