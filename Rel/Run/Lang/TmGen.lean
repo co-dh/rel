@@ -176,21 +176,6 @@ def Tm.mapOf? (k : Nat) {S T : Obj} : {b : Bool} → (F : Lang.PF Obj b) → (m 
 def Tm.cataBody (k : Nat) {B : Obj} (F : Lang.PF Obj true) (h : Tm (F.app fun _ => B) B) : Tm (.fix F) B :=
   .comp (.comp (.conv (.alpha F rfl)) (Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => B) fun _ => .var k)) h
 
-/-- `b = cataBody k F h` with `h` free of the variable `k`: its `h`, smaller than `b`, with the evidence of the match. -/
-def Tm.cataOf? (k : Nat) (A B : Obj) (b : Tm A B) :
-    Option ((F : Lang.PF Obj true) ×' (A = .fix F) ×'
-      {h : Tm (F.app fun _ => B) B // h.size < b.size ∧ h.fv.contains k = false ∧ HEq b (Tm.cataBody k F h)}) :=
-  match A, B, b with
-  | _, B, .comp (B := M) (.comp (.conv (.alpha F hX)) m) h =>
-    if hM : M = F.app fun _ => B then by
-      subst hM hX
-      exact if hk : h.fv.contains k = false then match Tm.mapOf? k F (S := .fix F) (T := B) m with
-        | some ⟨hm⟩ => some ⟨F, rfl, h, by simp only [Tm.size]; omega, hk, by subst hm; exact HEq.rfl⟩
-        | none => none
-      else none
-    else none
-  | _, _, _ => none
-
 /-- `t` is `u` under nullary calls of closed bodies, the wrapper `Code.program` puts round a shared closed part
     (`call [] slot none [] R`): such a call means its body (`Tm.den` reads it under `Val.args [] [] = Val.empty`, and a
     closed body reads no variable, `Tm.den_congr`), so a matcher reads through it. -/
@@ -290,6 +275,45 @@ def Tm.alphaOf? {A B : Obj} (t : Tm A B) : Option ((F : Lang.PF Obj true) ×' (h
   match A, B, t, Tm.peel t with
   | _, _, _, ⟨.alpha F hX, p⟩ => some ⟨F, rfl, hX, p⟩
   | _, _, _, _ => none
+
+/-- `b` is `cataBody k F h` = `(α° ≫ F(k)) ≫ h` with each node read through wrappers (`Tm.Peel`): `Code.program`
+    wraps the closed `α` and `α°` in slot calls, so the literal body is not what `Tm.gen` sees. -/
+inductive Tm.CataPeel (k : Nat) (F : Lang.PF Obj true) {B : Obj} (h : Tm (F.app fun _ => B) B) (b : Tm (.fix F) B) :
+    Prop
+  | mk {a : Tm (.fix F) (F.app fun _ => B)} {c : Tm (.fix F) (F.app fun _ => .fix F)}
+      {c' : Tm (F.app fun _ => .fix F) (.fix F)} (hb : Tm.Peel b (.comp a h))
+      (ha : Tm.Peel a (.comp c (Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => B) fun _ => .var k)))
+      (hc : Tm.Peel c (.conv c')) (hc' : Tm.Peel c' (.alpha F rfl))
+
+/-- `b` is `cataBody k F h` read through wrappers (`Tm.CataPeel`), `h` free of the variable `k`: its `h`, smaller than
+    `b`, with the evidence of the match (`Tm.mapOf?` matches `F(k)`, which holds `k` and so is never wrapped). -/
+def Tm.cataOf? (k : Nat) (A B : Obj) (b : Tm A B) :
+    Option ((F : Lang.PF Obj true) ×' (e : A = .fix F) ×'
+      {h : Tm (F.app fun _ => B) B // h.size < b.size ∧ h.fv.contains k = false ∧ Tm.CataPeel k F h (e ▸ b)}) := by
+  obtain ⟨u, hb⟩ := Tm.peel b
+  cases u
+  case comp M a h =>
+    obtain ⟨u, ha⟩ := Tm.peel a
+    cases u
+    case comp M₁ c fk =>
+      obtain ⟨u, hc⟩ := Tm.peel c
+      cases u
+      case conv c' =>
+        match Tm.alphaOf? c' with
+        | some ⟨F, hF, hX, hc'⟩ =>
+          subst hF hX
+          exact if hM : M = F.app fun _ => B then by
+            subst hM
+            exact if hk : h.fv.contains k = false then match Tm.mapOf? k F (S := .fix F) (T := B) fk with
+              | some ⟨hm⟩ => some ⟨F, rfl, h, by have := hb.size_le; simp only [Tm.size] at this; omega, hk,
+                  .mk hb (hm ▸ ha) hc hc'⟩
+              | none => none
+            else none
+          else none
+        | none => exact none
+      all_goals exact none
+    all_goals exact none
+  all_goals exact none
 
 /-- The hylo body `(α° ≫ F(k)) ≫ (m ≫ α')` of `T(f)` read through wrappers, node by node (`Tm.Peel`), with `m` free of
     `k`: what `Tm.treeMapOf?` matched, so its meaning is one unfolding `hyloStep` (`Tm.TreeMapBody.den`). -/

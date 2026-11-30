@@ -1583,9 +1583,8 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
       by_cases hp : F.places ≤ 1 ∧ System.Platform.numBits = 64
       · rw [if_pos hp]
         subst e
-        have hb := eq_of_heq hq.2.2
         have hh : h.GenHyp η.sh.Shares := by
-          rw [hb] at hl; simp only [Tm.cataBody, Tm.GenHyp] at hl; exact hl.2.2
+          obtain ⟨hb, -, -, -⟩ := (hq.2.2 : Tm.CataPeel k F h b); exact (hb.genHyp hl.2).2
         have hsz' : h.size ≤ n := by have := hq.1; omega
         exact GenK.cata_sound (H := h.den ρ) (fun K hK => code_of ((H h hsz').1 η ρ hh hs) K hK)
           (code_wf (gen_wf h η hs.2)) hp.2 (by have := hp.1; omega) fun {n m lo up d S X} hX wX i hi hok y => by
