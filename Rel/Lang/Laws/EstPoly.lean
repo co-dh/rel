@@ -115,7 +115,7 @@ def Tm.transCall (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Ob
 /-- `F(τ)` wraps each element of a row alone. -/
 theorem Tm.transW_den (ρ : Val) (ys : List B.El) (ws : List (List B.El)) :
     (Tm.transW B).den ρ ys ws ↔ ws = ys.map fun a => [a] := by
-  simp only [Tm.transW, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_tau]
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_tau]
   exact mapDen_graph (A := B) (B := .arr B) (fun a => [a]) ys ws
 
 /-- `zip F(cons setify)` on `(y, c)`: each position's elements joined as the set `setify (y[t] :: c[t])`. -/
@@ -135,9 +135,10 @@ def TransCols (yss zs : List (List B.El)) : Prop :=
 
 theorem transCols_of_fold1 (ρ : Val) : ∀ (yss zs : List (List B.El)),
     (Tm.fold1Of (Tm.transW B) (Tm.transS B)).den ρ yss zs → TransCols yss zs
-  | [], zs, h => absurd h (Tm.fold1Of_nil ρ _ _ zs)
+  | [], zs, h => absurd h (Tm.fold1Of_nil (A := .arr B) (B := .arr (.arr B)) ρ (Tm.transW B) (Tm.transS B) zs)
   | y :: r, zs, h => by
-    rcases (Tm.fold1Of_cons ρ _ _ y r zs).1 h with ⟨rfl, hw⟩ | ⟨c, hc, hS⟩
+    rcases (Tm.fold1Of_cons (A := .arr B) (B := .arr (.arr B)) ρ (Tm.transW B) (Tm.transS B) y r zs).1 h with
+      ⟨rfl, hw⟩ | ⟨c, hc, hS⟩
     · rw [Tm.transW_den] at hw
       subst hw
       refine ⟨by simp, fun t => by simp, fun t ht => ⟨by simp, fun c => ?_⟩⟩
@@ -148,7 +149,7 @@ theorem transCols_of_fold1 (ρ : Val) : ∀ (yss zs : List (List B.El)),
       obtain ⟨hl, hrel⟩ := (mapDen_iff _ _ _).1 hz
       simp only [List.length_zip] at hl
       refine ⟨by simp, fun t => ?_, fun t ht => ?_⟩
-      · simp [hl, hlen, List.forall_mem_cons]
+      · rw [hl, List.forall_mem_cons, Nat.lt_min, hlen]
       · have ht1 : t < y.length := by omega
         have ht2 : t < c.length := by omega
         obtain ⟨m, rfl, hlam⟩ := hrel t (by simp; omega) ht
@@ -156,6 +157,88 @@ theorem transCols_of_fold1 (ρ : Val) : ∀ (yss zs : List (List B.El)),
         refine ⟨hp, fun d => ?_⟩
         simp only [List.getElem_zip] at hm
         rw [hm d]
-        sorry
+        simp only [memDen, listMem, List.mem_cons]
+        constructor
+        · rintro (rfl | hd)
+          · exact ⟨y, .inl rfl, List.getElem?_eq_getElem ht1⟩
+          · obtain ⟨ys, hys, h⟩ := ((hcol t ht2).2 d).1 hd
+            exact ⟨ys, .inr hys, h⟩
+        · rintro ⟨ys, hys, hy⟩
+          rcases hys with rfl | hys
+          · rw [List.getElem?_eq_getElem ht1] at hy
+            exact .inl (Option.some.inj hy).symm
+          · exact .inr (((hcol t ht2).2 d).2 ⟨ys, hys, hy⟩)
+
+/-- `F(T)` has an image of `l` where `T` has one at each member. -/
+theorem mapDen_exists (T : Core.Rel (Obj.El A) (Obj.El B)) (l : List A.El) (h : ∀ a ∈ l, ∃ b, T a b) :
+    ∃ ws : List B.El, mapDen T l ws :=
+  ⟨l.attach.map fun a => Classical.choose (h a.1 a.2), (mapDen_iff _ _ _).2 ⟨by simp, fun t ht ht' => by
+    simpa using Classical.choose_spec (h (l[t]'ht) (List.getElem_mem ht))⟩⟩
+
+/-- `trans` has an image of every non-empty list of rows: `setify` is total (`lamDen_total`). -/
+theorem fold1_exists_trans (ρ : Val) : ∀ yss : List (List B.El), yss ≠ [] →
+    ∃ zs, (Tm.fold1Of (Tm.transW B) (Tm.transS B)).den ρ yss zs
+  | [], h => absurd rfl h
+  | y :: r, _ => by
+    by_cases hr : r = []
+    · subst hr
+      exact ⟨y.map fun a => [a], (Tm.fold1Of_cons (A := .arr B) (B := .arr (.arr B)) ρ (Tm.transW B) (Tm.transS B)
+        y [] _).2 (.inl ⟨rfl, (Tm.transW_den ρ y _).2 rfl⟩)⟩
+    · obtain ⟨c, hc⟩ := fold1_exists_trans ρ r hr
+      obtain ⟨zs, hz⟩ := mapDen_exists (A := .prod B (.arr B)) (B := .arr B)
+        (graph (fun p : Obj.El (.prod B (.arr B)) => p.1 :: p.2) ≫ lamDen memDen) (y.zip c) fun p _ => by
+        obtain ⟨s, hs⟩ := lamDen_total (memDen (A := B)) (p.1 :: p.2) (p.1 :: p.2) (fun b hb => hb)
+          (fun b c _ _ h => Obj.key_inj B b c h)
+        exact ⟨s, _, rfl, hs⟩
+      exact ⟨zs, (Tm.fold1Of_cons (A := .arr B) (B := .arr (.arr B)) ρ (Tm.transW B) (Tm.transS B) y r zs).2
+        (.inr ⟨c, hc, (Tm.transS_den ρ y c zs).2 ⟨_, rfl, hz⟩⟩)⟩
+
+/-- **`transLax`** as the program elaborates it, `S` the variable `0`: `P(F(S)) trans ⊑ trans F(P(S))`. -/
+theorem Tm.transLax_den {A B : Obj} {k₁ k₂ k₃ k₄ : Nat} {c₁ c₂ c₃ c₄ : Lean.Name}
+    {cv₁ cv₂ cv₃ cv₄ : Option Lean.Name} {os₁ os₂ os₃ os₄ : List Obj} (ρ : Val) :
+    Core.Rel.le
+      (Tm.den ρ ((Tm.pCall k₁ c₁ cv₁ os₁ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).comp
+        (Tm.transCall k₂ c₂ cv₂ os₂ B)))
+      (Tm.den ρ ((Tm.transCall k₃ c₃ cv₃ os₃ A).comp
+        ((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg (Tm.pCall k₄ c₄ cv₄ os₄ (Tm.var 0 : Tm A B))))) := by
+  refine Core.Rel.le_iff.2 fun xss zs h => ?_
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.comp, Tm.pCall_den, Tm.transCall, Tm.fold1CallAt_den] at h ⊢
+  obtain ⟨yss, ⟨hP1, hP2⟩, hz⟩ := h
+  obtain ⟨hne, hlen, hcol⟩ := transCols_of_fold1 ρ yss zs hz
+  have hxne : xss ≠ [] := by
+    obtain ⟨ys, hys⟩ := List.exists_mem_of_ne_nil yss hne
+    obtain ⟨xs, hxs, -⟩ := hP1 ys hys
+    exact List.ne_nil_of_mem hxs
+  obtain ⟨ws, hws⟩ := fold1_exists_trans ρ xss hxne
+  obtain ⟨-, hlenX, hcolX⟩ := transCols_of_fold1 ρ xss ws hws
+  refine ⟨ws, hws, (mapDen_iff _ _ _).2 ?_⟩
+  have hiff : ∀ t, (∀ xs ∈ xss, t < xs.length) ↔ (∀ ys ∈ yss, t < ys.length) := fun t =>
+    ⟨fun h ys hys => by
+      obtain ⟨xs, hxs, hm⟩ := hP1 ys hys
+      rw [((mapDen_iff _ _ _).1 hm).1]; exact h xs hxs,
+     fun h xs hxs => by
+      obtain ⟨ys, hys, hm⟩ := hP2 xs hxs
+      rw [← ((mapDen_iff _ _ _).1 hm).1]; exact h ys hys⟩
+  have hlenEq : zs.length = ws.length := by
+    refine Nat.le_antisymm (Nat.le_of_not_lt fun hlt => ?_) (Nat.le_of_not_lt fun hlt => ?_)
+    · exact absurd ((hlenX _).2 ((hiff _).2 ((hlen _).1 hlt))) (Nat.lt_irrefl _)
+    · exact absurd ((hlen _).2 ((hiff _).1 ((hlenX _).1 hlt))) (Nat.lt_irrefl _)
+  refine ⟨hlenEq, fun t ht ht' => ⟨fun c hc => ?_, fun a ha => ?_⟩⟩
+  · obtain ⟨ys, hys, hyt⟩ := ((hcol t ht').2 c).1 hc
+    obtain ⟨xs, hxs, hm⟩ := hP1 ys hys
+    obtain ⟨hl, hrel⟩ := (mapDen_iff _ _ _).1 hm
+    obtain ⟨hty, hyc⟩ := List.getElem?_eq_some_iff.1 hyt
+    refine ⟨xs[t]'(by omega), ((hcolX t ht).2 _).2 ⟨xs, hxs, List.getElem?_eq_getElem _⟩, ?_⟩
+    have := hrel t (by omega) hty
+    rw [hyc] at this
+    exact this
+  · obtain ⟨xs, hxs, hxt⟩ := ((hcolX t ht).2 a).1 ha
+    obtain ⟨ys, hys, hm⟩ := hP2 xs hxs
+    obtain ⟨hl, hrel⟩ := (mapDen_iff _ _ _).1 hm
+    obtain ⟨htx, hxa⟩ := List.getElem?_eq_some_iff.1 hxt
+    refine ⟨ys[t]'(by omega), ((hcol t ht').2 _).2 ⟨ys, hys, List.getElem?_eq_getElem _⟩, ?_⟩
+    have := hrel t htx (by omega)
+    rw [hxa] at this
+    exact this
 
 end Rel.Lang
