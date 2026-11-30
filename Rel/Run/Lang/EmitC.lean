@@ -1736,14 +1736,16 @@ def lamB (B : Obj) (n : Nat) (X : Cols) (R : TabB) : Bld TabB := funV n X [R] fu
   let (k, g, f, p) ← ascSeenB N (← concatB N n r.n sh X r.key)
   let nc ← constB N (← u64B n)
   let cD ← scatterB .add N g (← mapB .lt N p nc) k
-  let lo ← mapB .add k f cD
-  let hi ← mapB .add k f (← scatterB .add N g (← wordsB N 1) k)
-  let (M, sel) ← whereB k (← mapB .lt k (← wordsB k 0) cD)
-  let iD ← gatherB M (← gatherB M sel k f) N p
   let pay ← ite (← call1 (kernel% USize.decEq) #[r.n, ← lit (.size 0)]) (do pure (#[r.n] ++ (← regsOf r.val).toArray))
     (do
       let ix ← mapB .max N (← mapB .sub N p nc) (← wordsB N 0)
       pure (#[N] ++ (← regsOf (← gatherCols N ix r.n r.val)).toArray))
+  let m ← constB k (← u64B (← nth pay 0 "if"))
+  -- bounds index the payload: clamped to its row count they are [0, 0) at r.n = 0, and unchanged otherwise (≤ N rows)
+  let lo ← mapB .min k (← mapB .add k f cD) m
+  let hi ← mapB .min k (← mapB .add k f (← scatterB .add N g (← wordsB N 1) k)) m
+  let (M, sel) ← whereB k (← mapB .lt k (← wordsB k 0) cD)
+  let iD ← gatherB M (← gatherB M sel k f) N p
   let (pv, _) ← withRegs r.val (pay.toList.drop 1)
   canonT ⟨M, ← gatherCols M iD n X,
     [.arr "" (← nth pay 0 "if") (← gatherB M sel k lo) (← gatherB M sel k hi) (← repath B ".e" pv)]⟩
