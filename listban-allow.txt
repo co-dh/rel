@@ -37,13 +37,11 @@ Rel.Lang.Embed.define
 Rel.Lang.Embed.diskOf
 Rel.Lang.Embed.holes
 Rel.Lang.Embed.homesOf
-Rel.Lang.Embed.laxDecl
 Rel.Lang.Embed.litItem
 Rel.Lang.Embed.obj
 Rel.Lang.Embed.params
 Rel.Lang.Embed.prim
 Rel.Lang.Embed.program
-Rel.Lang.Embed.proofOf
 Rel.Lang.Embed.stmt
 Rel.Lang.Embed.theoremDecl
 Rel.Lang.Expand.Registry.call?
