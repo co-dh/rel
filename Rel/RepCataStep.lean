@@ -994,4 +994,102 @@ theorem cataStep_T_holds {B : Obj} {N W T : Tab (.atom .i64) B} {a : USize} {kk 
   · rw [← hk]; exact (shiftKey_row hc hm hy i)
   · rw [hk, ← hk']; exact (shiftKey_row hc hm hy i)
 
+/-- **`Vals.nub` does not add rows**: `sel` of `nub_sorted` is injective (`nub_distinct`). -/
+theorem Vals.nub_n_le {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
+    (hw : Vals.WF x) : r.1.toNat ≤ n.toNat := by
+  obtain ⟨es, -, -, -, -, -, -, -, hes, -⟩ := Vals.nub_ok h
+  obtain ⟨sel, hsel, -⟩ := Vals.nub_sorted h hes
+  have inj : Function.Injective sel := fun j j' e =>
+    Decidable.byContradiction fun hne => Vals.nub_distinct h hw hne (by rw [hsel, hsel, e])
+  let g (i : Nat) : Nat := if h : i < r.1.toNat then (sel ⟨i, h⟩).1 else 0
+  have := nodup_length_le (l₁ := (List.range r.1.toNat).map g) (l₂ := List.range n.toNat)
+    (List.pairwise_map.2 (List.nodup_range.imp_of_mem fun {a b} ha hb hne e => hne (by
+      have ha := List.mem_range.1 ha
+      have hb := List.mem_range.1 hb
+      simp only [g, dif_pos ha, dif_pos hb] at e
+      exact congrArg Fin.val (inj (Fin.ext e))))) fun x hx => by
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hx
+      have hi := List.mem_range.1 hi
+      simp only [g, dif_pos hi]
+      exact List.mem_range.2 (sel _).2
+  simpa using this
+
+/-- **`Tab.canon` does not add rows.** -/
+theorem Tab.canon_n_le {k v : Obj} {R t : Tab k v} (h : R.canon = .ok t) (hR : R.WF) : t.n.toNat ≤ R.n.toNat := by
+  unfold Tab.canon at h
+  cases hn : Vals.nub (A := .prod k v) (R.key, R.val) with
+  | error e => simp [hn, Functor.map, Except.map] at h
+  | ok y =>
+    simp only [hn, Functor.map, Except.map, Except.ok.injEq] at h
+    subst h; exact Vals.nub_n_le hn hR
+
+/-- **`Tab.comp` answers on fewer than `2^63` rows** (its answer is a `canon`, `comp_canon`; `canon_n_le`, `canon_n_lt`). -/
+theorem Tab.comp_n_lt {A B C : Obj} {R : Tab A B} {S : Tab B C} {T : Tab A C} (h : R.comp S = .ok T) (hR : R.WF)
+    (hS : S.WF) : T.n.toNat < 2 ^ 63 := by
+  obtain ⟨U, hU, wU, -⟩ := Tab.comp_canon h hR hS
+  exact Nat.lt_of_le_of_lt (Tab.canon_n_le hU wU) (Tab.canon_n_lt hU)
+
+/-- **`TL` of `Tab.cataRelStep` is `Tab.WF`**: its key is an `Arr`; its value is `rollF` over the leaf shapes (every one of arity `0`, so
+the count sum is `0 * nl`) and `none0`, by `Tab.rollF_wf`. `hpl` is `F.places < 2^63`. -/
+theorem cataStep_wL {F : Lang.PF Obj true} {B : Obj} {c nl : USize} {Sl : Lang.PF.Cols false F c}
+    {ms kk o' pl z : Enc} {none0 : Vals B 0} {gl : ValsB false (F.app fun _ => .one) nl} {kl : Arr .i64 nl}
+    {RL : Vals (F.app fun _ => B) nl} {W : Tab (.atom .i64) B} (wW : W.WF) (hSl : Lang.PF.WFOn Sl fun _ => True)
+    (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
+    (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
+    (hmn : hasNul ms = false) (hkk : colConst c 0 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
+    (hw : whereCol c o' = .ok (nl, pl)) (hnone0 : ValsB.gather 0 z W.val = .ok none0)
+    (hgl : ValsB.gather nl pl (Lang.PF.toV Sl) = .ok gl) (hRL : Tab.rollF (B := B) (Lang.PF.ofV gl) none0 = .ok RL)
+    (hpl : F.places < 2 ^ 63) (h64 : System.Platform.numBits = 64) :
+    Tab.WF (⟨nl, kl, RL⟩ : Tab (.atom .i64) (F.app fun _ => B)) := by
+  have h1 := (onEq_ar (ar := fun r => F.Sh.2 (Lang.PF.row Sl r)) hlt hw64 hmn hkk hm hw).1
+  have hd : ∀ j' < nl.toNat, Lang.PF.cntAt (Lang.PF.ofV (G := F) gl) j' = 0 := fun j' hj' => by
+    obtain ⟨r, hr, h0⟩ := h1 j' hj'
+    obtain ⟨i, hi, hrow⟩ := shapeGather_row hgl ⟨j', hj'⟩
+    have : i = r := Fin.ext (hi.symm.trans hr)
+    subst this
+    simp only [Lang.PF.cntAt, dif_pos hj']
+    rw [hrow]; exact h0
+  refine ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], Tab.rollF_wf (Lang.PF.ofV gl) none0 RL hRL
+    (Vals.gather_wf hnone0 wW.2) (shapeGather_wf hgl hSl) ?_ (by simpa using hpl) h64⟩
+  rw [sum_range_const _ hd]; simp
+
+/-- **`TU` of `Tab.cataRelStep` is `Tab.WF`**: its key is `P`'s (`Tab.comp_wf`); its value is `rollF` over the node shapes (every one of
+arity `1`, read off `cataStep_TU_rows` and the gather's index word, so the count sum is `1 * P.n`) and `P.val`, by `Tab.rollF_wf`.
+`hpP` is `F.places + P.n < 2^63` (the guard of `Tab.cataRelStep` after `P`). -/
+theorem cataStep_wU {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.PF.Cols false F c}
+    {ms kk o' pu sl g kc ck : Enc} {a' : USize} {ku kck : Arr .i64 nu} {what1 what2 : String}
+    {P : Tab (.atom .i64) B} {gu : ValsB false (F.app fun _ => .one) P.n} {RU : Vals (F.app fun _ => B) P.n}
+    {W : Tab (.atom .i64) B} (wW : W.WF) (hSl : Lang.PF.WFOn Sl fun _ => True)
+    (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
+    (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
+    (hmn : hasNul ms = false) (hkk : colConst c 1 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
+    (hw : whereCol c o' = .ok (nu, pu)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
+    (hslw : ∀ r : Fin c.toNat, (raw .i64 c sl)[r.1]?.getD 0 = (sw r).toUInt64)
+    (hg : kgather nu pu c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc) (hck : colMap .add nu g kc = .ok ck)
+    (hku : Arr.of .i64 nu pu what1 = .ok ku) (hkck : Arr.of .i64 nu ck what2 = .ok kck)
+    (hP : Tab.comp (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) W = .ok P)
+    (hgu : ValsB.gather P.n P.key.enc (Lang.PF.toV Sl) = .ok gu)
+    (hRU : Tab.rollF (B := B) (Lang.PF.ofV gu) P.val = .ok RU)
+    (hpP : F.places + P.n.toNat < 2 ^ 63) (h64 : System.Platform.numBits = 64) :
+    Tab.WF (⟨P.n, P.key, RU⟩ : Tab (.atom .i64) (F.app fun _ => B)) := by
+  have wR : Tab.WF (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) :=
+    ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn]⟩
+  have wP := Tab.comp_wf hP wR wW
+  have hPn : P.n.toNat < 2 ^ 63 := Tab.comp_n_lt hP wR wW
+  have hd : ∀ j' < P.n.toNat, Lang.PF.cntAt (Lang.PF.ofV (G := F) gu) j' = 1 := fun j' hj' => by
+    obtain ⟨q, h0, hk, -, -⟩ := cataStep_TU_rows wW hlt hw64 hmn hkk hm hw hsl sw hslw hg hkc hck hku hkck hP hgu hRU hPn h64
+      ⟨j', hj'⟩
+    obtain ⟨q', hq', hrow⟩ := shapeGather_row hgu ⟨j', hj'⟩
+    have e2 : P.key.row ⟨j', hj'⟩ = ((raw .i64 P.n P.key.enc)[j']?.getD 0).toInt64 := Arr.get_i64 _ _
+    have hword : (raw .i64 P.n P.key.enc)[j']?.getD 0 = q.1.toUInt64 := toInt64_inj (by rw [← e2, hk]; rfl)
+    have hqc : q.1 < 2 ^ 64 := by
+      have := q.2; have := c.toNat_lt_size; rw [USize.size_eq_two_pow, h64] at this; omega
+    have : q' = q := Fin.ext (by
+      rw [← hq', hword]; simp [Nat.mod_eq_of_lt hqc])
+    subst this
+    simp only [Lang.PF.cntAt, dif_pos hj']
+    rw [hrow]; exact h0
+  refine ⟨wP.1, Tab.rollF_wf (Lang.PF.ofV gu) P.val RU hRU wP.2 (shapeGather_wf hgu hSl) ?_ hpP h64⟩
+  rw [sum_range_const _ hd]; simpa using hPn
+
 end Rel
