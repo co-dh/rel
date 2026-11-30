@@ -5576,5 +5576,14 @@
     "what": "把运行路径上两处整列解码改成只读单个元素，让 decode 检查通过，然后才能 push。",
     "deps": [],
     "sha": "1e338a6"
+  },
+  {
+    "id": "CYL-SIMP",
+    "mark": "○",
+    "content": "CYL-SIMP: simplify `Rel/Programs/Cylinder.lean` now that fix F, functor laws at a declared functor and the fold sugar have landed.",
+    "note": "Owner 2026-11-30: 「push 以后，cylinder 程序把它简化一下」. Keep cylLaws and the book-run tests; cut what the new language features make redundant.",
+    "what": "借助刚落地的 fix F、函子定律引用和 fold 简写，把 cylinder 程序写短，定理和书上的运行结果不变。",
+    "deps": [],
+    "sha": null
   }
 ]
