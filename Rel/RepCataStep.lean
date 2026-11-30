@@ -688,4 +688,102 @@ theorem onEq_ar {c K : USize} {ms kk o' o : Enc} {k : UInt64} {ar : Fin c.toNat 
   · obtain ⟨j, hj, hjr⟩ := h2 r.1 (List.mem_filter.2 ⟨List.mem_range.2 r.2, (e r).2 hr⟩)
     exact ⟨j, hj, hjr⟩
 
+/-- **The leaf rows `TL` of `Tab.cataRelStep`**: row `j` of the rolled leaves is the shape row `q` listed at word `j` of the
+`on 0 .eq` selection `pl`, which has no `X` place, joined to no children (`rollF` with `d = 0`). -/
+theorem cataStep_TL_rows {F : Lang.PF Obj true} {B : Obj} {c nl : USize} {Sl : Lang.PF.Cols false F c}
+    {ms kk o' pl : Enc} {z : Enc} {none0 : Vals B 0} {gl : ValsB false (F.app fun _ => .one) nl}
+    {RL : Vals (F.app fun _ => B) nl} {W : Tab (.atom .i64) B} (wW : W.WF)
+    (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
+    (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
+    (hmn : hasNul ms = false) (hkk : colConst c 0 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
+    (hw : whereCol c o' = .ok (nl, pl)) (_hz : colConst 0 0 = .ok z) (hnone0 : ValsB.gather 0 z W.val = .ok none0)
+    (hgl : ValsB.gather nl pl (Lang.PF.toV Sl) = .ok gl) (hRL : Tab.rollF (B := B) (Lang.PF.ofV gl) none0 = .ok RL)
+    (h64 : System.Platform.numBits = 64) (j : Fin nl.toNat) :
+    ∃ q : Fin c.toNat, ((raw .i64 nl pl)[j.1]?.getD 0).toNat = q.1 ∧ F.Sh.2 (Lang.PF.row Sl q) = 0 ∧
+      ∀ hc : ([] : List B.El).length = F.Sh.2 (Lang.PF.row Sl q),
+        ValsB.row RL j = F.toEl (F.join (Lang.PF.row Sl q) [] hc) := by
+  have h1 := (onEq_ar (ar := fun r => F.Sh.2 (Lang.PF.row Sl r)) hlt hw64 hmn hkk hm hw).1
+  have key : ∀ j : Fin nl.toNat, ∃ q : Fin c.toNat, ((raw .i64 nl pl)[j.1]?.getD 0).toNat = q.1 ∧
+      F.Sh.2 (Lang.PF.row Sl q) = 0 ∧ Lang.PF.row (Lang.PF.ofV (G := F) gl) j = Lang.PF.row Sl q := fun j => by
+    obtain ⟨r, hr, h0⟩ := h1 j.1 j.2
+    obtain ⟨i, hi, hrow⟩ := shapeGather_row hgl j
+    have : i = r := Fin.ext (by omega)
+    subst this
+    exact ⟨i, hi, h0, hrow⟩
+  have hC : Vals.WF none0 := Vals.gather_wf hnone0 wW.2
+  have hd : ∀ j' < nl.toNat, Lang.PF.cntAt (Lang.PF.ofV (G := F) gl) j' = 0 := fun j' hj' => by
+    obtain ⟨q, -, h0, hrow⟩ := key ⟨j', hj'⟩
+    simp only [Lang.PF.cntAt, dif_pos hj']
+    rw [hrow]; exact h0
+  have := Tab.rollF_row_const (Lang.PF.ofV (G := F) gl) none0 RL hRL hC 0 hd (by simp) h64 j
+  obtain ⟨q, hq, h0, hrow⟩ := key j
+  refine ⟨q, hq, h0, fun hc => ?_⟩
+  rw [this]
+  simp only [hrow, h0]
+  rfl
+
+/-- **The node rows `TU` of `Tab.cataRelStep`**: row `i` of `P = comp (pu, child keys) W` is a node `q` (key `keyN q`) with one
+child, whose child key `keyN (a' + sw q)` holds in `W` at the row's value `x`; the rolled row is the shape row `q` joined to `[x]`
+(`rollF` with `d = 1`). `sw q` is the arity prefix sum word of `sl` at `q`. -/
+theorem cataStep_TU_rows {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.PF.Cols false F c}
+    {ms kk o' pu sl g kc ck : Enc} {a' : USize} {ku kck : Arr .i64 nu} {what1 what2 : String}
+    {P : Tab (.atom .i64) B} {gu : ValsB false (F.app fun _ => .one) P.n} {RU : Vals (F.app fun _ => B) P.n}
+    {W : Tab (.atom .i64) B} (wW : W.WF)
+    (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
+    (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
+    (hmn : hasNul ms = false) (hkk : colConst c 1 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
+    (hw : whereCol c o' = .ok (nu, pu)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
+    (hslw : ∀ r : Fin c.toNat, (raw .i64 c sl)[r.1]?.getD 0 = (sw r).toUInt64)
+    (hg : kgather nu pu c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc) (hck : colMap .add nu g kc = .ok ck)
+    (hku : Arr.of .i64 nu pu what1 = .ok ku) (hkck : Arr.of .i64 nu ck what2 = .ok kck)
+    (hP : Tab.comp (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) W = .ok P)
+    (hgu : ValsB.gather P.n P.key.enc (Lang.PF.toV Sl) = .ok gu)
+    (hRU : Tab.rollF (B := B) (Lang.PF.ofV gu) P.val = .ok RU)
+    (hPn : P.n.toNat < 2 ^ 63) (h64 : System.Platform.numBits = 64) (i : Fin P.n.toNat) :
+    ∃ q : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl q) = 1 ∧ P.key.row i = keyN q.1 ∧
+      W.Holds (keyN (a'.toNat + sw q)) (P.val.row i) ∧
+      ∀ hc : [P.val.row i].length = F.Sh.2 (Lang.PF.row Sl q),
+        ValsB.row RU i = F.toEl (F.join (Lang.PF.row Sl q) [P.val.row i] hc) := by
+  have h1 := (onEq_ar (ar := fun r => F.Sh.2 (Lang.PF.row Sl r)) hlt hw64 hmn hkk hm hw).1
+  have wR : Tab.WF (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) :=
+    ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn]⟩
+  have wP := Tab.comp_wf hP wR wW
+  have hadd : ∀ x y : UInt64, (x + y).toInt64 = x.toInt64 + y.toInt64 := fun x y => by
+    apply Int64.toBitVec_inj.1; simp only [UInt64.toInt64, Int64.toBitVec_add]; exact UInt64.toBitVec_add
+  have key : ∀ i : Fin P.n.toNat, ∃ q : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl q) = 1 ∧ P.key.row i = keyN q.1 ∧
+      W.Holds (keyN (a'.toNat + sw q)) (P.val.row i) ∧ Lang.PF.row (Lang.PF.ofV (G := F) gu) i = Lang.PF.row Sl q := fun i => by
+    obtain ⟨b, ⟨j, hj1, hj2⟩, hW⟩ := (Tab.comp_holds hP wR wW (P.key.row i) (P.val.row i)).1 ⟨i, rfl, rfl⟩
+    obtain ⟨r, hr, h0⟩ := h1 j.1 j.2
+    obtain ⟨q, hq, hrow⟩ := shapeGather_row hgu i
+    have hku' := Arr.of_enc hku
+    have hkck' := Arr.of_enc hkck
+    have e1 : ku.get j = (((raw .i64 nu pu)[j.1]?.getD 0)).toInt64 := by rw [Arr.get_i64, hku']
+    have e2 : P.key.row i = ((raw .i64 P.n P.key.enc)[i.1]?.getD 0).toInt64 := Arr.get_i64 _ _
+    have e3 : ((raw .i64 nu pu)[j.1]?.getD 0) = ((raw .i64 P.n P.key.enc)[i.1]?.getD 0) := by
+      have : ku.get j = P.key.row i := hj1
+      rw [e1, e2] at this
+      exact toInt64_inj this
+    have hqr : q = r := Fin.ext (by rw [← hq, ← e3]; exact hr)
+    subst hqr
+    have hwd : ((raw .i64 nu pu)[j.1]?.getD 0) = q.1.toUInt64 := by rw [← hr]; simp
+    refine ⟨q, by simpa using h0, ?_, ?_, hrow⟩
+    · rw [e2, ← e3, hwd]; rfl
+    · have e4 : kck.get j = ((raw .i64 nu ck)[j.1]?.getD 0).toInt64 := by rw [Arr.get_i64, hkck']
+      obtain ⟨hc1, -⟩ := childKey_word hsl hg hkc hck j.1 j.2
+      have hb : b = kck.get j := hj2.symm
+      rw [hb] at hW
+      rw [e4, hc1, hr, hslw q, hadd] at hW
+      rw [← keyN_add (sw q) a']
+      exact hW
+  have hd : ∀ j' < P.n.toNat, Lang.PF.cntAt (Lang.PF.ofV (G := F) gu) j' = 1 := fun j' hj' => by
+    obtain ⟨q, h0, -, -, hrow⟩ := key ⟨j', hj'⟩
+    simp only [Lang.PF.cntAt, dif_pos hj']
+    rw [hrow]; exact h0
+  have := Tab.rollF_row_const (Lang.PF.ofV (G := F) gu) P.val RU hRU wP.2 1 hd (by simpa using hPn) h64 i
+  obtain ⟨q, h0, hk, hH, hrow⟩ := key i
+  refine ⟨q, h0, hk, hH, fun hc => ?_⟩
+  have hrs : P.val.rowsAt (1 * i.1) 1 = [ValsB.row P.val i] := by simp [Vals.rowsAt, i.2]
+  rw [this]
+  simp only [hrow, h0, hrs]
+
 end Rel
