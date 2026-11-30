@@ -4944,10 +4944,14 @@
       "FIXF-7",
       "FIXF-10",
       "FIXF-11",
-      "FIXF-12"
+      "FIXF-12",
+      "FIXF-R1",
+      "FIXF-R2",
+      "FIXF-R4",
+      "FIXF-R5"
     ],
     "content": "目标：<code>fix F</code> 的值进程序（步 6、7、10–12）：值是 <code>arr</code> 布局的节点行（P1 U、P2 E、P9 V），<code>⦇h⦈</code> 按层运行，且已证 <code>= ⟦hylo(α°, h)⟧</code>",
-    "note": "",
+    "note": "Owner decisions 2026-11-30 (D A G K M): (D) a tree `⦇h⦈` where the fused level run does not apply runs on the node path `GenK.hylo`; goal B closes with the acceptance program (FIXF-R1, R2, R4, R5), the fused run at many places (FIXF-R6, R7) follows as an optimisation. (A) `d − d[lo]` is the preorder depth becomes a `ValsB.WFOn` clause (FIXF-R2). (G) the native/C plan layout of fix F columns (`Plan.colsOf` at `.fix`, EmitC.lean:1026) is deferred. (K) keep `Obj.fix`. (M) keep the matchers in `Tm.gen`, no `Tm` constructor `cata`. Dispatch rules: (1) a step is done when a named `rel_program` line prints or tests, not when a declaration exists; (2) a column or field named in a step carries its definition in the step text; (3) a `throw` that says \"needs the owner's approval\" opens a question in `questions.json` in the same commit; (4) a restriction added to a run path (`places ≤ 1`) is written into the item's `note` as an open piece; (5) two sub-steps of one item that touch one file run in sequence, not in parallel.",
     "what": "让一棵树可以作为值放进列里：树按前序存成一段数组，折叠按层从深到浅计算，并证明算出的结果就是折叠的数学定义。"
   },
   {
@@ -5046,9 +5050,8 @@
       "FIXF-11"
     ],
     "content": "步 8：对象参数、<code>fix( )</code>、<code>G(R)</code>、<code>φ : G₁ ⇝ G₂</code>；B&amp;dM §2.6 例子（<code>(+m)</code> <code>even</code> <code>≥</code>）作为程序；relator 与 lax 定律对 <code>G</code> 陈述",
-    "note": "bcf7425 φ:G₁⇝G₂ done; FIXF-8a running: obj G(X), G(R), fix(G), numbered PF positions; FIXF-8b next: B&dM §2.6 programs + relator/lax laws on G 8a merged 71fab8a (obj G(X), fix(G), G(R)); 8b next: B&dM §2.6 (+m), even, ≥. | 2026-11-29 8b-2 blocked: α/⦇⦈ at non-list fix(N) has no GenK lowering (= FIXF-10) and no fold-cancel lemma at fix F (= FIXF-11); draft /data/tmp/BdM2_6Ord.draft.lean; also α under inl/inr needs explicit α(N(T),T)",
-    "what": "加声明函子的语法和 lax natural 的陈述形式，用书里的例子（加 m、偶数、≥）写成程序。",
-    "hold": "8a merged 71fab8a; 8b waits on FIXF-10 (fold lowering at non-list fix) and FIXF-11 (fold-cancel at fix F)"
+    "note": "8a 71fab8a, 8b 5e6eccd ec6c69b, 8c 6262415 merged; open: relator and lax laws stated on a declared `G` (the index has `prefixLax` on the list `F` only, bcf7425; that clause joins FIXF-R4)",
+    "what": "加声明函子的语法和 lax natural 的陈述形式，用书里的例子（加 m、偶数、≥）写成程序。"
   },
   {
     "id": "FIXF-9",
@@ -5071,9 +5074,8 @@
       "FIXF-7"
     ],
     "content": "步 10：<code>Tab.cataRounds</code>：<code>⦇h⦈</code> 在 <code>fix F</code> 列上按层运行（函数快路与关系路）；<code>Tab.parents</code> 只给检查与显示",
-    "note": "; step2 partial 5e6049a: Tab.cataRounds + cataRounds_holds; c1 childCount and c2 rollF dispatched; c3 level structure from d (expand/kgather as alphaDepth) and GenK.cata/cata_sound after; check cataUP_den direction (hyloUP .2, Lambek:207); 10b alphaConv merged 970a467 (α° via Tab.alphaConv, convInj; Lambek now a module); c2 rollF merged 27e1dbc (X+atom band refused; rollCnt to unify with c1 childCount); c2p rollF spec proof dispatched; c1 nX/childCount + nX_spec/childCount_spec merged 29e4ded, rollCnt unified into nX; c2p partial 1bb32d4 (rollF_unfold); c2q dispatched: rebase onto nX + rollGo row lemma + rollF row theorem",
-    "what": "实现树上的折叠：从最深一层往上，每层用现有的五个 kernel 一次算完。",
-    "hold": "step order: after FIXF-8 remainder and FIXF-9 (fix plan layout); 80% auto-dispatch stopped by owner 2026-11-27"
+    "note": "run path = `GenK.cata` for `F.places ≤ 1` (973dd15); open: `α°` and fused run at ≥ 2 places (FIXF-R1, FIXF-R6, FIXF-R7)",
+    "what": "实现树上的折叠：从最深一层往上，每层用现有的五个 kernel 一次算完。"
   },
   {
     "id": "FIXF-11",
@@ -5084,14 +5086,17 @@
       "FIXF-10"
     ],
     "content": "步 11：定理 <code>cataRounds</code> 结果 <code>= ⟦hylo(α°, h)⟧</code>；<code>treeCheck ⟹ TreeOK</code>；<code>α</code> <code>α°</code> 保持 <code>TreeOK</code>",
-    "note": "11a–11j merged (a6934fb: Tab.cataRel_cells, level fold on cell root = foldRel of cell slice); left: empty cells, consumer = FIXF-10d GenK.cata_sound",
+    "note": "level, forest, slice lemmas general in `F`; `cata_sound` consumed at `GenSound.lean:1589`",
     "what": "证明按层折叠算出的结果等于折叠的数学定义，并证明格式检查通过就真的是一棵树。"
   },
   {
     "id": "FIXF-12",
     "mark": "○",
     "sha": "",
-    "deps": [],
+    "deps": [
+      "FIXF-8",
+      "FIXF-10"
+    ],
     "content": "步 12：<code>T(f)</code>：<code>f</code> 在 payload 上是函数时一遍列 map，定理 <code>= ⟦⦇F(f, 𝟙) α⦈⟧</code>；其余经步 10",
     "note": "",
     "what": "实现树上的 map：当函数作用在节点数据上时，一遍列运算即可，并证明它等于定义。",
@@ -5457,7 +5462,7 @@
     "mark": "▶",
     "what": "列表对象 [A] 定义为 fix(1+A×X)：F 即 type functor，nil/cons 为 initial algebra，cons/concat 方形由 fold 定律推出",
     "content": "owner 2026-11-29 chose F. Design first (fable): how Obj.arr / mapRow become the fix(G) of FIXF-8a while the Arr implementation stays; then pieces.",
-    "note": "LF-1..6d, LF-7 (arch doc 45ad7a9), LF-9 (genFold/qFold as fold1 on fix(NE), 7a3add7), diagram regen b694252, LF-6d (α°α runs on cons/snoc/ne views, 80adab9+1d6e8ca) merged; make check green at 1d6e8ca. Left: LF-8 (optional, catNat as calc); open owner question implicit nil (A/B/C); owner 2026-11-29: implicit nil = B (keep nil explicit); sugar ⦇e,S⦈ for ⦇[e,S]⦈ dispatched (LISTFIX-SUGAR); LISTFIX-SUGAR merged 1aab952",
+    "note": "LF-1..6d, LF-7 (arch doc 45ad7a9), LF-9 (genFold/qFold as fold1 on fix(NE), 7a3add7), diagram regen b694252, LF-6d (α°α runs on cons/snoc/ne views, 80adab9+1d6e8ca) merged; make check green at 1d6e8ca. Left: LF-8 (optional, catNat as calc); open owner question implicit nil (A/B/C); owner 2026-11-29: implicit nil = B (keep nil explicit); sugar ⦇e,S⦈ for ⦇[e,S]⦈ dispatched (LISTFIX-SUGAR); LISTFIX-SUGAR merged 1aab952 | closed at LF-8: optional, not done (not on the tree path; review 2026-11-30)",
     "deps": [],
     "hold": "owner question: implicit nil (A default nil / B keep writing nil / C ne folds only — C done)",
     "sha": "1d6e8ca"
@@ -5473,5 +5478,75 @@
     ],
     "hold": null,
     "sha": "f5866a6"
+  },
+  {
+    "id": "FIXF-R2",
+    "mark": "○",
+    "sha": null,
+    "deps": [],
+    "content": "R2 (decision A): `d` in `ValsB.WFOn` at `.fix`; then drop the per-call `ValsB.treeCheck`.",
+    "note": "Add to the `.fix` arm of `ValsB.WFOn` (`Rel/RepCanon.lean:565-567`, the `_`) the clause: for each owned cell, `d − d[lo]` is the preorder depth of the row (`d[i]` = steps from row i to the root of its tree; the Prop `treeCheck_fix`, `Rel/RepLevels.lean:776-808`, already extracts from a passing check). Producers prove it: `α` (`Vals.alpha_spec`, `Rel/RepAlpha.lean:324-364`), `α°` and `gather` (payload unchanged), `concat` (payload appended), `T(f)` (`d` untouched); `input` keeps the check (1ce661f). Then delete the `ValsB.treeCheck` call in `GenK.cata` (`Rel/Run/Lang/GenK.lean:362`) and in `Tab.treeMap` (`Rel/Run/TreeMap.lean:29`); `α°` (FIXF-R1) never gets one. Fallout: the files of FIXF-7b-7g (`RepCanon`, `RepCols`, `RepStruct`, `RepPack`, `TableIO`); that pass took 20 commits in 70 minutes the first time. Plan: one opus agent lands the clause and the first file, then one sonnet agent per file (sub-steps on one file run in sequence). Before FIXF-R1. Reuses `treeCheck_fix`, `Vals.alpha_spec`.",
+    "what": "让树的列格式本身保证「深度列 d 正确」，运行时不再每次扫描检查。",
+    "hold": null
+  },
+  {
+    "id": "FIXF-R1",
+    "mark": "○",
+    "sha": null,
+    "deps": [
+      "FIXF-R2"
+    ],
+    "content": "R1: `α°` at any `F` (lifts the `places ≤ 1` limit of `Vals.alphaConv`).",
+    "note": "`Vals.alphaConv` (`Rel/Run/Alpha.lean:199-212`), proof `Tab.alphaConv_holds` (`Rel/RepAlpha.lean:778-794`). The throw \"needs the owner's approval\" is stale: Q-FIXD answered D (`d` is the depth, ab681fd), so no stack walk is needed. Traced cell `bin(bin(tip 3, tip 4), tip 5)`, rows 0..4, `d = 0 1 2 2 1`: `d − d[lo] = 0 1 2 2 1`, `{= 1}` rows 1, 4, child cells [1,4) and [4,5) (start: a depth-1 row; end: next start or `hi`). Recipe: relative depth per node row = the first four lines of `Tab.levels` (`Rel/Run/Cata.lean:192-195`: `expand`, `kgather`, `colMap .sub`); child starts = `whereCol` on `dn = 1`; ends = the next start in the same cell, else the cell's `hi`; children as one `fix F` column over the same payload (shared rows, as `cons°`), then `Tab.rollF (B := .fix F)` (`Rel/Run/Cata.lean:121-133`) puts them at the `X` places of the root shape rows (guard at `Rel/Run/Cata.lean:157-162` already runs `rollF` at `B = fix Bin`). `Lang.PF.roll` (`Rel/Run/Alpha.lean:171-196`) stays for `F.places ≤ 1`: it handles the band sum `X + atom`, which `rollGo` refuses (`Rel/Run/Cata.lean:106`); merging the two is a separate piece. Proof: `mem_kids` (`Rel/RepForestShape.lean:140-167`), `slice_kids` (`:422-465`), `Tab.rollF_row` (`Rel/RepCata.lean:912-938`), `treeCheck_fix` (`Rel/RepLevels.lean:776-808`). Premise \"`d` is the depth\" comes from FIXF-R2. Effect: the node path (`GenK.hylo`, `Rel/Run/Lang/GenK.lean:350-357`, sound by `GenK.hylo_sound`, `Rel/Lang/GenKHylo.lean:29-85`) runs `⦇h⦈` at every `F`, relation-valued `h` included; also covers the many-place relation path of §8.7 step 4. Whether anything after `α°` fails on a tree is unmeasured; FIXF-R4 is the test. Opus. Reuses `Tab.levels` prologue, `whereCol`, `Tab.rollF`.",
+    "what": "让「拆根」α° 对任意函子 F 都能运行（今天只支持每行至多一个 X 位置）。",
+    "hold": null
+  },
+  {
+    "id": "FIXF-R4",
+    "mark": "○",
+    "sha": null,
+    "deps": [
+      "FIXF-R1"
+    ],
+    "content": "R4: acceptance program in `Rel/Lang/TestFixCata.lean`, then the `A6_TreeTip` port.",
+    "note": "Done-condition of goal B: binary tree `fix(1 + X×X)`, `two α°`, `leaf ⦇h⦈`, `two ⦇h⦈`, plus one `T(f)` on a non-empty tree elaborates as a `rel_program` with its proof and its `test` lines; it goes into `Rel/Lang/TestFixCata.lean` in the step that makes it pass, then `A6_TreeTip.lean` (\"no row ported\") is ported. Also adds the relator and lax laws stated on a declared `G` (open clause of FIXF-8). Sonnet. Reuses `Tm.cata_cancel_den`, `Tm.cataUP_den`.",
+    "what": "写出并通过验收程序：二叉树上的 α°、⦇h⦈、T(f)，再把 A6_TreeTip 的例子移植过来。",
+    "hold": null
+  },
+  {
+    "id": "FIXF-R5",
+    "mark": "○",
+    "sha": null,
+    "deps": [
+      "FIXF-R1"
+    ],
+    "content": "R5: `print` of a `fix F` value.",
+    "note": "Reuses `ValsB.row` at `.fix`. Sonnet. Needed for the `test` lines of FIXF-R4 to show a tree.",
+    "what": "让 print 能打印一棵树（fix F 的值）。",
+    "hold": null
+  },
+  {
+    "id": "FIXF-R6",
+    "mark": "○",
+    "sha": null,
+    "deps": [
+      "FIXF-R4"
+    ],
+    "content": "R6: theorem for `cataFnStep` (fused run at many places), after R4 passes.",
+    "note": "`Tab.cataFnStep` already rolls any arity: when the level below has one value per node, the children of a level are the whole next level in order, so there is no join. Missing: its theorem (the analogue of `Tab.cataRelStep_rep`, `Rel/RepCataStep.lean:1111-1188`, without `cata_ar_le_one`) and the rounds theorem for its state (one level, not all levels: the analogue of `Tab.cataRounds_levels`, `:1287-1348`). Reuses `Tab.levelShapes_row` (`:92-110`), `levels_children` (`Rel/RepLevels.lean:516-636`), `levels_child_pos` (`:638-664`), `Tab.cataRel_levels_cells` (`Rel/RepCataDen.lean:919-950`), `rollF_row`. Do not generalise `cataRelStep` to many places now (it needs a product of joins per row, `Tab.pair`; its 470 proof lines are one-place; the node path already gives that case its meaning); measure first (architecture §4.5 rule). Opus.",
+    "what": "证明按层折叠的函数快路（每个节点恰一个像）在任意个 X 位置上的定理，作为融合运行的优化。",
+    "hold": null
+  },
+  {
+    "id": "FIXF-R7",
+    "mark": "○",
+    "sha": null,
+    "deps": [
+      "FIXF-R6"
+    ],
+    "content": "R7: `GenK.cata` picks the path; drop `places ≤ 1`.",
+    "note": "`GenK.cata` runs the relation step where `F.places ≤ 1` (today), else the function step; a level where a node has no image or two falls back to the node path (`GenK.hylo`). This is §8.7 step 4 (\"选路\") with the node path as the relation path for many places. Sound by R6 and `GenK.cata_sound`. Sonnet.",
+    "what": "让 GenK.cata 自己选路：一个像用快路，其余回到节点路径，并去掉「至多一个位置」的限制。",
+    "hold": null
   }
 ]
