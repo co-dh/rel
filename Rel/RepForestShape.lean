@@ -1,0 +1,374 @@
+module
+
+public import Rel.RepLevels
+public import Rel.RepCata
+
+@[expose] public section
+
+/-! The shape of a `DepthForest` (FIXF-11f): the extent `size v` of a node's subtree, and the order of its children in
+level `d + 1`. Everything is read off the depth column `dp` and `levels_parents`: a row's depth is at most one more than
+its predecessor's (the scan's closing rule), so the depths between a node and a later row of depth `d + 1` cannot dip to
+`d` without being a row of depth `d`. -/
+
+namespace Rel
+
+/-- The depth of row `i`. -/
+def dp (xs : List (Nat × Nat)) (i : Nat) : Nat := (xs.getD i (0, 0)).1
+
+/-- The rows from the head of `l` that are deeper than `d`. -/
+def runLen (d : Nat) : List (Nat × Nat) → Nat
+  | [] => 0
+  | x :: r => if d < x.1 then runLen d r + 1 else 0
+
+/-- The extent of node `v`'s subtree in preorder: itself and the following rows deeper than it (the rows the scan keeps
+open until a row of depth `≤ dp v` closes them). -/
+def size (xs : List (Nat × Nat)) (v : Nat) : Nat := 1 + runLen (dp xs v) (xs.drop (v + 1))
+
+/-- The children of node `v`: the positions of level `dp v + 1` whose parent is `v`. -/
+def kids (xs : List (Nat × Nat)) (v : Nat) : List Nat :=
+  (levelOf xs (dp xs v + 1)).filter fun c => parentOf xs c == some v
+
+theorem runLen_spec (d : Nat) : ∀ l : List (Nat × Nat), runLen d l ≤ l.length ∧
+    (∀ i < runLen d l, d < (l.getD i (0, 0)).1) ∧ (runLen d l < l.length → (l.getD (runLen d l) (0, 0)).1 ≤ d)
+  | [] => by simp [runLen]
+  | x :: r => by
+    obtain ⟨h1, h2, h3⟩ := runLen_spec d r
+    by_cases hx : d < x.1
+    · simp only [runLen, hx, ↓reduceIte, List.length_cons]
+      refine ⟨by omega, fun i hi => ?_, fun hl => ?_⟩
+      · cases i with
+        | zero => simpa using hx
+        | succ i => simpa using h2 i (by omega)
+      · simpa using h3 (by omega)
+    · simp [runLen, hx]; omega
+
+theorem getD_drop' (xs : List (Nat × Nat)) (n i : Nat) : (xs.drop n).getD i (0, 0) = xs.getD (n + i) (0, 0) := by
+  simp [List.getD_eq_getElem?_getD, List.getElem?_drop]
+
+/-- The extent `e = v + size v` of node `v < |xs|`: rows strictly between `v` and `e` are deeper than `v`, and the row
+`e`, if it exists, is not. -/
+theorem size_spec {xs : List (Nat × Nat)} {v : Nat} (hv : v < xs.length) :
+    v + 1 ≤ v + size xs v ∧ v + size xs v ≤ xs.length ∧ (∀ i, v < i → i < v + size xs v → dp xs v < dp xs i) ∧
+      (v + size xs v < xs.length → dp xs (v + size xs v) ≤ dp xs v) := by
+  obtain ⟨h1, h2, h3⟩ := runLen_spec (dp xs v) (xs.drop (v + 1))
+  simp only [List.length_drop] at h1
+  simp only [getD_drop'] at h2 h3
+  have e : v + size xs v = v + 1 + runLen (dp xs v) (xs.drop (v + 1)) := by simp [size]; omega
+  refine ⟨by simp [size], by omega, fun i hi hi' => ?_, fun hl => ?_⟩
+  · have := h2 (i - (v + 1)) (by omega)
+    rw [show v + 1 + (i - (v + 1)) = i by omega] at this
+    exact this
+  · rw [e] at hl ⊢; exact h3 (by simp only [List.length_drop]; omega)
+
+/-- The scan's depth bounds: the first row's depth is at most the stack's height, and each row is at most one deeper than
+the row before; after rows `xs` the stack is one longer than the last depth. -/
+theorem depthRun_step : ∀ (xs : List (Nat × Nat)) (st st' : List Nat), depthRun st xs = some st' →
+    (∀ x ∈ xs.head?, x.1 ≤ st.length) ∧ (∀ i, i + 1 < xs.length → dp xs (i + 1) ≤ dp xs i + 1) ∧
+      ∀ x ∈ xs.getLast?, st'.length = x.1 + 1
+  | [], st, st', h => by
+    simp only [depthRun, Option.some.injEq] at h
+    simp [h]
+  | (d, a) :: xs, st, st', h => by
+    simp only [depthRun] at h
+    cases hs : depthStep st (d, a) with
+    | none => simp [hs] at h
+    | some s2 =>
+      rw [hs, Option.bind_some] at h
+      obtain ⟨_, _, _, _, _, o6, o7⟩ := depthStep_owe hs
+      obtain ⟨i1, i2, i3⟩ := depthRun_step xs s2 st' h
+      refine ⟨by simpa using o6, fun i hi => ?_, fun x hx => ?_⟩
+      · cases i with
+        | zero =>
+          cases xs with
+          | nil => simp at hi
+          | cons y ys => have := i1 y (by simp); simp only [dp, List.getD_cons_zero, List.getD_cons_succ]; omega
+        | succ i => simpa [dp] using i2 i (by simpa using hi)
+      · cases xs with
+        | nil => simp only [depthRun, Option.some.injEq] at h; subst h; simp at hx; subst hx; simpa using o7
+        | cons y ys => exact i3 x (by simpa using hx)
+
+theorem DepthForest.step {xs : List (Nat × Nat)} (h : DepthForest xs) :
+    ∀ i, i + 1 < xs.length → dp xs (i + 1) ≤ dp xs i + 1 := by
+  obtain ⟨st, hr, _⟩ := h
+  exact (depthRun_step xs [] st hr).2.1
+
+/-- The last position of a filtered `range c` is the last one satisfying `p`. -/
+theorem getLast?_filter_range (p : Nat → Bool) : ∀ c v, ((List.range c).filter p).getLast? = some v ↔
+    v < c ∧ p v = true ∧ ∀ i, v < i → i < c → p i = false
+  | 0, v => by simp
+  | c + 1, v => by
+    rw [List.range_succ, List.filter_append]
+    by_cases hp : p c = true
+    · have e : [c].filter p = [c] := by simp [hp]
+      rw [e, List.getLast?_concat, Option.some.injEq]
+      constructor
+      · rintro rfl; exact ⟨by omega, hp, fun i h1 h2 => by omega⟩
+      · rintro ⟨h1, h2, h3⟩
+        by_cases hvc : v < c
+        · have := h3 c hvc (by omega); rw [hp] at this; cases this
+        · omega
+    · have e : [c].filter p = [] := by simp at hp ⊢; exact hp
+      rw [e, List.append_nil, getLast?_filter_range p c v]
+      constructor
+      · rintro ⟨h1, h2, h3⟩
+        exact ⟨by omega, h2, fun i hi hi' => by
+          by_cases hic : i = c
+          · subst hic; simpa using hp
+          · exact h3 i hi (by omega)⟩
+      · rintro ⟨h1, h2, h3⟩
+        by_cases hvc : v = c
+        · subst hvc; rw [h2] at hp; cases hp rfl
+        · exact ⟨by omega, h2, fun i hi hi' => h3 i hi (by omega)⟩
+
+theorem parentOf_eq_some {xs : List (Nat × Nat)} {c v : Nat} : parentOf xs c = some v ↔
+    v < c ∧ dp xs v + 1 = dp xs c ∧ ∀ i, v < i → i < c → dp xs i + 1 ≠ dp xs c := by
+  unfold parentOf
+  rw [getLast?_filter_range]
+  simp only [dp, beq_iff_eq, beq_eq_false_iff_ne, ne_eq]
+
+/-- A depth that rises by at most one a row is met on the way up: from depth `< t` at `i` to depth `≥ t` at `i + n`. -/
+theorem dp_ivt {xs : List (Nat × Nat)} (hs : ∀ i, i + 1 < xs.length → dp xs (i + 1) ≤ dp xs i + 1) {t : Nat} :
+    ∀ n i, i + n < xs.length → dp xs i < t → t ≤ dp xs (i + n) → ∃ j, i < j ∧ j ≤ i + n ∧ dp xs j = t
+  | 0, i, _, h1, h2 => by simp at h2; omega
+  | n + 1, i, hl, h1, h2 => by
+    have := hs i (by omega)
+    by_cases he : dp xs (i + 1) = t
+    · exact ⟨i + 1, by omega, by omega, he⟩
+    · obtain ⟨j, a, b, c⟩ := dp_ivt hs (t := t) n (i + 1) (by omega) (by omega) (by rw [show i + 1 + n = i + (n + 1) by omega]; exact h2)
+      exact ⟨j, by omega, by omega, c⟩
+
+/-- **The children of `v`** are the positions of depth `dp v + 1` inside its extent. -/
+theorem mem_kids {xs : List (Nat × Nat)} (h : DepthForest xs) {v : Nat} (hv : v < xs.length) {c : Nat} :
+    c ∈ kids xs v ↔ c < xs.length ∧ dp xs c = dp xs v + 1 ∧ v < c ∧ c < v + size xs v := by
+  obtain ⟨s1, s2, s3, s4⟩ := size_spec hv
+  have hmem : c ∈ kids xs v ↔ (c < xs.length ∧ dp xs c = dp xs v + 1) ∧ parentOf xs c = some v := by
+    simp only [kids, List.mem_filter, levelOf, List.mem_range, beq_iff_eq, dp]
+  rw [hmem]
+  constructor
+  · rintro ⟨⟨hcl, hdc⟩, hpar⟩
+    obtain ⟨hvc, hdv, hbt⟩ := parentOf_eq_some.1 hpar
+    have deeper : ∀ i, v < i → i < c → dp xs v < dp xs i := fun i h1 h2 => by
+      refine Decidable.byContradiction fun hle => ?_
+      have hne := hbt i h1 h2
+      by_cases heq : dp xs i = dp xs v
+      · omega
+      · obtain ⟨j, a, b, hj⟩ := dp_ivt h.step (t := dp xs v) (c - i) i (by omega) (by omega)
+          (by rw [show i + (c - i) = c by omega]; omega)
+        by_cases hjc : j = c
+        · rw [hjc] at hj; omega
+        · exact hbt j (by omega) (by omega) (by omega)
+    refine ⟨hcl, hdc, hvc, ?_⟩
+    refine Decidable.byContradiction fun hce => ?_
+    by_cases hec : v + size xs v = c
+    · have := s4 (by omega); rw [hec] at this; omega
+    · have := deeper (v + size xs v) (by omega) (by omega)
+      have := s4 (by omega); omega
+  · rintro ⟨hcl, hdc, hvc, hce⟩
+    exact ⟨⟨hcl, hdc⟩, parentOf_eq_some.2 ⟨hvc, hdc.symm, fun i h1 h2 => by have := s3 i h1 (by omega); omega⟩⟩
+
+theorem count_map_eq {α β : Type} [BEq β] [LawfulBEq β] (f : α → β) (a : β) :
+    ∀ l : List α, (l.map f).count a = (l.filter fun x => f x == a).length
+  | [] => rfl
+  | x :: l => by
+    by_cases hx : f x = a <;> simp [hx, count_map_eq f a l]
+
+theorem sum_ite_nodup (f : Nat → Nat) (v : Nat) : ∀ l : List Nat, l.Nodup → v ∈ l →
+    (l.map fun i => if i = v then f i else 0).sum = f v
+  | [], _, h => by simp at h
+  | x :: l, hn, hm => by
+    rw [List.nodup_cons] at hn
+    by_cases hx : x = v
+    · subst hx
+      have : (l.map fun i => if i = x then f i else 0) = l.map fun _ => 0 :=
+        List.map_congr_left fun i hi => by simp [show i ≠ x from fun e => hn.1 (e ▸ hi)]
+      simp [this, List.map_const']
+    · have hm' : v ∈ l := by simpa [Ne.symm hx] using hm
+      simp [hx, sum_ite_nodup f v l hn.2 hm']
+
+/-- **The arity is the number of children**: `levels_parents` counts the `some v` among level `dp v + 1`'s parents. -/
+theorem kids_length {xs : List (Nat × Nat)} (h : DepthForest xs) {v : Nat} (hv : v < xs.length) :
+    (kids xs v).length = (xs.getD v (0, 0)).2 := by
+  have e1 : (kids xs v).length = ((levelOf xs (dp xs v)).flatMap fun i =>
+      List.replicate (xs.getD i (0, 0)).2 (some i)).count (some v) := by
+    rw [← levels_parents h (dp xs v), count_map_eq]; rfl
+  have hn : (levelOf xs (dp xs v)).Nodup := List.nodup_range.filter _
+  have hm : v ∈ levelOf xs (dp xs v) := by simp [levelOf, dp, hv]
+  rw [e1, List.count_flatMap]
+  simp only [Function.comp_def, List.count_replicate, beq_iff_eq, Option.some.injEq]
+  exact sum_ite_nodup (fun i => (xs.getD i (0, 0)).2) v _ hn hm
+
+theorem kids_sorted (xs : List (Nat × Nat)) (v : Nat) : (kids xs v).Pairwise (· < ·) :=
+  (List.pairwise_lt_range.filter _).filter _
+
+theorem sorted_lt {l : List Nat} (hl : l.Pairwise (· < ·)) {j x y : Nat} (hx : l[j]? = some x)
+    (hy : l[j + 1]? = some y) : x < y := by
+  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.1 hx
+  obtain ⟨hj', rfl⟩ := List.getElem?_eq_some_iff.1 hy
+  exact List.pairwise_iff_getElem.1 hl j (j + 1) hj hj' (by omega)
+
+/-- In a strictly increasing list, the entry after `x` is the least entry above `x`. -/
+theorem sorted_succ {l : List Nat} (hl : l.Pairwise (· < ·)) {j x y m : Nat} (hx : l[j]? = some x)
+    (hy : l[j + 1]? = some y) (hm : m ∈ l) (hxm : x < m) : y ≤ m := by
+  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.1 hx
+  obtain ⟨hj', rfl⟩ := List.getElem?_eq_some_iff.1 hy
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
+  have hp := List.pairwise_iff_getElem.1 hl
+  by_cases h1 : k ≤ j
+  · by_cases h2 : k = j
+    · subst h2; omega
+    · have := hp k j hk hj (by omega); omega
+  · by_cases h2 : k = j + 1
+    · subst h2; exact Nat.le_refl _
+    · exact Nat.le_of_lt (hp (j + 1) k hj' hk (by omega))
+
+/-- In a strictly increasing list, the entry at index `j` that has no successor is the greatest. -/
+theorem sorted_last {l : List Nat} (hl : l.Pairwise (· < ·)) {j x m : Nat} (hx : l[j]? = some x)
+    (hy : l[j + 1]? = none) (hm : m ∈ l) : m ≤ x := by
+  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.1 hx
+  have hj' : l.length ≤ j + 1 := by simpa using hy
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
+  by_cases h2 : k = j
+  · subst h2; exact Nat.le_refl _
+  · exact Nat.le_of_lt (List.pairwise_iff_getElem.1 hl k j hk hj (by omega))
+
+/-- The first entry of a strictly increasing list is its least. -/
+theorem sorted_first {l : List Nat} (hl : l.Pairwise (· < ·)) {x m : Nat} (hx : l[0]? = some x) (hm : m ∈ l) :
+    x ≤ m := by
+  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.1 hx
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
+  by_cases h2 : k = 0
+  · subst h2; exact Nat.le_refl _
+  · exact Nat.le_of_lt (List.pairwise_iff_getElem.1 hl 0 k hj hk (by omega))
+
+/-- **Siblings are contiguous**: the child after `x` starts where `x`'s subtree ends. -/
+theorem kids_next {xs : List (Nat × Nat)} (h : DepthForest xs) {v : Nat} (hv : v < xs.length) {j x y : Nat}
+    (hx : (kids xs v)[j]? = some x) (hy : (kids xs v)[j + 1]? = some y) : y = x + size xs x := by
+  have hxm := (mem_kids h hv).1 (List.mem_of_getElem? hx)
+  have hym := (mem_kids h hv).1 (List.mem_of_getElem? hy)
+  have hlt := sorted_lt (kids_sorted xs v) hx hy
+  obtain ⟨s1, s2, s3, s4⟩ := size_spec hv
+  obtain ⟨t1, t2, t3, t4⟩ := size_spec hxm.1
+  have hge : x + size xs x ≤ y := Decidable.byContradiction fun hc => by
+    have := t3 y hlt (by omega); omega
+  have hdx := t4 (by omega)
+  have hmem : x + size xs x ∈ kids xs v := by
+    refine (mem_kids h hv).2 ⟨by omega, ?_, by omega, by omega⟩
+    have := s3 (x + size xs x) (by omega) (by omega); omega
+  have := sorted_succ (kids_sorted xs v) hx hy hmem (by omega)
+  omega
+
+/-- **The extent ends with the last child's**: the subtree of `v` closes where its last child's does. -/
+theorem kids_last {xs : List (Nat × Nat)} (h : DepthForest xs) {v : Nat} (hv : v < xs.length) {j x : Nat}
+    (hx : (kids xs v)[j]? = some x) (hy : (kids xs v)[j + 1]? = none) : v + size xs v = x + size xs x := by
+  have hxm := (mem_kids h hv).1 (List.mem_of_getElem? hx)
+  obtain ⟨s1, s2, s3, s4⟩ := size_spec hv
+  obtain ⟨t1, t2, t3, t4⟩ := size_spec hxm.1
+  have hle : x + size xs x ≤ v + size xs v := Decidable.byContradiction fun hc => by
+    have := t3 (v + size xs v) (by omega) (by omega)
+    have := s4 (by omega); omega
+  refine Decidable.byContradiction fun hne => ?_
+  have hdx := t4 (by omega)
+  have hmem : x + size xs x ∈ kids xs v := by
+    refine (mem_kids h hv).2 ⟨by omega, ?_, by omega, by omega⟩
+    have := s3 (x + size xs x) (by omega) (by omega); omega
+  have := sorted_last (kids_sorted xs v) hx hy hmem
+  omega
+
+/-- **The first child is the next row**, when the node has children. -/
+theorem kids_first {xs : List (Nat × Nat)} (h : DepthForest xs) {v : Nat} (hv : v < xs.length)
+    (ha : 0 < (xs.getD v (0, 0)).2) : (kids xs v)[0]? = some (v + 1) := by
+  have hl := kids_length h hv
+  obtain ⟨c, hc⟩ : ∃ c, (kids xs v)[0]? = some c := by
+    cases e : (kids xs v)[0]? with
+    | some c => exact ⟨c, rfl⟩
+    | none => have := List.getElem?_eq_none_iff.1 e; omega
+  have hcm := (mem_kids h hv).1 (List.mem_of_getElem? hc)
+  obtain ⟨s1, s2, s3, s4⟩ := size_spec hv
+  have hs := h.step v (by omega)
+  have hmem : v + 1 ∈ kids xs v := by
+    refine (mem_kids h hv).2 ⟨by omega, ?_, by omega, by omega⟩
+    have := s3 (v + 1) (by omega) (by omega); omega
+  have := sorted_first (kids_sorted xs v) hc hmem
+  rw [hc]; congr 1; omega
+
+/-- **A leaf's extent is itself.** -/
+theorem size_leaf {xs : List (Nat × Nat)} (h : DepthForest xs) {v : Nat} (hv : v < xs.length)
+    (ha : (xs.getD v (0, 0)).2 = 0) : size xs v = 1 := by
+  have hl := kids_length h hv
+  obtain ⟨s1, s2, s3, s4⟩ := size_spec hv
+  refine Decidable.byContradiction fun hne => ?_
+  have hs := h.step v (by omega)
+  have hmem : v + 1 ∈ kids xs v := by
+    refine (mem_kids h hv).2 ⟨by omega, ?_, by omega, by omega⟩
+    have := s3 (v + 1) (by omega) (by omega); omega
+  have := List.length_pos_of_mem hmem
+  omega
+
+/-- **Sibling order is level order** (the form `levels_block_children` states): the children of the `p`-th node `v` of its
+level are the slice of level `dp v + 1` from `s = Σ_{i<p} arity` of length `arity v`, in the same order. -/
+theorem kids_eq_slice {xs : List (Nat × Nat)} (h : DepthForest xs) {v p : Nat} (hp : (levelOf xs (dp xs v))[p]? = some v) :
+    kids xs v = ((levelOf xs (dp xs v + 1)).drop
+      (((levelOf xs (dp xs v)).take p).map fun i => (xs.getD i (0, 0)).2).sum).take (xs.getD v (0, 0)).2 := by
+  have hnd : (levelOf xs (dp xs v)).Nodup := List.nodup_range.filter _
+  obtain ⟨hlt, hv'⟩ := List.getElem?_eq_some_iff.1 hp
+  have hsplit : levelOf xs (dp xs v) = (levelOf xs (dp xs v)).take p ++ v :: (levelOf xs (dp xs v)).drop (p + 1) := by
+    have := List.take_append_drop p (levelOf xs (dp xs v))
+    rw [List.drop_eq_getElem_cons hlt, hv'] at this; exact this.symm
+  have hnd2 := hnd
+  rw [hsplit, List.nodup_append, List.nodup_cons] at hnd2
+  obtain ⟨_, ⟨hvs, _⟩, hdis⟩ := hnd2
+  have e := levels_parents h (dp xs v)
+  have hfl : (levelOf xs (dp xs v)).flatMap (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) =
+      ((levelOf xs (dp xs v)).take p).flatMap (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) ++
+        (List.replicate (xs.getD v (0, 0)).2 (some v) ++
+          ((levelOf xs (dp xs v)).drop (p + 1)).flatMap (fun i => List.replicate (xs.getD i (0, 0)).2 (some i))) := by
+    have := congrArg (fun l => l.flatMap fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) hsplit
+    simp only [List.flatMap_append, List.flatMap_cons] at this; exact this
+  rw [hfl] at e
+  obtain ⟨L1a, L1bc, hL1, hma, hmbc⟩ := List.map_eq_append_iff.1 e
+  obtain ⟨L1b, L1c, hbc, hmb, hmc⟩ := List.map_eq_append_iff.1 hmbc
+  have hlA : L1a.length = (((levelOf xs (dp xs v)).take p).map fun i => (xs.getD i (0, 0)).2).sum := by
+    have := congrArg List.length hma
+    simpa [List.length_flatMap, Function.comp_def] using this
+  have hlB : L1b.length = (xs.getD v (0, 0)).2 := by simpa using congrArg List.length hmb
+  have hA : L1a.filter (fun c => parentOf xs c == some v) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro c hc
+    have := congrArg (fun l => parentOf xs c ∈ l) hma
+    have hm : parentOf xs c ∈ ((levelOf xs (dp xs v)).take p).flatMap
+        (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) := by
+      rw [← hma]; exact List.mem_map_of_mem hc
+    obtain ⟨i, hi, hr⟩ := List.mem_flatMap.1 hm
+    have := (List.mem_replicate.1 hr).2
+    rw [this]
+    simp only [beq_iff_eq, Option.some.injEq]
+    exact fun e => hdis i hi v (by simp) e
+  have hC : L1c.filter (fun c => parentOf xs c == some v) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro c hc
+    have hm : parentOf xs c ∈ ((levelOf xs (dp xs v)).drop (p + 1)).flatMap
+        (fun i => List.replicate (xs.getD i (0, 0)).2 (some i)) := by
+      rw [← hmc]; exact List.mem_map_of_mem hc
+    obtain ⟨i, hi, hr⟩ := List.mem_flatMap.1 hm
+    have := (List.mem_replicate.1 hr).2
+    rw [this]
+    simp only [beq_iff_eq, Option.some.injEq]
+    exact fun e => hvs (e ▸ hi)
+  have hB : L1b.filter (fun c => parentOf xs c == some v) = L1b := by
+    rw [List.filter_eq_self]
+    intro c hc
+    have hm : parentOf xs c ∈ List.replicate (xs.getD v (0, 0)).2 (some v) := by
+      rw [← hmb]; exact List.mem_map_of_mem hc
+    simp [(List.mem_replicate.1 hm).2]
+  unfold kids
+  rw [hL1, hbc, List.filter_append, List.filter_append, hA, hB, hC, List.nil_append, List.append_nil,
+    List.drop_left' hlA, List.take_left' hlB]
+
+/-- The `j`-th child is the level's entry `s + j`: the position `levels_block_children` locates. -/
+theorem kids_getElem? {xs : List (Nat × Nat)} (h : DepthForest xs) {v p j : Nat}
+    (hp : (levelOf xs (dp xs v))[p]? = some v) (hj : j < (xs.getD v (0, 0)).2) :
+    (kids xs v)[j]? = (levelOf xs (dp xs v + 1))[(((levelOf xs (dp xs v)).take p).map fun i => (xs.getD i (0, 0)).2).sum + j]? := by
+  rw [kids_eq_slice h hp, List.getElem?_take, if_pos hj, List.getElem?_drop]
+
+end Rel
+
