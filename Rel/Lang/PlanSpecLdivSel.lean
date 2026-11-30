@@ -143,33 +143,46 @@ theorem code2B_ok (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A : Obj
   obtain ⟨zz, hzz, rr, hrr⟩ := hP N Z hp hZ esZ vsZ pZ kZ gZ fZ hesZ haZ hkZ
   exact code2B_builds hT h63 A hxs hys hx hy h1 h2 hlt hp hZ hsh hesZ haZ hkZ hzz hrr hcZ hdZ hg1 hg2 hfo hkk
 
-/-- The kernel facts `ldivBitsB_builds` leaves open for `Tab.ldivBits R S UB UC`, as `CompBitsPre` does for `compBits`:
-    the `2^63` bounds of the three `code2` joins and of the two `colCat`s over `UC`, `CodePre` of the three joined sides,
-    `bitMatrix`'s plan answers, `colCat`'s answer read as one `kscan .first` stream (`colCatB_builds`' `hk`), and where
-    `whereCol (ka * kc) o` agrees with the plan's `whereB`, `.rdiv`, `.rmod` (`ldivMat`'s output, as `compMat`'s), and the same for the mask of the groups no `R` row holds (`colMap .eq` against a
-    zero column, then `whereCol` of it, whose count `E` also keeps `R.n + E` below `2^63`). -/
-def LdivBitsPre {A B C : Obj} (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop :=
-  R.n.toNat + S.n.toNat < 2 ^ 63 ∧ R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63 ∧
-  (∀ N Z, catRows R.n S.n = .ok N → ValsB.concat N R.key S.key = .ok Z → CodePre Z) ∧
-  (∀ N Z, catRows R.n UB.n = .ok N → ValsB.concat N R.val UB.val = .ok Z → CodePre Z) ∧
-  (∀ N Z, catRows S.n UC.n = .ok N → ValsB.concat N S.val UC.val = .ok Z → CodePre Z) ∧
-  (∀ n na w r c m, bitMatrix n na w r c = .ok m → ∃ wcol mc ac one f1 f2,
-    kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n w.toUInt64 = .ok wcol ∧
-    kscan .mul false .i64 .i64 n none [(n, r), (n, wcol)] [] [] = .ok (mc, f1) ∧
-    kscan .add false .i64 .i64 n none [(n, mc), (n, c)] [] [] = .ok (ac, f2) ∧
-    kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n 1 = .ok one ∧ kscatter .last n ac one (na * w) 0 = .ok m) ∧
-  (∀ n₁ n₂ a b N c, colCat n₁ n₂ a b = .ok (N, c) →
-    ∃ f, kscan .first false .i64 .i64 N none [(n₁, a), (n₂, b)] [] [] = .ok (c, f)) ∧
-  (∀ kb kc o zb zc, Tab.ldivMat R S UB UC = .ok (kb, kc, o, zb, zc) → ∀ M sel, whereCol (kb * kc) o = .ok (M, sel) →
-    WhereAgree (kb * kc) M o sel ∧ ∃ wcol, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) M kc.toUInt64 = .ok wcol ∧
-      (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rdiv, kc.toUInt64)] = .ok d →
-        ∃ f, kscan .div false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f)) ∧
-      (∀ d, colMap .first M sel sel .i64 .i64 [] [(.rmod, kc.toUInt64)] = .ok d →
-        ∃ f, kscan .mod false .i64 .i64 M none [(M, sel), (M, wcol)] [] [] = .ok (d, f))) ∧
-  (∀ kb cnt m, colMap .first kb cnt cnt .i64 .i64 [] [(.eq, 0)] = .ok m →
+/-- **The `colCat` answer as a `kscan .first` stream** (`colCatB_builds`' `hk`): `kscatter`/`.add` of the two shifted
+    columns is one concatenation stream. -/
+def ColCatScan : Prop :=
+  ∀ n₁ n₂ a b N c, colCat n₁ n₂ a b = .ok (N, c) →
+    ∃ f, kscan .first false .i64 .i64 N none [(n₁, a), (n₂, b)] [] [] = .ok (c, f)
+
+/-- The mask `colMap .eq` of a null-free count column against `0` is the plan's `kscan .eq` against the zero column, and
+    `whereCol` of it agrees with the plan's `whereB` (its words are `0`/`1`, `whereCol_agree`). -/
+theorem eqZero_total {kb : USize} {cnt m : Enc} (hc : hasNul cnt = false)
+    (h : colMap .first kb cnt cnt .i64 .i64 [] [(.eq, 0)] = .ok m) :
     (∃ w0 f, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) kb 0 = .ok w0 ∧
       kscan .eq false .i64 .i64 kb none [(kb, cnt), (kb, w0)] [] [] = .ok (m, f)) ∧
-    ∀ E eb, whereCol kb m = .ok (E, eb) → WhereAgree kb E m eb ∧ R.n.toNat + E.toNat < 2 ^ 63)
+    ∀ E eb, whereCol kb m = .ok (E, eb) → WhereAgree kb E m eb := by
+  obtain ⟨md, pk, hk⟩ := colConst_ok kb 0
+  obtain ⟨hs, hv⟩ := colMap_post h
+  have hm := (colMap_closed (by simp [kscanStream]) h (Or.inl rfl)).2.2
+  refine ⟨?_, fun E eb hw => whereCol_agree hs hm (fun i hi => ?_) hw⟩
+  · obtain ⟨f, hf⟩ := colMap_const_kscan (op := .eq) hk h hc
+      (fun w v hv => by
+        simp only [Kernel.Op.eval] at hv ⊢; obtain rfl := Except.ok.inj hv
+        congr 1
+        cases h : (w == 0) <;> cases h' : (0 == w) <;> first | rfl | (exfalso; first
+          | (have e := beq_iff_eq.mp h; subst e; simp at h')
+          | (have e := beq_iff_eq.mp h'; subst e; simp at h)))
+      (fun x y v hv => ⟨_, rfl⟩) (fun _ => by simp [kscanStream]) rfl
+    exact ⟨_, f, (colConst_eq _ _).symm.trans hk, hf⟩
+  · have hv' := hv i hi
+    simp only [Kernel.Op.eval, Except.ok.injEq] at hv'
+    rw [← hv']
+    cases (0 == (cnt.raw .i64 kb)[i]?.getD 0) <;> simp [Kernel.Op.w]
+
+/-- The kernel facts `ldivBitsB_builds` leaves open for `Tab.ldivBits R S UB UC` (`CodePre` of the joined sides,
+    `bitMatrix`'s, `Tab.ofBits`' and the `eq` mask's agreement with the plan are `codePre_total`, `bitMatrixAgree_total`,
+    `matAgree_total`, `eqZero_total`; `R.n + S.n < 2^63` is `compGroups`' guard): the `2^63` bounds of the `code2` joins
+    over `UB`, `UC`, `colCat`'s answer read as one `kscan .first` stream (`colCatB_builds`' `hk`), and the count `E` of
+    the groups no `R` row holds keeping `R.n + E` below `2^63`. -/
+def LdivBitsPre {A B C : Obj} (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop :=
+  R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63 ∧ ColCatScan ∧
+  ∀ kb cnt m E eb, colMap .first kb cnt cnt .i64 .i64 [] [(.eq, 0)] = .ok m → whereCol kb m = .ok (E, eb) →
+    R.n.toNat + E.toNat < 2 ^ 63
 
 /-- **`ldivBitsB` builds `Tab.ldivBits`** (as `compBitsBody_builds`): the chain is `ldivMat`'s binds, each by its `_builds`:
     three `code2B`, `USize.add`, `scatterB`, `mapB`, `whereB`, four `colCatB`, `csrB`, `bitMatrixB`, `kbitrows` (`callK`),
@@ -183,16 +196,16 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
     (hS : S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
     (hUB : UB'.regs.mapM (fun i => rs[i]?) = some (.size UB.n :: (UB.key.regVals ++ UB.val.regVals)))
     (hUC : UC'.regs.mapM (fun i => rs[i]?) = some (.size UC.n :: (UC.key.regVals ++ UC.val.regVals)))
-    (hc : Tab.ldivBits R S UB UC = .ok T') (hpre : LdivBitsPre R S UB UC) (hfo : Ordered fg.1)
+    (hc : Tab.ldivBits R S UB UC = .ok T') (hlt1 : R.n.toNat + S.n.toNat < 2 ^ 63) (hpre : LdivBitsPre R S UB UC)
+    (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
       GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R'.val → Cols.shape U.val = Cols.shape S'.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) :
     ∃ fg', Builds abiOf fg fg' (Plan.ldivBitsB R' S' UB' UC' >>= kk) rs out := by
-  obtain ⟨hlt1, hlt2, hlt3, hP1, hP2, hP3, hBM, hCat, hOB, hEq⟩ := hpre
+  obtain ⟨hlt2, hlt3, hCat, hEbd⟩ := hpre
   simp only [Tab.ldivBits] at hc
   obtain ⟨⟨kb, kc, o, ⟨NB, zb, rb⟩, ⟨NC, zc, rc⟩⟩, hm, hof⟩ := except_bind_ok hc
-  have hm0 := hm
   unfold Tab.ldivMat at hm
   obtain ⟨⟨ka, aR, aS, Z1⟩, h1, hm⟩ := except_bind_ok hm
   obtain ⟨⟨kb', bR, bU, Z2⟩, h2, hm⟩ := except_bind_ok hm
@@ -257,23 +270,25 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
   have honeN : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) N 1 = .ok one := (Rel.colConst_eq _ _).symm.trans hone
   have hce' : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) E ka.toUInt64 = .ok ce := (Rel.colConst_eq _ _).symm.trans hce
   have hcu' : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) UC.n ka.toUInt64 = .ok cu := (Rel.colConst_eq _ _).symm.trans hcu
-  obtain ⟨wcol, mc, ac, one2, f1, f2, hwc, hmul, hadd, hone2, hsc2⟩ := hBM _ _ _ _ _ _ hbm
-  obtain ⟨hWA, wcol2, hwc2, hdiv', hmod'⟩ := hOB _ _ _ _ _ hm0 M sel hwh2
+  obtain ⟨wcol, mc, ac, one2, f1, f2, hwc, hmul, hadd, hone2, hsc2⟩ := bitMatrixAgree_total (colCat_plain hcat3).1 hbm
+  obtain ⟨hsb, hNb, hbb⟩ := kbitrows_bits hkbr
+  obtain ⟨hWA, wcol2, hwc2, hdiv', hmod'⟩ := matAgree_total hsb hNb hbb M sel hwh2
   obtain ⟨fd, hdiv⟩ := hdiv' d1 hd1
   obtain ⟨fm, hmod⟩ := hmod' d2 hd2
-  obtain ⟨⟨w0, fe, hw0, hmk'⟩, hEW⟩ := hEq _ _ _ hmk
-  obtain ⟨hWE, hRE⟩ := hEW _ _ hwh
+  obtain ⟨⟨w0, fe, hw0, hmk'⟩, hEW⟩ := eqZero_total (Rel.Verify.kscatter_plain hcnt (colConst_plain hc1).2) hmk
+  have hWE := hEW _ _ hwh
+  have hRE := hEbd _ _ _ _ _ hmk hwh
   obtain ⟨zE, pE, ixE, ix1E, zrE, oneE, cutE, foE, ixfE, cutfE, fE, hz2, hp2, hf2, hK2, hix2, hs2, hzr, hone2E, hcut, hg2,
     hrt⟩ := hWE
   unfold Plan.ldivBitsB
   simp only [bind_assoc]
-  refine code2B_ok hT h63 A hRk hSk hRk' hSk' hRn hSn hlt1 h1 hP1 hfo ?_
+  refine code2B_ok hT h63 A hRk hSk hRk' hSk' hRn hSn hlt1 h1 (fun _ Z _ _ => codePre_total Z) hfo ?_
   intro fg1 R1 a1 b1 c1' d1' zs1 e1' he1 hf1 ho1 hE1 hsh1 hzs1 hr1
   obtain ⟨hka1, hr1⟩ := mapM_get_cons hr1
   obtain ⟨haR1, hr1⟩ := mapM_get_cons hr1
   obtain ⟨haS1, -⟩ := mapM_get_cons hr1
   dsimp only
-  refine code2B_ok hT h63 B hRv hUBv (mapM_extends hE1 hRv') (mapM_extends hE1 hUBv') (hE1 hRn) (hE1 hUBn) hlt2 h2 hP2
+  refine code2B_ok hT h63 B hRv hUBv (mapM_extends hE1 hRv') (mapM_extends hE1 hUBv') (hE1 hRn) (hE1 hUBn) hlt2 h2 (fun _ Z _ _ => codePre_total Z)
     ho1 ?_
   intro fg2 R2 a2 b2 c2 d2 zs2 e2 he2 hf2' ho2 hE2 hsh2 hzs2 hr2
   obtain ⟨hkb2, hr2⟩ := mapM_get_cons hr2
@@ -283,7 +298,7 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
   obtain ⟨hrb2', -⟩ := mapM_get_cons hrb2
   have X2 : Extends rs R2 := fun h => hE2 (hE1 h)
   dsimp only
-  refine code2B_ok hT h63 C hSv hUCv (mapM_extends X2 hSv') (mapM_extends X2 hUCv') (X2 hSn) (X2 hUCn) hlt3 h3 hP3
+  refine code2B_ok hT h63 C hSv hUCv (mapM_extends X2 hSv') (mapM_extends X2 hUCv') (X2 hSn) (X2 hUCn) hlt3 h3 (fun _ Z _ _ => codePre_total Z)
     ho2 ?_
   intro fg3 R3 a3 b3 c3 d3 zs3 e3 he3 hf3 ho3 hE3 hsh3 hzs3 hr3
   obtain ⟨hkc3, hr3⟩ := mapM_get_cons hr3
@@ -1135,8 +1150,22 @@ theorem Grows.ldivSelBody {d : TabB → TabB → TabB → TabB → Bld TabB} (hd
 
 /-! ### `ldivSelB` builds `Tab.ldivSel Tab.ldivOf` -/
 
+/-- `compGroups`' guard bounds the two row counts: `n * m + n + m < 2^63`. -/
+theorem compGroups_lt {A B C : Obj} {R : Tab A B} {S : Tab B C}
+    {x : USize × Enc × Enc × Enc × USize × Enc × Enc × Enc} (h : R.compGroups S = .ok x) :
+    R.n.toNat + S.n.toNat < 2 ^ 63 := by
+  unfold Tab.compGroups at h
+  dsimp only at h
+  split at h
+  · obtain ⟨_, h, -⟩ := except_bind_ok h; cases h
+  rename_i hlt
+  have := Nat.zero_le (R.n.toNat * S.n.toNat)
+  omega
+
 /-- **`ldivSelB ldivOfB bits` builds `Tab.ldivSel Tab.ldivOf bits`** (the owed `LdivSelSpec`; its only premise is
-    `LdivBitsPre`, the `compGroups` facts being `compPre_total`), as `compSelB_builds`:
+    `LdivBitsPre`, the `2^63` bounds and `colCat` stream the kernels do not give; the `compGroups` facts are
+    `compPre_total`, `compGroups_lt`, and the `ldivBits` kernel answers are `codePre_total`, `bitMatrixAgree_total`,
+    `matAgree_total`, `eqZero_total`), as `compSelB_builds`:
     `funT4_builds`, `groupsB_builds`, `prefixB_rows_builds`, the bit `rowBits · T > ka + 2`, `andB` of `bitsWinB` over the two
     `code2B`s, then `iteT` of `ldivBitsB_builds` or of `ldivOfB` (`hL`); the other branch runs. -/
 theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
@@ -1294,14 +1323,14 @@ theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     refine litE fun l3 Q6 hl3 m6 => ?_
     refine Builds.bind1F (Free.call1 _ _) (addB_builds (m6 (X5 hx5)) hl3) fun a3 Q7 ha3 m7 => ?_
     refine code2B_ok hT h63 B (x := R.val) (y := UB.val) hB1v hbv' (mapM_extends (fun h => m7 (m6 (X5' h))) hRv')
-      (mapM_extends (fun h => m7 (m6 (X5' h))) hBv') (m7 (m6 (X5' hRn))) (m7 (m6 (X5' hBn))) hbp.2.1 hc1
-      hbp.2.2.2.2.1 ho3 ?_
+      (mapM_extends (fun h => m7 (m6 (X5' h))) hBv') (m7 (m6 (X5' hRn))) (m7 (m6 (X5' hBn))) hbp.1 hc1
+      (fun _ Z _ _ => codePre_total Z) ho3 ?_
     intro fg6 Q8 a6 b6 c6 d6 zs6 e6 _ _ ho6 m8 _ _ hr6
     obtain ⟨hka6, -⟩ := mapM_get_cons hr6
     dsimp only
     refine code2B_ok hT h63 C (x := S.val) (y := UC.val) hC2v hcv'
       (mapM_extends (fun h => m8 (m7 (m6 (X5' h)))) hSv') (mapM_extends (fun h => m8 (m7 (m6 (X5' h)))) hCv')
-      (m8 (m7 (m6 (X5' hSn)))) (m8 (m7 (m6 (X5' hCn)))) hbp.2.2.1 hc2 hbp.2.2.2.2.2.1 ho6 ?_
+      (m8 (m7 (m6 (X5' hSn)))) (m8 (m7 (m6 (X5' hCn)))) hbp.2.1 hc2 (fun _ Z _ _ => codePre_total Z) ho6 ?_
     intro fg7 Q9 a7 b7 c7 d7 zs7 e7 _ _ _ m9 _ _ hr7
     obtain ⟨hkc7, -⟩ := mapM_get_cons hr7
     dsimp only
@@ -1334,7 +1363,7 @@ theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     intro R2 S2 B2 C2 rs2 kt2 ot2 t1 t2 t3 t4 t5 t6 t7 t8 hR2 hS2 hB2 hC2 hc2
     exact ldivBitsB_builds hT h63 (ColsOf.shape A hA1k t1) (ColsOf.shape B hB1v t2) (ColsOf.shape A hA2k t3)
       (ColsOf.shape C hC2v t4) (ColsOf.shape B hbk' t5) (ColsOf.shape B hbv' t6) (ColsOf.shape C hck' t7)
-      (ColsOf.shape C hcv' t8) hR2 hS2 hB2 hC2 hsel hbp ho5
+      (ColsOf.shape C hcv' t8) hR2 hS2 hB2 hC2 hsel (compGroups_lt hG) hbp ho5
       fun fg9 W Rn9 ext _ _ _ u1 u2 hu => ⟨fg9, hc2 fg9 W Rn9 ext (u1.trans t2) (u2.trans t4) hu⟩
   rw [if_neg hwn2] at hsel
   rw [Bool.not_eq_true] at hwn2
