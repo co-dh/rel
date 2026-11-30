@@ -538,40 +538,34 @@ theorem funVR_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n : Nat} {c
 
 -- lamOf steps
 
-/-- **`lamOf` of an empty `r`** (`r.n = 0`) is `nil D`: the empty cell `⟨0, z, z, v⟩` at every key of `D`, then `canon`. -/
-theorem _root_.Rel.Tab.lamOf_zero {A B : Obj} {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)}
-    (h : Tab.lamOf D r = .ok T) (h0 : r.n.toNat = 0) :
-    ∃ (z : Arr .i64 n) (v : Vals B 0), Arr.zeros .i64 n = .ok z ∧ Vals.none B = .ok v ∧
-      Tab.canon (⟨n, D, ⟨0, z, z, v⟩⟩ : Tab A (.arr B)) = .ok T := by
-  unfold Tab.lamOf at h
-  rw [if_pos h0] at h
-  unfold Tab.nil at h
-  obtain ⟨z, hz, h⟩ := except_bind_ok h
-  obtain ⟨v, hv, h⟩ := except_bind_ok h
-  exact ⟨z, v, hz, hv, h⟩
-
-/-- **`lamOf` of a non-empty `r`**, the chain in the order the model computes it, as the premises of `lamA_builds` (`hcat`
-    to `hsca`), `lamLoHi_builds` (`hlo`, `hw`, `hsc`, `hhi` to be turned into `hadd`, `hadd2`), `lamMask_builds`
-    (`hcm2`, `hwh`), `lamPayP_builds` (`hix`, `hy`) and `lamTail_builds` (`hg1 hg2 hgD hglo hghi hc`) state them: `bs` the
-    group columns of `D` then `r.key`, `cm` the `.gt n` mask of the positions, `cD` the `D` row count per group (`K` groups),
-    `lo`, `hi` the cell bounds, `e` the group mask, `sel` the kept groups, `t1`, `iD` their first rows, `ix` the payload
-    index, `y` the payload. -/
+/-- **`lamOf`**, the chain in the order the model computes it, as the premises of `lamA_builds` (`hcat`
+    to `hsca`), the payload `ite` (`pn`, `Pv`: `r.val` itself at `r.n = 0`, else `y` gathered at `ix`), `lamLoHi_builds`
+    (`hlo0`, `hlo` clamped by `mc`, `hw`, `hsc`, `hhi0`, `hhi`), `lamMask_builds` (`he`, `hwh`) and `lamTail_builds`
+    (`hg1 hg2 hgD hglo hghi hc`) state them: `bs` the group columns of `D` then `r.key`, `cm` the `.gt n` mask of the
+    positions, `cD` the `D` row count per group (`K` groups), `lo`, `hi` the cell bounds, `e` the group mask, `sel` the
+    kept groups, `t1`, `iD` their first rows. -/
 theorem _root_.Rel.Tab.lamOf_steps {A B : Obj} {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)}
-    (h : Tab.lamOf D r = .ok T) (h0 : r.n.toNat ≠ 0) :
-    ∃ (N : USize) (Z : Vals A N) (bs : List (AscKey × Enc)) (bv : List Enc) (bp : Enc) (kc : Nat) (bg bf cm cD w1 h1 e sel t1 iD ix : Enc)
-      (M : USize) (lo hi : Arr .i64 kc.toUSize) (y : Vals B N) (gD : Vals A M) (lo' hi' : Arr .i64 M),
+    (h : Tab.lamOf D r = .ok T) :
+    ∃ (N : USize) (Z : Vals A N) (bs : List (AscKey × Enc)) (bv : List Enc) (bp : Enc) (kc : Nat) (bg bf cm cD w1 h1 e sel t1 iD : Enc)
+      (pn : USize) (Pv : Vals B pn) (mc lo0 lo hi0 hi : Arr .i64 kc.toUSize) (M : USize) (gD : Vals A M)
+      (lo' hi' : Arr .i64 M),
       catRows n r.n = .ok N ∧ N.toNat < 2 ^ 63 ∧ ValsB.concat N D r.key = .ok Z ∧ ValsB.cols Z = .ok bs ∧
       kasc N bs = .ok (bv, bp) ∧ kseen N ((bs.map (·.1)).zip bv) = .ok (kc, bg, bf) ∧
       colMap .first N bp bp .i64 .i64 [] [(.gt, n.toUInt64)] = .ok cm ∧
-      kscatter .add N bg cm kc.toUSize 0 = .ok cD ∧ colArr .add kc.toUSize bf cD = .ok lo ∧
-      colConst N 1 = .ok w1 ∧ kscatter .add N bg w1 kc.toUSize 0 = .ok h1 ∧ colArr .add kc.toUSize bf h1 = .ok hi ∧
+      kscatter .add N bg cm kc.toUSize 0 = .ok cD ∧
+      (r.n = 0 → pn = r.n ∧ HEq Pv r.val) ∧
+      (r.n ≠ 0 → pn = N ∧ ∃ (ix : Enc) (y : Vals B N),
+        colMap .first N bp bp .i64 .i64 [] [(.add, 0 - n.toUInt64), (.max, 0)] = .ok ix ∧
+        ValsB.gather N ix r.val = .ok y ∧ HEq Pv y) ∧
+      constArr kc.toUSize pn.toUInt64 = .ok mc ∧ colArr .add kc.toUSize bf cD = .ok lo0 ∧
+      colArr .min kc.toUSize lo0.enc mc.enc (hF := Or.inr (nulFree₂ lo0.plain mc.plain)) = .ok lo ∧
+      colConst N 1 = .ok w1 ∧ kscatter .add N bg w1 kc.toUSize 0 = .ok h1 ∧ colArr .add kc.toUSize bf h1 = .ok hi0 ∧
+      colArr .min kc.toUSize hi0.enc mc.enc (hF := Or.inr (nulFree₂ hi0.plain mc.plain)) = .ok hi ∧
       colMap .first kc.toUSize cD cD .i64 .i64 [] [(.lt, 0)] = .ok e ∧ whereCol kc.toUSize e = .ok (M, sel) ∧
       kgather M sel kc.toUSize bf = .ok t1 ∧ kgather M t1 N bp = .ok iD ∧
-      colMap .first N bp bp .i64 .i64 [] [(.add, 0 - n.toUInt64), (.max, 0)] = .ok ix ∧ ValsB.gather N ix r.val = .ok y ∧
       ValsB.gather M iD D = .ok gD ∧ Arr.gather M sel lo = .ok lo' ∧ Arr.gather M sel hi = .ok hi' ∧
-      Tab.canon (⟨M, gD, ⟨N, lo', hi', y⟩⟩ : Tab A (.arr B)) = .ok T := by
+      Tab.canon (⟨M, gD, ⟨pn, lo', hi', Pv⟩⟩ : Tab A (.arr B)) = .ok T := by
   unfold Tab.lamOf at h
-  rw [if_neg h0] at h
   obtain ⟨N, hcat, h⟩ := except_bind_ok h
   dsimp only at h
   by_cases hge : 2 ^ 63 ≤ N.toNat
@@ -584,22 +578,34 @@ theorem _root_.Rel.Tab.lamOf_steps {A B : Obj} {n : USize} {D : Vals A n} {r : T
   obtain ⟨⟨k, g, f⟩, hks, h⟩ := except_bind_ok h
   obtain ⟨cm, hcm, h⟩ := except_bind_ok h
   obtain ⟨cD, hsca, h⟩ := except_bind_ok h
+  obtain ⟨⟨pn, Pv⟩, hpay, h⟩ := except_bind_ok h
+  dsimp only at h
+  have hZ : r.n = 0 → pn = r.n ∧ HEq Pv r.val := fun h0 => by
+    rw [if_pos h0] at hpay; cases hpay; exact ⟨rfl, HEq.rfl⟩
+  have hP : r.n ≠ 0 → pn = N ∧ ∃ (ix : Enc) (y : Vals B N),
+      colMap .first N p p .i64 .i64 [] [(.add, 0 - n.toUInt64), (.max, 0)] = .ok ix ∧
+      ValsB.gather N ix r.val = .ok y ∧ HEq Pv y := fun h0 => by
+    rw [if_neg h0] at hpay
+    obtain ⟨ix, hix, hpay⟩ := except_bind_ok hpay
+    obtain ⟨y, hy, hpay⟩ := except_bind_ok hpay
+    cases hpay; exact ⟨rfl, ix, y, hix, hy, HEq.rfl⟩
+  obtain ⟨mc, hmc, h⟩ := except_bind_ok h
+  obtain ⟨lo0, hlo0, h⟩ := except_bind_ok h
   obtain ⟨lo, hlo, h⟩ := except_bind_ok h
   obtain ⟨w1, hw, h⟩ := except_bind_ok h
   obtain ⟨h1, hsc, h⟩ := except_bind_ok h
+  obtain ⟨hi0, hhi0, h⟩ := except_bind_ok h
   obtain ⟨hi, hhi, h⟩ := except_bind_ok h
   obtain ⟨e, he, h⟩ := except_bind_ok h
   obtain ⟨⟨M, sel⟩, hwh, h⟩ := except_bind_ok h
   obtain ⟨t1, hg1, h⟩ := except_bind_ok h
   obtain ⟨iD, hg2, h⟩ := except_bind_ok h
-  obtain ⟨ix, hix, h⟩ := except_bind_ok h
-  obtain ⟨y, hy, h⟩ := except_bind_ok h
   obtain ⟨gD, hgD, h⟩ := except_bind_ok h
   obtain ⟨lo', hglo, h⟩ := except_bind_ok h
   obtain ⟨hi', hghi, h⟩ := except_bind_ok h
-  exact ⟨N, Z, es, vs, p, k, g, f, cm, cD, w1, h1, e, sel, t1, iD, ix, M, lo, hi, y, gD, lo', hi', hcat,
-    Nat.lt_of_not_le hge, hconc, hes, hka, hks, hcm, hsca, hlo, hw, hsc, hhi, he, hwh, hg1, hg2, hix, hy, hgD, hglo,
-    hghi, h⟩
+  exact ⟨N, Z, es, vs, p, k, g, f, cm, cD, w1, h1, e, sel, t1, iD, pn, Pv, mc, lo0, lo, hi0, hi, M, gD, lo', hi', hcat,
+    Nat.lt_of_not_le hge, hconc, hes, hka, hks, hcm, hsca, hZ, hP, hmc, hlo0, hlo, hw, hsc, hhi0, hhi, he, hwh, hg1,
+    hg2, hgD, hglo, hghi, h⟩
 
 /-- **`lamB`, stage A** (`catB` to `cD`): the rows of `X` (`n1`) then `Y` (`n2`) are `Z` (`N` rows below `2^63`: the guard),
     their groups over `Z` (`ascSeenB_builds` of `concatB_builds`), `nc` the constant column of `n1`, and per group the
@@ -1198,8 +1204,8 @@ theorem lamV_reads (rs : Array Val) (a : Val) (xv rv : List Val) :
 /-- **`lamB` builds `Tab.lam`**, up to the kernel facts: the chain of `lamOf D rc` (`rc` the canonical `Rm`) as plan-value
     premises. `lamA`'s (`catB` to `cD`), the payload `ite` (`pn`, `Pv`, `mc` by the branch: `rc.n = 0` the table's own
     payload, else `y` gathered at `ix`), the bounds `lo`, `hi` (`colMap`, clamped by `mc`), the group mask and `whereCol`,
-    the tail (`hg1`..`hc`: `Tab.canon` of the kept groups is `T`; at `rc.n = 0` the plan's table equals the model's
-    `nil D`, `hnil`). `lamOf_steps` (to come) discharges them from `Tab.lam D Rm = .ok T`. -/
+    the tail (`hg1`..`hc`: `Tab.canon` of the kept groups is `T`). `lamOf_steps` discharges them from
+    `Tab.lamOf D rc = .ok T` (`lamB_builds_of`). -/
 theorem lamB_builds (hcat : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} {nv N Mv pn : USize}
     {D : Vals A nv} {Rm rc : Tab A B} {T : Tab A (.arr B)} {Z : Vals A N} {Pv : Vals B pn} {X : Cols} {n : Nat}
     {R : TabB} {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
@@ -1626,13 +1632,6 @@ theorem lamIx_kernels {N : USize} {bp k ix : Enc} {c : UInt64} (hk : colConst N 
     exact max_zero_comm _
   exact ⟨o1, f1, _, f2, hs1, hz', hoi ▸ hs2⟩
 
-/-- `kscatter .last` of no rows into `n` words answers, at any fill (`hmc`: the payload count column). -/
-theorem zScatter_ok (n : USize) (fill : UInt64) :
-    ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n fill = .ok z := by
-  have hv : Enc.Valid (0 : USize) (wordsFoR #[]) := (Rel.Verify.wordsFoR_closed #[] (n := 0) rfl).1
-  exact Rel.kscatter_ok hv hv (Rel.Verify.hasNul_wordsFoR _) (Rel.Verify.hasNul_wordsFoR _)
-    (fun k hk => by simp at hk) (fun k hk => by simp at hk)
-
 /-- The group mask `colMap .first K c c [(.lt, 0)]` holds `0`/`1` words and no null: `whereB`'s chain agrees with
     `whereCol` on it (as `ltMask_agree`, `whereC_total`). -/
 theorem posMask_agree {K : USize} {c e : Enc} {M : USize} {sel : Enc}
@@ -1645,134 +1644,14 @@ theorem posMask_agree {K : USize} {c e : Enc} {M : USize} {sel : Enc}
   rw [← this]
   cases decide (Rel.Kernel.Op.i 0 < Rel.Kernel.Op.i ((c.raw .i64 K)[i]?.getD 0)) <;> simp [Rel.Kernel.Op.w]
 
-section ClampLemmas
-open Rel.Verify
-
-/-- **`min` against the constant column `mc` of `N` is the identity** on a word column `x` whose words are at most `N`
-    (a signed `kscan .min`, `eval_min_nat`): the clamp of `lamB`'s bounds. -/
-theorem clamp_id {K N : USize} (x : Arr .i64 K) {mc : Enc} (hmc : colConst K N.toUInt64 = .ok mc)
-    (hxe : x.enc = wordsFoR (Enc.raw .i64 K x.enc)) (hxs : (Enc.raw .i64 K x.enc).size = K.toNat) (hN : N.toNat < 2 ^ 63)
-    (hb : ∀ i < K.toNat, ((Enc.raw .i64 K x.enc)[i]?.getD 0).toNat ≤ N.toNat) :
-    ∃ f2, kscan .min false .i64 .i64 K none [(K, x.enc), (K, mc)] [] [] = .ok (x.enc, f2) := by
-  obtain ⟨k, o, hk, ho⟩ := constOp_total (op := .min) (fun c b => ⟨_, rfl⟩) (by decide) (by decide) x N.toUInt64
-  obtain rfl : k = mc := Except.ok.inj (hk.symm.trans hmc)
-  have hF : Rel.Kernel.Op.min.nulFold = none ∨ ∀ p ∈ [(K, x.enc), (K, k)], hasNul p.2 = false :=
-    .inr (by simp [x.plain, (colConst_plain hmc).2])
-  obtain ⟨heo, -, -, hos, -⟩ := colMap_enc ho (by lockstep) (by decide) hF
-  obtain ⟨-, -, -, hr⟩ := colMap_raw ho (by lockstep) (by decide) hF
-  have hoe : o = x.enc := by
-    calc o = wordsFoR (Enc.raw .i64 K o) := heo
-      _ = wordsFoR (Enc.raw .i64 K x.enc) := congrArg wordsFoR (Array.ext (by rw [hos, hxs]) fun i h1 h2 => ?_)
-      _ = x.enc := hxe.symm
-    have hiK : i < K.toNat := by omega
-    have hv := hr i hiK
-    rw [colConst_raw hmc, Array.getElem?_replicate, if_pos hiK, Option.getD_some] at hv
-    have h1' := hb i hiK
-    have hxi : ((Enc.raw .i64 K x.enc)[i]?.getD 0).toNat < 2 ^ 63 := by omega
-    have hNt : (N.toUInt64).toNat = N.toNat := by simp
-    rw [eval_min_nat hxi (by omega), Except.ok.injEq, if_neg (by omega)] at hv
-    rw [Array.getElem?_eq_getElem h1, Array.getElem?_eq_getElem h2] at hv
-    simpa using hv.symm
-  obtain ⟨f2, hs⟩ := colMap_kscan ho
-  exact ⟨f2, hoe ▸ hs⟩
-
-/-- **`lamOf`'s cell bounds are at most the row count `N`**: `lo = f + cD`, `hi = f + count` over the groups of `kseen`
-    (the rows of a group lie from its first row `f` on, below `N`; `cD` counts a subset). -/
-theorem lamBounds {N : USize} {es : List (AscKey × Enc)} {kc : Nat} {bg bf cm cD w1 h1 bp : Enc} {c : UInt64}
-    {lo hi : Arr .i64 kc.toUSize} (hlt : N.toNat < 2 ^ 63)
-    (hks : kseen N es = .ok (kc, bg, bf))
-    (hcm : colMap .first N bp bp .i64 .i64 [] [(.gt, c)] = .ok cm) (hsca : kscatter .add N bg cm kc.toUSize 0 = .ok cD)
-    (hlo : colArr .add kc.toUSize bf cD = .ok lo) (hw : colConst N 1 = .ok w1)
-    (hsc : kscatter .add N bg w1 kc.toUSize 0 = .ok h1) (hhi : colArr .add kc.toUSize bf h1 = .ok hi) :
-    (∀ i < kc.toUSize.toNat, ((Enc.raw .i64 kc.toUSize lo.enc)[i]?.getD 0).toNat ≤ N.toNat) ∧
-    (∀ i < kc.toUSize.toNat, ((Enc.raw .i64 kc.toUSize hi.enc)[i]?.getD 0).toNat ≤ N.toNat) := by
-  obtain ⟨hk, hg, hf⟩ := kseen_ok hks
-  generalize seenKey N es = Kk at hk hg hf
-  have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
-  have hNU := N.toNat_lt_size
-  have hkN : kc ≤ N.toNat := by rw [hk]; unfold firstsOf; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
-  have hK : kc.toUSize.toNat = kc := USize.toNat_ofNat_of_lt' (by omega)
-  have fs' := firsts_spec Kk N.toNat
-  have hgw : ∀ q < N.toNat, (Enc.raw .i64 N bg)[q]?.getD 0 = (groupOf Kk N.toNat q).toUInt64 := fun q hq => by
-    rw [hg, (wordsFoR_closed _ (by simp)).2.1]; simp [hq]
-  have hfw : ∀ G < kc, (Enc.raw .i64 kc.toUSize bf)[G]?.getD 0 = ((firstsOf Kk N.toNat)[G]?.getD 0).toUInt64 :=
-    fun G hG => by
-      rw [hf, (wordsFoR_closed _ (by rw [hK, hk]; simp)).2.1]
-      simp [List.getElem?_eq_getElem (show G < (firstsOf Kk N.toNat).length by omega)]
-  have hgr : ∀ q < N.toNat, groupOf Kk N.toNat q < 2 ^ 64 := fun q hq => by
-    have := groupOf_lt (g := Kk) (m := N.toNat) hq; omega
-  obtain ⟨hs, hv⟩ := colMap_post hcm
-  have he : ∀ q < N.toNat, (Enc.raw .i64 N cm)[q]?.getD 0 =
-      if decide ((Enc.raw .i64 N cm)[q]?.getD 0 = 1) then 1 else 0 := fun q hq => by
-    have h01 : (Enc.raw .i64 N cm)[q]?.getD 0 = 0 ∨ (Enc.raw .i64 N cm)[q]?.getD 0 = 1 := by
-      have := hv q hq
-      simp only [Rel.Kernel.Op.eval, Except.ok.injEq] at this
-      rw [← this]; unfold Rel.Kernel.Op.w; split <;> simp
-    rcases h01 with h | h <;> simp [h]
-  have hcDw := scatter_add_count hsca (colMap_closed (op := .first) (by lockstep) hcm).2.2 (groupOf Kk N.toNat)
-    (fun q => decide ((Enc.raw .i64 N cm)[q]?.getD 0 = 1)) hgw hgr he
-  have hcntw := scatter_add_count hsc (colConst_plain hw).2 (groupOf Kk N.toNat) (fun _ => true) hgw hgr
-    (fun q hq => by rw [colConst_raw hw]; simp [hq])
-  rw [hK] at hcDw hcntw
-  have hle : ∀ G, (List.range N.toNat).countP (fun q => groupOf Kk N.toNat q == G &&
-      decide ((Enc.raw .i64 N cm)[q]?.getD 0 = 1)) ≤
-      (List.range N.toNat).countP (fun q => groupOf Kk N.toNat q == G && true) := fun G =>
-    List.countP_mono_left fun x _ hx => by simp at hx ⊢; exact hx.1
-  have hFle : ∀ G < kc, ∀ q < N.toNat, groupOf Kk N.toNat q = G → (firstsOf Kk N.toNat)[G]?.getD 0 ≤ q := by
-    intro G hG q hq hqG
-    obtain ⟨hj, hle', -⟩ := fs'.2.2.2.2.2 q hq
-    subst hqG
-    rw [List.getElem?_eq_getElem hj, Option.getD_some]
-    exact hle'
-  have hcnt : ∀ G < kc, (firstsOf Kk N.toNat)[G]?.getD 0 +
-      (List.range N.toNat).countP (fun q => groupOf Kk N.toNat q == G && true) ≤ N.toNat := by
-    intro G hG
-    have hG' : G < (firstsOf Kk N.toNat).length := by omega
-    have hFm : (firstsOf Kk N.toNat)[G]?.getD 0 < N.toNat := by
-      rw [List.getElem?_eq_getElem hG', Option.getD_some]
-      exact ((fs'.2.1 _).1 (List.getElem_mem hG')).1
-    have hF1 := hFle G hG
-    generalize (firstsOf Kk N.toNat)[G]?.getD 0 = F at hFm hF1 ⊢
-    have hr : List.range N.toNat = List.range F ++ (List.range (N.toNat - F)).map (F + ·) := by
-      rw [← List.range_add]; congr 1; omega
-    rw [hr, List.countP_append, List.countP_eq_zero.2 (fun a ha => by
-      have := List.mem_range.1 ha
-      intro hc
-      simp at hc
-      have := hF1 a (by omega) hc
-      omega)]
-    have := (List.countP_le_length (l := (List.range (N.toNat - F)).map (F + ·))
-      (p := fun q => groupOf Kk N.toNat q == G && true))
-    simp only [List.length_map, List.length_range] at this
-    omega
-  have add_ofNat : ∀ a b : Nat, a.toUInt64 + b.toUInt64 = (a + b).toUInt64 := fun a b => (UInt64.ofNat_add _ _).symm
-
-  refine ⟨fun G hG0 => ?_, fun G hG0 => ?_⟩
-  · have hG : G < kc := by omega
-    have e := (colMap_raw (colArr_ok hlo)).2.2.2 G (by omega)
-    rw [hfw G hG, hcDw G (by omega)] at e
-    simp only [Rel.Kernel.Op.eval, Except.ok.injEq] at e
-    have h1 := hcnt G hG
-    have h2 := hle G
-    rw [← e, add_ofNat, toNat_toUInt64 (by omega)]
-    omega
-  · have hG : G < kc := by omega
-    have e := (colMap_raw (colArr_ok hhi)).2.2.2 G (by omega)
-    rw [hfw G hG, hcntw G (by omega)] at e
-    simp only [Rel.Kernel.Op.eval, Except.ok.injEq] at e
-    have h1 := hcnt G hG
-    rw [← e, add_ofNat, toNat_toUInt64 (by omega)]
-    omega
-end ClampLemmas
-
-/-- **`lamB` builds `Tab.lamOf`** (`rc` canonical, at least one row): `lamB_builds` with the chain of `lamOf` taken from
-    `lamOf_steps` and the plan-side kernel facts derived (`zMax_ok`, `cat_total`, `lamIx_kernels`, `posMask_agree`,
-    `zScatter_ok`, `canOK_total`); the clamp is the identity (`lamBounds`, `clamp_id`); left are `rc.n ≠ 0`, `CatOff`, `2^63` and the registers. -/
+/-- **`lamB` builds `Tab.lamOf`** (`rc` canonical): `lamB_builds` with the chain of `lamOf` taken from `lamOf_steps`
+    (the model runs the plan's payload `ite` and clamp) and the plan-side kernel facts derived (`zMax_ok`, `cat_total`,
+    `lamIx_kernels` at `rc.n ≠ 0`, `posMask_agree`, `canOK_total`); left are `CatOff`, `2^63` and the registers. -/
 theorem lamB_builds_of (hcat : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} {nv : USize}
     {D : Vals A nv} {Rm rc : Tab A B} {T : Tab A (.arr B)} {X : Cols} {n : Nat} {R : TabB}
     {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
     (hX : ColsOf A X) (hRk : ColsOf A R.key) (hRv : ColsOf B R.val)
-    (hl : Tab.lamOf D rc = .ok T) (h0 : rc.n.toNat ≠ 0)
+    (hl : Tab.lamOf D rc = .ok T)
     (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some D.regVals)
     (hR : R.regs.mapM (fun i => rs[i]?) = some (.size Rm.n :: (Rm.key.regVals ++ Rm.val.regVals)))
     (hrc : Rm.canon = .ok rc)
@@ -1781,33 +1660,37 @@ theorem lamB_builds_of (hcat : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
     ∃ fg', Builds abiOf fg fg' (lamB B n X R >>= kk) rs out := by
-  obtain ⟨N, Z, bs, bv, bp, kc, bg, bf, cm, cD, w1, h1, e, sel, t1, iD, ix, M, lo, hi, y, gD, lo', hi', hcat', hlt,
-    hconc, hbs, hka, hks, hcm, hsca, hlo, hw, hsc, hhi, he, hwh, hg1, hg2, hix, hy, hgD, hglo, hghi, hcT⟩ :=
-    Tab.lamOf_steps hl h0
+  obtain ⟨N, Z, bs, bv, bp, kc, bg, bf, cm, cD, w1, h1, e, sel, t1, iD, pn, Pv, mc, lo0, lo, hi0, hi, M, gD, lo', hi',
+    hcat', hlt, hconc, hbs, hka, hks, hcm, hsca, hZ, hP, hmc, hlo0, hlo, hw, hsc, hhi0, hhi, he, hwh, hg1, hg2, hgD,
+    hglo, hghi, hcT⟩ := Tab.lamOf_steps hl
   obtain ⟨zR, hzR, hmaxR⟩ := zMax_ok Rm.n
   obtain ⟨z, hz, hmax⟩ := zMax_ok N
   obtain ⟨-, nc, hkc, hkn⟩ := cat_total Z nv.toUInt64 hbs hka
-  obtain ⟨s1, f1, w0, f2, hsub, hw0, hmx⟩ := lamIx_kernels hkc hix
-  obtain ⟨mc, hmc⟩ := zScatter_ok kc.toUSize N.toUInt64
+  -- the payload index and its kernels exist only at `rc.n ≠ 0`; elsewhere any words stand in, every premise vacuous
+  obtain ⟨ix, s1, f1, w0, f2, hPvP, hsub, hw0, hmx⟩ : ∃ (ix s1 : Enc) (f1 : Option UInt64) (w0 : Enc) (f2 : Option UInt64),
+      (rc.n ≠ 0 → ∃ y : ValsB false B N, HEq Pv y ∧ ValsB.gather N ix rc.val = .ok y) ∧
+      (rc.n ≠ 0 → kscan .sub false .i64 .i64 N none [(N, bp), (N, nc)] [] [] = .ok (s1, f1)) ∧
+      (rc.n ≠ 0 → kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) N 0 = .ok w0) ∧
+      (rc.n ≠ 0 → kscan .max false .i64 .i64 N none [(N, s1), (N, w0)] [] [] = .ok (ix, f2)) := by
+    by_cases h0 : rc.n = 0
+    · exact ⟨.pos, .pos, none, .pos, none, absurd h0, absurd h0, absurd h0, absurd h0⟩
+    obtain ⟨-, ix, y, hix, hy, hPv⟩ := hP h0
+    obtain ⟨s1, f1, w0, f2, hsub, hw0, hmx⟩ := lamIx_kernels hkc hix
+    exact ⟨ix, s1, f1, w0, f2, fun _ => ⟨y, hPv, hy⟩, fun _ => hsub, fun _ => hw0, fun _ => hmx⟩
   obtain ⟨md, pk, hzk⟩ := colConst_ok kc.toUSize 0
   have hcm' := (colMap_closed (op := .first) (by lockstep) hcm).2.2
-  obtain ⟨hb1, hb2⟩ := lamBounds hlt hks hcm hsca hlo hw hsc hhi
-  have hmcc : colConst kc.toUSize N.toUInt64 = .ok mc := by rw [Rel.colConst_eq]; exact hmc
-  obtain ⟨hl1, -, -, hs1, -⟩ := colMap_enc (colArr_ok hlo)
-  obtain ⟨hl2, -, -, hs2, -⟩ := colMap_enc (colArr_ok hhi)
-  have hmin := clamp_id lo hmcc hl1 hs1 hlt hb1
-  have hmin2 := clamp_id hi hmcc hl2 hs2 hlt hb2
+  have hmc' : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) kc.toUSize pn.toUInt64 = .ok mc.enc := by
+    rw [← Rel.colConst_eq]; exact constArr_ok hmc
   obtain ⟨rr, hrr⟩ := hmax bg (kseen_g hks).1 (kseen_g hks).2
   have hknk : ∃ o, colMap .lt kc.toUSize (.foR md pk) cD = .ok o :=
     colMap_ok (op := .lt) (t := .i64) rfl (by rw [colConst_raw hzk]; simp) (Rel.Verify.kscatter_closed hsca).2.1
       (colConst_plain hzk).2 (Rel.Verify.kscatter_plain hsca hcm') (fun i hi c => ⟨_, rfl⟩)
-  refine lamB_builds hcat h63 (pn := N) (Pv := y) (zR := zR) (pe := bp) hX hRk hRv
+  refine lamB_builds hcat h63 (pn := pn) (Pv := Pv) (zR := zR) (pe := bp) hX hRk hRv
     hzR (fun es vs p k g f _ _ hks' => hmaxR g (kseen_g hks').1 (kseen_g hks').2)
-    (colArr_ok hlo) hmin hw hsc (colArr_ok hhi) hmin2 hzk hknk he hwh (posMask_agree he hwh) hg1 hg2 hgD hglo hghi
+    (colArr_ok hlo0) (colMap_kscan (colArr_ok hlo)) hw hsc (colArr_ok hhi0) (colMap_kscan (colArr_ok hhi)) hzk hknk he
+    hwh (posMask_agree he hwh) hg1 hg2 hgD hglo hghi
     (canOK_total _) hcT hn hx hR hrc (canOK_total _) hcat' hlt hconc hbs hka hks hz hrr hkc hkn hcm hsca
-    (fun h => absurd (by simpa using congrArg USize.toNat h) h0)
-    (fun h => absurd (by simpa using congrArg USize.toNat h) h0) (fun _ => rfl)
-    (fun _ => ⟨y, HEq.rfl, hy⟩) hmc (fun _ => hsub) (fun _ => hw0) (fun _ => hmx) hfo hkk
+    (fun h => (hZ h).1) (fun h => (hZ h).2) (fun h => (hP h).1) hPvP hmc' hsub hw0 hmx hfo hkk
 
 /-- **`unconsB` (`left`) builds `Tab.uncons`**: `funV1_builds` over the one array column `cs` (registers `X`), then
     `sumBoundB`, the mask `mapB .lt` and its `whereB`, the gathers, `canonT` (`canonT_builds`). The kernel facts hold of

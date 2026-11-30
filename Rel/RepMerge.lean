@@ -280,13 +280,6 @@ theorem Vals.bisect_spec {A : Obj} {n m : USize} {X : Vals A n} {T : Vals A m} (
       rw [h0, UInt64.mul_zero, UInt64.add_zero]
       omega
 
-/-- `min` of two words below `2^63`, signed as `Op.eval` reads them. -/
-theorem eval_min_nat {a x : UInt64} (ha : a.toNat < 2 ^ 63) (hx : x.toNat < 2 ^ 63) :
-    Op.eval .min a x = .ok (if x.toNat < a.toNat then x else a) := by
-  show Except.ok (if x.toInt64 < a.toInt64 then x else a) = _
-  simp only [Int64.lt_iff_toInt_lt, toInt64_toInt ha, toInt64_toInt hx]
-  simp
-
 /-- **Where `T`'s value cuts a strictly ascending `X`**: the rows of `X` below `v` are exactly the first `t`. -/
 theorem Vals.cut {A : Obj} {n : USize} {X : Vals A n}
     (hs : ∀ i j : Fin n.toNat, i.1 < j.1 → A.lt (X.row i) (X.row j)) (v : A.El) :

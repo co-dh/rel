@@ -15,6 +15,18 @@ demand `D`, as the compiled term reads it (`Tm.lam`'s doc). Their laws are in `R
 namespace Rel
 open  Rel.Kernel Rel.Verify
 
+/-- The `n` words `w` as an `Arr`: `colConst`, the scatter the plan's `constB` runs (`kscatter_closed`, `kscatter_plain`). -/
+def constArr (n : USize) (w : UInt64) : Except String (Arr .i64 n) :=
+  match h : colConst n w with
+  | .ok c => .ok (Arr.mk c ((kscatter_closed h).2.2 (t := .i64) rfl (by decide)) (kscatter_plain h rfl))
+  | .error s => .error s
+
+/-- **`constArr` is `colConst`** on the array's column. -/
+theorem constArr_ok {n : USize} {w : UInt64} {a : Arr .i64 n} (h : constArr n w = .ok a) : colConst n w = .ok a.enc := by
+  unfold constArr at h; split at h
+  · cases h; rename_i c hc; exact hc
+  · cases h
+
 namespace Tab
 variable {A B C : Obj}
 
@@ -42,10 +54,11 @@ in `r`, ascending and each once, `[]` where `r` has none. One GROUP over the key
 group's sorted rows are its `D` rows (`cD`, input row below `n`), then its `r` rows, which `canon` put in ascending
 value order. The cell of group `G` is the sorted rows `[f + cD, f + c)` of the payload `r.val` gathered in sorted
 order (a `D` row reads `r`'s row `0`, inside no cell); the groups with `0 < cD` are kept (`whereCol`), keyed by their
-first row, a row of `D`. Then `canon`. An `r` of no rows is `nil D`: a cell's bounds index the payload beside it,
-and over no rows the only cell is `[0, 0)`, where `[f + cD, f + c)` would point past it. -/
-def lamOf {n : USize} (D : Vals A n) (r : Tab A B) : Except String (Tab A (.arr B)) :=
-  if r.n.toNat = 0 then nil D else do
+first row, a row of `D`. Then `canon`. The chain is the plan's (`lamBody`) at every `r`: at `r.n = 0` the payload is
+`r.val` itself (no row to gather), and the bounds are clamped to the payload's row count (`min`), so `[0, 0)` there and
+unchanged otherwise (at most `N`). At `r.n = 0` it throws where the chain throws (`ValsB.concat` past `2^63` payload
+rows), as the plan does. -/
+def lamOf {n : USize} (D : Vals A n) (r : Tab A B) : Except String (Tab A (.arr B)) := do
   let N ← catRows n r.n
   -- `.lt`, `.sub`, `.max` read positions and counts signed: every one is below `N`
   if 2 ^ 63 ≤ N.toNat then throw s!"lam: {N} rows past 2^63"
@@ -54,12 +67,17 @@ def lamOf {n : USize} (D : Vals A n) (r : Tab A B) : Except String (Tab A (.arr 
   let (k, g, f) ← kseen N ((es.map (·.1)).zip vs)
   let K := k.toUSize
   let cD ← kscatter .add N g (← colMap .first N p p .i64 .i64 [] [(.gt, n.toUInt64)]) K 0
-  let lo ← colArr .add K f cD
-  let hi ← colArr .add K f (← kscatter .add N g (← colConst N 1) K 0)
+  let ⟨m, pay⟩ ← (if r.n = 0 then pure ⟨r.n, r.val⟩ else do
+      let ix ← colMap .first N p p .i64 .i64 [] [(.add, 0 - n.toUInt64), (.max, 0)]
+      pure ⟨N, ← ValsB.gather N ix r.val⟩ : Except String ((m : USize) × Vals B m))
+  let mc ← constArr K m.toUInt64
+  let lo0 ← colArr .add K f cD
+  let lo ← colArr .min K lo0.enc mc.enc (hF := Or.inr (nulFree₂ lo0.plain mc.plain))
+  let hi0 ← colArr .add K f (← kscatter .add N g (← colConst N 1) K 0)
+  let hi ← colArr .min K hi0.enc mc.enc (hF := Or.inr (nulFree₂ hi0.plain mc.plain))
   let (M, sel) ← whereCol K (← colMap .first K cD cD .i64 .i64 [] [(.lt, 0)])
   let iD ← kgather M (← kgather M sel K f) N p
-  let pay ← ValsB.gather N (← colMap .first N p p .i64 .i64 [] [(.add, 0 - n.toUInt64), (.max, 0)]) r.val
-  Tab.canon ⟨M, ← ValsB.gather M iD D, ⟨N, ← Arr.gather M sel lo, ← Arr.gather M sel hi, pay⟩⟩
+  Tab.canon ⟨M, ← ValsB.gather M iD D, ⟨m, ← Arr.gather M sel lo, ← Arr.gather M sel hi, pay⟩⟩
 
 /-- **`Λ(R)` on the keys `D`**: `lamOf` of `canon R`; a caller whose `R` is `Tab.Canonical` already calls `lamOf`. -/
 def lam {n : USize} (D : Vals A n) (R : Tab A B) : Except String (Tab A (.arr B)) := R.canon >>= lamOf D

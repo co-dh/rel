@@ -267,7 +267,7 @@ theorem nil_wf {n : USize} {D : Vals A n} {t : Tab A (.arr B)} (h : Tab.nil D = 
   refine canon_wf h ⟨hD, trivial, trivial, fun i _ => ?_, Vals.none_wf _ ‹_›⟩
   simp [ColB.get, Arr.zeros_get hz]
 
-/-- **`lamOf` keeps `Tab.WF`**: `nil` at an `r` of no rows, else `lamOf_canon`'s cells inside the `N` sorted rows. -/
+/-- **`lamOf` keeps `Tab.WF`**: `lamOf_canon`'s cells, clamped to the payload's rows. -/
 theorem lamOf_wf {n : USize} {D : Vals A n} {r : Tab A B} {t : Tab A (.arr B)} (h : Tab.lamOf D r = .ok t)
     (hD : Vals.WF D) (hr : r.WF) : t.WF := by
   obtain ⟨U, hU, wU, -⟩ := lamOf_canon h hD hr
