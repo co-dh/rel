@@ -665,14 +665,17 @@ def CodePre {o : Bool} {A : Obj} {n : USize} (x : ValsB o A n) : Prop :=
     ∃ z, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n 0 = .ok z ∧
       ∃ r, kscan .max false .i64 .i64 n (some z) [(n, z), (n, g)] [] [] = .ok r
 
+/-- **`CodePre` holds** of every numbering: `zMax_ok` for the zero column, `kseen_g` for the groups. -/
+theorem codePre_total {o : Bool} {A : Obj} {n : USize} (x : ValsB o A n) : CodePre x := by
+  obtain ⟨z, hz, hr⟩ := zMax_ok n
+  exact fun _ _ _ _ g _ _ _ hks => ⟨z, hz, hr g (kseen_g hks).1 (kseen_g hks).2⟩
+
 /-- The kernel facts `compBitsBody_builds` leaves open for `Tab.compBits R S`, as `CompPre` does for `compB`: the `2^63`
-    bound on the two row counts, `CodePre` of the three numbered sides, and where the model's `colMap` with a post step
+    bound on the two row counts (`CodePre` of the numbered sides is `codePre_total`), and where the model's `colMap` with a post step
     (`bitMatrix`'s `.mul`, `Tab.ofBits`' `.rdiv`, `.rmod`) and the plan's `kscan` against a constant column are one column
     (as `WhereAgree` for `whereCol`). -/
 def CompBitsPre {A B C : Obj} (R : Tab A B) (S : Tab B C) : Prop :=
   R.n.toNat + S.n.toNat < 2 ^ 63 ∧
-  (∀ N Z, catRows R.n S.n = .ok N → ValsB.concat N R.val S.key = .ok Z → CodePre Z) ∧
-  CodePre R.key ∧ CodePre S.val ∧
   (∀ n na w r c m, bitMatrix n na w r c = .ok m → ∃ wcol mc ac one f1 f2,
     kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) n w.toUInt64 = .ok wcol ∧
     kscan .mul false .i64 .i64 n none [(n, r), (n, wcol)] [] [] = .ok (mc, f1) ∧
@@ -702,7 +705,10 @@ theorem compBitsBody_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) :
     ∃ fg', Builds abiOf fg fg' (Plan.compBitsBody R' S' >>= kk) rs out := by
-  obtain ⟨hlt, hP2, hP1, hP3, hBM, hOB⟩ := hpre
+  obtain ⟨hlt, hBM, hOB⟩ := hpre
+  have hP2 : ∀ N Z, catRows R.n S.n = .ok N → ValsB.concat N R.val S.key = .ok Z → CodePre Z := fun _ _ _ _ => codePre_total _
+  have hP1 : CodePre R.key := codePre_total _
+  have hP3 : CodePre S.val := codePre_total _
   unfold Tab.compBits at hc
   obtain ⟨⟨ka, kc, o, ra, rc⟩, hm, hof⟩ := except_bind_ok hc
   have hm0 := hm
