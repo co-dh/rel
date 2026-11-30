@@ -152,7 +152,13 @@ rel_program cylinder where
 
     /- The base case of the fold: `F(τ) ⊑ F(τ τ) F(est(S))`, as `est` of a singleton is its member. -/
 
-    theorem tauEst(S : [α] ⟶ [α]) : F(τ) ⊑ F(τ τ) F(est(S)) by Rel.Lang.Tm.tauEst_den
+    theorem tauEstPt(S : [α] ⟶ [α]) : τ ⊑ τ τ est(S) by Rel.Lang.Tm.tauEstPt_den
+    theorem tauEst(S : [α] ⟶ [α]) : F(τ) ⊑ F(τ τ) F(est(S)) := calc
+      F(τ)
+        ⊑ := tauEstPt(S)
+      F(τ τ est(S))
+        = := Fcomp(τ τ, est(S))
+      F(τ τ) F(est(S))
     theorem tauEstR : F(τ) ⊑ F(τ τ) F(est(R)) := calc
       F(τ)
         ⊑ := tauEst(R)
