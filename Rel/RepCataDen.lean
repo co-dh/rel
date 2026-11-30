@@ -645,4 +645,48 @@ theorem Tab.cataRel_levels_trees {F : PF Obj true} {n m : USize} {B : Obj} {lo u
     ⟨⟨treeRows S L L.T.toNat k, treeRows_ok hlev hri hch _ k hk (by have := hk.lt hlev; omega)⟩⟩
   exact levelTrees_exists hlev hri hch hne
 
+/-! ## Uniqueness of the tree map (FIXF-11e) -/
+
+/-- With level 0 at row 0 the blocks cover every sorted row below `T`. -/
+theorem Levels.cover {L : Levels}
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    (h0 : L.start 0 = 0) {k : Nat} (hk : k < L.T.toNat) : L.InBlk k := by
+  have key : ∀ n ≤ L.nlev, ∀ k < L.start n, L.InBlk k := by
+    intro n
+    induction n with
+    | zero => intro _ k hk; omega
+    | succ n ih =>
+      intro hn k hk
+      obtain ⟨a, c, a', hb, hbd, -⟩ := hlev n (by omega)
+      rw [Levels.start_succ hlev hb] at hk
+      by_cases hka : k < a.toNat
+      · exact ih (by omega) k (by rw [Levels.start_eq hb]; exact hka)
+      · exact ⟨n, a, c, a', hb, k - a.toNat, by omega, by omega⟩
+  obtain ⟨e, he⟩ := Levels.bounds_err (L := L) (l := L.nlev) (Nat.le_refl _)
+  have hs : L.start L.nlev = L.T.toNat := by simp [Levels.start, he]
+  exact key L.nlev (Nat.le_refl _) k (by omega)
+
+/-- **The tree map of the levels is unique**: two `LevelTrees` agree on every sorted row (a node's tree is `α` of its row and
+its children's trees, and the children lie later in the block order, so downward induction on `T - k`). -/
+theorem LevelTrees.unique {F : PF Obj true} {m : USize} {S : PF.Cols false F m} {L : Levels} {T T' : Nat → (Obj.fix F).El}
+    (hT : LevelTrees S L T) (hT' : LevelTrees S L T')
+    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
+    (hri : ∀ q < L.T.toNat, L.ri q < m.toNat) (h0 : L.start 0 = 0) :
+    ∀ k < L.T.toNat, T k = T' k := by
+  have key : ∀ N k, L.T.toNat - k ≤ N → k < L.T.toNat → T k = T' k := by
+    intro N
+    induction N with
+    | zero => intro k h1 h2; omega
+    | succ N ih =>
+      intro k h1 h2
+      obtain ⟨l, a, c, a', hb, q, hq, rfl⟩ := Levels.cover hlev h0 h2
+      obtain ⟨hbd, -⟩ := Levels.bounds_add hlev hb
+      obtain ⟨hch, hTq⟩ := hT l a c a' hb q hq ⟨L.ri (a.toNat + q), hri _ h2⟩ rfl
+      obtain ⟨-, hTq'⟩ := hT' l a c a' hb q hq ⟨L.ri (a.toNat + q), hri _ h2⟩ rfl
+      obtain ⟨ts, hts, hts'⟩ := exists_children (F.Sh.2 (PF.row S ⟨L.ri (a.toNat + q), hri _ h2⟩))
+        fun j => T (a'.toNat + L.so (a.toNat + q) + j)
+      rw [hTq ts hts hts', hTq' ts hts fun j hj => (hts' j hj).trans (ih _ (by have := hch j (by omega); omega)
+        (hch j (by omega)))]
+  exact fun k hk => key _ k (Nat.le_refl _) hk
+
 end Rel
