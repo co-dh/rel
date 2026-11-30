@@ -940,7 +940,8 @@ def noneB (z : Nat) (A : Obj) (p : String := "") : Bld Cols := match A with
     return [.arr p z (← mapB .add z c c) (← mapB .add z c c) (← noneB z b (p ++ ".e"))]
   -- a side of `1` stores no column (`objCols`)
   | .one => return []
-  | .fix _ => throw "noneB: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
+  -- a `fix F` side stores no plan column yet (FIXF-7), as `repath`, `objLeaves` and `regVals`: no row is no column
+  | .fix _ => return []
   | .sum a b => match Obj.band a b with
     | some t => noneAtomB z t p
     | none => do
