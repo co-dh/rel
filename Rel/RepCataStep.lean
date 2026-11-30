@@ -604,4 +604,45 @@ theorem Tab.rollF_wf {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} (S :
     rw [e0, Nat.mod_eq_of_lt (by omega)]
   rw [e]; exact hp
 
+/-- The key of sorted node `n`: the `Int64` of its number. -/
+def keyN (n : Nat) : (Obj.atom .i64).El := n.toUInt64.toInt64
+
+/-- **The level shift of a key**: `keyN q` plus the level start `a` as an `Int64` is `keyN (a + q)` (the last `colMap .add` of
+`Tab.cataRelStep`, `shiftKey_row`). -/
+theorem keyN_add (q : Nat) (a : USize) : keyN q + a.toUInt64.toInt64 = keyN (a.toNat + q) := by
+  apply Int64.toBitVec_inj.1
+  simp only [keyN, Int64.toBitVec_add, UInt64.toInt64]
+  show q.toUInt64.toBitVec + a.toUInt64.toBitVec = (a.toNat + q).toUInt64.toBitVec
+  rw [← UInt64.toBitVec_add, Nat.add_comm]
+  apply congrArg
+  apply UInt64.toNat_inj.1
+  rw [UInt64.toNat_add, USize.toNat_toUInt64]
+  simp [Nat.toUInt64, UInt64.toNat_ofNat]
+
+/-- **Every shape row of a level owes at most one child** (the `big = 0` branch of `Tab.cataRelStep`): `K1 = 0` of `on 1 .gt`
+over the arity words `ms` gives `F.Sh.2 ≤ 1` for the rows of `Tab.levelShapes`. -/
+theorem cata_ar_le_one {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols false F m} {L : Levels} {a c : USize}
+    {Sl : Lang.PF.Cols false F c} {p : Arr .i64 c} {ix ms kk o' o : Enc} (hSl : Tab.levelShapes S L a c = .ok Sl)
+    (hp : Arr.pos c = .ok p) (hix : colMap .first c p.enc p.enc .i64 .i64 [] [(.add, a.toUInt64)] = .ok ix)
+    (hms : kgather c ix L.T L.m = .ok ms) (hc : c.toNat < 2 ^ 63) (hn : hasNul L.row = false) (hnm : hasNul L.m = false)
+    (haT : a.toNat + c.toNat ≤ L.T.toNat)
+    (har : ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
+      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 ∧ F.Sh.2 (Lang.PF.row S i) < 2 ^ 63)
+    {K : USize} (hkk : colConst c 1 = .ok kk) (hm : colMap .gt c ms kk = .ok o') (hw : whereCol c o' = .ok (K, o))
+    (hK : K = 0) (r : Fin c.toNat) : F.Sh.2 (Lang.PF.row Sl r) ≤ 1 := by
+  have hmn : hasNul ms = false := kgather_nul hms hnm
+  have hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64 :=
+    levelArity_word hSl hp hix hms hc hn hnm haT har
+  have hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63 := fun r => by
+    obtain ⟨i, h1, h2⟩ := Tab.levelShapes_row hSl hc hn haT r
+    obtain ⟨i', h1', -, h3⟩ := har (a.toNat + r.1) (by have := r.2; omega)
+    have : i = i' := Fin.ext (by omega)
+    subst this
+    rw [h2]; exact h3
+  have e : ∀ r : Fin c.toNat, ((raw .i64 c ms)[r.1]?.getD 0).toNat = F.Sh.2 (Lang.PF.row Sl r) := fun r => by
+    rw [hw64 r, UInt64.toNat_ofNat_of_lt' (by have := hlt r; have : UInt64.size = 2 ^ 64 := rfl; omega)]
+  have := (onGt_zero (k := 1) (by decide) hmn (fun i hi => by rw [e ⟨i, hi⟩]; exact hlt ⟨i, hi⟩) hkk hm hw).1 hK r.1 r.2
+  rw [e r] at this
+  exact this
+
 end Rel
