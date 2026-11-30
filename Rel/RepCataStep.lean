@@ -1091,5 +1091,94 @@ theorem cataStep_wU {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.P
     rw [hrow]; exact h0
   refine ⟨wP.1, Tab.rollF_wf (Lang.PF.ofV gu) P.val RU hRU wP.2 (shapeGather_wf hgu hSl) ?_ hpP h64⟩
   rw [sum_range_const _ hd]; simpa using hPn
+/-- **The round `Step`** of the relation path (`Tab.cataRelStep`): `X` and, for each node `a + q` of the level (`q < c`), the
+value `w` with `H (F.toEl (join shape children)) w`, the children being the `X`-values at the keys `a' + sOf (a + q) + j`
+of the next level (`sOf` the arity prefix sums, `ri` the payload row of a sorted node). -/
+def cataStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols false F m) (a a' c : Nat)
+    (ri sOf : Nat → Nat) (H : Core.Rel (F.app fun _ => B).El B.El) (X : Core.Rel (Obj.atom .i64).El B.El) :
+    Core.Rel (Obj.atom .i64).El B.El := fun k w => X k w ∨ ∃ q < c, ∃ i : Fin m.toNat, ri (a + q) = i.1 ∧ k = keyN (a + q) ∧
+  ∃ cs : List B.El, ∃ hc : cs.length = F.Sh.2 (Lang.PF.row S i),
+    (∀ j (hj : j < cs.length), X (keyN (a' + sOf (a + q) + j)) cs[j]) ∧
+    H (F.toEl (F.join (Lang.PF.row S i) cs hc)) w
+
+/-- **`Tab.cataRelStep` denotes `cataStepDen`** and is `Tab.WF`: `cata_ar_facts`, `levelS_word` and the `*_hyps` lemmas feed
+`cataStep_V_holds`, `cataStep_N_holds`, `cataStep_T_holds`; `hpl` is `F.places < 2^63` (the rest of the `rollF_wf` bounds come
+from the guard after `P` and `Tab.comp_n_lt`). -/
+theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up : Arr .i64 n} {d : Arr .i64 m}
+    {S : Lang.PF.Cols false F m} {L : Levels} {h : Rel (F.app fun _ => B) B} {H : Core.Rel (F.app fun _ => B).El B.El}
+    (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf) {l : Nat} {a c a' : USize} (hb : L.bounds l = .ok (a, c, a'))
+    (hbd : a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) (hc : c.toNat < 2 ^ 63)
+    (hn : hasNul L.row = false) (hnm : hasNul L.m = false) (hns : hasNul L.s = false)
+    (har : ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
+      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 ∧ F.Sh.2 (Lang.PF.row S i) < 2 ^ 63)
+    {sOf : Nat → Nat} (hs : ∀ q < L.T.toNat, (raw .i64 L.T L.s)[q]?.getD 0 = (sOf q).toUInt64)
+    (h64 : System.Platform.numBits = 64) (hSw : Lang.PF.WFOn S (fun _ => True)) (hpl : F.places < 2 ^ 63)
+    {W T : Tab (.atom .i64) B} (wW : W.WF) (hT : Tab.cataRelStep ⟨m, lo, up, d, S⟩ L h l W = .ok T) :
+    T.WF ∧ Rep.rep T = cataStepDen S a.toNat a'.toNat c.toNat (fun q => ((raw .i64 L.T L.row)[q]?.getD 0).toNat) sOf H
+      (Rep.rep W) := by
+  unfold Tab.cataRelStep at hT
+  rw [hb] at hT
+  simp only [bind, Except.bind_eq_ok'] at hT
+  obtain ⟨p0, hp0, pp, hpp, ix, hix, ms, hms, sl, hsl, hT⟩ := hT
+  cases Except.ok.inj hp0
+  obtain ⟨⟨K1, o1⟩, ⟨kk1, hkk1, o1', hm1, hw1⟩, hT⟩ := hT
+  have hK1 : K1 = 0 := Decidable.byContradiction fun hne => by
+    simp [hne, Except.bind] at hT
+  simp only [hK1, ne_eq, not_true_eq_false, ↓reduceIte] at hT
+  simp only [Except.bind_eq_ok'] at hT
+  obtain ⟨u, hu, Sl, hSl, hT⟩ := hT
+  obtain ⟨r0, ⟨kk0, hkk0, o0', hm0, hw0⟩, hT⟩ := hT
+  obtain ⟨z, hz, none0, hnone0, kl, hkl, gl, hgl, RL, hRL, hT⟩ := hT
+  obtain ⟨ru, ⟨kk1', hkk1', o1'', hm1', hw1'⟩, hT⟩ := hT
+  obtain ⟨g, hg, kc, hkc, ck, hck, ku, hku, kck, hkck, P, hP, hT⟩ := hT
+  obtain ⟨nl, pl⟩ := r0
+  obtain ⟨nu, pu⟩ := ru
+  dsimp only at *
+  have hpP : F.places + P.n.toNat < 2 ^ 63 := Decidable.byContradiction fun hne => by
+    rw [if_pos (Nat.not_lt.1 hne)] at hT
+    simp [Except.bind] at hT
+  rw [if_neg (Nat.not_le.2 hpP)] at hT
+  simp only [Except.bind_eq_ok'] at hT
+  obtain ⟨u2, hu2, gu, hgu, RU, hRU, V, hV, Y, hY, N, hN, kk, hkk, e, hme, ky, hky, hT⟩ := hT
+  have haT : a.toNat + c.toNat ≤ L.T.toNat := by omega
+  obtain ⟨hmn, hw64, hlt⟩ := cata_ar_facts hSl hpp hix hms hc hn hnm haT har
+  have har1 := cata_ar_le_one hSl hpp hix hms hc hn hnm haT har hkk1 hm1 hw1 hK1
+  have hSl' := Tab.levelShapes_wf hSl hSw
+  have hsln : hasNul sl = false := kgather_nul hsl hns
+  have hslw := levelS_word hpp hix hsl hc hns haT hs
+  have wL : Tab.WF (⟨nl, kl, RL⟩ : Tab (.atom .i64) (F.app fun _ => B)) := cataStep_wL wW hSl' hlt hw64 hmn hkk0 hm0 hw0 hnone0 hgl hRL hpl h64
+  have hL := cataStep_L_hyps wW hlt hw64 hmn hkk0 hm0 hw0 hz hnone0 hkl hgl hRL h64
+  have wR : Tab.WF (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) :=
+    ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn]⟩
+  have hPn := Tab.comp_n_lt hP wR wW
+  have wU := cataStep_wU wW hSl' hlt hw64 hmn hkk1' hm1' hw1' hsln (fun r : Fin c.toNat => sOf (a.toNat + r.1)) hslw hg hkc hck hku
+    hkck hP hgu hRU hpP h64
+  have hU := cataStep_U_hyps wW hc hlt hw64 hmn hkk1' hm1' hw1' hsln (fun r : Fin c.toNat => sOf (a.toNat + r.1)) hslw hg hkc hck
+    hku hkck hP hgu hRU hPn h64
+  have hVh := cataStep_V_holds (fun r : Fin c.toNat => sOf (a.toNat + r.1)) hV wU wL har1 hL.1 hL.2 hU.1 hU.2
+  have wV := Tab.union_wf hV wU wL
+  obtain ⟨wN, hNh⟩ := cataStep_N_holds hH wH wV hY hN
+  obtain ⟨wT, hTh⟩ := cataStep_T_holds wN wW hkk hme hky hT
+  have tr : ∀ {r r' : _} (cs : List B.El), r = r' → ∀ (h1 : cs.length = F.Sh.2 r) (h2 : cs.length = F.Sh.2 r'),
+      F.join r cs h1 = F.join r' cs h2 := by
+    intro r r' cs e; subst e; intros; rfl
+  refine ⟨wT, funext fun k => funext fun w => propext ?_⟩
+  simp only [cataStepDen, Rep.rep_apply]
+  rw [hTh]
+  refine or_congr_right ⟨fun ⟨k', hN', hk⟩ => ?_, fun ⟨q, hq, i, hi, hk, cs, hc', hcs, hH'⟩ => ?_⟩
+  · obtain ⟨b, hVb, hHb⟩ := (hNh k' w).1 hN'
+    obtain ⟨q, hk', cs, hc', hcs, hb⟩ := (hVh k' b).1 hVb
+    obtain ⟨i, hi, hrow⟩ := Tab.levelShapes_row hSl hc hn haT q
+    refine ⟨q.1, q.2, i, hi, by rw [hk, hk']; exact keyN_add q.1 a, cs, hrow ▸ hc', hcs, ?_⟩
+    subst hb
+    rwa [← tr cs hrow hc' (hrow ▸ hc')]
+  · let q : Fin c.toNat := ⟨q, hq⟩
+    obtain ⟨i', hi', hrow⟩ := Tab.levelShapes_row hSl hc hn haT q
+    obtain rfl : i' = i := Fin.ext (hi'.symm.trans hi)
+    have hc'' : cs.length = F.Sh.2 (Lang.PF.row Sl q) := hrow ▸ hc'
+    refine ⟨keyN q.1, (hNh _ w).2 ⟨_, (hVh _ _).2 ⟨q, rfl, cs, hc'', hcs, rfl⟩, ?_⟩, ?_⟩
+    · rw [tr cs hrow hc'' hc']; exact hH'
+    · rw [keyN_add]; exact hk
+
 
 end Rel
