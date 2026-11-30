@@ -536,7 +536,7 @@ theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F :
     ∃ (g Fs : List Nat), g.Perm (List.range xs.length) ∧ L.T.toNat = xs.length ∧
       (∀ k, levelOf xs k = ((List.range xs.length).filter fun q => (xs.getD (g.getD q 0) (0, 0)).1 == k).map (g.getD · 0)) ∧
       (∀ a b, a ≤ b → b < xs.length → (xs.getD (g.getD a 0) (0, 0)).1 ≤ (xs.getD (g.getD b 0) (0, 0)).1) ∧
-      L.nlev = Fs.length ∧
+      L.nlev = Fs.length ∧ (∀ j (hj : j < Fs.length), (raw .i64 L.nlev.toUSize L.first)[j]?.getD 0 = Fs[j].toUInt64) ∧
       (∀ j (hj : j < Fs.length), Fs[j] < xs.length ∧ (xs.getD (g.getD Fs[j] 0) (0, 0)).1 = j ∧
         ∀ q < Fs[j], (xs.getD (g.getD q 0) (0, 0)).1 ≠ j) ∧
       (∀ q < xs.length, (xs.getD (g.getD q 0) (0, 0)).1 < Fs.length) ∧
@@ -605,8 +605,11 @@ theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F :
     (fun t ht => h63 _ (hgT t ht)) hgw hf h1h h2h hs'
   have hgww : raw .i64 T gw = Array.ofFn (n := T.toNat) fun i => ((xs.getD (g.getD i.1 0) (0, 0)).1).toUInt64 := by
     rw [hgw]; exact (wordsFoR_closed _ (by simp)).2.1
+  have hfw : raw .i64 k.toUSize f = (Fs.map Nat.toUInt64).toArray := by
+    rw [hf]; exact (wordsFoR_closed _ (by rw [hkU, hkF]; simp)).2.1
   refine ⟨g, Fs, by rw [← hTx]; exact hgp, hTx, fun k' => ?_, fun a b hab hb => ?_, hkF,
-    fun j hj => ⟨by have := (hFs j hj).1; omega, (hFs j hj).2⟩, fun q hq' => by rw [← hTx] at hq'; exact hcov q hq',
+    fun j hj => by show (raw .i64 k.toUSize f)[j]?.getD 0 = _; rw [hfw]; simp [hj],
+    fun j hj =>⟨by have := (hFs j hj).1; omega, (hFs j hj).2⟩, fun q hq' => by rw [← hTx] at hq'; exact hcov q hq',
     fun q hq' => ?_⟩
   · have e1 := filter_positions g (fun t => (xs.getD t (0, 0)).1) k'
     have e2 := hgf k'
@@ -1001,7 +1004,7 @@ theorem levels_wf {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.
     ∃ (g Fs : List Nat), g.Perm (List.range xs.length) ∧ L.T.toNat = xs.length ∧
       (∀ k, levelOf xs k = ((List.range xs.length).filter fun q => (xs.getD (g.getD q 0) (0, 0)).1 == k).map (g.getD · 0)) ∧
       (∀ a b, a ≤ b → b < xs.length → (xs.getD (g.getD a 0) (0, 0)).1 ≤ (xs.getD (g.getD b 0) (0, 0)).1) ∧
-      L.nlev = Fs.length ∧
+      L.nlev = Fs.length ∧ (∀ j (hj : j < Fs.length), (raw .i64 L.nlev.toUSize L.first)[j]?.getD 0 = Fs[j].toUInt64) ∧
       (∀ j (hj : j < Fs.length), Fs[j] < xs.length ∧ (xs.getD (g.getD Fs[j] 0) (0, 0)).1 = j ∧
         ∀ q < Fs[j], (xs.getD (g.getD q 0) (0, 0)).1 ≠ j) ∧
       (∀ q < xs.length, (xs.getD (g.getD q 0) (0, 0)).1 < Fs.length) ∧
