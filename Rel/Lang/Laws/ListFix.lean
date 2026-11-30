@@ -47,13 +47,6 @@ theorem Tm.foldrCons_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ 
   · rintro ⟨_, ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, hu⟩⟩, hS⟩
     exact ⟨_, rfl, (foldrDen_cons _ _ _ _ w).2 ⟨_, hu, hS⟩⟩
 
-/-- The right fold satisfies its own defining equation (the converse of `Tm.foldrUP_den`). -/
-theorem Tm.foldr_cancel_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ : Val) :
-    (Tm.foldr (Tm.ran e) S).den ρ = (Tm.join (.comp (Tm.closedNil E).conv e)
-      (.comp (.comp (.prim (rowOf "uncons")) (.pair (.comp .outl .id) (.comp .outr (Tm.foldr (Tm.ran e) S)))) S)).den ρ := by
-  have h := ((foldrUP (E := E) (V := V) ((Tm.ran e).den ρ) (S.den ρ) _).2 rfl)
-  simpa only [foldrStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_uncons, Core.Rel.comp_assoc] using h
-
 /-- Fusion for the right fold: `⦇[e,S]⦈ʳ T = ⦇[e',S']⦈ʳ` when `e T = e'` and `S T = (𝟙×T) S'`. -/
 theorem Tm.foldr_fusion_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} {e' : Tm .one W}
     {S' : Tm (.prod E W) W} {T : Tm V W} (ρ : Val) (he : (Tm.comp e T).den ρ = e'.den ρ)

@@ -202,6 +202,8 @@ error: `s` is declared fix(L(N)) ⟶ N, but its body is [N] ⟶ N               
   [`foldrUP`], [`X = nil°e ∪ (cons°(𝟙×X)S) ⟹ X = ⦇[e,S]⦈ʳ`], [`Tm.foldrUP_den`，`Laws/FoldUP.lean:189-196`], [已有；prelude `106`],
   [`foldrNil` `foldrCons`], [`nil ⦇[e,S]⦈ʳ = e`；`cons ⦇[e,S]⦈ʳ = (𝟙×⦇[e,S]⦈ʳ) S`], [`19`、`33`], [✅ LF-2],
   [`foldrFusion`], [`e T = e'`，`S T = (𝟙×T) S'` `⟹` `⦇[e,S]⦈ʳ T = ⦇[e',S']⦈ʳ`], [`Tm.foldr_fusion_den`，`55`], [✅ LF-2],
+  [`foldrFusion` 的来源], [`foldrFusion` 与 `Tm.fold_fusion_den` 是泛型律 `hyloFusion` 的实例；`mapDen_id` `mapDen_comp` `mapDen_recip` `mapDen_mono` 是 `listRelator` 的实例], [`Laws/HyloUP.lean`], [✅ CYL-SIMP S1–S3],
+  [不并入泛型的三条], [`Tm.prodComp_den`：`prodComp` 对常量 `E` 泛型，`gmapComp_den` 固定 `E`；`transW`、`tauEstR`：`fold1Lax` 的前提在同一程序内按陈述原文查找，换成泛型版要改查找], [—], [保留],
   [`typeFunctor`], [`F(S) = ⦇[nil, (S×𝟙)cons]⦈ʳ`], [`68`], [✅ LF-1、LF-2],
   [`prodCross`], [`(𝟙×B)(A×𝟙) = A×B`], [`95`], [✅ LF-2],
   [`zipLax2`], [`(F(S)×F(T)) zip ⊑ zip F(S×T)`；`zipLax` 是 `S = 𝟙` 的特例（`126`）], [`106`], [✅ LF-3b],
