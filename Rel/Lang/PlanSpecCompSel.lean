@@ -468,8 +468,8 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
   have hi4 := Except.ok.inj hcC
   simp only [Prod.mk.injEq] at hi4
   obtain ⟨rfl, rfl, rfl⟩ := hi4
-  obtain ⟨zA, hzA, rA, hrA⟩ := hbp.2.2.1 esA vsA pA kA gA fA hesA haA hkA
-  obtain ⟨zC, hzC, rC, hrC⟩ := hbp.2.2.2.1 esC vsC pC kC gC fC hesC haC hkC
+  obtain ⟨zA, hzA, rA, hrA⟩ := codePre_total _ esA vsA pA kA gA fA hesA haA hkA
+  obtain ⟨zC, hzC, rC, hrC⟩ := codePre_total _ esC vsC pC kC gC fC hesC haC hkC
   have hNR : R.n.toNat ≤ 2 ^ 63 := by have := hbp.1; omega
   have hNS : S.n.toNat ≤ 2 ^ 63 := by have := hbp.1; omega
   have hRe : R1.regs = R1.n :: (Cols.regs R1.key ++ Cols.regs R1.val) := by simp [TabB.regs, Cols.regs_append]
