@@ -1605,8 +1605,8 @@ theorem lamIx_kernels {N : USize} {bp k ix : Enc} {c : UInt64} (hk : colConst N 
     obtain ⟨x, y, v, w, hx, hy, hv, hw, hoi⟩ := hr2 i (by omega)
     obtain ⟨x', y', v', w', hx', -, hv', hw', hei⟩ := hr1 i (by omega)
     obtain ⟨x0, y0, v0, w0, hx0, hy0, hv0, hw0, hoi0⟩ := hr0 i (by omega)
-    simp only [chain, List.foldlM_nil, List.foldlM_cons, pure, Except.pure, Except.ok.injEq] at hx hy hw hx' hv' hw'
-      hx0 hy0 hw0
+    simp only [chain, List.foldlM_nil, List.foldlM_cons, pure, Except.pure, Except.ok.injEq, bind,
+      Except.bind] at hx hy hw hx' hv' hw' hx0 hy0 hw0
     subst hx hy hw hx' hx0 hy0 hw0
     simp only [Rel.Kernel.Op.eval, Except.ok.injEq] at hv' hv0
     subst hv' hv0
