@@ -61,6 +61,7 @@ rel_program cylinderList where
     P(S : α ⟶ β) : [α] ⟶ [β] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
     theorem lamLax(G : α ⟶ α, φ : α ⟶ β, S : β ⟶ β) if dom(Λ(φ)) = 𝟙, G φ ⊑ φ S, G° φ ⊑ φ S° then G Λ(φ) ⊑ Λ(φ) P(S) by Rel.Lang.Tm.lamLax_den
     theorem pEst(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ union est(S) by Rel.Lang.Tm.pEst_den
+    theorem transLax(S : α ⟶ β) : P(F(S)) trans ⊑ trans F(P(S)) by Rel.Lang.Tm.transLax_den
     theorem alpha713(R : [α] ⟶ [α]) if NE(𝟙,R) ⊑ al R al° then NE(𝟙,est(R)) al ⊑ cp E(al) est(R) by Rel.Lang.Tm.alpha713_den
     theorem neLax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
     theorem neComp(A : α ⟶ β, B : β ⟶ γ) : C(A) C(B) = C(A B) by Rel.Lang.Tm.gmapComp_den(C)
