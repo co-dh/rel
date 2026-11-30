@@ -99,6 +99,7 @@ theorem Free.whereB (n keep : Nat) : Free (Plan.whereB n keep) := by
 /-- The body of `selectB`'s plan function (`funT [R, S]`): the registers of the two tables are its parameters. -/
 def selBody (kb : Nat → Nat → Nat → Bld Nat) (R S : TabB) : Bld TabB := do
   let (n, off) ← catB R.n S.n
+  guard (← call1 (kernel% USize.decLt) #[n, ← lit (.size (2 ^ 63))]) "select: rows past 2^63" #[R.n, S.n]
   let tag ← scatterB .last S.n off (← wordsB S.n 1) n
   let ks ← concatB n R.n S.n off R.key S.key
   let vs ← concatB n R.n S.n off R.val S.val
@@ -119,7 +120,8 @@ theorem Grows.selBody {kb : Nat → Nat → Nat → Bld Nat} (hk : ∀ m mn mx, 
   unfold Plan.selBody
   refine (Grows.catB _ _).bind fun p => ?_
   obtain ⟨n, off⟩ := p
-  refine (Grows.wordsB _ _).bind fun _ => (Grows.scatterB _ _ _ _ _ _).bind fun _ =>
+  refine (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.guard _ _ _).bind fun _ =>
+    (Grows.wordsB _ _).bind fun _ => (Grows.scatterB _ _ _ _ _ _).bind fun _ =>
     (Grows.concatB (Col.sizes R.key + 1) _ _ _ _ _ _ (Nat.lt_succ_self _)).bind fun _ =>
     (Grows.concatB (Col.sizes R.val + 1) _ _ _ _ _ _ (Nat.lt_succ_self _)).bind fun _ =>
     (Grows.ascSeenB _ _).bind fun q => ?_
@@ -144,6 +146,9 @@ theorem Typed.selBody {m : Nat} {kb : Nat → Nat → Nat → Bld Nat}
   obtain ⟨n, off⟩ := p
   obtain ⟨hn, hoff⟩ := hp
   dsimp only at hn hoff ⊢
+  refine (Typed.lit _).bind fun l hl => (Typed.call1 ?_).bind fun c hc => (Typed.guard hc ?_).bind fun _ _ => ?_
+  · intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption
+  · intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption
   refine Typed.wordsB.bind fun w hw => Typed.scatterB.bind fun tag htag => ?_
   refine ((Typed.concatBOf (S := []) (Col.sizes R.key + 1) n R.n S.n off R.key S.key (Nat.lt_succ_self _) (.inl hn) hRn
     hSn hRk hSk).mono fun r h a ha => (h a ha).resolve_right (by simp)).bind fun ks hks => ?_
@@ -303,8 +308,19 @@ theorem selBody_builds {a b : Obj} {Rv Sv T' : Tab a b} {kp : USize → Enc → 
   have hone' : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) Sv.n 1 = .ok one := by rwa [← colConst_eq]
   have hN : nn.toNat < 2 ^ 63 := by rw [catRows_ok hnn]; exact hlt
   simp only [Plan.selBody, bind_assoc, pure_bind]
+  have hsz : ∀ x : USize, (Reg.get? (Val.size x) : Option USize) = some x := fun _ => rfl
   refine Builds.bind2F (Free.catB _ _) (catB_builds hRn hSn hnn hzc hoc) fun r1 r2 R1 hr1 hr2 hE1 => ?_
   dsimp only
+  refine litE fun c1 R1' h1 m1 => ?_
+  have hr1' : R1'[r1]? = some (.size nn) := m1 hr1
+  refine call1E (v := .bit (decide (nn < 2 ^ 63))) (by abiK) rfl
+    (reads_of (l := [r1, c1]) (vs := [.size nn, .size (2 ^ 63)]) (by simp [hr1', h1])) (by simp [arg, hsz, Out.out]; rfl)
+    rfl fun gb R1'' hg m2 => ?_
+  have hlt' : nn < 2 ^ 63 := by rw [USize.lt_iff_toNat_lt, h63]; exact hN
+  refine Builds.guardE (by simpa [hlt'] using hg) ?_
+  replace hr2 := m2 (m1 hr2)
+  replace hr1 := m2 hr1'
+  replace hE1 : Extends rs R1'' := fun h => m2 (m1 (hE1 h))
   refine Builds.bind1F (Free.wordsB _ _) (wordsB_builds (hE1 hSn) hone') fun w R2 hw hE2 => ?_
   refine Builds.bind1F (Free.scatterB _ _ _ _ _ _) (scatterB_builds (hE2 (hE1 hSn)) (hE2 hr2) hw (hE2 hr1) rfl htg)
     fun tgr R3 htr hE3 => ?_

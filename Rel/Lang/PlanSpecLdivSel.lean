@@ -532,6 +532,7 @@ theorem Runs.selectB {A C : Obj} {keep : Nat → Nat → Nat → Bld Nat} {R S :
     refine (Runs.catB _ _).bind fun q _ => ?_
     obtain ⟨n, off⟩ := q
     dsimp only
+    refine (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.guard _ _ _).bind fun _ _ => ?_
     refine (Runs.wordsB _ _).bind fun _ _ => (Runs.scatterB _ _ _ _ _ _).bind fun _ _ => ?_
     refine (Runs.concatB A (ColsOf.shape A hRk a1) (ColsOf.shape A hSk a3) _ _ _ _).bind fun ks hk => ?_
     refine (Runs.concatB C (ColsOf.shape C hRv a2) (ColsOf.shape C hSv a4) _ _ _ _).bind fun vs hv => ?_
@@ -573,6 +574,11 @@ theorem Pushes.selBody {kb : Nat → Nat → Nat → Bld Nat}
   refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.catB (Nat.zero_le R.n) (Nat.zero_le S.n))) fun p => ?_).le
     (by omega)
   obtain ⟨n, off⟩ := p
+  refine (Pushes.bind (k := 1) (l := 0) (Pushes.lit _) fun l => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 0) (Pushes.typed (Typed.call1 (m := 0) fun _ _ => Nat.zero_le _)) fun g => ?_).le
+    (by omega)
+  refine (Pushes.bind (k := 0) (l := 0) (Pushes.typed (Typed.guard (m := 0) (Nat.zero_le g) fun _ _ => Nat.zero_le _))
+    fun _ => ?_).le (by omega)
   refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed Typed.wordsB) fun w => ?_).le (by omega)
   refine Pushes.le (k := 3 + 0) (Pushes.bind (k := 3) (l := 0) ?_ fun tag => ?_) (by omega)
   · unfold Plan.scatterB

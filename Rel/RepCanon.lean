@@ -2065,6 +2065,43 @@ theorem Vals.nub_sorted {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) ×
   subst hps
   exact ⟨sel, fun j => (hs j).1, fun j j' hjj => Verify.firsts_sorted hkey hjj (hs j).2 (hs j').2⟩
 
+/-- **`Vals.nub x` picks the FIRST input row of each run of equal codes**: row `j` is input row `sel j` and no input row
+`i` with the same code lies below it. `ascGrade_spec` is stable (`lexLe` both ways ⟹ ascending index), and
+`firstsOf` is the first sorted position of its code (`firsts_spec`). -/
+theorem Vals.nub_first {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
+    {es : List (AscKey × Enc)} (hes : ValsB.cols x = .ok es) :
+    ∃ sel : Fin r.1.toNat → Fin n.toNat, (∀ j, ValsB.row r.2 j = ValsB.row x (sel j)) ∧
+      ∀ (j : Fin r.1.toNat) (i : Fin n.toNat), seenKey n es i = seenKey n es (sel j) → (sel j).1 ≤ i.1 := by
+  obtain ⟨ps, K, hps, hkey, -, hsel⟩ := Vals.nub_sel h hes
+  obtain ⟨sel, hs⟩ := Classical.axiomOfChoice hsel
+  refine ⟨sel, fun j => (hs j).1, fun j i hi => ?_⟩
+  obtain ⟨hperm, hsort⟩ := ascGrade_spec n.toNat (ascKeys n es)
+  rw [← hps] at hperm hsort
+  have fs := firsts_spec K n.toNat
+  obtain ⟨hG, hF, hFe⟩ : ∃ hG : j.1 < (firstsOf K n.toNat).length, ∃ hf : (firstsOf K n.toNat)[j.1] < ps.length,
+      ps[(firstsOf K n.toNat)[j.1]] = (sel j).1 := by
+    have e := (hs j).2
+    cases h : (firstsOf K n.toNat)[j.1]? with
+    | none => rw [h] at e; cases e
+    | some f =>
+      rw [h] at e
+      obtain ⟨hG, rfl⟩ := List.getElem?_eq_some_iff.1 h
+      obtain ⟨hf, he⟩ := List.getElem?_eq_some_iff.1 e
+      exact ⟨hG, hf, he⟩
+  obtain ⟨q, hq, hqi⟩ := List.getElem_of_mem (hperm.mem_iff.2 (List.mem_range.2 i.2))
+  have hKq : K q = K (firstsOf K n.toNat)[j.1] := by
+    rw [hkey q hq, hkey _ hF, hqi, hFe]; exact hi
+  have hFq : (firstsOf K n.toNat)[j.1] ≤ q := by
+    refine Nat.le_of_not_lt fun hlt => ?_
+    exact ((fs.2.1 _).1 (List.getElem_mem hG)).2 q hlt hKq
+  rcases Nat.lt_or_eq_of_le hFq with hlt | heq
+  · have hl := (List.pairwise_iff_getElem.1 hsort _ _ hF hq hlt).2
+    have hle := hl (lexLe_of_keys _ (by simpa only [Verify.seenKey] using
+      (by rw [← hkey q hq, ← hkey _ hF]; exact hKq : seenKey n es ps[q] = seenKey n es ps[(firstsOf K n.toNat)[j.1]])))
+    omega
+  · have : ps[(firstsOf K n.toNat)[j.1]] = ps[q] := by simp only [heq]
+    omega
+
 /-- **The rows of `Vals.nub x` are pairwise distinct**: two of them are input rows with unequal codes
 (`Vals.nub_sorted`), so unequal rows (`Vals.seenKey_of_row`). -/
 theorem Vals.nub_distinct {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
