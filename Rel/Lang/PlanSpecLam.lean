@@ -1,0 +1,215 @@
+module
+
+public import Rel.Lang.PlanSpecFix
+public import Rel.Lang.PlanSpecPackB
+public import Rel.Lang.PlanSpecLoop
+
+-- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
+@[expose] public section
+
+/-! # `foldRoundsB` builds `Tab.foldRounds` (`foldB`'s loop)
+
+`foldRoundsB peel step k R P O` is one `Plan.loop` whose state is the registers of the three tables, a round reading
+them (`foldThree`), testing `P`'s count against `0`, and either answering the state as it is (`P` empty: the loop ends)
+or running `foldElse`: `peel`, `step`, `packT` of each answer. `Builds.loop` runs the rounds by the invariant "`j`
+rounds left, the state holds `(rest, P, out)`, `Tab.foldRounds j` answers `Y`". The else-branch enters as the spec
+`FoldElseSpec` (it builds `foldNext`, the model's round), and as a plan-time fact `hOk` (`Builds.ite_true` needs the
+branch it does not take to run): `peel`, `step`, `diffB`, `compB`, `unionB` are not built here. -/
+
+namespace Rel.Lang.Plan
+
+open Rel Rel.Kernel
+
+/-- The three tables a fold's state registers `rs` hold. -/
+def foldThree (rest P out : TabB) (rs : List Nat) : Bld (TabB × TabB × TabB) := do
+  match (← tabsAt [rest, P, out] rs).1 with
+  | [R, Q, O] => pure (R, Q, O)
+  | Ts => throw s!"a fold's state: {Ts.length} tables, not three"
+
+/-- A round's work where `Q` has a row: `peel R` the elements read now and the rest, `Q` becomes `step Q el`, `O` gains
+    `Q − dom(el) Q`, both cut (`packT`); the registers of the new state. -/
+def foldElse (peel : TabB → Bld (TabB × TabB)) (step : TabB → TabB → Bld TabB) (R Q O : TabB) : Bld (Array Nat) := do
+  let (el, R') ← peel R
+  let Q' ← packT (← step Q el)
+  let O' ← packT (← unionB O (← diffB Q (← compB (← coreflB el.n el.key) Q)))
+  return (← tabsRegs [R', Q', O']).toArray
+
+/-- `foldRoundsB`'s round on the state registers `rs`. -/
+def foldRound (peel : TabB → Bld (TabB × TabB)) (step : TabB → TabB → Bld TabB) (rest P out : TabB)
+    (rs : Array Nat) : Bld (Array Nat × Nat) := do
+  let (R, Q, O) ← foldThree rest P out rs.toList
+  let e ← call1 (kernel% USize.decEq) #[Q.n, ← lit (.size 0)]
+  let nx ← ite e (pure rs) (foldElse peel step R Q O)
+  pure (nx, e)
+
+def foldMsg : String := "Tab.foldRounds: rows still folding when the rounds ran out"
+
+theorem foldRoundsB_eq (peel : TabB → Bld (TabB × TabB)) (step : TabB → TabB → Bld TabB) (k : Nat)
+    (rest P out : TabB) : foldRoundsB peel step k rest P out = (do
+      let i ← tabsRegs [rest, P, out]
+      let s ← loop k i.toArray foldMsg (foldRound peel step rest P out)
+      let t ← foldThree rest P out s.toList
+      pure t.2.2) := rfl
+
+/-- One table read from the registers `ps` at the head of `ps ++ rest`: of `T`'s shape, holding exactly `ps`. -/
+theorem tabsAt_rest (T : TabB) (ps rest : List Nat) (hl : ps.length = T.regs.length) : ∃ V : TabB,
+    tabsAt [T] (ps ++ rest) = Pure.pure ([V], rest) ∧ Cols.shape V.key = Cols.shape T.key ∧
+      Cols.shape V.val = Cols.shape T.val ∧ V.regs = ps := by
+  obtain ⟨A1, Y1, t1, -, hl1, t4⟩ := tab_spec T
+  rw [tabsRegs_eq] at t1
+  obtain rfl := pure_inj t1
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hl1 ⊢
+  obtain ⟨V, v1, v2, -, v4, v5⟩ := t4 ps rest (by simpa using hl)
+  refine ⟨V, v1, v4, v5, ?_⟩
+  rw [tabsRegs_eq] at v2; simpa using pure_inj v2
+
+/-- Any registers as many as three tables have are read as tables of their shapes, holding them in order. -/
+theorem tabsAt_three (T1 T2 T3 : TabB) (ps : List Nat) (hl : ps.length = T1.regs.length + T2.regs.length + T3.regs.length) :
+    ∃ R Q O : TabB, foldThree T1 T2 T3 ps = Pure.pure (R, Q, O) ∧ Cols.shape R.key = Cols.shape T1.key ∧
+      Cols.shape R.val = Cols.shape T1.val ∧ Cols.shape Q.key = Cols.shape T2.key ∧ Cols.shape Q.val = Cols.shape T2.val ∧
+      Cols.shape O.key = Cols.shape T3.key ∧ Cols.shape O.val = Cols.shape T3.val ∧ ps = R.regs ++ Q.regs ++ O.regs ∧
+      R.regs.length = T1.regs.length ∧ Q.regs.length = T2.regs.length ∧ O.regs.length = T3.regs.length := by
+  obtain ⟨p1, p2, p3, rfl, e1, e2, e3⟩ : ∃ p1 p2 p3 : List Nat, ps = p1 ++ (p2 ++ p3) ∧ p1.length = T1.regs.length ∧
+      p2.length = T2.regs.length ∧ p3.length = T3.regs.length :=
+    ⟨ps.take T1.regs.length, (ps.drop T1.regs.length).take T2.regs.length, (ps.drop T1.regs.length).drop T2.regs.length,
+      by rw [List.take_append_drop, List.take_append_drop], by simp; omega, by simp; omega, by simp; omega⟩
+  obtain ⟨R, h1, hs1, hs2, hr⟩ := tabsAt_rest T1 p1 (p2 ++ p3) e1
+  obtain ⟨Q, h2, hs3, hs4, hq⟩ := tabsAt_rest T2 p2 p3 e2
+  obtain ⟨O, h3, hs5, hs6, ho⟩ := tabsAt_rest T3 p3 [] e3
+  rw [List.append_nil] at h3
+  have e : tabsAt [T1, T2, T3] (p1 ++ (p2 ++ p3)) = Pure.pure ([R, Q, O], []) := by
+    rw [show [T1, T2, T3] = ([T1] ++ [T2]) ++ [T3] from rfl, tabsAt_append, tabsAt_append]
+    simp only [h1, h2, h3, pure_bind]
+    rfl
+  refine ⟨R, Q, O, ?_, hs1, hs2, hs3, hs4, hs5, hs6, ?_, ?_, ?_, ?_⟩
+  · unfold foldThree; rw [e]; simp [pure_bind]
+  · rw [hr, hq, ho]; simp
+  · rw [hr]; exact e1
+  · rw [hq]; exact e2
+  · rw [ho]; exact e3
+
+variable {K E V : Obj}
+
+/-- `Tab.foldRounds`' round where `P` has a row, as a function: `peel` the elements read now, `step` the values, `out`
+    gains `P − dom(el) P`, both cut (`pack`). -/
+def foldNext (peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E)))
+    (step : Tab K V → Tab K E → Except String (Tab K V)) (rest : Tab K (.arr E)) (P out : Tab K V) :
+    Except String (Tab K (.arr E) × Tab K V × Tab K V) := do
+  let (el, rest') ← peel rest
+  pure (rest', ← (← step P el).pack, ← (← out.union (← P.diff (← (← el.dom).comp P))).pack)
+
+theorem foldRounds_succ {peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E))}
+    {step : Tab K V → Tab K E → Except String (Tab K V)} {f : Nat} {rest : Tab K (.arr E)} {P out : Tab K V}
+    (hP : (P.n == 0) = false) : Tab.foldRounds peel step (f + 1) rest P out =
+      (foldNext peel step rest P out >>= fun s => Tab.foldRounds peel step f s.1 s.2.1 s.2.2) := by
+  simp [Tab.foldRounds, hP, foldNext, bind_assoc]
+
+/-- A fold's state `(rest, P, out)` as the values of its registers. -/
+abbrev stateVals (a : Tab K (.arr E)) (b c : Tab K V) : Array Val := (tabVals a ++ tabVals b ++ tabVals c).toArray
+
+/-- **`foldElse` builds `foldNext`**: where the tables `R`, `Q`, `O` hold `(rest, P, out)` and `P` has a row, the
+    registers `foldElse` answers hold the next state. The owed spec: `peelB`, `stepB`, `packT`, `unionB`, `diffB`,
+    `compB`, `coreflB`. -/
+def FoldElseSpec (peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E)))
+    (step : Tab K V → Tab K E → Except String (Tab K V)) (peelB : TabB → Bld (TabB × TabB))
+    (stepB : TabB → TabB → Bld TabB) : Prop :=
+  ∀ {rest rest' : Tab K (.arr E)} {P out P' out' : Tab K V} {R Q O : TabB} {fg : Array Fun × Array Fun}
+    {rs : Array Val}, ColsOf K R.key → ColsOf (.arr E) R.val → ColsOf K Q.key → ColsOf V Q.val → ColsOf K O.key →
+    ColsOf V O.val → TabHolds R rest rs → TabHolds Q P rs → TabHolds O out rs → (P.n == 0) = false →
+    foldNext peel step rest P out = .ok (rest', P', out') → Ordered fg.1 →
+    ∃ fg', Builds abiOf fg fg' (foldElse peelB stepB R Q O) rs (stateVals rest' P' out')
+
+/-- The plan-time fact `Builds.ite_true` needs of the branch not taken: `foldElse` on tables of the shapes of the state
+    runs, from any counter and any `Ordered` functions, answering as many registers as the state has. -/
+def FoldElseRuns (peelB : TabB → Bld (TabB × TabB)) (stepB : TabB → TabB → Bld TabB) (R0 Q0 O0 : TabB) : Prop :=
+  ∀ (R Q O : TabB), Cols.shape R.key = Cols.shape R0.key → Cols.shape R.val = Cols.shape R0.val →
+    Cols.shape Q.key = Cols.shape Q0.key → Cols.shape Q.val = Cols.shape Q0.val → Cols.shape O.key = Cols.shape O0.key →
+    Cols.shape O.val = Cols.shape O0.val → ∀ (m : Nat) (fg : Array Fun × Array Fun), Ordered fg.1 →
+    ∃ re je n' fg2, (foldElse peelB stepB R Q O).run (#[], m, fg) = .ok (re, je, n', fg2) ∧
+      re.size = (R0.regs ++ Q0.regs ++ O0.regs).length ∧ (∃ a, fg2.1 = fg.1 ++ a) ∧ GExt fg.2 fg2.2
+
+/-- `foldRound` after its three tables are read: the bit `Q.n = 0`, then the state or the next one. -/
+def foldTail (peel : TabB → Bld (TabB × TabB)) (step : TabB → TabB → Bld TabB) (R Q O : TabB) (ps : Array Nat) :
+    Bld (Array Nat) := do
+  let e ← call1 (kernel% USize.decEq) #[Q.n, ← lit (.size 0)]
+  let nx ← ite e (pure ps) (foldElse peel step R Q O)
+  pure (nx.push e)
+
+theorem foldRound_map (peel : TabB → Bld (TabB × TabB)) (step : TabB → TabB → Bld TabB) (R0 Q0 O0 : TabB)
+    (ps : Array Nat) : (fun p => p.1.push p.2) <$> foldRound peel step R0 Q0 O0 ps =
+      (foldThree R0 Q0 O0 ps.toList >>= fun t => foldTail peel step t.1 t.2.1 t.2.2 ps : Bld (Array Nat)) := by
+  simp [foldRound, foldTail, ← bind_pure_comp]
+
+/-- `call1 decEq` of two registers holding counts `x`, `y`, the builder after it reading the bit in a register one past
+    `rs` (`decEq_builds` for a continuation that grows the functions). -/
+theorem decEq_builds' {fg fg' : Array Fun × Array Fun} {rs : Array Val} {a b : Nat} {x y : USize}
+    (ha : rs[a]? = some (.size x)) (hb : rs[b]? = some (.size y)) {c : Nat → Bld (Array Nat)} {out : Array Val}
+    (hc : Builds abiOf fg fg' (c rs.size) (rs.push (.bit (decide (x = y)))) out) :
+    Builds abiOf fg fg' (call1 (kernel% USize.decEq) #[a, b] >>= c) rs out := by
+  have hsz : ∀ x : USize, (Reg.get? (Val.size x) : Option USize) = some x := fun _ => rfl
+  refine Builds.call1 (v := .bit (decide (x = y))) (by abiK) rfl
+    (reads_of (l := [a, b]) (vs := [.size x, .size y]) (by simp [ha, hb])) ?_ rfl hc
+  simp [arg, hsz, Out.out]; rfl
+
+/-- The register `e` holding the bit, then `pure (nx.push e)`: the answer registers hold `o` and the bit. -/
+theorem push_bit_builds {fg : Array Fun × Array Fun} {R : Array Val} {nx : Array Nat} {o : Array Val} {e : Nat}
+    {b : Bool} (hnx : ∀ who, nx.mapM (reg R who) = .ok o) (he : R[e]? = some (.bit b)) :
+    Builds abiOf fg fg (Pure.pure (nx.push e)) R (o.push (.bit b)) := by
+  refine Builds.pure fun who => ?_
+  have hl : (nx.toList ++ [e]).mapM (fun x => R[x]?) = some (o.toList ++ [.bit b]) := by
+    rw [List.mapM_append, holds_of_reg (hnx "")]; simp [he]
+  have h := reads_of (who := who) hl
+  have e1 : ∀ {α : Type} (a : Array α) (x : α), (a.toList ++ [x]).toArray = a.push x := fun a x =>
+    Array.ext' (by simp)
+  rwa [e1, e1] at h
+
+/-- **A round where `Q` is empty** (the loop's last): the state registers `ps` hold `sv`, the bit is `true` and the
+    answer is the state itself; the branch not taken only has to run (`hrun`). -/
+theorem foldTail_true {peelB : TabB → Bld (TabB × TabB)} {stepB : TabB → TabB → Bld TabB} {R Q O : TabB}
+    {p : Tab K V} {rs sv : Array Val} {ps : Array Nat} {fg : Array Fun × Array Fun} (hQ : TabHolds Q p rs)
+    (hp : p.n = 0) (hps : ps.toList.mapM (fun i => rs[i]?) = some sv.toList) (hfo : Ordered fg.1)
+    (hrun : ∀ (m : Nat) (fg : Array Fun × Array Fun), Ordered fg.1 → ∃ re je n' fg2,
+      (foldElse peelB stepB R Q O).run (#[], m, fg) = .ok (re, je, n', fg2) ∧ re.size = ps.size ∧
+        (∃ a, fg2.1 = fg.1 ++ a) ∧ GExt fg.2 fg2.2) :
+    ∃ fg', Builds abiOf fg fg' (foldTail peelB stepB R Q O ps) rs (sv.push (.bit true)) := by
+  obtain ⟨re, je, n', fg2, hre, hsz, ha, hg⟩ := hrun (rs.size + 2) fg hfo
+  have hpsz : ps.size = sv.size := by simpa using mapM_get_length hps
+  refine ⟨fg2, ?_⟩
+  unfold foldTail
+  refine Builds.lit (decEq_builds' (x := p.n) (y := 0) (get_push hQ.count) (by simp) ?_)
+  have hd : decide (p.n = 0) = true := by simpa using hp
+  have hr : ((rs.push (.size 0)).push (.bit (decide (p.n = 0))))[(rs.push (.size 0)).size]? = some (.bit true) := by
+    rw [Array.getElem?_push_size, hd]
+  refine Builds.bind (Builds.ite_true hr (Builds.pure fun who => ?_) (je := je) (n' := n') (re' := re) ?_ ?_ ⟨ha, hg⟩)
+    fun nx xs hnx => push_bit_builds hnx (get_app hr)
+  · simpa using reads_of (who := who) (mapM_extends (fun h => get_push (get_push h)) hps)
+  · simpa using hre
+  · simp [hsz, hpsz]
+
+/-- **A round where `Q` has a row**: the else-branch builds the next state `sv'` (`hE`), the bit is `false`. -/
+theorem foldTail_false {peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E))}
+    {step : Tab K V → Tab K E → Except String (Tab K V)} {peelB : TabB → Bld (TabB × TabB)}
+    {stepB : TabB → TabB → Bld TabB} (hE : FoldElseSpec peel step peelB stepB) {R Q O : TabB}
+    {rest rest' : Tab K (.arr E)} {p o' p' o'' : Tab K V} {rs : Array Val} {ps : Array Nat}
+    {fg : Array Fun × Array Fun} (hRk : ColsOf K R.key) (hRv : ColsOf (.arr E) R.val) (hQk : ColsOf K Q.key)
+    (hQv : ColsOf V Q.val) (hOk : ColsOf K O.key) (hOv : ColsOf V O.val) (hR : TabHolds R rest rs)
+    (hQ : TabHolds Q p rs) (hO : TabHolds O o' rs) (hp : p.n ≠ 0)
+    (hps : ps.toList.mapM (fun i => rs[i]?) = some (stateVals rest p o').toList)
+    (hn : foldNext peel step rest p o' = .ok (rest', p', o'')) (hfo : Ordered fg.1)
+    (hs : ps.size = (stateVals rest' p' o'').size) :
+    ∃ fg', Builds abiOf fg fg' (foldTail peelB stepB R Q O ps) rs ((stateVals rest' p' o'').push (.bit false)) := by
+  have hext : Extends rs ((rs.push (.size 0)).push (.bit (decide (p.n = 0)))) := fun h => get_push (get_push h)
+  have hd : decide (p.n = 0) = false := by simpa using hp
+  have hr : ((rs.push (.size 0)).push (.bit (decide (p.n = 0))))[(rs.push (.size 0)).size]? = some (.bit false) := by
+    rw [Array.getElem?_push_size, hd]
+  obtain ⟨fg2, hB⟩ := hE hRk hRv hQk hQv hOk hOv (mapM_extends hext hR) (mapM_extends hext hQ) (mapM_extends hext hO)
+    (by simpa using hp) hn hfo
+  refine ⟨fg2, ?_⟩
+  unfold foldTail
+  refine Builds.lit (decEq_builds' (x := p.n) (y := 0) (get_push hQ.count) (by simp) ?_)
+  refine Builds.bind (Builds.ite_false hr (jt := #[]) (n' := ((rs.push (.size 0)).push (.bit (decide (p.n = 0)))).size) (rt := ps) ?_ hB ?_ ⟨⟨#[], by simp⟩, GExt.refl _⟩)
+    fun nx xs hnx => push_bit_builds hnx (get_app hr)
+  · simp [StateT.run_pure]; rfl
+  · simpa using hs
+
+end Rel.Lang.Plan
