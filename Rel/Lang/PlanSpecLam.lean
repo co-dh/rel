@@ -868,17 +868,17 @@ theorem lamPay_builds {B : Obj} {rn N kv pn : USize} {Yv : ValsB false B rn} {Pv
     `kscatter .add N g (colConst N 1) K 0`, `hsc`). The clamp `.min` against the payload-count column `mc` is the identity
     where the model's bounds are `≤` the payload count (`hmin`, `hmin2`: the premise at the concrete values, the model
     table's `Vals.WF`), so the registers hold `s1`, `s2` themselves. -/
-theorem lamLoHi_builds {kv N : USize} {fe ce ge mc s1 s2 w1 h : Enc} {f1 f2 f3 f4 : Option UInt64}
+theorem lamLoHi_builds {kv N : USize} {fe ce ge mc s1 s2 t1 t2 w1 h : Enc} {f1 f2 f3 f4 : Option UInt64}
     {f k Nr cD g m : Nat} {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : Nat → Nat → Bld (Array Nat)}
     (hk : rs[k]? = some (.size kv)) (hN : rs[Nr]? = some (.size N)) (hf : rs[f]? = some (Reg.put fe))
     (hc : rs[cD]? = some (Reg.put ce)) (hg : rs[g]? = some (Reg.put ge)) (hm : rs[m]? = some (Reg.put mc))
     (hadd : kscan .add false .i64 .i64 kv none [(kv, fe), (kv, ce)] [] [] = .ok (s1, f1))
-    (hmin : kscan .min false .i64 .i64 kv none [(kv, s1), (kv, mc)] [] [] = .ok (s1, f2))
+    (hmin : kscan .min false .i64 .i64 kv none [(kv, s1), (kv, mc)] [] [] = .ok (t1, f2))
     (hw : colConst N 1 = .ok w1) (hsc : kscatter .add N ge w1 kv 0 = .ok h)
     (hadd2 : kscan .add false .i64 .i64 kv none [(kv, fe), (kv, h)] [] [] = .ok (s2, f3))
-    (hmin2 : kscan .min false .i64 .i64 kv none [(kv, s2), (kv, mc)] [] [] = .ok (s2, f4)) (hfo : Ordered fg.1)
+    (hmin2 : kscan .min false .i64 .i64 kv none [(kv, s2), (kv, mc)] [] [] = .ok (t2, f4)) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a b : Nat), (∃ y, fg2.1 = fg.1 ++ y) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → [a, b].mapM (fun i => R[i]?) = some [Reg.put s1, Reg.put s2] →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → [a, b].mapM (fun i => R[i]?) = some [Reg.put t1, Reg.put t2] →
       ∃ fg', Builds abiOf fg2 fg' (kk a b) R out) :
     ∃ fg', Builds abiOf fg fg' (do
       let lo ← mapB .min k (← mapB .add k f cD) m
@@ -1125,7 +1125,7 @@ theorem TabB.regs_read {A B : Obj} {U : TabB} {rs : Array Val} {nv : USize} {X :
     (`lamTail_builds`), the payload `pay` (count `pn`, rows `Pv`) and its count column `m` (`mc`) read in `rs`. -/
 theorem lamPost_builds {A B : Obj} {Mv Nv kv nv pn : USize} {D : Vals A nv} {Pv : Vals B pn} {lo hi : Arr .i64 kv}
     {lo' hi' : Arr .i64 Mv} {gD : Vals A Mv} {T : Tab A (.arr B)} {X rv : Cols}
-    {fe ce ge pe mc w1 hh zk e se t1 iD : Enc} {k cD f g p rN rn m : Nat} {pay : Array Nat}
+    {fe ce ge pe mc w1 hh zk e se t1 iD lo0 hi0 : Enc} {k cD f g p rN rn m : Nat} {pay : Array Nat}
     {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
     (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hX : ColsOf A X) (hrv : ColsOf B rv)
     (hk : rs[k]? = some (.size kv)) (hN : rs[rN]? = some (.size Nv)) (hf : rs[f]? = some (Reg.put fe))
@@ -1133,11 +1133,11 @@ theorem lamPost_builds {A B : Obj} {Mv Nv kv nv pn : USize} {D : Vals A nv} {Pv 
     (hm : rs[m]? = some (Reg.put mc)) (hn : rs[rn]? = some (.size nv))
     (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some D.regVals)
     (hpay : pay.toList.mapM (fun i => rs[i]?) = some (.size pn :: Pv.regVals))
-    (hlo : colMap .add kv fe ce .i64 .i64 [] [] = .ok lo.enc)
-    (hmin : ∃ f2, kscan .min false .i64 .i64 kv none [(kv, lo.enc), (kv, mc)] [] [] = .ok (lo.enc, f2))
+    (hlo : colMap .add kv fe ce .i64 .i64 [] [] = .ok lo0)
+    (hmin : ∃ f2, kscan .min false .i64 .i64 kv none [(kv, lo0), (kv, mc)] [] [] = .ok (lo.enc, f2))
     (hw : colConst Nv 1 = .ok w1) (hsc : kscatter .add Nv ge w1 kv 0 = .ok hh)
-    (hhi : colMap .add kv fe hh .i64 .i64 [] [] = .ok hi.enc)
-    (hmin2 : ∃ f4, kscan .min false .i64 .i64 kv none [(kv, hi.enc), (kv, mc)] [] [] = .ok (hi.enc, f4))
+    (hhi : colMap .add kv fe hh .i64 .i64 [] [] = .ok hi0)
+    (hmin2 : ∃ f4, kscan .min false .i64 .i64 kv none [(kv, hi0), (kv, mc)] [] [] = .ok (hi.enc, f4))
     (hz : colConst kv 0 = .ok zk) (hkn : ∃ o, colMap .lt kv zk ce = .ok o)
     (he : colMap .first kv ce ce .i64 .i64 [] [(.lt, 0)] = .ok e) (hwh : whereCol kv e = .ok (Mv, se))
     (hW : WhereAgree kv Mv e se)
@@ -1205,18 +1205,18 @@ theorem lamB_builds (hcat : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B
     {R : TabB} {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
     {bs : List (AscKey × Enc)} {bv : List Enc} {kc : Nat} {rr : Enc × Option UInt64}
     {z bp bg bf cm cD nc mc ix s1 w0 pe : Enc} {f1 f2 : Option UInt64}
-    {zR w1 hh zk e se t1 iD : Enc} {lo hi : Arr .i64 kc.toUSize} {lo' hi' : Arr .i64 Mv} {gD : Vals A Mv}
+    {zR w1 hh zk e se t1 iD lo0 hi0 : Enc} {lo hi : Arr .i64 kc.toUSize} {lo' hi' : Arr .i64 Mv} {gD : Vals A Mv}
     (hX : ColsOf A X) (hRk : ColsOf A R.key) (hRv : ColsOf B R.val)
     (hzR : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) Rm.n 0 = .ok zR)
     (hscR : ∀ es vs p k g f, ValsB.cols (A := .prod A B) (Rm.key, Rm.val) = .ok es → kasc Rm.n es = .ok (vs, p) →
       kseen Rm.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 Rm.n (some zR) [(Rm.n, zR), (Rm.n, g)] [] [] = .ok r)
-    (hlo : colMap .add kc.toUSize bf cD .i64 .i64 [] [] = .ok lo.enc)
-    (hmin : ∃ f2, kscan .min false .i64 .i64 kc.toUSize none [(kc.toUSize, lo.enc), (kc.toUSize, mc)] [] [] =
+    (hlo : colMap .add kc.toUSize bf cD .i64 .i64 [] [] = .ok lo0)
+    (hmin : ∃ f2, kscan .min false .i64 .i64 kc.toUSize none [(kc.toUSize, lo0), (kc.toUSize, mc)] [] [] =
       .ok (lo.enc, f2))
     (hw : colConst N 1 = .ok w1) (hscH : kscatter .add N bg w1 kc.toUSize 0 = .ok hh)
-    (hhi : colMap .add kc.toUSize bf hh .i64 .i64 [] [] = .ok hi.enc)
-    (hmin2 : ∃ f4, kscan .min false .i64 .i64 kc.toUSize none [(kc.toUSize, hi.enc), (kc.toUSize, mc)] [] [] =
+    (hhi : colMap .add kc.toUSize bf hh .i64 .i64 [] [] = .ok hi0)
+    (hmin2 : ∃ f4, kscan .min false .i64 .i64 kc.toUSize none [(kc.toUSize, hi0), (kc.toUSize, mc)] [] [] =
       .ok (hi.enc, f4))
     (hzk : colConst kc.toUSize 0 = .ok zk) (hknk : ∃ o, colMap .lt kc.toUSize zk cD = .ok o)
     (he : colMap .first kc.toUSize cD cD .i64 .i64 [] [(.lt, 0)] = .ok e) (hwh : whereCol kc.toUSize e = .ok (Mv, se))
@@ -1645,29 +1645,134 @@ theorem posMask_agree {K : USize} {c e : Enc} {M : USize} {sel : Enc}
   rw [← this]
   cases decide (Rel.Kernel.Op.i 0 < Rel.Kernel.Op.i ((c.raw .i64 K)[i]?.getD 0)) <;> simp [Rel.Kernel.Op.w]
 
-/-- The clamp facts `lamB_builds` takes of the bounds (`hmin`, `hmin2`: `lo`, `hi` are `≤` the payload count `mc`, the
-    model table's `Vals.WF`), as an implication over `lamOf_steps`' chain, whose witnesses a statement cannot name. -/
-def LamClamp {A B : Obj} {n : USize} (D : Vals A n) (rc : Tab A B) : Prop :=
-  ∀ (N : USize) (Z : Vals A N) (bs : List (AscKey × Enc)) (bv : List Enc) (bp : Enc) (kc : Nat)
-    (bg bf cm cD w1 h1 mc : Enc) (lo hi : Arr .i64 kc.toUSize), catRows n rc.n = .ok N →
-    ValsB.concat N D rc.key = .ok Z → ValsB.cols Z = .ok bs → kasc N bs = .ok (bv, bp) →
-    kseen N ((bs.map (·.1)).zip bv) = .ok (kc, bg, bf) →
-    colMap .first N bp bp .i64 .i64 [] [(.gt, n.toUInt64)] = .ok cm → kscatter .add N bg cm kc.toUSize 0 = .ok cD →
-    colArr .add kc.toUSize bf cD = .ok lo → colConst N 1 = .ok w1 → kscatter .add N bg w1 kc.toUSize 0 = .ok h1 →
-    colArr .add kc.toUSize bf h1 = .ok hi →
-    kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) kc.toUSize N.toUInt64 = .ok mc →
-    (∃ f2, kscan .min false .i64 .i64 kc.toUSize none [(kc.toUSize, lo.enc), (kc.toUSize, mc)] [] [] =
-      .ok (lo.enc, f2)) ∧
-    ∃ f4, kscan .min false .i64 .i64 kc.toUSize none [(kc.toUSize, hi.enc), (kc.toUSize, mc)] [] [] = .ok (hi.enc, f4)
+section ClampLemmas
+open Rel.Verify
+
+/-- **`min` against the constant column `mc` of `N` is the identity** on a word column `x` whose words are at most `N`
+    (a signed `kscan .min`, `eval_min_nat`): the clamp of `lamB`'s bounds. -/
+theorem clamp_id {K N : USize} (x : Arr .i64 K) {mc : Enc} (hmc : colConst K N.toUInt64 = .ok mc)
+    (hxe : x.enc = wordsFoR (Enc.raw .i64 K x.enc)) (hxs : (Enc.raw .i64 K x.enc).size = K.toNat) (hN : N.toNat < 2 ^ 63)
+    (hb : ∀ i < K.toNat, ((Enc.raw .i64 K x.enc)[i]?.getD 0).toNat ≤ N.toNat) :
+    ∃ f2, kscan .min false .i64 .i64 K none [(K, x.enc), (K, mc)] [] [] = .ok (x.enc, f2) := by
+  obtain ⟨k, o, hk, ho⟩ := constOp_total (op := .min) (fun c b => ⟨_, rfl⟩) (by decide) (by decide) x N.toUInt64
+  obtain rfl : k = mc := Except.ok.inj (hk.symm.trans hmc)
+  have hF : Rel.Kernel.Op.min.nulFold = none ∨ ∀ p ∈ [(K, x.enc), (K, k)], hasNul p.2 = false :=
+    .inr (by simp [x.plain, (colConst_plain hmc).2])
+  obtain ⟨heo, -, -, hos, -⟩ := colMap_enc ho (by lockstep) (by decide) hF
+  obtain ⟨-, -, -, hr⟩ := colMap_raw ho (by lockstep) (by decide) hF
+  have hoe : o = x.enc := by
+    calc o = wordsFoR (Enc.raw .i64 K o) := heo
+      _ = wordsFoR (Enc.raw .i64 K x.enc) := congrArg wordsFoR (Array.ext (by rw [hos, hxs]) fun i h1 h2 => ?_)
+      _ = x.enc := hxe.symm
+    have hiK : i < K.toNat := by omega
+    have hv := hr i hiK
+    rw [colConst_raw hmc, Array.getElem?_replicate, if_pos hiK, Option.getD_some] at hv
+    have h1' := hb i hiK
+    have hxi : ((Enc.raw .i64 K x.enc)[i]?.getD 0).toNat < 2 ^ 63 := by omega
+    have hNt : (N.toUInt64).toNat = N.toNat := by simp
+    rw [eval_min_nat hxi (by omega), Except.ok.injEq, if_neg (by omega)] at hv
+    rw [Array.getElem?_eq_getElem h1, Array.getElem?_eq_getElem h2] at hv
+    simpa using hv.symm
+  obtain ⟨f2, hs⟩ := colMap_kscan ho
+  exact ⟨f2, hoe ▸ hs⟩
+
+/-- **`lamOf`'s cell bounds are at most the row count `N`**: `lo = f + cD`, `hi = f + count` over the groups of `kseen`
+    (the rows of a group lie from its first row `f` on, below `N`; `cD` counts a subset). -/
+theorem lamBounds {N : USize} {es : List (AscKey × Enc)} {kc : Nat} {bg bf cm cD w1 h1 bp : Enc} {c : UInt64}
+    {lo hi : Arr .i64 kc.toUSize} (hlt : N.toNat < 2 ^ 63)
+    (hks : kseen N es = .ok (kc, bg, bf))
+    (hcm : colMap .first N bp bp .i64 .i64 [] [(.gt, c)] = .ok cm) (hsca : kscatter .add N bg cm kc.toUSize 0 = .ok cD)
+    (hlo : colArr .add kc.toUSize bf cD = .ok lo) (hw : colConst N 1 = .ok w1)
+    (hsc : kscatter .add N bg w1 kc.toUSize 0 = .ok h1) (hhi : colArr .add kc.toUSize bf h1 = .ok hi) :
+    (∀ i < kc.toUSize.toNat, ((Enc.raw .i64 kc.toUSize lo.enc)[i]?.getD 0).toNat ≤ N.toNat) ∧
+    (∀ i < kc.toUSize.toNat, ((Enc.raw .i64 kc.toUSize hi.enc)[i]?.getD 0).toNat ≤ N.toNat) := by
+  obtain ⟨hk, hg, hf⟩ := kseen_ok hks
+  generalize seenKey N es = Kk at hk hg hf
+  have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+  have hNU := N.toNat_lt_size
+  have hkN : kc ≤ N.toNat := by rw [hk]; unfold firstsOf; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+  have hK : kc.toUSize.toNat = kc := USize.toNat_ofNat_of_lt' (by omega)
+  have fs' := firsts_spec Kk N.toNat
+  have hgw : ∀ q < N.toNat, (Enc.raw .i64 N bg)[q]?.getD 0 = (groupOf Kk N.toNat q).toUInt64 := fun q hq => by
+    rw [hg, (wordsFoR_closed _ (by simp)).2.1]; simp [hq]
+  have hfw : ∀ G < kc, (Enc.raw .i64 kc.toUSize bf)[G]?.getD 0 = ((firstsOf Kk N.toNat)[G]?.getD 0).toUInt64 :=
+    fun G hG => by
+      rw [hf, (wordsFoR_closed _ (by rw [hK, hk]; simp)).2.1]
+      simp [List.getElem?_eq_getElem (show G < (firstsOf Kk N.toNat).length by omega)]
+  have hgr : ∀ q < N.toNat, groupOf Kk N.toNat q < 2 ^ 64 := fun q hq => by
+    have := groupOf_lt (g := Kk) (m := N.toNat) hq; omega
+  obtain ⟨hs, hv⟩ := colMap_post hcm
+  have he : ∀ q < N.toNat, (Enc.raw .i64 N cm)[q]?.getD 0 =
+      if decide ((Enc.raw .i64 N cm)[q]?.getD 0 = 1) then 1 else 0 := fun q hq => by
+    have h01 : (Enc.raw .i64 N cm)[q]?.getD 0 = 0 ∨ (Enc.raw .i64 N cm)[q]?.getD 0 = 1 := by
+      have := hv q hq
+      simp only [Rel.Kernel.Op.eval, Except.ok.injEq] at this
+      rw [← this]; unfold Rel.Kernel.Op.w; split <;> simp
+    rcases h01 with h | h <;> simp [h]
+  have hcDw := scatter_add_count hsca (colMap_closed (op := .first) (by lockstep) hcm).2.2 (groupOf Kk N.toNat)
+    (fun q => decide ((Enc.raw .i64 N cm)[q]?.getD 0 = 1)) hgw hgr he
+  have hcntw := scatter_add_count hsc (colConst_plain hw).2 (groupOf Kk N.toNat) (fun _ => true) hgw hgr
+    (fun q hq => by rw [colConst_raw hw]; simp [hq])
+  rw [hK] at hcDw hcntw
+  have hle : ∀ G, (List.range N.toNat).countP (fun q => groupOf Kk N.toNat q == G &&
+      decide ((Enc.raw .i64 N cm)[q]?.getD 0 = 1)) ≤
+      (List.range N.toNat).countP (fun q => groupOf Kk N.toNat q == G && true) := fun G =>
+    List.countP_mono_left fun x _ hx => by simp at hx ⊢; exact hx.1
+  have hFle : ∀ G < kc, ∀ q < N.toNat, groupOf Kk N.toNat q = G → (firstsOf Kk N.toNat)[G]?.getD 0 ≤ q := by
+    intro G hG q hq hqG
+    obtain ⟨hj, hle', -⟩ := fs'.2.2.2.2.2 q hq
+    subst hqG
+    rw [List.getElem?_eq_getElem hj, Option.getD_some]
+    exact hle'
+  have hcnt : ∀ G < kc, (firstsOf Kk N.toNat)[G]?.getD 0 +
+      (List.range N.toNat).countP (fun q => groupOf Kk N.toNat q == G && true) ≤ N.toNat := by
+    intro G hG
+    have hG' : G < (firstsOf Kk N.toNat).length := by omega
+    have hFm : (firstsOf Kk N.toNat)[G]?.getD 0 < N.toNat := by
+      rw [List.getElem?_eq_getElem hG', Option.getD_some]
+      exact ((fs'.2.1 _).1 (List.getElem_mem hG')).1
+    have hF1 := hFle G hG
+    generalize (firstsOf Kk N.toNat)[G]?.getD 0 = F at hFm hF1 ⊢
+    have hr : List.range N.toNat = List.range F ++ (List.range (N.toNat - F)).map (F + ·) := by
+      rw [← List.range_add]; congr 1; omega
+    rw [hr, List.countP_append, List.countP_eq_zero.2 (fun a ha => by
+      have := List.mem_range.1 ha
+      intro hc
+      simp at hc
+      have := hF1 a (by omega) hc
+      omega)]
+    have := (List.countP_le_length (l := (List.range (N.toNat - F)).map (F + ·))
+      (p := fun q => groupOf Kk N.toNat q == G && true))
+    simp only [List.length_map, List.length_range] at this
+    omega
+  have add_ofNat : ∀ a b : Nat, a.toUInt64 + b.toUInt64 = (a + b).toUInt64 := fun a b => (UInt64.ofNat_add _ _).symm
+
+  refine ⟨fun G hG0 => ?_, fun G hG0 => ?_⟩
+  · have hG : G < kc := by omega
+    have e := (colMap_raw (colArr_ok hlo)).2.2.2 G (by omega)
+    rw [hfw G hG, hcDw G (by omega)] at e
+    simp only [Rel.Kernel.Op.eval, Except.ok.injEq] at e
+    have h1 := hcnt G hG
+    have h2 := hle G
+    rw [← e, add_ofNat, toNat_toUInt64 (by omega)]
+    omega
+  · have hG : G < kc := by omega
+    have e := (colMap_raw (colArr_ok hhi)).2.2.2 G (by omega)
+    rw [hfw G hG, hcntw G (by omega)] at e
+    simp only [Rel.Kernel.Op.eval, Except.ok.injEq] at e
+    have h1 := hcnt G hG
+    rw [← e, add_ofNat, toNat_toUInt64 (by omega)]
+    omega
+end ClampLemmas
 
 /-- **`lamB` builds `Tab.lamOf`** (`rc` canonical, at least one row): `lamB_builds` with the chain of `lamOf` taken from
     `lamOf_steps` and the plan-side kernel facts derived (`zMax_ok`, `cat_total`, `lamIx_kernels`, `posMask_agree`,
-    `zScatter_ok`, `canOK_total`); left are the clamp (`LamClamp`), `CatOff`, `2^63` and the registers. -/
+    `zScatter_ok`, `canOK_total`); the clamp is the identity (`lamBounds`, `clamp_id`); left are `rc.n ≠ 0`, `CatOff`, `2^63` and the registers. -/
 theorem lamB_builds_of (hcat : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} {nv : USize}
     {D : Vals A nv} {Rm rc : Tab A B} {T : Tab A (.arr B)} {X : Cols} {n : Nat} {R : TabB}
     {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
     (hX : ColsOf A X) (hRk : ColsOf A R.key) (hRv : ColsOf B R.val)
-    (hl : Tab.lamOf D rc = .ok T) (h0 : rc.n.toNat ≠ 0) (hclamp : LamClamp D rc)
+    (hl : Tab.lamOf D rc = .ok T) (h0 : rc.n.toNat ≠ 0)
     (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some D.regVals)
     (hR : R.regs.mapM (fun i => rs[i]?) = some (.size Rm.n :: (Rm.key.regVals ++ Rm.val.regVals)))
     (hrc : Rm.canon = .ok rc)
@@ -1686,8 +1791,12 @@ theorem lamB_builds_of (hcat : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
   obtain ⟨mc, hmc⟩ := zScatter_ok kc.toUSize N.toUInt64
   obtain ⟨md, pk, hzk⟩ := colConst_ok kc.toUSize 0
   have hcm' := (colMap_closed (op := .first) (by lockstep) hcm).2.2
-  obtain ⟨hmin, hmin2⟩ := hclamp N Z bs bv bp kc bg bf cm cD w1 h1 mc lo hi hcat' hconc hbs hka hks hcm hsca hlo hw hsc
-    hhi hmc
+  obtain ⟨hb1, hb2⟩ := lamBounds hlt hks hcm hsca hlo hw hsc hhi
+  have hmcc : colConst kc.toUSize N.toUInt64 = .ok mc := by rw [Rel.colConst_eq]; exact hmc
+  obtain ⟨hl1, -, -, hs1, -⟩ := colMap_enc (colArr_ok hlo)
+  obtain ⟨hl2, -, -, hs2, -⟩ := colMap_enc (colArr_ok hhi)
+  have hmin := clamp_id lo hmcc hl1 hs1 hlt hb1
+  have hmin2 := clamp_id hi hmcc hl2 hs2 hlt hb2
   obtain ⟨rr, hrr⟩ := hmax bg (kseen_g hks).1 (kseen_g hks).2
   have hknk : ∃ o, colMap .lt kc.toUSize (.foR md pk) cD = .ok o :=
     colMap_ok (op := .lt) (t := .i64) rfl (by rw [colConst_raw hzk]; simp) (Rel.Verify.kscatter_closed hsca).2.1
