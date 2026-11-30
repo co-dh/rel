@@ -311,6 +311,8 @@ def Tab.cataRelStep {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix
     let ck ← colMap .add nu (← kgather nu pu c sl) (← colConst nu a'.toUInt64)
     let P ← Tab.comp (⟨nu, ← Arr.of .i64 nu pu "cata nodes", ← Arr.of .i64 nu ck "cata child keys"⟩ :
       Tab (.atom .i64) (.atom .i64)) W
+    -- `rollF` reads `places + P.n` words as `Int64`s; `W` multi-valued makes `P.n` unbounded by the level's size
+    if 2 ^ 63 ≤ F.places + P.n.toNat then throw s!"cata: {P.n} child rows of {F.places} places past 2^63"
     let TU : Tab (.atom .i64) (F.app fun _ => B) :=
       ⟨P.n, P.key, ← Tab.rollF (B := B) (Lang.PF.ofV (← ValsB.gather P.n P.key.enc (Lang.PF.toV Sl))) P.val⟩
     let V ← TU.union TL
