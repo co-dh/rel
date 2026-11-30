@@ -1197,6 +1197,42 @@ def levelStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols 
       (fun q => ((raw .i64 L.T L.s)[q]?.getD 0).toNat) H X
   | .error _ => X
 
+/-- The forest column of `levels_wf` is a `DepthForest` (`treeCheck`, as in `levels_wf`'s call of `levels_children`). -/
+theorem levels_forest {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
+    {S : Lang.PF.Cols false F m} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+    (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
+    (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
+    (hm63 : m.toNat < 2 ^ 63)
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
+    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ()) :
+    DepthForest xs := by
+  have hb := cell_bounds hSN hEN hm63 hwf
+  have hE : ∀ i, EN i < 2 ^ 63 := fun i => by have := hb i; omega
+  obtain ⟨-, -, hbd, -, -⟩ := hwf
+  have hse : ∀ i < n.toNat, (raw .i64 n lo.enc)[i]?.getD 0 = (SN i).toUInt64 ∧
+      (raw .i64 n up.enc)[i]?.getD 0 = (EN i).toUInt64 := by
+    intro i hi
+    subst hSN hEN
+    have : 0 ≤ (lo.get ⟨i, hi⟩).toInt ∧ (lo.get ⟨i, hi⟩).toInt ≤ (up.get ⟨i, hi⟩).toInt ∧
+        (up.get ⟨i, hi⟩).toInt ≤ (m.toNat : Int) := hbd ⟨i, hi⟩ trivial
+    exact ⟨cellWord_hse lo hi (by omega), cellWord_hse up hi (by omega)⟩
+  subst hxs
+  exact fix_forest htc hse (fun i => (hb i).2.1) hE
+
+/-- The node count of a forest column whose cell lengths sum below `2^63` is below `2^63`. -/
+theorem levels_xs_lt {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
+    {S : Lang.PF.Cols false F m} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+    (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
+    (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
+    (hm63 : m.toNat < 2 ^ 63)
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
+    (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63) : xs.length < 2 ^ 63 := by
+  have hb := cell_bounds hSN hEN hm63 hwf
+  have hsz : (Lang.PF.rowsImpl S).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
+  subst hxs
+  rw [cellForest_length _ _ _ _ _ _ (fun i _ => by have := (hb i).2.2; omega), cellNodes_length]
+  exact hs
+
 /-- **`Tab.cataRounds` of `Tab.cataRelStep` holds the levels' rounds**: for `L` the result of `Tab.levels` on a well-formed forest
 column (the hypotheses of `levels_wf`), the per-level bounds (`levels_side`, `Levels.bounds_eq`: `Fs` is monotone because
 `dep Fs[j] = j`), the null-freeness (`levels_nul`) and the arity words (`levels_arity`) are discharged here, so `N ≤ L.nlev`
@@ -1218,12 +1254,7 @@ theorem Tab.cataRounds_levels {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo
   obtain ⟨hn, hnm, hns⟩ := levels_nul hL
   have har := levels_arity hSN hEN hxs hn63 hm63 hwf htc hs hL
   obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, -, -⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs hL
-  have hxl : xs.length < 2 ^ 63 := by
-    have hb := cell_bounds hSN hEN hm63 hwf
-    have hsz : (Lang.PF.rowsImpl S).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
-    subst hxs
-    rw [cellForest_length _ _ _ _ _ _ (fun i _ => by have := (hb i).2.2; omega), cellNodes_length]
-    exact hs
+  have hxl := levels_xs_lt hSN hEN hxs hm63 hwf hs
   have hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧
       (a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) ∧ c.toNat < 2 ^ 63 := by
     intro l hl
@@ -1265,5 +1296,76 @@ theorem Tab.cataRounds_levels {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo
     rw [ih', this, hTr]
     simp only [cataRel, levelStepDen, hb]
 
+
+/-- **The children keys of a round are the previous round's rows** (c31a): in round `l` the node at sorted row `a + p`
+reads its `j`-th child at key `a' + s + j`, `s` its side word (`sOf (a + p)` of `levelStepDen`); that key lies in the block
+`[a2, a2 + c2)` of level `l + 1` (the rows round `l + 1` writes) and its sorted row `g[a' + s + j]` is the forest node `i`, the
+`(s + j)`-th of level `l + 1`, whose parent is the node `g[a + p]` itself. -/
+theorem Tab.levels_children_keys {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m}
+    {S : Lang.PF.Cols false F m} {L : Levels} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+    (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
+    (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
+    (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
+    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
+    (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
+    (hL : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
+    ∃ (g Fs : List Nat), g.Perm (List.range xs.length) ∧ L.nlev = Fs.length ∧
+      ∀ l (hl : l < Fs.length), ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat = Fs[l] ∧
+        c.toNat = (levelOf xs l).length ∧ a'.toNat = a.toNat + c.toNat ∧
+        ∀ p < (levelOf xs l).length, ∀ j < (xs.getD ((levelOf xs l).getD p 0) (0, 0)).2,
+          g.getD (a.toNat + p) 0 = (levelOf xs l).getD p 0 ∧
+          ∃ a2 c2 a2' : USize, L.bounds (l + 1) = .ok (a2, c2, a2') ∧ a2.toNat = a'.toNat ∧
+            ((raw .i64 L.T L.s)[a.toNat + p]?.getD 0).toNat + j < c2.toNat ∧
+            ∃ i, (levelOf xs (l + 1))[((raw .i64 L.T L.s)[a.toNat + p]?.getD 0).toNat + j]? = some i ∧
+              parentOf xs i = some ((levelOf xs l).getD p 0) ∧
+              g.getD (a'.toNat + ((raw .i64 L.T L.s)[a.toNat + p]?.getD 0).toNat + j) 0 = i := by
+  have hxf := levels_forest hSN hEN hxs hm63 hwf htc
+  have hxl := levels_xs_lt hSN hEN hxs hm63 hwf hs
+  obtain ⟨g, Fs, hg, hT, hlev, hmono, hnl, hfw, hFs, hcov, hrow⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs hL
+  have hget : ∀ l', l' < Fs.length → (Fs ++ [xs.length]).getD (l' + 1) 0 = Fs.getD (l' + 1) xs.length := by
+    intro l' h'
+    by_cases h2 : l' + 1 < Fs.length
+    · rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left h2, List.getElem?_eq_getElem h2]; rfl
+    · simp [List.getD_eq_getElem?_getD, show l' + 1 = Fs.length by omega]
+  refine ⟨g, Fs, hg, hnl, fun l hl => ?_⟩
+  obtain ⟨hB1, hB2, hB3, hB4⟩ := levels_block_children hxf hlev hmono hcov hFs hl
+  obtain ⟨a, c, a', hb, ha, ha', hc⟩ := Levels.bounds_eq hT hnl hfw hmono hFs l hl
+  have hF1 : a'.toNat = Fs[l] + (levelOf xs l).length := by rw [ha', hget l hl]; exact hB1
+  have hc' : c.toNat = (levelOf xs l).length := by rw [hc, hget l hl, hB1]; omega
+  refine ⟨a, c, a', hb, ha, hc', by omega, fun p hp j hj => ?_⟩
+  rw [ha]
+  have hq := hB2 p hp
+  obtain ⟨i, hi, hpar⟩ := hB4 p hp j hj
+  obtain ⟨-, -, -, hj1, -, hsv⟩ := hrow (Fs[l] + p) hq.1
+  have e : (xs.getD (g.getD (Fs[l] + p) 0) (0, 0)).1 = l := hq.2.1
+  simp only [e, Nat.add_sub_cancel_left] at hsv
+  generalize hS : ((List.range p).map fun i => (xs.getD (g.getD (Fs[l] + i) 0) (0, 0)).2).sum = S0 at hsv hi
+  have hSj : S0 + j < (levelOf xs (l + 1)).length := (List.getElem?_eq_some_iff.1 hi).1
+  have hlen : (levelOf xs (l + 1)).length ≤ xs.length := by
+    simp only [levelOf]; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+  have hsn : ((raw .i64 L.T L.s)[Fs[l] + p]?.getD 0).toNat = S0 := by
+    rw [hsv]
+    have : UInt64.size = 2 ^ 64 := rfl
+    exact UInt64.toNat_ofNat_of_lt' (by omega)
+  rw [hsn]
+  have hmem : i ∈ levelOf xs (l + 1) := List.mem_of_getElem? hi
+  rw [hlev (l + 1), List.mem_map] at hmem
+  obtain ⟨q', hq', hqi⟩ := hmem
+  have hl1 : l + 1 < Fs.length := by
+    have := hcov q' (List.mem_range.1 (List.mem_filter.1 hq').1)
+    have h3 := (beq_iff_eq.1 (List.mem_filter.1 hq').2)
+    omega
+  obtain ⟨a2, c2, a2', hb2, ha2, ha2', hc2⟩ := Levels.bounds_eq hT hnl hfw hmono hFs (l + 1) hl1
+  obtain ⟨hC1, hC2, -, -⟩ := levels_block_children hxf hlev hmono hcov hFs hl1
+  have hFg : Fs.getD (l + 1) xs.length = Fs[l + 1] := by
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl1]
+  have ha2' : a2.toNat = a'.toNat := by rw [ha2, hF1, ← hB1, hFg]
+  have hc2' : c2.toNat = (levelOf xs (l + 1)).length := by
+    rw [hc2, hget (l + 1) hl1, hC1]; omega
+  refine ⟨hq.2.2, a2, c2, a2', hb2, ha2', by omega, i, hi, hpar, ?_⟩
+  have := (hC2 (S0 + j) hSj).2.2
+  rw [← ha2', ha2, Nat.add_assoc, this, List.getD_eq_getElem?_getD, hi]
+  rfl
 
 end Rel
