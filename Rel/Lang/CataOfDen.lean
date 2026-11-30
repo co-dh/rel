@@ -31,6 +31,16 @@ theorem Tm.Peel.den {A B : Obj} {t u : Tm A B} (h : Tm.Peel t u) (ρ : Val) : t.
     rw [← ih]
     exact (Tm.den_congr b (Val.args [] []) ρ fun i hi => by rw [hb] at hi; cases hi).1
 
+/-- A `Tm.treeMapOf?` hit at `fix F`: under `k` bound to `X` the body is one unfolding `hyloStep` of `T(f) = ⦇m α'⦈`
+    (each peeled node means its wrapper, `Tm.Peel.den`; `m` is free of `k`, so `Tm.cataBody_den` applies). -/
+theorem Tm.TreeMapBody.den {k : Nat} {F F' : PF Obj true} {m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')}
+    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody k F F' m b) (ρ : Val) (X : Core.Rel (Obj.fix F).El (Obj.fix F').El) :
+    b.den (ρ.bind k X) =
+      hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y w => (Tm.comp m (.alpha F' rfl)).den ρ (F.toEl y) w) X := by
+  obtain ⟨hb, ha, hc, hc', hh, hal, hk⟩ := e
+  rw [← Tm.cataBody_den (h := Tm.comp m (.alpha F' rfl)) (by simpa [Tm.fv] using hk) ρ X]
+  simp only [Tm.den, hb.den, ha.den, hc.den, hc'.den, hh.den, hal.den]
+
 open Core.Rel in
 /-- Shape rows the map `n` of a `Tm.CMap` relates have one count of `X` places: `n` is `𝟙` at an `X` place and keeps
     the branch of a sum. -/

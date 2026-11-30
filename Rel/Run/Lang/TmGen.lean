@@ -284,29 +284,45 @@ def Tm.cmapOf? (S : Obj) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : Lang.
     | _ => none
   | _, _, _, _, _ => none
 
-/-- `t` read through wrappers is `α : F(fix F) ⟶ fix F`: its `F`, with the equations of its objects. -/
-def Tm.alphaOf? {A B : Obj} (t : Tm A B) : Option ((F : Lang.PF Obj true) ×' (B = .fix F) ×' (A = F.app fun _ => .fix F)) :=
-  match A, B, (Tm.peel t).1 with
-  | _, _, .alpha F hX => some ⟨F, rfl, hX⟩
-  | _, _, _ => none
+/-- `t` read through wrappers is `α : F(fix F) ⟶ fix F`: its `F`, the equations of its objects, and the peel. -/
+def Tm.alphaOf? {A B : Obj} (t : Tm A B) : Option ((F : Lang.PF Obj true) ×' (hB : B = .fix F) ×'
+    (hA : A = F.app fun _ => .fix F) ×' Tm.Peel t (hB ▸ Tm.alpha F hA)) :=
+  match A, B, t, Tm.peel t with
+  | _, _, _, ⟨.alpha F hX, p⟩ => some ⟨F, rfl, hX, p⟩
+  | _, _, _, _ => none
 
-/-- **`b = (α° ≫ F(k)) ≫ (m ≫ α')` with `m = F(f, 𝟙)`**, each node read through wrappers (`Tm.Peel`): the hylo body of
-    the type functor `T(f) = ⦇F(f, 𝟙) α'⦈` at `fix F`, which `Tab.treeMap` runs as a column map. Returns `F`, `F'`,
-    `m` and its map `n` at the shape rows (`Tm.cmapOf?`). -/
-def Tm.treeMapOf? (k : Nat) {A B : Obj} (b : Tm A B) : Option ((F F' : Lang.PF Obj true) ×' (A = .fix F) ×'
-    (B = .fix F') ×' (m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')) ×'
-    (n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)) ×' Tm.CMap (.fix F') F F' m n) :=
-  match (Tm.peel b).1 with
-  | .comp (B := M) a h => match (Tm.peel a).1 with
-    | .comp (B := M₁) c fk => match (Tm.peel c).1 with
-      | .conv c' => match Tm.alphaOf? c', Tm.peel h with
-        | some ⟨F, hF, h₁⟩, ⟨.comp (B := M₂) m al, _⟩ => match Tm.alphaOf? al with
-          | some ⟨F', hB, h₂⟩ =>
+/-- The hylo body `(α° ≫ F(k)) ≫ (m ≫ α')` of `T(f)` read through wrappers, node by node (`Tm.Peel`), with `m` free of
+    `k`: what `Tm.treeMapOf?` matched, so its meaning is one unfolding `hyloStep` (`Tm.TreeMapBody.den`). -/
+inductive Tm.TreeMapBody (k : Nat) (F F' : Lang.PF Obj true) (m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')) :
+    Tm (.fix F) (.fix F') → Prop
+  | mk {b : Tm (.fix F) (.fix F')} {a : Tm (.fix F) (F.app fun _ => .fix F')} {h : Tm (F.app fun _ => .fix F') (.fix F')}
+      {c : Tm (.fix F) (F.app fun _ => .fix F)} {c' : Tm (F.app fun _ => .fix F) (.fix F)}
+      {al : Tm (F'.app fun _ => .fix F') (.fix F')} (hb : Tm.Peel b (.comp a h))
+      (ha : Tm.Peel a (.comp c (Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => .fix F')
+        fun _ => .var k)))
+      (hc : Tm.Peel c (.conv c')) (hc' : Tm.Peel c' (.alpha F rfl)) (hh : Tm.Peel h (.comp m al))
+      (hal : Tm.Peel al (.alpha F' rfl)) (hk : m.fv.contains k = false) : Tm.TreeMapBody k F F' m b
+
+/-- **`b = (α° ≫ F(k)) ≫ (m ≫ α')` with `m = F(f, 𝟙)` free of `k`**, each node read through wrappers (`Tm.Peel`): the
+    hylo body of the type functor `T(f) = ⦇F(f, 𝟙) α'⦈` at `fix F`, which `Tab.treeMap` runs as a column map. Returns
+    `F`, `F'`, `m`, its map `n` at the shape rows (`Tm.cmapOf?`) and the match (`Tm.TreeMapBody`). -/
+def Tm.treeMapOf? (k : Nat) {A B : Obj} (b : Tm A B) : Option ((F F' : Lang.PF Obj true) ×' (hA : A = .fix F) ×'
+    (hB : B = .fix F') ×' (m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')) ×'
+    (n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)) ×' Tm.CMap (.fix F') F F' m n ×'
+    Tm.TreeMapBody k F F' m (cast (congr (congrArg Tm hA) hB) b)) :=
+  match Tm.peel b with
+  | ⟨.comp (B := M) a h, hb⟩ => match Tm.peel a with
+    | ⟨.comp (B := M₁) c fk, ha⟩ => match Tm.peel c with
+      | ⟨.conv c', hc⟩ => match Tm.alphaOf? c', Tm.peel h with
+        | some ⟨F, hF, h₁, hc'⟩, ⟨.comp (B := M₂) m al, hh⟩ => match Tm.alphaOf? al with
+          | some ⟨F', hB, h₂, hal⟩ =>
             if hM : M = F.app (fun _ => B) then by
               subst hF hB h₁ h₂ hM
-              exact match Tm.mapOf? k F (S := .fix F) (T := .fix F') fk, Tm.cmapOf? (.fix F') F F' m with
-                | some _, some ⟨n, cm⟩ => some ⟨F, F', rfl, rfl, m, n, cm⟩
+              exact if hk : m.fv.contains k = false then
+                match Tm.mapOf? k F (S := .fix F) (T := .fix F') fk, Tm.cmapOf? (.fix F') F F' m with
+                | some ⟨hm⟩, some ⟨n, cm⟩ => some ⟨F, F', rfl, rfl, m, n, cm, by subst hm; exact .mk hb ha hc hc' hh hal hk⟩
                 | _, _ => none
+              else none
             else none
           | none => none
         | _, _ => none
