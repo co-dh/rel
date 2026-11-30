@@ -270,6 +270,21 @@ theorem sliceRows_length_le {α : Type} {o : Bool} {n m : USize} (lo hi : ColB o
     (List.finRange m.toNat)
   simpa [sliceRows] using this
 
+/-- The cell words of a well-formed forest column: `SN i ≤ EN i`, `SN i < 2^63`, the slice ends inside the payload or is empty. -/
+theorem cell_bounds {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
+    {S : Lang.PF.Cols false F m} {SN EN : Nat → Nat} (hSN : SN = cellWord lo) (hEN : EN = cellWord up) (hm63 : m.toNat < 2 ^ 63)
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True) :
+    ∀ i, SN i ≤ EN i ∧ SN i < 2 ^ 63 ∧ (EN i ≤ m.toNat ∨ EN i = SN i) := by
+  obtain ⟨-, -, hbd, -, -⟩ := hwf
+  intro i
+  subst hSN hEN
+  by_cases hi : i < n.toNat
+  · have : 0 ≤ (lo.get ⟨i, hi⟩).toInt ∧ (lo.get ⟨i, hi⟩).toInt ≤ (up.get ⟨i, hi⟩).toInt ∧
+        (up.get ⟨i, hi⟩).toInt ≤ (m.toNat : Int) := hbd ⟨i, hi⟩ trivial
+    rw [cellWord_get lo hi, cellWord_get up hi]
+    omega
+  · rw [cellWord_nil lo hi, cellWord_nil up hi]; omega
+
 /-- **The arity words of `Tab.levels`** (`L.m`, item 1): sorted row `q` has payload row `i < m` (word `L.row[q]`) and arity word
 the `X` count `F.Sh.2` of that shape row, so `kgather` of `L.m` at `a + r` is the arity of `Tab.levelShapes_row`'s row `r`. -/
 theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.PF Obj true}
@@ -284,16 +299,8 @@ theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : La
     ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
       (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 ∧ F.Sh.2 (Lang.PF.row S i) < 2 ^ 63 := by
   obtain ⟨g, Fs, hg, hT, -, -, -, -, -, -, hq⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs h
+  have hb := cell_bounds hSN hEN hm63 hwf
   obtain ⟨-, -, hbd, -, htr⟩ := hwf
-  have hb : ∀ i, SN i ≤ EN i ∧ SN i < 2 ^ 63 ∧ (EN i ≤ m.toNat ∨ EN i = SN i) := by
-    intro i
-    subst hSN hEN
-    by_cases hi : i < n.toNat
-    · have : 0 ≤ (lo.get ⟨i, hi⟩).toInt ∧ (lo.get ⟨i, hi⟩).toInt ≤ (up.get ⟨i, hi⟩).toInt ∧
-          (up.get ⟨i, hi⟩).toInt ≤ (m.toNat : Int) := hbd ⟨i, hi⟩ trivial
-      rw [cellWord_get lo hi, cellWord_get up hi]
-      omega
-    · rw [cellWord_nil lo hi, cellWord_nil up hi]; omega
   have hsz : (Lang.PF.rowsImpl S).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
   have hlen := cellForest_length F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN
     (fun i _ => by have := (hb i).2.2; omega)
@@ -1190,34 +1197,72 @@ def levelStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols 
       (fun q => ((raw .i64 L.T L.s)[q]?.getD 0).toNat) H X
   | .error _ => X
 
-/-- **`Tab.cataRounds` of `Tab.cataRelStep` holds the levels' rounds**: with the facts `levels_wf`/`levels_arity` give
-per level `l < L.nlev` (`hlev`: the bounds are `a ≤ a' ≤ T`, `c = a' - a < 2^63`) and the null-freeness of `L.row`, `L.m`,
-`L.s`, `N ≤ L.nlev` rounds from `P` take `rep P` to `cataRel (levelStepDen S L H) N (rep P)`. `sOf` is `L.s` itself. -/
+/-- **`Tab.cataRounds` of `Tab.cataRelStep` holds the levels' rounds**: for `L` the result of `Tab.levels` on a well-formed forest
+column (the hypotheses of `levels_wf`), the per-level bounds (`levels_side`, `Levels.bounds_eq`: `Fs` is monotone because
+`dep Fs[j] = j`), the null-freeness (`levels_nul`) and the arity words (`levels_arity`) are discharged here, so `N ≤ L.nlev`
+rounds from `P` take `rep P` to `cataRel (levelStepDen S L H) N (rep P)`. `sOf` is `L.s` itself. -/
 theorem Tab.cataRounds_levels {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up : Arr .i64 n} {d : Arr .i64 m}
     {S : Lang.PF.Cols false F m} {L : Levels} {h : Rel (F.app fun _ => B) B} {H : Core.Rel (F.app fun _ => B).El B.El}
+    {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
     (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf)
-    (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧
-      (a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) ∧ c.toNat < 2 ^ 63)
-    (hn : hasNul L.row = false) (hnm : hasNul L.m = false) (hns : hasNul L.s = false)
-    (har : ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
-      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64 ∧ F.Sh.2 (Lang.PF.row S i) < 2 ^ 63)
+    (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
+    (hxs : xs = cellForest F.Sh.2 (Lang.PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
+    (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
+    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
+    (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
+    (hL : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L)
     (h64 : System.Platform.numBits = 64) (hSw : Lang.PF.WFOn S (fun _ => True)) (hpl : F.places < 2 ^ 63) :
     ∀ N, N ≤ L.nlev → ∀ P res, Tab.cataRounds (Tab.cataRelStep ⟨m, lo, up, d, S⟩ L h) N P = .ok res → P.WF →
-      res.WF ∧ Rep.rep res = cataRel (levelStepDen S L H) N (Rep.rep P)
-  | 0, _, P, res, hr, wP => by
+      res.WF ∧ Rep.rep res = cataRel (levelStepDen S L H) N (Rep.rep P) := by
+  obtain ⟨hn, hnm, hns⟩ := levels_nul hL
+  have har := levels_arity hSN hEN hxs hn63 hm63 hwf htc hs hL
+  obtain ⟨g, Fs, hg, hT, -, hmono, hnl, hfw, hFs, -, -⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs hL
+  have hxl : xs.length < 2 ^ 63 := by
+    have hb := cell_bounds hSN hEN hm63 hwf
+    have hsz : (Lang.PF.rowsImpl S).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
+    subst hxs
+    rw [cellForest_length _ _ _ _ _ _ (fun i _ => by have := (hb i).2.2; omega), cellNodes_length]
+    exact hs
+  have hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧
+      (a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) ∧ c.toNat < 2 ^ 63 := by
+    intro l hl
+    rw [hnl] at hl
+    obtain ⟨a, c, a', hb, ha, ha', hc⟩ := Levels.bounds_eq hT hnl hfw hmono hFs l hl
+    have h1 := (hFs l hl).1
+    have h2 : Fs[l] ≤ (Fs ++ [xs.length]).getD (l + 1) 0 ∧ (Fs ++ [xs.length]).getD (l + 1) 0 ≤ xs.length := by
+      by_cases h' : l + 1 < Fs.length
+      · have e : (Fs ++ [xs.length]).getD (l + 1) 0 = Fs[l + 1] := by
+          simp [List.getD_eq_getElem?_getD, List.getElem?_append_left h', List.getElem?_eq_getElem h']
+        rw [e]
+        have h3 := (hFs (l + 1) h').1
+        refine ⟨Nat.not_lt.1 fun hlt => ?_, by omega⟩
+        have := hmono _ _ (Nat.le_of_lt hlt) (hFs l hl).1
+        have e1 := (hFs (l + 1) h').2.1
+        have e2 := (hFs l hl).2.1
+        omega
+      · have e : (Fs ++ [xs.length]).getD (l + 1) 0 = xs.length := by
+          simp [List.getD_eq_getElem?_getD, show l + 1 = Fs.length by omega]
+        omega
+    refine ⟨a, c, a', hb, ⟨by omega, by omega⟩, by omega⟩
+  intro N
+  induction N with
+  | zero =>
+    intro _ P res hr wP
     simp only [Tab.cataRounds, pure, Except.pure] at hr; cases hr
     exact ⟨wP, rfl⟩
-  | N + 1, hN, P, res, hr, wP => by
+  | succ N ih =>
+    intro hN P res hr wP
     simp only [Tab.cataRounds, bind, Except.bind_eq_ok'] at hr
     obtain ⟨T, hT, T', hT', hr⟩ := hr
     obtain ⟨a, c, a', hb, hbd, hc⟩ := hlev N hN
     obtain ⟨wT, hTr⟩ := Tab.cataRelStep_rep hH wH hb hbd hc hn hnm hns har (sOf := fun q => ((raw .i64 L.T L.s)[q]?.getD 0).toNat)
       (fun q _ => by simp) h64 hSw hpl wP hT
     have wT' := Tab.pack_wf hT' wT
-    obtain ⟨wres, ih⟩ := Tab.cataRounds_levels hH wH hlev hn hnm hns har h64 hSw hpl N (by omega) T' res hr wT'
+    obtain ⟨wres, ih'⟩ := ih (by omega) T' res hr wT'
     refine ⟨wres, ?_⟩
     have : Rep.rep T' = Rep.rep T := funext fun k => funext fun v => propext (Tab.pack_holds hT' wT k v)
-    rw [ih, this, hTr]
+    rw [ih', this, hTr]
     simp only [cataRel, levelStepDen, hb]
 
 
