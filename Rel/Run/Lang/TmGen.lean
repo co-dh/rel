@@ -210,13 +210,11 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   | A, B, .mu k w n b => GenK.mu A B w n (b.linIn k) fun X => b.code (η.bind k (GenK.const A B (.ok X)))
   -- children `Tm.kids` reads in no shape bound no recursion: `Expand.node` refuses it, as here
   | A, B, .hylo k w b =>
-    -- a catamorphism `⦇h⦈` at `fix F` runs by levels (`GenK.cata`), any other hylo by its nodes
-    match Tm.cataOf? k A B b with
-    | some ⟨F, e, h, hs⟩ => e ▸ GenK.cata F B (h.code η)
-    | none =>
-      have : ((b.kids k A).getD .zero).size ≤ b.size := Tm.size_kids k A b
-      if (b.kids k A).isNone then .tab (.error s!"Tm.gen: {w} gives the hylo no children (Tm.kids)") else
-      GenK.hylo A B w (((b.kids k A).getD .zero).code η) fun X => b.code (η.bind k (GenK.const A B (.ok X)))
+    -- HOOK OFF until GenSound `case hylo` is proved for it: a catamorphism (`Tm.cataOf? k A B b = some ⟨F, e, h, _⟩`)
+    -- is to run as `e ▸ GenK.cata F B (h.code η)`, every other hylo by its nodes
+    have : ((b.kids k A).getD .zero).size ≤ b.size := Tm.size_kids k A b
+    if (b.kids k A).isNone then .tab (.error s!"Tm.gen: {w} gives the hylo no children (Tm.kids)") else
+    GenK.hylo A B w (((b.kids k A).getD .zero).code η) fun X => b.code (η.bind k (GenK.const A B (.ok X)))
   | A, B, .prim r => primGen r A B []
   | _, _, .arg f x => f.argGen η [⟨_, _, x.code η⟩] [x.dem η.dem []]
   -- a slot (`Name.slot?`) is read from the table, computed once per program; where the table has none, built here
