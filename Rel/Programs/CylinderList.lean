@@ -60,11 +60,21 @@ rel_program cylinderList where
     -- listFix's `P` again: an imported pair-test constant is refused in a theorem row ("`P` is tested on the pairs it compares, not run")
     P(S : α ⟶ β) : [α] ⟶ [β] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
     theorem lamLax(G : γ ⟶ α, φ : α ⟶ β, ψ : γ ⟶ δ, S : δ ⟶ β) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamLax_den
-    theorem movesLax(S : α ⟶ β) : F(S) moves ⊑ moves P(F(S)) by Rel.Lang.Tm.lamLax_den
+    theorem movesLax(S : α ⟶ β) : F(S) moves ⊑ moves P(F(S)) by Rel.Lang.Tm.movesLaxP_den
     theorem pEst(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ union est(S) by Rel.Lang.Tm.pEst_den
     theorem transLax(S : α ⟶ β) : P(F(S)) trans ⊑ trans F(P(S)) by Rel.Lang.Tm.transLax_den
     theorem alpha713(R : [α] ⟶ [α]) if NE(𝟙,R) ⊑ al R al° then NE(𝟙,est(R)) al ⊑ cp E(al) est(R) by Rel.Lang.Tm.alpha713_den
     theorem neLax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
     theorem neComp(A : α ⟶ β, B : β ⟶ γ) : C(A) C(B) = C(A B) by Rel.Lang.Tm.gmapComp_den(C)
+
+    -- the first steps of `fusion` (p.183), `T = F(est(R))`: `NE(𝟙,−)` a functor, then `movesLax`
+    theorem fusionMoves : NE(𝟙, F(est(R))) Q ⊑ NE(𝟙, moves P(F(est(R))) trans F(est(R))) zipF F(al) := calc
+      NE(𝟙, F(est(R))) Q
+        := ≜ Q
+      NE(𝟙, F(est(R))) NE(𝟙, moves trans F(est(R))) zipF F(al)
+        = := neComp(F(est(R)), moves trans F(est(R)))
+      NE(𝟙, F(est(R)) moves trans F(est(R))) zipF F(al)
+        ⊑ := movesLax(est(R))
+      NE(𝟙, moves P(F(est(R))) trans F(est(R))) zipF F(al)
 
 end Rel.Programs

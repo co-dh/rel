@@ -252,4 +252,60 @@ theorem Tm.transLax_den {A B : Obj} {k₁ k₂ k₃ : Nat} {c₁ c₂ c₃ : Lea
     rw [hxa] at this
     exact this
 
+/-- `up ∪ 𝟙 ∪ down` of `listFix` on arrays: rotate up, stay, rotate down. -/
+def RotMoves {α : Type} (xs ys : List α) : Prop :=
+  (∃ a as, xs = a :: as ∧ ys = as ++ [a]) ∨ xs = ys ∨ ∃ bs c, xs = bs ++ [c] ∧ ys = c :: bs
+
+theorem Tm.rotMoves_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr B)) :
+    Tm.den ρ (((Tm.upCall B os).join .id).join (Tm.downCall B os)) xs ys ↔ RotMoves xs ys := by
+  simp only [Tm.den, Core.Rel.union, Core.Rel.id, Tm.upCall_den, Tm.downCall_den, RotMoves, or_assoc]
+
+/-- A rotation commutes with an elementwise relation: `F(R) (up ∪ 𝟙 ∪ down) ⊑ (up ∪ 𝟙 ∪ down) F(R)`. -/
+theorem RotMoves.all2 {α β : Type} {R : α → β → Prop} {xs : List α} {ys zs : List β} (h : All2 R xs ys)
+    (hm : RotMoves ys zs) : ∃ ws, RotMoves xs ws ∧ All2 R ws zs := by
+  rcases hm with ⟨b, bs, rfl, rfl⟩ | rfl | ⟨bs, c, rfl, rfl⟩
+  · cases h with | cons hab hr => exact ⟨_, .inl ⟨_, _, rfl, rfl⟩, All2.append hr (.cons hab .nil)⟩
+  · exact ⟨xs, .inr (.inl rfl), h⟩
+  · obtain ⟨as, d, rfl, h1, h2⟩ := All2.snoc_right h
+    exact ⟨d :: as, .inr (.inr ⟨as, d, rfl, rfl⟩), .cons h2 h1⟩
+
+/-- **`movesLax`** as the program elaborates it: `F(S) moves ⊑ moves P(F(S))`, `moves = Λ(up ∪ 𝟙 ∪ down)` at `S`'s target
+    (objects `os`) and source (`os'`), `P(F(S))` the call `Tm.pCall`: `Tm.lamLax_den` at `G = F(S)`, its premises
+    `RotMoves.all2` at `S` and `S°`; `Λ(up ∪ 𝟙 ∪ down)` is total, its image within three arrays. -/
+theorem Tm.movesLaxP_den {A B : Obj} {os os' os₁ : List Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name}
+    (ρ : Val) :
+    Core.Rel.le
+      (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)).comp
+        (((Tm.upCall B os).join .id).join (Tm.downCall B os)).lam))
+      (Tm.den ρ ((((Tm.upCall A os').join .id).join (Tm.downCall A os')).lam.comp
+        (Tm.pCall k c cv os₁ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))))) := by
+  have hG : ∀ xs ys, Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)) xs ys ↔
+      All2 (Tm.den ρ (Tm.var 0 : Tm A B)) xs ys := fun xs ys => by
+    simp only [Tm.den, Tm.argDen, Prim.den_mapRow]; exact mapDen_all2 _ xs ys
+  have hdom : (Tm.dom (.lam (((Tm.upCall A os').join .id).join (Tm.downCall A os')))).den ρ = (Tm.id (A := .arr A)).den ρ := by
+    rw [Tm.dom_den]
+    funext xs ys
+    refine propext ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
+    obtain ⟨zs, hz⟩ := lamDen_total _ xs [xs, xs.tail ++ xs.take 1, xs.reverse.take 1 ++ xs.dropLast]
+      (fun b hb => by rcases (Tm.rotMoves_den ρ xs b).1 hb with ⟨a, as, rfl, rfl⟩ | rfl | ⟨bs, d, rfl, rfl⟩ <;> simp)
+      (fun b d _ _ => Obj.key_inj _ b d)
+    exact ⟨zs, hz, (show ys = xs from h.symm) ▸ hz⟩
+  have h := Tm.lamLax_den (G := (Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))
+    (φ := ((Tm.upCall B os).join .id).join (Tm.downCall B os))
+    (ψ := ((Tm.upCall A os').join .id).join (Tm.downCall A os'))
+    (S := (Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)) ρ hdom
+    (Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hyz⟩ => by
+      obtain ⟨ws, hw, hwz⟩ := RotMoves.all2 ((hG xs ys).1 hxy) ((Tm.rotMoves_den ρ ys zs).1 hyz)
+      exact ⟨ws, (Tm.rotMoves_den ρ xs ws).2 hw, (hG ws zs).2 hwz⟩)
+    (Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hyz⟩ => by
+      obtain ⟨ws, hw, hwz⟩ := RotMoves.all2 ((hG ys xs).1 hxy).flip ((Tm.rotMoves_den ρ ys zs).1 hyz)
+      exact ⟨ws, (Tm.rotMoves_den ρ xs ws).2 hw, (hG zs ws).2 hwz.flip⟩)
+  have e : (Tm.pCall k c cv os₁ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).den ρ =
+      (Tm.pBody ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))
+        ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).den ρ := by
+    rw [Tm.pCall_den, Tm.pBody_den _ _ _ rfl]
+  show Core.Rel.le _ (Core.Rel.comp _ ((Tm.pCall k c cv os₁ _).den ρ))
+  rw [e]
+  exact h
+
 end Rel.Lang
