@@ -1369,6 +1369,88 @@ theorem Vals.concat_wf {A : Obj} {n₁ n₂ n : USize} (hn : n.toNat = n₁.toNa
     {y : Vals A n₂} {z : Vals A n} (h : ValsB.concat n x y = .ok z) (hx : Vals.WF x) (hy : Vals.WF y) : Vals.WF z :=
   (ValsB.WFOn_congr z fun _ => ⟨fun _ => trivial, fun _ => by split <;> trivial⟩).1 (ValsB.concat_wf hn h hx hy)
 
+/-- **Column `ez` reads as `ex` then `ey` at the word level**, the second's words plus `s`: at row `c` the flag is `ex`'s
+below `n₁` and `ey`'s at `c - n₁` from there, and where it is `0` the `i64` word is that source's word (`ey`'s plus `s`),
+cut by `cutBit t`. `s = 0` for an atom column, the payload count `m₁` for the `lo`/`hi` of an `arr` or `fix` side. -/
+def Enc.CatRaw (t : QAtomicType) (s : UInt64) (n₁ n₂ n : USize) (ez ex ey : Enc) : Prop :=
+  ∀ c : Fin n.toNat, (foRNuls n ez)[c.1]? = (if hc : c.1 < n₁.toNat then (foRNuls n₁ ex)[c.1]?
+      else (foRNuls n₂ ey)[c.1 - n₁.toNat]?) ∧
+    ((foRNuls n ez)[c.1]? = some 0 → (raw .i64 n ez)[c.1]? = some (cutBit t (if hc : c.1 < n₁.toNat then
+      (raw t n₁ ex)[c.1]?.getD 0 else s + (raw t n₂ ey)[c.1 - n₁.toNat]?.getD 0)))
+
+/-- **An atom column's `ColB.concat` is `Enc.CatRaw` at `s = 0`**: `ColB.concat_raw` read through `getD`. -/
+theorem ColB.concat_catRaw {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : ColB o t n₁} {y : ColB o t n₂}
+    {z : ColB o t n} (hn : n.toNat = n₁.toNat + n₂.toNat) (h : ColB.concat n x y = .ok z) :
+    Enc.CatRaw t 0 n₁ n₂ n (ColB.enc z) (ColB.enc x) (ColB.enc y) := fun c => by
+  obtain ⟨f, w⟩ := ColB.concat_raw hn h c
+  refine ⟨f, fun h0 => ?_⟩
+  rw [w h0]
+  by_cases hc : c.1 < n₁.toNat <;> simp [hc]
+
+/-- **The `lo` (or `hi`) column of `catCells` is `Enc.CatRaw` at `s = m₁`**: `ColB.concat` of `x` and the second side's
+column shifted by the first payload count `m₁`, so row `c ≥ n₁` reads `m₁` plus the word of row `c - n₁` of the right
+side, row `c < n₁` the left side's word. Composes `ColB.shift_raw` with `ColB.concat_raw`. -/
+theorem ColB.concat_shift_catRaw {o : Bool} {n₁ n₂ n : USize} {m : UInt64} {x : ColB o .i64 n₁} {y L : ColB o .i64 n₂}
+    {z : ColB o .i64 n} (hn : n.toNat = n₁.toNat + n₂.toNat) (hs : ColB.shift m y = .ok L)
+    (h : ColB.concat n x L = .ok z) : Enc.CatRaw .i64 m n₁ n₂ n (ColB.enc z) (ColB.enc x) (ColB.enc y) := fun c => by
+  obtain ⟨f, w⟩ := ColB.concat_raw hn h c
+  by_cases hc : c.1 < n₁.toNat
+  · simp only [dif_pos hc] at f w ⊢
+    exact ⟨f, fun h0 => by rw [w h0]⟩
+  · simp only [dif_neg hc] at f w ⊢
+    obtain ⟨sf, sw⟩ := ColB.shift_raw hs ⟨c.1 - n₁.toNat, by omega⟩
+    refine ⟨f.trans sf, fun h0 => ?_⟩
+    have h1 : (foRNuls n₂ (ColB.enc y))[c.1 - n₁.toNat]? = some 0 := sf ▸ f ▸ h0
+    rw [w h0]
+    simp only [cutBit, if_neg (by decide : QAtomicType.i64 ≠ .u1)]
+    rw [sw h1]; rfl
+
+/-- **A `prod` side's `ValsB.concat` concatenates the two components**: the pair of the two joins. -/
+theorem ValsB.concat_prod {o : Bool} {a b : Obj} {n₁ n₂ n : USize} {x : ValsB o (.prod a b) n₁}
+    {y : ValsB o (.prod a b) n₂} {z : ValsB o (.prod a b) n} (h : ValsB.concat n x y = .ok z) :
+    ValsB.concat n x.1 y.1 = .ok z.1 ∧ ValsB.concat n x.2 y.2 = .ok z.2 := by
+  simp only [ValsB.concat, bind, Except.bind, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i z1 h1
+  split at h; · cases h
+  rename_i z2 h2
+  cases h
+  exact ⟨h1, h2⟩
+
+/-- **A `sum` band side's `ValsB.concat` is `Opt.concat` of the bands**, whose words are `Enc.CatRaw` at `s = 0`
+(`ColB.concat_catRaw` at ownership `true`). -/
+theorem ValsB.concat_sum_opt {o : Bool} {a b : Obj} {t : QAtomicType} {n₁ n₂ n : USize} {hb : Obj.band a b = some t}
+    {s₁ : ValsB o (.sum a b) n₁} {s₂ : ValsB o (.sum a b) n₂} {z : ValsB o (.sum a b) n} {x₁ : Opt t n₁}
+    {x₂ : Opt t n₂} (hn : n.toNat = n₁.toNat + n₂.toNat) (h : ValsB.concat n s₁ s₂ = .ok z)
+    (h₁ : s₁.view = .opt hb x₁) (h₂ : s₂.view = .opt hb x₂) :
+    ∃ w : Opt t n, z.view = .opt hb w ∧ Opt.concat n x₁ x₂ = .ok w ∧
+      Enc.CatRaw t 0 n₁ n₂ n w.enc x₁.enc x₂.enc := by
+  simp only [ValsB.concat, h₁, h₂, sumCatOf, Functor.map, Except.map] at h
+  split at h; · cases h
+  rename_i w hw
+  cases h
+  exact ⟨w, ValsB.view_cols (.opt hb w), hw, ColB.concat_catRaw (o := true) hn hw⟩
+
+/-- **A `sum` side with a tag: `ValsB.concat` concatenates the tags and each summand**, the tag's words
+`Enc.CatRaw` at `s = 0`; the joined side reads back as the view of the three joins. -/
+theorem ValsB.concat_sum_gen {o : Bool} {a b : Obj} {n₁ n₂ n : USize} {hb : Obj.band a b = none}
+    {s₁ : ValsB o (.sum a b) n₁} {s₂ : ValsB o (.sum a b) n₂} {z : ValsB o (.sum a b) n}
+    {t₁ : Arr .u1 n₁} {t₂ : Arr .u1 n₂} {x₁ : ValsB true a n₁} {x₂ : ValsB true a n₂} {y₁ : ValsB true b n₁}
+    {y₂ : ValsB true b n₂} (hn : n.toNat = n₁.toNat + n₂.toNat) (h : ValsB.concat n s₁ s₂ = .ok z)
+    (h₁ : s₁.view = .gen hb t₁ x₁ y₁) (h₂ : s₂.view = .gen hb t₂ x₂ y₂) :
+    ∃ (tg : Arr .u1 n) (x : ValsB true a n) (y : ValsB true b n), z.view = .gen hb tg x y ∧
+      Arr.concat n t₁ t₂ = .ok tg ∧ ValsB.concat n x₁ x₂ = .ok x ∧ ValsB.concat n y₁ y₂ = .ok y ∧
+      Enc.CatRaw .u1 0 n₁ n₂ n tg.enc t₁.enc t₂.enc := by
+  simp only [ValsB.concat, h₁, h₂, sumCatOf, bind, Except.bind, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i tg htg
+  split at h; · cases h
+  rename_i x hx
+  split at h; · cases h
+  rename_i y hy
+  cases h
+  exact ⟨tg, x, y, ValsB.view_cols (.gen hb tg x y), htg, hx, hy, ColB.concat_catRaw (o := false) hn htg⟩
+
 /-! ## Checks: CONCAT keeps every stored word -/
 
 
