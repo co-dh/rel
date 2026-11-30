@@ -1,6 +1,8 @@
 module
 
 public import Rel.RepCataStep
+public import Rel.RepForestShape
+public import Rel.RepTree
 public import Rel.Lang.Laws.Lambek
 
 @[expose] public section
@@ -688,5 +690,153 @@ theorem LevelTrees.unique {F : PF Obj true} {m : USize} {S : PF.Cols false F m} 
       rw [hTq ts hts hts', hTq' ts hts fun j hj => (hts' j hj).trans (ih _ (by have := hch j (by omega); omega)
         (hch j (by omega)))]
   exact fun k hk => key _ k (Nat.le_refl _) hk
+
+/-! ## The level trees are the cell slices (FIXF-11h) -/
+
+/-- The cells of a `fix F` side that passes `treeCheck`: bounds, and each cell one tree in `rowSlice` form. -/
+theorem cells_treeOK {F : PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {S : PF.Cols false F m}
+    {SN EN : Nat → Nat} (hSN : SN = cellWord lo) (hEN : EN = cellWord up) (hm63 : m.toNat < 2 ^ 63)
+    (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
+    (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ()) :
+    (∀ i < n.toNat, EN i ≤ (PF.rowsImpl S).size ∨ EN i = SN i) ∧
+    ∀ i < n.toNat, TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i)) := by
+  have hb := cell_bounds hSN hEN hm63 hwf
+  have hE : ∀ i, EN i < 2 ^ 63 := fun i => by have := hb i; omega
+  obtain ⟨-, -, hbd, -, -⟩ := hwf
+  have hse : ∀ i < n.toNat, (raw .i64 n lo.enc)[i]?.getD 0 = (SN i).toUInt64 ∧
+      (raw .i64 n up.enc)[i]?.getD 0 = (EN i).toUInt64 := by
+    intro i hi
+    subst hSN hEN
+    have : 0 ≤ (lo.get ⟨i, hi⟩).toInt ∧ (lo.get ⟨i, hi⟩).toInt ≤ (up.get ⟨i, hi⟩).toInt ∧
+        (up.get ⟨i, hi⟩).toInt ≤ (m.toNat : Int) := hbd ⟨i, hi⟩ trivial
+    exact ⟨cellWord_hse lo hi (by omega), cellWord_hse up hi (by omega)⟩
+  have hsz : (PF.rowsImpl S).size = m.toNat := by rw [PF.rowsImpl_eq]; exact Array.size_ofFn
+  obtain ⟨hc, -⟩ := treeCheck_fix htc
+  refine ⟨fun i hi => by have := (hb i).2.2; omega, fun i hi => ?_⟩
+  have := cellTreeBad_none hc ⟨i, hi⟩ rfl
+  rw [sliceRows_eq, cellLo_eq lo hi (hb i).2.1 (hse i hi).1, cellLo_eq up hi (hE i) (hse i hi).2] at this
+  rw [PF.rowsImpl_eq]; exact this
+
+section Slice
+variable {F : PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {S : PF.Cols false F m} {L : Levels}
+  {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+  (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
+  (hxs : xs = cellForest F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
+  (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
+  (hwf : ValsB.WFOn (o := false) (A := .fix F) (n := n) ⟨m, lo, up, d, S⟩ fun _ => True)
+  (htc : ValsB.treeCheck (A := .fix F) (⟨m, lo, up, d, S⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok ())
+  (hs : ((List.range n.toNat).map fun i => EN i - SN i).sum < 2 ^ 63)
+  (hL : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L)
+include hSN hEN hxs hn63 hm63 hwf htc hs hL
+
+/-- **Sorted node `k` is forest node `g k`** (one `g` from `levels_wf`, read g-free off the blocks): `g k` is in range, its
+payload row is `L.ri k`, its depth is the level of `k`, and the `j`-th child key `a' + so + j` of a node (`j` below its
+arity) is the forest node `(kids (g k))[j]` (`levels_block_children` + `kids_getElem?`). -/
+theorem Tab.levels_node_facts : ∃ g : List Nat, (∀ k < L.T.toNat, g.getD k 0 < xs.length) ∧
+    (∀ k < L.T.toNat, L.ri k = cellRow n.toNat SN (fun i => EN i - SN i) (g.getD k 0)) ∧
+    (∀ k < L.T.toNat, (xs.getD (g.getD k 0) (0, 0)).1 = L.lvl k) ∧
+    (∀ l (a c a' : USize), L.bounds l = .ok (a, c, a') → ∀ q < c.toNat, ∀ j < (xs.getD (g.getD (a.toNat + q) 0) (0, 0)).2,
+      a'.toNat + L.so (a.toNat + q) + j < L.T.toNat ∧
+      (kids xs (g.getD (a.toNat + q) 0))[j]? = some (g.getD (a'.toNat + L.so (a.toNat + q) + j) 0)) := by
+  have hxf := levels_forest hSN hEN hxs hm63 hwf htc
+  have hxl := levels_xs_lt hSN hEN hxs hm63 hwf hs
+  obtain ⟨hbc, -⟩ := cells_treeOK hSN hEN hm63 hwf htc
+  have hsz : (PF.rowsImpl S).size = m.toNat := by rw [PF.rowsImpl_eq]; exact Array.size_ofFn
+  obtain ⟨h0, hlev, hri, -⟩ := Tab.levels_trees_data hSN hEN hxs hn63 hm63 hwf htc hs hL
+  obtain ⟨g, Fs, hg, hT, hlev', hmono, hnl, hfw, hFs, hcov, hrow⟩ := levels_wf hSN hEN hxs hn63 hm63 hwf htc hs hL
+  have hxlen : xs.length = ((List.range n.toNat).map fun i => EN i - SN i).sum := by
+    rw [hxs, cellForest_length _ _ _ _ _ _ hbc, cellNodes_length]
+  have hget : ∀ l, l < Fs.length → (Fs ++ [xs.length]).getD (l + 1) 0 = Fs.getD (l + 1) xs.length := by
+    intro l' h'
+    by_cases h2 : l' + 1 < Fs.length
+    · rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left h2, List.getElem?_eq_getElem h2]; rfl
+    · simp [List.getD_eq_getElem?_getD, show l' + 1 = Fs.length by omega]
+  have hnode : ∀ l (a c a' : USize), L.bounds l = .ok (a, c, a') → ∃ hlF : l < Fs.length, a.toNat = Fs[l] ∧
+      a'.toNat = Fs[l] + (levelOf xs l).length ∧ c.toNat = (levelOf xs l).length ∧
+      ∀ q < c.toNat, g.getD (a.toNat + q) 0 = (levelOf xs l).getD q 0 ∧
+        (xs.getD (g.getD (a.toNat + q) 0) (0, 0)).1 = l := by
+    intro l a c a' hb
+    obtain ⟨hl, -, -⟩ := Levels.bounds_ok hb
+    have hlF : l < Fs.length := by omega
+    obtain ⟨hB1, hB2, -, -⟩ := levels_block_children hxf hlev' hmono hcov hFs hlF
+    obtain ⟨a1, c1, a1', hb1, ha1, ha1', hc1⟩ := Levels.bounds_eq hT hnl hfw hmono hFs l hlF
+    rw [hb] at hb1
+    obtain ⟨rfl, rfl, rfl⟩ : a = a1 ∧ c = c1 ∧ a' = a1' := by simpa using hb1
+    have hF1 : a'.toNat = Fs[l] + (levelOf xs l).length := by rw [ha1', hget l hlF]; exact hB1
+    have hc' : c.toNat = (levelOf xs l).length := by rw [hc1, hget l hlF, hB1]; omega
+    refine ⟨hlF, ha1, hF1, hc', fun q hq => ?_⟩
+    have := hB2 q (by omega)
+    rw [ha1]
+    exact ⟨this.2.2, this.2.1⟩
+  have hgl : ∀ k < L.T.toNat, g.getD k 0 < xs.length := by
+    intro k hk
+    have hk' : k < g.length := by have := hg.length_eq; simp at this; omega
+    have := hg.mem_iff.1 (List.getElem_mem hk')
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk']
+    simpa using this
+  refine ⟨g, hgl, fun k hk => ?_, fun k hk => ?_, fun l a c a' hb q hq j hj => ?_⟩
+  · obtain ⟨-, hr, -⟩ := hrow k (by omega)
+    obtain ⟨i, u, hi, hu, -, hP⟩ := cellRow_spec n.toNat SN (fun i => EN i - SN i) (v := g.getD k 0) (by rw [← hxlen]; exact hgl k hk)
+    have hlt : cellRow n.toNat SN (fun i => EN i - SN i) (g.getD k 0) < 2 ^ 63 := by
+      have := hbc i hi; omega
+    have hr' : (raw .i64 L.T L.row)[k]?.getD 0 = (cellRow n.toNat SN (fun i => EN i - SN i) (g.getD k 0)).toUInt64 := hr
+    show ((raw .i64 L.T L.row)[k]?.getD 0).toNat = _
+    rw [hr']
+    simp only [Nat.toUInt64, UInt64.toNat_ofNat']
+    exact Nat.mod_eq_of_lt (by omega)
+  · obtain ⟨l, a, c, a', hb, q, hq, rfl⟩ := Levels.cover hlev h0 hk
+    obtain ⟨hlF, ha, ha', hc, hq'⟩ := hnode l a c a' hb
+    rw [Levels.lvl_eq hlev hb hq]
+    exact (hq' q hq).2
+  · obtain ⟨hlF, ha, ha', hc, hq'⟩ := hnode l a c a' hb
+    obtain ⟨hgv, hdep⟩ := hq' q hq
+    have hq1 : q < (levelOf xs l).length := by omega
+    obtain ⟨hB1, hB2, hB3, hB4⟩ := levels_block_children hxf hlev' hmono hcov hFs hlF
+    rw [hgv] at hj ⊢
+    obtain ⟨i, hi, hpar⟩ := hB4 q hq1 j hj
+    obtain ⟨-, -, -, hj1, -, hsv⟩ := hrow (Fs[l] + q) (hB2 q hq1).1
+    have e : (xs.getD (g.getD (Fs[l] + q) 0) (0, 0)).1 = l := (hB2 q hq1).2.1
+    simp only [e, Nat.add_sub_cancel_left] at hsv
+    have hSj : ((List.range q).map fun p => (xs.getD (g.getD (Fs[l] + p) 0) (0, 0)).2).sum + j <
+        (levelOf xs (l + 1)).length := (List.getElem?_eq_some_iff.1 hi).1
+    have hlen : (levelOf xs (l + 1)).length ≤ xs.length := by
+      simp only [levelOf]; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+    have hsn : L.so (a.toNat + q) = ((List.range q).map fun p => (xs.getD (g.getD (Fs[l] + p) 0) (0, 0)).2).sum := by
+      rw [ha]
+      show ((raw .i64 L.T L.s)[Fs[l] + q]?.getD 0).toNat = _
+      rw [hsv]
+      have : UInt64.size = 2 ^ 64 := rfl
+      exact UInt64.toNat_ofNat_of_lt' (by omega)
+    have hmem : i ∈ levelOf xs (l + 1) := List.mem_of_getElem? hi
+    rw [hlev' (l + 1), List.mem_map] at hmem
+    obtain ⟨q', hq', hqi⟩ := hmem
+    have hl1 : l + 1 < Fs.length := by
+      have := hcov q' (List.mem_range.1 (List.mem_filter.1 hq').1)
+      have h3 := (beq_iff_eq.1 (List.mem_filter.1 hq').2)
+      omega
+    obtain ⟨a2, c2, a2', hb2⟩ : ∃ a2 c2 a2' : USize, L.bounds (l + 1) = .ok (a2, c2, a2') := by
+      obtain ⟨a2, c2, a2', hb2, -⟩ := Levels.bounds_eq hT hnl hfw hmono hFs (l + 1) hl1
+      exact ⟨a2, c2, a2', hb2⟩
+    obtain ⟨hl1', ha2', hF2, hc2', hq2⟩ := hnode (l + 1) a2 c2 a2' hb2
+    obtain ⟨hbd2, hbT2⟩ := Levels.bounds_add hlev hb2
+    have hFg : Fs.getD (l + 1) xs.length = Fs[l + 1] := by
+      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl1]
+    have ha2a : a2.toNat = a'.toNat := by rw [ha2', ha', ← hB1, hFg]
+    have hkey : a'.toNat + L.so (a.toNat + q) + j = a2.toNat + (((List.range q).map fun p =>
+        (xs.getD (g.getD (Fs[l] + p) 0) (0, 0)).2).sum + j) := by rw [hsn, ha2a]; omega
+    refine ⟨by rw [hkey]; omega, ?_⟩
+    have hgi : (levelOf xs (l + 1)).getD (((List.range q).map fun p => (xs.getD (g.getD (Fs[l] + p) 0) (0, 0)).2).sum + j) 0
+        = i := by rw [List.getD_eq_getElem?_getD, hi]; rfl
+    rw [hkey, (hq2 _ (by omega)).1, hgi]
+    have hp : (levelOf xs l)[q]? = some ((levelOf xs l).getD q 0) := by
+      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hq1]
+    have hdp : dp xs ((levelOf xs l).getD q 0) = l := by have := hdep; rw [hgv] at this; exact this
+    rw [kids_getElem? hxf (by rw [hdp]; exact hp) hj, hdp, take_sum_range _ _ q (by omega)]
+    rw [show ((List.range q).map fun p => (xs.getD ((levelOf xs l).getD p 0) (0, 0)).2).sum =
+      ((List.range q).map fun p => (xs.getD (g.getD (Fs[l] + p) 0) (0, 0)).2).sum from
+      congrArg List.sum (List.map_congr_left fun p hp' => by rw [(hB2 p (by have := List.mem_range.1 hp'; omega)).2.2])]
+    exact hi
+
+end Slice
 
 end Rel
