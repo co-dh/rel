@@ -150,16 +150,48 @@ theorem injConvB_inr_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
     exact injConvB_builds_gen (Xv := Xv) (xc := xb) h63 hX hys hn hx0
       hxb (by simp [htg, enc_get_put]) (hW tag xa xb K sel hv hwh) hKv hyv hu hR (hcan _ hinr) hfo hkk
 
+/-- **The builder's `inl°` mask is the model's**: `colMap .not` (`x ^^^ 1` at `i64`) and `kscan .first` with the post step
+    `(.not, 0)` cut at `u1` (`(x ^^^ 1) % 2`) answer the same words, because every word of a `u1` tag read at `i64` is `0`
+    or `1` (`Arr.get_u1`). -/
+theorem inlMask_kscan {nv : USize} (tag : Arr .u1 nv) {bits : Enc} (h : colMap .not nv tag.enc tag.enc = .ok bits) :
+    ∃ f, kscan .first false .i64 .u1 nv none [(nv, tag.enc), (nv, tag.enc)] [] [(.not, 0)] = .ok (bits, f) := by
+  have hpl := tag.plain
+  have hF := nulFree₂ (n := nv) hpl hpl
+  obtain ⟨he, hsa, -, hsb, hi⟩ := colMap_enc (hs := Rel.Verify.kscanStream_ne (by decide) _ _ _) (hF := .inr hF) h
+  obtain ⟨⟨o, f⟩, hk⟩ := kscan_post_ok (op := .first) (rev := false) (s := .i64) (t := .u1) (n := nv) (seg := none)
+    (c := tag.enc) (cs := [tag.enc]) (post := [(.not, 0)]) (fun e he => by cases he)
+    (by simp [hsa]) (by simp [hpl]) (by simp [kscanStream]) (by decide) (by simp [Op.eval])
+    (fun _ p hp => by simp only [List.mem_singleton] at hp; subst hp; decide)
+  have hk' : kscan .first false .i64 .u1 nv none [(nv, tag.enc), (nv, tag.enc)] [] [(.not, 0)] = .ok (o, f) := hk
+  have ho : colMap .first nv tag.enc tag.enc .u1 .i64 [] [(.not, 0)] = .ok o := by
+    unfold colMap; simp only [hk', Bind.bind, Except.bind, Pure.pure, Except.pure]
+  obtain ⟨he', -, -, hso, hi'⟩ := colMap_enc (hs := by simp [kscanStream]) (hn := by decide) (hF := .inr hF) ho
+  have hbo : bits = o := by
+    rw [he, he']
+    congr 1
+    refine Array.ext (by omega) fun i h1 h2 => ?_
+    have hi1 : i < nv.toNat := by omega
+    obtain ⟨x, y, v, w, hx, hy, hv, hw, hr⟩ := hi i hi1
+    obtain ⟨x', y', v', w', hx', hy', hv', hw', hr'⟩ := hi' i hi1
+    obtain ⟨a, ha, hab⟩ := Arr.get_u1 tag ⟨i, hi1⟩
+    rw [Array.getElem?_eq_getElem h1] at hr
+    rw [Array.getElem?_eq_getElem h2] at hr'
+    clear hi hi' hk hk' ho h he he'
+    simp [chain, List.foldlM, Op.eval, pure, Except.pure] at hy hw hv hx' hw' hv'
+    simp only [Bind.bind, Except.bind, Except.ok.injEq] at hw'
+    simp only [ha, Option.getD_some] at hy hx'
+    simp only [Option.some.injEq, if_neg (by decide : ¬(QAtomicType.i64 = QAtomicType.u1)), if_true] at hr hr'
+    rw [hr, hr', ← hw, ← hv, ← hw', ← hv', ← hx', ← hy]
+    split at hab <;> subst hab <;> decide
+  exact ⟨f, hbo ▸ hk'⟩
+
 /-- **`injConvB … false` in a non-band sum builds `Tab.inlConv`**: the mask is `colMap .not` of the tag column in the
-    model and one `kscan .first` with the post step `(.not, 0)` at `u1` in the builder; `hmask` says the builder's
-    answers the model's `bits` (their words agree where the tag words are `0` or `1`; not derived here). -/
+    model and one `kscan .first` with the post step `(.not, 0)` at `u1` in the builder (`inlMask_kscan`). -/
 theorem injConvB_inl_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} {Xv : Vals (.sum A B) nv}
     {R : Tab (.sum A B) A} {X : Cols} {n : Nat} {fg : Array Fun × Array Fun} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hR : Tab.inlConv Xv = .ok R) (hX : ColsOf (.sum A B) X) (hn : rs[n]? = some (.size nv))
     (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some Xv.regVals)
-    (hmask : ∀ tag xa xb bits, Xv.view = .gen hb tag xa xb → colMap .not nv tag.enc tag.enc = .ok bits →
-      ∃ f, kscan .first false .i64 .u1 nv none [(nv, tag.enc), (nv, tag.enc)] [] [(.not, 0)] = .ok (bits, f))
     (hW : ∀ tag xa xb bits K sel, Xv.view = .gen hb tag xa xb → colMap .not nv tag.enc tag.enc = .ok bits →
       whereCol nv bits = .ok (K, sel) → WhereAgree nv K bits sel)
     (hcan : ∀ P : Tab (.sum A B) A, Tab.inlConv Xv = P.canon → CanPre P) (hfo : Ordered fg.1)
@@ -190,7 +222,7 @@ theorem injConvB_inl_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
     simp only [Cols.regs, Col.regs, List.cons_append, List.nil_append, List.append_nil, hxv] at hx
     obtain ⟨htg, hx2⟩ := mapM_get_cons hx
     obtain ⟨hxa, -⟩ := mapM_split (ColsOf.regs_length hxs xa) hx2
-    obtain ⟨f, hf⟩ := hmask tag xa xb bits hv hbits
+    obtain ⟨f, hf⟩ := inlMask_kscan tag hbits
     unfold injConvB
     simp only [hb, Bool.false_eq_true, if_false, bind_assoc]
     refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds (op := .first) (s := .i64) (t := .u1)
