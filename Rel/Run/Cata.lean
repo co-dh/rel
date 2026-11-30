@@ -233,6 +233,81 @@ def binT : Vals (.fix Bin) 2 := ⟨5, Arr.ofFn .i64 2 fun j => if j.1 = 0 then 0
     l L.first 3 == [0, 2, 6] && l L.m 8 == [2, 2, 2, 0, 0, 0, 0, 0] && l L.s 8 == [0, 2, 0, 2, 2, 2, 0, 0]
   | .error _ => false
 
+/-! ### `α°` at any `F` (FIXF-R1)
+
+The children of each root are the node rows of its cell one level below it (`d − d[lo] = 1`, `WFOn`'s depth clause);
+each ends at the next such row of its cell, else at the cell's end. In node rows (`expand`'s layout, as `Tab.levels`)
+cells are disjoint, so that end is the `min` of the next child start and the cell's end. The children are one `fix F`
+column over the same payload, and `rollF` puts them at the `X` places of the root shape rows. -/
+
+/-- **`α°` on the trees `X`, any number of `X` places per shape row**: row `i` the root shape row of `X[i]` with the
+subtrees of its children at its `X` places. -/
+def Vals.alphaConvK {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
+    Except String (Vals (F.app fun _ => .fix F) n) :=
+  match X with
+  | ⟨m, lo, hi, d, f⟩ => do
+    -- `n`, `m` and the node count below `2^63` (as `Tab.cata`): `expand`'s count is read after the sum may wrap
+    Tab.cataSizes (⟨m, lo, hi, d, f⟩ : Vals (.fix F) n)
+    let w ← colMap .sub n hi.enc lo.enc
+    let (T, G, u) ← expand n w
+    if 2 ^ 63 ≤ T.toNat + 1 then throw s!"α°: {T} node rows past 2^63"
+    -- each node row's payload row `r` and relative depth `dn` (the first lines of `Tab.levels`)
+    let b ← kgather T G n lo.enc
+    let r ← colMap .add T b u
+    let dn ← colMap .sub T (← kgather T r m d.enc) (← kgather T b m d.enc)
+    let (K, ws) ← whereCol T (← colMap .first T dn dn .i64 .i64 [] [(.eq, 1)])
+    -- `rollF`'s rows of up to `F.places` children are read as words (`Tab.rollF_wf`'s `hpl`), as in `Tab.cata`
+    if 2 ^ 63 ≤ F.places + K.toNat then throw s!"α°: {K} children of {F.places} places past 2^63"
+    -- the next child start (`T` past the last) and the end of the child's cell, in node rows
+    let nxt ← kgather K (← shiftCol K 1) (K + 1) (← kscatter .last K .pos ws (K + 1) T.toUInt64)
+    let en ← colMap .min K nxt (← kgather K ws T (← kgather T G n (← colPrefix .add n w)))
+    let clo ← kgather K ws T r
+    let chi ← colMap .add K clo (← colMap .sub K en ws)
+    let C : Vals (.fix F) K := ⟨m, ← Arr.of .i64 K clo "α°: a child's lo", ← Arr.of .i64 K chi "α°: a child's hi", d, f⟩
+    Tab.rollF (B := .fix F) (Lang.PF.ofV (← ValsB.gather n lo.enc (Lang.PF.toV f))) C
+
+-- `binT`: cell 0 `N N L L L` has children `[1, 4)` and `[4, 5)`, cell 1 `N L L` two leaves; `α` takes each row back
+#guard (do
+    let U ← Tab.alpha (← Vals.alphaConvK binT)
+    let l := U.toList.map (·.2.1)
+    pure (U.n == 2 && l.contains [.inr ((), ()), .inr ((), ()), .inl (), .inl (), .inl ()] &&
+      l.contains [.inr ((), ()), .inl (), .inl ()]) : Except String Bool) matches .ok true
+-- two leaves: no children (`K = 0`)
+#guard (do
+    let U ← Tab.alpha (← Vals.alphaConvK binK)
+    pure (U.toList.map (·.2.1) == [[.inl ()]]) : Except String Bool) matches .ok true
+-- one place per row: as `Vals.alphaConv` (`natX`, `0, 1, 2`)
+#guard (do
+    let U ← Tab.alpha (← Vals.alphaConvK natX)
+    pure (U.toList.map (·.2.1) == [[.inl ()], [.inr (), .inl ()], [.inr (), .inr (), .inl ()]]) :
+      Except String Bool) matches .ok true
+
+/-- **`α°` on the trees `X`**: `Vals.alphaConv1` (the one child is `[lo + 1, hi)`) when each shape row has at most one
+`X` place, else `Vals.alphaConvK` (children found by depth), whose proof reads its words as 64-bit. -/
+def Vals.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
+    Except String (Vals (F.app fun _ => .fix F) n) :=
+  if F.places ≤ 1 then Vals.alphaConv1 X
+  else if System.Platform.numBits = 64 then Vals.alphaConvK X
+  else throw s!"α°: F with {F.places} X places per row needs Vals.alphaConvK, which runs on 64-bit platforms only"
+
+/-- **`X ≫ α°`** as a table: the graph of `α°` on the trees `X`, then `canon`. -/
+def Tab.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
+    Except String (Tab (.fix F) (F.app fun _ => .fix F)) := do
+  Tab.canon ⟨n, X, ← Vals.alphaConv X⟩
+
+-- `α°` of `0, 1, 2` is `inl ()`, `inr 0`, `inr 1`, and `α` takes each back to its tree
+#guard match Tab.alphaConv natX with
+  | .ok T => T.n == 3 && T.treeCheck matches .ok () &&
+      (T.toList.map fun p => match p.2 with | .inl _ => none | .inr t => some t.1) ==
+        [none, some [.inl ()], some [.inr (), .inl ()]] &&
+      match Tab.alpha T.val with
+      | .ok U => U.treeCheck matches .ok () &&
+          (U.toList.map (·.2.1)) == [[.inl ()], [.inr (), .inl ()], [.inr (), .inr (), .inl ()]]
+      | .error _ => false
+  | .error _ => false
+-- two places: `binT`'s two trees come back as two rows
+#guard (do pure ((← Tab.alphaConv binT).n == 2) : Except String Bool) matches .ok true
+
 /-! ### Level slicing and the function path of a round (architecture §8.7.1, step 3)
 
 Level `l` is the sorted rows `[first[l], first[l+1])` (`first[nlev] = T`). A round reads the shape rows of its nodes

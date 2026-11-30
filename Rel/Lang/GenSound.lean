@@ -11,6 +11,7 @@ public import Rel.Lang.Den
 public import Rel.Run.Lang.TmGen
 public import Rel.RepCast
 public import Rel.RepAlpha
+public import Rel.RepAlphaConv
 public import Rel.Lang.TableIO
 public import Rel.RepCataSound
 public import Rel.RepCataLink

@@ -198,7 +198,7 @@ def Lang.PF.roll (F : Lang.PF Obj true) {n : USize} (c : Vals (.fix F) n) (cl ch
 
 /-- **`α°` on the trees `X`**: row `i` the root shape row of `X[i]` (gathered at `lo`) with its subtree, the rows
 `[lo + 1, hi)`, at its `X` place. -/
-def Vals.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
+def Vals.alphaConv1 {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
     Except String (Vals (F.app fun _ => .fix F) n) := do
   if 1 < F.places then
     throw s!"α°: a shape row of F has {F.places} X places; where its first subtree ends needs a walk over the \
@@ -211,11 +211,6 @@ def Vals.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
     -- `d` unchanged: the subtree cell `[lo + 1, hi)` reads its depths as `d - d[lo + 1]` (§8.7), its root's `0`
     Lang.PF.roll F ⟨m, lo1, hi, d, f⟩ (← Opt.nulRow lo1) (← Opt.nulRow hi) F (← Arr.pos n) r
 
-/-- **`X ≫ α°`** as a table: the graph of `α°` on the trees `X`, then `canon`. -/
-def Tab.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
-    Except String (Tab (.fix F) (F.app fun _ => .fix F)) := do
-  Tab.canon ⟨n, X, ← Vals.alphaConv X⟩
-
 /-- `fix(1 + X)`, the naturals. -/
 abbrev NatF : Lang.PF Obj true := .sum .one (.X 0) rfl
 
@@ -226,16 +221,5 @@ def natX : Vals (.fix NatF) 3 :=
     Arr.ofFn .i64 3 (fun j => ((j.1 + 1) * (j.1 + 2) / 2).toUInt64),
     Arr.ofFn .i64 6 (fun j => if j.1 == 5 then 2 else if j.1 == 2 || j.1 == 4 then 1 else 0),
     (Arr.bools 6 fun j => j == 1 || j == 3 || j == 4, (), ())⟩
-
--- `α°` of `0, 1, 2` is `inl ()`, `inr 0`, `inr 1`, and `α` takes each back to its tree
-#guard match Tab.alphaConv natX with
-  | .ok T => T.n == 3 && T.treeCheck matches .ok () &&
-      (T.toList.map fun p => match p.2 with | .inl _ => none | .inr t => some t.1) ==
-        [none, some [.inl ()], some [.inr (), .inl ()]] &&
-      match Tab.alpha T.val with
-      | .ok U => U.treeCheck matches .ok () &&
-          (U.toList.map (·.2.1)) == [[.inl ()], [.inr (), .inl ()], [.inr (), .inr (), .inl ()]]
-      | .error _ => false
-  | .error _ => false
 
 end Rel

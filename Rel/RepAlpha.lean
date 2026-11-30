@@ -1125,11 +1125,11 @@ theorem depthBadAt_child {α : Type} (ar : α → Nat) (rs : Array α) (ds : Arr
     · simp [depthBadAt, dif_neg hj]
 
 /-- **`Vals.alphaConv` is `α°` row by row**: a well-formed side whose row `i` is the `e` with `α(e) = X[i]`. -/
-theorem Vals.alphaConv_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F) n}
-    {Y : Vals (F.app fun _ => .fix F) n} (h : Vals.alphaConv X = .ok Y) (hX : Vals.WF X) :
+theorem Vals.alphaConv1_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F) n}
+    {Y : Vals (F.app fun _ => .fix F) n} (h : Vals.alphaConv1 X = .ok Y) (hX : Vals.WF X) :
     Vals.WF Y ∧ ∀ i (e : F.El (Obj.fix F).El), F.alpha e = ValsB.row X i → ValsB.row Y i = F.toEl e := by
   obtain ⟨m, lo, hi, d, f⟩ := X
-  simp only [Vals.alphaConv] at h
+  simp only [Vals.alphaConv1] at h
   split at h; · cases h
   rename_i hpl
   split at h; · cases h
@@ -1229,30 +1229,5 @@ theorem Vals.alphaConv_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F
     show s = Obj.treeOf F (sliceRows lo1 hi i (Lang.PF.row f))
     rw [← h2]; unfold Obj.treeOf; rw [dif_pos s.2]
   · simp at hl; omega
-
-/-- **`Tab.alphaConv X` denotes `α°` on the trees `X`**: a tree of `X` beside the `F(fix F)` value `α` takes to it
-(`Vals.alphaConv_spec`, `Tab.canon_holds`; every tree is some `α(e)`, `PF.alpha_surjective`). -/
-theorem Tab.alphaConv_holds {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F) n}
-    {T : Tab (.fix F) (F.app fun _ => .fix F)} (h : Tab.alphaConv X = .ok T) (hX : Vals.WF X)
-    (t : (Obj.fix F).El) (x : (F.app fun _ => Obj.fix F).El) :
-    T.Holds t x ↔ (∃ i, ValsB.row X i = t) ∧ F.alphaDen x t := by
-  simp only [Tab.alphaConv, bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨Y, hY, h⟩ := h
-  obtain ⟨wY, rY⟩ := Vals.alphaConv_spec hY hX
-  rw [Tab.canon_holds h ⟨hX, wY⟩]
-  simp only [Tab.Holds, Lang.PF.alphaDen, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
-  constructor
-  · rintro ⟨i, rfl, rfl⟩
-    obtain ⟨e, he⟩ := F.alpha_surjective (ValsB.row X i)
-    exact ⟨⟨i, rfl⟩, e, rY i e he, he.symm⟩
-  · rintro ⟨⟨i, rfl⟩, e, rfl, he⟩
-    exact ⟨i, rfl, rY i e he.symm⟩
-
-/-- **`Tab.alphaConv` keeps `Tab.WF`** (`Vals.alphaConv_spec`, `Tab.canon_wf`). -/
-theorem Tab.alphaConv_wf {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F) n}
-    {T : Tab (.fix F) (F.app fun _ => .fix F)} (h : Tab.alphaConv X = .ok T) (hX : Vals.WF X) : Tab.WF T := by
-  simp only [Tab.alphaConv, bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨Y, hY, h⟩ := h
-  exact Tab.canon_wf h ⟨hX, (Vals.alphaConv_spec hY hX).1⟩
 
 end Rel

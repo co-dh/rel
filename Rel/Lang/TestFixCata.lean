@@ -105,4 +105,32 @@ rel_program fixTreeMapBin2 where
 
 #guard fixTreeMapBin2.prints == ["y = {(a, ?)}"]
 
+-- FIXF-R1: `α°` at 2 `X` places per row (`Vals.alphaConvK`): `bin(bin(tip 3, tip 4), tip 5)` comes back as the pair
+-- of its subtrees under `inr`, and `α` takes it back to the tree
+open Rel.Programs.prelude in
+rel_program fixAlphaConvBin where
+    obj N = 0…9
+    obj K = {a}
+    obj L(A, X) = A + (X×X)
+    obj T = fix(L(N))
+    l3 : K ⟶ T ≜ {(a,3)} inl α(L(N, T), T)
+    l4 : K ⟶ T ≜ {(a,4)} inl α(L(N, T), T)
+    l5 : K ⟶ T ≜ {(a,5)} inl α(L(N, T), T)
+    t34 : K ⟶ T ≜ ⟨l3, l4⟩ inr α(L(N, T), T)
+    two : K ⟶ T ≜ ⟨t34, l5⟩ inr α(L(N, T), T)
+    cu : K ⟶ L(N, T) ≜ two α(L(N, T), T)°
+    cv : K ⟶ L(N, T) ≜ ⟨t34, l5⟩ inr
+    leaf : K ⟶ L(N, T) ≜ l3 α(L(N, T), T)°
+    test cu = cv
+    test cu α(L(N, T), T) = two
+    test leaf = {(a,3)} inl
+    first : T ⟶ N ≜ ⦇[𝟙, π₁]⦈
+    f3 : K ⟶ N ≜ l3 first
+    f2 : K ⟶ N ≜ two first
+    print f3
+    print f2
+
+-- `first ≜ ⦇[𝟙, π₁]⦈` (the leftmost tip) on a tip and on `bin(bin(tip 3, tip 4), tip 5)`
+#guard fixAlphaConvBin.prints == ["f3 = {(a, 3)}", "f2 = {(a, 3)}"]
+
 end Rel.Lang.TestFixCata
