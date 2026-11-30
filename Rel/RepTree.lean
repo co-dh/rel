@@ -98,13 +98,21 @@ theorem sliceRows_map_fn {α β : Type} {o : Bool} {n m : USize} (g : α → β)
   rw [this, Array.toList_map, List.map_take, List.map_drop]
 
 /-- A `fix F` side that passes `ValsB.treeCheck` has no cell `cellTreeBad` finds. -/
-theorem treeCheck_fix_cell {F : Lang.PF Obj true} {n m : USize} {lo hi : ColB false .i64 n} {d : Arr .i64 m}
+theorem treeCheck_fix_cell {o : Bool} {F : Lang.PF Obj true} {n m : USize} {lo hi : ColB o .i64 n} {d : Arr .i64 m}
     {f : Lang.PF.Cols false F m} {P : Fin n.toNat → Bool}
-    (h : ValsB.treeCheck (A := .fix F) (⟨m, lo, hi, d, f⟩ : ValsB false (.fix F) n) P = .ok ()) :
+    (h : ValsB.treeCheck (A := .fix F) (⟨m, lo, hi, d, f⟩ : ValsB o (.fix F) n) P = .ok ()) :
     cellTreeBad F lo hi f P = none := by
   cases hb : cellTreeBad F lo hi f P with
   | none => rfl
   | some i => unfold ValsB.treeCheck at h; simp [hb, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+
+/-- **`treeCheck ⟹ TreeOK`**: a `fix F` side that passes `ValsB.treeCheck` has every cell `P` owns one tree of its shape
+rows, the `TreeOK` clause of `ValsB.WFOn`. -/
+theorem treeCheck_fix_treeOK {o : Bool} {F : Lang.PF Obj true} {n m : USize} {lo hi : ColB o .i64 n} {d : Arr .i64 m}
+    {f : Lang.PF.Cols false F m} {P : Fin n.toNat → Bool}
+    (h : ValsB.treeCheck (A := .fix F) (⟨m, lo, hi, d, f⟩ : ValsB o (.fix F) n) P = .ok ()) (i : Fin n.toNat)
+    (hp : P i = true) : TreeOK F.Sh.2 (sliceRows lo hi i (Lang.PF.row f)) :=
+  cellTreeBad_none (treeCheck_fix_cell h) i hp
 
 /-- A table that passes `Tab.treeCheck` passes it on its value side. -/
 theorem Tab.treeCheck_val {k v : Obj} {R : Tab k v} (h : R.treeCheck = .ok ()) :
@@ -113,5 +121,13 @@ theorem Tab.treeCheck_val {k v : Obj} {R : Tab k v} (h : R.treeCheck = .ok ()) :
   cases hk : ValsB.treeCheck R.key (fun _ => true) with
   | error e => simp [bind, Except.bind, hk] at h
   | ok u => simpa [bind, Except.bind, hk] using h
+
+/-- A table whose value side is `fix F` and that passes `Tab.treeCheck` has each value cell one tree. -/
+theorem Tab.treeCheck_ok {k : Obj} {F : Lang.PF Obj true} {R : Tab k (.fix F)} (h : R.treeCheck = .ok ())
+    (i : Fin R.n.toNat) : match R.val with
+      | ⟨_, lo, hi, _, f⟩ => TreeOK F.Sh.2 (sliceRows lo hi i (Lang.PF.row f)) := by
+  have := Tab.treeCheck_val h
+  rcases R with ⟨n, key, ⟨m, lo, hi, d, f⟩⟩
+  exact treeCheck_fix_treeOK this i rfl
 
 end Rel
