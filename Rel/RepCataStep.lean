@@ -110,4 +110,38 @@ theorem onSel_spec {op : Op} {c K : USize} {ms kk o' o : Enc} {k : UInt64} {P : 
   rw [hb i (List.mem_range.1 hi)]
   by_cases hp : P ((raw .i64 c ms)[i]?.getD 0) <;> simp [hp]
 
+/-- **`on k .eq`**: the positions `i` with `ms[i] = k`. -/
+theorem onEq_spec {c K : USize} {ms kk o' o : Enc} {k : UInt64} (hms : hasNul ms = false) (hkk : colConst c k = .ok kk)
+    (hm : colMap .eq c ms kk = .ok o') (hw : whereCol c o' = .ok (K, o)) :
+    (raw .i64 K o).toList.map UInt64.toNat = (List.range c.toNat).filter fun i => (raw .i64 c ms)[i]?.getD 0 == k :=
+  onSel_spec (P := (· == k)) (fun x => by simp [Op.eval, Op.w]) hkk
+    (fun i hi => (colMap_raw hm (hF := Or.inl rfl)).2.2.2 i hi) hw
+
+/-- **`on k .gt`** over words below `2^63` (arities): the positions `i` with `k < ms[i]`. -/
+theorem onGt_spec {c K : USize} {ms kk o' o : Enc} {k : UInt64} (hk : k.toNat < 2 ^ 63) (hms : hasNul ms = false)
+    (hb : ∀ i < c.toNat, ((raw .i64 c ms)[i]?.getD 0).toNat < 2 ^ 63) (hkk : colConst c k = .ok kk)
+    (hm : colMap .gt c ms kk = .ok o') (hw : whereCol c o' = .ok (K, o)) :
+    (raw .i64 K o).toList.map UInt64.toNat = (List.range c.toNat).filter fun i => k.toNat < ((raw .i64 c ms)[i]?.getD 0).toNat := by
+  rw [onSel_spec (P := fun x => decide (k.toInt64 < x.toInt64)) (op := .gt) (fun x => by simp [Op.eval, Op.w, Op.i]) hkk
+    (fun i hi => (colMap_raw hm (hF := Or.inl rfl)).2.2.2 i hi) hw]
+  refine List.filter_congr fun i hi => ?_
+  have := hb i (List.mem_range.1 hi)
+  generalize (raw .i64 c ms)[i]?.getD 0 = x at this ⊢
+  have e : ∀ y : UInt64, y.toNat < 2 ^ 63 → y.toInt64.toInt = y.toNat := fun y hy => by
+    show y.toBitVec.toInt = _
+    rw [BitVec.toInt_eq_toNat_of_lt (by rw [UInt64.toNat_toBitVec]; omega)]; rfl
+  simp only [decide_eq_decide, Int64.lt_iff_toInt_lt, e _ hk, e _ this]
+  omega
+
+/-- **`big = 0`**: the count `K` of `on k .gt` is `0` iff no word of `ms` exceeds `k`. -/
+theorem onGt_zero {c K : USize} {ms kk o' o : Enc} {k : UInt64} (hk : k.toNat < 2 ^ 63) (hms : hasNul ms = false)
+    (hb : ∀ i < c.toNat, ((raw .i64 c ms)[i]?.getD 0).toNat < 2 ^ 63) (hkk : colConst c k = .ok kk)
+    (hm : colMap .gt c ms kk = .ok o') (hw : whereCol c o' = .ok (K, o)) :
+    K = 0 ↔ ∀ i < c.toNat, ((raw .i64 c ms)[i]?.getD 0).toNat ≤ k.toNat := by
+  have h := onGt_spec hk hms hb hkk hm hw
+  have hl := congrArg List.length h
+  rw [List.length_map, Array.length_toList, whereCol_size hw] at hl
+  rw [← USize.toNat_inj, USize.toNat_zero, hl, List.length_eq_zero_iff, List.filter_eq_nil_iff]
+  simp only [List.mem_range, decide_eq_true_eq, Nat.not_lt]
+
 end Rel
