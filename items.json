@@ -5559,5 +5559,14 @@
       "FIXF-R4"
     ],
     "sha": "795054e"
+  },
+  {
+    "id": "GATE-PF",
+    "mark": "○",
+    "content": "GATE-PF: `foldRel`, `foldFrom`, `cataStepDen` written point-free, so `make pointfree` is green.",
+    "note": "2026-11-30 make check (check-fixf3) red at pointfree only: Rel.Lang.foldRel (RepCataDen:107), Rel.foldFrom (RepCataDen:180), Rel.cataStepDen (RepCataStep:1102) have pointwise bodies. pointfree-allow.txt holds only core primitives, so the fix is a rewrite, not an allow. Blocks the push of 47+ commits. Opus.",
+    "what": "把三个按点写的定义改成 point-free，让 pointfree 检查通过，然后才能 push。",
+    "deps": [],
+    "sha": null
   }
 ]
