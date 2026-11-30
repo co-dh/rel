@@ -646,12 +646,10 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
         else pure (mkAppN (mkConst `Rel.Core.Rel.le [0, 0]) #[mkApp (mkConst ``Rel.Obj.El) oa, mkApp (mkConst ``Rel.Obj.El) ob, x, y])
       let step ← match cite w with
         | none =>
-          -- reducible first, as `calcMatch`: a default `isDefEq` of two bracketings whnf-unfolds `Tm.den` into every
-          -- encoded column (`≜ Q` of `cylinderList` ran out of heartbeats there), where `denAssocEq` is cheap
-          let r ← if ← Meta.withReducible (Meta.isDefEq a b) then Meta.mkEqRefl a else
-            if let some r ← denAssocEq a b then pure r else
-            if ← Meta.isDefEq a b then Meta.mkEqRefl a else
+          let r ← if ← Meta.isDefEq a b then Meta.mkEqRefl a else
+            let some r ← denAssocEq a b |
               return .error s!"step at {q}: `≜ {why w}` unfolds a definition, but both sides are not one term: {← Meta.ppExpr a} and {← Meta.ppExpr b}"
+            pure r
           if isEq then pure r else leOfEq r
         | some c =>
           let subst := !l.args.isEmpty
