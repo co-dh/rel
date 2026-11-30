@@ -1091,6 +1091,30 @@ theorem Typed.funT4 {m : Nat} {nm : String} {b : TabB → TabB → TabB → TabB
       try exact Pushes.ns (Pushes.throw _) h
     exact hns _ _ _ _ _ _ _ _ h
 
+theorem Typed.ldivSelBody {m : Nat} {d : TabB → TabB → TabB → TabB → Bld TabB} (bits : Nat)
+    (hd : ∀ {R S B C : TabB}, AllGe m R.regs → AllGe m S.regs → AllGe m B.regs → AllGe m C.regs →
+      Typed m (fun _ => True) (d R S B C))
+    (hdn : ∀ R S B C n fg U s', (d R S B C).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false)
+    {R S UB UC : TabB} (hR : AllGe m R.regs) (hS : AllGe m S.regs) (hUB : AllGe m UB.regs) (hUC : AllGe m UC.regs) :
+    Typed m (fun U => AllGe m U.regs) (Plan.ldivSelBody d bits R S UB UC) := by
+  have hRs : AllGe m (TabB.regs ⟨R.n, R.val, R.key⟩) := AllGe.mkTab hR.tabN hR.tabV hR.tabK
+  unfold Plan.ldivSelBody
+  refine (Typed.groupsB hRs hS).bind fun x hx => ?_
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  have hK : m ≤ K := hx K (by simp [reg8])
+  have hw : m ≤ w := hx w (by simp [reg8])
+  refine (Typed.prefixB (lv := m) hK hw).bind fun ⟨_, T⟩ hT => (Typed.lit _).bind fun l1 h1 => ?_
+  refine (Typed.call1 (by simp; omega)).bind fun a1 h2 => (Typed.lit _).bind fun l2 h3 => ?_
+  refine (Typed.call1 (by simp; omega)).bind fun a2 h4 => (Typed.call1 (by simp; omega)).bind fun big hbig => ?_
+  refine (Typed.andB hbig ?_).bind fun win hwin => Typed.iteT hwin
+    (Typed.funT4 (fun hR hS hB hC => (Typed.ldivBitsB hR hS hB hC).mono fun _ _ => trivial)
+      fun R S B C n fg U s' h => Pushes.ns (Pushes.ldivBitsB R S B C) h)
+    (Typed.funT4 (fun hR hS hB hC => hd hR hS hB hC) hdn)
+  refine (Typed.lit _).bind fun l3 h5 => (Typed.call1 (by simp; omega)).bind fun a3 h6 => ?_
+  refine (Typed.code2B _ _ hR.tabN hUB.tabN hR.tabV hUB.tabV).bind fun a ha => ?_
+  refine (Typed.code2B _ _ hS.tabN hUC.tabN hS.tabV hUC.tabV).bind fun b hb => ?_
+  exact Typed.bitsWinB (by simp at hT; omega) h6 ha.1 hb.1
+
 theorem Grows.ldivSelBody {d : TabB → TabB → TabB → TabB → Bld TabB} (hd : ∀ R S B C, Grows (d R S B C)) (bits : Nat)
     (R S UB UC : TabB) : Grows (Plan.ldivSelBody d bits R S UB UC) := by
   unfold Plan.ldivSelBody
