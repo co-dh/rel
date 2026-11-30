@@ -515,19 +515,20 @@ theorem Tab.treeMap_holds {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app 
     rw [Obj.treeOf, dif_pos (hok' i)]
     exact Subtype.ext ((hmap i).trans ((All2.iff_map (hQ i) _).1 hy).symm)
 
-/-- **`T(f) = ⦇F(f, 𝟙) α'⦈` for a payload function** (architecture §8.7 "`T(f)` 与 `F(R)`"): where `R` stores the function
-`e = F(f, 𝟙)` at `F(1)` on the rows the input holds, the result is `X ≫ ⦇F(σₑ, 𝟙) α'⦈`, `σₑ` being `e` read on shape
-rows, `(graph shOf)° ≫ graph e ≫ graph shOf`. `e` off the stored rows does not count. -/
-theorem Tab.treeMap_holds_graph {F F' : Lang.PF Obj true} {n : USize}
+/-- **`T(Q) = ⦇F(Q, 𝟙) α'⦈` for the meaning `Q` of `F(f, 𝟙)` at `F(1)`** (architecture §8.7 "`T(f)` 与 `F(R)`"): where `R`
+agrees with `Q` on the rows the input holds, the result is `X ≫ ⦇F(σ_Q, 𝟙) α'⦈`, `σ_Q` being `Q` read on shape rows,
+`(graph shOf)° ≫ Q ≫ graph shOf`. `Q` off the stored rows does not count, and need not be a function: the run's own
+check makes `R` one there. A payload function `e` is `Q = graph e`. -/
+theorem Tab.treeMap_holds_rel {F F' : Lang.PF Obj true} {n : USize}
     {R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)} {m : USize} {lo hi : ColB false .i64 n} {d : Arr .i64 m}
     {f : Lang.PF.Cols false F m} {T : Tab (.fix F) (.fix F')} (hf : Lang.PF.WFOn f (fun _ => True)) (hR : R.WF)
     (h : Tab.treeMap R ⟨m, lo, hi, d, f⟩ = .ok (some T))
-    (e : (F.app fun _ => Obj.one).El → (F'.app fun _ => Obj.one).El)
-    (he : ∀ (j : Fin m.toNat) y, R.Holds (ValsB.row (Lang.PF.toV f) j) y ↔ y = e (ValsB.row (Lang.PF.toV f) j))
+    (Q : Core.Rel (F.app fun _ => Obj.one).El (F'.app fun _ => Obj.one).El)
+    (he : ∀ (j : Fin m.toNat) y, R.Holds (ValsB.row (Lang.PF.toV f) j) y ↔ Q (ValsB.row (Lang.PF.toV f) j) y)
     (x : (Obj.fix F).El) (y : (Obj.fix F').El) :
     T.Holds x y ↔ ∃ i, ValsB.row (⟨m, lo, hi, d, f⟩ : Vals (.fix F) n) i = x ∧
       foldRel (Lang.PF.treeMapAlg
-        ((Core.Rel.graph (Lang.PF.shOf F))° ≫ Core.Rel.graph e ≫ Core.Rel.graph (Lang.PF.shOf F'))) x y := by
+        ((Core.Rel.graph (Lang.PF.shOf F))° ≫ Q ≫ Core.Rel.graph (Lang.PF.shOf F'))) x y := by
   rw [Tab.treeMap_holds hf hR h]
   obtain ⟨_, _, _, _, _, _, _, _, rfl, hT⟩ := Tab.treeMap_ok h
   have hkey : ValsB.treeCheck (A := .fix F) (⟨m, lo, hi, d, f⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok () :=
@@ -542,15 +543,23 @@ theorem Tab.treeMap_holds_graph {F F' : Lang.PF Obj true} {n : USize}
     exact hs
   obtain ⟨j, rfl⟩ := sliceRows_exists hs'
   refine and_congr_left fun _ => ⟨?_, ?_⟩
-  · rintro ⟨a, ha, b, hab, rfl⟩
-    obtain rfl : a = ValsB.row (Lang.PF.toV f) j :=
-      Lang.PF.shOf_injective F (ha.symm.trans (Lang.PF.toV_row f j).symm)
-    obtain rfl := (he j b).1 hab
-    exact ⟨_, ha, _, rfl, rfl⟩
-  · rintro ⟨a, ha, _, rfl, rfl⟩
-    obtain rfl : a = ValsB.row (Lang.PF.toV f) j :=
-      Lang.PF.shOf_injective F (ha.symm.trans (Lang.PF.toV_row f j).symm)
-    exact ⟨_, ha, _, (he j _).2 rfl, rfl⟩
+  all_goals rintro ⟨a, ha, b, hab, rfl⟩
+  all_goals obtain rfl : a = ValsB.row (Lang.PF.toV f) j :=
+    Lang.PF.shOf_injective F (ha.symm.trans (Lang.PF.toV_row f j).symm)
+  · exact ⟨_, ha, _, (he j b).1 hab, rfl⟩
+  · exact ⟨_, ha, _, (he j b).2 hab, rfl⟩
+
+/-- **`Tab.treeMap` keeps `Tab.WF`**: the key side is the input; the value side its `lo`, `hi` over the shape columns of
+the images of `⟨pos, v⟩ ≫ R` (`Tab.comp_wf`, `PF.ofV_wf`), each cell one tree (the run's `Tab.treeCheck`). -/
+theorem Tab.treeMap_wf {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)}
+    {X : Vals (.fix F) n} {T : Tab (.fix F) (.fix F')} (hX : Vals.WF X) (hR : R.WF)
+    (h : Tab.treeMap R X = .ok (some T)) : T.WF := by
+  obtain ⟨m, lo, hi, d, f⟩ := X
+  obtain ⟨P, C, D, hC, hP, hcomp, -, -, rfl, hT⟩ := Tab.treeMap_ok h
+  subst hC
+  have wC : C.WF := Tab.comp_wf hcomp ⟨trivial, Lang.PF.toV_wf f _ hX.2.2.2.1⟩ hR
+  exact ⟨hX, trivial, trivial, hX.2.2.1, Lang.PF.ofV_wf _ _ wC.2,
+    fun i _ => cellTreeBad_none (treeCheck_fix_cell (Tab.treeCheck_val hT)) i rfl⟩
 
 end TreeMapDen
 
