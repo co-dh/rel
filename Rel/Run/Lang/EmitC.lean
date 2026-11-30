@@ -1727,8 +1727,8 @@ def cellsMapB (A B : Obj) (n : Nat) (X : Cols) (R : TabB) : Bld TabB := funV n X
 /-- **`Tab.lam`** on the keys `X` (`n` rows) of `R` (`lamOf` of `canonT R`): one GROUP over `X` then `r`'s keys, a
     group's `X` rows (`cD`, input row below `n`) first; its cell the sorted rows `[f + cD, f + c)` of `r.val` gathered
     in sorted order (`r.val` itself where `r` has no row, an `ite`); the groups with `0 < cD` kept, keyed by their
-    first row; then `canonT`. `lamBody` is the lambda, a def of its own so a proof reads the code `funV` builds. -/
-def lamBody (B : Obj) (n : Nat) (X : Cols) (Rs : List TabB) : Bld TabB := do
+    first row; then `canonT`. -/
+def lamB (B : Obj) (n : Nat) (X : Cols) (R : TabB) : Bld TabB := funV n X [R] fun n X Rs => do
   let [R] := Rs | throw "Λ: not one table"
   let r ← canonT R
   let (N, sh) ← catB n r.n
@@ -1749,8 +1749,6 @@ def lamBody (B : Obj) (n : Nat) (X : Cols) (Rs : List TabB) : Bld TabB := do
   let (pv, _) ← withRegs r.val (pay.toList.drop 1)
   canonT ⟨M, ← gatherCols M iD n X,
     [.arr "" (← nth pay 0 "if") (← gatherB M sel k lo) (← gatherB M sel k hi) (← repath B ".e" pv)]⟩
-
-def lamB (B : Obj) (n : Nat) (X : Cols) (R : TabB) : Bld TabB := funV n X [R] (lamBody B)
 
 /-- **`Tab.positions`** on the arrays `X` (`n` rows) of `B`, `P` the test run knowing its domain is the elements: the
     elements EXPANDed (`v`, `T` rows, offset `u` in its cell `G`), `⟨pos, v⟩ ≫ dom P` the kept element rows `sel`
