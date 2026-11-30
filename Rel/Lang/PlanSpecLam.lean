@@ -212,4 +212,31 @@ theorem foldTail_false {peel : Tab K (.arr E) → Except String (Tab K E × Tab 
   · simp [StateT.run_pure]; rfl
   · simpa using hs
 
+/-- **The state registers `rs0 ++ stateVals r p o'` hold the three tables**: `foldThree` (in the round, on the registers
+    `range' rs0.size`) reads tables `R`, `Q`, `O` of the shapes of `R0`, `Q0`, `O0` holding `r`, `p`, `o'`. -/
+theorem three_holds {R0 Q0 O0 : TabB} (hRk : ColsOf K R0.key) (hRv : ColsOf (.arr E) R0.val) (hQk : ColsOf K Q0.key)
+    (hQv : ColsOf V Q0.val) (hOk : ColsOf K O0.key) (hOv : ColsOf V O0.val) (rs0 : Array Val) (r : Tab K (.arr E))
+    (p o' : Tab K V) : ∃ R Q O : TabB, foldThree R0 Q0 O0 (List.range' rs0.size (stateVals r p o').size) = Pure.pure (R, Q, O) ∧
+      ColsOf K R.key ∧ ColsOf (.arr E) R.val ∧ ColsOf K Q.key ∧ ColsOf V Q.val ∧ ColsOf K O.key ∧ ColsOf V O.val ∧
+      TabHolds R r (rs0 ++ stateVals r p o') ∧ TabHolds Q p (rs0 ++ stateVals r p o') ∧
+      TabHolds O o' (rs0 ++ stateVals r p o') := by
+  have hl : (List.range' rs0.size (stateVals r p o').size).length =
+      R0.regs.length + Q0.regs.length + O0.regs.length := by
+    simp [stateVals, TabB.regs_length hRk hRv r, TabB.regs_length hQk hQv p, TabB.regs_length hOk hOv o']; omega
+  obtain ⟨R, Q, O, h3, s1, s2, s3, s4, s5, s6, hps, l1, l2, l3⟩ :=
+    tabsAt_three R0 Q0 O0 (List.range' rs0.size (stateVals r p o').size) hl
+  have hm := mapM_range_append rs0 (stateVals r p o').toList
+  rw [Array.length_toList, hps] at hm
+  have hR : R.regs.length = (tabVals r).length := TabB.regs_length (ColsOf.shape _ hRk s1) (ColsOf.shape _ hRv s2) r
+  have hQ : Q.regs.length = (tabVals p).length := TabB.regs_length (ColsOf.shape _ hQk s3) (ColsOf.shape _ hQv s4) p
+  simp only [stateVals, List.toList_toArray] at hm
+  rw [List.append_assoc, List.append_assoc] at hm
+  obtain ⟨m1, m23⟩ := mapM_split hR hm
+  obtain ⟨m2, m3⟩ := mapM_split hQ m23
+  refine ⟨R, Q, O, h3, ColsOf.shape _ hRk s1, ColsOf.shape _ hRv s2, ColsOf.shape _ hQk s3, ColsOf.shape _ hQv s4,
+    ColsOf.shape _ hOk s5, ColsOf.shape _ hOv s6, ?_, ?_, ?_⟩
+  · simpa [TabHolds, stateVals] using m1
+  · simpa [TabHolds, stateVals] using m2
+  · simpa [TabHolds, stateVals] using m3
+
 end Rel.Lang.Plan
