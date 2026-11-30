@@ -77,7 +77,7 @@ theorem Tab.cataSizes_ok {F : PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d
     simpa [cellWord] using this
 
 /-- **`GenK.cata` at the cell-slice level** (FIXF-10e): a run of the emitted level-by-level cata on the well-formed cells `X` (the
-chain `treeCheck`, `Tab.levels`, `Tab.cataRounds` of `cataRelStep`, `Tab.rootOf`) gives a `WF` table `t`, and every cell's
+chain `Tab.levels`, `Tab.cataRounds` of `cataRelStep`, `Tab.rootOf`) gives a `WF` table `t`, and every cell's
 slice is one tree (`hok`), with `t.Holds x y` exactly when `x` is the value of a cell `i` whose slice folds to `y` by `H`.
 Premises left: `h64` (word size), `hpl` (`F` is a type, its
 place count is not bounded by the input). The link from the slice to `Obj.treeOf` (FIXF-10f) is not here. -/
@@ -93,7 +93,6 @@ theorem GenK.cata_run {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
         foldRel H ⟨rowSlice (PF.rowsImpl S).toList (cellWord lo i) (cellWord up i - cellWord lo i), hok i hi⟩ y := by
   subst hX
   simp only [GenK.cata, GenK.ofVals, Rel.Rel.runE, hK, Option.elim] at ht
-  obtain ⟨u, hu, ht⟩ := bind_ok ht
   obtain ⟨u', hsz, ht⟩ := bind_ok ht
   cases u'
   obtain ⟨hn63, hm63, hs⟩ := Tab.cataSizes_ok hsz
@@ -103,7 +102,7 @@ theorem GenK.cata_run {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
   cases u
   have hSw := wX.2.2.2.1
   have wz := Tab.zero_wf hz
-  obtain ⟨wX₀, hr⟩ := Tab.cataRounds_levels hH wH rfl rfl rfl hn63 hm63 wX hu hs hL h64 hSw hpl L.nlev (Nat.le_refl _) z X₀ hX₀ wz
+  obtain ⟨wX₀, hr⟩ := Tab.cataRounds_levels hH wH rfl rfl rfl hn63 hm63 wX hs hL h64 hSw hpl L.nlev (Nat.le_refl _) z X₀ hX₀ wz
   have hz0 : Rep.rep z = fun _ _ => False := funext fun k => funext fun v => propext
     ((Iff.of_eq (rep_apply z k v)).trans (Tab.zero_holds hz k v))
   rw [hz0] at hr
@@ -114,7 +113,7 @@ theorem GenK.cata_run {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
         (rowSlice (PF.rowsImpl S).toList (cellWord lo i) (cellWord up i - cellWord lo i)) :=
       fun i hi => absurd hi (by omega)
     refine ⟨hn, fun x y => (hiff x y).trans ⟨fun ⟨i, _⟩ => absurd i.2 (by omega), fun ⟨i, hi, _⟩ => absurd hi (by omega)⟩⟩
-  · obtain ⟨-, hall⟩ := Tab.cataRel_roots (SN := cellWord lo) (EN := cellWord up) rfl rfl rfl hn63 hm63 wX hu hs hL H hb0 hc0
+  · obtain ⟨-, hall⟩ := Tab.cataRel_roots (SN := cellWord lo) (EN := cellWord up) rfl rfl rfl hn63 hm63 wX hs hL H hb0 hc0
     have hok : ∀ i (hi : i < n.toNat), TreeOK F.Sh.2
         (rowSlice (PF.rowsImpl S).toList (cellWord lo i) (cellWord up i - cellWord lo i)) :=
       fun i hi => (hall i hi).2.2.elim fun hk _ => hk
@@ -139,15 +138,13 @@ theorem GenK.cata_wf {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B} 
     (h64 : System.Platform.numBits = 64) (hpl : F.places < 2 ^ 63) : (GenK.cata F B h).Wf := by
   refine GenK.ofVals_wf fun n X t wX ht => ?_
   obtain ⟨m, lo, up, d, S⟩ := X
-  obtain ⟨u, hu, ht⟩ := bind_ok ht
   obtain ⟨u', hsz, ht⟩ := bind_ok ht
-  cases u
   cases u'
   obtain ⟨hn63, hm63, hs⟩ := Tab.cataSizes_ok hsz
   obtain ⟨L, hL, ht⟩ := bind_ok ht
   obtain ⟨z, hz, ht⟩ := bind_ok ht
   obtain ⟨X₀, hX₀, ht⟩ := bind_ok ht
-  have wX₀ := Tab.cataRounds_wf wH rfl rfl rfl hn63 hm63 wX hu hs hL h64 wX.2.2.2.1 hpl L.nlev (Nat.le_refl _) z X₀ hX₀
+  have wX₀ := Tab.cataRounds_wf wH rfl rfl rfl hn63 hm63 wX hs hL h64 wX.2.2.2.1 hpl L.nlev (Nat.le_refl _) z X₀ hX₀
     (Tab.zero_wf hz)
   exact (Tab.rootOf_spec ht wX wX₀).1
 
