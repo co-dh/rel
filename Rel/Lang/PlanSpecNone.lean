@@ -17,6 +17,49 @@ namespace Rel.Lang.Plan
 
 open Rel Rel.Kernel Rel.Verify
 
+theorem Free.ctorB (t : Nat) (o s : Array Nat) : Free (Plan.ctorB t o s) := Free.emit1 _
+
+theorem Free.nth (rs : Array Nat) (i : Nat) (who : String) : Free (Plan.nth rs i who) := by
+  unfold Plan.nth; split
+  · exact Free.pure _
+  · exact Free.throw _
+
+theorem Free.callK (k : Kernel) (as : Array Nat) : Free (Plan.callK k as) := Free.emit _ _
+
+theorem Free.listB (l : List Nat) : Free (Plan.listB l) := by
+  unfold Plan.listB
+  refine Free.bind (Free.ctorB _ _ _) fun z => ?_
+  induction l generalizing z with
+  | nil => exact Free.pure _
+  | cons x l ih => simp only [List.foldrM_cons]; exact Free.bind (ih z) fun _ => Free.ctorB _ _ _
+
+/-- Discharges `Free` of a straight-line builder: a `bind` split, each step one of the primitives. -/
+macro "free" : tactic => `(tactic| repeat (first
+    | apply Free.bind
+    | apply Free.pure
+    | apply Free.lit
+    | apply Free.ctorB
+    | apply Free.nth
+    | apply Free.callK
+    | apply Free.call1
+    | apply Free.listB
+    | apply Free.emit1
+    | apply Free.emit
+    | intro _))
+
+theorem Free.mapB (op : Kernel.Op) (n a b : Nat) (t s : QAtomicType) (pre post : List (Kernel.Op × UInt64)) :
+    Free (Plan.mapB op n a b t s pre post) := by
+  unfold Plan.mapB Plan.srcB; free
+
+theorem Free.wordsB (n : Nat) (w : UInt64) : Free (Plan.wordsB n w) := by unfold Plan.wordsB; free
+
+/-- `Builds.bind1F` with the continuation's registers as `rs ++ xs`. -/
+theorem Builds.bind1E {fg fg1 : Array Fun × Array Fun} {b : Bld Nat} {k : Nat → Bld (Array Nat)}
+    {rs out : Array Val} {o : Val} (hF : Free b) (hb : Builds abiOf fg fg1 (do let r ← b; Pure.pure #[r]) rs #[o])
+    (hk : ∀ r xs, (rs ++ xs)[r]? = some o → ∃ fg', Builds abiOf fg1 fg' (k r) (rs ++ xs) out) :
+    ∃ fg', Builds abiOf fg fg' (b >>= k) rs out :=
+  Builds.bind1F hF hb fun r _ hr hE => by obtain ⟨xs, rfl⟩ := hE.exists_app; exact hk r xs hr
+
 /-- A one-register builder `b`, then `k` on its register in registers `rs ++ xs`. -/
 theorem Builds.bind1 {abi : String → Option Kernel} {fg fg1 fg' : Array Fun × Array Fun} {b : Bld Nat}
     {k : Nat → Bld (Array Nat)} {rs out : Array Val} {o : Val}
@@ -142,6 +185,32 @@ theorem noneAtomB_builds {fg fg' : Array Fun × Array Fun} {rs : Array Val} {z :
   rw [Array.append_assoc] at hr ⊢
   exact hkk _ _ ⟨r, rfl⟩ (by simp [Cols.regs, Col.regs, hr])
 
+/-- `zeroMapB_builds` for a continuation that only gives `∃ fg'`. -/
+theorem zeroMapB_builds_ex {fg : Array Fun × Array Fun} {rs : Array Val} {z c : Nat} {t : QAtomicType} {cc : Enc}
+    {k : Nat → Bld (Array Nat)} {out : Array Val} (hz : rs[z]? = some (.size 0)) (ht : t.width.isSome)
+    (hc : rs[c]? = some (Reg.put cc)) (hcc : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) 0 0 = .ok cc)
+    (hk : ∀ r xs, (rs ++ xs)[r]? = some (Reg.put (wordsFoR #[])) → ∃ fg', Builds abiOf fg fg' (k r) (rs ++ xs) out) :
+    ∃ fg', Builds abiOf fg fg' (mapB .add z c c t >>= k) rs out := by
+  obtain ⟨f, hk2⟩ := zeros_map ht hcc
+  exact Builds.bind1E (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds hz hc (enc_get_put _) hc (enc_get_put _) reg_add
+    (reg_ty _) (reg_ty _) reg_nil reg_nil hk2) hk
+
+/-- `noneAtomB_builds` for a continuation that only gives `∃ fg'`. -/
+theorem noneAtomB_builds_ex {fg : Array Fun × Array Fun} {rs : Array Val} {z : Nat} {t : QAtomicType} {p : String}
+    {kk : Cols → Bld (Array Nat)} {out : Array Val} (hz : rs[z]? = some (.size 0)) (ht : t.width.isSome)
+    (hkk : ∀ (U : Cols) (ys : Array Val), (∃ e, U = [.atom p t e]) →
+      (Cols.regs U).mapM (fun i => (rs ++ ys)[i]?) = some [Reg.put (wordsFoR #[])] →
+      ∃ fg', Builds abiOf fg fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (noneAtomB z t p >>= kk) rs out := by
+  unfold noneAtomB
+  simp only [bind_assoc]
+  obtain ⟨cc, hcc⟩ := zeros_scatter
+  refine Builds.bind1E (Free.wordsB _ _) (wordsB_builds hz hcc) fun c xs hc =>
+    zeroMapB_builds_ex (get_app hz) ht hc hcc fun r xs1 hr => ?_
+  simp only [pure_bind]
+  rw [Array.append_assoc] at hr ⊢
+  exact hkk _ _ ⟨r, rfl⟩ (by simp [Cols.regs, Col.regs, hr])
+
 /-- Lifting a side to a dense sum's summand (`Opt.ofArr` per atom) leaves its storage, so its registers. -/
 theorem Vals.regVals_lift : ∀ {A : Obj} {n : USize} (x : Vals A n), (Vals.lift x).regVals = x.regVals
   | .atom _, _, _ => rfl
@@ -247,6 +316,102 @@ theorem noneB_builds {fg fg' : Array Fun × Array Fun} {z : Nat} (A : Obj) :
         simpa only [Array.append_assoc] using mapM_get_app (xs := ys2) hr
       simp [Cols.regs, Col.regs, ValsB.regVals, ValsB.view_ofGen, Vals.regVals_lift, tagCol_zero htag, e1, e2, hr2]
 
+/-- `noneB_builds` for a continuation that only gives `∃ fg'`. -/
+theorem noneB_builds_ex {fg : Array Fun × Array Fun} {z : Nat} (A : Obj) :
+    ∀ {p : String} {rs : Array Val} {x : Vals A 0} {kk : Cols → Bld (Array Nat)} {out : Array Val},
+    rs[z]? = some (.size 0) → Vals.none A = .ok x →
+    (∀ (U : Cols) (ys : Array Val), ColsOf A U → (Cols.regs U).mapM (fun i => (rs ++ ys)[i]?) = some x.regVals →
+      ∃ fg', Builds abiOf fg fg' (kk U) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf fg fg' (noneB z A p >>= kk) rs out := by
+  match A with
+  | .fix _ =>
+    intro p rs x kk out hz hx hkk
+    simp [Vals.none] at hx
+  | .atom t =>
+    intro p rs x kk out hz hx hkk
+    obtain ⟨he, ht⟩ := Arr.zeros_zero (by unfold Vals.none at hx; exact hx)
+    unfold noneB
+    exact noneAtomB_builds_ex hz ht fun U ys ⟨e, hU⟩ hr => hkk U ys ⟨p, e, hU⟩
+      (by rw [hr]; simp [ValsB.regVals, ColB.enc, he])
+  | .prod a b =>
+    intro p rs x kk out hz hx hkk
+    unfold Vals.none at hx
+    obtain ⟨xa, ha, hx⟩ := except_bind_ok hx
+    obtain ⟨xb, hb, hx⟩ := except_bind_ok hx
+    cases hx
+    unfold noneB
+    simp only [bind_assoc, pure_bind]
+    refine noneB_builds_ex a hz ha fun U ys hU hr => noneB_builds_ex b (get_app hz) hb fun U2 ys2 hU2 hr2 => ?_
+    rw [Array.append_assoc] at hr2 ⊢
+    refine hkk (U ++ U2) (ys ++ ys2) ⟨U, U2, rfl, hU, hU2⟩ ?_
+    rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr, Array.append_assoc, hr2]
+    rfl
+  | .arr b =>
+    intro p rs x kk out hz hx hkk
+    unfold Vals.none at hx
+    obtain ⟨lo, hlo, hx⟩ := except_bind_ok hx
+    obtain ⟨hi, hhi, hx⟩ := except_bind_ok hx
+    obtain ⟨f, hf, hx⟩ := except_bind_ok hx
+    cases hx
+    obtain ⟨cc, hcc⟩ := zeros_scatter
+    unfold noneB
+    simp only [bind_assoc, pure_bind]
+    refine Builds.bind1E (Free.wordsB _ _) (wordsB_builds hz hcc) fun c xs hc =>
+      zeroMapB_builds_ex (get_app hz) rfl hc hcc fun r1 xs1 h1 => ?_
+    simp only [Array.append_assoc] at h1 ⊢
+    refine zeroMapB_builds_ex (get_app hz) rfl (by simpa only [Array.append_assoc] using get_app (xs := xs1) hc) hcc
+      fun r2 xs2 h2 => ?_
+    simp only [Array.append_assoc] at h2 ⊢
+    refine noneB_builds_ex b (get_app hz) hf fun U ys hU hr => ?_
+    simp only [Array.append_assoc] at hr ⊢
+    refine hkk _ _ ⟨p, z, r1, r2, U, rfl, hU⟩ ?_
+    have e1 : (rs ++ (xs ++ (xs1 ++ (xs2 ++ ys))))[z]? = some (.size 0) := get_app hz
+    have e2 : (rs ++ (xs ++ (xs1 ++ (xs2 ++ ys))))[r1]? = some (Reg.put (wordsFoR #[])) := by
+      simpa only [Array.append_assoc] using get_app (xs := xs2 ++ ys) h1
+    have e3 : (rs ++ (xs ++ (xs1 ++ (xs2 ++ ys))))[r2]? = some (Reg.put (wordsFoR #[])) := by
+      simpa only [Array.append_assoc] using get_app (xs := ys) h2
+    simp [Cols.regs, Col.regs, ValsB.regVals, ColB.enc, (Arr.zeros_zero hlo).1, (Arr.zeros_zero hhi).1, e1, e2, e3, hr]
+  | .one =>
+    intro p rs x kk out hz hx hkk
+    unfold noneB
+    simp only [pure_bind]
+    obtain ⟨fg', h⟩ := hkk [] #[] rfl rfl
+    rw [Array.append_empty] at h
+    exact ⟨fg', h⟩
+  | .sum a b =>
+    intro p rs x kk out hz hx hkk
+    unfold Vals.none at hx
+    unfold noneB
+    split at hx
+    · rename_i t hband
+      obtain ⟨y, hy, hx⟩ := except_bind_ok hx
+      cases hx
+      obtain ⟨he, ht⟩ := Opt.nuls_zero hy
+      simp only [hband]
+      exact noneAtomB_builds_ex hz ht fun U ys ⟨e, hU⟩ hr =>
+        hkk U ys (by simp only [ColsOf, hband]; exact ⟨p, e, hU⟩)
+          (by rw [hr]; simp [ValsB.regVals, ValsB.view_ofOpt, he])
+    · rename_i hband
+      obtain ⟨tag, htag, hx⟩ := except_bind_ok hx
+      obtain ⟨xa, ha, hx⟩ := except_bind_ok hx
+      obtain ⟨xb, hb, hx⟩ := except_bind_ok hx
+      cases hx
+      obtain ⟨cc, hcc⟩ := zeros_scatter
+      simp only [hband, bind_assoc, pure_bind]
+      refine Builds.bind1E (Free.wordsB _ _) (wordsB_builds hz hcc) fun c xs hc =>
+        zeroMapB_builds_ex (get_app hz) rfl hc hcc fun r1 xs1 h1 => ?_
+      simp only [Array.append_assoc] at h1 ⊢
+      refine noneB_builds_ex a (get_app hz) ha fun U ys hU hr => ?_
+      simp only [Array.append_assoc] at hr ⊢
+      refine noneB_builds_ex b (get_app hz) hb fun U2 ys2 hU2 hr2 => ?_
+      simp only [Array.append_assoc] at hr2 ⊢
+      refine hkk _ _ (by simp only [ColsOf, hband]; exact ⟨p, r1, U, U2, rfl, hU, hU2⟩) ?_
+      have e1 : (rs ++ (xs ++ (xs1 ++ (ys ++ ys2))))[r1]? = some (Reg.put (wordsFoR #[])) := by
+        simpa only [Array.append_assoc] using get_app (xs := ys ++ ys2) h1
+      have e2 : (Cols.regs U).mapM (fun i => (rs ++ (xs ++ (xs1 ++ (ys ++ ys2))))[i]?) = some xa.regVals := by
+        simpa only [Array.append_assoc] using mapM_get_app (xs := ys2) hr
+      simp [Cols.regs, Col.regs, ValsB.regVals, ValsB.view_ofGen, Vals.regVals_lift, tagCol_zero htag, e1, e2, hr2]
+
 /-- `zeroB A B` builds a table whose registers hold `Tab.zero`'s: the count `0`, then `noneB` of each side. -/
 theorem zeroB_builds {fg fg' : Array Fun × Array Fun} {A B : Obj} {R : Tab A B} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val} (hR : Tab.zero = .ok R)
@@ -269,6 +434,31 @@ theorem zeroB_builds {fg fg' : Array Fun × Array Fun} {A B : Obj} {R : Tab A B}
   have e2 : (Cols.regs U).mapM (fun i => (rs ++ (#[Val.size 0] ++ (ys ++ ys2)))[i]?) = some xa.regVals := by
     simpa only [Array.append_assoc] using mapM_get_app (xs := ys2) hr
   have e0 : (rs ++ (#[Val.size 0] ++ (ys ++ ys2)))[rs.size]? = some (.size 0) := by
+    have h := get_app (xs := ys ++ ys2) hz; rwa [Array.append_assoc] at h
+  simp only [TabB.regs, Cols.regs_append, List.mapM_append, List.mapM_cons, e0, e2, hr2]
+  rfl
+
+/-- `zeroB_builds` for a continuation that only gives `∃ fg'`. -/
+theorem zeroB_builds_ex {fg : Array Fun × Array Fun} {A B : Obj} {R : Tab A B} {rs : Array Val}
+    {kk : TabB → Bld (Array Nat)} {out : Array Val} (hR : Tab.zero = .ok R)
+    (hkk : ∀ (U : TabB) (ys : Array Val), ColsOf A U.key → ColsOf B U.val →
+      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+      ∃ fg', Builds abiOf fg fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (zeroB A B >>= kk) rs out := by
+  unfold Tab.zero at hR
+  obtain ⟨xa, ha, hR⟩ := except_bind_ok hR
+  obtain ⟨xb, hb, hR⟩ := except_bind_ok hR
+  cases hR
+  unfold zeroB
+  simp only [bind_assoc, pure_bind]
+  refine litE fun z R0 hz hE => ?_
+  obtain ⟨ys0, rfl⟩ := hE.exists_app
+  refine noneB_builds_ex A hz ha fun U ys hU hr => noneB_builds_ex B (get_app hz) hb fun U2 ys2 hU2 hr2 => ?_
+  simp only [Array.append_assoc] at hr hr2 ⊢
+  refine hkk ⟨z, U, U2⟩ _ hU hU2 ?_
+  have e2 : (Cols.regs U).mapM (fun i => (rs ++ (ys0 ++ (ys ++ ys2)))[i]?) = some xa.regVals := by
+    simpa only [Array.append_assoc] using mapM_get_app (xs := ys2) hr
+  have e0 : (rs ++ (ys0 ++ (ys ++ ys2)))[z]? = some (.size 0) := by
     have h := get_app (xs := ys ++ ys2) hz; rwa [Array.append_assoc] at h
   simp only [TabB.regs, Cols.regs_append, List.mapM_append, List.mapM_cons, e0, e2, hr2]
   rfl

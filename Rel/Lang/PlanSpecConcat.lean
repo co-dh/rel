@@ -503,36 +503,6 @@ theorem concatAtom_builds {nv n1v n2v : USize} {p q : String} {t : QAtomicType} 
   exact hkc _ _ R hE (by simp [Col.shape]) (omapM_cons.mpr ⟨_, _, hr, rfl, rfl⟩)
 
 
-theorem Free.ctorB (t : Nat) (o s : Array Nat) : Free (Plan.ctorB t o s) := Free.emit1 _
-
-theorem Free.nth (rs : Array Nat) (i : Nat) (who : String) : Free (Plan.nth rs i who) := by
-  unfold Plan.nth; split
-  · exact Free.pure _
-  · exact Free.throw _
-
-theorem Free.callK (k : Kernel) (as : Array Nat) : Free (Plan.callK k as) := Free.emit _ _
-
-theorem Free.listB (l : List Nat) : Free (Plan.listB l) := by
-  unfold Plan.listB
-  refine Free.bind (Free.ctorB _ _ _) fun z => ?_
-  induction l generalizing z with
-  | nil => exact Free.pure _
-  | cons x l ih => simp only [List.foldrM_cons]; exact Free.bind (ih z) fun _ => Free.ctorB _ _ _
-
-/-- Discharges `Free` of a straight-line builder: a `bind` split, each step one of the primitives. -/
-macro "free" : tactic => `(tactic| repeat (first
-    | apply Free.bind
-    | apply Free.pure
-    | apply Free.lit
-    | apply Free.ctorB
-    | apply Free.nth
-    | apply Free.callK
-    | apply Free.call1
-    | apply Free.listB
-    | apply Free.emit1
-    | apply Free.emit
-    | intro _))
-
 theorem Free.catColB (t : QAtomicType) (n n₁ n₂ x y : Nat) : Free (Plan.catColB t n n₁ n₂ x y) := by
   unfold Plan.catColB Plan.srcB; free
 
