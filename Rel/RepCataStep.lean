@@ -133,6 +133,21 @@ theorem onGt_spec {c K : USize} {ms kk o' o : Enc} {k : UInt64} (hk : k.toNat < 
   simp only [decide_eq_decide, Int64.lt_iff_toInt_lt, e _ hk, e _ this]
   omega
 
+/-- **A shift by a constant** (`colMap .add` of a column and `colConst a`): word `i` is the word plus `a` (the key shift
+of `Tab.cataRelStep` and the `+ a'` of the child keys). -/
+theorem shift_word {n : USize} {x kk e : Enc} {a : UInt64} (hc : colConst n a = .ok kk) (hm : colMap .add n x kk = .ok e)
+    (i : Nat) (hi : i < n.toNat) : (raw .i64 n e)[i]?.getD 0 = (raw .i64 n x)[i]?.getD 0 + a := by
+  have h := (colMap_raw hm (hF := Or.inl rfl)).2.2.2 i hi
+  rw [(colConst_get hc).2 i hi] at h
+  simp only [Op.eval, Except.ok.injEq] at h
+  exact h.symm
+
+/-- **The key shift as `Int64` rows**: `Arr.of` of a shifted key column has row `i` the key row plus `a`. -/
+theorem shiftKey_row {n : USize} {x y : Arr .i64 n} {a : UInt64} {kk e : Enc} {w : String} (hc : colConst n a = .ok kk)
+    (hm : colMap .add n x.enc kk = .ok e) (hy : Arr.of .i64 n e w = .ok y) (i : Fin n.toNat) :
+    y.get i = x.get i + a.toInt64 := by
+  rw [Arr.get_i64, Arr.get_i64, Arr.of_enc hy, shift_word hc hm i.1 i.2]; rfl
+
 /-- **`big = 0`**: the count `K` of `on k .gt` is `0` iff no word of `ms` exceeds `k`. -/
 theorem onGt_zero {c K : USize} {ms kk o' o : Enc} {k : UInt64} (hk : k.toNat < 2 ^ 63) (hms : hasNul ms = false)
     (hb : ∀ i < c.toNat, ((raw .i64 c ms)[i]?.getD 0).toNat < 2 ^ 63) (hkk : colConst c k = .ok kk)
