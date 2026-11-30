@@ -62,6 +62,32 @@ theorem Levels.bounds_eq {L : Levels} {Fs : List Nat} {N : Nat} {dep : Nat → N
     rfl
   · rw [USize.toNat_sub_of_le _ _ hle, ha, hat]
 
+/-- **The index column `ix` of a level**: word `r` of `colMap .first c p p (+ a)` over `Arr.pos c` is `a + r`. -/
+theorem levelIx_word {c T a : USize} {p : Arr .i64 c} {ix : Enc} (hp : Arr.pos c = .ok p)
+    (hix : colMap .first c p.enc p.enc .i64 .i64 [] [(.add, a.toUInt64)] = .ok ix) (hc : c.toNat < 2 ^ 63)
+    (haT : a.toNat + c.toNat ≤ T.toNat) (r : Nat) (hr : r < c.toNat) :
+    ((raw .i64 c ix)[r]?.getD 0).toNat = a.toNat + r := by
+  have hpos := Arr.pos_ixOn hp hc ⟨r, hr⟩
+  obtain ⟨w, hw, hixr⟩ := colMap_first_chain hix r hr
+  have hw' : w = a.toUInt64 + (raw .i64 c p.enc)[r]?.getD 0 := by
+    simp [chain, Op.eval] at hw; exact hw.symm
+  have hixw : (raw .i64 c ix)[r]?.getD 0 = w := by simp [hixr]
+  have hU : USize.size ≤ 2 ^ 64 := by
+    rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
+  have hTs := T.toNat_lt_size
+  rw [hixw, hw', UInt64.toNat_add, USize.toNat_toUInt64, hpos]
+  have : UInt64.size = 2 ^ 64 := rfl
+  exact Nat.mod_eq_of_lt (by omega)
+
+/-- **A level's column gathered from a sorted-row column** (`ms`, `sl` of `Tab.cataRelStep`): word `r` of
+`kgather c ix T E` is word `a + r` of `E`. -/
+theorem levelGather_word {c T a : USize} {p : Arr .i64 c} {ix E o : Enc} (hp : Arr.pos c = .ok p)
+    (hix : colMap .first c p.enc p.enc .i64 .i64 [] [(.add, a.toUInt64)] = .ok ix) (hc : c.toNat < 2 ^ 63)
+    (haT : a.toNat + c.toNat ≤ T.toNat) (hg : kgather c ix T E = .ok o) (hn : hasNul E = false) (r : Nat)
+    (hr : r < c.toNat) : (raw .i64 c o)[r]?.getD 0 = (raw .i64 T E)[a.toNat + r]?.getD 0 := by
+  obtain ⟨-, hw⟩ := kgather_word hg hn r hr
+  rw [hw, levelIx_word hp hix hc haT r hr]
+
 /-- **`Tab.levelShapes`, row by row**: row `r` of the shape columns is the shape row of payload row `L.row[a + r]`, the
 node of sorted row `a + r` (`ix` words `a + r`, `kgather` of `L.row`, `ValsB.gather` of `S`). -/
 theorem Tab.levelShapes_row {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols false F m} {L : Levels} {a c : USize}
@@ -75,24 +101,28 @@ theorem Tab.levelShapes_row {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols
   obtain ⟨rr, hr, h⟩ := Except.bind_eq_ok'.1 h
   obtain ⟨y, hy, h⟩ := Except.bind_eq_ok'.1 h
   have hSl : Lang.PF.ofV y = Sl := Except.ok.inj h
-  have hpos := Arr.pos_ixOn hp hc r
-  obtain ⟨w, hw, hixr⟩ := colMap_first_chain hix r.1 r.2
-  have hw' : w = a.toUInt64 + (raw .i64 c p.enc)[r.1]?.getD 0 := by
-    simp [chain, Op.eval] at hw; exact hw.symm
-  have hixw : (raw .i64 c ix)[r.1]?.getD 0 = w := by simp [hixr]
-  have hU : USize.size ≤ 2 ^ 64 := by
-    rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
-  have hTs := L.T.toNat_lt_size
-  have hixn : ((raw .i64 c ix)[r.1]?.getD 0).toNat = a.toNat + r.1 := by
-    rw [hixw, hw', UInt64.toNat_add, USize.toNat_toUInt64, hpos]
-    have : UInt64.size = 2 ^ 64 := rfl
-    have := r.2
-    exact Nat.mod_eq_of_lt (by omega)
+  have hixn := levelIx_word hp hix hc haT r.1 r.2
   obtain ⟨hlt, hrw⟩ := kgather_word hr hn r.1 r.2
   obtain ⟨i, hi, hrow⟩ := ValsB.gather_row (Lang.PF.toV S) hy r
   refine ⟨i, ?_, ?_⟩
   · rw [← hi, hrw, hixn]
   · rw [← hSl, Lang.PF.ofV_row, hrow, Lang.PF.toV_row]
+
+/-- **The arity words `ms` of a level are the `X` counts of its shape rows**: word `r` of `ms = kgather c ix L.T L.m` is
+`F.Sh.2` of row `r` of `Tab.levelShapes` (`har` is `levels_arity`). -/
+theorem levelArity_word {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols false F m} {L : Levels} {a c : USize}
+    {Sl : Lang.PF.Cols false F c} {p : Arr .i64 c} {ix ms : Enc} (hSl : Tab.levelShapes S L a c = .ok Sl)
+    (hp : Arr.pos c = .ok p) (hix : colMap .first c p.enc p.enc .i64 .i64 [] [(.add, a.toUInt64)] = .ok ix)
+    (hms : kgather c ix L.T L.m = .ok ms) (hc : c.toNat < 2 ^ 63) (hn : hasNul L.row = false) (hnm : hasNul L.m = false)
+    (haT : a.toNat + c.toNat ≤ L.T.toNat)
+    (har : ∀ q < L.T.toNat, ∃ i : Fin m.toNat, ((raw .i64 L.T L.row)[q]?.getD 0).toNat = i.1 ∧
+      (raw .i64 L.T L.m)[q]?.getD 0 = (F.Sh.2 (Lang.PF.row S i)).toUInt64) (r : Fin c.toNat) :
+    (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64 := by
+  obtain ⟨i, h1, h2⟩ := Tab.levelShapes_row hSl hc hn haT r
+  obtain ⟨i', h1', h2'⟩ := har (a.toNat + r.1) (by have := r.2; omega)
+  have : i = i' := Fin.ext (by omega)
+  subst this
+  rw [levelGather_word hp hix hc haT hms hnm r.1 r.2, h2', h2]
 
 /-- **A selection `whereCol c (colMap op c ms (colConst c k))`** (`on k op` of `Tab.cataRelStep`): with `op x k = 1`
 exactly where `P x` and `0` elsewhere, it lists the positions `i < c` with `P ms[i]`, ascending. -/
