@@ -622,13 +622,15 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
         pure (.fam (compSh i x x (liftConst i p (.id x) x x).1 call) i x y) }
 
 /-- A top-level term, `r` its elaboration `e` with the objects `st`: closed on its source's universe when it needs
-    keys, refused where that object has none, unless `den`: a term typed for its denotation only, never run. -/
-def top (env : Env) (mc : Lean.MetavarContext) (p : Pos) (e : Expr) (r : Arg) (den : Bool := false) : Except Err Top := do
+    keys, refused where that object has none, unless `den`: a term typed for its denotation only, never run. A `part`
+    (a citation's argument) stands for a part of a step, which is never closed, so it is built open. -/
+def top (env : Env) (mc : Lean.MetavarContext) (p : Pos) (e : Expr) (r : Arg) (den : Bool := false)
+    (part : Bool := false) : Except Err Top := do
   let (q, s, t) := r.plain
   let δ : Dem := (q.demVars.contains ·)
   -- a denotation-only term is never run, so where its source has no universe it has no left context to key on
   let generic := (zonk mc s).bases.any fun n => (env.objs.lookup n).any (·.fullUniverse)
-  let open_ := den && (generic || (uniOf env.objs (zonk mc s)).isNone)
+  let open_ := den && (part || generic || (uniOf env.objs (zonk mc s)).isNone)
   let ⟨A, B, tm⟩ ← build env.objs mc p den δ (if open_ then q else .close p q s noLeft)
   if den || !tm.dem δ [] then pure (⟨A, B, tm⟩, zonk mc s, zonk mc t) else throw ⟨p, s!"{e.show}: {zonk mc s} has no universe; compose a set of its elements before it (§a)"⟩
 
@@ -671,17 +673,18 @@ def citationArgs (env : Env) (p : Pos) (r : Arg) (sig? : Option ThmSig) (xs : Li
     | .mv m => .mv m
     -- a signature names no `fix F` until FIXF-8 (`fix( )`), so no variable of it is replaced
     | .fix F => .fix F
-  -- The step term fixes the cited result's objects first, so each argument is elaborated at the objects of its
-  -- occurrence there; a result that does not match leaves them to the parameters.
-  let (_, s, t) := r.plain
-  let saved ← save
-  unless (← defEq s (inst sig.source)) && (← defEq t (inst sig.target)) do restore saved
+  -- The arguments fix the objects they name; the step's whole type only fills what they leave open, and only when it
+  -- agrees, since the law may rewrite a part of the step (`inr [c, flip] : B ⟶ B` inside `even _ : T ⟶ B`); the
+  -- objects still open are matched against the rewritten part (`certifyCalc`'s `opens`).
   let args ← (xs.zip sig.params).mapM fun (x, a, b) => do
     let arg ← elabE env none x
     let (_, s, t) := arg.plain
     if let some a := a then unify x.pos "the cited argument's source" s (inst a)
     if let some b := b then unify x.pos "the cited argument's target" t (inst b)
     pure arg
+  let (_, s, t) := r.plain
+  let saved ← save
+  unless (← defEq s (inst sig.source)) && (← defEq t (inst sig.target)) do restore saved
   pure (args, os.zip (sig.vars.map (·.2)))
 
 /-- Elaborate a certificate over one signature, with the parameter objects first and the open objects inferred
@@ -732,7 +735,7 @@ def theoremChecks (env : Env) (p : Pos) (n : String) (ps : List Param) (e f : Ex
     let links ← (links.zip ((p, e, r) :: links.map (fun (q, x, t, _, _) => (q, x, t)))).mapM
         fun ((q, x, t, xs, os), _, y, u) => do
       let sides ← buildCheck env' mc q y x true u t true
-      let args ← xs.mapM fun (x, arg) => return (← top env' mc x.pos x arg true).1
+      let args ← xs.mapM fun (x, arg) => return (← top env' mc x.pos x arg true true).1
       let objects ← os.mapM fun (o, a) => do
         let o := zonk mc o
         pure (← if o.mvs.isEmpty then some <$> objOf env'.objs q o else pure none, a)
