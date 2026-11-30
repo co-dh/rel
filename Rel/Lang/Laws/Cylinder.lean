@@ -350,23 +350,18 @@ namespace Rel.Lang
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-/-- `F(τ) ⊑ F(τ τ) F(est(S))`: `est(S)` of a one-element list is its element. -/
-theorem Tm.tauEst_den {A : Obj} (ρ : Val) :
+/-- `τ ⊑ τ τ est(S)`: `est(S)` of a one-element list is its element. -/
+theorem Tm.tauEstPt_den {A : Obj} (ρ : Val) :
     Core.Rel.le
-      (Tm.den ρ ((Tm.prim mapRow : Tm A.arr A.arr.arr).arg (Tm.prim (rowOf "τ") : Tm A A.arr)))
-      (Tm.den ρ (((Tm.prim mapRow : Tm A.arr A.arr.arr.arr).arg
-          ((Tm.prim (rowOf "τ") : Tm A A.arr).comp (Tm.prim (rowOf "τ") : Tm A.arr A.arr.arr))).comp
-        ((Tm.prim mapRow : Tm A.arr.arr.arr A.arr.arr).arg
-          (Tm.est (pairTest (Tm.var 0 : Tm A.arr A.arr)))))) := by
-  refine Core.Rel.le_iff.2 fun xs ys h => ?_
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.comp, Tm.est_den, Prim.den_tau, Core.Rel.graph] at h ⊢
-  obtain ⟨hl, hT⟩ := (mapDen_iff _ _ _).1 h
-  refine ⟨xs.map fun a => [[a]], (mapDen_iff _ _ _).2 ⟨by simp, fun t ht ht' => ⟨[xs[t]'ht], rfl, by simp⟩⟩,
-    (mapDen_iff _ _ _).2 ⟨by simp [hl], fun t ht ht' => ?_⟩⟩
-  have hy := hT t (by omega) (by omega)
-  refine (estDen_iff _ _ _).2 ⟨by simp [hy], ?_⟩
+      (Tm.den ρ (Tm.prim (rowOf "τ") : Tm A A.arr))
+      (Tm.den ρ (((Tm.prim (rowOf "τ") : Tm A A.arr).comp (Tm.prim (rowOf "τ") : Tm A.arr A.arr.arr)).comp
+        (Tm.est (pairTest (Tm.var 0 : Tm A.arr A.arr))))) := by
+  refine Core.Rel.le_iff.2 fun x ys h => ?_
+  simp only [Tm.den, Core.Rel.comp, Tm.est_den, Prim.den_tau, Core.Rel.graph] at h ⊢
+  subst h
+  refine ⟨[[x]], ⟨[x], rfl, rfl⟩, (estDen_iff _ _ _).2 ⟨by simp, ?_⟩⟩
   rintro ⟨c, hc, hne, -⟩
-  simp at hc hy
-  exact hne (by simp [hc, hy])
+  simp at hc
+  exact hne (by simp [hc])
 
 end Rel.Lang
