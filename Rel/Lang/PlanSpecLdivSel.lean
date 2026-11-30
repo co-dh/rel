@@ -1010,5 +1010,25 @@ theorem BranchRuns.ldivBitsB {A B C : Obj} {R S UB UC : TabB} (hrk : ColsOf A R.
       try exact Pushes.ns (Pushes.throw _) h
     exact Pushes.ns (Pushes.ldivBitsB _ _ _ _) h
 
+/-! ### `Grows` of `ldivOfB` (`funT4_builds` needs it of the division) -/
+
+theorem Grows.crossB (n m : Nat) (xs ys : Cols) : Grows (Plan.crossB n m xs ys) := by
+  unfold Plan.crossB
+  simp only [discard_eq, bind_assoc]
+  refine (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.ite ((Grows.lit _).bind fun _ => Grows.pure _)
+    ((Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.call1 _ _).bind fun _ => Grows.pure _)).bind
+    fun _ => (Grows.nth _ _ _).bind fun _ => (Grows.ite ((Grows.emit rfl _).bind fun _ => Grows.pure _) (Grows.pure _)).bind
+    fun _ => ?_
+  refine (Grows.pure _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
+    (Grows.call1 _ _).bind fun _ => (Grows.guard _ _ _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
+    (Grows.constB _ _).bind fun _ => Grows.posB.bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+    (Grows.gatherCols _ _ _ _).bind fun _ => Grows.posB.bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+    (Grows.gatherCols _ _ _ _).bind fun _ => Grows.pure _
+
+theorem Grows.selectB {kb : Nat → Nat → Nat → Bld Nat} (hk : ∀ m mn mx, Grows (kb m mn mx)) (R S : TabB) :
+    Grows (Plan.selectB kb R S) := by
+  rw [selectB_eq]
+  exact Grows.funT fun Us => by
+    rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> first | exact Grows.throw _ | exact Grows.selBody hk _ _
 
 end Rel.Lang.Plan
