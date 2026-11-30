@@ -35,7 +35,7 @@ theorem Lang.Tm.TreeMapBody.mu_den {k : Nat} {F F' : PF Obj true}
       exact ⟨u, h1, h2, hw⟩
     · rintro ⟨v, h1, h2, rfl⟩
       exact ⟨F'.toEl v, (c.den ρ y v).2 ⟨h1, h2⟩, v, rfl, rfl⟩
-  unfold foldRel
+  rw [foldRel_iff]
   exact congrArg Core.Rel.mu (funext fun X => (e.den ρ X).trans (by rw [hH]))
 
 /-- **`GenK.treeMap` reads back `WF`**: `Tab.treeMap_wf` on a passed run, `other`'s where it falls back. -/

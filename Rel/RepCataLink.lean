@@ -19,5 +19,5 @@ theorem cata_den_slice {k : Nat} {F : PF Obj true} {B : Obj} {b : Tm (.fix F) B}
     {hs : h.size < b.size ∧ h.fv.contains k = false ∧ Tm.CataPeel k F h b}
     (c : Tm.cataOf? k (.fix F) B b = some ⟨F, rfl, h, hs⟩) (ρ : Val) {s : List F.Sh.1} (hok : TreeOK F.Sh.2 s) (y : B.El) :
     (Core.Rel.mu fun X => b.den (ρ.bind k X)) (Obj.treeOf F s) y ↔ foldRel (fun z => h.den ρ z) ⟨s, hok⟩ y := by
-  rw [treeOf_eq hok]
+  rw [treeOf_eq hok, foldRel_iff]
   exact Iff.of_eq (congrFun (congrFun (congrArg Core.Rel.mu (funext fun X => Tm.cataOf?_den c ρ X)) _) _)

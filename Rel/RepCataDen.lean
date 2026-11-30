@@ -105,13 +105,24 @@ theorem All2.get {α β : Type} {R : α → β → Prop} {l : List α} {l' : Lis
 
 /-- The fold `⦇H⦈ = μY. α° F(Y) H` over `fix F`, read as `Tm.cataUP_den` reads the program's `hylo` (`PF.cataUP_core`). -/
 def foldRel {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) : Core.Rel (Obj.fix F).El B.El :=
-  Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => H (F.toEl y) b))
+  Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (Core.Rel.comp (Core.Rel.graph F.toEl) H))
+
+/-- The pointwise form of the step relation of `foldRel`. -/
+theorem foldRel_iff {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
+    foldRel H = Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => H (F.toEl y) b)) := by
+  have : Core.Rel.comp (Core.Rel.graph F.toEl) H = fun y b => H (F.toEl y) b :=
+    Core.Rel.ext fun y b => by
+      constructor
+      · rintro ⟨_, h, hH⟩; exact h ▸ hH
+      · intro hH; exact ⟨_, rfl, hH⟩
+  rw [foldRel, this]
 
 /-- The fold equation `α X = F(X) H` of `foldRel`, at the tree `α s`. -/
 theorem foldRel_alpha {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) (s : F.El (Obj.fix F).El)
     (w : B.El) : foldRel H (F.alpha s) w ↔ ∃ y, F.mapDen (foldRel H) s y ∧ H (F.toEl y) w := by
   have e := congrFun (congrFun (hyloStep_mu F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => H (F.toEl y) b))
     (F.alpha s)) w
+  rw [← foldRel_iff] at e
   refine (Iff.of_eq e).symm.trans ⟨fun ⟨s', hs', y, hm, hh⟩ => ?_, fun ⟨y, hm, hh⟩ => ⟨s, rfl, y, hm, hh⟩⟩
   obtain rfl := F.alpha_injective (show F.alpha s' = F.alpha s from (show F.alpha s = F.alpha s' from hs').symm)
   exact ⟨y, hm, hh⟩
@@ -272,7 +283,7 @@ theorem hylo_den_foldRel {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) 
     foldRel (F := F) (fun y b => h.den ρ y b) := by
   show Core.Rel.mu (fun Y => _) = _
   simp only [Tm.cataBody_den hj ρ]
-  rfl
+  rw [foldRel_iff]
 
 /-- A table with no rows represents `⊥`: the empty start table of the cata run (`emptyI`) holds no pair. -/
 theorem rep_empty {k v : Obj} (T : Tab k v) (h : T.n = 0) : Rep.rep T = fun _ _ => False := by
