@@ -346,11 +346,9 @@ def Tab.cataFnStep {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix 
     let T ← h ⟨c, ← Arr.pos c, R⟩
     let bad := s!"cata: level {l} has {c} nodes, h gave {T.n} rows: a node has no image or two"
     if T.n ≠ c then throw bad
-    -- `T.n = c` rows keyed by `0 … c - 1` in order: every node has one image
-    let e ← colMap .ne T.n T.key.enc (← Arr.pos T.n).enc .i64 .u1
-    match hP : colPrefix .add T.n e with
-    | .error er => throw er
-    | .ok P => if lastCount T.n P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 ≠ 0 then throw bad else pure T
+    -- `T.n = c` rows keyed by `0 … c - 1` in order: every node has one image (keys read as words, not as bits)
+    let (nb, _) ← whereCol T.n (← colMap .ne T.n T.key.enc (← Arr.pos T.n).enc)
+    if nb ≠ 0 then throw bad else pure T
 
 /-- Naturals `0, 1, 2` have trees of 1, 2, 3 nodes: levels of 3, 2, 1 nodes; `h` answers `7` at every node. -/
 def seven (R : Tab (.atom .i64) (NatF.app fun _ => .atom .i64)) : Except String (Tab (.atom .i64) (.atom .i64)) :=
