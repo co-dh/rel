@@ -510,6 +510,15 @@ theorem repath_eq : ∀ (A : Obj) {pre : String} {cs : Cols}, ColsOf A cs →
       refine ⟨[.sum pre tag x' y'], by simp [repath, hband, ex, ey],
         by simp only [ColsOf, hband]; exact ⟨pre, tag, x', y', rfl, gx, gy⟩, by simp [Cols.regs, Col.regs, rx, ry]⟩
 
+/-- `repath` emits no op: a continuation that holds for every renamed `cs'` (same registers, so the same values)
+    holds for `repath A pre cs >>= kk`. -/
+theorem repath_builds {fg : Array Fun × Array Fun} {A : Obj} {pre : String} {cs : Cols} {rs out : Array Val}
+    {kk : Cols → Bld (Array Nat)} (h : ColsOf A cs)
+    (hkk : ∀ cs', ColsOf A cs' → Cols.regs cs' = Cols.regs cs → ∃ fg', Builds abiOf fg fg' (kk cs') rs out) :
+    ∃ fg', Builds abiOf fg fg' (repath A pre cs >>= kk) rs out := by
+  obtain ⟨cs', e, g, r⟩ := repath_eq A (pre := pre) h
+  rw [e, pure_bind]; exact hkk cs' g r
+
 /-! ### `Grows`, `Typed` -/
 
 theorem Grows.noneAtomB (z : Nat) (t : QAtomicType) (p : String) : Grows (Plan.noneAtomB z t p) := by
