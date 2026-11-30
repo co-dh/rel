@@ -259,4 +259,24 @@ theorem cataRel_levels_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols
   funext key w
   exact propext ⟨fun ⟨k, _, h2, h3, h4⟩ => ⟨k, h2, h3, h4⟩, fun ⟨k, h2, h3, h4⟩ => ⟨k, Nat.zero_le _, h2, h3, h4⟩⟩
 
+-- 11d
+
+/-- **The program's `hylo` of the cata shape is `foldRel`** (FIXF-11d): `⟦hylo(α° ≫ F(X) ≫ h)⟧ = foldRel (h ∘ toEl)`, the
+body read by `Tm.cataBody_den` and the `mu` of `Tm.cataUP_den`. -/
+theorem hylo_den_foldRel {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B} {j : Nat} {what : String}
+    (hj : h.fv.contains j = false) (ρ : Val) :
+    (Tm.hylo j what (.comp (.comp (.conv (Tm.alpha (A := F.app fun _ => .fix F) F rfl))
+      (PF.map PF.tmAlg F fun _ => (.var j : Tm (.fix F) B))) h)).den ρ =
+    foldRel (F := F) (fun y b => h.den ρ y b) := by
+  show Core.Rel.mu (fun Y => _) = _
+  simp only [Tm.cataBody_den hj ρ]
+  rfl
+
+/-- A table with no rows represents `⊥`: the empty start table of the cata run (`emptyI`) holds no pair. -/
+theorem rep_empty {k v : Obj} (T : Tab k v) (h : T.n = 0) : Rep.rep T = fun _ _ => False := by
+  funext x y
+  refine propext ⟨fun ⟨i, _⟩ => ?_, False.elim⟩
+  have := i.2
+  simp [h] at this
+
 end Rel
