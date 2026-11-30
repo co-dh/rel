@@ -518,5 +518,45 @@ theorem cell_slice_kids {α : Type} (ar : α → Nat) (rs : Array α) (ds : Arra
     rw [this, hur]
   · rw [← hlen', e]; exact hsl
 
+/-- **Every forest node of `cellForest` owns a tree slice of the payload rows**: for node `v` with payload row `cellRow v`,
+the rows from there of length `size v` are one tree, its row `r` (`ar r` children) followed by the slices of `kids v`. -/
+theorem forest_slices {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (n : Nat) (SN EN : Nat → Nat)
+    {xs : List (Nat × Nat)} (hxs : xs = cellForest ar rs ds n SN EN) (h : DepthForest xs)
+    (hb : ∀ i < n, EN i ≤ rs.size ∨ EN i = SN i)
+    (ht : ∀ i < n, TreeOK ar (rowSlice rs.toList (SN i) (EN i - SN i))) :
+    ∀ v < xs.length, ∃ r, rs.toList[cellRow n SN (fun j => EN j - SN j) v]? = some r ∧ (kids xs v).length = ar r ∧
+      TreeOK ar (rowSlice rs.toList (cellRow n SN (fun j => EN j - SN j) v) (size xs v)) ∧
+      rowSlice rs.toList (cellRow n SN (fun j => EN j - SN j) v) (size xs v) =
+        r :: ((kids xs v).map fun c => rowSlice rs.toList (cellRow n SN (fun j => EN j - SN j) c) (size xs c)).flatten := by
+  intro v hv
+  have hlen : xs.length = ((List.range n).map fun j => EN j - SN j).sum := by
+    rw [hxs, cellForest_length ar rs ds n SN EN hb, cellNodes_length]
+  obtain ⟨i, hi, h1, h2⟩ := exists_run (fun j => EN j - SN j) n v (hlen ▸ hv)
+  obtain ⟨b, hbs⟩ : ∃ b, b = ((List.range i).map fun j => EN j - SN j).sum := ⟨_, rfl⟩
+  rw [← hbs] at h1 h2
+  obtain ⟨u, rfl⟩ : ∃ u, v = b + u := ⟨v - b, by omega⟩
+  have hu : u < EN i - SN i := by omega
+  have hP : ∀ u', u' < EN i - SN i → cellRow n SN (fun j => EN j - SN j) (b + u') = SN i + u' := by
+    intro u' hu'; rw [hbs]; unfold cellRow; rw [cellNodes_getD hi hu']
+  obtain ⟨hfit, hok, r, hr, hK, hsl⟩ := cell_slice_kids ar rs ds n SN EN hxs h hb ht hbs hi hu
+  have hG : ∀ u' sz, u' + sz ≤ EN i - SN i →
+      rowSlice (rowSlice rs.toList (SN i) (EN i - SN i)) u' sz = rowSlice rs.toList (SN i + u') sz :=
+    fun u' sz hf => rowSlice_rowSlice _ _ _ _ _ hf
+  refine ⟨r, ?_, hK, ?_, ?_⟩
+  · rw [hP u hu]; simpa [rowSlice, hu] using hr
+  · rw [hP u hu, ← hG u _ hfit]; exact hok
+  · rw [hP u hu, ← hG u _ hfit, hsl]
+    congr 2
+    apply List.map_congr_left
+    intro c hc
+    obtain ⟨hc1, hc2, hc3, hc4⟩ := (mem_kids h hv).1 hc
+    have hcu : c - b < EN i - SN i := by omega
+    obtain ⟨hfit', -⟩ := cell_slice_kids ar rs ds n SN EN hxs h hb ht hbs hi hcu
+    have hcb : b + (c - b) = c := by omega
+    rw [hcb] at hfit'
+    have hPc : cellRow n SN (fun j => EN j - SN j) c = SN i + (c - b) := by
+      have := hP (c - b) hcu; rwa [hcb] at this
+    rw [hPc, hG _ _ hfit']
+
 end Rel
 
