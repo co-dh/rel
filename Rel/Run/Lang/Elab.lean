@@ -951,7 +951,7 @@ partial def OExp.open (xs : List String) (vs : List (String × OTy)) : OExp → 
   | .var p x => if xs.contains x && (vs.lookup x).isNone then [(p, x)] else []
   | .name .. => []
   | .prod a b | .sum a b | .each _ a b => a.open xs vs ++ b.open xs vs
-  | .list a | .fix _ a => a.open xs vs
+  | .list a | .set a | .fix _ a => a.open xs vs
   | .app _ _ as => as.flatMap (·.open xs vs)
 
 /-- The rows of `F` in sum-of-products form, each as (number of `X` positions, has a payload): a payload is a `const`
@@ -1020,6 +1020,8 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
   | .prod a b => return .prod (← oty env vs a) (← oty env vs b)
   | .sum a b => return .sum (← oty env vs a) (← oty env vs b)
   | .list a => return .arr (← oty env vs a)
+  -- only `elemsRow`'s signature has `P(A)`, and that row is not written (`doc/set-type.zh.typ` step 3)
+  | .set a => throw ⟨{}, s!"the power object P({a.show}) is not an object of the surface yet"⟩
   | .each p o a => do
     let ws ← eachWords env vs p o
     let b ← oty env vs a
@@ -2214,7 +2216,7 @@ def pmatch (env : Env) (p : Pos) (vs : List (String × OTy)) : OExp → OTy → 
     | some (a, _) => pmatch env p vs x a
     | none => pure .no
   -- a declared name or a `⟨θ ↦ A⟩` is one object once resolved, at the variables met so far
-  | o@(.name ..), t | o@(.each ..), t | o@(.app ..), t | o@(.fix ..), t => do
+  | o@(.name ..), t | o@(.each ..), t | o@(.app ..), t | o@(.fix ..), t | o@(.set _), t => do
     let O ← oty env vs o
     pure (if ← defEq t O then .ok vs else .no)
 

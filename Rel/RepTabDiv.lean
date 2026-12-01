@@ -2334,6 +2334,24 @@ theorem setify_den {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.arr B)}
   · rintro ⟨hX, hp, hm⟩
     exact ⟨hX, hp, fun b => (hm b).trans (hm' hX b).symm⟩
 
+/-- **`elems X` keeps `Tab.WF`**: the `.arr` clause of `WFOn` is the first four conjuncts of the `.set` one. -/
+theorem elems_wf {n : USize} {X : Vals (.set B) n} {t : Tab (.set B) (.arr B)} (h : Tab.elems X = .ok t)
+    (hX : Vals.WF X) : t.WF := by
+  obtain ⟨m, lo, hi, f⟩ := X
+  cases h
+  exact ⟨hX, hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1⟩
+
+/-- **`elems X` denotes `elemsDen` on `X`** (`rowDens`): on a `Vals.WF` set column a row's set is `Obj.setOf` of its
+slice (the ascending clause of `WFOn`), whose list is the slice the `.arr` reading gives (`row_set`). -/
+theorem elems_holds {n : USize} {X : Vals (.set B) n} {T : Tab (.set B) (.arr B)} (h : Tab.elems X = .ok T)
+    (hX : Vals.WF X) (s : (Obj.set B).El) (l : List B.El) : T.Holds s l ↔ (∃ i, X.row i = s) ∧ s.1 = l := by
+  obtain ⟨m, lo, hi, f⟩ := X
+  cases h
+  have hr : ∀ i, (Obj.setRd B (sliceRows lo hi i (ValsB.row f))).1 = sliceRows lo hi i (ValsB.row f) := fun i => by
+    unfold Obj.setRd; rw [dif_pos (hX.2.2.2.2 i trivial)]; rfl
+  simp only [Tab.Holds, ValsB.row]
+  exact ⟨fun ⟨i, h1, h2⟩ => ⟨⟨i, h1⟩, h1 ▸ (hr i).trans h2⟩, fun ⟨⟨i, h1⟩, h2⟩ => ⟨i, h1, (hr i).symm.trans (h1 ▸ h2)⟩⟩
+
 /-- **`tau X` denotes `τ` on `X`** (`rowDens`: `Y = [a]`): `lam_den` of `idU_holds`, the one list of
 `A.lt`-ascending elements `{a}` being `[a]` (`pairwise_eq_of_mem`). -/
 theorem tau_den {A : Obj} {n : USize} {X : Vals A n} {T : Tab A (.arr A)} (h : Tab.tau X = .ok T)

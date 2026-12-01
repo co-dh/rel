@@ -63,6 +63,7 @@ def OExp.at (vs : List String) (σ : List Obj) : OExp → Obj
   | .prod a b => .prod (a.at vs σ) (b.at vs σ)
   | .sum a b => .sum (a.at vs σ) (b.at vs σ)
   | .list a => .arr (a.at vs σ)
+  | .set a => .set (a.at vs σ)
   -- no row's signature has a `⟨θ ↦ A⟩` (the `#guard` below), so no row is read at one
   | .each .. | .app .. | .fix .. => .long
 

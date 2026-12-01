@@ -508,6 +508,9 @@ theorem estDen_iff (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (xs
       · exact .inl e
       · exact .inr (Classical.byContradiction fun hq => h ⟨c, hc, e, hq⟩)⟩
 
+/-- `elems : P(B) ⟶ [B]`: a set to its ascending list, the graph of `Subtype.val` (`doc/set-type.zh.typ` §4). -/
+abbrev elemsDen : Core.Rel (Obj.El (.set B)) (Obj.El (.arr B)) := graph Subtype.val
+
 /-- `Λ(T)` with `𝒫B` held as `[B]` (D2 = C): `a` to the one list of its image strictly ascending by `Obj.lt`, the
     order `Rel.Canon` puts a table's rows in; no list where that image has no such list. -/
 def lamDen (T : Core.Rel (Obj.El A) (Obj.El B)) : Core.Rel (Obj.El A) (Obj.El (.arr B)) :=
@@ -731,6 +734,7 @@ def ran : RowCode := ⟨"ran", fun σ => (σ₂ σ, σ₂ σ)⟩
 def nil : RowCode := ⟨"nil", fun σ => (σ₁ σ, .arr (σ₂ σ))⟩
 def est : RowCode := ⟨"est", fun σ => (.arr (σ₁ σ), σ₁ σ)⟩
 def front : RowCode := ⟨"front", fun σ => (.arr (σ₁ σ), .arr (σ₁ σ))⟩
+def elems : RowCode := ⟨"elems", fun σ => (.set (σ₁ σ), .arr (σ₁ σ))⟩
 end RowCode
 
 /-- `ymd` at `[char] ⟶ date`: the graph of `Db.Csv.ymd` on the text's chars (a partial function, the formula not
@@ -935,7 +939,8 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
    ⟨ran, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ∩ T° ≫ T°°⟩,
    ⟨nil, fun _ _ => nilDen⟩,
    ⟨est, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) estDen⟩,
-   ⟨front, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) frontDen⟩] ++
+   ⟨front, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) frontDen⟩,
+   ⟨elems, fun _ _ => elemsDen⟩] ++
   floatOps.map (fun (s, o, _) =>
     ⟨⟨s, fun σ => (if o.readsAcc then .prod (σ₁ σ) (σ₁ σ) else σ₁ σ, σ₂ σ)⟩, fun _ _ => floatDen o _ _⟩) ++
   arithOps.map (fun (s, k) => ⟨⟨s, fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn k (σ₁ σ)⟩) ++
@@ -1057,6 +1062,15 @@ theorem Prim.den_nilRow {A B : Obj} : Prim.den nilRow A (.arr B) [] = nilDen := 
     simp [Prim.objs, Option.orElse, nilRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == nilRow.sym) = some ⟨RowCode.nil, fun _ _ => nilDen⟩ := rfl
+  unfold Prim.den; simp only [List.map_nil]
+  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+
+/-- `elemsRow` at `P(B) ⟶ [B]` means `elemsDen`. -/
+theorem Prim.den_elemsRow {B : Obj} : Prim.den elemsRow (.set B) (.arr B) [] = elemsDen := by
+  have ho : elemsRow.objs (.set B) (.arr B) [] = some [B] := by
+    simp [Prim.objs, Option.orElse, elemsRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == elemsRow.sym) = some ⟨RowCode.elems, fun _ _ => elemsDen⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
   rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
 

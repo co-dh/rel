@@ -165,7 +165,7 @@ def OExp.unify : OExp → Obj → List (String × Obj) → Option (List (String 
     | some B => if A = B then some σ else none
     | none => some ((n, A) :: σ)
   | .prod a b, .prod A B, σ | .sum a b, .sum A B, σ => a.unify A σ >>= b.unify B
-  | .list a, .arr A, σ => a.unify A σ
+  | .list a, .arr A, σ | .set a, .set A, σ => a.unify A σ
   | _, _, _ => none
 
 /-- The row `r`'s object variables (`Prim.vars` order) at `A ⟶ B` given arguments at the objects `ps`: read off its

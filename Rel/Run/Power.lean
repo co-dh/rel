@@ -25,6 +25,12 @@ def tau {n : USize} (X : Vals A n) : Except String (Tab A (.arr A)) := do lam X 
 once (`Λ` of `mem`, a `canon` answer: `lamOf`). -/
 def setify {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) (.arr B)) := do lamOf X (← mem X)
 
+/-- **`elems` on the sets `X`** (`rowDens`: `elemsDen`): each set to its ascending array. A set is stored as that
+array (`ValsB`'s `.set` row is the `.arr` one), so the value side is `X`'s own columns read at `[B]`: no kernel. -/
+def elems {n : USize} (X : Vals (.set B) n) : Except String (Tab (.set B) (.arr B)) :=
+  match X with
+  | ⟨m, lo, hi, f⟩ => pure ⟨n, ⟨m, lo, hi, f⟩, ⟨m, lo, hi, f⟩⟩
+
 /-- **`length` on the arrays `X`** (`rowDens`: `w = xs.length`), the fused form of the fold: each cell to its width
 `hi - lo` (a `colMap .sub`); then `canon`. A payload of `2^63` rows or more, whose width an `Int64` cannot hold, is
 the error. -/

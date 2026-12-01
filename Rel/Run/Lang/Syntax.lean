@@ -150,6 +150,9 @@ inductive OExp
   | prod (a b : OExp)
   | sum (a b : OExp)
   | list (a : OExp)
+  /-- `P(A)`, the finite power object `Obj.set` (`doc/set-type.zh.typ`); only a row's signature (`elemsRow`) has it
+      until the surface reads `P(A)`. -/
+  | set (a : OExp)
   /-- `⟨θ ↦ A⟩`: the object `A` once per element of the finite object `θ`, laid out as `Schema.objAt` lays a schema's
       columns; `θ` may be an object variable, whose elements are read at each use (F1). -/
   | each (p : Pos) (o a : OExp)
@@ -395,6 +398,11 @@ def ranRow : Prim :=
     prelude := `Rel.Programs.prelude.ran, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
 /-- `[] : A ⟶ [B]`, every source to the empty list, the fused form of its definition `Λ(𝟘)` (`prelude`), a
     constant column (`GenK.nil`). -/
+/-- `elems : P(B) ⟶ [B]`, a set to its ascending array (`doc/set-type.zh.typ` §4, `elemsDen`): a set is stored as
+    that array, so the row reads the same columns at `[B]` (`Tab.elems`), no kernel. -/
+def elemsRow : Prim :=
+  { sym := "elems", sig := ([], .set (.var {} "B"), .list (.var {} "B")), written := false,
+    aop := .error "AOP's power object is no list: it declares no array of a set's members" }
 def nilRow : Prim :=
   { sym := "nil", sig := ([], .var {} "A", .list (.var {} "B")),
     prelude := `Rel.Programs.prelude.nil, written := false, aop := .error "a row of the allegory, not of AOP's catalogue" }
@@ -518,7 +526,7 @@ def prims : List Prim :=
    -- no row where it spells none (`Tab.ymd`)
    { sym := "ymd", num := [("C", [.char]), ("D", [.date])], sig := ([], .list (.var {} "C"), .var {} "D"),
      aop := .error "AOP declares no reading of a text as a day" },
-   foldIRow, starRow, domRow, ranRow, nilRow, estRow, frontRow] ++
+   foldIRow, starRow, domRow, ranRow, nilRow, estRow, frontRow, elemsRow] ++
   -- `sqrt`, `neg`, …, `xexp`: each a relation `F ⟶ D` (`F×F ⟶ D` where its `Op` reads two operands) from a float
   -- object `F` (`num` its float atoms) to an object `D` of the row's answer atom (`floatOps`), one row per name
   (floatOps.map fun (s, o, u) =>
@@ -719,6 +727,7 @@ def OExp.render (inner : Bool) : OExp → String
   | .prod a b => let s := s!"{a.render true}×{b.render true}"; if inner then s!"({s})" else s
   | .sum a b => let s := s!"{a.render true}+{b.render true}"; if inner then s!"({s})" else s
   | .list a => s!"[{a.render false}]"
+  | .set a => s!"P({a.render false})"
   | .each _ o a => s!"⟨{o.render false} ↦ {a.render false}⟩"
   | .app _ n as => s!"{n}({", ".intercalate (as.attach.map fun ⟨a, _⟩ => a.render false)})"
   | .fix _ o => s!"μ({o.render false})"
@@ -730,7 +739,7 @@ def OExp.vars : OExp → List String
   | .var _ n => [n]
   | .name .. => []
   | .prod a b | .sum a b => (a.vars ++ b.vars).eraseDups
-  | .list a => a.vars
+  | .list a | .set a => a.vars
   | .each _ o a => (o.vars ++ a.vars).eraseDups
   | .app _ _ as => (as.attach.flatMap fun ⟨a, _⟩ => a.vars).eraseDups
   | .fix _ o => o.vars
@@ -752,7 +761,7 @@ def Prim.openSrc (r : Prim) : Bool :=
 def OExp.eachVars : OExp → List String
   | .name .. | .var .. => []
   | .prod a b | .sum a b => a.eachVars ++ b.eachVars
-  | .list a => a.eachVars
+  | .list a | .set a => a.eachVars
   | .each _ o a => o.vars ++ o.eachVars ++ a.eachVars
   | .app _ _ as => as.attach.flatMap (fun ⟨a, _⟩ => a.eachVars)
   | .fix _ o => o.eachVars
@@ -761,7 +770,7 @@ def OExp.eachVars : OExp → List String
 def OExp.hasEach : OExp → Bool
   | .name .. | .var .. => false
   | .prod a b | .sum a b => a.hasEach || b.hasEach
-  | .list a => a.hasEach
+  | .list a | .set a => a.hasEach
   | .each .. => true
   | .app _ _ as => as.attach.any fun ⟨a, _⟩ => a.hasEach
   | .fix _ o => o.hasEach
