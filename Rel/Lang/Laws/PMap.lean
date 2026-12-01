@@ -1,0 +1,77 @@
+import Rel.Lang.Laws.Elems
+import Rel.Lang.Laws.Eunion
+import Rel.Lang.Laws.Lambek
+
+/-! `pMap` (`doc/set-type.zh.typ` §5, U1): on sets, `∋ = elems ∋`, the Egli-Milner relator
+    `P(f) = (∋ f)/∋ ∩ ((∋ f°)/∋)°` of a map `f` is its existential image `E(f) = elems Λ(∋ f) elems°`, which runs.
+    `Tm.isMap` decides a sufficient condition for `f` being a map (`Tm.isMap_den`); `Tm.pMap_den` is the fusion. -/
+
+namespace Rel.Lang
+open Rel Rel.Core Rel.Core.Rel
+
+variable {A B : Obj}
+
+/-- `pMap`: `f° f ⊑ 𝟙`, `𝟙 ⊑ f f°` give `P(f) = E(f)` on sets. `{0,1} {P(f)} t` says every member of `t` is an
+    `f`-image of `{0,1}` and every member of `{0,1}` has its `f`-image in `t`: with `f` a map, `t = {f 0, f 1}`. -/
+theorem pMapDen (T : Core.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _) (he : 𝟙 _ ⊑ T ≫ T°) :
+    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
+        (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° = elemsDen ≫ EDen T ≫ elemsDen° := by
+  have hs' := le_iff.1 hs; have he' := le_iff.1 he
+  have hm : ∀ {X : Obj} (u : (Obj.set X).El) c, (elemsDen ≫ memDen) u c ↔ c ∈ u.1 :=
+    fun _ _ => ⟨fun ⟨_, e, h⟩ => e ▸ h, fun h => ⟨_, rfl, h⟩⟩
+  refine ext fun s t => ?_
+  have hR : (elemsDen ≫ EDen T ≫ elemsDen°) s t ↔ EDen T s.1 t.1 :=
+    ⟨fun ⟨_, e1, _, h, e2⟩ => by cases e1; cases e2; exact h, fun h => ⟨_, rfl, _, h, rfl⟩⟩
+  rw [hR, EDen_iff, inter_apply, recip_apply, rdiv_apply, rdiv_apply]
+  constructor
+  · refine fun ⟨h1, h2⟩ => ⟨Obj.set_sorted t, fun c => ⟨fun hc => ?_, fun ⟨x, hx, hT⟩ => ?_⟩⟩
+    · obtain ⟨b, hb, hT⟩ := h1 c ((hm t c).2 hc); exact ⟨b, (hm s b).1 hb, hT⟩
+    · obtain ⟨c', hc', hT'⟩ := h2 x ((hm s x).2 hx)
+      exact (hs' c' c ⟨x, hT', hT⟩ : c' = c) ▸ (hm t c').1 hc'
+  · refine fun ⟨_, hmem⟩ => ⟨fun c hc => ?_, fun a ha => ?_⟩
+    · obtain ⟨x, hx, hT⟩ := (hmem c).1 ((hm t c).1 hc); exact ⟨x, (hm s x).2 hx, hT⟩
+    · obtain ⟨c, hT, -⟩ := he' a a rfl
+      exact ⟨c, (hm t c).2 ((hmem c).2 ⟨a, (hm s a).1 ha, hT⟩), hT⟩
+
+/-- Each point of a map's source has one image; the recursion behind `Tm.isMap_den`, under every `ρ` since a call
+    reads its body under its own arguments. -/
+theorem Tm.isMap_one : {A B : Obj} → (t : Tm A B) → t.isMap = true → ∀ ρ a, ∃ b, t.den ρ a b ∧ ∀ b', t.den ρ a b' → b' = b
+  | _, _, .id, _, _, a => ⟨a, rfl, fun _ h => h.symm⟩
+  | _, _, .outl, _, _, a => ⟨a.1, rfl, fun _ h => h⟩
+  | _, _, .outr, _, _, a => ⟨a.2, rfl, fun _ h => h⟩
+  | _, _, .inl, _, _, a => ⟨.inl a, rfl, fun _ h => h⟩
+  | _, _, .inr, _, _, a => ⟨.inr a, rfl, fun _ h => h⟩
+  | _, _, .alpha F h, _, _, a => by
+    subst h
+    obtain ⟨x, hx⟩ := F.toEl_surj a
+    refine ⟨F.alpha x, ⟨x, hx.symm, rfl⟩, fun _ ⟨y, hy, e⟩ => ?_⟩
+    exact e.trans (congrArg F.alpha (F.toEl_injective (hy.symm.trans hx.symm)))
+  | _, _, .comp R S, h, ρ, a => by
+    simp only [Tm.isMap, Bool.and_eq_true] at h
+    obtain ⟨b, hb, ub⟩ := R.isMap_one h.1 ρ a
+    obtain ⟨c, hc, uc⟩ := S.isMap_one h.2 ρ b
+    exact ⟨c, ⟨b, hb, hc⟩, fun _ ⟨b', hb', hc'⟩ => uc _ (ub b' hb' ▸ hc')⟩
+  | _, _, .pair R S, h, ρ, a => by
+    simp only [Tm.isMap, Bool.and_eq_true] at h
+    obtain ⟨b, hb, ub⟩ := R.isMap_one h.1 ρ a
+    obtain ⟨c, hc, uc⟩ := S.isMap_one h.2 ρ a
+    exact ⟨(b, c), ⟨hb, hc⟩, fun p ⟨h1, h2⟩ => Prod.ext (ub _ h1) (uc _ h2)⟩
+  | _, _, .call ks _ _ _ b, h, _, a => b.isMap_one h _ a
+
+/-- **`Tm.isMap` is sound**: a term it accepts denotes a map, simple (`f° f ⊑ 𝟙`) and entire (`𝟙 ⊑ f f°`). -/
+theorem Tm.isMap_den {A B : Obj} (t : Tm A B) (h : t.isMap = true) (ρ : Val) :
+    (t.den ρ)° ≫ t.den ρ ⊑ 𝟙 _ ∧ 𝟙 _ ⊑ t.den ρ ≫ (t.den ρ)° :=
+  ⟨le_iff.2 fun _ _ ⟨a, h1, h2⟩ => by
+      obtain ⟨_, -, u⟩ := t.isMap_one h ρ a; exact (u _ h1).trans (u _ h2).symm,
+    le_iff.2 fun a _ e => by obtain ⟨b, hb, -⟩ := t.isMap_one h ρ a; exact e ▸ ⟨b, hb, hb⟩⟩
+
+/-- **The fusion `P(f) ↦ E(f)`**: where `Tm.isMap f`, the Egli-Milner relator of `f` on sets is the term
+    `elems Λ(∋ f) elems°`, which runs (`Tm.E_den`). -/
+theorem Tm.pMap_den {A B : Obj} (f : Tm A B) (h : f.isMap = true) (ρ : Val) :
+    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ f.den ρ) (elemsDen ≫ memDen) ∩
+        (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ (f.den ρ)°) (elemsDen ≫ memDen))° =
+      (Tm.comp (.prim elemsRow : Tm (.set A) (.arr A))
+        (.comp (.lam (.comp .mem f)) (.conv (.prim elemsRow : Tm (.set B) (.arr B))))).den ρ := by
+  simp only [Tm.den, Prim.den_elemsRow]; exact pMapDen _ (f.isMap_den h ρ).1 (f.isMap_den h ρ).2
+
+end Rel.Lang
