@@ -18,6 +18,11 @@ theorem set_of_list (l : List B.El) : ∃ s : (Obj.set B).El, ∀ b, b ∈ s.1 �
   obtain ⟨L, hL, hm⟩ := sort_pw (B := B) l fun x _ y _ e => Obj.key_inj B x y e
   exact ⟨B.setOf L hL, hm⟩
 
+/-- `∋` on `P(B)` is `elems ∋` (§5): `{1,2} {elems} [1 2] {∋} 2`, so a set is related to exactly its members, `P`'s
+    membership as the array's `∋` is `[B]`'s. The elaborator builds `elems ≫ mem` for a `∋` whose source is a set. -/
+theorem elemsDen_memDen (s : (Obj.set B).El) (b : B.El) : (elemsDen ≫ memDen) s b ↔ b ∈ s.1 :=
+  ⟨fun ⟨_, e, h⟩ => e ▸ h, fun h => ⟨_, rfl, h⟩⟩
+
 /-- `elems elems° = 𝟙`: one set has one ascending list. -/
 theorem elemsDen_comp_conv : elemsDen (B := B) ≫ elemsDen° = 𝟙 _ :=
   ext fun s t => (graph_recip_graph _ _ s t).trans ⟨Subtype.ext, fun h => h ▸ rfl⟩

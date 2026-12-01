@@ -1439,7 +1439,8 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
     | .lt => (.lt p a rk df, a, a)
     | .succ => (.succ p a, a, a)
     | .arith k => (.arith p k a, .prod a a, a)
-    | .mem => (.mem a, .arr a, a)
+    -- the source stays open until the explicit objects are unified: `[A]`'s or `P(A)`'s, as `α`'s target
+    | .mem => (.mem a, b, a)
     | .inl => (.inl a b, a, .sum a b)
     | .inr => (.inr b a, a, .sum b a)
     | .alpha => (.alpha α₂ (some (.junc (.nil a b) (.prim consRow [] (.prod b (.arr b)) (.arr b) none) a (.prod b (.arr b)))),
@@ -1454,6 +1455,12 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
     unify p s!"the {if tgt then "target" else "object"} of {o.sym}" (if tgt then t else s) (← oty env [] x)
   | [x, y] => do unify p s!"the source of {o.sym}" s (← oty env [] x); unify p s!"the target of {o.sym}" t (← oty env [] y)
   | _ => throw ⟨p, s!"{o.sym} takes at most two objects, found {objs.length}"⟩
+  -- `∋` is the relator's membership, chosen by its source (`doc/set-type.zh.typ` §5): on `P(A)` it is `elems ∋`
+  -- (`elemsDen_memDen`: a set to its members), else the array's `∋`
+  if o == .mem then match zonk (← Lean.getMCtx) s with
+    | .set x => unify p "the elements of ∋'s source P(A)" x a
+                return .rel (.comp (.prim elemsRow [] (.set a) (.arr a) none) q) s t
+    | _ => unify p "the source of ∋, [A]" s (.arr a)
   if o == .alpha then match zonk (← Lean.getMCtx) t with
     | .fix F => letI : PF.Ob OTy := ⟨env.one, .prod, .sum⟩; unify p "the source of α, F(fix F)" s (F.app fun _ => .fix F)
     | _ => unify p "the source of α, 1 + B×[B]" s (.sum a (.prod b (.arr b))); unify p "the target of α, [B]" t (.arr b)
