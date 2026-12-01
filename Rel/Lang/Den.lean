@@ -735,6 +735,7 @@ def nil : RowCode := ⟨"nil", fun σ => (σ₁ σ, .arr (σ₂ σ))⟩
 def est : RowCode := ⟨"est", fun σ => (.arr (σ₁ σ), σ₁ σ)⟩
 def front : RowCode := ⟨"front", fun σ => (.arr (σ₁ σ), .arr (σ₁ σ))⟩
 def elems : RowCode := ⟨"elems", fun σ => (.set (σ₁ σ), .arr (σ₁ σ))⟩
+def unelems : RowCode := ⟨"unelems", fun σ => (.arr (σ₁ σ), .set (σ₁ σ))⟩
 end RowCode
 
 /-- `ymd` at `[char] ⟶ date`: the graph of `Db.Csv.ymd` on the text's chars (a partial function, the formula not
@@ -940,7 +941,8 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
    ⟨nil, fun _ _ => nilDen⟩,
    ⟨est, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) estDen⟩,
    ⟨front, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) frontDen⟩,
-   ⟨elems, fun _ _ => elemsDen⟩] ++
+   ⟨elems, fun _ _ => elemsDen⟩,
+   ⟨unelems, fun _ _ => elemsDen°⟩] ++
   floatOps.map (fun (s, o, _) =>
     ⟨⟨s, fun σ => (if o.readsAcc then .prod (σ₁ σ) (σ₁ σ) else σ₁ σ, σ₂ σ)⟩, fun _ _ => floatDen o _ _⟩) ++
   arithOps.map (fun (s, k) => ⟨⟨s, fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn k (σ₁ σ)⟩) ++

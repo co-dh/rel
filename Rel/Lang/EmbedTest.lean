@@ -222,4 +222,16 @@ rel_program juxType where
     f : N P L A ⟶ N(P(L(A))) ≜ 𝟙
     g : L⁺(N A, N P L A) ⟶ L⁺(N(A), N(P(L(A)))) ≜ 𝟙
 
+/-! `P(A)` is the power object `Obj.set` where the program declares no `P` of its own; a parameter named `P` is no
+    object. `elems : P(B) ⟶ [B]` is a row; `elems°` keeps the strictly ascending arrays (`Tab.unelems`), so
+    `elems° elems` is the coreflexive on them. -/
+rel_program setElems where
+    obj N = 0…3
+    s : [N] ⟶ P(N) ≜ elems°
+    e : P(N) ⟶ [N] ≜ elems
+    q(P : N ⟶ N) : N ⟶ N ≜ P
+    test {([1 2],[1 2]),([2 1],[2 1]),([1 1],[1 1]),([],[])} elems° elems = {([1 2],[1 2]),([],[])}
+    test {([0 3],[0 3]),([3 0],[3 0])} s e = {([0 3],[0 3])}
+    test {(1,1)} q({(1,2)}) = {(1,2)}
+
 end Rel.Lang.EmbedTest
