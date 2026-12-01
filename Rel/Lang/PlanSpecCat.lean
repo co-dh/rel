@@ -420,16 +420,17 @@ theorem TypedE.bind {α β : Type} {m d : Nat} {c : Bool} {Q : α → Prop} {R :
     obtain ⟨u, hu⟩ := useTyB_lift2 js1.toList ht
     exact ⟨u, by rw [Array.toList_append]; exact hu⟩
 
-/-- A closed block then a `Typed` one stays closed. -/
-theorem TypedE.bindT {α β : Type} {m d : Nat} {Q : α → Prop} {R : β → Prop} {b : Bld α} {f : α → Bld β}
-    (hb : TypedE m d true Q b) (hf : ∀ a, Q a → Typed m R (f a)) : TypedE m d true R (b >>= f) :=
+/-- A closed block then any block stays closed: a later read of `d` is typed by the prefix (`nubBoundB`'s `guard`
+    reads the count its `decLt` call typed). -/
+theorem TypedE.bindT {α β : Type} {m d : Nat} {c : Bool} {Q : α → Prop} {R : β → Prop} {b : Bld α} {f : α → Bld β}
+    (hb : TypedE m d true Q b) (hf : ∀ a, Q a → TypedE m d c R (f a)) : TypedE m d true R (b >>= f) :=
     fun is n fs gs x s' hm h => by
   rw [StateT.run_bind] at h
   obtain ⟨⟨a, ⟨is1, n1, fs1, gs1⟩⟩, h₁, h₂⟩ := bind_ok h
   obtain ⟨js1, fa1, e1, f1, l1, q1, t1, td⟩ := hb _ _ _ _ _ _ hm h₁
   simp only at e1 f1 l1
   subst e1 f1
-  obtain ⟨js2, fa2, e2, f2, l2, q2, t2⟩ := hf a q1 _ _ _ _ _ _ (by omega) h₂
+  obtain ⟨js2, fa2, e2, f2, l2, q2, t2, -⟩ := hf a q1 _ _ _ _ _ _ (by omega) h₂
   refine ⟨js1 ++ js2, fa1 ++ fa2, by rw [e2, Array.append_assoc], by rw [f2, Array.append_assoc],
     by omega, q2, fun y a ha hlt => ?_, fun _ hd y => ?_⟩
   · rw [Array.toList_append, readsB_append] at ha
@@ -440,9 +441,13 @@ theorem TypedE.bindT {α β : Type} {m d : Nat} {Q : α → Prop} {R : β → Pr
       · simp only at ht
         rw [f2]
         exact .inr ⟨t, useTyB_lift1 _ ht⟩
-    · obtain ⟨t, ht⟩ := t2 y a ha hlt
-      obtain ⟨u, hu⟩ := useTyB_lift2 js1.toList ht
-      exact .inr ⟨u, hu⟩
+    · rcases t2 y a ha hlt with ⟨-, rfl⟩ | ⟨t, ht⟩
+      · obtain ⟨t, ht⟩ := td rfl hlt (fa2 ++ y)
+        simp only at ht
+        rw [f2]
+        exact .inr ⟨t, useTyB_lift1 _ ht⟩
+      · obtain ⟨u, hu⟩ := useTyB_lift2 js1.toList ht
+        exact .inr ⟨u, hu⟩
   · obtain ⟨t, ht⟩ := td rfl hd (fa2 ++ y)
     simp only at ht
     rw [f2, Array.toList_append]
@@ -483,7 +488,7 @@ theorem Typed.mapBAny {m : Nat} {op : Kernel.Op} {n a b : Nat} {t s : QAtomicTyp
     (Typed.listB (rs := [x, y]) (by intro a ha; simp at ha; omega)).toE.bind fun l hl =>
     (Typed.lit _).toE.bind fun c4 h4 => (Typed.lit _).toE.bind fun c5 h5 => ?_
   refine (TypedE.emit (i := .call (kernel% Rel.Kernel.kscan).sym #[c0, c1, c2, c3, n, g, l, c4, c5]) ?_ ?_ _).bindT
-    fun o ho => Typed.nth ho 0 "kscan"
+    fun o ho => (Typed.nth ho 0 "kscan").toE
   · intro fs a' ha' _
     obtain ⟨j, hj, hjl⟩ := idxOf?_of_mem (l := [c0, c1, c2, c3, n, g, l, c4, c5]) (by simpa [reads] using ha')
     simp only [List.length_cons, List.length_nil] at hjl
