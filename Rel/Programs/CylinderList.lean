@@ -72,6 +72,19 @@ rel_program cylinderList where
     theorem neLax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
     theorem neComp(A : α ⟶ β, B : β ⟶ γ) : C(A) C(B) = C(A B) by Rel.Lang.Tm.gmapComp_den(C)
 
+    /- The relator laws (AOP §5.1) of `N` and `P`, which make each a relator (architecture §7). `P(𝟙)` is `𝟙` only on
+       canonical values, `∋` being extensional only there: its identity is stated through `setify`. -/
+    theorem nComp(R : α ⟶ β, S : β ⟶ γ) : N(R S) = N(R) N(S) by Rel.Lang.Tm.nComp_den
+    theorem nMono(R : α ⟶ β, S : α ⟶ β) if R ⊑ S then N(R) ⊑ N(S) by Rel.Lang.Tm.nMono_den
+    theorem nConv(R : α ⟶ β) : N(R°) = N(R)° by Rel.Lang.Tm.nConv_den
+    theorem nId : N(𝟙) = 𝟙 by Rel.Lang.Tm.nId_den
+    theorem pComp(R : α ⟶ β, S : β ⟶ γ) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
+    theorem pMono(R : α ⟶ β, S : α ⟶ β) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
+    theorem pConv(R : α ⟶ β) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
+    theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den   -- (i) P(𝟙) is = on canonical values
+    theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den                         -- (ii) setify is entire
+    theorem pClass : setify ⊑ P(𝟙) by Rel.Lang.Tm.pClass_den                                 -- (iii) each value is P(𝟙) its image
+
     -- `fusion` (p.183), `T = F(est(R))`, opened at `Q` by its definition
     theorem fusion if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then NE(𝟙, F(est(R))) Q ⊑ gen F(est(R)) := calc
       NE(𝟙, F(est(R))) Q
