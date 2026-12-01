@@ -827,37 +827,6 @@ theorem Tm.unionTotal_den {A : Obj} (ρ : Val) :
     obtain ⟨xs, hxs, ha⟩ := h
     exact List.mem_flatten.2 ⟨xs, hxs, ha⟩
 
-/-- **`unionLax`**: `P(P(S)) union ⊑ union P(S)`, `union = Λ(∋ ∋)`: `Tm.lamLax_den` at `G = P(P(S))`, `φ = ψ = ∋ ∋`. -/
-theorem Tm.unionLax_den {A B : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} {S : Tm A B}
-    (ρ : Val) :
-    Core.Rel.le
-      (Tm.den ρ ((Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm (.arr A) (.arr B)) (.var k))) (Tm.pBody S S)).comp
-        (Tm.lam (Tm.mem.comp Tm.mem) : Tm (.arr (.arr B)) (.arr B))))
-      (Tm.den ρ ((Tm.lam (Tm.mem.comp Tm.mem) : Tm (.arr (.arr A)) (.arr A)).comp (Tm.pBody S S))) := by
-  have hG : (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm (.arr A) (.arr B)) (.var k))) (Tm.pBody S S)).den ρ =
-      pDen (pDen (S.den ρ)) := by
-    rw [Tm.pCallAt_den ρ _ (fun _ => rfl), Tm.pBody_den _ _ _ rfl]
-  have hm : ∀ {X : Obj} (xss : Obj.El (.arr (.arr X))) a, (Tm.mem.comp Tm.mem : Tm (.arr (.arr X)) X).den ρ xss a ↔
-      ∃ xs ∈ xss, a ∈ xs := fun xss a => by simp [Tm.den, Core.Rel.comp, memDen]
-  refine Tm.lamLax_den ρ (Tm.lamDom_of_bound ρ _ List.flatten fun xss a h => by
-      obtain ⟨xs, hxs, ha⟩ := (hm xss a).1 h; exact List.mem_flatten.2 ⟨xs, hxs, ha⟩)
-    (Core.Rel.le_iff.2 fun xss c h => ?_) (Core.Rel.le_iff.2 fun yss a h => ?_)
-  · rw [Tm.den_comp_eq, Core.Rel.comp_apply] at h ⊢
-    obtain ⟨yss, hP, hc⟩ := h
-    rw [hG, pDen_iff] at hP
-    obtain ⟨ys, hys, hc⟩ := (hm yss c).1 hc
-    obtain ⟨xs, hxs, hp⟩ := hP.1 ys hys
-    obtain ⟨b, hb, hs⟩ := ((pDen_iff _ _ _).1 hp).1 c hc
-    exact ⟨b, (hm xss b).2 ⟨xs, hxs, hb⟩, hs⟩
-  · rw [Tm.den_comp_eq, Core.Rel.comp_apply] at h ⊢
-    obtain ⟨xss, hP, ha⟩ := h
-    simp only [Tm.den, Core.Rel.recip] at hP
-    rw [← Tm.den, hG, pDen_iff] at hP
-    obtain ⟨xs, hxs, ha⟩ := (hm xss a).1 ha
-    obtain ⟨ys, hys, hp⟩ := hP.2 xs hxs
-    obtain ⟨c, hc, hs⟩ := ((pDen_iff _ _ _).1 hp).2 a ha
-    exact ⟨c, (hm yss c).2 ⟨ys, hys, hc⟩, hs⟩
-
 /-- **`cpLax`**: `L⁺(R,P(S)) cp ⊑ cp P(L⁺(R,S))`, `cp = Λ(L⁺(𝟙,∋))`: `Tm.lamLax_den` at `G = L⁺(R,P(S))`. -/
 theorem Tm.cpLax_den {A A' B B' : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
     {R : Tm A A'} {S : Tm B B'} (ρ : Val) :
