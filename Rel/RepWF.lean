@@ -375,6 +375,46 @@ theorem setify_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.arr B)} 
   split at h; · cases h
   exact lamOf_wf h hX (mem_wf ‹_› hX)
 
+/-- `unelems X` unfolded: `setify X` met with `idU X`, both `Tab.WF`, and every cell of the meet ascending (it is
+`setify`'s, `lamDen_iff`). -/
+theorem unelems_parts {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.set B)} (h : Tab.unelems X = .ok T)
+    (hX : Vals.WF X) : ∃ S I u k m lo hi f, Tab.setify X = .ok S ∧ Tab.idU X = .ok I ∧ S.WF ∧ I.WF ∧
+      S.inter I = .ok ⟨u, k, ⟨m, lo, hi, f⟩⟩ ∧ T = ⟨u, k, ⟨m, lo, hi, f⟩⟩ ∧
+      ∀ i, (sliceRows lo hi i (ValsB.row f)).Pairwise B.lt := by
+  simp only [Tab.unelems, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨S, hS, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨I, hI, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨u, k, ⟨m, lo, hi, f⟩⟩, hU, h⟩ := h
+  cases h
+  have wS := setify_wf hS hX; have wI := idU_wf hI hX
+  refine ⟨S, I, u, k, m, lo, hi, f, hS, hI, wS, wI, hU, rfl, fun i => ?_⟩
+  obtain ⟨hs, -⟩ := (inter_holds hU wS wI _ _).1 ⟨i, rfl, rfl⟩
+  exact ((Lang.lamDen_iff _ _ _).1 ((setify_den hS hX _ _).1 hs).2).1
+
+/-- **`unelems X` keeps `Tab.WF`**: the meet's `.arr` clause, and its cells ascend (`unelems_parts`). -/
+theorem unelems_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.set B)} (h : Tab.unelems X = .ok t)
+    (hX : Vals.WF X) : t.WF := by
+  obtain ⟨S, I, u, k, m, lo, hi, f, -, -, wS, wI, hU, rfl, hasc⟩ := unelems_parts h hX
+  have wU := inter_wf hU wS wI
+  exact ⟨wU.1, wU.2.1, wU.2.2.1, wU.2.2.2.1, wU.2.2.2.2, fun i _ => hasc i⟩
+
+/-- **`unelems X` denotes `elemsDen°` on `X`** (`rowDens`): an array of `X` to the set it is, exactly where it
+ascends (`setify` leaves it unchanged). -/
+theorem unelems_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.set B)} (h : Tab.unelems X = .ok T)
+    (hX : Vals.WF X) (l : List B.El) (s : (Obj.set B).El) : T.Holds l s ↔ (∃ i, X.row i = l) ∧ l = s.1 := by
+  obtain ⟨S, I, u, k, m, lo, hi, f, hS, hI, wS, wI, hU, rfl, hasc⟩ := unelems_parts h hX
+  have hr : ∀ i, (Obj.setRd B (sliceRows lo hi i (ValsB.row f))).1 = sliceRows lo hi i (ValsB.row f) := fun i => by
+    unfold Obj.setRd; rw [dif_pos (hasc i)]; rfl
+  constructor
+  · rintro ⟨i, rfl, rfl⟩
+    obtain ⟨hs, hi'⟩ := (inter_holds hU wS wI _ _).1 ⟨i, rfl, rfl⟩
+    exact ⟨((setify_den hS hX _ _).1 hs).1, ((idU_holds hI hX _ _).1 hi').1.trans (hr i).symm⟩
+  · rintro ⟨⟨j, hj⟩, rfl⟩
+    have hs : S.Holds s.1 s.1 :=
+      (setify_den hS hX _ _).2 ⟨⟨j, hj⟩, (Lang.lamDen_iff _ _ _).2 ⟨Obj.set_sorted s, fun _ => Iff.rfl⟩⟩
+    obtain ⟨i, e1, e2⟩ := (inter_holds hU wS wI _ _).2 ⟨hs, (idU_holds hI hX _ _).2 ⟨rfl, j, hj⟩⟩
+    exact ⟨i, e1, Subtype.ext ((hr i).trans e2)⟩
+
 end Tab
 
 end Rel

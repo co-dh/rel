@@ -399,7 +399,12 @@ def ranRow : Prim :=
 /-- `elems : P(B) ⟶ [B]`, a set to its ascending array (`doc/set-type.zh.typ` §4, `elemsDen`): a set is stored as
     that array, so the row reads the same columns at `[B]` (`Tab.elems`), no kernel. -/
 def elemsRow : Prim :=
-  { sym := "elems", sig := ([], .set (.var {} "B"), .list (.var {} "B")), written := false,
+  { sym := "elems", sig := ([], .set (.var {} "B"), .list (.var {} "B")), conv := "unelems",
+    aop := .error "AOP's power object is no list: it declares no array of a set's members" }
+/-- `elems° : [B] ⟶ P(B)`, an ascending array to its set (`elemsDen°`, `doc/set-type.zh.typ` §5): `setify`, then the
+    rows whose cell it leaves unchanged, their arrays read at `P(B)` (`Tab.unelems`); written as `elems°`. -/
+def unelemsRow : Prim :=
+  { sym := "unelems", sig := ([], .list (.var {} "B"), .set (.var {} "B")), conv := "elems", written := false,
     aop := .error "AOP's power object is no list: it declares no array of a set's members" }
 /-- `[] : A ⟶ [B]`, every source to the empty list, the fused form of its definition `Λ(𝟘)` (`prelude`), a
     constant column (`GenK.nil`). -/
@@ -526,7 +531,7 @@ def prims : List Prim :=
    -- no row where it spells none (`Tab.ymd`)
    { sym := "ymd", num := [("C", [.char]), ("D", [.date])], sig := ([], .list (.var {} "C"), .var {} "D"),
      aop := .error "AOP declares no reading of a text as a day" },
-   foldIRow, starRow, domRow, ranRow, nilRow, estRow, frontRow, elemsRow] ++
+   foldIRow, starRow, domRow, ranRow, nilRow, estRow, frontRow, elemsRow, unelemsRow] ++
   -- `sqrt`, `neg`, …, `xexp`: each a relation `F ⟶ D` (`F×F ⟶ D` where its `Op` reads two operands) from a float
   -- object `F` (`num` its float atoms) to an object `D` of the row's answer atom (`floatOps`), one row per name
   (floatOps.map fun (s, o, u) =>

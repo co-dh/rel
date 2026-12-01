@@ -31,6 +31,13 @@ def elems {n : USize} (X : Vals (.set B) n) : Except String (Tab (.set B) (.arr 
   match X with
   | ⟨m, lo, hi, f⟩ => pure ⟨n, ⟨m, lo, hi, f⟩, ⟨m, lo, hi, f⟩⟩
 
+/-- **`elems°` on the arrays `X`** (`rowDens`: `elemsDen°`): the arrays that are a set's, each read as that set.
+`setify` met with `𝟙` keeps the rows whose cell `setify` leaves unchanged, the strictly ascending ones; their value
+side read at `P(B)` (`ValsB`'s `.set` row is the `.arr` one). -/
+def unelems {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) (.set B)) := do
+  match ← (← setify X).inter (← idU X) with
+  | ⟨n, k, ⟨m, lo, hi, f⟩⟩ => pure ⟨n, k, ⟨m, lo, hi, f⟩⟩
+
 /-- **`length` on the arrays `X`** (`rowDens`: `w = xs.length`), the fused form of the fold: each cell to its width
 `hi - lo` (a `colMap .sub`); then `canon`. A payload of `2^63` rows or more, whose width an `Int64` cannot hold, is
 the error. -/
