@@ -140,7 +140,10 @@ theorem floatOp_den {A B : Obj} {n : USize} {X : Vals A n} {T : Tab A B} {s : St
   | .prod (.atom _) (.prod ..), _, _, _, h, _, _ | .prod (.atom _) (.arr _), _, _, _, h, _, _
   | .prod (.atom _) (.sum ..), _, _, _, h, _, _
   | .prod (.prod ..) _, _, _, _, h, _, _ | .prod (.arr _) _, _, _, _, h, _, _ | .prod (.sum ..) _, _, _, _, h, _, _
-  | .arr _, _, _, _, h, _, _ | .sum .., _, _, _, h, _, _ => simp [Tab.floatOp, hs] at h
+  | .arr _, _, _, _, h, _, _ | .sum .., _, _, _, h, _, _
+  | .atom _, .set _, _, _, h, _, _ | .prod (.atom _) (.atom _), .set _, _, _, h, _, _
+  | .prod (.atom _) (.set _), _, _, _, h, _, _ | .prod (.set _) _, _, _, _, h, _, _
+  | .set _, _, _, _, h, _, _ => simp [Tab.floatOp, hs] at h
   | .one, _, _, _, h, _, _ | .prod .one _, _, _, _, h, _, _ | .prod (.atom _) .one, _, _, _, h, _, _
   | .atom _, .one, _, _, h, _, _ | .prod (.atom _) (.atom _), .one, _, _, h, _, _
   | .fix _, _, _, _, h, _, _ | .prod (.fix _) _, _, _, _, h, _, _ | .prod (.atom _) (.fix _), _, _, _, h, _, _
