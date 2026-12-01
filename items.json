@@ -4417,7 +4417,7 @@
     "content": "NodeSound per nodeB node (allegory+Boolean+product fragment), mirrors gen_sound_spine",
     "deps": [],
     "sha": "",
-    "note": "风险：nuAC。Expand.node 对 AC-3 形状的 body 发出 Gen.nuAC，compile 用 Gen.nu；二者只靠 compile-diff 测试保证一致，nuAC 没有 soundness 引理（设计文档 §7.2 说它需要自己的）。要么 compile 选 nuAC 并补这条引理，要么 AC-3 程序变慢。（archive R10）",
+    "note": "fable 2026-12-01: nuAC risk obsolete (gone since 9907da6; nodeB has no nuAC arm). Open: NodeSound for Plan.nodeB/tabB (EmitC.lean:2292), stated against t.gen (DRY; Tm.gen_sound GenSound.lean:1635 gives den). Missing builder lemmas: shareB, rowB/argB, bothB, known/domOf/boundOf, sizeB, compB, litSide/colsOf, hylo guard, comp tryCatch order, alpha throw. Unit 1 dispatched: PlanSound.lean statement + leaf/Boolean arms.",
     "what": "把上面每一种运算的正确性拼起来：编译出的 plan 里每个节点都正确，所以整棵 plan 正确。"
   },
   {
@@ -4428,7 +4428,7 @@
     "content": "ofTm_sound (Holds ↔ den) + Plan.run_ofTm in Rel/Lang/PlanSound.lean",
     "deps": [],
     "sha": "",
-    "note": "风险：compile 要在 Tm 上是全函数，但正的 μ/ν body、closed 的 share 部分、已解析的 call 是对 Tm 递归算出的性质（Tm.pol、Tm.fv），不能做 constructor 字段；留一个可判定的 t.illFormed = none。它算不算「所有 gap 已关闭」，待 owner 决定。compile 在 precompiled 的 RelRun，Tm.den 和证明在 Rel。（archive R2/Q12）",
+    "note": "fable 2026-12-01: open. Needs ofTm_sound + Plan.run_ofTm; illFormed side conditions are already GenHyp premises (only closed shares left), R2/Q12 library question overturned 2026-11-18 (plan-archive:23,1313). Adds the non-error side: a refused node (.alpha, row without recipe) throws in Bld.",
     "what": "最终定理：任何 Rel 程序编译后运行的结果，等于它的数学含义。完成后，编译器的正确性就有了完整证明。"
   },
   {
@@ -5606,12 +5606,99 @@
     ],
     "sha": "4b18217"
   },
-  {"id":"MU-FIX","mark":"✓","content":"object fixed point spelled <code>μ(F)</code>, <code>fix</code> removed","note":"owner 2026-11-30 chose B: <code>μ</code> only, no ASCII form. Comments still saying <code>fix(</code> not swept (no Lean text search)","deps":[],"sha":"60c3fbc","what":"把类型层的不动点 fix(F) 改写成 μ(F)，旧写法删除。"},
-  {"id": "TYVAR", "name": "类型变量用大写", "mark": "○", "content": "Type variables in row signatures are upper-case Latin (<code>N(S : A ⟶ B) : N(A) ⟶ N(B)</code>), the same kind as <code>obj NE(A, X)</code>'s parameters; Greek type variables are refused by the parser, so <code>α</code> is only the initial-algebra constructor.", "note": "owner 2026-11-30 chose G: book notation (trans : NPA ← PNA); an upper-case name in a signature is a type variable iff no obj of that name is in scope. Waits for the two CYL-POLY agents (relator laws, trans type) to merge, since it rewrites every signature of CylinderList. 2026-12-01: part 2 sonnet attempt stopped and dropped (/data/tmp/tyvar/part2-sonnet.patch); design doc/def-call-cite.zh.typ b77ffdd, owner chose M = rule L (a call whose body reads each parameter at most once is built as its expansion). Owner chose B: prelude <code>list( )</code> renamed <code>L( )</code>, <code>NE</code> renamed <code>L⁺</code>, terms keep parentheses.", "deps": [], "sha": "1af4cc1", "what": "rel_program 签名里的类型变量改用大写字母（A、B），和 obj 的参数一样；希腊字母 α 只留给初始代数的构造子。", "hold": "waits for the CYL-POLY relator-law and trans-type agents to merge"},
-  {"id": "SET-TYPE", "name": "集合类型", "mark": "○", "content": "<code>P(A)</code> 成为语言内建的集合类型：语义是有限集，规范数组只是编译后的表示（设计 doc/set-type.zh.typ）。", "what": "让 P(A) 成为内建集合类型，数组只作实现。", "note": "owner 2026-12-01: U1 D (decidable <code>Tm.isMap</code> + fusion <code>P(f) ↦ E(f)</code>); U2 row name <code>elems</code>; U3 F (<code>∋</code> shared by <code>[A]</code> and <code>P(A)</code>); U4 I (<code>est</code>/<code>front</code> stay on <code>[B]</code>); U5 J (built-in spelled <code>P(A)</code>, clashing parameter names renamed); set literal <code>{1,2}</code>.", "deps": ["TYVAR"], "sha": null},
-{"id": "GEN-LAX", "name": "generate是lax", "mark": "○", "content": "Theorem row in Rel/Programs/CylinderList.lean: <code>gen</code> is lax natural for every <code>R</code> (B&amp;dM p.180: <code>NPLR · generate ⊇ generate · F(NR, NPLR)</code>), proved by a calc from the components' lax laws and composition; needs <code>α</code>'s own naturality <code>F(R, L(R)) α ⊑ α L(R)</code> since <code>alpha713</code> is stated only at <code>est(R)</code>.", "note": "owner 2026-12-01 chose A; waits for TYVAR (upper-case type variables, NE renamed F) to merge.", "deps": ["TYVAR"], "sha": "028953f", "what": "证明 cylinder 程序里的 generate 对任意关系 R 都是 lax natural（书 p.180 只断言未证）。"},
-{"id": "TYJUX", "name": "类型并列作用", "mark": "○", "content": "In type position, juxtaposition is functor application nested to the right: <code>N P L A</code> = <code>N(P(L(A)))</code>, as the book's <code>NPLA</code>; term position keeps <code>N(S)</code> (there juxtaposition is composition); a functor of several arguments keeps parentheses: <code>gen : F(N A, N P L A) ⟶ N P L A</code>.", "note": "owner 2026-12-01 chose A (type position only); waits for TYVAR, which rewrites the type parser.", "deps": ["TYVAR"], "sha": "b82ea24", "what": "类型里允许把函子并列书写：N P L A 就是 N(P(L(A)))，和书一致；项里仍写 N(S)。"},
-{"id": "LPLUS", "name": "非空表改名", "mark": "○", "content": "CylinderList 按 owner 的 B 改名：基函子写 <code>F(A, X) = A + (A×X)</code>，非空表类型写 <code>obj L⁺(A) = μ(F(A))</code>；现在基函子被误命名为 <code>L⁺</code>。", "what": "把基函子从 L⁺ 改回 F，并让 L⁺(A) 表示非空表类型 μ(F(A))。", "note": "my TYVAR part 3 brief renamed NE to L⁺; owner B meant L for list, L⁺ for the non-empty list type. Rename after GEN-LAX and CALC-FIRST (both edit CylinderList) merge.", "deps": ["GEN-LAX", "CALC-FIRST"], "sha": null},
-{"id": "CALC-FIRST", "name": "定律先用calc", "mark": "○", "content": "A law a program can derive from its own rows is proved there by a calc; <code>by …_den</code> only for a primitive. Start with Rel/Programs/CylinderList.lean: <code>movesLax</code> by <code>lamLax</code> at <code>G = N(S)</code>, <code>φ = ψ = up ∪ 𝟙 ∪ down</code> (premises: Λ total, ∪-distribution, <code>N(S) up = up N(S)</code> and <code>down</code> likewise, proved by calc in listFix), then every other <code>by …_den</code> row (transLax, zipFLax, setifyLax, pEst, alpha713, …) rewritten when derivable.", "note": "owner 2026-12-01 chose A, start with cylinderList; the rule goes into doc/rel-architecture.zh.typ. Waits for TYVAR part 2 (NE→F, N(S)) to merge.", "deps": ["TYVAR"], "sha": null, "what": "能由程序里已有定律推出的定律，都在 rel_program 里用 calc 证明，_den 只留给原语；先从 CylinderList 的 movesLax 做起。"},
-{"id": "REL-INFO", "name": "程序名字进index", "mark": "○", "content": "The rel_program elaborator records every name token it resolves in Lean's info tree (<code>addConstInfo</code>/<code>addTermInfo</code> with the token's range and the constant it resolved to): rows, theorem citations, <code>by</code> lemmas. The lean-refactor index then sees uses inside programs and its rename edits them by range; hover and go-to-definition work there too. Test: the index lists the use of <code>Rel.Lang.Tm.transLax_den</code> in Rel/Programs/CylinderList.lean.", "note": "owner 2026-12-01 chose A; waits for TYVAR part 2, which also edits Expand.", "deps": ["TYVAR"], "sha": "6f90cf4", "what": "让 rel_program 里的名字登记进 Lean 的 info tree，这样 index 能查到程序里的使用点，lean-refactor 能直接改名。"}
+  {
+    "id": "MU-FIX",
+    "mark": "✓",
+    "content": "object fixed point spelled <code>μ(F)</code>, <code>fix</code> removed",
+    "note": "owner 2026-11-30 chose B: <code>μ</code> only, no ASCII form. Comments still saying <code>fix(</code> not swept (no Lean text search)",
+    "deps": [],
+    "sha": "60c3fbc",
+    "what": "把类型层的不动点 fix(F) 改写成 μ(F)，旧写法删除。"
+  },
+  {
+    "id": "TYVAR",
+    "name": "类型变量用大写",
+    "mark": "○",
+    "content": "Type variables in row signatures are upper-case Latin (<code>N(S : A ⟶ B) : N(A) ⟶ N(B)</code>), the same kind as <code>obj NE(A, X)</code>'s parameters; Greek type variables are refused by the parser, so <code>α</code> is only the initial-algebra constructor.",
+    "note": "owner 2026-11-30 chose G: book notation (trans : NPA ← PNA); an upper-case name in a signature is a type variable iff no obj of that name is in scope. Waits for the two CYL-POLY agents (relator laws, trans type) to merge, since it rewrites every signature of CylinderList. 2026-12-01: part 2 sonnet attempt stopped and dropped (/data/tmp/tyvar/part2-sonnet.patch); design doc/def-call-cite.zh.typ b77ffdd, owner chose M = rule L (a call whose body reads each parameter at most once is built as its expansion). Owner chose B: prelude <code>list( )</code> renamed <code>L( )</code>, <code>NE</code> renamed <code>L⁺</code>, terms keep parentheses.",
+    "deps": [],
+    "sha": "1af4cc1",
+    "what": "rel_program 签名里的类型变量改用大写字母（A、B），和 obj 的参数一样；希腊字母 α 只留给初始代数的构造子。",
+    "hold": "waits for the CYL-POLY relator-law and trans-type agents to merge"
+  },
+  {
+    "id": "SET-TYPE",
+    "name": "集合类型",
+    "mark": "○",
+    "content": "<code>P(A)</code> 成为语言内建的集合类型：语义是有限集，规范数组只是编译后的表示（设计 doc/set-type.zh.typ）。",
+    "what": "让 P(A) 成为内建集合类型，数组只作实现。",
+    "note": "owner 2026-12-01: U1 D (decidable <code>Tm.isMap</code> + fusion <code>P(f) ↦ E(f)</code>); U2 row name <code>elems</code>; U3 F (<code>∋</code> shared by <code>[A]</code> and <code>P(A)</code>); U4 I (<code>est</code>/<code>front</code> stay on <code>[B]</code>); U5 J (built-in spelled <code>P(A)</code>, clashing parameter names renamed); set literal <code>{1,2}</code>. 2026-12-01: CylinderList on P(A) green and pushed (fe106f0: alpha713Set_den, genLax split, addCut for deep program values). Set literal before ∋: no bug, tests 8f177ee (term-level {1,2} stays an error by S8). Left: ∋ in R÷∋ forced to [A], P(S) prelude, docs §9.",
+    "deps": [
+      "TYVAR"
+    ],
+    "sha": null,
+    "hold": "owner 12-01: no new Claude agent; codex window opens 19:59"
+  },
+  {
+    "id": "GEN-LAX",
+    "name": "generate是lax",
+    "mark": "○",
+    "content": "Theorem row in Rel/Programs/CylinderList.lean: <code>gen</code> is lax natural for every <code>R</code> (B&amp;dM p.180: <code>NPLR · generate ⊇ generate · F(NR, NPLR)</code>), proved by a calc from the components' lax laws and composition; needs <code>α</code>'s own naturality <code>F(R, L(R)) α ⊑ α L(R)</code> since <code>alpha713</code> is stated only at <code>est(R)</code>.",
+    "note": "owner 2026-12-01 chose A; waits for TYVAR (upper-case type variables, NE renamed F) to merge.",
+    "deps": [
+      "TYVAR"
+    ],
+    "sha": "028953f",
+    "what": "证明 cylinder 程序里的 generate 对任意关系 R 都是 lax natural（书 p.180 只断言未证）。"
+  },
+  {
+    "id": "TYJUX",
+    "name": "类型并列作用",
+    "mark": "○",
+    "content": "In type position, juxtaposition is functor application nested to the right: <code>N P L A</code> = <code>N(P(L(A)))</code>, as the book's <code>NPLA</code>; term position keeps <code>N(S)</code> (there juxtaposition is composition); a functor of several arguments keeps parentheses: <code>gen : F(N A, N P L A) ⟶ N P L A</code>.",
+    "note": "owner 2026-12-01 chose A (type position only); waits for TYVAR, which rewrites the type parser.",
+    "deps": [
+      "TYVAR"
+    ],
+    "sha": "b82ea24",
+    "what": "类型里允许把函子并列书写：N P L A 就是 N(P(L(A)))，和书一致；项里仍写 N(S)。"
+  },
+  {
+    "id": "LPLUS",
+    "name": "非空表改名",
+    "mark": "○",
+    "content": "CylinderList 按 owner 的 B 改名：基函子写 <code>F(A, X) = A + (A×X)</code>，非空表类型写 <code>obj L⁺(A) = μ(F(A))</code>；现在基函子被误命名为 <code>L⁺</code>。",
+    "what": "把基函子从 L⁺ 改回 F，并让 L⁺(A) 表示非空表类型 μ(F(A))。",
+    "note": "my TYVAR part 3 brief renamed NE to L⁺; owner B meant L for list, L⁺ for the non-empty list type. Rename after GEN-LAX and CALC-FIRST (both edit CylinderList) merge.",
+    "deps": [
+      "GEN-LAX",
+      "CALC-FIRST"
+    ],
+    "sha": null
+  },
+  {
+    "id": "CALC-FIRST",
+    "name": "定律先用calc",
+    "mark": "○",
+    "content": "A law a program can derive from its own rows is proved there by a calc; <code>by …_den</code> only for a primitive. Start with Rel/Programs/CylinderList.lean: <code>movesLax</code> by <code>lamLax</code> at <code>G = N(S)</code>, <code>φ = ψ = up ∪ 𝟙 ∪ down</code> (premises: Λ total, ∪-distribution, <code>N(S) up = up N(S)</code> and <code>down</code> likewise, proved by calc in listFix), then every other <code>by …_den</code> row (transLax, zipFLax, setifyLax, pEst, alpha713, …) rewritten when derivable.",
+    "note": "owner 2026-12-01 chose A, start with cylinderList; the rule goes into doc/rel-architecture.zh.typ. Waits for TYVAR part 2 (NE→F, N(S)) to merge.",
+    "deps": [
+      "TYVAR"
+    ],
+    "sha": null,
+    "what": "能由程序里已有定律推出的定律，都在 rel_program 里用 calc 证明，_den 只留给原语；先从 CylinderList 的 movesLax 做起。",
+    "hold": "left _den: zipFLax, eAl, cpLax (checker limits); SET-TYPE CylinderList merged fe106f0"
+  },
+  {
+    "id": "REL-INFO",
+    "name": "程序名字进index",
+    "mark": "○",
+    "content": "The rel_program elaborator records every name token it resolves in Lean's info tree (<code>addConstInfo</code>/<code>addTermInfo</code> with the token's range and the constant it resolved to): rows, theorem citations, <code>by</code> lemmas. The lean-refactor index then sees uses inside programs and its rename edits them by range; hover and go-to-definition work there too. Test: the index lists the use of <code>Rel.Lang.Tm.transLax_den</code> in Rel/Programs/CylinderList.lean.",
+    "note": "owner 2026-12-01 chose A; waits for TYVAR part 2, which also edits Expand.",
+    "deps": [
+      "TYVAR"
+    ],
+    "sha": "6f90cf4",
+    "what": "让 rel_program 里的名字登记进 Lean 的 info tree，这样 index 能查到程序里的使用点，lean-refactor 能直接改名。"
+  }
 ]
