@@ -734,8 +734,8 @@ theorem Tm.lpMap_inr (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a
   · rintro ⟨a', h1, b', h2, rfl⟩; exact ⟨a', b', ⟨h1, h2⟩, rfl⟩
 
 /-- `L⁺` is a functor in both places: `L⁺(R,S) L⁺(T,U) = L⁺(R T, S U)`. -/
-theorem Tm.lpComp_den (ρ : Val) {A A' A'' B B' B'' : Obj} (R : Tm A A') (S : Tm B B') (T : Tm A' A'')
-    (U : Tm B' B'') : ((Tm.lpMap R S).comp (Tm.lpMap T U)).den ρ = (Tm.lpMap (R.comp T) (S.comp U)).den ρ := by
+theorem Tm.lpComp_den {A A' A'' B B' B'' : Obj} {R : Tm A A'} {S : Tm B B'} {T : Tm A' A''}
+    {U : Tm B' B''} (ρ : Val) : ((Tm.lpMap R S).comp (Tm.lpMap T U)).den ρ = (Tm.lpMap (R.comp T) (S.comp U)).den ρ := by
   funext x z
   apply propext
   rw [Tm.den_comp_eq, Core.Rel.comp_apply]
@@ -761,7 +761,7 @@ theorem Tm.lpComp_den (ρ : Val) {A A' A'' B B' B'' : Obj} (R : Tm A A') (S : Tm
         (Tm.lpMap_inr ρ T U a' b' _).2 ⟨a'', b'', h3, h4, rfl⟩⟩
 
 /-- `R 𝟙 = R`. -/
-theorem Tm.compId_den (ρ : Val) {A B : Obj} (R : Tm A B) : (R.comp .id).den ρ = R.den ρ := by
+theorem Tm.compId_den {A B : Obj} {R : Tm A B} (ρ : Val) : (R.comp .id).den ρ = R.den ρ := by
   rw [Tm.den_comp_eq]; exact Core.Rel.comp_id _
 
 theorem Tm.mapRow_den (ρ : Val) {A B : Obj} (R : Tm A B) :
@@ -794,7 +794,7 @@ theorem Tm.domLpId_den (ρ : Val) {A B C : Obj} (X : Tm (.sum A (.prod A B)) C) 
   · intro h; exact ⟨x, ⟨rfl, x, rfl, rfl⟩, h⟩
 
 /-- **`zipFLax`** at both places: `L⁺(N(R),N(S)) zipF ⊑ zipF N(L⁺(R,S))`; `zip` pairs positions, `N` keeps lengths. -/
-theorem Tm.zipFLax2_den {A A' B B' : Obj} (ρ : Val) (R : Tm A A') (S : Tm B B') :
+theorem Tm.zipFLax2_den {A A' B B' : Obj} {R : Tm A A'} {S : Tm B B'} (ρ : Val) :
     Core.Rel.le
       (Tm.den ρ ((Tm.lpMap ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)
         ((Tm.prim mapRow : Tm (.arr B) (.arr B')).arg S)).comp (Tm.zipFOf A' B')))
@@ -833,8 +833,8 @@ theorem Tm.zipFLax2_den {A A' B B' : Obj} (ρ : Val) (R : Tm A A') (S : Tm B B')
       | cons hcd h2 => exact .cons ((Tm.lpMap_inr ρ _ _ _ _ _).2 ⟨_, _, hab, hcd, rfl⟩) (ih _ _ h2)
 
 /-- **`unionLax`**: `P(P(S)) union ⊑ union P(S)`, `union = Λ(∋ ∋)`: `Tm.lamLax_den` at `G = P(P(S))`, `φ = ψ = ∋ ∋`. -/
-theorem Tm.unionLax_den {A B : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val)
-    (S : Tm A B) :
+theorem Tm.unionLax_den {A B : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} {S : Tm A B}
+    (ρ : Val) :
     Core.Rel.le
       (Tm.den ρ ((Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm (.arr A) (.arr B)) (.var k))) (Tm.pBody S S)).comp
         (Tm.lam (Tm.mem.comp Tm.mem) : Tm (.arr (.arr B)) (.arr B))))
@@ -864,8 +864,8 @@ theorem Tm.unionLax_den {A B : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.
     exact ⟨c, (hm yss c).2 ⟨ys, hys, hc⟩, hs⟩
 
 /-- **`cpLax`**: `L⁺(R,P(S)) cp ⊑ cp P(L⁺(R,S))`, `cp = Λ(L⁺(𝟙,∋))`: `Tm.lamLax_den` at `G = L⁺(R,P(S))`. -/
-theorem Tm.cpLax_den {A A' B B' : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val)
-    (R : Tm A A') (S : Tm B B') :
+theorem Tm.cpLax_den {A A' B B' : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
+    {R : Tm A A'} {S : Tm B B'} (ρ : Val) :
     Core.Rel.le
       (Tm.den ρ ((Tm.lpMap R (Tm.pBody S S)).comp (Tm.lam (Tm.lpMap (Tm.id : Tm A' A') (Tm.mem : Tm (.arr B') B')))))
       (Tm.den ρ ((Tm.lam (Tm.lpMap (Tm.id : Tm A A) (Tm.mem : Tm (.arr B) B))).comp
@@ -953,7 +953,7 @@ theorem Tm.alNat_pt' (ρ : Val) {A A' : Obj} {os os' : List Obj} (R : Tm A A') {
 /-- **`eAl`**: `P(L⁺(R,N(R))) E(α) ⊑ E(α) P(N(R))`, `E(α) = Λ(∋ α)`: `Tm.lamLax_den` at `G = P(L⁺(R,N(R)))`, its two
     premises `α`'s naturality both ways (`Tm.alNat_pt`, `Tm.alNat_pt'`). -/
 theorem Tm.eAl_den {A A' : Obj} {k k' : Nat} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
-    {os os' os₁ os₂ : List Obj} (ρ : Val) (R : Tm A A') :
+    {os os' os₁ os₂ : List Obj} {R : Tm A A'} (ρ : Val) :
     Core.Rel.le
       (Tm.den ρ ((Tm.arg (.call [k] c cv os (Tm.pBody
           (.var k : Tm (.sum A (.prod A (.arr A))) (.sum A' (.prod A' (.arr A'))))
@@ -1000,10 +1000,10 @@ theorem Tm.eAl_den {A A' : Obj} {k k' : Nat} {c c' : Lean.Name} {cv cv' : Option
     exact ⟨z, (hma ys z).2 ⟨y, hy, hz⟩, show ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R).den ρ w z by rw [Tm.mapRow_den]; exact hwz⟩
 
 /-- `(R×N(R)) (𝟙×ne) cons = (𝟙×ne) cons N(R)`: `cons` is natural and `N(R)` keeps a list non-empty. -/
-theorem Tm.consNe_den (ρ : Val) {A A' : Obj} {os os' : List Obj} (R : Tm A A') :
-    Tm.den ρ (((Tm.outl.comp R).pair (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R))).comp
-      (((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.neCall A' os'))).comp
-        (Tm.prim (rowOf "cons") : Tm (.prod A' (.arr A')) (.arr A')))) =
+theorem Tm.consNe_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ : Val) :
+    Tm.den ρ ((((Tm.outl.comp R).pair (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R))).comp
+      ((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.neCall A' os')))).comp
+        (Tm.prim (rowOf "cons") : Tm (.prod A' (.arr A')) (.arr A'))) =
     Tm.den ρ ((((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.neCall A os))).comp
         (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))).comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)) := by
   have e : ∀ {X : Obj} {o : List Obj} (p : Obj.El (.prod X (.arr X))) z,
@@ -1013,10 +1013,11 @@ theorem Tm.consNe_den (ρ : Val) {A A' : Obj} {os os' : List Obj} (R : Tm A A') 
     have := alTm_inr ρ (os := o) p.1 p.2 z
     simpa [alTm, Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph] using this
+  rw [Tm.den_comp_eq ρ (Tm.comp _ _) (Tm.prim (rowOf "cons")), Tm.den_comp_eq ρ _ ((Tm.outl.comp Tm.id).pair _),
+    Core.Rel.comp_assoc, ← Tm.den_comp_eq ρ ((Tm.outl.comp Tm.id).pair _) (Tm.prim (rowOf "cons"))]
   funext p z
   apply propext
-  rw [Tm.den_comp_eq ρ ((Tm.outl.comp R).pair (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R))) _,
-    Tm.den_comp_eq ρ _ ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)]
+  rw [Tm.den_comp_eq ρ _ ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)]
   simp only [Core.Rel.comp_apply]
   obtain ⟨a, m⟩ := p
   have hpair : ∀ q, ((Tm.outl.comp R).pair (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R))).den ρ (a, m) q ↔

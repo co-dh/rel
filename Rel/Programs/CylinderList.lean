@@ -3,6 +3,8 @@ import Rel.Programs.ListFix
 import Rel.Lang.Laws.ListFix
 import Rel.Lang.Laws.EstPoly
 import Rel.Lang.Laws.AopA6_TreeTip
+import Rel.Lang.Laws.AopA5_3
+import Rel.Lang.Laws.AopA5_6_ListCombinators
 
 /-! # Shortest paths on a cylinder, the list version
 
@@ -120,6 +122,34 @@ rel_program cylinderList where
     -- lax fold fusion with the step `h` whole (`⦇h⦈ = fold1(inl h, inr h)`), so its premise is `fusion`
     theorem neLaxF(h : L⁺(N(ℕ),B) ⟶ B, k : L⁺(N(ℕ),D) ⟶ D, T : D ⟶ B) if L⁺(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
     theorem setifyLax(S : A ⟶ B) : N(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
+
+    /- `gen` is lax natural for every `R` (p.180: `NPLR · generate ⊇ generate · F(NR, NPLR)`), from its components'
+       lax laws: `L⁺` a bifunctor (`lpComp`), `zipF`, `union`, `cp` and `E(α)` lax natural, `α` natural (`alNat`). -/
+    theorem compId(R : A ⟶ B) : R 𝟙 = R by Rel.Lang.Tm.compId_den
+    theorem lpComp(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ H) : L⁺(R,S) L⁺(T,U) = L⁺(R T, S U) by Rel.Lang.Tm.lpComp_den
+    theorem sumMapJunc(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ G) : [R inl, S inr] [T, U] = [R T, S U] by Rel.Lang.Tm.sumMapJunc_den
+    theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
+    theorem zipFLax2(R : A ⟶ B, S : D ⟶ E) : L⁺(N(R),N(S)) zipF ⊑ zipF N(L⁺(R,S)) by Rel.Lang.Tm.zipFLax2_den
+    theorem unionLax(S : A ⟶ B) : P(P(S)) union ⊑ union P(S) by Rel.Lang.Tm.unionLax_den
+    theorem cpLax(R : A ⟶ B, S : D ⟶ E) : L⁺(R,P(S)) cp ⊑ cp P(L⁺(R,S)) by Rel.Lang.Tm.cpLax_den
+    theorem eAl(R : A ⟶ B) : P(L⁺(R,L(R))) E(al) ⊑ E(al) P(L(R)) by Rel.Lang.Tm.eAl_den
+    theorem consNe(R : A ⟶ B) : (R×L(R)) (𝟙×ne) cons = (𝟙×ne) cons L(R) by Rel.Lang.Tm.consNe_den
+
+    -- `α = [τ, (𝟙×ne) cons]` is natural: `τ` and `cons` are, and `ne` holds of a list exactly when of its image
+    theorem alNat(R : A ⟶ B) : L⁺(R, L(R)) al ⊑ al L(R) := calc
+      L⁺(R, L(R)) al
+        := ≜ al
+      [R inl, (R×L(R)) inr] [τ, (𝟙×ne) cons]
+        = := sumMapJunc(R, R×L(R), τ, (𝟙×ne) cons)
+      [R τ, (R×L(R)) (𝟙×ne) cons]
+        = := tauNat(R)
+      [τ L(R), (R×L(R)) (𝟙×ne) cons]
+        = := consNe(R)
+      [τ L(R), (𝟙×ne) cons L(R)]
+        = := juncComp(τ, (𝟙×ne) cons, L(R))
+      [τ, (𝟙×ne) cons] L(R)
+        := ≜ al
+      al L(R)
 
     theorem qfoldLe if L⁺(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold N(est(R)) := calc
       qFold
