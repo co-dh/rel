@@ -31,6 +31,13 @@ theorem Rel.rprodMap_mono {α β γ δ : Type} {R R' : Rel α β} {S S' : Rel γ
 theorem Rel.rprodMap_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
     (Rel.rprodMap R S)° = Rel.rprodMap R° S° := rfl
 
+/-- `R × S` written as the pair `⟨π₁R, π₂S⟩`, as a product relator elaborates: its converse is `⟨π₁R°, π₂S°⟩`. -/
+theorem Rel.rpair_proj_recip {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
+    (Rel.rpair (Rel.graph Prod.fst ≫ R) (Rel.graph Prod.snd ≫ S))° =
+      Rel.rpair (Rel.graph Prod.fst ≫ R°) (Rel.graph Prod.snd ≫ S°) :=
+  Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩,
+    fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩⟩
+
 /-- `R + S` on sums: `[R inl, S inr]`. -/
 def Rel.sumMap {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) : Rel (α ⊕ β) (γ ⊕ δ) :=
   Rel.junc (R ≫ Rel.inl) (S ≫ Rel.inr)

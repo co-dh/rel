@@ -753,91 +753,31 @@ theorem Tm.lamDom_of_bound (ρ : Val) {C D : Obj} (ψ : Tm C D) (f : C.El → Li
   obtain ⟨zs, hz⟩ := lamDen_total _ xs (f xs) (hf xs) (fun b d _ _ => Obj.key_inj _ b d)
   exact ⟨zs, hz, (show ys = xs from h.symm) ▸ hz⟩
 
-/-- `F(𝟙,𝟙) = 𝟙`, so `dom(F(𝟙,𝟙)) X` (how a call's converse operand reads an `F` argument) is `X`. -/
-theorem Tm.domLpId_den (ρ : Val) {A B C : Obj} (X : Tm (.sum A (.prod A B)) C) :
-    ((Tm.dom (Tm.lpMap (Tm.id : Tm A A) (Tm.id : Tm B B))).comp X).den ρ = X.den ρ := by
-  have hid : (Tm.lpMap (Tm.id : Tm A A) (Tm.id : Tm B B)).den ρ = Core.Rel.id _ := by
-    funext x z
-    apply propext
-    rcases x with a | ⟨a, b⟩
-    · rw [Tm.lpMap_inl]; simp [Tm.den, Core.Rel.id, eq_comm]
-    · rw [Tm.lpMap_inr]; simp [Tm.den, Core.Rel.id, eq_comm]
-  rw [Tm.den_comp_eq, Tm.dom_den, hid]
-  funext x z
-  apply propext
-  constructor
-  · rintro ⟨b, ⟨rfl, -⟩, h⟩; exact h
-  · intro h; exact ⟨x, ⟨rfl, x, rfl, rfl⟩, h⟩
+/-- `dom(Λ(F(𝟙,∋)) elems°) = 𝟙`: every `F(𝟙,∋)`-image of `x` is in a list built from `x`. -/
+theorem Tm.cpTotal_den {A B : Obj} (ρ : Val) :
+    (Tm.dom (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem B)).lam.toSet).den ρ =
+      (Tm.id (A := .sum A (.prod A (.set B)))).den ρ := by
+  have hid : ∀ {X : Obj} (a b : X.El), (Tm.id : Tm X X).den ρ a b ↔ b = a := fun a b => by
+    simp [Tm.den, Core.Rel.id, eq_comm]
+  rw [Tm.dom_den]
+  apply Core.Rel.ext
+  intro x y
+  refine ⟨fun h => h.1, fun e => ?_⟩
+  obtain ⟨zs, hz⟩ := Tm.entire_of_dom (Tm.lamDom_of_bound ρ (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem B))
+    (fun x => match x with | .inl a => [Sum.inl a] | .inr (a, xs) => xs.1.map fun b => Sum.inr (a, b))
+    (fun x z h => by
+      rcases x with a | ⟨a, xs⟩
+      · obtain ⟨_, ha, rfl⟩ := (Tm.lpMap_inl ρ _ _ a z).1 h
+        rw [(hid _ _).1 ha]; simp
+      · obtain ⟨_, b, ha, hb, rfl⟩ := (Tm.lpMap_inr ρ _ _ a xs z).1 h
+        rw [(hid _ _).1 ha]; exact List.mem_map.2 ⟨b, (Tm.setMem_iff ρ _ _).1 hb, rfl⟩)) x
+  let z := (Obj.sum A (.prod A B)).setOf zs ((lamDen_iff _ _ _).1 hz).1
+  have hz' := (Tm.toSet_iff ρ _ _ z).2 hz
+  exact ⟨e, z, hz', (show x = y from e) ▸ hz'⟩
 
 /-- `R ∩ S ⊑ R`. -/
 theorem Tm.meetLe_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Core.Rel.le (Tm.den ρ (R.meet S)) (Tm.den ρ R) :=
   Core.Rel.inter_le_left _ _
-
-/-- `F(R,P(S)) cp ⊑ cp P(F(R,S))` by set-level lax naturality of `Λ`. -/
-theorem Tm.cpLax_den {A A' B B' : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
-    {R : Tm A A'} {S : Tm B B'} (ρ : Val) :
-    Core.Rel.le
-      (Tm.den ρ ((Tm.lpMap R (Tm.pBody S S)).comp ((Tm.lpMap (Tm.id : Tm A' A') (Tm.setMem B')).lam.toSet)))
-      (Tm.den ρ (((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem B)).lam.toSet).comp
-        (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm (.sum A (.prod A B)) (.sum A' (.prod A' B')))
-          ((Tm.dom (Tm.lpMap (Tm.id : Tm A A) (Tm.id : Tm B B))).comp (.var k)))) (Tm.lpMap R S)))) := by
-  have hP : (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm (.sum A (.prod A B)) (.sum A' (.prod A' B')))
-      ((Tm.dom (Tm.lpMap (Tm.id : Tm A A) (Tm.id : Tm B B))).comp (.var k)))) (Tm.lpMap R S)).den ρ =
-      (Tm.pBody (Tm.lpMap R S) (Tm.lpMap R S)).den ρ := by
-    rw [Tm.pCallAt_den ρ _ (fun ρ => Tm.domLpId_den ρ _), Tm.pBody_den _ _ _ rfl]
-  rw [Tm.den_comp_eq ρ (Tm.toSet _), hP, ← Tm.den_comp_eq]
-  have hS : (Tm.pBody S S).den ρ = pDen (S.den ρ) := Tm.pBody_den _ _ _ rfl
-  have hid : ∀ {X : Obj} (a b : X.El), (Tm.id : Tm X X).den ρ a b ↔ b = a := fun a b => by
-    simp [Tm.den, Core.Rel.id, eq_comm]
-  have hmem := fun {X : Obj} => Tm.setMem_iff (B := X) ρ
-  have hdom : (Tm.dom (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem B)).lam.toSet).den ρ =
-      (Tm.id (A := .sum A (.prod A (.set B)))).den ρ := by
-    rw [Tm.dom_den]
-    apply Core.Rel.ext
-    intro x y
-    refine ⟨fun h => h.1, fun e => ?_⟩
-    obtain ⟨zs, hz⟩ := Tm.entire_of_dom (Tm.lamDom_of_bound ρ (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem B))
-      (fun x => match x with | .inl a => [Sum.inl a] | .inr (a, xs) => xs.1.map fun b => Sum.inr (a, b))
-      (fun x z h => by
-        rcases x with a | ⟨a, xs⟩
-        · obtain ⟨_, ha, rfl⟩ := (Tm.lpMap_inl ρ _ _ a z).1 h
-          rw [(hid _ _).1 ha]; simp
-        · obtain ⟨_, b, ha, hb, rfl⟩ := (Tm.lpMap_inr ρ _ _ a xs z).1 h
-          rw [(hid _ _).1 ha]; exact List.mem_map.2 ⟨b, (hmem _ _).1 hb, rfl⟩)) x
-    let z := (Obj.sum A (.prod A B)).setOf zs ((lamDen_iff _ _ _).1 hz).1
-    have hz' := (Tm.toSet_iff ρ _ _ z).2 hz
-    exact ⟨e, z, hz', (show x = y from e) ▸ hz'⟩
-  refine Tm.lamSetLax_den ρ hdom (Core.Rel.le_iff.2 fun x z h => ?_) (Core.Rel.le_iff.2 fun y w h => ?_)
-  · rw [Tm.den_comp_eq, Core.Rel.comp_apply] at h ⊢
-    obtain ⟨y, hy, hz⟩ := h
-    rcases x with a | ⟨a, xs⟩
-    · obtain ⟨a', ha, rfl⟩ := (Tm.lpMap_inl ρ _ _ a y).1 hy
-      obtain ⟨a'', h1, rfl⟩ := (Tm.lpMap_inl ρ _ _ a' z).1 hz
-      rw [(hid _ _).1 h1]
-      exact ⟨.inl a, (Tm.lpMap_inl ρ _ _ a _).2 ⟨a, (hid _ _).2 rfl, rfl⟩, (Tm.lpMap_inl ρ _ _ a _).2 ⟨a', ha, rfl⟩⟩
-    · obtain ⟨a', ys, ha, hys, rfl⟩ := (Tm.lpMap_inr ρ _ _ a xs y).1 hy
-      obtain ⟨a'', c', h1, hc, rfl⟩ := (Tm.lpMap_inr ρ _ _ a' ys z).1 hz
-      rw [(hid _ _).1 h1]
-      rw [hS, pDen_iff] at hys
-      obtain ⟨b, hb, hs⟩ := hys.1 c' ((hmem _ _).1 hc)
-      exact ⟨.inr (a, b), (Tm.lpMap_inr ρ _ _ a xs _).2 ⟨a, b, (hid _ _).2 rfl, (hmem _ _).2 hb, rfl⟩,
-        (Tm.lpMap_inr ρ _ _ a b _).2 ⟨a', c', ha, hs, rfl⟩⟩
-  · rw [Tm.den_comp_eq, Core.Rel.comp_apply] at h ⊢
-    obtain ⟨x, hx, hw⟩ := h
-    replace hx : (Tm.lpMap R (Tm.pBody S S)).den ρ x y := hx
-    rcases x with a | ⟨a, xs⟩
-    · obtain ⟨a', ha, rfl⟩ := (Tm.lpMap_inl ρ _ _ a y).1 hx
-      obtain ⟨a'', h1, rfl⟩ := (Tm.lpMap_inl ρ _ _ a w).1 hw
-      rw [(hid _ _).1 h1]
-      exact ⟨.inl a', (Tm.lpMap_inl ρ _ _ a' _).2 ⟨a', (hid _ _).2 rfl, rfl⟩,
-        show (Tm.lpMap R S).den ρ _ _ from (Tm.lpMap_inl ρ _ _ a _).2 ⟨a', ha, rfl⟩⟩
-    · obtain ⟨a', ys, ha, hys, rfl⟩ := (Tm.lpMap_inr ρ _ _ a xs y).1 hx
-      obtain ⟨a'', b, h1, hb, rfl⟩ := (Tm.lpMap_inr ρ _ _ a xs w).1 hw
-      rw [(hid _ _).1 h1]
-      rw [hS, pDen_iff] at hys
-      obtain ⟨c', hc, hs⟩ := hys.2 b ((hmem _ _).1 hb)
-      exact ⟨.inr (a', c'), (Tm.lpMap_inr ρ _ _ a' ys _).2 ⟨a', c', (hid _ _).2 rfl, (hmem _ _).2 hc, rfl⟩,
-        show (Tm.lpMap R S).den ρ _ _ from (Tm.lpMap_inr ρ _ _ a b _).2 ⟨a', c', ha, hs, rfl⟩⟩
 
 /-- The image of the partial algebra supplies the unique possible result of its power relator. -/
 theorem Tm.alImage_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os oa : List Obj}

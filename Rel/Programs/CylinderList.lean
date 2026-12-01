@@ -205,9 +205,35 @@ rel_program cylinderList where
       (Λ(∋(P(P(A))) ∋(P(A))) elems°) P(S)
         := ≜ union
       union P(S)
-    -- `cpLax` stays a lemma: by `lamLax` at `G = F(R,P(S))`, `φ = ψ = F(𝟙,∋)` its premise `G° ψ ⊑ φ F(R,S)°`
-    -- binds `G` and `F(R,S)` whole, whose converses `denSimp` does not bring to the row's pushed `F(R°,P(S)°)`
-    theorem cpLax(R : A ⟶ B, S : D ⟶ E) : F(R,P(S)) cp ⊑ cp P(F(R,S)) by Rel.Lang.Tm.cpLax_den
+    -- `cpLax` by `lamLax` at `G = F(R,P(S))`, `φ = ψ = F(𝟙,∋)`: its premises from `pMem` in `F`'s second place
+    theorem cpTotal : dom(cp) = 𝟙 by Rel.Lang.Tm.cpTotal_den
+    theorem cpPre(R : A ⟶ B, S : D ⟶ E) : F(R,P(S)) F(𝟙,∋(P(E))) ⊑ F(𝟙,∋(P(D))) F(R,S) := calc
+      F(R,P(S)) F(𝟙,∋(P(E)))
+        = := lpCompR(R, P(S), ∋(P(E)))
+      F(R, P(S) ∋(P(E)))
+        ⊑ := pMem(S)
+      F(R, ∋(P(D)) S)
+        = := lpCompL(R, S, ∋(P(D)))
+      F(𝟙,∋(P(D))) F(R,S)
+    -- stated at `F(R°,P(S)°)`, how a row reads `F(R,P(S))°`; `lamLax`'s `G°` meets it with `°` pushed into `F`
+    theorem cpPreC(R : A ⟶ B, S : D ⟶ E) : F(R°,P(S)°) F(𝟙,∋(P(D))) ⊑ F(𝟙,∋(P(E))) F(R°,S°) := calc
+      F(R°,P(S)°) F(𝟙,∋(P(D)))
+        = := pConv(S)
+      F(R°,P(S°)) F(𝟙,∋(P(D)))
+        = := lpCompR(R°, P(S°), ∋(P(D)))
+      F(R°, P(S°) ∋(P(D)))
+        ⊑ := pMem(S°)
+      F(R°, ∋(P(E)) S°)
+        = := lpCompL(R°, S°, ∋(P(E)))
+      F(𝟙,∋(P(E))) F(R°,S°)
+    theorem cpLax(R : A ⟶ B, S : D ⟶ E) : F(R,P(S)) cp ⊑ cp P(F(R,S)) := calc
+      F(R,P(S)) cp
+        := ≜ cp
+      F(R,P(S)) (Λ(F(𝟙,∋(P(E)))) elems°)
+        ⊑ := lamLax(F(R,P(S)), F(𝟙,∋(P(E))), F(𝟙,∋(P(D))), F(R,S))
+      (Λ(F(𝟙,∋(P(D)))) elems°) P(F(R,S))
+        := ≜ cp
+      cp P(F(R,S))
     theorem consNe(R : A ⟶ B) : (R×L(R)) (𝟙×ne) cons = (𝟙×ne) cons L(R) by Rel.Lang.Tm.consNe_den
 
     -- `α = [τ, (𝟙×ne) cons]` is natural: `τ` and `cons` are, and `ne` holds of a list exactly when of its image
