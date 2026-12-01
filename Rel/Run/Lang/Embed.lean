@@ -844,45 +844,49 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
           siblings := (n ++ `proof ++ Name.mkSimple t, cert.sig) :: siblings
         continue
       | _ => continue
-    let cert ← match thms.1.lookup p with
-      | some cert => pure cert
-      | none =>
-        let some c := checks.find? (·.1 == p) | throwError "rel_program: no elaborated check at {p}"
-        let (_, _, _, _, source, target, _) := c
-        pure ({ sig := { vars := [], params := [], source, target }, statement := c, premises := [], links := [] } :
-          Expand.ThmChecks)
-    let goal ← goalOf cert.statement cert.premises cert.ph
-    -- the lemma resolved once, at its text, so the info tree holds the use (hover, go-to-definition, the index)
-    let proof ← realizeGlobalConstNoOverloadWithInfo (identAt (← getFileMap) q written.toString.length written)
-    -- `by lemma(G, …)`: the lemma at each functor's `PF` (at the objects `σ` under object variables), its arguments
-    -- before the goal's own binders left to unification, as a statement on `G(R)` names no `R` of the lemma's
-    let cite (σ : Option Lean.Expr) (ty : Lean.Expr) : TermElabM Lean.Expr := do
-      let fs := cert.functors.map fun ⟨b, F⟩ => Term.Arg.expr <| match σ with
-        | none => Expand.pfExpr F
-        | some σ => mkAppN (mkConst ``Rel.Lang.PF.inst) #[toExpr cert.ph, σ, toExpr b, Expand.pfExpr F]
-      let f ← Term.elabAppArgs (← Meta.mkConstWithFreshMVarLevels proof) #[] fs.toArray none false false
-      let n := (← Meta.forallTelescope (← Meta.inferType f) fun xs _ => pure xs.size) -
-        (← Meta.forallTelescope ty fun xs _ => pure xs.size)
-      let (ms, _, t) ← Meta.forallMetaBoundedTelescope (← Meta.inferType f) n
-      unless ← Meta.isDefEq t ty do
-        throwError "rel_program: {proof} at {cert.functors.length} functor(s) proves {← Meta.ppExpr t}, not {← Meta.ppExpr ty}"
-      pure (mkAppN f ms)
-    let elabProof (σ : Option Lean.Expr) (ty : Lean.Expr) := Term.withoutErrToSorry do
-      let value ← if cert.functors.isEmpty then Term.elabTermEnsuringType (mkIdent proof) ty else cite σ ty
-      Term.synthesizeSyntheticMVarsNoPostponing
-      let value ← instantiateMVars value
-      if value.hasSorry || (!cert.functors.isEmpty && value.hasExprMVar) then
-        throwError "rel_program: proof of {name} at {p} contains an unresolved goal"
-      pure value
-    let value ← if cert.ph.isEmpty then elabProof none goal else
-      -- A lemma can take the object list itself or infer its object arguments at a fixed `σ`.
-      match ← observing? (elabProof none goal) with
-      | some v => pure v
-      | none => Meta.forallBoundedTelescope goal (some 1) fun args ty => do
-        Meta.mkLambdaFVars args (← elabProof args[0]? ty)
-    let c := n ++ `proof ++ name
-    addDecl (.thmDecl { name := c, levelParams := [], type := goal, value })
-    if let .«theorem» .. := decl then siblings := (c, cert.sig) :: siblings
+    -- a `by` row too has a budget of its own: a calc row's `withCurrHeartbeats` does not refund the program's, which
+    -- every row before it has spent
+    let (c, sig) ← Core.withCurrHeartbeats do
+      let cert ← match thms.1.lookup p with
+        | some cert => pure cert
+        | none =>
+          let some c := checks.find? (·.1 == p) | throwError "rel_program: no elaborated check at {p}"
+          let (_, _, _, _, source, target, _) := c
+          pure ({ sig := { vars := [], params := [], source, target }, statement := c, premises := [], links := [] } :
+            Expand.ThmChecks)
+      let goal ← goalOf cert.statement cert.premises cert.ph
+      -- the lemma resolved once, at its text, so the info tree holds the use (hover, go-to-definition, the index)
+      let proof ← realizeGlobalConstNoOverloadWithInfo (identAt (← getFileMap) q written.toString.length written)
+      -- `by lemma(G, …)`: the lemma at each functor's `PF` (at the objects `σ` under object variables), its arguments
+      -- before the goal's own binders left to unification, as a statement on `G(R)` names no `R` of the lemma's
+      let cite (σ : Option Lean.Expr) (ty : Lean.Expr) : TermElabM Lean.Expr := do
+        let fs := cert.functors.map fun ⟨b, F⟩ => Term.Arg.expr <| match σ with
+          | none => Expand.pfExpr F
+          | some σ => mkAppN (mkConst ``Rel.Lang.PF.inst) #[toExpr cert.ph, σ, toExpr b, Expand.pfExpr F]
+        let f ← Term.elabAppArgs (← Meta.mkConstWithFreshMVarLevels proof) #[] fs.toArray none false false
+        let n := (← Meta.forallTelescope (← Meta.inferType f) fun xs _ => pure xs.size) -
+          (← Meta.forallTelescope ty fun xs _ => pure xs.size)
+        let (ms, _, t) ← Meta.forallMetaBoundedTelescope (← Meta.inferType f) n
+        unless ← Meta.isDefEq t ty do
+          throwError "rel_program: {proof} at {cert.functors.length} functor(s) proves {← Meta.ppExpr t}, not {← Meta.ppExpr ty}"
+        pure (mkAppN f ms)
+      let elabProof (σ : Option Lean.Expr) (ty : Lean.Expr) := Term.withoutErrToSorry do
+        let value ← if cert.functors.isEmpty then Term.elabTermEnsuringType (mkIdent proof) ty else cite σ ty
+        Term.synthesizeSyntheticMVarsNoPostponing
+        let value ← instantiateMVars value
+        if value.hasSorry || (!cert.functors.isEmpty && value.hasExprMVar) then
+          throwError "rel_program: proof of {name} at {p} contains an unresolved goal"
+        pure value
+      let value ← if cert.ph.isEmpty then elabProof none goal else
+        -- A lemma can take the object list itself or infer its object arguments at a fixed `σ`.
+        match ← observing? (elabProof none goal) with
+        | some v => pure v
+        | none => Meta.forallBoundedTelescope goal (some 1) fun args ty => do
+          Meta.mkLambdaFVars args (← elabProof args[0]? ty)
+      let c := n ++ `proof ++ name
+      addDecl (.thmDecl { name := c, levelParams := [], type := goal, value })
+      pure (c, cert.sig)
+    if let .«theorem» .. := decl then siblings := (c, sig) :: siblings
   unless unproved.isEmpty do throwError "{"\n".intercalate unproved}"
 
 /-- Read `prog` as the program `n`, whose scope is `ns` with `os` open, after the programs `homes` it reads. -/
