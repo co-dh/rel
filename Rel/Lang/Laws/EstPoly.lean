@@ -555,39 +555,32 @@ theorem Tm.setifyLaxP_den {A B : Obj} (ρ : Val) :
   rw [hset, hset]
   exact h
 
-/-! ### The relator laws (AOP §5.1) of the program's `N(S) ≜ F(S)` and `P(S)`, as the program elaborates each row
+/-! ### The relator laws (AOP §5.1) of the program's `N(S) ≜ list(S)` and `P(S)`, as the program elaborates each row
 
-A relator's call `G(X)` is `.arg (.call [k] …) X`, its inlined use the body at `X`; `𝟙` is `P`'s identity only on
-canonical values (`setify`'s image): `pCanon`, `pEntire`, `pClass` (architecture §7). -/
+`N` reads its parameter once, so its use is the expansion, the list map at the argument (rule L); `P` reads it twice,
+so `P(X)` is `.arg (.call [k] …) X`, its inlined use the body at `X`; `𝟙` is `P`'s identity only on canonical values
+(`setify`'s image): `pCanon`, `pEntire`, `pClass` (architecture §7). -/
 
-/-- The call of the program's `N(S) ≜ F(S)`: the list map at the argument. -/
-theorem Tm.fCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B) :
-    (Tm.arg (.call [k] c cv os ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (.var k : Tm A B))) S).den ρ = mapDen (S.den ρ) := by
-  simp only [Tm.den, Tm.argDen, Val.args]
-  simp [Val.bind_apply, Prim.den_mapRow]
-
-theorem Tm.nComp_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
-    Tm.den ρ (Tm.arg (.call [k] c cv os ((Tm.prim mapRow : Tm (.arr A) (.arr C)).arg (.var k : Tm A C)))
-      ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))) =
+theorem Tm.nComp_den (ρ : Val) :
+    Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr C)).arg ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))) =
     Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)).comp
-      ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg (Tm.var 1 : Tm B C))) := by
-  rw [Tm.fCall_den, Tm.Fcomp_den, Tm.fmap_den]
+      ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg (Tm.var 1 : Tm B C))) :=
+  (Tm.Fcomp_den ρ).symm
 
 theorem Tm.nMono_den (ρ : Val) (h : Core.Rel.le (Tm.den ρ (Tm.var 0 : Tm A B)) (Tm.den ρ (Tm.var 1 : Tm A B))) :
     Core.Rel.le (Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)))
       (Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 1 : Tm A B))) := by
   rw [Tm.fmap_den, Tm.fmap_den]; exact mapDen_mono h
 
-theorem Tm.nConv_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
-    Tm.den ρ (Tm.arg (.call [k] c cv os ((Tm.prim mapRow : Tm (.arr B) (.arr A)).arg (.var k : Tm B A)))
-      (Tm.var 0 : Tm A B).conv) =
-    Tm.den ρ (Tm.id.comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).conv := by
-  rw [Tm.fCall_den, Tm.fmap_recip_den, Tm.fmap_den]
+theorem Tm.nConv_den (ρ : Val) :
+    Tm.den ρ ((Tm.prim mapRow : Tm (.arr B) (.arr A)).arg (Tm.var 0 : Tm A B).conv) =
+    Tm.den ρ (Tm.id.comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).conv :=
+  (Tm.fmap_recip_den ρ).symm
 
-theorem Tm.nId_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
-    Tm.den ρ (Tm.arg (.call [k] c cv os ((Tm.prim mapRow : Tm (.arr A) (.arr A)).arg (.var k : Tm A A))) (Tm.id : Tm A A)) =
-    Tm.den ρ (Tm.id : Tm (.arr A) (.arr A)) := by
-  rw [Tm.fCall_den]; exact mapDen_id A
+theorem Tm.nId_den (ρ : Val) :
+    Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr A)).arg (Tm.id : Tm A A)) =
+    Tm.den ρ (Tm.id : Tm (.arr A) (.arr A)) :=
+  Tm.fmap_id_den ρ
 
 /-- `P` composes: the middle list holds a chosen witness for each member of either end. -/
 theorem pDen_comp (R : Core.Rel (Obj.El A) (Obj.El B)) (S : Core.Rel (Obj.El B) (Obj.El C)) :

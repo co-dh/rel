@@ -156,20 +156,12 @@ theorem Tm.allCall_ldiv_den {A B : Obj} {m : USize} {UA : Vals A m} {c : Lean.Na
   rw [e]; exact Tm.allDef_ldiv_den ρ f P U (corefl_of_le_uni hP)
 
 /-- T3′ at a program's shape: `any(c, pull(c, Q)) = ran(c) ∩ Q` given `Q ⊑ 𝟙` and `c° c ⊑ 𝟙` on `Q`'s universe. -/
-theorem Tm.anyCall_pullCall_den {A B : Obj} {m : USize} {UB : Vals B m} {a p : Lean.Name} {acv pcv : Option Lean.Name}
-    {aos pos : List Obj} {c : Tm A B} {Q : Tm B B} (ρ : Val)
+theorem Tm.anyCall_pullCall_den {A B : Obj} {m : USize} {UB : Vals B m} {c : Tm A B} {Q : Tm B B} (ρ : Val)
     (hQ : Core.Rel.le (Q.den ρ) ((Tm.comp (.uni UB) .id).den ρ))
     (hc : Core.Rel.le ((Tm.comp (.conv c) c).den ρ) ((Tm.comp (.uni UB) .id).den ρ)) :
-    (Tm.arg (Tm.arg (Tm.call [2, 3] a acv aos (Tm.anyDef (.var 2 : Tm A B) (.var 3))) c)
-        (Tm.arg (Tm.arg (Tm.call [2, 3] p pcv pos (Tm.pullDef (.var 2 : Tm A B) (.var 3))) c) Q)).den ρ =
-      (Tm.meet (Tm.ran c) Q).den ρ := by
-  -- the two calls' bodies read with their arguments bound at `2`, `3` are `anyDef c (pullDef c Q)`
-  have e : (Tm.arg (Tm.arg (Tm.call [2, 3] a acv aos (Tm.anyDef (.var 2 : Tm A B) (.var 3))) c)
-      (Tm.arg (Tm.arg (Tm.call [2, 3] p pcv pos (Tm.pullDef (.var 2 : Tm A B) (.var 3))) c) Q)).den ρ =
-      (Tm.anyDef c (Tm.pullDef c Q)).den ρ := by
-    simp [Tm.den, Tm.argDen, Val.args, Tm.anyDef, Tm.pullDef, Tm.ran, Tm.dom, Val.bind]
-  rw [e]
-  exact Tm.anyDef_pullDef ρ c Q (corefl_of_le_uni hQ) fun x b b' h1 h2 => corefl_of_le_uni hc b b' ⟨x, h1, h2⟩
+    (Tm.anyDef c (Tm.pullDef c Q)).den ρ = (Tm.meet (Tm.ran c) Q).den ρ :=
+  -- `any` and `pull` read each parameter once, so the program's term is their expansion (rule L)
+  Tm.anyDef_pullDef ρ c Q (corefl_of_le_uni hQ) fun x b b' h1 h2 => corefl_of_le_uni hc b b' ⟨x, h1, h2⟩
 
 end Rel.Lang
 

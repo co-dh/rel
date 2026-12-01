@@ -296,18 +296,18 @@ end Greedy
 /-! ### The terms of `guestsBest` -/
 
 /-- `c(B, r)` at hylo index `k`, `N` the universe of `N`. -/
-abbrev Tm.cT {n : USize} (N : Vals .long n) (k i j : Nat) (w : String) : Tm .long (.prod .long .long) :=
-  Tm.forestHylo k w (Tm.tallyT N i j)
+abbrev Tm.cT {n : USize} (N : Vals .long n) (k : Nat) (w : String) : Tm .long (.prod .long .long) :=
+  Tm.forestHylo k w (Tm.tallyT N)
 
 /-- `(c π₁ ≥) ∩ (c π₂)`, its two `c` at indices `k`, `k'`. -/
-abbrev Tm.winM {n : USize} (N : Vals .long n) (k i j k' i' j' : Nat) (w w' : String) : Tm .long .long :=
-  Tm.meet (Tm.comp (Tm.comp (Tm.cT N k i j w) Tm.outl) (Tm.conv (Tm.arg (Tm.prim (cmpRelRow false)) (Tm.uni N))))
-    (Tm.comp (Tm.cT N k' i' j' w') Tm.outr)
+abbrev Tm.winM {n : USize} (N : Vals .long n) (k k' : Nat) (w w' : String) : Tm .long .long :=
+  Tm.meet (Tm.comp (Tm.comp (Tm.cT N k w) Tm.outl) (Tm.conv (Tm.arg (Tm.prim (cmpRelRow false)) (Tm.uni N))))
+    (Tm.comp (Tm.cT N k' w') Tm.outr)
 
-theorem Tm.winM_den {n : USize} (N : Vals .long n) (ρ : Val) (k i j k' i' j' : Nat) (w w' : String)
+theorem Tm.winM_den {n : USize} (N : Vals .long n) (ρ : Val) (k k' : Nat) (w w' : String)
     (C : Core.Rel Int64 (Obj.El (.prod .long .long)))
-    (e1 : (Tm.cT N k i j w).den ρ = C) (e2 : (Tm.cT N k' i' j' w').den ρ = C) (x n : Int64) :
-    (Tm.winM N k i j k' i' j' w w').den ρ x n ↔ (∃ w1, C x w1 ∧ InU N n ∧ InU N w1.1 ∧ n ≤ w1.1) ∧ ∃ w2, C x w2 ∧ w2.2 = n := by
+    (e1 : (Tm.cT N k w).den ρ = C) (e2 : (Tm.cT N k' w').den ρ = C) (x n : Int64) :
+    (Tm.winM N k k' w w').den ρ x n ↔ (∃ w1, C x w1 ∧ InU N n ∧ InU N w1.1 ∧ n ≤ w1.1) ∧ ∃ w2, C x w2 ∧ w2.2 = n := by
   have e3 : (Tm.arg (Tm.prim (cmpRelRow false)) (Tm.uni N) : Tm .long .long).den ρ =
       fun a b => InU N a ∧ InU N b ∧ a ≤ b := by
     have hleq : (Tm.arg (Tm.prim (cmpRelRow false)) (Tm.uni N) : Tm .long .long).den ρ = leqDen .i64 ((Tm.uni N).den ρ) := by
@@ -317,7 +317,7 @@ theorem Tm.winM_den {n : USize} (N : Vals .long n) (ρ : Val) (k i j k' i' j' : 
     · rintro ⟨⟨_, -, ha⟩, ⟨_, -, hb⟩, h⟩; exact ⟨ha, hb, h⟩
     · rintro ⟨ha, hb, h⟩; exact ⟨⟨a, rfl, ha⟩, ⟨b, rfl, hb⟩, h⟩
   unfold Tm.winM; revert e1 e2 e3
-  generalize Tm.cT N k i j w = C1; generalize Tm.cT N k' i' j' w' = C2
+  generalize Tm.cT N k w = C1; generalize Tm.cT N k' w' = C2
   generalize (Tm.arg (Tm.prim (cmpRelRow false)) (Tm.uni N) : Tm .long .long) = L; intro e1 e2 e3
   simp only [Tm.den, e1, e2, e3, Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph]
   constructor
@@ -325,16 +325,16 @@ theorem Tm.winM_den {n : USize} (N : Vals .long n) (ρ : Val) (k i j k' i' j' : 
   · rintro ⟨⟨w1, h1, ha, hb, hle⟩, w2, h2, rfl⟩; exact ⟨⟨_, ⟨w1, h1, rfl⟩, ha, hb, hle⟩, w2, h2, rfl⟩
 
 /-- `win B° B° ∪ ((𝟙 − win)B°)`, the step of `guests`, its two `win` at indices `k1 … k4`. -/
-abbrev Tm.stepT {n : USize} (N : Vals .long n) (k1 i1 j1 k2 i2 j2 k3 i3 j3 k4 i4 j4 : Nat) (w1 w2 w3 w4 : String) : Tm .long .long :=
-  Tm.join (Tm.comp (Tm.comp (Tm.dom (Tm.winM N k1 i1 j1 k2 i2 j2 w1 w2)) (Tm.conv (Tm.var 0 : Tm .long .long)))
+abbrev Tm.stepT {n : USize} (N : Vals .long n) (k1 k2 k3 k4 : Nat) (w1 w2 w3 w4 : String) : Tm .long .long :=
+  Tm.join (Tm.comp (Tm.comp (Tm.dom (Tm.winM N k1 k2 w1 w2)) (Tm.conv (Tm.var 0 : Tm .long .long)))
       (Tm.conv (Tm.var 0 : Tm .long .long)))
-    (Tm.comp (Tm.diff Tm.id (Tm.dom (Tm.winM N k3 i3 j3 k4 i4 j4 w3 w4))) (Tm.conv (Tm.var 0 : Tm .long .long)))
+    (Tm.comp (Tm.diff Tm.id (Tm.dom (Tm.winM N k3 k4 w3 w4))) (Tm.conv (Tm.var 0 : Tm .long .long)))
 
 /-- `guests(B, r) = (win B° B° ∪ ((𝟙 − win)B°))* win`, as the elaborator writes it. -/
-abbrev Tm.guestsT {n : USize} (N : Vals .long n) (k1 i1 j1 k2 i2 j2 k3 i3 j3 k4 i4 j4 k5 i5 j5 k6 i6 j6 : Nat) (w1 w2 w3 w4 w5 w6 : String) :
+abbrev Tm.guestsT {n : USize} (N : Vals .long n) (k1 k2 k3 k4 k5 k6 : Nat) (w1 w2 w3 w4 w5 w6 : String) :
     Tm .long .long :=
-  Tm.comp (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.stepT N k1 i1 j1 k2 i2 j2 k3 i3 j3 k4 i4 j4 w1 w2 w3 w4))
-    (Tm.dom (Tm.winM N k5 i5 j5 k6 i6 j6 w5 w6))
+  Tm.comp (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4))
+    (Tm.dom (Tm.winM N k5 k6 w5 w6))
 
 /-- **`Λ(guests(B, r)) setify ⊑ best(B, r) setify`** (`guestsBest` of `Party.lean`): the guests of an employee form,
     as a set, a best party. `B` is variable 0, `r` variable 1, `U` the universe of `E`, `N` of `N`. Premises: `r°r ⊑ 𝟙`
@@ -343,13 +343,11 @@ abbrev Tm.guestsT {n : USize} (N : Vals .long n) (k1 i1 j1 k2 i2 j2 k3 i3 j3 k4 
     list `best` reads); `party(B) ⊑ party(B) dom(cost(r))` (every party has a cost in `N`). The hylo indices `k*` are
     the elaborator's, one per occurrence. -/
 theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
-    {hw12 hw41 : QAtomicType.i64.width.isSome = true} {k1 k2 k3 k4 k5 k6 k9 k17 k22 k24 k25 i1 j1 i2 j2 i3 j3 i4 j4 i5 j5 i6 j6 : Nat}
+    {hw12 hw41 : QAtomicType.i64.width.isSome = true} {k1 k2 k3 k4 k5 k6 k9 k17 k22 k24 k25 : Nat}
     {w1 w2 w3 w4 w5 w6 w9 w17 w22 w24 w25 : String}
     (hk1 : k1 ≠ 0 := by decide) (hk1' : 1 ≠ k1 := by decide) (hk2 : k2 ≠ 0 := by decide) (hk2' : 1 ≠ k2 := by decide)
     (hk3 : k3 ≠ 0 := by decide) (hk3' : 1 ≠ k3 := by decide) (hk4 : k4 ≠ 0 := by decide) (hk4' : 1 ≠ k4 := by decide)
     (hk5 : k5 ≠ 0 := by decide) (hk5' : 1 ≠ k5 := by decide) (hk6 : k6 ≠ 0 := by decide) (hk6' : 1 ≠ k6 := by decide)
-    (hij1 : j1 ≠ i1 := by decide) (hij2 : j2 ≠ i2 := by decide) (hij3 : j3 ≠ i3 := by decide)
-    (hij4 : j4 ≠ i4 := by decide) (hij5 : j5 ≠ i5 := by decide) (hij6 : j6 ≠ i6 := by decide)
     (hk9 : k9 ≠ 0 := by decide) (hk17 : k17 ≠ 0 := by decide) (hk22 : k22 ≠ 0 := by decide)
     (hk24 : k24 ≠ 0 := by decide)
     (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 m41 p41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by
@@ -367,7 +365,7 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.partyT k24 w24)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.partyT k25 w25)
         (Tm.dom (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N))))) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.lam (Tm.guestsT N k1 i1 j1 k2 i2 j2 k3 i3 j3 k4 i4 j4 k5 i5 j5 k6 i6 j6 w1 w2 w3 w4 w5 w6))
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.lam (Tm.guestsT N k1 k2 k3 k4 k5 k6 w1 w2 w3 w4 w5 w6))
         (Tm.prim (rowOf "setify") : Tm (.arr .long) (.arr .long)))) ⊑
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.comp (Tm.lam (Tm.partyT k9 w9))
         (Tm.est (pairTest (Tm.costQ N (Tm.var 1))))) (Tm.prim (rowOf "setify") : Tm (.arr .long) (.arr .long)))) := by
@@ -376,9 +374,9 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
   have hPC : ∀ k w, k ≠ 0 → (Tm.partyT k w).den ρ =
       Core.Rel.comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH := fun k w hk => by
     show Core.Rel.comp _ _ = _; rw [Tm.forestHylo_den w _ SF ρ hk (fun _ => by rw [Tm.partyX_den, Tm.chooseT_den])]; rfl
-  have hT : ∀ k i j w, k ≠ 0 → 1 ≠ k → j ≠ i → (Tm.cT N k i j w).den ρ =
-      Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) (ST (ρ 1 .long .long) (InU N))) := fun k i j w hk hk1 hij =>
-    Tm.forestHylo_den w _ _ ρ hk (fun X => by rw [Tm.tallyT_den N hN _ hij, Val.bind_ne hk1])
+  have hT : ∀ k w, k ≠ 0 → 1 ≠ k → (Tm.cT N k w).den ρ =
+      Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) (ST (ρ 1 .long .long) (InU N))) := fun k w hk hk1 =>
+    Tm.forestHylo_den w _ _ ρ hk (fun X => by rw [Tm.tallyT_den N hN _, Val.bind_ne hk1])
   have hcost : (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)).den ρ = Cost (ρ 1 .long .long) (InU N) :=
     Tm.costU_den N hN ρ _
   have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ∩ R.den ρ ≫ (R.den ρ)° :=
@@ -403,12 +401,12 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
   -- `win` reads the one value of `c`
   let CB := Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) (ST (ρ 1 .long .long) (InU N)))
   let W : Int64 → Prop := fun x => ∃ n, (∃ w1, CB x w1 ∧ InU N n ∧ InU N w1.1 ∧ n ≤ w1.1) ∧ ∃ w2, CB x w2 ∧ w2.2 = n
-  have hWd : ∀ k i j k' i' j' w w', k ≠ 0 → 1 ≠ k → j ≠ i → k' ≠ 0 → 1 ≠ k' → j' ≠ i' → ∀ x x',
-      (Tm.dom (Tm.winM N k i j k' i' j' w w')).den ρ x x' ↔ x = x' ∧ W x := by
-    intro k i j k' i' j' w w' a b e c d f x x'
+  have hWd : ∀ k k' w w', k ≠ 0 → 1 ≠ k → k' ≠ 0 → 1 ≠ k' → ∀ x x',
+      (Tm.dom (Tm.winM N k k' w w')).den ρ x x' ↔ x = x' ∧ W x := by
+    intro k k' w w' a b c d x x'
     rw [hD]
-    show (x = x' ∧ ∃ n, (Tm.winM N k i j k' i' j' w w').den ρ x n ∧ (Tm.winM N k i j k' i' j' w w').den ρ x' n) ↔ _
-    simp only [Tm.winM_den N ρ k i j k' i' j' w w' CB (hT k i j w a b e) (hT k' i' j' w' c d f)]
+    show (x = x' ∧ ∃ n, (Tm.winM N k k' w w').den ρ x n ∧ (Tm.winM N k k' w w').den ρ x' n) ↔ _
+    simp only [Tm.winM_den N ρ k k' w w' CB (hT k w a b) (hT k' w' c d)]
     constructor
     · rintro ⟨rfl, n, h, -⟩; exact ⟨rfl, n, h⟩
     · rintro ⟨rfl, n, h⟩; exact ⟨rfl, n, h, h⟩
@@ -422,11 +420,11 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
   -- `guests` as the least fixed point of its step
   let SR : Core.Rel Int64 Int64 := fun x m =>
     (W x ∧ ∃ k, ρ 0 .long .long k x ∧ ρ 0 .long .long m k) ∨ (¬ W x ∧ ρ 0 .long .long m x)
-  have hS : (Tm.stepT N k1 i1 j1 k2 i2 j2 k3 i3 j3 k4 i4 j4 w1 w2 w3 w4).den ρ = SR := by
+  have hS : (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4).den ρ = SR := by
     funext x m; apply propext
-    show ((∃ m1, (∃ m0, (Tm.dom (Tm.winM N k1 i1 j1 k2 i2 j2 w1 w2)).den ρ x m0 ∧ ρ 0 .long .long m1 m0) ∧ ρ 0 .long .long m m1) ∨
-      ∃ m0, (x = m0 ∧ ¬ (Tm.dom (Tm.winM N k3 i3 j3 k4 i4 j4 w3 w4)).den ρ x m0) ∧ ρ 0 .long .long m m0) ↔ SR x m
-    simp only [hWd k1 i1 j1 k2 i2 j2 w1 w2 hk1 hk1' hij1 hk2 hk2' hij2, hWd k3 i3 j3 k4 i4 j4 w3 w4 hk3 hk3' hij3 hk4 hk4' hij4]
+    show ((∃ m1, (∃ m0, (Tm.dom (Tm.winM N k1 k2 w1 w2)).den ρ x m0 ∧ ρ 0 .long .long m1 m0) ∧ ρ 0 .long .long m m1) ∨
+      ∃ m0, (x = m0 ∧ ¬ (Tm.dom (Tm.winM N k3 k4 w3 w4)).den ρ x m0) ∧ ρ 0 .long .long m m0) ↔ SR x m
+    simp only [hWd k1 k2 w1 w2 hk1 hk1' hk2 hk2', hWd k3 k4 w3 w4 hk3 hk3' hk4 hk4']
     constructor
     · rintro (⟨m1, ⟨_, ⟨rfl, hw⟩, h0⟩, h1⟩ | ⟨_, ⟨rfl, hw⟩, h0⟩)
       · exact .inl ⟨hw, m1, h0, h1⟩
@@ -434,15 +432,15 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
     · rintro (⟨hw, m1, h0, h1⟩ | ⟨hw, h0⟩)
       · exact .inl ⟨m1, ⟨x, ⟨rfl, hw⟩, h0⟩, h1⟩
       · exact .inr ⟨x, ⟨rfl, fun h => hw h.2⟩, h0⟩
-  have hstar : (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.stepT N k1 i1 j1 k2 i2 j2 k3 i3 j3 k4 i4 j4 w1 w2 w3 w4)).den ρ =
+  have hstar : (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4)).den ρ =
       UnderR SR° := by
-    show Prim.den (rowOf "star") .long .long [⟨.long, .long, (Tm.stepT N k1 i1 j1 k2 i2 j2 k3 i3 j3 k4 i4 j4 w1 w2 w3 w4).den ρ⟩] = _
+    show Prim.den (rowOf "star") .long .long [⟨.long, .long, (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4).den ρ⟩] = _
     rw [Prim.den_star, hS]; unfold UnderR; rw [Core.Rel.recip_recip]
   let G : Int64 → Int64 → Prop := fun x y => UnderR SR° x y ∧ W y
-  have hGd : ∀ x y, (Tm.guestsT N k1 i1 j1 k2 i2 j2 k3 i3 j3 k4 i4 j4 k5 i5 j5 k6 i6 j6 w1 w2 w3 w4 w5 w6).den ρ x y ↔ G x y := fun x y => by
-    show (∃ z, (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.stepT N k1 i1 j1 k2 i2 j2 k3 i3 j3 k4 i4 j4 w1 w2 w3 w4)).den ρ x z ∧
-      (Tm.dom (Tm.winM N k5 i5 j5 k6 i6 j6 w5 w6)).den ρ z y) ↔ _
-    rw [hstar]; simp only [hWd k5 i5 j5 k6 i6 j6 w5 w6 hk5 hk5' hij5 hk6 hk6' hij6]
+  have hGd : ∀ x y, (Tm.guestsT N k1 k2 k3 k4 k5 k6 w1 w2 w3 w4 w5 w6).den ρ x y ↔ G x y := fun x y => by
+    show (∃ z, (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4)).den ρ x z ∧
+      (Tm.dom (Tm.winM N k5 k6 w5 w6)).den ρ z y) ↔ _
+    rw [hstar]; simp only [hWd k5 k6 w5 w6 hk5 hk5' hk6 hk6']
     exact ⟨fun ⟨_, h, rfl, hw⟩ => ⟨h, hw⟩, fun ⟨h, hw⟩ => ⟨y, h, rfl, hw⟩⟩
   have hG : ∀ x y, G x y ↔ (W x ∧ (y = x ∨ ∃ k, ρ 0 .long .long k x ∧ ∃ g, ρ 0 .long .long g k ∧ G g y)) ∨
       (¬ W x ∧ ∃ k, ρ 0 .long .long k x ∧ G k y) := fun x y => by

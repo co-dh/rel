@@ -1,5 +1,6 @@
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.EstPoly
+import Rel.Programs.ListFix
 
 /-! FIXF-8a: a parametric object `obj G(X) = 1 + X×A×X` is a `PF` with numbered positions. `G(B)` is an object,
     `G(R)` its relator (`PF.map`), `μ(G)` the initial algebra (`Obj.fix`); `fix` of a position under `[ ]` is
@@ -19,7 +20,7 @@ rel_program fixObj where
     t : T ⟶ T ≜ 𝟙
     test inr G(r) = (r × 𝟙 × r) inr
 
-/-- error: line 26, col 21: μ(H): the position X is under [ ], a composite with the list functor T, which is no PF node; the position must be bare -/
+/-- error: line 27, col 21: μ(H): the position X is under [ ], a composite with the list functor T, which is no PF node; the position must be bare -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixObjList where
@@ -56,7 +57,7 @@ rel_program fixListNE where
     obj T = μ(G)
     idT : T ⟶ T ≜ 𝟙
 
-/-- error: line 65, col 15: μ(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list) -/
+/-- error: line 66, col 15: μ(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixListBad where
@@ -84,7 +85,7 @@ rel_program fixFold where
     test x 𝟙 sR = x sR
     test nil s1 = 𝟘
 
-/-- error: line 93, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
+/-- error: line 94, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldBare where
@@ -92,7 +93,7 @@ rel_program fixFoldBare where
     obj L(A, X) = 1 + (A×X)
     s : μ(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈ 𝟙
 
-/-- error: line 101, col 25: ⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈ -/
+/-- error: line 102, col 25: ⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈ -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldRight where
@@ -147,9 +148,54 @@ rel_program objRelator where
     theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
     theorem pClass : setify ⊑ P(𝟙) by Rel.Lang.Tm.pClass_den
 
+-- rule L (doc/def-call-cite.zh.typ §4): a body reading each parameter at most once is its expansion at a use, so `N(R S)`
+-- is `list(R S)`: a `by` lemma stated on the list map (a), a law cited without arguments (b) and `⊑` inside `N( )` (c)
+-- all pass; a read under a fold counts 2
+#guard (((Tm.prim mapRow : Tm (.arr .long) (.arr .long)).arg (Tm.var 2 : Tm .long .long)).uses 2) == 1
+#guard ((Tm.pBody (Tm.var 2 : Tm .long .long) (.var 2)).uses 2) == 2
+#guard ((Tm.fold (Tm.id : Tm .long .long) (Tm.var 2 : Tm (.prod .long .long) .long)).uses 2) == 2
+
+theorem Tm.meetLe_den (ρ : Val) :
+    Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm A B).meet (Tm.var 1))) (Tm.den ρ (Tm.var 0 : Tm A B)) :=
+  Core.Rel.inter_le_left _ _
+
+open Rel.Programs.prelude Rel.Programs.listFix in
+rel_program defCallCite where
+    obj N(A) = [A]
+    N(S : A ⟶ B) : N(A) ⟶ N(B) ≜ list(S)
+    theorem nComp(R : A ⟶ B, S : B ⟶ D) : N(R S) = N(R) N(S) by Rel.Lang.Tm.nComp_den
+    theorem nMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then N(R) ⊑ N(S) by Rel.Lang.Tm.nMono_den
+    theorem nConv(R : A ⟶ B) : N(R°) = N(R)° by Rel.Lang.Tm.nConv_den
+    theorem nId : N(𝟙) = 𝟙 by Rel.Lang.Tm.nId_den
+    theorem nFuse(R : A ⟶ B, S : B ⟶ D) : N(R) N(S) = N(R S) by Rel.Lang.Tm.Fcomp_den
+    theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.TestFixObj.Tm.meetLe_den
+    theorem nUnder(R : A ⟶ B, S : A ⟶ B) : N(R ∩ S) ⊑ N(R) := calc
+      N(R ∩ S)
+        ⊑ := meetLe(R, S)
+      N(R)
+    theorem nStep(R : A ⟶ B, S : B ⟶ D) : N(R) N(S) = N(R S) := calc
+      N(R) N(S)
+        = := Fcomp
+      N(R S)
+
+-- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
+/-- error: line 191, col 5: sqUnder: step at line 194, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le
+  (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0)), not (Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1)))).le
+  (Tm.den ρ ((Tm.var 0).comp (Tm.var 0))); no part of the step is the cited law (1/2 factors, 0 contexts:[]) -/
+#guard_msgs in
+open Rel.Programs.prelude in
+rel_program defCallTwice where
+    obj K = {a}
+    Sq(S : K ⟶ K) : K ⟶ K ≜ S S
+    theorem meetLe(R : K ⟶ K, S : K ⟶ K) : R ∩ S ⊑ R by Rel.Lang.TestFixObj.Tm.meetLe_den
+    theorem sqUnder(R : K ⟶ K, S : K ⟶ K) : Sq(R ∩ S) ⊑ Sq(R) := calc
+      Sq(R ∩ S)
+        ⊑ := meetLe(R, S)
+      Sq(R)
+
 -- architecture §7: without its converse row and its canonical row (iii) the definition is no relator; `nil ⊑ P(𝟙)`
 -- would be a vacuous (iii), `[0] {P(𝟙)} []` being false, so rows (i) and (ii) at `setify` do not stand in for it
-/-- error: line 157, col 5: `P` is the relator of `obj P` only with its laws (AOP §5.1) proved, and no theorem row states `P(R°) = P(R)°`; `P(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ P(𝟙)`, `ran(c) P(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
+/-- error: line 203, col 5: `P` is the relator of `obj P` only with its laws (AOP §5.1) proved, and no theorem row states `P(R°) = P(R)°`; `P(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ P(𝟙)`, `ran(c) P(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorLaws where
@@ -160,7 +206,7 @@ rel_program objRelatorLaws where
     theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den
     theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
 
-/-- error: line 168, col 5: `P` at line 168 is the relator of `obj P` at line 167: its type is [B] ⟶ C, and the relator of its parameters' types is P(B) ⟶ P(C) -/
+/-- error: line 214, col 5: `P` at line 214 is the relator of `obj P` at line 213: its type is [B] ⟶ C, and the relator of its parameters' types is P(B) ⟶ P(C) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where

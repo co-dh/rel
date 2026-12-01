@@ -47,10 +47,10 @@ def Tm.nilDef {A B : Obj} : Tm A (.arr B) := .lam .zero
 /-- `front(Q) ≜ Λ(∋ − ∋ (Q − Q°))`. -/
 def Tm.frontDef {B : Obj} (Q : Tm B B) : Tm (.arr B) (.arr B) := .lam (.diff .mem (.comp .mem (.diff Q (.conv Q))))
 
-/-- `est(Q) ≜ ∋ − (⟨∋,∋⟩(𝟙 − cor(Q ∪ 𝟙))π₁)`, with the call `cor(S) = dom(π₁S ∩ π₂)` as the prelude elaborates it (`S` the variable 2). -/
+/-- `est(Q) ≜ ∋ − (⟨∋,∋⟩(𝟙 − cor(Q ∪ 𝟙))π₁)`, with `cor(S) = dom(π₁S ∩ π₂)` expanded, as the prelude elaborates it:
+    `cor` reads `S` once (rule L). -/
 def Tm.estDef {B : Obj} (Q : Tm B B) : Tm (.arr B) B :=
-  .diff .mem (.comp (.comp (.pair .mem .mem) (.diff .id (.arg (.call [2] (.num `Rel.Programs.prelude.cor.form 1) none [B, B]
-    (.dom (.meet (.comp .outl (.var 2)) .outr))) (.join Q .id)))) .outl)
+  .diff .mem (.comp (.comp (.pair .mem .mem) (.diff .id (.dom (.meet (.comp .outl (.join Q .id)) .outr)))) .outl)
 
 /-- Pointwise `estDen`: `b` of `xs` unless some `c` of `xs` is outside `Q ∪ 𝟙` at `(b, c)`; from `Tm.est_den`. -/
 theorem Tm.estDef_row (ρ : Val) {B : Obj} (Q : Tm B B) : (Tm.estDef Q).den ρ = (Tm.est (pairTest Q)).den ρ := by

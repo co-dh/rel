@@ -141,10 +141,11 @@ set_option hygiene false in
 /-- The merge loop's state `((xs, ys), acc)`. -/
 local notation "𝕊" => Obj.prod (Obj.prod (Obj.arr B) (Obj.arr B)) (Obj.arr B)
 
-/-- `merge(Q)` as the prelude elaborates it: the calls `a`, `b`, `l` of its `where` around the clocked `loop`, the
+/-- `merge(Q)` as the prelude elaborates it: the calls `b`, `l` of its `where` around the clocked `loop` (`a`, read once
+    as `b`'s argument, and `cor` are expanded, rule L), the
     state `S = ((xs, ys), acc)`; `.var 4 : S ⟶ S` is `l`, `.var 2`, `.var 3 : S ⟶ B` are `a`, `b`, `.var 1` is `Q`. -/
 def Tm.mergeDef {B : Obj} (Q : Tm B B) : Tm (.prod (.arr B) (.arr B)) (.arr B) :=
-  .arg (.arg (.call [2, 1] `a none [] (.arg (.arg (.arg (.call [3, 2, 1] `b none []
+  .arg (.arg (.arg (.call [3, 2, 1] `b none []
       (.arg (.arg (.arg (.arg (.call [4, 3, 2, 1] `l none []
         (.comp (.comp (.pair (.pair .id Tm.nil) (.prim (rowOf "cat")) : Tm (.prod (.arr B) (.arr B)) (.prod 𝕊 (.arr B))) (.arg (.prim (rowOf "loop") : Tm (.prod 𝕊 (.arr B)) 𝕊)
           (.comp (.outl : Tm (.prod 𝕊 B) 𝕊) (.join
@@ -159,14 +160,12 @@ def Tm.mergeDef {B : Obj} (Q : Tm B B) : Tm (.prod (.arr B) (.arr B)) (.arr B) :
                   "000000000000008001000000000000000a0000000000000000"])))
                 (.comp (.pair .outr (.var 3 : Tm 𝕊 B)) (.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))))))))) .outr))
         (.join (.dom (.comp (.pair (.var 2 : Tm 𝕊 B) (.var 3))
-            (.arg (.call [2] `Rel.Programs.prelude.cor (some `Rel.Programs.prelude.cor.conv) [B, B]
-              (.dom (.meet (.comp .outl (.var 2 : Tm B B)) .outr))) (.var 1 : Tm B B))))
+            (.dom (.meet (.comp .outl (.var 1 : Tm B B)) .outr))))
           (.diff (.dom (.var 2 : Tm 𝕊 B))
             (.dom (.var 3 : Tm 𝕊 B)))))
         (.var 3 : Tm 𝕊 B)) (.var 2 : Tm 𝕊 B))
         (.var 1 : Tm B B)))
       (.comp (.comp .outl .outr) Tm.headAt : Tm 𝕊 B))
-      (.var 2 : Tm 𝕊 B)) (.var 1 : Tm B B)))
     (.comp (.comp .outl .outl) Tm.headAt : Tm 𝕊 B)) Q
 
 theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.arr B) (Obj.arr B)).El)

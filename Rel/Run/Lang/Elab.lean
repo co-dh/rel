@@ -520,14 +520,15 @@ inductive Pre
       `ts` says so (`Form`); `body` the constant's body at its placeholders `ph` (`Once.ph`), `ks` the variables the
       arguments bind (`Once.binds`), `cv` its converse's constant (`Tm.call`); `tst`: `c` is the pair test
       of a body that only tests (§a). `alt` the definition's body expanded at the use, which every analysis reads and
-      `build` does not. -/
+      `build` runs where the constant does not serve the call or `body` reads each parameter at most once (rule L,
+      `Tm.uses`). -/
   | call (pos : Pos) (c : Lean.Name) (us : List (OTy × Bool × Bool)) (args : List Pre) (ts : List Bool) (alt : Pre)
       (a b : OTy)
       (ks : List Nat) (ph : List Rel.QAtomicType) (body : Res) (cv : Option Lean.Name) (tst : Bool)
   /-- The definition `c`'s body elaborated at the use once, each parameter the variable of `ks` (`Tm.call`), applied to
       `args`, each built once (`Code.args`): `cl` with every parameter read closed, `od` with every one run on
       demand. `alt` the expansion, the arguments put in place of the variables, which every analysis reads and
-      `build` runs where the call does not build. -/
+      `build` runs where the call does not build or the body reads each parameter at most once (rule L, `Tm.uses`). -/
   | callE (pos : Pos) (c : String) (ks : List Nat) (args : List Pre) (alt cl od : Pre) (a b : OTy)
 
 instance : Inhabited Pre := ⟨.id (.base "")⟩
@@ -2979,6 +2980,17 @@ partial def Tm.reads (k : Nat) : {A B : Obj} → Tm A B → List Res
   | _, _, .nu j S b => S.reads k ++ if j == k then [] else b.reads k
   | _, _, t => t.parts.flatMap fun ⟨_, _, c⟩ => c.reads k
 
+/-- How often `t` reads the variable `k`, scoped as `Tm.reads`: a read under a fold, `μ`, `ν` or `hylo` counts 2, since
+    those read their parts each round. A definition reading each parameter at most once is its expansion at a use
+    (rule L, `doc/def-call-cite.zh.typ` §4): copying the argument recomputes nothing. -/
+partial def Tm.uses (k : Nat) : {A B : Obj} → Tm A B → Nat
+  | _, _, .var j => if j == k then 1 else 0
+  | _, _, .mu j _ _ b | _, _, .hylo j _ b => if j == k then 0 else 2 * b.uses k
+  | _, _, .nu j S b => 2 * (S.uses k + if j == k then 0 else b.uses k)
+  | _, _, .fold e S => 2 * (e.uses k + S.uses k)
+  | _, _, .foldr e S => 2 * (e.uses k + S.uses k)
+  | _, _, t => (t.parts.map fun ⟨_, _, c⟩ => c.uses k).sum
+
 /-- Whether `t` orders by `<`, `≤` or `asc`, a call's body included: built at placeholders it holds the number order,
     which is no order of the texts at `sym` (`symOrd`). -/
 partial def Tm.ordered : {A B : Obj} → Tm A B → Bool
@@ -3245,6 +3257,9 @@ def build (δ : Dem) : Pre → Except Err Res
     -- a body that orders, called at `sym`: the constant holds the number order (`Tm.instObj` refuses it there), so the
     -- expansion runs, where `symOrd` builds the order of the texts from the dictionary, or says it is missing
     if t.2.2.ordered && us.any fun (u, _, _) => (toObj objs mc dp u).toOption == some (.atom .sym) then return ← build δ q
+    -- a body reading each parameter (the last `xs.length` of `ks`, `Once.binds`) at most once: copying an argument
+    -- recomputes nothing, so the use is the expansion (rule L)
+    if !xs.isEmpty && (ks.drop (ks.length - xs.length)).all (t.2.2.uses · ≤ 1) then return ← build δ q
     -- the constant took a numeral at an object variable as the number; the expansion has it at the call's object
     q.lits.forM fun (p, a, b, ps, d) => if d.isSome then discard (litRes objs mc dp p a b ps d) else pure ()
     let A ← toObj objs mc dp a; let B ← toObj objs mc dp b
@@ -3272,6 +3287,9 @@ def build (δ : Dem) : Pre → Except Err Res
       -- is built under the bit of each argument, so the call needs keys only where its expansion does
       let δ' := (ks.zip rs).foldr (fun (k, r) δ' => δ'.bind k (r.2.2.dem δ [])) δ
       let ⟨A', B', t⟩ ← if dem then build δ' od else build δ' cl
+      -- a body reading each parameter at most once: copying an argument recomputes nothing, so the use is the
+      -- expansion (rule L); its error is the use's
+      if !ks.isEmpty && ks.all (t.uses · ≤ 1) then return ← build δ alt
       let u ← callNode dp (.mkSimple c) ks rs t
       if u.dem δ [] != t.dem δ' [] then internal dp s!"`{c}`'s call and its body differ in dem"
       if h : A' = A ∧ B' = B then pure ⟨A, B, h.1 ▸ h.2 ▸ u⟩

@@ -13,16 +13,16 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- `R;H ⊑ R` for `R;H ≜ R ∩ (R° ⇒ H)`. -/
-theorem Tm.rh_le_r_den {A : Obj} {R H : Tm A A} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
-    (Tm.meet R (Tm.implC c cv os R.conv H)).den ρ ⊑ R.den ρ :=
+theorem Tm.rh_le_r_den {A : Obj} {R H : Tm A A} (ρ : Val) :
+    (Tm.meet R (Tm.implC R.conv H)).den ρ ⊑ R.den ρ :=
   Core.Rel.le_iff.2 fun a b h => (show _ ∧ _ from h).1
 
 /-- `R ∩ H ⊑ R;H`. -/
-theorem Tm.inter_le_rh_den {A : Obj} {R H : Tm A A} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
-    (Tm.meet R H).den ρ ⊑ (Tm.meet R (Tm.implC c cv os R.conv H)).den ρ :=
+theorem Tm.inter_le_rh_den {A : Obj} {R H : Tm A A} (ρ : Val) :
+    (Tm.meet R H).den ρ ⊑ (Tm.meet R (Tm.implC R.conv H)).den ρ :=
   Core.Rel.le_iff.2 fun a b h => by
     obtain ⟨hr, hh⟩ := (show _ ∧ _ from h)
-    exact ⟨hr, (Tm.implC_den c cv os R.conv H ρ a b).2 (Or.inr hh)⟩
+    exact ⟨hr, (Tm.implC_den R.conv H ρ a b).2 (Or.inr hh)⟩
 
 /-- `(𝟙×R)(T×𝟙)K = (T×R)K`: the two products act on disjoint halves of the pair. -/
 theorem Tm.new_eq_cons_den {X Y Z V W : Obj} {T : Tm X V} {R : Tm Y Z} {K : Tm (.prod V Z) W} (ρ : Val) :

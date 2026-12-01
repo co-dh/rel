@@ -96,7 +96,7 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
   card(c-run, [闭项只算一次 ✅ 9568571，`GenK.memo_sound`（原：草稿，待审）])[闭项的值不随上下文变：由下面的 `rep (f ⟨K, L⟩) = K ≫ R ≫ L`，取空边界得 `rep (f {}) = R`。
     所以一个不需要边界的闭项（有限：旧记号 `Tm.dem = false`）在共享常量处求值一次，存成 `force` 后的值（`tab` 或 `bits`）（`GenK.memo`）；
     需要边界的闭项（`𝟙`、`≤`、`⊤` 等无限关系）仍是 `lazy`，在每个上下文里按边界求值。否则一个闭的 `lazy` 值在 `fold` 的每一轮重算。
-    开项（读变量的部分）不共享，但每次绑定只算一次：定义的实参与 `where` 项经 `call`/`arg` 绑定，体读多少次都不重算。],
+    开项（读变量的部分）不共享，但每次绑定只算一次：定义的实参与 `where` 项经 `call`/`arg` 绑定，体读多少次都不重算；体只读一次的参数不绑定，使用处是展开（规则 L）。],
   card(c-run, [需要几侧边界])[`succ`（函数）：`dom` 已知即返回 `tab`。`leq`：`Λ(leq)(3) = {3,4,…}` 无限，
     `dom` 与 `ran` 都已知才返回 `tab (K ≫ leq ≫ L)`。`⊤`：`K × L`。],
   card(c-run, [对的需求 `pairs`])[`T ∩ R`、`T − R` 把 `T` 自己作为 `pairs` 交给 `R`：`rep (f ⟨K, L, P⟩) ∩ P = (K ≫ R ≫ L) ∩ P`。
@@ -180,6 +180,8 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
   得到 `call`，实参经 `arg` 各算一次、由 `Code.args` 绑定（`Elab.callOf`、`Pre.callE`）；`where x ≜ e` 同样是一个参数的
   `call`，`e` 为其实参（体里其它在作用域内的名字也作为参数传入，因为 `call` 的体只读自己的参数）。`build` 先建这个
   `call`，建不成（体要整读某参数、实参只能按对测试）时退回展开；分析（`numCheck`、`settleOpen`、极性）读展开。
+  规则 L：体把每个参数至多读一次（`Tm.uses`，位于 `fold` `foldr` `μ` `ν` `hylo` 之下的读记 2）时，使用处就是展开，不建 `call`，
+  因为复制实参不重算任何东西（`doc/def-call-cite.zh.typ`）；零元定义的 `call` 是共享槽，不受影响。
 
 #tbl(c-syn, (auto, 1fr), ([组], [构造子]),
   [allegory], [`id` `comp` `conv` `meet` `join` `zero` `top`；`dom` `ran` 是定义（`Tm.dom` `Tm.ran`，造 `.arg (.prim r) R`，含义 `Tm.dom_den` `Tm.ran_den`），行 `dom` `ran`（`domRow` `ranRow`，互为 `conv`）是它们的 fused 行],
