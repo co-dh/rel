@@ -127,6 +127,7 @@ def ValsB.gather (m : USize) (ix : Enc) : {o : Bool} → {A : Obj} → {n : USiz
   | _, .atom _, _, x => ColB.gather m ix x
   | _, .prod _ _, _, x => do pure (← ValsB.gather m ix x.1, ← ValsB.gather m ix x.2)
   | _, .arr _, _, ⟨c, lo, hi, f⟩ => do pure ⟨c, ← ColB.gather m ix lo, ← ColB.gather m ix hi, f⟩
+  | _, .set _, _, ⟨c, lo, hi, f⟩ => do pure ⟨c, ← ColB.gather m ix lo, ← ColB.gather m ix hi, f⟩
   | _, .sum _ _, _, s => match ValsB.view s with
     | .opt h x => do pure (ValsB.ofOpt h (← Opt.gather m ix x))
     | .gen h tag x y =>

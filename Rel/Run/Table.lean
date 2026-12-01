@@ -180,6 +180,7 @@ def fillBad (dir : String) : {o : Bool} → {A : Obj} → {n : USize} → String
   | _, .atom _, _, p, own, x => colFill (file dir p) own x
   | _, .prod _ _, _, p, own, x => do fillBad dir (p ++ ".1") own x.1; fillBad dir (p ++ ".2") own x.2
   | _, .arr _, _, p, own, ⟨_, lo, hi, _⟩ => cellsFill dir p own lo hi
+  | _, .set _, _, p, own, ⟨_, lo, hi, _⟩ => cellsFill dir p own lo hi
   | _, .one, _, _, _, _ => pure ()
   | _, .fix F, _, p, own, ⟨_, lo, hi, d, f⟩ => do cellsFill dir p own lo hi; checkTrees dir p own F lo hi d f
   | _, .sum a b, _, p, own, s => sumFill dir p own (fun q w x => fillBad (o := true) (A := a) dir q w x)
@@ -445,6 +446,7 @@ def stored : Obj → Obj
   | .atom t => .atom t
   | .prod a b => .prod (stored a) (stored b)
   | .arr b => .arr (stored b)
+  | .set b => .set (stored b)
   | .sum a b => match Obj.band a b with
     | some t => .atom t
     | none => .sum (stored a) (stored b)
@@ -535,6 +537,7 @@ def symIn : Obj → Bool
   | .atom t => decide (t = .sym)
   | .prod a b | .sum a b => symIn a || symIn b
   | .arr a => symIn a
+  | .set a => symIn a
   | .one => false
   | .fix F => Lang.PF.symIn F
 /-- `symIn` of the constants of `F`: the shape rows hold a symbol where a constant's side does. -/

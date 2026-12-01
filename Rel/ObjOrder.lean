@@ -15,57 +15,6 @@ namespace Rel
 
 open Tab Rel.Dep Rel.Kernel
 
-/-- A fixed-width atom's key: the order code `kasc` sorts by (`ascOrd`) of its stored bits (`Column.bitsOf`), one to
-    one on those bits (`ordCode_inj`), so a float's NaNs and zeros are as many keys as bit patterns (PLAN decision G). -/
-def atomKey (a : QAtom) : List Nat := match ascOrd a.type with
-  | some f => [(f (Column.bitsOf a)).toNat]
-  | none => []
-
-mutual
-/-- The key of an element, a list of naturals compared lexicographically (`Obj.lt`). At a fixed-width atom it is
-    `atomKey` (a symbol at its id, ordered as `i64`). Each key is
-    self-delimiting (`Obj.key_prefix`), so a pair's key is its components' keys side by side and orders
-    them lexicographically; an array's elements each follow a `1` and the array ends in `0`, so a proper
-    prefix sorts first; a sum's tag leads, `inl` before `inr`. A `fix F` element is keyed as the array of its
-    preorder shape rows (`Lang.PF.shKey`), the order of its `cells` key. A general atom has no kernel order
-    (`orderKind .general = none`) and keys as `[]`: all general atoms tie. -/
-def Obj.key : (A : Obj) → A.El → List Nat
-  | .atom .u1, x => atomKey (.u1 (x : Bool))
-  | .atom .u8, x => atomKey (.u8 (x : UInt8))
-  | .atom .char, x => atomKey (.char (x : UInt8))
-  | .atom .i8, x => atomKey (.i8 (x : Int8))
-  | .atom .i16, x => atomKey (.i16 (x : Int16))
-  | .atom .i32, x => atomKey (.i32 (x : Int32))
-  | .atom .date, x => atomKey (.date (x : Int32))
-  | .atom .i64, x => atomKey (.i64 (x : Int64))
-  | .atom .datetime, x => atomKey (.datetime (x : Int64))
-  | .atom .f32, x => atomKey (.f32 (x : UInt32))
-  | .atom .f64, x => atomKey (.f64 (x : UInt64))
-  | .atom .sym, x => atomKey (.sym (x : UInt64))
-  | .atom .general, _ => []
-  | .prod a b, (x, y) => a.key x ++ b.key y
-  | .arr b, xs => (xs : List b.El).foldr (fun x k => 1 :: b.key x ++ k) [0]
-  | .sum a _, .inl x => 0 :: a.key x
-  | .sum _ b, .inr y => 1 :: b.key y
-  | .one, () => []
-  | .fix F, l => (l.1 : List F.Sh.1).foldr (fun s k => 1 :: F.shKey s ++ k) [0]
-/-- The key of a shape row of `F`, as `Obj.key` of `F(1)`: a constant by its object's key, a sum's tag first (a band's
-null `inl` first), a product its components' keys side by side, `1` and `X` nothing. -/
-def Lang.PF.shKey : {b : Bool} → (F : Lang.PF Obj b) → F.Sh.1 → List Nat
-  | _, .one, _ => []
-  | _, .const A, x => A.key x
-  | _, .X _, _ => []
-  | _, .sum f g _, x => match (x : Sum f.Sh.1 g.Sh.1) with
-    | .inl x => 0 :: f.shKey x
-    | .inr y => 1 :: g.shKey y
-  | _, .prod f g _, x => f.shKey (x : f.Sh.1 × g.Sh.1).1 ++ g.shKey (x : f.Sh.1 × g.Sh.1).2
-end
-
-/-- q's `asc` order on `A`: `x` before `y`, the lexicographic order of their keys (`Obj.key`). -/
-def Obj.lt (A : Obj) (x y : A.El) : Prop := A.key x < A.key y
-
-instance (A : Obj) (x y : A.El) : Decidable (A.lt x y) := inferInstanceAs (Decidable (A.key x < A.key y))
-
 theorem Obj.lt_irrefl (A : Obj) (x : A.El) : ¬ A.lt x x := List.lt_irrefl _
 
 

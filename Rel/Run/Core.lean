@@ -12,6 +12,7 @@ public import Rel.KernelSpec.Alp
 public import Rel.KernelSpec.SymFind
 public import Rel.KernelSpec.Gather
 public import Rel.KernelSpec.Closure
+public import Rel.Kernel.Asc
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -450,6 +451,9 @@ inductive Obj
   | one
   /-- `fix F = μX. F(X)` (architecture §8.2 P1 = U): an element is the preorder rows of one tree (`Obj.El`). -/
   | fix (F : Lang.PF Obj true)
+  /-- The finite power object `P(b)` (`doc/set-type.zh.typ`): an element is a set of `b`, stored as the ascending
+      array of its members, the columns of `arr b`. -/
+  | set (b : Obj)
 
 instance : Coe QAtomicType Obj := ⟨.atom⟩
 
@@ -537,9 +541,63 @@ theorem treeNeed_split {S : Type} (ar : S → Nat) : ∀ (l : List S) (k : Nat),
         simpa using this
       · exact hok t (List.mem_of_mem_drop ht)
 
+/-- A fixed-width atom's key: the order code `kasc` sorts by (`ascOrd`) of its stored bits (`Column.bitsOf`), one to
+    one on those bits (`ordCode_inj`), so a float's NaNs and zeros are as many keys as bit patterns (PLAN decision G). -/
+def atomKey (a : QAtom) : List Nat := match Kernel.ascOrd a.type with
+  | some f => [(f (Column.bitsOf a)).toNat]
+  | none => []
+
+/-- The key of an atom of `t` (`atomKey`), for the scaffold `Obj.ElK`, which cannot name `Obj.key`. -/
+def atomKeyAt : (t : QAtomicType) → Carrier t → List Nat
+  | .u1, x => atomKey (.u1 x)
+  | .u8, x => atomKey (.u8 x)
+  | .char, x => atomKey (.char x)
+  | .i8, x => atomKey (.i8 x)
+  | .i16, x => atomKey (.i16 x)
+  | .i32, x => atomKey (.i32 x)
+  | .date, x => atomKey (.date x)
+  | .i64, x => atomKey (.i64 x)
+  | .datetime, x => atomKey (.datetime x)
+  | .f32, x => atomKey (.f32 x)
+  | .f64, x => atomKey (.f64 x)
+  | .sym, x => atomKey (.sym x)
+  | .general, _ => []
+
+/-- A carrier with its key. -/
+abbrev KT := (T : Type) × (T → List Nat)
+
+/-- The order of the keyed carrier `p`, read at a type `T` that is `p`'s carrier: how `Obj.El (.set b)` names `b`'s
+    order before `Obj.key` exists (`Obj.ordVia_iff`). -/
+def ordVia (p : KT) (T : Type) (x y : T) : Prop := ∃ h : T = p.1, p.2 (cast h x) < p.2 (cast h y)
+
+mutual
+/-- The El-free scaffold: each object's carrier with its key in one recursion (no type here names `Obj.El`), only the
+    source of the order `Obj.El (.set b)` stores; `Obj.bridge` ties it to `Obj.El` and `Obj.key`. -/
+def Obj.ElK : Obj → KT
+  | .atom t => ⟨Carrier t, atomKeyAt t⟩
+  | .prod a b => ⟨a.ElK.1 × b.ElK.1, fun p => a.ElK.2 p.1 ++ b.ElK.2 p.2⟩
+  | .arr b => ⟨List b.ElK.1, fun xs => xs.foldr (fun x k => 1 :: b.ElK.2 x ++ k) [0]⟩
+  | .sum a b => ⟨Sum a.ElK.1 b.ElK.1, Sum.elim (fun x => 0 :: a.ElK.2 x) (fun y => 1 :: b.ElK.2 y)⟩
+  | .one => ⟨Unit, fun _ => []⟩
+  | .fix F => ⟨{l : List F.ShK.1 // TreeOK F.ShK.2.1 l}, fun l => l.1.foldr (fun s k => 1 :: F.ShK.2.2 s ++ k) [0]⟩
+  | .set b => ⟨{l : List b.ElK.1 // l.Pairwise (ordVia b.ElK b.ElK.1)},
+      fun s => s.1.foldr (fun x k => 1 :: b.ElK.2 x ++ k) [0]⟩
+
+/-- The scaffold of `Lang.PF.Sh` with the shape key (`Lang.PF.shKey`). -/
+def Lang.PF.ShK : {b : Bool} → Lang.PF Obj b → (S : Type) × (S → Nat) × (S → List Nat)
+  | _, .one => ⟨Unit, fun _ => 0, fun _ => []⟩
+  | _, .const A => ⟨A.ElK.1, fun _ => 0, A.ElK.2⟩
+  | _, .X _ => ⟨Unit, fun _ => 1, fun _ => []⟩
+  | _, .sum f g _ => ⟨Sum f.ShK.1 g.ShK.1, Sum.elim f.ShK.2.1 g.ShK.2.1,
+      Sum.elim (fun x => 0 :: f.ShK.2.2 x) (fun y => 1 :: g.ShK.2.2 y)⟩
+  | _, .prod f g _ => ⟨f.ShK.1 × g.ShK.1, fun p => f.ShK.2.1 p.1 + g.ShK.2.1 p.2,
+      fun p => f.ShK.2.2 p.1 ++ g.ShK.2.2 p.2⟩
+end
+
 mutual
 /-- An element of a side: a tuple of its atoms' elements; of `fix F`, the preorder shape rows of one tree
-    (`TreeOK`), the `d` column of the stored layout being determined by them. -/
+    (`TreeOK`), the `d` column of the stored layout being determined by them; of `set b`, the strictly ascending
+    list of its members (`Obj.set_pw`: the order is `Obj.lt`), one list per finite set. -/
 @[reducible] def Obj.El : Obj → Type
   | .atom t => Carrier t
   | .prod a b => a.El × b.El
@@ -547,6 +605,7 @@ mutual
   | .sum a b => Sum a.El b.El
   | .one => Unit
   | .fix F => {l : List F.Sh.1 // TreeOK F.Sh.2 l}
+  | .set b => {l : List b.El // l.Pairwise (ordVia b.ElK b.El)}
 
 /-- The shape row type `El(F(1))` of `F` with its count of `X` places: one function, since the count's type names
     the row type. -/
@@ -559,6 +618,101 @@ mutual
 end
 
 mutual
+/-- The key of an element, a list of naturals compared lexicographically (`Obj.lt`). At a fixed-width atom it is
+    `atomKey` (a symbol at its id, ordered as `i64`). Each key is
+    self-delimiting (`Obj.key_prefix`), so a pair's key is its components' keys side by side and orders
+    them lexicographically; an array's elements each follow a `1` and the array ends in `0`, so a proper
+    prefix sorts first; a sum's tag leads, `inl` before `inr`. A `fix F` element is keyed as the array of its
+    preorder shape rows (`Lang.PF.shKey`), the order of its `cells` key; a set as the array of its members. A general
+    atom has no kernel order (`orderKind .general = none`) and keys as `[]`: all general atoms tie. -/
+def Obj.key : (A : Obj) → A.El → List Nat
+  | .atom .u1, x => atomKey (.u1 (x : Bool))
+  | .atom .u8, x => atomKey (.u8 (x : UInt8))
+  | .atom .char, x => atomKey (.char (x : UInt8))
+  | .atom .i8, x => atomKey (.i8 (x : Int8))
+  | .atom .i16, x => atomKey (.i16 (x : Int16))
+  | .atom .i32, x => atomKey (.i32 (x : Int32))
+  | .atom .date, x => atomKey (.date (x : Int32))
+  | .atom .i64, x => atomKey (.i64 (x : Int64))
+  | .atom .datetime, x => atomKey (.datetime (x : Int64))
+  | .atom .f32, x => atomKey (.f32 (x : UInt32))
+  | .atom .f64, x => atomKey (.f64 (x : UInt64))
+  | .atom .sym, x => atomKey (.sym (x : UInt64))
+  | .atom .general, _ => []
+  | .prod a b, (x, y) => a.key x ++ b.key y
+  | .arr b, xs => (xs : List b.El).foldr (fun x k => 1 :: b.key x ++ k) [0]
+  | .sum a _, .inl x => 0 :: a.key x
+  | .sum _ b, .inr y => 1 :: b.key y
+  | .one, () => []
+  | .fix F, l => (l.1 : List F.Sh.1).foldr (fun s k => 1 :: F.shKey s ++ k) [0]
+  | .set b, s => (s.1 : List b.El).foldr (fun x k => 1 :: b.key x ++ k) [0]
+/-- The key of a shape row of `F`, as `Obj.key` of `F(1)`: a constant by its object's key, a sum's tag first (a band's
+null `inl` first), a product its components' keys side by side, `1` and `X` nothing. -/
+def Lang.PF.shKey : {b : Bool} → (F : Lang.PF Obj b) → F.Sh.1 → List Nat
+  | _, .one, _ => []
+  | _, .const A, x => A.key x
+  | _, .X _, _ => []
+  | _, .sum f g _, x => match (x : Sum f.Sh.1 g.Sh.1) with
+    | .inl x => 0 :: f.shKey x
+    | .inr y => 1 :: g.shKey y
+  | _, .prod f g _, x => f.shKey (x : f.Sh.1 × g.Sh.1).1 ++ g.shKey (x : f.Sh.1 × g.Sh.1).2
+end
+
+/-- q's `asc` order on `A`: `x` before `y`, the lexicographic order of their keys (`Obj.key`). -/
+def Obj.lt (A : Obj) (x y : A.El) : Prop := A.key x < A.key y
+
+instance (A : Obj) (x y : A.El) : Decidable (A.lt x y) := inferInstanceAs (Decidable (A.key x < A.key y))
+
+/-- The `.set` case of `Obj.bridge`, over any keyed carrier `p` that is `⟨T, k⟩` (a `rw` cannot abstract `b.ElK` under
+    `(set b).key`). -/
+theorem setK (p : KT) (T : Type) (k : T → List Nat) (e : p = ⟨T, k⟩) :
+    (⟨{l : List p.1 // l.Pairwise (ordVia p p.1)}, fun s => s.1.foldr (fun x acc => 1 :: p.2 x ++ acc) [0]⟩ : KT)
+      = ⟨{l : List T // l.Pairwise (ordVia p T)}, fun s => s.1.foldr (fun x acc => 1 :: k x ++ acc) [0]⟩ := by
+  subst e; rfl
+
+mutual
+/-- **The scaffold is `El` with `key`**: the one theorem that ties `Obj.ElK`'s repeated clauses to `Obj.El`,
+    `Obj.key`. -/
+theorem Obj.bridge : (A : Obj) → A.ElK = ⟨A.El, A.key⟩
+  | .atom t => congrArg (Sigma.mk _) (funext fun x => by cases t <;> rfl)
+  | .prod a b => by
+    rw [Obj.ElK, Obj.bridge a, Obj.bridge b]; exact congrArg (Sigma.mk _) (funext fun ⟨_, _⟩ => rfl)
+  | .arr b => by rw [Obj.ElK, Obj.bridge b]; rfl
+  | .sum a b => by
+    rw [Obj.ElK, Obj.bridge a, Obj.bridge b]; exact congrArg (Sigma.mk _) (funext fun x => by cases x <;> rfl)
+  | .one => congrArg (Sigma.mk _) (funext fun ⟨⟩ => rfl)
+  | .fix F => by rw [Obj.ElK, Lang.PF.shBridge F]; rfl
+  | .set b => setK b.ElK b.El b.key (Obj.bridge b)
+/-- `Obj.bridge` for shape rows. -/
+theorem Lang.PF.shBridge : {c : Bool} → (F : Lang.PF Obj c) → F.ShK = ⟨F.Sh.1, F.Sh.2, F.shKey⟩
+  | _, .one => rfl
+  | _, .const A => by rw [Lang.PF.ShK, Obj.bridge A]; rfl
+  | _, .X _ => rfl
+  | _, .sum f g _ => by
+    rw [Lang.PF.ShK, Lang.PF.shBridge f, Lang.PF.shBridge g]
+    exact congrArg (Sigma.mk _) (congrArg (Prod.mk _) (funext fun x => by cases x <;> rfl))
+  | _, .prod f g _ => by rw [Lang.PF.ShK, Lang.PF.shBridge f, Lang.PF.shBridge g]; rfl
+end
+
+/-- The set carrier's order is `Obj.lt`. -/
+theorem Obj.ordVia_iff (b : Obj) (x y : b.El) : ordVia b.ElK b.El x y ↔ b.lt x y := by
+  rw [Obj.bridge b]; exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨rfl, h⟩⟩
+
+theorem Obj.set_pw (b : Obj) (l : List b.El) : l.Pairwise (ordVia b.ElK b.El) ↔ l.Pairwise b.lt :=
+  ⟨fun h => h.imp fun h => (b.ordVia_iff _ _).1 h, fun h => h.imp fun h => (b.ordVia_iff _ _).2 h⟩
+
+/-- The set whose ascending list is `l`: with `Obj.set_sorted` and `Obj.setRd`, the only places the scaffold's order is
+    seen. -/
+def Obj.setOf (b : Obj) (l : List b.El) (h : l.Pairwise b.lt) : (Obj.set b).El := ⟨l, (b.set_pw l).2 h⟩
+
+theorem Obj.set_sorted {b : Obj} (s : (Obj.set b).El) : s.1.Pairwise b.lt := (b.set_pw s.1).1 s.2
+
+/-- The set whose members are the rows `l`, the empty set where they do not ascend: the one reading of a `set b` cell,
+    as `Obj.treeOf` reads a `fix F` cell. -/
+def Obj.setRd (b : Obj) (l : List b.El) : (Obj.set b).El :=
+  if h : l.Pairwise b.lt then b.setOf l h else b.setOf [] .nil
+
+mutual
 /-- The element a row reads where its side holds no value at all (a side of `0` values), the one position no
     clamp can land in: what a gather past the side reads — an atom's `default` (q's null), an empty array, a
     sum's `inl` of its left side's own. -/
@@ -569,6 +723,7 @@ def Obj.dflt : (A : Obj) → A.El
   | .sum a _ => .inl a.dflt
   | .one => ()
   | .fix F => ⟨[(F.base rfl).1], by simp [TreeOK, treeNeed, (F.base rfl).2]⟩
+  | .set b => b.setOf [] .nil
 
 /-- A row of `F` with no `X` place (`F` has one: its index), the leaf of the default tree `Obj.dflt (fix F)`. -/
 def Lang.PF.base : {c : Bool} → (F : Lang.PF Obj c) → c = true → {s : F.Sh.1 // F.Sh.2 s = 0}
@@ -679,6 +834,8 @@ mutual
   -- the fields of `arr` (architecture §8.7): the cell `i` is the slice `[lo i, hi i)` of the `m` preorder shape rows,
   -- the payload being their `d` column (the child counts) and the columns of `F`'s shapes
   | .fix F, n => (m : USize) × ColB o .i64 n × ColB o .i64 n × Arr .i64 m × Lang.PF.Cols false F m
+  -- the columns of `arr b`: a set is stored as its ascending array
+  | .set b, n => (m : USize) × ColB o .i64 n × ColB o .i64 n × ValsB false b m
 
 /-- The columns of `m` shape rows of `F` (`Lang.PF.Sh`): `X` and `1` hold nothing, a constant its object's side, a sum
     its band or its tag and two summands, a product both. `b` is the index of `F`, so a sum reads `F.app .one`'s band. -/
@@ -785,6 +942,7 @@ def ValsB.row : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Fin
       (fun y j => ValsB.row (o := true) (A := b) y j) i (ValsB.view s)
   | _, .one, _, _, _ => ()
   | _, .fix F, _, ⟨_, lo, hi, _, f⟩, i => Obj.treeOf F (sliceRows lo hi i (Lang.PF.row f))
+  | _, .set b, _, ⟨_, lo, hi, f⟩, i => Obj.setRd b (sliceRows lo hi i (ValsB.row f))
 /-- The shape row `i` of the columns `x` of `F`, as `ValsB.row` reads a `fix F` payload. -/
 def Lang.PF.row : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Fin n.toNat → F.Sh.1
   | _, _, .one, _, _, _ => ()
@@ -836,6 +994,7 @@ def ValsB.rowsImpl : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n �
       (fun y => ValsB.rowsImpl (o := true) (A := b) y) a.dflt b.dflt (ValsB.view s)
   | _, .one, n, _ => Array.replicate n.toNat ()
   | _, .fix F, _, ⟨_, lo, hi, _, f⟩ => (sliceRowsImpl (Lang.PF.rowsImpl f) lo hi).map (Obj.treeOf F)
+  | _, .set b, _, ⟨_, lo, hi, f⟩ => (sliceRowsImpl (ValsB.rowsImpl f) lo hi).map b.setRd
 def Lang.PF.rowsImpl : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Array F.Sh.1
   | _, _, .one, n, _ => Array.replicate n.toNat ()
   | _, _, .const _, _, x => ValsB.rowsImpl x
@@ -917,6 +1076,8 @@ theorem ValsB.rowsImpl_eq : {o : Bool} → {A : Obj} → {n : USize} → (x : Va
   | _, .one, _, _ => by ext i <;> simp [ValsB.rowsImpl, ValsB.row]
   | _, .fix F, _, ⟨m, lo, hi, d, f⟩ => by
     rw [ValsB.rowsImpl, Lang.PF.rowsImpl_eq f, sliceRowsImpl_eq]; ext i <;> simp [ValsB.row]
+  | _, .set b, _, ⟨m, lo, hi, f⟩ => by
+    rw [ValsB.rowsImpl, ValsB.rowsImpl_eq f, sliceRowsImpl_eq]; ext i <;> simp [ValsB.row]
 /-- `Lang.PF.rowsImpl` is `Array.ofFn Lang.PF.row`: `ValsB.rowsImpl_eq` for a `fix F` payload. -/
 theorem Lang.PF.rowsImpl_eq : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (x : Lang.PF.Cols o F n) →
     Lang.PF.rowsImpl x = Array.ofFn (Lang.PF.row x)

@@ -150,6 +150,7 @@ def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n �
       (cellDepthBad F lo hi d f P).isNone && Lang.PF.cellsOkOn f fun _ => true
   | _, .prod _ _, _, x, P => ValsB.cellsOkOn x.1 P && ValsB.cellsOkOn x.2 P
   | _, .arr _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
+  | _, .set _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
   | _, .sum a b, _, s, P => sumCellsOk (fun x P => ValsB.cellsOkOn (o := true) (A := a) x P)
       (fun y P => ValsB.cellsOkOn (o := true) (A := b) y P) P (ValsB.view s)
 /-- `ValsB.cellsOkOn` of the columns of `F`'s shape rows. -/
@@ -284,6 +285,8 @@ def ValsB.concat : {o : Bool} → {A : Obj} → {n₁ n₂ : USize} → (n : USi
   | _, .atom _, _, _, n, x, y => ColB.concat n x y
   | _, .prod _ _, _, _, n, x, y => do pure (← ValsB.concat n x.1 y.1, ← ValsB.concat n x.2 y.2)
   | _, .arr b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
+    catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
+  | _, .set b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
     catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
   | _, .sum a b, _, _, n, s₁, s₂ => sumCatOf n (fun x y => ValsB.concat (o := true) (A := a) n x y)
       (fun x y => ValsB.concat (o := true) (A := b) n x y) (ValsB.view s₁) (ValsB.view s₂)
