@@ -908,15 +908,15 @@ def rtNamesE (env : Env) (rt : Rt) (e : Expr) : Expr :=
   e.subst (e.names.filterMap fun y => let c := rtName env rt y; if c == y then none else some (y, .name e.pos c))
 
 /-- The relator laws (AOP §5.1) that no theorem row of `prog` states for the definition `g` of the name of a parametric
-    object of arity `k` (architecture §7): composition, mono, converse, and identity, `g(𝟙) = 𝟙` or, on the canonical
-    values of a definition `c`, `c ⊑ g(𝟙)`, `ran(c) g(𝟙) ran(c) = ran(c)`, `𝟙 ⊑ c c°`. A row states a law when
+    object with parameters `xs` (architecture §7): composition, mono, converse, and identity, `g(𝟙) = 𝟙` or, on the
+    canonical values of a definition `c`, `c ⊑ g(𝟙)`, `ran(c) g(𝟙) ran(c) = ran(c)`, `𝟙 ⊑ c c°`. A row states a law when
     `Expr.match?` binds each law variable to a distinct parameter of the row; empty when every law is stated. -/
-def relatorLaws (env : Env) (prog : Program) (g : String) (k : Nat) : List String :=
+def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String) : List String :=
   -- a name read as its constant, so that `ran` is the prelude's whatever the scope spells it
   let head (y : String) : String := if (env.defs.lookup y).isSome then y else match env.res y with
     | .ext e => e.const.toString
     | _ => y
-  let vars (v : String) := if k == 1 then [v] else (List.range k).map (s!"{v}{· + 1}")
+  let vars (v : String) := match xs with | [_] => [v] | _ => xs.map (v ++ ·)  -- `RA`, `RX`: one per parameter
   let (rs, ss) := (vars "R", vars "S")
   let nm (x : String) : Expr := .name {} x
   let G (as : List Expr) : Expr := .app {} g as
@@ -1199,8 +1199,8 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
   -- `∋` is `listMem`, extensional only on canonical arrays, so a definition alone may be no relator
   for d in prog do
     if let .defn p g _ _ _ := d then
-      if let some k := prog.findSome? fun | .obj _ m (.pf xs _) => if m == g then some xs.length else none | _ => none then
-        let missing := relatorLaws env prog g k
+      if let some xs := prog.findSome? fun | .obj _ m (.pf xs _) => if m == g then some xs else none | _ => none then
+        let missing := relatorLaws env prog g xs
         unless missing.isEmpty do
           throw ⟨p, s!"`{g}` is the relator of `obj {g}` only with its laws (AOP §5.1) proved, and no theorem row " ++
             s!"states {"; ".intercalate missing}: add each as `theorem <name>(…) : … by <lemma>`"⟩
