@@ -191,8 +191,8 @@ theorem Vals.regVals_lift : ∀ {A : Obj} {n : USize} (x : Vals A n), (Vals.lift
   | .atom _, _, _ => rfl
   | .prod _ _, _, x => by
     simp only [Vals.lift, ValsB.regVals, Vals.regVals_lift x.1, Vals.regVals_lift x.2]
-  | .arr _, _, ⟨_, _, _, _⟩ => rfl
-  | .set _, _, _ => rfl
+  | .arr _, _, ⟨_, _, _, _⟩
+  | .set _, _, ⟨_, _, _, _⟩ => rfl
   | .sum _ _, _, _ => rfl
   | .one, _, _ => rfl
   | .fix _, _, _ => rfl
@@ -206,7 +206,7 @@ theorem noneB_builds {fg : Array Fun × Array Fun} {z : Nat} (A : Obj) :
       ∃ fg', Builds abiOf fg fg' (kk U) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (noneB z A p >>= kk) rs out := by
   match A with
-  | .fix _ | .set _ =>
+  | .fix _ =>
     intro c0 p rs x kk out hA
     exact hA.elim
   | .atom t =>
@@ -229,6 +229,9 @@ theorem noneB_builds {fg : Array Fun × Array Fun} {z : Nat} (A : Obj) :
     refine hkk (U ++ U2) (ys ++ ys2) ⟨U, U2, rfl, hU, hU2⟩ ?_
     rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr, Array.append_assoc, hr2]
     rfl
+  | .set _ =>
+    intro c0 p rs x kk out hA
+    exact hA.elim
   | .arr b =>
     intro c0 p rs x kk out hA hz hx hkk
     obtain ⟨_, _, _, _, _, -, hcf⟩ := hA
@@ -392,13 +395,12 @@ theorem Grows.noneB (z : Nat) (A : Obj) : ∀ p, Grows (Plan.noneB z A p) := by
   | .prod a b =>
     intro p; unfold Plan.noneB
     exact (Grows.noneB z a _).bind fun _ => (Grows.noneB z b _).bind fun _ => Grows.pure _
-  | .arr b =>
+  | .arr b | .set b =>
     intro p; unfold Plan.noneB
     exact (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
       (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.noneB z b _).bind fun _ => Grows.pure _
   | .one => intro p; unfold Plan.noneB; exact Grows.pure _
   | .fix _ => intro p; unfold Plan.noneB; exact Grows.pure _
-  | .set _ => intro p; unfold Plan.noneB; exact Grows.throw _
   | .sum a b =>
     intro p; unfold Plan.noneB
     split
@@ -425,7 +427,7 @@ theorem Typed.noneB {m z : Nat} (hz : m ≤ z) (A : Obj) :
     intro p; unfold Plan.noneB
     exact (Typed.noneB hz a _).bind fun x hx => (Typed.noneB hz b _).bind fun y hy => Typed.pure fun a ha => by
       rw [Cols.regs_append] at ha; rcases List.mem_append.1 ha with ha | ha <;> first | exact hx a ha | exact hy a ha
-  | .arr b =>
+  | .arr b | .set b =>
     intro p; unfold Plan.noneB
     exact Typed.wordsB.bind fun c hc => (Typed.mapB hz hc hc).bind fun lo hlo =>
       (Typed.mapB hz hc hc).bind fun hi hhi => (Typed.noneB hz b _).bind fun f hf => Typed.pure fun a ha => by
@@ -433,7 +435,6 @@ theorem Typed.noneB {m z : Nat} (hz : m ≤ z) (A : Obj) :
         rcases ha with (rfl | rfl | rfl) | ha <;> first | exact hz | exact hlo | exact hhi | exact hf _ ha
   | .one => intro p; unfold Plan.noneB; exact Typed.pure fun a ha => by simp [Cols.regs] at ha
   | .fix _ => intro p; unfold Plan.noneB; exact Typed.pure fun a ha => by simp [Cols.regs] at ha
-  | .set _ => intro p; unfold Plan.noneB; exact Typed.throw _
   | .sum a b =>
     intro p; unfold Plan.noneB
     split
@@ -470,7 +471,7 @@ theorem Typed.repath {m : Nat} (A : Obj) :
       (Typed.repath b _ _ (hcs.sub fun c hc => List.mem_of_mem_drop hc)).bind fun y hy => Typed.pure fun r hr => by
         rw [Cols.regs_append] at hr
         rcases List.mem_append.1 hr with hr | hr <;> first | exact hx r hr | exact hy r hr
-  | .arr b =>
+  | .arr b | .set b =>
     intro pre cs hcs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Typed.throw _ | skip
@@ -483,7 +484,7 @@ theorem Typed.repath {m : Nat} (A : Obj) :
     intro pre cs hcs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Typed.throw _ | exact Typed.pure fun a ha => by simp [Cols.regs] at ha
-  | .fix _ | .set _ =>
+  | .fix _ =>
     intro pre cs hcs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Typed.throw _ | exact Typed.pure fun a ha => by simp [Cols.regs] at ha
@@ -512,7 +513,7 @@ theorem Grows.repath (A : Obj) : ∀ (pre : String) (cs : Cols), Grows (Plan.rep
   | .prod a b =>
     intro pre cs; simp only [Plan.repath]
     exact (Grows.repath a _ _).bind fun _ => (Grows.repath b _ _).bind fun _ => Grows.pure _
-  | .arr b =>
+  | .arr b | .set b =>
     intro pre cs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Grows.throw _ | exact (Grows.repath b _ _).bind fun _ => Grows.pure _
@@ -520,7 +521,7 @@ theorem Grows.repath (A : Obj) : ∀ (pre : String) (cs : Cols), Grows (Plan.rep
     intro pre cs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Grows.throw _ | exact Grows.pure _
-  | .fix _ | .set _ =>
+  | .fix _ =>
     intro pre cs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Grows.throw _ | exact Grows.pure _
