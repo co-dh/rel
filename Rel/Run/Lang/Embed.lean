@@ -424,9 +424,28 @@ def denAssocEq (a b : Lean.Expr) : MetaM (Option Lean.Expr) := do
   unless ← Meta.isDefEq ra.expr rb.expr do return none
   some <$> Meta.mkEqTrans (← ra.getProof) (← Meta.mkEqSymm (← rb.getProof))
 
-/-- A denotation simplified by `denRules` and `comp_assoc`; a side condition on objects by defeq, else by `decide` or
-    the default simp set. -/
+/-- `e` with every object-valued part (an `Obj`, a `List Obj`, a `PF Obj b`) evaluated: whnf to a constructor, whose
+    arguments are evaluated in turn; a part stuck on an object variable (`σ[k]?` of a free `σ`) fully reduced.
+    Definitionally `e`, but the citation's `Obj.inst ts [Obj.inst ts' σ N(A)] A'`, the caller's `Obj.inst ts' σ N(A)`
+    and `Tm.instObj`'s `match σ[0 + 1]? with …` become one expression, so simp's `comp_assoc` and the reducible
+    comparison meet their objects, where `Obj.inst` does not unfold. -/
+def objNorm (e : Lean.Expr) : MetaM Lean.Expr := do
+  let objList := mkApp (mkConst ``List [0]) (mkConst ``Rel.Obj)
+  Meta.transform (← instantiateMVars e) (pre := fun e => do
+    if e.isHeadBetaTarget then return .visit e.headBeta
+    let .const f _ := e.getAppFn | return .continue
+    if (← getEnv).isConstructor f then return .continue
+    let ty ← Meta.whnfR (← Meta.inferType e)
+    unless ty.isConstOf ``Rel.Obj || ty == objList || ty.isAppOfArity ``Rel.Lang.PF 2 do return .continue
+    let w ← Meta.whnf e
+    let .const c _ := w.getAppFn | return .done (← Meta.reduce w)
+    if (← getEnv).isConstructor c then return .visit w
+    return .done (← Meta.reduce w))
+
+/-- A denotation simplified by `denRules` and `comp_assoc`, its objects first brought to one spelling (`objNorm`); a
+    side condition on objects by defeq, else by `decide` or the default simp set. -/
 def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
+  let e' ← objNorm e
   let ctx ← Meta.Simp.mkContext (simpTheorems := #[← (← denRules).addConst `Rel.Core.Rel.comp_assoc])
   let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
     if let some (_, a, b) := p.eq? then
@@ -439,7 +458,10 @@ def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
     let (r, _) ← Meta.simp p (← Meta.Simp.mkContext (simpTheorems := #[← Meta.getSimpTheorems]))
       (simprocs := #[← Meta.Simp.getSimprocs])
     if r.expr.isConstOf ``True then some <$> Meta.mkOfEqTrue (← r.getProof) else pure none
-  return (← Meta.simp e ctx #[] (discharge? := some discharge)).1
+  let r := (← Meta.simp e' ctx #[] (discharge? := some discharge)).1
+  if e' == e then return r
+  -- the proof is about `e'`; stated about `e`, which it is definitionally, so a caller's `Eq.mp` meets its own term
+  return { r with proof? := some (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e r.expr)) }
 
 /-- Use syntactic (reducible) equality first, then expose the denotation equations and evaluate typed variable lookups,
     reading compositions modulo bracketing (`comp_assoc`): a chain is written flat, so a law's `A B` with `B` a chain
@@ -458,9 +480,11 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
       unless ← Meta.isDefEq x y do return none
   let a ← denSimp (← instantiateMVars proofTy)
   let b ← denSimp ty
-  unless ← Meta.isDefEq a.expr b.expr do return ← defEq
+  -- two simp forms that differ are a mismatch, never handed to `defEq` of the unsimplified types; they are compared at
+  -- default transparency, as a call body's `Tm.den` simp leaves folded can be read under `ρ.bind 0 (ρ 0 A B)` or `ρ`
+  unless ← Meta.isDefEq a.expr b.expr do return none
   let pr ← a.proof?.elim (pure proof) (Meta.mkEqMP · proof)
-  return some (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr))
+  some <$> Meta.mkExpectedTypeHint (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) ty
 
 /-- `calcMatch` of `h` after its own hypotheses (a sibling `if` premises) are each given by one of `hyps`. -/
 partial def calcMatchUnder (hyps : List Lean.Expr) (h premise : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) := do
@@ -494,7 +518,8 @@ def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (O
       seen.modify (·.push (k, A, B, x))
       return .done x)
     if pat.containsFVar vf then return none
-    unless ← Meta.isDefEq pat b.expr do return none
+    -- reducibly: every sibling is tried, and default transparency unfolds a wrong one (`down` against `up`) without bound
+    unless ← Meta.withReducible (Meta.isDefEq pat b.expr) do return none
     some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
   let some found := found | return none
   let mut ρ' := ρ
