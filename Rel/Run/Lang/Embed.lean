@@ -328,9 +328,11 @@ def diskOf (ss : Array Syntax) (s₀ : Parse.S) : CommandElabM Parse.S := do
   return { s₀ with disk, diskVals }
 
 /-- The constant `c` as an identifier over the `k` characters written from `p`: where the info tree records a name
-    the program's text resolves to `c`. -/
+    the program's text resolves to `c`. Its info is `original`, the source's own span, since the `.ilean` (the index,
+    find-references) keeps only references at original syntax. -/
 def identAt (fm : FileMap) (p : Lang.Pos) (k : Nat) (c : Name) : Syntax :=
-  (mkIdent c).setInfo (.synthetic (fm.ofPosition ⟨p.line, p.col - 1⟩) (fm.ofPosition ⟨p.line, p.col - 1 + k⟩) true)
+  (mkIdent c).raw.setInfo (.original "".toRawSubstring (fm.ofPosition ⟨p.line, p.col - 1⟩) "".toRawSubstring
+    (fm.ofPosition ⟨p.line, p.col - 1 + k⟩))
 
 def defConst (n : Name) (v : Lean.Expr) : CoreM Unit :=
   addAndCompile <| .defnDecl
