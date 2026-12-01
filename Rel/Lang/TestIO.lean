@@ -30,17 +30,17 @@ rel_program trades where
 
 #guard trades.prints == ["bigPx(big({(0, ((C, 7), 200))})) = {(0, 7)}"]
 
-/-- error: line 37, col 5: input `t` from "t": its type N ⟶ α has the object variable 'α'; write a declared object there -/
+/-- error: line 37, col 5: input `t` from "t": its type N ⟶ A has the object variable 'A'; write a declared object there -/
 #guard_msgs in
 rel_program varT where
     obj N
-    input t : N ⟶ α from "t"
+    input t : N ⟶ A from "t"
 
-/-- error: line 43, col 19: expected an object, found 'Q' -/
+/-- error: line 43, col 19: expected an object, found 'q' -/
 #guard_msgs in
 rel_program undeclaredT where
     obj N
-    input t : N ⟶ Q from "t"
+    input t : N ⟶ q from "t"
 
 /-- error: line 52, col 5: input `t` from "t": column 'sym' appears twice in schema [sym, sym, px] -/
 #guard_msgs in

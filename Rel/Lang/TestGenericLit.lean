@@ -36,7 +36,7 @@ rel_program genLitQT where
 
 
 -- refused at the use, where `numCheck` reads the literal `quantile` is given at the object ν is put at
-/-- error: line 47, col 10: in `Rel.Lang.TestGenericLit.genLitG.percentile` (its line 14): `quantile` at this call, where ν is P: 100 is not in P = 0…15 -/
+/-- error: line 47, col 10: in `Rel.Lang.TestGenericLit.genLitG.percentile` (its line 14): `quantile` at this call, where O is P: 100 is not in P = 0…15 -/
 #guard_msgs in
 open Rel.Programs.prelude genLitG in
 rel_program genLitPT where

@@ -84,7 +84,7 @@ rel_program fixFold where
     test x 𝟙 sR = x sR
     test nil s1 = 𝟘
 
-/-- error: line 93, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [α] ⟶ N -/
+/-- error: line 93, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldBare where
@@ -160,7 +160,7 @@ rel_program objRelatorLaws where
     theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den
     theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
 
-/-- error: line 168, col 5: `P` at line 168 is the relator of `obj P` at line 167: its type is [α] ⟶ β, and the relator of its parameters' types is P(α) ⟶ P(β) -/
+/-- error: line 168, col 5: `P` at line 168 is the relator of `obj P` at line 167: its type is [B] ⟶ C, and the relator of its parameters' types is P(B) ⟶ P(C) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where

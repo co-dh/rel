@@ -10,7 +10,7 @@ rel_program aopA5_7_ListBeads where
 
     -- the same statement as the lax natural transformation `prefix : F ⇝ F` (P4 = J); it reads as the theorem
     -- `prefixLax(R : α ⟶ β) : F(R) prefix ⊑ prefix F(R)`, certified by the one lemma
-    prefix : F ⇝ F by Rel.Lang.Tm.prefixLaxNatural_den
+    prefix : list ⇝ list by Rel.Lang.Tm.prefixLaxNatural_den
 
 -- not ported: prefix_not_strict (07-optimisation.typ:513): a negative existential (∃ R, ¬ (list(R) prefix ⊑ …)), not an equation or inclusion of relations
 

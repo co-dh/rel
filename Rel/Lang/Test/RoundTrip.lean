@@ -18,28 +18,28 @@ open Tab Rel.Lang Rel.Alg Rel
 -- a term that needs a universe its object does not have
 #eval errAt "obj X = {A,B,C}\nobj St = [X×X]\nprint ⊤(St,X)\n" 3 "has no universe"
 -- a definition or parameter taking a builtin's name, or a name already defined or declared
-#eval errAt "obj B = 0…1\nq : α×β ⟶ α ≜ π₁\nπ₂ ≜ π₁π₁\n" 3 "`π₂` is a builtin"
+#eval errAt "obj B = 0…1\nq : A×C ⟶ A ≜ π₁\nπ₂ ≜ π₁π₁\n" 3 "`π₂` is a builtin"
 #eval errAt "obj B = 0…1\nf(S : B ⟶ B, E : B ⟶ B) : B ⟶ B ≜ S ∩ E\n" 2 "`E` is a builtin"
-#eval errAt "obj B = 0…1\nK : α×β ⟶ α ≜ π₁\nq : α×β ⟶ α ≜ K\nK ≜ π₂\n" 4 "`K` is already defined at line 2"
+#eval errAt "obj B = 0…1\nK : A×C ⟶ A ≜ π₁\nq : A×C ⟶ A ≜ K\nK ≜ π₂\n" 4 "`K` is already defined at line 2"
 #eval errAt "obj B = 0…1\nB ≜ π₁\n" 2 "`B` is already defined at line 1"
 -- an object variable met at two objects, in one parameter's type or across two; a defined name is no variable
-#eval errAt "obj X = {A,B,C}\nobj N = 0…3\nf(R : α ⟶ α) : α ⟶ α ≜ R\ng ≜ f({(A,1)})\n" 4
-  "`α` in the type of 'R' is both X and N"
-#eval errAt "obj X = {A,B,C}\nobj N = 0…3\nh(R : α ⟶ X, S : α ⟶ X) : α ⟶ X ≜ R\ng ≜ h({(A,B)},{(1,B)})\n" 4
-  "`α` in the type of 'S' is both X and N"
-#eval errAt "obj X = {A,B,C}\nπ : X ⟶ X ≜ 𝟙(X)\nf(R : π ⟶ π) ≜ R\n" 3 "expected an object, found 'π'"
+#eval errAt "obj X = {A,B,C}\nobj N = 0…3\nf(R : A ⟶ A) : A ⟶ A ≜ R\ng ≜ f({(A,1)})\n" 4
+  "`A` in the type of 'R' is both X and N"
+#eval errAt "obj X = {A,B,C}\nobj N = 0…3\nh(R : A ⟶ X, S : A ⟶ X) : A ⟶ X ≜ R\ng ≜ h({(A,B)},{(1,B)})\n" 4
+  "`A` in the type of 'S' is both X and N"
+#eval errAt "obj X = {A,B,C}\nP : X ⟶ X ≜ 𝟙(X)\nf(R : P ⟶ P) ≜ R\n" 3 "expected an object, found 'P'"
 -- a `where` item taking a defined name, a parameter's, an earlier item's or a builtin's; an item used outside
-#eval errAt "obj B = 0…1\nK : α×β ⟶ α ≜ π₁\nf ≜ a where a ≜ π₂, K ≜ π₁\n" 3 "`K` is already defined at line 2"
+#eval errAt "obj B = 0…1\nK : A×C ⟶ A ≜ π₁\nf ≜ a where a ≜ π₂, K ≜ π₁\n" 3 "`K` is already defined at line 2"
 #eval errAt "obj B = 0…1\nf(S : B ⟶ B) : B ⟶ B ≜ a where a ≜ S, S ≜ π₁\n" 2 "`S` is already a parameter of `f`"
-#eval errAt "obj B = 0…1\nf : α×β ⟶ β ≜ a where a ≜ π₂, a ≜ π₁\n" 2 "`a` is already an item"
-#eval errAt "obj B = 0…1\nf : α×β ⟶ β ≜ a where a ≜ π₂, π₁ ≜ a\n" 2 "`π₁` is a builtin"
-#eval errAt "obj B = 0…1\nf : α×β ⟶ β ≜ a where a ≜ π₂\ng ≜ a\n" 3 "unknown name 'a'"
+#eval errAt "obj B = 0…1\nf : A×C ⟶ C ≜ a where a ≜ π₂, a ≜ π₁\n" 2 "`a` is already an item"
+#eval errAt "obj B = 0…1\nf : A×C ⟶ C ≜ a where a ≜ π₂, π₁ ≜ a\n" 2 "`π₁` is a builtin"
+#eval errAt "obj B = 0…1\nf : A×C ⟶ C ≜ a where a ≜ π₂\ng ≜ a\n" 3 "unknown name 'a'"
 
 /-! The parser's round trip: each operator row of §b, printed as it was read. -/
 
 #eval trips ["R S", "R°", "R ∩ S", "R ∪ S", "R − S", "∼R", "R ⇒ S", "𝟘", "⊤", "𝟙", "⊤(X, X)", "𝟙(X)", "dom(R)",
   "ran(R)", "R \\ S", "R / S", "frac(R, S)", "⟨R, S⟩", "π₁", "π₂", "R × S", "[R, S]", "inl", "inr", "R + S",
-  "Λ(R)", "(𝟙÷∋)E(R)", "∋", "∈", "E(R)", "τ", "nil", "α", "cons°", "⦇R⦈", "F(R)", "est(R)", "front(R)",
+  "Λ(R)", "(𝟙÷∋)E(R)", "∋", "∈", "E(R)", "τ", "nil", "α", "cons°", "⦇R⦈", "list(R)", "est(R)", "front(R)",
   "filter(p)", "takewhile(p)", "length", "sum", "head", "tail", "suffix", "succ", "plus", "≤", "<",
   "{(A, B), (B, A)}", "R ∪ S R", "R S ∪ R", "R ∩ S ∪ R", "R ∪ S ∩ R", "R ∪ (S R)", "R (S p)", "∼(R S)°",
   "(∼R)°", "∼R S", "{((A, B), A), ((B, A), B)}", "{(A, (B, (A, B)))}"]

@@ -136,7 +136,7 @@ rel_program onDemand where
   "G est(∼R) = {(a, 1 2), (b, 4 6 7)}"]
 -- refused: an order with a leaf that reads its argument whole, so neither side of its composition is tested
 #eval errAt ("obj N = 0…9\nobj K = {a,b}\nL : K ⟶ [[N]] ≜ {(a,[1 2] [3])}\n" ++
-  "S : [N] ⟶ [α] ≜ ran(𝟙([N])) length ≤(N,N) length°\nprint L sort(S)\n") 5
+  "S : [N] ⟶ [A] ≜ ran(𝟙([N])) length ≤(N,N) length°\nprint L sort(S)\n") 5
   "ran( ) reads its argument whole: [N] has no universe"
 
 /-! `concat` is `List.flatten` (`rep_concatC`): order and duplicates kept. `w` is `a ↦ [[3 1] [2] [1]]`;

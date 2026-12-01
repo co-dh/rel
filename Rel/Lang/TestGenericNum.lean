@@ -48,7 +48,7 @@ rel_program genNumT where
 
 
 -- `%` at the integer object `N`: refused at the call, naming the variable and its object
-/-- error: line 57, col 10: `avg` at this call, where φ is N: divide on N: N is an object of i64, and divide runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64 -/
+/-- error: line 57, col 10: `avg` at this call, where H is N: divide on N: N is an object of i64, and divide runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64 -/
 #guard_msgs in
 open Rel.Programs.prelude genNumG in
 rel_program genNumNT where
@@ -87,7 +87,7 @@ rel_program wsumT where
 
 
 -- a `check` is no definition: an object open in it is still refused
-/-- error: line 97, col 12: in `Rel.Programs.prelude.length`: in `Rel.Programs.prelude.ran`: `dom` at this use: nothing here fixes its object variable 'α' (`dom` : α ⟶ α); give the use an expected type: a typed definition, a check against a typed term, or a composition that fixes α -/
+/-- error: line 97, col 12: in `Rel.Programs.prelude.length`: in `Rel.Programs.prelude.ran`: `dom` at this use: nothing here fixes its object variable 'A' (`dom` : A ⟶ A); give the use an expected type: a typed definition, a check against a typed term, or a composition that fixes A -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program openCheckT where
@@ -119,7 +119,7 @@ rel_program avgGT where
 
 
 -- a use nothing fixes the variable at is refused, naming the variable, the definition and the use
-/-- error: line 128, col 13: `avgG` at this use: nothing here fixes its object variable 'φ' (`avgG` : [Z] ⟶ φ); give the use an expected type: a typed definition, a check against a typed term, or a composition that fixes φ -/
+/-- error: line 128, col 13: `avgG` at this use: nothing here fixes its object variable 'H' (`avgG` : [Z] ⟶ H); give the use an expected type: a typed definition, a check against a typed term, or a composition that fixes H -/
 #guard_msgs in
 open Rel.Programs.prelude avgGG in
 rel_program avgGOpen where
@@ -175,7 +175,7 @@ rel_program litGT where
 -- by hand: 1.5 + 0.5 = 2, 2.25 + 0.5 = 2.75, both exact in f32
 
 
-/-- error: line 184, col 10: `inc` at this call, where φ is N: '0.5' is not an element of N, an object of i64 -/
+/-- error: line 184, col 10: `inc` at this call, where H is N: '0.5' is not an element of N, an object of i64 -/
 #guard_msgs in
 open Rel.Programs.prelude litGG in
 rel_program litGN where
