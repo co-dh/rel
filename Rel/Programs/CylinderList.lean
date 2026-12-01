@@ -124,9 +124,10 @@ rel_program cylinderList where
     theorem setifyLax(S : A ⟶ B) : N(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
 
     /- `gen` is lax natural for every `R` (p.180: `NPLR · generate ⊇ generate · F(NR, NPLR)`), from its components'
-       lax laws: `L⁺` a bifunctor (`lpComp`), `zipF`, `union`, `cp` and `E(α)` lax natural, `α` natural (`alNat`). -/
-    theorem compId(R : A ⟶ B) : R 𝟙 = R by Rel.Lang.Tm.compId_den
-    theorem lpComp(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ H) : L⁺(R,S) L⁺(T,U) = L⁺(R T, S U) by Rel.Lang.Tm.lpComp_den
+       lax laws: `L⁺` a functor in both places (`lpCompR`, `lpCompL` state `𝟙`: a bare `𝟙` argument leaves its object
+       open), `zipF`, `union`, `cp` and `E(α)` lax natural, `α` natural (`alNat`). -/
+    theorem lpCompR(R : A ⟶ B, S : D ⟶ E, U : E ⟶ H) : L⁺(R,S) L⁺(𝟙,U) = L⁺(R, S U) by Rel.Lang.Tm.lpCompR_den
+    theorem lpCompL(R : A ⟶ B, S : D ⟶ E, U : G ⟶ D) : L⁺(𝟙,U) L⁺(R,S) = L⁺(R, U S) by Rel.Lang.Tm.lpCompL_den
     theorem sumMapJunc(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ G) : [R inl, S inr] [T, U] = [R T, S U] by Rel.Lang.Tm.sumMapJunc_den
     theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
     theorem zipFLax2(R : A ⟶ B, S : D ⟶ E) : L⁺(N(R),N(S)) zipF ⊑ zipF N(L⁺(R,S)) by Rel.Lang.Tm.zipFLax2_den
@@ -150,6 +151,51 @@ rel_program cylinderList where
       [τ, (𝟙×ne) cons] L(R)
         := ≜ al
       al L(R)
+
+    -- the left factor of `gen`'s second place is lax natural for every `S`
+    theorem stepLax(S : A ⟶ B) : N(P(S)) moves trans N(union) ⊑ moves trans N(union) N(P(S)) := calc
+      N(P(S)) moves trans N(union)
+        ⊑ := movesLax(P(S))
+      moves P(N(P(S))) trans N(union)
+        ⊑ := transLax(P(S))
+      moves trans N(P(P(S))) N(union)
+        = := Fcomp(P(P(S)), union)
+      moves trans N(P(P(S)) union)
+        ⊑ := unionLax(S)
+      moves trans N(union P(S))
+        = := Fcomp(union, P(S))
+      moves trans N(union) N(P(S))
+
+    -- its right factor is lax natural; `al` is spelled `[τ, (𝟙×ne) cons]` where it is a cited argument, since alone
+    -- `al` leaves its object a `μ`, which does not unify with the array target of `L(R)`
+    theorem zipLax(R : A ⟶ B) : L⁺(N(R), N(P(L(R)))) zipF N(cp E(al)) ⊑ zipF N(cp E(al)) N(P(L(R))) := calc
+      L⁺(N(R), N(P(L(R)))) zipF N(cp E(al))
+        ⊑ := zipFLax2(R, P(L(R)))
+      zipF N(L⁺(R, P(L(R)))) N(cp E(al))
+        = := Fcomp(L⁺(R, P(L(R))), cp E([τ, (𝟙×ne) cons]))
+      zipF N(L⁺(R, P(L(R))) cp E(al))
+        ⊑ := cpLax(R, L(R))
+      zipF N(cp P(L⁺(R, L(R))) E(al))
+        ⊑ := eAl(R)
+      zipF N(cp E(al) P(L(R)))
+        = := Fcomp(cp E([τ, (𝟙×ne) cons]), P(L(R)))
+      zipF N(cp E(al)) N(P(L(R)))
+
+    -- `gen` is lax natural (p.180), each factor by its law and `L⁺` a functor in both places
+    theorem genLax(R : A ⟶ B) : L⁺(N(R), N(P(L(R)))) gen ⊑ gen N(P(L(R))) := calc
+      L⁺(N(R), N(P(L(R)))) gen
+        := ≜ gen
+      L⁺(N(R), N(P(L(R)))) L⁺(𝟙, moves trans N(union)) zipF N(cp E(al))
+        = := lpCompR(N(R), N(P(L(R))), moves trans N(union))
+      L⁺(N(R), N(P(L(R))) moves trans N(union)) zipF N(cp E(al))
+        ⊑ := stepLax(L(R))
+      L⁺(N(R), moves trans N(union) N(P(L(R)))) zipF N(cp E(al))
+        = := lpCompL(N(R), N(P(L(R))), moves trans N(union))
+      L⁺(𝟙, moves trans N(union)) L⁺(N(R), N(P(L(R)))) zipF N(cp E(al))
+        ⊑ := zipLax(R)
+      L⁺(𝟙, moves trans N(union)) zipF N(cp E(al)) N(P(L(R)))
+        := ≜ gen
+      gen N(P(L(R)))
 
     theorem qfoldLe if L⁺(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold N(est(R)) := calc
       qFold

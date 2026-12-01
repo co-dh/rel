@@ -760,9 +760,28 @@ theorem Tm.lpComp_den {A A' A'' B B' B'' : Obj} {R : Tm A A'} {S : Tm B B'} {T :
       exact ⟨_, (Tm.lpMap_inr ρ R S a b _).2 ⟨a', b', h1, h2, rfl⟩,
         (Tm.lpMap_inr ρ T U a' b' _).2 ⟨a'', b'', h3, h4, rfl⟩⟩
 
-/-- `R 𝟙 = R`. -/
-theorem Tm.compId_den {A B : Obj} {R : Tm A B} (ρ : Val) : (R.comp .id).den ρ = R.den ρ := by
-  rw [Tm.den_comp_eq]; exact Core.Rel.comp_id _
+/-- `lpComp` with `𝟙` in the first place on the right, `L⁺(R,S) L⁺(𝟙,U) = L⁺(R, S U)`: a calc cites it where a
+    bare `𝟙` argument leaves the citation's object open. -/
+theorem Tm.lpCompR_den {A A' B B' B'' : Obj} {R : Tm A A'} {S : Tm B B'} {U : Tm B' B''} (ρ : Val) :
+    ((Tm.lpMap R S).comp (Tm.lpMap (Tm.id : Tm A' A') U)).den ρ = (Tm.lpMap R (S.comp U)).den ρ := by
+  rw [Tm.lpComp_den]
+  funext x z
+  apply propext
+  have hR : (R.comp Tm.id).den ρ = R.den ρ := by rw [Tm.den_comp_eq]; exact Core.Rel.comp_id _
+  rcases x with a | ⟨a, b⟩
+  · rw [Tm.lpMap_inl, Tm.lpMap_inl, hR]
+  · rw [Tm.lpMap_inr, Tm.lpMap_inr, hR]
+
+/-- `lpComp` with `𝟙` in the first place on the left, `L⁺(𝟙,U) L⁺(R,S) = L⁺(R, U S)`. -/
+theorem Tm.lpCompL_den {A A' B B' B'' : Obj} {R : Tm A A'} {S : Tm B' B''} {U : Tm B B'} (ρ : Val) :
+    ((Tm.lpMap (Tm.id : Tm A A) U).comp (Tm.lpMap R S)).den ρ = (Tm.lpMap R (U.comp S)).den ρ := by
+  rw [Tm.lpComp_den]
+  funext x z
+  apply propext
+  have hR : (Tm.id.comp R).den ρ = R.den ρ := by rw [Tm.den_comp_eq]; exact Core.Rel.id_comp _
+  rcases x with a | ⟨a, b⟩
+  · rw [Tm.lpMap_inl, Tm.lpMap_inl, hR]
+  · rw [Tm.lpMap_inr, Tm.lpMap_inr, hR]
 
 theorem Tm.mapRow_den (ρ : Val) {A B : Obj} (R : Tm A B) :
     ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R).den ρ = mapDen (R.den ρ) := by
