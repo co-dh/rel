@@ -244,6 +244,11 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     let (_, ⟨m, e⟩) ← readValsB false b dir (p ++ ".e")
     checkCells dir p (file dir (p ++ ".e")) m lo hi
     return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, e⟩)
+  | o, .set b, dir, p => do
+    let ⟨n, lo, hi⟩ ← readCells o dir p
+    let (_, ⟨m, e⟩) ← readValsB false b dir (p ++ ".e")
+    checkCells dir p (file dir (p ++ ".e")) m lo hi
+    return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, e⟩)
   -- the summands' filler is checked once, from the outermost sum (`fillBad` descends into the nested ones)
   | o, .sum a b, dir, p => do
     let (ft, ⟨n, v⟩) ← readSumOf (Obj.band a b) dir p (readValsB true a dir) (readValsB true b dir)
@@ -667,6 +672,10 @@ def encValsB (path : String) : (o : Bool) → (A : Obj) → List (USize × Enc) 
     let ⟨m, y, es⟩ ← encValsB path o b es
     if h : m = n then pure ⟨n, (x, h ▸ y), es⟩ else .error s!"{path}: columns of {n} and {m} rows on one side"
   | o, .arr b, es => do
+    let ⟨n, lo, hi, es⟩ ← encCells o path es
+    let ⟨k, f, es⟩ ← encValsB path false b es
+    pure ⟨n, ⟨k, lo, hi, f⟩, es⟩
+  | o, .set b, es => do
     let ⟨n, lo, hi, es⟩ ← encCells o path es
     let ⟨k, f, es⟩ ← encValsB path false b es
     pure ⟨n, ⟨k, lo, hi, f⟩, es⟩
