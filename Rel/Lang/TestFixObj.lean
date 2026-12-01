@@ -1,6 +1,7 @@
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.EstPoly
 import Rel.Programs.ListFix
+import Rel.Lang.Laws.AopA5_7
 
 /-! FIXF-8a: a parametric object `obj G(X) = 1 + X×A×X` is a `PF` with numbered positions. `G(B)` is an object,
     `G(R)` its relator (`PF.map`), `μ(G)` the initial algebra (`Obj.fix`); `fix` of a position under `[ ]` is
@@ -20,7 +21,7 @@ rel_program fixObj where
     t : T ⟶ T ≜ 𝟙
     test inr G(r) = (r × 𝟙 × r) inr
 
-/-- error: line 27, col 21: μ(H): the position X is under [ ], a composite with the list functor T, which is no PF node; the position must be bare -/
+/-- error: line 28, col 21: μ(H): the position X is under [ ], a composite with the list functor T, which is no PF node; the position must be bare -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixObjList where
@@ -57,7 +58,7 @@ rel_program fixListNE where
     obj T = μ(G)
     idT : T ⟶ T ≜ 𝟙
 
-/-- error: line 66, col 15: μ(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list) -/
+/-- error: line 67, col 15: μ(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixListBad where
@@ -85,7 +86,7 @@ rel_program fixFold where
     test x 𝟙 sR = x sR
     test nil s1 = 𝟘
 
-/-- error: line 94, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
+/-- error: line 95, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldBare where
@@ -93,7 +94,7 @@ rel_program fixFoldBare where
     obj L(A, X) = 1 + (A×X)
     s : μ(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈ 𝟙
 
-/-- error: line 102, col 25: ⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈ -/
+/-- error: line 103, col 25: ⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈ -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldRight where
@@ -183,9 +184,30 @@ rel_program defCallCite where
       N(R ∩ S)
         ⊑ := nMono(R ∩ S, R)
       N(R)
+    -- a compound argument `N(S)` and a `𝟙`: the premises of `slides` are the rows `upN` and `idN`, stated at the
+    -- citation's objects `Obj.inst ts [N(A), …] A'` where the rows read the caller's `N(A)` (`objNorm`)
+    theorem slides(Ta : A ⟶ A', Tb : B ⟶ B', X : A' ⟶ B', Y : A' ⟶ B', X' : A ⟶ B, Y' : A ⟶ B) if Ta X ⊑ X' Tb, Ta Y ⊑ Y' Tb then Ta (X ∪ Y) ⊑ (X' ∪ Y') Tb by Rel.Lang.Tm.union_slides_den
+    theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den
+    theorem upN(S : A ⟶ B) : N(S) up ⊑ up N(S) := calc
+      N(S) up
+        ⊑ := upLax(S)
+      up N(S)
+    -- a decoy sibling of `upN`'s shape: the premise `N(S) up ⊑ up N(S)` of `slides` tries it first and must refuse it
+    theorem downN(S : A ⟶ B) : N(S) down ⊑ down N(S) := calc
+      N(S) down
+        ⊑ := downLax(S)
+      down N(S)
+    theorem idN(S : A ⟶ B) : N(S) 𝟙 ⊑ 𝟙 N(S) := calc
+      N(S) 𝟙
+        = := idComm(N(S))
+      𝟙 N(S)
+    theorem upIdN(S : A ⟶ B) : N(S) (up ∪ 𝟙) ⊑ (up ∪ 𝟙) N(S) := calc
+      N(S) (up ∪ 𝟙)
+        ⊑ := slides(N(S), N(S), up, 𝟙, up, 𝟙)
+      (up ∪ 𝟙) N(S)
 
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
-/-- error: line 197, col 5: sqUnder: step at line 200, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le
+/-- error: line 219, col 5: sqUnder: step at line 222, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le
   (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0)), not (Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1)))).le
   (Tm.den ρ ((Tm.var 0).comp (Tm.var 0))); no part of the step is the cited law (1/2 factors, 0 contexts:[]) -/
 #guard_msgs in
@@ -201,7 +223,7 @@ rel_program defCallTwice where
 
 -- architecture §7: without its converse row and its canonical row (iii) the definition is no relator; `nil ⊑ P(𝟙)`
 -- would be a vacuous (iii), `[0] {P(𝟙)} []` being false, so rows (i) and (ii) at `setify` do not stand in for it
-/-- error: line 209, col 5: `P` is the relator of `obj P` only with its laws (AOP §5.1) proved, and no theorem row states `P(R°) = P(R)°`; `P(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ P(𝟙)`, `ran(c) P(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
+/-- error: line 231, col 5: `P` is the relator of `obj P` only with its laws (AOP §5.1) proved, and no theorem row states `P(R°) = P(R)°`; `P(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ P(𝟙)`, `ran(c) P(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorLaws where
@@ -212,7 +234,7 @@ rel_program objRelatorLaws where
     theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den
     theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
 
-/-- error: line 220, col 5: `P` at line 220 is the relator of `obj P` at line 219: its type is [B] ⟶ C, and the relator of its parameters' types is P(B) ⟶ P(C) -/
+/-- error: line 242, col 5: `P` at line 242 is the relator of `obj P` at line 241: its type is [B] ⟶ C, and the relator of its parameters' types is P(B) ⟶ P(C) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where

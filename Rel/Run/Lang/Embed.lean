@@ -424,9 +424,28 @@ def denAssocEq (a b : Lean.Expr) : MetaM (Option Lean.Expr) := do
   unless ← Meta.isDefEq ra.expr rb.expr do return none
   some <$> Meta.mkEqTrans (← ra.getProof) (← Meta.mkEqSymm (← rb.getProof))
 
-/-- A denotation simplified by `denRules` and `comp_assoc`; a side condition on objects by defeq, else by `decide` or
-    the default simp set. -/
+/-- `e` with every object-valued part (an `Obj`, a `List Obj`, a `PF Obj b`) evaluated: whnf to a constructor, whose
+    arguments are evaluated in turn; a part stuck on an object variable (`σ[k]?` of a free `σ`) fully reduced.
+    Definitionally `e`, but the citation's `Obj.inst ts [Obj.inst ts' σ N(A)] A'`, the caller's `Obj.inst ts' σ N(A)`
+    and `Tm.instObj`'s `match σ[0 + 1]? with …` become one expression, so simp's `comp_assoc` and the reducible
+    comparison meet their objects, where `Obj.inst` does not unfold. -/
+def objNorm (e : Lean.Expr) : MetaM Lean.Expr := do
+  let objList := mkApp (mkConst ``List [0]) (mkConst ``Rel.Obj)
+  Meta.transform (← instantiateMVars e) (pre := fun e => do
+    if e.isHeadBetaTarget then return .visit e.headBeta
+    let .const f _ := e.getAppFn | return .continue
+    if (← getEnv).isConstructor f then return .continue
+    let ty ← Meta.whnfR (← Meta.inferType e)
+    unless ty.isConstOf ``Rel.Obj || ty == objList || ty.isAppOfArity ``Rel.Lang.PF 2 do return .continue
+    let w ← Meta.whnf e
+    let .const c _ := w.getAppFn | return .done (← Meta.reduce w)
+    if (← getEnv).isConstructor c then return .visit w
+    return .done (← Meta.reduce w))
+
+/-- A denotation simplified by `denRules` and `comp_assoc`, its objects first brought to one spelling (`objNorm`); a
+    side condition on objects by defeq, else by `decide` or the default simp set. -/
 def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
+  let e' ← objNorm e
   let ctx ← Meta.Simp.mkContext (simpTheorems := #[← (← denRules).addConst `Rel.Core.Rel.comp_assoc])
   let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
     if let some (_, a, b) := p.eq? then
@@ -439,7 +458,10 @@ def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
     let (r, _) ← Meta.simp p (← Meta.Simp.mkContext (simpTheorems := #[← Meta.getSimpTheorems]))
       (simprocs := #[← Meta.Simp.getSimprocs])
     if r.expr.isConstOf ``True then some <$> Meta.mkOfEqTrue (← r.getProof) else pure none
-  return (← Meta.simp e ctx #[] (discharge? := some discharge)).1
+  let r := (← Meta.simp e' ctx #[] (discharge? := some discharge)).1
+  if e' == e then return r
+  -- the proof is about `e'`; stated about `e`, which it is definitionally, so a caller's `Eq.mp` meets its own term
+  return { r with proof? := some (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e r.expr)) }
 
 /-- Use syntactic (reducible) equality first, then expose the denotation equations and evaluate typed variable lookups,
     reading compositions modulo bracketing (`comp_assoc`): a chain is written flat, so a law's `A B` with `B` a chain
@@ -458,9 +480,11 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
       unless ← Meta.isDefEq x y do return none
   let a ← denSimp (← instantiateMVars proofTy)
   let b ← denSimp ty
-  unless ← Meta.isDefEq a.expr b.expr do return ← defEq
+  -- two simp forms that differ are a mismatch, never handed to `defEq` of the unsimplified types; they are compared at
+  -- default transparency, as a call body's `Tm.den` simp leaves folded can be read under `ρ.bind 0 (ρ 0 A B)` or `ρ`
+  unless ← Meta.isDefEq a.expr b.expr do return none
   let pr ← a.proof?.elim (pure proof) (Meta.mkEqMP · proof)
-  return some (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr))
+  some <$> Meta.mkExpectedTypeHint (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) ty
 
 /-- `calcMatch` of `h` after its own hypotheses (a sibling `if` premises) are each given by one of `hyps`. -/
 partial def calcMatchUnder (hyps : List Lean.Expr) (h premise : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) := do
@@ -494,7 +518,8 @@ def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (O
       seen.modify (·.push (k, A, B, x))
       return .done x)
     if pat.containsFVar vf then return none
-    unless ← Meta.isDefEq pat b.expr do return none
+    -- reducibly: every sibling is tried, and default transparency unfolds a wrong one (`down` against `up`) without bound
+    unless ← Meta.withReducible (Meta.isDefEq pat b.expr) do return none
     some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
   let some found := found | return none
   let mut ρ' := ρ
@@ -819,45 +844,49 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
           siblings := (n ++ `proof ++ Name.mkSimple t, cert.sig) :: siblings
         continue
       | _ => continue
-    let cert ← match thms.1.lookup p with
-      | some cert => pure cert
-      | none =>
-        let some c := checks.find? (·.1 == p) | throwError "rel_program: no elaborated check at {p}"
-        let (_, _, _, _, source, target, _) := c
-        pure ({ sig := { vars := [], params := [], source, target }, statement := c, premises := [], links := [] } :
-          Expand.ThmChecks)
-    let goal ← goalOf cert.statement cert.premises cert.ph
-    -- the lemma resolved once, at its text, so the info tree holds the use (hover, go-to-definition, the index)
-    let proof ← realizeGlobalConstNoOverloadWithInfo (identAt (← getFileMap) q written.toString.length written)
-    -- `by lemma(G, …)`: the lemma at each functor's `PF` (at the objects `σ` under object variables), its arguments
-    -- before the goal's own binders left to unification, as a statement on `G(R)` names no `R` of the lemma's
-    let cite (σ : Option Lean.Expr) (ty : Lean.Expr) : TermElabM Lean.Expr := do
-      let fs := cert.functors.map fun ⟨b, F⟩ => Term.Arg.expr <| match σ with
-        | none => Expand.pfExpr F
-        | some σ => mkAppN (mkConst ``Rel.Lang.PF.inst) #[toExpr cert.ph, σ, toExpr b, Expand.pfExpr F]
-      let f ← Term.elabAppArgs (← Meta.mkConstWithFreshMVarLevels proof) #[] fs.toArray none false false
-      let n := (← Meta.forallTelescope (← Meta.inferType f) fun xs _ => pure xs.size) -
-        (← Meta.forallTelescope ty fun xs _ => pure xs.size)
-      let (ms, _, t) ← Meta.forallMetaBoundedTelescope (← Meta.inferType f) n
-      unless ← Meta.isDefEq t ty do
-        throwError "rel_program: {proof} at {cert.functors.length} functor(s) proves {← Meta.ppExpr t}, not {← Meta.ppExpr ty}"
-      pure (mkAppN f ms)
-    let elabProof (σ : Option Lean.Expr) (ty : Lean.Expr) := Term.withoutErrToSorry do
-      let value ← if cert.functors.isEmpty then Term.elabTermEnsuringType (mkIdent proof) ty else cite σ ty
-      Term.synthesizeSyntheticMVarsNoPostponing
-      let value ← instantiateMVars value
-      if value.hasSorry || (!cert.functors.isEmpty && value.hasExprMVar) then
-        throwError "rel_program: proof of {name} at {p} contains an unresolved goal"
-      pure value
-    let value ← if cert.ph.isEmpty then elabProof none goal else
-      -- A lemma can take the object list itself or infer its object arguments at a fixed `σ`.
-      match ← observing? (elabProof none goal) with
-      | some v => pure v
-      | none => Meta.forallBoundedTelescope goal (some 1) fun args ty => do
-        Meta.mkLambdaFVars args (← elabProof args[0]? ty)
-    let c := n ++ `proof ++ name
-    addDecl (.thmDecl { name := c, levelParams := [], type := goal, value })
-    if let .«theorem» .. := decl then siblings := (c, cert.sig) :: siblings
+    -- a `by` row too has a budget of its own: a calc row's `withCurrHeartbeats` does not refund the program's, which
+    -- every row before it has spent
+    let (c, sig) ← Core.withCurrHeartbeats do
+      let cert ← match thms.1.lookup p with
+        | some cert => pure cert
+        | none =>
+          let some c := checks.find? (·.1 == p) | throwError "rel_program: no elaborated check at {p}"
+          let (_, _, _, _, source, target, _) := c
+          pure ({ sig := { vars := [], params := [], source, target }, statement := c, premises := [], links := [] } :
+            Expand.ThmChecks)
+      let goal ← goalOf cert.statement cert.premises cert.ph
+      -- the lemma resolved once, at its text, so the info tree holds the use (hover, go-to-definition, the index)
+      let proof ← realizeGlobalConstNoOverloadWithInfo (identAt (← getFileMap) q written.toString.length written)
+      -- `by lemma(G, …)`: the lemma at each functor's `PF` (at the objects `σ` under object variables), its arguments
+      -- before the goal's own binders left to unification, as a statement on `G(R)` names no `R` of the lemma's
+      let cite (σ : Option Lean.Expr) (ty : Lean.Expr) : TermElabM Lean.Expr := do
+        let fs := cert.functors.map fun ⟨b, F⟩ => Term.Arg.expr <| match σ with
+          | none => Expand.pfExpr F
+          | some σ => mkAppN (mkConst ``Rel.Lang.PF.inst) #[toExpr cert.ph, σ, toExpr b, Expand.pfExpr F]
+        let f ← Term.elabAppArgs (← Meta.mkConstWithFreshMVarLevels proof) #[] fs.toArray none false false
+        let n := (← Meta.forallTelescope (← Meta.inferType f) fun xs _ => pure xs.size) -
+          (← Meta.forallTelescope ty fun xs _ => pure xs.size)
+        let (ms, _, t) ← Meta.forallMetaBoundedTelescope (← Meta.inferType f) n
+        unless ← Meta.isDefEq t ty do
+          throwError "rel_program: {proof} at {cert.functors.length} functor(s) proves {← Meta.ppExpr t}, not {← Meta.ppExpr ty}"
+        pure (mkAppN f ms)
+      let elabProof (σ : Option Lean.Expr) (ty : Lean.Expr) := Term.withoutErrToSorry do
+        let value ← if cert.functors.isEmpty then Term.elabTermEnsuringType (mkIdent proof) ty else cite σ ty
+        Term.synthesizeSyntheticMVarsNoPostponing
+        let value ← instantiateMVars value
+        if value.hasSorry || (!cert.functors.isEmpty && value.hasExprMVar) then
+          throwError "rel_program: proof of {name} at {p} contains an unresolved goal"
+        pure value
+      let value ← if cert.ph.isEmpty then elabProof none goal else
+        -- A lemma can take the object list itself or infer its object arguments at a fixed `σ`.
+        match ← observing? (elabProof none goal) with
+        | some v => pure v
+        | none => Meta.forallBoundedTelescope goal (some 1) fun args ty => do
+          Meta.mkLambdaFVars args (← elabProof args[0]? ty)
+      let c := n ++ `proof ++ name
+      addDecl (.thmDecl { name := c, levelParams := [], type := goal, value })
+      pure (c, cert.sig)
+    if let .«theorem» .. := decl then siblings := (c, sig) :: siblings
   unless unproved.isEmpty do throwError "{"\n".intercalate unproved}"
 
 /-- Read `prog` as the program `n`, whose scope is `ns` with `os` open, after the programs `homes` it reads. -/
