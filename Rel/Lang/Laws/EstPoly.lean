@@ -410,11 +410,11 @@ theorem Tm.transSet_den {B : Obj} {os os' : List Obj} {k₁ k₂ k₃ : Nat} {c�
       ((TransCols.congr hmem zs).2 ((Tm.transFold_iff ρ _ yss hly zs).1 hz))
   · exact (pDen_iff _ _ _).2 ⟨fun c hc => ⟨c, hc, rfl⟩, fun a ha => ⟨a, ha, rfl⟩⟩
 
-/-- `L⁺(R, S) = R + (R×S)` on `L⁺(A, X) = A + A×X`, as the program elaborates the two-place relator. -/
+/-- `F(R, S) = R + (R×S)` on `F(A, X) = A + A×X`, as the program elaborates the two-place relator. -/
 abbrev Tm.lpMap {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') : Tm (.sum A (.prod A B)) (.sum A' (.prod A' B')) :=
   .join (.comp (.conv .inl) (.comp R .inl)) (.comp (.conv .inr) (.comp (.pair (.comp .outl R) (.comp .outr S)) .inr))
 
-/-- `L⁺(𝟙,S) = 𝟙 + (𝟙×S)`. -/
+/-- `F(𝟙,S) = 𝟙 + (𝟙×S)`. -/
 abbrev Tm.neMap {A B C : Obj} (S : Tm B C) : Tm (.sum A (.prod A B)) (.sum A (.prod A C)) :=
   Tm.lpMap (Tm.id : Tm A A) S
 
@@ -678,7 +678,7 @@ theorem Tm.pClass_den {B : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name
 
 /-! ### GEN-LAX: the laws of `gen`'s components (B&dM p.180), as the program elaborates each row
 
-`L⁺(R,S)` is `Tm.lpMap`; `union`, `cp`, `E(al)` are each `Λ(φ)`, so their laxity is `Tm.lamLax_den`, `Λ(ψ)` total because
+`F(R,S)` is `Tm.lpMap`; `union`, `cp`, `E(al)` are each `Λ(φ)`, so their laxity is `Tm.lamLax_den`, `Λ(ψ)` total because
 its image lies in a list (`Tm.lamDom_of_bound`). -/
 
 theorem Tm.lpMap_inl (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a : A.El)
@@ -697,7 +697,7 @@ theorem Tm.lpMap_inr (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a
   · rintro ⟨a', b', ⟨h1, h2⟩, rfl⟩; exact ⟨a', h1, b', h2, rfl⟩
   · rintro ⟨a', h1, b', h2, rfl⟩; exact ⟨a', b', ⟨h1, h2⟩, rfl⟩
 
-/-- `L⁺` is a functor in both places: `L⁺(R,S) L⁺(T,U) = L⁺(R T, S U)`. -/
+/-- `F` is a functor in both places: `F(R,S) F(T,U) = F(R T, S U)`. -/
 theorem Tm.lpComp_den {A A' A'' B B' B'' : Obj} {R : Tm A A'} {S : Tm B B'} {T : Tm A' A''}
     {U : Tm B' B''} (ρ : Val) : ((Tm.lpMap R S).comp (Tm.lpMap T U)).den ρ = (Tm.lpMap (R.comp T) (S.comp U)).den ρ := by
   funext x z
@@ -737,7 +737,7 @@ theorem Tm.lamDom_of_bound (ρ : Val) {C D : Obj} (ψ : Tm C D) (f : C.El → Li
   obtain ⟨zs, hz⟩ := lamDen_total _ xs (f xs) (hf xs) (fun b d _ _ => Obj.key_inj _ b d)
   exact ⟨zs, hz, (show ys = xs from h.symm) ▸ hz⟩
 
-/-- `L⁺(𝟙,𝟙) = 𝟙`, so `dom(L⁺(𝟙,𝟙)) X` (how a call's converse operand reads an `L⁺` argument) is `X`. -/
+/-- `F(𝟙,𝟙) = 𝟙`, so `dom(F(𝟙,𝟙)) X` (how a call's converse operand reads an `F` argument) is `X`. -/
 theorem Tm.domLpId_den (ρ : Val) {A B C : Obj} (X : Tm (.sum A (.prod A B)) C) :
     ((Tm.dom (Tm.lpMap (Tm.id : Tm A A) (Tm.id : Tm B B))).comp X).den ρ = X.den ρ := by
   have hid : (Tm.lpMap (Tm.id : Tm A A) (Tm.id : Tm B B)).den ρ = Core.Rel.id _ := by
@@ -765,7 +765,7 @@ theorem Tm.unionTotal_den {A : Obj} (ρ : Val) :
     obtain ⟨xs, hxs, ha⟩ := h
     exact List.mem_flatten.2 ⟨xs, hxs, ha⟩
 
-/-- **`cpLax`**: `L⁺(R,P(S)) cp ⊑ cp P(L⁺(R,S))`, `cp = Λ(L⁺(𝟙,∋))`: `Tm.lamLax_den` at `G = L⁺(R,P(S))`. -/
+/-- **`cpLax`**: `F(R,P(S)) cp ⊑ cp P(F(R,S))`, `cp = Λ(F(𝟙,∋))`: `Tm.lamLax_den` at `G = F(R,P(S))`. -/
 theorem Tm.cpLax_den {A A' B B' : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
     {R : Tm A A'} {S : Tm B B'} (ρ : Val) :
     Core.Rel.le
@@ -822,7 +822,7 @@ theorem Tm.cpLax_den {A A' B B' : Obj} {k : Nat} {c : Lean.Name} {cv : Option Le
       exact ⟨.inr (a', c'), (Tm.lpMap_inr ρ _ _ a' ys _).2 ⟨a', c', (hid _ _).2 rfl, (hmem _ _).2 hc, rfl⟩,
         show (Tm.lpMap R S).den ρ _ _ from (Tm.lpMap_inr ρ _ _ a b _).2 ⟨a', c', ha, hs, rfl⟩⟩
 
-/-- `α` is natural for every relation `R`, both ways round: `L⁺(R,N(R)) α ⊑ α N(R)` and `L⁺(R,N(R))° α ⊑ α N(R)°`
+/-- `α` is natural for every relation `R`, both ways round: `F(R,N(R)) α ⊑ α N(R)` and `F(R,N(R))° α ⊑ α N(R)°`
     pointwise, since `N(R)` keeps the length that `α`'s `ne` tests. -/
 theorem Tm.alNat_pt (ρ : Val) {A A' : Obj} {os os' : List Obj} (R : Tm A A') {x y w}
     (hx : (Tm.lpMap R ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)).den ρ x y) (hw : (alTm A os).den ρ x w) :
@@ -852,7 +852,7 @@ theorem Tm.alNat_pt' (ρ : Val) {A A' : Obj} {os os' : List Obj} (R : Tm A A') {
     exact ⟨a :: m, (alTm_inr ρ a m _).2 ⟨rfl, hl ▸ hpos⟩,
       (mapDen_all2 _ _ _).2 (.cons ha ((mapDen_all2 _ _ _).1 hm))⟩
 
-/-- **`eAl`**: `P(L⁺(R,N(R))) E(α) ⊑ E(α) P(N(R))`, `E(α) = Λ(∋ α)`: `Tm.lamLax_den` at `G = P(L⁺(R,N(R)))`, its two
+/-- **`eAl`**: `P(F(R,N(R))) E(α) ⊑ E(α) P(N(R))`, `E(α) = Λ(∋ α)`: `Tm.lamLax_den` at `G = P(F(R,N(R)))`, its two
     premises `α`'s naturality both ways (`Tm.alNat_pt`, `Tm.alNat_pt'`). -/
 theorem Tm.eAl_den {A A' : Obj} {k k' : Nat} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
     {os os' os₁ os₂ : List Obj} {R : Tm A A'} (ρ : Val) :
