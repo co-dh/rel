@@ -39,9 +39,9 @@ def DomHolds {A B : Obj} (D : Dom) (K : Known A B) (rs : Array Val) : Prop :=
 /-- **The plan builder `b` builds the code `r`**: in every context `D` whose registers `rs` hold what `K` knows, where
     `r` runs on `K` to `Y`, there is a table `X` agreeing with `Y` on the pairs `K` admits that `b D` builds (registers
     `W`, sides of `A` and of `B`), whatever `kk` continues on it. `X` is fixed before `kk`, as `funT_builds` reads its
-    body's answer. -/
-def BldSound {A B : Obj} (b : Dom → Bld TabB) (r : Rel A B) : Prop :=
-  ∀ {D : Dom} {K : Known A B} {Y : Tab A B} {rs : Array Val}, (∃ c, ColsOf A c) → (∃ c, ColsOf B c) →
+    body's answer. `rs` extends the base `R0`: a bound variable's builder answers registers fixed below it. -/
+def BldSound {A B : Obj} (R0 : Array Val) (b : Dom → Bld TabB) (r : Rel A B) : Prop :=
+  ∀ {D : Dom} {K : Known A B} {Y : Tab A B} {rs : Array Val}, Extends R0 rs → (∃ c, ColsOf A c) → (∃ c, ColsOf B c) →
     DomHolds D K rs → K.WF → r.runE K = .ok Y → ∃ X : Tab A B, (Rel.tab (.ok X)).Reps K (rep Y) ∧
     ∀ {fg : Array Fun × Array Fun} {kk : TabB → Bld (Array Nat)} {out : Array Val}, Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
@@ -52,13 +52,13 @@ def BldSound {A B : Obj} (b : Dom → Bld TabB) (r : Rel A B) : Prop :=
 /-- **The σ-invariant**: the plan's variables `σ` are the code's `η`, bit for bit in demand, and each variable's plan
     builder grows the state, reads no register it is not typed for (`funT_builds` closes over it), and builds the code
     `η` binds it to. -/
-def VarsSound (σ : Vars) (η : Code) : Prop :=
+def VarsSound (σ : Vars) (η : Code) (R0 : Array Val) : Prop :=
   σ.dem = η.dem ∧ ∀ k d (b : (A B : Obj) → Dom → Bld TabB), σ.lookup k = some (d, b) →
-    ∀ A B, (∀ D, Grows (b A B D)) ∧ (∀ m D, Typed m (fun _ => True) (b A B D)) ∧ BldSound (b A B) (η k A B)
+    ∀ A B, (∀ D, Grows (b A B D)) ∧ (∀ m D, Typed m (fun _ => True) (b A B D)) ∧ BldSound R0 (b A B) (η k A B)
 
 /-- **A term's plan is sound**: under every σ-invariant, `tabB σ D t` builds what `t.gen η` runs to at `D`. -/
 def NodeSound {A B : Obj} (t : Tm A B) : Prop :=
-  ∀ σ η, VarsSound σ η → BldSound (fun D => tabB σ D t) (t.gen η)
+  ∀ σ η R0, VarsSound σ η R0 → BldSound R0 (fun D => tabB σ D t) (t.gen η)
 
 /-- `funTab0_builds` with the answer's sides read as sides of `A`, `B` (`ColsOf`) instead of a fixed shape: a body's
     builder lemma hands its continuation `ColsOf`, and a fixed shape is not known before the body runs. -/
@@ -105,7 +105,7 @@ theorem funTab0C_builds {A C : Obj} {b : List TabB → Bld TabB} {Y : Tab A C}
 
 /-- **The `𝟘` arm**: `nodeB`'s `zeroB A B` builds `Tab.zero`, which is the table `GenK.zero` runs to. -/
 theorem nodeSound_zero {A B : Obj} : NodeSound (.zero : Tm A B) := by
-  intro σ η _ D K Y rs ⟨cA, hcA⟩ ⟨cB, hcB⟩ _ _ hY
+  intro σ η R0 _ D K Y rs _ ⟨cA, hcA⟩ ⟨cB, hcB⟩ _ _ hY
   have hY' : (Tab.zero : Except String (Tab A B)) = .ok Y := by simpa [Tm.gen, GenK.zero, GenK.const, Rel.runE] using hY
   have hn : nodeB σ D (.zero : Tm A B) = zeroB A B := by rw [nodeB]
   refine ⟨Y, fun _ _ _ _ _ => Iff.rfl, fun {fg kk out} hfo hkk => ?_⟩
@@ -119,11 +119,11 @@ theorem nodeSound_zero {A B : Obj} : NodeSound (.zero : Tm A B) := by
 /-- **A bound variable's arm**: `nodeB`'s `var k` runs the builder `σ` binds `k` to, which builds `η k` by the
     σ-invariant. An unbound `k` is refused by the plan while `η` reads it, so `NodeSound (.var k)` needs `k` bound. -/
 theorem bldSound_var {A B : Obj} {σ : Vars} {η : Code} {k : Nat} {d : Bool} {b : (A B : Obj) → Dom → Bld TabB}
-    (hσ : VarsSound σ η) (hl : σ.lookup k = some (d, b)) :
-    BldSound (fun D => tabB σ D (.var k : Tm A B)) ((Tm.var k : Tm A B).gen η) := by
+    {R0 : Array Val} (hσ : VarsSound σ η R0) (hl : σ.lookup k = some (d, b)) :
+    BldSound R0 (fun D => tabB σ D (.var k : Tm A B)) ((Tm.var k : Tm A B).gen η) := by
   obtain ⟨hG, hT, hS⟩ := hσ.2 k d b hl A B
-  intro D K Y rs hA hB hD hK hY
-  obtain ⟨X, hX, hbX⟩ := hS hA hB hD hK (by simpa [Tm.gen] using hY)
+  intro D K Y rs hR hA hB hD hK hY
+  obtain ⟨X, hX, hbX⟩ := hS hR hA hB hD hK (by simpa [Tm.gen] using hY)
   have hn : nodeB σ D (.var k : Tm A B) = b A B D := by rw [nodeB]; simp [hl]
   refine ⟨X, hX, fun {fg kk out} hfo hkk => ?_⟩
   show ∃ fg', Builds abiOf fg fg' (tabB σ D (.var k) >>= kk) rs out
