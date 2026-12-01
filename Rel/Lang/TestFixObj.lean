@@ -177,6 +177,12 @@ rel_program defCallCite where
       N(R) N(S)
         = := Fcomp
       N(R S)
+    -- the premise `R ∩ S ⊑ R` of the citation is the row `meetLe` at its own parameters, which the match assigns:
+    -- here `R`, `S` are the caller's variables 1, 0, not `meetLe`'s 0, 1
+    theorem nMeet(S : A ⟶ B, R : A ⟶ B) : N(R ∩ S) ⊑ N(R) := calc
+      N(R ∩ S)
+        ⊑ := nMono(R ∩ S, R)
+      N(R)
 
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
 /-- error: line 191, col 5: sqUnder: step at line 194, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le

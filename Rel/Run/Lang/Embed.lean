@@ -464,18 +464,41 @@ partial def calcMatchUnder (hyps : List Lean.Expr) (h premise : Lean.Expr) (subs
   let some a ← hyps.findSomeM? fun x => calcMatch x dom subst | return none
   calcMatchUnder hyps (mkApp h a) premise subst
 
-/-- A certified sibling at the call's valuation, with its object arguments inferred from the premise when needed;
-    its own hypotheses are given by `hyps`, the theorem's. -/
+/-- A certified sibling `c` proving `premise`, with its object arguments inferred from the premise when needed; its
+    own hypotheses are given by `hyps`, the theorem's. A premise of a citation with arguments is stated under the
+    arguments (`subst`), so the sibling's parameters, its variables `0 … n-1`, are bound to metavariables the match
+    assigns; one left open is an error naming it. Without arguments the citation reads the caller's `ρ` by position,
+    and so does the sibling. -/
 def siblingProof (ρ : Lean.Expr) (σs : List Lean.Expr) (hyps : List Lean.Expr) (premise : Lean.Expr)
-    (c : Name) (ph : List QAtomicType) (subst : Bool) : TermElabM (Option Lean.Expr) := do
-  let pr := mkConst c
-  if ph.isEmpty then return ← calcMatchUnder hyps (mkApp pr ρ) premise subst
+    (c : Name) (sig : Expand.ThmSig) (subst : Bool) : TermElabM (Option Lean.Expr) := do
+  let ph := sig.vars.map (·.2)
+  let at? (σ : Option Lean.Expr) : TermElabM (Option Lean.Expr) := do
+    let pr := σ.elim (mkConst c) (mkApp (mkConst c))
+    unless subst do return ← calcMatchUnder hyps (mkApp pr ρ) premise subst
+    let mut ρ' := ρ
+    let mut xs := #[]
+    let mut mine : Array MVarId := #[]
+    for k in List.range sig.params.length do
+      let (a, b) := (← Meta.mkFreshExprMVar (mkConst ``Rel.Obj), ← Meta.mkFreshExprMVar (mkConst ``Rel.Obj))
+      let x ← Meta.mkFreshExprMVar (← Meta.mkAppM `Rel.Core.Rel #[mkApp (mkConst ``Rel.Obj.El) a, mkApp (mkConst ``Rel.Obj.El) b])
+      ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, a, b, x]
+      xs := xs.push x
+      mine := mine ++ #[a.mvarId!, b.mvarId!, x.mvarId!]
+    let some h ← calcMatchUnder hyps (mkApp pr ρ') premise subst | return none
+    for (x, k) in xs.toList.zipIdx do
+      if (← Meta.getMVars (← instantiateMVars x)).any mine.contains then
+        throwError "rel_program: {c} proves the premise {← Meta.ppExpr premise} with its parameter {k + 1} undetermined: {← Meta.ppExpr (← instantiateMVars x)}"
+    let h ← instantiateMVars h
+    if (← Meta.getMVars h).any mine.contains then
+      throwError "rel_program: {c} proves the premise {← Meta.ppExpr premise} with an object of its parameters undetermined: {← Meta.ppExpr h}"
+    pure (some h)
+  if ph.isEmpty then return ← at? none
   for σ in σs do
-    if let some h ← calcMatchUnder hyps (mkApp2 pr σ ρ) premise subst then return some h
+    if let some h ← at? (some σ) then return some h
   Meta.withNewMCtxDepth do
     let os ← ph.mapM fun _ => Meta.mkFreshExprMVar (mkConst ``Rel.Obj)
     let σ ← Meta.mkListLit (mkConst ``Rel.Obj) os
-    let some h ← calcMatchUnder hyps (mkApp2 pr σ ρ) premise subst | return none
+    let some h ← at? (some σ) | return none
     for (o, a) in os.zip ph do
       if let .mvar m ← instantiateMVars o then m.assign (Expand.oE (.atom a))
     let h ← instantiateMVars h
@@ -625,7 +648,7 @@ def lawInContext (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : List QAtomicType
     (goal `e ⊑ f`) joins by `Rel.le_trans`, each `=` step lifted by `leOfEq`.
     A citation can use the elaborated hypotheses and previously certified theorems. -/
 def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Bool)
-    (steps : List (Pos × Bool × Expr × Why)) (siblings : List (Name × List QAtomicType)) :
+    (steps : List (Pos × Bool × Expr × Why)) (siblings : List (Name × Expand.ThmSig)) :
     TermElabM (Option String) := do
   let env ← getEnv
   unless env.contains `Rel.Lang.Tm.den do
@@ -688,7 +711,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             σ' := some (← Meta.mkListLit (mkConst ``Rel.Obj) os.toList)
           -- a generic law cited without arguments: each of its objects is open, since its object variables are its
           -- own and not the caller's by position (`concatFold` at `[[α]]` and at `[[β]]` in one calc)
-          else if let some ph := siblings.lookup c then
+          else if let some ph := (siblings.lookup c).map (·.vars.map (·.2)) then
             unless ph.isEmpty do
               let os ← ph.mapM fun a => do pure (← Meta.mkFreshExprMVar (mkConst ``Rel.Obj), a)
               opens := opens ++ os
@@ -705,7 +728,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             let .forallE _ premise body _ := ty | break
             let h ← premises.toList.findSomeM? fun h => calcMatch h premise subst
             let h ← if h.isSome then pure h else
-              siblings.findSomeM? (fun (c, ph) => siblingProof ρ objectLists premises.toList premise c ph subst)
+              siblings.findSomeM? (fun (c, sig) => siblingProof ρ objectLists premises.toList premise c sig subst)
             let some h := h |
               return .error s!"step at {q}: {c} requires the premise {← Meta.ppExpr premise}, with no matching hypothesis or certified theorem"
             pr := mkApp pr h
@@ -752,10 +775,10 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     by `certifyCalc`; a claim it cannot certify is an error naming the claim and the reason, because a `rel_program` must
     not elaborate with a claim nothing proves. -/
 def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
-    (thms : Expand.Thms) (prelude : List (Name × List QAtomicType)) : TermElabM Unit := do
+    (thms : Expand.Thms) (prelude : List (Name × Expand.ThmSig)) : TermElabM Unit := do
   let mut index := 0
   let mut unproved : List String := []  -- one `line, col: reason` per claim certifyCalc refused
-  let mut siblings : List (Name × List QAtomicType) := []
+  let mut siblings : List (Name × Expand.ThmSig) := []
   for decl in prog do
     let (p, (q, written), name) ← match decl with
       | .check p _ _ _ _ (some proof) =>
@@ -767,7 +790,7 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
         -- a theorem is checked against the heartbeat budget of its own, as a `theorem` command is, not the program's
         if let some m ← Core.withCurrHeartbeats (certifyCalc n thms p t eq steps (siblings ++ prelude)) then unproved := unproved ++ [s!"line {p.line}, col {p.col}: {m}"]
         else if let some cert := thms.1.lookup p then
-          siblings := (n ++ `proof ++ Name.mkSimple t, cert.ph) :: siblings
+          siblings := (n ++ `proof ++ Name.mkSimple t, cert.sig) :: siblings
         continue
       | _ => continue
     let cert ← match thms.1.lookup p with
@@ -808,7 +831,7 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
         Meta.mkLambdaFVars args (← elabProof args[0]? ty)
     let c := n ++ `proof ++ name
     addDecl (.thmDecl { name := c, levelParams := [], type := goal, value })
-    if let .«theorem» .. := decl then siblings := (c, cert.ph) :: siblings
+    if let .«theorem» .. := decl then siblings := (c, cert.sig) :: siblings
   unless unproved.isEmpty do throwError "{"\n".intercalate unproved}"
 
 /-- Read `prog` as the program `n`, whose scope is `ns` with `os` open, after the programs `homes` it reads. -/
@@ -867,7 +890,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     let thms := r.2.2.2.1
     let prelude := reg.thms.filterMap fun (c, sig) =>
       match c with
-      | .str home t => if home == `Rel.Programs.prelude then some ((home ++ `proof).str t, sig.vars.map (·.2)) else none
+      | .str home t => if home == `Rel.Programs.prelude then some ((home ++ `proof).str t, sig) else none
       | _ => none
     liftTermElabM (certify n prog r.2.2.1 thms prelude)
     liftTermElabM (Expand.emit n r)
