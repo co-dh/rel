@@ -131,23 +131,20 @@ rel_program fixAlphaNat where
     obj K = {a}
     zero : K ⟶ T ≜ {(a,∗)} inl α(N(T), T)
 
--- architecture §7: a definition of a parametric object's name is its relator. `P(A) = [A]` is no PF; its relator is
--- the Egli-Milner one, which relates `[0 1]` to `[2]`, lists of different lengths no list map relates
+-- The Egli-Milner relator on finite sets relates {0,1} to {2} along ≤.
+-- Its identity is equality of sets.
 open Rel.Programs.prelude in
 rel_program objRelator where
     obj N = 0…2
-    obj P(A) = [A]
     P(S : B ⟶ C) : P(B) ⟶ P(C) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
     obj K = {a}
-    x : K ⟶ P(N) ≜ {(a,[0 1])}
-    y : K ⟶ P(N) ≜ {(a,[2])}
+    x : K ⟶ P(N) ≜ {(a,{0,1})}
+    y : K ⟶ P(N) ≜ {(a,{2})}
     test x° y ∩ P(≤) = x° y
     theorem pComp(R : B ⟶ C, S : C ⟶ D) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
     theorem pMono(R : B ⟶ C, S : B ⟶ C) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
     theorem pConv(R : B ⟶ C) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
-    theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den
-    theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
-    theorem pClass : setify ⊑ P(𝟙) by Rel.Lang.Tm.pClass_den
+    theorem pId : P(𝟙) = 𝟙 by Rel.Lang.Tm.pId_den
 
 -- rule L (doc/def-call-cite.zh.typ §4): a body reading each parameter at most once is its expansion at a use, so `N(R S)`
 -- is `L(R S)`: a `by` lemma stated on the list map (a), a law cited without arguments (b) and `⊑` inside `N( )` (c)
@@ -219,7 +216,7 @@ rel_program defCallCite where
       N(R S ∪ T)°
 
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
-/-- error: line 231, col 5: sqUnder: step at line 234, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le
+/-- error: line 228, col 5: sqUnder: step at line 231, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le
   (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0)), not (Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1)))).le
   (Tm.den ρ ((Tm.var 0).comp (Tm.var 0))); no part of the step is the cited law (1/2 factors, 0 contexts:[]) -/
 #guard_msgs in
@@ -233,24 +230,22 @@ rel_program defCallTwice where
         ⊑ := meetLe(R, S)
       Sq(R)
 
--- architecture §7: without its converse row and its canonical row (iii) the definition is no relator; `nil ⊑ P(𝟙)`
--- would be a vacuous (iii), `[0] {P(𝟙)} []` being false, so rows (i) and (ii) at `setify` do not stand in for it
-/-- error: line 243, col 5: `P` is the relator of `obj P` only with its laws (AOP §5.1) proved, and no theorem row states `P(R°) = P(R)°`; `P(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ P(𝟙)`, `ran(c) P(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
+-- A declared relator with composition and monotonicity still needs converse and identity.
+
+/-- error: line 240, col 5: `W` is the relator of `obj W` only with its laws (AOP §5.1) proved, and no theorem row states `W(R°) = W(R)°`; `W(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ W(𝟙)`, `ran(c) W(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorLaws where
-    obj P(A) = [A]
-    P(S : B ⟶ C) : P(B) ⟶ P(C) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
-    theorem pComp(R : B ⟶ C, S : C ⟶ D) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
-    theorem pMono(R : B ⟶ C, S : B ⟶ C) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
-    theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den
-    theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
+    obj W(A) = P(A)
+    W(S : B ⟶ C) : W(B) ⟶ W(C) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
+    theorem pComp(R : B ⟶ C, S : C ⟶ D) : W(R S) = W(R) W(S) by Rel.Lang.Tm.pComp_den
+    theorem pMono(R : B ⟶ C, S : B ⟶ C) if R ⊑ S then W(R) ⊑ W(S) by Rel.Lang.Tm.pMono_den
 
-/-- error: line 254, col 5: `P` at line 254 is the relator of `obj P` at line 253: its type is [B] ⟶ C, and the relator of its parameters' types is P(B) ⟶ P(C) -/
+/-- error: line 249, col 5: `W` at line 249 is the relator of `obj W` at line 248: its type is [B] ⟶ C, and the relator of its parameters' types is W(B) ⟶ W(C) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where
-    obj P(A) = [A]
-    P(S : B ⟶ C) : [B] ⟶ C ≜ ∋ S
+    obj W(A) = P(A)
+    W(S : B ⟶ C) : [B] ⟶ C ≜ ∋ S
 
 end Rel.Lang.TestFixObj
