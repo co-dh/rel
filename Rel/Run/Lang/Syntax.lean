@@ -396,13 +396,13 @@ def domRow : Prim :=
 def ranRow : Prim :=
   { sym := "ran", sig := ([((.var {} "A", .var {} "B"), none)], .var {} "B", .var {} "B"), conv := "ran",
     prelude := `Rel.Programs.prelude.ran, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
-/-- `[] : A ⟶ [B]`, every source to the empty list, the fused form of its definition `Λ(𝟘)` (`prelude`), a
-    constant column (`GenK.nil`). -/
 /-- `elems : P(B) ⟶ [B]`, a set to its ascending array (`doc/set-type.zh.typ` §4, `elemsDen`): a set is stored as
     that array, so the row reads the same columns at `[B]` (`Tab.elems`), no kernel. -/
 def elemsRow : Prim :=
   { sym := "elems", sig := ([], .set (.var {} "B"), .list (.var {} "B")), written := false,
     aop := .error "AOP's power object is no list: it declares no array of a set's members" }
+/-- `[] : A ⟶ [B]`, every source to the empty list, the fused form of its definition `Λ(𝟘)` (`prelude`), a
+    constant column (`GenK.nil`). -/
 def nilRow : Prim :=
   { sym := "nil", sig := ([], .var {} "A", .list (.var {} "B")),
     prelude := `Rel.Programs.prelude.nil, written := false, aop := .error "a row of the allegory, not of AOP's catalogue" }

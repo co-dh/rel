@@ -2344,13 +2344,15 @@ theorem elems_wf {n : USize} {X : Vals (.set B) n} {t : Tab (.set B) (.arr B)} (
 /-- **`elems X` denotes `elemsDen` on `X`** (`rowDens`): on a `Vals.WF` set column a row's set is `Obj.setOf` of its
 slice (the ascending clause of `WFOn`), whose list is the slice the `.arr` reading gives (`row_set`). -/
 theorem elems_holds {n : USize} {X : Vals (.set B) n} {T : Tab (.set B) (.arr B)} (h : Tab.elems X = .ok T)
-    (hX : Vals.WF X) (s : (Obj.set B).El) (l : List B.El) : T.Holds s l ↔ (∃ i, X.row i = s) ∧ s.1 = l := by
+    (hX : Vals.WF X) (s : (Obj.set B).El) (l : List B.El) : T.Holds s l ↔ (∃ i, X.row i = s) ∧ l = s.1 := by
   obtain ⟨m, lo, hi, f⟩ := X
   cases h
   have hr : ∀ i, (Obj.setRd B (sliceRows lo hi i (ValsB.row f))).1 = sliceRows lo hi i (ValsB.row f) := fun i => by
     unfold Obj.setRd; rw [dif_pos (hX.2.2.2.2 i trivial)]; rfl
   simp only [Tab.Holds, ValsB.row]
-  exact ⟨fun ⟨i, h1, h2⟩ => ⟨⟨i, h1⟩, h1 ▸ (hr i).trans h2⟩, fun ⟨⟨i, h1⟩, h2⟩ => ⟨i, h1, (hr i).symm.trans (h1 ▸ h2)⟩⟩
+  constructor
+  · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, (hr i).symm⟩
+  · rintro ⟨⟨i, rfl⟩, rfl⟩; exact ⟨i, rfl, (hr i).symm⟩
 
 /-- **`tau X` denotes `τ` on `X`** (`rowDens`: `Y = [a]`): `lam_den` of `idU_holds`, the one list of
 `A.lt`-ascending elements `{a}` being `[a]` (`pairwise_eq_of_mem`). -/
