@@ -65,19 +65,19 @@ def defn (s : Syntax) (w key : String) (ps : Array Syntax) (ty body test wh : Sy
   pure (.defn p key ps b ty)
 
 /-- The lemma and the functors of `by lemma(G, …)` (`b`, a `by` group of `sTheorem` or `sLax`). -/
-def citeOf (b : Syntax) : C (Option (Lean.Name × List String)) := do
+def citeOf (b : Syntax) : C (Option (Lang.Pos × Lean.Name × List String)) := do
   if b.getNumArgs == 0 then return none
   let fs ← if b[2].getNumArgs == 0 then pure [] else b[2][1].getSepArgs.toList.mapM wordOf
-  pure (some (b[1].getId, fs))
+  pure (some (← posOf b[1], b[1].getId, fs))
 
 /-- The citation `theorem n … by lemma(G, …)` names, refused beside a `calc` or `on`: a Lean proof states the
     whole theorem, which has neither (an `if` hypothesis is a premise of its statement). -/
-def proofOf (s : Syntax) (n : String) : C (Option (Lean.Name × List String)) := do
-  let some (l, fs) ← citeOf s[10] | return none
+def proofOf (s : Syntax) (n : String) : C (Option (Lang.Pos × Lean.Name × List String)) := do
+  let some (q, l, fs) ← citeOf s[10] | return none
   let bad := [(s[9].getNumArgs != 0, "a `calc`"), (s[3].getNumArgs != 0, "`on`")].filter (·.1)
   if let some (_, what) := bad.head? then
     failAt s[10] s!"theorem `{n}` has `by {l}` and {what}: a Lean proof is written for a theorem with none"
-  pure (some (l, fs))
+  pure (some (q, l, fs))
 
 /-- `theorem n(ps) on A if hs : e = f := calc … by lemma` (split from `stmt`, whose elaboration it would push past the
     heartbeat limit). -/
@@ -117,7 +117,7 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
       | .ext e => pure (some e)
       | .bad _ msg => failAt t[3] msg
       | .none => pure none
-    if let some e := ex then modify fun st => { st with used := e.const :: st.used }
+    if let some e := ex then Parse.use r m e.const
     let isDef := (st.known.any (fun k => k.1 == m || k.1 == Parse.infixKey m) && !ps.any (·.name == m)) ||
       ex.any (fun e => !e.obj && !e.thm)
     let isThm := st.thms.contains m || ex.any (·.thm)
@@ -244,7 +244,7 @@ def stmt (s : Syntax) : C Decl := do
     pure (.coded t (xs.map (wordText t)) (xs.map (·.toInt64.toInt)))
   | ``sPrint => pure (.print p (← expr s[1]) (← binds s[2]))
   | ``sCheck =>
-    let proof := if s[5].getNumArgs == 0 then none else some s[5][1].getId
+    let proof ← if s[5].getNumArgs == 0 then pure none else do pure (some (← posOf s[5][1], s[5][1].getId))
     pure (.check p (← expr s[1]) (← expr s[3]) (atomIn s[2] == "=") (← binds s[4]) proof)
   | ``sTest => pure (.test p (← expr s[1]) (← expr s[3]) (atomIn s[2] == "=") (← binds s[4]))
   | ``sInput => do
@@ -326,6 +326,13 @@ def diskOf (ss : Array Syntax) (s₀ : Parse.S) : CommandElabM Parse.S := do
     | .error e => throwErrorAt s[3] "{e}"
     | .ok r => return some ((f, c), r)
   return { s₀ with disk, diskVals }
+
+/-- The constant `c` as an identifier over the `k` characters written from `p`: where the info tree records a name
+    the program's text resolves to `c`. Its info is `original`, the source's own span, since the `.ilean` (the index,
+    find-references) keeps only references at original syntax. -/
+def identAt (fm : FileMap) (p : Lang.Pos) (k : Nat) (c : Name) : Syntax :=
+  (mkIdent c).raw.setInfo (.original "".toRawSubstring (fm.ofPosition ⟨p.line, p.col - 1⟩) "".toRawSubstring
+    (fm.ofPosition ⟨p.line, p.col - 1 + k⟩))
 
 def defConst (n : Name) (v : Lean.Expr) : CoreM Unit :=
   addAndCompile <| .defnDecl
@@ -750,11 +757,11 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
   let mut unproved : List String := []  -- one `line, col: reason` per claim certifyCalc refused
   let mut siblings : List (Name × List QAtomicType) := []
   for decl in prog do
-    let (p, proof, name) ← match decl with
+    let (p, (q, written), name) ← match decl with
       | .check p _ _ _ _ (some proof) =>
         index := index + 1
         pure (p, proof, Name.mkSimple s!"check{index - 1}")
-      | .«theorem» p t _ _ _ _ _ _ _ (some (proof, _)) => pure (p, proof, Name.mkSimple t)
+      | .«theorem» p t _ _ _ _ _ _ _ (some (q, proof, _)) => pure (p, (q, proof), Name.mkSimple t)
       | .«theorem» p t _ _ _ eq _ _ steps none =>
         if steps.isEmpty then continue
         -- a theorem is checked against the heartbeat budget of its own, as a `theorem` command is, not the program's
@@ -771,6 +778,8 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
         pure ({ sig := { vars := [], params := [], source, target }, statement := c, premises := [], links := [] } :
           Expand.ThmChecks)
     let goal ← goalOf cert.statement cert.premises cert.ph
+    -- the lemma resolved once, at its text, so the info tree holds the use (hover, go-to-definition, the index)
+    let proof ← realizeGlobalConstNoOverloadWithInfo (identAt (← getFileMap) q written.toString.length written)
     -- `by lemma(G, …)`: the lemma at each functor's `PF` (at the objects `σ` under object variables), its arguments
     -- before the goal's own binders left to unification, as a statement on `G(R)` names no `R` of the lemma's
     let cite (σ : Option Lean.Expr) (ty : Lean.Expr) : TermElabM Lean.Expr := do
@@ -835,7 +844,7 @@ def reread (n : Name) : CommandElabM (Program × List (Name × Program) × Expan
     definition as the Lean definition `n.x`, its prints, its checks; then its definitions and objects registered,
     each a constant (`n.x : Decl`, its declaration, where it is not built once), with its scope and homes; the doc
     comment `stx[0]`, when written, is `n`'s. -/
-def define (stx id : Syntax) (prog : Program) (used : List Name) (more : List Name := [])
+def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × Nat)) (more : List Name := [])
     (scope : Option (Name × List OpenDecl) := none) : CommandElabM Unit := do
   let n := (← getCurrNamespace) ++ id.getId
   let (ns, os) := scope.getD (← getCurrNamespace, ← getOpenDecls)
@@ -844,6 +853,9 @@ def define (stx id : Syntax) (prog : Program) (used : List Name) (more : List Na
     addDocString' n mkNullNode (stx[0].getOptional?.map (⟨·⟩))
     Term.addTermInfo' id (mkConst n) (isBinder := true)
   addDeclarationRangesFromSyntax n stx id
+  let fm ← getFileMap
+  for (c, p, k) in uses.eraseDups do addConstInfo (identAt fm p k c) c
+  let used := uses.map (·.1)
   let env ← getEnv
   let opts ← getOptions
   let reg := Expand.relRegistry.getState env

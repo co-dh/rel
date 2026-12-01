@@ -34,8 +34,9 @@ structure S where
       by Lean's namespace and `open`s; `ns`, whether a written prefix (`csp`) is a namespace. -/
   res : String → Found := fun _ => .none
   ns : String → Bool := fun _ => false
-  /-- The constants the resolver gave a name read so far: the program's names that reach other programs. -/
-  used : List Lean.Name := []
+  /-- The constants the resolver gave a name read so far, each with where the name is written and its length: the
+      program's names that reach other programs, each use recorded in Lean's info tree (`Embed.define`). -/
+  used : List (Lean.Name × Pos × Nat) := []
   /-- The theorems so far: a `calc` step cites them, a term may not name them (§3). -/
   thms : List String := []
   /-- Inside a parameter's type: an object may be an object variable (§e). -/
@@ -139,6 +140,9 @@ def S.runLen (s : S) (i : Nat) : Nat := Id.run do
 
 def S.text (s : S) (a b : Nat) : String := (s.cs.extract a b).foldl String.push ""
 
+/-- The constant `c` the resolver gave the name `n` written at `p`, recorded in `used`. -/
+def use (p : Pos) (n : String) (c : Lean.Name) : P Unit := modify fun s => { s with used := (c, p, n.length) :: s.used }
+
 /-- The name `n` read at `p`: in scope, or one the resolver refuses with a reason (ambiguous, no Rel definition),
     which is the error. -/
 def resolved (p : Pos) (n : String) : P String := do
@@ -146,7 +150,7 @@ def resolved (p : Pos) (n : String) : P String := do
   if !(s.known.any (fun k => k.1 == n || k.1 == infixKey n) || (builtin n).isSome) then
     match s.res n with
     | .bad _ m => throw ⟨p, m⟩
-    | .ext e => set { s with used := e.const :: s.used }
+    | .ext e => use p n e.const
     | .none => pure ()
   pure n
 
@@ -208,7 +212,7 @@ partial def object : P OExp := do
   else if (s.vars && isVar w || s.ovars.contains w) && !isObj && !s.known.any (·.1 == w) then pure (.var p w)
   else if w == "ℤ" && (s.res w matches .none) then pure (.name p w)  -- the built-in literal base (`Elab.oty`)
   else match s.res w with
-    | .ext e => if e.obj then do set { s with used := e.const :: s.used }; pure (.name p w) else throw ⟨p, s!"expected an object, found '{w}'"⟩
+    | .ext e => if e.obj then do use p w e.const; pure (.name p w) else throw ⟨p, s!"expected an object, found '{w}'"⟩
     | .bad _ m => throw ⟨p, m⟩
     | .none => throw ⟨p, s!"expected an object, found '{w}'"⟩
 
@@ -245,7 +249,7 @@ def finOf (n : String) : P (Option (List String)) := do
   if s.objs.contains n then return none
   match s.res n with
   | .ext e => if !e.obj then pure none else match s.finExt e.const with
-    | .ok ws => do set { s with used := e.const :: s.used }; pure ws
+    | .ok ws => do use (← pos) n e.const; pure ws
     | .error m => throw ⟨← pos, m⟩
   | _ => pure none
 
