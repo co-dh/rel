@@ -803,17 +803,6 @@ theorem nodeSound_rdiv {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB
       hU pS pR pTot pL ho4 fun fg5 W ys _ _ _ s1 s2 hW => ⟨fg5, hk fg5 W _
         (fun h => get_app (get_app (get_app (get_app (get_app h))))) (ColsOf.shape A c1 s1) (ColsOf.shape B d1 s2) hW⟩
 
-/-- `tabB` is typed where its node is: its `funT []` splices a body that answers a variable's table, registers of the
-    enclosing scope, so nothing is claimed of the answer (`funTOf`, every register below `m` captured). -/
-theorem Typed.tabB {σ : Vars} {D : Dom} {A B : Obj} {t : Tm A B} {m : Nat}
-    (h : Typed m (fun _ => True) (nodeB σ D t)) : Typed m (fun _ => True) (tabB σ D t) := by
-  rw [Plan.tabB]
-  refine (Typed.funTOf (S := List.range m) (Ts := []) (fun a ha => by simp at ha) fun _ _ =>
-    h.mono fun U _ a _ => ?_).mono fun _ _ => trivial
-  by_cases ha : m ≤ a
-  · exact .inl ha
-  · exact .inr (List.mem_range.2 (by omega))
-
 /-- **The left division arm**: the four operands built closed, then `ldivSelB ldivB` (`ldivSelB_builds` over
     `ldivB_builds`), whose table is `R\S` within `UB`, `UC` (`ldivSel_holdsBy`, `ldiv_holds`). Its premises: the kernel
     facts those lemmas take (`TagOff`, `2^63`, a 64-bit platform, `bitsMax < 2^32`), columns of `A`, that the division
