@@ -963,17 +963,17 @@ theorem Tm.eAl_den {A A' : Obj} {k k' : Nat} {c c' : Lean.Name} {cv cv' : Option
     obtain ⟨z, hz, hwz⟩ := Tm.alNat_pt ρ R hxy hw
     exact ⟨z, (hma ys z).2 ⟨y, hy, hz⟩, show ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R).den ρ w z by rw [Tm.mapRow_den]; exact hwz⟩
 
-/-- `L⁺(R,S)° = L⁺(R°,S°)`: the relator commutes with the converse. -/
+/-- `L⁺(R,S)° = L⁺(R°,S°)`: the relator commutes with the converse; the left side as a row elaborates it, the
+    converse pushed to the leaves (`convTm`). -/
 theorem Tm.lpConv_den {A A' B B' : Obj} {R : Tm A A'} {S : Tm B B'} (ρ : Val) :
-    (Tm.conv (Tm.lpMap R S)).den ρ = (Tm.lpMap R.conv S.conv).den ρ := by
+    (Tm.join (.comp (.conv (.comp R .inl)) .inl)
+      (.comp (.comp (.conv .inr) (.pair (.comp .outl (.comp (.conv R) .id)) (.comp .outr (.comp (.conv S) .id)))) .inr)).den ρ =
+      (Tm.lpMap R.conv S.conv).den ρ := by
   funext z x
   apply propext
-  show (Tm.lpMap R S).den ρ x z ↔ _
-  rcases x with a | ⟨a, b⟩ <;> rcases z with c | ⟨c, d⟩
-  · rw [Tm.lpMap_inl, Tm.lpMap_inl]; simp [Tm.den, Core.Rel.recip, eq_comm]
-  · rw [Tm.lpMap_inl, Tm.lpMap_inr]; simp
-  · rw [Tm.lpMap_inr, Tm.lpMap_inl]; simp
-  · rw [Tm.lpMap_inr, Tm.lpMap_inr]; simp [Tm.den, Core.Rel.recip, eq_comm]
+  rcases x with a | ⟨a, b⟩ <;> rcases z with c | ⟨c, d⟩ <;>
+    simp [Tm.den, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+      Core.Rel.rpair, Core.Rel.id, eq_comm]
 
 /-- `dom(Λ(L⁺(𝟙,∋))) = 𝟙`: every `L⁺(𝟙,∋)`-image of `x` is in the list of its members tagged. -/
 theorem Tm.cpTotal_den {A B : Obj} (ρ : Val) :

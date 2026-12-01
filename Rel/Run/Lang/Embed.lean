@@ -415,15 +415,6 @@ def denRules : MetaM Meta.SimpTheorems := do
   rules ← rules.addConst `Rel.Core.Rel.id_comp
   pure rules
 
-/-- `a = b` for two denotations that differ only in how a composition is bracketed (a `≜` step unfolds a definition
-    into a chain written flat): both sides simplified by `denRules` and `comp_assoc`. -/
-def denAssocEq (a b : Lean.Expr) : MetaM (Option Lean.Expr) := do
-  let ctx ← Meta.Simp.mkContext (simpTheorems := #[← (← denRules).addConst `Rel.Core.Rel.comp_assoc])
-  let (ra, _) ← Meta.simp a ctx
-  let (rb, _) ← Meta.simp b ctx
-  unless ← Meta.isDefEq ra.expr rb.expr do return none
-  some <$> Meta.mkEqTrans (← ra.getProof) (← Meta.mkEqSymm (← rb.getProof))
-
 /-- `e` with every object-valued part (an `Obj`, a `List Obj`, a `PF Obj b`) evaluated: whnf to a constructor, whose
     arguments are evaluated in turn; a part stuck on an object variable (`σ[k]?` of a free `σ`) fully reduced.
     Definitionally `e`, but the citation's `Obj.inst ts [Obj.inst ts' σ N(A)] A'`, the caller's `Obj.inst ts' σ N(A)`
@@ -465,6 +456,15 @@ def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   if e' == e then return r
   -- the proof is about `e'`; stated about `e`, which it is definitionally, so a caller's `Eq.mp` meets its own term
   return { r with proof? := some (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e r.expr)) }
+
+/-- `a = b` for two denotations that differ only in how a composition is bracketed (a `≜` step unfolds a definition
+    into a chain written flat): both sides read by `denSimp`, whose discharger drops a product's guard (`R×S` against
+    the relator's `⟨π₁R, π₂S⟩`, `Tm.prodUni_dom_comp_den`), which a simp without one leaves. -/
+def denAssocEq (a b : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  let ra ← denSimp a
+  let rb ← denSimp b
+  unless ← Meta.isDefEq ra.expr rb.expr do return none
+  some <$> Meta.mkEqTrans (← ra.getProof) (← Meta.mkEqSymm (← rb.getProof))
 
 /-- Use syntactic (reducible) equality first, then expose the denotation equations and evaluate typed variable lookups,
     reading compositions modulo bracketing (`comp_assoc`): a chain is written flat, so a law's `A B` with `B` a chain
