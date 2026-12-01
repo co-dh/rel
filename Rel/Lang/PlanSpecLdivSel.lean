@@ -693,18 +693,19 @@ theorem Pushes.groupFoldB (op : Kernel.Op) (n g f m : Nat) (z : UInt64) (x : Nat
     · exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
     · exact Pushes.throw _
 
-/-- `selBody` pushes: its `scatterB` (three `lit`/`call1` instructions); the rest is `Typed 0` as `Typed.selBody`. -/
+/-- `selBody` pushes: its guard's `lit` and its `scatterB` (three `lit`/`call1` instructions), so it is never spliced
+    (`Pushes.ns`); the rest is `Typed 0` as `Typed.selBody`. -/
 theorem Pushes.selBody {kb : Nat → Nat → Nat → Bld Nat}
-    (hkb : ∀ a b c, Typed 0 (fun r => 0 ≤ r) (kb a b c)) (R S : TabB) : Pushes 1 (Plan.selBody kb R S) := by
+    (hkb : ∀ a b c, Typed 0 (fun r => 0 ≤ r) (kb a b c)) (R S : TabB) : Pushes 2 (Plan.selBody kb R S) := by
   have h0 : ∀ l : List Nat, AllGe 0 l := fun l a _ => Nat.zero_le a
   unfold Plan.selBody
-  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.catB (Nat.zero_le R.n) (Nat.zero_le S.n))) fun p => ?_).le
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.catB (Nat.zero_le R.n) (Nat.zero_le S.n))) fun p => ?_).le
     (by omega)
   obtain ⟨n, off⟩ := p
-  refine (Pushes.bind (k := 1) (l := 0) (Pushes.lit _) fun l => ?_).le (by omega)
-  refine (Pushes.bind (k := 0) (l := 0) (Pushes.typed (Typed.call1 (m := 0) fun _ _ => Nat.zero_le _)) fun g => ?_).le
+  refine (Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun l => ?_).le (by omega)
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.call1 (m := 0) fun _ _ => Nat.zero_le _)) fun g => ?_).le
     (by omega)
-  refine (Pushes.bind (k := 0) (l := 0) (Pushes.typed (Typed.guard (m := 0) (Nat.zero_le g) fun _ _ => Nat.zero_le _))
+  refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.guard (m := 0) (Nat.zero_le g) fun _ _ => Nat.zero_le _))
     fun _ => ?_).le (by omega)
   refine (Pushes.bind (k := 0) (l := 1) (Pushes.typed Typed.wordsB) fun w => ?_).le (by omega)
   refine Pushes.le (k := 3 + 0) (Pushes.bind (k := 3) (l := 0) ?_ fun tag => ?_) (by omega)
@@ -735,7 +736,7 @@ theorem Pushes.selectB {keep : Nat → Nat → Nat → Bld Nat}
     (hkeep : ∀ a b c, Typed 0 (fun r => 0 ≤ r) (keep a b c)) (R S : TabB) : Pushes 1 (Plan.selectB keep R S) := by
   rw [selectB_eq]
   exact Pushes.funT fun Us => by rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> first
-    | exact Pushes.throw _ | exact Pushes.selBody hkeep _ _
+    | exact Pushes.throw _ | exact (Pushes.selBody hkeep _ _).le (by omega)
 
 theorem Pushes.coreflB (n : Nat) (cs : Cols) : Pushes 1 (Plan.coreflB n cs) := by
   unfold Plan.coreflB

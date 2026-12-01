@@ -756,6 +756,56 @@ theorem Grows.sizeB (c : Nat) : Grows (Plan.sizeB c) := by
   · exact (Grows.pure _).bind fun _ => Grows.lit _
   · exact (Grows.throw _).bind fun _ => Grows.lit _
 
+/-! ### `Typed` of a node whose children's tables may be the enclosing scope's -/
+
+/-- `tabB` is typed where its node is: its `funT []` splices a body that answers a variable's table, registers of the
+    enclosing scope, so nothing is claimed of the answer (`funTOf`, every register below `m` captured). -/
+theorem Typed.tabB {σ : Vars} {D : Dom} {A B : Obj} {t : Tm A B} {m : Nat}
+    (h : Typed m (fun _ => True) (nodeB σ D t)) : Typed m (fun _ => True) (tabB σ D t) := by
+  rw [Plan.tabB]
+  refine (Typed.funTOf (S := List.range m) (Ts := []) (fun a ha => by simp at ha) fun _ _ =>
+    h.mono fun U _ a _ => ?_).mono fun _ _ => trivial
+  by_cases ha : m ≤ a
+  · exact .inl ha
+  · exact .inr (List.mem_range.2 (by omega))
+
+/-- `selectB` on tables anywhere, also below `m`: its body is never spliced (`Pushes.selBody`), so the `apply` types the
+    operands (`Typed.funTNS`). -/
+theorem Typed.selectBAny {m : Nat} {keep : Nat → Nat → Nat → Bld Nat}
+    (hkeep : ∀ lv a b c, lv ≤ a → lv ≤ b → lv ≤ c → Typed lv (fun r => lv ≤ r) (keep a b c)) (R S : TabB) :
+    Typed m (fun U => AllGe m U.regs) (Plan.selectB keep R S) := by
+  rw [selectB_eq]
+  refine Typed.funTNS (fun Us hU => ?_) fun Us n fg U s' h => ?_
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+    exact (Typed.selBody (hkeep m) (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))).mono
+      fun _ _ => trivial
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> dsimp only at h <;> try exact Pushes.ns (Pushes.throw _) h
+    exact Pushes.ns (Pushes.selBody (fun a b c => hkeep 0 a b c (Nat.zero_le _) (Nat.zero_le _) (Nat.zero_le _)) _ _) h
+
+/-- `catB` pushes its first `call1`. -/
+theorem Pushes.catB (n₁ n₂ : Nat) : Pushes 1 (Plan.catB n₁ n₂) := by
+  unfold Plan.catB
+  exact ((Pushes.call1 _ _).bind fun _ => Pushes.typed ((Typed.posB (m := 0)).bind fun _ hp =>
+    (Typed.call1 fun _ _ => Nat.zero_le _).bind fun _ _ => Typed.constB.bind fun _ hz =>
+    (Typed.mapB (Nat.zero_le _) hp hz).bind fun _ _ => Typed.pure (Q := fun _ => True) trivial)).le (by omega)
+
+/-- `unionB` on tables anywhere, also below `m`: its body pushes `catB`'s call and `canonT`'s, so it is never spliced
+    and the `apply` types the operands (`Typed.funTNS`). -/
+theorem Typed.unionBAny {m : Nat} (R S : TabB) : Typed m (fun U => AllGe m U.regs) (Plan.unionB R S) := by
+  have h0 : ∀ l : List Nat, AllGe 0 l := fun l a _ => Nat.zero_le a
+  unfold Plan.unionB
+  refine Typed.funTNS (fun Us hU => ?_) fun Us n fg U s' h => ?_
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+    exact (Typed.unionBody (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> dsimp only at h <;> try exact Pushes.ns (Pushes.throw _) h
+    refine Pushes.ns ((Pushes.bind (k := 1) (l := 1) (Pushes.catB _ _) fun p => ?_).le (by omega)) h
+    obtain ⟨n, off⟩ := p
+    exact ((Pushes.typed ((Typed.concatBOf (S := []) (Col.sizes R1.key + 1) n R1.n S1.n off R1.key S1.key
+      (Nat.lt_succ_self _) (.inl (Nat.zero_le _)) (Nat.zero_le _) (Nat.zero_le _) (h0 _) (h0 _)))).bind fun _ =>
+      (Pushes.typed ((Typed.concatBOf (S := []) (Col.sizes R1.val + 1) n R1.n S1.n off R1.val S1.val
+      (Nat.lt_succ_self _) (.inl (Nat.zero_le _)) (Nat.zero_le _) (Nat.zero_le _) (h0 _) (h0 _)))).bind fun _ =>
+      Pushes.canonT _).le (by omega)
+
 /-- A fixed point's binder writes its variable's demand bit `false`, whatever builder it binds. -/
 theorem Vars.dem_loop {σ : Vars} {k : Nat} {b : (A B : Obj) → Dom → Bld TabB} :
     Vars.dem ((k, false, b) :: σ) = σ.dem.bind k false := by
@@ -792,7 +842,7 @@ theorem bodySound {A B : Obj} {k : Nat} {b : Tm A B} {σ : Vars} {ρ : Rel.Lang.
     bound to the round's table (`bodySound`); its table is `Tab.nu` of the body's table function, which holds `νX : S ∩
     b` (`GenK.nu_sound`, `b` positive in `X` by `PlanOk`). Its premises: the kernel facts of `∩` and `canon` (`TagOff`,
     `2^63`, `WhereAgree`), `InterPre` on `WF` tables, that `Tab.nu` succeeds with `CanOK` and `T.n + 2` unwrapped,
-    the body `Typed` with its registers `AllGe` (`nuB_builds`' `hTF`), and the node's body `Typed`. -/
+    and the node's body `Typed`; the round is typed by the body's (`Typed.tabB`) and `Typed.selectBAny`. -/
 theorem nodeSound_nu {A B : Obj} (k : Nat) (S b : Tm A B) (iS : NodeSound S) (ib : NodeSound b)
     (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hW : ∀ m mn mx bits K sel, colMap .lt m mn mx = .ok bits → Tab.Flags01 m mn mx → whereCol m bits = .ok (K, sel) →
@@ -801,8 +851,6 @@ theorem nodeSound_nu {A B : Obj} (k : Nat) (S b : Tm A B) (iS : NodeSound S) (ib
     (hrun : ∀ (f : Tab A B → Except String (Tab A B)) (top : Tab A B), top.WF →
       (∀ X, X.WF → ∃ F, f X = .ok F ∧ F.WF) →
       (∃ Y, Tab.nu f top = .ok Y) ∧ CanOK top ∧ ∀ T, top.canon = .ok T → (T.n + 2).toNat = T.n.toNat + 2)
-    (hTyF : ∀ σ, VarsGrow σ → ∀ m (T : TabB), AllGe m T.regs →
-      Typed m (fun U => AllGe m U.regs) (tabB ((k, false, loopVar A B T) :: σ) {} b))
     (hTy : ∀ σ, VarsGrow σ → ∀ m D, Typed m (fun _ => True) (nodeB σ D (.nu k S b))) :
     NodeSound (.nu k S b) := by
   obtain ⟨gtS, TS, bS⟩ := iS
@@ -846,7 +894,9 @@ theorem nodeSound_nu {A B : Obj} (k : Nat) (S b : Tm A B) (iS : NodeSound S) (ib
     refine funTab0C_builds hfo (fun _ => hG σ hg D) (hTy σ hg _ D) (fun kt ot hk => ?_) hkk
     rw [hn, bind_assoc]
     refine bXS hR0 hfo fun fg1 W1 ys1 _ _ ho1 c1 c2 h1 => ?_
-    exact nuB_builds h63 hFS hFW (gF σ hg) (hTyF σ hg) (packT_tabSpecWF h63) (fun T => Grows.packT T _)
+    exact nuB_builds h63 hFS hFW (gF σ hg)
+      (fun m T _ => (Typed.tabB ((gtb _ (hg.loop T)).2 m {})).bind fun W _ =>
+        Typed.selectBAny keepSpec_inter.2.2.1 T W) (packT_tabSpecWF h63) (fun T => Grows.packT T _)
       (fun m T h => Typed.packT h) (binSpec_inter hT h63 hW A B) (fun X F wX h => hpreI X F wX (hFW X F wX h))
       (fun h => get_app (hR0 h)) wS c1 c2 h1 hcan hn2 hY ho1 fun fg2 W ys _ _ _ s1 s2 hW' =>
         ⟨fg2, hk fg2 W _ (fun h => get_app (get_app h)) (ColsOf.shape A c1 s1) (ColsOf.shape B c2 s2) hW'⟩
@@ -855,15 +905,13 @@ theorem nodeSound_nu {A B : Obj} (k : Nat) (S b : Tm A B) (iS : NodeSound S) (ib
     (`bldSound_zero`), then `muB` (`muB_builds`) whose rounds are the body built with its variable bound to the
     round's table (`bodySound`); its table is `Tab.mu` of the body's table function, which holds `μX : b`
     (`GenK.mu_sound`, `b` positive in `X` by `PlanOk`). Its premises: the kernel facts of `∪` (`CatOff`, `2^63`),
-    that `Tab.union` succeeds with `UnionPre` on `WF` tables, that `Tab.mu` succeeds, the body `Typed` with its
-    registers `AllGe` (`muB_builds`' `hTF`), and the node's body `Typed`. -/
+    that `Tab.union` succeeds with `UnionPre` on `WF` tables, that `Tab.mu` succeeds, and the node's body `Typed`;
+    the round is typed by the body's (`Typed.tabB`) and `Typed.unionBAny`. -/
 theorem nodeSound_mu {A B : Obj} (k : Nat) (w : String) (cap : Nat) (b : Tm A B) (ib : NodeSound b)
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hrunU : ∀ X Y : Tab A B, X.WF → Y.WF → ∃ U, X.union Y = .ok U ∧ UnionPre X Y)
     (hrun : ∀ f : Tab A B → Except String (Tab A B), (∀ X, X.WF → ∃ F, f X = .ok F ∧ F.WF) →
       ∃ Y, Tab.mu w cap f = .ok Y)
-    (hTyF : ∀ σ, VarsGrow σ → ∀ m (T : TabB), AllGe m T.regs →
-      Typed m (fun U => AllGe m U.regs) (tabB ((k, false, loopVar A B T) :: σ) {} b))
     (hTy : ∀ σ, VarsGrow σ → ∀ m D, Typed m (fun _ => True) (nodeB σ D (.mu k w cap b))) :
     NodeSound (.mu k w cap b) := by
   obtain ⟨gtb, Tb, bb⟩ := ib
@@ -912,7 +960,9 @@ theorem nodeSound_mu {A B : Obj} (k : Nat) (w : String) (cap : Nat) (b : Tm A B)
         muB (Tab.capMsg w cap) rs.size (fun X => tabB ((k, false, loopVar A B X) :: σ) {} b) Z >>= kt)
         (rs.push (.size (cap - 1).toUSize)) ot :=
       bZ (fun h => get_push (hR0 h)) hfo fun fg1 W1 ys1 _ _ ho1 c1 c2 h1 =>
-        muB_builds hFS hFW (gF σ hg) (hTyF σ hg) (packT_tabSpecWF h63) (fun T => Grows.packT T _)
+        muB_builds hFS hFW (gF σ hg)
+          (fun m T _ => (Typed.tabB ((gtb _ (hg.loop T)).2 m {})).bind fun W _ => Typed.unionBAny T W)
+          (packT_tabSpecWF h63) (fun T => Grows.packT T _)
           (fun m T h => Typed.packT h) (binSpec_union hc h63 A B)
           (fun X F wX h => (hrunU X F wX (hFW X F wX h)).elim fun _ h => h.2)
           (fun h => get_app (get_push (hR0 h))) c1 c2 fZ h1 (get_app (Array.getElem?_push_size ..))
@@ -941,8 +991,6 @@ theorem nodeSound_of
     (hMeet : ∀ {A B : Obj} (R S : Tm A B), NodeSound R → NodeSound S → NodeSound (.meet R S))
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hrunU : ∀ {A B : Obj} (X Y : Tab A B), X.WF → Y.WF → ∃ U, X.union Y = .ok U ∧ UnionPre X Y)
-    (hJoinT : ∀ {A B : Obj} (R S : Tm A B) σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) →
-      (∀ m D, Typed m (fun _ => True) (nodeB σ D S)) → ∀ m D, Typed m (fun _ => True) (nodeB σ D (.join R S)))
     (hrunD : ∀ {A B : Obj} (X Y : Tab A B), X.WF → Y.WF → (∃ U, X.diff Y = .ok U) ∧
       (∃ d : (m : USize) × Vals A m, Vals.nub X.key = .ok d) ∧ ∃ l : (m : USize) × Vals B m, Vals.nub X.val = .ok l)
     (hDiffT : ∀ {A B : Obj} (R S : Tm A B) σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) →
@@ -985,8 +1033,6 @@ theorem nodeSound_of
       (∃ Y, Tab.nu f top = .ok Y) ∧ CanOK top ∧ ∀ T, top.canon = .ok T → (T.n + 2).toNat = T.n.toNat + 2)
     (hrunM : ∀ {A B : Obj} (w : String) (cap : Nat) (f : Tab A B → Except String (Tab A B)),
       (∀ X, X.WF → ∃ F, f X = .ok F ∧ F.WF) → ∃ Y, Tab.mu w cap f = .ok Y)
-    (hTyF : ∀ {A B : Obj} (k : Nat) (b : Tm A B) σ, VarsGrow σ → ∀ m (T : TabB), AllGe m T.regs →
-      Typed m (fun U => AllGe m U.regs) (tabB ((k, false, loopVar A B T) :: σ) {} b))
     (hNuT : ∀ {A B : Obj} (k : Nat) (S b : Tm A B) σ, VarsGrow σ →
       ∀ m D, Typed m (fun _ => True) (nodeB σ D (.nu k S b)))
     (hMuT : ∀ {A B : Obj} (k : Nat) (w : String) (cap : Nat) (b : Tm A B) σ, VarsGrow σ →
@@ -1005,7 +1051,11 @@ theorem nodeSound_of
   | comp R S ihR ihS => exact hComp R S ihR ihS
   | conv R ih => exact nodeSound_convAll R ih hInlC hInrC h63 (hrunC (A := _)) (hConvT R)
   | meet R S ihR ihS => exact hMeet R S ihR ihS
-  | join R S ihR ihS => exact nodeSound_join R S ihR ihS hc h63 hrunU (hJoinT R S)
+  | join R S ihR ihS =>
+    refine nodeSound_join R S ihR ihS hc h63 hrunU fun σ hR hS m D => ?_
+    rw [nodeB]
+    exact (Typed.tabB (hR m D)).bind fun r _ => (Typed.tabB (hS m D)).bind fun s _ =>
+      (Typed.unionBAny r s).mono fun _ _ => trivial
   | diff R S ihR ihS => exact nodeSound_diff R S ihR ihS hT h63 (hrunD (A := _)) (hDiffT R S)
   | ldiv R S UB UC i1 i2 i3 i4 =>
     exact nodeSound_ldiv R S UB UC i1 i2 i3 i4 hT h63 h64 hbits (hCols _) (hrunL (A := _)) (hLdivT R S UB UC)
@@ -1025,8 +1075,8 @@ theorem nodeSound_of
   | call ks c cv os b ih => exact hCall ks c cv os b ih
   | arg f x ihf ihx => exact hArg f x ihf ihx
   | nu k S b ihS ihb =>
-    exact nodeSound_nu k S b ihS ihb hT h63 hWA (hpreI (A := _)) (hrunN (A := _)) (hTyF k b) (hNuT k S b)
-  | mu k w cap b ih => exact nodeSound_mu k w cap b ih hc h63 (hrunU (A := _)) (hrunM w cap) (hTyF k b) (hMuT k w cap b)
+    exact nodeSound_nu k S b ihS ihb hT h63 hWA (hpreI (A := _)) (hrunN (A := _)) (hNuT k S b)
+  | mu k w cap b ih => exact nodeSound_mu k w cap b ih hc h63 (hrunU (A := _)) (hrunM w cap) (hMuT k w cap b)
   | hylo k w b ih => exact hHylo k w b ih
 
 end Rel.Lang.Plan
