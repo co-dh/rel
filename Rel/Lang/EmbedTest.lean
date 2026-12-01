@@ -203,4 +203,23 @@ rel_program supName where
     g : L⁺(N,N) ⟶ L⁺(N,N) ≜ 𝟙
     test f⁺ 𝟙 = {(1,2)}
 
+/-! In a type, juxtaposition is functor application nested to the right: `N P L A` is `N(P(L(A)))`; a connective
+    (`⟶ × ≜`) or the next statement's name is no argument. -/
+/-- info: parsed f:N P L A⟶A≜𝟙 -/
+#guard_msgs in #rel_parse "f : N P L A ⟶ A ≜ 𝟙"
+/-- info: parsed f:N(P(L(A)))⟶A≜𝟙 -/
+#guard_msgs in #rel_parse "f : N(P(L(A))) ⟶ A ≜ 𝟙"
+/-- info: parsed f:N A×B⟶N[A]≜𝟙 -/
+#guard_msgs in #rel_parse "f : N A × B ⟶ N [A] ≜ 𝟙"
+
+-- the juxtaposed type is the object of the parenthesised one: `𝟙` composes only at equal objects
+open Rel.Programs.prelude in
+rel_program juxType where
+    obj N(X) = [X]
+    obj P(X) = X×X
+    obj L(X) = X+X
+    obj L⁺(A, X) = A + (A×X)
+    f : N P L A ⟶ N(P(L(A))) ≜ 𝟙
+    g : L⁺(N A, N P L A) ⟶ L⁺(N(A), N(P(L(A)))) ≜ 𝟙
+
 end Rel.Lang.EmbedTest
