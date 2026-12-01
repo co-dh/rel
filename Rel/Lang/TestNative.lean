@@ -63,6 +63,12 @@ rel_program native1a where
     g(S : N ⟶ N) : X ⟶ N ≜ x S
     gc : X ⟶ N ≜ g(succ)
     xs : N ⟶ [N] ≜ {(1,3 1 2),(2,[]),(3,1 2),(4,2 2)}
+    sets : N ⟶ P(N) ≜ {(1,{2,1,1}),(2,{})}
+    lists : N ⟶ [N] ≜ sets elems
+    fromLists : N ⟶ P(N) ≜ xs elems°
+    roundTrip : N ⟶ [N] ≜ fromLists elems
+    test lists = {(1,1 2),(2,[])}
+    test fromLists = {(2,{}),(3,{1,2})}
     z0 : N ⟶ N ≜ {(0,0)}
     f1 : N ⟶ N ≜ xs ⦇z0, plus⦈
     f3 : N ⟶ N ≜ xs ⦇z0, π₁ ∪ π₂⦈ʳ
@@ -365,7 +371,8 @@ def semOuts : List (String × (String → IO Unit)) :=
     ("jl", semOut native1a.jl), ("jr", semOut native1a.jr), ("kl", semOut native1a.kl), ("br", semOut native1a.br),
     ("bl", semOut native1a.bl), ("bc", semOut native1a.bc),
     ("pfx", semOut native1a.pfx), ("sfx", semOut native1a.sfx), ("la", semOut native1a.la), ("ini", semOut native1a.ini),
-    ("tl", semOut native1a.tl), ("tw", semOut native1a.tw)]
+    ("tl", semOut native1a.tl), ("tw", semOut native1a.tw),
+    ("lists", semOut native1a.lists), ("roundTrip", semOut native1a.roundTrip)]
 
 -- CROSS past `crossMax` pairs fails the run as `Vals.cross` fails, before any column is built
 #eval show IO Unit from do
@@ -462,6 +469,10 @@ def agree {A B : Obj} (m : Lean.Name) (x : String) (v : Except String (Tab A B))
 
 -- the plan's writes are those of the Lean value `native1a.x` (`Tab.conv`: swapped, then `canon`)
 #eval show Lean.Meta.MetaM Unit from do writesAgree "x" (← plan) native1a.x
+
+#eval show Lean.Meta.MetaM Unit from do
+  agree ``native1a "lists" native1a.lists
+  agree ``native1a "roundTrip" native1a.roundTrip
 
 /-- `NAME.io` (IO design B) of the program `NAME` elaborated in the module `MOD`, both read by Lean's name parser,
     run in the environment of the modules on `LEAN_PATH` (as `planIO`); its error is the program's. -/
