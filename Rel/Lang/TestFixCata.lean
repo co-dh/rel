@@ -1,6 +1,6 @@
 import Rel.Programs.Prelude
 
-/-! FIXF-10i, 10k: tables through a `fix F` side. `T = fix(1+X)`, `depth ≜ ⦇[{(∗,0)}, s]⦈`; `𝟘(K,T) depth` runs
+/-! FIXF-10i, 10k: tables through a `fix F` side. `T = μ(1+X)`, `depth ≜ ⦇[{(∗,0)}, s]⦈`; `𝟘(K,T) depth` runs
     on `Vals.none (.fix F)`; `three depth` (the tree `inr (inr (inr (inl ∗)))`) runs its `α°` on demand
     (`Tab.alphaConv`) and `depth` as `GenK.cata`. -/
 
@@ -9,7 +9,7 @@ namespace Rel.Lang.TestFixCata
 open Rel.Programs.prelude in
 rel_program fixCataNat where
     obj N(X) = 1 + X
-    obj T = fix(N)
+    obj T = μ(N)
     obj K = {a}
     obj I = 0…9
     s : I ⟶ I ≜ {(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,9)}
@@ -44,14 +44,14 @@ run_meta do
     | some ⟨_, _, .comp _ (.hylo k _ b)⟩ => unless (Tm.cataOf? k _ _ b).isSome do throwError "d3: Tm.cataOf? is none"
     | _ => throwError "d3 is not `three` then a hylo"
 
--- FIXF-12d: the type functor `T(s) = ⦇L(s, 𝟙) α⦈` on `fix(L(N))` maps the payload of the tree `2 :: nil` to `3 :: nil`
--- (`fix(1 + (A×X))` is a list since LISTFIX: `inc` runs as a `foldr`, no hylo; see `fixTreeMapBin` below)
+-- FIXF-12d: the type functor `T(s) = ⦇L(s, 𝟙) α⦈` on `μ(L(N))` maps the payload of the tree `2 :: nil` to `3 :: nil`
+-- (`μ(1 + (A×X))` is a list since LISTFIX: `inc` runs as a `foldr`, no hylo; see `fixTreeMapBin` below)
 open Rel.Programs.prelude in
 rel_program fixTreeMap where
     obj N = 0…9
     obj K = {a}
     obj L(A, X) = 1 + (A×X)
-    obj T = fix(L(N))
+    obj T = μ(L(N))
     s : N ⟶ N ≜ {(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,9),(9,0)}
     t0 : K ⟶ T ≜ {(a,∗)} inl α(L(N, T), T)
     t1 : K ⟶ T ≜ ⟨{(a,2)}, t0⟩ inr α(L(N, T), T)
@@ -63,14 +63,14 @@ rel_program fixTreeMap where
 
 #guard fixTreeMap.prints == ["y = {(a, inr (3, inl ()))}"]
 
--- FIXF-12e: `fix(1 + (A×X))` above is a list since LISTFIX (`α` = `[nil, cons]`, `inc` a `foldr`), and so is
--- `fix(A + (A×X))`; the binary tree `fix(A + (X×X))` stays a `fix` and keeps the hylo `⦇L(s, 𝟙) α⦈`
+-- FIXF-12e: `μ(1 + (A×X))` above is a list since LISTFIX (`α` = `[nil, cons]`, `inc` a `foldr`), and so is
+-- `μ(A + (A×X))`; the binary tree `μ(A + (X×X))` stays a `fix` and keeps the hylo `⦇L(s, 𝟙) α⦈`
 open Rel.Programs.prelude in
 rel_program fixTreeMapBin where
     obj N = 0…9
     obj K = {a}
     obj L(A, X) = A + (X×X)
-    obj T = fix(L(N))
+    obj T = μ(L(N))
     s : N ⟶ N ≜ {(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,9),(9,0)}
     inc : T ⟶ T ≜ ⦇L(s, 𝟙) α(L(N, T), T)⦈
     dz : K ⟶ T ≜ 𝟘(K,T) inc
@@ -91,7 +91,7 @@ rel_program fixTreeMapBin2 where
     obj N = 0…9
     obj K = {a}
     obj L(A, X) = A + (X×X)
-    obj T = fix(L(N))
+    obj T = μ(L(N))
     s : N ⟶ N ≜ {(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,9),(9,0)}
     inc : T ⟶ T ≜ ⦇L(s, 𝟙) α(L(N, T), T)⦈
     l2 : K ⟶ T ≜ {(a,2)} inl α(L(N, T), T)
@@ -112,7 +112,7 @@ rel_program fixAlphaConvBin where
     obj N = 0…9
     obj K = {a}
     obj L(A, X) = A + (X×X)
-    obj T = fix(L(N))
+    obj T = μ(L(N))
     l3 : K ⟶ T ≜ {(a,3)} inl α(L(N, T), T)
     l4 : K ⟶ T ≜ {(a,4)} inl α(L(N, T), T)
     l5 : K ⟶ T ≜ {(a,5)} inl α(L(N, T), T)
@@ -141,7 +141,7 @@ rel_program fixBinAccept where
     obj N = 0…20
     obj K = {a}
     obj L(A, X) = A + (X×X)
-    obj T = fix(L(N))
+    obj T = μ(L(N))
     s : N ⟶ N ≜ {(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,9),(9,10),(10,11),(11,12)}
     l3 : K ⟶ T ≜ {(a,3)} inl α(L(N, T), T)
     l4 : K ⟶ T ≜ {(a,4)} inl α(L(N, T), T)

@@ -116,8 +116,8 @@ def OTy.exp : OTy → OExp
   -- `[A]` is an array; printed as the array the interpreter holds
   | .arr a => .list a.exp
   | .mv m => .var {} (match m.name with | .num _ k => s!"?{k}" | n => s!"?{n}")
-  -- no surface syntax for `fix F` until FIXF-8 (`fix( )`), as in `oexpOf`
-  | .fix _ => .name {} "fix"
+  -- no surface syntax for `μ(F)` until FIXF-8 (`μ( )`), as in `oexpOf`
+  | .fix _ => .name {} "μ"
 
 instance : ToString OTy := ⟨(·.exp.show)⟩
 
@@ -140,8 +140,8 @@ def oexpOf : Obj → OExp × List Rel.QAtomicType
   | .sum a b => let (x, s) := oexpOf a; let (y, u) := oexpOf b; (.sum x y, s ++ u)
   | .arr a => let (x, s) := oexpOf a; (.list x, s)
   | .one => (.name {} "1", [])
-  -- no surface syntax for `fix F` until FIXF-8 (`fix( )`), and no column until FIXF-7
-  | .fix _ => (.name {} "fix", [])
+  -- no surface syntax for `μ(F)` until FIXF-8 (`μ( )`), and no column until FIXF-7
+  | .fix _ => (.name {} "μ", [])
 
 /-- The bits of the float of `w` bytes nearest `±m·10^e` (`s` false) or `±m·10^(-e)` (`s` true): `OfScientific`,
     the reader of Lean's own float literals; `neg` its sign, so `-0.0` is the negative zero. -/
@@ -1024,23 +1024,23 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
     let some (xs, body) := env.pfs.lookup n | throw ⟨p, s!"unknown object '{n}'"⟩
     if args.length != xs.length then throw ⟨p, s!"the object `{n}` takes {xs.length} objects, found {args.length}"⟩
     oty env (xs.zip (← args.mapM (oty env vs))) body
-  -- `fix(G(B, …))`: `G` with the objects `B, …` at its first positions, its last position the recursion
+  -- `μ(G(B, …))`: `G` with the objects `B, …` at its first positions, its last position the recursion
   | .fix p o => do
     let (q, n, args) ← match o with
       | .name q n => pure (q, n, [])
       | .app q n args => pure (q, n, args)
-      | _ => throw ⟨p, "fix( ) takes a declared parametric object, G or G(B, …)"⟩
-    let some (xs, body) := env.pfs.lookup n | throw ⟨q, s!"fix({n}): `{n}` is no parametric object (`obj {n}(X) = …`)"⟩
+      | _ => throw ⟨p, "μ( ) takes a declared parametric object, G or G(B, …)"⟩
+    let some (xs, body) := env.pfs.lookup n | throw ⟨q, s!"μ({n}): `{n}` is no parametric object (`obj {n}(X) = …`)"⟩
     if args.length + 1 != xs.length then
-      throw ⟨q, s!"fix({n}): `{n}` has {xs.length} positions and fix takes the last as the recursion, so it needs {xs.length - 1} objects, found {args.length}"⟩
-    match ← pfOfExp env s!"fix({n})" xs ((xs.zip (← args.mapM (oty env vs)))) body with
+      throw ⟨q, s!"μ({n}): `{n}` has {xs.length} positions and μ takes the last as the recursion, so it needs {xs.length - 1} objects, found {args.length}"⟩
+    match ← pfOfExp env s!"μ({n})" xs ((xs.zip (← args.mapM (oty env vs)))) body with
     | ⟨true, F⟩ =>
       -- LF-6a: a chain (every row at most one `X`) with a payload is a list; only the three views are accepted
       let rs := F.rows env.one
       if rs.all (·.1 ≤ 1) && rs.any (·.2) && (F.listView (· == env.one)).isNone then
-        throw ⟨q, "fix(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list)"⟩
+        throw ⟨q, "μ(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list)"⟩
       pure (.fix F)
-    | ⟨false, _⟩ => throw ⟨q, s!"fix({n}): every row of `{n}` has the position, so fix({n}) has no value; `{n}` needs a base row (a constant, 1, or a + with a summand that has no position)"⟩
+    | ⟨false, _⟩ => throw ⟨q, s!"μ({n}): every row of `{n}` has the position, so μ({n}) has no value; `{n}` needs a base row (a constant, 1, or a + with a summand that has no position)"⟩
 
 /-- The body of `obj G(xs) = …` as a `PF`: the position `i` of `xs` is `X i` unless `vs` gives it an object, then a
     constant. A `[ ]` over a position is no `PF` node (it is a composite with `T`, as `hyloPF`'s), so it is refused
@@ -1940,7 +1940,7 @@ def symRank (env : Env) (p : Pos) : M (Option Pre) := do
 def alphaView (env : Env) (p : Pos) (v : ListView) : M Arg := do
   let name (n : String) : M (Pre × OTy × OTy) := match env.def? n with
     | some d => do pure (← settle none p [] (← d.apply p [])).plain
-    | none => throw ⟨p, "α on fix(…) needs the prelude; open Rel.Programs.prelude"⟩
+    | none => throw ⟨p, "α on μ(…) needs the prelude; open Rel.Programs.prelude"⟩
   let cons := (← constant env p (.prim "cons") []).plain
   let (a, sa, ta) ← name (if v == .ne then "τ" else "nil")
   let (b, sb, tb) ← match v with
@@ -2116,10 +2116,10 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
         | some (v, A) => pure (some (F, v, A))
         | Option.none => return ← hyloFold env p F (← elabE { env with foldOver := none } none r)
     let env := { env with foldOver := none }
-    if view.isSome && d then throw ⟨p, "⦇h⦈ʳ on a declared fix(…): the declaration fixes the fold; write ⦇h⦈"⟩
+    if view.isSome && d then throw ⟨p, "⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈"⟩
     if let some (F, .ne, A) := view then
       let some fold1 := env.def? "fold1"
-        | throw ⟨p, "⦇h⦈ on fix(A + A×X) is the prelude fold1(w, S); open Rel.Programs.prelude"⟩
+        | throw ⟨p, "⦇h⦈ on μ(A + A×X) is the prelude fold1(w, S); open Rel.Programs.prelude"⟩
       let (w, S) ← match r with
         | .junc _ a s => do pure (← elabE env none a, ← elabE env none s)
         | r => do let x ← elabE env none r; pure (← foldInj env none p x .inl, ← foldInj env none p x .inr)

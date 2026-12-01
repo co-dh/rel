@@ -2,20 +2,20 @@ import Rel.Programs.Prelude
 import Rel.Lang.Laws.AopA2_6
 import Rel.Programs.Aop.A5_3
 
-/-! # B&dM §2.6: the naturals `T = fix(N)`, `N(X) = 1 + X`, and three folds over them (`AOP/A2_6.lean`)
+/-! # B&dM §2.6: the naturals `T = μ(N)`, `N(X) = 1 + X`, and three folds over them (`AOP/A2_6.lean`)
 
 `zer = inl α`, `suc = inr α`; `addN(m) = ⦇[m, suc]⦈` (the book's `plus m`; `plus` is a builtin), `even = ⦇[t, flip]⦈`,
 `geq = ⦇[zer, 𝟙 ∪ suc]⦈` (`0 ≥ n` iff `n = 0`; `suc m ≥ n` iff `n` is `k` or `suc k` with `m ≥ k`). Each row `…Alg` is
 the fold's defining equation `α ⦇h⦈ = N(⦇h⦈) h` (`Tm.cata_cancel_den`); its uniqueness is `Tm.cataUP_den`. -/
 
--- not ported: nat_fold_spec (Freyd.Alg.Nat.nat_fold_spec, 02-categories.typ:49): an `↔` over an arbitrary initial algebra `I` of `1 + X`; Rel has the one `fix(N)`, whose two halves are `Tm.cata_cancel_den` and `Tm.cataUP_den`
+-- not ported: nat_fold_spec (Freyd.Alg.Nat.nat_fold_spec, 02-categories.typ:49): an `↔` over an arbitrary initial algebra `I` of `1 + X`; Rel has the one `μ(N)`, whose two halves are `Tm.cata_cancel_den` and `Tm.cataUP_den`
 
 namespace Rel.Programs
 
 open Rel.Programs.prelude Rel.Programs.aopA5_3 in
 rel_program aopA2_6 where
     obj N(X) = 1 + X
-    obj T = fix(N)
+    obj T = μ(N)
     obj B = {f,t}
     zer : 1 ⟶ T ≜ inl α(N(T), T)
     suc : T ⟶ T ≜ inr α(N(T), T)

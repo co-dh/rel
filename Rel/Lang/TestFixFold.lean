@@ -6,7 +6,7 @@ import Rel.Programs.Prelude
 
 namespace Rel.Lang.TestFixFold
 
-/-- `fix(1 + X)`, the natural numbers, as the elaborator holds it. -/
+/-- `μ(1 + X)`, the natural numbers, as the elaborator holds it. -/
 def F : PF OTy true := .sum (.const (.base "1")) (.X 0) rfl
 
 /-- `x ⦇h⦈` elaborates to `x ≫ hylo(α°, h)`, `α` at `fix F`, the objects `fix F ⟶ N`. -/
@@ -52,8 +52,8 @@ rel_program fixFoldDir where
     obj L(A, X) = 1 + (A×X)
     obj R(A, X) = 1 + (X×A)
     x : K ⟶ [N] ≜ {(a,1 2 3)}
-    sR : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
-    sL : fix(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
+    sR : μ(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
+    sL : μ(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
     test x sR = {(a,0)}
     test x sL = {(a,3)}
 
@@ -65,10 +65,10 @@ rel_program fixFoldSugar where
     obj L(A, X) = 1 + (A×X)
     obj R(A, X) = 1 + (X×A)
     x : K ⟶ [N] ≜ {(a,1 2 3)}
-    sR : fix(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
-    sR' : fix(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₂⦈
-    sL : fix(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
-    sL' : fix(R(N)) ⟶ N ≜ ⦇{(∗,0)}, π₂⦈
+    sR : μ(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
+    sR' : μ(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₂⦈
+    sL : μ(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
+    sL' : μ(R(N)) ⟶ N ≜ ⦇{(∗,0)}, π₂⦈
     test x sR = x sR'
     test x sL = x sL'
 

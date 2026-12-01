@@ -5,7 +5,7 @@ import Rel.Programs.Aop.A5_3
 
 /-! # Tree/tip datatype of B&dM §6 (`AOP/A6_TreeTip.lean`), in Rel
 
-The tree is `T = fix(G)`, `G(X) = N + X×X`: `tip = inl α`, `bin = inr α`. freyd's `cataTreeFold h` is the fold
+The tree is `T = μ(G)`, `G(X) = N + X×X`: `tip = inl α`, `bin = inr α`. freyd's `cataTreeFold h` is the fold
 `fold(h) ≜ ⦇h⦈`; its two computation rules are `α ⦇h⦈ = G(⦇h⦈) h` (`Tm.cata_cancel_den`) read on each summand.
 `tips ≜ fold([𝟙, plus])` runs on `bin(bin(tip 3, tip 4), tip 5)`. `G`'s relator laws cite the lemmas generic in
 the functor at `G`, `by Rel.Lang.Tm.gmapId_den(G)`. -/
@@ -16,7 +16,7 @@ open Rel.Programs.prelude Rel.Programs.aopA5_3 in
 rel_program aopA6_TreeTip where
     obj N = 0…20
     obj G(X) = N + (X×X)
-    obj T = fix(G)
+    obj T = μ(G)
     tip : N ⟶ T ≜ inl α(G(T), T)
     bin : T×T ⟶ T ≜ inr α(G(T), T)
     fold(h : G(N) ⟶ N) : T ⟶ N ≜ ⦇h⦈

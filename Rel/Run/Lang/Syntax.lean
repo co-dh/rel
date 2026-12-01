@@ -689,7 +689,7 @@ def OExp.render (inner : Bool) : OExp → String
   | .list a => s!"[{a.render false}]"
   | .each _ o a => s!"⟨{o.render false} ↦ {a.render false}⟩"
   | .app _ n as => s!"{n}({", ".intercalate (as.attach.map fun ⟨a, _⟩ => a.render false)})"
-  | .fix _ o => s!"fix({o.render false})"
+  | .fix _ o => s!"μ({o.render false})"
 
 def OExp.show (o : OExp) : String := o.render false
 
