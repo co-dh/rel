@@ -47,7 +47,7 @@ rel_program frameNullT where
     test dom(nc inl°) = {(1,1),(3,3),(5,5),(6,6)}
     test nc (𝟙 ⊕ succ) [{(∗,40)}, 𝟙] = {(0,6),(1,40),(2,6),(3,40),(4,8),(5,40),(6,40),(7,4)}
     -- imputeWith the integer quotient (by intent; not a mean) of the values present, (5+5+7+3) div 4 = 5
-    test nc [summarize(F(nc inr°) ⟨sum, length⟩div, nc inr°), 𝟙] = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,5),(6,5),(7,3)}
+    test nc [summarize(list(nc inr°) ⟨sum, length⟩div, nc inr°), 𝟙] = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,5),(6,5),(7,3)}
     test nulls(π₂, xn) = {(∗,4)}
     -- fills: 5 · 5 · 7 · · 3 → 5 5 5 5 7 7 7 3; a leading null stays: · · 4 · · 1 · · → · · 4 4 4 1 1 1
     test fills(nc) [{(∗,40)}, 𝟙] = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,3)}
@@ -73,7 +73,7 @@ rel_program frameNullT where
       (3,((A,70),4))}
     -- pivot wide of (k, q, v): (A,a) 1+4, (B,a) 2, (A,b) 3, (C,b) 5; keys in first-occurrence order A B C, null as 0
     t3 : P ⟶ K×(S×N) ≜ {(0,(A,(a,1))),(1,(B,(a,2))),(2,(A,(b,3))),(3,(A,(a,4))),(4,(C,(b,5)))}
-    pw : P ⟶ K×(N×N) ≜ pivotWide(π₁, π₂ π₁, {(∗,a)}, {(∗,b)}, F(t3 π₂ π₂) sum, t3) ⟨π₁, ⟨π₂ π₁ [{(∗,0)}, 𝟙], π₂ π₂ [{(∗,0)}, 𝟙]⟩⟩
+    pw : P ⟶ K×(N×N) ≜ pivotWide(π₁, π₂ π₁, {(∗,a)}, {(∗,b)}, list(t3 π₂ π₂) sum, t3) ⟨π₁, ⟨π₂ π₁ [{(∗,0)}, 𝟙], π₂ π₂ [{(∗,0)}, 𝟙]⟩⟩
     test pw = {(0,(A,(5,3))),(1,(B,(2,0))),(2,(C,(0,5)))}
 
 

@@ -18,8 +18,8 @@ rel_program knapsack where
     X : K ⟶ [N×N] ≜ Λ({(a,(6,5)),(a,(5,4)),(a,(4,6)),(a,(3,3)),(b,(7,4)),(b,(2,2)),(b,(9,8)),(c,(1,9)),(d,(5,5)),(d,(5,6)),(d,(5,4))})
     w : N ⟶ N ≜ {(10,10)}                         -- the capacity
 
-    value : [A×B] ⟶ A ≜ F(π₁)sum                  -- value ≜ sum list(val): the total value of a packing
-    weight : [A×B] ⟶ B ≜ F(π₂)sum                 -- weight ≜ sum list(wt): its total weight
+    value : [A×B] ⟶ A ≜ list(π₁)sum                  -- value ≜ sum list(val): the total value of a packing
+    weight : [A×B] ⟶ B ≜ list(π₂)sum                 -- weight ≜ sum list(wt): its total weight
     within(w : A ⟶ B) : [C×A] ⟶ [C×A] ≜ dom(weight ≤ w)   -- the packing weighs at most w
 
     /- The orders on packings (knap-defn); [N×N] has no universe, so est, merge and thinL run them on the pairs they
@@ -48,7 +48,7 @@ rel_program knapsack where
        the step passes the item and the packings as ⟨⊤,π₂⟩, ⟨⊤,π₁⟩ and drops the 1 of the result. -/
 
     cpr(a : 1 ⟶ N×N, ps : 1 ⟶ [[N×N]]) : 1 ⟶ [[N×N]×(N×N)] ≜ ps⦇nil, ⟨π₁, ⟨π₂, ⊤ a⟩⟩snoc⦈
-    step : [[N×N]]×(N×N) ⟶ [[N×N]] ≜ cpr(⟨⊤,π₂⟩,⟨⊤,π₁⟩)π₂⟨F(snoc)filter(within(w)), F(π₁)⟩merge(R)thinL(Q)
+    step : [[N×N]]×(N×N) ⟶ [[N×N]] ≜ cpr(⟨⊤,π₂⟩,⟨⊤,π₁⟩)π₂⟨list(snoc)filter(within(w)), list(π₁)⟩merge(R)thinL(Q)
     knap : K ⟶ [N×N] ≜ X⦇X nil τ, step⦈est(R)   -- minL(R) is est(R) on the thinned array
 
     test X⦇X nil, S⦈ = X subseq within(w)   -- knap_spec

@@ -190,7 +190,7 @@ rel_program litGN where
 open Rel.Programs.prelude Rel.Programs.frame in
 rel_program sumLitG where
     obj Z : i64
-    s(p : 1 ⟶ H, c : O ⟶ C) : 1 ⟶ H ≜ summarize(F(q) sum, q) where h ≜ dom(⟨{(∗,0)} $ H, p⟩ cor(≤)) p, q ≜ ⟨c $ H, ⊤ h⟩minus
+    s(p : 1 ⟶ H, c : O ⟶ C) : 1 ⟶ H ≜ summarize(list(q) sum, q) where h ≜ dom(⟨{(∗,0)} $ H, p⟩ cor(≤)) p, q ≜ ⟨c $ H, ⊤ h⟩minus
 
 open Rel.Programs.prelude Rel.Programs.frame sumLitG in
 rel_program sumLitT where

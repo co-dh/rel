@@ -15,9 +15,9 @@ rel_program kernMap where
     x : N ⟶ [N] ≜ {(1,3 1 2),(2,[]),(3,1 2),(4,2 2),(5,4 4),(6,5 1 1 3),(7,[3]),(8,2 9)}
     z : N ⟶ N ≜ x 𝟘
     r : N ⟶ N ≜ {(1,1),(1,7),(2,2),(3,3),(4,4),(5,5)}
-    f1 : N ⟶ [N] ≜ x F(succ)
-    f2 : N ⟶ [N] ≜ x F(r)
-    f3 : N ⟶ [N] ≜ z x F(succ)
+    f1 : N ⟶ [N] ≜ x list(succ)
+    f2 : N ⟶ [N] ≜ x list(r)
+    f3 : N ⟶ [N] ≜ z x list(succ)
     boss : E ⟶ E ≜ {(1,0),(2,0),(3,1),(4,3),(5,3)}
     kids : E ⟶ [E] ≜ Λ(boss°)
     S : E×[N] ⟶ N ≜ π₂ sum succ

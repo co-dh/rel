@@ -19,30 +19,30 @@ rel_program queryN where
     -- row i = (i mod 100, i): key and value
     sales(P : 1 ⟶ N) : N ⟶ N×N ≜ ran(P) ⟨⟨𝟙, ⊤ {(∗,100)}⟩mod, 𝟙⟩
     -- Q1: keys < 50, the sum per key, the 3 keys of largest sum, as (key, sum)
-    q1(x : N ⟶ N×N) : N ⟶ N×N ≜ topK({(∗,3)}, π₂, aggregate(π₁, F(f π₂) sum, f)) where f ≜ filterBy(dom(π₁ k50), x)
+    q1(x : N ⟶ N×N) : N ⟶ N×N ≜ topK({(∗,3)}, π₂, aggregate(π₁, list(f π₂) sum, f)) where f ≜ filterBy(dom(π₁ k50), x)
 
     -- row i = (i mod 4, ((i div 4) mod 5, i)): two key columns and a value
     cells(P : 1 ⟶ N) : N ⟶ N×(N×N) ≜ ran(P) ⟨⟨𝟙, ⊤ {(∗,4)}⟩mod, ⟨⟨𝟙, ⊤ {(∗,4)}⟩div ⟨𝟙, ⊤ {(∗,5)}⟩mod, 𝟙⟩⟩
     -- Q2: sum per (a, b), largest sum first
-    q2(x : N ⟶ N×(N×N)) : N ⟶ (N×N)×N ≜ sortByDesc(π₂, aggregate(⟨π₁, π₂ π₁⟩, F(x π₂ π₂) sum, x))
+    q2(x : N ⟶ N×(N×N)) : N ⟶ (N×N)×N ≜ sortByDesc(π₂, aggregate(⟨π₁, π₂ π₁⟩, list(x π₂ π₂) sum, x))
 
     -- dimension row p < 100 = (p, (p mod 4, p div 50)): product, region, flag
     dim : N ⟶ N×(N×N) ≜ ran(ext(D)) ⟨𝟙, ⟨⟨𝟙, ⊤ {(∗,4)}⟩mod, ⟨𝟙, ⊤ {(∗,50)}⟩div⟩⟩
     -- Q3: sales joined to products, flag 0 only, sum of value per region
-    q3(x : N ⟶ N×N) : N ⟶ N×N ≜ aggregate(π₂ π₂ π₁, F(f π₁ π₂) sum, f) where f ≜ filterBy(dom(π₂ π₂ π₂ {(0,0)}), innerJoin(π₁, π₁, x, dim))
+    q3(x : N ⟶ N×N) : N ⟶ N×N ≜ aggregate(π₂ π₂ π₁, list(f π₁ π₂) sum, f) where f ≜ filterBy(dom(π₂ π₂ π₂ {(0,0)}), innerJoin(π₁, π₁, x, dim))
 
     -- row i = (i mod 10, i div 10)
     ticks(P : 1 ⟶ N) : N ⟶ N×N ≜ ran(P) ⟨⟨𝟙, ⊤ {(∗,10)}⟩mod, ⟨𝟙, ⊤ {(∗,10)}⟩div⟩
     -- Q4: sorted by key, (key, running sum of the value within the key)
     q4(x : N ⟶ N×N) : N ⟶ N×N ≜ ⟨s π₁, sumsBy(s π₁, s π₂)⟩ where s ≜ sortBy(π₁, x)
     -- Q4': on `r` = Q4's frame, the last running sum of each key is the key's total
-    q4t(r : N ⟶ N×N) : N ⟶ N×N ≜ aggregate(π₁, F(r π₂) take({(∗,-1)}) at(0), r)
+    q4t(r : N ⟶ N×N) : N ⟶ N×N ≜ aggregate(π₁, list(r π₂) take({(∗,-1)}) at(0), r)
 
     -- dimension keys 0…49 only: (p, p+1)
     dim50 : N ⟶ N×N ≜ k50 ⟨𝟙, succ⟩
     lj5(x : N ⟶ N×N) : N ⟶ (N×N)×(1+(N×N)) ≜ leftJoin(π₁, π₁, x, dim50)
     -- Q5: on `l` = `lj5`'s frame, (unmatched rows, sum of the dimension value over the matched rows)
-    q5(l : N ⟶ (N×N)×(1+(N×N))) : 1 ⟶ N×N ≜ ⟨nulls(π₂, l), summarize(F(m π₂ inr° π₂) sum, m)⟩ where m ≜ filterJust(π₂, l)
+    q5(l : N ⟶ (N×N)×(1+(N×N))) : 1 ⟶ N×N ≜ ⟨nulls(π₂, l), summarize(list(m π₂ inr° π₂) sum, m)⟩ where m ≜ filterJust(π₂, l)
 
 -- n = 10³
 open Rel.Programs.prelude queryN in

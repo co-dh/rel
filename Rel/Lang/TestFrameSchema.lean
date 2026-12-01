@@ -49,7 +49,7 @@ rel_program frameSchemaT where
       (4,(((A,12),2),sell)),(5,(((B,18),4),buy)),(6,(((B,20),3),sell)),(7,(((D,30),1),buy))}
 
     -- aggregate by sym: sum of qty, count; groups in first-occurrence order A B C D
-    bySym(t : N ⟶ Trade) : N ⟶ BySym ≜ aggregate(col Trade "sym", ⟨F(t col Trade "qty") sum, length⟩, t) ⟨⟨π₁, π₂ π₁⟩, π₂ π₂⟩
+    bySym(t : N ⟶ Trade) : N ⟶ BySym ≜ aggregate(col Trade "sym", ⟨list(t col Trade "qty") sum, length⟩, t) ⟨⟨π₁, π₂ π₁⟩, π₂ π₂⟩
     test bySym(tt) = {(0,((A,15),3)),(1,((B,7),2)),(2,((C,16),2)),(3,((D,1),1))}
 
     -- innerJoin on sym: row 4 (`D`) has no match

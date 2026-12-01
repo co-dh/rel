@@ -19,23 +19,23 @@ rel_program cylinderList where
     obj ℕ = 0…40                                                       -- the squares and their sums, non-negative
     obj NE(A, X) = A + (A×X)                                           -- F(A,X) = A + A×X, p.179
     obj N(A) = [A]                                                     -- a sequence, the array
-    N(S : A ⟶ B) : N(A) ⟶ N(B) ≜ F(S)                                  -- its relator, the list map
+    N(S : A ⟶ B) : N(A) ⟶ N(B) ≜ list(S)                                  -- its relator, the list map
     obj L(A) = μ(NE(A))                                                -- the non-empty list, p.179
     obj P(A) = [A]                                                     -- a set: ascending, distinct (`setify`)
     P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- Egli-Milner: each member of the target has an S-preimage in the source, each of the source an S-image in the target
 
     moves : N(A) ⟶ P(N(A)) ≜ Λ(up ∪ 𝟙 ∪ down)                          -- NA ⟶ PNA, p.180: the set {up x, x, down x}
     union : P(P(A)) ⟶ P(A) ≜ Λ(∋ ∋)                                    -- PPX ⟶ PX
-    trans : P(N(A)) ⟶ N(P(A)) ≜ ⦇nil, e ∪ ((𝟙 − dom(e)) zip F(snoc setify))⦈ where e ≜ (nil°×𝟙) π₂ F(τ)   -- PNA ⟶ NPA, p.180: component k = the set of k-th components; the first row starts the columns
-    zipF : NE(N(A),N(B)) ⟶ N(NE(A,B)) ≜ [F(inl), zip F(inr)]          -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
+    trans : P(N(A)) ⟶ N(P(A)) ≜ ⦇nil, e ∪ ((𝟙 − dom(e)) zip list(snoc setify))⦈ where e ≜ (nil°×𝟙) π₂ list(τ)   -- PNA ⟶ NPA, p.180: component k = the set of k-th components; the first row starts the columns
+    zipF : NE(N(A),N(B)) ⟶ N(NE(A,B)) ≜ [list(inl), zip list(inr)]          -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
     cp : NE(A,P(B)) ⟶ P(NE(A,B)) ≜ Λ(NE(𝟙,∋))                          -- Λ(F(𝟙,∋)), p.126, 181
     al : NE(A,L(A)) ⟶ L(A) ≜ α(NE(A,L(A)), L(A))                       -- α = [τ, cons], p.179
-    gen : NE(N(A),N(P(L(A)))) ⟶ N(P(L(A))) ≜ NE(𝟙, moves trans F(union)) zipF F(cp E(al))   -- p.181, (7.10)
+    gen : NE(N(A),N(P(L(A)))) ⟶ N(P(L(A))) ≜ NE(𝟙, moves trans list(union)) zipF list(cp E(al))   -- p.181, (7.10)
     genFold : L(N(A)) ⟶ N(P(L(A))) ≜ ⦇gen⦈                              -- L(NA) ⟶ N(P(LA)), p.182
     paths : L(N(A)) ⟶ P(L(A)) ≜ genFold setify union                   -- p.182
     cost : L(ℕ) ⟶ ℕ ≜ ⦇𝟙, plus⦈
     R : L(ℕ) ⟶ L(ℕ) ≜ cost ≤ cost°                                     -- p.179: a path is R-below another when it costs no more
-    Q : NE(N(ℕ),P(L(ℕ))) ⟶ P(L(ℕ)) ≜ NE(𝟙, moves trans F(est(R))) zipF F(al)   -- p.183
+    Q : NE(N(ℕ),P(L(ℕ))) ⟶ P(L(ℕ)) ≜ NE(𝟙, moves trans list(est(R))) zipF list(al)   -- p.183
     qFold : L(N(ℕ)) ⟶ P(L(ℕ)) ≜ ⦇Q⦈
 
     /- The run of the book on the columns `1 2 3 4` and `5 6 7 8` (m = 2, n = 4, p = 3). -/
@@ -55,7 +55,7 @@ rel_program cylinderList where
     test x qFold setify est(R) ⊑ x paths est(R)
     c : K ⟶ N(P(L(ℕ))) ≜ y genFold
     w : K ⟶ NE(N(ℕ),N(P(L(ℕ)))) ≜ ⟨x at(0), c⟩ inr
-    test w NE(𝟙, F(est(R))) Q ⊑ w gen F(est(R))
+    test w NE(𝟙, list(est(R))) Q ⊑ w gen list(est(R))
 
     /- The laws `fusion` cites (p.182-183), each by its lemma. `lamLax`: `Λ(φ)` is lax natural from `G` to `P(S)`
        (`setify` at `φ = ∋`, `moves` at `φ = up ∪ 𝟙 ∪ down`); `pEst`: the cheapest of the rows' cheapest; `alpha713`:
@@ -66,11 +66,11 @@ rel_program cylinderList where
 
     obj C(X) = N(ℕ) + (N(ℕ)×X)
     theorem lamLax(G : D ⟶ A, φ : A ⟶ B, ψ : D ⟶ E, S : E ⟶ B) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamLax_den
-    theorem movesLax(S : A ⟶ B) : F(S) moves ⊑ moves P(F(S)) by Rel.Lang.Tm.movesLaxP_den
+    theorem movesLax(S : A ⟶ B) : list(S) moves ⊑ moves P(list(S)) by Rel.Lang.Tm.movesLaxP_den
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(est(S)) est(S) ⊑ union est(S) by Rel.Lang.Tm.pEst_den
-    theorem transLax(S : A ⟶ B) : moves P(F(S)) trans ⊑ moves trans F(P(S)) by Rel.Lang.Tm.transLax_den
+    theorem transLax(S : A ⟶ B) : moves P(list(S)) trans ⊑ moves trans list(P(S)) by Rel.Lang.Tm.transLax_den
     theorem transSet : moves P(𝟙) trans = moves trans by Rel.Lang.Tm.transSet_den
-    theorem zipFLax(S : B ⟶ D) : NE(𝟙,F(S)) zipF ⊑ zipF F(NE(𝟙,S)) by Rel.Lang.Tm.zipFLax_den
+    theorem zipFLax(S : B ⟶ D) : NE(𝟙,list(S)) zipF ⊑ zipF list(NE(𝟙,S)) by Rel.Lang.Tm.zipFLax_den
     theorem alpha713 if NE(𝟙,R) ⊑ al R al° then NE(𝟙,est(R)) al ⊑ cp E(al) est(R) by Rel.Lang.Tm.alpha713_den
     theorem neLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if NE(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
     theorem neComp(A : D ⟶ E, B : E ⟶ F) : C(A) C(B) = C(A B) by Rel.Lang.Tm.gmapComp_den(C)
@@ -89,52 +89,52 @@ rel_program cylinderList where
     theorem pClass : setify ⊑ P(𝟙) by Rel.Lang.Tm.pClass_den                                 -- (iii) each value is P(𝟙) its image
 
     -- `fusion` (p.183), `T = F(est(R))`, opened at `Q` by its definition
-    theorem fusion if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then NE(𝟙, F(est(R))) Q ⊑ gen F(est(R)) := calc
-      NE(𝟙, F(est(R))) Q
+    theorem fusion if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then NE(𝟙, list(est(R))) Q ⊑ gen list(est(R)) := calc
+      NE(𝟙, list(est(R))) Q
         := ≜ Q
-      NE(𝟙, F(est(R))) NE(𝟙, moves trans F(est(R))) zipF F(al)
-        = := neComp(F(est(R)), moves trans F(est(R)))
-      NE(𝟙, F(est(R)) moves trans F(est(R))) zipF F(al)
+      NE(𝟙, list(est(R))) NE(𝟙, moves trans list(est(R))) zipF list(al)
+        = := neComp(list(est(R)), moves trans list(est(R)))
+      NE(𝟙, list(est(R)) moves trans list(est(R))) zipF list(al)
         ⊑ := movesLax(est(R))
-      NE(𝟙, moves P(F(est(R))) trans F(est(R))) zipF F(al)
+      NE(𝟙, moves P(list(est(R))) trans list(est(R))) zipF list(al)
         ⊑ := transLax(est(R))
-      NE(𝟙, moves trans F(P(est(R))) F(est(R))) zipF F(al)
+      NE(𝟙, moves trans list(P(est(R))) list(est(R))) zipF list(al)
         = := Fcomp(P(est(R)), est(R))
-      NE(𝟙, moves trans F(P(est(R)) est(R))) zipF F(al)
+      NE(𝟙, moves trans list(P(est(R)) est(R))) zipF list(al)
         ⊑ := pEst(R)
-      NE(𝟙, moves trans F(union est(R))) zipF F(al)
+      NE(𝟙, moves trans list(union est(R))) zipF list(al)
         = := Fcomp(union, est(R))
-      NE(𝟙, moves trans F(union) F(est(R))) zipF F(al)
-        = := neComp(moves trans F(union), F(est(R)))
-      NE(𝟙, moves trans F(union)) NE(𝟙, F(est(R))) zipF F(al)
+      NE(𝟙, moves trans list(union) list(est(R))) zipF list(al)
+        = := neComp(moves trans list(union), list(est(R)))
+      NE(𝟙, moves trans list(union)) NE(𝟙, list(est(R))) zipF list(al)
         ⊑ := zipFLax(est(R))
-      NE(𝟙, moves trans F(union)) zipF F(NE(𝟙, est(R))) F(al)
+      NE(𝟙, moves trans list(union)) zipF list(NE(𝟙, est(R))) list(al)
         = := Fcomp(NE(𝟙, est(R)), al)
-      NE(𝟙, moves trans F(union)) zipF F(NE(𝟙, est(R)) al)
+      NE(𝟙, moves trans list(union)) zipF list(NE(𝟙, est(R)) al)
         ⊑ := alpha713
-      NE(𝟙, moves trans F(union)) zipF F(cp E(al) est(R))
+      NE(𝟙, moves trans list(union)) zipF list(cp E(al) est(R))
         = := Fcomp(cp E(al), est(R))
-      NE(𝟙, moves trans F(union)) zipF F(cp E(al)) F(est(R))
+      NE(𝟙, moves trans list(union)) zipF list(cp E(al)) list(est(R))
         = := ≜ gen
-      gen F(est(R))
+      gen list(est(R))
 
     -- lax fold fusion with the step `h` whole (`⦇h⦈ = fold1(inl h, inr h)`), so its premise is `fusion`
     theorem neLaxF(h : NE(N(ℕ),B) ⟶ B, k : NE(N(ℕ),D) ⟶ D, T : D ⟶ B) if NE(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
-    theorem setifyLax(S : A ⟶ B) : F(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
+    theorem setifyLax(S : A ⟶ B) : list(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
 
-    theorem qfoldLe if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold F(est(R)) := calc
+    theorem qfoldLe if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold list(est(R)) := calc
       qFold
         := ≜ qFold
       fold1(inl Q, inr Q)
-        ⊑ := neLaxF(Q, gen, F(est(R)))
-      fold1(inl gen, inr gen) F(est(R))
+        ⊑ := neLaxF(Q, gen, list(est(R)))
+      fold1(inl gen, inr gen) list(est(R))
         := ≜ genFold
-      genFold F(est(R))
+      genFold list(est(R))
 
     theorem cylLaws if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold setify est(R) ⊑ paths est(R) := calc
       qFold setify est(R)
         ⊑ := qfoldLe
-      genFold F(est(R)) setify est(R)
+      genFold list(est(R)) setify est(R)
         ⊑ := setifyLax(est(R))
       genFold setify P(est(R)) est(R)
         ⊑ := pEst(R)

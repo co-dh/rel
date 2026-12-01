@@ -28,17 +28,17 @@ rel_program benchN where
     rev : LI ⟶ N ≜ ⟨col LI "price", ⟨⊤ {(∗,100)}, col LI "discount"⟩minus⟩times
 
     -- B1 (Q1): shipdate ≤ 100 keeps d2 < 5; per (returnflag, linestatus): Σ quantity, Σ price, Σ rev, count, by key
-    b1(x : N ⟶ LI) : N ⟶ (N×N)×(N×(N×(N×N))) ≜ sortBy(π₁, aggregate(⟨col LI "returnflag", col LI "linestatus"⟩, ⟨F(f col LI "quantity") sum, ⟨F(f col LI "price") sum, ⟨F(f rev) sum, length⟩⟩⟩, f)) where f ≜ filterBy(dom(col LI "shipdate" ≤ {(100,∗)}), x)
+    b1(x : N ⟶ LI) : N ⟶ (N×N)×(N×(N×(N×N))) ≜ sortBy(π₁, aggregate(⟨col LI "returnflag", col LI "linestatus"⟩, ⟨list(f col LI "quantity") sum, ⟨list(f col LI "price") sum, ⟨list(f rev) sum, length⟩⟩⟩, f)) where f ≜ filterBy(dom(col LI "shipdate" ≤ {(100,∗)}), x)
     -- B3 (Q3): segment 1, orderdate < 85, shipdate > 85; Σ rev per order, the 10 largest
     -- a join's position object is free: the inner join of the two is a definition so its frame is at `N`
     co(c : N ⟶ Cust, o : N ⟶ Ord) : N ⟶ Cust×Ord ≜ innerJoin(col Cust "custkey", col Ord "custkey", filterBy(dom(col Cust "segment" {(1,1)}), c), filterBy(dom(col Ord "orderdate" < {(85,∗)}), o))
-    b3(c : N ⟶ Cust, o : N ⟶ Ord, l : N ⟶ LI) : N ⟶ N×N ≜ topK({(∗,10)}, π₂, aggregate(π₂ col LI "orderkey", F(j π₂ rev) sum, j)) where j ≜ innerJoin(π₂ col Ord "orderkey", col LI "orderkey", co(c, o), filterBy(dom(col LI "shipdate" > {(85,∗)}), l))
+    b3(c : N ⟶ Cust, o : N ⟶ Ord, l : N ⟶ LI) : N ⟶ N×N ≜ topK({(∗,10)}, π₂, aggregate(π₂ col LI "orderkey", list(j π₂ rev) sum, j)) where j ≜ innerJoin(π₂ col Ord "orderkey", col LI "orderkey", co(c, o), filterBy(dom(col LI "shipdate" > {(85,∗)}), l))
     -- B4 (Q4): orders with 20 ≤ orderdate < 60 having a line of quantity < 20; count per priority, by priority
     b4(o : N ⟶ Ord, l : N ⟶ LI) : N ⟶ N×N ≜ sortBy(π₁, valueCounts(col Ord "priority", semiJoin(col Ord "orderkey", col LI "orderkey", of, lf))) where of ≜ filterBy(dom(col Ord "orderdate" ≥ {(20,∗)}) dom(col Ord "orderdate" < {(60,∗)}), o), lf ≜ filterBy(dom(col LI "quantity" < {(20,∗)}), l)
     -- B6 (Q6): 20 ≤ shipdate < 60, 5 ≤ discount ≤ 7, quantity < 24; Σ price·discount
-    b6(x : N ⟶ LI) : 1 ⟶ N ≜ summarize(F(f ⟨col LI "price", col LI "discount"⟩times) sum, f) where f ≜ filterBy(dom(col LI "shipdate" ≥ {(20,∗)}) dom(col LI "shipdate" < {(60,∗)}) dom(col LI "discount" ≥ {(5,∗)}) dom(col LI "discount" ≤ {(7,∗)}) dom(col LI "quantity" < {(24,∗)}), x)
+    b6(x : N ⟶ LI) : 1 ⟶ N ≜ summarize(list(f ⟨col LI "price", col LI "discount"⟩times) sum, f) where f ≜ filterBy(dom(col LI "shipdate" ≥ {(20,∗)}) dom(col LI "shipdate" < {(60,∗)}) dom(col LI "discount" ≥ {(5,∗)}) dom(col LI "discount" ≤ {(7,∗)}) dom(col LI "quantity" < {(24,∗)}), x)
     -- B13 (Q13): orders per customer, 0 for none (the null side counts 0), then customers per order count
-    b13(c : N ⟶ Cust, o : N ⟶ Ord) : N ⟶ N×N ≜ sortByDesc(π₂, valueCounts(π₂, aggregate(π₁ col Cust "custkey", F(lj π₂ [{(∗,0)}, ⊤ {(∗,1)}]) sum, lj))) where lj ≜ leftJoin(col Cust "custkey", col Ord "custkey", c, o)
+    b13(c : N ⟶ Cust, o : N ⟶ Ord) : N ⟶ N×N ≜ sortByDesc(π₂, valueCounts(π₂, aggregate(π₁ col Cust "custkey", list(lj π₂ [{(∗,0)}, ⊤ {(∗,1)}]) sum, lj))) where lj ≜ leftJoin(col Cust "custkey", col Ord "custkey", c, o)
 
 -- n = 10² lineitem rows, 10 orders, 5 customers: below one block of 1000 (d2 = 0), so the values are the run's, and
 -- B3, B4, B6 select no row (shipdate ≤ 10, orderdate 0); the closed forms run at 10³ and over in `Bench/FrameBench.lean`

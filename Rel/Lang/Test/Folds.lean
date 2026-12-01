@@ -103,10 +103,10 @@ rel_program estConv where
     rating : E ⟶ N ≜ {(a,3),(b,7),(c,2)}
     H : E ⟶ [E] ≜ {(a,a b),(a,b c),(a,a c),(b,b c),(b,a b)}
     Hn : N ⟶ N ≜ {(1,3),(1,5),(2,4),(2,9)}
-    cost(r : A ⟶ B) : [A] ⟶ B ≜ F(r)sum
+    cost(r : A ⟶ B) : [A] ⟶ B ≜ list(r)sum
     R(r : A ⟶ B) : [A] ⟶ [A] ≜ cost(r) ≤ cost(r)°
     Rc(r : A ⟶ B) : [A] ⟶ [A] ≜ cost(r) ≥ cost(r)°
-    c₀ : [E] ⟶ N ≜ F(rating)sum
+    c₀ : [E] ⟶ N ≜ list(rating)sum
     R₀ : [E] ⟶ [E] ≜ c₀ ≤ c₀°
     R₀c : [E] ⟶ [E] ≜ c₀ ≥ c₀°
     test Λ(Hn)est(≤°) = Λ(Hn)est(≥)
