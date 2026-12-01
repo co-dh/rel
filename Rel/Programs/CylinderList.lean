@@ -76,7 +76,10 @@ rel_program cylinderList where
 
     /- The relator laws (AOP §5.1) of `N` and `P`, which make each a relator (architecture §7). `P(𝟙)` is `𝟙` only on
        canonical values, `∋` being extensional only there: its identity is stated through `setify`. -/
-    theorem nComp(R : A ⟶ B, S : B ⟶ D) : N(R S) = N(R) N(S) by Rel.Lang.Tm.nComp_den
+    theorem nComp(R : A ⟶ B, S : B ⟶ D) : N(R S) = N(R) N(S) := calc
+      N(R S)
+        = := Fcomp(R, S)
+      N(R) N(S)
     theorem nMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then N(R) ⊑ N(S) by Rel.Lang.Tm.nMono_den
     theorem nConv(R : A ⟶ B) : N(R°) = N(R)° by Rel.Lang.Tm.nConv_den
     theorem nId : N(𝟙) = 𝟙 by Rel.Lang.Tm.nId_den

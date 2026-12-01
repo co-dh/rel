@@ -473,22 +473,15 @@ partial def calcMatchUnder (hyps : List Lean.Expr) (h premise : Lean.Expr) (subs
     simplified premise; then `ρ` with each `k` bound to what its metavariable took. A parameter the match leaves open is
     an error naming it. Simp does not rewrite a lookup of a metavariable's binding, so the match runs on lookups. -/
 def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (Option Lean.Expr) := do
-  let attempt (norm : Bool) : MetaM (Option (Array (Nat × Lean.Expr × Lean.Expr × Lean.Expr))) :=
-    Meta.withLocalDeclD `v (mkConst `Rel.Lang.Val) fun v => do
+  let found : Option (Array (Nat × Lean.Expr × Lean.Expr × Lean.Expr)) ← Meta.withLocalDeclD `v (mkConst `Rel.Lang.Val) fun v => do
     let concl ← Meta.forallTelescope (← Meta.inferType (mkApp pr v)) fun _ t => pure t
     -- `=` against `⊑` and the relation's objects first, as `calcMatch`: the two simps are the costly part
     let (pa, ta) := (concl.getAppArgs, premise.getAppArgs)
     unless concl.getAppFn == premise.getAppFn && pa.size == ta.size do return none
     for (x, y) in (pa.zip ta).toList.take (pa.size - 2) do
       unless ← Meta.isDefEq x y do return none
-    -- failing that, each object read to its value: a sibling's `σ` built from the caller's and a citation's from its
-    -- arguments spell one object two ways, and `id_comp` matches its object arguments only up to reducible unfolding; no
-    -- proof is built from these forms, they only find the valuation
-    let objs (e : Lean.Expr) := if !norm then pure e else Meta.transform e (pre := fun s => do
-      unless s.isAppOf ``Rel.Obj.inst do return .continue
-      return .done (← Meta.withTransparency .default (Meta.reduce s)))
-    let a ← denSimp (← objs concl)
-    let b ← denSimp (← objs premise)
+    let a ← denSimp concl
+    let b ← denSimp premise
     let seen ← IO.mkRef (#[] : Array (Nat × Lean.Expr × Lean.Expr × Lean.Expr))
     let pat ← Meta.transform a.expr (post := fun e => do
       let .fvar f := e.getAppFn | return .continue
@@ -502,8 +495,7 @@ def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (O
     if pat.containsFVar v.fvarId! then return none
     unless ← Meta.isDefEq pat b.expr do return none
     some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
-  let raw ← attempt false
-  let some found ← if raw.isSome then pure raw else attempt true | return none
+  let some found := found | return none
   let mut ρ' := ρ
   for k in List.range n do
     let some (_, A, B, x) := found.find? (·.1 == k) |
