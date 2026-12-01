@@ -108,6 +108,23 @@ def relTokens (p : Parser) : Parser := { p with fn := relTokensFn p.fn }
 /-- A declaration ends at its line (§c): juxtaposition never reaches the next line's name. -/
 def sameLine : Parser := checkLineEq "the declaration's line"
 
+/-- The next token starts an object, undone: not a word keyword (`from`) nor a connective of the grammar (`⟶ × + ≜ =`),
+    which `relSym` would read as a name, so that `A ⟶ B` is not the juxtaposition `A ⟶`. -/
+def objStartFn : ParserFn := fun c s =>
+  let (n, i) := (s.stackSize, s.pos)
+  let t := tokenFn [] c s
+  if t.hasError then t else match t.stxStack.back with
+    | .atom _ v =>
+      if ["[", "(", "⟨"].contains v || (v.length == 1 && !(relGrammarTokens c.env).contains v) then s.restore n i
+      else (s.restore n i).mkErrorsAt ["an object"] i
+    | _ => s.restore n i
+
+def objStart : Parser := { fn := objStartFn }
+
+open PrettyPrinter in
+@[combinator_formatter objStart] def objStart.formatter : Formatter := pure ()
+open PrettyPrinter in
+@[combinator_parenthesizer objStart] def objStart.parenthesizer : Parenthesizer := pure ()
 open PrettyPrinter in
 @[combinator_formatter relSym] def relSym.formatter : Formatter := Formatter.visitAtom .anonymous
 open PrettyPrinter in
@@ -181,7 +198,10 @@ syntax (name := hSym) relSym : relHead
 syntax:max (name := oWord) relWord : relObj
 syntax (name := oList) "[" relObj "]" : relObj
 -- `G(B, …)` and `fix(G)`: `fix` is a head read as a name (`Embed.obj`), no token
-syntax:max (name := oApp) relWord noWs "(" relObj,+ ")" : relObj
+syntax:max (name := oApp) (priority := high) relWord noWs "(" relObj,+ ")" : relObj
+-- juxtaposition in a type is functor application, nested to the right: `N P L A` is `N(P(L(A)))`; the argument stays
+-- on the statement's own columns (`colGt`), so the next statement's name is not one
+syntax:61 (name := oJux) relIdent colGt objStart relObj:61 : relObj
 syntax (name := oParen) "(" relObj ")" : relObj
 syntax:60 (name := oProd) relObj:60 "×" relObj:61 : relObj
 syntax:60 (name := oSum) relObj:60 "+" relObj:61 : relObj
@@ -349,6 +369,8 @@ where go : P (List (Lang.Pos × String)) := do
   if n == "" then Parse.expected "a term"
   pure ((p, n) :: (← go))
 
+partial def hasJux (s : Syntax) : Bool := s.getKind == ``oJux || s.getArgs.any hasJux
+
 partial def obj (s : Syntax) : C OExp := match s.getKind with
   | ``oWord => match s[0].getKind with
     | ``wNeg => failAt s "expected an object"
@@ -358,6 +380,10 @@ partial def obj (s : Syntax) : C OExp := match s.getKind with
   | ``oProd => do pure (.prod (← obj s[0]) (← obj s[2]))
   | ``oSum => do pure (.sum (← obj s[0]) (← obj s[2]))
   | ``oEach => do pure (.each (← posOf s[0]) (← obj s[1]) (← obj s[3]))
+  -- `F A`, as `F(A)`
+  | ``oJux => do match ← onText s (tokText s[0]) Parse.object with
+    | .name p n => pure (.app p n [← obj s[1]])
+    | _ => failAt s[0] "expected a declared object"
   -- `μ(G)`: the head `μ` is a name here, not a declared object; any other head is the declared parametric object
   | ``oApp => do
     let args ← s[2].getSepArgs.toList.mapM obj
@@ -505,7 +531,9 @@ partial def prim (s : Syntax) : C (List Lang.Expr) := do
     -- Lean gives every category `$x`, at any quotation depth: outside a quotation it is no term of the language
     if s.isAntiquot then failAt s "`$` is no term of the Rel language: an antiquotation has no place in a program"
     -- a head with its arguments; `⊤(X,X)` reads as terms and as objects, a `choice` of both
+    -- a juxtaposed object (`oJux`) is a type's; in a term, juxtaposition is composition, so that reading is dropped
     let alts := if k == choiceKind then s.getArgs else #[s]
+    let alts := alts.filter fun a => !(a.getKind == ``rObjs && hasJux a && alts.any (·.getKind == ``rApp))
     let find (k : SyntaxNodeKind) := alts.find? (·.getKind == k)
     let some a := alts[0]? | failAt s "expected a term"
     unless [``rApp, ``rObjs, ``rAppPair].contains a.getKind do failAt s "expected a term"

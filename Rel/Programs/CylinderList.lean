@@ -19,23 +19,23 @@ rel_program cylinderList where
     obj ℕ = 0…40                                                       -- the squares and their sums, non-negative
     obj L⁺(A, X) = A + (A×X)                                           -- F(A,X) = A + A×X, p.179
     obj N(A) = [A]                                                     -- a sequence, the array
-    N(S : A ⟶ B) : N(A) ⟶ N(B) ≜ L(S)                              -- its relator, the list map
+    N(S : A ⟶ B) : N A ⟶ N B ≜ L(S)                              -- its relator, the list map
     obj P(A) = [A]                                                     -- a set: ascending, distinct (`setify`)
-    P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- Egli-Milner: each member of the target has an S-preimage in the source, each of the source an S-image in the target
+    P(S : A ⟶ B) : P A ⟶ P B ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- Egli-Milner: each member of the target has an S-preimage in the source, each of the source an S-image in the target
 
-    moves : N(A) ⟶ P(N(A)) ≜ Λ(up ∪ 𝟙 ∪ down)                          -- NA ⟶ PNA, p.180: the set {up x, x, down x}
-    union : P(P(A)) ⟶ P(A) ≜ Λ(∋ ∋)                                    -- PPX ⟶ PX
-    trans : P(N(A)) ⟶ N(P(A)) ≜ ⦇nil, e ∪ ((𝟙 − dom(e)) zip N(snoc setify))⦈ where e ≜ (nil°×𝟙) π₂ N(τ)   -- PNA ⟶ NPA, p.180: component k = the set of k-th components; the first row starts the columns
-    zipF : L⁺(N(A),N(B)) ⟶ N(L⁺(A,B)) ≜ [N(inl), zip N(inr)]          -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
-    cp : L⁺(A,P(B)) ⟶ P(L⁺(A,B)) ≜ Λ(L⁺(𝟙,∋))                          -- Λ(F(𝟙,∋)), p.126, 181
+    moves : N A ⟶ P N A ≜ Λ(up ∪ 𝟙 ∪ down)                          -- NA ⟶ PNA, p.180: the set {up x, x, down x}
+    union : P P A ⟶ P A ≜ Λ(∋ ∋)                                    -- PPX ⟶ PX
+    trans : P N A ⟶ N P A ≜ ⦇nil, e ∪ ((𝟙 − dom(e)) zip N(snoc setify))⦈ where e ≜ (nil°×𝟙) π₂ N(τ)   -- PNA ⟶ NPA, p.180: component k = the set of k-th components; the first row starts the columns
+    zipF : L⁺(N A, N B) ⟶ N L⁺(A,B) ≜ [N(inl), zip N(inr)]          -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
+    cp : L⁺(A, P B) ⟶ P L⁺(A,B) ≜ Λ(L⁺(𝟙,∋))                          -- Λ(F(𝟙,∋)), p.126, 181
     al : L⁺(A,μ(L⁺(A))) ⟶ μ(L⁺(A)) ≜ α(L⁺(A,μ(L⁺(A))), μ(L⁺(A)))                       -- α = [τ, cons], p.179
-    gen : L⁺(N(A),N(P(μ(L⁺(A))))) ⟶ N(P(μ(L⁺(A)))) ≜ L⁺(𝟙, moves trans N(union)) zipF N(cp E(al))   -- p.181, (7.10)
-    genFold : μ(L⁺(N(A))) ⟶ N(P(μ(L⁺(A)))) ≜ ⦇gen⦈                              -- N(NA) ⟶ N(P(LA)), p.182
-    paths : μ(L⁺(N(A))) ⟶ P(μ(L⁺(A))) ≜ genFold setify union                   -- p.182
+    gen : L⁺(N A, N P μ(L⁺(A))) ⟶ N P μ(L⁺(A)) ≜ L⁺(𝟙, moves trans N(union)) zipF N(cp E(al))   -- p.181, (7.10)
+    genFold : μ(L⁺(N A)) ⟶ N P μ(L⁺(A)) ≜ ⦇gen⦈                              -- N(NA) ⟶ N(P(LA)), p.182
+    paths : μ(L⁺(N A)) ⟶ P μ(L⁺(A)) ≜ genFold setify union                   -- p.182
     cost : μ(L⁺(ℕ)) ⟶ ℕ ≜ ⦇𝟙, plus⦈
     R : μ(L⁺(ℕ)) ⟶ μ(L⁺(ℕ)) ≜ cost ≤ cost°                                     -- p.179: a path is R-below another when it costs no more
-    Q : L⁺(N(ℕ),P(μ(L⁺(ℕ)))) ⟶ P(μ(L⁺(ℕ))) ≜ L⁺(𝟙, moves trans N(est(R))) zipF N(al)   -- p.183
-    qFold : μ(L⁺(N(ℕ))) ⟶ P(μ(L⁺(ℕ))) ≜ ⦇Q⦈
+    Q : L⁺(N ℕ, P μ(L⁺(ℕ))) ⟶ P μ(L⁺(ℕ)) ≜ L⁺(𝟙, moves trans N(est(R))) zipF N(al)   -- p.183
+    qFold : μ(L⁺(N ℕ)) ⟶ P μ(L⁺(ℕ)) ≜ ⦇Q⦈
 
     /- The run of the book on the columns `1 2 3 4` and `5 6 7 8` (m = 2, n = 4, p = 3). -/
 
@@ -52,8 +52,8 @@ rel_program cylinderList where
     test x qFold setify est(R) cost = {(a,6)}
     test x paths est(R) = {(a,1 5)}
     test x qFold setify est(R) ⊑ x paths est(R)
-    c : K ⟶ N(P(μ(L⁺(ℕ)))) ≜ y genFold
-    w : K ⟶ L⁺(N(ℕ),N(P(μ(L⁺(ℕ))))) ≜ ⟨x at(0), c⟩ inr
+    c : K ⟶ N P μ(L⁺(ℕ)) ≜ y genFold
+    w : K ⟶ L⁺(N ℕ, N P μ(L⁺(ℕ))) ≜ ⟨x at(0), c⟩ inr
     test w L⁺(𝟙, N(est(R))) Q ⊑ w gen N(est(R))
 
     /- The laws `fusion` cites (p.182-183), each by its lemma. `lamLax`: `Λ(φ)` is lax natural from `G` to `P(S)`
