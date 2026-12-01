@@ -200,7 +200,7 @@ partial def qword : P String := do
 
 /-- The object word of `relObj`'s `oWord` (`Embed.obj`), whose `[ ]`, `( )`, `×` and `+` are Lean's:
     a qualified word. -/
-partial def object : P OExp := do
+partial def objectHead (applied : Bool) : P OExp := do
   let p ← pos
   let w ← qword
   let s ← get
@@ -213,10 +213,14 @@ partial def object : P OExp := do
   else if w == "ℤ" && (s.res w matches .none) then pure (.name p w)  -- the built-in literal base (`Elab.oty`)
   -- the power object `P(A)` where nothing declares a `P`, as in a type: `∋(P(N),N)` (`Elab.oty`'s `.app`)
   else if w == "P" && (s.res w matches .none) && !s.known.any (·.1 == w) then pure (.name p w)
+  -- an applied head that is no declared object is left to `Elab.oty` (`P(A)` the power object, else "unknown object")
+  else if applied && !isObj && !(s.res w matches .bad _ _) then pure (.name p w)
   else match s.res w with
     | .ext e => if e.obj then do use p w e.const; pure (.name p w) else throw ⟨p, s!"expected an object, found '{w}'"⟩
     | .bad _ m => throw ⟨p, m⟩
     | .none => throw ⟨p, s!"expected an object, found '{w}'"⟩
+
+def object : P OExp := objectHead false
 
 /-- The names a definition must not take: they read as `∪ ∩ ⊤ °`. -/
 def banned : List String := ["U", "u", "n", "T", "o"]

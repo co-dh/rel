@@ -1467,7 +1467,7 @@ unsafe def programOfUnsafe {m : Type → Type} [Monad m] [MonadEnv m] [MonadOpti
 unsafe def declOfUnsafe (env : Environment) (opts : Options) (c : Name) : Except String Decl :=
   env.evalConstCheck Decl opts ``Decl c
 
-/-- The declaration `c : Decl` a registered object's constant holds (`Embed.declConst`). -/
+/-- The declaration `c : Decl` a registered object's constant holds (`Embed.addCut`). -/
 @[implemented_by declOfUnsafe] opaque declOf (env : Environment) (opts : Options) (c : Name) : Except String Decl
 
 /-- The words of the elements of the registered object `c` (`Parse.S.finExt`): its declaration's `ObjDef.words`,

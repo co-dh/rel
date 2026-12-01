@@ -291,67 +291,6 @@ theorem alConvTm_iff (ρ : Val) {A : Obj} {os : List Obj} (y : List A.El) (x : (
     · rintro ⟨_, _, rfl, rfl, rfl, h⟩; exact ⟨rfl, h⟩
     · rintro ⟨rfl, h⟩; exact ⟨a, m, rfl, rfl, rfl, h⟩
 
-/-- **`alpha713`** (B&dM 7.13 on `NE`): `R` monotone for `α` (`NE(𝟙,R) ⊑ α R α°`, which forces `R` to relate only
-    non-empty lists), then the cheapest of the candidates under `NE(𝟙,est(R))` is beaten by the cheapest of the
-    candidates `cp` makes, each through `α`. The `A+A×X` summand's `inl` is `est` of a singleton, its `inr` follows
-    `cons713_den`'s argument with `ne`. -/
-theorem Tm.alpha713_den {A : Obj} {os : List Obj} {R : Tm (.arr A) (.arr A)} (ρ : Val)
-    (hmono : Core.Rel.le (Tm.den ρ (ne1Tm R)) (Tm.den ρ (((alTm A os).comp R).comp (alConvTm A os)))) :
-    Core.Rel.le (Tm.den ρ ((ne1Tm (Tm.est (pairTest R))).comp (alTm A os)))
-      (Tm.den ρ (((Tm.lam (ne1Tm Tm.mem)).comp (Tm.lam (Tm.mem.comp (alTm A os)))).comp (Tm.est (pairTest R)))) := by
-  have hmo : ∀ (a : A.El) (m x : List A.El), R.den ρ m x → R.den ρ (a :: m) (a :: x) := by
-    intro a m x h
-    have h' := Core.Rel.le_iff.1 hmono (Sum.inr (a, m)) (Sum.inr (a, x)) ((ne1Tm_inr ρ R a m _).2 ⟨x, rfl, h⟩)
-    simp only [Tm.den, Core.Rel.comp] at h'
-    obtain ⟨p, ⟨q, hq, hR⟩, hc⟩ := h'
-    rw [alConvTm_iff] at hc
-    obtain ⟨rfl, -⟩ := (alTm_inr ρ a m q).1 hq
-    obtain ⟨rfl, -⟩ := (alTm_inr ρ a x p).1 hc
-    exact hR
-  refine Core.Rel.le_iff.2 fun x c hc => ?_
-  simp only [Tm.den, Core.Rel.comp] at hc ⊢
-  obtain ⟨z, hz, hal⟩ := hc
-  rcases x with a | ⟨a, xss⟩
-  · obtain rfl := (ne1Tm_inl ρ _ a z).1 hz
-    obtain rfl := (alTm_inl ρ a c).1 hal
-    refine ⟨[[a]], ⟨[Sum.inl a], (lamDen_iff _ _ _).2 ⟨by simp, fun b => ?_⟩, (lamDen_iff _ _ _).2 ⟨by simp, fun b => ?_⟩⟩, ?_⟩
-    · rw [ne1Tm_inl]; simp
-    · simp only [Core.Rel.comp, memDen, List.mem_singleton]
-      constructor
-      · rintro rfl; exact ⟨Sum.inl a, rfl, (alTm_inl ρ a _).2 rfl⟩
-      · rintro ⟨_, rfl, h⟩; exact (alTm_inl ρ a _).1 h
-    · rw [Tm.est_den]
-      exact (estDen_iff' _ _ _).2 ⟨by simp, fun d hd hne => absurd (List.mem_singleton.1 hd) hne⟩
-  · obtain ⟨m, rfl, hm⟩ := (ne1Tm_inr ρ _ a xss z).1 hz
-    obtain ⟨rfl, hpos⟩ := (alTm_inr ρ a m c).1 hal
-    rw [Tm.est_den] at hm
-    obtain ⟨hmx, hmax⟩ := (estDen_iff' _ _ _).1 hm
-    obtain ⟨ys, hys⟩ := lamDen_total ((ne1Tm (Tm.mem : Tm (.arr (.arr A)) (.arr A))).den ρ) (Sum.inr (a, xss))
-      (xss.map fun x => Sum.inr (a, x))
-      (fun b hb => by
-        obtain ⟨y, rfl, hy⟩ := (ne1Tm_inr ρ _ a xss b).1 hb
-        exact List.mem_map.2 ⟨y, hy, rfl⟩)
-      (fun b c _ _ e => Obj.key_inj _ b c e)
-    obtain ⟨hpw, hysm⟩ := (lamDen_iff _ _ _).1 hys
-    obtain ⟨ws, hws⟩ := lamDen_total ((Tm.mem.comp (alTm A os) : Tm (.arr (Obj.sum A (.prod A (.arr A)))) (.arr A)).den ρ) ys
-      (xss.map (a :: ·))
-      (fun b hb => by
-        obtain ⟨z, hz, hb⟩ := hb
-        obtain ⟨y, rfl, hy⟩ := (ne1Tm_inr ρ _ a xss z).1 ((hysm z).1 hz)
-        obtain ⟨rfl, -⟩ := (alTm_inr ρ a y b).1 hb
-        exact List.mem_map.2 ⟨y, hy, rfl⟩)
-      (fun b c _ _ e => Obj.key_inj _ b c e)
-    obtain ⟨-, hwsm⟩ := (lamDen_iff _ _ _).1 hws
-    refine ⟨ws, ⟨ys, hys, hws⟩, ?_⟩
-    rw [Tm.est_den]
-    refine (estDen_iff' _ _ _).2 ⟨(hwsm _).2 ⟨Sum.inr (a, m), (hysm _).2 ((ne1Tm_inr ρ _ a xss _).2 ⟨m, rfl, hmx⟩),
-      (alTm_inr ρ a m _).2 ⟨rfl, hpos⟩⟩, fun d hd hne => ?_⟩
-    obtain ⟨z, hz, hd⟩ := (hwsm d).1 hd
-    obtain ⟨y, rfl, hy⟩ := (ne1Tm_inr ρ _ a xss z).1 ((hysm z).1 hz)
-    obtain ⟨rfl, -⟩ := (alTm_inr ρ a y d).1 hd
-    exact (Tm.pairTest_den ρ R _ _).2 (hmo a m y ((Tm.pairTest_den ρ R _ _).1
-      (hmax y hy fun e => hne (e ▸ rfl))))
-
 /-- `F` is a functor on `mapDen`: `F(T) F(U) = F(T U)`. -/
 theorem mapDen_comp {A B C : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (U : Core.Rel (Obj.El B) (Obj.El C)) :
     mapDen T ≫ mapDen U = mapDen (T ≫ U) := by
