@@ -578,4 +578,80 @@ theorem Tm.concatFold_den {B : Obj} (ρ : Val) :
   simp [Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
   exact fun _ => ⟨⟨0, by simp⟩, trivial⟩
 
+/-! ### The pieces of `listFix.up` and `down` under the list map: each moves positions only, so `F(S)` passes it -/
+
+private theorem Tm.mapAll2 {A B : Obj} {S : Tm A B} (ρ : Val) (xs ys) :
+    Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S) xs ys ↔ All2 (S.den ρ) xs ys := by
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow]; exact mapDen_all2 _ xs ys
+
+/-- `X 𝟙 = 𝟙 X`. -/
+theorem Tm.idComm_den {A B : Obj} {X : Tm A B} (ρ : Val) : Tm.den ρ (X.comp .id) = Tm.den ρ (Tm.id.comp X) := by
+  simp only [Tm.den, Core.Rel.comp_id, Core.Rel.id_comp]
+
+/-- `F(S) at(0) ⊑ at(0) S`. -/
+theorem Tm.headLax_den {A B : Obj} {S : Tm A B} (ρ : Val) :
+    Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp Tm.headAt))
+      (Tm.den ρ ((Tm.headAt : Tm (.arr A) A).comp S)) := by
+  refine Core.Rel.le_iff.2 fun xs b ⟨ys, hxy, hb⟩ => ?_
+  obtain ⟨hl, rfl⟩ := (Tm.headAt_den ρ ys b).1 hb
+  cases (Tm.mapAll2 ρ xs ys).1 hxy with
+  | nil => simp at hl
+  | cons hab _ => exact ⟨_, (Tm.headAt_den ρ _ _).2 ⟨by simp, rfl⟩, by simpa using hab⟩
+
+/-- `F(S) drop(1) ⊑ drop(1) F(S)`. -/
+theorem Tm.dropOneLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
+    {os os' : List Obj} {k k' : Nat} (ρ : Val) :
+    Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
+        (Tm.cutLit B c cv os k .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
+          "000000000000008001000000000000000a0000000000000000"])))
+      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
+          "000000000000008001000000000000000a0000000000000000"]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
+  refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
+  obtain ⟨a, rfl⟩ := (Tm.cutLit_dropOne ρ k ys zs).1 hz
+  cases (Tm.mapAll2 ρ xs _).1 hxy with
+  | cons _ h => exact ⟨_, (Tm.cutLit_dropOne ρ k' _ _).2 ⟨_, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
+
+/-- `F(S) drop(-1) ⊑ drop(-1) F(S)`. -/
+theorem Tm.dropLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
+    {os os' : List Obj} {k k' : Nat} (ρ : Val) :
+    Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
+        (Tm.cutLit B c cv os k .outr .outl ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
+          "000000000000008001000000000000000a0000000000000000"])))
+      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
+          "000000000000008001000000000000000a0000000000000000"]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
+  refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
+  obtain ⟨a, rfl⟩ := (Tm.cutLit_dropLast ρ k ys zs).1 hz
+  obtain ⟨ws, d, rfl, h, -⟩ := All2.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
+  exact ⟨ws, (Tm.cutLit_dropLast ρ k' _ _).2 ⟨d, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
+
+/-- `F(S) take(-1) ⊑ take(-1) F(S)`. -/
+theorem Tm.takeLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
+    {os os' : List Obj} {k k' : Nat} (ρ : Val) :
+    Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
+        (Tm.cutLit B c cv os k .outl .outr ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
+          "000000000000008001000000000000000a0000000000000000"])))
+      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outl .outr ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
+          "000000000000008001000000000000000a0000000000000000"]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
+  refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
+  obtain ⟨bs, a, rfl, rfl⟩ := (Tm.cutLit_takeLast ρ k ys zs).1 hz
+  obtain ⟨ws, d, rfl, -, h⟩ := All2.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
+  exact ⟨[d], (Tm.cutLit_takeLast ρ k' _ _).2 ⟨ws, d, rfl, rfl⟩, (Tm.mapAll2 ρ _ _).2 (.cons h .nil)⟩
+
+/-- `⟨X F(S), Y F(S)⟩ cat = ⟨X, Y⟩ cat F(S)`: `catNat` after a fork. -/
+theorem Tm.catFork_den {A B C : Obj} {X Y : Tm C (.arr A)} {S : Tm A B} (ρ : Val) :
+    Tm.den ρ (Tm.comp (Tm.pair (X.comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))
+        (Y.comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) (Tm.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))) =
+      Tm.den ρ (((Tm.pair X Y).comp (Tm.prim (rowOf "cat") : Tm (.prod (.arr A) (.arr A)) (.arr A))).comp
+        ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S)) := by
+  funext x w
+  apply propext
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_cat, Core.Rel.comp, Core.Rel.rpair]
+  constructor
+  · rintro ⟨⟨a, b⟩, ⟨⟨xs, hx, h1⟩, ⟨ys, hy, h2⟩⟩, rfl⟩
+    exact ⟨_, ⟨(xs, ys), ⟨hx, hy⟩, rfl⟩,
+      (mapDen_all2 _ _ _).2 (All2.append ((mapDen_all2 _ _ _).1 h1) ((mapDen_all2 _ _ _).1 h2))⟩
+  · rintro ⟨_, ⟨⟨xs, ys⟩, ⟨hx, hy⟩, rfl⟩, h⟩
+    obtain ⟨w₁, w₂, rfl, h1, h2⟩ := All2.split_append ((mapDen_all2 _ _ _).1 h)
+    exact ⟨(w₁, w₂), ⟨⟨xs, hx, (mapDen_all2 _ _ _).2 h1⟩, ⟨ys, hy, (mapDen_all2 _ _ _).2 h2⟩⟩, rfl⟩
+
 end Rel.Lang

@@ -2,6 +2,7 @@ import Rel.Programs.Prelude
 import Rel.Lang.Laws.ListFix
 import Rel.Lang.Laws.AopA5_5
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
+import Rel.Lang.Laws.AopA5_2
 
 /-! # The list as `fix(1 + E×X)`: law rows and the naturality calcs (`doc/list-as-fix.zh.typ` §3, §4)
 
@@ -44,6 +45,51 @@ rel_program listFix where
     up : [A] ⟶ [A] ≜ ⟨drop({(∗,1)}), at(0) τ⟩cat
     down : [A] ⟶ [A] ≜ ⟨take({(∗,-1)}) at(0) τ, drop({(∗,-1)})⟩cat
     P(S : A ⟶ B) : [A] ⟶ [B] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- each member of the target has an S-preimage in the source, and each of the source an S-image in the target
+
+    -- the laws of the primitives `up` and `down` are made of: each moves positions only, so `L(S)` passes it
+    theorem forkLe(X : A ⟶ B, R : B ⟶ C, T : B ⟶ D) : X ⟨R, T⟩ ⊑ ⟨X R, X T⟩ by Rel.Lang.Tm.comp_pair_le_den
+    theorem catFork(X : C ⟶ [A], Y : C ⟶ [A], S : A ⟶ B) : ⟨X L(S), Y L(S)⟩ cat = ⟨X, Y⟩ cat L(S) by Rel.Lang.Tm.catFork_den
+    theorem headLax(S : A ⟶ B) : L(S) at(0) ⊑ at(0) S by Rel.Lang.Tm.headLax_den
+    theorem dropOneLax(S : A ⟶ B) : L(S) drop({(∗,1)}) ⊑ drop({(∗,1)}) L(S) by Rel.Lang.Tm.dropOneLax_den
+    theorem dropLastLax(S : A ⟶ B) : L(S) drop({(∗,-1)}) ⊑ drop({(∗,-1)}) L(S) by Rel.Lang.Tm.dropLastLax_den
+    theorem takeLastLax(S : A ⟶ B) : L(S) take({(∗,-1)}) ⊑ take({(∗,-1)}) L(S) by Rel.Lang.Tm.takeLastLax_den
+
+    -- `⊑`, not `=`: `L(S)` before a fork splits it only one way
+    theorem upLax(S : A ⟶ B) : L(S) up ⊑ up L(S) := calc
+      L(S) up
+        := ≜ up
+      L(S) ⟨drop({(∗,1)}), at(0) τ⟩cat
+        ⊑ := forkLe(L(S), drop({(∗,1)}), at(0) τ)
+      ⟨L(S) drop({(∗,1)}), L(S) at(0) τ⟩cat
+        ⊑ := dropOneLax(S)
+      ⟨drop({(∗,1)}) L(S), L(S) at(0) τ⟩cat
+        ⊑ := headLax(S)
+      ⟨drop({(∗,1)}) L(S), at(0) S τ⟩cat
+        = := tauNat(S)
+      ⟨drop({(∗,1)}) L(S), at(0) τ L(S)⟩cat
+        = := catFork(drop({(∗,1)}), at(0) τ, S)
+      ⟨drop({(∗,1)}), at(0) τ⟩cat L(S)
+        := ≜ up
+      up L(S)
+
+    theorem downLax(S : A ⟶ B) : L(S) down ⊑ down L(S) := calc
+      L(S) down
+        := ≜ down
+      L(S) ⟨take({(∗,-1)}) at(0) τ, drop({(∗,-1)})⟩cat
+        ⊑ := forkLe(L(S), take({(∗,-1)}) at(0) τ, drop({(∗,-1)}))
+      ⟨L(S) take({(∗,-1)}) at(0) τ, L(S) drop({(∗,-1)})⟩cat
+        ⊑ := takeLastLax(S)
+      ⟨take({(∗,-1)}) L(S) at(0) τ, L(S) drop({(∗,-1)})⟩cat
+        ⊑ := headLax(S)
+      ⟨take({(∗,-1)}) at(0) S τ, L(S) drop({(∗,-1)})⟩cat
+        = := tauNat(S)
+      ⟨take({(∗,-1)}) at(0) τ L(S), L(S) drop({(∗,-1)})⟩cat
+        ⊑ := dropLastLax(S)
+      ⟨take({(∗,-1)}) at(0) τ L(S), drop({(∗,-1)}) L(S)⟩cat
+        = := catFork(take({(∗,-1)}) at(0) τ, drop({(∗,-1)}), S)
+      ⟨take({(∗,-1)}) at(0) τ, drop({(∗,-1)})⟩cat L(S)
+        := ≜ down
+      down L(S)
 
     theorem consNat(S : A ⟶ B) : cons L(S) = (S×L(S)) cons := calc
       cons L(S)
