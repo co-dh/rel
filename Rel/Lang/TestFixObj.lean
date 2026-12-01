@@ -855,7 +855,7 @@ rel_program manyRows where
     d600 : ℕ ⟶ ℕ ≜ 𝟙
 
 run_meta do
-  let p ← Rel.Lang.Expand.programOf (m := MetaM) `Rel.Lang.TestFixObj.manyRows
+  let p ← Rel.Lang.Expand.programOf (m := Lean.Meta.MetaM) `Rel.Lang.TestFixObj.manyRows
   unless p.length == 601 do throwError "manyRows: {p.length} rows read back, 601 written"
 
 end Rel.Lang.TestFixObj
