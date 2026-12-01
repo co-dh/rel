@@ -215,8 +215,9 @@ rel_program cylinderList where
       F(R, ∋(P(D)) S)
         = := lpCompL(R, S, ∋(P(D)))
       F(𝟙,∋(P(D))) F(R,S)
-    theorem cpPreC(R : A ⟶ B, S : D ⟶ E) : F(R,P(S))° F(𝟙,∋(P(D))) ⊑ F(𝟙,∋(P(E))) F(R,S)° := calc
-      F(R,P(S))° F(𝟙,∋(P(D)))
+    -- stated at `F(R°,P(S)°)`, how a row reads `F(R,P(S))°`; `lamLax`'s `G°` meets it with `°` pushed into `F`
+    theorem cpPreC(R : A ⟶ B, S : D ⟶ E) : F(R°,P(S)°) F(𝟙,∋(P(D))) ⊑ F(𝟙,∋(P(E))) F(R°,S°) := calc
+      F(R°,P(S)°) F(𝟙,∋(P(D)))
         = := pConv(S)
       F(R°,P(S°)) F(𝟙,∋(P(D)))
         = := lpCompR(R°, P(S°), ∋(P(D)))
@@ -224,7 +225,7 @@ rel_program cylinderList where
         ⊑ := pMem(S°)
       F(R°, ∋(P(E)) S°)
         = := lpCompL(R°, S°, ∋(P(E)))
-      F(𝟙,∋(P(E))) F(R,S)°
+      F(𝟙,∋(P(E))) F(R°,S°)
     theorem cpLax(R : A ⟶ B, S : D ⟶ E) : F(R,P(S)) cp ⊑ cp P(F(R,S)) := calc
       F(R,P(S)) cp
         := ≜ cp

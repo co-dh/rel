@@ -267,6 +267,26 @@ rel_program setMem where
     test k e = {(0,1),(0,2)}
     test w = {(0,1),(0,2)}
 
+/-! A premise `G° ⊑ H` cited at `G := F(R,S)` reads the relator conversed whole, `⟦F(R,S)⟧°`; a sibling stated at
+    `F(R°,S°)`, how a row reads `F(R,S)°` (`convTm`), proves it once `denSimp` pushes `°` into the product's pair
+    (`Rel.rpair_proj_recip`). -/
+private theorem leRefl_den {A B : Rel.Obj} {T : Rel.Lang.Tm A B} (ρ : Rel.Lang.Val) :
+    Rel.Core.Rel.le (T.den ρ) (T.den ρ) := Rel.Core.Rel.le_refl _
+
+private theorem convHyp_den {A B : Rel.Obj} {G : Rel.Lang.Tm A B} {H : Rel.Lang.Tm B A} (ρ : Rel.Lang.Val)
+    (h : Rel.Core.Rel.le (G.conv.den ρ) (H.den ρ)) : Rel.Core.Rel.le (G.conv.den ρ) (H.den ρ) := h
+
+open Rel.Programs.prelude in
+rel_program convPair where
+    obj N = 0…3
+    obj F(A, X) = A + (A×X)
+    theorem viaConv(G : A ⟶ B, H : B ⟶ A) if G° ⊑ H then G° ⊑ H by convHyp_den
+    theorem fRefl(R : A ⟶ B, S : D ⟶ E) : F(R°,S°) ⊑ F(R°,S°) by leRefl_den
+    theorem t(R : A ⟶ B, S : D ⟶ E) : F(R,S)° ⊑ F(R°,S°) := calc
+      F(R,S)°
+        ⊑ := viaConv(F(R,S), F(R°,S°))
+      F(R°,S°)
+
 -- an existing program's bare `∋` on an array (`jobshop.s ≜ π₁° ran(sched ∋) π₂`) keeps its plan: `sched` then the
 -- array's `∋`, no `elems`
 /--

@@ -446,13 +446,14 @@ def objNorm (e : Lean.Expr) : MetaM Lean.Expr := do
     if (← getEnv).isConstructor c then return .visit w
     return .done (← Meta.reduce w))
 
-/-- A denotation simplified by `denRules` and `comp_assoc`, `°` pushed through `;` and `∪` (a row's `L⁺(R,S)°` elaborates
-    pushed, `convTm`, where a law's `G°` at `G := L⁺(R,S)` reads the whole relation conversed), its objects first brought
-    to one spelling (`objNorm`); a side condition on objects by defeq, else by `decide` or the default simp set. -/
+/-- A denotation simplified by `denRules` and `comp_assoc`, `°` pushed through `;`, `∪` and a product's pair
+    `⟨π₁R, π₂S⟩` (a row's `F(R,S)°` elaborates pushed, `convTm`, to `F(R°,S°)`, where a law's `G°` at `G := F(R,S)` reads
+    the whole relation conversed), its objects first brought to one spelling (`objNorm`); a side condition on objects
+    by defeq, else by `decide` or the default simp set. -/
 def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
   let rules ← [`Rel.Core.Rel.comp_assoc, `Rel.Core.Rel.recip_comp, `Rel.Core.Rel.recip_union,
-    `Rel.Core.Rel.recip_recip].foldlM (fun s n => s.addConst n) (← denRules)
+    `Rel.Core.Rel.recip_recip, `Rel.Core.Rel.rpair_proj_recip].foldlM (fun s n => s.addConst n) (← denRules)
   let ctx ← Meta.Simp.mkContext (simpTheorems := #[rules])
   let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
     if let some (_, a, b) := p.eq? then
