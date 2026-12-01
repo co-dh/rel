@@ -390,15 +390,11 @@ theorem Grows.unionB (R S : TabB) : Grows (Plan.unionB R S) := by
     (Nat.lt_succ_self _)).bind fun _ => (Grows.concatB (Col.sizes T1.val + 1) _ _ _ _ _ _
     (Nat.lt_succ_self _)).bind fun _ => Grows.canonT _
 
-theorem Typed.unionB {m : Nat} {R S : TabB} (hR : AllGe m R.regs) (hS : AllGe m S.regs) :
-    Typed m (fun U => AllGe m U.regs) (Plan.unionB R S) := by
-  unfold Plan.unionB
-  refine Typed.funT (fun a ha => ?_) fun Us hU => ?_
-  · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_append] at ha
-    exact ha.elim (hR a) (hS a)
-  rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
-  have hm1 : AllGe m R1.regs := fun a ha => hU a (by simp [ha])
-  have hm2 : AllGe m S1.regs := fun a ha => hU a (by simp [ha])
+/-- The body `unionB` hands `funT`, on its two parameter tables. -/
+theorem Typed.unionBody {m : Nat} {R1 S1 : TabB} (hm1 : AllGe m R1.regs) (hm2 : AllGe m S1.regs) :
+    Typed m (fun U => AllGe m U.regs) (do
+      let (n, off) ← catB R1.n S1.n
+      canonT ⟨n, ← concatB n R1.n S1.n off R1.key S1.key, ← concatB n R1.n S1.n off R1.val S1.val⟩ : Bld TabB) := by
   have hnR : m ≤ R1.n := hm1 _ (by rw [TabB.regs_eq]; simp)
   have hnS : m ≤ S1.n := hm2 _ (by rw [TabB.regs_eq]; simp)
   have hkR : AllGe m (Cols.regs R1.key) := fun a ha => hm1 a (by rw [TabB.regs_eq]; simp [ha])
@@ -417,6 +413,15 @@ theorem Typed.unionB {m : Nat} {R S : TabB} (hR : AllGe m R.regs) (hS : AllGe m 
   · exact hno.1
   · simpa using hck' a ha
   · simpa using hcv' a ha
+
+theorem Typed.unionB {m : Nat} {R S : TabB} (hR : AllGe m R.regs) (hS : AllGe m S.regs) :
+    Typed m (fun U => AllGe m U.regs) (Plan.unionB R S) := by
+  unfold Plan.unionB
+  refine Typed.funT (fun a ha => ?_) fun Us hU => ?_
+  · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_append] at ha
+    exact ha.elim (hR a) (hS a)
+  rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+  exact Typed.unionBody (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))
 
 /-- **A binary table operation builds `op`** under the premise `Pr` on its operands (`UnionSpec`'s shape, `Pr` the kernel
     facts it takes): `bld R' S'` with `R'`, `S'` holding `R`, `S`. -/
@@ -496,10 +501,12 @@ theorem muStep_eq (f : TabB → Bld TabB) (T : TabB) : muStep f [T] = (fun W => 
 /-- **`nuB` builds `Tab.nu`**: `top'` holds the `WF` table `top` in `rs` above the base `R0`; its canonical form `T`
     (`CanOK top`: `canonT_builds`' kernel facts) has `T.n + 2` not wrapping (`hn`), the rounds' `∩` take `InterPre`
     (`hpre`), `fT` keeps `WF` and is built by `bldF` above `R0`, `Tab.pack` by `packT` (`TabSpec`); `kk` continues
-    with a table of `top'`'s shape holding `Y`. -/
+    with a table of `top'`'s shape holding `Y`. The round (`bldF T`, then `∩`) is `Typed` as a whole (`hTS`): `bldF T`
+    may answer a table of the enclosing scope (an outer variable's), which only the `∩` function's `apply` types. -/
 theorem nuB_builds {A B : Obj} {R0 : Array Val} {fT : Tab A B → Except String (Tab A B)} {bldF : TabB → Bld TabB}
     (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hF : TabSpec R0 A B fT bldF) (hFW : ∀ X F, X.WF → fT X = .ok F → F.WF)
-    (hGF : ∀ T, Grows (bldF T)) (hTF : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (bldF T))
+    (hGF : ∀ T, Grows (bldF T))
+    (hTS : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (bldF T >>= interB T))
     (hP : TabSpecWF A B Tab.pack (fun T => packT T)) (hGP : ∀ T, Grows (packT T))
     (hTP : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (packT T))
     (hI : BinSpec A B Tab.inter interB InterPre) (hpre : ∀ X F, X.WF → fT X = .ok F → InterPre X F)
@@ -528,7 +535,7 @@ theorem nuB_builds {A B : Obj} {R0 : Array Val} {fT : Tab A B → Except String 
         ((rs ++ ys).push (.size 2)).size [U] >>= kk) (((rs ++ ys).push (.size 2)).push (.size (T.n + 2))) out := by
     refine fixB_builds (fun T => nuStep_eq bldF T) (hP.base R0) (hF.after hI hpre) (fun X S wX h => by
         obtain ⟨F, hF1, hF2⟩ := except_bind_ok h; exact Tab.inter_wf hF2 wX (hFW X F wX hF1)) hGs hGP
-      (fun m T hT => (hTF m T hT).bind fun W hW => Typed.interB hT hW) hTP
+      hTS hTP
       (c := T.n + 2) (k := ((rs ++ ys).push (.size 2)).size) (fun h => get_push (get_push (get_app (hR0 h))))
       (Tab.canon_wf hT wtop) (ColsOf.shape A hk hs1) (ColsOf.shape B hv hs2)
       (mapM_extends (fun h => get_push (get_push h)) hU) (by simp only [Array.getElem?_push_size]) (by rw [hn T hT]; exact hfix) ho ?_
@@ -550,7 +557,7 @@ theorem nuB_builds {A B : Obj} {R0 : Array Val} {fT : Tab A B → Except String 
     `kk` continues with a table of `Z'`'s shape holding `Y`. -/
 theorem muB_builds {A B : Obj} {R0 : Array Val} {fT : Tab A B → Except String (Tab A B)} {bldF : TabB → Bld TabB}
     (hF : TabSpec R0 A B fT bldF) (hFW : ∀ X F, X.WF → fT X = .ok F → F.WF) (hGF : ∀ T, Grows (bldF T))
-    (hTF : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (bldF T))
+    (hTS : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (bldF T >>= unionB T))
     (hP : TabSpecWF A B Tab.pack (fun T => packT T)) (hGP : ∀ T, Grows (packT T))
     (hTP : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (packT T))
     (hI : BinSpec A B Tab.union unionB UnionPre) (hpre : ∀ X F, X.WF → fT X = .ok F → UnionPre X F)
@@ -572,7 +579,7 @@ theorem muB_builds {A B : Obj} {R0 : Array Val} {fT : Tab A B → Except String 
     exact (hGF T1).bind fun F => (Grows.unionB T1 F).bind fun _ => Grows.pure _
   exact fixB_builds (fun T => muStep_eq bldF T) (hP.base R0) (hF.after hI hpre) (fun X S wX h => by
       obtain ⟨F, hF1, hF2⟩ := except_bind_ok h; exact Tab.union_wf hF2 wX (hFW X F wX hF1)) hGs hGP
-    (fun m T hT => (hTF m T hT).bind fun W hW => Typed.unionB hT hW) hTP hR0 (Tab.zero_wf hZ) hk hv hX hrk
+    hTS hTP hR0 (Tab.zero_wf hZ) hk hv hX hrk
     (by rw [hc]; exact hfix) hfo hkk
 
 end Rel.Lang.Plan
