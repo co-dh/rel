@@ -6,6 +6,7 @@ import Rel.Lang.Laws.AopA6_TreeTip
 import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA5_6_ListCombinators
 import Rel.Programs.Aop.A5_7
+import Rel.Lang.Laws.AopS2_30
 
 /-! # Shortest paths on a cylinder, the list version
 
@@ -173,8 +174,48 @@ rel_program cylinderList where
     theorem lpCompL(R : A ⟶ B, S : D ⟶ E, U : G ⟶ D) : L⁺(𝟙,U) L⁺(R,S) = L⁺(R, U S) by Rel.Lang.Tm.lpCompL_den
     theorem sumMapJunc(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ G) : [R inl, S inr] [T, U] = [R T, S U] by Rel.Lang.Tm.sumMapJunc_den
     theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
+    theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.Tm.meetLe_den
+    theorem divCompLe(R : A ⟶ G, S : B ⟶ G) : (R / S) S ⊑ R by Rel.Lang.Tm.div_comp_le_den
+    theorem unionTotal : dom(Λ(∋ ∋)) = 𝟙 by Rel.Lang.Tm.unionTotal_den
+
+    -- `zipFLax2` stays a lemma: its calc needs `Fcomp(R, inl)`, whose argument `inl` leaves its second summand open
     theorem zipFLax2(R : A ⟶ B, S : D ⟶ E) : L⁺(N(R),N(S)) zipF ⊑ zipF N(L⁺(R,S)) by Rel.Lang.Tm.zipFLax2_den
-    theorem unionLax(S : A ⟶ B) : P(P(S)) union ⊑ union P(S) by Rel.Lang.Tm.unionLax_den
+
+    -- each member of a `P(S)`-image is an `S`-image of a member: the first half of Egli-Milner
+    theorem pMem(S : A ⟶ B) : P(S) ∋ ⊑ ∋ S := calc
+      P(S) ∋
+        := ≜ P
+      ((∋ S)/∋ ∩ ((∋ S°)/∋)°) ∋
+        ⊑ := meetLe((∋ S)/∋, ((∋ S°)/∋)°)
+      ((∋ S)/∋) ∋
+        ⊑ := divCompLe(∋ S, ∋)
+      ∋ S
+
+    -- `unionLax` by `lamLax` at `G = P(P(S))`, `φ = ψ = ∋ ∋`: its premises from `pMem`, `pConv`
+    theorem unionPre(S : A ⟶ B) : P(P(S)) (∋ ∋) ⊑ (∋ ∋) S := calc
+      P(P(S)) (∋ ∋)
+        ⊑ := pMem(P(S))
+      ∋ P(S) ∋
+        ⊑ := pMem(S)
+      (∋ ∋) S
+    theorem unionPreC(S : A ⟶ B) : P(P(S))° (∋ ∋) ⊑ (∋ ∋) S° := calc
+      P(P(S))° (∋ ∋)
+        = := pConv(P(S))
+      P(P(S)°) ∋ ∋
+        ⊑ := pMem(P(S)°)
+      ∋ P(S)° ∋
+        = := pConv(S)
+      ∋ P(S°) ∋
+        ⊑ := pMem(S°)
+      (∋ ∋) S°
+    theorem unionLax(S : A ⟶ B) : P(P(S)) union ⊑ union P(S) := calc
+      P(P(S)) union
+        := ≜ union
+      P(P(S)) Λ(∋ ∋)
+        ⊑ := lamLax(P(P(S)), ∋ ∋, ∋ ∋, S)
+      Λ(∋ ∋) P(S)
+        := ≜ union
+      union P(S)
     theorem cpLax(R : A ⟶ B, S : D ⟶ E) : L⁺(R,P(S)) cp ⊑ cp P(L⁺(R,S)) by Rel.Lang.Tm.cpLax_den
     theorem eAl(R : A ⟶ B) : P(L⁺(R,L(R))) E(al) ⊑ E(al) P(L(R)) by Rel.Lang.Tm.eAl_den
     theorem consNe(R : A ⟶ B) : (R×L(R)) (𝟙×ne) cons = (𝟙×ne) cons L(R) by Rel.Lang.Tm.consNe_den
