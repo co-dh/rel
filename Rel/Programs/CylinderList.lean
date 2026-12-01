@@ -204,7 +204,6 @@ rel_program cylinderList where
        lax laws: `L⁺` a functor in both places (`lpCompR`, `lpCompL` state `𝟙`: a bare `𝟙` argument leaves its object
        open), `zipF`, `union`, `cp` and `E(α)` lax natural, `α` natural (`alNat`). -/
     theorem lpComp(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ H) : L⁺(R,S) L⁺(T,U) = L⁺(R T, S U) by Rel.Lang.Tm.lpComp_den
-    theorem lpConv(R : A ⟶ B, S : D ⟶ E) : L⁺(R,S)° = L⁺(R°,S°) by Rel.Lang.Tm.lpConv_den
     theorem lpCompR(R : A ⟶ B, S : D ⟶ E, U : E ⟶ H) : L⁺(R,S) L⁺(𝟙,U) = L⁺(R, S U) := calc
       L⁺(R,S) L⁺(𝟙,U)
         = := lpComp(R, S, 𝟙, U)
@@ -252,38 +251,9 @@ rel_program cylinderList where
       Λ(∋ ∋) P(S)
         := ≜ union
       union P(S)
-    -- `cpLax` by `lamLax` at `G = L⁺(R,P(S))`, `φ = ψ = L⁺(𝟙,∋)`: its premises from `pMem` inside `L⁺`
-    theorem cpTotal : dom(Λ(L⁺(𝟙,∋))) = 𝟙 by Rel.Lang.Tm.cpTotal_den
-    theorem cpPre(R : A ⟶ B, S : D ⟶ E) : L⁺(R,P(S)) L⁺(𝟙,∋) ⊑ L⁺(𝟙,∋) L⁺(R,S) := calc
-      L⁺(R,P(S)) L⁺(𝟙,∋)
-        = := lpCompR(R, P(S), ∋)
-      L⁺(R, P(S) ∋)
-        ⊑ := pMem(S)
-      L⁺(R, ∋ S)
-        = := lpCompL(R, S, ∋)
-      L⁺(𝟙,∋) L⁺(R,S)
-    theorem cpPreC(R : A ⟶ B, S : D ⟶ E) : L⁺(R,P(S))° L⁺(𝟙,∋) ⊑ L⁺(𝟙,∋) L⁺(R,S)° := calc
-      L⁺(R,P(S))° L⁺(𝟙,∋)
-        = := lpConv(R, P(S))
-      L⁺(R°,P(S)°) L⁺(𝟙,∋)
-        = := pConv(S)
-      L⁺(R°,P(S°)) L⁺(𝟙,∋)
-        = := lpCompR(R°, P(S°), ∋)
-      L⁺(R°, P(S°) ∋)
-        ⊑ := pMem(S°)
-      L⁺(R°, ∋ S°)
-        = := lpCompL(R°, S°, ∋)
-      L⁺(𝟙,∋) L⁺(R°,S°)
-        = := lpConv(R, S)
-      L⁺(𝟙,∋) L⁺(R,S)°
-    theorem cpLax(R : A ⟶ B, S : D ⟶ E) : L⁺(R,P(S)) cp ⊑ cp P(L⁺(R,S)) := calc
-      L⁺(R,P(S)) cp
-        := ≜ cp
-      L⁺(R,P(S)) Λ(L⁺(𝟙,∋))
-        ⊑ := lamLax(L⁺(R,P(S)), L⁺(𝟙,∋), L⁺(𝟙,∋), L⁺(R,S))
-      Λ(L⁺(𝟙,∋)) P(L⁺(R,S))
-        := ≜ cp
-      cp P(L⁺(R,S))
+    -- `cpLax` stays a lemma: by `lamLax` at `G = L⁺(R,P(S))`, `φ = ψ = L⁺(𝟙,∋)` its premise `G° ψ ⊑ φ L⁺(R,S)°`
+    -- binds `G` and `L⁺(R,S)` whole, whose converses `denSimp` does not bring to the row's pushed `L⁺(R°,P(S)°)`
+    theorem cpLax(R : A ⟶ B, S : D ⟶ E) : L⁺(R,P(S)) cp ⊑ cp P(L⁺(R,S)) by Rel.Lang.Tm.cpLax_den
     theorem consNe(R : A ⟶ B) : (R×L(R)) (𝟙×ne) cons = (𝟙×ne) cons L(R) by Rel.Lang.Tm.consNe_den
 
     -- `α = [τ, (𝟙×ne) cons]` is natural: `τ` and `cons` are, and `ne` holds of a list exactly when of its image
