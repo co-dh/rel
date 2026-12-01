@@ -683,7 +683,8 @@ inductive Decl
   | defn (p : Pos) (n : String) (ps : List Param) (b : Body) (ty : Option (OExp × OExp))
   /-- `binds`: the `where` items, each an input of the program and the table that stands for it here (IO design A.4). -/
   | print (p : Pos) (e : Expr) (binds : List (String × Expr))
-  | check (p : Pos) (e f : Expr) (eq : Bool) (binds : List (String × Expr)) (proof : Option Lean.Name)
+  /-- `proof`: the lemma of `by lemma`, with where it is written. -/
+  | check (p : Pos) (e f : Expr) (eq : Bool) (binds : List (String × Expr)) (proof : Option (Pos × Lean.Name))
   /-- `test e = f`: decided by running both sides, as `check` without `by` is; a concrete-input run, no claim of the program. -/
   | test (p : Pos) (e f : Expr) (eq : Bool) (binds : List (String × Expr))
   /-- `input n : A ⟶ B from p`: a relation with no body, a parameter of the statements after it that mention it
@@ -700,8 +701,8 @@ inductive Decl
       -- each hypothesis after `if`: `e = f` or `e ⊑ f` (`some (eq, f)`), or a test applied, `t(R)` (`none`)
       (hyps : List (Expr × Option (Bool × Expr))) (steps : List (Pos × Bool × Expr × Why))
       -- `by lemma(G, …)`: a Lean proof of the statement, checked at elaboration as a `check`'s (`certify`), applied
-      -- first to the declared functors it names (none for `by lemma`)
-      (proof : Option (Lean.Name × List String))
+      -- first to the declared functors it names (none for `by lemma`); the lemma with where it is written
+      (proof : Option (Pos × Lean.Name × List String))
   deriving Repr, Inhabited
 
 abbrev Program := List Decl
