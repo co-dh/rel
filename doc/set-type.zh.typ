@@ -150,7 +150,8 @@ elems° elems = corefl(升序)  // [A] 上的 coreflexive；它就是今天的 r
   [`Λ(R)`], [`A ⟶ P(B)`；项是 `lam R ≫ elems°`（`lam : Tm A (.arr B)` 不动）], [`a {Λ(R)} s ↔ ∀ b, b ∈ s ↔ a R b`，不再带 `Pairwise`（它在 `s` 的类型里）。运行：`lam` 的结果已升序，`elems°` 只是改读；
     书写 `Λ(R) elems` 时 `elems° ≫ elems` 在 elaboration 时消去（定理 `lam R ≫ elems° ≫ elems = lam R`），得到与今天逐字相同的项],
   [`∋`], [`P(A) ⟶ A` 上是定义 `elems ≫ mem`；`[A] ⟶ A` 上仍是 `mem`], [`∋` 是 relator 的 membership（AOP 的 `∈_F`）：`[A]` 上是 `list` 的，`P(A)` 上是 `P` 的，由源对象定。运行同一个 `∋` 行（格界 → EXPAND → `gather`）],
-  [`E(R)`], [`P(A) ⟶ P(B) ≜ Λ(∋ R)`], [定义不变，类型从 `[A] ⟶ [B]` 变为集合。`absorption` `Eunion` `Ecomp` `estMap` 的文字不变],
+  [`E(R)`], [`P(A) ⟶ P(B) ≜ Λ(∋ R)`], [定义不变，类型从 `[A] ⟶ [B]` 变为集合。`absorption` `Eunion` `Ecomp` 的文字不变（其中的 `∋` 都在 `P` 上）；
+    `estMap` 成为 `(𝟙÷∋)E(f) elems est(R) = f`（`est` 在 `[B]` 上，见 U4）],
   [`setify`], [`[A] ⟶ P(A) ≜ Λ(∋)`（`∋` 取 `[A]` 上的）], [今天是 `[A] ⟶ [A]` 的幂等元；它分裂为 `setify ≫ elems`（今天的 `setify`）与 `elems ≫ setify = 𝟙`。行与 kernel 路径不变],
   [`union`], [`P(P(A)) ⟶ P(A) ≜ Λ(∋ ∋)`], [文字不变，移入 prelude（今天在 CylinderList 里）。`cup : P(A)×P(A) ⟶ P(A) ≜ (elems×elems) cat setify`],
   [`P(S)`], [prelude 定义 `P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°`，是内建对象 `P` 的 relator], [文字与今天 CylinderList 25 行相同。它的律在 prelude 里证一次：`pComp` `pMono` `pConv`，以及新的 `pId` 与 `pMap`（下）。
@@ -166,7 +167,9 @@ pId  : P(𝟙) = 𝟙                                     // {0,1} {P(𝟙)} t  
 pMap : f° f ⊑ 𝟙, 𝟙 ⊑ f f°  ⟹  P(f) = E(f)            // f 是函数时，Egli-Milner 的两个条件合起来就是「t 恰是 s 的像」
 ```
 
-prelude 里把 `Λ` 的结果当 list 用的行，各加一个 `elems`；因为上表的消去，它们 elaborate 出的项、fused 行的绑定定理（`Tm.ascDef_den` 等）与运行的代码都不变：
+prelude 里把 `Λ` 的结果当 list 用的行，各加一个 `elems`。只对这些「末尾加 `elems`、类型不变」的行（`nil` `front` `lt` `asc` `inits` `positions`），
+因为上表的消去，elaborate 出的项、fused 行的绑定定理（`Tm.nilDef_den`、`Tm.frontDef_den`、`Tm.ascDef_den`）与运行的代码不变。
+类型改变的三行 `τ` `setify` `cup` 的项多一个 `elems°` 或 `elems`，它们的绑定定理（`Tm.τDef_den`、`Tm.setifyDef_den` 与 `Tm.setifyDef_row`、`Tm.cupDef_den`）要重新陈述：
 
 #tbl(c-syn, (auto, 1fr, 1fr), ([行（`Prelude.lean`）], [今天], [改为]),
   [`nil`（23）], [`Λ(𝟘)`], [`Λ(𝟘) elems`],
@@ -181,7 +184,8 @@ prelude 里把 `Λ` 的结果当 list 用的行，各加一个 `elems`；因为�
   [`∈` `est` `ordered`（39, 49, 92）], [`∋` 在 `[A]` 上], [不变],
 )
 
-- `est(Q)` 留在 `[B] ⟶ B`：它只读成员，集合上写 `elems est(Q)`，零代价。不把 `est` 改到 `P(B)` 上：list 的使用者就要先 `setify`，多一次排序。
+- `est(Q)` 本文暂留在 `[B] ⟶ B`：它只读成员，集合上写 `elems est(Q)`，零代价；改到 `P(B)` 上则 list 的使用者要先 `setify`，多一次排序。
+  这与「数组不出现在 `rel_program`」的方向有出入（书的 `min R` 在集合上），列为 U4 请裁决。
 - 不做隐式转换：`[A]` 与 `P(A)` 之间只有写出来的 `elems` 与 `setify`。隐式转换是第二条读法，并且会把一次排序藏起来。
 
 = 表示与绑定定理（S3、S5、S6）
@@ -201,7 +205,8 @@ ValsB.row (.set b) x i  =  Obj.setOf b (片段读成的 list)                  /
     整格搬运的运算（`gather`、`≫`、`∪`、`⟨,⟩` 等不改格的内容）；`elems°`（检查后才留行）。
     `snoc` `cat` 的类型在 `[A]` 上，类型就挡住了「往集合末尾追加」],
     [`Λ` 的一条已有；其余随 `Obj.set` 的 `match` 行补上],
-  [读入的文件], [`input x : A ⟶ P(B) from …` 读成 `[B]` 的列再过 `elems°`（已有的行），不信任文件], [不加 kernel；mmap 之后多一次 `setify` 的代价，只在声明了 `P` 的输入上],
+  [读入的文件], [`input x : A ⟶ P(B) from …` 读成 `[B]` 的列，用已有的行检查每格升序（与它的 `setify` 相等）；有一格不满足即读入失败，
+    错误写出文件、列与第一处不升序的行。不丢行、不改值、不信任文件], [不加 kernel；mmap 之后多一次 `setify` 的代价，只在声明了 `P` 的输入上],
 )
 
 = 字面量 `{1,2}`（S8，owner 2026-12-01）
@@ -243,6 +248,8 @@ obj K = {a}                             对象的元素：词的集合          
   代价的参照：`Obj.fix` 今天 428 处使用、55 个模块；`Obj.set` 只出现在 `match` 与集合的陈述里，`.arr` 的 3218 处不动。
 - 现在不加一般的构造子 `Obj.sub (A : Obj) (p : …)`，缺口有两处：谓词必须是 `Obj` 里可判定相等的数据（编译器按 `Obj` 分派，§0），而 `A.El → Prop` 不是；
   两个实例的载体不同——`fix F` 的载体带 `d` 列，不是任何已有 `Obj` 的列，`sub` 盖不住它。有了第三个实例、且谓词能编码时再合并。
+- 中间的选项也不取：把 `.arr` 改成带种类标志的一个构造子 `.arr (k : list | set) b`。它让 `ValsB`、`key`、kernel 分派各只有一行，
+  但 `.arr b` 的 3218 处使用（154 个模块）都要改写或经缩写，而新构造子只动 `match`；`El` 仍要按标志分两种，省下的只是每个 `match` 的一行转发。
 - 第三种已有的写法是对象的 universe（`obj ℕ = 0…40`：`El` 是整个 `Int64`，范围是项 `uni U`）。P7 = O 就是这种写法用在集合上；它让 `𝟙` 比对象宽，正是 `P(𝟙) ≠ 𝟙` 的来源，所以集合不用它。
 
 = 取代 P7 = O 的文字（S9）
@@ -297,7 +304,7 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
 + 行 `elems`、`elemsDen` 与它的三条律；`set_ext` `set_of_list` `row_set`；消去 `lam ≫ elems° ≫ elems`。
 + 表层：内建对象 `P(A)`，`Λ` `∋` `E` `setify` `τ` 改类型，prelude 各行加 `elems`（§5 的表），`P(S)` `union` 与 `pComp` `pMono` `pConv` `pId` `pMap` 进 prelude。
 + 字面量 `lSet`、`Tup.set`、打印。
-+ 程序：CylinderList、EstPoly、`Laws/Cylinder.lean`、TestFixObj；其余 15 个用到 `Λ` `∋` `setify` `E` 的程序文件由类型错误逐个指出要加 `elems` 的位置。
++ 程序：CylinderList、EstPoly、`Laws/Cylinder.lean`、TestFixObj；其余（至少 15 个）用到 `Λ` `∋` `setify` `E` 的程序文件由类型错误逐个指出要加 `elems` 的位置。
 + 文档：§9 列出的各处。
 
 = 风险
@@ -306,13 +313,15 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
   [`P(f)` 的运行（#strong[未定]，见下）], [`gen` 要运行，而 `P(S)` 的定义是除法，`[N]` 上没有 universe（lessons「CYL-POLY obj-relator」），今天只能按对测试。
     `P(al)` 运行需要「`al` 是函数时走 `E(al)`」], [下节 U1],
   [`Obj` 的新构造子], [每个对 `Obj` 的 `match` 与归纳证明加一情形；参照 `Obj.fix`（55 个模块）], [第 1 步单独落地，证明全部照 `.arr`；`ValsB` 的类型相同，运行路径没有 cast],
-  [表层类型改变面大], [16 个程序文件用到 `Λ` `∋` `setify` `E`；fused 行的绑定定理陈述在 prelude 文本 elaborate 出的项上],
-    [`Λ(R) elems` 消去后与今天的项逐字相同，所以绑定定理与 compile-diff 预期不变；这是要先用一个行（如 `nil`）验证的假设],
+  [表层类型改变面大], [至少 16 个程序文件用到 `Λ` `∋` `setify` `E`（只数了 `Rel/Programs/` 顶层；`Aop/` 子目录与内嵌程序的测试文件未数）；fused 行的绑定定理陈述在 prelude 文本 elaborate 出的项上],
+    [末尾加 `elems` 的行消去后与今天的项逐字相同，绑定定理与 compile-diff 预期不变；这是要先用一个行（如 `nil`）验证的假设。`τ` `setify` `cup` 的定理重述],
   [`pDen_comp` 等证明重做], [中间见证要是集合；`transLax` 的证明穿过 `elems` 与 fold], [都回到已有的 list 引理，不需要新的数学],
   [`sym` 与 `general` 上的集合], [`asc` kernel 没有 `sym`、`general` 的序（`Rel/Kernel/Asc.lean:24`），所以 `Λ` 到这些对象今天就不能运行；`Obj.key` 在模型里有它们的序], [不变：本设计不扩大也不缩小可运行的范围],
   [集合的 fold 依赖次序], [`elems ⦇…⦈` 按升序读；`trans` 在参差的集合上结果依赖次序（lessons「CYL-POLY trans type」）], [`transLax` 保留 `moves` 这个左因子；次序现在是确定的（升序），不再是「数组的某个排列」],
-  [`P` 成为保留名], [今天程序可自己声明 `obj P(…)`；仓库里只有 CylinderList 与 TestFixObj], [两处都在迁移之列],
-  [读入不变量], [mmap 的列若声明为 `P(B)` 而不升序，`row` 读成空集（`setOf` 的 `dflt`），是错的值而不是错误], [读入处过 `elems°`（§6），不升序的行被去掉并报错说明文件与列],
+  [`P` 这个名字], [对象、定义、参数今天共用一个名字空间（lessons「CYL-POLY-T」「TYVAR」）。声明 `obj P(…)` 的只有 CylinderList 与 TestFixObj，
+    但 `P` 也是参数名：prelude 的 `asc(P : B ⟶ B)`（50 行）等。内建的 `P` 若占住这个名字空间，这些参数都撞名（未验证参数与内建对象怎样解析）],
+    [内建的 `P(A)` 只在对象位置、带实参的写法（`oApp`）里解析，不进共用的名字表；做不到时列为 U5：改用 `𝒫(A)`（architecture 文中已这样写）],
+  [读入不变量], [mmap 的列若声明为 `P(B)` 而不升序，`row` 读成空集（`setOf` 的 `dflt`），是错的值而不是错误], [读入处检查（§6）：不升序即读入失败并写出文件、列、行；不丢行],
 )
 
 = 未定，请 owner 裁决
@@ -325,4 +334,9 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
   [U2 行的名字 `elems`], [q 没有这个函数（q 没有集合），「按 q 的函数命名」的规则在此无答案], [建议 `elems`；也可 `list`（已被 relator 占用）或 `asc`（已是 `asc(P)`）],
   [U3 `∋` 在两个对象上同名], [本文按「relator 的 membership」把 `[A]` 与 `P(A)` 上的 `∋` 作同一个符号、由源对象定（prelude 的 `est` `ordered` `∈` 不必改名）],
     [若要一个符号只有一个类型，则 `[A]` 上的改名（如 `elem`），prelude 与程序里 list 上的 `∋` 全部改写。建议维持同名],
+  [U4 `est`（及 `front`）在 `[B]` 上还是 `P(B)` 上], [本文留在 `[B]`，于是 `elems est(R)` 出现在 `pEst`、`alpha713`、`fusion`、`cylLaws`、`estMap`、CylinderList 的 `Q` 与 52–54 行的测试里；
+    书的 `min R : A ← PA` 在集合上，owner 的方向是数组不出现在 `rel_program`],
+    [#strong[C]（本文）`est : [B] ⟶ B`：list 的使用者零代价，书形的行多一个 `elems`。#strong[D] `est : P(B) ⟶ B`：行与书逐字相同，list 的使用者写 `setify est(R)`，
+    多一次 `asc → seen → gather`（除非加融合 `setify ≫ est ↦` 今天的行，定理 `setify elems est(Q) = est(Q)` 在 `[B]` 上成立）。按 owner 的方向应取 D 加这条融合；未自行决定，因为它改每个 list 使用者的文本],
+  [U5 内建对象的写法], [仅当 `P` 无法只在对象位置解析时（风险表「`P` 这个名字」）], [`P(A)`（建议，如能避开参数名）或 `𝒫(A)`],
 )
