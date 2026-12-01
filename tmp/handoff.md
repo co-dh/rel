@@ -1,15 +1,21 @@
-# SET-TYPE handoff (agent a61e5a9ca260d8f3f)
+# SET-TYPE step 1 handoff (agent a89798d, continuing a61e5a9)
 
-Step 1 (`Obj.set` with every match arm) is half done; nothing past it is started.
+Green now (`lake build` of each): RelRun, `Rel.RepCanon`, `Rel.RepOrder`, `Rel.RepCols`, `Rel.RepPack`,
+`Rel.Lang.PlanSpecGather` (arms added; its build was not reached again after the edit, rebuild it first).
 
-Green: `Rel.Run.Core` and all of RelRun, `Rel.ObjOrder`, `Rel.Lang.Den`, `Rel.Run.Lang.Tm`, `Rel.Run.Lang.Syntax`.
-- Core: `Obj.set`, `atomKey`/`atomKeyAt`, `KT`, `ordVia`, `Obj.ElK`/`Lang.PF.ShK`, `Obj.El` (+ `.set`),
-  `Obj.key`/`Lang.PF.shKey`/`Obj.lt` (moved from ObjOrder), `setK`, `Obj.bridge`/`Lang.PF.shBridge`,
-  `Obj.ordVia_iff`, `Obj.set_pw`, `Obj.setOf`, `Obj.set_sorted`, `Obj.setRd`; `.set` arms in `dflt`, `ValsB`,
-  `ValsB.row` (`Obj.setRd b (sliceRows …)`), `ValsB.rowsImpl`, `ValsB.rowsImpl_eq`.
-- Run path: Gather, Tree, Asc, Canon, Cols, Struct, Table, Pack, SetOps, Syntax (`Obj.decEq`), Elab, Expand, Plan, EmitC.
-- `Obj.key_prefix` (ObjOrder) and `Obj.key_inj` (Laws/Cylinder, not yet built) have their `.set` case.
+Done:
+- `ValsB.WFOn (.set b)` = the `arr` clause ∧ `∀ i, P i → (sliceRows lo hi i (ValsB.row f)).Pairwise b.lt`
+  (5 conjuncts: lo, hi, bounds, payload, ascending), as `fix` carries `TreeOK`.
+- `ValsB.row_of_codes_arr`, `ValsB.codes_of_row_arr` (RepCanon): the `arr` case with the payload IH as a hypothesis;
+  `.arr` and `.set` both call it (`.set` through `Obj.setRd`/`dif_pos` on the ascending clause).
+- `ValsB.cellsOkOn (.set b)` (Run/Cols) now also checks each owned cell ascends, so `cellsOkOn_wf` holds.
+- Refused-like-`fix` arms: PlanSpecGather (regVals `[]`, ColsOf `False`, the rest `.elim`), RepPack (pack is `pure x`).
 
-Red: `Rel/RepCanon.lean` "Missing cases: (Obj.set _)" at 481, 567, 623, 668, 955, 1530, 1748, 1884. Then the
-importers of RepCanon (index `uses Rel.Obj.fix` lists them). Build:
-`CAP_JOB=settype2 CAP_MEM_MB=20000 cap lake -d <wt> build Rel.RepCanon` then the modules after it.
+Blocked: `Rel/Lang/TableIO.lean` "Missing cases" at 143 (`ValsB.Shape`), 254 (`fillBad_wf`), 343 (`readValsB_wf`).
+`readValsB_wf` concludes `WFOn`, which for a set needs each owned cell ascending, and `readValsB`/`fillBad`
+(Run/Table) do not check it yet (the load-check placeholder). Either add that check to `fillBad`'s `.set` arm (as
+`checkTrees` for `fix`) or decide otherwise. `ValsB.Shape (.set _)` can be the `arr` clause.
+
+Not reached yet (stop at TableIO/RepPack chain): every other importer in `uses Rel.Obj.fix` (RepWF, RepLevels,
+RepStruct, RepSums, RepAlpha*, RepCata*, RepTree*, PlanSpecNone/Concat/Blocks/PackB, ConvSpec, GenKBits, Lambek, ...).
+Build list: see the `lake build` line in /data/tmp/job/settype7.cmd.
