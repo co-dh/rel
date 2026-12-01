@@ -128,4 +128,23 @@ rel_program fixAlphaNat where
     obj K = {a}
     zero : K ⟶ T ≜ {(a,∗)} inl α(N(T), T)
 
+-- architecture §7: a definition of a parametric object's name is its relator. `P(A) = [A]` is no PF; its relator is
+-- the Egli-Milner one, which relates `[0 1]` to `[2]`, lists of different lengths no list map relates
+open Rel.Programs.prelude in
+rel_program objRelator where
+    obj N = 0…2
+    obj P(A) = [A]
+    P(S : α ⟶ β) : P(α) ⟶ P(β) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
+    obj K = {a}
+    x : K ⟶ P(N) ≜ {(a,[0 1])}
+    y : K ⟶ P(N) ≜ {(a,[2])}
+    test x° y ∩ P(≤) = x° y
+
+/-- error: line 148, col 5: `P` at line 148 is the relator of `obj P` at line 147: its type is [α] ⟶ β, and the relator of its parameters' types is P(α) ⟶ P(β) -/
+#guard_msgs in
+open Rel.Programs.prelude in
+rel_program objRelatorType where
+    obj P(A) = [A]
+    P(S : α ⟶ β) : [α] ⟶ β ≜ ∋ S
+
 end Rel.Lang.TestFixObj

@@ -27,6 +27,9 @@ structure S where
   /-- Every name the program defines or declares, with where ("at line 3"): a second definition of it is an
       error; a name another program gives is no clash (it is shadowed). -/
   taken : List (String × String) := []
+  /-- The parametric objects `obj G(xs) = …` whose relator is not defined yet, each with its arity and line: the next
+      definition of `G` is that relator, not a second definition of the name (architecture §7). -/
+  relOpen : List (String × (Nat × String)) := []
   /-- The resolver (module design §2.3): a written name to another program's registered definition or object,
       by Lean's namespace and `open`s; `ns`, whether a written prefix (`csp`) is a namespace. -/
   res : String → Found := fun _ => .none
@@ -239,9 +242,11 @@ def finOf (n : String) : P (Option (List String)) := do
 /-- The scope the program `prog` leaves when read in the scope `s`: each definition known with its arity, each
     object declared, each name taken at its line. -/
 def after (s : S) (prog : Program) : S := prog.foldl (init := s) fun s d => match d with
-  | .defn p k ps _ _ => { s with known := (k, ps.length) :: s.known, taken := (k, at_ p) :: s.taken }
+  | .defn p k ps _ _ =>
+    { s with known := (k, ps.length) :: s.known, taken := (k, at_ p) :: s.taken, relOpen := s.relOpen.filter (·.1 != k) }
   | .obj p n d =>
-    { s with known := match d with | .pf xs _ => (n, xs.length) :: s.known | _ => s.known, objs := n :: s.objs, taken := (n, at_ p) :: s.taken, finHere := (d.words.map fun w => (n, w) :: s.finHere).getD s.finHere }
+    { s with known := match d with | .pf xs _ => (n, xs.length) :: s.known | _ => s.known, objs := n :: s.objs, taken := (n, at_ p) :: s.taken, finHere := (d.words.map fun w => (n, w) :: s.finHere).getD s.finHere,
+             relOpen := match d with | .pf xs _ => (n, (xs.length, at_ p)) :: s.relOpen | _ => s.relOpen }
   | .«theorem» p n .. => { s with thms := n :: s.thms, taken := (n, at_ p) :: s.taken }
   | .input p n .. | .dict p n .. => { s with known := (n, 0) :: s.known, taken := (n, at_ p) :: s.taken }
   | _ => s

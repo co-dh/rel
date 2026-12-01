@@ -986,7 +986,10 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       io := io ++ [.output n A B K S (csv.map (·, hdr)) path (if (rt.lookup n).isSome then none else some (Parse.constOf own n))]
       outs := outs ++ [(path, p)]
     | .obj _ n (.pf xs body) =>
-      env := { env with pfs := (n, (xs, body)) :: env.pfs, defs := (n, ⟨xs.length, pfRelator env n xs body, []⟩) :: env.defs }
+      -- a definition of the same name is the relator (architecture §7), so the derived one is not registered
+      let given := prog.any fun | .defn _ m _ _ _ => m == n | _ => false
+      env := { env with pfs := (n, (xs, body)) :: env.pfs,
+                        defs := if given then env.defs else (n, ⟨xs.length, pfRelator env n xs body, []⟩) :: env.defs }
     | .obj _ n od =>
       -- an imported program's object is its constant's, so the importer's types name the same object (§2.3);
       -- an alias stays the object it stands for
@@ -1021,6 +1024,17 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
             s!"`{y}` where `{n}` is used"⟩
       let missing := ps.any (·.ty.isNone) || match b with | .rel _ => ty.isNone | .test .. => false
       if missing then throw ⟨p, s!"`{n}` has no type; it is {← (inferSig env n ps b).run' {}}"⟩
+      -- the relator of `obj n(xs)` (architecture §7): `n(S₁, …) : n(A₁, …) ⟶ n(B₁, …)` for `Sᵢ : Aᵢ ⟶ Bᵢ`, compared resolved
+      if let some q := prog.findSome? (fun | .obj q m (.pf _ _) => if m == n then some q else none | _ => none) then
+        let refuse {α : Type} (why : String) : EM α :=
+          throw ⟨p, s!"`{n}` at line {p.line} is the relator of `obj {n}` at line {q.line}: {why}"⟩
+        let (.rel _, some (a, b)) := (b, ty) | refuse "it is a test; a relator is a relation"
+        let ab := ps.filterMap (·.ty)
+        let want : OExp × OExp := (.app p n (ab.map (·.1)), .app p n (ab.map (·.2)))
+        let vs := ((ab ++ [(a, b)]).flatMap fun (x, y) => x.vars ++ y.vars).eraseDups.map fun v => (v, OTy.base v)
+        let (ok, _) ← (do pure ((← defEq (← oty env vs want.1) (← oty env vs a)) &&
+          (← defEq (← oty env vs want.2) (← oty env vs b))) : M Bool).run { specs, objs := env.objs }
+        unless ok do refuse s!"its type is {OExp.arrow (a, b)}, and the relator of its parameters' types is {OExp.arrow want}"
       -- a definition whose type names an object variable is generic whatever its parameters, none included: each
       -- use instantiates its variables, one only the result names from the use's expected type (`mkDef`, `callDef`)
       match ps, b, ty, ty.toList.flatMap fun (a, b) => a.vars ++ b.vars with

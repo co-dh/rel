@@ -30,7 +30,14 @@ def params (s : Syntax) (w : String) (ps : Array Syntax) : C (List Param) := do
 /-- A definition: `w` its name, `key` it or its infix key `_w_`. -/
 def defn (s : Syntax) (w key : String) (ps : Array Syntax) (ty body test wh : Syntax) : C Decl := do
   let p ← posOf s
-  Parse.fresh p w (← get).taken
+  -- a definition of a parametric object's name is its relator (architecture §7), one parameter per position
+  let st ← get
+  let taken ← match st.relOpen.lookup w with
+    | some (k, q) => if ps.size == k then pure (st.taken.filter (·.1 != w)) else
+        failAt s s!"`{w}` has {ps.size} parameters and `obj {w}` {q} has {k} positions: a definition of a parametric \
+          object's name is its relator, one parameter per position"
+    | none => pure st.taken
+  Parse.fresh p w taken
   let ps ← params s w ps
   if key != w && ps.length != 2 then
     failAt s s!"the infix operator `{w}` takes two parameters, `{key}(R, S)`, found {ps.length}"
