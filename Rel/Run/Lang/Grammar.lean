@@ -369,6 +369,8 @@ where go : P (List (Lang.Pos × String)) := do
   if n == "" then Parse.expected "a term"
   pure ((p, n) :: (← go))
 
+partial def hasJux (s : Syntax) : Bool := s.getKind == ``oJux || s.getArgs.any hasJux
+
 partial def obj (s : Syntax) : C OExp := match s.getKind with
   | ``oWord => match s[0].getKind with
     | ``wNeg => failAt s "expected an object"
@@ -529,7 +531,9 @@ partial def prim (s : Syntax) : C (List Lang.Expr) := do
     -- Lean gives every category `$x`, at any quotation depth: outside a quotation it is no term of the language
     if s.isAntiquot then failAt s "`$` is no term of the Rel language: an antiquotation has no place in a program"
     -- a head with its arguments; `⊤(X,X)` reads as terms and as objects, a `choice` of both
+    -- a juxtaposed object (`oJux`) is a type's; in a term, juxtaposition is composition, so that reading is dropped
     let alts := if k == choiceKind then s.getArgs else #[s]
+    let alts := alts.filter fun a => !(a.getKind == ``rObjs && hasJux a && alts.any (·.getKind == ``rApp))
     let find (k : SyntaxNodeKind) := alts.find? (·.getKind == k)
     let some a := alts[0]? | failAt s "expected a term"
     unless [``rApp, ``rObjs, ``rAppPair].contains a.getKind do failAt s "expected a term"

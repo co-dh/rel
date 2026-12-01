@@ -29,13 +29,13 @@ rel_program cylinderList where
     zipF : L⁺(N A, N B) ⟶ N L⁺(A,B) ≜ [N(inl), zip N(inr)]          -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
     cp : L⁺(A, P B) ⟶ P L⁺(A,B) ≜ Λ(L⁺(𝟙,∋))                          -- Λ(F(𝟙,∋)), p.126, 181
     al : L⁺(A,μ(L⁺(A))) ⟶ μ(L⁺(A)) ≜ α(L⁺(A,μ(L⁺(A))), μ(L⁺(A)))                       -- α = [τ, cons], p.179
-    gen : L⁺(N A, N P μ(L⁺ A)) ⟶ N P μ(L⁺ A) ≜ L⁺(𝟙, moves trans N(union)) zipF N(cp E(al))   -- p.181, (7.10)
-    genFold : μ(L⁺ N A) ⟶ N P μ(L⁺ A) ≜ ⦇gen⦈                              -- N(NA) ⟶ N(P(LA)), p.182
-    paths : μ(L⁺ N A) ⟶ P μ(L⁺ A) ≜ genFold setify union                   -- p.182
+    gen : L⁺(N A, N P μ(L⁺(A))) ⟶ N P μ(L⁺(A)) ≜ L⁺(𝟙, moves trans N(union)) zipF N(cp E(al))   -- p.181, (7.10)
+    genFold : μ(L⁺(N A)) ⟶ N P μ(L⁺(A)) ≜ ⦇gen⦈                              -- N(NA) ⟶ N(P(LA)), p.182
+    paths : μ(L⁺(N A)) ⟶ P μ(L⁺(A)) ≜ genFold setify union                   -- p.182
     cost : μ(L⁺(ℕ)) ⟶ ℕ ≜ ⦇𝟙, plus⦈
     R : μ(L⁺(ℕ)) ⟶ μ(L⁺(ℕ)) ≜ cost ≤ cost°                                     -- p.179: a path is R-below another when it costs no more
-    Q : L⁺(N ℕ, P μ(L⁺ ℕ)) ⟶ P μ(L⁺ ℕ) ≜ L⁺(𝟙, moves trans N(est(R))) zipF N(al)   -- p.183
-    qFold : μ(L⁺ N ℕ) ⟶ P μ(L⁺ ℕ) ≜ ⦇Q⦈
+    Q : L⁺(N ℕ, P μ(L⁺(ℕ))) ⟶ P μ(L⁺(ℕ)) ≜ L⁺(𝟙, moves trans N(est(R))) zipF N(al)   -- p.183
+    qFold : μ(L⁺(N ℕ)) ⟶ P μ(L⁺(ℕ)) ≜ ⦇Q⦈
 
     /- The run of the book on the columns `1 2 3 4` and `5 6 7 8` (m = 2, n = 4, p = 3). -/
 
@@ -52,8 +52,8 @@ rel_program cylinderList where
     test x qFold setify est(R) cost = {(a,6)}
     test x paths est(R) = {(a,1 5)}
     test x qFold setify est(R) ⊑ x paths est(R)
-    c : K ⟶ N P μ(L⁺ ℕ) ≜ y genFold
-    w : K ⟶ L⁺(N ℕ, N P μ(L⁺ ℕ)) ≜ ⟨x at(0), c⟩ inr
+    c : K ⟶ N P μ(L⁺(ℕ)) ≜ y genFold
+    w : K ⟶ L⁺(N ℕ, N P μ(L⁺(ℕ))) ≜ ⟨x at(0), c⟩ inr
     test w L⁺(𝟙, N(est(R))) Q ⊑ w gen N(est(R))
 
     /- The laws `fusion` cites (p.182-183), each by its lemma. `lamLax`: `Λ(φ)` is lax natural from `G` to `P(S)`
