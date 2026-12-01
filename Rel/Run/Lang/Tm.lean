@@ -135,6 +135,7 @@ def _root_.Rel.Obj.flat : Obj → Bool
   | .atom t => t != .general
   | .prod a b | .sum a b => a.flat && b.flat
   | .arr _ => false
+  | .set _ => false
   | .one => true
   | .fix _ => false
 

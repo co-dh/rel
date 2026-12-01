@@ -36,12 +36,16 @@ def Obj.decEq : (a b : Obj) → Decidable (a = b)
   | .fix F, .fix G => match PF.decEq F G with
     | isTrue h1 => isTrue (by subst h1; rfl)
     | isFalse h => isFalse fun e => by cases e; exact h rfl
-  | .atom _, .prod .. | .atom _, .arr _ | .atom _, .sum .. | .atom _, .one | .atom _, .fix _
-  | .prod .., .atom _ | .prod .., .arr _ | .prod .., .sum .. | .prod .., .one | .prod .., .fix _
-  | .arr _, .atom _ | .arr _, .prod .. | .arr _, .sum .. | .arr _, .one | .arr _, .fix _
-  | .sum .., .atom _ | .sum .., .prod .. | .sum .., .arr _ | .sum .., .one | .sum .., .fix _
-  | .one, .atom _ | .one, .prod .. | .one, .arr _ | .one, .sum .. | .one, .fix _
-  | .fix _, .atom _ | .fix _, .prod .. | .fix _, .arr _ | .fix _, .sum .. | .fix _, .one =>
+  | .set a, .set c => match Obj.decEq a c with
+    | isTrue h1 => isTrue (by subst h1; rfl)
+    | isFalse h => isFalse fun e => h (by injection e)
+  | .atom _, .prod .. | .atom _, .arr _ | .atom _, .sum .. | .atom _, .one | .atom _, .fix _ | .atom _, .set _
+  | .prod .., .atom _ | .prod .., .arr _ | .prod .., .sum .. | .prod .., .one | .prod .., .fix _ | .prod .., .set _
+  | .arr _, .atom _ | .arr _, .prod .. | .arr _, .sum .. | .arr _, .one | .arr _, .fix _ | .arr _, .set _
+  | .sum .., .atom _ | .sum .., .prod .. | .sum .., .arr _ | .sum .., .one | .sum .., .fix _ | .sum .., .set _
+  | .one, .atom _ | .one, .prod .. | .one, .arr _ | .one, .sum .. | .one, .fix _ | .one, .set _
+  | .fix _, .atom _ | .fix _, .prod .. | .fix _, .arr _ | .fix _, .sum .. | .fix _, .one | .fix _, .set _
+  | .set _, .atom _ | .set _, .prod .. | .set _, .arr _ | .set _, .sum .. | .set _, .one | .set _, .fix _ =>
     isFalse (by intro e; cases e)
 def PF.decEq : {c : Bool} → (x y : PF Obj c) → Decidable (x = y)
   | _, .one, .one => isTrue rfl

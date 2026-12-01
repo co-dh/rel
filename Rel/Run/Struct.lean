@@ -53,6 +53,7 @@ def Vals.lift : {A : Obj} → {n : USize} → Vals A n → ValsB true A n
   | .atom _, _, x => Opt.ofArr x
   | .prod _ _, _, x => (Vals.lift x.1, Vals.lift x.2)
   | .arr _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
+  | .set _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
   | .sum _ _, _, x => x
   | .one, _, _ => ()
   | .fix _, _, ⟨m, lo, hi, d, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, d, f⟩
@@ -71,6 +72,7 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
   | .atom t => Arr.zeros t 0
   | .prod a b => do pure (← Vals.none a, ← Vals.none b)
   | .arr b => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Vals.none b⟩
+  | .set b => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Vals.none b⟩
   | .sum a b => match h : Obj.band a b with
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 0))
     | .none => do pure (ValsB.ofGen h (← tagCol 0 false) (Vals.lift (← Vals.none a)) (Vals.lift (← Vals.none b)))
@@ -91,6 +93,7 @@ def Vals.zeros : (A : Obj) → (n : USize) → Except String (ValsB true A n)
   | .atom t, n => Opt.fill t n
   | .prod a b, n => do pure (← Vals.zeros a n, ← Vals.zeros b n)
   | .arr b, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Vals.none b⟩
+  | .set b, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Vals.none b⟩
   | .sum a b, n => match h : Obj.band a b with
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t n))
     | .none => do pure (ValsB.ofGen h (← tagCol n false) (← Vals.zeros a n) (← Vals.zeros b n))
@@ -111,6 +114,7 @@ def Vals.unlift (what : String) : {A : Obj} → {n : USize} → ValsB true A n �
   | .atom t, n, x => Arr.of t n (Opt.enc x) what
   | .prod _ _, _, x => do pure (← Vals.unlift what x.1, ← Vals.unlift what x.2)
   | .arr _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
+  | .set _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
   | .sum _ _, _, x => pure x
   | .one, _, _ => pure ()
   | .fix _, n, ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, d, f⟩

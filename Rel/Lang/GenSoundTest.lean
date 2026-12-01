@@ -55,7 +55,7 @@ mutual
 def keyed : Obj → Bool
   | .atom t => t != .general
   | .prod a b | .sum a b => keyed a && keyed b
-  | .arr b => keyed b
+  | .arr b | .set b => keyed b
   | .one => true -- `1` has one element, so its one key reads it exactly
   | .fix F => keyedPF F -- the array of its preorder shape rows (`Lang.PF.shKey`)
 /-- Whether `Lang.PF.shKey` reads a shape row of `F` as a value: where every constant of `F` is `keyed`. -/

@@ -172,6 +172,15 @@ def checkTrees (dir p : String) {o : Bool} {n m : USize} (own : Array Bool) (F :
     throw (IO.userError s!"{file dir (p ++ ".d")}: in row {i}'s cell [{ColB.bound lo i}, {ColB.bound hi i}), \
       `d - d[lo]` is not each row's preorder depth: a `fix` side's `d` holds its rows' depths")
 
+/-- The one place a `set b` side's cells are checked to ascend in `b.lt`, over the rows `own` owns: past here each
+owned cell is a set (`ValsB.WFOn`), which `Obj.setRd` reads as it is. -/
+def checkSet (dir p : String) (b : Obj) {o : Bool} {n m : USize} (own : Array Bool) (lo hi : ColB o .i64 n)
+    (e : ValsB false b m) : IO Unit := do
+  if let some i := (List.finRange n.toNat).find? fun i =>
+      own.getD i.1 true && !decide ((sliceRows lo hi i (ValsB.row e)).Pairwise b.lt) then
+    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.bound lo i}, {ColB.bound hi i}), whose \
+      rows under {file dir (p ++ ".e")} do not strictly ascend: a `set` cell holds its elements in ascending order")
+
 mutual
 /-- Every summand of the dense sum (or of one inside a summand) in `x`, over the rows `own` owns, holds the filler off
     the rows it owns (`leafFill`; `ValsB.WFOn`'s `OwnedOn` clauses), the tag `false` off `own`, and a summand owns the
@@ -180,6 +189,7 @@ def fillBad (dir : String) : {o : Bool} → {A : Obj} → {n : USize} → String
   | _, .atom _, _, p, own, x => colFill (file dir p) own x
   | _, .prod _ _, _, p, own, x => do fillBad dir (p ++ ".1") own x.1; fillBad dir (p ++ ".2") own x.2
   | _, .arr _, _, p, own, ⟨_, lo, hi, _⟩ => cellsFill dir p own lo hi
+  | _, .set b, _, p, own, ⟨_, lo, hi, e⟩ => do cellsFill dir p own lo hi; checkSet dir p b own lo hi e
   | _, .one, _, _, _, _ => pure ()
   | _, .fix F, _, p, own, ⟨_, lo, hi, d, f⟩ => do cellsFill dir p own lo hi; checkTrees dir p own F lo hi d f
   | _, .sum a b, _, p, own, s => sumFill dir p own (fun q w x => fillBad (o := true) (A := a) dir q w x)
@@ -242,6 +252,13 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     let ⟨n, lo, hi⟩ ← readCells o dir p
     let (_, ⟨m, e⟩) ← readValsB false b dir (p ++ ".e")
     checkCells dir p (file dir (p ++ ".e")) m lo hi
+    return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, e⟩)
+  | o, .set b, dir, p => do
+    let ⟨n, lo, hi⟩ ← readCells o dir p
+    let (_, ⟨m, e⟩) ← readValsB false b dir (p ++ ".e")
+    checkCells dir p (file dir (p ++ ".e")) m lo hi
+    -- a summand's cells are checked over the rows it owns, from the outermost sum (`fillBad`)
+    unless o do checkSet dir p b (Array.replicate n.toNat true) lo hi e
     return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, e⟩)
   -- the summands' filler is checked once, from the outermost sum (`fillBad` descends into the nested ones)
   | o, .sum a b, dir, p => do
@@ -445,6 +462,7 @@ def stored : Obj → Obj
   | .atom t => .atom t
   | .prod a b => .prod (stored a) (stored b)
   | .arr b => .arr (stored b)
+  | .set b => .set (stored b)
   | .sum a b => match Obj.band a b with
     | some t => .atom t
     | none => .sum (stored a) (stored b)
@@ -535,6 +553,7 @@ def symIn : Obj → Bool
   | .atom t => decide (t = .sym)
   | .prod a b | .sum a b => symIn a || symIn b
   | .arr a => symIn a
+  | .set a => symIn a
   | .one => false
   | .fix F => Lang.PF.symIn F
 /-- `symIn` of the constants of `F`: the shape rows hold a symbol where a constant's side does. -/
@@ -664,6 +683,10 @@ def encValsB (path : String) : (o : Bool) → (A : Obj) → List (USize × Enc) 
     let ⟨m, y, es⟩ ← encValsB path o b es
     if h : m = n then pure ⟨n, (x, h ▸ y), es⟩ else .error s!"{path}: columns of {n} and {m} rows on one side"
   | o, .arr b, es => do
+    let ⟨n, lo, hi, es⟩ ← encCells o path es
+    let ⟨k, f, es⟩ ← encValsB path false b es
+    pure ⟨n, ⟨k, lo, hi, f⟩, es⟩
+  | o, .set b, es => do
     let ⟨n, lo, hi, es⟩ ← encCells o path es
     let ⟨k, f, es⟩ ← encValsB path false b es
     pure ⟨n, ⟨k, lo, hi, f⟩, es⟩

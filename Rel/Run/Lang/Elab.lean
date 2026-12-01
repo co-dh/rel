@@ -142,6 +142,7 @@ def oexpOf : Obj → OExp × List Rel.QAtomicType
   | .one => (.name {} "1", [])
   -- no surface syntax for `μ(F)` until FIXF-8 (`μ( )`), and no column until FIXF-7
   | .fix _ => (.name {} "μ", [])
+  | .set a => let (x, s) := oexpOf a; (.app {} "P" [x], s)
 
 /-- The bits of the float of `w` bytes nearest `±m·10^e` (`s` false) or `±m·10^(-e)` (`s` true): `OfScientific`,
     the reader of Lean's own float literals; `neg` its sign, so `-0.0` is the negative zero. -/
@@ -334,6 +335,7 @@ def _root_.Rel.Obj.atoms : Obj → List Rel.QAtomicType
   | .arr b => b.atoms
   | .one => []
   | .fix F => F.atoms
+  | .set b => b.atoms
 
 /-- The atoms of the constants of `F`. -/
 def PF.atoms : {b : Bool} → PF Obj b → List Rel.QAtomicType
@@ -364,6 +366,7 @@ def _root_.Rel.Obj.inst (ph : List Rel.QAtomicType) (σ : List Obj) : Obj → Ob
   | .sum a b => .sum (a.inst ph σ) (b.inst ph σ)
   | .one => .one
   | .fix F => .fix (F.inst ph σ)
+  | .set b => .set (b.inst ph σ)
 
 /-- `F` with `Obj.inst` applied to the objects of its constants. -/
 def PF.inst (ph : List Rel.QAtomicType) (σ : List Obj) : {b : Bool} → PF Obj b → PF Obj b

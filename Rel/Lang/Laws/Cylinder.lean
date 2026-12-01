@@ -114,6 +114,8 @@ theorem Obj.key_inj : (A : Obj) → (x y : A.El) → A.key x = A.key y → x = y
   | .one, (), (), _ => rfl
   | .fix F, x, y, h => Subtype.ext (listKey_inj F.shKey (fun x y r s h => Lang.PF.shKey_prefix F x y r s h)
       (fun x y h => PF.shKey_inj F x y h) x.1 y.1 h)
+  | .set b, x, y, h => Subtype.ext (listKey_inj b.key (fun x y r s h => Obj.key_prefix b x y r s h)
+      (fun x y h => Obj.key_inj b x y h) x.1 y.1 h)
 /-- The keys of the shape rows of `F` tell them apart, `Obj.key_inj` of `F(1)`. -/
 theorem PF.shKey_inj : {b : Bool} → (F : Lang.PF Obj b) → (x y : F.Sh.1) → F.shKey x = F.shKey y → x = y
   | _, .one, _, _, _ => rfl

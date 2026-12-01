@@ -878,6 +878,14 @@ theorem ValsB.cellsOkOn_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     exact ⟨ColB.ownedOk_on lo hQ hl, ColB.ownedOk_on hi hQ hh,
       fun i hq => (hc i).resolve_left (by simp [(hQ i).1 hq]),
       ValsB.cellsOkOn_wf f (fun _ => iff_of_true trivial rfl) hf⟩
+  | _, .set _, _, ⟨m, lo, hi, f⟩, P, Q, hQ, h => by
+    simp only [ValsB.cellsOkOn, cellsBoundsOk, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
+      Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
+    obtain ⟨⟨⟨⟨hl, hh⟩, hc⟩, hf⟩, ha⟩ := h
+    exact ⟨ColB.ownedOk_on lo hQ hl, ColB.ownedOk_on hi hQ hh,
+      fun i hq => (hc i).resolve_left (by simp [(hQ i).1 hq]),
+      ValsB.cellsOkOn_wf f (fun _ => iff_of_true trivial rfl) hf,
+      fun i hq => (ha i).resolve_left (by simp [(hQ i).1 hq])⟩
   | _, .sum _ _, _, s, _, _, hQ, h => by
     simp only [ValsB.cellsOkOn] at h; simp only [ValsB.WFOn]
     exact sumCellsOk_wf (fun x _ _ hQ h => ValsB.cellsOkOn_wf x hQ h) (fun y _ _ hQ h => ValsB.cellsOkOn_wf y hQ h)
@@ -1173,6 +1181,16 @@ theorem ValsB.concat_row : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} �
     obtain ⟨hl₂, hh₂, hb₂, hf₂⟩ := hy
     exact (catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂).2.2.2 _ _ _
       (fun j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)) c hP
+  | _, .set _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy, c, hP => by
+    obtain ⟨p, lo, hi, F⟩ := z
+    simp only [ValsB.concat] at h
+    obtain ⟨hs, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
+    obtain ⟨hl₁, hh₁, hb₁, hf₁, -⟩ := hx
+    obtain ⟨hl₂, hh₂, hb₂, hf₂, -⟩ := hy
+    show Obj.setRd _ (sliceRows lo hi c (ValsB.row F)) = _
+    rw [(catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂).2.2.2 _ _ _
+      (fun j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)) c hP]
+    split <;> rfl
   | _, .fix _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, d₁, f₁⟩, ⟨m₂, lo₂, hi₂, d₂, f₂⟩, z, h, _, P₂, hx, hy, c, hP => by
     obtain ⟨p, lo, hi, d, G⟩ := z
     simp only [ValsB.concat] at h
@@ -1248,6 +1266,19 @@ theorem ValsB.concat_wf : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} →
     obtain ⟨cl, ch, cb, -⟩ := catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
     exact ⟨cl, ch, cb, (ValsB.WFOn_congr _ fun _ => ⟨fun _ => trivial, fun _ => by split <;> trivial⟩).1
       (ValsB.concat_wf hpn hF hf₁ hf₂)⟩
+  | _, .set _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy => by
+    obtain ⟨p, lo, hi, F⟩ := z
+    simp only [ValsB.concat] at h
+    obtain ⟨hs, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
+    obtain ⟨hl₁, hh₁, hb₁, hf₁, ha₁⟩ := hx
+    obtain ⟨hl₂, hh₂, hb₂, hf₂, ha₂⟩ := hy
+    obtain ⟨cl, ch, cb, cs⟩ := catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+    refine ⟨cl, ch, cb, (ValsB.WFOn_congr _ fun _ => ⟨fun _ => trivial, fun _ => by split <;> trivial⟩).1
+      (ValsB.concat_wf hpn hF hf₁ hf₂), fun c hP => ?_⟩
+    rw [cs _ _ _ (fun j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)) c hP]
+    split
+    · rename_i hc; exact ha₁ _ (by simpa only [dif_pos hc] using hP)
+    · rename_i hc; exact ha₂ _ (by simpa only [dif_neg hc] using hP)
   | _, .fix _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, d₁, f₁⟩, ⟨m₂, lo₂, hi₂, d₂, f₂⟩, z, h, _, P₂, hx, hy => by
     obtain ⟨p, lo, hi, d, G⟩ := z
     simp only [ValsB.concat] at h

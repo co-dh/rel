@@ -754,6 +754,9 @@ def cols : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → String �
   | _, .one, n, _, p => [(p, .inl n)]
   -- no column until FIXF-7 (`ValsB` of `fix F` is `Unit`); `Gather`/`Canon` already refuse such a side
   | _, .fix _, _, _, _ => []
+  -- a set is stored as its ascending array: the columns of `arr b`
+  | _, .set b, _, ⟨_, lo, hi, f⟩, p =>
+    [(p ++ ".lo", .inr ⟨_, _, ColB.toOpt lo⟩), (p ++ ".hi", .inr ⟨_, _, ColB.toOpt hi⟩)] ++ cols b f (p ++ ".e")
 
 /-- `Db.ownNParts`'s kind of a side of `1`: the header's count, no part. -/
 def oneKind : UInt8 := 5
