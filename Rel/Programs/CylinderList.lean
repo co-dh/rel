@@ -60,14 +60,16 @@ rel_program cylinderList where
     /- The laws `fusion` cites (p.182-183), each by its lemma. `lamLax`: `Λ(φ)` is lax natural from `G` to `P(S)`
        (`setify` at `φ = ∋`, `moves` at `φ = up ∪ 𝟙 ∪ down`); `pEst`: the cheapest of the rows' cheapest; `alpha713`:
        (7.13) at both summands of `α`; `neLax`: lax fusion of `⦇w, S⦈` on `L(A)`; `neComp`: `NE(𝟙,−)` is a functor,
-       as the curried `C(X) = N(ℕ) + (N(ℕ)×X)`, where `gmapComp` puts one relation at every position. -/
+       as the curried `C(X) = N(ℕ) + (N(ℕ)×X)`, where `gmapComp` puts one relation at every position. `transLax`,
+       `transSet` hold after `moves`, whose sets are non-empty with rows of one length: there `trans` is the columns,
+       which read the set's members only (`transSet`, its arrangement as an array drops out). -/
 
     obj C(X) = N(ℕ) + (N(ℕ)×X)
     theorem lamLax(G : γ ⟶ α, φ : α ⟶ β, ψ : γ ⟶ δ, S : δ ⟶ β) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamLax_den
     theorem movesLax(S : α ⟶ β) : F(S) moves ⊑ moves P(F(S)) by Rel.Lang.Tm.movesLaxP_den
     theorem pEst(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ union est(S) by Rel.Lang.Tm.pEst_den
     theorem transLax(S : α ⟶ β) : moves P(F(S)) trans ⊑ moves trans F(P(S)) by Rel.Lang.Tm.transLax_den
-    theorem transSet : moves P(𝟙) trans = moves trans by True.intro
+    theorem transSet : moves P(𝟙) trans = moves trans by Rel.Lang.Tm.transSet_den
     theorem zipFLax(S : β ⟶ γ) : NE(𝟙,F(S)) zipF ⊑ zipF F(NE(𝟙,S)) by Rel.Lang.Tm.zipFLax_den
     theorem alpha713 if NE(𝟙,R) ⊑ al R al° then NE(𝟙,est(R)) al ⊑ cp E(al) est(R) by Rel.Lang.Tm.alpha713_den
     theorem neLax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den

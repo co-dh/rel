@@ -416,6 +416,28 @@ theorem Tm.transLax_den {A B : Obj} {os os' : List Obj} {k₁ k₂ k₃ : Nat} {
     rw [hxa] at this
     exact this
 
+/-- **`transSet`** as the program elaborates it: `moves P(𝟙) trans = moves trans`. Two arrays with one member set give
+    one `trans`, since on the range of `moves` its value is the columns (`Tm.transFold_iff`), which read the rows only
+    through `∈` (`TransCols.congr`); off that range a row of length 0 between longer ones resets the columns. -/
+theorem Tm.transSet_den {B : Obj} {os os' : List Obj} {k₁ k₂ k₃ : Nat} {c₁ c₂ c₃ : Lean.Name}
+    {cv₁ cv₂ cv₃ : Option Lean.Name} {os₁ os₂ os₃ : List Obj} (ρ : Val) :
+    Tm.den ρ (((((Tm.upCall B os).join .id).join (Tm.downCall B os)).lam.comp
+        (Tm.pCall k₁ c₁ cv₁ os₁ (Tm.id : Tm (.arr B) (.arr B)))).comp (Tm.transCall k₂ c₂ cv₂ os₂ B)) =
+      Tm.den ρ ((((Tm.upCall B os').join .id).join (Tm.downCall B os')).lam.comp (Tm.transCall k₃ c₃ cv₃ os₃ B)) := by
+  funext x zs
+  simp only [Tm.den]
+  rw [Tm.transCall_den, Tm.transCall_den, Tm.pCall_den]
+  refine propext ⟨fun ⟨yss, ⟨xss, hm, hP⟩, hz⟩ => ⟨xss, hm, ?_⟩, fun ⟨xss, hm, hz⟩ => ⟨xss, ⟨xss, hm, ?_⟩, hz⟩⟩
+  · have hlx := Tm.moves_length (B := B) (os := os) ρ hm
+    obtain ⟨hP1, hP2⟩ := (pDen_iff _ _ _).1 hP
+    have hmem : ∀ ys, ys ∈ xss ↔ ys ∈ yss := fun ys =>
+      ⟨fun h => let ⟨c, hc, e⟩ := hP2 ys h; (show c = ys from e.symm) ▸ hc,
+       fun h => let ⟨a, ha, e⟩ := hP1 ys h; (show a = ys from e) ▸ ha⟩
+    have hly : ∀ ys ∈ yss, ys.length = x.length := fun ys hys => hlx ys ((hmem ys).2 hys)
+    exact (Tm.transFold_iff ρ _ xss hlx zs).2
+      ((TransCols.congr hmem zs).2 ((Tm.transFold_iff ρ _ yss hly zs).1 hz))
+  · exact (pDen_iff _ _ _).2 ⟨fun c hc => ⟨c, hc, rfl⟩, fun a ha => ⟨a, ha, rfl⟩⟩
+
 /-- `NE(𝟙,S) = 𝟙 + (𝟙×S)` on `NE(A,X) = A + A×X`, as the program elaborates the two-place `NE`. -/
 abbrev Tm.neMap {A B C : Obj} (S : Tm B C) : Tm (.sum A (.prod A B)) (.sum A (.prod A C)) :=
   .join (.comp (.conv .inl) (.comp .id .inl)) (.comp (.conv .inr) (.comp (.pair (.comp .outl .id) (.comp .outr S)) .inr))
