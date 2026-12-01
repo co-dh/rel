@@ -670,19 +670,28 @@ theorem nodeSound_rdiv {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB
       hU pS pR pTot pL ho4 fun fg5 W ys _ _ _ s1 s2 hW => ⟨fg5, hk fg5 W _
         (fun h => get_app (get_app (get_app (get_app (get_app h))))) (ColsOf.shape A c1 s1) (ColsOf.shape B d1 s2) hW⟩
 
+/-- `tabB` is typed where its node is: its `funT []` splices a body that answers a variable's table, registers of the
+    enclosing scope, so nothing is claimed of the answer (`funTOf`, every register below `m` captured). -/
+theorem Typed.tabB {σ : Vars} {D : Dom} {A B : Obj} {t : Tm A B} {m : Nat}
+    (h : Typed m (fun _ => True) (nodeB σ D t)) : Typed m (fun _ => True) (tabB σ D t) := by
+  rw [Plan.tabB]
+  refine (Typed.funTOf (S := List.range m) (Ts := []) (fun a ha => by simp at ha) fun _ _ =>
+    h.mono fun U _ a _ => ?_).mono fun _ _ => trivial
+  by_cases ha : m ≤ a
+  · exact .inl ha
+  · exact .inr (List.mem_range.2 (by omega))
+
 /-- **The left division arm**: the four operands built closed, then `ldivSelB ldivB` (`ldivSelB_builds` over
     `ldivB_builds`), whose table is `R\S` within `UB`, `UC` (`ldivSel_holdsBy`, `ldiv_holds`). Its premises: the kernel
     facts those lemmas take (`TagOff`, `2^63`, a 64-bit platform, `bitsMax < 2^32`), columns of `A`, that the division
-    succeeds with `LdivBitsPre`/`CanPre` on every four `WF` tables, and the node's body `Typed` where its operands' are. -/
+    succeeds with `LdivBitsPre`/`CanPre` on every four `WF` tables. -/
 theorem nodeSound_ldiv {A B C : Obj} (R : Tm A B) (S : Tm A C) (UB : Tm B B) (UC : Tm C C)
     (iR : NodeSound R) (iS : NodeSound S) (iB : NodeSound UB) (iC : NodeSound UC)
     (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64)
     (hbits : Tab.bitsMax < 2 ^ 32) (hA : ∃ c, ColsOf A c)
     (hrun : ∀ (X : Tab A B) (Y : Tab A C) (XB : Tab B B) (XC : Tab C C), X.WF → Y.WF → XB.WF → XC.WF →
-      ∃ U, Tab.ldivSel Tab.ldiv Tab.bitsMax X Y XB XC = .ok U ∧ LdivBitsPre X Y XB XC ∧ CanPre X ∧ CanPre Y)
-    (hTy : ∀ σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D S)) →
-      (∀ m D, Typed m (fun _ => True) (nodeB σ D UB)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D UC)) →
-      ∀ m D, Typed m (fun _ => True) (nodeB σ D (.ldiv R S UB UC))) : NodeSound (.ldiv R S UB UC) := by
+      ∃ U, Tab.ldivSel Tab.ldiv Tab.bitsMax X Y XB XC = .ok U ∧ LdivBitsPre X Y XB XC ∧ CanPre X ∧ CanPre Y) :
+    NodeSound (.ldiv R S UB UC) := by
   obtain ⟨gtR, TR, bR⟩ := iR
   obtain ⟨gtS, TS, bS⟩ := iS
   obtain ⟨gtB, TB, bB⟩ := iB
@@ -697,10 +706,22 @@ theorem nodeSound_ldiv {A B C : Obj} (R : Tm A B) (S : Tm A C) (UB : Tm B B) (UC
     exact Grows.bind (gt σ R (gtR σ hg).1) fun r => Grows.bind (gt σ S (gtS σ hg).1) fun s =>
       Grows.bind (gt σ UB (gtB σ hg).1) fun b => Grows.bind (gt σ UC (gtC σ hg).1) fun c => by
         rw [ldivSelB_eq]; exact Grows.funT4 (Grows.ldivSelBody Grows.ldivB _) _ _ _ _
-  refine ⟨fun σ hg => ⟨hG σ hg, hTy σ (gtR σ hg).2 (gtS σ hg).2 (gtB σ hg).2 (gtC σ hg).2⟩,
+  -- the operands' tables may lie below `m` (a variable's): `funT4`'s body is never spliced (`Pushes.ldivSelBody`)
+  have hTy : ∀ σ, VarsGrow σ → ∀ m D, Typed m (fun _ => True) (nodeB σ D (.ldiv R S UB UC)) := fun σ hg m D => by
+    have h0 : ∀ l : List Nat, AllGe 0 l := fun l a _ => Nat.zero_le a
+    rw [hn]
+    refine (Typed.tabB ((gtR σ hg).2 m {})).bind fun r _ => (Typed.tabB ((gtS σ hg).2 m {})).bind fun s _ =>
+      (Typed.tabB ((gtB σ hg).2 m {})).bind fun ub _ => (Typed.tabB ((gtC σ hg).2 m {})).bind fun uc _ => ?_
+    rw [ldivSelB_eq]
+    refine (Typed.funT4 (fun hR hS hB hC => (Typed.ldivSelBody _ (fun hR hS hB hC =>
+      (Typed.ldivB hR hS hB hC).mono fun _ _ => trivial) (fun R S B C n fg U s' h => Pushes.ns (Pushes.ldivB R S B C) h)
+      hR hS hB hC).mono fun _ _ => trivial) fun R S B C n fg U s' h => Pushes.ns (Pushes.ldivSelBody
+      (fun R S B C => (Typed.ldivB (h0 _) (h0 _) (h0 _) (h0 _)).mono fun _ _ => trivial) Pushes.ldivB _ R S B C) h).mono
+      fun _ _ => trivial
+  refine ⟨fun σ hg => ⟨hG σ hg, hTy σ hg⟩,
     fun δ θ _ => do Tab.ldivSel Tab.ldiv Tab.bitsMax (← TR δ θ {}) (← TS δ θ {}) (← TB δ θ {}) (← TC δ θ {}),
     fun σ ρ θ R0 hg hσ => ?_⟩
-  replace hTy := hTy σ (gtR σ hg).2 (gtS σ hg).2 (gtB σ hg).2 (gtC σ hg).2
+  replace hTy := hTy σ hg
   replace hG := hG σ hg
   intro K ⟨oR, oS, oB, oC⟩ hB hC _
   obtain ⟨XR, fR, wR, eR, bXR⟩ := bldSound_top (bR σ ρ θ R0 hg hσ) oR hA hB
@@ -757,17 +778,6 @@ theorem Grows.sizeB (c : Nat) : Grows (Plan.sizeB c) := by
   · exact (Grows.throw _).bind fun _ => Grows.lit _
 
 /-! ### `Typed` of a node whose children's tables may be the enclosing scope's -/
-
-/-- `tabB` is typed where its node is: its `funT []` splices a body that answers a variable's table, registers of the
-    enclosing scope, so nothing is claimed of the answer (`funTOf`, every register below `m` captured). -/
-theorem Typed.tabB {σ : Vars} {D : Dom} {A B : Obj} {t : Tm A B} {m : Nat}
-    (h : Typed m (fun _ => True) (nodeB σ D t)) : Typed m (fun _ => True) (tabB σ D t) := by
-  rw [Plan.tabB]
-  refine (Typed.funTOf (S := List.range m) (Ts := []) (fun a ha => by simp at ha) fun _ _ =>
-    h.mono fun U _ a _ => ?_).mono fun _ _ => trivial
-  by_cases ha : m ≤ a
-  · exact .inl ha
-  · exact .inr (List.mem_range.2 (by omega))
 
 /-- `selectB` on tables anywhere, also below `m`: its body is never spliced (`Pushes.selBody`), so the `apply` types the
     operands (`Typed.funTNS`). -/
@@ -905,14 +915,13 @@ theorem nodeSound_nu {A B : Obj} (k : Nat) (S b : Tm A B) (iS : NodeSound S) (ib
     (`bldSound_zero`), then `muB` (`muB_builds`) whose rounds are the body built with its variable bound to the
     round's table (`bodySound`); its table is `Tab.mu` of the body's table function, which holds `μX : b`
     (`GenK.mu_sound`, `b` positive in `X` by `PlanOk`). Its premises: the kernel facts of `∪` (`CatOff`, `2^63`),
-    that `Tab.union` succeeds with `UnionPre` on `WF` tables, that `Tab.mu` succeeds, and the node's body `Typed`;
-    the round is typed by the body's (`Typed.tabB`) and `Typed.unionBAny`. -/
+    that `Tab.union` succeeds with `UnionPre` on `WF` tables, and that `Tab.mu` succeeds; the round is typed by the
+    body's (`Typed.tabB`) and `Typed.unionBAny`. -/
 theorem nodeSound_mu {A B : Obj} (k : Nat) (w : String) (cap : Nat) (b : Tm A B) (ib : NodeSound b)
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hrunU : ∀ X Y : Tab A B, X.WF → Y.WF → ∃ U, X.union Y = .ok U ∧ UnionPre X Y)
     (hrun : ∀ f : Tab A B → Except String (Tab A B), (∀ X, X.WF → ∃ F, f X = .ok F ∧ F.WF) →
-      ∃ Y, Tab.mu w cap f = .ok Y)
-    (hTy : ∀ σ, VarsGrow σ → ∀ m D, Typed m (fun _ => True) (nodeB σ D (.mu k w cap b))) :
+      ∃ Y, Tab.mu w cap f = .ok Y) :
     NodeSound (.mu k w cap b) := by
   obtain ⟨gtb, Tb, bb⟩ := ib
   have hn : ∀ σ D, nodeB σ D (.mu k w cap b) = (do
@@ -926,6 +935,21 @@ theorem nodeSound_mu {A B : Obj} (k : Nat) (w : String) (cap : Nat) (b : Tm A B)
   have hG : ∀ σ, VarsGrow σ → ∀ D, Grows (nodeB σ D (.mu k w cap b)) := fun σ hg D => by
     rw [hn]
     exact (Grows.sizeB _).bind fun c => (gZ σ).bind fun Z => Grows.muB (gF σ hg) _ c Z
+  -- `𝟘`'s table is above `m`, so `funT [Z]` holds; each round's table is above `m` by `unionB` (`Typed.unionBAny`)
+  have hTy : ∀ σ, VarsGrow σ → ∀ m D, Typed m (fun _ => True) (nodeB σ D (.mu k w cap b)) := fun σ hg m D => by
+    have hs : Typed m (fun _ => True) (sizeB (cap - 1)) := by
+      unfold Plan.sizeB; dsimp only; split
+      · exact (Typed.pure (Q := fun _ => True) trivial).bind fun _ _ => (Typed.lit _).mono fun _ _ => trivial
+      · exact (Typed.throw (Q := fun _ => True) _).bind fun _ _ => (Typed.lit _).mono fun _ _ => trivial
+    have hZ : Typed m (fun T => AllGe m T.regs) (tabB σ {} (.zero : Tm A B)) := by
+      have e : nodeB σ {} (.zero : Tm A B) = zeroB A B := by rw [nodeB]
+      rw [tabB]; exact Typed.funT (by simp [AllGe]) fun _ _ => e ▸ Typed.zeroB A B
+    rw [hn]
+    refine hs.bind fun c _ => hZ.bind fun Z hZ' => ?_
+    rw [muB_eq, fixB_eq]
+    exact (Typed.funT (by simpa using hZ') fun Us hU => Typed.fixBody (Typed.muStep fun T _ =>
+      (Typed.tabB ((gtb _ (hg.loop T)).2 m {})).bind fun W _ => Typed.unionBAny T W) (fun T h => Typed.packT h) hU).mono
+      fun _ _ => trivial
   refine ⟨fun σ hg => ⟨hG σ hg, hTy σ hg⟩, fun δ θ _ => Tab.mu w cap (fun X => Tb (δ.bind k false) (θ.bind k X) {}),
     fun σ ρ θ R0 hg hσ => ?_⟩
   intro K ⟨pol, hZ, hcap, ob⟩ hA hB hK
@@ -997,10 +1021,6 @@ theorem nodeSound_of
       (∀ m D, Typed m (fun _ => True) (nodeB σ D S)) → ∀ m D, Typed m (fun _ => True) (nodeB σ D (.diff R S)))
     (hrunL : ∀ {A B C : Obj} (X : Tab A B) (Y : Tab A C) (XB : Tab B B) (XC : Tab C C), X.WF → Y.WF → XB.WF →
       XC.WF → ∃ U, Tab.ldivSel Tab.ldiv Tab.bitsMax X Y XB XC = .ok U ∧ LdivBitsPre X Y XB XC ∧ CanPre X ∧ CanPre Y)
-    (hLdivT : ∀ {A B C : Obj} (R : Tm A B) (S : Tm A C) (UB : Tm B B) (UC : Tm C C) σ,
-      (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D S)) →
-      (∀ m D, Typed m (fun _ => True) (nodeB σ D UB)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D UC)) →
-      ∀ m D, Typed m (fun _ => True) (nodeB σ D (.ldiv R S UB UC)))
     (hT : TagOff) (h64 : System.Platform.numBits = 64) (hbits : Tab.bitsMax < 2 ^ 32)
     (hLof : ∀ {A B C : Obj}, LdivOfSpec A B C) (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
     (hrunR : ∀ {A B C : Obj} (X : Tab A C) (Y : Tab B C) (XA : Tab A A) (XB : Tab B B), X.WF → Y.WF → XA.WF →
@@ -1035,8 +1055,6 @@ theorem nodeSound_of
       (∀ X, X.WF → ∃ F, f X = .ok F ∧ F.WF) → ∃ Y, Tab.mu w cap f = .ok Y)
     (hNuT : ∀ {A B : Obj} (k : Nat) (S b : Tm A B) σ, VarsGrow σ →
       ∀ m D, Typed m (fun _ => True) (nodeB σ D (.nu k S b)))
-    (hMuT : ∀ {A B : Obj} (k : Nat) (w : String) (cap : Nat) (b : Tm A B) σ, VarsGrow σ →
-      ∀ m D, Typed m (fun _ => True) (nodeB σ D (.mu k w cap b)))
     (hHylo : ∀ {A B : Obj} (k : Nat) (w : String) (b : Tm A B), NodeSound b → NodeSound (.hylo k w b)) :
     ∀ {A B : Obj} (t : Tm A B), NodeSound t := by
   intro A B t
@@ -1058,7 +1076,7 @@ theorem nodeSound_of
       (Typed.unionBAny r s).mono fun _ _ => trivial
   | diff R S ihR ihS => exact nodeSound_diff R S ihR ihS hT h63 (hrunD (A := _)) (hDiffT R S)
   | ldiv R S UB UC i1 i2 i3 i4 =>
-    exact nodeSound_ldiv R S UB UC i1 i2 i3 i4 hT h63 h64 hbits (hCols _) (hrunL (A := _)) (hLdivT R S UB UC)
+    exact nodeSound_ldiv R S UB UC i1 i2 i3 i4 hT h63 h64 hbits (hCols _) (hrunL (A := _))
   | rdiv R S UA UB i1 i2 i3 i4 =>
     exact nodeSound_rdiv R S UA UB i1 i2 i3 i4 hT hc h63 h64 hbits hLof (hCols _) (hrunR (A := _)) hGrR
       (hRdivT R S UA UB)
@@ -1076,7 +1094,7 @@ theorem nodeSound_of
   | arg f x ihf ihx => exact hArg f x ihf ihx
   | nu k S b ihS ihb =>
     exact nodeSound_nu k S b ihS ihb hT h63 hWA (hpreI (A := _)) (hrunN (A := _)) (hNuT k S b)
-  | mu k w cap b ih => exact nodeSound_mu k w cap b ih hc h63 (hrunU (A := _)) (hrunM w cap) (hMuT k w cap b)
+  | mu k w cap b ih => exact nodeSound_mu k w cap b ih hc h63 (hrunU (A := _)) (hrunM w cap)
   | hylo k w b ih => exact hHylo k w b ih
 
 end Rel.Lang.Plan
