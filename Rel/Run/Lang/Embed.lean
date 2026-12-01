@@ -478,7 +478,7 @@ def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (O
     -- `=` against `⊑` and the relation's objects first, as `calcMatch`: the two simps are the costly part
     let (pa, ta) := (concl.getAppArgs, premise.getAppArgs)
     unless concl.getAppFn == premise.getAppFn && pa.size == ta.size do return none
-    for (x, y) in (pa.zip ta).toList.take (pa.size - 2) do
+    for (x, y) in (pa.zip ta)[:pa.size - 2] do
       unless ← Meta.isDefEq x y do return none
     let a ← denSimp concl
     let b ← denSimp premise
@@ -497,7 +497,7 @@ def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (O
     some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
   let some found := found | return none
   let mut ρ' := ρ
-  for k in List.range n do
+  for k in [0:n] do
     let some (_, A, B, x) := found.find? (·.1 == k) |
       throwError "rel_program: {c} would prove the premise {← Meta.ppExpr premise}, but its parameter {k + 1} does not occur in its conclusion"
     if x.isMVar then
