@@ -769,6 +769,28 @@ theorem Tm.domLpId_den (ρ : Val) {A B C : Obj} (X : Tm (.sum A (.prod A B)) C) 
   · rintro ⟨b, ⟨rfl, -⟩, h⟩; exact h
   · intro h; exact ⟨x, ⟨rfl, x, rfl, rfl⟩, h⟩
 
+/-- `dom(Λ(F(𝟙,∋)) elems°) = 𝟙`: every `F(𝟙,∋)`-image of `x` is in a list built from `x`. -/
+theorem Tm.cpTotal_den {A B : Obj} (ρ : Val) :
+    (Tm.dom (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem B)).lam.toSet).den ρ =
+      (Tm.id (A := .sum A (.prod A (.set B)))).den ρ := by
+  have hid : ∀ {X : Obj} (a b : X.El), (Tm.id : Tm X X).den ρ a b ↔ b = a := fun a b => by
+    simp [Tm.den, Core.Rel.id, eq_comm]
+  rw [Tm.dom_den]
+  apply Core.Rel.ext
+  intro x y
+  refine ⟨fun h => h.1, fun e => ?_⟩
+  obtain ⟨zs, hz⟩ := Tm.entire_of_dom (Tm.lamDom_of_bound ρ (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem B))
+    (fun x => match x with | .inl a => [Sum.inl a] | .inr (a, xs) => xs.1.map fun b => Sum.inr (a, b))
+    (fun x z h => by
+      rcases x with a | ⟨a, xs⟩
+      · obtain ⟨_, ha, rfl⟩ := (Tm.lpMap_inl ρ _ _ a z).1 h
+        rw [(hid _ _).1 ha]; simp
+      · obtain ⟨_, b, ha, hb, rfl⟩ := (Tm.lpMap_inr ρ _ _ a xs z).1 h
+        rw [(hid _ _).1 ha]; exact List.mem_map.2 ⟨b, (Tm.setMem_iff ρ _ _).1 hb, rfl⟩)) x
+  let z := (Obj.sum A (.prod A B)).setOf zs ((lamDen_iff _ _ _).1 hz).1
+  have hz' := (Tm.toSet_iff ρ _ _ z).2 hz
+  exact ⟨e, z, hz', (show x = y from e) ▸ hz'⟩
+
 /-- `R ∩ S ⊑ R`. -/
 theorem Tm.meetLe_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Core.Rel.le (Tm.den ρ (R.meet S)) (Tm.den ρ R) :=
   Core.Rel.inter_le_left _ _
