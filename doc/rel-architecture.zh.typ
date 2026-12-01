@@ -718,6 +718,8 @@ index-complete · axioms · noreduce · panic · externs；`syms` 读 `RELK.txt`
     - 复合：`G(R S) = G(R) G(S)`；单调：`if R ⊑ S then G(R) ⊑ G(S)`；逆：`G(R°) = G(R)°`。
     - 恒等，二选一。一是 `G(𝟙) = 𝟙`，`N` 用这一种。二是在规范值上，通过一个定义 `c`（到 `G(A)`）写三行：(i) `ran(c) G(𝟙) ran(c) = ran(c)`，在规范值上 `G(𝟙)` 是相等；(ii) `𝟙 ⊑ c c°`，`c` 是 entire；(iii) `c ⊑ G(𝟙)`，每个值与它的规范像 `G(𝟙)` 相关。三行合起来说每个 `G(𝟙)` 类恰含一个规范值；(iii) 排除空洞的 `c`：`c = nil` 不满足，因为 `[0] {P(𝟙)} []` 不成立。`P` 取 `c = setify`。
     - 理由：AOP p.119 的 `P id = id` 是子集关系的反对称性；我们的 `∋` 是 `listMem`，只在规范数组（严格升序）上是外延的：`[0 1] {P(𝟙)} [1 0]`，而 `[0 1] ≠ [1 0]`，所以 `P(𝟙) = 𝟙` 不成立，只在规范值上成立。证明：`N` 是 `Tm.nComp_den` 等（`mapDen_*`），`P` 是 `pDen_comp` `pDen_mono` `pDen_recip` 与 `Tm.pCanon_den` `Tm.pEntire_den` `Tm.pClass_den`（`Rel/Lang/Laws/EstPoly.lean`），各行在 `Rel/Programs/CylinderList.lean`。
+- 先 calc（CALC-FIRST，owner）：程序能从自己的行推出的定律，在程序里写成 `calc`，引用之前的行；`by …_den` 只留给原语（构造子、prelude 行、
+  `Λ` 与 relator 的律）。例 `nComp` 由 `Fcomp` 推出。理由：`_den` 引理在 Lean 里重述程序的项，calc 只读程序自己的行。
 - 改名 ✅：`Den` 304facc；旧的 `Dem` 类型 be8198d 删除，名字 `Dem`（`abbrev Dem := Nat → Bool`）现在是环境 `δ` 的类型，`Tm.dem` 读它，保留这个名字（04d6115）；`CRel`（索引中已无此名）；`Rel A B`（`tab` ┃ `lazy` ┃ `bits`）3a00d75，原 `Rel k v` 是 `Tab`；`Tm : Obj → Obj → Type` 没有 `d`，`d` 在环境 `δ` 里 04d6115；`Fn` 96f0426
   （原：去掉 `Den` `Dem` `CRel`，`Rel k v` 改为 `Rel A B`（`tab` ┃ `lazy`），`Tm` 去掉 `d`：做法是 `d` 移入环境 `δ`（tm-minimal-design §5）；`Fn d A B` 仍在 `GenK` 里使用，本文不处理）。
   余下一处：名字 `Dem` 还在。旧类型 `Dem` 已删（be8198d 的记录），04d6115 把同一个名字用作环境 `δ` 的类型（`abbrev Dem := Nat → Bool`，`Rel/Run/Lang/Tm.lean`，`Tm.dem` 的参数）。
