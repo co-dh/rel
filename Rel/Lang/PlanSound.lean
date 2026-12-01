@@ -300,7 +300,7 @@ theorem nodeSound_conv {A B : Obj} (R : Tm A B) (ih : NodeSound R)
   obtain ⟨U, hU, z, hz, hsc⟩ := hrun XR wR
   refine ⟨U, Tab.conv_wf hU wR, fun x y h1 h2 h3 => (Tab.conv_holds hU wR x y).trans (rR y x h2 h1 ?_),
     fun {D rs fg kk out} hR0 hD hfo hkk => ?_⟩
-  · revert h3; obtain ⟨_, _, _ | p⟩ := K <;> exacts [id, fun ⟨i, e1, e2⟩ => ⟨i, e2, e1⟩]
+  · revert h3; obtain ⟨_, _, _ | p⟩ := K <;> first | exact id | exact fun ⟨i, e1, e2⟩ => ⟨i, e2, e1⟩
   · show ∃ fg', Builds abiOf fg fg' (tabB σ D (.conv R) >>= kk) rs out
     rw [tabB]
     refine funTab0C_builds hfo (fun _ => hG D) (hTy _ D) (fun kt ot hk => ?_) hkk
@@ -499,15 +499,23 @@ theorem nodeSound_of
     (hOutl : ∀ {A B : Obj}, NodeSound (.outl : Tm (.prod A B) A))
     (hOutr : ∀ {A B : Obj}, NodeSound (.outr : Tm (.prod A B) B))
     (hComp : ∀ {A B C : Obj} (R : Tm A B) (S : Tm B C), NodeSound R → NodeSound S → NodeSound (.comp R S))
-    (hConv : ∀ {A B : Obj} (R : Tm A B), NodeSound R → NodeSound (.conv R))
+    (hInlC : ∀ {A B : Obj}, NodeSound (Tm.inl (A := A) (B := B)).conv)
+    (hInrC : ∀ {A B : Obj}, NodeSound (Tm.inr (A := A) (B := B)).conv)
+    (hrunC : ∀ {A B : Obj} (X : Tab A B), X.WF → ∃ U, X.conv = .ok U ∧ ConvPre X)
+    (hConvT : ∀ {A B : Obj} (R : Tm A B) σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) →
+      ∀ m D, Typed m (fun _ => True) (nodeB σ D (.conv R)))
     (hMeet : ∀ {A B : Obj} (R S : Tm A B), NodeSound R → NodeSound S → NodeSound (.meet R S))
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hrunU : ∀ {A B : Obj} (X Y : Tab A B), X.WF → Y.WF → ∃ U, X.union Y = .ok U ∧ UnionPre X Y)
     (hJoinT : ∀ {A B : Obj} (R S : Tm A B) σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) →
       (∀ m D, Typed m (fun _ => True) (nodeB σ D S)) → ∀ m D, Typed m (fun _ => True) (nodeB σ D (.join R S)))
     (hDiff : ∀ {A B : Obj} (R S : Tm A B), NodeSound R → NodeSound S → NodeSound (.diff R S))
-    (hLdiv : ∀ {A B C : Obj} (R : Tm A B) (S : Tm A C) (UB : Tm B B) (UC : Tm C C), NodeSound R → NodeSound S →
-      NodeSound UB → NodeSound UC → NodeSound (.ldiv R S UB UC))
+    (hrunL : ∀ {A B C : Obj} (X : Tab A B) (Y : Tab A C) (XB : Tab B B) (XC : Tab C C), X.WF → Y.WF → XB.WF →
+      XC.WF → ∃ U, Tab.ldivSel Tab.ldiv Tab.bitsMax X Y XB XC = .ok U ∧ LdivBitsPre X Y XB XC ∧ CanPre X ∧ CanPre Y)
+    (hLdivT : ∀ {A B C : Obj} (R : Tm A B) (S : Tm A C) (UB : Tm B B) (UC : Tm C C) σ,
+      (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D S)) →
+      (∀ m D, Typed m (fun _ => True) (nodeB σ D UB)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D UC)) →
+      ∀ m D, Typed m (fun _ => True) (nodeB σ D (.ldiv R S UB UC)))
     (hT : TagOff) (h64 : System.Platform.numBits = 64) (hbits : Tab.bitsMax < 2 ^ 32)
     (hLof : ∀ {A B C : Obj}, LdivOfSpec A B C) (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
     (hrunR : ∀ {A B C : Obj} (X : Tab A C) (Y : Tab B C) (XA : Tab A A) (XB : Tab B B), X.WF → Y.WF → XA.WF →
@@ -546,11 +554,12 @@ theorem nodeSound_of
   | outl => exact hOutl
   | outr => exact hOutr
   | comp R S ihR ihS => exact hComp R S ihR ihS
-  | conv R ih => exact hConv R ih
+  | conv R ih => exact nodeSound_convAll R ih hInlC hInrC h63 (hrunC (A := _)) (hConvT R)
   | meet R S ihR ihS => exact hMeet R S ihR ihS
   | join R S ihR ihS => exact nodeSound_join R S ihR ihS hc h63 hrunU (hJoinT R S)
   | diff R S ihR ihS => exact hDiff R S ihR ihS
-  | ldiv R S UB UC i1 i2 i3 i4 => exact hLdiv R S UB UC i1 i2 i3 i4
+  | ldiv R S UB UC i1 i2 i3 i4 =>
+    exact nodeSound_ldiv R S UB UC i1 i2 i3 i4 hT h63 h64 hbits (hCols _) (hrunL (A := _)) (hLdivT R S UB UC)
   | rdiv R S UA UB i1 i2 i3 i4 =>
     exact nodeSound_rdiv R S UA UB i1 i2 i3 i4 hT hc h63 h64 hbits hLof (hCols _) (hrunR (A := _)) hGrR
       (hRdivT R S UA UB)
