@@ -1178,13 +1178,6 @@ theorem Tm.flat_den (ρ : Val) {I A B : Obj} (R : Tm I (.prod A B)) :
     cases (show ((x.2, b'), x.2) = ((x.2, b), x.2) from he); exact h
   · intro h; exact ⟨_, _, ⟨h, rfl⟩, rfl⟩
 
-/-- `⟨X,Y⟩° = π₁X° ∩ π₂Y°`: the converse `convTm` and `convProj` build for a pair; `Embed.denSimp` reads it right
-    to left, so a pair's converse that a row writes and one a law's premise leaves meet in one form. -/
-theorem recip_rpair {α β γ : Type} (X : Core.Rel γ α) (Y : Core.Rel γ β) :
-    (graph Prod.fst ≫ X° ∩ graph Prod.snd ≫ Y°) = (rpair X Y)° :=
-  funext fun _ => funext fun _ => propext
-    ⟨fun ⟨⟨_, e1, h1⟩, ⟨_, e2, h2⟩⟩ => ⟨e1 ▸ h1, e2 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩⟩
-
 /-- **`R × S` is a definition**: `⟨π₁R, π₂S⟩` (`Tm.prod`) means `rprodMap`, each side of a pair through its
     operand (`Rep.rpair_eq_meet_proj` for the pair as a meet of projections). -/
 theorem Tm.prod_den (ρ : Val) {A B C D : Obj} (R : Tm A B) (S : Tm C D) :

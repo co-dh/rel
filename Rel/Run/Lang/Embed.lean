@@ -442,8 +442,6 @@ def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
   let rules ← [`Rel.Core.Rel.comp_assoc, `Rel.Core.Rel.recip_comp, `Rel.Core.Rel.recip_union,
     `Rel.Core.Rel.recip_recip].foldlM (fun s n => s.addConst n) (← denRules)
-  -- and through a pair, into `convTm`'s meet `π₁X° ∩ π₂Y°`
-  let rules ← rules.addConst `Rel.Lang.recip_rpair (inv := true)
   let ctx ← Meta.Simp.mkContext (simpTheorems := #[rules])
   let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
     if let some (_, a, b) := p.eq? then
