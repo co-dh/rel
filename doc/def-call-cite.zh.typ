@@ -39,7 +39,7 @@
 ```
 N(R)     ↦  list(var 0)                                  // 实参是变量：今天已经是体本身（callOf，Elab.lean:1891）
 N(R S)   ↦  (call [2] `N none [] (list(var 2))) · (R S)   // 实参不是变量：call 节点，体读变量 2，实参绑在 2 上
-⟦(call [k] c cv os b) · x⟧ρ = ⟦b⟧(args [k] [⟦x⟧ρ])       // Den.lean:989、1000：call 的含义是「体在实参下」，c cv os 不进含义
+⟦(call [k] c cv os b) · x⟧ρ = ⟦b⟧(args [k] [⟦x⟧ρ])       // Den.lean:989、1000；c cv os 不进含义
 ```
 
 第二行是 `#check cylinderList.proof.nComp` 打印出的项（`/data/tmp/defcall/Probe.lean`）。同一个定义的两次使用得到两种项，
@@ -77,7 +77,7 @@ N(R S)   ↦  (call [2] `N none [] (list(var 2))) · (R S)   // 实参不是变�
 #tbl(c-run, (auto, 1.4fr, 1fr), ([用途], [事实], [位置]),
   [实参只算一次], [`Tm.gen` 对带实参的 call 是 `b.code (Code.args η ks xs ds)`：体的代码在每个使用处各生成一次，实参先算好再绑到 `ks`。
     即 call 是 `let`，不是「编译一次的函数」],
-    [`TmGen.lean:432–435`、`445`；架构 §1「开项…每次绑定只算一次」],
+    [`TmGen.lean:432–434`、`445`；架构 §1「开项…每次绑定只算一次」],
   [闭值的共享槽], [零元 call `call [] c …` 且 `c.slot?`：整个程序算一次，从表里读],
     [`TmGen.lean:433`；`EmitC.lean:2384–2386`],
   [含义], [无：`⟦call⟧` 就是体的含义，`c cv os` 不参与],
@@ -111,7 +111,7 @@ N(R S)   ↦  (call [2] `N none [] (list(var 2))) · (R S)   // 实参不是变�
 
 = 推荐：读参数至多一次的定义，使用处就是展开
 
-#card(c-syn, [规则 L])[带参数的定义的一次使用建成 call 节点，当且仅当体把某个参数读了不止一次；否则使用处的项是展开。
+#card(c-syn, [规则 L])[带参数的定义、以及 `where x ≜ e` 的名字 `x`（同一个 `callOf`，`Elab.lean:2150–2154`），一次使用建成 call 节点，当且仅当体把某个参数读了不止一次；否则使用处的项是展开。
   「读的次数」在建好的体（`Tm`）上数：参数变量 `k` 的每个 `var k` 记 1，位于 `fold` `foldr` `μ` `ν` `hylo` 之下的记 2
   （这些节点每轮读一次它的部分）。零元定义不受影响（它的 call 是共享槽）。]
 
@@ -128,10 +128,13 @@ N(R S)   ↦  (call [2] `N none [] (list(var 2))) · (R S)   // 实参不是变�
 == 项里不再有这个 call，失去什么
 
 #tbl(c-run, (auto, 1.6fr), ([方面], [结论]),
-  [codegen 的共享], [无：带实参的 call 本来就在每个使用处生成体的代码（`TmGen.lean:435`）；实参按规则 L 只被读一次。少一次 `Code.args` 绑定],
+  [codegen 的共享], [无：带实参的 call 本来就在每个使用处生成体的代码（`TmGen.lean:445`）；实参按规则 L 只被读一次。少一次 `Code.args` 绑定],
   [plan（`relc plan`）], [少一层 `argB` 的参数绑定（`EmitC.lean:2387`）；有线性定义的程序，`TestCompile` 的 pin 会变，按惯例由 master 的 compile-diff 重新 pin],
   [打印], [`print` `test` 打印的是值，不是项；`certify` 的错误里 `ppExpr` 出的项变短],
   [错误信息], [展开由 `build δ alt` 建，与已有的四种回退同一条路，位置是体自己的位置（引入的定义经 `q.at p` 落在使用处）；没有新的信息路径],
+  [项的大小与 elaboration 时间], [体在每个使用处复制一份（今天带实参的 call 也把体内联在项里，见 §0 打印出的 `call [2] N … (list(var 2))`）；
+    引入的定义是否以常量引用体未核实，清扫时比较各模块的编译时间，变慢的列进交接（变慢的改动不合并）],
+  [项的相等（`Expand.lean:1358–1359`）], [call 按名字比较、不看体；展开后按结构比较，更严格，不会把不同的体判成相同],
   [`relatorLaws`], [不受影响：它按语法读程序的 `Expr`（`Expand.lean:914`），不读 `Tm`],
   [`≜ N` 步], [两边成为同一个项，`Meta.isDefEq` 即 `rfl`（`Embed.lean:656`）],
   [REL-INFO 的名字索引], [`Tm` 从来不是名字的索引：变量实参的使用、导出的 relator、有 fused 行的定义今天就不在项里留名字。
@@ -159,7 +162,8 @@ N(R S)   ↦  (call [2] `N none [] (list(var 2))) · (R S)   // 实参不是变�
 = 测试（`Rel/Lang/TestFixObj.lean`，接在 `objRelator` 之后，第 148 行后）
 
 ```
-theorem Tm.meetLe_den (ρ : Val) : Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm A B).meet (Tm.var 1))) (Tm.den ρ (Tm.var 0 : Tm A B))
+theorem Tm.meetLe_den (ρ : Val) :
+    Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm A B).meet (Tm.var 1))) (Tm.den ρ (Tm.var 0 : Tm A B))
 
 open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program defCallCite where
@@ -169,13 +173,13 @@ rel_program defCallCite where
     theorem nMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then N(R) ⊑ N(S) by Rel.Lang.Tm.nMono_den
     theorem nConv(R : A ⟶ B) : N(R°) = N(R)° by Rel.Lang.Tm.nConv_den
     theorem nId : N(𝟙) = 𝟙 by Rel.Lang.Tm.nId_den
-    theorem nFuse(R : A ⟶ B, S : B ⟶ D) : N(R) N(S) = N(R S) by Rel.Lang.Tm.Fcomp_den     -- a：陈述在 list 上的引理
+    theorem nFuse(R : A ⟶ B, S : B ⟶ D) : N(R) N(S) = N(R S) by Rel.Lang.Tm.Fcomp_den   -- a
     theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.TestFixObj.Tm.meetLe_den
-    theorem nUnder(R : A ⟶ B, S : A ⟶ B) : N(R ∩ S) ⊑ N(R) := calc                        -- c：⊑ 穿过 N(·)
+    theorem nUnder(R : A ⟶ B, S : A ⟶ B) : N(R ∩ S) ⊑ N(R) := calc   -- c
       N(R ∩ S)
         ⊑ := meetLe(R, S)
       N(R)
-    theorem nStep(R : A ⟶ B, S : B ⟶ D) : N(R) N(S) = N(R S) := calc                      -- b：无实参的 calc 引用
+    theorem nStep(R : A ⟶ B, S : B ⟶ D) : N(R) N(S) = N(R S) := calc   -- b
       N(R) N(S)
         = := Fcomp
       N(R S)
@@ -191,12 +195,19 @@ rel_program defCallCite where
 + 读本文 §4–§6 与 `Elab.lean:1883–1905`、`3231–3278`。不改 `Embed.lean`。不用 `sorry`、不抬 `maxHeartbeats`。
 + 做 §5 的步 1、2a，建 `Rel.Run.Lang.Elab` 与它的测试；加 §6 的 `Tm.uses` 的 `#guard`。提交。
 + 做步 3 中 `N` 的四条引理，建 `Rel.Lang.Laws.EstPoly`、`Rel.Programs.CylinderList`、`Rel.Lang.TestFixObj`（含 §6 的新程序）。提交。
-+ 做步 2b。然后逐个建 `Rel/Programs/` 与 `Rel/Programs/Aop/` 下有 `by Rel.Lang.Tm.` 行的 56 个程序模块，把失败的行列成表：
-  每条是「线性定义的 call 形状引理」，把引理改述在体上（去掉 call 与 `{k c cv os}`，证明里去掉展开 call 的那一步），不改程序、不改匹配器。
++ 做步 2b。然后由实现者自己在 worktree 里做一次清扫（`Elab` 的改动使下游全部重编，所以是一个后台 `cap` 任务，不是逐个前台命令；
+  步 2a 一项就已经改变每个本程序内的使用，所以清扫不能省）。要建的模块从 index 取，不凭文件名：
+  - 全部程序模块（`Rel.Programs.*`）；
+  - 用到 `Rel.Lang.Tm.call` 的模块（index 今天 35 个：手写 call 形状的引理、其前提钉住 call 的体的引理如 `corCall_den` 的 `ht`、
+    钉住项形状的测试如 `GenSoundTest` `TestFixCata`）；
+  - 程序之外引用 `Rel.Programs.%.proof.%` 的 Lean 模块（index 今天 1 个：`Rel.Lang.PrefixCata`，第 23、201–207、230 行）。
+  把失败的行列成表。属于「线性定义（含 `where` 名字）的 call 形状陈述」的：
+  把引理改述在体上（去掉 call 与 `{k c cv os}`，证明里去掉展开 call 的那一步），不改程序、不改匹配器。
   候选（陈述里含 `Tm.call` 的引理）：`oplusCall_den`（`PreludeOplus.lean:19`）、`corCall_den` 等（`AopA6_6e_Quicksort.lean:34–185`）、
   `cfilterCall_iff` `condCall_iff` 等（`AopA1_7_Pointfree.lean:87–265`）、`allCall_ldiv_den` `anyCall_pullCall_den`（`Along.lean:147–172`）、
   `cutCall_den`（`PreludeTakeDrop.lean:216`）；`permCall_den` `fold1Call_den` 的参数在 `fold` 之下，按规则 L 仍是 call，不应失败。
-+ 某条失败不属于这一类（展开后值变了、`build δ alt` 报错、`test` 行变红）：停下，把那一行与错误原文写进交接，不绕过。
++ `build δ alt` 报错时错误照原文传出，不回退成 call（展开就是调用的含义，架构 §1）；已有程序因此不能建的，不改程序，列进交接。
+  展开后 `test` 行的值变了：停下，把那一行与两个值写进交接。
 + 步 4 的文档两处。每步跑 pointfree、decode、listban、axioms 四个便宜的 gate；`TestCompile` 与 `make check` 留给 master。
 + 交接：各步的 sha、改述的引理清单、pin 变了的程序清单。
 
@@ -204,5 +215,7 @@ rel_program defCallCite where
 
 - 展开的范围，二选一：*A*（推荐）规则 L，读参数至多一次的定义都展开，运行的项也随之变，改述的引理数要到 §7 第 4 步才量得出；
   *B* 只展开 alias（体恰是一行作用在全部参数上），只动 `N` 的四条引理，但下一个线性定义要再改一次。
+- 实测与预测：实测的只有两件，`nComp` 的项是 call（`#check`），p2wip 在未改的 master 上第一条错误是 `Type mismatch`。
+  症状 b、c 与规则 L 的波及范围是读代码得出的预测。
 - 未核实、由 §7 第 4 步的构建回答的两点：规则 L 在别的程序上打断多少条引理；`fold` 之下的读是否真的每轮重算（本文按「是」保守计 2，
   若「否」可以放宽，不影响 `N`）。
