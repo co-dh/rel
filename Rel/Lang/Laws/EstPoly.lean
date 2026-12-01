@@ -724,29 +724,6 @@ theorem Tm.lpComp_den {A A' A'' B B' B'' : Obj} {R : Tm A A'} {S : Tm B B'} {T :
       exact ⟨_, (Tm.lpMap_inr ρ R S a b _).2 ⟨a', b', h1, h2, rfl⟩,
         (Tm.lpMap_inr ρ T U a' b' _).2 ⟨a'', b'', h3, h4, rfl⟩⟩
 
-/-- `lpComp` with `𝟙` in the first place on the right, `L⁺(R,S) L⁺(𝟙,U) = L⁺(R, S U)`: a calc cites it where a
-    bare `𝟙` argument leaves the citation's object open. -/
-theorem Tm.lpCompR_den {A A' B B' B'' : Obj} {R : Tm A A'} {S : Tm B B'} {U : Tm B' B''} (ρ : Val) :
-    ((Tm.lpMap R S).comp (Tm.lpMap (Tm.id : Tm A' A') U)).den ρ = (Tm.lpMap R (S.comp U)).den ρ := by
-  rw [Tm.lpComp_den]
-  funext x z
-  apply propext
-  have hR : (R.comp Tm.id).den ρ = R.den ρ := by rw [Tm.den_comp_eq]; exact Core.Rel.comp_id _
-  rcases x with a | ⟨a, b⟩
-  · rw [Tm.lpMap_inl, Tm.lpMap_inl, hR]
-  · rw [Tm.lpMap_inr, Tm.lpMap_inr, hR]
-
-/-- `lpComp` with `𝟙` in the first place on the left, `L⁺(𝟙,U) L⁺(R,S) = L⁺(R, U S)`. -/
-theorem Tm.lpCompL_den {A A' B B' B'' : Obj} {R : Tm A A'} {S : Tm B' B''} {U : Tm B B'} (ρ : Val) :
-    ((Tm.lpMap (Tm.id : Tm A A) U).comp (Tm.lpMap R S)).den ρ = (Tm.lpMap R (U.comp S)).den ρ := by
-  rw [Tm.lpComp_den]
-  funext x z
-  apply propext
-  have hR : (Tm.id.comp R).den ρ = R.den ρ := by rw [Tm.den_comp_eq]; exact Core.Rel.id_comp _
-  rcases x with a | ⟨a, b⟩
-  · rw [Tm.lpMap_inl, Tm.lpMap_inl, hR]
-  · rw [Tm.lpMap_inr, Tm.lpMap_inr, hR]
-
 theorem Tm.mapRow_den (ρ : Val) {A B : Obj} (R : Tm A B) :
     ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R).den ρ = mapDen (R.den ρ) := by
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow]
@@ -775,45 +752,6 @@ theorem Tm.domLpId_den (ρ : Val) {A B C : Obj} (X : Tm (.sum A (.prod A B)) C) 
   constructor
   · rintro ⟨b, ⟨rfl, -⟩, h⟩; exact h
   · intro h; exact ⟨x, ⟨rfl, x, rfl, rfl⟩, h⟩
-
-/-- **`zipFLax`** at both places: `L⁺(N(R),N(S)) zipF ⊑ zipF N(L⁺(R,S))`; `zip` pairs positions, `N` keeps lengths. -/
-theorem Tm.zipFLax2_den {A A' B B' : Obj} {R : Tm A A'} {S : Tm B B'} (ρ : Val) :
-    Core.Rel.le
-      (Tm.den ρ ((Tm.lpMap ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)
-        ((Tm.prim mapRow : Tm (.arr B) (.arr B')).arg S)).comp (Tm.zipFOf A' B')))
-      (Tm.den ρ ((Tm.zipFOf A B).comp
-        ((Tm.prim mapRow : Tm (.arr (.sum A (.prod A B))) (.arr (.sum A' (.prod A' B')))).arg (Tm.lpMap R S)))) := by
-  have hz : ∀ {X Y : Obj} (x : (Obj.sum (.arr X) (.prod (.arr X) (.arr Y))).El) zs, (Tm.zipFOf X Y).den ρ x zs ↔
-      zs = (match x with | .inl xs => xs.map Sum.inl | .inr (xs, ys) => (xs.zip ys).map Sum.inr) := by
-    intro X Y x zs
-    rcases x with xs | ⟨xs, ys⟩ <;>
-      simp [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp, Core.Rel.union, Core.Rel.recip,
-        Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] <;> exact mapDen_graph _ _ _
-  refine Core.Rel.le_iff.2 fun x zs h => ?_
-  rw [Tm.den_comp_eq, Core.Rel.comp_apply] at h ⊢
-  obtain ⟨y, hy, hzs⟩ := h
-  rw [hz] at hzs
-  subst hzs
-  rcases x with xs | ⟨xs, ys⟩
-  · obtain ⟨_, h1, rfl⟩ := (Tm.lpMap_inl ρ _ _ xs y).1 hy
-    rw [Tm.mapRow_den, mapDen_all2] at h1
-    refine ⟨xs.map Sum.inl, (hz _ _).2 rfl, ?_⟩
-    first | rw [Tm.mapRow_den, mapDen_all2] | rw [mapDen_all2]
-    clear hy
-    induction h1 with
-    | nil => exact .nil
-    | cons hab _ ih => exact .cons ((Tm.lpMap_inl ρ _ _ _ _).2 ⟨_, hab, rfl⟩) ih
-  · obtain ⟨xs', ys', h1, h2, rfl⟩ := (Tm.lpMap_inr ρ _ _ xs ys y).1 hy
-    rw [Tm.mapRow_den, mapDen_all2] at h1 h2
-    refine ⟨(xs.zip ys).map Sum.inr, (hz _ _).2 rfl, ?_⟩
-    first | rw [Tm.mapRow_den, mapDen_all2] | rw [mapDen_all2]
-    clear hy
-    induction h1 generalizing ys ys' with
-    | nil => exact .nil
-    | cons hab _ ih =>
-      cases h2 with
-      | nil => exact .nil
-      | cons hcd h2 => exact .cons ((Tm.lpMap_inr ρ _ _ _ _ _).2 ⟨_, _, hab, hcd, rfl⟩) (ih _ _ h2)
 
 /-- `R ∩ S ⊑ R`. -/
 theorem Tm.meetLe_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Core.Rel.le (Tm.den ρ (R.meet S)) (Tm.den ρ R) :=

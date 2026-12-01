@@ -413,16 +413,9 @@ def denRules : MetaM Meta.SimpTheorems := do
   -- a call is its body read under its arguments (`Tm.den`'s `call` and `argDen`), where a converse's operand
   -- elaborates as `𝟙 ≫ S`: so a definition applied inline and called mean one relation once `𝟙 ≫` is dropped
   rules ← rules.addConst `Rel.Core.Rel.id_comp
+  -- and `R 𝟙` is `R` alike: a citation at a bare `𝟙` (`lpComp(R, S, 𝟙, U)`) leaves `R 𝟙` where the step has `R`
+  rules ← rules.addConst `Rel.Core.Rel.comp_id
   pure rules
-
-/-- `a = b` for two denotations that differ only in how a composition is bracketed (a `≜` step unfolds a definition
-    into a chain written flat): both sides simplified by `denRules` and `comp_assoc`. -/
-def denAssocEq (a b : Lean.Expr) : MetaM (Option Lean.Expr) := do
-  let ctx ← Meta.Simp.mkContext (simpTheorems := #[← (← denRules).addConst `Rel.Core.Rel.comp_assoc])
-  let (ra, _) ← Meta.simp a ctx
-  let (rb, _) ← Meta.simp b ctx
-  unless ← Meta.isDefEq ra.expr rb.expr do return none
-  some <$> Meta.mkEqTrans (← ra.getProof) (← Meta.mkEqSymm (← rb.getProof))
 
 /-- `e` with every object-valued part (an `Obj`, a `List Obj`, a `PF Obj b`) evaluated: whnf to a constructor, whose
     arguments are evaluated in turn; a part stuck on an object variable (`σ[k]?` of a free `σ`) fully reduced.
@@ -442,11 +435,14 @@ def objNorm (e : Lean.Expr) : MetaM Lean.Expr := do
     if (← getEnv).isConstructor c then return .visit w
     return .done (← Meta.reduce w))
 
-/-- A denotation simplified by `denRules` and `comp_assoc`, its objects first brought to one spelling (`objNorm`); a
-    side condition on objects by defeq, else by `decide` or the default simp set. -/
+/-- A denotation simplified by `denRules` and `comp_assoc`, `°` pushed through `;` and `∪` (a row's `L⁺(R,S)°` elaborates
+    pushed, `convTm`, where a law's `G°` at `G := L⁺(R,S)` reads the whole relation conversed), its objects first brought
+    to one spelling (`objNorm`); a side condition on objects by defeq, else by `decide` or the default simp set. -/
 def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
-  let ctx ← Meta.Simp.mkContext (simpTheorems := #[← (← denRules).addConst `Rel.Core.Rel.comp_assoc])
+  let rules ← [`Rel.Core.Rel.comp_assoc, `Rel.Core.Rel.recip_comp, `Rel.Core.Rel.recip_union,
+    `Rel.Core.Rel.recip_recip].foldlM (fun s n => s.addConst n) (← denRules)
+  let ctx ← Meta.Simp.mkContext (simpTheorems := #[rules])
   let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
     if let some (_, a, b) := p.eq? then
       -- The caller and the citation can express the same object with different substitutions.
@@ -462,6 +458,15 @@ def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   if e' == e then return r
   -- the proof is about `e'`; stated about `e`, which it is definitionally, so a caller's `Eq.mp` meets its own term
   return { r with proof? := some (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e r.expr)) }
+
+/-- `a = b` for two denotations that differ only in how a composition is bracketed (a `≜` step unfolds a definition
+    into a chain written flat): both sides read by `denSimp`, whose discharger drops a product's guard (`R×S` against
+    the relator's `⟨π₁R, π₂S⟩`, `Tm.prodUni_dom_comp_den`), which a simp without one leaves. -/
+def denAssocEq (a b : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  let ra ← denSimp a
+  let rb ← denSimp b
+  unless ← Meta.isDefEq ra.expr rb.expr do return none
+  some <$> Meta.mkEqTrans (← ra.getProof) (← Meta.mkEqSymm (← rb.getProof))
 
 /-- Use syntactic (reducible) equality first, then expose the denotation equations and evaluate typed variable lookups,
     reading compositions modulo bracketing (`comp_assoc`): a chain is written flat, so a law's `A B` with `B` a chain
@@ -724,6 +729,11 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     let arity := if generic then 2 else 1
     let some ρ := args[arity - 1]? | throwError "rel_program: theorem {t} has no valuation binder"
     let premises := args.extract arity args.size
+    -- an object variable no side of the statement, a premise or a step names, only a citation's argument (`inl :
+    -- B ⟶ B + ?` in `Fcomp(R, inl)`): the citation chooses it, so it is a metavariable the match assigns
+    let named := (cert.statement :: cert.premises ++ cert.links.map (·.sides)).flatMap
+      fun (_, _, _, _, _, _, ⟨A, B, r, s⟩) => Expand.termAtoms ⟨A, B, r⟩ ++ Expand.termAtoms ⟨A, B, s⟩
+    let objAt (σ : Lean.Expr) (o : Obj) := mkApp3 (mkConst ``Rel.Obj.inst) (toExpr cert.ph) σ (Expand.oE o)
     -- the chain so far and whether its proof is `⊑` (else `=`)
     let mut acc : Option (Lean.Expr × Bool) := none
     for (q, isEq, _, w) in steps do
@@ -741,19 +751,28 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
           if isEq then pure r else leOfEq r
         | some c =>
           let subst := !l.args.isEmpty
-          let mut ρ' := ρ
-          for (⟨A, B, x⟩, k) in l.args.zipIdx do
-            let (a, b, den) ← termAt ρ σ cert.ph q s!"argument {k + 1} of {why w}" A B x
-            ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, a, b, den]
           -- an object the citation's arguments and the step's whole type leave open (`citationArgs`: the `𝟙` of
           -- `(𝟙×A)(𝟙×B)` cited on a part) is a metavariable the match assigns, else its placeholder
           let mut opens : List (Lean.Expr × QAtomicType) := []
+          -- the caller's objects, each variable only the arguments name a metavariable of this citation
+          let mut σa := σ
+          if let (true, some σ) := (subst, σ) then
+            let os ← cert.ph.mapM fun a => do
+              if named.contains a then return (objAt σ (.atom a), none)
+              let m ← Meta.mkFreshExprMVar (mkConst ``Rel.Obj)
+              return (m, some (m, a))
+            opens := os.filterMap (·.2)
+            σa := some (← Meta.mkListLit (mkConst ``Rel.Obj) (os.map (·.1)))
+          let mut ρ' := ρ
+          for (⟨A, B, x⟩, k) in l.args.zipIdx do
+            let (a, b, den) ← termAt ρ σa cert.ph q s!"argument {k + 1} of {why w}" A B x
+            ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, a, b, den]
           let mut σ' := σ
           if subst then
             let mut os := #[]
             for (o, ph) in l.objects do
-              match o, σ with
-              | some o, some σ => os := os.push (mkApp3 (mkConst ``Rel.Obj.inst) (toExpr cert.ph) σ (Expand.oE o))
+              match o, σa with
+              | some o, some σ => os := os.push (objAt σ o)
               | some o, none => os := os.push (Expand.oE o)
               | none, _ =>
                 let m ← Meta.mkFreshExprMVar (mkConst ``Rel.Obj)
