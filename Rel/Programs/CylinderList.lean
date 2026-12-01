@@ -26,7 +26,7 @@ rel_program cylinderList where
 
     moves : N(α) ⟶ P(N(α)) ≜ Λ(up ∪ 𝟙 ∪ down)                          -- NA ⟶ PNA, p.180: the set {up x, x, down x}
     union : P(P(α)) ⟶ P(α) ≜ Λ(∋ ∋)                                    -- PPX ⟶ PX
-    trans : L(N(α)) ⟶ N(P(α)) ≜ ⦇F(τ), zip F(cons setify)⦈            -- PNX ⟶ NPX, p.180: component k = the set of k-th components
+    trans : P(N(α)) ⟶ N(P(α)) ≜ ⦇nil, e ∪ ((𝟙 − dom(e)) zip F(snoc setify))⦈ where e ≜ (nil°×𝟙) π₂ F(τ)   -- PNA ⟶ NPA, p.180: component k = the set of k-th components; the first row starts the columns
     zipF : NE(N(α),N(β)) ⟶ N(NE(α,β)) ≜ [F(inl), zip F(inr)]          -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
     cp : NE(α,P(β)) ⟶ P(NE(α,β)) ≜ Λ(NE(𝟙,∋))                          -- Λ(F(𝟙,∋)), p.126, 181
     al : NE(α,L(α)) ⟶ L(α) ≜ α(NE(α,L(α)), L(α))                       -- α = [τ, cons], p.179
@@ -66,7 +66,8 @@ rel_program cylinderList where
     theorem lamLax(G : γ ⟶ α, φ : α ⟶ β, ψ : γ ⟶ δ, S : δ ⟶ β) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamLax_den
     theorem movesLax(S : α ⟶ β) : F(S) moves ⊑ moves P(F(S)) by Rel.Lang.Tm.movesLaxP_den
     theorem pEst(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ union est(S) by Rel.Lang.Tm.pEst_den
-    theorem transLax(S : α ⟶ β) : P(F(S)) trans ⊑ trans F(P(S)) by Rel.Lang.Tm.transLax_den
+    theorem transLax(S : α ⟶ β) : moves P(F(S)) trans ⊑ moves trans F(P(S)) by Rel.Lang.Tm.transLax_den
+    theorem transSet : moves P(𝟙) trans = moves trans by True.intro
     theorem zipFLax(S : β ⟶ γ) : NE(𝟙,F(S)) zipF ⊑ zipF F(NE(𝟙,S)) by Rel.Lang.Tm.zipFLax_den
     theorem alpha713 if NE(𝟙,R) ⊑ al R al° then NE(𝟙,est(R)) al ⊑ cp E(al) est(R) by Rel.Lang.Tm.alpha713_den
     theorem neLax(w : α ⟶ β, S : α×β ⟶ β, w' : α ⟶ γ, S' : α×γ ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den

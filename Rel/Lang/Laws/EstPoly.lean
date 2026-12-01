@@ -6,7 +6,8 @@ import Rel.Lang.PreludeSetify
     relator `P(S) = (∋ S)/∋ ∩ ((∋ S°)/∋)°` of the program's definition, a set held as a strictly ascending array:
 
 * `Tm.pEst_den`: `S S ⊑ S` gives `P(est(S)) est(S) ⊑ union est(S)`, `union = Λ(∋ ∋)`;
-* `Tm.transLax_den`: `P(F(S)) trans ⊑ trans F(P(S))`, `trans = ⦇F(τ), zip F(cons setify)⦈` on the rows. -/
+* `Tm.transLax_den`: `moves P(F(S)) trans ⊑ moves trans F(P(S))`, `trans = ⦇nil, e ∪ ((𝟙 − dom(e)) zip F(snoc setify))⦈`
+  on a set of rows, `e = (nil°×𝟙) π₂ F(τ)`; `Tm.transSet_den`: on the range of `moves` its result reads the set only. -/
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
@@ -102,161 +103,11 @@ theorem Tm.pEst_den {B : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} 
   simp only [Tm.den, Tm.pCall_den, Tm.est_den]
   exact key
 
-/-- `fold1(w, S)` as a call whose arguments are the variables `k`, `k+1` (`Tm.fold1Call` is the case `k = 2`). -/
-def Tm.fold1CallAt (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (w : Tm A B)
-    (S : Tm (.prod A B) B) : Tm (.arr A) B :=
-  .arg (.arg (.call [k, k + 1] c cv os
-    (.comp (.foldr (Tm.ran (.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) (Tm.inl : Tm .one (.sum .one B))))
-      (.comp (.join (.comp (.comp (.pair (.comp .outl .id) (.comp .outr (.conv .inl))) .outl) (.var k : Tm A B))
-        (.comp (.pair (.comp .outl .id) (.comp .outr (.conv .inr))) (.var (k + 1) : Tm (.prod A B) B))) .inr))
-      (.conv .inr))) w) S
-
-theorem Tm.fold1CallAt_den (ρ : Val) (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (w : Tm A B)
-    (S : Tm (.prod A B) B) : (Tm.fold1CallAt k c cv os w S).den ρ = (Tm.fold1Of w S).den ρ := by
-  simp only [Tm.fold1CallAt, Tm.fold1Of, Tm.fold1Step, Tm.ran, Tm.den, Tm.argDen, Val.args, ↓Tm.uni_one_comp,
-    Core.Rel.comp_assoc]
-  simp [Val.bind_apply, Val.bind_ne]
-
-/-- `trans ≜ ⦇F(τ), zip F(cons setify)⦈` on the rows: the base `F(τ)` and the step `zip F(cons setify)`. -/
-abbrev Tm.transW (B : Obj) : Tm (.arr B) (.arr (.arr B)) :=
-  (Tm.prim mapRow : Tm (.arr B) (.arr (.arr B))).arg (Tm.prim (rowOf "τ") : Tm B (.arr B))
-abbrev Tm.transS (B : Obj) : Tm (.prod (.arr B) (.arr (.arr B))) (.arr (.arr B)) :=
-  (Tm.prim (rowOf "zip") : Tm (.prod (.arr B) (.arr (.arr B))) (.arr (.prod B (.arr B)))).comp
-    ((Tm.prim mapRow : Tm (.arr (.prod B (.arr B))) (.arr (.arr B))).arg
-      ((Tm.prim (rowOf "cons") : Tm (.prod B (.arr B)) (.arr B)).comp (Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B))))
-
-/-- The call of `trans` the program elaborates. -/
-def Tm.transCall (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (B : Obj) :
-    Tm (.arr (.arr B)) (.arr (.arr B)) := Tm.fold1CallAt k c cv os (Tm.transW B) (Tm.transS B)
-
-/-- `F(τ)` wraps each element of a row alone. -/
-theorem Tm.transW_den (ρ : Val) (ys : List B.El) (ws : List (List B.El)) :
-    (Tm.transW B).den ρ ys ws ↔ ws = ys.map fun a => [a] := by
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_tau]
-  exact mapDen_graph (A := B) (B := .arr B) (fun a => [a]) ys ws
-
-/-- `zip F(cons setify)` on `(y, c)`: each position's elements joined as the set `setify (y[t] :: c[t])`. -/
-theorem Tm.transS_den (ρ : Val) (y : List B.El) (c : List (List B.El)) (zs : List (List B.El)) :
-    (Tm.transS B).den ρ (y, c) zs ↔ ∃ z, z = y.zip c ∧ mapDen (A := .prod B (.arr B)) (B := .arr B) (graph (fun p : Obj.El (.prod B (.arr B)) => p.1 :: p.2) ≫
-      lamDen memDen) z zs := by
-  have hs : Prim.den (rowOf "setify") (.arr B) (.arr B) [] = lamDen memDen :=
-    funext fun a => funext fun b => propext (Tm.setifyDef_row ρ a b).symm
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.comp, Prim.den_zip, Prim.den_cons, hs]
-  exact Iff.rfl
-
-/-- What `trans yss = zs` says of the rows: `yss` is non-empty, `zs` as long as the shortest row, and `zs[t]` the set (a
-    strictly ascending array) of the `t`-th entries of the rows. -/
-def TransCols (yss zs : List (List B.El)) : Prop :=
-  yss ≠ [] ∧ (∀ t, t < zs.length ↔ ∀ ys ∈ yss, t < ys.length) ∧
-    ∀ t (h : t < zs.length), (zs[t]'h).Pairwise B.lt ∧ ∀ c, c ∈ zs[t]'h ↔ ∃ ys ∈ yss, ys[t]? = some c
-
-theorem transCols_of_fold1 (ρ : Val) : ∀ (yss zs : List (List B.El)),
-    (Tm.fold1Of (Tm.transW B) (Tm.transS B)).den ρ yss zs → TransCols yss zs
-  | [], zs, h => absurd h (Tm.fold1Of_nil (A := .arr B) (B := .arr (.arr B)) ρ (Tm.transW B) (Tm.transS B) zs)
-  | y :: r, zs, h => by
-    rcases (Tm.fold1Of_cons (A := .arr B) (B := .arr (.arr B)) ρ (Tm.transW B) (Tm.transS B) y r zs).1 h with
-      ⟨rfl, hw⟩ | ⟨c, hc, hS⟩
-    · rw [Tm.transW_den] at hw
-      subst hw
-      refine ⟨by simp, fun t => by simp, fun t ht => ⟨by simp, fun c => ?_⟩⟩
-      simp only [List.length_map] at ht
-      simp [List.getElem?_eq_getElem ht, eq_comm]
-    · obtain ⟨hne, hlen, hcol⟩ := transCols_of_fold1 ρ r c hc
-      obtain ⟨z, rfl, hz⟩ := (Tm.transS_den ρ y c zs).1 hS
-      obtain ⟨hl, hrel⟩ := (mapDen_iff _ _ _).1 hz
-      simp only [List.length_zip] at hl
-      refine ⟨by simp, fun t => ?_, fun t ht => ?_⟩
-      · rw [hl, List.forall_mem_cons, Nat.lt_min, hlen]
-      · have ht1 : t < y.length := by omega
-        have ht2 : t < c.length := by omega
-        obtain ⟨m, rfl, hlam⟩ := hrel t (by simp; omega) ht
-        obtain ⟨hp, hm⟩ := (lamDen_iff _ _ _).1 hlam
-        refine ⟨hp, fun d => ?_⟩
-        simp only [List.getElem_zip] at hm
-        rw [hm d]
-        simp only [memDen, listMem, List.mem_cons]
-        constructor
-        · rintro (rfl | hd)
-          · exact ⟨y, .inl rfl, List.getElem?_eq_getElem ht1⟩
-          · obtain ⟨ys, hys, h⟩ := ((hcol t ht2).2 d).1 hd
-            exact ⟨ys, .inr hys, h⟩
-        · rintro ⟨ys, hys, hy⟩
-          rcases hys with rfl | hys
-          · rw [List.getElem?_eq_getElem ht1] at hy
-            exact .inl (Option.some.inj hy).symm
-          · exact .inr (((hcol t ht2).2 d).2 ⟨ys, hys, hy⟩)
-
 /-- `F(T)` has an image of `l` where `T` has one at each member. -/
 theorem mapDen_exists (T : Core.Rel (Obj.El A) (Obj.El B)) (l : List A.El) (h : ∀ a ∈ l, ∃ b, T a b) :
     ∃ ws : List B.El, mapDen T l ws :=
   ⟨l.attach.map fun a => Classical.choose (h a.1 a.2), (mapDen_iff _ _ _).2 ⟨by simp, fun t ht ht' => by
     simpa using Classical.choose_spec (h (l[t]'ht) (List.getElem_mem ht))⟩⟩
-
-/-- `trans` has an image of every non-empty list of rows: `setify` is total (`lamDen_total`). -/
-theorem fold1_exists_trans (ρ : Val) : ∀ yss : List (List B.El), yss ≠ [] →
-    ∃ zs, (Tm.fold1Of (Tm.transW B) (Tm.transS B)).den ρ yss zs
-  | [], h => absurd rfl h
-  | y :: r, _ => by
-    by_cases hr : r = []
-    · subst hr
-      exact ⟨y.map fun a => [a], (Tm.fold1Of_cons (A := .arr B) (B := .arr (.arr B)) ρ (Tm.transW B) (Tm.transS B)
-        y [] _).2 (.inl ⟨rfl, (Tm.transW_den ρ y _).2 rfl⟩)⟩
-    · obtain ⟨c, hc⟩ := fold1_exists_trans ρ r hr
-      obtain ⟨zs, hz⟩ := mapDen_exists (A := .prod B (.arr B)) (B := .arr B)
-        (graph (fun p : Obj.El (.prod B (.arr B)) => p.1 :: p.2) ≫ lamDen memDen) (y.zip c) fun p _ => by
-        obtain ⟨s, hs⟩ := lamDen_total (memDen (A := B)) (p.1 :: p.2) (p.1 :: p.2) (fun b hb => hb)
-          (fun b c _ _ h => Obj.key_inj B b c h)
-        exact ⟨s, _, rfl, hs⟩
-      exact ⟨zs, (Tm.fold1Of_cons (A := .arr B) (B := .arr (.arr B)) ρ (Tm.transW B) (Tm.transS B) y r zs).2
-        (.inr ⟨c, hc, (Tm.transS_den ρ y c zs).2 ⟨_, rfl, hz⟩⟩)⟩
-
-/-- **`transLax`** as the program elaborates it, `S` the variable `0`: `P(F(S)) trans ⊑ trans F(P(S))`. -/
-theorem Tm.transLax_den {A B : Obj} {k₁ k₂ k₃ : Nat} {c₁ c₂ c₃ : Lean.Name}
-    {cv₁ cv₂ cv₃ : Option Lean.Name} {os₁ os₂ os₃ : List Obj} (ρ : Val) :
-    Core.Rel.le
-      (Tm.den ρ ((Tm.pCall k₁ c₁ cv₁ os₁ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).comp
-        (Tm.transCall k₂ c₂ cv₂ os₂ B)))
-      (Tm.den ρ ((Tm.transCall k₃ c₃ cv₃ os₃ A).comp
-        ((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0))))) := by
-  refine Core.Rel.le_iff.2 fun xss zs h => ?_
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.comp, Tm.pCall_den, Tm.pBody_den _ _ _ rfl, Tm.transCall, Tm.fold1CallAt_den] at h ⊢
-  obtain ⟨yss, ⟨hP1, hP2⟩, hz⟩ := h
-  obtain ⟨hne, hlen, hcol⟩ := transCols_of_fold1 ρ yss zs hz
-  have hxne : xss ≠ [] := by
-    obtain ⟨ys, hys⟩ := List.exists_mem_of_ne_nil yss hne
-    obtain ⟨xs, hxs, -⟩ := hP1 ys hys
-    exact List.ne_nil_of_mem hxs
-  obtain ⟨ws, hws⟩ := fold1_exists_trans ρ xss hxne
-  obtain ⟨-, hlenX, hcolX⟩ := transCols_of_fold1 ρ xss ws hws
-  refine ⟨ws, hws, (mapDen_iff _ _ _).2 ?_⟩
-  have hiff : ∀ t, (∀ xs ∈ xss, t < xs.length) ↔ (∀ ys ∈ yss, t < ys.length) := fun t =>
-    ⟨fun h ys hys => by
-      obtain ⟨xs, hxs, hm⟩ := hP1 ys hys
-      rw [((mapDen_iff _ _ _).1 hm).1]; exact h xs hxs,
-     fun h xs hxs => by
-      obtain ⟨ys, hys, hm⟩ := hP2 xs hxs
-      rw [← ((mapDen_iff _ _ _).1 hm).1]; exact h ys hys⟩
-  have hlenEq : zs.length = ws.length := by
-    refine Nat.le_antisymm (Nat.le_of_not_lt fun hlt => ?_) (Nat.le_of_not_lt fun hlt => ?_)
-    · exact absurd ((hlenX _).2 ((hiff _).2 ((hlen _).1 hlt))) (Nat.lt_irrefl _)
-    · exact absurd ((hlen _).2 ((hiff _).1 ((hlenX _).1 hlt))) (Nat.lt_irrefl _)
-  refine ⟨hlenEq, fun t ht ht' => ⟨fun c hc => ?_, fun a ha => ?_⟩⟩
-  · obtain ⟨ys, hys, hyt⟩ := ((hcol t ht').2 c).1 hc
-    obtain ⟨xs, hxs, hm⟩ := hP1 ys hys
-    obtain ⟨hl, hrel⟩ := (mapDen_iff _ _ _).1 hm
-    obtain ⟨hty, hyc⟩ := List.getElem?_eq_some_iff.1 hyt
-    refine ⟨xs[t]'(by omega), ((hcolX t ht).2 _).2 ⟨xs, hxs, List.getElem?_eq_getElem _⟩, ?_⟩
-    have := hrel t (by omega) hty
-    rw [hyc] at this
-    exact this
-  · obtain ⟨xs, hxs, hxt⟩ := ((hcolX t ht).2 a).1 ha
-    obtain ⟨ys, hys, hm⟩ := hP2 xs hxs
-    obtain ⟨hl, hrel⟩ := (mapDen_iff _ _ _).1 hm
-    obtain ⟨htx, hxa⟩ := List.getElem?_eq_some_iff.1 hxt
-    refine ⟨ys[t]'(by omega), ((hcol t ht').2 _).2 ⟨ys, hys, List.getElem?_eq_getElem _⟩, ?_⟩
-    have := hrel t htx (by omega)
-    rw [hxa] at this
-    exact this
 
 /-- `up ∪ 𝟙 ∪ down` of `listFix` on arrays: rotate up, stay, rotate down. -/
 def RotMoves {α : Type} (xs ys : List α) : Prop :=
@@ -313,6 +164,257 @@ theorem Tm.movesLaxP_den {A B : Obj} {os os' os₁ : List Obj} {k : Nat} {c : Le
   show Core.Rel.le _ (Core.Rel.comp _ ((Tm.pCall k c cv os₁ _).den ρ))
   rw [e]
   exact h
+
+theorem RotMoves.length_eq {α : Type} {xs ys : List α} (h : RotMoves xs ys) : ys.length = xs.length := by
+  rcases h with ⟨a, as, rfl, rfl⟩ | rfl | ⟨bs, c, rfl, rfl⟩ <;> simp
+
+/-- Every member of a `moves` set is as long as the row it moves. -/
+theorem Tm.moves_length (ρ : Val) {B : Obj} {os : List Obj} {x : Obj.El (.arr B)} {xss : Obj.El (.arr (.arr B))}
+    (h : (((Tm.upCall B os).join .id).join (Tm.downCall B os)).lam.den ρ x xss) : ∀ ys ∈ xss, ys.length = x.length :=
+  fun ys hys => (((Tm.rotMoves_den ρ x ys).1 ((((lamDen_iff _ _ _).1 h).2 ys).1 hys))).length_eq
+
+/-- `e ≜ (nil°×𝟙) π₂ F(τ)` of `trans`: the next row's columns, `F(τ)`, where the columns so far are none. -/
+def Tm.transE (B : Obj) : Tm (.prod (.arr (.arr B)) (.arr B)) (.arr (.arr B)) :=
+  ((Tm.pair (.comp .outl (Tm.closedNil (.arr B)).conv) (.comp .outr .id)).comp .outr).comp
+    ((Tm.prim mapRow : Tm (.arr B) (.arr (.arr B))).arg (Tm.prim (rowOf "τ") : Tm B (.arr B)))
+
+/-- `trans`'s step `e ∪ ((𝟙 − dom(e)) zip F(snoc setify))` at the term `e`. -/
+def Tm.transStep (e : Tm (.prod (.arr (.arr B)) (.arr B)) (.arr (.arr B))) :
+    Tm (.prod (.arr (.arr B)) (.arr B)) (.arr (.arr B)) :=
+  e.join (((Tm.id.diff (Tm.dom e)).comp
+      (Tm.prim (rowOf "zip") : Tm (.prod (.arr (.arr B)) (.arr B)) (.arr (.prod (.arr B) B)))).comp
+    ((Tm.prim mapRow : Tm (.arr (.prod (.arr B) B)) (.arr (.arr B))).arg
+      ((Tm.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B)).comp (Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B)))))
+
+/-- `trans ≜ ⦇nil, e ∪ ((𝟙 − dom(e)) zip F(snoc setify))⦈ where e ≜ (nil°×𝟙) π₂ F(τ)` as the program elaborates it:
+    the left fold on a set of rows, `e` the call's argument at variable `k`. -/
+def Tm.transCall (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (B : Obj) :
+    Tm (.arr (.arr B)) (.arr (.arr B)) :=
+  .arg (.call [k] c cv os (.fold (Tm.ran (Tm.closedNil (.arr B))) (Tm.transStep (.var k)))) (Tm.transE B)
+
+theorem Tm.transCall_den (ρ : Val) (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (B : Obj) :
+    (Tm.transCall k c cv os B).den ρ =
+      (Tm.fold (Tm.ran (Tm.closedNil (.arr B))) (Tm.transStep (Tm.transE B))).den ρ := by
+  simp only [Tm.transCall, Tm.transStep, Tm.ran, Tm.dom, Tm.nil, Tm.den, Tm.argDen, Val.args]
+  simp [Val.bind_apply]
+
+/-- What `trans yss = zs` says of the rows: `zs` as long as the rows where there is one, and `zs[t]` the set (a strictly
+    ascending array) of the `t`-th entries of the rows. It reads `yss` only through `∈`. -/
+def TransCols (yss zs : List (List B.El)) : Prop :=
+  (∀ t, t < zs.length ↔ yss ≠ [] ∧ ∀ ys ∈ yss, t < ys.length) ∧
+    ∀ t (h : t < zs.length), (zs[t]'h).Pairwise B.lt ∧ ∀ c, c ∈ zs[t]'h ↔ ∃ ys ∈ yss, ys[t]? = some c
+
+theorem TransCols.congr {xss yss : List (List B.El)} (h : ∀ ys, ys ∈ xss ↔ ys ∈ yss) (zs : List (List B.El)) :
+    TransCols xss zs ↔ TransCols yss zs := by
+  have hne : xss ≠ [] ↔ yss ≠ [] := by
+    simp only [ne_eq, List.eq_nil_iff_forall_not_mem, h]
+  simp only [TransCols, hne, h]
+
+theorem TransCols.unique {yss zs zs' : List (List B.El)} (h : TransCols yss zs) (h' : TransCols yss zs') : zs = zs' := by
+  have hl : zs.length = zs'.length := by
+    refine Nat.le_antisymm (Nat.le_of_not_lt fun hlt => ?_) (Nat.le_of_not_lt fun hlt => ?_)
+    · exact absurd ((h'.1 _).2 ((h.1 _).1 hlt)) (Nat.lt_irrefl _)
+    · exact absurd ((h.1 _).2 ((h'.1 _).1 hlt)) (Nat.lt_irrefl _)
+  refine List.ext_getElem hl fun t ht ht' => ?_
+  have a : lamDen memDen (zs[t]'ht) (zs[t]'ht) := (lamDen_iff _ _ _).2 ⟨(h.2 t ht).1, fun _ => Iff.rfl⟩
+  have b : lamDen memDen (zs[t]'ht) (zs'[t]'ht') := (lamDen_iff _ _ _).2 ⟨(h'.2 t ht').1, fun c => by
+    show c ∈ _ ↔ c ∈ _
+    rw [(h'.2 t ht').2 c, (h.2 t ht).2 c]⟩
+  exact lamDen_unique memDen a b
+
+/-- `trans`'s seed is the empty array. -/
+theorem Tm.transSeed (ρ : Val) (w : Obj.El (.arr (.arr B))) :
+    (∃ a, (Tm.ran (Tm.closedNil (.arr B))).den ρ a w) ↔ w = [] := by
+  simp only [Tm.ran_den, Tm.closedNil_den, Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.recip_apply,
+    Core.Rel.id, nilDen, Core.Rel.graph]
+  constructor
+  · rintro ⟨a, rfl, _, h, -⟩; exact h
+  · rintro rfl; exact ⟨[], rfl, (), rfl, rfl⟩
+
+/-- `trans`'s step at the columns so far `u` and the next row `y`: the row's `F(τ)` where `u` is empty, else each
+    column with the row's entry put at its end, as a set. -/
+theorem Tm.transStep_iff (ρ : Val) (u : List (List B.El)) (y : List B.El) (w : List (List B.El)) :
+    (Tm.transStep (Tm.transE B)).den ρ (u, y) w ↔ (u = [] ∧ w = y.map fun a => [a]) ∨
+      (u ≠ [] ∧ mapDen (A := .prod (.arr B) B) (B := .arr B)
+        ((fun p ys => ys = p.1 ++ [p.2]) ≫ lamDen memDen) (u.zip y) w) := by
+  have hs : Prim.den (rowOf "setify") (.arr B) (.arr B) [] = lamDen memDen :=
+    funext fun a => funext fun b => propext (Tm.setifyDef_row ρ a b).symm
+  have hn := Tm.closedNil_den (.arr B) ρ
+  simp only [Tm.den] at hn
+  have he : ∀ w, (Tm.transE B).den ρ (u, y) w ↔ u = [] ∧ w = y.map fun a => [a] := fun w => by
+    simp only [Tm.transE, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_tau, hn]
+    constructor
+    · rintro ⟨b, ⟨p, ⟨⟨m, hm, hm0⟩, ⟨m', hm', hid⟩⟩, hb⟩, hw⟩
+      have hb' : b = (u, y).2 := hb.trans (hid.symm.trans hm')
+      subst hb'
+      exact ⟨hm.symm.trans hm0, (mapDen_graph (A := B) (B := .arr B) (fun a => [a]) _ w).1 hw⟩
+    · rintro ⟨hu, hw⟩
+      exact ⟨y, ⟨((), y), ⟨⟨u, rfl, hu⟩, ⟨y, rfl, rfl⟩⟩, rfl⟩, (mapDen_graph (A := B) (B := .arr B) (fun a => [a]) y w).2 hw⟩
+  have hd : ¬ (Tm.dom (Tm.transE B)).den ρ (u, y) (u, y) ↔ u ≠ [] := by
+    rw [Tm.dom_den]
+    exact ⟨fun h hu => h ⟨rfl, _, (he _).2 ⟨hu, rfl⟩, (he _).2 ⟨hu, rfl⟩⟩, fun hu ⟨_, _, h, _⟩ => hu ((he _).1 h).1⟩
+  simp only [Tm.transStep, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Prim.den_snoc, hs]
+  refine or_congr (he w) ⟨fun ⟨b, ⟨p, ⟨hp, hnd⟩, hb⟩, hm⟩ => ?_, fun ⟨hu, hm⟩ => ⟨_, ⟨(u, y), ⟨rfl, hd.2 hu⟩, rfl⟩, hm⟩⟩
+  subst hp; subst hb
+  exact ⟨hd.1 hnd, hm⟩
+
+/-- On rows of one length, `trans`'s value is the columns. -/
+theorem Tm.transCols_of_fold (ρ : Val) (n : Nat) (yss : List (List B.El)) (hn : ∀ ys ∈ yss, ys.length = n) :
+    ∀ zs, foldDen ((Tm.ran (Tm.closedNil (.arr B))).den ρ) ((Tm.transStep (Tm.transE B)).den ρ) yss zs →
+      TransCols yss zs := by
+  rw [← List.reverse_reverse yss] at hn ⊢
+  generalize yss.reverse = l at hn ⊢
+  induction l with
+  | nil =>
+    intro zs h
+    obtain rfl := (Tm.transSeed ρ zs).1 ((foldDen_empty _ _ zs).1 h)
+    exact ⟨fun t => by simp, fun t h => absurd h (Nat.not_lt_zero _)⟩
+  | cons y l ih =>
+    rw [List.reverse_cons] at hn ⊢
+    generalize l.reverse = xs at hn ih ⊢
+    intro zs h
+    have hxs : ∀ ys ∈ xs, ys.length = n := fun ys hy => hn ys (List.mem_append_left _ hy)
+    have hy : y.length = n := hn y (by simp)
+    obtain ⟨u, hu, hT⟩ := (foldDen_snoc (E := .arr B) _ _ xs y zs).1 h
+    have cu := ih hxs u hu
+    have hall : ∀ t, (∀ ys ∈ xs ++ [y], t < ys.length) ↔ t < n := fun t =>
+      ⟨fun h => hy ▸ h y (by simp), fun h ys hys => (hn ys hys) ▸ h⟩
+    have hne : xs ++ [y] ≠ [] := by simp
+    rcases (Tm.transStep_iff ρ u y zs).1 hT with ⟨rfl, rfl⟩ | ⟨hu0, hz⟩
+    · by_cases hx : xs = []
+      · subst hx
+        refine ⟨fun t => by simp, fun t ht => ⟨by simp, fun c => ?_⟩⟩
+        simp only [List.length_map] at ht
+        simp [List.getElem?_eq_getElem ht, eq_comm]
+      · have hn0 : n = 0 := Nat.eq_zero_of_not_pos fun hp => by
+          have := (cu.1 0).2 ⟨hx, fun ys hys => (hxs ys hys) ▸ hp⟩
+          simp at this
+        have hy0 : y = [] := List.eq_nil_of_length_eq_zero (hy.trans hn0)
+        subst hy0
+        refine ⟨fun t => ?_, fun t ht => absurd ht (by simp)⟩
+        simp only [List.map_nil, List.length_nil, Nat.not_lt_zero, false_iff, not_and]
+        intro _ h; exact Nat.not_lt_zero _ (hn0 ▸ (hall t).1 h)
+    · have hxne : xs ≠ [] := fun hx => hu0 (by
+        subst hx
+        exact List.eq_nil_of_length_eq_zero (Nat.eq_zero_of_not_pos fun hp => by simpa using (cu.1 0).1 hp))
+      obtain ⟨x0, hx0⟩ := List.exists_mem_of_ne_nil xs hxne
+      have hul : u.length = n := by
+        refine Nat.le_antisymm (Nat.le_of_not_lt fun hlt => ?_) (Nat.le_of_not_lt fun hlt => ?_)
+        · have := ((cu.1 n).1 hlt).2 x0 hx0
+          rw [hxs x0 hx0] at this; exact Nat.lt_irrefl _ this
+        · exact Nat.lt_irrefl _ ((cu.1 _).2 ⟨hxne, fun ys hys => (hxs ys hys) ▸ hlt⟩)
+      obtain ⟨hzl, hzt⟩ := (mapDen_iff _ _ _).1 hz
+      simp only [List.length_zip, hul, hy, Nat.min_self] at hzl
+      refine ⟨fun t => ?_, fun t ht => ?_⟩
+      · rw [hzl, hall t]; exact ⟨fun h => ⟨hne, h⟩, fun h => h.2⟩
+      · have htu : t < u.length := by omega
+        have hty : t < y.length := by omega
+        obtain ⟨m, hm, hlam⟩ := hzt t (by simp; omega) ht
+        obtain ⟨hp, hmem⟩ := (lamDen_iff _ _ _).1 hlam
+        refine ⟨hp, fun c => ?_⟩
+        rw [hmem c]
+        simp only [List.getElem_zip] at hm
+        subst hm
+        simp only [memDen, listMem, List.mem_append, List.mem_singleton, (cu.2 t htu).2 c]
+        constructor
+        · rintro (⟨ys, hys, h⟩ | rfl)
+          · exact ⟨ys, .inl hys, h⟩
+          · exact ⟨y, .inr rfl, List.getElem?_eq_getElem hty⟩
+        · rintro ⟨ys, hys | hys, hg⟩
+          · exact .inl ⟨ys, hys, hg⟩
+          · subst hys; rw [List.getElem?_eq_getElem hty] at hg; exact .inr (Option.some.inj hg).symm
+
+/-- `trans` has a value on every set of rows: `setify` is total (`lamDen_total`). -/
+theorem Tm.transFold_exists (ρ : Val) (yss : List (List B.El)) :
+    ∃ zs, foldDen ((Tm.ran (Tm.closedNil (.arr B))).den ρ) ((Tm.transStep (Tm.transE B)).den ρ) yss zs := by
+  rw [← List.reverse_reverse yss]
+  generalize yss.reverse = l
+  induction l with
+  | nil => exact ⟨[], (foldDen_empty _ _ _).2 ((Tm.transSeed ρ _).2 rfl)⟩
+  | cons y l ih =>
+    rw [List.reverse_cons]
+    generalize l.reverse = xs at ih ⊢
+    obtain ⟨u, hu⟩ := ih
+    by_cases hu0 : u = []
+    · exact ⟨_, (foldDen_snoc (E := .arr B) _ _ xs y _).2 ⟨u, hu, (Tm.transStep_iff ρ u y _).2 (.inl ⟨hu0, rfl⟩)⟩⟩
+    · obtain ⟨zs, hz⟩ := mapDen_exists (A := .prod (.arr B) B) (B := .arr B)
+        ((fun p ys => ys = p.1 ++ [p.2]) ≫ lamDen memDen) (u.zip y) fun p _ => by
+        obtain ⟨s, hs⟩ := lamDen_total (memDen (A := B)) (p.1 ++ [p.2]) (p.1 ++ [p.2]) (fun b hb => hb)
+          (fun b c _ _ h => Obj.key_inj B b c h)
+        exact ⟨s, _, rfl, hs⟩
+      exact ⟨zs, (foldDen_snoc (E := .arr B) _ _ xs y _).2 ⟨u, hu, (Tm.transStep_iff ρ u y _).2 (.inr ⟨hu0, hz⟩)⟩⟩
+
+/-- On rows of one length, `trans`'s value is exactly the columns. -/
+theorem Tm.transFold_iff (ρ : Val) (n : Nat) (yss : List (List B.El)) (hn : ∀ ys ∈ yss, ys.length = n)
+    (zs : List (List B.El)) :
+    foldDen ((Tm.ran (Tm.closedNil (.arr B))).den ρ) ((Tm.transStep (Tm.transE B)).den ρ) yss zs ↔
+      TransCols yss zs := by
+  refine ⟨Tm.transCols_of_fold ρ n yss hn zs, fun h => ?_⟩
+  obtain ⟨ws, hws⟩ := Tm.transFold_exists ρ yss
+  rwa [(Tm.transCols_of_fold ρ n yss hn ws hws).unique h] at hws
+
+/-- **`transLax`** as the program elaborates it, `S` the variable `0`: `moves P(F(S)) trans ⊑ moves trans F(P(S))`; on
+    the range of `moves` the rows have one length, so `trans` is the columns (`Tm.transFold_iff`). -/
+theorem Tm.transLax_den {A B : Obj} {os os' : List Obj} {k₁ k₂ k₃ : Nat} {c₁ c₂ c₃ : Lean.Name}
+    {cv₁ cv₂ cv₃ : Option Lean.Name} {os₁ os₂ os₃ : List Obj} (ρ : Val) :
+    Core.Rel.le
+      (Tm.den ρ (((((Tm.upCall A os).join .id).join (Tm.downCall A os)).lam.comp
+          (Tm.pCall k₁ c₁ cv₁ os₁ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)))).comp
+        (Tm.transCall k₂ c₂ cv₂ os₂ B)))
+      (Tm.den ρ (((((Tm.upCall A os').join .id).join (Tm.downCall A os')).lam.comp (Tm.transCall k₃ c₃ cv₃ os₃ A)).comp
+        ((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0))))) := by
+  refine Core.Rel.le_iff.2 fun x zs h => ?_
+  simp only [Tm.den] at h ⊢
+  obtain ⟨yss, ⟨xss, hm, hP⟩, hz⟩ := h
+  have hlx := Tm.moves_length (B := A) (os := os) ρ hm
+  have hmv : Tm.den ρ (((Tm.upCall A os').join .id).join (Tm.downCall A os')) =
+      Tm.den ρ (((Tm.upCall A os).join .id).join (Tm.downCall A os)) :=
+    funext fun a => funext fun b => propext ((Tm.rotMoves_den ρ a b).trans (Tm.rotMoves_den ρ a b).symm)
+  have hm' : Tm.den ρ ((((Tm.upCall A os').join .id).join (Tm.downCall A os')).lam) x xss := by
+    show lamDen _ x xss; rw [hmv]; exact hm
+  rw [Tm.pCall_den] at hP
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow] at hP
+  rw [Tm.transCall_den] at hz
+  obtain ⟨hP1, hP2⟩ := (pDen_iff _ _ _).1 hP
+  have hly : ∀ ys ∈ yss, ys.length = x.length := fun ys hys => by
+    obtain ⟨xs, hxs, hr⟩ := hP1 ys hys
+    rw [((mapDen_iff _ _ _).1 hr).1]; exact hlx xs hxs
+  obtain ⟨hlen, hcol⟩ := (Tm.transFold_iff ρ _ yss hly zs).1 hz
+  obtain ⟨ws, hws⟩ := Tm.transFold_exists ρ xss
+  obtain ⟨hlenX, hcolX⟩ := (Tm.transFold_iff ρ _ xss hlx ws).1 hws
+  refine ⟨ws, ⟨xss, hm', by rw [Tm.transCall_den]; exact hws⟩, ?_⟩
+  simp only [Tm.argDen, Prim.den_mapRow, Tm.pBody_den _ _ _ rfl]
+  refine (mapDen_iff _ _ _).2 ?_
+  have hne : xss ≠ [] ↔ yss ≠ [] :=
+    ⟨fun h => let ⟨xs, hxs⟩ := List.exists_mem_of_ne_nil xss h; let ⟨ys, hys, _⟩ := hP2 xs hxs; List.ne_nil_of_mem hys,
+     fun h => let ⟨ys, hys⟩ := List.exists_mem_of_ne_nil yss h; let ⟨xs, hxs, _⟩ := hP1 ys hys; List.ne_nil_of_mem hxs⟩
+  have hiff : ∀ t, (xss ≠ [] ∧ ∀ xs ∈ xss, t < xs.length) ↔ (yss ≠ [] ∧ ∀ ys ∈ yss, t < ys.length) := fun t => by
+    rw [hne]; exact and_congr_right fun h => by
+      obtain ⟨ys, hys⟩ := List.exists_mem_of_ne_nil yss h
+      obtain ⟨xs, hxs, -⟩ := hP1 ys hys
+      exact ⟨fun hx ys' hys' => by rw [hly ys' hys', ← hlx xs hxs]; exact hx xs hxs,
+        fun hy xs' hxs' => by rw [hlx xs' hxs', ← hly ys hys]; exact hy ys hys⟩
+  have hlenEq : zs.length = ws.length := by
+    refine Nat.le_antisymm (Nat.le_of_not_lt fun hlt => ?_) (Nat.le_of_not_lt fun hlt => ?_)
+    · exact absurd ((hlenX _).2 ((hiff _).2 ((hlen _).1 hlt))) (Nat.lt_irrefl _)
+    · exact absurd ((hlen _).2 ((hiff _).1 ((hlenX _).1 hlt))) (Nat.lt_irrefl _)
+  refine ⟨hlenEq, fun t ht ht' => ⟨fun c hc => ?_, fun a ha => ?_⟩⟩
+  · obtain ⟨ys, hys, hyt⟩ := ((hcol t ht').2 c).1 hc
+    obtain ⟨xs, hxs, hr⟩ := hP1 ys hys
+    obtain ⟨hl, hrel⟩ := (mapDen_iff _ _ _).1 hr
+    obtain ⟨hty, hyc⟩ := List.getElem?_eq_some_iff.1 hyt
+    refine ⟨xs[t]'(by omega), ((hcolX t ht).2 _).2 ⟨xs, hxs, List.getElem?_eq_getElem _⟩, ?_⟩
+    have := hrel t (by omega) hty
+    rw [hyc] at this
+    exact this
+  · obtain ⟨xs, hxs, hxt⟩ := ((hcolX t ht).2 a).1 ha
+    obtain ⟨ys, hys, hr⟩ := hP2 xs hxs
+    obtain ⟨hl, hrel⟩ := (mapDen_iff _ _ _).1 hr
+    obtain ⟨htx, hxa⟩ := List.getElem?_eq_some_iff.1 hxt
+    refine ⟨ys[t]'(by omega), ((hcol t ht').2 _).2 ⟨ys, hys, List.getElem?_eq_getElem _⟩, ?_⟩
+    have := hrel t htx (by omega)
+    rw [hxa] at this
+    exact this
 
 /-- `NE(𝟙,S) = 𝟙 + (𝟙×S)` on `NE(A,X) = A + A×X`, as the program elaborates the two-place `NE`. -/
 abbrev Tm.neMap {A B C : Obj} (S : Tm B C) : Tm (.sum A (.prod A B)) (.sum A (.prod A C)) :=
