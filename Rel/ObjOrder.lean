@@ -74,6 +74,7 @@ theorem Obj.key_prefix : (A : Obj) → (x y : A.El) → (r s : List Nat) →
   | .sum _ _, .inl _, .inr _, _, _, h => by simp [Obj.key] at h
   | .sum _ _, .inr _, .inl _, _, _, h => by simp [Obj.key] at h
   | .one, (), (), _, _, _ => rfl
+  | .set b, x, y, r, s, h => listKey_prefix b.key (fun x y r s h => Obj.key_prefix b x y r s h) x.1 y.1 r s h
   | .fix F, x, y, r, s, h =>
     listKey_prefix F.shKey (fun x y r s h => Lang.PF.shKey_prefix F x y r s h) x.1 y.1 r s h
 /-- **Shape-row keys are self-delimiting**, `Obj.key_prefix` of `F(1)`. -/

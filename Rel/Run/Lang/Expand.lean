@@ -358,6 +358,7 @@ def objExpr : Obj → Lean.Expr
   | .sum a b => mkApp2 (mkConst ``Rel.Obj.sum) (objExpr a) (objExpr b)
   | .one => mkConst ``Rel.Obj.one
   | .fix F => mkApp (mkConst ``Rel.Obj.fix) (pfExpr F)
+  | .set b => mkApp (mkConst ``Rel.Obj.set) (objExpr b)
 def pfExpr : {c : Bool} → Rel.Lang.PF Obj c → Lean.Expr
   | _, .one => mkApp (mkConst ``Rel.Lang.PF.one) (mkConst ``Rel.Obj)
   | _, .const A => mkApp2 (mkConst ``Rel.Lang.PF.const) (mkConst ``Rel.Obj) (objExpr A)
@@ -1322,6 +1323,7 @@ def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → Except 
         ← valsE true b n y])
   | o, .one, n, _ => pure (g ``Gen.oneV #[toExpr o, uE n])
   | _, .fix _, _, _ => throw "a table of a `fix F` side cannot be rebuilt as a term: its column is FIXF-7 (architecture §8.7)"
+  | _, .set _, _, _ => throw "a table of a `set b` side cannot be rebuilt as a term: no `Gen` row builds a set column yet"
 
 def relE {A B : Obj} (R : Tab A B) : Except String Lean.Expr := do
   pure (g ``Gen.relV #[oE A, oE B, uE R.n, ← valsE false A R.n R.key, ← valsE false B R.n R.val])
