@@ -596,7 +596,7 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
         -- reads a literal at no object, in a generic body (`litTy`) or not
         -- all read off what `x` computes: a variable of a call's body (`callOf`) is its argument (`St.args`)
         let mc ← Lean.getMCtx; let xe := (← get).expand x
-        let inner := xe.lits.flatMap (fun (_, s, t, _, _) => [s, t]) ++ xe.nilSrcs
+        let inner := xe.lits.flatMap (fun (_, s, t, _, _) => [s, t]) ++ xe.openSrcs.map (·.1)
         if ([a, a'] ++ inner).any fun o => !(zonk mc o).mvs.isEmpty then return r
         let (ix', k?) ← idxClass ix j?; ix := ix'
         -- the first form the argument (a family: its relation from the index) builds in: closed, run on demand,
@@ -722,6 +722,7 @@ def citationArgs (env : Env) (p : Pos) (r : Arg) (sig? : Option ThmSig) (xs : Li
   -- objects still open are matched against the rewritten part (`certifyCalc`'s `opens`).
   let args ← (xs.zip sig.params).mapM fun (x, a, b) => do
     let arg ← elabE env none x
+    settleMems x.pos arg.plain.1
     let (_, s, t) := arg.plain
     if let some a := a then unify x.pos "the cited argument's source" s (inst a)
     if let some b := b then unify x.pos "the cited argument's target" t (inst b)
@@ -753,6 +754,8 @@ def theoremChecks (env : Env) (p : Pos) (n : String) (ps : List Param) (e f : Ex
     let links ← steps.mapM fun (q, x, xs, sig) => do
       let t ← elabE env' none x
       unifySides q r t
+      -- the citation fills objects the step left open from its own type: a `∋` the step has is settled first
+      settleMems q t.plain.1
       let (args, os) ← if xs.isEmpty then pure ([], []) else citationArgs env' q t sig xs
       pure (q, x, t, xs.zip args, os)
     let terms := r :: s :: premises.flatMap (fun (x, y) => [x, y]) ++
