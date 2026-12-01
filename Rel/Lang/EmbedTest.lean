@@ -1,5 +1,6 @@
 import Rel.Run.Lang.Embed
 import Rel.Programs.Prelude
+import Rel.Programs.JobShop
 /-! The Rel language written inside Lean (`Embed`): the grammar's closedness, a Lean term in a body is an
     error (a keyword in it is a Rel name). The programs written with it are `Rel.Programs`, run by the
     `Test*` modules. -/
@@ -252,5 +253,28 @@ rel_program setLit where
     -- `∋` at a set source is `elems ∋` (`elemsDen_memDen`): a set to each of its members
     test k ∋(P(N),N) = {(0,1),(0,2)}
     test {([2 1 2],[2 1 2])} ∋ = {([2 1 2],1),([2 1 2],2)}
+
+/-! A bare `∋` takes its source from the context (`settleMem`): after a `P(N)`-typed term it is `elems ∋`, after an
+    `[N]`-typed one, or where nothing fixes it, the array's `∋`. -/
+rel_program setMem where
+    obj N = 0…3
+    k : N ⟶ P(N) ≜ {(0,{2,1,2}),(1,{})}
+    a : N ⟶ [N] ≜ {(0,[2 1 2]),(1,[])}
+    m : N ⟶ N ≜ k ∋
+    n : N ⟶ N ≜ a ∋
+    e : P(N) ⟶ N ≜ ∋
+    test m = {(0,1),(0,2)}
+    test k ∋ succ = {(0,2),(0,3)}
+    test k e = {(0,1),(0,2)}
+    test n = {(0,1),(0,2)}
+
+-- an existing program's bare `∋` on an array (`jobshop.s ≜ π₁° ran(sched ∋) π₂`) keeps its plan: `sched` then the
+-- array's `∋`, no `elems`
+/--
+info: def Rel.Programs.jobshop.c.t27 : Rel.Lang.Tm Rel.Obj.one
+  ((Rel.Obj.atom Rel.QAtomicType.i64).prod (Rel.Obj.atom Rel.QAtomicType.i64)) :=
+(Rel.Lang.Tm.call [] `_slot.26 none [] Rel.Programs.jobshop.c.t26).comp Rel.Lang.Tm.mem
+-/
+#guard_msgs in #print Rel.Programs.jobshop.c.t27
 
 end Rel.Lang.EmbedTest
