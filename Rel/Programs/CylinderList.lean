@@ -162,12 +162,9 @@ rel_program cylinderList where
       [N(inl), zip N(inr)] N([R inl, (R×S) inr])
         := ≜ zipF
       zipF N(L⁺(R,S))
-    theorem zipFLax(S : B ⟶ D) : L⁺(𝟙,N(S)) zipF ⊑ zipF N(L⁺(𝟙,S)) := calc
-      L⁺(𝟙,N(S)) zipF
-        = := nId
-      L⁺(N(𝟙),N(S)) zipF
-        ⊑ := zipFLax2(𝟙, S)
-      zipF N(L⁺(𝟙,S))
+    -- `zipFLax` stays a lemma: `L⁺(𝟙,N(S))` is `zipFLax2(𝟙, S)`'s `L⁺(N(𝟙),N(S))` by `nId`, but `L⁺(R,S)` reads `R`
+    -- twice (`R inl`, `⟨π₁R, π₂S⟩ inr`), and a cited law rewrites one part, never two at once
+    theorem zipFLax(S : B ⟶ D) : L⁺(𝟙,N(S)) zipF ⊑ zipF N(L⁺(𝟙,S)) by Rel.Lang.Tm.zipFLax_den
 
     -- `fusion` (p.183), `T = F(est(R))`, opened at `Q` by its definition
     theorem fusion if L⁺(𝟙,R) ⊑ al R al°, R R ⊑ R then L⁺(𝟙, N(est(R))) Q ⊑ gen N(est(R)) := calc
@@ -211,8 +208,6 @@ rel_program cylinderList where
     theorem lpCompR(R : A ⟶ B, S : D ⟶ E, U : E ⟶ H) : L⁺(R,S) L⁺(𝟙,U) = L⁺(R, S U) := calc
       L⁺(R,S) L⁺(𝟙,U)
         = := lpComp(R, S, 𝟙, U)
-      L⁺(R 𝟙, S U)
-        = := idComm(R)
       L⁺(R, S U)
     theorem lpCompL(R : A ⟶ B, S : D ⟶ E, U : G ⟶ D) : L⁺(𝟙,U) L⁺(R,S) = L⁺(R, U S) := calc
       L⁺(𝟙,U) L⁺(R,S)
@@ -307,32 +302,9 @@ rel_program cylinderList where
         := ≜ al
       al L(R)
 
-    -- `eAl` by `lamLax` at `G = P(L⁺(R,L(R)))`, `φ = ψ = ∋ α`: its premises from `pMem` and `α` natural both ways
-    theorem eTotal : dom(Λ(∋ [τ, (𝟙×ne) cons])) = 𝟙 by Rel.Lang.Tm.eTotal_den
-    theorem ePre(R : A ⟶ B) : P(L⁺(R,L(R))) (∋ al) ⊑ (∋ al) L(R) := calc
-      P(L⁺(R,L(R))) (∋ al)
-        ⊑ := pMem(L⁺(R,L(R)))
-      ∋ L⁺(R,L(R)) al
-        ⊑ := alNat(R)
-      (∋ al) L(R)
-    theorem ePreC(R : A ⟶ B) : P(L⁺(R,L(R)))° (∋ al) ⊑ (∋ al) L(R)° := calc
-      P(L⁺(R,L(R)))° (∋ al)
-        = := pConv(L⁺(R,L(R)))
-      P(L⁺(R,L(R))°) ∋ al
-        ⊑ := pMem(L⁺(R,L(R))°)
-      ∋ L⁺(R,L(R))° al
-        = := lpConv(R, L(R))
-      ∋ L⁺(R°,L(R)°) al
-        = := nConv(R)
-      ∋ L⁺(R°,L(R°)) al
-        ⊑ := alNat(R°)
-      ∋ al L(R°)
-        = := nConv(R)
-      (∋ al) L(R)°
-    theorem eAl(R : A ⟶ B) : P(L⁺(R,L(R))) E(al) ⊑ E(al) P(L(R)) := calc
-      P(L⁺(R,L(R))) E(al)
-        ⊑ := lamLax(P(L⁺(R,L(R))), ∋ [τ, (𝟙×ne) cons], ∋ [τ, (𝟙×ne) cons], L(R))
-      E(al) P(L(R))
+    -- `eAl` stays a lemma: its `lamLax` premise `P(L⁺(R,L(R))) ∋ al ⊑ ∋ al L(R)` by `pMem` fails, because the call
+    -- `P(X)` elaborates `X°` behind the guard `dom(L⁺(𝟙,𝟙))`, which `denSimp` does not drop where `pMem`'s body has none
+    theorem eAl(R : A ⟶ B) : P(L⁺(R,L(R))) E(al) ⊑ E(al) P(L(R)) by Rel.Lang.Tm.eAl_den
 
     -- the left factor of `gen`'s second place is lax natural for every `S`
     theorem stepLax(S : A ⟶ B) : N(P(S)) moves trans N(union) ⊑ moves trans N(union) N(P(S)) := calc

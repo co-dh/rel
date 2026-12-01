@@ -413,6 +413,8 @@ def denRules : MetaM Meta.SimpTheorems := do
   -- a call is its body read under its arguments (`Tm.den`'s `call` and `argDen`), where a converse's operand
   -- elaborates as `𝟙 ≫ S`: so a definition applied inline and called mean one relation once `𝟙 ≫` is dropped
   rules ← rules.addConst `Rel.Core.Rel.id_comp
+  -- and `R 𝟙` is `R` alike: a citation at a bare `𝟙` (`lpComp(R, S, 𝟙, U)`) leaves `R 𝟙` where the step has `R`
+  rules ← rules.addConst `Rel.Core.Rel.comp_id
   pure rules
 
 /-- `e` with every object-valued part (an `Obj`, a `List Obj`, a `PF Obj b`) evaluated: whnf to a constructor, whose
