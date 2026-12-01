@@ -1,4 +1,10 @@
-# SET-TYPE step 1 handoff (agent a89798d, continuing a61e5a9)
+# SET-TYPE step 1 handoff (agent a89798d, continuing a61e5a9; then a465475)
+
+(a465475) Branch rebuilt on base 30cf08a by cherry-pick (a85e533's stray empty `.claude/*`, `.mcp.json` dropped).
+TableIO unblocked at 888d693: `checkSet` (Run/Table) checks each owned set cell ascends, called from `fillBad .set`
+and `readValsB .set` (`unless o`); `checkSet_ok` gives `readValsB_wf`/`fillBad_wf`. TableIO, PlanSpecGather, RepPack
+green. RepWF `sum_wf` has its `.set` alternative (unbuilt). Next: `make build`, fix the next red importer.
+
 
 Green now (`lake build` of each): RelRun, `Rel.RepCanon`, `Rel.RepOrder`, `Rel.RepCols`, `Rel.RepPack`,
 `Rel.Lang.PlanSpecGather` (arms added; its build was not reached again after the edit, rebuild it first).
