@@ -373,6 +373,19 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
     exact cellsLt_of_codes F.shKey (Lang.PF.shKey_prefix F) (Lang.PF.row f) F.shDflt hl hh hb hc
       (fun hcs' j j' e => Lang.PF.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => Lang.PF.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
+  | .set b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
+    obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
+    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    rename_i fs hfs
+    cases hes
+    -- an owned cell ascends, which `Obj.setRd` reads as it is: the set's key is its array's
+    show (Obj.set b).key (b.setRd (sliceRows lo hi i (ValsB.row f))) <
+      (Obj.set b).key (b.setRd (sliceRows lo hi i' (ValsB.row f)))
+    simp only [Obj.setRd, Obj.setOf, dif_pos (ha i hPi), dif_pos (ha i' hPi'), Obj.key]
+    exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
+      (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
+      (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .sum a b, o, n, s, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
     simp only [ValsB.WFOn] at hw; simp only [ValsB.cols] at hes; simp only [ValsB.row]
     exact sumLt_of_codes (ks := (Obj.sum a b).key) Obj.optEl (fun _ => rfl) (fun _ => rfl)

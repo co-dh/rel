@@ -150,7 +150,9 @@ def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n �
       (cellDepthBad F lo hi d f P).isNone && Lang.PF.cellsOkOn f fun _ => true
   | _, .prod _ _, _, x, P => ValsB.cellsOkOn x.1 P && ValsB.cellsOkOn x.2 P
   | _, .arr _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
-  | _, .set _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
+  -- the `arr` clause and each owned cell ascending (`ValsB.WFOn`)
+  | _, .set b, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
+      (List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise b.lt)
   | _, .sum a b, _, s, P => sumCellsOk (fun x P => ValsB.cellsOkOn (o := true) (A := a) x P)
       (fun y P => ValsB.cellsOkOn (o := true) (A := b) y P) P (ValsB.view s)
 /-- `ValsB.cellsOkOn` of the columns of `F`'s shape rows. -/
