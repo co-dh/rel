@@ -1183,6 +1183,40 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
   exact nubFunB_builds A hcs (mapM_extends hR hx) (hR hn) hnub hz hsc hfo fun fg2 k cs' ys he hf ho hs hr => by
     rw [Array.append_assoc]; exact hkk fg2 k cs' (ys0 ++ ys) he hf ho hs (by rwa [← Array.append_assoc])
 
+/-- **`boundOf` builds `GenK.bound`'s context of an uncut table**: `T`'s count `nv` and sides `x`, `y` in `rs`, their
+    nubs `⟨dm, d⟩`, `⟨lm, l⟩` (`nubB_builds` twice, one count so one `z`); `kk` continues with the context whose
+    sides hold `d`, `l` in columns of `T`'s shapes and whose pairs are `T` itself. -/
+theorem boundOf_builds {fg : Array Fun × Array Fun} (A B : Obj) {nv dm lm : USize} {x : Vals A nv} {y : Vals B nv}
+    {d : Vals A dm} {l : Vals B lm} {T : TabB} {rs : Array Val} {z : Enc} {kk : Dom → Bld (Array Nat)}
+    {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hk : ColsOf A T.key) (hv : ColsOf B T.val)
+    (hn : rs[T.n]? = some (.size nv)) (hx : (Cols.regs T.key).mapM (fun i => rs[i]?) = some x.regVals)
+    (hy : (Cols.regs T.val).mapM (fun i => rs[i]?) = some y.regVals)
+    (hd : Vals.nub x = .ok ⟨dm, d⟩) (hl : Vals.nub y = .ok ⟨lm, l⟩)
+    (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) nv 0 = .ok z)
+    (hsx : ∀ es vs p k g f, ValsB.cols x = .ok es → kasc nv es = .ok (vs, p) →
+      kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 nv (some z) [(nv, z), (nv, g)] [] [] = .ok r)
+    (hsy : ∀ es vs p k g f, ValsB.cols y = .ok es → kasc nv es = .ok (vs, p) →
+      kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 nv (some z) [(nv, z), (nv, g)] [] [] = .ok r) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (k1 : Nat) (c1 : Cols) (k2 : Nat) (c2 : Cols) (ys : Array Val),
+      (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape c1 = Cols.shape T.key →
+      Cols.shape c2 = Cols.shape T.val →
+      (k1 :: Cols.regs c1).mapM (fun i => (rs ++ ys)[i]?) = some (.size dm :: d.regVals) →
+      (k2 :: Cols.regs c2).mapM (fun i => (rs ++ ys)[i]?) = some (.size lm :: l.regVals) →
+      ∃ fg', Builds abiOf fg2 fg' (kk ⟨some (k1, c1), some (k2, c2), some T⟩) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (boundOf T >>= kk) rs out := by
+  unfold boundOf domOf
+  simp only [bind_assoc, pure_bind]
+  refine nubB_builds A h63 hk hx hn hd hz hsx hfo fun fg2 k1 c1 ys1 he1 hf1 ho1 hs1 hr1 => ?_
+  refine nubB_builds B h63 hv (mapM_get_app hy) (get_app hn) hl hz hsy ho1
+    fun fg3 k2 c2 ys2 he2 hf2 ho2 hs2 hr2 => ?_
+  obtain ⟨e1, h1⟩ := he1
+  obtain ⟨e2, h2⟩ := he2
+  rw [Array.append_assoc] at hr2 ⊢
+  exact hkk fg3 k1 c1 k2 c2 (ys1 ++ ys2) ⟨e1 ++ e2, by rw [h2, h1, Array.append_assoc]⟩ (hf1.trans hf2) ho2 hs1 hs2
+    (by rw [← Array.append_assoc]; exact mapM_get_app hr1) hr2
+
 /-- **`canonT` builds `Tab.canon`**: the table `T` of a key side of `a` and a value side of `b`, its registers
     holding `R`, `R.canon = R'`: `nubB` of the pair side (`nubB_builds` at `a × b`), split back at `T.key`'s length;
     `kk` continues with a table of `T`'s shape whose registers hold `R'`. -/
