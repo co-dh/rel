@@ -6,38 +6,44 @@ import Rel.Lang.Laws.AopA6_TreeTip
 
 /-! # Shortest paths on a cylinder, the list version
 
-B&dM §7.4 pp.179-183 (freyd `diag/allegory-appendix.typ:120-464`): the book's own carriers. `N` is the array `[ ]` (its
-length is `n`), `L = μ(NE(A))` with `NE(A, X) = A + (A×X)` the non-empty list `list⁺`, `P` the Egli-Milner relator of
-`listFix`. A column is `[N]`, a path is `μ(NE(N))`, the candidate paths into a row are a set `[μ(NE(N))]`; `up`,
-`down` and `P` are `listFix`'s. -/
+B&dM §7.4 pp.179-183 (freyd `diag/allegory-appendix.typ:120-464`): the book's own functors, each an object with its
+relator of the same name (architecture §7). `N(A) = [A]` the array (its length is `n`), its relator the list map `F`;
+`L(A) = μ(NE(A))` with `NE(A, X) = A + (A×X)` the non-empty list `list⁺`; `P(A) = [A]` a set (ascending, distinct), its
+relator the Egli-Milner `P(S)`, since `P` is no PF. A column is `N(ℕ)`, a path `L(ℕ)`, the candidate paths into a row a
+set `P(L(ℕ))`; `up` and `down` are `listFix`'s. -/
 
 namespace Rel.Programs
 
 open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program cylinderList where
-    obj N = 0…40                                                       -- the squares and their sums, non-negative
+    obj ℕ = 0…40                                                       -- the squares and their sums, non-negative
     obj NE(A, X) = A + (A×X)                                           -- F(A,X) = A + A×X, p.179
+    obj N(A) = [A]                                                     -- a sequence, the array
+    N(S : α ⟶ β) : N(α) ⟶ N(β) ≜ F(S)                                  -- its relator, the list map
+    obj L(A) = μ(NE(A))                                                -- the non-empty list, p.179
+    obj P(A) = [A]                                                     -- a set: ascending, distinct (`setify`)
+    P(S : α ⟶ β) : P(α) ⟶ P(β) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- Egli-Milner: each member of the target has an S-preimage in the source, each of the source an S-image in the target
 
-    moves : [α] ⟶ [[α]] ≜ Λ(up ∪ 𝟙 ∪ down)                             -- NA ⟶ PNA, p.180: the set {up x, x, down x}
-    union : [[α]] ⟶ [α] ≜ Λ(∋ ∋)                                       -- PPX ⟶ PX
-    trans : μ(NE([α])) ⟶ [[α]] ≜ ⦇F(τ), zip F(cons setify)⦈          -- PNX ⟶ NPX, p.180: component k = the set of k-th components
-    zipF : NE([α],[β]) ⟶ [NE(α,β)] ≜ [F(inl), zip F(inr)]              -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
-    cp : NE(α,[β]) ⟶ [NE(α,β)] ≜ Λ(NE(𝟙,∋))                            -- Λ(F(𝟙,∋)), p.126, 181
-    al : NE(α,μ(NE(α))) ⟶ μ(NE(α)) ≜ α(NE(α,μ(NE(α))), μ(NE(α)))   -- α = [τ, cons], p.179
-    gen : NE([α],[[μ(NE(α))]]) ⟶ [[μ(NE(α))]] ≜ NE(𝟙, moves trans F(union)) zipF F(cp E(al))   -- p.181, (7.10)
-    genFold : μ(NE([α])) ⟶ [[μ(NE(α))]] ≜ ⦇gen⦈                    -- L(NA) ⟶ N(P(LA)), p.182
-    paths : μ(NE([α])) ⟶ [μ(NE(α))] ≜ genFold setify union         -- p.182
-    cost : μ(NE(N)) ⟶ N ≜ ⦇𝟙, plus⦈
-    R : μ(NE(N)) ⟶ μ(NE(N)) ≜ cost ≤ cost°                         -- p.179: a path is R-below another when it costs no more
-    Q : NE([N],[μ(NE(N))]) ⟶ [μ(NE(N))] ≜ NE(𝟙, moves trans F(est(R))) zipF F(al)   -- p.183
-    qFold : μ(NE([N])) ⟶ [μ(NE(N))] ≜ ⦇Q⦈
+    moves : N(α) ⟶ P(N(α)) ≜ Λ(up ∪ 𝟙 ∪ down)                          -- NA ⟶ PNA, p.180: the set {up x, x, down x}
+    union : P(P(α)) ⟶ P(α) ≜ Λ(∋ ∋)                                    -- PPX ⟶ PX
+    trans : L(N(α)) ⟶ N(P(α)) ≜ ⦇F(τ), zip F(cons setify)⦈            -- PNX ⟶ NPX, p.180: component k = the set of k-th components
+    zipF : NE(N(α),N(β)) ⟶ N(NE(α,β)) ≜ [F(inl), zip F(inr)]          -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
+    cp : NE(α,P(β)) ⟶ P(NE(α,β)) ≜ Λ(NE(𝟙,∋))                          -- Λ(F(𝟙,∋)), p.126, 181
+    al : NE(α,L(α)) ⟶ L(α) ≜ α(NE(α,L(α)), L(α))                       -- α = [τ, cons], p.179
+    gen : NE(N(α),N(P(L(α)))) ⟶ N(P(L(α))) ≜ NE(𝟙, moves trans F(union)) zipF F(cp E(al))   -- p.181, (7.10)
+    genFold : L(N(α)) ⟶ N(P(L(α))) ≜ ⦇gen⦈                              -- L(NA) ⟶ N(P(LA)), p.182
+    paths : L(N(α)) ⟶ P(L(α)) ≜ genFold setify union                   -- p.182
+    cost : L(ℕ) ⟶ ℕ ≜ ⦇𝟙, plus⦈
+    R : L(ℕ) ⟶ L(ℕ) ≜ cost ≤ cost°                                     -- p.179: a path is R-below another when it costs no more
+    Q : NE(N(ℕ),P(L(ℕ))) ⟶ P(L(ℕ)) ≜ NE(𝟙, moves trans F(est(R))) zipF F(al)   -- p.183
+    qFold : L(N(ℕ)) ⟶ P(L(ℕ)) ≜ ⦇Q⦈
 
     /- The run of the book on the columns `1 2 3 4` and `5 6 7 8` (m = 2, n = 4, p = 3). -/
 
     obj K = {a}
-    x : K ⟶ [[N]] ≜ {(a,[1 2 3 4] [5 6 7 8])}
-    y : K ⟶ [[N]] ≜ {(a,[[5 6 7 8]])}
-    row : K ⟶ [N] ≜ {(a,5 6 7 8)}
+    x : K ⟶ [[ℕ]] ≜ {(a,[1 2 3 4] [5 6 7 8])}
+    y : K ⟶ [[ℕ]] ≜ {(a,[[5 6 7 8]])}
+    row : K ⟶ [ℕ] ≜ {(a,5 6 7 8)}
     test row moves trans = {(a,[5 6 8] [5 6 7] [6 7 8] [5 7 8])}
     test y qFold = {(a,[5] [6] [7] [8])}
     test x genFold = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
@@ -47,18 +53,16 @@ rel_program cylinderList where
     test x qFold setify est(R) cost = {(a,6)}
     test x paths est(R) = {(a,1 5)}
     test x qFold setify est(R) ⊑ x paths est(R)
-    c : K ⟶ [[μ(NE(N))]] ≜ y genFold
-    w : K ⟶ NE([N],[[μ(NE(N))]]) ≜ ⟨x at(0), c⟩ inr
+    c : K ⟶ N(P(L(ℕ))) ≜ y genFold
+    w : K ⟶ NE(N(ℕ),N(P(L(ℕ)))) ≜ ⟨x at(0), c⟩ inr
     test w NE(𝟙, F(est(R))) Q ⊑ w gen F(est(R))
 
     /- The laws `fusion` cites (p.182-183), each by its lemma. `lamLax`: `Λ(φ)` is lax natural from `G` to `P(S)`
        (`setify` at `φ = ∋`, `moves` at `φ = up ∪ 𝟙 ∪ down`); `pEst`: the cheapest of the rows' cheapest; `alpha713`:
-       (7.13) at both summands of `α`; `neLax`: lax fusion of `⦇w, S⦈` on `μ(NE(A))`; `neComp`: `NE(𝟙,−)` is a functor,
-       as the curried `C(X) = [N] + ([N]×X)`, where `gmapComp` puts one relation at every position. -/
+       (7.13) at both summands of `α`; `neLax`: lax fusion of `⦇w, S⦈` on `L(A)`; `neComp`: `NE(𝟙,−)` is a functor,
+       as the curried `C(X) = N(ℕ) + (N(ℕ)×X)`, where `gmapComp` puts one relation at every position. -/
 
-    obj C(X) = [N] + ([N]×X)
-    -- listFix's `P` again: an imported pair-test constant is refused in a theorem row ("`P` is tested on the pairs it compares, not run")
-    P(S : α ⟶ β) : [α] ⟶ [β] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
+    obj C(X) = N(ℕ) + (N(ℕ)×X)
     theorem lamLax(G : γ ⟶ α, φ : α ⟶ β, ψ : γ ⟶ δ, S : δ ⟶ β) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamLax_den
     theorem movesLax(S : α ⟶ β) : F(S) moves ⊑ moves P(F(S)) by Rel.Lang.Tm.movesLaxP_den
     theorem pEst(S : α ⟶ α) if S S ⊑ S then P(est(S)) est(S) ⊑ union est(S) by Rel.Lang.Tm.pEst_den
@@ -99,7 +103,7 @@ rel_program cylinderList where
       gen F(est(R))
 
     -- lax fold fusion with the step `h` whole (`⦇h⦈ = fold1(inl h, inr h)`), so its premise is `fusion`
-    theorem neLaxF(h : NE([N],β) ⟶ β, k : NE([N],γ) ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
+    theorem neLaxF(h : NE(N(ℕ),β) ⟶ β, k : NE(N(ℕ),γ) ⟶ γ, T : γ ⟶ β) if NE(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
     theorem setifyLax(S : α ⟶ β) : F(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
 
     theorem qfoldLe if NE(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold F(est(R)) := calc
