@@ -87,7 +87,7 @@ rel_program infixes where
     w : N×N ⟶ N×N ≜ {((2,3),(2,3)),((4,1),(4,1))}
     print w (π₁ + π₂)
     test w (π₁ + π₂) = w⟨π₁,π₂⟩plus
-    _≼_(R : α ⟶ β, S : β ⟶ α) : α ⟶ β ≜ R ∩ S°
+    _≼_(R : A ⟶ B, S : B ⟶ A) : A ⟶ B ≜ R ∩ S°
     print {(1,1),(2,2)}(≤ ≼ ≤)
     print {(1,1)}(≤ ≼ ≤ ∪ <)
     print {(1,1)}(< ∪ 𝟙(N) ≼ ≤)
@@ -129,7 +129,7 @@ def afterErr (pre src : String) : CM Err := do
   let e ← afterErr "    f ≜ g\n" "obj X = {A}\n"
   unless toString e == "in the program `pre`, line 1, col 29: unknown name 'g'" do throwError "{e}"
 #eval do
-  let e ← afterErr "    f(R : α ⟶ β) : α ⟶ β ≜ R g\n" "obj X = {A}\nx : X ⟶ X ≜ {(A,A)}\ny : X ⟶ X ≜ f(x)\n"
+  let e ← afterErr "    f(R : A ⟶ B) : A ⟶ B ≜ R g\n" "obj X = {A}\nx : X ⟶ X ≜ {(A,A)}\ny : X ⟶ X ≜ f(x)\n"
   unless e.pos.line == 3 && toString e.msg == "in `pre.f` (its line 1): unknown name 'g'" do throwError "{e}"
 
 

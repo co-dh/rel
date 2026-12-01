@@ -2303,8 +2303,8 @@ def generalise (n : String) (p : Pos) (k : Nat) (keep : List OTy) (x : Pre) : M 
   let own := made.filter fun (m, d) => !mc.eAssignment.contains m && d.type == .const ``Obj [] && !held.contains m
   (own.mergeSort (·.2.index ≤ ·.2.index)).zipIdx.forM fun ((m, _), i) => unify p "" (.mv m) (.base s!"{n}#{i}")
 
-/-- The letters an inferred type names its open objects by: `α`…`ω` without `ο` and `π`, which read as `o`, `π₁`. -/
-def varNames : List String := ("αβγδεζηθικλμνξρστυφχψω".toList).map Char.toString
+/-- The letters an inferred type names its open objects by: `A`…`Z`, a type variable being an upper-case letter that no `obj` of that name is in scope for. -/
+def varNames : List String := ("ABCDEFGHIJKLMNOPQRSTUVWXYZ".toList).map Char.toString
 
 /-- `o` with each unsolved variable of `os` named an object variable, `α β …` by first occurrence, skipping the
     names `os` already holds: an inferred type as a declaration writes it. -/
@@ -2361,7 +2361,7 @@ def inferSig (env : Env) (n : String) (ps : List Param) (b : Body) : M String :=
   let os := (bs.flatMap fun (_, s, t) => [s, t]) ++ (match r with | some (s, t) => [s, t] | none => [])
   let os := os.map (zonk mc)
   -- a variable is not a name in scope (§e), nor the one being defined
-  let avoid := n :: env.defs.map (·.1)
+  let avoid := n :: env.defs.map (·.1) ++ env.objs.map (·.1)
   let arr (s t : OTy) := s!"{gen os (zonk mc s) avoid} ⟶ {gen os (zonk mc t) avoid}"
   pure (sigText n ((ps.zip bs).map fun (P, q, s, t) => (q, some ((P.ty.map OExp.arrow).getD (arr s t))))
     (r.map fun (s, t) => arr s t))

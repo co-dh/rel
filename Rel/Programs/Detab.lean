@@ -19,16 +19,16 @@ rel_program detab where
     bl : Ch ⟶ Ch ≜ {(BL,BL)}
     tb : Ch ⟶ Ch ≜ {(TB,TB)}
     nl : Ch ⟶ Ch ≜ {(NL,NL)}
-    z : α ⟶ N ≜ ⊤{(0,0)}                          -- the constant 0
+    z : A ⟶ N ≜ ⊤{(0,0)}                          -- the constant 0
 
     /- S(r,A): the strings over the characters A, one round of r per character (each round keeps or appends one). -/
 
-    S(r : α ⟶ [β], A : γ ⟶ Ch) : [Ch] ⟶ [Ch] ≜ ran(r⦇e, π₁ ∪ (⟨π₁,π₂⊤A⟩snoc)⦈)
+    S(r : E ⟶ [F], A : G ⟶ Ch) : [Ch] ⟶ [Ch] ≜ ran(r⦇e, π₁ ∪ (⟨π₁,π₂⊤A⟩snoc)⦈)
 
     /- blanks k = k blanks: the converse of length on the all-blank strings, which step needs up to m of. -/
 
     B : [Ch] ⟶ [Ch] ≜ S(Λ(⊤(1,N)dom(<m)),bl)
-    blanks : α ⟶ [Ch] ≜ (B length)°
+    blanks : A ⟶ [Ch] ≜ (B length)°
 
     /- detab tupled with col, run as the left loop from base = ([],0) (detab_tupled, detab_loop, 10:187-202):
 
@@ -45,20 +45,20 @@ rel_program detab where
 
     C : [Ch] ⟶ [Ch] ≜ S(Λ(⊤(1,K)), {(a,a),(BL,BL),(TB,TB)})
     H : [Ch] ⟶ [Ch] ≜ (C detab)°
-    R : [α] ⟶ [β] ≜ length ≤(N,N) length°
+    R : [A] ⟶ [E] ≜ length ≤(N,N) length°
     D : [Ch] ⟶ [Ch] ≜ ran(C detab)C               -- the outputs of detab that are candidates
 
     /- The derived program (triple_fold 10:247, entab_triple 10:259): triple ≜ ⦇base,op⦈ on snoc-lists, run as the left
        loop of op from base = ([],(0,0)); h: the character a is a blank off a tab stop, on ((t,c),a); tc: ⟨tbc,col⟩'s step. -/
 
-    h : (α×N)×Ch ⟶ (α×N)×Ch ≜ dom(π₂bl) ∩ dom(π₁π₂ succ⟨𝟙,⊤m⟩mod (𝟙(N) − {(0,0)}))
+    h : (A×N)×Ch ⟶ (A×N)×Ch ≜ dom(π₂bl) ∩ dom(π₁π₂ succ⟨𝟙,⊤m⟩mod (𝟙(N) − {(0,0)}))
     tc : (N×N)×Ch ⟶ N×N ≜ h⟨π₁π₁ succ,k⟩ ∪ ((dom(π₂bl) − h)⟨z,k⟩) ∪ (dom(π₂nl)⟨z,z⟩) ∪ (dom(π₂ (𝟙(Ch) − bl − nl))⟨z,k⟩) where k ≜ π₁π₂ succ
 
     /- op((x,(t,c)),a): hold the blank, or emit a tab on a tab stop, or cash the t held blanks in and append a. -/
 
     op : ([Ch]×(N×N))×Ch ⟶ [Ch]×(N×N) ≜ ⟨g π₁π₁ ∪ ((dom(π₂bl) − g)⟨π₁π₁,⊤tb⟩snoc) ∪ (dom(π₂ (𝟙(Ch) − bl))⟨⟨π₁π₁,π₁π₂π₁ blanks⟩cat,π₂⟩snoc),⟨π₁π₂,π₂⟩tc⟩ where g ≜ dom(⟨π₁π₂,π₂⟩h)
     triple : [Ch] ⟶ [Ch]×(N×N) ≜ ⦇⟨nil,⟨z,z⟩⟩, op⦈
-    assocl : α×(β×γ) ⟶ (α×β)×γ ≜ ⟨⟨π₁,π₂π₁⟩,π₂π₂⟩
+    assocl : A×(E×F) ⟶ (A×E)×F ≜ ⟨⟨π₁,π₂π₁⟩,π₂π₂⟩
     entab : [Ch] ⟶ [Ch] ≜ triple assocl π₁ (𝟙×blanks) cat
 
     /- The note's run (10:268): ab, a tab, c d; and three candidates' outputs, a tie among them (q). -/

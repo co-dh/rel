@@ -97,7 +97,7 @@ rel_program sumFold where
     obj M = -3…3
     a : M ⟶ [M] ≜ {(1,3 3 -3),(2,3 -3 3),(3,[])}
     s : M ⟶ M ≜ a sum
-    g(R : α ⟶ [β]) : α ⟶ β ≜ R sum
+    g(R : A ⟶ [B]) : A ⟶ B ≜ R sum
     t : M ⟶ M ≜ g(a)
     -- the rows worked by hand: from the start, `3 3 -3` gives 3, 6 (dropped); `3 -3 3` gives 3, 0, 3; `[]` gives 0
     test s = {(2,3),(3,0)}
@@ -106,7 +106,7 @@ rel_program sumFold where
 
 
 -- the fold's base is the literal `0`, read at the target like any literal: `0 ∉ P`, so the text is refused there
-/-- error: line 115, col 19: in `Rel.Programs.prelude.length`: `ran` at this call, where α is 1, β is P: 0 is not in P = 1…5 -/
+/-- error: line 115, col 19: in `Rel.Programs.prelude.length`: `ran` at this call, where A is 1, B is P: 0 is not in P = 1…5 -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program lenFoldP where

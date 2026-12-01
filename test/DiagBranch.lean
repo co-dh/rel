@@ -36,10 +36,10 @@ rel_program diagBranch where
 -- a step citing the lax law `movesLax`: `F(S) η ⊑ η G(S)` marks `moves` lax, in both lines the step joins
 open Rel.Programs.prelude Rel.Programs.cylinder in
 rel_program diagLax where
-    theorem movesLaw(S : α ⟶ β) : F(S) moves ⊑ moves F(F(S)) := calc
-      F(S) moves
+    theorem movesLaw(S : A ⟶ B) : list(S) moves ⊑ moves list(list(S)) := calc
+      list(S) moves
         ⊑ := movesLax(S)
-      moves F(F(S))
+      moves list(list(S))
 
 end Rel.Programs
 

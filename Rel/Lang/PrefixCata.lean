@@ -68,7 +68,7 @@ open Rel.Programs.prelude in
 rel_program badPrefix where
     obj N = 0…9
     x : 1 ⟶ [N] ≜ {(∗,3 1 2)}
-    prefixC : [α] ⟶ [α] ≜ ⦇[nil, nil ∪ cons]⦈ʳ
+    prefixC : [A] ⟶ [A] ≜ ⦇[nil, nil ∪ cons]⦈ʳ
     check x prefixC = x nil by Rel.Lang.Tm.prefixFold_input
 
 run_cmd do
@@ -115,9 +115,9 @@ rel_program hypCalc where
 
 -- The parameter objects and the open object of `𝟙` are instantiated before reading the valuation.
 rel_program genericTheorem where
-    theorem gg(R : α ⟶ β) : R = R by denEqRefl
+    theorem gg(R : A ⟶ B) : R = R by denEqRefl
     theorem ii : 𝟙 ⊑ 𝟙 by denLeRefl
-    theorem citeGg(R : α ⟶ β) : R = R := calc
+    theorem citeGg(R : A ⟶ B) : R = R := calc
       R
         := gg
       R
@@ -136,7 +136,7 @@ rel_program citeArguments where
       x
         := gg(x)
       x
-    theorem abstractObjects(Q : γ ⟶ δ, R : α ⟶ β) : R = R := calc
+    theorem abstractObjects(Q : C ⟶ D, R : A ⟶ B) : R = R := calc
       R
         := gg(R)
       R
@@ -160,13 +160,13 @@ rel_program citeSibling where
     obj N = 0…3
     x : N ⟶ N ≜ 𝟘
     y : N ⟶ N ≜ x
-    theorem given(R : α ⟶ β, S : α ⟶ β) if R = S then R = S by hypId
+    theorem given(R : A ⟶ B, S : A ⟶ B) if R = S then R = S by hypId
     theorem witness : x = y by denEqRefl
     theorem fromSibling : x = y := calc
       x
         := given(x, y)
       y
-    theorem fromHypothesis(Q : α ⟶ β, R : α ⟶ β, S : α ⟶ β) if R = S then R = S := calc
+    theorem fromHypothesis(Q : A ⟶ B, R : A ⟶ B, S : A ⟶ B) if R = S then R = S := calc
       R
         := given(R, S)
       S

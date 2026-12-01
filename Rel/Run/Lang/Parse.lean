@@ -82,8 +82,13 @@ def reserved : List Char :=
   ['(', ')', ',', '⟨', '⟩', '⟦', '⟧', '[', ']', '⦇', '⦈', '{', '}', '°', '*', '∼', '≜', '⊑', '=', ':', '⟶', '…', '-', '|', '.'] ++
     Bin.table.map (·.1)
 def isSym (c : Char) : Bool := !(c.isWhitespace || isIdCont c || reserved.contains c)
-/-- The form of an object variable: one lowercase Greek letter `α`…`ω`, then only primes and subscript digits. -/
+/-- The form of an object variable: one upper-case Latin letter `A`…`Z`, then only primes and subscript digits. -/
 def isVar (w : String) : Bool := match w.toList with
+  | c :: cs => 'A' ≤ c && c ≤ 'Z' && cs.all fun d => isSub d || d == '\''
+  | [] => false
+
+/-- The retired form of an object variable, one lowercase Greek letter: `α` is the initial-algebra constructor. -/
+def isGreekVar (w : String) : Bool := match w.toList with
   | c :: cs => 0x3B1 ≤ c.val && c.val ≤ 0x3C9 && cs.all fun d => isSub d || d == '\''
   | [] => false
 
@@ -194,8 +199,11 @@ partial def object : P OExp := do
   let w ← qword
   let s ← get
   -- a variable is not a declared object and not a definition in scope (§e)
+  -- an upper-case name is an object when an `obj` of that name is in scope, otherwise a variable
+  let isObj := match s.res w with | .ext e => e.obj | _ => false
   if s.objs.contains w then pure (.name p w)
-  else if (s.vars && isVar w || s.ovars.contains w) && !s.known.any (·.1 == w) then pure (.var p w)
+  else if s.vars && isGreekVar w then throw ⟨p, s!"type variables are upper-case (A, B, …); {w} is the initial-algebra constructor"⟩
+  else if (s.vars && isVar w || s.ovars.contains w) && !isObj && !s.known.any (·.1 == w) then pure (.var p w)
   else if w == "ℤ" && (s.res w matches .none) then pure (.name p w)  -- the built-in literal base (`Elab.oty`)
   else match s.res w with
     | .ext e => if e.obj then do set { s with used := e.const :: s.used }; pure (.name p w) else throw ⟨p, s!"expected an object, found '{w}'"⟩

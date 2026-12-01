@@ -8,6 +8,6 @@ namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program aopA6_1_RelSet where
     -- Freyd.Alg.RelSet.rprodMap_id_snd, 07-optimisation.typ:1319: `(𝟙×Q) π₂ = π₂ Q` for any relation `Q`
-    theorem rprodIdSnd(Q : β ⟶ γ) : (𝟙×Q) π₂ = π₂ Q by Rel.Lang.Tm.rprodIdSnd_den
+    theorem rprodIdSnd(Q : B ⟶ C) : (𝟙×Q) π₂ = π₂ Q by Rel.Lang.Tm.rprodIdSnd_den
 
 end Rel.Programs

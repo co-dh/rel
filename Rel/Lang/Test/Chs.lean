@@ -16,7 +16,7 @@ rel_program chs where
     ns : 1 ⟶ [N] ≜ {(∗,2 3)}
     ms : 1 ⟶ [N] ≜ {(∗,3 1 2)}
     ks : 1 ⟶ [N] ≜ {(∗,3 1 1)}
-    ok : α×[α] ⟶ α×[α] ≜ cor(≤/∋)
+    ok : A×[A] ⟶ A×[A] ≜ cor(≤/∋)
 
 
 -- the converse: `(RS)° = S°R°`, `∩`, a pair with one side's converse, `R°° = R`, a coreflexive, `cons° = uncons`
@@ -34,7 +34,7 @@ rel_program chsConv where
 -- `cat°(snoc°×𝟙)`; `⟨π₁,π₂⟩° = 𝟙`; a product of converses `(cons×perm)° = uncons×perm`. Expected values by hand.
 open Rel.Programs.prelude chs in
 rel_program chsJoin where
-    join : ([α]×α)×[α] ⟶ [α] ≜ (snoc×𝟙)cat
+    join : ([A]×A)×[A] ⟶ [A] ≜ (snoc×𝟙)cat
     print y join°
     print y cat°(snoc°×𝟙)
     print x (cons° ⟨π₁,π₂⟩ cons)°

@@ -35,8 +35,8 @@ rel_program fusedMT where
 
 open Rel.Programs.prelude in
 rel_program fusedG where
-    lenG(x : 1 ⟶ [α]) : 1 ⟶ ν ≜ x length
-    sumG(x : 1 ⟶ [ν]) : 1 ⟶ ν ≜ x sum
+    lenG(x : 1 ⟶ [A]) : 1 ⟶ N ≜ x length
+    sumG(x : 1 ⟶ [N]) : 1 ⟶ N ≜ x sum
 
 /-! The same rows inside constants generic over their target `ν`, called at `M` (the constant built with `ν` an
     initial segment, `formKey`'s `seg`), and at `Q = 1…5`, not one: there the definition's fold base `0` is a literal
@@ -60,7 +60,7 @@ rel_program fusedGT where
 
 
 -- at `Q` the definitions' fold base is the literal `0 ∉ Q`, read at the target like any literal: refused there
-/-- error: line 69, col 21: in `Rel.Programs.prelude.length`: `ran` at this call, where α is 1, β is Q: 0 is not in Q = 1…5 -/
+/-- error: line 69, col 21: in `Rel.Programs.prelude.length`: `ran` at this call, where A is 1, B is Q: 0 is not in Q = 1…5 -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fusedQ where
@@ -68,7 +68,7 @@ rel_program fusedQ where
     qs : 1 ⟶ [Q] ≜ {(∗,1 2)}
     qn : 1 ⟶ Q ≜ qs length
 
-/-- error: line 77, col 22: in `Rel.Programs.prelude.sum`: `ran` at this call, where α is 1, β is Q: 0 is not in Q = 1…5 -/
+/-- error: line 77, col 22: in `Rel.Programs.prelude.sum`: `ran` at this call, where A is 1, B is Q: 0 is not in Q = 1…5 -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fusedQs where

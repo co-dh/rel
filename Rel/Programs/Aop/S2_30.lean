@@ -11,18 +11,18 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopS2_30 where
-    theorem divCompLe(R : α ⟶ γ, S : β ⟶ γ) : (R / S) S ⊑ R by Rel.Lang.Tm.div_comp_le_den  -- Freyd.Alg.DivisionAllegory.div_comp_le, 00-laws.typ:311
-    theorem divComp(X : α ⟶ δ, S : β ⟶ δ, W : γ ⟶ δ) : (X / S) (S / W) ⊑ X / W by Rel.Lang.Tm.div_comp_den  -- Freyd.Alg.div_comp, 00-laws.typ:334
-    theorem divCompAssoc(X : α ⟶ δ, S₁ : β ⟶ γ, S₂ : γ ⟶ δ) : X / (S₁ S₂) = (X / S₂) / S₁ by Rel.Lang.Tm.div_comp_assoc_den  -- Freyd.Alg.div_comp_assoc, 00-laws.typ:105
-    theorem divInterEq(R : α ⟶ γ, R' : α ⟶ γ, S : β ⟶ γ) : (R ∩ R') / S = (R / S) ∩ (R' / S) by Rel.Lang.Tm.div_inter_eq_den  -- Freyd.Alg.div_inter_eq, 00-laws.typ:54
-    theorem divSelfComp(X : α ⟶ β) : (X / X) X = X by Rel.Lang.Tm.div_self_comp_den  -- Freyd.Alg.div_self_comp, 00-laws.typ:346
-    theorem divSelfCompSelf(X : α ⟶ β) : (X / X) (X / X) = X / X by Rel.Lang.Tm.div_self_comp_self_den  -- Freyd.Alg.div_self_comp_self, 00-laws.typ:342
-    theorem divUnion(X : α ⟶ γ, S₁ : β ⟶ γ, S₂ : β ⟶ γ) : X / (S₁ ∪ S₂) = (X / S₁) ∩ (X / S₂) by Rel.Lang.Tm.div_union_den  -- Freyd.Alg.div_union, 00-laws.typ:352
-    theorem leftDivComp(S₁ : α ⟶ β, S₂ : β ⟶ γ, X : α ⟶ δ) : (S₁ S₂) \ X = S₂ \ (S₁ \ X) by Rel.Lang.Tm.left_div_comp_den  -- Freyd.Alg.leftDiv_comp, 00-laws.typ:117
-    theorem leftDivCompLe(S : α ⟶ β, X : α ⟶ γ) : S (S \ X) ⊑ X by Rel.Lang.Tm.left_div_comp_le_den  -- Freyd.Alg.leftDiv_comp_le, 00-laws.typ:314
-    theorem leftDivDiv(S : α ⟶ β, X : α ⟶ δ, W : γ ⟶ δ) : S \ (X / W) = (S \ X) / W by Rel.Lang.Tm.left_div_div_den  -- Freyd.Alg.leftDiv_div, 00-laws.typ:107
-    theorem leftDivInter(S : α ⟶ β, R : α ⟶ γ, R' : α ⟶ γ) : S \ (R ∩ R') = (S \ R) ∩ (S \ R') by Rel.Lang.Tm.left_div_inter_den  -- Freyd.Alg.leftDiv_inter, 00-laws.typ:61
-    theorem oneLeDivSelf(X : α ⟶ β) : 𝟙 ⊑ X / X by Rel.Lang.Tm.one_le_div_self_den  -- Freyd.Alg.one_le_div_self, 00-laws.typ:338
+    theorem divCompLe(R : A ⟶ C, S : B ⟶ C) : (R / S) S ⊑ R by Rel.Lang.Tm.div_comp_le_den  -- Freyd.Alg.DivisionAllegory.div_comp_le, 00-laws.typ:311
+    theorem divComp(X : A ⟶ D, S : B ⟶ D, W : C ⟶ D) : (X / S) (S / W) ⊑ X / W by Rel.Lang.Tm.div_comp_den  -- Freyd.Alg.div_comp, 00-laws.typ:334
+    theorem divCompAssoc(X : A ⟶ D, S₁ : B ⟶ C, S₂ : C ⟶ D) : X / (S₁ S₂) = (X / S₂) / S₁ by Rel.Lang.Tm.div_comp_assoc_den  -- Freyd.Alg.div_comp_assoc, 00-laws.typ:105
+    theorem divInterEq(R : A ⟶ C, R' : A ⟶ C, S : B ⟶ C) : (R ∩ R') / S = (R / S) ∩ (R' / S) by Rel.Lang.Tm.div_inter_eq_den  -- Freyd.Alg.div_inter_eq, 00-laws.typ:54
+    theorem divSelfComp(X : A ⟶ B) : (X / X) X = X by Rel.Lang.Tm.div_self_comp_den  -- Freyd.Alg.div_self_comp, 00-laws.typ:346
+    theorem divSelfCompSelf(X : A ⟶ B) : (X / X) (X / X) = X / X by Rel.Lang.Tm.div_self_comp_self_den  -- Freyd.Alg.div_self_comp_self, 00-laws.typ:342
+    theorem divUnion(X : A ⟶ C, S₁ : B ⟶ C, S₂ : B ⟶ C) : X / (S₁ ∪ S₂) = (X / S₁) ∩ (X / S₂) by Rel.Lang.Tm.div_union_den  -- Freyd.Alg.div_union, 00-laws.typ:352
+    theorem leftDivComp(S₁ : A ⟶ B, S₂ : B ⟶ C, X : A ⟶ D) : (S₁ S₂) \ X = S₂ \ (S₁ \ X) by Rel.Lang.Tm.left_div_comp_den  -- Freyd.Alg.leftDiv_comp, 00-laws.typ:117
+    theorem leftDivCompLe(S : A ⟶ B, X : A ⟶ C) : S (S \ X) ⊑ X by Rel.Lang.Tm.left_div_comp_le_den  -- Freyd.Alg.leftDiv_comp_le, 00-laws.typ:314
+    theorem leftDivDiv(S : A ⟶ B, X : A ⟶ D, W : C ⟶ D) : S \ (X / W) = (S \ X) / W by Rel.Lang.Tm.left_div_div_den  -- Freyd.Alg.leftDiv_div, 00-laws.typ:107
+    theorem leftDivInter(S : A ⟶ B, R : A ⟶ C, R' : A ⟶ C) : S \ (R ∩ R') = (S \ R) ∩ (S \ R') by Rel.Lang.Tm.left_div_inter_den  -- Freyd.Alg.leftDiv_inter, 00-laws.typ:61
+    theorem oneLeDivSelf(X : A ⟶ B) : 𝟙 ⊑ X / X by Rel.Lang.Tm.one_le_div_self_den  -- Freyd.Alg.one_le_div_self, 00-laws.typ:338
 
 -- not ported: divOne (Freyd.Alg.div_one): `R / 𝟙` does not elaborate ("a term that needs keys where none are supplied"): the operand `𝟙` of `/` is read whole, which needs a universe the abstract object β has not
 

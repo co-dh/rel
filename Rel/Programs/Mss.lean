@@ -23,7 +23,7 @@ rel_program mss where
 
     /- The specification, Lean `mss ≜ Λ(segment sum) est(≥)`. -/
 
-    segment : [α] ⟶ [α] ≜ suffix prefix           -- the note's `segment = suffix prefix`
+    segment : [B] ⟶ [B] ≜ suffix prefix           -- the note's `segment = suffix prefix`
     mss : [N] ⟶ N ≜ (𝟙÷∋)E(segment sum)est(≥)
 
     /- The versions the note's derivation passes through, Lean `mss_eq_scan : mss = ⦇k⦈ π₂ est(≥)`. The note writes ⊕
@@ -31,7 +31,7 @@ rel_program mss where
 
     oplus : N×N ⟶ N ≜ (𝟙÷∋)E(⊤zero ∪ plus)est(≥)       -- the larger of 0 and a+b; `⊤zero` is the note's `⊸ zero`
     g : [N] ⟶ N ≜ ⦇zero, oplus⦈ʳ
-    w : N×(N×α) ⟶ N ≜ (𝟙×π₁)oplus                 -- the head oplus the value the tail carries
+    w : N×(N×B) ⟶ N ≜ (𝟙×π₁)oplus                 -- the head oplus the value the tail carries
 
     shape : [N] ⟶ N ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(prefix sum)est(≥))est(≥)               -- the largest over suffixes of the largest prefix sum
     fused : [N] ⟶ N ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ)est(≥))est(≥)   -- `prefix sum` fused into the fold `⦇S⦈`
@@ -82,7 +82,7 @@ rel_program mss where
     theorem toShape : mss = shape by Rel.Lang.Tm.toShape_den
     theorem toShapeSafe : safe mss = safe shape by Rel.Lang.Tm.toShapeSafe_den   -- `toShape` after `safe`: a calc step has no congruence through it
     -- B&dM's fusion of a fold into `prefix`; its premises are the no-overflow laws (`+` associates, `0` commutes with it)
-    theorem prefixFuse(e : 1 ⟶ β, S : β×β ⟶ β) if ⟨⊤e,𝟙⟩S = ⟨𝟙,⊤e⟩S, ⟨π₁ S, π₂⟩S = ⟨π₁π₁, ⟨π₁π₂,π₂⟩S⟩S then prefix ⦇e, S⦈ = ⦇e, ⊤e ∪ S⦈ʳ by Rel.Lang.Tm.prefixFuse_var_den
+    theorem prefixFuse(e : 1 ⟶ B, S : B×B ⟶ B) if ⟨⊤e,𝟙⟩S = ⟨𝟙,⊤e⟩S, ⟨π₁ S, π₂⟩S = ⟨π₁π₁, ⟨π₁π₂,π₂⟩S⟩S then prefix ⦇e, S⦈ = ⦇e, ⊤e ∪ S⦈ʳ by Rel.Lang.Tm.prefixFuse_var_den
     theorem toFused : safe shape = safe fused by Rel.Lang.Tm.toFused_den               -- note `mss-prefix-sum`
     -- note `mss-mono`, `mss-step`, the greedy row: `greedyFold` at each suffix, then `estMap(zero, ≥)`; the steps sit
     -- inside `E(suffix)`, where a calc step has no congruence, so the whole statement is one lemma

@@ -84,7 +84,7 @@ rel_program fixFold where
     test x 𝟙 sR = x sR
     test nil s1 = 𝟘
 
-/-- error: line 93, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [α] ⟶ N -/
+/-- error: line 93, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldBare where
@@ -135,14 +135,14 @@ open Rel.Programs.prelude in
 rel_program objRelator where
     obj N = 0…2
     obj P(A) = [A]
-    P(S : α ⟶ β) : P(α) ⟶ P(β) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
+    P(S : B ⟶ C) : P(B) ⟶ P(C) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
     obj K = {a}
     x : K ⟶ P(N) ≜ {(a,[0 1])}
     y : K ⟶ P(N) ≜ {(a,[2])}
     test x° y ∩ P(≤) = x° y
-    theorem pComp(R : α ⟶ β, S : β ⟶ γ) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
-    theorem pMono(R : α ⟶ β, S : α ⟶ β) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
-    theorem pConv(R : α ⟶ β) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
+    theorem pComp(R : B ⟶ C, S : C ⟶ D) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
+    theorem pMono(R : B ⟶ C, S : B ⟶ C) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
+    theorem pConv(R : B ⟶ C) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
     theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den
     theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
     theorem pClass : setify ⊑ P(𝟙) by Rel.Lang.Tm.pClass_den
@@ -154,17 +154,17 @@ rel_program objRelator where
 open Rel.Programs.prelude in
 rel_program objRelatorLaws where
     obj P(A) = [A]
-    P(S : α ⟶ β) : P(α) ⟶ P(β) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
-    theorem pComp(R : α ⟶ β, S : β ⟶ γ) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
-    theorem pMono(R : α ⟶ β, S : α ⟶ β) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
+    P(S : B ⟶ C) : P(B) ⟶ P(C) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
+    theorem pComp(R : B ⟶ C, S : C ⟶ D) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
+    theorem pMono(R : B ⟶ C, S : B ⟶ C) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
     theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den
     theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
 
-/-- error: line 168, col 5: `P` at line 168 is the relator of `obj P` at line 167: its type is [α] ⟶ β, and the relator of its parameters' types is P(α) ⟶ P(β) -/
+/-- error: line 168, col 5: `P` at line 168 is the relator of `obj P` at line 167: its type is [B] ⟶ C, and the relator of its parameters' types is P(B) ⟶ P(C) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where
     obj P(A) = [A]
-    P(S : α ⟶ β) : [α] ⟶ β ≜ ∋ S
+    P(S : B ⟶ C) : [B] ⟶ C ≜ ∋ S
 
 end Rel.Lang.TestFixObj

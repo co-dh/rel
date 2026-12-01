@@ -58,11 +58,11 @@ rel_program aopA6_TreeTip where
 
     -- the relator laws of `G` (B&dM 5.1), each a lemma generic in the functor cited at `G`
     theorem gmapId : G(𝟙) = 𝟙 by Rel.Lang.Tm.gmapId_den(G)
-    theorem gmapComp(R : α ⟶ β, S : β ⟶ γ) : G(R) G(S) = G(R S) by Rel.Lang.Tm.gmapComp_den(G)
+    theorem gmapComp(R : A ⟶ B, S : B ⟶ C) : G(R) G(S) = G(R S) by Rel.Lang.Tm.gmapComp_den(G)
     -- `G(R)°` is the converse pushed to the leaves (`convTm`), which `gmapConv_den` states as `PF.mapConv`
-    theorem gmapConv(R : α ⟶ β) : G(R)° = G(R°) by Rel.Lang.Tm.gmapConv_den(G)    theorem gmapMeet(R : α ⟶ β, S : α ⟶ β) : G(R ∩ S) ⊑ G(R) ∩ G(S) by Rel.Lang.Tm.gmapMeet_den(G)
+    theorem gmapConv(R : A ⟶ B) : G(R)° = G(R°) by Rel.Lang.Tm.gmapConv_den(G)    theorem gmapMeet(R : A ⟶ B, S : A ⟶ B) : G(R ∩ S) ⊑ G(R) ∩ G(S) by Rel.Lang.Tm.gmapMeet_den(G)
     -- `𝟙` lax natural from `G` to itself, the theorem `idGLax(R : α ⟶ β) : G(R) idG ⊑ idG G(R)`
-    idG : G(α) ⟶ G(α) ≜ 𝟙
+    idG : G(A) ⟶ G(A) ≜ 𝟙
     idG : G ⇝ G by Rel.Lang.Tm.gmapIdLax_den(G)
 
 end Rel.Programs

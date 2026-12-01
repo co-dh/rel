@@ -24,10 +24,10 @@ rel_program frameTypedT where
     test distinct(x π₁) = {(0,2022.01.08),(1,2021.12.29),(2,2022.01.13)}
     vd : N ⟶ D×N ≜ valueCounts(π₁, x)
     test vd = {(0,(2022.01.08,2)),(1,(2021.12.29,1)),(2,(2022.01.13,1))}
-    test aggregate(π₁, F(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,(2022.01.08,2.5)),(1,(2021.12.29,-1.5)),(2,(2022.01.13,10))}
-    test summarize(F(x π₂) Λ(∋) at(0), x) = {(∗,-1.5)}
-    test summarize(F(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,10)}
-    test summarize(F(x π₁) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,2022.01.13)}
+    test aggregate(π₁, list(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,(2022.01.08,2.5)),(1,(2021.12.29,-1.5)),(2,(2022.01.13,10))}
+    test summarize(list(x π₂) Λ(∋) at(0), x) = {(∗,-1.5)}
+    test summarize(list(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,10)}
+    test summarize(list(x π₁) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,2022.01.13)}
     -- join on a date (x's 0 2 meet y's 0, x's 3 meets y's 1) and on a float (x's 2 meets yf's 0, x's 3 yf's 1)
     y : N ⟶ D×K ≜ {(0,(2022.01.08,A)),(1,(2022.01.13,B))}
     ij : N ⟶ (D×F)×(D×K) ≜ innerJoin(π₁, π₁, x, y)
@@ -128,11 +128,11 @@ rel_program sumFloatT where
     obj G : f64
     -- by hand: 0 + 2.5 = 2.5, then 2.5 − 1.5 = 1
     f : N ⟶ G ≜ {(0,2.5),(1,-1.5)}
-    test summarize(F(f) sum, f) = {(∗,1.0)}
+    test summarize(list(f) sum, f) = {(∗,1.0)}
     -- by hand, from the left: 0 + 1 = 1, 1 + 1e16 = 1e16 (the spacing there is 2 and the tie rounds to the even
     -- 1e16), 1e16 − 1e16 = 0; from the right it would be 1 + (1e16 − 1e16) = 1
     g : N ⟶ G ≜ {(0,1.0),(1,1e16),(2,-1e16)}
-    test summarize(F(g) sum, g) = {(∗,0.0)}
+    test summarize(list(g) sum, g) = {(∗,0.0)}
 
 
 
@@ -172,7 +172,7 @@ rel_program sumF32T where
     obj N
     obj H : f32
     f : N ⟶ H ≜ {(0,16777216.0),(1,1.0),(2,1.0)}
-    test summarize(F(f) sum, f) = {(∗,16777218.0)}
+    test summarize(list(f) sum, f) = {(∗,16777218.0)}
 
 -- `0.1 + 0.2` at `f32`: the word `0x3e99999a`, the `f32` nearest `0.3`
 open Rel.Programs.prelude Rel.Programs.frame in
@@ -180,7 +180,7 @@ rel_program sumF32T2 where
     obj N
     obj H : f32
     f : N ⟶ H ≜ {(0,0.1),(1,0.2)}
-    test summarize(F(f) sum, f) = {(∗,0.3)}
+    test summarize(list(f) sum, f) = {(∗,0.3)}
 -- the word itself: `0.1f`, `0.2f` widened, added in `f64`, rounded once
 #guard (Rel.Kernel.Op.eval .fadd (Rel.Kernel.Op.widen32 0x3dcccccd) (Rel.Kernel.Op.widen32 0x3e4ccccd)).toOption.map
   (Rel.Kernel.Op.ftoWord .f32) == some 0x3e99999a

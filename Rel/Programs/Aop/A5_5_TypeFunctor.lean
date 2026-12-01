@@ -8,14 +8,14 @@ namespace Rel.Programs
 open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program aopA5_5_TypeFunctor where
     -- typeMap_id (02-categories:177)
-    theorem fmapId(R : α ⟶ β) : F(𝟙) = 𝟙 by Rel.Lang.Tm.fmap_id_den
+    theorem fmapId(R : A ⟶ B) : list(𝟙) = 𝟙 by Rel.Lang.Tm.fmap_id_den
     -- typeMap_comp (02-categories:177)
-    theorem fmapComp(R : α ⟶ β, S : β ⟶ γ) : F(R) F(S) = F(R S) by Rel.Lang.Tm.fmap_comp_den
+    theorem fmapComp(R : A ⟶ B, S : B ⟶ C) : list(R) list(S) = list(R S) by Rel.Lang.Tm.fmap_comp_den
     -- typeMap_recip (05-datatypes:387)
-    theorem fmapRecip(R : α ⟶ β) : F(R)° = F(R°) by Rel.Lang.Tm.fmap_recip_den
+    theorem fmapRecip(R : A ⟶ B) : list(R)° = list(R°) by Rel.Lang.Tm.fmap_recip_den
     -- typeMap_fusion (02-categories:163)
     -- alpha_natural (02-categories:144), snoc component
-    theorem alphaNatSnoc(f : α ⟶ β) : snoc F(f) = (F(f)×f) snoc by Rel.Lang.Tm.fmap_snoc_den
+    theorem alphaNatSnoc(f : A ⟶ B) : snoc list(f) = (list(f)×f) snoc by Rel.Lang.Tm.fmap_snoc_den
 
 -- not ported: typeMap_defn: F is the primitive row mapRow in rel; its unfolding is the definition, no law
 -- not ported: typeMap_fusion_cancel: conjunction of typeMap_fusion and the cata cancel law (foldCancel, Laws/AopA5_5)

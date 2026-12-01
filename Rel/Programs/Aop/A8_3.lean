@@ -5,8 +5,8 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA8_3 where
-    theorem sortCompMinLLe(C : [α] ⟶ [α], Q : α ⟶ α) if C ⊑ 𝟙 then Λ(∋)° C Λ(∋) est(Q) ⊑ est(Q) by Rel.Lang.Tm.sortCompMinLLe_den
-    theorem sortCompThinLLe(X : β ⟶ [α], C : [α] ⟶ [α], S : [α] ⟶ [α], Q : α ⟶ α) if C ⊑ 𝟙, C S ⊑ S C then X Λ(∋)° C ((Λ(∋) ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) Λ(∋)°) ∩ S) ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) Λ(∋)° C by Rel.Lang.Tm.sortCompThinLLe_den
+    theorem sortCompMinLLe(C : [A] ⟶ [A], Q : A ⟶ A) if C ⊑ 𝟙 then Λ(∋)° C Λ(∋) est(Q) ⊑ est(Q) by Rel.Lang.Tm.sortCompMinLLe_den
+    theorem sortCompThinLLe(X : B ⟶ [A], C : [A] ⟶ [A], S : [A] ⟶ [A], Q : A ⟶ A) if C ⊑ 𝟙, C S ⊑ S C then X Λ(∋)° C ((Λ(∋) ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) Λ(∋)°) ∩ S) ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) Λ(∋)° C by Rel.Lang.Tm.sortCompThinLLe_den
 
 -- Forms: `sort(≼) = Λ(∋)° ordered(≼)` (`setify` is `Λ(∋)`, which sorts and drops repeats on an array). The prelude has no
 -- `ordered`, `subseq`, `minL`, `thinL`: the two ported rows state the stronger form, `ordered(≼)` any coreflexive `C`,

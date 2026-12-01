@@ -11,20 +11,20 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA7_5_Van where
-    new : α×[[α]] ⟶ [[α]] ≜ (τ×𝟙) cons
+    new : A×[[A]] ⟶ [[A]] ≜ (τ×𝟙) cons
     -- Freyd.Alg.RelSet.Van.new_eq_cons, 07-optimisation.typ:1889
-    theorem newEqCons(R : [[α]] ⟶ [[α]]) : (𝟙×R) new = (τ×R) cons by Rel.Lang.Tm.new_eq_cons_den
+    theorem newEqCons(R : [[A]] ⟶ [[A]]) : (𝟙×R) new = (τ×R) cons by Rel.Lang.Tm.new_eq_cons_den
     -- Freyd.Alg.RelSet.Van.cons_mono_R, 07-optimisation.typ:1896. Stronger form: `R = ℓ O ℓ°` for a map `ℓ` and an entire
     -- `O`-monotone `u` with `cons ℓ = π₂ ℓ u`; the book's `R = length ≤ length°` is `ℓ = length`, `u = succ`, `O = ≤`
     -- (`length°` has no universe at `[[α]]`, so `R` itself cannot be written)
-    theorem consMonoR(ℓ : [[α]] ⟶ γ, O : γ ⟶ γ, u : γ ⟶ γ) if π₂ ℓ u ⊑ cons ℓ, cons ℓ ⊑ π₂ ℓ u, (u° O) u ⊑ O, dom(u) = 𝟙, dom(ℓ) = 𝟙, ℓ° ℓ ⊑ 𝟙 then (𝟙×(ℓ O ℓ°)) cons ⊑ cons (ℓ O ℓ°) by Rel.Lang.Tm.cons_mono_r_den
+    theorem consMonoR(ℓ : [[A]] ⟶ C, O : C ⟶ C, u : C ⟶ C) if π₂ ℓ u ⊑ cons ℓ, cons ℓ ⊑ π₂ ℓ u, (u° O) u ⊑ O, dom(u) = 𝟙, dom(ℓ) = 𝟙, ℓ° ℓ ⊑ 𝟙 then (𝟙×(ℓ O ℓ°)) cons ⊑ cons (ℓ O ℓ°) by Rel.Lang.Tm.cons_mono_r_den
     -- Freyd.Alg.RelSet.Van.RH_le_R, 07-optimisation.typ:1942 (R;H ≜ R ∩ (R° ⇒ H))
-    theorem rhLeR(R : α ⟶ α, H : α ⟶ α) : (R ∩ (R° ⇒ H)) ⊑ R by Rel.Lang.Tm.rh_le_r_den
+    theorem rhLeR(R : A ⟶ A, H : A ⟶ A) : (R ∩ (R° ⇒ H)) ⊑ R by Rel.Lang.Tm.rh_le_r_den
     -- Freyd.Alg.RelSet.Van.inter_le_RH, 07-optimisation.typ:1952
-    theorem interLeRH(R : α ⟶ α, H : α ⟶ α) : (R ∩ H) ⊑ (R ∩ (R° ⇒ H)) by Rel.Lang.Tm.inter_le_rh_den
+    theorem interLeRH(R : A ⟶ A, H : A ⟶ A) : (R ∩ H) ⊑ (R ∩ (R° ⇒ H)) by Rel.Lang.Tm.inter_le_rh_den
 
     -- Freyd.Alg.RelSet.Van.van_7_18, 07-optimisation.typ:1920. Stronger form: any `T` for the book's `⊤` (the proof reads nothing of it); `H = at(0) prefix° at(0)° ∪ nil° nil` written out
-    theorem van718(T : [[α]] ⟶ [[α]]) : (𝟙×T) new ⊑ new (at(0) prefix° at(0)° ∪ (nil° nil)) by Rel.Lang.Tm.van718_den
+    theorem van718(T : [[A]] ⟶ [[A]]) : (𝟙×T) new ⊑ new (at(0) prefix° at(0)° ∪ (nil° nil)) by Rel.Lang.Tm.van718_den
 
 -- not ported: RH_eq (07-optimisation.typ:1745): `R;H` is written R ∩ (R° ⇒ H) here, so the equation is a syntactic identity
 -- not ported: new_eq (07-optimisation.typ:1806): `new` is defined as `(τ×𝟙) cons`, so `new = (τ×𝟙) cons` is a syntactic identity

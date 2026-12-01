@@ -27,7 +27,7 @@ rel_program mh where
     obj A = 0…2
     f : A ⟶ A ≜ succ
     peer : A ⟶ A ≜ ≠
-    ≺ : α ⟶ α ≜ <
+    ≺ : B ⟶ B ≜ <
 
 open Rel.Programs.prelude in
 rel_program mk where
@@ -148,7 +148,7 @@ info: (R mh.f)
     not build whole (the lifted `𝟙` is `⊤ : I ⟶ α` onto `⟨𝟙,𝟙⟩`), so it is built once keyed, `[A×A]×α ⟶ α`, run on
     the (key, source) pairs in demand; its `Sig` says so, and the use keys it. -/
 rel_program kf where
-    refl(R : α ⟶ α) : α ⟶ α ≜ R ∪ 𝟙
+    refl(R : B ⟶ B) : B ⟶ B ≜ R ∪ 𝟙
 
 open Rel.Programs.prelude in
 rel_program kfUse where

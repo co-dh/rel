@@ -27,7 +27,7 @@ open Rel.Programs.prelude in
 rel_program generic where
     obj X = {A,B}
     obj N = 0…1
-    sw : α×β ⟶ β×α ≜ ⟨π₂,π₁⟩
+    sw : C×D ⟶ D×C ≜ ⟨π₂,π₁⟩
     print {((A,0),(A,0))}sw
     print {((1,B),(1,B))}sw
 #guard printed generic.prints == ["{((A, 0), (0, A))}", "{((1, B), (B, 1))}"]
@@ -39,7 +39,7 @@ rel_program declNil where
     print e
 #guard printed declNil.prints == ["{(∗, [])}"]
 -- `typesOf` prints each definition's head as it is declared
-def heads : List String := ["f : X ⟶ X", "g(R : α ⟶ β) : β ⟶ α", "_≼_(R : α ⟶ β, S : β ⟶ γ) : α ⟶ γ"]
+def heads : List String := ["f : X ⟶ X", "g(R : A ⟶ B) : B ⟶ A", "_≼_(R : A ⟶ B, S : B ⟶ C) : A ⟶ C"]
 def headsSrc : String := "obj X = {A,B}\n" ++
   String.join ((heads.zip ["𝟙", "R°", "R S"]).map fun (h, b) => s!"{h} ≜ {b}\n")
 #eval do
@@ -93,7 +93,7 @@ def emptyErr : String := "the object of [] cannot be read off an empty array: wr
 #eval errAt (arrE ++ "print {(∗,[[]] [])}\n") 2 emptyErr (col := some 7)
 #eval errAt (arrE ++ "print {(∗,[])} ∪ {(∗,[])}\n") 2 emptyErr (col := some 7)
 -- an untyped definition names the type its body has, the object left open a variable
-#eval errAt (arrE ++ "e ≜ {(∗,[])}\n") 2 "`e` has no type; it is e : 1 ⟶ [α]"
+#eval errAt (arrE ++ "e ≜ {(∗,[])}\n") 2 "`e` has no type; it is e : 1 ⟶ [A]"
 -- the context determines it (§c): the other side of a check, the other operand, the declared type, the
 -- composition, the pair
 open Rel.Programs.prelude in

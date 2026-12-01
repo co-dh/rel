@@ -14,7 +14,7 @@ rel_program wumpus where
 
     /- The views of one KB: V visited, B breeze, S stench; R(𝟙 − X) keeps the rows of R whose value is not in X. -/
 
-    uniq(R : α ⟶ β) : α ⟶ β ≜ R ∩ (R°\𝟙)         -- the rows whose key has one value
+    uniq(R : A ⟶ D) : A ⟶ D ≜ R ∩ (R°\𝟙)         -- the rows whose key has one value
     noB(V : C ⟶ C, B : C ⟶ C) : C ⟶ C ≜ V (𝟙 − B)
     noPit(V : C ⟶ C, B : C ⟶ C) : C ⟶ C ≜ V ∪ ran(noB(V,B) adj)
     cand(V : C ⟶ C, B : C ⟶ C) : C ⟶ C ≜ B adj (𝟙 − noPit(V,B))
@@ -38,7 +38,7 @@ rel_program wumpus where
 
     /- The KB after each step, a family N ⟶ C×C: the route's cells up to step k where the percept p held. -/
 
-    K(p : C ⟶ α) : N ⟶ α×α ≜ ((route p)°≤)°⟨𝟙,𝟙⟩
+    K(p : C ⟶ A) : N ⟶ A×A ≜ ((route p)°≤)°⟨𝟙,𝟙⟩
     V : N ⟶ C×C ≜ K(𝟙)
     B : N ⟶ C×C ≜ K(dom(adj pits))                -- breeze beside a pit
     S : N ⟶ C×C ≜ K(dom(adj w))                   -- stench beside the wumpus

@@ -16,7 +16,7 @@ rel_program prefixCata where
     x : 1 ⟶ [N] ≜ {(∗,3 1 2)}
     e : 1 ⟶ [N] ≜ nil                             -- the empty array
 
-    prefixC : [α] ⟶ [α] ≜ ⦇nil, nil ∪ cons⦈ʳ    -- B&dM p.126 prefix = ⦇nil, nil ∪ cons⦈
+    prefixC : [A] ⟶ [A] ≜ ⦇nil, nil ∪ cons⦈ʳ    -- B&dM p.126 prefix = ⦇nil, nil ∪ cons⦈
 
     /- B&dM p.126 `⦇nil, nil ∪ cons⦈ʳ = prefix`: `cat° π₁` satisfies the fixed-point equation of the fold, so by the
        fold's universal property it is the fold. -/

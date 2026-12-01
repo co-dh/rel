@@ -7,6 +7,6 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA4_1 where
-    theorem compInterLe(R : α ⟶ β, S : β ⟶ γ, T : β ⟶ γ) : R (S ∩ T) ⊑ (R S) ∩ (R T) by Rel.Lang.Tm.comp_inter_le_den  -- Freyd.Alg.comp_inter_le, 00-laws.typ:253
+    theorem compInterLe(R : A ⟶ B, S : B ⟶ C, T : B ⟶ C) : R (S ∩ T) ⊑ (R S) ∩ (R T) by Rel.Lang.Tm.comp_inter_le_den  -- Freyd.Alg.comp_inter_le, 00-laws.typ:253
 
 end Rel.Programs

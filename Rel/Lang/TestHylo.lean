@@ -16,7 +16,7 @@ rel_program hylos where
     kids : E ⟶ [E] ≜ Λ(boss°)
     S : E×[N] ⟶ N ≜ ⟨π₁ rating, π₂ sum⟩ plus      -- the ratings of a subtree, summed
     total : E ⟶ N ≜ hylo(⟨𝟙, kids⟩, S)
-    totalμ : E ⟶ N ≜ μX : ⟨𝟙, kids F(X)⟩S
+    totalμ : E ⟶ N ≜ μX : ⟨𝟙, kids list(X)⟩S
     test total = totalμ
     print {(a,a)} total
     print {(g,g)} total
@@ -46,9 +46,9 @@ rel_program quicksort where
     x : 1 ⟶ [N] ≜ {(∗,3 1 2)}
     y : 1 ⟶ [N] ≜ {(∗,2 1 2)}
     e : 1 ⟶ [N] ≜ nil
-    join : ([α]×α)×[α] ⟶ [α] ≜ (snoc×𝟙)cat
-    check' : ([α]×α)×[α] ⟶ ([α]×α)×[α] ≜ dom(π₁⟨π₂,π₁⟩cor(≥/∋)) ∩ dom(⟨π₁π₂,π₂⟩cor(≤/∋))
-    split : [α] ⟶ ([α]×α)×[α] ≜ perm cat°(snoc°×𝟙) check'
+    join : ([A]×A)×[A] ⟶ [A] ≜ (snoc×𝟙)cat
+    check' : ([A]×A)×[A] ⟶ ([A]×A)×[A] ≜ dom(π₁⟨π₂,π₁⟩cor(≥/∋)) ∩ dom(⟨π₁π₂,π₂⟩cor(≤/∋))
+    split : [A] ⟶ ([A]×A)×[A] ≜ perm cat°(snoc°×𝟙) check'
     c : [N] ⟶ 1+(([N]×N)×[N]) ≜ (ran(nil)⊤ inl) ∪ (split inr)
     sort : [N] ⟶ [N] ≜ hylo(c, [nil, join])
     print x sort
