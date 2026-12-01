@@ -1426,6 +1426,15 @@ def settleMem (p : Pos) (what : String) (s b : OTy) : M Unit := do
   | .mv _ => pure ()
   | _ => unifyC p what s (.arr b)
 
+/-- Each `∋` in `x` tied to its source (`settleMem`), one no context fixed read as the array's `[b]`: where `x` is
+    complete (`settleOpen`), or passed to a definition, whose parameter's type decides whether it is lifted (§e). -/
+def settleMems (p : Pos) (x : Pre) : M Unit :=
+  x.openSrcs.forM fun
+    | (s, some b) => do
+      if let .mv _ := zonk (← Lean.getMCtx) s then unify p "the source of ∋, [A]" s (.arr b)
+      else settleMem p "the source of ∋, [A] or P(A)" s b
+    | _ => pure ()
+
 /-- A constant: fresh objects for its type, the explicit ones `(A,B)` unified with source and target; `df` the
     prelude's order test of an order at its object (`cmpTest`). -/
 def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre := none)
@@ -1640,12 +1649,10 @@ partial def settleLit (objs : Objs) (ns : List (OTy × String × (QAtomicType �
     made it `P(b)` (`settleMem`), before the literals, which it may fix; a literal's open object is settled by its
     words and the number verbs at it (`settleLit`). -/
 def settleOpen (env : Env) (p : Pos) (xs : List Pre) : M Unit := do
-  xs.forM fun x => x.openSrcs.forM fun (a, b?) => do
-    match zonk (← Lean.getMCtx) a, b? with
-    | .mv _, none => unify p "nil's source" a env.one
-    | .mv _, some b => unify p "the source of ∋, [A]" a (.arr b)
-    | _, some b => settleMem p "the source of ∋, [A] or P(A)" a b
-    | _, none => pure ()
+  xs.forM fun x => do
+    settleMems p x
+    x.openSrcs.forM fun (a, b?) => do
+      if let (.mv _, none) := (zonk (← Lean.getMCtx) a, b?) then unify p "nil's source" a env.one
   let ns := xs.flatMap (·.nums (← Lean.getMCtx))
   xs.forM fun x => x.lits.forM fun (q, a, b, ps, d) => do
     settleLit env.objs ns q d (ps.map (·.1)) a; settleLit env.objs ns q d (ps.map (·.2)) b
@@ -2589,6 +2596,7 @@ def mkDef (env : Env) (n : String) (dp : Pos) (ps : List Param) (body : Body) (t
   tys := ps.map (·.ty)
   apply p args := do
     let k := (← Lean.getMCtx).mvarCounter
+    args.forM (settleMems p ·.plain.1)
     -- one instantiation of the object variables per use, shared by the parameters left to right (§e)
     let (bs, vs) ← (ps.zip args).foldlM (fun (bs, vs) (P, a) => do
       let (b, j, vs) ← bind env p P a vs; pure (bs ++ [(b, j)], vs)) ([], [])
