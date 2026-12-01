@@ -424,6 +424,23 @@ def denAssocEq (a b : Lean.Expr) : MetaM (Option Lean.Expr) := do
   unless ← Meta.isDefEq ra.expr rb.expr do return none
   some <$> Meta.mkEqTrans (← ra.getProof) (← Meta.mkEqSymm (← rb.getProof))
 
+/-- A denotation simplified by `denRules` and `comp_assoc`; a side condition on objects by defeq, else by `decide` or
+    the default simp set. -/
+def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
+  let ctx ← Meta.Simp.mkContext (simpTheorems := #[← (← denRules).addConst `Rel.Core.Rel.comp_assoc])
+  let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
+    if let some (_, a, b) := p.eq? then
+      -- The caller and the citation can express the same object with different substitutions.
+      if ← Meta.isDefEq a b then return some (← Meta.mkEqRefl a)
+      return none
+    let q ← Meta.mkDecide p
+    if (← Meta.whnf q).isConstOf ``Bool.true then return some (← Meta.mkDecideProof p)
+    -- a bound on a `USize` (`0 < (USize.ofNat 1).toNat`) does not reduce by `decide`, only by the default simp set
+    let (r, _) ← Meta.simp p (← Meta.Simp.mkContext (simpTheorems := #[← Meta.getSimpTheorems]))
+      (simprocs := #[← Meta.Simp.getSimprocs])
+    if r.expr.isConstOf ``True then some <$> Meta.mkOfEqTrue (← r.getProof) else pure none
+  return (← Meta.simp e ctx #[] (discharge? := some discharge)).1
+
 /-- Use syntactic (reducible) equality first, then expose the denotation equations and evaluate typed variable lookups,
     reading compositions modulo bracketing (`comp_assoc`): a chain is written flat, so a law's `A B` with `B` a chain
     is `A (B₁ B₂)` where the step's `A B₁ B₂` elaborates left-nested; full definitional equality last. -/
@@ -439,21 +456,8 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
   if pa.size == ta.size then
     for (x, y) in (pa.zip ta).toList.take (pa.size - 2) do
       unless ← Meta.isDefEq x y do return none
-  let proofTy ← instantiateMVars proofTy
-  let ctx ← Meta.Simp.mkContext (simpTheorems := #[← (← denRules).addConst `Rel.Core.Rel.comp_assoc])
-  let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
-    if let some (_, a, b) := p.eq? then
-      -- The caller and the citation can express the same object with different substitutions.
-      if ← Meta.isDefEq a b then return some (← Meta.mkEqRefl a)
-      return none
-    let q ← Meta.mkDecide p
-    if (← Meta.whnf q).isConstOf ``Bool.true then return some (← Meta.mkDecideProof p)
-    -- a bound on a `USize` (`0 < (USize.ofNat 1).toNat`) does not reduce by `decide`, only by the default simp set
-    let (r, _) ← Meta.simp p (← Meta.Simp.mkContext (simpTheorems := #[← Meta.getSimpTheorems]))
-      (simprocs := #[← Meta.Simp.getSimprocs])
-    if r.expr.isConstOf ``True then some <$> Meta.mkOfEqTrue (← r.getProof) else pure none
-  let (a, _) ← Meta.simp proofTy ctx #[] (discharge? := some discharge)
-  let (b, _) ← Meta.simp ty ctx #[] (discharge? := some discharge)
+  let a ← denSimp (← instantiateMVars proofTy)
+  let b ← denSimp ty
   unless ← Meta.isDefEq a.expr b.expr do return ← defEq
   let pr ← a.proof?.elim (pure proof) (Meta.mkEqMP · proof)
   return some (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr))
@@ -464,34 +468,55 @@ partial def calcMatchUnder (hyps : List Lean.Expr) (h premise : Lean.Expr) (subs
   let some a ← hyps.findSomeM? fun x => calcMatch x dom subst | return none
   calcMatchUnder hyps (mkApp h a) premise subst
 
+/-- The valuation at which the certified sibling `pr` (`∀ ρ, … → concl ρ`, parameters the variables `0 … n-1`) concludes
+    `premise`: `concl` at a free valuation `v`, simplified, each lookup `v k A B` a metavariable, unified with the
+    simplified premise; then `ρ` with each `k` bound to what its metavariable took. A parameter the match leaves open is
+    an error naming it. Simp does not rewrite a lookup of a metavariable's binding, so the match runs on lookups. -/
+def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (Option Lean.Expr) := do
+  let found : Option (Array (Nat × Lean.Expr × Lean.Expr × Lean.Expr)) ← Meta.withLocalDeclD `v (mkConst `Rel.Lang.Val) fun v => do
+    let concl ← Meta.forallTelescope (← Meta.inferType (mkApp pr v)) fun _ t => pure t
+    -- `=` against `⊑` and the relation's objects first, as `calcMatch`: the two simps are the costly part
+    let (pa, ta) := (concl.getAppArgs, premise.getAppArgs)
+    unless concl.getAppFn == premise.getAppFn && pa.size == ta.size do return none
+    for (x, y) in (pa.zip ta).toList.take (pa.size - 2) do
+      unless ← Meta.isDefEq x y do return none
+    let a ← denSimp concl
+    let b ← denSimp premise
+    let seen ← IO.mkRef (#[] : Array (Nat × Lean.Expr × Lean.Expr × Lean.Expr))
+    let pat ← Meta.transform a.expr (post := fun e => do
+      let .fvar f := e.getAppFn | return .continue
+      let #[k, A, B] := e.getAppArgs | return .continue
+      unless f == v.fvarId! do return .continue
+      let some k ← Meta.evalNat k | return .continue
+      if let some (_, _, _, x) := (← seen.get).find? (·.1 == k) then return .done x
+      let x ← Meta.mkFreshExprMVar (← Meta.mkAppM `Rel.Core.Rel #[mkApp (mkConst ``Rel.Obj.El) A, mkApp (mkConst ``Rel.Obj.El) B])
+      seen.modify (·.push (k, A, B, x))
+      return .done x)
+    if pat.containsFVar v.fvarId! then return none
+    unless ← Meta.isDefEq pat b.expr do return none
+    some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
+  let some found := found | return none
+  let mut ρ' := ρ
+  for k in List.range n do
+    let some (_, A, B, x) := found.find? (·.1 == k) |
+      throwError "rel_program: {c} would prove the premise {← Meta.ppExpr premise}, but its parameter {k + 1} does not occur in its conclusion"
+    if x.isMVar then
+      throwError "rel_program: {c} proves the premise {← Meta.ppExpr premise} with its parameter {k + 1} undetermined"
+    ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, A, B, x]
+  return some ρ'
+
 /-- A certified sibling `c` proving `premise`, with its object arguments inferred from the premise when needed; its
     own hypotheses are given by `hyps`, the theorem's. A premise of a citation with arguments is stated under the
-    arguments (`subst`), so the sibling's parameters, its variables `0 … n-1`, are bound to metavariables the match
-    assigns; one left open is an error naming it. Without arguments the citation reads the caller's `ρ` by position,
-    and so does the sibling. -/
+    arguments (`subst`), so the sibling is read at the valuation `siblingValuation` finds; without arguments the
+    citation reads the caller's `ρ` by position, and so does the sibling. -/
 def siblingProof (ρ : Lean.Expr) (σs : List Lean.Expr) (hyps : List Lean.Expr) (premise : Lean.Expr)
     (c : Name) (sig : Expand.ThmSig) (subst : Bool) : TermElabM (Option Lean.Expr) := do
   let ph := sig.vars.map (·.2)
   let at? (σ : Option Lean.Expr) : TermElabM (Option Lean.Expr) := do
     let pr := σ.elim (mkConst c) (mkApp (mkConst c))
     unless subst do return ← calcMatchUnder hyps (mkApp pr ρ) premise subst
-    let mut ρ' := ρ
-    let mut xs := #[]
-    let mut mine : Array MVarId := #[]
-    for k in List.range sig.params.length do
-      let (a, b) := (← Meta.mkFreshExprMVar (mkConst ``Rel.Obj), ← Meta.mkFreshExprMVar (mkConst ``Rel.Obj))
-      let x ← Meta.mkFreshExprMVar (← Meta.mkAppM `Rel.Core.Rel #[mkApp (mkConst ``Rel.Obj.El) a, mkApp (mkConst ``Rel.Obj.El) b])
-      ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, a, b, x]
-      xs := xs.push x
-      mine := mine ++ #[a.mvarId!, b.mvarId!, x.mvarId!]
-    let some h ← calcMatchUnder hyps (mkApp pr ρ') premise subst | return none
-    for (x, k) in xs.toList.zipIdx do
-      if (← Meta.getMVars (← instantiateMVars x)).any mine.contains then
-        throwError "rel_program: {c} proves the premise {← Meta.ppExpr premise} with its parameter {k + 1} undetermined: {← Meta.ppExpr (← instantiateMVars x)}"
-    let h ← instantiateMVars h
-    if (← Meta.getMVars h).any mine.contains then
-      throwError "rel_program: {c} proves the premise {← Meta.ppExpr premise} with an object of its parameters undetermined: {← Meta.ppExpr h}"
-    pure (some h)
+    let some ρ' ← siblingValuation c pr ρ premise sig.params.length | return none
+    calcMatchUnder hyps (mkApp pr ρ') premise subst
   if ph.isEmpty then return ← at? none
   for σ in σs do
     if let some h ← at? (some σ) then return some h
