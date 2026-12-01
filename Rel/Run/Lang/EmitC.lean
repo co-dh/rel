@@ -907,7 +907,7 @@ def repath (A : Obj) (pre : String) (cs : Cols) : Bld Cols := match A, cs with
   | .atom _, [.atom _ t e] => pure [.atom pre t e]
   | .prod a b, cs => return (← repath a (pre ++ ".1") (cs.take (objWidth a))) ++
       (← repath b (pre ++ ".2") (cs.drop (objWidth a)))
-  | .arr b, [.arr _ m lo hi f] => return [.arr pre m lo hi (← repath b (pre ++ ".e") f)]
+  | .arr b, [.arr _ m lo hi f] | .set b, [.arr _ m lo hi f] => return [.arr pre m lo hi (← repath b (pre ++ ".e") f)]
   | .one, [] => pure []
   -- a `fix F` side has no column yet (FIXF-7), as `ColsOf`: renaming no column is the identity
   | .fix _, [] => pure []
@@ -935,14 +935,13 @@ def noneAtomB (z : Nat) (t : QAtomicType) (p : String) : Bld Cols := do
 def noneB (z : Nat) (A : Obj) (p : String := "") : Bld Cols := match A with
   | .atom t => noneAtomB z t p
   | .prod a b => return (← noneB z a (p ++ ".1")) ++ (← noneB z b (p ++ ".2"))
-  | .arr b => do
+  | .arr b | .set b => do
     let c ← wordsB z 0
     return [.arr p z (← mapB .add z c c) (← mapB .add z c c) (← noneB z b (p ++ ".e"))]
   -- a side of `1` stores no column (`objCols`)
   | .one => return []
   -- a `fix F` side stores no plan column yet (FIXF-7), as `repath`, `objLeaves` and `regVals`: no row is no column
   | .fix _ => return []
-  | .set _ => throw "noneB: the native plan does not lay out a `set b` side yet"
   | .sum a b => match Obj.band a b with
     | some t => noneAtomB z t p
     | none => do
@@ -962,12 +961,11 @@ def zerosB (n : Nat) (A : Obj) (p : String) : Bld Cols := match A with
   | .atom .general => throw s!"column `{p}`: a general atom has no native filler (Lean's `Opt.fill` writes `.gen default`)"
   | .atom t => return [.atom p t (← nulsB n)]
   | .prod a b => return (← zerosB n a (p ++ ".1")) ++ (← zerosB n b (p ++ ".2"))
-  | .arr b => do
+  | .arr b | .set b => do
     let z ← lit (.size 0)
     return [.arr p z (← nulsB n) (← nulsB n) (← noneB z b (p ++ ".e"))]
   | .one => return []
   | .fix _ => throw "zerosB: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
-  | .set _ => throw "zerosB: the native plan does not lay out a `set b` side yet"
   | .sum a b => match Obj.band a b with
     | some t => return [.atom p t (← nulsB n)]
     | none => return [.sum p (← mapB .first n (← posB) (← posB) .u1 .i64 [] [(.and, 0), (.or, 0)])
@@ -1020,7 +1018,7 @@ def colsAtom (s : Side) (p : String) (t : QAtomicType) : Bld Cols := match s.loo
 def colsOf (A : Obj) (s : Side) (p : String := "") : Bld Cols := match A with
   | .atom t => colsAtom s p t
   | .prod a b => return (← colsOf a s (p ++ ".1")) ++ (← colsOf b s (p ++ ".2"))
-  | .arr b => do
+  | .arr b | .set b => do
     let reg (q : String) (i : Nat) : Option Nat := (s.lookup q).bind (·[i]?)
     let some m := (objCols b (p ++ ".e")).findSome? (reg ·.1 Side.count)
       | throw s!"array `{p}`: no payload column holds a row count register"
@@ -1029,7 +1027,6 @@ def colsOf (A : Obj) (s : Side) (p : String := "") : Bld Cols := match A with
     return [.arr p m lo hi (← colsOf b s (p ++ ".e"))]
   | .one => return []
   | .fix _ => throw "colsOf: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
-  | .set _ => throw "colsOf: the native plan does not lay out a `set b` side yet"
   | .sum a b => match Obj.band a b with
     | some t => colsAtom s p t
     | none => do
@@ -2141,6 +2138,14 @@ def rowB (r : Prim) (A B : Obj) (D : Dom) (xs : List (Dom → Bld TabB)) : Bld T
         let Y ← diffB Δ (← coreflB wΔ.n wΔ.key)
         lamB b n X (← diffB G (← compB P (← piB b b false Y.n Y.key)))
     | _, _ => throw s!"row `{r.sym}` (`{c}`) at a source that is no array, or given {xs.length} relations, not one"
+  else if c == ``Tab.elems then do
+    let (n, X) ← known r.sym D.dom
+    pure ⟨n, X, X⟩
+  else if c == ``Tab.unelems then match A with
+    | .arr b => do
+      let (n, X) ← known r.sym D.dom
+      interB (← lamB b n X (← memB b n X)) (← coreflB n X)
+    | _ => throw s!"row `{r.sym}` (`{c}`) at a source that is no array"
   -- `Tab.setify` = `Λ(∋)`: `lam X (mem X)`
   else if c == ``Tab.setify then match A with
     | .arr b => do let (n, X) ← known r.sym D.dom; lamB b n X (← memB b n X)
@@ -2474,7 +2479,7 @@ def onesOf (n : Bld Nat) : (A : Obj) → Cols → String → Bld (List (String �
   | .one, _, p => return [(p, ← n)]
   | .prod a b, cs, p => return (← onesOf n a (cs.take (objWidth a)) (p ++ ".1")) ++
       (← onesOf n b (cs.drop (objWidth a)) (p ++ ".2"))
-  | .arr b, [.arr _ m _ _ f], p => onesOf (pure m) b f (p ++ ".e")
+  | .arr b, [.arr _ m _ _ f], p | .set b, [.arr _ m _ _ f], p => onesOf (pure m) b f (p ++ ".e")
   | .sum a b, [.sum _ _ x y], p => return (← onesOf n a x (p ++ ".l")) ++ (← onesOf n b y (p ++ ".r"))
   | _, _, _ => pure []
 
@@ -2590,6 +2595,17 @@ def cellsB (x p : String) (n m lo hi : Nat) : Bld Unit := do
   guard (← call1 (kernel% USize.decEq) #[k, ← lit (.size 0)])
     s!"input `{x}`: column `{p}.lo`: cells that are no slice of the payload rows, `0 ≤ lo ≤ hi ≤ m` fails" #[k, m]
 
+/-- Check mapped set cells in element order and report the first cell that fails to ascend. -/
+def checkSetB (x p : String) (b : Obj) (n m lo hi : Nat) (s : Side) : Bld Unit := do
+  let (_, ranks, _) ← codeB m (← colsOf b s (p ++ ".e"))
+  let (T, rows, offset) ← expandB n (← mapB .sub n hi lo)
+  let start ← gatherB T rows n lo
+  let ix ← mapB .add T start offset
+  let prev ← mapB .add T start (← mapB .max T (← mapB .sub T offset (← wordsB T 1)) (← wordsB T 0))
+  let bad ← mapB .and T (← mapB .lt T (← wordsB T 0) offset)
+    (← mapB .le T (← gatherB T ix m ranks) (← gatherB T prev m ranks))
+  failAtB T bad s!"input `{x}`: column `{p}.lo`: set cell at row \x02 does not strictly ascend" [rows]
+
 /-- `Table.same`: the column file `p`, read with row count register `c` among `cnt` (path, count), has `n` rows. -/
 def sameCount (x : String) (cnt : List (String × Nat)) (p : String) (n : Nat) : Bld Unit := do
   let some c := cnt.lookup p | throw s!"input `{x}`: column `{p}` has no file read"
@@ -2610,15 +2626,15 @@ def ownCount (x : String) (cnt : List (String × Nat)) (A : Obj) (p : String) : 
 def ownCountsB (x : String) (s : Side) (cnt : List (String × Nat)) : (A : Obj) → String → Nat → Bld Unit
   | .atom _, p, n | .one, p, n => sameCount x cnt p n
   | .fix _, _, _ => throw "ownCountsB: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
-  | .set _, _, _ => throw "ownCountsB: the native plan does not lay out a `set b` side yet"
   | .prod a b, p, n => do ownCountsB x s cnt a (p ++ ".1") n; ownCountsB x s cnt b (p ++ ".2") n
-  | .arr b, p, n => do
+  | A@(.arr b), p, n | A@(.set b), p, n => do
     sameCount x cnt (p ++ ".lo") n; sameCount x cnt (p ++ ".hi") n
     let m ← ownCount x cnt b (p ++ ".e")
     let enc (q : String) := (s.lookup (p ++ q)).bind (·[Side.enc]?)
     let (some lo, some hi) := (enc ".lo", enc ".hi") | throw s!"input `{x}`: array `{p}`: its bounds have no `Enc` register"
     cellsB x p n m lo hi
     ownCountsB x s cnt b (p ++ ".e") m
+    if A matches .set _ then checkSetB x p b n m lo hi s
   | .sum a b, p, n => match Obj.band a b with
     | some _ => sameCount x cnt p n
     | none => do
