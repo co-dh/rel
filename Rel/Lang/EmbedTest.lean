@@ -266,6 +266,13 @@ rel_program setMem where
     test k ∋ succ = {(0,2),(0,3)}
     test k e = {(0,1),(0,2)}
     test w = {(0,1),(0,2)}
+    -- a set literal's `P(N)` fixes the bare `∋` after it, inside a composition too; a term-level `{1,2}` is no
+    -- relation (`doc/set-type.zh.typ` S8), its point is `{(0,{1,2})}`
+    v : N ⟶ N ≜ {(0,{1,2})} ∋
+    test v = {(0,1),(0,2)}
+    test {(0,{1,2})} ∋ = {(0,1),(0,2)}
+    test {(0,0)} {(0,{1,2})} ∋ succ = {(0,2),(0,3)}
+    test {(0,{{1,2},{3}})} ∋ ∋ = {(0,1),(0,2),(0,3)}
 
 -- an existing program's bare `∋` on an array (`jobshop.s ≜ π₁° ran(sched ∋) π₂`) keeps its plan: `sched` then the
 -- array's `∋`, no `elems`
