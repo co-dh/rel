@@ -839,20 +839,6 @@ theorem Tm.cpLax_den {A A' B B' : Obj} {k : Nat} {c : Lean.Name} {cv : Option Le
       exact ⟨.inr (a', c'), (Tm.lpMap_inr ρ _ _ a' ys _).2 ⟨a', c', (hid _ _).2 rfl, (hmem _ _).2 hc, rfl⟩,
         show (Tm.lpMap R S).den ρ _ _ from (Tm.lpMap_inr ρ _ _ a b _).2 ⟨a', c', ha, hs, rfl⟩⟩
 
-theorem Tm.alNat_pt' (ρ : Val) {A A' : Obj} {os os' : List Obj} (R : Tm A A') {x y z}
-    (hx : (Tm.lpMap R ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)).den ρ x y) (hz : (alTm A' os').den ρ y z) :
-    ∃ w, (alTm A os).den ρ x w ∧ mapDen (R.den ρ) w z := by
-  rcases x with a | ⟨a, m⟩
-  · obtain ⟨a', ha, rfl⟩ := (Tm.lpMap_inl ρ _ _ a y).1 hx
-    obtain rfl := (alTm_inl ρ a' z).1 hz
-    exact ⟨[a], (alTm_inl ρ a _).2 rfl, (mapDen_all2 _ _ _).2 (.cons ha .nil)⟩
-  · obtain ⟨a', m', ha, hm, rfl⟩ := (Tm.lpMap_inr ρ _ _ a m y).1 hx
-    obtain ⟨rfl, hpos⟩ := (alTm_inr ρ a' m' z).1 hz
-    rw [Tm.mapRow_den] at hm
-    have hl := ((mapDen_iff _ _ _).1 hm).1
-    exact ⟨a :: m, (alTm_inr ρ a m _).2 ⟨rfl, hl ▸ hpos⟩,
-      (mapDen_all2 _ _ _).2 (.cons ha ((mapDen_all2 _ _ _).1 hm))⟩
-
 /-- The image of the partial algebra supplies the unique possible result of its power relator. -/
 theorem Tm.alImage_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os oa : List Obj}
     (ρ : Val) :
@@ -888,23 +874,6 @@ theorem Tm.alImageLift_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os
     (lift.arg (cp.comp p)).den ρ = (lift.arg (cp.comp (image.meet p))).den ρ := by
   dsimp only
   rw [Tm.mapRow_den, Tm.mapRow_den, Tm.den_comp_eq, Tm.den_comp_eq, Tm.alImage_den]
-
-theorem Tm.pAl_den {A A' : Obj} {k k' k'' : Nat} {c c' c'' : Lean.Name} {cv cv' cv'' : Option Lean.Name}
-    {os os' os'' os₁ os₂ : List Obj} {R : Tm A A'} (ρ : Val) :
-    Core.Rel.le
-      (Tm.den ρ ((Tm.arg (.call [k] c cv os (Tm.pBody
-          (.var k : Tm (.sum A (.prod A (.arr A))) (.sum A' (.prod A' (.arr A'))))
-          ((Tm.dom (Tm.lpMap (Tm.id : Tm A A) (Tm.id : Tm (.arr A) (.arr A)))).comp (.var k))))
-          (Tm.lpMap R ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R))).comp
-        (Tm.pCall k' c' cv' os' (alTm A' os₁))))
-      (Tm.den ρ ((Tm.pCall k' c' cv' os' (alTm A os₂)).comp
-        (Tm.pCall k'' c'' cv'' os'' ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)))) := by
-  rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCallAt_den ρ _ (fun ρ => Tm.domLpId_den ρ _),
-    Tm.pCall_den, Tm.pCall_den, Tm.pCall_den, ← pDen_comp, ← pDen_comp]
-  apply pDen_mono
-  refine Core.Rel.le_iff.2 fun x z ⟨y, hxy, hyz⟩ => ?_
-  obtain ⟨w, hw, hwz⟩ := Tm.alNat_pt' ρ R hxy hyz
-  exact ⟨w, hw, by rw [Tm.mapRow_den]; exact hwz⟩
 
 /-- `(R×N(R)) (𝟙×ne) cons = (𝟙×ne) cons N(R)`: `cons` is natural and `N(R)` keeps a list non-empty. -/
 theorem Tm.consNe_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ : Val) :

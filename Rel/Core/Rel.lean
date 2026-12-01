@@ -107,6 +107,15 @@ theorem id_comp (R : Rel α β) : 𝟙 α ≫ R = R := ext fun _ _ => ⟨fun ⟨
 
 theorem comp_id (R : Rel α β) : R ≫ 𝟙 β = R := ext fun _ _ => ⟨fun ⟨_, hR, h⟩ => h ▸ hR, fun hR => ⟨_, hR, rfl⟩⟩
 
+/-- `⟨π₁, π₂⟩ = 𝟙`: the product relator at identities. -/
+theorem rpair_fst_snd : rpair (graph Prod.fst) (graph Prod.snd) = 𝟙 (α × β) :=
+  ext fun _ _ => ⟨fun ⟨h1, h2⟩ => (Prod.ext h1 h2).symm, fun h => by subst h; exact ⟨rfl, rfl⟩⟩
+
+/-- `[inl, inr] = 𝟙`: the sum relator at identities. -/
+theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ∪ ((inr : Rel β (α ⊕ β))° ≫ inr) = 𝟙 (α ⊕ β) :=
+  ext fun x y => ⟨fun h => h.elim (fun ⟨_, hx, hy⟩ => hx.trans hy.symm) (fun ⟨_, hx, hy⟩ => hx.trans hy.symm),
+    fun h => by subst h; cases x with | inl a => exact .inl ⟨a, rfl, rfl⟩ | inr b => exact .inr ⟨b, rfl, rfl⟩⟩
+
 theorem inter_idem (R : Rel α β) : R ∩ R = R := ext fun _ _ => ⟨And.left, fun h => ⟨h, h⟩⟩
 
 theorem union_idem (R : Rel α β) : R ∪ R = R := ext fun _ _ => ⟨fun h => h.elim (fun h => h) (fun h => h), Or.inl⟩

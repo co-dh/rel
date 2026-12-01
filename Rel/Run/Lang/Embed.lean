@@ -422,6 +422,10 @@ def denRules : MetaM Meta.SimpTheorems := do
   rules ← rules.addConst `Rel.Core.Rel.id_comp
   -- and `R 𝟙` is `R` alike: a citation at a bare `𝟙` (`lpComp(R, S, 𝟙, U)`) leaves `R 𝟙` where the step has `R`
   rules ← rules.addConst `Rel.Core.Rel.comp_id
+  -- a polynomial relator at identities is `𝟙` (`⟨π₁,π₂⟩`, `[inl,inr]`), and `dom(𝟙)` is `𝟙`: so the guard
+  -- `dom(F(𝟙,𝟙))` that a call's converse operand reads at an `F` argument (`P(F(R,S))`) drops
+  for n in [`Rel.Core.Rel.rpair_fst_snd, `Rel.Core.Rel.inl_inr_union, `Rel.Lang.Prim.den_domRow_id] do
+    rules ← rules.addConst n
   pure rules
 
 /-- `e` with every object-valued part (an `Obj`, a `List Obj`, a `PF Obj b`) evaluated: whnf to a constructor, whose

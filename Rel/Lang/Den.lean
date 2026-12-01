@@ -1045,6 +1045,13 @@ theorem Prim.den_domRow {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :
   rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
+/-- `dom(𝟙) = 𝟙`, at the row as a variable equal to `domRow` (a quoted row is a `Prim.mk` literal): with
+    `Core.Rel.rpair_fst_snd` and `inl_inr_union` it drops the guard `dom(F(𝟙,…,𝟙))` a call's converse operand reads.
+    `𝟙` as a premise `hT`, by defeq: simp's key for `𝟙 A.El` is `Obj.El`, the reduced relator's is its carrier. -/
+theorem Prim.den_domRow_id {d : Prim} (hd : d = domRow) {A : Obj} {T : Core.Rel A.El A.El} (hT : T = 𝟙 _) :
+    Prim.den d A A [⟨A, A, T⟩] = 𝟙 _ := by
+  subst hd hT; rw [Prim.den_domRow]; exact Core.Rel.ext fun _ b => ⟨And.left, fun h => ⟨h, b, h, rfl⟩⟩
+
 /-- `ranRow` at `B ⟶ B` given `T : A ⟶ B` means `𝟙 ∩ T° T`; its definition `dom(R°)` means the same
     (`Tm.ranDef_den`). -/
 theorem Prim.den_ranRow {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :

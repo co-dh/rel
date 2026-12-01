@@ -227,7 +227,14 @@ rel_program cylinderList where
       al L(R)
 
     -- Naturality of the algebra lifts through the power relator.
-    theorem pAl(R : A ⟶ B) : P(F(R,L(R))) P(al) ⊑ P(al) P(L(R)) by Rel.Lang.Tm.pAl_den
+    theorem pAl(R : A ⟶ B) : P(F(R,L(R))) P(al) ⊑ P(al) P(L(R)) := calc
+      P(F(R,L(R))) P(al)
+        = := pComp(F(R,L(R)), [τ, (𝟙×ne) cons])
+      P(F(R,L(R)) al)
+        ⊑ := pMono(F(R,L(R)) [τ, (𝟙×ne) cons], [τ, (𝟙×ne) cons] L(R))
+      P(al L(R))
+        = := pComp([τ, (𝟙×ne) cons], L(R))
+      P(al) P(L(R))
 
     -- the left factor of `gen`'s second place is lax natural for every `S`
     theorem stepLax(S : A ⟶ B) : N(P(S)) moves trans N(union) ⊑ moves trans N(union) N(P(S)) := calc
