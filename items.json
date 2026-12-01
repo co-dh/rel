@@ -3996,6 +3996,7 @@
   },
   {
     "id": "QLEAN-ADAPT",
+    "name": "qlean用rel类型",
     "mark": "○",
     "sha": "",
     "deps": [
@@ -4410,6 +4411,7 @@
   },
   {
     "id": "PLAN-THM-E14",
+    "name": "plan逐节点正确",
     "mark": "○",
     "hold": "after E1 E4 E6 E8 E9 E12 E13",
     "content": "NodeSound per nodeB node (allegory+Boolean+product fragment), mirrors gen_sound_spine",
@@ -4420,6 +4422,7 @@
   },
   {
     "id": "PLAN-THM-E15",
+    "name": "编译器总正确性",
     "mark": "○",
     "hold": "after E14",
     "content": "ofTm_sound (Holds ↔ den) + Plan.run_ofTm in Rel/Lang/PlanSound.lean",
@@ -4530,6 +4533,7 @@
   },
   {
     "id": "9.9",
+    "name": "推导改写成calc",
     "mark": "○",
     "hold": "80% auto-dispatch stopped by owner 2026-11-27; 9.9a waits for an owner start",
     "deps": [
@@ -4840,6 +4844,7 @@
   },
   {
     "id": "DASH-STOP",
+    "name": "Stop拦截计数",
     "mark": "○",
     "sha": "",
     "deps": [],
@@ -5252,6 +5257,7 @@
   },
   {
     "id": "ADJ-R",
+    "name": "拉回免排序",
     "mark": "○",
     "sha": "",
     "deps": [
@@ -5427,6 +5433,7 @@
   },
   {
     "id": "9.9c",
+    "name": "calc出图推广",
     "mark": "○",
     "what": "把 9.9b 的导出器推广到所有带 calc 的 rel_program：补 ∪/∩/[R,S] 的并排 panel、sum lane、naturality mark，并给 fusion/stepFuse 出图。",
     "content": "9.9b follow-up: ∪ ∩ [R,S] panels side by side (freyd branchWalk), sum lane a+− with inl/inr beads, naturality marks read from Why.thm, then a #rel_diagram for every rel_program whose theorem has a calc (fusion, stepFuse first)",
@@ -5450,6 +5457,7 @@
   },
   {
     "id": "TYPST-IF",
+    "name": "typst接口",
     "mark": "▶",
     "what": "设计 typst 与 Lean 代码之间的接口（rel_program → 图、图 → 证明引用），rel 自己做",
     "content": "Design the interface between typst and Lean code: what a #rel_diagram export hands typst (panels, beads, nat marks, citations) and how typst refers back to Lean declarations.",
@@ -5588,6 +5596,7 @@
   },
   {
     "id": "CYL-POLY",
+    "name": "照书写cylinder",
     "mark": "✓",
     "content": "CYL-POLY: a second cylinder `rel_program` on the book's list version (N, L = μ(NE(A)), P), using declared polynomial functors and the generic fix-F laws.",
     "note": "Owner 2026-11-30: 「signing 程序基于数组，AOP 书上基于 N、L、P，按那个再做一个版本」. Design in /data/tmp/cyl-simp/plan.md §5 (fable, with CYL-SIMP F). Plan: /data/tmp/cyl-poly/plan.md (fable).",
