@@ -722,6 +722,7 @@ def citationArgs (env : Env) (p : Pos) (r : Arg) (sig? : Option ThmSig) (xs : Li
   -- objects still open are matched against the rewritten part (`certifyCalc`'s `opens`).
   let args ← (xs.zip sig.params).mapM fun (x, a, b) => do
     let arg ← elabE env none x
+    settleMems x.pos arg.plain.1
     let (_, s, t) := arg.plain
     if let some a := a then unify x.pos "the cited argument's source" s (inst a)
     if let some b := b then unify x.pos "the cited argument's target" t (inst b)
