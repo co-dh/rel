@@ -5,6 +5,7 @@ import Rel.Lang.Laws.EstPoly
 import Rel.Lang.Laws.AopA6_TreeTip
 import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA5_6_ListCombinators
+import Rel.Programs.Aop.A5_7
 
 /-! # Shortest paths on a cylinder, the list version
 
@@ -16,7 +17,7 @@ set `P(μ(L⁺(ℕ)))`; `up` and `down` are `listFix`'s. -/
 
 namespace Rel.Programs
 
-open Rel.Programs.prelude Rel.Programs.listFix in
+open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopA5_7 in
 rel_program cylinderList where
     obj ℕ = 0…40                                                       -- the squares and their sums, non-negative
     obj L⁺(A, X) = A + (A×X)                                           -- F(A,X) = A + A×X, p.179
@@ -67,7 +68,6 @@ rel_program cylinderList where
 
     obj C(X) = N(ℕ) + (N(ℕ)×X)
     theorem lamLax(G : D ⟶ A, φ : A ⟶ B, ψ : D ⟶ E, S : E ⟶ B) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamLax_den
-    theorem movesLax(S : A ⟶ B) : N(S) moves ⊑ moves P(N(S)) by Rel.Lang.Tm.movesLaxP_den
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(est(S)) est(S) ⊑ union est(S) by Rel.Lang.Tm.pEst_den
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
     theorem transSet : moves P(𝟙) trans = moves trans by Rel.Lang.Tm.transSet_den
@@ -91,6 +91,46 @@ rel_program cylinderList where
     theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den   -- (i) P(𝟙) is = on canonical values
     theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den                         -- (ii) setify is entire
     theorem pClass : setify ⊑ P(𝟙) by Rel.Lang.Tm.pClass_den                                 -- (iii) each value is P(𝟙) its image
+
+    -- `movesLax` by `lamLax` at `G = N(S)`, `φ = ψ = up ∪ 𝟙 ∪ down`: its premises from `listFix`'s `upLax`, `downLax`
+    theorem movesTotal : dom(Λ(up ∪ 𝟙 ∪ down)) = 𝟙 by Rel.Lang.Tm.movesTotal_den
+    theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den
+    theorem upN(S : A ⟶ B) : N(S) up ⊑ up N(S) := calc
+      N(S) up
+        ⊑ := upLax(S)
+      up N(S)
+    theorem downN(S : A ⟶ B) : N(S) down ⊑ down N(S) := calc
+      N(S) down
+        ⊑ := downLax(S)
+      down N(S)
+    theorem idN(S : A ⟶ B) : N(S) 𝟙 ⊑ 𝟙 N(S) := calc
+      N(S) 𝟙
+        = := idComm(N(S))
+      𝟙 N(S)
+    theorem upIdN(S : A ⟶ B) : N(S) (up ∪ 𝟙) ⊑ (up ∪ 𝟙) N(S) := calc
+      N(S) (up ∪ 𝟙)
+        ⊑ := unionSlides(N(S), N(S), up, 𝟙, up, 𝟙)
+      (up ∪ 𝟙) N(S)
+    theorem movesPre(S : A ⟶ B) : N(S) (up ∪ 𝟙 ∪ down) ⊑ (up ∪ 𝟙 ∪ down) N(S) := calc
+      N(S) (up ∪ 𝟙 ∪ down)
+        ⊑ := unionSlides(N(S), N(S), up ∪ 𝟙, down, up ∪ 𝟙, down)
+      (up ∪ 𝟙 ∪ down) N(S)
+    theorem movesPreC(S : A ⟶ B) : N(S)° (up ∪ 𝟙 ∪ down) ⊑ (up ∪ 𝟙 ∪ down) N(S)° := calc
+      N(S)° (up ∪ 𝟙 ∪ down)
+        = := nConv(S)
+      N(S°) (up ∪ 𝟙 ∪ down)
+        ⊑ := movesPre(S°)
+      (up ∪ 𝟙 ∪ down) N(S°)
+        = := nConv(S)
+      (up ∪ 𝟙 ∪ down) N(S)°
+    theorem movesLax(S : A ⟶ B) : N(S) moves ⊑ moves P(N(S)) := calc
+      N(S) moves
+        := ≜ moves
+      N(S) Λ(up ∪ 𝟙 ∪ down)
+        ⊑ := lamLax(N(S), up ∪ 𝟙 ∪ down, up ∪ 𝟙 ∪ down, N(S))
+      Λ(up ∪ 𝟙 ∪ down) P(N(S))
+        := ≜ moves
+      moves P(N(S))
 
     -- `fusion` (p.183), `T = F(est(R))`, opened at `Q` by its definition
     theorem fusion if L⁺(𝟙,R) ⊑ al R al°, R R ⊑ R then L⁺(𝟙, N(est(R))) Q ⊑ gen N(est(R)) := calc
