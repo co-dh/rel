@@ -762,7 +762,7 @@ theorem Grows.sizeB (c : Nat) : Grows (Plan.sizeB c) := by
     enclosing scope, so nothing is claimed of the answer (`funTOf`, every register below `m` captured). -/
 theorem Typed.tabB {σ : Vars} {D : Dom} {A B : Obj} {t : Tm A B} {m : Nat}
     (h : Typed m (fun _ => True) (nodeB σ D t)) : Typed m (fun _ => True) (tabB σ D t) := by
-  rw [tabB]
+  rw [Plan.tabB]
   refine (Typed.funTOf (S := List.range m) (Ts := []) (fun a ha => by simp at ha) fun _ _ =>
     h.mono fun U _ a _ => ?_).mono fun _ _ => trivial
   by_cases ha : m ≤ a
@@ -1051,7 +1051,8 @@ theorem nodeSound_of
   | comp R S ihR ihS => exact hComp R S ihR ihS
   | conv R ih => exact nodeSound_convAll R ih hInlC hInrC h63 (hrunC (A := _)) (hConvT R)
   | meet R S ihR ihS => exact hMeet R S ihR ihS
-  | join R S ihR ihS => exact nodeSound_join R S ihR ihS hc h63 hrunU fun σ hR hS m D => by
+  | join R S ihR ihS =>
+    refine nodeSound_join R S ihR ihS hc h63 hrunU fun σ hR hS m D => ?_
     rw [nodeB]
     exact (Typed.tabB (hR m D)).bind fun r _ => (Typed.tabB (hS m D)).bind fun s _ =>
       (Typed.unionBAny r s).mono fun _ _ => trivial

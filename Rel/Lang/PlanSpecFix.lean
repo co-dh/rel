@@ -393,8 +393,9 @@ theorem Grows.unionB (R S : TabB) : Grows (Plan.unionB R S) := by
 /-- The body `unionB` hands `funT`, on its two parameter tables. -/
 theorem Typed.unionBody {m : Nat} {R1 S1 : TabB} (hm1 : AllGe m R1.regs) (hm2 : AllGe m S1.regs) :
     Typed m (fun U => AllGe m U.regs) (do
-      let (n, off) ← catB R1.n S1.n
-      canonT ⟨n, ← concatB n R1.n S1.n off R1.key S1.key, ← concatB n R1.n S1.n off R1.val S1.val⟩ : Bld TabB) := by
+      let (n, off) ← Plan.catB R1.n S1.n
+      Plan.canonT ⟨n, ← Plan.concatB n R1.n S1.n off R1.key S1.key, ← Plan.concatB n R1.n S1.n off R1.val S1.val⟩ :
+        Bld TabB) := by
   have hnR : m ≤ R1.n := hm1 _ (by rw [TabB.regs_eq]; simp)
   have hnS : m ≤ S1.n := hm2 _ (by rw [TabB.regs_eq]; simp)
   have hkR : AllGe m (Cols.regs R1.key) := fun a ha => hm1 a (by rw [TabB.regs_eq]; simp [ha])
