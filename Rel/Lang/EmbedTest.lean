@@ -190,4 +190,17 @@ section antiquot
     f : 1 ⟶ 1 ≜ 𝟙 $x
 end antiquot
 
+/-! A name may end in the superscript mark `⁺` (`L⁺`, the non-empty list functor): `Embed.relIdent` keeps it in the
+    identifier. -/
+/-- info: parsed «f⁺»:A⟶A≜«R⁺»∩S -/
+#guard_msgs in #rel_parse "f⁺ : A ⟶ A ≜ R⁺ ∩ S"
+
+open Rel.Programs.prelude in
+rel_program supName where
+    obj N = 0…3
+    obj L⁺(A, X) = A + (A×X)
+    f⁺ : N ⟶ N ≜ {(1,2)}
+    g : L⁺(N,N) ⟶ L⁺(N,N) ≜ 𝟙
+    test f⁺ 𝟙 = {(1,2)}
+
 end Rel.Lang.EmbedTest

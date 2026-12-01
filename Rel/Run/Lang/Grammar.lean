@@ -125,6 +125,32 @@ open PrettyPrinter in
 open PrettyPrinter in
 @[combinator_parenthesizer kwBack] def kwBack.parenthesizer (p : Parenthesizer) : Parenthesizer := p
 
+/-- Lean's `ident`, then the superscript marks (`Parse.isSup`) that follow with no space, kept in the name: `L⁺` is
+    one identifier of the program, as `NE₂` is one of Lean's. -/
+partial def supEnd (c : InputContext) (e : String.Pos.Raw) : String.Pos.Raw :=
+  if Parse.isSup (c.get e) then supEnd c (c.next e) else e
+
+def relIdentFn (p : ParserFn) : ParserFn := fun c s =>
+  let s := p c s
+  if s.hasError then s else match s.stxStack.back with
+    | .ident (.original lead b trail e) _ (.str q t) pre =>
+      let e' := supEnd c e
+      if trail.isEmpty && e' != e then
+        let s := (s.popSyntax).setPos e'
+        let s := whitespace c s
+        let t' := t ++ (c.extract e e')
+        let info := SourceInfo.original lead b (c.substring e' s.pos) s.pos
+        s.pushSyntax (.ident info (c.substring b e') (.str q t') pre)
+      else s
+    | _ => s
+
+def relIdent : Parser := { ident with fn := relIdentFn ident.fn }
+
+open PrettyPrinter in
+@[combinator_formatter relIdent] def relIdent.formatter : Formatter := ident.formatter
+open PrettyPrinter in
+@[combinator_parenthesizer relIdent] def relIdent.parenthesizer : Parenthesizer := ident.parenthesizer
+
 declare_syntax_cat relWord
 declare_syntax_cat relHead
 declare_syntax_cat relObj
@@ -137,7 +163,7 @@ declare_syntax_cat relStep
 declare_syntax_cat relStmt (behavior := both)
 
 -- a word: a name, an element, a number
-syntax (name := wId) ident : relWord
+syntax (name := wId) relIdent : relWord
 syntax (name := wNum) num : relWord
 syntax (name := wSym) relSym : relWord
 syntax (name := wNeg) "-" noWs num : relWord
@@ -149,7 +175,7 @@ syntax (name := wNegSci) "-" noWs scientific : relWord
 syntax (name := wDate) scientific noWs "." noWs num : relWord
 syntax (name := wStamp) scientific noWs "." noWs num noWs ident noWs ":" noWs num noWs ":" noWs (num <|> scientific) : relWord
 
-syntax (name := hId) ident : relHead
+syntax (name := hId) relIdent : relHead
 syntax (name := hSym) relSym : relHead
 
 syntax:max (name := oWord) relWord : relObj
@@ -171,7 +197,7 @@ syntax (name := lArr) "[" relLit* "]" : relLit
 syntax (name := lStr) str : relLit
 
 -- one level, left to right (§c): every infix form takes the level on its left and a primary on its right
-syntax:max (name := rId) ident : rel
+syntax:max (name := rId) relIdent : rel
 syntax:max (name := rSym) relSym : rel
 -- `csp.≼`: Lean reads a qualified symbol name as three tokens (module design §2.3)
 syntax:max (name := rQSym) ident noWs "." noWs relSym : rel
@@ -204,11 +230,11 @@ syntax:60 (name := rPipe) rel:60 "|" rel:61 : rel
 syntax:60 (name := rCast) rel:60 "$" relObj:max : rel
 -- `μX : φ`, `νX : φ`, one identifier then the body to the end: below every operator, so an operand only in
 -- parentheses
-syntax:0 (name := rFix) ident ":" rel : rel
+syntax:0 (name := rFix) relIdent ":" rel : rel
 -- `col S "v"`, the column `v` of the schema `S`: led by `ident`, since `rel` tries only the ident's own productions at
 -- an identifier, and no other production has a string, so `col` stays a name; `atomic`, so `x k` on its own
 -- fails at `x` and composes
-syntax:max (name := rCol) atomic(ident relObj:max str) : rel
+syntax:max (name := rCol) atomic(relIdent relObj:max str) : rel
 
 syntax (name := pDecl) relWord (relType)? : relParam
 syntax (name := iDecl) relWord "≜" rel : relItem
