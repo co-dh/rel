@@ -536,7 +536,7 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     ∀ i, P i → ValsB.row y i = ValsB.row x i
   | _, .atom _, _, x, _, h, _, _, _, i, _ => by
     simp only [ValsB.pack, pure, Except.pure, Except.ok.injEq] at h; cases h; rfl
-  | _, .fix _, _, x, _, h, _, _, _, i, _ | _, .set _, _, x, _, h, _, _, _, i, _ => by
+  | _, .fix _, _, x, _, h, _, _, _, i, _ => by
     simp only [ValsB.pack, pure, Except.pure, Except.ok.injEq] at h; cases h; rfl
   | _, .prod _ _, _, x, _, h, _, wx, hall, i, hi => by
     simp only [ValsB.pack, bind, Except.bind, pure, Except.pure] at h
@@ -642,7 +642,16 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
       exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hp (Vals.gather_wf hg' wx.2.2.2)
         (fun _ _ => trivial) t trivial).trans hgj⟩)
       h i, List.map_id]
+  | o, .set B, _, x, y, h, _, wx, hall, i, hi => by
+    have ha : ValsB.pack (A := .arr B) k x = .ok y := by
+      cases o <;> simpa only [ValsB.pack] using h
+    have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩
+    exact congrArg (Obj.setRd B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
   | _, .one, _, _, _, _, _, _, _, _, _ => rfl
+termination_by _ A => 2 * sizeOf A + (if A matches .set _ then 1 else 0)
+decreasing_by
+  all_goals simp_wf
+  all_goals (try split) <;> simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec] <;> omega
 
 /-- **`ValsB.pack` keeps `ValsB.WFOn`**: a cut payload (`o = false`, every row owned) is the input's gathered and
 packed, laid out by `Vals.cells` over the EXPAND of the cells' own widths, each at most `m` (`cellSpan_width`,
@@ -652,7 +661,7 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
   | _, .atom _, _, _, _, h, _, hx, _ => by
     simp only [ValsB.pack, pure, Except.pure, Except.ok.injEq] at h; cases h; exact hx
   | _, .one, _, _, _, _, _, _, _ => trivial
-  | _, .fix _, _, _, _, h, _, hx, _ | _, .set _, _, _, _, h, _, hx, _ => by
+  | _, .fix _, _, _, _, h, _, hx, _ => by
     simp only [ValsB.pack, pure, Except.pure, Except.ok.injEq] at h; cases h; exact hx
   | _, .prod _ _, _, x, _, h, _, hx, hall => by
     simp only [ValsB.pack, bind, Except.bind, pure, Except.pure] at h
@@ -743,6 +752,23 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
         (ValsB.pack_wf hp (Vals.gather_wf hg' hx.2.2.2) fun _ _ => trivial))
     obtain ⟨e1, b1⟩ := cellSpan_width hse' hb1 hw i hi
     rw [e1, toNat_toUInt64 (by omega)]; exact b1
+
+  | o, .set B, _, x, y, h, _, hx, hall => by
+    have ha : ValsB.pack (A := .arr B) k x = .ok y := by
+      cases o <;> simpa only [ValsB.pack] using h
+    have wx : ValsB.WFOn (A := .arr B) x _ := ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1⟩
+    have wy := ValsB.pack_wf (A := .arr B) ha wx hall
+    obtain ⟨m, lo, hi, f⟩ := x
+    obtain ⟨m', lo', hi', f'⟩ := y
+    refine ⟨wy.1, wy.2.1, wy.2.2.1, wy.2.2.2, fun i hi => ?_⟩
+    have hr := ValsB.pack_row _ ha wx hall i hi
+    simp only [ValsB.row] at hr
+    rw [hr]
+    exact hx.2.2.2.2 i hi
+termination_by _ A => 2 * sizeOf A + (if A matches .set _ then 1 else 0)
+decreasing_by
+  all_goals simp_wf
+  all_goals (try split) <;> simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec] <;> omega
 
 /-- **`Tab.pack` keeps `Tab.WF`** (`ValsB.pack_wf` on both sides). -/
 theorem Tab.pack_wf {R t : Tab A B} (h : R.pack = .ok t) (hR : R.WF) : t.WF := by

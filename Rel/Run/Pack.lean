@@ -44,7 +44,7 @@ def Opt.maskWith {n : USize} (big : Enc) (x : Arr .i64 n) : Except String (Opt .
   | some ⟨h⟩ => pure (Opt.mk e h)
   | none => throw s!"pack: the masked bounds are not {n} well-formed longs (`Enc.wf?` refuses their blocks)"
 
-/-- `x` with every array payload cut to the elements its cells read, where at most `1/k` of it is read (`k · T ≤ m`,
+/-- `x` with every array and set payload cut to the elements its cells read, where at most `1/k` of it is read (`k · T ≤ m`,
 `T` the summed widths): the widths EXPANDed, the payload `kgather`ed there, laid out by `Vals.cells`; nested payloads
 the same. A payload joined to a copy of itself (`ValsB.concat` in `∪`, `cat`) doubles while its cells read one copy;
 the cut at `k = 2` is paid by the dead half, so a round's slices (`uncons`) are not copied each round. `k = 0` cuts
@@ -57,7 +57,8 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
   -- a summand's cells (`o = true`) have null bounds in the rows of the other summand: `max` with `0` reads a null as
   -- `0` (null orders below every value), so such a row has width `0` and no payload; the laid-out cells are `min`ed
   -- with `big`, `i64` max where a bound is a value and null where it is null, which keeps the nulls
-  | true, .arr _, n, ⟨m, lo, hi, f⟩ => do
+  | true, .arr _, n, ⟨m, lo, hi, f⟩
+  | true, .set _, n, ⟨m, lo, hi, f⟩ => do
     if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"pack: {n} cells over {m} elements past 2^63"
     let z ← colConst n 0
     let s ← colMap .max n lo.enc z
@@ -71,7 +72,8 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
         let big ← colMap .max n lo.enc lo.enc .i64 .i64 [] [(.and, 0), (.or, 0x7fffffffffffffff)]
         pure ⟨T', ← Opt.maskWith big lo', ← Opt.maskWith big hi', f'⟩
       else pure ⟨m, lo, hi, ← ValsB.pack k f⟩
-  | false, .arr _, n, ⟨m, lo, hi, f⟩ => do
+  | false, .arr _, n, ⟨m, lo, hi, f⟩
+  | false, .set _, n, ⟨m, lo, hi, f⟩ => do
     -- the bounds, widths, their prefix sums and the positions `lo + u` are read signed: each below `n * m + n + m`
     if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"pack: {n} cells over {m} elements past 2^63"
     let w ← colMap .sub n hi.enc lo.enc
@@ -87,7 +89,6 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
     | .gen h tag x y => do pure (ValsB.ofGen h tag (← ValsB.pack k x) (← ValsB.pack k y))
   | _, .one, _, _ => pure ()
   | _, .fix _, _, x => pure x
-  | _, .set _, _, x => pure x
 
 /-- **`R` with its payloads cut** (`ValsB.pack` of both sides): the same rows in the same order. -/
 def Tab.pack {k v : Obj} (R : Tab k v) : Except String (Tab k v) := do
