@@ -442,11 +442,14 @@ def objNorm (e : Lean.Expr) : MetaM Lean.Expr := do
     if (← getEnv).isConstructor c then return .visit w
     return .done (← Meta.reduce w))
 
-/-- A denotation simplified by `denRules` and `comp_assoc`, its objects first brought to one spelling (`objNorm`); a
-    side condition on objects by defeq, else by `decide` or the default simp set. -/
+/-- A denotation simplified by `denRules` and `comp_assoc`, `°` pushed through `;` and `∪` (a row's `L⁺(R,S)°` elaborates
+    pushed, `convTm`, where a law's `G°` at `G := L⁺(R,S)` reads the whole relation conversed), its objects first brought
+    to one spelling (`objNorm`); a side condition on objects by defeq, else by `decide` or the default simp set. -/
 def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
-  let ctx ← Meta.Simp.mkContext (simpTheorems := #[← (← denRules).addConst `Rel.Core.Rel.comp_assoc])
+  let rules ← [`Rel.Core.Rel.comp_assoc, `Rel.Core.Rel.recip_comp, `Rel.Core.Rel.recip_union,
+    `Rel.Core.Rel.recip_recip].foldlM (fun s n => s.addConst n) (← denRules)
+  let ctx ← Meta.Simp.mkContext (simpTheorems := #[rules])
   let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
     if let some (_, a, b) := p.eq? then
       -- The caller and the citation can express the same object with different substitutions.
@@ -724,6 +727,11 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     let arity := if generic then 2 else 1
     let some ρ := args[arity - 1]? | throwError "rel_program: theorem {t} has no valuation binder"
     let premises := args.extract arity args.size
+    -- an object variable no side of the statement, a premise or a step names, only a citation's argument (`inl :
+    -- B ⟶ B + ?` in `Fcomp(R, inl)`): the citation chooses it, so it is a metavariable the match assigns
+    let named := (cert.statement :: cert.premises ++ cert.links.map (·.sides)).flatMap
+      fun (_, _, _, _, _, _, ⟨A, B, r, s⟩) => Expand.termAtoms ⟨A, B, r⟩ ++ Expand.termAtoms ⟨A, B, s⟩
+    let objAt (σ : Lean.Expr) (o : Obj) := mkApp3 (mkConst ``Rel.Obj.inst) (toExpr cert.ph) σ (Expand.oE o)
     -- the chain so far and whether its proof is `⊑` (else `=`)
     let mut acc : Option (Lean.Expr × Bool) := none
     for (q, isEq, _, w) in steps do
@@ -741,19 +749,28 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
           if isEq then pure r else leOfEq r
         | some c =>
           let subst := !l.args.isEmpty
-          let mut ρ' := ρ
-          for (⟨A, B, x⟩, k) in l.args.zipIdx do
-            let (a, b, den) ← termAt ρ σ cert.ph q s!"argument {k + 1} of {why w}" A B x
-            ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, a, b, den]
           -- an object the citation's arguments and the step's whole type leave open (`citationArgs`: the `𝟙` of
           -- `(𝟙×A)(𝟙×B)` cited on a part) is a metavariable the match assigns, else its placeholder
           let mut opens : List (Lean.Expr × QAtomicType) := []
+          -- the caller's objects, each variable only the arguments name a metavariable of this citation
+          let mut σa := σ
+          if let (true, some σ) := (subst, σ) then
+            let os ← cert.ph.mapM fun a => do
+              if named.contains a then return (objAt σ (.atom a), none)
+              let m ← Meta.mkFreshExprMVar (mkConst ``Rel.Obj)
+              return (m, some (m, a))
+            opens := os.filterMap (·.2)
+            σa := some (← Meta.mkListLit (mkConst ``Rel.Obj) (os.map (·.1)))
+          let mut ρ' := ρ
+          for (⟨A, B, x⟩, k) in l.args.zipIdx do
+            let (a, b, den) ← termAt ρ σa cert.ph q s!"argument {k + 1} of {why w}" A B x
+            ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, a, b, den]
           let mut σ' := σ
           if subst then
             let mut os := #[]
             for (o, ph) in l.objects do
-              match o, σ with
-              | some o, some σ => os := os.push (mkApp3 (mkConst ``Rel.Obj.inst) (toExpr cert.ph) σ (Expand.oE o))
+              match o, σa with
+              | some o, some σ => os := os.push (objAt σ o)
               | some o, none => os := os.push (Expand.oE o)
               | none, _ =>
                 let m ← Meta.mkFreshExprMVar (mkConst ``Rel.Obj)

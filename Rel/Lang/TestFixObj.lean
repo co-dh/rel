@@ -205,6 +205,18 @@ rel_program defCallCite where
       N(S) (up ∪ 𝟙)
         ⊑ := slides(N(S), N(S), up, 𝟙, up, 𝟙)
       (up ∪ 𝟙) N(S)
+    -- the argument `inl` names a second summand no side does (the law rewrites a part, `N(T)` outside): the
+    -- citation chooses it, a metavariable the match assigns, not the placeholder of an object variable
+    theorem nInl(R : A ⟶ B, T : B + D ⟶ E) : N(R) N(inl) N(T) = N(R inl) N(T) := calc
+      N(R) N(inl) N(T)
+        = := nFuse(R, inl)
+      N(R inl) N(T)
+    -- a law's `X°` at `X := R S ∪ T` reads the whole relation conversed, a row's `S° R° ∪ T°` the converse pushed
+    -- to the leaves: one relation once `denSimp` pushes `°` through `;` and `∪`
+    theorem nConvComp(R : A ⟶ B, S : B ⟶ D, T : A ⟶ D) : N(S° R° ∪ T°) = N(R S ∪ T)° := calc
+      N(S° R° ∪ T°)
+        = := nConv(R S ∪ T)
+      N(R S ∪ T)°
 
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
 /-- error: line 219, col 5: sqUnder: step at line 222, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le

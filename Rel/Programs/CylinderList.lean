@@ -7,6 +7,7 @@ import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA5_6_ListCombinators
 import Rel.Programs.Aop.A5_7
 import Rel.Lang.Laws.AopS2_30
+import Rel.Lang.Laws.AopA10_3_Tardy
 
 /-! # Shortest paths on a cylinder, the list version
 
@@ -170,16 +171,51 @@ rel_program cylinderList where
     /- `gen` is lax natural for every `R` (p.180: `NPLR · generate ⊇ generate · F(NR, NPLR)`), from its components'
        lax laws: `L⁺` a functor in both places (`lpCompR`, `lpCompL` state `𝟙`: a bare `𝟙` argument leaves its object
        open), `zipF`, `union`, `cp` and `E(α)` lax natural, `α` natural (`alNat`). -/
-    theorem lpCompR(R : A ⟶ B, S : D ⟶ E, U : E ⟶ H) : L⁺(R,S) L⁺(𝟙,U) = L⁺(R, S U) by Rel.Lang.Tm.lpCompR_den
-    theorem lpCompL(R : A ⟶ B, S : D ⟶ E, U : G ⟶ D) : L⁺(𝟙,U) L⁺(R,S) = L⁺(R, U S) by Rel.Lang.Tm.lpCompL_den
+    theorem lpComp(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ H) : L⁺(R,S) L⁺(T,U) = L⁺(R T, S U) by Rel.Lang.Tm.lpComp_den
+    theorem lpConv(R : A ⟶ B, S : D ⟶ E) : L⁺(R,S)° = L⁺(R°,S°) by Rel.Lang.Tm.lpConv_den
+    theorem lpCompR(R : A ⟶ B, S : D ⟶ E, U : E ⟶ H) : L⁺(R,S) L⁺(𝟙,U) = L⁺(R, S U) := calc
+      L⁺(R,S) L⁺(𝟙,U)
+        = := lpComp(R, S, 𝟙, U)
+      L⁺(R 𝟙, S U)
+        = := idComm(R)
+      L⁺(R, S U)
+    theorem lpCompL(R : A ⟶ B, S : D ⟶ E, U : G ⟶ D) : L⁺(𝟙,U) L⁺(R,S) = L⁺(R, U S) := calc
+      L⁺(𝟙,U) L⁺(R,S)
+        = := lpComp(𝟙, U, R, S)
+      L⁺(R, U S)
     theorem sumMapJunc(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ G) : [R inl, S inr] [T, U] = [R T, S U] by Rel.Lang.Tm.sumMapJunc_den
     theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
+    theorem inlJunc(Z : A ⟶ G, U : B ⟶ G) : inl [Z, U] = Z by Rel.Lang.Tm.gInl_den
+    theorem inrJunc(Z : A ⟶ G, U : B ⟶ G) : inr [Z, U] = U by Rel.Lang.Tm.gInr_den
     theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.Tm.meetLe_den
     theorem divCompLe(R : A ⟶ G, S : B ⟶ G) : (R / S) S ⊑ R by Rel.Lang.Tm.div_comp_le_den
     theorem unionTotal : dom(Λ(∋ ∋)) = 𝟙 by Rel.Lang.Tm.unionTotal_den
 
-    -- `zipFLax2` stays a lemma: its calc needs `Fcomp(R, inl)`, whose argument `inl` leaves its second summand open
-    theorem zipFLax2(R : A ⟶ B, S : D ⟶ E) : L⁺(N(R),N(S)) zipF ⊑ zipF N(L⁺(R,S)) by Rel.Lang.Tm.zipFLax2_den
+    -- `zipF` is lax natural in both places: `zip` is, and `L⁺(R,S)` is `inl`, `inr` composed after `R`, `R×S`
+    theorem zipFLax2(R : A ⟶ B, S : D ⟶ E) : L⁺(N(R),N(S)) zipF ⊑ zipF N(L⁺(R,S)) := calc
+      L⁺(N(R),N(S)) zipF
+        := ≜ zipF
+      [N(R) inl, (N(R)×N(S)) inr] [N(inl), zip N(inr)]
+        = := sumMapJunc(N(R), N(R)×N(S), N(inl), zip N(inr))
+      [N(R) N(inl), (N(R)×N(S)) zip N(inr)]
+        ⊑ := zipLax2(R, S)
+      [N(R) N(inl), zip N(R×S) N(inr)]
+        = := Fcomp(R, inl)
+      [N(R inl), zip N(R×S) N(inr)]
+        = := Fcomp(R×S, inr)
+      [N(R inl), zip N((R×S) inr)]
+        = := inlJunc(R inl, (R×S) inr)
+      [N(inl [R inl, (R×S) inr]), zip N((R×S) inr)]
+        = := inrJunc(R inl, (R×S) inr)
+      [N(inl [R inl, (R×S) inr]), zip N(inr [R inl, (R×S) inr])]
+        = := Fcomp(inl, [R inl, (R×S) inr])
+      [N(inl) N([R inl, (R×S) inr]), zip N(inr [R inl, (R×S) inr])]
+        = := Fcomp(inr, [R inl, (R×S) inr])
+      [N(inl) N([R inl, (R×S) inr]), zip N(inr) N([R inl, (R×S) inr])]
+        = := juncComp(N(inl), zip N(inr), N([R inl, (R×S) inr]))
+      [N(inl), zip N(inr)] N([R inl, (R×S) inr])
+        := ≜ zipF
+      zipF N(L⁺(R,S))
 
     -- each member of a `P(S)`-image is an `S`-image of a member: the first half of Egli-Milner
     theorem pMem(S : A ⟶ B) : P(S) ∋ ⊑ ∋ S := calc
@@ -216,8 +252,69 @@ rel_program cylinderList where
       Λ(∋ ∋) P(S)
         := ≜ union
       union P(S)
-    theorem cpLax(R : A ⟶ B, S : D ⟶ E) : L⁺(R,P(S)) cp ⊑ cp P(L⁺(R,S)) by Rel.Lang.Tm.cpLax_den
-    theorem eAl(R : A ⟶ B) : P(L⁺(R,L(R))) E(al) ⊑ E(al) P(L(R)) by Rel.Lang.Tm.eAl_den
+    -- `cpLax` by `lamLax` at `G = L⁺(R,P(S))`, `φ = ψ = L⁺(𝟙,∋)`: its premises from `pMem` inside `L⁺`
+    theorem cpTotal : dom(Λ(L⁺(𝟙,∋))) = 𝟙 by Rel.Lang.Tm.cpTotal_den
+    theorem cpPre(R : A ⟶ B, S : D ⟶ E) : L⁺(R,P(S)) L⁺(𝟙,∋) ⊑ L⁺(𝟙,∋) L⁺(R,S) := calc
+      L⁺(R,P(S)) L⁺(𝟙,∋)
+        = := lpCompR(R, P(S), ∋)
+      L⁺(R, P(S) ∋)
+        ⊑ := pMem(S)
+      L⁺(R, ∋ S)
+        = := lpCompL(R, S, ∋)
+      L⁺(𝟙,∋) L⁺(R,S)
+    theorem cpPreC(R : A ⟶ B, S : D ⟶ E) : L⁺(R,P(S))° L⁺(𝟙,∋) ⊑ L⁺(𝟙,∋) L⁺(R,S)° := calc
+      L⁺(R,P(S))° L⁺(𝟙,∋)
+        = := lpConv(R, P(S))
+      L⁺(R°,P(S)°) L⁺(𝟙,∋)
+        = := pConv(S)
+      L⁺(R°,P(S°)) L⁺(𝟙,∋)
+        = := lpCompR(R°, P(S°), ∋)
+      L⁺(R°, P(S°) ∋)
+        ⊑ := pMem(S°)
+      L⁺(R°, ∋ S°)
+        = := lpCompL(R°, S°, ∋)
+      L⁺(𝟙,∋) L⁺(R°,S°)
+        = := lpConv(R, S)
+      L⁺(𝟙,∋) L⁺(R,S)°
+    theorem cpLax(R : A ⟶ B, S : D ⟶ E) : L⁺(R,P(S)) cp ⊑ cp P(L⁺(R,S)) := calc
+      L⁺(R,P(S)) cp
+        := ≜ cp
+      L⁺(R,P(S)) Λ(L⁺(𝟙,∋))
+        ⊑ := lamLax(L⁺(R,P(S)), L⁺(𝟙,∋), L⁺(𝟙,∋), L⁺(R,S))
+      Λ(L⁺(𝟙,∋)) P(L⁺(R,S))
+        := ≜ cp
+      cp P(L⁺(R,S))
+
+    -- `eAl` by `lamLax` at `G = P(L⁺(R,L(R)))`, `φ = ψ = ∋ α`: its premises from `pMem` and `α` natural both ways
+    theorem eTotal : dom(Λ(∋ [τ, (𝟙×ne) cons])) = 𝟙 by Rel.Lang.Tm.eTotal_den
+    theorem ePre(R : A ⟶ B) : P(L⁺(R,L(R))) (∋ al) ⊑ (∋ al) L(R) := calc
+      P(L⁺(R,L(R))) (∋ al)
+        ⊑ := pMem(L⁺(R,L(R)))
+      ∋ L⁺(R,L(R)) al
+        ⊑ := alNat(R)
+      (∋ al) L(R)
+    theorem ePreC(R : A ⟶ B) : P(L⁺(R,L(R)))° (∋ al) ⊑ (∋ al) L(R)° := calc
+      P(L⁺(R,L(R)))° (∋ al)
+        = := pConv(L⁺(R,L(R)))
+      P(L⁺(R,L(R))°) ∋ al
+        ⊑ := pMem(L⁺(R,L(R))°)
+      ∋ L⁺(R,L(R))° al
+        = := lpConv(R, L(R))
+      ∋ L⁺(R°,L(R)°) al
+        = := nConv(R)
+      ∋ L⁺(R°,L(R°)) al
+        ⊑ := alNat(R°)
+      ∋ al L(R°)
+        = := nConv(R)
+      (∋ al) L(R)°
+    theorem eAl(R : A ⟶ B) : P(L⁺(R,L(R))) E(al) ⊑ E(al) P(L(R)) := calc
+      P(L⁺(R,L(R))) E(al)
+        := ≜ E
+      P(L⁺(R,L(R))) Λ(∋ al)
+        ⊑ := lamLax(P(L⁺(R,L(R))), ∋ [τ, (𝟙×ne) cons], ∋ [τ, (𝟙×ne) cons], L(R))
+      Λ(∋ al) P(L(R))
+        := ≜ E
+      E(al) P(L(R))
     theorem consNe(R : A ⟶ B) : (R×L(R)) (𝟙×ne) cons = (𝟙×ne) cons L(R) by Rel.Lang.Tm.consNe_den
 
     -- `α = [τ, (𝟙×ne) cons]` is natural: `τ` and `cons` are, and `ne` holds of a list exactly when of its image

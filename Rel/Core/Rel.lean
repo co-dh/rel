@@ -126,6 +126,8 @@ theorem recip_recip (R : Rel α β) : R°° = R := rfl
 theorem recip_comp (R : Rel α β) (S : Rel β γ) : (R ≫ S)° = S° ≫ R° :=
   ext fun _ _ => ⟨fun ⟨b, h, h'⟩ => ⟨b, h', h⟩, fun ⟨b, h, h'⟩ => ⟨b, h', h⟩⟩
 
+theorem recip_union (R S : Rel α β) : (R ∪ S)° = R° ∪ S° := ext fun _ _ => Iff.rfl
+
 theorem inter_le_left (R S : Rel α β) : R ∩ S ⊑ R := le_iff.2 fun _ _ h => h.1
 
 theorem inter_le_right (R S : Rel α β) : R ∩ S ⊑ S := le_iff.2 fun _ _ h => h.2
