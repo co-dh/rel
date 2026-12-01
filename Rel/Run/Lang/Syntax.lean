@@ -586,6 +586,33 @@ partial def Expr.names : Expr → List String
   | .whr _ x e b => x :: (e.names ++ b.names)
   | .each _ v _ b => v :: b.names
 
+/-- The factors of a composition, in order: composition is associative, so its grouping says nothing. -/
+def Expr.factors : Expr → List Expr
+  | .comp a b => a.factors ++ b.factors
+  | e => [e]
+
+/-- `σ` extended so that `pat`, each variable of `vs` read as the term `σ` binds it to, is `e`: positions and the
+    grouping of compositions ignored, each other name read by `head` (its constant, so that a spelling decides nothing).
+    A pattern is a name, a builtin with no objects, an application, a composition or a converse; `none` when no
+    binding makes `pat` and `e` one term. -/
+partial def Expr.match? (head : String → String) (vs : List String) (σ : List (String × Expr)) (pat e : Expr) :
+    Option (List (String × Expr)) :=
+  let all (σ : List (String × Expr)) (ps es : List Expr) :=
+    if ps.length == es.length then (ps.zip es).foldlM (fun σ (p, e) => p.match? head vs σ e) σ else none
+  match pat, e with
+  | .name _ x, _ =>
+    if vs.contains x then match σ.lookup x with
+      | some b => (b.match? head [] [] e).map fun _ => σ
+      | none => some ((x, e) :: σ)
+    else match e with
+      | .name _ y => if head x == head y then some σ else none
+      | _ => none
+  | .comp .., _ | _, .comp .. => all σ pat.factors e.factors
+  | .op _ o [] as, .op _ o' [] bs => if o == o' then all σ as bs else none
+  | .app _ n as, .app _ m bs => if head n == head m then all σ as bs else none
+  | .conv _ a, .conv _ b => a.match? head vs σ b
+  | _, _ => none
+
 /-- Whether `e` compares by an order, `<`, `≤`, `asc` or the prelude's `>`, `≥`: at `sym` such a term reads the
     program's dictionary (`Elab.symOrd`), so a definition of one mentions it where it is declared (`Expand.walk`). -/
 partial def Expr.ordered : Expr → Bool

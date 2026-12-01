@@ -711,6 +711,10 @@ index-complete · axioms · noreduce · panic · externs；`syms` 读 `RELK.txt`
   `P(S : α ⟶ β) : P(α) ⟶ P(β) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°`（`Rel/Programs/CylinderList.lean`）。有这个定义时不登记导出的 relator
   （`pfRelator`）、不以「已定义」拒绝这个名字，`G(S)` 解析到它；它写在 `obj` 行之后，声明时检查参数个数与类型
   `G(A) ⟶ G(B)`（`S : A ⟶ B`，两边解析后比较）。没有这个定义的 `obj` 照旧。理由：书中 `P(A)` 与 `P(R)` 同名；`P` 不是 PF，其 relator 是 Egli-Milner。
+  - 这个定义只有在程序同时带着 relator 律（AOP §5.1）的已证 `theorem` 行时才被接受；缺一条，程序不 elaborate，错误信息写出缺的那条律（`Expand.relatorLaws`，行按语法匹配，律中的变量各是该行的不同参数，位置与复合的括号不计，`ran` 按常量认）。律是：
+    - 复合：`G(R S) = G(R) G(S)`；单调：`if R ⊑ S then G(R) ⊑ G(S)`；逆：`G(R°) = G(R)°`。
+    - 恒等，二选一。一是 `G(𝟙) = 𝟙`，`N` 用这一种。二是在规范值上，通过一个定义 `c`（到 `G(A)`）写三行：(i) `ran(c) G(𝟙) ran(c) = ran(c)`，在规范值上 `G(𝟙)` 是相等；(ii) `𝟙 ⊑ c c°`，`c` 是 entire；(iii) `c ⊑ G(𝟙)`，每个值与它的规范像 `G(𝟙)` 相关。三行合起来说每个 `G(𝟙)` 类恰含一个规范值；(iii) 排除空洞的 `c`：`c = nil` 不满足，因为 `[0] {P(𝟙)} []` 不成立。`P` 取 `c = setify`。
+    - 理由：AOP p.119 的 `P id = id` 是子集关系的反对称性；我们的 `∋` 是 `listMem`，只在规范数组（严格升序）上是外延的：`[0 1] {P(𝟙)} [1 0]`，而 `[0 1] ≠ [1 0]`，所以 `P(𝟙) = 𝟙` 不成立，只在规范值上成立。证明：`N` 是 `Tm.nComp_den` 等（`mapDen_*`），`P` 是 `pDen_comp` `pDen_mono` `pDen_recip` 与 `Tm.pCanon_den` `Tm.pEntire_den` `Tm.pClass_den`（`Rel/Lang/Laws/EstPoly.lean`），各行在 `Rel/Programs/CylinderList.lean`。
 - 改名 ✅：`Den` 304facc；旧的 `Dem` 类型 be8198d 删除，名字 `Dem`（`abbrev Dem := Nat → Bool`）现在是环境 `δ` 的类型，`Tm.dem` 读它，保留这个名字（04d6115）；`CRel`（索引中已无此名）；`Rel A B`（`tab` ┃ `lazy` ┃ `bits`）3a00d75，原 `Rel k v` 是 `Tab`；`Tm : Obj → Obj → Type` 没有 `d`，`d` 在环境 `δ` 里 04d6115；`Fn` 96f0426
   （原：去掉 `Den` `Dem` `CRel`，`Rel k v` 改为 `Rel A B`（`tab` ┃ `lazy`），`Tm` 去掉 `d`：做法是 `d` 移入环境 `δ`（tm-minimal-design §5）；`Fn d A B` 仍在 `GenK` 里使用，本文不处理）。
   余下一处：名字 `Dem` 还在。旧类型 `Dem` 已删（be8198d 的记录），04d6115 把同一个名字用作环境 `δ` 的类型（`abbrev Dem := Nat → Bool`，`Rel/Run/Lang/Tm.lean`，`Tm.dem` 的参数）。

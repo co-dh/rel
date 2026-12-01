@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude
+import Rel.Lang.Laws.EstPoly
 
 /-! FIXF-8a: a parametric object `obj G(X) = 1 + X×A×X` is a `PF` with numbered positions. `G(B)` is an object,
     `G(R)` its relator (`PF.map`), `μ(G)` the initial algebra (`Obj.fix`); `fix` of a position under `[ ]` is
@@ -18,7 +19,7 @@ rel_program fixObj where
     t : T ⟶ T ≜ 𝟙
     test inr G(r) = (r × 𝟙 × r) inr
 
-/-- error: line 25, col 21: μ(H): the position X is under [ ], a composite with the list functor T, which is no PF node; the position must be bare -/
+/-- error: line 26, col 21: μ(H): the position X is under [ ], a composite with the list functor T, which is no PF node; the position must be bare -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixObjList where
@@ -55,7 +56,7 @@ rel_program fixListNE where
     obj T = μ(G)
     idT : T ⟶ T ≜ 𝟙
 
-/-- error: line 64, col 15: μ(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list) -/
+/-- error: line 65, col 15: μ(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixListBad where
@@ -83,7 +84,7 @@ rel_program fixFold where
     test x 𝟙 sR = x sR
     test nil s1 = 𝟘
 
-/-- error: line 92, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [α] ⟶ N -/
+/-- error: line 93, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [α] ⟶ N -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldBare where
@@ -91,7 +92,7 @@ rel_program fixFoldBare where
     obj L(A, X) = 1 + (A×X)
     s : μ(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈ 𝟙
 
-/-- error: line 100, col 25: ⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈ -/
+/-- error: line 101, col 25: ⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈ -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldRight where
@@ -139,8 +140,27 @@ rel_program objRelator where
     x : K ⟶ P(N) ≜ {(a,[0 1])}
     y : K ⟶ P(N) ≜ {(a,[2])}
     test x° y ∩ P(≤) = x° y
+    theorem pComp(R : α ⟶ β, S : β ⟶ γ) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
+    theorem pMono(R : α ⟶ β, S : α ⟶ β) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
+    theorem pConv(R : α ⟶ β) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
+    theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den
+    theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
+    theorem pClass : setify ⊑ P(𝟙) by Rel.Lang.Tm.pClass_den
 
-/-- error: line 148, col 5: `P` at line 148 is the relator of `obj P` at line 147: its type is [α] ⟶ β, and the relator of its parameters' types is P(α) ⟶ P(β) -/
+-- architecture §7: without its converse row and its canonical row (iii) the definition is no relator; `nil ⊑ P(𝟙)`
+-- would be a vacuous (iii), `[0] {P(𝟙)} []` being false, so rows (i) and (ii) at `setify` do not stand in for it
+/-- error: line 157, col 5: `P` is the relator of `obj P` only with its laws (AOP §5.1) proved, and no theorem row states `P(R°) = P(R)°`; `P(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ P(𝟙)`, `ran(c) P(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
+#guard_msgs in
+open Rel.Programs.prelude in
+rel_program objRelatorLaws where
+    obj P(A) = [A]
+    P(S : α ⟶ β) : P(α) ⟶ P(β) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
+    theorem pComp(R : α ⟶ β, S : β ⟶ γ) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
+    theorem pMono(R : α ⟶ β, S : α ⟶ β) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
+    theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den
+    theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
+
+/-- error: line 168, col 5: `P` at line 168 is the relator of `obj P` at line 167: its type is [α] ⟶ β, and the relator of its parameters' types is P(α) ⟶ P(β) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where
