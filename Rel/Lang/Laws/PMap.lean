@@ -17,21 +17,19 @@ theorem pMapDen (T : Core.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _)
     Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
         (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° = elemsDen ≫ EDen T ≫ elemsDen° := by
   have hs' := le_iff.1 hs; have he' := le_iff.1 he
-  have hm : ∀ {X : Obj} (u : (Obj.set X).El) c, (elemsDen ≫ memDen) u c ↔ c ∈ u.1 :=
-    fun _ _ => ⟨fun ⟨_, e, h⟩ => e ▸ h, fun h => ⟨_, rfl, h⟩⟩
   refine ext fun s t => ?_
   have hR : (elemsDen ≫ EDen T ≫ elemsDen°) s t ↔ EDen T s.1 t.1 :=
     ⟨fun ⟨_, e1, _, h, e2⟩ => by cases e1; cases e2; exact h, fun h => ⟨_, rfl, _, h, rfl⟩⟩
   rw [hR, EDen_iff, inter_apply, recip_apply, rdiv_apply, rdiv_apply]
   constructor
   · refine fun ⟨h1, h2⟩ => ⟨Obj.set_sorted t, fun c => ⟨fun hc => ?_, fun ⟨x, hx, hT⟩ => ?_⟩⟩
-    · obtain ⟨b, hb, hT⟩ := h1 c ((hm t c).2 hc); exact ⟨b, (hm s b).1 hb, hT⟩
-    · obtain ⟨c', hc', hT'⟩ := h2 x ((hm s x).2 hx)
-      exact (hs' c' c ⟨x, hT', hT⟩ : c' = c) ▸ (hm t c').1 hc'
+    · obtain ⟨b, hb, hT⟩ := h1 c ((elemsDen_memDen t c).2 hc); exact ⟨b, (elemsDen_memDen s b).1 hb, hT⟩
+    · obtain ⟨c', hc', hT'⟩ := h2 x ((elemsDen_memDen s x).2 hx)
+      exact (hs' c' c ⟨x, hT', hT⟩ : c' = c) ▸ (elemsDen_memDen t c').1 hc'
   · refine fun ⟨_, hmem⟩ => ⟨fun c hc => ?_, fun a ha => ?_⟩
-    · obtain ⟨x, hx, hT⟩ := (hmem c).1 ((hm t c).1 hc); exact ⟨x, (hm s x).2 hx, hT⟩
+    · obtain ⟨x, hx, hT⟩ := (hmem c).1 ((elemsDen_memDen t c).1 hc); exact ⟨x, (elemsDen_memDen s x).2 hx, hT⟩
     · obtain ⟨c, hT, -⟩ := he' a a rfl
-      exact ⟨c, (hm t c).2 ((hmem c).2 ⟨a, (hm s a).1 ha, hT⟩), hT⟩
+      exact ⟨c, (elemsDen_memDen t c).2 ((hmem c).2 ⟨a, (elemsDen_memDen s a).1 ha, hT⟩), hT⟩
 
 /-- Each point of a map's source has one image; the recursion behind `Tm.isMap_den`, under every `ρ` since a call
     reads its body under its own arguments. -/

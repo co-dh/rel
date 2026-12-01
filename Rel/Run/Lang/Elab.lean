@@ -1439,7 +1439,8 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
     | .lt => (.lt p a rk df, a, a)
     | .succ => (.succ p a, a, a)
     | .arith k => (.arith p k a, .prod a a, a)
-    | .mem => (.mem a, .arr a, a)
+    -- the source stays open until the explicit objects are unified: `[A]`'s or `P(A)`'s, as `α`'s target
+    | .mem => (.mem a, b, a)
     | .inl => (.inl a b, a, .sum a b)
     | .inr => (.inr b a, a, .sum b a)
     | .alpha => (.alpha α₂ (some (.junc (.nil a b) (.prim consRow [] (.prod b (.arr b)) (.arr b) none) a (.prod b (.arr b)))),
@@ -1454,6 +1455,12 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
     unify p s!"the {if tgt then "target" else "object"} of {o.sym}" (if tgt then t else s) (← oty env [] x)
   | [x, y] => do unify p s!"the source of {o.sym}" s (← oty env [] x); unify p s!"the target of {o.sym}" t (← oty env [] y)
   | _ => throw ⟨p, s!"{o.sym} takes at most two objects, found {objs.length}"⟩
+  -- `∋` is the relator's membership, chosen by its source (`doc/set-type.zh.typ` §5): on `P(A)` it is `elems ∋`
+  -- (`elemsDen_memDen`: a set to its members), else the array's `∋`
+  if o == .mem then match zonk (← Lean.getMCtx) s with
+    | .set x => unify p "the elements of ∋'s source P(A)" x a
+                return .rel (.comp (.prim elemsRow [] (.set a) (.arr a) none) q) s t
+    | _ => unify p "the source of ∋, [A]" s (.arr a)
   if o == .alpha then match zonk (← Lean.getMCtx) t with
     | .fix F => letI : PF.Ob OTy := ⟨env.one, .prod, .sum⟩; unify p "the source of α, F(fix F)" s (F.app fun _ => .fix F)
     | _ => unify p "the source of α, 1 + B×[B]" s (.sum a (.prod b (.arr b))); unify p "the target of α, [B]" t (.arr b)
@@ -1583,6 +1590,7 @@ partial def litTy (objs : Objs) (gd : Option String) (p : Pos) (ts : List Tup) :
   -- one-character strings only: a `char` or a text, which the context decides (`Tup.char?`, `settleLit`)
   | _, .arr _ => if ts.all (·.char?.isSome) then fresh else
     pure (.arr (← litTy objs gd p (ts.flatMap fun | .arr es => es | _ => [])))
+  | _, .set _ => pure (.set (← litTy objs gd p (ts.flatMap fun | .set es => es | _ => [])))
 
 /-- The object `o` of a literal's position `ts` that the context left open: of the declared objects holding its
     words (`litTy`'s rule), the one every number verb `ns` at `o` runs on (`Pre.nums`, `numObj`): `{(2024.01.15,1)}`
@@ -1610,9 +1618,13 @@ partial def settleLit (objs : Objs) (ns : List (OTy × String × (QAtomicType �
     settleLit objs ns p d (ts.map fun | .pair a _ => a | r => r) x
     settleLit objs ns p d (ts.map fun | .pair _ b => b | r => r) y
   | .arr x, .arr _ :: _ => settleLit objs ns p d (ts.flatMap fun | .arr es => es | _ => []) x
+  | .set x, .set _ :: _ => settleLit objs ns p d (ts.flatMap fun | .set es => es | _ => []) x
   -- one-character strings no context read as `char`s (`litTy`): texts, as every other string
   | .mv _, .arr _ :: _ => do
     unify p "the literal's object" o (.arr (← litTy objs d p (ts.flatMap fun | .arr es => es | _ => [])))
+    settleLit objs ns p d ts o
+  | .mv _, .set _ :: _ => do
+    unify p "the literal's object" o (.set (← litTy objs d p (ts.flatMap fun | .set es => es | _ => [])))
     settleLit objs ns p d ts o
   | _, _ => pure ()
 
@@ -2437,17 +2449,33 @@ def litCol (p : Pos) (n : USize) (o : OTy) (rows : List Tup) : Except Err ((A : 
     let ⟨A, u⟩ ← litCol p n x (rows.map fun | .pair r _ => r | r => r)
     let ⟨B, v⟩ ← litCol p n y (rows.map fun | .pair _ r => r | r => r)
     pure ⟨.prod A B, (u, v)⟩
-  | .arr x => do
+  -- a set is stored as its ascending array (`ValsB`): the same columns, each cell first put in its canonical form
+  | .arr x | .set x => do
+    let set := match o with | .set _ => true | _ => false
+    -- never converted: an array literal carries an order a set has not
     let ts ← rows.mapM fun
-      | .arr es => pure es
-      | r => throw ⟨p, s!"a literal's element of {o} is an array, found {r.show}"⟩
+      | .arr es => if set then throw ⟨p, s!"{(Tup.arr es).show} is an array, and {o}'s value is a set: write {(Tup.set es).show}"⟩ else pure es
+      | .set es => if set then pure es else throw ⟨p, s!"{(Tup.set es).show} is a set, and {o}'s value is an array: write {(Tup.arr es).show}"⟩
+      | r => throw ⟨p, s!"a literal's element of {o} is {if set then "a set" else "an array"}, found {r.show}"⟩
+    -- each set cell ascending in `Obj.lt`, each element once (`Obj.key_inj`): the order of the elements' values, read
+    -- off their column; `ValsB.cellsOk` checks the result where the literal enters (`Tm.gen`)
+    let ts ← if !set then pure ts else do
+      let es := ts.flatten
+      needSize es.length "literal set elements" (fun _ => internal dp "literal set elements") fun m => do
+      let ⟨B, v⟩ ← litCol p m x es
+      let ks := (List.finRange m.toNat).map fun i => B.key (ValsB.row v i)
+      let cells := (ts.foldl (fun (acc, rest) t => (acc ++ [rest.take t.length], rest.drop t.length)) ([], es.zip ks)).1
+      pure (cells.map fun c => ((c.mergeSort fun a b => !decide (b.2 < a.2)).foldr (fun e acc => match acc with
+        | e' :: _ => if e.2 == e'.2 then acc else e :: acc
+        | [] => [e]) []).map (·.1))
     let es := ts.flatten
     needSize es.length "literal array cells" (fun _ => internal dp "literal array cells") fun m => do
     let ⟨B, v⟩ ← litCol p m x es
     let ends := (ts.foldl (fun (k, acc) t => (k + t.length, (k + t.length) :: acc)) (0, ([] : List Nat))).2.reverse
     let hi := ends.map Int64.ofNat; let lo := (ends.zip ts).map fun (e, t) => Int64.ofNat (e - t.length)
     if h : lo.length.toUSize = n ∧ hi.length.toUSize = n then
-      (let l : Arr .i64 n := h.1 ▸ col lo; let r : Arr .i64 n := h.2 ▸ col hi; pure ⟨.arr B, ⟨_, l, r, v⟩⟩)
+      (let l : Arr .i64 n := h.1 ▸ col lo; let r : Arr .i64 n := h.2 ▸ col hi
+       if set then pure ⟨.set B, ⟨_, l, r, v⟩⟩ else pure ⟨.arr B, ⟨_, l, r, v⟩⟩)
     else internal dp "literal array rows"
   | .mv _ => throw (litOpen objs p rows)
   -- a sum only the context gives, to an empty array's elements: no rows to read

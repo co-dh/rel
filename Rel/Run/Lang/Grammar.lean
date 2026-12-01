@@ -213,6 +213,9 @@ syntax (name := tyArrow) ":" relObj "⟶" relObj : relType
 syntax (name := lWord) relWord : relLit
 syntax (name := lRow) "(" relLit+ "," relLit+ ")" : relLit
 syntax (name := lArr) "[" relLit* "]" : relLit
+-- a set value `{1,2}`, read in a row's side (`relLit`) where `rLit`'s `{…}` is a relation: one notation, two layers
+-- told apart by category (`doc/set-type.zh.typ` §S8); each element juxtaposed items as a row's side
+syntax (name := lSet) "{" sepBy(relLit+, ",") "}" : relLit
 -- a text `"TK, main"`: Lean's string literal, its escapes as Lean's, the array of its bytes (`Tup.ofText`)
 syntax (name := lStr) str : relLit
 
@@ -406,6 +409,7 @@ partial def litItem (s : Syntax) : C Tup := match s.getKind with
   | ``lWord => do pure (.leaf (← wordOf s[0]))
   | ``lRow => do pure (.pair (← tup s[1].getArgs) (← tup s[3].getArgs))
   | ``lStr => match s[0].isStrLit? with | some t => pure (Tup.ofText t) | none => failAt s "expected a string"
+  | ``lSet => do pure (.set (← s[1].getSepArgs.toList.mapM fun e => tup e.getArgs))
   | _ => do pure (.arr (← s[1].getArgs.toList.mapM litItem))
 where tup (xs : Array Syntax) : C Tup := do
   match ← xs.toList.mapM litItem with | [t] => pure t | ts => pure (.arr ts)

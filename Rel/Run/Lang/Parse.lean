@@ -211,6 +211,8 @@ partial def object : P OExp := do
   else if s.vars && isGreekVar w then throw ⟨p, s!"type variables are upper-case (A, B, …); {w} is the initial-algebra constructor"⟩
   else if (s.vars && isVar w || s.ovars.contains w) && !isObj && !s.known.any (·.1 == w) then pure (.var p w)
   else if w == "ℤ" && (s.res w matches .none) then pure (.name p w)  -- the built-in literal base (`Elab.oty`)
+  -- the power object `P(A)` where nothing declares a `P`, as in a type: `∋(P(N),N)` (`Elab.oty`'s `.app`)
+  else if w == "P" && (s.res w matches .none) && !s.known.any (·.1 == w) then pure (.name p w)
   else match s.res w with
     | .ext e => if e.obj then do use p w e.const; pure (.name p w) else throw ⟨p, s!"expected an object, found '{w}'"⟩
     | .bad _ m => throw ⟨p, m⟩

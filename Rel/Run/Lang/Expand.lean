@@ -113,6 +113,8 @@ def showEl (objs : Objs) (item : Bool) : OTy → (A : Obj) → A.El → String
   | .sum a _, .sum A _, .inl x => s!"inl {showEl objs true a A x}"
   | .sum _ b, .sum _ B, .inr y => s!"inr {showEl objs true b B y}"
   | .arr a, .arr A, xs => arrText item (xs.map (showEl objs true a A))
+  -- in its stored order, the canonical one `lSet` reads back (`Tup.render`)
+  | .set a, .set A, s => Tup.render item (.set (s.1.map fun x => .leaf (showEl objs true a A x)))
   | .fix f, .fix F, ⟨l, _⟩ => (showTree F.Sh.2 (fun r ks => showSh objs item f F r ks) l.length l).1
   | .fix f, .arr A, xs => showList objs f A xs
   | _, _, _ => "?"
@@ -1326,7 +1328,8 @@ def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → Except 
         ← valsE true b n y])
   | o, .one, n, _ => pure (g ``Gen.oneV #[toExpr o, uE n])
   | _, .fix _, _, _ => throw "a table of a `fix F` side cannot be rebuilt as a term: its column is FIXF-7 (architecture §8.7)"
-  | _, .set _, _, _ => throw "a table of a `set b` side cannot be rebuilt as a term: no `Gen` row builds a set column yet"
+  | o, .set b, n, ⟨m, lo, hi, p⟩ => do
+    pure (g ``Gen.setV #[toExpr o, oE b, uE n, uE m, ← colE o .i64 n lo, ← colE o .i64 n hi, ← valsE false b m p])
 
 def relE {A B : Obj} (R : Tab A B) : Except String Lean.Expr := do
   pure (g ``Gen.relV #[oE A, oE B, uE R.n, ← valsE false A R.n R.key, ← valsE false B R.n R.val])
