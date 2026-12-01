@@ -234,4 +234,20 @@ rel_program setElems where
     test {([0 3],[0 3]),([3 0],[3 0])} s e = {([0 3],[0 3])}
     test {(1,1)} q({(1,2)}) = {(1,2)}
 
+/-! The set literal `{…}` in a row's side (`lSet`, `doc/set-type.zh.typ` §S8): any order and repeats in, the
+    canonical form stored (ascending in `Obj.lt`, each element once), so `elems` reads it back sorted. The term-level
+    `{…}` is still a relation, its rows pairs. -/
+/-- info: parsed f:A⟶B≜{(a,1),(b,2)} -/
+#guard_msgs in #rel_parse "f : A ⟶ B ≜ {(a,1),(b,2)}"
+/-- info: parsed f:A⟶P(B)≜{(a,{1,2}),(b,{})} -/
+#guard_msgs in #rel_parse "f : A ⟶ P(B) ≜ {(a,{1,2}),(b,{})}"
+
+rel_program setLit where
+    obj N = 0…3
+    k : N ⟶ P(N) ≜ {(0,{2,1,2}),(1,{})}
+    test k = {(0,{1,2}),(1,{})}
+    test k elems = {(0,[1 2]),(1,[])}
+    test {(0,{{3},{2,1},{3}})} elems = {(0,[{1,2} {3}])}
+    test {(0,{3 1,0 2})} elems = {(0,[[0 2] [3 1]])}
+
 end Rel.Lang.EmbedTest

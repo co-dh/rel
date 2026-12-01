@@ -188,24 +188,27 @@ def Bin.table : List (Char × Bin) :=
 
 def Bin.sym (o : Bin) : String := ((Bin.table.find? (·.2 == o)).map (·.1.toString)).getD "?"
 
-/-- A side of a literal's row: a word, a pair of sides, or an array of sides, nested to any depth (§c). -/
+/-- A side of a literal's row: a word, a pair of sides, an array of sides, or a set of sides `{1,2}` (a value of
+    `P(A)`, `doc/set-type.zh.typ` §S8), nested to any depth (§c). -/
 inductive Tup
   | leaf (w : String)
   | pair (a b : Tup)
   | arr (ts : List Tup)
+  | set (ts : List Tup)
   deriving Repr, Inhabited
 
 /-- The same kind of side, whatever is inside: the elaborator compares the parts position by position. -/
 def Tup.like : Tup → Tup → Bool
-  | .leaf _, .leaf _ | .pair .., .pair .. | .arr _, .arr _ => true
+  | .leaf _, .leaf _ | .pair .., .pair .. | .arr _, .arr _ | .set _, .set _ => true
   | _, _ => false
 
 /-- `t` as the parser reads it back: an array of two or more items juxtaposed, else bracketed; `item`: `t` stands
-    next to others, so an array there is always bracketed. -/
+    next to others, so an array there is always bracketed. A set's elements are comma-separated items (`lSet`). -/
 def Tup.render (item : Bool) : Tup → String
   | .leaf w => w
   | .pair a b => s!"({a.render false}, {b.render false})"
   | .arr ts => let s := " ".intercalate (ts.map (Tup.render true)); if item || ts.length < 2 then s!"[{s}]" else s
+  | .set ts => "{" ++ ",".intercalate (ts.map (Tup.render true)) ++ "}"
 
 def Tup.show (t : Tup) : String := t.render false
 
