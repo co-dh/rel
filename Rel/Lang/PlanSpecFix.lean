@@ -247,31 +247,40 @@ theorem fixBody_eq (msg step k) (R1 : TabB) : fixBody msg step k [R1] =
     loop k R1.regs.toArray msg (fixRound step [R1]) >>= fun r => shapeT [R1] r >>= firstT := by
   simp [fixBody, tabsRegs_eq]
 
-theorem Typed.fixBody {m : Nat} {msg : String} {step : List TabB → Bld (List TabB)} {k : Nat} {R1 : TabB}
-    {bldS : TabB → Bld TabB} (hs : ∀ T, step [T] = (fun W => [W]) <$> bldS T)
-    (hTS : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (bldS T))
-    (hTP : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (packT T)) (hR1 : AllGe m R1.regs) :
-    Typed m (fun _ => True) (Plan.fixBody msg step k [R1]) := by
-  rw [fixBody_eq]
-  refine (Typed.loop (k := k) (fun a ha => hR1 a (by simpa using ha)) fun n' hn' => ?_).bind fun r hr => ?_
-  · simp only [List.size_toArray]
-    obtain ⟨T1, hT1, -, -, hr1⟩ := tabsAt_one R1 (List.range' n' R1.regs.length) (by simp)
-    have e : fixRound step [R1] (List.range' n' R1.regs.length).toArray =
-        bldS T1 >>= fun W => packT W >>= fun V => Plan.call1 (kernel% USize.decEq) #[V.n, T1.n] >>= fun d =>
-          Pure.pure (V.regs.toArray, d) := by
-      simp [fixRound, shapeT, hT1, hs, firstT, tabsRegs_eq]
-    rw [e]
-    have hT1g : AllGe m T1.regs := fun a ha => by rw [hr1, List.mem_range'_1] at ha; omega
-    refine (hTS m T1 hT1g).bind fun W hW => (hTP m W hW).bind fun V hV => (Typed.call1 ?_).bind fun d hd =>
-      Typed.pure ⟨fun a ha => hV a (by simpa using ha), hd⟩
-    intro a ha
-    simp only [Array.mem_def, List.mem_cons, List.not_mem_nil, or_false] at ha
-    rcases ha with rfl | rfl
-    · exact hV _ (by simp [TabB.regs])
-    · exact hT1g _ (by simp [TabB.regs])
-  · obtain ⟨V, hV, -⟩ := tabsAt_one R1 r.toList (by simpa using hr.1)
-    simp only [shapeT, hV, firstT, pure_bind]
-    exact Typed.pure trivial
+/-- `fixB`'s body from the tables `Xs`, of any number: a round (`step`, then `packT`) above `m` keeps its tables above
+    `m`, so the answer, the first table of the last state, is above `m`. -/
+theorem Typed.fixBody {m : Nat} {msg : String} {step : List TabB → Bld (List TabB)} {k : Nat} {Xs : List TabB}
+    (hTS : ∀ Ts, AllGe m (Ts.flatMap TabB.regs) → Typed m (fun Ys => AllGe m (Ys.flatMap TabB.regs)) (step Ts))
+    (hTP : ∀ T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (packT T)) (hX : AllGe m (Xs.flatMap TabB.regs)) :
+    Typed m (fun U => AllGe m U.regs) (Plan.fixBody msg step k Xs) := by
+  have hF : ∀ Ts : List TabB, AllGe m (Ts.flatMap TabB.regs) → Typed m (fun T => AllGe m T.regs) (firstT Ts) := by
+    intro Ts h; unfold Plan.firstT; rcases Ts with _ | ⟨T, Ts⟩
+    · exact Typed.throw _
+    · exact Typed.pure fun a ha => h a (by simp [ha])
+  have hS : ∀ rs : Array Nat, rs.size = (Xs.flatMap TabB.regs).length → AllGe m rs.toList →
+      Typed m (fun Ts => AllGe m (Ts.flatMap TabB.regs)) (shapeT Xs rs) := by
+    intro rs hl h
+    obtain ⟨Us, hat, hUs⟩ := tabsAt_regs (Ts := Xs) (ps := rs.toList) (by simpa using hl)
+    simp only [shapeT, hat, pure_bind]
+    exact Typed.pure (hUs ▸ h)
+  unfold Plan.fixBody
+  simp only [tabsRegs_eq, pure_bind]
+  refine (Typed.loop (k := k) (fun a ha => hX a (by simpa using ha)) fun n' hn' => ?_).bind fun r hr =>
+    (hS r (by simpa using hr.1) fun a ha => hr.2 a (by simpa using ha)).bind fun Ts hT => hF Ts hT
+  unfold fixRound
+  simp only [tabsRegs_eq, pure_bind]
+  refine (hS _ (by simp) fun a ha => by simp [List.mem_range'_1] at ha; omega).bind fun Ts hT =>
+    (hTS Ts hT).bind fun Zs hZ => (Typed.mapM fun T hT => hTP T fun a ha =>
+      hZ a (List.mem_flatMap.2 ⟨T, hT, ha⟩)).bind fun Ys hY => ?_
+  have hY' : AllGe m (Ys.flatMap TabB.regs) := fun a ha => by
+    obtain ⟨T, hT, ha⟩ := List.mem_flatMap.1 ha; exact hY T hT a ha
+  refine (hF Ys hY').bind fun V hV => (hF Ts hT).bind fun W hW => (Typed.call1 ?_).bind fun d hd =>
+    Typed.pure ⟨fun a ha => hY' a (by simpa using ha), hd⟩
+  intro a ha
+  simp only [List.mem_toArray, List.mem_cons, List.not_mem_nil, or_false] at ha
+  rcases ha with rfl | rfl
+  · exact hV _ (by simp [TabB.regs])
+  · exact hW _ (by simp [TabB.regs])
 
 theorem Grows.firstT (Ts : List TabB) : Grows (Plan.firstT Ts) := by
   unfold Plan.firstT; cases Ts <;> first | exact Grows.pure _ | exact Grows.throw _
@@ -303,7 +312,7 @@ theorem fixB_builds {A B : Obj} {R0 : Array Val} {stepT : Tab A B → Except Str
     (hP : TabSpec R0 A B Tab.pack (fun T => packT T)) (hS : TabSpec R0 A B stepT bldS)
     (hSW : ∀ X S, X.WF → stepT X = .ok S → S.WF)
     (hGs : ∀ Ts, Grows (step Ts)) (hGP : ∀ T, Grows (packT T))
-    (hTS : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (bldS T))
+    (hTS : ∀ m Ts, AllGe m (Ts.flatMap TabB.regs) → Typed m (fun Ys => AllGe m (Ys.flatMap TabB.regs)) (step Ts))
     (hTP : ∀ m T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (packT T))
     {X' : TabB} {X Y : Tab A B} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)}
     {out : Array Val} {k : Nat} {c : USize} {msg out' : String} (hR0 : Extends R0 rs) (wX : X.WF)
@@ -340,7 +349,7 @@ theorem fixB_builds {A B : Obj} {R0 : Array Val} {stepT : Tab A B → Except Str
   obtain ⟨fg1, ⟨a1, ha1⟩, hb1, hB1⟩ := hB
   have hR1g : AllGe rs.size R1.regs := fun a ha => by rw [hr1, List.mem_range'_1] at ha; omega
   obtain ⟨ctys, hcl⟩ := Typed.cloTys (fg := fg) (fg1 := fg1) (k := X'.regs.length) (rs := rs)
-    (Typed.fixBody (msg := msg) (k := k) hs hTS hTP hR1g)
+    (Typed.fixBody (msg := msg) (k := k) (Xs := [R1]) (hTS rs.size) (hTP rs.size) (by simpa using hR1g))
   refine funT_builds (P := P) (Us := [R1]) (ctys := ctys) (o := o) hA ha hUs (hB1 #[]) hfo
     (fun Ts => Grows.fixBody hGs hGP Ts) (fun U body xs R rtys h _ hR hy is => hcl U body _ R rtys h hR hy is) ?_
   intro U' ⟨hsk', hsv'⟩ fg2 Rr V ys he hf ho' hRr hV
@@ -499,6 +508,22 @@ theorem nuStep_eq (f : TabB → Bld TabB) (T : TabB) : nuStep f [T] = (fun W => 
 theorem muStep_eq (f : TabB → Bld TabB) (T : TabB) : muStep f [T] = (fun W => [W]) <$> (f T >>= unionB T) := by
   simp [muStep]
 
+/-- `nuStep` is typed where its round on one table is: every other state is refused. -/
+theorem Typed.nuStep {m : Nat} {f : TabB → Bld TabB}
+    (h : ∀ T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (f T >>= Plan.interB T)) (Ts : List TabB)
+    (hT : AllGe m (Ts.flatMap TabB.regs)) : Typed m (fun Ys => AllGe m (Ys.flatMap TabB.regs)) (Plan.nuStep f Ts) := by
+  rcases Ts with _ | ⟨T1, _ | ⟨T2, Ts⟩⟩ <;> try exact Typed.throw _
+  rw [nuStep_eq, map_eq_pure_bind]
+  exact (h T1 fun a ha => hT a (by simpa using ha)).bind fun W hW => Typed.pure (by simpa using hW)
+
+/-- `muStep` is typed where its round on one table is: every other state is refused. -/
+theorem Typed.muStep {m : Nat} {f : TabB → Bld TabB}
+    (h : ∀ T, AllGe m T.regs → Typed m (fun U => AllGe m U.regs) (f T >>= Plan.unionB T)) (Ts : List TabB)
+    (hT : AllGe m (Ts.flatMap TabB.regs)) : Typed m (fun Ys => AllGe m (Ys.flatMap TabB.regs)) (Plan.muStep f Ts) := by
+  rcases Ts with _ | ⟨T1, _ | ⟨T2, Ts⟩⟩ <;> try exact Typed.throw _
+  rw [muStep_eq, map_eq_pure_bind]
+  exact (h T1 fun a ha => hT a (by simpa using ha)).bind fun W hW => Typed.pure (by simpa using hW)
+
 /-- **`nuB` builds `Tab.nu`**: `top'` holds the `WF` table `top` in `rs` above the base `R0`; its canonical form `T`
     (`CanOK top`: `canonT_builds`' kernel facts) has `T.n + 2` not wrapping (`hn`), the rounds' `∩` take `InterPre`
     (`hpre`), `fT` keeps `WF` and is built by `bldF` above `R0`, `Tab.pack` by `packT` (`TabSpec`); `kk` continues
@@ -536,7 +561,7 @@ theorem nuB_builds {A B : Obj} {R0 : Array Val} {fT : Tab A B → Except String 
         ((rs ++ ys).push (.size 2)).size [U] >>= kk) (((rs ++ ys).push (.size 2)).push (.size (T.n + 2))) out := by
     refine fixB_builds (fun T => nuStep_eq bldF T) (hP.base R0) (hF.after hI hpre) (fun X S wX h => by
         obtain ⟨F, hF1, hF2⟩ := except_bind_ok h; exact Tab.inter_wf hF2 wX (hFW X F wX hF1)) hGs hGP
-      hTS hTP
+      (fun m => Typed.nuStep (hTS m)) hTP
       (c := T.n + 2) (k := ((rs ++ ys).push (.size 2)).size) (fun h => get_push (get_push (get_app (hR0 h))))
       (Tab.canon_wf hT wtop) (ColsOf.shape A hk hs1) (ColsOf.shape B hv hs2)
       (mapM_extends (fun h => get_push (get_push h)) hU) (by simp only [Array.getElem?_push_size]) (by rw [hn T hT]; exact hfix) ho ?_
@@ -580,7 +605,7 @@ theorem muB_builds {A B : Obj} {R0 : Array Val} {fT : Tab A B → Except String 
     exact (hGF T1).bind fun F => (Grows.unionB T1 F).bind fun _ => Grows.pure _
   exact fixB_builds (fun T => muStep_eq bldF T) (hP.base R0) (hF.after hI hpre) (fun X S wX h => by
       obtain ⟨F, hF1, hF2⟩ := except_bind_ok h; exact Tab.union_wf hF2 wX (hFW X F wX hF1)) hGs hGP
-    hTS hTP hR0 (Tab.zero_wf hZ) hk hv hX hrk
+    (fun m => Typed.muStep (hTS m)) hTP hR0 (Tab.zero_wf hZ) hk hv hX hrk
     (by rw [hc]; exact hfix) hfo hkk
 
 end Rel.Lang.Plan

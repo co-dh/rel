@@ -1256,6 +1256,33 @@ theorem Typed.ldivSelBody {m : Nat} {d : TabB → TabB → TabB → TabB → Bld
   refine (Typed.code2B _ _ hS.tabN hUC.tabN hS.tabV hUC.tabV).bind fun b hb => ?_
   exact Typed.bitsWinB (by simp at hT; omega) h6 ha.1 hb.1
 
+/-- `ldivSelBody` pushes the `lit` and `call1` of its `ka + 2`, so it is never spliced (`Pushes.ns`); the rest is
+    `Typed 0` as `Typed.ldivSelBody`, the division `d` too (`hd`). -/
+theorem Pushes.ldivSelBody {d : TabB → TabB → TabB → TabB → Bld TabB}
+    (hd : ∀ R S B C, Typed 0 (fun _ => True) (d R S B C)) (hdP : ∀ R S B C, Pushes 2 (d R S B C)) (bits : Nat)
+    (R S UB UC : TabB) : Pushes 2 (Plan.ldivSelBody d bits R S UB UC) := by
+  have h0 : ∀ l : List Nat, AllGe 0 l := fun l a _ => Nat.zero_le a
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  unfold Plan.ldivSelBody
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.groupsB (h0 _) (h0 _))) fun x => ?_).le (by omega)
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.prefixB (lv := 0) (z K) (z w))) fun q => ?_).le
+    (by omega)
+  obtain ⟨_, T⟩ := q
+  refine Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun l1 => ?_
+  refine Pushes.bind (k := 1) (l := 0) (Pushes.call1 _ _) fun a1 => Pushes.typed (Q := fun _ => True) ?_
+  refine (Typed.lit _).bind fun l2 _ => (Typed.call1 fun a _ => z a).bind fun a2 _ =>
+    (Typed.call1 fun a _ => z a).bind fun big hbig => ?_
+  refine (Typed.andB hbig ?_).bind fun win hwin => (Typed.iteT hwin
+    (Typed.funT4 (fun hR hS hB hC => (Typed.ldivBitsB hR hS hB hC).mono fun _ _ => trivial)
+      fun R S B C n fg U s' h => Pushes.ns (Pushes.ldivBitsB R S B C) h)
+    (Typed.funT4 (fun _ _ _ _ => hd _ _ _ _) fun R S B C n fg U s' h => Pushes.ns (hdP R S B C) h)).mono
+    fun _ _ => trivial
+  refine (Typed.lit _).bind fun l3 _ => (Typed.call1 fun a _ => z a).bind fun a3 h6 => ?_
+  refine (Typed.code2B _ _ (z _) (z _) (h0 _) (h0 _)).bind fun a ha => ?_
+  refine (Typed.code2B _ _ (z _) (z _) (h0 _) (h0 _)).bind fun b hb => ?_
+  exact Typed.bitsWinB (z _) h6 ha.1 hb.1
+
 theorem Grows.ldivSelBody {d : TabB → TabB → TabB → TabB → Bld TabB} (hd : ∀ R S B C, Grows (d R S B C)) (bits : Nat)
     (R S UB UC : TabB) : Grows (Plan.ldivSelBody d bits R S UB UC) := by
   unfold Plan.ldivSelBody
