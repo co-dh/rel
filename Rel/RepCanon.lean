@@ -1594,11 +1594,11 @@ theorem ValsB.row_of_codes : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     show (ValsB.row x.1 i, ValsB.row x.2 i) = (ValsB.row x.1 i', ValsB.row x.2 i')
     rw [ValsB.row_of_codes x.1 P hw.1 h1 hc1 i i' hp hp' k1, ValsB.row_of_codes x.2 P hw.2 h2 hc2 i i' hp hp' k2]
   | _, .arr _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
-    ValsB.row_of_codes_arr hw hes hc (fun hfs hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' k k'
+    ValsB.row_of_codes_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' k k'
       trivial trivial) i i' hp hp' hk
   | _, .set b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
     congrArg b.setRd (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
-      (fun hfs hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' hk)
+      (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' hk)
   | _, .sum _ _, n, s, P, hw, es, hes, cs, hc, i, i', hp, hp', hk => by
     simp only [ValsB.row]; simp only [ValsB.WFOn] at hw; simp only [ValsB.cols] at hes
     exact sumRow_of_codes Obj.optEl (fun x P hw _ hes _ hc i i' hp hp' hk => ValsB.row_of_codes x P hw hes hc i i' hp hp' hk)
@@ -1964,7 +1964,7 @@ theorem ValsB.codes_of_row : {o : Bool} → {A : Obj} → {n : USize} → (x : V
       simp [seenKey, ascKeys_append]
     rw [hs, hs, ValsB.codes_of_row x.1 P hw.1 h1 hc1 i i' hp hp' r1, ValsB.codes_of_row x.2 P hw.2 h2 hc2 i i' hp hp' r2]
   | _, .arr _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr =>
-    ValsB.codes_of_row_arr hw hes hc (fun hfs hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2 hfs hcs' k k'
+    ValsB.codes_of_row_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2 hfs hcs' k k'
       trivial trivial) i i' hp hp' hr
   | _, .set b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
     -- two owned cells ascend, which `Obj.setRd` reads as they are: equal rows are equal cells
@@ -1972,7 +1972,7 @@ theorem ValsB.codes_of_row : {o : Bool} → {A : Obj} → {n : USize} → (x : V
       b.setRd (sliceRows lo hi i' (ValsB.row f)) from hr)
     simp only [Obj.setRd, Obj.setOf, dif_pos (hw.2.2.2.2 i hp), dif_pos (hw.2.2.2.2 i' hp')] at e
     exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
-      (fun hfs hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' e
+      (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' e
   | _, .sum _ _, n, s, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
     simp only [ValsB.row] at hr; simp only [ValsB.WFOn] at hw; simp only [ValsB.cols] at hes
     exact sumCodes_of_row Obj.optEl
