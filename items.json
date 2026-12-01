@@ -5588,14 +5588,14 @@
   },
   {
     "id": "CYL-POLY",
-    "mark": "✓",
+    "mark": "▶",
     "content": "CYL-POLY: a second cylinder `rel_program` on the book's list version (N, L = fix(1+A×X), P), using declared polynomial functors and the generic fix-F laws.",
     "note": "Owner 2026-11-30: 「signing 程序基于数组，AOP 书上基于 N、L、P，按那个再做一个版本」. Design in /data/tmp/cyl-simp/plan.md §5 (fable, with CYL-SIMP F). Plan: /data/tmp/cyl-poly/plan.md (fable).",
     "what": "按 AOP 书上原来的列表版本（用多项式函子声明的 L、P、N），再写一个 cylinder 程序，和数组版本共用同一批通用定律。",
     "deps": [
       "CYL-SIMP"
     ],
-    "sha": "d489fdf"
+    "sha": null
   },
-  {"id":"MU-FIX","mark":"▶","content":"object fixed point spelled <code>μ(F)</code>, <code>fix</code> removed","note":"owner 2026-11-30 chose B: <code>μ</code> only, no ASCII form","deps":[],"sha":null,"what":"把类型层的不动点 fix(F) 改写成 μ(F)，旧写法删除。"}
+  {"id":"MU-FIX","mark":"✓","content":"object fixed point spelled <code>μ(F)</code>, <code>fix</code> removed","note":"owner 2026-11-30 chose B: <code>μ</code> only, no ASCII form. Comments still saying <code>fix(</code> not swept (no Lean text search)","deps":[],"sha":"60c3fbc","what":"把类型层的不动点 fix(F) 改写成 μ(F)，旧写法删除。"}
 ]
