@@ -815,6 +815,18 @@ theorem Tm.zipFLax2_den {A A' B B' : Obj} {R : Tm A A'} {S : Tm B B'} (ρ : Val)
       | nil => exact .nil
       | cons hcd h2 => exact .cons ((Tm.lpMap_inr ρ _ _ _ _ _).2 ⟨_, _, hab, hcd, rfl⟩) (ih _ _ h2)
 
+/-- `R ∩ S ⊑ R`. -/
+theorem Tm.meetLe_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Core.Rel.le (Tm.den ρ (R.meet S)) (Tm.den ρ R) :=
+  Core.Rel.inter_le_left _ _
+
+/-- `dom(Λ(∋ ∋)) = 𝟙`: every `∋ ∋`-image of a set of sets is in its flattening. -/
+theorem Tm.unionTotal_den {A : Obj} (ρ : Val) :
+    (Tm.dom (.lam (Tm.mem.comp Tm.mem : Tm (.arr (.arr A)) A))).den ρ = (Tm.id (A := .arr (.arr A))).den ρ :=
+  Tm.lamDom_of_bound ρ _ List.flatten fun xss a h => by
+    simp only [Tm.den, Core.Rel.comp, memDen] at h
+    obtain ⟨xs, hxs, ha⟩ := h
+    exact List.mem_flatten.2 ⟨xs, hxs, ha⟩
+
 /-- **`unionLax`**: `P(P(S)) union ⊑ union P(S)`, `union = Λ(∋ ∋)`: `Tm.lamLax_den` at `G = P(P(S))`, `φ = ψ = ∋ ∋`. -/
 theorem Tm.unionLax_den {A B : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} {S : Tm A B}
     (ρ : Val) :

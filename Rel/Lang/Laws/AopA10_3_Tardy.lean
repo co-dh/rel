@@ -16,6 +16,21 @@ theorem Tm.pickBranchLe_den {A B C : Obj} {P H : Tm A B} {Y : Tm B C} (ρ : Val)
     (Tm.comp P Y).den ρ ⊑ (Tm.comp H Y).den ρ :=
   Core.Rel.le_iff.2 fun a c ⟨b, hb, hy⟩ => ⟨b, Core.Rel.le_iff.1 h a b hb, hy⟩
 
+/-- `inr [Z,P] = P`: the second arm of a junction. -/
+theorem Tm.gInr_den {A B C : Obj} {Z : Tm A C} {P : Tm B C} (ρ : Val) :
+    (Tm.comp Tm.inr (Tm.join (Tm.comp Tm.inl.conv Z) (Tm.comp Tm.inr.conv P))).den ρ = P.den ρ := by
+  simp only [Tm.den]
+  refine Core.Rel.ext fun b c => ?_
+  constructor
+  · rintro ⟨s, (hs : s = Sum.inr b), h | h⟩
+    · obtain ⟨x, (hx : s = Sum.inl x), _⟩ := h
+      exact absurd (hs.symm.trans hx) Sum.inr_ne_inl
+    · obtain ⟨y, (hy : s = Sum.inr y), hp⟩ := h
+      obtain rfl := Sum.inr.inj (hs.symm.trans hy)
+      exact hp
+  · intro hp
+    exact ⟨Sum.inr b, rfl, Or.inr ⟨b, rfl, hp⟩⟩
+
 /-- `inl [Z,P] = Z`: the first arm of a junction. -/
 theorem Tm.gInl_den {A B C : Obj} {Z : Tm A C} {P : Tm B C} (ρ : Val) :
     (Tm.comp Tm.inl (Tm.join (Tm.comp Tm.inl.conv Z) (Tm.comp Tm.inr.conv P))).den ρ = Z.den ρ := by
