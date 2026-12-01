@@ -268,7 +268,8 @@ rel_program cylinderList where
       F(𝟙, moves trans N(union)) zipF N(cp P(al))
 
     -- `gen` is lax natural (p.180), each factor by its law and `F` a functor in both places
-    theorem genLax(R : A ⟶ B) : F(N(R), N(P(L(R)))) gen ⊑ gen N(P(L(R))) := calc
+    -- split from `genLax`: the two halves as one calc exceed the elaboration limit
+    theorem genLaxStep(R : A ⟶ B) : F(N(R), N(P(L(R)))) gen ⊑ F(𝟙, moves trans N(union)) F(N(R), N(P(L(R)))) zipF N(cp P(al)) := calc
       F(N(R), N(P(L(R)))) gen
         = := genPower
       F(N(R), N(P(L(R)))) F(𝟙, moves trans N(union)) zipF N(cp P(al))
@@ -278,6 +279,10 @@ rel_program cylinderList where
       F(N(R), moves trans N(union) N(P(L(R)))) zipF N(cp P(al))
         = := lpCompL(N(R), N(P(L(R))), moves trans N(union))
       F(𝟙, moves trans N(union)) F(N(R), N(P(L(R)))) zipF N(cp P(al))
+    theorem genLax(R : A ⟶ B) : F(N(R), N(P(L(R)))) gen ⊑ gen N(P(L(R))) := calc
+      F(N(R), N(P(L(R)))) gen
+        ⊑ := genLaxStep(R)
+      F(𝟙, moves trans N(union)) F(N(R), N(P(L(R)))) zipF N(cp P(al))
         ⊑ := zipLax(R)
       F(𝟙, moves trans N(union)) zipF N(cp P(al)) N(P(L(R)))
         = := genPower
@@ -285,8 +290,8 @@ rel_program cylinderList where
 
     theorem collectEst(S : A ⟶ A) : N(elems est(S)) est(S) ⊑ collect (P(elems est(S)) (elems est(S))) by Rel.Lang.Tm.collectEst_den
 
-    -- The array proof needs a domain invariant for P(al) on the candidate sets.
-    theorem alpha713 if F(𝟙,R) ⊑ al R al° then F(𝟙,elems est(R)) al ⊑ cp P(al) elems est(R) by Rel.Lang.Tm.alpha713_den
+    -- `R` relates only non-empty tails, so every tail beside the cheapest is non-empty and `P(al)` images them all
+    theorem alpha713 if F(𝟙,R) ⊑ al R al° then F(𝟙,elems est(R)) al ⊑ cp P(al) elems est(R) by Rel.Lang.Tm.alpha713Set_den
 
     -- `fusion` (p.183), `T = F(elems est(R))`, opened at `Q` by its definition
     theorem fusion if F(𝟙,R) ⊑ al R al°, R R ⊑ R then F(𝟙, N(elems est(R))) Q ⊑ gen N(elems est(R)) := calc

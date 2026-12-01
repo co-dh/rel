@@ -942,4 +942,91 @@ theorem Tm.consNe_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ : Val) 
       have hl := ((mapDen_iff _ _ _).1 ((mapDen_all2 _ _ _).2 hm)).1
       exact ⟨(_, _), ⟨hb, (mapDen_all2 _ _ _).2 hm⟩, rfl, by simp only at hl hpos ⊢; omega⟩
 
+/-- **`alpha713`** (B&dM 7.13) on sets: `R` monotone for `α` relates only non-empty tails, so the cheapest tail `m`
+    being non-empty makes every tail of the set non-empty, and `P(α)` has an image for each candidate. -/
+theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os os₁ os₂ : List Obj}
+    {R : Tm (.arr A) (.arr A)} (ρ : Val)
+    (hmono : Core.Rel.le (Tm.den ρ (Tm.neMap (A := A) R)) (Tm.den ρ (((alTm A os₁).comp R).comp (alConvTm A os₁)))) :
+    Core.Rel.le (Tm.den ρ ((Tm.neMap (A := A) (Tm.est (pairTest R)).fromSet).comp (alTm A os₁)))
+      (Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.arr A))).lam.toSet).comp
+        (Tm.pCall k c cv os (alTm A os₂))).comp (Tm.prim elemsRow)).comp (Tm.est (pairTest R)))) := by
+  have hR : ∀ (a : A.El) (m x : List A.El), R.den ρ m x → 0 < x.length ∧ R.den ρ (a :: m) (a :: x) := by
+    intro a m x h
+    have h' := Core.Rel.le_iff.1 hmono (Sum.inr (a, m)) (Sum.inr (a, x))
+      ((Tm.lpMap_inr ρ _ R a m _).2 ⟨a, x, by simp [Tm.den, Core.Rel.id], h, rfl⟩)
+    simp only [Tm.den, Core.Rel.comp] at h'
+    obtain ⟨p, ⟨q, hq, hRq⟩, hc⟩ := h'
+    rw [alConvTm_iff] at hc
+    obtain ⟨rfl, -⟩ := (alTm_inr ρ a m q).1 hq
+    obtain ⟨rfl, hx⟩ := (alTm_inr ρ a x p).1 hc
+    exact ⟨hx, hRq⟩
+  have hid : ∀ (a b : A.El), (Tm.id : Tm A A).den ρ a b ↔ b = a := fun a b => by
+    simp [Tm.den, Core.Rel.id, eq_comm]
+  have hest : ∀ (s : (Obj.set (.arr A)).El) m, ((Tm.est (pairTest R)).fromSet).den ρ s m ↔
+      m ∈ s.1 ∧ ∀ d ∈ s.1, d ≠ m → R.den ρ m d := fun s m => by
+    rw [Tm.fromSet_iff, Tm.est_den, estDen_iff']
+    exact and_congr_right fun _ => forall₂_congr fun d _ => imp_congr_right fun _ => Tm.pairTest_den ρ R m d
+  -- `cp` at `x` is the set whose members are `ys`, `P(α)` sends it to the set of the `α`-images `zs`
+  have hgo : ∀ (x : (Obj.sum A (.prod A (.set (.arr A)))).El) (ys : List (Obj.sum A (.prod A (.arr A))).El)
+      (zs : List (List A.El)) (w : List A.El),
+      (∀ y, y ∈ ys ↔ (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.arr A))).den ρ x y) →
+      (∀ y ∈ ys, ∃ z ∈ zs, (alTm A os₂).den ρ y z) → (∀ z ∈ zs, ∃ y ∈ ys, (alTm A os₂).den ρ y z) →
+      w ∈ zs → (∀ d ∈ zs, d ≠ w → R.den ρ w d) →
+      Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.arr A))).lam.toSet).comp
+        (Tm.pCall k c cv os (alTm A os₂))).comp (Tm.prim elemsRow)).comp (Tm.est (pairTest R))) x w := by
+    intro x ys zs w hys hyz hzy hw hmin
+    obtain ⟨u, hu⟩ := set_of_list (B := .sum A (.prod A (.arr A))) ys
+    obtain ⟨t, ht⟩ := set_of_list (B := .arr A) zs
+    rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCall_den, Core.Rel.comp_assoc]
+    refine ⟨t, ⟨u, (Tm.toSet_iff ρ _ _ _).2 ((lamDen_iff _ _ _).2 ⟨Obj.set_sorted u, fun y => (hu y).trans (hys y)⟩),
+      (pDen_iff _ _ _).2 ⟨fun z hz => ?_, fun y hy => ?_⟩⟩,
+      (hest t w).2 ⟨(ht w).2 hw, fun d hd hne => hmin d ((ht d).1 hd) hne⟩⟩
+    · obtain ⟨y, hy, h⟩ := hzy z ((ht z).1 hz)
+      exact ⟨y, (hu y).2 hy, h⟩
+    · obtain ⟨z, hz, h⟩ := hyz y ((hu y).1 hy)
+      exact ⟨z, (ht z).2 hz, h⟩
+  refine Core.Rel.le_iff.2 fun x w hw => ?_
+  rw [Tm.den_comp_eq] at hw
+  obtain ⟨z, hz, hal⟩ := hw
+  rcases x with a | ⟨a, s⟩
+  · obtain ⟨a', ha, rfl⟩ := (Tm.lpMap_inl ρ _ _ a z).1 hz
+    rw [(hid _ _).1 ha] at hal
+    obtain rfl := (alTm_inl ρ a w).1 hal
+    refine hgo _ [Sum.inl a] [[a]] [a] (fun y => ?_) ?_ ?_ (List.mem_singleton_self _)
+      (fun d hd hne => absurd (List.mem_singleton.1 hd) hne)
+    · rw [Tm.lpMap_inl]
+      simp [hid]
+    · intro y hy
+      rw [List.mem_singleton.1 hy]
+      exact ⟨[a], List.mem_singleton_self _, (alTm_inl ρ a _).2 rfl⟩
+    · intro z hz
+      rw [List.mem_singleton.1 hz]
+      exact ⟨Sum.inl a, List.mem_singleton_self _, (alTm_inl ρ a _).2 rfl⟩
+  · obtain ⟨a', m, ha, hm, rfl⟩ := (Tm.lpMap_inr ρ _ _ a s z).1 hz
+    rw [(hid _ _).1 ha] at hal
+    obtain ⟨rfl, hpos⟩ := (alTm_inr ρ a m w).1 hal
+    obtain ⟨hms, hmin⟩ := (hest s m).1 hm
+    have hne : ∀ x ∈ s.1, 0 < x.length := fun x hx => by
+      by_cases e : x = m
+      · exact e ▸ hpos
+      · exact (hR a m x (hmin x hx e)).1
+    refine hgo _ (s.1.map fun x => Sum.inr (a, x)) (s.1.map (a :: ·)) (a :: m) (fun y => ?_) ?_ ?_
+      (List.mem_map.2 ⟨m, hms, rfl⟩) ?_
+    · rw [Tm.lpMap_inr, List.mem_map]
+      simp only [hid, Tm.setMem_iff]
+      constructor
+      · rintro ⟨x, hx, rfl⟩
+        exact ⟨a, x, rfl, hx, rfl⟩
+      · rintro ⟨_, x, rfl, hx, rfl⟩
+        exact ⟨x, hx, rfl⟩
+    · intro y hy
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hy
+      exact ⟨a :: x, List.mem_map.2 ⟨x, hx, rfl⟩, (alTm_inr ρ a x _).2 ⟨rfl, hne x hx⟩⟩
+    · intro z hz
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hz
+      exact ⟨Sum.inr (a, x), List.mem_map.2 ⟨x, hx, rfl⟩, (alTm_inr ρ a x _).2 ⟨rfl, hne x hx⟩⟩
+    · intro d hd hdne
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hd
+      exact (hR a m x (hmin x hx fun e => hdne (e ▸ rfl))).2
+
 end Rel.Lang
