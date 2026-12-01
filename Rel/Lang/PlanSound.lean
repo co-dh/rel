@@ -79,14 +79,15 @@ theorem DomHolds.shape {A B : Obj} {D : Dom} {K : Known A B} {rs : Array Val} (h
   · revert h2; cases D.ran <;> cases K.ran <;> simp [SideHolds]
   · revert h3; cases D.pairs <;> cases K.pairs <;> simp
 
-/-- **The plan builder `b` builds a table of `R`**: for every `K` whose shape it does not refuse (`ok`), there is a
-    `Tab.WF` table `X` representing `R` on the pairs `K` admits, a function of `K` alone, that `b D` builds (registers
-    `W`, sides of `A` and of `B`) in every context `D` and registers `rs` holding `K`, whatever `kk` continues on it.
-    `X` is fixed before `D`, `rs` and `kk`: an operand's context and registers are made by the builder before it.
-    `rs` extends the base `R0`: a bound variable's builder answers registers fixed below it. -/
-def BldSound {A B : Obj} (R0 : Array Val) (ok : Shape → Prop) (b : Dom → Bld TabB) (R : Core.Rel A.El B.El) : Prop :=
+/-- **The plan builder `b` builds the table `T K` of `R`**: for every `K` whose shape it does not refuse (`ok`), `T K`
+    is a `Tab.WF` table `X` representing `R` on the pairs `K` admits, that `b D` builds (registers `W`, sides of `A` and
+    of `B`) in every context `D` and registers `rs` holding `K`, whatever `kk` continues on it. `T` is fixed before
+    `D`, `rs` and `kk`: an operand's context and registers are made by the builder before it. `rs` extends the base
+    `R0`: a bound variable's builder answers registers fixed below it. -/
+def BldSound {A B : Obj} (R0 : Array Val) (ok : Shape → Prop) (b : Dom → Bld TabB) (R : Core.Rel A.El B.El)
+    (T : Known A B → Except String (Tab A B)) : Prop :=
   ∀ {K : Known A B}, ok K.shape → (∃ c, ColsOf A c) → (∃ c, ColsOf B c) → K.WF →
-    ∃ X : Tab A B, X.WF ∧ (Rel.tab (.ok X)).Reps K R ∧
+    ∃ X : Tab A B, T K = .ok X ∧ X.WF ∧ (Rel.tab (.ok X)).Reps K R ∧
     ∀ {D : Dom} {rs : Array Val} {fg : Array Fun × Array Fun} {kk : TabB → Bld (Array Nat)} {out : Array Val},
     Extends R0 rs → DomHolds D K rs → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
@@ -94,11 +95,112 @@ def BldSound {A B : Obj} (R0 : Array Val) (ok : Shape → Prop) (b : Dom → Bld
       ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (b D >>= kk) rs out
 
-/-- **The σ-invariant**: each variable's plan builder grows the state, reads no register it is not typed for
-    (`funT_builds` closes over it), and builds, in every context, a table of the meaning `ρ` gives the variable. -/
-def VarsSound (σ : Vars) (ρ : Rel.Lang.Val) (R0 : Array Val) : Prop :=
-  ∀ k d (b : (A B : Obj) → Dom → Bld TabB), σ.lookup k = some (d, b) → ∀ A B, (∀ D, Grows (b A B D)) ∧
-    (∀ m D, Typed m (fun _ => True) (b A B D)) ∧ BldSound R0 (fun _ => True) (b A B) (ρ k A B)
+theorem BldSound.mono {A B : Obj} {R0 R1 : Array Val} {ok : Shape → Prop} {b : Dom → Bld TabB}
+    {R : Core.Rel A.El B.El} {T : Known A B → Except String (Tab A B)} (m : Extends R0 R1)
+    (h : BldSound R0 ok b R T) : BldSound R1 ok b R T := fun hok hA hB hK =>
+  let ⟨X, e, w, r, bX⟩ := h hok hA hB hK
+  ⟨X, e, w, r, fun hR => bX fun h => hR (m h)⟩
+
+/-- The tables the variables read, each a function of the context it is read in: what a term's table is a function
+    of (`NodeSound`), as the code `Tm.gen` emits is of its environment's. -/
+abbrev Tabs := Nat → (A B : Obj) → Known A B → Except String (Tab A B)
+
+/-- `θ` with the variable `k` bound to the table `X` of `A ⟶ B` in every context (`Val.bind` of the tables). -/
+def Tabs.bind (θ : Tabs) (k : Nat) {A B : Obj} (X : Tab A B) : Tabs := fun j A' B' K =>
+  if h : j = k ∧ A = A' ∧ B = B' then .ok (h.2.1 ▸ h.2.2 ▸ X) else θ j A' B' K
+
+theorem Tabs.bind_self (θ : Tabs) (k : Nat) {A B : Obj} (X : Tab A B) (K : Known A B) :
+    θ.bind k X k A B K = .ok X := by simp [Tabs.bind]
+
+theorem Tabs.bind_ne {θ : Tabs} {k j : Nat} {A B : Obj} {X : Tab A B} (h : j ≠ k) : θ.bind k X j = θ j := by
+  funext A' B' K; simp [Tabs.bind, h]
+
+/-- The builder `b` runs, from every state, in every context of shape `s`: where it is not refused (`loopVar` is at
+    objects not its own). -/
+def BldOk (b : Dom → Bld TabB) (s : Shape) : Prop :=
+  ∀ D : Dom, D.shape = s → ∀ st, ∃ x st', (b D).run st = .ok (x, st')
+
+/-- A context of the shape `s`, every side and the pairs it knows empty. -/
+def Shape.dom (s : Shape) : Dom :=
+  ⟨if s.1 then some (0, []) else none, if s.2.1 then some (0, []) else none, if s.2.2 then some default else none⟩
+
+theorem Shape.dom_shape (s : Shape) : s.dom.shape = s := by
+  obtain ⟨a, b, c⟩ := s; cases a <;> cases b <;> cases c <;> rfl
+
+/-- **Each variable's builder grows the state and reads no register it is not typed for** (`funT_builds` closes over
+    it): what a node's `Grows` and `Typed` need of `σ`. -/
+def VarsGrow (σ : Vars) : Prop :=
+  ∀ k d (b : (A B : Obj) → Dom → Bld TabB), σ.lookup k = some (d, b) → ∀ A B,
+    (∀ D, Grows (b A B D)) ∧ ∀ m D, Typed m (fun _ => True) (b A B D)
+
+/-- **The σ-invariant**: each variable's builder builds, wherever it is not refused, the table `θ` gives the
+    variable, which represents the meaning `ρ` gives it, from registers extending `R0`. -/
+def VarsSound (σ : Vars) (ρ : Rel.Lang.Val) (θ : Tabs) (R0 : Array Val) : Prop :=
+  ∀ k d (b : (A B : Obj) → Dom → Bld TabB), σ.lookup k = some (d, b) → ∀ A B,
+    BldSound R0 (BldOk (b A B)) (b A B) (ρ k A B) (θ k A B)
+
+theorem VarsSound.mono {σ : Vars} {ρ : Rel.Lang.Val} {θ : Tabs} {R0 R1 : Array Val} (m : Extends R0 R1)
+    (h : VarsSound σ ρ θ R0) : VarsSound σ ρ θ R1 := fun k d b hl A B => (h k d b hl A B).mono m
+
+/-- A fixed point's variable answers only at its own objects. -/
+theorem loopVar_run {A B A' B' : Obj} {X : TabB} {D : Dom} {st : Array Instr × Nat × Array Fun × Array Fun}
+    {x : TabB} {st' : Array Instr × Nat × Array Fun × Array Fun}
+    (h : (loopVar A B X A' B' D).run st = .ok (x, st')) : A' = A ∧ B' = B := by
+  unfold loopVar at h; split at h
+  · assumption
+  · simp at h
+
+/-- Binding a fixed point's variable keeps `VarsGrow`: `loopVar` is `pure` or a refusal. -/
+theorem VarsGrow.loop {σ : Vars} {k : Nat} {A B : Obj} (hG : VarsGrow σ) (X : TabB) :
+    VarsGrow ((k, false, loopVar A B X) :: σ) := by
+  intro j d b hl A' B'
+  by_cases hj : j = k
+  · subst hj
+    simp only [List.lookup, beq_self_eq_true, Option.some.injEq, Prod.mk.injEq] at hl
+    obtain ⟨-, rfl⟩ := hl
+    by_cases h : A' = A ∧ B' = B
+    · have e : ∀ D, loopVar A B X A' B' D = pure X := fun D => if_pos h
+      exact ⟨fun D => e D ▸ Grows.pure X, fun m D => e D ▸ Typed.pure trivial⟩
+    · exact ⟨fun D s x s' hr => absurd (loopVar_run hr) h,
+        fun m D is n fs gs x s' _ hr => absurd (loopVar_run hr) h⟩
+  · have hl' : σ.lookup j = some (d, b) := by simpa [List.lookup, hj] using hl
+    exact hG j d b hl' A' B'
+
+/-- **Binding a fixed point's variable keeps `VarsSound`**: `X'` holding the `WF` table `X` in registers `rs` above
+    `R0`, the variable's builder answers `X'` at its own objects, with table `X` of meaning `rep X`. -/
+theorem VarsSound.loop {σ : Vars} {ρ : Rel.Lang.Val} {θ : Tabs} {R0 rs : Array Val} {k : Nat} {A B : Obj}
+    {X : Tab A B} {X' : TabB} (hσ : VarsSound σ ρ θ R0) (hR : Extends R0 rs) (wX : X.WF) (hk : ColsOf A X'.key)
+    (hv : ColsOf B X'.val) (hX : TabHolds X' X rs) :
+    VarsSound ((k, false, loopVar A B X') :: σ) (ρ.bind k (rep X)) (θ.bind k X) rs := by
+  intro j d b hl A' B'
+  by_cases hj : j = k
+  · subst hj
+    simp only [List.lookup, beq_self_eq_true, Option.some.injEq, Prod.mk.injEq] at hl
+    obtain ⟨-, rfl⟩ := hl
+    by_cases h : A' = A ∧ B' = B
+    · obtain ⟨rfl, rfl⟩ := h
+      intro K _ _ _ _
+      refine ⟨X, Tabs.bind_self .., wX, fun x y _ _ _ => by simp [Val.bind], fun {D rs' fg kk out} hR' _ hfo hkk => ?_⟩
+      have e : loopVar A' B' X' A' B' D = pure X' := by simp [loopVar]
+      rw [e, pure_bind]
+      obtain ⟨fg', hB⟩ := hkk fg X' #[] ⟨#[], by simp⟩ (GExt.refl _) hfo hk hv
+        (by rw [Array.append_empty]; exact mapM_extends hR' hX)
+      exact ⟨fg', by rw [Array.append_empty] at hB; exact hB⟩
+    · intro K hok
+      obtain ⟨x, st', hr⟩ := hok (Shape.dom K.shape) (Shape.dom_shape _) (#[], 0, #[], #[])
+      exact absurd (loopVar_run hr) h
+  · have hl' : σ.lookup j = some (d, b) := by simpa [List.lookup, hj] using hl
+    rw [Val.bind_ne hj, Tabs.bind_ne hj]
+    exact (hσ j d b hl' A' B').mono hR
+
+/-- Every table is held by some registers: its values after any `rs`, read in columns of `A`, `B`. -/
+theorem TabHolds.exists {A B : Obj} (X : Tab A B) (rs : Array Val) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) :
+    ∃ X' : TabB, ColsOf A X'.key ∧ ColsOf B X'.val ∧ TabHolds X' X (rs ++ (tabVals X).toArray) := by
+  obtain ⟨cA, hcA⟩ := hA
+  obtain ⟨cB, hcB⟩ := hB
+  obtain ⟨V, -, hk, hv, hr⟩ := tabsAt_one ⟨0, cA, cB⟩ (List.range' rs.size (TabB.regs ⟨0, cA, cB⟩).length) (by simp)
+  refine ⟨V, ColsOf.shape A hcA hk, ColsOf.shape B hcB hv, ?_⟩
+  unfold TabHolds; rw [hr, TabB.regs_length (T := ⟨0, cA, cB⟩) hcA hcB X]; exact mapM_range_append rs (tabVals X)
 
 /-- The shape of a closed context `{}`, and of `boundOf`'s (both sides and the pairs known). -/
 def Shape.none : Shape := (false, false, false)
@@ -118,16 +220,21 @@ def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
   | σ, s, _, _, .conv R => PlanOk σ (s.2.1, s.1, s.2.2) R
   | σ, _, _, _, .ldiv R S UB UC => PlanOk σ .none R ∧ PlanOk σ .none S ∧ PlanOk σ .none UB ∧ PlanOk σ .none UC
   | σ, _, _, _, .rdiv R S UA UB => PlanOk σ .none R ∧ PlanOk σ .none S ∧ PlanOk σ .none UA ∧ PlanOk σ .none UB
-  | σ, _, _, _, .nu k S b => PlanOk σ .none S ∧ ∀ X, PlanOk ((k, false, fun _ _ _ => pure X) :: σ) .none b
-  | σ, _, A, B, .mu k _ _ b => (∃ Z : Tab A B, Tab.zero = .ok Z) ∧
-      ∀ X, PlanOk ((k, false, fun _ _ _ => pure X) :: σ) .none b
-  | σ, s, _, _, t => ∀ D : Dom, D.shape = s → ∀ st, ∃ x st', (nodeB σ D t).run st = .ok (x, st')
+  -- a fixed point's body positive in its variable (`Tm.GenHyp`'s condition), so its meaning is monotone there
+  | σ, _, A, B, .nu k S b => b.pol true k = true ∧ PlanOk σ .none S ∧
+      ∀ X, PlanOk ((k, false, loopVar A B X) :: σ) .none b
+  | σ, _, A, B, .mu k _ cap b => b.pol true k = true ∧ (∃ Z : Tab A B, Tab.zero = .ok Z) ∧ cap - 1 < USize.size ∧
+      ∀ X, PlanOk ((k, false, loopVar A B X) :: σ) .none b
+  | σ, s, _, _, t => BldOk (nodeB σ · t) s
 
-/-- **A term's plan is sound**: under every σ-invariant, its node grows the state and is typed, and `tabB σ D t`
-    builds a table of `t.den ρ` wherever the plan is not refused. -/
+/-- **A term's plan is sound**: its node grows the state and is typed where the variables' builders are, and there
+    is one table function `T` of the variables' tables `θ` and the context `K` (as `Tm.gen`'s code is of its
+    environment), chosen before `σ` and the registers, such that under every σ-invariant `tabB σ D t` builds `T θ K`,
+    a table of `t.den ρ`, wherever the plan is not refused. -/
 def NodeSound {A B : Obj} (t : Tm A B) : Prop :=
-  ∀ σ ρ R0, VarsSound σ ρ R0 → (∀ D, Grows (nodeB σ D t)) ∧ (∀ m D, Typed m (fun _ => True) (nodeB σ D t)) ∧
-    BldSound R0 (PlanOk σ · t) (fun D => tabB σ D t) (t.den ρ)
+  (∀ σ, VarsGrow σ → (∀ D, Grows (nodeB σ D t)) ∧ ∀ m D, Typed m (fun _ => True) (nodeB σ D t)) ∧
+  ∃ T : Tabs → Known A B → Except String (Tab A B), ∀ σ ρ θ R0, VarsGrow σ → VarsSound σ ρ θ R0 →
+    BldSound R0 (PlanOk σ · t) (fun D => tabB σ D t) (t.den ρ) (T θ)
 
 /-- `funTab0_builds` with the answer's sides read as sides of `A`, `B` (`ColsOf`) instead of a fixed shape: a body's
     builder lemma hands its continuation `ColsOf`, and a fixed shape is not known before the body runs. -/

@@ -2210,6 +2210,12 @@ abbrev Vars := List (Nat × Bool × ((A B : Obj) → Dom → Bld TabB))
 /-- The demand bit of each variable of `σ` (`Tm.dem`'s `δ`): the bit its binder wrote, `false` for a variable no binder bound. -/
 def Vars.dem (σ : Vars) : Dem := fun k => ((σ.lookup k).map (·.1)).getD false
 
+/-- A fixed point's variable bound to the table `X` of `A ⟶ B`: `X` at its own objects, in every context. -/
+def loopVar (A B : Obj) (X : TabB) : (A' B' : Obj) → Dom → Bld TabB := fun A' B' _ =>
+  -- refused, not `𝟘` (which `Val.bind` reads there): a plan context has no objects, only the builder can tell the use
+  -- is ill-typed, and laying `X` out as a side of other objects would read rows the meaning does not have
+  if A' = A ∧ B' = B then pure X else throw s!"a fixed point's variable used at objects other than its own"
+
 /-- A variable bound to the registers `s` of a table (an input, a run-time definition): `s` in every context. -/
 def sideArg (s : Sides) : (A B : Obj) → Dom → Bld TabB :=
   fun A B _ => return ⟨s.n, ← colsOf A s.key, ← colsOf B s.val⟩
@@ -2337,10 +2343,10 @@ def nodeB (σ : Vars) (D : Dom) : {A B : Obj} → Tm A B → Bld TabB
   | A, B, .var k => match σ.lookup k with
     | some (_, b) => b A B D
     | none => throw s!"variable {k}, which no input table or call argument is bound to"
-  | _, _, .nu k S b => do nuB (fun X => tabB ((k, false, fun _ _ _ => pure X) :: σ) {} b) (← tabB σ {} S)
+  | A, B, .nu k S b => do nuB (fun X => tabB ((k, false, loopVar A B X) :: σ) {} b) (← tabB σ {} S)
   | A, B, .mu k w cap b => do
     have : 0 < b.size := by cases b <;> simp [Tm.size]
-    muB (Tab.capMsg w cap) (← sizeB (cap - 1)) (fun X => tabB ((k, false, fun _ _ _ => pure X) :: σ) {} b)
+    muB (Tab.capMsg w cap) (← sizeB (cap - 1)) (fun X => tabB ((k, false, loopVar A B X) :: σ) {} b)
       (← tabB σ {} (.zero : Tm A B))
   | A, B, .hylo k w b => do
     -- `GenK.hylo` on the keys `X` in demand: the nodes `N`, no cycle among them (`ν`), then `D ≫ μY : N ≫ φ(Y)`
@@ -2360,7 +2366,7 @@ def nodeB (σ : Vars) (D : Dom) : {A B : Obj} → Tm A B → Bld TabB
     guard (← call1 (kernel% USize.decEq) #[cyc.n, ← lit (.size 0)]) (GenK.cycleMsg w) #[cyc.n, N.n]
     compB Dt (← muB s!"{w} ran its cap of its nodes' count + 3 rounds without reaching a fixed point"
       (← call1 (kernel% USize.add) #[N.n, ← lit (.size 2)])
-      (fun Y => compTB N (tabB ((k, false, fun _ _ _ => pure Y) :: σ) · b) (b.dem (Vars.dem ((k, false, fun _ _ _ => pure Y) :: σ)) [])) (← tabB σ {} (.zero : Tm A B)))
+      (fun Y => compTB N (tabB ((k, false, loopVar A B Y) :: σ) · b) (b.dem (Vars.dem ((k, false, loopVar A B Y) :: σ)) [])) (← tabB σ {} (.zero : Tm A B)))
   | A, B, .prim r => argB σ D A B (.prim r) []
   | A, B, .arg f x => argB σ D A B (.arg f x) []
   | A, B, .call ks c cv os b => argB σ D A B (.call ks c cv os b) []
