@@ -62,15 +62,32 @@ theorem DomHolds.mono {A B : Obj} {D : Dom} {K : Known A B} {rs R : Array Val} (
   revert h3
   cases D.pairs <;> cases K.pairs <;> first | exact id | exact fun ⟨a, b, c⟩ => ⟨a, b, mapM_extends m c⟩
 
-/-- **The plan builder `b` builds a table of `R`**: in every context `D` it does not refuse (`ok D`) and every `K`,
-    there is a `Tab.WF` table `X` representing `R` on the pairs `K` admits that `b D` builds (registers `W`, sides of
-    `A` and of `B`) from every registers `rs` holding `K` at `D`, whatever `kk` continues on it. `X` is fixed before
-    `rs` and `kk`, as an operand's table is read by the builder of the next. `rs` extends the base `R0`: a bound
-    variable's builder answers registers fixed below it. -/
-def BldSound {A B : Obj} (R0 : Array Val) (ok : Dom → Prop) (b : Dom → Bld TabB) (R : Core.Rel A.El B.El) : Prop :=
-  ∀ {D : Dom} {K : Known A B}, ok D → (∃ c, ColsOf A c) → (∃ c, ColsOf B c) → K.WF →
+/-- Which of its sides and pairs a context knows: all `nodeB` reads of `D` before it builds (`known`, `D.dom <|> D.ran`),
+    and what `DomHolds` makes a plan context share with the `Known` it holds. -/
+abbrev Shape := Bool × Bool × Bool
+
+def Dom.shape (D : Dom) : Shape := (D.dom.isSome, D.ran.isSome, D.pairs.isSome)
+
+def _root_.Rel.Known.shape {A B : Obj} (K : Known A B) : Shape := (K.dom.isSome, K.ran.isSome, K.pairs.isSome)
+
+theorem DomHolds.shape {A B : Obj} {D : Dom} {K : Known A B} {rs : Array Val} (h : DomHolds D K rs) :
+    D.shape = K.shape := by
+  obtain ⟨h1, h2, h3⟩ := h
+  simp only [Dom.shape, Rel.Known.shape, Prod.mk.injEq]
+  refine ⟨?_, ?_, ?_⟩
+  · revert h1; cases D.dom <;> cases K.dom <;> simp [SideHolds]
+  · revert h2; cases D.ran <;> cases K.ran <;> simp [SideHolds]
+  · revert h3; cases D.pairs <;> cases K.pairs <;> simp
+
+/-- **The plan builder `b` builds a table of `R`**: for every `K` whose shape it does not refuse (`ok`), there is a
+    `Tab.WF` table `X` representing `R` on the pairs `K` admits, a function of `K` alone, that `b D` builds (registers
+    `W`, sides of `A` and of `B`) in every context `D` and registers `rs` holding `K`, whatever `kk` continues on it.
+    `X` is fixed before `D`, `rs` and `kk`: an operand's context and registers are made by the builder before it.
+    `rs` extends the base `R0`: a bound variable's builder answers registers fixed below it. -/
+def BldSound {A B : Obj} (R0 : Array Val) (ok : Shape → Prop) (b : Dom → Bld TabB) (R : Core.Rel A.El B.El) : Prop :=
+  ∀ {K : Known A B}, ok K.shape → (∃ c, ColsOf A c) → (∃ c, ColsOf B c) → K.WF →
     ∃ X : Tab A B, X.WF ∧ (Rel.tab (.ok X)).Reps K R ∧
-    ∀ {rs : Array Val} {fg : Array Fun × Array Fun} {kk : TabB → Bld (Array Nat)} {out : Array Val},
+    ∀ {D : Dom} {rs : Array Val} {fg : Array Fun × Array Fun} {kk : TabB → Bld (Array Nat)} {out : Array Val},
     Extends R0 rs → DomHolds D K rs → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
       GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf A W.key → ColsOf B W.val → TabHolds W X (rs ++ ys) →
@@ -83,26 +100,28 @@ def VarsSound (σ : Vars) (ρ : Rel.Lang.Val) (R0 : Array Val) : Prop :=
   ∀ k d (b : (A B : Obj) → Dom → Bld TabB), σ.lookup k = some (d, b) → ∀ A B, (∀ D, Grows (b A B D)) ∧
     (∀ m D, Typed m (fun _ => True) (b A B D)) ∧ BldSound R0 (fun _ => True) (b A B) (ρ k A B)
 
-/-- **The plan of `t` at `D` is not refused**: the build-time conditions under which `nodeB` throws no `BErr` — a
-    variable bound, a leaf on demand given its domain, `𝟘` laid out at its objects — read off the term, children at
-    the contexts `nodeB` hands them. A node kind no arm has been proved for yet asks its node's build to succeed from
-    every state; its arm refines it to its children's. -/
-def PlanOk : Vars → Dom → {A B : Obj} → Tm A B → Prop
+/-- The shape of a closed context `{}`, and of `boundOf`'s (both sides and the pairs known). -/
+def Shape.none : Shape := (false, false, false)
+
+/-- **The plan of `t` in a context of shape `s` is not refused**: the build-time conditions under which `nodeB` throws
+    no `BErr` — a variable bound, a leaf on demand given its domain, `𝟘` laid out at its objects — read off the term,
+    children at the shapes `nodeB` hands them. A node kind no arm has been proved for yet asks its node's build to
+    succeed in every context of shape `s` from every state; its arm refines it to its children's. -/
+def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
   | _, _, A, B, .zero => ∃ Z : Tab A B, Tab.zero = .ok Z
   | σ, _, _, _, .var k => (σ.lookup k).isSome
-  | σ, D, _, _, .join R S => PlanOk σ D R ∧ PlanOk σ D S
-  | σ, D, _, _, .diff R S => PlanOk σ D R ∧ (S.dem σ.dem [] true = true →
-      ∀ D' : Dom, D'.dom.isSome → D'.ran.isSome → D'.pairs.isSome → PlanOk σ D' S) ∧
-      (S.dem σ.dem [] true = false → PlanOk σ D S)
-  | _, D, _, _, .conv .inl => D.dom.isSome
-  | _, D, _, _, .conv .inr => D.dom.isSome
-  | σ, D, _, _, .conv R => PlanOk σ ⟨D.ran, D.dom, D.pairs.map fun p => ⟨p.n, p.val, p.key⟩⟩ R
-  | σ, _, _, _, .ldiv R S UB UC => PlanOk σ {} R ∧ PlanOk σ {} S ∧ PlanOk σ {} UB ∧ PlanOk σ {} UC
-  | σ, _, _, _, .rdiv R S UA UB => PlanOk σ {} R ∧ PlanOk σ {} S ∧ PlanOk σ {} UA ∧ PlanOk σ {} UB
-  | σ, _, _, _, .nu k S b => PlanOk σ {} S ∧ ∀ X, PlanOk ((k, false, fun _ _ _ => pure X) :: σ) {} b
+  | σ, s, _, _, .join R S => PlanOk σ s R ∧ PlanOk σ s S
+  | σ, s, _, _, .diff R S => PlanOk σ s R ∧ (S.dem σ.dem [] true = true → PlanOk σ (true, true, true) S) ∧
+      (S.dem σ.dem [] true = false → PlanOk σ s S)
+  | _, s, _, _, .conv .inl => s.1 = true
+  | _, s, _, _, .conv .inr => s.1 = true
+  | σ, s, _, _, .conv R => PlanOk σ (s.2.1, s.1, s.2.2) R
+  | σ, _, _, _, .ldiv R S UB UC => PlanOk σ .none R ∧ PlanOk σ .none S ∧ PlanOk σ .none UB ∧ PlanOk σ .none UC
+  | σ, _, _, _, .rdiv R S UA UB => PlanOk σ .none R ∧ PlanOk σ .none S ∧ PlanOk σ .none UA ∧ PlanOk σ .none UB
+  | σ, _, _, _, .nu k S b => PlanOk σ .none S ∧ ∀ X, PlanOk ((k, false, fun _ _ _ => pure X) :: σ) .none b
   | σ, _, A, B, .mu k _ _ b => (∃ Z : Tab A B, Tab.zero = .ok Z) ∧
-      ∀ X, PlanOk ((k, false, fun _ _ _ => pure X) :: σ) {} b
-  | σ, D, _, _, t => ∀ s, ∃ x s', (nodeB σ D t).run s = .ok (x, s')
+      ∀ X, PlanOk ((k, false, fun _ _ _ => pure X) :: σ) .none b
+  | σ, s, _, _, t => ∀ D : Dom, D.shape = s → ∀ st, ∃ x st', (nodeB σ D t).run st = .ok (x, st')
 
 /-- **A term's plan is sound**: under every σ-invariant, its node grows the state and is typed, and `tabB σ D t`
     builds a table of `t.den ρ` wherever the plan is not refused. -/
@@ -158,9 +177,9 @@ theorem nodeSound_zero {A B : Obj} : NodeSound (.zero : Tm A B) := by
   intro σ ρ R0 _
   have hn : ∀ D, nodeB σ D (.zero : Tm A B) = zeroB A B := fun D => by rw [nodeB]
   refine ⟨fun D => hn D ▸ Grows.zeroB A B, fun m D => hn D ▸ (Typed.zeroB A B).mono fun _ _ => trivial, ?_⟩
-  intro D K hZ ⟨cA, hcA⟩ ⟨cB, hcB⟩ _
+  intro K hZ ⟨cA, hcA⟩ ⟨cB, hcB⟩ _
   obtain ⟨Z, hZ⟩ := (hZ : ∃ Z : Tab A B, Tab.zero = .ok Z)
-  refine ⟨Z, Tab.zero_wf hZ, fun x y _ _ _ => Tab.zero_holds hZ x y, fun {rs fg kk out} _ _ hfo hkk => ?_⟩
+  refine ⟨Z, Tab.zero_wf hZ, fun x y _ _ _ => Tab.zero_holds hZ x y, fun {D rs fg kk out} _ _ hfo hkk => ?_⟩
   show ∃ fg', Builds abiOf fg fg' (tabB σ D .zero >>= kk) rs out
   rw [tabB, hn]
   exact funTab0C_builds hfo (fun _ => Grows.zeroB A B) ((Typed.zeroB A B).mono fun _ _ => trivial)
@@ -172,10 +191,10 @@ theorem bldSound_var {A B : Obj} {σ : Vars} {ρ : Rel.Lang.Val} {k : Nat} {d : 
     {b : (A B : Obj) → Dom → Bld TabB} {R0 : Array Val} (hσ : VarsSound σ ρ R0) (hl : σ.lookup k = some (d, b)) :
     BldSound R0 (PlanOk σ · (.var k : Tm A B)) (fun D => tabB σ D (.var k : Tm A B)) ((Tm.var k : Tm A B).den ρ) := by
   obtain ⟨hG, hT, hS⟩ := hσ k d b hl A B
-  intro D K _ hA hB hK
+  intro K _ hA hB hK
   obtain ⟨X, hW, hX, hbX⟩ := hS trivial hA hB hK
+  refine ⟨X, hW, hX, fun {D rs fg kk out} hR hD hfo hkk => ?_⟩
   have hn : nodeB σ D (.var k : Tm A B) = b A B D := by rw [nodeB]; simp [hl]
-  refine ⟨X, hW, hX, fun {rs fg kk out} hR hD hfo hkk => ?_⟩
   show ∃ fg', Builds abiOf fg fg' (tabB σ D (.var k) >>= kk) rs out
   rw [tabB, hn]
   exact funTab0C_builds hfo (fun _ => hG D) (hT _ D)
@@ -187,7 +206,7 @@ theorem nodeSound_var {A B : Obj} (k : Nat) : NodeSound (.var k : Tm A B) := by
   intro σ ρ R0 hσ
   cases hl : σ.lookup k with
   | none =>
-    refine ⟨fun D s x s' h => ?_, fun m D is n fs gs x s' _ h => ?_, fun {D K} hok => ?_⟩
+    refine ⟨fun D s x s' h => ?_, fun m D is n fs gs x s' _ h => ?_, fun {K} hok => ?_⟩
     · rw [nodeB] at h; simp [hl] at h; cases h
     · rw [nodeB] at h; simp [hl] at h; cases h
     · simp [PlanOk, hl] at hok
@@ -199,30 +218,33 @@ theorem nodeSound_var {A B : Obj} (k : Nat) : NodeSound (.var k : Tm A B) := by
 
 /-- **The `∪` arm**: both operands built at `D`, then `unionB` (`unionB_builds`). Its premises: the kernel facts
     `unionB_builds` takes (`CatOff`, `2^63`), that `Tab.union` succeeds with `UnionPre` on every two `WF` tables,
-    and that the node's body is `Typed` (no `Typed` of a composite body follows from its operands' `Typed`). -/
+    and that the node's body is `Typed` where its operands' are (no lemma yet: `Typed.unionB` wants its operands'
+    registers `AllGe`, which a spliced `funT` does not give). -/
 theorem nodeSound_join {A B : Obj} (R S : Tm A B) (ihR : NodeSound R) (ihS : NodeSound S) (hc : CatOff)
     (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hrun : ∀ X Y : Tab A B, X.WF → Y.WF → ∃ U, X.union Y = .ok U ∧ UnionPre X Y)
-    (hTy : ∀ σ m D, Typed m (fun _ => True) (nodeB σ D (.join R S))) : NodeSound (.join R S) := by
+    (hTy : ∀ σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D S)) →
+      ∀ m D, Typed m (fun _ => True) (nodeB σ D (.join R S))) : NodeSound (.join R S) := by
   intro σ ρ R0 hσ
-  obtain ⟨gR, -, bR⟩ := ihR σ ρ R0 hσ
-  obtain ⟨gS, -, bS⟩ := ihS σ ρ R0 hσ
+  obtain ⟨gR, tR, bR⟩ := ihR σ ρ R0 hσ
+  obtain ⟨gS, tS, bS⟩ := ihS σ ρ R0 hσ
+  replace hTy := hTy σ tR tS
   have hn : ∀ D, nodeB σ D (.join R S) = (do unionB (← tabB σ D R) (← tabB σ D S)) := fun D => by rw [nodeB]
   have hG : ∀ D, Grows (nodeB σ D (.join R S)) := fun D => by
     rw [hn]
     exact Grows.bind (by rw [tabB]; exact Grows.funT fun _ => gR D) fun r =>
       Grows.bind (by rw [tabB]; exact Grows.funT fun _ => gS D) fun s => Grows.unionB r s
-  refine ⟨hG, hTy σ, ?_⟩
-  intro D K ⟨oR, oS⟩ hA hB hK
+  refine ⟨hG, hTy, ?_⟩
+  intro K ⟨oR, oS⟩ hA hB hK
   obtain ⟨XR, wR, rR, bXR⟩ := bR oR hA hB hK
   obtain ⟨XS, wS, rS, bXS⟩ := bS oS hA hB hK
   obtain ⟨U, hU, hpre⟩ := hrun XR XS wR wS
   refine ⟨U, Tab.union_wf hU wR wS, fun x y h1 h2 h3 =>
     (Tab.union_holds hU wR wS x y).trans (or_congr (rR x y h1 h2 h3) (rS x y h1 h2 h3)),
-    fun {rs fg kk out} hR0 hD hfo hkk => ?_⟩
+    fun {D rs fg kk out} hR0 hD hfo hkk => ?_⟩
   show ∃ fg', Builds abiOf fg fg' (tabB σ D (.join R S) >>= kk) rs out
   rw [tabB]
-  refine funTab0C_builds hfo (fun _ => hG D) (hTy σ _ D) (fun kt ot hk => ?_) hkk
+  refine funTab0C_builds hfo (fun _ => hG D) (hTy _ D) (fun kt ot hk => ?_) hkk
   rw [hn, bind_assoc]
   refine bXR hR0 hD hfo fun fg2 W1 ys1 _ _ ho1 c1 c2 hW1 => ?_
   rw [bind_assoc]
@@ -234,7 +256,7 @@ theorem nodeSound_join {A B : Obj} (R S : Tm A B) (ihR : NodeSound R) (ihS : Nod
 /-- A child built closed (`{}`, `nodeB`'s divisions and fixed points) holds its meaning exactly: `Reps` at the empty
     context admits every pair, and `DomHolds {} {}` holds in every registers. -/
 theorem bldSound_top {O P : Obj} {R0 : Array Val} {σ : Vars} {T : Tm O P} {ρ : Rel.Lang.Val}
-    (bT : BldSound R0 (PlanOk σ · T) (fun D => tabB σ D T) (T.den ρ)) (ok : PlanOk σ {} T)
+    (bT : BldSound R0 (PlanOk σ · T) (fun D => tabB σ D T) (T.den ρ)) (ok : PlanOk σ .none T)
     (hO : ∃ c, ColsOf O c) (hP : ∃ c, ColsOf P c) :
     ∃ X : Tab O P, X.WF ∧ rep X = T.den ρ ∧ ∀ {rs : Array Val} {fg : Array Fun × Array Fun}
       {kk : TabB → Bld (Array Nat)} {out : Array Val}, Extends R0 rs → Ordered fg.1 →
@@ -245,29 +267,32 @@ theorem bldSound_top {O P : Obj} {R0 : Array Val} {σ : Vars} {T : Tm O P} {ρ :
   obtain ⟨X, w, r, b⟩ := bT (K := {}) ok hO hP ⟨trivial, trivial, trivial⟩
   exact ⟨X, w, funext fun x => funext fun y => propext (r x y (by simp [Rel.Known.den, Rel.Core.Rel.id])
     (by simp [Rel.Known.den, Rel.Core.Rel.id]) (by simp [Rel.Known.on])),
-    fun hR hfo hkk => b hR ⟨trivial, trivial, trivial⟩ hfo hkk⟩
+    fun hR hfo hkk => b (D := {}) hR ⟨trivial, trivial, trivial⟩ hfo hkk⟩
 
 /-- **The right division arm**: the four operands built closed, then `rdivB` (`rdivB_builds` over
     `ldivSelB_builds`), whose table is `((S°)\(R°))°` within `UB`, `UA` (`ldivSel_holdsBy`, `ldivOf_holds`). Its
     premises: the kernel facts those lemmas take (`TagOff`, `CatOff`, `2^63`, a 64-bit platform, `bitsMax < 2^32`),
-    the owed `LdivOfSpec`, every object having columns, that the division succeeds with `ConvPre`/`LdivBitsPre` on
-    every four `WF` tables, `Grows` of `rdivB` (no lemma yet) and the node's body `Typed`. -/
+    the owed `LdivOfSpec`, columns of `C`, that the division succeeds with `ConvPre`/`LdivBitsPre` on every four
+    `WF` tables, `Grows` of `rdivB` (no lemma yet) and the node's body `Typed` where its operands' are. -/
 theorem nodeSound_rdiv {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB : Tm B B)
     (iR : NodeSound R) (iS : NodeSound S) (iA : NodeSound UA) (iB : NodeSound UB)
     (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64)
-    (hbits : Tab.bitsMax < 2 ^ 32) (hL : LdivOfSpec C B A) (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
+    (hbits : Tab.bitsMax < 2 ^ 32) (hL : LdivOfSpec C B A) (hC : ∃ c, ColsOf C c)
     (hrun : ∀ (X : Tab A C) (Y : Tab B C) (XA : Tab A A) (XB : Tab B B), X.WF → Y.WF → XA.WF → XB.WF →
       ∃ U, (do (← Tab.ldivSel Tab.ldivOf Tab.bitsMax (← Y.conv) (← X.conv) XB XA).conv) = .ok U ∧ ConvPre Y ∧
         ConvPre X ∧ (∀ Sc Rc, Y.conv = .ok Sc → X.conv = .ok Rc → LdivBitsPre Sc Rc XB XA) ∧
         (∀ Sc Rc L, Y.conv = .ok Sc → X.conv = .ok Rc → Tab.ldivSel Tab.ldivOf Tab.bitsMax Sc Rc XB XA = .ok L →
           ConvPre L))
     (hGr : ∀ R S UA UB, Grows (rdivB R S UA UB))
-    (hTy : ∀ σ m D, Typed m (fun _ => True) (nodeB σ D (.rdiv R S UA UB))) : NodeSound (.rdiv R S UA UB) := by
+    (hTy : ∀ σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D S)) →
+      (∀ m D, Typed m (fun _ => True) (nodeB σ D UA)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D UB)) →
+      ∀ m D, Typed m (fun _ => True) (nodeB σ D (.rdiv R S UA UB))) : NodeSound (.rdiv R S UA UB) := by
   intro σ ρ R0 hσ
-  obtain ⟨gR, -, bR⟩ := iR σ ρ R0 hσ
-  obtain ⟨gS, -, bS⟩ := iS σ ρ R0 hσ
-  obtain ⟨gA, -, bA⟩ := iA σ ρ R0 hσ
-  obtain ⟨gB, -, bB⟩ := iB σ ρ R0 hσ
+  obtain ⟨gR, tR, bR⟩ := iR σ ρ R0 hσ
+  obtain ⟨gS, tS, bS⟩ := iS σ ρ R0 hσ
+  obtain ⟨gA, tA, bA⟩ := iA σ ρ R0 hσ
+  obtain ⟨gB, tB, bB⟩ := iB σ ρ R0 hσ
+  replace hTy := hTy σ tR tS tA tB
   have hn : ∀ D, nodeB σ D (.rdiv R S UA UB) =
       (do rdivB (← tabB σ {} R) (← tabB σ {} S) (← tabB σ {} UA) (← tabB σ {} UB)) := fun D => by rw [nodeB]
   have gt : ∀ {O P : Obj} (T : Tm O P), (∀ D, Grows (nodeB σ D T)) → Grows (tabB σ {} T) := fun T g => by
@@ -276,12 +301,12 @@ theorem nodeSound_rdiv {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB
     rw [hn]
     exact Grows.bind (gt R gR) fun r => Grows.bind (gt S gS) fun s => Grows.bind (gt UA gA) fun a =>
       Grows.bind (gt UB gB) fun b => hGr r s a b
-  refine ⟨hG, hTy σ, ?_⟩
-  intro D K ⟨oR, oS, oA, oB⟩ _ _ _
-  obtain ⟨XR, wR, eR, bXR⟩ := bldSound_top bR oR (hCols A) (hCols C)
-  obtain ⟨XS, wS, eS, bXS⟩ := bldSound_top bS oS (hCols B) (hCols C)
-  obtain ⟨XA, wA, eA, bXA⟩ := bldSound_top bA oA (hCols A) (hCols A)
-  obtain ⟨XB, wB, eB, bXB⟩ := bldSound_top bB oB (hCols B) (hCols B)
+  refine ⟨hG, hTy, ?_⟩
+  intro K ⟨oR, oS, oA, oB⟩ hA hB _
+  obtain ⟨XR, wR, eR, bXR⟩ := bldSound_top bR oR hA hC
+  obtain ⟨XS, wS, eS, bXS⟩ := bldSound_top bS oS hB hC
+  obtain ⟨XA, wA, eA, bXA⟩ := bldSound_top bA oA hA hA
+  obtain ⟨XB, wB, eB, bXB⟩ := bldSound_top bB oB hB hB
   obtain ⟨U, hU, pS, pR, pTot, pL⟩ := hrun XR XS XA XB wR wS wA wB
   obtain ⟨Sc, Rc, L, hSc, hRc, hLd, hU'⟩ : ∃ Sc Rc L, XS.conv = .ok Sc ∧ XR.conv = .ok Rc ∧
       Tab.ldivSel Tab.ldivOf Tab.bitsMax Sc Rc XB XA = .ok L ∧ L.conv = .ok U := by
@@ -300,7 +325,7 @@ theorem nodeSound_rdiv {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB
   have wSc := Tab.conv_wf hSc wS
   have wRc := Tab.conv_wf hRc wR
   have wL := Tab.ldivSel_wf (fun h => Tab.ldivOf_wf h wSc wRc wB wA) hLd wSc wRc wB wA
-  refine ⟨U, Tab.conv_wf hU' wL, fun a b _ _ _ => ?_, fun {rs fg kk out} hR0 _ hfo hkk => ?_⟩
+  refine ⟨U, Tab.conv_wf hU' wL, fun a b _ _ _ => ?_, fun {D rs fg kk out} hR0 _ hfo hkk => ?_⟩
   · have e1 : Sc.Holds = (S.den ρ)° := funext fun c => funext fun b => propext
       ((Tab.conv_holds hSc wS c b).trans (by rw [← eS]; rfl))
     have e2 : Rc.Holds = (R.den ρ)° := funext fun c => funext fun a => propext
@@ -312,7 +337,7 @@ theorem nodeSound_rdiv {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB
     rw [← eB, ← eA]; rfl
   · show ∃ fg', Builds abiOf fg fg' (tabB σ D (.rdiv R S UA UB) >>= kk) rs out
     rw [tabB]
-    refine funTab0C_builds hfo (fun _ => hG D) (hTy σ _ D) (fun kt ot hk => ?_) hkk
+    refine funTab0C_builds hfo (fun _ => hG D) (hTy _ D) (fun kt ot hk => ?_) hkk
     rw [hn]; simp only [bind_assoc]
     refine bXR hR0 hfo fun fg1 W1 ys1 _ _ ho1 c1 c2 h1 => ?_
     refine bXS (fun h => get_app (hR0 h)) ho1 fun fg2 W2 ys2 _ _ ho2 d1 d2 h2 => ?_
@@ -339,7 +364,8 @@ theorem nodeSound_of
     (hMeet : ∀ {A B : Obj} (R S : Tm A B), NodeSound R → NodeSound S → NodeSound (.meet R S))
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hrunU : ∀ {A B : Obj} (X Y : Tab A B), X.WF → Y.WF → ∃ U, X.union Y = .ok U ∧ UnionPre X Y)
-    (hJoinT : ∀ {A B : Obj} (R S : Tm A B) σ m D, Typed m (fun _ => True) (nodeB σ D (.join R S)))
+    (hJoinT : ∀ {A B : Obj} (R S : Tm A B) σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) →
+      (∀ m D, Typed m (fun _ => True) (nodeB σ D S)) → ∀ m D, Typed m (fun _ => True) (nodeB σ D (.join R S)))
     (hDiff : ∀ {A B : Obj} (R S : Tm A B), NodeSound R → NodeSound S → NodeSound (.diff R S))
     (hLdiv : ∀ {A B C : Obj} (R : Tm A B) (S : Tm A C) (UB : Tm B B) (UC : Tm C C), NodeSound R → NodeSound S →
       NodeSound UB → NodeSound UC → NodeSound (.ldiv R S UB UC))
@@ -351,8 +377,10 @@ theorem nodeSound_of
         (∀ Sc Rc L, Y.conv = .ok Sc → X.conv = .ok Rc → Tab.ldivSel Tab.ldivOf Tab.bitsMax Sc Rc XB XA = .ok L →
           ConvPre L))
     (hGrR : ∀ R S UA UB, Grows (rdivB R S UA UB))
-    (hRdivT : ∀ {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB : Tm B B) σ m D,
-      Typed m (fun _ => True) (nodeB σ D (.rdiv R S UA UB)))
+    (hRdivT : ∀ {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB : Tm B B) σ,
+      (∀ m D, Typed m (fun _ => True) (nodeB σ D R)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D S)) →
+      (∀ m D, Typed m (fun _ => True) (nodeB σ D UA)) → (∀ m D, Typed m (fun _ => True) (nodeB σ D UB)) →
+      ∀ m D, Typed m (fun _ => True) (nodeB σ D (.rdiv R S UA UB)))
     (hPair : ∀ {A B C : Obj} (R : Tm A B) (S : Tm A C), NodeSound R → NodeSound S → NodeSound (.pair R S))
     (hLam : ∀ {A B : Obj} (R : Tm A B), NodeSound R → NodeSound (.lam R))
     (hMem : ∀ {B : Obj}, NodeSound (.mem : Tm (.arr B) B))
@@ -385,7 +413,7 @@ theorem nodeSound_of
   | diff R S ihR ihS => exact hDiff R S ihR ihS
   | ldiv R S UB UC i1 i2 i3 i4 => exact hLdiv R S UB UC i1 i2 i3 i4
   | rdiv R S UA UB i1 i2 i3 i4 =>
-    exact nodeSound_rdiv R S UA UB i1 i2 i3 i4 hT hc h63 h64 hbits hLof hCols (hrunR (A := _)) hGrR
+    exact nodeSound_rdiv R S UA UB i1 i2 i3 i4 hT hc h63 h64 hbits hLof (hCols _) (hrunR (A := _)) hGrR
       (hRdivT R S UA UB)
   | pair R S ihR ihS => exact hPair R S ihR ihS
   | lam R ih => exact hLam R ih
