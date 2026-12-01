@@ -384,7 +384,7 @@ partial def obj (s : Syntax) : C OExp := match s.getKind with
   | ``oSum => do pure (.sum (← obj s[0]) (← obj s[2]))
   | ``oEach => do pure (.each (← posOf s[0]) (← obj s[1]) (← obj s[3]))
   -- `F A`, as `F(A)`
-  | ``oJux => do match ← onText s (tokText s[0]) Parse.object with
+  | ``oJux => do match ← onText s (tokText s[0]) (Parse.objectHead true) with
     | .name p n | .var p n => pure (.app p n [← obj s[1]])
     | _ => failAt s[0] "expected a declared object"
   -- `μ(G)`: the head `μ` is a name here, not a declared object; any other head is the declared parametric object
@@ -393,7 +393,7 @@ partial def obj (s : Syntax) : C OExp := match s.getKind with
     if tokText s[0][0] == "μ" then match args with
       | [a] => pure (.fix (← posOf s[0]) a)
       | _ => failAt s "μ( ) takes one object, G or G(B, …)"
-    else match ← onText s (tokText s[0][0]) Parse.object with
+    else match ← onText s (tokText s[0][0]) (Parse.objectHead true) with
       -- a variable takes no objects: an applied upper-case name is `P(A)` or a declared one (`Elab.oty`)
       | .name p n | .var p n => pure (.app p n args)
       | _ => failAt s[0] "expected a declared object"
