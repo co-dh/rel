@@ -596,7 +596,7 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
         -- reads a literal at no object, in a generic body (`litTy`) or not
         -- all read off what `x` computes: a variable of a call's body (`callOf`) is its argument (`St.args`)
         let mc ← Lean.getMCtx; let xe := (← get).expand x
-        let inner := xe.lits.flatMap (fun (_, s, t, _, _) => [s, t]) ++ xe.nilSrcs
+        let inner := xe.lits.flatMap (fun (_, s, t, _, _) => [s, t]) ++ xe.openSrcs.map (·.1)
         if ([a, a'] ++ inner).any fun o => !(zonk mc o).mvs.isEmpty then return r
         let (ix', k?) ← idxClass ix j?; ix := ix'
         -- the first form the argument (a family: its relation from the index) builds in: closed, run on demand,

@@ -489,7 +489,9 @@ inductive Pre
   | prod (p q : Pre)
   | lam (p : Pre)
   | nil (a b : OTy)
-  | mem (b : OTy)
+  /-- `∋ : s ⟶ b`, read from its source `s` in `build` once the context settled it (`settleMem`): on `P(b)` the
+      relator's `elems ∋` (`elemsDen_memDen`), else the array's. -/
+  | mem (s b : OTy)
   | inl (a b : OTy)
   | inr (a b : OTy)
   /-- The row `r` of `prims` at `s ⟶ t`, an instance of its type, given the relations `args` (`Prim.inst`); `q` the
@@ -554,7 +556,7 @@ def Pre.symDiv (pos : Pos) (r s : Pre) (a b : OTy) : Pre :=
 /-- `q r` as a composition; `(𝟙÷∋)E(X)` builds the node `Λ(X)` did (`lamDen_id_EDen`). `(S÷∋)E(T) = Λ(S T)` needs
     `Λ(S)` to have an array at every point (`lamDen_absorb`), which the source's objects decide, so it is not here. -/
 def Pre.compFuse : Pre → Pre → Pre
-  | .lam (.id _), .lam (.comp (.mem _) x) => .lam x
+  | .lam (.id _), .lam (.comp (.mem _ _) x) => .lam x
   | q, r => .comp q r
 
 /-- `[R,S] : a + b ⟶ _` is its definition `inl°R ∪ inr°S` (architecture §1, §7), not a node of its own: each part
@@ -719,7 +721,7 @@ inductive Pol
 
 /-- `x` with its positions through `fp` and its parts through `f`, one level down, `f` told how `x` reads each
     part, or `none` for a copy of a part `x` reads elsewhere: a call's arguments (in `alt`), a `ν`'s start (the
-    conjuncts of its body). Every walk over `Pre` is an instance (`parts`, `at`, `nilSrcs`). -/
+    conjuncts of its body). Every walk over `Pre` is an instance (`parts`, `at`, `openSrcs`). -/
 def Pre.traverse {m : Type → Type} [Monad m] (fp : Pos → m Pos) (f : Option Pol → Pre → m Pre) (x : Pre) :
     m Pre :=
   let mo := f (some .mono)
@@ -789,7 +791,7 @@ def Pre.kids (x : Pre) : List Pre :=
   Id.run ((x.traverse (m := StateM (List Pre)) pure fun _ y => do modify (· ++ [y]); pure y).run []).2
 
 /-- What `g` emits at each node, then at the nodes it names under it, depth first: `g y = (emitted, nodes to go on
-    at)`. A walk whose result at a node depends on the node alone is an instance (`nilSrcs`, `lits`, `nodes`, `occ`,
+    at)`. A walk whose result at a node depends on the node alone is an instance (`openSrcs`, `lits`, `nodes`, `occ`,
     `onDemand`, `demVars`, `nums`); one that reads the path to the node (`polarity`) is not. -/
 unsafe def Pre.foldSharedU {α : Type} (g : Pre → List α × List Pre) (x : Pre) : List α :=
   (go x).run' {}
@@ -810,10 +812,12 @@ partial def Pre.foldShared {α : Type} (g : Pre → List α × List Pre) (x : Pr
 /-- The parts `parts` names, without their polarity: where a walk goes on unless it says otherwise. -/
 def Pre.subs (x : Pre) : List Pre := x.parts.map (·.1)
 
-/-- The source of each `nil` in `x` (a node, or a row with an open source, `Prim.openSrc`), a definition's body at its
-    use included. -/
-def Pre.nilSrcs (x : Pre) : List OTy :=
-  x.foldShared fun | .nil a _ => ([a], []) | y@(.prim r _ s _ _) => ((if r.openSrc then [s] else []), y.subs) | y => ([], y.subs)
+/-- The sources in `x` that `settleOpen` settles last, a definition's body at its use included: each `nil`'s (a node,
+    or a row with an open source, `Prim.openSrc`), with `none`, and each `∋`'s, with its element `b`. -/
+def Pre.openSrcs (x : Pre) : List (OTy × Option OTy) :=
+  x.foldShared fun
+    | .nil a _ => ([(a, none)], []) | .mem s b => ([(s, some b)], [])
+    | y@(.prim r _ s _ _) => ((if r.openSrc then [(s, none)] else []), y.subs) | y => ([], y.subs)
 
 /-- `x` and every node under it, a call's expansion included. -/
 def Pre.nodes (x : Pre) : List Pre := x.foldShared fun y => ([y], y.subs)
@@ -822,8 +826,8 @@ def Pre.nodes (x : Pre) : List Pre := x.foldShared fun y => ([y], y.subs)
 def Pre.objects : Pre → List OTy
   | .zero a b | .top _ a b _ | .outl a b | .outr a b | .ldiv _ _ _ a b | .rdiv _ _ _ a b
   | .nil a b | .inl a b | .inr a b | .prim _ _ a b _ | .lit _ a b _ _ | .var _ _ a b _
-  | .fix _ _ _ _ _ _ a b | .hylo _ _ _ a b | .callE _ _ _ _ _ _ _ a b => [a, b]
-  | .id a | .mem a | .alpha a _ | .succ _ a | .arith _ _ a | .leq _ a _ _ | .lt _ a _ _ | .close _ _ a _ => [a]
+  | .fix _ _ _ _ _ _ a b | .hylo _ _ _ a b | .callE _ _ _ _ _ _ _ a b | .mem a b => [a, b]
+  | .id a | .alpha a _ | .succ _ a | .arith _ _ a | .leq _ a _ _ | .lt _ a _ _ | .close _ _ a _ => [a]
   | .call _ _ us _ _ _ a b _ _ _ _ _ => a :: b :: us.map (·.1)
   | _ => []
 
@@ -1414,6 +1418,14 @@ def indexAt (p : Pos) (k : Nat) (b : OTy) : Pre :=
 /-- Whether every word `ws` reads at `i64`, the atom of `litBase` (`storeAtom`). -/
 def litWords (ws : List String) : Bool := ws.all fun w => (wordAt {} "ℤ#lit" .i64 w).toBool
 
+/-- `∋ : s ⟶ b` ties `b` to its source once the context fixed it (`doc/set-type.zh.typ` §5): `P(b)` or `[b]` (a list
+    view's carrier, `unifyC`); an open `s` waits for a later context, and `settleOpen` reads it `[b]`. -/
+def settleMem (p : Pos) (what : String) (s b : OTy) : M Unit := do
+  match zonk (← Lean.getMCtx) s with
+  | .set x => unify p what x b
+  | .mv _ => pure ()
+  | _ => unifyC p what s (.arr b)
+
 /-- A constant: fresh objects for its type, the explicit ones `(A,B)` unified with source and target; `df` the
     prelude's order test of an order at its object (`cmpTest`). -/
 def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre := none)
@@ -1439,8 +1451,8 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
     | .lt => (.lt p a rk df, a, a)
     | .succ => (.succ p a, a, a)
     | .arith k => (.arith p k a, .prod a a, a)
-    -- the source stays open until the explicit objects are unified: `[A]`'s or `P(A)`'s, as `α`'s target
-    | .mem => (.mem a, b, a)
+    -- the source stays open until the explicit objects or the context fix it: `[A]`'s or `P(A)`'s (`settleMem`)
+    | .mem => (.mem b a, b, a)
     | .inl => (.inl a b, a, .sum a b)
     | .inr => (.inr b a, a, .sum b a)
     | .alpha => (.alpha α₂ (some (.junc (.nil a b) (.prim consRow [] (.prod b (.arr b)) (.arr b) none) a (.prod b (.arr b)))),
@@ -1455,12 +1467,7 @@ def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre 
     unify p s!"the {if tgt then "target" else "object"} of {o.sym}" (if tgt then t else s) (← oty env [] x)
   | [x, y] => do unify p s!"the source of {o.sym}" s (← oty env [] x); unify p s!"the target of {o.sym}" t (← oty env [] y)
   | _ => throw ⟨p, s!"{o.sym} takes at most two objects, found {objs.length}"⟩
-  -- `∋` is the relator's membership, chosen by its source (`doc/set-type.zh.typ` §5): on `P(A)` it is `elems ∋`
-  -- (`elemsDen_memDen`: a set to its members), else the array's `∋`
-  if o == .mem then match zonk (← Lean.getMCtx) s with
-    | .set x => unify p "the elements of ∋'s source P(A)" x a
-                return .rel (.comp (.prim elemsRow [] (.set a) (.arr a) none) q) s t
-    | _ => unify p "the source of ∋, [A]" s (.arr a)
+  if o == .mem then settleMem p "the source of ∋, [A] or P(A)" s a
   if o == .alpha then match zonk (← Lean.getMCtx) t with
     | .fix F => letI : PF.Ob OTy := ⟨env.one, .prod, .sum⟩; unify p "the source of α, F(fix F)" s (F.app fun _ => .fix F)
     | _ => unify p "the source of α, 1 + B×[B]" s (.sum a (.prod b (.arr b))); unify p "the target of α, [B]" t (.arr b)
@@ -1629,11 +1636,16 @@ partial def settleLit (objs : Objs) (ns : List (OTy × String × (QAtomicType �
   | _, _ => pure ()
 
 /-- What no context fixed once the terms `xs`, which share their objects (a check's two sides), are elaborated: a
-    `nil`'s source starts at `1`, B&dM's `nil : 1 ⟶ [A]`, `Env.one` (§e); a literal's open object is settled by its
+    `nil`'s source starts at `1`, B&dM's `nil : 1 ⟶ [A]`, `Env.one` (§e); `∋`'s is the array's `[b]` where no context
+    made it `P(b)` (`settleMem`), before the literals, which it may fix; a literal's open object is settled by its
     words and the number verbs at it (`settleLit`). -/
 def settleOpen (env : Env) (p : Pos) (xs : List Pre) : M Unit := do
-  xs.forM fun x => x.nilSrcs.forM fun a => do
-    if let .mv _ := zonk (← Lean.getMCtx) a then unify p "nil's source" a env.one
+  xs.forM fun x => x.openSrcs.forM fun (a, b?) => do
+    match zonk (← Lean.getMCtx) a, b? with
+    | .mv _, none => unify p "nil's source" a env.one
+    | .mv _, some b => unify p "the source of ∋, [A]" a (.arr b)
+    | _, some b => settleMem p "the source of ∋, [A] or P(A)" a b
+    | _, none => pure ()
   let ns := xs.flatMap (·.nums (← Lean.getMCtx))
   xs.forM fun x => x.lits.forM fun (q, a, b, ps, d) => do
     settleLit env.objs ns q d (ps.map (·.1)) a; settleLit env.objs ns q d (ps.map (·.2)) b
@@ -1662,7 +1674,7 @@ def powerL (I : OTy) (p : Pos) (q : Pre) (s t : OTy) : Arg :=
 
 /-- The existential image `E(R) ≜ (∋R)÷∋` on a plain relation. -/
 def existsImage (q : Pre) (s : OTy) : Pre :=
-  .lam (.comp (.mem s) q)
+  .lam (.comp (.mem (.arr s) s) q)
 
 /-- The primitive `Λ(R) ≜ (𝟙÷∋)E(R)`. Absorb the singleton before lifting a family, since the intermediate
     array object has no universe. -/
@@ -1700,7 +1712,7 @@ def appliedL (I : OTy) (p : Pos) (o : Op) (as : List Arg) : M Arg := do
   let fs ← as.mapM (famOf I p)
   if let (.lam, [(q, s, t)]) := (o, fs) then return singletonImage p (.fam q I s t)
   let r ← match o, fs with
-    | .E, [R] => do let b ← fresh; pure (lLam I none (← lComp I p (liftConst I p (.mem b) (.arr b) b) R))
+    | .E, [R] => do let b ← fresh; pure (lLam I none (← lComp I p (liftConst I p (.mem (.arr b) b) (.arr b) b) R))
     | o, _ => notLiftable p s!"{o.sym}( )"
   pure (.fam r.1 I r.2.1 r.2.2)
 
@@ -1750,12 +1762,13 @@ def binary (p : Pos) (o : Bin) : Pre × OTy × OTy → Pre × OTy × OTy → M A
     | .rdiv => do
       unify p "the target of `/`'s right operand" t' t
       pure (.rel (Pre.rdivWhole p q r s s') s s')
-    -- `R÷∋` is `Λ(R)` with sets as sorted arrays (`lamDen_symDiv`)
+    -- `R÷∋` is `Λ(R)` with sets as sorted arrays (`lamDen_symDiv`), so `∋`'s source not yet `P(A)` is `[A]`
     | .symDiv => do
       unify p "the target of `÷`'s right operand" t' t
-      match r with
-      | .mem _ => pure (.rel (.lam q) s s')
-      | _ => pure (.rel (Pre.symDiv p q r s s') s s')
+      match r, zonk (← Lean.getMCtx) s' with
+      | .mem _ b, o => if o matches .set _ then pure (.rel (Pre.symDiv p q r s s') s s') else do
+          unify p "the source of ∋ in R÷∋, [A]" s' (.arr b); pure (.rel (.lam q) s s')
+      | _, _ => pure (.rel (Pre.symDiv p q r s s') s s')
     | .ldiv => do
       unify p "the source of `\\`'s right operand" s' s
       let w := "R\\S reads its operands whole outside a meet with a term run on demand"
@@ -1765,9 +1778,11 @@ def binary (p : Pos) (o : Bin) : Pre × OTy × OTy → Pre × OTy × OTy → M A
 
 /-- A binary operator with a family on a side, by the rows of §e. -/
 def binaryL (I : OTy) (p : Pos) (o : Bin) (x y : Arg) : M Arg := do
-  if let (.symDiv, .fam q _ s t, .rel (.mem _) _ t') := (o, x, y) then
-    unify p "the target of `÷`'s right operand" t' t
-    return powerL I p q s t
+  if let (.symDiv, .fam q _ s t, .rel (.mem s' b) _ t') := (o, x, y) then
+    if !(zonk (← Lean.getMCtx) s' matches .set _) then
+      unify p "the target of `÷`'s right operand" t' t
+      unify p "the source of ∋ in R÷∋, [A]" s' (.arr b)
+      return powerL I p q s t
   let R ← famOf I p x; let S ← famOf I p y
   let r ← match o with
     | .meet => lSame p Pre.meet R S
@@ -2081,7 +2096,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
     match m, q? with
     | some I, some q => do
       let e ← fresh
-      let G ← lThen p (← famOf I p x) (.mem e, .arr e, e)
+      let G ← lThen p (← famOf I p x) (.mem (.arr e) e, .arr e, e)
       let Q ← famOf I p q
       let r ← if est then do lSame p Pre.meet G (← lLdiv I p (lConv G) (lConv Q))
         else do pure (lLam I none (← lSame p Pre.diff G (← lComp I p G (← lSame p Pre.diff Q (lConv Q)))))
@@ -2091,16 +2106,19 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       -- `F` to the fold itself, which is `b` when it is set
       let fo ← match b with | .fold .. => fixSource m x | _ => pure none
       let y ← elabE { env with foldOver := fo } m b
-      match m, x.isFam || y.isFam with
-      | some I, true =>
-        let r ← match x, y with
-          | .fam .., .rel q s t => lThen p (← famOf I p x) (q, s, t)
-          | _, _ => do lComp I p (← famOf I p x) (← famOf I p y)
-        pure (.fam r.1 I r.2.1 r.2.2)
-      | _, _ =>
-        let (q, s, t) := x.plain; let (r, s', t') := y.plain
-        unifyC p "the source of the right factor of a composition" s' t
-        pure (.rel (Pre.compFuse q r) s t')
+      let z ← match m, x.isFam || y.isFam with
+        | some I, true =>
+          let r ← match x, y with
+            | .fam .., .rel q s t => lThen p (← famOf I p x) (q, s, t)
+            | _, _ => do lComp I p (← famOf I p x) (← famOf I p y)
+          pure (.fam r.1 I r.2.1 r.2.2)
+        | _, _ =>
+          let (q, s, t) := x.plain; let (r, s', t') := y.plain
+          unifyC p "the source of the right factor of a composition" s' t
+          pure (.rel (Pre.compFuse q r) s t')
+      -- a `∋` whose source the left factor fixed takes its element from it now, so the terms after it see it
+      if let .rel (.mem s e) .. := y then settleMem p "the source of ∋, [A] or P(A)" s e
+      pure z
   | .bin p o a b => do
     let x ← elabE env m a; let y ← elabE env m b
     match m, x.isFam || y.isFam with
@@ -2327,7 +2345,7 @@ end
     `nil`'s open object is left to `settleOpen`; a `check` is no definition, so an object open there is refused. -/
 def generalise (n : String) (p : Pos) (k : Nat) (keep : List OTy) (x : Pre) : M Unit := do
   let mc ← Lean.getMCtx
-  let held := (keep ++ x.nilSrcs ++ x.lits.flatMap fun (_, a, b, _) => [a, b]).flatMap fun o => (zonk mc o).mvs
+  let held := (keep ++ x.openSrcs.map (·.1) ++ x.lits.flatMap fun (_, a, b, _) => [a, b]).flatMap fun o => (zonk mc o).mvs
   let made := ((← get).made.takeWhile fun m => (mc.findDecl? m).all (·.index ≥ k)).filterMap fun m =>
     (mc.findDecl? m).map (m, ·)
   let own := made.filter fun (m, d) => !mc.eAssignment.contains m && d.type == .const ``Obj [] && !held.contains m
@@ -3076,7 +3094,7 @@ def build (δ : Dem) : Pre → Except Err Res
   | .comp p q => do
     let ⟨A, B, t⟩ ← build δ p; let ⟨B', C, u⟩ ← build δ q
     -- `Λ(S) E(∋ X) = Λ(S X)` where `S`'s target `b` is fixed and flat (`Tm.fuseLam_den`); the composition elsewhere
-    let fuse := match p, q with | .lam _, .lam (.comp (.mem b) _) => (zonk mc b).fixed objs | _, _ => false
+    let fuse := match p, q with | .lam _, .lam (.comp (.mem _ b) _) => (zonk mc b).fixed objs | _, _ => false
     if h : B' = B then pure ⟨A, C, if fuse then Tm.fuseLam t (h ▸ u) else .comp t (h ▸ u)⟩ else internal dp s!"composition objects disagree: {repr A} ⟶ {repr B} then {repr B'} ⟶ {repr C}"
   -- `R°`: closed, conversed whole; on demand, pushed to the leaves (`convTm`); a leaf whose converse does not
   -- run on demand reads `R` whole on its source's universe
@@ -3145,7 +3163,11 @@ def build (δ : Dem) : Pre → Except Err Res
     let ⟨A, B, t⟩ ← build δ p; let ⟨C, D, u⟩ ← build δ q; pure ⟨.prod A C, .prod B D, t.prod u⟩
   | .lam p => do let ⟨_, _, t⟩ ← build δ p; pure ⟨_, _, .lam t⟩
   | .nil a b => return ⟨_, _, .nil (A := ← toObj objs mc dp a) (B := ← toObj objs mc dp b)⟩
-  | .mem b => return ⟨_, _, .mem (B := ← toObj objs mc dp b)⟩
+  -- `∋` by its source, settled by now (`settleMem`): at `P(B)` the relator's `elems ∋` (`elemsDen_memDen`)
+  | .mem s b => do
+    let B ← toObj objs mc dp b
+    if zonk mc s matches .set _ then return ⟨.set B, B, .comp (.prim elemsRow (A := .set B) (B := .arr B)) .mem⟩
+    return ⟨_, _, .mem (B := B)⟩
   | .inl a b => return ⟨_, _, .inl (A := ← toObj objs mc dp a) (B := ← toObj objs mc dp b)⟩
   | .inr a b => return ⟨_, _, .inr (A := ← toObj objs mc dp a) (B := ← toObj objs mc dp b)⟩
   -- `α` by its target, solved by now (`constant`): `fix F`'s constructor, else the array's `[nil, cons]`
