@@ -754,6 +754,8 @@ def theoremChecks (env : Env) (p : Pos) (n : String) (ps : List Param) (e f : Ex
     let links ← steps.mapM fun (q, x, xs, sig) => do
       let t ← elabE env' none x
       unifySides q r t
+      -- the citation fills objects the step left open from its own type: a `∋` the step has is settled first
+      settleMems q t.plain.1
       let (args, os) ← if xs.isEmpty then pure ([], []) else citationArgs env' q t sig xs
       pure (q, x, t, xs.zip args, os)
     let terms := r :: s :: premises.flatMap (fun (x, y) => [x, y]) ++
