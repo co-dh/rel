@@ -1,6 +1,7 @@
 import Rel.Lang.Laws.ListFix
 import Rel.Lang.Laws.Eunion
 import Rel.Lang.PreludeSetify
+import Rel.Lang.Laws.AopA7_2
 
 /-! The two book laws of the cylinder on the power relator `P` (B&dM §7.4 pp.179-183), `N` the array and `P` the Egli-Milner
     relator `P(S) = (∋ S)/∋ ∩ ((∋ S°)/∋)°` of the program's definition, a set held as a strictly ascending array:
@@ -13,7 +14,7 @@ namespace Rel.Lang
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-variable {A B : Obj}
+variable {A B C : Obj}
 
 /-- The Egli-Milner relator at arrays, `P(S) = (∋ S)/∋ ∩ ((∋ S°)/∋)°` as the program defines it. -/
 def pDen (S : Core.Rel (Obj.El A) (Obj.El B)) : Core.Rel (Obj.El (.arr A)) (Obj.El (.arr B)) :=
@@ -59,11 +60,18 @@ theorem Tm.pBody_den (ρ : Val) (S T : Tm A B) (hT : T.den ρ = S.den ρ) :
       obtain ⟨c, hc, hS⟩ := hB a ha
       exact ⟨ys, rfl, c, hc, hS⟩
 
-theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B) :
-    (Tm.pCall k c cv os S).den ρ = pDen (S.den ρ) := by
-  simp only [Tm.pCall, Tm.den, Tm.argDen, Val.args]
-  rw [Tm.pBody_den _ _ _ (by simp [Tm.den, Core.Rel.id_comp])]
+/-- A call of the program's `P(S)` whose body names its parameter `var k` through any `T` meaning `var k`: the call is
+    `𝟙 S` (`Tm.pCall`) where `P(S)` is called, `S` where its argument is itself a call's parameter. -/
+theorem Tm.pCallAt_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (T : Tm A B)
+    (hT : ∀ ρ, T.den ρ = (Tm.var k : Tm A B).den ρ) (S : Tm A B) :
+    (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm A B) T)) S).den ρ = pDen (S.den ρ) := by
+  simp only [Tm.den, Tm.argDen, Val.args]
+  rw [Tm.pBody_den _ _ _ (hT _)]
   simp [Tm.den, Val.bind_apply]
+
+theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B) :
+    (Tm.pCall k c cv os S).den ρ = pDen (S.den ρ) :=
+  Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Core.Rel.id_comp]) S
 
 /-- **`pEst`**: with `TQ` transitive, a member `b` of a `TQ`-extreme `ys` of the extremes of each `xs ∈ xss` is `TQ`-below
     every `c` of the union `z` of `xss`: `c` is in some `xs`, whose extreme `y ∈ ys` is `TQ`-below `c` and `b` is below `y`. -/
@@ -546,5 +554,165 @@ theorem Tm.setifyLaxP_den {A B : Obj} (ρ : Val) :
   show Core.Rel.le (Core.Rel.comp _ _) (Core.Rel.comp _ _)
   rw [hset, hset]
   exact h
+
+/-! ### The relator laws (AOP §5.1) of the program's `N(S) ≜ F(S)` and `P(S)`, as the program elaborates each row
+
+A relator's call `G(X)` is `.arg (.call [k] …) X`, its inlined use the body at `X`; `𝟙` is `P`'s identity only on
+canonical values (`setify`'s image): `pCanon`, `pEntire`, `pClass` (architecture §7). -/
+
+/-- The call of the program's `N(S) ≜ F(S)`: the list map at the argument. -/
+theorem Tm.fCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B) :
+    (Tm.arg (.call [k] c cv os ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (.var k : Tm A B))) S).den ρ = mapDen (S.den ρ) := by
+  simp only [Tm.den, Tm.argDen, Val.args]
+  simp [Val.bind_apply, Prim.den_mapRow]
+
+theorem Tm.nComp_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    Tm.den ρ (Tm.arg (.call [k] c cv os ((Tm.prim mapRow : Tm (.arr A) (.arr C)).arg (.var k : Tm A C)))
+      ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))) =
+    Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)).comp
+      ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg (Tm.var 1 : Tm B C))) := by
+  rw [Tm.fCall_den, Tm.Fcomp_den, Tm.fmap_den]
+
+theorem Tm.nMono_den (ρ : Val) (h : Core.Rel.le (Tm.den ρ (Tm.var 0 : Tm A B)) (Tm.den ρ (Tm.var 1 : Tm A B))) :
+    Core.Rel.le (Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)))
+      (Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 1 : Tm A B))) := by
+  rw [Tm.fmap_den, Tm.fmap_den]; exact mapDen_mono h
+
+theorem Tm.nConv_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    Tm.den ρ (Tm.arg (.call [k] c cv os ((Tm.prim mapRow : Tm (.arr B) (.arr A)).arg (.var k : Tm B A)))
+      (Tm.var 0 : Tm A B).conv) =
+    Tm.den ρ (Tm.id.comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).conv := by
+  rw [Tm.fCall_den, Tm.fmap_recip_den, Tm.fmap_den]
+
+theorem Tm.nId_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    Tm.den ρ (Tm.arg (.call [k] c cv os ((Tm.prim mapRow : Tm (.arr A) (.arr A)).arg (.var k : Tm A A))) (Tm.id : Tm A A)) =
+    Tm.den ρ (Tm.id : Tm (.arr A) (.arr A)) := by
+  rw [Tm.fCall_den]; exact mapDen_id A
+
+/-- `P` composes: the middle list holds a chosen witness for each member of either end. -/
+theorem pDen_comp (R : Core.Rel (Obj.El A) (Obj.El B)) (S : Core.Rel (Obj.El B) (Obj.El C)) :
+    pDen (R ≫ S) = pDen R ≫ pDen S := by
+  classical
+  funext xs zs
+  apply propext
+  constructor
+  · intro h
+    obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 h
+    have f : ∀ a : {a // a ∈ xs}, ∃ b, R a.1 b ∧ ∃ c ∈ zs, S b c := fun ⟨a, ha⟩ => by
+      obtain ⟨c, hc, b, hab, hbc⟩ := h2 a ha; exact ⟨b, hab, c, hc, hbc⟩
+    have g : ∀ c : {c // c ∈ zs}, ∃ b, S b c.1 ∧ ∃ a ∈ xs, R a b := fun ⟨c, hc⟩ => by
+      obtain ⟨a, ha, b, hab, hbc⟩ := h1 c hc; exact ⟨b, hbc, a, ha, hab⟩
+    let ys := xs.attach.map (fun a => Classical.choose (f a)) ++ zs.attach.map (fun c => Classical.choose (g c))
+    have hys : ∀ b ∈ ys, (∃ a ∈ xs, R a b) ∧ ∃ c ∈ zs, S b c := by
+      intro b hb
+      rcases List.mem_append.1 hb with hb | hb
+      · obtain ⟨a, -, rfl⟩ := List.mem_map.1 hb
+        obtain ⟨hab, hc⟩ := Classical.choose_spec (f a)
+        exact ⟨⟨a.1, a.2, hab⟩, hc⟩
+      · obtain ⟨c, -, rfl⟩ := List.mem_map.1 hb
+        obtain ⟨hbc, ha⟩ := Classical.choose_spec (g c)
+        exact ⟨ha, c.1, c.2, hbc⟩
+    refine ⟨ys, (pDen_iff _ _ _).2 ⟨fun b hb => (hys b hb).1, fun a ha => ?_⟩,
+      (pDen_iff _ _ _).2 ⟨fun c hc => ?_, fun b hb => (hys b hb).2⟩⟩
+    · exact ⟨_, List.mem_append_left _ (List.mem_map.2 ⟨⟨a, ha⟩, List.mem_attach _ _, rfl⟩),
+        (Classical.choose_spec (f ⟨a, ha⟩)).1⟩
+    · exact ⟨_, List.mem_append_right _ (List.mem_map.2 ⟨⟨c, hc⟩, List.mem_attach _ _, rfl⟩),
+        (Classical.choose_spec (g ⟨c, hc⟩)).1⟩
+  · rintro ⟨ys, hR, hS⟩
+    obtain ⟨r1, r2⟩ := (pDen_iff _ _ _).1 hR
+    obtain ⟨s1, s2⟩ := (pDen_iff _ _ _).1 hS
+    refine (pDen_iff _ _ _).2 ⟨fun c hc => ?_, fun a ha => ?_⟩
+    · obtain ⟨b, hb, hbc⟩ := s1 c hc
+      obtain ⟨a, ha, hab⟩ := r1 b hb
+      exact ⟨a, ha, b, hab, hbc⟩
+    · obtain ⟨b, hb, hab⟩ := r2 a ha
+      obtain ⟨c, hc, hbc⟩ := s2 b hb
+      exact ⟨c, hc, b, hab, hbc⟩
+
+theorem pDen_mono {R S : Core.Rel (Obj.El A) (Obj.El B)} (h : R ⊑ S) : pDen R ⊑ pDen S :=
+  Core.Rel.le_iff.2 fun xs ys hp => by
+    obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 hp
+    exact (pDen_iff _ _ _).2 ⟨fun c hc => let ⟨a, ha, r⟩ := h1 c hc; ⟨a, ha, Core.Rel.le_iff.1 h _ _ r⟩,
+      fun a ha => let ⟨c, hc, r⟩ := h2 a ha; ⟨c, hc, Core.Rel.le_iff.1 h _ _ r⟩⟩
+
+theorem pDen_recip (R : Core.Rel (Obj.El A) (Obj.El B)) : pDen R° = (pDen R)° := by
+  funext ys xs
+  exact propext ((pDen_iff _ _ _).trans (((pDen_iff _ _ _).trans and_comm)).symm)
+
+theorem Tm.pComp_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    Tm.den ρ (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm A C) (.var k)))
+      ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))) =
+    Tm.den ρ ((Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0)).comp (Tm.pBody (Tm.var 1 : Tm B C) (Tm.var 1))) := by
+  rw [Tm.pCallAt_den ρ _ (fun _ => rfl), Tm.den_comp_eq, Tm.den_comp_eq, Tm.pBody_den _ _ _ rfl, Tm.pBody_den _ _ _ rfl]
+  exact pDen_comp _ _
+
+theorem Tm.pMono_den (ρ : Val) (h : Core.Rel.le (Tm.den ρ (Tm.var 0 : Tm A B)) (Tm.den ρ (Tm.var 1 : Tm A B))) :
+    Core.Rel.le (Tm.den ρ (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0)))
+      (Tm.den ρ (Tm.pBody (Tm.var 1 : Tm A B) (Tm.var 1))) := by
+  rw [Tm.pBody_den _ _ _ rfl, Tm.pBody_den _ _ _ rfl]; exact pDen_mono h
+
+theorem Tm.pConv_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    Tm.den ρ (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm B A) (.var k))) (Tm.var 0 : Tm A B).conv) =
+    Tm.den ρ (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0)).conv := by
+  rw [Tm.pCallAt_den ρ _ (fun _ => rfl)]
+  show pDen (Tm.den ρ (Tm.var 0 : Tm A B))° = (Tm.den ρ (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0)))°
+  rw [Tm.pBody_den _ _ _ rfl]; exact pDen_recip _
+
+/-- `setify` as the program elaborates it, `Λ(∋)`. -/
+theorem Tm.setify_den {B : Obj} (ρ : Val) :
+    (Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B)).den ρ = lamDen memDen := by
+  funext xs ys; exact propext (Tm.setifyDef_row ρ xs ys).symm
+
+/-- (i) `ran(setify) P(𝟙) ran(setify) = ran(setify)`: two canonical lists with one member set are one list
+    (`lamDen_unique` at `T = memDen`). -/
+theorem Tm.pCanon_den {B : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    Tm.den ρ (((Tm.ran (Tm.id.comp (Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B)))).comp
+      (Tm.pCall k c cv os (Tm.id : Tm B B))).comp (Tm.ran (Tm.id.comp (Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B))))) =
+    Tm.den ρ (Tm.ran (Tm.id.comp (Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B)))) := by
+  have hs : ∀ m x, (Tm.id.comp (Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B))).den ρ m x ↔ lamDen memDen m x :=
+    fun m x => by rw [Tm.den_comp_eq, Tm.setify_den]; exact ⟨fun ⟨_, h, h'⟩ => h ▸ h', fun h => ⟨m, rfl, h⟩⟩
+  funext ys zs
+  apply propext
+  rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCall_den]
+  constructor
+  · rintro ⟨ws, ⟨vs, hv, hp⟩, hw⟩
+    obtain ⟨hyv, xs, hy⟩ := (Tm.ran_den' ρ _ ys vs).1 hv
+    obtain ⟨hwz, xs', hz⟩ := (Tm.ran_den' ρ _ ws zs).1 hw
+    rw [← hyv, hwz] at hp
+    rw [hwz] at hz
+    refine (Tm.ran_den' ρ _ ys zs).2 ⟨?_, xs, hy⟩
+    obtain ⟨py, -⟩ := (lamDen_iff _ _ _).1 ((hs _ _).1 hy)
+    obtain ⟨pz, -⟩ := (lamDen_iff _ _ _).1 ((hs _ _).1 hz)
+    obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 hp
+    refine lamDen_unique (memDen (A := B)) (a := ys) ((lamDen_iff _ _ _).2 ⟨py, fun _ => Iff.rfl⟩)
+      ((lamDen_iff _ _ _).2 ⟨pz, fun b => ⟨fun hb => ?_, fun hb => ?_⟩⟩)
+    · obtain ⟨a, ha, rfl⟩ := h1 b hb; exact ha
+    · obtain ⟨c, hc, rfl⟩ := h2 b hb; exact hc
+  · intro h
+    obtain ⟨hyz, -⟩ := (Tm.ran_den' ρ _ ys zs).1 h
+    refine ⟨zs, ⟨ys, (Tm.ran_den' ρ _ ys ys).2 ⟨rfl, ((Tm.ran_den' ρ _ ys zs).1 h).2⟩,
+      (pDen_iff _ _ _).2 ⟨fun c hc => ⟨c, hyz ▸ hc, rfl⟩, fun a ha => ⟨a, hyz ▸ ha, rfl⟩⟩⟩,
+      (Tm.ran_den' ρ _ zs zs).2 ⟨rfl, hyz ▸ ((Tm.ran_den' ρ _ ys zs).1 h).2⟩⟩
+
+/-- (ii) `𝟙 ⊑ setify setify°`: every list has a canonical image (`lamDen_total`). -/
+theorem Tm.pEntire_den {B : Obj} (ρ : Val) :
+    Core.Rel.le (Tm.den ρ (Tm.id : Tm (.arr B) (.arr B)))
+      (Tm.den ρ ((Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B)).comp
+        (Tm.id.comp (Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B))).conv)) := by
+  refine Core.Rel.le_iff.2 fun xs ys h => ?_
+  have e : xs = ys := h
+  obtain ⟨zs, hz⟩ := lamDen_total (memDen (A := B)) xs xs (fun b hb => hb) (fun b d _ _ => Obj.key_inj _ b d)
+  rw [Tm.den_comp_eq, Tm.setify_den]
+  exact ⟨zs, hz, ys, rfl, by rw [Tm.setify_den, ← e]; exact hz⟩
+
+/-- (iii) `setify ⊑ P(𝟙)`: a list and its canonical image have one member set. -/
+theorem Tm.pClass_den {B : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    Core.Rel.le (Tm.den ρ (Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B)))
+      (Tm.den ρ (Tm.pCall k c cv os (Tm.id : Tm B B))) := by
+  refine Core.Rel.le_iff.2 fun xs ys h => ?_
+  rw [Tm.setify_den] at h
+  rw [Tm.pCall_den]
+  obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 h
+  exact (pDen_iff _ _ _).2 ⟨fun c hc => ⟨c, (hm c).1 hc, rfl⟩, fun a ha => ⟨a, (hm a).2 ha, rfl⟩⟩
 
 end Rel.Lang

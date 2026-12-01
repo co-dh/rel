@@ -907,6 +907,56 @@ def rtName (env : Env) (rt : Rt) (y : String) : String :=
 def rtNamesE (env : Env) (rt : Rt) (e : Expr) : Expr :=
   e.subst (e.names.filterMap fun y => let c := rtName env rt y; if c == y then none else some (y, .name e.pos c))
 
+/-- The relator laws (AOP §5.1) that no theorem row of `prog` states for the definition `g` of the name of a parametric
+    object with parameters `xs` (architecture §7): composition, mono, converse, and identity, `g(𝟙) = 𝟙` or, on the
+    canonical values of a definition `c`, `c ⊑ g(𝟙)`, `ran(c) g(𝟙) ran(c) = ran(c)`, `𝟙 ⊑ c c°`. A row states a law when
+    `Expr.match?` binds each law variable to a distinct parameter of the row; empty when every law is stated. -/
+def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String) : List String :=
+  -- a name read as its constant, so that `ran` is the prelude's whatever the scope spells it
+  let head (y : String) : String := if (env.defs.lookup y).isSome then y else match env.res y with
+    | .ext e => e.const.toString
+    | _ => y
+  let vars (v : String) := match xs with | [_] => [v] | _ => xs.map (v ++ ·)  -- `RA`, `RX`: one per parameter
+  let (rs, ss) := (vars "R", vars "S")
+  let nm (x : String) : Expr := .name {} x
+  let G (as : List Expr) : Expr := .app {} g as
+  let one : Expr := .op {} .id [] []
+  let ones := G (rs.map fun _ => one)
+  let ran (c : Expr) : Expr := .app {} (`Rel.Programs.prelude.ran).toString [c]
+  -- the bindings under which a row states `l = r` (`⊑` when not `eq`) if `hs`, each of `pv` a distinct parameter
+  let states (vs pv : List String) (l r : Expr) (eq : Bool) (hs : List (Expr × Expr)) : List (List (String × Expr)) :=
+    prog.filterMap fun
+      | .«theorem» _ _ ps e f eq' _ hyps _ _ => do
+        guard (eq == eq' && hs.length == hyps.length)
+        let side (a b : Expr) : Option (List (String × Expr)) := do
+          let σ ← l.match? head vs [] a
+          let σ ← r.match? head vs σ b
+          (hs.zip hyps).foldlM (fun σ ((x, y), (a, h)) => match h with
+            | some (false, b) => x.match? head vs σ a >>= (y.match? head vs · b)
+            | _ => none) σ
+        let σ ← (side e f).orElse fun _ => if eq then side f e else none
+        let ys := pv.filterMap fun v => match σ.lookup v with
+          | some (.name _ y) => if ps.any (·.name == y) then some y else none
+          | _ => none
+        guard (ys.length == pv.length && ys.eraseDups.length == ys.length)
+        pure σ
+      | _ => none
+  let law (vs : List String) (l r : Expr) (eq : Bool) (hs : List (Expr × Expr)) : List String :=
+    if (states vs vs l r eq hs).isEmpty then
+      ["`" ++ (if hs.isEmpty then "" else s!"if {", ".intercalate (hs.map fun (a, b) => s!"{a.show} ⊑ {b.show}")} then ") ++
+        s!"{l.show} {if eq then "=" else "⊑"} {r.show}`"]
+    else []
+  let canon (c : Expr) : Bool :=
+    !(states [] [] (.comp (.comp (ran c) ones) (ran c)) (ran c) true []).isEmpty &&
+      !(states [] [] one (.comp c (.conv {} c)) false []).isEmpty
+  let identity := if !(states [] [] ones one true []).isEmpty ||
+      (states ["c"] [] (nm "c") ones false []).any fun σ => (σ.lookup "c").any canon then []
+    else [s!"`{ones.show} = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ {ones.show}`, " ++
+      s!"`ran(c) {ones.show} ran(c) = ran(c)` and `𝟙 ⊑ c c°`"]
+  law (rs ++ ss) (G (rs.zipWith (fun r s => .comp (nm r) (nm s)) ss)) (.comp (G (rs.map nm)) (G (ss.map nm))) true [] ++
+    law (rs ++ ss) (G (rs.map nm)) (G (ss.map nm)) false (rs.zipWith (fun r s => (nm r, nm s)) ss) ++
+    law rs (G (rs.map (.conv {} ∘ nm))) (.conv {} (G (rs.map nm))) true [] ++ identity
+
 /-- The declarations of `prog`, in order, from the environment `env`: each closed definition (no keys) with its
     core term, each `print` and `check` with its terms; nothing evaluated: a definition is in scope as its built
     term. A parametric definition is called where `calls` gives its constant `own.x`; else, when `emitting`, it is
@@ -1145,6 +1195,15 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         let mut x := e
         for (q, k, y) in if steps.isEmpty then [(p, eq, f)] else steps.map fun (q, k, y, _) => (q, k, y) do
           let (c, sp) ← checkOf env q (.comp a x) (.comp a y) k specs; specs := sp; cs := cs ++ [c]; x := y
+  -- a definition of a parametric object's name is its relator only with the relator laws proved (architecture §7):
+  -- `∋` is `listMem`, extensional only on canonical arrays, so a definition alone may be no relator
+  for d in prog do
+    if let .defn p g _ _ _ := d then
+      if let some xs := prog.findSome? fun | .obj _ m (.pf xs _) => if m == g then some xs else none | _ => none then
+        let missing := relatorLaws env prog g xs
+        unless missing.isEmpty do
+          throw ⟨p, s!"`{g}` is the relator of `obj {g}` only with its laws (AOP §5.1) proved, and no theorem row " ++
+            s!"states {"; ".intercalate missing}: add each as `theorem <name>(…) : … by <lemma>`"⟩
   -- each in order, the ones before it called in its body, so a form its body gives one is built here (`callDef`)
   let mut mine : List (String × Def) := []
   for (env₀, p, n, qs, e, ty, vs, d) in pend do
