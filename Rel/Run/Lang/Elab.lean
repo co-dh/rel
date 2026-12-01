@@ -35,6 +35,8 @@ inductive OTy
   | prod (a b : OTy)
   | sum (a b : OTy)
   | arr (a : OTy)
+  /-- `P(A)`, the finite power object `Obj.set` (`doc/set-type.zh.typ`). -/
+  | set (a : OTy)
   | mv (m : Lean.MVarId)
   /-- `fix F`, the same functor `Obj.fix` holds (`PFS.fixable`'s result, a `PF OTy true`). -/
   | fix (F : PF OTy true)
@@ -44,7 +46,7 @@ inductive OTy
 partial def OTy.beq : OTy → OTy → Bool
   | .base a, .base b => a == b
   | .prod a b, .prod c d | .sum a b, .sum c d => a.beq c && b.beq d
-  | .arr a, .arr b => a.beq b
+  | .arr a, .arr b | .set a, .set b => a.beq b
   | .mv a, .mv b => a == b
   | .fix F, .fix G => @PF.beq OTy ⟨OTy.beq⟩ _ _ F G
   | _, _ => false
@@ -64,6 +66,7 @@ def OTy.toExpr : OTy → Lean.Expr
   | .prod a b => Lean.mkApp2 (.const ``Obj.prod []) a.toExpr b.toExpr
   | .sum a b => Lean.mkApp2 (.const ``Obj.sum []) a.toExpr b.toExpr
   | .arr a => .app (.const ``Obj.arr []) a.toExpr
+  | .set a => .app (.const ``Obj.set []) a.toExpr
   | .mv m => .mvar m
   | .fix F => .app (.const ``Obj.fix []) F.toExpr
 /-- `F` as a `PF Obj` term, its constants' objects the `OTy.toExpr` of theirs; the proof field is `Eq.refl`, which
@@ -86,6 +89,7 @@ partial def OTy.ofExpr : Lean.Expr → OTy
   | .app (.app (.const ``Obj.prod _) a) b => .prod (OTy.ofExpr a) (OTy.ofExpr b)
   | .app (.app (.const ``Obj.sum _) a) b => .sum (OTy.ofExpr a) (OTy.ofExpr b)
   | .app (.const ``Obj.arr _) a => .arr (OTy.ofExpr a)
+  | .app (.const ``Obj.set _) a => .set (OTy.ofExpr a)
   | .mvar m => .mv m
   | e@(.app (.const ``Obj.fix _) F) => match PF.ofExpr F with | some ⟨true, G⟩ => .fix G | _ => .base s!"{e}"
   | e => .base s!"{e}"
@@ -115,6 +119,7 @@ def OTy.exp : OTy → OExp
   | .sum a b => .sum a.exp b.exp
   -- `[A]` is an array; printed as the array the interpreter holds
   | .arr a => .list a.exp
+  | .set a => .set a.exp
   | .mv m => .var {} (match m.name with | .num _ k => s!"?{k}" | n => s!"?{n}")
   -- no surface syntax for `μ(F)` until FIXF-8 (`μ( )`), as in `oexpOf`
   | .fix _ => .name {} "μ"
@@ -687,7 +692,7 @@ def defEq (x y : OTy) : M Bool := Lean.Meta.isDefEq x.toExpr y.toExpr
 /-- The parts of `x` and `y` that unify, unified: what a failed `defEq` of the whole rolled back. -/
 partial def defEqParts : OTy → OTy → M Unit
   | .prod a b, .prod c d | .sum a b, .sum c d => do defEqParts a c; defEqParts b d
-  | .arr a, .arr c => defEqParts a c
+  | .arr a, .arr c | .set a, .set c => defEqParts a c
   | a, c => discard (defEq a c)
 
 /-- Unify `x` (found) with `y` (expected); the error names both with every part that does unify filled in
@@ -987,6 +992,7 @@ partial def OTy.carrier (isUnit : OTy → Bool) : OTy → OTy
   | .prod a b => .prod (a.carrier isUnit) (b.carrier isUnit)
   | .sum a b => .sum (a.carrier isUnit) (b.carrier isUnit)
   | .arr a => .arr (a.carrier isUnit)
+  | .set a => .set (a.carrier isUnit)
   | o => o
 
 /-- The declared object stored as `Obj.one` (`oty` accepted `F` with `env.one`, a one-element object). -/
@@ -1020,13 +1026,15 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
   | .prod a b => return .prod (← oty env vs a) (← oty env vs b)
   | .sum a b => return .sum (← oty env vs a) (← oty env vs b)
   | .list a => return .arr (← oty env vs a)
-  -- only `elemsRow`'s signature has `P(A)`, and that row is not written (`doc/set-type.zh.typ` step 3)
-  | .set a => throw ⟨{}, s!"the power object P({a.show}) is not an object of the surface yet"⟩
+  | .set a => return .set (← oty env vs a)
   | .each p o a => do
     let ws ← eachWords env vs p o
     let b ← oty env vs a
     pure (Schema.objAt b .prod (ws.map (·, b)))
   | .app p n args => do
+    -- `P(A)` is the power object where no program declares its own `P` (CylinderList's `obj P(A) = [A]` until its
+    -- migration, `doc/set-type.zh.typ` §10): read only in object position, so a parameter `P` is untouched
+    if let ("P", [a], none) := (n, args, env.pfs.lookup n) then return .set (← oty env vs a)
     let some (xs, body) := env.pfs.lookup n | throw ⟨p, s!"unknown object '{n}'"⟩
     if args.length != xs.length then throw ⟨p, s!"the object `{n}` takes {xs.length} objects, found {args.length}"⟩
     oty env (xs.zip (← args.mapM (oty env vs))) body
@@ -1088,6 +1096,7 @@ partial def objOf (objs : Objs) (dp : Pos) : OTy → Except Err Obj
   | .prod a b => return .prod (← objOf objs dp a) (← objOf objs dp b)
   | .sum a b => return .sum (← objOf objs dp a) (← objOf objs dp b)
   | .arr a => return .arr (← objOf objs dp a)
+  | .set a => return .set (← objOf objs dp a)
   | .mv _ => throw ⟨dp, "an object is not determined; write the constant's objects, as in ⊤(A,B) or 𝟙(A)"⟩
   -- the unit is the declared object stored as `Obj.one` (`oty` accepted F with `env.one`, a one-element object)
   | .fix F => match F.listView (unitIn objs) with
@@ -1511,7 +1520,7 @@ def nulPayload (mc : Lean.MetavarContext) (k : UInt8) (n : OTy) : Option OTy :=
 def OExp.varAt (v : String) : OExp → OTy → Option OTy
   | .var _ n, o => if n == v then some o else none
   | .prod a b, .prod x y | .sum a b, .sum x y => (a.varAt v x).orElse fun _ => b.varAt v y
-  | .list a, .arr x => a.varAt v x
+  | .list a, .arr x | .set a, .set x => a.varAt v x
   | _, _ => none
 
 /-- The atoms the arithmetic verb `k` runs on: the value atoms, `%` (`divide`) on floats only, as it has no integer
@@ -2215,8 +2224,11 @@ def pmatch (env : Env) (p : Pos) (vs : List (String × OTy)) : OExp → OTy → 
   | .list x, t => do match ← split p (fun a _ => .arr a) t with
     | some (a, _) => pmatch env p vs x a
     | none => pure .no
+  | .set x, t => do match ← split p (fun a _ => .set a) t with
+    | some (a, _) => pmatch env p vs x a
+    | none => pure .no
   -- a declared name or a `⟨θ ↦ A⟩` is one object once resolved, at the variables met so far
-  | o@(.name ..), t | o@(.each ..), t | o@(.app ..), t | o@(.fix ..), t | o@(.set _), t => do
+  | o@(.name ..), t | o@(.each ..), t | o@(.app ..), t | o@(.fix ..), t => do
     let O ← oty env vs o
     pure (if ← defEq t O then .ok vs else .no)
 
@@ -2274,7 +2286,7 @@ mutual
 def OTy.mvs : OTy → List Lean.MVarId
   | .mv k => [k]
   | .prod a b | .sum a b => a.mvs ++ b.mvs
-  | .arr a => a.mvs
+  | .arr a | .set a => a.mvs
   | .base _ => []
   | .fix F => F.mvs
 def PF.mvs : {c : Bool} → PF OTy c → List Lean.MVarId
@@ -2287,7 +2299,7 @@ mutual
 def OTy.bases : OTy → List String
   | .base n => [n]
   | .prod a b | .sum a b => a.bases ++ b.bases
-  | .arr a => a.bases
+  | .arr a | .set a => a.bases
   | .mv _ => []
   | .fix F => F.bases
 def PF.bases : {c : Bool} → PF OTy c → List String
@@ -2322,6 +2334,7 @@ def gen (os : List OTy) (o : OTy) (avoid : List String := []) : OTy :=
     | .prod a b => .prod (go a) (go b)
     | .sum a b => .sum (go a) (go b)
     | .arr a => .arr (go a)
+    | .set a => .set (go a)
     | o => o
   go o
 
@@ -2758,7 +2771,7 @@ mutual
 def OTy.fixed (objs : Objs) : OTy → Bool
   | .base n => !(objs.lookup n).any (·.ovar)
   | .prod a b | .sum a b => a.fixed objs && b.fixed objs
-  | .arr a => a.fixed objs
+  | .arr a | .set a => a.fixed objs
   | .mv _ => false
   | .fix F => F.fixed objs
 def PF.fixed (objs : Objs) : {c : Bool} → PF OTy c → Bool
@@ -2785,7 +2798,7 @@ def closed? {A B : Obj} (δ : Dem) (r : Res) : Except Err (Tm A B) := do
 def uniPart (δ : Dem) (o : OTy) (A : Obj) : Except Err (Option (Tm A A)) := do
   let rec fullUni : OTy → Bool
     | .base n => (objs.lookup n).any (·.fullUniverse)
-    | .arr a => fullUni a
+    | .arr a | .set a => fullUni a
     | .prod a b | .sum a b => fullUni a && fullUni b
     | _ => false
   -- a product's universe is the product of its sides' (`Tm.prodUni`, below), never an `n · m`-row literal: its rows
@@ -2801,7 +2814,7 @@ def uniPart (δ : Dem) (o : OTy) (A : Obj) : Except Err (Option (Tm A A)) := do
     | some i => pure (if i.fullUniverse || i.num then some .id else none)
     | _ => pure none
   -- a theorem's object variable ranges over everything, so its arrays are all of `[a]`
-  | .arr a, .arr _ => pure (if fullUni a then some .id else none)
+  | .arr a, .arr _ | .set a, .set _ => pure (if fullUni a then some .id else none)
   | .prod a b, .prod A B => do
     let (some u, some v) := (← uniPart δ a A, ← uniPart δ b B) | pure none
     -- `⊤(u)` reads `u` whole, so a part on demand (an unbounded `𝟙`) gives `u × v` on demand

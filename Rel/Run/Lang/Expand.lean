@@ -24,7 +24,7 @@ open Tab Rel.Alg
 def OTy.poly : OTy → Bool
   | .mv _ => true
   | .prod a b | .sum a b => a.poly || b.poly
-  | .arr a => a.poly
+  | .arr a | .set a => a.poly
   | .base _ => false
   | o@(.fix _) => !o.mvs.isEmpty
 
@@ -218,6 +218,7 @@ def ThmSig.qualify (sig : ThmSig) (home : Lean.Name) (names : List String) : Thm
     | .prod a b => .prod (go a) (go b)
     | .sum a b => .sum (go a) (go b)
     | .arr a => .arr (go a)
+    | .set a => .set (go a)
     | o => o
   { sig with params := sig.params.map fun (a, b) => (a.map go, b.map go)
              source := go sig.source, target := go sig.target }
@@ -378,6 +379,7 @@ def otyExpr : OTy → Lean.Expr
   | .prod a b => mkApp2 (mkConst ``Rel.Lang.OTy.prod) (otyExpr a) (otyExpr b)
   | .sum a b => mkApp2 (mkConst ``Rel.Lang.OTy.sum) (otyExpr a) (otyExpr b)
   | .arr a => mkApp (mkConst ``Rel.Lang.OTy.arr) (otyExpr a)
+  | .set a => mkApp (mkConst ``Rel.Lang.OTy.set) (otyExpr a)
   | .mv m => mkApp (mkConst ``Rel.Lang.OTy.mv) (toExpr m)
   | .fix F => mkApp (mkConst ``Rel.Lang.OTy.fix) (pfOtyExpr F)
 def pfOtyExpr : {c : Bool} → Rel.Lang.PF OTy c → Lean.Expr
@@ -709,6 +711,7 @@ def citationArgs (env : Env) (p : Pos) (r : Arg) (sig? : Option ThmSig) (xs : Li
     | .prod a b => .prod (inst a) (inst b)
     | .sum a b => .sum (inst a) (inst b)
     | .arr a => .arr (inst a)
+    | .set a => .set (inst a)
     | .mv m => .mv m
     -- a signature names no `fix F` until FIXF-8 (`fix( )`), so no variable of it is replaced
     | .fix F => .fix F
@@ -1333,6 +1336,8 @@ def valsEq : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → (C : O
   | _, .atom t, n, x, .atom u, m, y => decide (t = u) && decide (n = m) && encEq (ColB.enc x) (ColB.enc y)
   | _, .prod a b, _, x, .prod c d, _, y => valsEq a x.1 c y.1 && valsEq b x.2 d y.2
   | _, .arr b, n, ⟨_, lo, hi, p⟩, .arr d, m, ⟨_, lo', hi', q⟩ =>
+    decide (n = m) && encEq (ColB.enc lo) (ColB.enc lo') && encEq (ColB.enc hi) (ColB.enc hi') && valsEq b p d q
+  | _, .set b, n, ⟨_, lo, hi, p⟩, .set d, m, ⟨_, lo', hi', q⟩ =>
     decide (n = m) && encEq (ColB.enc lo) (ColB.enc lo') && encEq (ColB.enc hi) (ColB.enc hi') && valsEq b p d q
   | _, .sum a b, n, s, .sum c d, m, s' => match s.view, s'.view with
     | .opt (t := t) _ x, .opt (t := u) _ y => decide (t = u) && decide (n = m) && encEq x.1 y.1
