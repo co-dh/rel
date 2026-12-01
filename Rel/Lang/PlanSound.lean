@@ -363,6 +363,102 @@ theorem nodeSound_join {A B : Obj} (R S : Tm A B) (ihR : NodeSound R) (ihS : Nod
     fun fg4 W ys _ _ _ s1 s2 hW => ⟨fg4, hk fg4 W _ (fun h => get_app (get_app (get_app h)))
       (ColsOf.shape A c1 s1) (ColsOf.shape B c2 s2) hW⟩
 
+/-- `GenK.bound {} X`: the context `boundOf` makes of an uncut table, its two sides' nubs and `X` as the pairs. -/
+theorem bound_empty {A B : Obj} {X : Tab A B} {dm lm : USize} {d : Vals A dm} {l : Vals B lm}
+    (hd : Vals.nub X.key = .ok ⟨dm, d⟩) (hl : Vals.nub X.val = .ok ⟨lm, l⟩) :
+    GenK.bound {} X = .ok (X, ⟨some ⟨dm, d⟩, some ⟨lm, l⟩, some X⟩) := by
+  simp [GenK.bound, GenK.cut, Tab.dom, Tab.ran, hd, hl]; rfl
+
+/-- **The `−` arm at one demand bit `d` of `S`**: `R` built at `D`, then `S` at `boundOf` of `R`'s table where `S`
+    runs on demand (`GenK.bound {}`: `diffB` does not cut `R` to `K`), else at `D`, then `diffB` (`diffB_builds`, its
+    kernel facts total by `selPre_total`, `boundOf`'s by `zMax_ok`). `S`'s table represents `S` on `R`'s pairs, all
+    `Tab.diff` reads of it. Its premises: `Tab.diff` and both nubs of `R`'s table succeed on `WF` tables, `Grows`
+    and `Typed` of the node. -/
+theorem bldSound_diff {A B : Obj} {R S : Tm A B} {σ : Vars} {ρ : Rel.Lang.Val} {R0 : Array Val}
+    {TR TS : Known A B → Except String (Tab A B)} (d : Bool) (hd : S.dem σ.dem [] true = d)
+    (bR : BldSound R0 (PlanOk σ · R) (fun D => tabB σ D R) (R.den ρ) TR)
+    (bS : BldSound R0 (PlanOk σ · S) (fun D => tabB σ D S) (S.den ρ) TS)
+    (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hrunD : ∀ X Y : Tab A B, X.WF → Y.WF → (∃ U, X.diff Y = .ok U) ∧
+      (∃ d : (m : USize) × Vals A m, Vals.nub X.key = .ok d) ∧ ∃ l : (m : USize) × Vals B m, Vals.nub X.val = .ok l)
+    (hG : ∀ D, Grows (nodeB σ D (.diff R S))) (hTy : ∀ m D, Typed m (fun _ => True) (nodeB σ D (.diff R S))) :
+    BldSound R0 (PlanOk σ · (.diff R S)) (fun D => tabB σ D (.diff R S)) ((Tm.diff R S).den ρ)
+      (fun K => do let X ← TR K; X.diff (← TS (← if d then Prod.snd <$> GenK.bound {} X else pure K))) := by
+  intro K ⟨oR, oSt, oSf⟩ hA hB hK
+  obtain ⟨XR, eR, wR, rR, bXR⟩ := bR oR hA hB hK
+  obtain ⟨-, ⟨⟨dm, dv⟩, hdk⟩, ⟨⟨lm, lv⟩, hdl⟩⟩ := hrunD XR XR wR wR
+  have hb := bound_empty hdk hdl
+  let Kb : Known A B := ⟨some ⟨dm, dv⟩, some ⟨lm, lv⟩, some XR⟩
+  obtain ⟨z, hz, hzs⟩ := zMax_ok XR.n
+  have hsc : ∀ {C : Obj} (x : Vals C XR.n) es vs p k g f, ValsB.cols x = .ok es → kasc XR.n es = .ok (vs, p) →
+      kseen XR.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 XR.n (some z) [(XR.n, z), (XR.n, g)] [] [] = .ok r :=
+    fun _ _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2
+  -- the context `S` is built in, and that `S`'s table there represents `S` on `XR`'s pairs inside `K`
+  obtain ⟨KS, eKS, oS, wKS, hKS⟩ : ∃ KS : Known A B,
+      (if d then Prod.snd <$> GenK.bound {} XR else pure K) = .ok KS ∧ PlanOk σ KS.shape S ∧ KS.WF ∧
+      ∀ x y, K.den.1 x x → K.den.2 y y → K.on x y → XR.Holds x y → KS.den.1 x x ∧ KS.den.2 y y ∧ KS.on x y := by
+    cases d with
+    | true =>
+      refine ⟨Kb, by rw [hb]; rfl, oSt hd, ⟨Vals.nub_wf hdk wR.1, Vals.nub_wf hdl wR.2, wR⟩,
+        fun x y _ _ _ hxy => ?_⟩
+      obtain ⟨i, hx, hy⟩ := hxy
+      obtain ⟨j, hj⟩ := (Vals.nub_rows hdk wR.1 x).2 ⟨i, hx⟩
+      obtain ⟨j', hj'⟩ := (Vals.nub_rows hdl wR.2 y).2 ⟨i, hy⟩
+      exact ⟨⟨j, hj.symm, hj.symm⟩, ⟨j', hj'.symm, hj'.symm⟩, ⟨i, hx, hy⟩⟩
+    | false =>
+      refine ⟨K, rfl, ?_, hK, fun x y h1 h2 h3 _ => ⟨h1, h2, h3⟩⟩
+      exact oSf hd
+  obtain ⟨XS, eS, wS, rS, bXS⟩ := bS oS hA hB wKS
+  obtain ⟨⟨U, hU⟩, -⟩ := hrunD XR XS wR wS
+  have fU : (do let X ← TR K; X.diff (← TS (← if d then Prod.snd <$> GenK.bound {} X else pure K))) = .ok U := by
+    rw [eR]
+    show ((if d then Prod.snd <$> GenK.bound {} XR else pure K) >>= fun KS => TS KS >>= fun Y => XR.diff Y) = _
+    rw [eKS]
+    show (TS KS >>= fun Y => XR.diff Y) = _
+    rw [eS]; exact hU
+  refine ⟨U, fU, Tab.diff_wf hU wR wS, fun x y h1 h2 h3 => ?_,
+    fun {D rs fg kk out} hR0 hD hfo hkk => ?_⟩
+  · show U.Holds x y ↔ R.den ρ x y ∧ ¬ S.den ρ x y
+    rw [Tab.diff_holds hU wR wS, ← rR x y h1 h2 h3]
+    refine and_congr_right fun hxy => not_congr ?_
+    obtain ⟨k1, k2, k3⟩ := hKS x y h1 h2 h3 hxy
+    exact rS x y k1 k2 k3
+  · show ∃ fg', Builds abiOf fg fg' (tabB σ D (.diff R S) >>= kk) rs out
+    rw [tabB]
+    refine funTab0C_builds hfo (fun _ => hG D) (hTy _ D) (fun kt ot hk => ?_) hkk
+    rw [nodeB, hd]; simp only [bind_assoc]
+    refine bXR hR0 hD hfo fun fg1 W1 ys1 _ _ ho1 c1 c2 hW1 => ?_
+    -- `S`'s table in its context, then `diffB` of the two
+    have fin : ∀ (D' : Dom) (ys2 : Array Val) (fg2 : Array Fun × Array Fun), Ordered fg2.1 →
+        DomHolds D' KS ((rs ++ ys1) ++ ys2) →
+        ∃ fg', Builds abiOf fg2 fg' (tabB σ D' S >>= fun s => diffB W1 s >>= kt) ((rs ++ ys1) ++ ys2) ot :=
+      fun D' ys2 fg2 ho2 hD' => bXS (fun h => get_app (get_app (hR0 h))) hD' ho2
+        fun fg3 W2 ys3 _ _ ho3 d1 d2 hW2 => diffB_builds hT h63 A B c1 c2 d1 d2
+          (mapM_get_app (mapM_get_app hW1)) hW2 hU (selPre_total XR XS).1 (selPre_total XR XS).2.1
+          (selPre_total XR XS).2.2 ho3 fun fg4 W ys _ _ _ s1 s2 hW => ⟨fg4, hk fg4 W _
+            (fun h => get_app (get_app (get_app (get_app h)))) (ColsOf.shape A c1 s1) (ColsOf.shape B c2 s2) hW⟩
+    cases d with
+    | false =>
+      obtain rfl : KS = K := (Except.ok.inj eKS).symm
+      simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
+      obtain ⟨fg', hB'⟩ := fin D #[] fg1 ho1 (by rw [Array.append_empty]; exact hD.mono get_app)
+      exact ⟨fg', by rw [Array.append_empty] at hB'; exact hB'⟩
+    | true =>
+      obtain rfl : KS = Kb := by rw [hb] at eKS; exact (Except.ok.inj eKS).symm
+      have e1 : W1.regs = W1.n :: (Cols.regs W1.key ++ Cols.regs W1.val) := by simp [TabB.regs, Cols.regs_append]
+      have h1 := hW1
+      rw [TabHolds, e1, tabVals] at h1
+      obtain ⟨hn1, hkv⟩ := mapM_get_cons h1
+      obtain ⟨hx1, hy1⟩ := mapM_split (ColsOf.regs_length c1 XR.key) hkv
+      simp only [↓reduceIte]
+      exact boundOf_builds A B h63 c1 c2 hn1 hx1 hy1 hdk hdl hz (hsc XR.key) (hsc XR.val) ho1
+        fun fg2 k1 cc1 k2 cc2 ys2 _ _ ho2 s1 s2 r1 r2 => by
+          obtain ⟨a1, a2⟩ := mapM_get_cons r1
+          obtain ⟨b1, b2⟩ := mapM_get_cons r2
+          exact fin _ ys2 fg2 ho2 ⟨⟨a1, ColsOf.shape A c1 s1, a2⟩, ⟨b1, ColsOf.shape B c2 s2, b2⟩,
+            ⟨c1, c2, mapM_get_app hW1⟩⟩
+
 /-- A table's registers read with its sides swapped hold its converse's sides (`Tab.conv` before `canon`). -/
 theorem TabHolds.swap {A B : Obj} {T : TabB} {X : Tab A B} {rs : Array Val} (hk : ColsOf A T.key)
     (h : TabHolds T X rs) : TabHolds ⟨T.n, T.val, T.key⟩ (⟨X.n, X.val, X.key⟩ : Tab B A) rs := by
