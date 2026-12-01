@@ -11,7 +11,7 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopS2_20 where
-    theorem recipUnion(R : α ⟶ β, S : α ⟶ β) : (R ∪ S)° = S° ∪ R° by Rel.Lang.Tm.recip_union_den  -- Freyd.Alg.recip_union, 00-laws.typ:18
+    theorem recipUnion(R : A ⟶ B, S : A ⟶ B) : (R ∪ S)° = S° ∪ R° by Rel.Lang.Tm.recip_union_den  -- Freyd.Alg.recip_union, 00-laws.typ:18
     theorem recipZero : 𝟘° = 𝟘 by Rel.Lang.Tm.recip_zero_den  -- Freyd.Alg.recip_zero, 00-laws.typ:182
     theorem u1SelfCompRecip : inl inl° = 𝟙 by Rel.Lang.Tm.inl_inl_conv_den  -- Freyd.Alg.Coproduct.u₁_self_comp_recip, 05-datatypes.typ:180
     theorem u2SelfCompRecip : inr inr° = 𝟙 by Rel.Lang.Tm.inr_inr_conv_den  -- Freyd.Alg.Coproduct.u₂_self_comp_recip, 05-datatypes.typ:180

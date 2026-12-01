@@ -12,12 +12,12 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA6_2 where
-    theorem relCataLeOfPrefixed(e : 1 ⟶ β, S : β×α ⟶ β, X : [α] ⟶ β) if nil°e ∪ (snoc°(X×𝟙)S) ⊑ X then ⦇e, S⦈ ⊑ X by Rel.Lang.Tm.relCata_le_of_prefixed_den  -- Freyd.Alg.relCata_le_of_prefixed, 06-recursive.typ:68
-    theorem leRelCataOfPostfixed(e : 1 ⟶ β, S : β×α ⟶ β, X : [α] ⟶ β) if X ⊑ nil°e ∪ (snoc°(X×𝟙)S) then X ⊑ ⦇e, S⦈ by Rel.Lang.Tm.le_relCata_of_postfixed_den  -- Freyd.Alg.le_relCata_of_postfixed, 06-recursive.typ:71
-    theorem relCataCompPrefixed(e : 1 ⟶ β, f : β×α ⟶ β, e' : 1 ⟶ γ, g : γ×α ⟶ γ, S : β ⟶ γ) if e' ⊑ e S, (S×𝟙) g ⊑ f S then nil°e' ∪ (snoc°((⦇e, f⦈ S)×𝟙)g) ⊑ ⦇e, f⦈ S by Rel.Lang.Tm.relCata_comp_prefixed_den  -- Freyd.Alg.relCata_comp_prefixed, 06-recursive.typ:90
-    theorem relCataLeComp(e : 1 ⟶ β, f : β×α ⟶ β, e' : 1 ⟶ γ, g : γ×α ⟶ γ, S : β ⟶ γ) if e' ⊑ e S, (S×𝟙) g ⊑ f S then ⦇e', g⦈ ⊑ ⦇e, f⦈ S by Rel.Lang.Tm.relCata_le_comp_den  -- Freyd.Alg.relCata_le_comp, 06-recursive.typ:81
-    theorem relCataCompPostfixed(e : 1 ⟶ β, f : β×α ⟶ β, e' : 1 ⟶ γ, g : γ×α ⟶ γ, S : β ⟶ γ) if e S ⊑ e', f S ⊑ (S×𝟙) g then (⦇e, f⦈ S) ⊑ nil°e' ∪ (snoc°((⦇e, f⦈ S)×𝟙)g) by Rel.Lang.Tm.relCata_comp_postfixed_den  -- Freyd.Alg.relCata_comp_postfixed, 06-recursive.typ:100
-    theorem compLeRelCata(e : 1 ⟶ β, f : β×α ⟶ β, e' : 1 ⟶ γ, g : γ×α ⟶ γ, S : β ⟶ γ) if e S ⊑ e', f S ⊑ (S×𝟙) g then (⦇e, f⦈ S) ⊑ ⦇e', g⦈ by Rel.Lang.Tm.comp_le_relCata_den  -- Freyd.Alg.comp_le_relCata, 06-recursive.typ:82
+    theorem relCataLeOfPrefixed(e : 1 ⟶ B, S : B×A ⟶ B, X : [A] ⟶ B) if nil°e ∪ (snoc°(X×𝟙)S) ⊑ X then ⦇e, S⦈ ⊑ X by Rel.Lang.Tm.relCata_le_of_prefixed_den  -- Freyd.Alg.relCata_le_of_prefixed, 06-recursive.typ:68
+    theorem leRelCataOfPostfixed(e : 1 ⟶ B, S : B×A ⟶ B, X : [A] ⟶ B) if X ⊑ nil°e ∪ (snoc°(X×𝟙)S) then X ⊑ ⦇e, S⦈ by Rel.Lang.Tm.le_relCata_of_postfixed_den  -- Freyd.Alg.le_relCata_of_postfixed, 06-recursive.typ:71
+    theorem relCataCompPrefixed(e : 1 ⟶ B, f : B×A ⟶ B, e' : 1 ⟶ C, g : C×A ⟶ C, S : B ⟶ C) if e' ⊑ e S, (S×𝟙) g ⊑ f S then nil°e' ∪ (snoc°((⦇e, f⦈ S)×𝟙)g) ⊑ ⦇e, f⦈ S by Rel.Lang.Tm.relCata_comp_prefixed_den  -- Freyd.Alg.relCata_comp_prefixed, 06-recursive.typ:90
+    theorem relCataLeComp(e : 1 ⟶ B, f : B×A ⟶ B, e' : 1 ⟶ C, g : C×A ⟶ C, S : B ⟶ C) if e' ⊑ e S, (S×𝟙) g ⊑ f S then ⦇e', g⦈ ⊑ ⦇e, f⦈ S by Rel.Lang.Tm.relCata_le_comp_den  -- Freyd.Alg.relCata_le_comp, 06-recursive.typ:81
+    theorem relCataCompPostfixed(e : 1 ⟶ B, f : B×A ⟶ B, e' : 1 ⟶ C, g : C×A ⟶ C, S : B ⟶ C) if e S ⊑ e', f S ⊑ (S×𝟙) g then (⦇e, f⦈ S) ⊑ nil°e' ∪ (snoc°((⦇e, f⦈ S)×𝟙)g) by Rel.Lang.Tm.relCata_comp_postfixed_den  -- Freyd.Alg.relCata_comp_postfixed, 06-recursive.typ:100
+    theorem compLeRelCata(e : 1 ⟶ B, f : B×A ⟶ B, e' : 1 ⟶ C, g : C×A ⟶ C, S : B ⟶ C) if e S ⊑ e', f S ⊑ (S×𝟙) g then (⦇e, f⦈ S) ⊑ ⦇e', g⦈ by Rel.Lang.Tm.comp_le_relCata_den  -- Freyd.Alg.comp_le_relCata, 06-recursive.typ:82
 
 -- not ported: mu_le (Freyd.Alg.mu_le, 06-recursive.typ:60): the core has it, `Rel.Core.Rel.mu_le`
 -- not ported: mu_fixed (Freyd.Alg.mu_fixed, 06-recursive.typ:64): the core has it, `Rel.Core.Rel.mu_fix`

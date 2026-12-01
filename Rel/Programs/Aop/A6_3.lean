@@ -10,8 +10,8 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA6_3 where
-    theorem hyloFixed(e : 1 ⟶ β, S : β×α ⟶ β, e' : 1 ⟶ γ, S' : γ×α ⟶ γ) : e°e' ∪ (S°((⦇e, S⦈° ⦇e', S'⦈)×𝟙)S') = ⦇e, S⦈° ⦇e', S'⦈ by Rel.Lang.Tm.hylo_fixed_den  -- Freyd.Alg.hylo_fixed, 06-recursive.typ:120, 09-dynamic.typ:88
-    theorem hyloLeOfPrefixed(e : 1 ⟶ β, S : β×α ⟶ β, e' : 1 ⟶ γ, S' : γ×α ⟶ γ, X : β ⟶ γ) if e°e' ∪ (S°(X×𝟙)S') ⊑ X then ⦇e, S⦈° ⦇e', S'⦈ ⊑ X by Rel.Lang.Tm.hylo_le_of_prefixed_den  -- Freyd.Alg.hylo_le_of_prefixed, 06-recursive.typ:121
+    theorem hyloFixed(e : 1 ⟶ B, S : B×A ⟶ B, e' : 1 ⟶ C, S' : C×A ⟶ C) : e°e' ∪ (S°((⦇e, S⦈° ⦇e', S'⦈)×𝟙)S') = ⦇e, S⦈° ⦇e', S'⦈ by Rel.Lang.Tm.hylo_fixed_den  -- Freyd.Alg.hylo_fixed, 06-recursive.typ:120, 09-dynamic.typ:88
+    theorem hyloLeOfPrefixed(e : 1 ⟶ B, S : B×A ⟶ B, e' : 1 ⟶ C, S' : C×A ⟶ C, X : B ⟶ C) if e°e' ∪ (S°(X×𝟙)S') ⊑ X then ⦇e, S⦈° ⦇e', S'⦈ ⊑ X by Rel.Lang.Tm.hylo_le_of_prefixed_den  -- Freyd.Alg.hylo_le_of_prefixed, 06-recursive.typ:121
     theorem relCataAlpha : ⦇nil, snoc⦈ = 𝟙 by Rel.Lang.Tm.fold_nil_snoc_den  -- Freyd.Alg.relCata_alpha, 02-categories.typ:84
 
 -- not ported: hylo_body_coprod (Freyd.Alg.hylo_body_coprod, 06-recursive.typ:135): element quantifier ∀/∃ in the statement

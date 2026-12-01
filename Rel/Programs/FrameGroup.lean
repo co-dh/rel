@@ -9,26 +9,26 @@ namespace Rel.Programs
 open Rel.Programs.prelude Rel.Programs.frame in
 rel_program frameGroup where
     -- q's idesc, stable: `asc` on (value, m−1−i) read from its end, so `r : i ↦ m−1−i` on both sides
-    idesc(c : ν ⟶ γ) : ν ⟶ ν ≜ r asc(ran(⟨c, r⟩)) π₂ r where r ≜ dom(c) ⟨⊤ count(c), succ⟩minus
-    sortBy(a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ dom(x) iasc(x a) x
-    topBy(n : 1 ⟶ ℤ, a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ Take(n, sortBy(a, x))
-    sortByDesc(a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ dom(x) idesc(x a) x
+    idesc(c : N ⟶ C) : N ⟶ N ≜ r asc(ran(⟨c, r⟩)) π₂ r where r ≜ dom(c) ⟨⊤ count(c), succ⟩minus
+    sortBy(a : B ⟶ C, x : N ⟶ B) : N ⟶ B ≜ dom(x) iasc(x a) x
+    topBy(n : 1 ⟶ ℤ, a : B ⟶ C, x : N ⟶ B) : N ⟶ B ≜ Take(n, sortBy(a, x))
+    sortByDesc(a : B ⟶ C, x : N ⟶ B) : N ⟶ B ≜ dom(x) idesc(x a) x
     -- the `n` rows of largest `a`, ties in position order (`bottomK` is `topBy`)
-    topK(n : 1 ⟶ ℤ, a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ Take(n, sortByDesc(a, x))
+    topK(n : 1 ⟶ ℤ, a : B ⟶ C, x : N ⟶ B) : N ⟶ B ≜ Take(n, sortByDesc(a, x))
 
     -- `at(0)` of the ascending image is the first position of each key: no self-join
-    firstOcc(c : ν ⟶ γ) : ν ⟶ ν ≜ dom(c) asc(ran(agg(c°, at(0))))
+    firstOcc(c : N ⟶ C) : N ⟶ N ≜ dom(c) asc(ran(agg(c°, at(0))))
     -- q's group as a relation: group number ↦ the positions holding its key
-    group(c : ν ⟶ γ) : ν ⟶ ν ≜ firstOcc(c) c c°
-    lastOcc(c : ν ⟶ γ) : ν ⟶ ν ≜ agg(group(c), take({(∗,-1)}) at(0))
-    distinct(x : ν ⟶ β) : ν ⟶ β ≜ firstOcc(x) x
+    group(c : N ⟶ C) : N ⟶ N ≜ firstOcc(c) c c°
+    lastOcc(c : N ⟶ C) : N ⟶ N ≜ agg(group(c), take({(∗,-1)}) at(0))
+    distinct(x : N ⟶ B) : N ⟶ B ≜ firstOcc(x) x
 
-    aggregate(a : β ⟶ γ, f : [ν] ⟶ δ, x : ν ⟶ β) : ν ⟶ γ×δ ≜ ⟨firstOcc(x a) x a, agg(group(x a), f)⟩
-    collect(a : β ⟶ γ, c : β ⟶ δ, x : ν ⟶ β) : ν ⟶ γ×[δ] ≜ aggregate(a, F(x c), x)
-    valueCounts(a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ γ×ν ≜ aggregate(a, length, x)
-    countDistinct(x : ν ⟶ β) : 1 ⟶ ν ≜ count(distinct(x))
+    aggregate(a : B ⟶ C, f : [N] ⟶ D, x : N ⟶ B) : N ⟶ C×D ≜ ⟨firstOcc(x a) x a, agg(group(x a), f)⟩
+    collect(a : B ⟶ C, c : B ⟶ D, x : N ⟶ B) : N ⟶ C×[D] ≜ aggregate(a, F(x c), x)
+    valueCounts(a : B ⟶ C, x : N ⟶ B) : N ⟶ C×N ≜ aggregate(a, length, x)
+    countDistinct(x : N ⟶ B) : 1 ⟶ N ≜ count(distinct(x))
     -- the most frequent value; among ties the first to occur (`idesc` is stable)
-    mode(a : β ⟶ γ, x : ν ⟶ β) : 1 ⟶ γ ≜ summarize(at(0), s) s where s ≜ idesc(valueCounts(a, x) π₂) valueCounts(a, x) π₁
+    mode(a : B ⟶ C, x : N ⟶ B) : 1 ⟶ C ≜ summarize(at(0), s) s where s ≜ idesc(valueCounts(a, x) π₂) valueCounts(a, x) π₁
 
 /-! Real-valued statistics (q's names), never an integer quotient, each generic over the float object `φ` its result
     lives in, which the expected type at each use fixes: values are cast to `φ` before they are summed or multiplied,
@@ -41,34 +41,34 @@ rel_program frameStat where
     -- on the array of a column's values, like prim `sum`: `summarize(F(c) avg, c)` for a column,
     -- `aggregate(a, F(x c) avg, x)` per group. Values are cast to `φ` once, here and in `cov`: a sum or product in
     -- the column's own object would leave it (a bounded one) or be an integer (q's `avg` of longs is a float)
-    avg : [γ] ⟶ φ ≜ F(𝟙 $ φ) ⟨sum, length $ φ⟩%
+    avg : [C] ⟶ F ≜ F(𝟙 $ F) ⟨sum, length $ F⟩%
     -- `var` and `svar` are `cov`, `scov` of a column with itself; `scov` scales by n/(n−1), none at one row
-    cov : [γ×γ] ⟶ φ ≜ F(⟨π₁ $ φ, π₂ $ φ⟩) ⟨F(times 𝟙(φ)) avg 𝟙(φ), ⟨F(π₁) avg 𝟙(φ), F(π₂) avg 𝟙(φ)⟩times⟩minus
-    scov : [γ×γ] ⟶ φ ≜ ⟨cov 𝟙(φ), ⟨length $ φ, drop({(∗,1)}) length $ φ⟩%⟩times
-    var : [γ] ⟶ φ ≜ F(⟨𝟙, 𝟙⟩) cov
-    svar : [γ] ⟶ φ ≜ F(⟨𝟙, 𝟙⟩) scov
-    dev : [γ] ⟶ φ ≜ var 𝟙(φ) sqrt
-    sdev : [γ] ⟶ φ ≜ svar 𝟙(φ) sqrt
+    cov : [C×C] ⟶ G ≜ F(⟨π₁ $ G, π₂ $ G⟩) ⟨F(times 𝟙(G)) avg 𝟙(G), ⟨F(π₁) avg 𝟙(G), F(π₂) avg 𝟙(G)⟩times⟩minus
+    scov : [C×C] ⟶ F ≜ ⟨cov 𝟙(F), ⟨length $ F, drop({(∗,1)}) length $ F⟩%⟩times
+    var : [C] ⟶ F ≜ F(⟨𝟙, 𝟙⟩) cov
+    svar : [C] ⟶ F ≜ F(⟨𝟙, 𝟙⟩) scov
+    dev : [C] ⟶ F ≜ var 𝟙(F) sqrt
+    sdev : [C] ⟶ F ≜ svar 𝟙(F) sqrt
     -- q calls it `cor`; named `corr` because the prelude's `cor` is already the coreflexive of a relation's pairs
-    corr : [γ×γ] ⟶ φ ≜ ⟨cov 𝟙(φ), ⟨F(π₁) dev 𝟙(φ), F(π₂) dev 𝟙(φ)⟩times⟩%
+    corr : [C×C] ⟶ G ≜ ⟨cov 𝟙(G), ⟨F(π₁) dev 𝟙(G), F(π₂) dev 𝟙(G)⟩times⟩%
     -- skewness, population (DataHaskell's `skewness'`, g1 = m3/m2^1.5): m3 = E[x³] − 3μσ² − μ³ over σ²·σ; each value
     -- is cast to `φ` before it is cubed, never a cube in γ
-    skewness : [γ] ⟶ φ ≜ ⟨⟨F(𝟙 $ φ ⟨⟨𝟙, 𝟙⟩times, 𝟙⟩times 𝟙(φ)) avg 𝟙(φ), ⟨avg 𝟙(φ), ⟨⟨var 𝟙(φ), ⟨var 𝟙(φ), var 𝟙(φ)⟩plus⟩plus, ⟨avg 𝟙(φ), avg 𝟙(φ)⟩times⟩plus⟩times⟩minus, ⟨var 𝟙(φ), dev 𝟙(φ)⟩times⟩%
+    skewness : [C] ⟶ F ≜ ⟨⟨F(𝟙 $ F ⟨⟨𝟙, 𝟙⟩times, 𝟙⟩times 𝟙(F)) avg 𝟙(F), ⟨avg 𝟙(F), ⟨⟨var 𝟙(F), ⟨var 𝟙(F), var 𝟙(F)⟩plus⟩plus, ⟨avg 𝟙(F), avg 𝟙(F)⟩times⟩plus⟩times⟩minus, ⟨var 𝟙(F), dev 𝟙(F)⟩times⟩%
     -- the position h = p·(n−1) on `c` sorted (DataHaskell's `quantiles'` and `quantilesOrd'`), none unless 0 ≤ p ≤ 1
-    quantilePos(p : 1 ⟶ φ, c : ν ⟶ γ) : 1 ⟶ φ ≜ dom(⟨lo, p⟩ cor(≤)) dom(⟨p, hi⟩ cor(≤)) ⟨p, ⟨count(c) $ φ, hi⟩minus⟩times where hi ≜ {(∗,1.0)}, lo ≜ {(∗,0.0)}
+    quantilePos(p : 1 ⟶ F, c : N ⟶ C) : 1 ⟶ F ≜ dom(⟨lo, p⟩ cor(≤)) dom(⟨p, hi⟩ cor(≤)) ⟨p, ⟨count(c) $ F, hi⟩minus⟩times where hi ≜ {(∗,1.0)}, lo ≜ {(∗,0.0)}
     -- linear interpolation (DataHaskell `quantiles'`, polars "linear"): at h on `c` sorted, the rows `i` with
     -- |i − h| < 1 weighted 1 − |i − h|, i.e. lower + frac·(upper − lower); q's `med` is p = 0.5
-    quantile(p : 1 ⟶ φ, c : ν ⟶ γ) : 1 ⟶ φ ≜ summarize(F(q) sum, q) where hi ≜ {(∗,1.0)}, lo ≜ {(∗,0.0)}, d ≜ ⟨dom(c) $ φ, ⊤ quantilePos(p, c)⟩minus, w ≜ ⟨⊤ hi, ⟨d, ⟨⊤ lo, d⟩minus⟩max⟩minus, q ≜ dom(⟨⊤ lo, w⟩ cor(<)) ⟨w, sortBy(𝟙, c) $ φ⟩times
+    quantile(p : 1 ⟶ G, c : N ⟶ C) : 1 ⟶ G ≜ summarize(F(q) sum, q) where hi ≜ {(∗,1.0)}, lo ≜ {(∗,0.0)}, d ≜ ⟨dom(c) $ G, ⊤ quantilePos(p, c)⟩minus, w ≜ ⟨⊤ hi, ⟨d, ⟨⊤ lo, d⟩minus⟩max⟩minus, q ≜ dom(⟨⊤ lo, w⟩ cor(<)) ⟨w, sortBy(𝟙, c) $ G⟩times
     -- no interpolation, so any ordered `γ` (DataHaskell `genericPercentile`): the sorted row at position ⌊h⌋, the
     -- position read as an integer `Z` and matched against each row's own position cast to `Z`
-    genericPercentile(p : 1 ⟶ φ, c : ν ⟶ γ) : 1 ⟶ γ ≜ quantilePos(p, c) floor 𝟙(Z) (dom(c) $ Z)° sortBy(𝟙, c)
+    genericPercentile(p : 1 ⟶ F, c : N ⟶ C) : 1 ⟶ C ≜ quantilePos(p, c) floor 𝟙(Z) (dom(c) $ Z)° sortBy(𝟙, c)
     -- per row (x − mean)/std, the sample std as DataHaskell's `variance'` (n − 1); none at one row
-    zScore(c : ν ⟶ γ) : ν ⟶ φ ≜ ⟨⟨c $ φ, ⊤ m⟩minus, ⊤ s⟩% where m ≜ summarize(F(c) avg 𝟙(φ), c), s ≜ summarize(F(c) sdev 𝟙(φ), c)
-    valueProportions(a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ γ×φ ≜ valueCounts(a, x) ⟨π₁, ⟨π₂ $ φ, ⊤ count(x) $ φ⟩%⟩
+    zScore(c : N ⟶ C) : N ⟶ G ≜ ⟨⟨c $ G, ⊤ m⟩minus, ⊤ s⟩% where m ≜ summarize(F(c) avg 𝟙(G), c), s ≜ summarize(F(c) sdev 𝟙(G), c)
+    valueProportions(a : B ⟶ C, x : N ⟶ B) : N ⟶ C×F ≜ valueCounts(a, x) ⟨π₁, ⟨π₂ $ F, ⊤ count(x) $ F⟩%⟩
     -- count, mean, std (pandas: the sample one, null at one row), min, max of a column
-    describe(c : ν ⟶ γ) : 1 ⟶ ν×(φ×((1+φ)×(γ×γ))) ≜ ⟨count(c), ⟨summarize(F(c) avg, c), ⟨tot(summarize(F(c) sdev, c)), ⟨summarize(F(c) Λ(∋) at(0), c), summarize(F(c) Λ(∋) take({(∗,-1)}) at(0), c)⟩⟩⟩⟩
+    describe(c : N ⟶ C) : 1 ⟶ N×(G×((1+G)×(C×C))) ≜ ⟨count(c), ⟨summarize(F(c) avg, c), ⟨tot(summarize(F(c) sdev, c)), ⟨summarize(F(c) Λ(∋) at(0), c), summarize(F(c) Λ(∋) take({(∗,-1)}) at(0), c)⟩⟩⟩⟩
     -- the days from `b` to `a`, at any date object `δ`: each date read as its day count
-    daysBetween(a : ν ⟶ δ, b : ν ⟶ δ) : ν ⟶ Z ≜ ⟨a $ Z, b $ Z⟩minus
+    daysBetween(a : N ⟶ D, b : N ⟶ D) : N ⟶ Z ≜ ⟨a $ Z, b $ Z⟩minus
 
 /-! The random source (`doc/dataframe-design.zh.typ` F8): `rand(s, x)` is splitmix64 (`mix`, `Op.mixWord`) at the
     counter `i + s` of each position `i`, a pure hash, so every definition here is a relation that answers the same
@@ -79,19 +79,19 @@ rel_program frameRand where
     obj Q : f64
     -- the seeded stream (numpy `default_rng(s)`, as a relation, not a stateful object): position `i` to the draw
     -- `mix(i + s)`; it has no domain of its own, so a reader bounds it (`rand`, `Take(n, mkRandom(s))`)
-    mkRandom(s : 1 ⟶ R) : ν ⟶ R ≜ ⟨𝟙 $ R, ⊤ s⟩plus mix
-    rand(s : 1 ⟶ R, x : ν ⟶ β) : ν ⟶ R ≜ dom(x) mkRandom(s)
+    mkRandom(s : 1 ⟶ R) : N ⟶ R ≜ ⟨𝟙 $ R, ⊤ s⟩plus mix
+    rand(s : 1 ⟶ R, x : N ⟶ B) : N ⟶ R ≜ dom(x) mkRandom(s)
     -- the rows in the order of their draws (`iasc` is stable, so equal draws keep position order)
-    shuffle(s : 1 ⟶ R, x : ν ⟶ β) : ν ⟶ β ≜ dom(x) iasc(rand(s, x)) x
-    sample(s : 1 ⟶ R, n : 1 ⟶ ℤ, x : ν ⟶ β) : ν ⟶ β ≜ Take(n, shuffle(s, x))
+    shuffle(s : 1 ⟶ R, x : N ⟶ B) : N ⟶ B ≜ dom(x) iasc(rand(s, x)) x
+    sample(s : 1 ⟶ R, n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ Take(n, shuffle(s, x))
     -- `sample` within each group of `x a` (pandas `groupby(a).sample(n)`): in `shuffle`'s order, the rows whose
     -- count within their group (`sumsBy` of ones, from 1) is at most `n`; one group is `sample`
-    stratifiedSample(s : 1 ⟶ R, n : 1 ⟶ ν, a : β ⟶ γ, x : ν ⟶ β) : ν ⟶ β ≜ dom(y) asc(dom(⟨sumsBy(y a, dom(y) ⊤ one), ⊤ n $ R⟩ cor(≤))) y where y ≜ shuffle(s, x), one ≜ {(∗,1)}
+    stratifiedSample(s : 1 ⟶ R, n : 1 ⟶ N, a : B ⟶ C, x : N ⟶ B) : N ⟶ B ≜ dom(y) asc(dom(⟨sumsBy(y a, dom(y) ⊤ one), ⊤ n $ R⟩ cor(≤))) y where y ≜ shuffle(s, x), one ≜ {(∗,1)}
     -- the rows whose draw is below `p·2^63`, read as `draw div 2^10 < p·2^53` so the draw is an exact `f64`;
     -- `randomRest` is the other rows, so the two split `x`
-    randomSplit(s : 1 ⟶ R, p : 1 ⟶ Q, x : ν ⟶ β) : ν ⟶ β ≜ dom(⟨⟨rand(s, x), ⊤ k⟩div $ Q, ⊤ ⟨p, m⟩times⟩ cor(<)) x where k ≜ {(∗,1024)}, m ≜ {(∗,9007199254740992.0)}
-    randomRest(s : 1 ⟶ R, p : 1 ⟶ Q, x : ν ⟶ β) : ν ⟶ β ≜ (dom(x) − dom(randomSplit(s, p, x))) x
+    randomSplit(s : 1 ⟶ R, p : 1 ⟶ Q, x : N ⟶ B) : N ⟶ B ≜ dom(⟨⟨rand(s, x), ⊤ k⟩div $ Q, ⊤ ⟨p, m⟩times⟩ cor(<)) x where k ≜ {(∗,1024)}, m ≜ {(∗,9007199254740992.0)}
+    randomRest(s : 1 ⟶ R, p : 1 ⟶ Q, x : N ⟶ B) : N ⟶ B ≜ (dom(x) − dom(randomSplit(s, p, x))) x
     -- the fold of each row, `0 … k − 1`
-    kFolds(s : 1 ⟶ R, k : 1 ⟶ R, x : ν ⟶ β) : ν ⟶ R ≜ ⟨rand(s, x), ⊤ k⟩mod
+    kFolds(s : 1 ⟶ R, k : 1 ⟶ R, x : N ⟶ B) : N ⟶ R ≜ ⟨rand(s, x), ⊤ k⟩mod
 
 end Rel.Programs

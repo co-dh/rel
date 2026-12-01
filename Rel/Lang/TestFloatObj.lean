@@ -7,8 +7,8 @@ import Rel.Programs.Prelude
 namespace Rel.Lang.TestFloatObj
 
 rel_program floatG where
-    sw(R : α ⟶ β) : β ⟶ α ≜ R°
-    both(R : α ⟶ β, S : α ⟶ β) : α ⟶ β ≜ R ∩ S
+    sw(R : E ⟶ L) : L ⟶ E ≜ R°
+    both(R : E ⟶ L, S : E ⟶ L) : E ⟶ L ≜ R ∩ S
 
 open floatG Rel.Programs.prelude in
 rel_program floatT where
@@ -94,7 +94,7 @@ rel_program fewPlaceholdersT where
     obj I : i8
     obj J : date
     obj K : datetime
-    g(R : α ⟶ β, S : γ ⟶ δ) : α ⟶ β ≜ R
+    g(R : E ⟶ L, S : M ⟶ O) : E ⟶ L ≜ R
     x : F ⟶ F ≜ {(2.5,1)}
     y : F ⟶ F ≜ g(x, x)
 

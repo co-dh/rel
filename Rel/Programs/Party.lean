@@ -22,8 +22,8 @@ rel_program partyPlan where
     under(B : E ⟶ E) : E ⟶ E ≜ B°*                        -- e and everyone below e
     kids(B : E ⟶ E) : E ⟶ [E] ≜ Λ(B°)
     -- builtin F(r) : [α] ⟶ [β] relates [a₁,…,aₙ] to [b₁,…,bₙ] when every aᵢ r bᵢ (Run/Lang/Elab.lean, `.map`)
-    cost(r : α ⟶ β) : [α] ⟶ β ≜ F(r) sum
-    R(r : α ⟶ β) : [α] ⟶ [α] ≜ cost(r) ≤ cost(r)°
+    cost(r : A ⟶ B) : [A] ⟶ B ≜ F(r) sum
+    R(r : A ⟶ B) : [A] ⟶ [A] ≜ cost(r) ≤ cost(r)°
 
     /- The book's fold ⦇S⦈ (p. 177), : unfold by ⟨𝟙, kids⟩, fold by S, the tree never built. -/
 

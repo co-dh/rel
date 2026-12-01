@@ -21,17 +21,17 @@ rel_program cylinder where
        each position `k` of the first row, is the set `Λ` of the `k`-th components; `ix` relates a row to each
        `(k, x)` with `x` at position `k`. `P` is the power relator of B&dM §5.4 (Egli-Milner). -/
 
-    moves : [α] ⟶ [[α]] ≜ ⟦up, 𝟙, down⟧
-    cp : α×[β] ⟶ [α×β] ≜ Λ(𝟙×∋)    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
-    trans : μ(NE([α])) ⟶ [[α]] ≜ ⦇F(τ), zip F(cons)⦈    -- B&dM p.269: the rows laid out as columns, cut at the shortest
+    moves : [A] ⟶ [[A]] ≜ ⟦up, 𝟙, down⟧
+    cp : A×[B] ⟶ [A×B] ≜ Λ(𝟙×∋)    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
+    trans : μ(NE([A])) ⟶ [[A]] ≜ ⦇F(τ), zip F(cons)⦈    -- B&dM p.269: the rows laid out as columns, cut at the shortest
 
     /- `gen` (table `vec-defn-cyl`): the new column's squares each in front of every candidate path of their three
        neighbours. `⦇gen⦈` and `⦇Q⦈` are folds over the non-empty array of columns, from the last column (one
        one-square path per square, the base case `F(τ τ)`, `F(τ)`) to the first. -/
 
-    gen : [α]×[[[α]]] ⟶ [[[α]]] ≜ (𝟙×(moves trans F(concat)))zip F(cp F(cons))
-    genFold : μ(NE([α])) ⟶ [[[α]]] ≜ ⦇F(τ τ), gen⦈
-    paths : μ(NE([α])) ⟶ [[α]] ≜ genFold concat
+    gen : [A]×[[[A]]] ⟶ [[[A]]] ≜ (𝟙×(moves trans F(concat)))zip F(cp F(cons))
+    genFold : μ(NE([A])) ⟶ [[[A]]] ≜ ⦇F(τ τ), gen⦈
+    paths : μ(NE([A])) ⟶ [[A]] ≜ genFold concat
 
     R : [N] ⟶ [N] ≜ sum ≤ sum°                    -- a path is R-below another when its cost is at most the other's
     Q : [N]×[[N]] ⟶ [[N]] ≜ (𝟙×(moves trans F(est(R))))zip F(cons)
@@ -70,7 +70,7 @@ rel_program cylinder where
     /- B&dM p.182, the three laws behind `cyl_laws`: the greedy path is among the generated (`Qfold_le_genFold`), and a
        cheapest of the rows' cheapest is a cheapest of the laid end to end (`est_concat`, `R` transitive). -/
 
-    theorem estConcat(S : α ⟶ α) if S S ⊑ S then F(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcat_den
+    theorem estConcat(S : A ⟶ A) if S S ⊑ S then F(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcat_den
     test x qFold ⊑ x genFold F(est(R))
     test c F(est(R)) est(R) ⊑ c concat est(R)
 
@@ -83,10 +83,10 @@ rel_program cylinder where
     /- The laws `fusion` cites besides `cons713` and `estConcat`: `×` and `F` are functors, and `moves`, `trans`, `zip`
        are lax natural (a natural function `η` has `F(S) η ⊑ η G(S)`). -/
 
-    theorem prodComp(A : α ⟶ β, B : β ⟶ γ) : (𝟙×A)(𝟙×B) = (𝟙×(A B)) by Rel.Lang.Tm.prodComp_den
-    theorem movesLax(S : α ⟶ β) : F(S) moves ⊑ moves F(F(S)) by Rel.Lang.Tm.movesLax_den
+    theorem prodComp(A : C ⟶ D, B : D ⟶ E) : (𝟙×A)(𝟙×B) = (𝟙×(A B)) by Rel.Lang.Tm.prodComp_den
+    theorem movesLax(S : A ⟶ B) : F(S) moves ⊑ moves F(F(S)) by Rel.Lang.Tm.movesLax_den
     -- stays here: a premise of `fold1Lax` is looked up in the program of the calc (`transNat`), not in `listFix`
-    theorem transW(S : α ⟶ β) : F(S) F(τ) ⊑ F(τ) F(F(S)) := calc
+    theorem transW(S : A ⟶ B) : F(S) F(τ) ⊑ F(τ) F(F(S)) := calc
       F(S) F(τ)
         = := Fcomp(S, τ)
       F(S τ)
@@ -94,7 +94,7 @@ rel_program cylinder where
       F(τ F(S))
         = := Fcomp(τ, F(S))
       F(τ) F(F(S))
-    theorem transS(S : α ⟶ β) : (𝟙×F(F(S))) (F(S)×𝟙) zip F(cons) ⊑ zip F(cons) F(F(S)) := calc
+    theorem transS(S : A ⟶ B) : (𝟙×F(F(S))) (F(S)×𝟙) zip F(cons) ⊑ zip F(cons) F(F(S)) := calc
       (𝟙×F(F(S))) (F(S)×𝟙) zip F(cons)
         = := prodCross(F(S), F(F(S)))
       (F(S)×F(F(S))) zip F(cons)
@@ -106,7 +106,7 @@ rel_program cylinder where
       zip F(cons F(S))
         = := Fcomp(cons, F(S))
       zip F(cons) F(F(S))
-    theorem transNat(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(F(S)) := calc
+    theorem transNat(S : A ⟶ B) : F(F(S)) trans ⊑ trans F(F(S)) := calc
       F(F(S)) trans
         := ≜ trans
       F(F(S)) fold1(F(τ), zip F(cons))
@@ -116,7 +116,7 @@ rel_program cylinder where
       fold1(F(τ), zip F(cons)) F(F(S))
         := ≜ trans
       trans F(F(S))
-    theorem zipLax(S : α ⟶ β) : (𝟙×F(S)) zip ⊑ zip F(𝟙×S) by Rel.Lang.Tm.zipLax_den
+    theorem zipLax(S : A ⟶ B) : (𝟙×F(S)) zip ⊑ zip F(𝟙×S) by Rel.Lang.Tm.zipLax_den
 
     theorem fusion if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then (𝟙×F(est(R)))Q ⊑ gen F(est(R)) := calc
       (𝟙×F(est(R)))Q

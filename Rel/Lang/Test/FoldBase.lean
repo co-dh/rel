@@ -8,8 +8,8 @@ open Rel.Programs.prelude in
 /-- The base of a fold is the relation literal `{(∗,0)} : 1 ⟶ V` (B10c: `length`, `sum` as prelude text): the object
     variable `β` is a number object, its universe the constant's argument, so `sm` at `0…5` is cut to it. -/
 rel_program foldBase where
-    len : [α] ⟶ β ≜ ⦇{(∗,0)}, π₁ succ⦈
-    sm : [β] ⟶ β ≜ ⦇{(∗,0)}, plus⦈
+    len : [A] ⟶ B ≜ ⦇{(∗,0)}, π₁ succ⦈
+    sm : [B] ⟶ B ≜ ⦇{(∗,0)}, plus⦈
     obj N
     obj P = 0…5
     obj M = -3…3

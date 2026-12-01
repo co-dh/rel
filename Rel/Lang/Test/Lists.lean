@@ -109,8 +109,8 @@ rel_program onDemand where
     obj K = {a,b}
     L : K ⟶ [[N]] ≜ {(a,[1 2] [3] [8]),(b,[5] [4 6 7] [9])}
     G : K ⟶ [[N]] ≜ Λ(L∋)
-    R : [α] ⟶ [β] ≜ length ≤(N,N) length°
-    p : [α] ⟶ [α] ≜ dom(length{(1,1)})
+    R : [A] ⟶ [B] ≜ length ≤(N,N) length°
+    p : [A] ⟶ [A] ≜ dom(length{(1,1)})
     print G est(R)
     print G front(R)
     print L filter(p)

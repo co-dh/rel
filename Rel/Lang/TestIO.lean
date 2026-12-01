@@ -562,7 +562,7 @@ rel_program symPolyGenIO where
     obj C : char
     input a : N ⟶ S from csv "/data/tmp/rel-test-io-sympolygen/a.csv"
     dictionary D : S ⟶ [C]
-    lessThan : α ⟶ α ≜ <
+    lessThan : A ⟶ A ≜ <
     lts : N ⟶ N ≜ a lessThan a°
     output lts to csv "/data/tmp/rel-test-io-sympolygen/l.csv"
 
@@ -589,7 +589,7 @@ rel_program symAscGenIO where
     obj C : char
     input a : N ⟶ S from csv "/data/tmp/rel-test-io-symascgen/a.csv"
     dictionary D : S ⟶ [C]
-    numbering(R : α ⟶ β, D : β ⟶ γ) : δ ⟶ β ≜ asc(ran(R))
+    numbering(R : A ⟶ B, D : B ⟶ E) : G ⟶ B ≜ asc(ran(R))
     ns : N ⟶ S ≜ numbering(a, D)
     output ns to csv "/data/tmp/rel-test-io-symascgen/n.csv"
 

@@ -11,6 +11,6 @@ open Rel.Programs.prelude in
 rel_program csp where
     -- AIMA REVISE on every arc of A at once, iterated: AC-3 (arc consistency, Mackworth's algorithm 3): the largest
     -- X ⊑ s with every arc supported
-    AC3(A : α ⟶ α, C : β ⟶ β, s : α ⟶ β) : α ⟶ β ≜ νX : s ∩ (A\(X C))
+    AC3(A : B ⟶ B, C : D ⟶ D, s : B ⟶ D) : B ⟶ D ≜ νX : s ∩ (A\(X C))
 
 end Rel.Programs

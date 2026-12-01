@@ -27,7 +27,7 @@ open Rel.Programs.prelude in
 rel_program generic where
     obj X = {A,B}
     obj N = 0…1
-    sw : α×β ⟶ β×α ≜ ⟨π₂,π₁⟩
+    sw : C×D ⟶ D×C ≜ ⟨π₂,π₁⟩
     print {((A,0),(A,0))}sw
     print {((1,B),(1,B))}sw
 #guard printed generic.prints == ["{((A, 0), (0, A))}", "{((1, B), (B, 1))}"]

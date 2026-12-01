@@ -11,18 +11,18 @@ namespace Rel.Lang.TestGenericNum
 
 open Rel.Programs.prelude in
 rel_program genNumG where
-    avg(a : 1 ⟶ φ, b : 1 ⟶ φ) : 1 ⟶ φ ≜ ⟨a, b⟩%
-    half(a : 1 ⟶ φ) : 1 ⟶ φ ≜ ⟨a, {(∗,2)}⟩%
-    root(a : 1 ⟶ φ) : 1 ⟶ φ ≜ a sqrt
-    to(a : 1 ⟶ φ) : 1 ⟶ ψ ≜ a $ ψ
-    daysBetween(a : ν ⟶ δ, b : ν ⟶ δ) : ν ⟶ ζ ≜ ⟨a $ ζ, b $ ζ⟩minus
+    avg(a : 1 ⟶ H, b : 1 ⟶ H) : 1 ⟶ H ≜ ⟨a, b⟩%
+    half(a : 1 ⟶ H) : 1 ⟶ H ≜ ⟨a, {(∗,2)}⟩%
+    root(a : 1 ⟶ H) : 1 ⟶ H ≜ a sqrt
+    to(a : 1 ⟶ H) : 1 ⟶ Y ≜ a $ Y
+    daysBetween(a : O ⟶ H, b : O ⟶ H) : O ⟶ A ≜ ⟨a $ A, b $ A⟩minus
 
 -- the day count at an object the library declares, the variable `δ` only cast from: its constant is built with `δ`
 -- at `.long`, and a call at a date object builds the expansion
 open Rel.Programs.prelude in
 rel_program genNumZ where
     obj Z
-    daysZ(a : ν ⟶ δ, b : ν ⟶ δ) : ν ⟶ Z ≜ ⟨a $ Z, b $ Z⟩minus
+    daysZ(a : O ⟶ H, b : O ⟶ H) : O ⟶ Z ≜ ⟨a $ Z, b $ Z⟩minus
 
 open Rel.Programs.prelude genNumG genNumZ in
 rel_program genNumT where
@@ -70,7 +70,7 @@ rel_program lenT where
 
 open Rel.Programs.prelude in
 rel_program wsumG where
-    wsum(p : β ⟶ β) : [β] ⟶ ψ ≜ positions(p) sum $ ψ
+    wsum(p : B ⟶ B) : [B] ⟶ Y ≜ positions(p) sum $ Y
 
 open Rel.Programs.prelude wsumG in
 rel_program wsumT where
@@ -101,7 +101,7 @@ rel_program openCheckT where
 open Rel.Programs.prelude in
 rel_program avgGG where
     obj Z
-    avgG : [Z] ⟶ φ ≜ ⟨sum $ φ, length $ φ⟩%
+    avgG : [Z] ⟶ H ≜ ⟨sum $ H, length $ H⟩%
 
 open Rel.Programs.prelude avgGG in
 rel_program avgGT where
@@ -133,9 +133,9 @@ rel_program avgGOpen where
 -- definition (`g`) likewise
 open Rel.Programs.prelude in
 rel_program sumGG where
-    sumT(x : ν ⟶ [φ]) : ν ⟶ φ ≜ x sum
-    sumN(x : ν ⟶ [ψ]) : ν ⟶ ψ ≜ sumT(x)
-    avgS : [φ] ⟶ φ ≜ ⟨sum, length $ φ⟩%
+    sumT(x : O ⟶ [H]) : O ⟶ H ≜ x sum
+    sumN(x : O ⟶ [Y]) : O ⟶ Y ≜ sumT(x)
+    avgS : [H] ⟶ H ≜ ⟨sum, length $ H⟩%
 
 open Rel.Programs.prelude sumGG in
 rel_program sumGT where
@@ -161,7 +161,7 @@ rel_program sumGT where
 -- refused at that use, naming it (dataframe request 12)
 open Rel.Programs.prelude in
 rel_program litGG where
-    inc(a : 1 ⟶ φ) : 1 ⟶ φ ≜ ⟨a, {(∗,0.5)}⟩plus
+    inc(a : 1 ⟶ H) : 1 ⟶ H ≜ ⟨a, {(∗,0.5)}⟩plus
 
 open Rel.Programs.prelude litGG in
 rel_program litGT where
@@ -190,7 +190,7 @@ rel_program litGN where
 open Rel.Programs.prelude Rel.Programs.frame in
 rel_program sumLitG where
     obj Z : i64
-    s(p : 1 ⟶ φ, c : ν ⟶ γ) : 1 ⟶ φ ≜ summarize(F(q) sum, q) where h ≜ dom(⟨{(∗,0)} $ φ, p⟩ cor(≤)) p, q ≜ ⟨c $ φ, ⊤ h⟩minus
+    s(p : 1 ⟶ H, c : O ⟶ C) : 1 ⟶ H ≜ summarize(F(q) sum, q) where h ≜ dom(⟨{(∗,0)} $ H, p⟩ cor(≤)) p, q ≜ ⟨c $ H, ⊤ h⟩minus
 
 open Rel.Programs.prelude Rel.Programs.frame sumLitG in
 rel_program sumLitT where

@@ -28,7 +28,7 @@ rel_program edit where
     base : 1 ⟶ [A]×[A] ≜ ⟨nil,nil⟩                -- ([],[])
     step : ([A]×[A])×(A+(A+A)) ⟶ [A]×[A] ≜ ⟨⟨π₁π₁,π₂cpy°⟩snoc,⟨π₁π₂,π₂cpy°⟩snoc⟩ ∪ ⟨⟨π₁π₁,π₂del°⟩snoc,π₁π₂⟩ ∪ ⟨π₁π₁,⟨π₁π₂,π₂ins°⟩snoc⟩
     edit : [A+(A+A)] ⟶ [A]×[A] ≜ Es⦇base, step⦈   -- edit ≜ ⦇base,step⦈, on the sequences Es
-    R : [α] ⟶ [β] ≜ length ≤(N,N) length°         -- R ≜ length ≤ length°, run on the pairs est compares
+    R : [B] ⟶ [C] ≜ length ≤(N,N) length°         -- R ≜ length ≤ length°, run on the pairs est compares
     spec : [A]×[A] ⟶ [A+(A+A)] ≜ DΛ(edit°)est(R)  -- Λ(edit°) est(R): a shortest sequence of each pair
 
     /- The tabulation (09:596-610) read left to right: the book's columns hold the edits of the suffixes of `x` and
@@ -47,7 +47,7 @@ rel_program edit where
     /- `bmin(R)(p,q)` is `p` when `p` is shorter than or equal to `q`, else `q`; `R` is `length ≤ length°` (p.267,
        `bmin r = cond r (outl, outr)`). -/
 
-    bmin : [α]×[α] ⟶ [α] ≜ q π₁ ∪ (π₂ − (q π₂)) where q ≜ dom(⟨π₁length,π₂length⟩(𝟙(N×N) ∩ (π₁ ≤ π₂°)))   -- bmin(R)(p,q): p if p R q, else q
+    bmin : [B]×[B] ⟶ [B] ≜ q π₁ ∪ (π₂ − (q π₂)) where q ≜ dom(⟨π₁length,π₂length⟩(𝟙(N×N) ∩ (π₁ ≤ π₂°)))   -- bmin(R)(p,q): p if p R q, else q
 
     /- `ne` is the test "otherwise" of `step` (p.229, `a ≠ b`); the book has no name for it. -/
 

@@ -49,8 +49,8 @@ rel_program sudokupc where
     s : Cell ⟶ D ≜ AC3(peer, ≠, s₀)
 
     K₀ : Cell×D ⟶ Cell×D ≜ cor(s₀) ∼((peer×𝟙) ∪ (𝟙×≠)) cor(s₀)       -- live points, not (a peer with the same digit, or the same cell with another digit)
-    sup(X : α×β ⟶ α×β) : (α×β)×α ⟶ α×β ≜ π₁X ∩ (π₂π₁°)             -- (u,m) ↦ w: u X w and w lies in cell m
-    pc(X : α×β ⟶ α×β) : α×β ⟶ α×β ≜ π₁\(sup(X) X)                  -- u ↦ v: for every m some w in m with u X w X v
+    sup(X : A×B ⟶ A×B) : (A×B)×A ⟶ A×B ≜ π₁X ∩ (π₂π₁°)             -- (u,m) ↦ w: u X w and w lies in cell m
+    pc(X : A×B ⟶ A×B) : A×B ⟶ A×B ≜ π₁\(sup(X) X)                  -- u ↦ v: for every m some w in m with u X w X v
     K : Cell×D ⟶ Cell×D ≜ νX : K₀ ∩ pc(X)                           -- the largest X ⊑ K₀ with every pair witnessed at every cell
     s' : Cell ⟶ D ≜ π₁°(K ∩ 𝟙)π₂                                    -- the digits left: the diagonal of K
 

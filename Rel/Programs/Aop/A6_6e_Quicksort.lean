@@ -8,16 +8,16 @@ namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program aopA6_6e_Quicksort where
     -- p.154 join(x,a,y) = x ⧺ [a] ⧺ y, on the left-nested triple `([α]×α)×[α]`
-    join : ([α]×α)×[α] ⟶ [α] ≜ (snoc×𝟙)cat
+    join : ([A]×A)×[A] ⟶ [A] ≜ (snoc×𝟙)cat
     -- p.155 check'(R): (x,a,y) with b R a for every b in x and a R b for every b in y (R a parameter, not only ≤)
-    check'(R : α ⟶ α) : ([α]×α)×[α] ⟶ ([α]×α)×[α] ≜ dom(π₁⟨π₂,π₁⟩cor(R°/∋)) ∩ dom(⟨π₁π₂,π₂⟩cor(R/∋))
+    check'(R : A ⟶ A) : ([A]×A)×[A] ⟶ ([A]×A)×[A] ≜ dom(π₁⟨π₂,π₁⟩cor(R°/∋)) ∩ dom(⟨π₁π₂,π₂⟩cor(R/∋))
     -- p.378 join_perm
     theorem joinPerm : join perm = ((perm×𝟙)×perm) join perm by Rel.Lang.Tm.joinPerm_den
     -- p.155 check'_perm
-    theorem checkPerm(R : α ⟶ α) : check'(R) ((perm×𝟙)×perm) = ((perm×𝟙)×perm) check'(R) by Rel.Lang.Tm.checkPerm_den  -- Freyd.Alg.RelSet.Sort.check'_perm, 06-recursive.typ:390
+    theorem checkPerm(R : A ⟶ A) : check'(R) ((perm×𝟙)×perm) = ((perm×𝟙)×perm) check'(R) by Rel.Lang.Tm.checkPerm_den  -- Freyd.Alg.RelSet.Sort.check'_perm, 06-recursive.typ:390
     -- p.155 base(a) = ([], a, [])
-    base : α ⟶ ([α]×α)×[α] ≜ ⟨⟨nil,𝟙⟩,nil⟩
-    theorem splitBase(R : α ⟶ α) : base ⊑ τ perm join° check'(R) by Rel.Lang.Tm.splitBase_den  -- Freyd.Alg.RelSet.Sort.split_base, 06-recursive.typ:422
+    base : A ⟶ ([A]×A)×[A] ≜ ⟨⟨nil,𝟙⟩,nil⟩
+    theorem splitBase(R : A ⟶ A) : base ⊑ τ perm join° check'(R) by Rel.Lang.Tm.splitBase_den  -- Freyd.Alg.RelSet.Sort.split_base, 06-recursive.typ:422
 
 -- not ported: flatten_ordered (06-recursive.typ:354), quicksort (342): element ∀ over `tree A` (`flatten`, `inordered`, `check`, `fork` are folds over the recursive datatype `tree A ::= null | fork(tree A, A, tree A)`, which rel does not have)
 -- not ported: check_flatten (366), split_proviso (401): `flatten`/`check`/`fork` are over `tree A`

@@ -9,9 +9,9 @@ namespace Rel.Lang.TestGenericLit
 
 open Rel.Programs.prelude in
 rel_program genLitG where
-    inc(x : 1 ⟶ ν) : 1 ⟶ ν ≜ ⟨x, {(∗,1)}⟩ plus
-    quantile(p : 1 ⟶ ν, d : 1 ⟶ ν, a : ν ⟶ ν, x : ν ⟶ ν) : 1 ⟶ ν ≜ ⟨p, d⟩ plus a x
-    percentile(p : 1 ⟶ ν, a : ν ⟶ ν, x : ν ⟶ ν) : 1 ⟶ ν ≜ quantile(p, {(∗,100)}, a, x)
+    inc(x : 1 ⟶ O) : 1 ⟶ O ≜ ⟨x, {(∗,1)}⟩ plus
+    quantile(p : 1 ⟶ O, d : 1 ⟶ O, a : O ⟶ O, x : O ⟶ O) : 1 ⟶ O ≜ ⟨p, d⟩ plus a x
+    percentile(p : 1 ⟶ O, a : O ⟶ O, x : O ⟶ O) : 1 ⟶ O ≜ quantile(p, {(∗,100)}, a, x)
 
 open Rel.Programs.prelude genLitG in
 rel_program genLitNT where

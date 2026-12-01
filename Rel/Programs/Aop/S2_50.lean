@@ -10,6 +10,6 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopS2_50 where
-    theorem interZero(R : α ⟶ β) : R ∩ 𝟘 = 𝟘 by Rel.Lang.Tm.inter_zero_den  -- Freyd.Alg.inter_zero, 00-laws.typ:180
+    theorem interZero(R : A ⟶ B) : R ∩ 𝟘 = 𝟘 by Rel.Lang.Tm.inter_zero_den  -- Freyd.Alg.inter_zero, 00-laws.typ:180
 
 end Rel.Programs

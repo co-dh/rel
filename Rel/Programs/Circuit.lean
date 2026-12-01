@@ -20,10 +20,10 @@ rel_program circuit where
     /- An array has no universe, so the adder's inputs are built: every bit put in front of each array, three times
        from the empty one, gives the eight arrays of three bits. -/
 
-    ins : [α] ⟶ [α] ≜ ⟨⊤,𝟙⟩cons                    -- each element of α put in front
+    ins : [A] ⟶ [A] ≜ ⟨⊤,𝟙⟩cons                    -- each element of α put in front
     I : [B] ⟶ [B] ≜ ran(nil ins ins ins)           -- the adder's inputs: the arrays of three bits
 
-    q : [α] ⟶ α×α ≜ ⟨at(0),at(1)⟩                  -- the first two inputs
+    q : [A] ⟶ A×A ≜ ⟨at(0),at(1)⟩                  -- the first two inputs
     x₂ : [B] ⟶ B×B ≜ ⟨q xor,at(2)⟩                 -- their xor, and the third input
     add : [B] ⟶ B×B ≜ I⟨x₂ xor,⟨q∧,x₂∧⟩∨⟩         -- (sum, carry)
     p : B ⟶ B×B ≜ ⟨{(0,0)},{(0,1)}⟩               -- the point (0,1) at the bit 0

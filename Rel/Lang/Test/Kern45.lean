@@ -97,7 +97,7 @@ rel_program sumFold where
     obj M = -3…3
     a : M ⟶ [M] ≜ {(1,3 3 -3),(2,3 -3 3),(3,[])}
     s : M ⟶ M ≜ a sum
-    g(R : α ⟶ [β]) : α ⟶ β ≜ R sum
+    g(R : A ⟶ [B]) : A ⟶ B ≜ R sum
     t : M ⟶ M ≜ g(a)
     -- the rows worked by hand: from the start, `3 3 -3` gives 3, 6 (dropped); `3 -3 3` gives 3, 0, 3; `[]` gives 0
     test s = {(2,3),(3,0)}

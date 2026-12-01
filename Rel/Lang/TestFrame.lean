@@ -18,7 +18,7 @@ rel_program frameSpec where
     obj N = 0…40
     x : 1 ⟶ [K×N] ≜ {(∗,(B,5) (A,3) (B,5) (C,1) (A,7) (C,2) (B,1) (A,3))}
     big : N ⟶ N ≜ dom(>{(2,∗)})
-    sel(k : γ ⟶ K) : K×[γ] ⟶ [γ] ≜ strₗ filter(cor(k°)) F(π₂)
+    sel(k : C ⟶ K) : K×[C] ⟶ [C] ≜ strₗ filter(cor(k°)) F(π₂)
     out : 1 ⟶ [K×N] ≜ x filter(dom(π₂ big)) Λ(⟨∋π₁, 𝟙⟩⟨π₁, sel(π₁)⟩) F(𝟙 × (F(π₂) sum))
 
 open Rel.Programs.prelude in

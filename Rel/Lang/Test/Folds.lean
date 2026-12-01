@@ -62,7 +62,7 @@ rel_program objVars where
     obj X = {A,B,C}
     obj N = {x,y,z}
     obj K = 0…2
-    uq(R : α ⟶ β) : α ⟶ β ≜ R ∩ (R°\𝟙)
+    uq(R : A ⟶ B) : A ⟶ B ≜ R ∩ (R°\𝟙)
     uX(R : X ⟶ N) : X ⟶ N ≜ R ∩ (R°\𝟙)
     uN(R : N ⟶ X) : N ⟶ X ≜ R ∩ (R°\𝟙)
     R₁ : X ⟶ N ≜ {(A,x),(A,y),(B,z)}
@@ -71,7 +71,7 @@ rel_program objVars where
     b₁ : X ⟶ N ≜ uX(R₁)
     a₂ : N ⟶ X ≜ uq(R₂)
     b₂ : N ⟶ X ≜ uN(R₂)
-    d(R : α ⟶ α) : α ⟶ α ≜ R ∩ (R°\𝟙)
+    d(R : A ⟶ A) : A ⟶ A ≜ R ∩ (R°\𝟙)
     F₀ : X ⟶ X ≜ {(A,B),(A,C)}
     F₁ : X ⟶ X ≜ {(A,B),(B,C)}
     F₂ : X ⟶ X ≜ {(A,A),(B,A),(B,B),(C,A)}
@@ -103,9 +103,9 @@ rel_program estConv where
     rating : E ⟶ N ≜ {(a,3),(b,7),(c,2)}
     H : E ⟶ [E] ≜ {(a,a b),(a,b c),(a,a c),(b,b c),(b,a b)}
     Hn : N ⟶ N ≜ {(1,3),(1,5),(2,4),(2,9)}
-    cost(r : α ⟶ β) : [α] ⟶ β ≜ F(r)sum
-    R(r : α ⟶ β) : [α] ⟶ [α] ≜ cost(r) ≤ cost(r)°
-    Rc(r : α ⟶ β) : [α] ⟶ [α] ≜ cost(r) ≥ cost(r)°
+    cost(r : A ⟶ B) : [A] ⟶ B ≜ F(r)sum
+    R(r : A ⟶ B) : [A] ⟶ [A] ≜ cost(r) ≤ cost(r)°
+    Rc(r : A ⟶ B) : [A] ⟶ [A] ≜ cost(r) ≥ cost(r)°
     c₀ : [E] ⟶ N ≜ F(rating)sum
     R₀ : [E] ⟶ [E] ≜ c₀ ≤ c₀°
     R₀c : [E] ⟶ [E] ≜ c₀ ≥ c₀°

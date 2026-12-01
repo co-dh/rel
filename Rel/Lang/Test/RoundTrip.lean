@@ -69,7 +69,7 @@ open Rel.Programs.prelude in
 /-- Lean keywords as Rel names in a program, bare: one defined (`do`), one used (`prefix`); a Lean command that starts
     with a keyword (`example`) still ends the program. -/
 rel_program kwNames where
-    do : [α] ⟶ [α] ≜ suffix prefix
+    do : [A] ⟶ [A] ≜ suffix prefix
 example : True := trivial
 
 

@@ -9,12 +9,12 @@ namespace Rel.Lang.TestGenericN
 
 open Rel.Programs.prelude Rel.Programs.frame in
 rel_program genericG where
-    lenL(x : 1 ⟶ [α]) : 1 ⟶ ν ≜ x length
-    lenL2(x : 1 ⟶ [α]) : 1 ⟶ ν ≜ lenL(x)
-    sm(x : ν ⟶ ν) : 1 ⟶ ν ≜ summarize(F(x) sum, x)
-    len2(x : ν ⟶ β) : 1 ⟶ ν ≜ agg((dom(x) ⊤)°, length)
-    cnt(x : ν ⟶ β) : 1 ⟶ ν ≜ count(x)
-    rk(p : ν ⟶ ν) : ν ⟶ ν ≜ p Λ(> p) length
+    lenL(x : 1 ⟶ [A]) : 1 ⟶ O ≜ x length
+    lenL2(x : 1 ⟶ [A]) : 1 ⟶ O ≜ lenL(x)
+    sm(x : O ⟶ O) : 1 ⟶ O ≜ summarize(F(x) sum, x)
+    len2(x : O ⟶ B) : 1 ⟶ O ≜ agg((dom(x) ⊤)°, length)
+    cnt(x : O ⟶ B) : 1 ⟶ O ≜ count(x)
+    rk(p : O ⟶ O) : O ⟶ O ≜ p Λ(> p) length
 
 open Rel.Programs.prelude Rel.Programs.frame genericG in
 rel_program genericNT where

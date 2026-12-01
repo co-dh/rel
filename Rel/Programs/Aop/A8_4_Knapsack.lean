@@ -12,9 +12,9 @@ open Rel.Programs.prelude in
 rel_program aopA8_4_Knapsack where
     obj N = 0…60                                  -- values, weights and their totals
 
-    value : [α×β] ⟶ α ≜ F(π₁)sum                  -- value ≜ sum list(val): the total value of a packing
-    weight : [α×β] ⟶ β ≜ F(π₂)sum                 -- weight ≜ sum list(wt): its total weight
-    R : [N×α] ⟶ [N×β] ≜ value ≥ value°           -- more valuable
+    value : [A×B] ⟶ A ≜ F(π₁)sum                  -- value ≜ sum list(val): the total value of a packing
+    weight : [A×B] ⟶ B ≜ F(π₂)sum                 -- weight ≜ sum list(wt): its total weight
+    R : [N×A] ⟶ [N×B] ≜ value ≥ value°           -- more valuable
     Q : [N×N] ⟶ [N×N] ≜ R ∩ (weight ≤ weight°)    -- more valuable and no heavier
 
     -- Freyd.Alg.RelSet.Knapsack.knap_mono_drop, 08-thinning.typ:686: `(Q×𝟙) π₁ ⊑ π₁ Q`, dropping the head cannot undo `Q`

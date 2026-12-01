@@ -87,7 +87,7 @@ rel_program infixes where
     w : N×N ⟶ N×N ≜ {((2,3),(2,3)),((4,1),(4,1))}
     print w (π₁ + π₂)
     test w (π₁ + π₂) = w⟨π₁,π₂⟩plus
-    _≼_(R : α ⟶ β, S : β ⟶ α) : α ⟶ β ≜ R ∩ S°
+    _≼_(R : A ⟶ B, S : B ⟶ A) : A ⟶ B ≜ R ∩ S°
     print {(1,1),(2,2)}(≤ ≼ ≤)
     print {(1,1)}(≤ ≼ ≤ ∪ <)
     print {(1,1)}(< ∪ 𝟙(N) ≼ ≤)

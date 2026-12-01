@@ -19,8 +19,8 @@ rel_program selsort where
     z : 1 ⟶ [N] ≜ {(∗,5 4 3 2 1)}
     e : 1 ⟶ [N] ≜ nil                             -- the empty array
 
-    ok : [α]×α ⟶ [α]×α ≜ ⟨π₂,π₁⟩cor(≥/∋)⟨π₂,π₁⟩   -- (xs, a) with every element of xs ≤ a (Lean `ok`, read from the end)
-    select : [α] ⟶ [α]×α ≜ perm snoc° ok          -- Lean `selectC` on snoc: y⧺[a] a permutation of x, a ≥ every element of y
+    ok : [A]×A ⟶ [A]×A ≜ ⟨π₂,π₁⟩cor(≥/∋)⟨π₂,π₁⟩   -- (xs, a) with every element of xs ≤ a (Lean `ok`, read from the end)
+    select : [A] ⟶ [A]×A ≜ perm snoc° ok          -- Lean `selectC` on snoc: y⧺[a] a permutation of x, a ≥ every element of y
 
     /- The converse of a fold needs the arrays it folds: `C`, every rearrangement of an input. -/
 

@@ -35,8 +35,8 @@ rel_program fusedMT where
 
 open Rel.Programs.prelude in
 rel_program fusedG where
-    lenG(x : 1 ⟶ [α]) : 1 ⟶ ν ≜ x length
-    sumG(x : 1 ⟶ [ν]) : 1 ⟶ ν ≜ x sum
+    lenG(x : 1 ⟶ [A]) : 1 ⟶ N ≜ x length
+    sumG(x : 1 ⟶ [N]) : 1 ⟶ N ≜ x sum
 
 /-! The same rows inside constants generic over their target `ν`, called at `M` (the constant built with `ν` an
     initial segment, `formKey`'s `seg`), and at `Q = 1…5`, not one: there the definition's fold base `0` is a literal

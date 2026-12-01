@@ -6,7 +6,7 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program aopA5_5 where
-    theorem foldCancel(e : 1 ⟶ β, S : β×α ⟶ β) : ⦇e, S⦈ = nil°e ∪ (snoc°(⦇e, S⦈×𝟙)S) by Rel.Lang.Tm.fold_cancel_den  -- Freyd.Alg.relCata_cancel, 02-categories.typ:42
+    theorem foldCancel(e : 1 ⟶ B, S : B×A ⟶ B) : ⦇e, S⦈ = nil°e ∪ (snoc°(⦇e, S⦈×𝟙)S) by Rel.Lang.Tm.fold_cancel_den  -- Freyd.Alg.relCata_cancel, 02-categories.typ:42
 
 
 -- the list instance: `α = [nil, snoc]`, `⦇e,S⦈` the prelude fold; `relCata_UP` (iff) is `foldCancel` (←) with the prelude's `foldUP` (→)

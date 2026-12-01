@@ -153,7 +153,8 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
 - 字面量的对象：唯一持有它的词的已声明对象；多个对象都持有时，取其中每个作用在该位置上的数值运算（行的 `num`、`succ`、
   算术、`≤`、`<`）都接受的那一个（`Elab.settleLit`，`Pre.nums`），检查的两边一起定。`where` 里输入的表按该输入声明的类型读。
   没有任何已声明 object 装得下的整数字面量，落到一个不列名的 number object（读作 `.long`，与 `at(k)` 相同）。
-- 泛型定义（类型里有对象变量 `φ`）的体里可以写它的对象变量（`x $ φ`）。数动词（`succ` `arith` `≤` `<`、带 `num`
+- 签名里的类型变量是大写拉丁字母（`A` `B` `X'`，一个大写字母加撇号或下标数字），与 `obj NE(A, X)` 的参数、书上 `trans : NPA ← PNA` 同一种名字。大写名在 elaborator 的环境里有同名 `obj` 时是对象，否则是类型变量；由环境判定，与名字长度和写法无关。小写希腊字母写在类型位置报错 `type variables are upper-case (A, B, …); α is the initial-algebra constructor`：`α` 只是初始代数构造子 `Op.alpha`（项位置）。
+- 泛型定义（类型里有对象变量 `A`）的体里可以写它的对象变量（`x $ A`）。数动词（`succ` `arith` `≤` `<`、带 `num`
   约束的 row 如 `sqrt`）与 `$` 的合法性（`numObj`、`castOK`，合起来是 `Elab.numCheck`；它读的数对象表 `Pre.numsAt` 与 `settleLit` 是同一份）在对象变量上不在定义处判定，
   而是记下、在每次使用时判定：
   - 定义处先把每个变量当 `.long` 建一次常量（`Expand.once`）；建不成时，把变量上的这些检查留给使用
@@ -201,7 +202,7 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
 先例后式，`[5 7]` 经 `length` 的定义走一遍：
 
 ```
-length : [α] ⟶ β ≜ ⦇{(∗,0)}, π₁ succ⦈
+length : [A] ⟶ B ≜ ⦇{(∗,0)}, π₁ succ⦈
 ∗ {{(∗,0)}} 0      (0,5) {π₁ succ} 1      (1,7) {π₁ succ} 2      所以 [5 7] {length} 2     // 行 length 读 hi − lo = 2
 ```
 
@@ -210,7 +211,7 @@ length : [α] ⟶ β ≜ ⦇{(∗,0)}, π₁ succ⦈
     每次使用按该对象的 atom 读词（上文「泛型定义体里的数字面量」，`Elab.litTy`、`litCol`）],
     [一切皆关系：`⦇a, S⦈` 的 `a` 本来就是 `1 ⟶ V`（`concat` 的 `nil`）。读数词的只有 `relLit` 一处（DRY）；`0`、`{0}` 这类新形式是第二个读者],
     [`sum : [β] ⟶ β ≜ ⦇{(∗,0)}, plus⦈`：在 `N`、`0…5`、`−3…3`、f64 上与行 `sum` 同值（已用 probe 验证）],
-  [2 数对象变量], [类型里不写 `num`：`β` 是普通对象变量，体里的数动词（`succ`、`plus`、字面量）作用在它上面，它就是数变量，检查留给每次使用
+  [2 数对象变量], [类型里不写 `num`：`B` 是普通对象变量，体里的数动词（`succ`、`plus`、字面量）作用在它上面，它就是数变量，检查留给每次使用
     （上文 `ObjInfo.deferred`、`numCheck`）。universe 只有一条规则：对象变量的 universe 是常量的实参（`uniVar`），由调用处按调用的对象给出。
     行能跑的 atom 仍写在行上（`Prim.num`），由 `useDef` 换上的 `.prim` 节点检查。`build` 只有一条 `.prim` 规则（B10cd 已做）：无 `q` → 行；无 universe（无界）→ 行；初始段或 `r.native` atom → `Prim.cut`；其余（非 atom 的 object、其它 atom）→ 文本 `build δ q`（`Pre.textAt`）；universe 只用来选这三者，不再用来造定义项],
     [文本定义与用户的泛型定义是同一种东西，不能有第二套 universe 读法；旧的 `DfnCut` 每次调用读 `uniPart`、`numU` 造项，就是那第二套，已随 `dfns` 一起删除],
@@ -226,31 +227,31 @@ length : [α] ⟶ β ≜ ⦇{(∗,0)}, π₁ succ⦈
     （`Tm.dom` 等，已是 `.arg (.prim r) R`）。`flat` `foldI` 随之成为可写的名字],
     [`tm-minimal-design` §1.2：构造子须「没有其余构造子组成的项与它同 `den`」，六个都有（下方文本）；「elaborator 内部到处用它」不是留作构造子的理由。
     §7 的归属表已把它们列在「定义 + fused 行」；同文 §6：用户写的永远是定义名],
-    [`dom(R : α ⟶ β) : α ⟶ α ≜ ⟨𝟙,R⟩π₁`：`{(1,7),(1,8)}` 上 `1 {⟨𝟙,R⟩} (1,7) {π₁} 1`，即 `dom(R) = {(1,1)}`],
+    [`dom(R : A ⟶ B) : A ⟶ A ≜ ⟨𝟙,R⟩π₁`：`{(1,7),(1,8)}` 上 `1 {⟨𝟙,R⟩} (1,7) {π₁} 1`，即 `dom(R) = {(1,1)}`],
 )
 
 移入 prelude 的文本（都已在 master 上 elaborate 通过；`dom` `ran` `nil` 写在用到它们的定义之前）：
 
 ```
-dom(R : α ⟶ β) : α ⟶ α ≜ ⟨𝟙,R⟩π₁
-ran(R : α ⟶ β) : β ⟶ β ≜ dom(R°)
-nil : α ⟶ [β] ≜ Λ(𝟘)
-front(Q : β ⟶ β) : [β] ⟶ [β] ≜ Λ(∋ − (∋ (Q − Q°)))
-flat(R : ι ⟶ α×β) : ι×α ⟶ β ≜ ⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂
-foldI(e : ι ⟶ β×β, S : (ι×β)×α ⟶ ι×β) : ι×[α] ⟶ β ≜ (π₁π₁° ∩ (π₂⦇⊤ ran(⟨𝟙,e π₂⟩), S ∩ (π₁π₁π₁°)⦈))π₂
-length : [α] ⟶ β ≜ ⦇{(∗,0)}, π₁ succ⦈
-sum : [β] ⟶ β ≜ ⦇{(∗,0)}, plus⦈
-lt : α×α ⟶ α×α ≜ dom(Λ(π₁ ∪ π₂) at(0) ∩ π₁) − dom(π₁ ∩ π₂)
-asc(P : β ⟶ β) : ν ⟶ β ≜ (dom(P) Λ(> dom(P)) length)°
+dom(R : A ⟶ B) : A ⟶ A ≜ ⟨𝟙,R⟩π₁
+ran(R : A ⟶ B) : B ⟶ B ≜ dom(R°)
+nil : A ⟶ [B] ≜ Λ(𝟘)
+front(Q : B ⟶ B) : [B] ⟶ [B] ≜ Λ(∋ − (∋ (Q − Q°)))
+flat(R : I ⟶ A×B) : I×A ⟶ B ≜ ⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂
+foldI(e : I ⟶ B×B, S : (I×B)×A ⟶ I×B) : I×[A] ⟶ B ≜ (π₁π₁° ∩ (π₂⦇⊤ ran(⟨𝟙,e π₂⟩), S ∩ (π₁π₁π₁°)⦈))π₂
+length : [A] ⟶ B ≜ ⦇{(∗,0)}, π₁ succ⦈
+sum : [B] ⟶ B ≜ ⦇{(∗,0)}, plus⦈
+lt : A×A ⟶ A×A ≜ dom(Λ(π₁ ∪ π₂) at(0) ∩ π₁) − dom(π₁ ∩ π₂)
+asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) length)°
 ```
 
 已定（B10c-q，按原则决定，无需 owner 输入）：
 
 #tbl(c-syn, (auto, 1.2fr, 1.6fr), ([决定], [规则], [理由]),
   [5 不含 `0` 的对象上的初值（Q1 = A）], [字面量只有一条规则：`obj Q = 1…5`、`w : N ⟶ [Q]` 上 `w length`、`w sum` 在该使用处报错
-    `` `length` at this call, where α is Q, β is Q: 0 is not in Q = 1…5 ``，不再是 `𝟘`。`zeroTm` 已随 `dfns` 删除。
-    `length` 的签名不变（`[α] ⟶ β`），不把目标固定为 ℕ],
-    [调用的含义是定义在调用处对象上的展开（上文单态化）：展开 `⦇{(∗,0)}, π₁ succ⦈ : [α] ⟶ Q` 由用户直接写出时就报这个错。
+    `` `length` at this call, where A is Q, B is Q: 0 is not in Q = 1…5 ``，不再是 `𝟘`。`zeroTm` 已随 `dfns` 删除。
+    `length` 的签名不变（`[A] ⟶ B`），不把目标固定为 ℕ],
+    [调用的含义是定义在调用处对象上的展开（上文单态化）：展开 `⦇{(∗,0)}, π₁ succ⦈ : [A] ⟶ Q` 由用户直接写出时就报这个错。
     把泛型体里的字面量切到变量的 universe，是同一段文本在泛型体内为 `𝟘`、体外报错：第二条字面量规则，并把错误换成一张看似合理的空表。
     留 `zeroTm` 是只为两行保留的并行机制。目标固定为 ℕ 不能消去这个问题：`sum : [β] ⟶ β` 的初值在元素对象上，不可能是 ℕ，
     规则仍然要有，有了它 `length` 无需另改；`length` 的目标本来就是自己的变量而不是参数的 universe（`asc` 里是 `ν`，
@@ -267,7 +268,7 @@ asc(P : β ⟶ β) : ν ⟶ β ≜ (dom(P) Λ(> dom(P)) length)°
     （`Den.lean` 的两条 `.call`），所以不需要新的语义],
   [8 带定义的行在哪个 object 上运行（O2，C5）], [`.prim r` 节点带定义调用 `q` 时，按 `num` 变量的 object `o` 选：`o` 是 `r.num` 中、
     不在 `r.native` 中的 atom：行（由定理绑定，再经 universe 规则）；`o` 是 `r.native` 中的 atom：行本身（那里文本不是它的定义）；
-    其它（非 atom 的 object、`num` 之外的 atom）：文本 `build δ q`，失败处由文本报错；对象变量：在每次使用时判定。
+    其它（非 atom 的 object、`num` 之外的 atom）：文本 `build D q`，失败处由文本报错；对象变量：在每次使用时判定。
     不带 `q` 的 `.prim`（elaborator 自建，或没有文本的行）在 `num` 之外仍被拒绝。`cmpRow`：`num` 为有序 atom，`native := floatAtoms`，
     fused 集合即整数存储的 atom（`#guard`），`Tm.lt_row_den`、`Tm.le_row_den` 的前提],
     [决定 3（浮点 `sum`）：行按 atom 限定它的定义，限定写在行上（`Prim.native`），定理前提读同一字段；浮点上 IEEE 的 `<` 与 `Obj.lt`
@@ -708,7 +709,7 @@ index-complete · axioms · noreduce · panic · externs；`syms` 读 `RELK.txt`
 - ✅ cdcb7fc（原：去掉 `Syn`、`Tm.Le`、`Tm.Eqv`、`Hom.den`（`Rel/Lang/Syn.lean`）与 #9；`Tm.Ax` 改为改写引理 `⟦lhs⟧ρ = ⟦rhs⟧ρ`；freyd 需要的范畴在 `relaop` 自建。）`relaop` 在 freyd，不在本仓库，这里没有核对。
 - symmetric division 不加构造子：它是定义 `R/S ∩ (S/R)°`（`Pre.symDiv`），由 `rdiv` `meet` `conv` 组成，表层语法 `R ÷ S`（已完成）。
 - 带参数对象的 relator 不加语法：与 `obj G(A) = …` 同名、每个位置一个参数的定义就是 `G` 的 relator，例 `obj P(A) = [A]` 与
-  `P(S : α ⟶ β) : P(α) ⟶ P(β) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°`（`Rel/Programs/CylinderList.lean`）。有这个定义时不登记导出的 relator
+  `P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°`（`Rel/Programs/CylinderList.lean`）。有这个定义时不登记导出的 relator
   （`pfRelator`）、不以「已定义」拒绝这个名字，`G(S)` 解析到它；它写在 `obj` 行之后，声明时检查参数个数与类型
   `G(A) ⟶ G(B)`（`S : A ⟶ B`，两边解析后比较）。没有这个定义的 `obj` 照旧。理由：书中 `P(A)` 与 `P(R)` 同名；`P` 不是 PF，其 relator 是 Egli-Milner。
   - 这个定义只有在程序同时带着 relator 律（AOP §5.1）的已证 `theorem` 行时才被接受；缺一条，程序不 elaborate，错误信息写出缺的那条律（`Expand.relatorLaws`，行按语法匹配，律中的变量各是该行的不同参数，位置与复合的括号不计，`ran` 按常量认）。律是：
@@ -799,8 +800,8 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     程序自己给出的键上余代数 `hylo(c, h)`（`Party` 的 `kids(B)`、`Quicksort` 的 `c`）仍由 `GenK.hylo` 在键上运行（P10 = X，§8.7）],
     [owner 2026-11-28：用 Vector 的 treetable。Apter,「Treetable: a case-study in q」, Vector 24(4), §2（父向量 `p`，根指向自己）；
     深度列 `d` 不在该文中，是它的 `p scan i` 的长度减 1（§8.7）],
-  [9 lax natural 在程序里], [今天已能说：泛型定义 `φ : G₁(α) ⟶ G₂(α)` 加一条对 `R` 泛型的定理，由 Lean 定理认证，如
-    `theorem prefixLaxNatural(R : α ⟶ β) : F(R) prefix ⊑ prefix F(R) by …`。`α` 与 `α°` 是（严格）自然的：type functor `T(R) ≜ ⦇F(R, 𝟙) α⦈` 满足
+  [9 lax natural 在程序里], [今天已能说：泛型定义 `φ : G₁(A) ⟶ G₂(A)` 加一条对 `R` 泛型的定理，由 Lean 定理认证，如
+    `theorem prefixLaxNatural(R : A ⟶ B) : F(R) prefix ⊑ prefix F(R) by …`。`α` 与 `α°` 是（严格）自然的：type functor `T(R) ≜ ⦇F(R, 𝟙) α⦈` 满足
     `α T(R) = F(R, T(R)) α`（list 一例是已证的 `alphaNatSnoc`），`α°` 由 `F(R°) = F(R)°` 取逆得到。`∋ : [X] ⇝ X` 是 list 这个 type functor `T` 的成员（构造子 `mem`），不由项 3 对 `PF` 的归纳给出；项 3 在复合处引用它。
     `Λ` 把 lax natural `∋ᶠ : F ⇝ id` 变成 `Λ(∋ᶠ) : F ⇝ E`（`T` 上即 `setify = Λ(∋)`），对函数 `f` 严格自然：`F(f) Λ(∋ᶠ) = Λ(∋ᶠ) E(f)`；`τ = Λ(𝟙) : id ⇝ E` 同理],
     [已有的认证定理（索引中名字含 lax、natural）：`prefixLaxNatural` `movesLax` `zipLax` `fold1Lax` `zipNatural`
@@ -863,7 +864,7 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
     [理由：定律才能对一个有名字的 relator 陈述，声明的 `μ(F)` 才有可写的 type functor。代价（步 8）：`Grammar` 加对象参数与 `μ( )`，`PF` 的位置从一个 `X` 改为编号的位置。\
     未取：H　不命名，`F(R)` 用已有的 `×`、`[· inl, · inr]`、`F( )`、`𝟙` 写出],
   [P4 lax natural 的声明形式], [
-    #strong[已定：J]（owner）。陈述形式 `φ : G₁ ⇝ G₂`，展开为包含式 `theorem …(R : α ⟶ β) : G₁(R) φ ⊑ φ G₂(R)`，并可作另一条定理的前提。
+    #strong[已定：J]（owner）。陈述形式 `φ : G₁ ⇝ G₂`，展开为包含式 `theorem …(R : A ⟶ B) : G₁(R) φ ⊑ φ G₂(R)`，并可作另一条定理的前提。
     `G₁` `G₂` 是 P3 = G 声明的名字（J 依赖 G）],
     [理由：泛型定律（lax natural 的复合、`∋ᶠ` 是最大的 lax natural `F ⇝ id`）才有可引用的前提。名字含 lax 的已有 7 条定理是它展开后的形式，陈述不变。\
     未取：I　不加，仍只写展开后的普通定理],
