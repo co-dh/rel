@@ -969,10 +969,11 @@ theorem Tm.lpConv_den {A A' B B' : Obj} {R : Tm A A'} {S : Tm B B'} (ρ : Val) :
   funext z x
   apply propext
   show (Tm.lpMap R S).den ρ x z ↔ _
-  rcases x with a | ⟨a, b⟩ <;> rcases z with c | ⟨c, d⟩ <;>
-    first | rw [Tm.lpMap_inl, Tm.lpMap_inl] | rw [Tm.lpMap_inl, Tm.lpMap_inr] | rw [Tm.lpMap_inr, Tm.lpMap_inl]
-      | rw [Tm.lpMap_inr, Tm.lpMap_inr]
-  all_goals simp [Tm.den, Core.Rel.recip, eq_comm]
+  rcases x with a | ⟨a, b⟩ <;> rcases z with c | ⟨c, d⟩
+  · rw [Tm.lpMap_inl, Tm.lpMap_inl]; simp [Tm.den, Core.Rel.recip, eq_comm]
+  · rw [Tm.lpMap_inl, Tm.lpMap_inr]; simp
+  · rw [Tm.lpMap_inr, Tm.lpMap_inl]; simp
+  · rw [Tm.lpMap_inr, Tm.lpMap_inr]; simp [Tm.den, Core.Rel.recip, eq_comm]
 
 /-- `dom(Λ(L⁺(𝟙,∋))) = 𝟙`: every `L⁺(𝟙,∋)`-image of `x` is in the list of its members tagged. -/
 theorem Tm.cpTotal_den {A B : Obj} (ρ : Val) :

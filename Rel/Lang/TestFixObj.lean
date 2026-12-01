@@ -219,7 +219,7 @@ rel_program defCallCite where
       N(R S ∪ T)°
 
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
-/-- error: line 219, col 5: sqUnder: step at line 222, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le
+/-- error: line 231, col 5: sqUnder: step at line 234, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le
   (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0)), not (Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1)))).le
   (Tm.den ρ ((Tm.var 0).comp (Tm.var 0))); no part of the step is the cited law (1/2 factors, 0 contexts:[]) -/
 #guard_msgs in
@@ -235,7 +235,7 @@ rel_program defCallTwice where
 
 -- architecture §7: without its converse row and its canonical row (iii) the definition is no relator; `nil ⊑ P(𝟙)`
 -- would be a vacuous (iii), `[0] {P(𝟙)} []` being false, so rows (i) and (ii) at `setify` do not stand in for it
-/-- error: line 231, col 5: `P` is the relator of `obj P` only with its laws (AOP §5.1) proved, and no theorem row states `P(R°) = P(R)°`; `P(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ P(𝟙)`, `ran(c) P(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
+/-- error: line 243, col 5: `P` is the relator of `obj P` only with its laws (AOP §5.1) proved, and no theorem row states `P(R°) = P(R)°`; `P(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ P(𝟙)`, `ran(c) P(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorLaws where
@@ -246,7 +246,7 @@ rel_program objRelatorLaws where
     theorem pCanon : ran(setify) P(𝟙) ran(setify) = ran(setify) by Rel.Lang.Tm.pCanon_den
     theorem pEntire : 𝟙 ⊑ setify setify° by Rel.Lang.Tm.pEntire_den
 
-/-- error: line 242, col 5: `P` at line 242 is the relator of `obj P` at line 241: its type is [B] ⟶ C, and the relator of its parameters' types is P(B) ⟶ P(C) -/
+/-- error: line 254, col 5: `P` at line 254 is the relator of `obj P` at line 253: its type is [B] ⟶ C, and the relator of its parameters' types is P(B) ⟶ P(C) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where
