@@ -145,6 +145,21 @@ def Tm.fuseLam : {A B C : Obj} → Tm A B → Tm B C → Tm A C
   | _, .arr B, _, .lam S, .lam (.comp .mem X) => if B.flat then .lam (.comp S X) else .comp (.lam S) (.lam (.comp .mem X))
   | _, _, _, t, u => .comp t u
 
+/-- `t` denotes a map, simple and entire (`Tm.isMap_den`), by its form: `𝟙`, `π₁` `π₂`, `inl` `inr`, `α`, and their
+    `≫`, `⟨,⟩` and calls; what selects `E(f)` for `P(f)` (`Tm.pMap_den`, `doc/set-type.zh.typ` U1). A row is not
+    recognised: `Prim` has no identity to decide it by. -/
+def Tm.isMap : {A B : Obj} → Tm A B → Bool
+  | _, _, .id | _, _, .outl | _, _, .outr | _, _, .inl | _, _, .inr | _, _, .alpha _ _ => true
+  | _, _, .comp R S | _, _, .pair R S => R.isMap && S.isMap
+  | _, _, .call _ _ _ _ b => b.isMap
+  | _, _, _ => false
+
+-- `⟨π₂, π₁⟩ ≫ inl` and a call of `α` are maps; `∋` and `π₁ ∪ π₁` are not
+#guard (Tm.comp (.pair .outr .outl) .inl : Tm (.prod .long .long) (.sum (.prod .long .long) .one)).isMap
+#guard (Tm.call [] `al none [] (.alpha (.sum .one (.X 0) rfl) rfl) : Tm (.sum .one (.fix (.sum .one (.X 0) rfl))) _).isMap
+#guard !(Tm.mem : Tm (.arr .long) .long).isMap
+#guard !(Tm.join .outl .outl : Tm (.prod .long .long) .long).isMap
+
 /-- The constant of the closed part numbered `k` (`Tm.number`), and `k` read back from it: no definition's name has
     this shape, so a nullary call is a slot exactly where `Lean.Name.slot?` answers. -/
 def slotName (k : Nat) : Lean.Name := .num `_slot k
