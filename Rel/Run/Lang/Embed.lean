@@ -334,14 +334,21 @@ def identAt (fm : FileMap) (p : Lang.Pos) (k : Nat) (c : Name) : Syntax :=
   (mkIdent c).raw.setInfo (.original "".toRawSubstring (fm.ofPosition ⟨p.line, p.col - 1⟩) "".toRawSubstring
     (fm.ofPosition ⟨p.line, p.col - 1 + k⟩))
 
-def defConst (n : Name) (v : Lean.Expr) : CoreM Unit :=
-  addAndCompile <| .defnDecl
-    { name := n, levelParams := [], type := mkConst ``Program, value := v, hints := .abbrev, safety := .safe }
-
-/-- The constant `c : Decl` of a declaration not built to a constant of its own (not yet elaborated once). -/
-def declConst (c : Name) (d : Decl) : CoreM Unit :=
-  addAndCompile <| .defnDecl
-    { name := c, levelParams := [], type := mkConst ``Decl, value := toExpr d, hints := .abbrev, safety := .safe }
+/-- The compiled constant `n : ty := v`, kept shallow by sharing: where `v` nests deeper than `d`, each argument nesting
+    deeper than `d / 2` is first the compiled constant `n._cut.i` itself. The code generator recurses per nested node
+    (`toLCNF`, under `maxRecDepth`), so one literal of a whole program (`toExpr`) fails where its pieces compile. -/
+partial def addCut (n : Name) (ty v : Lean.Expr) (d := 64) : MetaM Unit := do
+  let rec cut (e : Lean.Expr) : StateT Nat MetaM Lean.Expr := do
+    if e.approxDepth.toNat ≤ d then return e
+    let e := mkAppN e.getAppFn (← e.getAppArgs.mapM cut)
+    if e.approxDepth.toNat ≤ d then return e
+    mkAppN e.getAppFn <$> e.getAppArgs.mapM fun a => do
+      if a.approxDepth.toNat ≤ d / 2 then return a
+      let k := (n ++ `_cut).num (← modifyGet fun i => (i, i + 1))
+      addCut k (← Meta.inferType a) a d
+      return mkConst k
+  let v ← (cut v).run' 0
+  addAndCompile <| .defnDecl { name := n, levelParams := [], type := ty, value := v, hints := .abbrev, safety := .safe }
 
 /-- The scope of a program read here: the current namespace and `open`s. -/
 def scopeHere : CommandElabM Parse.S := do
@@ -946,7 +953,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   let n := (← getCurrNamespace) ++ id.getId
   let (ns, os) := scope.getD (← getCurrNamespace, ← getOpenDecls)
   liftTermElabM do
-    defConst n (toExpr (α := List Decl) prog)
+    addCut n (mkConst ``Program) (toExpr (α := List Decl) prog)
     addDocString' n mkNullNode (stx[0].getOptional?.map (⟨·⟩))
     Term.addTermInfo' id (mkConst n) (isBinder := true)
   addDeclarationRangesFromSyntax n stx id
@@ -972,7 +979,8 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     for d in prog do
       if let some (_, e) := Parse.extOf n d then
         unless (← getEnv).contains e.const do
-          liftCoreM (declConst e.const d)
+          -- the constant `e.const : Decl` of a declaration not built to a constant of its own
+          liftTermElabM (addCut e.const (mkConst ``Decl) (toExpr d))
         modifyEnv (Expand.relRegistry.addEntry · (.ext e n))
       if let .«theorem» p t .. := d then
         if (← getEnv).contains (n ++ `proof ++ Name.mkSimple t) then
