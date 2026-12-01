@@ -475,6 +475,7 @@ partial def calcMatchUnder (hyps : List Lean.Expr) (h premise : Lean.Expr) (subs
 def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (Option Lean.Expr) := do
   let found : Option (Array (Nat × Lean.Expr × Lean.Expr × Lean.Expr)) ← Meta.withLocalDeclD `v (mkConst `Rel.Lang.Val) fun v => do
     let concl ← Meta.forallTelescope (← Meta.inferType (mkApp pr v)) fun _ t => pure t
+    let .fvar vf := v | throwError "rel_program: siblingValuation: the bound valuation {v} is not a local"
     -- `=` against `⊑` and the relation's objects first, as `calcMatch`: the two simps are the costly part
     let (pa, ta) := (concl.getAppArgs, premise.getAppArgs)
     unless concl.getAppFn == premise.getAppFn && pa.size == ta.size do return none
@@ -486,13 +487,13 @@ def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (O
     let pat ← Meta.transform a.expr (post := fun e => do
       let .fvar f := e.getAppFn | return .continue
       let #[k, A, B] := e.getAppArgs | return .continue
-      unless f == v.fvarId! do return .continue
+      unless f == vf do return .continue
       let some k ← Meta.evalNat k | return .continue
       if let some (_, _, _, x) := (← seen.get).find? (·.1 == k) then return .done x
       let x ← Meta.mkFreshExprMVar (← Meta.mkAppM `Rel.Core.Rel #[mkApp (mkConst ``Rel.Obj.El) A, mkApp (mkConst ``Rel.Obj.El) B])
       seen.modify (·.push (k, A, B, x))
       return .done x)
-    if pat.containsFVar v.fvarId! then return none
+    if pat.containsFVar vf then return none
     unless ← Meta.isDefEq pat b.expr do return none
     some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
   let some found := found | return none
