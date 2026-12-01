@@ -22,17 +22,17 @@ rel_program blocks where
     t : [X×X] ⟶ [X×X] ≜ cΛ(⇝)                     -- one move
     s₀ : [X×X] ⟶ [X×X] ≜ ran(Λ(⊤(X,X)⟨𝟙,S₀⟩))     -- the start state
     r : [X×X] ⟶ [N] ≜ dom(s₀)Λ(⊤)                 -- the array 0…12, one fold round each
-    L(D : A ⟶ D, B : D ⟶ D) : D×N ⟶ D×N ≜ ran(r⦇⟨D,D⊤{(0,0)}⟩, π₁ ∪ (π₁⟨π₁B,π₂ succ⟩)⦈)   -- (s,k): s is k steps of B from D
-    Q : [X×X] ⟶ [X×X] ≜ ran(L(s₀,t)π₁)            -- the reachable states
+    steps(D : A ⟶ D, B : D ⟶ D) : D×N ⟶ D×N ≜ ran(r⦇⟨D,D⊤{(0,0)}⟩, π₁ ∪ (π₁⟨π₁B,π₂ succ⟩)⦈)   -- (s,k): s is k steps of B from D
+    Q : [X×X] ⟶ [X×X] ≜ ran(steps(s₀,t)π₁)            -- the reachable states
     H : [X×X] ⟶ [X×X] ≜ Qh(∋)                     -- the reachable states holding G
-    C : [X×X]×N ⟶ [X×X]×N ≜ L(H,(Qt)°)            -- each state with each walk length to H
+    C : [X×X]×N ⟶ [X×X]×N ≜ steps(H,(Qt)°)            -- each state with each walk length to H
     W : [X×X] ⟶ N ≜ (Cπ₁)°(Cπ₂)
     δ : [X×X] ⟶ N ≜ Λ(W)est(≤)                    -- the distance to the goal
     K : [X×X] ⟶ [X×X]×(X×X) ≜ Qc dom(Λ(⇝)δ succ ∩ (π₁δ))   -- the moves that take the distance down by one
     ≼ : A×B ⟶ A×B ≜ π₁ < π₁° ∪ (π₁π₁° ∩ (π₂ ≤ π₂°))   -- moves in lexicographic order
     σ : [X×X] ⟶ X×X ≜ Λ(Kπ₂)est(≼)                -- the move chosen in each state
     nx : [X×X] ⟶ [X×X] ≜ ⟨dom(σ),σ⟩Λ(⇝)           -- the state it leads to
-    Z : [X×X]×N ⟶ [X×X]×N ≜ L(s₀,nx)              -- the chosen path, with each state's step
+    Z : [X×X]×N ⟶ [X×X]×N ≜ steps(s₀,nx)            -- the chosen path, with each state's step
     ζ : N ⟶ [X×X] ≜ (Zπ₂)°(Zπ₁)                   -- the k-th state
     plan : N ⟶ X×X ≜ ζσ                           -- the k-th move
 

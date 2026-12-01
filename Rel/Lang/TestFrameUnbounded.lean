@@ -29,25 +29,25 @@ rel_program frameUnboundedT where
       {(0,(B,5)),(1,(A,4)),(2,(B,5)),(3,(C,1)),(4,(A,8)),(5,(C,2)),(6,(B,1)),(7,(A,4))}
     ix : N ⟶ N ≜ {(0,3),(1,0),(2,3)}
     test ix x = {(0,(C,1)),(1,(B,5)),(2,(C,1))}
-    test summarize(list(x π₂) sum, x) = {(∗,27)}
+    test summarize(L(x π₂) sum, x) = {(∗,27)}
     test count(x) = {(∗,8)}
     -- the integer quotient `sum div length` (`summarize` composes with `div`; not a mean)
-    test summarize(list(x π₂) ⟨sum, length⟩div, x) = {(∗,3)}
-    test summarize(list(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,7)}
-    test summarize(list(x π₂) Λ(∋) at(0), x) = {(∗,1)}
-    test summarize(list(x π₁), x) = {(∗,B A B C A C B A)}
+    test summarize(L(x π₂) ⟨sum, length⟩div, x) = {(∗,3)}
+    test summarize(L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,7)}
+    test summarize(L(x π₂) Λ(∋) at(0), x) = {(∗,1)}
+    test summarize(L(x π₁), x) = {(∗,B A B C A C B A)}
     test ⟨x, z⟩ = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
     test hstack(x, z) = 𝟘
     test hstack(Take({(∗,3)}, x), z) = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
     test w [{(∗,0)}, 𝟙] = {(0,5),(1,0),(2,3)}
     test x π₁ code = {(0,2),(1,1),(2,2),(4,1),(6,2),(7,1)}
     test x π₁ tot(code) [{(∗,0)}, 𝟙] = {(0,2),(1,1),(2,2),(3,0),(4,1),(5,0),(6,2),(7,1)}
-    test over(π₁, list(x π₂) sum, x) = {(0,((B,5),11)),(1,((A,3),13)),(2,((B,5),11)),(3,((C,1),3)),(4,((A,7),13)),
+    test over(π₁, L(x π₂) sum, x) = {(0,((B,5),11)),(1,((A,3),13)),(2,((B,5),11)),(3,((C,1),3)),(4,((A,7),13)),
       (5,((C,2),3)),(6,((B,1),11)),(7,((A,3),13))}
     test dom(c contains({(A B,A B)})) = {(0,0),(2,2)}
     cl : N ⟶ N ≜ c length
     test cl = {(0,3),(1,2),(2,3)}
-    test summarize(list(x π₂) ⦇{(∗,0)}, max⦈, x) = {(∗,7)}
+    test summarize(L(x π₂) ⦇{(∗,0)}, max⦈, x) = {(∗,7)}
     test x π₂ ⟨𝟙, ⊤ {(∗,2)}⟩div = {(0,2),(1,1),(2,2),(3,0),(4,3),(5,1),(6,0),(7,1)}
     test x π₂ ⟨𝟙, ⊤ {(∗,2)}⟩mod = {(0,1),(1,1),(2,1),(3,1),(4,1),(5,0),(6,1),(7,1)}
     test filterBy(dom(π₁ {(A,A)}) ∩ dom(π₂ dom(<°{(2,∗)})), x) = {(0,(A,3)),(1,(A,7)),(2,(A,3))}
@@ -66,9 +66,9 @@ rel_program frameUnboundedT where
     test Take({(∗,-10)}, x) = x
     test Drop({(∗,-3)}, x) = {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(C,1)),(4,(A,7))}
     test Drop({(∗,-10)}, x) = 𝟘
-    test rolling({(∗,3)}, list(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,9),(4,13),(5,10),(6,10),(7,6)}
-    test cumAgg(list(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
-    test cumAgg(list(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,7)}
+    test rolling({(∗,3)}, L(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,9),(4,13),(5,10),(6,10),(7,6)}
+    test cumAgg(L(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
+    test cumAgg(L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,7)}
     test cumSum(x π₂) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
     test sumsBy(x π₁, x π₂) = {(0,5),(1,3),(2,10),(3,1),(4,10),(5,3),(6,11),(7,13)}
     test firstOrNothing(x π₂) [{(∗,40)}, 𝟙] = {(∗,5)}
@@ -87,10 +87,10 @@ rel_program frameUnboundedT where
     test lastOcc(x π₁) = {(0,6),(1,7),(2,5)}
     test firstOcc(x) = {(0,0),(1,1),(2,3),(3,4),(4,5),(5,6)}
     test distinct(x) = {(0,(B,5)),(1,(A,3)),(2,(C,1)),(3,(A,7)),(4,(C,2)),(5,(B,1))}
-    test aggregate(π₁, list(x π₂) sum, x) = {(0,(B,11)),(1,(A,13)),(2,(C,3))}
-    test aggregate(π₁, list(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
-    test aggregate(π₁, list(x π₂) Λ(∋) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,1))}
-    ag3 : N ⟶ K×(N×(N×N)) ≜ aggregate(π₁, ⟨list(x π₂) sum, ⟨length, list(x π₂) Λ(∋) take({(∗,-1)}) at(0)⟩⟩, x)
+    test aggregate(π₁, L(x π₂) sum, x) = {(0,(B,11)),(1,(A,13)),(2,(C,3))}
+    test aggregate(π₁, L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
+    test aggregate(π₁, L(x π₂) Λ(∋) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,1))}
+    ag3 : N ⟶ K×(N×(N×N)) ≜ aggregate(π₁, ⟨L(x π₂) sum, ⟨length, L(x π₂) Λ(∋) take({(∗,-1)}) at(0)⟩⟩, x)
     test ag3 = {(0,(B,(11,(3,5)))),(1,(A,(13,(3,7)))),(2,(C,(3,(2,2))))}
     vc2 : N ⟶ (K×N)×N ≜ aggregate(⟨π₁, π₂⟩, length, x)
     test vc2 = {(0,((B,5),2)),(1,((A,3),2)),(2,((C,1),1)),(3,((A,7),1)),(4,((C,2),1)),
@@ -100,8 +100,8 @@ rel_program frameUnboundedT where
     vc : N ⟶ K×N ≜ valueCounts(π₁, x)
     test vc = {(0,(B,3)),(1,(A,3)),(2,(C,2))}
     test collect(π₁, π₂, x) = {(0,(B,5 5 1)),(1,(A,3 7 3)),(2,(C,1 2))}
-    test aggregate(π₁, list(x π₂) at(0), x) = {(0,(B,5)),(1,(A,3)),(2,(C,1))}
-    test aggregate(π₁, list(x π₂) take({(∗,-1)}) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,2))}
+    test aggregate(π₁, L(x π₂) at(0), x) = {(0,(B,5)),(1,(A,3)),(2,(C,1))}
+    test aggregate(π₁, L(x π₂) take({(∗,-1)}) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,2))}
     test countDistinct(x π₁) = {(∗,3)}
     test countDistinct(x π₂) = {(∗,5)}
     test countDistinct(x) = {(∗,6)}
@@ -164,7 +164,7 @@ rel_program frameUnboundedT where
     test dom(nc inl°) = {(1,1),(3,3),(5,5),(6,6)}
     test nc (𝟙 ⊕ succ) [{(∗,40)}, 𝟙] = {(0,6),(1,40),(2,6),(3,40),(4,8),(5,40),(6,40),(7,4)}
     -- impute with the integer quotient `sum div length` of the valued rows (not a mean): 20 div 4 = 5
-    test nc [summarize(list(nc inr°) ⟨sum, length⟩div, nc inr°), 𝟙] = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,5),(6,5),(7,3)}
+    test nc [summarize(L(nc inr°) ⟨sum, length⟩div, nc inr°), 𝟙] = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,5),(6,5),(7,3)}
     test nulls(π₂, xn) = {(∗,4)}
     test fills(nc) [{(∗,40)}, 𝟙] = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,3)}
     n2 : N ⟶ 1+N ≜ dom(x) tot({(2,4),(5,1)})
@@ -178,7 +178,7 @@ rel_program frameUnboundedT where
     test aj(π₁, π₂, π₁, π₂ π₁, x, qt) ⟨π₁, π₂ [{(∗,0)}, π₂ π₂]⟩ = {(0,((B,5),0)),(1,((A,3),12)),(2,((B,5),0)),
       (3,((C,1),14)),(4,((A,7),13)),(5,((C,2),14)),(6,((B,1),0)),(7,((A,3),12))}
     t3 : N ⟶ K×(S×N) ≜ {(0,(A,(a,1))),(1,(B,(a,2))),(2,(A,(b,3))),(3,(A,(a,4))),(4,(C,(b,5)))}
-    pw : N ⟶ K×(N×N) ≜ pivotWide(π₁, π₂ π₁, {(∗,a)}, {(∗,b)}, list(t3 π₂ π₂) sum, t3) ⟨π₁, ⟨π₂ π₁ [{(∗,0)}, 𝟙], π₂ π₂ [{(∗,0)}, 𝟙]⟩⟩
+    pw : N ⟶ K×(N×N) ≜ pivotWide(π₁, π₂ π₁, {(∗,a)}, {(∗,b)}, L(t3 π₂ π₂) sum, t3) ⟨π₁, ⟨π₂ π₁ [{(∗,0)}, 𝟙], π₂ π₂ [{(∗,0)}, 𝟙]⟩⟩
     test pw = {(0,(A,(5,3))),(1,(B,(2,0))),(2,(C,(0,5)))}
 
     -- a top-level `asc` of a closed set: `j ↦` its `j`-th smallest element

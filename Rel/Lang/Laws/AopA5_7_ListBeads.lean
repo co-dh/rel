@@ -16,7 +16,7 @@ theorem Tm.prefixRow_iff (ρ : Val) {B : Obj} (xs ys : List B.El) :
   rw [← Tm.prefixFold_row ρ (Tm.prefixSeed B) (Tm.prefixFold_seed ρ)]
   exact Tm.prefixFold_iff ρ _ (Tm.prefixFold_seed ρ) xs ys
 
-/-- `list(R) prefix ⊑ prefix list(R)`: a prefix `w` of an `R`-image `ys` of `xs` is the `R`-image of the prefix of `xs`
+/-- `L(R) prefix ⊑ prefix L(R)`: a prefix `w` of an `R`-image `ys` of `xs` is the `R`-image of the prefix of `xs`
     of the same length. -/
 theorem mapDen_prefix_lax {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (xs : List A.El) (ys w : List B.El)
     (h : mapDen T xs ys) (hw : w <+: ys) : ∃ v, v <+: xs ∧ mapDen T v w := by

@@ -56,7 +56,7 @@ theorem twPrefix_fix {E : Obj} {P : Core.Rel E.El E.El} {Te Te' : Core.Rel (Obj.
 abbrev Tm.prefC (E : Obj) : Tm (.arr E) (.arr E) :=
   Tm.foldr (Tm.ran (Tm.closedNil E)) (Tm.join Tm.nil (Tm.prim (rowOf "cons")))
 
-/-- `⟨π₁ p, π₂⟩cons ∪ nil`, the step of `prefix list(p)`. -/
+/-- `⟨π₁ p, π₂⟩cons ∪ nil`, the step of `prefix L(p)`. -/
 abbrev Tm.twStep {E : Obj} (p : Tm E E) : Tm (.prod E (.arr E)) (.arr E) :=
   Tm.join (Tm.comp (Tm.pair (Tm.comp Tm.outl p) Tm.outr) (Tm.prim (rowOf "cons"))) Tm.nil
 
@@ -199,7 +199,7 @@ theorem Tm.takewhileMonoCons_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E
   · obtain ⟨y, hy, hQy⟩ := Core.Rel.le_iff.1 hN (x', u) [] ((Tm.nilPair_iff ρ _ _).2 rfl)
     exact ⟨y, (Tm.twStep_iff ρ p x' u y).2 (Or.inr ((Tm.nilPair_iff ρ _ _).1 hy)), hQy⟩
 
-/-- `[nil, ⟨π₁p, π₂⟩cons ∪ ⊸ nil]`, the algebra `S` of `prefix list(p)` on `1 + α×[α]`. -/
+/-- `[nil, ⟨π₁p, π₂⟩cons ∪ ⊸ nil]`, the algebra `S` of `prefix L(p)` on `1 + α×[α]`. -/
 abbrev Tm.twAlg {E : Obj} (p : Tm E E) : Tm (.sum .one (.prod E (.arr E))) (.arr E) :=
   Tm.join (Tm.comp Tm.inl.conv Tm.nil) (Tm.comp Tm.inr.conv (Tm.twStep p))
 

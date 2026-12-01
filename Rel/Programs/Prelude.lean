@@ -60,7 +60,7 @@ rel_program prelude where
 
     -- `cat` is a plain fold with a constant seed, by `cons` alone (`snoc` is defined from `cat`): `ys` enters as the tagged
     -- first element `inr`, the reversed `xs` (`r`, the left fold of `cons`) follows as `inl`s; `s` is `cons` on (acc, x)
-    cat : [A]×[A] ⟶ [A] ≜ ⟨π₂ inr, π₁ r list(inl)⟩ cons ⦇nil, ((𝟙×inr°) π₂) ∪ ((𝟙×inl°) s)⦈ where s ≜ ⟨π₂,π₁⟩cons, r ≜ ⦇nil, s⦈   -- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys
+    cat : [A]×[A] ⟶ [A] ≜ ⟨π₂ inr, π₁ r L(inl)⟩ cons ⦇nil, ((𝟙×inr°) π₂) ∪ ((𝟙×inl°) s)⦈ where s ≜ ⟨π₂,π₁⟩cons, r ≜ ⦇nil, s⦈   -- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys
     snoc : [A]×A ⟶ [A] ≜ (𝟙×τ) cat                                 -- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x]
     fold1(w : A ⟶ B, S : A×B ⟶ B) : [A] ⟶ B ≜ ⦇inl, (((𝟙×inl°) π₁ w) ∪ ((𝟙×inr°) S)) inr⦈ʳ inr°
 

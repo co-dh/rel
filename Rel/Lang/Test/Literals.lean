@@ -9,12 +9,12 @@ open Rel.Programs.prelude in
 rel_program nested where
     obj X = {A,B}
     obj N = 0…1
-    L : X×N ⟶ N×X ≜ {((A,0),(1,B)),((B,1),(0,A))}
-    print L
-#guard nested.prints == ["L = {((A, 0), (1, B)), ((B, 1), (0, A))}"] &&
-  (get nested.expanded "L" (.prod .long .long) (.prod .long .long)).map (·.toList) ==
+    Ls : X×N ⟶ N×X ≜ {((A,0),(1,B)),((B,1),(0,A))}
+    print Ls
+#guard nested.prints == ["Ls = {((A, 0), (1, B)), ((B, 1), (0, A))}"] &&
+  (get nested.expanded "Ls" (.prod .long .long) (.prod .long .long)).map (·.toList) ==
     some [((0, 0), (1, 1)), ((1, 1), (0, 0))]
-#eval errAt "obj X = {A,B}\nL ≜ {((A,B),A),(A,B)}\n" 2 "nest alike"
+#eval errAt "obj X = {A,B}\nLs ≜ {((A,B),A),(A,B)}\n" 2 "nest alike"
 
 /-! Declared types (§e). -/
 

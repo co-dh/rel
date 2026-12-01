@@ -421,7 +421,7 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("thinL", ``Tab.thinL),
    ("est", ``Tab.est),
    ("front", ``Tab.front),
-   ("list", ``Tab.map),
+   ("L", ``Tab.map),
    ("flat", ``Tab.flat),
    ("$", ``Tab.cast),
    ("foldI", ``GenK.foldI),

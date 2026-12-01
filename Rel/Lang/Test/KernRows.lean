@@ -5,36 +5,36 @@ namespace Rel.Lang.Test
 open Rel.Lang
 
 /-! The kernel path for the rows `inits`, `tails`, `concat`, `filter`, `takewhile` (their `Tab` definitions in
-    `Rel/Run/List.lean`): `kernRows5` closed (on `x`, `L`) and given a family (`hF`; `filter`, `takewhile` given a
+    `Rel/Run/List.lean`): `kernRows5` closed (on `x`, `Ls`) and given a family (`hF`; `filter`, `takewhile` given a
     family are refused by the expander on both paths: a left fold is not liftable on its own).
     `x` holds an empty cell, a singleton, a repeated element and one array twice;
-    `L` an empty outer cell, an empty inner cell and one inner array twice; `p`'s keys are `2 4 5`, `z` has none. -/
+    `Ls` an empty outer cell, an empty inner cell and one inner array twice; `p`'s keys are `2 4 5`, `z` has none. -/
 open Rel.Programs.prelude in
 rel_program kernRows5 where
     obj N = 0…5
     obj K = 0…2
     x : N ⟶ [N] ≜ {(1,3 1 2),(2,[]),(3,2 2),(4,2 2),(5,[4])}
-    L : N ⟶ [[N]] ≜ {(1,[1 2] [] [1 2]),(2,[]),(3,[[4]]),(4,[] [])}
+    Ls : N ⟶ [[N]] ≜ {(1,[1 2] [] [1 2]),(2,[]),(3,[[4]]),(4,[] [])}
     p : N ⟶ N ≜ {(2,2),(4,1),(5,5)}
     z : N ⟶ N ≜ p 𝟘
     i1 : N ⟶ [[N]] ≜ x inits
     t1 : N ⟶ [[N]] ≜ x tails
-    c1 : N ⟶ [N] ≜ L concat
+    c1 : N ⟶ [N] ≜ Ls concat
     c2 : N ⟶ [N] ≜ x inits concat
     c3 : N ⟶ [N] ≜ x tails concat
     a1 : N ⟶ [N] ≜ x filter(p)
     a2 : N ⟶ [N] ≜ x filter(z)
     q : [N] ⟶ [N] ≜ dom(x° p)
-    a3 : N ⟶ [[N]] ≜ L filter(q)
+    a3 : N ⟶ [[N]] ≜ Ls filter(q)
     w1 : N ⟶ [N] ≜ x takewhile(p)
     w2 : N ⟶ [N] ≜ x takewhile(z)
-    w3 : N ⟶ [[N]] ≜ L takewhile(q)
+    w3 : N ⟶ [[N]] ≜ Ls takewhile(q)
     Fm : K ⟶ N×N ≜ {(0,(2,2)),(0,(4,4)),(1,(3,3)),(2,(1,1)),(2,(2,2))}
     h(R : N ⟶ N) : N ⟶ [[N]] ≜ R x tails
     hF : K ⟶ N×[[N]] ≜ h(Fm)
     -- the rows worked by hand from each definition's relations, not read from a run
     test x = {(1,3 1 2),(2,[]),(3,2 2),(4,2 2),(5,[4])}
-    test L = {(1,[1 2] [] [1 2]),(2,[]),(3,[[4]]),(4,[] [])}
+    test Ls = {(1,[1 2] [] [1 2]),(2,[]),(3,[[4]]),(4,[] [])}
     test p = {(2,2),(4,1),(5,5)}
     test z = 𝟘
     -- `Λ(prefix)`: the prefixes by increasing length, `[]` first

@@ -555,7 +555,7 @@ theorem Tm.setifyLaxP_den {A B : Obj} (ρ : Val) :
   rw [hset, hset]
   exact h
 
-/-! ### The relator laws (AOP §5.1) of the program's `N(S) ≜ list(S)` and `P(S)`, as the program elaborates each row
+/-! ### The relator laws (AOP §5.1) of the program's `N(S) ≜ L(S)` and `P(S)`, as the program elaborates each row
 
 `N` reads its parameter once, so its use is the expansion, the list map at the argument (rule L); `P` reads it twice,
 so `P(X)` is `.arg (.call [k] …) X`, its inlined use the body at `X`; `𝟙` is `P`'s identity only on canonical values

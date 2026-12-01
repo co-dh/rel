@@ -28,24 +28,24 @@ rel_program frameScaleN3 where
     test count(xf) = {(∗,500)}
     j : N ⟶ (N×N)×(N×N) ≜ innerJoin(π₁, π₁, xf, y)
     test count(j) = {(∗,500)}
-    test summarize(list(j π₂ π₂) sum, j) = {(∗,12750)}
-    test aggregate(π₁, list(xf π₂) sum, xf) = k50 ⟨𝟙, ⟨⟨𝟙, ⊤ {(∗,10)}⟩times, ⊤ {(∗,4500)}⟩plus⟩
+    test summarize(L(j π₂ π₂) sum, j) = {(∗,12750)}
+    test aggregate(π₁, L(xf π₂) sum, xf) = k50 ⟨𝟙, ⟨⟨𝟙, ⊤ {(∗,10)}⟩times, ⊤ {(∗,4500)}⟩plus⟩
     -- the comparison rows, `x π₂ = i`: `take`/`drop` of n/2 sum to h(h−1)/2 and the rest of n(n−1)/2; the window of
     -- 3 ending at `i` sums all three times but rows 0, 1, n−2, n−1: 3n(n−1)/2 − 3n + 4
     t : N ⟶ N×N ≜ Take({(∗,500)}, x)
-    test summarize(list(t π₂) sum, t) = {(∗,124750)}
+    test summarize(L(t π₂) sum, t) = {(∗,124750)}
     dr : N ⟶ N×N ≜ Drop({(∗,500)}, x)
-    test summarize(list(dr π₂) sum, dr) = {(∗,374750)}
-    r : N ⟶ N ≜ rolling({(∗,3)}, list(x π₂) sum, x)
-    test summarize(list(r) sum, r) = {(∗,1495504)}
-    test cumAgg(list(x π₂) sum, x) = ran(d3) ⟨⟨𝟙, succ⟩times, ⊤ {(∗,2)}⟩div
+    test summarize(L(dr π₂) sum, dr) = {(∗,374750)}
+    r : N ⟶ N ≜ rolling({(∗,3)}, L(x π₂) sum, x)
+    test summarize(L(r) sum, r) = {(∗,1495504)}
+    test cumAgg(L(x π₂) sum, x) = ran(d3) ⟨⟨𝟙, succ⟩times, ⊤ {(∗,2)}⟩div
     -- `c` holds a value at key 0, i.e. at multiples of 100: `fills` reads `100·(i div 100)`
     c : N ⟶ 1+N ≜ dom(x) tot(dom(x π₁ {(0,0)}) x π₂)
     test fills(c) [{(∗,0)}, 𝟙] = ran(d3) ⟨⟨𝟙, ⊤ {(∗,100)}⟩div, ⊤ {(∗,100)}⟩times
     -- `q` is `x` one step later: row `i ≥ 100` meets `i − 99` of its key, so Σ (i − 99) = (n−100)(n−99)/2
     q : N ⟶ N×N ≜ x ⟨π₁, π₂ succ⟩
     a : N ⟶ (N×N)×(1+(N×N)) ≜ aj(π₁, π₂, π₁, π₂, x, q)
-    test summarize(list(a π₂ [{(∗,0)}, π₂]) sum, a) = {(∗,405450)}
+    test summarize(L(a π₂ [{(∗,0)}, π₂]) sum, a) = {(∗,405450)}
     test topK({(∗,3)}, π₂, x) = {(0,(99,999)),(1,(98,998)),(2,(97,997))}
     -- sorted position `p` holds key `p div T`, row `p div T + 100·(p mod T)`
     test sortBy(π₁, x) = ran(d3) ⟨⟨𝟙, ⊤ {(∗,10)}⟩div, ⟨⟨⟨𝟙, ⊤ {(∗,10)}⟩mod, ⊤ {(∗,100)}⟩times, ⟨𝟙, ⊤ {(∗,10)}⟩div⟩plus⟩
@@ -64,10 +64,10 @@ rel_program frameScaleT3 where
     xf : M ⟶ M×M ≜ filterBy(dom(π₁ below({(∗,50)})), x)
     test count(xf) = {(∗,500)}
     -- group `j` is key `j`: `(j, 10j + 4500)`
-    test aggregate(π₁, list(xf π₂) sum, xf) = below({(∗,50)}) ⟨𝟙, ⟨𝟙, ⊤ {(∗,10)}⟩times ⟨𝟙, ⊤ {(∗,4500)}⟩plus⟩
+    test aggregate(π₁, L(xf π₂) sum, xf) = below({(∗,50)}) ⟨𝟙, ⟨𝟙, ⊤ {(∗,10)}⟩times ⟨𝟙, ⊤ {(∗,4500)}⟩plus⟩
     j : M ⟶ (M×M)×(M×M) ≜ innerJoin(π₁, π₁, xf, y)
     test count(j) = {(∗,500)}
-    test summarize(list(j π₂ π₂) sum, j) = {(∗,12750)}
+    test summarize(L(j π₂ π₂) sum, j) = {(∗,12750)}
 
 
 

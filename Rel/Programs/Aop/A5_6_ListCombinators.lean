@@ -32,7 +32,7 @@ rel_program aopA5_6_ListCombinators where
 -- ported: Λ_nil_singleton (05-datatypes.typ:695), Λ_prod_ni_cons (05:648), prod_ni_union_dist (05:647), prod_ni_proj_slide (05:701), prod_ni_union_slide (05:656), Λ_proj_ni (05:657, stronger), Λ_prod_ni_proj (05:653, stronger), subseq_alg_sum_map (05:679), subseq_alg_sum_junc (05:675), subseq_alg_Λ (05:660), subseq_alg_Λ_nil (05:693), subseq_cata (05:547, 07:909, 08:631; via Tm.subseqDef_den), setify_cpr (05:588), setify_cpl (05:587), setify_cpp (05:587, with the two dom(Λ(∋)) = 𝟙 premises)
 -- not ported: alphaR_eq_junc (07-optimisation.typ:443): the initial algebra `[nil, cons]` is the fold's own seed pair, a syntactic identity
 -- not ported: concat_cata (05-datatypes.typ:568), sum_cata_nat (03-applications.typ:21): the prelude defines `concat`, `sum` as these folds, so the statement is a syntactic identity
--- not ported: list_cata (05-datatypes.typ:542), cplist_cata (05:603), cp_list (05:598), cp_list_alg (05:598): `list(R)` and `cpMap listRelator` are definitions as the very fold `⦇nil,(R×𝟙)cons⦈`; `cp` is a relator-indexed family and `cp_list` needs `powerRel`
+-- not ported: list_cata (05-datatypes.typ:542), cplist_cata (05:603), cp_list (05:598), cp_list_alg (05:598): `L(R)` and `cpMap listRelator` are definitions as the very fold `⦇nil,(R×𝟙)cons⦈`; `cp` is a relator-indexed family and `cp_list` needs `powerRel`
 
 -- not ported: setify_ni_iff (08-thinning.typ:421): `↔` of pointwise membership (inlistP), a statement about elements not a relation law
 -- not ported: partition_concat (05:563), concat_glue (05:611): `partition`, `glue` are not in the prelude and freyd defines them by `∃` over the split; stating them means defining them as these very folds
@@ -42,7 +42,7 @@ rel_program aopA5_6_ListCombinators where
 -- not ported: prefix_cancel (07:481): `α prefix = F(prefix) prefAlg` needs `prefAlg` defined, and it is `foldCancel` (Laws/AopA5_5) at the prefix fold, whose algebra is freyd's alone
 -- not ported: prefixP_iff_append (07:489): `∀`/`∃` over elements with `++`, a pointwise iff, not a relation law
 -- not ported: length_cata (03:26), pair_sum_length_cata (03:49): prelude length/sum at a generic result object do not elaborate (lessons A9_1), and `length` is a Lean function used as a relation
--- not ported: total_eq (08:628): `graph (total f) = list(graph f) sum` with a Lean function `f : A → Int` as a relation and `sum` at Int; needs `list(R)` defined and a numeric object
+-- not ported: total_eq (08:628): `graph (total f) = L(graph f) sum` with a Lean function `f : A → Int` as a relation and `sum` at Int; needs `L(R)` defined and a numeric object
 -- not ported: listRelator_obj (03:17, 05:537): an equation of objects (`listRelator.obj A = dList A`), no relation
 -- not ported: subseq_alg_Λ_junc (05:688): `Λ([R,S]) = [Λ(R), Λ(S)]` is the theorem `lamJunc` of Rel/Programs/Aop/A5_3.lean, cited not restated
 -- not ported: subseq_alg_join (05:704), Λ_prod_ni_union (05:725), subseq_alg_transpose (05:737), Λ_subseq (05:634): the right side uses the power-object union `cup` and `powerRel`/`Λ_relCata`, neither has a closed term (lessons A5_4, A7_1est)

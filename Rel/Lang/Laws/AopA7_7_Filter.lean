@@ -3,7 +3,7 @@ import Rel.Lang.Laws.AopA5_5_TypeFunctor
 
 /-! # Laws of freyd `AOP/A7_7_Filter.lean` (B&dM Ex 7.41), at the list datatype, on the concrete core
 
-freyd's `α subseq list(p) = F(subseq list(p)) S` with `S = [nil, (p×𝟙)cons ∪ π₂]` is `X = nil°nil ∪ cons°(𝟙×X)S'` for
+freyd's `α subseq L(p) = F(subseq L(p)) S` with `S = [nil, (p×𝟙)cons ∪ π₂]` is `X = nil°nil ∪ cons°(𝟙×X)S'` for
 `X = subseq F(p)` and `S' = ⟨π₁p, π₂⟩cons ∪ π₂`, the premise of `foldrUP`. `subseq = ⦇[nil, cons ∪ π₂]⦈ʳ` is freyd's
 `subseq` on cons lists. `Rel/Programs/Aop/A7_7_Filter.lean` states each law as `theorem <name> … by Rel.Lang.Tm.<name>_den`. -/
 
@@ -118,7 +118,7 @@ theorem filtRanNil {E : Obj} (ρ : Val) (e : Tm .one (.arr E)) (he : ∀ m w, e.
 abbrev Tm.subseqC (E : Obj) : Tm (.arr E) (.arr E) :=
   Tm.foldr (Tm.ran (Tm.closedNil E)) (Tm.join (Tm.prim (rowOf "cons")) Tm.outr)
 
-/-- `⟨π₁ p, π₂⟩cons ∪ π₂`, the step of `subseq list(p)`. -/
+/-- `⟨π₁ p, π₂⟩cons ∪ π₂`, the step of `subseq L(p)`. -/
 abbrev Tm.filtStep {E : Obj} (p : Tm E E) : Tm (.prod E (.arr E)) (.arr E) :=
   Tm.join (Tm.comp (Tm.pair (Tm.comp Tm.outl p) Tm.outr) (Tm.prim (rowOf "cons"))) Tm.outr
 

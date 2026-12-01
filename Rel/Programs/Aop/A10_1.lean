@@ -6,9 +6,9 @@ namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program aopA10_1 where
     -- Freyd.Alg.greedy_dp_lower, 10-greedy.typ:39. Stronger form: `H : α ⟶ β` replaces `⦇h⦈ ⦇T⦈°` (the list relator `F(R)` for freyd's `F`, `T : [α] ⟶ α`), with only `T° F(H) h ⊑ H`; `est(R)` is freyd's `est(R ∪ 𝟙)`
-    theorem greedyDpLower(T : [A] ⟶ A, h : [B] ⟶ B, H : A ⟶ B, Q : [A] ⟶ [A], R : B ⟶ B) if T° list(H) h ⊑ H then Λ(T°) est(Q) list(Λ(H) est(R)) h ⊑ H by Rel.Lang.Tm.greedyDpLower_den
+    theorem greedyDpLower(T : [A] ⟶ A, h : [B] ⟶ B, H : A ⟶ B, Q : [A] ⟶ [A], R : B ⟶ B) if T° L(H) h ⊑ H then Λ(T°) est(Q) L(Λ(H) est(R)) h ⊑ H by Rel.Lang.Tm.greedyDpLower_den
     -- Freyd.Alg.greedy_dp_upper, 10-greedy.typ:40. Stronger form: `H ⊑ T° F(H) h` for any `H`, `h` simple (freyd: a map), and freyd's `≤`, `Q` are `R ∪ 𝟙`, `Q ∪ 𝟙` (the prelude's `est`); the goal is freyd's `≤°` = `R° ∪ 𝟙`
-    theorem greedyDpUpper(T : [A] ⟶ A, h : [B] ⟶ B, H : A ⟶ B, Q : [A] ⟶ [A], R : B ⟶ B) if H ⊑ T° list(H) h, h° h ⊑ 𝟙, list(R ∪ 𝟙) h ⊑ h (R ∪ 𝟙), (R ∪ 𝟙)(R ∪ 𝟙) ⊑ R ∪ 𝟙, (Q ∪ 𝟙) list(H) h ⊑ list(H) h (R ∪ 𝟙) then H° Λ(T°) est(Q) list(Λ(H) est(R)) h ⊑ R° ∪ 𝟙 by Rel.Lang.Tm.greedyDpUpper_den
+    theorem greedyDpUpper(T : [A] ⟶ A, h : [B] ⟶ B, H : A ⟶ B, Q : [A] ⟶ [A], R : B ⟶ B) if H ⊑ T° L(H) h, h° h ⊑ 𝟙, L(R ∪ 𝟙) h ⊑ h (R ∪ 𝟙), (R ∪ 𝟙)(R ∪ 𝟙) ⊑ R ∪ 𝟙, (Q ∪ 𝟙) L(H) h ⊑ L(H) h (R ∪ 𝟙) then H° Λ(T°) est(Q) L(Λ(H) est(R)) h ⊑ R° ∪ 𝟙 by Rel.Lang.Tm.greedyDpUpper_den
     -- Freyd.Alg.RelSet.greedy_disjoint_ranges, 10-greedy.typ:47; `Q₁ + Q₂` is `[Q₁ inl, Q₂ inr]`, `[V₁,V₂]°` elaborates to `V₁° inl ∪ V₂° inr`
     theorem greedyDisjointRanges(V₁ : A ⟶ C, V₂ : B ⟶ C, U₁ : A ⟶ D, U₂ : B ⟶ D, Q₁ : A ⟶ A, Q₂ : B ⟶ B) if V₂ V₁° = 𝟘 then Λ([V₁, V₂]°) est([Q₁ inl, Q₂ inr]) [U₁, U₂] = (ran(V₁) Λ(V₁°) est(Q₁) U₁) ∪ (ran(V₂) Λ(V₂°) est(Q₂) U₂) by Rel.Lang.Tm.greedyDisjointRanges_den
 

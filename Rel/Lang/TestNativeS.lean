@@ -29,8 +29,8 @@ rel_program natS where
     -- partial `ev`), so a key reaches the sink as the `if`'s result, `pos` in a branch and no literal there
     tt : N ⟶ N ≜ {(1,2),(2,3),(3,1),(4,5),(5,4)}
     ac : N ⟶ [N] ≜ asc(ran(xs))
-    am : N ⟶ [N] ≜ asc(ran(xs)) list(tt)
-    ap : N ⟶ [N] ≜ asc(ran(xs)) list(ev)
+    am : N ⟶ [N] ≜ asc(ran(xs)) L(tt)
+    ap : N ⟶ [N] ≜ asc(ran(xs)) L(ev)
 
 #eval show Lean.Meta.MetaM Unit from do
   writesAgree "st" (← planOfIn ``natS "st") natS.st

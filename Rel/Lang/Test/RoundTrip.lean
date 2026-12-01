@@ -13,7 +13,7 @@ open Tab Rel.Lang Rel.Alg Rel
 #eval errAt "obj X = {A,B,C}\nobj N = 0…3\na : X ⟶ X ≜ {(A,B)}\nb : N ⟶ N ≜ {(1,2)}\nf ≜ ab\n" 5
   "found N, expected X"
 -- a family given where the row is not liftable
-#eval errAt "obj X = {A,B,C}\nobj St = [X×X]\nL(S : X ⟶ X) : X ⟶ X ≜ ⦇[S,S]⦈\nf : St ⟶ X×X ≜ L(∋)\n" 3
+#eval errAt "obj X = {A,B,C}\nobj St = [X×X]\nLs(S : X ⟶ X) : X ⟶ X ≜ ⦇[S,S]⦈\nf : St ⟶ X×X ≜ Ls(∋)\n" 3
   "not liftable"
 -- a term that needs a universe its object does not have
 #eval errAt "obj X = {A,B,C}\nobj St = [X×X]\nprint ⊤(St,X)\n" 3 "has no universe"
@@ -39,7 +39,7 @@ open Tab Rel.Lang Rel.Alg Rel
 
 #eval trips ["R S", "R°", "R ∩ S", "R ∪ S", "R − S", "∼R", "R ⇒ S", "𝟘", "⊤", "𝟙", "⊤(X, X)", "𝟙(X)", "dom(R)",
   "ran(R)", "R \\ S", "R / S", "frac(R, S)", "⟨R, S⟩", "π₁", "π₂", "R × S", "[R, S]", "inl", "inr", "R + S",
-  "Λ(R)", "(𝟙÷∋)E(R)", "∋", "∈", "E(R)", "τ", "nil", "α", "cons°", "⦇R⦈", "list(R)", "est(R)", "front(R)",
+  "Λ(R)", "(𝟙÷∋)E(R)", "∋", "∈", "E(R)", "τ", "nil", "α", "cons°", "⦇R⦈", "L(R)", "est(R)", "front(R)",
   "filter(p)", "takewhile(p)", "length", "sum", "head", "tail", "suffix", "succ", "plus", "≤", "<",
   "{(A, B), (B, A)}", "R ∪ S R", "R S ∪ R", "R ∩ S ∪ R", "R ∪ S ∩ R", "R ∪ (S R)", "R (S p)", "∼(R S)°",
   "(∼R)°", "∼R S", "{((A, B), A), ((B, A), B)}", "{(A, (B, (A, B)))}"]

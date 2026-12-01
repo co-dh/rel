@@ -22,14 +22,14 @@ rel_program partyPlan where
     under(B : E ⟶ E) : E ⟶ E ≜ B°*                        -- e and everyone below e
     kids(B : E ⟶ E) : E ⟶ [E] ≜ Λ(B°)
     -- builtin F(r) : [α] ⟶ [β] relates [a₁,…,aₙ] to [b₁,…,bₙ] when every aᵢ r bᵢ (Run/Lang/Elab.lean, `.map`)
-    cost(r : A ⟶ B) : [A] ⟶ B ≜ list(r) sum
+    cost(r : A ⟶ B) : [A] ⟶ B ≜ L(r) sum
     R(r : A ⟶ B) : [A] ⟶ [A] ≜ cost(r) ≤ cost(r)°
 
     /- The book's fold ⦇S⦈ (p. 177), : unfold by ⟨𝟙, kids⟩, fold by S, the tree never built. -/
 
     choose  : [E]×[E] ⟶ [E]         ≜ π₁ ∪ π₂
-    include : E×[[E]×[E]] ⟶ [E]     ≜ (𝟙×(list(π₂)concat))cons
-    exclude : E×[[E]×[E]] ⟶ [E]     ≜ π₂list(choose)concat
+    include : E×[[E]×[E]] ⟶ [E]     ≜ (𝟙×(L(π₂)concat))cons
+    exclude : E×[[E]×[E]] ⟶ [E]     ≜ π₂L(choose)concat
     S       : E×[[E]×[E]] ⟶ [E]×[E] ≜ ⟨include, exclude⟩
     fold(B : E ⟶ E) : E ⟶ [E]×[E]  ≜ hylo(⟨𝟙, kids(B)⟩, S)
     party(B : E ⟶ E) : E ⟶ [E]      ≜ fold(B) choose
@@ -44,7 +44,7 @@ rel_program partyPlan where
 
     /- The greedy form (p. 178): exclude keeps only the best party of each child. -/
 
-    exclude₁(r : E ⟶ N) : E×[[E]×[E]] ⟶ [E] ≜ π₂list(Λ(choose)est(R(r)°))concat
+    exclude₁(r : E ⟶ N) : E×[[E]×[E]] ⟶ [E] ≜ π₂L(Λ(choose)est(R(r)°))concat
     gfold(B : E ⟶ E, r : E ⟶ N) : E ⟶ [E]×[E] ≜ hylo(⟨𝟙, kids(B)⟩, ⟨include, exclude₁(r)⟩)
     test gfold(boss, rating) Λ(choose)est(R(rating)°) ⊑ best(boss, rating)
     theorem gfoldBest(B : E ⟶ E, r : E ⟶ N) if r°r ⊑ 𝟙, B ⊑ 𝟙B, dom(Λ(party(B))) = 𝟙, party(B) ⊑ party(B) dom(cost(r)) then gfold(B, r) Λ(choose)est(R(r)°) ⊑ best(B, r) by Rel.Lang.Tm.gfoldBest_den
@@ -52,7 +52,7 @@ rel_program partyPlan where
     /- The efficient form: c is (cost with e, cost without e), win the employees whose best party holds them, ties
        to include, and guests the party as a relation into E. -/
 
-    tally(r : E ⟶ N) : E×[N×N] ⟶ N×N ≜ ⟨(π₁r) + (π₂list(π₂)sum), π₂list(max)sum⟩
+    tally(r : E ⟶ N) : E×[N×N] ⟶ N×N ≜ ⟨(π₁r) + (π₂L(π₂)sum), π₂L(max)sum⟩
     c(B : E ⟶ E, r : E ⟶ N) : E ⟶ N×N ≜ hylo(⟨𝟙, kids(B)⟩, tally(r))
     win(B : E ⟶ E, r : E ⟶ N) : E ⟶ E ≜ dom((c(B, r) π₁ ≥) ∩ (c(B, r) π₂))
     guests(B : E ⟶ E, r : E ⟶ N) : E ⟶ E ≜ (win(B, r) B° B° ∪ ((𝟙 − win(B, r))B°))* win(B, r)   -- μX : win (𝟙 ∪ boss° boss° X) ∪ ((𝟙 − win)boss° X)

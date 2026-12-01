@@ -22,7 +22,7 @@ rel_program aopA9_4_Code where
 -- not ported: code_thin_condition (1104): the calc of steps 1-5, blocked by steps 3 and 5
 -- not ported: code_disj (1145): `extend nil° = 𝟘` needs `extend` (snoc arm and the guarded `cat` arm with `prefix−𝟙`, `head`) and denotation lemmas for the prelude `cat`/`snoc`/`at` definitions; not attempted within the budget
 -- not ported: code_branch (1087): `thin(·)`/`powerRel` of Proposition 9.1 (`thin_arm₂_le`, A9_1) are not rel definitions; a definition with a bare `∋°` is refused
--- not ported: code_prog (1093): `reduce` is a host list function (`prefixesFn`/`splitsFn`/`keepExtends`), and `list(R)`, `minL`, `thin` are not prelude definitions
+-- not ported: code_prog (1093): `reduce` is a host list function (`prefixesFn`/`splitsFn`/`keepExtends`), and `L(R)`, `minL`, `thin` are not prelude definitions
 -- not ported: code_laws (1060): `mu` over `Λ(…)thin(Q)P(…)est(R)` with the relator `F(X)` of an abstract functor; `fun` of the host `con` as a relation
 -- not ported: mem_reduce (1051): an `↔` of host `ListRel.inlistP` membership; run_compress (1172), run_cuts (1176): `rfl` on host `SnocList`/`Char` values
 

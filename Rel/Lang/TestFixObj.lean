@@ -149,7 +149,7 @@ rel_program objRelator where
     theorem pClass : setify ⊑ P(𝟙) by Rel.Lang.Tm.pClass_den
 
 -- rule L (doc/def-call-cite.zh.typ §4): a body reading each parameter at most once is its expansion at a use, so `N(R S)`
--- is `list(R S)`: a `by` lemma stated on the list map (a), a law cited without arguments (b) and `⊑` inside `N( )` (c)
+-- is `L(R S)`: a `by` lemma stated on the list map (a), a law cited without arguments (b) and `⊑` inside `N( )` (c)
 -- all pass; a read under a fold counts 2
 #guard (((Tm.prim mapRow : Tm (.arr .long) (.arr .long)).arg (Tm.var 2 : Tm .long .long)).uses 2) == 1
 #guard ((Tm.pBody (Tm.var 2 : Tm .long .long) (.var 2)).uses 2) == 2
@@ -162,7 +162,7 @@ theorem Tm.meetLe_den (ρ : Val) :
 open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program defCallCite where
     obj N(A) = [A]
-    N(S : A ⟶ B) : N(A) ⟶ N(B) ≜ list(S)
+    N(S : A ⟶ B) : N(A) ⟶ N(B) ≜ L(S)
     theorem nComp(R : A ⟶ B, S : B ⟶ D) : N(R S) = N(R) N(S) by Rel.Lang.Tm.nComp_den
     theorem nMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then N(R) ⊑ N(S) by Rel.Lang.Tm.nMono_den
     theorem nConv(R : A ⟶ B) : N(R°) = N(R)° by Rel.Lang.Tm.nConv_den

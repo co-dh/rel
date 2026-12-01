@@ -15,7 +15,7 @@ rel_program frameBoundT where
     below(b : 1 ⟶ M) : M ⟶ M ≜ dom(⟨𝟙, ⊤ b⟩div {(0,0)})
     x : M ⟶ M ≜ below({(∗,500)})
     test count(x) = {(∗,500)}
-    test summarize(list(x ⟨𝟙, ⊤ {(∗,10)}⟩mod) sum, x) = {(∗,2250)}
+    test summarize(L(x ⟨𝟙, ⊤ {(∗,10)}⟩mod) sum, x) = {(∗,2250)}
     test agg((x ⟨𝟙, ⊤ {(∗,10)}⟩mod)°, length) = below({(∗,10)}) ⊤ {(∗,50)}
 
 

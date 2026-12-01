@@ -3,7 +3,7 @@ import Rel.Lang.Laws.AopA8_4_Knapsack
 
 /-! # Laws of freyd §8.4 (`AOP/A8_4_Knapsack.lean`), in Rel
 
-Packings are lists of (value, weight) pairs, so `val` and `wt` are `π₁` and `π₂` (`value ≜ sum list(val)`, as in
+Packings are lists of (value, weight) pairs, so `val` and `wt` are `π₁` and `π₂` (`value ≜ sum L(val)`, as in
 `Rel/Programs/Knapsack.lean`). The step algebra is on snoc lists: its dropping arm `[nil,π₂]` is `π₁ : [α]×α ⟶ [α]`. -/
 
 namespace Rel.Programs
@@ -12,8 +12,8 @@ open Rel.Programs.prelude in
 rel_program aopA8_4_Knapsack where
     obj N = 0…60                                  -- values, weights and their totals
 
-    value : [A×B] ⟶ A ≜ list(π₁)sum                  -- value ≜ sum list(val): the total value of a packing
-    weight : [A×B] ⟶ B ≜ list(π₂)sum                 -- weight ≜ sum list(wt): its total weight
+    value : [A×B] ⟶ A ≜ L(π₁)sum                  -- value ≜ sum L(val): the total value of a packing
+    weight : [A×B] ⟶ B ≜ L(π₂)sum                 -- weight ≜ sum L(wt): its total weight
     R : [N×A] ⟶ [N×B] ≜ value ≥ value°           -- more valuable
     Q : [N×N] ⟶ [N×N] ≜ R ∩ (weight ≤ weight°)    -- more valuable and no heavier
 

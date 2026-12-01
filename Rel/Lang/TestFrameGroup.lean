@@ -24,11 +24,11 @@ rel_program frameGroupT where
     test firstOcc(x) = {(0,0),(1,1),(2,3),(3,4),(4,5),(5,6)}
     test distinct(x) = {(0,(B,5)),(1,(A,3)),(2,(C,1)),(3,(A,7)),(4,(C,2)),(5,(B,1))}
     -- sum, max, min, count per group: B 5 5 1, A 3 7 3, C 1 2
-    test aggregate(π₁, list(x π₂) sum, x) = {(0,(B,11)),(1,(A,13)),(2,(C,3))}
-    test aggregate(π₁, list(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
-    test aggregate(π₁, list(x π₂) Λ(∋) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,1))}
+    test aggregate(π₁, L(x π₂) sum, x) = {(0,(B,11)),(1,(A,13)),(2,(C,3))}
+    test aggregate(π₁, L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
+    test aggregate(π₁, L(x π₂) Λ(∋) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,1))}
     -- several aggregates in one call: sum, count, max per group
-    ag3 : P ⟶ K×(N×(P×N)) ≜ aggregate(π₁, ⟨list(x π₂) sum, ⟨length, list(x π₂) Λ(∋) take({(∗,-1)}) at(0)⟩⟩, x)
+    ag3 : P ⟶ K×(N×(P×N)) ≜ aggregate(π₁, ⟨L(x π₂) sum, ⟨length, L(x π₂) Λ(∋) take({(∗,-1)}) at(0)⟩⟩, x)
     test ag3 = {(0,(B,(11,(3,5)))),(1,(A,(13,(3,7)))),(2,(C,(3,(2,2))))}
     -- a pair of columns as the key: (B,5) at 0 2, (A,3) at 1 7, the others once
     vc2 : P ⟶ (K×N)×P ≜ aggregate(⟨π₁, π₂⟩, length, x)
@@ -41,8 +41,8 @@ rel_program frameGroupT where
     test vc = {(0,(B,3)),(1,(A,3)),(2,(C,2))}
     test collect(π₁, π₂, x) = {(0,(B,5 5 1)),(1,(A,3 7 3)),(2,(C,1 2))}
     -- first and last `v` per group, in position order
-    test aggregate(π₁, list(x π₂) at(0), x) = {(0,(B,5)),(1,(A,3)),(2,(C,1))}
-    test aggregate(π₁, list(x π₂) take({(∗,-1)}) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,2))}
+    test aggregate(π₁, L(x π₂) at(0), x) = {(0,(B,5)),(1,(A,3)),(2,(C,1))}
+    test aggregate(π₁, L(x π₂) take({(∗,-1)}) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,2))}
     -- keys A B C; values 5 3 1 7 2; rows: 8 less the repeats 2 and 7
     test countDistinct(x π₁) = {(∗,3)}
     test countDistinct(x π₂) = {(∗,5)}

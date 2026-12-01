@@ -340,7 +340,7 @@ def consRow : Prim :=
 
 -- `F(R)` is written as its `Op`, which `Calc.toTerm` reads as a relator
 def mapRow : Prim :=
-  { sym := "list", sig := ([((.var {} "A", .var {} "B"), some false)], .list (.var {} "A"), .list (.var {} "B")),
+  { sym := "L", sig := ([((.var {} "A", .var {} "B"), some false)], .list (.var {} "A"), .list (.var {} "B")),
     written := false }
 -- `length = ⦇[0, π₁ succ]⦈`, `sum = ⦇[0, plus]⦈` (§4, `prelude`): each step kept in the object, as `succ`,
 -- `plus` keep theirs
@@ -540,7 +540,7 @@ def Op.table : List (String × Op × Nat) :=
    ("divide", .arith Rel.Kernel.Ew.divide, 0), ("%", .arith Rel.Kernel.Ew.divide, 0), ("α", .alpha, 0),
    -- `Λ(R) ≜ (𝟙÷∋)E(R)` (Elab.singletonImage); `E(R) ≜ (∋R)÷∋`.
    ("Λ", .lam, 1), ("E", .E, 1),
-   ("list", .map, 1),
+   ("L", .map, 1),
    ("hylo", .hylo, 2),
    ("at", .index 0, 0)] ++
   (prims.filter fun r => r.written && r.prelude.isNone).map fun r => (r.sym, .prim r.sym, r.sig.1.length)

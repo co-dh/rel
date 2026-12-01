@@ -153,7 +153,7 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
 - 字面量的对象：唯一持有它的词的已声明对象；多个对象都持有时，取其中每个作用在该位置上的数值运算（行的 `num`、`succ`、
   算术、`≤`、`<`）都接受的那一个（`Elab.settleLit`，`Pre.nums`），检查的两边一起定。`where` 里输入的表按该输入声明的类型读。
   没有任何已声明 object 装得下的整数字面量，落到一个不列名的 number object（读作 `.long`，与 `at(k)` 相同）。
-- 签名里的类型变量是大写拉丁字母（`A` `B` `X'`，一个大写字母加撇号或下标数字），与 `obj NE(A, X)` 的参数、书上 `trans : NPA ← PNA` 同一种名字。大写名在 elaborator 的环境里有同名 `obj` 时是对象，否则是类型变量；由环境判定，与名字长度和写法无关。小写希腊字母写在类型位置报错 `type variables are upper-case (A, B, …); α is the initial-algebra constructor`：`α` 只是初始代数构造子 `Op.alpha`（项位置）。 list 的 relator 写作 `list(R)`（书上的 `list`），所以程序自己的基函子可以叫 `F`（`obj F(A, X) = A + (A×X)`）。
+- 签名里的类型变量是大写拉丁字母（`A` `B` `X'`，一个大写字母加撇号或下标数字），与 `obj NE(A, X)` 的参数、书上 `trans : NPA ← PNA` 同一种名字。大写名在 elaborator 的环境里有同名 `obj` 时是对象，否则是类型变量；由环境判定，与名字长度和写法无关。小写希腊字母写在类型位置报错 `type variables are upper-case (A, B, …); α is the initial-algebra constructor`：`α` 只是初始代数构造子 `Op.alpha`（项位置）。 list 的 relator 写作 `L(R)`（书上的 type functor `list`），所以程序自己的基函子可以叫 `F`（`obj F(A, X) = A + (A×X)`）。
 - 泛型定义（类型里有对象变量 `A`）的体里可以写它的对象变量（`x $ A`）。数动词（`succ` `arith` `≤` `<`、带 `num`
   约束的 row 如 `sqrt`）与 `$` 的合法性（`numObj`、`castOK`，合起来是 `Elab.numCheck`；它读的数对象表 `Pre.numsAt` 与 `settleLit` 是同一份）在对象变量上不在定义处判定，
   而是记下、在每次使用时判定：
@@ -860,11 +860,11 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
     未取：F　不进（`=` `∪` `asc` 在 `μ(F)` 上 elaboration 时报错）],
   [P3 程序怎样叫一个声明的 `F` 的 `F(R)`], [
     #strong[已定：G]（owner）。带参数的对象声明就是 `PF`：`obj G(X) = 1 + X×A`；`G(B)` 是对象，`G(R)` 是它的 relator，`μ(G)` 是初始代数。
-    参数可以多个：`obj G(A, X) = 1 + X×A`，`G(R, S)` 是两个位置的 relator，type functor 是 `T(R) ≜ ⦇G(R, 𝟙) α⦈`；prelude 的 `list( )`（list 的 relator，书上的 type functor `list`）是这个 `T`。
+    参数可以多个：`obj G(A, X) = 1 + X×A`，`G(R, S)` 是两个位置的 relator，type functor 是 `T(R) ≜ ⦇G(R, 𝟙) α⦈`；prelude 的 `L( )`（list 的 relator，书上的 type functor `list`）是这个 `T`。
     右侧的 `[ ]` 套着 `X` 时 `G` 是与 `T` 的复合：`G(B)` `G(R)` 照常，`μ(G)` 在 elaboration 时报错并写出该位置。
     程序给出同名定义时 `G(R)` 是那个定义（§7）],
     [理由：定律才能对一个有名字的 relator 陈述，声明的 `μ(F)` 才有可写的 type functor。代价（步 8）：`Grammar` 加对象参数与 `μ( )`，`PF` 的位置从一个 `X` 改为编号的位置。\
-    未取：H　不命名，`F(R)` 用已有的 `×`、`[· inl, · inr]`、`list( )`、`𝟙` 写出],
+    未取：H　不命名，`F(R)` 用已有的 `×`、`[· inl, · inr]`、`L( )`、`𝟙` 写出],
   [P4 lax natural 的声明形式], [
     #strong[已定：J]（owner）。陈述形式 `φ : G₁ ⇝ G₂`，展开为包含式 `theorem …(R : A ⟶ B) : G₁(R) φ ⊑ φ G₂(R)`，并可作另一条定理的前提。
     `G₁` `G₂` 是 P3 = G 声明的名字（J 依赖 G）],
@@ -971,7 +971,7 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
 ```
 
 - 声明（P3 = G）：写 `obj G(X) = 1 + X×A`，文法即 `1 | A | X | F+F | F×F`，右侧是已有的对象表达式加参数名（`[ ]` 套着 `X` 时是与 `T` 的复合，下表末行，不可取 `fix`）。不声明时仍可
-  直接写上面第二行的右侧（`×`、`[· , ·]`、`inl` `inr`、list 的 `list( )` 今天都可写）。
+  直接写上面第二行的右侧（`×`、`[· , ·]`、`inl` `inr`、list 的 `L( )` 今天都可写）。
 - `R` 是任意关系时每一例都能运行，结果是有限表：`F(R)` 在需求键（`Known.dom`）上求值，同 §1 的 `lazy`。
 - `F(R)` 作用的是 `F(A)` 的值，它按 §1 的 `sum` `prod` `arr` 列布局，不是树：下表与 `μ(F)` 的列布局无关，该布局不改它。`μ(F)` 的列里出现的是形状 `F(1)` 的列（同一套布局），
   `⦇h⦈` 每层的 `F(X)` 由形状列加子节点的值列拼出（§8.7 第 3 步），不经下表的 join。

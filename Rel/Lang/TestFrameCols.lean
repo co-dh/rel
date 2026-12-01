@@ -33,12 +33,12 @@ rel_program frameCols where
     ix : P ⟶ P ≜ {(0,3),(1,0),(2,3)}
     test ix x = {(0,(C,1)),(1,(B,5)),(2,(C,1))}
     -- sum, count (`dimensions`), the integer quotient `sum div length` (by intent; not a mean), max, min, columnAsVector
-    test summarize(list(x π₂) sum, x) = {(∗,27)}
+    test summarize(L(x π₂) sum, x) = {(∗,27)}
     test count(x) = {(∗,8)}
-    test summarize(list(x π₂) ⟨sum, length⟩div, x) = {(∗,3)}
-    test summarize(list(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,7)}
-    test summarize(list(x π₂) Λ(∋) at(0), x) = {(∗,1)}
-    test summarize(list(x π₁), x) = {(∗,B A B C A C B A)}
+    test summarize(L(x π₂) ⟨sum, length⟩div, x) = {(∗,3)}
+    test summarize(L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,7)}
+    test summarize(L(x π₂) Λ(∋) at(0), x) = {(∗,1)}
+    test summarize(L(x π₁), x) = {(∗,B A B C A C B A)}
     -- the pair: rows where both frames have one; `|||` (hstack): none unless the lengths agree
     test ⟨x, z⟩ = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
     test hstack(x, z) = 𝟘
@@ -48,14 +48,14 @@ rel_program frameCols where
     test x π₁ code = {(0,2),(1,1),(2,2),(4,1),(6,2),(7,1)}
     test x π₁ tot(code) [{(∗,0)}, 𝟙] = {(0,2),(1,1),(2,2),(3,0),(4,1),(5,0),(6,2),(7,1)}
     -- over: each row with its key's sum, B 5+5+1, A 3+7+3, C 1+2
-    test over(π₁, list(x π₂) sum, x) = {(0,((B,5),11)),(1,((A,3),13)),(2,((B,5),11)),(3,((C,1),3)),(4,((A,7),13)),
+    test over(π₁, L(x π₂) sum, x) = {(0,((B,5),11)),(1,((A,3),13)),(2,((B,5),11)),(3,((C,1),3)),(4,((A,7),13)),
       (5,((C,2),3)),(6,((B,1),11)),(7,((A,3),13))}
     -- contains `A B` (rows 0 and 2), length
     test dom(c contains({(A B,A B)})) = {(0,0),(2,2)}
     cl : P ⟶ N ≜ c length
     test cl = {(0,3),(1,2),(2,3)}
     -- reduce by a given `arith`: `max` from 0 over 5 3 5 1 7 2 1 3
-    test summarize(list(x π₂) ⦇{(∗,0)}, max⦈, x) = {(∗,7)}
+    test summarize(L(x π₂) ⦇{(∗,0)}, max⦈, x) = {(∗,7)}
     -- arith verbs: `v div 2`, `v mod 2`; `and`, `or`, `not` of tests as `∩`, `∪`, `−` of coreflexives
     test x π₂ ⟨𝟙, ⊤ {(∗,2)}⟩div = {(0,2),(1,1),(2,2),(3,0),(4,3),(5,1),(6,0),(7,1)}
     test x π₂ ⟨𝟙, ⊤ {(∗,2)}⟩mod = {(0,1),(1,1),(2,1),(3,1),(4,1),(5,0),(6,1),(7,1)}
@@ -78,8 +78,8 @@ rel_program frameDescribe where
     test describe(x π₂) π₂ π₂ π₁ [{(∗,-1.0)}, 𝟙] < {(2.25,∗)} = {(∗,∗)}
     -- squares up to 49 and products v·2v up to 98 leave `N = 0…40`: mean square 123/8, var 123/8 − 3.375² = 255/64;
     -- cov(v, 2v) = 246/8 − 3.375·6.75 = 255/32
-    test summarize(list(x π₂) var, x) = {(∗,3.984375)}
-    test summarize(list(⟨x π₂, x π₂ ⟨𝟙,𝟙⟩plus⟩) cov, x) = {(∗,7.96875)}
+    test summarize(L(x π₂) var, x) = {(∗,3.984375)}
+    test summarize(L(⟨x π₂, x π₂ ⟨𝟙,𝟙⟩plus⟩) cov, x) = {(∗,7.96875)}
 
 
 

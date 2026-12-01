@@ -53,7 +53,7 @@ rel_program native1a where
     lu : X ⟶ [X] ≜ lm ∪ (dom(x) nil)
     hd : X ⟶ X ≜ lm at(0)
     ee : X ⟶ [N] ≜ lm E(x)
-    fm : X ⟶ [N] ≜ lm list(rt)
+    fm : X ⟶ [N] ≜ lm L(rt)
     hy : X ⟶ N ≜ dom(x) hylo(⟨𝟙, Λ(bo°)⟩, π₁ rt)
     ld : N ⟶ N ≜ x \ x
     a1 : X ⟶ N ≜ {(A,1)}

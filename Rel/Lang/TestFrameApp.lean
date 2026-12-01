@@ -29,12 +29,12 @@ rel_program tradeApp where
 
     -- size ≥ 100, then per sym (sum of size, count): keyed by sym, so written as `key/` + `val/`
     big : N ⟶ Trade ≜ filterBy(dom(col Trade "size" dom(<°{(99,∗)})), trades)
-    bySym : K ⟶ Agg ≜ agg((big col Trade "sym")°, ⟨list(big col Trade "size") sum, length⟩)
+    bySym : K ⟶ Agg ≜ agg((big col Trade "sym")°, ⟨L(big col Trade "size") sum, length⟩)
     -- the two largest prices
     top2 : N ⟶ Trade ≜ topK({(∗,2)}, col Trade "price", trades)
     -- the trades after the first day, and the size traded per day (a `date` filtered by order, then a group key)
     late : N ⟶ Trade ≜ filterBy(dom(col Trade "day" dom(<°{(2024.01.15,∗)})), trades)
-    perDay : D ⟶ N ≜ agg((trades col Trade "day")°, list(trades col Trade "size") sum)
+    perDay : D ⟶ N ≜ agg((trades col Trade "day")°, L(trades col Trade "size") sum)
     -- each trade with the bid of its sym's latest quote at or before its time, null when there is none
     withBid : N ⟶ TradeBid ≜ aj(col Trade "sym", col Trade "time", col Quote "sym", col Quote "time", trades, quotes) ⟨π₁ ⟨⟨col Trade "sym", col Trade "time"⟩, col Trade "price"⟩, π₂ (𝟙 ⊕ col Quote "bid")⟩
     -- running size within each sym, in position order

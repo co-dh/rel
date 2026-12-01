@@ -107,36 +107,36 @@ open Rel.Programs.prelude in
 rel_program onDemand where
     obj N = 0…9
     obj K = {a,b}
-    L : K ⟶ [[N]] ≜ {(a,[1 2] [3] [8]),(b,[5] [4 6 7] [9])}
-    G : K ⟶ [[N]] ≜ Λ(L∋)
+    Ls : K ⟶ [[N]] ≜ {(a,[1 2] [3] [8]),(b,[5] [4 6 7] [9])}
+    G : K ⟶ [[N]] ≜ Λ(Ls∋)
     R : [A] ⟶ [B] ≜ length ≤(N,N) length°
     p : [A] ⟶ [A] ≜ dom(length{(1,1)})
     print G est(R)
     print G front(R)
-    print L filter(p)
-    print L takewhile(p)
+    print Ls filter(p)
+    print Ls takewhile(p)
     print {(a,[3] [1 2]),(b,[1 2] [3])} ordered(R)
-    print L sort(R)
-    print L thinL(R)
-    print ⟨L sort(R),{(a,[[1 2]]),(b,[[5]])}⟩merge(R)
+    print Ls sort(R)
+    print Ls thinL(R)
+    print ⟨Ls sort(R),{(a,[[1 2]]),(b,[[5]])}⟩merge(R)
     print Λ({(a,3),(a,1),(b,5)})est(≤)
     print G est(∼R)
 
 #guard onDemand.prints == [
   "G est(R) = {(a, [3]), (a, [8]), (b, [5]), (b, [9])}",
   "G front(R) = {(a, [3] [8]), (b, [5] [9])}",
-  "L filter(p) = {(a, [3] [8]), (b, [5] [9])}",
-  "L takewhile(p) = {(a, []), (b, [[5]])}",
+  "Ls filter(p) = {(a, [3] [8]), (b, [5] [9])}",
+  "Ls takewhile(p) = {(a, []), (b, [[5]])}",
   "{(a, [3] [1 2]), (b, [1 2] [3])} ordered(R) = {(a, [3] [1 2])}",
-  "L sort(R) = {(a, [3] [8] [1 2]), (a, [8] [3] [1 2]), (b, [5] [9] [4 6 7]), (b, [9] [5] [4 6 7])}",
-  "L thinL(R) = {(a, [[3]]), (a, [[8]]), (b, [[5]]), (b, [[9]])}",
-  "⟨L sort(R), {(a, [[1 2]]), (b, [[5]])}⟩ merge(R) = {(a, [3] [8] [1 2] [1 2]), (a, [8] [3] [1 2] [1 2]), " ++
+  "Ls sort(R) = {(a, [3] [8] [1 2]), (a, [8] [3] [1 2]), (b, [5] [9] [4 6 7]), (b, [9] [5] [4 6 7])}",
+  "Ls thinL(R) = {(a, [[3]]), (a, [[8]]), (b, [[5]]), (b, [[9]])}",
+  "⟨Ls sort(R), {(a, [[1 2]]), (b, [[5]])}⟩ merge(R) = {(a, [3] [8] [1 2] [1 2]), (a, [8] [3] [1 2] [1 2]), " ++
     "(b, [5] [9] [5] [4 6 7]), (b, [9] [5] [5] [4 6 7])}",
   "Λ({(a, 3), (a, 1), (b, 5)}) est(≤) = {(a, 1), (b, 5)}",
   "G est(∼R) = {(a, 1 2), (b, 4 6 7)}"]
 -- refused: an order with a leaf that reads its argument whole, so neither side of its composition is tested
-#eval errAt ("obj N = 0…9\nobj K = {a,b}\nL : K ⟶ [[N]] ≜ {(a,[1 2] [3])}\n" ++
-  "S : [N] ⟶ [A] ≜ ran(𝟙([N])) length ≤(N,N) length°\nprint L sort(S)\n") 5
+#eval errAt ("obj N = 0…9\nobj K = {a,b}\nLs : K ⟶ [[N]] ≜ {(a,[1 2] [3])}\n" ++
+  "S : [N] ⟶ [A] ≜ ran(𝟙([N])) length ≤(N,N) length°\nprint Ls sort(S)\n") 5
   "ran( ) reads its argument whole: [N] has no universe"
 
 /-! `concat` is `List.flatten` (`rep_concatC`): order and duplicates kept. `w` is `a ↦ [[3 1] [2] [1]]`;

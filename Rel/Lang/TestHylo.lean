@@ -16,7 +16,7 @@ rel_program hylos where
     kids : E ⟶ [E] ≜ Λ(boss°)
     S : E×[N] ⟶ N ≜ ⟨π₁ rating, π₂ sum⟩ plus      -- the ratings of a subtree, summed
     total : E ⟶ N ≜ hylo(⟨𝟙, kids⟩, S)
-    totalμ : E ⟶ N ≜ μX : ⟨𝟙, kids list(X)⟩S
+    totalμ : E ⟶ N ≜ μX : ⟨𝟙, kids L(X)⟩S
     test total = totalμ
     print {(a,a)} total
     print {(g,g)} total

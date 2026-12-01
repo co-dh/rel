@@ -76,7 +76,7 @@ rel_program muArr where
   "μX at 3:13: X first occurs at 3:24, and the body does not use X positively (it reads X on both sides, or holds it whole)"
 #eval errAt "obj B = 0…1\nr : B ⟶ B ≜ {(0,1)}\nf : B ⟶ B ≜ νX : r X\n" 3
   "νX needs a bound: write S ∩ φ with S not mentioning X (⊤(A,B) for the whole object)"
-#eval errAt "obj X = {A,B,C}\nobj St = [X×X]\nL(S : X ⟶ X) : X ⟶ X ≜ νZ : S ∩ Z\nf : St ⟶ X×X ≜ L(∋)\n" 3
+#eval errAt "obj X = {A,B,C}\nobj St = [X×X]\nLs(S : X ⟶ X) : X ⟶ X ≜ νZ : S ∩ Z\nf : St ⟶ X×X ≜ Ls(∋)\n" 3
   "νZ given a family is not liftable"
 #eval errAt "obj B = 0…1\nνx : B ⟶ B ≜ 𝟙(B)\n" 2 "the name 'νx' reads as a fixed point"
 

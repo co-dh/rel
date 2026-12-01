@@ -209,7 +209,7 @@ theorem Code.args_sound {η : Code} (hs : Sound η Val.empty) :
     `rowGens` is one. -/
 def rowsProved : List String :=
   ["τ", "setify", "snoc", "cons", "cat", "uncat", "prefix", "suffix", "uncons", "unsnoc", "inits",
-   "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "list", "positions", "asc",
+   "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc",
    "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "ran", "nil", "est", "front"] ++
   floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
 
@@ -998,8 +998,8 @@ theorem rowOK_sums : RowOK "sums" :=
     · exact GenK.ofRel_sound hss (hw _ (List.mem_singleton_self _)) fun _ _ h wr hr => by subst hr; exact Tab.sums_den h wr
     · rename_i h; exact absurd ⟨rfl, rfl⟩ h
 
-theorem rowOK_F : RowOK "list" := rowOK_args (c := RowCode.map) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
-  have h1 : rowArity "list" = 1 := by decide
+theorem rowOK_F : RowOK "L" := rowOK_args (c := RowCode.map) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
+  have h1 : rowArity "L" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, _ | ⟨b, σ⟩⟩ <;>
@@ -1295,7 +1295,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h16 : r.sym = "thinL"; · rw [h16]; exact rowOK_thinL
   by_cases h17 : r.sym = "tails"; · rw [h17]; exact rowOK_tails
   by_cases h18 : r.sym = "sum"; · rw [h18]; exact rowOK_sum
-  by_cases h19 : r.sym = "list"; · rw [h19]; exact rowOK_F
+  by_cases h19 : r.sym = "L"; · rw [h19]; exact rowOK_F
   by_cases h20 : r.sym = "positions"; · rw [h20]; exact rowOK_positions
   by_cases h21 : r.sym = "asc"; · rw [h21]; exact rowOK_asc
   by_cases h24 : r.sym = "prefix"; · rw [h24]; exact rowOK_prefix
