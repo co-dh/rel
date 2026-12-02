@@ -4417,7 +4417,7 @@
     "content": "NodeSound per nodeB node (allegory+Boolean+product fragment), mirrors gen_sound_spine",
     "deps": [],
     "sha": "",
-    "note": "fable 2026-12-01: nuAC risk obsolete (gone since 9907da6; nodeB has no nuAC arm). Open: NodeSound for Plan.nodeB/tabB (EmitC.lean:2292), stated against t.gen (DRY; Tm.gen_sound GenSound.lean:1635 gives den). Missing builder lemmas: shareB, rowB/argB, bothB, known/domOf/boundOf, sizeB, compB, litSide/colsOf, hylo guard, comp tryCatch order, alpha throw. Unit 1 dispatched: PlanSound.lean statement + leaf/Boolean arms.",
+    "note": "fable 2026-12-01: nuAC risk obsolete (gone since 9907da6; nodeB has no nuAC arm). Open: NodeSound for Plan.nodeB/tabB (EmitC.lean:2292), stated against t.gen (DRY; Tm.gen_sound GenSound.lean:1635 gives den). Missing builder lemmas: shareB, rowB/argB, bothB, known/domOf/boundOf, sizeB, compB, litSide/colsOf, hylo guard, comp tryCatch order, alpha throw. Unit 1 dispatched: PlanSound.lean statement + leaf/Boolean arms. 2026-12-01: units 2–10 merged (last 2aed9a9): NodeSound per arm, every Typed premise closed. Left: op-success premises (hrunN, hrunM, hrunD, hpreI, hWA), inl°/inr° band, arms share/row/both/comp/hylo/alpha. 2026-12-01 u11-u13 merged (master after sdk-u13): 8 arms proved (id outl outr mem top comp meet pair), hWA/hpreI discharged. Every hrun* run-success premise is FALSE on WF input: 2^63-row tables (nub/canon/select/compGroups guards) and foR columns with extra blocks (Enc.WF allows n ≤ blk·nblk, kernels need foRStd); counterexamples /data/tmp/sdk/out-u13/Cex.lean. fable 2026-12-01: invariant (B) is false too (top 2^28+1×1 > crossMax with small std inputs); design already chose partial correctness (Rel/Rep.lean:37-43 error ↦ True; plan-archive R1/Q4). Change BldSound (PlanSound.lean:93) from ∃X, T K = .ok X ∧ … to ∀X, T K = .ok X → …; removes every hrun*; left: LdivBitsPre (hrunL/hrunR), hrunD second conjunct used by comp/meet, ν/μ hF to per-round success.",
     "what": "把上面每一种运算的正确性拼起来：编译出的 plan 里每个节点都正确，所以整棵 plan 正确。"
   },
   {
@@ -5632,12 +5632,12 @@
     "mark": "○",
     "content": "<code>P(A)</code> 成为语言内建的集合类型：语义是有限集，规范数组只是编译后的表示（设计 doc/set-type.zh.typ）。",
     "what": "让 P(A) 成为内建集合类型，数组只作实现。",
-    "note": "owner 2026-12-01: U1 D (decidable <code>Tm.isMap</code> + fusion <code>P(f) ↦ E(f)</code>); U2 row name <code>elems</code>; U3 F (<code>∋</code> shared by <code>[A]</code> and <code>P(A)</code>); U4 I (<code>est</code>/<code>front</code> stay on <code>[B]</code>); U5 J (built-in spelled <code>P(A)</code>, clashing parameter names renamed); set literal <code>{1,2}</code>. 2026-12-01: CylinderList on P(A) green and pushed (fe106f0: alpha713Set_den, genLax split, addCut for deep program values). Set literal before ∋: no bug, tests 8f177ee (term-level {1,2} stays an error by S8). Left: ∋ in R÷∋ forced to [A], P(S) prelude, docs §9.",
+    "note": "owner 2026-12-01: U1 D (decidable <code>Tm.isMap</code> + fusion <code>P(f) ↦ E(f)</code>); U2 row name <code>elems</code>; U3 F (<code>∋</code> shared by <code>[A]</code> and <code>P(A)</code>); U4 I (<code>est</code>/<code>front</code> stay on <code>[B]</code>); U5 J (built-in spelled <code>P(A)</code>, clashing parameter names renamed); set literal <code>{1,2}</code>. 2026-12-01: CylinderList on P(A) green and pushed (fe106f0: alpha713Set_den, genLax split, addCut for deep program values). Set literal before ∋: no bug, tests 8f177ee (term-level {1,2} stays an error by S8). Left: ∋ in R÷∋ forced to [A], P(S) prelude, docs §9. 2026-12-01 owner saw: 0784b47 (codex) spelled union as Λ(∋(P(P(A))) ∋(P(A))) elems° (also moves, cp with explicit elems°) against design doc/set-type.zh.typ §5 lines 150, 156: surface Λ(R) elaborates to lam R ≫ elems° itself, ∋ on P(A) is resolved by type, union ≜ Λ(∋ ∋) moves to prelude unchanged. Left: make the elaborator do both, restore Λ(∋ ∋) and drop the hand-written elems°/∋(T). Review of codex 0784b47 vs doc/set-type.zh.typ: (a) gen hand-fuses cp (elems (E(al) elems°) ∩ P(al)) + alImage_den, where U1 D says write the book cp P(al) and let isMap fuse P(al) ↦ E(al); (b) collect ≜ setify elems° stands in for setify : [A] ⟶ P(A) (§5 line 155), prelude setify not migrated; (c) P(S), union and the relator laws still in CylinderList, design moves them to prelude (line 305); (d) Parse.objectHead keeps one w == \"P\" string test (8c7e51e). Fine: Q/qFold on N L⁺ (book p.183), est via elems (U4 I), pCanon/pEntire/pClass/transSet dropped (§5).",
     "deps": [
       "TYVAR"
     ],
     "sha": null,
-    "hold": "owner 12-01: no new Claude agent; codex window opens 19:59"
+    "hold": "running on SDK (sdk-settype, opus, 30 USD), takes over codex WIP 7b60fd2"
   },
   {
     "id": "GEN-LAX",
@@ -5656,7 +5656,7 @@
     "name": "类型并列作用",
     "mark": "○",
     "content": "In type position, juxtaposition is functor application nested to the right: <code>N P L A</code> = <code>N(P(L(A)))</code>, as the book's <code>NPLA</code>; term position keeps <code>N(S)</code> (there juxtaposition is composition); a functor of several arguments keeps parentheses: <code>gen : F(N A, N P L A) ⟶ N P L A</code>.",
-    "note": "owner 2026-12-01 chose A (type position only); waits for TYVAR, which rewrites the type parser.",
+    "note": "owner 2026-12-01 chose A (type position only); waits for TYVAR, which rewrites the type parser. 2026-12-01: CylinderList signatures lost in 0784b47 restored (01608f0).",
     "deps": [
       "TYVAR"
     ],
@@ -5674,20 +5674,20 @@
       "GEN-LAX",
       "CALC-FIRST"
     ],
-    "sha": null
+    "sha": "ac25bf3"
   },
   {
     "id": "CALC-FIRST",
     "name": "定律先用calc",
     "mark": "○",
     "content": "A law a program can derive from its own rows is proved there by a calc; <code>by …_den</code> only for a primitive. Start with Rel/Programs/CylinderList.lean: <code>movesLax</code> by <code>lamLax</code> at <code>G = N(S)</code>, <code>φ = ψ = up ∪ 𝟙 ∪ down</code> (premises: Λ total, ∪-distribution, <code>N(S) up = up N(S)</code> and <code>down</code> likewise, proved by calc in listFix), then every other <code>by …_den</code> row (transLax, zipFLax, setifyLax, pEst, alpha713, …) rewritten when derivable.",
-    "note": "owner 2026-12-01 chose A, start with cylinderList; the rule goes into doc/rel-architecture.zh.typ. Waits for TYVAR part 2 (NE→F, N(S)) to merge.",
+    "note": "owner 2026-12-01 chose A, start with cylinderList; the rule goes into doc/rel-architecture.zh.typ. Waits for TYVAR part 2 (NE→F, N(S)) to merge. 2026-12-01: SDK opus agent sdk-calc (wt /data/tmp/sdk/wt-calc): nMono/nConv/nId via ListFix L laws, pConv/pMono from P def, zipFLax, cpTotal, audit of every _den row. 2026-12-01 sdk-calc merged 61698b0 (4.52 USD): calc now nMono nConv nId (ListFix Lmono Lconv Lid), pMono, pConv, sumMapJunc, zipFLax, lpComp, neComp; left for a missing law: consNe (L(R) ne = ne L(R)), transLax (fusion for trans fold), zipCompIn/Out (checker: heartbeats, μ vs [B] in a citation argument); R°° cannot be a row (elaborator rewrites it).",
     "deps": [
       "TYVAR"
     ],
     "sha": null,
     "what": "能由程序里已有定律推出的定律，都在 rel_program 里用 calc 证明，_den 只留给原语；先从 CylinderList 的 movesLax 做起。",
-    "hold": "left _den: zipFLax, eAl, cpLax (checker limits); SET-TYPE CylinderList merged fe106f0"
+    "hold": "left _den: zipFLax, cpTotal (dom); pAl (0e05c48) and cpLax (c6c6013) are calcs now"
   },
   {
     "id": "REL-INFO",
