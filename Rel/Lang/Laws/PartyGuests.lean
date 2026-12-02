@@ -1,6 +1,6 @@
 import Rel.Lang.Laws.PartySet
 
-/-! # `Λ(guests(B, r)) setify ⊑ best(B, r) setify` (B&dM §7.3, law 53 compared as sets)
+/-! # `Λ(guests(B, r)) ⊑ best(B, r) setify` (B&dM §7.3, law 53 compared as sets)
 
 `Rel/Programs/Party.lean` claims the guests `win` and `guests` recover from the pair of best costs `c` form, as a set,
 a best party. The proof builds, by induction on `c`, a fold pair of each employee whose parts hold the guests and cost
@@ -336,7 +336,7 @@ abbrev Tm.guestsT {n : USize} (N : Vals .long n) (k1 k2 k3 k4 k5 k6 : Nat) (w1 w
   Tm.comp (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4))
     (Tm.dom (Tm.winM N k5 k6 w5 w6))
 
-/-- **`Λ(guests(B, r)) setify ⊑ best(B, r) setify`** (`guestsBest` of `Party.lean`): the guests of an employee form,
+/-- **`Λ(guests(B, r)) ⊑ best(B, r) setify`** (`guestsBest` of `Party.lean`): the guests of an employee form,
     as a set, a best party. `B` is variable 0, `r` variable 1, `U` the universe of `E`, `N` of `N`. Premises: `r°r ⊑ 𝟙`
     (`r` simple, so `c` is a function and `win` reads its one value); `B ⊑ 𝟙B` (the recursion stays in `E`);
     `dom(party(B)) = 𝟙` (each employee has a fold value, so `c` has one); `dom(Λ(party(B))) = 𝟙` (the parties form the
@@ -361,15 +361,15 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
       Tm.den ρ (Tm.comp (Tm.uni N) Tm.id) →
     Tm.den ρ (Tm.var 0 : Tm .long .long) ⊑ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.partyT k17 w17))) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.lam (Tm.partyT k22 w22)))) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.lam (Tm.partyT k22 w22)).toSet)) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.partyT k24 w24)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.partyT k25 w25)
         (Tm.dom (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N))))) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.lam (Tm.guestsT N k1 k2 k3 k4 k5 k6 w1 w2 w3 w4 w5 w6))
-        (Tm.prim (rowOf "setify") : Tm (.arr .long) (.arr .long)))) ⊑
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.lam (Tm.guestsT N k1 k2 k3 k4 k5 k6 w1 w2 w3 w4 w5 w6)).toSet) ⊑
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.comp (Tm.lam (Tm.partyT k9 w9))
-        (Tm.est (pairTest (Tm.costQ N (Tm.var 1))))) (Tm.prim (rowOf "setify") : Tm (.arr .long) (.arr .long)))) := by
+        (Tm.est (pairTest (Tm.costQ N (Tm.var 1))))) (Tm.collect .long))) := by
   intro U N h1 h4 h2a h2 h3
+  rw [Tm.den_comp_eq, Tm.dom_lam_toSet, ← Tm.den_comp_eq] at h2
   have hN := hnn N rfl
   have hPC : ∀ k w, k ≠ 0 → (Tm.partyT k w).den ρ =
       Core.Rel.comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH := fun k w hk => by
@@ -465,11 +465,10 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
         · exact absurd hw' hw
         · exact ⟨.inr ⟨m, .inr ⟨hw, hm⟩, hu⟩, hwy⟩
   -- the guests of `a` and a best party
-  have hset : Prim.den (rowOf "setify") (.arr .long) (.arr .long) [] = lamDen (memDen (A := .long)) := by
-    exact Prim.den_setify
-  refine Core.Rel.le_iff.2 fun a ys h => ?_
-  obtain ⟨he, L, hLam, hys⟩ := (uniComp_den U ρ _ a ys).1 h
-  have hLm : ∀ y, y ∈ L ↔ G a y := fun y => (((lamDen_iff _ _ _).1 hLam).2 y).trans (hGd a y)
+  refine Core.Rel.le_iff.2 fun a s h => ?_
+  obtain ⟨he, hX⟩ := (uniComp_den U ρ _ a s).1 h
+  have hLam := (Tm.toSet_iff ρ _ a s).1 hX
+  have hLm : ∀ y, y ∈ s.1 ↔ G a y := fun y => (((lamDen_iff _ _ _).1 hLam).2 y).trans (hGd a y)
   have hp0 : ∃ w, Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF) a w := by
     have h := (uniComp_den U ρ Tm.id a a).2 ⟨he, show (Tm.id : Tm .long .long).den ρ a a from rfl⟩
     rw [← h2a] at h
@@ -493,14 +492,8 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
   obtain ⟨q, hqm, hq, hbest⟩ := guestsBest_sem (B := ρ 0 .long .long) hG hW hr hKE hP a he p0 hp0 Lp
     fun q => ((lamDen_iff _ _ _).1 hLp).2 q
   have hLp9 : lamDen ((Tm.partyT k9 w9).den ρ) a Lp := by rw [hPC k9 w9 hk9]; exact hLp
-  have hmem : lamDen (memDen (A := .long)) q ys := by
-    change Prim.den (rowOf "setify") (.arr .long) (.arr .long) [] L ys at hys
-    rw [hset] at hys
-    have h : ∀ x, x ∈ q ↔ x ∈ L := fun x => (hqm x).trans (hLm x).symm
-    simp only [lamDen_iff, memDen, h] at hys ⊢; exact hys
-  refine (uniComp_den U ρ _ a ys).2 ⟨he, q, ⟨Lp, hLp9, (Tm.estCost_den N hN ρ (Tm.var 1) Lp q).2 ⟨hq, hbest⟩⟩, ?_⟩
-  show Prim.den (rowOf "setify") (.arr .long) (.arr .long) [] q ys
-  rw [hset]; exact hmem
+  refine (uniComp_den U ρ _ a s).2 ⟨he, q, ⟨Lp, hLp9, (Tm.estCost_den N hN ρ (Tm.var 1) Lp q).2 ⟨hq, hbest⟩⟩, ?_⟩
+  exact (Tm.collect_iff (B := .long) ρ q s).2 fun b => (hLm b).trans (hqm b).symm
 
 /-! ### The terms of `gfoldBest` -/
 
@@ -530,7 +523,7 @@ theorem Tm.gfoldBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
     Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni N) Tm.id) →
     Tm.den ρ (Tm.var 0 : Tm .long .long) ⊑ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.lam (Tm.partyT k22 w22)))) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.lam (Tm.partyT k22 w22)).toSet)) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.partyT k24 w24)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.partyT k25 w25)
         (Tm.dom (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N))))) →
@@ -538,6 +531,7 @@ theorem Tm.gfoldBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
         (Tm.est (pairTest (Tm.costQ N (Tm.var 1)))))) ⊑
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.lam (Tm.partyT kb wb)) (Tm.est (pairTest (Tm.costQ N (Tm.var 1)))))) := by
   intro U N h1 h4 h2 h3
+  rw [Tm.den_comp_eq, Tm.dom_lam_toSet, ← Tm.den_comp_eq] at h2
   have hN := hnn N rfl
   have hPC : ∀ k w, k ≠ 0 → (Tm.partyT k w).den ρ =
       Core.Rel.comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH := fun k w hk => by

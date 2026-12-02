@@ -4,6 +4,7 @@ import Rel.Lang.Laws.AopA5_6_ListCombinators
 import Rel.Lang.Laws.LamTotal
 import Rel.Lang.Laws.Cylinder
 import Rel.Lang.PreludeSetify
+import Rel.Lang.Laws.EstPoly
 
 /-! # `party(B) setify = Λ(under(B)) subseq (𝟙 − dom(∋ ∩ (∋ B))) setify` (B&dM §7.3, the company party)
 
@@ -331,12 +332,12 @@ theorem Tm.partySet_den {n12 : USize} {m12 p12 : List String} {hw12 : QAtomicTyp
     Tm.den ρ (Tm.comp (Tm.conv (Tm.var 0 : Tm .long .long)) (Tm.var 0 : Tm .long .long)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.partyT k17 w17))) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.partyT k1 w1) (Tm.prim (rowOf "setify") : Tm (.arr .long) (.arr .long)))) =
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.partyT k1 w1) (Tm.collect .long))) =
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.comp (Tm.comp
         (Tm.lam (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.conv (Tm.var 0 : Tm .long .long))))
         (Tm.call [] `Rel.Programs.prelude.subseq (some `Rel.Programs.prelude.subseq.conv) [.long] (Tm.subseqSnoc .long)))
         (Tm.diff Tm.id (Tm.dom (Tm.meet Tm.mem (Tm.comp Tm.mem (Tm.var 0 : Tm .long .long))))))
-        (Tm.prim (rowOf "setify") : Tm (.arr .long) (.arr .long)))) := by
+        (Tm.collect .long))) := by
   intro U h1 h2
   have hF : ∀ k w, k ≠ 0 →
       (Tm.forestHylo k w Tm.partyS).den ρ = Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF) :=
@@ -374,17 +375,22 @@ theorem Tm.partySet_den {n12 : USize} {m12 p12 : List String} {hw12 : QAtomicTyp
       exact ⟨rfl, fun x hx z hz hb => h ⟨rfl, x, ⟨hx, z, hz, hb⟩, hx, z, hz, hb⟩⟩
     · rintro ⟨rfl, h⟩
       exact ⟨rfl, fun ⟨_, x, ⟨hx, z, hz, hb⟩, _⟩ => h x hx z hz hb⟩
-  funext a ys; apply propext
+  -- `setify` reaches `P(E)` through `elems°`: the set `s` is read back as its list `s.1`
+  have hcol : ∀ p (s : (Obj.set .long).El), (Tm.collect .long).den ρ p s ↔
+      Prim.den (rowOf "setify") (.arr .long) (.arr .long) [] p s.1 := fun p s => by
+    rw [Tm.collect, Tm.toSet_iff]; rfl
+  funext a s; apply propext
   rw [uniComp_den U ρ, uniComp_den U ρ]
   refine and_congr_right fun he => ?_
-  show (∃ p, (Tm.partyT k1 w1).den ρ a p ∧ Prim.den (rowOf "setify") (.arr .long) (.arr .long) [] p ys) ↔
+  show (∃ p, (Tm.partyT k1 w1).den ρ a p ∧ (Tm.collect .long).den ρ p s) ↔
     ∃ b, (∃ c, (∃ L, lamDen ((Tm.arg (Tm.prim (rowOf "star") : Tm .long .long)
         (Tm.conv (Tm.var 0 : Tm .long .long))).den ρ) a L ∧ (Tm.subseqSnoc .long).den (Val.args [] []) L c) ∧
       (Tm.diff Tm.id (Tm.dom (Tm.meet Tm.mem (Tm.comp Tm.mem (Tm.var 0 : Tm .long .long))))).den ρ c b) ∧
-      Prim.den (rowOf "setify") (.arr .long) (.arr .long) [] b ys
+      (Tm.collect .long).den ρ b s
+  simp only [hcol]
   rw [hPC k1 w1 hk1, hset, hstar]
   simp only [Tm.subseqSnoc_iff, hdiff]
-  rw [partySet_sem hs a (hP a he) ys]
+  rw [partySet_sem hs a (hP a he) s.1]
   constructor
   · rintro ⟨L, hL, c, hsub, hi, hys⟩; exact ⟨c, ⟨c, ⟨L, hL, hsub⟩, rfl, hi⟩, hys⟩
   · rintro ⟨b, ⟨c, ⟨L, hL, hsub⟩, rfl, hi⟩, hys⟩; exact ⟨L, hL, c, hsub, hi, hys⟩
