@@ -711,4 +711,83 @@ theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean
       obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hd
       exact (hR a m x (hmin x hx fun e => hdne (e ▸ rfl))).2
 
+/-- **`alpha713`** (B&dM 7.13) on sets at `L⁺(A)`: the row `α` builds only non-empty lists, so no tail needs a
+    non-emptiness test and `P(α)` has an image for each candidate of the cheapest tail. -/
+theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
+    {R : Tm (.nonEmpty A) (.nonEmpty A)} (ρ : Val)
+    (hmono : Core.Rel.le (Tm.den ρ (Tm.nonEmptyMap (A := A) R))
+      (Tm.den ρ (((Tm.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)).comp R).comp
+        (Tm.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))))) :
+    Core.Rel.le (Tm.den ρ ((Tm.nonEmptyMap (A := A) (Tm.est (pairTest R)).fromSet).comp
+        (Tm.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A))))
+      (Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.nonEmpty A))).lam.toSet).comp
+        (Tm.pCall k c cv os (Tm.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)))).comp
+          (Tm.prim elemsRow)).comp (Tm.est (pairTest R)))) := by
+  have hal : ∀ x y, (Tm.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)).den ρ x y ↔
+      y = alphaNonEmptyEl x := fun x y => by simp only [Tm.den, Prim.den_alphaNonEmpty]; rfl
+  have halc : ∀ y x, (Tm.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A)))).den ρ y x ↔
+      y = alphaNonEmptyEl x := fun y x => by simp only [Tm.den, Prim.den_alphaNonEmptyConv]; rfl
+  have hR : ∀ (a : A.El) (m x : (Obj.nonEmpty A).El), R.den ρ m x →
+      R.den ρ (alphaNonEmptyEl (.inr (a, m))) (alphaNonEmptyEl (.inr (a, x))) := by
+    intro a m x h
+    have h' := Core.Rel.le_iff.1 hmono (Sum.inr (a, m)) (Sum.inr (a, x))
+      ((Tm.lpMap_inr ρ _ R a m _).2 ⟨a, x, by simp [Tm.den, Core.Rel.id], h, rfl⟩)
+    simp only [Tm.den, Core.Rel.comp] at h'
+    obtain ⟨p, ⟨q, hq, hRq⟩, hc⟩ := h'
+    rw [(hal _ _).1 hq] at hRq
+    rw [(halc _ _).1 hc] at hRq
+    exact hRq
+  have hid : ∀ (a b : A.El), (Tm.id : Tm A A).den ρ a b ↔ b = a := fun a b => by
+    simp [Tm.den, Core.Rel.id, eq_comm]
+  have hest : ∀ (s : (Obj.set (.nonEmpty A)).El) m, ((Tm.est (pairTest R)).fromSet).den ρ s m ↔
+      m ∈ s.1 ∧ ∀ d ∈ s.1, d ≠ m → R.den ρ m d := fun s m => by
+    rw [Tm.fromSet_iff, Tm.est_den, estDen_iff']
+    exact and_congr_right fun _ => forall₂_congr fun d _ => imp_congr_right fun _ => Tm.pairTest_den ρ R m d
+  -- `cp` at `x` is the set whose members are `ys`, `P(α)` sends it to the set of the `α`-images `ys.map α`
+  have hgo : ∀ (x : (Obj.sum A (.prod A (.set (.nonEmpty A)))).El)
+      (ys : List (Obj.sum A (.prod A (.nonEmpty A))).El) (w : (Obj.nonEmpty A).El),
+      (∀ y, y ∈ ys ↔ (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.nonEmpty A))).den ρ x y) →
+      w ∈ ys.map alphaNonEmptyEl → (∀ d ∈ ys.map alphaNonEmptyEl, d ≠ w → R.den ρ w d) →
+      Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.nonEmpty A))).lam.toSet).comp
+        (Tm.pCall k c cv os (Tm.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)))).comp
+          (Tm.prim elemsRow)).comp (Tm.est (pairTest R))) x w := by
+    intro x ys w hys hw hmin
+    obtain ⟨u, hu⟩ := set_of_list (B := .sum A (.prod A (.nonEmpty A))) ys
+    obtain ⟨t, ht⟩ := set_of_list (B := .nonEmpty A) (ys.map alphaNonEmptyEl)
+    rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCall_den, Core.Rel.comp_assoc]
+    refine ⟨t, ⟨u, (Tm.toSet_iff ρ _ _ _).2 ((lamDen_iff _ _ _).2 ⟨Obj.set_sorted u, fun y => (hu y).trans (hys y)⟩),
+      (pDen_iff _ _ _).2 ⟨fun z hz => ?_, fun y hy => ?_⟩⟩,
+      (hest t w).2 ⟨(ht w).2 hw, fun d hd hne => hmin d ((ht d).1 hd) hne⟩⟩
+    · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 ((ht z).1 hz)
+      exact ⟨y, (hu y).2 hy, (hal _ _).2 rfl⟩
+    · exact ⟨alphaNonEmptyEl y, (ht _).2 (List.mem_map.2 ⟨y, (hu y).1 hy, rfl⟩), (hal _ _).2 rfl⟩
+  refine Core.Rel.le_iff.2 fun x w hw => ?_
+  rw [Tm.den_comp_eq] at hw
+  obtain ⟨z, hz, hw⟩ := hw
+  rw [hal] at hw
+  subst hw
+  rcases x with a | ⟨a, s⟩
+  · obtain ⟨a', ha, rfl⟩ := (Tm.lpMap_inl ρ _ _ a z).1 hz
+    rw [(hid _ _).1 ha]
+    refine hgo _ [Sum.inl a] _ (fun y => ?_) (List.mem_singleton_self _)
+      (fun d hd hne => absurd (List.mem_singleton.1 hd) hne)
+    rw [Tm.lpMap_inl]
+    simp [hid]
+  · obtain ⟨a', m, ha, hm, rfl⟩ := (Tm.lpMap_inr ρ _ _ a s z).1 hz
+    rw [(hid _ _).1 ha]
+    obtain ⟨hms, hmin⟩ := (hest s m).1 hm
+    refine hgo _ (s.1.map fun x => Sum.inr (a, x)) _ (fun y => ?_)
+      (List.mem_map.2 ⟨_, List.mem_map.2 ⟨m, hms, rfl⟩, rfl⟩) ?_
+    · rw [Tm.lpMap_inr, List.mem_map]
+      simp only [hid, Tm.setMem_iff]
+      constructor
+      · rintro ⟨x, hx, rfl⟩
+        exact ⟨a, x, rfl, hx, rfl⟩
+      · rintro ⟨_, x, rfl, hx, rfl⟩
+        exact ⟨x, hx, rfl⟩
+    · intro d hd hdne
+      obtain ⟨_, hy, rfl⟩ := List.mem_map.1 hd
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hy
+      exact hR a m x (hmin x hx fun e => hdne (e ▸ rfl))
+
 end Rel.Lang
