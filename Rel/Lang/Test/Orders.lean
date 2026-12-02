@@ -10,11 +10,11 @@ open Rel.Programs.prelude Programs.blocks in
     block has two values. -/
 rel_program orders where
     O : X ⟶ X ≜ {(A,A),(A,B),(A,C),(B,B),(B,C),(C,C)}
-    Of : [X×X] ⟶ X×X ≜ Q⊤(St,X)⟨𝟙,O⟩
-    lc(S : X ⟶ X) : X ⟶ X ≜ Λ(S)est(O)
-    lf(S : X ⟶ X, V : X ⟶ X) : X ⟶ X ≜ Λ(S)est(V)
-    tc(S : X ⟶ X) : X ⟶ [X] ≜ Λ(S)front(O)
-    tf(S : X ⟶ X, V : X ⟶ X) : X ⟶ [X] ≜ Λ(S)front(V)
+    Of : P(X×X) ⟶ X×X ≜ Q⊤(St,X)⟨𝟙,O⟩
+    lc(S : X ⟶ X) : X ⟶ X ≜ Λ(S)elems est(O)
+    lf(S : X ⟶ X, V : X ⟶ X) : X ⟶ X ≜ Λ(S)elems est(V)
+    tc(S : X ⟶ X) : X ⟶ [X] ≜ Λ(S)elems front(O)
+    tf(S : X ⟶ X, V : X ⟶ X) : X ⟶ [X] ≜ Λ(S)elems front(V)
     Y(S : X ⟶ X) : X ⟶ X ≜ ∼S
     test Qlc(∋) = Q∋
     test Qlf(∋,Of) = Qlc(∋)
@@ -26,10 +26,10 @@ rel_program orders where
 
 -- at `S₀`, `∼S₀` gives `A` the values `B C`, `B` the values `A C`, `C` the values `B C`: the least of each
 #guard orders.prints == [
-  "s₀ lf(Y(∋), Of) = {((A, A) (B, B) (C, A), (A, B)), ((A, A) (B, B) (C, A), (B, A)), " ++
-    "((A, A) (B, B) (C, A), (C, B))}",
-  "s₀ tf(Y(∋), Of) = {((A, A) (B, B) (C, A), (A, [B])), ((A, A) (B, B) (C, A), (B, [A])), " ++
-    "((A, A) (B, B) (C, A), (C, [B]))}"]
+  "s₀ lf(Y(∋), Of) = {({(A, A),(B, B),(C, A)}, (A, B)), ({(A, A),(B, B),(C, A)}, (B, A)), " ++
+    "({(A, A),(B, B),(C, A)}, (C, B))}",
+  "s₀ tf(Y(∋), Of) = {({(A, A),(B, B),(C, A)}, (A, [B])), ({(A, A),(B, B),(C, A)}, (B, [A])), " ++
+    "({(A, A),(B, B),(C, A)}, (C, [B]))}"]
 
 /-! `lt`, `le` at objects no atom of `cmpRow`'s `num` stores (O2): the text runs, `Obj.lt` at that object, never the
     row. Each strict order is checked as one: on every pair exactly one of `lt`, `lt` swapped, `=` holds. -/
