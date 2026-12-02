@@ -2,7 +2,7 @@ import Rel.Programs.Prelude
 import Rel.Lang.Laws.ListFix
 import Rel.Lang.Laws.AopA5_5
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
-import Rel.Lang.Laws.AopA5_2
+import Rel.Programs.Aop.A5_2
 import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA10_3_Tardy
 import Rel.Lang.Laws.EstPoly
@@ -14,7 +14,7 @@ Not in the prelude: `Laws.ListFix → Laws.Cylinder → PreludeConcat → Progra
 
 namespace Rel.Programs
 
-open Rel.Programs.prelude in
+open Rel.Programs.prelude Rel.Programs.aopA5_2 in
 rel_program listFix where
     theorem foldrNil(e : 1 ⟶ B, S : A×B ⟶ B) : nil ⦇e, S⦈ʳ = e by Rel.Lang.Tm.foldrNil_den
     theorem foldrCons(e : 1 ⟶ B, S : A×B ⟶ B) : cons ⦇e, S⦈ʳ = (𝟙×⦇e, S⦈ʳ) S by Rel.Lang.Tm.foldrCons_den
@@ -202,11 +202,11 @@ rel_program listFix where
     -- `al` read on the arrays: the singleton, or the head in front of the tail
     theorem alBridge : al toList = [τ elems, (𝟙×toList) cons] by Rel.Lang.alBridge_den
 
+    -- `pairProdMap` is aopA5_2's; aopA5_3's `juncComp` is restated, its program being red
     theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
     theorem inlJunc(Z : A ⟶ G, U : B ⟶ G) : inl [Z, U] = Z by Rel.Lang.Tm.gInl_den
     theorem inrJunc(Z : A ⟶ G, U : B ⟶ G) : inr [Z, U] = U by Rel.Lang.Tm.gInr_den
     theorem prodComp(R : C ⟶ D, S : D ⟶ E) : (𝟙×R)(𝟙×S) = (𝟙×(R S)) by Rel.Lang.Tm.prodComp_den
-    theorem pairProdMap(X : A ⟶ B, Y : A ⟶ C, R : B ⟶ D, S : C ⟶ E) : ⟨X,Y⟩⟨π₁R,π₂S⟩ = ⟨X R, Y S⟩ by Rel.Lang.Tm.pair_prodMap_den
 
     -- cancellation: `al ⦇h⦈ = F(𝟙, ⦇h⦈) h`, `fold1`'s two equations read through the bridge
     theorem foldCancel(h : A + (A×B) ⟶ B) : al cata(h) = F(𝟙, cata(h)) h := calc
