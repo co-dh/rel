@@ -3059,42 +3059,6 @@ theorem shapeB_colsOf {A B : Obj} {st st' : Array Instr × Nat × Array Fun × A
   cases h
   exact ⟨colsOf_run A h1, colsOf_run B h2⟩
 
-/-- A call with no supplied arguments and no global slot builds its body under the empty environment. -/
-theorem nodeSound_call_unshared {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj)
-    (b : Tm A B) (ih : NodeSound b) (hs : (ks.isEmpty && c.slot?.isSome) = false) :
-    NodeSound (.call ks c cv os b) := by
-  obtain ⟨gt, T, bT⟩ := ih
-  have hg : ∀ Γ, VarsGrow Γ [] := fun _ k _ _ hk => by simp at hk
-  have hn : ∀ σ D, nodeB σ D (.call ks c cv os b) = tabB [] D b := by
-    intro σ D
-    rw [nodeB]
-    cases ks with
-    | nil =>
-      cases h : c.slot? with
-      | none => rw [argB]; simp only [h]
-      | some k => simp [h] at hs
-    | cons k ks =>
-      rw [argB]
-      · rfl
-      · simp
-  have hG (Γ) (hso : Tm.SlotsOk Γ (.call ks c cv os b)) (σ : Vars) (D : Dom) :
-      Grows (Slots.Ok Γ) (nodeB σ D (.call ks c cv os b)) := by
-    rw [hn, tabB]
-    exact Grows.funT fun _ => (gt Γ hso.2 [] (hg Γ)).1 D
-  have hTy (Γ) (hso : Tm.SlotsOk Γ (.call ks c cv os b)) (σ : Vars) (m : Nat) (D : Dom) : Typed m (fun _ => True) (nodeB σ D (.call ks c cv os b)) := by
-    rw [hn]
-    exact Typed.tabB ((gt Γ hso.2 [] (hg Γ)).2 m D)
-  refine ⟨fun Γ hso σ _ => ⟨hG Γ hso σ, hTy Γ hso σ⟩, fun _ θ => T (Vars.dem []) θ, fun Γ hso σ ρ θ R0 _ _ => ?_⟩
-  intro K hok hA hB hK U hU
-  have ok : PlanOk [] K.shape b := by simpa only [PlanOk, hs, Bool.false_eq_true, if_false] using hok
-  have hσ : VarsSound Γ [] (Lang.Val.args ks []) θ R0 := fun k _ _ hk => by simp at hk
-  obtain ⟨wU, rU, bU⟩ := bT Γ hso.2 [] (Lang.Val.args ks []) θ R0 (hg Γ) hσ ok hA hB hK U hU
-  refine ⟨wU, by rw [Tm.den]; exact rU, fun {D rs fg kk out} hR0 hDK hfo hI hkk => ?_⟩
-  show ∃ fg', Builds abiOf _ fg fg' (tabB σ D (.call ks c cv os b) >>= kk) rs out
-  rw [tabB, hn]
-  exact funTab0C_builds hfo (fun _ => by rw [← hn σ D]; exact hG Γ hso σ D) (by rw [← hn σ D]; exact hTy Γ hso σ _ D)
-    (fun kt ot hk => bU hR0 hDK hfo hI fun fg2 W ys _ _ _ hwk hwv hW => ⟨fg2, hk fg2 W _ get_app hwk hwv hW⟩) hkk
-
 /-! ### A spine given its later relations (`argB`): `arg`, a call with arguments -/
 
 theorem _root_.Rel.Lang.Tm.args_append {A B : Obj} (f : Tm A B) (xs : List Res) (x : Res) :
@@ -4015,68 +3979,107 @@ theorem nodeSound_foldr {E V : Obj} (e : Tm V V) (S : Tm (.prod E V) V)
       foldStep_typed (σ := σ) (S := S) ((gt Γ hs0.2 σ hg).2 m)
       (fun r s => (Typed.pairBAny _ _ _ r s).mono fun _ _ => trivial) (Typed.compSelBAny _) el P) hR hQ
 
+/-- **A row's plan given relations whose own plans are sound** (Q5.1: one per arm of `rowB`). -/
+def RowSound (r : Prim) : Prop :=
+  ∀ {A B : Obj} (xs : List Res), (∀ x ∈ xs, NodeSound x.2.2) → ArgSound (.prim r : Tm A B) xs
+
+/-- **A spine given its later relations**, every term smaller than `n` sound: an `arg` hands its relation on, a call
+    is `argSound_call`, a row `RowSound`, any other head throws. -/
+theorem argSound_spine (hRow : ∀ r, RowSound r) {n : Nat} (ih : ∀ {C E : Obj} (u : Tm C E), u.size < n → NodeSound u) :
+    ∀ {A B : Obj} (f : Tm A B) (xs : List Res), xs ≠ [] → (f.args xs).size ≤ n → ArgSound f xs := by
+  intro A B f
+  induction f with
+  | arg f x ihf _ => intro xs _ hn; exact argSound_arg (ihf _ (List.cons_ne_nil _ _) hn)
+  | call ks c cv os b _ =>
+    intro xs hxs hn
+    obtain ⟨h1, h2⟩ := Tm.size_args (Tm.call ks c cv os b) xs
+    simp only [Tm.size] at h1
+    exact argSound_call ks c cv os b xs (ih b (by omega)) (fun x hx => ih _ (by have := h2 x hx; omega))
+      fun h => absurd h hxs
+  | prim r => intro xs _ hn; exact hRow r xs fun x hx => ih _ (Nat.lt_of_lt_of_le ((Tm.size_args _ xs).2 x hx) hn)
+  | _ =>
+    intro xs _ _
+    exact argSound_throw fun σ D st => ⟨_, by
+      rw [argB.eq_5 _ _ _ _ _ _ (by intros; contradiction) (by intros; contradiction) (by intros; contradiction)
+        (by intros; contradiction)]; rfl⟩
+
+local macro "lt_size" : term => `(by simp only [Tm.size]; omega)
+
 /-- **Every term's plan is sound, given the arms not yet proved** (each a named premise the next units discharge):
-    induction on the term, the `𝟘`, variable, `≫`, `∪`, `∩`, `−`, `⟨,⟩`, `°`, division, `ν`, `μ`, `fold` and `foldr`
-    arms by their `nodeSound_*`.
-    A premise's children are the term's own, so an arm whose plan reads other terms (`hylo`'s `Tm.kids`, a spine's
-    later arguments in `argB`) states what it needs there. -/
+    strong induction on the size (`tabB`'s measure), since a spine's relations and a call's body are not its `Tm`
+    children; the `𝟘`, variable, `≫`, `∪`, `∩`, `−`, `⟨,⟩`, `°`, division, `ν`, `μ`, `fold`, `foldr`, `arg` and
+    call arms by their `nodeSound_*`/`argSound_*`; a row's spine by `RowSound`, a shared call given no relation by
+    `hCall`. -/
 theorem nodeSound_of
     (hVal : ∀ {A B : Obj} (R : Tab A B), NodeSound (.val R))
     (hUni : ∀ {A : Obj} {m : USize} (U : Vals A m), NodeSound (.uni U))
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hT : TagOff) (h64 : System.Platform.numBits = 64) (hbits : Tab.bitsMax < 2 ^ 32)
     (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
-    (hPrim : ∀ {A B : Obj} (r : Prim), NodeSound (.prim r : Tm A B))
-    (hCall : ∀ {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (b : Tm A B),
-      NodeSound b → NodeSound (.call ks c cv os b))
-    (hArg : ∀ {A B C D : Obj} (f : Tm A B) (x : Tm C D), NodeSound f → NodeSound x → NodeSound (.arg f x))
+    (hRow : ∀ r, RowSound r)
+    (hCall : ∀ {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (b : Tm A B),
+      c.slot?.isSome = true → NodeSound b → NodeSound (.call [] c cv os b))
     (hHylo : ∀ {A B : Obj} (k : Nat) (w : String) (b : Tm A B), NodeSound b → NodeSound (.hylo k w b)) :
     ∀ {A B : Obj} (t : Tm A B), NodeSound t := by
-  intro A B t
-  induction t with
+  suffices H : ∀ n, ∀ {A B : Obj} (t : Tm A B), t.size < n → NodeSound t from fun {_ _} t => H _ t (Nat.lt_succ_self _)
+  intro n
+  induction n with
+  | zero => intro A B t h; exact absurd h (Nat.not_lt_zero _)
+  | succ n ihn =>
+  intro A B t ht
+  have ih : ∀ {C E : Obj} (u : Tm C E), u.size < t.size → NodeSound u := fun u hu => ihn u (by omega)
+  cases t with
   | val R => exact hVal R
   | uni U => exact hUni U
   | zero => exact nodeSound_zero
   | id => exact nodeSound_id h63
-  | top V ih => exact nodeSound_top V ih h63
+  | top V => exact nodeSound_top V (ih V lt_size) h63
   | outl => exact nodeSound_outl h63
   | outr => exact nodeSound_outr h63
-  | comp R S ihR ihS =>
-    exact nodeSound_comp R S ihR ihS hT hc h63 h64 hbits fun _ r s =>
+  | comp R S =>
+    exact nodeSound_comp R S (ih R lt_size) (ih S lt_size) hT hc h63 h64 hbits fun _ r s =>
       (Typed.compSelBAny _ r s).mono fun _ _ => trivial
-  | conv R ih => exact nodeSound_convAll R ih (nodeSound_inl_conv h63) (nodeSound_inr_conv h63) h63
-  | meet R S ihR ihS => exact nodeSound_meet R S ihR ihS hT h63
-  | join R S ihR ihS =>
-    refine nodeSound_join R S ihR ihS hc h63 fun σ hR hS m D => ?_
+  | conv R => exact nodeSound_convAll R (ih R lt_size) (nodeSound_inl_conv h63) (nodeSound_inr_conv h63) h63
+  | meet R S => exact nodeSound_meet R S (ih R lt_size) (ih S lt_size) hT h63
+  | join R S =>
+    refine nodeSound_join R S (ih R lt_size) (ih S lt_size) hc h63 fun σ hR hS m D => ?_
     rw [nodeB]
     exact (Typed.tabB (hR m D)).bind fun r _ => (Typed.tabB (hS m D)).bind fun s _ =>
       (Typed.unionBAny r s).mono fun _ _ => trivial
-  | diff R S ihR ihS =>
-    refine nodeSound_diff R S ihR ihS hT h63 fun σ hR hS m D => ?_
+  | diff R S =>
+    refine nodeSound_diff R S (ih R lt_size) (ih S lt_size) hT h63 fun σ hR hS m D => ?_
     rw [nodeB]
     exact Typed.selNode _ diffB hR hS (fun m r s => by
       rw [diffB]; exact (Typed.selectBAny (fun _ _ _ _ ha _ hc => Typed.mapB ha hc hc) r s).mono fun _ _ => trivial) m D
-  | ldiv R S UB UC i1 i2 i3 i4 =>
-    exact nodeSound_ldiv R S UB UC i1 i2 i3 i4 hT h63 h64 hbits
-  | rdiv R S UA UB i1 i2 i3 i4 =>
-    exact nodeSound_rdiv R S UA UB i1 i2 i3 i4 hT hc h63 h64 hbits
-  | pair R S ihR ihS =>
-    exact nodeSound_pair R S ihR ihS hc h63 fun _ r s => (Typed.pairBAny _ _ _ r s).mono fun _ _ => trivial
-  | lam R ih => exact nodeSound_lam R ih hc h63
+  | ldiv R S UB UC =>
+    exact nodeSound_ldiv R S UB UC (ih R lt_size) (ih S lt_size) (ih UB lt_size) (ih UC lt_size) hT h63 h64 hbits
+  | rdiv R S UA UB =>
+    exact nodeSound_rdiv R S UA UB (ih R lt_size) (ih S lt_size) (ih UA lt_size) (ih UB lt_size) hT hc h63 h64 hbits
+  | pair R S =>
+    exact nodeSound_pair R S (ih R lt_size) (ih S lt_size) hc h63 fun _ r s =>
+      (Typed.pairBAny _ _ _ r s).mono fun _ _ => trivial
+  | lam R => exact nodeSound_lam R (ih R lt_size) hc h63
   | mem => exact nodeSound_mem h63
   | inl => exact nodeSound_inl h63
   | inr => exact nodeSound_inr h63
   | alpha F h => exact nodeSound_alpha F h
-  | prim r => exact hPrim r
-  | foldr e S ihe ihS => exact nodeSound_foldr e S ihe ihS hT h63 h64 hbits
-  | fold e S ihe ihS => exact nodeSound_fold e S ihe ihS hT h63 h64 hbits
+  | prim r => exact nodeSound_of_arg (fun σ D => by rw [nodeB]) (hRow r [] fun _ h => nomatch h)
+  | foldr e S => exact nodeSound_foldr e S (ih e lt_size) (ih S lt_size) hT h63 h64 hbits
+  | fold e S => exact nodeSound_fold e S (ih e lt_size) (ih S lt_size) hT h63 h64 hbits
   | var k => exact nodeSound_var k
-  | call ks c cv os b ih => exact hCall ks c cv os b ih
-  | arg f x ihf ihx => exact hArg f x ihf ihx
-  | nu k S b ihS ihb =>
-    exact nodeSound_nu k S b ihS ihb hT h63
-  | mu k w cap b ih => exact nodeSound_mu k w cap b ih hc h63
-  | hylo k w b ih => exact hHylo k w b ih
+  | call ks c cv os b =>
+    by_cases hs : (ks.isEmpty && c.slot?.isSome) = true
+    · cases ks with
+      | nil => exact hCall c cv os b (by simpa using hs) (ih b lt_size)
+      | cons => simp at hs
+    · exact nodeSound_of_arg (fun σ D => by rw [nodeB])
+        (argSound_call ks c cv os b [] (ih b lt_size) (fun _ h => nomatch h) fun _ => by simpa using hs)
+  | arg f x =>
+    exact nodeSound_of_arg (fun σ D => by rw [nodeB])
+      (argSound_arg (argSound_spine hRow ih f [⟨_, _, x⟩] (List.cons_ne_nil _ _) (Nat.le_refl _)))
+  | nu k S b => exact nodeSound_nu k S b (ih S lt_size) (ih b lt_size) hT h63
+  | mu k w cap b => exact nodeSound_mu k w cap b (ih b lt_size) hc h63
+  | hylo k w b => exact hHylo k w b (ih b lt_size)
 
 /-- A term whose every slot call `P` admits agrees with the slot table `Γ`, where `P k R` says `Γ k` is `R`:
     `Tm.GenHyp` asks `P` at every slot call, `Tm.SlotsOk` only at one with no parameters. -/
