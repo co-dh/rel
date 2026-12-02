@@ -17,13 +17,13 @@ rel_program unboundedT where
     dbl : N ⟶ N ≜ x ⟨𝟙,𝟙⟩plus
     tk : N ⟶ N ≜ dom(<{(2,2)}) x
     ps : 1 ⟶ [N] ≜ xs positions(big)
-    pss : 1 ⟶ [N] ≜ ps setify E(succ) elems
+    pss : 1 ⟶ [N] ≜ ps E(succ)
     lt2 : N ⟶ N ≜ dom(x) < dom(x)
     gt : N ⟶ N ≜ p > p
     ge : N ⟶ N ≜ p ≥ p
     pl : N ⟶ N ≜ p (p + p)
     len : 1 ⟶ N ≜ xs length
-    rank : N ⟶ N ≜ p Λ(> p) elems length
+    rank : N ⟶ N ≜ p Λ(> p) length
     wh : N ⟶ N ≜ rank°
     test sp = {(0,1),(1,2),(2,3),(3,4)}
     test dbl = {(0,60),(1,20),(2,80),(3,40)}

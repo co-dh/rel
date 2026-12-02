@@ -27,7 +27,7 @@ rel_program detab where
 
     /- blanks k = k blanks: the converse of length on the all-blank strings, which step needs up to m of. -/
 
-    B : [Ch] ⟶ [Ch] ≜ S(Λ(⊤(1,N)dom(<m)) elems,bl)
+    B : [Ch] ⟶ [Ch] ≜ S(Λ(⊤(1,N)dom(<m)),bl)
     blanks : A ⟶ [Ch] ≜ (B length)°
 
     /- detab tupled with col, run as the left loop from base = ([],0) (detab_tupled, detab_loop, 10:187-202):
@@ -43,7 +43,7 @@ rel_program detab where
        length ≤ 5 over {a,BL,TB}. detab never shortens, so C holds every preimage of a string of D. H ≜ detab° is
        restricted to C: the converse of a fold does not run on demand; R runs on the pairs est compares. -/
 
-    C : [Ch] ⟶ [Ch] ≜ S(Λ(⊤(1,K)) elems, {(a,a),(BL,BL),(TB,TB)})
+    C : [Ch] ⟶ [Ch] ≜ S(Λ(⊤(1,K)), {(a,a),(BL,BL),(TB,TB)})
     H : [Ch] ⟶ [Ch] ≜ (C detab)°
     R : [A] ⟶ [E] ≜ length ≤(N,N) length°
     D : [Ch] ⟶ [Ch] ≜ ran(C detab)C               -- the outputs of detab that are candidates
@@ -70,13 +70,13 @@ rel_program detab where
 
     test x detab = {(∗,a b BL BL c BL d)}
     test x detab entab = {(∗,a b TB c BL d)}
-    test p Λ(H) elems est(R) = {(∗,a TB)}
-    test q Λ(H) elems est(R) = {(∗,a a a BL a),(∗,a a a TB a)}
-    test y Λ(H) elems est(R) = {(∗,TB BL)}
+    test p Λ(H)est(R) = {(∗,a TB)}
+    test q Λ(H)est(R) = {(∗,a a a BL a),(∗,a a a TB a)}
+    test y Λ(H)est(R) = {(∗,TB BL)}
     test p entab = {(∗,a TB)}
     test q entab = {(∗,a a a TB a)}
     test y entab = {(∗,TB BL)}
-    test D entab ⊑ D Λ(H) elems est(R)           -- entab_laws, 10:148: the program is a shortest preimage
+    test D entab ⊑ D Λ(H)est(R)                  -- entab_laws, 10:148: the program is a shortest preimage
     test D entab detab = D                       -- detab entab = 𝟙 on detab's outputs
 
 

@@ -9,7 +9,7 @@ namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program frame where
     -- aggregation: `f` reads the image of `R` as an array of positions, ascending (Λ's order)
-    agg(R : A ⟶ N, f : [N] ⟶ D) : A ⟶ D ≜ dom(R) Λ(R) elems f
+    agg(R : A ⟶ N, f : [N] ⟶ D) : A ⟶ D ≜ dom(R) Λ(R) f
     -- `(dom(x) ⊤)°`, not `⊤ dom(x)`: at an unbounded `ν` the leaf `⊤ : 1 ⟶ ν` has no domain to run on
     summarize(f : [N] ⟶ D, x : N ⟶ B) : 1 ⟶ D ≜ agg((dom(x) ⊤)°, f)
     count(x : N ⟶ B) : 1 ⟶ N ≜ summarize(length, x)
@@ -76,7 +76,7 @@ rel_program frame where
     -- q's `vs` at the separator `s` (a coreflexive, as `contains` takes it): a left fold appends each element to the
     -- last piece and cuts that piece where it ends in `s`; a fold, not `where` of the matches, because q keeps the
     -- leftmost non-overlapping ones, which only a left-to-right scan can pick (`"aba"` in `"ababa"` once)
-    splitOn(s : [A] ⟶ [A]) : [A] ⟶ [[A]] ≜ ⦇nil τ elems, a (e ∪ ((𝟙 − dom(e)) snoc))⦈ where a ≜ ⟨π₁ drop({(∗,-1)}), ⟨π₁ take({(∗,-1)}) at(0), π₂⟩snoc⟩, e ≜ (𝟙 × (cat° (𝟙 × s))) ⟨⟨π₁, π₂ π₁⟩snoc, nil⟩snoc
+    splitOn(s : [A] ⟶ [A]) : [A] ⟶ [[A]] ≜ ⦇nil τ, a (e ∪ ((𝟙 − dom(e)) snoc))⦈ where a ≜ ⟨π₁ drop({(∗,-1)}), ⟨π₁ take({(∗,-1)}) at(0), π₂⟩snoc⟩, e ≜ (𝟙 × (cat° (𝟙 × s))) ⟨⟨π₁, π₂ π₁⟩snoc, nil⟩snoc
     -- a regex as its automaton, the cells some run from the start `q` ends in an accepting state of `A`: the fold's
     -- step is the transition relation `T` (a relation, so `T` may be an NFA); compiling a regex to `T` is outside
     match(T : S×B ⟶ S, q : 1 ⟶ S, A : S ⟶ S) : [B] ⟶ [B] ≜ dom(⦇q, T⦈ A)
