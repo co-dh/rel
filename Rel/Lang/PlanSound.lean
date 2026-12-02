@@ -325,6 +325,66 @@ theorem nodeSound_var {A B : Obj} (k : Nat) : NodeSound (.var k : Tm A B) := by
   exact funTab0C_builds hfo (fun _ => hG D) (hT _ D)
     (fun kt ot hk => hbX hR hD hfo fun fg2 W ys _ _ _ c1 c2 hW => ⟨fg2, hk fg2 W (rs ++ ys) get_app c1 c2 hW⟩) hkk
 
+/-- **A leaf on demand** (`𝟙`, `π₁`, `π₂`, ...): `nodeB` reads the side `o D` of its context (`known`) and runs `f` on
+    it; the table is `g` of the side `oK K` the code context holds there, which `DomHolds` puts in `o D`'s registers.
+    Premises: `f` builds `g` (`hf`), `g` succeeds on `WF` values and represents the meaning where `K` knows that side. -/
+theorem nodeSound_leaf {A B C : Obj} {t : Tm A B} {w : String} (o : Dom → Option (Nat × Cols))
+    (oK : Known A B → Option ((n : USize) × Vals C n)) (f : Nat → Cols → Bld TabB)
+    (g : {n : USize} → Vals C n → Except String (Tab A B))
+    (hn : ∀ σ D, nodeB σ D t = known w (o D) >>= fun p => f p.1 p.2)
+    (hok : ∀ σ s, PlanOk σ s t → BldOk (nodeB σ · t) s)
+    (hsh : ∀ K : Known A B, (o (Shape.dom K.shape)).isSome → (oK K).isSome)
+    (hD : ∀ {D : Dom} {K : Known A B} {rs : Array Val}, DomHolds D K rs → SideHolds C rs (o D) (oK K))
+    (hW : ∀ {K : Known A B} {c}, K.WF → oK K = some c → Vals.WF c.2)
+    (hrun : ∀ {n : USize} (x : Vals C n), Vals.WF x → ∃ U, g x = .ok U)
+    (hwf : ∀ {n : USize} (x : Vals C n) U, Vals.WF x → g x = .ok U → U.WF)
+    (hrep : ∀ ρ (K : Known A B) {n : USize} (x : Vals C n) U, K.WF → oK K = some ⟨n, x⟩ → g x = .ok U →
+      (Rel.tab (.ok U)).Reps K (t.den ρ))
+    (hG : ∀ n X, Grows (f n X)) (hTy : ∀ m n X, Typed m (fun _ => True) (f n X))
+    (hf : ∀ {n : Nat} {nv : USize} {x : Vals C nv} {cs : Cols} {rs : Array Val} {U : Tab A B}
+      {fg : Array Fun × Array Fun} {kk : TabB → Bld (Array Nat)} {out : Array Val},
+      rs[n]? = some (.size nv) → ColsOf C cs → (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals →
+      Vals.WF x → g x = .ok U → Ordered fg.1 →
+      (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+        GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf A W.key → ColsOf B W.val → TabHolds W U (rs ++ ys) →
+        ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
+      ∃ fg', Builds abiOf fg fg' (f n cs >>= kk) rs out) :
+    NodeSound t := by
+  have hG' : ∀ σ D, Grows (nodeB σ D t) := fun σ D => by
+    rw [hn]; refine Grows.bind ?_ fun p => hG p.1 p.2
+    cases o D <;> first | exact Grows.throw _ | exact Grows.pure _
+  have hTy' : ∀ σ m D, Typed m (fun _ => True) (nodeB σ D t) := fun σ m D => by
+    rw [hn]; refine Typed.bind (Q := fun _ => True) ?_ fun p _ => hTy m p.1 p.2
+    cases o D <;> first | exact Typed.throw _ | exact Typed.pure trivial
+  refine ⟨fun σ _ => ⟨hG' σ, hTy' σ⟩, fun _ _ K => (oK K).elim (.error w) fun c => g c.2,
+    fun σ ρ θ R0 _ _ => ?_⟩
+  intro K ok _ _ hK
+  have hs : (oK K).isSome := by
+    refine hsh K ?_
+    obtain ⟨x, st', h⟩ := hok σ _ ok (Shape.dom K.shape) (Shape.dom_shape _) (#[], 0, #[], #[])
+    dsimp only at h
+    rw [hn] at h
+    rcases eo : o (Shape.dom K.shape) with _ | p
+    · rw [eo] at h; exact nomatch h
+    · rfl
+  obtain ⟨⟨nv, x⟩, ex⟩ := Option.isSome_iff_exists.1 hs
+  have wx : Vals.WF x := hW hK ex
+  obtain ⟨U, hU⟩ := hrun x wx
+  refine ⟨U, by simp only [ex, Option.elim]; exact hU, hwf x U wx hU, hrep ρ K x U hK ex hU,
+    fun {D rs fg kk out} _ hDK hfo hkk => ?_⟩
+  have hsd := hD hDK
+  rw [ex] at hsd
+  revert hsd
+  rcases e : o D with _ | ⟨i, cs⟩
+  · exact False.elim
+  intro ⟨h1, h2, h3⟩
+  show ∃ fg', Builds abiOf fg fg' (tabB σ D t >>= kk) rs out
+  rw [tabB]
+  refine funTab0C_builds hfo (fun _ => hG' σ D) (hTy' σ _ D) (fun kt ot hk => ?_) hkk
+  rw [hn, e]
+  simp only [known, pure_bind]
+  exact hf h1 h2 h3 wx hU hfo fun fg2 W ys _ _ _ c1 c2 hW' => ⟨fg2, hk fg2 W (rs ++ ys) get_app c1 c2 hW'⟩
+
 /-- **The `∪` arm**: both operands built at `D`, then `unionB` (`unionB_builds`). Its premises: the kernel facts
     `unionB_builds` takes (`CatOff`, `2^63`), that `Tab.union` succeeds with `UnionPre` on every two `WF` tables,
     and that the node's body is `Typed` where its operands' are (no lemma yet: `Typed.unionB` wants its operands'
@@ -1144,6 +1204,38 @@ theorem nodeSound_mu {A B : Obj} (k : Nat) (w : String) (cap : Nat) (b : Tm A B)
               (ColsOf.shape B c2 s2) hW'⟩
     exact ⟨fg', Builds.lit hB'⟩
 
+/-! ### Leaves on demand -/
+
+/-- `coreflB` on a count and columns anywhere: `nubB`'s answer, paired. -/
+theorem Typed.coreflBAny {m : Nat} (n : Nat) (cs : Cols) : Typed m (fun _ => True) (Plan.coreflB n cs) := by
+  unfold Plan.coreflB; exact (Typed.nubBAny n cs).bind fun _ _ => Typed.pure trivial
+
+/-- **The `𝟙` arm**: `coreflB` of the side the context knows first (`D.dom <|> D.ran`), `Tab.idU` of it
+    (`coreflB_dom_builds`, nub kernel facts total by `zMax_ok`). Its premise: `Tab.idU` succeeds on `WF` values. -/
+theorem nodeSound_id {A : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hrun : ∀ {n : USize} (x : Vals A n), Vals.WF x → ∃ U, Tab.idU x = .ok U) : NodeSound (.id : Tm A A) := by
+  refine nodeSound_leaf (w := "𝟙") (fun D => D.dom <|> D.ran) (fun K => K.dom <|> K.ran) Plan.coreflB
+    (fun x => Tab.idU x) (fun σ D => by rw [nodeB])
+    (fun σ s h => by rw [PlanOk.eq_def] at h; exact h)
+    (fun K => ?_) (fun {D K rs} h => ?_) (fun {K c} hK e => ?_) hrun (fun x U wx h => Tab.idU_wf h wx)
+    (fun ρ K n x U hK e h => ?_) (fun n X => Grows.coreflB n X) (fun m n X => Typed.coreflBAny n X) ?_
+  · obtain ⟨_ | _, _ | _, _⟩ := K <;> first | (intro _; rfl) | (intro h; exact nomatch h)
+  · show SideHolds A rs (D.dom <|> D.ran) (K.dom <|> K.ran)
+    obtain ⟨h1, h2, -⟩ := h
+    revert h1 h2
+    generalize D.dom = a; generalize K.dom = b
+    cases a <;> cases b <;> intro h1 h2 <;> first | exact h2 | exact h1 | exact h1.elim
+  · have e' : (K.dom <|> K.ran) = some c := e
+    have := hK.side; rw [e'] at this; exact this
+  · have e' : (K.dom <|> K.ran) = some ⟨n, x⟩ := e
+    refine (GenK.reps_iff _ _ _).1 (GenK.id_sound K hK) U ?_
+    simp only [GenK.id, Rel.Rel.runE, e', Option.elim]; exact h
+  · intro n nv x cs rs U fg kk out hn hcs hx _ hU hfo hkk
+    obtain ⟨z, hz, hzs⟩ := zMax_ok nv
+    exact coreflB_dom_builds (R := ⟨nv, x, x⟩) h63 hcs hx hn hU hz
+      (fun _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2) hfo
+      fun fg2 W ys he hf ho s1 s2 hW => hkk fg2 W ys he hf ho (ColsOf.shape A hcs s1) (ColsOf.shape A hcs s2) hW
+
 /-- **Every term's plan is sound, given the arms not yet proved** (each a named premise the next units discharge):
     induction on the term, the `𝟘`, variable, `∪`, `°`, division, `ν` and `μ` arms by their `nodeSound_*`.
     A premise's children are the term's own, so an arm whose plan reads other terms (`hylo`'s `Tm.kids`, a spine's
@@ -1151,7 +1243,7 @@ theorem nodeSound_mu {A B : Obj} (k : Nat) (w : String) (cap : Nat) (b : Tm A B)
 theorem nodeSound_of
     (hVal : ∀ {A B : Obj} (R : Tab A B), NodeSound (.val R))
     (hUni : ∀ {A : Obj} {m : USize} (U : Vals A m), NodeSound (.uni U))
-    (hId : ∀ {A : Obj}, NodeSound (.id : Tm A A))
+    (hrunI : ∀ {A : Obj} {n : USize} (x : Vals A n), Vals.WF x → ∃ U, Tab.idU x = .ok U)
     (hTop : ∀ {A B : Obj} (V : Tm B B), NodeSound V → NodeSound (.top V : Tm A B))
     (hOutl : ∀ {A B : Obj}, NodeSound (.outl : Tm (.prod A B) A))
     (hOutr : ∀ {A B : Obj}, NodeSound (.outr : Tm (.prod A B) B))
@@ -1201,7 +1293,7 @@ theorem nodeSound_of
   | val R => exact hVal R
   | uni U => exact hUni U
   | zero => exact nodeSound_zero
-  | id => exact hId
+  | id => exact nodeSound_id h63 hrunI
   | top V ih => exact hTop V ih
   | outl => exact hOutl
   | outr => exact hOutr
