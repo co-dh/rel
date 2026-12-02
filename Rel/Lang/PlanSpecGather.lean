@@ -30,6 +30,7 @@ def _root_.Rel.ValsB.regVals : {o : Bool} → {A : Obj} → {n : USize} → Vals
   | _, .one, _, _ => []
   | _, .fix _, _, _ => []
   | _, .set _, _, _ => []
+  | _, .ne _, _, _ => []
 
 /-- `ColB.gather` is `kgather` of the column's `Enc`, at either ownership. -/
 theorem ColB.gather_kgather : ∀ {o : Bool} {t : QAtomicType} {n m : USize} {ix : Enc} {x : ColB o t n}
@@ -80,6 +81,7 @@ def ColsOf : Obj → Cols → Prop
   -- `colsOf` refuses a `fix F` side (its column is not yet laid out in a plan): no columns are one
   | .fix _, _ => False
   | .set _, _ => False
+  | .ne _, _ => False
 
 theorem bld_pure_inj {α : Type} {a b : α} (h : (pure a : Bld α) = pure b) : a = b := by
   have := congrArg (fun m : Bld α => m.run (#[], 0, #[], #[])) h
@@ -135,6 +137,7 @@ theorem regsOf_of_colsOf : ∀ (A : Obj) {cs : Cols}, ColsOf A cs →
   | .one, _, rfl => ⟨[], by simp [regsOf], fun _ => by simp [ValsB.regVals]⟩
   | .fix _, _, h => h.elim
   | .set _, _, h => h.elim
+  | .ne _, _, h => h.elim
 
 theorem mapM_get_cons {rs : Array Val} {i : Nat} {l : List Nat} {v : Val} {vs : List Val}
     (h : (i :: l).mapM (fun x => rs[x]?) = some (v :: vs)) : rs[i]? = some v ∧ l.mapM (fun x => rs[x]?) = some vs := by
@@ -333,6 +336,7 @@ theorem keysL_builds {fg fg' : Array Fun × Array Fun} {out : Array Val} :
     simpa [keysL] using hc [] rs [] rfl rfl fun h => h
   | _, .fix _, _, _, _, _, _, _, _, _, hcs, _, _, _, _, _ => hcs.elim
   | _, .set _, _, _, _, _, _, _, _, _, hcs, _, _, _, _, _ => hcs.elim
+  | _, .ne _, _, _, _, _, _, _, _, _, hcs, _, _, _, _, _ => hcs.elim
 
 /-! ### `ascSeenOnB`: `keysL`, then `kasc`, `sortedB`, `seenB` -/
 
@@ -538,6 +542,7 @@ theorem withRegs_colsOf : ∀ (A : Obj) {cs : Cols}, ColsOf A cs → ∀ ps rest
     | [], _ => exact ⟨[], by simp [withRegs], rfl, rfl, rfl⟩
   | .fix _, _, h, _, _, _ => h.elim
   | .set _, _, h, _, _, _ => h.elim
+  | .ne _, _, h, _, _, _ => h.elim
 
 /-- **`ascSeenB` builds**: `funV` of `ascSeenOnB` (`funV_builds`) over the columns `cs` of a side `x` of `A`
     (`ascSeenOnB_builds`' premises); `kk` continues with the four registers of the answer, holding `k`, `g`, `f`, `p`,
@@ -675,6 +680,7 @@ theorem ColsOf.shape : ∀ (A : Obj) {cs cs' : Cols}, ColsOf A cs → Cols.shape
     exact List.map_eq_nil_iff.1 h
   | .fix _, _, _, h, _ => h.elim
   | .set _, _, _, h, _ => h.elim
+  | .ne _, _, _, h, _ => h.elim
 
 mutual
 theorem Col.regs_shape : ∀ c : Col, (Col.regs (Col.shape c)).length = (Col.regs c).length
@@ -876,7 +882,7 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
       (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some y.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (gatherCols m ix n cs >>= kk) rs out := by
   match A with
-  | .fix _ | .set _ =>
+  | .fix _ | .set _ | .ne _ =>
     intro o nv mv x y cs fg rs m ix n iv kk out hA
     exact hA.elim
   | .atom t =>

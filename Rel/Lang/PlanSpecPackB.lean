@@ -175,6 +175,7 @@ theorem packB_builds {k : Nat} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize
   | .fix F, o => packB_fix o k F
   -- `ColsOf (.set _)` is `False`, as `fix`'s: the native plan lays out no set side yet
   | .set _, o => fun hA => hA.elim
+  | .ne _, o => fun hA => hA.elim
   | .prod A B, o => packB_prod (packB_builds hk h63 A o) (packB_builds hk h63 B o)
   | .arr B, false => packArr_builds_false hk h63 (packB_builds hk h63 B false)
   | .arr B, true => packArr_builds_true hk h63 (packB_builds hk h63 B false)

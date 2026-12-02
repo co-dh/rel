@@ -365,7 +365,7 @@ theorem sumOn_wf {u : QAtomicType} {n : USize} {X : Vals (.arr (.atom u)) n} {t 
 theorem sum_wf : {V : Obj} → {n : USize} → {X : Vals (.arr V) n} → {t : Tab (.arr V) V} → Tab.sum X = .ok t →
     Vals.WF X → t.WF
   | .atom _, _, _, _, h, hX => sumOn_wf h hX
-  | .prod _ _, _, _, _, h, _ | .arr _, _, _, _, h, _ | .set _, _, _, _, h, _ | .sum _ _, _, _, _, h, _
+  | .prod _ _, _, _, _, h, _ | .arr _, _, _, _, h, _ | .set _, _, _, _, h, _ | .ne _, _, _, _, h, _ | .sum _ _, _, _, _, h, _
   | .fix _, _, _, _, h, _ => by
     simp [Tab.sum, throw, throwThe, MonadExceptOf.throw] at h
 

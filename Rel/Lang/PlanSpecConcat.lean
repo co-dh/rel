@@ -690,7 +690,7 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
       rw [hs1, hs2]
     · rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr1, Array.append_assoc, hr2]
       rfl
-  | .fix _ | .set _ =>
+  | .fix _ | .set _ | .ne _ =>
     intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA
     simp only [ColsOf] at hA
   | .arr b =>

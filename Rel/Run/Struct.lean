@@ -54,6 +54,7 @@ def Vals.lift : {A : Obj} → {n : USize} → Vals A n → ValsB true A n
   | .prod _ _, _, x => (Vals.lift x.1, Vals.lift x.2)
   | .arr _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
   | .set _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
+  | .ne _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
   | .sum _ _, _, x => x
   | .one, _, _ => ()
   | .fix _, _, ⟨m, lo, hi, d, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, d, f⟩
@@ -65,6 +66,14 @@ def sumNilOf {va vb : USize → Type} (bd : Option QAtomicType) (n : USize) (zl 
   | some t => Opt.nuls t n
   | .none => do pure ⟨← tagCol n false, ← zl, ← zr⟩
 
+/-- The one-element column of an atom's default. -/
+def Arr.defaultRow (t : QAtomicType) : Except String (Arr t 1) :=
+  if h : t ≠ .general then
+    match Enc.ofAtoms t #[Eval.nullAtom t h] h with
+    | some e => Arr.of t 1 e "default row"
+    | none => .error "default row: cannot encode the default atom"
+  else .error "default row: general has no atom column"
+
 mutual
 /-- No row of `A`: no zero word per atom, an `arr` or `fix F` side of no cells over a payload of no row, a sum of no
 rows (its summands `Vals.lift`ed). -/
@@ -73,6 +82,10 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
   | .prod a b => do pure (← Vals.none a, ← Vals.none b)
   | .arr b => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Vals.none b⟩
   | .set b => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Vals.none b⟩
+  | .ne b => do
+    let f ← Vals.defaultRow b
+    unless ValsB.cellsOk f do throw "non-empty list: malformed default payload"
+    pure ⟨1, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, f⟩
   | .sum a b => match h : Obj.band a b with
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 0))
     | .none => do pure (ValsB.ofGen h (← tagCol 0 false) (Vals.lift (← Vals.none a)) (Vals.lift (← Vals.none b)))
@@ -94,6 +107,10 @@ def Vals.zeros : (A : Obj) → (n : USize) → Except String (ValsB true A n)
   | .prod a b, n => do pure (← Vals.zeros a n, ← Vals.zeros b n)
   | .arr b, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Vals.none b⟩
   | .set b, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Vals.none b⟩
+  | .ne b, n => do
+    let f ← Vals.defaultRow b
+    unless ValsB.cellsOk f do throw "non-empty list: malformed default payload"
+    pure ⟨1, ← Opt.fill .i64 n, ← Opt.fill .i64 n, f⟩
   | .sum a b, n => match h : Obj.band a b with
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t n))
     | .none => do pure (ValsB.ofGen h (← tagCol n false) (← Vals.zeros a n) (← Vals.zeros b n))
@@ -106,6 +123,51 @@ def Lang.PF.zeros : {b : Bool} → (F : Lang.PF Obj b) → (n : USize) → Excep
   | _, .X _, _ => pure ()
   | _, .sum f g _, n => sumNilOf _ n (Lang.PF.zeros f n) (Lang.PF.zeros g n)
   | _, .prod f g _, n => do pure (← Lang.PF.zeros f n, ← Lang.PF.zeros g n)
+
+/-- One owned row of an object's default, for the payload of a non-empty list. -/
+def Vals.defaultRow : (A : Obj) → Except String (Vals A 1)
+  | .atom t => Arr.defaultRow t
+  | .prod a b => do pure (← Vals.defaultRow a, ← Vals.defaultRow b)
+  | .arr b => do pure ⟨0, ← Arr.zeros .i64 1, ← Arr.zeros .i64 1, ← Vals.none b⟩
+  | .set b => do pure ⟨0, ← Arr.zeros .i64 1, ← Arr.zeros .i64 1, ← Vals.none b⟩
+  | .ne b => do pure ⟨1, ← Arr.zeros .i64 1, Arr.ofFn .i64 1 (fun _ => 1), ← Vals.defaultRow b⟩
+  | .sum a b => match h : Obj.band a b with
+    | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 1))
+    | none => do pure (ValsB.ofGen h (← tagCol 1 false) (Vals.lift (← Vals.defaultRow a)) (← Vals.zeros b 1))
+  | .one => pure ()
+  | .fix F => do
+    let lo ← Arr.zeros .i64 1
+    pure ⟨1, lo, Arr.ofFn .i64 1 (fun _ => 1), lo, ← Lang.PF.baseRow F rfl⟩
+
+/-- The default tree's one shape row, which has no recursive places. -/
+def Lang.PF.baseRow : {c : Bool} → (F : Lang.PF Obj c) → c = true → Except String (Lang.PF.Cols false F 1)
+  | _, .one, _ => pure ()
+  | _, .const A, _ => Vals.defaultRow A
+  | _, .X _, h => nomatch h
+  | _, .sum (a := a) f g _, h => match hb : Obj.band (f.app fun _ => .one) (g.app fun _ => .one) with
+    | some t => do
+      let x ← if a then Opt.nuls t 1 else Opt.ofArr <$> Arr.defaultRow t
+      pure (SV.cols (.opt hb x))
+    | none => do
+      if ha : a = true then
+        let x ← Lang.PF.baseRow f ha
+        pure (SV.cols (.gen hb (← tagCol 1 false) (Lang.PF.liftRow f x) (← Lang.PF.zeros g 1)))
+      else
+        have hg : _ = true := by cases a <;> simp_all
+        let y ← Lang.PF.baseRow g hg
+        pure (SV.cols (.gen hb (← tagCol 1 true) (← Lang.PF.zeros f 1) (Lang.PF.liftRow g y)))
+  | _, .prod (a := a) (b := b) f g _, h => do
+    have ha : a = true := by cases a <;> simp_all
+    have hb : b = true := by cases b <;> simp_all
+    pure (← Lang.PF.baseRow f ha, ← Lang.PF.baseRow g hb)
+
+/-- Embed an owned shape row in a dense sum. -/
+def Lang.PF.liftRow : {c : Bool} → (F : Lang.PF Obj c) → Lang.PF.Cols false F 1 → Lang.PF.Cols true F 1
+  | _, .one, _ => ()
+  | _, .const A, x => Vals.lift (A := A) x
+  | _, .X _, _ => ()
+  | _, .sum .., x => x
+  | _, .prod f g _, x => (Lang.PF.liftRow f x.1, Lang.PF.liftRow g x.2)
 end
 
 /-- A summand column whose rows are all owned (`inl°`, `inr°` after the gather), as an `Arr` per atom: `Arr.of` refuses a
@@ -115,6 +177,7 @@ def Vals.unlift (what : String) : {A : Obj} → {n : USize} → ValsB true A n �
   | .prod _ _, _, x => do pure (← Vals.unlift what x.1, ← Vals.unlift what x.2)
   | .arr _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
   | .set _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
+  | .ne _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
   | .sum _ _, _, x => pure x
   | .one, _, _ => pure ()
   | .fix _, n, ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, d, f⟩

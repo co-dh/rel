@@ -58,7 +58,8 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
   -- `0` (null orders below every value), so such a row has width `0` and no payload; the laid-out cells are `min`ed
   -- with `big`, `i64` max where a bound is a value and null where it is null, which keeps the nulls
   | true, .arr _, n, ⟨m, lo, hi, f⟩
-  | true, .set _, n, ⟨m, lo, hi, f⟩ => do
+  | true, .set _, n, ⟨m, lo, hi, f⟩
+  | true, .ne _, n, ⟨m, lo, hi, f⟩ => do
     if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"pack: {n} cells over {m} elements past 2^63"
     let z ← colConst n 0
     let s ← colMap .max n lo.enc z
@@ -73,7 +74,8 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
         pure ⟨T', ← Opt.maskWith big lo', ← Opt.maskWith big hi', f'⟩
       else pure ⟨m, lo, hi, ← ValsB.pack k f⟩
   | false, .arr _, n, ⟨m, lo, hi, f⟩
-  | false, .set _, n, ⟨m, lo, hi, f⟩ => do
+  | false, .set _, n, ⟨m, lo, hi, f⟩
+  | false, .ne _, n, ⟨m, lo, hi, f⟩ => do
     -- the bounds, widths, their prefix sums and the positions `lo + u` are read signed: each below `n * m + n + m`
     if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"pack: {n} cells over {m} elements past 2^63"
     let w ← colMap .sub n hi.enc lo.enc
