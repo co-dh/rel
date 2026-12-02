@@ -62,8 +62,9 @@ theorem Tm.toShape_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.i
       (Tm.est (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))))) =
     Tm.den ρ (Tm.outerTm (Tm.comp (Tm.prim (rowOf "prefix") : Tm (.arr (.atom .i64)) (.arr (.atom .i64)))
       (Tm.sumTm T (Tm.uni U))) (Tm.est (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))))) := by
-  have hE := Tm.estUnion_den (hb := hb) (hz0 := hz0) ρ
+  have hE := Tm.estUnionList_den (hb := hb) (hz0 := hz0) ρ
   dsimp only at hE ⊢
+  rw [Tm.outerSetJ_den]
   generalize (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
     (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1 = T at hE ⊢
   generalize (Gen.atom .i64 n m p hw).1 = U at hE ⊢
@@ -166,10 +167,7 @@ theorem Tm.toGreedy_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.
     Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
       (Tm.outerTm (Tm.foldr (Tm.ran (Tm.val T)) (Tm.mssS T U)) (Tm.mssEst U))) =
     Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
-      (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm (.arr (.atom .i64)) (.arr (.atom .i64))))
-        (Tm.lam (Tm.comp Tm.mem (Tm.foldr (Tm.ran (Tm.val T))
-          (Tm.comp (Tm.lam (Tm.mssS T U)) (Tm.mssEst U))))))
-        (Tm.mssEst U))) := by
+      (Tm.outerSetJ (Tm.foldr (Tm.ran (Tm.val T)) (Tm.comp (Tm.lam (Tm.mssS T U)) (Tm.mssEst U))) (Tm.mssEst U))) := by
   have hGM := Tm.greedyMss_den (hb := hb) (hz0 := hz0) ρ
   dsimp only at hGM ⊢
   obtain ⟨T, hTe⟩ : ∃ T, T = (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
@@ -223,7 +221,7 @@ theorem Tm.toGreedy_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.
     obtain ⟨w, hw⟩ := hg [x] ⟨a, b, by simp⟩
     exact (foldAdd_facts hUb hz _ w hw).2.1 x List.mem_cons_self
   funext xs w; apply propext
-  rw [Tm.safeComp_den, Tm.safeComp_den]
+  rw [Tm.safeComp_den, Tm.safeComp_den, Tm.outerSetJ_den, Tm.outerSetJ_den]
   refine and_congr_right fun hg => Tm.outerJ_congr ρ (Tm.mssEst U) _ _ xs (fun s hs v => ?_) w
   have hgs := hg.infix hs.isInfix
   have h1 := Eq.to_iff (congrFun (congrFun hGM s) v)

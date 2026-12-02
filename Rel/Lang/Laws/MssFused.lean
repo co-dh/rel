@@ -1,3 +1,4 @@
+import Rel.Lang.Laws.Power
 import Rel.Lang.Laws.MssSafeTm
 import Rel.Lang.Laws.Map
 import Rel.RepAtomBound
@@ -18,10 +19,34 @@ abbrev Tm.safeTm {B : Obj} (Sum : Tm B.arr B) : Tm B.arr B.arr :=
     (Tm.comp (Tm.comp (Tm.prim (rowOf "suffix") : Tm B.arr B.arr) (Tm.prim (rowOf "prefix")))
       (Tm.id.diff ((Tm.prim domRow : Tm B.arr B.arr).arg Sum))))
 
-/-- `(𝟙÷∋)E(suffix)E(IN)est(Q)` after `safe`, its `est(Q)` written `EST`. -/
-abbrev Tm.outerTm {B : Obj} (IN EST : Tm B.arr B) : Tm B.arr B :=
-  Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr))
-    (Tm.lam (Tm.comp Tm.mem (Tm.comp (Tm.lam IN) EST)))) EST
+/-- `(𝟙÷∋)E(suffix)E(J) elems est(Q)` as the program elaborates it: `Λ(suffix)` is a set (`lam ≫ unelems`), `E(J)` on it
+    is `Λ(elems ∋ J)`, and `unelems elems` before `est` is dropped; `est(Q)` written `EST`. -/
+abbrev Tm.outerSetJ {B : Obj} (J EST : Tm B.arr B) : Tm B.arr B :=
+  Tm.comp (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr)) (Tm.prim unelemsRow : Tm B.arr.arr B.arr.set))
+    (Tm.lam (Tm.comp (Tm.comp (Tm.prim elemsRow : Tm B.arr.set B.arr.arr) Tm.mem) J))) EST
+
+/-- `outerSetJ` with the suffixes read as a list, where the proofs below work. -/
+abbrev Tm.outerListJ {B : Obj} (J EST : Tm B.arr B) : Tm B.arr B :=
+  Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr)) (Tm.lam (Tm.comp Tm.mem J))) EST
+
+/-- `(𝟙÷∋)E(suffix)E(Λ(IN) elems est(Q)) elems est(Q)` after `safe`, its `est(Q)` written `EST`. -/
+abbrev Tm.outerTm {B : Obj} (IN EST : Tm B.arr B) : Tm B.arr B := Tm.outerSetJ (Tm.comp (Tm.lam IN) EST) EST
+
+/-- `elems Λ(R) = Λ(elems R)`: `{1,2} {elems} [1 2] {Λ(R)} r` iff `{1,2} {Λ(elems R)} r`, `elems` being a map. -/
+theorem elemsDen_lamDen {B C : Obj} (R : Core.Rel (Obj.El (.arr B)) (Obj.El C)) :
+    (elemsDen : Core.Rel (Obj.El (.set B)) _) ≫ lamDen R = lamDen (elemsDen ≫ R) := by
+  funext s r
+  simp only [Core.Rel.comp, Core.Rel.graph, elemsDen, lamDen_iff, exists_eq_left]
+
+/-- The set of suffixes read by `E(J)` is the list of suffixes read by `L`'s `E(J)`: `Λ(suffix)`'s list ascends, so
+    `unelems elems` after it is the identity (`lamDen_elems`), and `elems Λ(∋ J) = Λ(elems ∋ J)` (`elemsDen_lamDen`). -/
+theorem Tm.outerSetJ_den (ρ : Val) {B : Obj} (J EST : Tm B.arr B) :
+    (Tm.outerSetJ J EST).den ρ = (Tm.outerListJ J EST).den ρ := by
+  have h : ∀ {A C : Obj} (T : Core.Rel (Obj.El A) (Obj.El C)), (lamDen T ≫ elemsDen°) ≫ elemsDen = lamDen T :=
+    fun T => (Core.Rel.comp_assoc _ _ _).trans (lamDen_elems T)
+  simp only [Tm.den, Prim.den_elemsRow, Prim.den_unelemsRow, Core.Rel.comp_assoc]
+  rw [← elemsDen_lamDen]
+  simp only [← Core.Rel.comp_assoc, h]
 
 theorem Tm.safeComp_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (O : Tm B.arr B) (xs : B.arr.El) (w : B.El) :
     (Tm.comp (Tm.safeTm Sum) O).den ρ xs w ↔ SumGood (Sum.den ρ) xs ∧ O.den ρ xs w := by
@@ -81,7 +106,7 @@ theorem Tm.toFused_den {T : Tab .one (.atom .i64)} {n : USize} {m p : List Strin
   have hS := Tm.cut2_plus_den ρ (Tm.uni U) hU
   have hSum := Tm.sumTm_den ρ T (Tm.uni U) hU
   funext xs w; apply propext
-  rw [Tm.safeComp_den, Tm.safeComp_den]
+  rw [Tm.safeComp_den, Tm.safeComp_den, Tm.outerSetJ_den, Tm.outerSetJ_den]
   refine and_congr_right fun hg => Tm.outer_congr ρ EST _ _ xs (fun s hs v => ?_) w
   have hgs : SumGood (foldDen ((Tm.ran (Tm.val T)).den ρ) (arithDen .i64 Ew.add ((Tm.uni U).den ρ))) s := by
     rw [hSum] at hg; exact hg.infix hs.isInfix
