@@ -171,12 +171,11 @@ private theorem pushesNonEmptyBody (n : Nat) (X : Cols) : Pushes 2 (nonEmptyBody
   dsimp only
   refine Pushes.bind (k := 2) (l := 0) ?_ fun _ => ?_
   · unfold nonEmptyGuard
-    simp only [bind_assoc]
     refine Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun b => ?_
     exact Pushes.bind (k := 1) (l := 0) (Pushes.call1 _ _) fun c =>
       Pushes.typed (Typed.guard (Nat.zero_le c) fun _ _ => Nat.zero_le _)
   · have hz := Nat.zero_le
-    refine Pushes.typed ((Typed.mapB (hz n) (hz lo) (hz hi)).bind fun _ hc =>
+    refine Pushes.typed (Q := fun _ => True) ((Typed.mapB (hz n) (hz lo) (hz hi)).bind fun _ hc =>
       (Typed.whereB (hz n) hc).bind fun ⟨k, sel⟩ ⟨hk, hs⟩ => ?_)
     exact (Typed.gatherCols (ix := sel) hk n X (hz _) (fun a _ => hz a)).bind fun Y _ =>
       Typed.pure (Q := fun _ : TabB => True) (x := ⟨k, Y, Y⟩) trivial
