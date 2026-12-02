@@ -3024,8 +3024,8 @@ theorem nodeSound_foldr {E V : Obj} (e : Tm V V) (S : Tm (.prod E V) V)
       (fun r s => (Typed.pairBAny _ _ _ r s).mono fun _ _ => trivial) (Typed.compSelBAny _) el P) hR hQ
 
 /-- **Every term's plan is sound, given the arms not yet proved** (each a named premise the next units discharge):
-    induction on the term, the `𝟘`, variable, `≫`, `∪`, `∩`, `−`, `⟨,⟩`, `°`, division, `ν` and `μ` arms by their
-    `nodeSound_*`.
+    induction on the term, the `𝟘`, variable, `≫`, `∪`, `∩`, `−`, `⟨,⟩`, `°`, division, `ν`, `μ`, `fold` and `foldr`
+    arms by their `nodeSound_*`.
     A premise's children are the term's own, so an arm whose plan reads other terms (`hylo`'s `Tm.kids`, a spine's
     later arguments in `argB`) states what it needs there. -/
 theorem nodeSound_of
@@ -3033,18 +3033,14 @@ theorem nodeSound_of
     (hUni : ∀ {A : Obj} {m : USize} (U : Vals A m), NodeSound (.uni U))
     (hTopT : ∀ {A B : Obj} (V : Tm B B) σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D V)) →
       ∀ m D, Typed m (fun _ => True) (nodeB σ D (.top V : Tm A B)))
-    (hCompT : ∀ m r s, Typed m (fun _ => True) (compSelB Tab.bitsMax r s))
     (hInlC : ∀ {A B : Obj}, NodeSound (Tm.inl (A := A) (B := B)).conv)
     (hInrC : ∀ {A B : Obj}, NodeSound (Tm.inr (A := A) (B := B)).conv)
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hT : TagOff) (h64 : System.Platform.numBits = 64) (hbits : Tab.bitsMax < 2 ^ 32)
     (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
-    (hPairT : ∀ {A B C : Obj} m r s, Typed m (fun _ => True) (pairB A B C r s))
     (hInl : ∀ {A B : Obj}, NodeSound (.inl : Tm A (.sum A B)))
     (hInr : ∀ {A B : Obj}, NodeSound (.inr : Tm B (.sum A B)))
     (hPrim : ∀ {A B : Obj} (r : Prim), NodeSound (.prim r : Tm A B))
-    (hFoldr : ∀ {E V : Obj} (e : Tm V V) (S : Tm (.prod E V) V), NodeSound e → NodeSound S → NodeSound (.foldr e S))
-    (hFold : ∀ {E V : Obj} (e : Tm V V) (S : Tm (.prod V E) V), NodeSound e → NodeSound S → NodeSound (.fold e S))
     (hCall : ∀ {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (b : Tm A B),
       NodeSound b → NodeSound (.call ks c cv os b))
     (hArg : ∀ {A B C D : Obj} (f : Tm A B) (x : Tm C D), NodeSound f → NodeSound x → NodeSound (.arg f x))
@@ -3060,7 +3056,8 @@ theorem nodeSound_of
   | outl => exact nodeSound_outl h63
   | outr => exact nodeSound_outr h63
   | comp R S ihR ihS =>
-    exact nodeSound_comp R S ihR ihS hT hc h63 h64 hbits hCols hCompT
+    exact nodeSound_comp R S ihR ihS hT hc h63 h64 hbits hCols fun _ r s =>
+      (Typed.compSelBAny _ r s).mono fun _ _ => trivial
   | conv R ih => exact nodeSound_convAll R ih hInlC hInrC h63
   | meet R S ihR ihS => exact nodeSound_meet R S ihR ihS hT h63
   | join R S ihR ihS =>
@@ -3078,15 +3075,15 @@ theorem nodeSound_of
   | rdiv R S UA UB i1 i2 i3 i4 =>
     exact nodeSound_rdiv R S UA UB i1 i2 i3 i4 hT hc h63 h64 hbits (hCols _)
   | pair R S ihR ihS =>
-    exact nodeSound_pair R S ihR ihS hc h63 hCols hPairT
+    exact nodeSound_pair R S ihR ihS hc h63 hCols fun _ r s => (Typed.pairBAny _ _ _ r s).mono fun _ _ => trivial
   | lam R ih => exact nodeSound_lam R ih hc h63
   | mem => exact nodeSound_mem h63
   | inl => exact hInl
   | inr => exact hInr
   | alpha F h => exact nodeSound_alpha F h
   | prim r => exact hPrim r
-  | foldr e S ihe ihS => exact hFoldr e S ihe ihS
-  | fold e S ihe ihS => exact hFold e S ihe ihS
+  | foldr e S ihe ihS => exact nodeSound_foldr e S ihe ihS hT h63 h64 hbits hCols
+  | fold e S ihe ihS => exact nodeSound_fold e S ihe ihS hT h63 h64 hbits hCols
   | var k => exact nodeSound_var k
   | call ks c cv os b ih => exact hCall ks c cv os b ih
   | arg f x ihf ihx => exact hArg f x ihf ihx
