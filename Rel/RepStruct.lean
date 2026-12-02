@@ -284,16 +284,16 @@ theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → 
     rename_i f hf; cases h
     exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.none_wf b hf, fun i _ => absurd i.2 (by simp)⟩
   | .ne b, x, h => by
-    simp only [Vals.none, bind] at h
-    rw [Except.bind_eq_ok'] at h
-    obtain ⟨f, _, h⟩ := h
-    split at h
-    · rename_i hw
-      rw [Except.bind_eq_ok'] at h; obtain ⟨lo, _, h⟩ := h
-      rw [Except.bind_eq_ok'] at h; obtain ⟨hi, _, h⟩ := h
+    simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i f _
+    cases hw : ValsB.cellsOk f
+    · simp only [hw] at h; cases h
+    · simp only [hw, if_true] at h
+      split at h; · cases h
+      split at h; · cases h
       cases h
       exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.cellsOk_wf hw, fun i _ => absurd i.2 (by simp)⟩
-    · cases h
   | .sum a b, x, h => by
     unfold Vals.none at h
     split at h
@@ -370,16 +370,17 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
     rename_i f hf; cases h; cases hhi
     exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.none_wf b hf, fun _ h => h.elim⟩
   | .ne b =>
-    simp only [Vals.zeros, bind] at h
-    rw [Except.bind_eq_ok'] at h
-    obtain ⟨f, _, h⟩ := h
-    split at h
-    · rename_i hw
-      rw [Except.bind_eq_ok'] at h; obtain ⟨lo, hlo, h⟩ := h
-      rw [Except.bind_eq_ok'] at h; obtain ⟨hi, hhi, h⟩ := h
-      cases h
-      exact ⟨Opt.fill_owned hlo, Opt.fill_owned hhi, fun _ h => h.elim, Vals.cellsOk_wf hw, fun _ h => h.elim⟩
-    · cases h
+    simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i f _
+    cases hw : ValsB.cellsOk f
+    · simp only [hw] at h; cases h
+    · simp only [hw, if_true] at h
+      split at h; · cases h
+      rename_i lo hlo; split at h; · cases h
+      -- the second `Opt.fill .i64 n` splits as the first: `hhi : .ok lo = .ok hi`
+      rename_i hi hhi; cases h; cases hhi
+      exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.cellsOk_wf hw, fun _ h => h.elim⟩
   | .sum a b =>
     unfold Vals.zeros at h
     split at h
