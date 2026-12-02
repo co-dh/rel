@@ -2428,6 +2428,160 @@ theorem nodeSound_mem {B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
     (fun ρ n x U wx h a b => Tab.mem_holds h wx a b) (Grows.memB B) (fun m => Typed.memBAny B)
     fun hn hcs _ hx wx hU hfo hkk => memB_builds h63 hU hcs hn hx wx (fun P _ => CanPre.total P) hfo hkk
 
+/-- `whereB` opens with a `lit`; the rest is typed at `0`. -/
+theorem Pushes.whereB (n keep : Nat) : Pushes 1 (Plan.whereB n keep) := by
+  unfold Plan.whereB
+  refine Pushes.bind (k := 1) (l := 0) (Pushes.lit _) fun u => Pushes.typed (Q := fun _ : Nat × Nat => True) ?_
+  have hu : 0 ≤ u := Nat.zero_le _
+  have hn : 0 ≤ n := Nat.zero_le _
+  have hk : 0 ≤ keep := Nat.zero_le _
+  refine (Typed.constB.bind fun z hz =>
+    (Typed.scanB hn (fun s hs => by cases hs; exact hz) (by intro a ha; simp at ha <;> omega)).bind fun ps hps =>
+    (Typed.nth hps 0 "kscan").bind fun p hp => (Typed.nth hps 1 "kscan").bind fun fo hfo =>
+    (Typed.lit _).bind fun s0 hs0 => (Typed.call1 (by simp <;> omega)).bind fun em hem =>
+    (Typed.ite hem ((Typed.lit _).bind fun x hx => Typed.pure (by simp <;> omega))
+      ((Typed.projB hfo 1 0 .u64).bind fun x hx => Typed.pure (by simp <;> omega))).bind fun ib hib =>
+    (Typed.nth hib 0 "if").bind fun ib0 hib0 => (Typed.call1 (by simp <;> omega)).bind fun r hr =>
+    (Typed.scanB hn (fun s hs => by cases hs) (by intro a ha; simp at ha <;> omega)).bind fun is hi =>
+    (Typed.nth hi 0 "kscan").bind fun ix hix => (Typed.lit _).bind fun s1 hs1 =>
+    (Typed.call1 (by simp <;> omega)).bind fun r1 hr1 => (Typed.lit _).bind fun l0 hl0 =>
+    (Typed.lit _).bind fun l1 hl1 => (Typed.lit _).bind fun l2 hl2 =>
+    (Typed.call1 (by simp <;> omega)).bind fun ix1 hix1 => (Typed.lit _).bind fun u2 hu2 =>
+    Typed.constB.bind fun zr hzr => (Typed.lit _).bind fun u3 hu3 => Typed.constB.bind fun on hon =>
+    (Typed.scanB hr (fun s hs => by cases hs; exact hzr) (by intro a ha; simp at ha <;> omega)).bind fun cs hcs =>
+    (Typed.nth hcs 0 "kscan").bind fun cut hcut => (Typed.call1 (by simp <;> omega)).bind fun w hw =>
+    Typed.pure (Q := fun _ : Nat × Nat => True) trivial)
+
+/-- `injConvBody` pushes at least two instructions (band: two `lit`s first; else `whereB`'s `lit` and `canonT`): never
+    spliced. -/
+theorem Pushes.injConvBody (A B : Obj) (s : Bool) (n : Nat) (X : Cols) : Pushes 2 (Plan.injConvBody A B s n X) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  unfold Plan.injConvBody
+  split
+  · refine Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.lit (m := 0) _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.lit (m := 0) _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.lit (m := 0) _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1)
+      (Pushes.typed (Typed.ctorB (m := 0) (fun _ _ => z _) (fun _ _ => z _) 0)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.srcB (m := 0) (z _) (z _))) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.listB (m := 0) fun _ _ => z _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.lit (m := 0) _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.lit (m := 0) _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.callK (m := 0) fun _ _ => z _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.nth (m := 0) (fun _ _ => z _) 0 _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.whereB (m := 0) (z _) (z _))) fun r => ?_
+    obtain ⟨M, sel⟩ := r
+    refine Pushes.bind (k := 0) (l := 1)
+      (Pushes.typed (Typed.gatherCols (m := 0) (ix := sel) (z _) n _ (z _) fun a _ => z a)) fun K => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Q := fun _ : Cols => True) ?_) fun _ => Pushes.canonT _
+    split
+    · exact Typed.repathAny (m := 0) _ _ _
+    · exact Typed.pure trivial
+  · exact Pushes.throw _
+  · refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Q := fun _ : Nat => True) ?_) fun _ => ?_
+    · split
+      · exact Typed.pure trivial
+      · exact (Typed.mapB (m := 0) (z _) (z _) (z _)).mono fun _ _ => trivial
+    refine Pushes.bind (k := 1) (l := 1) (Pushes.whereB _ _) fun r => ?_
+    obtain ⟨M, sel⟩ := r
+    refine Pushes.bind (k := 0) (l := 1)
+      (Pushes.typed (Typed.gatherCols (m := 0) (ix := sel) (z _) n _ (z _) fun a _ => z a)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1)
+      (Pushes.typed (Typed.gatherCols (m := 0) (ix := sel) (z _) n _ (z _) fun a _ => z a)) fun _ => ?_
+    exact Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.repathAny (m := 0) _ _ _)) fun _ => Pushes.canonT _
+  · exact Pushes.throw _
+
+/-- `injConvB` on values anywhere: a plan function never spliced (`Pushes.injConvBody`), its body typed on its
+    parameters (`Typed.injConvBody`). -/
+theorem Typed.injConvBAny {m : Nat} (A B : Obj) (s : Bool) (n : Nat) (X : Cols) :
+    Typed m (fun _ => True) (Plan.injConvB A B s n X) := by
+  unfold Plan.injConvB Plan.funV
+  refine (Typed.funTNS (fun Us hU => ?_) fun Us n' fg U s' h => ?_).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨T, Us⟩
+    · exact Typed.throw _
+    · exact (Typed.injConvBody A B s (hU _ (by simp [TabB.regs]))
+        fun a ha => hU a (by simp [TabB.regs, Cols.regs_append, ha])).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨T, Us⟩ <;> dsimp only at h
+    · exact Pushes.ns (Pushes.throw _) h
+    · exact Pushes.ns (Pushes.injConvBody A B s T.n T.key) h
+
+/-- **`inl`**: a band sum is `1 + t` (`Obj.band_some`), the rest dense. -/
+theorem nodeSound_inl {A B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
+    NodeSound (.inl : Tm A (.sum A B)) := by
+  cases hb : Obj.band A B with
+  | none => exact nodeSound_inl_dense hb h63
+  | some t =>
+    obtain ⟨rfl, rfl⟩ := Obj.band_some hb
+    exact nodeSound_inl_band hb h63
+
+/-- **`inr`**: as `nodeSound_inl`. -/
+theorem nodeSound_inr {A B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
+    NodeSound (.inr : Tm B (.sum A B)) := by
+  cases hb : Obj.band A B with
+  | none => exact nodeSound_inr_dense hb h63
+  | some t =>
+    obtain ⟨rfl, rfl⟩ := Obj.band_some hb
+    exact nodeSound_inr_band hb h63
+
+/-- A `u1` column's words read at `i64` are `n` words, each `0` or `1`. -/
+theorem u1_raw {nv : USize} (tag : Arr .u1 nv) : (Enc.raw .i64 nv tag.enc).size = nv.toNat ∧
+    ∀ i < nv.toNat, (Enc.raw .i64 nv tag.enc)[i]?.getD 0 = 0 ∨ (Enc.raw .i64 nv tag.enc)[i]?.getD 0 = 1 := by
+  refine ⟨?_, fun i hi => ?_⟩
+  · rcases Rel.raw_size_or (n := nv) tag.enc with h | h
+    · exact h
+    · by_cases h0 : nv.toNat = 0
+      · omega
+      · obtain ⟨a, ha, -⟩ := Arr.get_u1 tag ⟨0, by omega⟩
+        have := (Array.getElem?_eq_some_iff.1 ha).1
+        omega
+  · obtain ⟨a, ha, hab⟩ := Arr.get_u1 tag ⟨i, hi⟩
+    rw [ha, Option.getD_some]
+    split at hab <;> simp [hab]
+
+/-- **The dense `inl°` arm**: `injConvB … false` (`injConvB_inl_builds`); the mask `colMap .not` of the tag holds `0`/`1`
+    words (`notKeep_total`). -/
+theorem nodeSound_inl_conv_dense {A B : Obj} (hb : Obj.band A B = none) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
+    NodeSound (Tm.inl (A := A) (B := B)).conv :=
+  nodeSound_dom (w := "inl°") (injConvB A B false) (fun x => Tab.inlConv x) (fun σ D => by rw [nodeB])
+    (fun x U wx h => Tab.inlConv_wf h wx) (fun ρ n x U wx h a b => Tab.inlConv_holds h wx a b)
+    (Grows.injConvB A B false) (fun m => Typed.injConvBAny A B false)
+    fun hn hcs _ hx _ hU hfo hkk => injConvB_inl_builds hb h63 hU hcs hn hx
+      (fun tag _ _ bits K sel _ hbits hw => notKeep_total _ tag.enc tag.enc bits K sel hbits
+        (fun G hG => ⟨(u1_raw tag).2 G hG, (u1_raw tag).2 G hG⟩) hw)
+      (fun P _ => CanPre.total P) hfo hkk
+
+/-- **The dense `inr°` arm**: `injConvB … true` (`injConvB_inr_builds`); the mask is the tag, `0`/`1` words. -/
+theorem nodeSound_inr_conv_dense {A B : Obj} (hb : Obj.band A B = none) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
+    NodeSound (Tm.inr (A := A) (B := B)).conv :=
+  nodeSound_dom (w := "inr°") (injConvB A B true) (fun x => Tab.inrConv x) (fun σ D => by rw [nodeB])
+    (fun x U wx h => Tab.inrConv_wf h wx) (fun ρ n x U wx h a b => Tab.inrConv_holds h wx a b)
+    (Grows.injConvB A B true) (fun m => Typed.injConvBAny A B true)
+    fun hn hcs _ hx _ hU hfo hkk => injConvB_inr_builds hb h63 hU hcs hn hx
+      (fun tag _ _ K sel _ hw => whereCol_agree (u1_raw tag).1 tag.plain
+        (fun i hi => by rcases (u1_raw tag).2 i hi with h | h <;> simp [h]) hw)
+      (fun P _ => CanPre.total P) hfo hkk
+
+/-- **`inl°`**: dense by `nodeSound_inl_conv_dense`; a band sum is `1 + t` (`Obj.band_some`), its arm `hband`. -/
+theorem nodeSound_inl_conv {A B : Obj}
+    (hband : ∀ {t : QAtomicType}, Obj.band .one (.atom t) = some t → NodeSound (Tm.inl (A := .one) (B := .atom t)).conv)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : NodeSound (Tm.inl (A := A) (B := B)).conv := by
+  cases hb : Obj.band A B with
+  | none => exact nodeSound_inl_conv_dense hb h63
+  | some t =>
+    obtain ⟨rfl, rfl⟩ := Obj.band_some hb
+    exact hband hb
+
+/-- **`inr°`**: as `nodeSound_inl_conv`. -/
+theorem nodeSound_inr_conv {A B : Obj}
+    (hband : ∀ {t : QAtomicType}, Obj.band .one (.atom t) = some t → NodeSound (Tm.inr (A := .one) (B := .atom t)).conv)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : NodeSound (Tm.inr (A := A) (B := B)).conv := by
+  cases hb : Obj.band A B with
+  | none => exact nodeSound_inr_conv_dense hb h63
+  | some t =>
+    obtain ⟨rfl, rfl⟩ := Obj.band_some hb
+    exact hband hb
+
 /-- **`crossB`'s three kernel calls answer where `Vals.cross` did**: its `T = n · m` rows (`crossIx_ok`) make `m ≠ 0`
     wherever a row exists, so `div` and `mod` by the constant `m` never divide by `0`. -/
 theorem cross_kscan_ok {A B : Obj} {n m Tv : USize} {x : Vals A n} {y : Vals B m} {x' : Vals A Tv} {y' : Vals B Tv}
@@ -3195,13 +3349,13 @@ theorem nodeSound_of
     (hUni : ∀ {A : Obj} {m : USize} (U : Vals A m), NodeSound (.uni U))
     (hTopT : ∀ {A B : Obj} (V : Tm B B) σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D V)) →
       ∀ m D, Typed m (fun _ => True) (nodeB σ D (.top V : Tm A B)))
-    (hInlC : ∀ {A B : Obj}, NodeSound (Tm.inl (A := A) (B := B)).conv)
-    (hInrC : ∀ {A B : Obj}, NodeSound (Tm.inr (A := A) (B := B)).conv)
+    (hInlC : ∀ {t : QAtomicType}, Obj.band .one (.atom t) = some t →
+      NodeSound (Tm.inl (A := .one) (B := .atom t)).conv)
+    (hInrC : ∀ {t : QAtomicType}, Obj.band .one (.atom t) = some t →
+      NodeSound (Tm.inr (A := .one) (B := .atom t)).conv)
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hT : TagOff) (h64 : System.Platform.numBits = 64) (hbits : Tab.bitsMax < 2 ^ 32)
     (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
-    (hInl : ∀ {A B : Obj}, NodeSound (.inl : Tm A (.sum A B)))
-    (hInr : ∀ {A B : Obj}, NodeSound (.inr : Tm B (.sum A B)))
     (hPrim : ∀ {A B : Obj} (r : Prim), NodeSound (.prim r : Tm A B))
     (hCall : ∀ {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (b : Tm A B),
       NodeSound b → NodeSound (.call ks c cv os b))
@@ -3220,7 +3374,7 @@ theorem nodeSound_of
   | comp R S ihR ihS =>
     exact nodeSound_comp R S ihR ihS hT hc h63 h64 hbits fun _ r s =>
       (Typed.compSelBAny _ r s).mono fun _ _ => trivial
-  | conv R ih => exact nodeSound_convAll R ih hInlC hInrC h63
+  | conv R ih => exact nodeSound_convAll R ih (nodeSound_inl_conv hInlC h63) (nodeSound_inr_conv hInrC h63) h63
   | meet R S ihR ihS => exact nodeSound_meet R S ihR ihS hT h63
   | join R S ihR ihS =>
     refine nodeSound_join R S ihR ihS hc h63 fun σ hR hS m D => ?_
@@ -3240,8 +3394,8 @@ theorem nodeSound_of
     exact nodeSound_pair R S ihR ihS hc h63 fun _ r s => (Typed.pairBAny _ _ _ r s).mono fun _ _ => trivial
   | lam R ih => exact nodeSound_lam R ih hc h63
   | mem => exact nodeSound_mem h63
-  | inl => exact hInl
-  | inr => exact hInr
+  | inl => exact nodeSound_inl h63
+  | inr => exact nodeSound_inr h63
   | alpha F h => exact nodeSound_alpha F h
   | prim r => exact hPrim r
   | foldr e S ihe ihS => exact nodeSound_foldr e S ihe ihS hT h63 h64 hbits

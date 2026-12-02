@@ -455,6 +455,80 @@ theorem injB_inr_dense_builds {A B : Obj} (hb : Obj.band A B = none) {n : Nat} {
 
 /-! ### `injConvB` -/
 
+theorem Grows.injConvBody (A B : Obj) (s : Bool) (n : Nat) (X : Cols) : Grows I (Plan.injConvBody A B s n X) := by
+  unfold Plan.injConvBody
+  split
+  · refine (Grows.lit _).bind fun _ => (Grows.lit _).bind fun _ => (Grows.lit _).bind fun _ => (Grows.lit _).bind
+      fun _ => (Grows.ctorB _ _ _).bind fun _ => (Grows.srcB _ _).bind fun _ => (Grows.listB _).bind fun _ =>
+      (Grows.lit _).bind fun _ => (Grows.lit _).bind fun _ => (Grows.callK _ _).bind fun _ =>
+      (Grows.nth _ _ _).bind fun _ => (Grows.whereB _ _).bind fun r => ?_
+    obtain ⟨M, sel⟩ := r
+    refine (Grows.gatherCols _ _ _ _).bind fun _ => Grows.bind ?_ fun _ => Grows.canonT _
+    split
+    · exact Grows.repath _ _ _
+    · exact Grows.pure _
+  · exact Grows.throw _
+  · refine Grows.bind ?_ fun _ => (Grows.whereB _ _).bind fun r => ?_
+    · split
+      · exact Grows.pure _
+      · exact Grows.mapB _ _ _ _ _ _ _ _
+    obtain ⟨M, sel⟩ := r
+    exact (Grows.gatherCols _ _ _ _).bind fun _ => (Grows.gatherCols _ _ _ _).bind fun _ =>
+      (Grows.repath _ _ _).bind fun _ => Grows.canonT _
+  · exact Grows.throw _
+
+theorem Grows.injConvB (A B : Obj) (s : Bool) (n : Nat) (X : Cols) : Grows I (Plan.injConvB A B s n X) :=
+  Grows.funV fun n X _ => Grows.injConvBody A B s n X
+
+/-- `injConvBody` on its parameters `n`, `X` (all `≥ m`): every emitted register is `≥ m`. -/
+theorem Typed.injConvBody {m : Nat} (A B : Obj) (s : Bool) {n : Nat} {X : Cols} (hn : m ≤ n)
+    (hX : AllGe m (Cols.regs X)) : Typed m (fun U => AllGe m U.regs) (Plan.injConvBody A B s n X) := by
+  unfold Plan.injConvBody
+  split
+  · rename_i e _
+    have he : m ≤ e := hX e (by simp [Cols.regs, Col.regs])
+    refine (Typed.lit _).bind fun a1 h1 => (Typed.lit _).bind fun a2 h2 => (Typed.lit _).bind fun a3 h3 =>
+      (Typed.lit _).bind fun a4 h4 => (Typed.ctorB (m := m) (by simp) (by simp) 0).bind fun a5 h5 =>
+      (Typed.srcB hn he).bind fun a6 h6 => (Typed.listB (by simpa [AllGe] using h6)).bind fun a7 h7 =>
+      (Typed.lit _).bind fun a8 h8 => (Typed.lit _).bind fun a9 h9 =>
+      (Typed.callK (by simp; omega)).bind fun z hz => (Typed.nth hz 0 _).bind fun z hz' =>
+      (Typed.whereB hn hz').bind fun r hr => ?_
+    obtain ⟨M, sel⟩ := r
+    obtain ⟨hM, -⟩ := hr
+    refine (Typed.gatherCols hM n _ hn hX).bind fun K hK => ?_
+    refine (show Typed m (fun r => AllGe m (Cols.regs r)) (if s then Plan.repath B "" K else Pure.pure []) by
+      split
+      · exact Typed.repath B "" K hK
+      · exact Typed.pure (by simp [AllGe, Cols.regs])).bind fun V hV => ?_
+    exact Typed.canonT _ fun a ha => by
+      simp only [TabB.regs, Cols.regs_append, List.mem_cons, List.mem_append] at ha
+      rcases ha with rfl | ha | ha
+      · exact hM
+      · exact hK a ha
+      · exact hV a ha
+  · exact Typed.throw _
+  · rename_i tag x y _
+    have hX' : ∀ a, a ∈ tag :: (Cols.regs x ++ Cols.regs y) → m ≤ a := fun a ha =>
+      hX a (by simpa [Cols.regs, Col.regs] using ha)
+    have ht : m ≤ tag := hX' tag (by simp)
+    refine (show Typed m (fun r => m ≤ r)
+        (if s then Pure.pure tag else Plan.mapB .first n tag tag .u1 .i64 [] [(.not, 0)]) by
+      split
+      · exact Typed.pure ht
+      · exact Typed.mapB hn ht ht).bind fun k hk => (Typed.whereB hn hk).bind fun r hr => ?_
+    obtain ⟨M, sel⟩ := r
+    obtain ⟨hM, -⟩ := hr
+    have hxy : AllGe m (Cols.regs (if s then y else x)) := by
+      split <;> exact fun a ha => hX' a (by simp [ha])
+    refine (Typed.gatherCols hM n _ hn hxy).bind fun V hV => (Typed.gatherCols hM n _ hn hX).bind fun K hK =>
+      (Typed.repath _ "" V hV).bind fun V' hV' => Typed.canonT _ fun a ha => ?_
+    simp only [TabB.regs, Cols.regs_append, List.mem_cons, List.mem_append] at ha
+    rcases ha with rfl | ha | ha
+    · exact hM
+    · exact hK a ha
+    · exact hV' a ha
+  · exact Typed.throw _
+
 /-- **The non-band `inl°`/`inr°` chain builds the model's** (`Tab.inlConv`, `Tab.inrConv` after unfolding): the register
     `kr` holds the mask `bits`, `whereB` agrees with `whereCol` on it (`WhereAgree`, as `keepB_builds`), the columns `X`
     of the sum and `yc` of the picked summand are gathered at the kept positions, the summand renamed (`repath`), and
@@ -501,9 +575,9 @@ theorem injConvB_builds_gen {D C : Obj} {nv K : USize} {w : String} {Xv : ValsB 
       (FExt.trans (FExt.trans he he3) he4) ((hf.trans hf3).trans hf4) ho4 (ColsOf.shape D hK' hsk)
       (ColsOf.shape C hV' hsv) hr
 
-/-- **`injConvB … true` in a non-band sum builds `Tab.inrConv`**: the mask is the tag register, so `whereB` on it is
+/-- **`injConvBody … true` in a non-band sum builds `Tab.inrConv`**: the mask is the tag register, so `whereB` on it is
     `whereCol` on the tag column (`hW`, the one kernel fact the two answer by different calls). -/
-theorem injConvB_inr_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} {Xv : Vals (.sum A B) nv}
+theorem injConvBody_inr_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} {Xv : Vals (.sum A B) nv}
     {R : Tab (.sum A B) B} {X : Cols} {n : Nat} {fg : Array Fun × Array Fun} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hR : Tab.inrConv Xv = .ok R) (hX : ColsOf (.sum A B) X) (hn : rs[n]? = some (.size nv))
@@ -515,7 +589,7 @@ theorem injConvB_inr_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
       GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf B U.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
-    ∃ fg', Builds abiOf I fg fg' (injConvB A B true n X >>= kk) rs out := by
+    ∃ fg', Builds abiOf I fg fg' (injConvBody A B true n X >>= kk) rs out := by
   cases hv : ValsB.view Xv with
   | opt h _ => rw [hb] at h; cases h
   | gen h tag xa xb =>
@@ -539,7 +613,7 @@ theorem injConvB_inr_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
     simp only [Cols.regs, Col.regs, List.cons_append, List.nil_append, List.append_nil, hxv] at hx
     obtain ⟨htg, hx2⟩ := mapM_get_cons hx
     obtain ⟨-, hxb⟩ := mapM_split (ColsOf.regs_length hxs xa) hx2
-    unfold injConvB
+    unfold injConvBody
     simp only [hb, if_true, pure_bind]
     exact injConvB_builds_gen (Xv := Xv) (xc := xb) h63 hX hys hn hx0
       hxb (by simp [htg, enc_get_put]) (hW tag xa xb K sel hv hwh) hKv hyv hu hR (hcan _ hinr) hfo hkk
@@ -579,9 +653,9 @@ theorem inlMask_kscan {nv : USize} (tag : Arr .u1 nv) {bits : Enc} (h : colMap .
     split at hab <;> subst hab <;> decide
   exact ⟨f, hbo ▸ hk'⟩
 
-/-- **`injConvB … false` in a non-band sum builds `Tab.inlConv`**: the mask is `colMap .not` of the tag column in the
+/-- **`injConvBody … false` in a non-band sum builds `Tab.inlConv`**: the mask is `colMap .not` of the tag column in the
     model and one `kscan .first` with the post step `(.not, 0)` at `u1` in the builder (`inlMask_kscan`). -/
-theorem injConvB_inl_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} {Xv : Vals (.sum A B) nv}
+theorem injConvBody_inl_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} {Xv : Vals (.sum A B) nv}
     {R : Tab (.sum A B) A} {X : Cols} {n : Nat} {fg : Array Fun × Array Fun} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hR : Tab.inlConv Xv = .ok R) (hX : ColsOf (.sum A B) X) (hn : rs[n]? = some (.size nv))
@@ -593,7 +667,7 @@ theorem injConvB_inl_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
       GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf A U.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
-    ∃ fg', Builds abiOf I fg fg' (injConvB A B false n X >>= kk) rs out := by
+    ∃ fg', Builds abiOf I fg fg' (injConvBody A B false n X >>= kk) rs out := by
   cases hv : ValsB.view Xv with
   | opt h _ => rw [hb] at h; cases h
   | gen h tag xa xb =>
@@ -617,7 +691,7 @@ theorem injConvB_inl_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
     obtain ⟨htg, hx2⟩ := mapM_get_cons hx
     obtain ⟨hxa, -⟩ := mapM_split (ColsOf.regs_length hxs xa) hx2
     obtain ⟨f, hf⟩ := inlMask_kscan tag hbits
-    unfold injConvB
+    unfold injConvBody
     simp only [hb, Bool.false_eq_true, if_false, bind_assoc]
     refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds (op := .first) (s := .i64) (t := .u1)
       (pre := []) (post := [(.not, 0)]) hn htg (enc_get_put _) htg (enc_get_put _) (by with_unfolding_all rfl)
@@ -685,6 +759,83 @@ theorem funV1_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n : Nat} {c
   obtain ⟨e2, he2⟩ := he
   exact hkk fg2 V ys ⟨a1 ++ e2, by rw [he2, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho'
     (hPs U V f4 f5 hP) hread
+
+/-- **`injConvB` builds what its body builds on its parameters**: `funV1_builds` with the answer `ColsOf` the sum and
+    the summand `C`; `hB` is the body on any registers `rs'` holding the count at `n'` and the values `Xv` at `X'`. -/
+theorem injConvB_builds_of {A B C : Obj} {s : Bool} {nv : USize} {Xv : Vals (.sum A B) nv} {R : Tab (.sum A B) C}
+    {X : Cols} {n : Nat} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val}
+    (hX : ColsOf (.sum A B) X) (hn : rs[n]? = some (.size nv))
+    (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some Xv.regVals) (hfo : Ordered fg.1)
+    (hB : ∀ (X' : Cols) (rs' : Array Val) (n' : Nat) (kk' : TabB → Bld (Array Nat)) (out' : Array Val),
+      ColsOf (.sum A B) X' → rs'[n']? = some (.size nv) → (Cols.regs X').mapM (fun i => rs'[i]?) = some Xv.regVals →
+      (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs' Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+        GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf C U.val →
+        U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+        ∃ fg', Builds abiOf I fg2 fg' (kk' U) Rn out') →
+      ∃ fg', Builds abiOf I fg fg' (injConvBody A B s n' X' >>= kk') rs' out')
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf C U.val →
+      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (injConvB A B s n X >>= kk) rs out := by
+  unfold injConvB
+  refine funV1_builds (P := fun U => ColsOf (.sum A B) U.key ∧ ColsOf C U.val)
+    (o := (Val.size R.n :: (R.key.regVals ++ R.val.regVals)).toArray) hx hn hfo
+    (fun n X _ => Grows.injConvBody A B s n X) ?_ ?_ ?_ ?_ ?_
+  · rintro U ⟨hk, hv⟩
+    have h1 := ColsOf.regs_length hk R.key
+    have h2 := ColsOf.regs_length hv R.val
+    simp [TabB.regs, Cols.regs_append] <;> omega
+  · rintro U V hk hv ⟨h1, h2⟩
+    exact ⟨ColsOf.shape _ h1 hk, ColsOf.shape _ h2 hv⟩
+  · intro cs' _ hr
+    exact (Typed.injConvBody A B s (Nat.le_refl _) fun a h => by
+      rw [hr, List.mem_range'_1] at h; omega).mono fun _ _ => trivial
+  · intro cs' hs hr
+    have hlx := ColsOf.regs_length hX Xv
+    have hxr : (Cols.regs cs').mapM (fun i => (rs ++ (Val.size nv :: Xv.regVals).toArray)[i]?) = some Xv.regVals := by
+      have := mapM_range_append (rs.push (.size nv)) Xv.regVals
+      rwa [Array.size_push, ← hlx, ← hr, show rs.push (Val.size nv) ++ Xv.regVals.toArray =
+        rs ++ (Val.size nv :: Xv.regVals).toArray by simp] at this
+    exact hB cs' _ rs.size _ _ (ColsOf.shape _ hX hs) (by simp) hxr
+      fun fg2 U Rn _ _ _ _ hk hv hr => ⟨fg2, Builds.answerRegs ⟨hk, hv⟩ (tabsRegs_eq _) fun _ =>
+        reads_of (by simpa using hr)⟩
+  · intro fg2 V ys he hf ho ⟨hk, hv⟩ hr
+    exact hkk fg2 V ys he hf ho hk hv (by simpa using hr)
+
+/-- **`injConvB … true` in a non-band sum builds `Tab.inrConv`**: `injConvBody_inr_builds` inside the plan function. -/
+theorem injConvB_inr_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} {Xv : Vals (.sum A B) nv}
+    {R : Tab (.sum A B) B} {X : Cols} {n : Nat} {fg : Array Fun × Array Fun} {rs : Array Val}
+    {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hR : Tab.inrConv Xv = .ok R) (hX : ColsOf (.sum A B) X) (hn : rs[n]? = some (.size nv))
+    (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some Xv.regVals)
+    (hW : ∀ tag xa xb K sel, Xv.view = .gen hb tag xa xb → whereCol nv tag.enc = .ok (K, sel) →
+      WhereAgree nv K tag.enc sel)
+    (hcan : ∀ P : Tab (.sum A B) B, Tab.inrConv Xv = P.canon → CanPre P) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf B U.val →
+      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (injConvB A B true n X >>= kk) rs out :=
+  injConvB_builds_of hX hn hx hfo (fun _ _ _ _ _ hX' hn' hx' hkk' =>
+    injConvBody_inr_builds hb h63 hR hX' hn' hx' hW hcan hfo hkk') hkk
+
+/-- **`injConvB … false` in a non-band sum builds `Tab.inlConv`**: `injConvBody_inl_builds` inside the plan function. -/
+theorem injConvB_inl_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} {Xv : Vals (.sum A B) nv}
+    {R : Tab (.sum A B) A} {X : Cols} {n : Nat} {fg : Array Fun × Array Fun} {rs : Array Val}
+    {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hR : Tab.inlConv Xv = .ok R) (hX : ColsOf (.sum A B) X) (hn : rs[n]? = some (.size nv))
+    (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some Xv.regVals)
+    (hW : ∀ tag xa xb bits K sel, Xv.view = .gen hb tag xa xb → colMap .not nv tag.enc tag.enc = .ok bits →
+      whereCol nv bits = .ok (K, sel) → WhereAgree nv K bits sel)
+    (hcan : ∀ P : Tab (.sum A B) A, Tab.inlConv Xv = P.canon → CanPre P) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf A U.val →
+      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (injConvB A B false n X >>= kk) rs out :=
+  injConvB_builds_of hX hn hx hfo (fun _ _ _ _ _ hX' hn' hx' hkk' =>
+    injConvBody_inl_builds hb h63 hR hX' hn' hx' hW hcan hfo hkk') hkk
 
 /-- One width of `Vals.WF` cells: words `a ≥ b` (`0 ≤ b ≤ a ≤ m` read signed) subtract to the `Nat` `a - b ≤ m`. -/
 theorem sub_width {a b w : UInt64} {m : Nat} (h1 : 0 ≤ b.toInt64.toInt)
