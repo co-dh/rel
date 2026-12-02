@@ -682,6 +682,29 @@ theorem ColsOf.shape : ∀ (A : Obj) {cs cs' : Cols}, ColsOf A cs → Cols.shape
   | .set _, _, _, h, _ => h.elim
   | .nonEmpty _, _, _, h, _ => h.elim
 
+theorem ColsOf.prod_inv {a b : Obj} : (∃ c, ColsOf (.prod a b) c) → (∃ c, ColsOf a c) ∧ ∃ c, ColsOf b c
+  | ⟨_, c1, c2, _, h1, h2⟩ => ⟨⟨c1, h1⟩, ⟨c2, h2⟩⟩
+
+theorem ColsOf.prod_mk {a b : Obj} : (∃ c, ColsOf a c) → (∃ c, ColsOf b c) → ∃ c, ColsOf (.prod a b) c
+  | ⟨c1, h1⟩, ⟨c2, h2⟩ => ⟨c1 ++ c2, c1, c2, rfl, h1, h2⟩
+
+theorem ColsOf.arr_inv {b : Obj} : (∃ c, ColsOf (.arr b) c) → ∃ c, ColsOf b c
+  | ⟨_, _, _, _, _, f, _, hf⟩ => ⟨f, hf⟩
+
+-- vacuous while `ColsOf (.set _)` is `False`; becomes `arr_inv`'s proof when the clause is shared (Q1.1)
+theorem ColsOf.set_inv {b : Obj} : (∃ c, ColsOf (.set b) c) → ∃ c, ColsOf b c
+  | ⟨_, h⟩ => h.elim
+
+theorem ColsOf.nonEmpty_inv {b : Obj} : (∃ c, ColsOf (.nonEmpty b) c) → ∃ c, ColsOf b c
+  | ⟨_, h⟩ => h.elim
+
+theorem ColsOf.sum_inv {a b : Obj} (hb : Obj.band a b = none) :
+    (∃ c, ColsOf (.sum a b) c) → (∃ c, ColsOf a c) ∧ ∃ c, ColsOf b c := by
+  rintro ⟨_, h⟩
+  simp only [ColsOf, hb] at h
+  obtain ⟨_, _, x, y, -, hx, hy⟩ := h
+  exact ⟨⟨x, hx⟩, ⟨y, hy⟩⟩
+
 mutual
 theorem Col.regs_shape : ∀ c : Col, (Col.regs (Col.shape c)).length = (Col.regs c).length
   | .atom .. => rfl
