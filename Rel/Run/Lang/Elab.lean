@@ -496,6 +496,9 @@ inductive Pre
   /-- `∋ : s ⟶ b`, read from its source `s` in `build` once the context settled it (`settleMem`): on `P(b)` the
       relator's `elems ∋` (`elemsDen_memDen`), else the array's. -/
   | mem (s b : OTy)
+  /-- `set` where the object `s` is `P(b)`, else `list`: an operator chosen by a type the context may fix after it is
+      elaborated (`R÷∋`, `binary`), read from `s` in `build` once the whole term is unified, as `alpha` and `mem`. -/
+  | setOr (s : OTy) (set list : Pre)
   | inl (a b : OTy)
   | inr (a b : OTy)
   /-- The row `r` of `prims` at `s ⟶ t`, an instance of its type, given the relations `args` (`Prim.inst`); `q` the
@@ -799,6 +802,7 @@ def Pre.traverse {m : Type → Type} [Monad m] (fp : Pos → m Pos) (f : Option 
   | .ranked q r => return .ranked (← mo q) (← r.mapM mo)
   | .fold d e s => return .fold d (← mo e) (← mo s)
   | .alpha t l => return .alpha t (← l.mapM mo)
+  | .setOr s x y => return .setOr s (← mo x) (← mo y)
   | .lit q a b ps gd => return .lit (← fp q) a b ps gd
   | .close q x a why => return .close (← fp q) (← mo x) a why
   | .var q k a b t => return .var (← fp q) k a b t
@@ -879,7 +883,7 @@ def Pre.objects : Pre → List OTy
   | .zero a b | .top _ a b _ | .outl a b | .outr a b | .ldiv _ _ _ a b | .rdiv _ _ _ a b
   | .nil a b | .inl a b | .inr a b | .prim _ _ a b _ | .lit _ a b _ _ | .var _ _ a b _
   | .fix _ _ _ _ _ _ a b | .hylo _ _ _ a b | .callE _ _ _ _ _ _ _ a b | .mem a b => [a, b]
-  | .id a | .alpha a _ | .succ _ a | .arith _ _ a | .leq _ a _ _ | .lt _ a _ _ | .close _ _ a _ => [a]
+  | .id a | .alpha a _ | .setOr a _ _ | .succ _ a | .arith _ _ a | .leq _ a _ _ | .lt _ a _ _ | .close _ _ a _ => [a]
   | .call _ _ us _ _ _ a b _ _ _ _ _ => a :: b :: us.map (·.1)
   | _ => []
 
@@ -1456,6 +1460,11 @@ def indexAt (p : Pos) (k : Nat) (b : OTy) : Pre :=
 /-- Whether every word `ws` reads at `i64`, the atom of `litBase` (`storeAtom`). -/
 def litWords (ws : List String) : Bool := ws.all fun w => (wordAt {} "ℤ#lit" .i64 w).toBool
 
+/-- `x` with a `setOr` at its root read as the branch its object chose by `mc`, as `build` runs it. -/
+def Pre.pick (mc : Lean.MetavarContext) : Pre → Pre
+  | .setOr s x y => if zonk mc s matches .set _ then x else y
+  | x => x
+
 /-- `∋ : s ⟶ b` ties `b` to its source once the context fixed it (`doc/set-type.zh.typ` §5): `P(b)` or `[b]` (a list
     view's carrier, `unifyC`); an open `s` waits for a later context, and `settleOpen` reads it `[b]`. -/
 def settleMem (p : Pos) (what : String) (s b : OTy) : M Unit := do
@@ -1816,13 +1825,16 @@ def binary (p : Pos) (o : Bin) : Pre × OTy × OTy → Pre × OTy × OTy → M A
     | .rdiv => do
       unify p "the target of `/`'s right operand" t' t
       pure (.rel (Pre.rdivWhole p q r s s') s s')
-    -- `R÷∋` is `Λ(R)` with sets as sorted arrays (`lamDen_symDiv`), so `∋`'s source not yet `P(A)` is `[A]`
+    -- `R÷∋` on `[A]` is `Λ(R)` with sets as sorted arrays (`lamDen_symDiv`); a `∋` whose source is still open waits
+    -- for the whole term (`Pre.setOr`), so the choice does not depend on how a chain is grouped
     | .symDiv => do
       unify p "the target of `÷`'s right operand" t' t
+      let whole := Pre.symDiv p q r s s'
       match r, zonk (← Lean.getMCtx) s' with
-      | .mem _ b, o => if o matches .set _ then pure (.rel (Pre.symDiv p q r s s') s s') else do
-          unify p "the source of ∋ in R÷∋, [A]" s' (.arr b); pure (.rel (.lam q) s s')
-      | _, _ => pure (.rel (Pre.symDiv p q r s s') s s')
+      | .mem _ _, .set _ => pure (.rel whole s s')
+      | .mem _ _, .mv _ => pure (.rel (.setOr s' whole (.lam q)) s s')
+      | .mem _ b, _ => do unify p "the source of ∋ in R÷∋, [A]" s' (.arr b); pure (.rel (.lam q) s s')
+      | _, _ => pure (.rel whole s s')
     | .ldiv => do
       unify p "the source of `\\`'s right operand" s' s
       let w := "R\\S reads its operands whole outside a meet with a term run on demand"
@@ -1832,13 +1844,9 @@ def binary (p : Pos) (o : Bin) : Pre × OTy × OTy → Pre × OTy × OTy → M A
 
 /-- A binary operator with a family on a side, by the rows of §e. -/
 def binaryL (I : OTy) (p : Pos) (o : Bin) (x y : Arg) : M Arg := do
-  if let (.symDiv, .fam q _ s t, .rel (.mem s' b) _ t') := (o, x, y) then
-    if !(zonk (← Lean.getMCtx) s' matches .set _) then
-      unify p "the target of `÷`'s right operand" t' t
-      unify p "the source of ∋ in R÷∋, [A]" s' (.arr b)
-      return powerL I p q s t
-  let R ← famOf I p x; let S ← famOf I p y
-  let r ← match o with
+  let whole : M (Pre × OTy × OTy) := do
+    let R ← famOf I p x; let S ← famOf I p y
+    match o with
     | .meet => lSame p Pre.meet R S
     | .join => lSame p Pre.join R S
     | .diff => lSame p Pre.diff R S
@@ -1847,6 +1855,18 @@ def binaryL (I : OTy) (p : Pos) (o : Bin) (x y : Arg) : M Arg := do
     | .symDiv => lSame p Pre.meet (← lRdiv I p R S) (lConv (← lRdiv I p S R))
     | .ldiv => lLdiv I p R S
     | .prod => pure (lProd R S)
+  -- `R÷∋` on `[A]` is `Λ(R)` (`powerL`); an open source of `∋` waits for the whole term, as in `binary`
+  if let (.symDiv, .fam q _ s t, .rel (.mem s' b) _ t') := (o, x, y) then
+    let src := zonk (← Lean.getMCtx) s'
+    if !(src matches .set _) then
+      unify p "the target of `÷`'s right operand" t' t
+      let L := powerL I p q s t
+      if src matches .mv _ then
+        if let .fam l .. := L then
+          let r ← whole; return .fam (.setOr s' r.1 l) I r.2.1 r.2.2
+      unify p "the source of ∋ in R÷∋, [A]" s' (.arr b)
+      return L
+  let r ← whole
   pure (.fam r.1 I r.2.1 r.2.2)
 
 /-- A defined operator's result where it is used, given the arguments `as`: a family stays one inside a lifted
@@ -2044,6 +2064,22 @@ def alphaView (env : Env) (p : Pos) (v : ListView) : M Arg := do
   unify p "the target of the case's second part" tb ta
   pure (.rel (.junc a b sa sb) (.sum sa sb) ta)
 
+/-- `x y`, the composition of two elaborated factors at `p`, lifted to the index when either is a family (§e). -/
+def composeArgs (m : Option OTy) (p : Pos) (x y : Arg) : M Arg := do
+  let z ← match m, x.isFam || y.isFam with
+    | some I, true =>
+      let r ← match x, y with
+        | .fam .., .rel q s t => lThen p (← famOf I p x) (q, s, t)
+        | _, _ => do lComp I p (← famOf I p x) (← famOf I p y)
+      pure (.fam r.1 I r.2.1 r.2.2)
+    | _, _ =>
+      let (q, s, t) := x.plain; let (r, s', t') := y.plain
+      unifyC p "the source of the right factor of a composition" s' t
+      pure (.rel (Pre.compFuse q r) s t')
+  -- a `∋` whose source the left factor fixed takes its element from it now, so the terms after it see it
+  if let .rel (.mem s e) .. := y then settleMem p "the source of ∋, [A] or P(A)" s e
+  pure z
+
 mutual
 
 /-- Elaborate `e` in the mode `m`: plain, or the body of a definition lifted to the index `I`. -/
@@ -2113,6 +2149,9 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
     | none => throw ⟨p, s!"unknown infix operator '{n}'"⟩
   | .comp (.bin p .symDiv (.op _ .id [] []) (.op _ .mem [] [])) (.op _ .E [] [x]) =>
     return singletonImage p (← elabE env m x)
+  -- composition is associative: `(𝟙÷∋)E(X)` is the one factor `Λ(X)` however the chain around it is grouped
+  | .comp (.comp a (.bin q .symDiv (.op _ .id [] []) (.op _ .mem [] []))) (.op p .E [] [x]) => do
+    composeArgs m p (← elabE env m a) (singletonImage q (← elabE env m x))
   | .comp a b => do
     let x ← elabE env m a
     let p := b.pos
@@ -2151,20 +2190,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       -- a fold takes its source from the left factor: at `fix F` it is `hylo(α°, h)` (`hyloFold`); `foldOver` carries
       -- `F` to the fold itself, which is `b` when it is set
       let fo ← match b with | .fold .. => fixSource m x | _ => pure none
-      let y ← elabE { env with foldOver := fo } m b
-      let z ← match m, x.isFam || y.isFam with
-        | some I, true =>
-          let r ← match x, y with
-            | .fam .., .rel q s t => lThen p (← famOf I p x) (q, s, t)
-            | _, _ => do lComp I p (← famOf I p x) (← famOf I p y)
-          pure (.fam r.1 I r.2.1 r.2.2)
-        | _, _ =>
-          let (q, s, t) := x.plain; let (r, s', t') := y.plain
-          unifyC p "the source of the right factor of a composition" s' t
-          pure (.rel (Pre.compFuse q r) s t')
-      -- a `∋` whose source the left factor fixed takes its element from it now, so the terms after it see it
-      if let .rel (.mem s e) .. := y then settleMem p "the source of ∋, [A] or P(A)" s e
-      pure z
+      composeArgs m p x (← elabE { env with foldOver := fo } m b)
   | .bin p o a b => do
     let x ← elabE env m a; let y ← elabE env m b
     match m, x.isFam || y.isFam with
@@ -3151,7 +3177,7 @@ def build (δ : Dem) : Pre → Except Err Res
   | .comp p q => do
     let ⟨A, B, t⟩ ← build δ p; let ⟨B', C, u⟩ ← build δ q
     -- `Λ(S) E(∋ X) = Λ(S X)` where `S`'s target `b` is fixed and flat (`Tm.fuseLam_den`); the composition elsewhere
-    let fuse := match p, q with | .lam _, .lam (.comp (.mem _ b) _) => (zonk mc b).fixed objs | _, _ => false
+    let fuse := match p.pick mc, q.pick mc with | .lam _, .lam (.comp (.mem _ b) _) => (zonk mc b).fixed objs | _, _ => false
     if h : B' = B then pure ⟨A, C, if fuse then Tm.fuseLam t (h ▸ u) else .comp t (h ▸ u)⟩ else internal dp s!"composition objects disagree: {repr A} ⟶ {repr B} then {repr B'} ⟶ {repr C}"
   -- `R°`: closed, conversed whole; on demand, pushed to the leaves (`convTm`); a leaf whose converse does not
   -- run on demand reads `R` whole on its source's universe
@@ -3239,6 +3265,7 @@ def build (δ : Dem) : Pre → Except Err Res
     | .fix F, _ => do let F ← pfObjOf objs dp F; pure ⟨_, _, .alpha F rfl⟩
     | _, some l => build δ l
     | _, none => internal dp s!"α reads its target {zonk mc t}, which is no `fix F`"
+  | .setOr s x y => if zonk mc s matches .set _ then build δ x else build δ y
   -- the row's objects are checked where `Expand.primE` fits its constant at them (`primsFit`, `node`). The one rule
   -- (tm-minimal §6, O3): a row needs a universe iff it has `num` variables; it runs as itself where each is unbounded,
   -- cut to the universes (`Prim.cut`) where each bounded one is `0…k` or an atom of `r.native`, and as its
