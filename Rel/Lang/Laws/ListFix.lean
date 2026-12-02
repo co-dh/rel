@@ -584,10 +584,6 @@ private theorem Tm.mapAll2 {A B : Obj} {S : Tm A B} (ρ : Val) (xs ys) :
     Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S) xs ys ↔ All2 (S.den ρ) xs ys := by
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow]; exact mapDen_all2 _ xs ys
 
-/-- `X 𝟙 = 𝟙 X`. -/
-theorem Tm.idComm_den {A B : Obj} {X : Tm A B} (ρ : Val) : Tm.den ρ (X.comp .id) = Tm.den ρ (Tm.id.comp X) := by
-  simp only [Tm.den, Core.Rel.comp_id, Core.Rel.id_comp]
-
 /-- `F(S) at(0) ⊑ at(0) S`. -/
 theorem Tm.headLax_den {A B : Obj} {S : Tm A B} (ρ : Val) :
     Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp Tm.headAt))
