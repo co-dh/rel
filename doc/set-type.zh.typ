@@ -53,7 +53,7 @@ owner 的方向（2026-12-01）：数组是集合的实现细节，不出现在�
   [恒等律要三行], [`pCanon` `pEntire` `pClass`（CylinderList 87–89 行）把恒等律限制在 `ran(setify)` 上；`transSet`（72 行）单独说 `trans` 不看排列],
     [三行与 `transSet` 删除，换成一行 `pId : P(𝟙) = 𝟙`],
   [`gen` 写 `E(al)` 而书写 `Pα`], [`al` 是函数，但 `P(al)` 把 `{x}` 关联到 `[al x]`、`[al x, al x]`、… 无穷多个 list，不是函数，不能运行成表],
-    [`P(al)` 把一个集合只关联到一个集合，`P(al) = E(al)`（§5 的 `pMap`），`gen` 照书写 `P(al)`],
+    [2026-12-02 保证 `L⁺(A)` 非空后，`al` 是 map。`gen` 照书 p.181 写 `cp P(al)`，由已有 `pMap` 融合为 `E(al)`（U1）],
 )
 
 类型没区分集合与序列还放过了一个错误：CylinderList 38–39 行把 `Q`、`qFold` 的目标声明为 `P(L(ℕ))`，而体 `… zipF list(al)` 的结果是序列 `N(L(ℕ))`
@@ -244,13 +244,14 @@ obj K = {a}                             对象的元素：词的集合          
   这里 `A = [B]`，`c` = 「严格升序」（今天的 `ran(setify)`），`S = P(B)`，`m = elems`。它同时是幂等元 `setify ≫ elems` 的分裂，所以 `P(B)` 也是 `[B]` 按「成员相同」的商。
 - 已有的实例是 `Obj.fix F`：`El = {l : List F.Sh.1 // TreeOK F.Sh.2 l}`（`Core.lean:549`），列是 `arr` 形的 `lo` `hi` 加 payload，读格用 `Obj.treeOf`（不满足谓词读成 `Obj.dflt`），
   `Vals.WF` 带着每格的 `TreeOK`。`Obj.set` 是这个概念的第二个实例，四件东西（subtype 的 `El`、`…Of` 读格、`dflt`、WF 的一行）都照 `fix` 做。
+- 第三个实例是 2026-12-02 决定的 `Obj.nonEmpty B`。例如 `[5,7]` 经 `toNonEmpty` 得到带非空证明的值，`[]` 经 `toNonEmpty` 没有像。这里 `A = [B]`、`S = L⁺(B)`、`m = toList`、`c = nonEmpty`。于是 `toList toNonEmpty = 𝟙`，`toNonEmpty toList = nonEmpty`。`Obj.nonEmpty` 的 `El` 为 `{l : List B // l ≠ []}`，与 `Obj.set` 一样共用 `arr` 的全部列，`toList` 直接共享这些列。
 - 这回答了 P7 = O 当时不取 R 的理由（「`Obj` 多一个构造子，是 `arr` 的孪生布局」）：布局不是孪生的，是同一个（`ValsB` 的 `.set` 一行就是 `.arr` 的类型，运行路径的 `match` 转到 `.arr` 的代码）。
   代价的参照：`Obj.fix` 今天 428 处使用、55 个模块；`Obj.set` 只出现在 `match` 与集合的陈述里，`.arr` 的 3218 处不动。
 - 现在不加一般的构造子 `Obj.sub (A : Obj) (p : …)`，缺口有两处：谓词必须是 `Obj` 里可判定相等的数据（编译器按 `Obj` 分派，§0），而 `A.El → Prop` 不是；
-  两个实例的载体不同——`fix F` 的载体带 `d` 列，不是任何已有 `Obj` 的列，`sub` 盖不住它。有了第三个实例、且谓词能编码时再合并。
+  `fix F` 的载体仍带 `d` 列，`Obj.sub` 盖不住它。虽然已有第三个实例，合并仍须解决这两处缺口。
 - 中间的选项也不取：把 `.arr` 改成带种类标志的一个构造子 `.arr (k : list | set) b`。它让 `ValsB`、`key`、kernel 分派各只有一行，
   但 `.arr b` 的 3218 处使用（154 个模块）都要改写或经缩写，而新构造子只动 `match`；`El` 仍要按标志分两种，省下的只是每个 `match` 的一行转发。
-- 第三种已有的写法是对象的 universe（`obj ℕ = 0…40`：`El` 是整个 `Int64`，范围是项 `uni U`）。P7 = O 就是这种写法用在集合上；它让 `𝟙` 比对象宽，正是 `P(𝟙) ≠ 𝟙` 的来源，所以集合不用它。
+- 另一个相关写法是对象的 universe（`obj ℕ = 0…40`：`El` 是整个 `Int64`，范围是项 `uni U`）。P7 = O 就是这种写法用在集合上；它让 `𝟙` 比对象宽，正是 `P(𝟙) ≠ 𝟙` 的来源，所以集合不用它。
 
 = 取代 P7 = O 的文字（S9）
 
@@ -310,8 +311,7 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
 = 风险
 
 #tbl(c-rs, (auto, 1.5fr, 1.2fr), ([风险], [具体], [对策]),
-  [`P(f)` 的运行（#strong[未定]，见下）], [`gen` 要运行，而 `P(S)` 的定义是除法，`[N]` 上没有 universe（lessons「CYL-POLY obj-relator」），今天只能按对测试。
-    `P(al)` 运行需要「`al` 是函数时走 `E(al)`」], [下节 U1],
+  [`P(f)` 的运行], [一般 `P(S)` 的定义用除法，`[N]` 上没有 universe（lessons「CYL-POLY obj-relator」），今天只能按对测试], [`al` 由 `Prim.map` 接入现有的 `pMap` 融合（U1，2026-12-02 已定）],
   [`Obj` 的新构造子], [每个对 `Obj` 的 `match` 与归纳证明加一情形；参照 `Obj.fix`（55 个模块）], [第 1 步单独落地，证明全部照 `.arr`；`ValsB` 的类型相同，运行路径没有 cast],
   [表层类型改变面大], [至少 16 个程序文件用到 `Λ` `∋` `setify` `E`（只数了 `Rel/Programs/` 顶层；`Aop/` 子目录与内嵌程序的测试文件未数）；fused 行的绑定定理陈述在 prelude 文本 elaborate 出的项上],
     [末尾加 `elems` 的行消去后与今天的项逐字相同，绑定定理与 compile-diff 预期不变；这是要先用一个行（如 `nil`）验证的假设。`τ` `setify` `cup` 的定理重述],
@@ -327,10 +327,8 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
 = 未定，请 owner 裁决
 
 #tbl(c-run, (auto, 1.5fr, 1.3fr), ([编号], [问题], [选项与建议]),
-  [U1 `P(al)` 怎样运行], [`pMap` 说 `f` 是函数时 `P(f) = E(f)`，但运行时要有人判定「`al` 是函数」。已有的先例是 `Tm.fuseLam`（`Tm.lean:141`）：按一个可判定的充分条件（`Obj.flat`）选融合形式，定理带同一条件。
-    索引里没有「项是函数」的可判定谓词（只有 `Tm.simple_*`、`Tm.entire_*` 这些引理）],
-    [#strong[A]（建议）加可判定的 `Tm.isMap`（`𝟙`、`π₁` `π₂`、`inl` `inr`、`α`、函数行、它们的 `≫` `⟨,⟩` `list( )`）与融合 `P(f) ↦ E(f)`，定理 `isMap f → P(f) = E(f)`。
-    #strong[B] `gen` 的运行文本留 `E(al)`，书的写法只出现在律里（`pMap(al)` 一行把两者连上）。B 不需要新机制，但没有达到「`P(al)` 取代 `E(al)`」],
+  [U1 `P(al)` 怎样运行（2026-12-02 已定）], [`inr(4, [])` 不在 `al : A + A×L⁺(A) ⟶ L⁺(A)` 的源类型里。`α` 是 simple 且 entire 的行，将 `Prim.map` 设为 `true`，由 `Tm.isMap` 识别],
+    [`gen` 写 `cp P(al)`，复用 `Tm.pMap_den` 融合为 `E(al)`。已撤回 `isSimple` 方案 `P(f) ↦ E(f) ∩ P(f)`；它把非空留作数组上的约定，并保留了带 `nonEmpty` 的定律],
   [U2 行的名字 `elems`], [q 没有这个函数（q 没有集合），「按 q 的函数命名」的规则在此无答案], [建议 `elems`；也可 `list`（已被 relator 占用）或 `asc`（已是 `asc(P)`）],
   [U3 `∋` 在两个对象上同名], [本文按「relator 的 membership」把 `[A]` 与 `P(A)` 上的 `∋` 作同一个符号、由源对象定（prelude 的 `est` `ordered` `∈` 不必改名）],
     [若要一个符号只有一个类型，则 `[A]` 上的改名（如 `elem`），prelude 与程序里 list 上的 `∋` 全部改写。建议维持同名],

@@ -73,6 +73,7 @@ inductive Obj                           -- 类型的代码；A B 都是 Obj
   | prod (a b : Obj)                    -- 积：多列
   | sum  (a b : Obj)                    -- 和：tag 列 + 两个 n 行可空的 summand 列（不拥有的行为 null）；1+atom 是一列，null 在带内（§4 foR）
   | arr  (b : Obj)                      -- 数组：元素是 b 的数组，阶与重数是值的一部分；lo、hi 指向平坦的 payload
+  | nonEmpty   (b : Obj)                      -- 2026-12-02 设计：L⁺(b)，同 arr 的列，El = {l : List b.El // l ≠ []}
   | one                                 -- 终对象 1（决定 M）：只有一个值，不存任何列；`obj 1 = {∗}` 这类单元素对象都是它
 
 Obj.El : Obj → Type                     -- 解码：atom ↦ 原子的 Lean 类型，prod ↦ ×，arr ↦ List，sum ↦ ⊕，one ↦ Unit
@@ -190,7 +191,7 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
   [product / sum], [`outl` `outr` `pair` `inl` `inr`；`prod` → 定义；`inl` `inr` 由行升为构造子，行 `inl°` `inr°` 删除；`[R,S]` 已是定义 `Pre.junc`（`inl° ≫ R ∪ inr° ≫ S`）],
   [power], [`lam`（`R÷∋` 的内部构造子）与 `mem`（`∋`）；表层原语 `Λ(R)` 表示幂转置，等于 `(𝟙÷∋)E(R)`，`(𝟙÷∋)` 将一个值映为单元素数组；`E` 保留为原语，定义为 `E(R) ≜ (∋R)÷∋`；`nil` `est` `front` 是定义（`Tm.nil` `Tm.est` `Tm.front`）+ fused 行（`nilRow` `estRow` `frontRow`）；`at` 是 native 二元行 `[B]×ℕ ⟶ B`（`indexRow`；写作 `at(k)` 的是 `⟨𝟙, ⊤{k}⟩ at`），不再有构造子 `atPos`],
   [数据], [`val R` `uni U`；`succ` `arith` 等 atom 运算是行（`succRow` `arithRow`；`mix` `$`、浮点运算、`at` 同）；`<` `≤`（带 universe `U`）在有序 atom 上是行 `cmpRelRow`（`dem := bounds`，`GenK.cmpRel`），在其它 object 上是 `Tm.cmpDef c U`（`Tm.cmpDef_den`；`c` 是 prelude 的 `lt` `le`，`Pre.lt` 的 `df` 字段，已定 9），测试行 `le` `lt`（`cmpRow`）是它的定义 `Tm.cmpDef` 里的一块（`Tm.cmpDef_lt_den`），也是 prelude 定义 `lt` `le` 的 fused 行：`num` 是有序 atom，`native := floatAtoms`，整数存储的 atom 上由 `Tm.ltDef_den`、`Tm.leDef_den` 绑定，其余 object 上运行文本（已定 8）；`asc(P)` 是 prelude 定义 `asc ≜ (dom(P) Λ(> dom(P)) length)°`（即 `Tm.ascDef`，含义 `Tm.ascDef_den`），行 `asc`（`ascRow`，`prelude := prelude.asc`）是它的 fused 行],
-  [递归], [`mu` `nu` `fold`（`⦇e,S⦈`，代数 `[nil, snoc]` 上的 catamorphism：左折叠，步骤读 `(acc, x)`，从下标 0 向上；尽量从左到右读，程序的含义需要时才用从右到左读的 `foldr`（`⦇e,S⦈ʳ`，步骤读 `(x, acc)`，如 `thinL`）；输出数组只用 `snoc` 在末尾追加构造，从不在前面插入） `fold1`（`⦇w,S⦈ = ⦇[w,S]⦈`（写法糖）在 `[A]⁺ = μ(A+A×X)` 上，写作 `fold1(w, S)`） `hylo`（`μX. c ≫ G(X) ≫ S`；`μ(F)` 上的 `⦇h⦈ ≜ hylo(α°, h)` 按层运行，不适用时走节点路径，§8.7 ✅ 986fbaa、1f3a255）；`foldI` → 定义 + fused 行],
+  [递归], [`mu` `nu` `fold`（`⦇e,S⦈`，代数 `[nil, snoc]` 上的 catamorphism：左折叠，步骤读 `(acc, x)`，从下标 0 向上；尽量从左到右读，程序的含义需要时才用从右到左读的 `foldr`（`⦇e,S⦈ʳ`，步骤读 `(x, acc)`，如 `thinL`）；输出数组只用 `snoc` 在末尾追加构造，从不在前面插入） `fold1`（数组上的非空右折叠；`[A]⁺ = μ(A+A×X)` 上的 `⦇w,S⦈ = ⦇[w,S]⦈` elaborate 为 `toList fold1(w,S)`，`toList` 直接共享数组列，2026-12-02） `hylo`（`μX. c ≫ G(X) ≫ S`；`μ(F)` 上的 `⦇h⦈ ≜ hylo(α°, h)` 按层运行，不适用时走节点路径，§8.7 ✅ 986fbaa、1f3a255）；`foldI` → 定义 + fused 行],
   [绑定 / 复用], [`var` `arg` `call`（带逆常量 `cv : Option Name`，`own` `callCv` 已删；闭部分的共享槽是零元 `call`，`share` 已删）],
   [库原语], [`prim r`：`prims` 表的一行（`inits` `tails` `prefix` `concat` `zip` …；`asc` `seen` 是 kernel，行 `asc` 另有 prelude 定义 `asc`（`Tm.ascDef`）），在某个类型上实例化，参数由 `arg` 给出],
   [三层], [上面只列 `Tm` 的构造子（今天 28 个 ✅ 66ca7d9 c0f68ea（原：今天 30 个，目标 28 个：再删 `leq` `lt`））。其余运算在另两层：prelude 里的一条 point-free 定义；`prims` 的一行，是某条定义的快速实现并由定理 `行.den = 定义.den` 绑定（fused 行），或不可定义的 native 行。判定规则见 `doc/tm-minimal-design.zh.typ` §1.2],
@@ -744,7 +745,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
   [Bool], [`1 + 1`], [`[true, false]`], [`not = ⦇false, true⦈`；`even = ⦇true, not⦈`（在 Nat 上）],
   [snoc list], [`1 + X×A`（`μ(1+X×A)`，snoc 视图）], [`[nil, snoc]`], [今天的 `fold`：`⦇e,S⦈`],
   [cons list], [`1 + A×X`（`μ(1+A×X)` 即 `[A]`，cons 视图）], [`[nil, cons]`], [今天的 `foldr`：`length = ⦇zero, π₂ succ⦈ʳ`],
-  [非空 list `[A]⁺`], [`A + A×X`], [`[τ, (𝟙×nonEmpty) cons]`（载体上；`nonEmpty ≜ dom(at(0))`）], [`fold1(w, S) = ⦇w,S⦈`；见 `list-as-fix.zh.typ`],
+  [非空 list `[A]⁺`（`Obj.nonEmpty A`）], [`A + A×X`], [`α` 行（`Prim.map = true`）；在同一组数组列上复用今天的 `[τ, (𝟙×nonEmpty) cons]` 代码], [`⦇w,S⦈ = toList fold1(w,S)`；2026-12-02 决定，见 `list-as-fix.zh.typ`],
   [tip tree], [`A + X×X`], [`[tip, bin]`], [],
   [node tree], [`1 + X×A×X`], [`[null, node]`], [`Quicksort` 的 `hylo(c, [nil, join])` 的中间结构],
   [forest], [`1 + A×X×X`], [`[nil, cons]`], [`cons(a, 子节点的 forest, 其余兄弟的 forest)`；rose tree 是积 `A × μ(1 + A×X×X)`（根的 `A` 配子节点的 forest）],
@@ -783,7 +784,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     （先展开成 `μ(F)` 的值，再折叠）是定律，不是执行路径。`⦇h⦈` 在 `μ(F)` 的值上，按层的 fused 运行（§8.7）适用时用它；
     不适用时按定义走节点路径 `GenK.hylo`（读 `α°`；决定 D，2026-11-30）。✅ 6f19ec2：源为 `μ(F)` 的 `⦇h⦈` elaborate 为 `hylo(α°, h)`（`Env.foldOver`）；✅ 986fbaa、1f3a255：按层运行由 `GenK.cata_sound` 绑定到本定义（步 10、11）],
     [`hylo` 已是构造子，`⦇h⦈` 没有其余构造子写不出的 `den`，所以是定义（tm-minimal-design §1.2 条件 1）],
-  [6 数组], [`arr E` 留作对象，它同时是 `1 + X×E`（`α = [nil, snoc]`）与 `1 + E×X`（`α = [nil, cons]`）的初始代数；不加 `μ(1 + X×E)` 这个孪生类型（list-as-fix 之后：`μ(1+A×X)` 与 `μ(1+X×A)` 是 `arr A` 上的两个视图，`μ(A+A×X)` 是 `[A]⁺`，其上的 `⦇⦈` 是 `fold1`；`α` 在 list 视图下由 Elab 的 `alphaView` 构造，prelude 的 `alpha` 已删；见 `list-as-fix.zh.typ`）。
+  [6 数组], [`arr E` 留作对象，它同时是 `1 + X×E`（`α = [nil, snoc]`）与 `1 + E×X`（`α = [nil, cons]`）的初始代数；不加 `μ(1 + X×E)` 这个孪生类型（list-as-fix 之后：`μ(1+A×X)` 与 `μ(1+X×A)` 是 `arr A` 上的两个视图，`μ(A+A×X)` 按 2026-12-02 决定是保证非空的 `Obj.nonEmpty A`，其 `⦇[w,S]⦈ = toList fold1(w,S)`。Elab 的 `alphaView` 为 nonEmpty 返回 map 行 `α`，为 cons、snoc 返回各自的构造子配对；prelude 的 `alpha` 已删。见 `list-as-fix.zh.typ`）。
     `⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])`，`⦇e,S⦈ʳ = hylo([nil,cons]°, [⊤ ran(e), S])`（`Tm.fold` 的 `e : V ⟶ V`，代数的 `1 ⟶ V` 分量是 `⊤ ran(e)`，
     即 `foldStep` 里的那一项）。`fold` `foldr` 留作构造子，`Tab.foldRounds` 是这两个定义的 fused 运行，由上面两条等式绑定 ✅ dcc6737 `fold_eq_hylo`、`foldr_eq_hylo`（原：待证定理）。
     数组就是结构列可由位置算出的树的数组布局（§8.7「list、rose tree 与数组」），所以不另存 `d` `p` tag],

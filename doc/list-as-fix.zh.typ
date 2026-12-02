@@ -29,30 +29,30 @@
 
 #align(center)[
   #text(22pt, weight: "bold", font: "Noto Sans CJK SC", fill: c-syn)[list 作为 `μ(1 + A×X)`] \
-  #v(2pt) #text(11pt, fill: gray.darken(30%))[LISTFIX 设计：一个对象、三个声明的视图（H）、基础定律、非空 list 与 `trans`、工作项] \
+  #v(2pt) #text(11pt, fill: gray.darken(30%))[LISTFIX 设计：数组的两个视图、保证非空的类型、基础定律、`trans`、工作项] \
   #v(2pt) #text(9pt, fill: gray)[分支基 f17abd8 · 2026-11-29 · 只是设计，未改 Lean 代码]
 ]
 #v(6pt)
 
-owner 的两个决定（2026-11-29）。F：`[A]` 是 `G(A,X) = 1 + A×X` 的初始代数，`F(S)` 是它的 type functor。H（取代 G 的「拒绝」）：程序里声明的三个形式都接受，载体都是数组：
+owner 的决定 F、H（2026-11-29）保留三个声明形式。比如 `[5 7]` 在 `[ℕ]` 与 `L⁺(ℕ)` 中占用同一组数组列，后者的值带非空证明。2026-12-02 决定取代 H 的非空视图规则。
 
 #tbl(c-syn, (auto, auto, 1fr, 1fr), ([声明], [elaborate 成], [`α`], [`⦇h⦈`]),
   [`μ(1 + A×X)`], [`[A]`], [`[nil, cons]`], [右折叠 `⦇[e,S]⦈ʳ`],
   [`μ(1 + X×A)`], [`[A]`], [`[nil, snoc]`], [左折叠 `⦇[e,S]⦈`],
-  [`μ(A + A×X)`], [`[A]⁺`：`[A]` 上的 coreflexive `nonEmpty ≜ dom(at(0))`], [`[τ, cons]`（载体上是 `[τ, (𝟙×nonEmpty) cons]`，§2.3）], [`⦇[w,S]⦈ = fold1(w, S)`],
+  [`μ(A + A×X)`], [`L⁺(A)`（`[A]⁺`）即 `Obj.nonEmpty A`，保证非空（2026-12-02 取代 `[A]` 上的视图）], [`α`，map 行（§2.6）], [`⦇[w,S]⦈ = toList fold1(w, S)`],
 )
 
-本文回答它怎样落到代码上，以及 owner 的问题「载体永远是数组，list 与非空 list 都是，会不会出问题」。记号沿用架构文档：图序复合，`F(S)` 是 list 的 relator（行 `mapRow`）。
+本文回答它怎样落到代码上，以及 owner 的问题「载体永远是数组，list 与非空 list 都是，会不会出问题」。记号沿用架构文档：图序复合，`F(S)` 是 list 的 relator（行 `mapRow`），来自 `G(A,X) = 1 + A×X`。
 
 #card(c-syn, [结论])[
-  - 对象只有一个：`Obj.arr A`。三个声明的形式是它的三个#emph[视图]：视图留在 elaborator 的类型 `OTy` 里（`.fix F`），`objOf` 把它送到 `Obj.arr A`；`Obj.fix` 在这三个形式上不出现，没有孪生类型（架构 §8.1 项 6）。
-  - 会出问题的只有一处，且有规则挡住：数组的值不带代数，`⦇h⦈` 与 `α` 用哪一个只能从#emph[声明的类型]读（§2.2 的例：同一段文本在 `[1 2 3]` 上给 `1` 或 `0`）。
-  - 视图在类型里是严格的（两个类型相等要连视图相等），只在「没有类型流出」的两处被忘掉：复合的中间对象、一条断言的两边。所以没有静默选错折叠方向的路径：选不到视图的折叠在签名处报错（§2.3）。
-  - `[A]` 传给要 `[A]⁺` 的关系：接受，空 list 没有像（就是复合）；不拒绝、不插入 `nonEmpty`。视图不对 `[]` 作任何断言；关于 `[]` 的事实是定理 `fold1NonEmpty`（§2.4）。
-  - 只在 `nonEmpty` 下成立的定律有四条（§2.5）；UP 与 fusion 不需要 `nonEmpty`。
+  - 2026-12-02 取代「三个形式都落在 `Obj.arr A`」。cons 与 snoc 仍是数组的两个声明视图，`objOf` 把 nonEmpty 形式送到 `Obj.nonEmpty A`。仿照 `Obj.set`，它沿用 `[A]` 的全部列，元素类型为 `{l : List A // l ≠ []}`（架构 §8.1 项 6）。
+  - 数组的值不带代数，`⦇h⦈` 与 `α` 用哪一个只能从#emph[声明的类型]读（§2.2 的例：同一段文本在 `[1 2 3]` 上给 `1` 或 `0`）。
+  - cons 与 snoc 视图在类型里是严格的（两个类型相等要连视图相等），只在「没有类型流出」的两处被忘掉：复合的中间对象、一条断言的两边。所以没有静默选错折叠方向的路径：选不到视图的折叠在签名处报错（§2.3）。
+  - 2026-12-02 取代「接受 `[A]`，空 list 没有像」。传给要求 `L⁺(A)` 的关系是类型错误，须显式写 `toNonEmpty`。反向 `toList` 直接共享数组列（§2.4）。
+  - 2026-12-02 取代带 `nonEmpty` 条件的型内定律。在 `L⁺(A)` 上有 `al° al = 𝟙` 与 `⦇al⦈ = 𝟙`，在 `A + A×L⁺(A)` 上有 `al al° = 𝟙`（§2.5）。
   - 目标程序 `trans` 写成 `obj NE(A, X) = A + (A×X)` 加 `trans : μ(NE([α])) ⟶ [[α]] ≜ ⦇[F(τ), zip F(cons)]⦈`。与 owner 写的形式差两处：`μ( )` 里要声明的函子（P3 = G；内联形式今天不被接受），代数写在 `[ ]` 里（§5.2）。
   - 定律行不进 prelude（import 成环）：放进 prelude 之后的程序 `listFix`（§3）。
-  - `F(F(S)) trans ⊑ trans F(F(S))` 成立，等式不成立（§5.3）；cp 的方形作为 `⊑` 成立（§6）。
+  - `L⁺(F(S)) trans ⊑ trans F(F(S))` 成立，等式不成立（§5.3）；cp 的方形作为 `⊑` 成立（§6）。
 ]
 
 = 架构文档与 owner 决定的差异
@@ -63,19 +63,19 @@ owner 的两个决定（2026-11-29）。F：`[A]` 是 `G(A,X) = 1 + A×X` 的初
   [1 §8.1 项 6], [`arr E`「同时是 `1 + X×E`（`α = [nil, snoc]`）与 `1 + E×X`（`α = [nil, cons]`）的初始代数；不加孪生类型」],
     [H 就是这一句：两个函子都能在程序里写出，都落在 `arr E` 上。`F` 由 cons 形式定义（LF-1 ✅），`[nil, snoc]` 的初始性是定理 `foldUP`],
   [2 §8.1 项 5], [源为 `μ(F)` 的 `⦇h⦈` elaborate 为 `hylo(α°, h)`（`Env.foldOver`）],
-    [三个 list 形式上 elaborate 为 `foldr` / `fold` / `fold1`：它们是同一个 `hylo(α°, h)` 的 fused 运行，由 `foldr_eq_hylo` `fold_eq_hylo`（项 6，✅ dcc6737）与新的 `fold1UP`（§5.1）绑定。LF-7 写进项 5],
+    [三个 list 形式上 elaborate 为 `foldr` / `fold` / `toList fold1`（nonEmpty 按 2026-12-02 决定）：它们是同一个 `hylo(α°, h)` 的 fused 运行，由 `foldr_eq_hylo` `fold_eq_hylo`（项 6，✅ dcc6737）与新的 `fold1UP`（§5.1）绑定。LF-7 写进项 5],
   [3 §8.4 步 8、LF-6（90940c3）], [`oty` 的 `.fix` 一支（`Rel/Run/Lang/Elab.lean:979-995`）对「链形且带 payload」的 `G` 报错（`PF.rows`，`950-955`）],
     [三个形式改为接受（§2.6，LF-6a/6b）；其余链形带 payload 的 `G`（如 `(A×X) + 1`、`A + X×A`）仍报错，消息列出三个接受的形式],
-  [4 §8 开头的表], [非空 list `A + A×X` 的 `α` 写 `[wrap, cons]`], [载体是数组时要写 `[τ, (𝟙×nonEmpty) cons]`：`cons°` 在 `[a]` 上给 `(a, [])`，不限制就有两种拆法（§2.5）。LF-7 加注],
+  [4 §8 开头的表], [非空 list `A + A×X` 的 `α` 写 `[wrap, cons]`], [2026-12-02 取代载体上的 `[τ, (𝟙×nonEmpty) cons]` 表达式。该表达式的运行由 `α` 行复用；在数组上，`cons°` 在 `[a]` 上仍给 `(a, [])`（§2.5）],
   [5 代码内部], [裸的 `[A]` 上 `α` 是 `[nil, cons]`（`Elab.lean:1376`），不带标记的 `⦇h⦈` 却是左折叠（`Grammar.lean:186-189`）：两个默认值指的是不同的代数],
     [不改：prelude 的 `length` `sum` `concat` 都靠左折叠的默认。所以裸的 `[A]` 是「没有视图」，不是 cons 视图；要右折叠写 `⦇h⦈ʳ` 或声明 `μ(1 + A×X)`],
   [6 `foldOver`], [只从复合的左因子取（`Elab.lean:1961-1964`）；折叠本身是定义的体时拿不到声明的源，树的 `μ(F)` 也一样], [LF-6b：体是折叠时从声明的源注入，树与 list 同一处],
   [7 §4.3 的 `cat` 行（文档 `504`）], [写 `⟨π₂, π₁ r⟩ loop(s)`；`Rel/Programs/Prelude.lean:63` 已是常量初值的 fold（LF-3a ✅）], [改文档（LF-7）],
 )
 
-= 一个对象，三个视图
+= 数组视图与非空类型
 
-== 为什么对象只有 `Obj.arr A`
+== 普通 list 为什么保留 `Obj.arr A`
 
 同一个值 `[5 7]` 在两个 `El` 里：
 
@@ -88,10 +88,10 @@ El(.fix (1 + N×X))    =  {l : List (1 + ℕ) // TreeOK}  [inr 5, inr 7, inl ∗
   [A `El` 恒等], [让 `El(.arr A)` 与 `El(.fix G)` 定义相等], [`Obj.El` 被 116 个模块、`Obj.arr` 被 139 个模块使用（架构 §8.2 的数）；`List b.El` 上的引理全部重述], [不取],
   [B `Obj.arr` 是 `Obj.fix` 的记号], [删 `Obj.arr`], [同 A，另加列布局：owner 2026-11-20 定的 `lo` `hi` 布局要作为 `μ(F)` 列的特例重证], [不取],
   [C 同构定理], [两个类型都留，证 `El(.arr A) ≃ El(.fix G)`], [第二份 list 类型加一座桥：CLAUDE.md 禁止的副本], [不取],
-  [D 初始代数是性质], [对象只有 `Obj.arr A`；「初始」是 UP 定理（`foldrUP` `foldUP` `fold1UP`），不是第二个构造], [`mapDen` 换定义（LF-1 ✅）；声明的 `μ(G)` 是视图（H，本节）], [#strong[取]],
+  [D 初始代数是性质], [普通 list 保留 `Obj.arr A`；「初始」由 UP 定理 `foldrUP`、`foldUP` 给出], [`mapDen` 换定义（LF-1 ✅）；声明的 `μ(G)` 是视图（H，本节）], [#strong[取]],
 )
 
-H 不改这张表：它只决定 D 之下程序里怎样#emph[写]。G 的写法是拒绝 `μ(1 + A×X)`；H 接受它，并让它 elaborate 到同一个 `Obj.arr A`。
+H 接受 `μ(1 + A×X)`，并让它 elaborate 到同一个 `Obj.arr A`。非空形式按 2026-12-02 决定走 `Obj.nonEmpty A`。曾考虑用 `Obj.fix (A + A×X)`，其树行布局会让长度为 `n` 的 list 按层折叠跑 `n` 轮，也用不上数组 kernel 与原生路径，因此未取。
 
 == 数组的值不带代数：`⦇h⦈` 与 `α` 从哪里读
 
@@ -102,7 +102,7 @@ sR : μ(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈     obj L(A, X) = 1 + (A×X)   
 sL : μ(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈     obj R(A, X) = 1 + (X×A)    [1 2 3] {sL} π₁(π₁(π₁(0, 1), 2), 3) = 0     // 步读 (acc, x)
 ```
 
-`α°` 同理，值 `[3]` 在三个视图下拆成三个不同的东西：
+`α°` 同理，值 `[3]` 按三个声明的类型拆成三个不同的东西：
 
 ```
 [3] {α°} inr(3, [])     // μ(1 + A×X)：cons(3, nil)
@@ -112,11 +112,11 @@ sL : μ(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈     obj R(A, X) = 1 + (X×A)   
 
 规则：`⦇h⦈` 与 `α` 的代数由它所在处#emph[声明的类型]决定，不由值、也不由 `h` 的类型决定。
 
-- 不能由值决定：值只是 `lo` `hi` 加 payload，三个视图下是同一份。
+- 不能由值决定：三个形式的列布局都是 `lo` `hi` 加 payload。
 - 不能由 `h` 的类型决定：`1 + A×B` 与 `1 + B×A` 在 `A = B` 时是同一个类型（上面的 `sR` `sL`）；`A = 1` 时 `1 + 1×B` 还与 `A + A×B` 重合。
 - 所以 `OTy` 必须留住声明的 `fix`（下一节）。裸的 `[A]` 没有视图：不带标记的 `⦇h⦈` 是左折叠、`α` 是 `[nil, cons]`，与今天一样（§1 第 5 处）。
 
-== `OTy` 留住视图，`Obj` 仍是 `.arr`
+== `OTy` 留住声明，`objOf` 给出 `.arr` 或 `.nonEmpty`
 
 ```
 μ(L(N))   {oty}  OTy.fix (1 + N×X)   {objOf}  Obj.arr N        El = List ℕ      // 视图只活在 elaboration 里
@@ -124,13 +124,13 @@ sL : μ(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₁]⦈     obj R(A, X) = 1 + (X×A)   
 ```
 
 - `OTy.fix F`（`Elab.lean:33-41`）已有，不加构造子。新的只有一个读法 `PF.listView : PF OTy true → Option (ListView × OTy)`：按 `PF` 的构造子读出三个形式之一与 payload `A`（`ListView = cons | snoc | nonEmpty`）。
-- `objOf`（`Elab.lean:1032-1038`）是 `OTy` 变成 `Obj` 的唯一一处：`.fix F` 在 `listView` 有值时给 `.arr A`。所以 `Tm`、`den`、运行、列布局都只见到数组。
+- `objOf` 把 `OTy` 变成 `Obj`。按 2026-12-02 决定，`listView` 的 cons、snoc 给 `.arr A`，nonEmpty 给 `.nonEmpty A`，对象语法仍写 `μ(F(A))`。
 - 视图在 `OTy` 里是#emph[严格]的：`unify` 是 Lean 的 `isDefEq`（`Elab.lean:678-692`），`Obj.fix F` 与 `Obj.arr A` 是不同的项，不相等。这与 `Obj.named`（`Elab.lean:27-29`）是同一个先例：`OTy` 区分 `Obj` 不区分的东西。
-- 视图只在两处被忘掉，这两处都没有类型从被合一的那一对里流出：
+- cons 与 snoc 视图只在两处被忘掉，这两处都没有类型从被合一的那一对里流出：
 
 #tbl(c-run, (auto, 1fr, 1.2fr), ([位置], [例], [为什么可以忘]),
-  [复合的中间对象], [`moves trans`：`moves` 的目标 `[[α]]`，`trans` 的源 `μ(NE([α]))`], [复合的类型是（左的源，右的目标），中间对象不出现在结果里；「把值传过去」就是这一处],
-  [一条断言的两边], [`F(F(S)) trans ⊑ trans F(F(S))`：两边的源是 `[[α]]` 与 `μ(NE([α]))`], [`test` `theorem` 与 calc 的一行没有结果类型；两边是同一个 hom 集里的关系],
+  [复合的中间对象], [左因子给出 `[N]`，右因子要求 `μ(L(N))`（cons 视图）], [复合的类型是（左的源，右的目标），中间对象不出现在结果里；「把值传过去」就是这一处],
+  [一条断言的两边], [同一数组关系的源分别声明为 `[N]` 与 `μ(L(N))`], [`test` `theorem` 与 calc 的一行没有结果类型；两边是同一个 hom 集里的关系],
 )
 
 - 其余各处（`∩` `∪` `−` `[R,S]` 的两个操作数、定义的体对声明的类型）照旧严格。显式换视图写 `𝟙(T)`：`x 𝟙(μ(L(N))) ⦇h⦈`。
@@ -142,41 +142,47 @@ error: `s` is declared μ(L(N)) ⟶ N, but its body is [N] ⟶ N                
 ```
 
 - 没有取的做法：让视图与 `[A]` 在 `unify` 里相等（视图只是注记）。那样上面的 `s` 通过检查，折叠方向静默地是左；两个视图在 `∩` 处相遇时留下哪一个取决于合一的次序。
-- `zonk` 不改（留住视图）；要看数组结构的地方用 `OTy.carrier`（把 list 视图换成 `.arr A`，递归）。`uniOf`（`Elab.lean:425-444`）与 `OTy.fixed`（`2620-2625`）在 `.fix F` 上的结果与 `.arr A` 相同（都是「没有 universe」与「看 `A`」），不用改。
+- `zonk` 不改（留住视图）；要看数组结构的地方用 `OTy.carrier`（递归把 cons、snoc 视图换成 `.arr A`，保留 nonEmpty 声明）。`uniOf`（`Elab.lean:425-444`）与 `OTy.fixed`（`2620-2625`）在 `.fix F` 上的结果与 `.arr A` 相同（都是「没有 universe」与「看 `A`」），不用改。
 
-== `[A]` 传给要 `[A]⁺` 的关系：接受，空 list 没有像
+== `[A]` 传给要 `L⁺(A)` 的关系（2026-12-02）
 
 ```
-[1 9] [2]  {trans}  [[1 2]]          // 非空：照常
-[]         {trans}  无                // 空：没有像。moves 总给 3 行，所以 moves trans 处处有定义
+[1 9] [2]  {toNonEmpty} ⟨[[1 9], [2]], _⟩ {trans} [[1 2]]
+[]         {toNonEmpty} 无
 ```
 
 #tbl(c-sem, (auto, 1.3fr, auto), ([做法], [依据], [判定]),
-  [拒绝（`[A]` 与 `[A]⁺` 是两个类型，之间要一个转换项）], [转换项的两端是同一个 `Obj.arr A`，它的含义只能是 `𝟙` 或 `nonEmpty`：`[A]⁺` 成了要到处搬运的孪生类型。「一切都是关系」：传值是复合，复合本来就可以是部分的（`x at(0)` 在空 list 上也没有像，没有人拒绝它）], [不取],
-  [插入 `nonEmpty`（`x trans` elaborate 成 `x nonEmpty trans`）], [`nonEmpty fold1(w, S) = fold1(w, S)`（`fold1NonEmpty`）：插入的项不改变关系，只多跑一次 `dom(at(0))`], [不取],
-  [接受：中间对象处忘掉视图（§2.3）], [结果就是复合：`x trans` 在 `x` 给出 `[]` 的行上没有像], [#strong[取]],
+  [接受 `[A]`，空 list 没有像], [旧视图在复合中间被忘掉，`fold1` 在 `[]` 上没有像], [2026-12-02 取代],
+  [隐式插入 `nonEmpty`], [`nonEmpty fold1(w, S) = fold1(w, S)`（`fold1Ne`）仍是数组上的定理], [不取],
+  [类型错误，显式写 `toNonEmpty`], [`[A]` 是数组，`L⁺(A)` 持有非空 list；`x : K ⟶ [A]` 要接 `trans`，写 `x toNonEmpty trans`], [#strong[2026-12-02 决定]],
 )
 
-- 视图不是保证。`⊤ : K ⟶ μ(NE(A))` 是载体上的 `⊤`，含 `(k, [])`；`∼R`、`R/S` 同理。把 `[A]⁺` 做成有保证的类型要把 `⊤` `∼` `/` 在该类型上相对化，是一套新的子对象类型，今天只有一个使用者，不建。
-- 「程序与证明写成一个」：视图对 `[]` 不作断言，所以没有未检查的断言；「`trans` 的定义域在 `nonEmpty` 里」是 kernel-checked 的定理 `fold1NonEmpty`，程序 `listFix` 带着它（§3）。需要「值域在 `nonEmpty` 里」的程序自己陈述 `R = R nonEmpty`。
+- 2026-12-02 取代「视图不是保证，子对象类型不建」。`⊤ : K ⟶ L⁺(A)` 的目标只含非空值；`∼R` 与 `R/S` 同样按各自的类型取值。`Obj.nonEmpty` 与 `Obj.set` 共用 `arr` 的列布局。
+- 分裂行 `toList : L⁺(A) ⟶ [A]` 直接共享列，`toNonEmpty : [A] ⟶ L⁺(A)` 保留非空行。`toList toNonEmpty = 𝟙`，`toNonEmpty toList = nonEmpty`，其中 `nonEmpty ≜ dom(at(0))` 是 `[A]` 上的 coreflexive。
+- `fold1Ne` 仍刻画数组版 `fold1` 的定义域（§3）。数组上的 `R = R nonEmpty` 仍表达值域在非空列表中。
 
-== 只在 `nonEmpty` 下成立的定律
+== 非空类型的定律（2026-12-02）
 
-先例。`cons` 的消去律在 `(3, [])` 上不成立，`α°` 在 `[3]` 上有两种拆法：
+先看数组上的旧问题。`cons` 的消去律在 `(3, [])` 上不成立，`[τ, cons]°` 在 `[3]` 上有两种拆法：
 
 ```
-(3, []) {cons} [3] {fold1(w,S)} w(3)          (3, []) {𝟙×fold1(w,S)} 无        // cons fold1(w,S) ≠ (𝟙×fold1(w,S)) S
-[3] {τ°} 3    与    [3] {cons°} (3, [])                                        // [τ, cons]° 不 simple；(𝟙×nonEmpty) 挡掉第二种
+(3, []) {cons} [3] {fold1(w,S)} w(3)          (3, []) {𝟙×fold1(w,S)} 无
+[3] {τ°} 3    与    [3] {cons°} (3, [])       // 数组上用 (𝟙×nonEmpty) 挡掉第二种
+[4] {al°} inl 4                              // inr(4, []) 不在 al 的源类型里
 ```
 
-#tbl(c-sem, (auto, 1fr, 1.2fr), ([定律], [`[A]`（cons 视图）], [`[A]⁺`（载体上）]),
-  [`α` 是同构], [`α° α = 𝟙`，`α α° = 𝟙`], [`α = [τ, (𝟙×nonEmpty) cons]`；`α° α = nonEmpty`，`α α° = 𝟙 + (𝟙×nonEmpty)`：恒等换成 `nonEmpty`],
-  [反射 `⦇α⦈`], [`⦇[nil, cons]⦈ʳ = 𝟙`], [`fold1(τ, cons) = nonEmpty`],
-  [type functor 的恒等], [`F(𝟙) = 𝟙`], [`fold1(τ, cons) = nonEmpty`：子对象上的恒等是 `nonEmpty`],
-  [消去律（`α ⦇h⦈ = G(𝟙,⦇h⦈) h` 的分量）], [`nil ⦇[e,S]⦈ʳ = e`；`cons ⦇[e,S]⦈ʳ = (𝟙×⦇[e,S]⦈ʳ) S`], [`τ fold1(w,S) = w`；`(𝟙×nonEmpty) cons fold1(w,S) = (𝟙×fold1(w,S)) S`],
+2026-12-02 决定取代原表的「只在 `nonEmpty` 下成立」。记 `al = α : A + A×L⁺(A) ⟶ L⁺(A)`，它是 simple 且 entire 的 map。下表右列等式均在声明的类型上成立。
+
+#tbl(c-sem, (auto, 1fr, 1.2fr), ([定律], [旧数组视图（已取代）], [`L⁺(A)` 上的规则]),
+  [Lambek 同构], [`α° α = nonEmpty`，`α α° = 𝟙 + (𝟙×nonEmpty)`], [`al° al = 𝟙`，`al al° = 𝟙`],
+  [反射], [`fold1(τ, cons) = nonEmpty`], [`⦇al⦈ = 𝟙`],
+  [type functor 的恒等], [子对象上的恒等用 `nonEmpty`], [`L⁺(R) ≜ toList L(R) toNonEmpty`，所以 `L⁺(𝟙) = 𝟙`],
+  [消去律], [`τ fold1(w,S) = w`；`(𝟙×nonEmpty) cons fold1(w,S) = (𝟙×fold1(w,S)) S`], [令 `h = [w,S]`，则 `al ⦇h⦈ = (𝟙 + (𝟙×⦇h⦈)) h`],
 )
 
-不需要 `nonEmpty` 的：
+桥接律是 `al toList = [τ elems, (𝟙×toList) cons]`。`⦇[w,S]⦈ ≜ toList fold1(w,S)`，消去、UP、反射与 lax fusion 复用数组上的 `fold1Tau`、`fold1Cons`、`fold1Ne`、`fold1UP` 与 `neLaxFold_den`。
+
+数组上的证明仍可复用：
 
 - UP `fold1UP`：`X = τ° w ∪ (cons° (𝟙×X) S) ⟹ X = fold1(w, S)`。方程自己推出 `X` 在 `[]` 上没有像（`τ°` 与 `cons°` 都到不了 `[]`），所以 `(a, [])` 那一支在 `𝟙×X` 处消失。
 - fusion：`fold1Fmap`、`fold1Lax`（✅ LF-3b）。
@@ -187,12 +193,16 @@ error: `s` is declared μ(L(N)) ⟶ N, but its body is [N] ⟶ N                
 #tbl(c-run, (auto, 1.6fr), ([处], [规则]),
   [`μ(G(B, …))` 的接受], [`G` 链形且带 payload 时：`PF.listView` 有值则接受（`.fix F`），否则报错并列出三个形式。读法按构造子：`1 + A×X` → cons，`1 + X×A` → snoc，`A + A×X`（两个 `A` 相等）→ nonEmpty；`1` 是 `.one` 或 `.const (.base "1")`（与 `Elab.lean:56` 的 `PF.Ob OTy` 实例同一个 `1`）。`1 + 1×X` 读作 cons（先试 cons）],
   [`⦇h⦈`，源的视图 cons / snoc], [走数组折叠的同一段代码，方向 `d` 取视图（cons 为右），元素对象与 `A` 合一，结果的源是 `.fix F`],
-  [`⦇h⦈`，源的视图 nonEmpty], [elaborate 表达式 `fold1(w, S)`：`h` 写成 `[w, S]` 时取两个分量，否则 `w = inl h`、`S = inr h`。结果的源是 `.fix F`。所以它与程序里写的 `fold1(w, S)` 是同一个项，calc 的 `≜ trans` 之后可以直接写 `fold1(…)`],
+  [`⦇h⦈`，源的声明为 nonEmpty], [2026-12-02 取代直接给 `fold1(w,S)` 的规则。若 `h = [w,S]` 就取两个分量，否则 `w = inl h`、`S = inr h`。结果是 `toList fold1(w,S)`，源为 `L⁺(A)`],
   [`⦇h⦈ʳ`，源有 list 视图], [报错：`⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈`],
   [视图怎样到达折叠], [左因子的目标（`fixSource`，已有）；或折叠是定义的体时声明的源（新，§1 第 6 处）。其余位置的折叠拿不到视图，按裸数组，签名处报错（§2.3）],
-  [`α`，目标有 list 视图（`α(S, T)` 给出对象时才知道）], [cons：`[nil, cons]`；snoc：`[nil, snoc]`；nonEmpty：`[τ, (𝟙×nonEmpty) cons]`。类型 `F(μ(F)) ⟶ μ(F)`],
-  [`objOf`], [`.fix F` 在 `listView` 有值时给 `.arr A`],
+  [`α`，目标有 list 视图（`α(S, T)` 给出对象时才知道）], [cons 为 `[nil, cons]`，snoc 为 `[nil, snoc]`。2026-12-02 用 `α` 行取代 nonEmpty 的 `[τ, (𝟙×nonEmpty) cons]` 表达式，运行仍复用同一组列上的原代码。类型 `F(μ(F)) ⟶ μ(F)`],
+  [`objOf`], [2026-12-02 取代「`listView` 有值都给 `.arr A`」。cons 与 snoc 给 `.arr A`，nonEmpty 给 `.nonEmpty A`；`OExp` 加 `.nonEmpty` 及其合一分支],
 )
+
+例如 `lo = 3`、`hi = 5` 的格读出 `[5,7]` 时，`Obj.neRd` 返回 `⟨[5,7], _⟩`。若 `lo = hi`，读格回退到默认值 `⟨[A.dflt], _⟩`。有效行的 `ValsB.WFOn` 要求切片非空，生成的默认格存一行 payload。
+
+`α` 的 `Prim.map : Bool := false` 设为 `true`，逆行 `α°` 用 `false`，如 `uncons`。`Tm.isMap` 在 `.prim r` 上经 `r.mapAt A B` 检查行的标志与签名合一，由 `Prim.mapAt_den` 接入 `Tm.isMap_one`。所以 CylinderList 照书 p.181 写 `cp P(al)`，由已有的 `Tm.pMap_den` 融合为 `E(al)`。旧 `isSimple` 方案的 `P(f) ↦ E(f) ∩ P(f)` 已撤回，它把非空留作约定，也保留了带 `nonEmpty` 的定律。
 
 = 基础 `_den` 定律
 
@@ -264,7 +274,7 @@ theorem concatNat(S : α ⟶ β) : concat F(S) = F(F(S)) concat := calc
 
 == `fold1` 与它的 UP
 
-`μ(A + A×X)` 上的 `⦇[w, S]⦈` 是 prelude 的 `fold1(w, S)`（`Prelude.lean:66`，LF-4a ✅）：普通的右折叠，累加器取 `1 + β`，空的情形显式。
+`μ(A + A×X)` 上的 `⦇[w,S]⦈ = toList fold1(w,S)`（2026-12-02）。底层仍用 prelude 的数组版 `fold1`（`Prelude.lean:66`，LF-4a ✅）：普通的右折叠，累加器取 `1 + β`，空的情形显式。
 
 ```
 fold1(w : α ⟶ β, S : α×β ⟶ β) : [α] ⟶ β ≜ ⦇[inl, (((𝟙×inl°) π₁ w) ∪ ((𝟙×inr°) S)) inr]⦈ʳ inr°
@@ -276,7 +286,7 @@ fold1(w : α ⟶ β, S : α×β ⟶ β) : [α] ⟶ β ≜ ⦇[inl, (((𝟙×inl�
 
 - 常量初值 `inl : 1 ⟶ 1 + β`，所以是普通的 `⦇[e,S]⦈ʳ`，不用 `loop`、不用 `hylo`；运行是 `Tab.foldRounds`。
 - `genStep`、`qStep` 的「累加器为空」分支已删（LF-9）：`genFold` `qFold` 现在是 `μ(NE(…))` 上的 `fold1`，基例是 `F(τ τ)` `F(τ)`；`qfoldLe` 由 `fold1Lax` 加 `tauEstR` 与 `fusion` 给出。
-- 「`⦇[w,S]⦈` 就是 `fold1(w,S)`」由 `fold1UP` 说出（§2.5）。证明由 `foldrUP` 搭：令 `Y ≜ nil° inl ∪ X inr`，由 `X` 的方程得 `Y = nil° inl ∪ (cons° (𝟙×Y) step)`，`foldrUP` 给 `Y = ⦇[inl, step]⦈ʳ`，再 `X = Y inr°`（LF-4c）。
+- 型内折叠的 UP 经 `toList` 复用数组上的 `fold1UP`（§2.5）。数组证明由 `foldrUP` 搭：令 `Y ≜ nil° inl ∪ X inr`，由 `X` 的方程得 `Y = nil° inl ∪ (cons° (𝟙×Y) step)`，`foldrUP` 给 `Y = ⦇[inl, step]⦈ʳ`，再 `X = Y inr°`（LF-4c）。
 
 == `trans`：目标程序
 
@@ -287,17 +297,19 @@ trans : μ(NE([α])) ⟶ [[α]] ≜ ⦇[F(τ), zip F(cons)]⦈            // B&d
 [[5 6 7 8]]            {trans}  [5] [6] [7] [8]
 [1 2 3 4] [5 6 7 8]    {trans}  [1 5] [2 6] [3 7] [4 8]
 [1 9] [2]              {trans}  [[1 2]]                       // zip 截到较短的一列
-[]                     {trans}  无
+[]                     {toNonEmpty trans} 无
 ```
 
 - 与 owner 写的 `trans : μ([α]+[α]×X) ⟶ [[α]] ≜ ⦇F(τ), zip F(cons)⦈` 差两处，都是已有的语法规则，不是新的决定：
   - `μ( )` 只取声明的 `G` 或 `G(B, …)`（P3 = G，`Elab.lean:979-984`）；内联形式里没有绑定位置 `X` 的写法，今天被拒（探针 `ProbeH.lean`：「expected an object, found 'X'」）。加内联形式是给同一个东西第二个写法，本文不加。
   - 折叠的括号里是一个代数，写 `[w, S]`（`Grammar.lean:187`）。
 - 对象变量可以出现在 `μ(G(…))` 里：`μ(NE([α]))` 在签名里走到了 LF-6 的拒绝处，树函子上 `μ(G([α]))` elaborate 通过（探针 `ProbeH.lean`）。
-- 四行中前三行是 `/data/tmp/listfix/Probe.lean` 里对 `fold1(F(τ), zip F(cons))` 通过的 test；视图下的 elaboration 给出同一个项（§2.6）。
+- 前三行的数组版 `fold1(F(τ), zip F(cons))` 在 `/data/tmp/listfix/Probe.lean` 通过了 test；新 elaboration 在它前面接 `toList`（§2.6）。
 - 与现在的 `trans`（`Cylinder.lean:26`）的区别：现在的结果每行是集合（`Λ`，升序去重），新的是按行序的 list。所以 `Cylinder.lean:48`、`63`、`64` 的三条 test 要重钉；`gen` 之后的 test 不变，因为 `cp ≜ Λ(𝟙×∋)` 仍把候选规范化（推断，LF-5 以运行结果为准）。
 
 == 自然性：等式不成立，成立的是 `⊑`
+
+下文保留数组版证明，其中 `trans` 指 `fold1(F(τ), zip F(cons))`。按 2026-12-02 决定，型内陈述左侧接 `L⁺(F(S))`，右侧仍接 `F(F(S))`；由 `toNonEmpty toList = nonEmpty` 与 `fold1Ne` 把左侧化回数组版。
 
 取 `S` 在 `9` 上无定义，矩阵 `[1 9] [2]`：
 
@@ -346,6 +358,8 @@ theorem transNat(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(F(S)) := calc
 `S = 𝟙` 时缺口 1、2 消失，只剩 3。9.9c 画这个方形时按 `⊑` 标，或先修 `P`（不在本项的工作项里）。
 
 = 工作项
+
+以下保留旧 LISTFIX 工作项。涉及 nonEmpty 视图的 `objOf`、复合、折叠与 `α` 规则已由 2026-12-02 决定取代（§2.4–2.6）。
 
 每项一个 agent。证明项给 opus，其余 sonnet：build 在证明上失败、或定值对不上代码时停下报告，不自己设计。每个 worktree 只 build 所列模块；`make check` 在 master 上按批跑一次。
 交回前跑的便宜 gate：pointfree、listban、axioms 与所列模块的 build。
