@@ -24,7 +24,7 @@ open Tab Rel.Kernel
 theorem ok_bind {ε α β : Type} (a : α) (f : α → Except ε β) : (Except.ok a >>= f) = f a := rfl
 
 /-- What `emit` appends: `i`, defining the next `nres` registers. -/
-theorem emit_run (i : Instr) (nres : Nat) (is : Array Instr) (n : Nat) (fg : Array Fun × Array Fun) :
+theorem emit_run (i : Instr) (nres : Nat) (is : Array Instr) (n : Nat) (fg : Array Fun × Array Fun × Pre) :
     (emit i nres).run (is, n, fg) = .ok ((List.range' n nres).toArray, is.push i, n + nres, fg) := rfl
 
 theorem reg_of {rs : Array Val} {a : Nat} {v : Val} (h : rs[a]? = some v) (who : String) :
@@ -172,7 +172,8 @@ theorem Env.mono {fs : Array Sem} {gs : Array (Array Val)} {fg fg' : Array Fun �
 /-- `Builds` after the one block `is`: all a function body needs (`funB` builds it after `#[]`). -/
 def BuildsAt (abi : String → Option Kernel) (fg fg' : Array Fun × Array Fun) (b : Bld (Array Nat)) (rs out : Array Val)
     (is : Array Instr) : Prop :=
-  ∃ js xs r, b.run (is, rs.size, fg) = .ok (r, is ++ js, (rs ++ xs).size, fg') ∧
+  ∃ js xs r, b.run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) =
+      .ok (r, is ++ js, (rs ++ xs).size, fg'.1, fg'.2, fun _ => Pure.pure none) ∧
     (∀ fs gs, Env abi fs gs fg' → ∀ ws, runB abi fs gs js.toList rs ws = .ok (rs ++ xs, ws)) ∧
     ∀ who, r.mapM (reg (rs ++ xs) who) = .ok out
 
@@ -212,7 +213,7 @@ theorem Builds.emit1 {fg fg' : Array Fun × Array Fun} {i : Instr} {v : Val} {k 
   refine ⟨h1, h2, fun is => ?_⟩
   obtain ⟨js, xs, r, hr, hb, hm⟩ := hk (is.push i)
   refine ⟨#[i] ++ js, #[v] ++ xs, r, ?_, fun fs gs hE ws => ?_, fun who => ?_⟩
-  · show (k rs.size).run (is.push i, rs.size + 1, fg) = _
+  · show (k rs.size).run (is.push i, rs.size + 1, fg.1, fg.2, fun _ => Pure.pure none) = _
     rw [← Array.size_push (xs := rs) v, hr]; simp [← Array.append_assoc]
   · rw [Array.toList_append, show (#[i] : Array Instr).toList = [i] from rfl, List.singleton_append,
       runB.eq_2, hi fs gs hE]
@@ -228,7 +229,7 @@ theorem Builds.emit_bind {fg fg' : Array Fun × Array Fun} {i : Instr} {o : Arra
   refine ⟨h1, h2, fun is => ?_⟩
   obtain ⟨js, xs, r, hr, hb, hm⟩ := hk (is.push i)
   refine ⟨#[i] ++ js, o ++ xs, r, ?_, fun fs gs hE ws => ?_, fun who => ?_⟩
-  · show (k _).run (is.push i, rs.size + o.size, fg) = _
+  · show (k _).run (is.push i, rs.size + o.size, fg.1, fg.2, fun _ => Pure.pure none) = _
     rw [show rs.size + o.size = (rs ++ o).size by simp, hr]; simp [← Array.append_assoc]
   · rw [Array.toList_append, show (#[i] : Array Instr).toList = [i] from rfl, List.singleton_append,
       runB.eq_2, hi fs gs hE]
@@ -244,15 +245,16 @@ theorem Builds.emit {fg : Array Fun × Array Fun} {i : Instr} {nres : Nat} {rs o
   rwa [bind_pure] at this
 
 /-- `apply` of an earlier function (`f < fs.size`, the check it makes) is the `emit` of the instruction. -/
-theorem apply_run {f : Nat} {as : Array Nat} {nres m : Nat} {is : Array Instr} {fs gs : Array Fun}
+theorem apply_run {f : Nat} {as : Array Nat} {nres m : Nat} {is : Array Instr} {fs gs : Array Fun} {pre : Pre}
     (hf : f < fs.size) :
-    (Plan.apply f as nres).run (is, m, fs, gs) = (Plan.emit (.apply f as) nres).run (is, m, fs, gs) := by
+    (Plan.apply f as nres).run (is, m, fs, gs, pre) = (Plan.emit (.apply f as) nres).run (is, m, fs, gs, pre) := by
   simp [Plan.apply, StateT.run_bind, StateT.run_get, hf]
 
 /-- Builders agreeing at the states `Builds` runs them from build alike. -/
 theorem Builds.congr {fg fg' : Array Fun × Array Fun} {b b' : Bld (Array Nat)} {rs out : Array Val}
-    (h : ∀ is, b.run (is, rs.size, fg) = b'.run (is, rs.size, fg)) (hb : Builds abi I fg fg' b' rs out) :
-    Builds abi I fg fg' b rs out := by
+    (h : ∀ is, b.run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) =
+      b'.run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none))
+    (hb : Builds abi I fg fg' b' rs out) : Builds abi I fg fg' b rs out := by
   obtain ⟨h1, h2, hk⟩ := hb
   refine ⟨h1, h2, fun is => ?_⟩
   obtain ⟨js, xs, r, hr, rest⟩ := hk is
@@ -439,7 +441,8 @@ theorem nth_of {rs : Array Nat} {i r : Nat} {who : String} (h : rs[i]? = some r)
     run, so it need not succeed (`whereB`'s `else` reads a fold that is `none` exactly where `then` is taken). -/
 theorem Builds.ite_true {fg fg1 fg2 : Array Fun × Array Fun} {c : Nat} {t e : Bld (Array Nat)} {rs ot : Array Val}
     {je : Array Instr} {n' : Nat} {re' : Array Nat} (hc : rs[c]? = some (.bit true)) (ht : Builds abi I fg fg1 t rs ot)
-    (he : e.run (#[], rs.size, fg1) = .ok (re', je, n', fg2)) (hs : ot.size = re'.size)
+    (he : e.run (#[], rs.size, fg1.1, fg1.2, fun _ => Pure.pure none) = .ok (re', je, n', fg2.1, fg2.2, fun _ => Pure.pure none))
+    (hs : ot.size = re'.size)
     (h2 : (∃ a, fg2.1 = fg1.1 ++ a) ∧ GExt I fg1 fg2) :
     Builds abi I fg fg2 (Plan.ite c t e) rs ot := by
   obtain ⟨⟨a1, ha1⟩, hb1, ht⟩ := ht
@@ -1738,7 +1741,8 @@ theorem mem_eraseDups {a : Nat} {l : List Nat} : a ∈ l.eraseDups ↔ a ∈ l :
 theorem Builds.of_run {abi : String → Option Kernel} {β : Type} {m : Bld (Array Nat × β)}
     {kk : Array Nat × β → Bld (Array Nat)} {fg fg2 fg' : Array Fun × Array Fun} {rs ys out : Array Val}
     {r' : Array Nat} {y : β} {js : Array Instr}
-    (hm : ∀ is, m.run (is, rs.size, fg) = .ok ((r', y), is ++ js, (rs ++ ys).size, fg2))
+    (hm : ∀ is, m.run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) =
+      .ok ((r', y), is ++ js, (rs ++ ys).size, fg2.1, fg2.2, fun _ => Pure.pure none))
     (h1 : ∃ a, fg2.1 = fg.1 ++ a) (h2 : GExt I fg fg2)
     (hs : ∀ fs gs, Env abi fs gs fg2 → ∀ ws, runB abi fs gs js.toList rs ws = .ok (rs ++ ys, ws))
     (hk : Builds abi I fg2 fg' (kk (r', y)) (rs ++ ys) out) : Builds abi I fg fg' (m >>= kk) rs out := by
@@ -1822,31 +1826,31 @@ theorem callsB_append (l₁ l₂ : List Instr) : Instr.callsB (l₁ ++ l₂) = I
 
 /-- The builder state `s` to `s'`: if the functions are `Ordered` and the block applies only them, so they are after,
     the block likewise, and the functions and globals only gain entries at the end. -/
-def GStep (I : Array Fun × Array Fun → Prop) (s s' : Array Instr × Nat × Array Fun × Array Fun) : Prop :=
+def GStep (I : Array Fun × Array Fun → Prop) (s s' : Array Instr × Nat × Array Fun × Array Fun × Pre) : Prop :=
   Ordered s.2.2.1 → (∀ j ∈ Instr.callsB s.1.toList, j < s.2.2.1.size) →
     Ordered s'.2.2.1 ∧ (∀ j ∈ Instr.callsB s'.1.toList, j < s'.2.2.1.size) ∧ (∃ a, s'.2.2.1 = s.2.2.1 ++ a) ∧
-      GExt I s.2.2 s'.2.2
+      GExt I (s.2.2.1, s.2.2.2.1) (s'.2.2.1, s'.2.2.2.1) ∧ s'.2.2.2.2 = s.2.2.2.2
 
 /-- Every run of `b` that succeeds is a `GStep`: it keeps the plan's functions `Ordered` (`Plan`'s invariant) and only
     appends to them and the globals. It holds for the builders made of the primitives, which `apply` (checking its
     function is earlier) makes true of `funB` and everything built on it. -/
 def Grows (I : Array Fun × Array Fun → Prop) {α : Type} (b : Bld α) : Prop := ∀ s x s', b.run s = .ok (x, s') → GStep I s s'
 
-theorem GStep.refl (s : Array Instr × Nat × Array Fun × Array Fun) : GStep I s s := fun ho hc =>
-  ⟨ho, hc, ⟨#[], by simp⟩, GExt.refl _⟩
+theorem GStep.refl (s : Array Instr × Nat × Array Fun × Array Fun × Pre) : GStep I s s := fun ho hc =>
+  ⟨ho, hc, ⟨#[], by simp⟩, GExt.refl _, rfl⟩
 
-theorem GStep.trans {s s₁ s₂ : Array Instr × Nat × Array Fun × Array Fun} (h₁ : GStep I s s₁) (h₂ : GStep I s₁ s₂) :
+theorem GStep.trans {s s₁ s₂ : Array Instr × Nat × Array Fun × Array Fun × Pre} (h₁ : GStep I s s₁) (h₂ : GStep I s₁ s₂) :
     GStep I s s₂ := fun ho hc => by
-  obtain ⟨o1, c1, ⟨a1, e1⟩, d1⟩ := h₁ ho hc
-  obtain ⟨o2, c2, ⟨a2, e2⟩, d2⟩ := h₂ o1 c1
-  exact ⟨o2, c2, ⟨a1 ++ a2, by rw [e2, e1, Array.append_assoc]⟩, d1.trans d2⟩
+  obtain ⟨o1, c1, ⟨a1, e1⟩, d1, p1⟩ := h₁ ho hc
+  obtain ⟨o2, c2, ⟨a2, e2⟩, d2, p2⟩ := h₂ o1 c1
+  exact ⟨o2, c2, ⟨a1 ++ a2, by rw [e2, e1, Array.append_assoc]⟩, d1.trans d2, p2.trans p1⟩
 
 /-- Pushing `i` whose applied functions are already there. -/
-theorem GStep.push (is : Array Instr) (n : Nat) (fs gs : Array Fun) (i : Instr) (n' : Nat)
-    (h : ∀ j ∈ i.calls, j < fs.size) : GStep I (is, n, fs, gs) (is.push i, n', fs, gs) := fun ho hc =>
+theorem GStep.push (is : Array Instr) (n : Nat) (fs gs : Array Fun) (pre : Pre) (i : Instr) (n' : Nat)
+    (h : ∀ j ∈ i.calls, j < fs.size) : GStep I (is, n, fs, gs, pre) (is.push i, n', fs, gs, pre) := fun ho hc =>
   ⟨ho, fun j hj => by
     simp only [Array.toList_push, callsB_append, Instr.callsB, List.append_nil, List.mem_append] at hj
-    exact hj.elim (hc j) (h j), ⟨#[], by simp⟩, GExt.refl _⟩
+    exact hj.elim (hc j) (h j), ⟨#[], by simp⟩, GExt.refl _, rfl⟩
 
 theorem Grows.pure {α : Type} (x : α) : Grows I (Pure.pure x : Bld α) := fun s y s' h => by
   simp [StateT.run_pure] at h
@@ -1868,67 +1872,68 @@ theorem Grows.mapM {α β : Type} {f : α → Bld β} (hf : ∀ a, Grows I (f a)
     exact (hf a).bind fun _ => (Grows.mapM hf l).bind fun _ => Grows.pure _
 
 theorem Grows.emit {i : Instr} (hi : i.calls = []) (nres : Nat) : Grows I (Plan.emit i nres) :=
-    fun ⟨is, n, fs, gs⟩ x s' h => by
-  have : (Plan.emit i nres).run (is, n, fs, gs) = .ok ((List.range' n nres).toArray, (is.push i, n + nres, fs, gs)) := rfl
+    fun ⟨is, n, fs, gs, pre⟩ x s' h => by
+  have : (Plan.emit i nres).run (is, n, fs, gs, pre) = .ok ((List.range' n nres).toArray, (is.push i, n + nres, fs, gs, pre)) := rfl
   rw [this] at h
   obtain ⟨-, rfl⟩ := Except.ok.inj h |> Prod.mk.inj
-  exact GStep.push _ _ _ _ _ _ (by simp [hi])
+  exact GStep.push _ _ _ _ _ _ _ (by simp [hi])
 
 theorem err_bind_eq {ε α β : Type} (e : ε) (f : α → Except ε β) : (Except.error e >>= f) = .error e := rfl
 
-theorem emit_ok (i : Instr) (nres : Nat) (is : Array Instr) (n : Nat) (fs gs : Array Fun) :
-    (Plan.emit i nres).run (is, n, fs, gs) = .ok ((List.range' n nres).toArray, (is.push i, n + nres, fs, gs)) := rfl
+theorem emit_ok (i : Instr) (nres : Nat) (is : Array Instr) (n : Nat) (fs gs : Array Fun) (pre : Pre) :
+    (Plan.emit i nres).run (is, n, fs, gs, pre) = .ok ((List.range' n nres).toArray, (is.push i, n + nres, fs, gs, pre)) := rfl
 
-theorem block_ok {b : Bld (Array Nat)} {is : Array Instr} {n : Nat} {fs gs : Array Fun} {r : Array Nat}
-    {is' : Array Instr} {n' : Nat} {fs' gs' : Array Fun} (hr : b.run (#[], n, fs, gs) = .ok (r, is', n', fs', gs')) :
-    (block b).run (is, n, fs, gs) = .ok ((is'.toList, r), (is, n, fs', gs')) := by
+theorem block_ok {b : Bld (Array Nat)} {is : Array Instr} {n : Nat} {fs gs : Array Fun} {pre : Pre} {r : Array Nat}
+    {is' : Array Instr} {n' : Nat} {fs' gs' : Array Fun} {pre' : Pre}
+    (hr : b.run (#[], n, fs, gs, pre) = .ok (r, is', n', fs', gs', pre')) :
+    (block b).run (is, n, fs, gs, pre) = .ok ((is'.toList, r), (is, n, fs', gs', pre')) := by
   simp [block, StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift, liftM, monadLift_self, hr,
     ok_bind, Functor.map, Except.map] <;> rfl
 
-theorem block_err {b : Bld (Array Nat)} {is : Array Instr} {n : Nat} {fs gs : Array Fun} {e : BErr}
-    (hr : b.run (#[], n, fs, gs) = .error e) : (block b).run (is, n, fs, gs) = .error e := by
+theorem block_err {b : Bld (Array Nat)} {is : Array Instr} {n : Nat} {fs gs : Array Fun} {pre : Pre} {e : BErr}
+    (hr : b.run (#[], n, fs, gs, pre) = .error e) : (block b).run (is, n, fs, gs, pre) = .error e := by
   simp [block, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hr, err_bind_eq,
     Functor.map, Except.map]
 
 /-- What `block b` leaves: the block `is` as it was, the functions and globals `b` grew, and the new block's calls
     inside them. -/
-theorem block_spec {b : Bld (Array Nat)} (hb : Grows I b) {is : Array Instr} {n : Nat} {fs gs : Array Fun}
-    {x : List Instr × Array Nat} {s' : Array Instr × Nat × Array Fun × Array Fun}
-    (h : (block b).run (is, n, fs, gs) = .ok (x, s')) (ho : Ordered fs) :
+theorem block_spec {b : Bld (Array Nat)} (hb : Grows I b) {is : Array Instr} {n : Nat} {fs gs : Array Fun} {pre : Pre}
+    {x : List Instr × Array Nat} {s' : Array Instr × Nat × Array Fun × Array Fun × Pre}
+    (h : (block b).run (is, n, fs, gs, pre) = .ok (x, s')) (ho : Ordered fs) :
     s'.1 = is ∧ s'.2.1 = n ∧ Ordered s'.2.2.1 ∧ (∀ j ∈ Instr.callsB x.1, j < s'.2.2.1.size) ∧
-      (∃ a, s'.2.2.1 = fs ++ a) ∧ GExt I (fs, gs) s'.2.2 := by
-  cases hr : b.run (#[], n, fs, gs) with
+      (∃ a, s'.2.2.1 = fs ++ a) ∧ GExt I (fs, gs) (s'.2.2.1, s'.2.2.2.1) ∧ s'.2.2.2.2 = pre := by
+  cases hr : b.run (#[], n, fs, gs, pre) with
   | error e => rw [block_err hr] at h; cases h
   | ok p =>
-    obtain ⟨r, is', n', fs', gs'⟩ := p
-    obtain ⟨o1, c1, ⟨a1, e1⟩, d1⟩ := hb _ _ _ hr ho (by simp [Instr.callsB])
+    obtain ⟨r, is', n', fs', gs', pre'⟩ := p
+    obtain ⟨o1, c1, ⟨a1, e1⟩, d1, p1⟩ := hb _ _ _ hr ho (by simp [Instr.callsB])
     rw [block_ok hr] at h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
-    exact ⟨rfl, rfl, o1, c1, ⟨a1, e1⟩, d1⟩
+    exact ⟨rfl, rfl, o1, c1, ⟨a1, e1⟩, d1, p1⟩
 
-theorem Grows.block {b : Bld (Array Nat)} (hb : Grows I b) : Grows I (block b) := fun ⟨is, n, fs, gs⟩ x s' h ho hc => by
-  obtain ⟨e1, e2, o, -, ⟨a, ea⟩, ec⟩ := block_spec hb h ho
-  refine ⟨o, fun j hj => ?_, ⟨a, ea⟩, ec⟩
+theorem Grows.block {b : Bld (Array Nat)} (hb : Grows I b) : Grows I (block b) := fun ⟨is, n, fs, gs, pre⟩ x s' h ho hc => by
+  obtain ⟨e1, e2, o, -, ⟨a, ea⟩, ec, ep⟩ := block_spec hb h ho
+  refine ⟨o, fun j hj => ?_, ⟨a, ea⟩, ec, ep⟩
   rw [e1] at hj; have := hc j hj; simp only at this; rw [ea]; simp; omega
 
 theorem Grows.ite {c : Nat} {t e : Bld (Array Nat)} (ht : Grows I t) (he : Grows I e) : Grows I (Plan.ite c t e) :=
-    fun ⟨is, n, fs, gs⟩ x s' h ho hc => by
-  cases h1 : (Plan.block t).run (is, n, fs, gs) with
+    fun ⟨is, n, fs, gs, pre⟩ x s' h ho hc => by
+  cases h1 : (Plan.block t).run (is, n, fs, gs, pre) with
   | error _ => simp only [Plan.ite, StateT.run_bind, h1, err_bind_eq] at h; cases h
   | ok p1 =>
-    obtain ⟨⟨ti, rt⟩, is₁, n₁, fs₁, gs₁⟩ := p1
-    obtain ⟨e1, e2, o1, c1, ⟨a1, ea1⟩, eb1⟩ := block_spec ht h1 ho
-    simp only at e1 e2 o1 c1 ea1 eb1; subst e1 e2
-    cases h2 : (Plan.block e).run (is₁, n₁, fs₁, gs₁) with
+    obtain ⟨⟨ti, rt⟩, is₁, n₁, fs₁, gs₁, pre₁⟩ := p1
+    obtain ⟨e1, e2, o1, c1, ⟨a1, ea1⟩, eb1, ep1⟩ := block_spec ht h1 ho
+    simp only at e1 e2 o1 c1 ea1 eb1 ep1; subst e1 e2 ep1
+    cases h2 : (Plan.block e).run (is₁, n₁, fs₁, gs₁, pre₁) with
     | error _ => simp only [Plan.ite, StateT.run_bind, h1, h2, ok_bind, err_bind_eq] at h; cases h
     | ok p2 =>
-      obtain ⟨⟨ei, re⟩, is₂, n₂, fs₂, gs₂⟩ := p2
-      obtain ⟨e1, e2, o2, c2, ⟨a2, ea2⟩, eb2⟩ := block_spec he h2 o1
-      simp only at e1 e2 o2 c2 ea2 eb2; subst e1 e2
+      obtain ⟨⟨ei, re⟩, is₂, n₂, fs₂, gs₂, pre₂⟩ := p2
+      obtain ⟨e1, e2, o2, c2, ⟨a2, ea2⟩, eb2, ep2⟩ := block_spec he h2 o1
+      simp only at e1 e2 o2 c2 ea2 eb2 ep2; subst e1 e2 ep2
       by_cases hs : rt.size = re.size
       · simp [Plan.ite, StateT.run_bind, h1, h2, ok_bind, hs, emit_ok] at h
         obtain ⟨-, rfl⟩ := h
-        refine ⟨o2, fun j hj => ?_, ⟨a1 ++ a2, ?_⟩, ?_⟩
+        refine ⟨o2, fun j hj => ?_, ⟨a1 ++ a2, ?_⟩, ?_, rfl⟩
         · simp only [Array.toList_push, callsB_append, Instr.callsB, Instr.calls, List.append_nil, List.mem_append] at hj
           rcases hj with hj | hj | hj
           · have := hc j hj; rw [ea2, ea1]; simp at this ⊢; omega
@@ -1940,28 +1945,28 @@ theorem Grows.ite {c : Nat} {t e : Bld (Array Nat)} (ht : Grows I t) (he : Grows
           Functor.map, Except.map, err_bind_eq] at h
 
 theorem Grows.apply (f : Nat) (args : Array Nat) (nres : Nat) : Grows I (Plan.apply f args nres) :=
-    fun ⟨is, n, fs, gs⟩ x s' h => by
+    fun ⟨is, n, fs, gs, pre⟩ x s' h => by
   by_cases hf : f < fs.size
   · rw [apply_run hf, emit_ok] at h
     obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
-    exact GStep.push _ _ _ _ _ _ (by simp [Instr.calls, hf])
+    exact GStep.push _ _ _ _ _ _ _ (by simp [Instr.calls, hf])
   · simp [Plan.apply, StateT.run_bind, StateT.run_get, hf, throwThe, MonadExceptOf.throw, MonadExcept.throw,
       err_bind_eq, Functor.map, Except.map] at h
 
 theorem Grows.loop {k : Nat} {init : Array Nat} {msg : String} {b : Array Nat → Bld (Array Nat × Nat)}
-    (hb : ∀ ps, Grows I (b ps)) : Grows I (Plan.loop k init msg b) := fun ⟨is, n, fs, gs⟩ x s' h ho hc => by
-  cases hr : (b (Array.range' n init.size)).run (#[], n + init.size, fs, gs) with
+    (hb : ∀ ps, Grows I (b ps)) : Grows I (Plan.loop k init msg b) := fun ⟨is, n, fs, gs, pre⟩ x s' h ho hc => by
+  cases hr : (b (Array.range' n init.size)).run (#[], n + init.size, fs, gs, pre) with
   | error _ => simp [Plan.loop, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hr,
       err_bind_eq, Functor.map, Except.map] at h
   | ok p =>
-    obtain ⟨⟨out, d⟩, is', n', fs', gs'⟩ := p
-    obtain ⟨o1, c1, ⟨a1, e1⟩, d1⟩ := hb _ _ _ _ hr ho (by simp [Instr.callsB])
-    simp only at o1 c1 e1 d1
+    obtain ⟨⟨out, d⟩, is', n', fs', gs', pre'⟩ := p
+    obtain ⟨o1, c1, ⟨a1, e1⟩, d1, p1⟩ := hb _ _ _ _ hr ho (by simp [Instr.callsB])
+    simp only at o1 c1 e1 d1 p1; subst p1
     by_cases hs : out.size = init.size
     · simp [Plan.loop, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hr, hs,
         ok_bind, emit_ok, Functor.map, Except.map] at h
       obtain ⟨-, rfl⟩ := h
-      refine ⟨o1, fun j hj => ?_, ⟨a1, e1⟩, d1⟩
+      refine ⟨o1, fun j hj => ?_, ⟨a1, e1⟩, d1, rfl⟩
       simp only [Array.toList_push, callsB_append, Instr.callsB, Instr.calls, List.append_nil, List.mem_append] at hj
       rcases hj with hj | hj
       · have := hc j hj; simp only at this; rw [e1]; simp; omega
@@ -1970,19 +1975,19 @@ theorem Grows.loop {k : Nat} {init : Array Nat} {msg : String} {b : Array Nat �
         ok_bind, throwThe, MonadExceptOf.throw, MonadExcept.throw, err_bind_eq, Functor.map, Except.map] at h
 
 theorem Grows.defFun {ps : Array Ty} {b : Array Nat → Bld (Array Nat)} (hb : ∀ qs, Grows I (b qs)) :
-    Grows I (Plan.defFun ps b) := fun ⟨is, n, fs, gs⟩ x s' h ho hc => by
-  cases hr : (b (Array.range ps.size)).run (#[], ps.size, fs, gs) with
+    Grows I (Plan.defFun ps b) := fun ⟨is, n, fs, gs, pre⟩ x s' h ho hc => by
+  cases hr : (b (Array.range ps.size)).run (#[], ps.size, fs, gs, fun _ => Pure.pure none) with
   | error _ => simp [Plan.defFun, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hr,
       err_bind_eq, Functor.map, Except.map] at h
   | ok p =>
-    obtain ⟨r, body, n', fs', gs'⟩ := p
-    obtain ⟨o1, c1, ⟨a1, e1⟩, d1⟩ := hb _ _ _ _ hr ho (by simp [Instr.callsB])
+    obtain ⟨r, body, n', fs', gs', pre'⟩ := p
+    obtain ⟨o1, c1, ⟨a1, e1⟩, d1, -⟩ := hb _ _ _ _ hr ho (by simp [Instr.callsB])
     simp only at o1 c1 e1 d1
     simp [Plan.defFun, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hr, ok_bind,
       Functor.map, Except.map] at h
     obtain ⟨-, rfl⟩ := h
     refine ⟨o1.push c1, fun j hj => ?_, ⟨a1 ++ #[⟨ps, body.toList, r⟩], ?_⟩,
-      d1.trans (GExt.funs (fg' := (fs'.push ⟨ps, body.toList, r⟩, gs')) ⟨_, Array.push_eq_append⟩ rfl)⟩
+      d1.trans (GExt.funs (fg' := (fs'.push ⟨ps, body.toList, r⟩, gs')) ⟨_, Array.push_eq_append⟩ rfl), rfl⟩
     · have := hc j hj; simp only at this ⊢; rw [e1]; simp; omega
     · rw [e1]; simp
 
@@ -1990,29 +1995,29 @@ theorem callsB_map_rename (f : Nat → Nat) (l : List Instr) : Instr.callsB (l.m
   rw [← renameB_eq, callsB_rename]
 
 theorem Grows.funB {α : Type} {tys : List Ty} {args : List Nat} {b : List Nat → Bld (Array Nat × List Ty × α)}
-    (hb : ∀ ps, Grows I (b ps)) : Grows I (Plan.funB tys args b) := fun ⟨is, n, fs, gs⟩ x s' h ho hc => by
+    (hb : ∀ ps, Grows I (b ps)) : Grows I (Plan.funB tys args b) := fun ⟨is, n, fs, gs, pre⟩ x s' h ho hc => by
   by_cases hk : args.length = tys.length
-  · cases hr : (b (List.range' n tys.length)).run (#[], n + tys.length, fs, gs) with
+  · cases hr : (b (List.range' n tys.length)).run (#[], n + tys.length, fs, gs, fun _ => Pure.pure none) with
     | error _ => simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr,
         err_bind_eq, Functor.map, Except.map] at h
     | ok p =>
-      obtain ⟨⟨r, rtys, x0⟩, body, m, fs1, gs1⟩ := p
-      obtain ⟨o1, c1, ⟨a1, e1⟩, d1⟩ := hb _ _ _ _ hr ho (by simp [Instr.callsB])
+      obtain ⟨⟨r, rtys, x0⟩, body, m, fs1, gs1, pre1⟩ := p
+      obtain ⟨o1, c1, ⟨a1, e1⟩, d1, -⟩ := hb _ _ _ _ hr ho (by simp [Instr.callsB])
       simp only at o1 c1 e1 d1
       by_cases hC : spliceable body = true
       · simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr, hC,
           ok_bind, Functor.map, Except.map] at h
         obtain ⟨-, rfl⟩ := h
-        refine ⟨o1, fun j hj => ?_, ⟨a1, e1⟩, d1⟩
+        refine ⟨o1, fun j hj => ?_, ⟨a1, e1⟩, d1, rfl⟩
         simp only [Array.toList_append, Array.toList_map, callsB_append, callsB_map_rename, List.mem_append] at hj
         rcases hj with hj | hj
         · have := hc j hj; simp only at this; rw [e1]; simp; omega
         · exact c1 j hj
       · have key : ∀ F : Fun, (∀ j ∈ Instr.callsB F.body, j < fs1.size) →
-            GStep I (is, n, fs, gs) (is, n, (addFun fs1 F).2, gs1) := fun F hF _ hc' => by
+            GStep I (is, n, fs, gs, pre) (is, n, (addFun fs1 F).2, gs1, pre) := fun F hF _ hc' => by
           obtain ⟨hO, a2, e2⟩ := addFun_ordered o1 hF
           refine ⟨hO, fun j hj => ?_, ⟨a1 ++ a2, by rw [e2, e1, Array.append_assoc]⟩,
-            d1.trans (GExt.funs (fg' := ((addFun fs1 F).2, gs1)) ⟨a2, e2⟩ rfl)⟩
+            d1.trans (GExt.funs (fg' := ((addFun fs1 F).2, gs1)) ⟨a2, e2⟩ rfl), rfl⟩
           have := hc' j hj; simp only at this ⊢; rw [e2, e1]; simp; omega
         simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr, hC,
           ok_bind, -List.filter_append] at h
@@ -2036,8 +2041,8 @@ theorem funB_builds {α : Type} {fg fg1 : Array Fun × Array Fun} {tys : List Ty
     {args : List Nat} {b : List Nat → Bld (Array Nat × List Ty × α)} {kk : Array Nat × α → Bld (Array Nat)}
     {rs pv xs o out : Array Val} {r : Array Nat} {rtys ctys : List Ty} {x : α} {body : Array Instr}
     (hn : args.length = tys.length) (ha : ∀ who, args.toArray.mapM (reg rs who) = .ok pv)
-    (hrun : (b (List.range' rs.size tys.length)).run (#[], rs.size + tys.length, fg) =
-      .ok ((r, rtys, x), body, (rs ++ pv ++ xs).size, fg1))
+    (hrun : (b (List.range' rs.size tys.length)).run (#[], rs.size + tys.length, fg.1, fg.2, fun _ => Pure.pure none) =
+      .ok ((r, rtys, x), body, (rs ++ pv ++ xs).size, fg1.1, fg1.2, fun _ => Pure.pure none))
     (hbody : ∀ fs gs, Env abi fs gs fg1 → ∀ ws, runB abi fs gs body.toList (rs ++ pv) ws = .ok (rs ++ pv ++ xs, ws))
     (hres : ∀ who, r.mapM (reg (rs ++ pv ++ xs) who) = .ok o) (hfo : Ordered fg.1)
     (hG : Grows I (b (List.range' rs.size tys.length)))
@@ -2048,7 +2053,7 @@ theorem funB_builds {α : Type} {fg fg1 : Array Fun × Array Fun} {tys : List Ty
       ∃ fg', Builds abi I fg2 fg' (kk (r', x)) (rs ++ ys) out) :
     ∃ fg', Builds abi I fg fg' (funB tys args b >>= kk) rs out := by
   obtain ⟨F0, G0⟩ := fg; obtain ⟨F1, G1⟩ := fg1
-  obtain ⟨hord, hcb, hext1, hext2⟩ := hG _ _ _ hrun hfo (by simp [Instr.callsB])
+  obtain ⟨hord, hcb, hext1, hext2, -⟩ := hG _ _ _ hrun hfo (by simp [Instr.callsB])
   simp only at hty hord hcb hext1 hext2 hk
   -- the parameters' values, as a list read under any name
   have ha0 := ha ""
@@ -2155,7 +2160,7 @@ theorem funB_builds {α : Type} {fg fg1 : Array Fun × Array Fun} {tys : List Ty
 /-! ### Table functions (`funT`, `funV`): the parameters and the answer are `tabsRegs`, read back by `tabsAt` -/
 
 theorem pure_inj {α : Type} {x y : α} (h : (Pure.pure x : Bld α) = Pure.pure y) : x = y := by
-  have := congrArg (fun m : Bld α => m.run (#[], 0, #[], #[])) h
+  have := congrArg (fun m : Bld α => m.run (#[], 0, #[], #[], fun _ => Pure.pure none)) h
   simp [StateT.run_pure] at this
   exact (Prod.mk.inj (Except.ok.inj this)).1
 
@@ -2364,11 +2369,11 @@ theorem Grows.funV {n : Nat} {X : Cols} {Ts : List TabB} {b : Nat → Cols → L
 
 /-! ### `Grows` of the recipes on the primitives (`Plan.lean`'s builders, `EmitC`'s keys, gather and `asc`) -/
 
-theorem Grows.emit1 {i : Instr} (hi : i.calls = []) : Grows I (Plan.emit1 i) := fun ⟨is, n, fs, gs⟩ x s' h => by
-  have : (Plan.emit1 i).run (is, n, fs, gs) = .ok (n, (is.push i, n + 1, fs, gs)) := rfl
+theorem Grows.emit1 {i : Instr} (hi : i.calls = []) : Grows I (Plan.emit1 i) := fun ⟨is, n, fs, gs, pre⟩ x s' h => by
+  have : (Plan.emit1 i).run (is, n, fs, gs, pre) = .ok (n, (is.push i, n + 1, fs, gs, pre)) := rfl
   rw [this] at h
   obtain ⟨-, rfl⟩ := Except.ok.inj h |> Prod.mk.inj
-  exact GStep.push _ _ _ _ _ _ (by simp [hi])
+  exact GStep.push _ _ _ _ _ _ _ (by simp [hi])
 
 theorem Grows.lit (v : Val) : Grows I (Plan.lit v) := Grows.emit1 rfl
 
@@ -2532,7 +2537,8 @@ theorem funT_builds {P : TabB → Prop} {fg fg1 : Array Fun × Array Fun} {Ts : 
     (hUs : tabsAt Ts (List.range' rs.size A.length) = Pure.pure (Us, []))
     (hB : BuildsAt abi fg fg1 (b Us >>= answerRegs P) (rs ++ pv) o #[]) (hfo : Ordered fg.1)
     (hb : ∀ Ts', Grows I (b Ts'))
-    (hty : ∀ U body xs R rtys, (b Us).run (#[], rs.size + A.length, fg) = .ok (U, body, (rs ++ pv ++ xs).size, fg1) →
+    (hty : ∀ U body xs R rtys, (b Us).run (#[], rs.size + A.length, fg.1, fg.2, fun _ => Pure.pure none) =
+        .ok (U, body, (rs ++ pv ++ xs).size, fg1.1, fg1.2, fun _ => Pure.pure none) →
       P U → tabsRegs [U] = Pure.pure R → tysTab U = Pure.pure rtys → ∀ is, cloTys fg1.1 fg1.2 is body rs.size
         R.toArray rtys ((readsB rs.size body.toList ++ R.toArray.toList).filter (· < rs.size)).eraseDups = .ok ctys)
     (hk : ∀ U, P U → ∀ (fg2 : Array Fun × Array Fun) (R' : Array Nat) (V : TabB) (ys : Array Val),
@@ -2546,7 +2552,7 @@ theorem funT_builds {P : TabB → Prop} {fg fg1 : Array Fun × Array Fun} {Ts : 
   -- the body's run, its answer `U` and its instructions, read off `hB`
   obtain ⟨body, xs, r, hrB, hbody, hres⟩ := hB
   rw [hpv, Array.empty_append, StateT.run_bind] at hrB
-  rcases hU : (b Us).run (#[], rs.size + A.length, fg) with e | ⟨U, s⟩
+  rcases hU : (b Us).run (#[], rs.size + A.length, fg.1, fg.2, fun _ => Pure.pure none) with e | ⟨U, s⟩
   · rw [hU] at hrB; cases hrB
   rw [hU, ok_bind] at hrB
   obtain ⟨R, rtys, g1, g2, -, g4⟩ := tab_spec U
@@ -2584,8 +2590,8 @@ theorem funV_builds {P : TabB → Prop} {fg fg1 : Array Fun × Array Fun} {n : N
     (hUs : tabsAt (⟨n, X, []⟩ :: Ts) (List.range' rs.size A.length) = Pure.pure (T :: Us, []))
     (hB : BuildsAt abi fg fg1 (b T.n T.key Us >>= answerRegs P) (rs ++ pv) o #[]) (hfo : Ordered fg.1)
     (hb : ∀ n X Ts, Grows I (b n X Ts))
-    (hty : ∀ U body xs R rtys, (b T.n T.key Us).run (#[], rs.size + A.length, fg) =
-        .ok (U, body, (rs ++ pv ++ xs).size, fg1) →
+    (hty : ∀ U body xs R rtys, (b T.n T.key Us).run (#[], rs.size + A.length, fg.1, fg.2, fun _ => Pure.pure none) =
+        .ok (U, body, (rs ++ pv ++ xs).size, fg1.1, fg1.2, fun _ => Pure.pure none) →
       P U → tabsRegs [U] = Pure.pure R → tysTab U = Pure.pure rtys → ∀ is, cloTys fg1.1 fg1.2 is body rs.size
         R.toArray rtys ((readsB rs.size body.toList ++ R.toArray.toList).filter (· < rs.size)).eraseDups = .ok ctys)
     (hk : ∀ U, P U → ∀ (fg2 : Array Fun × Array Fun) (R' : Array Nat) (V : TabB) (ys : Array Val),
@@ -2612,34 +2618,34 @@ theorem useTyB_append (fs : Array Fun) (a : Nat) : ∀ l₁ l₂ : List Instr,
     every register below `m` that `js` reads, a reader in `js` types under any functions extending the run's: what
     `cloTys` needs of a body closing over the registers below `m` (`Typed.cloTys`). -/
 def Typed {α : Type} (m : Nat) (Q : α → Prop) (b : Bld α) : Prop :=
-  ∀ is n fs gs x s', m ≤ n → b.run (is, n, fs, gs) = .ok (x, s') → ∃ js fa, s'.1 = is ++ js ∧
+  ∀ is n fs gs pre x s', m ≤ n → b.run (is, n, fs, gs, pre) = .ok (x, s') → ∃ js fa, s'.1 = is ++ js ∧
     s'.2.2.1 = fs ++ fa ∧ n ≤ s'.2.1 ∧ Q x ∧
       ∀ y, ∀ a ∈ readsB m js.toList, a < m → ∃ t, useTyB (s'.2.2.1 ++ y) a js.toList = some t
 
 theorem Typed.pure {α : Type} {m : Nat} {Q : α → Prop} {x : α} (hx : Q x) : Typed m Q (Pure.pure x : Bld α) :=
-    fun is n fs gs y s' _ h => by
+    fun is n fs gs pre y s' _ h => by
   simp [StateT.run_pure] at h
   obtain ⟨rfl, rfl⟩ := h
   exact ⟨#[], #[], by simp, by simp, Nat.le_refl _, hx, fun _ a ha => by simp [readsB] at ha⟩
 
 theorem Typed.throw {α : Type} {m : Nat} {Q : α → Prop} (e : BErr) : Typed m Q (throwThe BErr e : Bld α) :=
-    fun is n fs gs x s' _ h => by
+    fun is n fs gs pre x s' _ h => by
   simp [throwThe, MonadExceptOf.throw, Functor.map, Except.map] at h
 
 theorem Typed.mono {α : Type} {m : Nat} {Q Q' : α → Prop} {b : Bld α} (hb : Typed m Q b) (hq : ∀ x, Q x → Q' x) :
-    Typed m Q' b := fun is n fs gs x s' hm h => by
-  obtain ⟨js, fa, e, f, l, q, t⟩ := hb is n fs gs x s' hm h
+    Typed m Q' b := fun is n fs gs pre x s' hm h => by
+  obtain ⟨js, fa, e, f, l, q, t⟩ := hb is n fs gs pre x s' hm h
   exact ⟨js, fa, e, f, l, hq x q, t⟩
 
 theorem Typed.bind {α β : Type} {m : Nat} {Q : α → Prop} {R : β → Prop} {b : Bld α} {f : α → Bld β}
     (hb : Typed m Q b) (hf : ∀ a, Q a → Typed m R (f a)) : Typed m R (b >>= f) :=
-    fun is n fs gs x s' hm h => by
+    fun is n fs gs pre x s' hm h => by
   rw [StateT.run_bind] at h
-  obtain ⟨⟨a, ⟨is1, n1, fs1, gs1⟩⟩, h₁, h₂⟩ := bind_ok h
-  obtain ⟨js1, fa1, e1, f1, l1, q1, t1⟩ := hb _ _ _ _ _ _ hm h₁
+  obtain ⟨⟨a, ⟨is1, n1, fs1, gs1, pre1⟩⟩, h₁, h₂⟩ := bind_ok h
+  obtain ⟨js1, fa1, e1, f1, l1, q1, t1⟩ := hb _ _ _ _ _ _ _ hm h₁
   simp only at e1 f1 l1
   subst e1 f1
-  obtain ⟨js2, fa2, e2, f2, l2, q2, t2⟩ := hf a q1 _ _ _ _ _ _ (by omega) h₂
+  obtain ⟨js2, fa2, e2, f2, l2, q2, t2⟩ := hf a q1 _ _ _ _ _ _ _ (by omega) h₂
   refine ⟨js1 ++ js2, fa1 ++ fa2, by rw [e2, Array.append_assoc], by rw [f2, Array.append_assoc],
     by omega, q2, fun y a ha hlt => ?_⟩
   rw [Array.toList_append, readsB_append] at ha
@@ -2666,7 +2672,7 @@ theorem Typed.mapM {α β : Type} {m : Nat} {Q : β → Prop} {f : α → Bld β
 
 /-- Emitting `i`, whose every read below `m` its own reader types (under any functions). -/
 theorem Typed.emit {m : Nat} {i : Instr} (hi : ∀ fs, ∀ a ∈ reads m i, a < m → ∃ t, useTy fs a i = some t)
-    (nres : Nat) : Typed m (fun r => ∀ a ∈ r, m ≤ a) (Plan.emit i nres) := fun is n fs gs x s' hm h => by
+    (nres : Nat) : Typed m (fun r => ∀ a ∈ r, m ≤ a) (Plan.emit i nres) := fun is n fs gs pre x s' hm h => by
   rw [emit_run] at h
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
   refine ⟨#[i], #[], rfl, by simp, by simp, fun a ha => ?_, fun y a ha hlt => ?_⟩
@@ -2787,15 +2793,15 @@ theorem Typed.funBOf {α : Type} {m : Nat} {S : List Nat} {Q : Array Nat × List
       Typed m (fun x : Array Nat × List Ty × α => (∀ a ∈ x.1, m ≤ a ∨ a ∈ S) ∧ Q x) (b ps)) :
     Typed m (fun x : Array Nat × α => (∀ a ∈ x.1, m ≤ a ∨ a ∈ S) ∧ ∃ r rtys, Q (r, rtys, x.2) ∧ r.size = x.1.size)
       (Plan.funB tys args b) := by
-  intro is n fs gs x s' hm h
+  intro is n fs gs pre x s' hm h
   by_cases hk : args.length = tys.length
-  · cases hr : (b (List.range' n tys.length)).run (#[], n + tys.length, fs, gs) with
+  · cases hr : (b (List.range' n tys.length)).run (#[], n + tys.length, fs, gs, fun _ => Pure.pure none) with
     | error _ => simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr,
         err_bind_eq, Functor.map, Except.map] at h
     | ok p =>
-      obtain ⟨⟨r, rtys, x0⟩, body, n1, fs1, gs1⟩ := p
+      obtain ⟨⟨r, rtys, x0⟩, body, n1, fs1, gs1, pre1⟩ := p
       obtain ⟨js, fa, e1, f1, l1, ⟨q1, q2⟩, t1⟩ :=
-        hb _ (fun p hp => by simp [List.mem_range'] at hp; omega) (by simp) _ _ _ _ _ _ (by omega) hr
+        hb _ (fun p hp => by simp [List.mem_range'] at hp; omega) (by simp) _ _ _ _ _ _ _ (by omega) hr
       simp only [Array.empty_append] at e1 f1 l1
       subst e1 f1
       by_cases hC : spliceable body = true
@@ -2886,13 +2892,15 @@ theorem Typed.funB {α : Type} {m : Nat} {Q : Array Nat × List Ty × α → Pro
 /-- `funT_builds`' `hty` of a `Typed` body: every register below `rs.size` it closes over is read by an instruction
     that types it, or is a slot of its answer (`tysTab`), so `cloTys` never reaches the enclosing block. -/
 theorem Typed.cloTys {fg fg1 : Array Fun × Array Fun} {b : Bld TabB} {Q : TabB → Prop} {k : Nat} {rs : Array Val}
-    (hT : Typed rs.size Q b) : ∃ ctys, ∀ U body n' R rtys, b.run (#[], rs.size + k, fg) = .ok (U, body, n', fg1) →
+    (hT : Typed rs.size Q b) : ∃ ctys, ∀ U body n' R rtys,
+      b.run (#[], rs.size + k, fg.1, fg.2, fun _ => Pure.pure none) = .ok (U, body, n', fg1.1, fg1.2, fun _ => Pure.pure none) →
       tabsRegs [U] = Pure.pure R → tysTab U = Pure.pure rtys → ∀ is, Plan.cloTys fg1.1 fg1.2 is body rs.size
         R.toArray rtys ((readsB rs.size body.toList ++ R.toArray.toList).filter (· < rs.size)).eraseDups = .ok ctys := by
-  by_cases hr : ∃ U body n' R rtys, b.run (#[], rs.size + k, fg) = .ok (U, body, n', fg1) ∧
+  by_cases hr : ∃ U body n' R rtys,
+      b.run (#[], rs.size + k, fg.1, fg.2, fun _ => Pure.pure none) = .ok (U, body, n', fg1.1, fg1.2, fun _ => Pure.pure none) ∧
       tabsRegs [U] = Pure.pure R ∧ tysTab U = Pure.pure rtys
   · obtain ⟨U, body, n', R, rtys, h, hR, hy⟩ := hr
-    obtain ⟨js, fa, e, -, -, -, t⟩ := hT _ _ _ _ _ _ (by omega) h
+    obtain ⟨js, fa, e, -, -, -, t⟩ := hT _ _ _ _ _ _ _ (by omega) h
     simp only [Array.empty_append] at e
     subst e
     obtain ⟨A, Y, g1, g2, g3, -⟩ := tab_spec U
@@ -2913,7 +2921,7 @@ theorem Typed.cloTys {fg fg1 : Array Fun × Array Fun} {b : Bld TabB} {Q : TabB 
     refine ⟨ts, fun U' body' n'' R' rtys' h' hR' hy' is => ?_⟩
     rw [h] at h'
     simp only [Except.ok.injEq, Prod.mk.injEq] at h'
-    obtain ⟨rfl, rfl, -, -⟩ := h'
+    obtain ⟨rfl, rfl, -, -, -, -⟩ := h'
     obtain rfl := pure_inj (hR.symm.trans hR')
     obtain rfl := pure_inj (hy.symm.trans hy')
     exact hts is
@@ -2972,8 +2980,8 @@ theorem Typed.emitGe {m : Nat} {i : Instr} (hi : ∀ a ∈ reads m i, m ≤ a) (
 
 /-- `Typed.emit` of one register: a read below `m` its own reader types. -/
 theorem Typed.emit1Of {m : Nat} {i : Instr} (hi : ∀ fs, ∀ a ∈ reads m i, a < m → ∃ t, useTy fs a i = some t) :
-    Typed m (fun r => m ≤ r) (Plan.emit1 i) := fun is n fs gs x s' hm h => by
-  have : (Plan.emit1 i).run (is, n, fs, gs) = .ok (n, (is.push i, n + 1, fs, gs)) := rfl
+    Typed m (fun r => m ≤ r) (Plan.emit1 i) := fun is n fs gs pre x s' hm h => by
+  have : (Plan.emit1 i).run (is, n, fs, gs, pre) = .ok (n, (is.push i, n + 1, fs, gs, pre)) := rfl
   rw [this] at h
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
   refine ⟨#[i], #[], rfl, by simp, by simp, hm, fun y a ha hlt => ?_⟩
@@ -3059,15 +3067,15 @@ local macro "typed" : tactic => `(tactic| repeat' first
 local macro "ge" : tactic => `(tactic| all_goals first | omega | assumption | (simp <;> omega) | (simp [reads] <;> omega) | (simp_all <;> omega))
 
 theorem block_typed {m : Nat} {b : Bld (Array Nat)} (hb : Typed m (fun r => ∀ a ∈ r, m ≤ a) b)
-    {is : Array Instr} {n : Nat} {fs gs : Array Fun} {x : List Instr × Array Nat}
-    {s' : Array Instr × Nat × Array Fun × Array Fun} (hm : m ≤ n) (h : (block b).run (is, n, fs, gs) = .ok (x, s')) :
+    {is : Array Instr} {n : Nat} {fs gs : Array Fun} {pre : Pre} {x : List Instr × Array Nat}
+    {s' : Array Instr × Nat × Array Fun × Array Fun × Pre} (hm : m ≤ n) (h : (block b).run (is, n, fs, gs, pre) = .ok (x, s')) :
     s'.1 = is ∧ s'.2.1 = n ∧ (∃ fa, s'.2.2.1 = fs ++ fa) ∧ (∀ a ∈ x.2, m ≤ a) ∧
       ∀ y, ∀ a ∈ readsB m x.1, a < m → ∃ t, useTyB (s'.2.2.1 ++ y) a x.1 = some t := by
-  cases hr : b.run (#[], n, fs, gs) with
+  cases hr : b.run (#[], n, fs, gs, pre) with
   | error e => rw [block_err hr] at h; cases h
   | ok p =>
-    obtain ⟨r, is', n', fs', gs'⟩ := p
-    obtain ⟨js, fa, e, f, -, q, t⟩ := hb #[] n fs gs r (is', n', fs', gs') hm hr
+    obtain ⟨r, is', n', fs', gs', pre'⟩ := p
+    obtain ⟨js, fa, e, f, -, q, t⟩ := hb #[] n fs gs pre r (is', n', fs', gs', pre') hm hr
     simp only [Array.empty_append] at e f
     subst e f
     rw [block_ok hr] at h
@@ -3076,17 +3084,17 @@ theorem block_typed {m : Nat} {b : Bld (Array Nat)} (hb : Typed m (fun r => ∀ 
 
 theorem Typed.ite {m : Nat} {c : Nat} {t e : Bld (Array Nat)} (hc : m ≤ c) (ht : Typed m (fun r => ∀ a ∈ r, m ≤ a) t)
     (he : Typed m (fun r => ∀ a ∈ r, m ≤ a) e) : Typed m (fun r => ∀ a ∈ r, m ≤ a) (Plan.ite c t e) :=
-    fun is n fs gs x s' hm h => by
-  cases h1 : (Plan.block t).run (is, n, fs, gs) with
+    fun is n fs gs pre x s' hm h => by
+  cases h1 : (Plan.block t).run (is, n, fs, gs, pre) with
   | error _ => simp only [Plan.ite, StateT.run_bind, h1, err_bind_eq] at h; cases h
   | ok p1 =>
-    obtain ⟨⟨ti, rt⟩, is₁, n₁, fs₁, gs₁⟩ := p1
+    obtain ⟨⟨ti, rt⟩, is₁, n₁, fs₁, gs₁, pre₁⟩ := p1
     obtain ⟨e1, e2, ⟨a1, ea1⟩, q1, t1⟩ := block_typed ht hm h1
     simp only at e1 e2 ea1 q1 t1; subst e1 e2
-    cases h2 : (Plan.block e).run (is₁, n₁, fs₁, gs₁) with
+    cases h2 : (Plan.block e).run (is₁, n₁, fs₁, gs₁, pre₁) with
     | error _ => simp only [Plan.ite, StateT.run_bind, h1, h2, ok_bind, err_bind_eq] at h; cases h
     | ok p2 =>
-      obtain ⟨⟨ei, re⟩, is₂, n₂, fs₂, gs₂⟩ := p2
+      obtain ⟨⟨ei, re⟩, is₂, n₂, fs₂, gs₂, pre₂⟩ := p2
       obtain ⟨e1, e2, ⟨a2, ea2⟩, q2, t2⟩ := block_typed he hm h2
       simp only at e1 e2 ea2 q2 t2; subst e1 e2
       by_cases hs : rt.size = re.size
@@ -3553,7 +3561,7 @@ theorem Builds.bindF {fg fg1 : Array Fun × Array Fun} {b : Bld (Array Nat)} {k 
   obtain ⟨js2, xs2, r2, hr2, hs2, hm2⟩ := hk' (is ++ js0)
   refine ⟨js0 ++ js2, xs0 ++ xs2, r2, ?_, fun fs gs hE ws => ?_, fun who => by simpa [Array.append_assoc] using hm2 who⟩
   · rw [StateT.run_bind, hF0 is]
-    show (k r0).run (is ++ js0, (rs ++ xs0).size, fg1) = _
+    show (k r0).run (is ++ js0, (rs ++ xs0).size, fg1.1, fg1.2, fun _ => Pure.pure none) = _
     rw [hr2]; simp [Array.append_assoc]
   · rw [Array.toList_append, runB_append, hs0 fs gs (Env.mono ⟨a2, ha2⟩ hb2 hE) ws, ok_bind]
     simpa [Array.append_assoc] using hs2 fs gs hE ws
