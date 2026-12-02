@@ -184,7 +184,6 @@ rel_program defCallCite where
     -- a compound argument `N(S)` and a `𝟙`: the premises of `slides` are the rows `upN` and `idN`, stated at the
     -- citation's objects `Obj.inst ts [N(A), …] A'` where the rows read the caller's `N(A)` (`objNorm`)
     theorem slides(Ta : A ⟶ A', Tb : B ⟶ B', X : A' ⟶ B', Y : A' ⟶ B', X' : A ⟶ B, Y' : A ⟶ B) if Ta X ⊑ X' Tb, Ta Y ⊑ Y' Tb then Ta (X ∪ Y) ⊑ (X' ∪ Y') Tb by Rel.Lang.Tm.union_slides_den
-    theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den
     theorem upN(S : A ⟶ B) : N(S) up ⊑ up N(S) := calc
       N(S) up
         ⊑ := upLax(S)
@@ -216,7 +215,7 @@ rel_program defCallCite where
       N(R S ∪ T)°
 
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
-/-- error: line 228, col 5: sqUnder: step at line 231, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le
+/-- error: line 227, col 5: sqUnder: step at line 230, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1))).le
   (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0)), not (Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1)))).le
   (Tm.den ρ ((Tm.var 0).comp (Tm.var 0))); no part of the step is the cited law (1/2 factors, 0 contexts:[]) -/
 #guard_msgs in
@@ -232,7 +231,7 @@ rel_program defCallTwice where
 
 -- A declared relator with composition and monotonicity still needs converse and identity.
 
-/-- error: line 240, col 5: `W` is the relator of `obj W` only with its laws (AOP §5.1) proved, and no theorem row states `W(R°) = W(R)°`; `W(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ W(𝟙)`, `ran(c) W(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
+/-- error: line 239, col 5: `W` is the relator of `obj W` only with its laws (AOP §5.1) proved, and no theorem row states `W(R°) = W(R)°`; `W(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ W(𝟙)`, `ran(c) W(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorLaws where
@@ -241,7 +240,7 @@ rel_program objRelatorLaws where
     theorem pComp(R : B ⟶ C, S : C ⟶ D) : W(R S) = W(R) W(S) by Rel.Lang.Tm.pComp_den
     theorem pMono(R : B ⟶ C, S : B ⟶ C) if R ⊑ S then W(R) ⊑ W(S) by Rel.Lang.Tm.pMono_den
 
-/-- error: line 249, col 5: `W` at line 249 is the relator of `obj W` at line 248: its type is [B] ⟶ C, and the relator of its parameters' types is W(B) ⟶ W(C) -/
+/-- error: line 248, col 5: `W` at line 248 is the relator of `obj W` at line 247: its type is [B] ⟶ C, and the relator of its parameters' types is W(B) ⟶ W(C) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where

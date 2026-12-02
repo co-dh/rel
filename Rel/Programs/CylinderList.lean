@@ -6,7 +6,7 @@ import Rel.Lang.Laws.AopA6_TreeTip
 import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA5_6_ListCombinators
 import Rel.Programs.Aop.A5_7
-import Rel.Lang.Laws.AopS2_30
+import Rel.Programs.Aop.S2_30
 import Rel.Lang.Laws.AopA10_3_Tardy
 import Rel.Programs.Aop.S2_10
 import Rel.Programs.Aop.A5_2
@@ -16,7 +16,7 @@ import Rel.Programs.Aop.A5_2
 
 namespace Rel.Programs
 
-open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopA5_7 Rel.Programs.aopS2_10 Rel.Programs.aopA5_2 in
+open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopA5_7 Rel.Programs.aopS2_10 Rel.Programs.aopS2_30 Rel.Programs.aopA5_2 in
 rel_program cylinderList where
     obj ℕ = 0…40                                                       -- the squares and their sums, non-negative
     -- restated: `open` brings listFix's rows (`al = α`, p.179, and the L⁺ laws) but not its objects
@@ -64,8 +64,7 @@ rel_program cylinderList where
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
     -- `recipInter` with `R°° = R`, which the elaborator applies to a written term but not to a citation's argument
     theorem recipMeetConv(R : A ⟶ B, S : B ⟶ A) : (R ∩ S°)° = R° ∩ S by Rel.Lang.Tm.recipMeetConv_den
-    theorem meetComm(R : A ⟶ B, S : A ⟶ B) : R ∩ S = S ∩ R by Rel.Lang.Tm.meetComm_den
-    theorem compMono(T : A ⟶ B, R : B ⟶ D, S : B ⟶ D) if R ⊑ S then T R ⊑ T S by Rel.Lang.Tm.compMono_den
+    theorem neLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
 
     -- the relator laws of the restated `L⁺`, listFix's
     theorem plusComp(R : A ⟶ B, S : B ⟶ D) : L⁺(R S) = L⁺(R) L⁺(S) := calc
@@ -102,7 +101,6 @@ rel_program cylinderList where
       𝟙
     -- `movesLax` by `lamLax` at `G = N(S)`, `φ = ψ = up ∪ 𝟙 ∪ down`: its premises from `listFix`'s `upLax`, `downLax`
     theorem movesTotal : dom(Λ(up ∪ 𝟙 ∪ down)) = 𝟙 by Rel.Lang.Tm.movesTotal_den
-    theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den
     theorem upN(S : A ⟶ B) : N(S) up ⊑ up N(S) := calc
       N(S) up
         ⊑ := upLax(S)
@@ -210,8 +208,6 @@ rel_program cylinderList where
       C(A) C(B)
         = := lpCompR(𝟙, A, B)
       C(A B)
-    theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.Tm.meetLe_den
-    theorem divCompLe(R : A ⟶ G, S : B ⟶ G) : (R / S) S ⊑ R by Rel.Lang.Tm.div_comp_le_den
     theorem unionTotal : dom(union) = 𝟙 by Rel.Lang.Tm.unionSetTotal_den
 
     -- each member of a `P(S)`-image is an `S`-image of a member: the first half of Egli-Milner

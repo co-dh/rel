@@ -538,23 +538,6 @@ theorem Tm.cpTotal_den {A B : Obj} (ρ : Val) :
   have hz' := (Tm.toSet_iff ρ _ _ z).2 hz
   exact ⟨e, z, hz', (show x = y from e) ▸ hz'⟩
 
-/-- `R ∩ S ⊑ R`. -/
-theorem Tm.meetLe_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Core.Rel.le (Tm.den ρ (R.meet S)) (Tm.den ρ R) :=
-  Core.Rel.inter_le_left _ _
-
-/-- `(R ∩ S°)° = R° ∩ S`. -/
-theorem Tm.recipMeetConv_den {A B : Obj} {R : Tm A B} {S : Tm B A} (ρ : Val) :
-    Tm.den ρ (R.meet S.conv).conv = Tm.den ρ (R.conv.meet S) := rfl
-
-/-- `R ∩ S = S ∩ R`. -/
-theorem Tm.meetComm_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Tm.den ρ (R.meet S) = Tm.den ρ (S.meet R) :=
-  Core.Rel.ext fun _ _ => and_comm
-
-/-- `R ⊑ S ⟹ T R ⊑ T S`. -/
-theorem Tm.compMono_den {A B C : Obj} {T : Tm A B} {R S : Tm B C} (ρ : Val) (h : R.den ρ ⊑ S.den ρ) :
-    Core.Rel.le (Tm.den ρ (T.comp R)) (Tm.den ρ (T.comp S)) :=
-  Core.Rel.le_iff.2 fun a c ⟨b, h₁, h₂⟩ => ⟨b, h₁, Core.Rel.le_iff.1 h b c h₂⟩
-
 /-- The image of the partial algebra supplies the unique possible result of its power relator. -/
 theorem Tm.alImage_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os oa : List Obj}
     (ρ : Val) :

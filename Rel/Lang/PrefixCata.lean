@@ -174,13 +174,13 @@ rel_program citeSibling where
 #check citeSibling.proof.fromSibling
 #check citeSibling.proof.fromHypothesis
 
-/-- error: line 185, col 5: blocked: step at line 188, col 7: Rel.Lang.citeMissingPremise.proof.given requires the premise Tm.den ((ρ.bind 0 (Tm.den ρ Tm.zero)).bind 1 (Tm.den ρ Tm.zero)) (Tm.var 0) =
-  Tm.den ((ρ.bind 0 (Tm.den ρ Tm.zero)).bind 1 (Tm.den ρ Tm.zero)) (Tm.var 1), with no matching hypothesis or certified theorem -/
+/-- error: line 185, col 5: blocked: step at line 188, col 7: Rel.Lang.citeMissingPremise.proof.given requires the premise Tm.den ((ρ.bind 0 (Tm.den ρ Tm.zero)).bind 1 (Tm.den ρ (Tm.zero.meet Tm.zero))) (Tm.var 0) =
+  Tm.den ((ρ.bind 0 (Tm.den ρ Tm.zero)).bind 1 (Tm.den ρ (Tm.zero.meet Tm.zero))) (Tm.var 1), with no matching hypothesis or certified theorem -/
 #guard_msgs in
 rel_program citeMissingPremise where
     obj N = 0…3
     x : N ⟶ N ≜ 𝟘
-    y : N ⟶ N ≜ x
+    y : N ⟶ N ≜ x ∩ x   -- not `x`: the premise `𝟘 = 𝟘` would be the prelude's `idComm(𝟘)`
     theorem given(R : N ⟶ N, S : N ⟶ N) if R = S then R = S by hypId
     theorem blocked : x = y := calc
       x
