@@ -17,7 +17,7 @@ rel_program aopA6_6e_Quicksort where
     theorem checkPerm(R : A ⟶ A) : check'(R) ((perm×𝟙)×perm) = ((perm×𝟙)×perm) check'(R) by Rel.Lang.Tm.checkPerm_den  -- Freyd.Alg.RelSet.Sort.check'_perm, 06-recursive.typ:390
     -- p.155 base(a) = ([], a, [])
     base : A ⟶ ([A]×A)×[A] ≜ ⟨⟨nil,𝟙⟩,nil⟩
-    theorem splitBase(R : A ⟶ A) : base ⊑ τ perm join° check'(R) by Rel.Lang.Tm.splitBase_den  -- Freyd.Alg.RelSet.Sort.split_base, 06-recursive.typ:422
+    theorem splitBase(R : A ⟶ A) : base ⊑ τ elems perm join° check'(R) by Rel.Lang.Tm.splitBase_den  -- Freyd.Alg.RelSet.Sort.split_base, 06-recursive.typ:422
 
 -- not ported: flatten_ordered (06-recursive.typ:354), quicksort (342): element ∀ over `tree A` (`flatten`, `inordered`, `check`, `fork` are folds over the recursive datatype `tree A ::= null | fork(tree A, A, tree A)`, which rel does not have)
 -- not ported: check_flatten (366), split_proviso (401): `flatten`/`check`/`fork` are over `tree A`

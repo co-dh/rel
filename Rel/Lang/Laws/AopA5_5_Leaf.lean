@@ -94,18 +94,6 @@ theorem Tm.relCata_pair_beta_den {A B C : Obj} {R : Tm A B} {S : Tm A C} (ρ : V
   · obtain ⟨c, hc⟩ := eS a
     exact ⟨(b, c), ⟨hr, hc⟩, rfl⟩
 
-/-- `Λ(T) ∋ = T` where `Λ(T)` is defined everywhere (`dom(Λ(T)) = 𝟙`, `Map f` of the freyd statement). -/
-theorem Tm.lam_mem_den {A B : Obj} {T : Tm A B} (ρ : Val)
-    (h : (Tm.dom (Tm.lam T)).den ρ = (Tm.id (A := A)).den ρ) :
-    (Tm.comp (Tm.lam T) Tm.mem).den ρ = T.den ρ := by
-  have eL := Tm.entire_of_dom h
-  funext a b
-  refine propext ⟨?_, fun hT => ?_⟩
-  · rintro ⟨ys, hys, hb⟩
-    exact (((lamDen_iff _ _ _).1 hys).2 b).1 hb
-  · obtain ⟨ys, hys⟩ := eL a
-    exact ⟨ys, hys, (((lamDen_iff _ _ _).1 hys).2 b).2 hT⟩
-
 /-- The fork of two folds is a homomorphism `[nil, snoc] → [⟨e,e'⟩, ⟨⟨π₁π₁,π₂⟩S, ⟨π₁π₂,π₂⟩S'⟩]`: banana split
     rewrites the fork as one fold, whose unrolling is `relCata_mapAlg_cancel_den`. -/
 theorem Tm.pair_relCata_hom_den {E V W : Obj} {e : Tm .one V} {e' : Tm .one W} {S : Tm (.prod V E) V}

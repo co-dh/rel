@@ -5,12 +5,12 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA8_3 where
-    theorem sortCompMinLLe(C : [A] ⟶ [A], Q : A ⟶ A) if C ⊑ 𝟙 then Λ(∋)° C Λ(∋) est(Q) ⊑ est(Q) by Rel.Lang.Tm.sortCompMinLLe_den
-    theorem sortCompThinLLe(X : B ⟶ [A], C : [A] ⟶ [A], S : [A] ⟶ [A], Q : A ⟶ A) if C ⊑ 𝟙, C S ⊑ S C then X Λ(∋)° C ((Λ(∋) ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) Λ(∋)°) ∩ S) ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) Λ(∋)° C by Rel.Lang.Tm.sortCompThinLLe_den
+    theorem sortCompMinLLe(C : [A] ⟶ [A], Q : A ⟶ A) if C ⊑ 𝟙 then Λ(∋)° C Λ(∋) elems est(Q) ⊑ elems est(Q) by Rel.Lang.Tm.sortCompMinLLe_den
+    theorem sortCompThinLLe(X : B ⟶ P(A),C : [A] ⟶ [A], S : [A] ⟶ [A], Q : A ⟶ A) if C ⊑ 𝟙, C S ⊑ S C then X Λ(∋)° C ((Λ(∋) ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) Λ(∋)°) ∩ S) ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) Λ(∋)° C by Rel.Lang.Tm.sortCompThinLLe_den
 
--- Forms: `sort(≼) = Λ(∋)° ordered(≼)` (`setify` is `Λ(∋)`, which sorts and drops repeats on an array). The prelude has no
+-- Forms: `sort(≼) = Λ(∋)° ordered(≼)` (`setify` is `Λ(∋) : [A] ⟶ P(A)`), `min(Q) = elems est(Q)`. The prelude has no
 -- `ordered`, `subseq`, `minL`, `thinL`: the two ported rows state the stronger form, `ordered(≼)` any coreflexive `C`,
--- `subseq` any `S` with `C S ⊑ S C` (freyd's `ordered_comp_subseq_le`), `thin(Q)` inline after `X : β ⟶ [α]` (A8_1).
+-- `subseq` any `S` with `C S ⊑ S C` (freyd's `ordered_comp_subseq_le`), `thin(Q)` inline after `X : β ⟶ P(α)` (A8_1).
 -- not ported: bumpFold_eq_singleton_minL (08-thinning.typ:477): `∀`/`∃` over elements, no relation equation
 -- not ported: bumpRel_wrap, bumpRel_cons (08-thinning.typ:440): `bump(Q)` is defined by `match` on the host list; stating it means defining `bump` as a fold of cases, and these two are its defining equations
 -- not ported: le_thinL_iff (08-thinning.typ:446): an `↔` of two conjunctions-- not ported: bumpFold_le_thinL (08-thinning.typ:449): needs `bump(Q)` and `subseq` defined and the covering proof by list induction (`bumpFold_covers`, `subseqP_of_bumpFold`); no list-level fold proof in rel yet

@@ -1,26 +1,21 @@
-import Rel.Lang.Laws.AopS2_10
-import Rel.Lang.Laws.Eunion
+import Rel.Lang.Laws.AopS2_40
 
 /-! # Laws of `Freyd/A4_6.lean` (B&dM §4.6, the power transpose), on the concrete core: `Rel/Programs/Aop/A4_6.lean`
-states each as `theorem <name> … by Rel.Lang.Tm.<name>_den`. `Λ(R)` has an array at `a` only where `R a` is finite, so
-`Λ(R) ∋ = R` carries the premise `dom(Λ(R)) = 𝟙` that freyd's power allegory has for free. -/
+states each as `theorem <name> … by Rel.Lang.Tm.<name>_den`. `Λ(R)` has a set at `a` only where `R a` is finite, so
+`Λ(R) ∋ = R` (`Tm.lam_eps_eq_den`) carries the premise `dom(Λ(R)) = 𝟙` that freyd's power allegory has for free. -/
 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-theorem Tm.lam_comp_mem_den {A B : Obj} {R : Tm A B} (ρ : Val)
-    (h : (Tm.dom (Tm.lam R)).den ρ = (Tm.id (A := A)).den ρ) : (Tm.comp (Tm.lam R) Tm.mem).den ρ = R.den ρ := by
-  have e := Tm.entire_of_dom h
-  simp only [Tm.den]
-  exact Core.Rel.ext fun a b => ⟨fun ⟨ys, hy, hb⟩ => (((lamDen_iff _ a ys).1 hy).2 b).1 hb, fun hr =>
-    let ⟨ys, hys⟩ := e a
-    ⟨ys, hys, (((lamDen_iff _ a ys).1 hys).2 b).2 hr⟩⟩
-
+/-- `Λ(f R) = f Λ(R)` for a map `f`: the array law, then `elems°` after both sides. -/
 theorem Tm.lam_fusion_den {A B D : Obj} {f : Tm D A} {R : Tm A B} (ρ : Val)
     (hf : (Tm.dom f).den ρ = (Tm.id (A := D)).den ρ) (hs : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := A)).den ρ) :
-    (Tm.lam (Tm.comp f R)).den ρ = (Tm.comp f (Tm.lam R)).den ρ := by
+    (Tm.comp f R).setLam.den ρ = (Tm.comp f R.setLam).den ρ := by
+  suffices e : (Tm.lam (Tm.comp f R)).den ρ = (Tm.comp f (Tm.lam R)).den ρ by
+    simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢
+    rw [e, Core.Rel.comp_assoc]
   have ef := Tm.entire_of_dom hf
   have sf := fun_of_simple hs
   simp only [Tm.den]
@@ -36,9 +31,9 @@ theorem Tm.lam_fusion_den {A B D : Obj} {f : Tm D A} {R : Tm A B} (ρ : Val)
 /-- `f Λ(𝟙) = Λ(f)`: the elaborator fuses `Λ(𝟙) E(f)` to `Λ(f)`. -/
 theorem Tm.singleton_natural_den {A B : Obj} {f : Tm A B} (ρ : Val)
     (hf : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ) (hs : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := B)).den ρ) :
-    (Tm.comp f (Tm.lam Tm.id)).den ρ = (Tm.lam f).den ρ := by
+    (Tm.comp f (Tm.id (A := B)).setLam).den ρ = f.setLam.den ρ := by
   have := Tm.lam_fusion_den (R := Tm.id) ρ hf hs
-  simp only [Tm.den, Core.Rel.comp_id] at this ⊢
+  simp only [Tm.setLam, Tm.toSet, Tm.den, Core.Rel.comp_id] at this ⊢
   exact this.symm
 
 end Rel.Lang
