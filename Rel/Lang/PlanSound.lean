@@ -2046,17 +2046,68 @@ theorem nodeSound_mem {B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (fun ρ n x U wx h a b => Tab.mem_holds h wx a b) (Grows.memB B) (fun m => Typed.memBAny B)
     fun hn hcs hx wx hU hfo hkk => memB_builds h63 hU hcs hn hx wx (fun P _ => CanPre.total P) hfo hkk
 
+/-- **`crossB`'s three kernel calls answer where `Vals.cross` did**: its `T = n · m` rows (`crossIx_ok`) make `m ≠ 0`
+    wherever a row exists, so `div` and `mod` by the constant `m` never divide by `0`. -/
+theorem cross_kscan_ok {A B : Obj} {n m Tv : USize} {x : Vals A n} {y : Vals B m} {x' : Vals A Tv} {y' : Vals B Tv}
+    (h : Vals.cross x y = .ok ⟨Tv, x', y'⟩) : ∃ k d r f1 f2, colConst Tv m.toUInt64 = .ok k ∧
+      kscan .div false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (d, f1) ∧
+      kscan .mod false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (r, f2) := by
+  have hT : Tv.toNat = n.toNat * m.toNat := by
+    unfold Vals.cross at h
+    simp only [expandNote] at h
+    split at h
+    · nomatch h
+    cases hc : crossIx n m with
+    | error e => rw [hc] at h; nomatch h
+    | ok c =>
+      obtain ⟨T, iR, iS⟩ := c
+      rw [hc] at h
+      replace h : (ValsB.gather T iR x >>= fun a => ValsB.gather T iS y >>= fun b =>
+        pure (f := Except String) (Sigma.mk (β := fun T => Vals A T × Vals B T) T (a, b))) = .ok ⟨Tv, x', y'⟩ := h
+      cases hx : ValsB.gather T iR x with
+      | error e => rw [hx] at h; nomatch h
+      | ok gx =>
+        cases hy : ValsB.gather T iS y with
+        | error e => rw [hx, hy] at h; nomatch h
+        | ok gy => rw [hx, hy] at h; cases h; exact (crossIx_ok hc).1
+  obtain ⟨md, pk, hk⟩ := colConst_ok Tv m.toUInt64
+  have hkr := colConst_raw hk
+  have hkN := (colConst_plain hk).2
+  have hop : ∀ op : Rel.Kernel.Op, (op = .div ∨ op = .mod) → ∀ i < Tv.toNat, ∀ a,
+      ∃ v, op.eval a (((Enc.foR md pk).raw .i64 Tv)[i]?.getD 0) = .ok v := by
+    intro op hop i hi a
+    have hm : m.toUInt64 ≠ 0 := fun e => by
+      have : m.toNat = 0 := by simpa using congrArg UInt64.toNat e
+      rw [this, Nat.mul_zero] at hT; omega
+    rw [hkr, Array.getElem?_replicate, if_pos hi, Option.getD_some]
+    rcases hop with rfl | rfl <;> simp [Op.eval, hm]
+  have hs : ∀ e ∈ [(.pos : Enc), .foR md pk], (e.raw .i64 Tv).size = Tv.toNat := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro e (rfl | rfl)
+    · simp [Enc.raw]
+    · rw [hkr]; simp
+  have hp : ∀ e ∈ [(.pos : Enc), .foR md pk], hasNul e = false := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro e (rfl | rfl)
+    · rfl
+    · exact hkN
+  obtain ⟨⟨d, f1⟩, hd⟩ := kscan_ok (op := .div) (rev := false) (s := .i64) (t := .i64) (n := Tv) (seg := none)
+    (c := .pos) (cs := [.foR md pk]) (fun _ h => by cases h) hs hp (Rel.Verify.kscanStream_ne (by decide) _ _ _) rfl
+    (fun e he => by simp at he; subst he; exact hop .div (.inl rfl))
+  obtain ⟨⟨r, f2⟩, hr⟩ := kscan_ok (op := .mod) (rev := false) (s := .i64) (t := .i64) (n := Tv) (seg := none)
+    (c := .pos) (cs := [.foR md pk]) (fun _ h => by cases h) hs hp (Rel.Verify.kscanStream_ne (by decide) _ _ _) rfl
+    (fun e he => by simp at he; subst he; exact hop .mod (.inr rfl))
+  exact ⟨_, d, r, f1, f2, hk, hd, hr⟩
+
 /-- **The `⊤` arm**: `V` built closed (`bldSound_top`), `crossB` of the known domain by `V`'s values
     (`crossB_cross_builds`), `canonT` (`canonT_builds`): `Tab.top` of the domain and `V`'s values, `⊤ ≫ V` there
-    (`Tab.top_val_holds`). Its premises: `Vals.cross` and its `canon` succeed on `WF` values, with the three kernel
-    answers `crossB_cross_builds` reads, and the node is `Typed` where `V` is (no lemma: `crossB`'s `fail` reads the
-    count and `V`'s count, both possibly below `m`, two open registers where `TypedE` tracks one). -/
+    (`Tab.top_val_holds`). Its premises: `Vals.cross` and its `canon` succeed on `WF` values (the three kernel
+    answers `crossB_cross_builds` reads are `cross_kscan_ok`), and the node is `Typed` where `V` is (no lemma:
+    `crossB`'s `fail` reads the count and `V`'s count, both possibly below `m`, two open registers where `TypedE`
+    tracks one). -/
 theorem nodeSound_top {A B : Obj} (V : Tm B B) (ih : NodeSound V) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hrun : ∀ {n m : USize} (x : Vals A n) (y : Vals B m), Vals.WF x → Vals.WF y → ∃ Tv x' y',
-      Vals.cross x y = .ok ⟨Tv, x', y'⟩ ∧ (∃ U, Tab.canon (⟨Tv, x', y'⟩ : Tab A B) = .ok U) ∧
-      ∃ k d r f1 f2, colConst Tv m.toUInt64 = .ok k ∧
-        kscan .div false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (d, f1) ∧
-        kscan .mod false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (r, f2))
+      Vals.cross x y = .ok ⟨Tv, x', y'⟩ ∧ ∃ U, Tab.canon (⟨Tv, x', y'⟩ : Tab A B) = .ok U)
     (hTy : ∀ σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D V)) →
       ∀ m D, Typed m (fun _ => True) (nodeB σ D (.top V : Tm A B))) : NodeSound (.top V : Tm A B) := by
   obtain ⟨gtV, TV, bV⟩ := ih
@@ -2080,7 +2131,8 @@ theorem nodeSound_top {A B : Obj} (V : Tm B B) (ih : NodeSound V) (h63 : (2 ^ 63
   obtain ⟨⟨nv, xK⟩, ex⟩ := Option.isSome_iff_exists.1 (show K.dom.isSome by simpa [Rel.Known.shape] using hs)
   have wx : Vals.WF xK := by have := hK.1; rw [ex] at this; exact this
   obtain ⟨XV, eV, wV, rV, bXV⟩ := bldSound_top (bV σ ρ θ R0 hg hσ) okV hB hB
-  obtain ⟨Tv, x', y', hc, ⟨U, hU⟩, k, d, r, f1, f2, hk, hd, hr⟩ := hrun xK XV.val wx wV.2
+  obtain ⟨Tv, x', y', hc, U, hU⟩ := hrun xK XV.val wx wV.2
+  obtain ⟨k, d, r, f1, f2, hk, hd, hr⟩ := cross_kscan_ok hc
   have hU' : Tab.top xK XV.val = .ok U := by unfold Tab.top Tab.cross; rw [hc]; exact hU
   refine ⟨U, by simp only [ex, Option.elim, eV]; exact hU', Tab.cross_wf hU' wx wV.2, fun a b ha _ _ => ?_,
     fun {D rs fg kk out} hR0 hDK hfo hkk => ?_⟩
@@ -2122,10 +2174,7 @@ theorem nodeSound_of
     (hUni : ∀ {A : Obj} {m : USize} (U : Vals A m), NodeSound (.uni U))
     (hrunId : ∀ {A : Obj} {n : USize} (x : Vals A n), Vals.WF x → ∃ U, Tab.idU x = .ok U)
     (hrunTop : ∀ {A B : Obj} {n m : USize} (x : Vals A n) (y : Vals B m), Vals.WF x → Vals.WF y → ∃ Tv x' y',
-      Vals.cross x y = .ok ⟨Tv, x', y'⟩ ∧ (∃ U, Tab.canon (⟨Tv, x', y'⟩ : Tab A B) = .ok U) ∧
-      ∃ k d r f1 f2, colConst Tv m.toUInt64 = .ok k ∧
-        kscan .div false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (d, f1) ∧
-        kscan .mod false .i64 .i64 Tv none [(Tv, .pos), (Tv, k)] [] [] = .ok (r, f2))
+      Vals.cross x y = .ok ⟨Tv, x', y'⟩ ∧ ∃ U, Tab.canon (⟨Tv, x', y'⟩ : Tab A B) = .ok U)
     (hTopT : ∀ {A B : Obj} (V : Tm B B) σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D V)) →
       ∀ m D, Typed m (fun _ => True) (nodeB σ D (.top V : Tm A B)))
     (hrunOl : ∀ {A B : Obj} {n : USize} (x : Vals (.prod A B) n), Vals.WF x → ∃ U, Tab.outl x = .ok U)
