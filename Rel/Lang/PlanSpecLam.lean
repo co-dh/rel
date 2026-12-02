@@ -2451,7 +2451,7 @@ theorem foldElse_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab
     intro P el S Q El fg rs kk out _
     exact @hst P el S Q El fg rs kk out
   intro rest rest' P out P' out' R Q O fg rs
-  exact @foldElse_builds_from _ _ _ _ _ _ _ hT h63 hpl hst' hpeel hstep
+  exact @foldElse_builds_from _ _ _ _ _ _ _ _ hT h63 hpl hst' hpeel hstep
     rest rest' P out P' out' R Q O fg rs (by simp [Extends])
 
 /-! ### the step of a fold: `compTB (← pairB ..) s` builds `step` -/
