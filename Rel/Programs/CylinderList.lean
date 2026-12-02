@@ -62,9 +62,7 @@ rel_program cylinderList where
     theorem lamLax(G : D ⟶ A, φ : A ⟶ B, ψ : D ⟶ E, S : E ⟶ B) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamSetLax_den
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(elems est(S)) (elems est(S)) ⊑ union (elems est(S)) by Rel.Lang.Tm.pEst_den
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
-    -- `recipInter` with `R°° = R`, which the elaborator applies to a written term but not to a citation's argument
-    theorem recipMeetConv(R : A ⟶ B, S : B ⟶ A) : (R ∩ S°)° = R° ∩ S by Rel.Lang.Tm.recipMeetConv_den
-    theorem neLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
+    theorem nonEmptyLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.nonEmptyLax_den
 
     -- the relator laws of the restated `L⁺`, listFix's
     theorem plusComp(R : A ⟶ B, S : B ⟶ D) : L⁺(R S) = L⁺(R) L⁺(S) := calc

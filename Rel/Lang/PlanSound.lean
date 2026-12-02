@@ -1888,7 +1888,7 @@ theorem Typed.repathAny {m : Nat} (A : Obj) :
   | .prod a b =>
     intro pre cs; simp only [Plan.repath]
     exact (Typed.repathAny a _ _).bind fun _ _ => (Typed.repathAny b _ _).bind fun _ _ => Typed.pure trivial
-  | .arr b | .set b =>
+  | .arr b | .set b | .nonEmpty b =>
     intro pre cs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Typed.throw _ | exact (Typed.repathAny b _ _).bind fun _ _ => Typed.pure trivial
