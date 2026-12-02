@@ -11,6 +11,7 @@ public import Rel.Lang.Den
 public import Rel.RepSetOps
 public import Rel.Lang.PlanSpecDiv
 public import Rel.Lang.PlanSpecLdivSel
+public import Rel.Lang.PlanSpecInj
 public import Rel.RepBits
 public import Rel.RepTabDiv
 public import Rel.RepTabComp
@@ -1338,6 +1339,100 @@ theorem nodeSound_outr {A B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
   simp only [TabB.regs, Cols.regs_append, r2, List.mapM_cons, hn, List.mapM_append, hx1, hx2]
   rfl
 
+/-- `canonT_builds`' kernel facts hold of every table (`zMax_ok`, `kseen_g`). -/
+theorem CanPre.total {A B : Obj} (P : Tab A B) : CanPre P :=
+  let ⟨z, hz, hzs⟩ := zMax_ok P.n
+  ⟨z, hz, fun _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2⟩
+
+/-- `arrCol` answers an array column's parts: registers among the column's. -/
+theorem Typed.arrCol {m : Nat} (w : String) (X : Cols) (hX : AllGe m (Cols.regs X)) :
+    Typed m (fun r : Nat × Nat × Nat × Cols => m ≤ r.1 ∧ m ≤ r.2.1 ∧ m ≤ r.2.2.1 ∧ AllGe m (Cols.regs r.2.2.2))
+      (Plan.arrCol w X) := by
+  unfold Plan.arrCol; split
+  · exact Typed.pure ⟨hX _ (by simp [Cols.regs, Col.regs]), hX _ (by simp [Cols.regs, Col.regs]),
+      hX _ (by simp [Cols.regs, Col.regs]), fun a ha => hX a (by simp [Cols.regs, Col.regs, ha])⟩
+  · exact Typed.throw _
+
+/-- `memB`'s body after `cellsBoundB`: typed where its count and columns are. -/
+theorem Typed.memTail {m : Nat} (B : Obj) {n mm lo hi : Nat} {f X : Cols} (hn : m ≤ n) (hmm : m ≤ mm)
+    (hlo : m ≤ lo) (hhi : m ≤ hi) (hf : AllGe m (Cols.regs f)) (hX : AllGe m (Cols.regs X)) :
+    Typed m (fun _ => True) (do
+      let (T, G, u) ← Plan.expandB n (← Plan.mapB .sub n hi lo)
+      Plan.canonT ⟨T, ← Plan.gatherCols T G n X,
+        ← Plan.repath B "" (← Plan.gatherCols T (← Plan.mapB .add T (← Plan.gatherB T G n lo) u) mm f)⟩ : Bld TabB) :=
+  (Typed.mapB hn hhi hlo).bind fun w hw => (Typed.expandB hn hw).bind fun r hr => by
+    obtain ⟨T, G, u⟩ := r
+    obtain ⟨hT, -, hu⟩ := hr
+    exact (Typed.gatherCols hT n X hn hX).bind fun _ _ => Typed.gatherB.bind fun g hg =>
+      (Typed.mapB hT hg hu).bind fun a _ => (Typed.gatherCols hT mm f hmm hf).bind fun _ _ =>
+        (Typed.repathAny B _ _).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
+
+/-- `memB`'s body pushes its `gatherB` and its `canonT`: never spliced. -/
+theorem Pushes.memBody (B : Obj) (n : Nat) (X : Cols) : Pushes 2 (do
+    let (mm, lo, hi, f) ← Plan.arrCol "∋" X
+    Plan.cellsBoundB "mem" n mm
+    let (T, G, u) ← Plan.expandB n (← Plan.mapB .sub n hi lo)
+    Plan.canonT ⟨T, ← Plan.gatherCols T G n X,
+      ← Plan.repath B "" (← Plan.gatherCols T (← Plan.mapB .add T (← Plan.gatherB T G n lo) u) mm f)⟩ : Bld TabB) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.arrCol (m := 0) "∋" X fun a _ => z a)) fun r => ?_
+  obtain ⟨mm, lo, hi, f⟩ := r
+  dsimp only
+  refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.cellsBoundB (lv := 0) (z _) (z _))) fun _ => ?_
+  refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.mapB (m := 0) (z _) (z _) (z _))) fun w => ?_
+  refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.expandB (m := 0) (z _) (z _))) fun r => ?_
+  obtain ⟨T, G, u⟩ := r
+  dsimp only
+  refine Pushes.bind (k := 0) (l := 2)
+    (Pushes.typed (Typed.gatherCols (m := 0) (ix := G) (z _) n X (z _) fun a _ => z a)) fun _ => ?_
+  refine Pushes.bind (k := 1) (l := 1) (Pushes.call1 _ _) fun g => ?_
+  refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.mapB (m := 0) (z _) (z _) (z _))) fun a => ?_
+  refine Pushes.bind (k := 0) (l := 1)
+    (Pushes.typed (Typed.gatherCols (m := 0) (ix := a) (z _) mm f (z _) fun a _ => z a)) fun _ => ?_
+  exact Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.repathAny (m := 0) B _ _)) fun _ => Pushes.canonT _
+
+/-- `memB` on cells anywhere: a plan function never spliced (`Pushes.memBody`), its body typed on its parameters. -/
+theorem Typed.memBAny {m : Nat} (B : Obj) (n : Nat) (X : Cols) : Typed m (fun _ => True) (Plan.memB B n X) := by
+  unfold Plan.memB Plan.funV
+  refine (Typed.funTNS (fun Us hU => ?_) fun Us n' fg U s' h => ?_).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨T, Us⟩
+    · exact Typed.throw _
+    · have hX : AllGe m (Cols.regs T.key) := fun a ha => hU a (by simp [TabB.regs, Cols.regs_append, ha])
+      refine (Typed.arrCol _ T.key hX).bind fun r hr => ?_
+      obtain ⟨mm, lo, hi, f⟩ := r
+      obtain ⟨h1, h2, h3, h4⟩ := hr
+      exact (Typed.cellsBoundB (hU _ (by simp [TabB.regs])) h1).bind fun _ _ =>
+        Typed.memTail B (hU _ (by simp [TabB.regs])) h1 h2 h3 h4 hX
+  · rcases Us with _ | ⟨T, Us⟩ <;> dsimp only at h
+    · exact Pushes.ns (Pushes.throw _) h
+    · exact Pushes.ns (Pushes.memBody B T.n T.key) h
+
+theorem Grows.memB (B : Obj) (n : Nat) (X : Cols) : Grows (Plan.memB B n X) := by
+  unfold Plan.memB
+  refine Grows.funV fun n X _ => ?_
+  refine Grows.bind ?_ fun r => ?_
+  · unfold Plan.arrCol; split
+    · exact Grows.pure _
+    · exact Grows.throw _
+  obtain ⟨mm, lo, hi, f⟩ := r
+  dsimp only
+  refine (Grows.cellsBoundB _ _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+    (Grows.expandB _ _).bind fun r => ?_
+  obtain ⟨T, G, u⟩ := r
+  exact (Grows.gatherCols _ _ _ _).bind fun _ => (Grows.gatherB _ _ _ _).bind fun _ =>
+    (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.gatherCols _ _ _ _).bind fun _ =>
+      (Grows.repath _ _ _).bind fun _ => Grows.canonT _
+
+/-- **The `∋` arm**: `memB` on the known cells, `Tab.mem` (`memB_builds`, its `canon` kernel facts total by
+    `CanPre.total`). Its premise: `Tab.mem` succeeds on `WF` cells. -/
+theorem nodeSound_mem {B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hrun : ∀ {n : USize} (x : Vals (.arr B) n), Vals.WF x → ∃ U, Tab.mem x = .ok U) :
+    NodeSound (.mem : Tm (.arr B) B) :=
+  nodeSound_dom (w := "∋") (memB B) (fun x => Tab.mem x) (fun σ D => by rw [nodeB])
+    (fun σ s h => by rw [PlanOk.eq_def] at h; exact h) hrun (fun x U wx h => Tab.mem_wf h wx)
+    (fun ρ n x U wx h a b => Tab.mem_holds h wx a b) (Grows.memB B) (fun m => Typed.memBAny B)
+    fun hn hcs hx wx hU hfo hkk => memB_builds h63 hU hcs hn hx wx (fun P _ => CanPre.total P) hfo hkk
+
 /-- **Every term's plan is sound, given the arms not yet proved** (each a named premise the next units discharge):
     induction on the term, the `𝟘`, variable, `∪`, `°`, division, `ν` and `μ` arms by their `nodeSound_*`.
     A premise's children are the term's own, so an arm whose plan reads other terms (`hylo`'s `Tm.kids`, a spine's
@@ -1370,7 +1465,7 @@ theorem nodeSound_of
     (hGrR : ∀ R S UA UB, Grows (rdivB R S UA UB))
     (hPair : ∀ {A B C : Obj} (R : Tm A B) (S : Tm A C), NodeSound R → NodeSound S → NodeSound (.pair R S))
     (hLam : ∀ {A B : Obj} (R : Tm A B), NodeSound R → NodeSound (.lam R))
-    (hMem : ∀ {B : Obj}, NodeSound (.mem : Tm (.arr B) B))
+    (hrunMem : ∀ {B : Obj} {n : USize} (x : Vals (.arr B) n), Vals.WF x → ∃ U, Tab.mem x = .ok U)
     (hInl : ∀ {A B : Obj}, NodeSound (.inl : Tm A (.sum A B)))
     (hInr : ∀ {A B : Obj}, NodeSound (.inr : Tm B (.sum A B)))
     (hAlpha : ∀ {A : Obj} (F : Lang.PF Obj true) (h : A = F.app fun _ => .fix F), NodeSound (.alpha F h))
@@ -1423,7 +1518,7 @@ theorem nodeSound_of
     exact nodeSound_rdiv R S UA UB i1 i2 i3 i4 hT hc h63 h64 hbits hLof (hCols _) (hrunR (A := _)) hGrR
   | pair R S ihR ihS => exact hPair R S ihR ihS
   | lam R ih => exact hLam R ih
-  | mem => exact hMem
+  | mem => exact nodeSound_mem h63 hrunMem
   | inl => exact hInl
   | inr => exact hInr
   | alpha F h => exact hAlpha F h
