@@ -115,7 +115,7 @@ theorem Tm.estPairTest_den {B : Obj} (Q : Tm B B) (ρ : Val) :
 /-- `Λ(S) est(Q) = S ∩ (S°\(Q ∪ 𝟙)°)` (freyd `Λ_comp_est`); `𝟙` under `\` is `ran(S)`, which agrees with it on
     every pair the division reads (`a' ∈ S b`), because a closed `𝟙` is no operand of `\`. -/
 theorem Tm.lamCompEst_den {A B : Obj} {S : Tm B A} {Q : Tm A A} (ρ : Val)
-    (h : (Tm.dom (Tm.lam S)).den ρ = (Tm.id (A := B)).den ρ) :
+    (h : (Tm.dom S.setLam).den ρ = (Tm.id (A := B)).den ρ) :
     (Tm.comp (Tm.lam S) (Tm.est (pairTest Q))).den ρ =
       (Tm.meet S (Tm.ldiv S.conv (Tm.join Q.conv (Tm.ran S)) Tm.id Tm.id)).den ρ := by
   have e := Tm.entire_of_dom h
@@ -130,16 +130,17 @@ theorem Tm.lamCompEst_den {A B : Obj} {S : Tm B A} {Q : Tm A A} (ρ : Val)
     · exact .inl hq
     · subst heq
       exact .inr ⟨rfl, b, ha, ha⟩
-  · obtain ⟨ys, hl⟩ := e b
+  · obtain ⟨t, ht⟩ := e b
+    have hl := (Tm.toSet_iff ρ _ b t).1 ht
     obtain ⟨-, hy⟩ := (lamDen_iff _ _ _).1 hl
-    refine ⟨ys, hl, (hy c).2 hs, fun a ha => ?_⟩
+    refine ⟨t.1, hl, (hy c).2 hs, fun a ha => ?_⟩
     rcases (ldivDen_iff.1 hd).1 a ((hy a).1 ha) with hq | ⟨heq, -⟩
     · exact .inl hq
     · exact .inr heq.symm
 
 /-- freyd `Λ_comp_est_context`: `Λ(S) est(R ∩ S°S) = Λ(S) est(R)` at `R ≜ Q ∪ 𝟙`; no totality of `Λ(S)` is used. -/
 theorem Tm.lamCompEstContext_den {A B : Obj} {S : Tm B A} {Q : Tm A A} (ρ : Val)
-    (_ : (Tm.dom (Tm.lam S)).den ρ = (Tm.id (A := B)).den ρ) :
+    (_ : (Tm.dom S.setLam).den ρ = (Tm.id (A := B)).den ρ) :
     (Tm.comp (Tm.lam S) (Tm.est (pairTest (Tm.meet (Tm.join Q Tm.id) (Tm.comp S.conv S))))).den ρ =
       (Tm.comp (Tm.lam S) (Tm.est (pairTest Q))).den ρ := by
   refine Core.Rel.ext fun b c => ?_
@@ -175,35 +176,40 @@ theorem Tm.singletonMapCompEst_den {A : Obj} {Q : Tm A A} (ρ : Val) :
     subst hac
     exact ⟨List.mem_singleton_self _, fun x hx => .inr (List.mem_singleton.1 hx).symm⟩
 
-/-- freyd `powerRel_map_comp_est` at `P(f) = E(f)` (`powerRel_map`): `E(f) est(Q) = est(f (Q ∪ 𝟙) f°) f`. -/
+/-- freyd `powerRel_map_comp_est` at `P(f) = E(f)` (`powerRel_map`): `E(f) est(Q) = est(f (Q ∪ 𝟙) f°) f`, `est` reading
+    a set through `elems`; on the left `E(f) ≫ elems` is `Λ(∋ f)`'s ascending list. -/
 theorem Tm.powerRelMapCompEst_den {A B : Obj} {f : Tm A B} {Q : Tm B B} (ρ : Val)
     (h1 : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ)
     (h2 : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := B)).den ρ)
-    (h3 : (Tm.dom (Tm.lam (Tm.comp Tm.mem f))).den ρ = (Tm.id (A := .arr A)).den ρ) :
-    (Tm.comp (Tm.lam (Tm.comp Tm.mem f)) (Tm.est (pairTest Q))).den ρ =
-      (Tm.comp (Tm.est (pairTest (Tm.comp (Tm.comp f (Tm.join Q Tm.id)) f.conv))) f).den ρ := by
+    (h3 : (Tm.dom (Tm.comp (Tm.setMem A) f).setLam).den ρ = (Tm.id (A := .set A)).den ρ) :
+    (Tm.comp (Tm.lam (Tm.comp (Tm.setMem A) f)) (Tm.est (pairTest Q))).den ρ =
+      (Tm.comp (Tm.comp (Tm.prim elemsRow) (Tm.est (pairTest (Tm.comp (Tm.comp f (Tm.join Q Tm.id)) f.conv)))) f).den
+        ρ := by
   have e1 := Tm.entire_of_dom h1
   have e3 := Tm.entire_of_dom h3
   have hs : ∀ a b b', f.den ρ a b → f.den ρ a b' → b = b' := fun a b b' h h' =>
     Core.Rel.le_iff.1 h2 b b' ⟨a, h, h'⟩
   refine Core.Rel.ext fun xs d => ?_
-  change (Core.Rel.comp (Tm.den ρ (Tm.lam (Tm.comp Tm.mem f))) (Tm.den ρ (Tm.est (pairTest Q)))) xs d ↔
-    (Core.Rel.comp (Tm.den ρ (Tm.est (pairTest (Tm.comp (Tm.comp f (Tm.join Q Tm.id)) f.conv)))) (Tm.den ρ f)) xs d
-  rw [Tm.E_den, Tm.estPairTest_den, Tm.estPairTest_den]
-  simp only [Tm.den, Core.Rel.inter, Core.Rel.comp]
+  obtain ⟨t, ht⟩ := e3 xs
+  have hy := (Tm.toSet_iff ρ _ xs t).1 ht
+  change (Core.Rel.comp (Tm.den ρ (Tm.lam (Tm.comp (Tm.setMem A) f))) (Tm.den ρ (Tm.est (pairTest Q)))) xs d ↔
+    (Core.Rel.comp (Core.Rel.comp (Tm.den ρ (Tm.prim elemsRow : Tm (.set A) (.arr A)))
+      (Tm.den ρ (Tm.est (pairTest (Tm.comp (Tm.comp f (Tm.join Q Tm.id)) f.conv))))) (Tm.den ρ f)) xs d
+  rw [Tm.estPairTest_den, Tm.estPairTest_den]
+  simp only [Tm.den, Prim.den_elemsRow, Core.Rel.inter, Core.Rel.comp, elemsDen, graph,
+    exists_eq_left] at hy ⊢
   refine ⟨fun ⟨ys, hy, hm, hn⟩ => ?_, fun ⟨a, ⟨ha, hl⟩, hF⟩ => ?_⟩
-  · obtain ⟨-, hys⟩ := (EDen_iff _ _ _).1 hy
+  · obtain ⟨-, hys⟩ := (lamDen_iff _ _ _).1 hy
     obtain ⟨a, ha, hF⟩ := (hys d).1 hm
-    refine ⟨a, ⟨ha, fun a' ha' => ?_⟩, hF⟩
+    refine ⟨a, ⟨(Tm.setMem_iff ρ xs a).1 ha, fun a' ha' => ?_⟩, hF⟩
     obtain ⟨c', hc'⟩ := e1 a'
-    rcases hn c' ((hys c').2 ⟨a', ha', hc'⟩) with hq | heq
+    rcases hn c' ((hys c').2 ⟨a', (Tm.setMem_iff ρ xs a').2 ha', hc'⟩) with hq | heq
     · exact .inl ⟨c', ⟨d, hF, .inl hq⟩, hc'⟩
     · exact .inl ⟨c', ⟨d, hF, .inr heq⟩, hc'⟩
-  · obtain ⟨ys, hy⟩ := e3 xs
-    obtain ⟨-, hys⟩ := (EDen_iff _ _ _).1 hy
-    refine ⟨ys, hy, (hys d).2 ⟨a, ha, hF⟩, fun c' hc' => ?_⟩
+  · obtain ⟨-, hys⟩ := (lamDen_iff _ _ _).1 hy
+    refine ⟨t.1, hy, (hys d).2 ⟨a, (Tm.setMem_iff ρ xs a).2 ha, hF⟩, fun c' hc' => ?_⟩
     obtain ⟨a', ha', hc'F⟩ := (hys c').1 hc'
-    rcases hl a' ha' with ⟨b', ⟨b, hb, hq⟩, hb'⟩ | heq
+    rcases hl a' ((Tm.setMem_iff ρ xs a').1 ha') with ⟨b', ⟨b, hb, hq⟩, hb'⟩ | heq
     · obtain rfl := hs _ _ _ hF hb
       obtain rfl := hs _ _ _ hc'F hb'
       exact hq
