@@ -207,7 +207,13 @@ rel_program cylinderList where
     theorem setifyLax(S : A ⟶ B) : N(S) collect ⊑ collect P(S) by Rel.Lang.Tm.setifyLaxP_den
 
     -- `F(R,S) = [R inl, (R×S) inr]`: the junction absorbs `F(T,U)`, then `(R×S)(T×U)` is one product
-    theorem lpComp(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ H) : F(R,S) F(T,U) = F(R T, S U) by Rel.Lang.Tm.lpComp_den
+    -- `F(R,S) = [R inl, ⟨π₁R, π₂S⟩ inr]`: the junction absorbs `F(T,U)`, then the two pairs compose into one
+    theorem lpComp(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ H) : F(R,S) F(T,U) = F(R T, S U) := calc
+      F(R,S) F(T,U)
+        = := sumMapJunc(R, ⟨π₁ R, π₂ S⟩, T inl, ⟨π₁ T, π₂ U⟩ inr)
+      [R T inl, ⟨π₁ R, π₂ S⟩ ⟨π₁ T, π₂ U⟩ inr]
+        = := pairProdMap(π₁ R, π₂ S, T, U)
+      F(R T, S U)
     theorem lpCompR(R : A ⟶ B, S : D ⟶ E, U : E ⟶ H) : F(R,S) F(𝟙,U) = F(R, S U) := calc
       F(R,S) F(𝟙,U)
         = := lpComp(R, S, 𝟙, U)
