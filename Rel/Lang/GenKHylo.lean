@@ -10,6 +10,25 @@ public import Rel.Lang.GenKBits
     is) and, `Φ` being local along the children, a prefixed point on `N` (`Tab.mu_holds`). The cycle test is not read:
     it only turns an answer into an error, and an error represents anything. -/
 
+namespace Rel
+
+/-- A successful reachability loop gives a coreflexive table containing the demand and closed under the children. -/
+theorem Tab.hyloNodes_holds {A : Obj} {what : String} {cap : Nat} {D N : Tab A A}
+    {CH : Core.Rel A.El A.El} {f : Tab A A → Except String (Tab A A)}
+    (hD : ∀ a a', D.Holds a a' → a = a')
+    (hf : ∀ M T, M.WF → f M = .ok T → ∀ a a',
+      T.Holds a a' ↔ D.Holds a a' ∨ (a = a' ∧ ∃ x y, M.Holds x y ∧ CH y a))
+    (hfw : ∀ M T, f M = .ok T → M.WF → T.WF) (hN : Tab.mu what cap f = .ok N) :
+    (∀ a a', N.Holds a a' → a = a') ∧ (∀ a, D.Holds a a → N.Holds a a) ∧
+      ∀ a a', N.Holds a a → CH a a' → N.Holds a' a' := by
+  obtain ⟨hNc, hNF⟩ := Tab.mu_holds (F := fun R a a' => D.Holds a a' ∨ (a = a' ∧ ∃ x y, R x y ∧ CH y a)) hf hfw
+    (fun R => ∀ a a', R a a' → a = a') (fun _ _ h => h.elim)
+    (fun R hR a a' h => h.elim (hR a a') fun h => h.elim (hD a a') (·.1)) hN
+  exact ⟨hNc, fun a h => hNF a a (Or.inl h),
+    fun a a' h c => hNF a' a' (Or.inr ⟨rfl, a, a, h, c⟩)⟩
+
+end Rel
+
 namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
@@ -55,18 +74,15 @@ theorem hylo_sound {A B : Obj} {what : String} {ch : Rel A A} {CH : Core.Rel (Ob
       exact Tab.union_wf hT wD
         (Tab.ran_wf hP ((compT_wf (r' := .ok M) (fun _ hr => by cases hr; exact wM) wch).runE Known.wf_empty hR))
     have wN : N.WF := Tab.mu_wf hNw hN
-    obtain ⟨hNc, hNF⟩ := Tab.mu_holds (F := fun R a a' => D.Holds a a' ∨ (a = a' ∧ ∃ x y, R x y ∧ CH y a))
+    obtain ⟨hNc, hDN, hcl⟩ := Tab.hyloNodes_holds (CH := CH)
+      (fun a a' h => ((Tab.idU_holds hD wX a a').1 h).1)
       (fun M T wM hT a a' => by
         obtain ⟨R, hR, hT⟩ := bind_ok hT
         obtain ⟨P, hP, hT⟩ := bind_ok hT
         have wR := (compT_wf (r' := .ok M) (fun _ hr => by cases hr; exact wM) wch).runE Known.wf_empty hR
         rw [Tab.union_holds hT wD (Tab.ran_wf hP wR), Tab.ran_holds hP wR.2]
         refine or_congr Iff.rfl (and_congr Iff.rfl ?_)
-        exact exists_congr fun x => (compT_holds hch wch M wM R hR x a)) hNw
-      (fun R => ∀ a a', R a a' → a = a') (fun _ _ h => h.elim)
-      (fun R hR a a' h => h.elim (hR a a') fun h => h.elim (fun h => ((Tab.idU_holds hD wX a a').1 h).1) (·.1)) hN
-    have hDN : ∀ a, D.Holds a a → N.Holds a a := fun a h => hNF a a (Or.inl h)
-    have hcl : ∀ a a', N.Holds a a → CH a a' → N.Holds a' a' := fun a a' h c => hNF a' a' (Or.inr ⟨rfl, a, a, h, c⟩)
+        exact exists_congr fun x => compT_holds hch wch M wM R hR x a) hNw hN
     -- the rounds on `N`: below `μ Φ`, and a prefixed point there
     have hYw : ∀ (M : Tab A B) T, (compT (.ok N) (φ M)).runE {} = .ok T → M.WF → T.WF := fun M T hT wM =>
       (compT_wf (r' := .ok N) (fun _ hr => by cases hr; exact wN) (wφ M wM)).runE Known.wf_empty hT
