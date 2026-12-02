@@ -66,7 +66,7 @@ rel_program frameStat where
     zScore(c : N ⟶ C) : N ⟶ G ≜ ⟨⟨c $ G, ⊤ m⟩minus, ⊤ s⟩% where m ≜ summarize(L(c) avg 𝟙(G), c), s ≜ summarize(L(c) sdev 𝟙(G), c)
     valueProportions(a : B ⟶ C, x : N ⟶ B) : N ⟶ C×F ≜ valueCounts(a, x) ⟨π₁, ⟨π₂ $ F, ⊤ count(x) $ F⟩%⟩
     -- count, mean, std (pandas: the sample one, null at one row), min, max of a column
-    describe(c : N ⟶ C) : 1 ⟶ N×(G×((1+G)×(C×C))) ≜ ⟨count(c), ⟨summarize(L(c) avg, c), ⟨tot(summarize(L(c) sdev, c)), ⟨summarize(L(c) Λ(∋) at(0), c), summarize(L(c) Λ(∋) take({(∗,-1)}) at(0), c)⟩⟩⟩⟩
+    describe(c : N ⟶ C) : 1 ⟶ N×(G×((1+G)×(C×C))) ≜ ⟨count(c), ⟨summarize(L(c) avg, c), ⟨tot(summarize(L(c) sdev, c)), ⟨summarize(L(c) Λ(∋) elems at(0), c), summarize(L(c) Λ(∋) elems take({(∗,-1)}) at(0), c)⟩⟩⟩⟩
     -- the days from `b` to `a`, at any date object `δ`: each date read as its day count
     daysBetween(a : N ⟶ D, b : N ⟶ D) : N ⟶ Z ≜ ⟨a $ Z, b $ Z⟩minus
 
