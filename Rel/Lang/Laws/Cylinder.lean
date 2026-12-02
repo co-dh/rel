@@ -148,12 +148,6 @@ theorem Tm.nonEmptyCall_den {B : Obj} {os : List Obj} (ρ : Val) (xs ys : B.arr.
   · rintro ⟨rfl, h⟩
     exact ⟨rfl, _, ⟨h, rfl⟩, h, rfl⟩
 
-/-- `NE(𝟙, S)`, the sum relator of the non-empty list's shape `A + A×X` with the head kept (B&dM `NE1(S)`), as the
-    program elaborates it. -/
-def nonEmpty1Tm {A X Y : Obj} (S : Tm X Y) : Tm (.sum A (.prod A X)) (.sum A (.prod A Y)) :=
-  (Tm.inl.conv.comp (Tm.id.comp Tm.inl)).join
-    (Tm.inr.conv.comp (((Tm.outl.comp Tm.id).pair (Tm.outr.comp S)).comp Tm.inr))
-
 /-- `nonEmpty` at its converse's name, as `al°` elaborates it. -/
 def Tm.nonEmptyConvCall (B : Obj) (os : List Obj := [B]) : Tm (.arr B) (.arr B) :=
   .call [] `Rel.Programs.prelude.nonEmpty.conv (some `Rel.Programs.prelude.nonEmpty) os (Tm.dom (Tm.headAt (B := B)))
@@ -172,21 +166,6 @@ def alConvTm (A : Obj) (os : List Obj) : Tm (.arr A) (.sum A (.prod A (.arr A)))
 
 theorem Tm.nonEmptyConvCall_den {B : Obj} {os : List Obj} (ρ : Val) (xs ys : B.arr.El) :
     (Tm.nonEmptyConvCall B os).den ρ xs ys ↔ ys = xs ∧ 0 < xs.length := Tm.nonEmptyCall_den (os := os) ρ xs ys
-
-theorem nonEmpty1Tm_inl (ρ : Val) {A X Y : Obj} (S : Tm X Y) (a : A.El) (z : (Obj.sum A (.prod A Y)).El) :
-    (nonEmpty1Tm S).den ρ (Sum.inl a) z ↔ z = Sum.inl a := by
-  simp only [nonEmpty1Tm, Tm.den, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
-    Core.Rel.rpair, Core.Rel.id]
-  simp [eq_comm]
-
-theorem nonEmpty1Tm_inr (ρ : Val) {A X Y : Obj} (S : Tm X Y) (a : A.El) (x : X.El) (z : (Obj.sum A (.prod A Y)).El) :
-    (nonEmpty1Tm S).den ρ (Sum.inr (a, x)) z ↔ ∃ y, z = Sum.inr (a, y) ∧ S.den ρ x y := by
-  simp only [nonEmpty1Tm, Tm.den, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
-    Core.Rel.rpair, Core.Rel.id]
-  simp [eq_comm]
-  constructor
-  · rintro ⟨_, b, ⟨rfl, h⟩, rfl⟩; exact ⟨b, rfl, h⟩
-  · rintro ⟨y, rfl, h⟩; exact ⟨a, y, ⟨rfl, h⟩, rfl⟩
 
 theorem alTm_inl (ρ : Val) {A : Obj} {os : List Obj} (a : A.El) (y : List A.El) :
     (alTm A os).den ρ (Sum.inl a) y ↔ y = [a] := by
@@ -241,34 +220,6 @@ theorem toNonEmpty_toList_den {A : Obj} (ρ : Val) :
     exact ⟨rfl, List.length_pos_iff.mpr hz⟩
   · rintro ⟨rfl, hx⟩
     exact ⟨⟨_, List.length_pos_iff.mp hx⟩, rfl, rfl⟩
-
-def eraseNonEmptyTail {A : Obj} (x : (Obj.sum A (.prod A (.nonEmpty A))).El) :
-    (Obj.sum A (.prod A (.arr A))).El :=
-  x.map (fun a => a) (fun p => (p.1, p.2.val))
-
-/-- On the same array columns the new constructor has the meaning of `alTm`. -/
-theorem Prim.den_alphaNonEmpty_iff (ρ : Val) {A : Obj} {os : List Obj}
-    (x : (Obj.sum A (.prod A (.nonEmpty A))).El) (y : (Obj.nonEmpty A).El) :
-    Prim.den alphaNonEmpty (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A) [] x y ↔
-      (alTm A os).den ρ (eraseNonEmptyTail x) y.val := by
-  rw [Prim.den_alphaNonEmpty]
-  rcases x with a | ⟨a, xs⟩
-  · change y = alphaNonEmptyEl (.inl a) ↔ (alTm A os).den ρ (.inl a) y.val
-    rw [alTm_inl]
-    exact ⟨congrArg Subtype.val, fun h => Subtype.ext h⟩
-  · change y = alphaNonEmptyEl (.inr (a, xs)) ↔ (alTm A os).den ρ (.inr (a, xs.val)) y.val
-    rw [alTm_inr]
-    exact ⟨fun h => ⟨congrArg Subtype.val h, List.length_pos_iff.mpr xs.property⟩,
-      fun h => Subtype.ext h.1⟩
-
-/-- The converse uses the same columns as `alConvTm`. -/
-theorem Prim.den_alphaNonEmptyConv_iff (ρ : Val) {A : Obj} {os : List Obj}
-    (y : (Obj.nonEmpty A).El) (x : (Obj.sum A (.prod A (.nonEmpty A))).El) :
-    Prim.den alphaNonEmptyConv (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))) [] y x ↔
-      (alConvTm A os).den ρ y.val (eraseNonEmptyTail x) := by
-  rw [alConvTm_iff, ← Prim.den_alphaNonEmpty_iff]
-  rw [Prim.den_alphaNonEmpty, Prim.den_alphaNonEmptyConv]
-  rfl
 
 /-- `F` is a functor on `mapDen`: `F(T) F(U) = F(T U)`. -/
 theorem mapDen_comp {A B C : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (U : Core.Rel (Obj.El B) (Obj.El C)) :
@@ -461,47 +412,5 @@ theorem Tm.tauEstPt_den {A : Obj} (ρ : Val) :
   rintro ⟨c, hc, hne, -⟩
   simp at hc
   exact hne (by simp [hc])
-
-end Rel.Lang
-
-namespace Rel.Lang
-open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
-
-/-- **`Λ` is lax natural for the Egli-Milner relator**: `G φ ⊑ ψ S` and `G° ψ ⊑ φ S°` give `G Λ(φ) ⊑ Λ(ψ) P(S)`, with
-    `P(S) = (∋ S)/∋ ∩ ((∋ S°)/∋)°` (B&dM §7.4). `movesLax` has `φ`, `ψ` the one `up ∪ 𝟙 ∪ down` at `G`'s two objects.
-    `Λ(ψ)` must exist at every point: where it does not, the left side can hold and the right cannot. -/
-theorem lamDen_lax {A B C D : Obj} (G : Core.Rel (Obj.El C) (Obj.El A)) (φ : Core.Rel (Obj.El A) (Obj.El B))
-    (ψ : Core.Rel (Obj.El C) (Obj.El D)) (S : Core.Rel (Obj.El D) (Obj.El B)) (hψ : ∀ c, ∃ ys, lamDen ψ c ys)
-    (h1 : Core.Rel.le (Core.Rel.comp G φ) (Core.Rel.comp ψ S))
-    (h2 : Core.Rel.le (Core.Rel.comp (Core.Rel.recip G) ψ) (Core.Rel.comp φ (Core.Rel.recip S))) :
-    Core.Rel.le (Core.Rel.comp G (lamDen φ))
-      (Core.Rel.comp (lamDen ψ)
-        (Core.Rel.inter
-          (rdivDen (Core.Rel.comp (Core.Rel.id _) (Core.Rel.comp memDen S)) (Core.Rel.comp (Core.Rel.id _) memDen)
-            (Core.Rel.id _) (Core.Rel.id _))
-          (Core.Rel.recip (rdivDen (Core.Rel.comp (Core.Rel.id _) (Core.Rel.comp memDen (Core.Rel.recip S)))
-            (Core.Rel.comp (Core.Rel.id _) memDen) (Core.Rel.id _) (Core.Rel.id _))))) := by
-  refine Core.Rel.le_iff.2 fun a zs ⟨a', hG, hl⟩ => ?_
-  obtain ⟨ys, hy⟩ := hψ a
-  obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 hy
-  obtain ⟨-, hm'⟩ := (lamDen_iff _ _ _).1 hl
-  refine ⟨ys, hy, rdivDen_iff.2 ⟨fun c hc => ?_, .inr ⟨⟨ys, rfl⟩, zs, rfl⟩⟩, rdivDen_iff.2 ⟨fun b hb => ?_, .inr ⟨⟨zs, rfl⟩, ys, rfl⟩⟩⟩
-  · obtain ⟨x, hx, hS⟩ := Core.Rel.le_iff.1 h1 a c ⟨a', hG, ((hm' c).1 (by obtain ⟨_, rfl, hc'⟩ := hc; exact hc'))⟩
-    exact ⟨ys, rfl, x, (hm x).2 hx, hS⟩
-  · obtain ⟨_, rfl, hb'⟩ := hb
-    obtain ⟨z, hz, hS⟩ := Core.Rel.le_iff.1 h2 a' b ⟨a, hG, (hm b).1 hb'⟩
-    exact ⟨zs, rfl, z, (hm' z).2 hz, hS⟩
-
-/-- `lamDen_lax` as the program elaborates it (`P(S)` with the universes `𝟙`), `Λ(ψ)` defined at every point. -/
-theorem Tm.lamLax_den {A B C D : Obj} {G : Tm C A} {φ : Tm A B} {ψ : Tm C D} {S : Tm D B} (ρ : Val)
-    (h : (Tm.dom (.lam ψ)).den ρ = (Tm.id (A := C)).den ρ)
-    (h1 : Core.Rel.le (Tm.den ρ (G.comp φ)) (Tm.den ρ (ψ.comp S)))
-    (h2 : Core.Rel.le (Tm.den ρ (G.conv.comp ψ)) (Tm.den ρ (φ.comp S.conv))) :
-    Core.Rel.le (Tm.den ρ (G.comp φ.lam))
-      (Tm.den ρ (ψ.lam.comp
-        (((Tm.id.comp (Tm.mem.comp S)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).meet
-          ((Tm.id.comp (Tm.mem.comp S.conv)).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id).conv))) :=
-  lamDen_lax _ _ _ _ (Tm.entire_of_dom h) h1 h2
 
 end Rel.Lang

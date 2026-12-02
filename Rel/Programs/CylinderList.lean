@@ -62,7 +62,31 @@ rel_program cylinderList where
     theorem lamLax(G : D ⟶ A, φ : A ⟶ B, ψ : D ⟶ E, S : E ⟶ B) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamSetLax_den
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(elems est(S)) (elems est(S)) ⊑ union (elems est(S)) by Rel.Lang.Tm.pEst_den
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
-    theorem nonEmptyLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.nonEmptyLax_den
+    -- Precompose the algebra inequality with each injection to get the premises of fold1Lax.
+    theorem nonEmptyLaxHead(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then w ⊑ w' T := calc
+      w
+        = := inlJunc(w, S)
+      inl [w, S]
+        = := inlJunc(𝟙 inl, (𝟙×T) inr)
+      inl F(𝟙, T) [w, S]
+        ⊑ := compMono(inl, F(𝟙, T) [w, S], [w', S'] T)
+      inl [w', S'] T
+        = := inlJunc(w', S')
+      w' T
+    theorem nonEmptyLaxTail(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then (𝟙×T) S ⊑ S' T := calc
+      (𝟙×T) S
+        = := inrJunc(w, S)
+      (𝟙×T) inr [w, S]
+        = := inrJunc(𝟙 inl, (𝟙×T) inr)
+      inr F(𝟙, T) [w, S]
+        ⊑ := compMono(inr, F(𝟙, T) [w, S], [w', S'] T)
+      inr [w', S'] T
+        = := inrJunc(w', S')
+      S' T
+    theorem nonEmptyLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T := calc
+      fold1(w, S)
+        ⊑ := fold1Lax
+      fold1(w', S') T
 
     -- the relator laws of the restated `L⁺`, listFix's
     theorem plusComp(R : A ⟶ B, S : B ⟶ D) : L⁺(R S) = L⁺(R) L⁺(S) := calc
@@ -296,8 +320,14 @@ rel_program cylinderList where
         = := Fcomp(union, P(S))
       moves trans N(union) N(P(S))
 
-    theorem zipCompIn(R : A ⟶ B) : N(F(R, P(L⁺(R)))) N(cp P(al)) = N(F(R, P(L⁺(R))) (cp P(al))) by Rel.Lang.Tm.fmap_comp_den
-    theorem zipCompOut(R : A ⟶ B) : N((cp P(al)) P(L⁺(R))) = N(cp P(al)) N(P(L⁺(R))) by Rel.Lang.Tm.fmap_comp_rev_den
+    theorem zipCompIn(R : A ⟶ B) : N(F(R, P(L⁺(R)))) N(cp P(al)) = N(F(R, P(L⁺(R))) (cp P(al))) := calc
+      N(F(R, P(L⁺(R)))) N(cp P(al))
+        = := nComp(F(R, P(L⁺(R))), cp P(al))
+      N(F(R, P(L⁺(R))) (cp P(al)))
+    theorem zipCompOut(R : A ⟶ B) : N((cp P(al)) P(L⁺(R))) = N(cp P(al)) N(P(L⁺(R))) := calc
+      N((cp P(al)) P(L⁺(R)))
+        = := nComp(cp P(al), P(L⁺(R)))
+      N(cp P(al)) N(P(L⁺(R)))
 
     -- The right factor is lax natural by the laws of zipF, cp and P(al).
     theorem zipLax(R : A ⟶ B) : F(N(R), N(P(L⁺(R)))) zipF N(cp P(al)) ⊑ zipF N(cp P(al)) N(P(L⁺(R))) := calc

@@ -464,12 +464,6 @@ theorem Tm.collectEst_den {R : Tm B B} {k : Nat} {c : Lean.Name} {cv : Option Le
   obtain ⟨hb, hmin⟩ := (estDen_iff' _ _ _).1 hest
   exact (estDen_iff' _ _ _).2 ⟨(ht b).2 hb, fun c hc => hmin c ((ht c).1 hc)⟩
 
-theorem Tm.fmap_comp_rev_den {R : Tm A B} {S : Tm B C} (ρ : Val) :
-    (((Tm.prim mapRow : Tm (.arr A) (.arr C)).arg (R.comp S)).den ρ) =
-      ((((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R).comp
-        ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg S)).den ρ) :=
-  (Tm.fmap_comp_den ρ).symm
-
 theorem Tm.nComp_den (ρ : Val) :
     Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr C)).arg ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))) =
     Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)).comp
