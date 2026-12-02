@@ -3,6 +3,7 @@ public import Rel.Run.Lang.Embed
 public import Rel.Run.Lang.Expand
 public import Rel.Lang.GenSound
 public import Rel.Lang.Laws.Absorb
+public import Rel.Lang.Laws.Allegory
 public import Rel.Lang.Laws.Ecomp
 public import Rel.Lang.Laws.EstMap
 public import Rel.Lang.Laws.FoldUP
@@ -94,6 +95,10 @@ rel_program prelude where
     -- Laws of any relation; a map is `dom(f) = 𝟙` and `simple(f)`.
 
     simple(f : A ⟶ B) ≜ f°f ⊑ 𝟙                                   -- f relates each input to at most one output
+    theorem meetComm(R : A ⟶ B, S : A ⟶ B) : R ∩ S = S ∩ R by Rel.Lang.Tm.meetComm_den
+    theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.Tm.meetLe_den
+    theorem compMono(T : A ⟶ B, R : B ⟶ D, S : B ⟶ D) if R ⊑ S then T R ⊑ T S by Rel.Lang.Tm.compMono_den
+    theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den
     theorem absorption(S : A ⟶ B, R : B ⟶ C) if dom(Λ(S)) = 𝟙 then (𝟙÷∋)E(S)E(R) = (𝟙÷∋)E(S R) by Rel.Lang.Tm.absorption_den
     theorem Eunion(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then E(R) = E((𝟙÷∋)E(R))E(∋) by Rel.Lang.Tm.Eunion_den
     theorem Ecomp(R : A ⟶ B, S : B ⟶ C) if dom(E(R)) = 𝟙 then E(R S) = E(R)E(S) by Rel.Lang.Tm.Ecomp_den

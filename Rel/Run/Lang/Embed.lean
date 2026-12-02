@@ -454,6 +454,9 @@ def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
   let rules ← [`Rel.Core.Rel.comp_assoc, `Rel.Core.Rel.recip_comp, `Rel.Core.Rel.recip_union,
     `Rel.Core.Rel.recip_recip, `Rel.Core.Rel.rpair_proj_recip].foldlM (fun s n => s.addConst n) (← denRules)
+  -- `R/S` unfolded to its `(S°\R°)°`: else `recip_recip` reads the reducible `(R/S)°` as `(S°\R°)°°` and leaves
+  -- `S°\R°`, so a citation's `((R/S)°)°` ends as `(S°\R°)°` with its operands simplified, where `R/S` kept them
+  let rules ← rules.addDeclToUnfold `Rel.Lang.rdivDen
   let ctx ← Meta.Simp.mkContext (simpTheorems := #[rules])
   let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
     if let some (_, a, b) := p.eq? then
