@@ -342,6 +342,9 @@ structure Prim where
   /-- Its meaning commutes with keying (`Prim.KeyLifts`): given families over `I`, it runs once on them keyed at the
       objects `I×v` (`Elab.appliedRowL`). Set only beside a proof: `Prim.keyLifts_ok` lists every row that sets it. -/
   keyLift : Bool := false
+  /-- Its target array is strictly ascending (`Obj.lt`) wherever it relates, as `Λ`'s is: `elems°` after it only
+      re-reads the array as a set (`Pre.lamList?`). Set only beside a proof: `Prim.sorted_ok` lists every row that sets it. -/
+  sorted : Bool := false
   deriving Inhabited
 
 def consRow : Prim :=
@@ -462,7 +465,7 @@ def cmpRelRow (strict : Bool) : Prim :=
 /-- Every builtin run on the keys in demand: adding one is adding its row. -/
 def prims : List Prim :=
   [{ sym := "τ", sig := ([], .var {} "A", .list (.var {} "A")),
-     prelude := `Rel.Programs.prelude.τ, aop := .ok `Freyd.Alg.singletonMap }, consRow, mapRow,
+     prelude := `Rel.Programs.prelude.τ, aop := .ok `Freyd.Alg.singletonMap, sorted := true }, consRow, mapRow,
    -- `filter(p)`, `takewhile(p)` given one relation run as their mask forms (`rep_filterC`, `rep_takewhileC`, `elems_test`);
    -- not `mono`: a larger `p` keeps more elements, a different list, not a superset of pairs (`rowDens`)
    { sym := "filter", sig := ([((.var {} "B", .var {} "B"), some false)], .list (.var {} "B"), .list (.var {} "B")),
@@ -507,7 +510,7 @@ def prims : List Prim :=
    { sym := "unsnoc", sig := ([], .list (.var {} "B"), .prod (.list (.var {} "B")) (.var {} "B")),
      conv := "snoc", written := false },
    { sym := "setify", sig := ([], .list (.var {} "B"), .list (.var {} "B")),
-     prelude := `Rel.Programs.prelude.setify, aop := .ok `Freyd.Alg.RelSet.ListRel.setify },
+     prelude := `Rel.Programs.prelude.setify, aop := .ok `Freyd.Alg.RelSet.ListRel.setify, sorted := true },
    -- `positions(p)`: dataframe §3.1's `where(dom(xs ≫ p))`, named so because `where` is a keyword (§c). Its `dfn` is
    -- `(𝟙 − dom(s (𝟙 − dom(length)))) Λ(s length)`, `s` the prefixes ending just before a passing element: their lengths
    -- are the positions, `Λ` lists them ascending; the guard keeps `xs` only where every length is in `ℕ`'s universe,

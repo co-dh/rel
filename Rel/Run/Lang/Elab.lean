@@ -559,14 +559,11 @@ def Pre.symDiv (pos : Pos) (r s : Pre) (a b : OTy) : Pre :=
 def Pre.elems (b : OTy) : Pre := .prim elemsRow [] (.set b) (.arr b) none
 def Pre.unelems (b : OTy) : Pre := .prim unelemsRow [] (.arr b) (.set b) none
 
-/-- Read the last set-valued abstraction in a composition as its ascending list
-    (`Tm.lam_elems_den`). Preserve the association of the preceding factors. -/
+/-- The composition's last `q elems°` read back as `q`, where `q`'s target array is already ascending: `Λ`'s
+    (`Tm.lam_elems_den`) or a `sorted` row's (`Prim.sorted_ok`); the factors before it keep their association. -/
 def Pre.lamList? : Pre → Option Pre
   | .comp q (.prim r [] _ _ none) =>
-    let sorted := match q with
-      | .lam _ => true
-      | .prim row [] _ _ _ => row.prelude == some `Rel.Programs.prelude.τ || row.prelude == some `Rel.Programs.prelude.setify
-      | _ => false
+    let sorted := match q with | .lam _ => true | .prim row [] _ _ _ => row.sorted | _ => false
     if r.sym == unelemsRow.sym && sorted then some q else none
   | .comp q r => (Pre.comp q) <$> r.lamList?
   | _ => none
@@ -2328,9 +2325,12 @@ def bind (env : Env) (p : Pos) (P : Param) (a : Arg) (vs : List (String × OTy))
       | .ok vs => pure ((P.name, .fam q i (← oty env vs x) (← oty env vs y)), some i, vs)
       | r => do restore sv; clash r (zonk mc s) (zonk mc t); throw ⟨p, s!"{decl} given a family of fibre {zonk mc s} ⟶ {zonk mc t}"⟩
     | .rel q s t =>
-      -- one relation `A ⟶ B` first; failing that, a family `I ⟶ A×B` (§e)
+      -- one relation `A ⟶ B` first; failing that, a family `I ⟶ A×B` (§e). A `∋` whose open source the first made
+      -- no container (`M(∋)` at `S : X ⟶ X`) cannot be that relation: its source is the family's index
       let r ← both env p vs x y s t
-      if let .ok vs := r then return ((P.name, a), none, vs)
+      let mc' ← Lean.getMCtx
+      let mems := q.openSrcs.all fun (s, b?) => b?.isNone || (zonk mc' s matches .arr _ | .set _ | .mv _)
+      if let .ok vs := r then if mems then return ((P.name, a), none, vs)
       restore sv
       let r' ← match ← split p .prod t with
         | some (u, v) => both env p vs x y u v
