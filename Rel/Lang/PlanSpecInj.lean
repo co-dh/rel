@@ -60,6 +60,101 @@ theorem injB_inr_band_builds {A B : Obj} {t : QAtomicType} (hb : Obj.band A B = 
   · intro fg2 U ys he hf ho hsk hsv hr
     exact hkk fg2 U ys he hf ho (ColsOf.shape _ hX hsk) (ColsOf.shape _ hX2 hsv) hr
 
+/-- The left band injection as the plan runs it, gathering the single null at every row. -/
+def inlBandTable {t : QAtomicType} (hb : Obj.band .one (.atom t) = some t) {n : USize}
+    (X : Vals .one n) : Except String (Tab .one (.sum .one (.atom t))) := do
+  let seed ← Opt.nuls t 1
+  let ix ← colConst n 0
+  let z ← Opt.gather n ix seed
+  Tab.canon ⟨n, X, ValsB.ofOpt hb z⟩
+
+theorem inlBandTable_wf {t : QAtomicType} {hb : Obj.band .one (.atom t) = some t} {n : USize} {X : Vals .one n}
+    {U : Tab .one (.sum .one (.atom t))} (h : inlBandTable hb X = .ok U) : U.WF := by
+  unfold inlBandTable at h
+  obtain ⟨_, _, h⟩ := except_bind_ok h
+  obtain ⟨_, _, h⟩ := except_bind_ok h
+  obtain ⟨z, _, h⟩ := except_bind_ok h
+  exact Tab.canon_wf h ⟨trivial, by
+    simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩
+
+theorem inlBandTable_holds {t : QAtomicType} {hb : Obj.band .one (.atom t) = some t} {n : USize} {X : Vals .one n}
+    {U : Tab .one (.sum .one (.atom t))} (h : inlBandTable hb X = .ok U) (a : Obj.one.El)
+    (s : (Obj.sum .one (.atom t)).El) : U.Holds a s ↔ (∃ i, X.row i = a) ∧ Core.Rel.inl a s := by
+  unfold inlBandTable at h
+  obtain ⟨seed, hseed, h⟩ := except_bind_ok h
+  obtain ⟨ix, hix, h⟩ := except_bind_ok h
+  obtain ⟨z, hz, h⟩ := except_bind_ok h
+  rw [Tab.canon_holds h ⟨trivial, by
+    simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩]
+  have hrow (i : Fin n.toNat) : (ValsB.ofOpt (o := false) hb z).row i = Sum.inl (X.row i) := by
+    obtain ⟨j, _, hj⟩ := Opt.gather_row seed hz i
+    simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf, hj, Opt.nuls_get hseed j]
+    unfold Obj.optEl
+    generalize Obj.band_some hb = p
+    obtain ⟨p1, p2⟩ := p
+    rfl
+  simp only [Tab.Holds, Core.Rel.inl, Core.Rel.graph]
+  exact ⟨fun ⟨i, hi, hs⟩ => ⟨⟨i, hi⟩, by rw [← hs, hrow]⟩,
+    fun ⟨⟨i, hi⟩, hs⟩ => ⟨i, hi, by rw [hrow, ← hs]⟩⟩
+
+private theorem nuls_one_enc {t : QAtomicType} {seed : Opt t 1} (h : Opt.nuls t 1 = .ok seed) :
+    seed.enc = wordsFoR #[0] (nulMap #[1]) := by
+  have hn : (1 : USize).toNat = 1 := by simp
+  have hz : Array.replicate (1 : USize).toNat (0 : UInt64) = #[0] := congrArg (Array.replicate · 0) hn
+  have ho : Array.replicate (1 : USize).toNat (1 : UInt64) = #[1] := congrArg (Array.replicate · 1) hn
+  unfold Opt.nuls at h
+  split at h
+  · have he := congrArg Opt.enc (Except.ok.inj h).symm
+    change seed.enc = wordsFoR (Array.replicate (1 : USize).toNat 0) (nulMap (Array.replicate (1 : USize).toNat 1)) at he
+    simpa only [hz, ho] using he
+  · cases h
+
+/-- The left injection into a band sum uses one flagged null per source row. -/
+theorem injB_inl_band_builds {t : QAtomicType} (hb : Obj.band .one (.atom t) = some t)
+    {n : Nat} {nv : USize} {X : Cols} {x : Vals .one nv} {U : Tab .one (.sum .one (.atom t))}
+    {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hU : inlBandTable hb x = .ok U) (hX : ColsOf .one X)
+    (hn : rs[n]? = some (.size nv))
+    (hcan : ∀ P : Tab .one (.sum .one (.atom t)), CanPre P) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val),
+      (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf .one W.key →
+      ColsOf (.sum .one (.atom t)) W.val →
+      W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
+      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (injB .one (.atom t) false n X >>= kk) rs out := by
+  obtain rfl : X = [] := hX
+  cases x
+  unfold inlBandTable at hU
+  obtain ⟨seed, hseed, hU⟩ := except_bind_ok hU
+  obtain ⟨ix, hx, hU⟩ := except_bind_ok hU
+  obtain ⟨z, hz, hU⟩ := except_bind_ok hU
+  have henc := nuls_one_enc hseed
+  have hg : kgather nv ix 1 seed.enc = .ok z.enc := by
+    unfold Opt.gather at hz
+    split at hz
+    · rename_i o ho
+      cases hz
+      exact ho
+    · cases hz
+  rw [henc] at hg
+  unfold injB nulsB
+  simp only [hb, Bool.false_eq_true, if_false, bind_assoc, pure_bind]
+  refine Builds.bind1F (Free.wordsB _ _) (wordsB_builds hn ((Rel.colConst_eq _ _).symm ▸ hx)) fun a R1 h1 hE1 => ?_
+  refine litE fun j R2 h2 hE2 => litE fun e R3 h3 hE3 => ?_
+  refine Builds.bind1F (Free.gatherB _ _ _ _) (gatherB_builds1 (hE3 (hE2 (hE1 hn))) (hE3 (hE2 h1)) (hE3 h2) h3 hg)
+    fun r R4 hr hE4 => ?_
+  have ext : Extends rs R4 := fun h => hE4 (hE3 (hE2 (hE1 h)))
+  have cv : ColsOf (.sum .one (.atom t)) [.atom "" t r] := by simp [ColsOf, hb]
+  let P : Tab .one (.sum .one (.atom t)) := ⟨nv, (), ValsB.ofOpt hb z⟩
+  obtain ⟨w, hw, hs⟩ := hcan P
+  refine canonT_builds (R := P) (T := ⟨n, [], [.atom "" t r]⟩) h63 rfl cv ?_ hU hw hs hfo ?_
+  · simp [P, TabB.regs, Cols.regs, Col.regs, ext hn, hr, ValsB.regVals, ValsB.view_ofOpt]
+  · intro fg2 W ys he hf ho hwk hwv hW
+    obtain ⟨pre, rfl⟩ := ext.exists_app
+    simpa only [Array.append_assoc] using
+      hkk fg2 W (pre ++ ys) he hf ho (ColsOf.shape _ rfl hwk) (ColsOf.shape _ cv hwv)
+        (by simpa only [← Array.append_assoc] using hW)
+
 /-! ### `injConvB` -/
 
 /-- **The non-band `inl°`/`inr°` chain builds the model's** (`Tab.inlConv`, `Tab.inrConv` after unfolding): the register

@@ -295,6 +295,13 @@ theorem ldiv_E_le {n₁ n₂ kb E : USize} {A : Obj} {x : Vals A n₁} {y : Vals
 def LdivBitsPre {A B C : Obj} (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop :=
   R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63 ∧ R.WF ∧ UB.WF
 
+/-- A successful selector supplies both signed row bounds. The operand and universe supply their well-formedness. -/
+theorem ldivBitsPre_of_ldivSel {A B C : Obj} {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab C C}
+    {d : Tab A B → Tab A C → Tab B B → Tab C C → Except String (Tab B C)} {bits : Nat} {U : Tab B C}
+    (h : Tab.ldivSel d bits R S UB UC = .ok U) (hR : R.WF) (hUB : UB.WF) : LdivBitsPre R S UB UC :=
+  let ⟨hB, hC⟩ := Tab.ldivRowsOk_of_ldivSel h
+  ⟨hB, hC, hR, hUB⟩
+
 /-- **`ldivBitsB` builds `Tab.ldivBits`** (as `compBitsBody_builds`): the chain is `ldivMat`'s binds, each by its `_builds`:
     three `code2B`, `USize.add`, `scatterB`, `mapB`, `whereB`, four `colCatB`, `csrB`, `bitMatrixB`, `kbitrows` (`callK`),
     `ofBitsB`; the answers they run are read off `ldivBits = .ok`, the facts that are not (`LdivBitsPre`) are premises. -/
@@ -1195,10 +1202,40 @@ theorem Grows.ldivOfB (r s UB UC : TabB) : Grows (Plan.ldivOfB r s UB UC) := by
   obtain ⟨T, x, y⟩ := q
   exact Grows.unionB _ _
 
+theorem Grows.ldivRowBoundB (n m : Nat) : Grows (Plan.ldivRowBoundB n m) := by
+  unfold Plan.ldivRowBoundB
+  exact (Grows.nubBoundB n).bind fun _ => (Grows.nubBoundB m).bind fun _ =>
+    (Grows.call1 _ _).bind fun k => Grows.nubBoundB k
+
+theorem Typed.ldivRowBoundB {m n p : Nat} (hn : m ≤ n) (hp : m ≤ p) :
+    Typed m (fun _ => True) (Plan.ldivRowBoundB n p) := by
+  unfold Plan.ldivRowBoundB
+  exact (Typed.nubBoundB hn).bind fun _ _ => (Typed.nubBoundB hp).bind fun _ _ =>
+    (Typed.call1 (by simp; omega)).bind fun _ hk => Typed.nubBoundB hk
+
+/-- A sum below the signed row limit passes all three checks, including addition without overflow. -/
+theorem ldivRowBoundB_builds {fg : Array Fun × Array Fun} {rs out : Array Val} {n m : Nat} {a b : USize}
+    {k : Bld (Array Nat)} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64)
+    (hn : rs[n]? = some (.size a)) (hm : rs[m]? = some (.size b)) (h : a.toNat + b.toNat < 2 ^ 63)
+    (hk : ∀ R, Extends rs R → ∃ fg', Builds abiOf fg fg' k R out) :
+    ∃ fg', Builds abiOf fg fg' (ldivRowBoundB n m >>= fun _ => k) rs out := by
+  have ha : a < (2 ^ 63 : USize) := by rw [USize.lt_iff_toNat_lt, h63]; omega
+  have hb : b < (2 ^ 63 : USize) := by rw [USize.lt_iff_toNat_lt, h63]; omega
+  have hab : a + b < (2 ^ 63 : USize) := by
+    rw [USize.lt_iff_toNat_lt, h63, USize.toNat_add, h64, Nat.mod_eq_of_lt (by omega)]
+    exact h
+  unfold ldivRowBoundB
+  simp only [bind_assoc]
+  refine nubBoundB_builds hn ha fun R1 h1 => nubBoundB_builds (h1 hm) hb fun R2 h2 => ?_
+  refine Builds.bind1F (Free.call1 _ _) (addB_builds (h2 (h1 hn)) (h2 (h1 hm))) fun r R3 hr h3 => ?_
+  exact nubBoundB_builds hr hab fun R4 h4 => hk R4 fun e => h4 (h3 (h2 (h1 e)))
+
 /-! ### `ldivSelB`'s plan function `ldivSelBody`, as `compSelBody` -/
 
 /-- `ldivSelB`'s plan function on the four tables `R`, `S`, `UB`, `UC`, named. -/
 def ldivSelBody (d : TabB → TabB → TabB → TabB → Bld TabB) (bits : Nat) (R S UB UC : TabB) : Bld TabB := do
+  ldivRowBoundB R.n UB.n
+  ldivRowBoundB S.n UC.n
   let (_, _, _, _, ka, _, _, w) ← groupsB ⟨R.n, R.val, R.key⟩ S
   let T := (← prefixB .add ka w).2
   let big ← call1 (kernel% USize.decLt)
@@ -1240,6 +1277,7 @@ theorem Typed.ldivSelBody {m : Nat} {d : TabB → TabB → TabB → TabB → Bld
     Typed m (fun U => AllGe m U.regs) (Plan.ldivSelBody d bits R S UB UC) := by
   have hRs : AllGe m (TabB.regs ⟨R.n, R.val, R.key⟩) := AllGe.mkTab hR.tabN hR.tabV hR.tabK
   unfold Plan.ldivSelBody
+  refine (Typed.ldivRowBoundB hR.tabN hUB.tabN).bind fun _ _ => (Typed.ldivRowBoundB hS.tabN hUC.tabN).bind fun _ _ => ?_
   refine (Typed.groupsB hRs hS).bind fun x hx => ?_
   obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
   have hK : m ≤ K := hx K (by simp [reg8])
@@ -1264,6 +1302,8 @@ theorem Pushes.ldivSelBody {d : TabB → TabB → TabB → TabB → Bld TabB}
   have h0 : ∀ l : List Nat, AllGe 0 l := fun l a _ => Nat.zero_le a
   have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
   unfold Plan.ldivSelBody
+  refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.ldivRowBoundB (z R.n) (z UB.n))) fun _ => ?_
+  refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.ldivRowBoundB (z S.n) (z UC.n))) fun _ => ?_
   refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.groupsB (h0 _) (h0 _))) fun x => ?_).le (by omega)
   obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
   refine (Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.prefixB (lv := 0) (z K) (z w))) fun q => ?_).le
@@ -1286,6 +1326,7 @@ theorem Pushes.ldivSelBody {d : TabB → TabB → TabB → TabB → Bld TabB}
 theorem Grows.ldivSelBody {d : TabB → TabB → TabB → TabB → Bld TabB} (hd : ∀ R S B C, Grows (d R S B C)) (bits : Nat)
     (R S UB UC : TabB) : Grows (Plan.ldivSelBody d bits R S UB UC) := by
   unfold Plan.ldivSelBody
+  refine (Grows.ldivRowBoundB _ _).bind fun _ => (Grows.ldivRowBoundB _ _).bind fun _ => ?_
   refine (Grows.groupsB _ _).bind fun x => ?_
   obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
   refine (Grows.prefixB _ _ _).bind fun ⟨_, T⟩ => (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
@@ -1315,11 +1356,11 @@ theorem compGroups_lt {A B C : Obj} {R : Tab A B} {S : Tab B C}
     `bitMatrixAgree_total`, `matAgree_total`, `eqZero_total`, as `compSelB_builds`:
     `funT4_builds`, `groupsB_builds`, `prefixB_rows_builds`, the bit `rowBits · T > ka + 2`, `andB` of `bitsWinB` over the two
     `code2B`s, then `iteT` of `ldivBitsB_builds` or of `d` (`hL`); the other branch runs. -/
-theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+theorem ldivSelB_builds_of (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (h64 : System.Platform.numBits = 64) {bits : Nat} (hbits : bits < 2 ^ 32) (A B C : Obj)
     {Tot Td : Tab A B → Tab A C → Tab B B → Tab C C → Prop}
     {f : Tab A B → Tab A C → Tab B B → Tab C C → Except String (Tab B C)} {d : TabB → TabB → TabB → TabB → Bld TabB}
-    (hL : DivSpec A B C Td f d) (hTot : ∀ r s ub uc, Tot r s ub uc → LdivBitsPre r s ub uc ∧ Td r s ub uc)
+    (hL : DivSpec A B C Td f d) (hTot : ∀ r s ub uc, Tot r s ub uc → r.WF ∧ ub.WF ∧ Td r s ub uc)
     (dG : ∀ R S B C, Grows (d R S B C))
     (dT : ∀ {m : Nat} {R S B C : TabB}, AllGe m R.regs → AllGe m S.regs → AllGe m B.regs → AllGe m C.regs →
       Typed m (fun _ => True) (d R S B C))
@@ -1330,10 +1371,12 @@ theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     DivSpec A B C Tot (Tab.ldivSel f bits) (ldivSelB d bits) := by
   intro R S UB UC U R' S' ub uc fg rs kk out hRk hRv hSk hSv hbk hbv hck hcv hR hS hB hC hsel htot hfo hkk
   have hpre := compPre_total B A C (⟨R.n, R.val, R.key⟩ : Tab B A) S
-  have hbp := (hTot _ _ _ _ htot).1
+  have hRows := Tab.ldivRowsOk_of_ldivSel hsel
+  have hFacts := hTot _ _ _ _ htot
+  have hbp := ldivBitsPre_of_ldivSel hsel hFacts.1 hFacts.2.1
   have hs63 : 2 ^ 63 < USize.size := by have := USize.toNat_lt_size (2 ^ 63 : USize); omega
   have htn : ∀ k, k < 2 ^ 63 → k.toUSize.toNat = k := fun k hk => USize.toNat_ofNat_of_lt' (by omega)
-  unfold Tab.ldivSel at hsel
+  simp only [Tab.ldivSel, if_pos hRows] at hsel
   obtain ⟨⟨Nv, pv, gv, fv, Kv, cRv, cSv, wv⟩, hG, hsel⟩ := except_bind_ok hsel
   obtain ⟨y, hy, hsel⟩ := except_bind_ok hsel
   obtain ⟨hz, hn, hwn, hlt⟩ := hpre _ _ _ _ _ _ _ _ hG
@@ -1382,8 +1425,14 @@ theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     have e : (⟨R1.n, R1.val, R1.key⟩ : TabB).regs = R1.n :: (Cols.regs R1.val ++ Cols.regs R1.key) := by
       simp [TabB.regs, Cols.regs_append]
     rw [e]; simp [List.mapM_cons, List.mapM_append, hRn, hRv', hRk']
-  refine groupsB_builds hc h63 B A C hB1v hA1k hA2k hC2v hRsw hS1 hG hz hn hfo ?_
-  intro fg2 Rn x1 x2 x3 x4 x5 x6 x7 x8 he2 hf2 ho2 hext hread
+  refine ldivRowBoundB_builds h63 h64 hRn hBn hRows.1 fun Q m1 => ?_
+  refine ldivRowBoundB_builds h63 h64 (m1 hSn) (m1 hCn) hRows.2 fun Q' m2 => ?_
+  have hExt : Extends rs' Q' := fun h => m2 (m1 h)
+  refine groupsB_builds hc h63 B A C hB1v hA1k hA2k hC2v (mapM_extends hExt hRsw)
+    (mapM_extends hExt hS1) hG hz hn hfo ?_
+  intro fg2 Rn x1 x2 x3 x4 x5 x6 x7 x8 he2 hf2 ho2 hExt'
+  intro hread
+  have hext : Extends rs' Rn := fun h => hExt' (hExt h)
   obtain ⟨-, hx'⟩ := mapM_get_cons hread
   obtain ⟨-, hx'⟩ := mapM_get_cons hx'
   obtain ⟨-, hx'⟩ := mapM_get_cons hx'
@@ -1420,7 +1469,7 @@ theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     exact hL (r := R) (s := S) (UB := UB) (UC := UC) (U := U) (r' := R2) (s' := S2) (ub := B2) (uc := C2)
       (ColsOf.shape A hA1k t1) (ColsOf.shape B hB1v t2) (ColsOf.shape A hA2k t3) (ColsOf.shape C hC2v t4)
       (ColsOf.shape B hbk' t5) (ColsOf.shape B hbv' t6) (ColsOf.shape C hck' t7) (ColsOf.shape C hcv' t8)
-      hR2 hS2 hB2 hC2 hT' (hTot _ _ _ _ htot).2 hot
+      hR2 hS2 hB2 hC2 hT' hFacts.2.2 hot
       fun fg6 W ys6 _ _ _ w1 w2 hw => ⟨fg6, hc2 fg6 W (rs2 ++ ys6) (fun h => get_app h) (w1.trans t2) (w2.trans t4) hw⟩
   refine prefixB_rows_builds hx5 hx8 hy hlt ho2 ?_
   intro fg3 p0 l0 ys he3 hf3 ho3 hy63 hl0
@@ -1523,6 +1572,24 @@ theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
   rw [Bool.not_eq_true] at hwn2
   rw [hwn2] at hwin
   exact hElse fg5 Q6 win he5 hf5 ho5 (fun h => m6 (X5 h)) hwin hsel
+
+/-- Specialization to the original `LdivBitsPre` interface. -/
+theorem ldivSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h64 : System.Platform.numBits = 64) {bits : Nat} (hbits : bits < 2 ^ 32) (A B C : Obj)
+    {Tot Td : Tab A B → Tab A C → Tab B B → Tab C C → Prop}
+    {f : Tab A B → Tab A C → Tab B B → Tab C C → Except String (Tab B C)} {d : TabB → TabB → TabB → TabB → Bld TabB}
+    (hL : DivSpec A B C Td f d) (hTot : ∀ r s ub uc, Tot r s ub uc → LdivBitsPre r s ub uc ∧ Td r s ub uc)
+    (dG : ∀ R S B C, Grows (d R S B C))
+    (dT : ∀ {m : Nat} {R S B C : TabB}, AllGe m R.regs → AllGe m S.regs → AllGe m B.regs → AllGe m C.regs →
+      Typed m (fun _ => True) (d R S B C))
+    (dP : ∀ R S B C, Pushes 2 (d R S B C))
+    (dR : ∀ {r s UB UC : TabB}, ColsOf A r.key → ColsOf B r.val → ColsOf A s.key → ColsOf C s.val →
+      ColsOf B UB.val → ColsOf C UC.val →
+      Runs (fun U => Cols.shape U.key = Cols.shape r.val ∧ Cols.shape U.val = Cols.shape s.val) (d r s UB UC)) :
+    DivSpec A B C Tot (Tab.ldivSel f bits) (ldivSelB d bits) :=
+  ldivSelB_builds_of hT hc h63 h64 hbits A B C hL (fun r s ub uc h =>
+    let ⟨hp, hd⟩ := hTot r s ub uc h
+    ⟨hp.2.2.1, hp.2.2.2, hd⟩) dG dT dP dR
 
 /-- `ldivSelB ldivOfB bitsMax` builds `Tab.ldivSel Tab.ldivOf bitsMax` under `LdivBitsPre`: `ldivSelB_builds` at `bitsMax`. -/
 theorem ldivBits_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64)

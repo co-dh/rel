@@ -94,7 +94,8 @@ theorem ldivSel_wf {d : Tab A B → Tab A C → Tab B B → Tab C C → Except S
     {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab C C} {t : Tab B C}
     (hd : ∀ {t}, d R S UB UC = .ok t → t.WF) (h : ldivSel d bits R S UB UC = .ok t) (hR : R.WF) (hS : S.WF)
     (hB : UB.WF) (hC : UC.WF) : t.WF := by
-  simp only [Tab.ldivSel, bind, Except.bind, pure, Except.pure] at h
+  have hr := Tab.ldivRowsOk_of_ldivSel h
+  simp only [Tab.ldivSel, if_pos hr, bind, Except.bind, pure, Except.pure] at h
   okSplit
   all_goals first | exact hd h | exact ldivBits_wf h hR hS hB hC
 
