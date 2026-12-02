@@ -769,12 +769,12 @@ theorem injConvB_builds_of {A B C : Obj} {s : Bool} {nv : USize} {Xv : Vals (.su
     (hB : ∀ (X' : Cols) (rs' : Array Val) (n' : Nat) (kk' : TabB → Bld (Array Nat)) (out' : Array Val),
       ColsOf (.sum A B) X' → rs'[n']? = some (.size nv) → (Cols.regs X').mapM (fun i => rs'[i]?) = some Xv.regVals →
       (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs' Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-        GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf C U.val →
+        GExt I fg fg2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf C U.val →
         U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
         ∃ fg', Builds abiOf I fg2 fg' (kk' U) Rn out') →
       ∃ fg', Builds abiOf I fg fg' (injConvBody A B s n' X' >>= kk') rs' out')
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf C U.val →
+      GExt I fg fg2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf C U.val →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (injConvB A B s n X >>= kk) rs out := by
@@ -813,7 +813,7 @@ theorem injConvB_inr_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
       WhereAgree nv K tag.enc sel)
     (hcan : ∀ P : Tab (.sum A B) B, Tab.inrConv Xv = P.canon → CanPre P) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf B U.val →
+      GExt I fg fg2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf B U.val →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (injConvB A B true n X >>= kk) rs out :=
@@ -830,7 +830,7 @@ theorem injConvB_inl_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
       whereCol nv bits = .ok (K, sel) → WhereAgree nv K bits sel)
     (hcan : ∀ P : Tab (.sum A B) A, Tab.inlConv Xv = P.canon → CanPre P) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf A U.val →
+      GExt I fg fg2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf A U.val →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (injConvB A B false n X >>= kk) rs out :=
@@ -918,7 +918,7 @@ theorem injConvBand_builds {t : QAtomicType} (hb : Obj.band .one (.atom t) = som
     (hk : kscan .null false t .u1 nv none [(nv, x.enc)] [] (if s then [(.not, 0)] else []) = .ok (bits, f))
     (hW : WhereAgree nv M bits sel) (hKv : ValsB.gather M sel Xv = .ok Kv) (hfo : Ordered fg.1)
     (htl : ∀ (fg2 : Array Fun × Array Fun) (m : Nat) (K : Cols) (Rn : Array Val), Extends rs Rn →
-      (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 → Ordered fg2.1 → Rn[m]? = some (.size M) →
+      (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 → Ordered fg2.1 → Rn[m]? = some (.size M) →
       ColsOf (.sum .one (.atom t)) K → (Cols.regs K).mapM (fun i => Rn[i]?) = some Kv.regVals →
       ∃ fg', Builds abiOf I fg2 fg' ((if s then repath (.atom t) "" K else Pure.pure []) >>= fun V =>
         canonT ⟨m, K, V⟩ >>= kk) Rn out) :
@@ -946,7 +946,7 @@ theorem injConvBody_inlBand_builds {t : QAtomicType} (hb : Obj.band .one (.atom 
     (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some Xv.regVals)
     (hcan : ∀ P : Tab (.sum .one (.atom t)) .one, CanPre P) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum .one (.atom t)) U.key → ColsOf .one U.val →
+      GExt I fg fg2 → Ordered fg2.1 → ColsOf (.sum .one (.atom t)) U.key → ColsOf .one U.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
     ∃ fg', Builds abiOf I fg fg' (injConvBody .one (.atom t) false n X >>= kk) rs out := by
@@ -994,7 +994,7 @@ theorem injConvBody_inrBand_builds {t : QAtomicType} (hb : Obj.band .one (.atom 
     (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some Xv.regVals)
     (hcan : ∀ P : Tab (.sum .one (.atom t)) (.atom t), CanPre P) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum .one (.atom t)) U.key → ColsOf (.atom t) U.val →
+      GExt I fg fg2 → Ordered fg2.1 → ColsOf (.sum .one (.atom t)) U.key → ColsOf (.atom t) U.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
     ∃ fg', Builds abiOf I fg fg' (injConvBody .one (.atom t) true n X >>= kk) rs out := by
