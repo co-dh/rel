@@ -237,8 +237,10 @@ def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
   | _, s, _, _, .conv .inl => s.1 = true
   | _, s, _, _, .conv .inr => s.1 = true
   | σ, s, _, _, .conv R => PlanOk σ (s.2.1, s.1, s.2.2) R
-  | σ, _, _, _, .ldiv R S UB UC => PlanOk σ .none R ∧ PlanOk σ .none S ∧ PlanOk σ .none UB ∧ PlanOk σ .none UC
-  | σ, _, _, _, .rdiv R S UA UB => PlanOk σ .none R ∧ PlanOk σ .none S ∧ PlanOk σ .none UA ∧ PlanOk σ .none UB
+  | σ, _, _, _, .ldiv (A := A) R S UB UC => (∃ c, ColsOf A c) ∧
+      PlanOk σ .none R ∧ PlanOk σ .none S ∧ PlanOk σ .none UB ∧ PlanOk σ .none UC
+  | σ, _, _, _, .rdiv (C := C) R S UA UB => (∃ c, ColsOf C c) ∧
+      PlanOk σ .none R ∧ PlanOk σ .none S ∧ PlanOk σ .none UA ∧ PlanOk σ .none UB
   -- `bothB`'s two orders: `S` first, `R` at its `boundOf`, where `R` alone runs on demand
   | σ, s, _, _, .meet R S =>
       ((R.dem σ.dem [] true && !S.dem σ.dem [] true) = true → PlanOk σ s S ∧ PlanOk σ (true, true, true) R) ∧
@@ -252,7 +254,7 @@ def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
         (S.dem σ.dem [] true = true → PlanOk σ (true, false, false) S) ∧
         (S.dem σ.dem [] true = false → PlanOk σ (s.1, false, false) S))
   -- the order `nodeB` tries first, and `compTB`'s closed `S`: a plan that needs a fallback is refused here
-  | σ, s, _, _, .comp R S =>
+  | σ, s, _, _, .comp (B := B) R S => (∃ c, ColsOf B c) ∧
       ((R.dem σ.dem [] && !s.1 && s.2.1) = true → PlanOk σ (false, s.2.1, false) S ∧ PlanOk σ (s.1, true, false) R) ∧
       ((R.dem σ.dem [] && !s.1 && s.2.1) = false → PlanOk σ (s.1, false, false) R ∧
         (S.dem σ.dem [] = true → PlanOk σ (true, s.2.1, false) S) ∧ (S.dem σ.dem [] = false → PlanOk σ .none S))
@@ -934,7 +936,7 @@ theorem Grows.rdivB (R S UA UB : TabB) : Grows (Plan.rdivB R S UA UB) := by
 theorem nodeSound_rdiv {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB : Tm B B)
     (iR : NodeSound R) (iS : NodeSound S) (iA : NodeSound UA) (iB : NodeSound UB)
     (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64)
-    (hbits : Tab.bitsMax < 2 ^ 32) (hC : ∃ c, ColsOf C c) :
+    (hbits : Tab.bitsMax < 2 ^ 32) :
     NodeSound (.rdiv R S UA UB) := by
   obtain ⟨gtR, TR, bR⟩ := iR
   obtain ⟨gtS, TS, bS⟩ := iS
@@ -970,7 +972,7 @@ theorem nodeSound_rdiv {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB
     fun σ ρ θ R0 hg hσ => ?_⟩
   replace hTy := hTy σ hg
   replace hG := hG σ hg
-  intro K ⟨oR, oS, oA, oB⟩ hA hB _ U hU
+  intro K ⟨hC, oR, oS, oA, oB⟩ hA hB _ U hU
   obtain ⟨XR, fR, hU⟩ := GenK.bind_ok hU
   obtain ⟨XS, fS, hU⟩ := GenK.bind_ok hU
   obtain ⟨XA, fA, hU⟩ := GenK.bind_ok hU
@@ -1018,7 +1020,7 @@ theorem nodeSound_rdiv {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB
 theorem nodeSound_ldiv {A B C : Obj} (R : Tm A B) (S : Tm A C) (UB : Tm B B) (UC : Tm C C)
     (iR : NodeSound R) (iS : NodeSound S) (iB : NodeSound UB) (iC : NodeSound UC)
     (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64)
-    (hbits : Tab.bitsMax < 2 ^ 32) (hA : ∃ c, ColsOf A c) :
+    (hbits : Tab.bitsMax < 2 ^ 32) :
     NodeSound (.ldiv R S UB UC) := by
   obtain ⟨gtR, TR, bR⟩ := iR
   obtain ⟨gtS, TS, bS⟩ := iS
@@ -1051,7 +1053,7 @@ theorem nodeSound_ldiv {A B C : Obj} (R : Tm A B) (S : Tm A C) (UB : Tm B B) (UC
     fun σ ρ θ R0 hg hσ => ?_⟩
   replace hTy := hTy σ hg
   replace hG := hG σ hg
-  intro K ⟨oR, oS, oB, oC⟩ hB hC _ U hU
+  intro K ⟨hA, oR, oS, oB, oC⟩ hB hC _ U hU
   obtain ⟨XR, fR, hU⟩ := GenK.bind_ok hU
   obtain ⟨XS, fS, hU⟩ := GenK.bind_ok hU
   obtain ⟨XB, fB, hU⟩ := GenK.bind_ok hU
@@ -1661,7 +1663,6 @@ theorem bldSound_compR {A B C : Obj} {R : Tm A B} {S : Tm B C} {σ : Vars} {ρ :
     (bR : BldSound R0 (PlanOk σ · R) (fun D => tabB σ D R) (R.den ρ) TR)
     (bS : BldSound R0 (PlanOk σ · S) (fun D => tabB σ D S) (S.den ρ) TS)
     (hsel : CompSelSpec A B C (CompSelTot A B C) Tab.bitsMax) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
     (hG : ∀ D, Grows (nodeB σ D (.comp R S))) (hTy : ∀ m D, Typed m (fun _ => True) (nodeB σ D (.comp R S))) :
     BldSound R0 (fun s => PlanOk σ s (.comp R S) ∧ (R.dem σ.dem [] && !s.1 && s.2.1) = false)
       (fun D => tabB σ D (.comp R S)) ((Tm.comp R S).den ρ)
@@ -1671,11 +1672,12 @@ theorem bldSound_compR {A B C : Obj} {R : Tm A B} {S : Tm B C} {σ : Vars} {ρ :
           (fun p => ({ dom := some p, ran := K.ran } : Known B C)) <$> Vals.nub X.val else pure {}))) := by
   intro K ⟨hok, hc⟩ hA hB hK U hU
   rw [PlanOk] at hok
+  obtain ⟨hBc, hok⟩ := hok
   obtain ⟨oR, oSt, oSf⟩ := hok.2 hc
   obtain ⟨XR, eR, hU⟩ := GenK.bind_ok hU
   obtain ⟨KS, eKS, hU⟩ := GenK.bind_ok hU
   obtain ⟨XS, eS, hU⟩ := GenK.bind_ok hU
-  obtain ⟨wR, rR, bXR⟩ := bR (K := { dom := K.dom }) oR hA (hCols B) hK.dom XR eR
+  obtain ⟨wR, rR, bXR⟩ := bR (K := { dom := K.dom }) oR hA hBc hK.dom XR eR
   have hran : S.dem σ.dem [] = true → ∃ (lm : USize) (lv : Vals B lm),
       Vals.nub XR.val = .ok ⟨lm, lv⟩ ∧ KS = { dom := some ⟨lm, lv⟩, ran := K.ran } := by
     intro hd
@@ -1698,7 +1700,7 @@ theorem bldSound_compR {A B C : Obj} {R : Tm A B} {S : Tm B C} {σ : Vars} {ρ :
       exact ⟨oSf hd, Rel.Known.wf_empty, fun b _ => (by simp [Rel.Known.den, Core.Rel.id]),
         fun c _ => (by simp [Rel.Known.den, Core.Rel.id]), rfl⟩
   obtain ⟨oS, wKS, hKS, hKSr, hKSp⟩ := hctx
-  obtain ⟨wS, rS, bXS⟩ := bS oS (hCols B) hB wKS XS eS
+  obtain ⟨wS, rS, bXS⟩ := bS oS hBc hB wKS XS eS
   have hpre := compSel_pre hU
   refine ⟨Tab.compSel_wf hU wR wS, fun x c h1 h2 _ => ?_, fun {D rs fg kk out} hR0 hD hfo hkk => ?_⟩
   · have rR' : ∀ b, XR.Holds x b ↔ R.den ρ x b := fun b =>
@@ -1739,7 +1741,6 @@ theorem bldSound_compS {A B C : Obj} {R : Tm A B} {S : Tm B C} {σ : Vars} {ρ :
     (bR : BldSound R0 (PlanOk σ · R) (fun D => tabB σ D R) (R.den ρ) TR)
     (bS : BldSound R0 (PlanOk σ · S) (fun D => tabB σ D S) (S.den ρ) TS)
     (hsel : CompSelSpec A B C (CompSelTot A B C) Tab.bitsMax) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
     (hG : ∀ D, Grows (nodeB σ D (.comp R S))) (hTy : ∀ m D, Typed m (fun _ => True) (nodeB σ D (.comp R S))) :
     BldSound R0 (fun s => PlanOk σ s (.comp R S) ∧ (R.dem σ.dem [] && !s.1 && s.2.1) = true)
       (fun D => tabB σ D (.comp R S)) ((Tm.comp R S).den ρ)
@@ -1749,14 +1750,15 @@ theorem bldSound_compS {A B C : Obj} {R : Tm A B} {S : Tm B C} {σ : Vars} {ρ :
           Tab.bitsMax Y) := by
   intro K ⟨hok, hc⟩ hA hB hK U hU
   rw [PlanOk] at hok
+  obtain ⟨hBc, hok⟩ := hok
   obtain ⟨oS, oR⟩ := hok.1 hc
   obtain ⟨XS, eS, hU⟩ := GenK.bind_ok hU
   obtain ⟨KR, eKR, hU⟩ := GenK.bind_ok hU
   obtain ⟨⟨dm, dv⟩, hdk, e⟩ := except_map_ok eKR
   subst KR
   obtain ⟨XR, eR, hU⟩ := GenK.bind_ok hU
-  obtain ⟨wS, rS, bXS⟩ := bS (K := { ran := K.ran }) oS (hCols B) hB ⟨trivial, hK.2.1, trivial⟩ XS eS
-  obtain ⟨wR, rR, bXR⟩ := bR (K := { dom := K.dom, ran := some ⟨dm, dv⟩ }) oR hA (hCols B)
+  obtain ⟨wS, rS, bXS⟩ := bS (K := { ran := K.ran }) oS hBc hB ⟨trivial, hK.2.1, trivial⟩ XS eS
+  obtain ⟨wR, rR, bXR⟩ := bR (K := { dom := K.dom, ran := some ⟨dm, dv⟩ }) oR hA hBc
     ⟨hK.1, Vals.nub_wf hdk wS.1, trivial⟩ XR eR
   obtain ⟨z, hz, hzs⟩ := zMax_ok XS.n
   have hpre := compSel_pre hU
@@ -1804,7 +1806,7 @@ theorem bldSound_compS {A B C : Obj} {R : Tm A B} {S : Tm B C} {σ : Vars} {ρ :
     and the nub used in that order. `hCT` gives typing for `compSelB` on tables anywhere. -/
 theorem nodeSound_comp {A B C : Obj} (R : Tm A B) (S : Tm B C) (ihR : NodeSound R) (ihS : NodeSound S)
     (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64)
-    (hbits : Tab.bitsMax < 2 ^ 32) (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
+    (hbits : Tab.bitsMax < 2 ^ 32)
     (hCT : ∀ m r s, Typed m (fun _ => True) (compSelB Tab.bitsMax r s)) : NodeSound (.comp R S) := by
   obtain ⟨gtR, TR, bR⟩ := ihR
   obtain ⟨gtS, TS, bS⟩ := ihS
@@ -1842,10 +1844,10 @@ theorem nodeSound_comp {A B C : Obj} (R : Tm A B) (S : Tm B C) (ihR : NodeSound 
     fun σ ρ θ R0 hg hσ => ?_⟩
   intro K hok hA hB hK X hX
   cases h : (R.dem σ.dem [] && !K.dom.isSome && K.ran.isSome)
-  · refine bldSound_compR (bR σ ρ θ R0 hg hσ) (bS σ ρ θ R0 hg hσ) hsel h63 hCols
+  · refine bldSound_compR (bR σ ρ θ R0 hg hσ) (bS σ ρ θ R0 hg hσ) hsel h63
       (hG σ hg) (hTy σ hg) (K := K) ⟨hok, h⟩ hA hB hK X ?_
     simpa only [h, Bool.false_eq_true, ↓reduceIte] using hX
-  · refine bldSound_compS (bR σ ρ θ R0 hg hσ) (bS σ ρ θ R0 hg hσ) hsel h63 hCols
+  · refine bldSound_compS (bR σ ρ θ R0 hg hσ) (bS σ ρ θ R0 hg hσ) hsel h63
       (hG σ hg) (hTy σ hg) (K := K) ⟨hok, h⟩ hA hB hK X ?_
     simpa only [h, ↓reduceIte] using hX
 
@@ -3028,7 +3030,7 @@ theorem nodeSound_of
   | outl => exact nodeSound_outl h63
   | outr => exact nodeSound_outr h63
   | comp R S ihR ihS =>
-    exact nodeSound_comp R S ihR ihS hT hc h63 h64 hbits hCols fun _ r s =>
+    exact nodeSound_comp R S ihR ihS hT hc h63 h64 hbits fun _ r s =>
       (Typed.compSelBAny _ r s).mono fun _ _ => trivial
   | conv R ih => exact nodeSound_convAll R ih hInlC hInrC h63
   | meet R S ihR ihS => exact nodeSound_meet R S ihR ihS hT h63
@@ -3043,9 +3045,9 @@ theorem nodeSound_of
     exact Typed.selNode _ diffB hR hS (fun m r s => by
       rw [diffB]; exact (Typed.selectBAny (fun _ _ _ _ ha _ hc => Typed.mapB ha hc hc) r s).mono fun _ _ => trivial) m D
   | ldiv R S UB UC i1 i2 i3 i4 =>
-    exact nodeSound_ldiv R S UB UC i1 i2 i3 i4 hT h63 h64 hbits (hCols _)
+    exact nodeSound_ldiv R S UB UC i1 i2 i3 i4 hT h63 h64 hbits
   | rdiv R S UA UB i1 i2 i3 i4 =>
-    exact nodeSound_rdiv R S UA UB i1 i2 i3 i4 hT hc h63 h64 hbits (hCols _)
+    exact nodeSound_rdiv R S UA UB i1 i2 i3 i4 hT hc h63 h64 hbits
   | pair R S ihR ihS =>
     exact nodeSound_pair R S ihR ihS hc h63 fun _ r s => (Typed.pairBAny _ _ _ r s).mono fun _ _ => trivial
   | lam R ih => exact nodeSound_lam R ih hc h63
