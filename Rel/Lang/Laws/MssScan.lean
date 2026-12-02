@@ -1,5 +1,7 @@
 import Rel.Lang.MssScan
 import Rel.Lang.Laws.MssGreedy
+import Rel.Lang.Laws.MssFused
+import Rel.Lang.Laws.AopA10_4_Tex
 
 /-! # `safe greedy = safe scan` on the program `mss`
 
@@ -102,10 +104,29 @@ theorem Tm.toScanAt_den {T : Tab .one (.atom .i64)} {n : USize} (U : Vals (.atom
       exact ⟨w, (hOP _ w).2 ⟨ys, hy, he⟩, hX _ _ ((estDen_lam _ hy w).1 he).1⟩) xs hxs
   exact ⟨g, hg⟩
 
+/-- A fold read through a map `f` of its carrier (`foldrDen_fusion` both ways): when `f` takes seeds and steps of the first
+    fold to those of the second and each seed and step of the second has an `f`-preimage, `fold(e', S') f = fold(e, S)`. -/
+theorem foldrDen_graph {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V)}
+    {Te' : Core.Rel (Obj.El W) (Obj.El W)} {TS' : Core.Rel (Obj.El (.prod E W)) (Obj.El W)} (f : W.El → V.El)
+    (he1 : ∀ w, (∃ a, Te' a w) → ∃ a, Te a (f w)) (he2 : ∀ v, (∃ a, Te a v) → ∃ w, (∃ a, Te' a w) ∧ v = f w)
+    (hS1 : ∀ x w w', TS' (x, w) w' → TS (x, f w) (f w'))
+    (hS2 : ∀ x w v, TS (x, f w) v → ∃ w', TS' (x, w) w' ∧ v = f w') :
+    foldrDen Te' TS' ≫ graph f = foldrDen Te TS := by
+  funext xs v
+  apply propext
+  constructor
+  · rintro ⟨w, hw, rfl⟩
+    obtain ⟨v, hv, e⟩ := foldrDen_fusion (R := fun v w => v = f w)
+      (fun w h => let ⟨a, ha⟩ := he1 w h; ⟨f w, ⟨a, ha⟩, rfl⟩)
+      (fun x v w w' e h => ⟨f w', by subst e; exact hS1 x w w' h, rfl⟩) xs w hw
+    subst e; exact hv
+  · intro h
+    exact foldrDen_fusion (R := fun w v => v = f w) he2 (fun x w u v e h => hS2 x w v (by subst e; exact h)) xs v h
+
 /-- **`safe greedy = safe scan` on the program `mss`**: `Tm.toScanAt_den` at the literals the program elaborates. `T` is
     the one-row table of `zero` (value column at `m0 p0`), `U` the universe of `N` (`m p`, words below `2 ^ 62` by `hb`,
     holding `zero` by `hz0`). -/
-theorem Tm.toScanMss_den {n : USize} {m p m0 p0 : List String}
+theorem Tm.toScanMssList_den {n : USize} {m p m0 p0 : List String}
     {hw hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
@@ -137,5 +158,75 @@ theorem Tm.toScanMss_den {n : USize} {m p m0 p0 : List String}
         ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1 i := by
       rw [Vals.row_atom, Vals.row_atom]; exact hj
     exact ⟨j, hj'.symm, hj'.symm⟩
+
+/-- **`safe greedy = safe scan` on the program `mss`**, the scan's carrier `N×P(N)` (`k`'s set of candidates is a set):
+    `Tm.toScanMssList_den` on the carrier `N×[N]`, which `𝟙×elems` maps the set carrier onto (`foldrDen_graph`). -/
+theorem Tm.toScanMss_den {n : USize} {m p m0 p0 : List String}
+    {hw hw0 : QAtomicType.i64.width.isSome = true}
+    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
+      intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
+    (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
+      (Gen.atom .i64 n m p hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1.get i := by
+      atom_mem)
+    (ρ : Val) :
+    let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
+      (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1
+    let U := (Gen.atom .i64 n m p hw).1
+    (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
+      (Tm.outerSetJ (Tm.foldr (Tm.ran (Tm.val T)) (Tm.mssOP T U)) (Tm.mssEst U))).den ρ =
+      (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U))) (Tm.comp (Tm.comp (Tm.comp (Tm.foldr (Tm.ran (Tm.comp (Tm.val T)
+          (.pair .id (Tm.comp (Tm.prim (rowOf "τ") : Tm (.atom .i64) (.arr (.atom .i64))) (Tm.prim unelemsRow)))))
+        (.pair (.comp (.pair (.comp .outl .id) (.comp .outr .outl)) (Tm.mssOP T U))
+          (Tm.comp (.lam (.join (.comp (.pair (.comp .outl .id) (.comp .outr .outl)) (Tm.mssOP T U))
+            (.comp (.comp .outr .outr) (Tm.comp (Tm.prim elemsRow : Tm (.set (.atom .i64)) (.arr (.atom .i64))) .mem))))
+            (Tm.prim unelemsRow))))
+        .outr) (Tm.prim elemsRow)) (Tm.mssEst U))).den ρ := by
+  intro T U
+  have h := Tm.toScanMssList_den (hb := hb) (hz0 := hz0) ρ
+  dsimp only at h ⊢
+  rw [Tm.den_comp_eq, Tm.outerSetJ_den, ← Tm.den_comp_eq, h]
+  simp only [Tm.den_comp_eq]
+  refine congrArg (_ ≫ ·) (congrArg (· ≫ _) ?_)
+  generalize Tm.mssOP T U = OP
+  generalize Tm.val T = Z
+  have hfo : (Tm.outr.den ρ : Core.Rel (Obj.El (.prod (.atom .i64) (.set (.atom .i64)))) _) ≫
+      (Tm.prim elemsRow).den ρ = graph (fun p : Obj.El (.prod (.atom .i64) (.set (.atom .i64))) =>
+        ((p.1, p.2.val) : Obj.El (.prod (.atom .i64) (.arr (.atom .i64))))) ≫ Tm.outr.den ρ := by
+    funext p l
+    simp [Tm.den, Prim.den_elemsRow, Core.Rel.comp, graph, elemsDen]
+  rw [Core.Rel.comp_assoc, hfo, ← Core.Rel.comp_assoc]
+  simp only [Tm.den]
+  -- the seeds: the set `{z}` of `τ` and the list `[z]` of `Λ(𝟙)`, one the other's `elems`
+  have hz1 : ∀ z : Obj.El (.atom .i64), lamDen (Tm.id.den ρ) z [z] := fun z =>
+    (lamDen_iff _ _ _).2 ⟨List.pairwise_singleton _ _, fun _ => List.mem_singleton.trans eq_comm⟩
+  refine congrArg (· ≫ _) (foldrDen_graph _ ?he1 ?he2 ?hS1 ?hS2).symm
+  case hS1 =>
+    simp only [Prim.den_elemsRow, Prim.den_unelemsRow]
+    rintro x w w' ⟨h1, L, hL, e⟩
+    subst e
+    refine ⟨by simpa [Core.Rel.comp, Core.Rel.rpair, graph] using h1, (lamDen_iff _ _ _).2 ⟨((lamDen_iff _ _ _).1 hL).1, fun b => (((lamDen_iff _ _ _).1 hL).2 b).trans ?_⟩⟩
+    simp [Core.Rel.comp, Core.Rel.rpair, Core.Rel.union, graph, elemsDen]
+  case hS2 =>
+    simp only [Prim.den_elemsRow, Prim.den_unelemsRow]
+    rintro x w ⟨a, l⟩ ⟨h1, hl⟩
+    have hl' := (lamDen_iff _ _ _).1 hl
+    refine ⟨(a, (Obj.atom .i64).setOf l hl'.1),
+      ⟨by simpa [Core.Rel.comp, Core.Rel.rpair, graph] using h1, l, (lamDen_iff _ _ _).2 ⟨hl'.1, fun b => (hl'.2 b).trans ?_⟩, rfl⟩, rfl⟩
+    simp [Core.Rel.comp, Core.Rel.rpair, Core.Rel.union, graph, elemsDen]
+  case he1 =>
+    intro w hw
+    obtain ⟨t, z, hz, hid, L, hL, e⟩ := (Tm.ran_seed_iff ρ _ w).1 hw
+    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, Core.Rel.recip, graph, elemsDen] at hL e
+    refine (Tm.ran_seed_iff ρ _ _).2 ⟨t, z, hz, hid, ?_⟩
+    show lamDen _ z w.2.val
+    rw [← e, hL]; exact hz1 z
+  case he2 =>
+    intro v hv
+    obtain ⟨t, z, hz, hid, hl⟩ := (Tm.ran_seed_iff ρ _ v).1 hv
+    have e : v.2 = [z] := lamDen_unique _ hl (hz1 z)
+    refine ⟨(v.1, (Obj.atom .i64).setOf v.2 ((lamDen_iff _ _ _).1 hl).1),
+      (Tm.ran_seed_iff ρ _ _).2 ⟨t, z, hz, hid, [z], by simp only [Tm.den, Prim.den_tau], ?_⟩, rfl⟩
+    simp only [Tm.den, Prim.den_unelemsRow, Core.Rel.recip, graph, elemsDen]
+    exact e.symm
 
 end Rel.Lang
