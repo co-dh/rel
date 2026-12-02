@@ -24,7 +24,9 @@ open Rel Rel.Kernel Rel.Verify
 theorem Builds.ite_false {abi : String → Option Kernel} {fg fg1 fg2 : Array Fun × Array Fun} {c : Nat}
     {t e : Bld (Array Nat)} {rs oe : Array Val}
     {jt : Array Instr} {n' : Nat} {rt : Array Nat} (hc : rs[c]? = some (.bit false))
-    (ht : t.run (#[], rs.size, fg) = .ok (rt, jt, n', fg1)) (he : Builds abi I fg1 fg2 e rs oe) (hs : rt.size = oe.size)
+    (ht : t.run (#[], rs.size, fg.1, fg.2, fun _ => Pure.pure none) =
+      .ok (rt, jt, n', fg1.1, fg1.2, fun _ => Pure.pure none))
+    (he : Builds abi I fg1 fg2 e rs oe) (hs : rt.size = oe.size)
     (h1 : (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt I fg fg1) :
     Builds abi I fg fg2 (Plan.ite c t e) rs oe := by
   obtain ⟨⟨a1, ha1⟩, hb1⟩ := h1
@@ -312,8 +314,8 @@ theorem compBlockB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) 
     hv3 hr3
 
 /-- A branch `iteFlat` that runs answers its count and its `w` registers. -/
-theorem iteFlat_size {c : Nat} {ks vs : Cols} {w : Nat} {b : Bld TabB} {s : Array Instr × Nat × Array Fun × Array Fun}
-    {r : Array Nat} {s' : Array Instr × Nat × Array Fun × Array Fun} (h : (iteFlat c ks vs w b).run s = .ok (r, s')) :
+theorem iteFlat_size {c : Nat} {ks vs : Cols} {w : Nat} {b : Bld TabB} {s : Array Instr × Nat × Array Fun × Array Fun × Pre}
+    {r : Array Nat} {s' : Array Instr × Nat × Array Fun × Array Fun × Pre} (h : (iteFlat c ks vs w b).run s = .ok (r, s')) :
     r.size = w + 1 := by
   simp only [iteFlat, regsOf_eq, StateT.run_bind, StateT.run_pure] at h
   rcases hb : b.run s with e | ⟨T, s1⟩ <;> rw [hb] at h
@@ -404,8 +406,9 @@ theorem iteT_true_builds {A B : Obj} {T : Tab A B} {fg : Array Fun × Array Fun}
       U.regs.mapM (fun i => Rn[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
       Builds abiOf I fg2 fg2 (kt U) Rn ot) → ∃ fg', Builds abiOf I fg fg' (funT [] (fun _ => t) >>= kt) rs ot)
     (he : ∀ fg1 : Array Fun × Array Fun, (∃ a, fg1.1 = fg.1 ++ a) → GExt I fg fg1 → ∃ re je n' fg2,
-      (iteFlat c ks vs (Cols.regs (ks ++ vs)).length (funT [] fun _ => e)).run (#[], rs.size, fg1) =
-        .ok (re, je, n', fg2) ∧ (∃ a, fg2.1 = fg1.1 ++ a) ∧ GExt I fg1 fg2)
+      (iteFlat c ks vs (Cols.regs (ks ++ vs)).length (funT [] fun _ => e)).run
+        (#[], rs.size, fg1.1, fg1.2, fun _ => Pure.pure none) =
+        .ok (re, je, n', fg2.1, fg2.2, fun _ => Pure.pure none) ∧ (∃ a, fg2.1 = fg1.1 ++ a) ∧ GExt I fg1 fg2)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ a, fg2.1 = fg.1 ++ a) → GExt I fg fg2 →
       Cols.shape U.key = Cols.shape ks → Cols.shape U.val = Cols.shape vs →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
@@ -424,8 +427,9 @@ theorem iteT_true_builds {A B : Obj} {T : Tab A B} {fg : Array Fun × Array Fun}
 theorem iteT_false_builds {A B : Obj} {T : Tab A B} {fg fg1 : Array Fun × Array Fun} {c : Nat} {ks vs : Cols}
     {t e : Bld TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)} {rt : Array Nat} {jt : Array Instr} {n' : Nat}
     (hks : ColsOf A ks) (hvs : ColsOf B vs) (hc : rs[c]? = some (.bit false))
-    (ht : (iteFlat c ks vs (Cols.regs (ks ++ vs)).length (funT [] fun _ => t)).run (#[], rs.size, fg) =
-      .ok (rt, jt, n', fg1)) (h1 : (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt I fg fg1)
+    (ht : (iteFlat c ks vs (Cols.regs (ks ++ vs)).length (funT [] fun _ => t)).run
+        (#[], rs.size, fg.1, fg.2, fun _ => Pure.pure none) =
+      .ok (rt, jt, n', fg1.1, fg1.2, fun _ => Pure.pure none)) (h1 : (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt I fg fg1)
     (he : ∀ (kt : TabB → Bld (Array Nat)) (ot : Array Val), (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val),
       Extends rs Rn → Cols.shape U.key = Cols.shape ks → Cols.shape U.val = Cols.shape vs →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →

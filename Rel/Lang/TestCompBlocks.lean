@@ -23,7 +23,7 @@ def tabB (T : Tab I I) : Bld TabB := do
 /-- The plan of `compWithB bound R S` run: the answer's row count and the words of its two columns. -/
 def planAns (bound : Nat) (R S : Tab I I) : IO (Nat × Array UInt64 × Array UInt64) := do
   let b : Bld TabB := do compWithB bound (← tabB R) (← tabB S)
-  let (T, is, _, fs, gs) ← match b.run (#[], 0, #[], #[]) with
+  let (T, is, _, fs, gs, _) ← match b.run (#[], 0, #[], #[], fun _ => pure none) with
     | .ok r => pure r | .error e => throw (IO.userError s!"plan: {e}")
   let (rs, _) ← match ({ funs := fs, globals := gs, main := is.toList : Plan }).run abiOf with
     | .ok r => pure r | .error e => throw (IO.userError s!"run: {e}")

@@ -375,31 +375,31 @@ theorem useTyB_lift2 {F : Array Fun} {a : Nat} (js1 : List Instr) {js2 : List In
 /-- `Typed`, but while `c` is `false` a register `d` may be read by an instruction that does not type it; at `c = true`
     the block also types `d` (when `d < m`). -/
 def TypedE {α : Type} (m d : Nat) (c : Bool) (Q : α → Prop) (b : Bld α) : Prop :=
-  ∀ is n fs gs x s', m ≤ n → b.run (is, n, fs, gs) = .ok (x, s') → ∃ js fa, s'.1 = is ++ js ∧
+  ∀ is n fs gs pre x s', m ≤ n → b.run (is, n, fs, gs, pre) = .ok (x, s') → ∃ js fa, s'.1 = is ++ js ∧
     s'.2.2.1 = fs ++ fa ∧ n ≤ s'.2.1 ∧ Q x ∧
       (∀ y, ∀ a ∈ readsB m js.toList, a < m → (c = false ∧ a = d) ∨ ∃ t, useTyB (s'.2.2.1 ++ y) a js.toList = some t) ∧
       (c = true → d < m → ∀ y, ∃ t, useTyB (s'.2.2.1 ++ y) d js.toList = some t)
 
 theorem Typed.toE {α : Type} {m d : Nat} {Q : α → Prop} {b : Bld α} (hb : Typed m Q b) : TypedE m d false Q b :=
-    fun is n fs gs x s' hm h => by
-  obtain ⟨js, fa, e, f, l, q, t⟩ := hb is n fs gs x s' hm h
+    fun is n fs gs pre x s' hm h => by
+  obtain ⟨js, fa, e, f, l, q, t⟩ := hb is n fs gs pre x s' hm h
   exact ⟨js, fa, e, f, l, q, fun y a ha hlt => .inr (t y a ha hlt), fun h => by cases h⟩
 
 theorem TypedE.typed {α : Type} {m d : Nat} {Q : α → Prop} {b : Bld α} (hb : TypedE m d true Q b) : Typed m Q b :=
-    fun is n fs gs x s' hm h => by
-  obtain ⟨js, fa, e, f, l, q, t, -⟩ := hb is n fs gs x s' hm h
+    fun is n fs gs pre x s' hm h => by
+  obtain ⟨js, fa, e, f, l, q, t, -⟩ := hb is n fs gs pre x s' hm h
   exact ⟨js, fa, e, f, l, q, fun y a ha hlt => (t y a ha hlt).resolve_left (by simp)⟩
 
 /-- A prefix leaving `d` open, then a block `f` (open or closed): the block's flag. -/
 theorem TypedE.bind {α β : Type} {m d : Nat} {c : Bool} {Q : α → Prop} {R : β → Prop} {b : Bld α} {f : α → Bld β}
     (hb : TypedE m d false Q b) (hf : ∀ a, Q a → TypedE m d c R (f a)) : TypedE m d c R (b >>= f) :=
-    fun is n fs gs x s' hm h => by
+    fun is n fs gs pre x s' hm h => by
   rw [StateT.run_bind] at h
-  obtain ⟨⟨a, ⟨is1, n1, fs1, gs1⟩⟩, h₁, h₂⟩ := bind_ok h
-  obtain ⟨js1, fa1, e1, f1, l1, q1, t1, -⟩ := hb _ _ _ _ _ _ hm h₁
+  obtain ⟨⟨a, ⟨is1, n1, fs1, gs1, pre1⟩⟩, h₁, h₂⟩ := bind_ok h
+  obtain ⟨js1, fa1, e1, f1, l1, q1, t1, -⟩ := hb _ _ _ _ _ _ _ hm h₁
   simp only at e1 f1 l1
   subst e1 f1
-  obtain ⟨js2, fa2, e2, f2, l2, q2, t2, td⟩ := hf a q1 _ _ _ _ _ _ (by omega) h₂
+  obtain ⟨js2, fa2, e2, f2, l2, q2, t2, td⟩ := hf a q1 _ _ _ _ _ _ _ (by omega) h₂
   refine ⟨js1 ++ js2, fa1 ++ fa2, by rw [e2, Array.append_assoc], by rw [f2, Array.append_assoc],
     by omega, q2, fun y a ha hlt => ?_, fun hc hd y => ?_⟩
   · rw [Array.toList_append, readsB_append] at ha
@@ -426,13 +426,13 @@ theorem TypedE.bind {α β : Type} {m d : Nat} {c : Bool} {Q : α → Prop} {R :
     reads the count its `decLt` call typed). -/
 theorem TypedE.bindT {α β : Type} {m d : Nat} {c : Bool} {Q : α → Prop} {R : β → Prop} {b : Bld α} {f : α → Bld β}
     (hb : TypedE m d true Q b) (hf : ∀ a, Q a → TypedE m d c R (f a)) : TypedE m d true R (b >>= f) :=
-    fun is n fs gs x s' hm h => by
+    fun is n fs gs pre x s' hm h => by
   rw [StateT.run_bind] at h
-  obtain ⟨⟨a, ⟨is1, n1, fs1, gs1⟩⟩, h₁, h₂⟩ := bind_ok h
-  obtain ⟨js1, fa1, e1, f1, l1, q1, t1, td⟩ := hb _ _ _ _ _ _ hm h₁
+  obtain ⟨⟨a, ⟨is1, n1, fs1, gs1, pre1⟩⟩, h₁, h₂⟩ := bind_ok h
+  obtain ⟨js1, fa1, e1, f1, l1, q1, t1, td⟩ := hb _ _ _ _ _ _ _ hm h₁
   simp only at e1 f1 l1
   subst e1 f1
-  obtain ⟨js2, fa2, e2, f2, l2, q2, t2, -⟩ := hf a q1 _ _ _ _ _ _ (by omega) h₂
+  obtain ⟨js2, fa2, e2, f2, l2, q2, t2, -⟩ := hf a q1 _ _ _ _ _ _ _ (by omega) h₂
   refine ⟨js1 ++ js2, fa1 ++ fa2, by rw [e2, Array.append_assoc], by rw [f2, Array.append_assoc],
     by omega, q2, fun y a ha hlt => ?_, fun _ hd y => ?_⟩
   · rw [Array.toList_append, readsB_append] at ha
@@ -456,8 +456,8 @@ theorem TypedE.bindT {α β : Type} {m d : Nat} {c : Bool} {Q : α → Prop} {R 
     exact ⟨t, useTyB_lift1 _ ht⟩
 
 theorem TypedE.emit1 {m d : Nat} {i : Instr} (hi : ∀ a ∈ reads m i, m ≤ a ∨ a = d) :
-    TypedE m d false (fun r => m ≤ r) (Plan.emit1 i) := fun is n fs gs x s' hm h => by
-  have : (Plan.emit1 i).run (is, n, fs, gs) = .ok (n, (is.push i, n + 1, fs, gs)) := rfl
+    TypedE m d false (fun r => m ≤ r) (Plan.emit1 i) := fun is n fs gs pre x s' hm h => by
+  have : (Plan.emit1 i).run (is, n, fs, gs, pre) = .ok (n, (is.push i, n + 1, fs, gs, pre)) := rfl
   rw [this] at h
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
   refine ⟨#[i], #[], rfl, by simp, by simp, hm, fun y a ha hlt => ?_, fun h => by cases h⟩
@@ -467,7 +467,7 @@ theorem TypedE.emit1 {m d : Nat} {i : Instr} (hi : ∀ a ∈ reads m i, m ≤ a 
 /-- One instruction defining `nres` registers, whose reads it types itself, `d` among them. -/
 theorem TypedE.emit {m d : Nat} {i : Instr} (hi : ∀ fs, ∀ a ∈ reads m i, a < m → ∃ t, useTy fs a i = some t)
     (hd : ∀ fs, d < m → ∃ t, useTy fs d i = some t) (nres : Nat) :
-    TypedE m d true (fun r => ∀ a ∈ r, m ≤ a) (Plan.emit i nres) := fun is n fs gs x s' hm h => by
+    TypedE m d true (fun r => ∀ a ∈ r, m ≤ a) (Plan.emit i nres) := fun is n fs gs pre x s' hm h => by
   rw [emit_run] at h
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
   refine ⟨#[i], #[], rfl, by simp, by simp, fun a ha => ?_, fun y a ha hlt => ?_, fun _ hlt y => ?_⟩

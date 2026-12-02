@@ -62,16 +62,16 @@ theorem TabSpecWF.base {A B : Obj} {f : Tab A B → Except String (Tab A B)} {bl
 theorem Typed.loop {m k : Nat} {init : Array Nat} {msg : String} {b : Array Nat → Bld (Array Nat × Nat)}
     (hi : ∀ a ∈ init, m ≤ a)
     (hb : ∀ n', m ≤ n' → Typed m (fun r => (∀ a ∈ r.1, m ≤ a) ∧ m ≤ r.2) (b (List.range' n' init.size).toArray)) :
-    Typed m (fun r => r.size = init.size ∧ ∀ a ∈ r, m ≤ a) (Plan.loop k init msg b) := fun is n fs gs x s' hm h => by
-  cases hr : (b (Array.range' n init.size)).run (#[], n + init.size, fs, gs) with
+    Typed m (fun r => r.size = init.size ∧ ∀ a ∈ r, m ≤ a) (Plan.loop k init msg b) := fun is n fs gs pre x s' hm h => by
+  cases hr : (b (Array.range' n init.size)).run (#[], n + init.size, fs, gs, pre) with
   | error _ => simp [Plan.loop, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hr,
       err_bind_eq, Functor.map, Except.map] at h
   | ok p =>
-    obtain ⟨⟨out, d⟩, is', n', fs', gs'⟩ := p
+    obtain ⟨⟨out, d⟩, is', n', fs', gs', pre'⟩ := p
     have hb' : Typed m (fun r => (∀ a ∈ r.1, m ≤ a) ∧ m ≤ r.2) (b (Array.range' n init.size)) := by
       simpa using hb n hm
-    obtain ⟨js, fa, e1, f1, l1, ⟨qo, qd⟩, t1⟩ := hb' #[] (n + init.size) fs gs
-      (out, d) (is', n', fs', gs') (by omega) hr
+    obtain ⟨js, fa, e1, f1, l1, ⟨qo, qd⟩, t1⟩ := hb' #[] (n + init.size) fs gs pre
+      (out, d) (is', n', fs', gs', pre') (by omega) hr
     simp only [Array.empty_append] at e1 f1 l1
     subst e1
     by_cases hs : out.size = init.size
@@ -190,7 +190,8 @@ theorem Builds.fg_unique {fg fg1 fg2 : Array Fun × Array Fun} {b : Bld (Array N
   obtain ⟨js, xs, r, hr, -⟩ := h1.2.2 #[]
   obtain ⟨js', xs', r', hr', -⟩ := h2.2.2 #[]
   rw [← hs, hr] at hr'
-  exact (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Except.ok.inj hr')).2).2).2
+  have e := (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Except.ok.inj hr')).2).2).2
+  exact Prod.ext (Prod.mk.inj e).1 (Prod.mk.inj (Prod.mk.inj e).2).1
 
 /-- **The loop of `fixB`** from the table `R1` holding the `WF` table `X` in `rs0` above the base `R0`, the register
     `k` holding the round count `c`: `fixOn` answering `Y` in `c` rounds, the loop builds the registers of `Y`. -/

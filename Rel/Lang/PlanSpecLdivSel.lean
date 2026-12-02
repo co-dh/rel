@@ -1259,7 +1259,9 @@ theorem Grows.funT4 {nm : String} {b : TabB → TabB → TabB → TabB → Bld T
 theorem Typed.funT4 {m : Nat} {nm : String} {b : TabB → TabB → TabB → TabB → Bld TabB} {R S UB UC : TabB}
     (hb : ∀ {R S B C : TabB}, AllGe m R.regs → AllGe m S.regs → AllGe m B.regs → AllGe m C.regs →
       Typed m (fun _ => True) (b R S B C))
-    (hns : ∀ R S B C n fg U s', (b R S B C).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false) :
+    (hns : ∀ R S B C n (fg : Array Fun × Array Fun) U s',
+      (b R S B C).run (#[], n, fg.1, fg.2, fun _ => Pure.pure none) = .ok (U, s') →
+      spliceable s'.1 = false) :
     Typed m (fun V => AllGe m V.regs) (funT4 nm b R S UB UC) := by
   unfold Plan.funT4
   refine Typed.funTNS (fun Us hU => ?_) (fun Us n fg U s' h => ?_)
@@ -1274,7 +1276,9 @@ theorem Typed.funT4 {m : Nat} {nm : String} {b : TabB → TabB → TabB → TabB
 theorem Typed.ldivSelBody {m : Nat} {d : TabB → TabB → TabB → TabB → Bld TabB} (bits : Nat)
     (hd : ∀ {R S B C : TabB}, AllGe m R.regs → AllGe m S.regs → AllGe m B.regs → AllGe m C.regs →
       Typed m (fun _ => True) (d R S B C))
-    (hdn : ∀ R S B C n fg U s', (d R S B C).run (#[], n, fg) = .ok (U, s') → spliceable s'.1 = false)
+    (hdn : ∀ R S B C n (fg : Array Fun × Array Fun) U s',
+      (d R S B C).run (#[], n, fg.1, fg.2, fun _ => Pure.pure none) = .ok (U, s') →
+      spliceable s'.1 = false)
     {R S UB UC : TabB} (hR : AllGe m R.regs) (hS : AllGe m S.regs) (hUB : AllGe m UB.regs) (hUC : AllGe m UC.regs) :
     Typed m (fun U => AllGe m U.regs) (Plan.ldivSelBody d bits R S UB UC) := by
   have hRs : AllGe m (TabB.regs ⟨R.n, R.val, R.key⟩) := AllGe.mkTab hR.tabN hR.tabV hR.tabK
@@ -1452,7 +1456,8 @@ theorem ldivSelB_builds_of (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).t
         (funT4 "ldivSel" d R1 S1 B1 C1) >>= kt) Rw ot := by
     intro fgw Rw wn hew hfw how hEw hwn' hT'
     have hE : Extends rs' Rw := fun h => hEw (hext h)
-    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := BranchRuns.ldivBitsB (I := I) hA1k hB1v hA2k hC2v hbv' hcv' wn Rw.size fgw
+    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ :=
+      BranchRuns.ldivBitsB (I := I) hA1k hB1v hA2k hC2v hbv' hcv' wn Rw.size fgw (fun _ => Pure.pure none)
     have hot : Ordered fg3.1 :=
       ((Grows.iteFlat (I := I) (Grows.funT fun _ => Grows.funT4 (fun _ _ _ _ => Grows.ldivBitsB _ _ _ _) _ _ _ _)) _ _ _ hr how
         (by simp [Instr.callsB])).1
@@ -1551,7 +1556,8 @@ theorem ldivSelB_builds_of (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).t
   · rw [if_pos hwn2] at hsel
     rw [hwn2] at hwin
     refine iteT_true_builds (T := U) hB1v hC2v hwin (fun kt' ot' hc' => ?_)
-      (fun fg1 _ _ => BranchRuns.divB dR dT dP hA1k hB1v hA2k hC2v hbv' hcv' win Q6.size fg1)
+      (fun fg1 _ _ => BranchRuns.divB dR dT dP hA1k hB1v hA2k hC2v hbv' hcv' win Q6.size fg1
+        (fun _ => Pure.pure none))
       fun fg4 W ys4 e4 g4 u1 u2 hu => ⟨fg4, hk' fg4 W (Q6 ++ ys4) (fun h => get_app (m6 (X5' h))) (u1.trans s1v)
         (u2.trans s2v) hu⟩
     refine funTab0_builds (Y := U) hB1v hC2v ho5

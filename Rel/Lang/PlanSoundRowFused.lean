@@ -87,7 +87,7 @@ theorem argB_asc_grows {r : Prim} {l : List Lean.Expr} (hl : kernRows.lookup r.s
   · have e : ∀ D st, ∃ e, (argB σ D A B (.prim r) xs).run st = .error e := fun D st => by
       rw [argB.eq_4]; refine rowB_asc_throw hl D _ ?_ st
       intro h'; exact h ⟨h'.1, by simpa using h'.2⟩
-    refine ⟨fun D s x s' hr => ?_, fun m D is n fs gs x s' _ hr => ?_⟩
+    refine ⟨fun D s x s' hr => ?_, fun m D is n fs gs pre x s' _ hr => ?_⟩
     · obtain ⟨_, he⟩ := e D s; rw [he] at hr; cases hr
     · obtain ⟨_, he⟩ := e D _; rw [he] at hr; cases hr
 

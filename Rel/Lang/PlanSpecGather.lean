@@ -84,7 +84,7 @@ def ColsOf : Obj → Cols → Prop
   | .fix _, _ => False
 
 theorem bld_pure_inj {α : Type} {a b : α} (h : (pure a : Bld α) = pure b) : a = b := by
-  have := congrArg (fun m : Bld α => m.run (#[], 0, #[], #[])) h
+  have := congrArg (fun m : Bld α => m.run (#[], 0, #[], #[], fun _ => Pure.pure none)) h
   change Except.ok (a, _) = Except.ok (b, _) at this
   injection this with h1; injection h1
 

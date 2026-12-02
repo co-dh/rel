@@ -660,9 +660,12 @@ instance : ToString BErr := ⟨BErr.msg⟩
 
 instance : MonadLift (Except String) (Except BErr) := ⟨Except.mapError fun msg => { msg }⟩
 
+/-- The type of a register below the current block's base, at its definition (`defTyB`'s `pre`). -/
+abbrev Pre := Nat → Except String (Option Ty)
+
 /-- A plan being built: the current block's instructions, the number of registers defined so far, and the plan's
     functions and globals. -/
-abbrev Bld := StateT (Array Instr × Nat × Array Fun × Array Fun) (Except BErr)
+abbrev Bld := StateT (Array Instr × Nat × Array Fun × Array Fun × Pre) (Except BErr)
 
 /-- A `String` thrown in `Bld` is a bug (`BErr`); one caught is the message of any error, its `lazy` mark dropped. -/
 instance : MonadExceptOf String Bld where
@@ -709,26 +712,26 @@ def loop (k : Nat) (init : Array Nat) (msg : String) (b : Array Nat → Bld (Arr
 
 /-- The function of parameters `ps` and body `b` (run on the parameter registers), added to the plan: its number. -/
 def defFun (ps : Array Ty) (b : Array Nat → Bld (Array Nat)) : Bld Nat := do
-  let (is, n, fs, gs) ← get
-  let (r, body, _, fs', gs') ← (b (List.range ps.size).toArray).run (#[], ps.size, fs, gs)
-  set (is, n, fs'.push ⟨ps, body.toList, r⟩, gs'); pure fs'.size
+  let (is, n, fs, gs, pre) ← get
+  let (r, body, _, fs', gs', _) ← (b (List.range ps.size).toArray).run (#[], ps.size, fs, gs, fun _ => pure none)
+  set (is, n, fs'.push ⟨ps, body.toList, r⟩, gs', pre); pure fs'.size
 
 /-- `apply f(args)`, `f` answering `nres` registers; `f` is an earlier function, as `Plan`'s invariant needs. -/
 def apply (f : Nat) (args : Array Nat) (nres : Nat) : Bld (Array Nat) := do
-  let (_, _, fs, _) ← get
+  let (_, _, fs, _, _) ← get
   unless f < fs.size do throw s!"apply f{f}: the plan has {fs.size} functions"
   emit (.apply f args) nres
 
 /-- The plan of `main`. -/
 def Bld.plan (b : Bld Unit) : Except String Plan := Except.mapError BErr.msg do
-  let ((), is, _, fs, gs) ← b.run (#[], 0, #[], #[])
+  let ((), is, _, fs, gs, _) ← b.run (#[], 0, #[], #[], fun _ => pure none)
   pure { funs := fs, globals := gs, main := is.toList }
 
 /-- The plan of `rd`, its input edge (`lit`s and `IO` reads only, as `Plan.exec` checks), then `main`'s `b` on what
     `rd` answers. -/
 def Bld.planIO {α : Type} (rd : Bld α) (b : α → Bld Unit) : Except String Plan := Except.mapError BErr.msg do
-  let (a, is, n, fs, gs) ← rd.run (#[], 0, #[], #[])
-  let ((), ms, _, fs, gs) ← (b a).run (#[], n, fs, gs)
+  let (a, is, n, fs, gs, pre) ← rd.run (#[], 0, #[], #[], fun _ => pure none)
+  let ((), ms, _, fs, gs, _) ← (b a).run (#[], n, fs, gs, pre)
   pure { funs := fs, globals := gs, main := ms.toList, input := is.toList }
 
 /-- One column of a side (`cols`): a side of `1`'s count, or an atom column with its type and length. -/

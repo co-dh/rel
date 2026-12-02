@@ -26,9 +26,9 @@ open Rel Rel.Kernel Rel.Verify
 theorem BranchRuns.block {ks vs : Cols} {b : Bld TabB} (h : BranchRuns I ks vs b) (c : Nat) :
     Runs I (fun p : List Instr × Array Nat => p.2.size = (Cols.regs (ks ++ vs)).length + 1)
       (Plan.block (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length (Plan.funT [] fun _ => b))) :=
-  fun ⟨is, n, fs, gs⟩ => by
-  obtain ⟨re, je, n', fg2, hr, -, hg⟩ := h c n (fs, gs)
-  exact ⟨_, _, block_ok hr, hg, iteFlat_size hr⟩
+  fun ⟨is, n, fs, gs, pre⟩ => by
+  obtain ⟨re, je, n', fg2, hr, -, hg⟩ := h c n (fs, gs) pre
+  exact ⟨_, _, block_ok hr, hg, rfl, iteFlat_size hr⟩
 
 /-- `compFromWithB` pushes at least two instructions (a `lit` and a `call1` before its `iteT`), so it is never spliced. -/
 theorem Pushes.compFromWithB (bound : Nat) (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) :
@@ -159,11 +159,11 @@ theorem Builds.tryCatch {α : Type} {fg fg' : Array Fun × Array Fun} {rs out : 
   refine Builds.congr (b' := b >>= k) (fun is => ?_) hb
   obtain ⟨js, xs, r, hr, -⟩ := hb.2.2 is
   simp only [StateT.run_bind] at hr ⊢
-  cases hx : b.run (is, rs.size, fg) with
+  cases hx : b.run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) with
   | error e => rw [hx] at hr; cases hr
   | ok p =>
-    have : (tryCatchThe BErr b h).run (is, rs.size, fg) = .ok p := by
-      have hx' : b (is, rs.size, fg) = .ok p := hx
+    have : (tryCatchThe BErr b h).run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) = .ok p := by
+      have hx' : b (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) = .ok p := hx
       simp only [tryCatchThe, MonadExceptOf.tryCatch, StateT.run]
       rw [hx']
       rfl
@@ -271,8 +271,9 @@ theorem andB_false_builds {fg : Array Fun × Array Fun} {rs : Array Val} {c : Na
       Builds abiOf I fg fg1 (do let r ← andB c d; Pure.pure #[r]) rs #[.bit false] := by
   obtain ⟨f0, g0⟩ := fg
   have hR : Runs I (fun a : Array Nat => a.size = 1) (do let r ← d; Pure.pure #[r]) := hd.bind fun _ _ => Runs.pure rfl
-  obtain ⟨rt, ⟨jt, n', f1, g1⟩, hrun, -, hsz⟩ := hR (#[], rs.size, f0, g0)
-  obtain ⟨ho1, -, he1, hg1⟩ := (hg.bind fun _ => Grows.pure _) _ _ _ hrun hfo (by simp [Instr.callsB])
+  obtain ⟨rt, ⟨jt, n', f1, g1, pre1⟩, hrun, -, hp, hsz⟩ := hR (#[], rs.size, f0, g0, fun _ => Pure.pure none)
+  obtain ⟨ho1, -, he1, hg1, -⟩ := (hg.bind fun _ => Grows.pure _) _ _ _ hrun hfo (by simp [Instr.callsB])
+  simp only at hp; subst hp
   refine ⟨(f1, g1), he1, hg1, ho1, ?_⟩
   unfold andB ite1
   simp only [bind_assoc]
@@ -381,7 +382,7 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     intro fgw Rw wn hew hfw how hEw hwn' hT'
     have hTo : (R.compGroups S >>= Tab.compFrom Tab.blockRows R S) = .ok T' := by rw [hG]; exact hT'
     have hE : Extends rs' Rw := fun h => hEw (hext h)
-    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := BranchRuns.compBitsB (I := I) hA1v hB2k wn Rw.size fgw
+    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := BranchRuns.compBitsB (I := I) hA1v hB2k wn Rw.size fgw (fun _ => Pure.pure none)
     have hot : Ordered fg3.1 :=
       ((Grows.iteFlat (I := I) (Grows.funT fun _ => Grows.compBitsB _ _)) _ _ _ hr how (by simp [Instr.callsB])).1
     refine iteT_false_builds (T := T') hA1k hC2v hwn' hr ⟨h31, h32⟩ (fun kt ot hc' => ?_)
@@ -519,7 +520,7 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
         (fun _ _ z c1 c2 c3 c4 => Runs.compFromWithB (ColsOf.shape A hA1k c1) (ColsOf.shape B hA1v c2)
           (ColsOf.shape B hB2k c3) (ColsOf.shape C hC2v c4) Tab.blockRows z)
         (fun _ _ _ _ hR hS hy => Typed.compFromWithB hR hS hy)
-        (fun R S z _ _ _ _ h => Pushes.ns (Pushes.compFromWithB _ R S z) h) win Q6.size fg1)
+        (fun R S z _ _ _ _ h => Pushes.ns (Pushes.compFromWithB _ R S z) h) win Q6.size fg1 (fun _ => Pure.pure none))
       fun fg4 U ys4 e4 g4 u1 u2 hu => hk' fg4 U (Q6 ++ ys4) (fun h => get_app (m6 (X5' h))) (FExt.trans he5 e4)
         (hf5.trans g4) (u1.trans s1k) (u2.trans s2v) hu
     refine funTab0_builds (Y := T') hA1k hC2v ho5 (fun _ => Grows.compBitsB _ _)

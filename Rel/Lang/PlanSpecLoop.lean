@@ -28,18 +28,21 @@ theorem Builds.tryCatch_ok {fg fg' : Array Fun × Array Fun} {α : Type} {x : Bl
   obtain ⟨_, _, _, hr, -⟩ := hb is
   simp only [StateT.run_bind] at hr ⊢
   obtain ⟨p, hp, -⟩ := bind_ok hr
-  have e : (tryCatchThe BErr x h).run (is, rs.size, fg) =
-      tryCatchThe BErr (x.run (is, rs.size, fg)) fun e => (h e).run (is, rs.size, fg) := rfl
+  have e : (tryCatchThe BErr x h).run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) =
+      tryCatchThe BErr (x.run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none)) fun e =>
+        (h e).run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) := rfl
   rw [e, hp]; rfl
 
 /-- `tryCatchThe BErr x h`, then `kk`, where `x` fails with `e` from the states `Builds` runs it from: the handler
     `h e` runs from the start state, and it then `kk` builds. -/
 theorem Builds.tryCatch_err {fg fg' : Array Fun × Array Fun} {α : Type} {x : Bld α} {h : BErr → Bld α}
-    {kk : α → Bld (Array Nat)} {rs out : Array Val} {e : BErr} (hx : ∀ is, x.run (is, rs.size, fg) = .error e)
+    {kk : α → Bld (Array Nat)} {rs out : Array Val} {e : BErr}
+    (hx : ∀ is, x.run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) = .error e)
     (hh : Builds abi I fg fg' (h e >>= kk) rs out) : Builds abi I fg fg' (tryCatchThe BErr x h >>= kk) rs out := by
   refine Builds.congr (fun is => ?_) hh
-  have e' : (tryCatchThe BErr x h).run (is, rs.size, fg) =
-      tryCatchThe BErr (x.run (is, rs.size, fg)) fun e => (h e).run (is, rs.size, fg) := rfl
+  have e' : (tryCatchThe BErr x h).run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) =
+      tryCatchThe BErr (x.run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none)) fun e =>
+        (h e).run (is, rs.size, fg.1, fg.2, fun _ => Pure.pure none) := rfl
   rw [StateT.run_bind, StateT.run_bind, e', hx]; rfl
 
 /-- `out.push d` reads as `s'.push v`: `out` reads as `s'`, `d` as `v`. -/
@@ -81,15 +84,17 @@ theorem Builds.loop {fg fg1 : Array Fun × Array Fun} {k : Nat} {init : Array Na
   obtain ⟨js, xs1, r, hr, -, hm1⟩ := hB #[]
   -- the round's build, the same from every state: `b` answering `(out, d)`, `r = out.push d`
   obtain ⟨out, d, m, hbr, rfl⟩ : ∃ (out : Array Nat) (d m : Nat), (b (List.range' rs.size init.size).toArray).run
-      (#[], rs.size + init.size, fg) = .ok ((out, d), js, m, fg1) ∧ r = out.push d := by
+      (#[], rs.size + init.size, fg.1, fg.2, fun _ => Pure.pure none) =
+      .ok ((out, d), js, m, fg1.1, fg1.2, fun _ => Pure.pure none) ∧ r = out.push d := by
     rw [StateT.run_map, Array.size_append, hs₀] at hr
-    cases hbr : (b (List.range' rs.size init.size).toArray).run (#[], rs.size + init.size, fg) with
+    cases hbr : (b (List.range' rs.size init.size).toArray).run
+        (#[], rs.size + init.size, fg.1, fg.2, fun _ => Pure.pure none) with
     | error e => rw [hbr] at hr; cases hr
     | ok p =>
       rw [hbr] at hr
-      obtain ⟨⟨o, d⟩, is', m, fg2⟩ := p
+      obtain ⟨⟨o, d⟩, is', m, fs2, gs2, pre2⟩ := p
       simp only [Functor.map, Except.map, Except.ok.injEq, Prod.mk.injEq, Array.empty_append] at hr
-      obtain ⟨rfl, rfl, -, rfl⟩ := hr
+      obtain ⟨rfl, rfl, -, rfl, rfl, rfl⟩ := hr
       exact ⟨o, d, m, rfl, rfl⟩
   have key : ∀ j s, s.size = init.size → Iv j s → ∃ o, J o ∧ o.size = init.size ∧ ∀ fs gs, Env abi fs gs fg1 →
       ∀ ws, rounds (fun s ws => runB abi fs gs js.toList (rs ++ s) ws) out d msg j s ws = .ok (o, ws) := by
@@ -260,14 +265,16 @@ theorem GExt.fill {fg : Array Fun × Array Fun} {k : Nat} (F : Fun)
 theorem Builds.global_get {fg0 fg1 fg2 : Array Fun × Array Fun} {k n : Nat} {x : Bld (List Nat)} {v : Array Val}
     {l : List Nat} {js : Array Instr} {fs : Array Sem} {gs : Array (Array Val)}
     (hx : Builds abi I fg0 fg1 (List.toArray <$> x) #[] v) (hv : v ≠ #[])
-    (hxr : x.run (#[], 0, fg0) = .ok (l, js, n, fg1)) (ha : ∃ a, fg2.1 = fg1.1 ++ a) (hG : GExt I fg1 fg2)
+    (hxr : x.run (#[], 0, fg0.1, fg0.2, fun _ => Pure.pure none) =
+      .ok (l, js, n, fg1.1, fg1.2, fun _ => Pure.pure none))
+    (ha : ∃ a, fg2.1 = fg1.1 ++ a) (hG : GExt I fg1 fg2)
     (hGk : fg2.2[k]? = some ⟨#[], js.toList, l.toArray⟩) (hE : Env abi fs gs fg2) : gs[k]? = some v := by
   obtain ⟨F1, G1⟩ := fg1; obtain ⟨F', G'⟩ := fg2
   obtain ⟨-, -, hx⟩ := hx
   obtain ⟨js', xs, r, hr, hrun, hm⟩ := hx #[]
   rw [StateT.run_map] at hr
   simp only [Array.size_empty, hxr, Functor.map, Except.map, Except.ok.injEq, Prod.mk.injEq, Array.empty_append] at hr
-  obtain ⟨rfl, rfl, -⟩ := hr
+  obtain ⟨rfl, rfl, -, -⟩ := hr
   obtain ⟨a, ha⟩ := ha
   simp only at ha hGk; subst ha
   have hne : (⟨#[], js.toList, l.toArray⟩ : Fun).res ≠ #[] := fun h =>
@@ -304,34 +311,37 @@ theorem Builds.global_get {fg0 fg1 fg2 : Array Fun × Array Fun} {k n : Nat} {x 
 theorem Builds.global {fg fg1 fg' : Array Fun × Array Fun} {k : Nat} {x : Bld (List Nat)} {use : Bld (Array Nat)}
     {v rs out : Array Val} (hx : Builds abi I fg fg1 (List.toArray <$> x) #[] v) (hv : v ≠ #[])
     (hk : ∀ F, fg1.2[k]? = some F → F.res = #[] ∧ F.failure? = none)
-    (hI : ∀ rs body n, x.run (#[], 0, fg) = .ok (rs, body, n, fg1) → I fg1 →
+    (hI : ∀ rs body n, x.run (#[], 0, fg.1, fg.2, fun _ => Pure.pure none) =
+        .ok (rs, body, n, fg1.1, fg1.2, fun _ => Pure.pure none) → I fg1 →
       I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ =>
         (⟨#[], body.toList, rs.toArray⟩ : Fun)))
-    (hu : ∀ (l : List Nat) (js : Array Instr) n, x.run (#[], 0, fg) = .ok (l, js, n, fg1) → l.length = v.size →
+    (hu : ∀ (l : List Nat) (js : Array Instr) n, x.run (#[], 0, fg.1, fg.2, fun _ => Pure.pure none) =
+        .ok (l, js, n, fg1.1, fg1.2, fun _ => Pure.pure none) → l.length = v.size →
       (∀ fs gs fg2, (∃ a, fg2.1 = fg1.1 ++ a) →
         GExt I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k
           (fun _ => (⟨#[], js.toList, l.toArray⟩ : Fun))) fg2 → Env abi fs gs fg2 → gs[k]? = some v) →
       Builds abi I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ =>
         (⟨#[], js.toList, l.toArray⟩ : Fun)) fg' use rs out) :
     Builds abi I fg fg' (do
-      let (is, n, fs, gs) ← get
-      let (rs, body, _, fs, gs) ← x.run (#[], 0, fs, gs)
+      let (is, n, fs, gs, pre) ← get
+      let (rs, body, _, fs, gs, _) ← x.run (#[], 0, fs, gs, fun _ => Pure.pure none)
       set (is, n, fs, (gs ++ Array.replicate (k + 1 - gs.size) default).modify k fun _ =>
-        (⟨#[], body.toList, rs.toArray⟩ : Fun))
+        (⟨#[], body.toList, rs.toArray⟩ : Fun), pre)
       use) rs out := by
   obtain ⟨F0, G0⟩ := fg; obtain ⟨F1, G1⟩ := fg1
   simp only at hk hu
   obtain ⟨⟨a1, ha1⟩, hb1, hx⟩ := hx
   obtain ⟨js, xs, r, hr, hrun, hm⟩ := hx #[]
-  obtain ⟨l, hxr, rfl⟩ : ∃ l, x.run (#[], 0, F0, G0) = .ok (l, js, xs.size, F1, G1) ∧ l.toArray = r := by
+  obtain ⟨l, hxr, rfl⟩ : ∃ l, x.run (#[], 0, F0, G0, fun _ => Pure.pure none) =
+      .ok (l, js, xs.size, F1, G1, fun _ => Pure.pure none) ∧ l.toArray = r := by
     rw [StateT.run_map] at hr
-    cases hxr : x.run (#[], 0, F0, G0) with
+    cases hxr : x.run (#[], 0, F0, G0, fun _ => Pure.pure none) with
     | error e => simp [hxr, Functor.map, Except.map] at hr
     | ok p =>
       simp only [hxr, Functor.map, Except.map, Except.ok.injEq, Prod.mk.injEq, Array.empty_append,
         List.size_toArray, List.length_nil] at hr
-      obtain ⟨l, is', m, F, G⟩ := p
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hr
+      obtain ⟨l, is', m, F, G, p'⟩ := p
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hr
       exact ⟨l, rfl, rfl⟩
   have hfill := GExt.fill (I := I) (fg := (F1, G1)) (k := k) (⟨#[], js.toList, l.toArray⟩ : Fun) hk (hI _ _ _ hxr)
   have hne : (⟨#[], js.toList, l.toArray⟩ : Fun).res ≠ #[] := fun h =>
