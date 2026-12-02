@@ -1236,6 +1236,108 @@ theorem nodeSound_id {A : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
       (fun _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2) hfo
       fun fg2 W ys he hf ho s1 s2 hW => hkk fg2 W ys he hf ho (ColsOf.shape A hcs s1) (ColsOf.shape A hcs s2) hW
 
+/-- **A leaf on demand reading its domain** (`π₁`, `π₂`, `∋`, `inl`, `inr`, `inl°`, `inr°`): `nodeSound_leaf` at
+    `D.dom`, `K.dom`, the code `ofVals` (its table `g` of the known domain). -/
+theorem nodeSound_dom {A B : Obj} {t : Tm A B} {w : String} (f : Nat → Cols → Bld TabB)
+    (g : {n : USize} → Vals A n → Except String (Tab A B))
+    (hn : ∀ σ D, nodeB σ D t = known w D.dom >>= fun p => f p.1 p.2)
+    (hok : ∀ σ s, PlanOk σ s t → BldOk (nodeB σ · t) s)
+    (hrun : ∀ {n : USize} (x : Vals A n), Vals.WF x → ∃ U, g x = .ok U)
+    (hwf : ∀ {n : USize} (x : Vals A n) U, Vals.WF x → g x = .ok U → U.WF)
+    (hrep : ∀ ρ {n : USize} (x : Vals A n) U, Vals.WF x → g x = .ok U →
+      ∀ a b, rep U a b ↔ (∃ i, x.row i = a) ∧ t.den ρ a b)
+    (hG : ∀ n X, Grows (f n X)) (hTy : ∀ m n X, Typed m (fun _ => True) (f n X))
+    (hf : ∀ {n : Nat} {nv : USize} {x : Vals A nv} {cs : Cols} {rs : Array Val} {U : Tab A B}
+      {fg : Array Fun × Array Fun} {kk : TabB → Bld (Array Nat)} {out : Array Val},
+      rs[n]? = some (.size nv) → ColsOf A cs → (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals →
+      Vals.WF x → g x = .ok U → Ordered fg.1 →
+      (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+        GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf A W.key → ColsOf B W.val → TabHolds W U (rs ++ ys) →
+        ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
+      ∃ fg', Builds abiOf fg fg' (f n cs >>= kk) rs out) :
+    NodeSound t := by
+  refine nodeSound_leaf (C := A) (w := w) (fun D => D.dom) (fun K => K.dom) f g hn hok (fun K h => ?_)
+    (fun h => h.1) (fun {K c} hK e => ?_) hrun hwf (fun ρ K n x U hK e h => ?_) hG hTy hf
+  · obtain ⟨_ | _, _, _⟩ := K
+    · exact nomatch h
+    · rfl
+  · have e' : K.dom = some c := e
+    have := hK.1; rw [e'] at this; exact this
+  · have e' : K.dom = some ⟨n, x⟩ := e
+    have wx : Vals.WF x := by have := hK.1; rw [e'] at this; exact this
+    exact fun a b ha _ _ => (hrep ρ x U wx h a b).trans (and_iff_right ((GenK.side_some e' a).1 ha))
+
+/-- `repath` on columns anywhere: it emits nothing (`Typed.repath` with no claim on the answer's registers). -/
+theorem Typed.repathAny {m : Nat} (A : Obj) :
+    ∀ (pre : String) (cs : Cols), Typed m (fun _ => True) (Plan.repath A pre cs) := by
+  match A with
+  | .prod a b =>
+    intro pre cs; simp only [Plan.repath]
+    exact (Typed.repathAny a _ _).bind fun _ _ => (Typed.repathAny b _ _).bind fun _ _ => Typed.pure trivial
+  | .arr b | .set b =>
+    intro pre cs
+    rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
+      first | exact Typed.throw _ | exact (Typed.repathAny b _ _).bind fun _ _ => Typed.pure trivial
+  | .sum a b =>
+    intro pre cs
+    rcases hb : Obj.band a b with _ | t <;>
+    rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;>
+      simp only [Plan.repath, hb] <;> first | exact Typed.throw _ | exact Typed.pure trivial |
+        exact (Typed.repathAny a _ _).bind fun _ _ => (Typed.repathAny b _ _).bind fun _ _ => Typed.pure trivial
+  | .atom _ | .one | .fix _ =>
+    intro pre cs
+    rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
+      first | exact Typed.throw _ | exact Typed.pure trivial
+
+/-- **The `π₁` arm**: `canonT` of the known pairs beside their first components (`repath` of the first side's columns),
+    `Tab.outl` (`canonT_builds`, nub kernel facts total by `zMax_ok`). Its premise: `Tab.outl` succeeds on `WF` pairs. -/
+theorem nodeSound_outl {A B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hrun : ∀ {n : USize} (x : Vals (.prod A B) n), Vals.WF x → ∃ U, Tab.outl x = .ok U) :
+    NodeSound (.outl : Tm (.prod A B) A) := by
+  refine nodeSound_dom (w := "π₁") (fun n X => do canonT ⟨n, X, ← repath A "" (X.take (objWidth A))⟩)
+    (fun x => Tab.outl x) (fun σ D => by rw [nodeB]) (fun σ s h => by rw [PlanOk.eq_def] at h; exact h) hrun
+    (fun x U wx h => Tab.outl_wf h wx) (fun ρ n x U wx h a b => Tab.outl_holds h wx a b)
+    (fun n X => (Grows.repath _ _ _).bind fun _ => Grows.canonT _)
+    (fun m n X => (Typed.repathAny _ _ _).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial) ?_
+  intro n nv x cs rs U fg kk out hn ⟨c1, c2, e, h1, h2⟩ hx _ hU hfo hkk
+  subst e
+  have ht : (c1 ++ c2).take (objWidth A) = c1 := by simp [← ColsOf.length_eq h1]
+  obtain ⟨c1', e1, g1, r1⟩ := repath_eq A (pre := "") h1
+  obtain ⟨hx1, hx2⟩ := mapM_split (ColsOf.regs_length h1 x.1)
+    (show _ = some (x.1.regVals ++ x.2.regVals) by rw [← Cols.regs_append]; exact hx)
+  obtain ⟨z, hz, hzs⟩ := zMax_ok nv
+  dsimp only; rw [ht, e1, pure_bind]
+  refine canonT_builds (R := ⟨nv, x, x.1⟩) (T := ⟨n, c1 ++ c2, c1'⟩) h63 ⟨c1, c2, rfl, h1, h2⟩ g1 ?_ hU hz
+    (fun _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2) hfo
+    fun fg2 W ys he hf ho s1 s2 hW => hkk fg2 W ys he hf ho (ColsOf.shape (.prod A B) ⟨c1, c2, rfl, h1, h2⟩ s1)
+      (ColsOf.shape A g1 s2) hW
+  simp only [TabB.regs, Cols.regs_append, r1, List.mapM_cons, hn, List.mapM_append, hx1, hx2]
+  rfl
+
+/-- **The `π₂` arm**: `nodeSound_outl` at the second side (`Tab.outr`). -/
+theorem nodeSound_outr {A B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hrun : ∀ {n : USize} (x : Vals (.prod A B) n), Vals.WF x → ∃ U, Tab.outr x = .ok U) :
+    NodeSound (.outr : Tm (.prod A B) B) := by
+  refine nodeSound_dom (w := "π₂") (fun n X => do canonT ⟨n, X, ← repath B "" (X.drop (objWidth A))⟩)
+    (fun x => Tab.outr x) (fun σ D => by rw [nodeB]) (fun σ s h => by rw [PlanOk.eq_def] at h; exact h) hrun
+    (fun x U wx h => Tab.outr_wf h wx) (fun ρ n x U wx h a b => Tab.outr_holds h wx a b)
+    (fun n X => (Grows.repath _ _ _).bind fun _ => Grows.canonT _)
+    (fun m n X => (Typed.repathAny _ _ _).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial) ?_
+  intro n nv x cs rs U fg kk out hn ⟨c1, c2, e, h1, h2⟩ hx _ hU hfo hkk
+  subst e
+  have ht : (c1 ++ c2).drop (objWidth A) = c2 := by simp [← ColsOf.length_eq h1]
+  obtain ⟨c2', e2, g2, r2⟩ := repath_eq B (pre := "") h2
+  obtain ⟨hx1, hx2⟩ := mapM_split (ColsOf.regs_length h1 x.1)
+    (show _ = some (x.1.regVals ++ x.2.regVals) by rw [← Cols.regs_append]; exact hx)
+  obtain ⟨z, hz, hzs⟩ := zMax_ok nv
+  dsimp only; rw [ht, e2, pure_bind]
+  refine canonT_builds (R := ⟨nv, x, x.2⟩) (T := ⟨n, c1 ++ c2, c2'⟩) h63 ⟨c1, c2, rfl, h1, h2⟩ g2 ?_ hU hz
+    (fun _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2) hfo
+    fun fg2 W ys he hf ho s1 s2 hW => hkk fg2 W ys he hf ho (ColsOf.shape (.prod A B) ⟨c1, c2, rfl, h1, h2⟩ s1)
+      (ColsOf.shape B g2 s2) hW
+  simp only [TabB.regs, Cols.regs_append, r2, List.mapM_cons, hn, List.mapM_append, hx1, hx2]
+  rfl
+
 /-- **Every term's plan is sound, given the arms not yet proved** (each a named premise the next units discharge):
     induction on the term, the `𝟘`, variable, `∪`, `°`, division, `ν` and `μ` arms by their `nodeSound_*`.
     A premise's children are the term's own, so an arm whose plan reads other terms (`hylo`'s `Tm.kids`, a spine's
@@ -1245,8 +1347,8 @@ theorem nodeSound_of
     (hUni : ∀ {A : Obj} {m : USize} (U : Vals A m), NodeSound (.uni U))
     (hrunI : ∀ {A : Obj} {n : USize} (x : Vals A n), Vals.WF x → ∃ U, Tab.idU x = .ok U)
     (hTop : ∀ {A B : Obj} (V : Tm B B), NodeSound V → NodeSound (.top V : Tm A B))
-    (hOutl : ∀ {A B : Obj}, NodeSound (.outl : Tm (.prod A B) A))
-    (hOutr : ∀ {A B : Obj}, NodeSound (.outr : Tm (.prod A B) B))
+    (hrunOl : ∀ {A B : Obj} {n : USize} (x : Vals (.prod A B) n), Vals.WF x → ∃ U, Tab.outl x = .ok U)
+    (hrunOr : ∀ {A B : Obj} {n : USize} (x : Vals (.prod A B) n), Vals.WF x → ∃ U, Tab.outr x = .ok U)
     (hComp : ∀ {A B C : Obj} (R : Tm A B) (S : Tm B C), NodeSound R → NodeSound S → NodeSound (.comp R S))
     (hInlC : ∀ {A B : Obj}, NodeSound (Tm.inl (A := A) (B := B)).conv)
     (hInrC : ∀ {A B : Obj}, NodeSound (Tm.inr (A := A) (B := B)).conv)
@@ -1295,8 +1397,8 @@ theorem nodeSound_of
   | zero => exact nodeSound_zero
   | id => exact nodeSound_id h63 hrunI
   | top V ih => exact hTop V ih
-  | outl => exact hOutl
-  | outr => exact hOutr
+  | outl => exact nodeSound_outl h63 hrunOl
+  | outr => exact nodeSound_outr h63 hrunOr
   | comp R S ihR ihS => exact hComp R S ihR ihS
   | conv R ih => exact nodeSound_convAll R ih hInlC hInrC h63 (hrunC (A := _))
   | meet R S ihR ihS => exact hMeet R S ihR ihS
