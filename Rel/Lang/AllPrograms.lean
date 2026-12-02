@@ -146,6 +146,8 @@ import Rel.Programs.Cylinder
 import Rel.Programs.CylinderList
 import Rel.Programs.ListFix
 import Rel.Lang.TestFixFold
+import Rel.Lang.TestLPlus
+import Rel.Lang.TestSetOrder
 
 /-! The one list of the modules holding a `rel_program`, imported by the two gates that visit every registered
     program (`GenSoundTest`, `test/TestCompile.lean`): a registry read from an environment holds only the programs of
