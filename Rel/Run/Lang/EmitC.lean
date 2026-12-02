@@ -2318,12 +2318,29 @@ def Fun.failure? (F : Fun) : Option BErr := match F.res.isEmpty, F.body with
   | true, [.lit (.str "lazy slot"), .lit (.str e)] => some { msg := e, lazy := true }
   | _, _ => none
 
+mutual
+/-- Two columns of one shape: the same constructors and atom types. A path names a column and a register holds it;
+    neither is its shape, so two builds of one side (`ColsOf` leaves paths free) compare equal. -/
+def Col.shapeEq : Col → Col → Bool
+  | .atom _ t _, .atom _ t' _ => t == t'
+  | .arr _ _ _ _ f, .arr _ _ _ _ f' => Cols.shapeEq f f'
+  | .sum _ _ x y, .sum _ _ x' y' => Cols.shapeEq x x' && Cols.shapeEq y y'
+  | _, _ => false
+/-- `Col.shapeEq` column by column. -/
+def Cols.shapeEq : Cols → Cols → Bool
+  | [], [] => true
+  | c :: cs, d :: ds => Col.shapeEq c d && Cols.shapeEq cs ds
+  | _, _ => false
+end
+
 /-- **The closed build of slot `k`** (`shareB`'s block of its own): `glob`'s table, refused unless its columns are
     `shape`'s, answering its registers (`tabsRegs`). Named so `shareB` and its soundness state it once. -/
 def closedB (k : Nat) (shape : TabB) (glob : Bld TabB) : Bld (List Nat) := do
   let U ← glob
   let (cs, rest) ← withRegs (shape.key ++ shape.val) (← regsOf (U.key ++ U.val))
-  unless rest.isEmpty && cs == U.key ++ U.val do throw s!"global g{k}: its table is not the shape of its objects"
+  -- `cs` holds `U`'s registers in `shape`'s columns; the paths are `shape`'s, as a use reads them (`tabsAt`)
+  unless rest.isEmpty && Cols.shapeEq cs (U.key ++ U.val) do
+    throw s!"global g{k}: its table is not the shape of its objects"
   tabsRegs [U]
 
 /-- **A closed part computed once** (`Tm.slot k`): its table is global `k`, built at the first use in a block of its own
