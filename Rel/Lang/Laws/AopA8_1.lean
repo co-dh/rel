@@ -1,5 +1,6 @@
 import Rel.Lang.Laws.Map
 import Rel.Lang.PreludeRows
+import Rel.Lang.Laws.Power
 
 /-! # Laws of freyd §8.1 `AOP/A8_1.lean` (thinning), on the concrete core
 
@@ -12,21 +13,20 @@ open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-/-- `τ ∋ = 𝟙`: the one-element list of `a` has `a` as its only member. -/
+/-- `τ ∋ = 𝟙`: the singleton `{a}` has `a` as its only member. -/
 theorem Tm.singleton_comp_eps_den {A : Obj} (ρ : Val) :
-    (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) Tm.mem).den ρ = (Tm.id (A := A)).den ρ := by
-  simp only [Tm.den, Prim.den_tau]
-  refine Core.Rel.ext fun a b => ⟨fun ⟨Y, hY, hb⟩ => ?_, fun h => ⟨[a], rfl, ?_⟩⟩
-  · subst hY; exact (by simpa [memDen] using hb : b = a).symm
-  · subst h; simp [memDen]
+    (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)).toSet (Tm.setMem A)).den ρ = (Tm.id (A := A)).den ρ := by
+  refine Core.Rel.ext fun a b => ⟨fun ⟨s, hs, hb⟩ => ?_, fun h => ⟨A.setOf [a] (List.pairwise_singleton _ _), ?_, ?_⟩⟩
+  · have e : s.1 = [a] := by simpa only [Tm.den, Prim.den_tau] using (Tm.toSet_iff ρ _ a s).1 hs
+    have := (Tm.setMem_iff ρ s b).1 hb
+    rw [e, List.mem_singleton] at this; exact this.symm
+  · exact (Tm.toSet_iff ρ _ a _).2 (by simp only [Tm.den, Prim.den_tau]; rfl)
+  · exact (Tm.setMem_iff ρ _ b).2 (h ▸ List.mem_singleton_self a)
 
 /-- `T° Λ(T) ⊑ ∈`: an image `a` of `c` under `T` is a member of the set `Λ(T) c` of all of them. -/
 theorem Tm.recip_comp_lam_le_den {A B : Obj} {T : Tm B A} (ρ : Val) :
-    (Tm.comp T.conv T.lam).den ρ ⊑ (Tm.comp Tm.id Tm.mem).conv.den ρ := by
-  simp only [Tm.den]
-  refine Core.Rel.le_iff.2 fun a ys ⟨c, hT, hl⟩ => ?_
-  have h := ((lamDen_iff _ c ys).1 hl).2 a
-  exact ⟨ys, rfl, h.2 hT⟩
+    (Tm.comp T.conv T.setLam).den ρ ⊑ (Tm.comp Tm.id (Tm.setMem A)).conv.den ρ :=
+  Core.Rel.le_iff.2 fun a s ⟨c, hT, hl⟩ => ⟨s, rfl, (Tm.setMem_iff ρ s a).2 (((Tm.setLam_iff ρ T c s).1 hl a).2 hT)⟩
 
 /-- Thinning only shrinks: `X thin(Q) ∋ ⊑ X ∋`, `thin(Q) = (∋/∋) ∩ (∋° \ (Q° ∋°))`. -/
 theorem Tm.thin_comp_eps_le_den {A B : Obj} {X : Tm B (.arr A)} {Q : Tm A A} (ρ : Val) :
