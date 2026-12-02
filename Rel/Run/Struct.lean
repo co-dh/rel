@@ -85,8 +85,8 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
   | .nonEmpty b => do
     let f ← Vals.defaultRow b
     unless ValsB.cellsOk f do throw "non-empty list: malformed default payload"
-    -- one `z` for `lo` and `hi`: as the last two binds, `← Arr.zeros .i64 0` twice compiles (Lean 4.28, CSE + reuse)
-    -- to two projections of one cell with no `lean_inc`, a column at RC 1 held twice, freed under the kernel reading it
+    -- one `z` for `lo` and `hi`: two equal final binds lose an `inc` in Lean 4.28 (see `Vals.rank`), and the column
+    -- held twice at RC 1 is freed under the kernel reading it
     let z ← Arr.zeros .i64 0
     pure ⟨1, z, z, f⟩
   | .sum a b => match h : Obj.band a b with

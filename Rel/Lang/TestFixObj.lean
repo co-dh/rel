@@ -104,7 +104,7 @@ rel_program fixFoldRight where
 
 -- LF-6c: `α` at a declared view is the tree `[nil, cons]`, `[nil, snoc]`, at `L⁺(A)` the row `α`; `α° α` elaborates in each
 -- view. The converse's leaves (`nil°`) are closed with their source's universe (`closeLeaves`), so on a list `x`,
--- `x α° α = x`. `aN` is not run: a value with `L⁺(A)` under a sum side aborts in a kernel (open, SET-TYPE step 5).
+-- `x α° α = x`, and at `L⁺(A)` on the non-empty lists of `x`.
 open Rel.Programs.prelude in
 rel_program fixAlpha where
     obj N = 0…2
@@ -118,10 +118,10 @@ rel_program fixAlpha where
     aR : TR ⟶ TR ≜ α(R(N,TR), TR)° α(R(N,TR), TR)
     aN : TN ⟶ TN ≜ α(NE(N,TN), TN)° α(NE(N,TN), TN)
     obj K = {a,b,c}
-    x : K ⟶ [N] ≜ {(a,1 2)} ∪ ({(b,∗)} nil) ∪ ({(c,2)} τ)
+    x : K ⟶ [N] ≜ {(a,1 2)} ∪ ({(b,∗)} nil) ∪ {(c,[2])}
     test x aL = x
     test x aR = x
-    -- `x toNonEmpty aN toList = x nonEmpty` once the kernel abort above is fixed
+    test x toNonEmpty aN toList = {(a,1 2), (c,[2])}
 
 -- FIXF-10a: `α` at a non-list `fix F` runs on the Lean path (`Tab.alpha`): the naturals' successor, one tree per row
 open Rel.Programs.prelude in

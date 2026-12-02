@@ -20,11 +20,20 @@ rel_program lplus where
     obj K = {a,b}
     x : K ⟶ [[ℕ]] ≜ {(a,[1 2] [3]), (b,[[4]])}
     l : K ⟶ [ℕ] ≜ {(a,1 2 3), (b,[4])}
+    m : K ⟶ ℕ ≜ {(a,1), (b,2)}
+    j : ℕ ⟶ F(ℕ, L⁺ ℕ) ≜ inl
+    jp : ℕ ⟶ F(ℕ, P L⁺ ℕ) ≜ inl
     test x toNonEmpty toList = x
     test l toNonEmpty cost = {(a,6), (b,4)}
-    -- `nal` and `ncp` elaborate but are not run: a value with `L⁺(A)` under a sum side aborts in a kernel (open)
+    -- `L⁺(A)` under the untaken side of a sum: its filler is the default cell `[A.dflt]` (`Vals.zeros`)
+    test m j [𝟙, π₁] = m
+    test m j al toList = {(a,[1]), (b,[2])}
+    test ⟨m, l toNonEmpty⟩ inr al toList = {(a,1 1 2 3), (b,2 4)}
+    test l L(j) nal L(toList) = {(a,[1] [2] [3]), (b,[[4]])}
+    test l L(jp) ncp = l L(j al Λ(𝟙))
+    test l L(⟨𝟙, j al Λ(𝟙)⟩ inr) ncp = l L(⟨𝟙, j al⟩ inr al Λ(𝟙))
 
-/-- error: line 37, col 12: the source of the right factor of a composition: [A] is an array, L⁺(A) holds the non-empty lists; write `toNonEmpty` -/
+/-- error: line 46, col 12: the source of the right factor of a composition: [A] is an array, L⁺(A) holds the non-empty lists; write `toNonEmpty` -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program lplusArr where
