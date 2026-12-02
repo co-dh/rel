@@ -1924,6 +1924,142 @@ theorem nodeSound_inr_band {t : QAtomicType} (hb : Obj.band .one (.atom t) = som
   · intro n nv x cs rs U fg kk out hn hcs hx _ hU hfo hkk
     exact injB_inr_band_builds hb h63 hU hcs hn hx (fun P _ => CanPre.total P) hfo hkk
 
+private theorem Grows.zerosB (n : Nat) (A : Obj) : ∀ p, Grows (Plan.zerosB n A p) := by
+  match A with
+  | .atom t =>
+    intro p
+    cases t <;> simp only [Plan.zerosB] <;>
+      first | exact Grows.throw _ | exact (Grows.nulsB n).bind fun _ => Grows.pure _
+  | .prod a b =>
+    intro p
+    exact (Grows.zerosB n a _).bind fun _ => (Grows.zerosB n b _).bind fun _ => Grows.pure _
+  | .arr b | .set b =>
+    intro p
+    exact (Grows.lit _).bind fun z => (Grows.nulsB n).bind fun _ => (Grows.nulsB n).bind fun _ =>
+      (Grows.noneB z b _).bind fun _ => Grows.pure _
+  | .nonEmpty b =>
+    intro p
+    unfold Plan.zerosB
+    split
+    · exact Grows.throw _
+    · exact (Grows.lit _).bind fun _ => (Grows.nulsB n).bind fun _ => (Grows.nulsB n).bind fun _ =>
+        (Grows.defaultColsB b _ _).bind fun _ => Grows.pure _
+  | .one => intro p; exact Grows.pure _
+  | .fix _ => intro p; exact Grows.throw _
+  | .sum a b =>
+    intro p
+    unfold Plan.zerosB
+    split
+    · exact (Grows.nulsB n).bind fun _ => Grows.pure _
+    · exact (Grows.lit _).bind fun _ => (Grows.lit _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+        (Grows.zerosB n a _).bind fun _ => (Grows.zerosB n b _).bind fun _ => Grows.pure _
+
+private theorem Typed.tagB {m : Nat} (n : Nat) (s : Bool) :
+    Typed m (fun r => m ≤ r)
+      (do mapB .first n (← posB) (← posB) .u1 .i64 [] [(.and, 0), (.or, if s then 1 else 0)]) :=
+  Typed.posB.bind fun _ ha => Typed.posB.bind fun _ hb => Typed.mapBAny ha hb
+
+private theorem Typed.zerosBAny {m : Nat} (n : Nat) (A : Obj) : ∀ p,
+    Typed m (fun _ => True) (Plan.zerosB n A p) := by
+  match A with
+  | .atom t =>
+    intro p
+    cases t <;> simp only [Plan.zerosB] <;>
+      first | exact Typed.throw _ | exact (Typed.nulsB n).bind fun _ _ => Typed.pure trivial
+  | .prod a b =>
+    intro p
+    exact (Typed.zerosBAny n a _).bind fun _ _ => (Typed.zerosBAny n b _).bind fun _ _ => Typed.pure trivial
+  | .arr b | .set b =>
+    intro p
+    exact (Typed.lit _).bind fun _ hz => (Typed.nulsB n).bind fun _ _ => (Typed.nulsB n).bind fun _ _ =>
+      (Typed.noneB hz b _).bind fun _ _ => Typed.pure trivial
+  | .nonEmpty b =>
+    intro p
+    unfold Plan.zerosB
+    split
+    · exact Typed.throw _
+    · exact (Typed.lit _).bind fun _ _ => (Typed.nulsB n).bind fun _ _ => (Typed.nulsB n).bind fun _ _ =>
+        (Typed.defaultColsB b _ _).bind fun _ _ => Typed.pure trivial
+  | .one => intro p; exact Typed.pure trivial
+  | .fix _ => intro p; exact Typed.throw _
+  | .sum a b =>
+    intro p
+    unfold Plan.zerosB
+    split
+    · exact (Typed.nulsB n).bind fun _ _ => Typed.pure trivial
+    · exact (Typed.tagB n false).bind fun _ _ =>
+        (Typed.zerosBAny n a _).bind fun _ _ => (Typed.zerosBAny n b _).bind fun _ _ => Typed.pure trivial
+
+/-- The dense left injection builds its tag and inactive right payload, then canonicalizes the pairs. -/
+theorem nodeSound_inl_dense {A B : Obj} (hb : Obj.band A B = none)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : NodeSound (Tm.inl (A := A) (B := B)) := by
+  classical
+  let table {n : USize} (x : Vals A n) : Except String (Tab A (.sum A B)) :=
+    if ∃ c, ColsOf B c then Tab.inl x else .error "inl: inactive summand has no plan columns"
+  refine nodeSound_dom (w := "inl") (injB A B false) (@table) (fun σ D => by rw [nodeB]) ?_ ?_ ?_ ?_ ?_
+  · intro n x U wx h
+    unfold table at h
+    split at h
+    · exact Tab.inl_wf h wx
+    · cases h
+  · intro ρ n x U wx h a b
+    unfold table at h
+    split at h
+    · exact Tab.inl_holds h wx a b
+    · cases h
+  · intro n X
+    unfold injB
+    simp only [hb, Bool.false_eq_true, if_false]
+    exact (Grows.lit _).bind fun _ => (Grows.lit _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+      (Grows.repath A ".l" X).bind fun _ => (Grows.zerosB n B ".r").bind fun _ => Grows.canonT _
+  · intro m n X
+    unfold injB
+    simp only [hb, Bool.false_eq_true, if_false]
+    exact (Typed.tagB n false).bind fun _ _ => (Typed.repathAny A ".l" X).bind fun _ _ =>
+      (Typed.zerosBAny n B ".r").bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
+  · intro n nv x cs rs U fg kk out hn hcs hx _ hU hfo hkk
+    unfold table at hU
+    split at hU
+    · rename_i hC
+      obtain ⟨_, hc⟩ := hC
+      exact injB_inl_dense_builds hb h63 hU hcs hc hn hx CanPre.total hfo hkk
+    · cases hU
+
+/-- The dense right injection builds its tag and inactive left payload, then canonicalizes the pairs. -/
+theorem nodeSound_inr_dense {A B : Obj} (hb : Obj.band A B = none)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : NodeSound (Tm.inr (A := A) (B := B)) := by
+  classical
+  let table {n : USize} (x : Vals B n) : Except String (Tab B (.sum A B)) :=
+    if ∃ c, ColsOf A c then Tab.inr x else .error "inr: inactive summand has no plan columns"
+  refine nodeSound_dom (w := "inr") (injB A B true) (@table) (fun σ D => by rw [nodeB]) ?_ ?_ ?_ ?_ ?_
+  · intro n x U wx h
+    unfold table at h
+    split at h
+    · exact Tab.inr_wf h wx
+    · cases h
+  · intro ρ n x U wx h a b
+    unfold table at h
+    split at h
+    · exact Tab.inr_holds h wx a b
+    · cases h
+  · intro n X
+    unfold injB
+    simp only [hb, if_true]
+    exact (Grows.lit _).bind fun _ => (Grows.lit _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+      (Grows.zerosB n A ".l").bind fun _ => (Grows.repath B ".r" X).bind fun _ => Grows.canonT _
+  · intro m n X
+    unfold injB
+    simp only [hb, if_true]
+    exact (Typed.tagB n true).bind fun _ _ => (Typed.zerosBAny n A ".l").bind fun _ _ =>
+      (Typed.repathAny B ".r" X).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
+  · intro n nv x cs rs U fg kk out hn hcs hx _ hU hfo hkk
+    unfold table at hU
+    split at hU
+    · rename_i hC
+      obtain ⟨_, hc⟩ := hC
+      exact injB_inr_dense_builds hb h63 hU hcs hc hn hx CanPre.total hfo hkk
+    · cases hU
+
 /-- **The `π₁` arm**: `canonT` of the known pairs beside their first components (`repath` of the first side's columns),
     `Tab.outl` (`canonT_builds`, nub kernel facts by `zMax_ok`). -/
 theorem nodeSound_outl {A B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
