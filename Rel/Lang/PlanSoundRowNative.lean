@@ -18,7 +18,7 @@ private theorem argB_copyArray {r : Prim} {c : Lean.Name} {es : List Lean.Expr}
     (hc : c = ``Tab.elems ∨ c = ``Tab.nonEmptyToList)
     (σ : Vars) (D : Dom) (A B : Obj) (xs : List Res) :
     argB σ D A B (.prim r) xs = known r.sym D.dom >>= fun p => pure ⟨p.1, p.2, p.2⟩ := by
-  rcases hc with rfl | rfl <;> rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
+  rcases hc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
 
 private theorem rowSound_copyArray {r : Prim} {s : String} {c : Lean.Name} {es : List Lean.Expr}
     (h : kernRows.lookup r.sym = some (c, es))
@@ -185,5 +185,158 @@ private theorem typedToNonEmpty {m : Nat} (n : Nat) (X : Cols) :
   change Typed m _ (funV n X [] fun n X _ => nonEmptyBody n X)
   exact (typedFunV (fun _ _ _ hn hx _ => typedToNonEmptyBody hn hx)
     (fun n X _ => pushesNonEmptyBody n X)).mono fun _ _ => trivial
+
+
+/-- `rowSound_copyArray` for a row whose recipe `bld E` builds `GenK.ofVals g` on the domain in demand: its `Grows` and
+    `Typed` at every object, and the builder lemma of `bld E` at `C E ⟶ T E`. -/
+private theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj}
+    {g : {E : Obj} → {n : USize} → Vals (C E) n → Except String (Tab (C E) (T E))}
+    {bld : Obj → Nat → Cols → Bld TabB} (hs : r.sym = s)
+    (hr : rowGens.lookup s = some (fun os _ =>
+      some ⟨C (os.getD 0 .long), T (os.getD 0 .long), GenK.ofVals _ _ g⟩))
+    (ht : rowArity s = 0) (hOK : RowOK s)
+    (hwf : ∀ {E n} {v : Vals (C E) n} {U}, g v = .ok U → Vals.WF v → U.WF)
+    (hG : ∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs))
+    (hT : ∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs))
+    (hb : ∀ σ D E xs, argB σ D (C E) (T E) (.prim r) xs = known r.sym D.dom >>= fun p => bld E p.1 p.2)
+    (hB : ∀ {Γ E nv} {v : Vals (C E) nv} {U cs n fg rs kk out}, g v = .ok U → ColsOf (C E) cs →
+      rs[n]? = some (.size nv) → (Cols.regs cs).mapM (fun i => rs[i]?) = some v.regVals → Ordered fg.1 →
+      (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+        GExt (Slots.Ok Γ) fg fg2 → Ordered fg2.1 → ColsOf (C E) W.key → ColsOf (T E) W.val →
+        TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf (Slots.Ok Γ) fg2 fg' (kk W) (rs ++ ys) out) →
+      ∃ fg', Builds abiOf (Slots.Ok Γ) fg fg' (bld E n cs >>= kk) rs out) : RowSound r := by
+  intro A B xs _
+  refine ⟨fun Γ _ σ _ => ⟨fun D => hG Γ σ D A B xs, fun m D => hT m σ D A B xs⟩,
+    fun _ _ K => if xs.isEmpty then (primGen r A B []).runE K else .error "unexpected relation arguments", ?_⟩
+  intro Γ _ σ ρ θ base _ _ K _ _ _ hK U hU
+  cases xs with
+  | cons => cases hU
+  | nil =>
+    change (primGen r A B []).runE K = .ok U at hU
+    have hR := (hOK r A B [] hs (by simp [ht]) (by simp)).2 [] (by trivial) K hK
+    have hrep := (GenK.reps_iff _ _ _).1 hR U hU
+    change (Rel.tab (.ok U)).Reps K (Prim.den r A B []) at hrep
+    unfold primGen at hU
+    rw [hs, hr, ht] at hU
+    cases ho : r.objs A B [] with
+    | none => simp [List.map_nil, ho, Rel.Rel.runE] at hU
+    | some os =>
+      simp only [List.length_nil, ne_eq, not_true_eq_false, if_false, List.map_nil, ho] at hU
+      split at hU
+      · next he =>
+        obtain ⟨rfl, rfl⟩ := he
+        simp only [GenK.ofVals, Rel.Rel.runE] at hU
+        rcases hd : K.dom with _ | ⟨n, v⟩
+        · rw [hd] at hU; cases hU
+        rw [hd] at hU
+        have hw := hK.1
+        rw [hd] at hw
+        refine ⟨hwf hU hw, hrep, fun {D rs fg kk out} _ hD hfo _ hkk => ?_⟩
+        have hside := hD.1
+        rw [hd] at hside
+        rcases hc : D.dom with _ | ⟨i, cs⟩
+        · rw [hc] at hside; exact False.elim hside
+        rw [hc] at hside
+        obtain ⟨hn, hcs, hread⟩ := hside
+        show ∃ fg', Builds abiOf _ fg fg' (argB σ D _ _ (.prim r) [] >>= kk) rs out
+        rw [hb, hc]
+        simp only [known, pure_bind]
+        exact hB hU hcs hn hread hfo hkk
+      · cases hU
+
+private theorem Pushes.typedBind {α β : Type} {Q : α → Prop} {l : Nat} {b : Bld α} {f : α → Bld β}
+    (hb : Typed 0 Q b) (hf : ∀ a, Pushes l (f a)) : Pushes l (b >>= f) := by
+  simpa using Pushes.bind (k := 0) (Pushes.typed hb) hf
+
+/-- `unconsB`'s recipe at any domain registers: its body runs on fresh parameters (`typedFunV`). -/
+private theorem typedUncons {m : Nat} (B : Obj) (left : Bool) (n : Nat) (X : Cols) :
+    Typed m (fun _ => True) (unconsB B left n X) := by
+  unfold unconsB
+  have hz := Nat.zero_le
+  refine (typedFunV (fun n X _ hn hX _ => ?_) fun n X _ => ?_).mono fun _ _ => trivial
+  · refine Typed.mono (Q := fun U : TabB => AllGe m U.regs) ((Typed.arrCol _ X hX).bind fun r hr => ?_) fun _ _ => trivial
+    obtain ⟨mm, lo, hi, f⟩ := r
+    obtain ⟨h1, h2, h3, h4⟩ := hr
+    dsimp only
+    refine (Typed.sumBoundB hn h1).bind fun _ _ => (Typed.mapB hn h2 h3).bind fun c hc =>
+      (Typed.whereB hn hc).bind fun r hr => ?_
+    obtain ⟨M, sel⟩ := r
+    obtain ⟨hM, -⟩ := hr
+    refine (Typed.gatherCols hM n X hn hX).bind fun _ _ => ?_
+    split
+    · exact Typed.gatherB.bind fun sM hsM => (Typed.gatherCols hM mm f h1 h4).bind fun _ _ =>
+        (Typed.repathAny _ _ _).bind fun _ _ => Typed.wordsB.bind fun w hw => (Typed.mapB hM hsM hw).bind fun _ _ =>
+        Typed.gatherB.bind fun _ _ => (Typed.repathAny _ _ _).bind fun _ _ => Typed.canonTAny _
+    · exact Typed.gatherB.bind fun e he => Typed.wordsB.bind fun w hw => (Typed.mapB hM he hw).bind fun _ _ =>
+        Typed.gatherB.bind fun _ _ => (Typed.repathAny _ _ _).bind fun _ _ => (Typed.gatherCols hM mm f h1 h4).bind
+        fun _ _ => (Typed.repathAny _ _ _).bind fun _ _ => Typed.canonTAny _
+  · refine Pushes.bind (k := 0) (l := 2) ?_ fun r => ?_
+    · unfold arrCol
+      split
+      · exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+      · exact Pushes.throw _
+    obtain ⟨mm, lo, hi, f⟩ := r
+    dsimp only
+    refine Pushes.typedBind (Typed.sumBoundB (hz n) (hz mm)) fun _ => ?_
+    refine Pushes.typedBind (Typed.mapB (hz n) (hz lo) (hz hi)) fun c => ?_
+    refine Pushes.bind (k := 1) (l := 1) (Pushes.whereB _ _) fun r => ?_
+    obtain ⟨M, sel⟩ := r
+    refine Pushes.typedBind (Typed.gatherCols (ix := sel) (hz M) n X (hz n) fun a _ => hz a) fun _ => ?_
+    split
+    · exact Pushes.typedBind Typed.gatherB fun sM => Pushes.typedBind (Typed.gatherCols (ix := sM) (hz M) mm f
+        (hz _) fun a _ => hz a) fun _ => Pushes.typedBind (Typed.repathAny _ _ _) fun _ =>
+        Pushes.typedBind Typed.wordsB fun w => Pushes.typedBind (Typed.mapB (hz M) (hz sM) (hz w)) fun _ =>
+        Pushes.typedBind Typed.gatherB fun _ => Pushes.typedBind (Typed.repathAny _ _ _) fun _ => Pushes.canonT _
+    · exact Pushes.typedBind Typed.gatherB fun e => Pushes.typedBind Typed.wordsB fun w =>
+        Pushes.typedBind (Typed.mapB (hz M) (hz e) (hz w)) fun _ => Pushes.typedBind Typed.gatherB fun _ =>
+        Pushes.typedBind (Typed.repathAny _ _ _) fun _ => Pushes.typedBind (Typed.gatherCols (hz M) mm f
+        (hz _) fun a _ => hz a) fun _ => Pushes.typedBind (Typed.repathAny _ _ _) fun _ => Pushes.canonT _
+
+/-- The `uncons`/`unsnoc` arm of `rowB`: `unconsB` at an array source, else a throw. -/
+private theorem argB_uncons {r : Prim} {c : Lean.Name} {es : List Lean.Expr}
+    (h : kernRows.lookup r.sym = some (c, es)) {left : Bool}
+    (hc : c = ``Tab.uncons ∧ left = true ∨ c = ``Tab.unsnoc ∧ left = false) :
+    (∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs)) ∧
+    (∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs)) ∧
+    ∀ σ D E B xs, argB σ D (.arr E) B (.prim r) xs =
+      known r.sym D.dom >>= fun p => unconsB E left p.1 p.2 := by
+  refine ⟨fun Γ σ D A B xs => ?_, fun m σ D A B xs => ?_, fun σ D E B xs => ?_⟩ <;>
+    rcases hc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
+  all_goals first
+    | (split
+       · cases D.dom
+         · exact Grows.throw _
+         · exact (Grows.pure _).bind fun _ => Grows.unconsB _ _ _ _
+       · exact Grows.throw _)
+    | (split
+       · cases D.dom
+         · exact Typed.throw _
+         · exact (Typed.pure (Q := fun _ => True) trivial).bind fun _ _ => typedUncons _ _ _ _
+       · exact Typed.throw _)
+    | skip
+  have e : (``Tab.unsnoc == ``Tab.uncons) = false := by simp
+  simp only [e]
+
+theorem rowSound_uncons {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h : kernRows.lookup r.sym = some (``Tab.uncons, es)) : RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "uncons" := by grind
+  obtain ⟨hG, hT, hb⟩ := argB_uncons h (.inl ⟨rfl, rfl⟩)
+  intro A B xs hx
+  exact rowSound_ofVals (C := Obj.arr) (T := fun E => .prod E (.arr E)) (g := Tab.uncons)
+    (bld := fun E n X => unconsB E true n X) hs rfl rfl rowOK_uncons Tab.uncons_wf hG hT
+    (fun σ D E xs => hb σ D E _ xs) (fun hU hcs hn hx hfo hkk => unconsB_builds h63 hU hcs hn hx hfo hkk) xs hx
+
+theorem rowSound_unsnoc {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h : kernRows.lookup r.sym = some (``Tab.unsnoc, es)) : RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "unsnoc" := by grind
+  obtain ⟨hG, hT, hb⟩ := argB_uncons h (.inr ⟨rfl, rfl⟩)
+  intro A B xs hx
+  exact rowSound_ofVals (C := Obj.arr) (T := fun E => .prod (.arr E) E) (g := Tab.unsnoc)
+    (bld := fun E n X => unconsB E false n X) hs rfl rfl rowOK_unsnoc Tab.unsnoc_wf hG hT
+    (fun σ D E xs => hb σ D E _ xs) (fun hU hcs hn hx hfo hkk => unsnocB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 end Rel.Lang.Plan
