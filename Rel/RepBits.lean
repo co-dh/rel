@@ -1132,7 +1132,8 @@ theorem Tab.ldivSel_holdsBy {d : Tab A B → Tab A C → Tab B B → Tab C C →
     (h : Tab.ldivSel d bits R S UB UC = .ok T) (hR : R.WF) (hS : S.WF) (hUB : UB.WF) (hUC : UC.WF)
     (b : B.El) (c : C.El) :
     T.Holds b c ↔ Lang.ldivDen R.Holds S.Holds UB.Holds UC.Holds b c := by
-  simp only [Tab.ldivSel, bind] at h
+  have hr := Tab.ldivRowsOk_of_ldivSel h
+  simp only [Tab.ldivSel, if_pos hr, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨x, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   split at h

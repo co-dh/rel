@@ -140,20 +140,34 @@ def compSel (bits : Nat) (R : Tab A B) (S : Tab B C) : Except String (Tab A C) :
   | .inl t => pure t
   | .inr (ka, kc, o, ra, rc) => Tab.ofBits ka kc o R.key ra S.val rc
 
+/-- The two universe joins in the division selector fit the signed row indices used by the plan. -/
+abbrev ldivRowsOk (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop :=
+  R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63
+
 /-- **`R \ S` within `UB`, `UC`, on a bit matrix where `bitsWin` holds** (`ldivBits`, `Tab.ldivBits_holds`), else
 the division `d`: `ldiv` (`Tab.ldiv_holds`), or `ldivOf` where `R`, `S` are `Tab.Canonical` (`Tab.ldivOf_holds`), so
 no `canon` runs on them. `T` is the expansion of `R° ≫ S` (`compGroups`; `ldiv`'s `Q` before `R`, `S` are
 deduplicated), the matrix `ka + 1` rows (`ka` the keys, as `ldivBits`' `ka`) and `kb` rows of `kc` bits. A nonempty
 expansion has `kb, kc ≥ 1`, so `rowBits · T ≤ ka + 2` fails `bitsWin` before the two codes are paid for. -/
 def ldivSel (d : Tab A B → Tab A C → Tab B B → Tab C C → Except String (Tab B C)) (bits : Nat) (R : Tab A B)
-    (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Except String (Tab B C) := do
-  let x ← compGroups (⟨R.n, R.val, R.key⟩ : Tab B A) S
-  let T ← compRows x
-  let ka := x.2.2.2.2.1.toNat
-  if rowBits * T ≤ ka + 2 then d R S UB UC else do
-    let kb := (← Vals.code2 R.val UB.val).1.toNat
-    let kc := (← Vals.code2 S.val UC.val).1.toNat
-    if bitsWin bits T (ka + 1) kb kc then ldivBits R S UB UC else d R S UB UC
+    (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Except String (Tab B C) :=
+  if ldivRowsOk R S UB UC then do
+    let x ← compGroups (⟨R.n, R.val, R.key⟩ : Tab B A) S
+    let T ← compRows x
+    let ka := x.2.2.2.2.1.toNat
+    if rowBits * T ≤ ka + 2 then d R S UB UC else do
+      let kb := (← Vals.code2 R.val UB.val).1.toNat
+      let kc := (← Vals.code2 S.val UC.val).1.toNat
+      if bitsWin bits T (ka + 1) kb kc then ldivBits R S UB UC else d R S UB UC
+  else .error "ldiv: universe join has at least 2^63 rows"
+
+theorem ldivRowsOk_of_ldivSel {d : Tab A B → Tab A C → Tab B B → Tab C C → Except String (Tab B C)}
+    {bits : Nat} {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab C C} {U : Tab B C}
+    (h : ldivSel d bits R S UB UC = .ok U) : ldivRowsOk R S UB UC := by
+  by_cases hr : ldivRowsOk R S UB UC
+  · exact hr
+  · simp only [ldivSel, if_neg hr] at h
+    cases h
 
 /-- Each row of `v`, its position among the `g` distinct values `xr`, or `g` where it is none of them: both numbered in
 one order (`Vals.code2`), each number's position in `xr` `kscatter`ed (`g` where `xr` holds none), read through `v`'s. -/

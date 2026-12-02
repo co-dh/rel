@@ -1427,11 +1427,20 @@ def bitsWinB (bits : Nat) (T na g w : Nat) : Bld Nat := do
     let s ← call1 (kernel% USize.add) #[← call1 (kernel% USize.mul) #[na, w], ← call1 (kernel% USize.mul) #[g, w]]
     call1 (kernel% USize.decLt) #[← call1 (kernel% USize.div) #[s, ← lit (.size Tab.rowBits.toUSize)], T]
 
+/-- Refuse a universe join too large for signed row indices. Check both counts before adding so the sum cannot wrap
+    on a 64-bit platform. -/
+def ldivRowBoundB (n m : Nat) : Bld Unit := do
+  nubBoundB n
+  nubBoundB m
+  nubBoundB (← call1 (kernel% USize.add) #[n, m])
+
 /-- **`Tab.ldivSel d bits`**: `T` the expansion of `R° ≫ S` (`groupsB`), `ka` its groups; the division `d` where
     `rowBits · T ≤ ka + 2` (tested as `(ka + 2) / rowBits < T`, no product), else `ldivBitsB` where `bitsWinB T
     (ka + 1) kb kc` holds, else `d`. -/
 def ldivSelB (d : TabB → TabB → TabB → TabB → Bld TabB) (bits : Nat) (R S UB UC : TabB) : Bld TabB :=
   funT4 "ldivSel" (fun R S UB UC => do
+    ldivRowBoundB R.n UB.n
+    ldivRowBoundB S.n UC.n
     let (_, _, _, _, ka, _, _, w) ← groupsB ⟨R.n, R.val, R.key⟩ S
     let T := (← prefixB .add ka w).2
     let big ← call1 (kernel% USize.decLt)

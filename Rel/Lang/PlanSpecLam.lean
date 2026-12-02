@@ -1028,10 +1028,38 @@ theorem lamTail_builds {A B : Obj} {Mv Nv kv nv pn : USize} {D : Vals A nv} {Pv 
 `lamB B n X R` is `funV n X [R] (lamBody B)`: `funV_builds` takes `hb` (`Grows`) and `hty` (via `Typed.cloTys`) of the
 body, `Typed.funV` the typing at every `m` below the captured registers. -/
 
-theorem lamB_body (B : Obj) :
+/-- The first two builders each push an instruction. Typing ensures the continuation preserves the prefix. -/
+private theorem typedTwoSteps {α β γ : Type} {m : Nat} {P : α → Prop} {Q : β → Prop} {R : γ → Prop}
+    {b : Bld α} {c : α → Bld β} {k : α → β → Bld γ}
+    (hb : Typed m P b) (pb : Pushes 1 b) (hc : ∀ a, P a → Typed m Q (c a))
+    (pc : ∀ a, Pushes 1 (c a)) (hk : ∀ a, P a → ∀ x, Q x → Typed m R (k a x)) :
+    Typed m R (b >>= fun a => c a >>= k a) ∧ (m = 0 → Pushes 2 (b >>= fun a => c a >>= k a)) := by
+  refine ⟨hb.bind fun a ha => (hc a ha).bind fun x hx => hk a ha x hx, ?_⟩
+  rintro rfl is n fs gs y s h
+  rw [StateT.run_bind] at h
+  obtain ⟨⟨a, is1, n1, fs1, gs1⟩, h1, h⟩ := bind_ok h
+  rw [StateT.run_bind] at h
+  obtain ⟨⟨x, is2, n2, fs2, gs2⟩, h2, h⟩ := bind_ok h
+  obtain ⟨_, _, _, _, _, ha, _⟩ := hb _ _ _ _ _ _ (Nat.zero_le _) h1
+  obtain ⟨_, _, _, _, _, hx, _⟩ := hc a ha _ _ _ _ _ _ (Nat.zero_le _) h2
+  have hn1 := pb _ _ _ _ _ _ h1
+  have hn2 := pc a _ _ _ _ _ _ h2
+  have hn3 := Pushes.typed (hk a ha x hx) _ _ _ _ _ _ h
+  dsimp only at hn1 hn2 hn3
+  omega
+
+/-- `catB` pushes its first `call1`. -/
+theorem Pushes.catB (n₁ n₂ : Nat) : Pushes 1 (Plan.catB n₁ n₂) := by
+  unfold Plan.catB
+  exact ((Pushes.call1 _ _).bind fun _ => Pushes.typed ((Typed.posB (m := 0)).bind fun _ hp =>
+    (Typed.call1 fun _ _ => Nat.zero_le _).bind fun _ _ => Typed.constB.bind fun _ hz =>
+    (Typed.mapB (Nat.zero_le _) hp hz).bind fun _ _ => Typed.pure (Q := fun _ => True) trivial)).le (by omega)
+
+/-- The lambda body is typed and emits at least two instructions, so its plan function is never spliced. -/
+theorem lamB_body_steps (B : Obj) :
     (∀ n X Ts, Grows (lamBody B n X Ts)) ∧
       ∀ m n X Ts, m ≤ n → AllGe m (Cols.regs X) → AllGe m (Ts.flatMap TabB.regs) →
-        Typed m (fun U => AllGe m U.regs) (lamBody B n X Ts) := by
+        Typed m (fun U => AllGe m U.regs) (lamBody B n X Ts) ∧ (m = 0 → Pushes 2 (lamBody B n X Ts)) := by
   refine ⟨fun n X Rs => ?_, fun m n X Rs hn hX hR => ?_⟩
   · unfold lamBody
     rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
@@ -1060,14 +1088,15 @@ theorem lamB_body (B : Obj) :
     · exact Grows.throw _
   · unfold lamBody
     rcases Rs with _ | ⟨R', _ | ⟨R2, Rs'⟩⟩
-    · dsimp only; exact Typed.throw _
+    · dsimp only; exact ⟨Typed.throw _, fun _ => Pushes.throw _⟩
     · dsimp only
       have hR1 : AllGe m (TabB.regs R') := fun a ha => hR a (by simpa using ha)
-      refine (Typed.canonT R' hR1).bind fun r hr => ?_
+      refine typedTwoSteps (Typed.canonT R' hR1) (Pushes.canonT R')
+        (fun r hr => Typed.catB hn (hr _ (by simp [TabB.regs]))) (fun r => Pushes.catB n r.n) ?_
+      rintro r hr ⟨N, sh⟩ ⟨hN, hsh⟩
       have hrn : m ≤ r.n := hr _ (by simp [TabB.regs])
       have hrk : AllGe m (Cols.regs r.key) := fun a ha => hr a (by simp [TabB.regs, Cols.regs_append, ha])
       have hrv : AllGe m (Cols.regs r.val) := fun a ha => hr a (by simp [TabB.regs, Cols.regs_append, ha])
-      refine (Typed.catB hn hrn).bind fun ⟨N, sh⟩ ⟨hN, hsh⟩ => ?_
       dsimp only
       refine (Typed.lit _).bind fun l hl => (Typed.call1 (args := #[N, l]) ?_).bind fun c hc =>
         (Typed.guard hc (as := #[N]) ?_).bind fun _ _ => ?_
@@ -1112,7 +1141,16 @@ theorem lamB_body (B : Obj) :
         (Typed.repath B ".e" pv hpv).bind fun pv' hpv' => Typed.canonT _ fun a ha => ?_
       simp [TabB.regs, Cols.regs, Col.regs, Cols.regs_append] at ha
       rcases ha with rfl | ha | rfl | rfl | rfl | ha <;> first | assumption | exact hgX _ ha | exact hpv' _ ha
-    · dsimp only; exact Typed.throw _
+    · dsimp only; exact ⟨Typed.throw _, fun _ => Pushes.throw _⟩
+
+theorem lamB_body (B : Obj) :
+    (∀ n X Ts, Grows (lamBody B n X Ts)) ∧
+      ∀ m n X Ts, m ≤ n → AllGe m (Cols.regs X) → AllGe m (Ts.flatMap TabB.regs) →
+        Typed m (fun U => AllGe m U.regs) (lamBody B n X Ts) :=
+  ⟨(lamB_body_steps B).1, fun m n X Ts hn hX hR => ((lamB_body_steps B).2 m n X Ts hn hX hR).1⟩
+
+theorem Pushes.lamBody (B : Obj) (n : Nat) (X : Cols) (Ts : List TabB) : Pushes 2 (lamBody B n X Ts) :=
+  ((lamB_body_steps B).2 0 n X Ts (Nat.zero_le _) (fun _ _ => Nat.zero_le _) (fun _ _ => Nat.zero_le _)).2 rfl
 
 /-- A bound table's registers split: the count, then `Cols.regs` of its key and value sides. -/
 theorem TabB.regs_read {A B : Obj} {U : TabB} {rs : Array Val} {nv : USize} {X : Vals A nv} {Y : Vals B nv}
