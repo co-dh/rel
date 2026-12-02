@@ -23,16 +23,15 @@ rel_program cylinderList where
     obj L⁺(A) = μ(F(A))
     obj N(A) = [A] -- n-tuple of A
     N(S : A ⟶ B) : N A ⟶ N B ≜ L(S)                              -- its relator, the list map
-    collect : [A] ⟶ P(A) ≜ setify elems°
-    moves : N A ⟶ P N A ≜ Λ(up ∪ 𝟙 ∪ down) elems°                          -- NA ⟶ PNA, p.180: the set {up x, x, down x}
-    trans : P N A ⟶ N P A ≜ elems ⦇nil, e ∪ ((𝟙 − dom(e)) zip N((elems×𝟙) snoc collect))⦈ where e ≜ (nil°×𝟙) π₂ N(τ elems°)   -- PNA ⟶ NPA, p.180: component k = the set of k-th components; the first row starts the columns
+    moves : N A ⟶ P N A ≜ Λ(up ∪ 𝟙 ∪ down)                          -- NA ⟶ PNA, p.180: the set {up x, x, down x}
+    trans : P N A ⟶ N P A ≜ elems ⦇nil, e ∪ ((𝟙 − dom(e)) zip N((elems×𝟙) snoc setify))⦈ where e ≜ (nil°×𝟙) π₂ N(τ)   -- PNA ⟶ NPA, p.180: component k = the set of k-th components; the first row starts the columns
     zipF : F(N A, N B) ⟶ N F(A,B) ≜ [N(inl), zip N(inr)]          -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
-    cp : F(A, P B) ⟶ P F(A,B) ≜ Λ(F(𝟙,∋(P(B)))) elems°    -- Λ(F(𝟙,∋)), p.126, 181
+    cp : F(A, P B) ⟶ P F(A,B) ≜ Λ(F(𝟙,∋(P(B))))    -- Λ(F(𝟙,∋)), p.126, 181
     al : F(A, L⁺ A) ⟶ L⁺ A ≜ α(F(A,L⁺(A)), L⁺(A))                       -- α = [τ, cons], p.179
-    -- The image supplies candidates for the Egli–Milner test on demand.
-    gen : F(N A, N P L⁺ A) ⟶ N P L⁺ A ≜ F(𝟙, moves trans N(union)) zipF N(cp (elems (E(al) elems°) ∩ P(al)))   -- p.181, (7.10)
+    -- The power relator takes the algebra's image on candidate sets.
+    gen : F(N A, N P L⁺ A) ⟶ N P L⁺ A ≜ F(𝟙, moves trans N(union)) zipF N(cp P(al))   -- p.181, (7.10)
     genFold : L⁺ N A ⟶ N P L⁺ A ≜ ⦇gen⦈                              -- N(NA) ⟶ N(P(LA)), p.182
-    paths : L⁺ N A ⟶ P L⁺ A ≜ genFold collect union                   -- p.182
+    paths : L⁺ N A ⟶ P L⁺ A ≜ genFold setify union                   -- p.182
     cost : L⁺ ℕ ⟶ ℕ ≜ ⦇𝟙, plus⦈
     R : L⁺ ℕ ⟶ L⁺ ℕ ≜ cost ≤ cost°                                     -- p.179: a path is R-below another when it costs no more
     Q : F(N ℕ, N L⁺ ℕ) ⟶ N L⁺ ℕ ≜ F(𝟙, moves trans N(elems est(R))) zipF N(al)   -- p.183
@@ -58,7 +57,7 @@ rel_program cylinderList where
     test w F(𝟙, N(elems est(R))) Q ⊑ w gen N(elems est(R))
 
     obj C(X) = N(ℕ) + (N(ℕ)×X)
-    theorem lamLax(G : D ⟶ A, φ : A ⟶ B, ψ : D ⟶ E, S : E ⟶ B) if dom(Λ(ψ) elems°) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G (Λ(φ) elems°) ⊑ Λ(ψ) elems° P(S) by Rel.Lang.Tm.lamSetLax_den
+    theorem lamLax(G : D ⟶ A, φ : A ⟶ B, ψ : D ⟶ E, S : E ⟶ B) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamSetLax_den
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(elems est(S)) (elems est(S)) ⊑ union (elems est(S)) by Rel.Lang.Tm.pEst_den
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
     theorem neLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
@@ -84,7 +83,7 @@ rel_program cylinderList where
         = := Lid
       𝟙
     -- `movesLax` by `lamLax` at `G = N(S)`, `φ = ψ = up ∪ 𝟙 ∪ down`: its premises from `listFix`'s `upLax`, `downLax`
-    theorem movesTotal : dom((Λ(up ∪ 𝟙 ∪ down) elems°)) = 𝟙 by Rel.Lang.Tm.movesTotal_den
+    theorem movesTotal : dom(Λ(up ∪ 𝟙 ∪ down)) = 𝟙 by Rel.Lang.Tm.movesTotal_den
     theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den
     theorem upN(S : A ⟶ B) : N(S) up ⊑ up N(S) := calc
       N(S) up
@@ -117,9 +116,9 @@ rel_program cylinderList where
     theorem movesLax(S : A ⟶ B) : N(S) moves ⊑ moves P(N(S)) := calc
       N(S) moves
         := ≜ moves
-      N(S) (Λ(up ∪ 𝟙 ∪ down) elems°)
+      N(S) Λ(up ∪ 𝟙 ∪ down)
         ⊑ := lamLax(N(S), up ∪ 𝟙 ∪ down, up ∪ 𝟙 ∪ down, N(S))
-      (Λ(up ∪ 𝟙 ∪ down) elems°) P(N(S))
+      Λ(up ∪ 𝟙 ∪ down) P(N(S))
         := ≜ moves
       moves P(N(S))
 
@@ -173,11 +172,9 @@ rel_program cylinderList where
         ⊑ := zipFLax2(𝟙, S)
       zipF N(F(𝟙,S))
 
-    theorem alImage : N(cp P(al)) = N(cp (elems (E(al) elems°) ∩ P(al))) by Rel.Lang.Tm.alImageLift_den
-
     -- lax fold fusion with the step `h` whole (`⦇h⦈ = fold1(inl h, inr h)`), so its premise is `fusion`
     theorem neLaxF(h : F(N(ℕ),B) ⟶ B, k : F(N(ℕ),D) ⟶ D, T : D ⟶ B) if F(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
-    theorem setifyLax(S : A ⟶ B) : N(S) collect ⊑ collect P(S) by Rel.Lang.Tm.setifyLaxP_den
+    theorem setifyLax(S : A ⟶ B) : N(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
 
     -- `F(R,S) = [R inl, (R×S) inr]`: the junction absorbs `F(T,U)`, then `(R×S)(T×U)` is one product
     -- `F(R,S) = [R inl, ⟨π₁R, π₂S⟩ inr]`: the junction absorbs `F(T,U)`, then the two pairs compose into one
@@ -234,9 +231,9 @@ rel_program cylinderList where
     theorem unionLax(S : A ⟶ B) : P(P(S)) union ⊑ union P(S) := calc
       P(P(S)) union
         := ≜ union
-      P(P(S)) (Λ(∋(P(P(B))) ∋(P(B))) elems°)
+      P(P(S)) Λ(∋ ∋)
         ⊑ := lamLax(P(P(S)), ∋(P(P(B))) ∋(P(B)), ∋(P(P(A))) ∋(P(A)), S)
-      (Λ(∋(P(P(A))) ∋(P(A))) elems°) P(S)
+      Λ(∋ ∋) P(S)
         := ≜ union
       union P(S)
     -- `cpLax` by `lamLax` at `G = F(R,P(S))`, `φ = ψ = F(𝟙,∋)`: its premises from `pMem` in `F`'s second place
@@ -263,37 +260,37 @@ rel_program cylinderList where
     theorem cpLax(R : A ⟶ B, S : D ⟶ E) : F(R,P(S)) cp ⊑ cp P(F(R,S)) := calc
       F(R,P(S)) cp
         := ≜ cp
-      F(R,P(S)) (Λ(F(𝟙,∋(P(E)))) elems°)
+      F(R,P(S)) Λ(F(𝟙,∋(P(E))))
         ⊑ := lamLax(F(R,P(S)), F(𝟙,∋(P(E))), F(𝟙,∋(P(D))), F(R,S))
-      (Λ(F(𝟙,∋(P(D)))) elems°) P(F(R,S))
+      Λ(F(𝟙,∋(P(D)))) P(F(R,S))
         := ≜ cp
       cp P(F(R,S))
     theorem consNe(R : A ⟶ B) : (R×L(R)) (𝟙×ne) cons = (𝟙×ne) cons L(R) by Rel.Lang.Tm.consNe_den
 
-    -- `α = [τ, (𝟙×ne) cons]` is natural: `τ` and `cons` are, and `ne` holds of a list exactly when of its image
+    -- `α = [τ elems, (𝟙×ne) cons]` is natural: the list singleton and `cons` are, and `ne` holds of a list exactly when of its image
     theorem alNat(R : A ⟶ B) : F(R, L(R)) al ⊑ al L(R) := calc
       F(R, L(R)) al
         := ≜ al
-      [R inl, (R×L(R)) inr] [τ, (𝟙×ne) cons]
-        = := sumMapJunc(R, R×L(R), τ, (𝟙×ne) cons)
-      [R τ, (R×L(R)) (𝟙×ne) cons]
+      [R inl, (R×L(R)) inr] [τ elems, (𝟙×ne) cons]
+        = := sumMapJunc(R, R×L(R), τ elems, (𝟙×ne) cons)
+      [R τ elems, (R×L(R)) (𝟙×ne) cons]
         = := tauNat(R)
-      [τ L(R), (R×L(R)) (𝟙×ne) cons]
+      [τ elems L(R), (R×L(R)) (𝟙×ne) cons]
         = := consNe(R)
-      [τ L(R), (𝟙×ne) cons L(R)]
-        = := juncComp(τ, (𝟙×ne) cons, L(R))
-      [τ, (𝟙×ne) cons] L(R)
+      [τ elems L(R), (𝟙×ne) cons L(R)]
+        = := juncComp(τ elems, (𝟙×ne) cons, L(R))
+      [τ elems, (𝟙×ne) cons] L(R)
         := ≜ al
       al L(R)
 
     -- Naturality of the algebra lifts through the power relator.
     theorem pAl(R : A ⟶ B) : P(F(R,L(R))) P(al) ⊑ P(al) P(L(R)) := calc
       P(F(R,L(R))) P(al)
-        = := pComp(F(R,L(R)), [τ, (𝟙×ne) cons])
+        = := pComp(F(R,L(R)), [τ elems, (𝟙×ne) cons])
       P(F(R,L(R)) al)
-        ⊑ := pMono(F(R,L(R)) [τ, (𝟙×ne) cons], [τ, (𝟙×ne) cons] L(R))
+        ⊑ := pMono(F(R,L(R)) [τ elems, (𝟙×ne) cons], [τ elems, (𝟙×ne) cons] L(R))
       P(al L(R))
-        = := pComp([τ, (𝟙×ne) cons], L(R))
+        = := pComp([τ elems, (𝟙×ne) cons], L(R))
       P(al) P(L(R))
 
     -- the left factor of `gen`'s second place is lax natural for every `S`
@@ -327,18 +324,11 @@ rel_program cylinderList where
         = := zipCompOut(R)
       zipF N(cp P(al)) N(P(L(R)))
 
-    theorem genPower : gen = F(𝟙, moves trans N(union)) zipF N(cp P(al)) := calc
-      gen
-        := ≜ gen
-      F(𝟙, moves trans N(union)) zipF N(cp (elems (E(al) elems°) ∩ P(al)))
-        = := alImage
-      F(𝟙, moves trans N(union)) zipF N(cp P(al))
-
     -- `gen` is lax natural (p.180), each factor by its law and `F` a functor in both places
     -- split from `genLax`: the two halves as one calc exceed the elaboration limit
     theorem genLaxStep(R : A ⟶ B) : F(N(R), N(P(L(R)))) gen ⊑ F(𝟙, moves trans N(union)) F(N(R), N(P(L(R)))) zipF N(cp P(al)) := calc
       F(N(R), N(P(L(R)))) gen
-        = := genPower
+        := ≜ gen
       F(N(R), N(P(L(R)))) F(𝟙, moves trans N(union)) zipF N(cp P(al))
         = := lpCompR(N(R), N(P(L(R))), moves trans N(union))
       F(N(R), N(P(L(R))) moves trans N(union)) zipF N(cp P(al))
@@ -352,10 +342,10 @@ rel_program cylinderList where
       F(𝟙, moves trans N(union)) F(N(R), N(P(L(R)))) zipF N(cp P(al))
         ⊑ := zipLax(R)
       F(𝟙, moves trans N(union)) zipF N(cp P(al)) N(P(L(R)))
-        = := genPower
+        = := ≜ gen
       gen N(P(L(R)))
 
-    theorem collectEst(S : A ⟶ A) : N(elems est(S)) est(S) ⊑ collect (P(elems est(S)) (elems est(S))) by Rel.Lang.Tm.collectEst_den
+    theorem collectEst(S : A ⟶ A) : N(elems est(S)) est(S) ⊑ setify (P(elems est(S)) (elems est(S))) by Rel.Lang.Tm.collectEst_den
 
     -- `R` relates only non-empty tails, so every tail beside the cheapest is non-empty and `P(al)` images them all
     theorem alpha713 if F(𝟙,R) ⊑ al R al° then F(𝟙,elems est(R)) al ⊑ cp P(al) elems est(R) by Rel.Lang.Tm.alpha713Set_den
@@ -387,7 +377,7 @@ rel_program cylinderList where
       F(𝟙, moves trans N(union)) zipF N((cp P(al)) (elems est(R)))
         = := Fcomp(cp P(al), elems est(R))
       F(𝟙, moves trans N(union)) zipF N(cp P(al)) N(elems est(R))
-        = := genPower
+        = := ≜ gen
       gen N(elems est(R))
 
     theorem qfoldLe if F(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold N(elems est(R)) := calc
@@ -404,9 +394,9 @@ rel_program cylinderList where
         ⊑ := qfoldLe
       genFold N(elems est(R)) est(R)
         ⊑ := collectEst(R)
-      genFold collect P(elems est(R)) elems est(R)
+      genFold setify P(elems est(R)) elems est(R)
         ⊑ := pEst(R)
-      genFold collect union elems est(R)
+      genFold setify union elems est(R)
         = := ≜ paths
       paths elems est(R)
 

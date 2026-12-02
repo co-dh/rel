@@ -47,7 +47,6 @@ rel_program listFix where
 
     up : [A] ⟶ [A] ≜ ⟨drop({(∗,1)}), at(0) τ elems⟩cat
     down : [A] ⟶ [A] ≜ ⟨take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)})⟩cat
-    P(S : A ⟶ B) : [A] ⟶ [B] ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- each member of the target has an S-preimage in the source, and each of the source an S-image in the target
 
     -- the laws of the primitives `up` and `down` are made of: each moves positions only, so `L(S)` passes it
     theorem forkLe(X : A ⟶ B, R : B ⟶ C, T : B ⟶ D) : X ⟨R, T⟩ ⊑ ⟨X R, X T⟩ by Rel.Lang.Tm.comp_pair_le_den

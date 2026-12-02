@@ -77,7 +77,7 @@ rel_program prelude where
     setify : [A] ⟶ P(A) ≜ Λ(∋)                                       -- the elements of a list as a set: sorted, no repeats
     cup : P(A)×P(A) ⟶ P(A) ≜ (elems×elems) cat setify                                -- the union of two sets (sorted, no repeats): their join as a set
     union : P P A ⟶ P A ≜ Λ(∋ ∋)    -- PPX ⟶ PX
-    P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
+    P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°   -- each member of the target has an S-preimage in the source, and each of the source an S-image in the target
 
     concat : [[A]] ⟶ [A] ≜ ⦇nil, cat⦈                    -- B&dM p.129
     subseq : [A] ⟶ [A] ≜ ⦇nil, snoc ∪ π₁⦈                -- B&dM p.123, on snoc lists
