@@ -11,9 +11,9 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA7_5_Van where
-    new : A×[[A]] ⟶ [[A]] ≜ (τ×𝟙) cons
+    new : A×[[A]] ⟶ [[A]] ≜ ((τ elems)×𝟙) cons
     -- Freyd.Alg.RelSet.Van.new_eq_cons, 07-optimisation.typ:1889
-    theorem newEqCons(R : [[A]] ⟶ [[A]]) : (𝟙×R) new = (τ×R) cons by Rel.Lang.Tm.new_eq_cons_den
+    theorem newEqCons(R : [[A]] ⟶ [[A]]) : (𝟙×R) new = ((τ elems)×R) cons by Rel.Lang.Tm.new_eq_cons_den
     -- Freyd.Alg.RelSet.Van.cons_mono_R, 07-optimisation.typ:1896. Stronger form: `R = ℓ O ℓ°` for a map `ℓ` and an entire
     -- `O`-monotone `u` with `cons ℓ = π₂ ℓ u`; the book's `R = length ≤ length°` is `ℓ = length`, `u = succ`, `O = ≤`
     -- (`length°` has no universe at `[[α]]`, so `R` itself cannot be written)

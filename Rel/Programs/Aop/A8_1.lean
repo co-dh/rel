@@ -13,8 +13,8 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA8_1 where
-    theorem singletonMapCompEps : τ ∋ = 𝟙 by Rel.Lang.Tm.singleton_comp_eps_den  -- Freyd.Alg.singletonMap_comp_eps, 00-laws.typ:442
-    theorem recipCompLamLeRecipEps(T : B ⟶ A) : T° Λ(T) ⊑ ∋° by Rel.Lang.Tm.recip_comp_lam_le_den  -- Freyd.Alg.recip_comp_Λ_le_recip_eps, 00-laws.typ:428
+    theorem singletonMapCompEps : τ elems ∋ = 𝟙 by Rel.Lang.Tm.singleton_comp_eps_den  -- Freyd.Alg.singletonMap_comp_eps, 00-laws.typ:442
+    theorem recipCompLamLeRecipEps(T : B ⟶ A) : T° Λ(T) elems ⊑ ∋° by Rel.Lang.Tm.recip_comp_lam_le_den  -- Freyd.Alg.recip_comp_Λ_le_recip_eps, 00-laws.typ:428
     theorem thinRelCompEpsLe(X : B ⟶ [A], Q : A ⟶ A) : X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) ∋ ⊑ X ∋ by Rel.Lang.Tm.thin_comp_eps_le_den  -- Freyd.Alg.thinRel_comp_eps_le, 08-thinning.typ:35
     theorem thinRelMono(X : B ⟶ [A], Q : A ⟶ A, R : A ⟶ A) if Q ⊑ R then X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (R° ∋°))) by Rel.Lang.Tm.thin_mono_den  -- Freyd.Alg.thinRel_mono, 08-thinning.typ:41
     theorem idLeThinRel(X : B ⟶ [A], Q : A ⟶ A) if 𝟙 ⊑ Q then X ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) by Rel.Lang.Tm.refl_le_thin_den  -- Freyd.Alg.id_le_thinRel, 08-thinning.typ:43
