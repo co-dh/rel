@@ -580,6 +580,7 @@ theorem nodeSound_hylo {A B : Obj} (k : Nat) (w : String) (b : Tm A B)
           (typedCorefl C'.val).bind fun P _ => (Typed.unionBAny D' P).bind fun T _ => Typed.unionBAny M T
       refine buildsLit fun c R1 hr1 hx1 => ?_
       have capEq : (USize.size - 1).toUSize.toNat = USize.size - 1 := USize.toNat_ofNat_of_lt' hyloCap
+      rw [← bind_assoc]
       refine buildsMu (σ := σ) hT.catOff h63 hA hA hreach (fun M T wM e => reachWF M T e wM)
         gr tr hx1 hr1 capEq hN hoD (hfD.2.2 hi) ?_
       intro fgN N' ysN _ hfN hoN nk nv hn
@@ -587,7 +588,7 @@ theorem nodeSound_hylo {A B : Obj} (k : Nat) (w : String) (b : Tm A B)
       refine (chSound wN hC).2.2 (fun h => extDN (get_app (hR h))) nk nv hn hoN (hfN.2.2 (hfD.2.2 hi)) ?_
       intro fgC C' ysC _ hfC hoC ck cv hc
       have wC := (chSound wN hC).1
-      have cwf P T (wP : (P : Tab A A).WF) (e : cycleRound C P = .ok T) := by
+      have cwf P T (wP : (P : Tab A A).WF) (e : cycleRound C P = .ok T) : T.WF := by
         obtain ⟨CP, hCP, e⟩ := GenK.bind_ok e
         exact Tab.dom_wf e (Tab.comp_wf hCP wC wP)
       have cg P : Grows (Slots.Ok Γ) (cycleB C' P) :=
@@ -609,14 +610,15 @@ theorem nodeSound_hylo {A B : Obj} (k : Nat) (w : String) (b : Tm A B)
           ∃ fg', Builds abiOf (Slots.Ok Γ) fgP fg'
             (do guard (← call1 (kernel% USize.decEq) #[P'.n, ← lit (.size 0)]) (GenK.cycleMsg w) #[P'.n, N'.n]; kk)
             (((R1 ++ ysN) ++ ysC) ++ ysP) ot := buildsCycleGuard (N' := N') w hp zcyc
-      rw [← bind_assoc, ← bind_assoc]
       refine hguard fun R2 hx2 => ?_
-      refine buildsAddTwo (hx2 hnP.count) fun c' R3 hr3 hx3 => ?_
+      rw [← bind_assoc]
+      refine buildsAddTwo (I := Slots.Ok Γ) (hx2 hnP.count) fun c' R3 hr3 hx3 => ?_
       have extD3 : Extends R R3 := fun h => hx3 (hx2 (extDP h))
       have gs M : Grows (Slots.Ok Γ) (valueB k σ b N' M) :=
         Grows.compTB (ib.grows hs (hg.loop (k := k) (A := A) (B := B) M)).1 _ _ _
       have ts m M (_ : AllGe m M.regs) : Typed m (fun U => AllGe m U.regs) (valueB k σ b N' M >>= unionB M) :=
         (typedCompTB ((ib.grows hs (hg.loop (k := k) (A := A) (B := B) M)).2 m) N' _).bind fun T _ => Typed.unionBAny M T
+      rw [← bind_assoc]
       refine buildsMu (σ := σ) hT.catOff h63 hA hB (bodySpec nk nv hnP (fun h => extDP (get_app (hR h))))
         (fun M T wM e => bodyWF M T e wM) gs ts (fun h => hx3 (hx2 h)) hr3 (by omega)
         hY hoP (hfP.2.2 (hfC.2.2 (hfN.2.2 (hfD.2.2 hi)))) ?_
