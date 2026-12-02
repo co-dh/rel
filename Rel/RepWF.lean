@@ -152,10 +152,9 @@ theorem inrConv_wf {n : USize} {X : Vals (.sum A B) n} {t : Tab (.sum A B) B} (h
     unfold Tab.inrConvBand at h
     obtain ⟨rfl, rfl⟩ := Obj.band_some hb
     simp only [bind, Except.bind, pure, Except.pure, cast_eq, eq_mpr_eq_cast] at h
-    -- UNBUILT: the splits are kscan, whereCol, ValsB.gather, Opt.gather, Arr.of; adjust to the goal state
     repeat (split at h; · cases h)
-    cases h
-    exact ⟨Vals.gather_wf ‹_› (by simp only [ValsB.WFOn, ValsB.view_ofOpt]; exact fun _ h => absurd trivial h), trivial⟩
+    exact canon_wf h
+      ⟨Vals.gather_wf ‹_› (by simp only [ValsB.WFOn, ValsB.view_ofOpt]; exact fun _ h => absurd trivial h), trivial⟩
   have hXw := hX
   simp only [Vals.WF, ValsB.WFOn, hv] at hX
   simp only [bind, Except.bind] at h
