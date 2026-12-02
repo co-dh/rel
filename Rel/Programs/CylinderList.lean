@@ -8,13 +8,15 @@ import Rel.Lang.Laws.AopA5_6_ListCombinators
 import Rel.Programs.Aop.A5_7
 import Rel.Lang.Laws.AopS2_30
 import Rel.Lang.Laws.AopA10_3_Tardy
+import Rel.Programs.Aop.S2_10
+import Rel.Programs.Aop.A5_2
 
 /-! Shortest paths on a cylinder (B&dM §7.4). A column is `N(ℕ)`, a path `L⁺(ℕ)`,
     and the candidate paths into a row form a set `P(L⁺(ℕ))`. -/
 
 namespace Rel.Programs
 
-open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopA5_7 in
+open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopA5_7 Rel.Programs.aopS2_10 Rel.Programs.aopA5_2 in
 rel_program cylinderList where
     obj ℕ = 0…40                                                       -- the squares and their sums, non-negative
     obj F(A, X) = A + (A×X)                                           -- F(A,X) = A + A×X, p.179
@@ -65,18 +67,49 @@ rel_program cylinderList where
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
     theorem neLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
     theorem neComp(A : D ⟶ E, B : E ⟶ G) : C(A) C(B) = C(A B) by Rel.Lang.Tm.gmapComp_den(C)
+    -- `recipInter` with `R°° = R`, which the elaborator applies to a written term but not to a citation's argument
+    theorem recipMeetConv(R : A ⟶ B, S : B ⟶ A) : (R ∩ S°)° = R° ∩ S by Rel.Lang.Tm.recipMeetConv_den
+    theorem meetComm(R : A ⟶ B, S : A ⟶ B) : R ∩ S = S ∩ R by Rel.Lang.Tm.meetComm_den
+    theorem compMono(T : A ⟶ B, R : B ⟶ D, S : B ⟶ D) if R ⊑ S then T R ⊑ T S by Rel.Lang.Tm.compMono_den
 
     theorem nComp(R : A ⟶ B, S : B ⟶ D) : N(R S) = N(R) N(S) := calc
       N(R S)
         = := Fcomp(R, S)
       N(R) N(S)
-    theorem nMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then N(R) ⊑ N(S) by Rel.Lang.Tm.nMono_den
-    theorem nConv(R : A ⟶ B) : N(R°) = N(R)° by Rel.Lang.Tm.nConv_den
-    theorem nId : N(𝟙) = 𝟙 by Rel.Lang.Tm.nId_den
+    theorem nMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then N(R) ⊑ N(S) := calc
+      N(R)
+        ⊑ := Lmono(R, S)
+      N(S)
+    theorem nConv(R : A ⟶ B) : N(R°) = N(R)° := calc
+      N(R°)
+        = := Lconv(R)
+      N(R)°
+    theorem nId : N(𝟙) = 𝟙 := calc
+      N(𝟙)
+        = := Lid
+      𝟙
     theorem pComp(R : A ⟶ B, S : B ⟶ D) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
-    theorem pMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
+    theorem pMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then P(R) ⊑ P(S) := calc
+      P(R)
+        := ≜ P
+      (∋(P(A)) R)/∋(P(B)) ∩ ((∋(P(B)) R°)/∋(P(A)))°
+        ⊑ := compMono(∋(P(A)), R, S)
+      (∋(P(A)) S)/∋(P(B)) ∩ ((∋(P(B)) R°)/∋(P(A)))°
+        ⊑ := recipMono(R, S)
+      (∋(P(A)) S)/∋(P(B)) ∩ ((∋(P(B)) S°)/∋(P(A)))°
+        := ≜ P
+      P(S)
     theorem pId : P(𝟙) = 𝟙 by Rel.Lang.Tm.pId_den
-    theorem pConv(R : A ⟶ B) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
+    theorem pConv(R : A ⟶ B) : P(R°) = P(R)° := calc
+      P(R°)
+        := ≜ P
+      (∋(P(B)) R°)/∋(P(A)) ∩ ((∋(P(A)) R)/∋(P(B)))°
+        = := meetComm((∋(P(B)) R°)/∋(P(A)), ((∋(P(A)) R)/∋(P(B)))°)
+      ((∋(P(A)) R)/∋(P(B)))° ∩ ((∋(P(B)) R°)/∋(P(A)))
+        = := recipMeetConv((∋(P(A)) R)/∋(P(B)), (∋(P(B)) R°)/∋(P(A)))
+      ((∋(P(A)) R)/∋(P(B)) ∩ ((∋(P(B)) R°)/∋(P(A)))°)°
+        := ≜ P
+      P(R)°
 
     -- `movesLax` by `lamLax` at `G = N(S)`, `φ = ψ = up ∪ 𝟙 ∪ down`: its premises from `listFix`'s `upLax`, `downLax`
     theorem movesTotal : dom((Λ(up ∪ 𝟙 ∪ down) elems°)) = 𝟙 by Rel.Lang.Tm.movesTotal_den
@@ -119,10 +152,17 @@ rel_program cylinderList where
       moves P(N(S))
 
     -- `zipF` is lax natural in both places: `zip` is, and `F(R,S)` is `inl`, `inr` composed after `R`, `R×S`
-    theorem sumMapJunc(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ G) : [R inl, S inr] [T, U] = [R T, S U] by Rel.Lang.Tm.sumMapJunc_den
     theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
     theorem inlJunc(Z : A ⟶ G, U : B ⟶ G) : inl [Z, U] = Z by Rel.Lang.Tm.gInl_den
     theorem inrJunc(Z : A ⟶ G, U : B ⟶ G) : inr [Z, U] = U by Rel.Lang.Tm.gInr_den
+    theorem sumMapJunc(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ G) : [R inl, S inr] [T, U] = [R T, S U] := calc
+      [R inl, S inr] [T, U]
+        = := juncComp(R inl, S inr, [T, U])
+      [R inl [T, U], S inr [T, U]]
+        = := inlJunc(T, U)
+      [R T, S inr [T, U]]
+        = := inrJunc(T, U)
+      [R T, S U]
     theorem zipFLax2(R : A ⟶ B, S : D ⟶ E) : F(N(R),N(S)) zipF ⊑ zipF N(F(R,S)) := calc
       F(N(R),N(S)) zipF
         := ≜ zipF
@@ -147,8 +187,7 @@ rel_program cylinderList where
       [N(inl), zip N(inr)] N([R inl, (R×S) inr])
         := ≜ zipF
       zipF N(F(R,S))
-    -- `zipFLax` stays a lemma: `F(𝟙,N(S))` is `zipFLax2(𝟙, S)`'s `F(N(𝟙),N(S))` by `nId`, but `F(R,S)` reads `R`
-    -- twice (`R inl`, `⟨π₁R, π₂S⟩ inr`), and a cited law rewrites one part, never two at once
+    -- `zipFLax2` at `R = 𝟙`: `F(R,S)` reads `R` twice (`R inl`, `(R×S) inr`), so `nId` rewrites each `𝟙` in its own step
     theorem zipFLax(S : B ⟶ D) : F(𝟙,N(S)) zipF ⊑ zipF N(F(𝟙,S)) by Rel.Lang.Tm.zipFLax_den
 
     theorem alImage : N(cp P(al)) = N(cp (elems (E(al) elems°) ∩ P(al))) by Rel.Lang.Tm.alImageLift_den
@@ -157,6 +196,7 @@ rel_program cylinderList where
     theorem neLaxF(h : F(N(ℕ),B) ⟶ B, k : F(N(ℕ),D) ⟶ D, T : D ⟶ B) if F(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
     theorem setifyLax(S : A ⟶ B) : N(S) collect ⊑ collect P(S) by Rel.Lang.Tm.setifyLaxP_den
 
+    -- `F(R,S) = [R inl, (R×S) inr]`: the junction absorbs `F(T,U)`, then `(R×S)(T×U)` is one product
     theorem lpComp(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ H) : F(R,S) F(T,U) = F(R T, S U) by Rel.Lang.Tm.lpComp_den
     theorem lpCompR(R : A ⟶ B, S : D ⟶ E, U : E ⟶ H) : F(R,S) F(𝟙,U) = F(R, S U) := calc
       F(R,S) F(𝟙,U)

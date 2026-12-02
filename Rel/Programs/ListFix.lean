@@ -24,6 +24,9 @@ rel_program listFix where
     theorem fold1Fmap(f : C ⟶ A, w : A ⟶ B, S : A×B ⟶ B) : L(f) fold1(w, S) = fold1(f w, (f×𝟙) S) by Rel.Lang.Tm.fold1Fmap_den
     theorem fold1Lax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ C, S' : A×C ⟶ C, T : C ⟶ B) if w ⊑ w' T, (𝟙×T) S ⊑ S' T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.fold1Lax_den
     theorem Fcomp(A : C ⟶ D, B : D ⟶ E) : L(A)L(B) = L(A B) by Rel.Lang.Tm.Fcomp_den
+    theorem Lmono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then L(R) ⊑ L(S) by Rel.Lang.Tm.fmap_mono_den
+    theorem Lconv(R : A ⟶ B) : L(R)° = L(R°) by Rel.Lang.Tm.fmap_recip_den
+    theorem Lid : L(𝟙) = 𝟙 by Rel.Lang.Tm.fmap_id_den
     -- `est` of a singleton is its member: `F(τ) ⊑ F(τ τ) F(est(S))`
     theorem tauEstPt(S : [A] ⟶ [A]) : τ ⊑ τ τ est(S) by Rel.Lang.Tm.tauEstPt_den
     theorem tauEst(S : [A] ⟶ [A]) : L(τ) ⊑ L(τ τ) L(est(S)) := calc

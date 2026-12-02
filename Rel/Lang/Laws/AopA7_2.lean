@@ -99,9 +99,6 @@ theorem Tm.mem_den {A : Obj} (ρ : Val) : (Tm.mem : Tm (.arr A) A).den ρ = memD
 theorem Tm.den_comp_eq {A B C : Obj} (ρ : Val) (X : Tm A B) (Y : Tm B C) : (Tm.comp X Y).den ρ = X.den ρ ≫ Y.den ρ := by
   simp only [Tm.den]
 
-theorem mapDen_mono {A B : Obj} {T U : Core.Rel (Obj.El A) (Obj.El B)} (h : T ⊑ U) : mapDen T ⊑ mapDen U := by
-  rw [mapDen_eq_listRelator, mapDen_eq_listRelator]; exact listRelator.map_mono h
-
 /-- `est(Q) ⊑ ∋` (an extreme element is a member), carried through the list relator and postcomposed with `f`:
     `F(est(Q)) f ⊑ F(∋) f`. -/
 theorem Tm.fmapEstCompLeFmapEpsComp_den {B C : Obj} {f : Tm (.arr B) C} {Q : Tm B B} (ρ : Val) :

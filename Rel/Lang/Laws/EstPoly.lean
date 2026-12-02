@@ -688,8 +688,8 @@ theorem Tm.nComp_den (ρ : Val) :
 
 theorem Tm.nMono_den (ρ : Val) (h : Core.Rel.le (Tm.den ρ (Tm.var 0 : Tm A B)) (Tm.den ρ (Tm.var 1 : Tm A B))) :
     Core.Rel.le (Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)))
-      (Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 1 : Tm A B))) := by
-  rw [Tm.fmap_den, Tm.fmap_den]; exact mapDen_mono h
+      (Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 1 : Tm A B))) :=
+  Tm.fmap_mono_den ρ h
 
 theorem Tm.nConv_den (ρ : Val) :
     Tm.den ρ ((Tm.prim mapRow : Tm (.arr B) (.arr A)).arg (Tm.var 0 : Tm A B).conv) =
@@ -778,6 +778,19 @@ theorem Tm.cpTotal_den {A B : Obj} (ρ : Val) :
 /-- `R ∩ S ⊑ R`. -/
 theorem Tm.meetLe_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Core.Rel.le (Tm.den ρ (R.meet S)) (Tm.den ρ R) :=
   Core.Rel.inter_le_left _ _
+
+/-- `(R ∩ S°)° = R° ∩ S`. -/
+theorem Tm.recipMeetConv_den {A B : Obj} {R : Tm A B} {S : Tm B A} (ρ : Val) :
+    Tm.den ρ (R.meet S.conv).conv = Tm.den ρ (R.conv.meet S) := rfl
+
+/-- `R ∩ S = S ∩ R`. -/
+theorem Tm.meetComm_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Tm.den ρ (R.meet S) = Tm.den ρ (S.meet R) :=
+  Core.Rel.ext fun _ _ => and_comm
+
+/-- `R ⊑ S ⟹ T R ⊑ T S`. -/
+theorem Tm.compMono_den {A B C : Obj} {T : Tm A B} {R S : Tm B C} (ρ : Val) (h : R.den ρ ⊑ S.den ρ) :
+    Core.Rel.le (Tm.den ρ (T.comp R)) (Tm.den ρ (T.comp S)) :=
+  Core.Rel.le_iff.2 fun a c ⟨b, h₁, h₂⟩ => ⟨b, h₁, Core.Rel.le_iff.1 h b c h₂⟩
 
 /-- The image of the partial algebra supplies the unique possible result of its power relator. -/
 theorem Tm.alImage_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os oa : List Obj}
