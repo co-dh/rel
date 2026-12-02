@@ -14,9 +14,9 @@ import Rel.Lang.PreludeMerge
 * `estConcat_den`: a cheapest of each of the lists and then a cheapest of those is a cheapest of the lists laid end to
   end, `TQ` transitive (`F(est(S)) est(S) ⊑ concat est(S)`);
 * `cons713_den`: the new element in front of every candidate and then a cheapest of them is beaten by a cheapest first
-  and the element in front of that one, `TQ` monotone for `cons` (`(𝟙×est(R)) cons ⊑ cp F(cons) est(R)`);
-* `alpha713_den`: the same on both summands of the non-empty list's shape `NE(A,X) = A + A×X`
-  (`NE(𝟙,est(R)) α ⊑ cp E(α) est(R)`). -/
+  and the element in front of that one, `TQ` monotone for `cons` (`(𝟙×est(R)) cons ⊑ cp F(cons) est(R)`).
+
+The same on the non-empty list's shape with a set-valued `cp` is `Tm.alpha713Set_den` (EstPoly). -/
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
