@@ -1,6 +1,7 @@
 module
 
 public import Rel.Lang.PlanSpecFix
+public import Rel.Lang.PlanSpecLit
 public import Rel.Lang.GenKFix
 public import Rel.Lang.PlanSpecPackB
 public import Rel.Lang.PlanSpecNone
@@ -1923,6 +1924,80 @@ theorem nodeSound_inr_band {t : QAtomicType} (hb : Obj.band .one (.atom t) = som
     exact (Typed.repathAny (.atom t) "" X).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
   · intro n nv x cs rs U fg kk out hn hcs hx _ hU hfo hkk
     exact injB_inr_band_builds hb h63 hU hcs hn hx (fun P _ => CanPre.total P) hfo hkk
+
+/-- **The literal arm**: `litSide` of both sides, `canonT` of the columns `colsOf` selects; the table is `Tab.canon R`
+    once `checkLiteral` reads each side back from the registers `litSide` emits and finds its cells owned. -/
+theorem nodeSound_val {A B : Obj} (R : Tab A B) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : NodeSound (.val R) := by
+  have hn : ∀ σ D, nodeB σ D (.val R) = (litSide R.key >>= fun k => litSide R.val >>= fun v =>
+      lit (.size R.n) >>= fun n => colsOf A k >>= fun ck => colsOf B v >>= fun cv => canonT ⟨n, ck, cv⟩) :=
+    fun σ D => by rw [nodeB]
+  have hG : ∀ σ D, Grows (nodeB σ D (.val R)) := fun σ D => by
+    rw [hn]; exact (Grows.litSide _).bind fun _ => (Grows.litSide _).bind fun _ => (Grows.lit _).bind fun _ =>
+      (Grows.colsOf _ _).bind fun _ => (Grows.colsOf _ _).bind fun _ => Grows.canonT _
+  have hTy : ∀ σ m D, Typed m (fun _ => True) (nodeB σ D (.val R)) := fun σ m D => by
+    rw [hn]; exact (Typed.litSide _).bind fun _ _ => (Typed.litSide _).bind fun _ _ =>
+      ((Typed.lit _).mono fun _ _ => trivial).bind fun _ _ => (Typed.colsOf _ _).bind fun _ _ =>
+      (Typed.colsOf _ _).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
+  refine ⟨fun σ _ => ⟨hG σ, hTy σ⟩,
+    fun _ _ _ => checkLiteral R.key >>= fun _ => checkLiteral R.val >>= fun _ => R.canon, fun σ ρ θ R0 _ _ => ?_⟩
+  intro K _ _ _ hK X hX
+  obtain ⟨u1, h1, hX⟩ := except_bind_ok hX
+  obtain ⟨u2, h2, hX⟩ := except_bind_ok hX
+  obtain ⟨lk, wk⟩ := checkLiteral_ok h1
+  obtain ⟨lv, wv⟩ := checkLiteral_ok h2
+  have wR : R.WF := ⟨wk, wv⟩
+  refine ⟨Tab.canon_wf hX wR, ?_, fun {D rs fg kk out} _ _ hfo hkk => ?_⟩
+  · have h := GenK.val_sound (R, true) (fun _ => wR) K hK
+    simp only [GenK.val, GenK.const, ↓reduceIte, hX] at h
+    rw [Tm.den]; exact h
+  show ∃ fg', Builds abiOf fg fg' (tabB σ D (.val R) >>= kk) rs out
+  rw [tabB]
+  refine funTab0C_builds hfo (fun _ => hG σ D) (hTy σ _ D) (fun kt ot hk => ?_) hkk
+  rw [hn]
+  simp only [bind_assoc]
+  refine litSide_builds lk fun s1 R1 e1 c1 => litSide_builds lv fun s2 R2 e2 c2 => Builds.litExists ?_
+  refine (c1.mono fun h => get_push (e2 h)).builds fun k R3 e3 hk3 rk => ?_
+  refine (c2.mono fun h => e3 (get_push h)).builds fun v R4 e4 hv4 rv => ?_
+  obtain ⟨z, hz, hzs⟩ := zMax_ok R.n
+  refine canonT_builds (T := ⟨R2.size, k, v⟩) h63 hk3 hv4 ?_ hX hz
+    (fun _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2) hfo
+    fun fg2 W ys _ _ _ s1 s2 hW => ⟨fg2, hk fg2 W _ (fun h => get_app (e4 (e3 (get_push (e2 (e1 h))))))
+      (ColsOf.shape A hk3 s1) (ColsOf.shape B hv4 s2) hW⟩
+  have hn' : R4[R2.size]? = some (.size R.n) := e4 (e3 (by simp))
+  simp only [TabB.regs, Cols.regs_append, List.mapM_cons, hn', List.mapM_append, mapM_extends e4 rk, rv]
+  rfl
+
+/-- **The universe arm**: `coreflB` of the columns `colsOf` selects from `litSide U`; the table is `Tab.idU U` once
+    `checkLiteral` reads `U` back from the registers `litSide` emits and finds its cells owned. -/
+theorem nodeSound_uni {A : Obj} {m : USize} (U : Vals A m) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
+    NodeSound (.uni U) := by
+  have hn : ∀ σ D, nodeB σ D (.uni U) = (lit (.size m) >>= fun n => litSide U >>= fun s =>
+      colsOf A s >>= fun cs => coreflB n cs) := fun σ D => by rw [nodeB]
+  have hG : ∀ σ D, Grows (nodeB σ D (.uni U)) := fun σ D => by
+    rw [hn]; exact (Grows.lit _).bind fun _ => (Grows.litSide _).bind fun _ => (Grows.colsOf _ _).bind fun _ =>
+      Grows.coreflB _ _
+  have hTy : ∀ σ m D, Typed m (fun _ => True) (nodeB σ D (.uni U)) := fun σ m D => by
+    rw [hn]; exact ((Typed.lit _).mono fun _ _ => trivial).bind fun _ _ => (Typed.litSide _).bind fun _ _ =>
+      (Typed.colsOf _ _).bind fun _ _ => Typed.coreflBAny _ _
+  refine ⟨fun σ _ => ⟨hG σ, hTy σ⟩, fun _ _ _ => checkLiteral U >>= fun _ => Tab.idU U, fun σ ρ θ R0 _ _ => ?_⟩
+  intro K _ _ _ hK X hX
+  obtain ⟨u, h1, hX⟩ := except_bind_ok hX
+  obtain ⟨lu, wu⟩ := checkLiteral_ok h1
+  refine ⟨Tab.idU_wf hX wu, ?_, fun {D rs fg kk out} _ _ hfo hkk => ?_⟩
+  · have h := GenK.uni_sound (U, true) (fun _ => wu) K hK
+    simp only [GenK.uni, GenK.const, ↓reduceIte, hX] at h
+    rw [Tm.den]; exact h
+  show ∃ fg', Builds abiOf fg fg' (tabB σ D (.uni U) >>= kk) rs out
+  rw [tabB]
+  refine funTab0C_builds hfo (fun _ => hG σ D) (hTy σ _ D) (fun kt ot hk => ?_) hkk
+  rw [hn]
+  simp only [bind_assoc]
+  refine Builds.litExists (litSide_builds lu fun s R1 e1 c1 => c1.builds fun cs R2 e2 hc rc => ?_)
+  obtain ⟨z, hz, hzs⟩ := zMax_ok m
+  exact coreflB_dom_builds (R := ⟨m, U, U⟩) h63 hc rc (e2 (e1 (by simp))) hX hz
+    (fun _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2) hfo
+    fun fg2 W ys _ _ _ s1 s2 hW => ⟨fg2, hk fg2 W _ (fun h => get_app (e2 (e1 (get_push h))))
+      (ColsOf.shape A hc s1) (ColsOf.shape A hc s2) hW⟩
 
 /-- **The `π₁` arm**: `canonT` of the known pairs beside their first components (`repath` of the first side's columns),
     `Tab.outl` (`canonT_builds`, nub kernel facts by `zMax_ok`). -/
