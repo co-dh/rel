@@ -20,6 +20,7 @@ public import Rel.RepTabDiv
 public import Rel.RepTabComp
 public import Rel.RepWF
 public import Rel.RepStruct
+public import Rel.Lang.GenSound
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -3578,5 +3579,50 @@ theorem nodeSound_of
     exact nodeSound_nu k S b ihS ihb hT h63
   | mu k w cap b ih => exact nodeSound_mu k w cap b ih hc h63
   | hylo k w b ih => exact hHylo k w b ih
+
+/-- A term whose every slot call `P` admits agrees with the slot table `Γ`, where `P k R` says `Γ k` is `R`:
+    `Tm.GenHyp` asks `P` at every slot call, `Tm.SlotsOk` only at one with no parameters. -/
+theorem _root_.Rel.Lang.Tm.GenHyp.slotsOk {P : {A B : Obj} → Nat → Tm A B → Prop} {Γ : Slots}
+    (hP : ∀ {A B : Obj} (k : Nat) (R : Tm A B), P k R → Γ k = some ⟨A, B, R⟩) {A B : Obj} {t : Tm A B}
+    (h : t.GenHyp P) : t.SlotsOk Γ := by
+  induction t with
+  | call ks c cv os b ih =>
+    simp only [Tm.GenHyp, Tm.SlotsOk] at h ⊢
+    exact ⟨fun _ k hk => hP k b (h.1 k hk), ih h.2⟩
+  | _ =>
+    simp only [Tm.GenHyp, Tm.SlotsOk] at h ⊢ <;>
+    first
+      | trivial
+      | (rename_i ih; exact ih h)
+      | (rename_i ih; exact ih h.2)
+      | (rename_i ih1 ih2; exact ⟨ih1 h.1, ih2 h.2⟩)
+      | (rename_i ih1 ih2; exact ⟨ih1 h.2.1, ih2 h.2.2⟩)
+      | (rename_i ih1 ih2 ih3 ih4; exact ⟨ih1 h.1, ih2 h.2.1, ih3 h.2.2.1, ih4 h.2.2.2⟩)
+
+/-- **A numbered term agrees with its share table**: every term `Code.program` numbers, from terms whose every shared
+    part is closed, meets `Tm.SlotsOk` at the table it numbers (`Code.program_go`'s `Res.Slot`). -/
+theorem _root_.Rel.Lang.Tm.slotsOk_number {ds : List Res} (h : ∀ d ∈ ds, d.2.2.GenHyp fun _ R => R.fv = []) :
+    ∀ d ∈ (Code.program ds).1, d.2.2.SlotsOk ((Code.program ds).2[·]?) :=
+  fun d hd => (Code.program_go ds h (#[], {}) fun _ h => nomatch h).2.2 d hd |>.slotsOk fun _ _ h => h
+
+/-- **`NodeSound` of a numbered term, with no slot premise**: `Γ` is the program's share table (`Tm.slotsOk_number`)
+    and the build starts with no global built (`Slots.Ok.nil`). -/
+theorem NodeSound.start {ds : List Res} (h : ∀ d ∈ ds, d.2.2.GenHyp fun _ R => R.fv = []) {d : Res}
+    (hd : d ∈ (Code.program ds).1) (hn : NodeSound d.2.2) :
+    ∃ T : Dem → Tabs → Known d.1 d.2.1 → Except String (Tab d.1 d.2.1), ∀ σ ρ θ R0,
+      VarsGrow ((Code.program ds).2[·]?) σ → VarsSound ((Code.program ds).2[·]?) σ ρ θ R0 →
+      ∀ {K : Known d.1 d.2.1}, PlanOk σ K.shape d.2.2 → (∃ c, ColsOf d.1 c) → (∃ c, ColsOf d.2.1 c) → K.WF →
+      ∀ X : Tab d.1 d.2.1, T σ.dem θ K = .ok X → X.WF ∧ (Rel.tab (.ok X)).Reps K (d.2.2.den ρ) ∧
+      ∀ {D : Dom} {rs : Array Val} {F : Array Fun} {kk : TabB → Bld (Array Nat)} {out : Array Val},
+      Extends R0 rs → DomHolds D K rs → Ordered F →
+      (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = F ++ e) →
+        GExt (Slots.Ok ((Code.program ds).2[·]?)) (F, #[]) fg2 → Ordered fg2.1 → ColsOf d.1 W.key →
+        ColsOf d.2.1 W.val → TabHolds W X (rs ++ ys) →
+        ∃ fg', Builds abiOf (Slots.Ok ((Code.program ds).2[·]?)) fg2 fg' (kk W) (rs ++ ys) out) →
+      ∃ fg', Builds abiOf (Slots.Ok ((Code.program ds).2[·]?)) (F, #[]) fg' (tabB σ D d.2.2 >>= kk) rs out := by
+  obtain ⟨T, hT⟩ := hn.2
+  refine ⟨T, fun σ ρ θ R0 hg hv K hok hA hB hK X e => ?_⟩
+  obtain ⟨w, r, b⟩ := hT _ (Tm.slotsOk_number h d hd) σ ρ θ R0 hg hv hok hA hB hK X e
+  exact ⟨w, r, fun {_ _ F _ _} hR hD hF hk => b hR hD hF (.nil F) hk⟩
 
 end Rel.Lang.Plan
