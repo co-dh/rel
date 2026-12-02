@@ -103,26 +103,28 @@ def _root_.Rel.Lang.Tm.SlotsOk (Γ : Slots) : {A B : Obj} → Tm A B → Prop
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr
   | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var .. => True
 
-/-- **The globals `shareB` can leave**: each slot it filled holds the closed build (`closedB`) of `Γ k`'s body, run
-    from `Ordered` functions and `Slots.OkG` globals in a `shape` `shapeB` answered, or that build's failure. The run is
-    recorded, not a table function, so a later use reads the global's registers off the run that wrote them. -/
-inductive Slots.OkG (Γ : Slots) : Array Fun → Prop
-  | nil : Slots.OkG Γ #[]
-  | built {G G0 fs0 fs1 G1 : Array Fun} {k n : Nat} {A B : Obj} {b : Tm A B} {shape : TabB} {rs : List Nat}
+/-- **The states a build passes**: functions appended, or slot `k` (empty before) filled by the closed build
+    (`closedB`) of `Γ k`'s body run from an earlier such state, or marked with that build's failure. The run is
+    recorded, not a table function, so a later use reads the global's registers off the run that wrote them; its
+    `GExt` is recorded so `erase` needs no `Grows` of every slot. -/
+inductive Slots.Ok (Γ : Slots) : Array Fun × Array Fun → Prop
+  | nil (F : Array Fun) : Slots.Ok Γ (F, #[])
+  | funs {F G : Array Fun} (a : Array Fun) : Slots.Ok Γ (F, G) → Slots.Ok Γ (F ++ a, G)
+  | built {fg0 fg1 : Array Fun × Array Fun} {k n : Nat} {A B : Obj} {b : Tm A B} {shape : TabB} {rs : List Nat}
       {body : Array Instr} {st st' : Array Instr × Nat × Array Fun × Array Fun} :
-      Slots.OkG Γ G → Slots.OkG Γ G0 → Ordered fs0 → Γ k = some ⟨A, B, b⟩ → (shapeB A B).run st = .ok (shape, st') →
-      (closedB k shape (tabB [] {} b)).run (#[], 0, fs0, G0) = .ok (rs, body, n, fs1, G1) →
-      Slots.OkG Γ ((G ++ Array.replicate (k + 1 - G.size) default).modify k fun _ => ⟨#[], body.toList, rs.toArray⟩)
-  | failed {G G0 fs0 : Array Fun} {k : Nat} {A B : Obj} {b : Tm A B} {shape : TabB} {e : BErr}
+      Slots.Ok Γ fg0 → Slots.Ok Γ fg1 → Ordered fg0.1 → Γ k = some ⟨A, B, b⟩ → (shapeB A B).run st = .ok (shape, st') →
+      (closedB k shape (tabB [] {} b)).run (#[], 0, fg0) = .ok (rs, body, n, fg1) → GExt (fun _ => True) fg0 fg1 →
+      (∀ F, fg1.2[k]? = some F → F.res = #[] ∧ F.failure? = none) →
+      Slots.Ok Γ (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ =>
+        ⟨#[], body.toList, rs.toArray⟩)
+  | failed {fg : Array Fun × Array Fun} {k : Nat} {A B : Obj} {b : Tm A B} {shape : TabB} {e : BErr}
       {st st' : Array Instr × Nat × Array Fun × Array Fun} :
-      Slots.OkG Γ G → Slots.OkG Γ G0 → Ordered fs0 → Γ k = some ⟨A, B, b⟩ → (shapeB A B).run st = .ok (shape, st') →
-      (closedB k shape (tabB [] {} b)).run (#[], 0, fs0, G0) = .error e →
-      Slots.OkG Γ ((G ++ Array.replicate (k + 1 - G.size) default).modify k fun _ => failedSlot e)
+      Slots.Ok Γ fg → Ordered fg.1 → Γ k = some ⟨A, B, b⟩ → (shapeB A B).run st = .ok (shape, st') →
+      (closedB k shape (tabB [] {} b)).run (#[], 0, fg) = .error e →
+      (∀ F, fg.2[k]? = some F → F.res = #[] ∧ F.failure? = none) →
+      Slots.Ok Γ (fg.1, (fg.2 ++ Array.replicate (k + 1 - fg.2.size) default).modify k fun _ => failedSlot e)
 
-/-- The invariant on the build state: the globals are `Slots.OkG` (the functions are free). -/
-def Slots.Ok (Γ : Slots) (fg : Array Fun × Array Fun) : Prop := Slots.OkG Γ fg.2
-
-instance (Γ : Slots) : FunsClosed (Slots.Ok Γ) := ⟨fun _ h => h⟩
+instance (Γ : Slots) : FunsClosed (Slots.Ok Γ) := ⟨fun a h => .funs a h⟩
 
 /-- A slot of globals filled at `k` (`shareB`'s write) is the filler at `k`, and elsewhere what was there or unbuilt. -/
 theorem Slots.fill_get {G : Array Fun} {k j : Nat} {F F' : Fun}
@@ -136,6 +138,15 @@ theorem Slots.fill_get {G : Array Fun} {k j : Nat} {F F' : Fun}
     split at h
     · exact Or.inl (by simpa using h)
     · simp only [Array.getElem?_replicate] at h; split at h <;> simp_all
+
+theorem Slots.fill_self {G : Array Fun} {k : Nat} {F : Fun} :
+    ((G ++ Array.replicate (k + 1 - G.size) default).modify k fun _ => F)[k]? = some F := by
+  rw [Array.getElem?_modify, if_pos rfl, Array.getElem?_eq_getElem (by simp; omega)]; rfl
+
+theorem Slots.fill_keep {G : Array Fun} {k j : Nat} {F F' : Fun} (hjk : j ≠ k) (h : G[k]? = some F') :
+    ((G ++ Array.replicate (j + 1 - G.size) default).modify j fun _ => F)[k]? = some F' := by
+  obtain ⟨hi, rfl⟩ := Array.getElem?_eq_some_iff.1 h
+  rw [Array.getElem?_modify, if_neg hjk, Array.getElem?_append_left hi, h]
 
 /-- The closed build answers at least the table's count register (`tabsRegs` starts each table with its `n`). -/
 theorem closedB_ne {k : Nat} {shape : TabB} {glob : Bld TabB} {st st' : Array Instr × Nat × Array Fun × Array Fun}
@@ -152,52 +163,133 @@ theorem closedB_ne {k : Nat} {shape : TabB} {glob : Bld TabB} {st st' : Array In
     obtain ⟨_, h1, -⟩ := bind_ok h
     cases h1
 
-/-- **A built slot is a recorded closed build**: a slot with registers was written by `Slots.OkG.built`. -/
-theorem Slots.OkG.built_inv {Γ : Slots} {G : Array Fun} {k : Nat} {F : Fun} (h : Slots.OkG Γ G) (hk : G[k]? = some F)
-    (hr : F.res ≠ #[]) : ∃ (A B : Obj) (b : Tm A B) (fs0 G0 : Array Fun) (st st' : Array Instr × Nat × Array Fun ×
-      Array Fun) (shape : TabB) (rs : List Nat) (body : Array Instr) (n : Nat) (fs1 G1 : Array Fun),
-      Γ k = some ⟨A, B, b⟩ ∧ Ordered fs0 ∧ Slots.OkG Γ G0 ∧ (shapeB A B).run st = .ok (shape, st') ∧
-      (closedB k shape (tabB [] {} b)).run (#[], 0, fs0, G0) = .ok (rs, body, n, fs1, G1) ∧
-      F = ⟨#[], body.toList, rs.toArray⟩ := by
+/-- **A built slot is a recorded closed build** (`Slots.Ok.built`), whose end state `fg1` lies below the current
+    one: the functions extend `fg1`'s and the globals are a `GExt` of them. -/
+theorem Slots.Ok.built_inv {Γ : Slots} {fg : Array Fun × Array Fun} {k : Nat} {F : Fun} (h : Slots.Ok Γ fg)
+    (hk : fg.2[k]? = some F) (hF : F.res ≠ #[]) :
+    ∃ (A B : Obj) (b : Tm A B) (shape : TabB) (st st' : Array Instr × Nat × Array Fun × Array Fun)
+      (fg0 fg1 : Array Fun × Array Fun) (rs : List Nat) (body : Array Instr) (n : Nat),
+      Γ k = some ⟨A, B, b⟩ ∧ Ordered fg0.1 ∧ Slots.Ok Γ fg0 ∧ (shapeB A B).run st = .ok (shape, st') ∧
+      (closedB k shape (tabB [] {} b)).run (#[], 0, fg0) = .ok (rs, body, n, fg1) ∧
+      F = ⟨#[], body.toList, rs.toArray⟩ ∧ (∃ a, fg.1 = fg1.1 ++ a) ∧ GExt (fun _ => True) fg1 fg := by
   induction h generalizing F with
   | nil => simp at hk
-  | built _ h0 ho hΓ hs hc ih =>
+  | @funs F0 G a _ ih =>
+    obtain ⟨A, B, b, shape, st, st', fg0, fg1, rs, body, n, hΓ, ho, h0, hs, hc, hF', ⟨a', ha⟩, hg⟩ := ih hk hF
+    refine ⟨A, B, b, shape, st, st', fg0, fg1, rs, body, n, hΓ, ho, h0, hs, hc, hF', ⟨a' ++ a, ?_⟩,
+      hg.trans (GExt.funs ⟨a, rfl⟩ rfl)⟩
+    change F0 = _ at ha; change F0 ++ a = _; rw [ha, Array.append_assoc]
+  | built h0 _ ho hΓ hs hc _ hkc _ ih1 =>
     rcases Slots.fill_get hk with ⟨rfl, rfl⟩ | hk | rfl
-    · exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hΓ, ho, h0, hs, hc, rfl⟩
-    · exact ih hk hr
-    · exact absurd rfl hr
-  | failed _ _ _ _ _ _ ih =>
+    · exact ⟨_, _, _, _, _, _, _, _, _, _, _, hΓ, ho, h0, hs, hc, rfl, ⟨#[], by simp⟩,
+        GExt.fill _ hkc fun _ => trivial⟩
+    · obtain ⟨A, B, b, shape, st, st', fg0, fg1, rs, body, n, hΓ, ho, h0, hs, hc, hF', ha, hg⟩ := ih1 hk hF
+      exact ⟨A, B, b, shape, st, st', fg0, fg1, rs, body, n, hΓ, ho, h0, hs, hc, hF', ha,
+        hg.trans (GExt.fill _ hkc fun _ => trivial)⟩
+    · exact absurd rfl hF
+  | failed _ _ _ _ _ hkc ih =>
     rcases Slots.fill_get hk with ⟨rfl, rfl⟩ | hk | rfl
-    · exact absurd rfl hr
-    · exact ih hk hr
-    · exact absurd rfl hr
+    · exact absurd rfl hF
+    · obtain ⟨A, B, b, shape, st, st', fg0, fg1, rs, body, n, hΓ, ho, h0, hs, hc, hF', ha, hg⟩ := ih hk hF
+      exact ⟨A, B, b, shape, st, st', fg0, fg1, rs, body, n, hΓ, ho, h0, hs, hc, hF', ha,
+        hg.trans (GExt.fill _ hkc fun _ => trivial)⟩
+    · exact absurd rfl hF
 
-/-- **A failed slot is a recorded failing closed build**: a slot marked failed was written by `Slots.OkG.failed`. -/
-theorem Slots.OkG.failed_inv {Γ : Slots} {G : Array Fun} {k : Nat} {F : Fun} (h : Slots.OkG Γ G)
-    (hk : G[k]? = some F) (hf : F.failure?.isSome) : ∃ (A B : Obj) (b : Tm A B) (fs0 G0 : Array Fun)
-      (st st' : Array Instr × Nat × Array Fun × Array Fun) (shape : TabB) (e : BErr),
-      Γ k = some ⟨A, B, b⟩ ∧ Ordered fs0 ∧ Slots.OkG Γ G0 ∧ (shapeB A B).run st = .ok (shape, st') ∧
-      (closedB k shape (tabB [] {} b)).run (#[], 0, fs0, G0) = .error e ∧ F = failedSlot e := by
+/-- **A failed slot is a recorded failing closed build**: a slot marked failed was written by `Slots.Ok.failed`. -/
+theorem Slots.Ok.failed_inv {Γ : Slots} {fg : Array Fun × Array Fun} {k : Nat} {F : Fun} (h : Slots.Ok Γ fg)
+    (hk : fg.2[k]? = some F) (hF : F.failure?.isSome) :
+    ∃ (A B : Obj) (b : Tm A B) (shape : TabB) (st st' : Array Instr × Nat × Array Fun × Array Fun)
+      (fg0 : Array Fun × Array Fun) (e : BErr),
+      Γ k = some ⟨A, B, b⟩ ∧ Ordered fg0.1 ∧ Slots.Ok Γ fg0 ∧ (shapeB A B).run st = .ok (shape, st') ∧
+      (closedB k shape (tabB [] {} b)).run (#[], 0, fg0) = .error e ∧ F = failedSlot e := by
   induction h generalizing F with
   | nil => simp at hk
-  | built _ _ _ _ _ hc ih =>
+  | funs _ _ ih => exact ih hk hF
+  | built _ _ _ _ _ hc _ _ _ ih1 =>
     rcases Slots.fill_get hk with ⟨rfl, rfl⟩ | hk | rfl
     · obtain ⟨a, l, he⟩ := List.exists_cons_of_ne_nil (closedB_ne hc)
-      simp [Fun.failure?, he] at hf
-    · exact ih hk hf
-    · exact absurd hf (by decide)
-  | failed _ h0 ho hΓ hs hc ih =>
+      simp [Fun.failure?, he] at hF
+    · exact ih1 hk hF
+    · exact absurd hF (by decide)
+  | failed h0 ho hΓ hs hc _ ih =>
     rcases Slots.fill_get hk with ⟨rfl, rfl⟩ | hk | rfl
-    · exact ⟨_, _, _, _, _, _, _, _, _, hΓ, ho, h0, hs, hc, rfl⟩
-    · exact ih hk hf
-    · exact absurd hf (by decide)
+    · exact ⟨_, _, _, _, _, _, _, _, hΓ, ho, h0, hs, hc, rfl⟩
+    · exact ih hk hF
+    · exact absurd hF (by decide)
+
+/-- **A slot `Γ` does not name stays empty**: only `Slots.Ok.built`/`failed` at a slot of `Γ` write one. -/
+theorem Slots.Ok.none_empty {Γ : Slots} {fg : Array Fun × Array Fun} {k : Nat} {F : Fun} (h : Slots.Ok Γ fg)
+    (hΓ : Γ k = none) (hk : fg.2[k]? = some F) : F.res = #[] ∧ F.failure? = none := by
+  induction h generalizing F with
+  | nil => simp at hk
+  | funs _ _ ih => exact ih hk
+  | built _ _ _ hΓ' _ _ _ _ _ ih1 =>
+    rcases Slots.fill_get hk with ⟨rfl, rfl⟩ | hk | rfl
+    · rw [hΓ] at hΓ'; cases hΓ'
+    · exact ih1 hk
+    · exact ⟨rfl, rfl⟩
+  | failed _ _ hΓ' _ _ _ ih =>
+    rcases Slots.fill_get hk with ⟨rfl, rfl⟩ | hk | rfl
+    · rw [hΓ] at hΓ'; cases hΓ'
+    · exact ih hk
+    · exact ⟨rfl, rfl⟩
+
+/-- **A state whose slot `k` is empty is a state of the build that never names `k`**: a fill at `k` would have left
+    it non-empty, and each recorded run below it kept `k` empty (its `GExt` keeps a non-empty slot). -/
+theorem Slots.Ok.erase {Γ : Slots} {fg : Array Fun × Array Fun} {k : Nat} (h : Slots.Ok Γ fg)
+    (hk : ∀ F, fg.2[k]? = some F → F.res = #[] ∧ F.failure? = none) :
+    Slots.Ok (fun j => if j = k then none else Γ j) fg := by
+  induction h with
+  | nil F => exact .nil F
+  | funs a _ ih => exact .funs a (ih hk)
+  | @built fg0 fg1 j n A B b shape rs body st st' _ _ ho hΓ hs hc hge hkc ih0 ih1 =>
+    by_cases hjk : j = k
+    · subst hjk
+      exact absurd (by simpa using (hk _ Slots.fill_self).1) (closedB_ne hc)
+    · have hk1 : ∀ F, fg1.2[k]? = some F → F.res = #[] ∧ F.failure? = none :=
+        fun F e => hk F (Slots.fill_keep hjk e)
+      have hk0 : ∀ F, fg0.2[k]? = some F → F.res = #[] ∧ F.failure? = none := fun F e => by
+        obtain ⟨hi, rfl⟩ := Array.getElem?_eq_some_iff.1 e
+        rcases hge.2.1 k hi with h | h
+        · exact h
+        · exact hk1 _ h
+      exact .built (ih0 hk0) (ih1 hk1) ho ((if_neg hjk).trans hΓ) hs hc hge hkc
+  | @failed fg j A B b shape er st st' _ ho hΓ hs hc hkc ih =>
+    by_cases hjk : j = k
+    · subst hjk
+      have h2 := (hk _ Slots.fill_self).2
+      cases hl : er.lazy <;> simp [failedSlot, Fun.failure?, hl] at h2
+    · exact .failed (ih fun F e => hk F (Slots.fill_keep hjk e)) ho ((if_neg hjk).trans hΓ) hs hc hkc
+
+/-- **A term no larger than slot `k`'s body calls no slot `k`**: a call of slot `k` has the body `b` as a strict
+    subterm. -/
+theorem _root_.Rel.Lang.Tm.SlotsOk.erase {Γ : Slots} {k : Nat} {A B C E : Obj} {b : Tm A B} {t : Tm C E}
+    (h : t.SlotsOk Γ) (hΓ : Γ k = some ⟨A, B, b⟩) (hs : t.size ≤ b.size) :
+    t.SlotsOk (fun j => if j = k then none else Γ j) := by
+  induction t with
+  | call ks c cv os b' ih =>
+    simp only [Tm.SlotsOk, Tm.size] at h hs ⊢
+    refine ⟨fun hks j hj => ?_, ih h.2 (by omega)⟩
+    by_cases hjk : j = k
+    · subst hjk
+      have e := hΓ.symm.trans (h.1 hks _ hj)
+      cases e; omega
+    · exact (if_neg hjk).trans (h.1 hks j hj)
+  | _ =>
+    simp only [Tm.SlotsOk, Tm.size] at h hs ⊢ <;>
+    first
+      | trivial
+      | (rename_i ih; exact ih h (by omega))
+      | (rename_i ih1 ih2; exact ⟨ih1 h.1 (by omega), ih2 h.2 (by omega)⟩)
+      | (rename_i ih1 ih2 ih3 ih4;
+          exact ⟨ih1 h.1 (by omega), ih2 h.2.1 (by omega), ih3 h.2.2.1 (by omega), ih4 h.2.2.2 (by omega)⟩)
 
 /-- **The plan builder `b` builds the successful table `T K` of `R`**: for every `K` whose shape it accepts (`ok`),
     if `T K` returns a table `X`, then `X` is `Tab.WF` and represents `R` on the pairs `K` admits. The builder `b D`
     builds `X` (registers `W`, sides of `A` and `B`) in every context `D` and registers `rs` holding `K`, whatever
     `kk` continues on it. `T` is fixed before
     `D`, `rs` and `kk`: an operand's context and registers are made by the builder before it. `rs` extends the base
-    `R0`: a bound variable's builder answers registers fixed below it. The globals start `Slots.OkG Γ`, and every
+    `R0`: a bound variable's builder answers registers fixed below it. The state starts `Slots.Ok Γ`, and every
     state the build passes keeps them so (`GExt (Slots.Ok Γ)`): what a shared call's use reads its global by. -/
 def BldSound {A B : Obj} (Γ : Slots) (R0 : Array Val) (ok : Shape → Prop) (b : Dom → Bld TabB)
     (R : Core.Rel A.El B.El) (T : Known A B → Except String (Tab A B)) : Prop :=
