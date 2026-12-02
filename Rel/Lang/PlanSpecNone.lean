@@ -55,6 +55,67 @@ theorem Free.mapB (op : Kernel.Op) (n a b : Nat) (t s : QAtomicType) (pre post :
 
 theorem Free.wordsB (n : Nat) (w : UInt64) : Free (Plan.wordsB n w) := by unfold Plan.wordsB; free
 
+/-- The `kscan` of the one source `(n₁, a)` into `n` rows (`injConvBody`'s band mask), then `k` on a register holding
+    its column: `kscan2_builds` with one entry in the source list, continued (`Builds.bind1F`). -/
+theorem kscan1_builds {fg : Array Fun × Array Fun} {rs : Array Val} {op : Kernel.Op} {s t : QAtomicType}
+    {pre post : List (Kernel.Op × UInt64)} {n n₁ a : Nat} {nv n1 : USize} {ua : Val} {ca rc : Enc}
+    {f : Option UInt64} {k : Nat → Bld (Array Nat)} {out : Array Val} (hn : rs[n]? = some (.size nv))
+    (h1 : rs[n₁]? = some (.size n1))
+    (ha : rs[a]? = some ua) (hga : Reg.get? ua = some ca) (hop : (Reg.get? (Reg.put op) : Option Kernel.Op) = some op)
+    (hs : (Reg.get? (Reg.put s) : Option QAtomicType) = some s) (ht : (Reg.get? (Reg.put t) : Option QAtomicType) = some t)
+    (hpre : (Reg.get? (Reg.put pre) : Option (List (Kernel.Op × UInt64))) = some pre)
+    (hpost : (Reg.get? (Reg.put post) : Option (List (Kernel.Op × UInt64))) = some post)
+    (hk : kscan op false s t nv none [(n1, ca)] pre post = .ok (rc, f))
+    (hkk : ∀ r R, R[r]? = some (Reg.put rc) → Extends rs R → ∃ fg', Builds abiOf I fg fg' (k r) R out) :
+    ∃ fg', Builds abiOf I fg fg' (do
+      let r ← nth (← callK (kernel% Rel.Kernel.kscan) #[← lit (Reg.put op), ← lit (.bit false), ← lit (Reg.put s),
+        ← lit (Reg.put t), n, ← ctorB 0 #[] #[], ← listB [← srcB n₁ a], ← lit (Reg.put pre),
+        ← lit (Reg.put post)]) 0 "kscan"
+      k r) rs out := by
+  have h := Builds.bind1F (I := I) (fg := fg) (rs := rs) (out := out) (k := k) (o := Reg.put rc)
+    (b := do nth (← callK (kernel% Rel.Kernel.kscan) #[← lit (Reg.put op), ← lit (.bit false), ← lit (Reg.put s),
+        ← lit (Reg.put t), n, ← ctorB 0 #[] #[], ← listB [← srcB n₁ a], ← lit (Reg.put pre),
+        ← lit (Reg.put post)]) 0 "kscan") (by unfold Plan.srcB; free) ?_ hkk
+  · simpa only [bind_assoc] using h
+  simp only [bind_assoc]
+  refine Builds.litG fun c0 R0 h0 m0 => ?_
+  up m0 [hn h1 ha]
+  refine Builds.litG fun c1 R1 h1' m1 => ?_
+  up m1 [hn h1 ha h0]
+  refine Builds.litG fun c2 R2 h2' m2 => ?_
+  up m2 [hn h1 ha h0 h1']
+  refine Builds.litG fun c3 R3 h3 m3 => ?_
+  up m3 [hn h1 ha h0 h1' h2']
+  refine Builds.ctorBG (reads_of (l := []) (vs := []) rfl) (reads_of (l := []) (vs := []) rfl) fun g R4 hg m4 => ?_
+  up m4 [hn h1 ha h0 h1' h2' h3]
+  refine Builds.ctorBG (os := #[.size n1, ua]) (reads_of (l := [n₁, a]) (vs := [.size n1, ua]) (by simp [h1, ha]))
+    (reads_of (l := []) (vs := []) rfl) fun x R5 hx m5 => ?_
+  up m5 [hn h0 h1' h2' h3 hg]
+  refine Builds.listBG (l := [x]) (vs := [.ctor 0 #[.size n1, ua] #[]]) (by simp [hx]) fun l R7 hl m7 => ?_
+  up m7 [hn h0 h1' h2' h3 hg]
+  refine Builds.litG fun c4 R8 h4 m8 => ?_
+  up m8 [hn h0 h1' h2' h3 hg hl]
+  refine Builds.litG fun c5 R9 h5 m9 => ?_
+  up m9 [hn h0 h1' h2' h3 hg hl h4]
+  have hv1 : (Reg.get? (Val.ctor 0 #[.size n1, ua] #[]) : Option (USize × Enc)) = some (n1, ca) := by
+    show (do pure (← Reg.get? (Val.size n1), ← Reg.get? ua)) = _; rw [hga]; rfl
+  have hlist : (Reg.get? (Val.ctor 1 #[Val.ctor 0 #[.size n1, ua] #[], Val.ctor 0 #[] #[]] #[]) :
+      Option (List (USize × Enc))) = some [(n1, ca)] := by
+    have h := listGet?_foldr (α := USize × Enc) [Val.ctor 0 #[.size n1, ua] #[]]
+    simp only [List.foldr] at h; rw [h]; simp [hv1]
+  have hgv : (Reg.get? (Val.ctor 0 #[] #[]) : Option (Option Enc)) = some none := rfl
+  refine Builds.callKG (vs := #[Reg.put op, .bit false, Reg.put s, Reg.put t, .size nv, .ctor 0 #[] #[],
+      [Val.ctor 0 #[.size n1, ua] #[]].foldr (fun v c => Val.ctor 1 #[v, c] #[]) (.ctor 0 #[] #[]), Reg.put pre,
+      Reg.put post])
+    (o := #[Reg.put rc, Reg.put f]) (by abiK) (by rop) ?_ ?_ rfl fun a' R hR m => ?_
+  · refine reads_of (l := [c0, c1, c2, c3, n, g, l, c4, c5]) (vs := _) ?_
+    simp [h0, h1', h2', h3, hn, hg, hl, h4, h5]
+  · simp [arg, hop, hs, ht, hpre, hpost, hlist, hgv, hk, Out.out]
+    rfl
+  · obtain ⟨p, hp0, hpR⟩ := holds_at hR (i := 0) (v := Reg.put rc) rfl
+    rw [nth_of (by simpa using hp0), pure_bind]
+    exact Builds.pure fun who => by simp [reg, hpR]; rfl
+
 /-- `Builds.bind1F` with the continuation's registers as `rs ++ xs`. -/
 theorem Builds.bind1E {fg fg1 : Array Fun × Array Fun} {b : Bld Nat} {k : Nat → Bld (Array Nat)}
     {rs out : Array Val} {o : Val} (hF : Free b) (hb : Builds abiOf I fg fg1 (do let r ← b; Pure.pure #[r]) rs #[o])

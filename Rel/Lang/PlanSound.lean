@@ -2562,15 +2562,24 @@ theorem nodeSound_inr_conv_dense {A B : Obj} (hb : Obj.band A B = none) (h63 : (
         (fun i hi => by rcases (u1_raw tag).2 i hi with h | h <;> simp [h]) hw)
       (fun P _ => CanPre.total P) hfo hkk
 
-/-- **`inl°`**: dense by `nodeSound_inl_conv_dense`; a band sum is `1 + t` (`Obj.band_some`), its arm `hband`. -/
-theorem nodeSound_inl_conv {A B : Obj}
-    (hband : ∀ {t : QAtomicType}, Obj.band .one (.atom t) = some t → NodeSound (Tm.inl (A := .one) (B := .atom t)).conv)
-    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : NodeSound (Tm.inl (A := A) (B := B)).conv := by
+/-- **The band `inl°` arm**: `injConvB … false` builds the plan's own chain (`inlConvBandTable`,
+    `injConvBody_inlBand_builds`), whose rows are `inl°`'s (`inlConvBandTable_holds`). -/
+theorem nodeSound_inl_conv_band {t : QAtomicType} (hb : Obj.band .one (.atom t) = some t)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : NodeSound (Tm.inl (A := .one) (B := .atom t)).conv :=
+  nodeSound_dom (w := "inl°") (injConvB .one (.atom t) false) (fun x => inlConvBandTable x) (fun σ D => by rw [nodeB])
+    (fun x U wx h => (inlConvBandTable_holds h wx).1) (fun ρ n x U wx h a b => (inlConvBandTable_holds h wx).2 a b)
+    (Grows.injConvB .one (.atom t) false) (fun m => Typed.injConvBAny .one (.atom t) false)
+    fun hn hcs _ hx _ hU hfo hkk => injConvB_builds_of hcs hn hx hfo (fun _ _ _ _ _ hX' hn' hx' hkk' =>
+      injConvBody_inlBand_builds hb h63 hU hX' hn' hx' (fun P => CanPre.total P) hfo hkk') hkk
+
+/-- **`inl°`**: dense by `nodeSound_inl_conv_dense`; a band sum is `1 + t` (`Obj.band_some`), `nodeSound_inl_conv_band`. -/
+theorem nodeSound_inl_conv {A B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
+    NodeSound (Tm.inl (A := A) (B := B)).conv := by
   cases hb : Obj.band A B with
   | none => exact nodeSound_inl_conv_dense hb h63
   | some t =>
     obtain ⟨rfl, rfl⟩ := Obj.band_some hb
-    exact hband hb
+    exact nodeSound_inl_conv_band hb h63
 
 /-- **`inr°`**: as `nodeSound_inl_conv`. -/
 theorem nodeSound_inr_conv {A B : Obj}
@@ -3349,8 +3358,6 @@ theorem nodeSound_of
     (hUni : ∀ {A : Obj} {m : USize} (U : Vals A m), NodeSound (.uni U))
     (hTopT : ∀ {A B : Obj} (V : Tm B B) σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D V)) →
       ∀ m D, Typed m (fun _ => True) (nodeB σ D (.top V : Tm A B)))
-    (hInlC : ∀ {t : QAtomicType}, Obj.band .one (.atom t) = some t →
-      NodeSound (Tm.inl (A := .one) (B := .atom t)).conv)
     (hInrC : ∀ {t : QAtomicType}, Obj.band .one (.atom t) = some t →
       NodeSound (Tm.inr (A := .one) (B := .atom t)).conv)
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
@@ -3374,7 +3381,7 @@ theorem nodeSound_of
   | comp R S ihR ihS =>
     exact nodeSound_comp R S ihR ihS hT hc h63 h64 hbits fun _ r s =>
       (Typed.compSelBAny _ r s).mono fun _ _ => trivial
-  | conv R ih => exact nodeSound_convAll R ih (nodeSound_inl_conv hInlC h63) (nodeSound_inr_conv hInrC h63) h63
+  | conv R ih => exact nodeSound_convAll R ih (nodeSound_inl_conv h63) (nodeSound_inr_conv hInrC h63) h63
   | meet R S ihR ihS => exact nodeSound_meet R S ihR ihS hT h63
   | join R S ihR ihS =>
     refine nodeSound_join R S ihR ihS hc h63 fun σ hR hS m D => ?_
