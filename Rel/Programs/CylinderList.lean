@@ -25,20 +25,20 @@ rel_program cylinderList where
     P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
 
     collect : [A] ⟶ P(A) ≜ setify elems°
-    moves : N A ⟶ P(N(A)) ≜ Λ(up ∪ 𝟙 ∪ down) elems°
-    union : P(P(A)) ⟶ P(A) ≜ Λ(∋(P(P(A))) ∋(P(A))) elems°
-    trans : P(N(A)) ⟶ N(P(A)) ≜ elems ⦇nil, e ∪ ((𝟙 − dom(e)) zip N((elems×𝟙) snoc collect))⦈ where e ≜ (nil°×𝟙) π₂ N(τ elems°)
+    moves : N A ⟶ P N A ≜ Λ(up ∪ 𝟙 ∪ down) elems°                          -- NA ⟶ PNA, p.180: the set {up x, x, down x}
+    union : P P A ⟶ P A ≜ Λ(∋(P(P(A))) ∋(P(A))) elems°    -- PPX ⟶ PX
+    trans : P N A ⟶ N P A ≜ elems ⦇nil, e ∪ ((𝟙 − dom(e)) zip N((elems×𝟙) snoc collect))⦈ where e ≜ (nil°×𝟙) π₂ N(τ elems°)   -- PNA ⟶ NPA, p.180: component k = the set of k-th components; the first row starts the columns
     zipF : F(N A, N B) ⟶ N F(A,B) ≜ [N(inl), zip N(inr)]          -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
-    cp : F(A, P(B)) ⟶ P(F(A,B)) ≜ Λ(F(𝟙,∋(P(B)))) elems°
-    al : F(A,L⁺(A)) ⟶ L⁺(A) ≜ α(F(A,L⁺(A)), L⁺(A))                       -- α = [τ, cons], p.179
+    cp : F(A, P B) ⟶ P F(A,B) ≜ Λ(F(𝟙,∋(P(B)))) elems°    -- Λ(F(𝟙,∋)), p.126, 181
+    al : F(A, L⁺ A) ⟶ L⁺ A ≜ α(F(A,L⁺(A)), L⁺(A))                       -- α = [τ, cons], p.179
     -- The image supplies candidates for the Egli–Milner test on demand.
-    gen : F(N A, N(P(L⁺(A)))) ⟶ N(P(L⁺(A))) ≜ F(𝟙, moves trans N(union)) zipF N(cp (elems (E(al) elems°) ∩ P(al)))   -- p.181, (7.10)
-    genFold : L⁺(N A) ⟶ N(P(L⁺(A))) ≜ ⦇gen⦈                              -- N(NA) ⟶ N(P(LA)), p.182
-    paths : L⁺(N A) ⟶ P(L⁺(A)) ≜ genFold collect union                   -- p.182
-    cost : L⁺(ℕ) ⟶ ℕ ≜ ⦇𝟙, plus⦈
-    R : L⁺(ℕ) ⟶ L⁺(ℕ) ≜ cost ≤ cost°                                     -- p.179: a path is R-below another when it costs no more
-    Q : F(N ℕ, N(L⁺(ℕ))) ⟶ N(L⁺(ℕ)) ≜ F(𝟙, moves trans N(elems est(R))) zipF N(al)   -- p.183
-    qFold : L⁺(N ℕ) ⟶ N(L⁺(ℕ)) ≜ ⦇Q⦈
+    gen : F(N A, N P L⁺ A) ⟶ N P L⁺ A ≜ F(𝟙, moves trans N(union)) zipF N(cp (elems (E(al) elems°) ∩ P(al)))   -- p.181, (7.10)
+    genFold : L⁺ N A ⟶ N P L⁺ A ≜ ⦇gen⦈                              -- N(NA) ⟶ N(P(LA)), p.182
+    paths : L⁺ N A ⟶ P L⁺ A ≜ genFold collect union                   -- p.182
+    cost : L⁺ ℕ ⟶ ℕ ≜ ⦇𝟙, plus⦈
+    R : L⁺ ℕ ⟶ L⁺ ℕ ≜ cost ≤ cost°                                     -- p.179: a path is R-below another when it costs no more
+    Q : F(N ℕ, N L⁺ ℕ) ⟶ N L⁺ ℕ ≜ F(𝟙, moves trans N(elems est(R))) zipF N(al)   -- p.183
+    qFold : L⁺ N ℕ ⟶ N L⁺ ℕ ≜ ⦇Q⦈
 
     /- The run of the book on the columns `1 2 3 4` and `5 6 7 8` (m = 2, n = 4, p = 3). -/
 
@@ -55,8 +55,8 @@ rel_program cylinderList where
     test x qFold est(R) cost = {(a,6)}
     test x paths elems est(R) = {(a,1 5)}
     test x qFold est(R) ⊑ x paths elems est(R)
-    c : K ⟶ N(P(L⁺(ℕ))) ≜ y genFold
-    w : K ⟶ F(N ℕ, N(P(L⁺(ℕ)))) ≜ ⟨x at(0), c⟩ inr
+    c : K ⟶ N P L⁺ ℕ ≜ y genFold
+    w : K ⟶ F(N ℕ, N P L⁺ ℕ) ≜ ⟨x at(0), c⟩ inr
     test w F(𝟙, N(elems est(R))) Q ⊑ w gen N(elems est(R))
 
     obj C(X) = N(ℕ) + (N(ℕ)×X)
