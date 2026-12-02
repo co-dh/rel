@@ -507,6 +507,7 @@ def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
       -- a shared call reads its slot's closed build, made in the context `{}` whatever `s` is
       if ks.isEmpty && c.slot?.isSome then PlanOk [] .none b else PlanOk [] s b
   | σ, s, _, _, .arg f x => SpineOk σ s f [(⟨_, _, x⟩, fun σ' s' => PlanOk σ' s' x)]
+  | σ, s, A, B, .prim r => r ∈ prims ∧ (r.objs A B []).isSome ∧ BldOk (nodeB σ · (.prim r : Tm A B)) s
   | σ, s, _, _, t => BldOk (nodeB σ · t) s
 termination_by _ _ _ _ t => t.size
 decreasing_by all_goals simp only [Tm.size] <;> omega
@@ -522,7 +523,11 @@ def SpineOk : Vars → Shape → {A B : Obj} → Tm A B → List (Res × (Vars �
         p.2.2 σ .none ∧ (∃ c, ColsOf p.2.1.1 c) ∧ ∃ c, ColsOf p.2.1.2.1 c) ∧
       (∀ p ∈ ks.zip xs, p.2.1.2.2.dem σ.dem [] = true → ∀ s', BldOk (tabB σ · p.2.1.2.2) s' → p.2.2 σ s') ∧
       ∀ bs, ArgsBound σ ks (xs.map (·.1)) bs → PlanOk bs s b
-  | σ, s, A, B, t, xs => BldOk (fun D => argB σ D A B t (xs.map (·.1))) s
+  | σ, s, A, B, t, xs =>
+      let ok := BldOk (fun D => argB σ D A B t (xs.map (·.1))) s
+      match t with
+      | .prim r => r ∈ prims ∧ (r.objs A B (xs.map fun x => (x.1.1, x.1.2.1))).isSome ∧ ok
+      | _ => ok
 termination_by _ _ _ _ t _ => t.size
 decreasing_by all_goals simp only [Tm.size] <;> omega
 end
