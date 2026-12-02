@@ -259,9 +259,34 @@ theorem zerosB_builds {fg : Array Fun × Array Fun} {n : Nat} {nv : USize} (A : 
       ∃ fg', Builds abiOf fg fg' (k U) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (zerosB n A p >>= k) rs out := by
   match A with
-  | .fix _ | .set _ | .nonEmpty _ =>
+  | .fix _ =>
     intro c p rs out x k hA
     exact hA.elim
+  | .nonEmpty a =>
+    intro c p rs out x k ⟨_, _, _, _, _, _, ha⟩ hn hx hk
+    unfold Vals.zeros at hx
+    obtain ⟨f, hf, hx⟩ := except_bind_ok hx
+    obtain ⟨z0, hz0, rfl⟩ : ∃ z0, Opt.fill .i64 nv = .ok z0 ∧ x = ⟨1, z0, z0, f⟩ := by
+      split at hx
+      · simp only [pure_bind] at hx
+        obtain ⟨z0, hz0, hx⟩ := except_bind_ok hx
+        cases hx
+        exact ⟨z0, hz0, rfl⟩
+      · cases hx
+    unfold zerosB
+    simp only [hf, bind_assoc, pure_bind]
+    refine litE fun z R hz he =>
+      nulsB_builds (he hn) hz0 fun l ys hl =>
+      nulsB_builds (get_app (he hn)) hz0 fun h zs hh => ?_
+    refine defaultColsB_builds a f _ ha fun U us hU hr => ?_
+    obtain ⟨pre, rfl⟩ := he.exists_app
+    simp only [Array.append_assoc] at hr ⊢
+    refine hk [.arr p z l h U] (pre ++ (ys ++ (zs ++ us))) ⟨p, z, l, h, U, rfl, hU⟩ ?_
+    have ez := get_app (xs := ys ++ zs ++ us) hz
+    have el := get_app (xs := zs ++ us) hl
+    have eh := get_app (xs := us) hh
+    simp only [Array.append_assoc] at ez el eh ⊢
+    simp [Cols.regs, Col.regs, ValsB.regVals, ColB.enc, ez, el, eh, hr]
   | .one =>
     intro c p rs out x k _ _ _ hk
     unfold zerosB
@@ -294,7 +319,7 @@ theorem zerosB_builds {fg : Array Fun × Array Fun} {n : Nat} {nv : USize} (A : 
     refine hk (U ++ V) (ys ++ zs) ⟨U, V, rfl, hU, hV⟩ ?_
     rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr, Array.append_assoc, hs]
     rfl
-  | .arr a =>
+  | .arr a | .set a =>
     intro c p rs out x k ⟨_, _, _, _, _, _, ha⟩ hn hx hk
     unfold Vals.zeros at hx
     obtain ⟨lo, hlo, hx⟩ := except_bind_ok hx

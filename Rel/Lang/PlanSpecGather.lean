@@ -18,19 +18,18 @@ namespace Rel.Lang.Plan
 open Rel Rel.Kernel
 
 /-- The register values of the side `x`, in `regsOf` order: an atom its `Enc`; a product its two sides'; an array its
-    payload's count, `lo`, `hi`, then its payload's; a band sum its one `Opt`; a general sum its tag, then its two
+    payload's count, `lo`, `hi`, then its payload's (a `set`, a `nonEmpty` the same: `ValsB` lays them out as `arr`); a band sum its one `Opt`; a general sum its tag, then its two
     summands'; `1` none. -/
 def _root_.Rel.ValsB.regVals : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → List Val
   | _, .atom _, _, x => [Reg.put (ColB.enc x)]
   | _, .prod _ _, _, x => ValsB.regVals x.1 ++ ValsB.regVals x.2
-  | _, .arr _, _, ⟨c, lo, hi, f⟩ => [.size c, Reg.put (ColB.enc lo), Reg.put (ColB.enc hi)] ++ ValsB.regVals f
+  | _, .arr _, _, ⟨c, lo, hi, f⟩ | _, .set _, _, ⟨c, lo, hi, f⟩ | _, .nonEmpty _, _, ⟨c, lo, hi, f⟩ =>
+    [.size c, Reg.put (ColB.enc lo), Reg.put (ColB.enc hi)] ++ ValsB.regVals f
   | _, .sum _ _, _, s => match ValsB.view s with
     | .opt _ x => [Reg.put x.enc]
     | .gen _ tag x y => Reg.put tag.enc :: (ValsB.regVals x ++ ValsB.regVals y)
   | _, .one, _, _ => []
   | _, .fix _, _, _ => []
-  | _, .set _, _, _ => []
-  | _, .nonEmpty _, _, _ => []
 
 /-- `ColB.gather` is `kgather` of the column's `Enc`, at either ownership. -/
 theorem ColB.gather_kgather : ∀ {o : Bool} {t : QAtomicType} {n m : USize} {ix : Enc} {x : ColB o t n}
@@ -67,21 +66,20 @@ theorem gatherB_builds {fg fg' : Array Fun × Array Fun} {rs out : Array Val} {m
 /-! ### `keysL`: the key registers of a side's columns read as `ValsB.cols` -/
 
 /-- The plan columns `cs` of a side of `A`, node for node as `ValsB` and as `colsOf` builds them: an atom one `atom`
-    column of its atom; a product its two sides' columns one after the other; an array one `arr` column over its
-    payload's; a band sum (`Obj.band`) one `atom` column, its `Opt`; any other sum one `sum` column over its summands';
+    column of its atom; a product its two sides' columns one after the other; an array (a `set`, a `nonEmpty`
+    alike) one `arr` column over its payload's; a band sum (`Obj.band`) one `atom` column, its `Opt`; any other sum
+    one `sum` column over its summands';
     `1` none. Only the shape: what the registers hold is `ValsB.regVals`, read at `regsOf cs`. -/
 def ColsOf : Obj → Cols → Prop
   | .atom t, cs => ∃ p e, cs = [.atom p t e]
   | .prod a b, cs => ∃ c1 c2, cs = c1 ++ c2 ∧ ColsOf a c1 ∧ ColsOf b c2
-  | .arr b, cs => ∃ p m lo hi f, cs = [.arr p m lo hi f] ∧ ColsOf b f
+  | .arr b, cs | .set b, cs | .nonEmpty b, cs => ∃ p m lo hi f, cs = [.arr p m lo hi f] ∧ ColsOf b f
   | .sum a b, cs => match Obj.band a b with
     | some t => ∃ p e, cs = [.atom p t e]
     | none => ∃ p tag x y, cs = [.sum p tag x y] ∧ ColsOf a x ∧ ColsOf b y
   | .one, cs => cs = []
   -- `colsOf` refuses a `fix F` side (its column is not yet laid out in a plan): no columns are one
   | .fix _, _ => False
-  | .set _, _ => False
-  | .nonEmpty _, _ => False
 
 theorem bld_pure_inj {α : Type} {a b : α} (h : (pure a : Bld α) = pure b) : a = b := by
   have := congrArg (fun m : Bld α => m.run (#[], 0, #[], #[])) h
@@ -112,7 +110,8 @@ theorem regsOf_of_colsOf : ∀ (A : Obj) {cs : Cols}, ColsOf A cs →
     obtain ⟨L1, e1, l1⟩ := regsOf_of_colsOf a h1
     obtain ⟨L2, e2, l2⟩ := regsOf_of_colsOf b h2
     exact ⟨L1 ++ L2, by rw [regsOf_append, e1, e2]; simp, fun x => by simp [ValsB.regVals, l1, l2]⟩
-  | .arr b, _, ⟨p, m, lo, hi, f, rfl, hf⟩ => by
+  | .arr b, _, ⟨p, m, lo, hi, f, rfl, hf⟩ | .set b, _, ⟨p, m, lo, hi, f, rfl, hf⟩
+  | .nonEmpty b, _, ⟨p, m, lo, hi, f, rfl, hf⟩ => by
     obtain ⟨Lf, ef, lf⟩ := regsOf_of_colsOf b hf
     exact ⟨[m, lo, hi] ++ Lf, by simp [regsOf, regsC, ef], fun ⟨c, xlo, xhi, y⟩ => by simp [ValsB.regVals, lf]⟩
   | .sum a b, cs, h => by
@@ -136,8 +135,6 @@ theorem regsOf_of_colsOf : ∀ (A : Obj) {cs : Cols}, ColsOf A cs →
       | gen _ tg y z => simp [ValsB.regVals, hv, lx, ly]
   | .one, _, rfl => ⟨[], by simp [regsOf], fun _ => by simp [ValsB.regVals]⟩
   | .fix _, _, h => h.elim
-  | .set _, _, h => h.elim
-  | .nonEmpty _, _, h => h.elim
 
 theorem mapM_get_cons {rs : Array Val} {i : Nat} {l : List Nat} {v : Val} {vs : List Val}
     (h : (i :: l).mapM (fun x => rs[x]?) = some (v :: vs)) : rs[i]? = some v ∧ l.mapM (fun x => rs[x]?) = some vs := by
@@ -264,7 +261,9 @@ theorem keysL_builds {fg fg' : Array Fun × Array Fun} {out : Array Val} :
     refine hc (ps1 ++ ps2) R2 (vs1 ++ vs2) ?_ ?_ fun h => m2 (m1 h)
     · rw [List.mapM_append, mapM_pair_extends m2 hp1, hp2]; rfl
     · rw [List.mapM_append, hv1, hv2]; rfl
-  | _, .arr b, nv, x, _, L, rs, n, ks, c, ⟨p, m, lo, hi, f, rfl, hf⟩, hL, hx, hn, hks, hc => by
+  | _, .arr b, nv, x, _, L, rs, n, ks, c, ⟨p, m, lo, hi, f, rfl, hf⟩, hL, hx, hn, hks, hc
+  | _, .set b, nv, x, _, L, rs, n, ks, c, ⟨p, m, lo, hi, f, rfl, hf⟩, hL, hx, hn, hks, hc
+  | _, .nonEmpty b, nv, x, _, L, rs, n, ks, c, ⟨p, m, lo, hi, f, rfl, hf⟩, hL, hx, hn, hks, hc => by
     rcases x with ⟨cnt, xlo, xhi, y⟩
     obtain ⟨Lf, ef, -⟩ := regsOf_of_colsOf b hf
     obtain rfl : L = [m, lo, hi] ++ Lf := bld_pure_inj (hL.symm.trans (by simp [regsOf, regsC, ef]))
@@ -335,8 +334,6 @@ theorem keysL_builds {fg fg' : Array Fun × Array Fun} {out : Array Val} :
     subst hks
     simpa [keysL] using hc [] rs [] rfl rfl fun h => h
   | _, .fix _, _, _, _, _, _, _, _, _, hcs, _, _, _, _, _ => hcs.elim
-  | _, .set _, _, _, _, _, _, _, _, _, hcs, _, _, _, _, _ => hcs.elim
-  | _, .nonEmpty _, _, _, _, _, _, _, _, _, hcs, _, _, _, _, _ => hcs.elim
 
 /-! ### `ascSeenOnB`: `keysL`, then `kasc`, `sortedB`, `seenB` -/
 
@@ -507,7 +504,8 @@ theorem withRegs_colsOf : ∀ (A : Obj) {cs : Cols}, ColsOf A cs → ∀ ps rest
     rw [withRegs_append, show ps ++ rest = ps.take (Cols.regs c1).length ++ (ps.drop (Cols.regs c1).length ++ rest)
       by rw [← List.append_assoc, List.take_append_drop], e1, pure_bind]
     simp only [e2, pure_bind]
-  | .arr b, _, ⟨p, m, lo, hi, f, rfl, hf⟩, ps, rest, hl => by
+  | .arr b, _, ⟨p, m, lo, hi, f, rfl, hf⟩, ps, rest, hl | .set b, _, ⟨p, m, lo, hi, f, rfl, hf⟩, ps, rest, hl
+  | .nonEmpty b, _, ⟨p, m, lo, hi, f, rfl, hf⟩, ps, rest, hl => by
     match ps, hl with
     | m' :: lo' :: hi' :: ps, hl =>
       simp [Cols.regs, Col.regs] at hl
@@ -541,8 +539,6 @@ theorem withRegs_colsOf : ∀ (A : Obj) {cs : Cols}, ColsOf A cs → ∀ ps rest
     match ps, hl with
     | [], _ => exact ⟨[], by simp [withRegs], rfl, rfl, rfl⟩
   | .fix _, _, h, _, _, _ => h.elim
-  | .set _, _, h, _, _, _ => h.elim
-  | .nonEmpty _, _, h, _, _, _ => h.elim
 
 /-- **`ascSeenB` builds**: `funV` of `ascSeenOnB` (`funV_builds`) over the columns `cs` of a side `x` of `A`
     (`ascSeenOnB_builds`' premises); `kk` continues with the four registers of the answer, holding `k`, `g`, `f`, `p`,
@@ -656,7 +652,8 @@ theorem ColsOf.shape : ∀ (A : Obj) {cs cs' : Cols}, ColsOf A cs → Cols.shape
     obtain ⟨xs', ys', rfl, hx, hy⟩ := h
     exact ⟨xs', ys', rfl, ColsOf.shape a h1 (by rw [Cols.shape_eq_map, Cols.shape_eq_map]; exact hx),
       ColsOf.shape b h2 (by rw [Cols.shape_eq_map, Cols.shape_eq_map]; exact hy)⟩
-  | .arr b, _, _, ⟨p, m, lo, hi, f, rfl, hf⟩, h => by
+  | .arr b, _, _, ⟨p, m, lo, hi, f, rfl, hf⟩, h | .set b, _, _, ⟨p, m, lo, hi, f, rfl, hf⟩, h
+  | .nonEmpty b, _, _, ⟨p, m, lo, hi, f, rfl, hf⟩, h => by
     obtain ⟨c, rfl, hc⟩ := Cols.shape_singleton h
     cases c <;> simp only [Col.shape, Col.arr.injEq, reduceCtorEq, true_and] at hc
     obtain ⟨rfl, hf'⟩ := hc; exact ⟨_, _, _, _, _, rfl, ColsOf.shape b hf hf'⟩
@@ -679,8 +676,6 @@ theorem ColsOf.shape : ∀ (A : Obj) {cs cs' : Cols}, ColsOf A cs → Cols.shape
     rw [Cols.shape_eq_map] at h
     exact List.map_eq_nil_iff.1 h
   | .fix _, _, _, h, _ => h.elim
-  | .set _, _, _, h, _ => h.elim
-  | .nonEmpty _, _, _, h, _ => h.elim
 
 theorem ColsOf.prod_inv {a b : Obj} : (∃ c, ColsOf (.prod a b) c) → (∃ c, ColsOf a c) ∧ ∃ c, ColsOf b c
   | ⟨_, c1, c2, _, h1, h2⟩ => ⟨⟨c1, h1⟩, ⟨c2, h2⟩⟩
@@ -691,12 +686,11 @@ theorem ColsOf.prod_mk {a b : Obj} : (∃ c, ColsOf a c) → (∃ c, ColsOf b c)
 theorem ColsOf.arr_inv {b : Obj} : (∃ c, ColsOf (.arr b) c) → ∃ c, ColsOf b c
   | ⟨_, _, _, _, _, f, _, hf⟩ => ⟨f, hf⟩
 
--- vacuous while `ColsOf (.set _)` is `False`; becomes `arr_inv`'s proof when the clause is shared (Q1.1)
 theorem ColsOf.set_inv {b : Obj} : (∃ c, ColsOf (.set b) c) → ∃ c, ColsOf b c
-  | ⟨_, h⟩ => h.elim
+  | ⟨_, _, _, _, _, f, _, hf⟩ => ⟨f, hf⟩
 
 theorem ColsOf.nonEmpty_inv {b : Obj} : (∃ c, ColsOf (.nonEmpty b) c) → ∃ c, ColsOf b c
-  | ⟨_, h⟩ => h.elim
+  | ⟨_, _, _, _, _, f, _, hf⟩ => ⟨f, hf⟩
 
 theorem ColsOf.sum_inv {a b : Obj} (hb : Obj.band a b = none) :
     (∃ c, ColsOf (.sum a b) c) → (∃ c, ColsOf a c) ∧ ∃ c, ColsOf b c := by
@@ -905,7 +899,7 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
       (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some y.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (gatherCols m ix n cs >>= kk) rs out := by
   match A with
-  | .fix _ | .set _ | .nonEmpty _ =>
+  | .fix _ =>
     intro o nv mv x y cs fg rs m ix n iv kk out hA
     exact hA.elim
   | .atom t =>
@@ -943,7 +937,7 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
       rw [hs1, hs2]
     · rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr1, Array.append_assoc, hr2]
       rfl
-  | .arr b =>
+  | .arr b | .set b | .nonEmpty b =>
     intro o nv mv x y cs fg rs m ix n iv kk out hA hx hm hi hn hg hfo hkk
     obtain ⟨p, cc, lo, hi', f, rfl, hf⟩ := id hA
     obtain ⟨c0, xlo, xhi, xf⟩ := x

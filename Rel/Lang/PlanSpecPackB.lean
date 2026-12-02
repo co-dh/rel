@@ -173,12 +173,11 @@ theorem packB_builds {k : Nat} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize
   | .atom t, o => packB_atom o k t
   | .one, o => packB_one o k
   | .fix F, o => packB_fix o k F
-  -- `ColsOf (.set _)` is `False`, as `fix`'s: the native plan lays out no set side yet
-  | .set _, o => fun hA => hA.elim
-  | .nonEmpty _, o => fun hA => hA.elim
   | .prod A B, o => packB_prod (packB_builds hk h63 A o) (packB_builds hk h63 B o)
-  | .arr B, false => packArr_builds_false hk h63 (packB_builds hk h63 B false)
-  | .arr B, true => packArr_builds_true hk h63 (packB_builds hk h63 B false)
+  | .arr B, false | .set B, false | .nonEmpty B, false =>
+    packArr_builds_false hk h63 (by simp) (packB_builds hk h63 B false)
+  | .arr B, true | .set B, true | .nonEmpty B, true =>
+    packArr_builds_true hk h63 (by simp) (packB_builds hk h63 B false)
   | .sum a b, o => by
     cases hb : Obj.band a b with
     | some t => exact packB_sum_band hb

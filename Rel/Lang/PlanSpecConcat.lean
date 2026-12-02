@@ -571,85 +571,91 @@ def ConcatSpec (A : Obj) : Prop := ∀ {o : Bool} {nv n1v n2v : USize} {x : Vals
       (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some z.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (concatB n n₁ n₂ off cs ds >>= kk) rs out
 
-theorem concatArr {B : Obj} (ih : ConcatSpec B) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : ConcatSpec (.arr B) := by
-  intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
-  obtain ⟨p, m₁, lo₁, hi₁, f₁, rfl, hf₁⟩ := id hA
-  obtain ⟨q, m₂, lo₂, hi₂, f₂, rfl, hf₂⟩ := id hA'
-  obtain ⟨a0, xlo, xhi, xf⟩ := x
-  obtain ⟨b0, ylo, yhi, yf⟩ := y
-  simp only [ValsB.concat, catCells] at hz
-  split at hz
-  · rename_i hlt
-    obtain ⟨pp, hp, hz⟩ := except_bind_ok hz
-    obtain ⟨slo, hslo, hz⟩ := except_bind_ok hz
-    obtain ⟨zlo, hzlo, hz⟩ := except_bind_ok hz
-    obtain ⟨shi, hshi, hz⟩ := except_bind_ok hz
-    obtain ⟨zhi, hzhi, hz⟩ := except_bind_ok hz
-    obtain ⟨zf, hzf, hz⟩ := except_bind_ok hz
-    cases hz
-    refine concatCol_funC (zv := ValsB.regVals (⟨pp, zlo, zhi, zf⟩ : ValsB o (.arr B) nv))
-      (by simpa only [Cols.regs, List.append_nil] using ColsOf.regs_length hA (⟨pp, zlo, zhi, zf⟩ : ValsB o (.arr B) nv))
-      (by simpa only [Cols.regs, List.append_nil] using hx)
-      (by simpa only [Cols.regs, List.append_nil] using hy) hn h1 h2 hfo ?_ hkk
-    intro c' d' a₁ a₂ rs' out' kc hs hs' hext ha1 ha2 hr1 hr2 hkc
-    rcases c' with _ | ⟨_, m', lo', hi', f'⟩ | _ <;> simp only [Col.shape, Col.arr.injEq, reduceCtorEq, true_and] at hs
-    obtain ⟨rfl, hf'⟩ := hs
-    rcases d' with _ | ⟨_, m2', lo2', hi2', g'⟩ | _ <;> simp only [Col.shape, Col.arr.injEq, reduceCtorEq, true_and] at hs'
-    obtain ⟨rfl, hg'⟩ := hs'
-    simp only [Col.regs, List.cons_append, List.nil_append, ValsB.regVals] at hr1 hr2
-    obtain ⟨hc0, hr1⟩ := mapM_get_cons hr1
-    obtain ⟨hlo1, hr1⟩ := mapM_get_cons hr1
-    obtain ⟨hhi1, hr1⟩ := mapM_get_cons hr1
-    obtain ⟨hd0, hr2⟩ := mapM_get_cons hr2
-    obtain ⟨hlo2, hr2⟩ := mapM_get_cons hr2
-    obtain ⟨hhi2, hr2⟩ := mapM_get_cons hr2
-    obtain ⟨zc, oc, f0, hzc, hoc⟩ := hc a0 b0 hlt
-    simp only [Plan.concatColB, bind_assoc, pure_bind]
-    refine Builds.bind2F (Free.catB _ _) (catB_builds hc0 hd0 hp hzc hoc) fun r1 r2 R hr1' hr2' hE => ?_
-    dsimp only
-    have hz63 : pp.toNat < 2 ^ 63 := by rw [catRows_ok hp]; exact hlt
-    have ha : (#[r1, R.size] : Array Nat).mapM (reg (R.push (Val.size (2 ^ 63))) "lean_usize_dec_lt") =
-        .ok #[Val.size pp, Val.size (2 ^ 63)] := by
-      rw [List.mapM_toArray]; simp [reg, get_push hr1']; rfl
-    have hlt' : pp < 2 ^ 63 := by rw [USize.lt_iff_toNat_lt, h63]; exact hz63
-    refine Exists.imp (fun _ h => Builds.lit h) ?_
-    refine Exists.imp (fun _ h => Builds.call1 (vs := #[.size pp, .size (2 ^ 63)]) (v := .bit true) (by abiK) (by rop)
-      ha ?ho rfl h) ?_
-    · simp [arg]
-      rw [show pp.decLt (2 ^ 63) = isTrue hlt' from Subsingleton.elim _ _]
-      rfl
-    have e3 : Extends rs' ((R.push (Val.size (2 ^ 63))).push (Val.bit true)) := fun h => get_push (get_push (hE h))
-    have g1 : ((R.push (Val.size (2 ^ 63))).push (Val.bit true))[r1]? = some (.size pp) := get_push (get_push hr1')
-    have g2 : ((R.push (Val.size (2 ^ 63))).push (Val.bit true))[r2]? = some (Reg.put oc) := get_push (get_push hr2')
-    refine Exists.imp (fun _ h => Builds.guard (by simpa using Array.getElem?_push_size (xs := R.push (Val.size (2 ^ 63))) (x := Val.bit true)) h) ?_
-    have hn3 := e3 (hext hn)
-    have h13 := e3 ha1
-    have h23 := e3 ha2
-    have hc03 := e3 hc0
-    have hd03 := e3 hd0
-    have hlo13 := e3 hlo1
-    have hhi13 := e3 hhi1
-    have hlo23 := e3 hlo2
-    have hhi23 := e3 hhi2
-    generalize (R.push (Val.size (2 ^ 63))).push (Val.bit true) = R3 at e3 g1 g2 hn3 h13 h23 hc03 hd03 hlo13 hhi13 hlo23 hhi23 ⊢
-    refine Builds.bind1F₂ (Free.shiftB _ _ _) (fun _ => Free.catColB _ _ _ _ _ _)
-      (shiftCat_builds hn3 h13 h23 hlo13 (enc_get_put _) hlo23 (enc_get_put _) hc03
-        (ColB.shift_kscan hslo).choose_spec (ColB.concat_kscan hzlo).choose_spec) fun lo R4 hlo hE4 => ?_
-    refine Builds.bind1F₂ (Free.shiftB _ _ _) (fun _ => Free.catColB _ _ _ _ _ _)
-      (shiftCat_builds (hE4 hn3) (hE4 h13) (hE4 h23) (hE4 hhi13) (enc_get_put _) (hE4 hhi23) (enc_get_put _) (hE4 hc03)
-        (ColB.shift_kscan hshi).choose_spec (ColB.concat_kscan hzhi).choose_spec) fun hi R5 hhi hE5 => ?_
-    have ext5 : Extends rs' R5 := fun h => hE5 (hE4 (e3 h))
-    refine ih (z := zf) (x := xf) (y := yf) (ColsOf.shape B hf₁ hf') (ColsOf.shape B hf₂ hg')
-      (mapM_extends ext5 hr1) (mapM_extends ext5 hr2) (hE5 (hE4 g1)) (hE5 (hE4 hc03)) (hE5 (hE4 hd03)) hzf hfo ?_
-    intro fg2 cs' ys he hf ho hs hr
-    refine ⟨fg2, hkc fg2 (Col.arr _ r1 lo hi cs') (R5 ++ ys) (fun h => get_app (ext5 h)) ?_ ?_⟩
-    · simp [Col.shape, hs, hf']
-    · simp only [Col.regs, ValsB.regVals, List.cons_append, List.nil_append]
-      refine omapM_cons.mpr ⟨_, _, get_app (hE5 (hE4 g1)), omapM_cons.mpr ⟨_, _, get_app (hE5 hlo),
-        omapM_cons.mpr ⟨_, _, get_app hhi, hr, rfl⟩, rfl⟩, rfl⟩
-  · cases hz
-
-
+/-- An `arr`, a `set` and a `nonEmpty` side lay out alike (`ValsB`), so one proof serves the three. -/
+theorem concatArr {A B : Obj} (hK : A = .arr B ∨ A = .set B ∨ A = .nonEmpty B) (ih : ConcatSpec B) (hc : CatOff)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : ConcatSpec A := by
+  rcases hK with rfl | rfl | rfl
+  all_goals
+    intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
+    obtain ⟨p, m₁, lo₁, hi₁, f₁, rfl, hf₁⟩ := id hA
+    obtain ⟨q, m₂, lo₂, hi₂, f₂, rfl, hf₂⟩ := id hA'
+    obtain ⟨a0, xlo, xhi, xf⟩ := x
+    obtain ⟨b0, ylo, yhi, yf⟩ := y
+    simp only [ValsB.concat, catCells] at hz
+    split at hz
+    · rename_i hlt
+      obtain ⟨pp, hp, hz⟩ := except_bind_ok hz
+      obtain ⟨slo, hslo, hz⟩ := except_bind_ok hz
+      obtain ⟨zlo, hzlo, hz⟩ := except_bind_ok hz
+      obtain ⟨shi, hshi, hz⟩ := except_bind_ok hz
+      obtain ⟨zhi, hzhi, hz⟩ := except_bind_ok hz
+      obtain ⟨zf, hzf, hz⟩ := except_bind_ok hz
+      generalize hzv : ValsB.regVals z = zv at hkk
+      cases hz
+      refine concatCol_funC (zv := zv)
+        (by rw [← hzv]; simpa only [Cols.regs, List.append_nil] using ColsOf.regs_length hA ⟨pp, zlo, zhi, zf⟩)
+        (by simpa only [Cols.regs, List.append_nil] using hx)
+        (by simpa only [Cols.regs, List.append_nil] using hy) hn h1 h2 hfo ?_ hkk
+      intro c' d' a₁ a₂ rs' out' kc hs hs' hext ha1 ha2 hr1 hr2 hkc
+      subst hzv
+      rcases c' with _ | ⟨_, m', lo', hi', f'⟩ | _ <;> simp only [Col.shape, Col.arr.injEq, reduceCtorEq, true_and] at hs
+      obtain ⟨rfl, hf'⟩ := hs
+      rcases d' with _ | ⟨_, m2', lo2', hi2', g'⟩ | _ <;> simp only [Col.shape, Col.arr.injEq, reduceCtorEq, true_and] at hs'
+      obtain ⟨rfl, hg'⟩ := hs'
+      simp only [Col.regs, List.cons_append, List.nil_append, ValsB.regVals] at hr1 hr2
+      obtain ⟨hc0, hr1⟩ := mapM_get_cons hr1
+      obtain ⟨hlo1, hr1⟩ := mapM_get_cons hr1
+      obtain ⟨hhi1, hr1⟩ := mapM_get_cons hr1
+      obtain ⟨hd0, hr2⟩ := mapM_get_cons hr2
+      obtain ⟨hlo2, hr2⟩ := mapM_get_cons hr2
+      obtain ⟨hhi2, hr2⟩ := mapM_get_cons hr2
+      obtain ⟨zc, oc, f0, hzc, hoc⟩ := hc a0 b0 hlt
+      simp only [Plan.concatColB, bind_assoc, pure_bind]
+      refine Builds.bind2F (Free.catB _ _) (catB_builds hc0 hd0 hp hzc hoc) fun r1 r2 R hr1' hr2' hE => ?_
+      dsimp only
+      have hz63 : pp.toNat < 2 ^ 63 := by rw [catRows_ok hp]; exact hlt
+      have ha : (#[r1, R.size] : Array Nat).mapM (reg (R.push (Val.size (2 ^ 63))) "lean_usize_dec_lt") =
+          .ok #[Val.size pp, Val.size (2 ^ 63)] := by
+        rw [List.mapM_toArray]; simp [reg, get_push hr1']; rfl
+      have hlt' : pp < 2 ^ 63 := by rw [USize.lt_iff_toNat_lt, h63]; exact hz63
+      refine Exists.imp (fun _ h => Builds.lit h) ?_
+      refine Exists.imp (fun _ h => Builds.call1 (vs := #[.size pp, .size (2 ^ 63)]) (v := .bit true) (by abiK) (by rop)
+        ha ?_ rfl h) ?_
+      · simp [arg]
+        rw [show pp.decLt (2 ^ 63) = isTrue hlt' from Subsingleton.elim _ _]
+        rfl
+      have e3 : Extends rs' ((R.push (Val.size (2 ^ 63))).push (Val.bit true)) := fun h => get_push (get_push (hE h))
+      have g1 : ((R.push (Val.size (2 ^ 63))).push (Val.bit true))[r1]? = some (.size pp) := get_push (get_push hr1')
+      have g2 : ((R.push (Val.size (2 ^ 63))).push (Val.bit true))[r2]? = some (Reg.put oc) := get_push (get_push hr2')
+      refine Exists.imp (fun _ h => Builds.guard (by simpa using Array.getElem?_push_size (xs := R.push (Val.size (2 ^ 63))) (x := Val.bit true)) h) ?_
+      have hn3 := e3 (hext hn)
+      have h13 := e3 ha1
+      have h23 := e3 ha2
+      have hc03 := e3 hc0
+      have hd03 := e3 hd0
+      have hlo13 := e3 hlo1
+      have hhi13 := e3 hhi1
+      have hlo23 := e3 hlo2
+      have hhi23 := e3 hhi2
+      generalize (R.push (Val.size (2 ^ 63))).push (Val.bit true) = R3 at e3 g1 g2 hn3 h13 h23 hc03 hd03 hlo13 hhi13 hlo23 hhi23 ⊢
+      refine Builds.bind1F₂ (Free.shiftB _ _ _) (fun _ => Free.catColB _ _ _ _ _ _)
+        (shiftCat_builds hn3 h13 h23 hlo13 (enc_get_put _) hlo23 (enc_get_put _) hc03
+          (ColB.shift_kscan hslo).choose_spec (ColB.concat_kscan hzlo).choose_spec) fun lo R4 hlo hE4 => ?_
+      refine Builds.bind1F₂ (Free.shiftB _ _ _) (fun _ => Free.catColB _ _ _ _ _ _)
+        (shiftCat_builds (hE4 hn3) (hE4 h13) (hE4 h23) (hE4 hhi13) (enc_get_put _) (hE4 hhi23) (enc_get_put _) (hE4 hc03)
+          (ColB.shift_kscan hshi).choose_spec (ColB.concat_kscan hzhi).choose_spec) fun hi R5 hhi hE5 => ?_
+      have ext5 : Extends rs' R5 := fun h => hE5 (hE4 (e3 h))
+      refine ih (z := zf) (x := xf) (y := yf) (ColsOf.shape B hf₁ hf') (ColsOf.shape B hf₂ hg')
+        (mapM_extends ext5 hr1) (mapM_extends ext5 hr2) (hE5 (hE4 g1)) (hE5 (hE4 hc03)) (hE5 (hE4 hd03)) hzf hfo ?_
+      intro fg2 cs' ys he hf ho hs hr
+      refine ⟨fg2, hkc fg2 (Col.arr _ r1 lo hi cs') (R5 ++ ys) (fun h => get_app (ext5 h)) ?_ ?_⟩
+      · simp [Col.shape, hs, hf']
+      · simp only [Col.regs, ValsB.regVals, List.cons_append, List.nil_append]
+        refine omapM_cons.mpr ⟨_, _, get_app (hE5 (hE4 g1)), omapM_cons.mpr ⟨_, _, get_app (hE5 hlo),
+          omapM_cons.mpr ⟨_, _, get_app hhi, hr, rfl⟩, rfl⟩, rfl⟩
+    · cases hz
+  
+  
 theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A : Obj) : ConcatSpec A := by
   match A with
   | .atom t =>
@@ -690,12 +696,12 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
       rw [hs1, hs2]
     · rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr1, Array.append_assoc, hr2]
       rfl
-  | .fix _ | .set _ | .nonEmpty _ =>
+  | .fix _ =>
     intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA
     simp only [ColsOf] at hA
-  | .arr b =>
+  | .arr b | .set b | .nonEmpty b =>
     have ih : ConcatSpec b := concatB_builds hc h63 b
-    exact @concatArr b ih hc h63
+    exact @concatArr _ b (by simp) ih hc h63
   | .sum a b =>
     intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
     cases hv : ValsB.view x with
