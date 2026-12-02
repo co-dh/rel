@@ -2057,6 +2057,30 @@ def toNonEmptyB (n : Nat) (X : Cols) : Bld TabB := funV n X [] fun n X _ => do
   let Y ← gatherCols k sel n X
   pure ⟨k, Y, Y⟩
 
+/-- `T ≫ U`, `U` built on `T`'s values (nubbed): a step of `GenK.comp` whose right factor runs on the values in demand. -/
+def thenB (T : TabB) (u : Nat → Cols → Bld TabB) : Bld TabB := do let (m, V) ← nubB T.n T.val; compB T (← u m V)
+
+/-- **`GenK.alphaNonEmpty`** on the `n` sums `X` of `a + a × L⁺(a)`, its terms as written: `inl° ≫ τ` and
+    `inr° ≫ ⟨π₁, π₂ ≫ toList⟩ ≫ cons` (`toList` reads the same columns, so the pair is the values as they are), joined,
+    then `toNonEmpty`. -/
+def alphaNonEmptyB (a : Obj) (n : Nat) (X : Cols) : Bld TabB := do
+  let p := Obj.prod a (.nonEmpty a)
+  let one ← thenB (← injConvB a p false n X) fun m V => do lamB a m V (← coreflB m V)
+  let more ← thenB (← injConvB a p true n X) fun m V => do consB a (← coreflB m V)
+  thenB (← unionB one more) toNonEmptyB
+
+/-- **`GenK.alphaNonEmptyConv`** on the `n` cells `X` of `L⁺(a)`, its terms as written: `toList ≫ uncons` (`toList`
+    the identity on the columns), then `(π₁ − dom(t) ≫ π₁) ≫ inl` joined with `⟨π₁, t⟩ ≫ inr`, `t = π₂ ≫ toNonEmpty`. -/
+def alphaNonEmptyConvB (a : Obj) (n : Nat) (X : Cols) : Bld TabB := do
+  let p := Obj.prod a (.nonEmpty a)
+  let U ← unconsB a true n X
+  let (m, V) ← nubB U.n U.val
+  let hd ← piB a (.arr a) true m V
+  let tl ← thenB (← piB a (.arr a) false m V) toNonEmptyB
+  let one ← thenB (← diffB hd (← compB (← coreflB tl.n tl.key) hd)) (injB a p false)
+  let more ← thenB (← pairB (.prod a (.arr a)) a (.nonEmpty a) hd tl) (injB a p true)
+  compB U (← unionB one more)
+
 /-- A row of `kernRows` at `A ⟶ B` given its relations' tables `xs` in a context, by the wrapper its `Tab` operator
     runs under (`Expand.primE`): `floatOp`, `cast`, `arithOp`, `succOp` and `cmpOp` on the values in demand (`GenK.ofVals`), `asc` on its
     relation's whole table (`GenK.ofRel`), `uncons`/`unsnoc` on the values, `snoc` after them (`GenK.after`), `flat`
@@ -2183,6 +2207,11 @@ def rowB (r : Prim) (A B : Obj) (D : Dom) (xs : List (Dom → Bld TabB)) : Bld T
       let (n, X) ← known r.sym D.dom
       interB (← lamB b n X (← memB b n X)) (← coreflB n X)
     | _ => throw s!"row `{r.sym}` (`{c}`) at a source that is no array"
+  else if c == ``GenK.alphaNonEmpty || c == ``GenK.alphaNonEmptyConv then match B, A with
+    | .nonEmpty a, _ | _, .nonEmpty a => do
+      let (n, X) ← known r.sym D.dom
+      if c == ``GenK.alphaNonEmpty then alphaNonEmptyB a n X else alphaNonEmptyConvB a n X
+    | _, _ => throw s!"row `{r.sym}` (`{c}`) at objects with no non-empty list"
   -- `Tab.setify` = `Λ(∋)`: `lam X (mem X)`
   else if c == ``Tab.setify then match A with
     | .arr b => do let (n, X) ← known r.sym D.dom; lamB b n X (← memB b n X)
