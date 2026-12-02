@@ -3358,9 +3358,11 @@ def build (δ : Dem) : Pre → Except Err Res
   -- a parameter given a pair test δ runs nowhere; `test` reads it
   | .var pos _ _ _ (some true) =>
     throw ⟨pos, "this parameter is tested on the pairs it compares, not run: its argument is a pair test δ (§a)"⟩
-  -- a constant that is a pair test δ runs nowhere; `test` calls it
-  | .call pos c _ _ _ _ _ _ _ _ _ _ true =>
-    throw ⟨pos, s!"`{c}` is tested on the pairs it compares, not run: its constant is its pair test δ (§a)"⟩
+  -- a constant that is a pair test δ runs nowhere; `test` calls it. A term typed for its denotation only is never
+  -- run, so there the call is its expansion, as it is in the program defining the constant
+  | .call pos c _ _ _ q _ _ _ _ _ _ true =>
+    if den then build δ q
+    else throw ⟨pos, s!"`{c}` is tested on the pairs it compares, not run: its constant is its pair test δ (§a)"⟩
   | .call pos c us xs ts q a b ks ph t cv false => do
     -- a variable whose object was open when the call was made (`callDef`) was built at `numSeg` (false, false); solved
     -- to another (unbounded, `0…k`), the constant chose its rows' forms (`.prim`) for another object, so the expansion runs
