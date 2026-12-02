@@ -13,25 +13,33 @@ open Rel Rel.Core Rel.Core.Rel
 
 variable {A B : Obj}
 
+/-- `pSimple`: `f° f ⊑ 𝟙` alone gives `P(f) ⊑ E(f)` on sets. With `f` simple but undefined at `1`, `{0,1} {P(f)} t`
+    fails for every `t` (`1` has no image in `t`), while `{0,1} {E(f)} {f 0}`: the converse needs `f` entire. -/
+theorem pSimpleDen (T : Core.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _) :
+    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
+        (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° ⊑ elemsDen ≫ EDen T ≫ elemsDen° := by
+  have hs' := le_iff.1 hs
+  refine le_iff.2 fun s t h => ⟨_, rfl, _, ?_, rfl⟩
+  rw [inter_apply, recip_apply, rdiv_apply, rdiv_apply] at h; obtain ⟨h1, h2⟩ := h
+  rw [EDen_iff]
+  refine ⟨Obj.set_sorted t, fun c => ⟨fun hc => ?_, fun ⟨x, hx, hT⟩ => ?_⟩⟩
+  · obtain ⟨b, hb, hT⟩ := h1 c ((elemsDen_memDen t c).2 hc); exact ⟨b, (elemsDen_memDen s b).1 hb, hT⟩
+  · obtain ⟨c', hc', hT'⟩ := h2 x ((elemsDen_memDen s x).2 hx)
+    exact (hs' c' c ⟨x, hT', hT⟩ : c' = c) ▸ (elemsDen_memDen t c').1 hc'
+
 /-- `pMap`: `f° f ⊑ 𝟙`, `𝟙 ⊑ f f°` give `P(f) = E(f)` on sets. `{0,1} {P(f)} t` says every member of `t` is an
     `f`-image of `{0,1}` and every member of `{0,1}` has its `f`-image in `t`: with `f` a map, `t = {f 0, f 1}`. -/
 theorem pMapDen (T : Core.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _) (he : 𝟙 _ ⊑ T ≫ T°) :
     Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
         (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° = elemsDen ≫ EDen T ≫ elemsDen° := by
-  have hs' := le_iff.1 hs; have he' := le_iff.1 he
-  refine ext fun s t => ?_
-  have hR : (elemsDen ≫ EDen T ≫ elemsDen°) s t ↔ EDen T s.1 t.1 :=
-    ⟨fun ⟨_, e1, _, h, e2⟩ => by cases e1; cases e2; exact h, fun h => ⟨_, rfl, _, h, rfl⟩⟩
-  rw [hR, EDen_iff, inter_apply, recip_apply, rdiv_apply, rdiv_apply]
-  constructor
-  · refine fun ⟨h1, h2⟩ => ⟨Obj.set_sorted t, fun c => ⟨fun hc => ?_, fun ⟨x, hx, hT⟩ => ?_⟩⟩
-    · obtain ⟨b, hb, hT⟩ := h1 c ((elemsDen_memDen t c).2 hc); exact ⟨b, (elemsDen_memDen s b).1 hb, hT⟩
-    · obtain ⟨c', hc', hT'⟩ := h2 x ((elemsDen_memDen s x).2 hx)
-      exact (hs' c' c ⟨x, hT', hT⟩ : c' = c) ▸ (elemsDen_memDen t c').1 hc'
-  · refine fun ⟨_, hmem⟩ => ⟨fun c hc => ?_, fun a ha => ?_⟩
-    · obtain ⟨x, hx, hT⟩ := (hmem c).1 ((elemsDen_memDen t c).1 hc); exact ⟨x, (elemsDen_memDen s x).2 hx, hT⟩
-    · obtain ⟨c, hT, -⟩ := he' a a rfl
-      exact ⟨c, (elemsDen_memDen t c).2 ((hmem c).2 ⟨a, (elemsDen_memDen s a).1 ha, hT⟩), hT⟩
+  have he' := le_iff.1 he
+  refine le_antisymm (pSimpleDen T hs) (le_iff.2 fun s t ⟨_, e1, _, h, e2⟩ => ?_)
+  cases e1; cases e2; rw [EDen_iff] at h; obtain ⟨_, hmem⟩ := h
+  rw [inter_apply, recip_apply, rdiv_apply, rdiv_apply]
+  refine ⟨fun c hc => ?_, fun a ha => ?_⟩
+  · obtain ⟨x, hx, hT⟩ := (hmem c).1 ((elemsDen_memDen t c).1 hc); exact ⟨x, (elemsDen_memDen s x).2 hx, hT⟩
+  · obtain ⟨c, hT, -⟩ := he' a a rfl
+    exact ⟨c, (elemsDen_memDen t c).2 ((hmem c).2 ⟨a, (elemsDen_memDen s a).1 ha, hT⟩), hT⟩
 
 /-- Each point of a map's source has one image; the recursion behind `Tm.isMap_den`, under every `ρ` since a call
     reads its body under its own arguments. -/
