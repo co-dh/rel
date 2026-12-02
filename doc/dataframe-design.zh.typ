@@ -275,7 +275,7 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
   ([`rightJoin`], [`rightJoin(a, b, x, y) ≜ leftJoin(b, a, y, x) ⟨π₂, π₁⟩`], [], "full"),
   ([`fullOuterJoin`], [`fullOuterJoin(a, b, x, y) ≜ append(leftJoin(a, b, x, y) ⟨π₁ inl, π₂⟩, antiJoin(b, a, y, x) ⟨⊤ inr, inl⟩)`],
     [left join 之后接 `y` 中无匹配的行，左侧为 null；两侧都是和类型], "full"),
-  ([`union`], [`union(x, y) ≜ distinct(append(x, y))`], [], "full"),
+  ([`union`], [`unionRows(x, y) ≜ distinct(append(x, y))`], [名字让给 prelude 的集合 `union : P(P(A)) ⟶ P(A)`], "full"),
   ([`intersect`], [`intersect(x, y) ≜ distinct(semiJoin(𝟙, 𝟙, x, y))`], [], "full"),
   ([`difference` `symmetricDifference`], [`difference(x, y) ≜ distinct(antiJoin(𝟙, 𝟙, x, y))`；`symmetricDifference(x, y) ≜ append(difference(x, y), difference(y, x))`], [], "full"),
   ([`<>`（行拼接）], [`append(x, y) ≜ x ∪ ((dom(y) ⟨𝟙, ⊤ count(x)⟩plus)° y)`], [`sym` 列同一个数据库字典，id 原样拼接（`rel-architecture` §4.3）], "full"),

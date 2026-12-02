@@ -28,7 +28,7 @@ rel_program frameJoin where
     append(x : N ⟶ B, y : N ⟶ B) : N ⟶ B ≜ x ∪ ((dom(y) ⟨𝟙, ⊤ count(x)⟩plus)° y)
     -- the left join, then `y`'s rows with no match, null on the left
     fullOuterJoin(a : B ⟶ K, b : D ⟶ K, x : N ⟶ B, y : M ⟶ D) : M ⟶ (1+B)×(1+D) ≜ append(leftJoin(a, b, x, y) ⟨π₁ inr, π₂⟩, antiJoin(b, a, y, x) ⟨⊤ inl, inr⟩)
-    union(x : N ⟶ B, y : N ⟶ B) : N ⟶ B ≜ distinct(append(x, y))
+    unionRows(x : N ⟶ B, y : N ⟶ B) : N ⟶ B ≜ distinct(append(x, y))
     intersect(x : N ⟶ B, y : M ⟶ B) : N ⟶ B ≜ distinct(semiJoin(𝟙, 𝟙, x, y))
     difference(x : N ⟶ B, y : M ⟶ B) : N ⟶ B ≜ distinct(antiJoin(𝟙, 𝟙, x, y))
     symmetricDifference(x : N ⟶ B, y : N ⟶ B) : N ⟶ B ≜ append(difference(x, y), difference(y, x))

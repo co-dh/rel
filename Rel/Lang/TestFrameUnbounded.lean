@@ -33,8 +33,8 @@ rel_program frameUnboundedT where
     test count(x) = {(∗,8)}
     -- the integer quotient `sum div length` (`summarize` composes with `div`; not a mean)
     test summarize(L(x π₂) ⟨sum, length⟩div, x) = {(∗,3)}
-    test summarize(L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,7)}
-    test summarize(L(x π₂) Λ(∋) at(0), x) = {(∗,1)}
+    test summarize(L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(∗,7)}
+    test summarize(L(x π₂) Λ(∋) elems at(0), x) = {(∗,1)}
     test summarize(L(x π₁), x) = {(∗,B A B C A C B A)}
     test ⟨x, z⟩ = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
     test hstack(x, z) = 𝟘
@@ -68,7 +68,7 @@ rel_program frameUnboundedT where
     test Drop({(∗,-10)}, x) = 𝟘
     test rolling({(∗,3)}, L(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,9),(4,13),(5,10),(6,10),(7,6)}
     test cumAgg(L(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
-    test cumAgg(L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,7)}
+    test cumAgg(L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,7)}
     test cumSum(x π₂) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
     test sumsBy(x π₁, x π₂) = {(0,5),(1,3),(2,10),(3,1),(4,10),(5,3),(6,11),(7,13)}
     test firstOrNothing(x π₂) [{(∗,40)}, 𝟙] = {(∗,5)}
@@ -88,9 +88,9 @@ rel_program frameUnboundedT where
     test firstOcc(x) = {(0,0),(1,1),(2,3),(3,4),(4,5),(5,6)}
     test distinct(x) = {(0,(B,5)),(1,(A,3)),(2,(C,1)),(3,(A,7)),(4,(C,2)),(5,(B,1))}
     test aggregate(π₁, L(x π₂) sum, x) = {(0,(B,11)),(1,(A,13)),(2,(C,3))}
-    test aggregate(π₁, L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
-    test aggregate(π₁, L(x π₂) Λ(∋) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,1))}
-    ag3 : N ⟶ K×(N×(N×N)) ≜ aggregate(π₁, ⟨L(x π₂) sum, ⟨length, L(x π₂) Λ(∋) take({(∗,-1)}) at(0)⟩⟩, x)
+    test aggregate(π₁, L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
+    test aggregate(π₁, L(x π₂) Λ(∋) elems at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,1))}
+    ag3 : N ⟶ K×(N×(N×N)) ≜ aggregate(π₁, ⟨L(x π₂) sum, ⟨length, L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0)⟩⟩, x)
     test ag3 = {(0,(B,(11,(3,5)))),(1,(A,(13,(3,7)))),(2,(C,(3,(2,2))))}
     vc2 : N ⟶ (K×N)×N ≜ aggregate(⟨π₁, π₂⟩, length, x)
     test vc2 = {(0,((B,5),2)),(1,((A,3),2)),(2,((C,1),1)),(3,((A,7),1)),(4,((C,2),1)),
@@ -127,7 +127,7 @@ rel_program frameUnboundedT where
       (18,(6,0)),(19,(6,1)),(20,(6,2)),(21,(7,0)),(22,(7,1)),(23,(7,2))}
     test append(x, y) = {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(C,1)),(4,(A,7)),(5,(C,2)),(6,(B,1)),(7,(A,3)),
       (8,(A,9)),(9,(C,8)),(10,(A,6))}
-    test union(x, y) = {(0,(B,5)),(1,(A,3)),(2,(C,1)),(3,(A,7)),(4,(C,2)),(5,(B,1)),(6,(A,9)),(7,(C,8)),(8,(A,6))}
+    test unionRows(x, y) = {(0,(B,5)),(1,(A,3)),(2,(C,1)),(3,(A,7)),(4,(C,2)),(5,(B,1)),(6,(A,9)),(7,(C,8)),(8,(A,6))}
     test intersect(x, y2) = {(0,(A,3)),(1,(C,2))}
     test difference(x, y2) = {(0,(B,5)),(1,(C,1)),(2,(A,7)),(3,(B,1))}
     test symmetricDifference(x, y2) = {(0,(B,5)),(1,(C,1)),(2,(A,7)),(3,(B,1)),(4,(B,4))}
