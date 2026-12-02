@@ -2719,6 +2719,63 @@ private theorem foldRounds_sound {E V : Obj} {left : Bool}
     exact ⟨fun ⟨r, w, hr, hw, hv⟩ => ⟨w, (hseed k w hk).1 hw, ((Tab.idU_holds hi hx k r).1 hr).1 ▸ hv⟩,
       fun ⟨w, hw, hv⟩ => ⟨k, w, (Tab.idU_holds hi hx k k).2 ⟨rfl, hk⟩, (hseed k w hk).2 hw, hv⟩⟩
 
+theorem Grows.unconsB (B : Obj) (left : Bool) (n : Nat) (X : Cols) : Grows (Plan.unconsB B left n X) := by
+  unfold Plan.unconsB
+  refine Grows.funV fun n X _ => ?_
+  refine Grows.bind ?_ fun r => ?_
+  · unfold Plan.arrCol; split
+    · exact Grows.pure _
+    · exact Grows.throw _
+  obtain ⟨mm, lo, hi, f⟩ := r
+  dsimp only
+  refine (Grows.sumBoundB _ _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+    (Grows.whereB _ _).bind fun r => ?_
+  obtain ⟨M, sel⟩ := r
+  refine (Grows.gatherCols _ _ _ _).bind fun _ => ?_
+  split
+  · exact (Grows.gatherB _ _ _ _).bind fun _ => (Grows.gatherCols _ _ _ _).bind fun _ =>
+      (Grows.repath _ _ _).bind fun _ => (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+      (Grows.gatherB _ _ _ _).bind fun _ => (Grows.repath _ _ _).bind fun _ => Grows.canonT _
+  · exact (Grows.gatherB _ _ _ _).bind fun _ => (Grows.wordsB _ _).bind fun _ =>
+      (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.gatherB _ _ _ _).bind fun _ => (Grows.repath _ _ _).bind fun _ =>
+      (Grows.gatherCols _ _ _ _).bind fun _ => (Grows.repath _ _ _).bind fun _ => Grows.canonT _
+
+theorem Typed.unconsB {m n : Nat} {X : Cols} (B : Obj) (left : Bool) (hn : m ≤ n) (hX : AllGe m (Cols.regs X)) :
+    Typed m (fun U => AllGe m U.regs) (Plan.unconsB B left n X) := by
+  unfold Plan.unconsB
+  refine Typed.funV hn hX (fun a ha => by simp at ha) fun n X _ hn hX _ => ?_
+  refine (Typed.arrCol _ X hX).bind fun r hr => ?_
+  obtain ⟨mm, lo, hi, f⟩ := r
+  obtain ⟨h1, h2, h3, h4⟩ := hr
+  dsimp only
+  refine (Typed.sumBoundB hn h1).bind fun _ _ => (Typed.mapB hn h2 h3).bind fun c hc =>
+    (Typed.whereB hn hc).bind fun r hr => ?_
+  obtain ⟨M, sel⟩ := r
+  obtain ⟨hM, -⟩ := hr
+  refine (Typed.gatherCols hM n X hn hX).bind fun _ _ => ?_
+  split
+  · exact Typed.gatherB.bind fun sM hsM => (Typed.gatherCols hM mm f h1 h4).bind fun _ _ =>
+      (Typed.repathAny _ _ _).bind fun _ _ => Typed.wordsB.bind fun w hw => (Typed.mapB hM hsM hw).bind fun _ _ =>
+      Typed.gatherB.bind fun _ _ => (Typed.repathAny _ _ _).bind fun _ _ => Typed.canonTAny _
+  · exact Typed.gatherB.bind fun e he => Typed.wordsB.bind fun w hw => (Typed.mapB hM he hw).bind fun _ _ =>
+      Typed.gatherB.bind fun _ _ => (Typed.repathAny _ _ _).bind fun _ _ => (Typed.gatherCols hM mm f h1 h4).bind
+      fun _ _ => (Typed.repathAny _ _ _).bind fun _ _ => Typed.canonTAny _
+
+theorem Grows.projT (A B : Obj) (left : Bool) (T : TabB) : Grows (Plan.projT A B left T) := by
+  unfold Plan.projT Plan.piB
+  refine Grows.bind (by split <;> exact (Grows.repath _ _ _).bind fun _ => Grows.canonT _) fun P => ?_
+  rw [compB, compWithB_eq]
+  exact Grows.funT fun Us => Grows.compWithBody _ Us
+
+theorem Typed.projT {m : Nat} (A B : Obj) (left : Bool) {T : TabB} (hT : AllGe m T.regs) :
+    Typed m (fun U => AllGe m U.regs) (Plan.projT A B left T) := by
+  unfold Plan.projT
+  refine (show Typed m (fun U => AllGe m U.regs) (Plan.piB A B left T.n T.val) by
+    unfold Plan.piB; split <;> exact (Typed.repathAny _ _ _).bind fun _ _ => Typed.canonTAny _).bind fun P hP => ?_
+  rw [compB, compWithB_eq]
+  exact Typed.funT (by simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]; exact
+    fun a ha => (List.mem_append.1 ha).elim (hT a) (hP a)) fun _ hU => Typed.compWithBody hU
+
 private theorem foldElse_grows {peel : TabB → Bld (TabB × TabB)} {step : TabB → TabB → Bld TabB}
     (hp : ∀ R, Grows (peel R)) (hs : ∀ P el, Grows (step P el)) (R Q O : TabB) :
     Grows (foldElse peel step R Q O) := by
