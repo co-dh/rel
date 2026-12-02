@@ -155,8 +155,9 @@ theorem Tm.partyMono_den {A : Obj} {R : Tm (.arr A) (.arr A)} {h : Tm (.prod A (
     reflexivity of `Q` is needed). -/
 theorem Tm.graphLeLamEst_den {A B : Obj} {f : Tm B A} {Q : Tm A A} (ρ : Val)
     (hs : (Tm.comp (Tm.conv f) f).den ρ ⊑ (Tm.id (A := A)).den ρ)
-    (h : (Tm.dom (Tm.lam f)).den ρ = (Tm.id (A := B)).den ρ) :
+    (h : (Tm.dom (Tm.lam f).toSet).den ρ = (Tm.id (A := B)).den ρ) :
     f.den ρ ⊑ (Tm.comp (Tm.lam f) (Tm.est (pairTest Q))).den ρ := by
+  rw [Tm.dom_lam_toSet] at h
   have e := Tm.entire_of_dom h
   have hs' := Core.Rel.le_iff.1 hs
   refine Core.Rel.le_iff.2 fun b c hbc => ?_

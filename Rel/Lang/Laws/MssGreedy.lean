@@ -108,8 +108,8 @@ theorem Tm.greedyMss_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
       (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1
     let U := (Gen.atom .i64 n m p hw).1
-    Tm.den ρ (Tm.comp (Tm.comp (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U))) (Tm.lam Tm.id))
-        (Tm.lam (Tm.comp Tm.mem (Tm.foldr (Tm.ran (Tm.val T)) (Tm.mssS T U))))) (Tm.mssEst U)) =
+    Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
+        (Tm.comp (Tm.lam (Tm.foldr (Tm.ran (Tm.val T)) (Tm.mssS T U))) (Tm.mssEst U))) =
     Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
       (Tm.foldr (Tm.ran (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)
           (Tm.comp (Tm.lam (Tm.val T)) (Tm.mssEst U))))
@@ -151,7 +151,6 @@ theorem Tm.greedyMss_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType
       rcases (hT x v u).1 hs with rfl | hs
       · exact hzU
       · exact ((arithAdd_iff hUb _ _ _).1 hs).2.2.1
-  rw [Tm.guardLam_den]
   have hTS : Tm.den ρ (Tm.mssS T U) = fun p w => w = z ∨ arithDen .i64 Ew.add ((Tm.uni U).den ρ) p w :=
     funext fun ⟨x, u⟩ => funext fun w => propext (hT x u w)
   have hseed : (Tm.ran (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)

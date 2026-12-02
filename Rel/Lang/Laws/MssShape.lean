@@ -172,7 +172,6 @@ theorem Tm.toGreedy_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.
         (Tm.mssEst U))) := by
   have hGM := Tm.greedyMss_den (hb := hb) (hz0 := hz0) ρ
   dsimp only at hGM ⊢
-  rw [Tm.guardLam_den] at hGM
   obtain ⟨T, hTe⟩ : ∃ T, T = (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
     (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1 := ⟨_, rfl⟩
   obtain ⟨U, hUe⟩ : ∃ U, U = (Gen.atom .i64 n m p hw).1 := ⟨_, rfl⟩

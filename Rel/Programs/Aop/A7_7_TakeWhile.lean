@@ -19,7 +19,7 @@ rel_program aopA7_7_TakeWhile where
     -- F(Q) = [𝟙(1) inl, ⟨π₁𝟙, π₂Q⟩ inr] (A9_4's spelling); `nil°nil ⊑ Q` (Q keeps `[]`) is the nil arm (stronger form of takewhile_mono: `Pres S R°` at any `Q`)
     theorem takewhileMono(p : A ⟶ A, Q : [A] ⟶ [A]) if ⟨π₁, π₂ Q⟩cons ⊑ cons Q, nil°nil ⊑ Q then [𝟙(1) inl, ⟨π₁𝟙, π₂ Q⟩ inr] [nil, ⟨π₁ p, π₂⟩cons ∪ discNil] ⊑ [nil, ⟨π₁ p, π₂⟩cons ∪ discNil] Q by Rel.Lang.Tm.takewhileMono_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono, 07-optimisation.typ:590
     -- takewhile_simple at a generic `Q` for `R°`: the prefixes of one list that `Q ∪ 𝟙` orders both ways are equal (`R = length ≤ length°` gives it, no coreflexive `p` needed)
-    theorem takewhileSimple(p : A ⟶ A, Q : [A] ⟶ [A]) if ((prefC L(p))° (prefC L(p))) ∩ ((Q ∪ 𝟙) ∩ (Q ∪ 𝟙)°) ⊑ 𝟙 then (Λ(prefC L(p)) est(Q))° (Λ(prefC L(p)) est(Q)) ⊑ 𝟙 by Rel.Lang.Tm.takewhileSimple_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_simple, 07-optimisation.typ:672
+    theorem takewhileSimple(p : A ⟶ A, Q : [A] ⟶ [A]) if ((prefC L(p))° (prefC L(p))) ∩ ((Q ∪ 𝟙) ∩ (Q ∪ 𝟙)°) ⊑ 𝟙 then (Λ(prefC L(p)) elems est(Q))° (Λ(prefC L(p)) elems est(Q)) ⊑ 𝟙 by Rel.Lang.Tm.takewhileSimple_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_simple, 07-optimisation.typ:672
     -- not ported: discNil_apply (454): host-level pointwise fact about `⊸ nil` on a pair, no relation statement
     -- not ported: takewhile_cata_le (655): needs `R = length ≤ length°` on `[α]` (no universe at `[α]`)
     -- not ported: takewhile_entire (675): needs `dom` of the takewhile catamorphism over host list types

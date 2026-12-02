@@ -1,6 +1,7 @@
 import Rel.Lang.Laws.GreedyFold
 import Rel.Lang.Laws.MssGreedy
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
+import Rel.Lang.Laws.Power
 
 /-! # Laws of AOP `A7_2` (the greedy theorem) on the concrete core, read off `Tm.den`
 
@@ -57,7 +58,7 @@ theorem Tm.greedy_den {e : Tm .one V} {S : Tm (.prod E V) V} {Q : Tm V V} (ρ : 
     (htr : (Tm.comp (Tm.join Q Tm.id) (Tm.join Q Tm.id)).den ρ ⊑ (Tm.join Q Tm.id).den ρ)
     (hmono : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr (Tm.join Q Tm.id))) S).den ρ ⊑
       (Tm.comp S (Tm.join Q Tm.id)).den ρ)
-    (hF : (Tm.dom (.lam (.foldr (.ran e) S))).den ρ = (Tm.id (A := .arr E)).den ρ) :
+    (hF : (Tm.dom (Tm.lam (.foldr (.ran e) S)).toSet).den ρ = (Tm.id (A := .arr E)).den ρ) :
     (Tm.foldr (.ran (.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)
         (.comp (.lam e) (.est (.dom (.meet .outr (.comp .outl Q))))))) (.comp (.lam S)
         (.est (.dom (.meet .outr (.comp .outl Q)))))).den ρ ⊑
@@ -67,6 +68,7 @@ theorem Tm.greedy_den {e : Tm .one V} {S : Tm (.prod E V) V} {Q : Tm V V} (ρ : 
         (Tm.comp (.lam e) (.est (.dom (.meet .outr (.comp .outl Q))))))).den ρ =
       (Tm.ran (Tm.comp (.lam e) (.est (.dom (.meet .outr (.comp .outl Q)))))).den ρ := by
     rw [Tm.ran_den, Tm.ran_den, Tm.uni_one_comp]
+  rw [Tm.dom_lam_toSet] at hF
   have hFe := Tm.entire_of_dom hF
   simp only [Tm.den, Core.Rel.le_iff, Core.Rel.comp_apply, Core.Rel.union_apply, Core.Rel.id, Core.Rel.rpair] at htr hmono
   simp only [Tm.den, Tm.est_den, Tm.ran_den] at hseed ⊢
@@ -139,13 +141,14 @@ theorem Tm.distributesOfPres_den {B : Obj} {f : Tm (.arr B) B} {Q : Tm B B} (ρ 
     (hsim : (Tm.comp (Tm.conv f) f).den ρ ⊑ (Tm.id (A := B)).den ρ)
     (hpres : (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr B)) (Tm.join (Tm.conv Q) Tm.id)) f).den ρ ⊑
       (Tm.comp f (Tm.join (Tm.conv Q) Tm.id)).den ρ)
-    (hF : (Tm.dom (Tm.lam (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.mem : Tm (.arr B) B)) f))).den ρ =
+    (hF : (Tm.dom (Tm.lam (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.mem : Tm (.arr B) B)) f)).toSet).den ρ =
       (Tm.id (A := .arr (.arr B))).den ρ) :
     (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))))
       f).den ρ ⊑
     (Tm.comp (Tm.lam (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.mem : Tm (.arr B) B)) f))
       (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q))))).den ρ := by
   have hq := qtDen_estQ ρ Q
+  rw [Tm.dom_lam_toSet] at hF
   have hFe := Tm.entire_of_dom hF
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.fmap_den] at hpres
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.den_lam_eq, Tm.den_comp_eq, Tm.fmap_den, Tm.fmap_den, Tm.est_den, Tm.mem_den]

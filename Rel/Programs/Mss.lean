@@ -24,30 +24,30 @@ rel_program mss where
     /- The specification, Lean `mss ≜ Λ(segment sum) est(≥)`. -/
 
     segment : [B] ⟶ [B] ≜ suffix prefix           -- the note's `segment = suffix prefix`
-    mss : [N] ⟶ N ≜ (𝟙÷∋)E(segment sum)est(≥)
+    mss : [N] ⟶ N ≜ (𝟙÷∋)E(segment sum) elems est(≥)
 
     /- The versions the note's derivation passes through, Lean `mss_eq_scan : mss = ⦇k⦈ π₂ est(≥)`. The note writes ⊕
        as an operator; ⊕ is the sum of relations here, so it is the ordinary definition `oplus`. -/
 
-    oplus : N×N ⟶ N ≜ (𝟙÷∋)E(⊤zero ∪ plus)est(≥)       -- the larger of 0 and a+b; `⊤zero` is the note's `⊸ zero`
+    oplus : N×N ⟶ N ≜ (𝟙÷∋)E(⊤zero ∪ plus) elems est(≥)       -- the larger of 0 and a+b; `⊤zero` is the note's `⊸ zero`
     g : [N] ⟶ N ≜ ⦇zero, oplus⦈ʳ
     w : N×(N×B) ⟶ N ≜ (𝟙×π₁)oplus                 -- the head oplus the value the tail carries
 
-    shape : [N] ⟶ N ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(prefix sum)est(≥))est(≥)               -- the largest over suffixes of the largest prefix sum
-    fused : [N] ⟶ N ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ)est(≥))est(≥)   -- `prefix sum` fused into the fold `⦇S⦈`
-    greedy : [N] ⟶ N ≜ (𝟙÷∋)E(suffix)E(g)est(≥)                                -- each suffix keeps the one value `g`
+    shape : [N] ⟶ N ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(prefix sum) elems est(≥)) elems est(≥)               -- the largest over suffixes of the largest prefix sum
+    fused : [N] ⟶ N ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ) elems est(≥)) elems est(≥)   -- `prefix sum` fused into the fold `⦇S⦈`
+    greedy : [N] ⟶ N ≜ (𝟙÷∋)E(suffix)E(g) elems est(≥)                                -- each suffix keeps the one value `g`
     safe : [N] ⟶ [N] ≜ 𝟙 − dom(segment (𝟙 − dom(sum)))   -- the lists whose every segment has a sum in `N`
-    sets : [N] ⟶ [[N]] ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(prefix sum))   -- per suffix, the set of its prefix sums
+    sets : [N] ⟶ P(P(N)) ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(prefix sum))   -- per suffix, the set of its prefix sums
 
     /- `k ≜ [zero⟨𝟙,Λ(𝟙)⟩, ⟨w,⟨wΛ(𝟙),π₂π₂⟩ cup⟩]` (note :844) is the fold's seed and step below; the step's set is Lean's
        own `Λ(w ∪ π₂π₂∋)` (`k`, :756), an array: the language has no `cup`. -/
 
-    scan : [N] ⟶ N ≜ ⦇zero⟨𝟙,(𝟙÷∋)⟩, ⟨w,(𝟙÷∋)E(w ∪ (π₂π₂∋))⟩⦈ʳπ₂est(≥)
+    scan : [N] ⟶ N ≜ ⦇zero⟨𝟙,τ⟩, ⟨w,(𝟙÷∋)E(w ∪ (π₂π₂∋))⟩⦈ʳπ₂ elems est(≥)
 
     /- The arrays over D = {-2,-1,3} of length at most 3: one fold round per element of D, each adding a head or not. -/
 
     D : N ⟶ N ≜ {(-2,-2),(-1,-1),(3,3)}
-    A : [N] ⟶ [N] ≜ ran((𝟙÷∋)E(⊤(1,N)D)⦇⊤(1,1)nil, π₁ ∪ (⟨π₁,⊤D⟩snoc)⦈)
+    A : [N] ⟶ [N] ≜ ran((𝟙÷∋)E(⊤(1,N)D) elems ⦇⊤(1,1)nil, π₁ ∪ (⟨π₁,⊤D⟩snoc)⦈)
 
     test A shape = A mss
     test A fused = A mss
@@ -58,11 +58,11 @@ rel_program mss where
        there (`[5,15,15]`, `[10,15,-9]`, `[15,15]`), guarded by `safe` they agree. -/
 
     D9 : N ⟶ N ≜ {(-9,-9),(5,5),(10,10),(15,15)}
-    A9 : [N] ⟶ [N] ≜ ran((𝟙÷∋)E(⊤(1,N)D9)⦇⊤(1,1)nil, π₁ ∪ (⟨π₁,⊤D9⟩snoc)⦈)
+    A9 : [N] ⟶ [N] ≜ ran((𝟙÷∋)E(⊤(1,N)D9) elems ⦇⊤(1,1)nil, π₁ ∪ (⟨π₁,⊤D9⟩snoc)⦈)
     test A9 safe mss = A9 safe scan
     test A9 safe shape = A9 safe fused
     test A9 safe fused = A9 safe greedy
-    test A9 safe (𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ)est(≥) = A9 safe ⦇(𝟙÷∋)E(zero)est(≥), (𝟙÷∋)E(⊤zero ∪ plus)est(≥)⦈ʳ
+    test A9 safe ((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ) elems est(≥)) = A9 safe ⦇(𝟙÷∋)E(zero) elems est(≥), (𝟙÷∋)E(⊤zero ∪ plus) elems est(≥)⦈ʳ
 
     /- B&dM Ex 7.40: the spec is the linear `scan`, one theorem per step of the note's derivation. `plus` has no value
        past 20, so the steps past `toShape` hold only on the lists `safe` keeps: `[5,15,15]` has `mss` 20 and `scan` 15,
@@ -75,9 +75,9 @@ rel_program mss where
     theorem zeroEntire : dom(zero) = 𝟙 by Rel.Lang.Tm.dom_single
     theorem zeroSimple : zero°zero ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
     theorem geqRefl : 𝟙(N) ⊑ ≥ by Rel.Lang.Tm.geq_refl
-    theorem estUnion : sets E(∋)est(≥) = sets E(est(≥))est(≥) by Rel.Lang.Tm.estUnion_den
-    -- the greedy row (𝟙÷∋)E(⦇S⦈)est(≥) = ⦇(𝟙÷∋)E(S)est(≥)⦈
-    theorem greedyFold : safe (𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ)est(≥) = safe ⦇(𝟙÷∋)E(zero)est(≥), (𝟙÷∋)E(⊤zero ∪ plus)est(≥)⦈ʳ by Rel.Lang.Tm.greedyMss_den
+    theorem estUnion : sets E(∋) elems est(≥) = sets E(elems est(≥)) elems est(≥) by Rel.Lang.Tm.estUnion_den
+    -- the greedy row (𝟙÷∋)E(⦇S⦈) elems est(≥) = ⦇(𝟙÷∋)E(S) elems est(≥)⦈
+    theorem greedyFold : safe ((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ) elems est(≥)) = safe ⦇(𝟙÷∋)E(zero) elems est(≥), (𝟙÷∋)E(⊤zero ∪ plus) elems est(≥)⦈ʳ by Rel.Lang.Tm.greedyMss_den
 
     theorem toShape : mss = shape by Rel.Lang.Tm.toShape_den
     theorem toShapeSafe : safe mss = safe shape by Rel.Lang.Tm.toShapeSafe_den   -- `toShape` after `safe`: a calc step has no congruence through it

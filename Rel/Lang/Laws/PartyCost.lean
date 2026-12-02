@@ -769,7 +769,7 @@ theorem Tm.cMax_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
     Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni N) Tm.id) →
     Tm.den ρ (Tm.var 0 : Tm .long .long) ⊑ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.lam (Tm.comp (Tm.forestHylo k22 w22 Tm.partyS) Tm.chooseT)))) =
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.lam (Tm.comp (Tm.forestHylo k22 w22 Tm.partyS) Tm.chooseT)).toSet)) =
       Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.forestHylo k24 w24 Tm.partyS) Tm.chooseT)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.comp (Tm.forestHylo k25 w25 Tm.partyS) Tm.chooseT)
@@ -778,6 +778,7 @@ theorem Tm.cMax_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.comp (Tm.lam (Tm.comp (Tm.forestHylo k9 w9 Tm.partyS) Tm.chooseT))
         (Tm.est (pairTest (Tm.costQ N (Tm.var 1))))) (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)))) := by
   intro U N h1 h4 h2 h3
+  rw [Tm.den_comp_eq, Tm.dom_lam_toSet, ← Tm.den_comp_eq] at h2
   have hN := hnn N rfl
   have hF : ∀ k w, k ≠ 0 →
       (Tm.forestHylo k w Tm.partyS).den ρ = Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF) :=

@@ -175,6 +175,15 @@ theorem Tm.toSet_iff (ρ : Val) (R : Tm A (.arr B)) (a : A.El) (s : (Obj.set B).
   rw [Prim.den_unelemsRow]
   exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun h => ⟨_, h, rfl⟩⟩
 
+/-- `dom(Λ(R))` is one whether `Λ(R)` gives the set or its ascending list (`lamDen_iff`): what lets a premise
+    `dom(Λ(R)) = 𝟙`, now on the set, discharge a list argument. -/
+theorem Tm.dom_lam_toSet (ρ : Val) (R : Tm A B) : (Tm.dom R.lam.toSet).den ρ = (Tm.dom R.lam).den ρ := by
+  rw [Tm.dom_den, Tm.dom_den]
+  apply Core.Rel.ext; intro a a'
+  simp only [Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.recip_apply, Tm.toSet_iff]
+  exact and_congr_right fun _ => ⟨fun ⟨s, h, h'⟩ => ⟨s.1, h, h'⟩,
+    fun ⟨ys, h, h'⟩ => ⟨B.setOf ys ((lamDen_iff _ _ _).1 h).1, h, h'⟩⟩
+
 theorem Tm.fromSet_iff (ρ : Val) (R : Tm (.arr A) B) (s : (Obj.set A).El) (b : B.El) :
     (R.fromSet).den ρ s b ↔ R.den ρ s.1 b := by
   simp only [Tm.fromSet, Tm.den, Prim.den_elemsRow]
