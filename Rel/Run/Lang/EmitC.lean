@@ -353,19 +353,19 @@ def addFun (fs : Array Fun) (F : Fun) : Nat × Array Fun :=
     reader declares (`useTy`) or, one only answered, as its result slot, so `b` may close over anything in scope. -/
 def funB {α : Type} (tys : List Ty) (args : List Nat) (b : List Nat → Bld (Array Nat × List Ty × α)) :
     Bld (Array Nat × α) := do
-  let (is, n, fs, gs) ← get
+  let (is, n, fs, gs, pre) ← get
   let k := tys.length
   unless args.length == k do throw s!"a function of {k} parameters applied to {args.length} registers"
-  let ((r, rtys, x), body, m, fs, gs) ← (b (List.range' n k)).run (#[], n + k, fs, gs)
+  let ((r, rtys, x), body, m, fs, gs, _) ← (b (List.range' n k)).run (#[], n + k, fs, gs, fun _ => pure none)
   if spliceable body then
     let g := spliceReg n k args
-    set (is ++ body.map (·.rename g), m - k, fs, gs); return (r.map g, x)
+    set (is ++ body.map (·.rename g), m - k, fs, gs, pre); return (r.map g, x)
   let cs := ((readsB n body.toList ++ r.toList).filter (· < n)).eraseDups
   let ctys ← cloTys fs gs is body n r rtys cs
   let f := cloReg n k cs
   let F : Fun := ⟨(tys ++ ctys).toArray, body.toList.map (·.rename f), r.map f⟩
   let (g, fs) := addFun fs F
-  set (is, n, fs, gs)
+  set (is, n, fs, gs, pre)
   return (← apply g (args ++ cs).toArray r.size, x)
 
 /-- A table's parameter types: its count a `size`, then `tysOf` its columns. -/
@@ -2366,21 +2366,21 @@ def closedB (k : Nat) (shape : TabB) (glob : Bld TabB) : Bld (List Nat) := do
 def shareB (k : Nat) (A B : Obj) (inl glob : Bld TabB) : Bld TabB := do
   let shape ← shapeB A B
   let use : Bld TabB := do
-    let (_, _, _, gs) ← get
+    let (_, _, _, gs, _) ← get
     let some F := gs[k]? | throw s!"global g{k}: not built"
     match (← tabsAt [shape] (← emit (.global k) F.res.size).toList).1 with
     | [T] => pure T
     | _ => throw s!"global g{k}: not one table"
-  let slot := ((← get).2.2.2)[k]?
+  let slot := ((← get).2.2.2.1)[k]?
   if slot.any (!·.res.isEmpty) then use else
   -- the closed build reads no use site, so its failure is the slot's: tried once, then every use is inline
   if slot.any (·.failure?.isSome) then inl else
   tryCatchThe BErr (do
-    let (is, n, fs, gs) ← get
-    let (rs, body, _, fs, gs) ← (closedB k shape glob).run (#[], 0, fs, gs)
-    set (is, n, fs, (gs ++ Array.replicate (k + 1 - gs.size) default).modify k fun _ => ⟨#[], body.toList, rs.toArray⟩)
+    let (is, n, fs, gs, pre) ← get
+    let (rs, body, _, fs, gs, _) ← (closedB k shape glob).run (#[], 0, fs, gs, fun _ => pure none)
+    set (is, n, fs, (gs ++ Array.replicate (k + 1 - gs.size) default).modify k fun _ => ⟨#[], body.toList, rs.toArray⟩, pre)
     use) fun e => do
-    modify fun (is, n, fs, gs) => (is, n, fs, (gs ++ Array.replicate (k + 1 - gs.size) default).modify k fun _ => failedSlot e)
+    modify fun (is, n, fs, gs, pre) => (is, n, fs, (gs ++ Array.replicate (k + 1 - gs.size) default).modify k fun _ => failedSlot e, pre)
     inl
 
 /-- A relation given to a spine is no larger than all of them: `argB`'s measure bounds each by the sum. -/
@@ -2655,11 +2655,11 @@ def numberedAt (base : Nat) (ds : List (String × Res)) : List (String × Res) �
     `outputOf` and `ioOf` of `n` finds its tag and numbers from the same base. -/
 def claimB (n : Lean.Name) (ds : List (String × Res)) : Bld (List (String × Res)) := do
   let tag : Fun := ⟨#[], [.lit (.str n.toString)], #[]⟩
-  let (is, c, fs, gs) ← get
+  let (is, c, fs, gs, pre) ← get
   match gs.findIdx? (· == tag) with
   | some i => pure (numberedAt (i + 1) ds).1
   | none =>
-    set (is, c, fs, (gs.push tag) ++ Array.replicate (numberedAt 0 ds).2 default)
+    set (is, c, fs, (gs.push tag) ++ Array.replicate (numberedAt 0 ds).2 default, pre)
     pure (numberedAt (gs.size + 1) ds).1
 
 /-- The plan's steps of `output x to dir` in the program `n`, from its reading `r` (`Expand.reread n`): a caller that plans
