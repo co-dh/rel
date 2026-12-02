@@ -2122,9 +2122,10 @@ def rowB (r : Prim) (A B : Obj) (D : Dom) (xs : List (Dom → Bld TabB)) : Bld T
       let M ← memB a n X
       cellsMapB a b n X (← x { dom := some (← nubB M.n M.val) })
     | _, _, _ => throw s!"row `{r.sym}` (`{c}`) at objects that are no arrays, or given {xs.length} relations, not one"
-  else if c == ``Tab.asc then match xs with
-    | [x] => ascB B (← x {})
-    | _ => throw s!"asc given {xs.length} relations, not one"
+  -- `ascB` writes an i64 key: a source that is no i64 has no such column (`RowCode.asc` is at `ℕ ⟶ B`)
+  else if c == ``Tab.asc then match A, xs with
+    | .atom .i64, [x] => ascB B (← x {})
+    | _, _ => throw s!"asc at {repr A}, not i64, or given {xs.length} relations, not one"
   -- `GenK.stepAfter`: `idU X ≫ star(F)`, `idU X ≫ loop(F)`, `F` read at the pairs a round meets (`compTB`)
   else if c == ``Tab.star then match xs with
     | [x] => do let (n, X) ← known r.sym D.dom; starB n X x
