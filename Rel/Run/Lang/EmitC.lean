@@ -2359,6 +2359,17 @@ theorem size_le_args {x : (C : Obj) × (E : Obj) × Tm C E} {xs : List ((C : Obj
   obtain ⟨_, _, rfl⟩ := List.append_of_mem h; simp only [List.map_append, List.sum_append_nat, List.map_cons,
     List.sum_cons]; omega
 
+/-- `⊤`'s plan function on the `n` values `X` and the table `v`, named: `crossB` of `X` by `v`'s values, `canonT`. -/
+def topBody (n : Nat) (X : Cols) (v : TabB) : Bld TabB := do
+  let (T, x, y) ← crossB n v.n X v.val
+  canonT ⟨T, x, y⟩
+
+/-- **`Tab.top`** of the `n` values `X` (a leaf on demand's domain) by the table `v`, as one plan function (`funV`):
+    `X`, `n` and `v` may be registers of an enclosing scope, and the body reads them only as its parameters. -/
+def topB (n : Nat) (X : Cols) (v : TabB) : Bld TabB := funV n X [v] fun
+  | n, X, [v] => topBody n X v
+  | _, _, _ => throw "⊤: not one table"
+
 /-- A call of `tabB`/`nodeB`/`argB` lowers their rank `(Tm.size, kind)`: the size, else at one size the kind. -/
 local macro "tm_dec" : tactic => `(tactic| (
   (try simp only [Tm.size, List.map_cons, List.sum_cons, List.map_nil, List.sum_nil])
@@ -2391,9 +2402,7 @@ def nodeB (σ : Vars) (D : Dom) : {A B : Obj} → Tm A B → Bld TabB
   | _, _, .id => do let (n, X) ← known "𝟙" (D.dom <|> D.ran); coreflB n X
   | _, _, .top V => do
     let (n, X) ← known "⊤" D.dom
-    let v ← tabB σ {} V
-    let (T, x, y) ← crossB n v.n X v.val
-    canonT ⟨T, x, y⟩
+    topB n X (← tabB σ {} V)
   | _, _, .outl (A := A) => do
     let (n, X) ← known "π₁" D.dom; canonT ⟨n, X, ← repath A "" (X.take (objWidth A))⟩
   | _, _, .outr (A := A) (B := B) => do

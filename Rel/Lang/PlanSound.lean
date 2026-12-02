@@ -2635,30 +2635,67 @@ theorem cross_kscan_ok {A B : Obj} {n m Tv : USize} {x : Vals A n} {y : Vals B m
     (fun e he => by simp at he; subst he; exact hop .mod (.inr rfl))
   exact ⟨_, d, r, f1, f2, hk, hd, hr⟩
 
-/-- **The `⊤` arm**: `V` built closed (`bldSound_top`), `crossB` of the known domain by `V`'s values
-    (`crossB_cross_builds`), `canonT` (`canonT_builds`): `Tab.top` of the domain and `V`'s values, `⊤ ≫ V` there
-    (`Tab.top_val_holds`). The successful run yields the cross and canon results, and `cross_kscan_ok` supplies the
-    three kernel answers. The typing premise covers both count registers read by `crossB`'s `fail`. -/
-theorem nodeSound_top {A B : Obj} (V : Tm B B) (ih : NodeSound V) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (hTy : ∀ σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D V)) →
-      ∀ m D, Typed m (fun _ => True) (nodeB σ D (.top V : Tm A B))) : NodeSound (.top V : Tm A B) := by
+/-- `topBody` pushes `crossB`'s first `lit` and `canonT`'s: never spliced. -/
+theorem Pushes.topBody (n : Nat) (X : Cols) (v : TabB) : Pushes 2 (Plan.topBody n X v) := by
+  unfold Plan.topBody
+  exact Pushes.bind (k := 1) (l := 1) (Pushes.crossB _ _ _ _) fun ⟨_, _, _⟩ => Pushes.canonT _
+
+theorem Typed.topBody {m n : Nat} {X : Cols} {v : TabB} (hn : m ≤ n) (hX : AllGe m (Cols.regs X))
+    (hv : AllGe m v.regs) : Typed m (fun U => AllGe m U.regs) (Plan.topBody n X v) := by
+  unfold Plan.topBody
+  exact (Typed.crossB hn (hv _ (by simp [TabB.regs])) hX
+    fun a ha => hv a (by simp [TabB.regs, Cols.regs_append, ha])).bind fun ⟨_, _, _⟩ _ => Typed.canonTAny _
+
+theorem Grows.topBody (n : Nat) (X : Cols) (v : TabB) : Grows I (Plan.topBody n X v) := by
+  unfold Plan.topBody
+  exact (Grows.crossB _ _ _ _).bind fun ⟨_, _, _⟩ => Grows.canonT _
+
+theorem Grows.topB (n : Nat) (X : Cols) (v : TabB) : Grows I (Plan.topB n X v) := by
+  unfold Plan.topB
+  refine Grows.funV fun n X Ts => ?_
+  rcases Ts with _ | ⟨v, _ | ⟨_, _⟩⟩ <;> first | exact Grows.throw _ | exact Grows.topBody n X v
+
+/-- `topB` on values and a table anywhere: a plan function never spliced (`Pushes.topBody`), its body typed on its
+    parameters (`Typed.topBody`). -/
+theorem Typed.topBAny {m : Nat} (n : Nat) (X : Cols) (v : TabB) : Typed m (fun _ => True) (Plan.topB n X v) := by
+  unfold Plan.topB Plan.funV
+  refine (Typed.funTNS (fun Us hU => ?_) fun Us n' fg U s' h => ?_).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨T, _ | ⟨W, _ | ⟨_, _⟩⟩⟩ <;> try exact Typed.throw _
+    exact (Typed.topBody (hU _ (by simp [TabB.regs])) (fun a ha => hU a (by simp [TabB.regs, Cols.regs_append, ha]))
+      fun a ha => hU a (by simp [ha])).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨T, _ | ⟨W, _ | ⟨_, _⟩⟩⟩ <;> dsimp only at h <;> try exact Pushes.ns (Pushes.throw _) h
+    exact Pushes.ns (Pushes.topBody _ _ _) h
+
+/-- **`⊤`'s node is typed where `V`'s is**: `tabB` of `V` (`Typed.tabB`), then `topB` (`Typed.topBAny`), whose plan
+    function reads the domain's registers and `V`'s only as parameters. -/
+theorem Typed.topAny {A B : Obj} {V : Tm B B} {σ : Vars} (hV : ∀ m D, Typed m (fun _ => True) (nodeB σ D V))
+    (m : Nat) (D : Dom) : Typed m (fun _ => True) (nodeB σ D (.top V : Tm A B)) := by
+  rw [nodeB]
+  refine Typed.bind (Q := fun _ => True) ?_ fun ⟨n, X⟩ _ => (Typed.tabB (hV m {})).bind fun v _ => Typed.topBAny n X v
+  cases D.dom <;> first | exact Typed.throw _ | exact Typed.pure trivial
+
+/-- **The `⊤` arm**: `V` built closed (`bldSound_top`), then `topB`'s plan function (`funVR_builds`) on the known
+    domain and `V`'s table: `crossB` (`crossB_cross_builds`), `canonT` (`canonT_builds`): `Tab.top` of the domain and
+    `V`'s values, `⊤ ≫ V` there (`Tab.top_val_holds`). The successful run yields the cross and canon results, and
+    `cross_kscan_ok` supplies the three kernel answers. -/
+theorem nodeSound_top {A B : Obj} (V : Tm B B) (ih : NodeSound V) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
+    NodeSound (.top V : Tm A B) := by
   obtain ⟨gtV, TV, bV⟩ := ih
   have hn : ∀ σ D, nodeB σ D (.top V : Tm A B) = (do
       let (n, X) ← known "⊤" D.dom
-      let v ← tabB σ {} V
-      let (T, x, y) ← crossB n v.n X v.val
-      canonT ⟨T, x, y⟩) := fun σ D => by rw [nodeB]
+      topB n X (← tabB σ {} V)) := fun σ D => by rw [nodeB]
   have hG : ∀ Γ, Tm.SlotsOk Γ (.top V : Tm A B) → ∀ σ, VarsGrow Γ σ → ∀ D, Grows (Slots.Ok Γ) (nodeB σ D (.top V : Tm A B)) :=
     fun Γ hs σ hg D => by
     rw [hn]
     refine Grows.bind ?_ fun p => Grows.bind (by rw [tabB]; exact Grows.funT fun _ => (gtV Γ hs σ hg).1 {}) fun v =>
-      Grows.bind (Grows.crossB _ _ _ _) fun r => ?_
-    · cases D.dom <;> first | exact Grows.throw _ | exact Grows.pure _
-    · obtain ⟨T, x, y⟩ := r; exact Grows.canonT _
-  refine ⟨fun Γ hs σ hg => ⟨hG Γ hs σ hg, hTy σ (gtV Γ hs σ hg).2⟩,
+      Grows.topB _ _ _
+    cases D.dom <;> first | exact Grows.throw _ | exact Grows.pure _
+  have hTy : ∀ Γ, Tm.SlotsOk Γ (.top V : Tm A B) → ∀ σ, VarsGrow Γ σ → ∀ m D,
+      Typed m (fun _ => True) (nodeB σ D (.top V : Tm A B)) := fun Γ hs σ hg => Typed.topAny (gtV Γ hs σ hg).2
+  refine ⟨fun Γ hs σ hg => ⟨hG Γ hs σ hg, hTy Γ hs σ hg⟩,
     fun δ θ K => K.dom.elim (.error "⊤") fun c => TV δ θ {} >>= fun XV => Tab.top c.2 XV.val,
     fun Γ hs σ ρ θ R0 hg hσ => ?_⟩
-  replace hTy := hTy σ (gtV Γ hs σ hg).2
+  replace hTy := hTy Γ hs σ hg
   replace hG := hG Γ hs σ hg
   intro K ⟨_, okV⟩ hA hB hK U hU'
   dsimp only at hU'
@@ -2688,18 +2725,45 @@ theorem nodeSound_top {A B : Obj} (V : Tm B B) (ih : NodeSound V) (h63 : (2 ^ 63
   rw [hn, e]
   simp only [known, pure_bind, bind_assoc]
   refine bXV hR0 hfo hI fun fg2 W ys he hf ho c1 c2 hW => ?_
-  obtain ⟨hWn, hWr⟩ := mapM_get_cons hW
-  rw [Cols.regs_append] at hWr
-  obtain ⟨hWk, hWv⟩ := mapM_split (ColsOf.regs_length c1 XV.key) hWr
   obtain ⟨z, hz, hsc⟩ := CanPre.total (⟨Tv, x', y'⟩ : Tab A B)
-  refine crossB_cross_builds hc h63 (get_app h1) hWn hk hd hr h2 c2 (mapM_get_app h3) hWv ho
-    fun fg3 T xs' ys' R he3 hf3 ho3 s1 s2 hR hreg => ?_
-  refine canonT_builds (R := ⟨Tv, x', y'⟩) (T := ⟨T, xs', ys'⟩) h63 (ColsOf.shape A h2 s1) (ColsOf.shape B c2 s2)
-    (by simpa only [TabB.regs, Cols.regs_append] using hreg) hU hz hsc ho3
-    fun fg4 U' ys4 he4 hf4 ho4 t1 t2 hU4 => ?_
-  obtain ⟨R', rfl⟩ := hR.exists_app
-  exact ⟨fg4, hk' fg4 U' _ (fun h => get_app (get_app (get_app h))) (ColsOf.shape A h2 (t1.trans s1))
-    (ColsOf.shape B c2 (t2.trans s2)) hU4⟩
+  have hlx : (Cols.regs cs).length = xK.regVals.length := ColsOf.regs_length h2 xK
+  have hlW := omapM_length hW
+  unfold topB
+  refine funVR_builds (P := fun U => ColsOf A U.key ∧ ColsOf B U.val)
+    (o := (Val.size U.n :: (U.key.regVals ++ U.val.regVals)).toArray) (mapM_get_app h3) (get_app h1) hW ho
+    (fun n X Ts => by rcases Ts with _ | ⟨v, _ | ⟨_, _⟩⟩ <;> first | exact Grows.throw _ | exact Grows.topBody n X v)
+    ?_ ?_ ?_ ?_ ?_
+  · rintro U5 ⟨hk, hv⟩
+    have h1 := ColsOf.regs_length hk U.key
+    have h2 := ColsOf.regs_length hv U.val
+    simp [TabB.regs, Cols.regs_append] <;> omega
+  · rintro U V hk hv ⟨h1, h2⟩
+    exact ⟨ColsOf.shape _ h1 hk, ColsOf.shape _ h2 hv⟩
+  · intro cs' R' hsX hsK hsV hrX hrR
+    exact (Typed.topBody (Nat.le_refl _) (fun a h => by rw [hrX, List.mem_range'_1] at h; omega)
+      fun a h => by rw [hrR, List.mem_range'_1] at h; omega).mono fun _ _ => trivial
+  · intro cs' R' hsX hsK hsV hrX hrR
+    have hX' : ColsOf A cs' := ColsOf.shape _ h2 hsX
+    have hRk' : ColsOf B R'.key := ColsOf.shape _ c1 hsK
+    have hRv' : ColsOf B R'.val := ColsOf.shape _ c2 hsV
+    obtain ⟨hnr, hxr, hRr⟩ := lamV_reads (rs ++ ys) (.size nv) xK.regVals (tabVals XV)
+    rw [hlx] at hrX
+    rw [hlx, hlW] at hrR
+    rw [← hrX] at hxr
+    rw [← hrR] at hRr
+    obtain ⟨hn2, -, hy2⟩ := TabB.regs_read hRk' hRr
+    show ∃ fg1, Builds abiOf _ fg2 fg1 (topBody (rs ++ ys).size cs' R' >>= answerRegs _) _ _
+    unfold topBody
+    simp only [bind_assoc]
+    refine crossB_cross_builds hc h63 hnr hn2 hk hd hr hX' hRv' hxr hy2 ho
+      fun fg3 T xs' ys' R he3 hf3 ho3 s1 s2 hR hreg => ?_
+    refine canonT_builds (R := ⟨Tv, x', y'⟩) (T := ⟨T, xs', ys'⟩) h63 (ColsOf.shape A hX' s1) (ColsOf.shape B hRv' s2)
+      (by simpa only [TabB.regs, Cols.regs_append] using hreg) hU hz hsc ho3
+      fun fg4 U' ys4 he4 hf4 ho4 t1 t2 hU4 => ?_
+    exact ⟨fg4, Builds.answerRegs ⟨ColsOf.shape A hX' (t1.trans s1), ColsOf.shape B hRv' (t2.trans s2)⟩
+      (by rw [tabsRegs_eq]) (fun who => by simpa using reads_of (who := who) hU4)⟩
+  · intro fg5 V ys5 he5 hf5 ho5 ⟨hk5, hv5⟩ hr5
+    exact ⟨fg5, hk' fg5 V _ (fun h => get_app (get_app h)) hk5 hv5 (by simpa using hr5)⟩
 
 theorem Typed.lamBAny {m : Nat} (B : Obj) (n : Nat) (cs : Cols) (R : TabB) :
     Typed m (fun _ => True) (lamB B n cs R) := by
@@ -3347,8 +3411,6 @@ theorem nodeSound_foldr {E V : Obj} (e : Tm V V) (S : Tm (.prod E V) V)
 theorem nodeSound_of
     (hVal : ∀ {A B : Obj} (R : Tab A B), NodeSound (.val R))
     (hUni : ∀ {A : Obj} {m : USize} (U : Vals A m), NodeSound (.uni U))
-    (hTopT : ∀ {A B : Obj} (V : Tm B B) σ, (∀ m D, Typed m (fun _ => True) (nodeB σ D V)) →
-      ∀ m D, Typed m (fun _ => True) (nodeB σ D (.top V : Tm A B)))
     (hInlC : ∀ {t : QAtomicType}, Obj.band .one (.atom t) = some t →
       NodeSound (Tm.inl (A := .one) (B := .atom t)).conv)
     (hInrC : ∀ {t : QAtomicType}, Obj.band .one (.atom t) = some t →
@@ -3368,7 +3430,7 @@ theorem nodeSound_of
   | uni U => exact hUni U
   | zero => exact nodeSound_zero
   | id => exact nodeSound_id h63
-  | top V ih => exact nodeSound_top V ih h63 (hTopT V)
+  | top V ih => exact nodeSound_top V ih h63
   | outl => exact nodeSound_outl h63
   | outr => exact nodeSound_outr h63
   | comp R S ihR ihS =>
