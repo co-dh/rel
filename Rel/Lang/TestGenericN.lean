@@ -14,7 +14,7 @@ rel_program genericG where
     sm(x : O ⟶ O) : 1 ⟶ O ≜ summarize(L(x) sum, x)
     len2(x : O ⟶ B) : 1 ⟶ O ≜ agg((dom(x) ⊤)°, length)
     cnt(x : O ⟶ B) : 1 ⟶ O ≜ count(x)
-    rk(p : O ⟶ O) : O ⟶ O ≜ p Λ(> p) length
+    rk(p : O ⟶ O) : O ⟶ O ≜ p Λ(> p) elems length
 
 open Rel.Programs.prelude Rel.Programs.frame genericG in
 rel_program genericNT where
