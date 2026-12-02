@@ -145,7 +145,7 @@ def CompSelSpec (I : Array Fun → Prop) (A B C : Obj) (Tot : Tab A B → Tab B 
     builds a table `S'` of the columns of `S` whose registers hold `S`, and `kk'` continues from it. -/
 def SSpec (I : Array Fun → Prop) {B C : Obj} (S : Tab B C) (s : Dom → Bld TabB) (D : Dom → Array Val → Prop) : Prop :=
   ∀ {d : Dom} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val},
-    D d rs → Ordered fg.1 →
+    D d rs → Ordered fg.1 → I fg.2 →
     (∀ (fg2 : Array Fun × Array Fun) (S' : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
       Ordered fg2.1 → ColsOf B S'.key → ColsOf C S'.val →
       S'.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
@@ -211,7 +211,7 @@ theorem compTB_builds {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel :
     {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hs : SSpec I S s D)
     (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val)
     (hR : R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
-    (hD : CompTBDom D ran R rs ds) (hT : R.compSel Tab.bitsMax S = .ok T') (hTot : Tot R S) (hfo : Ordered fg.1)
+    (hD : CompTBDom D ran R rs ds) (hT : R.compSel Tab.bitsMax S = .ok T') (hTot : Tot R S) (hfo : Ordered fg.1) (hIg : I fg.2)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
       Ordered fg2.1 → ColsOf A W.key → ColsOf C W.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
@@ -221,7 +221,7 @@ theorem compTB_builds {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel :
   | false =>
     unfold compTB
     simp only [Bool.false_eq_true, if_false, bind_assoc]
-    obtain ⟨fg', h⟩ := hs hD hfo (compSel_cont hsel hRk hRv hR hT hTot hkk)
+    obtain ⟨fg', h⟩ := hs hD hfo hIg (compSel_cont hsel hRk hRv hR hT hTot hkk)
     exact ⟨fg', Builds.tryCatch h⟩
   | true =>
     obtain ⟨mv, y, hnub, hD⟩ := hD
@@ -236,7 +236,7 @@ theorem compTB_builds {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel :
     refine nubB_builds B h63 hRv hRv' hRn hnub hz hsc hfo ?_
     intro fg2 k cs' ys he hf ho hshape hr
     have hcs := ColsOf.shape B hRv hshape
-    refine hs (hD k cs' ys hcs hr) ho ?_
+    refine hs (hD k cs' ys hcs hr) ho (hf.2.2 hIg) ?_
     have hc := compSel_cont hsel hRk hRv hR0 hT hTot hkk
     intro fg3 S' ys2 he2 hf2 ho2 hSk hSv hS'
     have := hc fg3 S' (ys ++ ys2) (FExt.trans he he2) (hf.trans hf2) ho2 hSk hSv (by simpa [Array.append_assoc] using hS')
