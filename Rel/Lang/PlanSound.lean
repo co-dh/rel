@@ -526,7 +526,9 @@ def SpineOk : Vars → Shape → {A B : Obj} → Tm A B → List (Res × (Vars �
   | σ, s, A, B, t, xs =>
       let ok := BldOk (fun D => argB σ D A B t (xs.map (·.1))) s
       match t with
-      | .prim r => r ∈ prims ∧ (r.objs A B (xs.map fun x => (x.1.1, x.1.2.1))).isSome ∧ ok
+      -- a row's relation carries its own plan, as a call's argument on demand does
+      | .prim r => r ∈ prims ∧ (r.objs A B (xs.map fun x => (x.1.1, x.1.2.1))).isSome ∧
+          (∀ p ∈ xs, ∀ s', BldOk (tabB σ · p.1.2.2) s' → p.2 σ s') ∧ ok
       | _ => ok
 termination_by _ _ _ _ t _ => t.size
 decreasing_by all_goals simp only [Tm.size] <;> omega
