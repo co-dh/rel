@@ -1012,7 +1012,7 @@ def injB (A B : Obj) (s : Bool) (n : Nat) (X : Cols) : Bld TabB := do
     are on the summand's side, each beside its value, canonical. In band the side is read on the encoded column (`kscan
     .null`: `inl°` keeps the nulls, `inr°` the others after `.not`, never a decode), the `inl ()` value no column. Else
     the side is the tag (`.not` of it for `inl°`), the value the summand's columns gathered with the key. -/
-def injConvB (A B : Obj) (s : Bool) (n : Nat) (X : Cols) : Bld TabB := do
+def injConvBody (A B : Obj) (s : Bool) (n : Nat) (X : Cols) : Bld TabB := do
   match Obj.band A B, X with
   | some t, [.atom _ _ e] =>
     let z ← nth (← callK (kernel% Rel.Kernel.kscan) #[← lit (Reg.put Kernel.Op.null), ← lit (.bit false),
@@ -1028,6 +1028,10 @@ def injConvB (A B : Obj) (s : Bool) (n : Nat) (X : Cols) : Bld TabB := do
     let V ← gatherCols m sel n (if s then y else x)
     canonT ⟨m, ← gatherCols m sel n X, ← repath (if s then B else A) "" V⟩
   | none, _ => throw "inl°/inr°: a sum is not one tag column with its two summands"
+
+/-- `injConvBody` as a plan function of the domain's `n` values `X` (`funV`, as `memB`): the body reads `n`, `X` only as
+    its own parameters, so it is `Typed` alone, where `.ctor` of registers below it would type nothing. -/
+def injConvB (A B : Obj) (s : Bool) (n : Nat) (X : Cols) : Bld TabB := funV n X [] fun n X _ => injConvBody A B s n X
 
 /-- `colsOf`'s atom column at `p` (a band sum's too); a case of its own so `colsOf`'s recursion is on `A`'s parts. -/
 def colsAtom (s : Side) (p : String) (t : QAtomicType) : Bld Cols := match s.lookup p with
