@@ -155,6 +155,277 @@ theorem injB_inl_band_builds {t : QAtomicType} (hb : Obj.band .one (.atom t) = s
       hkk fg2 W (pre ++ ys) he hf ho (ColsOf.shape _ rfl hwk) (ColsOf.shape _ cv hwv)
         (by simpa only [← Array.append_assoc] using hW)
 
+/-- The one block of the one-null seed: no value, so base, maximum and sum are `0` and its width byte is the null flag.
+    Computed after rewriting `Array.range`/`map`/`filter` to `List`, whose bodies a module's `decide +kernel` can see. -/
+private theorem seed_planBlock (pl : Bool) : Coc.planBlock Int64.minValue Column.lgEnc 8 1 pl
+    (Array.foldl (fun acc w => Column.pushBits acc w 8) ByteArray.empty #[(0 : UInt64)]) (nulMap #[1]) 0 =
+      (0, 0, 0, 0, 128) := by
+  have hm : min (2 ^ Column.lgEnc) 1 = 1 := by decide +kernel
+  simp only [Coc.planBlock, Coc.nulBlock, Nat.zero_mul, Nat.zero_add, Nat.sub_zero, hm, ← List.toArray_range,
+    List.range_one, List.map_toArray, List.filter_toArray, List.any_toArray']
+  cases pl <;> decide +kernel
+
+/-- The seed gather in `nulsB` writes the same flagged zeros as `Opt.nuls`. -/
+private theorem nuls_gather {t : QAtomicType} {n : USize} {x : Opt t n} (h : Opt.nuls t n = .ok x) :
+    ∃ ix, colConst n 0 = .ok ix ∧ kgather n ix 1 (wordsFoR #[0] (nulMap #[1])) = .ok x.enc := by
+  obtain ⟨md, pk, hix⟩ := colConst_ok n 0
+  have hraw := colConst_raw hix
+  have hn : (1 : USize).toNat = 1 := by simp
+  let seed : Enc := wordsFoR #[0] (nulMap #[1])
+  have hseed := Verify.wordsFoR_nul #[0] (nulMap #[1]) hn
+  have hvalid : Enc.Valid 1 seed := hseed.1
+  obtain ⟨z, hz⟩ := kgather_ok (Verify.kscatter_closed hix).1 hvalid (colConst_plain hix).2
+    (fun j hj => by simp [hraw, hj, hn])
+  have hflag : (foRNuls 1 seed)[0]? = some 1 := by
+    have hf := Verify.foRNuls_wordsFoR #[0] (nulMap #[1]) hn 0 (by decide)
+    simpa [seed, show Rel.Column.bitAt (nulMap #[1]) 0 = true by decide] using hf
+  have hhas : hasNul seed = true := by
+    cases e : hasNul seed
+    · have h0 := Verify.foRNuls_plain (t := .i64) (hseed.2.2.2 rfl (by decide)) e (i := 0) (by simp [hn])
+      rw [hflag] at h0
+      cases h0
+    · rfl
+  obtain ⟨_, _, _, he⟩ := Verify.raw_kgather n (.foR md pk) 1 seed z hz
+  have hx : x.enc = wordsFoR (Array.replicate n.toNat 0) (nulMap (Array.replicate n.toNat 1)) := by
+    unfold Opt.nuls at h
+    split at h <;> cases h
+    rfl
+  have hword : (Enc.raw .i64 1 seed)[0]?.getD 0 = 0 := by
+    unfold seed wordsFoR
+    rw [Verify.raw_foR .i64 8 rfl (by decide), hn]
+    simp only [Array.getElem?_map, Array.getElem?_range, Nat.zero_lt_succ, if_true, Option.map_some, Option.getD_some]
+    have h8 : (USize.ofNat32 8 (by decide)).toNat = 8 := by decide
+    have hs : (Array.foldl (fun acc w => Column.pushBits acc w 8) ByteArray.empty #[(0 : UInt64)]).size / 8 = 1 := by
+      decide +kernel
+    have hr : ((1 : Nat) + 1 <<< Column.lgEnc - 1) / 1 <<< Column.lgEnc = 1 := by decide +kernel
+    simp only [Coc.encode, Coc.encodeAt, h8, hs, hr, ← List.toArray_range, List.map_toArray, List.range_one,
+      List.map_cons, List.map_nil, seed_planBlock]
+    decide +kernel
+  have e : z = x.enc := by rw [he, hx, hraw, hhas]; simp [hflag, hword]
+  exact ⟨_, hix, e ▸ hz⟩
+
+private theorem nulsB_builds {t : QAtomicType} {nv : USize} {x : Opt t nv} {n : Nat} {rs out : Array Val}
+    {fg : Array Fun × Array Fun} {k : Nat → Bld (Array Nat)}
+    (hn : rs[n]? = some (.size nv)) (hx : Opt.nuls t nv = .ok x)
+    (hk : ∀ r ys, (rs ++ ys)[r]? = some (Reg.put x.enc) → ∃ fg', Builds abiOf fg fg' (k r) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (nulsB n >>= k) rs out := by
+  obtain ⟨ix, hi, hg⟩ := nuls_gather hx
+  unfold nulsB
+  simp only [bind_assoc]
+  refine Builds.bind1F (Free.wordsB _ _) (wordsB_builds hn ((Rel.colConst_eq _ _).symm ▸ hi)) fun a R1 h1 e1 => ?_
+  refine litE fun j R2 h2 e2 => litE fun e R3 h3 e3 => ?_
+  refine Builds.bind1F (Free.gatherB _ _ _ _) (gatherB_builds1 (e3 (e2 (e1 hn))) (e3 (e2 h1)) (e3 h2) h3 hg)
+    fun r R4 hr e4 => ?_
+  have ext : Extends rs R4 := fun h => e4 (e3 (e2 (e1 h)))
+  obtain ⟨ys, rfl⟩ := ext.exists_app
+  exact hk r ys hr
+
+private theorem tagB_builds {nv : USize} {tag : Arr .u1 nv} {s : Bool} {n : Nat} {rs out : Array Val}
+    {fg : Array Fun × Array Fun} {k : Nat → Bld (Array Nat)}
+    (hn : rs[n]? = some (.size nv)) (ht : tagCol nv s = .ok tag)
+    (hk : ∀ r ys, (rs ++ ys)[r]? = some (Reg.put tag.enc) → ∃ fg', Builds abiOf fg fg' (k r) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (do
+      let a ← posB
+      let b ← posB
+      let r ← mapB .first n a b .u1 .i64 [] [(.and, 0), (.or, if s then 1 else 0)]
+      k r) rs out := by
+  unfold tagCol colArr at ht
+  split at ht
+  · rename_i c hc
+    cases ht
+    unfold colMap at hc
+    obtain ⟨r, hs, hr⟩ := except_bind_ok hc
+    have he := Except.ok.inj hr
+    change r.1 = c at he
+    obtain ⟨e, f⟩ := r
+    dsimp only at he
+    subst e
+    unfold posB
+    refine litE fun a R1 ha h1 => litE fun b R2 hb h2 => ?_
+    refine Builds.bind1F (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds (op := .first) (s := .i64) (t := .u1)
+      (pre := []) (post := [(.and, 0), (.or, if s then 1 else 0)])
+      (h2 (h1 hn)) (h2 ha) (enc_get_put _) hb (enc_get_put _) (by with_unfolding_all rfl)
+      (reg_ty _) (reg_ty _) reg_nil (by cases s <;> with_unfolding_all rfl) hs) fun q R3 hq h3 => ?_
+    have ext : Extends rs R3 := fun h => h3 (h2 (h1 h))
+    obtain ⟨ys, rfl⟩ := ext.exists_app
+    exact hk q ys hq
+  · cases ht
+
+/-- The inactive summand's native columns hold `Vals.zeros` at every object with a plan layout. -/
+theorem zerosB_builds {fg : Array Fun × Array Fun} {n : Nat} {nv : USize} (A : Obj) :
+    ∀ {c : Cols} {p : String} {rs out : Array Val} {x : ValsB true A nv} {k : Cols → Bld (Array Nat)},
+    ColsOf A c → rs[n]? = some (.size nv) → Vals.zeros A nv = .ok x →
+    (∀ U ys, ColsOf A U → (Cols.regs U).mapM (fun i => (rs ++ ys)[i]?) = some x.regVals →
+      ∃ fg', Builds abiOf fg fg' (k U) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf fg fg' (zerosB n A p >>= k) rs out := by
+  match A with
+  | .fix _ | .set _ | .nonEmpty _ =>
+    intro c p rs out x k hA
+    exact hA.elim
+  | .one =>
+    intro c p rs out x k _ _ _ hk
+    unfold zerosB
+    rw [pure_bind]
+    cases x
+    simpa only [Array.append_empty] using hk [] #[] rfl rfl
+  | .atom t =>
+    intro c p rs out x k _ hn hx hk
+    change Opt.nuls t nv = .ok x at hx
+    by_cases h : t = .general
+    · subst t
+      simp [Opt.nuls, QAtomicType.width] at hx
+    · have e : zerosB n (.atom t) p = (do return [.atom p t (← nulsB n)]) := by
+        cases t <;> first | rfl | exact (h rfl).elim
+      rw [e, bind_assoc]
+      exact nulsB_builds hn hx fun r ys hr => by
+        rw [pure_bind]
+        exact hk _ ys ⟨p, r, rfl⟩ (by simp [Cols.regs, Col.regs, ValsB.regVals, ColB.enc, hr])
+  | .prod a b =>
+    intro c p rs out x k ⟨_, _, _, ha, hb⟩ hn hx hk
+    unfold Vals.zeros at hx
+    obtain ⟨xa, exa, hx⟩ := except_bind_ok hx
+    obtain ⟨xb, exb, hx⟩ := except_bind_ok hx
+    cases hx
+    unfold zerosB
+    simp only [bind_assoc, pure_bind]
+    refine zerosB_builds a ha hn exa fun U ys hU hr =>
+      zerosB_builds b hb (get_app hn) exb fun V zs hV hs => ?_
+    rw [Array.append_assoc] at hs ⊢
+    refine hk (U ++ V) (ys ++ zs) ⟨U, V, rfl, hU, hV⟩ ?_
+    rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr, Array.append_assoc, hs]
+    rfl
+  | .arr a =>
+    intro c p rs out x k ⟨_, _, _, _, _, _, ha⟩ hn hx hk
+    unfold Vals.zeros at hx
+    obtain ⟨lo, hlo, hx⟩ := except_bind_ok hx
+    obtain ⟨hi, hhi, hx⟩ := except_bind_ok hx
+    obtain ⟨f, hf, hx⟩ := except_bind_ok hx
+    cases hx
+    unfold zerosB
+    simp only [bind_assoc, pure_bind]
+    refine litE fun z R hz he =>
+      nulsB_builds (he hn) hlo fun l ys hl =>
+      nulsB_builds (get_app (he hn)) hhi fun h zs hh => ?_
+    refine noneB_builds a ha (get_app (get_app hz)) hf fun U us hU hr => ?_
+    obtain ⟨pre, rfl⟩ := he.exists_app
+    simp only [Array.append_assoc] at hr ⊢
+    refine hk [.arr p z l h U] (pre ++ (ys ++ (zs ++ us))) ⟨p, z, l, h, U, rfl, hU⟩ ?_
+    have ez := get_app (xs := ys ++ zs ++ us) hz
+    have el := get_app (xs := zs ++ us) hl
+    have eh := get_app (xs := us) hh
+    simp only [Array.append_assoc] at ez el eh ⊢
+    simp [Cols.regs, Col.regs, ValsB.regVals, ColB.enc, ez, el, eh, hr]
+  | .sum a b =>
+    intro c p rs out x k hc hn hx hk
+    unfold Vals.zeros at hx
+    split at hx
+    · rename_i t hb
+      obtain ⟨o, ho, hx⟩ := except_bind_ok hx
+      cases hx
+      unfold zerosB
+      simp only [hb, bind_assoc, pure_bind]
+      refine nulsB_builds hn ho fun r ys hr => hk _ ys ?_ ?_
+      · simp only [ColsOf, hb]; exact ⟨p, r, rfl⟩
+      · simp [Cols.regs, Col.regs, ValsB.regVals, ValsB.view_ofOpt, hr]
+    · rename_i hb
+      obtain ⟨tag, ht, hx⟩ := except_bind_ok hx
+      obtain ⟨xa, ha, hx⟩ := except_bind_ok hx
+      obtain ⟨xb, hb', hx⟩ := except_bind_ok hx
+      cases hx
+      simp only [ColsOf, hb] at hc
+      obtain ⟨_, _, _, _, _, hca, hcb⟩ := hc
+      unfold zerosB
+      simp only [hb, bind_assoc, pure_bind]
+      refine tagB_builds (s := false) hn ht fun r ys hr =>
+        zerosB_builds a hca (get_app hn) ha fun U us hU hu =>
+        zerosB_builds b hcb (get_app (get_app hn)) hb' fun V vs hV hv => ?_
+      simp only [Array.append_assoc] at hv ⊢
+      refine hk [.sum p r U V] (ys ++ (us ++ vs)) (by simp only [ColsOf, hb]; exact ⟨p, r, U, V, rfl, hU, hV⟩) ?_
+      have er := get_app (xs := us ++ vs) hr
+      have eu := mapM_get_app (xs := vs) hu
+      simp only [Array.append_assoc] at er eu ⊢
+      simp [Cols.regs, Col.regs, ValsB.regVals, ValsB.view_ofGen, er, eu, hv]
+
+private theorem injBDense_canon_builds {A B C : Obj} (hb : Obj.band A B = none)
+    {nv : USize} {n r : Nat} {x : Vals C nv} {tag : Arr .u1 nv} {a : ValsB true A nv} {b : ValsB true B nv}
+    {X L R : Cols} {U : Tab C (.sum A B)} {rs out : Array Val} {fg : Array Fun × Array Fun}
+    {kk : TabB → Bld (Array Nat)} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hX : ColsOf C X) (hL : ColsOf A L) (hR : ColsOf B R) (hn : rs[n]? = some (.size nv))
+    (hr : rs[r]? = some (Reg.put tag.enc))
+    (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some x.regVals)
+    (hl : (Cols.regs L).mapM (fun i => rs[i]?) = some a.regVals)
+    (hv : (Cols.regs R).mapM (fun i => rs[i]?) = some b.regVals)
+    (hU : Tab.canon (⟨nv, x, ValsB.ofGen hb tag a b⟩ : Tab C (.sum A B)) = .ok U)
+    (hcan : CanPre (⟨nv, x, ValsB.ofGen hb tag a b⟩ : Tab C (.sum A B))) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf C W.key → ColsOf (.sum A B) W.val →
+      TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (canonT ⟨n, X, [.sum "" r L R]⟩ >>= kk) rs out := by
+  have hV : ColsOf (.sum A B) [.sum "" r L R] := by
+    simp only [ColsOf, hb]
+    exact ⟨"", r, L, R, rfl, hL, hR⟩
+  let P : Tab C (.sum A B) := ⟨nv, x, ValsB.ofGen hb tag a b⟩
+  obtain ⟨z, hz, hs⟩ := hcan
+  refine canonT_builds (R := P) (T := ⟨n, X, [.sum "" r L R]⟩) h63 hX hV ?_ hU hz hs hfo
+    fun fg2 W ys he hf ho hsk hsv hW => hkk fg2 W ys he hf ho (ColsOf.shape _ hX hsk) (ColsOf.shape _ hV hsv) hW
+  simp [P, TabB.regs, Cols.regs_append, Cols.regs, Col.regs, ValsB.regVals, ValsB.view_ofGen, hn, hr, hx, hl, hv]
+
+/-- The dense left injection reuses the left payload and fills the right payload with `Vals.zeros`. -/
+theorem injB_inl_dense_builds {A B : Obj} (hb : Obj.band A B = none) {n : Nat} {nv : USize}
+    {x : Vals A nv} {U : Tab A (.sum A B)} {X C : Cols} {fg : Array Fun × Array Fun}
+    {rs out : Array Val} {kk : TabB → Bld (Array Nat)} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hU : Tab.inl x = .ok U) (hX : ColsOf A X) (hC : ColsOf B C) (hn : rs[n]? = some (.size nv))
+    (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some x.regVals) (hcan : ∀ P : Tab A (.sum A B), CanPre P) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf A W.key → ColsOf (.sum A B) W.val →
+      TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (injB A B false n X >>= kk) rs out := by
+  unfold Tab.inl at hU
+  split at hU
+  · rename_i t ht
+    rw [hb] at ht
+    cases ht
+  · obtain ⟨tag, ht, hU⟩ := except_bind_ok hU
+    obtain ⟨v, hv, hU⟩ := except_bind_ok hU
+    obtain ⟨L, eL, hL, rL⟩ := repath_eq A (pre := ".l") hX
+    unfold injB
+    simp only [hb, Bool.false_eq_true, if_false, eL, bind_assoc, pure_bind]
+    refine tagB_builds (s := false) hn ht fun r ys hr => ?_
+    refine zerosB_builds B hC (get_app hn) hv fun R zs hR hRv => ?_
+    have hXv := mapM_get_app (xs := zs) (mapM_get_app (xs := ys) hx)
+    refine injBDense_canon_builds hb h63 hX hL hR (get_app (get_app hn)) (get_app hr) hXv
+      (by rw [rL, Vals.regVals_lift]; exact hXv) hRv hU (hcan _) hfo fun fg2 W ws he hf ho hwk hwv hW => ?_
+    simpa only [Array.append_assoc] using
+      hkk fg2 W (ys ++ zs ++ ws) he hf ho hwk hwv (by simpa only [← Array.append_assoc] using hW)
+
+/-- The dense right injection reuses the right payload and fills the left payload with `Vals.zeros`. -/
+theorem injB_inr_dense_builds {A B : Obj} (hb : Obj.band A B = none) {n : Nat} {nv : USize}
+    {x : Vals B nv} {U : Tab B (.sum A B)} {X C : Cols} {fg : Array Fun × Array Fun}
+    {rs out : Array Val} {kk : TabB → Bld (Array Nat)} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hU : Tab.inr x = .ok U) (hX : ColsOf B X) (hC : ColsOf A C) (hn : rs[n]? = some (.size nv))
+    (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some x.regVals) (hcan : ∀ P : Tab B (.sum A B), CanPre P) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf B W.key → ColsOf (.sum A B) W.val →
+      TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (injB A B true n X >>= kk) rs out := by
+  unfold Tab.inr at hU
+  split at hU
+  · rename_i t ht
+    rw [hb] at ht
+    cases ht
+  · obtain ⟨tag, ht, hU⟩ := except_bind_ok hU
+    obtain ⟨v, hv, hU⟩ := except_bind_ok hU
+    obtain ⟨R, eR, hR, rR⟩ := repath_eq B (pre := ".r") hX
+    unfold injB
+    simp only [hb, if_true, eR, bind_assoc, pure_bind]
+    refine tagB_builds (s := true) hn ht fun r ys hr => ?_
+    refine zerosB_builds A hC (get_app hn) hv fun L zs hL hLv => ?_
+    have hXv := mapM_get_app (xs := zs) (mapM_get_app (xs := ys) hx)
+    refine injBDense_canon_builds hb h63 hX hL hR (get_app (get_app hn)) (get_app hr) hXv hLv
+      (by rw [rR, Vals.regVals_lift]; exact hXv) hU (hcan _) hfo fun fg2 W ws he hf ho hwk hwv hW => ?_
+    simpa only [Array.append_assoc] using
+      hkk fg2 W (ys ++ zs ++ ws) he hf ho hwk hwv (by simpa only [← Array.append_assoc] using hW)
+
 /-! ### `injConvB` -/
 
 /-- **The non-band `inl°`/`inr°` chain builds the model's** (`Tab.inlConv`, `Tab.inrConv` after unfolding): the register
