@@ -16,7 +16,7 @@ specified by `SSpec`: the table it builds from a context `D` the caller establis
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel Rel.Verify
 
@@ -128,14 +128,14 @@ theorem Typed.compSelBody {m : Nat} (bits : Nat) {R S : TabB} (hR : AllGe m R.re
 /-- **A plan builder `compSelB bits` of two tables builds `Tab.compSel bits`** (under the facts `Tot` of `R`, `S`): the tables
     `R'`, `S'` hold `R`, `S`, `R.compSel bits S = T'`; `kk` continues with a table of `R'`'s key shape and `S'`'s value
     shape whose registers hold `T'`. The owed spec of `compSelB`. -/
-def CompSelSpec (I : Array Fun → Prop) (A B C : Obj) (Tot : Tab A B → Tab B C → Prop) (bits : Nat) : Prop :=
+def CompSelSpec (I : Array Fun × Array Fun → Prop) (A B C : Obj) (Tot : Tab A B → Tab B C → Prop) (bits : Nat) : Prop :=
   ∀ {R : Tab A B} {S : Tab B C} {T' : Tab A C} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val},
     ColsOf A R'.key → ColsOf B R'.val → ColsOf B S'.key → ColsOf C S'.val →
     R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
     S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
     R.compSel bits S = .ok T' → Tot R S → Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →
@@ -143,10 +143,10 @@ def CompSelSpec (I : Array Fun → Prop) (A B C : Obj) (Tot : Tab A B → Tab B 
 
 /-- **A table builder `s` of a context builds the table `S`**: in any registers `rs'` where the context `D d` holds, `s d`
     builds a table `S'` of the columns of `S` whose registers hold `S`, and `kk'` continues from it. -/
-def SSpec (I : Array Fun → Prop) {B C : Obj} (S : Tab B C) (s : Dom → Bld TabB) (D : Dom → Array Val → Prop) : Prop :=
+def SSpec (I : Array Fun × Array Fun → Prop) {B C : Obj} (S : Tab B C) (s : Dom → Bld TabB) (D : Dom → Array Val → Prop) : Prop :=
   ∀ {d : Dom} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val},
-    D d rs → Ordered fg.1 → I fg.2 →
-    (∀ (fg2 : Array Fun × Array Fun) (S' : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    D d rs → Ordered fg.1 → I fg →
+    (∀ (fg2 : Array Fun × Array Fun) (S' : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → ColsOf B S'.key → ColsOf C S'.val →
       S'.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk S') (rs ++ ys) out) →
@@ -176,11 +176,11 @@ theorem compSel_cont {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel : 
     {kk : TabB → Bld (Array Nat)} {out : Array Val} (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val)
     (hR : R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
     (hT : R.compSel Tab.bitsMax S = .ok T') (hTot : Tot R S)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → ColsOf A W.key → ColsOf C W.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :
-    ∀ (fg2 : Array Fun × Array Fun) (S' : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    ∀ (fg2 : Array Fun × Array Fun) (S' : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → ColsOf B S'.key → ColsOf C S'.val →
       S'.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (compSelB Tab.bitsMax R' S' >>= kk) (rs ++ ys) out := by
@@ -211,8 +211,8 @@ theorem compTB_builds {A B C : Obj} {Tot : Tab A B → Tab B C → Prop} (hsel :
     {kk : TabB → Bld (Array Nat)} {out : Array Val} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hs : SSpec I S s D)
     (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val)
     (hR : R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
-    (hD : CompTBDom D ran R rs ds) (hT : R.compSel Tab.bitsMax S = .ok T') (hTot : Tot R S) (hfo : Ordered fg.1) (hIg : I fg.2)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (hD : CompTBDom D ran R rs ds) (hT : R.compSel Tab.bitsMax S = .ok T') (hTot : Tot R S) (hfo : Ordered fg.1) (hIg : I fg)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → ColsOf A W.key → ColsOf C W.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :
@@ -267,7 +267,7 @@ theorem andB_buildsG {fg fg1 : Array Fun × Array Fun} {rs : Array Val} {c : Nat
     defines stay (`Grows`). -/
 theorem andB_false_builds {fg : Array Fun × Array Fun} {rs : Array Val} {c : Nat} {d : Bld Nat}
     (hc : rs[c]? = some (.bit false)) (hd : Runs I (fun _ => True) d) (hg : Grows I d) (hfo : Ordered fg.1) :
-    ∃ fg1, (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt I fg.2 fg1.2 ∧ Ordered fg1.1 ∧
+    ∃ fg1, (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt I fg fg1 ∧ Ordered fg1.1 ∧
       Builds abiOf I fg fg1 (do let r ← andB c d; Pure.pure #[r]) rs #[.bit false] := by
   obtain ⟨f0, g0⟩ := fg
   have hR : Runs I (fun a : Array Nat => a.size = 1) (do let r ← d; Pure.pure #[r]) := hd.bind fun _ _ => Runs.pure rfl
@@ -292,7 +292,7 @@ theorem prefixB_rows_builds {fg : Array Fun × Array Fun} {rs : Array Val} {K w 
     (hlt : ∀ P, colPrefix .add Kv wv = .ok P → 0 < Kv.toNat → ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat < 2 ^ 63)
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (p l : Nat) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → y < 2 ^ 63 → (rs ++ ys)[l]? = some (.size y.toUSize) →
+      GExt I fg fg2 → Ordered fg2.1 → y < 2 ^ 63 → (rs ++ ys)[l]? = some (.size y.toUSize) →
       ∃ fg', Builds abiOf I fg2 fg' (kk (p, l)) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (prefixB .add K w >>= kk) rs out := by
   unfold Tab.compRows at hy
@@ -374,14 +374,14 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
   dsimp only
   -- the `compFrom blockRows` branch, taken where either test fails, from any registers past the groups
   have hElse : ∀ (fgw : Array Fun × Array Fun) (Rw : Array Val) (wn : Nat), (∃ x, fgw.1 = fg.1 ++ x) →
-      GExt I fg.2 fgw.2 → Ordered fgw.1 → Extends Rn Rw → Rw[wn]? = some (.bit false) →
+      GExt I fg fgw → Ordered fgw.1 → Extends Rn Rw → Rw[wn]? = some (.bit false) →
       Tab.compFrom Tab.blockRows R S (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok T' →
       ∃ fg', Builds abiOf I fgw fg' (iteT wn R1.key S1.val (compBitsB R1 S1)
         (compGroupsT R1 S1 (x1, x2, x3, x4, x5, x6, x7, x8) (compFromWithB Tab.blockRows)) >>= kk') Rw out' := by
     intro fgw Rw wn hew hfw how hEw hwn' hT'
     have hTo : (R.compGroups S >>= Tab.compFrom Tab.blockRows R S) = .ok T' := by rw [hG]; exact hT'
     have hE : Extends rs' Rw := fun h => hEw (hext h)
-    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := BranchRuns.compBitsB hA1v hB2k wn Rw.size fgw
+    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := BranchRuns.compBitsB (I := I) hA1v hB2k wn Rw.size fgw
     have hot : Ordered fg3.1 :=
       ((Grows.iteFlat (I := I) (Grows.funT fun _ => Grows.compBitsB _ _)) _ _ _ hr how (by simp [Instr.callsB])).1
     refine iteT_false_builds (T := T') hA1k hC2v hwn' hr ⟨h31, h32⟩ (fun kt ot hc' => ?_)
@@ -505,7 +505,7 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
   obtain ⟨fg5, hD⟩ := hD
   have ho5 : Ordered fg5.1 := Builds.ordered hD (hdG.bind fun _ => Grows.pure _) ho3
   have he5 : ∃ x, fg5.1 = fg.1 ++ x := FExt.trans he3' hD.1
-  have hf5 : GExt I fg.2 fg5.2 := hf2.trans (hf3.trans hD.2.1)
+  have hf5 : GExt I fg fg5 := hf2.trans (hf3.trans hD.2.1)
   refine Builds.bind1F (Free.andB _ _) (andB_buildsG hb5 hD) fun win Q6 hwin m6 => ?_
   by_cases hwn2 : Tab.bitsWin bits y Kv.toNat kA.toUSize.toNat kC.toUSize.toNat = true
   · rw [if_pos hwn2] at hm

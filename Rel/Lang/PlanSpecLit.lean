@@ -9,7 +9,7 @@ public section
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel
 
@@ -354,7 +354,7 @@ theorem litSide_colsOf_builds {A : Obj} {n : USize} {x : Vals A n}
   rw [bind_assoc]
   exact litSide_builds h fun s R er hs => hs.builds fun cs S es => hk cs S (fun h => es (er h))
 
-private def GrowsTyped (I : Array Fun → Prop) {α : Type} (b : Bld α) : Prop :=
+private def GrowsTyped (I : Array Fun × Array Fun → Prop) {α : Type} (b : Bld α) : Prop :=
   Grows I b ∧ ∀ m, Typed m (fun _ => True) b
 
 private theorem GrowsTyped.pure {α : Type} (a : α) : GrowsTyped I (pure a : Bld α) :=

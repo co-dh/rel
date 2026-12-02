@@ -16,7 +16,7 @@ then `guard`. The widths are `hi - lo` (at `o`, both bounds `max`ed with `0` fir
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel
 
@@ -334,7 +334,7 @@ theorem packCutB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Bool
     (hhic : o = true → ∃ f, kscan .min false .i64 .i64 nv none [(nv, bc), (nv, hic0)] [] [] = .ok (hic, f))
     (hloc0 : o = false → loc = oc) (hhic0 : o = false → hic = hic0) (hfo : Ordered fg.1)
     (hrec : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (T' l2 h2 : Nat) (g' : Cols), (∃ a, fg2.1 = fg.1 ++ a) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → R[T']? = some (.size Tv) → R[l2]? = some (Reg.put loc) →
+      GExt I fg fg2 → Ordered fg2.1 → Extends rs R → R[T']? = some (.size Tv) → R[l2]? = some (Reg.put loc) →
       R[h2]? = some (Reg.put hic) → Cols.shape g' = Cols.shape f →
       (Cols.regs g').mapM (fun i => R[i]?) = some y.regVals →
       ∃ fg', Builds abiOf I fg2 fg' (do

@@ -14,7 +14,7 @@ at both ownerships, `Arr.shift`'s `.first` being the same call on a null-free co
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel
 
@@ -193,7 +193,7 @@ theorem funC2_builds {abi : String → Option Kernel} {fg : Array Fun × Array F
       Typed rs.size (fun _ => True) (b [(rs.size, c₁'), (rs.size + (Col.regs c₁).length + 1, c₂')]))
     (hb : ∀ ys, Grows I (b ys)) (hfo : Ordered fg.1)
     (hk : ∀ (fg2 : Array Fun × Array Fun) (d : Col) (r0 : Nat) (ys : Array Val), (∃ a, fg2.1 = fg.1 ++ a) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Col.shape d = Col.shape c₁ →
+      GExt I fg fg2 → Ordered fg2.1 → Col.shape d = Col.shape c₁ →
       (r0 :: Col.regs d).mapM (fun i => (rs ++ ys)[i]?) = some o.toList → ∃ fg', Builds abi I fg2 fg' (kk d) (rs ++ ys) out) :
     ∃ fg', Builds abi I fg fg' (funC [(n₁, c₁), (n₂, c₂)] b >>= kk) rs out := by
   have hA : tabsRegs [(⟨n₁, [c₁], []⟩ : TabB), ⟨n₂, [c₂], []⟩] =
@@ -264,7 +264,7 @@ theorem funC2_builds {abi : String → Option Kernel} {fg : Array Fun × Array F
     rw [← f2'] at hread
     simp only [pure_bind]
     obtain ⟨e2, he2⟩ := he
-    exact hk fg2 d' vn ys ⟨a1 ++ e2, by rw [he2, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho'
+    exact hk fg2 d' vn ys ⟨a1 ++ e2, by rw [he2, ha1, Array.append_assoc]⟩ (hb1.trans (GExt.funs ⟨e2, he2⟩ hf)) ho'
       (hd'.trans hdc) hread
 
 /-! ### `Typed`: `n` is read only as `kscan`'s declared row count, so a captured register is typed -/
@@ -429,7 +429,7 @@ theorem concatCol_funC {nv n1v n2v : USize} {xv yv zv : List Val} {c d : Col} {f
           (Col.regs e).mapM (fun i => R[i]?) = some zv → Builds abiOf I fg3 fg3 (kc e) R out') →
        ∃ fg', Builds abiOf I fg fg' (concatColB n a₁ a₂ off c' d' >>= kc) rs' out')
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape [c] →
+      GExt I fg fg2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape [c] →
       (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some zv → ∃ fg', Builds abiOf I fg2 fg' (kk cs') (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (concatB n n₁ n₂ off [c] [d] >>= kk) rs out := by
   have hlx := mapM_get_length hx
@@ -487,7 +487,7 @@ theorem concatAtom_builds {nv n1v n2v : USize} {p q : String} {t : QAtomicType} 
     (hn : rs[n]? = some (.size nv)) (h1 : rs[n₁]? = some (.size n1v)) (h2 : rs[n₂]? = some (.size n2v))
     (hk : kscan .first false t t nv none [(n1v, ev), (n2v, ev')] [] [] = .ok (ov, f)) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape [.atom p t e] →
+      GExt I fg fg2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape [.atom p t e] →
       (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some [Reg.put ov] →
       ∃ fg', Builds abiOf I fg2 fg' (kk cs') (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (concatB n n₁ n₂ off [.atom p t e] [.atom q t e'] >>= kk) rs out := by
@@ -561,7 +561,7 @@ theorem Builds.bind1F₂ {fg fg1 : Array Fun × Array Fun} {b1 : Bld Nat} {b2 : 
 /-- **`concatB` builds `ValsB.concat`**: the columns `cs`, `ds` of the two sides of `A` (registers holding `x`, `y`, the
     counts `n₁`, `n₂`; `n` holds the answer's count `nv`), `ValsB.concat nv x y = z`: `kk` continues with columns of `cs`'s
     shape whose registers hold `z`. -/
-def ConcatSpec (I : Array Fun → Prop) (A : Obj) : Prop := ∀ {o : Bool} {nv n1v n2v : USize} {x : ValsB o A n1v} {y : ValsB o A n2v}
+def ConcatSpec (I : Array Fun × Array Fun → Prop) (A : Obj) : Prop := ∀ {o : Bool} {nv n1v n2v : USize} {x : ValsB o A n1v} {y : ValsB o A n2v}
     {z : ValsB o A nv} {cs ds : Cols} {fg : Array Fun × Array Fun} {rs : Array Val} {n n₁ n₂ off : Nat}
     {kk : Cols → Bld (Array Nat)} {out : Array Val},
     ColsOf A cs → ColsOf A ds → (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals →
@@ -569,7 +569,7 @@ def ConcatSpec (I : Array Fun → Prop) (A : Obj) : Prop := ∀ {o : Bool} {nv n
     rs[n]? = some (.size nv) → rs[n₁]? = some (.size n1v) → rs[n₂]? = some (.size n2v) →
     ValsB.concat nv x y = .ok z → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
+      GExt I fg fg2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
       (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some z.regVals → ∃ fg', Builds abiOf I fg2 fg' (kk cs') (rs ++ ys) out) →
     ∃ fg', Builds abiOf I fg fg' (concatB n n₁ n₂ off cs ds >>= kk) rs out
 
@@ -703,7 +703,7 @@ theorem concatB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
     simp only [ColsOf] at hA
   | .arr b | .set b | .nonEmpty b =>
     have ih : ConcatSpec I b := concatB_builds hc h63 b
-    exact @concatArr I _ b (by simp) ih hc h63
+    exact @concatArr I _ _ b (by simp) ih hc h63
   | .sum a b =>
     intro o nv n1v n2v x y z cs ds fg rs n n₁ n₂ off kk out hA hA' hx hy hn h1 h2 hz hfo hkk
     cases hv : ValsB.view x with

@@ -12,24 +12,24 @@ the recursion on the payload is the induction hypothesis `PackIH`. -/
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel Rel.Verify
 
 /-- **`packB` builds `ValsB.pack`** at the object `A` (`o = false`): the columns `cs` of a side of `A` whose registers hold
 `x`, `ValsB.pack k x = y` on `x` well-formed on the rows `P` (all rows at `o = false`): `kk` continues with columns of `cs`'s shape whose registers hold `y`. -/
-def PackIHo (I : Array Fun → Prop) (o : Bool) (k : Nat) (A : Obj) : Prop := ∀ {nv : USize} {x y : ValsB o A nv}
+def PackIHo (I : Array Fun × Array Fun → Prop) (o : Bool) (k : Nat) (A : Obj) : Prop := ∀ {nv : USize} {x y : ValsB o A nv}
     {P : Fin nv.toNat → Prop} {cs : Cols}
     {fg : Array Fun × Array Fun} {rs : Array Val} {n : Nat} {kk : Cols → Bld (Array Nat)} {out : Array Val},
     ColsOf A cs → (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals → rs[n]? = some (.size nv) →
     (o = false → ∀ i, P i) → ValsB.WFOn x P → ValsB.pack k x = .ok y → Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (cs' : Cols), (∃ a, fg2.1 = fg.1 ++ a) → GExt I fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (cs' : Cols), (∃ a, fg2.1 = fg.1 ++ a) → GExt I fg fg2 →
       Ordered fg2.1 → Extends rs R → Cols.shape cs' = Cols.shape cs →
       (Cols.regs cs').mapM (fun i => R[i]?) = some y.regVals → ∃ fg', Builds abiOf I fg2 fg' (kk cs') R out) →
     ∃ fg', Builds abiOf I fg fg' (packB o k n cs >>= kk) rs out
 
 /-- `packB` at `o = false`, the form a payload (always owned) is packed at. -/
-abbrev PackIH (I : Array Fun → Prop) (k : Nat) (A : Obj) : Prop := PackIHo I false k A
+abbrev PackIH (I : Array Fun × Array Fun → Prop) (k : Nat) (A : Obj) : Prop := PackIHo I false k A
 
 /-- **The recursion on a payload**, as `packLeafB_builds` asks it (`hrecK`, `hrecC`): `packB` of the payload columns `g`
 (registers holding `x`, count `nv` in `T`) then the one array column over the packed payload, whose registers read
