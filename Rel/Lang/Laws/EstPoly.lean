@@ -52,9 +52,12 @@ theorem Tm.setUnion_iff (ρ : Val) (ss : (Obj.set (.set B)).El) (s : (Obj.set B)
   rw [lamDen_iff]
   simp only [and_iff_right (Obj.set_sorted s), Tm.den_comp_eq, Core.Rel.comp_apply, Tm.setMem_iff]
 
-theorem Tm.unionSetTotal_den (ρ : Val) :
-    (Tm.dom (Tm.setUnion B)).den ρ = (Tm.id (A := .set (.set B))).den ρ := by
+/-- `dom(union) = 𝟙` as a row states it: `union` the prelude's call, whose body `Λ(∋ ∋)` is read closed. -/
+theorem Tm.unionSetTotal_den {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    (Tm.dom (Tm.call [] c cv os (Tm.setUnion B))).den ρ = (Tm.id (A := .set (.set B))).den ρ := by
   rw [Tm.dom_den]
+  change 𝟙 _ ∩ (Tm.setUnion B).den (Val.args [] []) ≫ ((Tm.setUnion B).den (Val.args [] []))° = _
+  generalize Val.args [] [] = ρ
   apply Core.Rel.ext
   intro s t
   exact ⟨fun h => h.1, fun e => by
@@ -712,20 +715,21 @@ theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean
       exact (hR a m x (hmin x hx fun e => hdne (e ▸ rfl))).2
 
 /-- **`alpha713`** (B&dM 7.13) on sets at `L⁺(A)`: the row `α` builds only non-empty lists, so no tail needs a
-    non-emptiness test and `P(α)` has an image for each candidate of the cheapest tail. -/
+    non-emptiness test and `P(α)` has an image for each candidate of the cheapest tail. `α`, `α°` are the calls a
+    program opening listFix elaborates its `al`, `al°` to. -/
 theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
-    {R : Tm (.nonEmpty A) (.nonEmpty A)} (ρ : Val)
+    {ca cc : Lean.Name} {cav ccv : Option Lean.Name} {aos cos : List Obj} {R : Tm (.nonEmpty A) (.nonEmpty A)} (ρ : Val)
     (hmono : Core.Rel.le (Tm.den ρ (Tm.nonEmptyMap (A := A) R))
-      (Tm.den ρ (((Tm.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)).comp R).comp
-        (Tm.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))))) :
+      (Tm.den ρ (((Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)).comp R).comp
+        (Tm.call [] cc ccv cos (Tm.prim alphaNonEmptyConv) : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))))) :
     Core.Rel.le (Tm.den ρ ((Tm.nonEmptyMap (A := A) (Tm.est (pairTest R)).fromSet).comp
-        (Tm.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A))))
+        (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A))))
       (Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.nonEmpty A))).lam.toSet).comp
-        (Tm.pCall k c cv os (Tm.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)))).comp
+        (Tm.pCall k c cv os (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)))).comp
           (Tm.prim elemsRow)).comp (Tm.est (pairTest R)))) := by
-  have hal : ∀ x y, (Tm.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)).den ρ x y ↔
+  have hal : ∀ x y, (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)).den ρ x y ↔
       y = alphaNonEmptyEl x := fun x y => by simp only [Tm.den, Prim.den_alphaNonEmpty]; rfl
-  have halc : ∀ y x, (Tm.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A)))).den ρ y x ↔
+  have halc : ∀ y x, (Tm.call [] cc ccv cos (Tm.prim alphaNonEmptyConv) : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A)))).den ρ y x ↔
       y = alphaNonEmptyEl x := fun y x => by simp only [Tm.den, Prim.den_alphaNonEmptyConv]; rfl
   have hR : ∀ (a : A.El) (m x : (Obj.nonEmpty A).El), R.den ρ m x →
       R.den ρ (alphaNonEmptyEl (.inr (a, m))) (alphaNonEmptyEl (.inr (a, x))) := by
@@ -749,7 +753,7 @@ theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option
       (∀ y, y ∈ ys ↔ (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.nonEmpty A))).den ρ x y) →
       w ∈ ys.map alphaNonEmptyEl → (∀ d ∈ ys.map alphaNonEmptyEl, d ≠ w → R.den ρ w d) →
       Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.nonEmpty A))).lam.toSet).comp
-        (Tm.pCall k c cv os (Tm.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)))).comp
+        (Tm.pCall k c cv os (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)))).comp
           (Tm.prim elemsRow)).comp (Tm.est (pairTest R))) x w := by
     intro x ys w hys hw hmin
     obtain ⟨u, hu⟩ := set_of_list (B := .sum A (.prod A (.nonEmpty A))) ys
