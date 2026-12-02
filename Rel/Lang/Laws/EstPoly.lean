@@ -577,46 +577,6 @@ abbrev Tm.lpMap {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') : Tm (.sum A (.pro
 abbrev Tm.neMap {A B C : Obj} (S : Tm B C) : Tm (.sum A (.prod A B)) (.sum A (.prod A C)) :=
   Tm.lpMap (Tm.id : Tm A A) S
 
-/-- `zipF = [F(inl), zip F(inr)] : NE([A],[B]) ⟶ [NE(A,B)]`, inlined as the program elaborates it. -/
-abbrev Tm.zipFOf (A B : Obj) : Tm (.sum (.arr A) (.prod (.arr A) (.arr B))) (.arr (.sum A (.prod A B))) :=
-  .join (.comp (.conv .inl) ((Tm.prim mapRow : Tm (.arr A) (.arr (.sum A (.prod A B)))).arg (Tm.inl : Tm A (.sum A (.prod A B)))))
-    (.comp (.conv .inr) ((Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr B)) (.arr (.prod A B))).comp
-      ((Tm.prim mapRow : Tm (.arr (.prod A B)) (.arr (.sum A (.prod A B)))).arg (Tm.inr : Tm (.prod A B) (.sum A (.prod A B))))))
-
-/-- **`zipFLax`**, `S` the variable `0`: `NE(𝟙,F(S)) zipF ⊑ zipF F(NE(𝟙,S))`. On `inl` both sides are `F(inl)`; on
-    `inr` it is `zipLax`: `zip` truncates to the shorter row and `F(S)` keeps the length. -/
-theorem Tm.zipFLax_den {A B C : Obj} (ρ : Val) :
-    Core.Rel.le
-      (Tm.den ρ ((Tm.neMap (A := .arr A) ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg (Tm.var 0 : Tm B C))).comp
-        (Tm.zipFOf A C)))
-      (Tm.den ρ ((Tm.zipFOf A B).comp
-        ((Tm.prim mapRow : Tm (.arr (.sum A (.prod A B))) (.arr (.sum A (.prod A C)))).arg
-          (Tm.neMap (A := A) (Tm.var 0 : Tm B C))))) := by
-  refine Core.Rel.le_iff.2 fun x zs h => ?_
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp] at h ⊢
-  rcases x with xs | ⟨xs, ys⟩ <;>
-    simp [Core.Rel.union, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Core.Rel.id] at h ⊢
-  · obtain ⟨hl, hz⟩ := (mapDen_iff _ _ _).1 h
-    refine ⟨xs.map Sum.inl, (mapDen_graph (A := A) (B := .sum A (.prod A B)) Sum.inl _ _).2 rfl,
-      (mapDen_iff _ _ _).2 ⟨by simp [hl], fun t ht ht' => ?_⟩⟩
-    simp only [List.length_map] at ht
-    have e : zs[t] = Sum.inl (xs[t]'ht) := hz t ht ht'
-    rw [e]
-    simp [Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Core.Rel.id]
-  · obtain ⟨b, ⟨a, ys', ⟨rfl, hS⟩, rfl⟩, hc⟩ := h
-    rcases hc with ⟨_, hb, _⟩ | ⟨a, b1, hb, hz⟩
-    · cases hb
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Sum.inr.inj hb)
-    obtain ⟨hl, hSt⟩ := (mapDen_iff _ _ _).1 hS
-    obtain ⟨hlz, hzt⟩ := (mapDen_iff _ _ _).1 hz
-    refine ⟨(xs.zip ys).map Sum.inr, (mapDen_graph (A := .prod A B) (B := .sum A (.prod A B)) Sum.inr _ _).2 rfl,
-      (mapDen_iff _ _ _).2 ⟨by simp [hlz, hl], fun t ht ht' => ?_⟩⟩
-    simp only [List.length_map, List.length_zip] at ht
-    have e : zs[t] = Sum.inr ((xs.zip ys')[t]'(by simp; omega)) := hzt t (by simp; omega) ht'
-    rw [e]
-    simpa [Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Core.Rel.id, Core.Rel.rpair] using
-      hSt t (by omega) (by omega)
-
 /-- **`neLaxF`**, B&dM lax fold fusion on `fix(NE(A))`: `NE(𝟙,T) h ⊑ k T ⟹ ⦇h⦈ ⊑ ⦇k⦈ T`, `⦇h⦈ = fold1(inl h, inr h)` as
     the program elaborates a one-argument fold on the `ne` view: `Tm.neLax_den` at `[inl h, inr h] = h`. -/
 theorem Tm.neLaxFold_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
@@ -716,33 +676,6 @@ theorem Tm.lpMap_inr (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a
   constructor
   · rintro ⟨a', b', ⟨h1, h2⟩, rfl⟩; exact ⟨a', h1, b', h2, rfl⟩
   · rintro ⟨a', h1, b', h2, rfl⟩; exact ⟨a', b', ⟨h1, h2⟩, rfl⟩
-
-/-- `F` is a functor in both places: `F(R,S) F(T,U) = F(R T, S U)`. -/
-theorem Tm.lpComp_den {A A' A'' B B' B'' : Obj} {R : Tm A A'} {S : Tm B B'} {T : Tm A' A''}
-    {U : Tm B' B''} (ρ : Val) : ((Tm.lpMap R S).comp (Tm.lpMap T U)).den ρ = (Tm.lpMap (R.comp T) (S.comp U)).den ρ := by
-  funext x z
-  apply propext
-  rw [Tm.den_comp_eq, Core.Rel.comp_apply]
-  rcases x with a | ⟨a, b⟩
-  · rw [Tm.lpMap_inl]
-    simp only [Tm.den_comp_eq, Core.Rel.comp_apply]
-    constructor
-    · rintro ⟨_, hy, hz⟩
-      obtain ⟨a', h1, rfl⟩ := (Tm.lpMap_inl ρ R S a _).1 hy
-      obtain ⟨a'', h3, rfl⟩ := (Tm.lpMap_inl ρ T U a' z).1 hz
-      exact ⟨a'', ⟨a', h1, h3⟩, rfl⟩
-    · rintro ⟨a'', ⟨a', h1, h3⟩, rfl⟩
-      exact ⟨_, (Tm.lpMap_inl ρ R S a _).2 ⟨a', h1, rfl⟩, (Tm.lpMap_inl ρ T U a' _).2 ⟨a'', h3, rfl⟩⟩
-  · rw [Tm.lpMap_inr]
-    simp only [Tm.den_comp_eq, Core.Rel.comp_apply]
-    constructor
-    · rintro ⟨_, hy, hz⟩
-      obtain ⟨a', b', h1, h2, rfl⟩ := (Tm.lpMap_inr ρ R S a b _).1 hy
-      obtain ⟨a'', b'', h3, h4, rfl⟩ := (Tm.lpMap_inr ρ T U a' b' z).1 hz
-      exact ⟨a'', b'', ⟨a', h1, h3⟩, ⟨b', h2, h4⟩, rfl⟩
-    · rintro ⟨a'', b'', ⟨a', h1, h3⟩, ⟨b', h2, h4⟩, rfl⟩
-      exact ⟨_, (Tm.lpMap_inr ρ R S a b _).2 ⟨a', b', h1, h2, rfl⟩,
-        (Tm.lpMap_inr ρ T U a' b' _).2 ⟨a'', b'', h3, h4, rfl⟩⟩
 
 /-- `dom(Λ(ψ)) = 𝟙` where every `ψ`-image of `x` is in the list `f x`. -/
 theorem Tm.lamDom_of_bound (ρ : Val) {C D : Obj} (ψ : Tm C D) (f : C.El → List D.El)
