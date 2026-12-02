@@ -2427,6 +2427,84 @@ theorem nodeSound_mem {B : Obj} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
     (fun ρ n x U wx h a b => Tab.mem_holds h wx a b) (Grows.memB B) (fun m => Typed.memBAny B)
     fun hn hcs _ hx wx hU hfo hkk => memB_builds h63 hU hcs hn hx wx (fun P _ => CanPre.total P) hfo hkk
 
+/-- `whereB` opens with a `lit`; the rest is typed at `0`. -/
+theorem Pushes.whereB (n keep : Nat) : Pushes 1 (Plan.whereB n keep) := by
+  unfold Plan.whereB
+  refine Pushes.bind (k := 1) (l := 0) (Pushes.lit _) fun u => Pushes.typed (Q := fun _ : Nat × Nat => True) ?_
+  have hu : 0 ≤ u := Nat.zero_le _
+  have hn : 0 ≤ n := Nat.zero_le _
+  have hk : 0 ≤ keep := Nat.zero_le _
+  refine (Typed.constB.bind fun z hz =>
+    (Typed.scanB hn (fun s hs => by cases hs; exact hz) (by intro a ha; simp at ha <;> omega)).bind fun ps hps =>
+    (Typed.nth hps 0 "kscan").bind fun p hp => (Typed.nth hps 1 "kscan").bind fun fo hfo =>
+    (Typed.lit _).bind fun s0 hs0 => (Typed.call1 (by simp <;> omega)).bind fun em hem =>
+    (Typed.ite hem ((Typed.lit _).bind fun x hx => Typed.pure (by simp <;> omega))
+      ((Typed.projB hfo 1 0 .u64).bind fun x hx => Typed.pure (by simp <;> omega))).bind fun ib hib =>
+    (Typed.nth hib 0 "if").bind fun ib0 hib0 => (Typed.call1 (by simp <;> omega)).bind fun r hr =>
+    (Typed.scanB hn (fun s hs => by cases hs) (by intro a ha; simp at ha <;> omega)).bind fun is hi =>
+    (Typed.nth hi 0 "kscan").bind fun ix hix => (Typed.lit _).bind fun s1 hs1 =>
+    (Typed.call1 (by simp <;> omega)).bind fun r1 hr1 => (Typed.lit _).bind fun l0 hl0 =>
+    (Typed.lit _).bind fun l1 hl1 => (Typed.lit _).bind fun l2 hl2 =>
+    (Typed.call1 (by simp <;> omega)).bind fun ix1 hix1 => (Typed.lit _).bind fun u2 hu2 =>
+    Typed.constB.bind fun zr hzr => (Typed.lit _).bind fun u3 hu3 => Typed.constB.bind fun on hon =>
+    (Typed.scanB hr (fun s hs => by cases hs; exact hzr) (by intro a ha; simp at ha <;> omega)).bind fun cs hcs =>
+    (Typed.nth hcs 0 "kscan").bind fun cut hcut => (Typed.call1 (by simp <;> omega)).bind fun w hw =>
+    Typed.pure (Q := fun _ : Nat × Nat => True) trivial)
+
+/-- `injConvBody` pushes at least two instructions (band: two `lit`s first; else `whereB`'s `lit` and `canonT`): never
+    spliced. -/
+theorem Pushes.injConvBody (A B : Obj) (s : Bool) (n : Nat) (X : Cols) : Pushes 2 (Plan.injConvBody A B s n X) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  unfold Plan.injConvBody
+  split
+  · refine Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.lit (m := 0) _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.lit (m := 0) _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.lit (m := 0) _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1)
+      (Pushes.typed (Typed.ctorB (m := 0) (fun _ _ => z _) (fun _ _ => z _) 0)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.srcB (m := 0) (z _) (z _))) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.listB (m := 0) fun _ _ => z _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.lit (m := 0) _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.lit (m := 0) _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.callK (m := 0) fun _ _ => z _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.nth (m := 0) (fun _ _ => z _) 0 _)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.whereB (m := 0) (z _) (z _))) fun r => ?_
+    obtain ⟨M, sel⟩ := r
+    refine Pushes.bind (k := 0) (l := 1)
+      (Pushes.typed (Typed.gatherCols (m := 0) (ix := sel) (z _) n _ (z _) fun a _ => z a)) fun K => ?_
+    refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Q := fun _ : Cols => True) ?_) fun _ => Pushes.canonT _
+    split
+    · exact Typed.repathAny (m := 0) _ _ _
+    · exact Typed.pure trivial
+  · exact Pushes.throw _
+  · refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Q := fun _ : Nat => True) ?_) fun _ => ?_
+    · split
+      · exact Typed.pure trivial
+      · exact (Typed.mapB (m := 0) (z _) (z _) (z _)).mono fun _ _ => trivial
+    refine Pushes.bind (k := 1) (l := 1) (Pushes.whereB _ _) fun r => ?_
+    obtain ⟨M, sel⟩ := r
+    refine Pushes.bind (k := 0) (l := 1)
+      (Pushes.typed (Typed.gatherCols (m := 0) (ix := sel) (z _) n _ (z _) fun a _ => z a)) fun _ => ?_
+    refine Pushes.bind (k := 0) (l := 1)
+      (Pushes.typed (Typed.gatherCols (m := 0) (ix := sel) (z _) n _ (z _) fun a _ => z a)) fun _ => ?_
+    exact Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.repathAny (m := 0) _ _ _)) fun _ => Pushes.canonT _
+  · exact Pushes.throw _
+
+/-- `injConvB` on values anywhere: a plan function never spliced (`Pushes.injConvBody`), its body typed on its
+    parameters (`Typed.injConvBody`). -/
+theorem Typed.injConvBAny {m : Nat} (A B : Obj) (s : Bool) (n : Nat) (X : Cols) :
+    Typed m (fun _ => True) (Plan.injConvB A B s n X) := by
+  unfold Plan.injConvB Plan.funV
+  refine (Typed.funTNS (fun Us hU => ?_) fun Us n' fg U s' h => ?_).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨T, Us⟩
+    · exact Typed.throw _
+    · exact (Typed.injConvBody A B s (hU _ (by simp [TabB.regs]))
+        fun a ha => hU a (by simp [TabB.regs, Cols.regs_append, ha])).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨T, Us⟩ <;> dsimp only at h
+    · exact Pushes.ns (Pushes.throw _) h
+    · exact Pushes.ns (Pushes.injConvBody A B s T.n T.key) h
+
 /-- **`crossB`'s three kernel calls answer where `Vals.cross` did**: its `T = n · m` rows (`crossIx_ok`) make `m ≠ 0`
     wherever a row exists, so `div` and `mod` by the constant `m` never divide by `0`. -/
 theorem cross_kscan_ok {A B : Obj} {n m Tv : USize} {x : Vals A n} {y : Vals B m} {x' : Vals A Tv} {y' : Vals B Tv}
