@@ -24,16 +24,16 @@ rel_program kernT45 where
     lt : N ⟶ N ≜ r <
     sc : N ⟶ N ≜ r succ
     pl : N ⟶ N ≜ w plus
-    lr : N ⟶ [N] ≜ Λ(r) elems
-    lw : N ⟶ [N×N] ≜ Λ(w) elems
-    er : N ⟶ [N] ≜ x Λ(∋ r) elems
-    ew : N ⟶ [N×N] ≜ x Λ(∋ w) elems
+    lr : N ⟶ [N] ≜ Λ(r)
+    lw : N ⟶ [N×N] ≜ Λ(w)
+    er : N ⟶ [N] ≜ x E(r)
+    ew : N ⟶ [N×N] ≜ x E(w)
     nl : N ⟶ [N] ≜ r nil
     a1 : N ⟶ N ≜ x at(1)
     ms : N ⟶ N ≜ x ∋
-    tu : N ⟶ [N] ≜ r τ elems
+    tu : N ⟶ [N] ≜ r τ
     ln : N ⟶ N ≜ x length
-    st : N ⟶ [N] ≜ x setify elems
+    st : N ⟶ [N] ≜ x setify
     sm : N ⟶ N ≜ x sum
     sn : N ⟶ [N] ≜ pa snoc
     cn : N ⟶ [N] ≜ pc cons

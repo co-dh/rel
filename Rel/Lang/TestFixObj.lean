@@ -118,7 +118,7 @@ rel_program fixAlpha where
     aR : TR ⟶ TR ≜ α(R(N,TR), TR)° α(R(N,TR), TR)
     aN : TN ⟶ TN ≜ α(NE(N,TN), TN)° α(NE(N,TN), TN)
     obj K = {a,b,c}
-    x : K ⟶ [N] ≜ {(a,1 2)} ∪ ({(b,∗)} nil) ∪ ({(c,2)} τ elems)
+    x : K ⟶ [N] ≜ {(a,1 2)} ∪ ({(b,∗)} nil) ∪ ({(c,2)} τ)
     test x aL = x
     test x aR = x
     test x aN = x ne

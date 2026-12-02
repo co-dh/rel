@@ -11,7 +11,7 @@ rel_program foldLaw where
     obj X = {A,B,C}
     obj K = 0…2
     obj L = 5…6
-    ℓ : 1 ⟶ [L] ≜ Λ(⊤(1,L)) elems
+    ℓ : 1 ⟶ [L] ≜ Λ(⊤(1,L))
     p(R : X ⟶ X) : X×X ⟶ X×X ≜ ran(ℓ⦇⟨𝟙,𝟙⟩, π₁ ∪ (π₁ (𝟙×R))⦈)
     R₀ : X ⟶ X ≜ {(A,B)}
     R₁ : X ⟶ X ≜ {(A,B),(B,C)}
@@ -41,7 +41,7 @@ rel_program foldClosed where
     obj X = {A,B,C}
     obj K = 0…2
     obj L = 5…6
-    ℓ : 1 ⟶ [L] ≜ Λ(⊤(1,L)) elems
+    ℓ : 1 ⟶ [L] ≜ Λ(⊤(1,L))
     G : X ⟶ X ≜ {(A,B),(C,C)}
     p(R : X ⟶ X) : X×X ⟶ X×X ≜ ran(ℓ⦇⟨𝟙,𝟙⟩, π₁ (𝟙×G) ∪ (π₁ (𝟙×(∼R ∩ G))) ∪ (π₁ (𝟙×dom(R))) ∪ (π₁⟨π₁,π₁⟩)⦈)
     R₀ : X ⟶ X ≜ {(A,B)}
@@ -109,22 +109,22 @@ rel_program estConv where
     c₀ : [E] ⟶ N ≜ L(rating)sum
     R₀ : [E] ⟶ [E] ≜ c₀ ≤ c₀°
     R₀c : [E] ⟶ [E] ≜ c₀ ≥ c₀°
-    test Λ(Hn) elems est(≤°) = Λ(Hn) elems est(≥)
-    test Λ(Hn) elems front(≤°) = Λ(Hn) elems front(≥)
-    test Λ(H) elems est(R(rating)°) = Λ(H) elems est(Rc(rating))
-    test Λ(H) elems front(R(rating)°) = Λ(H) elems front(Rc(rating))
-    test Λ(H) elems est(R₀°) = Λ(H) elems est(R₀c)
-    test Λ(H) elems front(R₀°) = Λ(H) elems front(R₀c)
-    test Λ(H) elems thinL(R₀°) = Λ(H) elems thinL(R₀c)
-    test Λ(H) elems est(R₀) = Λ(H) elems est(R(rating))
-    print Λ(Hn) elems est(≤°)
-    print Λ(H) elems est(R(rating)°)
-    print Λ(H) elems est(R(rating))
+    test Λ(Hn)est(≤°) = Λ(Hn)est(≥)
+    test Λ(Hn)front(≤°) = Λ(Hn)front(≥)
+    test Λ(H)est(R(rating)°) = Λ(H)est(Rc(rating))
+    test Λ(H)front(R(rating)°) = Λ(H)front(Rc(rating))
+    test Λ(H)est(R₀°) = Λ(H)est(R₀c)
+    test Λ(H)front(R₀°) = Λ(H)front(R₀c)
+    test Λ(H)thinL(R₀°) = Λ(H)thinL(R₀c)
+    test Λ(H)est(R₀) = Λ(H)est(R(rating))
+    print Λ(Hn)est(≤°)
+    print Λ(H)est(R(rating)°)
+    print Λ(H)est(R(rating))
 
 -- `R°` picks the greatest cost (`a b`, 10), `R` the least (`a c`, 5)
 #guard estConv.prints == [
-  "Λ(Hn) elems est(≤°) = {(1, 5), (2, 9)}", "Λ(H) elems est(R(rating)°) = {(a, a b), (b, a b)}",
-  "Λ(H) elems est(R(rating)) = {(a, a c), (b, b c)}"]
+  "Λ(Hn) est(≤°) = {(1, 5), (2, 9)}", "Λ(H) est(R(rating)°) = {(a, a b), (b, a b)}",
+  "Λ(H) est(R(rating)) = {(a, a c), (b, b c)}"]
 
 
 end Rel.Lang.Test

@@ -22,20 +22,20 @@ rel_program cylinder where
        `(k, x)` with `x` at position `k`. `P` is the power relator of B&dM §5.4 (Egli-Milner). -/
 
     moves : [A] ⟶ [[A]] ≜ ⟦up, 𝟙, down⟧
-    cp : A×[B] ⟶ [A×B] ≜ Λ(𝟙×∋) elems    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
-    trans : μ(NE([A])) ⟶ [[A]] ≜ ⦇L(τ elems), zip L(cons)⦈    -- B&dM p.269: the rows laid out as columns, cut at the shortest
+    cp : A×[B] ⟶ [A×B] ≜ Λ(𝟙×∋)    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
+    trans : μ(NE([A])) ⟶ [[A]] ≜ ⦇L(τ), zip L(cons)⦈    -- B&dM p.269: the rows laid out as columns, cut at the shortest
 
     /- `gen` (table `vec-defn-cyl`): the new column's squares each in front of every candidate path of their three
        neighbours. `⦇gen⦈` and `⦇Q⦈` are folds over the non-empty array of columns, from the last column (one
        one-square path per square, the base case `L(τ τ)`, `L(τ)`) to the first. -/
 
     gen : [A]×[[[A]]] ⟶ [[[A]]] ≜ (𝟙×(moves trans L(concat)))zip L(cp L(cons))
-    genFold : μ(NE([A])) ⟶ [[[A]]] ≜ ⦇L(τ elems τ elems), gen⦈
+    genFold : μ(NE([A])) ⟶ [[[A]]] ≜ ⦇L(τ τ), gen⦈
     paths : μ(NE([A])) ⟶ [[A]] ≜ genFold concat
 
     R : [N] ⟶ [N] ≜ sum ≤ sum°                    -- a path is R-below another when its cost is at most the other's
     Q : [N]×[[N]] ⟶ [[N]] ≜ (𝟙×(moves trans L(est(R))))zip L(cons)
-    qFold : μ(NE([N])) ⟶ [[N]] ≜ ⦇L(τ elems), Q⦈
+    qFold : μ(NE([N])) ⟶ [[N]] ≜ ⦇L(τ), Q⦈
 
     /- The run of the book on the columns `1 2 3 4` and `5 6 7 8` (m = 2, n = 4, p = 3). -/
 
@@ -86,14 +86,14 @@ rel_program cylinder where
     theorem prodComp(A : C ⟶ D, B : D ⟶ E) : (𝟙×A)(𝟙×B) = (𝟙×(A B)) by Rel.Lang.Tm.prodComp_den
     theorem movesLax(S : A ⟶ B) : L(S) moves ⊑ moves L(L(S)) by Rel.Lang.Tm.movesLax_den
     -- stays here: a premise of `fold1Lax` is looked up in the program of the calc (`transNat`), not in `listFix`
-    theorem transW(S : A ⟶ B) : L(S) L(τ elems) ⊑ L(τ elems) L(L(S)) := calc
-      L(S) L(τ elems)
-        = := Fcomp(S, τ elems)
-      L(S τ elems)
+    theorem transW(S : A ⟶ B) : L(S) L(τ) ⊑ L(τ) L(L(S)) := calc
+      L(S) L(τ)
+        = := Fcomp(S, τ)
+      L(S τ)
         = := tauNat
-      L(τ elems L(S))
-        = := Fcomp(τ elems, L(S))
-      L(τ elems) L(L(S))
+      L(τ L(S))
+        = := Fcomp(τ, L(S))
+      L(τ) L(L(S))
     theorem transS(S : A ⟶ B) : (𝟙×L(L(S))) (L(S)×𝟙) zip L(cons) ⊑ zip L(cons) L(L(S)) := calc
       (𝟙×L(L(S))) (L(S)×𝟙) zip L(cons)
         = := prodCross(L(S), L(L(S)))
@@ -109,11 +109,11 @@ rel_program cylinder where
     theorem transNat(S : A ⟶ B) : L(L(S)) trans ⊑ trans L(L(S)) := calc
       L(L(S)) trans
         := ≜ trans
-      L(L(S)) fold1(L(τ elems), zip L(cons))
-        = := fold1Fmap(L(S), L(τ elems), zip L(cons))
-      fold1(L(S) L(τ elems), (L(S)×𝟙) zip L(cons))
-        ⊑ := fold1Lax(L(S) L(τ elems), (L(S)×𝟙) zip L(cons), L(τ elems), zip L(cons), L(L(S)))
-      fold1(L(τ elems), zip L(cons)) L(L(S))
+      L(L(S)) fold1(L(τ), zip L(cons))
+        = := fold1Fmap(L(S), L(τ), zip L(cons))
+      fold1(L(S) L(τ), (L(S)×𝟙) zip L(cons))
+        ⊑ := fold1Lax(L(S) L(τ), (L(S)×𝟙) zip L(cons), L(τ), zip L(cons), L(L(S)))
+      fold1(L(τ), zip L(cons)) L(L(S))
         := ≜ trans
       trans L(L(S))
     theorem zipLax(S : A ⟶ B) : (𝟙×L(S)) zip ⊑ zip L(𝟙×S) by Rel.Lang.Tm.zipLax_den
@@ -148,17 +148,17 @@ rel_program cylinder where
       gen L(est(R))
 
     -- the base case of the fold, `tauEst` (listFix)
-    theorem tauEstR : L(τ elems) ⊑ L(τ elems τ elems) L(est(R)) := calc
-      L(τ elems)
+    theorem tauEstR : L(τ) ⊑ L(τ τ) L(est(R)) := calc
+      L(τ)
         ⊑ := tauEst(R)
-      L(τ elems τ elems) L(est(R))
+      L(τ τ) L(est(R))
 
     theorem qfoldLe if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then qFold ⊑ genFold L(est(R)) := calc
       qFold
         := ≜ qFold
-      fold1(L(τ elems), Q)
-        ⊑ := fold1Lax(L(τ elems), Q, L(τ elems τ elems), gen, L(est(R)))
-      fold1(L(τ elems τ elems), gen) L(est(R))
+      fold1(L(τ), Q)
+        ⊑ := fold1Lax(L(τ), Q, L(τ τ), gen, L(est(R)))
+      fold1(L(τ τ), gen) L(est(R))
         := ≜ genFold
       genFold L(est(R))
 
