@@ -124,24 +124,145 @@ theorem Builds.loop {fg fg1 : Array Fun × Array Fun} {k : Nat} {init : Array Na
       from rfl, runB.eq_2]
     simp [runI, reg_of hk, hi, hro fs gs hE ws, runB.eq_1, ok_bind, Functor.map, Except.map]
 
-/-- Setting slot `k` of `G` (past its end, the slots between filled with `d`): the slots of `G` below `k` are kept, and
-    those at or above `k` are all unbuilt, so `GExt` holds. -/
-theorem GExt.fill {G : Array Fun} {k : Nat} (F : Fun) (hk : ∀ i (h : i < G.size), k ≤ i → G[i].res = #[])
+/-- Two arrays of globals agree where both hold a value. -/
+def GAgree (gs1 gs2 : Array (Array Val)) : Prop := ∀ (g : Nat) v1 v2, gs1[g]? = some v1 → gs2[g]? = some v2 → v1 = v2
+
+/-- A meaning that answers alike, where it answers, under globals that agree. -/
+def SemAgree (g : Sem) : Prop :=
+  ∀ gs1 gs2, GAgree gs1 gs2 → ∀ a ws r1 r2, g gs1 a ws = .ok r1 → g gs2 a ws = .ok r2 → r1 = r2
+
+theorem rounds_agree {s1 s2 : Array Val → Writes → Except String (Array Val × Writes)}
+    (hs : ∀ s ws r1 r2, s1 s ws = .ok r1 → s2 s ws = .ok r2 → r1 = r2) (out : Array Nat) (done : Nat) (msg : String) :
+    ∀ k s ws r1 r2, rounds s1 out done msg k s ws = .ok r1 → rounds s2 out done msg k s ws = .ok r2 → r1 = r2
+  | 0, _, _, _, _, h1, _ => by simp [rounds] at h1
+  | k + 1, s, ws, r1, r2, h1, h2 => by
+    simp only [rounds] at h1 h2
+    obtain ⟨p1, e1, h1⟩ := bind_ok h1
+    obtain ⟨p2, e2, h2⟩ := bind_ok h2
+    obtain rfl := hs _ _ _ _ e1 e2
+    obtain ⟨xs, ws'⟩ := p1
+    obtain ⟨t, et, h1⟩ := bind_ok h1
+    obtain ⟨t', et', h2⟩ := bind_ok h2
+    rw [et] at et'; cases et'
+    obtain ⟨b, eb, h1⟩ := bind_ok h1
+    obtain ⟨b', eb', h2⟩ := bind_ok h2
+    rw [eb] at eb'; cases eb'
+    split at h1
+    · simp only at h2; exact Except.ok.inj (h1.symm.trans h2)
+    · simp only at h2; exact rounds_agree hs out done msg k _ _ _ _ h1 h2
+    · cases h1
+
+mutual
+/-- Two successful runs of one block, under functions that agree where both hold one and globals that agree, answer
+    alike: a run reads a function or a global only where it holds one. -/
+theorem runB_agree {fs1 fs2 : Array Sem} {gs1 gs2 : Array (Array Val)}
+    (hf : ∀ (f : Nat) g1 g2, fs1[f]? = some g1 → fs2[f]? = some g2 → g1 = g2 ∧ SemAgree g1) (hg : GAgree gs1 gs2) :
+    ∀ (l : List Instr) rs ws r1 r2, runB abi fs1 gs1 l rs ws = .ok r1 → runB abi fs2 gs2 l rs ws = .ok r2 → r1 = r2
+  | [], rs, ws, r1, r2, h1, h2 => by
+    simp only [runB] at h1 h2; exact (Except.ok.inj h1).symm.trans (Except.ok.inj h2)
+  | i :: is, rs, ws, r1, r2, h1, h2 => by
+    simp only [runB] at h1 h2
+    obtain ⟨p1, e1, h1⟩ := bind_ok h1
+    obtain ⟨p2, e2, h2⟩ := bind_ok h2
+    obtain rfl := runI_agree hf hg i rs ws p1 p2 e1 e2
+    exact runB_agree hf hg is _ _ _ _ h1 h2
+
+theorem runI_agree {fs1 fs2 : Array Sem} {gs1 gs2 : Array (Array Val)}
+    (hf : ∀ (f : Nat) g1 g2, fs1[f]? = some g1 → fs2[f]? = some g2 → g1 = g2 ∧ SemAgree g1) (hg : GAgree gs1 gs2) :
+    ∀ (i : Instr) rs ws r1 r2, runI abi fs1 gs1 i rs ws = .ok r1 → runI abi fs2 gs2 i rs ws = .ok r2 → r1 = r2
+  | .apply f as, rs, ws, r1, r2, h1, h2 => by
+    simp only [runI] at h1 h2
+    split at h1 <;> rename_i g1 e1 <;> try cases h1
+    split at h2 <;> rename_i g2 e2 <;> try cases h2
+    obtain ⟨rfl, hs⟩ := hf f g1 g2 e1 e2
+    obtain ⟨vs, ev, h1⟩ := bind_ok h1
+    obtain ⟨vs', ev', h2⟩ := bind_ok h2
+    rw [ev] at ev'; cases ev'
+    obtain ⟨o1, eo1, h1⟩ := bind_ok h1
+    obtain ⟨o2, eo2, h2⟩ := bind_ok h2
+    obtain rfl := hs gs1 gs2 hg _ _ _ _ eo1 eo2
+    exact Except.ok.inj (h1.symm.trans h2)
+  | .global g, rs, ws, r1, r2, h1, h2 => by
+    simp only [runI] at h1 h2
+    split at h1 <;> rename_i v1 e1 <;> try cases h1
+    split at h2 <;> rename_i v2 e2 <;> try cases h2
+    obtain rfl := hg g v1 v2 e1 e2
+    rfl
+  | .ite c t rt e re, rs, ws, r1, r2, h1, h2 => by
+    simp only [runI] at h1 h2
+    obtain ⟨b, eb, h1⟩ := bind_ok h1
+    obtain ⟨b', eb', h2⟩ := bind_ok h2
+    rw [eb] at eb'; cases eb'
+    split at h1
+    · obtain ⟨p1, e1, h1⟩ := bind_ok h1
+      obtain ⟨p2, e2, h2⟩ := bind_ok h2
+      obtain rfl := runB_agree hf hg t rs ws p1 p2 e1 e2
+      exact Except.ok.inj (h1.symm.trans h2)
+    · obtain ⟨p1, e1, h1⟩ := bind_ok h1
+      obtain ⟨p2, e2, h2⟩ := bind_ok h2
+      obtain rfl := runB_agree hf hg e rs ws p1 p2 e1 e2
+      exact Except.ok.inj (h1.symm.trans h2)
+    · cases h1
+  | .loop k init body out done msg, rs, ws, r1, r2, h1, h2 => by
+    simp only [runI] at h1 h2
+    obtain ⟨b, eb, h1⟩ := bind_ok h1
+    obtain ⟨b', eb', h2⟩ := bind_ok h2
+    rw [eb] at eb'; cases eb'
+    split at h1
+    · obtain ⟨s0, es, h1⟩ := bind_ok h1
+      obtain ⟨s0', es', h2⟩ := bind_ok h2
+      rw [es] at es'; cases es'
+      obtain ⟨p1, e1, h1⟩ := bind_ok h1
+      obtain ⟨p2, e2, h2⟩ := bind_ok h2
+      obtain rfl := rounds_agree (fun s ws r1 r2 h1 h2 => runB_agree hf hg body (rs ++ s) ws r1 r2 h1 h2)
+        out done msg _ _ _ _ _ e1 e2
+      exact Except.ok.inj (h1.symm.trans h2)
+    · cases h1
+  | .lit _, _, _, _, _, h1, h2 | .call .., _, _, _, _, h1, h2 | .readOpt .., _, _, _, _, h1, h2
+  | .fail .., _, _, _, _, h1, h2 | .ctor .., _, _, _, _, h1, h2 | .proj .., _, _, _, _, h1, h2
+  | .isTag .., _, _, _, _, h1, h2 | .sproj .., _, _, _, _, h1, h2 | .part .., _, _, _, _, h1, h2 => by
+    simp only [runI] at h1 h2; exact Except.ok.inj (h1.symm.trans h2)
+end
+
+/-- A meaning `FEnv` pins (a function's, over the ones before it) answers alike under globals that agree. -/
+theorem FEnv.semAgree {fs : Array Sem} {F : Array Fun} (h : FEnv abi fs F) :
+    ∀ i, i < F.size → ∀ g, fs[i]? = some g → SemAgree g := by
+  intro i
+  induction i using Nat.strongRecOn with
+  | _ i ih =>
+    intro hi g hg
+    rw [h i hi] at hg; cases hg
+    intro gs1 gs2 hga a ws r1 r2 h1 h2
+    simp only [Fun.sem] at h1 h2
+    obtain ⟨p1, e1, h1⟩ := bind_ok h1
+    obtain ⟨p2, e2, h2⟩ := bind_ok h2
+    obtain rfl := runB_agree (fun f g1 g2 (e1 : (fs.extract 0 i)[f]? = _) e2 => by
+      rw [e1] at e2; cases e2
+      rw [Array.getElem?_extract] at e1
+      split at e1
+      · rename_i hf; simp at hf; rw [Nat.zero_add] at e1; exact ⟨rfl, ih f (by omega) (by omega) g1 e1⟩
+      · cases e1) hga _ _ _ _ _ e1 e2
+    exact Except.ok.inj (h1.symm.trans h2)
+
+/-- Setting slot `k` of `G` (past its end, the slots between filled with `d`): every other slot of `G` is kept, and
+    slot `k` is unbuilt, so `GExt` holds. -/
+theorem GExt.fill {G : Array Fun} {k : Nat} (F : Fun) (hk : ∀ F', G[k]? = some F' → F'.res = #[])
     (hI : I G → I ((G ++ Array.replicate (k + 1 - G.size) default).modify k fun _ => F)) :
     GExt I G ((G ++ Array.replicate (k + 1 - G.size) default).modify k fun _ => F) := by
   refine ⟨by simp, fun i hi => ?_, hI⟩
   by_cases h : k = i
-  · exact Or.inl (hk i hi (by omega))
+  · subst h; exact Or.inl (hk _ (Array.getElem?_eq_getElem hi))
   · exact Or.inr (by rw [Array.getElem?_modify, if_neg h, Array.getElem?_append_left hi]; simp [hi])
 
 /-- **A global's slot** (`shareB`'s step): `x`, built closed (after no register, in a block of its own) answering
     a nonempty `v`, becomes global `k`'s body, then `use`. `use` may read global `k` as `v` under every meaning of plan
     functions and globals extending the ones the step leaves, as `defFun`'s continuation applies its function. Slot `k`
-    may lie below globals `x` left (`shareB` fills it after a higher one), as every slot of `fg1.2` at or above `k` is
-    unbuilt (empty `res`): the step then overwrites no built slot, which `GExt` in `Builds` needs. -/
+    may lie below built globals (`shareB` fills it after a higher one); it is itself unbuilt (empty `res`), so the step
+    overwrites no built slot, which `GExt` in `Builds` needs, and `x`'s answer under all the globals is the body's under
+    those below `k` (`runB_agree`). -/
 theorem Builds.global {fg fg1 fg' : Array Fun × Array Fun} {k : Nat} {x : Bld (List Nat)} {use : Bld (Array Nat)}
     {v rs out : Array Val} (hx : Builds abi I fg fg1 (List.toArray <$> x) #[] v) (hv : v ≠ #[])
-    (hk : ∀ i (h : i < fg1.2.size), k ≤ i → fg1.2[i].res = #[])
+    (hk : ∀ F, fg1.2[k]? = some F → F.res = #[])
     (hI : ∀ F : Fun, I fg1.2 → I ((fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ => F))
     (hu : ∀ F : Fun, (∀ fs gs F' G', (∃ a, F' = fg1.1 ++ a) →
         GExt I ((fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k (fun _ => F)) G' →
@@ -185,12 +306,23 @@ theorem Builds.global {fg fg1 fg' : Array Fun × Array Fun} {k : Nat} {x : Bld (
     have hGk' : G'[k] = ⟨#[], js.toList, l.toArray⟩ :=
       Option.some.inj ((Array.getElem?_eq_getElem hk').symm.trans hGk)
     obtain ⟨v', hv', fs', hf', hsem⟩ := hE.2 k hk' (by rw [hGk']; exact hne)
-    have hE' : Env abi fs' (gs.extract 0 k) (F1, G1) := (hE.restrict (hfill.trans hG) (FEnv.mono hf') k hk
-      (by simp [Array.extract_extract]))
+    have hE' : Env abi (fs'.extract 0 F1.size) gs (F1, G1) :=
+      hE.restrict (hfill.trans hG) (FEnv.extract hf') G1.size (fun i hi hm => absurd hi (by omega)) rfl
     have hm' := hm "result"
     rw [Array.empty_append] at hm'
     have := hsem #[]
-    simp only [hGk', Fun.sem, hrun fs' _ hE' #[], Array.empty_append, ok_bind, hm'] at this
+    simp only [hGk', Fun.sem] at this
+    obtain ⟨p, hp, this⟩ := bind_ok this
+    obtain rfl := runB_agree (abi := abi) (fun f g1 g2 (e1 : (fs'.extract 0 F1.size)[f]? = _) e2 => by
+      rw [Array.getElem?_extract] at e1
+      split at e1
+      · rename_i hf; simp at hf; rw [Nat.zero_add] at e1; rw [e1] at e2; cases e2
+        exact ⟨rfl, FEnv.semAgree (FEnv.mono hf') f (by omega) g1 e1⟩
+      · cases e1) (fun g v1 v2 e1 e2 => by
+        rw [Array.getElem?_extract] at e2; split at e2
+        · rw [Nat.zero_add, e1] at e2; exact Option.some.inj e2
+        · cases e2) js.toList #[] #[] _ _ (hrun _ _ hE' #[]) hp
+    simp only [Array.empty_append, hm', ok_bind] at this
     rw [hv', (Prod.mk.inj (Except.ok.inj (show Except.ok (v, (#[] : Writes)) = _ from this))).1]
   obtain ⟨⟨a2, ha2⟩, hb2, hu'⟩ := hu _ hF
   simp only at ha1 ha2
