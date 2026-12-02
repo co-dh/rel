@@ -2494,6 +2494,86 @@ theorem nodeSound_lam {A B : Obj} (R : Tm A B) (ih : NodeSound R) (hc : CatOff)
     exact lamB_builds_of hc h63 hs hwk hwv hU (get_app hn) (mapM_get_app hx) hW hr ho
       fun fg3 V ys' _ _ _ hvk hvv hV => ⟨fg3, hk fg3 V _ (fun h => get_app (get_app h)) hvk hvv hV⟩
 
+/-- The program's slot table: the objects and the body of the closed part each global slot `k` computes. -/
+abbrev Slots := Nat → Option Res
+
+/-- **Every shared call of `t` agrees with the slot table `Γ`**: a `.call [] c _ _ b` whose `c.slot?` is `k` has
+    `Γ k = ⟨A, B, b⟩`, so every use of global `k` is of one closed part. Structural, as `Tm.fv`, so each arm unfolds it;
+    a call's body is entered (its closed build runs the slots inside it). -/
+def _root_.Rel.Lang.Tm.SlotsOk (Γ : Slots) : {A B : Obj} → Tm A B → Prop
+  | A, B, .call ks c _ _ b => (ks = [] → ∀ k, c.slot? = some k → Γ k = some ⟨A, B, b⟩) ∧ b.SlotsOk Γ
+  | _, _, .top R | _, _, .conv R | _, _, .lam R | _, _, .mu _ _ _ R | _, _, .hylo _ _ R => R.SlotsOk Γ
+  | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
+  | _, _, .foldr R S | _, _, .fold R S | _, _, .arg R S | _, _, .nu _ R S => R.SlotsOk Γ ∧ S.SlotsOk Γ
+  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.SlotsOk Γ ∧ S.SlotsOk Γ ∧ U.SlotsOk Γ ∧ V.SlotsOk Γ
+  -- every leaf listed: a wildcard makes the equation lemmas of this 40-constructor family slow to build
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr
+  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var .. => True
+
+theorem colsAtom_run {s : Side} {p : String} {t : QAtomicType} {st st' : Array Instr × Nat × Array Fun × Array Fun}
+    {cs : Cols} (h : (colsAtom s p t).run st = .ok (cs, st')) : ∃ p e, cs = [.atom p t e] := by
+  simp only [colsAtom] at h
+  split at h
+  · rw [StateT.run_bind] at h
+    obtain ⟨⟨e, st1⟩, -, h⟩ := bind_ok h
+    cases h; exact ⟨p, e, rfl⟩
+  · split at h
+    · cases h; exact ⟨p, _, rfl⟩
+    · cases h
+
+/-- A successful `colsOf A` lays out columns of `A`. -/
+theorem colsOf_run : ∀ (A : Obj) {s : Side} {p : String} {st st' : Array Instr × Nat × Array Fun × Array Fun}
+    {cs : Cols}, (colsOf A s p).run st = .ok (cs, st') → ColsOf A cs
+  | .atom t, s, p, st, st', cs, h => colsAtom_run h
+  | .prod a b, s, p, st, st', cs, h => by
+    simp only [colsOf] at h
+    rw [StateT.run_bind] at h
+    obtain ⟨⟨c1, st1⟩, h1, h⟩ := bind_ok h
+    rw [StateT.run_bind] at h
+    obtain ⟨⟨c2, st2⟩, h2, h⟩ := bind_ok h
+    cases h
+    simp only [ColsOf]
+    exact ⟨c1, c2, rfl, colsOf_run a h1, colsOf_run b h2⟩
+  | .one, s, p, st, st', cs, h => by simp only [colsOf] at h; cases h; rfl
+  | .fix _, s, p, st, st', cs, h => by simp only [colsOf] at h; cases h
+  | .sum a b, s, p, st, st', cs, h => by
+    simp only [colsOf] at h
+    simp only [ColsOf]
+    split at h <;> rename_i hb <;> simp only [hb]
+    · exact colsAtom_run h
+    · split at h
+      · rw [StateT.run_bind] at h
+        obtain ⟨⟨c1, st1⟩, h1, h⟩ := bind_ok h
+        rw [StateT.run_bind] at h
+        obtain ⟨⟨c2, st2⟩, h2, h⟩ := bind_ok h
+        cases h
+        exact ⟨p, _, c1, c2, rfl, colsOf_run a h1, colsOf_run b h2⟩
+      · cases h
+  | .arr b, s, p, st, st', cs, h | .set b, s, p, st, st', cs, h | .nonEmpty b, s, p, st, st', cs, h => by
+    simp only [colsOf] at h
+    simp only [ColsOf]
+    split at h
+    · split at h
+      · rw [StateT.run_bind] at h
+        obtain ⟨⟨c1, st1⟩, h1, h⟩ := bind_ok h
+        cases h
+        exact ⟨p, _, _, _, c1, rfl, colsOf_run b h1⟩
+      · cases h
+    · cases h
+termination_by A => sizeOf A
+
+/-- `shareB`'s shape is columns of its objects, so a global's table read back in it is a table of `A ⟶ B`, and the
+    shape test `cs == U.key ++ U.val` holds by `ColsOf.shape`. -/
+theorem shapeB_colsOf {A B : Obj} {st st' : Array Instr × Nat × Array Fun × Array Fun} {shape : TabB}
+    (h : (shapeB A B).run st = .ok (shape, st')) : ColsOf A shape.key ∧ ColsOf B shape.val := by
+  simp only [shapeB] at h
+  rw [StateT.run_bind] at h
+  obtain ⟨⟨c1, st1⟩, h1, h⟩ := bind_ok h
+  rw [StateT.run_bind] at h
+  obtain ⟨⟨c2, st2⟩, h2, h⟩ := bind_ok h
+  cases h
+  exact ⟨colsOf_run A h1, colsOf_run B h2⟩
+
 /-- A call with no supplied arguments and no global slot builds its body under the empty environment. -/
 theorem nodeSound_call_unshared {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj)
     (b : Tm A B) (ih : NodeSound b) (hs : (ks.isEmpty && c.slot?.isSome) = false) :
