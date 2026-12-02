@@ -23,9 +23,9 @@ rel_program aopA7_3_Party where
     -- `party-mono` at the base functor `𝟙×F(-)` of the rose tree, `S = ⟨include, exclude⟩`, `g = π₁ ∪ π₂`
     theorem partyMono(R : [A] ⟶ [A], C : [[A]] ⟶ [A]) if (𝟙×R°) cons ⊑ cons R°, L(R°) C ⊑ C R° then (𝟙×L(⟨π₁ R, π₂ R⟩°)) ⟨(𝟙×(L(π₂) C)) cons, π₂ L(π₁ ∪ π₂) C⟩ ⊑ ⟨(𝟙×(L(π₂) C)) cons, π₂ L(π₁ ∪ π₂) C⟩ ⟨π₁ R, π₂ R⟩° by Rel.Lang.Tm.partyMono_den  -- Freyd.Alg.RelSet.Party.party_mono, 07-optimisation.typ:1230
     -- `party_absorb` at `⦇S⦈ choose`: stronger form, `X` is any `α ⟶ [α]×[α]` (the fold `⦇S⦈`); the premise is the book's totality of `Λ`
-    theorem partyAbsorb(X : A ⟶ B×B) if dom(Λ(X)) = 𝟙 then Λ(X) E(π₁ ∪ π₂) = Λ(X (π₁ ∪ π₂)) by Rel.Lang.Tm.setAbsorption_den  -- Freyd.Alg.RelSet.Party.party_absorb, 07-optimisation.typ:1243
+    theorem partyAbsorb(X : A ⟶ B×B) if dom(Λ(X)) = 𝟙 then Λ(X) E(π₁ ∪ π₂) = Λ(X (π₁ ∪ π₂)) by Rel.Lang.Tm.absorption_den  -- Freyd.Alg.RelSet.Party.party_absorb, 07-optimisation.typ:1243
     -- `f` is any simple relation (the book's map `f`); `est(Q)` is `est(Q ∪ 𝟙)`, so no `𝟙 ⊑ Q`
-    theorem graphLeLamEst(f : A ⟶ B, Q : B ⟶ B) if f°f ⊑ 𝟙, dom(Λ(f) elems) = 𝟙 then f ⊑ Λ(f) elems est(Q) by Rel.Lang.Tm.graphLeLamEst_den  -- Freyd.Alg.RelSet.graph_le_Λ_est, 07-optimisation.typ:1391
+    theorem graphLeLamEst(f : A ⟶ B, Q : B ⟶ B) if f°f ⊑ 𝟙, dom(Λ(f)) = 𝟙 then f ⊑ Λ(f) est(Q) by Rel.Lang.Tm.graphLeLamEst_den  -- Freyd.Alg.RelSet.graph_le_Λ_est, 07-optimisation.typ:1391
 
 -- not ported: cost_eq (07-optimisation.typ:1083), R_eq (:1088), include_eq (:1097), exclude_eq (:1101), party_eq (:1109): the point-free form is the definition itself (`cost ≜ F(r) sum`, `R ≜ cost ≤ cost°`, `include ≜ (𝟙×(F(π₂)concat))cons`, `exclude ≜ π₂F(choose)concat`; Rel/Programs/Party.lean states them as definitions), a syntactic identity here
 -- not ported: concat_monotonic (07-optimisation.typ:1312), cons_monotonic (:1316): `cost` is a sum, and rel has no additive law for `sum`/`plus` over fixed-width atoms (an addition wraps); both appear as the premises `F(R°) C ⊑ C R°`, `(𝟙×R°) cons ⊑ cons R°` of the theorems above

@@ -188,36 +188,36 @@ theorem Tm.theta_zero_right_den {A B : Obj} {what : String} {cap : Nat} (ρ : Va
 
 /-- `Λ(R*) = ⟨Λ(𝟙),Λ(RR*)⟩cup`: `R* = 𝟙 ∪ RR*` and `Λ` of a union is the `cup` of the `Λ`s (the sets of `R R*` exist). -/
 theorem Tm.lam_star_den {A : Obj} {R : Tm A A} {cv : Option Lean.Name} {os : List Obj}
-    {t' : Tm (.prod (.set A) (.set A)) (.set A)}
+    {t' : Tm (.prod (.arr A) (.arr A)) (.arr A)}
     (ht : Rel.Programs.prelude.cup.body.instObj [.general] [A] = .ok t' := by rfl) (ρ : Val)
-    (hd : Tm.den ρ (Tm.dom (Tm.lam (R.comp (Tm.star R))).toSet) = Tm.den ρ Tm.id) :
-    Tm.den ρ (Tm.lam (Tm.star R)).toSet =
-      Tm.den ρ ((Tm.pair (Tm.lam Tm.id).toSet (Tm.lam (R.comp (Tm.star R))).toSet).comp
+    (hd : Tm.den ρ (Tm.dom (Tm.lam (R.comp (Tm.star R)))) = Tm.den ρ Tm.id) :
+    Tm.den ρ (Tm.lam (Tm.star R)) =
+      Tm.den ρ ((Tm.pair (Tm.lam Tm.id) (Tm.lam (R.comp (Tm.star R)))).comp
         (Tm.call [] `Rel.Programs.prelude.cup cv os t')) := by
-  have hB' : ∀ a, ∃ s, lamDen (R.den ρ ≫ cstar (R.den ρ)) a s := fun a => by
-    obtain ⟨s, hs⟩ := Tm.entire_of_dom hd a
-    have hs := (Tm.toSet_iff ρ _ a s).1 hs
-    simp only [Tm.den, Tm.star_den] at hs
-    exact ⟨s.1, hs⟩
+  have hB : ∀ a, ∃ s, lamDen ((R.comp (Tm.star R)).den ρ) a s := fun a => by
+    have h : Core.Rel.inter (Core.Rel.id _) (Core.Rel.comp (Tm.den ρ (Tm.lam (R.comp (Tm.star R))))
+        (Core.Rel.recip (Tm.den ρ (Tm.lam (R.comp (Tm.star R)))))) a a := by
+      rw [← Tm.dom_den, hd]; exact rfl
+    obtain ⟨-, s, hs, -⟩ := h
+    exact ⟨s, hs⟩
   have hA : ∀ a, ∃ s, lamDen (𝟙 (Obj.El A)) a s := fun a =>
-    ⟨[a], (lamDen_iff _ _ _).2 ⟨List.pairwise_singleton _ _, fun b => by simp [Core.Rel.id, eq_comm]⟩⟩
-  have hc : ∀ p zs, t'.den (Val.args [] []) p zs ↔ lamDen (memDen (A := A)) (p.1.1 ++ p.2.1) zs.1 := fun p zs =>
-    Tm.cupDef_den [.general] [A] _ ht p zs
-  -- a list `Λ` relates `a` to is ascending, so it is a set
-  have mk : ∀ {T : Core.Rel (Obj.El A) (Obj.El A)} {a l}, lamDen T a l → ∃ u : (Obj.set A).El, u.1 = l ∧ lamDen T a l :=
-    fun h => ⟨A.setOf _ ((lamDen_iff _ _ _).1 h).1, rfl, h⟩
+    ⟨[a], (lamDen_iff _ _ _).2 ⟨List.pairwise_singleton _ _, fun b => by simp [Tm.den, Core.Rel.id, eq_comm]⟩⟩
   apply Core.Rel.ext
   intro a s
   have e1 : Tm.den ρ (Tm.lam (Tm.star R)) = lamDen (cstar (R.den ρ)) := by simp only [Tm.den, Tm.star_den]
-  rw [Tm.toSet_iff, e1, cstar_unfold]
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Tm.toSet_iff, Tm.star_den, hc]
-  rw [lamDen_union _ _ hA hB' a s.1]
+  have hc : ∀ p zs, t'.den (Val.args [] []) p zs ↔ lamDen (memDen (A := A)) (p.1 ++ p.2) zs := fun p zs =>
+    Tm.cupDef_den [.general] [A] _ ht p zs
+  rw [e1, cstar_unfold]
+  have hB' : ∀ a, ∃ s, lamDen (R.den ρ ≫ cstar (R.den ρ)) a s := fun a => by
+    obtain ⟨s, hs⟩ := hB a
+    simp only [Tm.den, Tm.star_den] at hs
+    exact ⟨s, hs⟩
+  simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Tm.star_den, hc]
+  rw [lamDen_union _ _ hA hB' a s]
   constructor
   · rintro ⟨s1, s2, h1, h2, h3⟩
-    obtain ⟨u1, rfl, h1⟩ := mk h1
-    obtain ⟨u2, rfl, h2⟩ := mk h2
-    exact ⟨(u1, u2), ⟨h1, h2⟩, h3⟩
-  · rintro ⟨⟨u1, u2⟩, ⟨h1, h2⟩, h3⟩
-    exact ⟨u1.1, u2.1, h1, h2, h3⟩
+    exact ⟨(s1, s2), ⟨h1, h2⟩, h3⟩
+  · rintro ⟨⟨s1, s2⟩, ⟨h1, h2⟩, h3⟩
+    exact ⟨s1, s2, h1, h2, h3⟩
 
 end Rel.Lang

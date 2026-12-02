@@ -15,12 +15,12 @@ open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-/-- `Λ(R S) = Λ(R) E(S)`, `E(S) = Λ(∋ S)` on `P(B)`: the image of the set `Λ(R)` under `S`, when `Λ(R)` has a set at
-    every point (`dom(Λ(R)) = 𝟙`); the prelude's `absorption` read right to left. -/
+/-- `Λ(R S) = Λ(R) E(S)`, `E(S) = Λ(∋ S)`: the image of the set `Λ(R)` under `S`, when `Λ(R)` has a set at every point
+    (`dom(Λ(R)) = 𝟙`). `Tm.Ecomp_den` is the case `R = ∋ R'`. -/
 theorem Tm.lamE_den {A B C : Obj} {R : Tm A B} {S : Tm B C} (ρ : Val)
-    (h : (Tm.dom R.setLam).den ρ = Tm.id.den ρ) :
-    (R.comp S).setLam.den ρ = (R.setLam.comp S.setImage).den ρ :=
-  (Tm.setAbsorption_den ρ h).symm
+    (h : (Tm.dom (.lam R)).den ρ = (Tm.id (A := A)).den ρ) :
+    (Tm.lam (.comp R S)).den ρ = (Tm.comp (.lam R) (.lam (.comp .mem S))).den ρ :=
+  (lamDen_absorb (R.den ρ) (S.den ρ) (Tm.entire_of_dom h)).symm
 
 /-- `Λ(nil) = nil Λ(𝟙)`: `nil` is a map at every source, so `Tm.singleton_natural_den` needs no premise. -/
 theorem Tm.lamNilSingleton_den {A B : Obj} (ρ : Val) :
