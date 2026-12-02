@@ -147,6 +147,16 @@ def FoldElseSpec (peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.ar
     (P.n == 0) = false → foldNext peel step rest P out = .ok (rest', P', out') → Ordered fg.1 →
     ∃ fg', Builds abiOf fg fg' (foldElse peelB stepB R Q O) rs (stateVals rest' P' out')
 
+/-- The round can read an enclosing environment held in `base`. -/
+def FoldElseSpecFrom (base : Array Val) (peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E)))
+    (step : Tab K V → Tab K E → Except String (Tab K V)) (peelB : TabB → Bld (TabB × TabB))
+    (stepB : TabB → TabB → Bld TabB) : Prop :=
+  ∀ {rest rest' : Tab K (.arr E)} {P out P' out' : Tab K V} {R Q O : TabB} {fg : Array Fun × Array Fun}
+    {rs : Array Val}, Extends base rs → ColsOf K R.key → ColsOf (.arr E) R.val → ColsOf K Q.key → ColsOf V Q.val → ColsOf K O.key →
+    ColsOf V O.val → TabHolds R rest rs → TabHolds Q P rs → TabHolds O out rs → rest.WF → P.WF → out.WF →
+    (P.n == 0) = false → foldNext peel step rest P out = .ok (rest', P', out') → Ordered fg.1 →
+    ∃ fg', Builds abiOf fg fg' (foldElse peelB stepB R Q O) rs (stateVals rest' P' out')
+
 /-- The plan-time fact `Builds.ite_true` needs of the branch not taken: `foldElse` on tables of the shapes of the state
     runs, from any counter and any `Ordered` functions, answering as many registers as the state has. -/
 def FoldElseRuns (peelB : TabB → Bld (TabB × TabB)) (stepB : TabB → TabB → Bld TabB) (R0 Q0 O0 : TabB) : Prop :=
@@ -215,6 +225,31 @@ theorem foldTail_true {peelB : TabB → Bld (TabB × TabB)} {stepB : TabB → Ta
   · simp [hsz, hpsz]
 
 /-- **A round where `Q` has a row**: the else-branch builds the next state `sv'` (`hE`), the bit is `false`. -/
+theorem foldTail_false_from {base : Array Val} {peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E))}
+    {step : Tab K V → Tab K E → Except String (Tab K V)} {peelB : TabB → Bld (TabB × TabB)}
+    {stepB : TabB → TabB → Bld TabB} (hE : FoldElseSpecFrom base peel step peelB stepB) {R Q O : TabB}
+    {rest rest' : Tab K (.arr E)} {p o' p' o'' : Tab K V} {rs : Array Val} {ps : Array Nat}
+    {fg : Array Fun × Array Fun} (hbase : Extends base rs) (hRk : ColsOf K R.key) (hRv : ColsOf (.arr E) R.val) (hQk : ColsOf K Q.key)
+    (hQv : ColsOf V Q.val) (hOk : ColsOf K O.key) (hOv : ColsOf V O.val) (hR : TabHolds R rest rs)
+    (hQ : TabHolds Q p rs) (hO : TabHolds O o' rs) (wr : rest.WF) (wp : p.WF) (wo : o'.WF) (hp : p.n ≠ 0)
+    (hps : ps.toList.mapM (fun i => rs[i]?) = some (stateVals rest p o').toList)
+    (hn : foldNext peel step rest p o' = .ok (rest', p', o'')) (hfo : Ordered fg.1)
+    (hs : ps.size = (stateVals rest' p' o'').size) :
+    ∃ fg', Builds abiOf fg fg' (foldTail peelB stepB R Q O ps) rs ((stateVals rest' p' o'').push (.bit false)) := by
+  have hext : Extends rs ((rs.push (.size 0)).push (.bit (decide (p.n = 0)))) := fun h => get_push (get_push h)
+  have hd : decide (p.n = 0) = false := by simpa using hp
+  have hr : ((rs.push (.size 0)).push (.bit (decide (p.n = 0))))[(rs.push (.size 0)).size]? = some (.bit false) := by
+    rw [Array.getElem?_push_size, hd]
+  obtain ⟨fg2, hB⟩ := hE (fun h => hext (hbase h)) hRk hRv hQk hQv hOk hOv (mapM_extends hext hR) (mapM_extends hext hQ) (mapM_extends hext hO) wr wp wo
+    (by simpa using hp) hn hfo
+  refine ⟨fg2, ?_⟩
+  unfold foldTail
+  refine Builds.lit (decEq_builds' (x := p.n) (y := 0) (get_push hQ.count) (by simp) ?_)
+  refine Builds.bind (Builds.ite_false hr (jt := #[]) (n' := ((rs.push (.size 0)).push (.bit (decide (p.n = 0)))).size) (rt := ps) ?_ hB ?_ ⟨⟨#[], by simp⟩, GExt.refl _⟩)
+    fun nx xs hnx => push_bit_builds hnx (get_app hr)
+  · simp [StateT.run_pure]; rfl
+  · simpa using hs
+
 theorem foldTail_false {peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E))}
     {step : Tab K V → Tab K E → Except String (Tab K V)} {peelB : TabB → Bld (TabB × TabB)}
     {stepB : TabB → TabB → Bld TabB} (hE : FoldElseSpec peel step peelB stepB) {R Q O : TabB}
@@ -226,19 +261,10 @@ theorem foldTail_false {peel : Tab K (.arr E) → Except String (Tab K E × Tab 
     (hn : foldNext peel step rest p o' = .ok (rest', p', o'')) (hfo : Ordered fg.1)
     (hs : ps.size = (stateVals rest' p' o'').size) :
     ∃ fg', Builds abiOf fg fg' (foldTail peelB stepB R Q O ps) rs ((stateVals rest' p' o'').push (.bit false)) := by
-  have hext : Extends rs ((rs.push (.size 0)).push (.bit (decide (p.n = 0)))) := fun h => get_push (get_push h)
-  have hd : decide (p.n = 0) = false := by simpa using hp
-  have hr : ((rs.push (.size 0)).push (.bit (decide (p.n = 0))))[(rs.push (.size 0)).size]? = some (.bit false) := by
-    rw [Array.getElem?_push_size, hd]
-  obtain ⟨fg2, hB⟩ := hE hRk hRv hQk hQv hOk hOv (mapM_extends hext hR) (mapM_extends hext hQ) (mapM_extends hext hO) wr wp wo
-    (by simpa using hp) hn hfo
-  refine ⟨fg2, ?_⟩
-  unfold foldTail
-  refine Builds.lit (decEq_builds' (x := p.n) (y := 0) (get_push hQ.count) (by simp) ?_)
-  refine Builds.bind (Builds.ite_false hr (jt := #[]) (n' := ((rs.push (.size 0)).push (.bit (decide (p.n = 0)))).size) (rt := ps) ?_ hB ?_ ⟨⟨#[], by simp⟩, GExt.refl _⟩)
-    fun nx xs hnx => push_bit_builds hnx (get_app hr)
-  · simp [StateT.run_pure]; rfl
-  · simpa using hs
+  have hE' : FoldElseSpecFrom #[] peel step peelB stepB := by
+    intro rest rest' P out P' out' R Q O fg rs _
+    exact @hE rest rest' P out P' out' R Q O fg rs
+  exact foldTail_false_from hE' (by simp [Extends]) hRk hRv hQk hQv hOk hOv hR hQ hO wr wp wo hp hps hn hfo hs
 
 /-- **The state registers `rs0 ++ stateVals r p o'` hold the three tables**: `foldThree` (in the round, on the registers
     `range' rs0.size`) reads tables `R`, `Q`, `O` of the shapes of `R0`, `Q0`, `O0` holding `r`, `p`, `o'`. -/
@@ -272,15 +298,15 @@ theorem three_holds {R0 Q0 O0 : TabB} (hRk : ColsOf K R0.key) (hRv : ColsOf (.ar
 /-- **The loop of `foldRoundsB` builds `Tab.foldRounds`**: the tables `R0`, `Q0`, `O0` hold `(rest0, P0, out0)` in `rs0`,
     the register `k` the round count `c`, `foldRounds` answers `Y` in `c` rounds: the loop answers the registers of a
     state whose `P` is empty and whose `out` is `Y`. -/
-theorem foldLoop_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E))}
+theorem foldLoop_builds_from {base : Array Val} {peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E))}
     {step : Tab K V → Tab K E → Except String (Tab K V)} {peelB : TabB → Bld (TabB × TabB)}
-    {stepB : TabB → TabB → Bld TabB} (hE : FoldElseSpec peel step peelB stepB)
+    {stepB : TabB → TabB → Bld TabB} (hE : FoldElseSpecFrom base peel step peelB stepB)
     (hpeel : ∀ r p, peel r = .ok p → r.WF → p.1.WF ∧ p.2.WF) (hstep : ∀ P el t, step P el = .ok t → P.WF → el.WF → t.WF)
     {R0 Q0 O0 : TabB}
     (hRk : ColsOf K R0.key) (hRv : ColsOf (.arr E) R0.val) (hQk : ColsOf K Q0.key) (hQv : ColsOf V Q0.val)
     (hOk : ColsOf K O0.key) (hOv : ColsOf V O0.val) (hrun : FoldElseRuns peelB stepB R0 Q0 O0)
     {rest0 : Tab K (.arr E)} {P0 out0 Y : Tab K V} {fg : Array Fun × Array Fun} {rs0 : Array Val} {k : Nat} {c : USize}
-    (hfo : Ordered fg.1) (hk : rs0[k]? = some (.size c)) (hR : TabHolds R0 rest0 rs0) (hP : TabHolds Q0 P0 rs0)
+    (hbase : Extends base rs0) (hfo : Ordered fg.1) (hk : rs0[k]? = some (.size c)) (hR : TabHolds R0 rest0 rs0) (hP : TabHolds Q0 P0 rs0)
     (hO : TabHolds O0 out0 rs0) (wR : rest0.WF) (wP : P0.WF) (wO : out0.WF)
     (hY : Tab.foldRounds peel step c.toNat rest0 P0 out0 = .ok Y) :
     ∃ (fg1 : Array Fun × Array Fun) (r : Tab K (.arr E)) (p : Tab K V), p.n = 0 ∧ Builds abiOf fg fg1
@@ -319,7 +345,7 @@ theorem foldLoop_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab
     · have hb : (p.n == 0) = false := by simpa using hp
       rw [foldRounds_succ hb] at hf
       obtain ⟨⟨r', p', o''⟩, hn, hf'⟩ := except_bind_ok hf
-      obtain ⟨fg', hB⟩ := foldTail_false hE (ps := (List.range' rs0.size (R0.regs ++ Q0.regs ++ O0.regs).length).toArray) cRk cRv cQk cQv cOk cOv hRr hQq hOo wr wp wo hp (by simpa using hps) hn hfo
+      obtain ⟨fg', hB⟩ := foldTail_false_from hE (ps := (List.range' rs0.size (R0.regs ++ Q0.regs ++ O0.regs).length).toArray) (fun h => get_app (hbase h)) cRk cRv cQk cQv cOk cOv hRr hQq hOo wr wp wo hp (by simpa using hps) hn hfo
         (by rw [List.size_toArray, List.length_range']; exact hX r' p' o'')
       obtain ⟨wr', wp', wo'⟩ := foldNext_wf hpeel hstep hn wr wp wo
       exact ⟨_, false, fg', (hX r' p' o'').symm, ⟨r', p', o'', rfl, wr', wp', wo', hf'⟩, hB⟩
@@ -342,6 +368,24 @@ theorem foldLoop_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab
   exact ⟨fg1, r, p, hp, hB⟩
 
 /-! ### `foldB`: `foldRoundsB` from the cross, the diagonal and the empty table, as one plan function -/
+
+theorem foldLoop_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E))}
+    {step : Tab K V → Tab K E → Except String (Tab K V)} {peelB : TabB → Bld (TabB × TabB)}
+    {stepB : TabB → TabB → Bld TabB} (hE : FoldElseSpec peel step peelB stepB)
+    (hpeel : ∀ r p, peel r = .ok p → r.WF → p.1.WF ∧ p.2.WF) (hstep : ∀ P el t, step P el = .ok t → P.WF → el.WF → t.WF)
+    {R0 Q0 O0 : TabB}
+    (hRk : ColsOf K R0.key) (hRv : ColsOf (.arr E) R0.val) (hQk : ColsOf K Q0.key) (hQv : ColsOf V Q0.val)
+    (hOk : ColsOf K O0.key) (hOv : ColsOf V O0.val) (hrun : FoldElseRuns peelB stepB R0 Q0 O0)
+    {rest0 : Tab K (.arr E)} {P0 out0 Y : Tab K V} {fg : Array Fun × Array Fun} {rs0 : Array Val} {k : Nat} {c : USize}
+    (hfo : Ordered fg.1) (hk : rs0[k]? = some (.size c)) (hR : TabHolds R0 rest0 rs0) (hP : TabHolds Q0 P0 rs0)
+    (hO : TabHolds O0 out0 rs0) (wR : rest0.WF) (wP : P0.WF) (wO : out0.WF)
+    (hY : Tab.foldRounds peel step c.toNat rest0 P0 out0 = .ok Y) :
+    ∃ (fg1 : Array Fun × Array Fun) (r : Tab K (.arr E)) (p : Tab K V), p.n = 0 ∧ Builds abiOf fg fg1
+      (loop k (R0.regs ++ Q0.regs ++ O0.regs).toArray foldMsg (foldRound peelB stepB R0 Q0 O0)) rs0 (stateVals r p Y) := by
+  have hE' : FoldElseSpecFrom #[] peel step peelB stepB := by
+    intro rest rest' P out P' out' R Q O fg rs _
+    exact @hE rest rest' P out P' out' R Q O fg rs
+  exact foldLoop_builds_from hE' hpeel hstep hRk hRv hQk hQv hOk hOv hrun (by simp [Extends]) hfo hk hR hP hO wR wP wO hY
 
 theorem Grows.foldThree (rest P out : TabB) (rs : List Nat) : Grows (foldThree rest P out rs) := by
   unfold Plan.foldThree
@@ -2311,16 +2355,26 @@ def StepSpec (step : Tab K V → Tab K E → Except String (Tab K V)) (stepB : T
       ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf fg fg' (stepB Q El >>= kk) rs out
 
+/-- A step may read the enclosing environment held in `base`. -/
+def StepSpecFrom (base : Array Val) (step : Tab K V → Tab K E → Except String (Tab K V)) (stepB : TabB → TabB → Bld TabB) : Prop :=
+  ∀ {P : Tab K V} {el : Tab K E} {S : Tab K V} {Q El : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
+    {kk : TabB → Bld (Array Nat)} {out : Array Val}, Extends base rs → ColsOf K Q.key → ColsOf V Q.val → ColsOf K El.key →
+    ColsOf E El.val → TabHolds Q P rs → TabHolds El el rs → P.WF → el.WF → step P el = .ok S → Ordered fg.1 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+      Ordered fg2.1 → ColsOf K W.key → ColsOf V W.val → TabHolds W S (rs ++ ys) →
+      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf fg fg' (stepB Q El >>= kk) rs out
+
 /-- **`foldElse` builds `foldNext`** (`FoldElseSpec`), from `peelB` and `stepB` building `peel` and `step`, the kernels
     `packT`, `coreflB`, `compB`, `diffB`, `unionB` at well-formed tables (`foldNext_wf`); `Tab.comp` is `compGroups >>=
     compFrom blockRows` by `compWith_eq_from`. The kernel facts `CanOK`, `SelPre`, `zMax_ok` hold of every table (`canOK_total`, `selPre_total`). -/
-theorem foldElse_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E))}
+theorem foldElse_builds_from {base : Array Val} {peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E))}
     {step : Tab K V → Tab K E → Except String (Tab K V)} {peelB : TabB → Bld (TabB × TabB)}
     {stepB : TabB → TabB → Bld TabB} (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (hpl : PeelSpec peel peelB) (hst : StepSpec step stepB)
+    (hpl : PeelSpec peel peelB) (hst : StepSpecFrom base step stepB)
     (hpeel : ∀ r p, peel r = .ok p → r.WF → p.1.WF ∧ p.2.WF) (hstep : ∀ P el t, step P el = .ok t → P.WF → el.WF → t.WF) :
-    FoldElseSpec peel step peelB stepB := by
-  intro rest rest' P out P' out' R Q O fg rs hRk hRv hQk hQv hOk hOv hR hQ hO wr wp wo hn hnext hfo
+    FoldElseSpecFrom base peel step peelB stepB := by
+  intro rest rest' P out P' out' R Q O fg rs hbase hRk hRv hQk hQv hOk hOv hR hQ hO wr wp wo hn hnext hfo
   unfold foldNext at hnext
   obtain ⟨⟨el, r1⟩, hp, hnext⟩ := except_bind_ok hnext
   obtain ⟨s1, hs1, hnext⟩ := except_bind_ok hnext
@@ -2339,7 +2393,7 @@ theorem foldElse_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab
   unfold foldElse
   refine hpl hRk hRv hR wr hp hfo ?_
   rintro fg1 ⟨El, R1⟩ ys1 he1 hf1 ho1 hElk hElv hR1k hR1v hEl hR1
-  refine hst hQk hQv hElk hElv hQ.app hEl wp wel hs1 ho1 ?_
+  refine hst (fun h => get_app (hbase h)) hQk hQv hElk hElv hQ.app hEl wp wel hs1 ho1 ?_
   rintro fg2 W1 ys2 he2 hf2 ho2 hW1k hW1v hW1
   refine wP hW1k hW1v hW1 (hstep _ _ _ hs1 wp wel) hs2 ho2 ?_
   rintro fg3 W2 ys3 he3 hf3 ho3 hW2s hW2s' hW2
@@ -2386,6 +2440,19 @@ theorem foldElse_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab
     rw [h1, h2, hWo]
     rfl
   simpa [stateVals, List.append_assoc] using reads_of (who := who) hall
+
+theorem foldElse_builds {peel : Tab K (.arr E) → Except String (Tab K E × Tab K (.arr E))}
+    {step : Tab K V → Tab K E → Except String (Tab K V)} {peelB : TabB → Bld (TabB × TabB)}
+    {stepB : TabB → TabB → Bld TabB} (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hpl : PeelSpec peel peelB) (hst : StepSpec step stepB)
+    (hpeel : ∀ r p, peel r = .ok p → r.WF → p.1.WF ∧ p.2.WF) (hstep : ∀ P el t, step P el = .ok t → P.WF → el.WF → t.WF) :
+    FoldElseSpec peel step peelB stepB := by
+  have hst' : StepSpecFrom #[] step stepB := by
+    intro P el S Q El fg rs kk out _
+    exact @hst P el S Q El fg rs kk out
+  intro rest rest' P out P' out' R Q O fg rs
+  exact @foldElse_builds_from _ _ _ _ _ _ _ hT h63 hpl hst' hpeel hstep
+    rest rest' P out P' out' R Q O fg rs (by simp [Extends])
 
 /-! ### the step of a fold: `compTB (← pairB ..) s` builds `step` -/
 
@@ -2457,10 +2524,10 @@ theorem Vals.regVals_arr{E : Obj} {n : USize} (x : Vals (.arr E) n) : ∃ t, x.r
     and `Ev`'s values, and `𝟘`, for the payload's count plus two rounds, answering `Y`; `kk` continues with a table of
     `Y`'s sides holding `Y`. `peelB`, `stepB` and `packT` enter as `FoldElseSpec`, `FoldElseRuns`, `Grows` and `Typed`
     (`foldElse`), the kernels `crossB`, `coreflB` and `canonT` call as their answers. -/
-theorem foldB_builds {E V C : Obj} {left : Bool}
+theorem foldB_builds_from {base : Array Val} {E V C : Obj} {left : Bool}
     {peel : Tab (.arr E) (.arr E) → Except String (Tab (.arr E) E × Tab (.arr E) (.arr E))}
     {step : Tab (.arr E) V → Tab (.arr E) E → Except String (Tab (.arr E) V)} {stepB : TabB → TabB → Bld TabB}
-    (hE : FoldElseSpec peel step (peelB E left) stepB)
+    (hE : FoldElseSpecFrom base peel step (peelB E left) stepB)
     (hpeel : ∀ r p, peel r = .ok p → r.WF → p.1.WF ∧ p.2.WF) (hstep : ∀ P el t, step P el = .ok t → P.WF → el.WF → t.WF)
     (hrun : ∀ R0 Q0 O0 : TabB, ColsOf (.arr E) R0.key → ColsOf (.arr E) R0.val → ColsOf (.arr E) Q0.key →
       ColsOf V Q0.val → ColsOf (.arr E) O0.key → ColsOf V O0.val → FoldElseRuns (peelB E left) stepB R0 Q0 O0)
@@ -2471,7 +2538,7 @@ theorem foldB_builds {E V C : Obj} {left : Bool}
     {x' : Vals (.arr E) Tv} {y' : Vals V Tv} {R0 : Tab (.arr E) (.arr E)} {P0 Z Y : Tab (.arr E) V}
     {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val}
     {kc d r : Enc} {f1 f2 : Option UInt64} {z1 z2 : Enc}
-    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hXc : ColsOf (.arr E) X) (hevk : ColsOf C ev.key) (hevv : ColsOf V ev.val)
+    (hbase : Extends base rs) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hXc : ColsOf (.arr E) X) (hevk : ColsOf C ev.key) (hevv : ColsOf V ev.val)
     (hn : rs[n]? = some (.size nv)) (hX : (Cols.regs X).mapM (fun i => rs[i]?) = some x.regVals)
     (hev : TabHolds ev Ev rs) (hcr : Vals.cross x Ev.val = .ok ⟨Tv, x', y'⟩)
     (hk : colConst Tv Ev.n.toUInt64 = .ok kc)
@@ -2566,8 +2633,8 @@ theorem foldB_builds {E V C : Obj} {left : Bool}
     have hA3 : tabsRegs [U, U2, U3] = Pure.pure (U.regs ++ U2.regs ++ U3.regs) := by rw [tabsRegs_eq]; simp
     rw [foldRoundsB_eq]
     simp only [hA3, bind_assoc, pure_bind]
-    obtain ⟨fg1, r', p', hp0, hL⟩ := foldLoop_builds (K := .arr E) hE hpeel hstep hcUk hcUv hcU2k hcU2v hcU3k hcU3v
-      (hrun U U2 U3 hcUk hcUv hcU2k hcU2v hcU3k hcU3v) ho4 hcR hRU hPU hOU (Tab.idU_wf hdom hxw)
+    obtain ⟨fg1, r', p', hp0, hL⟩ := foldLoop_builds_from (K := .arr E) hE hpeel hstep hcUk hcUv hcU2k hcU2v hcU3k hcU3v
+      (hrun U U2 U3 hcUk hcUv hcU2k hcU2v hcU3k hcU3v) (fun h => get_app (get_app (get_app (e2 (get_app (hbase h)))))) ho4 hcR hRU hPU hOU (Tab.idU_wf hdom hxw)
       (Tab.canon_wf hcan hcw) (Tab.zero_wf hZ) hY
     refine ⟨fg1, Builds.bind hL fun s xs hs => ?_⟩
     obtain ⟨Rr, Qq, Oo, h3, hOk, hOv, hOo⟩ := three_read hcUk hcUv hcU2k hcU2v hcU3k hcU3v r' p' Y (holds_of_reg (hs ""))
@@ -2602,5 +2669,47 @@ theorem foldB_builds {E V C : Obj} {left : Bool}
   obtain ⟨e1', he1⟩ := he
   exact hkk fg2 W ys ⟨a1 ++ e1', by rw [he1, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho'
     (ColsOf.shape _ hsk' f4) (ColsOf.shape _ hsv' f5) (by simpa [o] using hread)
+
+theorem foldB_builds {E V C : Obj} {left : Bool}
+    {peel : Tab (.arr E) (.arr E) → Except String (Tab (.arr E) E × Tab (.arr E) (.arr E))}
+    {step : Tab (.arr E) V → Tab (.arr E) E → Except String (Tab (.arr E) V)} {stepB : TabB → TabB → Bld TabB}
+    (hE : FoldElseSpec peel step (peelB E left) stepB)
+    (hpeel : ∀ r p, peel r = .ok p → r.WF → p.1.WF ∧ p.2.WF) (hstep : ∀ P el t, step P el = .ok t → P.WF → el.WF → t.WF)
+    (hrun : ∀ R0 Q0 O0 : TabB, ColsOf (.arr E) R0.key → ColsOf (.arr E) R0.val → ColsOf (.arr E) Q0.key →
+      ColsOf V Q0.val → ColsOf (.arr E) O0.key → ColsOf V O0.val → FoldElseRuns (peelB E left) stepB R0 Q0 O0)
+    (hGe : ∀ R Q O, Grows (foldElse (peelB E left) stepB R Q O))
+    (hTe : ∀ m R Q O, AllGe m R.regs → AllGe m Q.regs → AllGe m O.regs →
+      Typed m (fun r : Array Nat => ∀ a ∈ r, m ≤ a) (foldElse (peelB E left) stepB R Q O))
+    {n : Nat} {X : Cols} {ev : TabB} {nv Tv : USize} {x : Vals (.arr E) nv} {Ev : Tab C V}
+    {x' : Vals (.arr E) Tv} {y' : Vals V Tv} {R0 : Tab (.arr E) (.arr E)} {P0 Z Y : Tab (.arr E) V}
+    {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val}
+    {kc d r : Enc} {f1 f2 : Option UInt64} {z1 z2 : Enc}
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hXc : ColsOf (.arr E) X) (hevk : ColsOf C ev.key) (hevv : ColsOf V ev.val)
+    (hn : rs[n]? = some (.size nv)) (hX : (Cols.regs X).mapM (fun i => rs[i]?) = some x.regVals)
+    (hev : TabHolds ev Ev rs) (hcr : Vals.cross x Ev.val = .ok ⟨Tv, x', y'⟩)
+    (hk : colConst Tv Ev.n.toUInt64 = .ok kc)
+    (hd : kscan .div false .i64 .i64 Tv none [(Tv, .pos), (Tv, kc)] [] [] = .ok (d, f1))
+    (hr : kscan .mod false .i64 .i64 Tv none [(Tv, .pos), (Tv, kc)] [] [] = .ok (r, f2))
+    (hdom : Tab.idU x = .ok R0)
+    (hz1 : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) nv 0 = .ok z1)
+    (hsc1 : ∀ es vs p k g f, ValsB.cols x = .ok es → kasc nv es = .ok (vs, p) →
+      kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 nv (some z1) [(nv, z1), (nv, g)] [] [] = .ok r)
+    (hcan : Tab.canon (⟨Tv, x', y'⟩ : Tab (.arr E) V) = .ok P0)
+    (hz2 : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) Tv 0 = .ok z2)
+    (hsc2 : ∀ es vs p k g f, ValsB.cols (A := .prod (.arr E) V) (x', y') = .ok es → kasc Tv es = .ok (vs, p) →
+      kseen Tv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
+      ∃ r, kscan .max false .i64 .i64 Tv (some z2) [(Tv, z2), (Tv, g)] [] [] = .ok r)
+    (hxw : Vals.WF x) (hcw : Tab.WF (⟨Tv, x', y'⟩ : Tab (.arr E) V))
+    (hZ : Tab.zero = .ok Z) (hY : Tab.foldRounds peel step (x.1 + 2).toNat R0 P0 Z = .ok Y) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+      Ordered fg2.1 → ColsOf (.arr E) W.key → ColsOf V W.val → TabHolds W Y (rs ++ ys) →
+      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf fg fg' (foldB E V left n X ev stepB >>= kk) rs out := by
+  have hE' : FoldElseSpecFrom #[] peel step (peelB E left) stepB := by
+    intro rest rest' P out P' out' R Q O fg rs _
+    exact @hE rest rest' P out P' out' R Q O fg rs
+  exact foldB_builds_from hE' hpeel hstep hrun hGe hTe (by simp [Extends]) h63 hXc hevk hevv hn hX hev
+    hcr hk hd hr hdom hz1 hsc1 hcan hz2 hsc2 hxw hcw hZ hY hfo hkk
 
 end Rel.Lang.Plan

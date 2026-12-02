@@ -2,6 +2,7 @@ module
 
 public import Rel.Lang.PlanSpecFix
 public import Rel.Lang.GenKFix
+public import Rel.Lang.GenKFold
 public import Rel.Lang.PlanSpecPackB
 public import Rel.Lang.PlanSpecNone
 public import Rel.Lang.PlanSpecBlocks
@@ -213,6 +214,14 @@ theorem TabHolds.exists {A B : Obj} (X : Tab A B) (rs : Array Val) (hA : ∃ c, 
 /-- The shape of a closed context `{}`, and of `boundOf`'s (both sides and the pairs known). -/
 def Shape.none : Shape := (false, false, false)
 
+/-- The compiler must accept both branches of a fold's conditional, including the step at empty input states. -/
+def FoldBranchOk (E V : Obj) (left : Bool) (step : TabB → TabB → Bld TabB) : Prop :=
+  ∀ (R Q O : TabB), ColsOf (.arr E) R.key → ColsOf (.arr E) R.val → ColsOf (.arr E) Q.key →
+    ColsOf V Q.val → ColsOf (.arr E) O.key → ColsOf V O.val →
+    ∀ (m : Nat) (fg : Array Fun × Array Fun), Ordered fg.1 →
+      ∃ x st, (ite 0 (pure (R.regs ++ Q.regs ++ O.regs).toArray) (foldElse (peelB E left) step R Q O)).run
+        (#[], m, fg) = .ok (x, st)
+
 /-- **The plan of `t` in a context of shape `s` is not refused**: the build-time conditions under which `nodeB` throws
     no `BErr` — a variable bound, a leaf on demand given its domain, `𝟘` laid out at its objects — read off the term,
     children at the shapes `nodeB` hands them. A node kind no arm has been proved for yet asks its node's build to
@@ -252,6 +261,12 @@ def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
       ∀ X, PlanOk ((k, false, loopVar A B X) :: σ) .none b
   | σ, s, _, _, .top V => s.1 = true ∧ PlanOk σ .none V
   | σ, s, _, _, .lam R => s.1 = true ∧ PlanOk σ (true, false, false) R
+  | σ, s, _, _, .fold (E := E) (V := V) e S =>
+      s.1 = true ∧ PlanOk σ .none e ∧ PlanOk σ (S.dem σ.dem [], false, false) S ∧
+        FoldBranchOk E V true (fun P el => do compTB (← pairB (.arr E) V E P el) (tabB σ · S) (S.dem σ.dem []))
+  | σ, s, _, _, .foldr (E := E) (V := V) e S =>
+      s.1 = true ∧ PlanOk σ .none e ∧ PlanOk σ (S.dem σ.dem [], false, false) S ∧
+        FoldBranchOk E V false (fun P el => do compTB (← pairB (.arr E) E V el P) (tabB σ · S) (S.dem σ.dem []))
   | σ, s, _, _, .call ks c cv os b =>
       if ks.isEmpty && c.slot?.isSome then BldOk (nodeB σ · (.call ks c cv os b)) s else PlanOk [] s b
   | σ, s, _, _, t => BldOk (nodeB σ · t) s
@@ -2277,6 +2292,408 @@ theorem nodeSound_call_unshared {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv 
   rw [tabB, hn]
   exact funTab0C_builds hfo (fun _ => by rw [← hn σ D]; exact hG σ D) (by rw [← hn σ D]; exact hTy σ _ D)
     (fun kt ot hk => bU hR0 hDK hfo fun fg2 W ys _ _ _ hwk hwv hW => ⟨fg2, hk fg2 W _ get_app hwk hwv hW⟩) hkk
+
+/-- The step child sees the current pair table's range when it runs on demand. -/
+private def foldStepContext {A M V : Obj} (ds : Bool) (P : Tab A M) : Except String (Known M V) :=
+  if ds then (fun d => { dom := some d }) <$> Vals.nub P.val else pure {}
+
+private def foldStepTable {A M V : Obj} (ds : Bool) (TS : Known M V → Except String (Tab M V))
+    (pair : Except String (Tab A M)) : Except String (Tab A V) := do
+  let P ← pair
+  let KS ← foldStepContext ds P
+  P.compSel Tab.bitsMax (← TS KS)
+
+/-- A successful round supplies the child result at its own context, including its build continuation. -/
+private theorem foldStepComp_sound {A M V : Obj} {S : Tm M V} {σ : Vars} {ρ : Rel.Lang.Val}
+    {base : Array Val} {TS : Known M V → Except String (Tab M V)} {P : Tab A M} {Y : Tab A V}
+    (bS : BldSound base (PlanOk σ · S) (fun D => tabB σ D S) (S.den ρ) TS)
+    (hok : PlanOk σ (S.dem σ.dem [], false, false) S) (hM : ∃ c, ColsOf M c) (hV : ∃ c, ColsOf V c)
+    (hsel : CompSelSpec A M V (CompSelTot A M V) Tab.bitsMax)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (wP : P.WF)
+    (hY : foldStepTable (S.dem σ.dem []) TS (.ok P) = .ok Y) :
+    Y.WF ∧ (∀ a v, Y.Holds a v ↔ ∃ p, P.Holds a p ∧ S.den ρ p v) ∧
+    ∀ {U : TabB} {rs out : Array Val} {fg : Array Fun × Array Fun} {kk : TabB → Bld (Array Nat)},
+      Extends base rs → ColsOf A U.key → ColsOf M U.val → TabHolds U P rs → Ordered fg.1 →
+      (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+        GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf A W.key → ColsOf V W.val →
+        TabHolds W Y (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
+      ∃ fg', Builds abiOf fg fg' (compTB U (tabB σ · S) (S.dem σ.dem []) >>= kk) rs out := by
+  have hY' : (foldStepContext (S.dem σ.dem []) P >>= fun KS =>
+      TS KS >>= fun X => P.compSel Tab.bitsMax X) = .ok Y := hY
+  obtain ⟨KS, eKS, hY⟩ := GenK.bind_ok hY'
+  obtain ⟨X, eX, hY⟩ := GenK.bind_ok hY
+  have hbound : S.dem σ.dem [] = true → ∃ n (vs : Vals M n),
+      Vals.nub P.val = .ok ⟨n, vs⟩ ∧ KS = { dom := some ⟨n, vs⟩ } := by
+    intro hd
+    simp only [foldStepContext, hd, if_true] at eKS
+    obtain ⟨⟨n, vs⟩, hn, he⟩ := except_map_ok eKS
+    exact ⟨n, vs, hn, he.symm⟩
+  have hclosed : S.dem σ.dem [] = false → KS = {} := fun hd =>
+    (Except.ok.inj (by simpa [foldStepContext, hd] using eKS)).symm
+  have hctx : KS.shape = (S.dem σ.dem [], false, false) ∧ KS.WF ∧
+      (∀ a p, P.Holds a p → KS.den.1 p p) ∧ KS.ran = none ∧ KS.pairs = none := by
+    cases hd : S.dem σ.dem [] with
+    | true =>
+      obtain ⟨n, vs, hn, rfl⟩ := hbound hd
+      refine ⟨rfl, ⟨Vals.nub_wf hn wP.2, trivial, trivial⟩, ?_, rfl, rfl⟩
+      rintro a p ⟨i, _, hi⟩
+      obtain ⟨j, hj⟩ := (Vals.nub_rows hn wP.2 p).2 ⟨i, hi⟩
+      exact ⟨j, hj.symm, hj.symm⟩
+    | false =>
+      obtain rfl := hclosed hd
+      exact ⟨rfl, Known.wf_empty, fun _ _ _ => by simp [Rel.Known.den, Core.Rel.id], rfl, rfl⟩
+  obtain ⟨eShape, wKS, hKS, hr, hp⟩ := hctx
+  obtain ⟨wX, rX, bX⟩ := bS (eShape.symm ▸ hok) hM hV wKS X eX
+  refine ⟨Tab.compSel_wf hY wP wX, fun a v => ?_, fun {U rs out fg kk} hbase hUk hUv hU hfo hkk => ?_⟩
+  · rw [Tab.compSel_holds hY wP wX]
+    have h (p) (hp' : P.Holds a p) : X.Holds p v ↔ S.den ρ p v :=
+      rX p v (hKS a p hp') (by simp [Rel.Known.den, hr, Core.Rel.id]) (by simp [Rel.Known.on, hp])
+    exact ⟨fun ⟨p, hP, hX⟩ => ⟨p, hP, (h p hP).1 hX⟩, fun ⟨p, hP, hS⟩ => ⟨p, hP, (h p hP).2 hS⟩⟩
+  · refine compTB_builds hsel h63 (D := fun d rs' => Extends base rs' ∧ DomHolds d KS rs')
+      (fun ⟨he, hd⟩ ho hk => bX he hd ho hk) hUk hUv hU ?_ hY ⟨wP, wX, compSel_pre hY⟩ hfo hkk
+    cases hd : S.dem σ.dem []
+    · obtain rfl := hclosed hd
+      exact ⟨hbase, trivial, trivial, trivial⟩
+    · obtain ⟨n, vs, hn, rfl⟩ := hbound hd
+      exact ⟨n, vs, hn, fun k cs ys hc hs => ⟨fun h => get_app (hbase h),
+        ⟨(mapM_get_cons hs).1, hc, (mapM_get_cons hs).2⟩, trivial, trivial⟩⟩
+
+private theorem foldStep_pair_sound {A L M V : Obj} {S : Tm (.prod L M) V} {σ : Vars}
+    {ρ : Rel.Lang.Val} {base : Array Val} {TS : Known (.prod L M) V → Except String (Tab (.prod L M) V)}
+    {P : Tab A L} {E : Tab A M} {Y : Tab A V}
+    (bS : BldSound base (PlanOk σ · S) (fun D => tabB σ D S) (S.den ρ) TS)
+    (hok : PlanOk σ (S.dem σ.dem [], false, false) S) (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
+    (hsel : CompSelSpec A (.prod L M) V (CompSelTot A (.prod L M) V) Tab.bitsMax)
+    (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (wP : P.WF) (wE : E.WF)
+    (hY : foldStepTable (S.dem σ.dem []) TS (P.pair E) = .ok Y) :
+    Y.WF ∧ (∀ a v, Y.Holds a v ↔ ∃ p e, P.Holds a p ∧ E.Holds a e ∧ S.den ρ (p, e) v) ∧
+    ∀ {Q El : TabB} {rs out : Array Val} {fg : Array Fun × Array Fun} {kk : TabB → Bld (Array Nat)},
+      Extends base rs → ColsOf A Q.key → ColsOf L Q.val → ColsOf A El.key → ColsOf M El.val →
+      TabHolds Q P rs → TabHolds El E rs → Ordered fg.1 →
+      (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+        GExt fg.2 fg2.2 → Ordered fg2.1 → ColsOf A W.key → ColsOf V W.val →
+        TabHolds W Y (rs ++ ys) → ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
+      ∃ fg', Builds abiOf fg fg' ((do compTB (← pairB A L M Q El) (tabB σ · S) (S.dem σ.dem [])) >>= kk) rs out := by
+  obtain ⟨U, hU, hY'⟩ := GenK.bind_ok hY
+  obtain ⟨wY, rY, bY⟩ := foldStepComp_sound bS hok (hCols _) (hCols _) hsel h63 (Tab.pair_wf hU wP wE)
+    (show foldStepTable (S.dem σ.dem []) TS (.ok U) = .ok Y from hY')
+  refine ⟨wY, fun a v => (rY a v).trans ?_, fun {Q El rs out fg kk} hbase hQk hQv hEk hEv hQ hEl hfo hkk => ?_⟩
+  · exact ⟨fun ⟨⟨p, e⟩, h, hs⟩ => let ⟨hp, he⟩ := (Tab.pair_holds hU wP wE a (p, e)).1 h
+        ⟨p, e, hp, he, hs⟩,
+      fun ⟨p, e, hp, he, hs⟩ => ⟨(p, e), (Tab.pair_holds hU wP wE a (p, e)).2 ⟨hp, he⟩, hs⟩⟩
+  · simp only [bind_assoc]
+    refine pairB_builds hc h63 wP wE hQk hQv hEk hEv hQ hEl hU hfo ?_
+    intro fg1 W ys he hf ho hWk hWv hW
+    refine bY (fun h => get_app (hbase h)) hWk hWv hW ho ?_
+    intro fg2 W' ys' he' hf' ho' hk hv hW'
+    simpa only [Array.append_assoc] using hkk fg2 W' (ys ++ ys')
+      (FExt.trans he he') (hf.trans hf') ho' hk hv (by simpa only [Array.append_assoc] using hW')
+
+private theorem FoldBranchOk.runs {E V : Obj} {left : Bool} {step : TabB → TabB → Bld TabB}
+    (hok : FoldBranchOk E V left step) (hg : ∀ R Q O, Grows (foldElse (peelB E left) step R Q O))
+    {R0 Q0 O0 : TabB} (hRk : ColsOf (.arr E) R0.key) (hRv : ColsOf (.arr E) R0.val)
+    (hQk : ColsOf (.arr E) Q0.key) (hQv : ColsOf V Q0.val) (hOk : ColsOf (.arr E) O0.key)
+    (hOv : ColsOf V O0.val) : FoldElseRuns (peelB E left) step R0 Q0 O0 := by
+  intro R Q O eRk eRv eQk eQv eOk eOv m fg hfo
+  have cRk := ColsOf.shape _ hRk eRk
+  have cRv := ColsOf.shape _ hRv eRv
+  have cQk := ColsOf.shape _ hQk eQk
+  have cQv := ColsOf.shape _ hQv eQv
+  have cOk := ColsOf.shape _ hOk eOk
+  have cOv := ColsOf.shape _ hOv eOv
+  obtain ⟨v, st, hr⟩ := hok R Q O cRk cRv cQk cQv cOk cOv m fg hfo
+  rcases he : (foldElse (peelB E left) step R Q O).run (#[], m, fg) with err | ⟨r, js, n, fg'⟩
+  · simp [ite, block, StateT.run_bind, StateT.run_get, StateT.run_pure, StateT.run_set,
+      StateT.run_monadLift, monadLift_self, he, err_bind_eq, Functor.map, Except.map] at hr
+  have hs : r.size = (R.regs ++ Q.regs ++ O.regs).length := by
+    by_contra h
+    have hne : (R.regs ++ Q.regs ++ O.regs).toArray.size ≠ r.size := by simpa [eq_comm] using h
+    simp [ite, block, StateT.run_bind, StateT.run_get, StateT.run_pure, StateT.run_set,
+      StateT.run_monadLift, monadLift_self, he, hne, Ne.symm h, err_bind_eq, ok_bind, Functor.map,
+      Except.map, throwThe, MonadExceptOf.throw, MonadExcept.throw] at hr
+  obtain ⟨_, _, hf, hG⟩ := hg R Q O _ _ _ he hfo (by simp [Instr.callsB])
+  exact ⟨r, js, n, fg', he, by
+    simpa only [List.length_append, TabB.regs_length_of_shape eRk eRv,
+      TabB.regs_length_of_shape eQk eQv, TabB.regs_length_of_shape eOk eOv] using hs, hf, hG⟩
+
+private def foldPeel (E : Obj) (left : Bool) :
+    Tab (.arr E) (.arr E) → Except String (Tab (.arr E) E × Tab (.arr E) (.arr E)) :=
+  if left then Tab.peelL else Tab.peelR
+
+private def foldMeaning {E V : Obj} (left : Bool) (seed : Core.Rel V.El V.El)
+    (St : V.El → E.El → V.El → Prop) : Core.Rel (Obj.arr E).El V.El :=
+  if left then foldDen seed (fun p v => St p.1 p.2 v) else foldrDen seed (fun p v => St p.2 p.1 v)
+
+private theorem foldRounds_sound {E V : Obj} {left : Bool}
+    {step : Tab (.arr E) V → Tab (.arr E) E → Except String (Tab (.arr E) V)}
+    {seed : Core.Rel V.El V.El} {St : V.El → E.El → V.El → Prop}
+    {Ev : Tab V V} {nv : USize} {x : Vals (.arr E) nv}
+    {I : Tab (.arr E) (.arr E)} {P Z Y : Tab (.arr E) V}
+    (hstep : ∀ Q el T, step Q el = .ok T → Q.WF → el.WF →
+      T.WF ∧ ∀ k w, T.Holds k w ↔ ∃ v a, Q.Holds k v ∧ el.Holds k a ∧ St v a w)
+    (hx : Vals.WF x) (we : Ev.WF) (he : ∀ v, (∃ c, Ev.Holds c v) ↔ ∃ c, seed c v)
+    (hi : Tab.idU x = .ok I) (hp : Tab.top x Ev.val = .ok P) (hz : Tab.zero = .ok Z)
+    (hy : Tab.foldRounds (foldPeel E left) step (x.1 + 2).toNat I P Z = .ok Y) :
+    Y.WF ∧ ∀ k v, (∃ i, x.row i = k) → (Y.Holds k v ↔ foldMeaning left seed St k v) := by
+  have wi := Tab.idU_wf hi hx
+  have wp := Tab.top_wf hp hx we.2
+  have hz' := Tab.zero_wf hz
+  have hfun k a b (ha : I.Holds k a) (hb : I.Holds k b) :=
+    ((Tab.idU_holds hi hx k a).1 ha).1.symm.trans ((Tab.idU_holds hi hx k b).1 hb).1
+  have hsub k v (hv : P.Holds k v) : ∃ r, I.Holds k r ∧ True :=
+    ⟨k, (Tab.idU_holds hi hx k k).2 ⟨rfl, ((Tab.top_holds hp hx we.2 k v).1 hv).1⟩, trivial⟩
+  have hws Q el T h wQ wel := (hstep Q el T h wQ wel).1
+  have hrs Q el T h wQ wel := (hstep Q el T h wQ wel).2
+  have hseed k v (hk : ∃ i, x.row i = k) : P.Holds k v ↔ ∃ c, seed c v := by
+    have h := (Tab.top_val_holds hp hx we k v).trans (and_iff_right hk)
+    exact h.trans (he v)
+  cases left with
+  | false =>
+    obtain ⟨wY, rY⟩ := Tab.foldRoundsR_holds (fun _ => St) (fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial)
+      hws (fun Q el T h wQ wel _ _ => hrs Q el T h wQ wel) _ _ _ _ _ hy wi wp hz' hfun hsub
+    refine ⟨wY, fun k v hk => (rY k v).trans ?_⟩
+    simp only [Tab.zero_holds hz, false_or, foldMeaning, Bool.false_eq_true, if_false, foldrDen_start]
+    exact ⟨fun ⟨r, w, hr, hw, hv⟩ => ⟨w, (hseed k w hk).1 hw, ((Tab.idU_holds hi hx k r).1 hr).1 ▸ hv⟩,
+      fun ⟨w, hw, hv⟩ => ⟨k, w, (Tab.idU_holds hi hx k k).2 ⟨rfl, hk⟩, (hseed k w hk).2 hw, hv⟩⟩
+  | true =>
+    obtain ⟨wY, rY⟩ := Tab.foldRoundsL_holds (fun _ => St) (fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial)
+      hws (fun Q el T h wQ wel _ _ => hrs Q el T h wQ wel) _ _ _ _ _ hy wi wp hz' hfun hsub
+    refine ⟨wY, fun k v hk => (rY k v).trans ?_⟩
+    simp only [Tab.zero_holds hz, false_or, foldMeaning, if_true, foldDen_start]
+    exact ⟨fun ⟨r, w, hr, hw, hv⟩ => ⟨w, (hseed k w hk).1 hw, ((Tab.idU_holds hi hx k r).1 hr).1 ▸ hv⟩,
+      fun ⟨w, hw, hv⟩ => ⟨k, w, (Tab.idU_holds hi hx k k).2 ⟨rfl, hk⟩, (hseed k w hk).2 hw, hv⟩⟩
+
+private theorem Grows.foldElse {peel : TabB → Bld (TabB × TabB)} {step : TabB → TabB → Bld TabB}
+    (hp : ∀ R, Grows (peel R)) (hs : ∀ P el, Grows (step P el)) (R Q O : TabB) :
+    Grows (foldElse peel step R Q O) := by
+  unfold foldElse diffB
+  refine (hp R).bind fun ⟨el, R'⟩ => (hs Q el).bind fun S => (Grows.packT S _).bind fun S' =>
+    (Grows.coreflB _ _).bind fun D => ?_
+  have hcomp : Grows (compB D Q) := by
+    rw [compB, compWithB_eq]
+    exact Grows.funT fun Us => Grows.compWithBody _ Us
+  exact hcomp.bind fun C => (Grows.selectB Q C).bind fun X =>
+    (Grows.unionB O X).bind fun U => (Grows.packT U _).bind fun U' =>
+      (Grows.tabsRegs [R', S', U']).bind fun _ => Grows.pure _
+
+private theorem Typed.foldElse {peel : TabB → Bld (TabB × TabB)} {step : TabB → TabB → Bld TabB}
+    (hp : ∀ m R, AllGe m R.regs → Typed m (fun p => AllGe m p.1.regs ∧ AllGe m p.2.regs) (peel R))
+    (hs : ∀ m P el, Typed m (fun U => AllGe m U.regs) (step P el))
+    {m : Nat} {R Q O : TabB} (hr : AllGe m R.regs) (hq : AllGe m Q.regs) :
+    Typed m (fun r : Array Nat => ∀ a ∈ r, m ≤ a) (foldElse peel step R Q O) := by
+  have hcomp (D : TabB) (hD : AllGe m D.regs) : Typed m (fun U => AllGe m U.regs) (compB D Q) := by
+    rw [compB, compWithB_eq]
+    exact Typed.funT (by simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]; exact
+      fun a ha => (List.mem_append.1 ha).elim (hD a) (hq a)) fun _ hU => Typed.compWithBody hU
+  unfold foldElse diffB
+  refine (hp m R hr).bind fun ⟨el, R'⟩ ⟨_, hR'⟩ =>
+    (hs m Q el).bind fun S hS => (Typed.packT hS).bind fun S' hS' =>
+    (Typed.coreflBAny el.n el.key).bind fun D hD => (hcomp D hD).bind fun C _ =>
+    (Typed.selectBAny (fun _ _ _ _ ha _ hc => Typed.mapB ha hc hc) Q C).bind fun X _ =>
+    (Typed.unionBAny O X).bind fun U hU => (Typed.packT hU).bind fun U' hU' => ?_
+  rw [tabsRegs_eq, pure_bind]
+  refine Typed.pure fun a h => ?_
+  simp only [List.mem_toArray, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_append] at h
+  rcases h with h | h | h
+  · exact hR' a h
+  · exact hS' a h
+  · exact hU' a h
+
+private theorem Typed.foldStep {m : Nat} {A L M V : Obj} {σ : Vars} {S : Tm (.prod L M) V}
+    (hS : ∀ D, Typed m (fun _ => True) (nodeB σ D S))
+    (hPair : ∀ r s, Typed m (fun _ => True) (pairB A L M r s))
+    (hSel : ∀ r s, Typed m (fun U => AllGe m U.regs) (compSelB Tab.bitsMax r s))
+    (P el : TabB) :
+    Typed m (fun U => AllGe m U.regs)
+      (do compTB (← pairB A L M P el) (tabB σ · S) (S.dem σ.dem [])) := by
+  refine (hPair P el).bind fun W _ => ?_
+  unfold compTB
+  refine Typed.bind (Q := fun _ => True) ?_ fun S' _ => hSel W S'
+  split
+  · exact (Typed.nubBAny _ _).bind fun _ _ => Typed.tabB (hS _)
+  · exact Typed.tryCatch (Typed.tabB (hS _)) fun e =>
+      Typed.tryCatch ((Typed.nubBAny _ _).bind fun _ _ => Typed.tabB (hS _)) fun _ => Typed.throw e
+
+private theorem Typed.foldBAny {E V : Obj} {left : Bool} {step : TabB → TabB → Bld TabB} {m : Nat}
+    (ht : ∀ m R Q O, AllGe m R.regs → AllGe m Q.regs → AllGe m O.regs →
+      Typed m (fun r : Array Nat => ∀ a ∈ r, m ≤ a) (foldElse (peelB E left) step R Q O))
+    (n : Nat) (X : Cols) (ev : TabB) :
+    Typed m (fun _ => True) (foldB E V left n X ev step) := by
+  rw [foldB_eq]
+  refine (Typed.funTNS (fun Us hU => ?_) (fun Us _ _ _ _ hr => ?_)).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨I, _ | ⟨S, _ | ⟨_, _⟩⟩⟩ <;> try exact Typed.throw _
+    exact Typed.foldBody ht (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))
+  · rcases Us with _ | ⟨I, _ | ⟨S, _ | ⟨_, _⟩⟩⟩ <;> try exact Pushes.ns (Pushes.throw _) hr
+    have z : ∀ n : Nat, 0 ≤ n := Nat.zero_le
+    have zg : ∀ l, AllGe 0 l := fun _ a _ => z a
+    have h : Pushes 2 (foldBody E V (peelB E left) step I S) := by
+      unfold foldBody
+      refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.arrCol _ _ (zg _))) fun ⟨a, _, _, _⟩ => ?_
+      refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.crossB (z _) (z _) (zg _) (zg _))) fun ⟨T, x, y⟩ => ?_
+      refine Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun l => ?_
+      exact Pushes.bind (k := 1) (l := 0) (Pushes.call1 _ _) fun _ =>
+        (Pushes.typed (Typed.coreflB _ (z _) (zg _))).bind fun R =>
+          (Pushes.typed (Typed.canonT ⟨T, x, y⟩ (zg _))).bind fun Q =>
+          (Pushes.typed (Typed.zeroB (m := 0) _ _)).bind fun O =>
+            Pushes.typed (Typed.foldRoundsB ht _ (zg R.regs) (zg Q.regs) (zg O.regs))
+    exact Pushes.ns h hr
+
+private theorem nodeSound_fold_of {E V : Obj} (t : Tm (.arr E) V) (seed : Tm V V) (left : Bool)
+    (stepB : Vars → TabB → TabB → Bld TabB)
+    (step : Dem → Tabs → Tab (.arr E) V → Tab (.arr E) E → Except String (Tab (.arr E) V))
+    (St : Rel.Lang.Val → V.El → E.El → V.El → Prop)
+    (iSeed : NodeSound seed)
+    (hn : ∀ σ D, nodeB σ D t = (do
+      let (n, X) ← known (if left then "fold" else "foldr") D.dom
+      foldB E V left n X (← tabB σ {} seed) (stepB σ)))
+    (hd : ∀ ρ, t.den ρ = foldMeaning left (seed.den ρ) (St ρ))
+    (ha : ∀ σ s, PlanOk σ s t → PlanOk σ .none seed ∧ FoldBranchOk E V left (stepB σ))
+    (hs : ∀ σ ρ θ base s, VarsGrow σ → VarsSound σ ρ θ base → PlanOk σ s t →
+      StepSpecFrom base (step σ.dem θ) (stepB σ) ∧
+      ∀ P el T, step σ.dem θ P el = .ok T → P.WF → el.WF →
+        T.WF ∧ ∀ k w, T.Holds k w ↔ ∃ v a, P.Holds k v ∧ el.Holds k a ∧ St ρ v a w)
+    (hg : ∀ σ, VarsGrow σ → ∀ R Q O, Grows (foldElse (peelB E left) (stepB σ) R Q O))
+    (ht : ∀ σ, VarsGrow σ → ∀ m R Q O, AllGe m R.regs → AllGe m Q.regs → AllGe m O.regs →
+      Typed m (fun r : Array Nat => ∀ a ∈ r, m ≤ a) (foldElse (peelB E left) (stepB σ) R Q O))
+    (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : NodeSound t := by
+  obtain ⟨gt, Te, be⟩ := iSeed
+  have hG σ (hσ : VarsGrow σ) D : Grows (nodeB σ D t) := by
+    rw [hn]
+    refine Grows.bind ?_ fun ⟨n, X⟩ => Grows.bind ?_ fun ev => ?_
+    · cases D.dom <;> first | exact Grows.throw _ | exact Grows.pure _
+    · rw [tabB]; exact Grows.funT fun _ => (gt σ hσ).1 {}
+    · rw [foldB_eq]
+      exact Grows.funT fun Us => by
+        rcases Us with _ | ⟨I, _ | ⟨S, _ | ⟨_, _⟩⟩⟩ <;>
+          first | exact Grows.throw _ | exact Grows.foldBody (hg σ hσ) _ _
+  have hTy σ (hσ : VarsGrow σ) m D : Typed m (fun _ => True) (nodeB σ D t) := by
+    rw [hn]
+    refine Typed.bind (Q := fun _ => True) ?_ fun ⟨n, X⟩ _ =>
+      (Typed.tabB ((gt σ hσ).2 m {})).bind fun ev _ => Typed.foldBAny (ht σ hσ) n X ev
+    cases D.dom <;> first | exact Typed.throw _ | exact Typed.pure trivial
+  refine ⟨fun σ hσ => ⟨hG σ hσ, hTy σ hσ⟩, fun δ θ K =>
+    K.dom.elim (.error "fold: no domain") fun c => do
+      let ev ← Te δ θ {}
+      let I ← Tab.idU c.2
+      let P ← Tab.top c.2 ev.val
+      let Z ← Tab.zero
+      Tab.foldRounds (foldPeel E left) (step δ θ) (c.2.1 + 2).toNat I P Z, ?_⟩
+  intro σ ρ θ base hσ hvs K hok hA hV hK Y hy
+  obtain ⟨he, hbr⟩ := ha σ K.shape hok
+  obtain ⟨hbStep, hStep⟩ := hs σ ρ θ base K.shape hσ hvs hok
+  have hPeel : PeelSpec (K := .arr E) (foldPeel E left) (peelB E left) := by
+    cases left
+    · exact peelR_spec hT.catOff h63
+    · exact peelL_spec hT.catOff h63
+  have wPeel : ∀ r p, foldPeel E left r = .ok p → r.WF → p.1.WF ∧ p.2.WF := by
+    cases left
+    · rintro r ⟨el, r'⟩ h w
+      exact Tab.peelR_wf h w
+    · rintro r ⟨el, r'⟩ h w
+      exact Tab.peelL_wf h w
+  have wStep P el T h wP wEl := (hStep P el T h wP wEl).1
+  have hElse := foldElse_builds_from hT h63 hPeel hbStep wPeel wStep
+  dsimp only at hy
+  rcases ex : K.dom with _ | ⟨nv, x⟩
+  · rw [ex] at hy; cases hy
+  rw [ex] at hy
+  obtain ⟨Ev, eEv, hy⟩ := GenK.bind_ok hy
+  obtain ⟨I, eI, hy⟩ := GenK.bind_ok hy
+  obtain ⟨P, eP, hy⟩ := GenK.bind_ok hy
+  obtain ⟨Z, eZ, hy⟩ := GenK.bind_ok hy
+  have hx : Vals.WF x := by have h := hK.1; rw [ex] at h; exact h
+  obtain ⟨we, re, bEv⟩ := bldSound_top (be σ ρ θ base hσ hvs) he hV hV eEv
+  have he' v : (∃ c, Ev.Holds c v) ↔ ∃ c, seed.den ρ c v := by
+    change (∃ c, rep Ev c v) ↔ _
+    rw [re]
+  obtain ⟨wY, rY⟩ := foldRounds_sound (seed := seed.den ρ) (St := St ρ) hStep hx we he' eI eP eZ hy
+  refine ⟨wY, fun a v ha _ _ => ?_, fun {D rs fg kk out} hbase hDK hfo hkk => ?_⟩
+  · simpa only [hd ρ] using rY a v ((GenK.side_some ex a).1 ha)
+  have hsd := hDK.1
+  rw [ex] at hsd
+  revert hsd
+  rcases eD : D.dom with _ | ⟨n, X⟩
+  · exact False.elim
+  intro ⟨hN, hX, hread⟩
+  show ∃ fg', Builds abiOf fg fg' (tabB σ D t >>= kk) rs out
+  rw [tabB]
+  refine funTab0C_builds hfo (fun _ => hG σ hσ D) (hTy σ hσ _ D) (fun kt ot hk => ?_) hkk
+  rw [hn, eD]
+  simp only [known, pure_bind, bind_assoc]
+  refine bEv hbase hfo fun fg1 ev ys _ _ ho ce1 ce2 hEv => ?_
+  obtain ⟨⟨Tv, xv, yv⟩, hcross, hcanon⟩ := GenK.bind_ok eP
+  obtain ⟨kc, div, mod, f1, f2, hkc, hdiv, hmod⟩ := cross_kscan_ok hcross
+  obtain ⟨z1, hz1, hsc1⟩ := zMax_ok nv
+  obtain ⟨z2, hz2, hsc2⟩ := CanPre.total (⟨Tv, xv, yv⟩ : Tab (.arr E) V)
+  have hw := Vals.cross_wf hcross hx we.2
+  exact foldB_builds_from hElse wPeel wStep (fun _ _ _ => hbr.runs (hg σ hσ)) (hg σ hσ) (ht σ hσ)
+    (fun h => get_app (hbase h)) h63 hX ce1 ce2 (get_app hN) (mapM_get_app hread) hEv hcross hkc hdiv hmod eI
+    hz1 (fun _ _ _ _ g _ _ _ h => hsc1 g (kseen_g h).1 (kseen_g h).2) hcanon
+    hz2 hsc2 hx hw eZ hy ho
+    fun fg2 W ys' _ _ _ hWk hWv hW => ⟨fg2, hk fg2 W _ (fun h => get_app (get_app h)) hWk hWv hW⟩
+
+/-- The left fold pairs the accumulator with the next element before building the step child. -/
+theorem nodeSound_fold {E V : Obj} (e : Tm V V) (S : Tm (.prod V E) V)
+    (ie : NodeSound e) (is : NodeSound S) (hT : TagOff)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64) (hbits : Tab.bitsMax < 2 ^ 32)
+    (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
+    (hPeelG : ∀ R, Grows (peelB E true R))
+    (hPeelT : ∀ m R, AllGe m R.regs → Typed m (fun p => AllGe m p.1.regs ∧ AllGe m p.2.regs) (peelB E true R))
+    (hPairT : ∀ m r s, Typed m (fun _ => True) (pairB (.arr E) V E r s))
+    (hSelT : ∀ m r s, Typed m (fun U => AllGe m U.regs) (compSelB Tab.bitsMax r s)) :
+    NodeSound (.fold e S) := by
+  obtain ⟨gt, TS, bS⟩ := is
+  refine nodeSound_fold_of (.fold e S) e true
+    (fun σ P el => do compTB (← pairB (.arr E) V E P el) (tabB σ · S) (S.dem σ.dem []))
+    (fun δ θ P el => foldStepTable (S.dem δ []) (TS δ θ) (P.pair el))
+    (fun ρ v a w => S.den ρ (v, a) w) ie
+    (fun σ D => by rw [nodeB]) (fun ρ => by rw [Tm.den]; rfl)
+    (fun σ s hok => ⟨hok.2.1, hok.2.2.2⟩) ?_ ?_ ?_ hT h63
+  · intro σ ρ θ base s hg hσ hok
+    have hsel := compSelB_builds hT hT.catOff h63 h64 hbits (.arr E) (.prod V E) V (packT_tabSpecWF h63)
+    have h P el Y hy wP wEl := foldStep_pair_sound (bS σ ρ θ base hg hσ) hok.2.2.1
+      hCols hsel hT.catOff h63 wP wEl (P := P) (E := el) (Y := Y) hy
+    exact ⟨fun P el Y Q El fg rs kk out hb hk hv hek hev hQ hEl wP wEl hy ho hkk =>
+      (h P el Y hy wP wEl).2.2 hb hk hv hek hev hQ hEl ho hkk,
+      fun P el Y hy wP wEl => ⟨(h P el Y hy wP wEl).1, (h P el Y hy wP wEl).2.1⟩⟩
+  · intro σ hg
+    exact Grows.foldElse hPeelG fun P el => (Grows.pairB _ _ _ P el).bind fun W =>
+      Grows.compTB (fun D => by rw [tabB]; exact Grows.funT fun _ => (gt σ hg).1 D) W _ _
+  · intro σ hg m R Q O hR hQ _
+    exact Typed.foldElse hPeelT (fun m P el => Typed.foldStep (σ := σ) (S := S) ((gt σ hg).2 m)
+      (hPairT m) (hSelT m) P el) hR hQ
+
+/-- The right fold pairs the last element with the accumulator before building the step child. -/
+theorem nodeSound_foldr {E V : Obj} (e : Tm V V) (S : Tm (.prod E V) V)
+    (ie : NodeSound e) (is : NodeSound S) (hT : TagOff)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h64 : System.Platform.numBits = 64) (hbits : Tab.bitsMax < 2 ^ 32)
+    (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
+    (hPeelG : ∀ R, Grows (peelB E false R))
+    (hPeelT : ∀ m R, AllGe m R.regs → Typed m (fun p => AllGe m p.1.regs ∧ AllGe m p.2.regs) (peelB E false R))
+    (hPairT : ∀ m r s, Typed m (fun _ => True) (pairB (.arr E) E V r s))
+    (hSelT : ∀ m r s, Typed m (fun U => AllGe m U.regs) (compSelB Tab.bitsMax r s)) :
+    NodeSound (.foldr e S) := by
+  obtain ⟨gt, TS, bS⟩ := is
+  refine nodeSound_fold_of (.foldr e S) e false
+    (fun σ P el => do compTB (← pairB (.arr E) E V el P) (tabB σ · S) (S.dem σ.dem []))
+    (fun δ θ P el => foldStepTable (S.dem δ []) (TS δ θ) (el.pair P))
+    (fun ρ v a w => S.den ρ (a, v) w) ie
+    (fun σ D => by rw [nodeB]) (fun ρ => by rw [Tm.den]; rfl)
+    (fun σ s hok => ⟨hok.2.1, hok.2.2.2⟩) ?_ ?_ ?_ hT h63
+  · intro σ ρ θ base s hg hσ hok
+    have hsel := compSelB_builds hT hT.catOff h63 h64 hbits (.arr E) (.prod E V) V (packT_tabSpecWF h63)
+    have h P el Y hy wP wEl := foldStep_pair_sound (bS σ ρ θ base hg hσ) hok.2.2.1
+      hCols hsel hT.catOff h63 wEl wP (P := el) (E := P) (Y := Y) hy
+    refine ⟨fun P el Y Q El fg rs kk out hb hk hv hek hev hQ hEl wP wEl hy ho hkk =>
+      (h P el Y hy wP wEl).2.2 hb hek hev hk hv hEl hQ ho hkk,
+      fun P el Y hy wP wEl => ⟨(h P el Y hy wP wEl).1, fun k w => ((h P el Y hy wP wEl).2.1 k w).trans ?_⟩⟩
+    exact ⟨fun ⟨a, v, ha, hv, hs⟩ => ⟨v, a, hv, ha, hs⟩, fun ⟨v, a, hv, ha, hs⟩ => ⟨a, v, ha, hv, hs⟩⟩
+  · intro σ hg
+    exact Grows.foldElse hPeelG fun P el => (Grows.pairB _ _ _ el P).bind fun W =>
+      Grows.compTB (fun D => by rw [tabB]; exact Grows.funT fun _ => (gt σ hg).1 D) W _ _
+  · intro σ hg m R Q O hR hQ _
+    exact Typed.foldElse hPeelT (fun m P el => Typed.foldStep (σ := σ) (S := S) ((gt σ hg).2 m)
+      (hPairT m) (hSelT m) el P) hR hQ
 
 /-- **Every term's plan is sound, given the arms not yet proved** (each a named premise the next units discharge):
     induction on the term, the `𝟘`, variable, `≫`, `∪`, `∩`, `−`, `⟨,⟩`, `°`, division, `ν` and `μ` arms by their
