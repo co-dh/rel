@@ -244,7 +244,7 @@ obj K = {a}                             对象的元素：词的集合          
   这里 `A = [B]`，`c` = 「严格升序」（今天的 `ran(setify)`），`S = P(B)`，`m = elems`。它同时是幂等元 `setify ≫ elems` 的分裂，所以 `P(B)` 也是 `[B]` 按「成员相同」的商。
 - 已有的实例是 `Obj.fix F`：`El = {l : List F.Sh.1 // TreeOK F.Sh.2 l}`（`Core.lean:549`），列是 `arr` 形的 `lo` `hi` 加 payload，读格用 `Obj.treeOf`（不满足谓词读成 `Obj.dflt`），
   `Vals.WF` 带着每格的 `TreeOK`。`Obj.set` 是这个概念的第二个实例，四件东西（subtype 的 `El`、`…Of` 读格、`dflt`、WF 的一行）都照 `fix` 做。
-- 第三个实例是 2026-12-02 决定的 `Obj.ne B`。例如 `[5,7]` 经 `list°` 得到带非空证明的值，`[]` 经 `list°` 没有像。这里 `A = [B]`、`S = L⁺(B)`、`m = list`、`c = ne`。于是 `list list° = 𝟙`，`list° list = ne`。`Obj.ne` 的 `El` 为 `{l : List B // l ≠ []}`，与 `Obj.set` 一样共用 `arr` 的全部列，`list` 直接共享这些列。
+- 第三个实例是 2026-12-02 决定的 `Obj.nonEmpty B`。例如 `[5,7]` 经 `toNonEmpty` 得到带非空证明的值，`[]` 经 `toNonEmpty` 没有像。这里 `A = [B]`、`S = L⁺(B)`、`m = toList`、`c = ne`。于是 `toList toNonEmpty = 𝟙`，`toNonEmpty toList = ne`。`Obj.nonEmpty` 的 `El` 为 `{l : List B // l ≠ []}`，与 `Obj.set` 一样共用 `arr` 的全部列，`toList` 直接共享这些列。
 - 这回答了 P7 = O 当时不取 R 的理由（「`Obj` 多一个构造子，是 `arr` 的孪生布局」）：布局不是孪生的，是同一个（`ValsB` 的 `.set` 一行就是 `.arr` 的类型，运行路径的 `match` 转到 `.arr` 的代码）。
   代价的参照：`Obj.fix` 今天 428 处使用、55 个模块；`Obj.set` 只出现在 `match` 与集合的陈述里，`.arr` 的 3218 处不动。
 - 现在不加一般的构造子 `Obj.sub (A : Obj) (p : …)`，缺口有两处：谓词必须是 `Obj` 里可判定相等的数据（编译器按 `Obj` 分派，§0），而 `A.El → Prop` 不是；
@@ -327,7 +327,7 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
 = 未定，请 owner 裁决
 
 #tbl(c-run, (auto, 1.5fr, 1.3fr), ([编号], [问题], [选项与建议]),
-  [U1 `P(al)` 怎样运行（2026-12-02 已定）], [`inr(4, [])` 不在 `al : A + A×L⁺(A) ⟶ L⁺(A)` 的源类型里。`α⁺` 是 simple 且 entire 的行，将 `Prim.map` 设为 `true`，由 `Tm.isMap` 识别],
+  [U1 `P(al)` 怎样运行（2026-12-02 已定）], [`inr(4, [])` 不在 `al : A + A×L⁺(A) ⟶ L⁺(A)` 的源类型里。`α` 是 simple 且 entire 的行，将 `Prim.map` 设为 `true`，由 `Tm.isMap` 识别],
     [`gen` 写 `cp P(al)`，复用 `Tm.pMap_den` 融合为 `E(al)`。已撤回 `isSimple` 方案 `P(f) ↦ E(f) ∩ P(f)`；它把非空留作数组上的约定，并保留了带 `ne` 的定律],
   [U2 行的名字 `elems`], [q 没有这个函数（q 没有集合），「按 q 的函数命名」的规则在此无答案], [建议 `elems`；也可 `list`（已被 relator 占用）或 `asc`（已是 `asc(P)`）],
   [U3 `∋` 在两个对象上同名], [本文按「relator 的 membership」把 `[A]` 与 `P(A)` 上的 `∋` 作同一个符号、由源对象定（prelude 的 `est` `ordered` `∈` 不必改名）],
