@@ -54,92 +54,100 @@ theorem PackIH.build {k : Nat} {B : Obj} (ih : PackIH k B) {nv : USize} {x y : V
     fun _ => Grows.pure _) hfo⟩
 
 theorem packArr_builds_false {k : Nat} {B : Obj} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (ih : PackIH k B) : PackIH k (.arr B) := by
-  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
-  obtain ⟨p, m, lo, hi, f, rfl, hf⟩ := id hA
-  obtain ⟨mv, xlo, xhi, xf⟩ := x
-  obtain ⟨hOlo, hOhi, hse, hWf⟩ := hW
-  simp only [Cols.regs, Col.regs, List.append_nil, ValsB.regVals, List.cons_append, List.nil_append] at hx
-  obtain ⟨hm, hx⟩ := mapM_get_cons hx
-  obtain ⟨hlo, hx⟩ := mapM_get_cons hx
-  obtain ⟨hhi, hx⟩ := mapM_get_cons hx
-  obtain ⟨hb, w, z0, r0, f4, Tv, hwb, hz0, hk0, hr0, hTv, hsplit⟩ :=
-    pack_arr_split_false h63 hk (fun i => hse i (hP rfl i)) hp
-  obtain ⟨h1, h2, h3⟩ := cellsBound_facts h63 hb
-  rcases hsplit with ⟨hkeep, f', hf', rfl⟩ | ⟨hm0, hnw, y', p', hpp, oc, hic0, lo', hi', hK, rfl, hlo', hhi'⟩
-  · have hye := hf.regs_length f'
-    exact packLeafB_builds (o := false) (z := .pos) (z1 := .pos) (scx := .pos) (G0 := .pos) (g1 := .pos) (uc := .pos)
-      (gs := .pos) (ac := .pos) (bc := .pos) (oc := .pos) (hic0 := .pos) (loc := .pos) (hic := .pos) (f7 := none)
-      (f6 := none) (f8 := none) (f9 := none) (r1 := (.pos, none)) (xk := f') hf hn hm hlo hhi hx h1 h2 h3 nofun nofun nofun
-      (fun _ => rfl) (fun _ => rfl) hwb hz0 hk0 hr0 hTv hye (fun hb' hd' => (hkeep.elim hb' hd').elim) (fun _ => rfl)
-      (fun _ => rfl) hfo
-      (fun _ fg2 R he gx ho hE hmR hloR hhiR hxR =>
-        PackIH.build ih hf rfl hmR hloR hhiR hxR hWf hf' ho)
-      (fun hb' hd' => (hkeep.elim hb' hd').elim)
-      (fun fg2 R c he gx ho hE hcA hsh hr => by
-        refine hkk fg2 R [c] he gx ho hE hsh (hr.trans (congrArg some ?_))
-        by_cases h0 : mv = 0
-        · rw [if_pos (decide_eq_true h0)]; rfl
-        · rw [if_neg (by simpa using h0), if_pos (decide_eq_true (hkeep.resolve_left h0))]; rfl)
-  · obtain ⟨scx, z1, G0, g1, uc, gs, ac, r1, f7, f8, f9, f6, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12⟩ := hK
-    have hye := hf.regs_length p'
-    have hWy := Vals.gather_wf e11 hWf
-    exact packLeafB_builds (o := false) (z := .pos) (bc := .pos) (loc := oc) (hic := hic0) (xk := xf) (ye := p'.regVals)
-      hf hn hm hlo hhi hx h1 h2 h3 nofun nofun nofun (fun _ => rfl) (fun _ => rfl) hwb hz0 hk0 hr0 hTv hye
-      (fun _ _ => ⟨y', e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, nofun, nofun, nofun⟩) (fun _ => rfl)
-      (fun _ => rfl) hfo (fun hb' => (hb'.elim hm0 hnw).elim)
-      (fun _ _ y0 hgy fg2 R T' l2 h2' g' he gx ho hE hT' hl2 hh2 hsh hreg => by
-        obtain rfl : y0 = y' := Except.ok.inj (hgy.symm.trans e11)
-        exact (PackIH.build ih hf hsh hT' hl2 hh2 hreg hWy hpp ho).imp fun _ h => h.1)
-      (fun fg2 R c he gx ho hE hcA hsh hr => by
-        refine hkk fg2 R [c] he gx ho hE hsh (hr.trans (congrArg some ?_))
-        rw [if_neg (by simpa using hm0), if_neg (by simpa using hnw)]
-        rw [← hlo', ← hhi']; rfl)
+    {A : Obj} (hK : A = .arr B ∨ A = .set B ∨ A = .nonEmpty B) (ih : PackIH k B) : PackIH k A := by
+  rcases hK with rfl | rfl | rfl
+  all_goals
+    intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
+    obtain ⟨p, m, lo, hi, f, rfl, hf⟩ := id hA
+    obtain ⟨mv, xlo, xhi, xf⟩ := x
+    obtain ⟨hOlo, hOhi, hse, hWf⟩ := hW
+    -- a `set`'s and a `nonEmpty`'s `WFOn` add a conjunct on the cells, which packing does not read
+    replace hWf : ValsB.WFOn xf fun _ => True := by first | exact hWf | exact hWf.1
+    simp only [Cols.regs, Col.regs, List.append_nil, ValsB.regVals, List.cons_append, List.nil_append] at hx
+    obtain ⟨hm, hx⟩ := mapM_get_cons hx
+    obtain ⟨hlo, hx⟩ := mapM_get_cons hx
+    obtain ⟨hhi, hx⟩ := mapM_get_cons hx
+    obtain ⟨hb, w, z0, r0, f4, Tv, hwb, hz0, hk0, hr0, hTv, hsplit⟩ :=
+      pack_arr_split_false h63 hk (fun i => hse i (hP rfl i)) hp
+    obtain ⟨h1, h2, h3⟩ := cellsBound_facts h63 hb
+    rcases hsplit with ⟨hkeep, f', hf', rfl⟩ | ⟨hm0, hnw, y', p', hpp, oc, hic0, lo', hi', hK, rfl, hlo', hhi'⟩
+    · have hye := hf.regs_length f'
+      exact packLeafB_builds (o := false) (z := .pos) (z1 := .pos) (scx := .pos) (G0 := .pos) (g1 := .pos) (uc := .pos)
+        (gs := .pos) (ac := .pos) (bc := .pos) (oc := .pos) (hic0 := .pos) (loc := .pos) (hic := .pos) (f7 := none)
+        (f6 := none) (f8 := none) (f9 := none) (r1 := (.pos, none)) (xk := f') hf hn hm hlo hhi hx h1 h2 h3 nofun nofun nofun
+        (fun _ => rfl) (fun _ => rfl) hwb hz0 hk0 hr0 hTv hye (fun hb' hd' => (hkeep.elim hb' hd').elim) (fun _ => rfl)
+        (fun _ => rfl) hfo
+        (fun _ fg2 R he gx ho hE hmR hloR hhiR hxR =>
+          PackIH.build ih hf rfl hmR hloR hhiR hxR hWf hf' ho)
+        (fun hb' hd' => (hkeep.elim hb' hd').elim)
+        (fun fg2 R c he gx ho hE hcA hsh hr => by
+          refine hkk fg2 R [c] he gx ho hE hsh (hr.trans (congrArg some ?_))
+          by_cases h0 : mv = 0
+          · rw [if_pos (decide_eq_true h0)]; rfl
+          · rw [if_neg (by simpa using h0), if_pos (decide_eq_true (hkeep.resolve_left h0))]; rfl)
+    · obtain ⟨scx, z1, G0, g1, uc, gs, ac, r1, f7, f8, f9, f6, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12⟩ := hK
+      have hye := hf.regs_length p'
+      have hWy := Vals.gather_wf e11 hWf
+      exact packLeafB_builds (o := false) (z := .pos) (bc := .pos) (loc := oc) (hic := hic0) (xk := xf) (ye := p'.regVals)
+        hf hn hm hlo hhi hx h1 h2 h3 nofun nofun nofun (fun _ => rfl) (fun _ => rfl) hwb hz0 hk0 hr0 hTv hye
+        (fun _ _ => ⟨y', e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, nofun, nofun, nofun⟩) (fun _ => rfl)
+        (fun _ => rfl) hfo (fun hb' => (hb'.elim hm0 hnw).elim)
+        (fun _ _ y0 hgy fg2 R T' l2 h2' g' he gx ho hE hT' hl2 hh2 hsh hreg => by
+          obtain rfl : y0 = y' := Except.ok.inj (hgy.symm.trans e11)
+          exact (PackIH.build ih hf hsh hT' hl2 hh2 hreg hWy hpp ho).imp fun _ h => h.1)
+        (fun fg2 R c he gx ho hE hcA hsh hr => by
+          refine hkk fg2 R [c] he gx ho hE hsh (hr.trans (congrArg some ?_))
+          rw [if_neg (by simpa using hm0), if_neg (by simpa using hnw)]
+          rw [← hlo', ← hhi']; rfl)
 
 /-- The same at `o = true`: the bounds are `Opt` columns, read as `max · 0` (`hz hsm hem`), and the cut branch's new
 bounds are the two `min`s with the `big` mask `bc` (`hcut`'s last three conjuncts). -/
 theorem packArr_builds_true {k : Nat} {B : Obj} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (ih : PackIH k B) : PackIHo true k (.arr B) := by
-  intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
-  obtain ⟨p, m, lo, hi, f, rfl, hf⟩ := id hA
-  obtain ⟨mv, xlo, xhi, xf⟩ := x
-  obtain ⟨hOlo, hOhi, hse, hWf⟩ := hW
-  simp only [Cols.regs, Col.regs, List.append_nil, ValsB.regVals, List.cons_append, List.nil_append] at hx
-  obtain ⟨hm, hx⟩ := mapM_get_cons hx
-  obtain ⟨hlo, hx⟩ := mapM_get_cons hx
-  obtain ⟨hhi, hx⟩ := mapM_get_cons hx
-  obtain ⟨hb, z, sc, ec, w, z0, r0, f4, Tv, hz, hsm, hem, hwb, hz0, hk0, hr0, hTv, hsplit⟩ :=
-    pack_arr_split_true h63 hk (fun i => by
-      by_cases hi : P i
-      · have := hse i hi; omega
-      · rw [ColB.get_unowned hOlo hi, ColB.get_unowned hOhi hi]; omega) hp
-  obtain ⟨h1, h2, h3⟩ := cellsBound_facts h63 hb
-  rcases hsplit with ⟨hkeep, f', hf', rfl⟩ | ⟨hm0, hnw, y', p', hpp, oc, hic0, bc, y1, y2, hK, rfl, hbc, hlc, hhc⟩
-  · have hye := hf.regs_length f'
-    exact packLeafB_builds (o := true) (z1 := .pos) (scx := .pos) (G0 := .pos) (g1 := .pos) (uc := .pos)
-      (gs := .pos) (ac := .pos) (bc := .pos) (oc := .pos) (hic0 := .pos) (loc := .pos) (hic := .pos) (f7 := none)
-      (f6 := none) (f8 := none) (f9 := none) (r1 := (.pos, none)) (xk := f') hf hn hm hlo hhi hx h1 h2 h3 (fun _ => hz)
-      (fun _ => hsm) (fun _ => hem) nofun nofun hwb hz0 hk0 hr0 hTv hye (fun hb' hd' => (hkeep.elim hb' hd').elim)
-      nofun nofun hfo
-      (fun _ fg2 R he gx ho hE hmR hloR hhiR hxR =>
-        PackIH.build ih hf rfl hmR hloR hhiR hxR hWf hf' ho)
-      (fun hb' hd' => (hkeep.elim hb' hd').elim)
-      (fun fg2 R c he gx ho hE hcA hsh hr => by
-        refine hkk fg2 R [c] he gx ho hE hsh (hr.trans (congrArg some ?_))
-        by_cases h0 : mv = 0
-        · rw [if_pos (decide_eq_true h0)]; rfl
-        · rw [if_neg (by simpa using h0), if_pos (decide_eq_true (hkeep.resolve_left h0))]; rfl)
-  · obtain ⟨scx, z1, G0, g1, uc, gs, ac, r1, f7, f8, f9, f6, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12⟩ := hK
-    have hye := hf.regs_length p'
-    have hWy := Vals.gather_wf e11 hWf
-    exact packLeafB_builds (o := true) (xk := xf) (ye := p'.regVals) (loc := y1.enc) (hic := y2.enc)
-      hf hn hm hlo hhi hx h1 h2 h3 (fun _ => hz) (fun _ => hsm) (fun _ => hem) nofun nofun hwb hz0 hk0 hr0 hTv hye
-      (fun _ _ => ⟨y', e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, fun _ => hbc, fun _ => hlc, fun _ => hhc⟩)
-      nofun nofun hfo (fun hb' => (hb'.elim hm0 hnw).elim)
-      (fun _ _ y0 hgy fg2 R T' l2 h2' g' he gx ho hE hT' hl2 hh2 hsh hreg => by
-        obtain rfl : y0 = y' := Except.ok.inj (hgy.symm.trans e11)
-        exact (PackIH.build ih hf hsh hT' hl2 hh2 hreg hWy hpp ho).imp fun _ h => h.1)
-      (fun fg2 R c he gx ho hE hcA hsh hr => by
-        refine hkk fg2 R [c] he gx ho hE hsh (hr.trans (congrArg some ?_))
-        rw [if_neg (by simpa using hm0), if_neg (by simpa using hnw)]
-        rfl)
+    {A : Obj} (hK : A = .arr B ∨ A = .set B ∨ A = .nonEmpty B) (ih : PackIH k B) : PackIHo true k A := by
+  rcases hK with rfl | rfl | rfl
+  all_goals
+    intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
+    obtain ⟨p, m, lo, hi, f, rfl, hf⟩ := id hA
+    obtain ⟨mv, xlo, xhi, xf⟩ := x
+    obtain ⟨hOlo, hOhi, hse, hWf⟩ := hW
+    -- a `set`'s and a `nonEmpty`'s `WFOn` add a conjunct on the cells, which packing does not read
+    replace hWf : ValsB.WFOn xf fun _ => True := by first | exact hWf | exact hWf.1
+    simp only [Cols.regs, Col.regs, List.append_nil, ValsB.regVals, List.cons_append, List.nil_append] at hx
+    obtain ⟨hm, hx⟩ := mapM_get_cons hx
+    obtain ⟨hlo, hx⟩ := mapM_get_cons hx
+    obtain ⟨hhi, hx⟩ := mapM_get_cons hx
+    obtain ⟨hb, z, sc, ec, w, z0, r0, f4, Tv, hz, hsm, hem, hwb, hz0, hk0, hr0, hTv, hsplit⟩ :=
+      pack_arr_split_true h63 hk (fun i => by
+        by_cases hi : P i
+        · have := hse i hi; omega
+        · rw [ColB.get_unowned hOlo hi, ColB.get_unowned hOhi hi]; omega) hp
+    obtain ⟨h1, h2, h3⟩ := cellsBound_facts h63 hb
+    rcases hsplit with ⟨hkeep, f', hf', rfl⟩ | ⟨hm0, hnw, y', p', hpp, oc, hic0, bc, y1, y2, hK, rfl, hbc, hlc, hhc⟩
+    · have hye := hf.regs_length f'
+      exact packLeafB_builds (o := true) (z1 := .pos) (scx := .pos) (G0 := .pos) (g1 := .pos) (uc := .pos)
+        (gs := .pos) (ac := .pos) (bc := .pos) (oc := .pos) (hic0 := .pos) (loc := .pos) (hic := .pos) (f7 := none)
+        (f6 := none) (f8 := none) (f9 := none) (r1 := (.pos, none)) (xk := f') hf hn hm hlo hhi hx h1 h2 h3 (fun _ => hz)
+        (fun _ => hsm) (fun _ => hem) nofun nofun hwb hz0 hk0 hr0 hTv hye (fun hb' hd' => (hkeep.elim hb' hd').elim)
+        nofun nofun hfo
+        (fun _ fg2 R he gx ho hE hmR hloR hhiR hxR =>
+          PackIH.build ih hf rfl hmR hloR hhiR hxR hWf hf' ho)
+        (fun hb' hd' => (hkeep.elim hb' hd').elim)
+        (fun fg2 R c he gx ho hE hcA hsh hr => by
+          refine hkk fg2 R [c] he gx ho hE hsh (hr.trans (congrArg some ?_))
+          by_cases h0 : mv = 0
+          · rw [if_pos (decide_eq_true h0)]; rfl
+          · rw [if_neg (by simpa using h0), if_pos (decide_eq_true (hkeep.resolve_left h0))]; rfl)
+    · obtain ⟨scx, z1, G0, g1, uc, gs, ac, r1, f7, f8, f9, f6, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12⟩ := hK
+      have hye := hf.regs_length p'
+      have hWy := Vals.gather_wf e11 hWf
+      exact packLeafB_builds (o := true) (xk := xf) (ye := p'.regVals) (loc := y1.enc) (hic := y2.enc)
+        hf hn hm hlo hhi hx h1 h2 h3 (fun _ => hz) (fun _ => hsm) (fun _ => hem) nofun nofun hwb hz0 hk0 hr0 hTv hye
+        (fun _ _ => ⟨y', e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, fun _ => hbc, fun _ => hlc, fun _ => hhc⟩)
+        nofun nofun hfo (fun hb' => (hb'.elim hm0 hnw).elim)
+        (fun _ _ y0 hgy fg2 R T' l2 h2' g' he gx ho hE hT' hl2 hh2 hsh hreg => by
+          obtain rfl : y0 = y' := Except.ok.inj (hgy.symm.trans e11)
+          exact (PackIH.build ih hf hsh hT' hl2 hh2 hreg hWy hpp ho).imp fun _ h => h.1)
+        (fun fg2 R c he gx ho hE hcA hsh hr => by
+          refine hkk fg2 R [c] he gx ho hE hsh (hr.trans (congrArg some ?_))
+          rw [if_neg (by simpa using hm0), if_neg (by simpa using hnw)]
+          rfl)

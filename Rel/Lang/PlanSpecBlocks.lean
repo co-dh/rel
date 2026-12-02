@@ -2745,7 +2745,9 @@ theorem Runs.concatB_sum {a b : Obj} {x y x2 y2 : Cols} (ha : ColsOf a x) (hb : 
 theorem Runs.concatB : ∀ (A : Obj) {xs ys : Cols}, ColsOf A xs → ColsOf A ys → ∀ n n₁ n₂ off,
     Runs (fun r => Cols.shape r = Cols.shape xs) (Plan.concatB n n₁ n₂ off xs ys)
   | .atom t, _, _, ⟨p, e, rfl⟩, ⟨q, e', rfl⟩, n, n₁, n₂, off => Runs.concatB_atom n n₁ n₂ off p q t t e e'
-  | .arr b, _, _, ⟨p, m, lo, hi, f, rfl, hf⟩, ⟨q, m', lo', hi', g, rfl, hg⟩, n, n₁, n₂, off =>
+  | .arr b, _, _, ⟨p, m, lo, hi, f, rfl, hf⟩, ⟨q, m', lo', hi', g, rfl, hg⟩, n, n₁, n₂, off
+  | .set b, _, _, ⟨p, m, lo, hi, f, rfl, hf⟩, ⟨q, m', lo', hi', g, rfl, hg⟩, n, n₁, n₂, off
+  | .nonEmpty b, _, _, ⟨p, m, lo, hi, f, rfl, hf⟩, ⟨q, m', lo', hi', g, rfl, hg⟩, n, n₁, n₂, off =>
     Runs.concatB_arr hf hg (fun h k => Runs.concatB b h k) n n₁ n₂ off p q m lo hi m' lo' hi'
   | .prod a b, _, _, ⟨c1, c2, rfl, h1, h2⟩, ⟨d1, d2, rfl, k1, k2⟩, n, n₁, n₂, off => by
     rw [concatB_append _ _ _ _ (by rw [ColsOf.length_eq h1, ColsOf.length_eq k1])]

@@ -198,6 +198,78 @@ theorem Vals.regVals_lift : ∀ {A : Obj} {n : USize} (x : Vals A n), (Vals.lift
   | .one, _, _ => rfl
   | .fix _, _, _ => rfl
 
+/-- `defaultColsB A x p` builds the columns of a side of `A` (`ColsOf`) whose registers hold `x`'s, each a `lit` of
+    its already encoded value; `kk` gives `∃ fg'`. -/
+theorem defaultColsB_builds {fg : Array Fun × Array Fun} (A : Obj) :
+    ∀ {o : Bool} {n : USize} (x : ValsB o A n) {c0 : Cols} (p : String) {rs : Array Val}
+    {kk : Cols → Bld (Array Nat)} {out : Array Val}, ColsOf A c0 →
+    (∀ (U : Cols) (ys : Array Val), ColsOf A U → (Cols.regs U).mapM (fun i => (rs ++ ys)[i]?) = some x.regVals →
+      ∃ fg', Builds abiOf fg fg' (kk U) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf fg fg' (defaultColsB A x p >>= kk) rs out := by
+  match A with
+  | .fix _ =>
+    intro o n x c0 p rs kk out hA
+    exact hA.elim
+  | .atom t =>
+    intro o n x c0 p rs kk out _ hkk
+    simp only [defaultColsB, bind_assoc, pure_bind]
+    refine litE fun r R hr hE => ?_
+    obtain ⟨ys, rfl⟩ := hE.exists_app
+    exact hkk _ ys ⟨p, r, rfl⟩ (by simp [Cols.regs, Col.regs, hr, ValsB.regVals])
+  | .prod a b =>
+    intro o n x c0 p rs kk out hA hkk
+    obtain ⟨_, _, -, hca, hcb⟩ := hA
+    simp only [defaultColsB, bind_assoc, pure_bind]
+    refine defaultColsB_builds a x.1 _ hca fun U ys hU hr => defaultColsB_builds b x.2 _ hcb fun U2 ys2 hU2 hr2 => ?_
+    rw [Array.append_assoc] at hr2 ⊢
+    refine hkk (U ++ U2) (ys ++ ys2) ⟨U, U2, rfl, hU, hU2⟩ ?_
+    rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr, Array.append_assoc, hr2]
+    rfl
+  | .arr b | .set b | .nonEmpty b =>
+    intro o n x c0 p rs kk out hA hkk
+    obtain ⟨k, lo, hi, f⟩ := x
+    obtain ⟨_, _, _, _, _, -, hcf⟩ := hA
+    simp only [defaultColsB, bind_assoc, pure_bind]
+    refine litE fun r0 R0 h0 e0 => litE fun r1 R1 h1 e1 => litE fun r2 R2 h2 e2 => ?_
+    obtain ⟨ys0, rfl⟩ := e0.exists_app
+    obtain ⟨ys1, rfl⟩ := e1.exists_app
+    obtain ⟨ys2, rfl⟩ := e2.exists_app
+    refine defaultColsB_builds b f _ hcf fun U ys hU hr => ?_
+    simp only [Array.append_assoc] at h1 h2 hr ⊢
+    refine hkk _ _ ⟨p, r0, r1, r2, U, rfl, hU⟩ ?_
+    have g0 : (rs ++ (ys0 ++ (ys1 ++ (ys2 ++ ys))))[r0]? = some (.size k) := by
+      simpa only [Array.append_assoc] using get_app (xs := ys1 ++ (ys2 ++ ys)) h0
+    have g1 : (rs ++ (ys0 ++ (ys1 ++ (ys2 ++ ys))))[r1]? = some (Reg.put (ColB.enc lo)) := by
+      simpa only [Array.append_assoc] using get_app (xs := ys2 ++ ys) h1
+    have g2 : (rs ++ (ys0 ++ (ys1 ++ (ys2 ++ ys))))[r2]? = some (Reg.put (ColB.enc hi)) := by
+      simpa only [Array.append_assoc] using get_app (xs := ys) h2
+    simp [Cols.regs, Col.regs, ValsB.regVals, g0, g1, g2, hr]
+  | .one =>
+    intro o n x c0 p rs kk out _ hkk
+    simpa [defaultColsB] using hkk [] #[] rfl (by simp [Cols.regs, ValsB.regVals])
+  | .sum a b =>
+    intro o n x c0 p rs kk out hA hkk
+    cases hv : ValsB.view x with
+    | opt h e =>
+      simp only [defaultColsB, hv, bind_assoc, pure_bind]
+      refine litE fun r R hr hE => ?_
+      obtain ⟨ys, rfl⟩ := hE.exists_app
+      exact hkk _ ys (by simp only [ColsOf, h]; exact ⟨p, r, rfl⟩) (by simp [Cols.regs, Col.regs, hr, ValsB.regVals, hv])
+    | gen h tag l r =>
+      simp only [ColsOf, h] at hA
+      obtain ⟨_, _, _, _, -, hca, hcb⟩ := hA
+      simp only [defaultColsB, hv, bind_assoc, pure_bind]
+      refine litE fun rt R hr hE => ?_
+      obtain ⟨ys0, rfl⟩ := hE.exists_app
+      refine defaultColsB_builds a l _ hca fun U ys hU hU' => defaultColsB_builds b r _ hcb fun U2 ys2 hU2 hU2' => ?_
+      simp only [Array.append_assoc] at hU' hU2' ⊢
+      refine hkk _ _ (by simp only [ColsOf, h]; exact ⟨p, rt, U, U2, rfl, hU, hU2⟩) ?_
+      have g0 : (rs ++ (ys0 ++ (ys ++ ys2)))[rt]? = some (Reg.put tag.enc) := by
+        simpa only [Array.append_assoc] using get_app (xs := ys ++ ys2) hr
+      have e2 : (Cols.regs U).mapM (fun i => (rs ++ (ys0 ++ (ys ++ ys2)))[i]?) = some l.regVals := by
+        simpa only [Array.append_assoc] using mapM_get_app (xs := ys2) hU'
+      simp [Cols.regs, Col.regs, ValsB.regVals, hv, g0, e2, hU2']
+
 /-- `noneB z A p` builds the columns of a side of `A` (`ColsOf`) whose registers hold `Vals.none A`'s, `z` holding
     the count `0`; `kk` gives `∃ fg'`. `A` has a plan layout (`ColsOf A c0`): a `fix F` side has none yet (FIXF-7). -/
 theorem noneB_builds {fg : Array Fun × Array Fun} {z : Nat} (A : Obj) :
@@ -230,11 +302,41 @@ theorem noneB_builds {fg : Array Fun × Array Fun} {z : Nat} (A : Obj) :
     refine hkk (U ++ U2) (ys ++ ys2) ⟨U, U2, rfl, hU, hU2⟩ ?_
     rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr, Array.append_assoc, hr2]
     rfl
-  | .set _
-  | .nonEmpty _ =>
-    intro c0 p rs x kk out hA
-    exact hA.elim
-  | .arr b =>
+  | .nonEmpty b =>
+    intro c0 p rs x kk out hA hz hx hkk
+    obtain ⟨_, _, _, _, _, -, hcf⟩ := hA
+    unfold Vals.none at hx
+    obtain ⟨f, hf, hx⟩ := except_bind_ok hx
+    obtain ⟨z0, hz0, rfl⟩ : ∃ z0, Arr.zeros .i64 0 = .ok z0 ∧ x = ⟨1, z0, z0, f⟩ := by
+      split at hx
+      · simp only [pure_bind] at hx
+        obtain ⟨z0, hz0, hx⟩ := except_bind_ok hx
+        cases hx
+        exact ⟨z0, hz0, rfl⟩
+      · cases hx
+    obtain ⟨cc, hcc⟩ := zeros_scatter
+    unfold noneB
+    simp only [hf, bind_assoc, pure_bind]
+    refine Builds.bind1E (Free.wordsB _ _) (wordsB_builds hz hcc) fun c xs hc => litE fun r0 R0 h0 e0 => ?_
+    obtain ⟨xs0, rfl⟩ := e0.exists_app
+    simp only [Array.append_assoc] at h0 ⊢
+    refine zeroMapB_builds (get_app hz) rfl (by simpa only [Array.append_assoc] using get_app (xs := xs0) hc) hcc
+      fun r1 xs1 h1 => ?_
+    simp only [Array.append_assoc] at h1 ⊢
+    refine zeroMapB_builds (get_app hz) rfl
+      (by simpa only [Array.append_assoc] using get_app (xs := xs0 ++ xs1) hc) hcc fun r2 xs2 h2 => ?_
+    simp only [Array.append_assoc] at h2 ⊢
+    refine defaultColsB_builds b f _ hcf fun U ys hU hr => ?_
+    simp only [Array.append_assoc] at hr ⊢
+    refine hkk _ _ ⟨p, r0, r1, r2, U, rfl, hU⟩ ?_
+    have e0 : (rs ++ (xs ++ (xs0 ++ (xs1 ++ (xs2 ++ ys)))))[r0]? = some (.size 1) := by
+      simpa only [Array.append_assoc] using get_app (xs := xs1 ++ (xs2 ++ ys)) h0
+    have e1 : (rs ++ (xs ++ (xs0 ++ (xs1 ++ (xs2 ++ ys)))))[r1]? = some (Reg.put (wordsFoR #[])) := by
+      simpa only [Array.append_assoc] using get_app (xs := xs2 ++ ys) h1
+    have e2 : (rs ++ (xs ++ (xs0 ++ (xs1 ++ (xs2 ++ ys)))))[r2]? = some (Reg.put (wordsFoR #[])) := by
+      simpa only [Array.append_assoc] using get_app (xs := ys) h2
+    simp [Cols.regs, Col.regs, ValsB.regVals, ColB.enc, (Arr.zeros_zero hz0).1, e0, e1, e2, hr]
+  | .arr b | .set b =>
     intro c0 p rs x kk out hA hz hx hkk
     obtain ⟨_, _, _, _, _, -, hcf⟩ := hA
     unfold Vals.none at hx
@@ -333,7 +435,8 @@ theorem zeroB_builds {fg : Array Fun × Array Fun} {A B : Obj} {R : Tab A B} {rs
 theorem ColsOf.length_eq : ∀ {A : Obj} {cs : Cols}, ColsOf A cs → cs.length = objWidth A
   | .atom _, _, ⟨_, _, h⟩ => by subst h; simp [objWidth]
   | .prod _ _, _, ⟨_, _, h, h1, h2⟩ => by subst h; simp [objWidth, ColsOf.length_eq h1, ColsOf.length_eq h2]
-  | .arr _, _, ⟨_, _, _, _, _, h, _⟩ => by subst h; simp [objWidth]
+  | .arr _, _, ⟨_, _, _, _, _, h, _⟩ | .set _, _, ⟨_, _, _, _, _, h, _⟩ | .nonEmpty _, _, ⟨_, _, _, _, _, h, _⟩ => by
+    subst h; simp [objWidth]
   | .one, _, h => by subst h; simp [objWidth]
   | .fix _, _, h => by simp only [ColsOf] at h
   | .sum a b, _, h => by
@@ -356,7 +459,8 @@ theorem repath_eq : ∀ (A : Obj) {pre : String} {cs : Cols}, ColsOf A cs →
     have ht : (c1 ++ c2).take (objWidth a) = c1 := by simp [← ColsOf.length_eq h1]
     have hd : (c1 ++ c2).drop (objWidth a) = c2 := by simp [← ColsOf.length_eq h1]
     simp [repath, ht, hd, e1, e2]
-  | .arr b, pre, _, ⟨p, m, lo, hi, f, h, hf⟩ => by
+  | .arr b, pre, _, ⟨p, m, lo, hi, f, h, hf⟩ | .set b, pre, _, ⟨p, m, lo, hi, f, h, hf⟩
+  | .nonEmpty b, pre, _, ⟨p, m, lo, hi, f, h, hf⟩ => by
     subst h
     obtain ⟨f', e, g, r⟩ := repath_eq b (pre := pre ++ ".e") hf
     exact ⟨[.arr pre m lo hi f'], by simp [repath, e], ⟨pre, m, lo, hi, f', rfl, g⟩, by simp [Cols.regs, Col.regs, r]⟩
