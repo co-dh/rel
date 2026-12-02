@@ -66,7 +66,6 @@ rel_program cylinderList where
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(elems est(S)) (elems est(S)) ⊑ union (elems est(S)) by Rel.Lang.Tm.pEst_den
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
     theorem neLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
-    theorem neComp(A : D ⟶ E, B : E ⟶ G) : C(A) C(B) = C(A B) by Rel.Lang.Tm.gmapComp_den(C)
     -- `recipInter` with `R°° = R`, which the elaborator applies to a written term but not to a citation's argument
     theorem recipMeetConv(R : A ⟶ B, S : B ⟶ A) : (R ∩ S°)° = R° ∩ S by Rel.Lang.Tm.recipMeetConv_den
     theorem meetComm(R : A ⟶ B, S : A ⟶ B) : R ∩ S = S ∩ R by Rel.Lang.Tm.meetComm_den
@@ -206,6 +205,11 @@ rel_program cylinderList where
       F(𝟙,U) F(R,S)
         = := lpComp(𝟙, U, R, S)
       F(R, U S)
+    -- `C(X)` is `F(𝟙,X)` at `A = N(ℕ)`; the fusion calc cites it, because citing `lpCompR(𝟙, …)` inside that calc exceeds the heartbeat budget
+    theorem neComp(A : D ⟶ E, B : E ⟶ G) : C(A) C(B) = C(A B) := calc
+      C(A) C(B)
+        = := lpCompR(𝟙, A, B)
+      C(A B)
     theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.Tm.meetLe_den
     theorem divCompLe(R : A ⟶ G, S : B ⟶ G) : (R / S) S ⊑ R by Rel.Lang.Tm.div_comp_le_den
     theorem unionTotal : dom(union) = 𝟙 by Rel.Lang.Tm.unionSetTotal_den
