@@ -2048,6 +2048,15 @@ def lengthB (n : Nat) (X : Cols) : Bld TabB := funV n X [] fun n X _ => do
   guard (← call1 (kernel% USize.decLt) #[m, ← lit (.size (2 ^ 63))]) "length: a payload of m rows, past an Int64 count" #[m]
   canonT ⟨n, X, [.atom "" .i64 (← mapB .sub n hi lo)]⟩
 
+/-- **`Tab.toNonEmpty`** on the `n` cells `X`: the cells with `lo < hi` (`whereB` of one `kscan .lt`), their `lo`, `hi`
+    gathered and the payload kept (`gatherCols`), read as both the array key and the `L⁺(B)` value. -/
+def toNonEmptyB (n : Nat) (X : Cols) : Bld TabB := funV n X [] fun n X _ => do
+  let (m, lo, hi, _) ← arrCol "toNonEmpty" X
+  guard (← call1 (kernel% USize.decLt) #[m, ← lit (.size (2 ^ 63))]) "toNonEmpty: a payload of m rows, past 2^63" #[m]
+  let (k, sel) ← whereB n (← mapB .lt n lo hi)
+  let Y ← gatherCols k sel n X
+  pure ⟨k, Y, Y⟩
+
 /-- A row of `kernRows` at `A ⟶ B` given its relations' tables `xs` in a context, by the wrapper its `Tab` operator
     runs under (`Expand.primE`): `floatOp`, `cast`, `arithOp`, `succOp` and `cmpOp` on the values in demand (`GenK.ofVals`), `asc` on its
     relation's whole table (`GenK.ofRel`), `uncons`/`unsnoc` on the values, `snoc` after them (`GenK.after`), `flat`
@@ -2162,9 +2171,13 @@ def rowB (r : Prim) (A B : Obj) (D : Dom) (xs : List (Dom → Bld TabB)) : Bld T
         let Y ← diffB Δ (← coreflB wΔ.n wΔ.key)
         lamB b n X (← diffB G (← compB P (← piB b b false Y.n Y.key)))
     | _, _ => throw s!"row `{r.sym}` (`{c}`) at a source that is no array, or given {xs.length} relations, not one"
-  else if c == ``Tab.elems then do
+  -- `Tab.nonEmptyToList`: an `L⁺(B)` cell is an `[B]` cell, so `toList` reads the same columns as `elems`
+  else if c == ``Tab.elems || c == ``Tab.nonEmptyToList then do
     let (n, X) ← known r.sym D.dom
     pure ⟨n, X, X⟩
+  else if c == ``Tab.toNonEmpty then match A with
+    | .arr _ => do let (n, X) ← known r.sym D.dom; toNonEmptyB n X
+    | _ => throw s!"row `{r.sym}` (`{c}`) at a source that is no array"
   else if c == ``Tab.unelems then match A with
     | .arr b => do
       let (n, X) ← known r.sym D.dom
