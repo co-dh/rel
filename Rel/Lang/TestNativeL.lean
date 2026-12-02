@@ -17,8 +17,8 @@ rel_program natL where
     ct : N ⟶ [N] ≜ ⟨xs, ys⟩ cat
     cn : N ⟶ [N] ≜ ⟨v, xs⟩ cons
     zp : N ⟶ [N×N] ≜ ⟨xs, ys⟩ zip
-    fl : N ⟶ [N] ≜ ⟨xs τ, ys τ⟩ cat concat
-    f3 : N ⟶ [N] ≜ ⟨⟨xs τ, ys τ⟩ cat, ⟨xs τ, ys τ⟩ cat⟩ cat concat
+    fl : N ⟶ [N] ≜ ⟨xs τ elems, ys τ elems⟩ cat concat
+    f3 : N ⟶ [N] ≜ ⟨⟨xs τ elems, ys τ elems⟩ cat, ⟨xs τ elems, ys τ elems⟩ cat⟩ cat concat
 
 #eval show Lean.Meta.MetaM Unit from do
   writesAgree "ct" (← planOfIn ``natL "ct") natL.ct
