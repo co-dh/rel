@@ -155,6 +155,16 @@ theorem injB_inl_band_builds {t : QAtomicType} (hb : Obj.band .one (.atom t) = s
       hkk fg2 W (pre ++ ys) he hf ho (ColsOf.shape _ rfl hwk) (ColsOf.shape _ cv hwv)
         (by simpa only [← Array.append_assoc] using hW)
 
+/-- The one block of the one-null seed: no value, so base, maximum and sum are `0` and its width byte is the null flag.
+    Computed after rewriting `Array.range`/`map`/`filter` to `List`, whose bodies a module's `decide +kernel` can see. -/
+private theorem seed_planBlock (pl : Bool) : Coc.planBlock Int64.minValue Column.lgEnc 8 1 pl
+    (Array.foldl (fun acc w => Column.pushBits acc w 8) ByteArray.empty #[(0 : UInt64)]) (nulMap #[1]) 0 =
+      (0, 0, 0, 0, 128) := by
+  have hm : min (2 ^ Column.lgEnc) 1 = 1 := by decide +kernel
+  simp only [Coc.planBlock, Coc.nulBlock, Nat.zero_mul, Nat.zero_add, Nat.sub_zero, hm, ← List.toArray_range,
+    List.range_one, List.map_toArray, List.filter_toArray, List.any_toArray']
+  cases pl <;> decide +kernel
+
 /-- The seed gather in `nulsB` writes the same flagged zeros as `Opt.nuls`. -/
 private theorem nuls_gather {t : QAtomicType} {n : USize} {x : Opt t n} (h : Opt.nuls t n = .ok x) :
     ∃ ix, colConst n 0 = .ok ix ∧ kgather n ix 1 (wordsFoR #[0] (nulMap #[1])) = .ok x.enc := by
@@ -184,9 +194,13 @@ private theorem nuls_gather {t : QAtomicType} {n : USize} {x : Opt t n} (h : Opt
     unfold seed wordsFoR
     rw [Verify.raw_foR .i64 8 rfl (by decide), hn]
     simp only [Array.getElem?_map, Array.getElem?_range, Nat.zero_lt_succ, if_true, Option.map_some, Option.getD_some]
-    unfold Coc.encode Coc.encodeAt
-    simp only [show (USize.ofNat32 8 (by decide)).toNat = 8 by decide]
-    with_unfolding_all decide
+    have h8 : (USize.ofNat32 8 (by decide)).toNat = 8 := by decide
+    have hs : (Array.foldl (fun acc w => Column.pushBits acc w 8) ByteArray.empty #[(0 : UInt64)]).size / 8 = 1 := by
+      decide +kernel
+    have hr : ((1 : Nat) + 1 <<< Column.lgEnc - 1) / 1 <<< Column.lgEnc = 1 := by decide +kernel
+    simp only [Coc.encode, Coc.encodeAt, h8, hs, hr, ← List.toArray_range, List.map_toArray, List.range_one,
+      List.map_cons, List.map_nil, seed_planBlock]
+    decide +kernel
   have e : z = x.enc := by rw [he, hx, hraw, hhas]; simp [hflag, hword]
   exact ⟨_, hix, e ▸ hz⟩
 

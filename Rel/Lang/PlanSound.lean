@@ -1954,11 +1954,6 @@ private theorem Grows.zerosB (n : Nat) (A : Obj) : ∀ p, Grows (Plan.zerosB n A
     · exact (Grows.lit _).bind fun _ => (Grows.lit _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
         (Grows.zerosB n a _).bind fun _ => (Grows.zerosB n b _).bind fun _ => Grows.pure _
 
-private theorem Typed.tagB {m : Nat} (n : Nat) (s : Bool) :
-    Typed m (fun r => m ≤ r)
-      (do mapB .first n (← posB) (← posB) .u1 .i64 [] [(.and, 0), (.or, if s then 1 else 0)]) :=
-  Typed.posB.bind fun _ ha => Typed.posB.bind fun _ hb => Typed.mapBAny ha hb
-
 private theorem Typed.zerosBAny {m : Nat} (n : Nat) (A : Obj) : ∀ p,
     Typed m (fun _ => True) (Plan.zerosB n A p) := by
   match A with
@@ -1987,7 +1982,7 @@ private theorem Typed.zerosBAny {m : Nat} (n : Nat) (A : Obj) : ∀ p,
     unfold Plan.zerosB
     split
     · exact (Typed.nulsB n).bind fun _ _ => Typed.pure trivial
-    · exact (Typed.tagB n false).bind fun _ _ =>
+    · exact Typed.posB.bind fun _ ha => Typed.posB.bind fun _ hb => (Typed.mapBAny ha hb).bind fun _ _ =>
         (Typed.zerosBAny n a _).bind fun _ _ => (Typed.zerosBAny n b _).bind fun _ _ => Typed.pure trivial
 
 /-- The dense left injection builds its tag and inactive right payload, then canonicalizes the pairs. -/
@@ -2015,7 +2010,8 @@ theorem nodeSound_inl_dense {A B : Obj} (hb : Obj.band A B = none)
   · intro m n X
     unfold injB
     simp only [hb, Bool.false_eq_true, if_false]
-    exact (Typed.tagB n false).bind fun _ _ => (Typed.repathAny A ".l" X).bind fun _ _ =>
+    exact Typed.posB.bind fun _ ha => Typed.posB.bind fun _ hb => (Typed.mapBAny ha hb).bind fun _ _ =>
+      (Typed.repathAny A ".l" X).bind fun _ _ =>
       (Typed.zerosBAny n B ".r").bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
   · intro n nv x cs rs U fg kk out hn hcs hx _ hU hfo hkk
     unfold table at hU
@@ -2050,7 +2046,8 @@ theorem nodeSound_inr_dense {A B : Obj} (hb : Obj.band A B = none)
   · intro m n X
     unfold injB
     simp only [hb, if_true]
-    exact (Typed.tagB n true).bind fun _ _ => (Typed.zerosBAny n A ".l").bind fun _ _ =>
+    exact Typed.posB.bind fun _ ha => Typed.posB.bind fun _ hb => (Typed.mapBAny ha hb).bind fun _ _ =>
+      (Typed.zerosBAny n A ".l").bind fun _ _ =>
       (Typed.repathAny B ".r" X).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
   · intro n nv x cs rs U fg kk out hn hcs hx _ hU hfo hkk
     unfold table at hU
