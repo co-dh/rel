@@ -17,7 +17,7 @@ rel_program unboundedT where
     dbl : N ⟶ N ≜ x ⟨𝟙,𝟙⟩plus
     tk : N ⟶ N ≜ dom(<{(2,2)}) x
     ps : 1 ⟶ [N] ≜ xs positions(big)
-    pss : 1 ⟶ [N] ≜ ps setify E(succ) elems
+    pss : 1 ⟶ [N] ≜ ps Λ(∋ succ) elems
     lt2 : N ⟶ N ≜ dom(x) < dom(x)
     gt : N ⟶ N ≜ p > p
     ge : N ⟶ N ≜ p ≥ p

@@ -56,10 +56,10 @@ rel_program infPath where
 open Rel.Programs.prelude in
 rel_program muArr where
     obj B = 0…2
-    s : B ⟶ [B] ≜ Λ({(0,0)}) ∪ Λ({(0,1)}) ∪ Λ({(0,2)})
-    f : B ⟶ [B] ≜ μX : s ∪ (⟨X, X⟩ cat setify)
-    d : B ⟶ [B] ≜ ⟨s, s⟩ cat setify
-    e : B ⟶ [B] ≜ ⟨d, s⟩ cat setify
+    s : B ⟶ [B] ≜ Λ({(0,0)}) elems ∪ Λ({(0,1)}) elems ∪ Λ({(0,2)}) elems
+    f : B ⟶ [B] ≜ μX : s ∪ (⟨X, X⟩ cat setify elems)
+    d : B ⟶ [B] ≜ ⟨s, s⟩ cat setify elems
+    e : B ⟶ [B] ≜ ⟨d, s⟩ cat setify elems
     test f = s ∪ d ∪ e
     print f
 

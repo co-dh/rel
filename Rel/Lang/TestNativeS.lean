@@ -17,7 +17,7 @@ rel_program natS where
     pq : N ⟶ [N]×[N] ≜ ⟨xs, ys⟩
     ev : N ⟶ N ≜ {(1,1),(3,3),(4,4),(5,5)}
     -- `setify`: each cell to its elements, ascending and each once
-    st : N ⟶ [N] ≜ xs setify
+    st : N ⟶ [N] ≜ xs setify elems
     -- `positions(ev)`: the positions of the elements in `dom ev`, a cell with none (`[]`), with one, with several
     po : N ⟶ [N] ≜ xs positions(ev)
     -- `thinL(≤)`, `merge(≤)`: the pair tests `up`, `down`, `lone` of a round, an empty cell, and both cells at once
