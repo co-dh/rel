@@ -1,6 +1,7 @@
 import Rel.Lang.PreludeDfn
 import Rel.Lang.Laws.Map
 import Rel.Lang.PreludeRows
+import Rel.Lang.Laws.Power
 
 /-! # Laws of AOP `A7_1` on the concrete core, read off `Tm.den`
 
@@ -12,39 +13,52 @@ open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
-/-- `τ (∋°\R) = R`: the singleton `[a]` has the one element `a`. -/
-theorem Tm.singletonMapCompLb_den {A : Obj} {R : Tm A A} (ρ : Val) :
-    (Tm.comp (Tm.prim (rowOf "τ")) (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv R Tm.id Tm.id)).den ρ = R.den ρ := by
-  refine Core.Rel.ext fun a c => ?_
-  simp only [Tm.den, Prim.den_tau, Core.Rel.comp, exists_eq_left]
-  have hm : ((𝟙 A.arr.El ≫ memDen)° : Core.Rel _ _) a [a] := ⟨[a], rfl, List.mem_singleton_self a⟩
-  refine ⟨fun h => (ldivDen_iff.1 h).1 a hm, fun h => ldivDen_iff.2 ⟨?_, .inl ⟨a, hm⟩⟩⟩
-  rintro a' ⟨y, rfl, hm⟩
-  obtain rfl := List.mem_singleton.1 hm
-  exact h
+/-- `∋` on `P(A)` after `𝟙`, as `∋°\R` elaborates it: a set to its members (`Tm.setMem_iff`). -/
+theorem Tm.setMemId_iff {A : Obj} (ρ : Val) (s : (Obj.set A).El) (a : A.El) :
+    (Tm.comp Tm.id (Tm.setMem A)).den ρ s a ↔ a ∈ s.1 := by
+  rw [Tm.den_comp_eq]
+  exact ⟨fun ⟨_, e, h⟩ => by cases e; exact (Tm.setMem_iff ρ _ _).1 h, fun h => ⟨s, rfl, (Tm.setMem_iff ρ _ _).2 h⟩⟩
 
-/-- `Λ(S) (∋°\R) = S°\R`, where `Λ(S)` has a list at every point. -/
+/-- `τ (∋°\R) = R`: the singleton `{a}` has the one element `a`. -/
+theorem Tm.singletonMapCompLb_den {A : Obj} {R : Tm A A} (ρ : Val) :
+    (Tm.comp (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim unelemsRow))
+      (Tm.ldiv (Tm.comp Tm.id (Tm.setMem A)).conv R Tm.id Tm.id)).den ρ = R.den ρ := by
+  refine Core.Rel.ext fun a c => ?_
+  have ht : ∀ s : (Obj.set A).El,
+      (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim unelemsRow)).den ρ a s ↔ s.1 = [a] := fun s => by
+    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, Core.Rel.comp, Core.Rel.recip, elemsDen, graph,
+      exists_eq_left]
+    exact eq_comm
+  rw [Tm.den_comp_eq]
+  refine ⟨fun ⟨s, hs, hd⟩ => ?_, fun h => ?_⟩
+  · exact (ldivDen_iff.1 hd).1 a ((Tm.setMemId_iff ρ s a).2 (by rw [(ht s).1 hs]; exact List.mem_singleton_self a))
+  · refine ⟨A.setOf [a] (List.pairwise_singleton _ _), (ht _).2 rfl,
+      ldivDen_iff.2 ⟨fun a' ha' => ?_, .inl ⟨a, (Tm.setMemId_iff ρ _ a).2 (List.mem_singleton_self a)⟩⟩⟩
+    obtain rfl := List.mem_singleton.1 ((Tm.setMemId_iff ρ _ a').1 ha')
+    exact h
+
+/-- `Λ(S) (∋°\R) = S°\R`, where `Λ(S)` has a set at every point. -/
 theorem Tm.lamCompLb_den {A B C : Obj} {S : Tm B A} {R : Tm A C} (ρ : Val)
-    (h : (Tm.dom (Tm.lam S)).den ρ = (Tm.id (A := B)).den ρ) :
-    (Tm.comp (Tm.lam S) (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv R Tm.id Tm.id)).den ρ =
+    (h : (Tm.dom S.setLam).den ρ = (Tm.id (A := B)).den ρ) :
+    (Tm.comp S.setLam (Tm.ldiv (Tm.comp Tm.id (Tm.setMem A)).conv R Tm.id Tm.id)).den ρ =
       (Tm.ldiv S.conv R Tm.id Tm.id).den ρ := by
   have e := Tm.entire_of_dom h
   refine Core.Rel.ext fun b c => ?_
-  simp only [Tm.den, Core.Rel.comp]
-  refine ⟨fun ⟨ys, hl, hd⟩ => ?_, fun hd => ?_⟩
-  · obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 hl
-    exact ldivDen_iff.2 ⟨fun a ha => (ldivDen_iff.1 hd).1 a ⟨ys, rfl, (hm a).2 ha⟩, .inr ⟨⟨b, rfl⟩, ⟨c, rfl⟩⟩⟩
-  · obtain ⟨ys, hl⟩ := e b
-    obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 hl
-    refine ⟨ys, hl, ldivDen_iff.2 ⟨?_, .inr ⟨⟨ys, rfl⟩, ⟨c, rfl⟩⟩⟩⟩
-    rintro a ⟨y, rfl, hma⟩
-    exact (ldivDen_iff.1 hd).1 a ((hm a).1 hma)
+  rw [Tm.den_comp_eq]
+  refine ⟨fun ⟨s, hl, hd⟩ => ?_, fun hd => ?_⟩
+  · have hm := (Tm.setLam_iff ρ S b s).1 hl
+    exact ldivDen_iff.2 ⟨fun a ha => (ldivDen_iff.1 hd).1 a ((Tm.setMemId_iff ρ s a).2 ((hm a).2 ha)),
+      .inr ⟨⟨b, rfl⟩, ⟨c, rfl⟩⟩⟩
+  · obtain ⟨s, hl⟩ := e b
+    have hm := (Tm.setLam_iff ρ S b s).1 hl
+    exact ⟨s, hl, ldivDen_iff.2 ⟨fun a ha => (ldivDen_iff.1 hd).1 a ((hm a).1 ((Tm.setMemId_iff ρ s a).1 ha)),
+      .inr ⟨⟨s, rfl⟩, ⟨c, rfl⟩⟩⟩⟩
 
 /-- `union = Λ(X)` for `X = ∋ ∋`, so `union (∋°\R) = ∋°\(∋°\R)`: `Λ_comp_lb` at `S = X`, with `(∋ ∋)°\R = ∋°\(∋°\R)`. -/
 theorem Tm.bigUnionCompLb_den {A C : Obj} {R : Tm A C} {X : Tm (.arr (.arr A)) A} (ρ : Val)
     (hX : X.den ρ = (Tm.comp (Tm.mem (B := .arr A)) Tm.mem).den ρ)
-    (h : (Tm.dom (Tm.lam X)).den ρ = (Tm.id (A := .arr (.arr A))).den ρ) :
-    (Tm.comp (Tm.lam X) (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv R Tm.id Tm.id)).den ρ =
+    (h : (Tm.dom X.setLam).den ρ = (Tm.id (A := .arr (.arr A))).den ρ) :
+    (Tm.comp X.setLam (Tm.ldiv (Tm.comp Tm.id (Tm.setMem A)).conv R Tm.id Tm.id)).den ρ =
       (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv R Tm.id Tm.id) Tm.id Tm.id).den ρ := by
   rw [Tm.lamCompLb_den ρ h]
   refine Core.Rel.ext fun xss c => ?_
@@ -59,27 +73,25 @@ theorem Tm.bigUnionCompLb_den {A C : Obj} {R : Tm A C} {X : Tm (.arr (.arr A)) A
     rintro a ⟨xs, hxs, ha⟩
     exact (ldivDen_iff.1 ((ldivDen_iff.1 hd).1 xs ⟨xss, rfl, hxs⟩)).1 a ⟨xs, rfl, ha⟩
 
-/-- `∋°\Z = (∋°\∋°) Λ(Z°)°`: `xs` lies in `Z`'s column at `c` iff it is inside the list of `c`'s `Z`-preimages. -/
+/-- `∋°\Z = (∋°\∋°) Λ(Z°)°`: `xs` lies in `Z`'s column at `c` iff it is inside the set of `c`'s `Z`-preimages.
+    The elaborator types the bare `∋` of `∋°\Z` at `[A]` (its source has no constraint), the one inside `Λ`'s at `P(A)`. -/
 theorem Tm.memLeftDivEq_den {A C : Obj} {Z : Tm A C} (ρ : Val)
-    (h : (Tm.dom (Tm.lam Z.conv)).den ρ = (Tm.id (A := C)).den ρ) :
+    (h : (Tm.dom Z.conv.setLam).den ρ = (Tm.id (A := C)).den ρ) :
     (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv Z Tm.id Tm.id).den ρ =
-      (Tm.comp (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Tm.id Tm.mem).conv Tm.id Tm.id)
-        (Tm.comp Tm.id Z.conv.lam).conv).den ρ := by
+      (Tm.comp (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Tm.id (Tm.setMem A)).conv Tm.id Tm.id)
+        (Tm.comp Tm.id Z.conv.setLam).conv).den ρ := by
   have e := Tm.entire_of_dom h
   refine Core.Rel.ext fun xs c => ?_
-  simp only [Tm.den, Core.Rel.comp]
+  rw [Tm.den_comp_eq]
   refine ⟨fun hd => ?_, fun ⟨ys, hs, b, hb, hl⟩ => ?_⟩
   · obtain ⟨ys, hl⟩ := e c
-    obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 hl
-    refine ⟨ys, ldivDen_iff.2 ⟨?_, .inr ⟨⟨xs, rfl⟩, ⟨ys, rfl⟩⟩⟩, c, (rfl : c = c), hl⟩
-    rintro a ⟨y, rfl, hma⟩
-    exact ⟨ys, rfl, (hm a).2 ((ldivDen_iff.1 hd).1 a ⟨xs, rfl, hma⟩)⟩
+    have hm := (Tm.setLam_iff ρ _ c ys).1 hl
+    exact ⟨ys, ldivDen_iff.2 ⟨fun a ha => (Tm.setMemId_iff ρ ys a).2 ((hm a).2 ((ldivDen_iff.1 hd).1 a ha)),
+      .inr ⟨⟨xs, rfl⟩, ⟨ys, rfl⟩⟩⟩, c, (rfl : c = c), hl⟩
   · obtain rfl : c = b := hb
-    obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 hl
-    refine ldivDen_iff.2 ⟨?_, .inr ⟨⟨xs, rfl⟩, ⟨c, rfl⟩⟩⟩
-    rintro a ⟨y, rfl, hma⟩
-    obtain ⟨y', rfl, hmy⟩ := (ldivDen_iff.1 hs).1 a ⟨xs, rfl, hma⟩
-    exact (hm a).1 hmy
+    have hm := (Tm.setLam_iff ρ _ c ys).1 hl
+    exact ldivDen_iff.2 ⟨fun a ha => (hm a).1 ((Tm.setMemId_iff ρ ys a).1 ((ldivDen_iff.1 hs).1 a ha)),
+      .inr ⟨⟨xs, rfl⟩, ⟨c, rfl⟩⟩⟩
 
 /-- The prelude's `est(Q)` is freyd's `est(Q ∪ 𝟙) = ∋ ∩ (∈ \ (Q ∪ 𝟙)°)`: the extreme under `Q ∪ 𝟙`, no reflexivity needed. -/
 theorem Tm.estPairTest_den {B : Obj} (Q : Tm B B) (ρ : Val) :
