@@ -24,16 +24,16 @@ rel_program kernT45 where
     lt : N ⟶ N ≜ r <
     sc : N ⟶ N ≜ r succ
     pl : N ⟶ N ≜ w plus
-    lr : N ⟶ [N] ≜ Λ(r)
-    lw : N ⟶ [N×N] ≜ Λ(w)
-    er : N ⟶ [N] ≜ x E(r)
-    ew : N ⟶ [N×N] ≜ x E(w)
+    lr : N ⟶ P(N) ≜ Λ(r)
+    lw : N ⟶ P(N×N) ≜ Λ(w)
+    er : N ⟶ P(N) ≜ x setify E(r)
+    ew : N ⟶ P(N×N) ≜ x setify E(w)
     nl : N ⟶ [N] ≜ r nil
     a1 : N ⟶ N ≜ x at(1)
     ms : N ⟶ N ≜ x ∋
-    tu : N ⟶ [N] ≜ r τ
+    tu : N ⟶ P(N) ≜ r τ
     ln : N ⟶ N ≜ x length
-    st : N ⟶ [N] ≜ x setify
+    st : N ⟶ P(N) ≜ x setify
     sm : N ⟶ N ≜ x sum
     sn : N ⟶ [N] ≜ pa snoc
     cn : N ⟶ [N] ≜ pc cons
@@ -61,17 +61,17 @@ rel_program kernT45 where
     -- `2+3+4 = 7` and `5+5` are not in `N = 0…5`
     test pl = {(1,3)}
     -- `Λ` on all of `N`: an element `r` relates to nothing has the empty set
-    test lr = {(0,[]),(1,[2]),(2,[3]),(3,[3]),(4,[]),(5,[])}
-    test lw = {(0,[]),(1,[(1,2)]),(2,[(3,4)]),(3,[(5,5)]),(4,[]),(5,[])}
+    test lr = {(0,{}),(1,{2}),(2,{3}),(3,{3}),(4,{}),(5,{})}
+    test lw = {(0,{}),(1,{(1,2)}),(2,{(3,4)}),(3,{(5,5)}),(4,{}),(5,{})}
     -- `E(r)`: the cell read as a set, its image under `r`
-    test er = {(1,2 3),(2,[]),(3,2 3),(4,2 3)}
-    test ew = {(1,(1,2) (3,4) (5,5)),(2,[]),(3,(1,2) (3,4)),(4,(1,2) (3,4))}
+    test er = {(1,{2,3}),(2,{}),(3,{2,3}),(4,{2,3})}
+    test ew = {(1,{(1,2),(3,4),(5,5)}),(2,{}),(3,{(1,2),(3,4)}),(4,{(1,2),(3,4)})}
     test nl = {(1,[]),(2,[]),(3,[])}
     test a1 = {(1,1),(3,2),(4,2)}
     test ms = {(1,1),(1,2),(1,3),(3,1),(3,2),(4,1),(4,2)}
-    test tu = {(1,[2]),(2,[3]),(3,[3])}
+    test tu = {(1,{2}),(2,{3}),(3,{3})}
     test ln = {(1,3),(2,0),(3,2),(4,2)}
-    test st = {(1,1 2 3),(2,[]),(3,1 2),(4,1 2)}
+    test st = {(1,{1,2,3}),(2,{}),(3,{1,2}),(4,{1,2})}
     -- `3+1+2 = 6` is not in `N = 0…5`, as `pl` drops `7`
     test sm = {(2,0),(3,3),(4,3)}
     test sn = {(1,3 1 2),(2,[4]),(3,3 1 2)}
