@@ -187,7 +187,18 @@ rel_program cylinderList where
         := ≜ zipF
       zipF N(F(R,S))
     -- `zipFLax2` at `R = 𝟙`: `F(R,S)` reads `R` twice (`R inl`, `(R×S) inr`), so `nId` rewrites each `𝟙` in its own step
-    theorem zipFLax(S : B ⟶ D) : F(𝟙,N(S)) zipF ⊑ zipF N(F(𝟙,S)) by Rel.Lang.Tm.zipFLax_den
+    theorem zipFLax(S : B ⟶ D) : F(𝟙,N(S)) zipF ⊑ zipF N(F(𝟙,S)) := calc
+      F(𝟙,N(S)) zipF
+        := ≜ zipF
+      [𝟙 inl, (𝟙×N(S)) inr] [N(inl), zip N(inr)]
+        = := nId
+      [N(𝟙) inl, (𝟙×N(S)) inr] [N(inl), zip N(inr)]
+        = := nId
+      [N(𝟙) inl, (N(𝟙)×N(S)) inr] [N(inl), zip N(inr)]
+        := ≜ zipF
+      F(N(𝟙),N(S)) zipF
+        ⊑ := zipFLax2(𝟙, S)
+      zipF N(F(𝟙,S))
 
     theorem alImage : N(cp P(al)) = N(cp (elems (E(al) elems°) ∩ P(al))) by Rel.Lang.Tm.alImageLift_den
 
