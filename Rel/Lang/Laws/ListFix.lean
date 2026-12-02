@@ -654,4 +654,135 @@ theorem Tm.catFork_den {A B C : Obj} {X Y : Tm C (.arr A)} {S : Tm A B} (ρ : Va
     obtain ⟨w₁, w₂, rfl, h1, h2⟩ := All2.split_append ((mapDen_all2 _ _ _).1 h)
     exact ⟨(w₁, w₂), ⟨⟨xs, hx, (mapDen_all2 _ _ _).2 h1⟩, ⟨ys, hy, (mapDen_all2 _ _ _).2 h2⟩⟩, rfl⟩
 
+/-! ### The non-empty list `L⁺(A)`: the laws of its rows `toList`, `toNonEmpty`, `α` that `listFix`'s calcs cite -/
+
+/-- `toList° = toNonEmpty`: the two rows are one relation read both ways. -/
+theorem toListConv_den {A : Obj} (ρ : Val) :
+    (Tm.conv (Tm.comp .id (.prim toListRow : Tm (.nonEmpty A) (.arr A)))).den ρ =
+      (Tm.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A)).den ρ := by
+  simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Core.Rel.id_comp]
+
+theorem toNonEmptyConv_den {A : Obj} (ρ : Val) :
+    (Tm.conv (Tm.comp .id (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A)))).den ρ =
+      (Tm.prim toListRow : Tm (.nonEmpty A) (.arr A)).den ρ := by
+  simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Core.Rel.id_comp, Core.Rel.recip_recip]
+
+/-- `L(R) nonEmpty = nonEmpty L(R)`: `L(R)` keeps the length. -/
+theorem Tm.fmapNonEmpty_den {A B : Obj} {os os' : List Obj} {R : Tm A B} (ρ : Val) :
+    Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R).comp (Tm.nonEmptyCall B os)) =
+      Tm.den ρ ((Tm.nonEmptyCall A os').comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R)) := by
+  have hl : ∀ xs zs, ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R).den ρ xs zs → zs.length = xs.length :=
+    fun xs zs hm => by
+      simp only [Tm.den, Tm.argDen, Prim.den_mapRow] at hm
+      exact ((mapDen_iff _ _ _).1 hm).1
+  rw [Tm.den_comp_eq, Tm.den_comp_eq]
+  funext xs ys
+  apply propext
+  simp only [Core.Rel.comp, Tm.nonEmptyCall_den]
+  constructor
+  · rintro ⟨zs, hm, hyz, hz⟩
+    subst hyz
+    exact ⟨xs, ⟨rfl, by rw [← hl _ _ hm]; exact hz⟩, hm⟩
+  · rintro ⟨m, ⟨hmx, hx⟩, hm⟩
+    subst hmx
+    exact ⟨ys, hm, rfl, by rw [hl _ _ hm]; exact hx⟩
+
+/-- `α` is injective: its two cases give lists of different lengths, and each case is read back off its list. -/
+theorem alphaNonEmptyEl_inj {A : Obj} {x x' : (Obj.sum A (.prod A (.nonEmpty A))).El}
+    (h : alphaNonEmptyEl x = alphaNonEmptyEl x') : x = x' := by
+  have h := congrArg Subtype.val h
+  rcases x with a | ⟨a, ⟨t, ht⟩⟩ <;> rcases x' with a' | ⟨a', ⟨t', ht'⟩⟩ <;>
+    simp only [alphaNonEmptyEl] at h
+  · cases h; rfl
+  · cases h; exact absurd rfl ht'
+  · cases h; exact absurd rfl ht
+  · cases h; rfl
+
+/-- `α` is onto: a non-empty list is a singleton or a head in front of a non-empty tail. -/
+theorem alphaNonEmptyEl_onto {A : Obj} (y : (Obj.nonEmpty A).El) :
+    ∃ x : (Obj.sum A (.prod A (.nonEmpty A))).El, y = alphaNonEmptyEl x := by
+  obtain ⟨l, hl⟩ := y
+  match l, hl with
+  | [a], _ => exact ⟨.inl a, rfl⟩
+  | a :: b :: t, _ => exact ⟨.inr (a, ⟨b :: t, List.cons_ne_nil _ _⟩), rfl⟩
+
+/-- Lambek, one way: `α° α = 𝟙`, `α` onto. -/
+theorem alConvAl_den {A : Obj} (ρ : Val) :
+    (Tm.comp (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))
+      (.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A))).den ρ = (Tm.id).den ρ := by
+  simp only [Tm.den, Prim.den_alphaNonEmpty, Prim.den_alphaNonEmptyConv]
+  funext y y'
+  apply propext
+  simp only [Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Core.Rel.id]
+  constructor
+  · rintro ⟨x, h1, h2⟩; exact h1.trans h2.symm
+  · rintro rfl
+    obtain ⟨x, hx⟩ := alphaNonEmptyEl_onto y
+    exact ⟨x, hx, hx⟩
+
+/-- Lambek, the other way: `α α° = 𝟙`, `α` injective. -/
+theorem alAlConv_den {A : Obj} (ρ : Val) :
+    (Tm.comp (.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A))
+      (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))).den ρ = (Tm.id).den ρ := by
+  simp only [Tm.den, Prim.den_alphaNonEmpty, Prim.den_alphaNonEmptyConv]
+  funext x x'
+  apply propext
+  simp only [Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Core.Rel.id]
+  constructor
+  · rintro ⟨y, h1, h2⟩; exact alphaNonEmptyEl_inj (h1.symm.trans h2)
+  · rintro rfl; exact ⟨_, rfl, rfl⟩
+
+/-- The bridge: `α toList = [τ, (𝟙×toList) cons]`, `α` read on the arrays. -/
+theorem alBridge_den {A : Obj} (ρ : Val) :
+    (Tm.comp (.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A))
+      (.prim toListRow : Tm (.nonEmpty A) (.arr A))).den ρ =
+    (Tm.join (.comp (.conv .inl) (Tm.prim (rowOf "τ") : Tm A (.arr A)))
+      (.comp (.conv .inr) (.comp (Tm.pair (.comp .outl .id) (.comp .outr (.prim toListRow : Tm (.nonEmpty A) (.arr A))))
+        (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))))).den ρ := by
+  simp only [Tm.den, Prim.den_alphaNonEmpty, Prim.den_toListRow, Prim.den_tau, Prim.den_cons]
+  funext x ys
+  apply propext
+  rcases x with a | ⟨a, t⟩
+  · simp [Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+      Core.Rel.rpair, Core.Rel.id, alphaNonEmptyEl, eq_comm]
+  · simp [Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+      Core.Rel.rpair, Core.Rel.id, alphaNonEmptyEl, eq_comm]
+    exact ⟨fun h => ⟨a, t.val, ⟨rfl, rfl⟩, h⟩, fun ⟨_, _, ⟨h1, h2⟩, h⟩ => by subst h1 h2; exact h⟩
+
+/-- `α X = Y ⟹ X = α° Y`, by `α° α = 𝟙`. -/
+theorem alSolve_den {A B : Obj} {X : Tm (.nonEmpty A) B} {Y : Tm (.sum A (.prod A (.nonEmpty A))) B} (ρ : Val)
+    (h : (Tm.comp (.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)) X).den ρ = Y.den ρ) :
+    X.den ρ = (Tm.comp (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A)))) Y).den ρ := by
+  rw [Tm.den_comp_eq, ← h, Tm.den_comp_eq, ← Core.Rel.comp_assoc, ← Tm.den_comp_eq, alConvAl_den]
+  simp only [Tm.den, Core.Rel.id_comp]
+
+/-- `toNonEmpty α° Y` split by the two cases of `α`: the singleton `τ°`, or `cons°` with the tail non-empty. -/
+theorem alSplit_den {A B : Obj} {Y : Tm (.sum A (.prod A (.nonEmpty A))) B} (ρ : Val) :
+    (Tm.comp (Tm.comp (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A))
+      (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))) Y).den ρ =
+    (Tm.join (Tm.comp (.conv (.comp .id (Tm.prim (rowOf "τ") : Tm A (.arr A)))) (.comp .inl Y))
+      (Tm.comp (.prim (rowOf "uncons") : Tm (.arr A) (.prod A (.arr A)))
+        (.comp (Tm.pair (.comp .outl .id) (.comp .outr (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A))))
+          (.comp .inr Y)))).den ρ := by
+  simp only [Tm.den, Prim.den_toNonEmptyRow, Prim.den_alphaNonEmptyConv, Prim.den_tau, Prim.den_uncons]
+  funext xs b
+  apply propext
+  simp only [Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+    Core.Rel.rpair, Core.Rel.id]
+  constructor
+  · rintro ⟨x, ⟨y, hxs, hy⟩, hY⟩
+    subst hy; subst hxs
+    rcases x with a | ⟨a, t⟩
+    · exact Or.inl ⟨a, ⟨a, rfl, rfl⟩, _, rfl, hY⟩
+    · exact Or.inr ⟨(a, t.val), rfl, (a, t), ⟨⟨a, rfl, rfl⟩, ⟨t.val, rfl, rfl⟩⟩, _, rfl, hY⟩
+  · rintro (⟨a1, ⟨a, h1, hxs⟩, x, hx, hY⟩ | ⟨⟨p1, p2⟩, hxs, ⟨q1, q2⟩, ⟨⟨c, h1, h2⟩, ⟨d, h3, h4⟩⟩, x, hx, hY⟩)
+    · subst hx; subst h1
+      refine ⟨_, ⟨_, ?_, rfl⟩, hY⟩
+      exact hxs
+    · subst hx
+      refine ⟨_, ⟨_, ?_, rfl⟩, hY⟩
+      have e1 : p1 = q1 := h1.symm.trans h2
+      have e2 : p2 = q2.val := h3.symm.trans h4
+      subst e1; rw [hxs, e2]; rfl
+
 end Rel.Lang

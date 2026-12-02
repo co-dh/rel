@@ -3,6 +3,9 @@ import Rel.Lang.Laws.ListFix
 import Rel.Lang.Laws.AopA5_5
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
 import Rel.Lang.Laws.AopA5_2
+import Rel.Lang.Laws.AopA5_3
+import Rel.Lang.Laws.AopA10_3_Tardy
+import Rel.Lang.Laws.EstPoly
 
 /-! # The list as `fix(1 + E×X)`: law rows and the naturality calcs (`doc/list-as-fix.zh.typ` §3, §4)
 
@@ -122,5 +125,196 @@ rel_program listFix where
       L(L(S)) ⦇nil, cat⦈
         = := concatFold
       L(L(S)) concat
+
+    /- The non-empty list `L⁺(A) = μ(F(A))`, its constructor `al = [τ, cons]` and its relator: the laws CylinderList
+       cites (B&dM p.179-183). -/
+    obj F(A, X) = A + (A×X)                       -- `A` alone, or `A` in front of the rest
+    obj L⁺(A) = μ(F(A))
+    al : F(A, L⁺ A) ⟶ L⁺ A ≜ α(F(A,L⁺(A)), L⁺(A))
+    L⁺(R : A ⟶ B) : L⁺ A ⟶ L⁺ B ≜ toList L(R) toNonEmpty
+
+    cata(h : A + (A×B) ⟶ B) : L⁺ A ⟶ B ≜ toList fold1(inl h, inr h)    -- `⦇h⦈` as a fold over `L⁺` elaborates
+
+    theorem toListToNonEmpty : toList toNonEmpty = 𝟙 by Rel.Lang.toList_toNonEmpty_den
+    theorem toNonEmptyToList : toNonEmpty toList = nonEmpty by Rel.Lang.toNonEmpty_toList_den
+    -- `L(R)` keeps the length, so it passes `nonEmpty`
+    theorem fmapNonEmpty(R : A ⟶ B) : L(R) nonEmpty = nonEmpty L(R) by Rel.Lang.Tm.fmapNonEmpty_den
+    theorem toListNonEmpty : toList nonEmpty = toList := calc
+      toList nonEmpty
+        = := toNonEmptyToList
+      toList toNonEmpty toList
+        = := toListToNonEmpty
+      𝟙 toList
+        := ≜ L⁺
+      toList
+    theorem lplusToList(R : A ⟶ B) : L⁺(R) toList = toList L(R) := calc
+      L⁺(R) toList
+        := ≜ L⁺
+      toList L(R) toNonEmpty toList
+        = := toNonEmptyToList
+      toList L(R) nonEmpty
+        = := fmapNonEmpty(R)
+      toList nonEmpty L(R)
+        = := toListNonEmpty
+      toList L(R)
+
+    -- the relator laws of `L⁺` (AOP §5.1), from `L`'s through `toList` and `toNonEmpty`
+    theorem lplusId : L⁺(𝟙) = 𝟙 := calc
+      L⁺(𝟙)
+        := ≜ L⁺
+      toList L(𝟙) toNonEmpty
+        = := Lid
+      toList 𝟙 toNonEmpty
+        := ≜ L⁺
+      toList toNonEmpty
+        = := toListToNonEmpty
+      𝟙
+    theorem lplusComp(R : A ⟶ B, S : B ⟶ C) : L⁺(R S) = L⁺(R) L⁺(S) := calc
+      L⁺(R S)
+        := ≜ L⁺
+      toList L(R S) toNonEmpty
+        = := Fcomp(R, S)
+      toList L(R) L(S) toNonEmpty
+        = := lplusToList(R)
+      L⁺(R) toList L(S) toNonEmpty
+        := ≜ L⁺
+      L⁺(R) L⁺(S)
+    theorem lplusMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then L⁺(R) ⊑ L⁺(S) := calc
+      L⁺(R)
+        := ≜ L⁺
+      toList L(R) toNonEmpty
+        ⊑ := Lmono(R, S)
+      toList L(S) toNonEmpty
+        := ≜ L⁺
+      L⁺(S)
+    theorem lplusConv(R : A ⟶ B) : L⁺(R°) = L⁺(R)° := calc
+      L⁺(R°)
+        := ≜ L⁺
+      toList L(R°) toNonEmpty
+        = := Lconv(R)
+      toList L(R)° toNonEmpty
+        := ≜ L⁺
+      L⁺(R)°
+
+    -- Lambek: `al` is an isomorphism, `al°` its inverse
+    theorem alConvAl : al° al = 𝟙 by Rel.Lang.alConvAl_den
+    theorem alAlConv : al al° = 𝟙 by Rel.Lang.alAlConv_den
+    -- `al` read on the arrays: the singleton, or the head in front of the tail
+    theorem alBridge : al toList = [τ elems, (𝟙×toList) cons] by Rel.Lang.alBridge_den
+
+    theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
+    theorem inlJunc(Z : A ⟶ G, U : B ⟶ G) : inl [Z, U] = Z by Rel.Lang.Tm.gInl_den
+    theorem inrJunc(Z : A ⟶ G, U : B ⟶ G) : inr [Z, U] = U by Rel.Lang.Tm.gInr_den
+    theorem prodComp(R : C ⟶ D, S : D ⟶ E) : (𝟙×R)(𝟙×S) = (𝟙×(R S)) by Rel.Lang.Tm.prodComp_den
+    theorem pairProdMap(X : A ⟶ B, Y : A ⟶ C, R : B ⟶ D, S : C ⟶ E) : ⟨X,Y⟩⟨π₁R,π₂S⟩ = ⟨X R, Y S⟩ by Rel.Lang.Tm.pair_prodMap_den
+
+    -- cancellation: `al ⦇h⦈ = F(𝟙, ⦇h⦈) h`, `fold1`'s two equations read through the bridge
+    theorem foldCancel(h : A + (A×B) ⟶ B) : al cata(h) = F(𝟙, cata(h)) h := calc
+      al cata(h)
+        := ≜ cata
+      al toList fold1(inl h, inr h)
+        = := alBridge
+      [τ elems, (𝟙×toList) cons] fold1(inl h, inr h)
+        = := juncComp(τ elems, (𝟙×toList) cons, fold1(inl h, inr h))
+      [τ elems fold1(inl h, inr h), (𝟙×toList) cons fold1(inl h, inr h)]
+        = := fold1Tau(inl h, inr h)
+      [inl h, (𝟙×toList) cons fold1(inl h, inr h)]
+        = := toListNonEmpty
+      [inl h, (𝟙×(toList nonEmpty)) cons fold1(inl h, inr h)]
+        = := prodComp(toList, nonEmpty)
+      [inl h, (𝟙×toList) (𝟙×nonEmpty) cons fold1(inl h, inr h)]
+        = := fold1Cons(inl h, inr h)
+      [inl h, (𝟙×toList) (𝟙×fold1(inl h, inr h)) inr h]
+        = := prodComp(toList, fold1(inl h, inr h))
+      [inl h, (𝟙×(toList fold1(inl h, inr h))) inr h]
+        := ≜ cata
+      [𝟙 inl h, (𝟙×cata(h)) inr h]
+        = := juncComp(𝟙 inl, (𝟙×cata(h)) inr, h)
+      [𝟙 inl, (𝟙×cata(h)) inr] h
+        := ≜ cata
+      F(𝟙, cata(h)) h
+
+    -- the universal property: `al X = F(𝟙, X) h` is `fold1UP`'s equation of `toNonEmpty X`, split by `alSplit`
+    theorem alSolve(X : L⁺ A ⟶ B, Y : A + (A×L⁺ A) ⟶ B) if al X = Y then X = al° Y by Rel.Lang.alSolve_den
+    theorem alSplit(Y : A + (A×L⁺ A) ⟶ B) : toNonEmpty al° Y = (τ elems)° (inl Y) ∪ (cons° ((𝟙×toNonEmpty) (inr Y))) by Rel.Lang.alSplit_den
+    theorem upPremise(h : A + (A×B) ⟶ B, X : L⁺ A ⟶ B) if al X = F(𝟙, X) h then toNonEmpty X = (τ elems)° (inl h) ∪ (cons° ((𝟙×(toNonEmpty X)) (inr h))) := calc
+      toNonEmpty X
+        = := alSolve(X, F(𝟙, X) h)
+      toNonEmpty al° F(𝟙, X) h
+        = := alSplit(F(𝟙, X) h)
+      (τ elems)° (inl F(𝟙, X) h) ∪ (cons° ((𝟙×toNonEmpty) (inr F(𝟙, X) h)))
+        = := inlJunc(𝟙 inl, (𝟙×X) inr)
+      (τ elems)° (𝟙 inl h) ∪ (cons° ((𝟙×toNonEmpty) (inr F(𝟙, X) h)))
+        = := inrJunc(𝟙 inl, (𝟙×X) inr)
+      (τ elems)° (𝟙 inl h) ∪ (cons° ((𝟙×toNonEmpty) (𝟙×X) inr h))
+        = := prodComp(toNonEmpty, X)
+      (τ elems)° (𝟙 inl h) ∪ (cons° ((𝟙×(toNonEmpty X)) inr h))
+        := ≜ cata
+      (τ elems)° (inl h) ∪ (cons° ((𝟙×(toNonEmpty X)) (inr h)))
+    theorem foldUP(h : A + (A×B) ⟶ B, X : L⁺ A ⟶ B) if al X = F(𝟙, X) h then X = cata(h) := calc
+      X
+        := ≜ cata
+      𝟙 X
+        = := toListToNonEmpty
+      toList toNonEmpty X
+        = := fold1UP(inl h, inr h, toNonEmpty X)
+      toList fold1(inl h, inr h)
+        := ≜ cata
+      cata(h)
+
+    -- reflection: `⦇al⦈ = 𝟙`, the universal property at `X = 𝟙`
+    theorem alId : al 𝟙 = F(𝟙, 𝟙) al := calc
+      al 𝟙
+        := ≜ al
+      F(𝟙, 𝟙) al
+    theorem foldReflect : cata(al) = 𝟙 := calc
+      cata(al)
+        = := foldUP(al, 𝟙)
+      𝟙
+
+    -- lax fusion (B&dM p.183): `F(𝟙,T) h ⊑ k T ⟹ ⦇h⦈ ⊑ ⦇k⦈ T`, `nonEmptyLaxFold_den` behind `toList`
+    theorem nonEmptyLaxF(h : A + (A×B) ⟶ B, k : A + (A×D) ⟶ D, T : D ⟶ B) if F(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.nonEmptyLaxFold_den
+    theorem foldLax(h : A + (A×B) ⟶ B, k : A + (A×D) ⟶ D, T : D ⟶ B) if F(𝟙, T) h ⊑ k T then cata(h) ⊑ cata(k) T := calc
+      cata(h)
+        := ≜ cata
+      toList fold1(inl h, inr h)
+        ⊑ := nonEmptyLaxF(h, k, T)
+      toList fold1(inl k, inr k) T
+        := ≜ cata
+      cata(k) T
+
+    -- naturality of `al`: the singleton and `cons` are natural, and `L⁺(R)` is `L(R)` on the arrays
+    theorem alNat(R : A ⟶ B) : F(R, L⁺(R)) al = al L⁺(R) := calc
+      F(R, L⁺(R)) al
+        := ≜ al
+      F(R, L⁺(R)) al 𝟙
+        = := toListToNonEmpty
+      F(R, L⁺(R)) al toList toNonEmpty
+        = := alBridge
+      F(R, L⁺(R)) [τ elems, (𝟙×toList) cons] toNonEmpty
+        := ≜ al
+      [R inl, (R×L⁺(R)) inr] [τ elems, (𝟙×toList) cons] toNonEmpty
+        = := juncComp(R inl, (R×L⁺(R)) inr, [τ elems, (𝟙×toList) cons])
+      [R inl [τ elems, (𝟙×toList) cons], (R×L⁺(R)) inr [τ elems, (𝟙×toList) cons]] toNonEmpty
+        = := inlJunc(τ elems, (𝟙×toList) cons)
+      [R τ elems, (R×L⁺(R)) inr [τ elems, (𝟙×toList) cons]] toNonEmpty
+        = := inrJunc(τ elems, (𝟙×toList) cons)
+      [R τ elems, (R×L⁺(R)) (𝟙×toList) cons] toNonEmpty
+        = := tauNat(R)
+      [τ elems L(R), (R×L⁺(R)) (𝟙×toList) cons] toNonEmpty
+        = := pairProdMap(π₁ R, π₂ L⁺(R), 𝟙, toList)
+      [τ elems L(R), ⟨π₁ R, π₂ L⁺(R) toList⟩ cons] toNonEmpty
+        = := lplusToList(R)
+      [τ elems L(R), ⟨π₁ R, π₂ toList L(R)⟩ cons] toNonEmpty
+        = := pairProdMap(π₁ 𝟙, π₂ toList, R, L(R))
+      [τ elems L(R), (𝟙×toList) (R×L(R)) cons] toNonEmpty
+        = := consNat(R)
+      [τ elems L(R), (𝟙×toList) cons L(R)] toNonEmpty
+        = := juncComp(τ elems, (𝟙×toList) cons, L(R))
+      [τ elems, (𝟙×toList) cons] L(R) toNonEmpty
+        = := alBridge
+      al toList L(R) toNonEmpty
+        := ≜ L⁺
+      al L⁺(R)
 
 end Rel.Programs
