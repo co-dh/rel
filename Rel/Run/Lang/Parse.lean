@@ -211,8 +211,6 @@ partial def objectHead (applied : Bool) : P OExp := do
   else if s.vars && isGreekVar w then throw ⟨p, s!"type variables are upper-case (A, B, …); {w} is the initial-algebra constructor"⟩
   else if (s.vars && isVar w || s.ovars.contains w) && !isObj && !s.known.any (·.1 == w) then pure (.var p w)
   else if w == "ℤ" && (s.res w matches .none) then pure (.name p w)  -- the built-in literal base (`Elab.oty`)
-  -- the power object `P(A)` where nothing declares a `P`, as in a type: `∋(P(N),N)` (`Elab.oty`'s `.app`)
-  else if w == "P" && (s.res w matches .none) && !s.known.any (·.1 == w) then pure (.name p w)
   -- an applied head that is no declared object is left to `Elab.oty` (`P(A)` the power object, else "unknown object")
   else if applied && !isObj && !(s.res w matches .bad _ _) then pure (.name p w)
   else match s.res w with
