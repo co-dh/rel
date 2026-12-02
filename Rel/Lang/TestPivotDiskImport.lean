@@ -8,11 +8,11 @@ namespace Rel.Lang.TestPivotDiskImport
 open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameJoin
   Rel.Lang.TestPivotDiskObj.diskObj in
 rel_program importT where
-    input x : P ⟶ T from "/data/tmp/rel-test-pivot-disk-import/t"
+    input x : I ⟶ T from "/data/tmp/rel-test-pivot-disk-import/t"
     schema D = {c ∈ V : 1+1}
-    d : P ⟶ D ≜ ⟨e ∈ V ↦ dummy(col T "c", e, x)⟩
+    d : I ⟶ D ≜ ⟨e ∈ V ↦ dummy(col T "c", e, x)⟩
     test d col D "c_9" [{(∗,no)}, {(∗,yes)}] = {(0,no),(1,no),(2,no),(3,yes)} where x ≜ {(0,(7,10)),(1,(3,20)),(2,(7,30)),(3,(9,40))}
-    g : P ⟶ D ≜ getDummies(col T "c", x)
+    g : I ⟶ D ≜ getDummies(col T "c", x)
     test g = d where x ≜ {(0,(7,10)),(1,(3,20)),(2,(7,30)),(3,(9,40))}
 
 

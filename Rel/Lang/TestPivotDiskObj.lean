@@ -11,7 +11,7 @@ open Rel Rel.Lang.Table
 
 rel_program diskObj where
     obj V from "/data/tmp/rel-test-pivot-disk-import/t" c
-    obj P
+    obj I
     obj N
     obj Y = {no, yes}
     schema T = {c : V, v : N}
