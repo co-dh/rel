@@ -329,7 +329,7 @@ theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
 
 /-- `fold1Lax_den` with its two premises read as the one `NE(𝟙,T) [w,S] ⊑ [w',S'] T` (`NE(𝟙,T) = 𝟙+(𝟙×T)`,
     `NE(A,X) = A + A×X`): its `inl` and `inr` components are `w ⊑ w' T` and `(𝟙×T) S ⊑ S' T`. -/
-theorem Tm.neLax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
+theorem Tm.nonEmptyLax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
     {w : Tm A B} {S : Tm (.prod A B) B} {w' : Tm A B'} {S' : Tm (.prod A B') B'} {T : Tm B' B} (ρ : Val)
     (h : (Tm.comp (Tm.join (.comp (.conv .inl) (.comp .id .inl))
           (.comp (.conv .inr) (.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) .inr)))
@@ -414,23 +414,23 @@ theorem Tm.fold1Of_cons {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) 
     · exact ⟨_, (foldrDen_cons _ _ _ _ _).2 ⟨Sum.inr c, hc,
         (Tm.fold1Step_iff ρ w S a _ _).2 ⟨b, rfl, Or.inr ⟨c, rfl, hS⟩⟩⟩, rfl⟩
 
-/-- `ne fold1(w,S) = fold1(w,S)`: `fold1` has no image on `[]`. -/
-theorem Tm.fold1Ne_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : Option Lean.Name} {os : List Obj}
+/-- `nonEmpty fold1(w,S) = fold1(w,S)`: `fold1` has no image on `[]`. -/
+theorem Tm.fold1NonEmpty_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : Option Lean.Name} {os : List Obj}
     {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
-    Tm.den ρ (Tm.comp (Tm.neCall A osN) (Tm.fold1Call n nv os w S)) = Tm.den ρ (Tm.fold1Call n nv os w S) := by
+    Tm.den ρ (Tm.comp (Tm.nonEmptyCall A osN) (Tm.fold1Call n nv os w S)) = Tm.den ρ (Tm.fold1Call n nv os w S) := by
   change Tm.den ρ _ ≫ (Tm.fold1Call n nv os w S).den ρ = _
   rw [Tm.fold1Call_den]
   funext xs b
   apply propext
-  change (∃ ys, (Tm.neCall A osN).den ρ xs ys ∧ _) ↔ _
+  change (∃ ys, (Tm.nonEmptyCall A osN).den ρ xs ys ∧ _) ↔ _
   constructor
   · rintro ⟨ys, hn, h⟩
-    obtain ⟨rfl, -⟩ := (Tm.neCall_den ρ _ _).1 hn
+    obtain ⟨rfl, -⟩ := (Tm.nonEmptyCall_den ρ _ _).1 hn
     exact h
   · intro h
     cases xs with
     | nil => exact absurd h (Tm.fold1Of_nil ρ w S b)
-    | cons a ys => exact ⟨_, (Tm.neCall_den ρ _ _).2 ⟨rfl, by simp⟩, h⟩
+    | cons a ys => exact ⟨_, (Tm.nonEmptyCall_den ρ _ _).2 ⟨rfl, by simp⟩, h⟩
 
 /-- `τ fold1(w,S) = w`: the singleton `[a]` has no tail to recurse on. -/
 theorem Tm.fold1Tau_den {A B : Obj} {n : Lean.Name} {nv : Option Lean.Name} {os : List Obj} {w : Tm A B}
@@ -451,10 +451,10 @@ theorem Tm.fold1Tau_den {A B : Obj} {n : Lean.Name} {nv : Option Lean.Name} {os 
   · intro hw
     exact ⟨[a], rfl, (Tm.fold1Of_cons ρ w S a [] b).2 (Or.inl ⟨rfl, hw⟩)⟩
 
-/-- `(𝟙×ne) cons fold1(w,S) = (𝟙×fold1(w,S)) S`: the tail's `fold1` already forces it non-empty. -/
+/-- `(𝟙×nonEmpty) cons fold1(w,S) = (𝟙×fold1(w,S)) S`: the tail's `fold1` already forces it non-empty. -/
 theorem Tm.fold1Cons_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : Option Lean.Name} {os : List Obj}
     {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
-    Tm.den ρ (Tm.comp (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.neCall A osN)))
+    Tm.den ρ (Tm.comp (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.nonEmptyCall A osN)))
       (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))) (Tm.fold1Call n nv os w S)) =
     Tm.den ρ (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.fold1Call n nv os w S))) S) := by
   change Tm.den ρ _ ≫ (Tm.fold1Call n nv os w S).den ρ =
@@ -468,14 +468,14 @@ theorem Tm.fold1Cons_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : Opti
     show Prim.den (rowOf "cons") _ _ [] = _
     rw [Prim.den_cons]; funext p q; refine propext ?_
     simp only [Core.Rel.graph]
-  change ((Tm.den ρ (Tm.pair (.comp .outl .id) (.comp .outr (Tm.neCall A osN))) ≫
+  change ((Tm.den ρ (Tm.pair (.comp .outl .id) (.comp .outr (Tm.nonEmptyCall A osN))) ≫
     Tm.den ρ (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))) ≫ Tm.den ρ (Tm.fold1Of w S)) (a, ys) b ↔
     (Tm.den ρ (Tm.pair (.comp .outl .id) (.comp .outr (Tm.fold1Of w S))) ≫ Tm.den ρ S) (a, ys) b
   rw [hc]
   simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id]
   constructor
   · rintro ⟨z, ⟨q, ⟨⟨x, hx, h1⟩, ⟨y, hy, hne⟩⟩, hz⟩, hF⟩
-    obtain ⟨hq, hlen⟩ := (Tm.neCall_den ρ _ _).1 hne
+    obtain ⟨hq, hlen⟩ := (Tm.nonEmptyCall_den ρ _ _).1 hne
     subst hz
     rcases (Tm.fold1Of_cons ρ w S q.1 q.2 b).1 hF with ⟨h0, -⟩ | ⟨c, hc, hS⟩
     · rw [← hq, h0] at hlen
@@ -484,7 +484,7 @@ theorem Tm.fold1Cons_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : Opti
   · rintro ⟨⟨p1, p2⟩, ⟨⟨x, hx, h1⟩, ⟨y, hy, hF⟩⟩, hS⟩
     have hx' : p1 = a := h1.symm.trans hx
     subst hx'; subst hy
-    exact ⟨_, ⟨(p1, y), ⟨⟨p1, rfl, rfl⟩, ⟨y, rfl, (Tm.neCall_den ρ _ _).2 ⟨rfl, by
+    exact ⟨_, ⟨(p1, y), ⟨⟨p1, rfl, rfl⟩, ⟨y, rfl, (Tm.nonEmptyCall_den ρ _ _).2 ⟨rfl, by
       cases y with
       | nil => exact absurd hF (Tm.fold1Of_nil ρ w S _)
       | cons _ _ => simp⟩⟩⟩, rfl⟩,

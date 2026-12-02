@@ -647,16 +647,16 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
       cases o <;> simpa only [ValsB.pack] using h
     have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩
     exact congrArg (Obj.setRd B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
-  | o, .ne B, _, x, y, h, _, wx, hall, i, hi => by
+  | o, .nonEmpty B, _, x, y, h, _, wx, hall, i, hi => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
       cases o <;> simpa only [ValsB.pack] using h
     have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩
-    exact congrArg (Obj.neRd B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
+    exact congrArg (Obj.nonEmptyRd B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
   | _, .one, _, _, _, _, _, _, _, _, _ => rfl
-termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .ne _ then 1 else 0)
+termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .nonEmpty _ then 1 else 0)
 decreasing_by
   all_goals simp_wf
-  all_goals (try split) <;> simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec, Obj.ne.sizeOf_spec] <;> omega
+  all_goals (try split) <;> simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec, Obj.nonEmpty.sizeOf_spec] <;> omega
 
 /-- **`ValsB.pack` keeps `ValsB.WFOn`**: a cut payload (`o = false`, every row owned) is the input's gathered and
 packed, laid out by `Vals.cells` over the EXPAND of the cells' own widths, each at most `m` (`cellSpan_width`,
@@ -770,7 +770,7 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     simp only [ValsB.row] at hr
     rw [hr]
     exact hx.2.2.2.2 i hi
-  | o, .ne B, _, x, y, h, _, hx, hall => by
+  | o, .nonEmpty B, _, x, y, h, _, hx, hall => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
       cases o <;> simpa only [ValsB.pack] using h
     have wx : ValsB.WFOn (A := .arr B) x _ := ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1⟩
@@ -782,10 +782,10 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     simp only [ValsB.row] at hr
     rw [hr]
     exact hx.2.2.2.2 i hi
-termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .ne _ then 1 else 0)
+termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .nonEmpty _ then 1 else 0)
 decreasing_by
   all_goals simp_wf
-  all_goals (try split) <;> simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec, Obj.ne.sizeOf_spec] <;> omega
+  all_goals (try split) <;> simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec, Obj.nonEmpty.sizeOf_spec] <;> omega
 
 /-- **`Tab.pack` keeps `Tab.WF`** (`ValsB.pack_wf` on both sides). -/
 theorem Tab.pack_wf {R t : Tab A B} (h : R.pack = .ok t) (hR : R.WF) : t.WF := by

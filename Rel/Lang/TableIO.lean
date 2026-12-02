@@ -146,7 +146,7 @@ def _root_.Rel.ValsB.Shape : {o : Bool} → {A : Obj} → {n : USize} → ValsB 
       (ColB.bound lo i).toInt ≤ (ColB.bound hi i).toInt ∧ (ColB.bound hi i).toInt ≤ (m.toNat : Int)) ∧
       Lang.PF.WFOn f fun _ => True
   | _, .prod _ _, _, x => ValsB.Shape x.1 ∧ ValsB.Shape x.2
-  | _, .arr _, _, ⟨m, lo, hi, f⟩ | _, .set _, _, ⟨m, lo, hi, f⟩ | _, .ne _, _, ⟨m, lo, hi, f⟩ => (∀ i, 0 ≤ (ColB.bound lo i).toInt ∧
+  | _, .arr _, _, ⟨m, lo, hi, f⟩ | _, .set _, _, ⟨m, lo, hi, f⟩ | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩ => (∀ i, 0 ≤ (ColB.bound lo i).toInt ∧
       (ColB.bound lo i).toInt ≤ (ColB.bound hi i).toInt ∧ (ColB.bound hi i).toInt ≤ (m.toNat : Int)) ∧
       ValsB.WFOn f fun _ => True
   | _, .sum a b, _, s => sumShapeOf (fun x => ValsB.Shape (o := true) (A := a) x)
@@ -217,11 +217,11 @@ theorem checkSet_ok {dir p : String} {b : Obj} {o : Bool} {n m : USize} {own : A
   | some j => simp only [hc] at h; exact (io_throw_ne h).elim
   | none => simpa [hi'] using List.find?_eq_none.1 hc i (List.mem_finRange i)
 
-/-- `checkNe` that returned found every cell `own` owns non-empty. -/
-theorem checkNe_ok {dir p : String} {b : Obj} {o : Bool} {n m : USize} {own : Array Bool} {lo hi : ColB o .i64 n}
-    {e : ValsB false b m} {u : PUnit} {s s' : Void IO.RealWorld} (h : checkNe dir p own lo hi e s = .ok u s')
+/-- `checkNonEmpty` that returned found every cell `own` owns non-empty. -/
+theorem checkNonEmpty_ok {dir p : String} {b : Obj} {o : Bool} {n m : USize} {own : Array Bool} {lo hi : ColB o .i64 n}
+    {e : ValsB false b m} {u : PUnit} {s s' : Void IO.RealWorld} (h : checkNonEmpty dir p own lo hi e s = .ok u s')
     (i : Fin n.toNat) (hi' : own.getD i.1 true = true) : sliceRows lo hi i (ValsB.row e) ≠ [] := by
-  unfold checkNe at h
+  unfold checkNonEmpty at h
   cases hc : (List.finRange n.toNat).find? fun i =>
       own.getD i.1 true && (sliceRows lo hi i (ValsB.row e)).isEmpty with
   | some j => simp only [hc] at h; exact (io_throw_ne h).elim
@@ -297,12 +297,12 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_bound hl hp, ColB.get_bound hh hp]; exact hS.1 i, hS.2,
       fun i hp => checkSet_ok h i ((hP i).1 hp)⟩
-  | _, .ne b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
+  | _, .nonEmpty b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_bound hl hp, ColB.get_bound hh hp]; exact hS.1 i, hS.2,
-      fun i hp => checkNe_ok h i ((hP i).1 hp)⟩
+      fun i hp => checkNonEmpty_ok h i ((hP i).1 hp)⟩
   | _, .sum a b, n, p, own, s, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     simp only [ValsB.Shape] at hS
@@ -416,7 +416,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, h2'⟩, fun ho => absurd ho (by simp)⟩
-  | o, .ne b, dir, p, s, s', r, h => by
+  | o, .nonEmpty b, dir, p, s, s', r, h => by
     rw [readValsB] at h
     obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨⟨fe, m, e⟩, s2, h2, h⟩ := io_bind_ok h
@@ -427,7 +427,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     · simp only [Bool.false_eq_true, ↓reduceIte] at h
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
-      exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkNe_ok h5 i (by simp)⟩⟩
+      exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkNonEmpty_ok h5 i (by simp)⟩⟩
     · simp only [↓reduceIte] at h
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this

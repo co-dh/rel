@@ -401,14 +401,14 @@ abbrev Tm.lpMap {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') : Tm (.sum A (.pro
   .join (.comp (.conv .inl) (.comp R .inl)) (.comp (.conv .inr) (.comp (.pair (.comp .outl R) (.comp .outr S)) .inr))
 
 /-- `F(𝟙,S) = 𝟙 + (𝟙×S)`. -/
-abbrev Tm.neMap {A B C : Obj} (S : Tm B C) : Tm (.sum A (.prod A B)) (.sum A (.prod A C)) :=
+abbrev Tm.nonEmptyMap {A B C : Obj} (S : Tm B C) : Tm (.sum A (.prod A B)) (.sum A (.prod A C)) :=
   Tm.lpMap (Tm.id : Tm A A) S
 
-/-- **`neLaxF`**, B&dM lax fold fusion on `fix(NE(A))`: `NE(𝟙,T) h ⊑ k T ⟹ ⦇h⦈ ⊑ ⦇k⦈ T`, `⦇h⦈ = fold1(inl h, inr h)` as
-    the program elaborates a one-argument fold on the `ne` view: `Tm.neLax_den` at `[inl h, inr h] = h`. -/
-theorem Tm.neLaxFold_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
+/-- **`nonEmptyLaxF`**, B&dM lax fold fusion on `fix(NE(A))`: `NE(𝟙,T) h ⊑ k T ⟹ ⦇h⦈ ⊑ ⦇k⦈ T`, `⦇h⦈ = fold1(inl h, inr h)` as
+    the program elaborates a one-argument fold on the `nonEmpty` view: `Tm.nonEmptyLax_den` at `[inl h, inr h] = h`. -/
+theorem Tm.nonEmptyLaxFold_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
     {h : Tm (.sum A (.prod A B)) B} {k : Tm (.sum A (.prod A B')) B'} {T : Tm B' B} (ρ : Val)
-    (hh : (Tm.comp (Tm.neMap (A := A) T) h).den ρ ⊑ (Tm.comp k T).den ρ) :
+    (hh : (Tm.comp (Tm.nonEmptyMap (A := A) T) h).den ρ ⊑ (Tm.comp k T).den ρ) :
     (Tm.fold1Call n nv os (.comp .inl h) (.comp .inr h)).den ρ ⊑
       (Tm.comp (Tm.fold1Call n' nv' os' (.comp .inl k) (.comp .inr k)) T).den ρ := by
   have eta : ∀ {C : Obj} (g : Tm (.sum A (.prod A C)) C),
@@ -417,7 +417,7 @@ theorem Tm.neLaxFold_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean
     funext x y
     rcases x with a | p <;>
       simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
-  refine Tm.neLax_den ρ ?_
+  refine Tm.nonEmptyLax_den ρ ?_
   change Tm.den ρ _ ≫ Tm.den ρ _ ⊑ Tm.den ρ _ ≫ Tm.den ρ _
   rw [eta h, eta k]
   exact hh
@@ -588,15 +588,15 @@ theorem Tm.alImageLift_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os
   dsimp only
   rw [Tm.mapRow_den, Tm.mapRow_den, Tm.den_comp_eq, Tm.den_comp_eq, Tm.alImage_den]
 
-/-- `(R×N(R)) (𝟙×ne) cons = (𝟙×ne) cons N(R)`: `cons` is natural and `N(R)` keeps a list non-empty. -/
-theorem Tm.consNe_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ : Val) :
+/-- `(R×N(R)) (𝟙×nonEmpty) cons = (𝟙×nonEmpty) cons N(R)`: `cons` is natural and `N(R)` keeps a list non-empty. -/
+theorem Tm.consNonEmpty_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ : Val) :
     Tm.den ρ ((((Tm.outl.comp R).pair (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R))).comp
-      ((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.neCall A' os')))).comp
+      ((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.nonEmptyCall A' os')))).comp
         (Tm.prim (rowOf "cons") : Tm (.prod A' (.arr A')) (.arr A'))) =
-    Tm.den ρ ((((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.neCall A os))).comp
+    Tm.den ρ ((((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.nonEmptyCall A os))).comp
         (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))).comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)) := by
   have e : ∀ {X : Obj} {o : List Obj} (p : Obj.El (.prod X (.arr X))) z,
-      (((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.neCall X o))).comp
+      (((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.nonEmptyCall X o))).comp
         (Tm.prim (rowOf "cons") : Tm (.prod X (.arr X)) (.arr X))).den ρ p z ↔ z = p.1 :: p.2 ∧ 0 < p.2.length := by
     intro X o p z
     have := alTm_inr ρ (os := o) p.1 p.2 z
@@ -628,8 +628,8 @@ theorem Tm.consNe_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ : Val) 
     being non-empty makes every tail of the set non-empty, and `P(α)` has an image for each candidate. -/
 theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os os₁ os₂ : List Obj}
     {R : Tm (.arr A) (.arr A)} (ρ : Val)
-    (hmono : Core.Rel.le (Tm.den ρ (Tm.neMap (A := A) R)) (Tm.den ρ (((alTm A os₁).comp R).comp (alConvTm A os₁)))) :
-    Core.Rel.le (Tm.den ρ ((Tm.neMap (A := A) (Tm.est (pairTest R)).fromSet).comp (alTm A os₁)))
+    (hmono : Core.Rel.le (Tm.den ρ (Tm.nonEmptyMap (A := A) R)) (Tm.den ρ (((alTm A os₁).comp R).comp (alConvTm A os₁)))) :
+    Core.Rel.le (Tm.den ρ ((Tm.nonEmptyMap (A := A) (Tm.est (pairTest R)).fromSet).comp (alTm A os₁)))
       (Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.arr A))).lam.toSet).comp
         (Tm.pCall k c cv os (alTm A os₂))).comp (Tm.prim elemsRow)).comp (Tm.est (pairTest R)))) := by
   have hR : ∀ (a : A.El) (m x : List A.El), R.den ρ m x → 0 < x.length ∧ R.den ρ (a :: m) (a :: x) := by

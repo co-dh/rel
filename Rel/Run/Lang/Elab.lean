@@ -148,7 +148,7 @@ def oexpOf : Obj → OExp × List Rel.QAtomicType
   -- no surface syntax for `μ(F)` until FIXF-8 (`μ( )`), and no column until FIXF-7
   | .fix _ => (.name {} "μ", [])
   | .set a => let (x, s) := oexpOf a; (.app {} "P" [x], s)
-  | .ne a => let (x, s) := oexpOf a; (.app {} "L⁺" [x], s)
+  | .nonEmpty a => let (x, s) := oexpOf a; (.app {} "L⁺" [x], s)
 
 /-- The bits of the float of `w` bytes nearest `±m·10^e` (`s` false) or `±m·10^(-e)` (`s` true): `OfScientific`,
     the reader of Lean's own float literals; `neg` its sign, so `-0.0` is the negative zero. -/
@@ -341,7 +341,7 @@ def _root_.Rel.Obj.atoms : Obj → List Rel.QAtomicType
   | .arr b => b.atoms
   | .one => []
   | .fix F => F.atoms
-  | .set b | .ne b => b.atoms
+  | .set b | .nonEmpty b => b.atoms
 
 /-- The atoms of the constants of `F`. -/
 def PF.atoms : {b : Bool} → PF Obj b → List Rel.QAtomicType
@@ -373,7 +373,7 @@ def _root_.Rel.Obj.inst (ph : List Rel.QAtomicType) (σ : List Obj) : Obj → Ob
   | .one => .one
   | .fix F => .fix (F.inst ph σ)
   | .set b => .set (b.inst ph σ)
-  | .ne b => .ne (b.inst ph σ)
+  | .nonEmpty b => .nonEmpty (b.inst ph σ)
 
 /-- `F` with `Obj.inst` applied to the objects of its constants. -/
 def PF.inst (ph : List Rel.QAtomicType) (σ : List Obj) : {b : Bool} → PF Obj b → PF Obj b
@@ -990,13 +990,13 @@ def PF.rows (u : OTy) : {b : Bool} → PF OTy b → List (Nat × Bool)
   | _, .prod f g _ => (f.rows u).flatMap fun (m, p) => (g.rows u).map fun (n, q) => (m + n, p || q)
 
 /-- The three list forms of a declared `fix(F)`: `1 + A×X` (cons), `1 + X×A` (snoc), `A + A×X` (non-empty). -/
-inductive ListView | cons | snoc | ne deriving BEq
+inductive ListView | cons | snoc | nonEmpty deriving BEq
 
 /-- `F` read as one of the three list forms, with its payload `A`; the number of `X` is not read (one position). -/
 def PF.listView (isUnit : OTy → Bool) : PF OTy true → Option (ListView × OTy)
   | .sum e (.prod (.const A) (.X _) _) _ => match e with
     | .one => some (.cons, A)
-    | .const B => if isUnit B then some (.cons, A) else if B == A then some (.ne, A) else Option.none
+    | .const B => if isUnit B then some (.cons, A) else if B == A then some (.nonEmpty, A) else Option.none
     | _ => Option.none
   | .sum e (.prod (.X _) (.const A) _) _ => match e with
     | .one => some (.snoc, A)
@@ -2013,15 +2013,15 @@ def symRank (env : Env) (p : Pos) : M (Option Pre) := do
     let (q, _, _) := (← settle none p [a'] (← df.apply p [a'])).plain; pure (some q)
   | _, _ => pure none
 
-/-- `α` at a declared list view `v`, the prelude's tree: `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×ne) cons]` (design H §2.5).
+/-- `α` at a declared list view `v`, the prelude's tree: `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×nonEmpty) cons]` (design H §2.5).
     Built from the parts, not by `elabE` on the text, which is no subterm of `α`. -/
 def alphaView (env : Env) (p : Pos) (v : ListView) : M Arg := do
   let name (n : String) : M (Pre × OTy × OTy) := match env.def? n with
     | some d => do pure (← settle none p [] (← d.apply p [])).plain
     | none => throw ⟨p, "α on μ(…) needs the prelude; open Rel.Programs.prelude"⟩
   let cons := (← constant env p (.prim "cons") []).plain
-  let (a, sa, ta) ← name (if v == .ne then "τ" else "nil")
-  let (a, ta) ← if v == .ne then do
+  let (a, sa, ta) ← name (if v == .nonEmpty then "τ" else "nil")
+  let (a, ta) ← if v == .nonEmpty then do
     let e ← fresh
     unify p "the target of the singleton" ta (.set e)
     pure (Pre.compFuse a (.elems e), OTy.arr e)
@@ -2029,9 +2029,9 @@ def alphaView (env : Env) (p : Pos) (v : ListView) : M Arg := do
   let (b, sb, tb) ← match v with
     | .cons => pure cons
     | .snoc => name "snoc"
-    | .ne => do
+    | .nonEmpty => do
       let (e, s, t) := (← constant env p .id []).plain
-      let (n, s', t') := (← name "ne")
+      let (n, s', t') := (← name "nonEmpty")
       let (c, sc, tc) := cons
       let (x, sx, tx) := (← binary p .prod (e, s, t) (n, s', t')).plain
       unify p "the source of the right factor of a composition" sc tx
@@ -2072,7 +2072,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       | _ => pure none
     if args.isEmpty then do
       let r ← constant env p o objs rk (cmpTest env p o)
-      -- `α` at a declared list view is the tree `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×ne) cons]` (design H §2.5): the
+      -- `α` at a declared list view is the tree `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×nonEmpty) cons]` (design H §2.5): the
       -- fix is only the declaration, its objects the arrays', so `build` sees `fix F` only for a non-list `F`
       if let (.alpha, .rel _ s t) := (o, r) then
         if let .fix F := zonk (← Lean.getMCtx) t then
@@ -2195,7 +2195,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       pure (.rel (.junc q r s s') (.sum s s') t)
   | .fold p d r => do
     -- a declared list view fixes the algebra the fold reads (design H §2.2): cons `A×B` (right fold), snoc `B×A`
-    -- (left fold), ne `[w, S]` (the prelude's `fold1`); any other `fix F` is `hylo(α°, h)`
+    -- (left fold), nonEmpty `[w, S]` (the prelude's `fold1`); any other `fix F` is `hylo(α°, h)`
     let view ← match env.foldOver with
       | none => pure none
       | some F => match F.listView (· == env.one) with
@@ -2203,7 +2203,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
         | Option.none => return ← hyloFold env p F (← elabE { env with foldOver := none } none r)
     let env := { env with foldOver := none }
     if view.isSome && d then throw ⟨p, "⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈"⟩
-    if let some (F, .ne, A) := view then
+    if let some (F, .nonEmpty, A) := view then
       let some fold1 := env.def? "fold1"
         | throw ⟨p, "⦇h⦈ on μ(A + A×X) is the prelude fold1(w, S); open Rel.Programs.prelude"⟩
       let (w, S) ← match r with

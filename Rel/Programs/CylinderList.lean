@@ -60,7 +60,7 @@ rel_program cylinderList where
     theorem lamLax(G : D ⟶ A, φ : A ⟶ B, ψ : D ⟶ E, S : E ⟶ B) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamSetLax_den
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(elems est(S)) (elems est(S)) ⊑ union (elems est(S)) by Rel.Lang.Tm.pEst_den
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
-    theorem neLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.neLax_den
+    theorem nonEmptyLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T by Rel.Lang.Tm.nonEmptyLax_den
     -- `recipInter` with `R°° = R`, which the elaborator applies to a written term but not to a citation's argument
     theorem recipMeetConv(R : A ⟶ B, S : B ⟶ A) : (R ∩ S°)° = R° ∩ S by Rel.Lang.Tm.recipMeetConv_den
     theorem meetComm(R : A ⟶ B, S : A ⟶ B) : R ∩ S = S ∩ R by Rel.Lang.Tm.meetComm_den
@@ -173,7 +173,7 @@ rel_program cylinderList where
       zipF N(F(𝟙,S))
 
     -- lax fold fusion with the step `h` whole (`⦇h⦈ = fold1(inl h, inr h)`), so its premise is `fusion`
-    theorem neLaxF(h : F(N(ℕ),B) ⟶ B, k : F(N(ℕ),D) ⟶ D, T : D ⟶ B) if F(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.neLaxFold_den
+    theorem nonEmptyLaxF(h : F(N(ℕ),B) ⟶ B, k : F(N(ℕ),D) ⟶ D, T : D ⟶ B) if F(𝟙, T) h ⊑ k T then fold1(inl h, inr h) ⊑ fold1(inl k, inr k) T by Rel.Lang.Tm.nonEmptyLaxFold_den
     theorem setifyLax(S : A ⟶ B) : N(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
 
     -- `F(R,S) = [R inl, (R×S) inr]`: the junction absorbs `F(T,U)`, then `(R×S)(T×U)` is one product
@@ -193,7 +193,7 @@ rel_program cylinderList where
         = := lpComp(𝟙, U, R, S)
       F(R, U S)
     -- `C(X)` is `F(𝟙,X)` at `A = N(ℕ)`; the fusion calc cites it, because citing `lpCompR(𝟙, …)` inside that calc exceeds the heartbeat budget
-    theorem neComp(A : D ⟶ E, B : E ⟶ G) : C(A) C(B) = C(A B) := calc
+    theorem nonEmptyComp(A : D ⟶ E, B : E ⟶ G) : C(A) C(B) = C(A B) := calc
       C(A) C(B)
         = := lpCompR(𝟙, A, B)
       C(A B)
@@ -265,32 +265,32 @@ rel_program cylinderList where
       Λ(F(𝟙,∋(P(D)))) P(F(R,S))
         := ≜ cp
       cp P(F(R,S))
-    theorem consNe(R : A ⟶ B) : (R×L(R)) (𝟙×ne) cons = (𝟙×ne) cons L(R) by Rel.Lang.Tm.consNe_den
+    theorem consNonEmpty(R : A ⟶ B) : (R×L(R)) (𝟙×nonEmpty) cons = (𝟙×nonEmpty) cons L(R) by Rel.Lang.Tm.consNonEmpty_den
 
-    -- `α = [τ elems, (𝟙×ne) cons]` is natural: the list singleton and `cons` are, and `ne` holds of a list exactly when of its image
+    -- `α = [τ elems, (𝟙×nonEmpty) cons]` is natural: the list singleton and `cons` are, and `nonEmpty` holds of a list exactly when of its image
     theorem alNat(R : A ⟶ B) : F(R, L(R)) al ⊑ al L(R) := calc
       F(R, L(R)) al
         := ≜ al
-      [R inl, (R×L(R)) inr] [τ elems, (𝟙×ne) cons]
-        = := sumMapJunc(R, R×L(R), τ elems, (𝟙×ne) cons)
-      [R τ elems, (R×L(R)) (𝟙×ne) cons]
+      [R inl, (R×L(R)) inr] [τ elems, (𝟙×nonEmpty) cons]
+        = := sumMapJunc(R, R×L(R), τ elems, (𝟙×nonEmpty) cons)
+      [R τ elems, (R×L(R)) (𝟙×nonEmpty) cons]
         = := tauNat(R)
-      [τ elems L(R), (R×L(R)) (𝟙×ne) cons]
-        = := consNe(R)
-      [τ elems L(R), (𝟙×ne) cons L(R)]
-        = := juncComp(τ elems, (𝟙×ne) cons, L(R))
-      [τ elems, (𝟙×ne) cons] L(R)
+      [τ elems L(R), (R×L(R)) (𝟙×nonEmpty) cons]
+        = := consNonEmpty(R)
+      [τ elems L(R), (𝟙×nonEmpty) cons L(R)]
+        = := juncComp(τ elems, (𝟙×nonEmpty) cons, L(R))
+      [τ elems, (𝟙×nonEmpty) cons] L(R)
         := ≜ al
       al L(R)
 
     -- Naturality of the algebra lifts through the power relator.
     theorem pAl(R : A ⟶ B) : P(F(R,L(R))) P(al) ⊑ P(al) P(L(R)) := calc
       P(F(R,L(R))) P(al)
-        = := pComp(F(R,L(R)), [τ elems, (𝟙×ne) cons])
+        = := pComp(F(R,L(R)), [τ elems, (𝟙×nonEmpty) cons])
       P(F(R,L(R)) al)
-        ⊑ := pMono(F(R,L(R)) [τ elems, (𝟙×ne) cons], [τ elems, (𝟙×ne) cons] L(R))
+        ⊑ := pMono(F(R,L(R)) [τ elems, (𝟙×nonEmpty) cons], [τ elems, (𝟙×nonEmpty) cons] L(R))
       P(al L(R))
-        = := pComp([τ elems, (𝟙×ne) cons], L(R))
+        = := pComp([τ elems, (𝟙×nonEmpty) cons], L(R))
       P(al) P(L(R))
 
     -- the left factor of `gen`'s second place is lax natural for every `S`
@@ -355,7 +355,7 @@ rel_program cylinderList where
       F(𝟙, N(elems est(R))) Q
         := ≜ Q
       F(𝟙, N(elems est(R))) F(𝟙, moves trans N(elems est(R))) zipF N(al)
-        = := neComp(N(elems est(R)), moves trans N(elems est(R)))
+        = := nonEmptyComp(N(elems est(R)), moves trans N(elems est(R)))
       F(𝟙, N(elems est(R)) moves trans N(elems est(R))) zipF N(al)
         ⊑ := movesLax(elems est(R))
       F(𝟙, moves P(N(elems est(R))) trans N(elems est(R))) zipF N(al)
@@ -367,7 +367,7 @@ rel_program cylinderList where
       F(𝟙, moves trans N(union elems est(R))) zipF N(al)
         = := Fcomp(union, elems est(R))
       F(𝟙, moves trans N(union) N(elems est(R))) zipF N(al)
-        = := neComp(moves trans N(union), N(elems est(R)))
+        = := nonEmptyComp(moves trans N(union), N(elems est(R)))
       F(𝟙, moves trans N(union)) F(𝟙, N(elems est(R))) zipF N(al)
         ⊑ := zipFLax(elems est(R))
       F(𝟙, moves trans N(union)) zipF N(F(𝟙, elems est(R))) N(al)
@@ -384,7 +384,7 @@ rel_program cylinderList where
       qFold
         := ≜ qFold
       fold1(inl Q, inr Q)
-        ⊑ := neLaxF(Q, gen, N(elems est(R)))
+        ⊑ := nonEmptyLaxF(Q, gen, N(elems est(R)))
       fold1(inl gen, inr gen) N(elems est(R))
         := ≜ genFold
       genFold N(elems est(R))

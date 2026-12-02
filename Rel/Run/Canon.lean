@@ -41,7 +41,7 @@ def ValsB.cols : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Ex
   | _, .prod _ _, _, x => do pure ((← ValsB.cols x.1) ++ (← ValsB.cols x.2))
   | _, .arr _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
   | _, .set _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
-  | _, .ne _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
+  | _, .nonEmpty _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
   | _, .sum a b, _, s => sumColsOf (fun x => ValsB.cols (o := true) (A := a) x)
       (fun y => ValsB.cols (o := true) (A := b) y) (ValsB.view s)
   -- no column: every row of `1` is its one value

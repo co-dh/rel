@@ -367,7 +367,7 @@ def objExpr : Obj → Lean.Expr
   | .one => mkConst ``Rel.Obj.one
   | .fix F => mkApp (mkConst ``Rel.Obj.fix) (pfExpr F)
   | .set b => mkApp (mkConst ``Rel.Obj.set) (objExpr b)
-  | .ne b => mkApp (mkConst ``Rel.Obj.ne) (objExpr b)
+  | .nonEmpty b => mkApp (mkConst ``Rel.Obj.nonEmpty) (objExpr b)
 def pfExpr : {c : Bool} → Rel.Lang.PF Obj c → Lean.Expr
   | _, .one => mkApp (mkConst ``Rel.Lang.PF.one) (mkConst ``Rel.Obj)
   | _, .const A => mkApp2 (mkConst ``Rel.Lang.PF.const) (mkConst ``Rel.Obj) (objExpr A)
@@ -1338,8 +1338,8 @@ def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → Except 
   | _, .fix _, _, _ => throw "a table of a `fix F` side cannot be rebuilt as a term: its column is FIXF-7 (architecture §8.7)"
   | o, .set b, n, ⟨m, lo, hi, p⟩ => do
     pure (g ``Gen.setV #[toExpr o, oE b, uE n, uE m, ← colE o .i64 n lo, ← colE o .i64 n hi, ← valsE false b m p])
-  | o, .ne b, n, ⟨m, lo, hi, p⟩ => do
-    pure (g ``Gen.neV #[toExpr o, oE b, uE n, uE m, ← colE o .i64 n lo, ← colE o .i64 n hi, ← valsE false b m p])
+  | o, .nonEmpty b, n, ⟨m, lo, hi, p⟩ => do
+    pure (g ``Gen.nonEmptyV #[toExpr o, oE b, uE n, uE m, ← colE o .i64 n lo, ← colE o .i64 n hi, ← valsE false b m p])
 
 def relE {A B : Obj} (R : Tab A B) : Except String Lean.Expr := do
   pure (g ``Gen.relV #[oE A, oE B, uE R.n, ← valsE false A R.n R.key, ← valsE false B R.n R.val])
@@ -1352,7 +1352,7 @@ def valsEq : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → (C : O
     decide (n = m) && encEq (ColB.enc lo) (ColB.enc lo') && encEq (ColB.enc hi) (ColB.enc hi') && valsEq b p d q
   | _, .set b, n, ⟨_, lo, hi, p⟩, .set d, m, ⟨_, lo', hi', q⟩ =>
     decide (n = m) && encEq (ColB.enc lo) (ColB.enc lo') && encEq (ColB.enc hi) (ColB.enc hi') && valsEq b p d q
-  | _, .ne b, n, ⟨_, lo, hi, p⟩, .ne d, m, ⟨_, lo', hi', q⟩ =>
+  | _, .nonEmpty b, n, ⟨_, lo, hi, p⟩, .nonEmpty d, m, ⟨_, lo', hi', q⟩ =>
     decide (n = m) && encEq (ColB.enc lo) (ColB.enc lo') && encEq (ColB.enc hi) (ColB.enc hi') && valsEq b p d q
   | _, .sum a b, n, s, .sum c d, m, s' => match s.view, s'.view with
     | .opt (t := t) _ x, .opt (t := u) _ y => decide (t = u) && decide (n = m) && encEq x.1 y.1

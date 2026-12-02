@@ -1402,7 +1402,7 @@ theorem Vals.gather_ok_of_ok {M M' : USize} {ix ix' : Enc} (hi : Enc.Valid M' ix
     obtain ⟨a', ha'⟩ := Vals.gather_ok_of_ok hi hiN x.1 ha hr
     obtain ⟨b', hb'⟩ := Vals.gather_ok_of_ok hi hiN x.2 hb hr
     simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
-  | _, .arr _, _, ⟨c, lo, hi', f⟩, _, h, hr | _, .set _, _, ⟨c, lo, hi', f⟩, _, h, hr | _, .ne _, _, ⟨c, lo, hi', f⟩, _, h, hr => by
+  | _, .arr _, _, ⟨c, lo, hi', f⟩, _, h, hr | _, .set _, _, ⟨c, lo, hi', f⟩, _, h, hr | _, .nonEmpty _, _, ⟨c, lo, hi', f⟩, _, h, hr => by
     simp only [ValsB.gather, bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨a, ha, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨b, hb, -⟩ := h
@@ -1470,7 +1470,7 @@ theorem Vals.gather_ok_of_cols {M : USize} {ix : Enc} (hi : Enc.Valid M ix) (hiN
     obtain ⟨a', ha'⟩ := Vals.gather_ok_of_cols hi hiN x.1 h1 (fun e he => hc e (List.mem_append_left _ he)) hr
     obtain ⟨b', hb'⟩ := Vals.gather_ok_of_cols hi hiN x.2 h2 (fun e he => hc e (List.mem_append_right _ he)) hr
     simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
-  | _, .arr _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr | _, .set _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr | _, .ne _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr => by
+  | _, .arr _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr | _, .set _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr | _, .nonEmpty _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr => by
     simp only [ValsB.cols, bind] at hes
     rw [Except.bind_eq_ok'] at hes; obtain ⟨fs, -, hes⟩ := hes
     simp only [pure, Except.pure, Except.ok.injEq] at hes; subst hes

@@ -36,9 +36,9 @@ rel_program listFix where
         = := Fcomp(τ elems τ elems, est(S))
       L(τ elems τ elems) L(est(S))
     theorem fold1UP(w : A ⟶ B, S : A×B ⟶ B, X : [A] ⟶ B) if X = (τ elems)°w ∪ (cons°(𝟙×X)S) then X = fold1(w, S) by Rel.Lang.Tm.fold1UP_den
-    theorem fold1Ne(w : A ⟶ B, S : A×B ⟶ B) : ne fold1(w, S) = fold1(w, S) by Rel.Lang.Tm.fold1Ne_den
+    theorem fold1NonEmpty(w : A ⟶ B, S : A×B ⟶ B) : nonEmpty fold1(w, S) = fold1(w, S) by Rel.Lang.Tm.fold1NonEmpty_den
     theorem fold1Tau(w : A ⟶ B, S : A×B ⟶ B) : τ elems fold1(w, S) = w by Rel.Lang.Tm.fold1Tau_den
-    theorem fold1Cons(w : A ⟶ B, S : A×B ⟶ B) : (𝟙×ne) cons fold1(w, S) = (𝟙×fold1(w, S)) S by Rel.Lang.Tm.fold1Cons_den
+    theorem fold1Cons(w : A ⟶ B, S : A×B ⟶ B) : (𝟙×nonEmpty) cons fold1(w, S) = (𝟙×fold1(w, S)) S by Rel.Lang.Tm.fold1Cons_den
     theorem catNat(S : A ⟶ B) : (L(S)×L(S)) cat = cat L(S) by Rel.Lang.Tm.catNat_den
     theorem concatFold : ⦇nil, cat⦈ = concat by Rel.Lang.Tm.concatFold_den
     theorem nilF(S : A ⟶ B) : nil L(S) = nil by Rel.Lang.Tm.fmap_nil_den

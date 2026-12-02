@@ -386,15 +386,15 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
-  | .ne b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
+  | .nonEmpty b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
     obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
     split at hes; · cases hes
     rename_i fs hfs
     cases hes
-    show (Obj.ne b).key (b.neRd (sliceRows lo hi i (ValsB.row f))) <
-      (Obj.ne b).key (b.neRd (sliceRows lo hi i' (ValsB.row f)))
-    simp only [Obj.neRd, dif_pos (ha i hPi), dif_pos (ha i' hPi'), Obj.key]
+    show (Obj.nonEmpty b).key (b.nonEmptyRd (sliceRows lo hi i (ValsB.row f))) <
+      (Obj.nonEmpty b).key (b.nonEmptyRd (sliceRows lo hi i' (ValsB.row f)))
+    simp only [Obj.nonEmptyRd, dif_pos (ha i hPi), dif_pos (ha i' hPi'), Obj.key]
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h

@@ -54,7 +54,7 @@ def Vals.lift : {A : Obj} → {n : USize} → Vals A n → ValsB true A n
   | .prod _ _, _, x => (Vals.lift x.1, Vals.lift x.2)
   | .arr _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
   | .set _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
-  | .ne _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
+  | .nonEmpty _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
   | .sum _ _, _, x => x
   | .one, _, _ => ()
   | .fix _, _, ⟨m, lo, hi, d, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, d, f⟩
@@ -82,7 +82,7 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
   | .prod a b => do pure (← Vals.none a, ← Vals.none b)
   | .arr b => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Vals.none b⟩
   | .set b => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Vals.none b⟩
-  | .ne b => do
+  | .nonEmpty b => do
     let f ← Vals.defaultRow b
     unless ValsB.cellsOk f do throw "non-empty list: malformed default payload"
     pure ⟨1, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, f⟩
@@ -107,7 +107,7 @@ def Vals.zeros : (A : Obj) → (n : USize) → Except String (ValsB true A n)
   | .prod a b, n => do pure (← Vals.zeros a n, ← Vals.zeros b n)
   | .arr b, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Vals.none b⟩
   | .set b, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Vals.none b⟩
-  | .ne b, n => do
+  | .nonEmpty b, n => do
     let f ← Vals.defaultRow b
     unless ValsB.cellsOk f do throw "non-empty list: malformed default payload"
     pure ⟨1, ← Opt.fill .i64 n, ← Opt.fill .i64 n, f⟩
@@ -130,7 +130,7 @@ def Vals.defaultRow : (A : Obj) → Except String (Vals A 1)
   | .prod a b => do pure (← Vals.defaultRow a, ← Vals.defaultRow b)
   | .arr b => do pure ⟨0, ← Arr.zeros .i64 1, ← Arr.zeros .i64 1, ← Vals.none b⟩
   | .set b => do pure ⟨0, ← Arr.zeros .i64 1, ← Arr.zeros .i64 1, ← Vals.none b⟩
-  | .ne b => do pure ⟨1, ← Arr.zeros .i64 1, Arr.ofFn .i64 1 (fun _ => 1), ← Vals.defaultRow b⟩
+  | .nonEmpty b => do pure ⟨1, ← Arr.zeros .i64 1, Arr.ofFn .i64 1 (fun _ => 1), ← Vals.defaultRow b⟩
   | .sum a b => match h : Obj.band a b with
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 1))
     | none => do pure (ValsB.ofGen h (← tagCol 1 false) (Vals.lift (← Vals.defaultRow a)) (← Vals.zeros b 1))
@@ -177,7 +177,7 @@ def Vals.unlift (what : String) : {A : Obj} → {n : USize} → ValsB true A n �
   | .prod _ _, _, x => do pure (← Vals.unlift what x.1, ← Vals.unlift what x.2)
   | .arr _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
   | .set _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
-  | .ne _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
+  | .nonEmpty _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
   | .sum _ _, _, x => pure x
   | .one, _, _ => pure ()
   | .fix _, n, ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, d, f⟩

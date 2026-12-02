@@ -280,7 +280,7 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
   [87–89], [`pCanon` `pEntire` `pClass`], [删除，换成 `theorem pId : P(𝟙) = 𝟙`（prelude 的一行）],
   [84–86], [`pComp` `pMono` `pConv`], [移到 prelude，文字不变],
   [47, 49, 50], [集合值写作数组], [`{…}`（§7）],
-  [68–71, 73, 75–76, 92–143], [`lamLax` `movesLax` `pEst` `transLax` `zipFLax` `neLax` `neComp` 与三个 calc], [保留；`est(R)` 处加 `elems`，`fusion` 第 12 步的 `E(al)` 成为 `P(al)`],
+  [68–71, 73, 75–76, 92–143], [`lamLax` `movesLax` `pEst` `transLax` `zipFLax` `nonEmptyLax` `nonEmptyComp` 与三个 calc], [保留；`est(R)` 处加 `elems`，`fusion` 第 12 步的 `E(al)` 成为 `P(al)`],
 )
 
 == EstPoly 与相邻文件
@@ -292,7 +292,7 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
   [`Tm.pBody` `Tm.pCall` `pBody_den` `pCallAt_den`], [对象从 `.arr` 改为 `.set`；`.mem` 处成为 `elems ≫ mem`],
   [新 `pDen_id`、`Tm.pId_den`、`Tm.pMap_den`], [`pDen 𝟙 = 𝟙`（`set_ext`）；`pMap`（§5）],
   [`Tm.pCanon_den` `Tm.pEntire_den` `Tm.pClass_den`（666–716）、`Tm.transSet_den`（427）], [删除（各只有程序里的一处使用）],
-  [`Tm.pEst_den` `Tm.transLax_den` `Tm.movesLaxP_den` `Tm.setifyLaxP_den` `Tm.zipFLax_den` `Tm.neLaxFold_den`、`Tm.lamLax_den` `Tm.alpha713_den`（`Laws/Cylinder.lean`）],
+  [`Tm.pEst_den` `Tm.transLax_den` `Tm.movesLaxP_den` `Tm.setifyLaxP_den` `Tm.zipFLax_den` `Tm.nonEmptyLaxFold_den`、`Tm.lamLax_den` `Tm.alpha713_den`（`Laws/Cylinder.lean`）],
     [重新陈述在 `.set` 上；证明经 `elemsDen` 回到现有的 list 论证（`lamDen_iff`、`TransCols`）],
   [`Tm.setify_den`], [`setify` 的含义成为 `lamDen memDen ≫ elemsDen°`],
   [`Rel/Lang/TestFixObj.lean` 的 `objRelator`], [同一个 `obj P(A) = [A]`，一并迁移],

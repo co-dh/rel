@@ -193,7 +193,7 @@ theorem Vals.regVals_lift : ∀ {A : Obj} {n : USize} (x : Vals A n), (Vals.lift
     simp only [Vals.lift, ValsB.regVals, Vals.regVals_lift x.1, Vals.regVals_lift x.2]
   | .arr _, _, ⟨_, _, _, _⟩
   | .set _, _, ⟨_, _, _, _⟩ => rfl
-  | .ne _, _, ⟨_, _, _, _⟩ => rfl
+  | .nonEmpty _, _, ⟨_, _, _, _⟩ => rfl
   | .sum _ _, _, _ => rfl
   | .one, _, _ => rfl
   | .fix _, _, _ => rfl
@@ -231,7 +231,7 @@ theorem noneB_builds {fg : Array Fun × Array Fun} {z : Nat} (A : Obj) :
     rw [Cols.regs_append, List.mapM_append, ← Array.append_assoc, mapM_get_app hr, Array.append_assoc, hr2]
     rfl
   | .set _
-  | .ne _ =>
+  | .nonEmpty _ =>
     intro c0 p rs x kk out hA
     exact hA.elim
   | .arr b =>
@@ -396,7 +396,7 @@ theorem Grows.defaultColsB : {o : Bool} → (A : Obj) → {n : USize} → (x : V
   | _, .atom _, _, _, _ => (Grows.lit _).bind fun _ => Grows.pure _
   | _, .prod a b, _, x, _ =>
     (Grows.defaultColsB a x.1 _).bind fun _ => (Grows.defaultColsB b x.2 _).bind fun _ => Grows.pure _
-  | _, .arr b, _, ⟨_, _, _, f⟩, _ | _, .set b, _, ⟨_, _, _, f⟩, _ | _, .ne b, _, ⟨_, _, _, f⟩, _ =>
+  | _, .arr b, _, ⟨_, _, _, f⟩, _ | _, .set b, _, ⟨_, _, _, f⟩, _ | _, .nonEmpty b, _, ⟨_, _, _, f⟩, _ =>
     (Grows.lit _).bind fun _ => (Grows.lit _).bind fun _ => (Grows.lit _).bind fun _ =>
       (Grows.defaultColsB b f _).bind fun _ => Grows.pure _
   | _, .sum a b, _, x, _ => by
@@ -418,7 +418,7 @@ theorem Grows.noneB (z : Nat) (A : Obj) : ∀ p, Grows (Plan.noneB z A p) := by
     intro p; unfold Plan.noneB
     exact (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
       (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.noneB z b _).bind fun _ => Grows.pure _
-  | .ne b =>
+  | .nonEmpty b =>
     intro p; unfold Plan.noneB
     split
     · exact Grows.throw _
@@ -454,7 +454,7 @@ theorem Typed.defaultColsB {m : Nat} : {o : Bool} → (A : Obj) → {n : USize} 
       Typed.pure fun c hc => by
         rw [Cols.regs_append] at hc
         exact (List.mem_append.1 hc).elim (hl _) (hr _)
-  | _, .arr b, _, ⟨_, _, _, f⟩, _ | _, .set b, _, ⟨_, _, _, f⟩, _ | _, .ne b, _, ⟨_, _, _, f⟩, _ =>
+  | _, .arr b, _, ⟨_, _, _, f⟩, _ | _, .set b, _, ⟨_, _, _, f⟩, _ | _, .nonEmpty b, _, ⟨_, _, _, f⟩, _ =>
     (Typed.lit _).bind fun _ hk => (Typed.lit _).bind fun _ hlo => (Typed.lit _).bind fun _ hhi =>
       (Typed.defaultColsB b f _).bind fun _ hf => Typed.pure fun a ha => by
         simp only [Cols.regs, Col.regs, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at ha
@@ -486,7 +486,7 @@ theorem Typed.noneB {m z : Nat} (hz : m ≤ z) (A : Obj) :
       (Typed.mapB hz hc hc).bind fun hi hhi => (Typed.noneB hz b _).bind fun f hf => Typed.pure fun a ha => by
         simp only [Cols.regs, Col.regs, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at ha
         rcases ha with (rfl | rfl | rfl) | ha <;> first | exact hz | exact hlo | exact hhi | exact hf _ ha
-  | .ne b =>
+  | .nonEmpty b =>
     intro p; unfold Plan.noneB
     split
     · exact Typed.throw _
@@ -532,7 +532,7 @@ theorem Typed.repath {m : Nat} (A : Obj) :
       (Typed.repath b _ _ (hcs.sub fun c hc => List.mem_of_mem_drop hc)).bind fun y hy => Typed.pure fun r hr => by
         rw [Cols.regs_append] at hr
         rcases List.mem_append.1 hr with hr | hr <;> first | exact hx r hr | exact hy r hr
-  | .arr b | .set b | .ne b =>
+  | .arr b | .set b | .nonEmpty b =>
     intro pre cs hcs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Typed.throw _ | skip
@@ -574,7 +574,7 @@ theorem Grows.repath (A : Obj) : ∀ (pre : String) (cs : Cols), Grows (Plan.rep
   | .prod a b =>
     intro pre cs; simp only [Plan.repath]
     exact (Grows.repath a _ _).bind fun _ => (Grows.repath b _ _).bind fun _ => Grows.pure _
-  | .arr b | .set b | .ne b =>
+  | .arr b | .set b | .nonEmpty b =>
     intro pre cs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Grows.throw _ | exact (Grows.repath b _ _).bind fun _ => Grows.pure _

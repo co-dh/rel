@@ -102,9 +102,9 @@ rel_program fixFoldRight where
     obj L(A, X) = 1 + (A×X)
     sR' : μ(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈ʳ
 
--- LF-6c: `α` at a declared view is the tree `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×ne) cons]`; `α° α` elaborates in each view
--- (§2.5: `𝟙` on the lists, `ne` on the non-empty ones). The converse's leaves (`nil°`, `τ°`) are closed with their
--- source's universe (`closeLeaves`), so the values run: on a list `x`, `x α° α = x`, on a `ne` list it is `x ne`.
+-- LF-6c: `α` at a declared view is the tree `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×nonEmpty) cons]`; `α° α` elaborates in each view
+-- (§2.5: `𝟙` on the lists, `nonEmpty` on the non-empty ones). The converse's leaves (`nil°`, `τ°`) are closed with their
+-- source's universe (`closeLeaves`), so the values run: on a list `x`, `x α° α = x`, in the `nonEmpty` view it is `x nonEmpty`.
 open Rel.Programs.prelude in
 rel_program fixAlpha where
     obj N = 0…2
@@ -121,7 +121,7 @@ rel_program fixAlpha where
     x : K ⟶ [N] ≜ {(a,1 2)} ∪ ({(b,∗)} nil) ∪ ({(c,2)} τ)
     test x aL = x
     test x aR = x
-    test x aN = x ne
+    test x aN = x nonEmpty
 
 -- FIXF-10a: `α` at a non-list `fix F` runs on the Lean path (`Tab.alpha`): the naturals' successor, one tree per row
 open Rel.Programs.prelude in

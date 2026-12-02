@@ -77,7 +77,7 @@ def ValsB.treeCheck : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n �
   | _, .prod _ _, _, x, P => do ValsB.treeCheck x.1 P; ValsB.treeCheck x.2 P
   | _, .arr _, _, ⟨_, _, _, f⟩, _ => ValsB.treeCheck f fun _ => true
   | _, .set _, _, ⟨_, _, _, f⟩, _ => ValsB.treeCheck f fun _ => true
-  | _, .ne _, _, ⟨_, _, _, f⟩, _ => ValsB.treeCheck f fun _ => true
+  | _, .nonEmpty _, _, ⟨_, _, _, f⟩, _ => ValsB.treeCheck f fun _ => true
   | _, .sum a b, _, s, P => sumTreeOf (fun x P => ValsB.treeCheck (o := true) (A := a) x P)
       (fun y P => ValsB.treeCheck (o := true) (A := b) y P) P (ValsB.view s)
   | _, .one, _, _, _ => pure ()

@@ -757,7 +757,7 @@ def cols : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → String �
   -- a set is stored as its ascending array: the columns of `arr b`
   | _, .set b, _, ⟨_, lo, hi, f⟩, p =>
     [(p ++ ".lo", .inr ⟨_, _, ColB.toOpt lo⟩), (p ++ ".hi", .inr ⟨_, _, ColB.toOpt hi⟩)] ++ cols b f (p ++ ".e")
-  | _, .ne b, _, ⟨_, lo, hi, f⟩, p =>
+  | _, .nonEmpty b, _, ⟨_, lo, hi, f⟩, p =>
     [(p ++ ".lo", .inr ⟨_, _, ColB.toOpt lo⟩), (p ++ ".hi", .inr ⟨_, _, ColB.toOpt hi⟩)] ++ cols b f (p ++ ".e")
 
 /-- `Db.ownNParts`'s kind of a side of `1`: the header's count, no part. -/

@@ -744,7 +744,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
   [Bool], [`1 + 1`], [`[true, false]`], [`not = ⦇false, true⦈`；`even = ⦇true, not⦈`（在 Nat 上）],
   [snoc list], [`1 + X×A`（`μ(1+X×A)`，snoc 视图）], [`[nil, snoc]`], [今天的 `fold`：`⦇e,S⦈`],
   [cons list], [`1 + A×X`（`μ(1+A×X)` 即 `[A]`，cons 视图）], [`[nil, cons]`], [今天的 `foldr`：`length = ⦇zero, π₂ succ⦈ʳ`],
-  [非空 list `[A]⁺`], [`A + A×X`], [`[τ, (𝟙×ne) cons]`（载体上；`ne ≜ dom(at(0))`）], [`fold1(w, S) = ⦇w,S⦈`；见 `list-as-fix.zh.typ`],
+  [非空 list `[A]⁺`], [`A + A×X`], [`[τ, (𝟙×nonEmpty) cons]`（载体上；`nonEmpty ≜ dom(at(0))`）], [`fold1(w, S) = ⦇w,S⦈`；见 `list-as-fix.zh.typ`],
   [tip tree], [`A + X×X`], [`[tip, bin]`], [],
   [node tree], [`1 + X×A×X`], [`[null, node]`], [`Quicksort` 的 `hylo(c, [nil, join])` 的中间结构],
   [forest], [`1 + A×X×X`], [`[nil, cons]`], [`cons(a, 子节点的 forest, 其余兄弟的 forest)`；rose tree 是积 `A × μ(1 + A×X×X)`（根的 `A` 配子节点的 forest）],

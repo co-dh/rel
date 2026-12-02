@@ -33,7 +33,7 @@ def colRegs (t : QAtomicType) (kind : UInt8) (count : Nat) (bs : Array Nat) : Bl
 def objLeaves : Obj → String → List (String × Option QAtomicType)
   | .atom t, p => [(p, some t)]
   | .prod a b, p => objLeaves a (p ++ ".1") ++ objLeaves b (p ++ ".2")
-  | .arr b, p | .set b, p | .ne b, p => [(p ++ ".lo", some .i64), (p ++ ".hi", some .i64)] ++ objLeaves b (p ++ ".e")
+  | .arr b, p | .set b, p | .nonEmpty b, p => [(p ++ ".lo", some .i64), (p ++ ".hi", some .i64)] ++ objLeaves b (p ++ ".e")
   -- the one representation function of a sum side, chosen by the object: in-band (`Obj.band`) it is one nullable column
   | .sum a b, p => match Obj.band a b with
     | some t => [(p, some t)]
@@ -907,7 +907,7 @@ def repath (A : Obj) (pre : String) (cs : Cols) : Bld Cols := match A, cs with
   | .atom _, [.atom _ t e] => pure [.atom pre t e]
   | .prod a b, cs => return (← repath a (pre ++ ".1") (cs.take (objWidth a))) ++
       (← repath b (pre ++ ".2") (cs.drop (objWidth a)))
-  | .arr b, [.arr _ m lo hi f] | .set b, [.arr _ m lo hi f] | .ne b, [.arr _ m lo hi f] => return [.arr pre m lo hi (← repath b (pre ++ ".e") f)]
+  | .arr b, [.arr _ m lo hi f] | .set b, [.arr _ m lo hi f] | .nonEmpty b, [.arr _ m lo hi f] => return [.arr pre m lo hi (← repath b (pre ++ ".e") f)]
   | .one, [] => pure []
   -- a `fix F` side has no column yet (FIXF-7), as `ColsOf`: renaming no column is the identity
   | .fix _, [] => pure []
@@ -936,7 +936,7 @@ def defaultColsB : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → 
   | _, .prod a b, _, x, p =>
     return (← defaultColsB a x.1 (p ++ ".1")) ++ (← defaultColsB b x.2 (p ++ ".2"))
   | _, .arr b, _, ⟨k, lo, hi, f⟩, p | _, .set b, _, ⟨k, lo, hi, f⟩, p
-  | _, .ne b, _, ⟨k, lo, hi, f⟩, p =>
+  | _, .nonEmpty b, _, ⟨k, lo, hi, f⟩, p =>
     return [.arr p (← lit (.size k)) (← lit (Reg.put (ColB.enc lo))) (← lit (Reg.put (ColB.enc hi)))
       (← defaultColsB b f (p ++ ".e"))]
   | _, .sum a b, _, x, p => match x.view with
@@ -954,7 +954,7 @@ def noneB (z : Nat) (A : Obj) (p : String := "") : Bld Cols := match A with
   | .arr b | .set b => do
     let c ← wordsB z 0
     return [.arr p z (← mapB .add z c c) (← mapB .add z c c) (← noneB z b (p ++ ".e"))]
-  | .ne b => match Vals.defaultRow b with
+  | .nonEmpty b => match Vals.defaultRow b with
     | .error e => throw e
     | .ok f => do
       let c ← wordsB z 0
@@ -985,7 +985,7 @@ def zerosB (n : Nat) (A : Obj) (p : String) : Bld Cols := match A with
   | .arr b | .set b => do
     let z ← lit (.size 0)
     return [.arr p z (← nulsB n) (← nulsB n) (← noneB z b (p ++ ".e"))]
-  | .ne b => match Vals.defaultRow b with
+  | .nonEmpty b => match Vals.defaultRow b with
     | .error e => throw e
     | .ok f => return [.arr p (← lit (.size 1)) (← nulsB n) (← nulsB n) (← defaultColsB b f (p ++ ".e"))]
   | .one => return []
@@ -1042,7 +1042,7 @@ def colsAtom (s : Side) (p : String) (t : QAtomicType) : Bld Cols := match s.loo
 def colsOf (A : Obj) (s : Side) (p : String := "") : Bld Cols := match A with
   | .atom t => colsAtom s p t
   | .prod a b => return (← colsOf a s (p ++ ".1")) ++ (← colsOf b s (p ++ ".2"))
-  | .arr b | .set b | .ne b => do
+  | .arr b | .set b | .nonEmpty b => do
     let reg (q : String) (i : Nat) : Option Nat := (s.lookup q).bind (·[i]?)
     let some m := (objCols b (p ++ ".e")).findSome? (reg ·.1 Side.count)
       | throw s!"array `{p}`: no payload column holds a row count register"
@@ -2509,7 +2509,7 @@ def onesOf (n : Bld Nat) : (A : Obj) → Cols → String → Bld (List (String �
   | .one, _, p => return [(p, ← n)]
   | .prod a b, cs, p => return (← onesOf n a (cs.take (objWidth a)) (p ++ ".1")) ++
       (← onesOf n b (cs.drop (objWidth a)) (p ++ ".2"))
-  | .arr b, [.arr _ m _ _ f], p | .set b, [.arr _ m _ _ f], p | .ne b, [.arr _ m _ _ f], p => onesOf (pure m) b f (p ++ ".e")
+  | .arr b, [.arr _ m _ _ f], p | .set b, [.arr _ m _ _ f], p | .nonEmpty b, [.arr _ m _ _ f], p => onesOf (pure m) b f (p ++ ".e")
   | .sum a b, [.sum _ _ x y], p => return (← onesOf n a x (p ++ ".l")) ++ (← onesOf n b y (p ++ ".r"))
   | _, _, _ => pure []
 
@@ -2657,12 +2657,12 @@ def ownCountsB (x : String) (s : Side) (cnt : List (String × Nat)) : (A : Obj) 
   | .atom _, p, n | .one, p, n => sameCount x cnt p n
   | .fix _, _, _ => throw "ownCountsB: the column of a `fix F` side is FIXF-7 (architecture §8.7), not yet laid out"
   | .prod a b, p, n => do ownCountsB x s cnt a (p ++ ".1") n; ownCountsB x s cnt b (p ++ ".2") n
-  | A@(.arr b), p, n | A@(.set b), p, n | A@(.ne b), p, n => do
+  | A@(.arr b), p, n | A@(.set b), p, n | A@(.nonEmpty b), p, n => do
     sameCount x cnt (p ++ ".lo") n; sameCount x cnt (p ++ ".hi") n
     let m ← ownCount x cnt b (p ++ ".e")
     let enc (q : String) := (s.lookup (p ++ q)).bind (·[Side.enc]?)
     let (some lo, some hi) := (enc ".lo", enc ".hi") | throw s!"input `{x}`: array `{p}`: its bounds have no `Enc` register"
-    cellsB x p n m lo hi (A matches .ne _)
+    cellsB x p n m lo hi (A matches .nonEmpty _)
     ownCountsB x s cnt b (p ++ ".e") m
     if A matches .set _ then checkSetB x p b n m lo hi s
   | .sum a b, p, n => match Obj.band a b with
