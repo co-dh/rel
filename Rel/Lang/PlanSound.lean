@@ -3051,25 +3051,38 @@ termination_by A => sizeOf A
 theorem shapeCols_colsOf : ∀ (A : Obj) {p : String} {cs : Cols}, shapeCols A p = some cs → ColsOf A cs
   | .atom t, p, cs, h => by simp only [shapeCols, Option.some.injEq] at h; exact ⟨p, 0, h.symm⟩
   | .prod a b, p, cs, h => by
-    simp only [shapeCols] at h
-    simp only [bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
-    obtain ⟨c1, h1, c2, h2, rfl⟩ := h
-    exact ⟨c1, c2, rfl, shapeCols_colsOf a h1, shapeCols_colsOf b h2⟩
+    cases h1 : shapeCols a (p ++ ".1") with
+    | none => simp [shapeCols, h1] at h
+    | some c1 =>
+      cases h2 : shapeCols b (p ++ ".2") with
+      | none => simp [shapeCols, h1, h2] at h
+      | some c2 =>
+        have e : c1 ++ c2 = cs := by simpa [shapeCols, h1, h2] using h
+        subst cs
+        exact ⟨c1, c2, rfl, shapeCols_colsOf a h1, shapeCols_colsOf b h2⟩
   | .arr b, p, cs, h | .set b, p, cs, h | .nonEmpty b, p, cs, h => by
-    simp only [shapeCols] at h
-    simp only [bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
-    obtain ⟨f, hf, rfl⟩ := h
-    exact ⟨p, 0, 0, 0, f, rfl, shapeCols_colsOf b hf⟩
+    cases hf : shapeCols b (p ++ ".e") with
+    | none => simp [shapeCols, hf] at h
+    | some f =>
+      have e : [.arr p 0 0 0 f] = cs := by simpa [shapeCols, hf] using h
+      subst cs
+      exact ⟨p, 0, 0, 0, f, rfl, shapeCols_colsOf b hf⟩
   | .one, p, cs, h => by simp only [shapeCols, Option.some.injEq] at h; exact h.symm
   | .fix _, p, cs, h => by simp [shapeCols] at h
   | .sum a b, p, cs, h => by
     simp only [ColsOf]
-    simp only [shapeCols] at h
-    split at h <;> rename_i hb <;> simp only [hb]
-    · simp only [Option.some.injEq] at h; exact ⟨p, 0, h.symm⟩
-    · simp only [bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
-      obtain ⟨x, hx, y, hy, rfl⟩ := h
-      exact ⟨p, 0, x, y, rfl, shapeCols_colsOf a hx, shapeCols_colsOf b hy⟩
+    cases hb : Obj.band a b with
+    | some t => exact ⟨p, 0, by simpa [shapeCols, hb] using h.symm⟩
+    | none =>
+      cases hx : shapeCols a (p ++ ".l") with
+      | none => simp [shapeCols, hb, hx] at h
+      | some x =>
+        cases hy : shapeCols b (p ++ ".r") with
+        | none => simp [shapeCols, hb, hx, hy] at h
+        | some y =>
+          have e : [.sum p 0 x y] = cs := by simpa [shapeCols, hb, hx, hy] using h
+          subst cs
+          exact ⟨p, 0, x, y, rfl, shapeCols_colsOf a hx, shapeCols_colsOf b hy⟩
 
 /-- `shapeCols` fails only where `ColsOf` is `False` (a `fix F` side). -/
 theorem shapeCols_of_colsOf : ∀ (A : Obj) {p : String} {c : Cols}, ColsOf A c → ∃ c', shapeCols A p = some c'
@@ -3077,22 +3090,22 @@ theorem shapeCols_of_colsOf : ∀ (A : Obj) {p : String} {c : Cols}, ColsOf A c 
   | .prod a b, p, _, ⟨_, _, _, h1, h2⟩ => by
     obtain ⟨d1, e1⟩ := shapeCols_of_colsOf a (p := p ++ ".1") h1
     obtain ⟨d2, e2⟩ := shapeCols_of_colsOf b (p := p ++ ".2") h2
-    exact ⟨d1 ++ d2, by simp [shapeCols, e1, e2, bind, pure]⟩
+    exact ⟨d1 ++ d2, by simp [shapeCols, e1, e2]⟩
   | .arr b, p, _, ⟨_, _, _, _, _, _, hf⟩ | .set b, p, _, ⟨_, _, _, _, _, _, hf⟩
   | .nonEmpty b, p, _, ⟨_, _, _, _, _, _, hf⟩ => by
     obtain ⟨d, e⟩ := shapeCols_of_colsOf b (p := p ++ ".e") hf
-    exact ⟨_, by simp [shapeCols, e, bind, pure]⟩
+    exact ⟨[.arr p 0 0 0 d], by simp [shapeCols, e]⟩
   | .fix _, _, _, h => h.elim
   | .sum a b, p, _, h => by
     simp only [ColsOf] at h
     cases hb : Obj.band a b with
-    | some t => exact ⟨_, by simp [shapeCols, hb]⟩
+    | some t => exact ⟨[.atom p t 0], by simp [shapeCols, hb]⟩
     | none =>
       simp only [hb] at h
       obtain ⟨_, _, _, _, _, ha, hb'⟩ := h
       obtain ⟨d1, e1⟩ := shapeCols_of_colsOf a (p := p ++ ".l") ha
       obtain ⟨d2, e2⟩ := shapeCols_of_colsOf b (p := p ++ ".r") hb'
-      exact ⟨_, by simp [shapeCols, hb, e1, e2, bind, pure]⟩
+      exact ⟨[.sum p 0 d1 d2], by simp [shapeCols, hb, e1, e2]⟩
 
 /-- `shareB`'s shape is columns of its objects, so a global's table read back in it is a table of `A ⟶ B`, and the
     shape test `Cols.shapeEq cs (U.key ++ U.val)` holds by `ColsOf.shapeEq`. -/
@@ -3468,7 +3481,7 @@ theorem shareB_built {k n : Nat} {A B : Obj} {inl glob : Bld TabB} {shape V : Ta
   simp only [pure_bind, hk]
   change StateT.run _ (is, n, fs, gs) = _
   rw [StateT.run_bind, emit_run]
-  simp only [ok_bind, Array.toList_toArray, hV]
+  simp only [ok_bind, hV]
   rfl
 
 /-- `shareB` at an empty slot `k` whose closed build succeeds: the global filled, then read as in `shareB_built`. -/
@@ -3494,10 +3507,11 @@ theorem shareB_first {k n m : Nat} {A B : Obj} {inl glob : Bld TabB} {shape V : 
     tryCatchThe BErr (b.run st) (fun e => (hd e).run st) from fun _ _ _ => rfl]
   rw [StateT.run_bind, StateT.run_get]
   simp only [pure_bind, StateT.run_bind, liftM, StateT.run_monadLift, monadLift_self, hc, ok_bind, StateT.run_set,
-    StateT.run_get, Slots.fill_self, emit_run, List.size_toArray, Array.toList_toArray, hV, StateT.run_pure]
+    StateT.run_get, Slots.fill_self, emit_run, List.size_toArray, hV, StateT.run_pure]
   simp only [tryCatchThe, MonadExceptOf.tryCatch, Except.tryCatch]
   rfl
 
+omit [FunsClosed I] in
 /-- A closed build that `Builds` its answer runs to the end state `Builds` names, answering as many registers. -/
 theorem Builds.toArray_run {fg fg' : Array Fun × Array Fun} {x : Bld (List Nat)} {v : Array Val}
     (h : Builds abiOf I fg fg' (List.toArray <$> x) #[] v) :
@@ -3511,7 +3525,7 @@ theorem Builds.toArray_run {fg fg' : Array Fun × Array Fun} {x : Bld (List Nat)
     obtain ⟨l, js', n, fs'', gs''⟩ := p
     simp only [Array.size_empty, hx, Functor.map, Except.map, Except.ok.injEq, Prod.mk.injEq] at hr
     obtain ⟨rfl, -, -, rfl, rfl⟩ := hr
-    refine ⟨l, js', n, hx, ?_⟩
+    refine ⟨l, js', n, rfl, ?_⟩
     have := mapM_ok_size (hm "")
     simp at this; omega
 
@@ -3586,12 +3600,14 @@ theorem bldSound_shareB {Γ : Slots} {k : Nat} {A B : Obj} {b : Tm A B} {ρ : Re
       .ok (l', js', n', fs1, gs1) → Slots.Ok Γ (fs1, gs1) → Slots.Ok Γ (fs1, (gs1 ++ Array.replicate (k + 1 - gs1.size)
         default).modify k fun _ => (⟨#[], js'.toList, l'.toArray⟩ : Fun)) := fun _ _ _ hr h1 =>
     .built hI h1 hfo hΓ (hsr (#[], 0, #[], #[])) hr ⟨hG1.1, hG1.2.1, fun _ => trivial⟩ hk1
-  have hgF := hG1.trans (GExt.fill (fg := (fs1, gs1)) (⟨#[], body.toList, l.toArray⟩ : Fun) hk1
-    (hbuilt1 l body n hc))
+  let filled := (fs1, (gs1 ++ Array.replicate (k + 1 - gs1.size) default).modify k
+    fun _ => (⟨#[], body.toList, l.toArray⟩ : Fun))
+  have hgF : GExt (Slots.Ok Γ) (fs, gs) filled :=
+    hG1.trans (GExt.fill (fg := (fs1, gs1)) _ hk1 (hbuilt1 l body n hc))
   obtain ⟨V, hV, hVr, hVk, hVv⟩ := closedB_use hc rs.size
   have hW : TabHolds V X (rs ++ (tabVals X).toArray) := by
     unfold TabHolds; rw [hVr, hl, List.size_toArray]; exact mapM_range_append rs (tabVals X)
-  obtain ⟨fg', hK⟩ := hkk _ V _ hpre hgF o1 (ColsOf.shape A hs.1 hVk) (ColsOf.shape B hs.2 hVv) hW
+  obtain ⟨fg', hK⟩ := hkk filled V _ hpre hgF o1 (ColsOf.shape A hs.1 hVk) (ColsOf.shape B hs.2 hVv) hW
   refine ⟨fg', Builds.congr (b' := do
       let (is, n, fs, gs) ← get
       let (rs, body, _, fs, gs) ← (closedB k shape (tabB [] {} b)).run (#[], 0, fs, gs)
@@ -3602,7 +3618,6 @@ theorem bldSound_shareB {Γ : Slots} {k : Nat} {A B : Obj} {b : Tm A B} {ρ : Re
   · rw [StateT.run_bind, shareB_first hsh hk hc hV]
     simp only [StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift, liftM, monadLift_self, hc,
       ok_bind, pure_bind, emit_run, hl, List.size_toArray]
-    rfl
   · rw [hc] at hr'
     simp only [Except.ok.injEq, Prod.mk.injEq] at hr'
     obtain ⟨rfl, rfl, -⟩ := hr'
@@ -4069,7 +4084,7 @@ theorem argSound_share {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os :
     fun Γ h => ⟨h.1 rfl k hc, h.2⟩
   have g0 : ∀ Γ, VarsGrow Γ [] := fun _ _ _ _ h => by simp at h
   obtain ⟨gb, Tb, bTb⟩ := ib
-  refine ⟨fun Γ h σ _ => ⟨fun D => ?_, fun m D => ?_⟩, fun _ _ _ => Tb ([] : Vars).dem (fun _ _ _ _ => .error "") {},
+  refine ⟨fun Γ h σ _ => ⟨fun D => ?_, fun m D => ?_⟩, fun _ _ _ => Tb (Vars.dem []) (fun _ _ _ _ => .error "") {},
     fun Γ h σ ρ θ R0 _ _ K hok hA hB hK X e => ?_⟩
   · rw [hn]
     exact Grows.shareB (hso Γ h).1 ⟨gb, Tb, bTb⟩ (hso Γ h).2
@@ -4080,7 +4095,15 @@ theorem argSound_share {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os :
       rw [show (Tm.call [] c cv os b).args [] = .call [] c cv os b from rfl, PlanOk] at hok; simpa [hc] using hok
     obtain ⟨w, r, bld⟩ := bldSound_shareB (hso Γ h).1 ⟨gb, Tb, bTb⟩ (hso Γ h).2
       (bTb Γ (hso Γ h).2 [] (Rel.Lang.Val.args [] []) _ #[] (g0 Γ) fun _ _ _ h => by simp at h) hok' hA hB hK X e
-    exact ⟨w, r, fun hR0 hDK hfo hI hkk => by rw [hn]; exact bld (fun h => by simp at h) hDK hfo hI hkk⟩
+    refine ⟨w, r, fun {D rs fg kk out} _ hDK hfo hI hkk => ?_⟩
+    show ∃ fg', Builds abiOf (Slots.Ok Γ) fg fg' (argB σ D A B (.call [] c cv os b) [] >>= kk) rs out
+    rw [hn]
+    exact bld (fun h => by simp at h) hDK hfo hI hkk
+
+/-- A call of a shared slot with no arguments is sound if its body is sound. -/
+theorem nodeSound_share {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (b : Tm A B) {k : Nat}
+    (hc : c.slot? = some k) (ib : NodeSound b) : NodeSound (.call [] c cv os b) :=
+  nodeSound_of_arg (fun σ D => by rw [nodeB]) (argSound_share c cv os b hc ib)
 
 /-- The step child sees the current pair table's range when it runs on demand. -/
 private def foldStepContext {A M V : Obj} (ds : Bool) (P : Tab A M) : Except String (Known M V) :=
@@ -4581,7 +4604,7 @@ local macro "lt_size" : term => `(by simp only [Tm.size]; omega)
 /-- **Every term's plan is sound, given the arms not yet proved** (each a named premise the next units discharge):
     strong induction on the size (`tabB`'s measure), since a spine's relations and a call's body are not its `Tm`
     children; the `𝟘`, variable, `≫`, `∪`, `∩`, `−`, `⟨,⟩`, `°`, division, `ν`, `μ`, `fold`, `foldr`, `arg` and
-    call arms by their `nodeSound_*`/`argSound_*` (a shared call given no relation by `argSound_share`);
+    call arms by their `nodeSound_*`/`argSound_*` (a shared call given no relation by `nodeSound_share`);
     a row's spine by `RowSound`. -/
 theorem nodeSound_of
     (hVal : ∀ {A B : Obj} (R : Tab A B), NodeSound (.val R))
@@ -4643,7 +4666,7 @@ theorem nodeSound_of
     · cases ks with
       | nil =>
         obtain ⟨k, hk⟩ := Option.isSome_iff_exists.1 (by simpa using hs)
-        exact nodeSound_of_arg (fun σ D => by rw [nodeB]) (argSound_share c cv os b hk (ih b lt_size))
+        exact nodeSound_share c cv os b hk (ih b lt_size)
       | cons => simp at hs
     · exact nodeSound_of_arg (fun σ D => by rw [nodeB])
         (argSound_call ks c cv os b [] (ih b lt_size) (fun _ h => nomatch h) fun _ => by simpa using hs)
