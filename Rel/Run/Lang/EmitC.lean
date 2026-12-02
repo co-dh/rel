@@ -2299,12 +2299,24 @@ def loopVar (A B : Obj) (X : TabB) : (A' B' : Obj) → Dom → Bld TabB := fun A
 def sideArg (s : Sides) : (A B : Obj) → Dom → Bld TabB :=
   fun A B _ => return ⟨s.n, ← colsOf A s.key, ← colsOf B s.val⟩
 
-/-- The columns every table `A ⟶ B` has, read off the objects alone: `colsOf` on a side holding each leaf, every register
-    `0`. `shareB` fills its registers from a global's. -/
-def shapeB (A B : Obj) : Bld TabB := do
-  let side (O : Obj) : Side := (objLeaves O "").filterMap fun (p, t) =>
-    t.map fun _ => (p, Array.replicate (max Side.enc Side.count + 1) 0)
-  pure ⟨0, ← colsOf A (side A), ← colsOf B (side B)⟩
+/-- The columns of a side of `A` at the path `p`, read off `A` alone: `colsOf`'s layout with every register `0`, built
+    by structure so an array of an atom-free payload (`.arr .one`, no count register to read) has its column too;
+    `none` only on a `fix F` side, which has no columns (FIXF-7). -/
+def shapeCols : Obj → String → Option Cols
+  | .atom t, p => some [.atom p t 0]
+  | .prod a b, p => do return (← shapeCols a (p ++ ".1")) ++ (← shapeCols b (p ++ ".2"))
+  | .arr b, p | .set b, p | .nonEmpty b, p => do return [.arr p 0 0 0 (← shapeCols b (p ++ ".e"))]
+  | .one, _ => some []
+  | .fix _, _ => none
+  | .sum a b, p => match Obj.band a b with
+    | some t => some [.atom p t 0]
+    | none => do return [.sum p 0 (← shapeCols a (p ++ ".l")) (← shapeCols b (p ++ ".r"))]
+
+/-- The columns every table `A ⟶ B` has (`shapeCols`), every register `0`. `shareB` fills its registers from a
+    global's. -/
+def shapeB (A B : Obj) : Bld TabB := match shapeCols A "", shapeCols B "" with
+  | some k, some v => pure ⟨0, k, v⟩
+  | _, _ => throw "shapeB: a `fix F` side has no columns (FIXF-7, architecture §8.7)"
 
 /-- A slot whose closed build failed with `e`, as `shareB` marks it: no result, two literals (a program's tag global is one),
     so the plan's stats count it and the error is kept. A part that runs on its context's values (`sum°`, `F(R)°`: a

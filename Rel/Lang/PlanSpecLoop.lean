@@ -255,6 +255,46 @@ theorem GExt.fill {fg : Array Fun × Array Fun} {k : Nat} (F : Fun)
   · subst h; exact Or.inl (hk _ (Array.getElem?_eq_getElem hi))
   · exact Or.inr (by rw [Array.getElem?_modify, if_neg h, Array.getElem?_append_left hi]; simp [hi])
 
+/-- **A global holding a closed build's body reads as the build's answer** `v`, under every meaning of a state `fg2`
+    past the build's end `fg1` (`Builds.global`'s use, and every later use of a built slot). -/
+theorem Builds.global_get {fg0 fg1 fg2 : Array Fun × Array Fun} {k n : Nat} {x : Bld (List Nat)} {v : Array Val}
+    {l : List Nat} {js : Array Instr} {fs : Array Sem} {gs : Array (Array Val)}
+    (hx : Builds abi I fg0 fg1 (List.toArray <$> x) #[] v) (hv : v ≠ #[])
+    (hxr : x.run (#[], 0, fg0) = .ok (l, js, n, fg1)) (ha : ∃ a, fg2.1 = fg1.1 ++ a) (hG : GExt I fg1 fg2)
+    (hGk : fg2.2[k]? = some ⟨#[], js.toList, l.toArray⟩) (hE : Env abi fs gs fg2) : gs[k]? = some v := by
+  obtain ⟨F1, G1⟩ := fg1; obtain ⟨F', G'⟩ := fg2
+  obtain ⟨-, -, hx⟩ := hx
+  obtain ⟨js', xs, r, hr, hrun, hm⟩ := hx #[]
+  rw [StateT.run_map] at hr
+  simp only [Array.size_empty, hxr, Functor.map, Except.map, Except.ok.injEq, Prod.mk.injEq, Array.empty_append] at hr
+  obtain ⟨rfl, rfl, -⟩ := hr
+  obtain ⟨a, ha⟩ := ha
+  simp only at ha hGk; subst ha
+  have hne : (⟨#[], js.toList, l.toArray⟩ : Fun).res ≠ #[] := fun h =>
+    hv (Array.eq_empty_of_size_eq_zero ((mapM_ok_size (hm "")).trans (by simpa using congrArg Array.size h)))
+  have hk' : k < G'.size := (Array.getElem?_eq_some_iff.1 hGk).1
+  have hGk' : G'[k] = ⟨#[], js.toList, l.toArray⟩ :=
+    Option.some.inj ((Array.getElem?_eq_getElem hk').symm.trans hGk)
+  obtain ⟨v', hv', fs', hf', hsem⟩ := hE.2 k hk' (by rw [hGk']; exact hne)
+  have hE' : Env abi (fs'.extract 0 F1.size) gs (F1, G1) :=
+    hE.restrict hG (FEnv.extract hf') G1.size (fun i hi hm => absurd hi (by omega)) rfl
+  have hm' := hm "result"
+  rw [Array.empty_append] at hm'
+  have := hsem #[]
+  simp only [hGk', Fun.sem] at this
+  obtain ⟨p, hp, this⟩ := bind_ok this
+  obtain rfl := runB_agree (abi := abi) (fun f g1 g2 (e1 : (fs'.extract 0 F1.size)[f]? = _) e2 => by
+    rw [Array.getElem?_extract] at e1
+    split at e1
+    · rename_i hf; simp at hf; rw [Nat.zero_add] at e1; rw [e1] at e2; cases e2
+      exact ⟨rfl, FEnv.semAgree (FEnv.mono hf') f (by omega) g1 e1⟩
+    · cases e1) (fun g v1 v2 e1 e2 => by
+      rw [Array.getElem?_extract] at e2; split at e2
+      · rw [Nat.zero_add, e1] at e2; exact Option.some.inj e2
+      · cases e2) js.toList #[] #[] _ _ (hrun _ _ hE' #[]) hp
+  simp only [Array.empty_append, hm', ok_bind] at this
+  rw [hv', (Prod.mk.inj (Except.ok.inj (show Except.ok (v, (#[] : Writes)) = _ from this))).1]
+
 /-- **A global's slot** (`shareB`'s step): `x`, built closed (after no register, in a block of its own) answering
     a nonempty `v`, becomes global `k`'s body, then `use`. `use` may read global `k` as `v` under every meaning of plan
     functions and globals extending the ones the step leaves, as `defFun`'s continuation applies its function. Slot `k`
@@ -267,11 +307,12 @@ theorem Builds.global {fg fg1 fg' : Array Fun × Array Fun} {k : Nat} {x : Bld (
     (hI : ∀ rs body n, x.run (#[], 0, fg) = .ok (rs, body, n, fg1) → I fg1 →
       I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ =>
         (⟨#[], body.toList, rs.toArray⟩ : Fun)))
-    (hu : ∀ F : Fun, (∀ fs gs fg2, (∃ a, fg2.1 = fg1.1 ++ a) →
-        GExt I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k (fun _ => F)) fg2 →
-        Env abi fs gs fg2 → gs[k]? = some v) →
-      Builds abi I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ => F) fg' use rs
-        out) :
+    (hu : ∀ (l : List Nat) (js : Array Instr) n, x.run (#[], 0, fg) = .ok (l, js, n, fg1) → l.length = v.size →
+      (∀ fs gs fg2, (∃ a, fg2.1 = fg1.1 ++ a) →
+        GExt I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k
+          (fun _ => (⟨#[], js.toList, l.toArray⟩ : Fun))) fg2 → Env abi fs gs fg2 → gs[k]? = some v) →
+      Builds abi I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ =>
+        (⟨#[], js.toList, l.toArray⟩ : Fun)) fg' use rs out) :
     Builds abi I fg fg' (do
       let (is, n, fs, gs) ← get
       let (rs, body, _, fs, gs) ← x.run (#[], 0, fs, gs)
@@ -298,37 +339,14 @@ theorem Builds.global {fg fg1 fg' : Array Fun × Array Fun} {k : Nat} {x : Bld (
   have hF : ∀ fs gs (fg2 : Array Fun × Array Fun), (∃ a, fg2.1 = F1 ++ a) →
       GExt I (F1, (G1 ++ Array.replicate (k + 1 - G1.size) default).modify k
         (fun _ => (⟨#[], js.toList, l.toArray⟩ : Fun))) fg2 → Env abi fs gs fg2 → gs[k]? = some v := by
-    rintro fs gs ⟨F', G'⟩ ⟨a, ha⟩ hG hE
-    simp only at ha; subst ha
+    intro fs gs fg2 ha hG hE
     have hkG : k < ((G1 ++ Array.replicate (k + 1 - G1.size) default).modify k
         (fun _ => (⟨#[], js.toList, l.toArray⟩ : Fun))).size := by simp; omega
-    have hGk : G'[k]? = some ⟨#[], js.toList, l.toArray⟩ := by
-      rcases hG.2.1 k hkG with e | e
-      · rw [Array.getElem_modify_self] at e; exact absurd e.1 hne
-      · rw [Array.getElem_modify_self] at e; exact e
-    have hk' : k < G'.size := Nat.lt_of_lt_of_le hkG hG.1
-    have hGk' : G'[k] = ⟨#[], js.toList, l.toArray⟩ :=
-      Option.some.inj ((Array.getElem?_eq_getElem hk').symm.trans hGk)
-    obtain ⟨v', hv', fs', hf', hsem⟩ := hE.2 k hk' (by rw [hGk']; exact hne)
-    have hE' : Env abi (fs'.extract 0 F1.size) gs (F1, G1) :=
-      hE.restrict (hfill.trans hG) (FEnv.extract hf') G1.size (fun i hi hm => absurd hi (by omega)) rfl
-    have hm' := hm "result"
-    rw [Array.empty_append] at hm'
-    have := hsem #[]
-    simp only [hGk', Fun.sem] at this
-    obtain ⟨p, hp, this⟩ := bind_ok this
-    obtain rfl := runB_agree (abi := abi) (fun f g1 g2 (e1 : (fs'.extract 0 F1.size)[f]? = _) e2 => by
-      rw [Array.getElem?_extract] at e1
-      split at e1
-      · rename_i hf; simp at hf; rw [Nat.zero_add] at e1; rw [e1] at e2; cases e2
-        exact ⟨rfl, FEnv.semAgree (FEnv.mono hf') f (by omega) g1 e1⟩
-      · cases e1) (fun g v1 v2 e1 e2 => by
-        rw [Array.getElem?_extract] at e2; split at e2
-        · rw [Nat.zero_add, e1] at e2; exact Option.some.inj e2
-        · cases e2) js.toList #[] #[] _ _ (hrun _ _ hE' #[]) hp
-    simp only [Array.empty_append, hm', ok_bind] at this
-    rw [hv', (Prod.mk.inj (Except.ok.inj (show Except.ok (v, (#[] : Writes)) = _ from this))).1]
-  obtain ⟨⟨a2, ha2⟩, hb2, hu'⟩ := hu _ hF
+    refine Builds.global_get ⟨⟨a1, ha1⟩, hb1, hx⟩ hv hxr ha (hfill.trans hG) ?_ hE
+    rcases hG.2.1 k hkG with e | e
+    · rw [Array.getElem_modify_self] at e; exact absurd e.1 hne
+    · rw [Array.getElem_modify_self] at e; exact e
+  obtain ⟨⟨a2, ha2⟩, hb2, hu'⟩ := hu l js _ hxr (by simpa using (mapM_ok_size (hm "")).symm) hF
   simp only at ha1 ha2
   refine ⟨⟨a1 ++ a2, by rw [ha2, ha1, Array.append_assoc]⟩, hb1.trans (hfill.trans hb2), fun is => ?_⟩
   obtain ⟨js2, xs2, r2, hr2, hs2, hm2⟩ := hu' is
