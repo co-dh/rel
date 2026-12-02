@@ -311,6 +311,6 @@ rel_program setSurface where
 
 example : setSurface.enumerate.body = Tm.lam Tm.mem := rfl
 example : setSurface.members.body =
-    Tm.comp (.lam (.comp .mem (.comp (.prim elemsRow) .mem))) (.prim unelemsRow) := rfl
+    Tm.comp (.lam (B := .atom .general) (.comp .mem (.comp (.prim elemsRow) .mem))) (.prim unelemsRow) := rfl
 
 end Rel.Lang.EmbedTest
