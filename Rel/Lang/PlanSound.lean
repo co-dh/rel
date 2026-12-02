@@ -227,6 +227,13 @@ def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
       ((R.dem σ.dem [] true && !S.dem σ.dem [] true) = true → PlanOk σ s S ∧ PlanOk σ (true, true, true) R) ∧
       ((R.dem σ.dem [] true && !S.dem σ.dem [] true) = false → PlanOk σ s R ∧
         (S.dem σ.dem [] true = true → PlanOk σ (true, true, true) S) ∧ (S.dem σ.dem [] true = false → PlanOk σ s S))
+  -- `bothB` again, each operand at a context knowing only a domain: `D`'s, or the first operand's (`domOf`)
+  | σ, s, _, _, .pair R S =>
+      ((R.dem σ.dem [] true && !S.dem σ.dem [] true) = true →
+        PlanOk σ (s.1, false, false) S ∧ PlanOk σ (true, false, false) R) ∧
+      ((R.dem σ.dem [] true && !S.dem σ.dem [] true) = false → PlanOk σ (s.1, false, false) R ∧
+        (S.dem σ.dem [] true = true → PlanOk σ (true, false, false) S) ∧
+        (S.dem σ.dem [] true = false → PlanOk σ (s.1, false, false) S))
   -- a fixed point's body positive in its variable (`Tm.GenHyp`'s condition), so its meaning is monotone there
   | σ, _, A, B, .nu k S b => b.pol true k = true ∧ PlanOk σ .none S ∧
       ∀ X, PlanOk ((k, false, loopVar A B X) :: σ) .none b
@@ -1197,10 +1204,10 @@ theorem ltKeep_total (m : USize) (mn mx bits : Enc) (K : USize) (sel : Enc) (hk 
 
 /-- **The `∩` arm**: `bothB`'s two orders, each `bldSound_sel` at `interB`, `Tab.inter`: where `R` alone runs on
     demand, `S` at `D` then `R` at its `boundOf`, else `R` at `D` then `S` at its `boundOf` where `S` runs on demand,
-    else at `D`. Its premise: `Tab.inter` and both nubs of its left operand succeed on `WF` tables. -/
+    else at `D`. Its premises: `Tab.inter` and both nubs of a `WF` table succeed. -/
 theorem nodeSound_meet {A B : Obj} (R S : Tm A B) (ihR : NodeSound R) (ihS : NodeSound S) (hT : TagOff)
-    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (hrunI : ∀ X Y : Tab A B, X.WF → Y.WF → (∃ U, X.inter Y = .ok U) ∧
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hrunI : ∀ X Y : Tab A B, X.WF → Y.WF → ∃ U, X.inter Y = .ok U)
+    (hnub : ∀ X : Tab A B, X.WF →
       (∃ d : (m : USize) × Vals A m, Vals.nub X.key = .ok d) ∧ ∃ l : (m : USize) × Vals B m, Vals.nub X.val = .ok l) :
     NodeSound (.meet R S) := by
   obtain ⟨gtR, TR, bR⟩ := ihR
@@ -1232,8 +1239,8 @@ theorem nodeSound_meet {A B : Obj} (R S : Tm A B) (ihR : NodeSound R) (ihS : Nod
   cases h : (R.dem σ.dem [] true && !S.dem σ.dem [] true)
   · simp only [h, Bool.false_eq_true, ↓reduceIte]
     exact bldSound_sel _ interB Tab.inter id (fun o => by rw [PlanOk] at o; exact o.2 h) (fun D => hn2 σ D h)
-      (bR σ ρ θ R0 hg hσ) (bS σ ρ θ R0 hg hσ) h63 hrunI (fun hU wX wY => Tab.inter_wf hU wX wY)
-      (fun hU wX wY => Tab.inter_holds hU wX wY) (fun _ _ => Iff.rfl)
+      (bR σ ρ θ R0 hg hσ) (bS σ ρ θ R0 hg hσ) h63 (fun X Y wX wY => ⟨hrunI X Y wX wY, hnub X wX⟩)
+      (fun hU wX wY => Tab.inter_wf hU wX wY) (fun hU wX wY => Tab.inter_holds hU wX wY) (fun _ _ => Iff.rfl)
       (@fun X Y _ _ _ _ _ _ _ hU _ _ c1 c2 d1 d2 h1 h2 ho hk => interB_builds hT h63 A B c1 c2 d1 d2 h1 h2 hU
         (selPre_total X Y).1 (selPre_total X Y).2.1 ltKeep_total ho fun fg4 W ys e1 e2 e3 s1 s2 hW =>
           hk fg4 W ys e1 e2 e3 (ColsOf.shape A c1 s1) (ColsOf.shape B c2 s2) hW)
@@ -1242,15 +1249,216 @@ theorem nodeSound_meet {A B : Obj} (R S : Tm A B) (ihR : NodeSound R) (ihS : Nod
     exact bldSound_sel true (fun s r => interB r s) (fun Y X => X.inter Y) id
       (fun o => by rw [PlanOk] at o; exact ⟨(o.1 h).1, fun _ => (o.1 h).2, fun e => nomatch e⟩)
       (fun D => hn1 σ D h) (bS σ ρ θ R0 hg hσ) (bR σ ρ θ R0 hg hσ) h63
-      (fun X Y wX wY => ⟨(hrunI Y X wY wX).1, (hrunI X X wX wX).2⟩) (fun hU wX wY => Tab.inter_wf hU wY wX)
+      (fun X Y wX wY => ⟨hrunI Y X wY wX, hnub X wX⟩) (fun hU wX wY => Tab.inter_wf hU wY wX)
       (fun hU wX wY x y => (Tab.inter_holds hU wY wX x y).trans and_comm) (fun _ _ => and_comm)
       (@fun X Y _ _ _ _ _ _ _ hU _ _ c1 c2 d1 d2 h1 h2 ho hk => interB_builds hT h63 A B d1 d2 c1 c2 h2 h1 hU
         (selPre_total Y X).1 (selPre_total Y X).2.1 ltKeep_total ho fun fg4 W ys e1 e2 e3 s1 s2 hW =>
           hk fg4 W ys e1 e2 e3 (ColsOf.shape A d1 s1) (ColsOf.shape B d2 s2) hW)
       (fun D => hG σ hg D) (hTy σ hg)
 
+/-- `bldSound_dom`'s node grows the state where its operands and `fin` do. -/
+theorem Grows.domNode {σ : Vars} {A B1 B2 : Obj} {R : Tm A B1} {S : Tm A B2} (d : Bool)
+    (fin : TabB → TabB → Bld TabB) (gR : ∀ D, Grows (nodeB σ D R)) (gS : ∀ D, Grows (nodeB σ D S))
+    (gf : ∀ r s, Grows (fin r s)) (D : Dom) :
+    Grows (do
+      let r ← Plan.tabB σ { dom := D.dom } R
+      fin r (← Plan.tabB σ (← if d then (do let p ← domOf r; Pure.pure { dom := some p }) else
+        Pure.pure { dom := D.dom }) S)) := by
+  refine Grows.bind (by rw [Plan.tabB]; exact Grows.funT fun _ => gR _) fun r => Grows.bind ?_ fun D' =>
+    Grows.bind (by rw [Plan.tabB]; exact Grows.funT fun _ => gS D') fun s => gf r s
+  split
+  · exact (Grows.nubB _ _).bind fun _ => Grows.pure _
+  · exact Grows.pure _
+
+/-- `bldSound_dom`'s node is typed where its operands and `fin` are, on tables anywhere (`Typed.tabB`). -/
+theorem Typed.domNode {σ : Vars} {A B1 B2 : Obj} {R : Tm A B1} {S : Tm A B2} (d : Bool)
+    (fin : TabB → TabB → Bld TabB) (hR : ∀ m D, Typed m (fun _ => True) (nodeB σ D R))
+    (hS : ∀ m D, Typed m (fun _ => True) (nodeB σ D S)) (hf : ∀ m r s, Typed m (fun _ => True) (fin r s))
+    (m : Nat) (D : Dom) :
+    Typed m (fun _ => True) (do
+      let r ← Plan.tabB σ { dom := D.dom } R
+      fin r (← Plan.tabB σ (← if d then (do let p ← domOf r; Pure.pure { dom := some p }) else
+        Pure.pure { dom := D.dom }) S)) := by
+  refine (Typed.tabB (hR m _)).bind fun r _ => Typed.bind (Q := fun _ => True) ?_ fun D' _ =>
+    (Typed.tabB (hS m D')).bind fun s _ => hf m r s
+  split
+  · exact (Typed.nubBAny _ _).bind fun _ _ => Typed.pure trivial
+  · exact Typed.pure trivial
+
+/-- **A node that builds `R` at `D`'s domain, then `S` at the domain of `R`'s table (`domOf`) where `d`, else at `D`'s
+    domain, then `fin` of the two** (`⟨,⟩` in either order), `fin` building `op`, which reads `S`'s table only on
+    `R`'s domain (`hhold`). Its premises: `op` and the nub of `R`'s keys succeed on `WF` tables, `Grows` and `Typed`
+    of the node. -/
+theorem bldSound_dom {A B1 B2 B3 : Obj} {R : Tm A B1} {S : Tm A B2} {t : Tm A B3} {σ : Vars} {ρ : Rel.Lang.Val}
+    {R0 : Array Val} {TR : Known A B1 → Except String (Tab A B1)} {TS : Known A B2 → Except String (Tab A B2)}
+    (d : Bool) (fin : TabB → TabB → Bld TabB) (op : Tab A B1 → Tab A B2 → Except String (Tab A B3))
+    (hok : ∀ {s : Shape}, PlanOk σ s t → PlanOk σ (s.1, false, false) R ∧
+      (d = true → PlanOk σ (true, false, false) S) ∧ (d = false → PlanOk σ (s.1, false, false) S))
+    (hn : ∀ D, nodeB σ D t = (do
+      let r ← tabB σ { dom := D.dom } R
+      fin r (← tabB σ (← if d then (do let p ← domOf r; pure { dom := some p }) else pure { dom := D.dom }) S)))
+    (bR : BldSound R0 (PlanOk σ · R) (fun D => tabB σ D R) (R.den ρ) TR)
+    (bS : BldSound R0 (PlanOk σ · S) (fun D => tabB σ D S) (S.den ρ) TS)
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
+    (hrun : ∀ X Y, X.WF → Y.WF → ∃ U, op X Y = .ok U)
+    (hnub : ∀ X : Tab A B1, X.WF → ∃ d : (m : USize) × Vals A m, Vals.nub X.key = .ok d)
+    (hwf : ∀ {X Y U}, op X Y = .ok U → X.WF → Y.WF → U.WF)
+    (hhold : ∀ {X Y U}, op X Y = .ok U → X.WF → Y.WF → ∀ x, (∀ b, X.Holds x b ↔ R.den ρ x b) →
+      ((∃ b, X.Holds x b) → ∀ c, Y.Holds x c ↔ S.den ρ x c) → ∀ q, U.Holds x q ↔ t.den ρ x q)
+    (hfin : ∀ {X Y U} {W1 W2 : TabB} {rs : Array Val} {fg : Array Fun × Array Fun}
+      {kt : TabB → Bld (Array Nat)} {ot : Array Val}, op X Y = .ok U → X.WF → Y.WF → ColsOf A W1.key →
+      ColsOf B1 W1.val → ColsOf A W2.key → ColsOf B2 W2.val → TabHolds W1 X rs → TabHolds W2 Y rs → Ordered fg.1 →
+      (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+        Ordered fg2.1 → ColsOf A W.key → ColsOf B3 W.val → TabHolds W U (rs ++ ys) →
+        ∃ fg', Builds abiOf fg2 fg' (kt W) (rs ++ ys) ot) →
+      ∃ fg', Builds abiOf fg fg' (fin W1 W2 >>= kt) rs ot)
+    (hG : ∀ D, Grows (nodeB σ D t)) (hTy : ∀ m D, Typed m (fun _ => True) (nodeB σ D t)) :
+    BldSound R0 (PlanOk σ · t) (fun D => tabB σ D t) (t.den ρ)
+      (fun K => do
+        let X ← TR { dom := K.dom }
+        op X (← TS (← if d then (fun p => ({ dom := some p } : Known A B2)) <$> Vals.nub X.key else
+          pure { dom := K.dom }))) := by
+  intro K hok' hA _ hK
+  obtain ⟨oR, oSt, oSf⟩ := hok hok'
+  obtain ⟨XR, eR, wR, rR, bXR⟩ := bR (K := { dom := K.dom }) oR hA (hCols B1) hK.dom
+  obtain ⟨⟨dm, dv⟩, hdk⟩ := hnub XR wR
+  obtain ⟨z, hz, hzs⟩ := zMax_ok XR.n
+  -- the context `S` is built in: no range, no pairs, and its domain holds `XR`'s domain inside `K`'s
+  obtain ⟨KS, eKS, oS, wKS, hKr, hKp, hKS⟩ : ∃ KS : Known A B2,
+      (if d then (fun p => ({ dom := some p } : Known A B2)) <$> Vals.nub XR.key else pure { dom := K.dom }) =
+        .ok KS ∧ PlanOk σ KS.shape S ∧ KS.WF ∧ KS.ran = none ∧ KS.pairs = none ∧
+      ∀ x, K.den.1 x x → (∃ b, XR.Holds x b) → KS.den.1 x x := by
+    cases d with
+    | true =>
+      refine ⟨{ dom := some ⟨dm, dv⟩ }, by rw [hdk]; rfl, oSt rfl, ⟨Vals.nub_wf hdk wR.1, trivial, trivial⟩, rfl,
+        rfl, fun x _ ⟨b, i, hx, _⟩ => ?_⟩
+      obtain ⟨j, hj⟩ := (Vals.nub_rows hdk wR.1 x).2 ⟨i, hx⟩
+      exact ⟨j, hj.symm, hj.symm⟩
+    | false => exact ⟨{ dom := K.dom }, rfl, oSf rfl, hK.dom, rfl, rfl, fun x h _ => h⟩
+  obtain ⟨XS, eS, wS, rS, bXS⟩ := bS oS hA (hCols B2) wKS
+  obtain ⟨U, hU⟩ := hrun XR XS wR wS
+  have fU : (do
+      let X ← TR { dom := K.dom }
+      op X (← TS (← if d then (fun p => ({ dom := some p } : Known A B2)) <$> Vals.nub X.key else
+        pure { dom := K.dom }))) = .ok U := by
+    rw [eR]
+    show ((if d then (fun p => ({ dom := some p } : Known A B2)) <$> Vals.nub XR.key else pure { dom := K.dom }) >>=
+      fun KS => TS KS >>= fun Y => op XR Y) = _
+    rw [eKS]
+    show (TS KS >>= fun Y => op XR Y) = _
+    rw [eS]; exact hU
+  refine ⟨U, fU, hwf hU wR wS, fun x q h1 _ _ => ?_, fun {D rs fg kk out} hR0 hD hfo hkk => ?_⟩
+  · exact hhold hU wR wS x (fun b => rR x b h1 (by simp [Rel.Known.den, Core.Rel.id]) trivial)
+      (fun hx c => rS x c (hKS x h1 hx) (by simp [Rel.Known.den, hKr, Core.Rel.id]) (by simp [Rel.Known.on, hKp])) q
+  · show ∃ fg', Builds abiOf fg fg' (tabB σ D t >>= kk) rs out
+    rw [tabB]
+    refine funTab0C_builds hfo (fun _ => hG D) (hTy _ D) (fun kt ot hk => ?_) hkk
+    rw [hn]; simp only [bind_assoc]
+    refine bXR hR0 ⟨hD.1, trivial, trivial⟩ hfo fun fg1 W1 ys1 _ _ ho1 c1 c2 hW1 => ?_
+    have fin' : ∀ (D' : Dom) (ys2 : Array Val) (fg2 : Array Fun × Array Fun), Ordered fg2.1 →
+        DomHolds D' KS ((rs ++ ys1) ++ ys2) →
+        ∃ fg', Builds abiOf fg2 fg' (tabB σ D' S >>= fun s => fin W1 s >>= kt) ((rs ++ ys1) ++ ys2) ot :=
+      fun D' ys2 fg2 ho2 hD' => bXS (fun h => get_app (get_app (hR0 h))) hD' ho2
+        fun fg3 W2 ys3 _ _ ho3 d1 d2 hW2 => hfin hU wR wS c1 c2 d1 d2 (mapM_get_app (mapM_get_app hW1)) hW2 ho3
+          fun fg4 W ys _ _ _ s1 s2 hW => ⟨fg4, hk fg4 W _ (fun h => get_app (get_app (get_app (get_app h)))) s1 s2 hW⟩
+    cases d with
+    | false =>
+      obtain rfl : KS = { dom := K.dom } := (Except.ok.inj eKS).symm
+      simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
+      obtain ⟨fg', hB'⟩ := fin' { dom := D.dom } #[] fg1 ho1
+        (by rw [Array.append_empty]; exact ⟨hD.1.mono get_app, trivial, trivial⟩)
+      exact ⟨fg', by rw [Array.append_empty] at hB'; exact hB'⟩
+    | true =>
+      obtain rfl : KS = { dom := some ⟨dm, dv⟩ } := by rw [hdk] at eKS; exact (Except.ok.inj eKS).symm
+      have e1 : W1.regs = W1.n :: (Cols.regs W1.key ++ Cols.regs W1.val) := by simp [TabB.regs, Cols.regs_append]
+      have h1 := hW1
+      rw [TabHolds, e1, tabVals] at h1
+      obtain ⟨hn1, hkv⟩ := mapM_get_cons h1
+      obtain ⟨hx1, -⟩ := mapM_split (ColsOf.regs_length c1 XR.key) hkv
+      simp only [↓reduceIte, domOf, bind_assoc, pure_bind]
+      exact nubB_builds A h63 c1 hx1 hn1 hdk hz
+        (fun _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2) ho1
+        fun fg2 k cs' ys2 _ _ ho2 hsh hr => by
+          obtain ⟨a1, a2⟩ := mapM_get_cons hr
+          exact fin' _ ys2 fg2 ho2 ⟨⟨a1, ColsOf.shape A c1 hsh, a2⟩, trivial, trivial⟩
+
+theorem Grows.pairB (A B C : Obj) (R S : TabB) : Grows (Plan.pairB A B C R S) := by
+  unfold Plan.pairB
+  exact (Grows.repath _ _ _).bind fun _ => (Grows.repath _ _ _).bind fun _ =>
+    (show Grows (Plan.compB _ _) by
+      rw [Plan.compB, compWithB_eq]; exact Grows.funT fun Us => Grows.compWithBody _ Us).bind fun _ =>
+    (Grows.repath _ _ _).bind fun _ => (Grows.repath _ _ _).bind fun _ => (Grows.repath _ _ _).bind fun _ =>
+    Grows.pure _
+
+/-- **The `⟨,⟩` arm**: `bothB`'s two orders, each `bldSound_dom` at `pairB`, `Tab.pair`: where `R` alone runs on
+    demand, `S` at `D`'s domain then `R` at its `domOf`, else `R` first, `S` at its `domOf` where `S` runs on demand.
+    Its premises: `Tab.pair` and the nub of a `WF` table's keys succeed, and `pairB` is `Typed` on tables anywhere
+    (`hPT`: it reads `R`'s table, which may lie below `m`, through `repath` and `compB`, and `Typed.repath` asks its
+    columns above `m`, no `Pushes` lemma covers `compWithBody`). -/
+theorem nodeSound_pair {A B C : Obj} (R : Tm A B) (S : Tm A C) (ihR : NodeSound R) (ihS : NodeSound S)
+    (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
+    (hrunP : ∀ (X : Tab A B) (Y : Tab A C), X.WF → Y.WF → ∃ U, X.pair Y = .ok U)
+    (hnub : ∀ {E : Obj} (X : Tab A E), X.WF → ∃ d : (m : USize) × Vals A m, Vals.nub X.key = .ok d)
+    (hPT : ∀ m r s, Typed m (fun _ => True) (pairB A B C r s)) : NodeSound (.pair R S) := by
+  obtain ⟨gtR, TR, bR⟩ := ihR
+  obtain ⟨gtS, TS, bS⟩ := ihS
+  have hn1 : ∀ σ D, (R.dem σ.dem [] true && !S.dem σ.dem [] true) = true → nodeB σ D (.pair R S) =
+      (do
+        let r ← tabB σ { dom := D.dom } S
+        (fun s r => pairB A B C r s) r (← tabB σ (← if true then (do let p ← domOf r; pure { dom := some p })
+          else pure { dom := D.dom }) R)) :=
+    fun σ D h => by rw [nodeB]; simp [bothB, h, bind_assoc]
+  have hn2 : ∀ σ D, (R.dem σ.dem [] true && !S.dem σ.dem [] true) = false → nodeB σ D (.pair R S) =
+      (do
+        let r ← tabB σ { dom := D.dom } R
+        pairB A B C r (← tabB σ (← if S.dem σ.dem [] true then (do let p ← domOf r; pure { dom := some p })
+          else pure { dom := D.dom }) S)) :=
+    fun σ D h => by rw [nodeB]; simp [bothB, h, bind_assoc]
+  have hG : ∀ σ, VarsGrow σ → ∀ D, Grows (nodeB σ D (.pair R S)) := fun σ hg D => by
+    cases h : (R.dem σ.dem [] true && !S.dem σ.dem [] true)
+    · rw [hn2 σ D h]; exact Grows.domNode _ _ (gtR σ hg).1 (gtS σ hg).1 (Grows.pairB A B C) D
+    · rw [hn1 σ D h]; exact Grows.domNode _ _ (gtS σ hg).1 (gtR σ hg).1 (fun s r => Grows.pairB A B C r s) D
+  have hTy : ∀ σ, VarsGrow σ → ∀ m D, Typed m (fun _ => True) (nodeB σ D (.pair R S)) := fun σ hg m D => by
+    cases h : (R.dem σ.dem [] true && !S.dem σ.dem [] true)
+    · rw [hn2 σ D h]; exact Typed.domNode _ _ (gtR σ hg).2 (gtS σ hg).2 hPT m D
+    · rw [hn1 σ D h]; exact Typed.domNode _ _ (gtS σ hg).2 (gtR σ hg).2 (fun m s r => hPT m r s) m D
+  refine ⟨fun σ hg => ⟨hG σ hg, hTy σ hg⟩, fun δ θ K =>
+    if R.dem δ [] true && !S.dem δ [] true then do
+      let Y ← TS δ θ { dom := K.dom }
+      (← TR δ θ (← if true then (fun p => ({ dom := some p } : Known A B)) <$> Vals.nub Y.key else
+        pure { dom := K.dom })).pair Y
+    else do
+      let X ← TR δ θ { dom := K.dom }
+      X.pair (← TS δ θ (← if S.dem δ [] true then
+        (fun p => ({ dom := some p } : Known A C)) <$> Vals.nub X.key else pure { dom := K.dom })),
+    fun σ ρ θ R0 hg hσ => ?_⟩
+  -- `@`: the expected `BldSound` would otherwise be unfolded and its `{K}` introduced before the tables unify
+  cases h : (R.dem σ.dem [] true && !S.dem σ.dem [] true)
+  · simp only [h, Bool.false_eq_true, ↓reduceIte]
+    refine @bldSound_dom A B C (.prod B C) R S (.pair R S) σ ρ R0 (TR σ.dem θ) (TS σ.dem θ) _ (pairB A B C) Tab.pair
+      (fun o => by rw [PlanOk] at o; exact o.2 h) (fun D => hn2 σ D h)
+      (bR σ ρ θ R0 hg hσ) (bS σ ρ θ R0 hg hσ) h63 hCols hrunP (fun X wX => hnub X wX)
+      (fun hU wX wY => Tab.pair_wf hU wX wY)
+      (fun hU wX wY x hX hY q => (Tab.pair_holds hU wX wY x q).trans
+        ⟨fun ⟨a, b⟩ => ⟨(hX _).1 a, (hY ⟨_, a⟩ _).1 b⟩,
+          fun ⟨a, b⟩ => ⟨(hX _).2 a, (hY ⟨_, (hX _).2 a⟩ _).2 b⟩⟩)
+      (fun hU wX wY c1 c2 d1 d2 h1 h2 ho hk => pairB_builds hc h63 wX wY c1 c2 d1 d2 h1 h2 hU ho hk)
+      (hG σ hg) (hTy σ hg)
+  · simp only [h, ↓reduceIte]
+    refine @bldSound_dom A C B (.prod B C) S R (.pair R S) σ ρ R0 (TS σ.dem θ) (TR σ.dem θ) true
+      (fun s r => pairB A B C r s) (fun Y X => X.pair Y)
+      (fun o => by rw [PlanOk] at o; exact ⟨(o.1 h).1, fun _ => (o.1 h).2, fun e => nomatch e⟩)
+      (fun D => hn1 σ D h) (bS σ ρ θ R0 hg hσ) (bR σ ρ θ R0 hg hσ) h63 hCols (fun X Y wX wY => hrunP Y X wY wX)
+      (fun X wX => hnub X wX) (fun hU wX wY => Tab.pair_wf hU wY wX)
+      (fun hU wX wY x hX hY q => (Tab.pair_holds hU wY wX x q).trans
+        ⟨fun ⟨a, b⟩ => ⟨(hY ⟨_, b⟩ _).1 a, (hX _).1 b⟩,
+          fun ⟨a, b⟩ => ⟨(hY ⟨_, (hX _).2 b⟩ _).2 a, (hX _).2 b⟩⟩)
+      (fun hU wX wY c1 c2 d1 d2 h1 h2 ho hk => pairB_builds hc h63 wY wX d1 d2 c1 c2 h2 h1 hU ho hk)
+      (hG σ hg) (hTy σ hg)
+
 /-- **Every term's plan is sound, given the arms not yet proved** (each a named premise the next units discharge):
-    induction on the term, the `𝟘`, variable, `∪`, `∩`, `−`, `°`, division, `ν` and `μ` arms by their `nodeSound_*`.
+    induction on the term, the `𝟘`, variable, `∪`, `∩`, `−`, `⟨,⟩`, `°`, division, `ν` and `μ` arms by their
+    `nodeSound_*`.
     A premise's children are the term's own, so an arm whose plan reads other terms (`hylo`'s `Tm.kids`, a spine's
     later arguments in `argB`) states what it needs there. -/
 theorem nodeSound_of
@@ -1264,8 +1472,7 @@ theorem nodeSound_of
     (hInlC : ∀ {A B : Obj}, NodeSound (Tm.inl (A := A) (B := B)).conv)
     (hInrC : ∀ {A B : Obj}, NodeSound (Tm.inr (A := A) (B := B)).conv)
     (hrunC : ∀ {A B : Obj} (X : Tab A B), X.WF → ∃ U, X.conv = .ok U ∧ ConvPre X)
-    (hrunI : ∀ {A B : Obj} (X Y : Tab A B), X.WF → Y.WF → (∃ U, X.inter Y = .ok U) ∧
-      (∃ d : (m : USize) × Vals A m, Vals.nub X.key = .ok d) ∧ ∃ l : (m : USize) × Vals B m, Vals.nub X.val = .ok l)
+    (hrunI : ∀ {A B : Obj} (X Y : Tab A B), X.WF → Y.WF → ∃ U, X.inter Y = .ok U)
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hrunU : ∀ {A B : Obj} (X Y : Tab A B), X.WF → Y.WF → ∃ U, X.union Y = .ok U ∧ UnionPre X Y)
     (hrunD : ∀ {A B : Obj} (X Y : Tab A B), X.WF → Y.WF → (∃ U, X.diff Y = .ok U) ∧
@@ -1280,7 +1487,8 @@ theorem nodeSound_of
         (∀ Sc Rc L, Y.conv = .ok Sc → X.conv = .ok Rc → Tab.ldivSel Tab.ldivOf Tab.bitsMax Sc Rc XB XA = .ok L →
           ConvPre L))
     (hGrR : ∀ R S UA UB, Grows (rdivB R S UA UB))
-    (hPair : ∀ {A B C : Obj} (R : Tm A B) (S : Tm A C), NodeSound R → NodeSound S → NodeSound (.pair R S))
+    (hrunP : ∀ {A B C : Obj} (X : Tab A B) (Y : Tab A C), X.WF → Y.WF → ∃ U, X.pair Y = .ok U)
+    (hPairT : ∀ {A B C : Obj} m r s, Typed m (fun _ => True) (pairB A B C r s))
     (hLam : ∀ {A B : Obj} (R : Tm A B), NodeSound R → NodeSound (.lam R))
     (hMem : ∀ {B : Obj}, NodeSound (.mem : Tm (.arr B) B))
     (hInl : ∀ {A B : Obj}, NodeSound (.inl : Tm A (.sum A B)))
@@ -1313,7 +1521,7 @@ theorem nodeSound_of
   | outr => exact hOutr
   | comp R S ihR ihS => exact hComp R S ihR ihS
   | conv R ih => exact nodeSound_convAll R ih hInlC hInrC h63 (hrunC (A := _))
-  | meet R S ihR ihS => exact nodeSound_meet R S ihR ihS hT h63 (hrunI (A := _))
+  | meet R S ihR ihS => exact nodeSound_meet R S ihR ihS hT h63 (hrunI (A := _)) fun X wX => (hrunD X X wX wX).2
   | join R S ihR ihS =>
     refine nodeSound_join R S ihR ihS hc h63 hrunU fun σ hR hS m D => ?_
     rw [nodeB]
@@ -1328,7 +1536,8 @@ theorem nodeSound_of
     exact nodeSound_ldiv R S UB UC i1 i2 i3 i4 hT h63 h64 hbits (hCols _) (hrunL (A := _))
   | rdiv R S UA UB i1 i2 i3 i4 =>
     exact nodeSound_rdiv R S UA UB i1 i2 i3 i4 hT hc h63 h64 hbits hLof (hCols _) (hrunR (A := _)) hGrR
-  | pair R S ihR ihS => exact hPair R S ihR ihS
+  | pair R S ihR ihS =>
+    exact nodeSound_pair R S ihR ihS hc h63 hCols (hrunP (A := _)) (fun X wX => (hrunD X X wX wX).2.1) hPairT
   | lam R ih => exact hLam R ih
   | mem => exact hMem
   | inl => exact hInl
