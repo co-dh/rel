@@ -11,10 +11,10 @@ def moves (gs : List (String × Gen.Gv)) : Option (List (Int64 × Int64)) :=
 
 open Rel.Programs.prelude Programs.blocks in
 rel_program given where
-    qR : [X×X] ⟶ X×X ≜ QR(∋)
-    qM : [X×X] ⟶ X×X ≜ QM(∋)
-    qF : [X×X] ⟶ X×X ≜ Qc⇝
-    qh : [X×X] ⟶ [X×X] ≜ Qh(∋)
+    qR : P(X×X) ⟶ X×X ≜ QR(∋)
+    qM : P(X×X) ⟶ X×X ≜ QM(∋)
+    qF : P(X×X) ⟶ X×X ≜ Qc⇝
+    qh : P(X×X) ⟶ P(X×X) ≜ Qh(∋)
 
 -- the program with the start state and the goal replaced
 rel_program table from Programs.blocks where
@@ -37,28 +37,31 @@ rel_program printPlan where
 
 /-! The elaborated definitions, as sets, on the reachable states. -/
 
-/-- The definition `n` of `given` or of the program it extends at `St ⟶ B` holds the rows `xs`, whatever their
-    order and multiplicity. -/
-def rowsAre {B : Obj} [BEq B.El] (n : String) (xs : List (St.El × B.El)) : Bool :=
-  match get (given.expanded ++ Programs.blocks.expanded) n St B with
-  | some R => R.toList.all xs.contains && xs.all R.toList.contains
+/-- A state `P(X×X)`, read as the ascending list of its members. -/
+abbrev Ps : Obj := .set XX
+
+/-- The definition `n` of `given` or of the program it extends at `P(X×X) ⟶ B` holds the rows `xs` (a state as its
+    members, a target read through `g`), whatever their order and multiplicity. -/
+def rowsAre {B : Obj} {D : Type} [BEq D] (n : String) (g : B.El → D) (xs : List (List XX.El × D)) : Bool :=
+  match get (given.expanded ++ Programs.blocks.expanded) n Ps B with
+  | some R => let ys := R.toList.map fun p => ((p.1 : Ps.El).1, g p.2); ys.all xs.contains && xs.all ys.contains
   | none => false
 
 /-- The 13 states reachable from `S₀`. -/
-def reach : List St.El := [[(0, 0), (1, 1), (2, 0)], [(0, 0), (1, 2), (2, 0)], [(0, 0), (1, 1), (2, 1)],
+def reach : List (List XX.El) := [[(0, 0), (1, 1), (2, 0)], [(0, 0), (1, 2), (2, 0)], [(0, 0), (1, 1), (2, 1)],
   [(0, 0), (1, 1), (2, 2)], [(0, 2), (1, 1), (2, 1)], [(0, 1), (1, 1), (2, 2)], [(0, 2), (1, 1), (2, 2)],
   [(0, 0), (1, 0), (2, 2)], [(0, 0), (1, 2), (2, 2)], [(0, 1), (1, 1), (2, 0)], [(0, 2), (1, 0), (2, 2)],
   [(0, 0), (1, 0), (2, 1)], [(0, 1), (1, 2), (2, 2)]]
 
-#guard rowsAre (B := St) "Q" (reach.map fun s => (s, s))
-#guard rowsAre (B := XX) "qR" [([(0, 0), (1, 1), (2, 0)], 2, 0), ([(0, 0), (1, 2), (2, 0)], 1, 2),
+#guard rowsAre (B := Ps) "Q" (·.1) (reach.map fun s => (s, s))
+#guard rowsAre (B := XX) "qR" id [([(0, 0), (1, 1), (2, 0)], 2, 0), ([(0, 0), (1, 2), (2, 0)], 1, 2),
   ([(0, 0), (1, 2), (2, 0)], 2, 0), ([(0, 0), (1, 1), (2, 1)], 2, 1), ([(0, 2), (1, 1), (2, 1)], 0, 2),
   ([(0, 2), (1, 1), (2, 1)], 2, 1), ([(0, 1), (1, 1), (2, 2)], 0, 1), ([(0, 2), (1, 1), (2, 2)], 0, 2),
   ([(0, 0), (1, 0), (2, 2)], 1, 0), ([(0, 0), (1, 2), (2, 2)], 1, 2), ([(0, 1), (1, 1), (2, 0)], 0, 1),
   ([(0, 1), (1, 1), (2, 0)], 2, 0), ([(0, 2), (1, 0), (2, 2)], 0, 2), ([(0, 2), (1, 0), (2, 2)], 1, 0),
   ([(0, 0), (1, 0), (2, 1)], 1, 0), ([(0, 0), (1, 0), (2, 1)], 2, 1), ([(0, 1), (1, 2), (2, 2)], 0, 1),
   ([(0, 1), (1, 2), (2, 2)], 1, 2)]
-#guard rowsAre (B := St) "qh" [([(0, 1), (1, 2), (2, 2)], [(0, 1), (1, 2), (2, 2)])]
+#guard rowsAre (B := Ps) "qh" (·.1) [([(0, 1), (1, 2), (2, 2)], [(0, 1), (1, 2), (2, 2)])]
 
 /-! The parser on each line of `Programs.blocks`: every composite and infix term in parentheses, as the note reads the
     formula (§c), not as the parser happens to print it. -/
@@ -74,16 +77,16 @@ def reach : List St.El := [[(0, 0), (1, 1), (2, 0)], [(0, 0), (1, 2), (2, 0)], [
     ("⇝", "S'((π₁ ∋), π₂)"),
     ("t", "(c Λ(⇝))"),
     ("s₀", "ran(Λ((⊤(X, X) ⟨𝟙, S₀⟩)))"),
-    ("r", "(dom(s₀) Λ(⊤))"),
+    ("r", "((dom(s₀) Λ(⊤)) elems)"),
     ("steps", "ran((r ⦇[⟨D, ((D ⊤) {(0, 0)})⟩, (π₁ ∪ (π₁ ⟨(π₁ B), (π₂ succ)⟩))]⦈))"),
     ("Q", "ran((steps(s₀, t) π₁))"),
     ("H", "(Q h(∋))"),
     ("C", "steps(H, (Q t)°)"),
     ("W", "((C π₁)° (C π₂))"),
-    ("δ", "(Λ(W) est(≤))"),
+    ("δ", "((Λ(W) elems) est(≤))"),
     ("K", "((Q c) dom((((Λ(⇝) δ) succ) ∩ (π₁ δ))))"),
     ("≼", "(((π₁ <) π₁°) ∪ ((π₁ π₁°) ∩ ((π₂ ≤) π₂°)))"),
-    ("σ", "(Λ((K π₂)) est(≼))"),
+    ("σ", "((Λ((K π₂)) elems) est(≼))"),
     ("nx", "(⟨dom(σ), σ⟩ Λ(⇝))"),
     ("Z", "steps(s₀, nx)"),
     ("ζ", "((Z π₂)° (Z π₁))"),
