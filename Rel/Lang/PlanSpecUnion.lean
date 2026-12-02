@@ -13,7 +13,7 @@ public import Rel.Lang.PlanSpecConcat
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel
 
@@ -49,12 +49,12 @@ def CanOK {A B : Obj} (C : Tab A B) : Prop :=
 
 /-- **`unionB` builds `Tab.union`**: the tables `R'`, `S'` (sides of `A` and `B`) hold `R`, `S` in `rs`, `R.union S = U`;
     `kk` continues with a table of `R'`'s shape whose registers hold `U`. -/
-def UnionSpec (I : Array Fun → Prop) (A B : Obj) : Prop := ∀ {R S U : Tab A B} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
+def UnionSpec (I : Array Fun × Array Fun → Prop) (A B : Obj) : Prop := ∀ {R S U : Tab A B} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val}, ColsOf A R'.key → ColsOf B R'.val → ColsOf A S'.key →
     ColsOf B S'.val → R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
     S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
     R.union S = .ok U → (∀ C, R.concat S = .ok C → CanOK C) → Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape R'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →
@@ -171,7 +171,7 @@ theorem unionB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B
     simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at f2'
     rw [← f2'] at hread
     obtain ⟨e1', he1⟩ := he
-    exact hkk fg2 V ys ⟨a1 ++ e1', by rw [he1, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho'
+    exact hkk fg2 V ys ⟨a1 ++ e1', by rw [he1, ha1, Array.append_assoc]⟩ (hb1.trans (GExt.funs ⟨e1', he1⟩ hf)) ho'
       (f4.trans hsk) (f5.trans hsv) (by simpa [o] using hread)
 
 end Rel.Lang.Plan

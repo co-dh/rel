@@ -17,7 +17,7 @@ function whenever that function answers, its continuation getting the answer's r
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel
 
@@ -32,21 +32,21 @@ def TabHolds {A B : Obj} (T : TabB) (X : Tab A B) (rs : Array Val) : Prop :=
     holding `X` in registers `rs` that extend `R0` (a loop body reads the registers of the variables bound below it),
     the continuation `kk` builds from a `W` holding the answer in columns of `A`, `B` (a body's columns need not be
     `X'`'s: its paths are its own). -/
-def TabSpec (I : Array Fun → Prop) (R0 : Array Val) (A B : Obj) (f : Tab A B → Except String (Tab A B)) (bld : TabB → Bld TabB) : Prop :=
+def TabSpec (I : Array Fun × Array Fun → Prop) (R0 : Array Val) (A B : Obj) (f : Tab A B → Except String (Tab A B)) (bld : TabB → Bld TabB) : Prop :=
   ∀ {X S : Tab A B} {X' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)}
     {out : Array Val}, Extends R0 rs → ColsOf A X'.key → ColsOf B X'.val → TabHolds X' X rs → X.WF → f X = .ok S →
-    Ordered fg.1 → I fg.2 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    Ordered fg.1 → I fg →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → ColsOf A W.key → ColsOf B W.val → TabHolds W S (rs ++ ys) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf I fg fg' (bld X' >>= kk) rs out
 
 /-- `TabSpec` for the tables a `Tab.WF` holds: `Tab.pack` is the one function whose kernel answers (`lastCount`, the
     widths) need `X` well-formed, so its spec carries the premise (the `2^63` guards read `lo ≤ hi ≤ m`). -/
-def TabSpecWF (I : Array Fun → Prop) (A B : Obj) (f : Tab A B → Except String (Tab A B)) (bld : TabB → Bld TabB) : Prop :=
+def TabSpecWF (I : Array Fun × Array Fun → Prop) (A B : Obj) (f : Tab A B → Except String (Tab A B)) (bld : TabB → Bld TabB) : Prop :=
   ∀ {X S : Tab A B} {X' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)}
     {out : Array Val}, ColsOf A X'.key → ColsOf B X'.val → TabHolds X' X rs → X.WF → f X = .ok S → Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape X'.key → Cols.shape W.val = Cols.shape X'.val →
       TabHolds W S (rs ++ ys) → ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf I fg fg' (bld X' >>= kk) rs out
@@ -157,7 +157,7 @@ theorem fixRound_builds {A B : Obj} {R0 : Array Val} {stepT : Tab A B → Except
     (hP : TabSpec I R0 A B Tab.pack (fun T => packT T)) (hS : TabSpec I R0 A B stepT bldS)
     (hSW : ∀ X S, X.WF → stepT X = .ok S → S.WF)
     {R1 : TabB} {X S Y : Tab A B} {fg : Array Fun × Array Fun} {rs0 : Array Val} (hR0 : Extends R0 rs0)
-    (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val) (hfo : Ordered fg.1) (hIg : I fg.2)
+    (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val) (hfo : Ordered fg.1) (hIg : I fg)
     (hX : R1.regs.length = (tabVals X).length) (wX : X.WF) (hstep : stepT X = .ok S) (hpack : S.pack = .ok Y) :
     ∃ fg', Builds abiOf I fg fg'
       ((fun p => p.1.push p.2) <$> fixRound step [R1] (List.range' rs0.size R1.regs.length).toArray)
@@ -199,7 +199,7 @@ theorem fixLoop_builds {A B : Obj} {R0 : Array Val} {stepT : Tab A B → Except 
     (hP : TabSpec I R0 A B Tab.pack (fun T => packT T)) (hS : TabSpec I R0 A B stepT bldS)
     (hSW : ∀ X S, X.WF → stepT X = .ok S → S.WF)
     {R1 : TabB} {X Y : Tab A B} {fg : Array Fun × Array Fun} {rs0 : Array Val} {k : Nat} {c : USize} {msg out' : String}
-    (hR0 : Extends R0 rs0) (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val) (hfo : Ordered fg.1) (hIg : I fg.2)
+    (hR0 : Extends R0 rs0) (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val) (hfo : Ordered fg.1) (hIg : I fg)
     (hk : rs0[k]? = some (.size c)) (hR1 : TabHolds R1 X rs0) (wX : X.WF)
     (hY : Tab.fixOn Tab.n Tab.pack out' stepT c.toNat X = .ok Y) :
     ∃ fg1, Builds abiOf I fg fg1 (loop k R1.regs.toArray msg (fixRound step [R1])) rs0 (tabVals Y).toArray := by
@@ -319,8 +319,8 @@ theorem fixB_builds {A B : Obj} {R0 : Array Val} {stepT : Tab A B → Except Str
     {X' : TabB} {X Y : Tab A B} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)}
     {out : Array Val} {k : Nat} {c : USize} {msg out' : String} (hR0 : Extends R0 rs) (wX : X.WF)
     (hRk : ColsOf A X'.key) (hRv : ColsOf B X'.val) (hX : TabHolds X' X rs) (hk : rs[k]? = some (.size c))
-    (hY : Tab.fixOn Tab.n Tab.pack out' stepT c.toNat X = .ok Y) (hfo : Ordered fg.1) (hIg : I fg.2)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (hY : Tab.fixOn Tab.n Tab.pack out' stepT c.toNat X = .ok Y) (hfo : Ordered fg.1) (hIg : I fg)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape X'.key → Cols.shape W.val = Cols.shape X'.val →
       TabHolds W Y (rs ++ ys) → ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (fixB msg step k [X'] >>= kk) rs out := by
@@ -372,7 +372,7 @@ theorem fixB_builds {A B : Obj} {R0 : Array Val} {stepT : Tab A B → Except Str
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at f2'
   rw [← f2'] at hread
   obtain ⟨e1', he1⟩ := he
-  exact hkk fg2 V ys ⟨a1 ++ e1', by rw [he1, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho'
+  exact hkk fg2 V ys ⟨a1 ++ e1', by rw [he1, ha1, Array.append_assoc]⟩ (hb1.trans (GExt.funs ⟨e1', he1⟩ hf)) ho'
     (f4.trans hsk') (f5.trans hsv') (by simpa [o] using hread)
 
 /-! ## `ν` and `μ`: `fixB` at the step `X ↦ X ∩ f(X)` and `X ↦ X ∪ f(X)` -/
@@ -437,12 +437,12 @@ theorem Typed.unionB {m : Nat} {R S : TabB} (hR : AllGe m R.regs) (hS : AllGe m 
 
 /-- **A binary table operation builds `op`** under the premise `Pr` on its operands (`UnionSpec`'s shape, `Pr` the kernel
     facts it takes): `bld R' S'` with `R'`, `S'` holding `R`, `S`. -/
-def BinSpec (I : Array Fun → Prop) (A B : Obj) (op : Tab A B → Tab A B → Except String (Tab A B)) (bld : TabB → TabB → Bld TabB)
+def BinSpec (I : Array Fun × Array Fun → Prop) (A B : Obj) (op : Tab A B → Tab A B → Except String (Tab A B)) (bld : TabB → TabB → Bld TabB)
     (Pr : Tab A B → Tab A B → Prop) : Prop :=
   ∀ {R S U : Tab A B} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)}
     {out : Array Val}, ColsOf A R'.key → ColsOf B R'.val → ColsOf A S'.key → ColsOf B S'.val → TabHolds R' R rs →
     TabHolds S' S rs → op R S = .ok U → Pr R S → Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape R'.val →
       TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →
     ∃ fg', Builds abiOf I fg fg' (bld R' S' >>= kk) rs out
@@ -542,8 +542,8 @@ theorem nuB_builds {A B : Obj} {R0 : Array Val} {fT : Tab A B → Except String 
     {out : Array Val} (hR0 : Extends R0 rs) (wtop : top.WF) (hk : ColsOf A top'.key) (hv : ColsOf B top'.val)
     (hX : TabHolds top' top rs) (hcan : CanOK top)
     (hn : ∀ T : Tab A B, top.canon = .ok T → (T.n + 2).toNat = T.n.toNat + 2)
-    (hY : Tab.nu fT top = .ok Y) (hfo : Ordered fg.1) (hIg : I fg.2)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (hY : Tab.nu fT top = .ok Y) (hfo : Ordered fg.1) (hIg : I fg)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape top'.key → Cols.shape W.val = Cols.shape top'.val →
       TabHolds W Y (rs ++ ys) → ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (nuB bldF top' >>= kk) rs out := by
@@ -593,8 +593,8 @@ theorem muB_builds {A B : Obj} {R0 : Array Val} {fT : Tab A B → Except String 
     {out : Array Val} {what msg : String} {cap k : Nat} {c : USize} (hR0 : Extends R0 rs)
     (hk : ColsOf A Z'.key) (hv : ColsOf B Z'.val)
     (hZ : (Tab.zero : Except String (Tab A B)) = .ok Z0) (hX : TabHolds Z' Z0 rs) (hrk : rs[k]? = some (.size c))
-    (hc : c.toNat = cap - 1) (hY : Tab.mu what cap fT = .ok Y) (hfo : Ordered fg.1) (hIg : I fg.2)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (hc : c.toNat = cap - 1) (hY : Tab.mu what cap fT = .ok Y) (hfo : Ordered fg.1) (hIg : I fg)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape Z'.key → Cols.shape W.val = Cols.shape Z'.val →
       TabHolds W Y (rs ++ ys) → ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (muB msg k bldF Z' >>= kk) rs out := by

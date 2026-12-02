@@ -19,7 +19,7 @@ public import Rel.Lang.PlanSpecPrefix
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel Rel.Verify
 
@@ -76,7 +76,7 @@ theorem expandB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {K w : Nat
     (hg1 : kgather Tv G0 Kv oc = .ok g1)
     (hu : kscan .sub false .i64 .i64 Tv none [(Tv, .pos), (Tv, g1)] [] [] = .ok (uc, f2)) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (ys : Array Val) (a b c : Nat), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → [a, b, c].mapM (fun i => (rs ++ ys)[i]?) =
+      GExt I fg fg2 → Ordered fg2.1 → [a, b, c].mapM (fun i => (rs ++ ys)[i]?) =
         some [.size Tv, Reg.put G0, Reg.put uc] → ∃ fg', Builds abiOf I fg2 fg' (kk (a, b, c)) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (expandB K w >>= kk) rs out := by
   unfold expandB
@@ -186,13 +186,13 @@ theorem kscan_last_isSome {op : Kernel.Op} {rev : Bool} {s t : QAtomicType} {w :
 /-- **`expandB` builds `expand`**, from `expand`'s own answer: `K` holds the group count `Kv`, `w` the widths `wv` (no
     null), `expand Kv wv = .ok (Tv, G0, uc)`, and the last prefix word is below `2^63` (`expand` reads it as `lastCount`,
     clamped at `0`; `expandB` reads the word). `kk` continues with registers holding `Tv`, `G0`, `uc`. -/
-def ExpandSpec (I : Array Fun → Prop) : Prop := ∀ {Kv Tv : USize} {wv G0 uc : Enc} {fg : Array Fun × Array Fun} {rs : Array Val} {K w : Nat}
+def ExpandSpec (I : Array Fun × Array Fun → Prop) : Prop := ∀ {Kv Tv : USize} {wv G0 uc : Enc} {fg : Array Fun × Array Fun} {rs : Array Val} {K w : Nat}
     {kk : Nat × Nat × Nat → Bld (Array Nat)} {out : Array Val},
     rs[K]? = some (.size Kv) → rs[w]? = some (Reg.put wv) → hasNul wv = false →
     (∀ P, colPrefix .add Kv wv = .ok P → 0 < Kv.toNat → ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat < 2 ^ 63) →
     expand Kv wv = .ok (Tv, G0, uc) → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (ys : Array Val) (a b c : Nat), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → [a, b, c].mapM (fun i => (rs ++ ys)[i]?) =
+      GExt I fg fg2 → Ordered fg2.1 → [a, b, c].mapM (fun i => (rs ++ ys)[i]?) =
         some [.size Tv, Reg.put G0, Reg.put uc] → ∃ fg', Builds abiOf I fg2 fg' (kk (a, b, c)) (rs ++ ys) out) →
     ∃ fg', Builds abiOf I fg fg' (expandB K w >>= kk) rs out
 
@@ -363,7 +363,7 @@ theorem groupsW_builds {fg : Array Fun × Array Fun} {rs : Array Val} {nr N g p 
     (hcS : kscan .sub false .i64 .i64 Kv none [(Kv, sc), (Kv, cR)] [] [] = .ok (cS, f2))
     (hw : kscan .mul false .i64 .i64 Kv none [(Kv, cR), (Kv, cS)] [] [] = .ok (wc, f3)) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (m : Nat) (es : List Nat) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → es.length = 3 →
+      GExt I fg fg2 → Ordered fg2.1 → es.length = 3 →
       (m :: es).mapM (fun i => (rs ++ ys)[i]?) = some [.size Kv, Reg.put cR, Reg.put cS, Reg.put wc] →
       ∃ fg', Builds abiOf I fg2 fg' (kk (m, es)) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (funW N [g, p] (groupsW nr K) >>= kk) rs out := by
@@ -444,7 +444,7 @@ theorem groupsW_spec {fg : Array Fun × Array Fun} {rs : Array Val} {nr N g p K 
     (h1 : colConst Nv 1 = .ok one) (hsc : kscatter .add Nv gv one Kv 0 = .ok sc)
     (hcS : colMap .sub Kv sc cR = .ok cS) (hw : colMap .mul Kv cR cS = .ok wc) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (m : Nat) (es : List Nat) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → es.length = 3 →
+      GExt I fg fg2 → Ordered fg2.1 → es.length = 3 →
       (m :: es).mapM (fun i => (rs ++ ys)[i]?) = some [.size Kv, Reg.put cR, Reg.put cS, Reg.put wc] →
       ∃ fg', Builds abiOf I fg2 fg' (kk (m, es)) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (funW N [g, p] (groupsW nr K) >>= kk) rs out := by
@@ -459,7 +459,7 @@ theorem groupsW_spec {fg : Array Fun × Array Fun} {rs : Array Val} {nr N g p K 
 /-- **`groupsB` builds `Tab.compGroups`**: `R'`, `S'` hold `R`, `S` in `rs`, `R.compGroups S` answers `(N, p, g, f, K, cR,
     cS, wc)`; `kk` continues with registers holding them. The kernel facts `compGroups` leaves open (no totality lemma for
     them exists) are premises: `ascSeenB`'s `hz`, `hsc` over `N` and `g`, and the `.lt` column against `R.n`. -/
-def GroupsSpec (I : Array Fun → Prop) (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {R' S' : TabB} {fg : Array Fun × Array Fun}
+def GroupsSpec (I : Array Fun × Array Fun → Prop) (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {R' S' : TabB} {fg : Array Fun × Array Fun}
     {rs : Array Val} {N K : USize} {p g f cR cS wc : Enc}
     {kk : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld (Array Nat)} {out : Array Val},
     ColsOf A R'.key → ColsOf B R'.val → ColsOf B S'.key → ColsOf C S'.val →
@@ -470,7 +470,7 @@ def GroupsSpec (I : Array Fun → Prop) (A B C : Obj) : Prop := ∀ {R : Tab A B
       ∃ r, kscan .max false .i64 .i64 N (some z) [(N, z), (N, g)] [] [] = .ok r) →
     (∃ k, colConst N R.n.toUInt64 = .ok k ∧ ∃ o, colMap .lt N p k = .ok o) → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a b c d e f' g' h : Nat), (∃ x, fg2.1 = fg.1 ++ x) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → [a, b, c, d, e, f', g', h].mapM (fun i => R[i]?) =
+      GExt I fg fg2 → Ordered fg2.1 → Extends rs R → [a, b, c, d, e, f', g', h].mapM (fun i => R[i]?) =
         some [.size N, Reg.put p, Reg.put g, Reg.put f, .size K, Reg.put cR, Reg.put cS, Reg.put wc] →
       ∃ fg', Builds abiOf I fg2 fg' (kk (a, b, c, d, e, f', g', h)) R out) →
     ∃ fg', Builds abiOf I fg fg' (groupsB R' S' >>= kk) rs out
@@ -537,7 +537,7 @@ theorem groupsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A 
     obtain ⟨e2, h2'⟩ := he3
     obtain ⟨e3, h3'⟩ := he4
     refine hkk fg4 _ r1 d b c a cr cs wr ⟨e1 ++ (e2 ++ e3), by rw [h3', h2', h1', Array.append_assoc, Array.append_assoc]⟩
-      (by rw [hf3] at hf4; exact hfC.trans hf4) ho4 (fun h => get_app (get_app (get_app (hE h)))) ?_
+      (hfC.trans ((GExt.funs ⟨e2, h2'⟩ hf3).trans hf4)) ho4 (fun h => get_app (get_app (get_app (hE h)))) ?_
     simp only [List.mapM_cons, List.mapM_nil, get_app (get_app (get_app hr1')), get_app hd, get_app hb, get_app hc',
       get_app ha, hcr, hcs, hwr]
     rfl

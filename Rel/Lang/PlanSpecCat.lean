@@ -16,7 +16,7 @@ answers. `catColB` is `Opt.concat`'s `kscan` and `shiftB` is `Opt.shift`'s `colM
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel
 

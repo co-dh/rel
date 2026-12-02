@@ -15,7 +15,7 @@ columns for `Tab.pair`'s key rebracketing, so it keeps `ColsOf` and the register
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel Rel.Verify
 

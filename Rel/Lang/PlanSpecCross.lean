@@ -15,7 +15,7 @@ of `pos` by that column (`colMap_const_eq`). -/
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel Rel.Verify
 
@@ -25,7 +25,7 @@ theorem Builds.ite_false {abi : String → Option Kernel} {fg fg1 fg2 : Array Fu
     {t e : Bld (Array Nat)} {rs oe : Array Val}
     {jt : Array Instr} {n' : Nat} {rt : Array Nat} (hc : rs[c]? = some (.bit false))
     (ht : t.run (#[], rs.size, fg) = .ok (rt, jt, n', fg1)) (he : Builds abi I fg1 fg2 e rs oe) (hs : rt.size = oe.size)
-    (h1 : (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt I fg.2 fg1.2) :
+    (h1 : (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt I fg fg1) :
     Builds abi I fg fg2 (Plan.ite c t e) rs oe := by
   obtain ⟨⟨a1, ha1⟩, hb1⟩ := h1
   obtain ⟨⟨a2, ha2⟩, hb2, he⟩ := he
@@ -129,7 +129,7 @@ theorem crossB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {nr mr : Na
     (hx : (Cols.regs xs).mapM (fun i => rs[i]?) = some x.regVals)
     (hy : (Cols.regs ys).mapM (fun i => rs[i]?) = some y.regVals) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (T : Nat) (xs' ys' : Cols) (R : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape xs' = Cols.shape xs → Cols.shape ys' = Cols.shape ys →
+      GExt I fg fg2 → Ordered fg2.1 → Cols.shape xs' = Cols.shape xs → Cols.shape ys' = Cols.shape ys →
       Extends rs R → (T :: (Cols.regs xs' ++ Cols.regs ys')).mapM (fun i => R[i]?) =
         some (.size Tv :: (x'.regVals ++ y'.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk (T, xs', ys')) R out) :
@@ -236,7 +236,7 @@ theorem crossB_cross_builds {fg : Array Fun × Array Fun} {rs : Array Val} {nr m
     (hx : (Cols.regs xs).mapM (fun i => rs[i]?) = some x.regVals)
     (hy : (Cols.regs ys).mapM (fun i => rs[i]?) = some y.regVals) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (T : Nat) (xs' ys' : Cols) (R : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape xs' = Cols.shape xs → Cols.shape ys' = Cols.shape ys →
+      GExt I fg fg2 → Ordered fg2.1 → Cols.shape xs' = Cols.shape xs → Cols.shape ys' = Cols.shape ys →
       Extends rs R → (T :: (Cols.regs xs' ++ Cols.regs ys')).mapM (fun i => R[i]?) =
         some (.size Tv :: (x'.regVals ++ y'.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk (T, xs', ys')) R out) :
@@ -278,7 +278,7 @@ theorem compBlockB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) 
       (∀ K sel, whereCol R.n m = .ok (K, sel) → WhereAgree R.n K m sel) ∧ CompPre A B C Rk S ∧ CompPost A B C Rk X)
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
+      GExt I fg fg2 → Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
       W.regs.mapM (fun i => Rn[i]?) = some (.size X.n :: (X.key.regVals ++ X.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) Rn out) :
     ∃ fg', Builds abiOf I fg fg' (compBlockB R' S' c j >>= kk) rs out := by
@@ -403,10 +403,10 @@ theorem iteT_true_builds {A B : Obj} {T : Tab A B} {fg : Array Fun × Array Fun}
       Extends rs Rn → Cols.shape U.key = Cols.shape ks → Cols.shape U.val = Cols.shape vs →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
       Builds abiOf I fg2 fg2 (kt U) Rn ot) → ∃ fg', Builds abiOf I fg fg' (funT [] (fun _ => t) >>= kt) rs ot)
-    (he : ∀ fg1 : Array Fun × Array Fun, (∃ a, fg1.1 = fg.1 ++ a) → GExt I fg.2 fg1.2 → ∃ re je n' fg2,
+    (he : ∀ fg1 : Array Fun × Array Fun, (∃ a, fg1.1 = fg.1 ++ a) → GExt I fg fg1 → ∃ re je n' fg2,
       (iteFlat c ks vs (Cols.regs (ks ++ vs)).length (funT [] fun _ => e)).run (#[], rs.size, fg1) =
-        .ok (re, je, n', fg2) ∧ (∃ a, fg2.1 = fg1.1 ++ a) ∧ GExt I fg1.2 fg2.2)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ a, fg2.1 = fg.1 ++ a) → GExt I fg.2 fg2.2 →
+        .ok (re, je, n', fg2) ∧ (∃ a, fg2.1 = fg1.1 ++ a) ∧ GExt I fg1 fg2)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ a, fg2.1 = fg.1 ++ a) → GExt I fg fg2 →
       Cols.shape U.key = Cols.shape ks → Cols.shape U.val = Cols.shape vs →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
@@ -425,12 +425,12 @@ theorem iteT_false_builds {A B : Obj} {T : Tab A B} {fg fg1 : Array Fun × Array
     {t e : Bld TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)} {rt : Array Nat} {jt : Array Instr} {n' : Nat}
     (hks : ColsOf A ks) (hvs : ColsOf B vs) (hc : rs[c]? = some (.bit false))
     (ht : (iteFlat c ks vs (Cols.regs (ks ++ vs)).length (funT [] fun _ => t)).run (#[], rs.size, fg) =
-      .ok (rt, jt, n', fg1)) (h1 : (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt I fg.2 fg1.2)
+      .ok (rt, jt, n', fg1)) (h1 : (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt I fg fg1)
     (he : ∀ (kt : TabB → Bld (Array Nat)) (ot : Array Val), (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val),
       Extends rs Rn → Cols.shape U.key = Cols.shape ks → Cols.shape U.val = Cols.shape vs →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
       Builds abiOf I fg2 fg2 (kt U) Rn ot) → ∃ fg', Builds abiOf I fg1 fg' (funT [] (fun _ => e) >>= kt) rs ot)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ a, fg2.1 = fg.1 ++ a) → GExt I fg.2 fg2.2 →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ a, fg2.1 = fg.1 ++ a) → GExt I fg fg2 →
       Cols.shape U.key = Cols.shape ks → Cols.shape U.val = Cols.shape vs →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :

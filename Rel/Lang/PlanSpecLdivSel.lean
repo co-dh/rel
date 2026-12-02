@@ -14,7 +14,7 @@ tables: `funT4 ldivBitsB` where `bitsWinB` holds, else `funT4 d`. `funT4_builds`
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel Rel.Verify
 
@@ -40,7 +40,7 @@ theorem funT4_builds {A C : Obj} {Y : Tab A C} {K V : Cols} {nm : String}
         Cols.shape W.key = Cols.shape K → Cols.shape W.val = Cols.shape V → TabHolds W Y Rn →
         Builds abiOf I fg2 fg2 (kt W) Rn ot) →
       ∃ fg', Builds abiOf I fg fg' (b R1 S1 B1 C1 >>= kt) rs' ot)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape K → Cols.shape W.val = Cols.shape V →
       TabHolds W Y (rs ++ ys) → ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (funT4 nm b R' S' B' C' >>= kk) rs out := by
@@ -79,7 +79,7 @@ theorem colCatB_builds (hT : TagOff) {n₁ n₂ a b : Nat} {n1v n2v N : USize} {
     (ha : rs[a]? = some (Reg.put av)) (hb : rs[b]? = some (Reg.put bv)) (hlt : n1v.toNat + n2v.toNat < 2 ^ 63)
     (hc : colCat n1v n2v av bv = .ok (N, c))
     (hk : ∃ f, kscan .first false .i64 .i64 N none [(n1v, av), (n2v, bv)] [] [] = .ok (c, f))
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (r1 r2 : Nat), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (r1 r2 : Nat), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Extends rs R → R[r1]? = some (.size N) → R[r2]? = some (Reg.put c) →
       ∃ fg', Builds abiOf I fg2 fg' (kk (r1, r2)) R out) :
     ∃ fg', Builds abiOf I fg fg' (colCatB n₁ n₂ a b >>= kk) rs out := by
@@ -118,7 +118,7 @@ theorem code2B_ok (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A : Obj
     (h2 : rs[n₂]? = some (.size b)) (hlt : a.toNat + b.toNat < 2 ^ 63) (hc : Vals.code2 x y = .ok (k, e1, e2, Zs))
     (hP : ∀ N Z, catRows a b = .ok N → ValsB.concat N x y = .ok Z → CodePre Z) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a' b' c' d' : Nat) (zs : Cols) (e' : Nat),
-      (∃ x, fg2.1 = fg.1 ++ x) → GExt I fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → Cols.shape zs = Cols.shape xs →
+      (∃ x, fg2.1 = fg.1 ++ x) → GExt I fg fg2 → Ordered fg2.1 → Extends rs R → Cols.shape zs = Cols.shape xs →
       (Cols.regs zs).mapM (fun i => R[i]?) = some Zs.2.1.regVals →
       [a', b', c', d', e'].mapM (fun i => R[i]?) =
         some [.size k, Reg.put e1, Reg.put e2, .size Zs.1, Reg.put Zs.2.2] →
@@ -319,7 +319,7 @@ theorem ldivBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
     (hc : Tab.ldivBits R S UB UC = .ok T') (hlt1 : R.n.toNat + S.n.toNat < 2 ^ 63) (hpre : LdivBitsPre R S UB UC)
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R'.val → Cols.shape U.val = Cols.shape S'.val →
+      GExt I fg fg2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R'.val → Cols.shape U.val = Cols.shape S'.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
     ∃ fg', Builds abiOf I fg fg' (Plan.ldivBitsB R' S' UB' UC' >>= kk) rs out := by
@@ -1446,13 +1446,13 @@ theorem ldivSelB_builds_of (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).t
   dsimp only
   -- the division `d`, taken where either test fails, from any registers past the groups
   have hElse : ∀ (fgw : Array Fun × Array Fun) (Rw : Array Val) (wn : Nat), (∃ x, fgw.1 = fg.1 ++ x) →
-      GExt I fg.2 fgw.2 → Ordered fgw.1 → Extends Rn Rw → Rw[wn]? = some (.bit false) →
+      GExt I fg fgw → Ordered fgw.1 → Extends Rn Rw → Rw[wn]? = some (.bit false) →
       f R S UB UC = .ok U →
       ∃ fg', Builds abiOf I fgw fg' (iteT wn R1.val S1.val (funT4 "ldivBits" ldivBitsB R1 S1 B1 C1)
         (funT4 "ldivSel" d R1 S1 B1 C1) >>= kt) Rw ot := by
     intro fgw Rw wn hew hfw how hEw hwn' hT'
     have hE : Extends rs' Rw := fun h => hEw (hext h)
-    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := BranchRuns.ldivBitsB hA1k hB1v hA2k hC2v hbv' hcv' wn Rw.size fgw
+    obtain ⟨re, je, n', fg3, hr, h31, h32⟩ := BranchRuns.ldivBitsB (I := I) hA1k hB1v hA2k hC2v hbv' hcv' wn Rw.size fgw
     have hot : Ordered fg3.1 :=
       ((Grows.iteFlat (I := I) (Grows.funT fun _ => Grows.funT4 (fun _ _ _ _ => Grows.ldivBitsB _ _ _ _) _ _ _ _)) _ _ _ hr how
         (by simp [Instr.callsB])).1
@@ -1545,7 +1545,7 @@ theorem ldivSelB_builds_of (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).t
   obtain ⟨fg5, hD2⟩ := hD2
   have ho5 : Ordered fg5.1 := Builds.ordered hD2 (hdG.bind fun _ => Grows.pure _) ho3
   have he5 : ∃ x, fg5.1 = fg.1 ++ x := FExt.trans he3' hD2.1
-  have hf5 : GExt I fg.2 fg5.2 := hf2.trans (hf3.trans hD2.2.1)
+  have hf5 : GExt I fg fg5 := hf2.trans (hf3.trans hD2.2.1)
   refine Builds.bind1F (Free.andB _ _) (andB_buildsG hb5 hD2) fun win Q6 hwin m6 => ?_
   by_cases hwn2 : Tab.bitsWin bits y (Kv.toNat + 1) k1.toNat k2.toNat = true
   · rw [if_pos hwn2] at hsel
@@ -1636,7 +1636,7 @@ theorem rdivBits_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h
     (∀ Sc Rc, S.conv = .ok Sc → R.conv = .ok Rc → LdivBitsPre Sc Rc UB UA) →
     (∀ Sc Rc L, S.conv = .ok Sc → R.conv = .ok Rc → Tab.ldivSel Tab.ldivOf Tab.bitsMax Sc Rc UB UA = .ok L → ConvPre L) →
     Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.key →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →
@@ -1660,7 +1660,7 @@ theorem rdivBits_builds' (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
     R.WF → S.WF → UB.WF → S.n.toNat + UB.n.toNat < 2 ^ 63 → R.n.toNat + UA.n.toNat < 2 ^ 63 →
     (∀ Sc Rc L, S.conv = .ok Sc → R.conv = .ok Rc → Tab.ldivSel Tab.ldivOf Tab.bitsMax Sc Rc UB UA = .ok L → ConvPre L) →
     Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.key →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →

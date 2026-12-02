@@ -14,7 +14,7 @@ chain `Tab.compBits` binds (`Vals.code2`, `Vals.code`, `csr`, `bitMatrix`, `kbit
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Rel Rel.Kernel Rel.Verify
 
@@ -30,7 +30,7 @@ theorem codeB_builds {fg : Array Fun × Array Fun} {o : Bool} (A : Obj) {nv : US
     (hsc : kscan .max false .i64 .i64 nv (some z) [(nv, z), (nv, g)] [] [] = .ok r)
     (hc : kscatter .last nv p g nv 0 = .ok c) (hd : kgather k.toUSize f nv p = .ok d) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a b e : Nat), (∃ x, fg2.1 = fg.1 ++ x) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → [a, b, e].mapM (fun i => R[i]?) =
+      GExt I fg fg2 → Ordered fg2.1 → Extends rs R → [a, b, e].mapM (fun i => R[i]?) =
         some [.size k.toUSize, Reg.put c, Reg.put d] → ∃ fg', Builds abiOf I fg2 fg' (kk (a, b, e)) R out) :
     ∃ fg', Builds abiOf I fg fg' (codeB n cs >>= kk) rs out := by
   unfold codeB
@@ -45,7 +45,7 @@ theorem codeB_builds {fg : Array Fun × Array Fun} {o : Bool} (A : Obj) {nv : US
   dsimp only
   refine Builds.bind1F (Free.scatterB _ _ _ _ _ _) (scatterB_builds hn4 hp4 hg4 hn4 (by rop) hc) fun cr R1 hcr hE1 => ?_
   refine Builds.bind1F (Free.gatherB _ _ _ _) (gatherB_builds1 (hE1 hk4) (hE1 hf4) (hE1 hn4) (hE1 hp4) hd) fun dr R2 hdr hE2 => ?_
-  refine hkk fg2 R2 a cr dr he (by rw [hf]; exact GExt.refl _) ho (fun h => hE2 (hE1 (get_app h))) ?_
+  refine hkk fg2 R2 a cr dr he (GExt.funs he hf) ho (fun h => hE2 (hE1 (get_app h))) ?_
   simp [hE2 (hE1 hk4), hE2 hcr, hdr]
 
 
@@ -68,7 +68,7 @@ theorem code2B_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A :
     (hc : kscatter .last p pe g p 0 = .ok c) (hd : kgather k.toUSize f p pe = .ok d)
     (hg1 : kgather a .pos p c = .ok e1) (hg2 : kgather b sh p c = .ok e2) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a' b' c' d' : Nat) (zs : Cols) (e' : Nat),
-      (∃ x, fg2.1 = fg.1 ++ x) → GExt I fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → Cols.shape zs = Cols.shape xs →
+      (∃ x, fg2.1 = fg.1 ++ x) → GExt I fg fg2 → Ordered fg2.1 → Extends rs R → Cols.shape zs = Cols.shape xs →
       (Cols.regs zs).mapM (fun i => R[i]?) = some Z.regVals →
       [a', b', c', d', e'].mapM (fun i => R[i]?) =
         some [.size k.toUSize, Reg.put e1, Reg.put e2, .size p, Reg.put d] →
@@ -152,7 +152,7 @@ theorem csrB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n g gid x : 
     (hsc : kscatter .add nv gidc one gv 0 = .ok sc) (hP : colPrefix .add gv sc = .ok P)
     (ha : kasc nv [(.atom .i64, gidc)] = .ok (vs, p)) (hy : kgather nv p nv xc = .ok y) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a b : Nat), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → [a, b].mapM (fun i => R[i]?) = some [Reg.put P, Reg.put y] →
+      GExt I fg fg2 → Ordered fg2.1 → Extends rs R → [a, b].mapM (fun i => R[i]?) = some [Reg.put P, Reg.put y] →
       ∃ fg', Builds abiOf I fg2 fg' (kk (a, b)) R out) :
     ∃ fg', Builds abiOf I fg fg' (csrB n g gid x >>= kk) rs out := by
   obtain ⟨z, r, hz, hk, hr1⟩ := colPrefix_kscan hP
@@ -258,7 +258,7 @@ theorem ofBitsB_builds (A C : Obj) {o' p' : Bool} {gv wv Mv nxv nyv : USize} {X 
     (hmod : kscan .mod false .i64 .i64 Mv none [(Mv, sel), (Mv, wcol)] [] [] = .ok (mc, f2))
     (hix : kgather Mv dc gv rac = .ok ixc) (hiy : kgather Mv mc wv rcc = .ok iyc)
     (hgx : ValsB.gather Mv ixc X = .ok X') (hgy : ValsB.gather Mv iyc Y = .ok Y') (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (W : TabB), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (W : TabB), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Extends rs R → Cols.shape W.key = Cols.shape xs → Cols.shape W.val = Cols.shape ys →
       W.regs.mapM (fun i => R[i]?) = some (.size Mv :: (X'.regVals ++ Y'.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) R out) :
@@ -589,11 +589,11 @@ theorem funT2_builds {A B C D E F : Obj} {R : Tab A B} {S : Tab C D} {T' : Tab E
       R1.regs.mapM (fun i => rs'[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
       S1.regs.mapM (fun i => rs'[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
       (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs' Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-        GExt I fg.2 fg2.2 → Cols.shape U.key = Cols.shape K → Cols.shape U.val = Cols.shape V →
+        GExt I fg fg2 → Cols.shape U.key = Cols.shape K → Cols.shape U.val = Cols.shape V →
         U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
         ∃ fg', Builds abiOf I fg2 fg' (kk' U) Rn out') →
       ∃ fg', Builds abiOf I fg fg' (body R1 S1 >>= kk') rs' out')
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape K → Cols.shape W.val = Cols.shape V →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :
@@ -649,7 +649,7 @@ theorem funT2_builds {A B C D E F : Obj} {R : Tab A B} {S : Tab C D} {T' : Tab E
     simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at f2'
     rw [← f2'] at hread
     obtain ⟨e1', he1⟩ := he
-    exact hkk fg2 V ys ⟨a1 ++ e1', by rw [he1, ha1, Array.append_assoc]⟩ (by rw [hf]; exact hb1) ho'
+    exact hkk fg2 V ys ⟨a1 ++ e1', by rw [he1, ha1, Array.append_assoc]⟩ (hb1.trans (GExt.funs ⟨e1', he1⟩ hf)) ho'
       (f4.trans hsk) (f5.trans hsv) (by simpa [o] using hread)
 
 /-! ### `compBitsBody` builds `Tab.compBits` -/
@@ -815,7 +815,7 @@ theorem compBitsBody_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63
     (hS : S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
     (hc : R.compBits S = .ok T') (hpre : CompBitsPre R S) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R'.key → Cols.shape U.val = Cols.shape S'.val →
+      GExt I fg fg2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R'.key → Cols.shape U.val = Cols.shape S'.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
     ∃ fg', Builds abiOf I fg fg' (Plan.compBitsBody R' S' >>= kk) rs out := by
@@ -979,7 +979,7 @@ theorem compBitsB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
     (hR : R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
     (hS : S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
     (hc : R.compBits S = .ok T') (hpre : CompBitsPre R S) (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
       ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :

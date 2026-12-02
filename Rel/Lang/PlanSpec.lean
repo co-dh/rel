@@ -68,28 +68,44 @@ theorem mapM_reg_range (rs xs : Array Val) (who : String) :
 
 /-! ### What the plan's functions and globals mean -/
 
-/-- The globals `G` grow to `G'`: every slot of `G` is unbuilt (empty `res`, as the `default` that `shareB` fills below a
-    higher slot) or kept, and the invariant `I` of the globals is kept. An append, which `Builds` of a function does,
-    is the case that keeps every slot. -/
-def GExt (I : Array Fun → Prop) (G G' : Array Fun) : Prop :=
-  G.size ≤ G'.size ∧ (∀ i (h : i < G.size), G[i].res = #[] ∨ G'[i]? = some G[i]) ∧ (I G → I G')
+/-- An invariant of the build state that appending functions keeps (`funB` appends and leaves the globals). -/
+class FunsClosed (I : Array Fun × Array Fun → Prop) : Prop where
+  funs : ∀ {F G : Array Fun} (a : Array Fun), I (F, G) → I (F ++ a, G)
 
-variable {I : Array Fun → Prop}
+instance : FunsClosed fun _ => True := ⟨fun _ _ => trivial⟩
 
-theorem GExt.refl (G : Array Fun) : GExt I G G := ⟨Nat.le_refl _, fun i h => Or.inr (by simp [h]), id⟩
+/-- The functions and globals `fg` grow to `fg'`: every slot of `fg.2` is empty (no `res` and no failure, as the
+    `default` that `shareB` fills below a higher slot) or kept, and the invariant `I` of the state is kept. An append,
+    which `Builds` of a function does, is the case that keeps every slot. -/
+def GExt (I : Array Fun × Array Fun → Prop) (fg fg' : Array Fun × Array Fun) : Prop :=
+  fg.2.size ≤ fg'.2.size ∧
+    (∀ i (h : i < fg.2.size), (fg.2[i].res = #[] ∧ fg.2[i].failure? = none) ∨ fg'.2[i]? = some fg.2[i]) ∧
+    (I fg → I fg')
 
-theorem GExt.trans {G G' G'' : Array Fun} (h : GExt I G G') (h' : GExt I G' G'') : GExt I G G'' :=
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
+
+theorem GExt.refl (fg : Array Fun × Array Fun) : GExt I fg fg := ⟨Nat.le_refl _, fun i h => Or.inr (by simp [h]), id⟩
+
+theorem GExt.trans {fg fg' fg'' : Array Fun × Array Fun} (h : GExt I fg fg') (h' : GExt I fg' fg'') :
+    GExt I fg fg'' :=
   ⟨Nat.le_trans h.1 h'.1, fun i hi => by
     rcases h.2.1 i hi with e | e
     · exact Or.inl e
-    · have hi' : i < G'.size := by
-        rcases Nat.lt_or_ge i G'.size with h1 | h1
+    · have hi' : i < fg'.2.size := by
+        rcases Nat.lt_or_ge i fg'.2.size with h1 | h1
         · exact h1
         · rw [Array.getElem?_eq_none h1] at e; cases e
-      have e2 : G'[i] = G[i] := Option.some.inj ((Array.getElem?_eq_getElem hi').symm.trans e)
+      have e2 : fg'.2[i] = fg.2[i] := Option.some.inj ((Array.getElem?_eq_getElem hi').symm.trans e)
       rcases h'.2.1 i hi' with e' | e'
       · exact Or.inl (e2 ▸ e')
       · exact Or.inr (e2 ▸ e'), h'.2.2 ∘ h.2.2⟩
+
+/-- The functions grow, the globals stay: `funB`'s step. -/
+theorem GExt.funs {fg fg' : Array Fun × Array Fun} (hf : ∃ a, fg'.1 = fg.1 ++ a)
+    (hg : fg'.2 = fg.2) : GExt I fg fg' := by
+  obtain ⟨F, G⟩ := fg; obtain ⟨F', G'⟩ := fg'; obtain ⟨a, ha⟩ := hf
+  simp only at ha hg; subst ha hg
+  exact ⟨Nat.le_refl _, fun i h => Or.inr (by simp [h]), FunsClosed.funs a⟩
 
 /-- `fs` means the functions `F`: each entry is its function's meaning over the entries before it, as `sems` makes. -/
 def FEnv (abi : String → Option Kernel) (fs : Array Sem) (F : Array Fun) : Prop :=
@@ -122,8 +138,8 @@ theorem FEnv.extract {fs : Array Sem} {F a : Array Fun} (h : FEnv abi fs (F ++ a
 
 /-- A prefix of the functions and the globals `G` (grown to `G'`), under any meaning `fs'` of those functions and
     globals `gs'` agreeing with `gs` on the first `m` slots, of which every built slot of `G` is one. -/
-theorem Env.restrict {fs fs' : Array Sem} {gs gs' : Array (Array Val)} {F a G G' : Array Fun}
-    (h : Env abi fs gs (F ++ a, G')) (hG : GExt I G G') (hf : FEnv abi fs' F) (m : Nat)
+theorem Env.restrict {fs fs' : Array Sem} {gs gs' : Array (Array Val)} {F a F0 F0' G G' : Array Fun}
+    (h : Env abi fs gs (F ++ a, G')) (hG : GExt I (F0, G) (F0', G')) (hf : FEnv abi fs' F) (m : Nat)
     (hm : ∀ i (h : i < G.size), m ≤ i → G[i].res = #[]) (hg : gs'.extract 0 m = gs.extract 0 m) :
     Env abi fs' gs' (F, G) := by
   refine ⟨hf, fun i hi hne => ?_⟩
@@ -131,7 +147,7 @@ theorem Env.restrict {fs fs' : Array Sem} {gs gs' : Array (Array Val)} {F a G G'
   have hi' : i < G'.size := Nat.lt_of_lt_of_le hi hG.1
   have hG1 : G'[i] = G[i] := by
     rcases hG.2.1 i hi with e | e
-    · exact absurd e hne
+    · exact absurd e.1 hne
     · exact Option.some.inj ((Array.getElem?_eq_getElem hi').symm.trans e)
   have him : i < m := (Nat.lt_or_ge i m).resolve_right fun hc => hne (hm i hi hc)
   obtain ⟨v, hv, fs'', h1, h2⟩ := h.2 i hi' (by simpa only [hG1] using hne)
@@ -146,7 +162,7 @@ theorem Env.restrict {fs fs' : Array Sem} {gs gs' : Array (Array Val)} {F a G G'
   rw [e2]; simpa only [hG1] using h2 ws
 
 theorem Env.mono {fs : Array Sem} {gs : Array (Array Val)} {fg fg' : Array Fun × Array Fun}
-    (h1 : ∃ a, fg'.1 = fg.1 ++ a) (h2 : GExt I fg.2 fg'.2) (h : Env abi fs gs fg') : Env abi fs gs fg := by
+    (h1 : ∃ a, fg'.1 = fg.1 ++ a) (h2 : GExt I fg fg') (h : Env abi fs gs fg') : Env abi fs gs fg := by
   obtain ⟨F, G⟩ := fg; obtain ⟨F', G'⟩ := fg'
   obtain ⟨a, rfl⟩ := h1
   exact h.restrict h2 (FEnv.mono h.1) G.size (fun i hi hm => absurd hi (by omega)) rfl
@@ -163,9 +179,9 @@ def BuildsAt (abi : String → Option Kernel) (fg fg' : Array Fun × Array Fun) 
 /-- `b`, built after the registers `rs` while the functions and globals grow from `fg` to `fg'`, appends
     instructions which, run after `rs` and any writes under any meaning of `fg'`, define the registers `xs` and write
     nothing, and answers registers holding `out`. -/
-def Builds (abi : String → Option Kernel) (I : Array Fun → Prop) (fg fg' : Array Fun × Array Fun) (b : Bld (Array Nat))
+def Builds (abi : String → Option Kernel) (I : Array Fun × Array Fun → Prop) (fg fg' : Array Fun × Array Fun) (b : Bld (Array Nat))
     (rs out : Array Val) : Prop :=
-  (∃ a, fg'.1 = fg.1 ++ a) ∧ GExt I fg.2 fg'.2 ∧ ∀ is, BuildsAt abi fg fg' b rs out is
+  (∃ a, fg'.1 = fg.1 ++ a) ∧ GExt I fg fg' ∧ ∀ is, BuildsAt abi fg fg' b rs out is
 
 variable {fs : Array Sem} {gs : Array (Array Val)}
 
@@ -283,7 +299,7 @@ theorem Builds.defFun {fg fg1 fg' : Array Fun × Array Fun} {ps : Array Ty} {b :
     {k : Nat → Bld (Array Nat)} {Q : Array Val → Array Val → Prop} {pv₀ o₀ rs out : Array Val}
     (hq : ∀ pv o, Q pv o → pv.size = ps.size) (h₀ : Q pv₀ o₀)
     (hb : ∀ pv o, Q pv o → Builds abi I fg fg1 (b (List.range ps.size).toArray) pv o)
-    (hk : ∀ F : Fun, (∀ fs gs F' G', (∃ a, F' = fg1.1.push F ++ a) → GExt I fg1.2 G' →
+    (hk : ∀ F : Fun, (∀ fs gs F' G', (∃ a, F' = fg1.1.push F ++ a) → GExt I (fg1.1.push F, fg1.2) (F', G') →
         Env abi fs gs (F', G') → ∀ pv o ws, Q pv o → ∃ g, fs[fg1.1.size]? = some g ∧ g gs pv ws = .ok (o, ws)) →
       Builds abi I (fg1.1.push F, fg1.2) fg' (k fg1.1.size) rs out) :
     Builds abi I fg fg' (Plan.defFun ps b >>= k) rs out := by
@@ -291,7 +307,7 @@ theorem Builds.defFun {fg fg1 fg' : Array Fun × Array Fun} {ps : Array Ty} {b :
   obtain ⟨⟨a1, ha1⟩, hb1, hb₀⟩ := hb pv₀ o₀ h₀
   obtain ⟨body, xs₀, r, hrun, -, -⟩ := hb₀ #[]
   rw [hq _ _ h₀, Array.empty_append] at hrun
-  have hF : ∀ fs gs F' G', (∃ a, F' = F1.push ⟨ps, body.toList, r⟩ ++ a) → GExt I G1 G' →
+  have hF : ∀ fs gs F' G', (∃ a, F' = F1.push ⟨ps, body.toList, r⟩ ++ a) → GExt I (F1.push ⟨ps, body.toList, r⟩, G1) (F', G') →
       Env abi fs gs (F', G') → ∀ pv o ws, Q pv o → ∃ g, fs[F1.size]? = some g ∧ g gs pv ws = .ok (o, ws) := by
     rintro fs gs F' G' ⟨a, rfl⟩ hG hE pv o ws hpo
     rw [Array.push_eq_append, Array.append_assoc] at hE
@@ -304,7 +320,7 @@ theorem Builds.defFun {fg fg1 fg' : Array Fun × Array Fun} {ps : Array Ty} {b :
     have hE' : Env abi (fs.extract 0 F1.size) gs (F1, G1) := hE.restrict hG (FEnv.extract hE.1) G1.size (fun i hi hm => absurd hi (by omega)) rfl
     simp [Fun.sem, hrun' _ gs hE' ws, hm' "result", ok_bind, Functor.map, Except.map]
   obtain ⟨⟨a2, ha2⟩, hb2, hk₀⟩ := hk _ hF
-  refine ⟨⟨a1 ++ #[⟨ps, body.toList, r⟩] ++ a2, ?_⟩, hb1.trans hb2, fun is => ?_⟩
+  refine ⟨⟨a1 ++ #[⟨ps, body.toList, r⟩] ++ a2, ?_⟩, (hb1.trans (GExt.funs (fg' := (F1.push ⟨ps, body.toList, r⟩, G1)) ⟨_, Array.push_eq_append⟩ rfl)).trans hb2, fun is => ?_⟩
   · rw [ha2]; simp only at ha1 ⊢; subst ha1; simp only [Array.push_eq_append, Array.append_assoc]
   obtain ⟨js, xs, r2, hr2, hbk, hm2⟩ := hk₀ is
   refine ⟨js, xs, r2, ?_, hbk, hm2⟩
@@ -424,7 +440,7 @@ theorem nth_of {rs : Array Nat} {i r : Nat} {who : String} (h : rs[i]? = some r)
 theorem Builds.ite_true {fg fg1 fg2 : Array Fun × Array Fun} {c : Nat} {t e : Bld (Array Nat)} {rs ot : Array Val}
     {je : Array Instr} {n' : Nat} {re' : Array Nat} (hc : rs[c]? = some (.bit true)) (ht : Builds abi I fg fg1 t rs ot)
     (he : e.run (#[], rs.size, fg1) = .ok (re', je, n', fg2)) (hs : ot.size = re'.size)
-    (h2 : (∃ a, fg2.1 = fg1.1 ++ a) ∧ GExt I fg1.2 fg2.2) :
+    (h2 : (∃ a, fg2.1 = fg1.1 ++ a) ∧ GExt I fg1 fg2) :
     Builds abi I fg fg2 (Plan.ite c t e) rs ot := by
   obtain ⟨⟨a1, ha1⟩, hb1, ht⟩ := ht
   obtain ⟨⟨a2, ha2⟩, hb2⟩ := h2
@@ -1723,7 +1739,7 @@ theorem Builds.of_run {abi : String → Option Kernel} {β : Type} {m : Bld (Arr
     {kk : Array Nat × β → Bld (Array Nat)} {fg fg2 fg' : Array Fun × Array Fun} {rs ys out : Array Val}
     {r' : Array Nat} {y : β} {js : Array Instr}
     (hm : ∀ is, m.run (is, rs.size, fg) = .ok ((r', y), is ++ js, (rs ++ ys).size, fg2))
-    (h1 : ∃ a, fg2.1 = fg.1 ++ a) (h2 : GExt I fg.2 fg2.2)
+    (h1 : ∃ a, fg2.1 = fg.1 ++ a) (h2 : GExt I fg fg2)
     (hs : ∀ fs gs, Env abi fs gs fg2 → ∀ ws, runB abi fs gs js.toList rs ws = .ok (rs ++ ys, ws))
     (hk : Builds abi I fg2 fg' (kk (r', y)) (rs ++ ys) out) : Builds abi I fg fg' (m >>= kk) rs out := by
   obtain ⟨⟨a2, ha2⟩, hb2, hk⟩ := hk
@@ -1806,15 +1822,15 @@ theorem callsB_append (l₁ l₂ : List Instr) : Instr.callsB (l₁ ++ l₂) = I
 
 /-- The builder state `s` to `s'`: if the functions are `Ordered` and the block applies only them, so they are after,
     the block likewise, and the functions and globals only gain entries at the end. -/
-def GStep (I : Array Fun → Prop) (s s' : Array Instr × Nat × Array Fun × Array Fun) : Prop :=
+def GStep (I : Array Fun × Array Fun → Prop) (s s' : Array Instr × Nat × Array Fun × Array Fun) : Prop :=
   Ordered s.2.2.1 → (∀ j ∈ Instr.callsB s.1.toList, j < s.2.2.1.size) →
     Ordered s'.2.2.1 ∧ (∀ j ∈ Instr.callsB s'.1.toList, j < s'.2.2.1.size) ∧ (∃ a, s'.2.2.1 = s.2.2.1 ++ a) ∧
-      GExt I s.2.2.2 s'.2.2.2
+      GExt I s.2.2 s'.2.2
 
 /-- Every run of `b` that succeeds is a `GStep`: it keeps the plan's functions `Ordered` (`Plan`'s invariant) and only
     appends to them and the globals. It holds for the builders made of the primitives, which `apply` (checking its
     function is earlier) makes true of `funB` and everything built on it. -/
-def Grows (I : Array Fun → Prop) {α : Type} (b : Bld α) : Prop := ∀ s x s', b.run s = .ok (x, s') → GStep I s s'
+def Grows (I : Array Fun × Array Fun → Prop) {α : Type} (b : Bld α) : Prop := ∀ s x s', b.run s = .ok (x, s') → GStep I s s'
 
 theorem GStep.refl (s : Array Instr × Nat × Array Fun × Array Fun) : GStep I s s := fun ho hc =>
   ⟨ho, hc, ⟨#[], by simp⟩, GExt.refl _⟩
@@ -1880,7 +1896,7 @@ theorem block_spec {b : Bld (Array Nat)} (hb : Grows I b) {is : Array Instr} {n 
     {x : List Instr × Array Nat} {s' : Array Instr × Nat × Array Fun × Array Fun}
     (h : (block b).run (is, n, fs, gs) = .ok (x, s')) (ho : Ordered fs) :
     s'.1 = is ∧ s'.2.1 = n ∧ Ordered s'.2.2.1 ∧ (∀ j ∈ Instr.callsB x.1, j < s'.2.2.1.size) ∧
-      (∃ a, s'.2.2.1 = fs ++ a) ∧ GExt I gs s'.2.2.2 := by
+      (∃ a, s'.2.2.1 = fs ++ a) ∧ GExt I (fs, gs) s'.2.2 := by
   cases hr : b.run (#[], n, fs, gs) with
   | error e => rw [block_err hr] at h; cases h
   | ok p =>
@@ -1965,7 +1981,8 @@ theorem Grows.defFun {ps : Array Ty} {b : Array Nat → Bld (Array Nat)} (hb : �
     simp [Plan.defFun, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hr, ok_bind,
       Functor.map, Except.map] at h
     obtain ⟨-, rfl⟩ := h
-    refine ⟨o1.push c1, fun j hj => ?_, ⟨a1 ++ #[⟨ps, body.toList, r⟩], ?_⟩, d1⟩
+    refine ⟨o1.push c1, fun j hj => ?_, ⟨a1 ++ #[⟨ps, body.toList, r⟩], ?_⟩,
+      d1.trans (GExt.funs (fg' := (fs'.push ⟨ps, body.toList, r⟩, gs')) ⟨_, Array.push_eq_append⟩ rfl)⟩
     · have := hc j hj; simp only at this ⊢; rw [e1]; simp; omega
     · rw [e1]; simp
 
@@ -1994,7 +2011,8 @@ theorem Grows.funB {α : Type} {tys : List Ty} {args : List Nat} {b : List Nat �
       · have key : ∀ F : Fun, (∀ j ∈ Instr.callsB F.body, j < fs1.size) →
             GStep I (is, n, fs, gs) (is, n, (addFun fs1 F).2, gs1) := fun F hF _ hc' => by
           obtain ⟨hO, a2, e2⟩ := addFun_ordered o1 hF
-          refine ⟨hO, fun j hj => ?_, ⟨a1 ++ a2, by rw [e2, e1, Array.append_assoc]⟩, d1⟩
+          refine ⟨hO, fun j hj => ?_, ⟨a1 ++ a2, by rw [e2, e1, Array.append_assoc]⟩,
+            d1.trans (GExt.funs (fg' := ((addFun fs1 F).2, gs1)) ⟨a2, e2⟩ rfl)⟩
           have := hc' j hj; simp only at this ⊢; rw [e2, e1]; simp; omega
         simp [Plan.funB, StateT.run_bind, StateT.run_get, StateT.run_monadLift, liftM, monadLift_self, hk, hr, hC,
           ok_bind, -List.filter_append] at h
@@ -2107,7 +2125,7 @@ theorem funB_builds {α : Type} {fg fg1 : Array Fun × Array Fun} {tys : List Ty
       (js := #[.apply (addFun F1 F).1 (args ++ cs).toArray]) (fun is => ?_)
       (let ⟨a, e⟩ := hext1; let ⟨a2, e2⟩ := hadd.1
         ⟨a ++ a2, by show (addFun F1 F).2 = F0 ++ (a ++ a2); rw [e2, e, Array.append_assoc]⟩)
-      hext2 (fun fs gs hE ws => ?_) hk'⟩
+      (hext2.trans (GExt.funs (fg' := ((addFun F1 F).2, G1)) hadd.1 rfl)) (fun fs gs hE ws => ?_) hk'⟩
     · simp [funB, StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift, liftM, monadLift_self, hn,
         hrun, hC, hty, ok_bind, hlen, -List.filter_append]
       have hlift : ∀ {β : Type} (v : β), (monadLift (Except.ok v : Except String β) : Except BErr β) = .ok v := fun _ => rfl
@@ -2115,7 +2133,7 @@ theorem funB_builds {α : Type} {fg fg1 : Array Fun × Array Fun} {tys : List Ty
       simp only [Functor.map, Except.map, F, f, cs, List.filter_append, (mapM_ok_size (hres "")).symm]
     · obtain ⟨a, ha2⟩ := hadd.1
       have hE' : Env abi fs gs (F1 ++ a, G1) := by rw [← ha2]; exact hE
-      have hE1 : Env abi (fs.extract 0 F1.size) gs (F1, G1) := hE'.restrict (GExt.refl (I := fun _ => True) G1) (FEnv.extract hE'.1) G1.size (fun i hi hm => absurd hi (by omega)) rfl
+      have hE1 : Env abi (fs.extract 0 F1.size) gs (F1, G1) := hE'.restrict (GExt.refl (I := fun _ => True) (F1, G1)) (FEnv.extract hE'.1) G1.size (fun i hi hm => absurd hi (by omega)) rfl
       have h0 : runB abi (fs.extract 0 F1.size) gs body.toList (rs ++ l.toArray ++ #[]) ws =
           .ok (rs ++ l.toArray ++ xs, ws) := by rw [Array.append_empty]; exact hbody _ gs hE1 ws
       obtain ⟨Y, hY, h'⟩ := runB_moves (base := rs.size) (fs' := fs.extract 0 (addFun F1 F).1) hm

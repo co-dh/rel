@@ -13,7 +13,7 @@ handler builds from the start state); `Builds.global` is the step `shareB` build
 
 namespace Rel.Lang.Plan
 
-variable {I : Array Fun → Prop}
+variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 open Tab Rel.Kernel
 
@@ -246,9 +246,10 @@ theorem FEnv.semAgree {fs : Array Sem} {F : Array Fun} (h : FEnv abi fs F) :
 
 /-- Setting slot `k` of `G` (past its end, the slots between filled with `d`): every other slot of `G` is kept, and
     slot `k` is unbuilt, so `GExt` holds. -/
-theorem GExt.fill {G : Array Fun} {k : Nat} (F : Fun) (hk : ∀ F', G[k]? = some F' → F'.res = #[])
-    (hI : I G → I ((G ++ Array.replicate (k + 1 - G.size) default).modify k fun _ => F)) :
-    GExt I G ((G ++ Array.replicate (k + 1 - G.size) default).modify k fun _ => F) := by
+theorem GExt.fill {fg : Array Fun × Array Fun} {k : Nat} (F : Fun)
+    (hk : ∀ F', fg.2[k]? = some F' → F'.res = #[] ∧ F'.failure? = none)
+    (hI : I fg → I (fg.1, (fg.2 ++ Array.replicate (k + 1 - fg.2.size) default).modify k fun _ => F)) :
+    GExt I fg (fg.1, (fg.2 ++ Array.replicate (k + 1 - fg.2.size) default).modify k fun _ => F) := by
   refine ⟨by simp, fun i hi => ?_, hI⟩
   by_cases h : k = i
   · subst h; exact Or.inl (hk _ (Array.getElem?_eq_getElem hi))
@@ -262,11 +263,13 @@ theorem GExt.fill {G : Array Fun} {k : Nat} (F : Fun) (hk : ∀ F', G[k]? = some
     those below `k` (`runB_agree`). -/
 theorem Builds.global {fg fg1 fg' : Array Fun × Array Fun} {k : Nat} {x : Bld (List Nat)} {use : Bld (Array Nat)}
     {v rs out : Array Val} (hx : Builds abi I fg fg1 (List.toArray <$> x) #[] v) (hv : v ≠ #[])
-    (hk : ∀ F, fg1.2[k]? = some F → F.res = #[])
-    (hI : ∀ F : Fun, I fg1.2 → I ((fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ => F))
-    (hu : ∀ F : Fun, (∀ fs gs F' G', (∃ a, F' = fg1.1 ++ a) →
-        GExt I ((fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k (fun _ => F)) G' →
-        Env abi fs gs (F', G') → gs[k]? = some v) →
+    (hk : ∀ F, fg1.2[k]? = some F → F.res = #[] ∧ F.failure? = none)
+    (hI : ∀ rs body n, x.run (#[], 0, fg) = .ok (rs, body, n, fg1) → I fg1 →
+      I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ =>
+        (⟨#[], body.toList, rs.toArray⟩ : Fun)))
+    (hu : ∀ F : Fun, (∀ fs gs fg2, (∃ a, fg2.1 = fg1.1 ++ a) →
+        GExt I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k (fun _ => F)) fg2 →
+        Env abi fs gs fg2 → gs[k]? = some v) →
       Builds abi I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ => F) fg' use rs
         out) :
     Builds abi I fg fg' (do
@@ -289,18 +292,19 @@ theorem Builds.global {fg fg1 fg' : Array Fun × Array Fun} {k : Nat} {x : Bld (
       obtain ⟨l, is', m, F, G⟩ := p
       obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hr
       exact ⟨l, rfl, rfl⟩
-  have hfill := GExt.fill (I := I) (G := G1) (k := k) (⟨#[], js.toList, l.toArray⟩ : Fun) hk (hI _)
+  have hfill := GExt.fill (I := I) (fg := (F1, G1)) (k := k) (⟨#[], js.toList, l.toArray⟩ : Fun) hk (hI _ _ _ hxr)
   have hne : (⟨#[], js.toList, l.toArray⟩ : Fun).res ≠ #[] := fun h =>
     hv (Array.eq_empty_of_size_eq_zero ((mapM_ok_size (hm "")).trans (by simpa using congrArg Array.size h)))
-  have hF : ∀ fs gs F' G', (∃ a, F' = F1 ++ a) →
-      GExt I ((G1 ++ Array.replicate (k + 1 - G1.size) default).modify k
-        (fun _ => (⟨#[], js.toList, l.toArray⟩ : Fun))) G' → Env abi fs gs (F', G') → gs[k]? = some v := by
-    rintro fs gs F' G' ⟨a, rfl⟩ hG hE
+  have hF : ∀ fs gs (fg2 : Array Fun × Array Fun), (∃ a, fg2.1 = F1 ++ a) →
+      GExt I (F1, (G1 ++ Array.replicate (k + 1 - G1.size) default).modify k
+        (fun _ => (⟨#[], js.toList, l.toArray⟩ : Fun))) fg2 → Env abi fs gs fg2 → gs[k]? = some v := by
+    rintro fs gs ⟨F', G'⟩ ⟨a, ha⟩ hG hE
+    simp only at ha; subst ha
     have hkG : k < ((G1 ++ Array.replicate (k + 1 - G1.size) default).modify k
         (fun _ => (⟨#[], js.toList, l.toArray⟩ : Fun))).size := by simp; omega
     have hGk : G'[k]? = some ⟨#[], js.toList, l.toArray⟩ := by
       rcases hG.2.1 k hkG with e | e
-      · rw [Array.getElem_modify_self] at e; exact absurd e hne
+      · rw [Array.getElem_modify_self] at e; exact absurd e.1 hne
       · rw [Array.getElem_modify_self] at e; exact e
     have hk' : k < G'.size := Nat.lt_of_lt_of_le hkG hG.1
     have hGk' : G'[k] = ⟨#[], js.toList, l.toArray⟩ :=
