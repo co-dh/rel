@@ -41,13 +41,13 @@ rel_program natJ where
 
 open Rel.Programs.prelude Rel.Programs.partyPlan in
 rel_program natY where
-    y1 : E ⟶ [E] ≜ party(boss) setify
-    y2 : E ⟶ [E] ≜ Λ(under(boss))subseq (𝟙 − dom(∋ ∩ (∋ boss)))setify
-    y3 : E ⟶ [E] ≜ gfold(boss, rating) Λ(choose)est(R(rating)°)
+    y1 : E ⟶ P(E) ≜ party(boss) setify
+    y2 : E ⟶ P(E) ≜ Λ(under(boss)) elems subseq (𝟙 − dom(∋ ∩ (∋ boss)))setify
+    y3 : E ⟶ [E] ≜ gfold(boss, rating) Λ(choose) elems est(R(rating)°)
     y4 : E ⟶ [E] ≜ best(boss, rating)
-    y5 : E ⟶ [E] ≜ (gfold(boss, rating) Λ(choose)est(R(rating)°)) ∩ best(boss, rating)
-    y6 : E ⟶ [E] ≜ Λ(guests(boss, rating))
-    y7 : E ⟶ [E] ≜ Λ(guests(boss, rating)) ∩ best(boss, rating)
+    y5 : E ⟶ [E] ≜ (gfold(boss, rating) Λ(choose) elems est(R(rating)°)) ∩ best(boss, rating)
+    y6 : E ⟶ P(E) ≜ Λ(guests(boss, rating))
+    y7 : E ⟶ P(E) ≜ Λ(guests(boss, rating)) ∩ (best(boss, rating) setify)
     y8 : E ⟶ N ≜ c(boss, rating) max
     y9 : E ⟶ N ≜ best(boss, rating) cost(rating)
     y10 : E ⟶ [E] ≜ root best(boss, rating)
