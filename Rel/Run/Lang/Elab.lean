@@ -713,12 +713,47 @@ partial def defEqParts : OTy → OTy → M Unit
   | .arr a, .arr c | .set a, .set c => defEqParts a c
   | a, c => discard (defEq a c)
 
+/-- The three list forms of a declared `fix(F)`: `1 + A×X` (cons), `1 + X×A` (snoc), `A + A×X` (non-empty). -/
+inductive ListView | cons | snoc | nonEmpty deriving BEq
+
+/-- `F` read as one of the three list forms, with its payload `A`; the number of `X` is not read (one position). -/
+def PF.listView (isUnit : OTy → Bool) : PF OTy true → Option (ListView × OTy)
+  | .sum e (.prod (.const A) (.X _) _) _ => match e with
+    | .one => some (.cons, A)
+    | .const B => if isUnit B then some (.cons, A) else if B == A then some (.nonEmpty, A) else Option.none
+    | _ => Option.none
+  | .sum e (.prod (.X _) (.const A) _) _ => match e with
+    | .one => some (.snoc, A)
+    | .const B => if isUnit B then some (.snoc, A) else Option.none
+    | _ => Option.none
+  | _ => Option.none
+
+/-- `L⁺(A) = μ(A + A×X)`, one form for every declaration of it: `X 0` whatever position the declaration's `X` had,
+    so two declarations, and a row's `L⁺(B)` (`oty`), are one object to `defEq`. -/
+def OTy.nonEmpty (a : OTy) : OTy := .fix (.sum (.const a) (.prod (.const a) (.X 0) rfl) rfl)
+
+/-- The declared object stored as `Obj.one` (`oty` accepted `F` with `env.one`, a one-element object). -/
+def unitIn (objs : Objs) : OTy → Bool
+  | .base n => (objs.lookup n).any (·.obj matches .one)
+  | _ => false
+
+/-- Whether `x` and `y` differ somewhere as an array against `L⁺(A)`, in either order: the callers' found/expected
+    order says nothing about which side a composition gives (`the source of the right factor` is found). -/
+partial def arrNonEmpty (u : OTy → Bool) : OTy → OTy → Bool
+  | .prod a b, .prod c d | .sum a b, .sum c d => arrNonEmpty u a c || arrNonEmpty u b d
+  | .arr a, .arr c | .set a, .set c => arrNonEmpty u a c
+  | .arr _, .fix F | .fix F, .arr _ => (F.listView u).any (·.1 == .nonEmpty)
+  | _, _ => false
+
 /-- Unify `x` (found) with `y` (expected); the error names both with every part that does unify filled in
-    (`defEqParts`), so a mismatch shows the objects that differ, never the variables left open by the rollback. -/
+    (`defEqParts`), so a mismatch shows the objects that differ, never the variables left open by the rollback. An
+    array against `L⁺(A)` names the row that converts. -/
 def unify (p : Pos) (what : String) (x y : OTy) : M Unit := do
   unless ← defEq x y do
     defEqParts x y
     let mc ← Lean.getMCtx
+    if arrNonEmpty (unitIn (← get).objs) (zonk mc x) (zonk mc y) then
+      throw ⟨p, s!"{what}: [A] is an array, L⁺(A) holds the non-empty lists; write `toNonEmpty`"⟩
     throw ⟨p, s!"{what}: found {zonk mc x}, expected {zonk mc y}"⟩
 
 /-- Where a match that fails part way goes back to: the elaborator's state and Lean's metavariables. -/
@@ -989,25 +1024,11 @@ def PF.rows (u : OTy) : {b : Bool} → PF OTy b → List (Nat × Bool)
   | _, .sum f g _ => f.rows u ++ g.rows u
   | _, .prod f g _ => (f.rows u).flatMap fun (m, p) => (g.rows u).map fun (n, q) => (m + n, p || q)
 
-/-- The three list forms of a declared `fix(F)`: `1 + A×X` (cons), `1 + X×A` (snoc), `A + A×X` (non-empty). -/
-inductive ListView | cons | snoc | nonEmpty deriving BEq
-
-/-- `F` read as one of the three list forms, with its payload `A`; the number of `X` is not read (one position). -/
-def PF.listView (isUnit : OTy → Bool) : PF OTy true → Option (ListView × OTy)
-  | .sum e (.prod (.const A) (.X _) _) _ => match e with
-    | .one => some (.cons, A)
-    | .const B => if isUnit B then some (.cons, A) else if B == A then some (.nonEmpty, A) else Option.none
-    | _ => Option.none
-  | .sum e (.prod (.X _) (.const A) _) _ => match e with
-    | .one => some (.snoc, A)
-    | .const B => if isUnit B then some (.snoc, A) else Option.none
-    | _ => Option.none
-  | _ => Option.none
-
-/-- `o` with each list view replaced by the array it elaborates to (`objOf`): what a composition's middle object and
-    an assertion's two sides are compared at (`unifyC`), the view forgotten. -/
+/-- `o` with each list view replaced by the object it elaborates to (`objOf`): what a composition's middle object and
+    an assertion's two sides are compared at (`unifyC`), the cons/snoc view forgotten; `L⁺(A)` is no array. -/
 partial def OTy.carrier (isUnit : OTy → Bool) : OTy → OTy
   | .fix F => match F.listView isUnit with
+    | some (.nonEmpty, A) => .nonEmpty (A.carrier isUnit)
     | some (_, A) => .arr (A.carrier isUnit)
     | Option.none => .fix F
   | .prod a b => .prod (a.carrier isUnit) (b.carrier isUnit)
@@ -1015,11 +1036,6 @@ partial def OTy.carrier (isUnit : OTy → Bool) : OTy → OTy
   | .arr a => .arr (a.carrier isUnit)
   | .set a => .set (a.carrier isUnit)
   | o => o
-
-/-- The declared object stored as `Obj.one` (`oty` accepted `F` with `env.one`, a one-element object). -/
-def unitIn (objs : Objs) : OTy → Bool
-  | .base n => (objs.lookup n).any (·.obj matches .one)
-  | _ => false
 
 /-- `unify` at the two places a list view is forgotten (design H §2.3): the objects are unified as they are, and
     when that fails, at their carriers (`.fix F` of a list view as `[A]`). -/
@@ -1048,7 +1064,7 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
   | .sum a b => return .sum (← oty env vs a) (← oty env vs b)
   | .list a => return .arr (← oty env vs a)
   | .set a => return .set (← oty env vs a)
-  | .nonEmpty _ => throw ⟨{}, "L⁺ is only available in primitive signatures"⟩
+  | .nonEmpty a => return .nonEmpty (← oty env vs a)
   | .each p o a => do
     let ws ← eachWords env vs p o
     let b ← oty env vs a
@@ -1075,7 +1091,7 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
       let rs := F.rows env.one
       if rs.all (·.1 ≤ 1) && rs.any (·.2) && (F.listView (· == env.one)).isNone then
         throw ⟨q, "μ(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list)"⟩
-      pure (.fix F)
+      pure (match F.listView (· == env.one) with | some (.nonEmpty, A) => .nonEmpty A | _ => .fix F)
     | ⟨false, _⟩ => throw ⟨q, s!"μ({n}): every row of `{n}` has the position, so μ({n}) has no value; `{n}` needs a base row (a constant, 1, or a + with a summand that has no position)"⟩
 
 /-- The body of `obj G(xs) = …` as a `PF`: the position `i` of `xs` is `X i` unless `vs` gives it an object, then a
@@ -1122,6 +1138,7 @@ partial def objOf (objs : Objs) (dp : Pos) : OTy → Except Err Obj
   | .mv _ => throw ⟨dp, "an object is not determined; write the constant's objects, as in ⊤(A,B) or 𝟙(A)"⟩
   -- the unit is the declared object stored as `Obj.one` (`oty` accepted F with `env.one`, a one-element object)
   | .fix F => match F.listView (unitIn objs) with
+    | some (.nonEmpty, A) => return .nonEmpty (← objOf objs dp A)
     | some (_, A) => return .arr (← objOf objs dp A)
     | none => return .fix (← pfObjOf objs dp F)
 /-- `F` with its constants' objects read by `objOf`. -/
@@ -2014,29 +2031,16 @@ def symRank (env : Env) (p : Pos) : M (Option Pre) := do
     let (q, _, _) := (← settle none p [a'] (← df.apply p [a'])).plain; pure (some q)
   | _, _ => pure none
 
-/-- `α` at a declared list view `v`, the prelude's tree: `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×nonEmpty) cons]` (design H §2.5).
-    Built from the parts, not by `elabE` on the text, which is no subterm of `α`. -/
+/-- `α` at a declared list view `v`: the prelude's tree `[nil, cons]`, `[nil, snoc]` on the array; on `L⁺(A)` the row
+    `α` (`alphaNonEmpty`), a map (`Tm.isMap`), so `P(α)` runs as `E(α)`. Built from the parts, not by `elabE` on the
+    text, which is no subterm of `α`. -/
 def alphaView (env : Env) (p : Pos) (v : ListView) : M Arg := do
+  if v == .nonEmpty then return ← constant env p (.prim alphaNonEmpty.sym) []
   let name (n : String) : M (Pre × OTy × OTy) := match env.def? n with
     | some d => do pure (← settle none p [] (← d.apply p [])).plain
     | none => throw ⟨p, "α on μ(…) needs the prelude; open Rel.Programs.prelude"⟩
-  let cons := (← constant env p (.prim "cons") []).plain
-  let (a, sa, ta) ← name (if v == .nonEmpty then "τ" else "nil")
-  let (a, ta) ← if v == .nonEmpty then do
-    let e ← fresh
-    unify p "the target of the singleton" ta (.set e)
-    pure (Pre.compFuse a (.elems e), OTy.arr e)
-    else pure (a, ta)
-  let (b, sb, tb) ← match v with
-    | .cons => pure cons
-    | .snoc => name "snoc"
-    | .nonEmpty => do
-      let (e, s, t) := (← constant env p .id []).plain
-      let (n, s', t') := (← name "nonEmpty")
-      let (c, sc, tc) := cons
-      let (x, sx, tx) := (← binary p .prod (e, s, t) (n, s', t')).plain
-      unify p "the source of the right factor of a composition" sc tx
-      pure (Pre.compFuse x c, sx, tc)
+  let (a, sa, ta) ← name "nil"
+  let (b, sb, tb) ← if v == .snoc then name "snoc" else pure (← constant env p (.prim "cons") []).plain
   unify p "the target of the case's second part" tb ta
   pure (.rel (.junc a b sa sb) (.sum sa sb) ta)
 
@@ -2073,7 +2077,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       | _ => pure none
     if args.isEmpty then do
       let r ← constant env p o objs rk (cmpTest env p o)
-      -- `α` at a declared list view is the tree `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×nonEmpty) cons]` (design H §2.5): the
+      -- `α` at a declared list view is the tree `[nil, cons]`, `[nil, snoc]`, the row α on L⁺(A) (`alphaView`): the
       -- fix is only the declaration, its objects the arrays', so `build` sees `fix F` only for a non-list `F`
       if let (.alpha, .rel _ s t) := (o, r) then
         if let .fix F := zonk (← Lean.getMCtx) t then
@@ -2204,7 +2208,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
         | Option.none => return ← hyloFold env p F (← elabE { env with foldOver := none } none r)
     let env := { env with foldOver := none }
     if view.isSome && d then throw ⟨p, "⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈"⟩
-    if let some (F, .nonEmpty, A) := view then
+    if let some (_, .nonEmpty, A) := view then
       let some fold1 := env.def? "fold1"
         | throw ⟨p, "⦇h⦈ on μ(A + A×X) is the prelude fold1(w, S); open Rel.Programs.prelude"⟩
       let (w, S) ← match r with
@@ -2212,7 +2216,10 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
         | r => do let x ← elabE env none r; pure (← foldInj env none p x .inl, ← foldInj env none p x .inr)
       let (q, s, t) := (← settle none p [w, S] (← fold1.apply p [w, S])).plain
       unify p "the source of the fold, the declared list" s (.arr A)
-      return .rel q (.fix F) t
+      -- `fold1` reads the array, so `L⁺(A)` is first read as one (`toList`)
+      let (l, ls, lt) := (← constant env p (.prim toListRow.sym) []).plain
+      unify p "the source of toList, the declared list" ls (.nonEmpty A); unify p "the target of toList" lt s
+      return .rel (.comp l q) (.nonEmpty A) t
     let d := match view with | some (_, v, _) => v == .cons | none => d
     let (x, y) ← foldParts env m p (← match r with
       | .junc _ a s => do pure (.inl (← elabE env m a, ← elabE env m s))
@@ -2299,7 +2306,9 @@ def pmatch (env : Env) (p : Pos) (vs : List (String × OTy)) : OExp → OTy → 
   | .set x, t => do match ← split p (fun a _ => .set a) t with
     | some (a, _) => pmatch env p vs x a
     | none => pure .no
-  | .nonEmpty _, _ => pure .no
+  | .nonEmpty x, t => do match ← split p (fun a _ => .nonEmpty a) t with
+    | some (a, _) => pmatch env p vs x a
+    | none => pure .no
   -- a declared name or a `⟨θ ↦ A⟩` is one object once resolved, at the variables met so far
   | o@(.name ..), t | o@(.each ..), t | o@(.app ..), t | o@(.fix ..), t => do
     let O ← oty env vs o
