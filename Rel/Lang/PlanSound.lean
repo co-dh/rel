@@ -1600,6 +1600,35 @@ theorem Grows.compSelB (bits : Nat) (R S : TabB) : Grows (Plan.compSelB bits R S
   exact Grows.funT fun Us => by
     rcases Us with _ | ⟨R, _ | ⟨S, _ | _⟩⟩ <;> first | exact Grows.throw _ | exact Grows.compSelBody _ _ _
 
+/-- `compSelBody` pushes a `lit` and a `call1` before its `iteT`: never spliced. -/
+theorem Pushes.compSelBody (bits : Nat) (R S : TabB) : Pushes 2 (Plan.compSelBody bits R S) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  unfold Plan.compSelBody
+  refine Pushes.bind (k := 0) (l := 2)
+    (Pushes.typed (Typed.groupsB (m := 0) (fun a _ => z a) (fun a _ => z a))) fun x => ?_
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.prefixB (lv := 0) (z _) (z _))) fun q => ?_
+  obtain ⟨_, T⟩ := q
+  refine Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun _ => ?_
+  refine (Pushes.bind (k := 1) (l := 0) (Pushes.call1 _ _) fun _ => ?_).le (by omega)
+  refine Pushes.typed ((Typed.lit _).bind fun _ _ => (Typed.call1 fun a _ => z a).bind fun _ _ =>
+    (Typed.call1 fun a _ => z a).bind fun big _ => (Typed.andB (z big) ?_).bind fun win _ =>
+      Typed.iteT (z win) Typed.compBitsB (Typed.compGroupsT (fun a _ => z a) (fun a _ => z a) (fun a _ => z a)
+        fun _ _ _ hR hS hx => Typed.compFromWithB hR hS hx))
+  exact (Typed.codeB _ (z _) fun a _ => z a).bind fun a ha => (Typed.codeB _ (z _) fun a _ => z a).bind fun b hb =>
+    Typed.bitsWinB (z _) (z _) ha.1 hb.1
+
+/-- `compSelB` on tables anywhere: a plan function never spliced (`Pushes.compSelBody`), its answer fresh. -/
+theorem Typed.compSelBAny {m : Nat} (bits : Nat) (R S : TabB) :
+    Typed m (fun U => AllGe m U.regs) (Plan.compSelB bits R S) := by
+  rw [compSelB_eq]
+  refine Typed.funTNS (fun Us hU => ?_) fun Us n fg U s' h => ?_
+  · rcases Us with _ | ⟨R, _ | ⟨S, _ | ⟨_, _⟩⟩⟩ <;> try exact Typed.throw _
+    exact (Typed.compSelBody bits (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))).mono
+      fun _ _ => trivial
+  · rcases Us with _ | ⟨R, _ | ⟨S, _ | ⟨_, _⟩⟩⟩ <;> dsimp only at h <;> try exact Pushes.ns (Pushes.throw _) h
+    exact Pushes.ns (Pushes.compSelBody _ _ _) h
+
 theorem Grows.compTB {s : Dom → Bld TabB} (hs : ∀ d, Grows (s d)) (R : TabB) (ds : Bool)
     (ran : Option (Nat × Cols)) : Grows (Plan.compTB R s ds ran) := by
   unfold Plan.compTB
@@ -1894,6 +1923,32 @@ theorem Typed.repathAny {m : Nat} (A : Obj) :
     intro pre cs
     rcases cs with _ | ⟨⟨p, t', e⟩ | ⟨p, m', lo, hi, f⟩ | ⟨p, tag, x, y⟩, _ | ⟨d, cs⟩⟩ <;> simp only [Plan.repath] <;>
       first | exact Typed.throw _ | exact Typed.pure trivial
+
+/-- `pairB` on tables anywhere: its `compB` is a plan function never spliced (`Pushes.compFromWithB`), so the
+    answer, `compB`'s columns repathed, is fresh. -/
+theorem Typed.pairBAny {m : Nat} (A B C : Obj) (R S : TabB) :
+    Typed m (fun U => AllGe m U.regs) (Plan.pairB A B C R S) := by
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  have hc : ∀ R S, Typed m (fun U => AllGe m U.regs) (Plan.compB R S) := fun R S => by
+    rw [Plan.compB, compWithB_eq]
+    refine Typed.funTNS (fun Us hU => (Typed.compWithBody hU).mono fun _ _ => trivial) fun Us n fg U s' h => ?_
+    rcases Us with _ | ⟨R, _ | ⟨S, _ | ⟨_, _⟩⟩⟩ <;> dsimp only [Plan.compWithBody] at h <;>
+      try exact Pushes.ns (Pushes.throw _) h
+    exact Pushes.ns (Pushes.bind (k := 0) (l := 2)
+      (Pushes.typed (Typed.groupsB (m := 0) (fun a _ => z a) (fun a _ => z a))) fun x => Pushes.compFromWithB _ _ _ x) h
+  unfold Plan.pairB
+  refine (Typed.repathAny A _ _).bind fun _ _ => (Typed.repathAny B _ _).bind fun _ _ => (hc _ S).bind fun T hT => ?_
+  have hk : AllGe m (Cols.regs T.key) := fun a ha => hT a (by simp [TabB.regs, Cols.regs_append, ha])
+  have hv : AllGe m (Cols.regs T.val) := fun a ha => hT a (by simp [TabB.regs, Cols.regs_append, ha])
+  refine (Typed.repath A _ _ (AllGe.sub hk fun c hc => List.mem_of_mem_take hc)).bind fun x hx =>
+    (Typed.repath B _ _ (AllGe.sub hk fun c hc => List.mem_of_mem_drop hc)).bind fun y hy =>
+      (Typed.repath C _ _ hv).bind fun w hw => Typed.pure fun a ha => ?_
+  simp only [TabB.regs, Cols.regs_append, List.mem_cons, List.mem_append] at ha
+  rcases ha with rfl | ha | ha | ha
+  · exact hT _ (by simp [TabB.regs])
+  · exact hx a ha
+  · exact hy a ha
+  · exact hw a ha
 
 theorem Grows.nulsB (n : Nat) : Grows (Plan.nulsB n) := by
   unfold Plan.nulsB
