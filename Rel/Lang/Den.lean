@@ -688,6 +688,14 @@ noncomputable def Val.args : List Nat → List Sem → Val
   | k :: ks, ⟨_, _, T⟩ :: ss => (Val.args ks ss).bind k T
   | _, _ => Val.empty
 
+/-- Forget the proof on a non-empty list. -/
+abbrev toListDen {B : Obj} : Core.Rel (Obj.El (.nonEmpty B)) (Obj.El (.arr B)) := graph Subtype.val
+
+/-- A singleton or a head prepended to its non-empty tail. -/
+def alphaNonEmptyEl {B : Obj} : (Obj.sum B (.prod B (.nonEmpty B))).El → (Obj.nonEmpty B).El
+  | .inl a => ⟨[a], List.cons_ne_nil _ _⟩
+  | .inr (a, xs) => ⟨a :: xs.1, List.cons_ne_nil _ _⟩
+
 /-- A row of `prims`: its symbol and its objects at its object variables `σ`. -/
 structure RowCode where
   sym : String
@@ -699,6 +707,10 @@ abbrev σ₂ (σ : List Obj) : Obj := σ.getD 1 .long
 
 /-! The rows, each named so its meaning names it. -/
 namespace RowCode
+def toList : RowCode := ⟨"toList", fun σ => (.nonEmpty (σ₁ σ), .arr (σ₁ σ))⟩
+def toNonEmpty : RowCode := ⟨"toNonEmpty", fun σ => (.arr (σ₁ σ), .nonEmpty (σ₁ σ))⟩
+def alphaNonEmpty : RowCode := ⟨"α", fun σ => (.sum (σ₁ σ) (.prod (σ₁ σ) (.nonEmpty (σ₁ σ))), .nonEmpty (σ₁ σ))⟩
+def alphaNonEmptyConv : RowCode := ⟨"α°", fun σ => (.nonEmpty (σ₁ σ), .sum (σ₁ σ) (.prod (σ₁ σ) (.nonEmpty (σ₁ σ))))⟩
 def tau : RowCode := ⟨"τ", fun σ => (σ₁ σ, .arr (σ₁ σ))⟩
 def cons : RowCode := ⟨"cons", fun σ => (.prod (σ₁ σ) (.arr (σ₁ σ)), .arr (σ₁ σ))⟩
 def map : RowCode := ⟨"L", fun σ => (.arr (σ₁ σ), .arr (σ₂ σ))⟩
@@ -942,7 +954,11 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
    ⟨est, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) estDen⟩,
    ⟨front, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) frontDen⟩,
    ⟨elems, fun _ _ => elemsDen⟩,
-   ⟨unelems, fun _ _ => elemsDen°⟩] ++
+   ⟨unelems, fun _ _ => elemsDen°⟩,
+   ⟨toList, fun _ _ => toListDen⟩,
+   ⟨toNonEmpty, fun _ _ => toListDen°⟩,
+   ⟨RowCode.alphaNonEmpty, fun _ _ => graph alphaNonEmptyEl⟩,
+   ⟨RowCode.alphaNonEmptyConv, fun _ _ => (graph alphaNonEmptyEl)°⟩] ++
   floatOps.map (fun (s, o, _) =>
     ⟨⟨s, fun σ => (if o.readsAcc then .prod (σ₁ σ) (σ₁ σ) else σ₁ σ, σ₂ σ)⟩, fun _ _ => floatDen o _ _⟩) ++
   arithOps.map (fun (s, k) => ⟨⟨s, fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn k (σ₁ σ)⟩) ++

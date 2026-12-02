@@ -158,6 +158,8 @@ inductive OExp
   /-- `P(A)`, the finite power object `Obj.set` (`doc/set-type.zh.typ`); only a row's signature (`elemsRow`) has it
       until the surface reads `P(A)`. -/
   | set (a : OExp)
+  /-- The non-empty list object in a primitive signature. -/
+  | nonEmpty (a : OExp)
   /-- `⟨θ ↦ A⟩`: the object `A` once per element of the finite object `θ`, laid out as `Schema.objAt` lays a schema's
       columns; `θ` may be an object variable, whose elements are read at each use (F1). -/
   | each (p : Pos) (o a : OExp)
@@ -350,6 +352,8 @@ structure Prim where
   /-- Its target array is strictly ascending (`Obj.lt`) wherever it relates, as `Λ`'s is: `elems°` after it only
       re-reads the array as a set (`Pre.lamList?`). Set only beside a proof: `Prim.sorted_ok` lists every row that sets it. -/
   sorted : Bool := false
+  /-- Its nullary relation is simple and entire at its signature (`Prim.mapAt_den`). -/
+  map : Bool := false
   deriving Inhabited
 
 def consRow : Prim :=
@@ -417,6 +421,24 @@ def elemsRow : Prim :=
 def unelemsRow : Prim :=
   { sym := "unelems", sig := ([], .list (.var {} "B"), .set (.var {} "B")), conv := "elems", written := false,
     aop := .error "AOP's power object is no list: it declares no array of a set's members" }
+/-- `toList : L⁺(B) ⟶ [B]` reads the same columns as an array. -/
+def toListRow : Prim :=
+  { sym := "toList", sig := ([], .nonEmpty (.var {} "B"), .list (.var {} "B")), conv := "toNonEmpty" }
+
+/-- `toNonEmpty : [B] ⟶ L⁺(B)` keeps the non-empty arrays. -/
+def toNonEmptyRow : Prim :=
+  { sym := "toNonEmpty", sig := ([], .list (.var {} "B"), .nonEmpty (.var {} "B")), conv := "toList" }
+
+/-- The initial-algebra constructor at the non-empty list object. -/
+def alphaNonEmpty : Prim :=
+  let b := OExp.var {} "B"
+  { sym := "α", sig := ([], .sum b (.prod b (.nonEmpty b)), .nonEmpty b), conv := "α°", map := true }
+
+/-- The converse of the non-empty list constructor. -/
+def alphaNonEmptyConv : Prim :=
+  let b := OExp.var {} "B"
+  { sym := "α°", sig := ([], .nonEmpty b, .sum b (.prod b (.nonEmpty b))), conv := "α", written := false }
+
 /-- `[] : A ⟶ [B]`, every source to the empty list, the fused form of its definition `Λ(𝟘)` (`prelude`), a
     constant column (`GenK.nil`). -/
 def nilRow : Prim :=
@@ -542,7 +564,8 @@ def prims : List Prim :=
    -- no row where it spells none (`Tab.ymd`)
    { sym := "ymd", num := [("C", [.char]), ("D", [.date])], sig := ([], .list (.var {} "C"), .var {} "D"),
      aop := .error "AOP declares no reading of a text as a day" },
-   foldIRow, starRow, domRow, ranRow, nilRow, estRow, frontRow, elemsRow, unelemsRow] ++
+   foldIRow, starRow, domRow, ranRow, nilRow, estRow, frontRow, elemsRow, unelemsRow,
+   toListRow, toNonEmptyRow, alphaNonEmpty, alphaNonEmptyConv] ++
   -- `sqrt`, `neg`, …, `xexp`: each a relation `F ⟶ D` (`F×F ⟶ D` where its `Op` reads two operands) from a float
   -- object `F` (`num` its float atoms) to an object `D` of the row's answer atom (`floatOps`), one row per name
   (floatOps.map fun (s, o, u) =>
@@ -571,7 +594,8 @@ def Op.table : List (String × Op × Nat) :=
    ("L", .map, 1),
    ("hylo", .hylo, 2),
    ("at", .index 0, 0)] ++
-  (prims.filter fun r => r.written && r.prelude.isNone).map fun r => (r.sym, .prim r.sym, r.sig.1.length)
+  -- The surface α still uses its dedicated operator.
+  (prims.filter fun r => r.written && r.prelude.isNone && r.sym != alphaNonEmpty.sym).map fun r => (r.sym, .prim r.sym, r.sig.1.length)
 
 -- `at(i)` prints with its position, which no table row holds
 def Op.sym : Op → String
@@ -744,6 +768,7 @@ def OExp.render (inner : Bool) : OExp → String
   | .sum a b => let s := s!"{a.render true}+{b.render true}"; if inner then s!"({s})" else s
   | .list a => s!"[{a.render false}]"
   | .set a => s!"P({a.render false})"
+  | .nonEmpty a => s!"L⁺({a.render false})"
   | .each _ o a => s!"⟨{o.render false} ↦ {a.render false}⟩"
   | .app _ n as => s!"{n}({", ".intercalate (as.attach.map fun ⟨a, _⟩ => a.render false)})"
   | .fix _ o => s!"μ({o.render false})"
@@ -755,7 +780,7 @@ def OExp.vars : OExp → List String
   | .var _ n => [n]
   | .name .. => []
   | .prod a b | .sum a b => (a.vars ++ b.vars).eraseDups
-  | .list a | .set a => a.vars
+  | .list a | .set a | .nonEmpty a => a.vars
   | .each _ o a => (o.vars ++ a.vars).eraseDups
   | .app _ _ as => (as.attach.flatMap fun ⟨a, _⟩ => a.vars).eraseDups
   | .fix _ o => o.vars
@@ -777,7 +802,7 @@ def Prim.openSrc (r : Prim) : Bool :=
 def OExp.eachVars : OExp → List String
   | .name .. | .var .. => []
   | .prod a b | .sum a b => a.eachVars ++ b.eachVars
-  | .list a | .set a => a.eachVars
+  | .list a | .set a | .nonEmpty a => a.eachVars
   | .each _ o a => o.vars ++ o.eachVars ++ a.eachVars
   | .app _ _ as => as.attach.flatMap (fun ⟨a, _⟩ => a.eachVars)
   | .fix _ o => o.eachVars
@@ -786,7 +811,7 @@ def OExp.eachVars : OExp → List String
 def OExp.hasEach : OExp → Bool
   | .name .. | .var .. => false
   | .prod a b | .sum a b => a.hasEach || b.hasEach
-  | .list a | .set a => a.hasEach
+  | .list a | .set a | .nonEmpty a => a.hasEach
   | .each .. => true
   | .app _ _ as => as.attach.any fun ⟨a, _⟩ => a.hasEach
   | .fix _ o => o.hasEach

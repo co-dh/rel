@@ -2354,6 +2354,93 @@ theorem elems_holds {n : USize} {X : Vals (.set B) n} {T : Tab (.set B) (.arr B)
   · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, (hr i).symm⟩
   · rintro ⟨⟨i, rfl⟩, rfl⟩; exact ⟨i, rfl, (hr i).symm⟩
 
+theorem nonEmptyToList_wf {n : USize} {X : Vals (.nonEmpty B) n} {T : Tab (.nonEmpty B) (.arr B)}
+    (h : Tab.nonEmptyToList X = .ok T) (hX : Vals.WF X) : T.WF := by
+  obtain ⟨m, lo, hi, f⟩ := X
+  cases h
+  exact ⟨hX, hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1⟩
+
+theorem nonEmptyToList_holds {n : USize} {X : Vals (.nonEmpty B) n} {T : Tab (.nonEmpty B) (.arr B)}
+    (h : Tab.nonEmptyToList X = .ok T) (hX : Vals.WF X) (xs : (Obj.nonEmpty B).El) (ys : List B.El) :
+    T.Holds xs ys ↔ (∃ i, X.row i = xs) ∧ ys = xs.val := by
+  obtain ⟨m, lo, hi, f⟩ := X
+  cases h
+  have hr (i : Fin n.toNat) : (Obj.nonEmptyRd B (sliceRows lo hi i (ValsB.row f))).val =
+      sliceRows lo hi i (ValsB.row f) := by
+    unfold Obj.nonEmptyRd
+    rw [dif_pos (hX.2.2.2.2 i trivial)]
+  simp only [Tab.Holds, ValsB.row]
+  constructor
+  · rintro ⟨i, rfl, rfl⟩
+    exact ⟨⟨i, rfl⟩, (hr i).symm⟩
+  · rintro ⟨⟨i, rfl⟩, rfl⟩
+    exact ⟨i, rfl, (hr i).symm⟩
+
+/-- The selected array column consists exactly of the source's non-empty cells. -/
+private theorem toNonEmpty_parts {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.nonEmpty B)}
+    (h : Tab.toNonEmpty X = .ok T) (hX : Vals.WF X) :
+    ∃ k m lo hi f, T = ⟨k, ⟨m, lo, hi, f⟩, ⟨m, lo, hi, f⟩⟩ ∧
+      Vals.WF (A := .arr B) (n := k) ⟨m, lo, hi, f⟩ ∧
+      (∀ i : Fin k.toNat, sliceRows lo hi i (ValsB.row f) ≠ []) ∧
+      ∀ xs : List B.El, (∃ i : Fin k.toNat, sliceRows lo hi i (ValsB.row f) = xs) ↔
+        (∃ j, X.row j = xs) ∧ xs ≠ [] := by
+  obtain ⟨m, lo, hi, f⟩ := X
+  simp only [Tab.toNonEmpty] at h
+  split at h
+  · cases h
+  rename_i hb
+  simp only [bind] at h
+  rw [Except.bind_eq_ok'] at h
+  obtain ⟨_, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h
+  obtain ⟨lt, hlt, h⟩ := h
+  rw [Except.bind_eq_ok'] at h
+  obtain ⟨⟨k, sel⟩, hsel, h⟩ := h
+  rw [Except.bind_eq_ok'] at h
+  obtain ⟨⟨m', lo', hi', f'⟩, hg, h⟩ := h
+  cases h
+  obtain ⟨SN, EN, -, -, hrow, hkept, hcover⟩ :=
+    cellSpan_where (fun i => hX.2.2.1 i trivial) hlt hsel (by omega) f
+  have hpos (i : Fin n.toNat) : (ValsB.row (A := .arr B) ⟨m, lo, hi, f⟩ i ≠ []) ↔ SN i < EN i := by
+    rw [hrow i]
+    simp [Nat.sub_pos_iff_lt]
+  have hread (i : Fin k.toNat) := ValsB.gather_row (A := .arr B) ⟨m, lo, hi, f⟩ hg i
+  have hn (i : Fin k.toNat) : sliceRows lo' hi' i (ValsB.row f') ≠ [] := by
+    obtain ⟨j, hj, hr⟩ := hread i
+    change sliceRows lo' hi' i (ValsB.row f') = _ at hr
+    rw [hr, hpos, ← hj]
+    exact (hkept i i.isLt).2
+  refine ⟨k, m', lo', hi', f', rfl, Vals.gather_wf hg hX, hn, fun xs => ⟨?_, ?_⟩⟩
+  · rintro ⟨i, rfl⟩
+    obtain ⟨j, _, hr⟩ := hread i
+    exact ⟨⟨j, hr.symm⟩, hn i⟩
+  · rintro ⟨⟨j, rfl⟩, hj⟩
+    obtain ⟨i, hi, e⟩ := hcover j j.isLt ((hpos j).mp hj)
+    obtain ⟨j', hj', hr⟩ := hread ⟨i, hi⟩
+    obtain rfl : j' = j := Fin.ext (hj'.symm.trans e)
+    exact ⟨⟨i, hi⟩, hr⟩
+
+theorem toNonEmpty_wf {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.nonEmpty B)}
+    (h : Tab.toNonEmpty X = .ok T) (hX : Vals.WF X) : T.WF := by
+  obtain ⟨k, m, lo, hi, f, rfl, hY, hn, -⟩ := toNonEmpty_parts h hX
+  exact ⟨hY, hY.1, hY.2.1, hY.2.2.1, hY.2.2.2, fun i _ => hn i⟩
+
+theorem toNonEmpty_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.nonEmpty B)}
+    (h : Tab.toNonEmpty X = .ok T) (hX : Vals.WF X) (xs : List B.El) (ys : (Obj.nonEmpty B).El) :
+    T.Holds xs ys ↔ (∃ i, X.row i = xs) ∧ xs = ys.val := by
+  obtain ⟨k, m, lo, hi, f, rfl, -, hn, hs⟩ := toNonEmpty_parts h hX
+  have hr (i : Fin k.toNat) : (Obj.nonEmptyRd B (sliceRows lo hi i (ValsB.row f))).val =
+      sliceRows lo hi i (ValsB.row f) := by
+    unfold Obj.nonEmptyRd
+    rw [dif_pos (hn i)]
+  simp only [Tab.Holds, ValsB.row]
+  constructor
+  · rintro ⟨i, rfl, rfl⟩
+    exact ⟨((hs _).1 ⟨i, rfl⟩).1, (hr i).symm⟩
+  · rintro ⟨hrow, rfl⟩
+    obtain ⟨i, hi⟩ := (hs _).2 ⟨hrow, ys.property⟩
+    exact ⟨i, hi, Subtype.ext ((hr i).trans hi)⟩
+
 /-- **`tau X` denotes `τ` on `X`** (`rowDens`: `Y = [a]`): `lam_den` of `idU_holds`, the one list of
 `A.lt`-ascending elements `{a}` being `[a]` (`pairwise_eq_of_mem`). -/
 theorem tau_den {A : Obj} {n : USize} {X : Vals A n} {T : Tab A (.arr A)} (h : Tab.tau X = .ok T)

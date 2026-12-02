@@ -218,6 +218,58 @@ theorem alConvTm_iff (ρ : Val) {A : Obj} {os : List Obj} (y : List A.El) (x : (
     · rintro ⟨_, _, rfl, rfl, rfl, h⟩; exact ⟨rfl, h⟩
     · rintro ⟨rfl, h⟩; exact ⟨a, m, rfl, rfl, rfl, h⟩
 
+/-- Forgetting the non-empty proof and recovering it is the identity. -/
+theorem toList_toNonEmpty_den {A : Obj} (ρ : Val) :
+    (Tm.comp (.prim toListRow : Tm (.nonEmpty A) (.arr A)) (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A))).den ρ =
+      𝟙 _ := by
+  simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow]
+  apply Core.Rel.ext
+  intro xs ys
+  exact ⟨fun ⟨_, hx, hy⟩ => Subtype.ext (hx.symm.trans hy), fun h => by cases h; exact ⟨xs.val, rfl, rfl⟩⟩
+
+/-- Recovering the non-empty proof and forgetting it keeps precisely the non-empty arrays. -/
+theorem toNonEmpty_toList_den {A : Obj} (ρ : Val) :
+    (Tm.comp (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A)) (.prim toListRow : Tm (.nonEmpty A) (.arr A))).den ρ =
+      (Tm.nonEmptyCall A).den ρ := by
+  change (Prim.den toNonEmptyRow (.arr A) (.nonEmpty A) [] ≫ Prim.den toListRow (.nonEmpty A) (.arr A) []) = _
+  rw [Prim.den_toNonEmptyRow, Prim.den_toListRow]
+  apply Core.Rel.ext
+  intro xs ys
+  rw [Tm.nonEmptyCall_den]
+  constructor
+  · rintro ⟨⟨zs, hz⟩, rfl, rfl⟩
+    exact ⟨rfl, List.length_pos_iff.mpr hz⟩
+  · rintro ⟨rfl, hx⟩
+    exact ⟨⟨xs, List.length_pos_iff.mp hx⟩, rfl, rfl⟩
+
+def eraseNonEmptyTail {A : Obj} (x : (Obj.sum A (.prod A (.nonEmpty A))).El) :
+    (Obj.sum A (.prod A (.arr A))).El :=
+  x.map (fun a => a) (fun p => (p.1, p.2.val))
+
+/-- On the same array columns the new constructor has the meaning of `alTm`. -/
+theorem Prim.den_alphaNonEmpty_iff (ρ : Val) {A : Obj} {os : List Obj}
+    (x : (Obj.sum A (.prod A (.nonEmpty A))).El) (y : (Obj.nonEmpty A).El) :
+    Prim.den alphaNonEmpty (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A) [] x y ↔
+      (alTm A os).den ρ (eraseNonEmptyTail x) y.val := by
+  rw [Prim.den_alphaNonEmpty]
+  rcases x with a | ⟨a, xs⟩
+  · change y = alphaNonEmptyEl (.inl a) ↔ (alTm A os).den ρ (.inl a) y.val
+    rw [alTm_inl]
+    exact ⟨congrArg Subtype.val, Subtype.ext⟩
+  · change y = alphaNonEmptyEl (.inr (a, xs)) ↔ (alTm A os).den ρ (.inr (a, xs.val)) y.val
+    rw [alTm_inr]
+    exact ⟨fun h => ⟨congrArg Subtype.val h, List.length_pos_iff.mpr xs.property⟩,
+      fun h => Subtype.ext h.1⟩
+
+/-- The converse uses the same columns as `alConvTm`. -/
+theorem Prim.den_alphaNonEmptyConv_iff (ρ : Val) {A : Obj} {os : List Obj}
+    (y : (Obj.nonEmpty A).El) (x : (Obj.sum A (.prod A (.nonEmpty A))).El) :
+    Prim.den alphaNonEmptyConv (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))) [] y x ↔
+      (alConvTm A os).den ρ y.val (eraseNonEmptyTail x) := by
+  rw [alConvTm_iff, ← Prim.den_alphaNonEmpty_iff]
+  rw [Prim.den_alphaNonEmpty, Prim.den_alphaNonEmptyConv]
+  rfl
+
 /-- `F` is a functor on `mapDen`: `F(T) F(U) = F(T U)`. -/
 theorem mapDen_comp {A B C : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (U : Core.Rel (Obj.El B) (Obj.El C)) :
     mapDen T ≫ mapDen U = mapDen (T ≫ U) := by

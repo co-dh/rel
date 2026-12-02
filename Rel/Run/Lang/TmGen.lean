@@ -64,6 +64,7 @@ def OExp.at (vs : List String) (σ : List Obj) : OExp → Obj
   | .sum a b => .sum (a.at vs σ) (b.at vs σ)
   | .list a => .arr (a.at vs σ)
   | .set a => .set (a.at vs σ)
+  | .nonEmpty a => .nonEmpty (a.at vs σ)
   -- no row's signature has a `⟨θ ↦ A⟩` (the `#guard` below), so no row is read at one
   | .each .. | .app .. | .fix .. => .long
 
@@ -533,7 +534,7 @@ instance : ToExpr Prim where
     mkAppN (mkConst ``Prim.mk) #[toExpr r.sym, toExpr r.sig, toExpr r.conv, toExpr r.written, toExpr r.prelude,
       match r.aop with | .ok n => ex ``Except.ok (toExpr n) | .error e => ex ``Except.error (toExpr e),
       toExpr r.mono, toExpr r.dem, toExpr r.num, toExpr r.native, toExpr r.ord, toExpr r.keyLift,
-      toExpr r.sorted]
+      toExpr r.sorted, toExpr r.map]
   toTypeExpr := mkConst ``Prim
 
 /-- `t` as the `Expr` that builds it, constructor by constructor, its objects by `oE` and a constant by `relE`,

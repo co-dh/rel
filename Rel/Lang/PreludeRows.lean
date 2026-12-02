@@ -19,6 +19,39 @@ def rowOf (s : String) : Prim := (prims.find? (·.sym == s)).getD default
 
 private abbrev B1 : OExp := .var {} "B"
 
+private macro "list_row_objs" : tactic =>
+  `(tactic| simp [Prim.objs, Option.orElse, Prim.vars, OExp.vars, OExp.unify, List.eraseDups,
+    List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup, toListRow, toNonEmptyRow,
+    alphaNonEmpty, alphaNonEmptyConv])
+
+theorem Prim.den_toListRow {B : Obj} : Prim.den toListRow (.nonEmpty B) (.arr B) [] = toListDen := by
+  have ho : toListRow.objs (.nonEmpty B) (.arr B) [] = some [B] := by list_row_objs
+  unfold Prim.den
+  rw [show rowDens.find? (·.1.sym == toListRow.sym) = some ⟨RowCode.toList, fun _ _ => toListDen⟩ from rfl]
+  simp only [List.map_nil, ho]; exact dif_pos ⟨rfl, rfl⟩
+
+theorem Prim.den_toNonEmptyRow {B : Obj} : Prim.den toNonEmptyRow (.arr B) (.nonEmpty B) [] = toListDen° := by
+  have ho : toNonEmptyRow.objs (.arr B) (.nonEmpty B) [] = some [B] := by list_row_objs
+  unfold Prim.den
+  rw [show rowDens.find? (·.1.sym == toNonEmptyRow.sym) = some ⟨RowCode.toNonEmpty, fun _ _ => toListDen°⟩ from rfl]
+  simp only [List.map_nil, ho]; exact dif_pos ⟨rfl, rfl⟩
+
+theorem Prim.den_alphaNonEmpty {B : Obj} :
+    Prim.den alphaNonEmpty (.sum B (.prod B (.nonEmpty B))) (.nonEmpty B) [] = graph alphaNonEmptyEl := by
+  have ho : alphaNonEmpty.objs (.sum B (.prod B (.nonEmpty B))) (.nonEmpty B) [] = some [B] := by list_row_objs
+  unfold Prim.den
+  rw [show rowDens.find? (·.1.sym == alphaNonEmpty.sym) =
+    some ⟨RowCode.alphaNonEmpty, fun _ _ => graph alphaNonEmptyEl⟩ from rfl]
+  simp only [List.map_nil, ho]; exact dif_pos ⟨rfl, rfl⟩
+
+theorem Prim.den_alphaNonEmptyConv {B : Obj} :
+    Prim.den alphaNonEmptyConv (.nonEmpty B) (.sum B (.prod B (.nonEmpty B))) [] = (graph alphaNonEmptyEl)° := by
+  have ho : alphaNonEmptyConv.objs (.nonEmpty B) (.sum B (.prod B (.nonEmpty B))) [] = some [B] := by list_row_objs
+  unfold Prim.den
+  rw [show rowDens.find? (·.1.sym == alphaNonEmptyConv.sym) =
+    some ⟨RowCode.alphaNonEmptyConv, fun _ _ => (graph alphaNonEmptyEl)°⟩ from rfl]
+  simp only [List.map_nil, ho]; exact dif_pos ⟨rfl, rfl⟩
+
 /-- A left fold whose step relation is the function `f` is `List.foldl f`. -/
 theorem foldDen_foldl {E V : Obj} {TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)} {f : V.El → E.El → V.El}
     (hS : ∀ a x w, TS (a, x) w ↔ w = f a x) :

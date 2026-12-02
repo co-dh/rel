@@ -399,6 +399,28 @@ def treeMap (F F' : Lang.PF Obj true) (r : Rel (F.app fun _ => .one) (F'.app fun
 
 end GenK
 
+namespace GenK
+
+/-- The singleton and cons branches of `α`, using their array columns. -/
+def alphaNonEmpty {A : Obj} : Rel (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A) :=
+  let singleton := comp _ _ _ (ofVals _ _ Tab.inlConv) (ofVals A (.arr A) Tab.tau)
+  let tail := comp _ _ _ (outr A (.nonEmpty A)) (ofVals _ _ Tab.nonEmptyToList)
+  let prepend := comp _ _ _ (pair _ _ _ (outl A (.nonEmpty A)) tail) (after _ _ Tab.cons)
+  let longer := comp _ _ _ (ofVals _ _ Tab.inrConv) prepend
+  comp _ _ _ (join _ _ singleton longer) (ofVals _ _ Tab.toNonEmpty)
+
+/-- Uncons a non-empty cell once, then tag the head alone or the head with a non-empty tail. -/
+def alphaNonEmptyConv {A : Obj} : Rel (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))) :=
+  let split := comp _ _ _ (ofVals _ _ Tab.nonEmptyToList) (ofVals _ _ Tab.uncons)
+  let head := outl A (.arr A)
+  let tail := comp _ _ _ (outr A (.arr A)) (ofVals _ _ Tab.toNonEmpty)
+  let singleton := diff _ _ head (comp _ _ _ (dom _ _ tail) head)
+  let left := comp _ _ _ singleton (ofVals _ _ Tab.inl)
+  let right := comp _ _ _ (pair _ _ _ head tail) (ofVals _ _ Tab.inr)
+  comp _ _ _ split (join _ _ left right)
+
+end GenK
+
 /-- The rows of `prims` with a kernel body: each row's `Tab` operator, run under the `GenK` twin of the wrapper its
     old constant runs under (`Expand.primE`), as `RowCode` gives the old ones, or a `GenK` code of its relations
     itself (`foldI`); a row not here has no code (`Tm.hasCode`). The operator is a constant given its leading
@@ -426,7 +448,9 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("$", ``Tab.cast),
    ("foldI", ``GenK.foldI),
    ("star", ``Tab.star),
-   ("dom", ``GenK.dom), ("ran", ``GenK.ran), ("nil", ``GenK.nil), ("elems", ``Tab.elems), ("unelems", ``Tab.unelems)].map fun (s, c) => (s, c, [])) ++
+   ("dom", ``GenK.dom), ("ran", ``GenK.ran), ("nil", ``GenK.nil), ("elems", ``Tab.elems), ("unelems", ``Tab.unelems),
+   ("toList", ``Tab.nonEmptyToList), ("toNonEmpty", ``Tab.toNonEmpty),
+   ("α", ``GenK.alphaNonEmpty), ("α°", ``GenK.alphaNonEmptyConv)].map fun (s, c) => (s, c, [])) ++
   floatOps.map (fun (s, _) => (s, ``Tab.floatOp, [Lean.mkStrLit s])) ++
   arithOps.map (fun (s, _) => (s, ``Tab.arithOp, [Lean.mkStrLit s])) ++ [("succ", ``Tab.succOp, []), ("mix", ``Tab.mixOp, []), ("at", ``Tab.atRow, [])] ++
   cmpOps.map (fun (s, _) => (s, ``Tab.cmpOp, [Lean.mkStrLit s])) ++

@@ -41,6 +41,56 @@ theorem pMapDen (T : Core.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _)
   · obtain ⟨c, hT, -⟩ := he' a a rfl
     exact ⟨c, (elemsDen_memDen t c).2 ((hmem c).2 ⟨a, (elemsDen_memDen s a).1 ha, hT⟩), hT⟩
 
+/-- A successful map check uses the registered map row's object instantiation. -/
+theorem Prim.mapAt_den (r : Prim) {A B : Obj} (h : r.mapAt A B = true) :
+    (Prim.den r A B [])° ≫ Prim.den r A B [] ⊑ 𝟙 _ ∧
+      𝟙 _ ⊑ Prim.den r A B [] ≫ (Prim.den r A B [])° := by
+  unfold Prim.mapAt at h
+  split at h
+  · next p hp =>
+    rcases Bool.and_eq_true_iff.mp h with ⟨hm, h⟩
+    have hf : prims.filter (·.map) = [alphaNonEmpty] := rfl
+    have he := List.mem_filter.2 ⟨List.mem_of_find?_eq_some hp, hm⟩
+    rw [hf, List.mem_singleton] at he
+    subst p
+    have hs : r.sym = alphaNonEmpty.sym :=
+      (beq_iff_eq.mp (List.find?_some hp)).symm
+    split at h
+    · next σ hσ =>
+      have hr := of_decide_eq_true h
+      have hd : Prim.den r A B [] = Prim.den alphaNonEmpty A B [] := by
+        unfold Prim.den
+        simp only [List.map_nil, hs, hr, hσ]
+      have shape : ∃ X : Obj, A = .sum X (.prod X (.nonEmpty X)) ∧ B = .nonEmpty X := by
+        have hty : ∃ ts, (alphaNonEmpty.sig.2.1.unify A [] >>= alphaNonEmpty.sig.2.2.unify B) = some ts := by
+          revert hσ
+          unfold Prim.objs
+          cases hty : (alphaNonEmpty.sig.2.1.unify A [] >>= alphaNonEmpty.sig.2.2.unify B)
+          · simp
+          · intro _; exact ⟨_, rfl⟩
+        obtain ⟨ts, hty⟩ := hty
+        cases A <;> simp [alphaNonEmpty, OExp.unify, List.lookup] at hty
+        next X Y =>
+          cases Y <;> simp [OExp.unify, List.lookup] at hty
+          next X' Y =>
+            by_cases hX : X' = X <;> simp [hX] at hty
+            subst X'
+            cases Y <;> simp [OExp.unify, List.lookup] at hty
+            next Y =>
+              by_cases hY : Y = X <;> simp [hY] at hty
+              subst Y
+              cases B <;> simp [OExp.unify, List.lookup] at hty
+              next Z =>
+                by_cases hZ : Z = X <;> simp [hZ] at hty
+                subst Z
+                exact ⟨X, rfl, rfl⟩
+      obtain ⟨X, rfl, rfl⟩ := shape
+      rw [hd, Prim.den_alphaNonEmpty]
+      exact ⟨le_iff.2 fun _ _ ⟨_, h₁, h₂⟩ => h₁.trans h₂.symm,
+        le_iff.2 fun x _ e => by cases e; exact ⟨alphaNonEmptyEl x, rfl, rfl⟩⟩
+    · cases h
+  · cases h
+
 /-- Each point of a map's source has one image; the recursion behind `Tm.isMap_den`, under every `ρ` since a call
     reads its body under its own arguments. -/
 theorem Tm.isMap_one : {A B : Obj} → (t : Tm A B) → t.isMap = true → ∀ ρ a, ∃ b, t.den ρ a b ∧ ∀ b', t.den ρ a b' → b' = b
@@ -54,6 +104,10 @@ theorem Tm.isMap_one : {A B : Obj} → (t : Tm A B) → t.isMap = true → ∀ �
     obtain ⟨x, hx⟩ := F.toEl_surj a
     refine ⟨F.alpha x, ⟨x, hx.symm, rfl⟩, fun _ ⟨y, hy, e⟩ => ?_⟩
     exact e.trans (congrArg F.alpha (F.toEl_injective (hy.symm.trans hx.symm)))
+  | _, _, .prim r, h, _, a => by
+    obtain ⟨simple, entire⟩ := r.mapAt_den h
+    obtain ⟨b, hb, -⟩ := le_iff.1 entire a a rfl
+    exact ⟨b, hb, fun b' hb' => le_iff.1 simple b b' ⟨a, hb, hb'⟩⟩
   | _, _, .comp R S, h, ρ, a => by
     simp only [Tm.isMap, Bool.and_eq_true] at h
     obtain ⟨b, hb, ub⟩ := R.isMap_one h.1 ρ a

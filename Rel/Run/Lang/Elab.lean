@@ -977,7 +977,7 @@ partial def OExp.open (xs : List String) (vs : List (String × OTy)) : OExp → 
   | .var p x => if xs.contains x && (vs.lookup x).isNone then [(p, x)] else []
   | .name .. => []
   | .prod a b | .sum a b | .each _ a b => a.open xs vs ++ b.open xs vs
-  | .list a | .set a | .fix _ a => a.open xs vs
+  | .list a | .set a | .nonEmpty a | .fix _ a => a.open xs vs
   | .app _ _ as => as.flatMap (·.open xs vs)
 
 /-- The rows of `F` in sum-of-products form, each as (number of `X` positions, has a payload): a payload is a `const`
@@ -1048,6 +1048,7 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
   | .sum a b => return .sum (← oty env vs a) (← oty env vs b)
   | .list a => return .arr (← oty env vs a)
   | .set a => return .set (← oty env vs a)
+  | .nonEmpty _ => throw ⟨{}, "L⁺ is only available in primitive signatures"⟩
   | .each p o a => do
     let ws ← eachWords env vs p o
     let b ← oty env vs a
@@ -2298,6 +2299,7 @@ def pmatch (env : Env) (p : Pos) (vs : List (String × OTy)) : OExp → OTy → 
   | .set x, t => do match ← split p (fun a _ => .set a) t with
     | some (a, _) => pmatch env p vs x a
     | none => pure .no
+  | .nonEmpty _, _ => pure .no
   -- a declared name or a `⟨θ ↦ A⟩` is one object once resolved, at the variables met so far
   | o@(.name ..), t | o@(.each ..), t | o@(.app ..), t | o@(.fix ..), t => do
     let O ← oty env vs o

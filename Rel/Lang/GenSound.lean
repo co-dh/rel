@@ -210,7 +210,8 @@ theorem Code.args_sound {η : Code} (hs : Sound η Val.empty) :
 def rowsProved : List String :=
   ["τ", "setify", "snoc", "cons", "cat", "uncat", "prefix", "suffix", "uncons", "unsnoc", "inits",
    "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc",
-   "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "ran", "nil", "est", "front", "elems", "unelems"] ++
+   "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "ran", "nil", "est", "front", "elems", "unelems",
+   "toList", "toNonEmpty", "α", "α°"] ++
   floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
 
 /-- What `Tm.gen_sound` asks of `t`: the body of each fixed point positive in its variable (`Tm.pol`, which
@@ -1288,6 +1289,125 @@ theorem rowOK_unelems : RowOK "unelems" := rowOK_of (c := RowCode.unelems) rfl r
   cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.unelems_wf h hX,
     ⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.unelems_holds h hX⟩
 
+theorem rowOK_toList : RowOK "toList" := rowOK_of (c := RowCode.toList) rfl rfl fun _ σ _ _ _ _ hv => by
+  cases hv
+  cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.nonEmptyToList_wf h hX,
+    ⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.nonEmptyToList_holds h hX⟩
+
+theorem rowOK_toNonEmpty : RowOK "toNonEmpty" := rowOK_of (c := RowCode.toNonEmpty) rfl rfl fun _ σ _ _ _ _ hv => by
+  cases hv
+  cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.toNonEmpty_wf h hX,
+    ⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.toNonEmpty_holds h hX⟩
+
+-- Both directions use the same column operators as the legacy constructor.
+local macro "alpha_wf" : tactic => `(tactic|
+  repeat first
+    | apply GenK.comp_wf
+    | apply GenK.join_wf
+    | apply GenK.pair_wf
+    | apply GenK.diff_wf
+    | apply GenK.dom_wf
+    | exact GenK.after_wf fun _ _ h w => Tab.cons_wf h w
+    | exact GenK.ofVals_wf fun _ _ _ w h => Tab.tau_wf h w
+    | exact GenK.ofVals_wf fun _ _ _ w h => Tab.uncons_wf h w
+    | exact GenK.ofVals_wf fun _ _ _ w h => Tab.nonEmptyToList_wf h w
+    | exact GenK.ofVals_wf fun _ _ _ w h => Tab.toNonEmpty_wf h w
+    | exact GenK.ofVals_wf fun _ _ _ w h => Tab.outl_wf h w
+    | exact GenK.ofVals_wf fun _ _ _ w h => Tab.outr_wf h w
+    | exact GenK.ofVals_wf fun _ _ _ w h => Tab.inlConv_wf h w
+    | exact GenK.ofVals_wf fun _ _ _ w h => Tab.inrConv_wf h w
+    | exact GenK.ofVals_wf fun _ _ _ w h => Tab.inl_wf h w
+    | exact GenK.ofVals_wf fun _ _ _ w h => Tab.inr_wf h w)
+
+local macro "alpha_sound" : tactic => `(tactic|
+  repeat first
+    | apply GenK.comp_sound
+    | apply GenK.join_sound
+    | apply GenK.pair_sound
+    | apply GenK.diff_sound
+    | apply GenK.dom_sound
+    | exact GenK.after_row_sound fun _ _ w h => Tab.cons_holds h w
+    | exact GenK.ofVals_row_sound fun _ _ _ w h => Tab.tau_den h w
+    | exact GenK.ofVals_row_sound fun _ _ _ w h => Tab.uncons_holds h w
+    | exact GenK.ofVals_row_sound fun _ _ _ w h => Tab.nonEmptyToList_holds h w
+    | exact GenK.ofVals_row_sound fun _ _ _ w h => Tab.toNonEmpty_holds h w
+    | exact GenK.ofVals_row_sound fun _ _ _ w h => Tab.outl_holds h w
+    | exact GenK.ofVals_row_sound fun _ _ _ w h => Tab.outr_holds h w
+    | exact GenK.ofVals_row_sound fun _ _ _ w h => Tab.inlConv_holds h w
+    | exact GenK.ofVals_row_sound fun _ _ _ w h => Tab.inrConv_holds h w
+    | exact GenK.ofVals_row_sound fun _ _ _ w h => Tab.inl_holds h w
+    | exact GenK.ofVals_row_sound fun _ _ _ w h => Tab.inr_holds h w
+    | solve | alpha_wf)
+
+private theorem alphaNonEmpty_code {A : Obj} :
+    (GenK.alphaNonEmpty (A := A)).Wf ∧ ∀ K, K.WF →
+      (GenK.alphaNonEmpty (A := A)).Reps K (graph alphaNonEmptyEl) := by
+  constructor
+  · unfold GenK.alphaNonEmpty
+    alpha_wf
+  let left : Core.Rel A.El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inl
+  let right : Core.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
+  let singleton : Core.Rel A.El (Obj.arr A).El := graph fun a => [a]
+  let prepend : Core.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
+  let tail : Core.Rel (Obj.prod A (.nonEmpty A)).El (Obj.arr A).El := graph Prod.snd ≫ toListDen
+  let spec := (left° ≫ singleton ∪ right° ≫ (rpair (graph Prod.fst) tail ≫ prepend)) ≫ toListDen°
+  have e : spec = graph alphaNonEmptyEl := by
+    apply Core.Rel.ext
+    intro x ys
+    rcases x with a | ⟨a, xs⟩
+    · simp [spec, left, right, singleton, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl,
+        Core.Rel.inr, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm]
+    · simp [spec, left, right, tail, prepend, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl,
+        Core.Rel.inr, Core.Rel.rpair, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm]
+  rw [← e]
+  unfold GenK.alphaNonEmpty
+  dsimp only [spec, left, right, singleton, prepend, tail]
+  alpha_sound
+
+private theorem alphaNonEmptyConv_code {A : Obj} :
+    (GenK.alphaNonEmptyConv (A := A)).Wf ∧ ∀ K, K.WF →
+      (GenK.alphaNonEmptyConv (A := A)).Reps K (graph alphaNonEmptyEl)° := by
+  constructor
+  · unfold GenK.alphaNonEmptyConv
+    alpha_wf
+  let left : Core.Rel A.El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inl
+  let right : Core.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
+  let splitList : Core.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
+  let head : Core.Rel (Obj.prod A (.arr A)).El A.El := graph Prod.fst
+  let tail : Core.Rel (Obj.prod A (.arr A)).El (Obj.nonEmpty A).El := graph Prod.snd ≫ toListDen°
+  let singleton := Core.Rel.diff head ((𝟙 _ ∩ tail ≫ tail°) ≫ head)
+  let spec := (toListDen ≫ splitList°) ≫ (singleton ≫ left ∪ rpair head tail ≫ right)
+  have e : spec = (graph alphaNonEmptyEl)° := by
+    have ht (p : (Obj.prod A (.arr A)).El) (xs : (Obj.nonEmpty A).El) : tail p xs ↔ p.2 = xs.val := by
+      simp [tail, Core.Rel.comp, Core.Rel.graph, Core.Rel.recip]
+    have hs (p : (Obj.prod A (.arr A)).El) (a : A.El) : singleton p a ↔ a = p.1 ∧ p.2 = [] := by
+      constructor
+      · rintro ⟨rfl, h⟩
+        refine ⟨rfl, Classical.byContradiction fun hn => h ?_⟩
+        have hv := (ht p ⟨p.2, hn⟩).2 rfl
+        exact ⟨p, ⟨rfl, _, hv, hv⟩, rfl⟩
+      · rintro ⟨rfl, hn⟩
+        exact ⟨rfl, fun ⟨_, ⟨rfl, xs, h, _⟩, _⟩ => xs.property (((ht p xs).1 h).symm.trans hn)⟩
+    apply Core.Rel.ext
+    intro ys x
+    rcases x with a | ⟨a, xs⟩
+    · simp [spec, left, right, splitList, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl,
+        Core.Rel.inr, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, hs, eq_comm]
+    · simp [spec, left, right, splitList, head, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl,
+        Core.Rel.inr, Core.Rel.rpair, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, ht, eq_comm]
+  rw [← e]
+  unfold GenK.alphaNonEmptyConv
+  dsimp only [spec, left, right, splitList, head, tail, singleton]
+  alpha_sound
+
+theorem rowOK_alphaNonEmpty : RowOK "α" := rowOK_of (c := RowCode.alphaNonEmpty) rfl rfl fun _ σ _ _ _ _ hv => by
+  cases hv
+  exact ⟨alphaNonEmpty_code.1, ⟨rfl, rfl⟩, alphaNonEmpty_code.2⟩
+
+theorem rowOK_alphaNonEmptyConv : RowOK "α°" := rowOK_of (c := RowCode.alphaNonEmptyConv) rfl rfl fun _ σ _ _ _ _ hv => by
+  cases hv
+  exact ⟨alphaNonEmptyConv_code.1, ⟨rfl, rfl⟩, alphaNonEmptyConv_code.2⟩
+
 /-- Every row of `rowsProved` is `RowOK`: the obligations enumerated from the list `rowGens_proved` checks. -/
 theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h4 : r.sym = "τ"; · rw [h4]; exact rowOK_tau
@@ -1327,6 +1447,10 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h39 : r.sym = "front"; · rw [h39]; exact rowOK_front
   by_cases h44 : r.sym = "elems"; · rw [h44]; exact rowOK_elems
   by_cases h45 : r.sym = "unelems"; · rw [h45]; exact rowOK_unelems
+  by_cases hList : r.sym = "toList"; · rw [hList]; exact rowOK_toList
+  by_cases hNonEmpty : r.sym = "toNonEmpty"; · rw [hNonEmpty]; exact rowOK_toNonEmpty
+  by_cases hAlpha : r.sym = "α"; · rw [hAlpha]; exact rowOK_alphaNonEmpty
+  by_cases hAlphaConv : r.sym = "α°"; · rw [hAlphaConv]; exact rowOK_alphaNonEmptyConv
   by_cases hu : r.sym ∈ floatOps.map (·.1); · exact rowOK_float hu
   by_cases ha : r.sym ∈ arithOps.map (·.1); · exact rowOK_arith ha
   by_cases h40 : r.sym = "succ"; · rw [h40]; exact rowOK_succ
@@ -1335,7 +1459,8 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases hc : r.sym ∈ cmpOps.map (·.1); · exact rowOK_cmp hc
   by_cases hc2 : r.sym ∈ cmpOps.map (ordSym ·.2); · simp only [cmpOps, List.map, List.mem_cons, List.not_mem_nil, or_false] at hc2; rcases hc2 with h | h <;> rw [h] <;> exact rowOK_cmpRel _
   simp [rowsProved, hu, ha, hc, hc2, h40, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20,
-    h21, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h41, h42, h43, h44, h45] at h
+    h21, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h41, h42, h43, h44, h45,
+    hList, hNonEmpty, hAlpha, hAlphaConv] at h
 
 /-- Every row `rowGens` has a code for is in `rowsProved`. -/
 theorem rowGens_proved {s : String} {f : List Obj → Codes → Option ((A : Obj) × (B : Obj) × Rel A B)}

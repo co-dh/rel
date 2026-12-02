@@ -1373,7 +1373,7 @@ def Tm.fieldsEq (key : Lean.Name → Lean.Name) {A B C D : Obj} (t : Tm A B) (u 
   | .prim r => match u with
     | .prim r' => r.sym == r'.sym && r.sig == r'.sig && r.conv == r'.conv && r.written == r'.written &&
       r.prelude == r'.prelude && r.mono == r'.mono && r.dem == r'.dem && r.num == r'.num && r.native == r'.native && r.ord == r'.ord &&
-      r.keyLift == r'.keyLift && r.sorted == r'.sorted &&
+      r.keyLift == r'.keyLift && r.sorted == r'.sorted && r.map == r'.map &&
       match r.aop, r'.aop with | .ok a, .ok b => a == b | .error a, .error b => a == b | _, _ => false
     | _ => false
   | .var k => match u with | .var k' => k == k' | _ => false
