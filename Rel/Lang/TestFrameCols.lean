@@ -5,21 +5,21 @@ import Rel.Programs.FrameGroup
 
 namespace Rel.Lang.TestFrameCols
 
--- `P` holds 16 positions for an 8-row frame: `count(x) = 8` and `x <> y` (11 rows) must be positions too
+-- `I` (not `P`, prelude's relator) holds 16 positions for an 8-row frame: `count(x) = 8`, `x <> y` (11 rows) too
 open Rel.Programs.prelude in
 rel_program frameData where
     obj K = {A,B,C}
     obj N = 0…40
-    obj P = 0…15
-    x : P ⟶ K×N ≜ {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(C,1)),(4,(A,7)),(5,(C,2)),(6,(B,1)),(7,(A,3))}
+    obj I = 0…15
+    x : I ⟶ K×N ≜ {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(C,1)),(4,(A,7)),(5,(C,2)),(6,(B,1)),(7,(A,3))}
     big : N ⟶ N ≜ dom(<°{(2,∗)})
 
 open Rel.Programs.prelude Rel.Programs.frame frameData in
 rel_program frameCols where
-    z : P ⟶ N ≜ {(0,1),(1,2),(2,3)}
+    z : I ⟶ N ≜ {(0,1),(1,2),(2,3)}
     -- a sum literal does not parse, so the null column is built with `tot`: null at position 1
-    w : P ⟶ 1+N ≜ dom(z) tot({(0,5),(2,3)})
-    c : P ⟶ [K] ≜ {(0,A B C),(1,B A),(2,C A B)}
+    w : I ⟶ 1+N ≜ dom(z) tot({(0,5),(2,3)})
+    c : I ⟶ [K] ≜ {(0,A B C),(1,B A),(2,C A B)}
     code : K ⟶ N ≜ {(A,1),(B,2)}
     -- select, apply (double `v`), derive (append `v+v`)
     test x π₁ = {(0,B),(1,A),(2,B),(3,C),(4,A),(5,C),(6,B),(7,A)}
@@ -30,14 +30,14 @@ rel_program frameCols where
     test x applyWhere(dom(π₁ {(A,A)}), ⟨π₁, π₂ succ⟩) =
       {(0,(B,5)),(1,(A,4)),(2,(B,5)),(3,(C,1)),(4,(A,8)),(5,(C,2)),(6,(B,1)),(7,(A,4))}
     -- selectRows by an index frame
-    ix : P ⟶ P ≜ {(0,3),(1,0),(2,3)}
+    ix : I ⟶ I ≜ {(0,3),(1,0),(2,3)}
     test ix x = {(0,(C,1)),(1,(B,5)),(2,(C,1))}
     -- sum, count (`dimensions`), the integer quotient `sum div length` (by intent; not a mean), max, min, columnAsVector
     test summarize(L(x π₂) sum, x) = {(∗,27)}
     test count(x) = {(∗,8)}
     test summarize(L(x π₂) ⟨sum, length⟩div, x) = {(∗,3)}
-    test summarize(L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(∗,7)}
-    test summarize(L(x π₂) Λ(∋) at(0), x) = {(∗,1)}
+    test summarize(L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(∗,7)}
+    test summarize(L(x π₂) Λ(∋) elems at(0), x) = {(∗,1)}
     test summarize(L(x π₁), x) = {(∗,B A B C A C B A)}
     -- the pair: rows where both frames have one; `|||` (hstack): none unless the lengths agree
     test ⟨x, z⟩ = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
@@ -52,7 +52,7 @@ rel_program frameCols where
       (5,((C,2),3)),(6,((B,1),11)),(7,((A,3),13))}
     -- contains `A B` (rows 0 and 2), length
     test dom(c contains({(A B,A B)})) = {(0,0),(2,2)}
-    cl : P ⟶ N ≜ c length
+    cl : I ⟶ N ≜ c length
     test cl = {(0,3),(1,2),(2,3)}
     -- reduce by a given `arith`: `max` from 0 over 5 3 5 1 7 2 1 3
     test summarize(L(x π₂) ⦇{(∗,0)}, max⦈, x) = {(∗,7)}
@@ -89,10 +89,10 @@ open Rel.Programs.prelude frameData in
 rel_program framePow where
     obj F : f64
     obj L : i64
-    a : P ⟶ L ≜ {(0,-2),(1,3),(2,0),(3,1)}
-    e : P ⟶ L ≜ {(0,3),(1,2),(2,0),(3,5)}
-    b : P ⟶ F ≜ {(0,1.5),(1,-0.5),(2,4.0)}
-    three : P ⟶ L ≜ ⊤ {(∗,3)}
+    a : I ⟶ L ≜ {(0,-2),(1,3),(2,0),(3,1)}
+    e : I ⟶ L ≜ {(0,3),(1,2),(2,0),(3,5)}
+    b : I ⟶ F ≜ {(0,1.5),(1,-0.5),(2,4.0)}
+    three : I ⟶ L ≜ ⊤ {(∗,3)}
     test ⟨a $ F, three $ F⟩xexp = {(0,-8.0),(1,27.0),(2,0.0),(3,1.0)}
     test ⟨a $ F, e $ F⟩xexp = {(0,-8.0),(1,9.0),(2,1.0),(3,1.0)}
     test ⟨b, ⊤ {(∗,2.0)}⟩xexp = {(0,2.25),(1,0.25),(2,16.0)}
@@ -110,12 +110,12 @@ open Rel.Programs.prelude frameData in
 rel_program frameRound where
     obj F : f64
     obj L : i64
-    c : P ⟶ F ≜ {(0,0.5),(1,1.5),(2,2.5),(3,-0.5),(4,-1.5),(5,2.4),(6,2.6),(7,-2.6)}
-    cr : P ⟶ L ≜ c round
+    c : I ⟶ F ≜ {(0,0.5),(1,1.5),(2,2.5),(3,-0.5),(4,-1.5),(5,2.4),(6,2.6),(7,-2.6)}
+    cr : I ⟶ L ≜ c round
     test cr = {(0,0),(1,2),(2,2),(3,0),(4,-2),(5,2),(6,3),(7,-3)}
     -- derive `round v` on a frame whose `v` is `f64`
-    y : P ⟶ K×F ≜ {(0,(A,2.5)),(1,(B,-2.6)),(2,(C,3.5))}
-    yr : P ⟶ (K×F)×L ≜ y ⟨𝟙, π₂ round⟩
+    y : I ⟶ K×F ≜ {(0,(A,2.5)),(1,(B,-2.6)),(2,(C,3.5))}
+    yr : I ⟶ (K×F)×L ≜ y ⟨𝟙, π₂ round⟩
     test yr = {(0,((A,2.5),2)),(1,((B,-2.6),-3)),(2,((C,3.5),4))}
 
 -- by hand: ties `0.5 1.5 2.5 -0.5 -1.5` to the even `0 2 2 -0 -2` (`-0` is the `i64` `0`), `2.4 2.6 -2.6` to

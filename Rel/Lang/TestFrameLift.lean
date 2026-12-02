@@ -19,13 +19,13 @@ rel_program frameLiftT where
     -- a partial `f` (`v > 2`): rows 3 5 6 have no image
     test x lift(big, π₂) = {(0,5),(1,3),(2,5),(4,7),(7,3)}
     -- `a + 2b` on the pairs (1,2) (3,0) (4,5)
-    y : P ⟶ N×N ≜ {(0,(1,2)),(1,(3,0)),(2,(4,5))}
+    y : I ⟶ N×N ≜ {(0,(1,2)),(1,(3,0)),(2,(4,5))}
     test y lift2(wsum, π₁, π₂) = {(0,5),(1,3),(2,14)}
     -- `v` doubled, moved in front of `k`
     test apply(dbl, π₂, π₁, x) = {(0,(10,B)),(1,(6,A)),(2,(10,B)),(3,(2,C)),(4,(14,A)),(5,(4,C)),(6,(2,B)),(7,(6,A))}
     -- nullable `nc`: 5 · 5 · 7 · · 3; `n2`: · · 4 · · · · 1; the null read as 40
-    nc : P ⟶ 1+N ≜ dom(x) tot({(0,5),(2,5),(4,7),(7,3)})
-    n2 : P ⟶ 1+N ≜ dom(x) tot({(2,4),(7,1)})
+    nc : I ⟶ 1+N ≜ dom(x) tot({(0,5),(2,5),(4,7),(7,3)})
+    n2 : I ⟶ 1+N ≜ dom(x) tot({(2,4),(7,1)})
     test nullLift(dbl, nc) [{(∗,40)}, 𝟙] = {(0,10),(1,40),(2,10),(3,40),(4,14),(5,40),(6,40),(7,6)}
     -- `low` sends 7 to the null as well
     test bind(low, nc) [{(∗,40)}, 𝟙] = {(0,5),(1,40),(2,5),(3,40),(4,40),(5,40),(6,40),(7,3)}

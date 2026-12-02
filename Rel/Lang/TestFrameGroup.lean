@@ -25,19 +25,19 @@ rel_program frameGroupT where
     test distinct(x) = {(0,(B,5)),(1,(A,3)),(2,(C,1)),(3,(A,7)),(4,(C,2)),(5,(B,1))}
     -- sum, max, min, count per group: B 5 5 1, A 3 7 3, C 1 2
     test aggregate(π₁, L(x π₂) sum, x) = {(0,(B,11)),(1,(A,13)),(2,(C,3))}
-    test aggregate(π₁, L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
-    test aggregate(π₁, L(x π₂) Λ(∋) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,1))}
+    test aggregate(π₁, L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
+    test aggregate(π₁, L(x π₂) Λ(∋) elems at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,1))}
     -- several aggregates in one call: sum, count, max per group
-    ag3 : P ⟶ K×(N×(P×N)) ≜ aggregate(π₁, ⟨L(x π₂) sum, ⟨length, L(x π₂) Λ(∋) take({(∗,-1)}) at(0)⟩⟩, x)
+    ag3 : I ⟶ K×(N×(I×N)) ≜ aggregate(π₁, ⟨L(x π₂) sum, ⟨length, L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0)⟩⟩, x)
     test ag3 = {(0,(B,(11,(3,5)))),(1,(A,(13,(3,7)))),(2,(C,(3,(2,2))))}
     -- a pair of columns as the key: (B,5) at 0 2, (A,3) at 1 7, the others once
-    vc2 : P ⟶ (K×N)×P ≜ aggregate(⟨π₁, π₂⟩, length, x)
+    vc2 : I ⟶ (K×N)×I ≜ aggregate(⟨π₁, π₂⟩, length, x)
     test vc2 = {(0,((B,5),2)),(1,((A,3),2)),(2,((C,1),1)),(3,((A,7),1)),(4,((C,2),1)),
       (5,((B,1),1))}
     -- by `v`, then key: (B,1)6 (C,1)3 (C,2)5 (A,3)1 (A,3)7 (B,5)0 (B,5)2 (A,7)4; descending, ties in position order
     test iasc(x ⟨π₂, π₁⟩) = {(0,6),(1,3),(2,5),(3,1),(4,7),(5,0),(6,2),(7,4)}
     test sortByDesc(⟨π₂, π₁⟩, x) = {(0,(A,7)),(1,(B,5)),(2,(B,5)),(3,(A,3)),(4,(A,3)),(5,(C,2)),(6,(C,1)),(7,(B,1))}
-    vc : P ⟶ K×P ≜ valueCounts(π₁, x)
+    vc : I ⟶ K×I ≜ valueCounts(π₁, x)
     test vc = {(0,(B,3)),(1,(A,3)),(2,(C,2))}
     test collect(π₁, π₂, x) = {(0,(B,5 5 1)),(1,(A,3 7 3)),(2,(C,1 2))}
     -- first and last `v` per group, in position order

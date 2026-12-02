@@ -10,9 +10,9 @@ namespace Rel.Lang.TestNullMaxMin
 open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameJoin
   Rel.Lang.TestFrameCols.frameData in
 rel_program nmm where
-    nc : P ⟶ 1+N ≜ dom(x) tot({(0,5),(2,5),(4,7),(7,3)})
-    nd : P ⟶ 1+N ≜ dom(x) tot({(0,2),(1,9),(4,1),(6,6)})
-    k5 : P ⟶ 1+N ≜ dom(x) tot({(0,5),(1,5),(2,5),(3,5),(4,5),(5,5),(6,5),(7,5)})
+    nc : I ⟶ 1+N ≜ dom(x) tot({(0,5),(2,5),(4,7),(7,3)})
+    nd : I ⟶ 1+N ≜ dom(x) tot({(0,2),(1,9),(4,1),(6,6)})
+    k5 : I ⟶ 1+N ≜ dom(x) tot({(0,5),(1,5),(2,5),(3,5),(4,5),(5,5),(6,5),(7,5)})
     maxO : (1+N)×(1+N) ⟶ 1+N ≜ ⟨π₁ inl°, π₂⟩ π₂ ∪ (⟨π₂ inl°, π₁⟩ π₂) ∪ (⟨π₁ inr°, π₂ inr°⟩ max inr)
     minO : (1+N)×(1+N) ⟶ 1+N ≜ π₁ inl° inl ∪ (π₂ inl° inl) ∪ (⟨π₁ inr°, π₂ inr°⟩ min inr)
     test ⟨nc, nd⟩ maxO [{(∗,40)}, 𝟙] = {(0,5),(1,9),(2,5),(3,40),(4,7),(5,40),(6,6),(7,3)}
@@ -29,7 +29,7 @@ rel_program nmm where
     test ⟨nc, nd⟩ plus [{(∗,40)}, 𝟙] = {(0,7),(1,40),(2,40),(3,40),(4,8),(5,40),(6,40),(7,40)}
     test ⟨nc, nd⟩ minus [{(∗,40)}, 𝟙] = {(0,3),(1,40),(2,40),(3,40),(4,6),(5,40),(6,40),(7,40)}
     test ⟨nc, nd⟩ times [{(∗,40)}, 𝟙] = {(0,10),(1,40),(2,40),(3,40),(4,7),(5,40),(6,40),(7,40)}
-    ls : 1 ⟶ [1+N] ≜ Λ(⊤(1,P) nc)
+    ls : 1 ⟶ [1+N] ≜ Λ(⊤(1,I) nc) elems
     test ls ⦇{(∗,∗)} inl, maxO⦈ [{(∗,40)}, 𝟙] = {(∗,7)}
 
 

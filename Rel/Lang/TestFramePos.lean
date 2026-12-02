@@ -11,7 +11,7 @@ rel_program framePos where
     test Drop({(∗,3)}, x) = {(0,(C,1)),(1,(A,7)),(2,(C,2)),(3,(B,1)),(4,(A,3))}
     test range({(∗,2)}, {(∗,5)}, x) = {(0,(B,5)),(1,(C,1)),(2,(A,7))}
     -- `v > 2` holds at positions 0 1 2 4 7: `asc` numbers them, `filterBy` reads the rows
-    pz : P ⟶ P ≜ asc(dom(x π₂ big))
+    pz : I ⟶ I ≜ asc(dom(x π₂ big))
     test pz = {(0,0),(1,1),(2,2),(3,4),(4,7)}
     test filterBy(dom(π₂ big), x) = {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(A,7)),(4,(A,3))}
     -- the last 3 rows are 5 6 7; asking for more rows than there are keeps all (Take) or none (Drop)
@@ -23,8 +23,8 @@ rel_program framePos where
     test rolling({(∗,3)}, L(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,9),(4,13),(5,10),(6,10),(7,6)}
     -- running sum and running max of `v = 5 3 5 1 7 2 1 3`
     test cumAgg(L(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
-    test cumAgg(L(x π₂) Λ(∋) take({(∗,-1)}) at(0), x) = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,7)}
-    -- the running sum as above, in `v`'s object `N` apart from the positions `P`; per key: B at 0 2 6 is 5 10 11,
+    test cumAgg(L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,7)}
+    -- the running sum as above, in `v`'s object `N` apart from the positions `I`; per key: B at 0 2 6 is 5 10 11,
     -- A at 1 4 7 is 3 10 13, C at 3 5 is 1 3
     test cumSum(x π₂) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
     test sumsBy(x π₁, x π₂) = {(0,5),(1,3),(2,10),(3,1),(4,10),(5,3),(6,11),(7,13)}
