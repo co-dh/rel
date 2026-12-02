@@ -985,6 +985,73 @@ theorem injConvBody_inlBand_builds {t : QAtomicType} (hb : Obj.band .one (.atom 
       exact hkk fg4 U (Rn ++ ys4) (fun h => get_app (hE h)) (FExt.trans he he4) (hf.trans hf4) ho4
         (ColsOf.shape _ hK hsk) (ColsOf.shape .one rfl hsv) hr
 
+/-- **`injConvBody … true` in a band sum builds `Tab.inrConv`**: `injConvBand_builds` with the post step `not`; the
+    value is the gathered key repathed (`repath_eq`), whose one register holds `Arr.of`'s words (`Arr.of_ofArr`). -/
+theorem injConvBody_inrBand_builds {t : QAtomicType} (hb : Obj.band .one (.atom t) = some t) {nv : USize}
+    {Xv : Vals (.sum .one (.atom t)) nv} {R : Tab (.sum .one (.atom t)) (.atom t)} {X : Cols} {n : Nat}
+    {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val}
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hR : Tab.inrConv Xv = .ok R) (hX : ColsOf (.sum .one (.atom t)) X)
+    (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs X).mapM (fun i => rs[i]?) = some Xv.regVals)
+    (hcan : ∀ P : Tab (.sum .one (.atom t)) (.atom t), CanPre P) (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum .one (.atom t)) U.key → ColsOf (.atom t) U.val →
+      U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
+    ∃ fg', Builds abiOf I fg fg' (injConvBody .one (.atom t) true n X >>= kk) rs out := by
+  have hX' := hX
+  simp only [ColsOf, hb] at hX'
+  obtain ⟨p, e, rfl⟩ := hX'
+  cases hv : ValsB.view Xv with
+  | gen h _ _ _ => rw [hb] at h; cases h
+  | opt h x =>
+    obtain rfl := Option.some.inj (hb.symm.trans h)
+    unfold Tab.inrConv at hR
+    simp only [hv] at hR
+    -- `inrConvBand`'s casts are by `rfl` proofs at `.one`, `.atom t`: its body, by `rfl`
+    replace hR : (do
+        let Fb ← kscan .null false t .u1 nv none [(nv, x.enc)] [] [(.not, 0)]
+        let Ms ← whereCol nv Fb.1
+        let G ← ValsB.gather Ms.1 Ms.2 (ValsB.ofOpt h x)
+        let yo ← Opt.gather Ms.1 Ms.2 x
+        let Y ← Arr.of t Ms.1 yo.enc "inr°"
+        Tab.canon (⟨Ms.1, G, Y⟩ : Tab (.sum .one (.atom t)) (.atom t))) = .ok R := hR
+    obtain ⟨⟨bits, f⟩, hFb, hR⟩ := except_bind_ok hR
+    obtain ⟨⟨M, sel⟩, hwh, hR⟩ := except_bind_ok hR
+    obtain ⟨G, hG, hR⟩ := except_bind_ok hR
+    obtain ⟨yo, hyo, hR⟩ := except_bind_ok hR
+    obtain ⟨Y, hY, hR⟩ := except_bind_ok hR
+    have hG' : ValsB.gather M sel (ValsB.ofOpt h x : Vals (.sum .one (.atom t)) nv) =
+        .ok (ValsB.ofOpt h yo : Vals (.sum .one (.atom t)) M) := by
+      simp only [ValsB.gather, ValsB.view_ofOpt, hyo]; rfl
+    obtain rfl := Except.ok.inj (hG.symm.trans hG')
+    have hKv : ValsB.gather M sel Xv = .ok (ValsB.ofOpt h yo) := by simp only [ValsB.gather, hv, hyo]; rfl
+    have hxv : Xv.regVals = [Reg.put x.enc] := by simp [ValsB.regVals, hv]
+    have hxe : rs[e]? = some (Reg.put x.enc) := by
+      simp only [Cols.regs, Col.regs, List.append_nil, hxv] at hx
+      exact (mapM_get_cons hx).1
+    obtain ⟨sm, hFw⟩ := kscan_null_chain (by simp [kscanStream]) hFb
+    have hW : WhereAgree nv M bits sel := whereCol_agree sm
+      (Rel.Verify.kscan_lock_closed (by simp [kscanStream]) (Or.inl rfl) hFb).2.2
+      (fun i hi => by
+        obtain ⟨w, -, hr⟩ := hFw i hi; simp only [hr, if_true, Option.getD_some]; exact UInt64.mod_lt _ (by decide))
+      hwh
+    refine injConvBand_builds (s := true) hb hn hxe hxv (by simpa using hFb) hW hKv hfo
+      fun fg2 m K Rn hE he hf ho hm hK hrK => ?_
+    have hKa : ColsOf (.atom t) K := by simp only [ColsOf, hb] at hK; exact hK
+    obtain ⟨V, hrp, hV, hreg⟩ := repath_eq (.atom t) (pre := "") hKa
+    simp only [if_true, hrp, pure_bind]
+    obtain ⟨z, hz, hsc⟩ := hcan ⟨M, ValsB.ofOpt h yo, Y⟩
+    have hYe : Y.enc = yo.enc := by rw [← Arr.of_ofArr yo hY]; rfl
+    refine canonT_builds (R := (⟨M, ValsB.ofOpt h yo, Y⟩ : Tab (.sum .one (.atom t)) (.atom t))) (R' := R)
+      (T := ⟨m, K, V⟩) h63 hK hV ?_ hR hz hsc ho ?_
+    · simp only [ValsB.regVals, ValsB.view_ofOpt] at hrK
+      simp only [TabB.regs, Cols.regs_append, List.mapM_cons, hm, List.mapM_append, hreg, hrK, ValsB.regVals,
+        ValsB.view_ofOpt, ColB.enc, hYe]
+      rfl
+    · intro fg4 U ys4 he4 hf4 ho4 hsk hsv hr
+      exact hkk fg4 U (Rn ++ ys4) (fun h => get_app (hE h)) (FExt.trans he he4) (hf.trans hf4) ho4
+        (ColsOf.shape _ hK hsk) (ColsOf.shape (.atom t) hV hsv) hr
+
 /-- One width of `Vals.WF` cells: words `a ≥ b` (`0 ≤ b ≤ a ≤ m` read signed) subtract to the `Nat` `a - b ≤ m`. -/
 theorem sub_width {a b w : UInt64} {m : Nat} (h1 : 0 ≤ b.toInt64.toInt)
     (h2 : b.toInt64.toInt ≤ a.toInt64.toInt) (h3 : a.toInt64.toInt ≤ m) (hw : w = a - b) :
