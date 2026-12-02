@@ -290,7 +290,7 @@ def inlConv {n : USize} (X : Vals (.sum A B) n) : Except String (Tab (.sum A B) 
 /-- **`inr°` on a band column `x`** (`1 + t`, a null row the all-ones residual): `X ≫ inr°` keeps the rows that are no
 null, each beside its value. The null test is a scan comparing with the residual (`kscan .null`, then `not`), `whereCol`
 numbers the kept rows, and the key `X` and the value `x` are gathered there; `Arr.of` refuses a null, which none of the
-kept rows is. -/
+kept rows is. Canonical, as the dense `inrConv`: a domain read in any order or with repeats gives one table. -/
 def inrConvBand {a b : Obj} {t : QAtomicType} {n : USize} (h : Obj.band a b = some t) (x : Opt t n) :
     Except String (Tab (.sum a b) b) := by
   -- two `Eq` casts, not one `And.rec`: a `rfl` cast reduces, so a proof about a band column unfolds this to the body
@@ -298,7 +298,7 @@ def inrConvBand {a b : Obj} {t : QAtomicType} {n : USize} (h : Obj.band a b = so
   obtain rfl := (Obj.band_some h).2
   exact do
     let (m, sel) ← whereCol n (← kscan .null false t .u1 n none [(n, x.enc)] [] [(.not, 0)]).1
-    pure ⟨m, ← ValsB.gather m sel (ValsB.ofOpt h x), ← Arr.of t m (← Opt.gather m sel x).enc "inr°"⟩
+    canon ⟨m, ← ValsB.gather m sel (ValsB.ofOpt h x), ← Arr.of t m (← Opt.gather m sel x).enc "inr°"⟩
 
 /-- **`inr°` on the sum values `X`**, `idU X ≫ inr°`: the mirror of `inlConv`, the rows of tag `1`. -/
 def inrConv {n : USize} (X : Vals (.sum A B) n) : Except String (Tab (.sum A B) B) := do

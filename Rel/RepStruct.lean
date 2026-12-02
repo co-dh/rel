@@ -978,7 +978,7 @@ theorem inrConv_holds {n : USize} {X : Vals (.sum A B) n} {T : Tab (.sum A B) B}
         let G ← ValsB.gather Ms.1 Ms.2 (ValsB.ofOpt hb x)
         let yo ← Opt.gather Ms.1 Ms.2 x
         let Y ← Arr.of t Ms.1 yo.enc "inr°"
-        pure (⟨Ms.1, G, Y⟩ : Tab (.sum .one (.atom t)) (.atom t))) = .ok T := h
+        Tab.canon (⟨Ms.1, G, Y⟩ : Tab (.sum .one (.atom t)) (.atom t))) = .ok T := h
     simp only [bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i Fb hFb
@@ -990,7 +990,8 @@ theorem inrConv_holds {n : USize} {X : Vals (.sum A B) n} {T : Tab (.sum A B) B}
     rename_i yo hyo
     split at h; · cases h
     rename_i Y hY
-    cases h
+    rw [canon_holds h ⟨Vals.gather_wf hG (by simp only [ValsB.WFOn, ValsB.view_ofOpt]; exact fun _ h => absurd trivial h),
+      trivial⟩]
     obtain ⟨-, hFw⟩ := kscan_null_chain (by simp [kscanStream]) hFb
     -- the kept word is `1` exactly at a flag `0`, the flags being bits
     have hword : ∀ i < n.toNat, (Enc.raw .i64 n Fb.1)[i]?.getD 0 = if (foRNuls n x.enc)[i]?.getD 0 = 0 then 1 else 0 := by
