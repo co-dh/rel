@@ -291,7 +291,6 @@ theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → 
     · simp only [hw] at h; cases h
     · simp only [hw, if_true] at h
       split at h; · cases h
-      split at h; · cases h
       cases h
       exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.cellsOk_wf hw, fun i _ => absurd i.2 (by simp)⟩
   | .sum a b, x, h => by
@@ -377,9 +376,7 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
     · simp only [hw] at h; cases h
     · simp only [hw, if_true] at h
       split at h; · cases h
-      rename_i lo hlo; split at h; · cases h
-      -- the second `Opt.fill .i64 n` splits as the first: `hhi : .ok lo = .ok hi`
-      rename_i hi hhi; cases h; cases hhi
+      rename_i lo hlo; cases h
       exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.cellsOk_wf hw, fun _ h => h.elim⟩
   | .sum a b =>
     unfold Vals.zeros at h

@@ -85,7 +85,10 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
   | .nonEmpty b => do
     let f ← Vals.defaultRow b
     unless ValsB.cellsOk f do throw "non-empty list: malformed default payload"
-    pure ⟨1, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, f⟩
+    -- one `z` for `lo` and `hi`: as the last two binds, `← Arr.zeros .i64 0` twice compiles (Lean 4.28, CSE + reuse)
+    -- to two projections of one cell with no `lean_inc`, a column at RC 1 held twice, freed under the kernel reading it
+    let z ← Arr.zeros .i64 0
+    pure ⟨1, z, z, f⟩
   | .sum a b => match h : Obj.band a b with
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 0))
     | .none => do pure (ValsB.ofGen h (← tagCol 0 false) (Vals.lift (← Vals.none a)) (Vals.lift (← Vals.none b)))
@@ -110,7 +113,9 @@ def Vals.zeros : (A : Obj) → (n : USize) → Except String (ValsB true A n)
   | .nonEmpty b, n => do
     let f ← Vals.defaultRow b
     unless ValsB.cellsOk f do throw "non-empty list: malformed default payload"
-    pure ⟨1, ← Opt.fill .i64 n, ← Opt.fill .i64 n, f⟩
+    -- one `z` for `lo` and `hi`, as in `Vals.none`
+    let z ← Opt.fill .i64 n
+    pure ⟨1, z, z, f⟩
   | .sum a b, n => match h : Obj.band a b with
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t n))
     | .none => do pure (ValsB.ofGen h (← tagCol n false) (← Vals.zeros a n) (← Vals.zeros b n))
