@@ -165,7 +165,8 @@ def FoldElseRuns (I : Array Fun × Array Fun → Prop) (peelB : TabB → Bld (Ta
   ∀ (R Q O : TabB), Cols.shape R.key = Cols.shape R0.key → Cols.shape R.val = Cols.shape R0.val →
     Cols.shape Q.key = Cols.shape Q0.key → Cols.shape Q.val = Cols.shape Q0.val → Cols.shape O.key = Cols.shape O0.key →
     Cols.shape O.val = Cols.shape O0.val → ∀ (m : Nat) (fg : Array Fun × Array Fun), Ordered fg.1 →
-    ∃ re je n' fg2, (foldElse peelB stepB R Q O).run (#[], m, fg) = .ok (re, je, n', fg2) ∧
+    ∃ re je n' fg2, (foldElse peelB stepB R Q O).run (#[], m, fg.1, fg.2, fun _ => Pure.pure none) =
+      .ok (re, je, n', fg2.1, fg2.2, fun _ => Pure.pure none) ∧
       re.size = (R0.regs ++ Q0.regs ++ O0.regs).length ∧ (∃ a, fg2.1 = fg.1 ++ a) ∧ GExt I fg fg2
 
 /-- `foldRound` after its three tables are read: the bit `Q.n = 0`, then the state or the next one. -/
@@ -209,7 +210,8 @@ theorem foldTail_true {peelB : TabB → Bld (TabB × TabB)} {stepB : TabB → Ta
     {p : Tab K V} {rs sv : Array Val} {ps : Array Nat} {fg : Array Fun × Array Fun} (hQ : TabHolds Q p rs)
     (hp : p.n = 0) (hps : ps.toList.mapM (fun i => rs[i]?) = some sv.toList) (hfo : Ordered fg.1)
     (hrun : ∀ (m : Nat) (fg : Array Fun × Array Fun), Ordered fg.1 → ∃ re je n' fg2,
-      (foldElse peelB stepB R Q O).run (#[], m, fg) = .ok (re, je, n', fg2) ∧ re.size = ps.size ∧
+      (foldElse peelB stepB R Q O).run (#[], m, fg.1, fg.2, fun _ => Pure.pure none) =
+        .ok (re, je, n', fg2.1, fg2.2, fun _ => Pure.pure none) ∧ re.size = ps.size ∧
         (∃ a, fg2.1 = fg.1 ++ a) ∧ GExt I fg fg2) :
     ∃ fg', Builds abiOf I fg fg' (foldTail peelB stepB R Q O ps) rs (sv.push (.bit true)) := by
   obtain ⟨re, je, n', fg2, hre, hsz, ha, hg⟩ := hrun (rs.size + 2) fg hfo
@@ -839,8 +841,9 @@ theorem lamPayP_builds {B : Obj} {rn N kv : USize} {Yv : ValsB false B rn} {y : 
   up m6 [hrn hk hN hp hnc]
   replace hv := mapM_extends m6 hv
   have hbit : R6[e]? = some (.bit false) := by rw [he]; simp [h0]
-  have htR : (do pure (#[rnr] ++ (← regsOf cv).toArray) : Bld (Array Nat)).run (#[], R6.size, fg) =
-      .ok (#[rnr] ++ (Cols.regs cv).toArray, #[], R6.size, fg) := by
+  have htR : (do pure (#[rnr] ++ (← regsOf cv).toArray) : Bld (Array Nat)).run
+        (#[], R6.size, fg.1, fg.2, fun _ => Pure.pure none) =
+      .ok (#[rnr] ++ (Cols.regs cv).toArray, #[], R6.size, fg.1, fg.2, fun _ => Pure.pure none) := by
     rw [regsOf_eq, pure_bind]; simp [StateT.run_pure]; rfl
   obtain ⟨fg2, hE⟩ : ∃ fg2, Builds abiOf I fg fg2 (lamIx Nr p nc rnr cv) R6 (Val.size N :: y.regVals).toArray := by
     unfold Plan.lamIx
@@ -1081,16 +1084,16 @@ private theorem typedTwoSteps {α β γ : Type} {m : Nat} {P : α → Prop} {Q :
     (pc : ∀ a, Pushes 1 (c a)) (hk : ∀ a, P a → ∀ x, Q x → Typed m R (k a x)) :
     Typed m R (b >>= fun a => c a >>= k a) ∧ (m = 0 → Pushes 2 (b >>= fun a => c a >>= k a)) := by
   refine ⟨hb.bind fun a ha => (hc a ha).bind fun x hx => hk a ha x hx, ?_⟩
-  rintro rfl is n fs gs y s h
+  rintro rfl is n fs gs pre y s h
   rw [StateT.run_bind] at h
-  obtain ⟨⟨a, is1, n1, fs1, gs1⟩, h1, h⟩ := bind_ok h
+  obtain ⟨⟨a, is1, n1, fs1, gs1, pre1⟩, h1, h⟩ := bind_ok h
   rw [StateT.run_bind] at h
-  obtain ⟨⟨x, is2, n2, fs2, gs2⟩, h2, h⟩ := bind_ok h
-  obtain ⟨_, _, _, _, _, ha, _⟩ := hb _ _ _ _ _ _ (Nat.zero_le _) h1
-  obtain ⟨_, _, _, _, _, hx, _⟩ := hc a ha _ _ _ _ _ _ (Nat.zero_le _) h2
-  have hn1 := pb _ _ _ _ _ _ h1
-  have hn2 := pc a _ _ _ _ _ _ h2
-  have hn3 := Pushes.typed (hk a ha x hx) _ _ _ _ _ _ h
+  obtain ⟨⟨x, is2, n2, fs2, gs2, pre2⟩, h2, h⟩ := bind_ok h
+  obtain ⟨_, _, _, _, _, ha, _⟩ := hb _ _ _ _ _ _ _ (Nat.zero_le _) h1
+  obtain ⟨_, _, _, _, _, hx, _⟩ := hc a ha _ _ _ _ _ _ _ (Nat.zero_le _) h2
+  have hn1 := pb _ _ _ _ _ _ _ h1
+  have hn2 := pc a _ _ _ _ _ _ _ h2
+  have hn3 := Pushes.typed (hk a ha x hx) _ _ _ _ _ _ _ h
   dsimp only at hn1 hn2 hn3
   omega
 
