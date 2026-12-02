@@ -15,6 +15,8 @@ columns for `Tab.pair`'s key rebracketing, so it keeps `ColsOf` and the register
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel Rel.Verify
 
 theorem Free.ctorB (t : Nat) (o s : Array Nat) : Free (Plan.ctorB t o s) := Free.emit1 _
@@ -55,17 +57,17 @@ theorem Free.wordsB (n : Nat) (w : UInt64) : Free (Plan.wordsB n w) := by unfold
 
 /-- `Builds.bind1F` with the continuation's registers as `rs ++ xs`. -/
 theorem Builds.bind1E {fg fg1 : Array Fun × Array Fun} {b : Bld Nat} {k : Nat → Bld (Array Nat)}
-    {rs out : Array Val} {o : Val} (hF : Free b) (hb : Builds abiOf fg fg1 (do let r ← b; Pure.pure #[r]) rs #[o])
-    (hk : ∀ r xs, (rs ++ xs)[r]? = some o → ∃ fg', Builds abiOf fg1 fg' (k r) (rs ++ xs) out) :
-    ∃ fg', Builds abiOf fg fg' (b >>= k) rs out :=
+    {rs out : Array Val} {o : Val} (hF : Free b) (hb : Builds abiOf I fg fg1 (do let r ← b; Pure.pure #[r]) rs #[o])
+    (hk : ∀ r xs, (rs ++ xs)[r]? = some o → ∃ fg', Builds abiOf I fg1 fg' (k r) (rs ++ xs) out) :
+    ∃ fg', Builds abiOf I fg fg' (b >>= k) rs out :=
   Builds.bind1F hF hb fun r _ hr hE => by obtain ⟨xs, rfl⟩ := hE.exists_app; exact hk r xs hr
 
 /-- A one-register builder `b`, then `k` on its register in registers `rs ++ xs`. -/
 theorem Builds.bind1 {abi : String → Option Kernel} {fg fg1 fg' : Array Fun × Array Fun} {b : Bld Nat}
     {k : Nat → Bld (Array Nat)} {rs out : Array Val} {o : Val}
-    (hb : Builds abi fg fg1 (do let r ← b; Pure.pure #[r]) rs #[o])
-    (hk : ∀ r xs, (rs ++ xs)[r]? = some o → Builds abi fg1 fg' (k r) (rs ++ xs) out) :
-    Builds abi fg fg' (b >>= k) rs out := by
+    (hb : Builds abi I fg fg1 (do let r ← b; Pure.pure #[r]) rs #[o])
+    (hk : ∀ r xs, (rs ++ xs)[r]? = some o → Builds abi I fg1 fg' (k r) (rs ++ xs) out) :
+    Builds abi I fg fg' (b >>= k) rs out := by
   have e : b >>= k = (do let r ← b; Pure.pure #[r]) >>= fun a => k (a[0]?.getD 0) := by simp
   rw [e]
   refine Builds.bind hb fun a xs h => ?_
@@ -76,7 +78,7 @@ theorem Builds.bind1 {abi : String → Option Kernel} {fg fg1 fg' : Array Fun ×
 /-- `wordsB n w` builds the register `constB_builds` describes: `nv` rows of the word `w`. -/
 theorem wordsB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n : Nat} {nv : USize} {w : UInt64} {c : Enc}
     (hn : rs[n]? = some (.size nv)) (hk : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) nv w = .ok c) :
-    Builds abiOf fg fg (do let r ← wordsB n w; Pure.pure #[r]) rs #[Reg.put c] := by
+    Builds abiOf I fg fg (do let r ← wordsB n w; Pure.pure #[r]) rs #[Reg.put c] := by
   unfold wordsB
   simp only [bind_assoc]
   refine Builds.litG fun r R hr ext => ?_
@@ -164,8 +166,8 @@ theorem reg_nil : (Reg.get? (Reg.put ([] : List (Kernel.Op × UInt64))) : Option
 theorem zeroMapB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {z c : Nat} {t : QAtomicType} {cc : Enc}
     {k : Nat → Bld (Array Nat)} {out : Array Val} (hz : rs[z]? = some (.size 0)) (ht : t.width.isSome)
     (hc : rs[c]? = some (Reg.put cc)) (hcc : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) 0 0 = .ok cc)
-    (hk : ∀ r xs, (rs ++ xs)[r]? = some (Reg.put (wordsFoR #[])) → ∃ fg', Builds abiOf fg fg' (k r) (rs ++ xs) out) :
-    ∃ fg', Builds abiOf fg fg' (mapB .add z c c t >>= k) rs out := by
+    (hk : ∀ r xs, (rs ++ xs)[r]? = some (Reg.put (wordsFoR #[])) → ∃ fg', Builds abiOf I fg fg' (k r) (rs ++ xs) out) :
+    ∃ fg', Builds abiOf I fg fg' (mapB .add z c c t >>= k) rs out := by
   obtain ⟨f, hk2⟩ := zeros_map ht hcc
   exact Builds.bind1E (Free.mapB _ _ _ _ _ _ _ _) (mapB_builds hz hc (enc_get_put _) hc (enc_get_put _) reg_add
     (reg_ty _) (reg_ty _) reg_nil reg_nil hk2) hk
@@ -175,8 +177,8 @@ theorem noneAtomB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {z : Nat
     {kk : Cols → Bld (Array Nat)} {out : Array Val} (hz : rs[z]? = some (.size 0)) (ht : t.width.isSome)
     (hkk : ∀ (U : Cols) (ys : Array Val), (∃ e, U = [.atom p t e]) →
       (Cols.regs U).mapM (fun i => (rs ++ ys)[i]?) = some [Reg.put (wordsFoR #[])] →
-      ∃ fg', Builds abiOf fg fg' (kk U) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (noneAtomB z t p >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (noneAtomB z t p >>= kk) rs out := by
   unfold noneAtomB
   simp only [bind_assoc]
   obtain ⟨cc, hcc⟩ := zeros_scatter
@@ -204,8 +206,8 @@ theorem defaultColsB_builds {fg : Array Fun × Array Fun} (A : Obj) :
     ∀ {o : Bool} {n : USize} (x : ValsB o A n) {c0 : Cols} (p : String) {rs : Array Val}
     {kk : Cols → Bld (Array Nat)} {out : Array Val}, ColsOf A c0 →
     (∀ (U : Cols) (ys : Array Val), ColsOf A U → (Cols.regs U).mapM (fun i => (rs ++ ys)[i]?) = some x.regVals →
-      ∃ fg', Builds abiOf fg fg' (kk U) (rs ++ ys) out) →
-    ∃ fg', Builds abiOf fg fg' (defaultColsB A x p >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg fg' (kk U) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf I fg fg' (defaultColsB A x p >>= kk) rs out := by
   match A with
   | .fix _ =>
     intro o n x c0 p rs kk out hA
@@ -276,8 +278,8 @@ theorem noneB_builds {fg : Array Fun × Array Fun} {z : Nat} (A : Obj) :
     ∀ {c0 : Cols} {p : String} {rs : Array Val} {x : Vals A 0} {kk : Cols → Bld (Array Nat)} {out : Array Val},
     ColsOf A c0 → rs[z]? = some (.size 0) → Vals.none A = .ok x →
     (∀ (U : Cols) (ys : Array Val), ColsOf A U → (Cols.regs U).mapM (fun i => (rs ++ ys)[i]?) = some x.regVals →
-      ∃ fg', Builds abiOf fg fg' (kk U) (rs ++ ys) out) →
-    ∃ fg', Builds abiOf fg fg' (noneB z A p >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg fg' (kk U) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf I fg fg' (noneB z A p >>= kk) rs out := by
   match A with
   | .fix _ =>
     intro c0 p rs x kk out hA
@@ -411,8 +413,8 @@ theorem zeroB_builds {fg : Array Fun × Array Fun} {A B : Obj} {R : Tab A B} {rs
     (hcB : ColsOf B cB)
     (hkk : ∀ (U : TabB) (ys : Array Val), ColsOf A U.key → ColsOf B U.val →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
-      ∃ fg', Builds abiOf fg fg' (kk U) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (zeroB A B >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (zeroB A B >>= kk) rs out := by
   unfold Tab.zero at hR
   obtain ⟨xa, ha, hR⟩ := except_bind_ok hR
   obtain ⟨xb, hb, hR⟩ := except_bind_ok hR
@@ -484,19 +486,19 @@ theorem repath_eq : ∀ (A : Obj) {pre : String} {cs : Cols}, ColsOf A cs →
     holds for `repath A pre cs >>= kk`. -/
 theorem repath_builds {fg : Array Fun × Array Fun} {A : Obj} {pre : String} {cs : Cols} {rs out : Array Val}
     {kk : Cols → Bld (Array Nat)} (h : ColsOf A cs)
-    (hkk : ∀ cs', ColsOf A cs' → Cols.regs cs' = Cols.regs cs → ∃ fg', Builds abiOf fg fg' (kk cs') rs out) :
-    ∃ fg', Builds abiOf fg fg' (repath A pre cs >>= kk) rs out := by
+    (hkk : ∀ cs', ColsOf A cs' → Cols.regs cs' = Cols.regs cs → ∃ fg', Builds abiOf I fg fg' (kk cs') rs out) :
+    ∃ fg', Builds abiOf I fg fg' (repath A pre cs >>= kk) rs out := by
   obtain ⟨cs', e, g, r⟩ := repath_eq A (pre := pre) h
   rw [e, pure_bind]; exact hkk cs' g r
 
 /-! ### `Grows`, `Typed` -/
 
-theorem Grows.noneAtomB (z : Nat) (t : QAtomicType) (p : String) : Grows (Plan.noneAtomB z t p) := by
+theorem Grows.noneAtomB (z : Nat) (t : QAtomicType) (p : String) : Grows I (Plan.noneAtomB z t p) := by
   unfold Plan.noneAtomB
   exact (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => Grows.pure _
 
 theorem Grows.defaultColsB : {o : Bool} → (A : Obj) → {n : USize} → (x : ValsB o A n) →
-    ∀ p, Grows (Plan.defaultColsB A x p)
+    ∀ p, Grows I (Plan.defaultColsB A x p)
   | _, .atom _, _, _, _ => (Grows.lit _).bind fun _ => Grows.pure _
   | _, .prod a b, _, x, _ =>
     (Grows.defaultColsB a x.1 _).bind fun _ => (Grows.defaultColsB b x.2 _).bind fun _ => Grows.pure _
@@ -512,7 +514,7 @@ theorem Grows.defaultColsB : {o : Bool} → (A : Obj) → {n : USize} → (x : V
   | _, .one, _, _, _ => Grows.pure _
   | _, .fix _, _, _, _ => Grows.throw _
 
-theorem Grows.noneB (z : Nat) (A : Obj) : ∀ p, Grows (Plan.noneB z A p) := by
+theorem Grows.noneB (z : Nat) (A : Obj) : ∀ p, Grows I (Plan.noneB z A p) := by
   match A with
   | .atom t => intro p; unfold Plan.noneB; exact Grows.noneAtomB _ _ _
   | .prod a b =>
@@ -538,7 +540,7 @@ theorem Grows.noneB (z : Nat) (A : Obj) : ∀ p, Grows (Plan.noneB z A p) := by
     · exact (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
         (Grows.noneB z a _).bind fun _ => (Grows.noneB z b _).bind fun _ => Grows.pure _
 
-theorem Grows.zeroB (A B : Obj) : Grows (Plan.zeroB A B) := by
+theorem Grows.zeroB (A B : Obj) : Grows I (Plan.zeroB A B) := by
   unfold Plan.zeroB
   exact (Grows.lit _).bind fun _ => (Grows.noneB _ _ _).bind fun _ => (Grows.noneB _ _ _).bind fun _ => Grows.pure _
 
@@ -669,7 +671,7 @@ theorem Typed.repath {m : Nat} (A : Obj) :
         simp only [Plan.repath, hb] <;>
         first | exact Typed.throw _ | exact Typed.pure fun a ha => hcs a (by simpa [Cols.regs, Col.regs] using ha)
 
-theorem Grows.repath (A : Obj) : ∀ (pre : String) (cs : Cols), Grows (Plan.repath A pre cs) := by
+theorem Grows.repath (A : Obj) : ∀ (pre : String) (cs : Cols), Grows I (Plan.repath A pre cs) := by
   match A with
   | .atom t =>
     intro pre cs

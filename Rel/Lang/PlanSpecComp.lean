@@ -15,9 +15,11 @@ step `(.add, 0 - n)` in `compExpand`: the two agree by `colMap_const_eq`. -/
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel Rel.Verify
 
-theorem Grows.expandB (K w : Nat) : Grows (Plan.expandB K w) := by
+theorem Grows.expandB (K w : Nat) : Grows I (Plan.expandB K w) := by
   unfold Plan.expandB
   refine (Grows.funW fun n ws => ?_).bind fun p => ?_
   · dsimp only
@@ -78,7 +80,7 @@ def compW (nr N p : Nat) (K : Nat) (ws : List Nat) : Bld (Nat × List Nat) := do
   let qS ← mapB .add T (← mapB .add T ft (← gatherB T G K cR)) (← mapB .mod T u ct)
   pure (T, [iR, ← mapB .sub T (← gatherB T qS N p) (← constB T (← call1 (kernel% USize.toUInt64) #[nr]))])
 
-theorem Grows.compW (nr N p K : Nat) (ws : List Nat) : Grows (Plan.compW nr N p K ws) := by
+theorem Grows.compW (nr N p K : Nat) (ws : List Nat) : Grows I (Plan.compW nr N p K ws) := by
   unfold Plan.compW
   split
   · refine (Grows.expandB _ _).bind fun q => ?_
@@ -125,7 +127,7 @@ theorem Typed.compW {m n : Nat} {ws : List Nat} (nr N p : Nat) (hn : m ≤ n) (h
     `S'`'s value shape whose registers hold `T'`. The kernel facts `compExpand` leaves open are premises: `hwn hlt`
     (`expandB_spec`'s), `hsub` (the `.sub` of `S`'s row by the constant `R.n`, which `compExpand` writes as one
     `colMap .first` with a post step), and `hcn` (`canonT_builds`'s, for the table `canon` is taken of). -/
-def CompFromSpec (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {T' : Tab A C} {R' S' : TabB}
+def CompFromSpec (I : Array Fun → Prop) (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {T' : Tab A C} {R' S' : TabB}
     {fg : Array Fun × Array Fun} {rs : Array Val} {Nv Kv : USize} {pv gv fv cRv cSv wv : Enc}
     {x1 x2 x3 x4 x5 x6 x7 x8 : Nat} {kk : TabB → Bld (Array Nat)} {out : Array Val},
     ColsOf A R'.key → ColsOf B R'.val → ColsOf B S'.key → ColsOf C S'.val →
@@ -142,13 +144,13 @@ def CompFromSpec (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {T' : T
         kseen W.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
         ∃ r, kscan .max false .i64 .i64 W.n (some z) [(W.n, z), (W.n, g)] [] [] = .ok r) →
     Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
-    ∃ fg', Builds abiOf fg fg' (compFromB R' S' (x1, x2, x3, x4, x5, x6, x7, x8) >>= kk) rs out
+      ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf I fg fg' (compFromB R' S' (x1, x2, x3, x4, x5, x6, x7, x8) >>= kk) rs out
 
-theorem compFromB_builds (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) : CompFromSpec A B C := by
+theorem compFromB_builds (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) : CompFromSpec I A B C := by
   intro R S T' R' S' fg rs Nv Kv pv gv fv cRv cSv wv x1 x2 x3 x4 x5 x6 x7 x8 kk out hRk hRv hSk hSv hR hS hx hE hwn hlt
     hsub hcn hfo hkk
   unfold Tab.compExpand at hE
@@ -315,7 +317,7 @@ theorem Typed.groupsWOut {m nr K N : Nat} {ws : List Nat} (hK : m ≤ K) (hN : m
       Typed.pure ⟨hK, by intro a ha; simp at ha; rcases ha with rfl | rfl | rfl <;> assumption⟩
   | [], _ | [_], _ | _ :: _ :: _ :: _, _ => exact Typed.throw _
 
-theorem Grows.groupsB (R S : TabB) : Grows (Plan.groupsB R S) := by
+theorem Grows.groupsB (R S : TabB) : Grows I (Plan.groupsB R S) := by
   unfold Plan.groupsB
   refine (Grows.catB _ _).bind fun p => ?_
   obtain ⟨n, off⟩ := p
@@ -363,7 +365,7 @@ theorem Typed.groupsB {m : Nat} {R S : TabB} (hR : AllGe m R.regs) (hS : AllGe m
   | [], _ | [_], _ | [_, _], _ | _ :: _ :: _ :: _ :: _, _ => exact Typed.throw _
 
 theorem Grows.compFromB (R S : TabB) (x : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat) :
-    Grows (Plan.compFromB R S x) := by
+    Grows I (Plan.compFromB R S x) := by
   obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
   unfold Plan.compFromB
   dsimp only
@@ -407,7 +409,7 @@ def compBody (R S : TabB) : Bld TabB := do compFromB R S (← groupsB R S)
 theorem compOneB_eq (R S : TabB) :
     compOneB R S = funT [R, S] (fun | [R, S] => compBody R S | _ => throw "comp: not two tables") := rfl
 
-theorem Grows.compBody (R S : TabB) : Grows (Plan.compBody R S) :=
+theorem Grows.compBody (R S : TabB) : Grows I (Plan.compBody R S) :=
   (Grows.groupsB R S).bind fun x => Grows.compFromB R S x
 
 theorem Typed.compBody {m : Nat} {R S : TabB} (hR : AllGe m R.regs) (hS : AllGe m S.regs) :
@@ -434,19 +436,19 @@ def CompPost (A B C : Obj) (R : Tab A B) (T' : Tab A C) : Prop :=
 
 /-- **`compBody` builds `Tab.compOne`**: `R'`, `S'` hold `R`, `S` in `rs`, `R.compOne S = T'`; `kk` continues with a
     table of `R'`'s key shape and `S'`'s value shape whose registers hold `T'` (in any extension of `rs`). -/
-def CompBodySpec (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {T' : Tab A C} {R' S' : TabB}
+def CompBodySpec (I : Array Fun → Prop) (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {T' : Tab A C} {R' S' : TabB}
     {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val},
     ColsOf A R'.key → ColsOf B R'.val → ColsOf B S'.key → ColsOf C S'.val →
     R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
     S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
     R.compOne S = .ok T' → CompPre A B C R S → CompPost A B C R T' → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R'.key → Cols.shape U.val = Cols.shape S'.val →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R'.key → Cols.shape U.val = Cols.shape S'.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) →
-    ∃ fg', Builds abiOf fg fg' (compBody R' S' >>= kk) rs out
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) →
+    ∃ fg', Builds abiOf I fg fg' (compBody R' S' >>= kk) rs out
 
-theorem compBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) : CompBodySpec A B C := by
+theorem compBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) : CompBodySpec I A B C := by
   intro R S T' R' S' fg rs kk out hRk hRv hSk hSv hR hS hOne hpre hpost hfo hkk
   unfold Tab.compOne at hOne
   obtain ⟨⟨N, p, g, f, K, cR, cS, wc⟩, hG, hE⟩ := except_bind_ok hOne
@@ -465,19 +467,19 @@ theorem compBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A
 
 /-- **`compB` builds `Tab.compOne`**: the tables `R'`, `S'` hold `R`, `S` in `rs`; `kk` continues with a table of
     `R'`'s key shape and `S'`'s value shape whose registers hold `T'`. -/
-def CompSpec (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {T' : Tab A C} {R' S' : TabB}
+def CompSpec (I : Array Fun → Prop) (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {T' : Tab A C} {R' S' : TabB}
     {fg : Array Fun × Array Fun} {rs : Array Val} {kk : TabB → Bld (Array Nat)} {out : Array Val},
     ColsOf A R'.key → ColsOf B R'.val → ColsOf B S'.key → ColsOf C S'.val →
     R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
     S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
     R.compOne S = .ok T' → CompPre A B C R S → CompPost A B C R T' → Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape S'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
-    ∃ fg', Builds abiOf fg fg' (compOneB R' S' >>= kk) rs out
+      ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf I fg fg' (compOneB R' S' >>= kk) rs out
 
-theorem compOneB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) : CompSpec A B C := by
+theorem compOneB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) : CompSpec I A B C := by
   intro R S T' R' S' fg rs kk out hRk hRv hSk hSv hR hS hone hpre hpost hfo hkk
   have hlR := mapM_get_length hR
   have hlS := mapM_get_length hS
@@ -495,7 +497,7 @@ theorem compOneB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A
   have e2 : S1.regs = S1.n :: (Cols.regs S1.key ++ Cols.regs S1.val) := by simp [TabB.regs, Cols.regs_append]
   let P : TabB → Prop := fun W => Cols.shape W.key = Cols.shape R'.key ∧ Cols.shape W.val = Cols.shape S'.val
   let o : Array Val := (Val.size T'.n :: (T'.key.regVals ++ T'.val.regVals)).toArray
-  have hB : ∃ fg1, Builds abiOf fg fg1 (compBody R1 S1 >>= answerRegs P) (rs ++ pv.toArray) o := by
+  have hB : ∃ fg1, Builds abiOf I fg fg1 (compBody R1 S1 >>= answerRegs P) (rs ++ pv.toArray) o := by
     refine compBody_builds hc h63 A B C (R := R) (S := S) (T' := T') (ColsOf.shape A hRk hsR1)
       (ColsOf.shape B hRv hsR2) (ColsOf.shape B hSk hsS1) (ColsOf.shape C hSv hsS2) gR gS hone hpre hpost hfo ?_
     intro fg4 U' ys3 he4 hf4 ho4 hs4 hs5 hs6 hr4

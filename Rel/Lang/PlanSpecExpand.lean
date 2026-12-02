@@ -19,6 +19,8 @@ public import Rel.Lang.PlanSpecPrefix
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel Rel.Verify
 
 theorem Free.scatterB (op : Kernel.Op) (rows dst x cells : Nat) (fill : UInt64) :
@@ -34,18 +36,18 @@ theorem Free.posB : Free Plan.posB := by unfold Plan.posB; free
 theorem gatherB_builds1 {fg : Array Fun × Array Fun} {rs : Array Val} {m ix n e : Nat} {mv nv : USize}
     {iv ev ov : Enc} (hm : rs[m]? = some (.size mv)) (hi : rs[ix]? = some (Reg.put iv)) (hn : rs[n]? = some (.size nv))
     (he : rs[e]? = some (Reg.put ev)) (hk : kgather mv iv nv ev = .ok ov) :
-    Builds abiOf fg fg (do let r ← gatherB m ix n e; Pure.pure #[r]) rs #[Reg.put ov] := by
+    Builds abiOf I fg fg (do let r ← gatherB m ix n e; Pure.pure #[r]) rs #[Reg.put ov] := by
   exact gatherB_builds (c := fun r => Pure.pure #[r]) hm hi hn he hk (Builds.pure fun who => by simp [reg]; rfl)
 
 theorem posB_builds {fg : Array Fun × Array Fun} {rs : Array Val} :
-    Builds abiOf fg fg (do let r ← posB; Pure.pure #[r]) rs #[Reg.put (Enc.pos : Enc)] := by
+    Builds abiOf I fg fg (do let r ← posB; Pure.pure #[r]) rs #[Reg.put (Enc.pos : Enc)] := by
   unfold posB
   exact Builds.lit (Builds.pure fun who => by simp [reg]; rfl)
 
 /-- `call1 USize.add` of a size register and the literal `1`. -/
 theorem succB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {T : Nat} {Tv : USize}
     (hT : rs[T]? = some (.size Tv)) :
-    Builds abiOf fg fg (do let r ← (do let c ← lit (.size 1); call1 (kernel% USize.add) #[T, c]); Pure.pure #[r]) rs
+    Builds abiOf I fg fg (do let r ← (do let c ← lit (.size 1); call1 (kernel% USize.add) #[T, c]); Pure.pure #[r]) rs
       #[.size (Tv + 1)] := by
   simp only [bind_assoc]
   refine Builds.litG fun c R hc m => ?_
@@ -74,9 +76,9 @@ theorem expandB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {K w : Nat
     (hg1 : kgather Tv G0 Kv oc = .ok g1)
     (hu : kscan .sub false .i64 .i64 Tv none [(Tv, .pos), (Tv, g1)] [] [] = .ok (uc, f2)) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (ys : Array Val) (a b c : Nat), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → [a, b, c].mapM (fun i => (rs ++ ys)[i]?) =
-        some [.size Tv, Reg.put G0, Reg.put uc] → ∃ fg', Builds abiOf fg2 fg' (kk (a, b, c)) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (expandB K w >>= kk) rs out := by
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → [a, b, c].mapM (fun i => (rs ++ ys)[i]?) =
+        some [.size Tv, Reg.put G0, Reg.put uc] → ∃ fg', Builds abiOf I fg2 fg' (kk (a, b, c)) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (expandB K w >>= kk) rs out := by
   unfold expandB
   rw [bind_assoc]
   refine funW_builds (k := 2) (pv := #[.size Kv, Reg.put wv]) (o := #[.size Tv, Reg.put G0, Reg.put uc])
@@ -184,15 +186,15 @@ theorem kscan_last_isSome {op : Kernel.Op} {rev : Bool} {s t : QAtomicType} {w :
 /-- **`expandB` builds `expand`**, from `expand`'s own answer: `K` holds the group count `Kv`, `w` the widths `wv` (no
     null), `expand Kv wv = .ok (Tv, G0, uc)`, and the last prefix word is below `2^63` (`expand` reads it as `lastCount`,
     clamped at `0`; `expandB` reads the word). `kk` continues with registers holding `Tv`, `G0`, `uc`. -/
-def ExpandSpec : Prop := ∀ {Kv Tv : USize} {wv G0 uc : Enc} {fg : Array Fun × Array Fun} {rs : Array Val} {K w : Nat}
+def ExpandSpec (I : Array Fun → Prop) : Prop := ∀ {Kv Tv : USize} {wv G0 uc : Enc} {fg : Array Fun × Array Fun} {rs : Array Val} {K w : Nat}
     {kk : Nat × Nat × Nat → Bld (Array Nat)} {out : Array Val},
     rs[K]? = some (.size Kv) → rs[w]? = some (Reg.put wv) → hasNul wv = false →
     (∀ P, colPrefix .add Kv wv = .ok P → 0 < Kv.toNat → ((P.raw .i64 Kv)[Kv.toNat - 1]?.getD 0).toNat < 2 ^ 63) →
     expand Kv wv = .ok (Tv, G0, uc) → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (ys : Array Val) (a b c : Nat), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → [a, b, c].mapM (fun i => (rs ++ ys)[i]?) =
-        some [.size Tv, Reg.put G0, Reg.put uc] → ∃ fg', Builds abiOf fg2 fg' (kk (a, b, c)) (rs ++ ys) out) →
-    ∃ fg', Builds abiOf fg fg' (expandB K w >>= kk) rs out
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → [a, b, c].mapM (fun i => (rs ++ ys)[i]?) =
+        some [.size Tv, Reg.put G0, Reg.put uc] → ∃ fg', Builds abiOf I fg2 fg' (kk (a, b, c)) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf I fg fg' (expandB K w >>= kk) rs out
 
 /-- **`lastCount` of a prefix sum is its `kscan`'s fold word** (`0` at no rows): what a plan reads as the count `T` where
     the model reads `lastCount`, the last prefix word being below `2^63`. -/
@@ -284,7 +286,7 @@ theorem expand_kernels {Kv Tv : USize} {wv G0 uc : Enc} (hwn : hasNul wv = false
   rw [← hr0e] at ho; rw [← hr1e] at hGe
   exact ⟨z0, o, sc, z1, g1, r0, r1, f0, f2, hz0, hk0, hr0, hT', ho, hsce, hz1, hk1, hr1, hGe, hg1, hu⟩
 
-theorem expandB_spec : ExpandSpec := by
+theorem expandB_spec : ExpandSpec I := by
   intro Kv Tv wv G0 uc fg rs K w kk out hK hw hwn hlt h hfo hkk
   obtain ⟨z0, oc, scx, z1, g1, r0, r1, f0, f2, hz0, hk0, hr0, hT, ho, hsc, hz1, hk1, hr1, hG, hg1, hu⟩ :=
     expand_kernels hwn hlt h
@@ -327,7 +329,7 @@ the kernel call that declares it. -/
 
 theorem Free.constB (n fill : Nat) : Free (Plan.constB n fill) := by unfold Plan.constB; free
 
-theorem Grows.groupsW (nr K n : Nat) (ws : List Nat) : Grows (Plan.groupsW nr K n ws) := by
+theorem Grows.groupsW (nr K n : Nat) (ws : List Nat) : Grows I (Plan.groupsW nr K n ws) := by
   unfold Plan.groupsW
   split
   · exact (Grows.call1 _ _).bind fun _ => (Grows.constB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
@@ -361,10 +363,10 @@ theorem groupsW_builds {fg : Array Fun × Array Fun} {rs : Array Val} {nr N g p 
     (hcS : kscan .sub false .i64 .i64 Kv none [(Kv, sc), (Kv, cR)] [] [] = .ok (cS, f2))
     (hw : kscan .mul false .i64 .i64 Kv none [(Kv, cR), (Kv, cS)] [] [] = .ok (wc, f3)) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (m : Nat) (es : List Nat) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → es.length = 3 →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → es.length = 3 →
       (m :: es).mapM (fun i => (rs ++ ys)[i]?) = some [.size Kv, Reg.put cR, Reg.put cS, Reg.put wc] →
-      ∃ fg', Builds abiOf fg2 fg' (kk (m, es)) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (funW N [g, p] (groupsW nr K) >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk (m, es)) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (funW N [g, p] (groupsW nr K) >>= kk) rs out := by
   refine funW_builds (k := 3) (pv := #[.size Nv, Reg.put gv, Reg.put pe])
     (o := #[.size Kv, Reg.put cR, Reg.put cS, Reg.put wc]) (fun _ => reads_of (by simp [hN, hg, hp])) rfl ?_ ?_
     (fun n ws => Grows.groupsW _ _ _ _) hfo ?_
@@ -442,10 +444,10 @@ theorem groupsW_spec {fg : Array Fun × Array Fun} {rs : Array Val} {nr N g p K 
     (h1 : colConst Nv 1 = .ok one) (hsc : kscatter .add Nv gv one Kv 0 = .ok sc)
     (hcS : colMap .sub Kv sc cR = .ok cS) (hw : colMap .mul Kv cR cS = .ok wc) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (m : Nat) (es : List Nat) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → es.length = 3 →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → es.length = 3 →
       (m :: es).mapM (fun i => (rs ++ ys)[i]?) = some [.size Kv, Reg.put cR, Reg.put cS, Reg.put wc] →
-      ∃ fg', Builds abiOf fg2 fg' (kk (m, es)) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (funW N [g, p] (groupsW nr K) >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk (m, es)) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (funW N [g, p] (groupsW nr K) >>= kk) rs out := by
   obtain ⟨kc, hkc, o, ho⟩ := hn
   obtain ⟨f1, ho'⟩ := colMap_kscan ho
   obtain rfl : o = e := colMap_const_eq hkc ho he (fun w v h => by simpa [Op.eval] using h)
@@ -457,7 +459,7 @@ theorem groupsW_spec {fg : Array Fun × Array Fun} {rs : Array Val} {nr N g p K 
 /-- **`groupsB` builds `Tab.compGroups`**: `R'`, `S'` hold `R`, `S` in `rs`, `R.compGroups S` answers `(N, p, g, f, K, cR,
     cS, wc)`; `kk` continues with registers holding them. The kernel facts `compGroups` leaves open (no totality lemma for
     them exists) are premises: `ascSeenB`'s `hz`, `hsc` over `N` and `g`, and the `.lt` column against `R.n`. -/
-def GroupsSpec (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {R' S' : TabB} {fg : Array Fun × Array Fun}
+def GroupsSpec (I : Array Fun → Prop) (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {R' S' : TabB} {fg : Array Fun × Array Fun}
     {rs : Array Val} {N K : USize} {p g f cR cS wc : Enc}
     {kk : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat → Bld (Array Nat)} {out : Array Val},
     ColsOf A R'.key → ColsOf B R'.val → ColsOf B S'.key → ColsOf C S'.val →
@@ -468,12 +470,12 @@ def GroupsSpec (A B C : Obj) : Prop := ∀ {R : Tab A B} {S : Tab B C} {R' S' : 
       ∃ r, kscan .max false .i64 .i64 N (some z) [(N, z), (N, g)] [] [] = .ok r) →
     (∃ k, colConst N R.n.toUInt64 = .ok k ∧ ∃ o, colMap .lt N p k = .ok o) → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (a b c d e f' g' h : Nat), (∃ x, fg2.1 = fg.1 ++ x) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → [a, b, c, d, e, f', g', h].mapM (fun i => R[i]?) =
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → [a, b, c, d, e, f', g', h].mapM (fun i => R[i]?) =
         some [.size N, Reg.put p, Reg.put g, Reg.put f, .size K, Reg.put cR, Reg.put cS, Reg.put wc] →
-      ∃ fg', Builds abiOf fg2 fg' (kk (a, b, c, d, e, f', g', h)) R out) →
-    ∃ fg', Builds abiOf fg fg' (groupsB R' S' >>= kk) rs out
+      ∃ fg', Builds abiOf I fg2 fg' (kk (a, b, c, d, e, f', g', h)) R out) →
+    ∃ fg', Builds abiOf I fg fg' (groupsB R' S' >>= kk) rs out
 
-theorem groupsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) : GroupsSpec A B C := by
+theorem groupsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B C : Obj) : GroupsSpec I A B C := by
   intro R S R' S' fg rs N K p g f cR cS wc kk out hRk hRv hSk hSv hR hS hG hz hn hfo hkk
   unfold Tab.compGroups at hG
   dsimp only at hG

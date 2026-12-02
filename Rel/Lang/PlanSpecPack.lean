@@ -16,15 +16,17 @@ then `guard`. The widths are `hi - lo` (at `o`, both bounds `max`ed with `0` fir
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel
 
 /-! ### `Grows`, `Typed` -/
 
-theorem Grows.ite1 {c : Nat} {t e : Bld Nat} (ht : Grows t) (he : Grows e) : Grows (Plan.ite1 c t e) := by
+theorem Grows.ite1 {c : Nat} {t e : Bld Nat} (ht : Grows I t) (he : Grows I e) : Grows I (Plan.ite1 c t e) := by
   unfold Plan.ite1
   exact (Grows.ite (ht.bind fun _ => Grows.pure _) (he.bind fun _ => Grows.pure _)).bind fun _ => Grows.nth _ _ _
 
-theorem Grows.andB {c : Nat} {d : Bld Nat} (hd : Grows d) : Grows (Plan.andB c d) :=
+theorem Grows.andB {c : Nat} {d : Bld Nat} (hd : Grows I d) : Grows I (Plan.andB c d) :=
   Grows.ite1 hd (Grows.lit _)
 
 theorem Typed.ite1 {m c : Nat} {t e : Bld Nat} (hc : m ≤ c) (ht : Typed m (fun r => m ≤ r) t)
@@ -39,7 +41,7 @@ theorem Typed.andB {m c : Nat} {d : Bld Nat} (hc : m ≤ c) (hd : Typed m (fun r
   Typed.ite1 hc hd (Typed.lit _)
 
 
-theorem Grows.cellsBoundB (what : String) (n m : Nat) : Grows (Plan.cellsBoundB what n m) := by
+theorem Grows.cellsBoundB (what : String) (n m : Nat) : Grows I (Plan.cellsBoundB what n m) := by
   unfold Plan.cellsBoundB
   repeat' first
     | with_reducible exact Grows.pure _ | with_reducible exact Grows.lit _ | with_reducible exact Grows.call1 _ _
@@ -60,9 +62,9 @@ theorem Typed.cellsBoundB {lv : Nat} {what : String} {n m : Nat} (hn : lv ≤ n)
 
 /-- **`ite1` builds the branch the bit `bt` picks**: the branches' one register each, `nth` of the `if`'s result. -/
 theorem ite1_builds {fg : Array Fun × Array Fun} {rs : Array Val} {c : Nat} {bt : Bool} {t e : Bld Nat}
-    {vt ve : Val} (hc : rs[c]? = some (.bit bt)) (ht : Builds abiOf fg fg (do let r ← t; Pure.pure #[r]) rs #[vt])
-    (he : Builds abiOf fg fg (do let r ← e; Pure.pure #[r]) rs #[ve]) :
-    Builds abiOf fg fg (do let r ← ite1 c t e; Pure.pure #[r]) rs #[if bt then vt else ve] := by
+    {vt ve : Val} (hc : rs[c]? = some (.bit bt)) (ht : Builds abiOf I fg fg (do let r ← t; Pure.pure #[r]) rs #[vt])
+    (he : Builds abiOf I fg fg (do let r ← e; Pure.pure #[r]) rs #[ve]) :
+    Builds abiOf I fg fg (do let r ← ite1 c t e; Pure.pure #[r]) rs #[if bt then vt else ve] := by
   unfold ite1
   simp only [bind_assoc]
   refine Builds.bindG (Builds.ite hc ht he rfl) fun a R h m => ?_
@@ -73,8 +75,8 @@ theorem ite1_builds {fg : Array Fun × Array Fun} {rs : Array Val} {c : Nat} {bt
 
 /-- **`andB` of a set bit builds its second operand's register.** -/
 theorem andB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {c : Nat} {d : Bld Nat} {vd : Val}
-    (hc : rs[c]? = some (.bit true)) (hd : Builds abiOf fg fg (do let r ← d; Pure.pure #[r]) rs #[vd]) :
-    Builds abiOf fg fg (do let r ← andB c d; Pure.pure #[r]) rs #[vd] :=
+    (hc : rs[c]? = some (.bit true)) (hd : Builds abiOf I fg fg (do let r ← d; Pure.pure #[r]) rs #[vd]) :
+    Builds abiOf I fg fg (do let r ← andB c d; Pure.pure #[r]) rs #[vd] :=
   ite1_builds hc hd (Builds.litG fun r R hr m => Builds.pure fun who => by simp [reg, hr]; rfl)
 
 /-- **`cellsBoundB` passes where `ValsB.pack`'s check does**: the registers hold the counts `nv`, `mv`, and the three
@@ -83,8 +85,8 @@ theorem andB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {c : Nat} {d 
 theorem cellsBoundB_builds {fg fg' : Array Fun × Array Fun} {rs : Array Val} {n m : Nat} {nv mv : USize} {what : String}
     {k : Bld (Array Nat)} {out : Array Val} (hn : rs[n]? = some (.size nv)) (hm : rs[m]? = some (.size mv))
     (h1 : nv < 2 ^ 63) (h2 : mv < 2 ^ 63) (h3 : ¬ 2 ^ 63 / (mv + 1) < nv + 1)
-    (hk : ∀ R, Extends rs R → Builds abiOf fg fg' k R out) :
-    Builds abiOf fg fg' (cellsBoundB what n m >>= fun _ => k) rs out := by
+    (hk : ∀ R, Extends rs R → Builds abiOf I fg fg' k R out) :
+    Builds abiOf I fg fg' (cellsBoundB what n m >>= fun _ => k) rs out := by
   unfold cellsBoundB
   simp only [bind_assoc]
   refine Builds.litG fun c R1 hc1 m1 => ?_
@@ -161,7 +163,7 @@ theorem out_decEq (a b : USize) : Out.out (a.decEq b) = .ok #[Val.bit (decide (a
     `USize.div` and `USize.decLt` read them; `k = 0` is the literal `false`. -/
 theorem packWideB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {m T k : Nat} {mv Tv : USize}
     (hm : rs[m]? = some (.size mv)) (hT : rs[T]? = some (.size Tv)) :
-    Builds abiOf fg fg (do let r ← packWideB k m T; Pure.pure #[r]) rs
+    Builds abiOf I fg fg (do let r ← packWideB k m T; Pure.pure #[r]) rs
       #[Val.bit (decide (k ≠ 0 ∧ mv / k.toUSize < Tv))] := by
   unfold packWideB
   split
@@ -207,7 +209,7 @@ theorem cellsLayB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n w P :
     {f1 : Option UInt64} {r : Enc × Option UInt64} (hn : rs[n]? = some (.size nv)) (hw : rs[w]? = some (Reg.put wc))
     (hP : rs[P]? = some (Reg.put pc)) (ho : kscan .sub false .i64 .i64 nv none [(nv, pc), (nv, wc)] [] [] = .ok (oc, f1))
     (hh : kscan .first false .i64 .i64 nv none [(nv, pc)] [] [] = .ok r) :
-    Builds abiOf fg fg (do let (a, b) ← cellsLayB n w P; Pure.pure #[a, b]) rs #[Reg.put oc, Reg.put r.1] := by
+    Builds abiOf I fg fg (do let (a, b) ← cellsLayB n w P; Pure.pure #[a, b]) rs #[Reg.put oc, Reg.put r.1] := by
   unfold cellsLayB
   simp only [bind_assoc]
   refine Builds.bind1G (mapB_builds hn hP (enc_get_put _) hw (enc_get_put _) (by rop) (qtype_get_put _)
@@ -235,7 +237,7 @@ theorem packWidthsB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : B
     (hem : o = true → ∃ f, kscan .max false .i64 .i64 nv none [(nv, hcl), (nv, z)] [] [] = .ok (ec, f))
     (hsc0 : o = false → sc = lc) (hec0 : o = false → ec = hcl)
     (hwb : kscan .sub false .i64 .i64 nv none [(nv, ec), (nv, sc)] [] [] = .ok (wc, f4)) :
-    Builds abiOf fg fg (do let (a, b) ← packWidthsB o n lo hi; Pure.pure #[a, b]) rs #[Reg.put sc, Reg.put wc] := by
+    Builds abiOf I fg fg (do let (a, b) ← packWidthsB o n lo hi; Pure.pure #[a, b]) rs #[Reg.put sc, Reg.put wc] := by
   unfold packWidthsB
   split
   next hot =>
@@ -266,7 +268,7 @@ theorem exFun_trans {a b c : Array Fun} (h1 : ∃ d, b = a ++ d) (h2 : ∃ d, c 
 /-- **`packB`'s test of an empty payload**: `m = 0` on the size register `m`, as `USize.decEq` reads it. -/
 theorem decEq0B_builds {fg : Array Fun × Array Fun} {rs : Array Val} {m : Nat} {mv : USize}
     (hm : rs[m]? = some (.size mv)) :
-    Builds abiOf fg fg (do
+    Builds abiOf I fg fg (do
       let r ← (do let c ← lit (.size 0); call1 (kernel% USize.decEq) #[m, c]); Pure.pure #[r]) rs
       #[Val.bit (decide (mv = 0))] := by
   simp only [bind_assoc]
@@ -332,14 +334,14 @@ theorem packCutB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {o : Bool
     (hhic : o = true → ∃ f, kscan .min false .i64 .i64 nv none [(nv, bc), (nv, hic0)] [] [] = .ok (hic, f))
     (hloc0 : o = false → loc = oc) (hhic0 : o = false → hic = hic0) (hfo : Ordered fg.1)
     (hrec : ∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (T' l2 h2 : Nat) (g' : Cols), (∃ a, fg2.1 = fg.1 ++ a) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → R[T']? = some (.size Tv) → R[l2]? = some (Reg.put loc) →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Extends rs R → R[T']? = some (.size Tv) → R[l2]? = some (Reg.put loc) →
       R[h2]? = some (Reg.put hic) → Cols.shape g' = Cols.shape f →
       (Cols.regs g').mapM (fun i => R[i]?) = some y.regVals →
-      ∃ fg', Builds abiOf fg2 fg' (do
+      ∃ fg', Builds abiOf I fg2 fg' (do
         let f' ← packB false k T' g'
         let L ← regsOf [.arr p T' l2 h2 f']
         Pure.pure L.toArray) R out) :
-    ∃ fg', Builds abiOf fg fg' (do
+    ∃ fg', Builds abiOf I fg fg' (do
       let (T', G, u) ← expandB n w
       let g ← gatherCols T' (← mapB .add T' (← gatherB T' G n s) u) m f
       let (lo', hi') ← cellsLayB n w P

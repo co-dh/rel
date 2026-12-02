@@ -16,6 +16,8 @@ answers. `catColB` is `Opt.concat`'s `kscan` and `shiftB` is `Opt.shift`'s `colM
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel
 
 /-- `scatterB op rows dst x cells fill`: the registers hold the counts `rv`, `cv`, the `Enc`s `dv`, `xv`; the new
@@ -25,7 +27,7 @@ theorem scatterB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {op : Ker
     (hr : rs[rows]? = some (.size rv)) (hd : rs[dst]? = some (Reg.put dv)) (hx : rs[x]? = some (Reg.put xv))
     (hc : rs[cells]? = some (.size cv)) (hop : (Reg.get? (Reg.put op) : Option Kernel.Op) = some op)
     (hk : kscatter op rv dv xv cv fill = .ok ov) :
-    Builds abiOf fg fg (do let r ← scatterB op rows dst x cells fill; Pure.pure #[r]) rs #[Reg.put ov] := by
+    Builds abiOf I fg fg (do let r ← scatterB op rows dst x cells fill; Pure.pure #[r]) rs #[Reg.put ov] := by
   unfold scatterB
   simp only [bind_assoc]
   refine Builds.litG fun c0 R0 h0 m0 => ?_
@@ -46,7 +48,7 @@ theorem scatterB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {op : Ker
 /-- `u64B s`, the register `s` holding the size `sv`: the new register holds the word `sv.toUInt64`. -/
 theorem u64B_builds {fg : Array Fun × Array Fun} {rs : Array Val} {s : Nat} {sv : USize}
     (hs : rs[s]? = some (.size sv)) :
-    Builds abiOf fg fg (do let r ← u64B s; Pure.pure #[r]) rs #[.u64 sv.toUInt64] := by
+    Builds abiOf I fg fg (do let r ← u64B s; Pure.pure #[r]) rs #[.u64 sv.toUInt64] := by
   unfold u64B
   refine Builds.call1G (vs := #[.size sv]) (v := .u64 sv.toUInt64) (by abiK) (by rop) ?_ ?_ rfl
     fun r R hR m => Builds.pure fun who => ?_
@@ -70,7 +72,7 @@ theorem kscan2_builds {fg : Array Fun × Array Fun} {rs : Array Val} {op : Kerne
     (hpre : (Reg.get? (Reg.put pre) : Option (List (Kernel.Op × UInt64))) = some pre)
     (hpost : (Reg.get? (Reg.put post) : Option (List (Kernel.Op × UInt64))) = some post)
     (hk : kscan op false s t nv none [(n1, ca), (n2, cb)] pre post = .ok (rc, f)) :
-    Builds abiOf fg fg (do
+    Builds abiOf I fg fg (do
       let r ← nth (← callK (kernel% Rel.Kernel.kscan) #[← lit (Reg.put op), ← lit (.bit false), ← lit (Reg.put s),
         ← lit (Reg.put t), n, ← ctorB 0 #[] #[], ← listB [← srcB n₁ a, ← srcB n₂ b], ← lit (Reg.put pre),
         ← lit (Reg.put post)]) 0 "kscan"
@@ -162,7 +164,7 @@ theorem mapB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {op : Kernel.
     (hpre : (Reg.get? (Reg.put pre) : Option (List (Kernel.Op × UInt64))) = some pre)
     (hpost : (Reg.get? (Reg.put post) : Option (List (Kernel.Op × UInt64))) = some post)
     (hk : kscan op false s t nv none [(nv, ca), (nv, cb)] pre post = .ok (rc, f)) :
-    Builds abiOf fg fg (do let r ← mapB op n a b t s pre post; Pure.pure #[r]) rs #[Reg.put rc] := by
+    Builds abiOf I fg fg (do let r ← mapB op n a b t s pre post; Pure.pure #[r]) rs #[Reg.put rc] := by
   unfold mapB
   simp only [bind_assoc]
   exact kscan2_builds (n₁ := n) (n₂ := n) hn hn hn ha hga hb hgb hop hs ht hpre hpost hk
@@ -174,7 +176,7 @@ theorem catColB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {t : QAtom
     (hn : rs[n]? = some (.size nv)) (h1 : rs[n₁]? = some (.size n1)) (h2 : rs[n₂]? = some (.size n2))
     (hx : rs[x]? = some ux) (hgx : Reg.get? ux = some xc) (hy : rs[y]? = some uy) (hgy : Reg.get? uy = some yc)
     (hk : kscan .first false t t nv none [(n1, xc), (n2, yc)] [] [] = .ok (rc, f)) :
-    Builds abiOf fg fg (do let r ← catColB t n n₁ n₂ x y; Pure.pure #[r]) rs #[Reg.put rc] := by
+    Builds abiOf I fg fg (do let r ← catColB t n n₁ n₂ x y; Pure.pure #[r]) rs #[Reg.put rc] := by
   unfold catColB
   simp only [bind_assoc]
   exact kscan2_builds (pre := []) (post := []) hn h1 h2 hx hgx hy hgy (by rop) (qtype_get_put t) (qtype_get_put t) (by rop) (by rop) hk
@@ -195,7 +197,7 @@ theorem catB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n₁ n₂ : 
     {f : Option UInt64} (h1 : rs[n₁]? = some (.size a)) (h2 : rs[n₂]? = some (.size b)) (hp : catRows a b = .ok p)
     (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) b a.toUInt64 = .ok zc)
     (hk : kscan .add false .i64 .i64 b none [(b, .pos), (b, zc)] [] [] = .ok (oc, f)) :
-    Builds abiOf fg fg (do let (n, off) ← catB n₁ n₂; Pure.pure #[n, off]) rs #[.size p, Reg.put oc] := by
+    Builds abiOf I fg fg (do let (n, off) ← catB n₁ n₂; Pure.pure #[n, off]) rs #[.size p, Reg.put oc] := by
   have hap := catRows_add hp
   unfold catB
   simp only [bind_assoc, pure_bind]
@@ -232,7 +234,7 @@ theorem shiftB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n x s : Na
     {xc rc : Enc} {f : Option UInt64} (hn : rs[n]? = some (.size nv)) (hx : rs[x]? = some ux)
     (hgx : Reg.get? ux = some xc) (hs : rs[s]? = some (.size sv))
     (hk : kscan .max false .i64 .i64 nv none [(nv, xc), (nv, xc)] [] [(.add, sv.toUInt64)] = .ok (rc, f)) :
-    Builds abiOf fg fg (do let r ← shiftB n x s; Pure.pure #[r]) rs #[Reg.put rc] := by
+    Builds abiOf I fg fg (do let r ← shiftB n x s; Pure.pure #[r]) rs #[Reg.put rc] := by
   unfold shiftB
   simp only [bind_assoc]
   refine Builds.litG fun c0 R0 h0 m0 => ?_
@@ -308,18 +310,18 @@ local macro "growsCat" : tactic => `(tactic| repeat' first
   | exact Grows.mapB _ _ _ _ _ _ _ _ | dsimp only)
 
 theorem Grows.scatterB (op : Kernel.Op) (rows dst x cells : Nat) (fill : UInt64) :
-    Grows (Plan.scatterB op rows dst x cells fill) := by
+    Grows I (Plan.scatterB op rows dst x cells fill) := by
   unfold Plan.scatterB; growsCat
 
-theorem Grows.u64B (s : Nat) : Grows (Plan.u64B s) := Grows.call1 _ _
+theorem Grows.u64B (s : Nat) : Grows I (Plan.u64B s) := Grows.call1 _ _
 
-theorem Grows.catB (n₁ n₂ : Nat) : Grows (Plan.catB n₁ n₂) := by
+theorem Grows.catB (n₁ n₂ : Nat) : Grows I (Plan.catB n₁ n₂) := by
   unfold Plan.catB; growsCat
 
-theorem Grows.catColB (t : QAtomicType) (n n₁ n₂ x y : Nat) : Grows (Plan.catColB t n n₁ n₂ x y) := by
+theorem Grows.catColB (t : QAtomicType) (n n₁ n₂ x y : Nat) : Grows I (Plan.catColB t n n₁ n₂ x y) := by
   unfold Plan.catColB; growsCat
 
-theorem Grows.shiftB (n x s : Nat) : Grows (Plan.shiftB n x s) := by
+theorem Grows.shiftB (n x s : Nat) : Grows I (Plan.shiftB n x s) := by
   unfold Plan.shiftB; growsCat
 
 /-- `kscatter` declares all six arguments, so a `scatterB` is typed at every `m`, its registers captured or not. -/
@@ -535,8 +537,8 @@ theorem Builds.postChain {fg fg' : Array Fun × Array Fun} {out : Array Val} :
     ∀ (ps : List (Kernel.Op × Nat)) {vs : List Val} {rs : Array Val} {k : List Nat → Bld (Array Nat)},
     (ps.map Prod.snd).mapM (fun x => rs[x]?) = some vs →
     (∀ R rl, Extends rs R → rl.mapM (fun r => R[r]?) = some ((ps.zip vs).map fun q => Val.ctor 0 #[Reg.put q.1.1, q.2] #[]) →
-      Builds abiOf fg fg' (k rl) R out) →
-    Builds abiOf fg fg' (ps.mapM (fun (o, w) => do Plan.ctorB 0 #[← Plan.lit (Reg.put o), w] #[]) >>= k) rs out
+      Builds abiOf I fg fg' (k rl) R out) →
+    Builds abiOf I fg fg' (ps.mapM (fun (o, w) => do Plan.ctorB 0 #[← Plan.lit (Reg.put o), w] #[]) >>= k) rs out
   | [], _, rs, k, h, hk => by
     simp at h; subst h; simpa using hk rs [] (fun h => h) rfl
   | (o, w) :: ps, _, rs, k, h, hk => by
@@ -559,7 +561,7 @@ theorem mapWB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {op : Kernel
     (hpost : ((ps.zip vs).map fun q => Val.ctor 0 #[Reg.put q.1.1, q.2] #[]).mapM
       (Reg.get? (α := Kernel.Op × UInt64)) = some post)
     (hk : kscan op false .i64 .i64 nv none [(nv, ca), (nv, cb)] [] post = .ok (rc, f)) :
-    Builds abiOf fg fg (do let r ← mapWB op n a b ps; Pure.pure #[r]) rs #[Reg.put rc] := by
+    Builds abiOf I fg fg (do let r ← mapWB op n a b ps; Pure.pure #[r]) rs #[Reg.put rc] := by
   unfold mapWB
   simp only [bind_assoc]
   refine Builds.litG fun c0 R0 h0 m0 => ?_
@@ -637,7 +639,7 @@ theorem Arr.clampShift_kscan {n : USize} {c s : UInt64} {x y : Arr .i64 n} (h : 
 theorem clampB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {n x c : Nat} {nv cv : USize} {X Y : Arr .i64 nv}
     (hn : rs[n]? = some (.size nv)) (hx : rs[x]? = some (Reg.put X.enc)) (hc : rs[c]? = some (.size cv))
     (hk : Arr.clampShift cv.toUInt64 0 X = .ok Y) :
-    Builds abiOf fg fg (do let r ← clampB n x c; Pure.pure #[r]) rs #[Reg.put Y.enc] := by
+    Builds abiOf I fg fg (do let r ← clampB n x c; Pure.pure #[r]) rs #[Reg.put Y.enc] := by
   obtain ⟨f, hf⟩ := Arr.clampShift_kscan hk
   unfold clampB
   simp only [bind_assoc]

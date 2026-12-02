@@ -14,9 +14,11 @@ public import Rel.Lang.PlanSpecGather
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel
 
-theorem Grows.coreflB (n : Nat) (cs : Cols) : Grows (Plan.coreflB n cs) := by
+theorem Grows.coreflB (n : Nat) (cs : Cols) : Grows I (Plan.coreflB n cs) := by
   unfold Plan.coreflB
   exact (Grows.nubB _ _).bind fun _ => Grows.pure _
 
@@ -43,10 +45,10 @@ theorem coreflB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {
       kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 nv (some z) [(nv, z), (nv, g)] [] [] = .ok r) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape cs → Cols.shape U.val = Cols.shape cs →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape cs → Cols.shape U.val = Cols.shape cs →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size mv :: (y.regVals ++ y.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (coreflB n cs >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (coreflB n cs >>= kk) rs out := by
   unfold coreflB
   rw [bind_assoc]
   refine nubB_builds A h63 hcs hx hn hnub hz hsc hfo fun fg2 k cs' ys he hf ho hs hr => ?_
@@ -67,10 +69,10 @@ theorem coreflB_dom_builds {fg : Array Fun × Array Fun} {a b : Obj} {R : Tab a 
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 R.n (some z) [(R.n, z), (R.n, g)] [] [] = .ok r) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape cs → Cols.shape U.val = Cols.shape cs →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape cs → Cols.shape U.val = Cols.shape cs →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R'.n :: (R'.key.regVals ++ R'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (coreflB n cs >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (coreflB n cs >>= kk) rs out := by
   unfold Tab.dom at hc
   rcases hnub : Vals.nub R.key with e | ⟨m, y⟩
   · simp [hnub, Functor.map, Except.map] at hc
@@ -89,10 +91,10 @@ theorem coreflB_ran_builds {fg : Array Fun × Array Fun} {a b : Obj} {R : Tab a 
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 R.n (some z) [(R.n, z), (R.n, g)] [] [] = .ok r) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape cs → Cols.shape U.val = Cols.shape cs →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape cs → Cols.shape U.val = Cols.shape cs →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R'.n :: (R'.key.regVals ++ R'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (coreflB n cs >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (coreflB n cs >>= kk) rs out := by
   unfold Tab.ran at hc
   rcases hnub : Vals.nub R.val with e | ⟨m, y⟩
   · simp [hnub, Functor.map, Except.map] at hc
@@ -112,11 +114,11 @@ theorem convT_builds {fg : Array Fun × Array Fun} {a b : Obj} {R : Tab a b} {R'
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 R.n (some z) [(R.n, z), (R.n, g)] [] [] = .ok r) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape T.val →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape T.val →
       Cols.shape U.val = Cols.shape T.key →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R'.n :: (R'.key.regVals ++ R'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (canonT ⟨T.n, T.val, T.key⟩ >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (canonT ⟨T.n, T.val, T.key⟩ >>= kk) rs out := by
   simp only [TabB.regs] at hT
   obtain ⟨hn, hx⟩ := mapM_get_cons hT
   simp only [Cols.regs_append] at hx

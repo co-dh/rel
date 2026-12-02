@@ -18,10 +18,12 @@ function `kp` answers, and `inter`, `diff` are its instances at `colMap op` / `m
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel
 
 /-- `whereB` grows (its `ite` branches grow, the rest are primitives). -/
-theorem Grows.whereB (n keep : Nat) : Grows (Plan.whereB n keep) := by
+theorem Grows.whereB (n keep : Nat) : Grows I (Plan.whereB n keep) := by
   unfold Plan.whereB
   refine (Grows.lit _).bind fun _ => (Grows.constB _ _).bind fun _ => (Grows.scanB _ _ _ _ _).bind fun _ =>
     (Grows.nth _ _ _).bind fun _ => (Grows.nth _ _ _).bind fun _ => (Grows.lit _).bind fun _ =>
@@ -115,8 +117,8 @@ def selBody (kb : Nat → Nat → Nat → Bld Nat) (R S : TabB) : Bld TabB := do
 theorem selectB_eq (kb : Nat → Nat → Nat → Bld Nat) (R S : TabB) :
     selectB kb R S = funT [R, S] (fun | [R, S] => selBody kb R S | _ => throw "select: not two tables") := rfl
 
-theorem Grows.selBody {kb : Nat → Nat → Nat → Bld Nat} (hk : ∀ m mn mx, Grows (kb m mn mx)) (R S : TabB) :
-    Grows (Plan.selBody kb R S) := by
+theorem Grows.selBody {kb : Nat → Nat → Nat → Bld Nat} (hk : ∀ m mn mx, Grows I (kb m mn mx)) (R S : TabB) :
+    Grows I (Plan.selBody kb R S) := by
   unfold Plan.selBody
   refine (Grows.catB _ _).bind fun p => ?_
   obtain ⟨n, off⟩ := p
@@ -192,12 +194,12 @@ theorem TagOff.catOff (h : TagOff) : CatOff := fun a b hab => by
 /-- `kb` builds what the table function `kp` answers: its builder grows, reads nothing of its block (`Free`, so that
     the registers it answers are fixed before the block is), is typed at every `m`, and where `kp` answers `bits` for
     the columns `mn`, `mx` its register holds `bits`. -/
-def KeepSpec (kp : USize → Enc → Enc → Except String Enc) (kb : Nat → Nat → Nat → Bld Nat) : Prop :=
-  (∀ m mn mx, Grows (kb m mn mx)) ∧ (∀ m mn mx, Free (kb m mn mx)) ∧
+def KeepSpec (I : Array Fun → Prop) (kp : USize → Enc → Enc → Except String Enc) (kb : Nat → Nat → Nat → Bld Nat) : Prop :=
+  (∀ m mn mx, Grows I (kb m mn mx)) ∧ (∀ m mn mx, Free (kb m mn mx)) ∧
   (∀ lv m mn mx, lv ≤ m → lv ≤ mn → lv ≤ mx → Typed lv (fun r => lv ≤ r) (kb m mn mx)) ∧
   ∀ {fg : Array Fun × Array Fun} {rs : Array Val} {m mn mx : Nat} {mv : USize} {mnc mxc bits : Enc},
     rs[m]? = some (.size mv) → rs[mn]? = some (Reg.put mnc) → rs[mx]? = some (Reg.put mxc) → kp mv mnc mxc = .ok bits →
-    Builds abiOf fg fg (do let r ← kb m mn mx; Pure.pure #[r]) rs #[Reg.put bits]
+    Builds abiOf I fg fg (do let r ← kb m mn mx; Pure.pure #[r]) rs #[Reg.put bits]
 
 /-- `mapB op` over registers chosen from `mn`, `mx` by `ra`, `rb` builds `colMap op` over the columns `ea`, `eb` chosen
     the same way: the keep-builder of every `Tab.select` whose `keep` is one `kscan` map of the two folded masks. -/
@@ -207,7 +209,7 @@ theorem keepSpec_map (op : Kernel.Op) (hop : (Reg.get? (Reg.put op) : Option Ker
       rs[ra mn mx]? = some (Reg.put (ea mnc mxc)))
     (hrb : ∀ {rs : Array Val} {mn mx : Nat} {mnc mxc : Enc}, rs[mn]? = some (Reg.put mnc) → rs[mx]? = some (Reg.put mxc) →
       rs[rb mn mx]? = some (Reg.put (eb mnc mxc))) :
-    KeepSpec (fun m mn mx => colMap op m (ea mn mx) (eb mn mx)) (fun m mn mx => mapB op m (ra mn mx) (rb mn mx)) :=
+    KeepSpec I (fun m mn mx => colMap op m (ea mn mx) (eb mn mx)) (fun m mn mx => mapB op m (ra mn mx) (rb mn mx)) :=
   ⟨fun _ _ _ => Grows.mapB _ _ _ _ _ _ _ _, fun _ _ _ => Free.mapB _ _ _ _ _ _ _ _,
     fun lv m mn mx h1 h2 h3 => Typed.mapB h1 (hga lv mn mx h2 h3) (hgb lv mn mx h2 h3),
     fun {fg rs m mn mx mv mnc mxc bits} hm hmn hmx hk => by
@@ -217,12 +219,12 @@ theorem keepSpec_map (op : Kernel.Op) (hop : (Reg.get? (Reg.put op) : Option Ker
         reg_nil reg_nil hr⟩
 
 /-- `interB`'s keep-builder builds `Tab.inter`'s `keep` (`colMap .lt` of the `and` and `or` masks). -/
-theorem keepSpec_inter : KeepSpec (fun m mn mx => colMap .lt m mn mx) (fun m mn mx => mapB .lt m mn mx) :=
+theorem keepSpec_inter : KeepSpec I (fun m mn mx => colMap .lt m mn mx) (fun m mn mx => mapB .lt m mn mx) :=
   keepSpec_map .lt (by with_unfolding_all rfl) (fun a _ => a) (fun _ b => b) (fun a _ => a) (fun _ b => b)
     (fun _ _ _ h _ => h) (fun _ _ _ _ h => h) (fun h _ => h) (fun _ h => h)
 
 /-- `diffB`'s keep-builder builds `Tab.diff`'s `keep` (`colMap .not` of the `or` mask). -/
-theorem keepSpec_diff : KeepSpec (fun m _ mx => colMap .not m mx mx) (fun m _ mx => mapB .not m mx mx) :=
+theorem keepSpec_diff : KeepSpec I (fun m _ mx => colMap .not m mx mx) (fun m _ mx => mapB .not m mx mx) :=
   keepSpec_map .not (by with_unfolding_all rfl) (fun _ b => b) (fun _ b => b) (fun _ b => b) (fun _ b => b)
     (fun _ _ _ _ h => h) (fun _ _ _ _ h => h) (fun _ h => h) (fun _ h => h)
 
@@ -247,7 +249,7 @@ theorem FExt.trans {x y z : Array Fun} (h1 : ∃ e, y = x ++ e) (h2 : ∃ e, z =
 theorem selBody_builds {a b : Obj} {Rv Sv T' : Tab a b} {kp : USize → Enc → Enc → Except String Enc}
     {kb : Nat → Nat → Nat → Bld Nat} {R S : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val} (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    (hK : KeepSpec kp kb) (hRk : ColsOf a R.key) (hRv : ColsOf b R.val) (hSk : ColsOf a S.key) (hSv : ColsOf b S.val)
+    (hK : KeepSpec I kp kb) (hRk : ColsOf a R.key) (hRv : ColsOf b R.val) (hSk : ColsOf a S.key) (hSv : ColsOf b S.val)
     (hR : R.regs.mapM (fun i => rs[i]?) = some (.size Rv.n :: (Rv.key.regVals ++ Rv.val.regVals)))
     (hS : S.regs.mapM (fun i => rs[i]?) = some (.size Sv.n :: (Sv.key.regVals ++ Sv.val.regVals)))
     (hsel : Tab.select kp Rv Sv = .ok T')
@@ -261,10 +263,10 @@ theorem selBody_builds {a b : Obj} {Rv Sv T' : Tab a b} {kp : USize → Enc → 
       WhereAgree m K bits sel)
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R.key → Cols.shape U.val = Cols.shape R.val →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R.key → Cols.shape U.val = Cols.shape R.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) :
-    ∃ fg', Builds abiOf fg fg' (Plan.selBody kb R S >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
+    ∃ fg', Builds abiOf I fg fg' (Plan.selBody kb R S >>= kk) rs out := by
   have hlt := Tab.select_lt hsel
   have hsel' := hsel
   unfold Tab.select at hsel'
@@ -354,7 +356,7 @@ theorem selBody_builds {a b : Obj} {Rv Sv T' : Tab a b} {kp : USize → Enc → 
   have hv4 : (Cols.regs vs').mapM (fun i => (((R3 ++ ys) ++ ys2) ++ ys3)[i]?) = some cv.regVals := mapM_get_app hr3
   generalize ((R3 ++ ys) ++ ys2) ++ ys3 = R4 at hm4 hg4' hf4 hp4 hn4 ht4 hE4 hk4 hv4
   have hfe4 : ∃ e, fg4.1 = fg.1 ++ e := FExt.trans (FExt.trans he he3) he4
-  have hfg4 : GExt fg.2 fg4.2 := (hf.trans hf3).trans (by rw [hg4]; exact GExt.refl _)
+  have hfg4 : GExt I fg.2 fg4.2 := (hf.trans hf3).trans (by rw [hg4]; exact GExt.refl _)
   refine Builds.bind1F (Free.gatherB _ _ _ _) (gatherB_builds1 hn4 hp4 hn4 ht4 hts) fun tsr R5 hts5 hE5 => ?_
   refine groupFoldB_builds (n := r1) (g := rb) (f := rc) (m := ra) (x := tsr) rfl (hE5 hn4) (hE5 hg4') (hE5 hf4)
     (hE5 hm4) hts5 hseg hmn ho4 ?_
@@ -363,7 +365,7 @@ theorem selBody_builds {a b : Obj} {Rv Sv T' : Tab a b} {kp : USize → Enc → 
     (get_app (hE5 hg4')) (get_app (hE5 hf4)) (get_app (hE5 hm4)) (get_app hts5) hseg hmx ho5 ?_
   intro fg6 mxr ys6 he6 hf6 ho6 hmx6
   have hfe6 : ∃ e, fg6.1 = fg.1 ++ e := FExt.trans (FExt.trans hfe4 he5) he6
-  have hfg6 : GExt fg.2 fg6.2 := (hfg4.trans hf5).trans hf6
+  have hfg6 : GExt I fg.2 fg6.2 := (hfg4.trans hf5).trans hf6
   have hn7 : ((R5 ++ ys5) ++ ys6)[r1]? = some (.size nn) := get_app (get_app (hE5 hn4))
   have hm7 : ((R5 ++ ys5) ++ ys6)[ra]? = some (.size m.toUSize) := get_app (get_app (hE5 hm4))
   have hf7 : ((R5 ++ ys5) ++ ys6)[rc]? = some (Reg.put f) := get_app (get_app (hE5 hf4))
@@ -416,7 +418,7 @@ theorem selBody_builds {a b : Obj} {Rv Sv T' : Tab a b} {kp : USize → Enc → 
 
 /-- **`selectB` builds `Tab.select`**: the tables `R'`, `S'` hold `R`, `S` in `rs`, `Tab.select kp R S = T'`; `kk`
     continues with a table of `R'`'s shape whose registers hold `T'`. The kernel facts are `selBody_builds`'. -/
-def SelectSpec (A B : Obj) (kp : USize → Enc → Enc → Except String Enc) (kb : Nat → Nat → Nat → Bld Nat) : Prop :=
+def SelectSpec (I : Array Fun → Prop) (A B : Obj) (kp : USize → Enc → Enc → Except String Enc) (kb : Nat → Nat → Nat → Bld Nat) : Prop :=
   ∀ {R S T' : Tab A B} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val}, ColsOf A R'.key → ColsOf B R'.val → ColsOf A S'.key →
     ColsOf B S'.val → R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
@@ -431,14 +433,14 @@ def SelectSpec (A B : Obj) (kp : USize → Enc → Enc → Except String Enc) (k
     (∀ m mn mx bits K sel, kp m mn mx = .ok bits → Tab.Flags01 m mn mx → whereCol m bits = .ok (K, sel) →
       WhereAgree m K bits sel) →
     Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape R'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
-    ∃ fg', Builds abiOf fg fg' (selectB kb R' S' >>= kk) rs out
+      ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf I fg fg' (selectB kb R' S' >>= kk) rs out
 
 theorem selectB_builds {kp : USize → Enc → Enc → Except String Enc} {kb : Nat → Nat → Nat → Bld Nat} (hT : TagOff)
-    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hK : KeepSpec kp kb) (A B : Obj) : SelectSpec A B kp kb := by
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hK : KeepSpec I kp kb) (A B : Obj) : SelectSpec I A B kp kb := by
   intro R S T' R' S' fg rs kk out hRk hRv hSk hSv hR hS hsel hz hsc hW hfo hkk
   have hlR := mapM_get_length hR
   have hlS := mapM_get_length hS
@@ -456,7 +458,7 @@ theorem selectB_builds {kp : USize → Enc → Enc → Except String Enc} {kb : 
   have e2 : S1.regs = S1.n :: (Cols.regs S1.key ++ Cols.regs S1.val) := by simp [TabB.regs, Cols.regs_append]
   let P : TabB → Prop := fun W => Cols.shape W.key = Cols.shape R'.key ∧ Cols.shape W.val = Cols.shape R'.val
   let o : Array Val := (Val.size T'.n :: (T'.key.regVals ++ T'.val.regVals)).toArray
-  have hB : ∃ fg1, Builds abiOf fg fg1 (selBody kb R1 S1 >>= answerRegs P) (rs ++ pv.toArray) o := by
+  have hB : ∃ fg1, Builds abiOf I fg fg1 (selBody kb R1 S1 >>= answerRegs P) (rs ++ pv.toArray) o := by
     refine selBody_builds (Rv := R) (Sv := S) (T' := T') hT h63 hK (ColsOf.shape A hRk hsR1) (ColsOf.shape B hRv hsR2)
       (ColsOf.shape A hSk hsS1) (ColsOf.shape B hSv hsS2) gR gS hsel hz hsc hW hfo ?_
     intro fg4 U' ys3 he4 hf4 ho4 hs4 hs5 hs6 hr4
@@ -502,12 +504,12 @@ theorem selectB_builds {kp : USize → Enc → Enc → Except String Enc} {kb : 
 /-- **`interB` builds `Tab.inter`**: `SelectSpec` at `inter`'s `keep`; `interB R S` is `selectB` at that builder, and
     `Tab.inter R S` is `Tab.select` at that `keep`, by unfolding. -/
 theorem interB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B : Obj) :
-    SelectSpec A B (fun m mn mx => colMap .lt m mn mx) (fun m mn mx => mapB .lt m mn mx) :=
+    SelectSpec I A B (fun m mn mx => colMap .lt m mn mx) (fun m mn mx => mapB .lt m mn mx) :=
   selectB_builds hT h63 keepSpec_inter A B
 
 /-- **`diffB` builds `Tab.diff`**: `SelectSpec` at `diff`'s `keep`, as `interB_builds`. -/
 theorem diffB_builds (hT : TagOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B : Obj) :
-    SelectSpec A B (fun m _ mx => colMap .not m mx mx) (fun m _ mx => mapB .not m mx mx) :=
+    SelectSpec I A B (fun m _ mx => colMap .not m mx mx) (fun m _ mx => mapB .not m mx mx) :=
   selectB_builds hT h63 keepSpec_diff A B
 
 /-- **`keepB` builds `Tab.keep`**: `R` holds `Rv` in `rs` and the register `bm` its `0`/`1` words `bits`; where `whereB`
@@ -519,10 +521,10 @@ theorem keepB_builds {a b : Obj} {Rv T' : Tab a b} {R : TabB} {bm : Nat} {bits :
     (hb : rs[bm]? = some (Reg.put bits)) (hk : Rv.keep bits = .ok T')
     (hW : ∀ K sel, whereCol Rv.n bits = .ok (K, sel) → WhereAgree Rv.n K bits sel) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R.key → Cols.shape U.val = Cols.shape R.val →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape R.key → Cols.shape U.val = Cols.shape R.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T'.n :: (T'.key.regVals ++ T'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) Rn out) :
-    ∃ fg', Builds abiOf fg fg' (keepB R bm >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
+    ∃ fg', Builds abiOf I fg fg' (keepB R bm >>= kk) rs out := by
   unfold Tab.keep at hk
   obtain ⟨⟨K, sel⟩, hwh, h⟩ := except_bind_ok hk
   obtain ⟨y1, y2, hy1, hy2, hT'⟩ : ∃ y1 y2, ValsB.gather K sel Rv.key = .ok y1 ∧ ValsB.gather K sel Rv.val = .ok y2 ∧

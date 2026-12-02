@@ -15,6 +15,8 @@ public import Rel.Lang.PlanSpecCat
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel
 
 /-- `kscatter` of no rows ignores its index and value columns, so `colConst` is the `wordsFoR #[]` form `constB` builds. -/
@@ -67,20 +69,20 @@ theorem mapM_atoms {p} {t : QAtomicType} {f : Col → Bld Nat} :
 theorem funW_builds {abi : String → Option Kernel} {fg : Array Fun × Array Fun} {n : Nat} {ws : List Nat}
     {b : Nat → List Nat → Bld (Nat × List Nat)} {kk : Nat × List Nat → Bld (Array Nat)} {rs pv o out : Array Val}
     {k : Nat} (ha : ∀ who, (n :: ws).toArray.mapM (reg rs who) = .ok pv) (ho : o.size = k + 1)
-    (hB : ∃ fg1, Builds abi fg fg1 ((do
+    (hB : ∃ fg1, Builds abi I fg fg1 ((do
         let (m, xs) ← b rs.size (List.range' (rs.size + 1) ws.length)
         Pure.pure (⟨m, xs.map (Col.atom "" .i64 ·), []⟩ : TabB)) >>=
       answerRegs fun U => U.val = [] ∧ ∃ es : List Nat, U.key = es.map (Col.atom "" .i64 ·) ∧ es.length = k) (rs ++ pv) o)
     (hT : Typed rs.size (fun _ => True) (b rs.size (List.range' (rs.size + 1) ws.length)))
-    (hb : ∀ n ws, Grows (b n ws)) (hfo : Ordered fg.1)
+    (hb : ∀ n ws, Grows I (b n ws)) (hfo : Ordered fg.1)
     (hk : ∀ (fg2 : Array Fun × Array Fun) (m : Nat) (es : List Nat) (ys : Array Val), (∃ a, fg2.1 = fg.1 ++ a) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → es.length = k →
-      (m :: es).mapM (fun i => (rs ++ ys)[i]?) = some o.toList → ∃ fg', Builds abi fg2 fg' (kk (m, es)) (rs ++ ys) out) :
-    ∃ fg', Builds abi fg fg' (funW n ws b >>= kk) rs out := by
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → es.length = k →
+      (m :: es).mapM (fun i => (rs ++ ys)[i]?) = some o.toList → ∃ fg', Builds abi I fg2 fg' (kk (m, es)) (rs ++ ys) out) :
+    ∃ fg', Builds abi I fg fg' (funW n ws b >>= kk) rs out := by
   unfold funW
   -- the column reader `words` named, so the proof rewrites it by `hwd`
   suffices h : ∀ wd : Cols → Bld (List Nat), (∀ es, wd (es.map (Col.atom "" .i64 ·)) = Pure.pure es) →
-      (∀ cs, Grows (wd cs)) → ∃ fg', Builds abi fg fg' ((do
+      (∀ cs, Grows I (wd cs)) → ∃ fg', Builds abi I fg fg' ((do
         let T ← funV n (ws.map (Col.atom "" .i64 ·)) [] fun n cs _ => do
           let (m, xs) ← b n (← wd cs); Pure.pure ⟨m, xs.map (Col.atom "" .i64 ·), []⟩
         Pure.pure (T.n, ← wd T.key)) >>= kk) rs out by
@@ -159,10 +161,10 @@ theorem prefixB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {op : Kern
     (hk : kscan op false .i64 .i64 nv (some z) [(nv, z), (nv, av)] [] [] = .ok r) (hr : nv ≠ 0 → r.2.isSome)
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (p l : Nat) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → (rs ++ ys)[p]? = some (Reg.put r.1) →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → (rs ++ ys)[p]? = some (Reg.put r.1) →
       (rs ++ ys)[l]? = some (.size (if nv = 0 then 0 else (r.2.getD 0).toUSize + 0)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk (p, l)) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (prefixB op n a >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk (p, l)) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (prefixB op n a >>= kk) rs out := by
   unfold prefixB
   rw [bind_assoc]
   have hn' : (rs ++ #[Val.size nv, Reg.put av])[rs.size]? = some (.size nv) := by simp
@@ -216,9 +218,9 @@ theorem groupFoldB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {op : K
     (hm : rs[m]? = some (.size mv)) (hx : rs[x]? = some (Reg.put xv))
     (hseg : Tab.seenSeg nv fv mv = .ok sg) (hgf : Tab.groupFold op nv gv sg mv z xv = .ok ov) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (p : Nat) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → (rs ++ ys)[p]? = some (Reg.put ov) →
-      ∃ fg', Builds abiOf fg2 fg' (kk p) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (groupFoldB op n g f m z x >>= kk) rs out := by
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → (rs ++ ys)[p]? = some (Reg.put ov) →
+      ∃ fg', Builds abiOf I fg2 fg' (kk p) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (groupFoldB op n g f m z x >>= kk) rs out := by
   obtain ⟨w, hw, hseg⟩ : ∃ w, kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) mv 1 = .ok w ∧
       kscatter .last mv fv w nv 0 = .ok sg := by
     unfold Tab.seenSeg at hseg
@@ -293,7 +295,7 @@ theorem groupFoldB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {op : K
 /-! ### `Grows`, `Typed` -/
 
 theorem Grows.funW {n : Nat} {ws : List Nat} {b : Nat → List Nat → Bld (Nat × List Nat)}
-    (hb : ∀ n ws, Grows (b n ws)) : Grows (Plan.funW n ws b) := by
+    (hb : ∀ n ws, Grows I (b n ws)) : Grows I (Plan.funW n ws b) := by
   unfold Plan.funW
   dsimp only
   refine (Grows.funV fun n X _ => (Grows.mapM (fun c => ?_) X).bind fun es => (hb n es).bind fun p => by
@@ -327,7 +329,7 @@ theorem Typed.funW {m n : Nat} {ws : List Nat} {b : Nat → List Nat → Bld (Na
       fun es hes =>
       Typed.pure ⟨hT _ (by simp [TabB.regs]), hes⟩
 
-theorem Grows.prefixB (op : Kernel.Op) (n a : Nat) : Grows (Plan.prefixB op n a) := by
+theorem Grows.prefixB (op : Kernel.Op) (n a : Nat) : Grows I (Plan.prefixB op n a) := by
   unfold Plan.prefixB
   refine (Grows.funW fun n ws => ?_).bind fun p => ?_
   · dsimp only
@@ -341,7 +343,7 @@ theorem Grows.prefixB (op : Kernel.Op) (n a : Nat) : Grows (Plan.prefixB op n a)
     · exact Grows.throw _
 
 theorem Grows.groupFoldB (op : Kernel.Op) (n g f m : Nat) (z : UInt64) (x : Nat) :
-    Grows (Plan.groupFoldB op n g f m z x) := by
+    Grows I (Plan.groupFoldB op n g f m z x) := by
   unfold Plan.groupFoldB
   refine (Grows.funW fun n ws => ?_).bind fun p => ?_
   · dsimp only

@@ -14,6 +14,8 @@ agree because the masked cuts are bits, so the word is at most `K < 2^63`. -/
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel Rel.Verify
 
 /-- A post chain whose `Op`s read back from their registers reads back from its register. -/
@@ -42,10 +44,10 @@ theorem compCutsB_builds {bound : Nat} {nv Nv Kv : USize} {pv gv fv cRv cSv wv :
     (hx : [x1, x2, x3, x4, x5, x6, x7, x8].mapM (fun i => rs[i]?) = some [.size Nv, Reg.put pv, Reg.put gv,
       Reg.put fv, .size Kv, Reg.put cRv, Reg.put cSv, Reg.put wv]) (hK : Kv.toNat < 2 ^ 63)
     (hC : Tab.compCuts bound nv (Nv, pv, gv, fv, Kv, cRv, cSv, wv) = .ok (some (nb, bid))) (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (a b : Nat) (R : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (a b : Nat) (R : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
       Ordered fg2.1 → Extends rs R → R[a]? = some (.size nb.toUSize) → R[b]? = some (Reg.put bid.enc) →
-      ∃ fg', Builds abiOf fg2 fg' (kk (a, b)) R out) :
-    ∃ fg', Builds abiOf fg fg' (compCutsB bound nr (x1, x2, x3, x4, x5, x6, x7, x8) >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk (a, b)) R out) :
+    ∃ fg', Builds abiOf I fg fg' (compCutsB bound nr (x1, x2, x3, x4, x5, x6, x7, x8) >>= kk) rs out := by
   -- `compCuts`' kernel answers, in its order
   unfold Tab.compCuts at hC
   dsimp only at hC

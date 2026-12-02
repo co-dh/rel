@@ -13,6 +13,8 @@ public import Rel.Lang.PlanSpecConcat
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel
 
 /-- The two tables `[R, S]` read from consecutive registers from `s`: tables of `R`'s and `S`'s shapes, `R`'s registers
@@ -47,18 +49,18 @@ def CanOK {A B : Obj} (C : Tab A B) : Prop :=
 
 /-- **`unionB` builds `Tab.union`**: the tables `R'`, `S'` (sides of `A` and `B`) hold `R`, `S` in `rs`, `R.union S = U`;
     `kk` continues with a table of `R'`'s shape whose registers hold `U`. -/
-def UnionSpec (A B : Obj) : Prop := ∀ {R S U : Tab A B} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
+def UnionSpec (I : Array Fun → Prop) (A B : Obj) : Prop := ∀ {R S U : Tab A B} {R' S' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
     {kk : TabB → Bld (Array Nat)} {out : Array Val}, ColsOf A R'.key → ColsOf B R'.val → ColsOf A S'.key →
     ColsOf B S'.val → R'.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
     S'.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)) →
     R.union S = .ok U → (∀ C, R.concat S = .ok C → CanOK C) → Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
       Ordered fg2.1 → Cols.shape W.key = Cols.shape R'.key → Cols.shape W.val = Cols.shape R'.val →
       W.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size U.n :: (U.key.regVals ++ U.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk W) (rs ++ ys) out) →
-    ∃ fg', Builds abiOf fg fg' (unionB R' S' >>= kk) rs out
+      ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) →
+    ∃ fg', Builds abiOf I fg fg' (unionB R' S' >>= kk) rs out
 
-theorem unionB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B : Obj) : UnionSpec A B := by
+theorem unionB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B : Obj) : UnionSpec I A B := by
   intro R S U R' S' fg rs kk out hRk hRv hSk hSv hR hS hU hcan hfo hkk
   obtain ⟨C, hC, hcn⟩ := except_bind_ok hU
   obtain ⟨z, hz, hsc⟩ := hcan C hC
@@ -96,7 +98,7 @@ theorem unionB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (A B
   let body : Bld TabB := do
     let (n, off) ← catB R1.n S1.n
     canonT ⟨n, ← concatB n R1.n S1.n off R1.key S1.key, ← concatB n R1.n S1.n off R1.val S1.val⟩
-  have hB : ∃ fg1, Builds abiOf fg fg1 (body >>= answerRegs P) (rs ++ pv.toArray) o := by
+  have hB : ∃ fg1, Builds abiOf I fg fg1 (body >>= answerRegs P) (rs ++ pv.toArray) o := by
     simp only [body, bind_assoc]
     obtain ⟨zc, oc, f, hzc, hoc⟩ := hc R.n S.n (by rw [← catRows_ok hp]; exact Tab.canon_n_lt hcn)
     refine Builds.bind2F (Free.catB _ _) (catB_builds hn1 hn2 hp hzc hoc) fun r1 r2 R2 hr1' hr2' hE => ?_

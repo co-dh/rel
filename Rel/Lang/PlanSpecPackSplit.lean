@@ -15,6 +15,8 @@ open Rel Rel.Kernel Rel.Verify
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 theorem cellsBound_facts (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {n m : USize}
     (hb : ¬ 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat) :
     n < 2 ^ 63 ∧ m < 2 ^ 63 ∧ ¬ 2 ^ 63 / (m + 1) < n + 1 := by

@@ -9,6 +9,8 @@ public section
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel
 
 private abbrev LiteralFiles := List (String × Array Val)
@@ -67,8 +69,8 @@ private theorem litSide_eq {A : Obj} {n : USize} (x : Vals A n) :
   cases c <;> rfl
 
 theorem Builds.litExists {fg : Array Fun × Array Fun} {rs out : Array Val} {v : Val} {kk : Nat → Bld (Array Nat)}
-    (h : ∃ fg', Builds abiOf fg fg' (kk rs.size) (rs.push v) out) :
-    ∃ fg', Builds abiOf fg fg' (Plan.lit v >>= kk) rs out := by
+    (h : ∃ fg', Builds abiOf I fg fg' (kk rs.size) (rs.push v) out) :
+    ∃ fg', Builds abiOf I fg fg' (Plan.lit v >>= kk) rs out := by
   obtain ⟨fg', h⟩ := h
   exact ⟨fg', Builds.lit h⟩
 
@@ -78,8 +80,8 @@ private theorem litColumn_builds {p : String} {c : SideCol} {vs : Option (Array 
     (hk : ∀ o R, Extends rs R →
       Option.Rel (fun (pr : String × Array Nat) (vals : Array Val) =>
         pr.1 = p ∧ ∀ i : Nat, Option.Rel (fun (j : Nat) v => R[j]? = some v) pr.2[i]? vals[i]?) o vs →
-      ∃ fg', Builds abiOf fg fg' (kk o) R out) :
-    ∃ fg', Builds abiOf fg fg' (litColumn p c >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg fg' (kk o) R out) :
+    ∃ fg', Builds abiOf I fg fg' (litColumn p c >>= kk) rs out := by
   rcases c with n | ⟨t, n, x⟩
   · cases hv
     simpa [litColumn] using hk none rs (fun h => h) Option.Rel.none
@@ -114,8 +116,8 @@ private theorem litColumn_builds {p : String} {c : SideCol} {vs : Option (Array 
 private theorem litFiles_builds {cs : List (String × SideCol)} {vs : LiteralFiles}
     {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : Side → Bld (Array Nat)}
     (hv : literalFiles cs = .ok vs)
-    (hk : ∀ s R, Extends rs R → LiteralFilesHold s vs R → ∃ fg', Builds abiOf fg fg' (kk s) R out) :
-    ∃ fg', Builds abiOf fg fg' (cs.filterMapM (fun (p, c) => litColumn p c) >>= kk) rs out := by
+    (hk : ∀ s R, Extends rs R → LiteralFilesHold s vs R → ∃ fg', Builds abiOf I fg fg' (kk s) R out) :
+    ∃ fg', Builds abiOf I fg fg' (cs.filterMapM (fun (p, c) => litColumn p c) >>= kk) rs out := by
   induction cs generalizing rs vs kk with
   | nil =>
     cases hv
@@ -185,8 +187,8 @@ private theorem colsAtom_builds_literal {s : Side} {vs : LiteralFiles} {rs out :
     {p : String} {t : QAtomicType} {fg : Array Fun × Array Fun} {kk : Cols → Bld (Array Nat)} {vals : List Val}
     (hf : LiteralFilesHold s vs rs) (hl : literalAtom vs p = some vals)
     (hk : ∀ cs R, Extends rs R → ColsOf (.atom t) cs →
-      (Cols.regs cs).mapM (fun i => R[i]?) = some vals → ∃ fg', Builds abiOf fg fg' (kk cs) R out) :
-    ∃ fg', Builds abiOf fg fg' (colsAtom s p t >>= kk) rs out := by
+      (Cols.regs cs).mapM (fun i => R[i]?) = some vals → ∃ fg', Builds abiOf I fg fg' (kk cs) R out) :
+    ∃ fg', Builds abiOf I fg fg' (colsAtom s p t >>= kk) rs out := by
   unfold colsAtom
   unfold literalAtom at hl
   have hp := hf p
@@ -215,8 +217,8 @@ private theorem colsOf_builds_literal {s : Side} {vs : LiteralFiles} {fg : Array
     {out : Array Val} (A : Obj) (p : String) {rs : Array Val} {vals : List Val} {kk : Cols → Bld (Array Nat)}
     (hf : LiteralFilesHold s vs rs) (hl : literalLayout vs A p = some vals)
     (hk : ∀ cs R, Extends rs R → ColsOf A cs →
-      (Cols.regs cs).mapM (fun i => R[i]?) = some vals → ∃ fg', Builds abiOf fg fg' (kk cs) R out) :
-    ∃ fg', Builds abiOf fg fg' (colsOf A s p >>= kk) rs out := by
+      (Cols.regs cs).mapM (fun i => R[i]?) = some vals → ∃ fg', Builds abiOf I fg fg' (kk cs) R out) :
+    ∃ fg', Builds abiOf I fg fg' (colsOf A s p >>= kk) rs out := by
   cases A with
   | atom t => exact colsAtom_builds_literal hf hl hk
   | prod a b =>
@@ -325,8 +327,8 @@ theorem LiteralCols.builds {A : Obj} {s : Side} {rs out : Array Val} {vals : Lis
     {fg : Array Fun × Array Fun} {kk : Cols → Bld (Array Nat)}
     (h : LiteralCols A s vals rs)
     (hk : ∀ cs R, Extends rs R → ColsOf A cs →
-      (Cols.regs cs).mapM (fun i => R[i]?) = some vals → ∃ fg', Builds abiOf fg fg' (kk cs) R out) :
-    ∃ fg', Builds abiOf fg fg' (colsOf A s >>= kk) rs out := by
+      (Cols.regs cs).mapM (fun i => R[i]?) = some vals → ∃ fg', Builds abiOf I fg fg' (kk cs) R out) :
+    ∃ fg', Builds abiOf I fg fg' (colsOf A s >>= kk) rs out := by
   obtain ⟨files, hf, hl⟩ := h
   exact colsOf_builds_literal A "" hf hl hk
 
@@ -334,8 +336,8 @@ theorem LiteralCols.builds {A : Obj} {s : Side} {rs out : Array Val} {vals : Lis
 theorem litSide_builds {A : Obj} {n : USize} {x : Vals A n}
     {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : Side → Bld (Array Nat)} {vals : List Val}
     (h : literalRegVals x = .ok vals)
-    (hk : ∀ s R, Extends rs R → LiteralCols A s vals R → ∃ fg', Builds abiOf fg fg' (kk s) R out) :
-    ∃ fg', Builds abiOf fg fg' (litSide x >>= kk) rs out := by
+    (hk : ∀ s R, Extends rs R → LiteralCols A s vals R → ∃ fg', Builds abiOf I fg fg' (kk s) R out) :
+    ∃ fg', Builds abiOf I fg fg' (litSide x >>= kk) rs out := by
   obtain ⟨files, hf, h⟩ := except_bind_ok h
   have hl : literalLayout files A "" = some vals := by
     cases e : literalLayout files A "" <;> rw [e] at h <;> cases h <;> rfl
@@ -347,31 +349,31 @@ theorem litSide_colsOf_builds {A : Obj} {n : USize} {x : Vals A n}
     {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : Cols → Bld (Array Nat)} {vals : List Val}
     (h : literalRegVals x = .ok vals)
     (hk : ∀ cs R, Extends rs R → ColsOf A cs →
-      (Cols.regs cs).mapM (fun i => R[i]?) = some vals → ∃ fg', Builds abiOf fg fg' (kk cs) R out) :
-    ∃ fg', Builds abiOf fg fg' ((litSide x >>= colsOf A) >>= kk) rs out := by
+      (Cols.regs cs).mapM (fun i => R[i]?) = some vals → ∃ fg', Builds abiOf I fg fg' (kk cs) R out) :
+    ∃ fg', Builds abiOf I fg fg' ((litSide x >>= colsOf A) >>= kk) rs out := by
   rw [bind_assoc]
   exact litSide_builds h fun s R er hs => hs.builds fun cs S es => hk cs S (fun h => es (er h))
 
-private def GrowsTyped {α : Type} (b : Bld α) : Prop :=
-  Grows b ∧ ∀ m, Typed m (fun _ => True) b
+private def GrowsTyped (I : Array Fun → Prop) {α : Type} (b : Bld α) : Prop :=
+  Grows I b ∧ ∀ m, Typed m (fun _ => True) b
 
-private theorem GrowsTyped.pure {α : Type} (a : α) : GrowsTyped (pure a : Bld α) :=
+private theorem GrowsTyped.pure {α : Type} (a : α) : GrowsTyped I (pure a : Bld α) :=
   ⟨Grows.pure _, fun _ => Typed.pure trivial⟩
 
-private theorem GrowsTyped.lit (v : Val) : GrowsTyped (Plan.lit v) :=
+private theorem GrowsTyped.lit (v : Val) : GrowsTyped I (Plan.lit v) :=
   ⟨Grows.lit _, fun _ => (Typed.lit _).mono fun _ _ => trivial⟩
 
-private theorem GrowsTyped.throw {α : Type} (e : BErr) : GrowsTyped (throwThe BErr e : Bld α) :=
+private theorem GrowsTyped.throw {α : Type} (e : BErr) : GrowsTyped I (throwThe BErr e : Bld α) :=
   ⟨Grows.throw _, fun _ => Typed.throw _⟩
 
 private theorem GrowsTyped.bind {α β : Type} {b : Bld α} {kk : α → Bld β}
-    (h : GrowsTyped b) (hk : ∀ a, GrowsTyped (kk a)) : GrowsTyped (b >>= kk) :=
+    (h : GrowsTyped I b) (hk : ∀ a, GrowsTyped I (kk a)) : GrowsTyped I (b >>= kk) :=
   ⟨h.1.bind fun a => (hk a).1, fun m => (h.2 m).bind fun a _ => (hk a).2 m⟩
 
-private theorem growsTyped_litColumn (p : String) (c : SideCol) : GrowsTyped (litColumn p c) := by
+private theorem growsTyped_litColumn (p : String) (c : SideCol) : GrowsTyped I (litColumn p c) := by
   rcases c with _ | ⟨t, n, x⟩
   · exact GrowsTyped.pure _
-  have hlift (o : Except String (Option Db.OwnFile)) : GrowsTyped (liftM o : Bld _) := by
+  have hlift (o : Except String (Option Db.OwnFile)) : GrowsTyped I (liftM o : Bld _) := by
     cases o with
     | error e => exact GrowsTyped.throw ⟨e, false⟩
     | ok o => exact GrowsTyped.pure o
@@ -383,7 +385,7 @@ private theorem growsTyped_litColumn (p : String) (c : SideCol) : GrowsTyped (li
         (GrowsTyped.lit _).bind fun _ => (GrowsTyped.lit _).bind fun _ =>
         (GrowsTyped.lit _).bind fun _ => GrowsTyped.pure _
 
-private theorem growsTyped_litSide {A : Obj} {n : USize} (x : Vals A n) : GrowsTyped (litSide x) := by
+private theorem growsTyped_litSide {A : Obj} {n : USize} (x : Vals A n) : GrowsTyped I (litSide x) := by
   rw [litSide_eq]
   induction cols A x "" with
   | nil => exact GrowsTyped.pure _
@@ -395,7 +397,7 @@ private theorem growsTyped_litSide {A : Obj} {n : USize} (x : Vals A n) : GrowsT
       | none => exact ih
       | some r => exact ih.bind fun _ => GrowsTyped.pure _
 
-private theorem growsTyped_colsAtom (s : Side) (p : String) (t : QAtomicType) : GrowsTyped (colsAtom s p t) := by
+private theorem growsTyped_colsAtom (s : Side) (p : String) (t : QAtomicType) : GrowsTyped I (colsAtom s p t) := by
   unfold colsAtom
   split
   · exact (GrowsTyped.lit _).bind fun _ => GrowsTyped.pure _
@@ -403,7 +405,7 @@ private theorem growsTyped_colsAtom (s : Side) (p : String) (t : QAtomicType) : 
     · exact GrowsTyped.pure _
     · exact GrowsTyped.throw _
 
-private theorem growsTyped_colsOf (A : Obj) (s : Side) (p : String) : GrowsTyped (colsOf A s p) := by
+private theorem growsTyped_colsOf (A : Obj) (s : Side) (p : String) : GrowsTyped I (colsOf A s p) := by
   cases A with
   | atom t => exact growsTyped_colsAtom s p t
   | prod a b =>
@@ -426,19 +428,19 @@ private theorem growsTyped_colsOf (A : Obj) (s : Side) (p : String) : GrowsTyped
     · exact GrowsTyped.throw _
 termination_by sizeOf A
 
-theorem Grows.litSide {A : Obj} {n : USize} (x : Vals A n) : Grows (Plan.litSide x) :=
+theorem Grows.litSide {A : Obj} {n : USize} (x : Vals A n) : Grows I (Plan.litSide x) :=
   (growsTyped_litSide x).1
 
 theorem Typed.litSide {A : Obj} {n : USize} {m : Nat} (x : Vals A n) :
     Typed m (fun _ => True) (Plan.litSide x) :=
-  (growsTyped_litSide x).2 m
+  (growsTyped_litSide (I := fun _ => True) x).2 m
 
-theorem Grows.colsOf (A : Obj) (s : Side) (p : String := "") : Grows (Plan.colsOf A s p) :=
+theorem Grows.colsOf (A : Obj) (s : Side) (p : String := "") : Grows I (Plan.colsOf A s p) :=
   (growsTyped_colsOf A s p).1
 
 theorem Typed.colsOf {m : Nat} (A : Obj) (s : Side) (p : String := "") :
     Typed m (fun _ => True) (Plan.colsOf A s p) :=
-  (growsTyped_colsOf A s p).2 m
+  (growsTyped_colsOf (I := fun _ => True) A s p).2 m
 
 /-- Check that the literal has a plan layout and that its selected fields hold the input side. -/
 def checkLiteral {A : Obj} {n : USize} (x : Vals A n) : Except String Unit := do

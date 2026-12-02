@@ -13,14 +13,16 @@ handler builds from the start state); `Builds.global` is the step `shareB` build
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Tab Rel.Kernel
 
 variable {abi : String → Option Kernel}
 
 /-- `tryCatchThe BErr x h`, then `kk`, where `x` then `kk` builds: `x` succeeds, so the handler is never run. -/
 theorem Builds.tryCatch_ok {fg fg' : Array Fun × Array Fun} {α : Type} {x : Bld α} {h : BErr → Bld α}
-    {kk : α → Bld (Array Nat)} {rs out : Array Val} (hx : Builds abi fg fg' (x >>= kk) rs out) :
-    Builds abi fg fg' (tryCatchThe BErr x h >>= kk) rs out := by
+    {kk : α → Bld (Array Nat)} {rs out : Array Val} (hx : Builds abi I fg fg' (x >>= kk) rs out) :
+    Builds abi I fg fg' (tryCatchThe BErr x h >>= kk) rs out := by
   refine Builds.congr (fun is => ?_) hx
   obtain ⟨-, -, hb⟩ := hx
   obtain ⟨_, _, _, hr, -⟩ := hb is
@@ -34,7 +36,7 @@ theorem Builds.tryCatch_ok {fg fg' : Array Fun × Array Fun} {α : Type} {x : Bl
     `h e` runs from the start state, and it then `kk` builds. -/
 theorem Builds.tryCatch_err {fg fg' : Array Fun × Array Fun} {α : Type} {x : Bld α} {h : BErr → Bld α}
     {kk : α → Bld (Array Nat)} {rs out : Array Val} {e : BErr} (hx : ∀ is, x.run (is, rs.size, fg) = .error e)
-    (hh : Builds abi fg fg' (h e >>= kk) rs out) : Builds abi fg fg' (tryCatchThe BErr x h >>= kk) rs out := by
+    (hh : Builds abi I fg fg' (h e >>= kk) rs out) : Builds abi I fg fg' (tryCatchThe BErr x h >>= kk) rs out := by
   refine Builds.congr (fun is => ?_) hh
   have e' : (tryCatchThe BErr x h).run (is, rs.size, fg) =
       tryCatchThe BErr (x.run (is, rs.size, fg)) fun e => (h e).run (is, rs.size, fg) := rfl
@@ -63,13 +65,13 @@ theorem mapM_push_ok {out : Array Nat} {d : Nat} {X s' : Array Val} {v : Val} {w
     loop's registers `rs` and `s`) answers the next state `s'` and the bit `bt`: `J s'` where `bt`, else `I j s'`. The
     loop answers a last state `o`, `J o`. -/
 theorem Builds.loop {fg fg1 : Array Fun × Array Fun} {k : Nat} {init : Array Nat} {msg : String}
-    {b : Array Nat → Bld (Array Nat × Nat)} {c : USize} {rs s₀ : Array Val} {I : Nat → Array Val → Prop}
+    {b : Array Nat → Bld (Array Nat × Nat)} {c : USize} {rs s₀ : Array Val} {Iv : Nat → Array Val → Prop}
     {J : Array Val → Prop} (hk : rs[k]? = some (.size c)) (hi : init.mapM (reg rs "loop") = .ok s₀)
-    (h₀ : I c.toNat s₀) (hn : ∀ s, ¬ I 0 s)
-    (hb : ∀ j (s : Array Val), s.size = init.size → I (j + 1) s → ∃ (s' : Array Val) (bt : Bool), s'.size = init.size ∧ (if bt then J s' else I j s') ∧
-      Builds abi fg fg1 ((fun p => p.1.push p.2) <$> b (List.range' rs.size init.size).toArray) (rs ++ s)
+    (h₀ : Iv c.toNat s₀) (hn : ∀ s, ¬ Iv 0 s)
+    (hb : ∀ j (s : Array Val), s.size = init.size → Iv (j + 1) s → ∃ (s' : Array Val) (bt : Bool), s'.size = init.size ∧ (if bt then J s' else Iv j s') ∧
+      Builds abi I fg fg1 ((fun p => p.1.push p.2) <$> b (List.range' rs.size init.size).toArray) (rs ++ s)
         (s'.push (.bit bt))) :
-    ∃ o, J o ∧ Builds abi fg fg1 (Plan.loop k init msg b) rs o := by
+    ∃ o, J o ∧ Builds abi I fg fg1 (Plan.loop k init msg b) rs o := by
   have hs₀ : s₀.size = init.size := mapM_ok_size hi
   obtain ⟨j₀, hj₀⟩ : ∃ j, c.toNat = j + 1 := by
     rcases hc : c.toNat with _ | j
@@ -89,7 +91,7 @@ theorem Builds.loop {fg fg1 : Array Fun × Array Fun} {k : Nat} {init : Array Na
       simp only [Functor.map, Except.map, Except.ok.injEq, Prod.mk.injEq, Array.empty_append] at hr
       obtain ⟨rfl, rfl, -, rfl⟩ := hr
       exact ⟨o, d, m, rfl, rfl⟩
-  have key : ∀ j s, s.size = init.size → I j s → ∃ o, J o ∧ o.size = init.size ∧ ∀ fs gs, Env abi fs gs fg1 →
+  have key : ∀ j s, s.size = init.size → Iv j s → ∃ o, J o ∧ o.size = init.size ∧ ∀ fs gs, Env abi fs gs fg1 →
       ∀ ws, rounds (fun s ws => runB abi fs gs js.toList (rs ++ s) ws) out d msg j s ws = .ok (o, ws) := by
     intro j
     induction j with
@@ -124,9 +126,10 @@ theorem Builds.loop {fg fg1 : Array Fun × Array Fun} {k : Nat} {init : Array Na
 
 /-- Setting slot `k` of `G` (past its end, the slots between filled with `d`): the slots of `G` below `k` are kept, and
     those at or above `k` are all unbuilt, so `GExt` holds. -/
-theorem GExt.fill {G : Array Fun} {k : Nat} (F : Fun) (hk : ∀ i (h : i < G.size), k ≤ i → G[i].res = #[]) :
-    GExt G ((G ++ Array.replicate (k + 1 - G.size) default).modify k fun _ => F) := by
-  refine ⟨by simp, fun i hi => ?_⟩
+theorem GExt.fill {G : Array Fun} {k : Nat} (F : Fun) (hk : ∀ i (h : i < G.size), k ≤ i → G[i].res = #[])
+    (hI : I G → I ((G ++ Array.replicate (k + 1 - G.size) default).modify k fun _ => F)) :
+    GExt I G ((G ++ Array.replicate (k + 1 - G.size) default).modify k fun _ => F) := by
+  refine ⟨by simp, fun i hi => ?_, hI⟩
   by_cases h : k = i
   · exact Or.inl (hk i hi (by omega))
   · exact Or.inr (by rw [Array.getElem?_modify, if_neg h, Array.getElem?_append_left hi]; simp [hi])
@@ -137,14 +140,15 @@ theorem GExt.fill {G : Array Fun} {k : Nat} (F : Fun) (hk : ∀ i (h : i < G.siz
     may lie below globals `x` left (`shareB` fills it after a higher one), as every slot of `fg1.2` at or above `k` is
     unbuilt (empty `res`): the step then overwrites no built slot, which `GExt` in `Builds` needs. -/
 theorem Builds.global {fg fg1 fg' : Array Fun × Array Fun} {k : Nat} {x : Bld (List Nat)} {use : Bld (Array Nat)}
-    {v rs out : Array Val} (hx : Builds abi fg fg1 (List.toArray <$> x) #[] v) (hv : v ≠ #[])
+    {v rs out : Array Val} (hx : Builds abi I fg fg1 (List.toArray <$> x) #[] v) (hv : v ≠ #[])
     (hk : ∀ i (h : i < fg1.2.size), k ≤ i → fg1.2[i].res = #[])
+    (hI : ∀ F : Fun, I fg1.2 → I ((fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ => F))
     (hu : ∀ F : Fun, (∀ fs gs F' G', (∃ a, F' = fg1.1 ++ a) →
-        GExt ((fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k (fun _ => F)) G' →
+        GExt I ((fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k (fun _ => F)) G' →
         Env abi fs gs (F', G') → gs[k]? = some v) →
-      Builds abi (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ => F) fg' use rs
+      Builds abi I (fg1.1, (fg1.2 ++ Array.replicate (k + 1 - fg1.2.size) default).modify k fun _ => F) fg' use rs
         out) :
-    Builds abi fg fg' (do
+    Builds abi I fg fg' (do
       let (is, n, fs, gs) ← get
       let (rs, body, _, fs, gs) ← x.run (#[], 0, fs, gs)
       set (is, n, fs, (gs ++ Array.replicate (k + 1 - gs.size) default).modify k fun _ =>
@@ -164,17 +168,17 @@ theorem Builds.global {fg fg1 fg' : Array Fun × Array Fun} {k : Nat} {x : Bld (
       obtain ⟨l, is', m, F, G⟩ := p
       obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hr
       exact ⟨l, rfl, rfl⟩
-  have hfill := GExt.fill (G := G1) (k := k) (⟨#[], js.toList, l.toArray⟩ : Fun) hk
+  have hfill := GExt.fill (I := I) (G := G1) (k := k) (⟨#[], js.toList, l.toArray⟩ : Fun) hk (hI _)
   have hne : (⟨#[], js.toList, l.toArray⟩ : Fun).res ≠ #[] := fun h =>
     hv (Array.eq_empty_of_size_eq_zero ((mapM_ok_size (hm "")).trans (by simpa using congrArg Array.size h)))
   have hF : ∀ fs gs F' G', (∃ a, F' = F1 ++ a) →
-      GExt ((G1 ++ Array.replicate (k + 1 - G1.size) default).modify k
+      GExt I ((G1 ++ Array.replicate (k + 1 - G1.size) default).modify k
         (fun _ => (⟨#[], js.toList, l.toArray⟩ : Fun))) G' → Env abi fs gs (F', G') → gs[k]? = some v := by
     rintro fs gs F' G' ⟨a, rfl⟩ hG hE
     have hkG : k < ((G1 ++ Array.replicate (k + 1 - G1.size) default).modify k
         (fun _ => (⟨#[], js.toList, l.toArray⟩ : Fun))).size := by simp; omega
     have hGk : G'[k]? = some ⟨#[], js.toList, l.toArray⟩ := by
-      rcases hG.2 k hkG with e | e
+      rcases hG.2.1 k hkG with e | e
       · rw [Array.getElem_modify_self] at e; exact absurd e hne
       · rw [Array.getElem_modify_self] at e; exact e
     have hk' : k < G'.size := Nat.lt_of_lt_of_le hkG hG.1

@@ -11,6 +11,8 @@ cases here; `packB` of a list of columns is the head's, then the tail's (`packB_
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel Rel.Verify
 
 theorem packB_nil (o : Bool) (k n : Nat) : packB o k n [] = pure [] := by unfold packB; rfl
@@ -58,7 +60,7 @@ theorem omapM_append_mk {α β : Type} {f : α → Option β} {l1 l2 : List α} 
     (h1 : l1.mapM f = some v1) (h2 : l2.mapM f = some v2) : (l1 ++ l2).mapM f = some (v1 ++ v2) := by
   simp [List.mapM_append, h1, h2]
 
-theorem packB_atom (o : Bool) (k : Nat) (t : QAtomicType) : PackIHo o k (.atom t) := by
+theorem packB_atom (o : Bool) (k : Nat) (t : QAtomicType) : PackIHo I o k (.atom t) := by
   intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain ⟨p, e, rfl⟩ := hA
   have hy : x = y := Except.ok.inj hp
@@ -67,14 +69,14 @@ theorem packB_atom (o : Bool) (k : Nat) (t : QAtomicType) : PackIHo o k (.atom t
   simp only [pure_bind]
   exact hkk fg rs _ ⟨#[], by simp⟩ (GExt.refl _) hfo (fun h => h) rfl hx
 
-theorem packB_one (o : Bool) (k : Nat) : PackIHo o k .one := by
+theorem packB_one (o : Bool) (k : Nat) : PackIHo I o k .one := by
   intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain rfl : cs = [] := hA
   rw [packB_nil]
   simp only [pure_bind]
   exact hkk fg rs [] ⟨#[], by simp⟩ (GExt.refl _) hfo (fun h => h) rfl rfl
 
-theorem packB_fix (o : Bool) (k : Nat) (F) : PackIHo o k (.fix F) := by
+theorem packB_fix (o : Bool) (k : Nat) (F) : PackIHo I o k (.fix F) := by
   intro nv x y P cs fg rs n kk out hA
   exact hA.elim
 
@@ -82,7 +84,7 @@ theorem packB_fix (o : Bool) (k : Nat) (F) : PackIHo o k (.fix F) := by
 sum is not here: its summands are `o = true` cells whose `WFOn` holds on the owned rows only (`sumWFOf`), not the
 `fun _ => True` that `PackIHo` takes. -/
 theorem packB_sum_band {o : Bool} {k : Nat} {a b : Obj} {t : QAtomicType} (h : Obj.band a b = some t) :
-    PackIHo o k (.sum a b) := by
+    PackIHo I o k (.sum a b) := by
   intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   simp only [ColsOf, h] at hA
   obtain ⟨p, e, rfl⟩ := hA
@@ -97,8 +99,8 @@ theorem packB_sum_band {o : Bool} {k : Nat} {a b : Obj} {t : QAtomicType} (h : O
 
 /-- A general sum: `packB` recurses on both summands at `o = true`, where `WFOn` holds on the rows of the side whose tag
 is that summand's (`sumWFOf`), the mask `P ∧ tag = false` resp. `P ∧ tag = true`. -/
-theorem packB_sum_gen {o : Bool} {k : Nat} {a b : Obj} (h : Obj.band a b = none) (ihA : PackIHo true k a)
-    (ihB : PackIHo true k b) : PackIHo o k (.sum a b) := by
+theorem packB_sum_gen {o : Bool} {k : Nat} {a b : Obj} (h : Obj.band a b = none) (ihA : PackIHo I true k a)
+    (ihB : PackIHo I true k b) : PackIHo I o k (.sum a b) := by
   intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   simp only [ColsOf, h] at hA
   obtain ⟨p, tag, cx, cy, rfl, hA1, hA2⟩ := hA
@@ -135,8 +137,8 @@ theorem packB_sum_gen {o : Bool} {k : Nat} {a b : Obj} (h : Obj.band a b = none)
     simp only [Cols.regs, Col.regs, List.append_nil, List.cons_append, List.nil_append]
     exact omapM_cons.mpr ⟨_, _, hE3 (hE ht), omapM_append_mk (mapM_extends hE3 hr) hr3, rfl⟩
 
-theorem packB_prod{o : Bool} {k : Nat} {A B : Obj} (ihA : PackIHo o k A) (ihB : PackIHo o k B) :
-    PackIHo o k (.prod A B) := by
+theorem packB_prod{o : Bool} {k : Nat} {A B : Obj} (ihA : PackIHo I o k A) (ihB : PackIHo I o k B) :
+    PackIHo I o k (.prod A B) := by
   intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
   obtain ⟨c1, c2, rfl, hA1, hA2⟩ := hA
   obtain ⟨x1, x2⟩ := x
@@ -169,7 +171,7 @@ theorem packB_prod{o : Bool} {k : Nat} {A B : Obj} (ihA : PackIHo o k A) (ihB : 
 /-- **`packB` builds `ValsB.pack`** at every object and ownership, on the rows `P` the side is well-formed on (`Obj` is
 nested, so the recursion is structural, not `induction`). -/
 theorem packB_builds {k : Nat} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) :
-    ∀ (A : Obj) (o : Bool), PackIHo o k A
+    ∀ (A : Obj) (o : Bool), PackIHo I o k A
   | .atom t, o => packB_atom o k t
   | .one, o => packB_one o k
   | .fix F, o => packB_fix o k F
@@ -186,7 +188,7 @@ theorem packB_builds {k : Nat} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize
 /-- **`packT` builds `Tab.pack`** on well-formed tables: `funTab_builds` at the body, whose key and value `packB`s are
 `packB_builds` at `k = 2` (`PackIHo false`, all rows well-formed). -/
 theorem packT_tabSpecWF (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} :
-    TabSpecWF A B Tab.pack (fun T => packT T) := by
+    TabSpecWF I A B Tab.pack (fun T => packT T) := by
   intro X S X' fg rs kk out hK hV hX hW hp hfo hkk
   have hk2 : (2 : Nat).toUSize.toNat = 2 := by
     show (USize.ofNat 2).toNat = 2
@@ -245,7 +247,7 @@ theorem packT_tabSpecWF (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} :
     rfl
 
 /-- **`compB` builds `Tab.compPairs`**, one block or many: `compWithB_builds` at `compPairs_eq_compFrom`. -/
-theorem compPairsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (a b c : Obj) : CompPairsSpec compB a b c :=
+theorem compPairsB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (a b c : Obj) : CompPairsSpec I compB a b c :=
   fun hLk hLv hSk hSv hL hS hLW hSW hp hfo hkk =>
     compWithB_builds hc h63 a b c (packT_tabSpecWF h63) hLW hSW hLk hLv hSk hSv hL hS (compPairs_eq_compFrom hp) hfo
       fun fg2 W ys he hf ho2 hsk hsv hr => hkk fg2 W ys he hf ho2 (ColsOf.shape a hLk hsk) (ColsOf.shape c hSv hsv) hr
@@ -259,11 +261,11 @@ theorem pairB_builds {A B C : Obj} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat =
     (hR : RB.regs.mapM (fun i => rs[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)))
     (hS : SB.regs.mapM (fun i => rs[i]?) = some (.size S.n :: (S.key.regVals ++ S.val.regVals)))
     (hp : R.pair S = .ok T) (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 →
       Ordered fg2.1 → ColsOf A U.key → ColsOf (.prod B C) U.val →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (pairB A B C RB SB >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (pairB A B C RB SB >>= kk) rs out := by
   simp only [Tab.pair, Functor.map, Except.map] at hp
   split at hp
   · cases hp

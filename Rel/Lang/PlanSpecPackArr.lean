@@ -12,33 +12,35 @@ the recursion on the payload is the induction hypothesis `PackIH`. -/
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel Rel.Verify
 
 /-- **`packB` builds `ValsB.pack`** at the object `A` (`o = false`): the columns `cs` of a side of `A` whose registers hold
 `x`, `ValsB.pack k x = y` on `x` well-formed on the rows `P` (all rows at `o = false`): `kk` continues with columns of `cs`'s shape whose registers hold `y`. -/
-def PackIHo (o : Bool) (k : Nat) (A : Obj) : Prop := ∀ {nv : USize} {x y : ValsB o A nv}
+def PackIHo (I : Array Fun → Prop) (o : Bool) (k : Nat) (A : Obj) : Prop := ∀ {nv : USize} {x y : ValsB o A nv}
     {P : Fin nv.toNat → Prop} {cs : Cols}
     {fg : Array Fun × Array Fun} {rs : Array Val} {n : Nat} {kk : Cols → Bld (Array Nat)} {out : Array Val},
     ColsOf A cs → (Cols.regs cs).mapM (fun i => rs[i]?) = some x.regVals → rs[n]? = some (.size nv) →
     (o = false → ∀ i, P i) → ValsB.WFOn x P → ValsB.pack k x = .ok y → Ordered fg.1 →
-    (∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (cs' : Cols), (∃ a, fg2.1 = fg.1 ++ a) → GExt fg.2 fg2.2 →
+    (∀ (fg2 : Array Fun × Array Fun) (R : Array Val) (cs' : Cols), (∃ a, fg2.1 = fg.1 ++ a) → GExt I fg.2 fg2.2 →
       Ordered fg2.1 → Extends rs R → Cols.shape cs' = Cols.shape cs →
-      (Cols.regs cs').mapM (fun i => R[i]?) = some y.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') R out) →
-    ∃ fg', Builds abiOf fg fg' (packB o k n cs >>= kk) rs out
+      (Cols.regs cs').mapM (fun i => R[i]?) = some y.regVals → ∃ fg', Builds abiOf I fg2 fg' (kk cs') R out) →
+    ∃ fg', Builds abiOf I fg fg' (packB o k n cs >>= kk) rs out
 
 /-- `packB` at `o = false`, the form a payload (always owned) is packed at. -/
-abbrev PackIH (k : Nat) (A : Obj) : Prop := PackIHo false k A
+abbrev PackIH (I : Array Fun → Prop) (k : Nat) (A : Obj) : Prop := PackIHo I false k A
 
 /-- **The recursion on a payload**, as `packLeafB_builds` asks it (`hrecK`, `hrecC`): `packB` of the payload columns `g`
 (registers holding `x`, count `nv` in `T`) then the one array column over the packed payload, whose registers read
 `[T, l, h]` and `y`'s. -/
-theorem PackIH.build {k : Nat} {B : Obj} (ih : PackIH k B) {nv : USize} {x y : ValsB false B nv} {f g : Cols}
+theorem PackIH.build {k : Nat} {B : Obj} (ih : PackIH I k B) {nv : USize} {x y : ValsB false B nv} {f g : Cols}
     {p : String} {T l h : Nat} {fg : Array Fun × Array Fun} {R : Array Val} {lc hc : Enc}
     (hA : ColsOf B f) (hsh : Cols.shape g = Cols.shape f) (hT : R[T]? = some (.size nv))
     (hl : R[l]? = some (Reg.put lc)) (hh : R[h]? = some (Reg.put hc))
     (hg : (Cols.regs g).mapM (fun i => R[i]?) = some x.regVals) (hW : ValsB.WFOn x fun _ => True)
     (hp : ValsB.pack k x = .ok y) (hfo : Ordered fg.1) :
-    ∃ fg', Builds abiOf fg fg' (do
+    ∃ fg', Builds abiOf I fg fg' (do
         let f' ← packB false k T g
         let L ← regsOf [.arr p T l h f']
         Pure.pure L.toArray) R ([.size nv, Reg.put lc, Reg.put hc] ++ y.regVals).toArray ∧ Ordered fg'.1 := by
@@ -54,7 +56,7 @@ theorem PackIH.build {k : Nat} {B : Obj} (ih : PackIH k B) {nv : USize} {x y : V
     fun _ => Grows.pure _) hfo⟩
 
 theorem packArr_builds_false {k : Nat} {B : Obj} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    {A : Obj} (hK : A = .arr B ∨ A = .set B ∨ A = .nonEmpty B) (ih : PackIH k B) : PackIH k A := by
+    {A : Obj} (hK : A = .arr B ∨ A = .set B ∨ A = .nonEmpty B) (ih : PackIH I k B) : PackIH I k A := by
   rcases hK with rfl | rfl | rfl
   all_goals
     intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk
@@ -103,7 +105,7 @@ theorem packArr_builds_false {k : Nat} {B : Obj} (hk : k.toUSize.toNat = k) (h63
 /-- The same at `o = true`: the bounds are `Opt` columns, read as `max · 0` (`hz hsm hem`), and the cut branch's new
 bounds are the two `min`s with the `big` mask `bc` (`hcut`'s last three conjuncts). -/
 theorem packArr_builds_true {k : Nat} {B : Obj} (hk : k.toUSize.toNat = k) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
-    {A : Obj} (hK : A = .arr B ∨ A = .set B ∨ A = .nonEmpty B) (ih : PackIH k B) : PackIHo true k A := by
+    {A : Obj} (hK : A = .arr B ∨ A = .set B ∨ A = .nonEmpty B) (ih : PackIH I k B) : PackIHo I true k A := by
   rcases hK with rfl | rfl | rfl
   all_goals
     intro nv x y P cs fg rs n kk out hA hx hn hP hW hp hfo hkk

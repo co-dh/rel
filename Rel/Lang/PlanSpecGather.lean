@@ -15,6 +15,8 @@ A side `x : ValsB o A n` in registers is `ValsB.regVals x`, in `regsOf` order; `
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel
 
 /-- The register values of the side `x`, in `regsOf` order: an atom its `Enc`; a product its two sides'; an array its
@@ -51,8 +53,8 @@ theorem gatherB_builds {fg fg' : Array Fun × Array Fun} {rs out : Array Val} {m
     {iv ev ov : Enc} {c : Nat → Bld (Array Nat)}
     (hm : rs[m]? = some (.size mv)) (hi : rs[ix]? = some (Reg.put iv)) (hn : rs[n]? = some (.size nv))
     (he : rs[e]? = some (Reg.put ev)) (hk : kgather mv iv nv ev = .ok ov)
-    (hc : Builds abiOf fg fg' (c rs.size) (rs.push (Reg.put ov)) out) :
-    Builds abiOf fg fg' (gatherB m ix n e >>= c) rs out := by
+    (hc : Builds abiOf I fg fg' (c rs.size) (rs.push (Reg.put ov)) out) :
+    Builds abiOf I fg fg' (gatherB m ix n e >>= c) rs out := by
   unfold gatherB
   refine Builds.call1 (vs := #[.size mv, Reg.put iv, .size nv, Reg.put ev]) (v := Reg.put ov)
     (by with_unfolding_all simp [abiOf, Rel.Lang.Plan.abi, List.find?]) (by with_unfolding_all rfl) ?_ ?_ rfl hc
@@ -198,8 +200,8 @@ theorem Builds.pairsB {fg fg' : Array Fun × Array Fun} {out : Array Val} {g : N
     (hg : ∀ k e, g (k, e) = Plan.ctorB 0 #[k, e] #[]) : ∀ (ps : List (Nat × Nat)) {vs : List (Val × Val)} {rs : Array Val}
       {c : List Nat → Bld (Array Nat)}, ps.mapM (fun p => do Pure.pure (← rs[p.1]?, ← rs[p.2]?)) = some vs →
     (∀ qs R, qs.mapM (fun x => R[x]?) = some (vs.map fun p => Val.ctor 0 #[p.1, p.2] #[]) → Extends rs R →
-      Builds abiOf fg fg' (c qs) R out) →
-    Builds abiOf fg fg' (ps.mapM g >>= c) rs out
+      Builds abiOf I fg fg' (c qs) R out) →
+    Builds abiOf I fg fg' (ps.mapM g >>= c) rs out
   | [], vs, rs, c, h, hc => by
     simp only [List.mapM_nil, Option.pure_def, Option.some.injEq] at h; subst h
     simpa using hc [] rs rfl fun h => h
@@ -218,8 +220,8 @@ theorem keysL_atom {fg fg' : Array Fun × Array Fun} {out rs : Array Val} {n e :
     {ce : Enc} {c : List (Nat × Nat) → Bld (Array Nat)} (he : rs[e]? = some (Reg.put ce))
     (hc : ∀ ps R vs, ps.mapM (fun p => do pure (← R[p.1]?, ← R[p.2]?)) = some vs →
       vs.mapM (fun p => do pure (← (Reg.get? p.1 : Option AscKey), ← (Reg.get? p.2 : Option Enc))) =
-        some [(.atom t, ce)] → Extends rs R → Builds abiOf fg fg' (c ps) R out) :
-    Builds abiOf fg fg' (keysL n [.atom p t e] >>= c) rs out := by
+        some [(.atom t, ce)] → Extends rs R → Builds abiOf I fg fg' (c ps) R out) :
+    Builds abiOf I fg fg' (keysL n [.atom p t e] >>= c) rs out := by
   simp only [keysL, keysB, bind_assoc, pure_bind, List.append_nil]
   refine Builds.litG fun r R0 hr m0 => ?_
   refine Builds.ctorBG (reads_of (l := []) (vs := []) rfl) (reads_of (l := [r]) (vs := [Reg.put t]) (by simp [hr]))
@@ -237,8 +239,8 @@ theorem keysL_builds {fg fg' : Array Fun × Array Fun} {out : Array Val} :
     x.cols = .ok ks →
     (∀ ps R vs, ps.mapM (fun p => do pure (← R[p.1]?, ← R[p.2]?)) = some vs →
       vs.mapM (fun p => do pure (← (Reg.get? p.1 : Option AscKey), ← (Reg.get? p.2 : Option Enc))) = some ks →
-      Extends rs R → Builds abiOf fg fg' (c ps) R out) →
-    Builds abiOf fg fg' (keysL n cs >>= c) rs out
+      Extends rs R → Builds abiOf I fg fg' (c ps) R out) →
+    Builds abiOf I fg fg' (keysL n cs >>= c) rs out
   | _, .atom t, nv, x, _, L, rs, n, ks, c, ⟨p, e, rfl⟩, hL, hx, _, hks, hc => by
     obtain rfl : L = [e] := bld_pure_inj (hL.symm.trans (by simp [regsOf, regsC]))
     simp only [ValsB.regVals] at hx
@@ -414,9 +416,9 @@ theorem mapM_bind_join {α : Type} [Reg α] {rs : Array Val} : ∀ {es : List Na
 /-- A three-register builder `b` (its theorem stated of `b >>= fun t => pure #[t.1, t.2.1, t.2.2]`), then `k`. -/
 theorem Builds.bind3G {abi : String → Option Kernel} {fg fg1 fg' : Array Fun × Array Fun}
     {b : Bld (Nat × Nat × Nat)} {k : Nat × Nat × Nat → Bld (Array Nat)} {rs out : Array Val} {o1 o2 o3 : Val}
-    (hb : Builds abi fg fg1 (b >>= fun t => Pure.pure #[t.1, t.2.1, t.2.2]) rs #[o1, o2, o3])
+    (hb : Builds abi I fg fg1 (b >>= fun t => Pure.pure #[t.1, t.2.1, t.2.2]) rs #[o1, o2, o3])
     (hk : ∀ t R, R[t.1]? = some o1 → R[t.2.1]? = some o2 → R[t.2.2]? = some o3 → Extends rs R →
-      Builds abi fg1 fg' (k t) R out) : Builds abi fg fg' (b >>= k) rs out := by
+      Builds abi I fg1 fg' (k t) R out) : Builds abi I fg fg' (b >>= k) rs out := by
   have e : b >>= k = (b >>= fun t => Pure.pure #[t.1, t.2.1, t.2.2]) >>= fun a =>
       k (a[0]?.getD 0, a[1]?.getD 0, a[2]?.getD 0) := by simp
   rw [e]
@@ -438,7 +440,7 @@ theorem ascSeenOnB_builds {fg : Array Fun × Array Fun} {o : Bool} (A : Obj) {nv
     (hN : nv.toNat ≤ 2 ^ 63) (ha : kasc nv ks = .ok (vs, p)) (hk : kseen nv ((ks.map (·.1)).zip vs) = .ok (k, g, f))
     (hz : kscatter .last 0 (wordsFoR #[]) (wordsFoR #[]) nv 0 = .ok z)
     (hsc : kscan .max false .i64 .i64 nv (some z) [(nv, z), (nv, g)] [] [] = .ok r) :
-    Builds abiOf fg fg (do let (k', g', f', p') ← ascSeenB.ascSeenOnB n cs; Pure.pure #[k', g', f', p']) rs
+    Builds abiOf I fg fg (do let (k', g', f', p') ← ascSeenB.ascSeenOnB n cs; Pure.pure #[k', g', f', p']) rs
       #[.size k.toUSize, Reg.put g, Reg.put f, Reg.put p] := by
   have hsz : ∀ x : USize, (Reg.get? (Val.size x) : Option USize) = some x := fun _ => rfl
   unfold ascSeenB.ascSeenOnB
@@ -553,8 +555,8 @@ theorem ascSeenB_builds {fg : Array Fun × Array Fun} {o : Bool} (A : Obj) {nv :
     (hsc : kscan .max false .i64 .i64 nv (some z) [(nv, z), (nv, g)] [] [] = .ok r) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (ys : Array Val) (a b c d : Nat), (∃ e, fg2.1 = fg.1 ++ e) →
       fg2.2 = fg.2 → Ordered fg2.1 → [a, b, c, d].mapM (fun i => (rs ++ ys)[i]?) =
-        some [.size k.toUSize, Reg.put g, Reg.put f, Reg.put p] → ∃ fg', Builds abiOf fg2 fg' (kk (a, b, c, d)) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (ascSeenB n cs >>= kk) rs out := by
+        some [.size k.toUSize, Reg.put g, Reg.put f, Reg.put p] → ∃ fg', Builds abiOf I fg2 fg' (kk (a, b, c, d)) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (ascSeenB n cs >>= kk) rs out := by
   obtain rfl : L = Cols.regs cs := pure_inj (hL.symm.trans (regsOf_eq cs))
   obtain ⟨L0, hL0, hlx⟩ := regsOf_of_colsOf A hcs
   obtain rfl : L0 = Cols.regs cs := pure_inj (hL0.symm.trans (regsOf_eq cs))
@@ -573,7 +575,7 @@ theorem ascSeenB_builds {fg : Array Fun × Array Fun} {o : Bool} (A : Obj) {nv :
     rw [hr'] at h; simp only [ps, List.mem_range'] at h; omega
   obtain ⟨ctys, hcl⟩ := Typed.cloTys (fg := fg) (fg1 := fg) (k := (n :: Cols.regs cs).length) (rs := rs)
     (Typed.ascSeenBody cs' (Nat.le_refl _) hge)
-  have hB := ascSeenOnB_builds (fg := fg) (rs := rs ++ pv) (n := rs.size) A hcs' (by rw [regsOf_eq, hr'])
+  have hB := ascSeenOnB_builds (I := I) (fg := fg) (rs := rs ++ pv) (n := rs.size) A hcs' (by rw [regsOf_eq, hr'])
     hps hv0 hks hN ha hk hz hsc
   let P : TabB → Prop := fun U => ∃ k g f p : Nat, U = ⟨k, [.atom "" .i64 g, .atom "" .i64 f, .atom "" .i64 p], []⟩
   have heq : ((do let (k, g, f, p) ← ascSeenB.ascSeenOnB rs.size cs'; Pure.pure (⟨k, [.atom "" .i64 g,
@@ -718,14 +720,14 @@ theorem funC_builds {abi : String → Option Kernel} {fg : Array Fun × Array Fu
     {b : List (Nat × Col) → Bld (Nat × Col)} {kk : Col → Bld (Array Nat)} {rs pv o out : Array Val}
     (ha : ∀ who, (n :: Col.regs c).toArray.mapM (reg rs who) = .ok pv) (ho : o.size = (Col.regs c).length + 1)
     (hB : ∀ c', Col.shape c' = Col.shape c → Col.regs c' = List.range' (rs.size + 1) (Col.regs c).length →
-      ∃ fg1, Builds abi fg fg1 ((b [(rs.size, c')] >>= fun p => Pure.pure (⟨p.1, [p.2], []⟩ : TabB)) >>=
+      ∃ fg1, Builds abi I fg fg1 ((b [(rs.size, c')] >>= fun p => Pure.pure (⟨p.1, [p.2], []⟩ : TabB)) >>=
         answerRegs fun U => U.val = [] ∧ ∃ d, U.key = [d] ∧ Col.shape d = Col.shape c) (rs ++ pv) o)
     (hT : ∀ c', Col.shape c' = Col.shape c → Col.regs c' = List.range' (rs.size + 1) (Col.regs c).length →
-      Typed rs.size (fun _ => True) (b [(rs.size, c')])) (hb : ∀ ys, Grows (b ys)) (hfo : Ordered fg.1)
+      Typed rs.size (fun _ => True) (b [(rs.size, c')])) (hb : ∀ ys, Grows I (b ys)) (hfo : Ordered fg.1)
     (hk : ∀ (fg2 : Array Fun × Array Fun) (d : Col) (r0 : Nat) (ys : Array Val), (∃ a, fg2.1 = fg.1 ++ a) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Col.shape d = Col.shape c →
-      (r0 :: Col.regs d).mapM (fun i => (rs ++ ys)[i]?) = some o.toList → ∃ fg', Builds abi fg2 fg' (kk d) (rs ++ ys) out) :
-    ∃ fg', Builds abi fg fg' (funC [(n, c)] b >>= kk) rs out := by
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Col.shape d = Col.shape c →
+      (r0 :: Col.regs d).mapM (fun i => (rs ++ ys)[i]?) = some o.toList → ∃ fg', Builds abi I fg2 fg' (kk d) (rs ++ ys) out) :
+    ∃ fg', Builds abi I fg fg' (funC [(n, c)] b >>= kk) rs out := by
   have hA : tabsRegs [(⟨n, [c], []⟩ : TabB)] = Pure.pure (n :: Col.regs c) := by
     rw [tabsRegs_eq]; simp [TabB.regs, Cols.regs]
   obtain ⟨A', Y, t1, -, -, t4⟩ := tab_spec (⟨n, [c], []⟩ : TabB)
@@ -831,16 +833,16 @@ theorem gatherCol_funC {A : Obj} {o : Bool} {nv mv : USize} {x : ValsB o A nv} {
     (hfo : Ordered fg.1)
     (hB : ∀ c', Col.shape c' = Col.shape c → (rs ++ (Val.size nv :: x.regVals).toArray)[rs.size]? = some (.size nv) →
       (Col.regs c').mapM (fun i => (rs ++ (Val.size nv :: x.regVals).toArray)[i]?) = some x.regVals →
-      ∃ fg1, Builds abiOf fg fg1 ((b [(rs.size, c')] >>= fun p => Pure.pure (⟨p.1, [p.2], []⟩ : TabB)) >>=
+      ∃ fg1, Builds abiOf I fg fg1 ((b [(rs.size, c')] >>= fun p => Pure.pure (⟨p.1, [p.2], []⟩ : TabB)) >>=
         answerRegs fun U => U.val = [] ∧ ∃ d, U.key = [d] ∧ Col.shape d = Col.shape c)
         (rs ++ (Val.size nv :: x.regVals).toArray) (Val.size mv :: y.regVals).toArray)
     (hT : ∀ c', Col.shape c' = Col.shape c → AllGe rs.size (Col.regs c') →
       Typed rs.size (fun _ => True) (b [(rs.size, c')]))
-    (hb : ∀ ys, Grows (b ys))
+    (hb : ∀ ys, Grows I (b ys))
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape [c] →
-      (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some y.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (funC [(n, c)] b >>= fun d => kk [d]) rs out := by
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape [c] →
+      (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some y.regVals → ∃ fg', Builds abiOf I fg2 fg' (kk cs') (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (funC [(n, c)] b >>= fun d => kk [d]) rs out := by
   have hlx := mapM_get_length hx
   have hly : (Col.regs c).length = y.regVals.length := by simpa [Cols.regs] using ColsOf.regs_length hA y
   have hpa : rs.push (Val.size nv) ++ x.regVals.toArray = rs ++ (Val.size nv :: x.regVals).toArray := by simp
@@ -864,9 +866,9 @@ theorem gatherAtom_builds {A : Obj} {o : Bool} {nv mv : USize} {x : ValsB o A nv
     (hi : rs[ix]? = some (Reg.put iv)) (hn : rs[n]? = some (.size nv)) (hk : kgather mv iv nv ev = .ok ov)
     (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape [.atom p t e] →
-      (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some y.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (gatherCols m ix n [.atom p t e] >>= kk) rs out := by
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape [.atom p t e] →
+      (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some y.regVals → ∃ fg', Builds abiOf I fg2 fg' (kk cs') (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (gatherCols m ix n [.atom p t e] >>= kk) rs out := by
   unfold gatherCols
   simp only [List.attach_cons, List.attach_nil, List.map_nil, List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind]
   refine gatherCol_funC (x := x) (y := y) hA (by simpa only [Cols.regs, List.append_nil] using hx) hn hfo ?_ ?_
@@ -895,9 +897,9 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
     rs[m]? = some (.size mv) → rs[ix]? = some (Reg.put iv) → rs[n]? = some (.size nv) →
     ValsB.gather mv iv x = .ok y → Ordered fg.1 →
     (∀ (fg2 : Array Fun × Array Fun) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
-      (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some y.regVals → ∃ fg', Builds abiOf fg2 fg' (kk cs') (rs ++ ys) out) →
-    ∃ fg', Builds abiOf fg fg' (gatherCols m ix n cs >>= kk) rs out := by
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
+      (Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some y.regVals → ∃ fg', Builds abiOf I fg2 fg' (kk cs') (rs ++ ys) out) →
+    ∃ fg', Builds abiOf I fg fg' (gatherCols m ix n cs >>= kk) rs out := by
   match A with
   | .fix _ =>
     intro o nv mv x y cs fg rs m ix n iv kk out hA
@@ -1036,8 +1038,8 @@ theorem gatherCols_builds (A : Obj) : ∀ {o : Bool} {nv mv : USize} {x : ValsB 
 
 /-- `lit x`, then `k` on a register holding `x`. -/
 theorem litE {fg : Array Fun × Array Fun} {rs out : Array Val} {x : Val} {k : Nat → Bld (Array Nat)}
-    (hk : ∀ r R, R[r]? = some x → Extends rs R → ∃ fg', Builds abiOf fg fg' (k r) R out) :
-    ∃ fg', Builds abiOf fg fg' (Plan.lit x >>= k) rs out :=
+    (hk : ∀ r R, R[r]? = some x → Extends rs R → ∃ fg', Builds abiOf I fg fg' (k r) R out) :
+    ∃ fg', Builds abiOf I fg fg' (Plan.lit x >>= k) rs out :=
   Builds.bind1F (Free.lit x) (Builds.litG fun r R hr _ => Builds.pure fun _ => reads_of (l := [r]) (vs := [x])
     (by simp [hr])) hk
 
@@ -1046,15 +1048,15 @@ theorem call1E {fg : Array Fun × Array Fun} {rs out vs : Array Val} {kn : Kerne
     {f : Array Val → Except String (Array Val)} {as : Array Nat} {v : Val} {c : Nat → Bld (Array Nat)}
     (hk : abiOf kn.sym = some kn) (hf : kn.run = .inl f) (ha : as.mapM (reg rs kn.sym) = .ok vs)
     (ho : f vs = .ok #[v]) (hs : kn.res.size = 1)
-    (hc : ∀ r R, R[r]? = some v → Extends rs R → ∃ fg', Builds abiOf fg fg' (c r) R out) :
-    ∃ fg', Builds abiOf fg fg' (Plan.call1 kn as >>= c) rs out :=
+    (hc : ∀ r R, R[r]? = some v → Extends rs R → ∃ fg', Builds abiOf I fg fg' (c r) R out) :
+    ∃ fg', Builds abiOf I fg fg' (Plan.call1 kn as >>= c) rs out :=
   Builds.bind1F (Free.call1 kn as) (Builds.call1G hk hf ha ho hs fun r R hr _ => Builds.pure fun _ =>
     reads_of (l := [r]) (vs := [v]) (by simp [hr])) hc
 
 /-- `guard c` with the bit in `c` set builds nothing: `k` follows. -/
 theorem Builds.guardE {fg : Array Fun × Array Fun} {c : Nat} {msg : String} {as : Array Nat} {k : Bld (Array Nat)}
-    {rs out : Array Val} (hc : rs[c]? = some (.bit true)) (hk : ∃ fg', Builds abiOf fg fg' k rs out) :
-    ∃ fg', Builds abiOf fg fg' (Plan.guard c msg as >>= fun _ => k) rs out :=
+    {rs out : Array Val} (hc : rs[c]? = some (.bit true)) (hk : ∃ fg', Builds abiOf I fg fg' k rs out) :
+    ∃ fg', Builds abiOf I fg fg' (Plan.guard c msg as >>= fun _ => k) rs out :=
   let ⟨fg', h⟩ := hk
   ⟨fg', Builds.guard hc h⟩
 
@@ -1062,8 +1064,8 @@ theorem Builds.guardE {fg : Array Fun × Array Fun} {c : Nat} {msg : String} {as
 /-- **`nubBoundB` passes where `Vals.nub`'s check does**: the count register holds `nv < 2^63`; `k` runs after it. -/
 theorem nubBoundB_builds {fg : Array Fun × Array Fun} {rs out : Array Val} {n : Nat} {nv : USize} {k : Bld (Array Nat)}
     (hn : rs[n]? = some (.size nv)) (h : nv < 2 ^ 63)
-    (hk : ∀ R, Extends rs R → ∃ fg', Builds abiOf fg fg' k R out) :
-    ∃ fg', Builds abiOf fg fg' (nubBoundB n >>= fun _ => k) rs out := by
+    (hk : ∀ R, Extends rs R → ∃ fg', Builds abiOf I fg fg' k R out) :
+    ∃ fg', Builds abiOf I fg fg' (nubBoundB n >>= fun _ => k) rs out := by
   unfold nubBoundB
   simp only [bind_assoc]
   refine litE fun c R1 hc1 m1 => ?_
@@ -1089,10 +1091,10 @@ theorem nubFunB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {
       kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 nv (some z) [(nv, z), (nv, g)] [] [] = .ok r) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (k : Nat) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
       (k :: Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some (.size mv :: y.regVals) →
-      ∃ fg', Builds abiOf fg2 fg' (kk (k, cs')) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (nubFunB n cs >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk (k, cs')) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (nubFunB n cs >>= kk) rs out := by
   have hN := Vals.nub_n_lt hnub
   obtain ⟨es, vs, p, k, g, f, ix, y', hes, ha, hk, hix, hy, he⟩ := Vals.nub_ok hnub
   cases he
@@ -1122,7 +1124,7 @@ theorem nubFunB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {
       at this
   let P : TabB → Prop := fun U => U.val = [] ∧ Cols.shape U.key = Cols.shape cs
   -- the body: `ascSeenB`, `gatherB` of `p` at `f`, `gatherCols` there, its answer of the shape `P` holding `y`
-  have hB : ∃ fg1, Builds abiOf fg fg1 ((do
+  have hB : ∃ fg1, Builds abiOf I fg fg1 ((do
       let (k, _, f, p) ← ascSeenB rs.size cs'
       Pure.pure (⟨k, ← gatherCols k (← gatherB k f rs.size p) rs.size cs', []⟩ : TabB)) >>= answerRegs P)
       (rs ++ pv) (Val.size k.toUSize :: y'.regVals).toArray := by
@@ -1194,10 +1196,10 @@ theorem nubB_builds {fg : Array Fun × Array Fun} (A : Obj) {nv mv : USize} {x :
       kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 nv (some z) [(nv, z), (nv, g)] [] [] = .ok r) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (k : Nat) (cs' : Cols) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape cs' = Cols.shape cs →
       (k :: Cols.regs cs').mapM (fun i => (rs ++ ys)[i]?) = some (.size mv :: y.regVals) →
-      ∃ fg', Builds abiOf fg2 fg' (kk (k, cs')) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (nubB n cs >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk (k, cs')) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (nubB n cs >>= kk) rs out := by
   have hN := Vals.nub_n_lt hnub
   unfold nubB
   simp only [bind_assoc]
@@ -1223,12 +1225,12 @@ theorem boundOf_builds {fg : Array Fun × Array Fun} (A B : Obj) {nv dm lm : USi
       kseen nv ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 nv (some z) [(nv, z), (nv, g)] [] [] = .ok r) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (k1 : Nat) (c1 : Cols) (k2 : Nat) (c2 : Cols) (ys : Array Val),
-      (∃ e, fg2.1 = fg.1 ++ e) → GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape c1 = Cols.shape T.key →
+      (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape c1 = Cols.shape T.key →
       Cols.shape c2 = Cols.shape T.val →
       (k1 :: Cols.regs c1).mapM (fun i => (rs ++ ys)[i]?) = some (.size dm :: d.regVals) →
       (k2 :: Cols.regs c2).mapM (fun i => (rs ++ ys)[i]?) = some (.size lm :: l.regVals) →
-      ∃ fg', Builds abiOf fg2 fg' (kk ⟨some (k1, c1), some (k2, c2), some T⟩) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (boundOf T >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk ⟨some (k1, c1), some (k2, c2), some T⟩) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (boundOf T >>= kk) rs out := by
   unfold boundOf domOf
   simp only [bind_assoc, pure_bind]
   refine nubB_builds A h63 hk hx hn hd hz hsx hfo fun fg2 k1 c1 ys1 he1 hf1 ho1 hs1 hr1 => ?_
@@ -1253,11 +1255,11 @@ theorem canonT_builds {fg : Array Fun × Array Fun} {a b : Obj} {R R' : Tab a b}
       kseen R.n ((es.map (·.1)).zip vs) = .ok (k, g, f) →
       ∃ r, kscan .max false .i64 .i64 R.n (some z) [(R.n, z), (R.n, g)] [] [] = .ok r) (hfo : Ordered fg.1)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-      GExt fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape T.key →
+      GExt I fg.2 fg2.2 → Ordered fg2.1 → Cols.shape U.key = Cols.shape T.key →
       Cols.shape U.val = Cols.shape T.val →
       U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R'.n :: (R'.key.regVals ++ R'.val.regVals)) →
-      ∃ fg', Builds abiOf fg2 fg' (kk U) (rs ++ ys) out) :
-    ∃ fg', Builds abiOf fg fg' (canonT T >>= kk) rs out := by
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (canonT T >>= kk) rs out := by
   unfold Tab.canon at hc
   rcases hnub : Vals.nub (A := .prod a b) (R.key, R.val) with e | ⟨m, y⟩
   · simp [hnub, Functor.map, Except.map] at hc

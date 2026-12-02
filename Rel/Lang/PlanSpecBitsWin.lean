@@ -15,6 +15,8 @@ applies at each `∧`, with both branches built. -/
 
 namespace Rel.Lang.Plan
 
+variable {I : Array Fun → Prop}
+
 open Rel Rel.Kernel Rel.Verify
 
 /-- `bitsWinB`'s `leW x`: `x · w ≤ bits` as `w = 0 ∨ ¬ bits / w < x`, no product. -/
@@ -32,7 +34,7 @@ theorem bitsWinB_eq (bits T na g w : Nat) : bitsWinB bits T na g w = (do
 /-- `call1 USize.div` of two size registers holds their quotient. -/
 theorem divB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {a b : Nat} {av bv : USize}
     (ha : rs[a]? = some (.size av)) (hb : rs[b]? = some (.size bv)) :
-    Builds abiOf fg fg (do let r ← call1 (kernel% USize.div) #[a, b]; Pure.pure #[r]) rs #[.size (av / bv)] := by
+    Builds abiOf I fg fg (do let r ← call1 (kernel% USize.div) #[a, b]; Pure.pure #[r]) rs #[.size (av / bv)] := by
   refine Builds.call1G (vs := #[.size av, .size bv]) (v := .size (av / bv)) (by abiK) (by rop) ?_ ?_ rfl
     fun r R hr m => Builds.pure fun who => by simp [reg, hr]; rfl
   · rw [List.mapM_toArray]
@@ -44,7 +46,7 @@ theorem divB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {a b : Nat} {
 /-- `call1 USize.add` of two size registers holds their sum. -/
 theorem addB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {a b : Nat} {av bv : USize}
     (ha : rs[a]? = some (.size av)) (hb : rs[b]? = some (.size bv)) :
-    Builds abiOf fg fg (do let r ← call1 (kernel% USize.add) #[a, b]; Pure.pure #[r]) rs #[.size (av + bv)] := by
+    Builds abiOf I fg fg (do let r ← call1 (kernel% USize.add) #[a, b]; Pure.pure #[r]) rs #[.size (av + bv)] := by
   refine Builds.call1G (vs := #[.size av, .size bv]) (v := .size (av + bv)) (by abiK) (by rop) ?_ ?_ rfl
     fun r R hr m => Builds.pure fun who => by simp [reg, hr]; rfl
   · rw [List.mapM_toArray]
@@ -56,7 +58,7 @@ theorem addB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {a b : Nat} {
 /-- `call1 USize.decLt` of two size registers holds the bit `a < b`. -/
 theorem ltB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {a b : Nat} {av bv : USize}
     (ha : rs[a]? = some (.size av)) (hb : rs[b]? = some (.size bv)) :
-    Builds abiOf fg fg (do let r ← call1 (kernel% USize.decLt) #[a, b]; Pure.pure #[r]) rs #[.bit (decide (av < bv))] := by
+    Builds abiOf I fg fg (do let r ← call1 (kernel% USize.decLt) #[a, b]; Pure.pure #[r]) rs #[.bit (decide (av < bv))] := by
   refine Builds.call1G (vs := #[.size av, .size bv]) (v := .bit (decide (av < bv))) (by abiK) (by rop) ?_ ?_ rfl
     fun r R hr m => Builds.pure fun who => by simp [reg, hr]; rfl
   · rw [List.mapM_toArray]
@@ -68,7 +70,7 @@ theorem ltB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {a b : Nat} {a
 /-- **`leWB` holds the bit `x · w ≤ bits`** (`bits < 2^32`). -/
 theorem leWB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {bits x w : Nat} {xv wv : USize}
     (hx : rs[x]? = some (.size xv)) (hw : rs[w]? = some (.size wv)) (hbits : bits < 2 ^ 32) :
-    Builds abiOf fg fg (do let r ← leWB bits w x; Pure.pure #[r]) rs
+    Builds abiOf I fg fg (do let r ← leWB bits w x; Pure.pure #[r]) rs
       #[.bit (decide (xv.toNat * wv.toNat ≤ bits))] := by
   have hv : (if decide (wv = 0) then Val.bit true else
       (if decide (bits.toUSize / wv < xv) then Val.bit false else Val.bit true)) =
@@ -112,7 +114,7 @@ theorem leWB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {bits x w : N
 theorem bitsWinB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {bits T na g w : Nat} {Tv nav gv wv : USize}
     (hT : rs[T]? = some (.size Tv)) (hna : rs[na]? = some (.size nav)) (hg : rs[g]? = some (.size gv))
     (hw : rs[w]? = some (.size wv)) (hbits : bits < 2 ^ 32) (h64 : System.Platform.numBits = 64) :
-    Builds abiOf fg fg (do let r ← bitsWinB bits T na g w; Pure.pure #[r]) rs
+    Builds abiOf I fg fg (do let r ← bitsWinB bits T na g w; Pure.pure #[r]) rs
       #[.bit (Tab.bitsWin bits Tv.toNat nav.toNat gv.toNat wv.toNat)] := by
   have hs2 : USize.size = 2 ^ 64 := by simp [USize.size, h64]
   have hrb : Tab.rowBits.toUSize.toNat = 64 := by
@@ -165,7 +167,7 @@ theorem bitsWinB_builds {fg : Array Fun × Array Fun} {rs : Array Val} {bits T n
 
 /-! ### `Grows`, `Typed`, `Runs` of `leWB` and `bitsWinB` (what `compSelB`'s plan-function build needs) -/
 
-theorem Grows.leWB (bits w x : Nat) : Grows (leWB bits w x) := by
+theorem Grows.leWB (bits w x : Nat) : Grows I (leWB bits w x) := by
   unfold Plan.leWB
   exact (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => Grows.ite1 (Grows.lit _)
     ((Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
@@ -179,13 +181,13 @@ theorem Typed.leWB {m : Nat} {bits w x : Nat} (hw : m ≤ w) (hx : m ≤ x) : Ty
       fun q hq => (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
       fun c2 hc2 => Typed.ite1 hc2 (Typed.lit _) (Typed.lit _))
 
-theorem Runs.leWB (bits w x : Nat) : Runs (fun _ => True) (leWB bits w x) := by
+theorem Runs.leWB (bits w x : Nat) : Runs I (fun _ => True) (leWB bits w x) := by
   unfold Plan.leWB
   exact (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => Runs.ite1 (Runs.lit _)
     ((Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
       Runs.ite1 (Runs.lit _) (Runs.lit _))
 
-theorem Grows.bitsWinB (bits T na g w : Nat) : Grows (bitsWinB bits T na g w) := by
+theorem Grows.bitsWinB (bits T na g w : Nat) : Grows I (bitsWinB bits T na g w) := by
   rw [bitsWinB_eq]
   by_cases hb : bits < 2 ^ 32
   · simp [hb]
@@ -211,7 +213,7 @@ theorem Typed.bitsWinB {m : Nat} {bits T na g w : Nat} (hT : m ≤ T) (hna : m �
     exact Typed.throw _
 
 theorem Runs.bitsWinB {bits : Nat} (hb : bits < 2 ^ 32) (T na g w : Nat) :
-    Runs (fun _ => True) (bitsWinB bits T na g w) := by
+    Runs I (fun _ => True) (bitsWinB bits T na g w) := by
   rw [bitsWinB_eq]
   simp [hb]
   exact (Runs.leWB _ _ _).bind fun _ _ => Runs.andB ((Runs.leWB _ _ _).bind fun _ _ => Runs.andB
