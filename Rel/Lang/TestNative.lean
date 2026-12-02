@@ -175,7 +175,7 @@ def arithOut (dir : String) : Bld Unit := do
 
 -- the kept rows are those of `arith`: `5+1`, `7+2`, `-3+4` (the null and the overflow out); decoded here, in the test
 #eval show IO Unit from do
-  let (rs, is, _, fs, gs) ← IO.ofExcept (arithIn.run (#[], 0, #[], #[]))
+  let (rs, is, _, fs, gs, _) ← IO.ofExcept (arithIn.run (#[], 0, #[], #[], fun _ => pure none))
   let (vs, _) ← IO.ofExcept (({ funs := fs, globals := gs, main := is.toList } : Plan).run abiOf)
   let col (i : Nat) : List UInt64 := match rs[i]?.bind (vs[·]?) |>.bind (Reg.get? (α := Enc)) with
     | some e => (Enc.raw .i64 3 e).toList | none => []
