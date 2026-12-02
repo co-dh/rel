@@ -375,7 +375,8 @@ def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
       s.1 = true ∧ PlanOk σ .none e ∧ PlanOk σ (S.dem σ.dem [], false, false) S ∧
         FoldBranchOk E V false (fun P el => do compTB (← pairB (.arr E) E V el P) (tabB σ · S) (S.dem σ.dem []))
   | σ, s, _, _, .call ks c cv os b =>
-      if ks.isEmpty && c.slot?.isSome then BldOk (nodeB σ · (.call ks c cv os b)) s else PlanOk [] s b
+      -- a shared call reads its slot's closed build, made in the context `{}` whatever `s` is
+      if ks.isEmpty && c.slot?.isSome then PlanOk [] .none b else PlanOk [] s b
   | σ, s, _, _, t => BldOk (nodeB σ · t) s
 
 /-- **A term's plan is sound**: its node grows the state and is typed where the variables' builders are, and there
