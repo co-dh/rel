@@ -773,10 +773,10 @@ theorem injConvB_builds_of {A B C : Obj} {s : Bool} {nv : USize} {Xv : Vals (.su
         U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
         ∃ fg', Builds abiOf I fg2 fg' (kk' U) Rn out') →
       ∃ fg', Builds abiOf I fg fg' (injConvBody A B s n' X' >>= kk') rs' out')
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
       GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf C U.val →
-      U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
-      ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
+      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (injConvB A B s n X >>= kk) rs out := by
   unfold injConvB
   refine funV1_builds (P := fun U => ColsOf (.sum A B) U.key ∧ ColsOf C U.val)
@@ -801,7 +801,7 @@ theorem injConvB_builds_of {A B C : Obj} {s : Bool} {nv : USize} {Xv : Vals (.su
       fun fg2 U Rn _ _ _ _ hk hv hr => ⟨fg2, Builds.answerRegs ⟨hk, hv⟩ (tabsRegs_eq _) fun _ =>
         reads_of (by simpa using hr)⟩
   · intro fg2 V ys he hf ho ⟨hk, hv⟩ hr
-    exact hkk fg2 V (rs ++ ys) (fun h => get_app h) he hf ho hk hv (by simpa using hr)
+    exact hkk fg2 V ys he hf ho hk hv (by simpa using hr)
 
 /-- **`injConvB … true` in a non-band sum builds `Tab.inrConv`**: `injConvBody_inr_builds` inside the plan function. -/
 theorem injConvB_inr_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} {Xv : Vals (.sum A B) nv}
@@ -812,10 +812,10 @@ theorem injConvB_inr_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
     (hW : ∀ tag xa xb K sel, Xv.view = .gen hb tag xa xb → whereCol nv tag.enc = .ok (K, sel) →
       WhereAgree nv K tag.enc sel)
     (hcan : ∀ P : Tab (.sum A B) B, Tab.inrConv Xv = P.canon → CanPre P) (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
       GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf B U.val →
-      U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
-      ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
+      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (injConvB A B true n X >>= kk) rs out :=
   injConvB_builds_of hX hn hx hfo (fun _ _ _ _ _ hX' hn' hx' hkk' =>
     injConvBody_inr_builds hb h63 hR hX' hn' hx' hW hcan hfo hkk') hkk
@@ -829,10 +829,10 @@ theorem injConvB_inl_builds {A B : Obj} (hb : Obj.band A B = none) {nv : USize} 
     (hW : ∀ tag xa xb bits K sel, Xv.view = .gen hb tag xa xb → colMap .not nv tag.enc tag.enc = .ok bits →
       whereCol nv bits = .ok (K, sel) → WhereAgree nv K bits sel)
     (hcan : ∀ P : Tab (.sum A B) A, Tab.inlConv Xv = P.canon → CanPre P) (hfo : Ordered fg.1)
-    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
       GExt I fg.2 fg2.2 → Ordered fg2.1 → ColsOf (.sum A B) U.key → ColsOf A U.val →
-      U.regs.mapM (fun i => Rn[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
-      ∃ fg', Builds abiOf I fg2 fg' (kk U) Rn out) :
+      U.regs.mapM (fun i => (rs ++ ys)[i]?) = some (.size R.n :: (R.key.regVals ++ R.val.regVals)) →
+      ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (injConvB A B false n X >>= kk) rs out :=
   injConvB_builds_of hX hn hx hfo (fun _ _ _ _ _ hX' hn' hx' hkk' =>
     injConvBody_inl_builds hb h63 hR hX' hn' hx' hW hcan hfo hkk') hkk
