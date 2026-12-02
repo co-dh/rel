@@ -122,6 +122,7 @@ def showEl (objs : Objs) (item : Bool) : OTy → (A : Obj) → A.El → String
   | .set a, .set A, s => Tup.render item (.set (s.1.map fun x => .leaf (showEl objs true a A x)))
   | .fix f, .fix F, ⟨l, _⟩ => (showTree F.Sh.2 (fun r ks => showSh objs item f F r ks) l.length l).1
   | .fix f, .arr A, xs => showList objs f A xs
+  | .fix f, .nonEmpty A, xs => showList objs f A xs.1
   | _, _, _ => "?"
 /-- The shape row `x` of `F` printed like an element of `F(1)`, its `X` places replaced by the texts `ks`
     (each product splits them by its left row's count); `item` as in `showEl`. -/

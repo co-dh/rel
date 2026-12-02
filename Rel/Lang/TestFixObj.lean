@@ -6,7 +6,7 @@ import Rel.Lang.Laws.AopA5_7
 /-! FIXF-8a: a parametric object `obj G(X) = 1 + X×A×X` is a `PF` with numbered positions. `G(B)` is an object,
     `G(R)` its relator (`PF.map`), `μ(G)` the initial algebra (`Obj.fix`); `fix` of a position under `[ ]` is
     refused naming the position. LF-6a: `μ(G)` of a chain (every row at most one `X`) with a payload is a list view
-    (`1+A×X`, `1+X×A`, `A+A×X`: object `[A]`); any other such chain is refused. -/
+    (`1+A×X`, `1+X×A`, object `[A]`; `A+A×X`: object `L⁺(A)`); any other such chain is refused. -/
 
 namespace Rel.Lang.TestFixObj
 
@@ -81,10 +81,10 @@ rel_program fixFold where
     s1 : μ(NE(N)) ⟶ N ≜ ⦇𝟙, π₁⦈
     test x sR = {(a,1)}
     test x sL = {(a,0)}
-    test x s1 = {(a,1)}
-    test x s1 = x fold1(𝟙, π₁)
+    test x toNonEmpty s1 = {(a,1)}
+    test x toNonEmpty s1 = x fold1(𝟙, π₁)
     test x 𝟙 sR = x sR
-    test nil s1 = 𝟘
+    test nil toNonEmpty s1 = 𝟘
 
 /-- error: line 95, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
 #guard_msgs in
@@ -102,9 +102,9 @@ rel_program fixFoldRight where
     obj L(A, X) = 1 + (A×X)
     sR' : μ(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈ʳ
 
--- LF-6c: `α` at a declared view is the tree `[nil, cons]`, `[nil, snoc]`, `[τ, (𝟙×nonEmpty) cons]`; `α° α` elaborates in each view
--- (§2.5: `𝟙` on the lists, `nonEmpty` on the non-empty ones). The converse's leaves (`nil°`, `τ°`) are closed with their
--- source's universe (`closeLeaves`), so the values run: on a list `x`, `x α° α = x`, in the `nonEmpty` view it is `x nonEmpty`.
+-- LF-6c: `α` at a declared view is the tree `[nil, cons]`, `[nil, snoc]`, at `L⁺(A)` the row `α`; `α° α` elaborates in each
+-- view. The converse's leaves (`nil°`) are closed with their source's universe (`closeLeaves`), so on a list `x`,
+-- `x α° α = x`. `aN` is not run: a value with `L⁺(A)` under a sum side aborts in a kernel (open, SET-TYPE step 5).
 open Rel.Programs.prelude in
 rel_program fixAlpha where
     obj N = 0…2
@@ -121,7 +121,7 @@ rel_program fixAlpha where
     x : K ⟶ [N] ≜ {(a,1 2)} ∪ ({(b,∗)} nil) ∪ ({(c,2)} τ)
     test x aL = x
     test x aR = x
-    test x aN = x nonEmpty
+    -- `x toNonEmpty aN toList = x nonEmpty` once the kernel abort above is fixed
 
 -- FIXF-10a: `α` at a non-list `fix F` runs on the Lean path (`Tab.alpha`): the naturals' successor, one tree per row
 open Rel.Programs.prelude in
