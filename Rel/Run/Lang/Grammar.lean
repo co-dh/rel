@@ -495,6 +495,7 @@ partial def prim (s : Syntax) : C (List Lang.Expr) := do
   | ``rList => do
     -- `⟨R₁, ⟨…, Rₙ τ⟩cons⟩cons`: `cons` the list's own algebra, the terms the text reads as
     let τ ← atomOf s p "τ" none none none
+    let τ := τ ++ [.op p (.prim elemsRow.sym) [] []]
     let cons ← atomOf s p "cons" none none none
     let rec nest : List Lang.Expr → Lang.Expr
       | [] => seq τ

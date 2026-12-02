@@ -23,12 +23,8 @@ rel_program cylinderList where
     obj L⁺(A) = μ(F(A))
     obj N(A) = [A] -- n-tuple of A
     N(S : A ⟶ B) : N A ⟶ N B ≜ L(S)                              -- its relator, the list map
-    -- The built-in set type has no prelude relator.
-    P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
-
     collect : [A] ⟶ P(A) ≜ setify elems°
     moves : N A ⟶ P N A ≜ Λ(up ∪ 𝟙 ∪ down) elems°                          -- NA ⟶ PNA, p.180: the set {up x, x, down x}
-    union : P P A ⟶ P A ≜ Λ(∋(P(P(A))) ∋(P(A))) elems°    -- PPX ⟶ PX
     trans : P N A ⟶ N P A ≜ elems ⦇nil, e ∪ ((𝟙 − dom(e)) zip N((elems×𝟙) snoc collect))⦈ where e ≜ (nil°×𝟙) π₂ N(τ elems°)   -- PNA ⟶ NPA, p.180: component k = the set of k-th components; the first row starts the columns
     zipF : F(N A, N B) ⟶ N F(A,B) ≜ [N(inl), zip N(inr)]          -- F(NA,NB) ⟶ N F(A,B), p.181, `zip = 𝟙 + zip'`
     cp : F(A, P B) ⟶ P F(A,B) ≜ Λ(F(𝟙,∋(P(B)))) elems°    -- Λ(F(𝟙,∋)), p.126, 181
@@ -87,29 +83,6 @@ rel_program cylinderList where
       N(𝟙)
         = := Lid
       𝟙
-    theorem pComp(R : A ⟶ B, S : B ⟶ D) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
-    theorem pMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then P(R) ⊑ P(S) := calc
-      P(R)
-        := ≜ P
-      (∋(P(A)) R)/∋(P(B)) ∩ ((∋(P(B)) R°)/∋(P(A)))°
-        ⊑ := compMono(∋(P(A)), R, S)
-      (∋(P(A)) S)/∋(P(B)) ∩ ((∋(P(B)) R°)/∋(P(A)))°
-        ⊑ := recipMono(R, S)
-      (∋(P(A)) S)/∋(P(B)) ∩ ((∋(P(B)) S°)/∋(P(A)))°
-        := ≜ P
-      P(S)
-    theorem pId : P(𝟙) = 𝟙 by Rel.Lang.Tm.pId_den
-    theorem pConv(R : A ⟶ B) : P(R°) = P(R)° := calc
-      P(R°)
-        := ≜ P
-      (∋(P(B)) R°)/∋(P(A)) ∩ ((∋(P(A)) R)/∋(P(B)))°
-        = := meetComm((∋(P(B)) R°)/∋(P(A)), ((∋(P(A)) R)/∋(P(B)))°)
-      ((∋(P(A)) R)/∋(P(B)))° ∩ ((∋(P(B)) R°)/∋(P(A)))
-        = := recipMeetConv((∋(P(A)) R)/∋(P(B)), (∋(P(B)) R°)/∋(P(A)))
-      ((∋(P(A)) R)/∋(P(B)) ∩ ((∋(P(B)) R°)/∋(P(A)))°)°
-        := ≜ P
-      P(R)°
-
     -- `movesLax` by `lamLax` at `G = N(S)`, `φ = ψ = up ∪ 𝟙 ∪ down`: its premises from `listFix`'s `upLax`, `downLax`
     theorem movesTotal : dom((Λ(up ∪ 𝟙 ∪ down) elems°)) = 𝟙 by Rel.Lang.Tm.movesTotal_den
     theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den

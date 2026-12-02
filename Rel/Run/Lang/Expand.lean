@@ -69,9 +69,14 @@ def useDef (c : Lean.Name) (imported : Bool) (d : Def) : Def :=
       -- a prelude definition with a row of its own runs as that row's constant
       -- given relations, not families, as its parameters are
       let rels := as.filterMap fun | .rel a s _ => some (a, s) | _ => none
+      if c == `Rel.Programs.prelude.P then
+        if let ([.rel f _ _], .rel body s t) := (as, r) then
+          return .rel (.power f (if imported then body.at p else body)) s t
       match c, r, row with
       | _, .rel q s t, some x =>
         if rels.length == as.length && as.length == x.sig.1.length then
+          if let (.set a, .list _) := (zonk (← Lean.getMCtx) t, x.sig.2.2) then
+            return .rel (.comp (.prim x [] s (.arr a) none) (.unelems a)) s t
           pure (.rel (.prim x ((x.sig.1.zip rels).map fun ((_, f), (a, s')) => x.pass p f a s') s t
             -- `build` reads the definition only for a row with `num` variables (O3), so no other keeps (and re-positions) it
             (if x.num.isEmpty then none else some (if imported then q.at p else q))) s t)
@@ -722,7 +727,6 @@ def citationArgs (env : Env) (p : Pos) (r : Arg) (sig? : Option ThmSig) (xs : Li
   -- objects still open are matched against the rewritten part (`certifyCalc`'s `opens`).
   let args ← (xs.zip sig.params).mapM fun (x, a, b) => do
     let arg ← elabE env none x
-    settleMems x.pos arg.plain.1
     let (_, s, t) := arg.plain
     if let some a := a then unify x.pos "the cited argument's source" s (inst a)
     if let some b := b then unify x.pos "the cited argument's target" t (inst b)
@@ -755,7 +759,7 @@ def theoremChecks (env : Env) (p : Pos) (n : String) (ps : List Param) (e f : Ex
       let t ← elabE env' none x
       unifySides q r t
       -- the citation fills objects the step left open from its own type: a `∋` the step has is settled first
-      settleMems q t.plain.1
+      settleMems q [t.plain.1] false
       let (args, os) ← if xs.isEmpty then pure ([], []) else citationArgs env' q t sig xs
       pure (q, x, t, xs.zip args, os)
     let terms := r :: s :: premises.flatMap (fun (x, y) => [x, y]) ++

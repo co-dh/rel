@@ -466,7 +466,7 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
         · exact ⟨.inr ⟨m, .inr ⟨hw, hm⟩, hu⟩, hwy⟩
   -- the guests of `a` and a best party
   have hset : Prim.den (rowOf "setify") (.arr .long) (.arr .long) [] = lamDen (memDen (A := .long)) := by
-    funext xs zs; exact propext (Tm.setifyDef_row ρ xs zs).symm
+    exact Prim.den_setify
   refine Core.Rel.le_iff.2 fun a ys h => ?_
   obtain ⟨he, L, hLam, hys⟩ := (uniComp_den U ρ _ a ys).1 h
   have hLm : ∀ y, y ∈ L ↔ G a y := fun y => (((lamDen_iff _ _ _).1 hLam).2 y).trans (hGd a y)

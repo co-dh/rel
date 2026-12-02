@@ -1,6 +1,8 @@
-import Rel.Lang.Laws.Elems
-import Rel.Lang.Laws.Eunion
-import Rel.Lang.Laws.Lambek
+module
+public import Rel.Lang.Laws.Elems
+public import Rel.Lang.Laws.Lambek
+
+@[expose] public section
 
 /-! `pMap` (`doc/set-type.zh.typ` §5, U1): on sets, `∋ = elems ∋`, the Egli-Milner relator
     `P(f) = (∋ f)/∋ ∩ ((∋ f°)/∋)°` of a map `f` is its existential image `E(f) = elems Λ(∋ f) elems°`, which runs.

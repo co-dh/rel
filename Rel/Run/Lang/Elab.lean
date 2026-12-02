@@ -488,6 +488,8 @@ inductive Pre
   | pair (p q : Pre)
   | prod (p q : Pre)
   | lam (p : Pre)
+  /-- A resolved power-relator call and its argument, for the map fusion in execution. -/
+  | power (arg body : Pre)
   | nil (a b : OTy)
   /-- `∋ : s ⟶ b`, read from its source `s` in `build` once the context settled it (`settleMem`): on `P(b)` the
       relator's `elems ∋` (`elemsDen_memDen`), else the array's. -/
@@ -553,11 +555,26 @@ def Pre.rdivWhole (pos : Pos) (r s : Pre) (a b : OTy) : Pre :=
 def Pre.symDiv (pos : Pos) (r s : Pre) (a b : OTy) : Pre :=
   .meet (.rdivWhole pos r s a b) (.conv (.rdivWhole pos s r b a))
 
-/-- `q r` as a composition; `(𝟙÷∋)E(X)` builds the node `Λ(X)` did (`lamDen_id_EDen`). `(S÷∋)E(T) = Λ(S T)` needs
-    `Λ(S)` to have an array at every point (`lamDen_absorb`), which the source's objects decide, so it is not here. -/
-def Pre.compFuse : Pre → Pre → Pre
-  | .lam (.id _), .lam (.comp (.mem _ _) x) => .lam x
-  | q, r => .comp q r
+/-- The ascending enumeration of a finite set and its partial inverse. -/
+def Pre.elems (b : OTy) : Pre := .prim elemsRow [] (.set b) (.arr b) none
+def Pre.unelems (b : OTy) : Pre := .prim unelemsRow [] (.arr b) (.set b) none
+
+/-- Read the last set-valued abstraction in a composition as its ascending list
+    (`Tm.lam_elems_den`). Preserve the association of the preceding factors. -/
+def Pre.lamList? : Pre → Option Pre
+  | .comp q (.prim r [] _ _ none) =>
+    let sorted := match q with
+      | .lam _ => true
+      | .prim row [] _ _ _ => row.prelude == some `Rel.Programs.prelude.τ || row.prelude == some `Rel.Programs.prelude.setify
+      | _ => false
+    if r.sym == unelemsRow.sym && sorted then some q else none
+  | .comp q r => (Pre.comp q) <$> r.lamList?
+  | _ => none
+
+def Pre.compFuse (q r : Pre) : Pre :=
+  match r with
+  | .prim row [] _ _ none => if row.sym == elemsRow.sym then q.lamList?.getD (.comp q r) else .comp q r
+  | _ => .comp q r
 
 /-- `[R,S] : a + b ⟶ _` is its definition `inl°R ∪ inr°S` (architecture §1, §7), not a node of its own: each part
     runs on the values of its summand in demand (`Tab.inlConv`), and is covered by the laws of `∪`, `≫` and the rows. -/
@@ -738,6 +755,7 @@ def Pre.traverse {m : Type → Type} [Monad m] (fp : Pos → m Pos) (f : Option 
   | .rdiv q x y a b => return .rdiv (← fp q) (← mo x) (← f (some (.anti "the right operand of /")) y) a b
   | .pair x y => return .pair (← mo x) (← mo y)
   | .prod x y => return .prod (← mo x) (← mo y)
+  | .power x b => return .power (← f none x) (← mo b)
   | .lam x => return .lam (← f (some (.not "Λ")) x)
   | .prim r xs s t q => return .prim r (← xs.mapM (f (some (if r.mono then .mono else .not r.sym)))) s t (← q.mapM (f none))
   | .succ q n => return .succ (← fp q) n
@@ -1311,6 +1329,9 @@ def lComp : Pre × OTy × OTy → Pre × OTy × OTy → M (Pre × OTy × OTy)
 def lThen : Pre × OTy × OTy → Pre × OTy × OTy → M (Pre × OTy × OTy)
   | (F, a, b), (C, s, t) => do
     unifyC p "the middle object of a composition" s b
+    if let (.comp keys (.pair src values), .prim row [] _ _ none) := (F, C) then
+      if row.sym == elemsRow.sym then
+        if let some l := values.lamList? then return (.comp keys (.pair src l), a, t)
     pure (thenSh a b F C, a, t)
 
 def lConv : Pre × OTy × OTy → Pre × OTy × OTy
@@ -1426,14 +1447,22 @@ def settleMem (p : Pos) (what : String) (s b : OTy) : M Unit := do
   | .mv _ => pure ()
   | _ => unifyC p what s (.arr b)
 
-/-- Each `∋` in `x` tied to its source (`settleMem`), one no context fixed read as the array's `[b]`: where `x` is
-    complete (`settleOpen`), or passed to a definition, whose parameter's type decides whether it is lifted (§e). -/
-def settleMems (p : Pos) (x : Pre) : M Unit :=
-  x.openSrcs.forM fun
-    | (s, some b) => do
-      if let .mv _ := zonk (← Lean.getMCtx) s then unify p "the source of ∋, [A]" s (.arr b)
+/-- Propagate known container types through all memberships before defaulting any
+    open source. The source of a later membership may be an earlier one's element. -/
+def settleMems (p : Pos) (xs : List Pre) (defaults : Bool) : M Unit := do
+  let pending := (xs.flatMap Pre.openSrcs).filterMap fun (s, b) => b.map (s, ·)
+  let rec propagate (ms : List (OTy × OTy)) (fuel : Nat) : M Unit := do
+    let mut openMems := []
+    for (s, b) in ms do
+      if zonk (← Lean.getMCtx) s matches .mv _ then openMems := (s, b) :: openMems
       else settleMem p "the source of ∋, [A] or P(A)" s b
-    | _ => pure ()
+    if openMems.isEmpty then return
+    if openMems.length < ms.length then
+      if let n + 1 := fuel then return ← propagate openMems.reverse n
+    if defaults then
+      for (s, b) in openMems do
+        unifyC p "the source of ∋, [A]" s (.arr b)
+  propagate pending pending.length
 
 /-- A constant: fresh objects for its type, the explicit ones `(A,B)` unified with source and target; `df` the
     prelude's order test of an order at its object (`cmpTest`). -/
@@ -1649,8 +1678,8 @@ partial def settleLit (objs : Objs) (ns : List (OTy × String × (QAtomicType �
     made it `P(b)` (`settleMem`), before the literals, which it may fix; a literal's open object is settled by its
     words and the number verbs at it (`settleLit`). -/
 def settleOpen (env : Env) (p : Pos) (xs : List Pre) : M Unit := do
+  settleMems p xs true
   xs.forM fun x => do
-    settleMems p x
     x.openSrcs.forM fun (a, b?) => do
       if let (.mv _, none) := (zonk (← Lean.getMCtx) a, b?) then unify p "nil's source" a env.one
   let ns := xs.flatMap (·.nums (← Lean.getMCtx))
@@ -1679,15 +1708,13 @@ def powerL (I : OTy) (p : Pos) (q : Pre) (s t : OTy) : Arg :=
   let (r, a, b) := lLam I (some (.top p I s none)) (q, s, t)
   .fam r I a b
 
-/-- The existential image `E(R) ≜ (∋R)÷∋` on a plain relation. -/
-def existsImage (q : Pre) (s : OTy) : Pre :=
-  .lam (.comp (.mem (.arr s) s) q)
-
-/-- The primitive `Λ(R) ≜ (𝟙÷∋)E(R)`. Absorb the singleton before lifting a family, since the intermediate
-    array object has no universe. -/
+/-- `Λ(R)` collects the finite image as a set. In a family only the value
+    component is collected, and the key is carried through. -/
 def singletonImage (p : Pos) : Arg → Arg
-  | .rel q s t => .rel (Pre.compFuse (.lam (.id s)) (existsImage q s)) s (.arr t)
-  | .fam q I s t => powerL I p q s t
+  | .rel q s t => .rel (.comp (.lam q) (.unelems t)) s (.set t)
+  | .fam q I s t =>
+    let r := keyed I q s t
+    .fam (.comp (.pair (.id I) (.top p I s none)) (.pair (.outr I s) (.comp (.lam r) (.unelems t)))) I s (.set t)
 
 /-- A builtin applied to relations, every argument one relation. -/
 def applied (env : Env) (p : Pos) (o : Op) (as : List (Pre × OTy × OTy)) : M Arg := do
@@ -1696,7 +1723,7 @@ def applied (env : Env) (p : Pos) (o : Op) (as : List (Pre × OTy × OTy)) : M A
   | [(q, s, t)] => do
     match o with
     | .lam => pure (singletonImage p (.rel q s t))
-    | .E => pure (.rel (existsImage q s) (.arr s) (.arr t))
+    | .E => pure (singletonImage p (.rel (.comp (.mem (.set s) s) q) (.set s) t))
     | _ => throw ⟨p, s!"{o.sym} takes {(Op.table.find? (·.2.1 == o)).map (·.2.2) |>.getD 0} arguments, found 1"⟩
   | as => throw ⟨p, s!"{o.sym}: wrong number of arguments, found {as.length}"⟩
 
@@ -1719,7 +1746,10 @@ def appliedL (I : OTy) (p : Pos) (o : Op) (as : List Arg) : M Arg := do
   let fs ← as.mapM (famOf I p)
   if let (.lam, [(q, s, t)]) := (o, fs) then return singletonImage p (.fam q I s t)
   let r ← match o, fs with
-    | .E, [R] => do let b ← fresh; pure (lLam I none (← lComp I p (liftConst I p (.mem (.arr b) b) (.arr b) b) R))
+    | .E, [R] => do
+      let b := R.2.1
+      let (v, a, t) ← lComp I p (liftConst I p (.mem (.set b) b) (.set b) b) R
+      pure (.comp (.pair (.id I) (.comp v (.outl a t))) (.pair (.outr I a) (.comp (.lam (keyed I v a t)) (.unelems t))), a, .set t)
     | o, _ => notLiftable p s!"{o.sym}( )"
   pure (.fam r.1 I r.2.1 r.2.2)
 
@@ -1992,6 +2022,11 @@ def alphaView (env : Env) (p : Pos) (v : ListView) : M Arg := do
     | none => throw ⟨p, "α on μ(…) needs the prelude; open Rel.Programs.prelude"⟩
   let cons := (← constant env p (.prim "cons") []).plain
   let (a, sa, ta) ← name (if v == .ne then "τ" else "nil")
+  let (a, ta) ← if v == .ne then do
+    let e ← fresh
+    unify p "the target of the singleton" ta (.set e)
+    pure (Pre.compFuse a (.elems e), OTy.arr e)
+    else pure (a, ta)
   let (b, sb, tb) ← match v with
     | .cons => pure cons
     | .snoc => name "snoc"
@@ -2352,7 +2387,7 @@ end
     `nil`'s open object is left to `settleOpen`; a `check` is no definition, so an object open there is refused. -/
 def generalise (n : String) (p : Pos) (k : Nat) (keep : List OTy) (x : Pre) : M Unit := do
   let mc ← Lean.getMCtx
-  let held := (keep ++ x.openSrcs.map (·.1) ++ x.lits.flatMap fun (_, a, b, _) => [a, b]).flatMap fun o => (zonk mc o).mvs
+  let held := (keep ++ x.openSrcs.flatMap (fun (s, b) => s :: b.toList) ++ x.lits.flatMap fun (_, a, b, _) => [a, b]).flatMap fun o => (zonk mc o).mvs
   let made := ((← get).made.takeWhile fun m => (mc.findDecl? m).all (·.index ≥ k)).filterMap fun m =>
     (mc.findDecl? m).map (m, ·)
   let own := made.filter fun (m, d) => !mc.eAssignment.contains m && d.type == .const ``Obj [] && !held.contains m
@@ -2596,7 +2631,7 @@ def mkDef (env : Env) (n : String) (dp : Pos) (ps : List Param) (body : Body) (t
   tys := ps.map (·.ty)
   apply p args := do
     let k := (← Lean.getMCtx).mvarCounter
-    args.forM (settleMems p ·.plain.1)
+    settleMems p (args.map (·.plain.1)) false
     -- one instantiation of the object variables per use, shared by the parameters left to right (§e)
     let (bs, vs) ← (ps.zip args).foldlM (fun (bs, vs) (P, a) => do
       let (b, j, vs) ← bind env p P a vs; pure (bs ++ [(b, j)], vs)) ([], [])
@@ -2634,6 +2669,7 @@ def mkDef (env : Env) (n : String) (dp : Pos) (ps : List Param) (body : Body) (t
       let (d, _) ← lSame p Pre.diff R S
       pure (.rel (.diff (.id I) (.dom d)) I I)
     let keep := vs.map (·.2) ++ (r :: args).flatMap fun | .rel _ s t => [s, t] | .fam _ i s t => [i, s, t]
+    settleMems p [r.plain.1] false
     generalise n p k keep r.plain.1
     -- a literal written in this body (`Pre.lits`' last part, not one an argument brings) whose open object no use
     -- reaches is read against the objects the definition sees (`settleLit`), as the body's other names are: the
@@ -3169,6 +3205,13 @@ def build (δ : Dem) : Pre → Except Err Res
     | _, _ => onDemand
   | .prod p q => do
     let ⟨A, B, t⟩ ← build δ p; let ⟨C, D, u⟩ ← build δ q; pure ⟨.prod A C, .prod B D, t.prod u⟩
+  | .power x body => do
+    if !den then
+      if let .ok ⟨A, B, f⟩ := build δ x then
+        if f.isMap then
+          return ⟨.set A, .set B, .comp (.prim elemsRow : Tm (.set A) (.arr A))
+            (.comp (.lam (.comp .mem f)) (.prim unelemsRow))⟩
+    build δ body
   | .lam p => do let ⟨_, _, t⟩ ← build δ p; pure ⟨_, _, .lam t⟩
   | .nil a b => return ⟨_, _, .nil (A := ← toObj objs mc dp a) (B := ← toObj objs mc dp b)⟩
   -- `∋` by its source, settled by now (`settleMem`): at `P(B)` the relator's `elems ∋` (`elemsDen_memDen`)
@@ -3438,7 +3481,7 @@ def test (δ : Dem) (p : Pre) : Except Err Cor :=
   match build δ p with
   | .ok ⟨A, B, t⟩ => pure ⟨A, B, pairTest t⟩
   | .error err => err.user <| match p with
-    | .close _ q _ _ => test δ q
+    | .close _ q _ _ | .power _ q => test δ q
     | .callE _ _ _ _ alt _ _ _ _ => test δ alt
     -- a constant that is a pair test, `τ(c(…)) : A×B ⟶ A×B` (`once`)
     -- a parameter given a pair test δ (`Form`)

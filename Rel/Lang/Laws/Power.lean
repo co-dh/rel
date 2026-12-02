@@ -1,0 +1,278 @@
+module
+public import Rel.Lang.Laws.Elems
+public import Rel.Lang.Laws.PMap
+@[expose] public section
+
+/-! The relator of the finite power object and its prelude laws. -/
+namespace Rel.Lang
+open scoped Rel.Core.Rel
+open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+variable {A B C : Obj}
+
+/-- The Egli-Milner relator on finite sets. -/
+def pDen (S : Core.Rel (Obj.El A) (Obj.El B)) : Core.Rel (Obj.El (.set A)) (Obj.El (.set B)) :=
+  Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S) (elemsDen ≫ memDen) ∩
+    (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S°) (elemsDen ≫ memDen))°
+
+theorem pDen_iff (S : Core.Rel (Obj.El A) (Obj.El B)) (xs ys) :
+    pDen S xs ys ↔ (∀ c ∈ ys.1, ∃ a ∈ xs.1, S a c) ∧ ∀ a ∈ xs.1, ∃ c ∈ ys.1, S a c := by
+  simp only [pDen, Core.Rel.inter_apply, Core.Rel.recip_apply, Core.Rel.rdiv_apply, Core.Rel.comp_apply (elemsDen ≫ memDen),
+    elemsDen_memDen xs, elemsDen_memDen ys]
+
+def Tm.setMem (A : Obj) : Tm (.set A) A := .comp (.prim elemsRow) .mem
+
+def Tm.pBody (S T : Tm A B) : Tm (.set A) (.set B) :=
+  .meet (.rdiv (.comp .id (.comp (Tm.setMem A) S)) (.comp .id (Tm.setMem B)) .id .id)
+    (.conv (.rdiv (.comp .id (.comp (Tm.setMem B) (.conv T))) (.comp .id (Tm.setMem A)) .id .id))
+
+def Tm.pCall (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (S : Tm A B) : Tm (.set A) (.set B) :=
+  .arg (.call [k] c cv os (Tm.pBody (.var k : Tm A B) (.comp .id (.var k)))) S
+
+theorem Tm.pBody_den (ρ : Val) (S T : Tm A B) (hT : T.den ρ = S.den ρ) :
+    (Tm.pBody S T).den ρ = pDen (S.den ρ) := by
+  funext xs ys
+  apply propext
+  rw [pDen_iff]
+  simp only [Tm.pBody, Tm.den, Tm.setMem, Prim.den_elemsRow, hT]
+  constructor
+  · rintro ⟨h1, h2⟩
+    have hA := (rdivDen_iff.1 h1).1
+    have hB := (rdivDen_iff.1 h2).1
+    refine ⟨fun c hc => ?_, fun a ha => ?_⟩
+    · obtain ⟨_, rfl, a, ha, hS⟩ := hA c ⟨ys, rfl, (elemsDen_memDen _ _).2 hc⟩
+      exact ⟨a, (elemsDen_memDen _ _).1 ha, hS⟩
+    · obtain ⟨_, rfl, c, hc, hS⟩ := hB a ⟨xs, rfl, (elemsDen_memDen _ _).2 ha⟩
+      exact ⟨c, (elemsDen_memDen _ _).1 hc, hS⟩
+  · rintro ⟨hA, hB⟩
+    refine ⟨rdivDen_iff.2 ⟨fun c ⟨_, hm, hc⟩ => ?_, .inr ⟨⟨xs, rfl⟩, ⟨ys, rfl⟩⟩⟩,
+      rdivDen_iff.2 ⟨fun a ⟨_, hm, ha⟩ => ?_, .inr ⟨⟨ys, rfl⟩, ⟨xs, rfl⟩⟩⟩⟩
+    · subst hm
+      obtain ⟨a, ha, hS⟩ := hA c ((elemsDen_memDen _ _).1 hc)
+      exact ⟨xs, rfl, a, (elemsDen_memDen _ _).2 ha, hS⟩
+    · subst hm
+      obtain ⟨c, hc, hS⟩ := hB a ((elemsDen_memDen _ _).1 ha)
+      exact ⟨ys, rfl, c, (elemsDen_memDen _ _).2 hc, hS⟩
+
+/-- A call of the program's `P(S)` whose body names its parameter `var k` through any `T` meaning `var k`: the call is
+    `𝟙 S` (`Tm.pCall`) where `P(S)` is called, `S` where its argument is itself a call's parameter. -/
+theorem Tm.pCallAt_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (T : Tm A B)
+    (hT : ∀ ρ, T.den ρ = (Tm.var k : Tm A B).den ρ) (S : Tm A B) :
+    (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm A B) T)) S).den ρ = pDen (S.den ρ) := by
+  simp only [Tm.den, Tm.argDen, Val.args]
+  rw [Tm.pBody_den _ _ _ (hT _)]
+  simp [Tm.den, Val.bind_apply]
+
+theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B) :
+    (Tm.pCall k c cv os S).den ρ = pDen (S.den ρ) :=
+  Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Core.Rel.id_comp]) S
+
+theorem pDen_comp (R : Core.Rel (Obj.El A) (Obj.El B)) (S : Core.Rel (Obj.El B) (Obj.El C)) :
+    pDen (R ≫ S) = pDen R ≫ pDen S := by
+  classical
+  funext xs zs
+  apply propext
+  constructor
+  · intro h
+    obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 h
+    have f : ∀ a : {a // a ∈ xs.1}, ∃ b, R a.1 b ∧ ∃ c ∈ zs.1, S b c := fun ⟨a, ha⟩ => by
+      obtain ⟨c, hc, b, hab, hbc⟩ := h2 a ha; exact ⟨b, hab, c, hc, hbc⟩
+    have g : ∀ c : {c // c ∈ zs.1}, ∃ b, S b c.1 ∧ ∃ a ∈ xs.1, R a b := fun ⟨c, hc⟩ => by
+      obtain ⟨a, ha, b, hab, hbc⟩ := h1 c hc; exact ⟨b, hbc, a, ha, hab⟩
+    let ys := xs.1.attach.map (fun a => Classical.choose (f a)) ++ zs.1.attach.map (fun c => Classical.choose (g c))
+    have hys : ∀ b ∈ ys, (∃ a ∈ xs.1, R a b) ∧ ∃ c ∈ zs.1, S b c := by
+      intro b hb
+      rcases List.mem_append.1 hb with hb | hb
+      · obtain ⟨a, -, rfl⟩ := List.mem_map.1 hb
+        obtain ⟨hab, hc⟩ := Classical.choose_spec (f a)
+        exact ⟨⟨a.1, a.2, hab⟩, hc⟩
+      · obtain ⟨c, -, rfl⟩ := List.mem_map.1 hb
+        obtain ⟨hbc, ha⟩ := Classical.choose_spec (g c)
+        exact ⟨ha, c.1, c.2, hbc⟩
+    obtain ⟨mid, hm⟩ := set_of_list (B := B) ys
+    refine ⟨mid, (pDen_iff _ _ _).2 ⟨fun b hb => (hys b ((hm b).1 hb)).1, fun a ha => ?_⟩,
+      (pDen_iff _ _ _).2 ⟨fun c hc => ?_, fun b hb => (hys b ((hm b).1 hb)).2⟩⟩
+    · exact ⟨_, (hm _).2 (List.mem_append_left _ (List.mem_map.2 ⟨⟨a, ha⟩, List.mem_attach _ _, rfl⟩)),
+        (Classical.choose_spec (f ⟨a, ha⟩)).1⟩
+    · exact ⟨_, (hm _).2 (List.mem_append_right _ (List.mem_map.2 ⟨⟨c, hc⟩, List.mem_attach _ _, rfl⟩)),
+        (Classical.choose_spec (g ⟨c, hc⟩)).1⟩
+  · rintro ⟨ys, hR, hS⟩
+    obtain ⟨r1, r2⟩ := (pDen_iff _ _ _).1 hR
+    obtain ⟨s1, s2⟩ := (pDen_iff _ _ _).1 hS
+    refine (pDen_iff _ _ _).2 ⟨fun c hc => ?_, fun a ha => ?_⟩
+    · obtain ⟨b, hb, hbc⟩ := s1 c hc
+      obtain ⟨a, ha, hab⟩ := r1 b hb
+      exact ⟨a, ha, b, hab, hbc⟩
+    · obtain ⟨b, hb, hab⟩ := r2 a ha
+      obtain ⟨c, hc, hbc⟩ := s2 b hb
+      exact ⟨c, hc, b, hab, hbc⟩
+
+theorem pDen_mono {R S : Core.Rel (Obj.El A) (Obj.El B)} (h : R ⊑ S) : pDen R ⊑ pDen S :=
+  Core.Rel.le_iff.2 fun xs ys hp => by
+    obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 hp
+    exact (pDen_iff _ _ _).2 ⟨fun c hc => let ⟨a, ha, r⟩ := h1 c hc; ⟨a, ha, Core.Rel.le_iff.1 h _ _ r⟩,
+      fun a ha => let ⟨c, hc, r⟩ := h2 a ha; ⟨c, hc, Core.Rel.le_iff.1 h _ _ r⟩⟩
+
+theorem pDen_recip (R : Core.Rel (Obj.El A) (Obj.El B)) : pDen R° = (pDen R)° := by
+  funext ys xs
+  exact propext ((pDen_iff _ _ _).trans (((pDen_iff _ _ _).trans and_comm)).symm)
+
+theorem Tm.pComp_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    Tm.den ρ (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm A C) (.var k)))
+      ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))) =
+    Tm.den ρ ((Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0)).comp (Tm.pBody (Tm.var 1 : Tm B C) (Tm.var 1))) := by
+  rw [Tm.pCallAt_den ρ _ (fun _ => rfl), Tm.den_comp_eq, Tm.den_comp_eq, Tm.pBody_den _ _ _ rfl, Tm.pBody_den _ _ _ rfl]
+  exact pDen_comp _ _
+
+theorem Tm.pMono_den (ρ : Val) (h : Core.Rel.le (Tm.den ρ (Tm.var 0 : Tm A B)) (Tm.den ρ (Tm.var 1 : Tm A B))) :
+    Core.Rel.le (Tm.den ρ (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0)))
+      (Tm.den ρ (Tm.pBody (Tm.var 1 : Tm A B) (Tm.var 1))) := by
+  rw [Tm.pBody_den _ _ _ rfl, Tm.pBody_den _ _ _ rfl]; exact pDen_mono h
+
+theorem Tm.pConv_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    Tm.den ρ (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm B A) (.var k))) (Tm.var 0 : Tm A B).conv) =
+    Tm.den ρ (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0)).conv := by
+  rw [Tm.pCallAt_den ρ _ (fun _ => rfl)]
+  show pDen (Tm.den ρ (Tm.var 0 : Tm A B))° = (Tm.den ρ (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0)))°
+  rw [Tm.pBody_den _ _ _ rfl]; exact pDen_recip _
+
+
+theorem Tm.pId_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    (Tm.pCall k c cv os (Tm.id : Tm A A)).den ρ = Tm.id.den ρ := by
+  rw [Tm.pCall_den]
+  apply Core.Rel.ext
+  intro s t
+  rw [pDen_iff]
+  change _ ↔ s = t
+  rw [set_ext]
+  constructor
+  · intro h b
+    exact ⟨fun hb => by obtain ⟨c, hc, rfl⟩ := h.2 b hb; exact hc,
+      fun hb => by obtain ⟨a, ha, rfl⟩ := h.1 b hb; exact ha⟩
+  · intro h
+    exact ⟨fun c hc => ⟨c, (h c).2 hc, rfl⟩, fun a ha => ⟨a, (h a).1 ha, rfl⟩⟩
+
+def Tm.toSet (R : Tm A (.arr B)) : Tm A (.set B) :=
+  .comp R (.prim unelemsRow)
+
+def Tm.fromSet (R : Tm (.arr A) B) : Tm (.set A) B :=
+  .comp (.prim elemsRow) R
+
+theorem Prim.den_unelemsRow {B : Obj} : Prim.den unelemsRow (.arr B) (.set B) [] = elemsDen° := by
+  have ho : unelemsRow.objs (.arr B) (.set B) [] = some [B] := by
+    simp [Prim.objs, Option.orElse, unelemsRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == unelemsRow.sym) = some ⟨RowCode.unelems, fun _ _ => elemsDen°⟩ := rfl
+  unfold Prim.den
+  simp only [List.map_nil]
+  rw [hf, ho]
+  dsimp only
+  rw [dif_pos ⟨rfl, rfl⟩]
+  rfl
+
+theorem Tm.toSet_iff (ρ : Val) (R : Tm A (.arr B)) (a : A.El) (s : (Obj.set B).El) :
+    (R.toSet).den ρ a s ↔ R.den ρ a s.1 := by
+  simp only [Tm.toSet, Tm.den]
+  rw [Prim.den_unelemsRow]
+  exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun h => ⟨_, h, rfl⟩⟩
+
+theorem Tm.fromSet_iff (ρ : Val) (R : Tm (.arr A) B) (s : (Obj.set A).El) (b : B.El) :
+    (R.fromSet).den ρ s b ↔ R.den ρ s.1 b := by
+  simp only [Tm.fromSet, Tm.den, Prim.den_elemsRow]
+  exact ⟨fun ⟨_, e, h⟩ => e ▸ h, fun h => ⟨_, rfl, h⟩⟩
+
+theorem Tm.setMem_iff (ρ : Val) (s : (Obj.set B).El) (b : B.El) :
+    (Tm.setMem B).den ρ s b ↔ b ∈ s.1 := by
+  simp only [Tm.setMem, Tm.den, Prim.den_elemsRow]
+  exact elemsDen_memDen s b
+
+/-- The abstraction and existential image on finite sets, as elaborated. -/
+def Tm.setLam (R : Tm A B) := R.lam.toSet
+def Tm.setImage (R : Tm A B) := ((Tm.setMem A).comp R).setLam
+
+theorem Tm.setLam_iff (ρ : Val) (R : Tm A B) (a : A.El) (s : (Obj.set B).El) :
+    R.setLam.den ρ a s ↔ ∀ b, b ∈ s.1 ↔ R.den ρ a b := by
+  rw [setLam, toSet_iff]
+  exact (lamDen_iff _ _ _).trans (and_iff_right (Obj.set_sorted s))
+
+theorem Tm.setImage_iff (ρ : Val) (R : Tm A B) (s : (Obj.set A).El) (t : (Obj.set B).El) :
+    R.setImage.den ρ s t ↔ ∀ b, b ∈ t.1 ↔ ∃ a ∈ s.1, R.den ρ a b := by
+  rw [setImage, setLam_iff]
+  simp only [Tm.den_comp_eq, Core.Rel.comp_apply, setMem_iff]
+
+theorem Tm.setPMap_den {f : Tm A B} (ρ : Val)
+    (hs : (f.conv.comp f).den ρ ⊑ (Tm.id (A := B)).den ρ)
+    (he : (Tm.id (A := A)).den ρ ⊑ (f.comp f.conv).den ρ) :
+    (Tm.pBody f f).den ρ = f.setImage.den ρ := by
+  rw [Tm.pBody_den _ _ _ rfl, pDen, pMapDen _ hs he]
+  apply Core.Rel.ext
+  intro s t
+  rw [Tm.setImage_iff]
+  have h : (elemsDen ≫ EDen (f.den ρ) ≫ elemsDen°) s t ↔ EDen (f.den ρ) s.1 t.1 :=
+    ⟨fun ⟨_, e, _, h, e'⟩ => by cases e; cases e'; exact h, fun h => ⟨_, rfl, _, h, rfl⟩⟩
+  exact h.trans ((EDen_iff _ _ _).trans (and_iff_right (Obj.set_sorted t)))
+
+theorem Tm.setAbsorption_den {S : Tm A B} {R : Tm B C} (ρ : Val)
+    (h : (Tm.dom S.setLam).den ρ = Tm.id.den ρ) :
+    (S.setLam.comp R.setImage).den ρ = (S.comp R).setLam.den ρ := by
+  apply Core.Rel.ext
+  intro a t
+  obtain ⟨s, hs⟩ := Tm.entire_of_dom h a
+  simp only [Tm.den_comp_eq, Core.Rel.comp_apply, setLam_iff, setImage_iff] at *
+  exact ⟨fun ⟨u, hu, ht⟩ c => (ht c).trans (exists_congr fun b => and_congr_left fun _ => hu b),
+    fun ht => ⟨s, hs, fun c => (ht c).trans (exists_congr fun b => and_congr_left fun _ => (hs b).symm)⟩⟩
+
+theorem Tm.setEcomp_den {R : Tm A B} {S : Tm B C} (ρ : Val)
+    (h : (Tm.dom R.setImage).den ρ = Tm.id.den ρ) :
+    (R.comp S).setImage.den ρ = (R.setImage.comp S.setImage).den ρ := by
+  apply Core.Rel.ext
+  intro xs zs
+  obtain ⟨ys, hy⟩ := Tm.entire_of_dom h xs
+  simp only [Tm.den_comp_eq, Core.Rel.comp_apply, setImage_iff] at *
+  constructor
+  · intro hz
+    refine ⟨ys, hy, fun c => (hz c).trans ⟨?_, ?_⟩⟩
+    · rintro ⟨a, ha, b, hab, hbc⟩
+      exact ⟨b, (hy b).2 ⟨a, ha, hab⟩, hbc⟩
+    · rintro ⟨b, hb, hbc⟩
+      obtain ⟨a, ha, hab⟩ := (hy b).1 hb
+      exact ⟨a, ha, b, hab, hbc⟩
+  · rintro ⟨u, hu, hz⟩ c
+    refine (hz c).trans ⟨?_, ?_⟩
+    · rintro ⟨b, hb, hbc⟩
+      obtain ⟨a, ha, hab⟩ := (hu b).1 hb
+      exact ⟨a, ha, b, hab, hbc⟩
+    · rintro ⟨a, ha, b, hab, hbc⟩
+      exact ⟨b, (hu b).2 ⟨a, ha, hab⟩, hbc⟩
+
+theorem Tm.setEunion_den {R : Tm A B} (ρ : Val)
+    (h : (Tm.dom R.setLam).den ρ = Tm.id.den ρ) :
+    R.setImage.den ρ = (R.setLam.setImage.comp (Tm.setMem B).setImage).den ρ := by
+  classical
+  have total := Tm.entire_of_dom h
+  let image a := Classical.choose (total a)
+  have him a := (Tm.setLam_iff ρ R a _).1 (Classical.choose_spec (total a))
+  apply Core.Rel.ext
+  intro xs t
+  obtain ⟨u, hu⟩ := set_of_list (B := .set B) (xs.1.map image)
+  have members (g : (Obj.set B).El) : g ∈ u.1 ↔ ∃ a ∈ xs.1, R.setLam.den ρ a g := by
+    rw [hu, List.mem_map]
+    refine exists_congr fun a => and_congr_right fun _ => ?_
+    rw [set_ext, setLam_iff]
+    exact ⟨fun eq b => (eq b).symm.trans (him a b), fun hg b => (him a b).trans (hg b).symm⟩
+  constructor
+  · intro ht
+    refine ⟨u, (setImage_iff ..).2 members, (setImage_iff ..).2 fun c => ((setImage_iff ..).1 ht c).trans ⟨?_, ?_⟩⟩
+    · rintro ⟨a, ha, hr⟩
+      exact ⟨image a, (members _).2 ⟨a, ha, Classical.choose_spec (total a)⟩, (setMem_iff ..).2 ((him a c).2 hr)⟩
+    · rintro ⟨g, hg, hc⟩
+      obtain ⟨a, ha, hr⟩ := (members _).1 hg
+      exact ⟨a, ha, ((setLam_iff ..).1 hr c).1 ((setMem_iff ..).1 hc)⟩
+  · rintro ⟨v, hv, ht⟩
+    refine (setImage_iff ..).2 fun c => ((setImage_iff ..).1 ht c).trans ⟨?_, ?_⟩
+    · rintro ⟨g, hg, hc⟩
+      obtain ⟨a, ha, hr⟩ := (setImage_iff ..).1 hv g |>.1 hg
+      exact ⟨a, ha, ((setLam_iff ..).1 hr c).1 ((setMem_iff ..).1 hc)⟩
+    · rintro ⟨a, ha, hr⟩
+      exact ⟨image a, ((setImage_iff ..).1 hv _).2 ⟨a, ha, Classical.choose_spec (total a)⟩, (setMem_iff ..).2 ((him a c).2 hr)⟩
+
+end Rel.Lang

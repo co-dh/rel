@@ -302,4 +302,15 @@ info: def Rel.Programs.jobshop.c.t27 : Tm Obj.one ((Obj.atom QAtomicType.i64).pr
 -/
 #guard_msgs in #print Rel.Programs.jobshop.c.t27
 
+-- The declaration supplies the outer container after the two memberships were composed.
+rel_program setSurface where
+    members : [P(A)] ⟶ P(A) ≜ Λ(∋ ∋)
+    enumerate : [A] ⟶ [A] ≜ Λ(∋) elems
+    both(R : A ⟶ B) : A×A ⟶ B×B ≜ R×R
+    productMembers : P(A)×P(A) ⟶ P(A×A) ≜ Λ(both(∋))
+
+example : setSurface.enumerate.body = Tm.lam Tm.mem := rfl
+example : setSurface.members.body =
+    Tm.comp (.lam (.comp .mem (.comp (.prim elemsRow) .mem))) (.prim unelemsRow) := rfl
+
 end Rel.Lang.EmbedTest

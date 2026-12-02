@@ -96,9 +96,6 @@ theorem Tm.den_lam_eq {A B : Obj} (ρ : Val) (X : Tm A B) : (Tm.lam X).den ρ = 
 theorem Tm.mem_den {A : Obj} (ρ : Val) : (Tm.mem : Tm (.arr A) A).den ρ = memDen := by
   simp only [Tm.den]
 
-theorem Tm.den_comp_eq {A B C : Obj} (ρ : Val) (X : Tm A B) (Y : Tm B C) : (Tm.comp X Y).den ρ = X.den ρ ≫ Y.den ρ := by
-  simp only [Tm.den]
-
 /-- `est(Q) ⊑ ∋` (an extreme element is a member), carried through the list relator and postcomposed with `f`:
     `F(est(Q)) f ⊑ F(∋) f`. -/
 theorem Tm.fmapEstCompLeFmapEpsComp_den {B C : Obj} {f : Tm (.arr B) C} {Q : Tm B B} (ρ : Val) :

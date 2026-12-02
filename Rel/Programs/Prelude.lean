@@ -2,6 +2,7 @@ module
 public import Rel.Run.Lang.Embed
 public import Rel.Run.Lang.Expand
 public import Rel.Lang.GenSound
+public import Rel.Lang.Laws.Power
 public import Rel.Lang.Laws.Absorb
 public import Rel.Lang.Laws.Ecomp
 public import Rel.Lang.Laws.EstMap
@@ -20,9 +21,9 @@ rel_program prelude where
     pull(f : A ⟶ B, Q : B ⟶ B) : A ⟶ A ≜ dom(f Q)                 -- f*(Q): the a whose f-image lies in the set Q (Q ⊑ 𝟙)
     any(f : A ⟶ B, P : A ⟶ A) : B ⟶ B ≜ ran(P f)                  -- ∃_f(P): the b with some f-preimage in the set P (P ⊑ 𝟙); q's any P by f
     all(f : A ⟶ B, P : A ⟶ A) : B ⟶ B ≜ ran(f) − ran((dom(f) − P) f)   -- ∀_f(P): the b of ran(f) whose f-preimages all lie in P (P ⊑ 𝟙); q's all P by f
-    nil : A ⟶ [B] ≜ Λ(𝟘)                          -- every source to the empty list
-    τ : A ⟶ [A] ≜ Λ(𝟙)                            -- each value to its one-element list
-    front(Q : B ⟶ B) : [B] ⟶ [B] ≜ Λ(∋ − (∋ (Q − Q°)))   -- the list's elements with no Q-predecessor in it
+    nil : A ⟶ [B] ≜ Λ(𝟘) elems                          -- every source to the empty list
+    τ : A ⟶ P(A) ≜ Λ(𝟙)                            -- each value to its singleton set
+    front(Q : B ⟶ B) : [B] ⟶ [B] ≜ Λ(∋ − (∋ (Q − Q°))) elems   -- the list's elements with no Q-predecessor in it
     flat(R : I ⟶ A×B) : I×A ⟶ B ≜ ⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂   -- the family R as one relation of key and source
     foldI(e : I ⟶ B×B, S : (I×B)×A ⟶ I×B) : I×[A] ⟶ B ≜ (π₁π₁° ∩ (π₂⦇⊤ ran(⟨𝟙,e π₂⟩), S ∩ (π₁π₁π₁°)⦈))π₂   -- the fold of a family: one fold per (key, list)
     loop(T : X×U ⟶ X) : X×[U] ⟶ X ≜ foldI(⟨𝟙,𝟙⟩, ⟨π₁π₁, ⟨π₁π₂,π₂⟩T⟩)   -- the left fold of T from the pair's own first component
@@ -33,7 +34,7 @@ rel_program prelude where
     -- the order of any object (O2): `Obj.lt`, the sorted pair `Λ(π₁ ∪ π₂)` starting with `x`; the row `cmpRow` runs
     -- instead at an integer-stored atom (`Tm.ltDef_den`), and as itself at a float atom, where IEEE's `<` is not this.
     -- Above `>`, `≥` and every other use of `<`: a use sees `lt` only where it is already defined (`cmpTest`)
-    lt : A×A ⟶ A×A ≜ dom(Λ(π₁ ∪ π₂) at(0) ∩ π₁) − dom(π₁ ∩ π₂)   -- the pairs in order: the sorted pair starts with x, x ≠ y
+    lt : A×A ⟶ A×A ≜ dom(Λ(π₁ ∪ π₂) elems at(0) ∩ π₁) − dom(π₁ ∩ π₂)   -- the pairs in order: the sorted pair starts with x, x ≠ y
     le : A×A ⟶ A×A ≜ lt ∪ dom(π₁ ∩ π₂)                          -- the pairs in order or equal
 
     ∈ : A ⟶ [A] ≜ ∋°                            -- membership, the converse of ∋
@@ -47,7 +48,7 @@ rel_program prelude where
     cor(S : A ⟶ B) : A×B ⟶ A×B ≜ dom(π₁S ∩ π₂)                  -- the pairs of S, as a coreflexive
     mid(R : A ⟶ A) : A ⟶ A×A ≜ ⟨R°,R⟩                            -- y ↦ (x,z) with x R y and y R z: mid(<) is x<y<z
     est(Q : B ⟶ B) : [B] ⟶ B ≜ ∋ − (⟨∋,∋⟩(𝟙 − cor(Q ∪ 𝟙))π₁)       -- the Q-extreme: an element with no partner outside Q ∪ 𝟙
-    asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) length)°         -- q's asc: j ↦ the j-th smallest element of dom(P), counted by the elements below it
+    asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) elems length)°         -- q's asc: j ↦ the j-th smallest element of dom(P), counted by the elements below it
     iasc(c : B ⟶ A) : B ⟶ B ≜ asc(ran(⟨c,𝟙⟩))π₂                  -- q's iasc: j ↦ the position of c's j-th smallest, ties by position
     unenum(I : A ⟶ B, D : B ⟶ C) : A ⟶ C ≜ I D                   -- q's unenumerate: each id of I through the dictionary D (`dictionary D : S ⟶ [C]`)
     rank(D : A ⟶ B) : A ⟶ C ≜ D asc(ran(D))°                     -- an id to its text's position in text order: iasc(D)°, the order `<` on sym compares
@@ -61,7 +62,7 @@ rel_program prelude where
     -- `cat` is a plain fold with a constant seed, by `cons` alone (`snoc` is defined from `cat`): `ys` enters as the tagged
     -- first element `inr`, the reversed `xs` (`r`, the left fold of `cons`) follows as `inl`s; `s` is `cons` on (acc, x)
     cat : [A]×[A] ⟶ [A] ≜ ⟨π₂ inr, π₁ r L(inl)⟩ cons ⦇nil, ((𝟙×inr°) π₂) ∪ ((𝟙×inl°) s)⦈ where s ≜ ⟨π₂,π₁⟩cons, r ≜ ⦇nil, s⦈   -- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys
-    snoc : [A]×A ⟶ [A] ≜ (𝟙×τ) cat                                 -- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x]
+    snoc : [A]×A ⟶ [A] ≜ (𝟙×(τ elems)) cat                                 -- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x]
     fold1(w : A ⟶ B, S : A×B ⟶ B) : [A] ⟶ B ≜ ⦇inl, (((𝟙×inl°) π₁ w) ∪ ((𝟙×inr°) S)) inr⦈ʳ inr°
 
     ne : [A] ⟶ [A] ≜ dom(at(0))                                    -- the non-empty lists, as a coreflexive
@@ -72,17 +73,20 @@ rel_program prelude where
     suffix : [A] ⟶ [A] ≜ cat° π₂                                  -- B&dM p.127 suffix, dual to prefix: x ⧺ y ↦ y
     take(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ (cat° dom(π₁ length n°) π₁) ∪ (cat° dom(π₂ length (⟨{(∗,0)}, n⟩minus)°) π₂)   -- q's n#x: the first n, or for n < 0 the last −n; no image when |n| > length
     drop(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ (cat° dom(π₁ length n°) π₂) ∪ (cat° dom(π₂ length (⟨{(∗,0)}, n⟩minus)°) π₁)   -- q's n_x: all but the first n, or for n < 0 all but the last −n
-    inits : [A] ⟶ [[A]] ≜ Λ(prefix)                                -- the prefixes of a list, shortest first
-    setify : [A] ⟶ [A] ≜ Λ(∋)                                       -- the elements of a list as a set: sorted, no repeats
-    cup : [A]×[A] ⟶ [A] ≜ cat setify                                -- the union of two sets (sorted, no repeats): their join as a set
+    inits : [A] ⟶ [[A]] ≜ Λ(prefix) elems                                -- the prefixes of a list, shortest first
+    setify : [A] ⟶ P(A) ≜ Λ(∋)                                       -- the elements of a list as a set: sorted, no repeats
+    cup : P(A)×P(A) ⟶ P(A) ≜ (elems×elems) cat setify                                -- the union of two sets (sorted, no repeats): their join as a set
+    union : P P A ⟶ P A ≜ Λ(∋ ∋)    -- PPX ⟶ PX
+    P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°
+
     concat : [[A]] ⟶ [A] ≜ ⦇nil, cat⦈                    -- B&dM p.129
     subseq : [A] ⟶ [A] ≜ ⦇nil, snoc ∪ π₁⦈                -- B&dM p.123, on snoc lists
-    tails : [A] ⟶ [[A]] ≜ ⦇nil τ, ⟨⟨π₁,π₂ at(0)⟩cons,π₂⟩cons⦈ʳ   -- B&dM p.127 tails = ⦇wrap nil, extend⦈
+    tails : [A] ⟶ [[A]] ≜ ⦇nil τ elems, ⟨⟨π₁,π₂ at(0)⟩cons,π₂⟩cons⦈ʳ   -- B&dM p.127 tails = ⦇wrap nil, extend⦈
     filter(p : A ⟶ A) : [A] ⟶ [A] ≜ ⦇nil, dom(π₂p)snoc ∪ ((𝟙 − dom(π₂p))π₁)⦈      -- B&dM p.66 ⦇[nil, p outl → cons, outr]⦈
     takewhile(p : A ⟶ A) : [A] ⟶ [A] ≜ ⦇nil, dom(π₁p)cons ∪ ((𝟙 − dom(π₁p))nil)⦈ʳ  -- B&dM p.174 (7.39) ⦇[nil, p outl → cons, nil]⦈
     -- B&dM thinning `⦇nil, bump(Q)⦈ʳ`, `h = (x, head ys)`: `x Q b` gives `x :: tail ys`; `b Q x` gives `ys`; neither, or `ys = []`, gives `x :: ys`
     thinL(Q : A ⟶ A) : [A] ⟶ [A] ≜ ⦇nil, (dom(h cor(Q)) ⟨π₁, π₂ drop({(∗,1)})⟩cons) ∪ (dom(h ⟨π₂,π₁⟩ cor(Q)) π₂) ∪ ((𝟙 − dom(h cor(Q)) − dom(h ⟨π₂,π₁⟩ cor(Q))) cons)⦈ʳ where h ≜ ⟨π₁, π₂ at(0)⟩
-    positions(p : A ⟶ A) : [A] ⟶ [N] ≜ (𝟙 − dom(s (𝟙 − dom(len)))) Λ(s len) where s ≜ cat° dom(π₂ at(0) p) π₁, len ≜ length   -- q's where of the mask dom(p): the positions of the passing elements, ascending
+    positions(p : A ⟶ A) : [A] ⟶ [N] ≜ (𝟙 − dom(s (𝟙 − dom(len)))) Λ(s len) elems where s ≜ cat° dom(π₂ at(0) p) π₁, len ≜ length   -- q's where of the mask dom(p): the positions of the passing elements, ascending
     merge(Q : A ⟶ A) : [A]×[A] ⟶ [A] ≜ ⟨⟨𝟙, nil⟩, cat⟩ loop(π₁ (l ⟨⟨π₁π₁ drop({(∗,1)}), π₁π₂⟩, ⟨π₂, a⟩snoc⟩ ∪ ((𝟙 − l) ⟨⟨π₁π₁, π₁π₂ drop({(∗,1)})⟩, ⟨π₂, b⟩snoc⟩))) π₂ where a ≜ π₁π₁ at(0), b ≜ π₁π₂ at(0), l ≜ dom(⟨a,b⟩ cor(Q)) ∪ (dom(a) − dom(b))   -- merge by a clocked loop: take the head `a` of the first when `a Q b` or the second is empty
 
     -- B&dM p.130 `perm ≜ ⦇nil, add⦈`: add puts the new element anywhere in the array so far. Its converse is
@@ -94,14 +98,20 @@ rel_program prelude where
     -- Laws of any relation; a map is `dom(f) = 𝟙` and `simple(f)`.
 
     simple(f : A ⟶ B) ≜ f°f ⊑ 𝟙                                   -- f relates each input to at most one output
-    theorem absorption(S : A ⟶ B, R : B ⟶ C) if dom(Λ(S)) = 𝟙 then (𝟙÷∋)E(S)E(R) = (𝟙÷∋)E(S R) by Rel.Lang.Tm.absorption_den
-    theorem Eunion(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then E(R) = E((𝟙÷∋)E(R))E(∋) by Rel.Lang.Tm.Eunion_den
-    theorem Ecomp(R : A ⟶ B, S : B ⟶ C) if dom(E(R)) = 𝟙 then E(R S) = E(R)E(S) by Rel.Lang.Tm.Ecomp_den
-    theorem estMap(f : A ⟶ B, R : B ⟶ B) if f°f ⊑ 𝟙 then (𝟙÷∋)E(f)est(R) = f by Rel.Lang.Tm.estMap_den
+    theorem absorption(S : A ⟶ B, R : B ⟶ C) if dom(Λ(S)) = 𝟙 then (𝟙÷∋)E(S)E(R) = (𝟙÷∋)E(S R) by Rel.Lang.Tm.setAbsorption_den
+    theorem Eunion(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then E(R) = E((𝟙÷∋)E(R))E(∋) by Rel.Lang.Tm.setEunion_den
+    theorem Ecomp(R : A ⟶ B, S : B ⟶ C) if dom(E(R)) = 𝟙 then E(R S) = E(R)E(S) by Rel.Lang.Tm.setEcomp_den
+    theorem estMap(f : A ⟶ B, R : B ⟶ B) if f°f ⊑ 𝟙 then (𝟙÷∋)E(f) elems est(R) = f by Rel.Lang.Tm.estMap_den
     theorem permConv : perm° = perm by Rel.Lang.Tm.permConv_den
     theorem starLinear(R : A ⟶ A, S : A ⟶ B) : μX : S ∪ (R X) = star(R) S by Rel.Lang.Tm.starLinear_den  -- a linear recursion is star(R) on S
     theorem foldUP(e : 1 ⟶ B, S : B×A ⟶ B, X : [A] ⟶ B) if X = nil°e ∪ (snoc°(X×𝟙)S) then X = ⦇e, S⦈ by Rel.Lang.Tm.foldUP_den  -- B&dM (5.12): the left fold's universal property
     theorem foldrUP(e : 1 ⟶ B, S : A×B ⟶ B, X : [A] ⟶ B) if X = nil°e ∪ (cons°(𝟙×X)S) then X = ⦇e, S⦈ʳ by Rel.Lang.Tm.foldrUP_den  -- B&dM (5.12): the right fold's universal property
+
+    theorem pComp(R : A ⟶ B, S : B ⟶ D) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
+    theorem pMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
+    theorem pConv(R : A ⟶ B) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
+    theorem pMap(f : A ⟶ B) if f° f ⊑ 𝟙, 𝟙 ⊑ f f° then P(f) = E(f) by Rel.Lang.Tm.setPMap_den
+    theorem pId : P(𝟙) = 𝟙 by Rel.Lang.Tm.pId_den
 
 end Rel.Programs
 

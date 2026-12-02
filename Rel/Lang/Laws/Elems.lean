@@ -1,4 +1,6 @@
-import Rel.Lang.Laws.Cylinder
+module
+public import Rel.Lang.Laws.LamTotal
+@[expose] public section
 
 /-! The row `elems : P(B) ⟶ [B]` (`doc/set-type.zh.typ` §3–§4): `set_ext` and `set_of_list` make `El (P B)` the finite
     sets of `B`; `elems` splits the coreflexive of the strictly ascending lists (`elems elems° = 𝟙`,
@@ -8,6 +10,80 @@ namespace Rel.Lang
 open Rel Rel.Core Rel.Core.Rel
 
 variable {A B : Obj}
+
+/-- A list keyed element by element is told apart by its key where each element's key `k` is. -/
+theorem listKey_inj {β : Type} (k : β → List Nat) (hp : ∀ x y r s, k x ++ r = k y ++ s → k x = k y)
+    (hk : ∀ x y, k x = k y → x = y) : ∀ xs ys : List β,
+    xs.foldr (fun x t => 1 :: k x ++ t) [0] = ys.foldr (fun x t => 1 :: k x ++ t) [0] → xs = ys
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | x :: xs, y :: ys, h => by
+    simp only [List.foldr_cons, List.cons_append, List.cons.injEq, true_and] at h
+    have e := hp x y _ _ h
+    rw [e, List.append_cancel_left_eq] at h
+    rw [hk x y e, listKey_inj k hp hk xs ys h]
+
+mutual
+/-- **Keys tell the elements of every object apart** (a `general` atom has one element), so `Λ` has an array wherever
+    the image is finite (`lamDen_total`). -/
+theorem Obj.key_inj : (A : Obj) → (x y : A.El) → A.key x = A.key y → x = y
+  | .atom t, x, y, h => by
+    cases t
+    case general => cases x; cases y; rfl
+    all_goals simp only [Obj.key] at h
+    case u1 => simpa using atomKey_inj (t := .u1) (a := .u1 x) (b := .u1 y) rfl rfl (by decide) h
+    case u8 => simpa using atomKey_inj (t := .u8) (a := .u8 x) (b := .u8 y) rfl rfl (by decide) h
+    case char => simpa using atomKey_inj (t := .char) (a := .char x) (b := .char y) rfl rfl (by decide) h
+    case i8 => simpa using atomKey_inj (t := .i8) (a := .i8 x) (b := .i8 y) rfl rfl (by decide) h
+    case i16 => simpa using atomKey_inj (t := .i16) (a := .i16 x) (b := .i16 y) rfl rfl (by decide) h
+    case i32 => simpa using atomKey_inj (t := .i32) (a := .i32 x) (b := .i32 y) rfl rfl (by decide) h
+    case date => simpa using atomKey_inj (t := .date) (a := .date x) (b := .date y) rfl rfl (by decide) h
+    case i64 => simpa using atomKey_inj (t := .i64) (a := .i64 x) (b := .i64 y) rfl rfl (by decide) h
+    case datetime => simpa using atomKey_inj (t := .datetime) (a := .datetime x) (b := .datetime y) rfl rfl (by decide) h
+    case f32 => simpa using atomKey_inj (t := .f32) (a := .f32 x) (b := .f32 y) rfl rfl (by decide) h
+    case f64 => simpa using atomKey_inj (t := .f64) (a := .f64 x) (b := .f64 y) rfl rfl (by decide) h
+    case sym => simpa using atomKey_inj (t := .sym) (a := .sym x) (b := .sym y) rfl rfl (by decide) h
+  | .prod a b, (x, y), (x', y'), h => by
+    simp only [Obj.key] at h
+    have e := Obj.key_prefix a x x' _ _ h
+    rw [e, List.append_cancel_left_eq] at h
+    rw [Obj.key_inj a x x' e, Obj.key_inj b y y' h]
+  | .arr b, xs, ys, h => listKey_inj b.key (fun x y r s h => Obj.key_prefix b x y r s h)
+      (fun x y h => Obj.key_inj b x y h) xs ys h
+  | .sum a b, .inl x, .inl x', h => by
+    simp only [Obj.key, List.cons.injEq, true_and] at h
+    rw [Obj.key_inj a x x' h]
+  | .sum a b, .inr y, .inr y', h => by
+    simp only [Obj.key, List.cons.injEq, true_and] at h
+    rw [Obj.key_inj b y y' h]
+  | .sum _ _, .inl _, .inr _, h => by simp [Obj.key] at h
+  | .sum _ _, .inr _, .inl _, h => by simp [Obj.key] at h
+  | .one, (), (), _ => rfl
+  | .fix F, x, y, h => Subtype.ext (listKey_inj F.shKey (fun x y r s h => Lang.PF.shKey_prefix F x y r s h)
+      (fun x y h => PF.shKey_inj F x y h) x.1 y.1 h)
+  | .set b, x, y, h => Subtype.ext (listKey_inj b.key (fun x y r s h => Obj.key_prefix b x y r s h)
+      (fun x y h => Obj.key_inj b x y h) x.1 y.1 h)
+/-- The keys of the shape rows of `F` tell them apart, `Obj.key_inj` of `F(1)`. -/
+theorem PF.shKey_inj : {b : Bool} → (F : Lang.PF Obj b) → (x y : F.Sh.1) → F.shKey x = F.shKey y → x = y
+  | _, .one, _, _, _ => rfl
+  | _, .X _, _, _, _ => rfl
+  | _, .const A, x, y, h => Obj.key_inj A x y h
+  | _, .prod f g _, x, x', h => by
+    simp only [Lang.PF.shKey] at h
+    have e := Lang.PF.shKey_prefix f _ _ _ _ h
+    rw [e, List.append_cancel_left_eq] at h
+    exact Prod.ext (PF.shKey_inj f _ _ e) (PF.shKey_inj g _ _ h)
+  | _, .sum f g _, x, y, h => by
+    revert h
+    match (x : Sum f.Sh.1 g.Sh.1), (y : Sum f.Sh.1 g.Sh.1) with
+    | .inl x, .inl y => simp only [Lang.PF.shKey, List.cons.injEq, true_and]
+                        exact fun h => congrArg Sum.inl (PF.shKey_inj f x y h)
+    | .inr x, .inr y => simp only [Lang.PF.shKey, List.cons.injEq, true_and]
+                        exact fun h => congrArg Sum.inr (PF.shKey_inj g x y h)
+    | .inl _, .inr _ => simp [Lang.PF.shKey]
+    | .inr _, .inl _ => simp [Lang.PF.shKey]
+end
 
 /-- Two sets with the same members are one: their ascending lists are one list (`pw_eq`). -/
 theorem set_ext {s t : (Obj.set B).El} : s = t ↔ ∀ b, b ∈ s.1 ↔ b ∈ t.1 :=

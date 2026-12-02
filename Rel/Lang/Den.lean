@@ -1882,4 +1882,7 @@ theorem Tm.den_local (k : Nat) {A B : Obj} (ρ : Val) (X Y : Core.Rel (Obj.El A)
     · exact free _ (Bool.eq_false_iff.mpr ‹_›) a d
 
 
+theorem Tm.den_comp_eq {A B C : Obj} (ρ : Val) (X : Tm A B) (Y : Tm B C) : (Tm.comp X Y).den ρ = X.den ρ ≫ Y.den ρ := by
+  simp only [Tm.den]
+
 end Rel.Lang

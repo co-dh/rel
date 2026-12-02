@@ -359,7 +359,7 @@ theorem Tm.partySet_den {n12 : USize} {m12 p12 : List String} {hw12 : QAtomicTyp
     obtain ⟨w, hw, -⟩ := hp
     exact ⟨w, hw⟩
   have hset : Prim.den (rowOf "setify") (.arr .long) (.arr .long) [] = lamDen (memDen (A := .long)) := by
-    funext xs zs; exact propext (Tm.setifyDef_row ρ xs zs).symm
+    exact Prim.den_setify
   have hstar : (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.conv (Tm.var 0 : Tm .long .long))).den ρ =
       UnderR (ρ 0 .long .long) := by
     show Prim.den (rowOf "star") .long .long [⟨.long, .long, (ρ 0 .long .long)°⟩] = _
