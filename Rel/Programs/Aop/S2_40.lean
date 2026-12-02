@@ -4,9 +4,9 @@ import Rel.Lang.Laws.AopS2_40
 /-! # Power-allegory laws of freyd §2.4 (`Freyd/S2_40.lean`), in Rel
 
 Each theorem is named after the last component of its freyd declaration, with the declaration and the companion
-position (chapter file : line) beside it. The power object `[β]` holds the lists of `β` and `Λ(R)` the ascending list of
+position (chapter file : line) beside it. The power object `P(β)` holds the finite sets of `β` and `Λ(R)` the set of
 the images of `R`, so a law freyd states for every `R` (`UnguardedPowerAllegory`) carries the premise `dom(Λ(R)) = 𝟙`
-where it needs an array at every point (`Rel/Lang/Laws/AopS2_40.lean`). -/
+where it needs a set at every point (`Rel/Lang/Laws/AopS2_40.lean`). -/
 
 namespace Rel.Programs
 
