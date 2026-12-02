@@ -2314,6 +2314,14 @@ def Fun.failure? (F : Fun) : Option BErr := match F.res.isEmpty, F.body with
   | true, [.lit (.str "lazy slot"), .lit (.str e)] => some { msg := e, lazy := true }
   | _, _ => none
 
+/-- **The closed build of slot `k`** (`shareB`'s block of its own): `glob`'s table, refused unless its columns are
+    `shape`'s, answering its registers (`tabsRegs`). Named so `shareB` and its soundness state it once. -/
+def closedB (k : Nat) (shape : TabB) (glob : Bld TabB) : Bld (List Nat) := do
+  let U ← glob
+  let (cs, rest) ← withRegs (shape.key ++ shape.val) (← regsOf (U.key ++ U.val))
+  unless rest.isEmpty && cs == U.key ++ U.val do throw s!"global g{k}: its table is not the shape of its objects"
+  tabsRegs [U]
+
 /-- **A closed part computed once** (`Tm.slot k`): its table is global `k`, built at the first use in a block of its own
     (a closed part reads nothing of the enclosing block, so `glob` is `tabB` closed, `{}` its context), and read by
     `global k` at every use, as the Lean value reads `n.shares`. The global's registers are the table's (`tabsRegs`) and
@@ -2335,11 +2343,7 @@ def shareB (k : Nat) (A B : Obj) (inl glob : Bld TabB) : Bld TabB := do
   if slot.any (·.failure?.isSome) then inl else
   tryCatchThe BErr (do
     let (is, n, fs, gs) ← get
-    let (rs, body, _, fs, gs) ← (do
-      let U ← glob
-      let (cs, rest) ← withRegs (shape.key ++ shape.val) (← regsOf (U.key ++ U.val))
-      unless rest.isEmpty && cs == U.key ++ U.val do throw s!"global g{k}: its table is not the shape of its objects"
-      tabsRegs [U]).run (#[], 0, fs, gs)
+    let (rs, body, _, fs, gs) ← (closedB k shape glob).run (#[], 0, fs, gs)
     set (is, n, fs, (gs ++ Array.replicate (k + 1 - gs.size) default).modify k fun _ => ⟨#[], body.toList, rs.toArray⟩)
     use) fun e => do
     modify fun (is, n, fs, gs) => (is, n, fs, (gs ++ Array.replicate (k + 1 - gs.size) default).modify k fun _ => failedSlot e)
