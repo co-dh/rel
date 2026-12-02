@@ -2403,7 +2403,7 @@ private theorem toNonEmpty_parts {n : USize} {X : Vals (.arr B) n} {T : Tab (.ar
     cellSpan_where (fun i => hX.2.2.1 i trivial) hlt hsel (by omega) f
   have hpos (i : Fin n.toNat) : (ValsB.row (A := .arr B) ⟨m, lo, hi, f⟩ i ≠ []) ↔ SN i < EN i := by
     rw [hrow i]
-    simp [Nat.sub_pos_iff_lt]
+    simp; omega
   have hread (i : Fin k.toNat) := ValsB.gather_row (A := .arr B) ⟨m, lo, hi, f⟩ hg i
   have hn (i : Fin k.toNat) : sliceRows lo' hi' i (ValsB.row f') ≠ [] := by
     obtain ⟨j, hj, hr⟩ := hread i

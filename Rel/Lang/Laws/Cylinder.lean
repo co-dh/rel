@@ -240,7 +240,7 @@ theorem toNonEmpty_toList_den {A : Obj} (ρ : Val) :
   · rintro ⟨⟨zs, hz⟩, rfl, rfl⟩
     exact ⟨rfl, List.length_pos_iff.mpr hz⟩
   · rintro ⟨rfl, hx⟩
-    exact ⟨⟨xs, List.length_pos_iff.mp hx⟩, rfl, rfl⟩
+    exact ⟨⟨_, List.length_pos_iff.mp hx⟩, rfl, rfl⟩
 
 def eraseNonEmptyTail {A : Obj} (x : (Obj.sum A (.prod A (.nonEmpty A))).El) :
     (Obj.sum A (.prod A (.arr A))).El :=
@@ -255,7 +255,7 @@ theorem Prim.den_alphaNonEmpty_iff (ρ : Val) {A : Obj} {os : List Obj}
   rcases x with a | ⟨a, xs⟩
   · change y = alphaNonEmptyEl (.inl a) ↔ (alTm A os).den ρ (.inl a) y.val
     rw [alTm_inl]
-    exact ⟨congrArg Subtype.val, Subtype.ext⟩
+    exact ⟨congrArg Subtype.val, fun h => Subtype.ext h⟩
   · change y = alphaNonEmptyEl (.inr (a, xs)) ↔ (alTm A os).den ρ (.inr (a, xs.val)) y.val
     rw [alTm_inr]
     exact ⟨fun h => ⟨congrArg Subtype.val h, List.length_pos_iff.mpr xs.property⟩,

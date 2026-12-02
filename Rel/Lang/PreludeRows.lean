@@ -19,7 +19,7 @@ def rowOf (s : String) : Prim := (prims.find? (·.sym == s)).getD default
 
 private abbrev B1 : OExp := .var {} "B"
 
-private macro "list_row_objs" : tactic =>
+local macro "list_row_objs" : tactic =>
   `(tactic| simp [Prim.objs, Option.orElse, Prim.vars, OExp.vars, OExp.unify, List.eraseDups,
     List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup, toListRow, toNonEmptyRow,
     alphaNonEmpty, alphaNonEmptyConv])

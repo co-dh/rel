@@ -1358,7 +1358,8 @@ private theorem alphaNonEmpty_code {A : Obj} :
     · simp [spec, left, right, singleton, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl,
         Core.Rel.inr, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm]
     · simp [spec, left, right, tail, prepend, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Core.Rel.inl,
-        Core.Rel.inr, Core.Rel.rpair, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm]
+        Core.Rel.inr, Core.Rel.rpair, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm, xs.property]
+      exact ⟨fun ⟨_, _, ⟨e1, e2⟩, h⟩ => by subst e1 e2; exact h, fun h => ⟨_, _, ⟨rfl, rfl⟩, h⟩⟩
   rw [← e]
   unfold GenK.alphaNonEmpty
   dsimp only [spec, left, right, singleton, prepend, tail]
@@ -1402,11 +1403,11 @@ private theorem alphaNonEmptyConv_code {A : Obj} :
 
 theorem rowOK_alphaNonEmpty : RowOK "α" := rowOK_of (c := RowCode.alphaNonEmpty) rfl rfl fun _ σ _ _ _ _ hv => by
   cases hv
-  exact ⟨alphaNonEmpty_code.1, ⟨rfl, rfl⟩, alphaNonEmpty_code.2⟩
+  cases σ <;> exact ⟨alphaNonEmpty_code.1, ⟨rfl, rfl⟩, alphaNonEmpty_code.2⟩
 
 theorem rowOK_alphaNonEmptyConv : RowOK "α°" := rowOK_of (c := RowCode.alphaNonEmptyConv) rfl rfl fun _ σ _ _ _ _ hv => by
   cases hv
-  exact ⟨alphaNonEmptyConv_code.1, ⟨rfl, rfl⟩, alphaNonEmptyConv_code.2⟩
+  cases σ <;> exact ⟨alphaNonEmptyConv_code.1, ⟨rfl, rfl⟩, alphaNonEmptyConv_code.2⟩
 
 /-- Every row of `rowsProved` is `RowOK`: the obligations enumerated from the list `rowGens_proved` checks. -/
 theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
