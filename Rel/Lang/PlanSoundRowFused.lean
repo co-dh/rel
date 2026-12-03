@@ -91,4 +91,26 @@ theorem argB_asc_grows {r : Prim} {l : List Lean.Expr} (hl : kernRows.lookup r.s
     · obtain ⟨_, he⟩ := e D s; rw [he] at hr; cases hr
     · obtain ⟨_, he⟩ := e D _; rw [he] at hr; cases hr
 
+/-- **`ascB`'s zero key is `Tab.asc`'s**: `colConst n 0` (`wordsB`'s `kscatter`) answers `Arr.zeros .i64 n`'s `Enc`, both
+    `wordsFoR` of `n` zero words (`colMap_enc`; `raw_scatter` for the scatter). -/
+theorem colConst_zeros {n : USize} {z : Arr .i64 n} (h : Arr.zeros .i64 n = .ok z) : colConst n 0 = .ok z.enc := by
+  unfold Arr.zeros colArr at h
+  split at h
+  · rename_i o ho
+    cases h
+    obtain ⟨he, -, -, hs, hw⟩ := colMap_enc ho
+    obtain ⟨_, _, hc⟩ := colConst_ok n 0
+    obtain ⟨hfo, -⟩ := Verify.raw_scatter 0 .pos .pos n 0 _ rfl hc
+    have h8 : USize.ofNat32 8 (by decide) = 8 := USize.toNat_inj.mp (by simp)
+    have hz : Enc.raw .i64 n o = Array.replicate n.toNat 0 := Array.ext (by simp [hs]) fun i h1 _ => by
+      obtain ⟨_, _, _, _, -, -, -, hc', hr⟩ := hw i (by simpa [hs] using h1)
+      simp [chain, Op.eval] at hc'
+      simp [Array.getElem?_eq_getElem h1] at hr
+      simp [hr, ← hc']
+    rw [hc, hfo, colConst_raw hc]
+    change _ = Except.ok o
+    rw [he, hz]
+    simp [wordsFoR, h8]
+  · cases h
+
 end Rel.Lang.Plan
