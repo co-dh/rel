@@ -3,6 +3,8 @@ module
 public import Rel.Lang.PlanSoundRowNative
 public import Rel.Lang.RowB.MixOpB
 public import Rel.Lang.RowB.ArithOpB
+public import Rel.Lang.RowB.SuccOpB
+public import Rel.Lang.RowB.CastB
 
 @[expose] public section
 
@@ -354,16 +356,20 @@ local macro "tyA" : tactic => `(tactic| repeat' first
   | (with_reducible_and_instances exact Typed.throw _)
   | split | dsimp only)
 
+/-- `keepB` of the values `X` against one answer column. -/
+private theorem typedKeepCol {m n w f : Nat} {X : Cols} {u : QAtomicType} (hn : m ≤ n) (hX : AllGe m (Cols.regs X))
+    (hw : m ≤ w) (hf : m ≤ f) : Typed m (fun _ => True) (keepB ⟨n, X, [.atom "" u w]⟩ f) := by
+  refine (Typed.keepB (fun x hx => ?_) hf).mono fun _ _ => trivial
+  simp [TabB.regs, Cols.regs_append, Cols.regs, Col.regs] at hx
+  rcases hx with rfl | hx | rfl
+  · exact hn
+  · exact hX _ hx
+  · exact hw
+
 private theorem typedArith {m : Nat} (s : String) (A B : Obj) {n : Nat} {X : Cols} (hn : m ≤ n)
     (hX : AllGe m (Cols.regs X)) : Typed m (fun _ => True) (arithOpB s A B n X) := by
   have keep : ∀ (u : QAtomicType) (w f : Nat), m ≤ w → m ≤ f →
-      Typed m (fun _ => True) (keepB ⟨n, X, [.atom "" u w]⟩ f) := fun u w f hw hf => by
-    refine (Typed.keepB (fun x hx => ?_) hf).mono fun _ _ => trivial
-    simp [TabB.regs, Cols.regs_append, Cols.regs, Col.regs] at hx
-    rcases hx with rfl | hx | rfl
-    · exact hn
-    · exact hX _ hx
-    · exact hw
+      Typed m (fun _ => True) (keepB ⟨n, X, [.atom "" u w]⟩ f) := fun _ _ _ hw hf => typedKeepCol hn hX hw hf
   unfold arithOpB
   split
   · split
@@ -422,8 +428,8 @@ private theorem pushesArith (s : String) (A B : Obj) (n : Nat) (X : Cols) : Push
       dsimp only
       refine Pushes.bind (k := 2) (l := 0) (pushesStep _ _ _ _ _) fun ⟨w, f⟩ => Pushes.typed (Q := fun _ => True) ?_
       dsimp only
-      have keep : ∀ u : QAtomicType, Typed 0 (fun _ => True) (keepB ⟨n, X, [.atom "" u w]⟩ f) := fun u =>
-        (Typed.keepB (fun _ _ => z _) (z _)).mono fun _ _ => trivial
+      have keep : ∀ u : QAtomicType, Typed 0 (fun _ => True) (keepB ⟨n, X, [.atom "" u w]⟩ f) := fun _ =>
+        typedKeepCol (z _) hX (z _) (z _)
       split
       · exact (typedArithOvf (z _) (z _) (z _) (z _)).bind fun _ _ =>
           (typedFailAt _ (z _) (z _) fun _ _ => z _).bind fun _ _ => keep _
@@ -462,5 +468,117 @@ theorem rowSound_arith {r : Prim} {es : List Lean.Expr} (h : kernRows.lookup r.s
     rw [argB.eq_4]; delta rowB; simp [h, beq_iff_eq]
   · intro I _ E F nv v U cs n fg rs kk out hU hcs hn hx hfo hkk
     exact arithOpB_builds hU hcs hn hx hfo hkk
+
+/-! ## `succ` (`Tab.succOp`, `succOpB`) -/
+
+private theorem growsSucc {I} [FunsClosed I] (A B : Obj) (n : Nat) (X : Cols) : Grows I (succOpB A B n X) := by
+  unfold succOpB
+  split
+  · exact (Grows.col1 _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (growsFailAt _ _ _ _).bind fun _ =>
+      (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => Grows.pure _
+  · exact Grows.throw _
+
+private theorem typedSucc {m : Nat} (A B : Obj) {n : Nat} {X : Cols} (hn : m ≤ n) (hX : AllGe m (Cols.regs X)) :
+    Typed m (fun _ => True) (succOpB A B n X) := by
+  unfold succOpB
+  split
+  · refine (Typed.col1 hX).bind fun e he => (Typed.mapB hn he he).bind fun f hf =>
+      (typedFailAt _ hn hf ?_).bind fun _ _ => (Typed.mapB hn he he).bind fun g hg =>
+      (Typed.mapB hn he hg).bind fun _ _ => Typed.pure (Q := fun _ => True) trivial
+    intro x h; simp at h; subst h; exact he
+  · exact Typed.throw _
+
+private theorem pushesSucc (A B : Obj) (n : Nat) (X : Cols) : Pushes 2 (succOpB A B n X) := by
+  have z := Nat.zero_le
+  unfold succOpB
+  split
+  · refine pushesCol1 fun e => Pushes.bind (k := 2) (l := 0) (Pushes.mapB _ _ _ _ _ _ _ _) fun f =>
+      Pushes.typed (Q := fun _ => True) ?_
+    exact (typedFailAt _ (z _) (z _) fun _ _ => z _).bind fun _ _ => (Typed.mapB (z _) (z _) (z _)).bind fun _ _ =>
+      (Typed.mapB (z _) (z _) (z _)).bind fun _ _ => Typed.pure (Q := fun _ => True) trivial
+  · exact Pushes.throw _
+
+theorem rowSound_succ {r : Prim} {es : List Lean.Expr} (h : kernRows.lookup r.sym = some (``Tab.succOp, es)) :
+    RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "succ" := by grind
+  intro A B xs hx
+  refine rowSound_onVals (C := fun E _ => E) (T := fun E _ => E) (g := fun v => Tab.succOp v) (bare := succOpB)
+    hs rfl rfl rowOK_succ (fun h hv => Tab.succOp_wf h hv) ?_ (fun I _ => growsSucc)
+    (fun _ A B n X hn hX => typedSucc A B hn hX) pushesSucc ?_ xs hx
+  · intro σ D A B xs
+    rw [argB.eq_4]; delta rowB; simp [h, beq_iff_eq]
+  · intro I _ E F nv v U cs n fg rs kk out hU hcs hn hx hfo hkk
+    cases E with
+    | atom t =>
+      cases t <;> first
+        | exact succOpB_builds hU hcs hn hx hfo hkk
+        | cases hU
+    | _ => cases hU
+
+/-! ## The cast row `$` (`Tab.cast`, `castB`) -/
+
+private theorem growsCast {I} [FunsClosed I] (A B : Obj) (n : Nat) (X : Cols) : Grows I (castB A B n X) := by
+  unfold castB
+  split
+  · dsimp only
+    split
+    · rw [pure_bind]
+      exact (Grows.col1 _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.wordsB _ _).bind fun _ =>
+        (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => Grows.keepB _ _
+    · exact (Grows.throw _).bind fun _ => (Grows.col1 _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+        (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => Grows.keepB _ _
+  · exact Grows.throw _
+
+private theorem typedCast {m : Nat} (A B : Obj) {n : Nat} {X : Cols} (hn : m ≤ n) (hX : AllGe m (Cols.regs X)) :
+    Typed m (fun _ => True) (castB A B n X) := by
+  unfold castB
+  split
+  · dsimp only
+    split
+    · rw [pure_bind]
+      exact (Typed.col1 hX).bind fun x hx => (Typed.mapB hn hx hx).bind fun w hw => Typed.wordsB.bind fun z hz =>
+        (Typed.mapB hn hw hz).bind fun f hf => typedKeepCol hn hX hw hf
+    · exact (Typed.throw (Q := fun _ => True) _).bind fun _ _ => (Typed.col1 hX).bind fun x hx =>
+        (Typed.mapB hn hx hx).bind fun w hw => Typed.wordsB.bind fun z hz =>
+        (Typed.mapB hn hw hz).bind fun f hf => typedKeepCol hn hX hw hf
+  · exact Typed.throw _
+
+private theorem pushesCast (A B : Obj) (n : Nat) (X : Cols) : Pushes 2 (castB A B n X) := by
+  have z := Nat.zero_le
+  have hX : AllGe 0 (Cols.regs X) := fun _ _ => z _
+  unfold castB
+  split
+  · dsimp only
+    split
+    · rw [pure_bind]
+      refine pushesCol1 fun x => Pushes.bind (k := 2) (l := 0) (Pushes.mapB _ _ _ _ _ _ _ _) fun w =>
+        Pushes.typed (Q := fun _ => True) ?_
+      exact Typed.wordsB.bind fun _ _ => (Typed.mapB (z _) (z _) (z _)).bind fun _ _ =>
+        typedKeepCol (z _) hX (z _) (z _)
+    · exact (Pushes.throw (k := 2) _).bind (l := 0) fun _ => Pushes.typed (Q := fun _ => True)
+        ((Typed.col1 hX).bind fun _ _ => (Typed.mapB (z _) (z _) (z _)).bind fun _ _ => Typed.wordsB.bind fun _ _ =>
+          (Typed.mapB (z _) (z _) (z _)).bind fun _ _ => typedKeepCol (z _) hX (z _) (z _))
+  · exact Pushes.throw _
+
+theorem rowSound_cast {r : Prim} {es : List Lean.Expr} (h : kernRows.lookup r.sym = some (``Tab.cast, es)) :
+    RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "$" := by grind
+  intro A B xs hx
+  refine rowSound_onVals (C := fun E _ => E) (T := fun _ F => F) (g := fun v => Tab.cast v) (bare := castB)
+    hs rfl rfl rowOK_cast (fun h hv => Tab.cast_wf h hv) ?_ (fun I _ => growsCast)
+    (fun _ A B n X hn hX => typedCast A B hn hX) pushesCast ?_ xs hx
+  · intro σ D A B xs
+    rw [argB.eq_4]; delta rowB; simp [h, beq_iff_eq]
+  · intro I _ E F nv v U cs n fg rs kk out hU hcs hn hx hfo hkk
+    cases E with
+    | atom s =>
+      cases F with
+      | atom t => exact castB_builds hU hcs hn hx hfo hkk
+      | _ => cases hU
+    | _ => cases hU
 
 end Rel.Lang.Plan
