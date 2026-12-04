@@ -554,9 +554,10 @@ def SpineOk : Vars → Uses → Shape → {A B : Obj} → Tm A B → List (Res �
       ∀ bs, ArgsBound σ ks (xs.map (·.1)) bs → PlanOk bs (Uses.args σ.dem ks xs) s b
   | σ, _, s, A, B, t, xs =>
       match t with
-      -- a row's relation carries its own plan, at the shapes the row builds it in
-      | .prim r => r ∈ prims ∧ (r.objs A B (xs.map fun x => (x.1.1, x.1.2.1))).isSome ∧
-          ∀ p ∈ xs, ∀ s' ∈ rowShapes r s, p.2 s'
+      -- a row's relation carries its own plan, at the shapes the row builds it in; its objects, which the row's own
+      -- sides may hide (`dom`'s `B`), are laid out as a call argument's are
+      | .prim r => r ∈ prims ∧ ((r.objs A B (xs.map fun x => (x.1.1, x.1.2.1))).isSome ∧
+          ∀ p ∈ xs, (∃ c, ColsOf p.1.1 c) ∧ ∃ c, ColsOf p.1.2.1 c) ∧ ∀ p ∈ xs, ∀ s' ∈ rowShapes r s, p.2 s'
       | _ => BldOk A B (fun D => argB σ D A B t (xs.map (·.1))) s
 termination_by _ _ _ _ _ t _ => t.size
 decreasing_by all_goals simp only [Tm.size] <;> omega

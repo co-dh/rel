@@ -97,22 +97,50 @@ theorem rows_typed : ∀ r ∈ prims, (r.objs (rowObj r r.sig.2.1) (rowObj r r.s
   revert r
   decide +kernel
 
+/-- A signature pattern at laid-out objects is laid out. -/
+theorem at_cols (vs : List String) (σ : List Obj) (h : ∀ n, ∃ c, ColsOf (σ.getD n .long) c) :
+    (o : OExp) → ∃ c, ColsOf (o.at vs σ) c
+  | .var _ _ => by simp only [OExp.at]; exact h _
+  | .name .. | .each .. | .app .. | .fix .. => by simp only [OExp.at]; exact ⟨_, "", 0, rfl⟩
+  | .prod a b => by simp only [OExp.at]; exact ColsOf.prod_mk (at_cols vs σ h a) (at_cols vs σ h b)
+  | .sum a b => by
+    obtain ⟨x, hx⟩ := at_cols vs σ h a
+    obtain ⟨y, hy⟩ := at_cols vs σ h b
+    simp only [OExp.at]
+    cases hb : Obj.band (a.at vs σ) (b.at vs σ) with
+    | some t => exact ⟨[.atom "" t 0], by simp only [ColsOf, hb]; exact ⟨"", 0, rfl⟩⟩
+    | none => exact ⟨[.sum "" 0 x y], by simp only [ColsOf, hb]; exact ⟨_, _, _, _, rfl, hx, hy⟩⟩
+  | .list a | .set a | .nonEmpty a => by
+    obtain ⟨x, hx⟩ := at_cols vs σ h a
+    simp only [OExp.at]
+    exact ⟨[.arr "" 0 0 0 x], _, _, _, _, _, rfl, hx⟩
+
+theorem rowObj_cols (r : Prim) (o : OExp) : ∃ c, ColsOf (rowObj r o) c := by
+  refine at_cols _ _ (fun n => ?_) o
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map]
+  cases (rowVars r)[n]? <;> exact ⟨_, "", 0, rfl⟩
+
 /-- Every row of `prims`, given variables, is accepted. -/
 theorem rows : ∀ r ∈ prims, Sat (rowTm r) := by
   intro r hr
   have ht := rows_typed r hr
+  have hc : ∀ x ∈ rowArgs r, (∃ c, ColsOf x.1 c) ∧ ∃ c, ColsOf x.2.1 c := fun x hx => by
+    obtain ⟨p, _, rfl⟩ := List.mem_map.mp hx
+    exact ⟨rowObj_cols _ _, rowObj_cols _ _⟩
   have hv : ∀ x ∈ rowArgs r, ∀ s, PlanOk σ0 ω0 s x.2.2 := fun x hx s => by
     obtain ⟨p, _, rfl⟩ := List.mem_map.mp hx
     exact var0 _ _ s
   refine ⟨σ0, ω0, .none, ?_⟩
   unfold rowTm
-  generalize rowObj r r.sig.2.1 = A, rowObj r r.sig.2.2 = B, rowArgs r = xs at ht hv ⊢
+  generalize rowObj r r.sig.2.1 = A, rowObj r r.sig.2.2 = B, rowArgs r = xs at ht hc hv ⊢
   have head : ∀ s, SpineOk σ0 ω0 s (.prim r : Tm A B) (xs.map fun x => (x, fun s' => PlanOk σ0 ω0 s' x.2.2)) := by
     intro s
     rw [SpineOk]
-    refine ⟨hr, by simpa [List.map_map, Function.comp_def] using ht, fun p hp s' _ => ?_⟩
-    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
-    exact hv x hx s'
+    refine ⟨hr, ⟨by simpa [List.map_map, Function.comp_def] using ht, fun p hp => ?_⟩, fun p hp s' _ => ?_⟩
+    · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+      exact hc x hx
+    · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+      exact hv x hx s'
   rcases List.eq_nil_or_concat xs with rfl | ⟨ys, z, rfl⟩
   · show PlanOk σ0 ω0 .none (.prim r : Tm A B)
     rw [PlanOk]; exact ⟨hr, by simpa using ht⟩
