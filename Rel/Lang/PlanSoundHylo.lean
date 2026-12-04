@@ -211,7 +211,7 @@ private theorem buildsMu {Γ : Slots} {A B : Obj} {R0 rs : Array Val} {σ : Vars
   have hinit := hY
   unfold Tab.mu at hinit
   obtain ⟨Z, hZ, -⟩ := GenK.bind_ok hinit
-  obtain ⟨-, -, bz⟩ := bldSound_top (bldSound_zero (σ := σ) (R0 := R0) (ρ := fun _ _ _ => 𝟘))
+  obtain ⟨-, -, bz⟩ := bldSound_top (bldSound_zero (σ := σ) (ω := ω) (R0 := R0) (ρ := fun _ _ _ => 𝟘))
     (by rw [PlanOk]; exact ⟨Z, hZ⟩) hA hB hZ
   intro kk out hk
   simp only [bind_assoc]
