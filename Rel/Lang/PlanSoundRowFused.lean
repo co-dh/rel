@@ -2,6 +2,7 @@ module
 
 public import Rel.Lang.PlanSound
 public import Rel.Lang.RowB.CellsMapBody
+public import Rel.Lang.PreludeRows
 
 @[expose] public section
 
@@ -227,5 +228,116 @@ theorem argB_map_grows {r : Prim} {l : List Lean.Expr} (hl : kernRows.lookup r.s
     refine ⟨fun D s x s' hr => ?_, fun m D is n fs gs pre x s' _ hr => ?_⟩
     · obtain ⟨_, he⟩ := e D s; rw [he] at hr; cases hr
     · obtain ⟨_, he⟩ := e D _; rw [he] at hr; cases hr
+
+/-- **The map arm** (`F(R)`): `memB`'s elements, `nubB`'d into the operand's context, the operand's table, then
+    `cellsMapB`, `tabCellsMap` (`tabCellsMap_holds`). Elsewhere than at one relation of the element objects the table
+    claimed is an error, as the code's is. -/
+theorem rowSound_map {r : Prim} {l : List Lean.Expr} (hl : kernRows.lookup r.sym = some (``Tab.map, l))
+    (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) : RowSound r := by
+  intro A B xs hxs
+  have gr := argB_map_grows (A := A) (B := B) hl xs hxs
+  by_cases h : ∃ (a b : Obj) (x : Tm a b), A = .arr a ∧ B = .arr b ∧ xs = [⟨a, b, x⟩]
+  case neg =>
+    refine ⟨gr, fun _ _ _ => .error "F: not one relation on the elements", fun _ _ _ _ _ _ _ _ _ => ?_⟩
+    intro K _ _ _ _ _ hU
+    cases hU
+  obtain ⟨a, b, x, rfl, rfl, rfl⟩ := h
+  obtain ⟨Tx, bTx⟩ := (hxs _ (List.mem_singleton_self _)).2
+  refine ⟨gr, fun dem θ K => match K.dom with
+    | none => .error "L: domain unknown"
+    | some ⟨_, X⟩ => do
+      let k ← (← Tab.mem X).ran
+      tabCellsMap (← Tx dem θ ⟨some ⟨k.n, k.key⟩, none, none⟩) X, ?_⟩
+  intro Γ hs σ ω ρ θ R0 hg hσ K hok hA hB hK u hu
+  have bx : BldSound Γ R0 (PlanOk σ ω · x) (fun D => tabB σ D x) (x.den ρ) (Tx σ.dem θ) :=
+    bTx Γ (((Tm.slotsOk_args _ _).1 hs).2 _ (List.mem_singleton_self _)) σ ω ρ θ R0 hg hσ
+  rw [planOk_args σ _ _ (List.cons_ne_nil _ _), List.map_cons, List.map_nil, SpineOk] at hok
+  obtain ⟨hr, -, hx⟩ := hok
+  have hrs : rowShapes r K.shape = [(true, false, false)] := by
+    unfold rowShapes; rw [hl]; simp
+  have hox : PlanOk σ ω (true, false, false) x := hx _ (List.mem_singleton_self _) _ (by rw [hrs]; simp)
+  have hsym : r.sym = "L" := by
+    have : (r.sym, (``Tab.map, l)) ∈ kernRows := by
+      obtain ⟨pre, post, he, _⟩ := List.lookup_eq_some_iff.1 hl
+      simp [he]
+    simp [kernRows, List.mem_map, List.mem_append] at this
+    grind
+  have hrow : r = mapRow := by
+    have e : prims.filter (fun p => p.sym == "L") = [mapRow] := rfl
+    have : r ∈ prims.filter (fun p => p.sym == "L") := List.mem_filter.2 ⟨hr, by simp [hsym]⟩
+    rw [e] at this
+    exact List.mem_singleton.1 this
+  rcases hd : K.dom with _ | ⟨n, X⟩
+  · simp only [hd] at hu; cases hu
+  simp only [hd] at hu
+  have wX : Vals.WF X := by have := hK.1; rw [hd] at this; exact this
+  obtain ⟨M, hM, hu⟩ := GenK.bind_ok hu
+  obtain ⟨P, hP, hu⟩ := GenK.bind_ok hu
+  obtain ⟨Rv, hRv, hmap⟩ := GenK.bind_ok hu
+  have wM := Tab.mem_wf hM wX
+  obtain ⟨d, hdn, rfl⟩ : ∃ d, Vals.nub M.val = .ok d ∧ P = ⟨d.1, d.2, d.2⟩ := by
+    unfold Tab.ran at hP
+    cases hn : Vals.nub M.val with
+    | error e => rw [hn] at hP; cases hP
+    | ok d => rw [hn] at hP; exact ⟨d, rfl, (Except.ok.inj hP).symm⟩
+  have kP : (⟨some ⟨d.1, d.2⟩, none, none⟩ : Known a a).WF := ⟨(Tab.ran_wf hP wM).1, trivial, trivial⟩
+  have hBb : ∃ c, ColsOf b c := ColsOf.arr_inv hB
+  obtain ⟨wR, rR, bR⟩ := bx (K := ⟨some ⟨d.1, d.2⟩, none, none⟩) hox (ColsOf.arr_inv hA) hBb kP Rv hRv
+  refine ⟨tabCellsMap_wf hmap wR wX, ?_, ?_⟩
+  · intro xs ys hxx _ _
+    have hi := (GenK.side_some hd xs).1 hxx
+    have ha := (GenK.reps_iff _ _ _).1 rR Rv rfl
+    have hPT : ∀ v ∈ xs, ∀ y, Rv.Holds v y ↔ x.den ρ v y := fun v hm y => by
+      obtain ⟨j, hj, -⟩ := (Tab.ran_holds hP wM.2 v v).2 ⟨rfl, xs, (Tab.mem_holds hM wX xs v).2 ⟨hi, hm⟩⟩
+      exact ha v y ((GenK.side_some rfl v).2 ⟨j, hj⟩) rfl trivial
+    have e : (((Tm.prim r : Tm (.arr a) (.arr b)).args [⟨a, b, x⟩]).den ρ) = mapDen (x.den ρ) := by
+      subst hrow
+      refine Eq.trans ?_ (Prim.den_mapRow (x.den ρ))
+      simp [Tm.args, Tm.den, Tm.argDen]
+    rw [e]
+    refine ((tabCellsMap_holds hmap wR wX xs ys).trans ?_).trans (mapDen_iff _ _ _).symm
+    rw [and_iff_right hi]
+    exact and_congr_right fun _ => forall_congr' fun s => forall_congr' fun hs => forall_congr' fun hs' =>
+      hPT _ (List.getElem_mem hs) _
+  intro D rs fg kk out hR0 hD hfo hI hkk
+  have hside := hD.1
+  rw [hd] at hside
+  rcases hDd : D.dom with _ | ⟨i, cs⟩
+  · rw [hDd] at hside; exact False.elim hside
+  rw [hDd] at hside
+  obtain ⟨hn, hcs, hread⟩ := hside
+  have eb : argB σ D (.arr a) (.arr b) (.prim r) [⟨a, b, x⟩] = (known r.sym D.dom >>= fun p =>
+      memB a p.1 p.2 >>= fun M => nubB M.n M.val >>= fun k =>
+        tabB σ { dom := some k } x >>= cellsMapB a b p.1 p.2) := by
+    rw [argB.eq_4]; exact rowB_map hl a b D _
+  show ∃ fg', Builds abiOf _ fg fg' (argB σ D _ _ (.prim r) [⟨a, b, x⟩] >>= kk) rs out
+  rw [eb, hDd]
+  simp only [known, pure_bind, bind_assoc]
+  refine memB_builds h63 hM hcs hn hread wX (fun P _ => CanPre.total P) hfo
+    fun fg1 U ys1 he1 hE1 ho1 c1 c2 hU => ?_
+  have e1 : U.regs = U.n :: (Cols.regs U.key ++ Cols.regs U.val) := by simp [TabB.regs, Cols.regs_append]
+  rw [e1] at hU
+  obtain ⟨hn1, hkv⟩ := mapM_get_cons hU
+  obtain ⟨-, hv1⟩ := mapM_split (ColsOf.regs_length c1 M.key) hkv
+  obtain ⟨z, hz, hzs⟩ := zMax_ok M.n
+  refine nubB_builds a h63 c2 hv1 hn1 hdn hz
+    (fun _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2) ho1
+    fun fg2 k cs' ys2 he2 hE2 ho2 hsh hr2 => ?_
+  obtain ⟨a1, a2⟩ := mapM_get_cons hr2
+  have hI2 : Slots.Ok Γ fg2 := hE2.2.2 (hE1.2.2 hI)
+  refine bR (D := { dom := some (k, cs') }) (rs := rs ++ ys1 ++ ys2) (fun h => get_app (get_app (hR0 h)))
+    ⟨⟨a1, ColsOf.shape a c2 hsh, a2⟩, trivial, trivial⟩ ho2 hI2 fun fg3 W ys3 he3 hE3 ho3 w1 w2 hW => ?_
+  have up : ∀ {j : Nat} {v : Val}, rs[j]? = some v → (rs ++ ys1 ++ ys2 ++ ys3)[j]? = some v :=
+    fun h => get_app (get_app (get_app h))
+  refine cellsMapB_builds hc h63 hmap wR wX hcs w1 w2 hBb (up hn) (mapM_extends up hread) hW ho3 (hE3.2.2 hI2)
+    fun fg4 V ys4 he4 hE4 ho4 v1 v2 hV => ?_
+  have ea : rs ++ ys1 ++ ys2 ++ ys3 ++ ys4 = rs ++ (ys1 ++ ys2 ++ ys3 ++ ys4) := by simp [Array.append_assoc]
+  obtain ⟨e1', he1⟩ := he1
+  obtain ⟨e2', he2⟩ := he2
+  obtain ⟨e3', he3⟩ := he3
+  obtain ⟨e4', he4⟩ := he4
+  rw [ea]
+  exact hkk fg4 V _ ⟨e1' ++ e2' ++ e3' ++ e4', by rw [he4, he3, he2, he1]; simp [Array.append_assoc]⟩
+    (((hE1.trans hE2).trans hE3).trans hE4) ho4 v1 v2 (ea ▸ hV)
 
 end Rel.Lang.Plan
