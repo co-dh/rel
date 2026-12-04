@@ -396,6 +396,68 @@ def tabCellsMap {A B : Obj} {n : USize} (R : Tab A B) (X : Vals (.arr A) n) :
       Tab.foldRounds Tab.peelL (fun acc el => do Tab.snoc (← acc.pair (← el.comp R))) (Iv.key.1.toNat + 2)
         Iv (← Tab.nil Iv.key) (← Tab.zero)
 
+/-- Where `tabCellsMap` answers, its one pass is `Tab.map`'s, so only the fold branch is left to argue. -/
+private theorem tabCellsMap_cases {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n}
+    {u : Tab (.arr A) (.arr B)} (h : tabCellsMap R X = .ok u) :
+    Tab.map R X = .ok u ∨ ∃ (Iv : Tab (.arr A) (.arr A)) (P0 Z : Tab (.arr A) (.arr B)),
+      Tab.idU X = .ok Iv ∧ Tab.nil (B := B) Iv.key = .ok P0 ∧ Tab.zero = .ok Z ∧
+      Tab.foldRounds Tab.peelL (fun acc el => do Tab.snoc (← acc.pair (← el.comp R))) (Iv.key.1.toNat + 2)
+        Iv P0 Z = .ok u := by
+  obtain ⟨m, lo, hi, f⟩ := X
+  simp only [tabCellsMap] at h
+  split at h; · cases h
+  rename_i hb
+  simp only [pure_bind] at h
+  obtain ⟨w, hw, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨⟨T, G, um⟩, hex, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨sg, hsg, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨ix, hix, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨v, hv, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨ps, hps, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨C, hC, h⟩ := Except.bind_eq_ok'.1 h
+  obtain ⟨dC, hdC, h⟩ := Except.bind_eq_ok'.1 h
+  split at h
+  · rename_i hc
+    left
+    have ok : ∀ {α β : Type} (a : α) (k : α → Except String β), (Except.ok a >>= k) = k a := fun _ _ => rfl
+    simp only [Tab.map, if_neg hb, pure_bind, hw, hex, hsg, hix, hv, hps, hC, hdC, ok, if_pos hc]
+    exact h
+  · obtain ⟨Iv, hI, h⟩ := Except.bind_eq_ok'.1 h
+    obtain ⟨P0, hP0, h⟩ := Except.bind_eq_ok'.1 h
+    obtain ⟨Z, hz, h⟩ := Except.bind_eq_ok'.1 h
+    exact Or.inr ⟨Iv, P0, Z, hI, hP0, hz, h⟩
+
+/-- The keys of `idU X` are `X`'s cells. -/
+private theorem idU_key_rows {A : Obj} {n : USize} {X : Vals A n} {Iv : Tab A A} (h : Tab.idU X = .ok Iv)
+    (wX : Vals.WF X) (a : A.El) : (∃ i, Iv.key.row i = a) ↔ ∃ i, X.row i = a := by
+  constructor
+  · rintro ⟨i, hi⟩
+    exact ((Tab.idU_holds h wX a (Iv.val.row i)).1 ⟨i, hi, rfl⟩).2
+  · intro hx
+    obtain ⟨i, hi, -⟩ := (Tab.idU_holds h wX a a).2 ⟨rfl, hx⟩
+    exact ⟨i, hi⟩
+
+/-- **`tabCellsMap` is `F(R)` on the cells `X`**: each array `xs` of `X` to every `ys` of its length with
+    `xs[t] R ys[t]`. -/
+theorem tabCellsMap_holds {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n} {res : Tab (.arr A) (.arr B)}
+    (h : tabCellsMap R X = .ok res) (wR : R.WF) (wX : Vals.WF X) (xs : List A.El) (ys : List B.El) :
+    res.Holds xs ys ↔ (∃ i, X.row i = xs) ∧ ys.length = xs.length ∧
+      ∀ t (ht : t < xs.length) (ht' : t < ys.length), R.Holds (xs[t]'ht) (ys[t]'ht') := by
+  rcases tabCellsMap_cases h with h | ⟨Iv, P0, Z, hI, hP0, hz, h⟩
+  · exact Tab.map_holds h wR wX xs ys
+  · exact Tab.mapFold_holds hI hP0 (Tab.idU_wf hI wX).1 (idU_key_rows hI wX) hz h wR wX xs ys
+
+/-- **`tabCellsMap` keeps `Tab.WF`**. -/
+theorem tabCellsMap_wf {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n} {t : Tab (.arr A) (.arr B)}
+    (h : tabCellsMap R X = .ok t) (hR : R.WF) (hX : Vals.WF X) : t.WF := by
+  rcases tabCellsMap_cases h with h | ⟨Iv, P0, Z, hI, hP0, hz, h⟩
+  · exact Tab.map_wf h hR hX
+  · refine Tab.foldRounds_wf (fun _ _ => Tab.peelL_wf) (fun acc el t hs wa wel => ?_) h (Tab.idU_wf hI hX)
+      (Tab.nil_wf hP0 (Tab.idU_wf hI hX).1) (Tab.zero_wf hz)
+    obtain ⟨c, hc, hs⟩ := Except.bind_eq_ok'.1 hs
+    obtain ⟨p, hp, hs⟩ := Except.bind_eq_ok'.1 hs
+    exact Tab.snoc_wf hs (Tab.pair_wf hp wa (Tab.comp_wf hc wel hR))
+
 /-- `cellsMapBody` only appends plan functions. -/
 theorem Grows.cellsMapBody (A B : Obj) (n : Nat) (X : Cols) (R : TabB) : Grows I (Plan.cellsMapBody A B n X R) := by
   unfold Plan.cellsMapBody

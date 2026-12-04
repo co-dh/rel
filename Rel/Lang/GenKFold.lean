@@ -890,16 +890,17 @@ end
 
 /-- **`F(R)`'s fold branch on the cells `X`** (`Tab.map` where some element has no image or two): each array `xs` of
 `X` to every `ys` of its length with `xs[t] R ys[t]`, the left fold from `[]` of `⟨π₁, π₂ ≫ R⟩ ≫ snoc`
-(`foldRoundsL_holds`, the step `v ↦ v ++ [y]` for a `y` with `x R y`). -/
-theorem Tab.mapFold_holds {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n} {res : Tab (.arr A) (.arr B)}
-    (h : (do Tab.foldRounds Tab.peelL (fun (acc : Tab (.arr A) (.arr B)) (el : Tab (.arr A) A) => do
-      Tab.snoc (← acc.pair (← el.comp R))) (X.1.toNat + 2) (← Tab.idU X) (← Tab.nil X) (← Tab.zero)) = .ok res)
+(`foldRoundsL_holds`, the step `v ↦ v ++ [y]` for a `y` with `x R y`). The `[]` seed is on any cells `D` with `X`'s
+elements, and the round count is any: a fold that returns has used enough. -/
+theorem Tab.mapFold_holds {A B : Obj} {n n' : USize} {R : Tab A B} {X : Vals (.arr A) n} {D : Vals (.arr A) n'}
+    {f : Nat} {Iv : Tab (.arr A) (.arr A)} {P0 Z res : Tab (.arr A) (.arr B)}
+    (hrest : Tab.idU X = .ok Iv) (hP0 : Tab.nil D = .ok P0) (wD : Vals.WF D)
+    (hD : ∀ a, (∃ i, D.row i = a) ↔ ∃ i, X.row i = a) (hz : Tab.zero = .ok Z)
+    (h : Tab.foldRounds Tab.peelL (fun (acc : Tab (.arr A) (.arr B)) (el : Tab (.arr A) A) => do
+      Tab.snoc (← acc.pair (← el.comp R))) f Iv P0 Z = .ok res)
     (wR : R.WF) (wX : Vals.WF X) (xs : List A.El) (ys : List B.El) :
     res.Holds xs ys ↔ (∃ i, X.row i = xs) ∧ ys.length = xs.length ∧
       ∀ t (ht : t < xs.length) (ht' : t < ys.length), R.Holds (xs[t]'ht) (ys[t]'ht') := by
-  obtain ⟨rest, hrest, h⟩ := GenK.bind_ok h
-  obtain ⟨P0, hP0, h⟩ := GenK.bind_ok h
-  obtain ⟨z, hz, h⟩ := GenK.bind_ok h
   have hfold : ∀ (ws : List A.El) (v w : List B.El), foldDen (E := A) (V := .arr B) (fun _ b => b = v)
       (fun q v' => ∃ y, R.Holds q.2 y ∧ v' = q.1 ++ [y]) ws w ↔ ∃ zs : List B.El, w = v ++ zs ∧
         zs.length = ws.length ∧ ∀ t (ht : t < ws.length) (ht' : t < zs.length), R.Holds (ws[t]'ht) (zs[t]'ht') := by
@@ -943,18 +944,18 @@ theorem Tab.mapFold_holds {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr 
         exact ⟨q.1, x, h1, hx, q.2, hR, rfl⟩
       · rintro ⟨v, x, h1, h2, y, hR, rfl⟩
         exact ⟨(v, y), (Tab.pair_holds hp wS wc k (v, y)).2 ⟨h1, (Tab.comp_holds hc wel wR k y).2 ⟨x, h2, hR⟩⟩, rfl⟩)
-    _ _ _ _ _ h (Tab.idU_wf hrest wX) (Tab.nil_wf hP0 wX) (Tab.zero_wf hz)
+    _ _ _ _ _ h (Tab.idU_wf hrest wX) (Tab.nil_wf hP0 wD) (Tab.zero_wf hz)
     (fun k a b ha hb => ((Tab.idU_holds hrest wX k a).1 ha).1.symm.trans ((Tab.idU_holds hrest wX k b).1 hb).1)
-    (fun k v hv => ⟨k, (Tab.idU_holds hrest wX k k).2 ⟨rfl, ((Tab.nil_holds hP0 wX k v).1 hv).1⟩, trivial⟩)
+    (fun k v hv => ⟨k, (Tab.idU_holds hrest wX k k).2 ⟨rfl, (hD k).1 ((Tab.nil_holds hP0 wD k v).1 hv).1⟩, trivial⟩)
   rw [hfr, Tab.zero_holds hz, false_or]
   constructor
   · rintro ⟨r, v, hr, hv, hW⟩
     obtain ⟨rfl, hi⟩ := (Tab.idU_holds hrest wX xs r).1 hr
-    obtain ⟨-, rfl⟩ := (Tab.nil_holds hP0 wX xs v).1 hv
+    obtain ⟨-, rfl⟩ := (Tab.nil_holds hP0 wD xs v).1 hv
     obtain ⟨zs, rfl, hl, hz⟩ := (hfold _ _ _).1 hW
     exact ⟨hi, by simpa using hl, by simpa using hz⟩
   · rintro ⟨hi, hl, hz⟩
-    exact ⟨xs, [], (Tab.idU_holds hrest wX xs xs).2 ⟨rfl, hi⟩, (Tab.nil_holds hP0 wX xs []).2 ⟨hi, rfl⟩,
+    exact ⟨xs, [], (Tab.idU_holds hrest wX xs xs).2 ⟨rfl, hi⟩, (Tab.nil_holds hP0 wD xs []).2 ⟨(hD xs).2 hi, rfl⟩,
       (hfold _ _ _).2 ⟨ys, by simp, hl, hz⟩⟩
 
 /-- **`Vals.cells` places any payload under one layout**: its `lo` and `hi` read only the widths `w`. -/
@@ -1056,7 +1057,10 @@ theorem Tab.map_holds {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n
       intro t h1 h2
       rw [List.getElem_map]
       exact ((hfun i _ (List.getElem_mem (by simpa using h1)) _).1 (hR t (by simpa using h1) h2)).symm
-  · exact Tab.mapFold_holds h wR wX xs ys
+  · obtain ⟨Iv, hI, h⟩ := GenK.bind_ok h
+    obtain ⟨P0, hP0, h⟩ := GenK.bind_ok h
+    obtain ⟨Z, hz, h⟩ := GenK.bind_ok h
+    exact Tab.mapFold_holds hI hP0 wX (fun _ => Iff.rfl) hz h wR wX xs ys
 
 /-- **`concat` on the cells of cells `X`** (`Tab.flatten`): each array of arrays of `X` to their concatenation, the
 left fold of `cat` from `[]` (`foldRoundsL_holds`). -/
