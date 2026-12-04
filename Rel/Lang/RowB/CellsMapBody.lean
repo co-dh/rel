@@ -121,6 +121,208 @@ namespace Rel.Lang.Plan
 
 open Rel Rel.Rep Rel.Kernel
 
+/-- A check over the rows of a side of none holds. -/
+private theorem all_rows0 (p : Fin (0 : USize).toNat → Bool) : (List.finRange (0 : USize).toNat).all p = true :=
+  List.all_eq_true.2 fun i _ => absurd i.2 (by simp)
+
+private theorem cellsBoundsOk_rows0 {o : Bool} (m : USize) (lo hi : ColB o .i64 0) (P : Fin (0 : USize).toNat → Bool) :
+    cellsBoundsOk m lo hi P = true := by
+  cases o <;> simp only [cellsBoundsOk, ColB.ownedOk, all_rows0, Bool.and_self]
+
+/-- Owned bounds `0 ≤ lo ≤ hi ≤ m` pass the cell clause, as they are and as a summand's (`Opt.ofArr`). -/
+private theorem cellsBoundsOk_arr {n : USize} (m : USize) (lo hi : Arr .i64 n)
+    (h : ∀ i, 0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧ (hi.get i).toInt ≤ (m.toNat : Int)) :
+    cellsBoundsOk (o := false) m lo hi (fun _ => true) = true ∧
+      cellsBoundsOk (o := true) m (Opt.ofArr lo) (Opt.ofArr hi) (fun _ => true) = true := by
+  refine ⟨?_, ?_⟩
+  · simp only [cellsBoundsOk, ColB.ownedOk, Bool.true_and, List.all_eq_true]
+    intro i _
+    simpa [ColB.get] using h i
+  · simp only [cellsBoundsOk, ColB.ownedOk, Bool.and_eq_true, List.all_eq_true]
+    refine ⟨⟨fun i _ => by simp [Opt.get_ofArr], fun i _ => by simp [Opt.get_ofArr]⟩, fun i _ => ?_⟩
+    simpa [ColB.get, Opt.get_ofArr] using h i
+
+/-- Null bounds pass the cell clause where no row is owned (`Vals.zeros`). -/
+private theorem cellsBoundsOk_nuls {n : USize} (m : USize) {lo hi : Opt .i64 n} (hlo : Opt.nuls .i64 n = .ok lo)
+    (hhi : Opt.nuls .i64 n = .ok hi) : cellsBoundsOk (o := true) m lo hi (fun _ => false) = true := by
+  simp [cellsBoundsOk, ColB.ownedOk, Opt.nuls_get hlo, Opt.nuls_get hhi, Opt.fillerOk]
+
+/-- **The fillers of a side that has a value answer**: `Vals.none`, `Vals.zeros · 1` and `Vals.defaultRow`, with the
+    cell clauses `nonEmpty` checks at run time. The value rules out `.atom .general`, `ColsOf` a `fix F` side. -/
+theorem Vals.fillers_ok : (A : Obj) → {cs : Cols} → ColsOf A cs → {o : Bool} → {n : USize} → ValsB o A n →
+    (∃ y, Vals.none A = .ok y ∧ (∀ P, ValsB.cellsOkOn y P = true) ∧ ∀ P, ValsB.cellsOkOn (Vals.lift y) P = true) ∧
+    (∃ z, Vals.zeros A 1 = .ok z ∧ ValsB.cellsOkOn z (fun _ => false) = true) ∧
+    (∃ d, Vals.defaultRow A = .ok d ∧ ValsB.cellsOkOn d (fun _ => true) = true ∧
+      ValsB.cellsOkOn (Vals.lift d) (fun _ => true) = true)
+  | .atom t, _, _, o, n, v => by
+    have key : ∀ e, Enc.WF t n e → t.width.isSome := fun e h => by
+      cases t <;> first | rfl | (cases e <;> simp [Enc.WF, QAtomicType.width] at h)
+    have ht : t.width.isSome := by
+      cases o
+      · exact key _ (Arr.wf v)
+      · exact key _ (Opt.wf v)
+    have hg : t ≠ .general := fun h => by subst h; cases ht
+    obtain ⟨y, hy⟩ := Arr.zeros_ok (n := 0) ht
+    obtain ⟨z, hz⟩ : ∃ z, Opt.nuls t 1 = .ok z := ⟨_, dif_pos ht⟩
+    obtain ⟨d, hd⟩ := Arr.defaultRow_ok hg
+    refine ⟨⟨y, by rw [Vals.none]; exact hy, fun _ => rfl, fun P => ?_⟩, ⟨z, by rw [Vals.zeros]; exact hz, ?_⟩,
+      ⟨d, by rw [Vals.defaultRow]; exact hd, rfl, ?_⟩⟩
+    · change ColB.ownedOk (o := true) (Opt.ofArr y) P = true
+      simp only [ColB.ownedOk, all_rows0]
+    · change ColB.ownedOk (o := true) z (fun _ => false) = true
+      simp only [ColB.ownedOk, Opt.nuls_get hz, Bool.false_eq_true, if_false, List.all_eq_true]
+      intro _ _; cases t <;> first | rfl | exact absurd rfl hg
+    · change ColB.ownedOk (o := true) (Opt.ofArr d) (fun _ => true) = true
+      simp [ColB.ownedOk, Opt.get_ofArr]
+  | .one, _, _, _, _, _ =>
+    ⟨⟨(), by rw [Vals.none]; rfl, fun _ => rfl, fun _ => rfl⟩, ⟨(), by rw [Vals.zeros]; rfl, rfl⟩,
+      ⟨(), by rw [Vals.defaultRow]; rfl, rfl, rfl⟩⟩
+  | .fix _, _, hc, _, _, _ => hc.elim
+  | .prod a b, _, hc, _, _, v => by
+    obtain ⟨c1, c2, -, h1, h2⟩ := hc
+    obtain ⟨⟨y1, e1, k1, l1⟩, ⟨z1, f1, m1⟩, ⟨d1, g1, p1, q1⟩⟩ := Vals.fillers_ok a h1 v.1
+    obtain ⟨⟨y2, e2, k2, l2⟩, ⟨z2, f2, m2⟩, ⟨d2, g2, p2, q2⟩⟩ := Vals.fillers_ok b h2 v.2
+    refine ⟨⟨(y1, y2), by rw [Vals.none, e1, e2]; rfl, fun P => ?_, fun P => ?_⟩,
+      ⟨(z1, z2), by rw [Vals.zeros, f1, f2]; rfl, ?_⟩, ⟨(d1, d2), by rw [Vals.defaultRow, g1, g2]; rfl, ?_, ?_⟩⟩
+    · exact Bool.and_eq_true_iff.2 ⟨k1 P, k2 P⟩
+    · exact Bool.and_eq_true_iff.2 ⟨l1 P, l2 P⟩
+    · exact Bool.and_eq_true_iff.2 ⟨m1, m2⟩
+    · exact Bool.and_eq_true_iff.2 ⟨p1, p2⟩
+    · exact Bool.and_eq_true_iff.2 ⟨q1, q2⟩
+  | .arr b, _, hc, _, _, v => by
+    obtain ⟨_, _, _, _, fc, -, hfc⟩ := hc
+    obtain ⟨⟨y, e, k, -⟩, -, -⟩ := Vals.fillers_ok b hfc v.2.2.2
+    obtain ⟨z0, h0⟩ := Arr.zeros_ok (t := .i64) (n := 0) rfl
+    obtain ⟨z1, h1⟩ := Arr.zeros_ok (t := .i64) (n := 1) rfl
+    obtain ⟨w, hw⟩ : ∃ w, Opt.nuls .i64 1 = .ok w := ⟨_, dif_pos rfl⟩
+    have hb := cellsBoundsOk_arr 0 z1 z1 fun i => by simp [Arr.zeros_get h1]
+    refine ⟨⟨⟨0, z0, z0, y⟩, by rw [Vals.none, h0, e]; rfl, fun P => ?_, fun P => ?_⟩,
+      ⟨⟨0, w, w, y⟩, by rw [Vals.zeros, Opt.fill, hw, e]; rfl, ?_⟩,
+      ⟨⟨0, z1, z1, y⟩, by rw [Vals.defaultRow, h1, e]; rfl, ?_, ?_⟩⟩
+    · exact Bool.and_eq_true_iff.2 ⟨cellsBoundsOk_rows0 (o := false) _ _ _ _, k _⟩
+    · exact Bool.and_eq_true_iff.2 ⟨cellsBoundsOk_rows0 (o := true) _ _ _ _, k _⟩
+    · exact Bool.and_eq_true_iff.2 ⟨cellsBoundsOk_nuls _ hw hw, k _⟩
+    · exact Bool.and_eq_true_iff.2 ⟨hb.1, k _⟩
+    · exact Bool.and_eq_true_iff.2 ⟨hb.2, k _⟩
+  | .set b, _, hc, _, _, v => by
+    obtain ⟨_, _, _, _, fc, -, hfc⟩ := hc
+    obtain ⟨⟨y, e, k, -⟩, -, -⟩ := Vals.fillers_ok b hfc v.2.2.2
+    obtain ⟨z0, h0⟩ := Arr.zeros_ok (t := .i64) (n := 0) rfl
+    obtain ⟨z1, h1⟩ := Arr.zeros_ok (t := .i64) (n := 1) rfl
+    obtain ⟨w, hw⟩ : ∃ w, Opt.nuls .i64 1 = .ok w := ⟨_, dif_pos rfl⟩
+    have hb := cellsBoundsOk_arr 0 z1 z1 fun i => by simp [Arr.zeros_get h1]
+    -- every cell is `[0, 0)`, so ascending
+    have hs : ∀ i : Fin (1 : USize).toNat,
+        (sliceRows (o := false) z1 z1 i (ValsB.row y)).Pairwise b.lt := fun i => by
+      have : sliceRows (o := false) z1 z1 i (ValsB.row y) = [] :=
+        List.filterMap_eq_nil_iff.2 fun j _ => if_neg (by simp [ColB.get, Arr.zeros_get h1])
+      rw [this]; exact List.Pairwise.nil
+    refine ⟨⟨⟨0, z0, z0, y⟩, by rw [Vals.none, h0, e]; rfl, fun P => ?_, fun P => ?_⟩,
+      ⟨⟨0, w, w, y⟩, by rw [Vals.zeros, Opt.fill, hw, e]; rfl, ?_⟩,
+      ⟨⟨0, z1, z1, y⟩, by rw [Vals.defaultRow, h1, e]; rfl, ?_, ?_⟩⟩
+    · exact Bool.and_eq_true_iff.2 ⟨Bool.and_eq_true_iff.2 ⟨cellsBoundsOk_rows0 (o := false) _ _ _ _, k _⟩,
+        all_rows0 _⟩
+    · exact Bool.and_eq_true_iff.2 ⟨Bool.and_eq_true_iff.2 ⟨cellsBoundsOk_rows0 (o := true) _ _ _ _, k _⟩,
+        all_rows0 _⟩
+    · exact Bool.and_eq_true_iff.2 ⟨Bool.and_eq_true_iff.2 ⟨cellsBoundsOk_nuls _ hw hw, k _⟩,
+        List.all_eq_true.2 fun _ _ => rfl⟩
+    · exact Bool.and_eq_true_iff.2 ⟨Bool.and_eq_true_iff.2 ⟨hb.1, k _⟩,
+        List.all_eq_true.2 fun i _ => by simpa using hs i⟩
+    · refine Bool.and_eq_true_iff.2 ⟨Bool.and_eq_true_iff.2 ⟨hb.2, k _⟩, List.all_eq_true.2 fun i _ => ?_⟩
+      have : sliceRows (o := true) (Opt.ofArr z1) (Opt.ofArr z1) i (ValsB.row y) =
+          sliceRows (o := false) z1 z1 i (ValsB.row y) := by simp [sliceRows, ColB.get, Opt.get_ofArr]
+      simpa [Vals.lift, this] using hs i
+  | .nonEmpty b, _, hc, _, _, v => by
+    obtain ⟨_, _, _, _, fc, -, hfc⟩ := hc
+    obtain ⟨-, -, ⟨d, hd, k, -⟩⟩ := Vals.fillers_ok b hfc v.2.2.2
+    have kd : ValsB.cellsOk d = true := k
+    obtain ⟨z0, h0⟩ := Arr.zeros_ok (t := .i64) (n := 0) rfl
+    obtain ⟨z1, h1⟩ := Arr.zeros_ok (t := .i64) (n := 1) rfl
+    obtain ⟨w, hw⟩ : ∃ w, Opt.nuls .i64 1 = .ok w := ⟨_, dif_pos rfl⟩
+    have hone : ∀ i, (Arr.ofFn .i64 1 (fun _ => 1)).get i = 1 := fun i => by
+      rw [Arr.get_i64, Arr.raw_ofFn (w := 8) rfl]; rfl
+    have h1n : (1 : USize).toNat = 1 := USize.toNat_one
+    have hb := cellsBoundsOk_arr 1 z1 (Arr.ofFn .i64 1 (fun _ => 1)) fun i => by
+      simp [Arr.zeros_get h1, hone, h1n]
+    -- the one cell is `[0, 1)` of one payload row
+    have hs : ∀ i : Fin (1 : USize).toNat,
+        sliceRows (o := false) z1 (Arr.ofFn .i64 1 (fun _ => 1)) i (ValsB.row d) ≠ [] := fun i h => by
+      have := List.filterMap_eq_nil_iff.1 h ⟨0, by omega⟩ (List.mem_finRange _)
+      simp [ColB.get, Arr.zeros_get h1, hone] at this
+    refine ⟨⟨⟨1, z0, z0, d⟩, by rw [Vals.none, hd]; change (if ValsB.cellsOk d = true then _ else _) = _; rw [if_pos kd, h0]; rfl,
+        fun P => ?_, fun P => ?_⟩,
+      ⟨⟨1, w, w, d⟩, by rw [Vals.zeros, hd]; change (if ValsB.cellsOk d = true then _ else _) = _; rw [if_pos kd, Opt.fill, hw]; rfl, ?_⟩,
+      ⟨⟨1, z1, Arr.ofFn .i64 1 (fun _ => 1), d⟩, by rw [Vals.defaultRow, h1, hd]; rfl, ?_, ?_⟩⟩
+    · exact Bool.and_eq_true_iff.2 ⟨Bool.and_eq_true_iff.2 ⟨cellsBoundsOk_rows0 (o := false) _ _ _ _, k⟩,
+        all_rows0 _⟩
+    · exact Bool.and_eq_true_iff.2 ⟨Bool.and_eq_true_iff.2 ⟨cellsBoundsOk_rows0 (o := true) _ _ _ _, k⟩,
+        all_rows0 _⟩
+    · exact Bool.and_eq_true_iff.2 ⟨Bool.and_eq_true_iff.2 ⟨cellsBoundsOk_nuls _ hw hw, k⟩,
+        List.all_eq_true.2 fun _ _ => rfl⟩
+    · exact Bool.and_eq_true_iff.2 ⟨Bool.and_eq_true_iff.2 ⟨hb.1, k⟩,
+        List.all_eq_true.2 fun i _ => by simpa using hs i⟩
+    · refine Bool.and_eq_true_iff.2 ⟨Bool.and_eq_true_iff.2 ⟨hb.2, k⟩, List.all_eq_true.2 fun i _ => ?_⟩
+      have : sliceRows (o := true) (Opt.ofArr z1) (Opt.ofArr (Arr.ofFn .i64 1 (fun _ => 1))) i (ValsB.row d) =
+          sliceRows (o := false) z1 (Arr.ofFn .i64 1 (fun _ => 1)) i (ValsB.row d) := by
+        simp [sliceRows, ColB.get, Opt.get_ofArr]
+      simpa [Vals.lift, this] using hs i
+  | .sum a b, _, hc, _, _, v => by
+    cases hband : Obj.band a b with
+    | some t =>
+      have ht : t.width.isSome := by
+        obtain ⟨rfl, rfl⟩ := Obj.band_some hband
+        cases hw : t.width <;> simp [Obj.band, hw] at hband ⊢
+      obtain ⟨y, hy⟩ : ∃ y, Opt.nuls t 0 = .ok y := ⟨_, dif_pos ht⟩
+      obtain ⟨z, hz⟩ : ∃ z, Opt.nuls t 1 = .ok z := ⟨_, dif_pos ht⟩
+      have ok : ∀ {o : Bool} {k : USize} {x : Opt t k}, Opt.nuls t k = .ok x → ∀ P,
+          ValsB.cellsOkOn (ValsB.ofOpt (o := o) hband x) P = true := fun hx P => by
+        simp [ValsB.cellsOkOn, ValsB.view_ofOpt, sumCellsOk, Opt.nuls_get hx]
+      have en : Vals.none (.sum a b) = .ok (ValsB.ofOpt hband y) := by
+        rw [Vals.none]; split
+        · rename_i t' h'; obtain rfl : t = t' := Option.some.inj (hband.symm.trans h'); rw [hy]; rfl
+        · rename_i h'; rw [hband] at h'; cases h'
+      have ez : Vals.zeros (.sum a b) 1 = .ok (ValsB.ofOpt hband z) := by
+        rw [Vals.zeros]; split
+        · rename_i t' h'; obtain rfl : t = t' := Option.some.inj (hband.symm.trans h'); rw [hz]; rfl
+        · rename_i h'; rw [hband] at h'; cases h'
+      have ed : Vals.defaultRow (.sum a b) = .ok (ValsB.ofOpt hband z) := by
+        rw [Vals.defaultRow]; split
+        · rename_i t' h'; obtain rfl : t = t' := Option.some.inj (hband.symm.trans h'); rw [hz]; rfl
+        · rename_i h'; rw [hband] at h'; cases h'
+      exact ⟨⟨_, en, ok hy, fun P => ok (o := false) hy P⟩, ⟨_, ez, ok hz _⟩,
+        ⟨_, ed, ok hz _, ok (o := false) hz _⟩⟩
+    | none =>
+      simp only [ColsOf, hband] at hc
+      obtain ⟨_, _, ca, cb, -, hca, hcb⟩ := hc
+      cases hv : ValsB.view v with
+      | opt h _ => rw [hband] at h; cases h
+      | gen _ _ x y =>
+        obtain ⟨⟨ya, ea, -, la⟩, ⟨za, fa, ma⟩, ⟨da, ga, -, qa⟩⟩ := Vals.fillers_ok a hca x
+        obtain ⟨⟨yb, eb, -, lb⟩, ⟨zb, fb, mb⟩, -⟩ := Vals.fillers_ok b hcb y
+        obtain ⟨t0, h0⟩ := tagCol_ok 0 false
+        obtain ⟨t1, h1⟩ := tagCol_ok 1 false
+        have en : Vals.none (.sum a b) = .ok (ValsB.ofGen hband t0 (Vals.lift ya) (Vals.lift yb)) := by
+          rw [Vals.none]; split
+          · rename_i h'; rw [hband] at h'; cases h'
+          · rw [h0, ea, eb]; rfl
+        have ez : Vals.zeros (.sum a b) 1 = .ok (ValsB.ofGen hband t1 za zb) := by
+          rw [Vals.zeros]; split
+          · rename_i h'; rw [hband] at h'; cases h'
+          · rw [h1, fa, fb]; rfl
+        have ed : Vals.defaultRow (.sum a b) = .ok (ValsB.ofGen hband t1 (Vals.lift da) zb) := by
+          rw [Vals.defaultRow]; split
+          · rename_i h'; rw [hband] at h'; cases h'
+          · rw [h1, ga, fb]; rfl
+        have n0 : ∀ {o : Bool} P, ValsB.cellsOkOn (ValsB.ofGen (o := o) hband t0 (Vals.lift ya) (Vals.lift yb)) P
+            = true := fun P => by
+          simp only [ValsB.cellsOkOn, ValsB.view_ofGen, sumCellsOk, all_rows0, la, lb, Bool.and_self]
+        have z1 : ValsB.cellsOkOn (ValsB.ofGen (o := true) hband t1 za zb) (fun _ => false) = true := by
+          simp [ValsB.cellsOkOn, ValsB.view_ofGen, sumCellsOk, tagCol_get h1, ma, mb]
+        have d1 : ∀ {o : Bool}, ValsB.cellsOkOn (ValsB.ofGen (o := o) hband t1 (Vals.lift da) zb) (fun _ => true)
+            = true := by
+          simp [ValsB.cellsOkOn, ValsB.view_ofGen, sumCellsOk, tagCol_get h1, qa, mb]
+        exact ⟨⟨_, en, n0, fun P => n0 (o := false) P⟩, ⟨_, ez, z1⟩, ⟨_, ed, d1, d1 (o := false)⟩⟩
+
 variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
 /-- Gathering rows of an array side keeps its payload count: only the widths `lo`, `hi` are gathered. -/
