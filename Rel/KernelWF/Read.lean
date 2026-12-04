@@ -3,7 +3,6 @@ import Rel.Kernel.Scan
 import Rel.Kernel.Structural
 import Rel.KernelSpec.Alp
 import Rel.KernelSpec.AlpConcat
-import Rel.KernelSpec.BinWin
 import Rel.KernelSpec.Chain
 import Rel.KernelSpec.Elementwise
 import Rel.KernelSpec.Encoding

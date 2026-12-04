@@ -352,7 +352,7 @@ theorem bools_plain (n : USize) (p : Nat → Bool) :
   exact Verify.hasNul_of_nulAt (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) 1 (by decide) (by decide) _)
 
 /-- **A boolean writer's column reads as its bitmap**: `boolBits` of `Coc.bools n` of a `packOf n f`'s bits is that
-    `packOf`. Every writer's bitmap body (`cmpBitmap`, `bitBitmap`, `member*Bitmap`) is a `packOf`, so this one read
+    `packOf`. Every writer's bitmap body (`member*Bitmap`) is a `packOf`, so this one read
     serves them all, and `get_boolBits` then reads the column's elements off the bitmap's `*_bitAt` lemma. -/
 theorem boolBits_bools {n : USize} (f : Nat → Bool) :
     Kernel.boolBits .u1 n (.foR (Kernel.Coc.bools n.toNat (Column.bitAt (Kernel.packOf n.toNat f))).1

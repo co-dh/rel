@@ -1,6 +1,5 @@
 import Rel.KernelSpec.Asc
 import Rel.KernelSpec.Assign
-import Rel.KernelSpec.BinWin
 import Rel.KernelSpec.Codes
 import Rel.KernelSpec.Distinct
 import Rel.KernelSpec.Elementwise
@@ -31,9 +30,6 @@ modules they check. -/
 /-- info: 'Rel.Verify.set!_getElem?' depends on axioms: [propext] -/
 #guard_msgs in #print axioms Rel.Verify.set!_getElem?
 
-/-- info: 'Rel.Verify.binBytes_last' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Rel.Verify.binBytes_last
-
 /-- info: 'Rel.Verify.groupOf_iff' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.groupOf_iff
 /-- info: 'Rel.Verify.lt_idWidthOf' depends on axioms: [propext, Quot.sound] -/
@@ -43,13 +39,6 @@ modules they check. -/
 #guard_msgs in #print axioms Rel.Verify.elemsW_foldl_mod
 /-- info: 'Rel.Verify.elemsW_foldl' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.elemsW_foldl
-
-/-- info: 'Rel.Verify.cmp_bitAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Rel.Verify.cmp_bitAt
-/-- info: 'Rel.Verify.packOf_bitAt' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Rel.Verify.packOf_bitAt
-/-- info: 'Rel.Verify.Ew.bit_bitAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Rel.Verify.Ew.bit_bitAt
 
 /-- info: 'Rel.Verify.idAt_packIds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.idAt_packIds

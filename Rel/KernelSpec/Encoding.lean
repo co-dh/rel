@@ -211,8 +211,8 @@ def elemsW (w : Nat) (d : ByteArray) : List UInt64 := (List.range (d.size / w)).
 
 
 /-- A fold of `w`-byte writes: its size, the bytes before it untouched, and element `i` read back
-where it was written, modulo `2 ^ (8 * w)`. `Coc.decode`, `Coc.foRMeta`'s sections and `binBytes`'
-answer are all one. -/
+where it was written, modulo `2 ^ (8 * w)`. `Coc.decode` and `Coc.foRMeta`'s sections are
+each one. -/
 theorem foldl_pushBits {E : Type} (g : E → UInt64) (w : Nat) (hw : w ≤ 8) (l : List E) (a : ByteArray) :
     (l.foldl (fun acc e => Column.pushBits acc (g e) w) a).size = a.size + w * l.length ∧
     (∀ i < a.size, (l.foldl (fun acc e => Column.pushBits acc (g e) w) a)[i]? = a[i]?) ∧
