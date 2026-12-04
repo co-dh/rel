@@ -17,7 +17,7 @@ current element. -/
 namespace Rel.Kernel
 
 /-- One scan step. Integer: `add sub mul div mod min max neg abs`; boolean/compare: `eq ne lt le gt ge and or not`;
-`first` keeps the accumulator and `last` replaces it (`Scan.Verb.fills`' step: the driver skips the nulls); float:
+`first` keeps the accumulator and `last` replaces it (q's `fills` step: the driver skips the nulls); float:
 the `f` ops; `f32to64` widens an `f32` word to an `f64` word. `div`/`mod` floor, as q does (`Ew.intStep`). -/
 inductive Op
   | add | sub | mul | div | mod | min | max | neg | abs

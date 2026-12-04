@@ -256,11 +256,6 @@ partial def ascPut : AscKey → Val
     .ctor 1 #[Reg.put lo, Reg.put hi, Reg.put els] #[.size n, .size c]
 
 instance : Reg AscKey := ⟨.obj, ascGet?, ascPut⟩
-/-- A scan's verb is an enum too: its constructor index in a byte. -/
-instance : Reg Scan.Verb := ⟨.u8, fun
-  | .u8 0 => some .sums | .u8 1 => some .prds | .u8 2 => some .mins | .u8 3 => some .maxs | .u8 4 => some .fills
-  | _ => none,
-  fun v => .u8 (match v with | .sums => 0 | .prds => 1 | .mins => 2 | .maxs => 3 | .fills => 4)⟩
 
 /-- A kernel as its `@[extern]` declaration states it (`kernel%`): the C symbol, each argument's type and whether
     it is borrowed (`@&`), the result's types (a product flattened) and each one's path of field indices into the
