@@ -829,9 +829,10 @@ theorem guard_run (c : Nat) (msg : String) (as : Array Nat) (is : Array Instr) (
     (Plan.guard c msg as).run (is, n, fs, gs, pre) =
       .ok ((), (is.push (.ite c [] #[] [.fail msg as] #[]), n, fs, gs, pre)) := rfl
 
-/-- `guard` on a bit above `m` leaves `d` open: its `fail` reads `as`, typing none of them. -/
-theorem TypedE.guard {m d c : Nat} {msg : String} {as : Array Nat} (hc : m ≤ c) (has : ∀ a ∈ as, m ≤ a ∨ a = d) :
-    TypedE m d false (fun _ : Unit => True) (Plan.guard c msg as) := fun is n fs gs pre x s' hm h => by
+/-- `guard` on a bit above `m` leaves `D` open: its `fail` reads `as`, typing none of them. -/
+theorem TypedE.guard {m c : Nat} {D : Nat → Prop} {msg : String} {as : Array Nat} (hc : m ≤ c)
+    (has : ∀ a ∈ as, m ≤ a ∨ D a) :
+    TypedE m D false (fun _ : Unit => True) (Plan.guard c msg as) := fun is n fs gs pre x s' hm h => by
   rw [guard_run] at h
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
   refine ⟨#[.ite c [] #[] [.fail msg as] #[]], #[], rfl, by simp, by simp, trivial,
@@ -841,21 +842,21 @@ theorem TypedE.guard {m d c : Nat} {msg : String} {as : Array Nat} (hc : m ≤ c
   · omega
   · exact (has a ha).resolve_left (by omega)
 
-/-- `Typed.call1Of` closing `d`, one of the call's arguments: the kernel's declaration types it. -/
-theorem TypedE.call1Of {m d : Nat} {k : Kernel} {args : Array Nat}
-    (h : ∀ fs, ∀ a ∈ args, a < m → ∃ t, useTy fs a (.call k.sym args) = some t) (hd : d ∈ args) :
-    TypedE m d true (fun r => m ≤ r) (Plan.call1 k args) := fun is n fs gs pre x s' hm hr => by
+/-- `Typed.call1Of` closing `D`, all of them the call's arguments: the kernel's declaration types them. -/
+theorem TypedE.call1Of {m : Nat} {D : Nat → Prop} {k : Kernel} {args : Array Nat}
+    (h : ∀ fs, ∀ a ∈ args, a < m → ∃ t, useTy fs a (.call k.sym args) = some t) (hd : ∀ d, D d → d ∈ args) :
+    TypedE m D true (fun r => m ≤ r) (Plan.call1 k args) := fun is n fs gs pre x s' hm hr => by
   by_cases hk : k.res.size = 1
   · have e : (Plan.call1 k args).run (is, n, fs, gs, pre) =
         .ok (n, (is.push (.call k.sym args), n + 1, fs, gs, pre)) := by
       unfold Plan.call1; simp [hk]; rfl
     rw [e] at hr
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hr)
-    refine ⟨#[.call k.sym args], #[], rfl, by simp, by simp, hm, fun y a ha hlt => .inr ?_, fun _ hlt y => ?_⟩
+    refine ⟨#[.call k.sym args], #[], rfl, by simp, by simp, hm, fun y a ha hlt => .inr ?_, fun _ d hD hlt y => ?_⟩
     · simp only [readsB, List.append_nil] at ha
       obtain ⟨t, ht⟩ := h (fs ++ y) a (by simp [reads] at ha; exact Array.mem_def.2 ha.1) hlt
       exact ⟨t, by show (useTy _ a _ <|> none) = some t; rw [ht]; rfl⟩
-    · obtain ⟨t, ht⟩ := h (fs ++ y) d hd hlt
+    · obtain ⟨t, ht⟩ := h (fs ++ y) d (hd d hD) hlt
       exact ⟨t, by show (useTy _ d _ <|> none) = some t; rw [ht]; rfl⟩
   · unfold Plan.call1 at hr
     simp [hk, throwThe, MonadExceptOf.throw, MonadExcept.throw, Functor.map, Except.map, err_bind_eq] at hr
@@ -863,7 +864,8 @@ theorem TypedE.call1Of {m d : Nat} {k : Kernel} {args : Array Nat}
 /-- `Typed.nubBoundB` at a count anywhere: its `decLt` call types `n`, which the `guard`'s `fail` then reads. -/
 theorem Typed.nubBoundBAny {m : Nat} (n : Nat) : Typed m (fun _ => True) (Plan.nubBoundB n) := by
   unfold Plan.nubBoundB
-  refine TypedE.typed (d := n) ((Typed.lit _).toE.bind fun l hl => (TypedE.call1Of ?_ (by simp)).bindT fun g hg =>
+  refine TypedE.typed (D := (· = n)) ((Typed.lit _).toE.bind fun l hl =>
+    (TypedE.call1Of ?_ fun d hd => by simp [show d = n from hd]).bindT fun g hg =>
     TypedE.guard hg fun a ha => .inr (by simpa using ha))
   intro fs a ha _
   obtain ⟨j, hj, hjl⟩ := idxOf?_of_mem (l := [n, l]) (by simpa using ha)
@@ -3261,43 +3263,6 @@ theorem closedB_use {k : Nat} {shape : TabB} {glob : Bld TabB} {st st' : Array I
   obtain ⟨U, -, rfl, hl⟩ := closedB_ok h
   obtain ⟨V, h1, h2, h3, h4⟩ := tabsAt_one shape (List.range' n U.regs.length) (by simpa using hl)
   exact ⟨V, h1, h4, h2, h3⟩
-
-theorem Cols.shapeEq_append : ∀ {c1 d1 : Cols} (c2 d2 : Cols), Cols.shapeEq c1 d1 = true →
-    Cols.shapeEq (c1 ++ c2) (d1 ++ d2) = Cols.shapeEq c2 d2
-  | [], [], _, _, _ => by rw [List.nil_append, List.nil_append]
-  | c :: c1, d :: d1, c2, d2, h => by
-    simp only [Cols.shapeEq, Bool.and_eq_true] at h
-    simp only [List.cons_append, Cols.shapeEq, h.1, Bool.true_and]; exact Cols.shapeEq_append c2 d2 h.2
-  | [], _ :: _, _, _, h | _ :: _, [], _, _, h => by simp [Cols.shapeEq] at h
-
-/-- **Two column lists of one side of `A` have one shape** and as many registers, whatever their paths and registers:
-    so `closedB`'s test passes on every table of the objects. -/
-theorem ColsOf.shapeEq : ∀ (A : Obj) {x y : Cols}, ColsOf A x → ColsOf A y →
-    Cols.shapeEq x y = true ∧ (Cols.regs x).length = (Cols.regs y).length
-  | .atom t, _, _, ⟨_, _, rfl⟩, ⟨_, _, rfl⟩ => by simp [Cols.shapeEq, Col.shapeEq, Cols.regs, Col.regs]
-  | .prod a b, _, _, ⟨c1, c2, rfl, h1, h2⟩, ⟨d1, d2, rfl, k1, k2⟩ => by
-    obtain ⟨e1, l1⟩ := ColsOf.shapeEq a h1 k1
-    obtain ⟨e2, l2⟩ := ColsOf.shapeEq b h2 k2
-    rw [Cols.shapeEq_append c2 d2 e1, Cols.regs_append, Cols.regs_append]; simp [e2, l1, l2]
-  | .arr b, _, _, ⟨_, _, _, _, _, rfl, hf⟩, ⟨_, _, _, _, _, rfl, hg⟩
-  | .set b, _, _, ⟨_, _, _, _, _, rfl, hf⟩, ⟨_, _, _, _, _, rfl, hg⟩
-  | .nonEmpty b, _, _, ⟨_, _, _, _, _, rfl, hf⟩, ⟨_, _, _, _, _, rfl, hg⟩ => by
-    obtain ⟨e, l⟩ := ColsOf.shapeEq b hf hg
-    simp [Cols.shapeEq, Col.shapeEq, Cols.regs, Col.regs, e, l]
-  | .sum a b, _, _, hx, hy => by
-    simp only [ColsOf] at hx hy
-    cases hb : Obj.band a b with
-    | some t =>
-      simp only [hb] at hx hy
-      obtain ⟨_, _, rfl⟩ := hx; obtain ⟨_, _, rfl⟩ := hy
-      simp [Cols.shapeEq, Col.shapeEq, Cols.regs, Col.regs]
-    | none =>
-      simp only [hb] at hx hy
-      obtain ⟨_, _, x1, y1, rfl, ha, hb1⟩ := hx; obtain ⟨_, _, x2, y2, rfl, ka, kb⟩ := hy
-      obtain ⟨e1, l1⟩ := ColsOf.shapeEq a ha ka; obtain ⟨e2, l2⟩ := ColsOf.shapeEq b hb1 kb
-      simp [Cols.shapeEq, Col.shapeEq, Cols.regs, Col.regs, e1, e2, l1, l2]
-  | .one, _, _, rfl, rfl => by simp [Cols.shapeEq, Cols.regs]
-  | .fix _, _, _, h, _ => h.elim
 
 theorem closedB_bind (k : Nat) (shape : TabB) (glob : Bld TabB) :
     closedB k shape glob = glob >>= fun U => closedB k shape (Pure.pure U) := by

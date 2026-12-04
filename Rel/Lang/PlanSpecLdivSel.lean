@@ -63,7 +63,7 @@ theorem funT4_builds {A C : Obj} {Y : Tab A C} {K V : Cols} {nm : String}
   have hge : ∀ U ∈ [U1, U2, U3, U4], AllGe rs.size U.regs := fun U hU a ha => by
     have : a ∈ [U1, U2, U3, U4].flatMap TabB.regs := List.mem_flatMap.2 ⟨U, hU, ha⟩
     rw [hrg, List.mem_range'_1] at this; omega
-  refine funTab_builds (Us := [U1, U2, U3, U4]) (pv := pv.toArray) hK hV ha hUs hfo ?_
+  refine funTab_builds (Us := [U1, U2, U3, U4]) (pv := pv.toArray) (.shape hK) (.shape hV) ha hUs hfo ?_
     (hTy (hge U1 (by simp)) (hge U2 (by simp)) (hge U3 (by simp)) (hge U4 (by simp)))
     (fun kt ot hk => hB kt ot s1k s1v s2k s2v s3k s3v s4k s4v g1 g2 g3 g4 hk) hkk
   intro Ts
@@ -1464,14 +1464,15 @@ theorem ldivSelB_builds_of (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).t
     refine iteT_false_builds (T := U) hB1v hC2v hwn' hr ⟨h31, h32⟩ (fun kt' ot' hc' => ?_)
       fun fg4 W ys e4 g4 u1 u2 hu => ⟨fg4, hk' fg4 W (Rw ++ ys) (fun h => get_app (hE h)) (u1.trans s1v)
         (u2.trans s2v) hu⟩
-    refine funTab0_builds (Y := U) hB1v hC2v hot
+    refine funTab0_builds (Y := U) hot
       (fun _ => Grows.funT4 dG _ _ _ _)
       ((Typed.funT4 dT (fun R S B C n fg U s' h => Pushes.ns (dP R S B C) h)).mono fun _ _ => trivial)
       (fun kt'' ot'' h'' => ?_)
       fun fg5 W ys5 _ _ _ u1 u2 hu => ⟨fg5, hc' fg5 W (Rw ++ ys5) (fun h => get_app h) u1 u2 hu⟩
     refine funT4_builds (Y := U) hB1v hC2v hot dG dT (mapM_extends hE hR1)
       (mapM_extends hE hS1) (mapM_extends hE hB1) (mapM_extends hE hC1) ?_
-      fun fg5 W ys5 _ _ _ u1 u2 hu => ⟨fg5, h'' fg5 W (Rw ++ ys5) (fun h => get_app h) u1 u2 hu⟩
+      fun fg5 W ys5 _ _ _ u1 u2 hu => ⟨fg5, h'' fg5 W (Rw ++ ys5) (fun h => get_app h)
+        (ColsOf.shape B hB1v u1) (ColsOf.shape C hC2v u2) hu⟩
     intro R2 S2 B2 C2 rs2 kt2 ot2 t1 t2 t3 t4 t5 t6 t7 t8 hR2 hS2 hB2 hC2 hc2
     exact hL (r := R) (s := S) (UB := UB) (UC := UC) (U := U) (r' := R2) (s' := S2) (ub := B2) (uc := C2)
       (ColsOf.shape A hA1k t1) (ColsOf.shape B hB1v t2) (ColsOf.shape A hA2k t3) (ColsOf.shape C hC2v t4)
@@ -1560,7 +1561,7 @@ theorem ldivSelB_builds_of (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).t
         (fun _ => Pure.pure none))
       fun fg4 W ys4 e4 g4 u1 u2 hu => ⟨fg4, hk' fg4 W (Q6 ++ ys4) (fun h => get_app (m6 (X5' h))) (u1.trans s1v)
         (u2.trans s2v) hu⟩
-    refine funTab0_builds (Y := U) hB1v hC2v ho5
+    refine funTab0_builds (Y := U) ho5
       (fun _ => Grows.funT4 (fun _ _ _ _ => Grows.ldivBitsB _ _ _ _) _ _ _ _)
       ((Typed.funT4 (fun hR hS hB hC => (Typed.ldivBitsB hR hS hB hC).mono fun _ _ => trivial)
         (fun R S B C n fg U s' h => Pushes.ns (Pushes.ldivBitsB R S B C) h)).mono fun _ _ => trivial)
@@ -1570,7 +1571,8 @@ theorem ldivSelB_builds_of (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).t
       (fun hR hS hB hC => (Typed.ldivBitsB hR hS hB hC).mono fun _ _ => trivial)
       (mapM_extends (fun h => m6 (X5' h)) hR1) (mapM_extends (fun h => m6 (X5' h)) hS1)
       (mapM_extends (fun h => m6 (X5' h)) hB1) (mapM_extends (fun h => m6 (X5' h)) hC1) ?_
-      fun fg7 W ys7 _ _ _ u1 u2 hu => ⟨fg7, h'' fg7 W (Q6 ++ ys7) (fun h => get_app h) u1 u2 hu⟩
+      fun fg7 W ys7 _ _ _ u1 u2 hu => ⟨fg7, h'' fg7 W (Q6 ++ ys7) (fun h => get_app h)
+        (ColsOf.shape B hB1v u1) (ColsOf.shape C hC2v u2) hu⟩
     intro R2 S2 B2 C2 rs2 kt2 ot2 t1 t2 t3 t4 t5 t6 t7 t8 hR2 hS2 hB2 hC2 hc2
     exact ldivBitsB_builds hT h63 (ColsOf.shape A hA1k t1) (ColsOf.shape B hB1v t2) (ColsOf.shape A hA2k t3)
       (ColsOf.shape C hC2v t4) (ColsOf.shape B hbk' t5) (ColsOf.shape B hbv' t6) (ColsOf.shape C hck' t7)

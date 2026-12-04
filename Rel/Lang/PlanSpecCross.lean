@@ -329,20 +329,18 @@ theorem iteFlat_size {c : Nat} {ks vs : Cols} {w : Nat} {b : Bld TabB} {s : Arra
       simp [hc.2]
     next => cases h
 
-/-- **A branch of `iteT` builds its table**: where `b` builds `T` in the shape of `ks`, `vs` (in continuation form),
-    `iteFlat` answers registers holding `T`'s count and its registers' values. -/
+/-- **A branch of `iteT` builds its table**: where `b` builds `T` on columns of `A`, `B` (`ColsOf`, in continuation
+    form), `iteFlat` answers registers holding `T`'s count and its registers' values. -/
 theorem iteFlat_builds {A B : Obj} {T : Tab A B} {fg : Array Fun × Array Fun} {c : Nat} {ks vs : Cols} {b : Bld TabB}
     {rs : Array Val} (hks : ColsOf A ks) (hvs : ColsOf B vs)
     (hb : ∀ (kt : TabB → Bld (Array Nat)) (ot : Array Val), (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val),
-      Extends rs Rn → Cols.shape U.key = Cols.shape ks → Cols.shape U.val = Cols.shape vs →
+      Extends rs Rn → ColsOf A U.key → ColsOf B U.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
       Builds abiOf I fg2 fg2 (kt U) Rn ot) → ∃ fg', Builds abiOf I fg fg' (b >>= kt) rs ot) :
     ∃ fg', Builds abiOf I fg fg' (iteFlat c ks vs (Cols.regs (ks ++ vs)).length b) rs
       (Val.size T.n :: (T.key.regVals ++ T.val.regVals)).toArray := by
   unfold iteFlat
-  refine hb _ _ fun fg2 U Rn _ hsk hsv hreg => ?_
-  have gk := ColsOf.shape A hks hsk
-  have gv := ColsOf.shape B hvs hsv
+  refine hb _ _ fun fg2 U Rn _ gk gv hreg => ?_
   have l1 : U.key.length = ks.length := by rw [ColsOf.length_eq gk, ColsOf.length_eq hks]
   have l2 : U.val.length = vs.length := by rw [ColsOf.length_eq gv, ColsOf.length_eq hvs]
   have l3 : (Cols.regs (U.key ++ U.val)).length = (Cols.regs (ks ++ vs)).length := by
@@ -402,7 +400,7 @@ theorem iteT_true_builds {A B : Obj} {T : Tab A B} {fg : Array Fun × Array Fun}
     {t e : Bld TabB} {rs out : Array Val} {kk : TabB → Bld (Array Nat)} (hks : ColsOf A ks) (hvs : ColsOf B vs)
     (hc : rs[c]? = some (.bit true))
     (ht : ∀ (kt : TabB → Bld (Array Nat)) (ot : Array Val), (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val),
-      Extends rs Rn → Cols.shape U.key = Cols.shape ks → Cols.shape U.val = Cols.shape vs →
+      Extends rs Rn → ColsOf A U.key → ColsOf B U.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
       Builds abiOf I fg2 fg2 (kt U) Rn ot) → ∃ fg', Builds abiOf I fg fg' (funT [] (fun _ => t) >>= kt) rs ot)
     (he : ∀ fg1 : Array Fun × Array Fun, (∃ a, fg1.1 = fg.1 ++ a) → GExt I fg fg1 → ∃ re je n' fg2,
@@ -431,7 +429,7 @@ theorem iteT_false_builds {A B : Obj} {T : Tab A B} {fg fg1 : Array Fun × Array
         (#[], rs.size, fg.1, fg.2, fun _ => Pure.pure none) =
       .ok (rt, jt, n', fg1.1, fg1.2, fun _ => Pure.pure none)) (h1 : (∃ a, fg1.1 = fg.1 ++ a) ∧ GExt I fg fg1)
     (he : ∀ (kt : TabB → Bld (Array Nat)) (ot : Array Val), (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val),
-      Extends rs Rn → Cols.shape U.key = Cols.shape ks → Cols.shape U.val = Cols.shape vs →
+      Extends rs Rn → ColsOf A U.key → ColsOf B U.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size T.n :: (T.key.regVals ++ T.val.regVals)) →
       Builds abiOf I fg2 fg2 (kt U) Rn ot) → ∃ fg', Builds abiOf I fg1 fg' (funT [] (fun _ => e) >>= kt) rs ot)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ a, fg2.1 = fg.1 ++ a) → GExt I fg fg2 →
