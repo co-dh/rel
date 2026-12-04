@@ -25,6 +25,40 @@ theorem grows_catTabB (B : Obj) (P : TabB) : Grows I (catTabB B P) := by
   unfold catTabB
   exact Grows.funT fun Ps => grows_catTabBody B Ps
 
+/-- **`catTabB` runs** on a table of pairs of arrays: what a fold round's `FoldElseRuns` asks of its step. -/
+theorem runs_catTabB {K : Obj} (B : Obj) {P : TabB} (hPk : ColsOf K P.key)
+    (hPv : ColsOf (.prod (.arr B) (.arr B)) P.val) :
+    Runs I (fun U => ColsOf K U.key ∧ ColsOf (.arr B) U.val) (catTabB B P) := by
+  unfold catTabB
+  refine (Runs.funT (Q := fun U => ColsOf K U.key ∧ ColsOf (.arr B) U.val) ?_ ?_).mono
+    fun V ⟨U, ⟨hk, hv⟩, h1, h2⟩ => ⟨ColsOf.shape _ hk h1, ColsOf.shape _ hv h2⟩
+  · intro Us hUs
+    rcases Us with _ | ⟨P1, _ | ⟨_, _⟩⟩
+    · simp at hUs
+    · simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, and_true] at hUs
+      have hP1k : ColsOf K P1.key := ColsOf.shape _ hPk hUs.1
+      have hP1v : ColsOf (.prod (.arr B) (.arr B)) P1.val := ColsOf.shape _ hPv hUs.2
+      obtain ⟨k1, k2, hk_eq, hk1, hk2⟩ := hP1v
+      obtain ⟨p1, m1, lo1, hi1, f1, rfl, hf1⟩ := hk1
+      obtain ⟨p2, m2, lo2, hi2, f2, rfl, hf2⟩ := hk2
+      dsimp only
+      rw [hk_eq]
+      simp only [List.take_left' (by simp : [Col.arr p1 m1 lo1 hi1 f1].length = 1),
+        List.drop_left' (by simp : [Col.arr p1 m1 lo1 hi1 f1].length = 1), arrCol, pure_bind]
+      refine (runs_cellCatB (I := I) B P1.n hf1 hf2 m1 lo1 hi1 m2 lo2 hi2).bind fun cc hcc => ?_
+      exact (Runs.canonT _).mono fun U ⟨hUk, hUv⟩ => ⟨ColsOf.shape _ hP1k hUk, ColsOf.shape _ hcc hUv⟩
+    · simp at hUs
+  · intro lv Us hU
+    rcases Us with _ | ⟨P1, _ | ⟨_, _⟩⟩ <;> try exact Typed.throw _
+    have hP1 : AllGe lv P1.regs := fun a ha => hU a (by simp [ha])
+    have hn1 : lv ≤ P1.n := hP1 _ (by simp [TabB.regs])
+    have hv : AllGe lv (Cols.regs P1.val) := fun a ha => hP1 a (by simp [TabB.regs, Cols.regs_append, ha])
+    exact (Typed.arrCol _ _ (fun a ha => hv a (by
+        rw [← List.take_append_drop 1 P1.val, Cols.regs_append]; exact List.mem_append_left _ ha))).bind fun x hx =>
+      (Typed.arrCol _ _ (fun a ha => hv a (by
+        rw [← List.take_append_drop 1 P1.val, Cols.regs_append]; exact List.mem_append_right _ ha))).bind fun y hy =>
+      (typed_cellCatB B hn1 hx hy).bind fun cc _ => (Typed.canonTAny _).mono fun _ _ => trivial
+
 /-- **`catTabB` builds `Tab.cat`**: `funT` over `[P]`, `cellCatB_builds` on the two array columns, `canonT_builds`. -/
 theorem catTabB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {K B : Obj}
     {Pv : Tab K (.prod (.arr B) (.arr B))} {Pu : Tab K (.arr B)} {P : TabB}
