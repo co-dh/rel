@@ -854,6 +854,29 @@ theorem Runs.foldRoundsB {peelB : TabB → Bld (TabB × TabB)} {stepB : TabB →
     rw [h3, pure_bind]
     exact Runs.pure ⟨s5, s6⟩
 
+/-- The `funT` body of `mapFoldB` (`EmitC.lean:1671-1676`), exposed so its typing is one lemma for `Runs.mapFoldB` and
+    `Typed.mapFoldBAny`; each states it against `Plan.mapFoldB` unfolded, so a drift fails to elaborate. -/
+def mapFoldBody (A B : Obj) : List TabB → Bld TabB
+  | [I, R] => do
+    let (m, _, _, _) ← arrCol "F" I.key
+    foldRoundsB (peelB A true) (fun acc el => do snocB B (← pairB (.arr A) (.arr B) B acc (← compB el R)))
+      (← call1 (kernel% USize.add) #[m, ← lit (.size 2)]) I (← nilB B I.n I.key) (← zeroB (.arr A) (.arr B))
+  | _ => throw "F(R)'s fold: not two tables"
+
+/-- `mapFoldBody` on tables above `m`: `arrCol`, `lit`, `call1`, `nilB`, `zeroB`, `foldRoundsB` over
+    `typed_foldElse_map`. -/
+theorem Typed.mapFoldBody {m : Nat} (A B : Obj) {Us : List TabB} (hU : AllGe m (Us.flatMap TabB.regs)) :
+    Typed m (fun _ => True) (Plan.mapFoldBody A B Us) := by
+  rcases Us with _ | ⟨I1, _ | ⟨R1, _ | ⟨_, _⟩⟩⟩ <;> try exact Typed.throw _
+  have hm1 : AllGe m I1.regs := fun a ha => hU a (by simp [ha])
+  have hm1n : m ≤ I1.n := hm1 _ (by simp [TabB.regs])
+  have hm1k : AllGe m (Cols.regs I1.key) := fun a ha => hm1 a (by simp [TabB.regs, Cols.regs_append, ha])
+  exact (Typed.arrCol _ _ hm1k).bind fun ⟨mm, lo, hi, f⟩ ⟨hmm, _⟩ =>
+    (Typed.lit _).bind fun l hl =>
+    (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun _ _ =>
+    (typed_nilB B hm1n hm1k).bind fun Q hQ => (Typed.zeroB (.arr A) (.arr B)).bind fun O hO =>
+    Typed.foldRoundsB (fun m R Q O hRr hQr _ => typed_foldElse_map A B R1 R Q O hRr hQr) _ hm1 hQ hO
+
 /-- **`mapFoldB` runs** on tables `I'` (arrays of `A`, both sides) and `R'` (`A ⟶ B`) where `B` has a plan layout and
     `𝟘` at `[A] ⟶ [B]` exists, answering a table `[A] ⟶ [B]`: `funT`, `nilB`, `zeroB`, `foldRoundsB` over
     `runs_foldElse_map`. -/
@@ -895,16 +918,22 @@ theorem Runs.mapFoldB {A B : Obj} {I' R' : TabB} (hIk : ColsOf (.arr A) I'.key) 
           runs_foldElse_map R1 cRk cRv cI cIv (ColsOf.shape _ cI hQk_s) hQv hOk hOv e1 e2 e3 e4 e5 e6).mono
         fun T ⟨t1, t2⟩ => ⟨ColsOf.shape _ hOk t1, ColsOf.shape _ hOv t2⟩
     · simp at hUs
-  · intro m Us hU
-    rcases Us with _ | ⟨I1, _ | ⟨R1, _ | ⟨_, _⟩⟩⟩ <;> try exact Typed.throw _
-    have hm1 : AllGe m I1.regs := fun a ha => hU a (by simp [ha])
-    have hm1n : m ≤ I1.n := hm1 _ (by simp [TabB.regs])
-    have hm1k : AllGe m (Cols.regs I1.key) := fun a ha => hm1 a (by simp [TabB.regs, Cols.regs_append, ha])
-    exact (Typed.arrCol _ _ hm1k).bind fun ⟨mm, lo, hi, f⟩ ⟨hmm, _⟩ =>
-      (Typed.lit _).bind fun l hl =>
-      (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun _ _ =>
-      (typed_nilB B hm1n hm1k).bind fun Q hQ => (Typed.zeroB (.arr A) (.arr B)).bind fun O hO =>
-      Typed.foldRoundsB (fun m R Q O hRr hQr _ => typed_foldElse_map A B R1 R Q O hRr hQr) _ hm1 hQ hO
+  · exact fun m Us hU => Typed.mapFoldBody A B hU
+
+/-- `mapFoldB` is typed above any `m`, whatever registers `I'`, `R'` hold: its body is never spliced (`lit`, `call1`
+    come first). -/
+theorem Typed.mapFoldBAny {m : Nat} (A B : Obj) (I' R' : TabB) :
+    Typed m (fun V => AllGe m V.regs) (Plan.mapFoldB A B I' R') := by
+  unfold Plan.mapFoldB
+  refine Typed.funTNS (fun Us hU => Typed.mapFoldBody A B hU) fun Us n fg U s' h => Pushes.ns ?_ h
+  rcases Us with _ | ⟨I1, _ | ⟨R1, _ | ⟨_, _⟩⟩⟩ <;> try exact Pushes.throw _
+  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
+  refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.arrCol _ _ fun a _ => z a)) fun ⟨mm, _, _, _⟩ => ?_
+  dsimp only
+  refine Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun l => Pushes.bind (k := 1) (l := 0) (Pushes.call1 _ _)
+    fun _ => Pushes.typed (Q := fun _ => True) ?_
+  exact (typed_nilB B (z _) fun a _ => z a).bind fun Q hQ => (Typed.zeroB (.arr A) (.arr B)).bind fun O hO =>
+    Typed.foldRoundsB (fun m R Q O hRr hQr _ => typed_foldElse_map A B R1 R Q O hRr hQr) _ (fun a _ => z a) hQ hO
 
 
 end Rel.Lang.Plan

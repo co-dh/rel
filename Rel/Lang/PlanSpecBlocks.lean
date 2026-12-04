@@ -2160,6 +2160,22 @@ theorem Runs.iteFlat {c : Nat} {ks vs : Cols} {b : Bld TabB}
   · exact Runs.pure (by simp [hw, Nat.add_comm])
   · rename_i h; simp [hk, hv, hw] at h
 
+/-- **`BranchRuns` of any branch** `t` that runs answering a table of the shapes `ks`, `vs` and is typed above any `m`:
+    `iteFlat` wraps it in `funT []`, whose `Runs.funT` and `Typed.funT` need nothing of `t`'s registers. -/
+theorem BranchRuns.of {ks vs : Cols} {t : Bld TabB}
+    (hb : Runs I (fun U => Cols.shape U.key = Cols.shape ks ∧ Cols.shape U.val = Cols.shape vs) t)
+    (ht : ∀ m, Typed m (fun _ => True) t) : BranchRuns I ks vs t := by
+  intro c n fg1 pre
+  obtain ⟨re, ⟨je, n', fs2, gs2, pre2⟩, hr, hg, hp, -⟩ := Runs.iteFlat (c := c)
+    ((Runs.funT (Ts := []) (fun _ _ => hb) fun m _ _ => ht m).mono fun _ ⟨_, q, v1, v2⟩ => ⟨v1.trans q.1, v2.trans q.2⟩)
+    (#[], n, fg1.1, fg1.2, pre)
+  simp only at hp; subst hp
+  obtain ⟨-, fa, -, f1, -⟩ := Typed.iteFlat (m := 0) (c := c) (ks := ks) (vs := vs)
+    (w := (Cols.regs (ks ++ vs)).length) (Typed.funT (fun a ha => by simp at ha) fun _ _ =>
+      (ht 0).mono fun _ _ a _ => Nat.zero_le a)
+    _ _ _ _ _ _ _ (Nat.zero_le _) hr
+  exact ⟨re, je, n', (fs2, gs2), hr, ⟨fa, f1⟩, hg⟩
+
 /-- **`BranchRuns` of a plan function** `funT Ts b`: `b` runs on every tables of `Ts`' shapes, answering a table of the
     shapes `ks`, `vs`, and is typed above any `m` and never spliced (`Typed.funTNS`). -/
 theorem BranchRuns.funT {ks vs : Cols} {Ts : List TabB} {b : List TabB → Bld TabB}
@@ -2170,23 +2186,9 @@ theorem BranchRuns.funT {ks vs : Cols} {Ts : List TabB} {b : List TabB → Bld T
     (hns : ∀ Us n (fg : Array Fun × Array Fun) U s',
       (b Us).run (#[], n, fg.1, fg.2, fun _ => Pure.pure none) = .ok (U, s') →
       spliceable s'.1 = false) :
-    BranchRuns I ks vs (funT Ts b) := by
-  have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
-  have hsh : ∀ {V : TabB} {Q : TabB → Prop}, (∃ U, Q U ∧ Cols.shape V.key = Cols.shape U.key ∧
-      Cols.shape V.val = Cols.shape U.val) → (∀ U, Q U → Cols.shape U.key = Cols.shape ks ∧
-      Cols.shape U.val = Cols.shape vs) → Cols.shape V.key = Cols.shape ks ∧ Cols.shape V.val = Cols.shape vs :=
-    fun ⟨U, q, v1, v2⟩ h => ⟨v1.trans (h U q).1, v2.trans (h U q).2⟩
-  have htin : ∀ m, Typed m (fun V => AllGe m V.regs) (Plan.funT Ts b) := fun m => Typed.funTNS (ht m) hns
-  intro c n fg1 pre
-  obtain ⟨re, ⟨je, n', fs2, gs2, pre2⟩, hr, hg, hp, -⟩ := Runs.iteFlat (c := c)
-    ((Runs.funT (Ts := []) (fun _ _ => ((Runs.funT hb ht).mono fun _ h => hsh h fun _ q => q))
-      fun m _ _ => (htin m).mono fun _ _ => trivial).mono fun _ h => hsh h fun _ q => q)
-    (#[], n, fg1.1, fg1.2, pre)
-  simp only at hp; subst hp
-  obtain ⟨-, fa, -, f1, -⟩ := Typed.iteFlat (m := 0) (c := c) (ks := ks) (vs := vs)
-    (w := (Cols.regs (ks ++ vs)).length) (Typed.funT (fun a ha => by simp at ha) fun _ _ => htin 0)
-    _ _ _ _ _ _ _ (z _) hr
-  exact ⟨re, je, n', (fs2, gs2), hr, ⟨fa, f1⟩, hg⟩
+    BranchRuns I ks vs (funT Ts b) :=
+  BranchRuns.of ((Runs.funT hb ht).mono fun _ ⟨_, q, v1, v2⟩ => ⟨v1.trans q.1, v2.trans q.2⟩)
+    fun m => (Typed.funTNS (ht m) hns).mono fun _ _ => trivial
 
 /-- **`BranchRuns` of a `compGroupsT` branch**: its body `b` runs at every pair of tables of `R1`'s, `S1`'s shapes and
     any groups, answering a table of `R`'s key and `S`'s value shape, and is typed and never spliced (as
