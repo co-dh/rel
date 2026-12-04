@@ -146,12 +146,6 @@ variable (op : Coc.Over) (cls : UInt8) (nul : Int64) (ng w n : USize) (gid b : B
 
 
 
-/-- `overGroups`' step, which `overGroups_eq` checks is the body's. -/
-def overStep : Array Int64 × Array Int64 → Nat → Array Int64 × Array Int64 := fun (fold, live) i =>
-  let g := Column.idAt gid w.toNat i
-  let x := Ew.signed cls (Ew.elem cls b i)
-  if g ≥ ng.toNat || (!op.boolCast && x == nul) then (fold, live)
-  else (fold.modify g (op.step · x), live.modify g (· + 1))
 
 
 

@@ -38,7 +38,7 @@ inductive OTy
   /-- `P(A)`, the finite power object `Obj.set` (`doc/set-type.zh.typ`). -/
   | set (a : OTy)
   | mv (m : Lean.MVarId)
-  /-- `fix F`, the same functor `Obj.fix` holds (`PFS.fixable`'s result, a `PF OTy true`). -/
+  /-- `fix F`, the same functor `Obj.fix` holds (a `PF OTy true`). -/
   | fix (F : PF OTy true)
   deriving Inhabited
 
@@ -560,8 +560,7 @@ def Pre.rdivWhole (pos : Pos) (r s : Pre) (a b : OTy) : Pre :=
 def Pre.symDiv (pos : Pos) (r s : Pre) (a b : OTy) : Pre :=
   .meet (.rdivWhole pos r s a b) (.conv (.rdivWhole pos s r b a))
 
-/-- The ascending enumeration of a finite set and its partial inverse. -/
-def Pre.elems (b : OTy) : Pre := .prim elemsRow [] (.set b) (.arr b) none
+/-- The partial inverse of the ascending enumeration of a finite set. -/
 def Pre.unelems (b : OTy) : Pre := .prim unelemsRow [] (.arr b) (.set b) none
 
 /-- The composition's last `q elems°` read back as `q`, where `q`'s target array is already ascending: `Λ`'s
@@ -582,15 +581,6 @@ def Pre.compFuse (q r : Pre) : Pre :=
     runs on the values of its summand in demand (`Tab.inlConv`), and is covered by the laws of `∪`, `≫` and the rows. -/
 def Pre.junc (r s : Pre) (a b : OTy) : Pre :=
   .join (.comp (.conv (.inl a b)) r) (.comp (.conv (.inr a b)) s)
-
-/-- A fold's base `0` at the number object `n`, the coreflexive `⟨𝟙,𝟙⟩minus ∩ 𝟙`: `x − x` kept where it is `x`;
-    none where `0` is not in `n` (`minus` keeps its result there). -/
-def Pre.zero0 (p : Pos) (n : OTy) : Pre := .meet (.comp (.pair (.id n) (.id n)) (.arith p Rel.Kernel.Ew.sub n)) (.id n)
-
-/-- `⦇[0, S]⦈` (`right`: `⦇[0, S]⦈ʳ`) at `n`, as the fold and `foldParts` elaborate it: the start `ran(0)`. -/
-def Pre.fold0 (p : Pos) (right : Bool) (n : OTy) (s : Pre) : Pre :=
-  .fold right (.close p (.ran (.close p (Pre.zero0 p n) n "ran( ) reads its argument whole")) n
-    "the fold's start is read whole") s
 
 /-- The `why` of a top-level term's `close`. -/
 def noLeft : String := "the term here needs keys and has no left context"
@@ -1358,9 +1348,6 @@ def lThen : Pre × OTy × OTy → Pre × OTy × OTy → M (Pre × OTy × OTy)
 def lConv : Pre × OTy × OTy → Pre × OTy × OTy
   | (R, a, b) => (comp R (pair (outr a b) (outl a b)), b, a)
 
-def lDom : Pre × OTy × OTy → Pre × OTy × OTy
-  | (R, a, b) => (domSh a b R, a, a)
-
 def lRan : Pre × OTy × OTy → Pre × OTy × OTy
   | (R, a, b) => (comp R (pair (outr a b) (outr a b)), b, b)
 
@@ -1807,7 +1794,7 @@ where
     | .mv _, _ => unify p "the source of ⦇R⦈'s base inl R" src env.one
     | _, _ => pure ()
     -- `ran(a)` is the prelude's definition, found by its row's constant, so a program that renames it still folds; a
-    -- family `a` takes `lRan`, as the definition's `𝟙` lifted would need `V`'s universe (`lDom` likewise)
+    -- family `a` takes `lRan`, as the definition's `𝟙` lifted would need `V`'s universe
     match m, a, ranRow.prelude.bind env.defOf with
     | some I, .fam .., _ => do let r := lRan (← famOf I p a); pure (.fam r.1 I r.2.1 r.2.2, s)
     | _, _, some d => pure (← d.apply p [a], s)
@@ -1905,14 +1892,6 @@ abbrev PFS (O : Type) := (b : Bool) × PF O b
 
 def PFS.sum (x y : PFS O) : PFS O := ⟨_, .sum x.2 y.2 rfl⟩
 def PFS.prod (x y : PFS O) : PFS O := ⟨_, .prod x.2 y.2 rfl⟩
-
-/-- `G` read as a `fix` functor: `fix G` is non-empty exactly when `G` has a row with no `X` (`PF`'s index), so a `G`
-    without one is refused here, where `G` is named, and not met later as an object with no value. -/
-def PFS.fixable (p : Pos) (G : PFS OTy) : M (PF OTy true) :=
-  match G with
-  | ⟨true, F⟩ => pure F
-  | ⟨false, _⟩ => throw ⟨p, "fix(G): every row of G has a position X, so fix(G) has no value; G needs a base row (a constant, 1, \
-      or a `+` with a summand that has no X)"⟩
 
 mutual
 /-- `hylo(c, S)`'s functor `G`, read off `c : a ⟶ t` (`t = G(a)`) and `S : s ⟶ b` (`s = G(b)`) along `×`, `+`, `[ ]`,

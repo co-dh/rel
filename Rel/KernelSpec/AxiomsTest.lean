@@ -45,8 +45,6 @@ modules they check. -/
 
 /-- info: 'Rel.Verify.elemsW_decode_encode' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.elemsW_decode_encode
-/-- info: 'Rel.Verify.width_bounds' does not depend on any axioms -/
-#guard_msgs in #print axioms Rel.Verify.width_bounds
 /-- info: 'Rel.Verify.toUSize_toNat_of_le8' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.toUSize_toNat_of_le8
 /-- info: 'Rel.Verify.eq_of_ite_some' does not depend on any axioms -/

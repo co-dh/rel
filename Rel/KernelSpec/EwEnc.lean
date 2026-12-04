@@ -18,11 +18,6 @@ namespace Rel.Verify
 
 open Rel Rel.Kernel
 
-theorem width_bounds (cls : UInt8) : 0 < Ew.width cls ∧ Ew.width cls ≤ 8 := by
-  unfold Ew.width
-  repeat' split
-  all_goals decide
-
 theorem toUSize_toNat_of_le8 (w : Nat) (hw : w ≤ 8) : w.toUSize.toNat = w := by
   rcases System.Platform.numBits_eq with h | h <;> simp [Nat.toUSize, h] <;> omega
 
