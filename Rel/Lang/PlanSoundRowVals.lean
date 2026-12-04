@@ -263,7 +263,8 @@ private theorem typedPairCols {m : Nat} (s : String) (X : Cols) (h : AllGe m (Co
 
 /-- A builder of binds, `if`s, `match`es and the primitives is `Typed`, its reads being earlier results or parameters;
     the extra rules are its other builders. -/
-local macro "ge" : tactic => `(tactic| first | assumption | exact Nat.zero_le _)
+local macro "ge" : tactic => `(tactic| first
+  | assumption | exact Nat.zero_le _ | exact And.left (by assumption) | exact And.right (by assumption))
 
 local macro "ty" : tactic => `(tactic| repeat' first
   | (with_reducible apply Typed.bind) | (with_reducible intro _ _)
@@ -274,17 +275,21 @@ local macro "ty" : tactic => `(tactic| repeat' first
   | (with_reducible_and_instances exact Typed.throw _)
   | split | dsimp only)
 
-private theorem typedStep {m : Nat} (t : QAtomicType) (k : UInt8) {n a b : Nat} (hn : m ≤ n) (ha : m ≤ a)
-    (hb : m ≤ b) : Typed m (fun p => m ≤ p.1 ∧ m ≤ p.2) (stepB t k n a b) := by
+/-- `stepB`'s float verb run on builders is `Typed`. -/
+private theorem typedVerb {m : Nat} {t : QAtomicType} {k : UInt8} {n a b : Nat} (hn : m ≤ n) (ha : m ≤ a)
+    (hb : m ≤ b) {r : Bld Nat}
+    (h : fverbBy (fun o (x y : Bld Nat) => pure do mapB o n (← x) (← y)) k (wideB t n a) (wideB t n b) = .ok r) :
+    Typed m (fun r => m ≤ r) r := by
   have wide : ∀ x, m ≤ x → Typed m (fun r => m ≤ r) (wideB t n x) := fun x hx => by
     unfold wideB; split
     · exact Typed.pure hx
     · exact Typed.mapB hn hx hx
-  have verb : ∀ r, fverbBy (fun o (x y : Bld Nat) => pure do mapB o n (← x) (← y)) k (wideB t n a) (wideB t n b) = .ok r →
-      Typed m (fun r => m ≤ r) r := fun r h => by
-    refine fverbBy_ind (P := fun c => Typed m (fun r => m ≤ r) c) (fun o x y r hx hy h => ?_) (wide a ha) (wide b hb) h
-    cases h
-    exact hx.bind fun _ h1 => hy.bind fun _ h2 => Typed.mapB hn h1 h2
+  refine fverbBy_ind (P := fun c => Typed m (fun r => m ≤ r) c) (fun o x y r hx hy h => ?_) (wide a ha) (wide b hb) h
+  cases h
+  exact hx.bind fun _ h1 => hy.bind fun _ h2 => Typed.mapB hn h1 h2
+
+private theorem typedStep {m : Nat} (t : QAtomicType) (k : UInt8) {n a b : Nat} (hn : m ≤ n) (ha : m ≤ a)
+    (hb : m ≤ b) : Typed m (fun p => m ≤ p.1 ∧ m ≤ p.2) (stepB t k n a b) := by
   unfold stepB
   split
   · ty
@@ -296,7 +301,7 @@ private theorem typedStep {m : Nat} (t : QAtomicType) (k : UInt8) {n a b : Nat} 
          ty
        · unfold ofExc
          split
-         · next r h => rw [pure_bind]; refine (verb r h).bind fun _ _ => ?_; ty
+         · next r h => rw [pure_bind]; refine (typedVerb hn ha hb h).bind fun _ _ => ?_; ty
          · next e _ =>
              have thr : ∀ f : Bld Nat → Bld (Nat × Nat), (throw e : Bld (Bld Nat)) >>= f = throw e := fun _ => rfl
              rw [thr]; exact Typed.throw _)
@@ -333,5 +338,129 @@ private theorem typedArithOvf {m n a b keep : Nat} (hn : m ≤ n) (ha : m ≤ a)
     (Typed.mapB hn hx hy).bind fun u hu => ?_
   exact (Typed.mapB hn hk hk).bind fun v hv => (Typed.mapB hn hz hz).bind fun w hw =>
     (Typed.mapB hn hv hw).bind fun q hq => Typed.mapB hn hu hq
+
+/-- `ty` with `arithOpB`'s builders. -/
+local macro "tyA" : tactic => `(tactic| repeat' first
+  | simp only [AllGe, List.mem_toArray, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
+  | (with_reducible apply And.intro) | ge
+  | (with_reducible apply Typed.bind) | (with_reducible intro _ _)
+  | (with_reducible exact Typed.mapB (by ge) (by ge) (by ge))
+  | (with_reducible exact Typed.lit _)
+  | (with_reducible exact Typed.ctorB (by simp) (by simp) _)
+  | (with_reducible apply Typed.srcB) | (with_reducible apply Typed.listB) | (with_reducible apply Typed.callK)
+  | (with_reducible apply Typed.nth) | (with_reducible apply typedStep) | (with_reducible apply typedArithOvf)
+  | (with_reducible apply typedFailAt)
+  | (with_reducible exact Typed.pure trivial)
+  | (with_reducible_and_instances exact Typed.throw _)
+  | split | dsimp only)
+
+private theorem typedArith {m : Nat} (s : String) (A B : Obj) {n : Nat} {X : Cols} (hn : m ≤ n)
+    (hX : AllGe m (Cols.regs X)) : Typed m (fun _ => True) (arithOpB s A B n X) := by
+  have keep : ∀ (u : QAtomicType) (w f : Nat), m ≤ w → m ≤ f →
+      Typed m (fun _ => True) (keepB ⟨n, X, [.atom "" u w]⟩ f) := fun u w f hw hf => by
+    refine (Typed.keepB (fun x hx => ?_) hf).mono fun _ _ => trivial
+    simp [TabB.regs, Cols.regs_append, Cols.regs, Col.regs] at hx
+    rcases hx with rfl | hx | rfl
+    · exact hn
+    · exact hX _ hx
+    · exact hw
+  unfold arithOpB
+  split
+  · split
+    · refine (typedPairCols s X hX).bind fun ⟨a, b⟩ ⟨ha, hb⟩ => (typedStep _ _ hn ha hb).bind fun ⟨w, f⟩ ⟨hw, hf⟩ => ?_
+      dsimp only
+      split
+      · refine (typedArithOvf hn ha hb hf).bind fun _ hv => (typedFailAt _ hn hv ?_).bind fun _ _ => keep _ _ _ hw hf
+        intro x h; simp at h; rcases h with rfl | rfl <;> assumption
+      · exact keep _ _ _ hw hf
+    · exact Typed.throw _
+  · split
+    · refine (typedPairCols s X hX).bind fun ⟨a, b⟩ ⟨ha, hb⟩ => ?_
+      dsimp only
+      split
+      · exact (Typed.mapB hn ha hb).bind fun _ _ => Typed.pure (Q := fun _ => True) trivial
+      · simp only [pure_bind]
+        tyA
+    · exact Typed.throw _
+  · exact Typed.throw _
+  · exact Typed.throw _
+
+private theorem pushesStep (t : QAtomicType) (k : UInt8) (n a b : Nat) : Pushes 2 (stepB t k n a b) := by
+  have z := Nat.zero_le
+  unfold stepB
+  split
+  · refine Pushes.typedBind (Typed.wordsB (m := 0)) fun _ => Pushes.typedBind (Typed.wordsB (m := 0)) fun _ => ?_
+    dsimp only
+    refine Pushes.bind (k := 2) (l := 0) (Pushes.mapB _ _ _ _ _ _ _ _) fun _ => Pushes.typed (Q := fun _ => True) ?_
+    tyA
+  all_goals first
+    | exact Pushes.throw _
+    | (dsimp only
+       split
+       · refine Pushes.typedBind (Typed.mapB (m := 0) (z _) (z _) (z _)) fun _ => ?_
+         exact Pushes.bind (k := 2) (l := 0) (Pushes.mapB _ _ _ _ _ _ _ _) fun _ =>
+           Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+       · unfold ofExc
+         split
+         · next r h =>
+             rw [pure_bind]
+             refine Pushes.typedBind (typedVerb (z _) (z _) (z _) h) fun _ =>
+               Pushes.typedBind (Typed.mapB (m := 0) (z _) (z _) (z _)) fun _ => ?_
+             exact Pushes.bind (k := 2) (l := 0) (Pushes.mapB _ _ _ _ _ _ _ _) fun _ =>
+               Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+         · next e _ =>
+             have thr : ∀ f : Bld Nat → Bld (Nat × Nat), (throw e : Bld (Bld Nat)) >>= f = throw e := fun _ => rfl
+             rw [thr]; exact Pushes.throw _)
+
+private theorem pushesArith (s : String) (A B : Obj) (n : Nat) (X : Cols) : Pushes 2 (arithOpB s A B n X) := by
+  have z := Nat.zero_le
+  have hX : AllGe 0 (Cols.regs X) := fun _ _ => z _
+  unfold arithOpB
+  split
+  · split
+    · refine Pushes.typedBind (typedPairCols s X hX) fun ⟨a, b⟩ => ?_
+      dsimp only
+      refine Pushes.bind (k := 2) (l := 0) (pushesStep _ _ _ _ _) fun ⟨w, f⟩ => Pushes.typed (Q := fun _ => True) ?_
+      dsimp only
+      have keep : ∀ u : QAtomicType, Typed 0 (fun _ => True) (keepB ⟨n, X, [.atom "" u w]⟩ f) := fun u =>
+        (Typed.keepB (fun _ _ => z _) (z _)).mono fun _ _ => trivial
+      split
+      · exact (typedArithOvf (z _) (z _) (z _) (z _)).bind fun _ _ =>
+          (typedFailAt _ (z _) (z _) fun _ _ => z _).bind fun _ _ => keep _
+      · exact keep _
+    · exact Pushes.throw _
+  · split
+    · refine Pushes.typedBind (typedPairCols s X hX) fun ⟨a, b⟩ => ?_
+      dsimp only
+      split
+      · exact Pushes.bind (k := 2) (l := 0) (Pushes.mapB _ _ _ _ _ _ _ _) fun _ =>
+          Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+      · simp only [pure_bind]
+        refine Pushes.bind (k := 2) (l := 0) (Pushes.mapB _ _ _ _ _ _ _ _) fun _ => Pushes.typed (Q := fun _ => True) ?_
+        tyA
+    · exact Pushes.throw _
+  · exact Pushes.throw _
+  · exact Pushes.throw _
+
+theorem rowSound_arith {r : Prim} {es : List Lean.Expr} (h : kernRows.lookup r.sym = some (``Tab.arithOp, es)) :
+    RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym ∈ arithOps.map (·.1) := by grind
+  have hs' := hs
+  simp [arithOps] at hs'
+  intro A B xs hx
+  refine rowSound_onVals (s := r.sym) (C := fun E _ => .prod E E) (T := fun E _ => E)
+    (g := fun v => Tab.arithOp r.sym v) (bare := arithOpB r.sym) rfl ?_ ?_ (rowOK_arith hs)
+    (fun h hv => Tab.arithOp_wf h hv) ?_ (fun I _ => growsArith r.sym) (fun _ A B n X hn hX => typedArith _ A B hn hX)
+    (pushesArith r.sym) ?_ xs hx
+  · repeat' rcases hs' with hs' | hs'
+    all_goals rw [hs']; rfl
+  · repeat' rcases hs' with hs' | hs'
+    all_goals rw [hs']; rfl
+  · intro σ D A B xs
+    rw [argB.eq_4]; delta rowB; simp [h, beq_iff_eq]
+  · intro I _ E F nv v U cs n fg rs kk out hU hcs hn hx hfo hkk
+    exact arithOpB_builds hU hcs hn hx hfo hkk
 
 end Rel.Lang.Plan
