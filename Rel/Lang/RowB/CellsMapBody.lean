@@ -56,6 +56,59 @@ private theorem idU_rounds {A : Obj} {n : USize} {X : Vals (.arr A) n} {Iv : Tab
     first | (simp only [USize.toNat_ofNat]; omega) | (rw [USize.toNat_ofNat']; omega) | simp
   rw [USize.toNat_add, h2, Nat.mod_eq_of_lt (by change _ < USize.size; rw [hk, hs64]; omega)]
 
+/-- The `funV` body of `cellsMapB` (`EmitC.lean:1757-1769`), named so `cellsMapB_builds` factors through it. -/
+def cellsMapBody (A B : Obj) (n : Nat) (X : Cols) (R : TabB) : Bld TabB := do
+  let (m, lo, hi, f) ← arrCol "F" X
+  cellsBoundB "map" n m
+  let w ← mapB .sub n hi lo
+  let (T, G, u) ← expandB n w
+  let v ← gatherCols T (← mapB .add T (← gatherB T G n lo) u) m f
+  let C ← compB ⟨T, [.atom "" .i64 (← posB)], v⟩ R
+  let fn ← andB (← call1 (kernel% USize.decEq) #[C.n, T]) do
+    call1 (kernel% USize.decEq) #[(← nubB C.n C.key).1, T]
+  iteT fn X [.arr "" T lo hi (← repath B ".e" C.val)] (do
+      let (lo', hi') ← cellsLayB n w (← prefixB .add n w).1
+      canonT ⟨n, X, [.arr "" T lo' hi' (← repath B ".e" C.val)]⟩)
+    (do mapFoldB A B (← coreflB n X) R)
+
+/-- `Tab.map` as the plan computes it: the positions' images in order where each has exactly one, else the left fold
+    over `idU X`, `m + 2` rounds (`idU_rounds`: the plan's `USize` count). -/
+def tabCellsMap {A B : Obj} {n : USize} (R : Tab A B) (X : Vals (.arr A) n) :
+    Except String (Tab (.arr A) (.arr B)) :=
+  match X with
+  | ⟨m, lo, hi, f⟩ => do
+    if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"map: {n} cells over {m} elements past 2^63"
+    let w ← colMap .sub n hi.enc lo.enc
+    let (T, G, u) ← expand n w
+    let v ← ValsB.gather T (← colMap .add T (← kgather T G n lo.enc) u) f
+    let C ← (⟨T, ← Arr.pos T, v⟩ : Tab .long A).comp R
+    if C.n == T && (← C.dom).n == T then Tab.canon (⟨n, X, ← Vals.cells n w C.val⟩ : Tab (.arr A) (.arr B))
+    else do
+      let Iv ← Tab.idU X
+      Tab.foldRounds Tab.peelL (fun acc el => do Tab.snoc (← acc.pair (← el.comp R))) (Iv.key.1.toNat + 2)
+        Iv (← Tab.nil Iv.key) (← Tab.zero)
+
+/-- `cellsMapBody` only appends plan functions. -/
+theorem Grows.cellsMapBody (A B : Obj) (n : Nat) (X : Cols) (R : TabB) : Grows I (Plan.cellsMapBody A B n X R) := by
+  unfold Plan.cellsMapBody
+  refine Grows.bind (by unfold arrCol; split <;> first | exact Grows.pure _ | exact Grows.throw _) fun ⟨_, _, _, _⟩ => ?_
+  refine (Grows.cellsBoundB _ _ _).bind fun _ => ?_
+  refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
+  refine (Grows.expandB _ _).bind fun ⟨_, _, _⟩ => ?_
+  refine (Grows.gatherB _ _ _ _).bind fun _ => ?_
+  refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
+  refine (Grows.gatherCols _ _ _ _).bind fun _ => ?_
+  refine Grows.posB.bind fun _ => ?_
+  refine (show Grows I (compB _ _) by
+    rw [compB, compWithB_eq]; exact Grows.funT fun Us => Grows.compWithBody _ Us).bind fun _ => ?_
+  refine (Grows.call1 _ _).bind fun _ => ?_
+  refine (Grows.andB ((Grows.nubB _ _).bind fun _ => Grows.call1 _ _)).bind fun _ => ?_
+  refine (Grows.repath _ _ _).bind fun _ => ?_
+  refine Grows.iteT ?_ ((Grows.coreflB _ _).bind fun _ => Grows.mapFoldB _ _ _ _)
+  refine (Grows.prefixB _ _ _).bind fun _ => ?_
+  refine (Grows.cellsLayB _ _ _).bind fun ⟨_, _⟩ => ?_
+  exact (Grows.repath _ _ _).bind fun _ => Grows.canonT _
+
 private theorem kgather_pos_eq (m : USize) (ix : Enc) {T : USize} {p : Arr .i64 T} (hp : Arr.pos T = .ok p) :
     kgather m ix T p.enc = kgather m ix T .pos := by
   have hsh : shiftCol T 0 = .ok p.enc := by
