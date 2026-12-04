@@ -788,14 +788,14 @@ theorem funTab_builds {A C : Obj} {Ts Us : List TabB} {b : List TabB → Bld Tab
     (f4.trans hsk') (f5.trans hsv') (by simpa [o] using hread)
 
 /-- `Typed.funBOf` for a body that is never spliced: the `apply` reads `args` (any registers, also below `m`) and the
-    closure, each typed by the function's parameter, so `args` need not be above `m`. -/
-theorem Typed.funBNS {α : Type} {m : Nat} {Q : Array Nat × List Ty × α → Prop} {tys : List Ty}
-    {args : List Nat} {b : List Nat → Bld (Array Nat × List Ty × α)}
+    closure, each typed by the function's parameter, so `args` need not be above `m`, and it types every `D ⊆ args`. -/
+theorem TypedE.funBNS {α : Type} {m : Nat} {D : Nat → Prop} {Q : Array Nat × List Ty × α → Prop} {tys : List Ty}
+    {args : List Nat} {b : List Nat → Bld (Array Nat × List Ty × α)} (hD : ∀ d, D d → d ∈ args)
     (hb : ∀ ps, (∀ p ∈ ps, m ≤ p) → ps.length = tys.length → Typed m Q (b ps))
     (hns : ∀ n (fg : Array Fun × Array Fun) x s',
       (b (List.range' n tys.length)).run (#[], n + tys.length, fg.1, fg.2, fun _ => Pure.pure none) = .ok (x, s') →
       spliceable s'.1 = false) :
-    Typed m (fun x : Array Nat × α => (∀ a ∈ x.1, m ≤ a) ∧ ∃ r rtys, Q (r, rtys, x.2) ∧ r.size = x.1.size)
+    TypedE m D true (fun x : Array Nat × α => (∀ a ∈ x.1, m ≤ a) ∧ ∃ r rtys, Q (r, rtys, x.2) ∧ r.size = x.1.size)
       (Plan.funB tys args b) := by
   intro is n fs gs pre x s' hm h
   by_cases hk : args.length = tys.length
@@ -824,14 +824,18 @@ theorem Typed.funBNS {α : Type} {m : Nat} {Q : Array Nat × List Ty × α → P
               ((readsB n body.toList ++ r.toList).filter (· < n)).eraseDups with
           | error e => intro h; cases h
           | ok ts => intro h; cases h; exact cloTys_length hc
+        have hm : ∀ a ∈ args,
+            a ∈ (args ++ ((readsB n body.toList ++ r.toList).filter (· < n)).eraseDups).toArray.toList :=
+          fun a h => by simp [h]
         rcases addFun_spec (fs ++ fa) _ with ⟨e2, hlt, hget⟩ | ⟨e2, e1⟩
         · rw [e2] at hv
           rw [apply_run hlt, emit_ok] at hv
           obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hv)
           refine ⟨#[.apply _ _], fa, rfl, rfl, Nat.le_add_right _ _, ⟨fun a ha => ?_, r, rtys, q2, by simp⟩,
-            fun y a ha hlt' => ?_⟩
+            fun y a ha _ => .inr ?_, fun _ a hd _ y => ?_⟩
           · simp at ha; omega
-          · simp only [readsB, reads, List.append_nil] at ha
+          all_goals
+            first | simp only [readsB, reads, List.append_nil] at ha | have ha := hm a (hD a hd)
             obtain ⟨j, hj, hjl⟩ := idxOf?_of_mem ha
             have hjt : j < (tys ++ ctys).toArray.size := by
               simp only [List.length_append] at hjl; simp only [List.size_toArray, List.length_append]; omega
@@ -845,9 +849,10 @@ theorem Typed.funBNS {α : Type} {m : Nat} {Q : Array Nat × List Ty × α → P
           rw [apply_run (by rw [e1]; simp), emit_ok] at hv
           obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hv)
           refine ⟨#[.apply _ _], fa.push _, rfl, Array.push_append, Nat.le_add_right _ _,
-            ⟨fun a ha => ?_, r, rtys, q2, by simp⟩, fun y a ha hlt' => ?_⟩
+            ⟨fun a ha => ?_, r, rtys, q2, by simp⟩, fun y a ha _ => .inr ?_, fun _ a hd _ y => ?_⟩
           · simp at ha; omega
-          · simp only [readsB, reads, List.append_nil] at ha
+          all_goals
+            first | simp only [readsB, reads, List.append_nil] at ha | have ha := hm a (hD a hd)
             obtain ⟨j, hj, hjl⟩ := idxOf?_of_mem ha
             have hjt : j < (tys ++ ctys).toArray.size := by
               simp only [List.length_append] at hjl; simp only [List.size_toArray, List.length_append]; omega
@@ -860,20 +865,32 @@ theorem Typed.funBNS {α : Type} {m : Nat} {Q : Array Nat × List Ty × α → P
   · simp [Plan.funB, StateT.run_bind, StateT.run_get, hk, throwThe, MonadExceptOf.throw, MonadExcept.throw,
       err_bind_eq, Functor.map, Except.map] at h
 
-/-- `Typed.funT` for a body that is never spliced (`Typed.funBNS`): the tables `Ts` may lie below `m`, as an `iteT`
-    branch's `funT []` closes over the tables of the enclosing function. -/
-theorem Typed.funTNS {m : Nat} {Ts : List TabB} {b : List TabB → Bld TabB}
+theorem Typed.funBNS {α : Type} {m : Nat} {Q : Array Nat × List Ty × α → Prop} {tys : List Ty}
+    {args : List Nat} {b : List Nat → Bld (Array Nat × List Ty × α)}
+    (hb : ∀ ps, (∀ p ∈ ps, m ≤ p) → ps.length = tys.length → Typed m Q (b ps))
+    (hns : ∀ n (fg : Array Fun × Array Fun) x s',
+      (b (List.range' n tys.length)).run (#[], n + tys.length, fg.1, fg.2, fun _ => Pure.pure none) = .ok (x, s') →
+      spliceable s'.1 = false) :
+    Typed m (fun x : Array Nat × α => (∀ a ∈ x.1, m ≤ a) ∧ ∃ r rtys, Q (r, rtys, x.2) ∧ r.size = x.1.size)
+      (Plan.funB tys args b) :=
+  (TypedE.funBNS (D := fun _ => False) (fun _ h => h.elim) hb hns).typed
+
+/-- `Typed.funT` for a body that is never spliced (`TypedE.funBNS`): the tables `Ts` may lie below `m`, as an `iteT`
+    branch's `funT []` closes over the tables of the enclosing function; it types every `D` register of `Ts`. -/
+theorem TypedE.funTNS {m : Nat} {D : Nat → Prop} {Ts : List TabB} {b : List TabB → Bld TabB}
+    (hD : ∀ d, D d → d ∈ Ts.flatMap TabB.regs)
     (hb : ∀ Us, AllGe m (Us.flatMap TabB.regs) → Typed m (fun _ => True) (b Us))
     (hns : ∀ Us n (fg : Array Fun × Array Fun) U s',
       (b Us).run (#[], n, fg.1, fg.2, fun _ => Pure.pure none) = .ok (U, s') →
       spliceable s'.1 = false) :
-    Typed m (fun V => AllGe m V.regs) (Plan.funT Ts b) := by
+    TypedE m D true (fun V => AllGe m V.regs) (Plan.funT Ts b) := by
   obtain ⟨A, Y, h1, h2, h3, -⟩ := tabs_spec Ts
   obtain rfl : A = Ts.flatMap TabB.regs := pure_inj (h1.symm.trans (tabsRegs_eq Ts))
   unfold Plan.funT
   rw [h2, h1]
   simp only [pure_bind]
-  refine (Typed.funBNS (Q := fun x => x.2.2.regs = x.1.toList) (fun ps hps hlen => ?_) ?_).bind fun x hx => ?_
+  refine (TypedE.funBNS (Q := fun x => x.2.2.regs = x.1.toList) hD (fun ps hps hlen => ?_) ?_).bindT
+    fun x hx => Typed.toE ?_
   · obtain ⟨Us, hat, hUs⟩ := tabsAt_regs (Ts := Ts) (ps := ps) (hlen.trans h3.symm)
     rw [hat]
     simp only [pure_bind]
@@ -906,6 +923,14 @@ theorem Typed.funTNS {m : Nat} {Ts : List TabB} {b : List TabB → Bld TabB}
       have : V.regs = rs.toList := by simpa using hUs
       rw [this] at ha; simpa using ha
     · exact Typed.throw _
+
+theorem Typed.funTNS {m : Nat} {Ts : List TabB} {b : List TabB → Bld TabB}
+    (hb : ∀ Us, AllGe m (Us.flatMap TabB.regs) → Typed m (fun _ => True) (b Us))
+    (hns : ∀ Us n (fg : Array Fun × Array Fun) U s',
+      (b Us).run (#[], n, fg.1, fg.2, fun _ => Pure.pure none) = .ok (U, s') →
+      spliceable s'.1 = false) :
+    Typed m (fun V => AllGe m V.regs) (Plan.funT Ts b) :=
+  (TypedE.funTNS (D := fun _ => False) (fun _ h => h.elim) hb hns).typed
 
 /-! ### The loop function builds `compBlocks`' fold -/
 
