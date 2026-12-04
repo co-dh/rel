@@ -681,7 +681,6 @@ private theorem cellsMap_then_builds (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
     (hu : Tab.canon (⟨nv, X, Y⟩ : Tab (.arr A) (.arr B)) = .ok u)
     (hcs : ColsOf (.arr A) cs) (hC : ColsOf B Cv) (hp : ColsOf B p) (hr : repath B ".e" Cv = pure p)
     (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hB : ∃ c, ColsOf B c)
-    (hZ : ∃ Z : Tab (.arr A) (.arr B), Tab.zero = .ok Z)
     (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals) (hn : rs[n]? = some (.size nv))
     (hw : rs[w]? = some (Reg.put wc)) (hT : rs[T]? = some (.size Tv))
     (hv : (Cols.regs p).mapM (fun i => rs[i]?) = some pay.regVals) (hc : rs[c]? = some (.bit true))
@@ -693,6 +692,13 @@ private theorem cellsMap_then_builds (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A 
         let (lo', hi') ← cellsLayB n w (← prefixB .add n w).1
         canonT ⟨n, cs, [.arr "" T lo' hi' (← repath B ".e" Cv)]⟩)
       (do mapFoldB A B (← coreflB n cs) R') >>= kk) rs out := by
+  -- `Tab.zero` answers: the payload of `X` is a value of `A`, the images one of `B` (`Vals.fillers_ok`)
+  have hZ : ∃ Z : Tab (.arr A) (.arr B), Tab.zero = .ok Z := by
+    obtain ⟨_, _, _, _, _, -, hfc⟩ := id hcs
+    obtain ⟨⟨a, ea, -⟩, -⟩ := Vals.fillers_ok A hfc X.2.2.2
+    obtain ⟨⟨b, eb, -⟩, -⟩ := Vals.fillers_ok B hC pay
+    obtain ⟨z, hz⟩ := Arr.zeros_ok (t := .i64) (n := 0) rfl
+    exact ⟨⟨0, ⟨0, z, z, a⟩, ⟨0, z, z, b⟩⟩, by unfold Tab.zero; rw [Vals.none, Vals.none, hz, ea, eb]; rfl⟩
   have htr := cellsMap_then_runs (I := I) (n := n) (w := w) (T := T) (lo := lo) (hi := hi) (Cv' := p) hcs hC hp
   simp only [hr, pure_bind] at htr ⊢
   have hvs : ColsOf (.arr B) [.arr "" T lo hi p] := ⟨"", T, lo, hi, p, rfl, hp⟩
@@ -747,7 +753,7 @@ theorem cellsMapBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63
     {kk : TabB → Bld (Array Nat)} {out : Array Val}
     (hmap : tabCellsMap Rv X = .ok u) (wR : Rv.WF) (wX : Vals.WF X)
     (hcs : ColsOf (.arr A) cs) (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val)
-    (hB : ∃ c, ColsOf B c) (hZ : ∃ Z : Tab (.arr A) (.arr B), Tab.zero = .ok Z)
+    (hB : ∃ c, ColsOf B c)
     (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals)
     (hR : TabHolds R' Rv rs) (hfo : Ordered fg.1) (hIg : I fg)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
@@ -940,7 +946,7 @@ theorem cellsMapBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63
     refine Builds.bind1F (Free.andB _ _) (andB_buildsG hb hD) fun fn S9 hfn m9 => ?_
     have key := cellsMap_then_builds (I := I) (n := n) (w := wr) (T := rt) (lo := lr) (hi := hr) (c := fn)
       (cs := [.arr px mr lr hr fc]) (Cv := C1.val) (p := p) (R' := R') (fg := fg5) (rs := S9) (kk := kk) (out := out)
-      (X := ⟨m, lo, hi, f⟩) (u := u) h63 (wc := w) (pay := Cv) (Y := Y) hY hCanon hcs0 hCv hpc hp hRk hRv hB hZ
+      (X := ⟨m, lo, hi, f⟩) (u := u) h63 (wc := w) (pay := Cv) (Y := Y) hY hCanon hcs0 hCv hpc hp hRk hRv hB
       (mapM_extends m9 hx8) (m9 hn8) (m9 (m8 (m7 hwr6))) (m9 htr8) (mapM_extends m9 hCvr8) hfn ho5
       (fun fg6 W Rn mR e g k vk hW => done fg6 W Rn (fun h => mR (m9 h)) (FExt.trans hD.1 e) (hD.2.1.trans g) k vk hW)
     simp only [hp, pure_bind] at key
@@ -953,7 +959,7 @@ theorem cellsMapB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
     {kk : TabB → Bld (Array Nat)} {out : Array Val}
     (hmap : tabCellsMap Rv X = .ok u) (wR : Rv.WF) (wX : Vals.WF X)
     (hcs : ColsOf (.arr A) cs) (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val)
-    (hB : ∃ c, ColsOf B c) (hZ : ∃ Z : Tab (.arr A) (.arr B), Tab.zero = .ok Z)
+    (hB : ∃ c, ColsOf B c)
     (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals)
     (hR : TabHolds R' Rv rs) (hfo : Ordered fg.1) (hIg : I fg)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
@@ -987,7 +993,7 @@ theorem cellsMapB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {
     rw [← hrR] at hRr
     show ∃ fg1, Builds abiOf I fg fg1 (cellsMapBody A B rs.size cs' R'' >>= answerRegs _) _ _
     refine cellsMapBody_builds hc h63 hmap wR wX (ColsOf.shape _ hcs hsX) (ColsOf.shape _ hRk hsK)
-      (ColsOf.shape _ hRv hsV) hB hZ hnr hxr hRr hfo hIg fun fg2 U ys _ _ k v hW => ?_
+      (ColsOf.shape _ hRv hsV) hB hnr hxr hRr hfo hIg fun fg2 U ys _ _ k v hW => ?_
     exact ⟨fg2, Builds.answerRegs ⟨k, v⟩ (by rw [tabsRegs_eq]) (fun who => by simpa using reads_of (who := who) hW)⟩
   · intro fg2 V ys he hf ho ⟨hk, hv⟩ hr
     exact hkk fg2 V ys he hf ho hk hv (by simpa [TabHolds] using hr)
