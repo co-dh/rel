@@ -3,6 +3,7 @@ module
 public import Rel.Lang.PlanSound
 public import Rel.Lang.RowB.ToNonEmptyB
 public import Rel.Lang.RowB.MapFoldB
+public import Rel.Lang.RowB.AtIxB
 
 @[expose] public section
 
@@ -201,7 +202,8 @@ theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}
     (hwf : ∀ {E F n} {v : Vals (C E F) n} {U}, g v = .ok U → Vals.WF v → U.WF)
     (hG : ∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs))
     (hT : ∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs))
-    (hb : ∀ σ D E F xs, argB σ D (C E F) (T E F) (.prim r) xs = known r.sym D.dom >>= fun p => bld E F p.1 p.2)
+    (hb : ∀ σ D E F xs (n : USize) (v : Vals (C E F) n) (U), g v = .ok U →
+      argB σ D (C E F) (T E F) (.prim r) xs = known r.sym D.dom >>= fun p => bld E F p.1 p.2)
     (hB : ∀ {Γ E F nv} {v : Vals (C E F) nv} {U cs n fg rs kk out}, g v = .ok U → ColsOf (C E F) cs →
       (∃ c, ColsOf (T E F) c) → rs[n]? = some (.size nv) → (Cols.regs cs).mapM (fun i => rs[i]?) = some v.regVals → Ordered fg.1 →
       (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
@@ -242,7 +244,7 @@ theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}
         rw [hc] at hside
         obtain ⟨hn, hcs, hread⟩ := hside
         show ∃ fg', Builds abiOf _ fg fg' (argB σ D _ _ (.prim r) [] >>= kk) rs out
-        rw [hb, hc]
+        rw [hb _ _ _ _ _ _ _ _ hU, hc]
         simp only [known, pure_bind]
         exact hB hU hcs hBc hn hread hfo hkk
       · cases hU
@@ -329,7 +331,7 @@ theorem rowSound_uncons {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize)
   intro A B xs hx
   exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .prod E (.arr E)) (g := Tab.uncons)
     (bld := fun E _ n X => unconsB E true n X) hs rfl rfl rowOK_uncons Tab.uncons_wf hG hT
-    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => unconsB_builds h63 hU hcs hn hx hfo hkk) xs hx
+    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => unconsB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 theorem rowSound_unsnoc {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (h : kernRows.lookup r.sym = some (``Tab.unsnoc, es)) : RowSound r := by
@@ -340,7 +342,7 @@ theorem rowSound_unsnoc {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize)
   intro A B xs hx
   exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .prod (.arr E) E) (g := Tab.unsnoc)
     (bld := fun E _ n X => unconsB E false n X) hs rfl rfl rowOK_unsnoc Tab.unsnoc_wf hG hT
-    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => unsnocB_builds h63 hU hcs hn hx hfo hkk) xs hx
+    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => unsnocB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 /-! ## `toNonEmpty` (`Tab.toNonEmpty`, `toNonEmptyB`) -/
 
@@ -378,7 +380,7 @@ theorem rowSound_toNonEmpty {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : US
   intro A B xs hx
   exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .nonEmpty E) (g := Tab.toNonEmpty)
     (bld := fun _ _ n X => toNonEmptyB n X) hs rfl rfl rowOK_toNonEmpty Tab.toNonEmpty_wf hG hT
-    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => toNonEmptyB_builds h63 hU hcs hn hx hfo hkk) xs hx
+    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => toNonEmptyB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 /-! ## `nil` (`Tab.nil`, `nilB`) -/
 
@@ -422,7 +424,112 @@ theorem rowSound_nil {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).to
   intro A B xs hx
   exact rowSound_ofVals (C := fun E _ => E) (T := fun _ F => .arr F) (g := Tab.nil)
     (bld := fun _ F n X => nilB F n X) hs rfl rfl rowOK_nil Tab.nil_wf hG hT
-    (fun σ D E F xs => hb σ D E F xs)
+    (fun σ D E F xs _ _ _ _ => hb σ D E F xs)
     (fun hU hcs hBc hn hx hfo hkk => nilB_builds h63 hU hcs (ColsOf.arr_inv hBc) hn hx hfo hkk) xs hx
+
+/-! ## `at` (`Tab.atIx`, `atIxB`) -/
+
+private theorem growsAtIx {I} [FunsClosed I] (B : Obj) (n : Nat) (X : Cols) : Grows I (atIxB B n X) := by
+  unfold atIxB
+  refine Grows.funV fun n X _ => (Grows.arrCol _ _).bind fun ⟨m, lo, hi, f⟩ => ?_
+  dsimp only
+  refine (Grows.col1 _).bind fun k => (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
+    (Grows.guard _ _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind
+    fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind
+    fun _ => (Grows.whereB _ _).bind fun ⟨M, sel⟩ => ?_
+  exact (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.gatherB _ _ _ _).bind fun ix =>
+    (Grows.gatherCols _ _ _ _).bind fun _ => (Grows.gatherCols _ _ _ _).bind fun _ => (Grows.repath _ _ _).bind
+    fun _ => Grows.canonT _
+
+private theorem typedAtIx {m : Nat} (B : Obj) (n : Nat) (X : Cols) : Typed m (fun _ => True) (atIxB B n X) := by
+  unfold atIxB
+  have hz := Nat.zero_le
+  refine (typedFunV (fun n X _ hn hX _ => ?_) fun n X _ => ?_).mono fun _ _ => trivial
+  · have h1 : AllGe m (Cols.regs (X.take 1)) := fun a ha => hX a (by
+      rw [← List.take_append_drop 1 X, Cols.regs_append]; exact List.mem_append_left _ ha)
+    have h2 : AllGe m (Cols.regs (X.drop 1)) := fun a ha => hX a (by
+      rw [← List.take_append_drop 1 X, Cols.regs_append]; exact List.mem_append_right _ ha)
+    refine (Typed.arrCol _ _ h1).bind fun ⟨l, lo, hi, f⟩ ⟨hl, hlo, hhi, hf⟩ => ?_
+    dsimp only
+    refine (Typed.col1 h2).bind fun k hk => (Typed.lit _).bind fun b hb =>
+      (Typed.call1 (args := #[l, b]) (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind
+      fun ok hok => (Typed.guard hok (by simpa)).bind fun _ _ => (Typed.mapB hn hhi hlo).bind fun w hw =>
+      (Typed.mapB hn hk hw).bind fun u hu => (Typed.mapB hn hk hk).bind fun v hv => (Typed.mapB hn hu hv).bind
+      fun c hc => (Typed.whereB hn hc).bind fun ⟨M, sel⟩ ⟨hM, hs⟩ => ?_
+    exact (Typed.mapB hn hlo hk).bind fun _ _ => Typed.gatherB.bind fun ix hix =>
+      (Typed.gatherCols hM n X hn hX).bind fun _ _ => (Typed.gatherCols hM l f hl hf).bind fun _ _ =>
+      (Typed.repathAny _ _ _).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
+  · refine Pushes.bind (k := 0) (l := 2) ?_ fun ⟨l, lo, hi, f⟩ => ?_
+    · unfold arrCol
+      split
+      · exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+      · exact Pushes.throw _
+    dsimp only
+    refine Pushes.bind (k := 0) (l := 2) ?_ fun k => ?_
+    · unfold col1
+      split
+      · exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+      · exact Pushes.throw _
+    refine Pushes.typedBind (Typed.lit _) fun b => Pushes.typedBind (Typed.call1 (args := #[l, b]) fun _ _ => hz _)
+      fun ok => Pushes.typedBind (Typed.guard (hz ok) fun _ _ => hz _) fun _ =>
+      Pushes.typedBind (Typed.mapB (hz n) (hz hi) (hz lo)) fun w => Pushes.typedBind (Typed.mapB (hz n) (hz k) (hz w))
+      fun u => Pushes.typedBind (Typed.mapB (hz n) (hz k) (hz k)) fun v =>
+      Pushes.typedBind (Typed.mapB (hz n) (hz u) (hz v)) fun c => ?_
+    refine Pushes.bind (k := 1) (l := 1) (Pushes.whereB _ _) fun ⟨M, sel⟩ => ?_
+    exact Pushes.typedBind (Typed.mapB (hz n) (hz lo) (hz k)) fun _ => Pushes.typedBind Typed.gatherB fun ix =>
+      Pushes.typedBind (Typed.gatherCols (ix := sel) (hz M) n X (hz n) fun a _ => hz a) fun _ =>
+      Pushes.typedBind (Typed.gatherCols (ix := ix) (hz M) l f (hz l) fun a _ => hz a) fun _ =>
+      Pushes.typedBind (Typed.repathAny _ _ _) fun _ => Pushes.canonT _
+
+/-- The `at` arm of `rowB`: `atIxB` at an (array, `i64`) source, else a throw. -/
+private theorem argB_atIx {r : Prim} {es : List Lean.Expr}
+    (h : kernRows.lookup r.sym = some (``Tab.atRow, es)) :
+    (∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs)) ∧
+    (∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs)) ∧
+    ∀ σ D E B xs, argB σ D (.prod (.arr E) .long) B (.prim r) xs =
+      known r.sym D.dom >>= fun p => atIxB E p.1 p.2 := by
+  refine ⟨fun Γ σ D A B xs => ?_, fun m σ D A B xs => ?_, fun σ D E B xs => ?_⟩ <;>
+    rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
+  all_goals first
+    | (split
+       · cases D.dom
+         · exact Grows.throw _
+         · exact (Grows.pure _).bind fun _ => growsAtIx _ _ _
+       · exact Grows.throw _)
+    | (split
+       · cases D.dom
+         · exact Typed.throw _
+         · exact (Typed.pure (Q := fun _ => True) trivial).bind fun _ _ => typedAtIx _ _ _
+       · exact Typed.throw _)
+    | skip
+
+theorem rowSound_at {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h : kernRows.lookup r.sym = some (``Tab.atRow, es)) : RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "at" := by grind
+  obtain ⟨hG, hT, hb⟩ := argB_atIx h
+  intro A B xs hx
+  refine rowSound_ofVals (C := fun E N => .prod (.arr E) N) (T := fun E _ => E) (g := Tab.atRow)
+    (bld := fun E _ n X => atIxB E n X) hs rfl rfl rowOK_at ?_ hG hT ?_ ?_ xs hx
+  · -- only an `i64` index object has a table, `Tab.atIx`
+    intro E N n v U hU hv
+    unfold Tab.atRow at hU
+    dsimp only at hU
+    split at hU
+    · exact Tab.atIx_wf hU hv
+    · cases hU
+  · intro σ D E N xs n v U hU
+    unfold Tab.atRow at hU
+    dsimp only at hU
+    split at hU
+    · exact hb σ D E _ xs
+    · cases hU
+  · intro Γ E N nv v U cs n fg rs kk out hU hcs _ hn hx hfo hkk
+    unfold Tab.atRow at hU
+    dsimp only at hU
+    split at hU
+    · exact atIxB_builds h63 hU hcs hn hx hfo hkk
+    · cases hU
 
 end Rel.Lang.Plan
