@@ -37,8 +37,64 @@ theorem Arr.zeros_ok {t : QAtomicType} {n : USize} (ht : t.width.isSome) : ∃ y
 theorem tagCol_ok (n : USize) (s : Bool) : ∃ y, tagCol n s = .ok y :=
   posCol_ok rfl (by cases s <;> simp [Op.stepFails, Op.readsDivisor]) _ _
 
-theorem Arr.defaultRow_ok_of_ne_u1 {t : QAtomicType} (hg : t ≠ .general) (hu : t ≠ .u1) :
-    ∃ y, Arr.defaultRow t = .ok y := by
+-- By rewriting, not `decide`: kernel reduction gets stuck at `Column.packIds`.
+theorem u1Ok_bools_false (p : Nat → Bool) (hp : p 0 = false) :
+    Column.u1Ok (Coc.bools 1 p).1 (Coc.bools 1 p).2 = true := by
+  have h1 : USize.ofNat32 1 (by decide) = (1 : Nat).toUSize := USize.toNat_inj.mp (by
+    rcases System.Platform.numBits_eq with h | h <;> simp)
+  have hw : ((1 : Nat).toUSize).toNat = 1 := by rcases System.Platform.numBits_eq with h | h <;> simp [h]
+  obtain ⟨hs, hb⟩ := Verify.packIds_bytes 1 1 (fun i => (p i).toNat) (by decide) (by decide)
+  simp only [Nat.mul_one] at hs hb
+  have hk : Coc.keyAt 1 (Column.packIds 8 1 fun i => (p i).toNat) 0 = 0 := by
+    have := hb 0 (by decide) (by simp [hp])
+    simp only [Coc.keyAt, Nat.zero_mul] at this ⊢
+    rw [this, hp]; rfl
+  have hr : (Array.range 1) = #[0] := Array.toList_inj.1 (by simp [List.range_succ])
+  have hpl : Coc.planBlock Int64.minValue Column.lgEnc 1 1 false (Column.packIds 8 1 fun i => (p i).toNat) .empty 0 =
+      (0, 0, 0, 0, 0) := by
+    simp [Coc.planBlock, Coc.blockOf, Coc.planOf, Column.lgEnc, bitAt_empty, hr, hk, Column.widthFor, Coc.sumNul]
+    decide
+  unfold Coc.bools Coc.encodeAt
+  rw [h1]
+  simp only [hw, hs, Nat.div_one]
+  have hn : (1 + 1 <<< Column.lgEnc - 1) / 1 <<< Column.lgEnc = 1 := by decide
+  simp only [hn, hr, List.map_toArray, List.map_cons, List.map_nil, hpl, Bool.false_and]
+  have hP : ∀ (a b : ByteArray), a = .empty → b = .empty → a ++ b = .empty := fun a b ha hb => by
+    subst ha hb; rfl
+  rw [hP]
+  rotate_left
+  · simp [Coc.packRes]
+  · rw [if_pos (by simp [Array.getD, hk, bitAt_empty, Column.lgEnc]; decide)]
+  have hM := Verify.foRMeta_reads Column.lgEnc (by decide) (Coc.sumNul 1) 1
+    #[(Int64.toUInt64 0, Int64.toUInt64 0, 0, 0)] (fun b h => by
+      obtain rfl : b = 0 := by simp at h; omega
+      simp)
+  generalize Coc.foRMeta Column.lgEnc (Coc.sumNul 1) 1 #[(Int64.toUInt64 0, Int64.toUInt64 0, 0, 0)] = M at hM ⊢
+  obtain ⟨hn1, -, hM⟩ := hM
+  obtain ⟨hbase, hwid⟩ := hM 0 (by simp)
+  simp at hn1 hbase hwid
+  unfold Column.u1Ok
+  simp [Nat.all_eq_finRange_all, Column.foRFrame, Column.widthAt, Column.ones_eq,
+    show ByteArray.empty.size = 0 from rfl]
+  intro x
+  have hx : x.val = 0 := by have := x.isLt; omega
+  rw [hx, hbase, hwid]; decide
+
+theorem Arr.defaultRow_ok {t : QAtomicType} (hg : t ≠ .general) : ∃ y, Arr.defaultRow t = .ok y := by
+  by_cases hu : t = .u1
+  · subst hu
+    let p : Nat → Bool := fun i => (#[Eval.nullAtom .u1 hg][i]?.map Column.boolOf).getD false
+    have he : Enc.ofAtoms .u1 #[Eval.nullAtom .u1 hg] hg = some (.foR (Coc.bools 1 p).1 (Coc.bools 1 p).2) := by
+      simp [Enc.ofAtoms, Eval.nullAtom, QAtom.type, p]
+    have h1 : (1 : USize).toNat = 1 := USize.toNat_one
+    have hwf := wf_bools (n := 1) p
+    have hplain := bools_plain 1 p
+    rw [h1] at hwf hplain
+    obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1 (Enc.wf?_isSome hwf (fun _ _ h _ => by
+      cases h; exact u1Ok_bools_false p rfl))
+    unfold Arr.defaultRow
+    simp only [dif_pos hg, he, Arr.of, hc, dif_pos hplain]
+    exact ⟨_, rfl⟩
   have ht : t.width.isSome := by cases t <;> first | rfl | exact absurd rfl hg
   obtain ⟨w, hw⟩ := Option.isSome_iff_exists.1 ht
   have hw' : 0 < w ∧ w ≤ 8 := by cases t <;> simp [QAtomicType.width] at hw <;> omega
