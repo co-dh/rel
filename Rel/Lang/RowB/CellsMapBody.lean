@@ -8,6 +8,7 @@ public import Rel.Lang.PlanSpecCorefl
 public import Rel.Lang.PlanSpecExpand
 public import Rel.Lang.PlanSpecPrefix
 public import Rel.Lang.PlanSpecPackSplit
+public import Rel.Lang.PlanSpecLam
 
 @[expose] public section
 
@@ -637,5 +638,51 @@ theorem cellsMapBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63
       (fun fg6 W Rn mR e g k vk hW => done fg6 W Rn (fun h => mR (m9 h)) (FExt.trans hD.1 e) (hD.2.1.trans g) k vk hW)
     simp only [hp, pure_bind] at key
     exact key
+
+/-- **`cellsMapB` builds `tabCellsMap`**: `cellsMapBody_builds` inside the function `funVR_builds` calls. -/
+theorem cellsMapB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj}
+    {nv : USize} {X : Vals (.arr A) nv} {Rv : Tab A B} {u : Tab (.arr A) (.arr B)}
+    {cs : Cols} {n : Nat} {R' : TabB} {fg : Array Fun × Array Fun} {rs : Array Val}
+    {kk : TabB → Bld (Array Nat)} {out : Array Val}
+    (hmap : tabCellsMap Rv X = .ok u) (wR : Rv.WF) (wX : Vals.WF X)
+    (hcs : ColsOf (.arr A) cs) (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val)
+    (hB : ∃ c, ColsOf B c) (hZ : ∃ Z : Tab (.arr A) (.arr B), Tab.zero = .ok Z)
+    (hn : rs[n]? = some (.size nv)) (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals)
+    (hR : TabHolds R' Rv rs) (hfo : Ordered fg.1) (hIg : I fg)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (U : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt I fg fg2 → Ordered fg2.1 → ColsOf (.arr A) U.key → ColsOf (.arr B) U.val →
+      TabHolds U u (rs ++ ys) → ∃ fg', Builds abiOf I fg2 fg' (kk U) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (cellsMapB A B n cs R' >>= kk) rs out := by
+  change ∃ fg', Builds abiOf I fg fg'
+    (funV n cs [R'] (fun n X Rs => match Rs with | [R] => cellsMapBody A B n X R | _ => throw "F: not one table") >>= kk)
+    rs out
+  have hlx : (Cols.regs cs).length = X.regVals.length := ColsOf.regs_length hcs X
+  have hlR := omapM_length hR
+  refine funVR_builds (P := fun U => ColsOf (.arr A) U.key ∧ ColsOf (.arr B) U.val)
+    (o := (tabVals u).toArray) hx hn hR hfo
+    (fun n X Ts => by
+      rcases Ts with _ | ⟨v, _ | ⟨_, _⟩⟩ <;> first | exact Grows.throw _ | exact Grows.cellsMapBody (I := I) A B n X v)
+    ?_ ?_ ?_ ?_ ?_
+  · rintro U ⟨hk, hv⟩
+    have h1 := ColsOf.regs_length hk u.key
+    have h2 := ColsOf.regs_length hv u.val
+    simp [tabVals, TabB.regs, Cols.regs_append] <;> omega
+  · rintro U V hk hv ⟨h1, h2⟩
+    exact ⟨ColsOf.shape _ h1 hk, ColsOf.shape _ h2 hv⟩
+  · intro cs' R'' _ _ _ hrX hrR
+    exact (Typed.cellsMapBody A B (Nat.le_refl _) (fun a h => by rw [hrX, List.mem_range'_1] at h; omega)
+      fun a h => by rw [hrR, List.mem_range'_1] at h; omega).mono fun _ _ => trivial
+  · intro cs' R'' hsX hsK hsV hrX hrR
+    obtain ⟨hnr, hxr, hRr⟩ := lamV_reads rs (.size nv) X.regVals (tabVals Rv)
+    rw [hlx] at hrX
+    rw [hlx, hlR] at hrR
+    rw [← hrX] at hxr
+    rw [← hrR] at hRr
+    show ∃ fg1, Builds abiOf I fg fg1 (cellsMapBody A B rs.size cs' R'' >>= answerRegs _) _ _
+    refine cellsMapBody_builds hc h63 hmap wR wX (ColsOf.shape _ hcs hsX) (ColsOf.shape _ hRk hsK)
+      (ColsOf.shape _ hRv hsV) hB hZ hnr hxr hRr hfo hIg fun fg2 U ys _ _ k v hW => ?_
+    exact ⟨fg2, Builds.answerRegs ⟨k, v⟩ (by rw [tabsRegs_eq]) (fun who => by simpa using reads_of (who := who) hW)⟩
+  · intro fg2 V ys he hf ho ⟨hk, hv⟩ hr
+    exact hkk fg2 V ys he hf ho hk hv (by simpa [TabHolds] using hr)
 
 end Rel.Lang.Plan
