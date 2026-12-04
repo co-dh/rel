@@ -459,11 +459,21 @@ def ArgsBound (σ : Vars) : List Nat → List Res → Vars → Prop
 def Tabs.bindT (θ : Tabs) (k : Nat) {C E : Obj} (T : Known C E → Except String (Tab C E)) : Tabs := fun j A' B' K =>
   if j = k then (if h : C = A' ∧ E = B' then (h.1 ▸ h.2 ▸ T) K else Tab.zero) else θ j A' B' K
 
+/-- The shapes of the contexts `rowB` builds a row's relation in, the row in a context of shape `s`. -/
+def rowShapes (r : Prim) (s : Shape) : List Shape :=
+  match (kernRows.lookup r.sym).map (·.1) with
+  | none => []
+  | some c =>
+    if c == ``Tab.asc || c == ``Tab.sums then [.none]
+    else if c == ``GenK.cmpRel then [(s.1, false, false), (s.2.1, false, false)]
+    else if c == ``GenK.dom then [(s.1 || s.2.1, false, false)]
+    else if c == ``GenK.ran then [(false, s.1 || s.2.1, false)]
+    else [(true, false, false)]
+
 mutual
 /-- **The plan of `t` in a context of shape `s` is not refused**: the build-time conditions under which `nodeB` throws
     no `BErr` — a variable bound, a leaf on demand given its domain, `𝟘` laid out at its objects — read off the term,
-    children at the shapes `nodeB` hands them. A node kind no arm has been proved for yet asks its node's build to
-    succeed in every context of shape `s` from every state; its arm refines it to its children's. -/
+    children at the shapes `nodeB` hands them. -/
 def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
   | _, _, A, B, .zero => ∃ Z : Tab A B, Tab.zero = .ok Z
   | σ, s, A, B, .var k => ∃ (d : Bool) (b : (A B : Obj) → Dom → Bld TabB), σ.lookup k = some (d, b) ∧ BldOk A B (b A B) s
@@ -518,8 +528,11 @@ def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
       -- a shared call reads its slot's closed build, made in the context `{}` whatever `s` is
       if ks.isEmpty && c.slot?.isSome then PlanOk [] .none b else PlanOk [] s b
   | σ, s, _, _, .arg f x => SpineOk σ s f [(⟨_, _, x⟩, fun σ' s' => PlanOk σ' s' x)]
-  | σ, s, A, B, .prim r => r ∈ prims ∧ (r.objs A B []).isSome ∧ BldOk A B (nodeB σ · (.prim r : Tm A B)) s
-  | σ, s, A, B, t => BldOk A B (nodeB σ · t) s
+  -- a leaf on demand reads a side its context must know; a closed leaf and a row given no relation, nothing
+  | _, s, _, _, .mem | _, s, _, _, .inl | _, s, _, _, .inr | _, s, _, _, .outl | _, s, _, _, .outr => s.1 = true
+  | _, s, _, _, .id => s.1 = true ∨ s.2.1 = true
+  | _, _, _, _, .val _ | _, _, _, _, .uni _ | _, _, _, _, .alpha .. => True
+  | _, _, A, B, .prim r => r ∈ prims ∧ (r.objs A B []).isSome
 termination_by _ _ _ _ t => t.size
 decreasing_by all_goals simp only [Tm.size] <;> omega
 
@@ -536,12 +549,11 @@ def SpineOk : Vars → Shape → {A B : Obj} → Tm A B → List (Res × (Vars �
         ∀ s', BldOk p.2.1.1 p.2.1.2.1 (tabB σ · p.2.1.2.2) s' → p.2.2 σ s') ∧
       ∀ bs, ArgsBound σ ks (xs.map (·.1)) bs → PlanOk bs s b
   | σ, s, A, B, t, xs =>
-      let ok := BldOk A B (fun D => argB σ D A B t (xs.map (·.1))) s
       match t with
-      -- a row's relation carries its own plan, as a call's argument on demand does
+      -- a row's relation carries its own plan, at the shapes the row builds it in
       | .prim r => r ∈ prims ∧ (r.objs A B (xs.map fun x => (x.1.1, x.1.2.1))).isSome ∧
-          (∀ p ∈ xs, ∀ s', BldOk p.1.1 p.1.2.1 (tabB σ · p.1.2.2) s' → p.2 σ s') ∧ ok
-      | _ => ok
+          ∀ p ∈ xs, ∀ s' ∈ rowShapes r s, p.2 σ s'
+      | _ => BldOk A B (fun D => argB σ D A B t (xs.map (·.1))) s
 termination_by _ _ _ _ t _ => t.size
 decreasing_by all_goals simp only [Tm.size] <;> omega
 end
