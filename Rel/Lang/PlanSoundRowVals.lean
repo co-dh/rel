@@ -6,6 +6,7 @@ public import Rel.Lang.RowB.ArithOpB
 public import Rel.Lang.RowB.SuccOpB
 public import Rel.Lang.RowB.CastB
 public import Rel.Lang.RowB.FloatOpB
+public import Rel.Lang.RowB.CmpOpB
 
 @[expose] public section
 
@@ -664,5 +665,89 @@ theorem rowSound_float {r : Prim} {es : List Lean.Expr} (h : kernRows.lookup r.s
     rw [argB.eq_4]; delta rowB; simp [h]
   · intro I _ E F nv v U cs n fg rs kk out hU hcs hn hx hfo hkk
     exact floatOpB_builds hU hcs hn hx hfo hkk
+
+/-! ## The order rows (`Tab.cmpOp`, `cmpOpB`) -/
+
+private theorem growsWide {I} [FunsClosed I] (t : QAtomicType) (n a : Nat) : Grows I (wideB t n a) := by
+  unfold wideB; gr
+
+private theorem typedWide {m : Nat} (t : QAtomicType) {n a : Nat} (hn : m ≤ n) (ha : m ≤ a) :
+    Typed m (fun r => m ≤ r) (wideB t n a) := by
+  unfold wideB; split
+  · exact Typed.pure ha
+  · exact Typed.mapB hn ha ha
+
+private theorem growsCmpOp (s : String) {I} [FunsClosed I] (A B : Obj) (n : Nat) (X : Cols) :
+    Grows I (cmpOpB s A B n X) := by
+  unfold cmpOpB
+  split
+  · split
+    · refine (growsPairCols _ _).bind fun _ => ?_
+      refine Grows.bind (by unfold ofExc; split <;> first | exact Grows.pure _ | exact Grows.throw _) fun _ => ?_
+      exact (growsWide _ _ _).bind fun _ => (growsWide _ _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind
+        fun _ => Grows.keepB _ _
+    · exact Grows.throw _
+  · exact Grows.throw _
+  · exact Grows.throw _
+
+private theorem typedOfExc {α : Type} {m : Nat} (e : Except String α) :
+    Typed m (fun _ => True) (ofExc e) := by
+  unfold ofExc; split
+  · exact Typed.pure trivial
+  · exact Typed.throw _
+
+private theorem typedCmpOp {m : Nat} (s : String) (A B : Obj) {n : Nat} {X : Cols} (hn : m ≤ n)
+    (hX : AllGe m (Cols.regs X)) : Typed m (fun _ => True) (cmpOpB s A B n X) := by
+  have hR : AllGe m (TabB.regs ⟨n, X, X⟩) := fun a ha => by
+    simp only [TabB.regs, Cols.regs_append, List.mem_cons, List.mem_append] at ha
+    rcases ha with rfl | ha | ha
+    · exact hn
+    · exact hX a ha
+    · exact hX a ha
+  unfold cmpOpB
+  split
+  · split
+    · refine (typedPairCols s X hX).bind fun ⟨a, c⟩ ⟨ha, hc⟩ => (typedOfExc _).bind fun _ _ => ?_
+      exact (typedWide _ hn ha).bind fun _ hx => (typedWide _ hn hc).bind fun _ hy =>
+        (Typed.mapB hn hx hy).bind fun _ hf => (Typed.keepB hR hf).mono fun _ _ => trivial
+    · exact Typed.throw _
+  · exact Typed.throw _
+  · exact Typed.throw _
+
+private theorem pushesCmpOp (s : String) (A B : Obj) (n : Nat) (X : Cols) : Pushes 2 (cmpOpB s A B n X) := by
+  have z := Nat.zero_le
+  have hX : AllGe 0 (Cols.regs X) := fun _ _ => z _
+  unfold cmpOpB
+  split
+  · split
+    · refine Pushes.typedBind (typedPairCols s X hX) fun ⟨a, c⟩ => Pushes.typedBind (typedOfExc _) fun _ => ?_
+      refine Pushes.typedBind (typedWide _ (z _) (z _)) fun _ =>
+        Pushes.typedBind (typedWide _ (z _) (z _)) fun _ => ?_
+      exact Pushes.bind (k := 2) (l := 0) (Pushes.mapB _ _ _ _ _ _ _ _) fun _ =>
+        Pushes.typed ((Typed.keepB (fun _ _ => z _) (z _)).mono (Q' := fun _ => True) fun _ _ => trivial)
+    · exact Pushes.throw _
+  · exact Pushes.throw _
+  · exact Pushes.throw _
+
+theorem rowSound_cmpOp {r : Prim} {es : List Lean.Expr} (h : kernRows.lookup r.sym = some (``Tab.cmpOp, es)) :
+    RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym ∈ cmpOps.map (·.1) := by grind
+  have hs' := hs
+  simp [cmpOps] at hs'
+  intro A B xs hx
+  refine rowSound_onVals (s := r.sym) (C := fun E _ => .prod E E) (T := fun E _ => .prod E E)
+    (g := fun v => Tab.cmpOp r.sym v) (bare := cmpOpB r.sym) rfl ?_ ?_ (rowOK_cmp hs)
+    (fun h hv => Tab.cmpOp_wf h hv) ?_ (fun I _ => growsCmpOp r.sym) (fun _ A B n X hn hX => typedCmpOp _ A B hn hX)
+    (pushesCmpOp r.sym) ?_ xs hx
+  · repeat' rcases hs' with hs' | hs'
+    all_goals rw [hs']; rfl
+  · repeat' rcases hs' with hs' | hs'
+    all_goals rw [hs']; rfl
+  · intro σ D A B xs
+    rw [argB.eq_4]; delta rowB; simp [h, beq_iff_eq]
+  · intro I _ E F nv v U cs n fg rs kk out hU hcs hn hx hfo hkk
+    exact cmpOpB_builds hU hcs hn hx hfo hkk
 
 end Rel.Lang.Plan
