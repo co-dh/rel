@@ -94,47 +94,4 @@ def ordKeyImpl (w : Nat) (float signed : Bool) (v : UInt64) : UInt64 :=
   simp only [ordKey, ordKeyImpl, Column.ones_eq, Column.pow2_eq,
     show Nat.toUInt64 2 = 2 from rfl]
 
-/-- The partition point: the first index the test fails at, over `[lo, hi)`. `bin` advances while
-`hay[mid] ≤ k` and answers one below it, `binr` advances while `hay[mid] < k` and answers it — so
-the two differ in the test and in nothing else. The `fuel` is `hi - lo`, which strictly shrinks each
-step and so is a measure.
-
-**The sentinels are `0` and `n`, not `-1` and `n`**, and on an unsorted operand the two forms visit
-different elements and answer differently: measured against q 4.1, `5 1 bin 3` is `1` and
-`1 9 3 5 bin 4` is `2`, where a halving seeded at `-1` answers `-1` and `0`. That matters here
-because `~/q/q.k` line 46 and line 49 build `aj` and `asof` on `bin` and neither sorts its operand
-first, so which index comes back is part of what those two answer.
-
-`order` is an **index payload the walk reads `hay` through**, `Int64` per position, and empty where
-each position is its own index. That is the one difference between `bin` over a whole column and the
-halving a join runs inside one group of it, so it is a parameter here rather than a second walk. -/
-def binStep (w : Nat) (float signed right : Bool) (hay order : ByteArray) (k : UInt64) :
-    Nat → Nat → Nat → Nat
-  | 0, lo, _ => lo
-  | fuel + 1, lo, hi =>
-    if hi ≤ lo then lo
-    else
-      let mid := lo + (hi - lo) / 2
-      let ix := if order.isEmpty then mid else (Column.bitsAt order (mid * 8) 8).toNat
-      let v := ordKey w float signed (Column.bitsAt hay (ix * w) w)
-      if (if right then v < k else v ≤ k) then
-        binStep w float signed right hay order k fuel (mid + 1) hi
-      else binStep w float signed right hay order k fuel lo mid
-
-/-- q's `x bin y` and `x binr y` at dense payloads of one class, as little-endian `Int64`s. -/
-def binBytes (w : USize) (float signed right : Bool) (hay : @& ByteArray) (keys : @& ByteArray) :
-    ByteArray :=
-  let w := w.toNat
-  let n := hay.size / w
-  (List.range (keys.size / w)).foldl (init := ByteArray.empty) fun acc j =>
-    let p := binStep w float signed right hay ByteArray.empty
-      (ordKey w float signed (Column.bitsAt keys (j * w) w)) (n + 1) 0 n
-    Column.pushBits acc ((if right then (p : Int) else (p : Int) - 1)).toInt64.toUInt64 8
-
-
-
-
-
-
-
 end Rel.Kernel

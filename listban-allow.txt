@@ -15,7 +15,6 @@ Rel.Kernel.Scan.fltScan
 Rel.Kernel.Scan.intScan
 Rel.Kernel.Scan.scanOf
 Rel.Kernel.ascGrade
-Rel.Kernel.binBytes
 Rel.Kernel.bitRowsOf
 Rel.Kernel.cellFns
 Rel.Kernel.chainAll

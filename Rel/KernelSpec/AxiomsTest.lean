@@ -1,6 +1,5 @@
 import Rel.KernelSpec.Asc
 import Rel.KernelSpec.Assign
-import Rel.KernelSpec.BinWin
 import Rel.KernelSpec.Codes
 import Rel.KernelSpec.Distinct
 import Rel.KernelSpec.Elementwise
@@ -30,9 +29,6 @@ modules they check. -/
 #guard_msgs in #print axioms Rel.Verify.set_field
 /-- info: 'Rel.Verify.set!_getElem?' depends on axioms: [propext] -/
 #guard_msgs in #print axioms Rel.Verify.set!_getElem?
-
-/-- info: 'Rel.Verify.binBytes_last' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Rel.Verify.binBytes_last
 
 /-- info: 'Rel.Verify.groupOf_iff' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.groupOf_iff
