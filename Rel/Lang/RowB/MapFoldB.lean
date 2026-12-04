@@ -91,7 +91,7 @@ theorem typed_nilB {m : Nat} (B : Obj) {n : Nat} {X : Cols}
   · exact hz
   · exact hf a ha
 
-private theorem grows_cellCatB (B : Obj) (n : Nat) (x y : Nat × Nat × Nat × Cols) :
+theorem grows_cellCatB(B : Obj) (n : Nat) (x y : Nat × Nat × Nat × Cols) :
     Grows I (cellCatB B n x y) := by
   unfold cellCatB
   refine (Grows.catB _ _).bind fun ⟨N, off⟩ => (Grows.cellsBoundB _ _ _).bind fun _ =>
@@ -108,7 +108,7 @@ private theorem grows_cellCatB (B : Obj) (n : Nat) (x y : Nat × Nat × Nat × C
     (Grows.prefixB _ _ _).bind fun _ => (Grows.cellsLayB _ _ _).bind fun ⟨lo', hi'⟩ =>
     (Grows.repath _ _ _).bind fun _ => Grows.pure _
 
-private theorem typed_cellCatB {lv : Nat} (B : Obj) {n : Nat} {x y : Nat × Nat × Nat × Cols}
+theorem typed_cellCatB{lv : Nat} (B : Obj) {n : Nat} {x y : Nat × Nat × Nat × Cols}
     (hn : lv ≤ n)
     (hx : lv ≤ x.1 ∧ lv ≤ x.2.1 ∧ lv ≤ x.2.2.1 ∧ AllGe lv (Cols.regs x.2.2.2))
     (hy : lv ≤ y.1 ∧ lv ≤ y.2.1 ∧ lv ≤ y.2.2.1 ∧ AllGe lv (Cols.regs y.2.2.2)) :
@@ -447,7 +447,7 @@ private theorem runs_unconsB (B : Obj) (left : Bool) (n : Nat) {X : Cols} (hX : 
         Typed.gatherB.bind fun _ _ => (Typed.repathAny _ _ _).bind fun _ _ => (Typed.gatherCols hM mm f h1 h4).bind
         fun _ _ => (Typed.repathAny _ _ _).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
 
-private theorem runs_peelB (E : Obj) (left : Bool) {R : TabB} {K : Obj} (hRk : ColsOf K R.key)
+theorem runs_peelB(E : Obj) (left : Bool) {R : TabB} {K : Obj} (hRk : ColsOf K R.key)
     (hRv : ColsOf (.arr E) R.val) :
     Runs I (fun p : TabB × TabB => ColsOf K p.1.key ∧ ColsOf E p.1.val ∧ ColsOf K p.2.key ∧ ColsOf (.arr E) p.2.val)
       (peelB E left R) := by
@@ -473,7 +473,7 @@ private theorem runs_peelB (E : Obj) (left : Bool) {R : TabB} {K : Obj} (hRk : C
       Runs.pure ⟨ColsOf.shape _ hck helk_s, ColsOf.shape _ hP1v helv_s, ColsOf.shape _ hck hrk_s,
         ColsOf.shape _ hP2v hrv_s⟩
 
-private theorem runs_cellCatB (B : Obj) (n : Nat) {f1 f2 : Cols} (hf1 : ColsOf B f1) (hf2 : ColsOf B f2)
+theorem runs_cellCatB(B : Obj) (n : Nat) {f1 f2 : Cols} (hf1 : ColsOf B f1) (hf2 : ColsOf B f2)
     (m1 lo1 hi1 m2 lo2 hi2 : Nat) :
     Runs I (fun c => ColsOf (.arr B) [c]) (cellCatB B n (m1, lo1, hi1, f1) (m2, lo2, hi2, f2)) := by
   unfold cellCatB
