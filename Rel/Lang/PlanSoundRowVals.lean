@@ -661,7 +661,7 @@ theorem rowSound_float {r : Prim} {es : List Lean.Expr} (h : kernRows.lookup r.s
     (fun h hv => Tab.floatOp_wf h hv) ?_ (fun I _ => growsFloat r.sym) (fun _ A B n X hn hX => typedFloat _ A B hn hX)
     (pushesFloat r.sym) ?_ xs hx
   · intro σ D A B xs
-    rw [argB.eq_4]; delta rowB; simp [h, beq_iff_eq]
+    rw [argB.eq_4]; delta rowB; simp [h]
   · intro I _ E F nv v U cs n fg rs kk out hU hcs hn hx hfo hkk
     exact floatOpB_builds hU hcs hn hx hfo hkk
 
