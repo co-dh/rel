@@ -1040,15 +1040,19 @@ def colsAtom (s : Side) (p : String) (t : QAtomicType) : Bld Cols := match s.loo
     | some e => pure [.atom p t e]
     | none => throw s!"column `{p}` has no `Enc` register (a literal that is no vector)"
 
+/-- An array with no flattened payload columns carries its payload count after the low bound's `Enc`. -/
+def Side.payloadCount : Nat := Side.enc + 1
+
 /-- A side's columns of the object `A` at the path `p`: each atom column's `Enc` register; a positions column, which
     has no registers (`litSide`), the positions; an array's `lo`, `hi` and payload, its row count a payload column's
-    `count`. A column mapped from its file (no `Enc`) is refused, naming it. -/
+    `count` or the count stored beside the low bound for an empty payload layout. A column mapped from its file
+    (no `Enc`) is refused, naming it. -/
 def colsOf (A : Obj) (s : Side) (p : String := "") : Bld Cols := match A with
   | .atom t => colsAtom s p t
   | .prod a b => return (← colsOf a s (p ++ ".1")) ++ (← colsOf b s (p ++ ".2"))
   | .arr b | .set b | .nonEmpty b => do
     let reg (q : String) (i : Nat) : Option Nat := (s.lookup q).bind (·[i]?)
-    let some m := (objCols b (p ++ ".e")).findSome? (reg ·.1 Side.count)
+    let some m := (objCols b (p ++ ".e")).findSome? (reg ·.1 Side.count) <|> reg (p ++ ".lo") Side.payloadCount
       | throw s!"array `{p}`: no payload column holds a row count register"
     let (some lo, some hi) := (reg (p ++ ".lo") Side.enc, reg (p ++ ".hi") Side.enc)
       | throw s!"array `{p}`: its bounds have no `Enc` register"
@@ -1083,8 +1087,11 @@ def flatB (n : Nat) (cs : Cols) (pos : String → Bool := fun _ => false) : Bld 
 /-- `flatB` of one column. -/
 def flatC (n : Nat) (c : Col) (pos : String → Bool := fun _ => false) : Bld Side := match c with
   | .atom p t e => if pos p then pure [] else return [(p, ← encRegs t n e)]
-  | .arr p m lo hi f => return [(p ++ ".lo", (← encRegs .i64 n lo)), (p ++ ".hi", (← encRegs .i64 n hi))]
-      ++ (← flatB m f pos)
+  | .arr p m lo hi f => do
+    let lo ← encRegs .i64 n lo
+    let hi ← encRegs .i64 n hi
+    let payload ← flatB m f pos
+    return (p ++ ".lo", if payload.isEmpty then lo.push m else lo) :: (p ++ ".hi", hi) :: payload
   | .sum p tag x y => return (p ++ ".tag", (← encRegs .u1 n tag)) :: ((← flatB n x pos) ++ (← flatB n y pos))
 end
 

@@ -4655,12 +4655,11 @@ local macro "lt_size" : term => `(by simp only [Tm.size]; omega)
     children; the `𝟘`, variable, `≫`, `∪`, `∩`, `−`, `⟨,⟩`, `°`, division, `ν`, `μ`, `fold`, `foldr`, `arg` and
     call arms by their `nodeSound_*`/`argSound_*` (a shared call given no relation by `nodeSound_share`);
     a row's spine by `RowSound`. -/
-theorem nodeSound_of
+theorem nodeSound_of_arms
     (hVal : ∀ {A B : Obj} (R : Tab A B), NodeSound (.val R))
     (hUni : ∀ {A : Obj} {m : USize} (U : Vals A m), NodeSound (.uni U))
     (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (hT : TagOff) (h64 : System.Platform.numBits = 64) (hbits : Tab.bitsMax < 2 ^ 32)
-    (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
     (hRow : ∀ r, RowSound r)
     (hHylo : ∀ {A B : Obj} (k : Nat) (w : String) (b : Tm A B),
       (∀ {C E : Obj} (u : Tm C E), u.size < (Tm.hylo k w b).size → NodeSound u) → NodeSound (.hylo k w b)) :
@@ -4726,6 +4725,19 @@ theorem nodeSound_of
   | nu k S b => exact nodeSound_nu k S b (ih S lt_size) (ih b lt_size) hT h63
   | mu k w cap b => exact nodeSound_mu k w cap b (ih b lt_size) hc h63
   | hylo k w b => exact hHylo k w b ih
+
+/-- The original whole-term statement, with the column premise retained for callers. -/
+theorem nodeSound_of
+    (hVal : ∀ {A B : Obj} (R : Tab A B), NodeSound (.val R))
+    (hUni : ∀ {A : Obj} {m : USize} (U : Vals A m), NodeSound (.uni U))
+    (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (hT : TagOff) (h64 : System.Platform.numBits = 64) (hbits : Tab.bitsMax < 2 ^ 32)
+    (hCols : ∀ O : Obj, ∃ c, ColsOf O c)
+    (hRow : ∀ r, RowSound r)
+    (hHylo : ∀ {A B : Obj} (k : Nat) (w : String) (b : Tm A B),
+      (∀ {C E : Obj} (u : Tm C E), u.size < (Tm.hylo k w b).size → NodeSound u) → NodeSound (.hylo k w b)) :
+    ∀ {A B : Obj} (t : Tm A B), NodeSound t :=
+  nodeSound_of_arms hVal hUni hc h63 hT h64 hbits hRow hHylo
 
 /-- A term whose every slot call `P` admits agrees with the slot table `Γ`, where `P k R` says `Γ k` is `R`:
     `Tm.GenHyp` asks `P` at every slot call, `Tm.SlotsOk` only at one with no parameters. -/
