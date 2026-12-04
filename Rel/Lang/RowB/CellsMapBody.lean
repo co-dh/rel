@@ -109,6 +109,43 @@ theorem Grows.cellsMapBody (A B : Obj) (n : Nat) (X : Cols) (R : TabB) : Grows I
   refine (Grows.cellsLayB _ _ _).bind fun ⟨_, _⟩ => ?_
   exact (Grows.repath _ _ _).bind fun _ => Grows.canonT _
 
+/-- `cellsMapBody` reads and writes registers at or above `m` when `n`, `X` and `R` are there; the fold branch reads
+    whatever `coreflB` answers (`Typed.mapFoldBAny`). -/
+theorem Typed.cellsMapBody {m : Nat} (A B : Obj) {n : Nat} {X : Cols} {R : TabB} (hn : m ≤ n)
+    (hX : AllGe m (Cols.regs X)) (hR : AllGe m R.regs) :
+    Typed m (fun U => AllGe m U.regs) (Plan.cellsMapBody A B n X R) := by
+  unfold Plan.cellsMapBody
+  refine (Typed.arrCol "F" _ hX).bind fun ⟨mm, lo, hi, f⟩ hx => ?_
+  dsimp only at hx ⊢
+  refine (Typed.cellsBoundB hn hx.1).bind fun _ _ => ?_
+  refine (Typed.mapB hn hx.2.2.1 hx.2.1).bind fun w hw => ?_
+  refine (Typed.expandB hn hw).bind fun ⟨T, G, u⟩ ht => ?_
+  dsimp only at ht ⊢
+  refine Typed.gatherB.bind fun _ hg => ?_
+  refine (Typed.mapB ht.1 hg ht.2.2).bind fun ix _ => ?_
+  refine (Typed.gatherCols (ix := ix) ht.1 mm f hx.1 hx.2.2.2).bind fun v hv => ?_
+  refine Typed.posB.bind fun p hp => ?_
+  have hpk : AllGe m (Cols.regs [.atom "" .i64 p]) := fun a ha => by
+    simp [Cols.regs, Col.regs] at ha; subst ha; exact hp
+  have hD : AllGe m ([(⟨T, [.atom "" .i64 p], v⟩ : TabB), R].flatMap TabB.regs) := fun a ha => by
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_append] at ha
+    exact ha.elim (AllGe.mkTab (T := ⟨T, [.atom "" .i64 p], v⟩) ht.1 hpk hv a) (hR a)
+  refine (show Typed m (fun U => AllGe m U.regs) (compB _ _) by
+    rw [compB, compWithB_eq]; exact Typed.funT hD fun _ hU => Typed.compWithBody hU).bind fun C hC => ?_
+  refine (Typed.call1 (k := kernel% USize.decEq) (args := #[C.n, T]) (by
+    intro r hr; simp at hr; rcases hr with rfl | rfl
+    · exact hC.tabN
+    · exact ht.1)).bind fun c hc => ?_
+  refine (Typed.andB hc ((Typed.nubB C.key hC.tabN hC.tabK).bind fun k hk => Typed.call1 (by
+    intro r hr; simp at hr; rcases hr with rfl | rfl
+    · exact hk.1
+    · exact ht.1))).bind fun fn hfn => ?_
+  refine (Typed.repath B ".e" _ hC.tabV).bind fun _ _ => ?_
+  refine Typed.iteT hfn ?_ ((Typed.coreflBAny _ _).bind fun _ _ => Typed.mapFoldBAny A B _ _)
+  refine (Typed.prefixB hn hw).bind fun pl hpl => ?_
+  refine (Typed.cellsLayB hn hw hpl.1).bind fun ⟨_, _⟩ _ => ?_
+  exact (Typed.repath B ".e" _ hC.tabV).bind fun _ _ => Typed.canonTAny _
+
 private theorem kgather_pos_eq (m : USize) (ix : Enc) {T : USize} {p : Arr .i64 T} (hp : Arr.pos T = .ok p) :
     kgather m ix T p.enc = kgather m ix T .pos := by
   have hsh : shiftCol T 0 = .ok p.enc := by
