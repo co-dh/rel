@@ -1500,6 +1500,77 @@ theorem Pushes.funW {n : Nat} {ws : List Nat} {b : Nat → List Nat → Bld (Nat
   · exact Pushes.typed ((Typed.atomWords (m := 0) (X := T.key) fun a _ => Nat.zero_le a).bind fun _ _ =>
       Typed.pure (Q := fun _ => True) trivial)
 
+/-- `Typed.scanB` of one map source with the row count `n` a `D` register: its `srcB` and the `kscan` call read `n`
+    without typing it. -/
+theorem TypedE.scanB {m : Nat} {D : Nat → Prop} {op : Kernel.Op} {t : QAtomicType} {n P : Nat} (hn : m ≤ n ∨ D n)
+    (hP : m ≤ P) : TypedE m D false (fun r => ∀ a ∈ r, m ≤ a) (Plan.scanB op t n none [P]) := by
+  unfold Plan.scanB
+  simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind]
+  refine (Typed.ctorB (by simp) (by simp) 0).toE.bind fun g hg => (Typed.lit _).toE.bind fun c0 h0 =>
+    (Typed.lit _).toE.bind fun c1 h1 => (Typed.lit _).toE.bind fun c2 h2 => (Typed.lit _).toE.bind fun c3 h3 =>
+    (TypedE.emit1 (i := .ctor 0 #[n, P] #[]) fun x hx => by
+      simp [reads] at hx; rcases hx with h | h <;> subst h <;> first | exact hn | exact .inl hP).bind fun s hs =>
+    (Typed.listB (rs := [s]) (by intro a ha; simp at ha; omega)).toE.bind fun l hl =>
+    (Typed.listB (rs := []) nofun).toE.bind fun l1 hl1 => (Typed.listB (rs := []) nofun).toE.bind fun l2 hl2 =>
+    TypedE.emitO (i := .call (kernel% Rel.Kernel.kscan).sym #[c0, c1, c2, c3, n, g, l, l1, l2]) (fun a' ha' => ?_) _
+  simp [reads] at ha'
+  by_cases e : a' = n
+  · subst e; exact hn
+  · left; omega
+
+/-- `Typed.cellsLayB` with the count `n` and the widths `w` any `D` registers. -/
+theorem TypedE.cellsLayB {m : Nat} {D : Nat → Prop} {n w P : Nat} (hn : m ≤ n ∨ D n) (hw : m ≤ w ∨ D w)
+    (hP : m ≤ P) : TypedE m D false (fun r : Nat × Nat => m ≤ r.1 ∧ m ≤ r.2) (Plan.cellsLayB n w P) := by
+  unfold Plan.cellsLayB
+  exact (TypedE.mapB hn (.inl hP) hw).bind fun a ha => (TypedE.scanB hn hP).bind fun r hr =>
+    (Typed.nth hr 0 _).toE.bind fun b hb => (Typed.pure ⟨ha, hb⟩).toE
+
+/-- `Typed.prefixB` with `n`, `a` any registers: its `funW` is one `apply` (the body pushes the `wordsB` literals, so
+    it is never spliced), which types every `D` register among them. -/
+theorem TypedE.prefixB {lv : Nat} {D : Nat → Prop} {op : Kernel.Op} {n a : Nat} (hD : ∀ d, D d → d = n ∨ d = a) :
+    TypedE lv D true (fun r => lv ≤ r.1 ∧ lv ≤ r.2) (Plan.prefixB op n a) := by
+  unfold Plan.prefixB Plan.funW Plan.funV
+  dsimp only
+  refine (TypedE.bindT (R := fun r : Nat × List Nat => lv ≤ r.1 ∧ AllGe lv r.2)
+    (TypedE.funTNS (fun d hd => ?_) (fun Us hUs => ?_) fun Us _ fg U s' h => Pushes.ns ?_ h) fun T hT =>
+    Typed.toE ?_).bindT fun p hp => Typed.toE ?_
+  · rcases hD d hd with rfl | rfl <;> simp [TabB.regs, Cols.regs, Col.regs]
+  · rcases Us with _ | ⟨T, Us⟩
+    · exact Typed.throw _
+    have hn' : lv ≤ T.n := hUs _ (by simp [TabB.regs])
+    refine (Typed.atomWords (X := T.key) fun a ha => hUs a (by simp [TabB.regs, Cols.regs_append, ha])).bind
+      fun ws hws => (?_ : Typed lv (fun r : Nat × List Nat => lv ≤ r.1 ∧ AllGe lv r.2) _).bind fun p _ => ?_
+    · rcases ws with _ | ⟨a', _ | ⟨_, _⟩⟩
+      · exact Typed.throw _
+      · exact Typed.wordsB.bind fun z hz => (Typed.scanB hn' (fun s hs => by cases hs; exact hz)
+          (by intro a ha; simp at ha; have := hws a'; simp at this; omega)).bind fun r hr =>
+          (Typed.nth hr 1 _).bind fun f hf => (Typed.lastB hn' hf 0).bind fun l hl =>
+          (Typed.nth hr 0 _).bind fun q hq => Typed.pure ⟨hl, fun _ h => by simp at h; omega⟩
+      · exact Typed.throw _
+    · obtain ⟨k, xs⟩ := p
+      exact Typed.pure trivial
+  · rcases Us with _ | ⟨T, Us⟩
+    · exact Pushes.throw _
+    refine (Pushes.bind (k := 0) (l := 2)
+      (Pushes.typed (Typed.atomWords (m := 0) (X := T.key) fun a _ => Nat.zero_le a)) fun ws => ?_).le (by omega)
+    refine (Pushes.bind (k := 2) (l := 0) ?_ fun p => ?_).le (by omega)
+    · rcases ws with _ | ⟨a', _ | ⟨_, _⟩⟩ <;> try exact Pushes.throw _
+      refine ((Pushes.bind (k := 2) (l := 0) ?_ fun z => Pushes.typed ((Typed.scanB (Nat.zero_le _)
+        (fun _ _ => Nat.zero_le _) (fun a _ => Nat.zero_le _)).bind fun r hr => (Typed.nth hr 1 _).bind fun f hf =>
+        (Typed.lastB (Nat.zero_le _) hf 0).bind fun l hl => (Typed.nth hr 0 _).bind fun q hq =>
+        Typed.pure (Q := fun _ => True) trivial))).le (by omega)
+      unfold Plan.wordsB Plan.constB
+      exact ((Pushes.lit _).bind fun _ => (Pushes.lit _).bind fun _ => (Pushes.lit _).bind fun _ =>
+        (Pushes.lit _).bind fun _ => Pushes.call1 _ _).le (by omega)
+    · obtain ⟨k, xs⟩ := p
+      exact Pushes.typed (Typed.pure (m := 0) (Q := fun _ => True) trivial)
+  · exact (Typed.atomWords (X := T.key) fun a ha => hT a (by simp [TabB.regs, Cols.regs_append, ha])).bind
+      fun es hes => Typed.pure ⟨hT _ (by simp [TabB.regs]), hes⟩
+  · obtain ⟨l, _ | ⟨q, _ | ⟨_, _⟩⟩⟩ := p
+    · exact Typed.throw _
+    · exact Typed.pure ⟨hp.2 q (by simp), hp.1⟩
+    · exact Typed.throw _
+
 /-- `compFromB`'s `funW` body pushes its first `gatherB` after `expandB`. -/
 theorem Pushes.compW (nr N p K : Nat) (ws : List Nat) : Pushes 1 (Plan.compW nr N p K ws) := by
   have z : ∀ a : Nat, 0 ≤ a := Nat.zero_le
