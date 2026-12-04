@@ -476,21 +476,24 @@ private theorem runs_snocB {K : Obj} (B : Obj) {P : TabB} (hPk : ColsOf K P.key)
       (typed_cellCatB B hn1 hx ⟨hn1, hp1, hhi1, hf2⟩).bind fun cc _ =>
       (Typed.canonTAny _).mono fun _ _ => trivial
 
-private theorem foldElseRuns_map {A B : Obj} (R1 : TabB) (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val)
-    (R0 Q0 O0 : TabB) (hRk0 : ColsOf (.arr A) R0.key) (hRv0 : ColsOf (.arr A) R0.val)
+/-- `mapFoldB`'s round body `foldElse` runs on tables of the shapes of the state `R0`, `Q0`, `O0`, answering as many
+    registers as the state has. -/
+theorem runs_foldElse_map {A B : Obj} (R1 : TabB) (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val)
+    {R0 Q0 O0 : TabB} (hRk0 : ColsOf (.arr A) R0.key) (hRv0 : ColsOf (.arr A) R0.val)
     (hQk0 : ColsOf (.arr A) Q0.key) (hQv0 : ColsOf (.arr B) Q0.val)
-    (hOk0 : ColsOf (.arr A) O0.key) (hOv0 : ColsOf (.arr B) O0.val) :
-    FoldElseRuns I (peelB A true) (fun acc el => do snocB B (← pairB (.arr A) (.arr B) B acc (← compB el R1))) R0 Q0 O0 := by
-  intro R Q O eRk eRv eQk eQv eOk eOv m fg hfo
+    (hOk0 : ColsOf (.arr A) O0.key) (hOv0 : ColsOf (.arr B) O0.val) {R Q O : TabB}
+    (eRk : Cols.shape R.key = Cols.shape R0.key) (eRv : Cols.shape R.val = Cols.shape R0.val)
+    (eQk : Cols.shape Q.key = Cols.shape Q0.key) (eQv : Cols.shape Q.val = Cols.shape Q0.val)
+    (eOk : Cols.shape O.key = Cols.shape O0.key) (eOv : Cols.shape O.val = Cols.shape O0.val) :
+    Runs I (fun re : Array Nat => re.size = (R0.regs ++ Q0.regs ++ O0.regs).length)
+      (foldElse (peelB A true) (fun acc el => do snocB B (← pairB (.arr A) (.arr B) B acc (← compB el R1))) R Q O) := by
   have cRk := ColsOf.shape _ hRk0 eRk
   have cRv := ColsOf.shape _ hRv0 eRv
   have cQk := ColsOf.shape _ hQk0 eQk
   have cQv := ColsOf.shape _ hQv0 eQv
   have cOk := ColsOf.shape _ hOk0 eOk
   have cOv := ColsOf.shape _ hOv0 eOv
-  have hrun : Runs I (fun re : Array Nat => re.size = (R0.regs ++ Q0.regs ++ O0.regs).length)
-      (foldElse (peelB A true) (fun acc el => do snocB B (← pairB (.arr A) (.arr B) B acc (← compB el R1))) R Q O) := by
-    unfold foldElse diffB
+  · unfold foldElse diffB
     refine (runs_peelB A cRk cRv).bind fun ⟨el, R'⟩ ⟨hElk, hElv, hR'k, hR'v⟩ => ?_
     refine ((runs_compB hElk hElv hRk hRv).bind fun c ⟨hck_s, hcv_s⟩ =>
       (runs_pairB (.arr A) (.arr B) B cQk cQv (ColsOf.shape _ hElk hck_s) (ColsOf.shape _ hRv hcv_s)).bind fun p ⟨hpk, hpv⟩ =>
@@ -518,7 +521,16 @@ private theorem foldElseRuns_map {A B : Obj} (R1 : TabB) (hRk : ColsOf A R1.key)
         (ColsOf.shapeEq _ (ColsOf.shape _ cOk (hU'k_s.trans hUk_s)) hOk0).2,
         (ColsOf.shapeEq _ (ColsOf.shape _ cOv (hU'v_s.trans hUv_s)) hOv0).2]
     rw [eR, eQ, eO, Nat.add_assoc]
-  obtain ⟨re, ⟨js, n', fs', gs', pre'⟩, he, -, hp, hs⟩ := hrun (#[], m, fg.1, fg.2, fun _ => Pure.pure none)
+
+private theorem foldElseRuns_map {A B : Obj} (R1 : TabB) (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val)
+    (R0 Q0 O0 : TabB) (hRk0 : ColsOf (.arr A) R0.key) (hRv0 : ColsOf (.arr A) R0.val)
+    (hQk0 : ColsOf (.arr A) Q0.key) (hQv0 : ColsOf (.arr B) Q0.val)
+    (hOk0 : ColsOf (.arr A) O0.key) (hOv0 : ColsOf (.arr B) O0.val) :
+    FoldElseRuns I (peelB A true) (fun acc el => do snocB B (← pairB (.arr A) (.arr B) B acc (← compB el R1))) R0 Q0 O0 := by
+  intro R Q O eRk eRv eQk eQv eOk eOv m fg hfo
+  obtain ⟨re, ⟨js, n', fs', gs', pre'⟩, he, -, hp, hs⟩ :=
+    runs_foldElse_map (I := I) R1 hRk hRv hRk0 hRv0 hQk0 hQv0 hOk0 hOv0 eRk eRv eQk eQv eOk eOv
+      (#[], m, fg.1, fg.2, fun _ => Pure.pure none)
   obtain ⟨_, _, hf, hG, -⟩ := grows_foldElse_map (I := I) A B R1 R Q O _ _ _ he hfo (by simp [Instr.callsB])
   simp only at hp; subst hp
   exact ⟨re, js, n', (fs', gs'), he, hs, hf, hG⟩
@@ -691,6 +703,208 @@ theorem mapFoldB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A
   obtain ⟨e1', he1⟩ := he
   exact hkk fg2 W ys ⟨a1 ++ e1', by rw [he1, ha1, Array.append_assoc]⟩ (hb1.trans (GExt.funs ⟨e1', he1⟩ hf)) ho'
     (ColsOf.shape _ hsk' f4) (ColsOf.shape _ hsv' f5) (by simpa [o] using hread)
+
+/-! ### `Runs` of `mapFoldB`: the run the `iteT` branch not taken needs -/
+
+theorem Runs.noneAtomB (z : Nat) (t : QAtomicType) (p : String) :
+    Runs I (fun r => ∃ e, r = [.atom p t e]) (Plan.noneAtomB z t p) := by
+  unfold Plan.noneAtomB
+  exact (Runs.wordsB _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun e _ => Runs.pure ⟨e, rfl⟩
+
+/-- `defaultColsB` runs on a side of `A` with a plan layout, answering columns of `A`. -/
+theorem Runs.defaultColsB (A : Obj) :
+    ∀ {o : Bool} {n : USize} (x : ValsB o A n) {c0 : Cols} (p : String), ColsOf A c0 →
+    Runs I (ColsOf A) (Plan.defaultColsB A x p) := by
+  match A with
+  | .fix _ => intro o n x c0 p hA; exact hA.elim
+  | .atom t =>
+    intro o n x c0 p _
+    simp only [Plan.defaultColsB]
+    exact (Runs.lit _).bind fun r _ => Runs.pure ⟨p, r, rfl⟩
+  | .prod a b =>
+    intro o n x c0 p hA
+    obtain ⟨_, _, -, hca, hcb⟩ := hA
+    simp only [Plan.defaultColsB]
+    exact (Runs.defaultColsB a x.1 _ hca).bind fun U hU => (Runs.defaultColsB b x.2 _ hcb).bind fun U2 hU2 =>
+      Runs.pure ⟨U, U2, rfl, hU, hU2⟩
+  | .arr b | .set b | .nonEmpty b =>
+    intro o n x c0 p hA
+    obtain ⟨k, lo, hi, f⟩ := x
+    obtain ⟨_, _, _, _, _, -, hcf⟩ := hA
+    simp only [Plan.defaultColsB, bind_assoc, pure_bind]
+    exact (Runs.lit _).bind fun r0 _ => (Runs.lit _).bind fun r1 _ => (Runs.lit _).bind fun r2 _ =>
+      (Runs.defaultColsB b f _ hcf).bind fun U hU => Runs.pure ⟨p, r0, r1, r2, U, rfl, hU⟩
+  | .one => intro o n x c0 p _; simp only [Plan.defaultColsB]; exact Runs.pure rfl
+  | .sum a b =>
+    intro o n x c0 p hA
+    cases hv : ValsB.view x with
+    | opt h e =>
+      simp only [Plan.defaultColsB, hv, bind_assoc, pure_bind]
+      exact (Runs.lit _).bind fun r _ => Runs.pure (by simp only [ColsOf, h]; exact ⟨p, r, rfl⟩)
+    | gen h tag l rr =>
+      simp only [ColsOf, h] at hA
+      obtain ⟨_, _, _, _, -, hca, hcb⟩ := hA
+      simp only [Plan.defaultColsB, hv, bind_assoc, pure_bind]
+      exact (Runs.lit _).bind fun rt _ => (Runs.defaultColsB a l _ hca).bind fun U hU =>
+        (Runs.defaultColsB b rr _ hcb).bind fun U2 hU2 =>
+        Runs.pure (by simp only [ColsOf, h]; exact ⟨p, rt, U, U2, rfl, hU, hU2⟩)
+
+/-- `noneB` runs on a side of `A` with a plan layout whose `Vals.none` exists, answering columns of `A`. -/
+theorem Runs.noneB (z : Nat) (A : Obj) :
+    ∀ {c0 : Cols} {x : Vals A 0} (p : String), ColsOf A c0 → Vals.none A = .ok x →
+    Runs I (ColsOf A) (Plan.noneB z A p) := by
+  match A with
+  | .fix _ => intro c0 x p hA; exact hA.elim
+  | .atom t =>
+    intro c0 x p _ _
+    unfold Plan.noneB
+    exact (Runs.noneAtomB z t p).mono fun _ ⟨e, h⟩ => ⟨p, e, h⟩
+  | .prod a b =>
+    intro c0 x p hA hx
+    obtain ⟨_, _, -, hca, hcb⟩ := hA
+    unfold Vals.none at hx
+    obtain ⟨xa, ha, hx⟩ := except_bind_ok hx
+    obtain ⟨xb, hb, -⟩ := except_bind_ok hx
+    unfold Plan.noneB
+    exact (Runs.noneB z a _ hca ha).bind fun U hU => (Runs.noneB z b _ hcb hb).bind fun U2 hU2 =>
+      Runs.pure ⟨U, U2, rfl, hU, hU2⟩
+  | .nonEmpty b =>
+    intro c0 x p hA hx
+    obtain ⟨_, _, _, _, _, -, hcf⟩ := hA
+    unfold Vals.none at hx
+    obtain ⟨f, hf, -⟩ := except_bind_ok hx
+    unfold Plan.noneB
+    simp only [hf, bind_assoc, pure_bind]
+    exact (Runs.wordsB _ _).bind fun _ _ => (Runs.lit _).bind fun r0 _ =>
+      (Runs.mapB _ _ _ _ _ _ _ _).bind fun lo _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun hi _ =>
+      (Runs.defaultColsB b f _ hcf).bind fun U hU => Runs.pure ⟨p, r0, lo, hi, U, rfl, hU⟩
+  | .arr b | .set b =>
+    intro c0 x p hA hx
+    obtain ⟨_, _, _, _, _, -, hcf⟩ := hA
+    unfold Vals.none at hx
+    obtain ⟨_, -, hx⟩ := except_bind_ok hx
+    obtain ⟨_, -, hx⟩ := except_bind_ok hx
+    obtain ⟨f, hf, -⟩ := except_bind_ok hx
+    unfold Plan.noneB
+    exact (Runs.wordsB _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun lo _ =>
+      (Runs.mapB _ _ _ _ _ _ _ _).bind fun hi _ =>
+      (Runs.noneB z b _ hcf hf).bind fun U hU => Runs.pure ⟨p, z, lo, hi, U, rfl, hU⟩
+  | .one => intro c0 x p _ _; unfold Plan.noneB; exact Runs.pure rfl
+  | .sum a b =>
+    intro c0 x p hA hx
+    unfold Vals.none at hx
+    unfold Plan.noneB
+    split at hx
+    · rename_i t hband
+      simp only [hband]
+      exact (Runs.noneAtomB z t p).mono fun _ ⟨e, h⟩ => by simp only [ColsOf, hband]; exact ⟨p, e, h⟩
+    · rename_i hband
+      simp only [ColsOf, hband] at hA
+      obtain ⟨_, _, _, _, -, hca, hcb⟩ := hA
+      obtain ⟨_, -, hx⟩ := except_bind_ok hx
+      obtain ⟨xa, ha, hx⟩ := except_bind_ok hx
+      obtain ⟨xb, hb, -⟩ := except_bind_ok hx
+      simp only [hband, bind_assoc, pure_bind]
+      exact (Runs.wordsB _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun tg _ =>
+        (Runs.noneB z a _ hca ha).bind fun U hU => (Runs.noneB z b _ hcb hb).bind fun U2 hU2 =>
+        Runs.pure (by simp only [ColsOf, hband]; exact ⟨p, tg, U, U2, rfl, hU, hU2⟩)
+
+theorem Runs.zeroB {A B : Obj} {cA cB : Cols} {xa : Vals A 0} {xb : Vals B 0} (hcA : ColsOf A cA)
+    (hcB : ColsOf B cB) (ha : Vals.none A = .ok xa) (hb : Vals.none B = .ok xb) :
+    Runs I (fun T => ColsOf A T.key ∧ ColsOf B T.val) (Plan.zeroB A B) := by
+  unfold Plan.zeroB
+  exact (Runs.lit _).bind fun z _ => (Runs.noneB z A _ hcA ha).bind fun k hk =>
+    (Runs.noneB z B _ hcB hb).bind fun v hv => Runs.pure ⟨hk, hv⟩
+
+theorem Runs.nilB (B : Obj) (n : Nat) {X cB : Cols} {xb : Vals B 0} (hcB : ColsOf B cB)
+    (hb : Vals.none B = .ok xb) :
+    Runs I (fun U => Cols.shape U.key = Cols.shape X ∧ ColsOf (.arr B) U.val) (Plan.nilB B n X) := by
+  unfold Plan.nilB
+  refine (Runs.funV (Q := fun U => Cols.shape U.key = Cols.shape X ∧ ColsOf (.arr B) U.val)
+    (fun n' X' Ts' hX' _ => ?_) (fun m n' X' Ts' hn _ _ => ?_)).mono
+    fun V ⟨U, ⟨hk, hv⟩, h1, h2⟩ => ⟨h1.trans hk, ColsOf.shape _ hv h2⟩
+  · exact (Runs.wordsB _ _).bind fun _ _ => (Runs.mapB _ _ _ _ _ _ _ _).bind fun zz _ =>
+      (Runs.lit _).bind fun z0 _ => (Runs.noneB z0 B _ hcB hb).bind fun f hf =>
+      (Runs.canonT _).mono fun U ⟨hk, hv⟩ => ⟨hk.trans hX', ColsOf.shape _ ⟨"", z0, zz, zz, f, rfl, hf⟩ hv⟩
+  · exact Typed.wordsB.bind fun c hc => (Typed.mapB hn hc hc).bind fun _ _ => (Typed.lit _).bind fun z0 hz0 =>
+      (Typed.noneB hz0 B ".e").bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
+
+/-- `foldRoundsB` runs when its round body `foldElse` runs on tables of the state's shapes, answering a table of
+    `out`'s shape. -/
+theorem Runs.foldRoundsB {peelB : TabB → Bld (TabB × TabB)} {stepB : TabB → TabB → Bld TabB} (k : Nat)
+    {rest P out : TabB}
+    (hE : ∀ R Q O : TabB, Cols.shape R.key = Cols.shape rest.key → Cols.shape R.val = Cols.shape rest.val →
+      Cols.shape Q.key = Cols.shape P.key → Cols.shape Q.val = Cols.shape P.val → Cols.shape O.key = Cols.shape out.key →
+      Cols.shape O.val = Cols.shape out.val →
+      Runs I (fun re : Array Nat => re.size = (rest.regs ++ P.regs ++ out.regs).length) (foldElse peelB stepB R Q O)) :
+    Runs I (fun T => Cols.shape T.key = Cols.shape out.key ∧ Cols.shape T.val = Cols.shape out.val)
+      (Plan.foldRoundsB peelB stepB k rest P out) := by
+  rw [foldRoundsB_eq]
+  have hA : tabsRegs [rest, P, out] = Pure.pure (rest.regs ++ P.regs ++ out.regs) := by rw [tabsRegs_eq]; simp
+  rw [hA, pure_bind]
+  refine (Runs.loop fun n => ?_).bind fun s hs => ?_
+  · obtain ⟨R, Q, O, h3, s1, s2, s3, s4, s5, s6, -⟩ := tabsAt_three rest P out
+      (List.range' n (rest.regs ++ P.regs ++ out.regs).toArray.size) (by simp [Nat.add_assoc])
+    unfold foldRound
+    simp only [List.toList_toArray, h3, pure_bind]
+    exact (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+      (Runs.ite (k := (rest.regs ++ P.regs ++ out.regs).toArray.size) (Runs.pure (by simp))
+        ((hE R Q O s1 s2 s3 s4 s5 s6).mono fun re h => by simpa using h)).bind fun _ hnx => Runs.pure hnx
+  · obtain ⟨R, Q, O, h3, -, -, -, -, s5, s6, -⟩ := tabsAt_three rest P out s.toList (by simp at hs; simp [hs, Nat.add_assoc])
+    rw [h3, pure_bind]
+    exact Runs.pure ⟨s5, s6⟩
+
+/-- **`mapFoldB` runs** on tables `I'` (arrays of `A`, both sides) and `R'` (`A ⟶ B`) where `B` has a plan layout and
+    `𝟘` at `[A] ⟶ [B]` exists, answering a table `[A] ⟶ [B]`: `funT`, `nilB`, `zeroB`, `foldRoundsB` over
+    `runs_foldElse_map`. -/
+theorem Runs.mapFoldB {A B : Obj} {I' R' : TabB} (hIk : ColsOf (.arr A) I'.key) (hIv : ColsOf (.arr A) I'.val)
+    (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hB : ∃ c, ColsOf B c)
+    (hZ : ∃ Z : Tab (.arr A) (.arr B), Tab.zero = .ok Z) :
+    Runs I (fun U => ColsOf (.arr A) U.key ∧ ColsOf (.arr B) U.val) (Plan.mapFoldB A B I' R') := by
+  obtain ⟨cB, hcB⟩ := hB
+  obtain ⟨Z, hZ⟩ := hZ
+  unfold Tab.zero at hZ
+  obtain ⟨xa, ha, hZ⟩ := except_bind_ok hZ
+  obtain ⟨xb, hb, -⟩ := except_bind_ok hZ
+  have hb' := hb
+  unfold Vals.none at hb'
+  obtain ⟨_, -, hb'⟩ := except_bind_ok hb'
+  obtain ⟨_, -, hb'⟩ := except_bind_ok hb'
+  obtain ⟨_, hnB, -⟩ := except_bind_ok hb'
+  have hcaB : ColsOf (.arr B) [.arr "" 0 0 0 cB] := ⟨"", 0, 0, 0, cB, rfl, hcB⟩
+  unfold Plan.mapFoldB
+  refine (Runs.funT (Q := fun U => ColsOf (.arr A) U.key ∧ ColsOf (.arr B) U.val) ?_ ?_).mono
+    fun V ⟨U, ⟨hk, hv⟩, h1, h2⟩ => ⟨ColsOf.shape _ hk h1, ColsOf.shape _ hv h2⟩
+  · intro Us hUs
+    rcases Us with _ | ⟨I1, _ | ⟨R1, _ | ⟨_, _⟩⟩⟩
+    · simp at hUs
+    · simp at hUs
+    · simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, and_true] at hUs
+      obtain ⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩ := hUs
+      have cI := ColsOf.shape _ hIk h1
+      have cIv := ColsOf.shape _ hIv h2
+      have cRk := ColsOf.shape _ hRk h3
+      have cRv := ColsOf.shape _ hRv h4
+      obtain ⟨p, mm, lo, hi, f, hIk_eq, -⟩ := id cI
+      have harr : arrCol "F" I1.key = Pure.pure (mm, lo, hi, f) := by rw [hIk_eq]; rfl
+      simp only [harr, pure_bind]
+      exact (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ =>
+        (Runs.nilB B I1.n hcB hnB).bind fun Q ⟨hQk_s, hQv⟩ =>
+        (Runs.zeroB (A := .arr A) (B := .arr B) cI hcaB ha hb).bind fun O ⟨hOk, hOv⟩ =>
+        (Runs.foldRoundsB _ fun R Q' O' e1 e2 e3 e4 e5 e6 =>
+          runs_foldElse_map R1 cRk cRv cI cIv (ColsOf.shape _ cI hQk_s) hQv hOk hOv e1 e2 e3 e4 e5 e6).mono
+        fun T ⟨t1, t2⟩ => ⟨ColsOf.shape _ hOk t1, ColsOf.shape _ hOv t2⟩
+    · simp at hUs
+  · intro m Us hU
+    rcases Us with _ | ⟨I1, _ | ⟨R1, _ | ⟨_, _⟩⟩⟩ <;> try exact Typed.throw _
+    have hm1 : AllGe m I1.regs := fun a ha => hU a (by simp [ha])
+    have hm1n : m ≤ I1.n := hm1 _ (by simp [TabB.regs])
+    have hm1k : AllGe m (Cols.regs I1.key) := fun a ha => hm1 a (by simp [TabB.regs, Cols.regs_append, ha])
+    exact (Typed.arrCol _ _ hm1k).bind fun ⟨mm, lo, hi, f⟩ ⟨hmm, _⟩ =>
+      (Typed.lit _).bind fun l hl =>
+      (Typed.call1 (by intro a ha; simp at ha; rcases ha with rfl | rfl <;> assumption)).bind fun _ _ =>
+      (typed_nilB B hm1n hm1k).bind fun Q hQ => (Typed.zeroB (.arr A) (.arr B)).bind fun O hO =>
+      Typed.foldRoundsB (fun m R Q O hRr hQr _ => typed_foldElse_map A B R1 R Q O hRr hQr) _ hm1 hQ hO
 
 
 end Rel.Lang.Plan
