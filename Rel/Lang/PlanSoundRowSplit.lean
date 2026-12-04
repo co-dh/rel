@@ -256,4 +256,76 @@ theorem rowSound_inits {r : Prim} {es : List Lean.Expr} (hc : CatOff) (h63 : (2 
     exact hkk fg3 V _ ⟨e1 ++ e2, by rw [he2, he1, Array.append_assoc]⟩ (hE1.trans hE2) ho3 v1 v2
       (Array.append_assoc .. ▸ hV)
 
+theorem rowSound_tails {r : Prim} {es : List Lean.Expr} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h : kernRows.lookup r.sym = some (``Tab.tails, es)) : RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "tails" := by grind
+  obtain ⟨hG, hT, hb⟩ := argB_lam false h
+  intro A B xs hx
+  refine rowSound_ofValsAs (C := fun E _ => .arr E) (T := fun E _ => .arr (.arr E))
+    (g := fun X => Tab.uncat X >>= fun u => u.canon >>= fun rc => Tab.lamOf X rc >>= fun L =>
+      match L.val with | ⟨m, lo, hi, f⟩ => pure ⟨L.n, L.key, ⟨m, lo, hi, f.2⟩⟩)
+    (bld := fun E _ n X => tailsB E n X) (fun os ho K hK => ?_) (fun hU hv => ?_) hG hT
+    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs) (fun {_ _ _ _ _ _ _ _ _ rs _ _} hU hv hcs _ hn hx hfo hkk => ?_) xs hx
+  · have hf : rowDens.find? (·.1.sym == "tails") = some ⟨RowCode.tails, fun _ _ xs yss =>
+        yss = (List.range (xs.length + 1)).map fun k => xs.drop k⟩ := rfl
+    unfold Prim.den
+    simp only [List.map_nil]
+    rw [hs, hf, ho]
+    cases os
+    all_goals
+      dsimp only
+      rw [dif_pos ⟨rfl, rfl⟩]
+      refine GenK.ofVals_row_sound (fun _ X t wX ht xs yss => ?_) K hK
+      obtain ⟨u, hu, ht⟩ := GenK.bind_ok ht
+      obtain ⟨rc, hrc, ht⟩ := GenK.bind_ok ht
+      obtain ⟨⟨N, key, m, lo, hi, f⟩, hl, ht⟩ := GenK.bind_ok ht
+      cases ht
+      have wu := Tab.uncat_wf hu wX
+      exact Tab.tails_lamOf_den hu wX hrc wu (Tab.canon_wf hrc wu) (fun _ _ => Iff.rfl) hl xs yss
+  · obtain ⟨u, hu, hU⟩ := GenK.bind_ok hU
+    obtain ⟨rc, hrc, hU⟩ := GenK.bind_ok hU
+    obtain ⟨⟨N, key, m, lo, hi, f⟩, hl, hU⟩ := GenK.bind_ok hU
+    cases hU
+    have wL := Tab.lamOf_wf hl hv (Tab.canon_wf hrc (Tab.uncat_wf hu hv))
+    exact ⟨wL.1, wL.2.1, wL.2.2.1, wL.2.2.2.1, wL.2.2.2.2.2⟩
+  · obtain ⟨u, hu, hU⟩ := GenK.bind_ok hU
+    obtain ⟨rc, hrc, hU⟩ := GenK.bind_ok hU
+    obtain ⟨⟨N, key, m, lo, hi, f⟩, hl, hU⟩ := GenK.bind_ok hU
+    cases hU
+    unfold tailsB
+    rw [bind_assoc]
+    refine uncatB_builds h63 hu hv hcs hn hx hfo fun fg2 W ys ⟨e1, he1⟩ hE1 ho ck cv hW => ?_
+    have ex : ∀ {R : Array Val}, Extends R (R ++ ys) := fun hv => by
+      rwa [Array.getElem?_append_left (Array.getElem?_eq_some_iff.1 hv).1]
+    rw [bind_assoc]
+    refine lamB_builds_of hc h63 hcs ck cv hl (ex hn) (mapM_extends ex hx) hW hrc ho
+      fun fg3 V ys' ⟨e2, he2⟩ hE2 ho3 v1 v2 hV => ?_
+    obtain ⟨p, mR, loR, hiR, fs, hval, c1, c2, rfl, h1, h2⟩ := v2
+    obtain ⟨p1, m1, lo1, hi1, f1, rfl, hf1⟩ := h1
+    rw [hval]
+    dsimp only [List.append_eq, List.cons_append, List.nil_append, List.drop_succ_cons, List.drop_zero]
+    rw [bind_assoc]
+    refine repath_builds h2 fun cs' hcs' hregs => ?_
+    rw [pure_bind]
+    rw [Array.append_assoc]
+    refine hkk fg3 _ _ ⟨e1 ++ e2, by rw [he2, he1, Array.append_assoc]⟩ (hE1.trans hE2) ho3 v1
+      ⟨_, _, _, _, _, rfl, hcs'⟩ ?_
+    rw [← Array.append_assoc]
+    -- the answer's registers are `V`'s with the first split column's (`c1`) left out
+    have hV' : ((V.n :: (Cols.regs V.key ++ [mR, loR, hiR]) ++ Cols.regs [Col.arr p1 m1 lo1 hi1 f1]) ++
+        Cols.regs c2).mapM (fun i => (rs ++ ys ++ ys')[i]?) = some ((Val.size N :: (key.regVals ++
+        [.size m, Reg.put (ColB.enc lo), Reg.put (ColB.enc hi)]) ++ ValsB.regVals f.1) ++ ValsB.regVals f.2) := by
+      simpa [TabHolds, tabVals, TabB.regs, hval, Cols.regs, Col.regs, ValsB.regVals, Cols.regs_append] using hV
+    have h1l := ColsOf.regs_length (A := .arr _) (cs := [Col.arr p1 m1 lo1 hi1 f1]) ⟨p1, m1, lo1, hi1, f1, rfl, hf1⟩ f.1
+    have hk := ColsOf.regs_length v1 key
+    obtain ⟨ha, h2'⟩ := mapM_split (by simp [hk, h1l]) hV'
+    obtain ⟨hpre, -⟩ := mapM_split (by simp [hk]) ha
+    have hW' : (V.n :: (Cols.regs V.key ++ [mR, loR, hiR]) ++ Cols.regs cs').mapM (fun i => (rs ++ ys ++ ys')[i]?) =
+        some (Val.size N :: (key.regVals ++ [.size m, Reg.put (ColB.enc lo), Reg.put (ColB.enc hi)]) ++
+          ValsB.regVals f.2) := by
+      rw [List.mapM_append, hpre, hregs, h2']; rfl
+    simpa [TabHolds, tabVals, TabB.regs, Cols.regs, Col.regs, ValsB.regVals, Cols.regs_append] using hW'
+
 end Rel.Lang.Plan
