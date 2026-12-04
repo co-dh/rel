@@ -193,9 +193,69 @@ private theorem typedToNonEmpty {m : Nat} (n : Nat) (X : Cols) :
     (fun n X _ => pushesNonEmptyBody n X)).mono fun _ _ => trivial
 
 
-/-- `rowSound_copyArray` for a row whose recipe `bld E F` builds `GenK.ofVals g` on the domain in demand, its objects
-    `C E F ⟶ T E F` (a row of one object ignores `F`): its `Grows` and `Typed` at every object, and the builder lemma of
-    `bld E F`. The builder lemma is also given the values' `WF`. -/
+/-- A row of no relation whose claimed table is `g` on the domain in demand, at the objects `C E F ⟶ T E F` (a row of
+    one object ignores `F`) that `r.objs` picks: `g` keeps `WF` and represents the row (`hrep`), its recipe `bld E F`
+    builds it. `g` need not be the table the `rowGens` entry runs: it may be the plan's own composite. -/
+theorem rowSound_ofValsAs {r : Prim} {C T : Obj → Obj → Obj}
+    {g : {E F : Obj} → {n : USize} → Vals (C E F) n → Except String (Tab (C E F) (T E F))}
+    {bld : Obj → Obj → Nat → Cols → Bld TabB}
+    (hrep : ∀ os, r.objs (C (os.getD 0 .long) (os.getD 1 .long)) (T (os.getD 0 .long) (os.getD 1 .long)) [] = some os →
+      ∀ K, K.WF → (GenK.ofVals _ _ (g (E := os.getD 0 .long) (F := os.getD 1 .long))).Reps K (Prim.den r _ _ []))
+    (hwf : ∀ {E F n} {v : Vals (C E F) n} {U}, g v = .ok U → Vals.WF v → U.WF)
+    (hG : ∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs))
+    (hT : ∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs))
+    (hb : ∀ σ D E F xs (n : USize) (v : Vals (C E F) n) (U), g v = .ok U →
+      argB σ D (C E F) (T E F) (.prim r) xs = known r.sym D.dom >>= fun p => bld E F p.1 p.2)
+    (hB : ∀ {Γ E F nv} {v : Vals (C E F) nv} {U cs n fg rs kk out}, g v = .ok U → Vals.WF v → ColsOf (C E F) cs →
+      (∃ c, ColsOf (T E F) c) → rs[n]? = some (.size nv) → (Cols.regs cs).mapM (fun i => rs[i]?) = some v.regVals → Ordered fg.1 →
+      (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+        GExt (Slots.Ok Γ) fg fg2 → Ordered fg2.1 → ColsOf (C E F) W.key → ColsOf (T E F) W.val →
+        TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf (Slots.Ok Γ) fg2 fg' (kk W) (rs ++ ys) out) →
+      ∃ fg', Builds abiOf (Slots.Ok Γ) fg fg' (bld E F n cs >>= kk) rs out) : RowSound r := by
+  intro A B xs _
+  refine ⟨fun Γ _ σ _ => ⟨fun D => hG Γ σ D A B xs, fun m D => hT m σ D A B xs⟩,
+    fun _ _ K => if xs.isEmpty then (match r.objs A B [] with
+      | none => Rel.tab (.error "the row is not at its objects")
+      | some os => if h : C (os.getD 0 .long) (os.getD 1 .long) = A ∧ T (os.getD 0 .long) (os.getD 1 .long) = B then
+          h.1 ▸ h.2 ▸ GenK.ofVals _ _ g
+        else .tab (.error "the row is not at its objects")).runE K
+      else .error "unexpected relation arguments", ?_⟩
+  intro Γ _ σ ω ρ θ base _ _ K _ _ hBc hK U hU
+  cases xs with
+  | cons => cases hU
+  | nil =>
+    simp only [List.isEmpty_nil, if_true] at hU
+    cases ho : r.objs A B [] with
+    | none => simp [ho, Rel.Rel.runE] at hU
+    | some os =>
+      simp only [ho] at hU
+      split at hU
+      · next he =>
+        obtain ⟨rfl, rfl⟩ := he
+        have hR := (GenK.reps_iff _ _ _).1 (hrep os ho K hK) U hU
+        change (Rel.tab (.ok U)).Reps K (Prim.den r _ _ []) at hR
+        simp only [GenK.ofVals, Rel.Rel.runE] at hU
+        rcases hd : K.dom with _ | ⟨n, v⟩
+        · rw [hd] at hU; cases hU
+        rw [hd] at hU
+        have hw := hK.1
+        rw [hd] at hw
+        refine ⟨hwf hU hw, hR, fun {D rs fg kk out} _ hD hfo _ hkk => ?_⟩
+        have hside := hD.1
+        rw [hd] at hside
+        rcases hc : D.dom with _ | ⟨i, cs⟩
+        · rw [hc] at hside; exact False.elim hside
+        rw [hc] at hside
+        obtain ⟨hn, hcs, hread⟩ := hside
+        show ∃ fg', Builds abiOf _ fg fg' (argB σ D _ _ (.prim r) [] >>= kk) rs out
+        rw [hb _ _ _ _ _ _ _ _ hU, hc]
+        simp only [known, pure_bind]
+        exact hB hU hw hcs hBc hn hread hfo hkk
+      · cases hU
+
+/-- `rowSound_copyArray` for a row whose recipe `bld E F` builds `GenK.ofVals g` on the domain in demand, `g` the
+    `rowGens` entry: its `Grows` and `Typed` at every object, and the builder lemma of `bld E F`. The builder lemma is
+    also given the values' `WF`. -/
 theorem rowSound_ofValsWF {r : Prim} {s : String} {C T : Obj → Obj → Obj}
     {g : {E F : Obj} → {n : USize} → Vals (C E F) n → Except String (Tab (C E F) (T E F))}
     {bld : Obj → Obj → Nat → Cols → Bld TabB} (hs : r.sym = s)
@@ -213,44 +273,12 @@ theorem rowSound_ofValsWF {r : Prim} {s : String} {C T : Obj → Obj → Obj}
         GExt (Slots.Ok Γ) fg fg2 → Ordered fg2.1 → ColsOf (C E F) W.key → ColsOf (T E F) W.val →
         TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf (Slots.Ok Γ) fg2 fg' (kk W) (rs ++ ys) out) →
       ∃ fg', Builds abiOf (Slots.Ok Γ) fg fg' (bld E F n cs >>= kk) rs out) : RowSound r := by
-  intro A B xs _
-  refine ⟨fun Γ _ σ _ => ⟨fun D => hG Γ σ D A B xs, fun m D => hT m σ D A B xs⟩,
-    fun _ _ K => if xs.isEmpty then (primGen r A B []).runE K else .error "unexpected relation arguments", ?_⟩
-  intro Γ _ σ ω ρ θ base _ _ K _ _ hBc hK U hU
-  cases xs with
-  | cons => cases hU
-  | nil =>
-    change (primGen r A B []).runE K = .ok U at hU
-    have hR := (hOK r A B [] hs (by simp [ht]) (by simp)).2 [] (by trivial) K hK
-    have hrep := (GenK.reps_iff _ _ _).1 hR U hU
-    change (Rel.tab (.ok U)).Reps K (Prim.den r A B []) at hrep
-    unfold primGen at hU
-    rw [hs, hr, ht] at hU
-    cases ho : r.objs A B [] with
-    | none => simp [List.map_nil, ho, Rel.Rel.runE] at hU
-    | some os =>
-      simp only [List.length_nil, ne_eq, not_true_eq_false, if_false, List.map_nil, ho] at hU
-      split at hU
-      · next he =>
-        obtain ⟨rfl, rfl⟩ := he
-        simp only [GenK.ofVals, Rel.Rel.runE] at hU
-        rcases hd : K.dom with _ | ⟨n, v⟩
-        · rw [hd] at hU; cases hU
-        rw [hd] at hU
-        have hw := hK.1
-        rw [hd] at hw
-        refine ⟨hwf hU hw, hrep, fun {D rs fg kk out} _ hD hfo _ hkk => ?_⟩
-        have hside := hD.1
-        rw [hd] at hside
-        rcases hc : D.dom with _ | ⟨i, cs⟩
-        · rw [hc] at hside; exact False.elim hside
-        rw [hc] at hside
-        obtain ⟨hn, hcs, hread⟩ := hside
-        show ∃ fg', Builds abiOf _ fg fg' (argB σ D _ _ (.prim r) [] >>= kk) rs out
-        rw [hb _ _ _ _ _ _ _ _ hU, hc]
-        simp only [known, pure_bind]
-        exact hB hU hw hcs hBc hn hread hfo hkk
-      · cases hU
+  refine rowSound_ofValsAs (C := C) (T := T) (g := g) (bld := bld) (fun os ho K hK => ?_) hwf hG hT hb hB
+  have hR := (hOK r _ _ [] hs (by simp [ht]) (by simp)).2 [] (by trivial) K hK
+  unfold primGen at hR
+  rw [hs, hr, ht] at hR
+  simp only [List.length_nil, ne_eq, not_true_eq_false, if_false, List.map_nil, ho] at hR
+  rwa [dif_pos ⟨trivial, trivial⟩] at hR
 
 /-- `rowSound_ofValsWF` for a builder lemma that holds at any values. -/
 theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}

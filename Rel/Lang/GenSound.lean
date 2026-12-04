@@ -487,6 +487,36 @@ theorem lamDen_inits {B : Obj} {T : Core.Rel (Obj.El (.arr B)) (Obj.El (.arr B))
     · intro h
       exact ⟨ys.length, List.mem_range.2 (Nat.lt_succ_of_le h.length_le), (List.prefix_iff_eq_take.1 h).symm⟩) zs
 
+/-- The second split column of `lamOf` of any canonicalisation `r` of a table `C` holding the splits of `X`: stated
+    apart from `Tab.tails` since a plan canonicalises the splits once more. -/
+theorem Tab.tails_lamOf_den {B : Obj} {n : USize} {X : Vals (.arr B) n}
+    {U C r : Tab (.arr B) (.prod (.arr B) (.arr B))} (hU : Tab.uncat X = .ok U) (wX : Vals.WF X)
+    (hC : C.canon = .ok r) (wC : C.WF) (wr : r.WF) (hCU : ∀ xs p, C.Holds xs p ↔ U.Holds xs p)
+    {N : USize} {key : ValsB false (.arr B) N} {m : USize} {lo hi : ColB false .i64 N}
+    {f : ValsB false (.prod (.arr B) (.arr B)) m} (hL : Tab.lamOf X r = .ok ⟨N, key, ⟨m, lo, hi, f⟩⟩)
+    (xs : List B.El) (yss : List (List B.El)) :
+    Tab.Holds (k := .arr B) (v := .arr (.arr B)) ⟨N, key, ⟨m, lo, hi, f.2⟩⟩ xs yss ↔
+      (∃ i, X.row i = xs) ∧ yss = (List.range (xs.length + 1)).map fun k => xs.drop k := by
+  have wL := Tab.lamOf_wf hL wX wr
+  -- the cells of `⟨m, lo, hi, f.2⟩` are those of `⟨m, lo, hi, f⟩` mapped by `Prod.snd`
+  have hrow : ∀ i, ValsB.row (o := false) (A := .arr (.arr B)) ⟨m, lo, hi, f.2⟩ i =
+      (ValsB.row (o := false) (A := .arr (.prod (.arr B) (.arr B))) ⟨m, lo, hi, f⟩ i).map Prod.snd := fun i => by
+    have hc := wL.2.2.2.1 i trivial
+    rw [ValsB.row_arr i (Arr.flat lo i) (Arr.flat hi i) hc, ValsB.row_arr i (Arr.flat lo i) (Arr.flat hi i) hc,
+      List.map_map]
+    congr 1; funext k; simp only [Function.comp_apply, apply_dite Prod.snd]; rfl
+  have hs : ∀ (hx : ∃ i, X.row i = xs) zs, lamDen C.Holds xs zs ↔
+      zs = (List.range (xs.length + 1)).map fun k => (xs.take k, xs.drop k) :=
+    fun hx => lamDen_splits xs fun p => (hCU xs p).trans ((Tab.uncat_holds hU wX xs p).trans (and_iff_right hx))
+  constructor
+  · rintro ⟨i, hk, hv⟩
+    obtain ⟨hx, hd⟩ := (Tab.lamOf_den hC hL wX wr wC xs _).1 ⟨i, hk, rfl⟩
+    refine ⟨hx, ?_⟩
+    rw [← hv, hrow, (hs hx _).1 hd, List.map_map]; rfl
+  · rintro ⟨hx, rfl⟩
+    obtain ⟨i, hk, hv⟩ := (Tab.lamOf_den hC hL wX wr wC xs _).2 ⟨hx, (hs hx _).2 rfl⟩
+    exact ⟨i, hk, by rw [hrow]; simp only at hv; rw [hv, List.map_map]; rfl⟩
+
 /-- **`tails` on the cells `X`** (`Tab.tails`) = `Λ(cat°) ≫ F(π₂)`: each array of `X` to its suffixes by decreasing
 length. -/
 theorem Tab.tails_den {B : Obj} {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.arr (.arr B))}
@@ -499,27 +529,8 @@ theorem Tab.tails_den {B : Obj} {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr
   rcases L with ⟨N, key, m, lo, hi, f⟩
   simp only [pure, Except.pure, Except.ok.injEq] at h
   subst h
-  have wL := Tab.lamOf_wf hL wX (Tab.uncat_wf hU wX)
-  -- the cells of `⟨m, lo, hi, f.2⟩` are those of `⟨m, lo, hi, f⟩` mapped by `Prod.snd`
-  have hrow : ∀ i, ValsB.row (o := false) (A := .arr (.arr B)) ⟨m, lo, hi, f.2⟩ i =
-      (ValsB.row (o := false) (A := .arr (.prod (.arr B) (.arr B))) ⟨m, lo, hi, f⟩ i).map Prod.snd := fun i => by
-    have hc := wL.2.2.2.1 i trivial
-    rw [ValsB.row_arr i (Arr.flat lo i) (Arr.flat hi i) hc, ValsB.row_arr i (Arr.flat lo i) (Arr.flat hi i) hc,
-      List.map_map]
-    congr 1; funext k; simp only [Function.comp_apply, apply_dite Prod.snd]; rfl
   obtain ⟨C, hC, wC⟩ := Tab.uncat_canonical hU wX
-  have hs : ∀ (hx : ∃ i, X.row i = xs) zs, lamDen C.Holds xs zs ↔
-      zs = (List.range (xs.length + 1)).map fun k => (xs.take k, xs.drop k) :=
-    fun hx => lamDen_splits xs fun p =>
-      (Tab.canon_holds hC wC xs p).symm.trans ((Tab.uncat_holds hU wX xs p).trans (and_iff_right hx))
-  constructor
-  · rintro ⟨i, hk, hv⟩
-    obtain ⟨hx, hd⟩ := (Tab.lamOf_den hC hL wX (Tab.uncat_wf hU wX) wC xs _).1 ⟨i, hk, rfl⟩
-    refine ⟨hx, ?_⟩
-    rw [← hv, hrow, (hs hx _).1 hd, List.map_map]; rfl
-  · rintro ⟨hx, rfl⟩
-    obtain ⟨i, hk, hv⟩ := (Tab.lamOf_den hC hL wX (Tab.uncat_wf hU wX) wC xs _).2 ⟨hx, (hs hx _).2 rfl⟩
-    exact ⟨i, hk, by rw [hrow]; simp only at hv; rw [hv, List.map_map]; rfl⟩
+  exact Tab.tails_lamOf_den hU wX hC wC (Tab.uncat_wf hU wX) (fun xs p => (Tab.canon_holds hC wC xs p).symm) hL xs yss
 
 theorem rowOK_tails : RowOK "tails" := rowOK_of (c := RowCode.tails) rfl rfl fun _ σ _ _ _ hs hv => by
   cases hv
@@ -724,6 +735,17 @@ theorem rowOK_unsnoc : RowOK "unsnoc" := rowOK_of (c := RowCode.unsnoc) rfl rfl 
   cases hv
   cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.unsnoc_wf h hX, ⟨⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.unsnoc_holds h hX⟩⟩
 
+/-- `lamOf` of any canonicalisation `r` of a table `C` holding the prefixes of `X`: stated apart from `Tab.inits` since
+    a plan canonicalises the prefixes once more. -/
+theorem Tab.inits_lamOf_den {B : Obj} {n : USize} {X : Vals (.arr B) n} {P C r : Tab (.arr B) (.arr B)}
+    (hP : Tab.prefix X = .ok P) (wX : Vals.WF X) (hC : C.canon = .ok r) (wC : C.WF) (wr : r.WF)
+    (hCP : ∀ xs ys, C.Holds xs ys ↔ P.Holds xs ys) {T : Tab (.arr B) (.arr (.arr B))} (h : Tab.lamOf X r = .ok T)
+    (xs : List B.El) (yss : List (List B.El)) :
+    T.Holds xs yss ↔ (∃ i, X.row i = xs) ∧ yss = (List.range (xs.length + 1)).map fun k => xs.take k := by
+  rw [Tab.lamOf_den hC h (wD := wX) (wr := wr) (wR := wC)]
+  exact and_congr_right fun hx => lamDen_inits xs (fun ys =>
+    (hCP xs ys).trans ((Tab.prefix_holds hP wX xs ys).trans (and_iff_right hx))) yss
+
 /-- **`inits` on the cells `X`** (`Tab.inits`) = `Λ(prefix)`: each array of `X` to its prefixes by increasing length. -/
 theorem Tab.inits_den {B : Obj} {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.arr (.arr B))}
     (h : Tab.inits X = .ok T) (wX : Vals.WF X) (xs : List B.El) (yss : List (List B.El)) :
@@ -734,9 +756,7 @@ theorem Tab.inits_den {B : Obj} {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr
   obtain ⟨u, hu, hP'⟩ := GenK.bind_ok hP'; obtain ⟨o, ho, hP'⟩ := GenK.bind_ok hP'
   have wu := Tab.uncat_wf hu wX
   obtain ⟨U, hU, wU, -⟩ := Tab.comp_canon hP' wu (Tab.outl_wf ho wu.2)
-  rw [Tab.lamOf_den hU h (wD := wX) (wr := Tab.prefix_wf hP wX) (wR := wU)]
-  exact and_congr_right fun hx => lamDen_inits xs (fun ys =>
-    (Tab.canon_holds hU wU xs ys).symm.trans ((Tab.prefix_holds hP wX xs ys).trans (and_iff_right hx))) yss
+  exact Tab.inits_lamOf_den hP wX hU wU (Tab.prefix_wf hP wX) (fun xs ys => (Tab.canon_holds hU wU xs ys).symm) h xs yss
 
 theorem rowOK_inits : RowOK "inits" := rowOK_of (c := RowCode.inits) rfl rfl fun _ σ _ _ _ hs hv => by
   cases hv
