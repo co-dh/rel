@@ -1,6 +1,13 @@
 module
 
 public import Rel.Lang.RowB.MapFoldB
+public import Rel.Lang.PlanSpecCross
+public import Rel.Lang.PlanSpecCompSel
+public import Rel.Lang.PlanSpecLdivSel
+public import Rel.Lang.PlanSpecCorefl
+public import Rel.Lang.PlanSpecExpand
+public import Rel.Lang.PlanSpecPrefix
+public import Rel.Lang.PlanSpecPackSplit
 
 @[expose] public section
 
@@ -9,6 +16,45 @@ namespace Rel.Lang.Plan
 open Rel Rel.Rep Rel.Kernel
 
 variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
+
+/-- Gathering rows of an array side keeps its payload count: only the widths `lo`, `hi` are gathered. -/
+private theorem gather_arr_count {A : Obj} {o : Bool} {n m : USize} {ix : Enc} {x : ValsB o (.arr A) n}
+    {y : ValsB o (.arr A) m} (h : ValsB.gather m ix x = .ok y) : y.1 = x.1 := by
+  obtain ⟨c, lo, hi, f⟩ := x
+  simp only [ValsB.gather] at h
+  obtain ⟨_, -, h⟩ := except_bind_ok h
+  obtain ⟨_, -, h⟩ := except_bind_ok h
+  cases h; rfl
+
+/-- `Tab.idU` of cells keeps their payload count (`Vals.nub` gathers rows), so `tabCellsMap`'s fold count
+    `m + 2` does not wrap where `m < 2^63`. -/
+private theorem idU_rounds {A : Obj} {n : USize} {X : Vals (.arr A) n} {Iv : Tab (.arr A) (.arr A)}
+    (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (h : Tab.idU X = .ok Iv) (hm : X.1.toNat < 2 ^ 63) :
+    (Iv.key.1 + 2).toNat = Iv.key.1.toNat + 2 := by
+  have hk : Iv.key.1 = X.1 := by
+    unfold Tab.idU Tab.dom at h
+    cases hn : Vals.nub X with
+    | error e => rw [hn] at h; cases h
+    | ok r =>
+      rw [hn] at h; cases h
+      unfold Vals.nub at hn
+      split at hn; · cases hn
+      obtain ⟨_, -, hn⟩ := except_bind_ok hn
+      obtain ⟨_, -, hn⟩ := except_bind_ok hn
+      obtain ⟨⟨_, _⟩, -, hn⟩ := except_bind_ok hn
+      dsimp only at hn
+      obtain ⟨⟨_, _, _⟩, -, hn⟩ := except_bind_ok hn
+      dsimp only at hn
+      obtain ⟨_, -, hn⟩ := except_bind_ok hn
+      cases hg : ValsB.gather _ _ X with
+      | error e => rw [hg] at hn; cases hn
+      | ok y => rw [hg] at hn; cases hn; exact gather_arr_count hg
+  have hs := USize.toNat_lt_size (2 ^ 63 : USize)
+  rw [h63] at hs
+  have hs64 : USize.size = 2 ^ 64 := by rcases USize.size_eq with e | e <;> rw [e] at hs ⊢ <;> omega
+  have h2 : (2 : USize).toNat = 2 := by
+    first | (simp only [USize.toNat_ofNat]; omega) | (rw [USize.toNat_ofNat']; omega) | simp
+  rw [USize.toNat_add, h2, Nat.mod_eq_of_lt (by change _ < USize.size; rw [hk, hs64]; omega)]
 
 private theorem kgather_pos_eq (m : USize) (ix : Enc) {T : USize} {p : Arr .i64 T} (hp : Arr.pos T = .ok p) :
     kgather m ix T p.enc = kgather m ix T .pos := by
