@@ -2,6 +2,7 @@ module
 
 public import Rel.Lang.PlanSound
 public import Rel.Lang.RowB.ToNonEmptyB
+public import Rel.Lang.RowB.MapFoldB
 
 @[expose] public section
 
@@ -202,7 +203,7 @@ theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}
     (hT : ∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs))
     (hb : ∀ σ D E F xs, argB σ D (C E F) (T E F) (.prim r) xs = known r.sym D.dom >>= fun p => bld E F p.1 p.2)
     (hB : ∀ {Γ E F nv} {v : Vals (C E F) nv} {U cs n fg rs kk out}, g v = .ok U → ColsOf (C E F) cs →
-      rs[n]? = some (.size nv) → (Cols.regs cs).mapM (fun i => rs[i]?) = some v.regVals → Ordered fg.1 →
+      (∃ c, ColsOf (T E F) c) → rs[n]? = some (.size nv) → (Cols.regs cs).mapM (fun i => rs[i]?) = some v.regVals → Ordered fg.1 →
       (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
         GExt (Slots.Ok Γ) fg fg2 → Ordered fg2.1 → ColsOf (C E F) W.key → ColsOf (T E F) W.val →
         TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf (Slots.Ok Γ) fg2 fg' (kk W) (rs ++ ys) out) →
@@ -210,7 +211,7 @@ theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}
   intro A B xs _
   refine ⟨fun Γ _ σ _ => ⟨fun D => hG Γ σ D A B xs, fun m D => hT m σ D A B xs⟩,
     fun _ _ K => if xs.isEmpty then (primGen r A B []).runE K else .error "unexpected relation arguments", ?_⟩
-  intro Γ _ σ ω ρ θ base _ _ K _ _ _ hK U hU
+  intro Γ _ σ ω ρ θ base _ _ K _ _ hBc hK U hU
   cases xs with
   | cons => cases hU
   | nil =>
@@ -243,7 +244,7 @@ theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}
         show ∃ fg', Builds abiOf _ fg fg' (argB σ D _ _ (.prim r) [] >>= kk) rs out
         rw [hb, hc]
         simp only [known, pure_bind]
-        exact hB hU hcs hn hread hfo hkk
+        exact hB hU hcs hBc hn hread hfo hkk
       · cases hU
 
 private theorem Pushes.typedBind {α β : Type} {Q : α → Prop} {l : Nat} {b : Bld α} {f : α → Bld β}
@@ -328,7 +329,7 @@ theorem rowSound_uncons {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize)
   intro A B xs hx
   exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .prod E (.arr E)) (g := Tab.uncons)
     (bld := fun E _ n X => unconsB E true n X) hs rfl rfl rowOK_uncons Tab.uncons_wf hG hT
-    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs hn hx hfo hkk => unconsB_builds h63 hU hcs hn hx hfo hkk) xs hx
+    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => unconsB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 theorem rowSound_unsnoc {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (h : kernRows.lookup r.sym = some (``Tab.unsnoc, es)) : RowSound r := by
@@ -339,7 +340,7 @@ theorem rowSound_unsnoc {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize)
   intro A B xs hx
   exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .prod (.arr E) E) (g := Tab.unsnoc)
     (bld := fun E _ n X => unconsB E false n X) hs rfl rfl rowOK_unsnoc Tab.unsnoc_wf hG hT
-    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs hn hx hfo hkk => unsnocB_builds h63 hU hcs hn hx hfo hkk) xs hx
+    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => unsnocB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 /-! ## `toNonEmpty` (`Tab.toNonEmpty`, `toNonEmptyB`) -/
 
@@ -377,6 +378,51 @@ theorem rowSound_toNonEmpty {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : US
   intro A B xs hx
   exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .nonEmpty E) (g := Tab.toNonEmpty)
     (bld := fun _ _ n X => toNonEmptyB n X) hs rfl rfl rowOK_toNonEmpty Tab.toNonEmpty_wf hG hT
-    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs hn hx hfo hkk => toNonEmptyB_builds h63 hU hcs hn hx hfo hkk) xs hx
+    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => toNonEmptyB_builds h63 hU hcs hn hx hfo hkk) xs hx
+
+/-! ## `nil` (`Tab.nil`, `nilB`) -/
+
+private theorem typedNil {m : Nat} (B : Obj) (n : Nat) (X : Cols) : Typed m (fun _ => True) (nilB B n X) := by
+  unfold nilB
+  have hz := Nat.zero_le
+  refine (typedFunV (fun n X _ hn _ _ => ?_) fun n X _ => ?_).mono fun _ _ => trivial
+  · exact Typed.wordsB.bind fun c hc => (Typed.mapB hn hc hc).bind fun _ _ => (Typed.lit _).bind fun _ h0 =>
+      (Typed.noneB h0 B ".e").bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
+  · refine Pushes.typedBind Typed.wordsB fun c => Pushes.typedBind (Typed.mapB (hz n) (hz c) (hz c)) fun _ => ?_
+    exact Pushes.bind (k := 1) (l := 1) (Pushes.lit _) fun z0 =>
+      Pushes.typedBind (Typed.noneB (hz z0) B ".e") fun _ => Pushes.canonT _
+
+/-- The `nil` arm of `rowB`: `nilB` at an array target, else a throw. -/
+private theorem argB_nil {r : Prim} {es : List Lean.Expr}
+    (h : kernRows.lookup r.sym = some (``GenK.nil, es)) :
+    (∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs)) ∧
+    (∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs)) ∧
+    ∀ σ D A E xs, argB σ D A (.arr E) (.prim r) xs = known r.sym D.dom >>= fun p => nilB E p.1 p.2 := by
+  refine ⟨fun Γ σ D A B xs => ?_, fun m σ D A B xs => ?_, fun σ D A E xs => ?_⟩ <;>
+    rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
+  all_goals first
+    | (split
+       · cases D.dom
+         · exact Grows.throw _
+         · exact (Grows.pure _).bind fun _ => grows_nilB _ _ _
+       · exact Grows.throw _)
+    | (split
+       · cases D.dom
+         · exact Typed.throw _
+         · exact (Typed.pure (Q := fun _ => True) trivial).bind fun _ _ => typedNil _ _ _
+       · exact Typed.throw _)
+    | skip
+
+theorem rowSound_nil {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h : kernRows.lookup r.sym = some (``GenK.nil, es)) : RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "nil" := by grind
+  obtain ⟨hG, hT, hb⟩ := argB_nil h
+  intro A B xs hx
+  exact rowSound_ofVals (C := fun E _ => E) (T := fun _ F => .arr F) (g := Tab.nil)
+    (bld := fun _ F n X => nilB F n X) hs rfl rfl rowOK_nil Tab.nil_wf hG hT
+    (fun σ D E F xs => hb σ D E F xs)
+    (fun hU hcs hBc hn hx hfo hkk => nilB_builds h63 hU hcs (ColsOf.arr_inv hBc) hn hx hfo hkk) xs hx
 
 end Rel.Lang.Plan
