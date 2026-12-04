@@ -329,8 +329,8 @@ theorem iteFlat_size {c : Nat} {ks vs : Cols} {w : Nat} {b : Bld TabB} {s : Arra
       simp [hc.2]
     next => cases h
 
-/-- **A branch of `iteT` builds its table**: where `b` builds `T` in the shape of `ks`, `vs` (in continuation form),
-    `iteFlat` answers registers holding `T`'s count and its registers' values. -/
+/-- **A branch of `iteT` builds its table**: where `b` builds `T` on columns of `A`, `B` (`ColsOf`, in continuation
+    form), `iteFlat` answers registers holding `T`'s count and its registers' values. -/
 theorem iteFlat_builds {A B : Obj} {T : Tab A B} {fg : Array Fun × Array Fun} {c : Nat} {ks vs : Cols} {b : Bld TabB}
     {rs : Array Val} (hks : ColsOf A ks) (hvs : ColsOf B vs)
     (hb : ∀ (kt : TabB → Bld (Array Nat)) (ot : Array Val), (∀ (fg2 : Array Fun × Array Fun) (U : TabB) (Rn : Array Val),
