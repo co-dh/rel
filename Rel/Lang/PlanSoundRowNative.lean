@@ -37,7 +37,7 @@ private theorem rowSound_copyArray {r : Prim} {s : String} {c : Lean.Name} {es :
     fun _ _ K => if xs.isEmpty then (primGen r A B []).runE K else .error "unexpected relation arguments", ?_⟩
   · rw [hb]; cases D.dom <;> first | exact Grows.throw _ | exact Grows.pure _
   · rw [hb]; cases D.dom <;> first | exact Typed.throw _ | exact Typed.pure trivial
-  intro Γ _ σ ρ θ base _ _ K _ _ _ hK U hU
+  intro Γ _ σ ω ρ θ base _ _ K _ _ _ hK U hU
   cases xs with
   | cons => cases hU
   | nil =>
@@ -208,7 +208,7 @@ private theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj}
   intro A B xs _
   refine ⟨fun Γ _ σ _ => ⟨fun D => hG Γ σ D A B xs, fun m D => hT m σ D A B xs⟩,
     fun _ _ K => if xs.isEmpty then (primGen r A B []).runE K else .error "unexpected relation arguments", ?_⟩
-  intro Γ _ σ ρ θ base _ _ K _ _ _ hK U hU
+  intro Γ _ σ ω ρ θ base _ _ K _ _ _ hK U hU
   cases xs with
   | cons => cases hU
   | nil =>

@@ -463,7 +463,7 @@ theorem nodeSound_hylo {A B : Obj} (k : Nat) (w : String) (b : Tm A B)
       | none => .error "hylo: needs a domain"
       | some ⟨_, X⟩ => hyloModel w X (compRound (ch.dem δ []) (TC δ θ))
         (fun N Y => compRound (b.dem (δ.bind k false) []) (TB (δ.bind k false) (θ.bind k Y)) N), ?_⟩
-    intro Γ hs σ ρ θ R0 hg hv K hok hA hB wK U hU
+    intro Γ hs σ ω ρ θ R0 hg hv K hok hA hB wK U hU
     rw [PlanOk] at hok
     simp only [ech, Option.getD_some, Option.isSome_some] at hok
     obtain ⟨hdom, pol, _, _, _, och, ob⟩ := hok
@@ -490,8 +490,8 @@ theorem nodeSound_hylo {A B : Obj} (k : Nat) (w : String) (b : Tm A B)
     have wD := Tab.idU_wf hD wX
     let chBuilder := childB σ ch
     have chSound {M T} (wM : (M : Tab A A).WF) (e : child M = .ok T) :=
-      compRound_sound (Q := fun s => PlanOk σ s ch) (T := TC σ.dem θ) (s := fun D => tabB σ D ch)
-        (R := ch.den ρ) (hTC Γ (slots hs) σ ρ θ R0 hg hv) och hA hA wM e h63
+      compRound_sound (Q := fun s => PlanOk σ ω s ch) (T := TC σ.dem θ) (s := fun D => tabB σ D ch)
+        (R := ch.den ρ) (hTC Γ (slots hs) σ ω ρ θ R0 hg hv) och hA hA wM e h63
         (compSelB_builds hT hT.catOff h63 h64 hbits A A A (packT_tabSpecWF h63))
     have hChSpec : TabSpec (Slots.Ok Γ) R0 A A child chBuilder :=
       fun hR hk hv hM wM e ho hi => (chSound wM e).2.2 hR hk hv hM ho hi
@@ -516,8 +516,8 @@ theorem nodeSound_hylo {A B : Obj} (k : Nat) (w : String) (b : Tm A B)
       let σ' := boundVars A B k σ M'
       let ρ' := ρ.bind k (rep M)
       let θ' := θ.bind k M
-      have hsound := compRound_sound (Q := fun s => PlanOk σ' s b) (T := TB σ'.dem θ') (s := fun D => tabB σ' D b)
-        (R := b.den ρ') (hTB Γ hs σ' ρ' θ' rs (hg.loop (k := k) (A := A) (B := B) M')
+      have hsound := compRound_sound (Q := fun s => PlanOk σ' (ω.bind k fun A' B' _ => A' = A ∧ B' = B) s b) (T := TB σ'.dem θ') (s := fun D => tabB σ' D b)
+        (R := b.den ρ') (hTB Γ hs σ' _ ρ' θ' rs (hg.loop (k := k) (A := A) (B := B) M')
           (hv.loop hR wM mk mv hm)) (ob M') hA hB wN
         (by simpa only [σ', boundVars, θ', ed] using e) h63
         (compSelB_builds hT hT.catOff h63 h64 hbits A A B (packT_tabSpecWF h63))
