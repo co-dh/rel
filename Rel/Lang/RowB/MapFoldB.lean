@@ -163,7 +163,7 @@ theorem grows_snocB (B : Obj) (P : TabB) : Grows I (snocB B P) := by
     (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.repath _ _ _).bind fun _ =>
     (grows_cellCatB _ _ _ _).bind fun _ => Grows.canonT _
 
-private theorem pushes_cellCatB (B : Obj) (n : Nat) (x y : Nat × Nat × Nat × Cols) :
+theorem pushes_cellCatB (B : Obj) (n : Nat) (x y : Nat × Nat × Nat × Cols) :
     Pushes 1 (cellCatB B n x y) := by
   unfold cellCatB
   have z : ∀ k : Nat, 0 ≤ k := Nat.zero_le
