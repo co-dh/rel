@@ -203,6 +203,44 @@ theorem c_hylo : Sat (.hylo 1 "" (.var 0) : Tm i i) := by
   · rw [e]; simp only [Option.getD_some]; rw [PlanOk]; exact zero_ok
   · exact under _ _ _ (fun _ _ _ => by simp [Uses.bind, ω0]) _ _ _
 
+private abbrev ii : Obj := .prod i i
+
+-- the fold's step reads `S = var 0 : ii ⟶ i`, which `σ0` builds as `zeroB`
+private theorem runs_tab0 (D : Dom) :
+    Runs (fun _ => True) (fun T => ColsOf ii T.key ∧ ColsOf i T.val) (tabB σ0 D (.var 0 : Tm ii i)) := by
+  obtain ⟨c, hc⟩ := cols
+  obtain ⟨y, hy⟩ := none_i
+  have hy2 : Vals.none ii = .ok (y, y) := by simp only [Vals.none] at hy ⊢; rw [hy]; rfl
+  have e : nodeB σ0 D (.var 0 : Tm ii i) = zeroB ii i := by rw [nodeB]; rfl
+  have hc2 : ColsOf ii (c ++ c) := ⟨c, c, rfl, hc, hc⟩
+  rw [tabB, e]
+  exact (Runs.funT (Ts := []) (fun _ _ => Runs.zeroB hc2 hc hy2 hy)
+    fun _ _ _ => (Typed.zeroB ii i).mono fun _ _ => trivial).mono
+    fun V ⟨U, ⟨hk, hv⟩, e1, e2⟩ => ⟨ColsOf.shape _ hk e1, ColsOf.shape _ hv e2⟩
+
+-- a fold's round over `i` builds wherever its step runs on the state's sides
+private theorem branchOk (left : Bool) {step : TabB → TabB → Bld TabB}
+    (hstep : ∀ Q el, ColsOf (.arr i) Q.key → ColsOf i Q.val → ColsOf (.arr i) el.key → ColsOf i el.val →
+      Runs (fun _ => True) (fun U => ColsOf (.arr i) U.key ∧ ColsOf i U.val) (step Q el)) :
+    FoldBranchOk i i left step := by
+  intro R Q O hRk hRv hQk hQv hOk hOv m fg _
+  obtain ⟨re, st, he, -, -, hs⟩ := runs_foldElse left hstep hRk hRv hQk hQv hOk hOv rfl rfl rfl rfl rfl rfl
+    (#[], m, fg.1, fg.2, fun _ => Pure.pure none)
+  exact ⟨re, st, he, hs⟩
+
+theorem c_fold : Sat (.fold (.var 0) (.var 0) : Tm (.arr i) i) := by
+  refine ⟨σ0, ω0, (true, false, false), ?_⟩
+  rw [PlanOk]
+  refine ⟨rfl, var0 _ _ _, var0 _ _ _, branchOk true fun Q el hQk hQv hElk hElv => ?_⟩
+  exact (runs_pairB (.arr i) i i hQk hQv hElk hElv).bind fun p ⟨hpk, hpv⟩ =>
+    Runs.compTB_closed hpk hpv (runs_tab0 _) _
+theorem c_foldr : Sat (.foldr (.var 0) (.var 0) : Tm (.arr i) i) := by
+  refine ⟨σ0, ω0, (true, false, false), ?_⟩
+  rw [PlanOk]
+  refine ⟨rfl, var0 _ _ _, var0 _ _ _, branchOk false fun Q el hQk hQv hElk hElv => ?_⟩
+  exact (runs_pairB (.arr i) i i hElk hElv hQk hQv).bind fun p ⟨hpk, hpv⟩ =>
+    Runs.compTB_closed hpk hpv (runs_tab0 _) _
+
 /-! ### The check -/
 
 -- deleting `rows` fails here
