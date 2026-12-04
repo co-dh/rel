@@ -2101,6 +2101,12 @@ def alphaNonEmptyConvB (a : Obj) (n : Nat) (X : Cols) : Bld TabB := do
   let more ← thenB (← pairB (.prod a (.arr a)) a (.nonEmpty a) hd tl) (injB a p true)
   compB U (← unionB one more)
 
+/-- A recipe of bare instructions on the values in demand, as one plan function (`funV`): it reads its registers as
+    parameters, never captured ones. -/
+def onValsB (what : String) (D : Dom) (bld : Nat → Cols → Bld TabB) : Bld TabB := do
+  let (n, X) ← known what D.dom
+  funV n X [] fun n X _ => bld n X
+
 /-- A row of `kernRows` at `A ⟶ B` given its relations' tables `xs` in a context, by the wrapper its `Tab` operator
     runs under (`Expand.primE`): `floatOp`, `cast`, `arithOp`, `succOp` and `cmpOp` on the values in demand (`GenK.ofVals`), `asc` on its
     relation's whole table (`GenK.ofRel`), `uncons`/`unsnoc` on the values, `snoc` after them (`GenK.after`), `flat`
@@ -2108,16 +2114,16 @@ def alphaNonEmptyConvB (a : Obj) (n : Nat) (X : Cols) : Bld TabB := do
     its relation's whole table. Any other row is refused, naming it. -/
 def rowB (r : Prim) (A B : Obj) (D : Dom) (xs : List (Dom → Bld TabB)) : Bld TabB := do
   let some (c, _) := kernRows.lookup r.sym | throw s!"row `{r.sym}`: no `Tab` operator in `kernRows`"
-  if c == ``Tab.floatOp then let (n, X) ← known r.sym D.dom; floatOpB r.sym A B n X
-  else if c == ``Tab.cast then let (n, X) ← known r.sym D.dom; castB A B n X
-  else if c == ``Tab.ymd then let (n, X) ← known r.sym D.dom; ymdB A B n X
-  else if c == ``Tab.arithOp then let (n, X) ← known r.sym D.dom; arithOpB r.sym A B n X
-  else if c == ``Tab.succOp then let (n, X) ← known r.sym D.dom; succOpB A B n X
-  else if c == ``Tab.mixOp then let (n, X) ← known r.sym D.dom; mixOpB A B n X
+  if c == ``Tab.floatOp then onValsB r.sym D (floatOpB r.sym A B)
+  else if c == ``Tab.cast then onValsB r.sym D (castB A B)
+  else if c == ``Tab.ymd then onValsB r.sym D (ymdB A B)
+  else if c == ``Tab.arithOp then onValsB r.sym D (arithOpB r.sym A B)
+  else if c == ``Tab.succOp then onValsB r.sym D (succOpB A B)
+  else if c == ``Tab.mixOp then onValsB r.sym D (mixOpB A B)
   else if c == ``Tab.atRow then match A with
     | .prod (.arr b) (.atom .i64) => do let (n, X) ← known r.sym D.dom; atIxB b n X
     | _ => throw s!"row `{r.sym}` (`{c}`) at a source that is no array with an i64 index"
-  else if c == ``Tab.cmpOp then let (n, X) ← known r.sym D.dom; cmpOpB r.sym A B n X
+  else if c == ``Tab.cmpOp then onValsB r.sym D (cmpOpB r.sym A B)
   -- `GenK.cmpRel strict`: `U` run in the context, `strict` read from the row's `cmpOps` entry
   else if c == ``GenK.cmpRel then match cmpOps.find? (ordSym ·.2 == r.sym), A, xs with
     | some (_, b), .atom t, [x] => cmpB x (ordSym b) (Tab.ordOp b t) t D
