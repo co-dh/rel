@@ -13,9 +13,6 @@ Rel.Kernel.Coc.planOf
 Rel.Kernel.Ew.bitBitmap
 Rel.Kernel.Ew.cmpBitmap
 Rel.Kernel.Order.firstsBy
-Rel.Kernel.Scan.fltScan
-Rel.Kernel.Scan.intScan
-Rel.Kernel.Scan.scanOf
 Rel.Kernel.ascGrade
 Rel.Kernel.binBytes
 Rel.Kernel.bitRowsOf
