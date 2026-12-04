@@ -2,6 +2,7 @@ module
 
 public import Rel.Lang.PlanSoundRowNative
 public import Rel.Lang.RowB.MixOpB
+public import Rel.Lang.RowB.ArithOpB
 
 @[expose] public section
 
@@ -155,5 +156,99 @@ theorem rowSound_mix {r : Prim} {es : List Lean.Expr} (h : kernRows.lookup r.sym
         | exact mixOpB_builds hU hcs hn hx hfo hkk
         | cases hU
     | _ => cases hU
+
+/-! ## The arithmetic rows (`Tab.arithOp`, `arithOpB`) -/
+
+/-- What `ap` preserves, `fverbBy`'s composition of `ap`s has. -/
+private theorem fverbBy_ind {α : Type} {P : α → Prop} {ap : Kernel.Op → α → α → Except String α} {k : UInt8} {x y r : α}
+    (hap : ∀ o a b r, P a → P b → ap o a b = .ok r → P r) (hx : P x) (hy : P y) (h : fverbBy ap k x y = .ok r) : P r := by
+  have fold : ∀ (c : List (Kernel.Op × UInt64)) (q : α), P q → c.foldlM (fun q p => ap p.1 q q) q = .ok r → P r := by
+    intro c
+    induction c with
+    | nil => intro q hq h; cases h; exact hq
+    | cons p c ih =>
+      intro q hq h
+      rw [List.foldlM_cons] at h
+      obtain ⟨q', h1, h2⟩ := Except.bind_eq_ok'.1 h
+      exact ih q' (hap _ _ _ _ hq hq h1) h2
+  unfold fverbBy at h
+  split at h
+  · obtain ⟨q, h1, h2⟩ := Except.bind_eq_ok'.1 h
+    exact fold _ q (hap _ _ _ _ hx hy h1) h2
+  · split at h
+    · obtain ⟨q, h1, h⟩ := Except.bind_eq_ok'.1 h
+      obtain ⟨f, h2, h⟩ := Except.bind_eq_ok'.1 h
+      obtain ⟨w, h3, h4⟩ := Except.bind_eq_ok'.1 h
+      have hq := hap _ _ _ _ hx hy h1
+      have hf := hap _ _ _ _ hq hq h2
+      exact hap _ _ _ _ hx (hap _ _ _ _ hy hf h3) h4
+    · cases h
+
+/-- A builder of binds, `if`s and the primitives: the goals left are its other builders' `Grows`. -/
+local macro "gr" : tactic => `(tactic| repeat' first
+  | (with_reducible refine Grows.bind ?_ (fun _ => ?_))
+  | (with_reducible exact Grows.pure _) | (with_reducible exact Grows.throw _)
+  | (with_reducible exact Grows.mapB _ _ _ _ _ _ _ _) | (with_reducible exact Grows.lit _)
+  | (with_reducible exact Grows.call1 _ _) | (with_reducible exact Grows.callK _ _)
+  | (with_reducible exact Grows.nth _ _ _) | (with_reducible exact Grows.ctorB _ _ _)
+  | (with_reducible exact Grows.projB _ _ _ _) | (with_reducible exact Grows.srcB _ _)
+  | (with_reducible exact Grows.listB _) | (with_reducible exact Grows.wordsB _ _)
+  | (with_reducible exact Grows.scanB _ _ _ _ _) | (with_reducible exact Grows.whereB _ _)
+  | (with_reducible exact Grows.keepB _ _) | (with_reducible exact Grows.emit rfl _)
+  | (with_reducible refine Grows.ite ?_ ?_) | (with_reducible refine Grows.mapM (fun _ => ?_) _)
+  | split | exact Grows.throw _ | dsimp only)
+
+private theorem growsStep {I} [FunsClosed I] (t : QAtomicType) (k : UInt8) (n a b : Nat) :
+    Grows I (stepB t k n a b) := by
+  have wide : ∀ x, Grows I (wideB t n x) := fun x => by unfold wideB; gr
+  have verb : ∀ r, fverbBy (fun o (x y : Bld Nat) => pure do mapB o n (← x) (← y)) k (wideB t n a) (wideB t n b) = .ok r →
+      Grows I r := fun r h => by
+    refine fverbBy_ind (P := fun c => Grows I c) (fun o x y r hx hy h => ?_) (wide a) (wide b) h
+    cases h
+    exact hx.bind fun _ => hy.bind fun _ => Grows.mapB _ _ _ _ _ _ _ _
+  unfold stepB
+  split
+  · gr
+  all_goals first
+    | exact Grows.throw _
+    | (dsimp only
+       split
+       · refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
+         gr
+       · unfold ofExc
+         split
+         · next r h => rw [pure_bind]; refine (verb r h).bind fun _ => ?_; gr
+         · next e _ =>
+             have thr : ∀ f : Bld Nat → Bld (Nat × Nat), (throw e : Bld (Bld Nat)) >>= f = throw e := fun _ => rfl
+             rw [thr]; exact Grows.throw _)
+
+private theorem growsFailAt {I} [FunsClosed I] (n flag : Nat) (msg : String) (ws : List Nat) :
+    Grows I (failAtB n flag msg ws) := by
+  unfold failAtB
+  gr
+  refine (?_ : Grows I (Plan.ite _ _ _)).bind fun _ => Grows.pure _
+  gr
+  refine (?_ : Grows I (Plan.emit _ _)).bind fun _ => Grows.pure _
+  gr
+
+private theorem growsArithOvf {I} [FunsClosed I] (n a b keep : Nat) : Grows I (arithOvfB n a b keep) := by
+  unfold arithOvfB; gr
+
+private theorem growsPairCols {I} [FunsClosed I] (s : String) (X : Cols) : Grows I (pairCols s X) := by
+  unfold pairCols; split <;> first | exact Grows.pure _ | exact Grows.throw _
+
+private theorem growsArith (s : String) {I} [FunsClosed I] (A B : Obj) (n : Nat) (X : Cols) :
+    Grows I (arithOpB s A B n X) := by
+  unfold arithOpB
+  repeat' first
+    | (with_reducible exact growsPairCols _ _) | (with_reducible exact growsStep _ _ _ _ _)
+    | (with_reducible exact growsFailAt _ _ _ _) | (with_reducible exact growsArithOvf _ _ _ _)
+    | (with_reducible refine Grows.bind ?_ (fun _ => ?_))
+    | (with_reducible exact Grows.pure _) | (with_reducible exact Grows.throw _)
+    | (with_reducible exact Grows.mapB _ _ _ _ _ _ _ _) | (with_reducible exact Grows.lit _)
+    | (with_reducible exact Grows.callK _ _) | (with_reducible exact Grows.nth _ _ _)
+    | (with_reducible exact Grows.ctorB _ _ _) | (with_reducible exact Grows.srcB _ _)
+    | (with_reducible exact Grows.listB _) | (with_reducible exact Grows.keepB _ _)
+    | split | exact Grows.throw _ | dsimp only
 
 end Rel.Lang.Plan
