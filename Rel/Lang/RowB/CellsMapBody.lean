@@ -236,4 +236,46 @@ private theorem compWith_pos_eq {A B : Obj} (bound : Nat) {T : USize} {p : Arr .
     exact except_bind_congr _ fun opt => match opt with
       | none => compExpand_pos_eq R hp x | some (nb, bid) => compBlocks_pos_eq R hp nb bid
 
+/-- **The `mapFoldB` branch of `cellsMapBody`'s `iteT`** builds the fold `Y` where the bit in `wn` is clear: the `then`
+    branch `t` only runs (`BranchRuns`); `coreflB` builds `Tab.idU X`, `mapFoldB_builds` the fold over it. -/
+private theorem cellsMap_else_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj}
+    {nv : USize} {X : Vals (.arr A) nv} {Rv : Tab A B} {Iv : Tab (.arr A) (.arr A)} {P0 Z Y : Tab (.arr A) (.arr B)}
+    {n wn : Nat} {cs vs : Cols} {R' : TabB} {t : Bld TabB} {fg : Array Fun × Array Fun} {rs out : Array Val}
+    {kk : TabB → Bld (Array Nat)} (hB : ∃ c, ColsOf B c) (hcs : ColsOf (.arr A) cs) (hvs : ColsOf (.arr B) vs)
+    (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hR : TabHolds R' Rv rs)
+    (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals) (hn : rs[n]? = some (.size nv))
+    (wR : Rv.WF) (wX : Vals.WF X) (hI : Tab.idU X = .ok Iv) (hP0 : Tab.nil (B := B) Iv.key = .ok P0)
+    (hZ : Tab.zero = .ok Z)
+    (hY : Tab.foldRounds Tab.peelL (fun acc el => do Tab.snoc (← acc.pair (← el.comp Rv)))
+      (Iv.key.1 + 2).toNat Iv P0 Z = .ok Y)
+    (hwn : rs[wn]? = some (.bit false)) (ht : BranchRuns I cs vs t) (htg : Grows I t) (hfo : Ordered fg.1)
+    (hIg : I fg)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt I fg fg2 → ColsOf (.arr A) W.key → ColsOf (.arr B) W.val →
+      TabHolds W Y (rs ++ ys) → ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :
+    ∃ fg', Builds abiOf I fg fg' (iteT wn cs vs t (do mapFoldB A B (← coreflB n cs) R') >>= kk) rs out := by
+  have wI := Tab.idU_wf hI wX
+  simp only [Tab.idU, Tab.dom, Functor.map, Except.map] at hI
+  split at hI; · cases hI
+  rename_i dv hdv
+  obtain ⟨mD, vD⟩ := dv
+  cases hI
+  obtain ⟨re, je, n', fg1, hr, h11, h12⟩ := ht wn rs.size fg (fun _ => Pure.pure none)
+  have ho1 : Ordered fg1.1 :=
+    ((Grows.iteFlat (I := I) (Grows.funT fun _ => htg)) _ _ _ hr hfo (by simp [Instr.callsB])).1
+  refine iteT_false_builds (T := Y) hcs hvs hwn hr ⟨h11, h12⟩ (fun kt ot hc' => ?_)
+    fun fg4 U ys e4 g4 u1 u2 hu => hkk fg4 U ys e4 g4 (ColsOf.shape _ hcs u1) (ColsOf.shape _ hvs u2) hu
+  refine funTab0_builds (Y := Y) ho1 (fun _ => (Grows.coreflB n cs).bind fun _ => Grows.mapFoldB A B _ R')
+    ((Typed.coreflBAny n cs).bind fun I' _ => (Typed.mapFoldBAny A B I' R').mono fun _ _ => trivial)
+    (fun kt' ot' h' => ?_)
+    fun fg5 W ys5 _ _ _ u1 u2 hu => ⟨fg5, hc' fg5 W (rs ++ ys5) (fun h => get_app h) u1 u2 hu⟩
+  rw [bind_assoc]
+  obtain ⟨z, hz, hzs⟩ := zMax_ok nv
+  refine coreflB_builds (.arr A) h63 hcs hx hn hdv hz
+    (fun _ _ _ _ g _ _ _ hks => hzs g (kseen_g hks).1 (kseen_g hks).2) ho1 ?_
+  intro fg3 Ib ys3 _ hf3 ho3 s1 s2 hrI
+  exact mapFoldB_builds hc h63 (Iv := ⟨mD, vD, vD⟩) hB (ColsOf.shape _ hcs s1) (ColsOf.shape _ hcs s2) hrI hRk hRv hR.app wI wR hP0 hZ
+    hY ho3 (hf3.2.2 (h12.2.2 hIg))
+    fun fg4 W ys4 _ _ _ k4 v4 h4 => ⟨fg4, h' fg4 W ((rs ++ ys3) ++ ys4) (fun h => get_app (get_app h)) k4 v4 h4⟩
+
 end Rel.Lang.Plan
