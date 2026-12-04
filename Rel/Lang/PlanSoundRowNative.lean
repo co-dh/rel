@@ -4,6 +4,9 @@ public import Rel.Lang.PlanSound
 public import Rel.Lang.RowB.ToNonEmptyB
 public import Rel.Lang.RowB.MapFoldB
 public import Rel.Lang.RowB.AtIxB
+public import Rel.Lang.RowB.ConsB
+public import Rel.Lang.RowB.ZipB
+public import Rel.Lang.PlanSpecCorefl
 
 @[expose] public section
 
@@ -552,5 +555,158 @@ theorem rowSound_at {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toN
     split at hU
     · exact atIxB_builds h63 hU hcs hn hx hfo hkk
     · cases hU
+
+/-! ## Rows composed after the keys (`GenK.after`): `snoc`, `cons`, `zip` -/
+
+/-- `rowSound_ofValsWF` at `GenK.after f`: the recipe is `coreflB` of the context's values (`Tab.idU`), then the row's
+    builder `bld`, whose lemma is stated at any table. -/
+theorem rowSound_after {r : Prim} {s : String} {C T : Obj → Obj → Obj}
+    {f : (E F : Obj) → {K : Obj} → Tab K (C E F) → Except String (Tab K (T E F))}
+    {bld : Obj → Obj → TabB → Bld TabB} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (hs : r.sym = s)
+    (hr : rowGens.lookup s = some (fun os _ => some ⟨C (os.getD 0 .long) (os.getD 1 .long),
+      T (os.getD 0 .long) (os.getD 1 .long), GenK.after _ _ (fun P => f _ _ P)⟩))
+    (ht : rowArity s = 0) (hOK : RowOK s)
+    (hwf : ∀ {E F K} {P : Tab K (C E F)} {U}, f E F P = .ok U → P.WF → U.WF)
+    (hG : ∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs))
+    (hT : ∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs))
+    (hb : ∀ σ D E F xs, argB σ D (C E F) (T E F) (.prim r) xs =
+      known r.sym D.dom >>= fun p => coreflB p.1 p.2 >>= bld E F)
+    (hB : ∀ {Γ E F K} {Pv : Tab K (C E F)} {U P fg rs kk out}, f E F Pv = .ok U → Pv.WF → ColsOf K P.key →
+      ColsOf (C E F) P.val → (∃ c, ColsOf (T E F) c) → TabHolds P Pv rs → Ordered fg.1 →
+      (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+        GExt (Slots.Ok Γ) fg fg2 → Ordered fg2.1 → ColsOf K W.key → ColsOf (T E F) W.val →
+        TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf (Slots.Ok Γ) fg2 fg' (kk W) (rs ++ ys) out) →
+      ∃ fg', Builds abiOf (Slots.Ok Γ) fg fg' (bld E F P >>= kk) rs out) : RowSound r := by
+  refine rowSound_ofValsWF (C := C) (T := T) (g := fun {E F _} v => Tab.idU v >>= fun D => f E F D)
+    (bld := fun E F n cs => coreflB n cs >>= bld E F) hs hr ht hOK ?_ hG hT (fun σ D E F xs _ _ _ _ => hb σ D E F xs) ?_
+  · intro E F n v U hU hv
+    obtain ⟨D, hD, hU⟩ := GenK.bind_ok hU
+    exact hwf hU (Tab.idU_wf hD hv)
+  · intro Γ E F nv v U cs n fg rs kk out hU hv hcs hBc hn hx hfo hkk
+    obtain ⟨D, hD, hU⟩ := GenK.bind_ok hU
+    obtain ⟨z, hz, hzs⟩ := zMax_ok nv
+    rw [bind_assoc]
+    refine coreflB_dom_builds (R := (⟨nv, v, v⟩ : Tab (C E F) (C E F))) h63 hcs hx hn hD hz
+      (fun _ _ _ _ _ _ _ _ hks => hzs _ (kseen_g hks).1 (kseen_g hks).2) hfo fun fg2 W ys he hE ho s1 s2 hW => ?_
+    refine hB hU (Tab.idU_wf hD hv) (ColsOf.shape _ hcs s1) (ColsOf.shape _ hcs s2) hBc hW ho
+      fun fg3 W' ys' he' hE' ho' c1 c2 hW' => ?_
+    obtain ⟨e, he⟩ := he
+    obtain ⟨e', he'⟩ := he'
+    rw [Array.append_assoc]
+    exact hkk fg3 W' (ys ++ ys') ⟨e ++ e', by rw [he', he, Array.append_assoc]⟩ (hE.trans hE') ho' c1 c2
+      (by simpa only [Array.append_assoc] using hW')
+
+/-- The `snoc` arm of `rowB`: `coreflB`, then `snocB`, at an array target. -/
+private theorem argB_snoc {r : Prim} {es : List Lean.Expr}
+    (h : kernRows.lookup r.sym = some (``Tab.snoc, es)) :
+    (∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs)) ∧
+    (∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs)) ∧
+    ∀ σ D A E xs, argB σ D A (.arr E) (.prim r) xs =
+      known r.sym D.dom >>= fun p => coreflB p.1 p.2 >>= snocB E := by
+  refine ⟨fun Γ σ D A B xs => ?_, fun m σ D A B xs => ?_, fun σ D A E xs => ?_⟩ <;>
+    rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
+  all_goals first
+    | (split
+       · cases D.dom
+         · exact Grows.throw _
+         · exact (Grows.pure _).bind fun _ => (Grows.coreflB _ _).bind fun _ => grows_snocB _ _
+       · exact Grows.throw _)
+    | (split
+       · cases D.dom
+         · exact Typed.throw _
+         · exact (Typed.pure (Q := fun _ => True) trivial).bind fun _ _ =>
+             (Typed.coreflBAny _ _).bind fun _ _ => (typed_snocBAny _ _).mono fun _ _ => trivial
+       · exact Typed.throw _)
+    | skip
+
+theorem rowSound_snoc {r : Prim} {es : List Lean.Expr} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h : kernRows.lookup r.sym = some (``Tab.snoc, es)) : RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "snoc" := by grind
+  obtain ⟨hG, hT, hb⟩ := argB_snoc h
+  intro A B xs hx
+  exact rowSound_after (C := fun E _ => .prod (.arr E) E) (T := fun E _ => .arr E) (f := fun _ _ _ P => Tab.snoc P)
+    (bld := fun E _ P => snocB E P) h63 hs rfl rfl rowOK_snoc Tab.snoc_wf hG hT (fun σ D E _ xs => hb σ D _ E xs)
+    (fun hU hw hk hv _ hP hfo hkk => snocB_builds hc h63 hU hw hk hv hP hfo hkk) xs hx
+
+/-- The `cons` arm of `rowB`: `coreflB`, then `consB`, at an array target. -/
+private theorem argB_cons {r : Prim} {es : List Lean.Expr}
+    (h : kernRows.lookup r.sym = some (``Tab.cons, es)) :
+    (∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs)) ∧
+    (∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs)) ∧
+    ∀ σ D A E xs, argB σ D A (.arr E) (.prim r) xs =
+      known r.sym D.dom >>= fun p => coreflB p.1 p.2 >>= consB E := by
+  refine ⟨fun Γ σ D A B xs => ?_, fun m σ D A B xs => ?_, fun σ D A E xs => ?_⟩ <;>
+    rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
+  all_goals first
+    | (split
+       · cases D.dom
+         · exact Grows.throw _
+         · exact (Grows.pure _).bind fun _ => (Grows.coreflB _ _).bind fun _ => grows_consB _ _
+       · exact Grows.throw _)
+    | (split
+       · cases D.dom
+         · exact Typed.throw _
+         · exact (Typed.pure (Q := fun _ => True) trivial).bind fun _ _ =>
+             (Typed.coreflBAny _ _).bind fun _ _ => (typed_consBAny _ _).mono fun _ _ => trivial
+       · exact Typed.throw _)
+    | skip
+
+theorem rowSound_cons {r : Prim} {es : List Lean.Expr} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h : kernRows.lookup r.sym = some (``Tab.cons, es)) : RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "cons" := by grind
+  obtain ⟨hG, hT, hb⟩ := argB_cons h
+  intro A B xs hx
+  exact rowSound_after (C := fun E _ => .prod E (.arr E)) (T := fun E _ => .arr E) (f := fun _ _ _ P => Tab.cons P)
+    (bld := fun E _ P => consB E P) h63 hs rfl rfl rowOK_cons Tab.cons_wf hG hT (fun σ D E _ xs => hb σ D _ E xs)
+    (fun hU hw hk hv _ hP hfo hkk => consB_builds hc h63 hU hw hk hv hP hfo hkk) xs hx
+
+/-- The `zip` arm of `rowB`: `coreflB`, then `zipB`, where the target pairs the source's element objects. -/
+private theorem argB_zip {r : Prim} {es : List Lean.Expr}
+    (h : kernRows.lookup r.sym = some (``Tab.zip, es)) :
+    (∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs)) ∧
+    (∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs)) ∧
+    ∀ σ D E F xs, argB σ D (.prod (.arr E) (.arr F)) (.arr (.prod E F)) (.prim r) xs =
+      known r.sym D.dom >>= fun p => coreflB p.1 p.2 >>= zipB E F := by
+  have hg : ∀ (Γ : Slots) (D : Dom) (a b : Obj), Grows (Slots.Ok Γ)
+      (known r.sym D.dom >>= fun p => coreflB p.1 p.2 >>= zipB a b) := fun Γ D a b => by
+    cases D.dom
+    · exact Grows.throw _
+    · exact (Grows.pure _).bind fun _ => (Grows.coreflB _ _).bind fun _ => grows_zipB _ _ _
+  have ht : ∀ (m : Nat) (D : Dom) (a b : Obj), Typed m (fun _ => True)
+      (known r.sym D.dom >>= fun p => coreflB p.1 p.2 >>= zipB a b) := fun m D a b => by
+    cases D.dom
+    · exact Typed.throw _
+    · exact (Typed.pure (Q := fun _ => True) trivial).bind fun _ _ =>
+        (Typed.coreflBAny _ _).bind fun _ _ => (typed_zipBAny _ _ _).mono fun _ _ => trivial
+  refine ⟨fun Γ σ D A B xs => ?_, fun m σ D A B xs => ?_, fun σ D E F xs => ?_⟩ <;>
+    rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
+  all_goals split
+  all_goals first
+    | exact Grows.throw _
+    | exact Typed.throw _
+    | skip
+  all_goals split
+  all_goals first
+    | exact hg _ _ _ _
+    | exact ht _ _ _ _
+    | exact (Grows.throw _).bind fun _ => hg _ _ _ _
+    | exact (Typed.throw (Q := fun _ => True) _).bind fun _ _ => ht _ _ _ _
+    | skip
+
+theorem rowSound_zip {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h : kernRows.lookup r.sym = some (``Tab.zip, es)) : RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "zip" := by grind
+  obtain ⟨hG, hT, hb⟩ := argB_zip h
+  intro A B xs hx
+  exact rowSound_after (C := fun E F => .prod (.arr E) (.arr F)) (T := fun E F => .arr (.prod E F))
+    (f := fun _ _ _ P => Tab.zip P) (bld := fun E F P => zipB E F P) h63 hs rfl rfl rowOK_zip Tab.zip_wf hG hT
+    (fun σ D E F xs => hb σ D E F xs)
+    (fun hU hw hk hv _ hP hfo hkk => zipB_builds h63 hU hw hk hv hP hfo hkk) xs hx
 
 end Rel.Lang.Plan
