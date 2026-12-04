@@ -11,7 +11,7 @@ namespace Rel.Lang.Plan
 
 open Rel Rel.Rep Rel.Kernel
 
-theorem kernRows_mem{s : String} {c : Lean.Name} {es : List Lean.Expr}
+theorem kernRows_mem {s : String} {c : Lean.Name} {es : List Lean.Expr}
     (h : kernRows.lookup s = some (c, es)) : (s, (c, es)) ∈ kernRows := by
   obtain ⟨pre, post, he, _⟩ := List.lookup_eq_some_iff.1 h
   simp [he]
@@ -192,8 +192,8 @@ private theorem typedToNonEmpty {m : Nat} (n : Nat) (X : Cols) :
 
 /-- `rowSound_copyArray` for a row whose recipe `bld E F` builds `GenK.ofVals g` on the domain in demand, its objects
     `C E F ⟶ T E F` (a row of one object ignores `F`): its `Grows` and `Typed` at every object, and the builder lemma of
-    `bld E F`. -/
-theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}
+    `bld E F`. The builder lemma is also given the values' `WF`. -/
+theorem rowSound_ofValsWF {r : Prim} {s : String} {C T : Obj → Obj → Obj}
     {g : {E F : Obj} → {n : USize} → Vals (C E F) n → Except String (Tab (C E F) (T E F))}
     {bld : Obj → Obj → Nat → Cols → Bld TabB} (hs : r.sym = s)
     (hr : rowGens.lookup s = some (fun os _ => some ⟨C (os.getD 0 .long) (os.getD 1 .long),
@@ -204,7 +204,7 @@ theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}
     (hT : ∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs))
     (hb : ∀ σ D E F xs (n : USize) (v : Vals (C E F) n) (U), g v = .ok U →
       argB σ D (C E F) (T E F) (.prim r) xs = known r.sym D.dom >>= fun p => bld E F p.1 p.2)
-    (hB : ∀ {Γ E F nv} {v : Vals (C E F) nv} {U cs n fg rs kk out}, g v = .ok U → ColsOf (C E F) cs →
+    (hB : ∀ {Γ E F nv} {v : Vals (C E F) nv} {U cs n fg rs kk out}, g v = .ok U → Vals.WF v → ColsOf (C E F) cs →
       (∃ c, ColsOf (T E F) c) → rs[n]? = some (.size nv) → (Cols.regs cs).mapM (fun i => rs[i]?) = some v.regVals → Ordered fg.1 →
       (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
         GExt (Slots.Ok Γ) fg fg2 → Ordered fg2.1 → ColsOf (C E F) W.key → ColsOf (T E F) W.val →
@@ -246,10 +246,30 @@ theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}
         show ∃ fg', Builds abiOf _ fg fg' (argB σ D _ _ (.prim r) [] >>= kk) rs out
         rw [hb _ _ _ _ _ _ _ _ hU, hc]
         simp only [known, pure_bind]
-        exact hB hU hcs hBc hn hread hfo hkk
+        exact hB hU hw hcs hBc hn hread hfo hkk
       · cases hU
 
-private theorem Pushes.typedBind {α β : Type} {Q : α → Prop} {l : Nat} {b : Bld α} {f : α → Bld β}
+/-- `rowSound_ofValsWF` for a builder lemma that holds at any values. -/
+theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}
+    {g : {E F : Obj} → {n : USize} → Vals (C E F) n → Except String (Tab (C E F) (T E F))}
+    {bld : Obj → Obj → Nat → Cols → Bld TabB} (hs : r.sym = s)
+    (hr : rowGens.lookup s = some (fun os _ => some ⟨C (os.getD 0 .long) (os.getD 1 .long),
+      T (os.getD 0 .long) (os.getD 1 .long), GenK.ofVals _ _ g⟩))
+    (ht : rowArity s = 0) (hOK : RowOK s)
+    (hwf : ∀ {E F n} {v : Vals (C E F) n} {U}, g v = .ok U → Vals.WF v → U.WF)
+    (hG : ∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs))
+    (hT : ∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs))
+    (hb : ∀ σ D E F xs (n : USize) (v : Vals (C E F) n) (U), g v = .ok U →
+      argB σ D (C E F) (T E F) (.prim r) xs = known r.sym D.dom >>= fun p => bld E F p.1 p.2)
+    (hB : ∀ {Γ E F nv} {v : Vals (C E F) nv} {U cs n fg rs kk out}, g v = .ok U → ColsOf (C E F) cs →
+      (∃ c, ColsOf (T E F) c) → rs[n]? = some (.size nv) → (Cols.regs cs).mapM (fun i => rs[i]?) = some v.regVals → Ordered fg.1 →
+      (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
+        GExt (Slots.Ok Γ) fg fg2 → Ordered fg2.1 → ColsOf (C E F) W.key → ColsOf (T E F) W.val →
+        TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf (Slots.Ok Γ) fg2 fg' (kk W) (rs ++ ys) out) →
+      ∃ fg', Builds abiOf (Slots.Ok Γ) fg fg' (bld E F n cs >>= kk) rs out) : RowSound r :=
+  rowSound_ofValsWF hs hr ht hOK hwf hG hT hb fun hU _ => hB hU
+
+theorem Pushes.typedBind{α β : Type} {Q : α → Prop} {l : Nat} {b : Bld α} {f : α → Bld β}
     (hb : Typed 0 Q b) (hf : ∀ a, Pushes l (f a)) : Pushes l (b >>= f) := by
   simpa using Pushes.bind (k := 0) (Pushes.typed hb) hf
 
