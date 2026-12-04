@@ -349,9 +349,9 @@ theorem rowSound_uncons {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize)
   have hs : r.sym = "uncons" := by grind
   obtain ⟨hG, hT, hb⟩ := argB_uncons h (.inl ⟨rfl, rfl⟩)
   intro A B xs hx
-  exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .prod E (.arr E)) (g := Tab.uncons)
+  exact rowSound_ofValsWF (C := fun E _ => .arr E) (T := fun E _ => .prod E (.arr E)) (g := Tab.uncons)
     (bld := fun E _ n X => unconsB E true n X) hs rfl rfl rowOK_uncons Tab.uncons_wf hG hT
-    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => unconsB_builds h63 hU hcs hn hx hfo hkk) xs hx
+    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs) (fun hU _ hcs _ hn hx hfo hkk => unconsB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 theorem rowSound_unsnoc {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (h : kernRows.lookup r.sym = some (``Tab.unsnoc, es)) : RowSound r := by
@@ -360,9 +360,9 @@ theorem rowSound_unsnoc {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize)
   have hs : r.sym = "unsnoc" := by grind
   obtain ⟨hG, hT, hb⟩ := argB_uncons h (.inr ⟨rfl, rfl⟩)
   intro A B xs hx
-  exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .prod (.arr E) E) (g := Tab.unsnoc)
+  exact rowSound_ofValsWF (C := fun E _ => .arr E) (T := fun E _ => .prod (.arr E) E) (g := Tab.unsnoc)
     (bld := fun E _ n X => unconsB E false n X) hs rfl rfl rowOK_unsnoc Tab.unsnoc_wf hG hT
-    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => unsnocB_builds h63 hU hcs hn hx hfo hkk) xs hx
+    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs) (fun hU _ hcs _ hn hx hfo hkk => unsnocB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 /-! ## `toNonEmpty` (`Tab.toNonEmpty`, `toNonEmptyB`) -/
 
@@ -398,9 +398,10 @@ theorem rowSound_toNonEmpty {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : US
   have hs : r.sym = "toNonEmpty" := by grind
   obtain ⟨hG, hT, hb⟩ := argB_toNonEmpty h
   intro A B xs hx
-  exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .nonEmpty E) (g := Tab.toNonEmpty)
+  exact rowSound_ofValsWF (C := fun E _ => .arr E) (T := fun E _ => .nonEmpty E) (g := Tab.toNonEmpty)
     (bld := fun _ _ n X => toNonEmptyB n X) hs rfl rfl rowOK_toNonEmpty Tab.toNonEmpty_wf hG hT
-    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs) (fun hU hcs _ hn hx hfo hkk => toNonEmptyB_builds h63 hU hcs hn hx hfo hkk) xs hx
+    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs)
+    (fun hU _ hcs _ hn hx hfo hkk => toNonEmptyB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 /-! ## `nil` (`Tab.nil`, `nilB`) -/
 
@@ -442,10 +443,10 @@ theorem rowSound_nil {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).to
   have hs : r.sym = "nil" := by grind
   obtain ⟨hG, hT, hb⟩ := argB_nil h
   intro A B xs hx
-  exact rowSound_ofVals (C := fun E _ => E) (T := fun _ F => .arr F) (g := Tab.nil)
+  exact rowSound_ofValsWF (C := fun E _ => E) (T := fun _ F => .arr F) (g := Tab.nil)
     (bld := fun _ F n X => nilB F n X) hs rfl rfl rowOK_nil Tab.nil_wf hG hT
     (fun σ D E F xs _ _ _ _ => hb σ D E F xs)
-    (fun hU hcs hBc hn hx hfo hkk => nilB_builds h63 hU hcs (ColsOf.arr_inv hBc) hn hx hfo hkk) xs hx
+    (fun hU _ hcs hBc hn hx hfo hkk => nilB_builds h63 hU hcs (ColsOf.arr_inv hBc) hn hx hfo hkk) xs hx
 
 /-! ## `at` (`Tab.atIx`, `atIxB`) -/
 
@@ -530,7 +531,7 @@ theorem rowSound_at {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toN
   have hs : r.sym = "at" := by grind
   obtain ⟨hG, hT, hb⟩ := argB_atIx h
   intro A B xs hx
-  refine rowSound_ofVals (C := fun E N => .prod (.arr E) N) (T := fun E _ => E) (g := Tab.atRow)
+  refine rowSound_ofValsWF (C := fun E N => .prod (.arr E) N) (T := fun E _ => E) (g := Tab.atRow)
     (bld := fun E _ n X => atIxB E n X) hs rfl rfl rowOK_at ?_ hG hT ?_ ?_ xs hx
   · -- only an `i64` index object has a table, `Tab.atIx`
     intro E N n v U hU hv
@@ -545,7 +546,7 @@ theorem rowSound_at {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toN
     split at hU
     · exact hb σ D E _ xs
     · cases hU
-  · intro Γ E N nv v U cs n fg rs kk out hU hcs _ hn hx hfo hkk
+  · intro Γ E N nv v U cs n fg rs kk out hU _ hcs _ hn hx hfo hkk
     unfold Tab.atRow at hU
     dsimp only at hU
     split at hU
