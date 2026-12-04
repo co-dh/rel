@@ -15,10 +15,6 @@ namespace Rel.Lang.Plan
 open Rel Rel.Rep Rel.Kernel
 open scoped Rel.Core.Rel
 
-private theorem growsLamB {I : Array Fun × Array Fun → Prop} [FunsClosed I] (b : Obj) (n : Nat) (X : Cols)
-    (R : TabB) : Grows I (lamB b n X R) :=
-  Grows.funV fun n X Ts => (lamB_body b).1 n X Ts
-
 /-! ## `τ` (`Tab.tau`: `lamB` of the coreflexive of the keys) -/
 
 private theorem argB_tau {r : Prim} {es : List Lean.Expr}
@@ -31,7 +27,7 @@ private theorem argB_tau {r : Prim} {es : List Lean.Expr}
     rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
   · cases D.dom
     · exact Grows.throw _
-    · exact (Grows.pure _).bind fun _ => (Grows.coreflB _ _).bind fun _ => growsLamB _ _ _ _
+    · exact (Grows.pure _).bind fun _ => (Grows.coreflB _ _).bind fun _ => Grows.funV fun n X Ts => (lamB_body _).1 n X Ts
   · cases D.dom
     · exact Typed.throw _
     · exact (Typed.pure (Q := fun _ => True) trivial).bind fun _ _ => (Typed.coreflBAny _ _).bind fun _ _ =>
@@ -101,7 +97,7 @@ private theorem argB_setify {r : Prim} {es : List Lean.Expr}
   · split
     · cases D.dom
       · exact Grows.throw _
-      · exact (Grows.pure _).bind fun _ => (Grows.memB _ _ _).bind fun _ => growsLamB _ _ _ _
+      · exact (Grows.pure _).bind fun _ => (Grows.memB _ _ _).bind fun _ => Grows.funV fun n X Ts => (lamB_body _).1 n X Ts
     · exact Grows.throw _
   · split
     · cases D.dom
@@ -201,7 +197,7 @@ private theorem argB_unelems {r : Prim} {es : List Lean.Expr}
   · split
     · cases D.dom
       · exact Grows.throw _
-      · exact (Grows.pure _).bind fun _ => (Grows.memB _ _ _).bind fun _ => (growsLamB _ _ _ _).bind fun _ =>
+      · exact (Grows.pure _).bind fun _ => (Grows.memB _ _ _).bind fun _ => (Grows.funV fun n X Ts => (lamB_body _).1 n X Ts).bind fun _ =>
           (Grows.coreflB _ _).bind fun _ => Grows.interB _ _
     · exact Grows.throw _
   · split
