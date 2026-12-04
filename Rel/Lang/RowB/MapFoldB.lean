@@ -67,13 +67,13 @@ private theorem tagOff_total : TagOff := by
     (hF := Or.inl rfl)
   exact ⟨.foR md pk, oc, f0, hk', hr, heq ▸ hsh⟩
 
-private theorem grows_nilB (B : Obj) (n : Nat) (X : Cols) : Grows I (nilB B n X) := by
+theorem grows_nilB (B : Obj) (n : Nat) (X : Cols) : Grows I (nilB B n X) := by
   unfold nilB
   refine Grows.funV fun n X _ => (Grows.wordsB _ _).bind fun _ =>
     (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.lit _).bind fun _ =>
     (Grows.noneB _ _ _).bind fun _ => Grows.canonT _
 
-private theorem typed_nilB {m : Nat} (B : Obj) {n : Nat} {X : Cols}
+theorem typed_nilB {m : Nat} (B : Obj) {n : Nat} {X : Cols}
     (hn : m ≤ n) (hX : AllGe m (Cols.regs X)) :
     Typed m (fun U => AllGe m U.regs) (nilB B n X) := by
   unfold nilB
