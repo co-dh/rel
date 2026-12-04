@@ -14,6 +14,104 @@ open Rel Rel.Rep Rel.Kernel
 
 variable {I : Array Fun × Array Fun → Prop} [FunsClosed I]
 
+private theorem grows_zipArr (cs : Cols) : Grows I (arrCol "zip" cs) := by
+  rcases cs with _ | ⟨c, _ | ⟨d, cs⟩⟩ <;> try exact Grows.throw _
+  all_goals cases c <;> first | exact Grows.throw _ | exact Grows.pure _
+
+theorem grows_zipBody (A B : Obj) (U : TabB) : Grows I (zipBody A B U) := by
+  unfold zipBody
+  refine (grows_zipArr _).bind fun _ => ?_
+  refine (grows_zipArr _).bind fun _ => ?_
+  refine (Grows.call1 _ _).bind fun _ => ?_
+  refine (Grows.cellsBoundB _ _ _).bind fun _ => ?_
+  refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
+  refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
+  refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
+  refine (Grows.expandB _ _).bind fun _ => ?_
+  refine (Grows.gatherB _ _ _ _).bind fun _ => ?_
+  refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
+  refine (Grows.gatherCols _ _ _ _).bind fun _ => ?_
+  refine (Grows.gatherB _ _ _ _).bind fun _ => ?_
+  refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
+  refine (Grows.gatherCols _ _ _ _).bind fun _ => ?_
+  refine (Grows.prefixB _ _ _).bind fun _ => ?_
+  refine (Grows.cellsLayB _ _ _).bind fun _ => ?_
+  refine (Grows.repath _ _ _).bind fun _ => ?_
+  refine (Grows.repath _ _ _).bind fun _ => ?_
+  exact Grows.canonT _
+
+theorem typed_zipBody {m : Nat} (A B : Obj) (U : TabB) (hGe : AllGe m U.regs) :
+    Typed m (fun U => AllGe m U.regs) (zipBody A B U) := by
+  unfold zipBody
+  have hn := hGe.tabN
+  have ht := hGe.tabV.sub (ds := U.val.take 1) (fun _ h => List.mem_of_mem_take h)
+  have hd := hGe.tabV.sub (ds := U.val.drop 1) (fun _ h => List.mem_of_mem_drop h)
+  refine (Typed.arrCol "zip" _ ht).bind fun x hx => ?_
+  refine (Typed.arrCol "zip" _ hd).bind fun y hy => ?_
+  refine (Typed.call1 (k := kernel% USize.add) (args := #[x.1, y.1]) (by
+    intro r hr
+    simp at hr
+    rcases hr with rfl | rfl
+    · exact hx.1
+    · exact hy.1)).bind fun _ hm => ?_
+  refine (Typed.cellsBoundB hn hm).bind fun _ _ => ?_
+  refine (Typed.mapB hn hx.2.2.1 hx.2.1).bind fun _ hwx => ?_
+  refine (Typed.mapB hn hy.2.2.1 hy.2.1).bind fun _ hwy => ?_
+  refine (Typed.mapB hn hwx hwy).bind fun _ hw => ?_
+  refine (Typed.expandB hn hw).bind fun t ht => ?_
+  refine Typed.gatherB.bind fun _ hgx => ?_
+  refine (Typed.mapB ht.1 hgx ht.2.2).bind fun ix _ => ?_
+  refine (Typed.gatherCols (ix := ix) ht.1 x.1 x.2.2.2 hx.1 hx.2.2.2).bind fun xs hxs => ?_
+  refine Typed.gatherB.bind fun _ hgy => ?_
+  refine (Typed.mapB ht.1 hgy ht.2.2).bind fun iy _ => ?_
+  refine (Typed.gatherCols (ix := iy) ht.1 y.1 y.2.2.2 hy.1 hy.2.2.2).bind fun ys hys => ?_
+  refine (Typed.prefixB hn hw).bind fun pl hpl => ?_
+  refine (Typed.cellsLayB hn hw hpl.1).bind fun _ _ => ?_
+  refine (Typed.repath A ".e.1" xs hxs).bind fun _ _ => ?_
+  refine (Typed.repath B ".e.2" ys hys).bind fun _ _ => ?_
+  exact Typed.canonTAny _
+
+theorem grows_zipB (A B : Obj) (P : TabB) : Grows I (zipB A B P) := by
+  unfold zipB
+  refine Grows.funT fun Ps => ?_
+  rcases Ps with _ | ⟨U, _ | ⟨V, Ts⟩⟩ <;> try exact Grows.throw _
+  exact grows_zipBody A B U
+
+theorem typed_zipBAny {m : Nat} (A B : Obj) (P : TabB) : Typed m (fun U => AllGe m U.regs) (zipB A B P) := by
+  rw [zipB]
+  refine Typed.funTNS (fun Us hU => ?_) (fun Us n fg U s' hr => ?_)
+  · rcases Us with _ | ⟨P1, _ | ⟨_, _⟩⟩ <;> try exact Typed.throw _
+    exact (typed_zipBody A B P1 fun a ha => hU a (by simp [ha])).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨P1, _ | ⟨_, _⟩⟩
+    · exact Pushes.ns (Pushes.throw _) hr
+    · have z : ∀ k : Nat, 0 ≤ k := Nat.zero_le
+      have zg : ∀ cs, AllGe 0 (Cols.regs cs) := fun _ _ _ => Nat.zero_le _
+      have hp : Pushes 2 (zipBody A B P1) := by
+        unfold zipBody
+        refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.arrCol "zip" _ (zg _))) fun x => ?_
+        refine Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.arrCol "zip" _ (zg _))) fun y => ?_
+        refine Pushes.bind (k := 1) (l := 1) (Pushes.call1 _ _) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.cellsBoundB (z _) (z _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.mapB (z _) (z _) (z _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.mapB (z _) (z _) (z _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.mapB (z _) (z _) (z _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.expandB (z _) (z _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed Typed.gatherB) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.mapB (z _) (z _) (z _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1)
+          (Pushes.typed (Typed.gatherCols (z _) _ _ (z _) (zg _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed Typed.gatherB) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.mapB (z _) (z _) (z _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1)
+          (Pushes.typed (Typed.gatherCols (z _) _ _ (z _) (zg _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.prefixB (z _) (z _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.cellsLayB (z _) (z _) (z _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.repath _ _ _ (zg _))) fun _ => ?_
+        refine Pushes.bind (k := 0) (l := 1) (Pushes.typed (Typed.repath _ _ _ (zg _))) fun _ => ?_
+        exact Pushes.canonT _
+      exact Pushes.ns hp hr
+    · exact Pushes.ns (Pushes.throw _) hr
+
 -- Upstream definition & theorem from piece 21-zipBody
 /-- **`zipB` builds `Tab.zip`**: wraps `zipBody_builds` in `funT_builds` with `Grows` and `Typed`. -/
 theorem zipB_builds (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {K A B : Obj}
@@ -29,31 +127,9 @@ theorem zipB_builds (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {K A B : Obj}
   let body : List TabB → Bld TabB := fun
     | [U] => zipBody A B U
     | _ => throw "zip: not one table"
-  have growArr (cs : Cols) : Grows I (arrCol "zip" cs) := by
-    rcases cs with _ | ⟨c, _ | ⟨d, cs⟩⟩ <;> try exact Grows.throw _
-    all_goals cases c <;> first | exact Grows.throw _ | exact Grows.pure _
   have hGrow (Ts : List TabB) : Grows I (body Ts) := by
     rcases Ts with _ | ⟨U, _ | ⟨V, Ts⟩⟩ <;> try exact Grows.throw _
-    dsimp only [body, zipBody]
-    refine (growArr _).bind fun _ => ?_
-    refine (growArr _).bind fun _ => ?_
-    refine (Grows.call1 _ _).bind fun _ => ?_
-    refine (Grows.cellsBoundB _ _ _).bind fun _ => ?_
-    refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
-    refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
-    refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
-    refine (Grows.expandB _ _).bind fun _ => ?_
-    refine (Grows.gatherB _ _ _ _).bind fun _ => ?_
-    refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
-    refine (Grows.gatherCols _ _ _ _).bind fun _ => ?_
-    refine (Grows.gatherB _ _ _ _).bind fun _ => ?_
-    refine (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => ?_
-    refine (Grows.gatherCols _ _ _ _).bind fun _ => ?_
-    refine (Grows.prefixB _ _ _).bind fun _ => ?_
-    refine (Grows.cellsLayB _ _ _).bind fun _ => ?_
-    refine (Grows.repath _ _ _).bind fun _ => ?_
-    refine (Grows.repath _ _ _).bind fun _ => ?_
-    exact Grows.canonT _
+    exact grows_zipBody A B U
   have hInput : ([P].flatMap TabB.regs).mapM (fun i => rs[i]?) = some (tabVals Pv) := by
     simpa [TabHolds] using hP
   obtain ⟨Us, hUs, hShape, hRegs⟩ := tabsAt_range [P] rs.size []
@@ -72,35 +148,8 @@ theorem zipB_builds (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {K A B : Obj}
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hRead hGe
   have hUk' := ColsOf.shape _ hPk hUk
   have hUv' := ColsOf.shape _ hPv hUv
-  have hTyped : Typed rs.size (fun _ => True) (body [U]) := by
-    dsimp only [body, zipBody]
-    have hn := hGe.tabN
-    have ht := hGe.tabV.sub (ds := U.val.take 1) (fun _ h => List.mem_of_mem_take h)
-    have hd := hGe.tabV.sub (ds := U.val.drop 1) (fun _ h => List.mem_of_mem_drop h)
-    refine (Typed.arrCol "zip" _ ht).bind fun x hx => ?_
-    refine (Typed.arrCol "zip" _ hd).bind fun y hy => ?_
-    refine (Typed.call1 (k := kernel% USize.add) (args := #[x.1, y.1]) (by
-      intro r hr
-      simp at hr
-      rcases hr with rfl | rfl
-      · exact hx.1
-      · exact hy.1)).bind fun _ hm => ?_
-    refine (Typed.cellsBoundB hn hm).bind fun _ _ => ?_
-    refine (Typed.mapB hn hx.2.2.1 hx.2.1).bind fun _ hwx => ?_
-    refine (Typed.mapB hn hy.2.2.1 hy.2.1).bind fun _ hwy => ?_
-    refine (Typed.mapB hn hwx hwy).bind fun _ hw => ?_
-    refine (Typed.expandB hn hw).bind fun t ht => ?_
-    refine Typed.gatherB.bind fun _ hgx => ?_
-    refine (Typed.mapB ht.1 hgx ht.2.2).bind fun ix _ => ?_
-    refine (Typed.gatherCols (ix := ix) ht.1 x.1 x.2.2.2 hx.1 hx.2.2.2).bind fun xs hxs => ?_
-    refine Typed.gatherB.bind fun _ hgy => ?_
-    refine (Typed.mapB ht.1 hgy ht.2.2).bind fun iy _ => ?_
-    refine (Typed.gatherCols (ix := iy) ht.1 y.1 y.2.2.2 hy.1 hy.2.2.2).bind fun ys hys => ?_
-    refine (Typed.prefixB hn hw).bind fun pl hpl => ?_
-    refine (Typed.cellsLayB hn hw hpl.1).bind fun _ _ => ?_
-    refine (Typed.repath A ".e.1" xs hxs).bind fun _ _ => ?_
-    refine (Typed.repath B ".e.2" ys hys).bind fun _ _ => ?_
-    exact (Typed.canonTAny _).mono fun _ _ => trivial
+  have hTyped : Typed rs.size (fun _ => True) (body [U]) :=
+    (typed_zipBody A B U (by simpa using hGe)).mono fun _ _ => trivial
   let Q : TabB → Prop := fun W => ColsOf K W.key ∧ ColsOf (.arr (.prod A B)) W.val
   let o := (tabVals Pu).toArray
   have hBuild : ∃ fg', Builds abiOf I fg fg' (body [U] >>= answerRegs Q) (rs ++ (tabVals Pv).toArray) o := by

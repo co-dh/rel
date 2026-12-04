@@ -153,7 +153,7 @@ private theorem typed_cellCatB {lv : Nat} (B : Obj) {n : Nat} {x y : Nat × Nat 
   · exact hhi'
   · exact hr a ha
 
-private theorem grows_snocB (B : Obj) (P : TabB) : Grows I (snocB B P) := by
+theorem grows_snocB (B : Obj) (P : TabB) : Grows I (snocB B P) := by
   unfold snocB
   refine Grows.funT fun Ps => ?_
   rcases Ps with _ | ⟨P, _ | ⟨_, _⟩⟩ <;> try exact Grows.throw _
@@ -188,7 +188,50 @@ private theorem pushes_cellCatB (B : Obj) (n : Nat) (x y : Nat × Nat × Nat × 
     (Typed.cellsLayB (z _) (z _) (z _)).bind fun ⟨_, _⟩ _ =>
     (Typed.repath _ _ _ (zg _)).bind fun _ _ => Typed.pure trivial
 
-private theorem typed_snocBAny {m : Nat} (B : Obj) (P : TabB) :
+theorem grows_consB (B : Obj) (P : TabB) : Grows I (consB B P) := by
+  unfold consB
+  have ha : ∀ cs, Grows I (arrCol "cons" cs) := fun cs => by
+    unfold arrCol; split <;> first | exact Grows.pure _ | exact Grows.throw _
+  refine Grows.funT fun Ps => ?_
+  rcases Ps with _ | ⟨P, _ | ⟨_, _⟩⟩ <;> try exact Grows.throw _
+  exact (Grows.posB).bind fun _ => (Grows.posB).bind fun _ => (Grows.wordsB _ _).bind fun _ =>
+    (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.repath _ _ _).bind fun _ => (ha _).bind fun _ =>
+    (grows_cellCatB _ _ _ _).bind fun _ => Grows.canonT _
+
+theorem typed_consBAny {m : Nat} (B : Obj) (P : TabB) :
+    Typed m (fun U => AllGe m U.regs) (consB B P) := by
+  rw [consB]
+  refine Typed.funTNS (fun Us hU => ?_) (fun Us n fg U s' hr => ?_)
+  · rcases Us with _ | ⟨P1, _ | ⟨_, _⟩⟩ <;> try exact Typed.throw _
+    have hP1 : AllGe m P1.regs := fun a ha => hU a (by simp [ha])
+    have hn1 : m ≤ P1.n := hP1 _ (by simp [TabB.regs])
+    have hv : AllGe m (Cols.regs P1.val) := fun a ha => hP1 a (by simp [TabB.regs, Cols.regs_append, ha])
+    have hv1 := mem_regs_take (k := objWidth B) hv
+    have hv2 := mem_regs_drop (k := objWidth B) hv
+    refine Typed.posB.bind fun p1 hp1 => Typed.posB.bind fun p2 hp2 =>
+      Typed.wordsB.bind fun w1 hw1 => (Typed.mapB hn1 hp2 hw1).bind fun hi1 hhi1 =>
+      (Typed.repath _ _ _ hv1).bind fun f2 hf2 => (Typed.arrCol _ _ hv2).bind fun x hx =>
+      (typed_cellCatB B hn1 ⟨hn1, hp1, hhi1, hf2⟩ hx).bind fun cc _ =>
+      (Typed.canonTAny _).mono fun _ _ => trivial
+  · rcases Us with _ | ⟨P1, _ | ⟨_, _⟩⟩
+    · exact Pushes.ns (Pushes.throw _) hr
+    · have z : ∀ k : Nat, 0 ≤ k := Nat.zero_le
+      have zg : ∀ cs, AllGe 0 (Cols.regs cs) := fun _ _ _ => Nat.zero_le _
+      have hp : Pushes 2 (do
+          let tau := (P1.n, ← posB, ← mapB .add P1.n (← posB) (← wordsB P1.n 1),
+            ← repath B ".e" (P1.val.take (objWidth B)))
+          canonT ⟨P1.n, P1.key, [← cellCatB B P1.n tau (← arrCol "cons" (P1.val.drop (objWidth B)))]⟩) :=
+        Pushes.bind (k := 0) (l := 2) (Pushes.typed Typed.posB) fun p1 =>
+        Pushes.bind (k := 0) (l := 2) (Pushes.typed Typed.posB) fun p2 =>
+        Pushes.bind (k := 0) (l := 2) (Pushes.typed Typed.wordsB) fun w1 =>
+        Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.mapB (z _) (z _) (z _))) fun hi1 =>
+        Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.repath _ _ _ (zg _))) fun f2 =>
+        Pushes.bind (k := 0) (l := 2) (Pushes.typed (Typed.arrCol _ _ (zg _))) fun x =>
+        (pushes_cellCatB B P1.n (P1.n, p1, hi1, f2) x).bind fun cc => Pushes.canonT _
+      exact Pushes.ns hp hr
+    · exact Pushes.ns (Pushes.throw _) hr
+
+theorem typed_snocBAny {m : Nat} (B : Obj) (P : TabB) :
     Typed m (fun U => AllGe m U.regs) (snocB B P) := by
   rw [snocB]
   refine Typed.funTNS (fun Us hU => ?_) (fun Us n fg U s' hr => ?_)
