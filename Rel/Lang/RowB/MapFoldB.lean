@@ -235,14 +235,14 @@ private theorem grows_foldElse_map (A B : Obj) (R1 : TabB) (R Q O : TabB) :
     (Grows.unionB O X).bind fun U => (Grows.packT U _).bind fun _ =>
     (Grows.tabsRegs [R', S', _]).bind fun _ => Grows.pure _
 
-private theorem typed_compBAny {m : Nat} (R S : TabB) :
+theorem Typed.compBAny {m : Nat} (R S : TabB) :
     Typed m (fun _ => True) (compB R S) := by
   rw [compB, compWithB_eq]
   refine (Typed.funTNS (fun _ hU => (Typed.compWithBody hU).mono fun _ _ => trivial)
     fun Us n fg U s' h => ?_).mono fun _ _ => trivial
   rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨_, _⟩⟩⟩ <;> try exact Pushes.ns (Pushes.throw _) h
-  have hp : Pushes 2 (compWithBody Tab.blockRows [R1, S1]) := by
-    rw [compWithBody]
+  have hp : Pushes 2 (Plan.compWithBody Tab.blockRows [R1, S1]) := by
+    rw [Plan.compWithBody]
     exact Pushes.bind (k := 0) (l := 2)
       (Pushes.typed (Typed.groupsB (fun _ _ => Nat.zero_le _) (fun _ _ => Nat.zero_le _)))
       fun x => Pushes.compFromWithB _ _ _ x
@@ -258,7 +258,7 @@ private theorem typed_foldElse_map {m : Nat} (A B : Obj) (R1 R Q O : TabB)
       fun a ha => (List.mem_append.1 ha).elim (hD a) (hq a)) fun _ hU => Typed.compWithBody hU
   unfold foldElse diffB
   refine (Typed.peelB A true hr).bind fun ⟨el, R'⟩ ⟨hEl, hR'⟩ => ?_
-  refine ((typed_compBAny el R1).bind fun c _ => (Typed.pairBAny (.arr A) (.arr B) B Q c).bind fun p _ =>
+  refine ((Typed.compBAny el R1).bind fun c _ => (Typed.pairBAny (.arr A) (.arr B) B Q c).bind fun p _ =>
     typed_snocBAny B p).bind fun S hS => ?_
   refine (Typed.packT hS).bind fun S' hS' =>
     (Typed.coreflB el.key (hEl _ (by simp [TabB.regs]))
@@ -935,5 +935,14 @@ theorem Typed.mapFoldBAny {m : Nat} (A B : Obj) (I' R' : TabB) :
   exact (typed_nilB B (z _) fun a _ => z a).bind fun Q hQ => (Typed.zeroB (.arr A) (.arr B)).bind fun O hO =>
     Typed.foldRoundsB (fun m R Q O hRr hQr _ => typed_foldElse_map A B R1 R Q O hRr hQr) _ (fun a _ => z a) hQ hO
 
+/-- `mapFoldB` only appends plan functions: `funT` over `arrCol`, `lit`, `call1`, `nilB`, `zeroB`, `foldRoundsB`. -/
+theorem Grows.mapFoldB (A B : Obj) (I' R' : TabB) : Grows I (Plan.mapFoldB A B I' R') := by
+  unfold Plan.mapFoldB
+  refine Grows.funT fun Ts => ?_
+  rcases Ts with _ | ⟨I0', _ | ⟨R0', _ | ⟨_, _⟩⟩⟩ <;> try exact Grows.throw _
+  refine Grows.bind (by unfold arrCol; split <;> first | exact Grows.pure _ | exact Grows.throw _) fun _ =>
+    (Grows.lit _).bind fun _ => (Grows.call1 _ _).bind fun _ =>
+    (grows_nilB _ _ _).bind fun _ => (Grows.zeroB _ _).bind fun _ =>
+    Grows.foldRoundsB (fun R Q O => grows_foldElse_map A B R0' R Q O) _ _ _ _
 
 end Rel.Lang.Plan
