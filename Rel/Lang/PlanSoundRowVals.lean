@@ -5,6 +5,7 @@ public import Rel.Lang.RowB.MixOpB
 public import Rel.Lang.RowB.ArithOpB
 public import Rel.Lang.RowB.SuccOpB
 public import Rel.Lang.RowB.CastB
+public import Rel.Lang.RowB.FloatOpB
 
 @[expose] public section
 
@@ -580,5 +581,88 @@ theorem rowSound_cast {r : Prim} {es : List Lean.Expr} (h : kernRows.lookup r.sy
       | atom t => exact castB_builds hU hcs hn hx hfo hkk
       | _ => cases hU
     | _ => cases hU
+
+/-! ## The float rows (`Tab.floatOp`, `floatOpB`) -/
+
+private theorem growsFloat (s : String) {I} [FunsClosed I] (A B : Obj) (n : Nat) (X : Cols) :
+    Grows I (floatOpB s A B n X) := by
+  unfold floatOpB
+  dsimp only
+  repeat' first
+    | (with_reducible exact Grows.pure _) | (with_reducible exact Grows.throw _)
+    | (with_reducible exact Grows.col1 _) | (with_reducible exact Grows.mapB _ _ _ _ _ _ _ _)
+    | (with_reducible exact Grows.keepB _ _)
+    | (with_reducible refine Grows.bind ?_ (fun _ => ?_))
+    | split | exact Grows.throw _ | dsimp only
+
+private theorem typedFloat {m : Nat} (s : String) (A B : Obj) {n : Nat} {X : Cols} (hn : m ≤ n)
+    (hX : AllGe m (Cols.regs X)) : Typed m (fun _ => True) (floatOpB s A B n X) := by
+  unfold floatOpB
+  dsimp only
+  split
+  · split
+    · exact (Typed.col1 hX).bind fun x hx => (Typed.mapB hn hx hx).bind fun w hw =>
+        (Typed.mapB hn hw hw).bind fun f hf => typedKeepCol hn hX hw hf
+    · exact Typed.throw _
+  · split
+    · split
+      · rename_i hp
+        simp only [Prod.mk.injEq] at hp
+        have reg : ∀ {i a b x}, X[i]? = some (Col.atom a b x) → m ≤ x := fun h =>
+          hX _ (Cols.regs_mem (List.mem_of_getElem? h) _ (by simp [Col.regs]))
+        have hx := reg hp.1
+        have hy := reg hp.2
+        exact (Typed.mapB hn hx hy).bind fun w hw => (Typed.mapB hn hw hw).bind fun f hf => typedKeepCol hn hX hw hf
+      · exact Typed.throw _
+    · exact Typed.throw _
+  · exact Typed.throw _
+  · exact Typed.throw _
+
+private theorem pushesFloat (s : String) (A B : Obj) (n : Nat) (X : Cols) : Pushes 2 (floatOpB s A B n X) := by
+  have z := Nat.zero_le
+  have hX : AllGe 0 (Cols.regs X) := fun _ _ => z _
+  have tail : ∀ (u : QAtomicType) (w : Nat), Typed 0 (fun _ => True)
+      (mapB .first n w w .u1 .i64 [] [(.ne, nulWord)] >>= fun f => keepB ⟨n, X, [.atom "" u w]⟩ f) := fun u w =>
+    (Typed.mapB (z _) (z _) (z _)).bind fun _ _ => typedKeepCol (z _) hX (z _) (z _)
+  unfold floatOpB
+  dsimp only
+  split
+  · split
+    · exact pushesCol1 fun _ => Pushes.bind (k := 2) (l := 0) (Pushes.mapB _ _ _ _ _ _ _ _) fun _ =>
+        Pushes.typed (tail _ _)
+    · exact Pushes.throw _
+  · split
+    · split
+      · exact Pushes.bind (k := 2) (l := 0) (Pushes.mapB _ _ _ _ _ _ _ _) fun _ => Pushes.typed (tail _ _)
+      · exact Pushes.throw _
+    · exact Pushes.throw _
+  · exact Pushes.throw _
+  · exact Pushes.throw _
+
+theorem rowSound_float {r : Prim} {es : List Lean.Expr} (h : kernRows.lookup r.sym = some (``Tab.floatOp, es)) :
+    RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym ∈ floatOps.map (·.1) := by grind
+  have hs' := hs
+  simp [floatOps] at hs'
+  intro A B xs hx
+  -- a verb reading one operand runs from `E`, one reading two from `E×E`
+  have hrow : ∃ C : Obj → Obj → Obj,
+      rowGens.lookup r.sym = some (fun os _ => some ⟨C (os.getD 0 .long) (os.getD 1 .long), os.getD 1 .long,
+        GenK.ofVals _ _ (fun v => Tab.floatOp r.sym v)⟩) ∧ rowArity r.sym = 0 := by
+    repeat' rcases hs' with hs' | hs'
+    all_goals first
+      | exact ⟨fun E _ => E, by rw [hs']; rfl, by rw [hs']; rfl⟩
+      | exact ⟨fun E _ => .prod E E, by rw [hs']; rfl, by rw [hs']; rfl⟩
+  obtain ⟨C, hr, ht⟩ := hrow
+  refine rowSound_onVals (s := r.sym) (C := C) (T := fun _ F => F)
+    (g := fun v => Tab.floatOp r.sym v) (bare := floatOpB r.sym) rfl hr ht (rowOK_float hs)
+    (fun h hv => Tab.floatOp_wf h hv) ?_ (fun I _ => growsFloat r.sym) (fun _ A B n X hn hX => typedFloat _ A B hn hX)
+    (pushesFloat r.sym) ?_ xs hx
+  · intro σ D A B xs
+    rw [argB.eq_4]; delta rowB; simp [h, beq_iff_eq]
+  · intro I _ E F nv v U cs n fg rs kk out hU hcs hn hx hfo hkk
+    exact floatOpB_builds hU hcs hn hx hfo hkk
 
 end Rel.Lang.Plan
