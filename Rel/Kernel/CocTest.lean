@@ -170,6 +170,18 @@ example : (Coc.decode (u 1) (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])).1 (Coc.en
 /-- A writer's answer as the metadata and pack bytes. -/
 def parts (r : ByteArray × ByteArray) : List UInt8 × List UInt8 := (r.1.data.toList, r.2.data.toList)
 
+/-- One mixed block's pack: the bitmap byte, then the rest of the block's 128 residual bytes. -/
+def mixed (b : UInt8) : List UInt8 := b :: List.replicate 127 0
+
+-- the `u1` layout on literal bytes: a mixed block width 1 with its bitmap as the residuals, an all-1 and an all-0
+-- block width 0 at base 1 and 0
+example : parts (Coc.bools 5 (Column.bitAt (bytes1 [21]))) = (md 0 1 3 5 1, mixed 21) := by decide +kernel
+#guard parts (Coc.boolsOf (u 5) (bytes1 [21])) == (md 0 1 3 5 1, mixed 21)
+example : parts (Coc.bools 5 (Column.bitAt (bytes1 [0b11111]))) = (md 1 1 5 5 0, []) := by decide +kernel
+#guard parts (Coc.boolsOf (u 5) (bytes1 [0b11111])) == (md 1 1 5 5 0, [])
+example : parts (Coc.bools 5 (Column.bitAt (bytes1 [0]))) = (md 0 0 0 5 0, []) := by decide +kernel
+#guard parts (Coc.boolsOf (u 5) (bytes1 [0])) == (md 0 0 0 5 0, [])
+
 -- `boolsOf`'s Rust against its body: a mixed, an all-0 and a short all-1 block, and a bitmap shorter than `n`
 #guard parts (Coc.boolsOf (u 2600) (packOf 2600 fun i => (i % 3 == 0 && i < 1024) || 2048 ≤ i)) ==
   parts (Coc.bools 2600 (Column.bitAt (packOf 2600 fun i => (i % 3 == 0 && i < 1024) || 2048 ≤ i)))
