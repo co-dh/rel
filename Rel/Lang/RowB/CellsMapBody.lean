@@ -278,4 +278,22 @@ private theorem cellsMap_else_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat
     hY ho3 (hf3.2.2 (h12.2.2 hIg))
     fun fg4 W ys4 _ _ _ k4 v4 h4 => ⟨fg4, h' fg4 W ((rs ++ ys3) ++ ys4) (fun h => get_app (get_app h)) k4 v4 h4⟩
 
+/-- **The `then` branch of `cellsMapBody`'s `iteT` runs** from any registers (what `cellsMap_else_builds` asks):
+    `prefixB` reads only `n`, `w` (`TypedE`), so it is typed above any level. -/
+private theorem cellsMap_then_runs {A B : Obj} {n w T lo hi : Nat} {X Cv Cv' : Cols} (hX : ColsOf (.arr A) X)
+    (hC : ColsOf B Cv) (hC' : ColsOf B Cv') :
+    BranchRuns I X [.arr "" T lo hi Cv'] (do
+      let (lo', hi') ← cellsLayB n w (← prefixB .add n w).1
+      canonT ⟨n, X, [.arr "" T lo' hi' (← repath B ".e" Cv)]⟩) := by
+  obtain ⟨r, hr, hrC, -⟩ := repath_eq B (pre := ".e") hC
+  simp only [hr, pure_bind]
+  have hv : ColsOf (.arr B) [.arr "" T lo hi Cv'] := ⟨"", T, lo, hi, Cv', rfl, hC'⟩
+  have hv' : ∀ lo' hi', ColsOf (.arr B) [.arr "" T lo' hi' r] := fun lo' hi' => ⟨"", T, lo', hi', r, rfl, hrC⟩
+  refine BranchRuns.of ((Runs.prefixB _ _ _).bind fun p _ => (Runs.cellsLayB _ _ _).bind fun ⟨lo', hi'⟩ _ =>
+    (Runs.canonT _).mono fun U ⟨h1, h2⟩ => IteFits.of_colsOf hX hv
+      (ColsOf.shape _ hX h1) (ColsOf.shape _ (hv' lo' hi') h2)) fun m => ?_
+  exact ((TypedE.prefixB (D := fun d => d = n ∨ d = w) (fun _ h => h)).bindT fun p hp =>
+    (TypedE.cellsLayB (.inr (.inl rfl)) (.inr (.inr rfl)) hp.1).bind fun ⟨lo', hi'⟩ _ =>
+      ((Typed.canonTAny _).mono fun _ _ => trivial).toE).typed
+
 end Rel.Lang.Plan
