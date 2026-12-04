@@ -3264,43 +3264,6 @@ theorem closedB_use {k : Nat} {shape : TabB} {glob : Bld TabB} {st st' : Array I
   obtain ⟨V, h1, h2, h3, h4⟩ := tabsAt_one shape (List.range' n U.regs.length) (by simpa using hl)
   exact ⟨V, h1, h4, h2, h3⟩
 
-theorem Cols.shapeEq_append : ∀ {c1 d1 : Cols} (c2 d2 : Cols), Cols.shapeEq c1 d1 = true →
-    Cols.shapeEq (c1 ++ c2) (d1 ++ d2) = Cols.shapeEq c2 d2
-  | [], [], _, _, _ => by rw [List.nil_append, List.nil_append]
-  | c :: c1, d :: d1, c2, d2, h => by
-    simp only [Cols.shapeEq, Bool.and_eq_true] at h
-    simp only [List.cons_append, Cols.shapeEq, h.1, Bool.true_and]; exact Cols.shapeEq_append c2 d2 h.2
-  | [], _ :: _, _, _, h | _ :: _, [], _, _, h => by simp [Cols.shapeEq] at h
-
-/-- **Two column lists of one side of `A` have one shape** and as many registers, whatever their paths and registers:
-    so `closedB`'s test passes on every table of the objects. -/
-theorem ColsOf.shapeEq : ∀ (A : Obj) {x y : Cols}, ColsOf A x → ColsOf A y →
-    Cols.shapeEq x y = true ∧ (Cols.regs x).length = (Cols.regs y).length
-  | .atom t, _, _, ⟨_, _, rfl⟩, ⟨_, _, rfl⟩ => by simp [Cols.shapeEq, Col.shapeEq, Cols.regs, Col.regs]
-  | .prod a b, _, _, ⟨c1, c2, rfl, h1, h2⟩, ⟨d1, d2, rfl, k1, k2⟩ => by
-    obtain ⟨e1, l1⟩ := ColsOf.shapeEq a h1 k1
-    obtain ⟨e2, l2⟩ := ColsOf.shapeEq b h2 k2
-    rw [Cols.shapeEq_append c2 d2 e1, Cols.regs_append, Cols.regs_append]; simp [e2, l1, l2]
-  | .arr b, _, _, ⟨_, _, _, _, _, rfl, hf⟩, ⟨_, _, _, _, _, rfl, hg⟩
-  | .set b, _, _, ⟨_, _, _, _, _, rfl, hf⟩, ⟨_, _, _, _, _, rfl, hg⟩
-  | .nonEmpty b, _, _, ⟨_, _, _, _, _, rfl, hf⟩, ⟨_, _, _, _, _, rfl, hg⟩ => by
-    obtain ⟨e, l⟩ := ColsOf.shapeEq b hf hg
-    simp [Cols.shapeEq, Col.shapeEq, Cols.regs, Col.regs, e, l]
-  | .sum a b, _, _, hx, hy => by
-    simp only [ColsOf] at hx hy
-    cases hb : Obj.band a b with
-    | some t =>
-      simp only [hb] at hx hy
-      obtain ⟨_, _, rfl⟩ := hx; obtain ⟨_, _, rfl⟩ := hy
-      simp [Cols.shapeEq, Col.shapeEq, Cols.regs, Col.regs]
-    | none =>
-      simp only [hb] at hx hy
-      obtain ⟨_, _, x1, y1, rfl, ha, hb1⟩ := hx; obtain ⟨_, _, x2, y2, rfl, ka, kb⟩ := hy
-      obtain ⟨e1, l1⟩ := ColsOf.shapeEq a ha ka; obtain ⟨e2, l2⟩ := ColsOf.shapeEq b hb1 kb
-      simp [Cols.shapeEq, Col.shapeEq, Cols.regs, Col.regs, e1, e2, l1, l2]
-  | .one, _, _, rfl, rfl => by simp [Cols.shapeEq, Cols.regs]
-  | .fix _, _, _, h, _ => h.elim
-
 theorem closedB_bind (k : Nat) (shape : TabB) (glob : Bld TabB) :
     closedB k shape glob = glob >>= fun U => closedB k shape (Pure.pure U) := by
   simp only [closedB, pure_bind]
