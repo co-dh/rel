@@ -37,6 +37,28 @@ theorem Arr.zeros_ok {t : QAtomicType} {n : USize} (ht : t.width.isSome) : ∃ y
 theorem tagCol_ok (n : USize) (s : Bool) : ∃ y, tagCol n s = .ok y :=
   posCol_ok rfl (by cases s <;> simp [Op.stepFails, Op.readsDivisor]) _ _
 
+theorem Arr.defaultRow_ok_of_ne_u1 {t : QAtomicType} (hg : t ≠ .general) (hu : t ≠ .u1) :
+    ∃ y, Arr.defaultRow t = .ok y := by
+  have ht : t.width.isSome := by cases t <;> first | rfl | exact absurd rfl hg
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.1 ht
+  have hw' : 0 < w ∧ w ≤ 8 := by cases t <;> simp [QAtomicType.width] at hw <;> omega
+  obtain ⟨b, hb, he⟩ : ∃ b : ByteArray, b.size = w * 1 ∧
+      Enc.ofAtoms t #[Eval.nullAtom t hg] hg = some (Enc.ofBytes w b) := by
+    refine ⟨[Eval.nullAtom t hg].foldl (fun acc a => Column.pushBits acc (Column.bitsOf a) w)
+      (ByteArray.emptyWithCapacity (1 * w)), ?_, ?_⟩
+    · rw [(Verify.foldl_pushBits Column.bitsOf w hw'.2 _ _).1]; simp [ByteArray.emptyWithCapacity, ByteArray.empty]
+    · cases t
+      case general => exact absurd rfl hg
+      case u1 => exact absurd rfl hu
+      all_goals (cases hw; simp [Enc.ofAtoms, Eval.nullAtom, QAtom.type, QAtomicType.width])
+  have hwf : Enc.WF t 1 (Enc.ofBytes w b) := by
+    have := foRBytes_wf t ⟨hu, ht⟩ b (n := 1) (by simp [hw, hb])
+    simpa [hw, Enc.ofBytes] using this
+  obtain ⟨p, hp⟩ := Option.isSome_iff_exists.1 (Enc.wf?_isSome hwf (fun _ _ _ h => absurd h hu))
+  unfold Arr.defaultRow
+  simp only [dif_pos hg, he, Arr.of, hp, dif_pos (ofBytes_plain w hw' b)]
+  exact ⟨_, rfl⟩
+
 end Rel
 
 namespace Rel.Lang.Plan
