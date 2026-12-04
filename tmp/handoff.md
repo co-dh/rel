@@ -6,13 +6,8 @@
 - WIP commit after it (does NOT build): `except_bind_congr`, `compExpand_pos_eq`, `keep_pos_eq`,
   `compBlocks_pos_eq`, `compWith_pos_eq`, one lemma per `Tab.comp*` step.
 
-## Failing
-- `CellsMapBody.lean:78:16: error: (kernel) deterministic timeout` in `compBlocks_pos_eq`
-  (elaboration passes; the kernel times out, probably on the `split` over `if 2 ^ 63 ≤ nb` or the defeq of the
-  `Array.foldlM` bodies). Try `congr 1`/`funext` per bind instead of `except_bind_congr` with `simp only`, or
-  `rw [show Tab.keep .. = Tab.keep .. from keep_pos_eq hp]` per occurrence; or avoid compWith_pos_eq entirely by
-  stating what `compWithB_builds` (PlanSpecBlocks 3918) needs about `Arr.pos T` directly.
-- Each lean check of the file takes ~2 min (import load + the timeout).
+- Fixed (agent-a53b8185d79ee1c6a): all pos_eq lemmas through `compWith_pos_eq` kernel-check; the timeout was the
+  `split` on `if 2 ^ 63 ≤ nb`, replaced by `compBlock_pos_eq` + `simp only [Tab.compBlocks, compBlock_pos_eq R hp]`.
 
 ## Left
 - Piece 32 main proof `cellsMapBody_builds` (statement verbatim at

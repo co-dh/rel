@@ -75,17 +75,18 @@ private theorem keep_pos_eq {A : Obj} {T : USize} {p : Arr .i64 T} {v : Vals A T
   unfold Tab.keep
   exact except_bind_congr _ fun (M, sel) => by simp only [heq]
 
+private theorem compBlock_pos_eq {A B : Obj} {T : USize} {p : Arr .i64 T} {v : Vals A T}
+    (R : Tab A B) (hp : Arr.pos T = .ok p) (c j) :
+    Tab.compBlock (⟨T, p, v⟩ : Tab .long A) R c j =
+      Tab.compBlock (⟨T, (⟨.pos, trivial, rfl⟩ : Arr .i64 T), v⟩ : Tab .long A) R c j := by
+  simp only [Tab.compBlock, keep_pos_eq hp]
+
 private theorem compBlocks_pos_eq {A B : Obj} {T : USize} {p : Arr .i64 T} {v : Vals A T}
     (R : Tab A B) (hp : Arr.pos T = .ok p) (nb bid) :
     Tab.compBlocks (⟨T, p, v⟩ : Tab .long A) R nb bid =
       Tab.compBlocks (⟨T, (⟨.pos, trivial, rfl⟩ : Arr .i64 T), v⟩ : Tab .long A) R nb bid := by
-  unfold Tab.compBlocks
-  split
-  · rfl
-  · refine except_bind_congr _ fun c => ?_
-    dsimp only
-    unfold Tab.compBlock
-    exact except_bind_congr _ fun mask => by simp only [keep_pos_eq hp]
+  -- rewrite only the `compBlock` calls: `split` on `2 ^ 63 ≤ nb` timed out in the kernel
+  simp only [Tab.compBlocks, compBlock_pos_eq R hp]
 
 private theorem compWith_pos_eq {A B : Obj} (bound : Nat) {T : USize} {p : Arr .i64 T} {v : Vals A T}
     (R : Tab A B) (hp : Arr.pos T = .ok p) :
