@@ -515,8 +515,8 @@ theorem Runs.tryCatch {α : Type} {Q : α → Prop} {b : Bld α} (h : BErr → B
 
 /-- **`compSelB` runs** on two tables whose middle sides are sides of one `B`, answering `R`'s key and `S`'s value
     shape: both branches of its `iteT` (`compBitsB`, `compGroupsT`) run. -/
-theorem Runs.compSelB {B : Obj} {R S : TabB} (hR : ColsOf B R.val) (hS : ColsOf B S.key) {bits : Nat}
-    (hb : bits < 2 ^ 32) :
+theorem Runs.compSelB {A B C : Obj} {R S : TabB} (hRk : ColsOf A R.key) (hR : ColsOf B R.val)
+    (hS : ColsOf B S.key) (hSv : ColsOf C S.val) {bits : Nat} (hb : bits < 2 ^ 32) :
     Runs I (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val) (compSelB bits R S) := by
   rw [compSelB_eq]
   refine (Runs.funT (Q := fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val)
@@ -538,8 +538,8 @@ theorem Runs.compSelB {B : Obj} {R S : TabB} (hR : ColsOf B R.val) (hS : ColsOf 
       Runs.bitsWinB hb _ _ _ _)).bind fun c _ => ?_
     refine (Runs.iteT_of_block (BranchRuns.block (BranchRuns.compBitsB hR1 hS1) c)
       (BranchRuns.block (BranchRuns.compGroupsT (I := I) (fun R' S' y h1 h2 h3 h4 =>
-        Runs.compFromWithB (ColsOf.shape _ (ColsOf.shape _ hR a2 ▸ hR1) rfl) (ColsOf.shape B hR1 h2)
-          (ColsOf.shape B hS1 h3) (ColsOf.shape _ hS1 rfl) _ y |>.mono fun U ⟨u1, u2⟩ => ⟨u1, u2⟩)
+        Runs.compFromWithB (ColsOf.shape A (ColsOf.shape A hRk a1) h1) (ColsOf.shape B hR1 h2)
+          (ColsOf.shape B hS1 h3) (ColsOf.shape C (ColsOf.shape C hSv a4) h4) _ y)
         (fun m R' S' y hR hS hy => Typed.compFromWithB hR hS hy)
         (fun R' S' y n fg U s' h => Pushes.ns (Pushes.compFromWithB _ R' S' y) h)) c)).mono
       fun U ⟨u1, u2⟩ => ⟨u1.trans a1, u2.trans a4⟩
@@ -548,13 +548,14 @@ theorem Runs.compSelB {B : Obj} {R S : TabB} (hR : ColsOf B R.val) (hS : ColsOf 
       fun _ _ => trivial
 
 /-- **`compTB` of a closed `S` runs** where `s {}` runs, answering a table of `R`'s key shape and `S`'s value side. -/
-theorem Runs.compTB_closed {B C : Obj} {R : TabB} {s : Dom → Bld TabB} (hR : ColsOf B R.val)
-    (hs : Runs I (fun S => ColsOf B S.key ∧ ColsOf C S.val) (s {})) (ran : Option (Nat × Cols)) :
-    Runs I (fun U => Cols.shape U.key = Cols.shape R.key ∧ ColsOf C U.val) (compTB R s false ran) := by
+theorem Runs.compTB_closed {A B C : Obj} {R : TabB} {s : Dom → Bld TabB} (hRk : ColsOf A R.key)
+    (hR : ColsOf B R.val) (hs : Runs I (fun S => ColsOf B S.key ∧ ColsOf C S.val) (s {}))
+    (ran : Option (Nat × Cols)) :
+    Runs I (fun U => ColsOf A U.key ∧ ColsOf C U.val) (compTB R s false ran) := by
   unfold compTB
   simp only [Bool.false_eq_true, if_false]
   exact (Runs.tryCatch _ hs).bind fun S ⟨hk, hv⟩ =>
-    (Runs.compSelB hR hk (by decide)).mono fun U ⟨u1, u2⟩ => ⟨u1, ColsOf.shape _ hv u2⟩
+    (Runs.compSelB hRk hR hk hv (by decide)).mono fun U ⟨u1, u2⟩ => ⟨ColsOf.shape _ hRk u1, ColsOf.shape _ hv u2⟩
 
 /-- **A fold's round body `foldElse` runs** on tables of the shapes of the state `R0`, `Q0`, `O0`, answering as many
     registers as the state has, where its `step` runs on an accumulator and an element of the state's sides. -/
