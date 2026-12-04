@@ -10,8 +10,7 @@ public import Rel.Kernel.Scan
 /-! CSV both ways, the model of the IO exports `qlean_csv_read` and `qlean_csv_write` (IO design C): `csvWords` reads
 a file's bytes into each declared column's raw words, `csvText` writes them. One dialect, RFC 4180 and strict (C.2);
 one text form per atom (C.3); one error shape (C.4). Every function recurses structurally over `List UInt8` or uses
-fuel, so `decide +kernel` evaluates the case table (`Rel.Kernel.Db.CsvTest`); `Rel.KernelSpec.Csv` proves
-`csvWords ∘ csvText` the identity on every input the writer accepts.
+fuel, so `decide +kernel` evaluates the case table (`Rel.Kernel.Db.CsvTest`).
 
 A word is the atom's raw word as `Enc.raw` reads it: a `w`-byte element as its `8 * w` bits zero-extended; `date` is
 `i32` days and `datetime` `i64` nanoseconds since 1970-01-01 (owner, question F.3: N). -/

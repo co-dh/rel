@@ -7,8 +7,7 @@ module
 
 The own-format column file both ways: `ownWrite` writes a column's parts under a header, `ownMap` maps the file and
 answers them in place. Each is one `@[extern]` def whose body is its specification over the file's bytes, `ownImage`
-and `ownParse`, the layout `crate/src/own.rs` documents; `Rel.KernelSpec.Own` proves `ownParse ∘ ownImage` the
-identity on every column the writer accepts. -/
+and `ownParse`, the layout `crate/src/own.rs` documents. -/
 
 
 namespace Rel.Db

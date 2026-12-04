@@ -1795,7 +1795,7 @@ theorem Prim.den_dom_congr {r : Prim} (hr : (r.sym == domRow.sym) = true) {A B C
       · rw [dif_neg hc, dif_neg hc]
     · rw [dif_neg hh, dif_neg hh]
 
-/-- **`hylo`'s body is local along its children** (`Hylo.Local`): where `X` and `Y` agree at the children
+/-- **`hylo`'s body is local along its children**: where `X` and `Y` agree at the children
     `t.kids k A` reaches from `a`, `t` reads the same at `a` under either bound to `k`. -/
 theorem Tm.den_local (k : Nat) {A B : Obj} (ρ : Val) (X Y : Core.Rel (Obj.El A) (Obj.El B)) : ∀ {C D : Obj} (t : Tm C D) (c : Tm C A),
     t.kids k A = some c → ∀ a, (∀ a', c.den ρ a a' → ∀ b, (X a' b ↔ Y a' b)) →
