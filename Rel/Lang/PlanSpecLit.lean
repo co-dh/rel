@@ -264,7 +264,7 @@ private theorem colsOf_builds_literal {s : Side} {vs : LiteralFiles} {fg : Array
           | some vb =>
             rw [hb] at hl
             cases hl
-            simp only [bind_assoc, pure_bind]
+            simp only [HOrElse.hOrElse, OrElse.orElse, Option.orElse_some, bind_assoc, pure_bind]
             refine colsOf_builds_literal b _ hf hb fun fs R er hfs hrs => ?_
             refine hk _ R er ⟨_, _, _, _, fs, rfl, hfs⟩ ?_
             simp only [Cols.regs, List.append_nil]
