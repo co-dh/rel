@@ -1,6 +1,7 @@
 module
 
 public import Rel.Lang.PlanSound
+public import Rel.Lang.RowB.ToNonEmptyB
 
 @[expose] public section
 
@@ -187,24 +188,25 @@ private theorem typedToNonEmpty {m : Nat} (n : Nat) (X : Cols) :
     (fun n X _ => pushesNonEmptyBody n X)).mono fun _ _ => trivial
 
 
-/-- `rowSound_copyArray` for a row whose recipe `bld E` builds `GenK.ofVals g` on the domain in demand: its `Grows` and
-    `Typed` at every object, and the builder lemma of `bld E` at `C E ⟶ T E`. -/
-private theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj}
-    {g : {E : Obj} → {n : USize} → Vals (C E) n → Except String (Tab (C E) (T E))}
-    {bld : Obj → Nat → Cols → Bld TabB} (hs : r.sym = s)
-    (hr : rowGens.lookup s = some (fun os _ =>
-      some ⟨C (os.getD 0 .long), T (os.getD 0 .long), GenK.ofVals _ _ g⟩))
+/-- `rowSound_copyArray` for a row whose recipe `bld E F` builds `GenK.ofVals g` on the domain in demand, its objects
+    `C E F ⟶ T E F` (a row of one object ignores `F`): its `Grows` and `Typed` at every object, and the builder lemma of
+    `bld E F`. -/
+theorem rowSound_ofVals {r : Prim} {s : String} {C T : Obj → Obj → Obj}
+    {g : {E F : Obj} → {n : USize} → Vals (C E F) n → Except String (Tab (C E F) (T E F))}
+    {bld : Obj → Obj → Nat → Cols → Bld TabB} (hs : r.sym = s)
+    (hr : rowGens.lookup s = some (fun os _ => some ⟨C (os.getD 0 .long) (os.getD 1 .long),
+      T (os.getD 0 .long) (os.getD 1 .long), GenK.ofVals _ _ g⟩))
     (ht : rowArity s = 0) (hOK : RowOK s)
-    (hwf : ∀ {E n} {v : Vals (C E) n} {U}, g v = .ok U → Vals.WF v → U.WF)
+    (hwf : ∀ {E F n} {v : Vals (C E F) n} {U}, g v = .ok U → Vals.WF v → U.WF)
     (hG : ∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs))
     (hT : ∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs))
-    (hb : ∀ σ D E xs, argB σ D (C E) (T E) (.prim r) xs = known r.sym D.dom >>= fun p => bld E p.1 p.2)
-    (hB : ∀ {Γ E nv} {v : Vals (C E) nv} {U cs n fg rs kk out}, g v = .ok U → ColsOf (C E) cs →
+    (hb : ∀ σ D E F xs, argB σ D (C E F) (T E F) (.prim r) xs = known r.sym D.dom >>= fun p => bld E F p.1 p.2)
+    (hB : ∀ {Γ E F nv} {v : Vals (C E F) nv} {U cs n fg rs kk out}, g v = .ok U → ColsOf (C E F) cs →
       rs[n]? = some (.size nv) → (Cols.regs cs).mapM (fun i => rs[i]?) = some v.regVals → Ordered fg.1 →
       (∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) →
-        GExt (Slots.Ok Γ) fg fg2 → Ordered fg2.1 → ColsOf (C E) W.key → ColsOf (T E) W.val →
+        GExt (Slots.Ok Γ) fg fg2 → Ordered fg2.1 → ColsOf (C E F) W.key → ColsOf (T E F) W.val →
         TabHolds W U (rs ++ ys) → ∃ fg', Builds abiOf (Slots.Ok Γ) fg2 fg' (kk W) (rs ++ ys) out) →
-      ∃ fg', Builds abiOf (Slots.Ok Γ) fg fg' (bld E n cs >>= kk) rs out) : RowSound r := by
+      ∃ fg', Builds abiOf (Slots.Ok Γ) fg fg' (bld E F n cs >>= kk) rs out) : RowSound r := by
   intro A B xs _
   refine ⟨fun Γ _ σ _ => ⟨fun D => hG Γ σ D A B xs, fun m D => hT m σ D A B xs⟩,
     fun _ _ K => if xs.isEmpty then (primGen r A B []).runE K else .error "unexpected relation arguments", ?_⟩
@@ -324,9 +326,9 @@ theorem rowSound_uncons {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize)
   have hs : r.sym = "uncons" := by grind
   obtain ⟨hG, hT, hb⟩ := argB_uncons h (.inl ⟨rfl, rfl⟩)
   intro A B xs hx
-  exact rowSound_ofVals (C := Obj.arr) (T := fun E => .prod E (.arr E)) (g := Tab.uncons)
-    (bld := fun E n X => unconsB E true n X) hs rfl rfl rowOK_uncons Tab.uncons_wf hG hT
-    (fun σ D E xs => hb σ D E _ xs) (fun hU hcs hn hx hfo hkk => unconsB_builds h63 hU hcs hn hx hfo hkk) xs hx
+  exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .prod E (.arr E)) (g := Tab.uncons)
+    (bld := fun E _ n X => unconsB E true n X) hs rfl rfl rowOK_uncons Tab.uncons_wf hG hT
+    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs hn hx hfo hkk => unconsB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 theorem rowSound_unsnoc {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
     (h : kernRows.lookup r.sym = some (``Tab.unsnoc, es)) : RowSound r := by
@@ -335,8 +337,46 @@ theorem rowSound_unsnoc {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize)
   have hs : r.sym = "unsnoc" := by grind
   obtain ⟨hG, hT, hb⟩ := argB_uncons h (.inr ⟨rfl, rfl⟩)
   intro A B xs hx
-  exact rowSound_ofVals (C := Obj.arr) (T := fun E => .prod (.arr E) E) (g := Tab.unsnoc)
-    (bld := fun E n X => unconsB E false n X) hs rfl rfl rowOK_unsnoc Tab.unsnoc_wf hG hT
-    (fun σ D E xs => hb σ D E _ xs) (fun hU hcs hn hx hfo hkk => unsnocB_builds h63 hU hcs hn hx hfo hkk) xs hx
+  exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .prod (.arr E) E) (g := Tab.unsnoc)
+    (bld := fun E _ n X => unconsB E false n X) hs rfl rfl rowOK_unsnoc Tab.unsnoc_wf hG hT
+    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs hn hx hfo hkk => unsnocB_builds h63 hU hcs hn hx hfo hkk) xs hx
+
+/-! ## `toNonEmpty` (`Tab.toNonEmpty`, `toNonEmptyB`) -/
+
+private theorem growsToNonEmpty {I} [FunsClosed I] (n : Nat) (X : Cols) : Grows I (toNonEmptyB n X) := by
+  change Grows I (funV n X [] fun n X _ => nonEmptyBody n X)
+  exact Grows.funV fun n X _ => growsToNonEmptyBody n X
+
+/-- The `toNonEmpty` arm of `rowB`: `toNonEmptyB` at an array source, else a throw. -/
+private theorem argB_toNonEmpty {r : Prim} {es : List Lean.Expr}
+    (h : kernRows.lookup r.sym = some (``Tab.toNonEmpty, es)) :
+    (∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs)) ∧
+    (∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs)) ∧
+    ∀ σ D E B xs, argB σ D (.arr E) B (.prim r) xs = known r.sym D.dom >>= fun p => toNonEmptyB p.1 p.2 := by
+  refine ⟨fun Γ σ D A B xs => ?_, fun m σ D A B xs => ?_, fun σ D E B xs => ?_⟩ <;>
+    rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
+  all_goals first
+    | (split
+       · cases D.dom
+         · exact Grows.throw _
+         · exact (Grows.pure _).bind fun p => growsToNonEmpty p.1 p.2
+       · exact Grows.throw _)
+    | (split
+       · cases D.dom
+         · exact Typed.throw _
+         · exact (Typed.pure (Q := fun _ => True) trivial).bind fun p _ => typedToNonEmpty p.1 p.2
+       · exact Typed.throw _)
+    | skip
+
+theorem rowSound_toNonEmpty {r : Prim} {es : List Lean.Expr} (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h : kernRows.lookup r.sym = some (``Tab.toNonEmpty, es)) : RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "toNonEmpty" := by grind
+  obtain ⟨hG, hT, hb⟩ := argB_toNonEmpty h
+  intro A B xs hx
+  exact rowSound_ofVals (C := fun E _ => .arr E) (T := fun E _ => .nonEmpty E) (g := Tab.toNonEmpty)
+    (bld := fun _ _ n X => toNonEmptyB n X) hs rfl rfl rowOK_toNonEmpty Tab.toNonEmpty_wf hG hT
+    (fun σ D E _ xs => hb σ D E _ xs) (fun hU hcs hn hx hfo hkk => toNonEmptyB_builds h63 hU hcs hn hx hfo hkk) xs hx
 
 end Rel.Lang.Plan
