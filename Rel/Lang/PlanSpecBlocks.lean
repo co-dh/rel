@@ -742,23 +742,33 @@ theorem Typed.compBlocksBody {m : Nat} {Us : List TabB} (hU : AllGe m (Us.flatMa
     · exact g _ (by simp) a hTa
     · exact g _ (by simp) a hTa
 
+/-- What a branch or function body may promise of a side's columns: they are columns of `A` (`ColsOf`, which leaves
+    paths free) and the promise survives a rebuild of equal shape. `ColsOf A` itself, and equal shape to fixed columns. -/
+def ColsPred (A : Obj) (Q : Cols → Prop) : Prop :=
+  (∀ x, Q x → ColsOf A x) ∧ ∀ x y, Q x → Cols.shape y = Cols.shape x → Q y
+
+theorem ColsPred.colsOf (A : Obj) : ColsPred A (ColsOf A) := ⟨fun _ h => h, fun _ _ h s => ColsOf.shape A h s⟩
+
+theorem ColsPred.shape {A : Obj} {K : Cols} (hK : ColsOf A K) : ColsPred A (fun c => Cols.shape c = Cols.shape K) :=
+  ⟨fun _ s => ColsOf.shape A hK s, fun _ _ h s => s.trans h⟩
+
 /-- **`funT_builds` for a body that builds a table**: the parameters `Ts` read `pv` in `rs`, the body on the parameter
-    tables `Us` builds (in continuation form) a table of the shapes `K`, `V` holding `Y`, and `Typed` types what it
-    closes over; `kk` continues on a table of those shapes holding `Y`. -/
-theorem funTab_builds {A C : Obj} {Ts Us : List TabB} {b : List TabB → Bld TabB} {K V : Cols} {Y : Tab A C}
+    tables `Us` builds (in continuation form) a table whose sides satisfy `Pk`, `Pv` holding `Y`, and `Typed` types
+    what it closes over; `kk` continues on such a table holding `Y`. -/
+theorem funTab_builds {A C : Obj} {Pk Pv : Cols → Prop} {Ts Us : List TabB} {b : List TabB → Bld TabB} {Y : Tab A C}
     {fg : Array Fun × Array Fun} {rs pv out : Array Val} {kk : TabB → Bld (Array Nat)}
-    (hK : ColsOf A K) (hV : ColsOf C V)
+    (hK : ColsPred A Pk) (hV : ColsPred C Pv)
     (ha : ∀ who, (Ts.flatMap TabB.regs).toArray.mapM (reg rs who) = .ok pv)
     (hUs : tabsAt Ts (List.range' rs.size (Ts.flatMap TabB.regs).length) = Pure.pure (Us, []))
     (hfo : Ordered fg.1) (hb : ∀ Ts', Grows I (b Ts')) (hT : Typed rs.size (fun _ => True) (b Us))
     (hB : ∀ (kt : TabB → Bld (Array Nat)) (ot : Array Val), (∀ (fg2 : Array Fun × Array Fun) (W : TabB)
-      (Rn : Array Val), Extends (rs ++ pv) Rn → Cols.shape W.key = Cols.shape K → Cols.shape W.val = Cols.shape V →
+      (Rn : Array Val), Extends (rs ++ pv) Rn → Pk W.key → Pv W.val →
       TabHolds W Y Rn → Builds abiOf I fg2 fg2 (kt W) Rn ot) → ∃ fg', Builds abiOf I fg fg' (b Us >>= kt) (rs ++ pv) ot)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
-      Ordered fg2.1 → Cols.shape W.key = Cols.shape K → Cols.shape W.val = Cols.shape V →
+      Ordered fg2.1 → Pk W.key → Pv W.val →
       TabHolds W Y (rs ++ ys) → ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (funT Ts b >>= kk) rs out := by
-  let P : TabB → Prop := fun W => Cols.shape W.key = Cols.shape K ∧ Cols.shape W.val = Cols.shape V
+  let P : TabB → Prop := fun W => Pk W.key ∧ Pv W.val
   let o : Array Val := (tabVals Y).toArray
   obtain ⟨fg1, hB'⟩ := hB (answerRegs P) o fun fg2 W Rn _ hsk hsv hW =>
     Builds.answerRegs (P := P) ⟨hsk, hsv⟩ (tabsRegs_eq _) fun _ => by simpa [o] using reads_of hW
@@ -766,14 +776,16 @@ theorem funTab_builds {A C : Obj} {Ts Us : List TabB} {b : List TabB → Bld Tab
   obtain ⟨ctys, hcl⟩ := Typed.cloTys (fg := fg) (fg1 := fg1) (k := (Ts.flatMap TabB.regs).length) (rs := rs) hT
   refine funT_builds (P := P) (Us := Us) (ctys := ctys) (o := o) (tabsRegs_eq Ts) ha hUs (hB1 #[]) hfo hb
     (fun U body xs R rtys h _ hR hy is => hcl U body _ R rtys h hR hy is) ?_
-  intro U' ⟨hsk', hsv'⟩ fg2 Rr V' ys he hf ho' hRr hV'
+  intro U' ⟨hpk, hpv⟩ fg2 Rr V' ys he hf ho' hRr hV'
+  have hsk' := hK.1 _ hpk
+  have hsv' := hV.1 _ hpv
   obtain ⟨AU, YU, u1, -, -, u4⟩ := tab_spec U'
   rw [tabsRegs_eq] at u1
   obtain rfl := (pure_inj u1).symm
   have hl : Rr.toList.length = ([U'].flatMap TabB.regs).length := by
     have h1 := mapM_ok_size (hRr "")
     simp only [o, List.size_toArray] at h1
-    simp [h1, TabB.regs_length (ColsOf.shape A hK hsk') (ColsOf.shape C hV hsv') Y]
+    simp [h1, TabB.regs_length hsk' hsv' Y]
   obtain ⟨V'', f1, f2, -, f4, f5⟩ := u4 Rr.toList [] hl
   rw [List.append_nil] at f1
   obtain rfl : V' = V'' := by
@@ -785,7 +797,7 @@ theorem funTab_builds {A C : Obj} {Ts Us : List TabB} {b : List TabB → Bld Tab
   rw [← f2'] at hread
   obtain ⟨e1', he1⟩ := he
   exact hkk fg2 V' ys ⟨a1 ++ e1', by rw [he1, ha1, Array.append_assoc]⟩ (hb1.trans (GExt.funs ⟨e1', he1⟩ hf)) ho'
-    (f4.trans hsk') (f5.trans hsv') (by simpa [o] using hread)
+    (hK.2 _ _ hpk f4) (hV.2 _ _ hpv f5) (by simpa [o] using hread)
 
 /-- `Typed.funBOf` for a body that is never spliced: the `apply` reads `args` (any registers, also below `m`) and the
     closure, each typed by the function's parameter, so `args` need not be above `m`, and it types every `D ⊆ args`. -/
@@ -1034,19 +1046,20 @@ theorem tabsAt_range (Ts : List TabB) (s : Nat) (rest : List Nat) : ∃ Us,
     · rw [List.flatMap_append, e3, hl, ← List.range'_append_1]; simp [hV]
 
 /-- `funTab_builds` at no parameter tables: an `iteT` branch's `funT []`. -/
-theorem funTab0_builds {A C : Obj} {b : List TabB → Bld TabB} {K V : Cols} {Y : Tab A C}
+theorem funTab0_builds {A C : Obj} {b : List TabB → Bld TabB} {Y : Tab A C}
     {fg : Array Fun × Array Fun} {rs out : Array Val} {kk : TabB → Bld (Array Nat)}
-    (hK : ColsOf A K) (hV : ColsOf C V) (hfo : Ordered fg.1) (hb : ∀ Ts', Grows I (b Ts'))
+    (hfo : Ordered fg.1) (hb : ∀ Ts', Grows I (b Ts'))
     (hT : Typed rs.size (fun _ => True) (b []))
     (hB : ∀ (kt : TabB → Bld (Array Nat)) (ot : Array Val), (∀ (fg2 : Array Fun × Array Fun) (W : TabB)
-      (Rn : Array Val), Extends rs Rn → Cols.shape W.key = Cols.shape K → Cols.shape W.val = Cols.shape V →
+      (Rn : Array Val), Extends rs Rn → ColsOf A W.key → ColsOf C W.val →
       TabHolds W Y Rn → Builds abiOf I fg2 fg2 (kt W) Rn ot) → ∃ fg', Builds abiOf I fg fg' (b [] >>= kt) rs ot)
     (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (ys : Array Val), (∃ e, fg2.1 = fg.1 ++ e) → GExt I fg fg2 →
-      Ordered fg2.1 → Cols.shape W.key = Cols.shape K → Cols.shape W.val = Cols.shape V →
+      Ordered fg2.1 → ColsOf A W.key → ColsOf C W.val →
       TabHolds W Y (rs ++ ys) → ∃ fg', Builds abiOf I fg2 fg' (kk W) (rs ++ ys) out) :
     ∃ fg', Builds abiOf I fg fg' (funT [] b >>= kk) rs out := by
   have e : rs ++ (#[] : Array Val) = rs := Array.append_empty
-  exact funTab_builds (Us := []) (pv := #[]) hK hV (fun _ => by simp; rfl) rfl hfo hb hT (by simp only [e]; exact hB) hkk
+  exact funTab_builds (Us := []) (pv := #[]) (.colsOf A) (.colsOf C) (fun _ => by simp; rfl) rfl hfo hb hT
+    (by simp only [e]; exact hB) hkk
 
 /-- **G2**: the loop branch of `compBlocksBody`'s `iteT` (on the pseudo-table `C`, the sides `R`, `S` and a block `A0` of
     their shapes) runs. At one block it is the untaken branch, which `ite` builds all the same; `compFromWithB_builds`
@@ -1099,12 +1112,13 @@ theorem compBlocksBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 
     exact ⟨fg5, hkk fg5 U (R4 ++ ys) (fun h => get_app (hE4 h)) hUk hUv hU⟩
   -- the `then` branch `pure A0`, block 0 (`funT []` of it)
   have ht : ∀ (kt : TabB → Bld (Array Nat)) (ot : Array Val), (∀ (fg5 : Array Fun × Array Fun) (U : TabB)
-      (Rn : Array Val), Extends R4 Rn → Cols.shape U.key = Cols.shape R1.key → Cols.shape U.val = Cols.shape S1.val →
+      (Rn : Array Val), Extends R4 Rn → ColsOf A U.key → ColsOf C U.val →
       U.regs.mapM (fun i => Rn[i]?) = some (.size X0.n :: (X0.key.regVals ++ X0.val.regVals)) →
       Builds abiOf I fg5 fg5 (kt U) Rn ot) →
       ∃ fg', Builds abiOf I fg2 fg' (funT [] (fun _ => Pure.pure W) >>= kt) R4 ot := fun kt ot hc' =>
-    funTab0_builds (Y := X0) hRk hSv ho3 (fun _ => Grows.pure _) (Typed.pure trivial)
-      (fun kt' ot' h' => ⟨fg2, by rw [pure_bind]; exact h' fg2 W R4 (fun h => h) hWk hWv hW4⟩)
+    funTab0_builds (Y := X0) ho3 (fun _ => Grows.pure _) (Typed.pure trivial)
+      (fun kt' ot' h' => ⟨fg2, by rw [pure_bind]; exact h' fg2 W R4 (fun h => h) (ColsOf.shape A hRk hWk)
+        (ColsOf.shape C hSv hWv) hW4⟩)
       fun fg5 U ys _ _ _ s1 s2 h => ⟨fg5, hc' fg5 U (R4 ++ ys) (fun h => get_app h) s1 s2 h⟩
   by_cases h1' : nb.toNat = 1
   · have hn1 : nb = 1 := USize.toNat_inj.1 (by simpa using h1')
@@ -1122,7 +1136,7 @@ theorem compBlocksBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 
     obtain ⟨js, xs, r, hr, -, -⟩ := hat #[]
     refine iteT_false_builds (T := Yf) hRk hSv hd' hr ⟨hf1, hg1⟩ (fun kt ot hc' => ?_) (hkk' rfl)
     -- the `else` branch: `funT []` of the loop function's `funT` over `[A0, C, R, S]`
-    refine funTab0_builds (Y := Yf) hRk hSv hot (fun _ => Grows.funT fun Us => Grows.compLoopBody Us)
+    refine funTab0_builds (Y := Yf) hot (fun _ => Grows.funT fun Us => Grows.compLoopBody Us)
       ((Typed.funTNS (fun Us hU => (Typed.compLoopBody hU).mono fun _ _ => trivial) compLoopBody_ns).mono
         fun _ _ => trivial) (fun kt' ot' h' => ?_)
       fun fg5 U ys _ _ _ s1 s2 h => ⟨fg5, hc' fg5 U (R4 ++ ys) (fun h => get_app h) s1 s2 h⟩
@@ -1162,12 +1176,12 @@ theorem compBlocksBody_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 
     have hU2' : [n2, e2].mapM (fun i => (R4 ++ (tabVals X0 ++ ([.size nb, Reg.put ce] ++
         (tabVals R ++ tabVals S))).toArray)[i]?) = some [.size nb, Reg.put ce] := hU2
     obtain ⟨hcn', hU2''⟩ := mapM_get_cons hU2'
-    refine funTab_builds (K := R1.key) (V := S1.val) hRk hSv (fun _ => reads_of hpv) hUs hot
+    refine funTab_builds (.colsOf A) (.colsOf C) (fun _ => reads_of hpv) hUs hot
       (fun Ts => Grows.compLoopBody Ts) ((Typed.compLoopBody hge).mono fun _ _ => trivial) (fun kt2 ot2 h2' => ?_)
       fun fg6 U ys _ _ _ s1 s2 h => ⟨fg6, h' fg6 U (R4 ++ ys) (fun h => get_app h) s1 s2 h⟩
     exact compLoopBody_builds hc h63 A B C hP hRW hSW (Tab.compBlock_wf h0 hRW hSW) hA1k hA1v (ColsOf.shape A hRk s3k) (ColsOf.shape B hRv s3v)
       (ColsOf.shape B hSk s4k) (ColsOf.shape C hSv s4v) hU1 hU3 hU4 hcn' (mapM_get_cons hU2'').1 h2 hnb hk hY hU
-      hot fun fg6 U Rn ext s1 s2 h => h2' fg6 U Rn ext (s1.trans (s1k.trans hWk)) (s2.trans (s1v.trans hWv)) h
+      hot fun fg6 U Rn ext s1 s2 h => h2' fg6 U Rn ext (ColsOf.shape A hA1k s1) (ColsOf.shape C hA1v s2) h
 
 theorem Free.clampB (n x c : Nat) : Free (Plan.clampB n x c) := by
   unfold Plan.clampB u64B
@@ -1260,7 +1274,7 @@ theorem compBlocksB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
   have hU1' : [n1, e1].mapM (fun i => (R4 ++ ([.size nv, Reg.put Y.enc] ++
       (tabVals R ++ tabVals S)).toArray)[i]?) = some [.size nv, Reg.put Y.enc] := hU1
   obtain ⟨hcn', hU1''⟩ := mapM_get_cons hU1'
-  refine funTab_builds (K := R'.key) (V := S'.val) hRk hSv (fun _ => reads_of hpv) hUs hfo
+  refine funTab_builds (.shape hRk) (.shape hSv) (fun _ => reads_of hpv) hUs hfo
     (fun Ts => Grows.compBlocksBody Ts) ((Typed.compBlocksBody hge).mono fun _ _ => trivial) (fun kt ot h' => ?_)
     fun fg2 W ys he' hf ho s1 s2 h => hkk fg2 W (R4 ++ ys) (fun h => get_app (hE4 h)) he' hf ho s1 s2 h
   exact compBlocksBody_builds hc h63 A B C hP hRW hSW (ColsOf.shape A hRk s2k) (ColsOf.shape B hRv s2v)
@@ -1778,7 +1792,7 @@ theorem compGroupsT_builds {A B C : Obj} {R : Tab A B} {S : Tab B C} {Y : Tab A 
   obtain ⟨g6, hU4⟩ := mapM_get_cons hU4
   obtain ⟨g7, hU4⟩ := mapM_get_cons hU4
   obtain ⟨g8, -⟩ := mapM_get_cons hU4
-  refine funTab_builds (K := R'.key) (V := S'.val) hRk hSv (fun _ => reads_of hpv) hUs hfo
+  refine funTab_builds (.shape hRk) (.shape hSv) (fun _ => reads_of hpv) hUs hfo
     (fun Ts => Grows.compGroupsBody hb Ts) (Typed.compGroupsBody (hT _) hge) (fun kt ot h' => ?_) hkk
   simp only [compGroupsBody, List.map_cons, List.map_nil]
   exact hB U1 U2 n3 a3 b3 f4 n4 c4 d4 w4' _ (fun h => get_app h) s1k s1v s2k s2v hU1 hU2
@@ -2140,34 +2154,50 @@ theorem Runs.funT {Ts : List TabB} {Q : TabB → Prop} {b : List TabB → Bld Ta
     simp only [pure_bind]
     exact Runs.pure ⟨U, hQ, s1, s2⟩
 
-/-- `iteFlat`'s width check holds of a branch answering a table of the shapes `ks`, `vs`; it answers that many words
-    and the count. -/
-theorem Runs.iteFlat {c : Nat} {ks vs : Cols} {b : Bld TabB}
-    (hb : Runs I (fun T => Cols.shape T.key = Cols.shape ks ∧ Cols.shape T.val = Cols.shape vs) b) :
-    Runs I (fun r => r.size = (Cols.regs (ks ++ vs)).length + 1) (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length b) := by
-  unfold Plan.iteFlat
-  refine hb.bind fun T ⟨h1, h2⟩ => ?_
-  rw [regsOf_eq, pure_bind]
+/-- `iteFlat`'s width check of a table `T` against `ks`, `vs`: as many key and value columns, as many registers. -/
+def IteFits (ks vs : Cols) (T : TabB) : Prop :=
+  T.key.length = ks.length ∧ T.val.length = vs.length ∧ (Cols.regs (T.key ++ T.val)).length = (Cols.regs (ks ++ vs)).length
+
+/-- A table of the shapes `ks`, `vs` fits them. -/
+theorem IteFits.of_shape {ks vs : Cols} {T : TabB} (h1 : Cols.shape T.key = Cols.shape ks)
+    (h2 : Cols.shape T.val = Cols.shape vs) : IteFits ks vs T := by
   have e : Cols.shape (T.key ++ T.val) = Cols.shape (ks ++ vs) := by
     simp only [Cols.shape_eq_map, List.map_append] at h1 h2 ⊢; rw [h1, h2]
-  have hk : T.key.length = ks.length := by
-    simpa using congrArg List.length ((Cols.shape_eq_map _).symm.trans (h1.trans (Cols.shape_eq_map _)))
-  have hv : T.val.length = vs.length := by
-    simpa using congrArg List.length ((Cols.shape_eq_map _).symm.trans (h2.trans (Cols.shape_eq_map _)))
-  have hw : (Cols.regs (T.key ++ T.val)).length = (Cols.regs (ks ++ vs)).length := by
-    rw [← Cols.regs_shape (T.key ++ T.val), e, Cols.regs_shape]
+  refine ⟨?_, ?_, ?_⟩
+  · simpa using congrArg List.length ((Cols.shape_eq_map _).symm.trans (h1.trans (Cols.shape_eq_map _)))
+  · simpa using congrArg List.length ((Cols.shape_eq_map _).symm.trans (h2.trans (Cols.shape_eq_map _)))
+  · rw [← Cols.regs_shape (T.key ++ T.val), e, Cols.regs_shape]
+
+/-- A table of the columns of `A`, `B` fits any `ks`, `vs` of them. -/
+theorem IteFits.of_colsOf {A B : Obj} {ks vs : Cols} {T : TabB} (hks : ColsOf A ks) (hvs : ColsOf B vs)
+    (h1 : ColsOf A T.key) (h2 : ColsOf B T.val) : IteFits ks vs T := by
+  refine ⟨by rw [ColsOf.length_eq h1, ColsOf.length_eq hks], by rw [ColsOf.length_eq h2, ColsOf.length_eq hvs], ?_⟩
+  simp only [Cols.regs_append, List.length_append, (ColsOf.shapeEq A h1 hks).2, (ColsOf.shapeEq B h2 hvs).2]
+
+/-- Fitting survives a rebuild of equal shape. -/
+theorem IteFits.shape {ks vs : Cols} {T V : TabB} (h : IteFits ks vs T) (h1 : Cols.shape V.key = Cols.shape T.key)
+    (h2 : Cols.shape V.val = Cols.shape T.val) : IteFits ks vs V :=
+  let ⟨a, b, c⟩ := IteFits.of_shape h1 h2
+  ⟨a.trans h.1, b.trans h.2.1, c.trans h.2.2⟩
+
+/-- `iteFlat`'s width check holds of a branch answering a table that fits `ks`, `vs`; it answers that many words
+    and the count. -/
+theorem Runs.iteFlat {c : Nat} {ks vs : Cols} {b : Bld TabB} (hb : Runs I (IteFits ks vs) b) :
+    Runs I (fun r => r.size = (Cols.regs (ks ++ vs)).length + 1) (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length b) := by
+  unfold Plan.iteFlat
+  refine hb.bind fun T ⟨hk, hv, hw⟩ => ?_
+  rw [regsOf_eq, pure_bind]
   split
   · exact Runs.pure (by simp [hw, Nat.add_comm])
   · rename_i h; simp [hk, hv, hw] at h
 
-/-- **`BranchRuns` of any branch** `t` that runs answering a table of the shapes `ks`, `vs` and is typed above any `m`:
+/-- **`BranchRuns` of any branch** `t` that runs answering a table fitting `ks`, `vs` and is typed above any `m`:
     `iteFlat` wraps it in `funT []`, whose `Runs.funT` and `Typed.funT` need nothing of `t`'s registers. -/
-theorem BranchRuns.of {ks vs : Cols} {t : Bld TabB}
-    (hb : Runs I (fun U => Cols.shape U.key = Cols.shape ks ∧ Cols.shape U.val = Cols.shape vs) t)
+theorem BranchRuns.of {ks vs : Cols} {t : Bld TabB} (hb : Runs I (IteFits ks vs) t)
     (ht : ∀ m, Typed m (fun _ => True) t) : BranchRuns I ks vs t := by
   intro c n fg1 pre
   obtain ⟨re, ⟨je, n', fs2, gs2, pre2⟩, hr, hg, hp, -⟩ := Runs.iteFlat (c := c)
-    ((Runs.funT (Ts := []) (fun _ _ => hb) fun m _ _ => ht m).mono fun _ ⟨_, q, v1, v2⟩ => ⟨v1.trans q.1, v2.trans q.2⟩)
+    ((Runs.funT (Ts := []) (fun _ _ => hb) fun m _ _ => ht m).mono fun _ ⟨_, q, v1, v2⟩ => q.shape v1 v2)
     (#[], n, fg1.1, fg1.2, pre)
   simp only at hp; subst hp
   obtain ⟨-, fa, -, f1, -⟩ := Typed.iteFlat (m := 0) (c := c) (ks := ks) (vs := vs)
@@ -2187,7 +2217,7 @@ theorem BranchRuns.funT {ks vs : Cols} {Ts : List TabB} {b : List TabB → Bld T
       (b Us).run (#[], n, fg.1, fg.2, fun _ => Pure.pure none) = .ok (U, s') →
       spliceable s'.1 = false) :
     BranchRuns I ks vs (funT Ts b) :=
-  BranchRuns.of ((Runs.funT hb ht).mono fun _ ⟨_, q, v1, v2⟩ => ⟨v1.trans q.1, v2.trans q.2⟩)
+  BranchRuns.of ((Runs.funT hb ht).mono fun _ ⟨_, q, v1, v2⟩ => IteFits.of_shape (v1.trans q.1) (v2.trans q.2))
     fun m => (Typed.funTNS (ht m) hns).mono fun _ _ => trivial
 
 /-- **`BranchRuns` of a `compGroupsT` branch**: its body `b` runs at every pair of tables of `R1`'s, `S1`'s shapes and
@@ -3318,7 +3348,7 @@ theorem Runs.iteT {c : Nat} {ks vs : Cols} {t e : Bld TabB}
       (∀ m, Typed m (fun _ => True) b) → Runs I (fun r => r.size = (Cols.regs (ks ++ vs)).length + 1)
         (Plan.iteFlat c ks vs (Cols.regs (ks ++ vs)).length (Plan.funT [] fun _ => b)) :=
     fun hb ht => Runs.iteFlat ((Runs.funT (Ts := []) (fun _ _ => hb) fun m _ _ => ht m).mono
-      fun _ h => hsh h fun _ q => q)
+      fun _ h => let ⟨a, b⟩ := hsh h fun _ q => q; IteFits.of_shape a b)
   exact Runs.iteT_of_block (Runs.block (hb ht htt)) (Runs.block (hb he het))
 
 theorem Runs.col1 (p : String) (t : QAtomicType) (e : Nat) : Runs I (fun r => r = e) (Plan.col1 [.atom p t e]) := by
@@ -3955,7 +3985,7 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
       ((Grows.iteFlat (I := I) (Grows.funT fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compCutBlocksB _ _ _ _) _ _ _))
         _ _ _ hr ho2 (by simp [Instr.callsB])).1
     refine iteT_false_builds (T := T) hRk hSv hd' hr ⟨h31, h32⟩ (fun kt ot hc' => ?_) hkk'
-    refine funTab0_builds (Y := T) hRk hSv hot (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compFromB _ _ _) _ _ _)
+    refine funTab0_builds (Y := T) hot (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compFromB _ _ _) _ _ _)
       ((Typed.funTNS (fun Us hU => Typed.compGroupsBody (fun _ _ _ hR hS hx =>
         (Typed.compFromB hR hS hx).mono fun _ _ => trivial) hU)
         (compGroupsBody_ns fun R S x _ _ _ _ h => Pushes.ns (Pushes.compFromB R S x) h)).mono fun _ _ => trivial)
@@ -3963,7 +3993,8 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
       fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, hc' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
     refine compGroupsT_builds hRk hRv hSk hSv (mapM_extends hE2 hR) (mapM_extends hE2 hS) (mapM_extends hE2 hx) hot
       (fun _ _ _ => Grows.compFromB _ _ _) (fun _ _ _ _ hR hS hx => (Typed.compFromB hR hS hx).mono fun _ _ => trivial)
-      ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
+      ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) (ColsOf.shape A hRk s1)
+        (ColsOf.shape C hSv s2) h⟩
     intro R1 S1 y1 y2 y3 y4 y5 y6 y7 y8 Rn _ a1 a2 a3 a4 hR1 hS1 hy kt2 ot2 hc2
     exact compFromB_builds h63 A B C (ColsOf.shape A hRk a1) (ColsOf.shape B hRv a2) (ColsOf.shape B hSk a3)
       (ColsOf.shape C hSv a4) hR1 hS1 hy hT hwn hlt hsub (hcn hC) hot
@@ -3983,7 +4014,7 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
     obtain ⟨hk, hU⟩ := hpre nb X hC
     refine iteT_true_builds (T := T) hRk hSv hd' (fun kt ot hc' => ?_)
       (fun fg1 _ _ => hre d R2.size fg1 (fun _ => Pure.pure none)) hkk'
-    refine funTab0_builds (Y := T) hRk hSv ho2
+    refine funTab0_builds (Y := T) ho2
       (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compCutBlocksB _ _ _ _) _ _ _)
       ((Typed.funTNS (fun Us hU => Typed.compGroupsBody (fun _ _ _ hR hS hx =>
         (Typed.compCutBlocksB hR hS hx).mono fun _ _ => trivial) hU)
@@ -3994,7 +4025,8 @@ theorem compFromWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 6
     refine compGroupsT_builds hRk hRv hSk hSv (mapM_extends hE2 hR) (mapM_extends hE2 hS) (mapM_extends hE2 hx) ho2
       (fun _ _ _ => Grows.compCutBlocksB _ _ _ _)
       (fun _ _ _ _ hR hS hx => (Typed.compCutBlocksB hR hS hx).mono fun _ _ => trivial)
-      ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) s1 s2 h⟩
+      ?_ fun fg5 U ys5 _ _ _ s1 s2 h => ⟨fg5, h' fg5 U (R2 ++ ys5) (fun h => get_app h) (ColsOf.shape A hRk s1)
+        (ColsOf.shape C hSv s2) h⟩
     intro R1 S1 y1 y2 y3 y4 y5 y6 y7 y8 Rn _ a1 a2 a3 a4 hR1 hS1 hy kt2 ot2 hc2
     have hR1n : Rn[R1.n]? = some (.size R.n) := (mapM_get_cons (l := Cols.regs (R1.key ++ R1.val)) hR1).1
     unfold compCutBlocksB
@@ -4046,7 +4078,7 @@ theorem compWithB_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) (
   have hC2v := ColsOf.shape C hSv s2v
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hall
   obtain ⟨hU1, hU2⟩ := mapM_split (by rw [TabB.regs_length hA1k hA1v R]) hall
-  refine funTab_builds (K := R'.key) (V := S'.val) hRk hSv (fun _ => reads_of hpv) hUs hfo
+  refine funTab_builds (.shape hRk) (.shape hSv) (fun _ => reads_of hpv) hUs hfo
     (fun Ts => Grows.compWithBody bound Ts) ((Typed.compWithBody hge).mono fun _ _ => trivial) (fun kt ot h' => ?_) hkk
   obtain ⟨⟨Nv, pv, gv, fv, Kv, cRv, cSv, wv⟩, hG, hT'⟩ := except_bind_ok hT
   obtain ⟨hz, hn, hwn, hlt⟩ := compPre_total A B C R S _ _ _ _ _ _ _ _ hG

@@ -228,7 +228,7 @@ theorem packT_tabSpecWF (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} :
   rw [hy1, hy2] at hp
   obtain rfl := Except.ok.inj hp
   unfold Plan.packT
-  refine funTab_builds (K := X'.key) (V := X'.val) (Y := (⟨X.n, y1, y2⟩ : Tab A B)) hK hV (fun _ => reads_of hpv) hUs hfo
+  refine funTab_builds (Y := (⟨X.n, y1, y2⟩ : Tab A B)) (.shape hK) (.shape hV) (fun _ => reads_of hpv) hUs hfo
     (fun Us => ?_) ?_ (fun kt ot h' => ?_) hkk
   · rcases Us with _ | ⟨T1, _ | ⟨T2, Us⟩⟩ <;> try exact Grows.throw _
     exact (Grows.packB _ _ _ _).bind fun _ => (Grows.packB _ _ _ _).bind fun _ => Grows.pure _

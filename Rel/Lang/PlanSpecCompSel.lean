@@ -388,7 +388,7 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     refine iteT_false_builds (T := T') hA1k hC2v hwn' hr ⟨h31, h32⟩ (fun kt ot hc' => ?_)
       fun fg4 U ys e4 g4 u1 u2 hu => hk' fg4 U (Rw ++ ys) (fun h => get_app (hE h)) (FExt.trans hew e4)
         (hfw.trans g4) (u1.trans s1k) (u2.trans s2v) hu
-    refine funTab0_builds (Y := T') hA1k hC2v hot
+    refine funTab0_builds (Y := T') hot
       (fun _ => Grows.compGroupsT (fun _ _ _ => Grows.compFromWithB _ _ _ _) _ _ _)
       ((Typed.funTNS (fun Us hU => Typed.compGroupsBody (fun _ _ _ hR hS hx =>
         (Typed.compFromWithB hR hS hx).mono fun _ _ => trivial) hU)
@@ -398,7 +398,8 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
     refine compGroupsT_builds hA1k hA1v hB2k hC2v (mapM_extends hE hR1) (mapM_extends hE hS1) (mapM_extends hEw hread)
       hot (fun _ _ _ => Grows.compFromWithB _ _ _ _)
       (fun _ _ _ _ hR hS hx => (Typed.compFromWithB hR hS hx).mono fun _ _ => trivial)
-      ?_ fun fg5 U ys5 _ _ _ u1 u2 hu => ⟨fg5, h' fg5 U (Rw ++ ys5) (fun h => get_app h) u1 u2 hu⟩
+      ?_ fun fg5 U ys5 _ _ _ u1 u2 hu => ⟨fg5, h' fg5 U (Rw ++ ys5) (fun h => get_app h) (ColsOf.shape A hA1k u1)
+        (ColsOf.shape C hC2v u2) hu⟩
     intro R2 S2 y1 y2 y3 y4 y5 y6 y7 y8 Rn2 _ a1 a2 a3 a4 hR2 hS2 hy2 kt2 ot2 hc2
     have hrt := BranchRuns.compGroupsT (I := I) (R1 := R2) (S1 := S2) (x := (y1, y2, y3, y4, y5, y6, y7, y8))
       (fun _ _ z c1 c2 c3 c4 => Runs.compCutBlocksB (ColsOf.shape A hA1k (c1.trans a1))
@@ -523,12 +524,13 @@ theorem compSelB_builds (hT : TagOff) (hc : CatOff) (h63 : (2 ^ 63 : USize).toNa
         (fun R S z _ _ _ _ h => Pushes.ns (Pushes.compFromWithB _ R S z) h) win Q6.size fg1 (fun _ => Pure.pure none))
       fun fg4 U ys4 e4 g4 u1 u2 hu => hk' fg4 U (Q6 ++ ys4) (fun h => get_app (m6 (X5' h))) (FExt.trans he5 e4)
         (hf5.trans g4) (u1.trans s1k) (u2.trans s2v) hu
-    refine funTab0_builds (Y := T') hA1k hC2v ho5 (fun _ => Grows.compBitsB _ _)
+    refine funTab0_builds (Y := T') ho5 (fun _ => Grows.compBitsB _ _)
       (Typed.compBitsB.mono fun _ _ => trivial) (fun kt' ot' h' => ?_)
       fun fg7 U ys7 _ _ _ u1 u2 hu => ⟨fg7, hc' fg7 U (Q6 ++ ys7) (fun h => get_app h) u1 u2 hu⟩
     exact compBitsB_builds hT h63 hA1k hA1v hB2k hC2v (mapM_extends (fun h => m6 (X5' h)) hR1)
       (mapM_extends (fun h => m6 (X5' h)) hS1) hcb hbp ho5
-      fun fg7 W ys7 _ _ _ u1 u2 hu => ⟨fg7, h' fg7 W (Q6 ++ ys7) (fun h => get_app h) u1 u2 hu⟩
+      fun fg7 W ys7 _ _ _ u1 u2 hu => ⟨fg7, h' fg7 W (Q6 ++ ys7) (fun h => get_app h) (ColsOf.shape A hA1k u1)
+        (ColsOf.shape C hC2v u2) hu⟩
   rw [if_neg hwn2] at hm
   obtain ⟨t, ht, hm⟩ := except_bind_ok hm
   obtain rfl := Except.ok.inj hm

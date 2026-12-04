@@ -63,7 +63,7 @@ theorem funT4_builds {A C : Obj} {Y : Tab A C} {K V : Cols} {nm : String}
   have hge : ∀ U ∈ [U1, U2, U3, U4], AllGe rs.size U.regs := fun U hU a ha => by
     have : a ∈ [U1, U2, U3, U4].flatMap TabB.regs := List.mem_flatMap.2 ⟨U, hU, ha⟩
     rw [hrg, List.mem_range'_1] at this; omega
-  refine funTab_builds (Us := [U1, U2, U3, U4]) (pv := pv.toArray) hK hV ha hUs hfo ?_
+  refine funTab_builds (Us := [U1, U2, U3, U4]) (pv := pv.toArray) (.shape hK) (.shape hV) ha hUs hfo ?_
     (hTy (hge U1 (by simp)) (hge U2 (by simp)) (hge U3 (by simp)) (hge U4 (by simp)))
     (fun kt ot hk => hB kt ot s1k s1v s2k s2v s3k s3v s4k s4v g1 g2 g3 g4 hk) hkk
   intro Ts
