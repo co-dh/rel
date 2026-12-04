@@ -296,4 +296,139 @@ private theorem cellsMap_then_runs {A B : Obj} {n w T lo hi : Nat} {X Cv Cv' : C
     (TypedE.cellsLayB (.inr (.inl rfl)) (.inr (.inr rfl)) hp.1).bind fun ⟨lo', hi'⟩ _ =>
       ((Typed.canonTAny _).mono fun _ _ => trivial).toE).typed
 
+/-- **A clear first bit** (`C.n ≠ T`): `andB` only builds the duplicate test, and `iteT` builds the fold. -/
+private theorem cellsMap_ne_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj}
+    {nv : USize} {X : Vals (.arr A) nv} {Rv : Tab A B} {Iv : Tab (.arr A) (.arr A)} {P0 Z Y : Tab (.arr A) (.arr B)}
+    {n c0 cn T : Nat} {cs vs ck : Cols} {R' : TabB} {t : Bld TabB} {fg : Array Fun × Array Fun} {rs out : Array Val}
+    {kk : TabB → Bld (Array Nat)} (hB : ∃ c, ColsOf B c) (hcs : ColsOf (.arr A) cs) (hvs : ColsOf (.arr B) vs)
+    (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hR : TabHolds R' Rv rs)
+    (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals) (hn : rs[n]? = some (.size nv))
+    (wR : Rv.WF) (wX : Vals.WF X) (hI : Tab.idU X = .ok Iv) (hP0 : Tab.nil (B := B) Iv.key = .ok P0)
+    (hZ : Tab.zero = .ok Z)
+    (hY : Tab.foldRounds Tab.peelL (fun acc el => do Tab.snoc (← acc.pair (← el.comp Rv)))
+      (Iv.key.1 + 2).toNat Iv P0 Z = .ok Y)
+    (hb : rs[c0]? = some (.bit false)) (ht : BranchRuns I cs vs t) (htg : Grows I t) (hfo : Ordered fg.1)
+    (hIg : I fg)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt I fg fg2 → ColsOf (.arr A) W.key → ColsOf (.arr B) W.val →
+      TabHolds W Y Rn → ∃ fg', Builds abiOf I fg2 fg' (kk W) Rn out) :
+    ∃ fg', Builds abiOf I fg fg' (andB c0 (do call1 (kernel% USize.decEq) #[(← nubB cn ck).1, T]) >>= fun fn =>
+      iteT fn cs vs t (do mapFoldB A B (← coreflB n cs) R') >>= kk) rs out := by
+  obtain ⟨fg1, he1, hf1, ho1, hB1⟩ := andB_false_builds (I := I) (rs := rs)
+    (d := do call1 (kernel% USize.decEq) #[(← nubB cn ck).1, T]) hb
+    ((Runs.nubB _ _).bind fun _ _ => Runs.call1 _ (by rfl)) ((Grows.nubB _ _).bind fun _ => Grows.call1 _ _) hfo
+  refine Builds.bind1F (Free.andB _ _) hB1 fun fn Q hfn m => ?_
+  exact cellsMap_else_builds hc h63 hB hcs hvs hRk hRv (mapM_extends m hR) (mapM_extends m hx) (m hn) wR wX hI hP0 hZ
+    hY hfn ht htg ho1 (hf1.2.2 hIg)
+    fun fg2 W ys e g k v h => hkk fg2 W (Q ++ ys) (fun h' => get_app (m h')) (FExt.trans he1 e) (hf1.trans g) k v h
+
+/-- **A duplicate key** (`C.n = T`, the keys' `nub` shorter): `andB` runs the duplicate test, and `iteT` builds the
+    fold. -/
+private theorem cellsMap_dup_builds (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj}
+    {nv Cnv Tv mv : USize} {X : Vals (.arr A) nv} {Rv : Tab A B} {Iv : Tab (.arr A) (.arr A)}
+    {P0 Z Y : Tab (.arr A) (.arr B)} {ckv : Vals .long Cnv} {y : Vals .long mv}
+    {n c0 cn T : Nat} {cs vs ck : Cols} {R' : TabB} {t : Bld TabB} {fg : Array Fun × Array Fun} {rs out : Array Val}
+    {kk : TabB → Bld (Array Nat)} (hB : ∃ c, ColsOf B c) (hcs : ColsOf (.arr A) cs) (hvs : ColsOf (.arr B) vs)
+    (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hR : TabHolds R' Rv rs)
+    (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals) (hn : rs[n]? = some (.size nv))
+    (hck : ColsOf .long ck) (hckv : (Cols.regs ck).mapM (fun i => rs[i]?) = some ckv.regVals)
+    (hcn : rs[cn]? = some (.size Cnv)) (hT : rs[T]? = some (.size Tv)) (hnub : Vals.nub ckv = .ok ⟨mv, y⟩)
+    (hne : mv ≠ Tv)
+    (wR : Rv.WF) (wX : Vals.WF X) (hI : Tab.idU X = .ok Iv) (hP0 : Tab.nil (B := B) Iv.key = .ok P0)
+    (hZ : Tab.zero = .ok Z)
+    (hY : Tab.foldRounds Tab.peelL (fun acc el => do Tab.snoc (← acc.pair (← el.comp Rv)))
+      (Iv.key.1 + 2).toNat Iv P0 Z = .ok Y)
+    (hb : rs[c0]? = some (.bit true)) (ht : BranchRuns I cs vs t) (htg : Grows I t) (hfo : Ordered fg.1)
+    (hIg : I fg)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt I fg fg2 → ColsOf (.arr A) W.key → ColsOf (.arr B) W.val →
+      TabHolds W Y Rn → ∃ fg', Builds abiOf I fg2 fg' (kk W) Rn out) :
+    ∃ fg', Builds abiOf I fg fg' (andB c0 (do call1 (kernel% USize.decEq) #[(← nubB cn ck).1, T]) >>= fun fn =>
+      iteT fn cs vs t (do mapFoldB A B (← coreflB n cs) R') >>= kk) rs out := by
+  obtain ⟨z, hz, hzs⟩ := zMax_ok Cnv
+  have hD : ∃ fg1, Builds abiOf I fg fg1 ((do call1 (kernel% USize.decEq) #[(← nubB cn ck).1, T]) >>= fun r =>
+      Pure.pure #[r]) rs #[.bit false] := by
+    simp only [bind_assoc]
+    refine nubB_builds .long h63 hck hckv hcn hnub hz
+      (fun _ _ _ _ g _ _ _ hks => hzs g (kseen_g hks).1 (kseen_g hks).2) hfo ?_
+    intro fg2 k cs' ys _ _ _ _ hr
+    obtain ⟨hk, -⟩ := mapM_get_cons hr
+    dsimp only
+    refine decEq_buildsE hk (get_app hT) fun r R h _ => ⟨fg2, Builds.pure fun who => ?_⟩
+    simp [reg, h, hne]; rfl
+  obtain ⟨fg1, hD⟩ := hD
+  have ho1 : Ordered fg1.1 :=
+    Builds.ordered hD (((Grows.nubB _ _).bind fun _ => Grows.call1 _ _).bind fun _ => Grows.pure _) hfo
+  refine Builds.bind1F (Free.andB _ _) (andB_buildsG hb hD) fun fn Q hfn m => ?_
+  exact cellsMap_else_builds hc h63 hB hcs hvs hRk hRv (mapM_extends m hR) (mapM_extends m hx) (m hn) wR wX hI hP0 hZ
+    hY hfn ht htg ho1 (hD.2.1.2.2 hIg)
+    fun fg2 W ys e g k v h => hkk fg2 W (Q ++ ys) (fun h' => get_app (m h')) (FExt.trans hD.1 e) (hD.2.1.trans g) k v h
+
+/-- **Both bits set** (`C` has one row per position): `iteT` builds the `then` table, the canonical form of `X` paired
+    with the images laid out by the widths (`prefixB`, `cellsLayB`); the fold branch only runs. -/
+private theorem cellsMap_then_builds (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63) {A B : Obj} {nv Tv : USize}
+    {X : Vals (.arr A) nv} {wc : Enc} {pay : Vals B Tv} {Y : Vals (.arr B) nv} {u : Tab (.arr A) (.arr B)}
+    {n w T lo hi c : Nat} {cs Cv p : Cols} {R' : TabB} {fg : Array Fun × Array Fun} {rs out : Array Val}
+    {kk : TabB → Bld (Array Nat)} (hY : Vals.cells nv wc pay = .ok Y)
+    (hu : Tab.canon (⟨nv, X, Y⟩ : Tab (.arr A) (.arr B)) = .ok u)
+    (hcs : ColsOf (.arr A) cs) (hC : ColsOf B Cv) (hp : ColsOf B p) (hr : repath B ".e" Cv = pure p)
+    (hRk : ColsOf A R'.key) (hRv : ColsOf B R'.val) (hB : ∃ c, ColsOf B c)
+    (hZ : ∃ Z : Tab (.arr A) (.arr B), Tab.zero = .ok Z)
+    (hx : (Cols.regs cs).mapM (fun i => rs[i]?) = some X.regVals) (hn : rs[n]? = some (.size nv))
+    (hw : rs[w]? = some (Reg.put wc)) (hT : rs[T]? = some (.size Tv))
+    (hv : (Cols.regs p).mapM (fun i => rs[i]?) = some pay.regVals) (hc : rs[c]? = some (.bit true))
+    (hfo : Ordered fg.1)
+    (hkk : ∀ (fg2 : Array Fun × Array Fun) (W : TabB) (Rn : Array Val), Extends rs Rn → (∃ e, fg2.1 = fg.1 ++ e) →
+      GExt I fg fg2 → ColsOf (.arr A) W.key → ColsOf (.arr B) W.val →
+      TabHolds W u Rn → ∃ fg', Builds abiOf I fg2 fg' (kk W) Rn out) :
+    ∃ fg', Builds abiOf I fg fg' (iteT c cs [.arr "" T lo hi p] (do
+        let (lo', hi') ← cellsLayB n w (← prefixB .add n w).1
+        canonT ⟨n, cs, [.arr "" T lo' hi' (← repath B ".e" Cv)]⟩)
+      (do mapFoldB A B (← coreflB n cs) R') >>= kk) rs out := by
+  have htr := cellsMap_then_runs (I := I) (n := n) (w := w) (T := T) (lo := lo) (hi := hi) (Cv' := p) hcs hC hp
+  simp only [hr, pure_bind] at htr ⊢
+  have hvs : ColsOf (.arr B) [.arr "" T lo hi p] := ⟨"", T, lo, hi, p, rfl, hp⟩
+  have hvs' : ∀ lo' hi', ColsOf (.arr B) [.arr "" T lo' hi' p] := fun lo' hi' => ⟨"", T, lo', hi', p, rfl, hp⟩
+  -- the fold branch only runs
+  have her : BranchRuns I cs [.arr "" T lo hi p] (do mapFoldB A B (← coreflB n cs) R') := by
+    refine BranchRuns.of ((Runs.coreflB _ _).bind fun U ⟨h1, h2⟩ =>
+      (Runs.mapFoldB (ColsOf.shape _ hcs h1) (ColsOf.shape _ hcs h2) hRk hRv hB hZ).mono fun V ⟨k1, k2⟩ =>
+        IteFits.of_colsOf hcs hvs k1 k2) fun m => ?_
+    exact (Typed.coreflBAny _ _).bind fun _ _ => (Typed.mapFoldBAny A B _ _).mono fun _ _ => trivial
+  obtain ⟨P, lo1, hi1, f7, f6, rfl, hP, hlo, hhi⟩ := cells_kernels hY
+  obtain ⟨z0, r0, hz0, hk0, hr0e⟩ := colPrefix_kscan hP
+  have hr0 : nv ≠ 0 → r0.2.isSome :=
+    kscan_last_isSome (w := 8) rfl (Rel.Verify.kscanStream_ne (by decide) _ _ _) (colPrefix_hF hz0 (Or.inl rfl)) hk0
+  subst hr0e
+  refine iteT_true_builds (T := u) hcs hvs hc (fun kt ot hc' => ?_)
+    (fun fg1 _ _ => her c rs.size fg1 _)
+    (fun fg2 U ys e g u1 u2 hu' => hkk fg2 U (rs ++ ys) (fun h => get_app h) e g (ColsOf.shape _ hcs u1)
+      (ColsOf.shape _ hvs u2) hu')
+  refine funTab0_builds (Y := u) hfo
+    (fun _ => (Grows.prefixB _ _ _).bind fun _ => (Grows.cellsLayB _ _ _).bind fun ⟨_, _⟩ => Grows.canonT _)
+    (((TypedE.prefixB (D := fun d => d = n ∨ d = w) (fun _ h => h)).bindT fun q hq =>
+      (TypedE.cellsLayB (.inr (.inl rfl)) (.inr (.inr rfl)) hq.1).bind fun ⟨_, _⟩ _ =>
+        ((Typed.canonTAny _).mono fun _ _ => trivial).toE).typed)
+    (fun kt' ot' h' => ?_)
+    fun fg5 W ys5 _ _ _ u1 u2 hu' => ⟨fg5, hc' fg5 W (rs ++ ys5) (fun h => get_app h) u1 u2 hu'⟩
+  simp only [bind_assoc]
+  refine prefixB_builds (by rop) hn hw hz0 hk0 hr0 hfo fun fg2 q l ys _ _ ho2 hq _ => ?_
+  dsimp only
+  refine Builds.bind2F (Free.cellsLayB _ _ _)
+    (cellsLayB_builds (get_app hn) (get_app hw) hq hlo hhi) fun lo' hi' Q hlo' hhi' m => ?_
+  have m' : Extends rs Q := fun h => m (get_app h)
+  obtain ⟨zc, hzc, hzs⟩ := zMax_ok nv
+  have hreg : (TabB.mk n cs [.arr "" T lo' hi' p]).regs.mapM (fun i => Q[i]?) =
+      some (.size nv :: (X.regVals ++ ValsB.regVals (o := false) (A := .arr B) (n := nv) ⟨Tv, lo1, hi1, pay⟩)) := by
+    have e : (TabB.mk n cs [.arr "" T lo' hi' p]).regs = n :: (Cols.regs cs ++ T :: lo' :: hi' :: Cols.regs p) := by
+      simp [TabB.regs, Cols.regs_append, Cols.regs, Col.regs]
+    rw [e, List.mapM_cons, List.mapM_append]
+    simp only [List.mapM_cons, mapM_extends m' hx, mapM_extends m' hv, m' hn, m' hT, hlo', hhi']
+    rfl
+  refine canonT_builds (R := (⟨nv, X, ⟨Tv, lo1, hi1, pay⟩⟩ : Tab (.arr A) (.arr B))) h63 hcs (hvs' _ _) hreg hu hzc
+    (fun _ _ _ _ g _ _ _ hks => hzs g (kseen_g hks).1 (kseen_g hks).2) ho2 ?_
+  intro fg3 U ys3 _ _ _ s1 s2 hrU
+  exact ⟨fg3, h' fg3 U (Q ++ ys3) (fun h => get_app (m' h)) (ColsOf.shape _ hcs s1)
+    (ColsOf.shape _ (hvs' _ _) s2) hrU⟩
+
 end Rel.Lang.Plan
