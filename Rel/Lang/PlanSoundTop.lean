@@ -64,8 +64,8 @@ private theorem emptyOrdered : Ordered (#[] : Array Fun) := by simp [Ordered]
     The plan block answers the raw table registers before `ofTm` flattens them for the output edge. -/
 theorem tabB_sound_top {A B : Obj} {t : Tm A B} {Γ : Slots} {ρ : Rel.Lang.Val}
     {T : Known A B → Except String (Tab A B)} {X : Tab A B}
-    (hBld : BldSound Γ #[] (PlanOk [] · t) (fun D => tabB [] D t) (t.den ρ) T)
-    (hOk : PlanOk [] .none t) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) (hX : T {} = .ok X) :
+    (hBld : BldSound Γ #[] (PlanOk [] (fun _ _ _ _ => True) · t) (fun D => tabB [] D t) (t.den ρ) T)
+    (hOk : PlanOk [] (fun _ _ _ _ => True) .none t) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) (hX : T {} = .ok X) :
     X.WF ∧ (∀ x y, X.Holds x y ↔ t.den ρ x y) ∧
     ∃ W is n fs gs, (tabB [] {} t).run (#[], 0, #[], #[], fun _ => pure none) =
         .ok (W, is, n, fs, gs, fun _ => pure none) ∧ ColsOf A W.key ∧ ColsOf B W.val ∧
@@ -352,8 +352,8 @@ def OfTmHolds {A B : Obj} (t : Tm A B) (s : Sides) (st : Array Instr × Nat × A
     If the table recipe succeeds, that block holds a well-formed table of the denotation. -/
 theorem ofTm_sound {A B : Obj} {t : Tm A B} {Γ : Slots} {ρ : Rel.Lang.Val}
     {T : Known A B → Except String (Tab A B)} {X : Tab A B}
-    (hBld : BldSound Γ #[] (PlanOk [] · t) (fun D => tabB [] D t) (t.den ρ) T)
-    (hOk : PlanOk [] .none t) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) (hX : T {} = .ok X)
+    (hBld : BldSound Γ #[] (PlanOk [] (fun _ _ _ _ => True) · t) (fun D => tabB [] D t) (t.den ρ) T)
+    (hOk : PlanOk [] (fun _ _ _ _ => True) .none t) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) (hX : T {} = .ok X)
     {s : Sides} {is : Array Instr} {n : Nat} {fs gs : Array Fun} {pre : Pre}
     (hBuild : (ofTm [] t).run (#[], 0, #[], #[], fun _ => pure none) = .ok (s, is, n, fs, gs, pre)) :
     X.WF ∧ (∀ x y, X.Holds x y ↔ t.den ρ x y) ∧
@@ -368,8 +368,7 @@ theorem ofTm_sound {A B : Obj} {t : Tm A B} {Γ : Slots} {ρ : Rel.Lang.Val}
     cases t <;> try rfl
     case var k =>
       rw [PlanOk] at hOk
-      obtain ⟨_, _, h, _⟩ := hOk
-      cases h
+      exact absurd hOk.1 (by simp)
   obtain ⟨hw, hrep, W, body, m, F, G, hRaw, hKey, hVal, hRun⟩ := tabB_sound_top hBld hOk hA hB hX
   rw [he, StateT.run_bind, hRaw] at hBuild
   obtain ⟨hF, tail, hIs⟩ := AppendsCode.sidesOf W hBuild
@@ -622,8 +621,8 @@ theorem runGlobals_env {abi : String → Option Kernel} {F G : Array Fun} {globa
     run of the plan built by `ofTm` contains registers holding a well-formed table of the denotation. -/
 theorem Plan.run_ofTm {A B : Obj} {t : Tm A B} {Γ : Slots} {ρ : Rel.Lang.Val}
     {T : Known A B → Except String (Tab A B)} {X : Tab A B}
-    (hBld : BldSound Γ #[] (PlanOk [] · t) (fun D => tabB [] D t) (t.den ρ) T)
-    (hOk : PlanOk [] .none t) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) (hX : T {} = .ok X)
+    (hBld : BldSound Γ #[] (PlanOk [] (fun _ _ _ _ => True) · t) (fun D => tabB [] D t) (t.den ρ) T)
+    (hOk : PlanOk [] (fun _ _ _ _ => True) .none t) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) (hX : T {} = .ok X)
     {s : Sides} {is : Array Instr} {n : Nat} {fs gs : Array Fun} {pre : Pre}
     (hBuild : (ofTm [] t).run (#[], 0, #[], #[], fun _ => pure none) = .ok (s, is, n, fs, gs, pre))
     (hGlobals : ∀ {globals writes}, runGlobals abiOf (sems abiOf fs) gs = .ok (globals, writes) →
@@ -643,8 +642,8 @@ theorem Plan.run_ofTm {A B : Obj} {t : Tm A B} {Γ : Slots} {ρ : Rel.Lang.Val}
 /-- In a successful run with no writes, the globals automatically satisfy the environment invariant. -/
 theorem Plan.run_ofTm_pure {A B : Obj} {t : Tm A B} {Γ : Slots} {ρ : Rel.Lang.Val}
     {T : Known A B → Except String (Tab A B)} {X : Tab A B}
-    (hBld : BldSound Γ #[] (PlanOk [] · t) (fun D => tabB [] D t) (t.den ρ) T)
-    (hOk : PlanOk [] .none t) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) (hX : T {} = .ok X)
+    (hBld : BldSound Γ #[] (PlanOk [] (fun _ _ _ _ => True) · t) (fun D => tabB [] D t) (t.den ρ) T)
+    (hOk : PlanOk [] (fun _ _ _ _ => True) .none t) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) (hX : T {} = .ok X)
     {s : Sides} {is : Array Instr} {n : Nat} {fs gs : Array Fun} {pre : Pre}
     (hBuild : (ofTm [] t).run (#[], 0, #[], #[], fun _ => pure none) = .ok (s, is, n, fs, gs, pre))
     {rs : Array Val} (hRun : (Plan.mk fs gs is.toList []).run abiOf = .ok (rs, #[])) :
@@ -661,7 +660,7 @@ theorem Plan.run_ofTm_pure {A B : Obj} {t : Tm A B} {Γ : Slots} {ρ : Rel.Lang.
     registers left by the actual compiled plan when the interpreter succeeds with an empty write log. -/
 theorem Plan.run_ofTm_sound (hRows : RowsSound) (hTag : TagOff) (h64 : System.Platform.numBits = 64)
     {A B : Obj} (t : Tm A B) (ρ : Rel.Lang.Val) {Γ : Slots} (hSlots : t.SlotsOk Γ)
-    (hOk : PlanOk [] .none t) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) :
+    (hOk : PlanOk [] (fun _ _ _ _ => True) .none t) (hA : ∃ c, ColsOf A c) (hB : ∃ c, ColsOf B c) :
     ∃ T : Known A B → Except String (Tab A B), ∀ X, T {} = .ok X →
       ∀ {s : Sides} {is : Array Instr} {n : Nat} {fs gs : Array Fun} {pre : Pre} {rs : Array Val},
       (ofTm [] t).run (#[], 0, #[], #[], fun _ => pure none) = .ok (s, is, n, fs, gs, pre) →
@@ -670,15 +669,15 @@ theorem Plan.run_ofTm_sound (hRows : RowsSound) (hTag : TagOff) (h64 : System.Pl
   obtain ⟨T, hT⟩ := (nodeSound hRows hTag h64 t).2
   let θ : Tabs := fun _ _ _ _ => .error "unbound variable"
   have hGrow : VarsGrow Γ [] := by simp [VarsGrow]
-  have hVars : VarsSound Γ [] ρ θ #[] := by simp [VarsSound]
-  have hBld : BldSound Γ #[] (PlanOk [] · t) (fun D => tabB [] D t) (t.den ρ) (T (Vars.dem []) θ) :=
-    @hT Γ hSlots [] ρ θ #[] hGrow hVars
+  have hVars : VarsSound Γ [] (fun _ _ _ _ => True) ρ θ #[] := by simp [VarsSound]
+  have hBld : BldSound Γ #[] (PlanOk [] (fun _ _ _ _ => True) · t) (fun D => tabB [] D t) (t.den ρ) (T (Vars.dem []) θ) :=
+    @hT Γ hSlots [] (fun _ _ _ _ => True) ρ θ #[] hGrow hVars
   exact ⟨T (Vars.dem []) θ, fun X hx _ _ _ _ _ _ _ hb hr => Plan.run_ofTm_pure hBld hOk hA hB hx hb hr⟩
 
 /-- Numbered definitions obtain slot agreement from the program's closed-share hypothesis. -/
 theorem Plan.run_ofTm_numbered (hRows : RowsSound) (hTag : TagOff) (h64 : System.Platform.numBits = 64)
     {ds : List Res} (hDefs : ∀ d ∈ ds, d.2.2.GenHyp fun _ R => R.fv = [])
-    {d : Res} (hd : d ∈ (Code.program ds).1) (hOk : PlanOk [] .none d.2.2)
+    {d : Res} (hd : d ∈ (Code.program ds).1) (hOk : PlanOk [] (fun _ _ _ _ => True) .none d.2.2)
     (hKey : ∃ c, ColsOf d.1 c) (hVal : ∃ c, ColsOf d.2.1 c) :
     ∃ T : Known d.1 d.2.1 → Except String (Tab d.1 d.2.1), ∀ X, T {} = .ok X →
       ∀ {s : Sides} {is : Array Instr} {n : Nat} {fs gs : Array Fun} {pre : Pre} {rs : Array Val},
