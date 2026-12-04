@@ -368,8 +368,7 @@ theorem ofTm_sound {A B : Obj} {t : Tm A B} {Γ : Slots} {ρ : Rel.Lang.Val}
     cases t <;> try rfl
     case var k =>
       rw [PlanOk] at hOk
-      obtain ⟨_, _, h, _⟩ := hOk
-      cases h
+      exact absurd hOk.1 (by simp)
   obtain ⟨hw, hrep, W, body, m, F, G, hRaw, hKey, hVal, hRun⟩ := tabB_sound_top hBld hOk hA hB hX
   rw [he, StateT.run_bind, hRaw] at hBuild
   obtain ⟨hF, tail, hIs⟩ := AppendsCode.sidesOf W hBuild
@@ -672,7 +671,7 @@ theorem Plan.run_ofTm_sound (hRows : RowsSound) (hTag : TagOff) (h64 : System.Pl
   have hGrow : VarsGrow Γ [] := by simp [VarsGrow]
   have hVars : VarsSound Γ [] (fun _ _ _ _ => True) ρ θ #[] := by simp [VarsSound]
   have hBld : BldSound Γ #[] (PlanOk [] (fun _ _ _ _ => True) · t) (fun D => tabB [] D t) (t.den ρ) (T (Vars.dem []) θ) :=
-    @hT Γ hSlots [] ρ θ #[] hGrow hVars
+    @hT Γ hSlots [] (fun _ _ _ _ => True) ρ θ #[] hGrow hVars
   exact ⟨T (Vars.dem []) θ, fun X hx _ _ _ _ _ _ _ hb hr => Plan.run_ofTm_pure hBld hOk hA hB hx hb hr⟩
 
 /-- Numbered definitions obtain slot agreement from the program's closed-share hypothesis. -/

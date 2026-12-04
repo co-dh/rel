@@ -211,7 +211,7 @@ private theorem buildsMu {Γ : Slots} {A B : Obj} {R0 rs : Array Val} {σ : Vars
   have hinit := hY
   unfold Tab.mu at hinit
   obtain ⟨Z, hZ, -⟩ := GenK.bind_ok hinit
-  obtain ⟨-, -, bz⟩ := bldSound_top (bldSound_zero (σ := σ) (ω := ω) (R0 := R0) (ρ := fun _ _ _ => 𝟘))
+  obtain ⟨-, -, bz⟩ := bldSound_top (bldSound_zero (σ := σ) (ω := fun _ _ _ _ => True) (R0 := R0) (ρ := fun _ _ _ => 𝟘))
     (by rw [PlanOk]; exact ⟨Z, hZ⟩) hA hB hZ
   intro kk out hk
   simp only [bind_assoc]
@@ -428,7 +428,7 @@ theorem nodeSound_hylo {A B : Obj} (k : Nat) (w : String) (b : Tm A B)
   | none =>
     refine ⟨fun Γ _ σ _ => ⟨fun D => ?_, fun m D => ?_⟩,
       fun _ _ _ => .error s!"Tm.gen: {w} gives the hylo no children (Tm.kids)",
-      fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ e => nomatch e⟩
+      fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ e => nomatch e⟩
     · rw [nodeB_hylo_eq]
       simp only [ech]
       exact (knownGrows (I := Slots.Ok Γ) _ _).bind fun _ => Grows.throw _
