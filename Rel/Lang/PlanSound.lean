@@ -829,9 +829,10 @@ theorem guard_run (c : Nat) (msg : String) (as : Array Nat) (is : Array Instr) (
     (Plan.guard c msg as).run (is, n, fs, gs, pre) =
       .ok ((), (is.push (.ite c [] #[] [.fail msg as] #[]), n, fs, gs, pre)) := rfl
 
-/-- `guard` on a bit above `m` leaves `d` open: its `fail` reads `as`, typing none of them. -/
-theorem TypedE.guard {m d c : Nat} {msg : String} {as : Array Nat} (hc : m ≤ c) (has : ∀ a ∈ as, m ≤ a ∨ a = d) :
-    TypedE m d false (fun _ : Unit => True) (Plan.guard c msg as) := fun is n fs gs pre x s' hm h => by
+/-- `guard` on a bit above `m` leaves `D` open: its `fail` reads `as`, typing none of them. -/
+theorem TypedE.guard {m c : Nat} {D : Nat → Prop} {msg : String} {as : Array Nat} (hc : m ≤ c)
+    (has : ∀ a ∈ as, m ≤ a ∨ D a) :
+    TypedE m D false (fun _ : Unit => True) (Plan.guard c msg as) := fun is n fs gs pre x s' hm h => by
   rw [guard_run] at h
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
   refine ⟨#[.ite c [] #[] [.fail msg as] #[]], #[], rfl, by simp, by simp, trivial,
@@ -841,21 +842,21 @@ theorem TypedE.guard {m d c : Nat} {msg : String} {as : Array Nat} (hc : m ≤ c
   · omega
   · exact (has a ha).resolve_left (by omega)
 
-/-- `Typed.call1Of` closing `d`, one of the call's arguments: the kernel's declaration types it. -/
-theorem TypedE.call1Of {m d : Nat} {k : Kernel} {args : Array Nat}
-    (h : ∀ fs, ∀ a ∈ args, a < m → ∃ t, useTy fs a (.call k.sym args) = some t) (hd : d ∈ args) :
-    TypedE m d true (fun r => m ≤ r) (Plan.call1 k args) := fun is n fs gs pre x s' hm hr => by
+/-- `Typed.call1Of` closing `D`, all of them the call's arguments: the kernel's declaration types them. -/
+theorem TypedE.call1Of {m : Nat} {D : Nat → Prop} {k : Kernel} {args : Array Nat}
+    (h : ∀ fs, ∀ a ∈ args, a < m → ∃ t, useTy fs a (.call k.sym args) = some t) (hd : ∀ d, D d → d ∈ args) :
+    TypedE m D true (fun r => m ≤ r) (Plan.call1 k args) := fun is n fs gs pre x s' hm hr => by
   by_cases hk : k.res.size = 1
   · have e : (Plan.call1 k args).run (is, n, fs, gs, pre) =
         .ok (n, (is.push (.call k.sym args), n + 1, fs, gs, pre)) := by
       unfold Plan.call1; simp [hk]; rfl
     rw [e] at hr
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hr)
-    refine ⟨#[.call k.sym args], #[], rfl, by simp, by simp, hm, fun y a ha hlt => .inr ?_, fun _ hlt y => ?_⟩
+    refine ⟨#[.call k.sym args], #[], rfl, by simp, by simp, hm, fun y a ha hlt => .inr ?_, fun _ d hD hlt y => ?_⟩
     · simp only [readsB, List.append_nil] at ha
       obtain ⟨t, ht⟩ := h (fs ++ y) a (by simp [reads] at ha; exact Array.mem_def.2 ha.1) hlt
       exact ⟨t, by show (useTy _ a _ <|> none) = some t; rw [ht]; rfl⟩
-    · obtain ⟨t, ht⟩ := h (fs ++ y) d hd hlt
+    · obtain ⟨t, ht⟩ := h (fs ++ y) d (hd d hD) hlt
       exact ⟨t, by show (useTy _ d _ <|> none) = some t; rw [ht]; rfl⟩
   · unfold Plan.call1 at hr
     simp [hk, throwThe, MonadExceptOf.throw, MonadExcept.throw, Functor.map, Except.map, err_bind_eq] at hr
@@ -863,7 +864,8 @@ theorem TypedE.call1Of {m d : Nat} {k : Kernel} {args : Array Nat}
 /-- `Typed.nubBoundB` at a count anywhere: its `decLt` call types `n`, which the `guard`'s `fail` then reads. -/
 theorem Typed.nubBoundBAny {m : Nat} (n : Nat) : Typed m (fun _ => True) (Plan.nubBoundB n) := by
   unfold Plan.nubBoundB
-  refine TypedE.typed (d := n) ((Typed.lit _).toE.bind fun l hl => (TypedE.call1Of ?_ (by simp)).bindT fun g hg =>
+  refine TypedE.typed (D := (· = n)) ((Typed.lit _).toE.bind fun l hl =>
+    (TypedE.call1Of ?_ fun d hd => by simp [show d = n from hd]).bindT fun g hg =>
     TypedE.guard hg fun a ha => .inr (by simpa using ha))
   intro fs a ha _
   obtain ⟨j, hj, hjl⟩ := idxOf?_of_mem (l := [n, l]) (by simpa using ha)
