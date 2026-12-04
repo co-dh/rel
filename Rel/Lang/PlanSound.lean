@@ -327,17 +327,15 @@ theorem Tabs.bind_self (θ : Tabs) (k : Nat) {A B : Obj} (X : Tab A B) (K : Know
 theorem Tabs.bind_ne {θ : Tabs} {k j : Nat} {A B : Obj} {X : Tab A B} (h : j ≠ k) : θ.bind k X j = θ j := by
   funext A' B' K; simp [Tabs.bind, h]
 
-/-- The builder `b` runs, from every state, in every context of shape `s`: where it is not refused (`loopVar` is at
-    objects not its own). -/
-def BldOk (b : Dom → Bld TabB) (s : Shape) : Prop :=
-  ∀ D : Dom, D.shape = s → ∀ st, ∃ x st', (b D).run st = .ok (x, st')
+/-- `D`'s sides are columns of `A`, `B`: the `ColsOf` part of `DomHolds`. -/
+def _root_.Rel.Lang.Plan.Dom.Cols (A B : Obj) (D : Dom) : Prop :=
+  (∀ p, D.dom = some p → ColsOf A p.2) ∧ (∀ p, D.ran = some p → ColsOf B p.2) ∧
+  ∀ T, D.pairs = some T → ColsOf A T.key ∧ ColsOf B T.val
 
-/-- A context of the shape `s`, every side and the pairs it knows empty. -/
-def Shape.dom (s : Shape) : Dom :=
-  ⟨if s.1 then some (0, []) else none, if s.2.1 then some (0, []) else none, if s.2.2 then some default else none⟩
-
-theorem Shape.dom_shape (s : Shape) : s.dom.shape = s := by
-  obtain ⟨a, b, c⟩ := s; cases a <;> cases b <;> cases c <;> rfl
+/-- The builder `b` of `A ⟶ B` runs, from every state, in every context of shape `s` on columns of `A`, `B` (one on
+    other columns makes it throw): where it is not refused (`loopVar` is at objects not its own). -/
+def BldOk (A B : Obj) (b : Dom → Bld TabB) (s : Shape) : Prop :=
+  ∀ D : Dom, D.shape = s → D.Cols A B → ∀ st, ∃ x st', (b D).run st = .ok (x, st')
 
 /-- **Each variable's builder grows the state and reads no register it is not typed for** (`funT_builds` closes over
     it): what a node's `Grows` and `Typed` need of `σ`. -/
@@ -349,7 +347,7 @@ def VarsGrow (Γ : Slots) (σ : Vars) : Prop :=
     variable, which represents the meaning `ρ` gives it, from registers extending `R0`. -/
 def VarsSound (Γ : Slots) (σ : Vars) (ρ : Rel.Lang.Val) (θ : Tabs) (R0 : Array Val) : Prop :=
   ∀ k d (b : (A B : Obj) → Dom → Bld TabB), σ.lookup k = some (d, b) → ∀ A B,
-    BldSound Γ R0 (BldOk (b A B)) (b A B) (ρ k A B) (θ k A B)
+    BldSound Γ R0 (BldOk A B (b A B)) (b A B) (ρ k A B) (θ k A B)
 
 theorem VarsSound.mono {Γ : Slots} {σ : Vars} {ρ : Rel.Lang.Val} {θ : Tabs} {R0 R1 : Array Val} (m : Extends R0 R1)
     (h : VarsSound Γ σ ρ θ R0) : VarsSound Γ σ ρ θ R1 := fun k d b hl A B => BldSound.mono m (@h k d b hl A B)
@@ -401,8 +399,17 @@ theorem VarsSound.loop {Γ : Slots} {σ : Vars} {ρ : Rel.Lang.Val} {θ : Tabs} 
       obtain ⟨fg', hB⟩ := hkk fg X' #[] ⟨#[], by simp⟩ (GExt.refl _) hfo hk hv
         (by rw [Array.append_empty]; exact mapM_extends hR' hX)
       exact ⟨fg', by rw [Array.append_empty] at hB; exact hB⟩
-    · rename_i K; intro hok
-      obtain ⟨x, st', hr⟩ := hok (Shape.dom K.shape) (Shape.dom_shape _) (#[], 0, #[], #[], fun _ => Pure.pure none)
+    · rename_i K; intro hok ⟨cA, hcA⟩ ⟨cB, hcB⟩
+      -- a context of `K`'s shape on the columns `BldSound` assumes of `A'`, `B'`
+      generalize K.shape = s at hok
+      obtain ⟨a, b, c⟩ := s
+      obtain ⟨x, st', hr⟩ := hok
+        ⟨if a then some (0, cA) else none, if b then some (0, cB) else none,
+          if c then some ⟨0, cA, cB⟩ else none⟩ (by cases a <;> cases b <;> cases c <;> rfl)
+        ⟨fun p e => by cases a <;> simp at e; subst e; exact hcA,
+          fun p e => by cases b <;> simp at e; subst e; exact hcB,
+          fun T e => by cases c <;> simp at e; subst e; exact ⟨hcA, hcB⟩⟩
+        (#[], 0, #[], #[], fun _ => Pure.pure none)
       exact absurd (loopVar_run hr) h
   · have hl' : σ.lookup j = some (d, b) := by simpa [List.lookup, show (j == k) = false by simpa using hj] using hl
     rw [Val.bind_ne hj, Tabs.bind_ne hj]
@@ -459,7 +466,7 @@ mutual
     succeed in every context of shape `s` from every state; its arm refines it to its children's. -/
 def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
   | _, _, A, B, .zero => ∃ Z : Tab A B, Tab.zero = .ok Z
-  | σ, s, A, B, .var k => ∃ (d : Bool) (b : (A B : Obj) → Dom → Bld TabB), σ.lookup k = some (d, b) ∧ BldOk (b A B) s
+  | σ, s, A, B, .var k => ∃ (d : Bool) (b : (A B : Obj) → Dom → Bld TabB), σ.lookup k = some (d, b) ∧ BldOk A B (b A B) s
   | σ, s, _, _, .join R S => PlanOk σ s R ∧ PlanOk σ s S
   | σ, s, _, _, .diff R S => PlanOk σ s R ∧ (S.dem σ.dem [] true = true → PlanOk σ (true, true, true) S) ∧
       (S.dem σ.dem [] true = false → PlanOk σ s S)
@@ -511,8 +518,8 @@ def PlanOk : Vars → Shape → {A B : Obj} → Tm A B → Prop
       -- a shared call reads its slot's closed build, made in the context `{}` whatever `s` is
       if ks.isEmpty && c.slot?.isSome then PlanOk [] .none b else PlanOk [] s b
   | σ, s, _, _, .arg f x => SpineOk σ s f [(⟨_, _, x⟩, fun σ' s' => PlanOk σ' s' x)]
-  | σ, s, A, B, .prim r => r ∈ prims ∧ (r.objs A B []).isSome ∧ BldOk (nodeB σ · (.prim r : Tm A B)) s
-  | σ, s, _, _, t => BldOk (nodeB σ · t) s
+  | σ, s, A, B, .prim r => r ∈ prims ∧ (r.objs A B []).isSome ∧ BldOk A B (nodeB σ · (.prim r : Tm A B)) s
+  | σ, s, A, B, t => BldOk A B (nodeB σ · t) s
 termination_by _ _ _ _ t => t.size
 decreasing_by all_goals simp only [Tm.size] <;> omega
 
@@ -525,14 +532,15 @@ def SpineOk : Vars → Shape → {A B : Obj} → Tm A B → List (Res × (Vars �
   | σ, s, _, _, .call ks _ _ _ b, xs =>
       (∀ p ∈ ks.zip xs, p.2.1.2.2.dem σ.dem [] = false →
         p.2.2 σ .none ∧ (∃ c, ColsOf p.2.1.1 c) ∧ ∃ c, ColsOf p.2.1.2.1 c) ∧
-      (∀ p ∈ ks.zip xs, p.2.1.2.2.dem σ.dem [] = true → ∀ s', BldOk (tabB σ · p.2.1.2.2) s' → p.2.2 σ s') ∧
+      (∀ p ∈ ks.zip xs, p.2.1.2.2.dem σ.dem [] = true →
+        ∀ s', BldOk p.2.1.1 p.2.1.2.1 (tabB σ · p.2.1.2.2) s' → p.2.2 σ s') ∧
       ∀ bs, ArgsBound σ ks (xs.map (·.1)) bs → PlanOk bs s b
   | σ, s, A, B, t, xs =>
-      let ok := BldOk (fun D => argB σ D A B t (xs.map (·.1))) s
+      let ok := BldOk A B (fun D => argB σ D A B t (xs.map (·.1))) s
       match t with
       -- a row's relation carries its own plan, as a call's argument on demand does
       | .prim r => r ∈ prims ∧ (r.objs A B (xs.map fun x => (x.1.1, x.1.2.1))).isSome ∧
-          (∀ p ∈ xs, ∀ s', BldOk (tabB σ · p.1.2.2) s' → p.2 σ s') ∧ ok
+          (∀ p ∈ xs, ∀ s', BldOk p.1.1 p.1.2.1 (tabB σ · p.1.2.2) s' → p.2 σ s') ∧ ok
       | _ => ok
 termination_by _ _ _ _ t _ => t.size
 decreasing_by all_goals simp only [Tm.size] <;> omega
@@ -3881,8 +3889,8 @@ theorem bldSound_pure {Γ : Slots} {R : Array Val} {ok : Shape → Prop} {C E : 
 /-- `argAt` of a sound builder is sound at every objects, of `Val.bind`'s meaning and `Tabs.bindT`'s table. -/
 theorem bldSound_argAt {Γ : Slots} {R : Array Val} {ρ : Rel.Lang.Val} {θ : Tabs} {k : Nat} {C E : Obj}
     {b : Dom → Bld TabB} {X : Core.Rel C.El E.El} {T : Known C E → Except String (Tab C E)}
-    (hb : BldSound Γ R (BldOk b) b X T) (A B : Obj) :
-    BldSound Γ R (BldOk (argAt C E b A B)) (argAt C E b A B) (ρ.bind k X k A B) (θ.bindT k T k A B) := by
+    (hb : BldSound Γ R (BldOk C E b) b X T) (A B : Obj) :
+    BldSound Γ R (BldOk A B (argAt C E b A B)) (argAt C E b A B) (ρ.bind k X k A B) (θ.bindT k T k A B) := by
   by_cases h : C = A ∧ E = B
   · obtain ⟨rfl, rfl⟩ := h
     have e1 : argAt C E b C E = b := funext fun D => if_pos ⟨rfl, rfl⟩
@@ -3899,7 +3907,7 @@ theorem bldSound_argAt {Γ : Slots} {R : Array Val} {ρ : Rel.Lang.Val} {θ : Ta
 theorem VarsSound.cons {Γ : Slots} {σ : Vars} {ρ : Rel.Lang.Val} {θ : Tabs} {R : Array Val} {k : Nat} {d : Bool}
     {b : (A B : Obj) → Dom → Bld TabB} {C E : Obj} {X : Core.Rel C.El E.El} {T : Known C E → Except String (Tab C E)}
     (h : VarsSound Γ σ ρ θ R)
-    (hb : ∀ A B, BldSound Γ R (BldOk (b A B)) (b A B) (ρ.bind k X k A B) (θ.bindT k T k A B)) :
+    (hb : ∀ A B, BldSound Γ R (BldOk A B (b A B)) (b A B) (ρ.bind k X k A B) (θ.bindT k T k A B)) :
     VarsSound Γ ((k, d, b) :: σ) (ρ.bind k X) (θ.bindT k T) R := by
   intro j d' b' hl A B
   by_cases hj : j = k
@@ -3945,7 +3953,8 @@ theorem VarsSound.args : ∀ (xs : List Res), (∀ x ∈ xs, NodeSound x.2.2) �
     ∀ σ ρ θ R0, VarsGrow Γ σ → VarsSound Γ σ ρ θ R0 →
     (∀ p ∈ ks.zip xs, p.2.2.2.dem σ.dem [] = false →
       PlanOk σ .none p.2.2.2 ∧ (∃ c, ColsOf p.2.1 c) ∧ ∃ c, ColsOf p.2.2.1 c) →
-    (∀ p ∈ ks.zip xs, p.2.2.2.dem σ.dem [] = true → ∀ s, BldOk (tabB σ · p.2.2.2) s → PlanOk σ s p.2.2.2) →
+    (∀ p ∈ ks.zip xs, p.2.2.2.dem σ.dem [] = true →
+      ∀ s, BldOk p.2.1 p.2.2.1 (tabB σ · p.2.2.2) s → PlanOk σ s p.2.2.2) →
     ∀ θ', TA ks σ.dem θ = .ok θ' → ArgsOk Γ σ ρ R0 ks xs θ'
   | [], _ => ⟨fun _ _ _ => .ok fun j _ _ _ => .error s!"variable {j}: no argument",
       fun _ _ _ _ _ _ _ _ _ _ _ θ' _ => ArgsOk.nil θ' (.inr rfl)⟩
@@ -3974,7 +3983,7 @@ theorem VarsSound.args : ∀ (xs : List Res), (∀ x ∈ xs, NodeSound x.2.2) �
     by_cases hd : x.dem σ.dem [] = true
     · rw [if_pos hd] at hθ
       cases hθ
-      have hlz : BldSound Γ R0 (BldOk (tabB σ · x)) (tabB σ · x) (x.den ρ) (Tx σ.dem θ) :=
+      have hlz : BldSound Γ R0 (BldOk C E (tabB σ · x)) (tabB σ · x) (x.den ρ) (Tx σ.dem θ) :=
         fun hok => bxs (hL _ hm hd _ hok)
       have hent : ArgBound σ k x (k, true, argAt C E (tabB σ · x)) := .inl (by rw [hd])
       refine ⟨⟨(k, true, argAt C E (tabB σ · x)) :: bs, R, hR, ⟨hent, hab⟩, hvs.cons fun A B => BldSound.mono hR (bldSound_argAt hlz A B)⟩,
@@ -4018,7 +4027,8 @@ theorem planOk_call {σ : Vars} {s : Shape} {A B : Obj} {ks : List Nat} {c : Lea
     (h : PlanOk σ s ((Tm.call ks c cv os b).args xs)) :
     (∀ p ∈ ks.zip xs, p.2.2.2.dem σ.dem [] = false →
       PlanOk σ .none p.2.2.2 ∧ (∃ c, ColsOf p.2.1 c) ∧ ∃ c, ColsOf p.2.2.1 c) ∧
-    (∀ p ∈ ks.zip xs, p.2.2.2.dem σ.dem [] = true → ∀ s', BldOk (tabB σ · p.2.2.2) s' → PlanOk σ s' p.2.2.2) ∧
+    (∀ p ∈ ks.zip xs, p.2.2.2.dem σ.dem [] = true →
+      ∀ s', BldOk p.2.1 p.2.2.1 (tabB σ · p.2.2.2) s' → PlanOk σ s' p.2.2.2) ∧
     ∀ bs, ArgsBound σ ks xs bs → PlanOk bs s b := by
   by_cases hxs : xs = []
   · subst hxs
