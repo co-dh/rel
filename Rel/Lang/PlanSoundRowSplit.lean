@@ -165,4 +165,95 @@ theorem rowSound_suffix {r : Prim} {es : List Lean.Expr} (hc : CatOff) (h63 : (2
   obtain ⟨So, hSo, hcm⟩ := except_bind_ok hU
   exact affixB_builds (left := false) hc h63 hu hSo hcm hv hcs hn hx hfo hkk
 
+/-! ## `inits`, `tails` (`Λ` of the prefixes, of the splits)
+
+The claimed table is the plan's own: `lamB` canonicalises its operand, so it is `lamOf` of `P.canon`, not of `P`. -/
+
+/-- The `inits`/`tails` arm of `rowB`: `initsB`/`tailsB` at an array source, else a throw. -/
+private theorem argB_lam {r : Prim} {es : List Lean.Expr} (left : Bool)
+    (h : kernRows.lookup r.sym = some (if left then ``Tab.inits else ``Tab.tails, es)) :
+    (∀ Γ σ D A B xs, Grows (Slots.Ok Γ) (argB σ D A B (.prim r) xs)) ∧
+    (∀ m σ D A B xs, Typed m (fun _ => True) (argB σ D A B (.prim r) xs)) ∧
+    ∀ σ D E B xs, argB σ D (.arr E) B (.prim r) xs =
+      known r.sym D.dom >>= fun p => (if left then initsB E p.1 p.2 else tailsB E p.1 p.2) := by
+  have gl : ∀ Γ (b : Obj) n X R, Grows (Slots.Ok Γ) (lamB b n X R) := fun Γ b n X R =>
+    Grows.funV fun n X Ts => (lamB_body b).1 n X Ts
+  have gi : ∀ Γ E n X, Grows (Slots.Ok Γ) (initsB E n X) := fun Γ E n X =>
+    (growsUncat _ _ _).bind fun _ => (Grows.projT _ _ _ _).bind fun _ => gl _ _ _ _ _
+  have gt : ∀ Γ E n X, Grows (Slots.Ok Γ) (tailsB E n X) := fun Γ E n X =>
+    (growsUncat _ _ _).bind fun _ => (gl _ _ _ _ _).bind fun _ => by
+      split
+      · exact (Grows.repath _ _ _).bind fun _ => Grows.pure _
+      · exact Grows.throw _
+  have ti : ∀ m E n X, Typed m (fun _ => True) (initsB E n X) := fun m E n X =>
+    (typedUncat _ _ _).bind fun _ hU => (Typed.projT _ _ _ hU).bind fun _ _ => Typed.lamBAny _ _ _ _
+  have tt : ∀ m E n X, Typed m (fun _ => True) (tailsB E n X) := fun m E n X =>
+    (typedUncat _ _ _).bind fun _ _ => (Typed.lamBAny _ _ _ _).bind fun _ _ => by
+      split
+      · exact (Typed.repathAny _ _ _).bind fun _ _ => Typed.pure (Q := fun _ : TabB => True) trivial
+      · exact Typed.throw _
+  cases left <;> simp only [Bool.false_eq_true, if_true, if_false] at h ⊢ <;>
+  · refine ⟨fun Γ σ D A B xs => ?_, fun m σ D A B xs => ?_, fun σ D E B xs => ?_⟩ <;>
+      rw [argB.eq_4] <;> delta rowB <;> simp [h, beq_iff_eq]
+    all_goals try simp only [show (``Tab.tails == ``Tab.inits) = false by simp]
+    all_goals first
+      | (split
+         · cases D.dom
+           · exact Grows.throw _
+           · exact (Grows.pure _).bind fun _ => by first | exact gi _ _ _ _ | exact gt _ _ _ _
+         · exact Grows.throw _)
+      | (split
+         · cases D.dom
+           · exact Typed.throw _
+           · exact (Typed.pure (Q := fun _ => True) trivial).bind fun _ _ => by
+               first | exact ti _ _ _ _ | exact tt _ _ _ _
+         · exact Typed.throw _)
+      | skip
+
+theorem rowSound_inits {r : Prim} {es : List Lean.Expr} (hc : CatOff) (h63 : (2 ^ 63 : USize).toNat = 2 ^ 63)
+    (h : kernRows.lookup r.sym = some (``Tab.inits, es)) : RowSound r := by
+  have hm := kernRows_mem h
+  simp [kernRows, List.mem_map, List.mem_append] at hm
+  have hs : r.sym = "inits" := by grind
+  obtain ⟨hG, hT, hb⟩ := argB_lam true h
+  intro A B xs hx
+  refine rowSound_ofValsAs (C := fun E _ => .arr E) (T := fun E _ => .arr (.arr E))
+    (g := fun X => Tab.prefix X >>= fun P => P.canon >>= fun rc => Tab.lamOf X rc)
+    (bld := fun E _ n X => initsB E n X) (fun os ho K hK => ?_) (fun hU hv => ?_) hG hT
+    (fun σ D E _ xs _ _ _ _ => hb σ D E _ xs) (fun hU hv hcs _ hn hx hfo hkk => ?_) xs hx
+  · have hf : rowDens.find? (·.1.sym == "inits") = some ⟨RowCode.inits, fun _ _ xs yss =>
+        yss = (List.range (xs.length + 1)).map fun k => xs.take k⟩ := rfl
+    unfold Prim.den
+    simp only [List.map_nil]
+    rw [hs, hf, ho]
+    cases os
+    all_goals
+      dsimp only
+      rw [dif_pos ⟨rfl, rfl⟩]
+      refine GenK.ofVals_row_sound (fun _ X t wX ht xs yss => ?_) K hK
+      obtain ⟨P, hP, ht⟩ := GenK.bind_ok ht
+      obtain ⟨rc, hrc, hl⟩ := GenK.bind_ok ht
+      have wP := Tab.prefix_wf hP wX
+      exact Tab.inits_lamOf_den hP wX hrc wP (Tab.canon_wf hrc wP) (fun _ _ => Iff.rfl) hl xs yss
+  · obtain ⟨P, hP, hU⟩ := GenK.bind_ok hU
+    obtain ⟨rc, hrc, hl⟩ := GenK.bind_ok hU
+    exact Tab.lamOf_wf hl hv (Tab.canon_wf hrc (Tab.prefix_wf hP hv))
+  · obtain ⟨P, hP, hU⟩ := GenK.bind_ok hU
+    obtain ⟨rc, hrc, hl⟩ := GenK.bind_ok hU
+    have hP' := hP
+    unfold Tab.prefix at hP'
+    obtain ⟨u, hu, hP'⟩ := except_bind_ok hP'
+    obtain ⟨So, hSo, hcm⟩ := except_bind_ok hP'
+    unfold initsB
+    simp only [← bind_assoc (m := Bld)]
+    rw [bind_assoc]
+    refine affixB_builds (left := true) hc h63 hu hSo hcm hv hcs hn hx hfo fun fg2 W ys ⟨e1, he1⟩ hE1 ho ck cv hW => ?_
+    have ex : ∀ {R : Array Val}, Extends R (R ++ ys) := fun hv => by
+      rwa [Array.getElem?_append_left (Array.getElem?_eq_some_iff.1 hv).1]
+    refine lamB_builds_of hc h63 hcs ck cv hl (ex hn) (mapM_extends ex hx) hW hrc ho
+      fun fg3 V ys' ⟨e2, he2⟩ hE2 ho3 v1 v2 hV => ?_
+    rw [Array.append_assoc]
+    exact hkk fg3 V _ ⟨e1 ++ e2, by rw [he2, he1, Array.append_assoc]⟩ (hE1.trans hE2) ho3 v1 v2
+      (Array.append_assoc .. ▸ hV)
+
 end Rel.Lang.Plan
