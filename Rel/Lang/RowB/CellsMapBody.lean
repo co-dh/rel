@@ -12,6 +12,33 @@ public import Rel.Lang.PlanSpecLam
 
 @[expose] public section
 
+namespace Rel
+open Rel.Kernel Rel.Verify
+
+/-- The positions through a `post` chain with no failing step answer at every type with a width. -/
+theorem posCol_ok {t : QAtomicType} {n : USize} (ht : t.width.isSome) {post : List (Op × UInt64)}
+    (hpost : ∀ p ∈ post, p.1.stepFails p.2 = false)
+    (hs : kscanStream .first [(n, .pos), (n, .pos)] [] post = false)
+    (hF : Op.first.nulFold = none ∨ ∀ p ∈ [(n, Enc.pos), (n, Enc.pos)], hasNul p.2 = false) :
+    ∃ y, colArr .first n .pos .pos t .i64 [] post hs hF = .ok y := by
+  obtain ⟨r, hr⟩ := kscan_post_ok (op := .first) (rev := false) (s := .i64) (t := t) (n := n) (seg := none)
+    (post := post) (c := .pos) (cs := [.pos]) (fun _ h => by cases h) (by simp [Enc.raw]) (by simp [hasNul]) hs ht
+    (fun _ _ _ _ a => ⟨_, rfl⟩) (fun _ => hpost) (by decide)
+  have hr' : kscan .first false .i64 t n none [(n, .pos), (n, .pos)] [] post = .ok r := hr
+  have hm : colMap .first n .pos .pos t .i64 [] post = .ok r.1 := by
+    unfold colMap; simp only [hr', bind, Except.bind, pure, Except.pure]
+  unfold colArr; split
+  · exact ⟨_, rfl⟩
+  · rename_i h; rw [hm] at h; cases h
+
+theorem Arr.zeros_ok {t : QAtomicType} {n : USize} (ht : t.width.isSome) : ∃ y, Arr.zeros t n = .ok y :=
+  posCol_ok ht (by simp [Op.stepFails, Op.readsDivisor]) _ _
+
+theorem tagCol_ok (n : USize) (s : Bool) : ∃ y, tagCol n s = .ok y :=
+  posCol_ok rfl (by cases s <;> simp [Op.stepFails, Op.readsDivisor]) _ _
+
+end Rel
+
 namespace Rel.Lang.Plan
 
 open Rel Rel.Rep Rel.Kernel
