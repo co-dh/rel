@@ -1,6 +1,6 @@
 module
 
-public import Rel.Lang.PlanSpecLam
+public import Rel.Lang.PlanSound
 public import Rel.RepTabDiv
 public import Rel.Lang.RowB.UncatBody
 
@@ -21,7 +21,7 @@ private theorem grows_uncatBoundB (n m : Nat) : Grows I (Plan.uncatBoundB n m) :
     | with_reducible exact Grows.guard _ _ _ | (with_reducible refine Grows.bind ?_ (fun _ => ?_))
     | refine Grows.andB ?_ | refine Grows.ite1 ?_ ?_ | dsimp only
 
-private theorem typed_uncatBoundB {lv n m : Nat} (hn : lv ≤ n) (hm : lv ≤ m) :
+theorem Typed.uncatBoundB {lv n m : Nat} (hn : lv ≤ n) (hm : lv ≤ m) :
     Typed lv (fun _ => True) (Plan.uncatBoundB n m) := by
   unfold Plan.uncatBoundB
   repeat' first
@@ -31,6 +31,53 @@ private theorem typed_uncatBoundB {lv n m : Nat} (hn : lv ≤ n) (hm : lv ≤ m)
     | assumption
     | (intro a ha; simp at ha; omega)
     | exact Typed.guard (by assumption) (by intro a ha; simp at ha; omega)
+
+theorem Grows.uncatBody (B : Obj) (n : Nat) (X : Cols) : Grows I (Plan.uncatBody B n X) := by
+  unfold Plan.uncatBody
+  refine Grows.bind (?_ : Grows I (arrCol "uncat" X)) fun a => ?_
+  · unfold arrCol; split
+    · exact Grows.pure _
+    · exact Grows.throw _
+  · obtain ⟨m, lo, hi, f⟩ := a
+    dsimp only
+    refine (grows_uncatBoundB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+      (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
+      (Grows.expandB _ _).bind fun ⟨T, G, u⟩ => (Grows.gatherB _ _ _ _).bind fun _ =>
+      (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.gatherCols _ _ _ _).bind fun _ =>
+      (Grows.repath _ _ _).bind fun _ => (Grows.gatherB _ _ _ _).bind fun _ =>
+      (Grows.repath _ _ _).bind fun _ => Grows.canonT _
+
+theorem Typed.uncatBody {lv n : Nat} {X : Cols} (B : Obj) (hn : lv ≤ n) (hX : AllGe lv (Cols.regs X)) :
+    Typed lv (fun _ => True) (Plan.uncatBody B n X) := by
+  unfold Plan.uncatBody
+  refine (Typed.arrCol _ X hX).bind fun ⟨m, lo, hi, f⟩ ⟨gm, glo, ghi, gf⟩ => ?_
+  dsimp only
+  refine (Typed.uncatBoundB hn gm).bind fun _ _ => ?_
+  refine (Typed.mapB hn ghi glo).bind fun w1 hw1 => ?_
+  refine Typed.wordsB.bind fun w2 hw2 => ?_
+  refine (Typed.mapB hn hw1 hw2).bind fun w3 hw3 => ?_
+  refine (Typed.expandB hn hw3).bind fun ⟨T, G, u0⟩ ⟨hT, hG, hu0⟩ => ?_
+  dsimp only
+  refine Typed.gatherB.bind fun sG hsG => ?_
+  refine (Typed.mapB hT hsG hu0).bind fun mid hmid => ?_
+  refine (Typed.gatherCols hT _ _ hn hX).bind fun kc hkc => ?_
+  refine (Typed.repath _ _ _ gf).bind fun r1 hr1 => ?_
+  refine Typed.gatherB.bind fun hiG hhiG => ?_
+  refine (Typed.repath _ _ _ gf).bind fun r2 hr2 => ?_
+  refine (Typed.canonT _ (fun a h => ?_)).mono fun _ _ => trivial
+  simp only [TabB.regs, Cols.regs_append, Cols.regs, Col.regs, List.mem_cons, List.mem_append, List.not_mem_nil,
+    or_false, or_assoc] at h
+  rcases h with rfl | h | rfl | rfl | rfl | h | rfl | rfl | rfl | h
+  · exact hT
+  · exact hkc a h
+  · exact gm
+  · exact hsG
+  · exact hmid
+  · exact hr1 a h
+  · exact gm
+  · exact hmid
+  · exact hhiG
+  · exact hr2 a h
 
 /-- **`uncatB` builds `Tab.uncat`**: wraps `uncatBody_builds` in `funV1_builds` with `Grows` and `Typed`. -/
 theorem uncatB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv}
@@ -53,19 +100,7 @@ theorem uncatB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv}
   refine funV1_builds (P := fun U => ColsOf (.arr B) U.key ∧ ColsOf (.prod (.arr B) (.arr B)) U.val)
     (o := (Val.size u.n :: (u.key.regVals ++ u.val.regVals)).toArray) hx hn hfo ?_ ?_ ?_ ?_ ?_ ?_
   · intro n X Ts
-    unfold uncatBody
-    refine Grows.bind (?_ : Grows I (arrCol "uncat" X)) fun a => ?_
-    · unfold arrCol; split
-      · exact Grows.pure _
-      · exact Grows.throw _
-    · obtain ⟨m, lo, hi, f⟩ := a
-      dsimp only
-      refine (grows_uncatBoundB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
-        (Grows.wordsB _ _).bind fun _ => (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ =>
-        (Grows.expandB _ _).bind fun ⟨T, G, u⟩ => (Grows.gatherB _ _ _ _).bind fun _ =>
-        (Grows.mapB _ _ _ _ _ _ _ _).bind fun _ => (Grows.gatherCols _ _ _ _).bind fun _ =>
-        (Grows.repath _ _ _).bind fun _ => (Grows.gatherB _ _ _ _).bind fun _ =>
-        (Grows.repath _ _ _).bind fun _ => Grows.canonT _
+    exact Grows.uncatBody B n X
   · rintro U ⟨hk, hv⟩
     have h1 := ColsOf.regs_length hk u.key
     have h2 := ColsOf.regs_length hv u.val
@@ -73,41 +108,7 @@ theorem uncatB_builds {B : Obj} {nv : USize} {X : Vals (.arr B) nv}
   · rintro U V hk hv ⟨h1, h2⟩
     exact ⟨ColsOf.shape _ h1 hk, ColsOf.shape _ h2 hv⟩
   · intro cs' hs hr
-    obtain ⟨p', m', lo', hi', f', rfl, hf'⟩ := key cs' hs
-    have hge : AllGe rs.size (Cols.regs [Col.arr p' m' lo' hi' f']) := fun a h => by
-      rw [hr, List.mem_range'_1] at h; omega
-    have gm : rs.size ≤ m' := hge _ (by simp [Cols.regs, Col.regs])
-    have glo : rs.size ≤ lo' := hge _ (by simp [Cols.regs, Col.regs])
-    have ghi : rs.size ≤ hi' := hge _ (by simp [Cols.regs, Col.regs])
-    have gf : AllGe rs.size (Cols.regs f') := fun a h => hge a (by simp [Cols.regs, Col.regs, h])
-    unfold uncatBody
-    simp only [arrCol, pure_bind]
-    refine (typed_uncatBoundB (Nat.le_refl _) gm).bind fun _ _ => ?_
-    refine (Typed.mapB (Nat.le_refl _) ghi glo).bind fun w1 hw1 => ?_
-    refine Typed.wordsB.bind fun w2 hw2 => ?_
-    refine (Typed.mapB (Nat.le_refl _) hw1 hw2).bind fun w3 hw3 => ?_
-    refine (Typed.expandB (Nat.le_refl _) hw3).bind fun ⟨T, G, u0⟩ ⟨hT, hG, hu0⟩ => ?_
-    dsimp only
-    refine Typed.gatherB.bind fun sG hsG => ?_
-    refine (Typed.mapB hT hsG hu0).bind fun mid hmid => ?_
-    refine (Typed.gatherCols hT _ _ (Nat.le_refl _) hge).bind fun kc hkc => ?_
-    refine (Typed.repath _ _ _ gf).bind fun r1 hr1 => ?_
-    refine Typed.gatherB.bind fun hiG hhiG => ?_
-    refine (Typed.repath _ _ _ gf).bind fun r2 hr2 => ?_
-    refine (Typed.canonT _ (fun a h => ?_)).mono fun _ _ => trivial
-    simp only [TabB.regs, Cols.regs_append, Cols.regs, Col.regs, List.mem_cons, List.mem_append, List.not_mem_nil,
-      or_false, or_assoc] at h
-    rcases h with rfl | h | rfl | rfl | rfl | h | rfl | rfl | rfl | h
-    · exact hT
-    · exact hkc a h
-    · exact gm
-    · exact hsG
-    · exact hmid
-    · exact hr1 a h
-    · exact gm
-    · exact hmid
-    · exact hhiG
-    · exact hr2 a h
+    exact Typed.uncatBody B (Nat.le_refl _) fun a h => by rw [hr, List.mem_range'_1] at h; omega
   · intro cs' hs hr
     obtain ⟨p', m', lo', hi', f', rfl, hf'⟩ := key cs' hs
     have hX' : ColsOf (.arr B) [Col.arr p' m' lo' hi' f'] := ⟨p', m', lo', hi', f', rfl, hf'⟩
