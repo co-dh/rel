@@ -48,4 +48,55 @@ private theorem arrGather_pos_eq (m : USize) (ix : Enc) {T : USize} {p : Arr .i6
   · next s1 h1 o2 h2 => rw [h1, h2] at he; cases he
   · next s1 h1 s2 h2 => rw [h1, h2] at he; exact congrArg Except.error (Except.error.inj he)
 
+private theorem except_bind_congr {α β : Type} (m : Except String α) {f g : α → Except String β}
+    (h : ∀ x, f x = g x) : (m >>= f) = (m >>= g) :=
+  match m with | .error _ => rfl | .ok x => h x
+
+-- Each `Tab.comp*` step gets its own lemma: proved together they time out (the earlier attempt).
+private theorem compExpand_pos_eq {A B : Obj} {T : USize} {p : Arr .i64 T} {v : Vals A T}
+    (R : Tab A B) (hp : Arr.pos T = .ok p) (x) :
+    Tab.compExpand (⟨T, p, v⟩ : Tab .long A) R x =
+      Tab.compExpand (⟨T, (⟨.pos, trivial, rfl⟩ : Arr .i64 T), v⟩ : Tab .long A) R x := by
+  have heq : ∀ (m : USize) (ix : Enc), ValsB.gather (o := false) (A := .long) m ix p =
+      ValsB.gather (o := false) (A := .long) m ix (⟨.pos, trivial, rfl⟩ : Arr .i64 T) :=
+    fun m ix => arrGather_pos_eq m ix hp
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ := x
+  unfold Tab.compExpand
+  exact except_bind_congr _ fun (T0, G0, u0) => except_bind_congr _ fun ft => except_bind_congr _ fun ct =>
+    except_bind_congr _ fun iR => except_bind_congr _ fun qS => except_bind_congr _ fun pq =>
+    except_bind_congr _ fun iS => by simp only [heq]
+
+private theorem keep_pos_eq {A : Obj} {T : USize} {p : Arr .i64 T} {v : Vals A T}
+    (hp : Arr.pos T = .ok p) (b) :
+    Tab.keep (⟨T, p, v⟩ : Tab .long A) b = Tab.keep (⟨T, (⟨.pos, trivial, rfl⟩ : Arr .i64 T), v⟩ : Tab .long A) b := by
+  have heq : ∀ (m : USize) (ix : Enc), ValsB.gather (o := false) (A := .long) m ix p =
+      ValsB.gather (o := false) (A := .long) m ix (⟨.pos, trivial, rfl⟩ : Arr .i64 T) :=
+    fun m ix => arrGather_pos_eq m ix hp
+  unfold Tab.keep
+  exact except_bind_congr _ fun (M, sel) => by simp only [heq]
+
+private theorem compBlocks_pos_eq {A B : Obj} {T : USize} {p : Arr .i64 T} {v : Vals A T}
+    (R : Tab A B) (hp : Arr.pos T = .ok p) (nb bid) :
+    Tab.compBlocks (⟨T, p, v⟩ : Tab .long A) R nb bid =
+      Tab.compBlocks (⟨T, (⟨.pos, trivial, rfl⟩ : Arr .i64 T), v⟩ : Tab .long A) R nb bid := by
+  unfold Tab.compBlocks
+  split
+  · rfl
+  · refine except_bind_congr _ fun c => ?_
+    dsimp only
+    unfold Tab.compBlock
+    exact except_bind_congr _ fun mask => by simp only [keep_pos_eq hp]
+
+private theorem compWith_pos_eq {A B : Obj} (bound : Nat) {T : USize} {p : Arr .i64 T} {v : Vals A T}
+    (R : Tab A B) (hp : Arr.pos T = .ok p) :
+    Tab.compWith bound (⟨T, p, v⟩ : Tab .long A) R =
+      Tab.compWith bound (⟨T, (⟨.pos, trivial, rfl⟩ : Arr .i64 T), v⟩ : Tab .long A) R := by
+  unfold Tab.compWith
+  split
+  · unfold Tab.compOne; exact except_bind_congr _ (compExpand_pos_eq R hp)
+  · refine except_bind_congr _ fun x => ?_
+    unfold Tab.compFrom
+    exact except_bind_congr _ fun opt => match opt with
+      | none => compExpand_pos_eq R hp x | some (nb, bid) => compBlocks_pos_eq R hp nb bid
+
 end Rel.Lang.Plan
