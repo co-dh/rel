@@ -44,13 +44,6 @@ modules they check. -/
 /-- info: 'Rel.Verify.elemsW_foldl' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.elemsW_foldl
 
-/-- info: 'Rel.Verify.cmp_bitAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Rel.Verify.cmp_bitAt
-/-- info: 'Rel.Verify.packOf_bitAt' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Rel.Verify.packOf_bitAt
-/-- info: 'Rel.Verify.Ew.bit_bitAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Rel.Verify.Ew.bit_bitAt
-
 /-- info: 'Rel.Verify.idAt_packIds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.idAt_packIds
 

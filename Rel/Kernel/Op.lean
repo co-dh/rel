@@ -58,7 +58,7 @@ def i (x : UInt64) : Int64 := x.toInt64
 def f (x : UInt64) : Float := Float.ofBits x
 def w (b : Bool) : UInt64 := if b then 1 else 0
 def fw (x : Float) : UInt64 := x.toBits
-/-- A NaN is the least value, as `Ew.ord64` orders the floats; so the `fmin`/`fmax` choice is total. -/
+/-- A NaN is the least value, as q orders the floats; so the `fmin`/`fmax` choice is total. -/
 def fle' (x y : UInt64) : Bool := (f x).isNaN || (!(f y).isNaN && (f x ≤ f y))
 
 /-- `fround`'s word: `x` rounded to the nearest integer, a tie to the even one (IEEE roundTiesToEven, C `rint`), from

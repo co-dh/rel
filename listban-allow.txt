@@ -10,8 +10,6 @@ Rel.Kernel.Coc.foRStd
 Rel.Kernel.Coc.packRes
 Rel.Kernel.Coc.packResImpl
 Rel.Kernel.Coc.planOf
-Rel.Kernel.Ew.bitBitmap
-Rel.Kernel.Ew.cmpBitmap
 Rel.Kernel.Order.firstsBy
 Rel.Kernel.Scan.fltScan
 Rel.Kernel.Scan.intScan
