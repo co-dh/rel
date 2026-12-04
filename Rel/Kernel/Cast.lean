@@ -309,19 +309,6 @@ theorem word_ne_nul {s t : QAtomicType} {x : Carrier s} {y : Carrier t} (h : emb
       Int32.toInt_ofInt, Int64.toInt_ofInt, Int.bmod] at hn
     omega
 
-/-- Equality of two words of an atom other than `general` (whose `QValue`s `$` never produces). -/
-def decEq : (t : QAtomicType) → t ≠ .general → DecidableEq (Carrier t)
-  | .u1, _ => inferInstanceAs (DecidableEq Bool)
-  | .u8, _ | .char, _ => inferInstanceAs (DecidableEq UInt8)
-  | .i8, _ => inferInstanceAs (DecidableEq Int8)
-  | .i16, _ => inferInstanceAs (DecidableEq Int16)
-  | .i32, _ | .date, _ => inferInstanceAs (DecidableEq Int32)
-  | .i64, _ | .datetime, _ => inferInstanceAs (DecidableEq Int64)
-  | .f32, _ => inferInstanceAs (DecidableEq UInt32)
-  | .f64, _ => inferInstanceAs (DecidableEq UInt64)
-  | .sym, _ => inferInstanceAs (DecidableEq UInt64)
-  | .general, h => absurd rfl h
-
 /-- **A word `$` produces at `t` is canonical** (`nonCanonical`, the one predicate): `floatBits`' exponent field is never
     all ones, so no NaN, and a word with the sign bit has a nonzero exponent or fraction, so no `-0`
     (`floatBits_some`). -/

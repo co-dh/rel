@@ -9,7 +9,7 @@ public import Rel.Kernel.Cast
 Rust side can only execute a fixed set, and the Lean body of a kernel interprets it with `Op.eval`.
 
 A word is raw 64-bit storage read the way `Rel.Kernel.Ew` reads it: the integer ops read it as a signed `Int64`
-(`Ew.signed` at `i64`: two's complement), wrapping at 64 bits — the caller writes the result back at the class's own
+(two's complement), wrapping at 64 bits — the caller writes the result back at the class's own
 width and that truncation is the narrower wrap; the `f…` ops read it as an IEEE `f64` (`Float.ofBits`) and write
 `Float.toBits`. A boolean is the word `0` or `1`. `eval acc x` is one scan step: `acc` is the running value, `x` the
 current element. -/

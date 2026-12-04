@@ -13,32 +13,6 @@ public import Rel.Kernel.Value
 
 namespace Rel.Kernel.Ew
 
-/-- Storage classes. `bits` is a `widen` source only: a boolean payload is one bit per element, so
-no arithmetic loop is instantiated over it. -/
-def u8 : UInt8 := 0
-def i16 : UInt8 := 1
-def i32 : UInt8 := 2
-def f32 : UInt8 := 4
-
-/-- Bytes per element. -/
-def width (cls : UInt8) : Nat :=
-  if cls == u8 then 1 else if cls == i16 then 2
-  else if cls == i32 || cls == f32 then 4 else 8
-
-/-- Element `i` of a dense payload, as raw bits. A read past the end answers `0`, the convention
-`Column.bitsAt` sets and for its reason: the caller is bounded by the count. -/
-def elem (cls : UInt8) (x : ByteArray) (i : Nat) : UInt64 :=
-  Column.bitsAt x (i * width cls) (width cls)
-
-/-- Raw bits read as the signed value q stores at that class. `byte` and `char` are q's only
-unsigned fixed-width types and zero-extend; everything else sign-extends, which is what puts q's
-null — the minimum of the type — below every other element under a plain comparison. -/
-def signed (cls : UInt8) (v : UInt64) : Int64 :=
-  if cls == u8 then v.toUInt8.toUInt64.toInt64
-  else if cls == i16 then v.toUInt16.toInt16.toInt64
-  else if cls == i32 then v.toUInt32.toInt32.toInt64
-  else v.toInt64
-
 /-- The integral value verbs. Nothing wraps here: the caller writes the result back at the class's
 own width and *that* truncation is q's wrap, so `2147483647i+1i` is `0Ni` without this saying so.
 

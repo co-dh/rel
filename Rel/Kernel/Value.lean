@@ -87,21 +87,6 @@ inductive QAtom
   | datetime : Int64 → QAtom
   deriving Repr, Inhabited
 
-namespace QAtom
-
-/-- q's comparison tolerance (code.kx.com/q/basics/precision): two floats are equal when they are
-closer than `2^-43` of the smaller magnitude. Measured on q 4.1: `1f=1f+2 xexp -43` and
-`(1f+2 xexp -43)=1f` are `0b`, `1f=1f-2 xexp -44` and `1f=(1f+2 xexp -43)-2 xexp -52` are `1b` —
-the strict `<` and the smaller side, where the page's "does not exceed … the larger" answers `1b` to
-the first. q's own test is an "efficient approximation" of this: on a million pairs drawn within
-`2^-42` of each other it disagrees on 0.6%, every one within 0.1% of the threshold, and no closed
-form of the two sizes, strict or not, reproduced it. Opposite signs, a NaN and an infinity all fail
-the `<` by themselves, and zero equals only zero. -/
-def tolerant (x y : Float) : Bool :=
-  (x - y).abs < Float.ofBits 0x3D40000000000000 * (if x.abs < y.abs then x.abs else y.abs)
-
-end QAtom
-
 /-- A vector's payload, one constructor per layout. No constructor stores the element count: it is the
 header's `n` (`Enc.WF`), one source for it. A column of type `general` has no payload: `general` is only the
 placeholder type of a type variable (`varAtoms`), and no boxed column exists. -/
@@ -802,9 +787,6 @@ end Column
 
 /-- q's `0n`. Arithmetic that produces a NaN produces exactly this pattern in q. -/
 def nanBits : UInt64 := 0xfff8000000000000
-
-
-def nanBits32 : UInt32 := 0xffc00000
 
 end Rel
 

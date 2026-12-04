@@ -459,9 +459,8 @@ inductive Obj
 
 instance : Coe QAtomicType Obj := ⟨.atom⟩
 
-/-- The atoms the verbs name, so `.long` reads the same at `Obj` as at `QAtomicType`. -/
+/-- The atom the verbs name, so `.long` reads the same at `Obj` as at `QAtomicType`. -/
 @[match_pattern, reducible] def Obj.long : Obj := .atom .i64
-@[match_pattern, reducible] def Obj.general : Obj := .atom .general
 /-- The nullable `1+X` (owner decision 2026-11-22): the null is `inl ()`, so the sum order `inl < inr` puts it first,
     q's order, with no case of its own. Every site that builds or recognises a nullable side names it through this. -/
 @[match_pattern, reducible] def Obj.opt (x : Obj) : Obj := .sum .one x
@@ -886,11 +885,6 @@ def ValsB.ofGen {o : Bool} {a b : Obj} {n : USize} (h : Obj.band a b = none) (ta
     (y : ValsB true b n) : ValsB o (.sum a b) n :=
   show SumCols (fun l => ValsB true a l) (fun r => ValsB true b r) n (Obj.band a b) from
     h ▸ (⟨tag, x, y⟩ : SumCols (fun l => ValsB true a l) (fun r => ValsB true b r) n none)
-
-/-- `SumV` put back: `ValsB.view`'s inverse. -/
-def SumV.vals {o : Bool} {a b : Obj} {n : USize} : SumV a b n → ValsB o (.sum a b) n
-  | .opt h x => ValsB.ofOpt h x
-  | .gen h tag x y => ValsB.ofGen h tag x y
 
 /-- Row `i` of an atom column at ownership `o`; a null row of an `Opt` reads `t`'s `default`, the value no owned row has
     to read (`Vals.WFOn`). -/

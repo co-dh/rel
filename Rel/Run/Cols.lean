@@ -205,11 +205,6 @@ theorem colPrefix_closed {op : Op} {n : USize} {a o : Enc} (h : colPrefix op n a
 def lastCount (n : USize) (e : Enc) (h : Enc.WF .i64 n e) (hN : hasNul e = false) : Nat :=
   if hn : 0 < n.toNat then (Arr.get (Arr.mk e h hN) ⟨n.toNat - 1, by omega⟩).toNatClampNeg else 0
 
-/-- The positions of a sum side's summand `s` (`false` left, `true` right): `idx` on the rows `tag` gives to it, `0` on
-the others (`colMap .mul` by `tag` or by its `.not`), as `ValsB.cols` gathers a summand. -/
-def summandPos (n : USize) (s : Bool) (tag : Arr .u1 n) (idx : Enc) : Except String Enc :=
-  if s then colMap .mul n idx tag.enc else do colMap .mul n idx (← colMap .not n tag.enc tag.enc)
-
 /-- The count of the `n` rows `tag` gives to the summand `s`: `tag`'s words (`.not` of them at `s = false`), their running sum
 (`colPrefix .add`), the last word (`lastCount`); past `2^63` rows, which a signed count cannot reach, the error. -/
 def tagCount (n : USize) (s : Bool) (tag : Arr .u1 n) : Except String Nat :=
@@ -224,18 +219,6 @@ def Arr.pos (n : USize) : Except String (Arr .i64 n) :=
   match h : shiftCol n 0 with
   | .ok o => .ok (Arr.mk o (colMap_closed (by simp [kscanStream]) h).2.1 (colMap_closed (by simp [kscanStream]) h).2.2)
   | .error e => .error e
-
-/-- Summand `s` of a sum side of `m` rows (tags `tag`, positions `idx`) at those rows, as `ValsB.row` reads them: its
-rows `x` gathered at `summandPos` of the positions clamped into `x`. Where `x` has no rows, a row tagged into it reads
-`Obj.dflt`, which no payload row holds: with no such row (`tagCount` is `0`) the rows are never read, and the other
-side's summand `o` gathered at row `0` stands in; with some, the error naming the summand and the count. -/
-def Vals.catSide {B : Obj} {m l l' : USize} (s : Bool) (tag : Arr .u1 m) (idx : Arr .i64 m) (x : ValsB true B l)
-    (o : ValsB true B l') : Except String (ValsB true B m) :=
-  if l.toNat = 0 then do
-    let c ← tagCount m s tag
-    if c = 0 then ValsB.gather m (← colConst m 0) o
-    else .error s!"concat: {c} rows tagged into the {if s then "right" else "left"} summand, which has no rows"
-  else do ValsB.gather m (← summandPos m s tag (← idx.clampShift (l.toUInt64 - 1) 0).enc) x
 
 /-- The words of the nullable `x` with `s` added: `Arr.shift` over `Opt`, a null staying null (`colMap_closed_nul`). The
 op is `max` of `x` with itself, the identity on a word, not `first`: `first` refuses a null row (`noNul`), `max` orders it. -/
