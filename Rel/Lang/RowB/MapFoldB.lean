@@ -322,7 +322,7 @@ private theorem runs_compB {A B C : Obj} {R S : TabB}
   · intro m Us hU
     exact (Typed.compWithBody hU).mono fun _ _ => trivial
 
-private theorem runs_pairB (A B C : Obj) {R S : TabB}
+theorem runs_pairB (A B C : Obj) {R S : TabB}
     (hRk : ColsOf A R.key) (hRv : ColsOf B R.val) (hSk : ColsOf A S.key) (hSv : ColsOf C S.val) :
     Runs I (fun U => ColsOf A U.key ∧ ColsOf (.prod B C) U.val) (pairB A B C R S) := by
   unfold pairB
@@ -350,58 +350,85 @@ private theorem runs_sumBoundB (what : String) (n m : Nat) : Runs I (fun _ => Tr
       (Runs.call1 _ (by rfl)).bind fun a2 _ => Runs.call1 _ (by rfl)))).bind fun ok _ =>
     Runs.guard ok _ _
 
-private theorem runs_unconsB (B : Obj) (n : Nat) {X : Cols} (hX : ColsOf (.arr B) X) :
-    Runs I (fun U => ColsOf (.arr B) U.key ∧ ColsOf (.prod B (.arr B)) U.val) (unconsB B true n X) := by
+/-- `unconsB` (`cons°`, `left`) or `unsnoc` runs on cells of `B`, answering the first element and the rest, or the
+    front and the last element. -/
+private theorem runs_unconsB (B : Obj) (left : Bool) (n : Nat) {X : Cols} (hX : ColsOf (.arr B) X) :
+    Runs I (fun U => ColsOf (.arr B) U.key ∧ ColsOf (if left then .prod B (.arr B) else .prod (.arr B) B) U.val)
+      (unconsB B left n X) := by
   unfold unconsB
-  refine (Runs.funV (Q := fun U => ColsOf (.arr B) U.key ∧ ColsOf (.prod B (.arr B)) U.val) ?_ ?_).mono
+  refine (Runs.funV (Q := fun U => ColsOf (.arr B) U.key ∧
+      ColsOf (if left then .prod B (.arr B) else .prod (.arr B) B) U.val) ?_ ?_).mono
     fun V ⟨U, ⟨hk, hv⟩, hs1, hs2⟩ => ⟨ColsOf.shape _ hk hs1, ColsOf.shape _ hv hs2⟩
   · intro n' X' Ts' hX'_s _
     have hX' : ColsOf (.arr B) X' := ColsOf.shape _ hX hX'_s
     obtain ⟨p, m, lo, hi, f, hX'_eq, hf⟩ := hX'
     subst hX'_eq
-    simp only [arrCol, pure_bind, if_true]
-    refine Runs.bind (I := I) (runs_sumBoundB "uncons" n' m) fun _ _ => ?_
+    simp only [arrCol, pure_bind]
+    refine Runs.bind (I := I) (runs_sumBoundB _ n' m) fun _ _ => ?_
     refine (Runs.mapB _ _ _ _ _ _ _ _).bind fun _ _ => ?_
     refine (Runs.whereB _ _).bind fun ⟨M, sel⟩ _ => ?_
     refine (Runs.gatherCols M sel n' [Col.arr p m lo hi f]).bind fun key hkey => ?_
     have hkey' : ColsOf (.arr B) key := ColsOf.shape _ ⟨p, m, lo, hi, f, rfl, hf⟩ hkey
-    refine (Runs.gatherB _ _ _ _).bind fun sM _ => ?_
-    refine (Runs.gatherCols M sM m f).bind fun gf hgf => ?_
-    refine (runs_repath B (ColsOf.shape _ hf hgf)).bind fun v1 hv1 => ?_
-    refine (Runs.wordsB _ _).bind fun _ _ => ?_
-    refine (Runs.mapB _ _ _ _ _ _ _ _).bind fun lo' _ => ?_
-    refine (Runs.gatherB _ _ _ _).bind fun hi' _ => ?_
-    refine (runs_repath B hf).bind fun vf hvf => ?_
-    refine (Runs.canonT _).mono fun U ⟨hUk, hUv⟩ => ?_
-    have hval : ColsOf (.prod B (.arr B)) (v1 ++ [Col.arr ".2" m lo' hi' vf]) :=
-      ⟨v1, [Col.arr ".2" m lo' hi' vf], rfl, hv1, ⟨".2", m, lo', hi', vf, rfl, hvf⟩⟩
-    exact ⟨ColsOf.shape _ hkey' hUk, ColsOf.shape _ hval hUv⟩
+    cases left
+    · simp only [Bool.false_eq_true, if_false]
+      refine (Runs.gatherB _ _ _ _).bind fun e _ => (Runs.wordsB _ _).bind fun _ _ => ?_
+      refine (Runs.mapB _ _ _ _ _ _ _ _).bind fun l _ => (Runs.gatherB _ _ _ _).bind fun lo' _ => ?_
+      refine (runs_repath B hf).bind fun vf hvf => (Runs.gatherCols M l m f).bind fun gf hgf => ?_
+      refine (runs_repath B (ColsOf.shape _ hf hgf)).bind fun v2 hv2 => ?_
+      refine (Runs.canonT _).mono fun U ⟨hUk, hUv⟩ => ?_
+      have hval : ColsOf (.prod (.arr B) B) ([Col.arr ".1" m lo' l vf] ++ v2) :=
+        ⟨[Col.arr ".1" m lo' l vf], v2, rfl, ⟨".1", m, lo', l, vf, rfl, hvf⟩, hv2⟩
+      exact ⟨ColsOf.shape _ hkey' hUk, ColsOf.shape _ hval hUv⟩
+    · simp only [if_true]
+      refine (Runs.gatherB _ _ _ _).bind fun sM _ => ?_
+      refine (Runs.gatherCols M sM m f).bind fun gf hgf => ?_
+      refine (runs_repath B (ColsOf.shape _ hf hgf)).bind fun v1 hv1 => ?_
+      refine (Runs.wordsB _ _).bind fun _ _ => ?_
+      refine (Runs.mapB _ _ _ _ _ _ _ _).bind fun lo' _ => ?_
+      refine (Runs.gatherB _ _ _ _).bind fun hi' _ => ?_
+      refine (runs_repath B hf).bind fun vf hvf => ?_
+      refine (Runs.canonT _).mono fun U ⟨hUk, hUv⟩ => ?_
+      have hval : ColsOf (.prod B (.arr B)) (v1 ++ [Col.arr ".2" m lo' hi' vf]) :=
+        ⟨v1, [Col.arr ".2" m lo' hi' vf], rfl, hv1, ⟨".2", m, lo', hi', vf, rfl, hvf⟩⟩
+      exact ⟨ColsOf.shape _ hkey' hUk, ColsOf.shape _ hval hUv⟩
   · intro lv n' X' Ts' hn' hX' _
     refine (Typed.arrCol _ X' hX').bind fun ⟨mm, lo, hi, f⟩ ⟨h1, h2, h3, h4⟩ => ?_
     refine (Typed.sumBoundB hn' h1).bind fun _ _ => (Typed.mapB hn' h2 h3).bind fun c hc =>
-      (Typed.whereB hn' hc).bind fun ⟨M, sel⟩ ⟨hM, _⟩ =>
-      (Typed.gatherCols hM n' X' hn' hX').bind fun _ _ =>
-      Typed.gatherB.bind fun sM hsM => (Typed.gatherCols hM mm f h1 h4).bind fun _ _ =>
-      (Typed.repathAny _ _ _).bind fun _ _ => Typed.wordsB.bind fun w hw =>
-      (Typed.mapB hM hsM hw).bind fun _ _ => Typed.gatherB.bind fun _ _ =>
-      (Typed.repathAny _ _ _).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
+      (Typed.whereB hn' hc).bind fun ⟨M, sel⟩ ⟨hM, _⟩ => (Typed.gatherCols hM n' X' hn' hX').bind fun _ _ => ?_
+    split
+    · exact Typed.gatherB.bind fun sM hsM => (Typed.gatherCols hM mm f h1 h4).bind fun _ _ =>
+        (Typed.repathAny _ _ _).bind fun _ _ => Typed.wordsB.bind fun w hw =>
+        (Typed.mapB hM hsM hw).bind fun _ _ => Typed.gatherB.bind fun _ _ =>
+        (Typed.repathAny _ _ _).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
+    · exact Typed.gatherB.bind fun e he => Typed.wordsB.bind fun w hw => (Typed.mapB hM he hw).bind fun _ _ =>
+        Typed.gatherB.bind fun _ _ => (Typed.repathAny _ _ _).bind fun _ _ => (Typed.gatherCols hM mm f h1 h4).bind
+        fun _ _ => (Typed.repathAny _ _ _).bind fun _ _ => (Typed.canonTAny _).mono fun _ _ => trivial
 
-private theorem runs_peelB (E : Obj) {R : TabB} {K : Obj} (hRk : ColsOf K R.key) (hRv : ColsOf (.arr E) R.val) :
+private theorem runs_peelB (E : Obj) (left : Bool) {R : TabB} {K : Obj} (hRk : ColsOf K R.key)
+    (hRv : ColsOf (.arr E) R.val) :
     Runs I (fun p : TabB × TabB => ColsOf K p.1.key ∧ ColsOf E p.1.val ∧ ColsOf K p.2.key ∧ ColsOf (.arr E) p.2.val)
-      (peelB E true R) := by
+      (peelB E left R) := by
   unfold peelB
-  refine (runs_unconsB E R.n hRv).bind fun U ⟨hUk, hUv⟩ =>
+  refine (runs_unconsB E left R.n hRv).bind fun U ⟨hUk, hUv⟩ =>
     (runs_compB hRk hRv hUk hUv).bind fun c ⟨hck_s, hcv_s⟩ => ?_
   have hck : ColsOf K c.key := ColsOf.shape _ hRk hck_s
-  have hcv : ColsOf (.prod E (.arr E)) c.val := ColsOf.shape _ hUv hcv_s
-  simp only [if_true, bind_assoc]
+  have hcv := ColsOf.shape _ hUv hcv_s
   unfold projT
-  simp only [bind_assoc]
-  refine (runs_piB E (.arr E) true c.n hcv).bind fun P1 ⟨hP1k, hP1v⟩ =>
-    (runs_compB hck hcv hP1k hP1v).bind fun el ⟨helk_s, helv_s⟩ =>
-    (runs_piB E (.arr E) false c.n hcv).bind fun P2 ⟨hP2k, hP2v⟩ =>
-    (runs_compB hck hcv hP2k hP2v).bind fun rest' ⟨hrk_s, hrv_s⟩ =>
-    Runs.pure ⟨ColsOf.shape _ hck helk_s, ColsOf.shape _ hP1v helv_s, ColsOf.shape _ hck hrk_s, ColsOf.shape _ hP2v hrv_s⟩
+  cases left
+  · simp only [Bool.false_eq_true, if_false, bind_assoc] at hcv ⊢
+    refine (runs_piB (.arr E) E false c.n hcv).bind fun P1 ⟨hP1k, hP1v⟩ =>
+      (runs_compB hck hcv hP1k hP1v).bind fun el ⟨helk_s, helv_s⟩ =>
+      (runs_piB (.arr E) E true c.n hcv).bind fun P2 ⟨hP2k, hP2v⟩ =>
+      (runs_compB hck hcv hP2k hP2v).bind fun rest' ⟨hrk_s, hrv_s⟩ =>
+      Runs.pure ⟨ColsOf.shape _ hck helk_s, ColsOf.shape _ hP1v helv_s, ColsOf.shape _ hck hrk_s,
+        ColsOf.shape _ hP2v hrv_s⟩
+  · simp only [if_true, bind_assoc] at hcv ⊢
+    refine (runs_piB E (.arr E) true c.n hcv).bind fun P1 ⟨hP1k, hP1v⟩ =>
+      (runs_compB hck hcv hP1k hP1v).bind fun el ⟨helk_s, helv_s⟩ =>
+      (runs_piB E (.arr E) false c.n hcv).bind fun P2 ⟨hP2k, hP2v⟩ =>
+      (runs_compB hck hcv hP2k hP2v).bind fun rest' ⟨hrk_s, hrv_s⟩ =>
+      Runs.pure ⟨ColsOf.shape _ hck helk_s, ColsOf.shape _ hP1v helv_s, ColsOf.shape _ hck hrk_s,
+        ColsOf.shape _ hP2v hrv_s⟩
 
 private theorem runs_cellCatB (B : Obj) (n : Nat) {f1 f2 : Cols} (hf1 : ColsOf B f1) (hf2 : ColsOf B f2)
     (m1 lo1 hi1 m2 lo2 hi2 : Nat) :
@@ -476,17 +503,73 @@ private theorem runs_snocB {K : Obj} (B : Obj) {P : TabB} (hPk : ColsOf K P.key)
       (typed_cellCatB B hn1 hx ⟨hn1, hp1, hhi1, hf2⟩).bind fun cc _ =>
       (Typed.canonTAny _).mono fun _ _ => trivial
 
-/-- `mapFoldB`'s round body `foldElse` runs on tables of the shapes of the state `R0`, `Q0`, `O0`, answering as many
-    registers as the state has. -/
-theorem runs_foldElse_map {A B : Obj} (R1 : TabB) (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val)
-    {R0 Q0 O0 : TabB} (hRk0 : ColsOf (.arr A) R0.key) (hRv0 : ColsOf (.arr A) R0.val)
-    (hQk0 : ColsOf (.arr A) Q0.key) (hQv0 : ColsOf (.arr B) Q0.val)
-    (hOk0 : ColsOf (.arr A) O0.key) (hOv0 : ColsOf (.arr B) O0.val) {R Q O : TabB}
+/-- A `tryCatch` whose body runs is the body: the handler never runs. -/
+theorem Runs.tryCatch {α : Type} {Q : α → Prop} {b : Bld α} (h : BErr → Bld α) (hb : Runs I Q b) :
+    Runs I Q (tryCatchThe BErr b h) := fun s => by
+  obtain ⟨x, s', e, g, hp, q⟩ := hb s
+  refine ⟨x, s', ?_, g, hp, q⟩
+  have e' : b s = .ok (x, s') := e
+  simp only [tryCatchThe, MonadExceptOf.tryCatch, StateT.run]
+  rw [e']
+  rfl
+
+/-- **`compSelB` runs** on two tables whose middle sides are sides of one `B`, answering `R`'s key and `S`'s value
+    shape: both branches of its `iteT` (`compBitsB`, `compGroupsT`) run. -/
+theorem Runs.compSelB {A B C : Obj} {R S : TabB} (hRk : ColsOf A R.key) (hR : ColsOf B R.val)
+    (hS : ColsOf B S.key) (hSv : ColsOf C S.val) {bits : Nat} (hb : bits < 2 ^ 32) :
+    Runs I (fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val) (compSelB bits R S) := by
+  rw [compSelB_eq]
+  refine (Runs.funT (Q := fun U => Cols.shape U.key = Cols.shape R.key ∧ Cols.shape U.val = Cols.shape S.val)
+    (fun Us hsh => ?_) fun m Us hU => ?_).mono fun V ⟨U, hU, h1, h2⟩ => ⟨h1.trans hU.1, h2.trans hU.2⟩
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨_, _⟩⟩⟩ <;>
+      simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false, and_true] at hsh
+    obtain ⟨⟨a1, a2⟩, a3, a4⟩ := hsh
+    have hR1 := ColsOf.shape B hR a2
+    have hS1 := ColsOf.shape B hS a3
+    dsimp only
+    unfold compSelBody
+    refine (Runs.groupsB hR1 hS1).bind fun x _ => ?_
+    obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+    refine (Runs.prefixB _ _ _).bind fun q _ => ?_
+    obtain ⟨_, T⟩ := q
+    refine (Runs.lit _).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.lit _).bind fun _ _ =>
+      (Runs.call1 _ (by rfl)).bind fun _ _ => (Runs.call1 _ (by rfl)).bind fun _ _ => ?_
+    refine (Runs.andB ((Runs.codeB _ _).bind fun _ _ => (Runs.codeB _ _).bind fun _ _ =>
+      Runs.bitsWinB hb _ _ _ _)).bind fun c _ => ?_
+    refine (Runs.iteT_of_block (BranchRuns.block (BranchRuns.compBitsB hR1 hS1) c)
+      (BranchRuns.block (BranchRuns.compGroupsT (I := I) (fun R' S' y h1 h2 h3 h4 =>
+        Runs.compFromWithB (ColsOf.shape A (ColsOf.shape A hRk a1) h1) (ColsOf.shape B hR1 h2)
+          (ColsOf.shape B hS1 h3) (ColsOf.shape C (ColsOf.shape C hSv a4) h4) _ y)
+        (fun m R' S' y hR hS hy => Typed.compFromWithB hR hS hy)
+        (fun R' S' y n fg U s' h => Pushes.ns (Pushes.compFromWithB _ R' S' y) h)) c)).mono
+      fun U ⟨u1, u2⟩ => ⟨u1.trans a1, u2.trans a4⟩
+  · rcases Us with _ | ⟨R1, _ | ⟨S1, _ | ⟨T3, Us⟩⟩⟩ <;> try exact Typed.throw _
+    exact (Typed.compSelBody _ (fun a ha => hU a (by simp [ha])) (fun a ha => hU a (by simp [ha]))).mono
+      fun _ _ => trivial
+
+/-- **`compTB` of a closed `S` runs** where `s {}` runs, answering a table of `R`'s key shape and `S`'s value side. -/
+theorem Runs.compTB_closed {A B C : Obj} {R : TabB} {s : Dom → Bld TabB} (hRk : ColsOf A R.key)
+    (hR : ColsOf B R.val) (hs : Runs I (fun S => ColsOf B S.key ∧ ColsOf C S.val) (s {}))
+    (ran : Option (Nat × Cols)) :
+    Runs I (fun U => ColsOf A U.key ∧ ColsOf C U.val) (compTB R s false ran) := by
+  unfold compTB
+  simp only [Bool.false_eq_true, if_false]
+  exact (Runs.tryCatch _ hs).bind fun S ⟨hk, hv⟩ =>
+    (Runs.compSelB hRk hR hk hv (by decide)).mono fun U ⟨u1, u2⟩ => ⟨ColsOf.shape _ hRk u1, ColsOf.shape _ hv u2⟩
+
+/-- **A fold's round body `foldElse` runs** on tables of the shapes of the state `R0`, `Q0`, `O0`, answering as many
+    registers as the state has, where its `step` runs on an accumulator and an element of the state's sides. -/
+theorem runs_foldElse {E V : Obj} (left : Bool) {step : TabB → TabB → Bld TabB}
+    (hstep : ∀ Q el, ColsOf (.arr E) Q.key → ColsOf V Q.val → ColsOf (.arr E) el.key → ColsOf E el.val →
+      Runs I (fun U => ColsOf (.arr E) U.key ∧ ColsOf V U.val) (step Q el))
+    {R0 Q0 O0 : TabB} (hRk0 : ColsOf (.arr E) R0.key) (hRv0 : ColsOf (.arr E) R0.val)
+    (hQk0 : ColsOf (.arr E) Q0.key) (hQv0 : ColsOf V Q0.val)
+    (hOk0 : ColsOf (.arr E) O0.key) (hOv0 : ColsOf V O0.val) {R Q O : TabB}
     (eRk : Cols.shape R.key = Cols.shape R0.key) (eRv : Cols.shape R.val = Cols.shape R0.val)
     (eQk : Cols.shape Q.key = Cols.shape Q0.key) (eQv : Cols.shape Q.val = Cols.shape Q0.val)
     (eOk : Cols.shape O.key = Cols.shape O0.key) (eOv : Cols.shape O.val = Cols.shape O0.val) :
     Runs I (fun re : Array Nat => re.size = (R0.regs ++ Q0.regs ++ O0.regs).length)
-      (foldElse (peelB A true) (fun acc el => do snocB B (← pairB (.arr A) (.arr B) B acc (← compB el R1))) R Q O) := by
+      (foldElse (peelB E left) step R Q O) := by
   have cRk := ColsOf.shape _ hRk0 eRk
   have cRv := ColsOf.shape _ hRv0 eRv
   have cQk := ColsOf.shape _ hQk0 eQk
@@ -494,10 +577,8 @@ theorem runs_foldElse_map {A B : Obj} (R1 : TabB) (hRk : ColsOf A R1.key) (hRv :
   have cOk := ColsOf.shape _ hOk0 eOk
   have cOv := ColsOf.shape _ hOv0 eOv
   · unfold foldElse diffB
-    refine (runs_peelB A cRk cRv).bind fun ⟨el, R'⟩ ⟨hElk, hElv, hR'k, hR'v⟩ => ?_
-    refine ((runs_compB hElk hElv hRk hRv).bind fun c ⟨hck_s, hcv_s⟩ =>
-      (runs_pairB (.arr A) (.arr B) B cQk cQv (ColsOf.shape _ hElk hck_s) (ColsOf.shape _ hRv hcv_s)).bind fun p ⟨hpk, hpv⟩ =>
-      runs_snocB B hpk hpv).bind fun S ⟨hSk, hSv⟩ =>
+    refine (runs_peelB E left cRk cRv).bind fun ⟨el, R'⟩ ⟨hElk, hElv, hR'k, hR'v⟩ => ?_
+    refine (hstep Q el cQk cQv hElk hElv).bind fun S ⟨hSk, hSv⟩ =>
       (Runs.packT S _).bind fun S' ⟨hS'k_s, hS'v_s⟩ =>
       (Runs.coreflB el.n el.key).bind fun D ⟨hDk_s, hDv_s⟩ =>
       (runs_compB (ColsOf.shape _ hElk hDk_s) (ColsOf.shape _ hElk hDv_s) cQk cQv).bind fun C ⟨hCk_s, hCv_s⟩ =>
@@ -521,6 +602,21 @@ theorem runs_foldElse_map {A B : Obj} (R1 : TabB) (hRk : ColsOf A R1.key) (hRv :
         (ColsOf.shapeEq _ (ColsOf.shape _ cOk (hU'k_s.trans hUk_s)) hOk0).2,
         (ColsOf.shapeEq _ (ColsOf.shape _ cOv (hU'v_s.trans hUv_s)) hOv0).2]
     rw [eR, eQ, eO, Nat.add_assoc]
+
+/-- `mapFoldB`'s round body: `runs_foldElse` at its step `snoc ∘ (𝟙 × (el ≫ R1))`. -/
+theorem runs_foldElse_map {A B : Obj} (R1 : TabB) (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val)
+    {R0 Q0 O0 : TabB} (hRk0 : ColsOf (.arr A) R0.key) (hRv0 : ColsOf (.arr A) R0.val)
+    (hQk0 : ColsOf (.arr A) Q0.key) (hQv0 : ColsOf (.arr B) Q0.val)
+    (hOk0 : ColsOf (.arr A) O0.key) (hOv0 : ColsOf (.arr B) O0.val) {R Q O : TabB}
+    (eRk : Cols.shape R.key = Cols.shape R0.key) (eRv : Cols.shape R.val = Cols.shape R0.val)
+    (eQk : Cols.shape Q.key = Cols.shape Q0.key) (eQv : Cols.shape Q.val = Cols.shape Q0.val)
+    (eOk : Cols.shape O.key = Cols.shape O0.key) (eOv : Cols.shape O.val = Cols.shape O0.val) :
+    Runs I (fun re : Array Nat => re.size = (R0.regs ++ Q0.regs ++ O0.regs).length)
+      (foldElse (peelB A true) (fun acc el => do snocB B (← pairB (.arr A) (.arr B) B acc (← compB el R1))) R Q O) :=
+  runs_foldElse true (fun Q el hQk hQv hElk hElv => (runs_compB hElk hElv hRk hRv).bind fun c ⟨hck_s, hcv_s⟩ =>
+      (runs_pairB (.arr A) (.arr B) B hQk hQv (ColsOf.shape _ hElk hck_s) (ColsOf.shape _ hRv hcv_s)).bind
+        fun p ⟨hpk, hpv⟩ => runs_snocB B hpk hpv)
+    hRk0 hRv0 hQk0 hQv0 hOk0 hOv0 eRk eRv eQk eQv eOk eOv
 
 private theorem foldElseRuns_map {A B : Obj} (R1 : TabB) (hRk : ColsOf A R1.key) (hRv : ColsOf B R1.val)
     (R0 Q0 O0 : TabB) (hRk0 : ColsOf (.arr A) R0.key) (hRv0 : ColsOf (.arr A) R0.val)
