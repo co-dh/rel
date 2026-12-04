@@ -11,7 +11,7 @@ namespace Rel.Lang.Plan
 
 open Rel Rel.Rep Rel.Kernel
 
-private theorem kernRows_mem {s : String} {c : Lean.Name} {es : List Lean.Expr}
+theorem kernRows_mem{s : String} {c : Lean.Name} {es : List Lean.Expr}
     (h : kernRows.lookup s = some (c, es)) : (s, (c, es)) ∈ kernRows := by
   obtain ⟨pre, post, he, _⟩ := List.lookup_eq_some_iff.1 h
   simp [he]
@@ -108,7 +108,7 @@ private theorem Grows.arrCol {I} [FunsClosed I] (w : String) (X : Cols) : Grows 
   · exact Grows.pure _
   · exact Grows.throw _
 
-private theorem typedFunV {m n : Nat} {X : Cols} {Ts : List TabB}
+theorem typedFunV{m n : Nat} {X : Cols} {Ts : List TabB}
     {b : Nat → Cols → List TabB → Bld TabB}
     (ht : ∀ n X Ts, m ≤ n → AllGe m (Cols.regs X) → AllGe m (Ts.flatMap TabB.regs) →
       Typed m (fun _ => True) (b n X Ts))
