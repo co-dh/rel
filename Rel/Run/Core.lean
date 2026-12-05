@@ -358,6 +358,118 @@ theorem kscan_null_raw {s : QAtomicType} {n : USize} {e : Enc} {r : Enc × Optio
   simp only [Array.getElem_map, ← hr]
   rw [Option.some.inj hb]; split <;> decide
 
+/-- **The fill of a boolean column from its own `1`s is `0` only where the column is**: `kscan .first` with `seg := m`
+and `es := [(n, m)]` carries the previous row where `m` is `0` and reads `m`'s `1` elsewhere, so a last row of `0`, or
+no row, leaves every row of `m` at `0`. The one-kernel test that a boolean column is all `0`. -/
+theorem kscan_fill_zero {n : USize} {m : Enc} {r : Enc × Option UInt64}
+    (h : kscan .first false .u1 .u1 n (some m) [(n, m)] = .ok r) (h0 : r.2 = none ∨ r.2 = some 0) (i : Nat) :
+    (m.raw .u1 n)[i]?.getD 0 = 0 := by
+  obtain ⟨g, hg, -, c', cs', ⟨e₀, es₀, ws', he, hm, hc⟩, out₀, out, hos₀, hp, -, hr2, hrow⟩ :=
+    raw_kscanChain .first false .u1 .u1 _ rfl n (some m) [(n, m)] [] [] r (by simp [kscanStream]) (.inl rfl) h
+  simp only [List.map_cons, List.map_nil, List.cons.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  simp only [segAll, rawAll] at hg
+  split at hg
+  · rename_i hgs
+    cases hg
+    simp only [List.map_cons, List.map_nil, List.mapM_cons, List.mapM_nil, rawAll, hgs, if_true, chainAll_nil,
+      bind, Except.bind, pure, Except.pure, Except.ok.injEq] at hm
+    subst hm
+    simp only [if_neg (by decide : Op.first ≠ .null), List.cons.injEq] at hc
+    obtain ⟨rfl, rfl⟩ := hc
+    rw [chainAll_nil] at hp
+    cases hp
+    simp only [Bool.false_eq_true, if_false, List.map_nil, List.foldlM_nil, pure, Except.pure, Except.ok.injEq]
+      at hrow
+    have hb : ∀ j : Nat, (m.raw .u1 n)[j]?.getD 0 < 2 := by
+      intro j
+      cases m <;> simp only [Enc.raw] <;> try simp
+      simp only [Array.getElem?_range]
+      split <;> simp [UInt64.lt_iff_toNat_lt] <;> omega
+    have key : ∀ k (hk : k < out₀.size), out₀[k] < 2 ∧ (out₀[k] = 0 → ∀ j ≤ k, (m.raw .u1 n)[j]?.getD 0 = 0) := by
+      intro k
+      induction k with
+      | zero =>
+        intro hk
+        have hr := hrow 0 hk
+        simp only [Nat.lt_irrefl, false_and, if_false] at hr
+        rw [← hr]
+        exact ⟨hb 0, fun h0 j hj => by rw [Nat.le_zero.1 hj]; exact h0⟩
+      | succ k ih =>
+        intro hk
+        have hr := hrow (k + 1) hk
+        obtain ⟨ihb, ihz⟩ := ih (by omega)
+        simp only [Nat.succ_pos, true_and, Nat.add_sub_cancel,
+          Array.getElem?_eq_getElem (show k < out₀.size by omega), Option.getD_some] at hr
+        split at hr
+        · rename_i hz
+          rw [← hr]
+          refine ⟨ihb, fun h0 j hj => ?_⟩
+          rcases Nat.lt_or_eq_of_le hj with hj | rfl
+          · exact ihz h0 j (by omega)
+          · exact hz
+        · rename_i hz
+          rw [← hr]
+          exact ⟨hb (k + 1), fun h0 => absurd h0 hz⟩
+    rcases Nat.lt_or_ge i n.toNat with hi | hi
+    · have hpos : 0 < out₀.size := by omega
+      have hl := key (out₀.size - 1) (by omega)
+      have hlast : out₀[out₀.size - 1] = 0 := by
+        rw [Array.back?_eq_getElem?, Array.getElem?_eq_getElem (by omega)] at hr2
+        rcases h0 with h0 | h0 <;> rw [h0] at hr2
+        · cases hr2
+        · simp only [Option.map_some, if_true, Option.some.injEq] at hr2
+          have := congrArg UInt64.toNat hr2
+          have h2 := UInt64.lt_iff_toNat_lt.1 hl.1
+          simp at this h2
+          apply UInt64.toNat_inj.1
+          simp only [UInt64.toNat_zero]
+          omega
+      exact hl.2 hlast i (by omega)
+    · have : (m.raw .u1 n).size ≤ i := by omega
+      simp [Array.getElem?_eq_none this]
+  · cases hg
+
+/-- **No null where the fill of the null mask ends at `0`**: `nulMask`'s rows are the flags `foRNuls`
+(`kscan_null_raw`), all `0` by `kscan_fill_zero`, and a column with no row flagged has no flagged block (`hasNul_flags`). -/
+theorem Opt.hasNul_of_fill {t : QAtomicType} {n : USize} {x : Opt t n} {m : Arr .u1 n} {r : Enc × Option UInt64}
+    (hm : x.nulMask = .ok m) (h : kscan .first false .u1 .u1 n (some m.1) [(n, m.1)] = .ok r)
+    (h0 : r.2 = none ∨ r.2 = some 0) : hasNul x.enc = false := by
+  have hz := kscan_fill_zero h h0
+  unfold Opt.nulMask at hm
+  split at hm
+  · rename_i r' hk
+    cases hm
+    rw [kscan_null_raw hk] at hz
+    rw [hasNul_flags x.wf, Bool.eq_false_iff]
+    simp only [ne_eq, Array.any_eq_true, bne_iff_ne, not_exists]
+    intro i hi
+    have := hz i
+    rw [Array.getElem?_eq_getElem hi, Option.getD_some] at this
+    exact fun h => h this
+  · cases hm
+
+/-- `x` as a column with no null, on the same encoding (`inl°`): its `nulMask` filled forward from its own `1`s
+(`kscan_fill_zero`) must end at `0`. The fill reads the mask as its own segment marks, since a one-segment fold's zero
+column (`colConst`) is built above this module, and costs one kernel less. -/
+def Opt.toArr {t : QAtomicType} {n : USize} (x : Opt t n) (what : String) : Except String (Arr t n) :=
+  match hm : x.nulMask with
+  | .error s => .error s
+  | .ok m =>
+    match h : kscan .first false .u1 .u1 n (some m.1) [(n, m.1)] with
+    | .error s => .error s
+    | .ok r =>
+      if h0 : r.2 = none ∨ r.2 = some 0 then .ok ⟨x.1, x.2, Opt.hasNul_of_fill hm h h0⟩
+      else .error s!"{what}: a column holding a null, and its type has none"
+
+/-- `toArr` keeps the encoding: its answer is `x` again as a nullable column. -/
+theorem Opt.ofArr_toArr {t : QAtomicType} {n : USize} {x : Opt t n} {w : String} {y : Arr t n}
+    (h : x.toArr w = .ok y) : Opt.ofArr y = x := by
+  unfold Opt.toArr at h
+  repeat' split at h
+  all_goals first | cases h | skip
+  rfl
+
 /-- **An element is the atom of its word**: in a column every kernel reads (`foR`, or `pos` at `i64`), element `i` is
 `Carrier.of?` of the atom its raw word `a` reads as (`atomOfBits`), and at `u1` that word is below `2`. Stated on the
 payload `e` at a row `foRNuls` flags as no null, so it serves `Arr` (no null anywhere) and `Opt` (off its nulls). -/

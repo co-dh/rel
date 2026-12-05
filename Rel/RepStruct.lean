@@ -133,20 +133,11 @@ theorem Vals.lift_wf : {A : Obj} → {n : USize} → (x : Vals A n) → Vals.WF 
       rw [e lo, e hi]
       exact this
 
-/-- **`Arr.of` of an `Opt`'s words is that `Opt`**: it refuses a null and keeps the words. -/
-theorem Arr.of_ofArr {t : QAtomicType} {n : USize} {w : String} {y : Arr t n} (x : Opt t n)
-    (h : Arr.of t n x.enc w = .ok y) : Opt.ofArr y = x := by
-  apply Subtype.ext
-  unfold Arr.of at h
-  split at h; · split at h; · cases h; rfl
-                · cases h
-  cases h
-
-/-- **`Vals.unlift` undoes `Vals.lift`**: each `Arr.of` reads back the `Opt` it was given (`Arr.of_ofArr`). -/
+/-- **`Vals.unlift` undoes `Vals.lift`**: each `Opt.toArr` keeps the `Opt` it was given (`Opt.ofArr_toArr`). -/
 theorem Vals.unlift_lift {w : String} {A : Obj} {n : USize} (x : ValsB true A n) (u : Vals A n)
     (h : Vals.unlift w x = .ok u) : Vals.lift u = x := by
   match A with
-  | .atom t => simp only [Vals.unlift] at h; exact Arr.of_ofArr x h
+  | .atom t => simp only [Vals.unlift] at h; exact Opt.ofArr_toArr h
   | .one => rfl
   | .fix _ =>
     obtain ⟨m, lo, hi, d, f⟩ := x
@@ -154,7 +145,7 @@ theorem Vals.unlift_lift {w : String} {A : Obj} {n : USize} (x : ValsB true A n)
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
-    simp only [Vals.lift, Arr.of_ofArr lo ha, Arr.of_ofArr hi hc]
+    simp only [Vals.lift, Opt.ofArr_toArr ha, Opt.ofArr_toArr hc]
   | .prod a b =>
     simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -167,7 +158,7 @@ theorem Vals.unlift_lift {w : String} {A : Obj} {n : USize} (x : ValsB true A n)
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
-    simp only [Vals.lift, Arr.of_ofArr lo ha, Arr.of_ofArr hi hc]
+    simp only [Vals.lift, Opt.ofArr_toArr ha, Opt.ofArr_toArr hc]
   | .sum a b => simp only [Vals.unlift, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
 
 /-- **A side whose `Vals.lift` owns every row is `Vals.WF`**: the converse of `Vals.lift_wf`. -/
@@ -974,7 +965,7 @@ theorem inrConv_holds {n : USize} {X : Vals (.sum A B) n} {T : Tab (.sum A B) B}
         let Ms ← whereCol n Fb.1
         let G ← ValsB.gather Ms.1 Ms.2 (ValsB.ofOpt hb x)
         let yo ← Opt.gather Ms.1 Ms.2 x
-        let Y ← Arr.of t Ms.1 yo.enc "inr°"
+        let Y ← yo.toArr "inr°"
         Tab.canon (⟨Ms.1, G, Y⟩ : Tab (.sum .one (.atom t)) (.atom t))) = .ok T := h
     simp only [bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -1011,7 +1002,7 @@ theorem inrConv_holds {n : USize} {X : Vals (.sum A B) n} {T : Tab (.sum A B) B}
     have hsz := whereCol_size hMs
     have hnul : ∀ i : Fin n.toNat, x.isNul i = false ↔ (foRNuls n x.enc)[i.1]?.getD 0 = 0 := fun i => by
       rw [Opt.isNul_eq_false, Array.getElem?_eq_getElem (by rw [foRNuls_size]; exact i.2)]; simp
-    have hYe : Opt.ofArr Y = yo := Arr.of_ofArr yo hY
+    have hYe : Opt.ofArr Y = yo := Opt.ofArr_toArr hY
     have optInr : ∀ v, Obj.optEl hb (some v) = Sum.inr v := fun v => by
       unfold Obj.optEl; generalize Obj.band_some hb = p; obtain ⟨p1, p2⟩ := p; rfl
     have optInl : Obj.optEl hb none = Sum.inl () := by
