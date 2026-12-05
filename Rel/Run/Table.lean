@@ -656,8 +656,8 @@ def writeLib (L : String) (D : Dict) : IO Unit := do
   -- the first rows of `D` iff `old ⊑ D` (both keyed by the ids `0 …`), met on the encoded tables
   let X ← IO.ofExcept (old.diff D)
   if h : 0 < X.n.toNat then
-    throw (IO.userError s!"{L}: the library's dictionary of {old.n} texts and the program's of {D.n} \
-      differ at id {X.key.get ⟨0, h⟩}; a dictionary is append-only, so these ids are not of this library")
+    throw (IO.userError s!"{L}: the library's dictionary of {old.n} texts and the program's of {D.n} differ at id \
+      {← IO.ofExcept (X.key.read ⟨0, h⟩)}; a dictionary is append-only, so these ids are not of this library")
   unless old.n == D.n do IO.FS.createDirAll L; writeDict L D
 
 /-- An own table a program reads, `r` reading it from `dir`: its symbol columns' ids taken as they lie, the program's
