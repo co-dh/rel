@@ -91,10 +91,16 @@ def Holds (x : Arr t n) (i : Int64) (y : El t) : Prop := ∃ j : Fin n.toNat, In
 
 end Arr
 
+/-- No row of `e` that is no null holds the word `Int64.minValue`, which a writer of a flagged block would turn into
+    the null (decision M). -/
+def _root_.Rel.Enc.NoMin (n : USize) (e : Enc) : Prop :=
+  ∀ i < n.toNat, (Kernel.foRNuls n e)[i]? = some 0 → (Enc.raw .i64 n e)[i]? ≠ some 0x8000000000000000
+
 /-- A nullable column of `n` elements of `t`: the side `1+t` (`Obj.opt (.atom t)`) as ONE column (design card
     "1+atom", decision K), `Arr t n` without its no-null clause. A null row holds its block's top residual
-    (`Column.foRNul`), so a kernel moves and tests it on the encoding. -/
-abbrev Opt (t : QAtomicType) (n : USize) := {e : Enc // Enc.WF t n e}
+    (`Column.foRNul`), so a kernel moves and tests it on the encoding. `Enc.NoMin` is beside `Enc.WF`, not in it:
+    `Arr` shares `Enc.WF` and may hold `Int64.minValue`. -/
+abbrev Opt (t : QAtomicType) (n : USize) := {e : Enc // Enc.WF t n e ∧ Enc.NoMin n e}
 
 namespace Opt
 
@@ -103,10 +109,13 @@ variable {t : QAtomicType} {n : USize}
 /-- The payload, as `Arr.enc`. -/
 def enc (x : Opt t n) : Enc := x.1
 
-theorem wf (x : Opt t n) : Enc.WF t n x.enc := x.2
+theorem wf (x : Opt t n) : Enc.WF t n x.enc := x.2.1
+
+/-- No non-null row holds `Int64.minValue`. -/
+theorem noMin (x : Opt t n) : Enc.NoMin n x.enc := x.2.2
 
 /-- `e` under the header `t`, `n`. -/
-def mk (e : Enc) (h : Enc.WF t n e) : Opt t n := ⟨e, h⟩
+def mk (e : Enc) (h : Enc.WF t n e) (hM : Enc.NoMin n e) : Opt t n := ⟨e, h, hM⟩
 
 /-- What a row `Opt.fill` writes reads as: the null, or at `general`, which has no null, its `default`. -/
 def filler : (t : QAtomicType) → Option (El t)
@@ -114,7 +123,7 @@ def filler : (t : QAtomicType) → Option (El t)
   | _ => none
 
 /-- A column with no null as a nullable one: `inl`, which leaves the storage as it is. -/
-def ofArr (x : Arr t n) : Opt t n := ⟨x.1, x.2.1⟩
+def ofArr (x : Arr t n) (h : Enc.NoMin n x.enc) : Opt t n := ⟨x.1, x.2.1, h⟩
 
 /-- Whether row `i` is the null: tested on the block (`Column.foRNul`: flagged, unpatched, top residual), never
     decoded. Only a `foR` payload holds one. -/
@@ -201,8 +210,13 @@ theorem Enc.row_ok {t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt
   simp only [List.map_toArray, List.map_cons, List.map_nil, hit] at ho'
   generalize hws : #[(Enc.raw .i64 n e)[i]?.getD 0] = ws at ho'
   generalize hnul : (if hasNul e then nulMap #[(foRNuls n e)[i]?.getD 0] else .empty) = nul at ho'
+  have hs : ws.size = 1 := by rw [← hws]; simp
+  -- one row: where it is no null the column has none, so even `Int64.minValue` reads back
+  have h1m : Column.bitAt nul 0 = false → ∀ j < ws.size, Column.bitAt nul j = false := fun hb j hj => by
+    obtain rfl : j = 0 := by omega
+    exact hb
   have hf : (foRNuls 1 o)[0]? = (foRNuls n e)[i]? := by
-    rw [ho', foRNuls_wordsFoR ws nul (by rw [← hws]; simp) 0 (by rw [← hws]; simp)]
+    rw [ho', foRNuls_wordsFoR ws nul (by simp [hs]) 0 (by omega) fun hb => .inr (h1m hb)]
     cases hN : hasNul e
     · rw [foRNuls_plain hw hN hi]; simp [← hnul, hN, bitAt_empty]
     · rw [foRNuls_bit n e hi]; simp only [← hnul, hN, if_true]
@@ -211,10 +225,10 @@ theorem Enc.row_ok {t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt
       simp
   refine ⟨hf, fun h0 => ?_⟩
   have hbit : Column.bitAt nul 0 = false := by
-    have h1 := foRNuls_wordsFoR ws nul (n := 1) (by rw [← hws]; simp) 0 (by rw [← hws]; simp)
+    have h1 := foRNuls_wordsFoR ws nul (n := 1) (by simp [hs]) 0 (by omega) fun hb => .inr (h1m hb)
     rw [← ho', hf, h0] at h1
     cases hb' : Column.bitAt nul 0 <;> simp_all
-  have hr := raw_wordsFoR_of_bit ws nul (m := 1) (by rw [← hws]; simp) 0 (by rw [← hws]; simp) hbit
+  have hr := raw_wordsFoR_of_bit ws nul (m := 1) (by simp [hs]) 0 (by omega) hbit (.inr (h1m hbit))
   obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul = .foR md pk := ⟨_, _, rfl⟩
   rw [← ho'] at hr hE
   subst hE
@@ -265,12 +279,12 @@ def Opt.toArr {t : QAtomicType} {n : USize} (x : Opt t n) (what : String) : Exce
   | .ok m =>
     match Arr.zeroK m with
     | .error s => .error s
-    | .ok ⟨true, hz⟩ => .ok ⟨x.1, x.2, Opt.hasNul_of_fill hm (hz rfl)⟩
+    | .ok ⟨true, hz⟩ => .ok ⟨x.1, x.wf, Opt.hasNul_of_fill hm (hz rfl)⟩
     | .ok ⟨false, _⟩ => .error s!"{what}: a column holding a null, and its type has none"
 
 /-- `toArr` keeps the encoding: its answer is `x` again as a nullable column. -/
 theorem Opt.ofArr_toArr {t : QAtomicType} {n : USize} {x : Opt t n} {w : String} {y : Arr t n}
-    (h : x.toArr w = .ok y) : Opt.ofArr y = x := by
+    (h : x.toArr w = .ok y) (hM : Enc.NoMin n y.enc) : Opt.ofArr y hM = x := by
   unfold Opt.toArr at h
   split at h
   · cases h
@@ -1234,6 +1248,21 @@ open Rel.Column
 /-- `Enc.WF` of a literal payload at a literal `USize` count: `decide` cannot reduce `USize.toNat` of a
     numeral, so the count is read as a `Nat` numeral first. -/
 macro "wf_lit" : tactic => `(tactic| (unfold Enc.WF; simp only [USize.reduceToNat, QAtomicType.width]; decide))
+/-- `Enc.NoMin` of a literal long column, through its words (`wordsFoR_closed`): `decide` does not reduce the
+    encoder. -/
+theorem Enc.noMin_longs {xs : List Int64} {n : USize} (h : (packLongs xs).size = 8 * n.toNat) (hn : n.toNat = xs.length)
+    (hx : ∀ x ∈ xs, x.toUInt64 ≠ 0x8000000000000000) : Enc.NoMin n (Arr.ofBytes .i64 (packLongs xs) h).enc := by
+  have h8 : (QAtomicType.i64.width.getD 0).toUSize = USize.ofNat32 8 (by decide) := USize.toNat_inj.mp (by
+    rcases System.Platform.numBits_eq with h | h <;> simp [QAtomicType.width, h])
+  have e : (Arr.ofBytes .i64 (packLongs xs) h).enc = Kernel.wordsFoR (xs.map Int64.toUInt64).toArray := by
+    show Kernel.Coc.encode _ (packLongs xs) = _
+    rw [h8]; simp [Kernel.wordsFoR, packLongs, List.foldl_map]
+  intro i _ _ hr
+  rw [e, (Verify.wordsFoR_closed _ (by simpa using hn)).2.1] at hr
+  have hm := Array.mem_of_getElem? hr
+  simp only [List.mem_toArray, List.mem_map] at hm
+  obtain ⟨x, hm, he⟩ := hm
+  exact hx x hm he
 /-- The size side of `Arr.ofBytes .i64 (packLongs xs)` at a literal count. -/
 macro "longs_lit" : tactic => `(tactic| (rw [packLongs_size]; simp [QAtomicType.width]))
 /-- A literal count below `2³²` fits a `USize` on every platform (`USize.le_size`). -/
@@ -1254,8 +1283,10 @@ private def bs : Arr .u1 3 := Arr.bools 3 fun i => i != 1
 private def ta : Tab .long (.arr .long) := ⟨3, l3, ⟨4, Arr.ofBytes .i64 (packLongs [0, 2, -5]) (by longs_lit),
   Arr.ofBytes .i64 (packLongs [2, 9, 0]) (by longs_lit), Arr.ofBytes .i64 (packLongs [10, 20, 30, 40]) (by longs_lit)⟩⟩
 private def tsum : Tab .long (.sum .long .long) :=
-  ⟨3, l3, ⟨bs, Opt.ofArr (Arr.ofBytes .i64 (packLongs [0, 6, 0]) (by longs_lit)),
-  Opt.ofArr (Arr.ofBytes .i64 (packLongs [9, 0, 9]) (by longs_lit))⟩⟩
+  ⟨3, l3, ⟨bs, Opt.ofArr (n := 3) (Arr.ofBytes .i64 (packLongs [0, 6, 0]) (by longs_lit))
+    (Enc.noMin_longs _ (by simp) (by decide)),
+  Opt.ofArr (n := 3) (Arr.ofBytes .i64 (packLongs [9, 0, 9]) (by longs_lit))
+    (Enc.noMin_longs _ (by simp) (by decide))⟩⟩
 #guard (ta.toList : List (Int64 × List Int64)) == [(7, [10, 20]), (-1, [30, 40]), (42, [])]
 #guard (tsum.toList : List (Int64 × Sum Int64 Int64)) == [(7, .inr 9), (-1, .inl 6), (42, .inr 9)]
 -- on a multi-block `foR` side (`Arr.ofFn` encodes), with an `arr` of it
