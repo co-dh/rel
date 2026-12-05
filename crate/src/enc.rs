@@ -459,37 +459,32 @@ mod tests {
     fn round<T: Elt + PartialEq + core::fmt::Debug>(x: &[T]) -> u32 {
         let n = x.len();
         let (mut base, mut maxv, mut bsum, mut width, mut frm) = (vec![0i64; 2], vec![0i64; 2], vec![0i64; 2], vec![0u8; 2], vec![0u64; 2]);
-        let mut ne = vec![0u32; 2];
+        let mut ne = 0;
         for b in 0..n.div_ceil(BLK) {
             let mut nx = 0;
             let mut m = EncMeta { b, base: &mut base[b], maxv: &mut maxv[b], width: &mut width[b], bsum: &mut bsum[b],
                                   frm: Some(&mut frm[b]), nexc: &mut nx };
             let nb = BLK.min(n - b * BLK);
-            ne[b] = for_blk(&mut m, &x[b * BLK..], nb);
+            ne += for_blk(&mut m, &x[b * BLK..], nb);
         }
         let (mut off, mut pack, mut at) = (vec![0u64; 2], vec![0u8; 2 * BLK * 8], 0usize);
-        let (mut pos, mut raw) = (vec![0u16; ne.iter().sum::<u32>() as usize], vec![0u8; ne.iter().sum::<u32>() as usize * size_of::<T>()]);
-        let mut eo = vec![0u64; 3];
         for b in 0..n.div_ceil(BLK) {
             off[b] = at as u64;
             let nb = BLK.min(n - b * BLK);
-            let (e0, e1) = (eo[b] as usize, (eo[b] + ne[b] as u64) as usize);
-            eo[b + 1] = eo[b] + ne[b] as u64;
             let mut p = EncPack { nb, frame: (base[b] as u64).wrapping_add(frm[b]), width: width[b],
                                   res: &mut pack[at..at + (nb * width[b] as usize).div_ceil(8)],
-                                  pos: &mut pos[e0..e1], raw: &mut raw[e0 * size_of::<T>()..e1 * size_of::<T>()] };
-            pack_exc_blk(&mut p, &x[b * BLK..], ne[b]);
+                                  pos: &mut [], raw: &mut [] };
+            for_pack(&mut p, crate::pod::bytes(&x[b * BLK..][..nb]), size_of::<T>());
             at += BLK * width[b] as usize / 8;
         }
         let nbk = n.div_ceil(BLK);
         let c = Coc { meta: crate::coc::Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &maxv, off: &off, bsum: &bsum, width: &width,
                                                 n, nblk: nbk, mblk: 2 },
-                      pack: &pack, exc: Some(crate::coc::Exc { off: &eo, pos: &pos, raw: &raw, esz: size_of::<T>(), asc: crate::coc::ascending(&eo, &pos) }),
-                      fdelta: Some(&frm) };
+                      pack: &pack, exc: None, fdelta: None };
         let mut out = vec![T::wrap(0); n];
         decode(&c, &mut out);
         assert_eq!(out, x);
-        ne.iter().sum()
+        ne
     }
     #[test] fn decode_round_trip_unpatched() {
         let mut x: Vec<i64> = (0..BLK as i64 + 300).map(|i| 1_000_000 + (i * 37) % 500).collect();

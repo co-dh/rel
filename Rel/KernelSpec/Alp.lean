@@ -24,17 +24,17 @@ open Rel
 
 /-- `Coc.encode`'s block count, the one `Column.alpSects` is laid out by. -/
 theorem nblk_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0 < w) (hw : w ≤ 8) (x : ByteArray)
-    {patch : Bool} {nul : ByteArray} :
-    Column.nblk (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1 = (x.size / w + 2 ^ lg - 1) / 2 ^ lg ∧
-      Column.blk (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1 = 2 ^ lg ∧
-      Column.lgAt (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1 = lg := by
+    {nul : ByteArray} :
+    Column.nblk (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = (x.size / w + 2 ^ lg - 1) / 2 ^ lg ∧
+      Column.blk (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = 2 ^ lg ∧
+      Column.lgAt (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = lg := by
   have hwt : w.toUSize.toNat = w := by
     rcases System.Platform.numBits_eq with h | h <;> simp [Nat.toUSize, h] <;> omega
   unfold Kernel.Coc.encodeAt
   simp only [hwt, Nat.one_shiftLeft]
   generalize x.size / w = n
-  have hd := fun b => planBlock_byte lg w n patch x nul b
-  generalize Kernel.Coc.planBlock lg w n patch x nul = blk at hd ⊢
+  have hd := fun b => planBlock_byte lg w n x nul b
+  generalize Kernel.Coc.planBlock lg w n x nul = blk at hd ⊢
   have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
     ((Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg))).map fun x =>
       (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) (fun b h => by
@@ -45,22 +45,19 @@ theorem nblk_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0
 
 /-- A column encoded with no null bitmap flags no block (`nulAt_encodeAt`). -/
 theorem nulAt_encodeAt_empty (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0 < w) (hw : w ≤ 8) (x : ByteArray)
-    {patch : Bool} (b : Nat) (hb : b < Column.nblk (Kernel.Coc.encodeAt lg w.toUSize x patch).1) :
-    Column.nulAt (Kernel.Coc.encodeAt lg w.toUSize x patch).1 b = false := by
+    (b : Nat) (hb : b < Column.nblk (Kernel.Coc.encodeAt lg w.toUSize x).1) :
+    Column.nulAt (Kernel.Coc.encodeAt lg w.toUSize x).1 b = false := by
   rw [(nblk_encode lg hlg w hw0 hw x (nul := .empty)).1] at hb
-  cases h : Column.nulAt (Kernel.Coc.encodeAt lg w.toUSize x patch).1 b
+  cases h : Column.nulAt (Kernel.Coc.encodeAt lg w.toUSize x).1 b
   · rfl
   · obtain ⟨j, -, -, hj⟩ := nulAt_encodeAt lg hlg w hw0 hw x .empty b (mul_lt_of_lt_cdiv (Nat.two_pow_pos _) hb) h
     rw [bitAt_empty] at hj; cases hj
 
 /-- What the writers guarantee of a Frame-of-Reference column of `n` elements: one block per started
-`blk` elements, a pack ending where its last block's residuals do or where the patch list its header
-declares does, and no width past 64. -/
+`blk` elements, a pack ending where its last block's residuals do, and no width past 64. -/
 structure FoRWF (n : Nat) (md pk : ByteArray) : Prop where
   nblk : Column.nblk md = (n + Column.blk md - 1) / Column.blk md
   size : pk.size = Column.blockStart md (Column.nblk md)
-    ∨ (Kernel.Coc.foRTail (Column.nblk md) pk (Column.blockStart md (Column.nblk md))).map
-        (Column.blockStart md (Column.nblk md) + ·) = some pk.size
   width : ∀ b < Column.nblk md, Column.widthAt md b ≤ 64
 
 end Rel.Verify
@@ -72,24 +69,24 @@ open Rel
 
 /-- **The runtime test is the writer's form**: `Kernel.Coc.foRStd` is `FoRWF`. -/
 theorem foRStd_iff {n : USize} {md pk : ByteArray} : Kernel.Coc.foRStd n md pk = true ↔ FoRWF n.toNat md pk := by
-  simp only [Kernel.Coc.foRStd, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.all_eq_true,
+  simp only [Kernel.Coc.foRStd, Bool.and_eq_true, beq_iff_eq, List.all_eq_true,
     List.mem_range, decide_eq_true_eq]
   exact ⟨fun ⟨⟨a, b⟩, c⟩ => ⟨a, b, c⟩, fun ⟨a, b, c⟩ => ⟨⟨a, b⟩, c⟩⟩
 
 /-- **What the encoder writes is the writers' form**, at every element width a kernel is instantiated at and every
 block size the layout admits: the codec's half of the closure law, a column the codec answers is one every kernel that
-reads `foR` through `Coc.foRStd` accepts. No block is patched, so the pack ends at its last block. -/
+reads `foR` through `Coc.foRStd` accepts. -/
 theorem foRWF_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw : w = 1 ∨ w = 2 ∨ w = 4 ∨ w = 8)
-    (x : ByteArray) {patch : Bool} {nul : ByteArray} :
-    FoRWF (x.size / w) (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1 (Kernel.Coc.encodeAt lg w.toUSize x patch nul).2 := by
+    (x : ByteArray) {nul : ByteArray} :
+    FoRWF (x.size / w) (Kernel.Coc.encodeAt lg w.toUSize x nul).1 (Kernel.Coc.encodeAt lg w.toUSize x nul).2 := by
   have hwt : w.toUSize.toNat = w := by
     rcases System.Platform.numBits_eq with h | h <;> simp [Nat.toUSize, h] <;> omega
   have hBp : 0 < 2 ^ lg := Nat.two_pow_pos _
   unfold Kernel.Coc.encodeAt
   simp only [hwt, Nat.one_shiftLeft]
   generalize x.size / w = n
-  have hd := fun b => planBlock_byte lg w n patch x nul b
-  generalize Kernel.Coc.planBlock lg w n patch x nul = blk at hd ⊢
+  have hd := fun b => planBlock_byte lg w n x nul b
+  generalize Kernel.Coc.planBlock lg w n x nul = blk at hd ⊢
   generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs
   have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
   have hbget : ∀ b (h : b < bs.size), bs[b] = blk b := by
@@ -108,20 +105,16 @@ theorem foRWF_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw :
         if (decide (a.2 * 2 ^ lg + j < n) && (Column.bitAt nul (a.2 * 2 ^ lg + j) ||
             decide (128 ≤ e.2.2.2.2) && Kernel.Coc.keyAt w x (a.2 * 2 ^ lg + j) == Int64.minValue)) = true then
           0 else
-        (if (decide (a.2 * 2 ^ lg + j < n) && !Kernel.Coc.outside e.2.2.2.1 e.2.2.2.2
-          (Kernel.Coc.keyAt w x (a.2 * 2 ^ lg + j))) = true then
-          Kernel.Coc.keyAt w x (a.2 * 2 ^ lg + j) - e.2.2.2.1 else 0).toUInt64, a.2 + 1))
+        (if a.2 * 2 ^ lg + j < n then Kernel.Coc.keyAt w x (a.2 * 2 ^ lg + j) - e.2.2.2.1 else 0).toUInt64, a.2 + 1))
     (fun m (e : Int64 × Int64 × UInt64 × Int64 × Nat) j =>
       if (decide (m * 2 ^ lg + j < n) && (Column.bitAt nul (m * 2 ^ lg + j) ||
           decide (128 ≤ e.2.2.2.2) && Kernel.Coc.keyAt w x (m * 2 ^ lg + j) == Int64.minValue)) = true then
         0 else
-      (if (decide (m * 2 ^ lg + j < n) && !Kernel.Coc.outside e.2.2.2.1 e.2.2.2.2
-        (Kernel.Coc.keyAt w x (m * 2 ^ lg + j))) = true then
-        Kernel.Coc.keyAt w x (m * 2 ^ lg + j) - e.2.2.2.1 else 0).toUInt64)
+      (if m * 2 ^ lg + j < n then Kernel.Coc.keyAt w x (m * 2 ^ lg + j) - e.2.2.2.1 else 0).toUInt64)
     (fun a m e => rfl)
   dsimp only at hQ
   generalize (Array.foldl _ (ByteArray.empty, 0) bs).1 = pack at hQ ⊢
-  refine ⟨by rw [hnb, hbsz, hBM], Or.inl hQ.1,fun b hb => ?_⟩
+  refine ⟨by rw [hnb, hbsz, hBM], hQ.1, fun b hb => ?_⟩
   rw [Column.widthAt, (hMb b (hnb ▸ hb)).2]; simp only [Array.getElem_map]; rw [hbget b (hnb ▸ hb)]
   exact (hd b (mul_lt_of_lt_cdiv hBp (hbsz ▸ hnb ▸ hb))).2
 
