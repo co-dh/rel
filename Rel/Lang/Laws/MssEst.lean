@@ -62,16 +62,13 @@ abbrev Tm.setsTm (T : Tab .one (.atom .i64)) (U : Vals (.atom .i64) n) : Tm (.ar
       (Tm.sumTm T (Tm.uni U))))))
 
 /-- `hz0` for a one-row literal `Gen.atom _ (USize.ofNat 1) …`: its row `0` is some row of the universe literal, by
-`Gen.atom_row_mem`, the position found by deciding the bounded search on `foRBits` of both headers once `n.toNat` is a
-literal (`USize.toNat_ofNat_lt`), so no `USize.ofNat k` is reduced by the kernel. -/
+`Gen.atom_row_mem`, the position found by deciding the bounded search on the words of both texts, bounded by the
+text's word count, so no `USize.ofNat k` is reduced by the kernel. -/
 macro "atom_mem" : tactic =>
   `(tactic| (intro ⟨i, hi⟩
              have h0 : i = 0 := by rw [Rel.Lang.USize.toNat_ofNat_lt (by decide)] at hi; omega
              subst h0
-             refine Rel.Lang.Gen.atom_row_mem (by bnd_size) (by decide +kernel) (by decide +kernel) (by bnd_size)
-               (by decide +kernel) (by decide +kernel) 0 hi ?_
-             rw [Rel.Lang.USize.toNat_ofNat_lt (by decide)]
-             decide +kernel))
+             exact Rel.Lang.Gen.atom_row_mem (by bnd_size) (by bnd_size) 0 hi (by decide +kernel)))
 
 /-- **`estUnion` on `mss`**, for any `Q` whose members are the prefix-sum sets of some list `s`:
     `Q E(∋) est(≥) = Q E(est(≥)) est(≥)`. `T` is the one-row table of `zero`, `U` the universe of the sums (words below
@@ -135,16 +132,16 @@ theorem estUnionSum_den {A : Obj} {T : Tab .one (.atom .i64)} {n : USize} (U : V
   · exact lamDen_of_flat (by decide) _ _
 
 /-- `zero`'s literal lies in the universe `U` of the sums: its one row is a row of `U` (`hz0`, by the kernel). -/
-theorem Tm.zeroIn_den {n : USize} {m p m0 p0 : List String} {hw hw0 : QAtomicType.i64.width.isSome = true}
+theorem Tm.zeroIn_den {n : USize} {ws ws0 : List String} {hw hw0 : QAtomicType.i64.width.isSome = true}
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
-      (Gen.atom .i64 n m p hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1.get i) (ρ : Val) :
+      (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i) (ρ : Val) :
     ∀ z, (Tm.val (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1).den ρ () z → (Tm.uni (Gen.atom .i64 n m p hw).1).den ρ z z := by
+      (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1).den ρ () z → (Tm.uni (Gen.atom .i64 n ws hw).1).den ρ z z := by
   intro z hz
   obtain ⟨i, -, rfl⟩ := (Tm.relV_den ρ _ _ _ _).1 hz
   obtain ⟨j, hj⟩ := hz0 i
-  have hj' : ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 n m p hw).1 j =
-      ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1 i := by
+  have hj' : ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 n ws hw).1 j =
+      ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1 i := by
     rw [Vals.row_atom, Vals.row_atom]; exact hj
   exact ⟨j, hj'.symm, hj'.symm⟩
 
@@ -170,17 +167,17 @@ theorem lamDen_elems_mem {C : Obj} (X : Core.Rel (Obj.El (.arr B)) (Obj.El C)) :
 /-- **`estUnion` on the program `mss`**, list carrier: `T` is the one-row table literal of `zero` (its value column
     `Gen.atom` at `m0 p0`), `U` the universe `Gen.atom .i64 n m p` of the sums, its words below `2 ^ 62`
     (`Gen.atom_bnd`) and holding the value of `zero` (`hz0`, by the kernel on the literals). -/
-theorem Tm.estUnionList_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.estUnionList_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
-    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
+    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
-      (Gen.atom .i64 n m p hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1.get i := by
+      (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
     (ρ : Val) :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1
-    let U := (Gen.atom .i64 n m p hw).1
+      (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
+    let U := (Gen.atom .i64 n ws hw).1
     Tm.den ρ (Tm.comp (Tm.comp (Tm.setsTm T U) (Tm.lam (Tm.comp Tm.mem Tm.mem)))
       (Tm.est (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))))) =
     Tm.den ρ (Tm.comp (Tm.comp (Tm.setsTm T U) (Tm.lam (Tm.comp Tm.mem
@@ -196,17 +193,17 @@ theorem Tm.estUnionList_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicT
 /-- **`estUnion` on the program `mss`**, `sets : [N] ⟶ P(P(N))`: `sets E(∋) elems est(≥) = sets E(elems est(≥)) elems
     est(≥)`; read through the members' lists (`lamDen_elems_mem`) it is `estUnionSum_den`. Literals as in
     `Tm.estUnionList_den`. -/
-theorem Tm.estUnion_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.estUnion_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
-    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
+    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
-      (Gen.atom .i64 n m p hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1.get i := by
+      (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
     (ρ : Val) :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1
-    let U := (Gen.atom .i64 n m p hw).1
+      (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
+    let U := (Gen.atom .i64 n ws hw).1
     Tm.den ρ (Tm.comp (Tm.comp (Tm.setsSetTm T U) (Tm.lam (Tm.comp
       (Tm.comp (Tm.prim elemsRow : Tm (.set (.set (.atom .i64))) (.arr (.set (.atom .i64)))) Tm.mem)
       (Tm.comp (Tm.prim elemsRow : Tm (.set (.atom .i64)) (.arr (.atom .i64))) Tm.mem))))

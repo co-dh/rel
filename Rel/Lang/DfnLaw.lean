@@ -77,25 +77,19 @@ theorem zeroCol_row {t : QAtomicType} (h : t.ordNum.isSome) (i : Fin (1 : USize)
 
 /-! ### Generated literals: what `Gen` rebuilds a table or a universe literal of a body into -/
 
-/-- `Enc.wf?` answers `some` wherever `Enc.WF` holds, but on a `u1` block whose frame or width admits a 2
-    (`Column.u1Ok`), which it refuses. -/
-theorem _root_.Rel.Enc.wf?_isSome {t : QAtomicType} {n : USize} {e : Enc}
-    (h : Enc.WF t n e) (hu : ∀ md pk, e = .foR md pk → t = .u1 → Column.u1Ok md pk = true) :
-    (Enc.wf? t n e).isSome := by
-  cases e with
-  | foR md pk => cases t <;> (unfold Enc.wf?; dsimp only; rw [dif_pos ⟨h.1, hu md pk rfl, h.2.2⟩]; rfl)
-  | pos => cases t <;> first | rfl | (simp [Enc.WF] at h)
-
-/-- A generated atom literal (`Gen.atom`) is the column its payload encodes, its bit `true`, wherever that payload is
-    `WF` and holds no null (`Enc.wf?_isSome`). -/
-theorem Gen.atom_eq {t : QAtomicType} {n : USize} {m p : List String} {e : Enc}
-    (he : Enc.foR (Gen.unhex m) (Gen.unhex p) = e) (hw : Enc.WF t n e)
-    (hu : ∀ md pk, e = .foR md pk → t = .u1 → Column.u1Ok md pk = true) (hN : hasNul e = false)
-    (ht : t.width.isSome = true) :
-    Gen.atom t n m p ht = (Arr.mk e hw hN, true) := by
-  subst he
-  obtain ⟨⟨w⟩, hs⟩ := Option.isSome_iff_exists.1 (Enc.wf?_isSome hw hu)
-  unfold Gen.atom; dsimp only; rw [hs]; simp only [hN, dite_true]
+/-- **Row `i` of a generated atom literal** (`Gen.atom`) is word `i` of its hex text `ws` read at `t`, and its bit is
+    `true`, wherever the text holds `n` words (each `0` or `1` at `u1`): the one fact every literal proof reads. -/
+theorem Gen.atom_get {t : QAtomicType} {n : USize} {ws : List String} {hw : t.width.isSome = true}
+    (h : (Gen.unhex ws).size = 8 * n.toNat ∧ (t = .u1 → ∀ i (h : i < (Gen.words n ws).size), (Gen.words n ws)[i] < 2))
+    (hg : t ≠ .general) (i : Fin n.toNat) :
+    (Gen.atom t n ws hw).1.get i = t.ofBits (Column.bitsAt (Gen.unhex ws) (8 * i) 8) ∧ (Gen.atom t n ws hw).2 = true := by
+  have he : (Gen.atom t n ws hw).1.enc = Gen.wordsEnc (Gen.words n ws) := by unfold Gen.atom; rw [dif_pos h]; rfl
+  refine ⟨?_, by unfold Gen.atom; rw [dif_pos h]⟩
+  obtain ⟨a, ha, -, hga⟩ := Arr.get_raw_atom (Gen.atom t n ws hw).1 hg i
+  rw [he, (Verify.wordsFoR_closed (Gen.words n ws) (n := n) (by simp [Gen.words])).2.1] at ha
+  simp only [Gen.words, Array.getElem?_map, Array.getElem?_range, i.2, ↓reduceIte, Option.map_some,
+    Option.some.injEq] at ha
+  rw [hga, ← ha, ofBits_atomOfBits]
 
 /-- **The size of `Gen.unhex ss`** is half the chunks' UTF-8 lengths, summed: the linear form of a pack-size premise. -/
 theorem Gen.unhex_size (ss : List String) : (Gen.unhex ss).size = (ss.map fun s => s.utf8ByteSize / 2).sum := by
@@ -103,22 +97,21 @@ theorem Gen.unhex_size (ss : List String) : (Gen.unhex ss).size = (ss.map fun s 
   rw [ByteArray.size, ← Array.length_toList, h, List.length_flatMap]
   simp [← String.toByteArray_ofList, String.ofList_toList, Function.comp_def]
 
--- `maxRecDepth`: the literal's 114 digits and `Coc.encode` of one word unfold past the default depth
-set_option maxRecDepth 100000 in
-/-- **The literal `0`** of a body, as `Expand.atomE` writes `zeroCol .i64`, is `zeroCol .i64`: both payloads evaluate,
-    the literal's by `Gen.unhex_toList`, `wordsFoR #[0]` by unfolding (`Array.range` read through `import all`). -/
-theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1)
-    ["0000000000000000000000000000000000000000000000000000000000000000", "000000000000008001000000000000000a0000000000000000"]
-    [] = (zeroCol .i64 rfl, true) := by
-  have hb : ∀ {a b : ByteArray}, a.data.toList = b.data.toList → a = b := fun {a b} h => by
-    cases a; cases b; simp_all
-  have he : Enc.foR (Gen.unhex
-      ["0000000000000000000000000000000000000000000000000000000000000000", "000000000000008001000000000000000a0000000000000000"])
-      (Gen.unhex []) = wordsFoR #[0] := by
-    unfold wordsFoR
-    congr 1 <;> apply hb <;> rw [Gen.unhex_toList] <;> with_unfolding_all rfl
-  exact Gen.atom_eq (n := USize.ofNat 1) he (zeroCol .i64 rfl).wf (fun _ _ _ h => absurd h (by decide))
-    (zeroCol .i64 rfl).plain (by decide)
+/-- **The literal `0`** of a body, as `Expand.atomE` writes `zeroCol .i64`, is `zeroCol .i64`: one word `0`, whose
+    `Gen.words` is `#[0]` (`Gen.unhex_toList`), the array `zeroCol` encodes. -/
+theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) ["0000000000000000"] = (zeroCol .i64 rfl, true) := by
+  have h1 : (USize.ofNat 1).toNat = 1 := by simp
+  have hu : Gen.unhex ["0000000000000000"] = ⟨#[0, 0, 0, 0, 0, 0, 0, 0]⟩ := by
+    have hb : ∀ {a b : ByteArray}, a.data.toList = b.data.toList → a = b := fun {a b} h => by
+      cases a; cases b; simp_all
+    apply hb; rw [Gen.unhex_toList]; with_unfolding_all rfl
+  have hw : Gen.words (USize.ofNat 1) ["0000000000000000"] = #[0] := by
+    simp only [Gen.words, h1, hu]; decide +kernel
+  have h : (Gen.unhex ["0000000000000000"]).size = 8 * (USize.ofNat 1).toNat ∧
+      (QAtomicType.i64 = .u1 → ∀ i (h : i < (Gen.words (USize.ofNat 1) ["0000000000000000"]).size),
+        (Gen.words (USize.ofNat 1) ["0000000000000000"])[i] < 2) := ⟨by rw [h1, hu]; rfl, fun h => nomatch h⟩
+  unfold Gen.atom; rw [dif_pos h]
+  exact Prod.ext (Subtype.ext (by simp only [zeroCol, Arr.mk, hw])) rfl
 
 /-- A table literal (`Gen.relV`) means its rows (`Tab.Holds`). -/
 theorem Tm.relV_den (ρ : Val) {A B : Obj} {n : USize} (k : Vals A n × Bool) (v : Vals B n × Bool) (x : A.El)
