@@ -61,14 +61,10 @@ abbrev Tm.setsTm (T : Tab .one (.atom .i64)) (U : Vals (.atom .i64) n) : Tm (.ar
     (Tm.lam (Tm.comp Tm.mem (Tm.lam (Tm.comp (Tm.prim (rowOf "prefix") : Tm (.arr (.atom .i64)) (.arr (.atom .i64)))
       (Tm.sumTm T (Tm.uni U))))))
 
-/-- `hz0` for a one-row literal `Gen.atom _ (USize.ofNat 1) …`: its row `0` is some row of the universe literal, by
-`Gen.atom_row_mem`, the position found by deciding the bounded search on the words of both texts, bounded by the
-text's word count, so no `USize.ofNat k` is reduced by the kernel. -/
+/-- `hz0`: every row of one literal is some row of the universe literal, by `Gen.atom_row_mem`, the bounded searches
+decided on the words of both texts, so no `USize.ofNat k` is reduced by the kernel. -/
 macro "atom_mem" : tactic =>
-  `(tactic| (intro ⟨i, hi⟩
-             have h0 : i = 0 := by rw [Rel.Lang.USize.toNat_ofNat_lt (by decide)] at hi; omega
-             subst h0
-             exact Rel.Lang.Gen.atom_row_mem (by bnd_size) (by bnd_size) 0 hi (by decide +kernel)))
+  `(tactic| exact Rel.Lang.Gen.atom_row_mem (by bnd_size) (by bnd_size) (by decide +kernel))
 
 /-- **`estUnion` on `mss`**, for any `Q` whose members are the prefix-sum sets of some list `s`:
     `Q E(∋) est(≥) = Q E(est(≥)) est(≥)`. `T` is the one-row table of `zero`, `U` the universe of the sums (words below

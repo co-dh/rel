@@ -58,10 +58,11 @@ theorem Tm.safeComp_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (O : Tm B.arr B)
   · rintro ⟨hg, ho⟩
     exact ⟨xs, (Tm.safeG_den ρ Sum xs xs).2 ⟨rfl, hg⟩, ho⟩
 
-/-- A fact about a size written `USize.ofNat k`: the platform's word size is a case split, `k` below `2 ^ 32` in both. -/
+/-- A fact about a size written `USize.ofNat k`: the platform's word size is a case split, `k` below `2 ^ 32` in both.
+The split goes first: a kernel `decide` through `USize.ofNat` fails only after decoding the text, past the budget. -/
 macro "bnd_size" : tactic =>
-  `(tactic| first | decide +kernel | (rw [USize.toNat_ofNat']; rcases System.Platform.numBits_eq with h | h <;>
-    rw [h] <;> (decide +kernel)))
+  `(tactic| first | (rw [USize.toNat_ofNat']; rcases System.Platform.numBits_eq with h | h <;>
+    rw [h] <;> (decide +kernel)) | decide +kernel)
 
 /-- **Every row of a generated `i64` literal stays below `2 ^ 62`**, from its text `ws`: its size and each of its words,
     `decide +kernel` on the text, never through the encoder. -/

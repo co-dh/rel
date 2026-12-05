@@ -760,7 +760,7 @@ theorem Tm.cMax_den {n12 n41 : USize} {ws12 ws41 : List String}
     (hk8 : k8 ≠ 0 := by decide) (hk81 : 1 ≠ k8 := by decide) (hk9 : k9 ≠ 0 := by decide)
     (hk22 : k22 ≠ 0 := by decide) (hk24 : k24 ≠ 0 := by decide) (hk25 : k25 ≠ 0 := by decide)
     (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 ws41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by
-      intro U hU i; rw [hU]
+      intro U hU i; rw [hU, Rel.Vals.row_atom]
       exact (Rel.Lang.Gen.atom_get_bound (by bnd_size) 0 (2 ^ 62 - 1) (by decide +kernel) i).1)
     (ρ : Val) :
     let U := (Gen.atom .i64 n12 ws12 hw12).1
