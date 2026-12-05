@@ -24,131 +24,56 @@ abbrev Gv := (A : Obj) × (B : Obj) × Except String (Tab A B)
 def entry (n : String) (A B : Obj) (c : Except String (Tab A B)) : String × Gv := (n, ⟨A, B, c⟩)
 /-! ### Leaves: the values `build` put in the term, rebuilt from their payloads -/
 
-/-- The bytes of the hex text `s` as a byte loop pushed onto `b`: the fast compiled form (`unhex_eq`). -/
-def unhexFastAcc (b0 : ByteArray) (s : String) : ByteArray := Id.run do
-  let u := s.toUTF8; let d (c : UInt8) : UInt8 := if c ≤ 57 then c - 48 else c - 87
-  let mut b := b0
-  for h : i in [0:u.size / 2] do
-    have := h.upper; b := b.push (d u[2 * i] * 16 + d u[2 * i + 1])
-  pure b
+/-- Word `i` of the text `ws`: chunk `i / 64` is the little-endian `Nat` of 64 words, as `Expand.natE` writes it. A
+    chunk is one `Nat` literal because the kernel reads it by GMP, where a string literal costs it quadratic time. -/
+def word (ws : List Nat) (i : Nat) : UInt64 := UInt64.ofNat (ws.getD (i / 64) 0 >>> (64 * (i % 64)))
 
-/-- The bytes of the digit pairs of a UTF-8 byte list, structurally: what the kernel reduces fastest. -/
-def unhexL : List UInt8 → List UInt8
-  | a :: b :: r => ((if a ≤ 57 then a - 48 else a - 87) * 16 + (if b ≤ 57 then b - 48 else b - 87)) :: unhexL r
-  | _ => []
+/-- The chunks `ws` hold `b` bits: `(b + 4095) / 4096` chunks of 4096 bits, none set at or past bit `b`, so a text with
+    bits to spare is refused, never read short. -/
+def fits (b : Nat) : List Nat → Bool
+  | [] => b == 0
+  | w :: ws => b != 0 && decide (w < 2 ^ min 4096 b) && fits (b - 4096) ws
 
-/-- The bytes of one hex chunk `s`. -/
-def unhexS (s : String) : List UInt8 := unhexL s.toByteArray.data.toList
+/-- Words `0 … n - 1` of the text `ws` (`words_getElem`). -/
+def words (n : Nat) (ws : List Nat) : Array UInt64 :=
+  -- `a` bound outside the row function: `List.getD` inside it walks the list once per row
+  let a := ws.toArray; (Array.range n).map fun i => UInt64.ofNat (a.getD (i / 64) 0 >>> (64 * (i % 64)))
 
-/-- The bytes of the hex text written as the chunks `ss` (two lowercase digits a byte, an even number of digits per chunk,
-    as `Expand.hexE` writes them). A column is a list of short literals, never one long one: the kernel is superlinear in
-    the length of one string literal, so its cost is linear in the number of chunks. Structural over the UTF-8 bytes
-    because the kernel unfolds a `forIn` loop per byte (`unhexFastAcc`, its compiled form by `unhex_eq`). -/
-def unhex (ss : List String) : ByteArray := ⟨⟨ss.flatMap unhexS⟩⟩
+theorem words_getElem {n : Nat} {ws : List Nat} {i : Nat} (h : i < (words n ws).size) :
+    (words n ws)[i] = word ws i := by
+  simp only [words, word, Array.getElem_map, Array.getElem_range, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
+    List.getD_eq_getElem?_getD]
 
-/-- Byte `i` of a chunk is the hex digits `2i`, `2i + 1` of `s`'s UTF-8 bytes, `s.toList.utf8Encode`, the form a
-    literal's bytes evaluate in (`String.toUTF8` of a literal is not exposed). -/
-private theorem unhexL_eq (l : List UInt8) : unhexL l = (List.range (l.length / 2)).map fun i =>
-    let d (c : UInt8) : UInt8 := if c ≤ 57 then c - 48 else c - 87
-    d (l.getD (2 * i) 0) * 16 + d (l.getD (2 * i + 1) 0) := by
-  induction l using unhexL.induct with
-  | case1 a b r ih =>
-    rw [unhexL, ih, show (a :: b :: r).length / 2 = r.length / 2 + 1 by simp only [List.length_cons]; omega,
-      List.range_succ_eq_map, List.map_cons, List.map_map]
-    simp only [List.getD_cons_succ, Function.comp_def]
-    congr 1
-  | case2 l h =>
-    match l with
-    | [] => rfl
-    | [_] => simp [unhexL]
-    | _ :: _ :: _ => exact absurd rfl (h _ _ _)
-
-theorem unhexS_eq (s : String) : unhexS s =
-    let u := s.toList.utf8Encode
-    (List.range (u.size / 2)).map fun i =>
-      let d (c : UInt8) : UInt8 := if c ≤ 57 then c - 48 else c - 87
-      d (u.data.getD (2 * i) 0) * 16 + d (u.data.getD (2 * i + 1) 0) := by
-  rw [← String.toByteArray_ofList, String.ofList_toList]
-  show unhexL s.toByteArray.data.toList = _
-  rw [unhexL_eq]
-  simp only [ByteArray.size, Array.length_toList, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, Array.getElem?_toList]
-
-/-- **What `Gen.unhex` reads**, for any chunks `ss`: the concatenation of each chunk's bytes. -/
-theorem unhex_toList (ss : List String) : (unhex ss).data.toList = ss.flatMap fun s =>
-    let u := s.toList.utf8Encode
-    (List.range (u.size / 2)).map fun i =>
-      let d (c : UInt8) : UInt8 := if c ≤ 57 then c - 48 else c - 87
-      d (u.data.getD (2 * i) 0) * 16 + d (u.data.getD (2 * i + 1) 0) := by
-  show ss.flatMap unhexS = _
-  congr 1; funext s; exact unhexS_eq s
-
-private theorem fastAcc_toList (b0 : ByteArray) (s : String) :
-    (unhexFastAcc b0 s).data.toList = b0.data.toList ++ unhexS s := by
-  have push : ∀ {α : Type} (l : List α) (g : α → UInt8) (b : ByteArray),
-      (l.foldl (fun b x => b.push (g x)) b).data.toList = b.data.toList ++ l.map g := by
-    intro α l; induction l with
-    | nil => simp
-    | cons x l ih => intro g b; simp [ih]
-  rw [unhexS_eq, ← String.toByteArray_ofList, String.ofList_toList]
-  simp [unhexFastAcc, Std.Legacy.Range.forIn'_eq_forIn'_range', ← List.range_eq_range']
-  show (List.foldl (α := ByteArray) _ _ _).data.toList = _
-  rw [push]
-  congr 1
-  apply List.ext_getElem
-  · simp
-  · intro i _ h2
-    simp only [List.length_map, List.length_range] at h2
-    have h3 : 2 * i + 1 < s.toByteArray.data.size := show _ < s.utf8ByteSize by omega
-    simp only [List.getElem_map, List.getElem_attach, List.getElem_range]
-    rw [Array.getElem?_eq_getElem h3, Array.getElem?_eq_getElem (show 2 * i < s.toByteArray.data.size by omega),
-      Option.getD_some]
-    simp only [Option.getD_some]
-    rfl
-
-/-- `unhex` as a loop over the chunks: the fast compiled form (`unhex_eq`). -/
-def unhexFast (ss : List String) : ByteArray := ss.foldl unhexFastAcc .empty
-
-private theorem foldl_toList (ss : List String) (b : ByteArray) :
-    (ss.foldl unhexFastAcc b).data.toList = b.data.toList ++ ss.flatMap unhexS := by
-  induction ss generalizing b with
-  | nil => simp
-  | cons s r ih => rw [List.foldl_cons, ih, fastAcc_toList, List.flatMap_cons, List.append_assoc]
-
-/-- The compiled `unhex` is the byte loop: the kernel and the proofs read `unhex`, the code runs `unhexFast`. -/
-@[csimp] theorem unhex_eq : @unhex = @unhexFast := by
-  funext ss; exact ByteArray.ext (Array.toList_inj.1 (by
-    rw [unhexFast, foldl_toList]; simp [ByteArray.empty, ByteArray.emptyWithCapacity]; rfl))
-
-/-- The `n` 8-byte words of the hex text `ws`, little-endian, as `Expand.atomE` writes them (`Enc.words`); a word past
-    the payload reads `0`, so the payload's size is checked beside it. -/
-def words (n : USize) (ws : List String) : Array UInt64 :=
-  -- `b` bound outside the row function: inside it the text is decoded once per row
-  let b := unhex ws; (Array.range n.toNat).map fun i => Column.bitsAt b (8 * i) 8
+/-- The words `ws` as bytes, little-endian: the payload `Kernel.wordsFoR` encodes. -/
+abbrev bytes (ws : Array UInt64) : ByteArray := ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8
 
 /-- `Kernel.wordsFoR ws nul` written out, so run calls the extern encoder and the `wordsFoR` lemmas apply as they are. -/
 abbrev wordsEnc (ws : Array UInt64) (nul : ByteArray := .empty) : Enc :=
-  Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul
+  Coc.encode (USize.ofNat32 8 (by decide)) (bytes ws) nul
 
-/-- The column of `t` holding the dense words `ws`, through the kernel encoder, and its fit as its ok bit: the payload
-    holds `n` words, each `0` or `1` at `u1` (`wordsFoR_closed`), else a blank column with bit false, never a wrong column
-    read as right. -/
-def atom (t : QAtomicType) (n : USize) (ws : List String) (hw : t.width.isSome = true := by first | decide | assumption) :
+/-- The column of `t` holding words `0 … n - 1` of the text `ws`, through the kernel encoder, and its fit as its ok
+    bit: the text holds exactly `n` words (`fits`), each `0` or `1` at `u1` (`wordsFoR_closed`), else a blank column
+    with bit false, never a wrong column read as right. -/
+def atom (t : QAtomicType) (n : USize) (ws : List Nat) (hw : t.width.isSome = true := by first | decide | assumption) :
     Arr t n × Bool :=
-  if h : (unhex ws).size = 8 * n.toNat ∧ (t = .u1 → ∀ i (h : i < (words n ws).size), (words n ws)[i] < 2) then
-    (Arr.mk (wordsEnc (words n ws)) ((Verify.wordsFoR_closed (words n ws) (by simp [words])).2.2 hw h.2)
-      (Verify.hasNul_wordsFoR (words n ws)), true)
+  if h : fits (64 * n.toNat) ws = true ∧
+      (t = .u1 → ∀ i (h : i < (words n.toNat ws).size), (words n.toNat ws)[i] < 2) then
+    (Arr.mk (wordsEnc (words n.toNat ws)) ((Verify.wordsFoR_closed (words n.toNat ws) (by simp [words])).2.2 hw h.2)
+      (Verify.hasNul_wordsFoR (words n.toNat ws)), true)
   else blank
 where blank := (Arr.mk (wordsEnc (Array.replicate n.toNat 0))
   ((Verify.wordsFoR_closed (Array.replicate n.toNat 0) (by simp)).2.2 hw fun _ _ _ => by simp)
   (Verify.hasNul_wordsFoR _), false)
 
-/-- A nullable column rebuilt as `atom` rebuilds one, row `i` null where bit `i` of the hex bitmap `nl` is set
-    (`wordsFoR_nul`); a payload that does not fit `n` is `atom`'s blank column with bit false. -/
-def opt (t : QAtomicType) (n : USize) (ws nl : List String) (hw : t.width.isSome = true := by first | decide | assumption) :
+/-- A nullable column rebuilt as `atom` rebuilds one, row `i` null where bit `i` of the bitmap text `nl` is set
+    (`wordsFoR_nul`), `nl` holding exactly `n` bits; a text that does not fit is `atom`'s blank column with bit false. -/
+def opt (t : QAtomicType) (n : USize) (ws nl : List Nat) (hw : t.width.isSome = true := by first | decide | assumption) :
     Opt t n × Bool :=
-  if h : (unhex ws).size = 8 * n.toNat ∧ (t = .u1 → ∀ i (h : i < (words n ws).size),
-      Column.bitAt (unhex nl) i = false → (words n ws)[i] < 2) then
-    (⟨wordsEnc (words n ws) (unhex nl), (Verify.wordsFoR_nul (words n ws) (unhex nl) (by simp [words])).2.2.2 hw h.2⟩, true)
+  let nul := bytes (words ((n.toNat + 63) / 64) nl)
+  if h : fits (64 * n.toNat) ws = true ∧ fits n.toNat nl = true ∧ (t = .u1 → ∀ i (h : i < (words n.toNat ws).size),
+      Column.bitAt nul i = false → (words n.toNat ws)[i] < 2) then
+    (⟨wordsEnc (words n.toNat ws) nul,
+      (Verify.wordsFoR_nul (words n.toNat ws) nul (by simp [words])).2.2.2 hw h.2.2⟩, true)
   else (⟨(atom.blank t n hw).1.1, (atom.blank t n hw).1.2.1⟩, false)
 
 /-- A rebuilt column from its rebuilt parts, its bit the `&&` of theirs; at ownership `o`, as `ValsB`. -/
@@ -170,7 +95,7 @@ def sumV (o : Bool) (A B : Obj) (h : Obj.band A B = none) (n : USize) (tag : Arr
     (x : ValsB true A n × Bool) (y : ValsB true B n × Bool) : ValsB o (.sum A B) n × Bool :=
   (ValsB.ofGen h tag.1 x.1 y.1, tag.2 && x.2 && y.2)
 /-- A band sum's one nullable column (`Obj.band`), rebuilt by `opt`. -/
-def optV (o : Bool) (A B : Obj) (t : QAtomicType) (h : Obj.band A B = some t) (n : USize) (ws nl : List String)
+def optV (o : Bool) (A B : Obj) (t : QAtomicType) (h : Obj.band A B = some t) (n : USize) (ws nl : List Nat)
     (hw : t.width.isSome = true := by first | decide | assumption) :
     ValsB o (.sum A B) n × Bool :=
   ((ValsB.ofOpt h (opt t n ws nl hw).1, (opt t n ws nl hw).2))

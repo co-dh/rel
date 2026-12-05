@@ -1,17 +1,9 @@
-# RUNONLY S19/S20 handoff (agent-a9a87189cb84fde13, base 72b5df3)
+# RUNONLY S19 follow-up handoff (List Nat literal text)
 
-Done: orientation only, no edits yet.
+Done (WIP, unbuilt): Gen.lean (`word`, `fits`, `words n : Nat`, `words_getElem`, `bytes`, atom/opt/optV on List Nat;
+unhex machinery deleted); Expand.lean `natE` replaces `hex`/`hexE`; DfnLaw `atom_get`/`atom_zero`; RepAtomBound
+`atom_get_bound`/`atom_row_mem` over `i < n.toNat` of `Gen.word`.
 
-Order (advisor): S20 first (own commit), then S19.
-
-S20 plan:
-- Rel/Run/Arith.lean:155-168 `Tab.fillNulCol`: generalise to `{t} (x : Opt t n) : Except String (Arr t n)`, kscans at
-  `t t`, fill constant `if t.width = some 8 then nulWord else 0` (raw at narrow t is zero-extended, so 0 is <= every
-  word; at width 8 nulWord is i64 min). Keep Rel/RepCast.lean:313 `fillNulCol_row` green (t = .i64 instance).
-- Rel/Run/ValEq.lean: import Rel.Run.Arith; `Arr.eqK x y := (zeroK (colArr .ne n x.enc y.enc .u1 t (hF := .inl rfl))).1`;
-  Opt: nulMask eqK first, then eqK of fillNulCol; ColB by o. Delete encEq_refl/encEq_sound and @[run_legacy].
-- Rel/Run/Lang/Expand.lean:1351 valsEq, 1373 Tm.fieldsEq, 1395 Tm.diffAt -> Except; callers Expand 1405 #guard,
-  1465 Registry.call?, Rel/Run/Lang/TmGen.lean:918, Rel/Lang/GenSoundTest.lean:104.
-
-S19 plan: see summary in transcript (Enc words def in Core beside Arr.rowsImpl 996; Gen.atom over words; lemma
-Gen.atom_get in DfnLaw; restate RepAtomBound, MssFused, MssEst, Party*, Prelude*, Laws/Map rows_decide; new pins via #eval).
+Left: MssFused (`bnd_size` -> `simp only [USize.toNat_ofNat']` so both sizes rewrite; `atom_bnd` h1 fits, h2 over word),
+MssEst `atom_mem`, PartyCost `atom_nonneg`, PreludeTakeDrop `relVLit_den` he + pins `[0]`,`[1]`,`[18446744073709551615]`,
+PreludeMerge pins, Laws/Map rows_decide; GenSoundTest; build; gates; timings.

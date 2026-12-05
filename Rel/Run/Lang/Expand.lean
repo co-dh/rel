@@ -1285,32 +1285,25 @@ def addConst (c : Name) (ty v : Lean.Expr) : MetaM Unit := withCurrHeartbeats do
   addAndCompile (.defnDecl { name := c, levelParams := [], type := ty, value := v, hints, safety := .safe })
 
 
-/-- The bytes `b` as hex text, two lowercase digits a byte (`Gen.unhex` reads it back). -/
-def hex (b : ByteArray) : Except String String :=
-  -- ASCII bytes then one UTF-8 check: `String.push` per digit dominated the expansion's profile
-  let d (x : UInt8) : UInt8 := if x < 10 then 48 + x else 87 + x
-  match String.fromUTF8? (b.foldl (fun o x => (o.push (d (x / 16))).push (d (x % 16))) (.emptyWithCapacity (2 * b.size))) with
-  | some s => pure s
-  | none => throw "hex: the digit bytes are not UTF-8 (internal)"
-
-/-- The bytes `b` as the list of hex chunks `Gen.unhex` reads, 512 bytes (1024 digits) each: never one long literal,
-    because the kernel is superlinear in the length of one string literal; not shorter, because the compiler recurses
-    once per chunk and a dense 100000-row column at 128 bytes passed `maxRecDepth`. -/
-def hexE (b : ByteArray) : Except String Lean.Expr := do
-  pure (toExpr (← (List.range ((b.size + 511) / 512)).mapM fun i => hex (b.extract (512 * i) (512 * i + 512))))
+/-- The bytes `b` as the text `Gen.word` reads: each 512 bytes (64 words) one little-endian `Nat`, the last one
+    zero-padded. One `Nat` per chunk, not one per column: the compiler recurses once per chunk, and at 128 bytes a dense
+    100000-row column passed `maxRecDepth`. -/
+def natE (b : ByteArray) : Lean.Expr :=
+  toExpr ((List.range ((b.size + 511) / 512)).map fun c =>
+    (List.range 512).foldr (fun k acc => acc <<< 8 ||| (b[512 * c + k]?.getD 0).toNat) 0)
 
 /-- `rfl : true = true`, the proof `Gen.atom`, `opt` and `optV` take that a type has a width (`t.width.isSome = true`). -/
 def rflTrue : Lean.Expr := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
 
 /-- An atom column rebuilt from its words (`Enc.words`, read back by `Gen.atom`), a boolean one included. -/
 def atomE (t : Rel.QAtomicType) (n : USize) (x : Arr t n) : Except String Lean.Expr := do
-  pure (g ``Gen.atom #[toExpr t, uE n, ← hexE (x.enc.words n), rflTrue])
+  pure (g ``Gen.atom #[toExpr t, uE n, natE (x.enc.words n), rflTrue])
 
-/-- A nullable column's words (`Enc.words`) and its null rows (`nulMask`) as the bitmap `packOf` packs, the two hex
+/-- A nullable column's words (`Enc.words`) and its null rows (`nulMask`) as the bitmap `packOf` packs, the two
     texts `Gen.opt` reads back. -/
 def optE {t : Rel.QAtomicType} {n : USize} (x : Opt t n) : Except String (Lean.Expr × Lean.Expr) := do
   let fl := Arr.rowsImpl (← x.nulMask)
-  pure (← hexE (x.enc.words n), ← hexE (Kernel.packOf n.toNat fun i => fl[i]?.getD false))
+  pure (natE (x.enc.words n), natE (Kernel.packOf n.toNat fun i => fl[i]?.getD false))
 
 /-- `rfl : Obj.band A B = o`, the proof `Gen.optV`/`Gen.sumV` take. -/
 def bandRfl (o : Option Rel.QAtomicType) : Lean.Expr :=

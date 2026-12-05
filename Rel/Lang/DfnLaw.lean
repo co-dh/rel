@@ -77,42 +77,28 @@ theorem zeroCol_row {t : QAtomicType} (h : t.ordNum.isSome) (i : Fin (1 : USize)
 
 /-! ### Generated literals: what `Gen` rebuilds a table or a universe literal of a body into -/
 
-/-- **Row `i` of a generated atom literal** (`Gen.atom`) is word `i` of its hex text `ws` read at `t`, and its bit is
+/-- **Row `i` of a generated atom literal** (`Gen.atom`) is word `i` of its text `ws` read at `t`, and its bit is
     `true`, wherever the text holds `n` words (each `0` or `1` at `u1`): the one fact every literal proof reads. -/
-theorem Gen.atom_get {t : QAtomicType} {n : USize} {ws : List String} {hw : t.width.isSome = true}
-    (h : (Gen.unhex ws).size = 8 * n.toNat ∧ (t = .u1 → ∀ i (h : i < (Gen.words n ws).size), (Gen.words n ws)[i] < 2))
+theorem Gen.atom_get {t : QAtomicType} {n : USize} {ws : List Nat} {hw : t.width.isSome = true}
+    (h : Gen.fits (64 * n.toNat) ws = true ∧
+      (t = .u1 → ∀ i (h : i < (Gen.words n.toNat ws).size), (Gen.words n.toNat ws)[i] < 2))
     (hg : t ≠ .general) (i : Fin n.toNat) :
-    (Gen.atom t n ws hw).1.get i = t.ofBits (Column.bitsAt (Gen.unhex ws) (8 * i) 8) ∧ (Gen.atom t n ws hw).2 = true := by
-  have he : (Gen.atom t n ws hw).1.enc = Gen.wordsEnc (Gen.words n ws) := by unfold Gen.atom; rw [dif_pos h]; rfl
+    (Gen.atom t n ws hw).1.get i = t.ofBits (Gen.word ws i) ∧ (Gen.atom t n ws hw).2 = true := by
+  have he : (Gen.atom t n ws hw).1.enc = Gen.wordsEnc (Gen.words n.toNat ws) := by unfold Gen.atom; rw [dif_pos h]; rfl
   refine ⟨?_, by unfold Gen.atom; rw [dif_pos h]⟩
   obtain ⟨a, ha, -, hga⟩ := Arr.get_raw_atom (Gen.atom t n ws hw).1 hg i
-  rw [he, (Verify.wordsFoR_closed (Gen.words n ws) (n := n) (by simp [Gen.words])).2.1] at ha
-  simp only [Gen.words, Array.getElem?_map, Array.getElem?_range, i.2, ↓reduceIte, Option.map_some,
-    Option.some.injEq] at ha
+  rw [he, (Verify.wordsFoR_closed (Gen.words n.toNat ws) (n := n) (by simp [Gen.words])).2.1,
+    Array.getElem?_eq_getElem (by simp [Gen.words]), Option.some.injEq, Gen.words_getElem] at ha
   rw [hga, ← ha, ofBits_atomOfBits]
 
-/-- **The size of `Gen.unhex ss`** is half the chunks' UTF-8 lengths, summed: the linear form of a pack-size premise. -/
-theorem Gen.unhex_size (ss : List String) : (Gen.unhex ss).size = (ss.map fun s => s.utf8ByteSize / 2).sum := by
-  have h := congrArg List.length (Gen.unhex_toList ss)
-  rw [ByteArray.size, ← Array.length_toList, h, List.length_flatMap]
-  simp [← String.toByteArray_ofList, String.ofList_toList, Function.comp_def]
-
 /-- **The literal `0`** of a body, as `Expand.atomE` writes `zeroCol .i64`, is `zeroCol .i64`: one word `0`, whose
-    `Gen.words` is `#[0]` (`Gen.unhex_toList`), the array `zeroCol` encodes. -/
-theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) ["0000000000000000"] = (zeroCol .i64 rfl, true) := by
+    `Gen.words` is `#[0]`, the array `zeroCol` encodes. -/
+theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) [0] = (zeroCol .i64 rfl, true) := by
   have h1 : (USize.ofNat 1).toNat = 1 := by simp
-  have hu : Gen.unhex ["0000000000000000"] = ⟨#[0, 0, 0, 0, 0, 0, 0, 0]⟩ := by
-    have hb : ∀ {a b : ByteArray}, a.data.toList = b.data.toList → a = b := fun {a b} h => by
-      cases a; cases b; simp_all
-    apply hb; rw [Gen.unhex_toList]; with_unfolding_all rfl
-  have hw : Gen.words (USize.ofNat 1) ["0000000000000000"] = #[0] := by
-    apply Array.ext (by simp [Gen.words])
-    intro i h _
-    obtain rfl : i = 0 := by simp [Gen.words] at h; omega
-    simp only [Gen.words, hu, Array.getElem_map, Array.getElem_range]; decide +revert
-  have h : (Gen.unhex ["0000000000000000"]).size = 8 * (USize.ofNat 1).toNat ∧
-      (QAtomicType.i64 = .u1 → ∀ i (h : i < (Gen.words (USize.ofNat 1) ["0000000000000000"]).size),
-        (Gen.words (USize.ofNat 1) ["0000000000000000"])[i] < 2) := ⟨by rw [h1, hu]; rfl, fun h => nomatch h⟩
+  have hw : Gen.words (USize.ofNat 1).toNat [0] = #[0] := by rw [h1]; decide
+  have h : Gen.fits (64 * (USize.ofNat 1).toNat) [0] = true ∧
+      (QAtomicType.i64 = .u1 → ∀ i (h : i < (Gen.words (USize.ofNat 1).toNat [0]).size),
+        (Gen.words (USize.ofNat 1).toNat [0])[i] < 2) := ⟨by rw [h1]; decide, fun h => nomatch h⟩
   unfold Gen.atom; rw [dif_pos h]
   exact Prod.ext (Subtype.ext (by simp only [zeroCol, Arr.mk, hw])) rfl
 
