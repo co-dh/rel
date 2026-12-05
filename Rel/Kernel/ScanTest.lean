@@ -342,6 +342,58 @@ private def p2pat (n : Nat) : Array UInt64 :=
       ((List.range n).foldlM (kscanRow op (rv seg1) (rv kc) [rv d]) #[]).toOption.map
         (fun out => ((rv out).toList.map (· % 2), out.back?.map (· % 2)))
 
+-- P5: shifted block move (`x + c`, `c + x`, `x - c`, `c - x` not shifted, `pre`/`post` `.add`/`.sub`, overflow, `i64::MIN`, patched)
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let pat : Array UInt64 := (Array.range n).map fun i => (if i % 97 = 5 then 1000000000 else 1000 + (i * 17) % 500).toUInt64
+  let c5 := Array.replicate n (5 : UInt64)
+  let seg1 := Array.replicate n (1 : UInt64)
+  let neg7 := (-7 : Int64).toUInt64
+  let neg1 := (-1 : Int64).toUInt64
+  [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    let ep := kfoR pat
+    let e5 := kfoR c5
+    (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [e5, ep])).toOption.map
+      (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv c5) [rv pat]) #[]).toOption.map
+      (fun out => ((rv out).toList, out.back?))
+    && (kscan .sub rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ep, e5])).toOption.map
+      (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    ((List.range n).foldlM (kscanRow .sub (rv seg1) (rv pat) [rv c5]) #[]).toOption.map
+      (fun out => ((rv out).toList, out.back?))
+    && (kscan .sub rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [e5, ep])).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .sub (rv seg1) (rv c5) [rv pat]) #[]).toOption.map
+      (fun out => (rv out).toList)
+    && (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [e5, ep]) [(.add, 3)] [(.add, neg7)]).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv (c5.map (· + 3))) [rv (pat.map (· + 3))]) #[]).toOption.map
+      (fun out => (rv out).toList.map (· + neg7))
+    && (kscan .first rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ep]) [] [(.add, neg1)]).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    some (pat.toList.map (· + neg1))
+    && (kscan .first rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ep]) [] [(.sub, 10)]).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    some (pat.toList.map (10 - ·))
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let edge : Array UInt64 := (Array.range n).map fun i =>
+    if i = 0 then 0x7fffffffffffffff else if i = 1024 then 0x8000000000000005 else ((i * 13 % 100) + 10).toUInt64
+  let imin : Array UInt64 := (Array.range n).map fun i => if i = 0 then 0x8000000000000000 else (10 + i % 50).toUInt64
+  let c5 := Array.replicate n (5 : UInt64)
+  let neg5 := Array.replicate n (-5 : Int64).toUInt64
+  let seg1 := Array.replicate n (1 : UInt64)
+  [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [kfoR edge, kfoR c5])).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv edge) [rv c5]) #[]).toOption.map (fun out => (rv out).toList)
+    && (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [kfoR edge, kfoR neg5])).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv edge) [rv neg5]) #[]).toOption.map (fun out => (rv out).toList)
+    && (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [kfoR imin, kfoR c5])).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv imin) [rv c5]) #[]).toOption.map (fun out => (rv out).toList)
+
 end Rel.Kernel
 
 

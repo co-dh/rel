@@ -400,6 +400,15 @@ struct Scan<'a> { op: u8, rev: bool, n: usize, seg: Option<Col<'a>>, seed: Col<'
 /// `and` 15) and the identity word a null row is read as (`i64` max, `i64` min); `None` where the op refuses a null row.
 fn nul_fold(op: u8) -> Option<(u8, u64)> { match op { 5 => Some((16, i64::MAX as u64)), 6 => Some((15, i64::MIN as u64)), _ => None } }
 
+/// `Some(c)` when the chain `steps` is a pure translation `x -> x + c` (`(.add, k)` and `(.last, _)` only; `(.sub, k)` is `k - x`, NOT a shift).
+fn chain_shift(steps: &[(u8, u64)]) -> Option<i64> {
+    steps.iter().try_fold(0i64, |acc, &(o, k)| match o {
+        0 => Some(acc.wrapping_add(k as i64)),
+        19 => Some(acc),
+        _ => None,
+    })
+}
+
 /// `chainAll c` (Rel/Kernel/Scan.lean) on a block in place: each step `(o, k)` maps every word `x` to `o.eval k x`, the
 /// steps being pure, step by step over the block rather than word by word, each step's loop compiled for its op.
 fn chain(c: &[(u8, u64)], v: &mut [u64]) {
@@ -645,15 +654,44 @@ impl Scan<'_> {
             SegCls::Mixed => None,
         }
     }
-    /// The column whose block `b` the map `seed op x` answers unchanged: `x` where the seed's block is the constant left
-    /// unit of `op` (or `op` is `last`), the seed where `x`'s is its right unit. `first` over two sources is a stream, never a map.
-    fn unit(&self, b: usize) -> Option<Coc<'_>> {
-        let [x] = self.xs else { return None };
-        let (l, r) = match self.op { 0 | 16 => (Some(0), Some(0)), 1 => (None, Some(0)), 2 => (Some(1), Some(1)),
-                                     19 => return x.words(), _ => return None };
-        if l.is_some() && self.seed.konst(b) == l { return x.words() }
-        if r.is_some() && x.konst(b) == r { return self.seed.words() }
-        None
+    /// The source column `(es_index, Coc, delta)` whose block `b` the map answers as `x + delta`: covers pure chains
+    /// (`(.add, k)` / `(.last, _)`), `.add` with a constant side, `.sub` with a constant right side, `.first`, `.last`,
+    /// and `.mul`/`.or`/`.and`/`.div` with an identity constant side (after `pre`).
+    fn shift_src(&self, b: usize, post: &[(u8, u64)]) -> Option<(usize, Coc<'_>, i64)> {
+        if self.seg_cls[b].0 != SegCls::All { return None }
+        let c_pre = chain_shift(self.pre)?;
+        let c_post = chain_shift(post)?;
+        match self.xs {
+            [] if self.op != NULL => self.seed.words().map(|c| (0, c, c_pre.wrapping_add(c_post))),
+            [x] => match self.op {
+                0 => {
+                    let off = c_pre.wrapping_add(c_pre).wrapping_add(c_post);
+                    if let (Some(sv), Some(c)) = (self.seed.konst(b), x.words()) {
+                        Some((1, c, (sv as i64).wrapping_add(off)))
+                    } else if let (Some(xv), Some(c)) = (x.konst(b), self.seed.words()) {
+                        Some((0, c, (xv as i64).wrapping_add(off)))
+                    } else { None }
+                }
+                1 => {
+                    if let (Some(xv), Some(c)) = (x.konst(b), self.seed.words()) {
+                        Some((0, c, c_post.wrapping_sub(xv as i64)))
+                    } else { None }
+                }
+                19 => x.words().map(|c| (1, c, c_pre.wrapping_add(c_post))),
+                18 => self.seed.words().map(|c| (0, c, c_pre.wrapping_add(c_post))),
+                2 | 16 | 15 | 3 => {
+                    let id = match self.op { 2 | 3 => 1u64, 16 => 0, _ => !0 };
+                    let is_id = |v: u64| v.wrapping_add(c_pre as u64) == id;
+                    if self.op != 3 && self.seed.konst(b).is_some_and(is_id) && let Some(c) = x.words() {
+                        Some((1, c, c_pre.wrapping_add(c_post)))
+                    } else if x.konst(b).is_some_and(is_id) && let Some(c) = self.seed.words() {
+                        Some((0, c, c_pre.wrapping_add(c_post)))
+                    } else { None }
+                }
+                _ => None,
+            },
+            _ => None,
+        }
     }
 }
 
@@ -727,10 +765,15 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
                 if (lo..lo + o.len()).contains(&self.last) { self.fin.store(o[self.last - lo] & self.cut, core::sync::atomic::Ordering::Relaxed) }
             }, lo, nb, w, buf)
         }
-        fn take(&self, b: usize) -> Option<(Coc<'_>, usize)> {
-            (!self.has_nul && self.r.seg.is_none() && !self.r.rev && self.r.pre.is_empty() && self.post.is_empty()
-                && self.low == !0 && b != self.last >> crate::DEFAULT_LG)
-                .then(|| self.r.unit(b)).flatten().filter(|c| crate::enc::movable(c, b, b, self.r.n, 8)).map(|c| (c, b))
+        fn shift(&self, b: usize) -> Option<(Coc<'_>, usize, i64)> {
+            if self.has_nul || self.low != !0 { return None }
+            let (_, c, delta) = self.r.shift_src(b, self.post)?;
+            if !crate::enc::shiftable(&c, b, b, self.r.n, 8, delta) { return None }
+            if b == self.last >> crate::DEFAULT_LG {
+                let v = (c.get(self.last) as u64).wrapping_add(delta as u64);
+                self.fin.store(v & self.cut, core::sync::atomic::Ordering::Relaxed);
+            }
+            Some((c, b, delta))
         }
         fn konst(&self, b: usize) -> Option<i64> {
             if self.has_nul { return None }
@@ -1139,6 +1182,60 @@ mod kscan_tests {
                     assert!(BITS.load(Relaxed) > before, "n {n} label {label}: bitmap path did not fire");
                 }
             }
+        }
+    }
+    #[test] fn kscan_shifts_blocks() {
+        use crate::enc::MOVED;
+        use core::sync::atomic::Ordering::Relaxed;
+        for n in [0usize, 1, 1000, 1024, 2500] {
+            let pat: Vec<u64> = (0..n as u64).map(|i| if i % 97 == 5 { 1_000_000_000 } else { 1000 + (i * 17) % 500 }).collect();
+            let ep = enc_for(&pat, 8);
+            let seg1 = vec![1u64; n];
+            let c5 = vec![5u64; n];
+            let e5 = enc_for(&c5, 8);
+            // `.add` on either side, `.sub` on right (`x - 5`), `pre`/`post` `(.add, k)`
+            let before = MOVED.load(Relaxed);
+            for (op, es, pre, post) in [
+                (0u8, [(e5.borrow().to_owned(), c5.clone()), (ep.borrow().to_owned(), pat.clone())].as_slice(), &[][..], &[][..]),
+                (0u8, [(ep.borrow().to_owned(), pat.clone()), (e5.borrow().to_owned(), c5.clone())].as_slice(), &[], &[]),
+                (1u8, [(ep.borrow().to_owned(), pat.clone()), (e5.borrow().to_owned(), c5.clone())].as_slice(), &[], &[]),
+                (0u8, [(e5.borrow().to_owned(), c5.clone()), (ep.borrow().to_owned(), pat.clone())].as_slice(), &[(0, 3)], &[(0, (-7i64) as u64)]),
+            ] {
+                for rev in [false, true] {
+                    check1(op, rev, 6, 6, n, &seg1, None, es, pre, post);
+                }
+            }
+            // 1-column `es = [pat]` with `post = [(.add, -1)]`
+            for rev in [false, true] {
+                check1(18, rev, 6, 6, n, &seg1, None, &[(ep.borrow().to_owned(), pat.clone())], &[], &[(0, (-1i64) as u64)]);
+                // `(.sub, k)` in pre/post and left-side `.sub` (`5 - x`) must NOT shift and must match rows
+                check1(1, rev, 6, 6, n, &seg1, None, &[(e5.borrow().to_owned(), c5.clone()), (ep.borrow().to_owned(), pat.clone())], &[], &[]);
+                check1(18, rev, 6, 6, n, &seg1, None, &[(ep.borrow().to_owned(), pat.clone())], &[(1, 10)], &[]);
+                check1(18, rev, 6, 6, n, &seg1, None, &[(ep.borrow().to_owned(), pat.clone())], &[], &[(1, 10)]);
+            }
+            if n > 1 { assert!(MOVED.load(Relaxed) > before, "n {n}: shift did not move blocks"); }
+            // edge cases: overflow (`maxv + c`), `base == i64::MIN`, `base + c == i64::MIN`, partial-column constant, 4-byte source
+            let edge: Vec<u64> = (0..n as u64).map(|i| match i {
+                0 => i64::MAX as u64,
+                1 if n > 1024 => 10,
+                1024 => (i64::MIN + 5) as u64,
+                _ => (i * 13 % 100) + 10,
+            }).collect();
+            let e_edge = enc_for(&edge, 8);
+            let neg5 = vec![(-5i64) as u64; n];
+            let eneg5 = enc_for(&neg5, 8);
+            let half: Vec<u64> = (0..n).map(|i| if (i >> 10) % 2 == 0 { 5 } else { pat[i] }).collect();
+            let ehalf = enc_for(&half, 8);
+            for rev in [false, true] {
+                check1(0, rev, 6, 6, n, &seg1, None, &[(e_edge.borrow().to_owned(), edge.clone()), (e5.borrow().to_owned(), c5.clone())], &[], &[]);
+                check1(0, rev, 6, 6, n, &seg1, None, &[(e_edge.borrow().to_owned(), edge.clone()), (eneg5.borrow().to_owned(), neg5.clone())], &[], &[]);
+                check1(0, rev, 6, 6, n, &seg1, None, &[(ehalf.borrow().to_owned(), half.clone()), (ep.borrow().to_owned(), pat.clone())], &[], &[]);
+            }
+            let minv: Vec<u64> = (0..n as u64).map(|i| if i == 0 { i64::MIN as u64 } else { 10 + (i % 50) }).collect();
+            check1(0, false, 6, 6, n, &seg1, None, &[(enc_for(&minv, 8), minv), (e5.borrow().to_owned(), c5.clone())], &[], &[]);
+            // 4-byte source (must not shift, must match rows)
+            let w4: Vec<u64> = (0..n as u64).map(|i| (i * 13) & 0xffff_ffff).collect();
+            check1(0, false, 5, 6, n, &seg1, None, &[(enc_for(&w4, 4), w4), (e5, c5)], &[], &[]);
         }
     }
 }
