@@ -134,6 +134,49 @@ def compWith (bound : Nat) (R : Tab A B) (S : Tab B C) : Except String (Tab A C)
 /-- **`R ≫ S`** (first `R`, then `S`): `compWith blockRows`. -/
 def comp (R : Tab A B) (S : Tab B C) : Except String (Tab A C) := compWith blockRows R S
 
+/-- `compExpand`'s atom value column is `foR`: its last step is `canon` (`canon_val_foR`). -/
+theorem compExpand_val_foR {t : QAtomicType} {R : Tab A B} {S : Tab B (.atom t)} {x} {T : Tab A (.atom t)}
+    (h : compExpand R S x = .ok T) : ∃ md pk, Arr.enc T.val = .foR md pk := by
+  obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
+  simp only [compExpand, bind, Except.bind] at h
+  repeat' (split at h <;> try (cases h; done))
+  exact canon_val_foR h
+
+/-- A `pack`-then-`∪` fold (`compBlocks`) keeps an atom value column `foR`: each `∪` is a `canon`. -/
+theorem foldlM_union_val_foR {t : QAtomicType} {f : Nat → Except String (Tab A (.atom t))} :
+    ∀ (L : List Nat) (acc T : Tab A (.atom t)), L.foldlM (fun acc j => do (← acc.pack).union (← f j)) acc = .ok T →
+      (∃ md pk, Arr.enc acc.val = .foR md pk) → ∃ md pk, Arr.enc T.val = .foR md pk
+  | [], acc, T, h, ha => by simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at h; subst h; exact ha
+  | j :: L, acc, T, h, _ => by
+    rw [List.foldlM_cons] at h; simp only [bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨acc', h1, h2⟩ := h
+    simp only [union, bind, Except.bind_eq_ok'] at h1; obtain ⟨_, -, _, -, _, -, hu⟩ := h1
+    exact foldlM_union_val_foR L acc' T h2 (canon_val_foR hu)
+
+/-- **`R ≫ S`'s atom value column is `foR`**, never a frame's `.pos`: every exit of `compWith` is a `canon`. So the
+    ids of a composition with a frame serve as a `sym` column (`Table.intern`). -/
+theorem comp_val_foR {t : QAtomicType} {R : Tab A B} {S : Tab B (.atom t)} {T : Tab A (.atom t)}
+    (h : R.comp S = .ok T) : ∃ md pk, Arr.enc T.val = .foR md pk := by
+  unfold comp compWith at h
+  split at h
+  · simp only [compOne, bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+    exact compExpand_val_foR h
+  simp only [bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨x, -, h⟩ := h
+  simp only [compFrom, bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨o, -, h⟩ := h
+  rcases o with _ | ⟨nb, bid⟩ <;> dsimp only at h
+  · exact compExpand_val_foR h
+  unfold compBlocks at h
+  split at h; · cases h
+  simp only [bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨c, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨T0, h0, h⟩ := h
+  rw [← Array.foldlM_toList] at h
+  refine foldlM_union_val_foR _ _ _ h ?_
+  simp only [compBlock, compOne, bind] at h0; rw [Except.bind_eq_ok'] at h0; obtain ⟨_, -, h0⟩ := h0
+  rw [Except.bind_eq_ok'] at h0; obtain ⟨_, -, h0⟩ := h0
+  rw [Except.bind_eq_ok'] at h0; obtain ⟨_, -, h0⟩ := h0
+  exact compExpand_val_foR h0
+
 end Tab
 
 end Rel

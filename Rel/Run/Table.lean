@@ -451,9 +451,15 @@ def intern {n : USize} (what : String) (D : Dict) (x : Vals (.arr (.atom .char))
   let L ← Tab.lamOf N.key (← (← R.comp N).conv)
   let F ← L.comp (← Tab.uncons L.val)
   let D' ← frame (← D.concat (← (⟨F.n, F.key, F.val.1⟩ : Tab (.arr (.atom .char)) .long).conv)).val
-  let I ← R.comp (← D'.conv)
-  unless I.n = n do .error s!"{what}: {I.n} ids for {n} texts"
-  pure (D', ← Arr.of .sym n I.val.1 what)
+  match hI : R.comp (← D'.conv) with
+  | .error s => .error s
+  | .ok I =>
+    if hn : I.n = n then
+      -- the ids are a composition's, so `foR` (`comp_val_foR`): an `i64` column of them is a `sym` one
+      pure (D', hn ▸ Arr.mk (t := .sym) (Arr.enc I.val) (by
+        have w := I.val.wf; obtain ⟨md, pk, he⟩ := Tab.comp_val_foR hI; rw [he] at w ⊢
+        simpa [Enc.WF, QAtomicType.width] using w) I.val.plain)
+    else .error s!"{what}: {I.n} ids for {n} texts"
 
 /-- `rank = iasc(D)° : ℕ ⟶ ℕ`, an id to its text's position in text order: `iasc(D) = asc(ran D) ≫ D°`, so
     `rank = D ≫ asc(ran D)°`. It reads `D` alone: when `D` grows only `rank` is recomputed, never a data column. -/
@@ -597,7 +603,7 @@ def writeSym {n : USize} (dir p : String) (y : Arr .sym n) : IO Unit := writeVal
 def checkSyms {A : Obj} {n : USize} (dir p : String) (D : Dict) (x : Vals A n) : Except String Unit := do
   let E ← D.dom
   for (q, c) in cols A x p do
-    if let .inr ⟨.sym, k, y⟩ := c then
+    if let .inr ⟨.sym, _, y⟩ := c then
       let _ ← unenum (file dir q) E (← frame (B := .atom .sym) (← y.toArr (file dir q)))
 
 /-- The converse of `writeSym`: the ids at `p`, refused unless each has a text in `D` (`checkSyms`). -/
