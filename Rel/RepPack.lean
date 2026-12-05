@@ -906,6 +906,9 @@ theorem cellsAscK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} 
     (sliceRows lo hi i (ValsB.row f)).Pairwise B.lt := by
   unfold cellsAscK at h
   simp only [Bind.bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨pairs, h, hnone⟩ := h
+  unfold cellsAscPairs at h
+  simp only [Bind.bind] at h
   by_cases hnm : 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat
   · rw [if_pos hnm] at h; cases h
   rw [if_neg hnm, Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
@@ -925,6 +928,7 @@ theorem cellsAscK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} 
   rw [Except.bind_eq_ok'] at h; obtain ⟨Y, hY, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨c, e⟩, hc, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨bad, hbad, h⟩ := h
+  cases h
   have hm63 : m.toNat < 2 ^ 63 := by omega
   have hn63 : n.toNat < 2 ^ 63 := by omega
   have hnm' : n.toNat * m.toNat < 2 ^ 63 := by omega
@@ -1000,7 +1004,7 @@ theorem cellsAscK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} 
     have hj0' : j0.1 = k := by rw [← hj0]; simp [UInt64.toNat_add]; omega
     have hj1' : j1.1 = k + 1 := by rw [← hj1]; simp [UInt64.toNat_add]; omega
     have hcmp := (Vals.cmpRows_spec hwX hwY (by omega) hc ⟨_, ht⟩).1
-    have hbt := Arr.noneK_get h ⟨_, ht⟩
+    have hbt := Arr.noneK_get hnone ⟨_, ht⟩
     obtain ⟨q, hq, eq⟩ := Arr.get_u1 bad ⟨_, ht⟩
     obtain ⟨x, y, v, w', hx, hy, hv, hw', hdi⟩ := (colMap_chain (colArr_ok hbad)).2.2.2 _ ht
     simp only [chain, List.foldlM_nil, List.foldlM_cons, pure, Except.pure, Except.ok.injEq, bind,
@@ -1044,10 +1048,12 @@ theorem cellsNonEmptyK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i6
     sliceRows lo hi i (ValsB.row f) ≠ [] := by
   unfold cellsNonEmptyK at h
   simp only [Bind.bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨L, hL, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨H, hH, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨e, he, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
+  unfold cellsEmpty at hc
+  simp only [Bind.bind] at hc
+  rw [Except.bind_eq_ok'] at hc; obtain ⟨L, hL, hc⟩ := hc
+  rw [Except.bind_eq_ok'] at hc; obtain ⟨H, hH, hc⟩ := hc
+  rw [Except.bind_eq_ok'] at hc; obtain ⟨e, he, hc⟩ := hc
   have hbi := hb i hP
   have l := ColB.bound_zero_word hL i hbi.1
   have r := ColB.bound_zero_word hH i (by omega)
