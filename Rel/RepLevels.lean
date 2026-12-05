@@ -443,7 +443,8 @@ theorem Tab.levels_unfold {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64
   obtain ⟨w, hw, ⟨T, G, u⟩, hex, b, hgb, r, hr, dr, hdr, db, hdb, dn, hdn, ⟨vs, p⟩, ha, h⟩ := h
   rcases vs with _ | ⟨dv, _ | ⟨dv2, vs⟩⟩
   · cases h
-  · split at h
+  · dsimp only at h
+    split at h
     · cases h
     rename_i k gw f hk
     simp only [Except.bind_eq_ok'] at h
