@@ -10,7 +10,7 @@
 #set document(title: "Rel 架构")
 #set page(width: 25.2cm, height: 29.7cm, margin: (x: 1.8cm, y: 1.6cm), fill: rgb("#fcfbf8"),
   header: context if counter(page).get().first() > 1 [
-    #set text(8pt, fill: gray.darken(20%)); Rel 架构 #h(1fr) master 059f46c · 2026-11-18 ],
+    #set text(8pt, fill: gray.darken(20%)); Rel 架构 #h(1fr) master cfbe4db · 2026-12-04 ],
   footer: context align(center, text(8pt, fill: gray)[#counter(page).display()]))
 #set text(font: ("Libertinus Serif", "Noto Serif CJK SC", "Noto Sans CJK SC"), size: 10pt, fill: ink, lang: "zh", region: "cn")
 #set par(justify: false, leading: 0.75em)
@@ -33,7 +33,7 @@
 #align(center)[
   #text(24pt, weight: "bold", font: "Noto Sans CJK SC", fill: c-syn)[Rel 架构] \
   #v(2pt) #text(11pt, fill: gray.darken(30%))[从 allegory 语法，到语义映射，到最小 kernel] \
-  #v(2pt) #text(9pt, fill: gray)[master 059f46c · 2026-11-18]
+  #v(2pt) #text(9pt, fill: gray)[master cfbe4db · 2026-12-04]
 ]
 #v(6pt)
 
@@ -44,7 +44,7 @@
     node((0, 0), [`.rel` 源码], fill: luma(235), stroke: gray, corner-radius: 4pt),
     edge("-|>", [Parse / Elab]),
     node((1, 0), [*`Tm A B`* \ #text(8pt)[程序（语法树）]], ..bx(c-syn, none)),
-    edge("-|>", [`compile`], label-side: left),
+    edge("-|>", [`Tm.gen`], label-side: left),
     node((3, 0), [*`Rel A B`* \ #text(8pt)[`tab` 有限表 ┃ `lazy` 等边界]], ..bx(c-run, none)),
     edge((1, 0), (2, 1), "-|>", [`⟦−⟧ρ`], label-side: right),
     edge((3, 0), (2, 1), "-|>", [`rep`], label-side: left),
@@ -53,7 +53,7 @@
     edge((3, 0), (4, 0), "<|-|>", stroke: c-rs, [`@[extern]`], label-side: left),
   ),
   caption: [#text(fill: c-syn)[程序] 与 #text(fill: c-run)[值] 映到同一个 #text(fill: c-sem)[关系]，三角形交换：
-    `rep ∘ compile = ⟦−⟧`，方案 A 中写在 `compile` 的类型里。],
+    `rep ∘ Tm.gen = ⟦−⟧`，由 `Tm.gen_sound` 证明（假设 `Tm.GenHyp`）。`Tm.gen` 是唯一的执行路径（§1.1）。],
 )
 
 // ───────────────────────────── glossary
@@ -61,11 +61,11 @@
   [`Tm A B`], [term], [程序本身：一个 allegory 表达式（语法树），类型是 arrow `A ⟶ B`],
   [`⟦t⟧ρ`], [`Tm.den`], [语义映射：把项 `t` 映到它的关系 `Core.Rel A.El B.El`（`A.El × B.El` 上的谓词）；`ρ` 给自由变量赋值],
   [`ρ`], [environment], [`Val := Nat → (A B : Obj) → Core.Rel A.El B.El`：给自由变量 `var k` 指定关系；编号不带类型，所以 `ρ k A B` 按 `var k : Tm A B` 自己的类型查。`μ` `ν` `hylo` 绑定变量时扩展它：`⟦μ k b⟧ρ = lfp (X ↦ ⟦b⟧(ρ[k ↦ X]))`；闭项从 `Val.empty` 开始],
-  [`η`], [code environment], [代码侧的 `ρ`：给同一批变量可执行的值；`compile` 的前提 `η.Sound ρ` = 每个变量 `rep (η k) = ρ k`],
+  [`η`], [code environment], [代码侧的 `ρ`：给同一批变量可执行的值；`Tm.gen_sound` 的前提 `Sound η ρ` = 每个变量 `rep (η k) = ρ k`],
 )
 
 // ───────────────────────────── 3
-= 类型与运行时关系：`Obj`、`Rel A B`、`compile`
+= 类型与运行时关系：`Obj`、`Rel A B`、`Tm.gen`
 
 ```
 inductive Obj                           -- 类型的代码；A B 都是 Obj
@@ -88,7 +88,8 @@ inductive Rel (A B : Obj)
   | lazy (f : Known A B → Rel A B)                -- 边界够了返回 tab，不够返回 lazy 等更多边界
   | bits (g w o x ra y rc)                        -- ✅ f1d2884（原：草稿，待审）g·w 位的 u1 位矩阵 o，行值 x[ra[a]]、列值 y[rc[c]]；读成行即 Tab.ofBits
 
-compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在类型里
+Tm.gen η t : Rel A B                              -- 运行路径（Rel/Run/Lang/TmGen.lean）
+Tm.gen_sound : t.GenHyp η.sh.Shares → Sound η ρ → K.WF → (t.gen η).Reps K (⟦t⟧ρ)
 ```
 
 #grid(columns: (1fr, 1fr), gutter: 8pt,
@@ -119,10 +120,11 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
   不能把矩阵交回上层；`tab` 存的是行；`lazy` 是不透明的函数，所以加一个构造子。`rep (bits ..) = rep (tab (Tab.ofBits ..))`；
   任何不认识它的运算先 `runE` 读成 `tab`。
 
-#card(c-sem, [`rep` 与 `compile`（规格写在类型里）])[
+#card(c-sem, [`rep` 与 `Tm.gen`])[
   `rep (tab (some t))` = 表读成的谓词；`rep (lazy f) = R` ⇔ 对任意 `K`、`L`，`rep (f ⟨K, L⟩) = K ≫ R ≫ L`（缺的一侧取 `𝟙`）。\
-  `compile : (t : Tm A B) → η.Sound ρ → {r : Rel A B // rep r = ⟦t⟧ρ}` —— 返回值带着自己的证明，没有单独的
-  `compile_sound`；每个节点的 `Gen.*_sound` 引理是 `compile` 定义的一部分，证明在编译时被擦掉。
+  `Tm.gen η t : Rel A B` 是运行的代码，`Tm.gen_sound` 是单独的定理：在 `Tm.GenHyp`、`Sound η ρ` 与 `K.WF` 下
+  `(t.gen η).Reps K ⟦t⟧ρ`；每个节点的 `GenK.*_sound` 引理是它的一支。设计仍是方案 A（owner 2026-11-25「程序与证明连在一起」）：
+  运行路径的返回类型带规格 `{r : Rel A B // rep r = ⟦t⟧ρ}`，证明在编译时擦掉；今天代码里是 `Tm.gen` 加单独的 `Tm.gen_sound`。
   `Tm.gap` 已删 ✅ f30d670（原：前提是 gap 全部清零（见 §7 TODO））；现有的 `Tm.gen` + `Tm.gen_sound`（假设 `Tm.GenHyp`）保留。]
 
 #card(c-rs, [Lean 证明不到的边界])[
@@ -130,9 +132,56 @@ compile η t : {r : Rel A B // rep r = ⟦t⟧ρ}       -- 方案 A：规格在�
   （运行编译后的 Rust）成对测试；Lean 编译器本身是信任基。kernel 越少，这条只有测试的边界越窄。
   读入侧也在这条边界内：文件字节读成表（`own_map` 的 `own::check`、`csv_read`）没有 Lean 模型能证明「读到的表就是文件的含义」，
   写出的文件能读回（往返律）同样只有测试。
+  `ownMap` 的返回类型带 `Enc.WF t n e`（§1.1）：这个证明在 Lean 里由 body 判定，运行时成立与否取决于 Rust `own::check`
+  是否查全了 `Enc.WF`（类型码、`u1` 子句、带 null 标志的块里有 null、`coc_std` 布局），所以它也在这条边界内。
   分配失败也在这条边界内：Lean body 没有分配失败，所以类型是 `Except` 的 kernel 在 Rust 侧可以返回
   `"<kernel>: cannot allocate <bytes> bytes for <what>"`，而它的 Lean body 在同一输入上是 `.ok`；`_ = .ok _` 的定理
   说的是 body。类型是纯的 extern（`Coc.encode`）与 Lean 运行时自己的分配（答案数组）失败时带消息停止。]
+
+== run-only：运行路径只调用 `@[extern]` kernel
+
+设计（owner 2026-12-04，决定 K T Q A 与 K1–K3）；master cfbe4db 上尚未实现，计划见 `/data/tmp/runonly/plan.zh.typ`。
+plan 侧（`Lang/Plan`、`EmitC`、`Abi`、`relc`、`rel-native` 与 plan 的证明）已于 cfbe4db 删除；程序只经 `Tm.gen` →
+`Tab.*` `Vals.*` `GenK.*` 运行（K）。
+
+#tbl(c-run, (auto, 1fr), ([规则], [内容]),
+  [可调用什么（Q）], [Run 从 `Rel/Kernel` 只调用 `@[extern]` def：§4.4 的 5 个 kernel 与融合 `bitrows`，编解码 `Coc.encode` `Coc.decode`，
+    IO 导出（§4.8）。kernel 仍是 5 个加 `bitrows`；`@[extern]` 是可调用的必要条件，不是 kernel 的定义。不加新的 Rust kernel（A）。],
+  [linter（T）], [`Rel/Kernel/RunOnly.lean`（只 import `Lean`，属 `RelKernel`），由定义 `Enc` 的 `Rel/Kernel/Value.lean` 以
+    `public import` 带入，所以能写出 `Enc` 的模块都已加载它；只检查主模块名以 `Rel.Run` 开头的模块，`logError` 使文件不能 elaborate。],
+  [拒绝什么], [一个可执行 decl 的值（读环境里的 `Expr` 常量，证明与类型整棵跳过，`match_n` 等编译器辅助 def 递归走进去、记在用户写的名字上）到达：
+    `Enc.foR`；`Enc` 的 `casesOn` `rec` `recOn` `ctorIdx` `ctorElim` `noConfusion` 与 `foR.elim` `pos.elim`；`unsafeCast`；
+    `Rel.Kernel*`/`Rel.KernelSpec*` 里一个非 extern 的 def，名字在 `Rel.Column` 之下或类型里有 `Enc`/`ByteArray`（读或写 coc 格式）。
+    `Enc.pos` 允许；`Enc.WF`、`hasNul` 作为命题允许。],
+  [不检查], [theorem；`noncomputable` def（规范，编译器已拒绝任何可执行 def 调用它）；带 `@[run_legacy]` 的 def。],
+  [永久放行], [只打包 Lean 自己的稠密数据、不碰 coc 格式的 `Column.pushBits` `Kernel.packOf` `Column.packIds` `Column.bitsAt`
+    `Column.bitAt` `Column.bitsOf` `Column.ones`；表在 linter 模块里，`Rel/RepChecks` 的 `#guard` 查每个名字都在环境中。],
+  [临时 allowlist], [`@[run_legacy]`（`registerTagAttribute`）。用 attribute 而非文本文件：删掉它，该模块必然重建并重新受检。
+    最后一步删掉注册，残留的 `@[run_legacy]` 即编译错误。],
+)
+
+报错文本（指向本节）：
+
+````
+run-only: `Rel.Opt.concat` runs `Rel.Kernel.foROk` (through [Rel.Opt.concat.match_1]): a non-extern def of
+Rel.Kernel.Scatter that reads or builds a column. A Run module calls only the @[extern] kernels: read a column with
+kgather/kscan, build one with Coc.encode, or state the def `noncomputable` if it is a specification no program
+runs. See doc/rel-architecture.zh.typ, section run-only.
+````
+
+#tbl(c-run, (auto, 1fr), ([运行路径要做的事], [run-only 下的写法]),
+  [读一个元素], [`Arr.get` `Opt.get` `Opt.isNul` 是 `noncomputable` 规范，theorem 引用它们，body 不变。运行时 `Arr.read x i` =
+    `kgather` 一个 1 行索引列 + `Coc.decode`，由 `Arr.read_sound : x.read i = .ok v → v = x.get i` 连到规范；`Opt.read` 另用
+    `kscan .null` 的折叠结果判 null。每次 3–4 次 kernel 调用，只用在每次调用读一个元素处。],
+  [造一列], [`Coc.encode … : Enc`（K1）是 Run 唯一的写出端；字面量 = 稠密 8 字节 word 经 `Coc.encode`。`Kernel.wordsFoR` 改成 `@[reducible]`、body 即 `Coc.encode`，只留在 kernel body 与定理里，Run 调用它会被拒绝。],
+  [入口校验], [逐行谓词 `Fin n → Bool` 改成 `Arr .u1 n` 掩码（`colMap`、`kscan .null`、与常数列比较），违规行 = `whereCol n bad`；
+    个数为 0 即通过，否则对第一个位置 `Arr.read` 一次写报错。原 def 留作 `noncomputable` 规范，配「kernel 检查通过 ⇒ 规范成立」。],
+  [值相等 `encEq`], [元素相等：`kscan .eq` 逐行比较，单段 `kscan .and` 折叠结果为 1，null 标记另比一次 `kscan .null` 掩码；不比字节。],
+  [文件], [`ownMap (path) (t) : IO ((n : USize) × {e : Enc // Enc.WF t n e})`、`ownWrite (path) (code) (count) (e : @& Enc)`（K3，§4.8）：
+    Run 不拆、不装 `Enc`。],
+  [整列 decode（owner 认可的两处例外）], [C：`fix F` 列的树形与深度校验在入口把列整列 `Coc.decode` 一次，在 Lean 数组上逐节点走，因为树小。
+    E：出口（`Tab.toList`、`Arr.toList` 经 `@[implemented_by]`；`Expand` 把字面量写回源码）每列 `Coc.decode` 一次，因为那就是把列交给 Lean。],
+)
 
 
 // ───────────────────────────── 1
@@ -344,19 +393,20 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 )
 
 #tbl(c-run, (auto, auto, 1fr), ([旧形式], [在 foR 中], [说明]),
-  [`bits`（bitmap）], [$b = 0$，$w = 1$], [布尔列、mask],
+  [`bits`（bitmap）], [$b = 0$，$w = 1$], [布尔列、mask；`u1` 列只有这一种布局（owner 2026-12-04）：宽度 1 的列不出 patch，规则只写在 `Coc.encode` 的 body `encodeAt lgEnc width x (width != 1) nul least`],
   [`enum` / ids], [$b = 0$，$w = ⌈log_2 "card"⌉$，同样的残差打包], [code 列的常态],
   [`foR`], [一般情形], [不变],
   [常量列], [$w = 0$], [只存 frame],
-  [离群值], [窄 $w$ 加 patch 列表], [如 `[0×10, 255]`：原来 $w = 8$，打包 1024 字节；现在 $w = 0$ 加一个 patch，打包 40 字节],
+  [离群值], [窄 $w$ 加 patch 列表], [如 `[0×10, 255]`：原来 $w = 8$，打包 1024 字节；现在 $w = 0$ 加一个 patch，打包 40 字节；`u1` 列除外（见上行）],
   [`bytes`（dense）], [不再是一种形式], [只在某块值域确实需要 $w = 8k$ 时出现，是 foR 的退化块，不单独实现],
 )
 
 - 结论：*一种编码*，就是现有的 `Ext.Enc.foR`（曾设想的 `packed` 即去掉缓存的 `foR`，已弃用）。`Enc.raw` 只有一个解码，所有 kernel 的模型仍写在 `raw` 上。
 - 缓存（只服务速度，语义从不读，证明零成本）：`maxv`（谓词跳过整块）、`bsum`/`sumnul`/`sumn`（O(nblk) 求和）、`off`（块起点）。
 - 写出：Lean 的 `Coc.planOf` 是规约，对每块按上图的 cost(d) 选 $d$；Rust `enc::for_blk` 写出同样的字节，`CocTest` 逐字节核对。
+  运行路径唯一的写出端是 extern `Coc.encode … : Enc`（K1）；kernel body 里的 `Kernel.wordsFoR` 是它的 `@[reducible]` 写法，Run 不调用（§1.1）。
 - null 是普通值，不是必被 patch 的值。
-- 读：Lean 的 `foRBits`/`foRWords` 读 patch 和 frame；Rust 的每个读者都经过 `coc::view`。Lean 中 kernel 调用的写出端是 `wordsFoR`。
+- 读：Lean 的 `foRBits`/`foRWords` 读 patch 和 frame，只在 kernel 的 body 与规范里出现，Run 不调用（§1.1）；Rust 的每个读者都经过 `coc::view`。
 
 #card(c-run, [`1+atom`：null 在带内（决定 K）])[
   可空原子 `1+V` 存成*一列*，含义仍是 `1+V`（null = `inl ∗`；主人定 2026-11-22：可空类型写 `1+X`，原 `X+1` 废）。宽度字节只用到 64，第 7 位空出来作 null 标志：
@@ -368,7 +418,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   - 次序随 q（主人定）：null 小于每个值，`inl ∗ < inr a`，即和的次序 `inl < inr` 本身，无特判。例：q 的 `asc 3 0N 1` 是 `0N 1 3`，`iasc` 是 `1 2 0`
     （q 把 long 的 null 存成最小整数）。kernel：`nulCodes` 先排一列"null 0 / 值 1"，`kasc` 因此把 null 排最前
     （`TestNullband` 的 `#guard`）；`seen` 中所有 null 相等，所以 join 时 null 与 null 相配、与任何值不配。
-  - null 码是残差 0（主人定 O）：块内比码即 null 在前；读者只经 `foRNul`/`Opt.isNul` 判 null（残差 0 只在 `Column.foRNul`
+  - null 码是残差 0（主人定 O）：块内比码即 null 在前；规范只经 `foRNul`/`Opt.isNul`（`noncomputable`）判 null，运行时经 `kscan .null` 的掩码（残差 0 只在 `Column.foRNul`
     与 `Coc.nulBlock`，即 Rust `is_nul`）；旧的全 1 残差写成的 own 文件要重写。
   - 没有 null 字：规格把可空列的元素读成 `Option`（`foROpt`：带标志块的 null 读成 `none`；
     `foROpt_plain`：不带标志的块读成原值）。普通的 `Arr t n` 只在没有带标志的块时成立。
@@ -457,7 +507,10 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   Lean body 用 `Op.eval` 解释它，所以 `decide`/`#guard` 的检查方式不变。
 - `Op` 不再是枚举：`cast (s t : QAtomicType)` 带两个字段（S6），所以 `kscan`/`kscatter` 以借用对象 `@& Op` 传它，
   不再是一个字节。无字段的 `Op` 是 `lean_box(序号)`，`cast s t` 是 tag 46 的构造子对象，两个 `u8` 标量字段；
-  Rust 用 `op_code` 读它。plan 寄存器（`Reg Op`）与 C 发射器同样按对象传。
+  Rust 用 `op_code` 读它。
+- 编解码也是 `@[extern]`，但不是关系运算，不计入 5 个：`Coc.encode (width) (x : @& ByteArray) (nul) (least) : Enc`（K1，
+  原返回 `ByteArray × ByteArray`，Rust 不改：两者在 Lean ABI 里同形）；`Coc.decode (width) (e : @& Enc) (n) : ByteArray`
+  （K2，原收 `metadata pack`；`.pos` 列写成 `0 … n−1`）。
 
 == allegory 运算 → kernel
 
@@ -473,6 +526,9 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   [`<` `≤`（行 `cmpRelRow` 给定 `U`：`Tm.lt U`、`Tm.leq U`；定义 `Tm.cmpDef`）], [两侧（`K` 的 `pairs`，或 `dom U` 的 CROSS）→ `scan` 一次比较：`i64` 用有符号 `lt` `le`，浮点 atom 宽化到 `f64` 后用 IEEE 的 `flt` `fle`（`Tab.ordOp`）→ `keep`；非 atom 的 object 上是 `Tm.cmpDef c U`，`c` 是 prelude `lt` `le` 的文本，各步按文本里的 kernel 运行（已定 9）],
   [`Λ(R)`、`R÷∋`（`arr` 侧，内部 `lam`）], [`asc ≫ seen` 的组号 `g` 与 `first` 给出 `lo`/`hi`],
   [`μ` `ν` `fold` `hylo`], [Lean 中的循环（`fixOn`），每轮调用上面的运算，行数不变即停：整体迭代（`Tab.fixOn`）；线性递归走行 `star`（semi-naive）],
+  [单元素读 `Arr.read`（§1.1）], [`kgather` 一个 1 行索引列 → `Coc.decode` 1 行；`Opt.read` 另加 `kscan .null` 的折叠结果],
+  [入口校验（§1.1）], [掩码 kernel（`colMap`、`kscan .null`、比较）→ `whereCol`：个数为 0 即通过，否则读第一个位置写报错],
+  [值相等 `encEq`], [`kscan .eq` → 单段 `kscan .and` 折叠；null 标记另比一次 `kscan .null` 掩码],
 )
 
 == allegory 运算 → kernel：power 与 list（✅ 各行已在代码中，逐行见下；原：草稿，待审）
@@ -648,8 +704,11 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 == Rust 侧
 
 #tbl(c-rs, (auto, 2.5fr, 1fr, 1fr), ([IO 导出（不是 kernel）], [形状], [Lean 模型], [定律]),
-  [`own_map`], [`(path) : IO OwnFile`：mmap 一个列文件，`own::check` 拒绝会读越界的块], [`ownParse`（不含 `own::check`）], [—],
-  [`own_write`], [`(path code attr kind count domain parts) : IO Unit`：写临时文件再 rename], [`ownImage`], [`ownParse_ownImage`],
+  [`own_map`], [`(path) (t) : IO ((n : USize) × {e : Enc // Enc.WF t n e})`（K3，原 `(path) : IO OwnFile`）：mmap 一个列文件；`own::check`
+    拒绝会读越界的块，并查类型码 = `t.code`、`t = .u1` 时每块的值 ≤ 1（同 `Column.u1Ok`）、每个带 null 标志的块里真有 null 行、
+    布局是 writer 的（`coc_std`，即 `Coc.foRStd`，使 `Arr.read` 不报错）。子类型运行时擦除，Rust 返回的对象形状不变],
+    [`ownParse`；`WF` 由 `Enc.wf?`（移到 `Rel/Kernel/Db/Own.lean`）判定], [—],
+  [`own_write`], [`(path) (code) (count) (e : @& Enc) : IO Unit`（K3，原收 `parts`）：写临时文件再 rename；`.pos` 列由 extern 跳过], [`ownImage`], [`ownParse_ownImage`],
   [`csv_read`], [`(path cols) : IO (USize × List Enc)`：CSV 直接读成按声明的 schema 定型的 foR 列，不经解码的整列], [`csvWords`], [—],
   [`csv_write`], [`(path cols n es) : IO Unit`：每块取列的一段，格式化后按序写临时文件再 rename], [`csvText`], [`csvWords_csvText`],
 )
@@ -669,18 +728,18 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 
 #tbl(c-syn, (auto, auto, auto, 1fr, auto), ([层], [目录], [lib], [内容], [axiom]),
   text(fill: c-sem)[core], [`Rel/Core/`], [RelCore], [`Core.Rel α β`，`≫ ° ∩ ∪ 𝟙 𝟘`，`mu`，`nu`], [`propext` `Quot.sound`],
-  text(fill: c-run)[kernel], [`Rel/Kernel/`], [RelKernel], [`Enc`（foR）、5 个 extern、driver], [Classical],
+  text(fill: c-run)[kernel], [`Rel/Kernel/`], [RelKernel], [`Enc`（foR）、5 个 extern、driver；`RunOnly`：run-only linter（§1.1）], [Classical],
   text(fill: c-run)[kernel spec], [`Rel/KernelSpec/`], [RelKernel], [其余部分引用的 kernel 引理], [],
-  text(fill: c-run)[run-time], [`Rel/Run/`], [RelRun], [`Obj` `Vals` `Rel` `Known` `Alg` `Tm` `Gen` `Tm.gen`], [precompiled],
-  text(fill: c-syn)[证明 + 语言], [`Rel/`、`Rel/Lang/`], [Rel], [`Rep*` 律、`KernelWF`、`Lang.Den`（语义）、`CompileSpec`], [],
+  text(fill: c-run)[run-time], [`Rel/Run/`], [RelRun], [`Obj` `Vals` `Rel` `Known` `Alg` `Tm` `Gen` `Tm.gen`；只调用 `@[extern]` kernel，linter 检查], [precompiled],
+  text(fill: c-syn)[证明 + 语言], [`Rel/`、`Rel/Lang/`], [Rel], [`Rep*` 律、`KernelWF`、`Lang.Den`（语义）、`GenSound`], [],
   text(fill: c-rs)[Rust], [`crate/`], [`relk`], [5 个 kernel 的 `qlean_*`（`RELK.txt`）与 IO 导出（`RELIO.txt`）], [—],
-  text(fill: c-rs)[native rt], [`crate/rt/`], [独立 package], [替代 `libleanshared` 的 Lean runtime], [—],
 )
 
 = Gate
 
-`make check` = #box[build] · compile-diff（`Tm.gen` 对 `rel_program` 差分）· crate-test · syms · native · ldd · index ·
-index-complete · axioms · noreduce · panic · externs；`syms` 读 `RELK.txt` 与 `RELIO.txt` 两个列表；另加 `lake -d freyd/relaop build RelAop -R -K rel=…`。
+`make check` = #box[build] · pc9-time · allcov · crate-test · syms · tags · index-complete · axioms · noreduce · panic · bang ·
+pointfree · decode · listban · kernel-tested · externs · compile-diff（`rel_program` 生成的常量对 `Tm.code` 差分）；`syms` 读
+`RELK.txt` 与 `RELIO.txt` 两个列表。run-only linter（§1.1）不是单独的 gate：它在 elaboration 时报错，所以 `build` 绿即通过。
 
 // ───────────────────────────── 7
 = TODO：清零 gap
@@ -918,7 +977,7 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
   [6], [✅ 3cc0a32、3f80c85（叶子 `α`）、6f19ec2（elaboration）。`Obj.fix`（`Obj` 与 `PF` 互归纳）、`PF.Sh`（行类型与子节点数 `m`）、`El(μ(F))` = 行表加 `TreeOK`（P1 = U，§8.2）、叶子 `α` 及其 `den`、Lambek 同构；`⦇h⦈` 在源为 `μ(F)` 时 elaborate 为 `hylo(α°, h)`], [`Rel/Run/Core.lean`、`Tm.lean`、`Den.lean`、`Elab.lean`], [1],
   [7], [`μ(F)` 的列 = `arr` 布局，`els` = preorder 节点行（§8.7）：`Schema` 把 `μ(F)` 布局为格 `lo` `hi` 加节点行 `d`、`F(1)` 的列（P9 = V：存 `d`，不存 `p`）；`α`（`cat` 加一行）、`α°`（一遍 `scan` → where，共享节点行）；
     `ValsB.cols` 的 `.fix` 一支：一个 `cells` 键，`els` 取形状列，不含 `d`（P2 = E）；检查 `Tab.treeCheck`（`d` 与形状一致，报错写出节点与两个子节点数；现只在 `input` 跑，✅ f13af83）；新的 `Gen.*` 常量同步改 `Expand.node`], [`Rel/Run/Lang/GenK.lean`、`Expand.lean`、`Schema.lean`、`Rel/Run/Canon.lean`；新 `Rel/Run/Tree.lean`。
-    已做（列与 `PF` 伙伴）：`Rel/Run/Core.lean`（`ValsB` `.fix` 一支、`PF.Cols`、`row` `rowsImpl` `rowsImpl_eq`）、`Canon` `Gather` `Cols` `Struct` `Table`、`Tree`；✅ 232b221：`α` 按需运行（`GenK.ofVals`，`α°` 为 `Tab.alphaConv`）；✅ 38fbc13：`α°` 对任意 `F`（`Vals.alphaConvK`，`alphaConv` 在至多一个 `X` 位置时派给 `alphaConv1`）；原生 / C 计划布局（`Plan.colsOf` 在 `.fix`）推迟（决定 G）；`Obj.key` 与 `Rel/Rep*`、`ObjOrder` 的定理未改], [6],
+    已做（列与 `PF` 伙伴）：`Rel/Run/Core.lean`（`ValsB` `.fix` 一支、`PF.Cols`、`row` `rowsImpl` `rowsImpl_eq`）、`Canon` `Gather` `Cols` `Struct` `Table`、`Tree`；✅ 232b221：`α` 按需运行（`GenK.ofVals`，`α°` 为 `Tab.alphaConv`）；✅ 38fbc13：`α°` 对任意 `F`（`Vals.alphaConvK`，`alphaConv` 在至多一个 `X` 位置时派给 `alphaConv1`）；原生 / C 计划布局（决定 G）随 plan 侧删除（cfbe4db），不再是项；`Obj.key` 与 `Rel/Rep*`、`ObjOrder` 的定理未改], [6],
   [8], [✅ 42160d5、b1c5e7b、795054e。表层（P3 = G、P4 = J）：对象参数（`PF` 的位置改为编号的位置）、`μ( )`、`G(R)`、陈述形式 `φ : G₁ ⇝ G₂`；B&dM §2.6 的例子作为程序（`(+m)` `even` `≥`）；relator 与 lax 定律对 `G` 陈述], [`Grammar.lean`、`Elab.lean`、`Rel/Programs/Aop/`], [6],
   [9], [✅ FIXF-9。本文 §2 的「递归」行、§4.2 的 `hylo` 行、§7 的归属表按结果改写], [本文], [各步之后],
   [10], [✅ 986fbaa、1f3a255。`Tab.cataRounds`：`⦇h⦈` 在 `μ(F)` 列上的按层运行（§8.7 的五步；函数快路与关系路）；`d → p`（`Tab.parents`）只给检查与显示用], [`Rel/Run/Tree.lean`], [7],
@@ -934,7 +993,7 @@ FIXF 复核（`/data/tmp/fixf-review/review.md` §4）的五项，owner 都选�
 
 - D：按层运行不适用的 `μ(F)` 上的 `⦇h⦈` 走节点路径 `GenK.hylo`；目标 B 以验收程序收口。因为 CLAUDE.md 的目标是「程序按所写运行，fused kernel 是由定理绑定的优化」，`⦇h⦈ ≜ hylo(α°, h)` 照写就是节点路径，代码已如此（`TmGen.lean:407`）。
 - A：「`d − d[lo]` 是 preorder 深度」成为 `ValsB.WFOn` 在 `.fix` 一支的子句，由生产者证；`GenK.cata`、`α°`、`Tab.treeMap` 的逐次 `ValsB.treeCheck` 删去（`input` 保留；✅ f13af83）。因为 `d` 不在 `WF` 里时每个读者都要用解码加栈扫描重查，违反「kernel 在编码块上计算」。
-- G：`μ(F)` 列的原生 / C 计划布局（`Plan.colsOf` 在 `.fix`，`EmitC.lean:1026`）推迟，记为无日期的项。因为它不在验收程序的路径上。
+- G：`μ(F)` 列的原生 / C 计划布局推迟。plan 侧已于 cfbe4db 删除（决定 K），此项作废。
 - K：保留 `Obj.fix`，树不改成 LISTFIX 式的视图。因为它已绿、P2 = E 成立；改动要推翻 P1 = U 与决定 M 并重做步 6、7。
 - M：保留 `Tm.gen` 里已证的折叠匹配器（`cataOf?_den`、`CataPeel.den`），不加 `Tm` 构造子 `cata`。因为匹配器已有证明；加构造子要推翻 §8.1 项 5，并给每个 `Tm` 遍历加一支（`alpha` 叶子用了 3 次提交）；下一个 fused 模式再加构造子。
 
@@ -1101,7 +1160,7 @@ t {⦇𝟙, plus⦈} 12：
 - `p → d`：`d[i]` = `i` 沿 `p` 走到根的步数，即 Vector §2 的路径 `p scan i` 的长度减 1。运行：`d ← 0`，再每轮 `d ← d[p] + 1`（`gather` 加 `scan(add)`，根不动），轮数 = 最大深度。
 - 良形（一个格）：`El` 里的 `TreeOK` 只看形状行（P1 = U，§8.2）。存储多一列 `d`，它与形状一致即下面三条，三条合起来推出 `TreeOK`（步 11）：`d[lo]` 在格内最小且只出现一次；相邻行 `d[i+1] ≤ d[i] + 1`；每个节点按 `d → p` 得到的子节点数 = 它的形状的 `m`。
   决定 A（2026-11-30，✅ f13af83）：「每个格内 `d − d[lo]` 是该行的 preorder 深度」是 `ValsB.WFOn` 在 `.fix` 一支的一条子句，由生产者各证一次：`α`（`Vals.alpha_spec`）、`α°` 与 `gather`（payload 不变）、`concat`（payload 追加）、`T(f)`（`d` 不动）。
-  所以运行路径（`GenK.cata`、`α°`、`Tab.treeMap`）不再逐次检查；只有表从外面进来时跑一次检查（`input`）：`Tab.treeCheck` 是 `d → p` 加一次 `scatter(add)` 计数，不过则报错并写出节点与两个数（`μ(F) column: node 4 has 1 child, its shape (bin) has 2`）。
+  所以运行路径（`GenK.cata`、`α°`、`Tab.treeMap`）不再逐次检查；只有表从外面进来时跑一次检查（`input`）：`Tab.treeCheck` 在入口把列整列 `Coc.decode` 一次，在 Lean 数组上逐节点检查树形与深度（run-only 认可的例外 C，因为树小，§1.1），不过则报错并写出节点与两个数（`μ(F) column: node 4 has 1 child, its shape (bin) has 2`）。
   `α` `α°` `T(f)` 造出的表由定理保持 `TreeOK` 与这条子句（同 `Tab.Canonical` 与 `…Of` 形式的关系）。
 - `α°`（拆根；任意 `F` ✅ 38fbc13，`Vals.alphaConvK`；未了：它重复了 `Tab.levels` 的前几行）：根行给出形状；它的子节点是格内 `d = d[lo] + 1` 的行，`scan` 测出 → where 得各子树的起点，相邻起点成格。一遍，只写新的 `lo` `hi`，共享节点行（同 `cons°`）。
 - `α`（造节点）：新的根行后接各子树的行，子树的 `d` 加上（新深度 − 原相对深度）（`scan(add)`）：是 `cat` 行加一行。复制子树的行，代价 = 子树的大小；
@@ -1380,7 +1439,7 @@ T5 与带撇的版本在 `Rel/Lang/Laws/Along.lean`，形式同 `Laws/AopS2_10` 
 - `Rel/Programs/AnyPull.lean`：`anyPull`、`anyPullRan`（`any(c, pull(c, Q)) = ran(c) ∩ Q`，T3'）。
 - 前提 `A ⊑ B` 是定理的假设；对字面量数据证明它们是条目 ADJ-P3。
 
-测量：6 行数据，2000 次运行；内核数 = 计划里 `qlean_*` 调用点的个数。
+测量：6 行数据，2000 次运行；内核数 = plan（已于 cfbe4db 删除）里 `qlean_*` 调用点的个数。
 
 #tbl(c-sem, (1.6fr, auto, auto), ([程序], [内核数], [时间]),
   [`any(c,pull(c,Q))`], [95], [303 µs],
