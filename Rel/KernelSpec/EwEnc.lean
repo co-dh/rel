@@ -25,7 +25,7 @@ theorem toUSize_toNat_of_le8 (w : Nat) (hw : w ≤ 8) : w.toUSize.toNat = w := b
     elements back, at the widths it packs (`1 < w`: `byte` and `char` stay dense). -/
 theorem elemsW_decode_encode (w : Nat) (hw1 : 1 < w) (hw : w ≤ 8) (x : ByteArray) (n : USize)
     (hn : n.toNat = x.size / w) {m p : ByteArray} (h : Coc.encode w.toUSize x = .foR m p) :
-    elemsW w (Coc.decode w.toUSize m p n) = elemsW w x := by
+    elemsW w (Coc.decode w.toUSize (.foR m p) n) = elemsW w x := by
   simp only [Coc.encode, Enc.foR.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   simp only [Coc.decode, Coc.elems, toUSize_toNat_of_le8 w hw, List.foldl_map]

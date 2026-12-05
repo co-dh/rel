@@ -64,8 +64,7 @@ example : enc lifted = liftedBytes := by decide +kernel
 
 /-- `xs` (`n` elements) encoded, decoded back by `Coc.decode`. -/
 def decoded (xs : List UInt64) (n : USize) : List UInt8 :=
-  let r := mp (Coc.encode (u 8) (dense xs))
-  (Coc.decode (u 8) r.1 r.2 n).data.toList
+  (Coc.decode (u 8) (Coc.encode (u 8) (dense xs)) n).data.toList
 
 example : decoded outlier (u 3) = (dense outlier).data.toList := by decide +kernel
 #guard decoded outlier (u 3) == (dense outlier).data.toList
@@ -165,10 +164,13 @@ example : (fun r : ByteArray × ByteArray => (r.1.data.toList, r.2.data.toList))
     = (md 7 12 37 4 3, [68, 1] ++ List.replicate 382 0) := by decide +kernel
 #guard (fun r : ByteArray × ByteArray => (r.1.data.toList, r.2.data.toList)) (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])))
     == (md 7 12 37 4 3, [68, 1] ++ List.replicate 382 0)
-example : (Coc.decode (u 1) (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7]))).1 (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7]))).2 (u 4)).data.toList
-    = [11, 7, 12, 7] := by decide +kernel
-#guard (Coc.decode (u 1) (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7]))).1 (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7]))).2 (u 4)).data.toList
-    == [11, 7, 12, 7]
+example : (Coc.decode (u 1) (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])) (u 4)).data.toList = [11, 7, 12, 7] := by
+  decide +kernel
+#guard (Coc.decode (u 1) (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])) (u 4)).data.toList == [11, 7, 12, 7]
+
+-- a `pos` column decodes to its positions: 3 elements of 2 bytes, `0 1 2` little-endian
+example : (Coc.decode (u 2) .pos (u 3)).data.toList = [0, 0, 1, 0, 2, 0] := by decide +kernel
+#guard (Coc.decode (u 2) .pos (u 3)).data.toList == [0, 0, 1, 0, 2, 0]
 
 /-! The boolean writer: `Coc.boolsOf` answers `Coc.bools`' `u1` column. -/
 

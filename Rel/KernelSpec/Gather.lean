@@ -23,7 +23,7 @@ open Rel Rel.Kernel
 
 /-- `Coc.decode`'s elements, each the encoded one's low `8 * w` bits. -/
 theorem elemsW_decode (w : USize) (hw0 : 0 < w.toNat) (hw : w.toNat ≤ 8) (M P : ByteArray) (n : USize) :
-    elemsW w.toNat (Coc.decode w M P n) = (Coc.elems M P n).map fun v => UInt64.ofNat (v.toNat % 2 ^ (8 * w.toNat)) :=
+    elemsW w.toNat (Coc.decode w (.foR M P) n) =(Coc.elems M P n).map fun v => UInt64.ofNat (v.toNat % 2 ^ (8 * w.toNat)) :=
   elemsW_foldl_mod id w.toNat hw0 hw _
 
 
@@ -45,10 +45,11 @@ theorem elemsW_bytesOf {t : QAtomicType} {w : Nat} (ht : t.width = some w) (hb :
   | pos =>
     cases t <;> simp only [Enc.WF] at hxw
     simp only [QAtomicType.width, Option.some.injEq] at ht; subst ht
-    simp only [Enc.bytesOf, Option.some.injEq] at h; subst h
+    simp only [Enc.bytesOf, QAtomicType.width, Option.map_some, Option.some.injEq] at h; subst h
+    simp only [Coc.decode, hwU]
     rw [List.foldl_map, elemsW_foldl_mod Nat.toUInt64 8 (by decide) (by decide)]
-    simp only [Enc.raw, Array.toList_map, Array.toList_range, List.map_map]
-    exact List.map_congr_left fun a _ => UInt64.toNat_inj.mp (by simp [UInt64.toNat_ofNat, Nat.mod_mod])
+    simp only [Enc.raw, Array.toList_map, Array.toList_range]
+    exact List.map_congr_left fun a _ => UInt64.toNat_inj.mp (by simp)
 
 
 /-- The byte `packOf` builds from eight flags, flag `t` at bit `t`. -/
