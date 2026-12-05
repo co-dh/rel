@@ -149,10 +149,12 @@ pub fn nul_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, nul: &[u8], 
 pub fn nul_pack(p: &mut EncPack, x: &[u8], width: usize, nul: &[u8], lo: usize) {
     fn go<T: Elt>(p: &mut EncPack, x: &[u8], nul: &[u8], lo: usize) {
         let (base, d, nb) = (p.frame, p.width & crate::coc::WIDTH_MASK, p.nb);
-        let mut ys = crate::pod::Scr::<T>::filled(nb, T::wrap(base));
-        let y: &mut [T] = &mut ys;
-        for (i, &v) in elts::<T>(x, "coc_enc_nul_pack")[..nb].iter().enumerate() {
-            if !is_nul(nul, lo + i) && v.i() != i64::MIN { y[i] = v }
+        // packed from `i64`: the base is below the element type's range where the least value is the type's least
+        let mut ys = crate::pod::Scr::<i64>::filled(nb, base as i64);
+        let y: &mut [i64] = &mut ys;
+        for (i, v) in elts::<T>(x, "coc_enc_nul_pack")[..nb].iter().enumerate() {
+            let k = v.i();
+            if !is_nul(nul, lo + i) && k != i64::MIN { y[i] = k }
         }
         if d != 0 { pack_block(p.res, y, nb, base as i64, d) }
     }

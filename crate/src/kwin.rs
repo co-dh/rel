@@ -46,12 +46,14 @@ pub fn keys_blk(kind: u8, c: &Coc, b: usize, k: &mut [u64]) {
     crate::by_width!(w, go(p, base, mask, flip, k))
 }
 
-/// `range_foR` (sort.rs): the least and greatest key, from the frames, the maxima and the patches.
+/// `range_foR` (sort.rs): the least and greatest key, from the bases, the maxima and the patches. A flagged block's base
+/// is one below its least value (an all-null block, width 0, has base = max = 0).
 pub fn range(kind: u8, c: &Coc) -> (u64, u64) {
     let (mask, flip) = (mask(kind), key_flip(kind));
     let (mut mn, mut mx) = (!0u64, 0u64);
     for (b, ..) in crate::blocks::Blocks::from(*c).walk() {
-        mn = mn.min((c.meta.base[b] as u64 & mask) ^ flip);
+        let lo = c.meta.base[b].wrapping_add((c.meta.nul(b) && c.meta.w(b) != 0) as i64);
+        mn = mn.min((lo as u64 & mask) ^ flip);
         mx = mx.max((c.meta.maxv[b] as u64 & mask) ^ flip);
     }
     for j in 0..c.exc.map_or(0, |e| e.pos.len()) {

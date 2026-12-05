@@ -401,19 +401,17 @@ def foRNul (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : Bool :=
 def foROpt (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : Option UInt64 :=
   if foRNul metadata pack starts i then none else some (foRBits metadata pack starts i)
 
-/-- Whether every value a `foR` payload holds is below 2, decided per block from its metadata and patch list alone,
-never per element (`Verify.u1Ok_bound`): an unpatched value is `baseAt + foRFrame + residual`, the residual at most
-`ones (widthAt)`, and a patched value is its patch.
-Every `u1` column the encoder writes passes, since it picks the minimal width (`widthFor` of the block's range), so a
-`0`/`1` block is base `0` width `1` or base `0`/`1` width `0`; a file whose `u1` block has a larger frame or width is
-rejected, even where each of its values happens to be `0` or `1`. A `u1` block flagged for a null passes too: `0` is
-the least of a byte (`Coc.lowKey`), so its base is `0`, the null is residual `0`, `1` residual `1` and a `0` a patch,
-width 1 and `base + ones width = 1`. That holds for a column encoded at one byte; the CSV reader's 8-byte words
-(`wordsFoR`) have `Int64.minValue` as their least, so its `u1` block holding a null is base `-1`, width 2, and fails. -/
+/-- Whether every value a `foR` payload holds is below 2 (`Verify.u1Ok_bound`), decided per block from its metadata and
+patch list: an unpatched value is `baseAt + foRFrame + residual`, the residual at most `ones (widthAt)`, and a patched
+value is its patch. So a file whose `u1` block has a larger frame or width is rejected, even where each of its values
+happens to be `0` or `1`. One block is read per row: flagged for a null at base `-1`, the writer's `{0, 1, null}`, whose
+residuals `0` (the null), `1` and `2` fill width 2, so no bound of the width refuses residual `3`. -/
 def u1Ok (metadata pack : ByteArray) : Bool :=
   let e := blockStart metadata (nblk metadata)
   Nat.all (nblk metadata) fun b _ =>
-    (baseAt metadata b).toNat + (foRFrame metadata pack b e).toNat + (ones (widthAt metadata b)).toNat < 2 &&
+    (decide ((baseAt metadata b).toNat + (foRFrame metadata pack b e).toNat + (ones (widthAt metadata b)).toNat < 2) ||
+      nulAt metadata b && baseAt metadata b + foRFrame metadata pack b e == 0xffffffffffffffff &&
+        Nat.all (blk metadata) fun j _ => decide (resAt pack (blockStart metadata b) (widthAt metadata b) j < 3)) &&
     (pack.size ≤ e || (foRPatches metadata pack e b).all fun k => (foRPatch pack e k).toNat < 2)
 
 /-- Exceptions stored out of line. Read out of the alp blob's header rather than derived, `exc_off`

@@ -331,7 +331,10 @@ metadata bytes and a {}-byte pack", n, p[0].len(), p[1].len()));
     if t == crate::csv::QT_U1 {
         for b in 0..m.mblk {
             let (base, f, w) = (m.base[b] as u64, c.fdelta.map_or(0, |d| d[b]), m.w(b));
-            if base as u128 + f as u128 + ((1u128 << w.min(64)) - 1) >= 2 {
+            // a flagged block of base -1 is the writer's `{0, 1, null}`: residuals 0 (the null), 1 and 2, so read per row
+            let nul01 = || m.nul(b) && base.wrapping_add(f as u64) == u64::MAX
+                && (b << m.lg..(b + 1) << m.lg).all(|i| (c.get(i) as u64).wrapping_add(1) < 3);
+            if base as u128 + f as u128 + ((1u128 << w.min(64)) - 1) >= 2 && !nul01() {
                 why.say(format_args!("part 0 block {}: a u1 block of values 0 and 1, found base {}, frame {} and residual \
 width {}", b, base, f, w));
                 return false;
@@ -512,6 +515,10 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "part 0 block 0: a u1 block of values 0 and 1, found base 0, frame 0 and residual width 3");
         z[7] = 1;
         assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "");
+        // a flagged block of base -1: residuals 0 (the null), 1 and 2 pass, a residual 3 (the value 2) is refused
+        let nul1 = |p: &mut [alloc::vec::Vec<u8>; 2]| { let w = p[0].len() - 1; p[0][w] |= crate::coc::NUL_FLAG };
+        assert_eq!(fit_say(QT_U1, 1, 2, 3, &[u64::MAX, 0, 1], nul1), "");
+        assert!(fit_say(QT_U1, 1, 2, 3, &[u64::MAX, 0, 2], nul1).starts_with("part 0 block 0: a u1 block of values 0 and 1"));
         // a flagged block: row 1 of [9, 5] is residual 0, the null; below n = 1 only row 0, residual 4, which is no null
         let flag = |p: &mut [alloc::vec::Vec<u8>; 2]| { let w = p[0].len() - 1; p[0][w] |= crate::coc::NUL_FLAG };
         assert_eq!(fit_say(QT_I64, 7, 2, 2, &[9, 5], flag), "");
