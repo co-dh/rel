@@ -43,10 +43,47 @@ def Lang.PF.nX : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.P
       colMap .add n a (← colMap .mul n w (← colMap .sub n (← Lang.PF.nX y) a))
   | _, _, .prod _ _ _, n, x => do colMap .add n (← Lang.PF.nX x.1) (← Lang.PF.nX x.2)
 
+/-- `Lang.PF.nX`'s words are a plain `i64` column (`nX_spec` states their values): `colMap` of null-free columns by
+`add`/`sub`/`mul`, a constant, or `kscan .null`, whose output has no null. -/
+theorem Lang.PF.nX_closed : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (c : Lang.PF.Cols o F n) → {e : Enc} →
+    Lang.PF.nX c = .ok e → Enc.WF .i64 n e ∧ hasNul e = false
+  | _, _, .one, n, _, e, h => colConst_plain h
+  | _, _, .const _, n, _, e, h => colConst_plain h
+  | _, _, .X _, n, _, e, h => colConst_plain h
+  | _, _, .prod f g _, n, x, e, h => by
+    simp only [Lang.PF.nX, bind, Except.bind_eq_ok'] at h
+    obtain ⟨a, ha, b, hb, h⟩ := h
+    have na := (Lang.PF.nX_closed x.1 ha).2
+    have nb := (Lang.PF.nX_closed x.2 hb).2
+    exact (colMap_closed (by lockstep) h).2
+  | _, _, .sum f g _, n, s, e, h => by
+    rcases hv : scView _ s with ⟨hh, x⟩ | ⟨hh, tag, x, y⟩
+    · cases f with
+      | X _ =>
+        simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok', pure, Except.pure] at h
+        obtain ⟨r, hr, hre⟩ := h
+        cases hre
+        exact (kscan_closed (by simp [kscanStream]) (Or.inl (by decide)) hr).2
+      | one | const _ =>
+        simp only [Lang.PF.nX, hv] at h
+        exact colConst_plain h
+      | sum _ _ _ => exact nomatch (Obj.band_some hh).1
+      | prod _ _ _ => exact nomatch (Obj.band_some hh).1
+    · simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok'] at h
+      obtain ⟨a, ha, w, hw, d₀, hd₀, d, hd, m, hm, h⟩ := h
+      have na := (Lang.PF.nX_closed x ha).2
+      have nb := (Lang.PF.nX_closed y hd₀).2
+      have nw : hasNul w = false := (colMap_closed (by lockstep) hw (Or.inl (by decide))).2.2
+      have nd : hasNul d = false := (colMap_closed (by lockstep) hd).2.2
+      have nm : hasNul m = false := (colMap_closed (by lockstep) hm).2.2
+      exact (colMap_closed (by lockstep) h).2
+
 /-- **The child counts of a `fix F` payload**: row `i` the number of `X` places of shape row `i` (`Lang.PF.nX`), the
 number of subtrees the shape row has in the preorder layout. -/
-def Lang.PF.childCount {F : Lang.PF Obj true} {m : USize} (c : Lang.PF.Cols false F m) : Except String (Arr .i64 m) := do
-  Arr.of .i64 m (← Lang.PF.nX c) "childCount"
+def Lang.PF.childCount {F : Lang.PF Obj true} {m : USize} (c : Lang.PF.Cols false F m) : Except String (Arr .i64 m) :=
+  match h : Lang.PF.nX c with
+  | .ok e => .ok (Arr.mk e (Lang.PF.nX_closed c h).1 (Lang.PF.nX_closed c h).2)
+  | .error s => .error s
 
 /-- `fix(1 + X)`, the naturals. -/
 abbrev Nat1 : Lang.PF Obj true := .sum .one (.X 0) rfl
@@ -181,13 +218,20 @@ structure Levels where
   row : Enc
   nlev : Nat
   lev : Enc
-  first : Enc
+  first : Arr .i64 nlev.toUSize
   m : Enc
   s : Enc
 
-/-- `first` as a column: `Tab.levels` checks it (`Enc.wf?`), so `bounds` reads it through `Arr.read`. -/
-def Levels.firstA (L : Levels) : Except String (Arr .i64 L.nlev.toUSize) :=
-  Arr.of .i64 L.nlev.toUSize L.first "cata levels: first rows"
+/-- `kseen`'s first rows are a plain `i64` column of `k` words (`kseen_ok`, `wordsFoR_closed`): `k ≤ n` fits a `USize`. -/
+theorem kseen_first {n : USize} {es : List (AscKey × Enc)} {k : Nat} {g f : Enc} (h : kseen n es = .ok (k, g, f)) :
+    Enc.Valid k.toUSize f ∧ Enc.WF .i64 k.toUSize f ∧ hasNul f = false := by
+  obtain ⟨hk, -, rfl⟩ := kseen_ok h
+  have hkn : k ≤ n.toNat := by rw [hk]; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+  have := n.toNat_lt_size
+  have hs : k.toUSize.toNat = ((firstsOf (seenKey n es) n.toNat).map Nat.toUInt64).toArray.size := by
+    rw [List.size_toArray, List.length_map, ← hk]; exact USize.toNat_ofNat_of_lt' (by omega)
+  exact ⟨(wordsFoR_closed _ hs).1, (wordsFoR_closed _ hs).2.2 (by decide) (fun h => absurd h (by decide)),
+    hasNul_wordsFoR _⟩
 
 /-- **`levels`** of the `n` cells of a `fix F` column (`Levels`). -/
 def Tab.levels {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) : Except String Levels :=
@@ -198,15 +242,15 @@ def Tab.levels {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) : Except
     let r ← colMap .add T b u
     let dn ← colMap .sub T (← kgather T r m d.enc) (← kgather T b m d.enc)
     match ← kasc T [(.atom .i64, dn)] with
-    | ([dv], p) => do
-      let (k, g, f) ← kseen T [(.atom .i64, dv)]
-      let r' ← kgather T p T r
-      let c ← kgather T r' m (← Lang.PF.nX S)
-      let e ← colMap .sub T (← colPrefix .add T c) c
-      let s ← colMap .sub T e (← kgather T g k.toUSize (← kgather k.toUSize f T e))
-      let L : Levels := ⟨T, r', k, g, f, c, s⟩
-      let _ ← L.firstA
-      pure L
+    | ([dv], p) =>
+      match hk : kseen T [(.atom .i64, dv)] with
+      | .error e => throw e
+      | .ok (k, g, f) => do
+        let r' ← kgather T p T r
+        let c ← kgather T r' m (← Lang.PF.nX S)
+        let e ← colMap .sub T (← colPrefix .add T c) c
+        let s ← colMap .sub T e (← kgather T g k.toUSize (← kgather k.toUSize f T e))
+        pure ⟨T, r', k, g, Arr.mk f (kseen_first hk).2.1 (kseen_first hk).2.2, c, s⟩
     | (vs, _) => throw s!"levels: kasc returned {vs.length} columns for one key"
 
 /-- `a + f 0 + … + f (k - 1)`, a loop (the proofs' `List.range` sum would allocate the list). -/
@@ -236,7 +280,7 @@ def binT : Vals (.fix Bin) 2 := ⟨5, Arr.ofFn .i64 2 fun j => if j.1 = 0 then 0
 #guard match Tab.levels binT with
   | .ok L => let l (e : Enc) (k : USize) := (Enc.raw .i64 k e).toList.map (·.toNat)
     L.T == 8 && L.nlev == 3 && l L.row 8 == [0, 1, 1, 4, 2, 3, 2, 3] && l L.lev 8 == [0, 0, 1, 1, 1, 1, 2, 2] &&
-    l L.first 3 == [0, 2, 6] && l L.m 8 == [2, 2, 2, 0, 0, 0, 0, 0] && l L.s 8 == [0, 2, 0, 2, 2, 2, 0, 0]
+    l L.first.enc 3 == [0, 2, 6] && l L.m 8 == [2, 2, 2, 0, 0, 0, 0, 0] && l L.s 8 == [0, 2, 0, 2, 2, 2, 0, 0]
   | .error _ => false
 
 /-! ### `α°` at any `F` (FIXF-R1)
@@ -259,17 +303,17 @@ def Vals.alphaConvK {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
     if 2 ^ 63 ≤ T.toNat + 1 then throw s!"α°: {T} node rows past 2^63"
     -- each node row's payload row `r` and relative depth `dn` (the first lines of `Tab.levels`)
     let b ← kgather T G n lo.enc
-    let r ← colMap .add T b u
-    let dn ← colMap .sub T (← kgather T r m d.enc) (← kgather T b m d.enc)
+    let r ← colArr .add T b u
+    let dn ← colMap .sub T (← kgather T r.enc m d.enc) (← kgather T b m d.enc)
     let (K, ws) ← whereCol T (← colMap .first T dn dn .i64 .i64 [] [(.eq, 1)])
     -- `rollF`'s rows of up to `F.places` children are read as words (`Tab.rollF_wf`'s `hpl`), as in `Tab.cata`
     if 2 ^ 63 ≤ F.places + K.toNat then throw s!"α°: {K} children of {F.places} places past 2^63"
     -- the next child start (`T` past the last) and the end of the child's cell, in node rows
     let nxt ← kgather K (← shiftCol K 1) (K + 1) (← kscatter .last K .pos ws (K + 1) T.toUInt64)
     let en ← colMap .min K nxt (← kgather K ws T (← kgather T G n (← colPrefix .add n w)))
-    let clo ← kgather K ws T r
-    let chi ← colMap .add K clo (← colMap .sub K en ws)
-    let C : Vals (.fix F) K := ⟨m, ← Arr.of .i64 K clo "α°: a child's lo", ← Arr.of .i64 K chi "α°: a child's hi", d, f⟩
+    let clo ← Arr.gather K ws r
+    let chi ← colArr .add K clo.enc (← colMap .sub K en ws)
+    let C : Vals (.fix F) K := ⟨m, clo, chi, d, f⟩
     Tab.rollF (B := .fix F) (Lang.PF.ofV (← ValsB.gather n lo.enc (Lang.PF.toV f))) C
 
 -- `binT`: cell 0 `N N L L L` has children `[1, 4)` and `[4, 5)`, cell 1 `N L L` two leaves; `α` takes each row back
@@ -337,9 +381,8 @@ def Arr.word {n : USize} (f : Arr .i64 n) (i : Nat) : Except String UInt64 :=
 `nlev` control words of `first`, not columns. -/
 def Levels.bounds (L : Levels) (l : Nat) : Except String (USize × USize × USize) := do
   if L.nlev ≤ l then throw s!"cata: level {l} of {L.nlev}"
-  let f ← L.firstA
-  let a := (← f.word l).toUSize
-  let a' ← if l + 1 < L.nlev then (·.toUSize) <$> f.word (l + 1) else pure L.T
+  let a := (← L.first.word l).toUSize
+  let a' ← if l + 1 < L.nlev then (·.toUSize) <$> L.first.word (l + 1) else pure L.T
   if a' < a then throw s!"cata: level {l} starts at row {a}, past the next level's {a'}"
   pure (a, a' - a, a')
 
@@ -395,31 +438,33 @@ def Tab.cataRelStep {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix
     let ix ← colMap .first c p.enc p.enc .i64 .i64 [] [(.add, a.toUInt64)]
     let ms ← kgather c ix L.T L.m
     let sl ← kgather c ix L.T L.s
-    let on (k : UInt64) (op : Op) := do whereCol c (← colMap op c ms (← colConst c k))
-    let (big, pb) ← on 1 .gt
+    let on (k : UInt64) (op : Op) := do whereArr c (← colMap op c ms (← colConst c k))
+    let ⟨big, pb⟩ ← on 1 .gt
     if big ≠ 0 then
-      -- the first wide row's count: the message names one wide row, not the maximum, so no whole-column decode
-      let (ma, pa) := (← Arr.of .i64 c ms "cata shape rows", ← Arr.of .i64 big pb "cata wide rows")
-      let places ← ma.word (← pa.word 0).toNat
+      -- the first wide row's count: the message names one wide row, not the maximum, so no whole-column decode.
+      -- `L.m` is any `Enc` of a `Levels`, so its rows' no-null is no fact here: `Opt.toArr` tests it on this error path.
+      let ma ← match hms : kgather c ix L.T L.m with
+        | .ok o => Opt.toArr (Opt.mk o ((kgather_closed hms).2.2 (by decide) (by decide))) "cata shape rows"
+        | .error e => throw e
+      let places ← ma.word (← pb.word 0).toNat
       throw s!"cata: a shape row of F has {places} X places; the relation path joins one child per row (see Vals.alphaConv)"
     let Sl ← Tab.levelShapes S L a c
     -- the leaves: shape rows with no child, rolled over no values
-    let (nl, pl) ← on 0 .eq
+    let ⟨nl, pl⟩ ← on 0 .eq
     let none0 ← ValsB.gather 0 (← colConst 0 0) W.val
     let TL : Tab (.atom .i64) (F.app fun _ => B) :=
-      ⟨nl, ← Arr.of .i64 nl pl "cata leaves", ← Tab.rollF (B := B) (Lang.PF.ofV (← ValsB.gather nl pl (Lang.PF.toV Sl))) none0⟩
+      ⟨nl, pl, ← Tab.rollF (B := B) (Lang.PF.ofV (← ValsB.gather nl pl.enc (Lang.PF.toV Sl))) none0⟩
     -- the nodes with one child: `(q, child key)` composed with `W` gives `(q, w)`, one row per image of the child
-    let (nu, pu) ← on 1 .eq
-    let ck ← colMap .add nu (← kgather nu pu c sl) (← colConst nu a'.toUInt64)
-    let P ← Tab.comp (⟨nu, ← Arr.of .i64 nu pu "cata nodes", ← Arr.of .i64 nu ck "cata child keys"⟩ :
-      Tab (.atom .i64) (.atom .i64)) W
+    let ⟨nu, pu⟩ ← on 1 .eq
+    let ck ← colArr .add nu (← kgather nu pu.enc c sl) (← colConst nu a'.toUInt64)
+    let P ← Tab.comp (⟨nu, pu, ck⟩ : Tab (.atom .i64) (.atom .i64)) W
     -- `rollF` reads `places + P.n` words as `Int64`s; `W` multi-valued makes `P.n` unbounded by the level's size
     if 2 ^ 63 ≤ F.places + P.n.toNat then throw s!"cata: {P.n} child rows of {F.places} places past 2^63"
     let TU : Tab (.atom .i64) (F.app fun _ => B) :=
       ⟨P.n, P.key, ← Tab.rollF (B := B) (Lang.PF.ofV (← ValsB.gather P.n P.key.enc (Lang.PF.toV Sl))) P.val⟩
     let V ← TU.union TL
     let N ← Tab.comp V (← (h.runE { dom := some ⟨V.n, V.val⟩ }))
-    W.union ⟨N.n, ← Arr.of .i64 N.n (← colMap .add N.n N.key.enc (← colConst N.n a.toUInt64)) "cata keys", N.val⟩
+    W.union ⟨N.n, ← colArr .add N.n N.key.enc (← colConst N.n a.toUInt64), N.val⟩
 
 /-- `h` on `1 + i64` rows, as a table: `null ↦ 0` and `v ↦ v, v + 1` for `v = 0, 1, 2`. -/
 def natH : Rel (NatF.app fun _ => .atom .i64) (.atom .i64) := .tab (do
@@ -446,8 +491,8 @@ def Tab.rootOf {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix F) n
     let ⟨_, lo, hi, _, _⟩ := X
     if n = 0 then return ← Tab.zero
     let w ← colMap .sub n hi.enc lo.enc
-    let (e, ps) ← whereCol n (← colMap .eq n w (← colConst n 0))
-    if h : 0 < e.toNat then throw s!"cata: cell {← (← Arr.of .i64 e ps "cata: the empty cells").read ⟨0, h⟩} is empty"
+    let ⟨e, ps⟩ ← whereArr n (← colMap .eq n w (← colConst n 0))
+    if h : 0 < e.toNat then throw s!"cata: cell {← ps.read ⟨0, h⟩} is empty"
     let (_, c0, _) ← L.bounds 0
     if c0 ≠ n then throw s!"cata: level 0 has {c0} roots for {n} cells"
     Tab.canon (← Tab.comp (⟨n, X, ← Arr.pos n⟩ : Tab (.fix F) (.atom .i64)) X₀)

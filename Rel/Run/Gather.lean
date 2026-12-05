@@ -65,6 +65,15 @@ theorem Opt.kgather_wf {t : QAtomicType} {n m : USize} {ix o : Enc} (x : Opt t n
 /-- `n` cells holding the word `w`: `kscatter` of no rows. -/
 def colConst (n : USize) (w : UInt64) : Except String Enc := kscatter .last 0 .pos .pos n w
 
+/-- **`colConst n w` is a plain column** (`kscatter_closed`, `kscatter_plain`): `Enc.WF` at `i64`, no null. -/
+theorem colConst_plain {n : USize} {w : UInt64} {e : Enc} (h : colConst n w = .ok e) :
+    Enc.WF .i64 n e ∧ hasNul e = false :=
+  ⟨(kscatter_closed h).2.2 (by decide) (by decide), kscatter_plain h rfl⟩
+
+theorem Except.bind_eq_ok' {ε α β : Type} {e : Except ε α} {f : α → Except ε β} {b : β} :
+    e.bind f = .ok b ↔ ∃ a, e = .ok a ∧ f a = .ok b := by
+  cases e <;> simp [Except.bind]
+
 /-- `op` row by row over the `n` words of `a` and `b` read at `s`, each through `chain pre`, the answer through
 `chain post`: `out[i] = post(op(pre(a[i]), pre(b[i])))` written at `t`, in one `kscan` pass with every row starting a
 segment (`seg = none`: no column is written for it). `.first` over the two columns is a stream (`kscanStream`), not a map. -/
@@ -155,6 +164,31 @@ def whereCol (m : USize) (b : Enc) : Except String (USize × Enc) :=
     let e ← kscatter .last m d .pos (K.toNat + 1).toUSize 0
     (K, ·) <$> kgather K .pos (K.toNat + 1).toUSize e
   else .error s!"where: {m} rows, not below {B}: m + 1 cells fit a USize and the counts 0 … m are i64 words below it"
+
+/-- A `whereCol` answer is a plain `i64` column: a gather (`kgather_closed`) of a scatter of `pos`, which holds no null. -/
+theorem whereCol_closed {m K : USize} {b o : Enc} (h : whereCol m b = .ok (K, o)) :
+    Enc.WF .i64 K o ∧ hasNul o = false := by
+  unfold whereCol at h
+  by_cases hB : m.toNat < min (USize.size - 1) (2 ^ 63)
+  · simp only [hB, if_true, bind, Except.bind, Functor.map, Except.map] at h
+    repeat (split at h; · cases h)
+    rename_i _ e he _ o' ho'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+    exact ⟨(kgather_closed ho').2.2 (by decide) (by decide), kgather_noNul ho' (kscatter_plain he rfl)⟩
+  · simp only [hB, if_false] at h; cases h
+
+/-- `whereCol`'s positions as an `Arr` (`whereCol_closed`). -/
+def whereArr (m : USize) (b : Enc) : Except String ((K : USize) × Arr .i64 K) :=
+  match h : whereCol m b with
+  | .ok (K, o) => .ok ⟨K, Arr.mk o (whereCol_closed h).1 (whereCol_closed h).2⟩
+  | .error s => .error s
+
+/-- **`whereArr` is `whereCol`** with the positions' column. -/
+theorem whereArr_ok {m : USize} {b : Enc} {r : (K : USize) × Arr .i64 K} (h : whereArr m b = .ok r) :
+    whereCol m b = .ok (r.1, r.2.enc) := by
+  unfold whereArr at h; split at h
+  · cases h; rename_i hc; exact hc
+  · cases h
 
 -- `1 0 1 1 0`: the destinations `0 1 1 2 3` send the dropped row 1 to row 2's cell and row 4 to the spare cell `3`
 #guard (whereCol 5 (Kernel.Coc.encode 8 (Column.packIds 64 5 fun i => [1, 0, 1, 1, 0][i]?.getD 0))).toOption.map

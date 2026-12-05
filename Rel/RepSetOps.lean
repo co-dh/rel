@@ -726,16 +726,6 @@ theorem groupFold_plain {op : Op} {n : USize} {g seg : Enc} {m : USize} {z : UIn
   rename_i _ _ _ _ r h4
   exact kscatter_plain h (kscan_lock_closed (kscanStream_ne ho _ _ _) (Or.inl hF) h4).2.2
 
-/-- A `whereCol` answer holds no null: a gather of a scatter of `pos`, which holds none. -/
-theorem whereCol_plain {m K : USize} {b o : Enc} (h : whereCol m b = .ok (K, o)) : hasNul o = false := by
-  unfold whereCol at h
-  by_cases hB : m.toNat < min (USize.size - 1) (2 ^ 63)
-  · simp only [hB, if_true, bind, Except.bind, Functor.map, Except.map] at h
-    repeat (split at h; · cases h)
-    rename_i _ e he _ o' ho'
-    obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
-    exact kgather_noNul ho' (kscatter_plain he rfl)
-  · simp only [hB, if_false] at h; cases h
 
 /-- The `m` words of `mn` and of `mx` are all `0` or `1`: what a `select` `keep` may rely on. -/
 def Flags01 (m : USize) (mn mx : Enc) : Prop :=

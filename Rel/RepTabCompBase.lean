@@ -415,10 +415,6 @@ theorem kgather_word {m n : USize} {ix e o : Enc} (h : kgather m ix n e = .ok o)
   rw [kgather_plain h hne, (wordsFoR_closed _ (by rw [Array.size_map, his])).2.1]
   simp [Array.getElem?_eq_getElem (show j < (raw .i64 m ix).size by omega)]
 
-theorem Except.bind_eq_ok' {ε α β : Type} {e : Except ε α} {f : α → Except ε β} {b : β} :
-    e.bind f = .ok b ↔ ∃ a, e = .ok a ∧ f a = .ok b := by
-  cases e <;> simp [Except.bind]
-
 /-- **The group of each output row** (EXPAND): `kscatter (.max)` of the group ids `0 … K-1` at their offsets `oN`,
 filled forward by `colPrefix (.max)`: row `t` holds at least every group whose offset is at most `t`, and is `0` or
 one of them. -/

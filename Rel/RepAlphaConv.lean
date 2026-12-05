@@ -407,7 +407,7 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
   have hxT : x < T.toNat := by omega
   have hwxn : ((raw .i64 K ws)[k]?.getD 0).toNat = x := by rw [hwx, toNat_toUInt64 (by omega)]
   -- `nxt[k]`: the next child's start, `T` past the last
-  obtain ⟨hps, -, hsw⟩ := kscatter_words hsc (Tab.whereCol_plain hwh)
+  obtain ⟨hps, -, hsw⟩ := kscatter_words hsc (whereCol_closed hwh).2
   obtain ⟨-, hfill, hlast⟩ := (scatterWords_spec _ _ _ _).2 _ hsw
   have hK1 : (K + 1).toNat = K.toNat + 1 := by
     rw [USize.toNat_add, Nat.mod_eq_of_lt (by simp; omega)]; simp
@@ -423,7 +423,7 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
       rw [this, Option.getD_some, List.getElem?_eq_none (by omega), Option.getD_none, ← hTx]
       apply UInt64.toNat_inj.1; simp
   have hnxk : (raw .i64 K nxt)[k]?.getD 0 = (WS[k + 1]?.getD xs.length).toUInt64 := by
-    obtain ⟨-, e⟩ := kgather_word hnx (Verify.kscatter_plain hsc (Tab.whereCol_plain hwh)) k hk
+    obtain ⟨-, e⟩ := kgather_word hnx (Verify.kscatter_plain hsc (whereCol_closed hwh).2) k hk
     rw [e, shiftCol_raw hsh k hk, show (k.toUInt64 + 1).toNat = k + 1 by
       rw [← UInt64.ofNat_one, ← UInt64.ofNat_add, toNat_toUInt64 (by omega)]]
     exact hscw (k + 1) (by omega)
@@ -449,7 +449,7 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
     · simp
     · have := (hmem y).1 (List.mem_of_getElem? hy); simp; omega
   have henk : (raw .i64 K en)[k]?.getD 0 = (x + size xs x).toUInt64 := by
-    have hnxN := kgather_nul hnx (Verify.kscatter_plain hsc (Tab.whereCol_plain hwh))
+    have hnxN := kgather_nul hnx (Verify.kscatter_plain hsc (whereCol_closed hwh).2)
     have hceN := kgather_nul hce (kgather_nul hge (colPrefix_closed hP).2.2)
     have e := (colMap_raw hen (hF := Or.inr fun p hp => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> assumption)).2.2.2 k hk

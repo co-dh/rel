@@ -474,41 +474,6 @@ theorem Tab.levels_first {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 
     exact USize.toNat_ofNat_of_lt' (by omega)
   · cases h
 
-/-- `Lang.PF.nX`'s words hold no null (`nX_spec` states their values, this their plainness: `colMap` of null-free columns
-by `add`/`sub`/`mul`, a constant, or `kscan .null` whose output has none). -/
-theorem Lang.PF.nX_nul : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (c : Lang.PF.Cols o F n) → {e : Enc} →
-    Lang.PF.nX c = .ok e → hasNul e = false
-  | _, _, .one, n, _, e, h => (colConst_plain h).2
-  | _, _, .const _, n, _, e, h => (colConst_plain h).2
-  | _, _, .X _, n, _, e, h => (colConst_plain h).2
-  | _, _, .prod f g _, n, x, e, h => by
-    simp only [Lang.PF.nX, bind, Except.bind_eq_ok'] at h
-    obtain ⟨a, ha, b, hb, h⟩ := h
-    have na := Lang.PF.nX_nul x.1 ha
-    have nb := Lang.PF.nX_nul x.2 hb
-    exact (colMap_closed (by lockstep) h).2.2
-  | _, _, .sum f g _, n, s, e, h => by
-    rcases hv : scView _ s with ⟨hh, x⟩ | ⟨hh, tag, x, y⟩
-    · cases f with
-      | X _ =>
-        simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok', pure, Except.pure] at h
-        obtain ⟨r, hr, hre⟩ := h
-        cases hre
-        exact (kscan_closed (by simp [kscanStream]) (Or.inl (by decide)) hr).2.2
-      | one | const _ =>
-        simp only [Lang.PF.nX, hv] at h
-        exact (colConst_plain h).2
-      | sum _ _ _ => exact nomatch (Obj.band_some hh).1
-      | prod _ _ _ => exact nomatch (Obj.band_some hh).1
-    · simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok'] at h
-      obtain ⟨a, ha, w, hw, d₀, hd₀, d, hd, m, hm, h⟩ := h
-      have na := Lang.PF.nX_nul x ha
-      have nb := Lang.PF.nX_nul y hd₀
-      have nw : hasNul w = false := (colMap_closed (by lockstep) hw (Or.inl (by decide))).2.2
-      have nd : hasNul d = false := (colMap_closed (by lockstep) hd).2.2
-      have nm : hasNul m = false := (colMap_closed (by lockstep) hm).2.2
-      exact (colMap_closed (by lockstep) h).2.2
-
 /-- The count of `X` places of payload row `j` of a `fix F` side `S` (`nX_spec`'s words, as a natural; `0` past the rows). -/
 def Lang.PF.arAt {F : Lang.PF Obj true} {m : USize} (S : Lang.PF.Cols false F m) (j : Nat) : Nat :=
   if h : j < m.toNat then F.Sh.2 (Lang.PF.row S ⟨j, h⟩) else 0
@@ -556,7 +521,7 @@ theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F :
   have hnb : hasNul b = false := kgather_nul hgb lo.plain
   have hnu : hasNul u = false := expand_plain hex
   have hrn : hasNul r = false := (colMap_closed (by lockstep) hr).2.2
-  have hnn : hasNul nx = false := Lang.PF.nX_nul S hnS
+  have hnn : hasNul nx = false := (Lang.PF.nX_closed S hnS).2
   have hd : ∀ t < T.toNat, (raw .i64 T dn)[t]?.getD 0 = ((xs.getD t (0, 0)).1).toUInt64 := fun t ht => by
     obtain ⟨-, -, -, h4⟩ := hpro t ht
     rw [h4]; exact (hdn t (by omega)).2
