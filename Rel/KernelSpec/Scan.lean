@@ -594,7 +594,7 @@ theorem fdiv_anti_right (c : Int) {u v : Int} (hu : 0 < u) (h : u ≤ v) :
       (Int.le_trans (Int.mul_le_mul_of_nonpos_left (by omega) h) (Int.ediv_mul_le c (by omega)))
 
 /-- A word inside an integer atom's range is the word of the value read from its low bits: `cast` leaves it. -/
-theorem castWord_int {u t : QAtomicType} {a a' : Bool} {m m' : Nat} (hu : u.storeFmt? = some (.int a m))
+theorem castWord_id {u t : QAtomicType} {a a' : Bool} {m m' : Nat} (hu : u.storeFmt? = some (.int a m))
     (ht : t.storeFmt? = some (.int a' m')) {x : UInt64}
     (h : max (QAtomicType.NumFmt.int a m).lo (QAtomicType.NumFmt.int a' m').lo ≤ x.toInt64.toInt ∧
       x.toInt64.toInt ≤ min (QAtomicType.NumFmt.int a m).hi (QAtomicType.NumFmt.int a' m').hi) :
@@ -1063,7 +1063,7 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
     refine ident (fun x h1 h2 => ?_) h
     rw [hf x]
     simp only [Op.eval]
-    rw [castWord_int hu ht (x := x) ⟨by omega, by omega⟩]
+    rw [castWord_id hu ht (x := x) ⟨by omega, by omega⟩]
 
 /-- The steps of a chain compose: `chainSpan` is the span of `chain`. -/
 theorem chainSpan_sound {c : List (Op × UInt64)} {s t : Span} (hle : s.lo ≤ s.hi) (h : chainSpan c s = some t) :
