@@ -155,8 +155,7 @@ example : ((List.range 4).foldlM (kscanRow .add #[1, 0, 1, 0] #[0x100000064, 0x1
   (·.2) = some (some 107)
 
 -- Compares against a constant over several blocks: `Tab.comp`'s `p < n` of 81 × 729, each of the `n` rows before its
--- `m` partners. `LT` at `v = frame` once wrapped its bound `0 - 1` and matched every row of that block. Past a block,
--- so the expected rows are plain arithmetic, not a `decide` of the row fold.
+-- `m` partners. The expected rows are plain arithmetic: this many rows are past a `decide` of the row fold.
 private def kperm : Array Nat := (Array.range 81).flatMap fun g => #[g] ++ (Array.range 729).map (81 + 729 * g + ·)
 /-- `kperm`'s rows `f` encoded as the writer encodes a kernel's answer (`Coc.encode 8`). -/
 private def kpermCol (f : Nat → Nat) : Enc :=
@@ -164,7 +163,7 @@ private def kpermCol (f : Nat → Nat) : Enc :=
 #guard (kscan .lt false .i64 .u1 (USize.ofNat kperm.size) (some <| .foR (Coc.bools kperm.size fun _ => true).1
     (Coc.bools kperm.size fun _ => true).2) (ks (USize.ofNat kperm.size) [kpermCol id, kpermCol fun _ => 81])).toOption.map
   (fun r => (r.1.raw .u1 (USize.ofNat kperm.size)).toList) = some (kperm.toList.map fun v => if v < 81 then 1 else 0)
--- every compare at, below and above that frame, the constant on either side: each row's bit is `Op.eval` of its two
+-- every compare at, below and above 81, the constant on either side: each row's bit is `Op.eval` of its two
 -- words, run compiled
 private def kconst (v : Nat) : Enc := kpermCol fun _ => v
 #guard [80, 81, 82].all fun v => [Op.eq, .ne, .lt, .le, .gt, .ge].all fun op => [false, true].all fun sw =>
