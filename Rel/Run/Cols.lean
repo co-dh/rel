@@ -76,21 +76,22 @@ def scanArr (op : Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : Option
     .ok (Arr.mk r.1 (kscan_lock_closed hs hF h).2.1 (kscan_lock_closed hs hF h).2.2)
   | .error s => .error s
 
-/-- `kscan`'s answer as an `Opt t n`, well formed at `t` whatever nulls its sources hold (`kscan_wf`), an error where
-the op wrote `2^63` into a non-null row (`Opt.ofEnc`). -/
+/-- `kscan`'s answer as an `Opt t n`, well formed at `t` whatever nulls its sources hold (`kscan_wf`); `noMin`, so a
+non-null row holding the word `2^63` is the writer's error, with no pass over the answer. -/
 def scanOpt (op : Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : Option Enc) (es : List (USize × Enc))
     (pre post : List (Op × UInt64) := []) : Except String (Opt t n) :=
-  match h : kscan op rev s t n seg es pre post with
-  | .ok r => Opt.ofEnc r.1 (kscan_wf h).2 "scan"
+  match h : kscan op rev s t n seg es pre post false true with
+  | .ok r => .ok (Opt.mk r.1 (kscan_wf (kscan_noMin h).1).2 (kscan_noMin h).2)
   | .error s => .error s
 
-/-- **`scanOpt` is `kscan`** on the answer's column. -/
+/-- **`scanOpt` is the checked `kscan`** on the answer's column; `kscan_noMin` gives the unchecked call. -/
 theorem scanOpt_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
     {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {x : Opt t n}
-    (h : scanOpt op rev s t n seg es pre post = .ok x) : ∃ c, kscan op rev s t n seg es pre post = .ok (x.enc, c) := by
+    (h : scanOpt op rev s t n seg es pre post = .ok x) :
+    ∃ c, kscan op rev s t n seg es pre post false true = .ok (x.enc, c) := by
   unfold scanOpt at h; split at h
   · rename_i r hk
-    exact ⟨r.2, by rw [Opt.ofEnc_enc h]; exact hk⟩
+    cases h; exact ⟨r.2, hk⟩
   · cases h
 
 /-- **`colArr` is `colMap`** on the array's column. -/
@@ -424,14 +425,11 @@ def Arr.pos (n : USize) : Except String (Arr .i64 n) :=
   | .ok o => .ok (Arr.mk o (colMap_closed (by simp [kscanStream]) h).2.1 (colMap_closed (by simp [kscanStream]) h).2.2)
   | .error e => .error e
 
-/-- The words of the nullable `x` with `s` added: `Arr.shift` over `Opt`, a null staying null (`colMap_closed_nul`). The
-op is `max` of `x` with itself, the identity on a word, not `first`: `first` refuses a null row (`noNul`), `max` orders it. -/
+/-- The words of the nullable `x` with `s` added: `Arr.shift` over `Opt`, a null staying null (`scanOpt`, as `add` wraps
+and a sum may land on `2^63`). The op is `max` of `x` with itself, the identity on a word, not `first`: `first` refuses a
+null row (`noNul`), `max` orders it. -/
 def Opt.shift {n : USize} (s : UInt64) (x : Opt .i64 n) : Except String (Opt .i64 n) :=
-  match h : colMap .max n x.enc x.enc .i64 .i64 [] [(.add, s)] with
-  -- `add` wraps, so a sum may land on `2^63`
-  | .ok o => Opt.ofEnc o (colMap_closed_nul (b := .and) (fill := 0x8000000000000000) rfl (by decide) (by decide)
-      x.wf (by lockstep) h).2 "shift"
-  | .error e => .error e
+  scanOpt .max false .i64 .i64 n none [(n, x.enc), (n, x.enc)] [] [(.add, s)]
 
 /-- CONCAT of two atom columns at ownership `o`: `Arr.concat`, or `Opt.concat` where a row may be null. -/
 def ColB.concat : {o : Bool} → {t : QAtomicType} → {n₁ n₂ : USize} → (n : USize) → ColB o t n₁ → ColB o t n₂ →

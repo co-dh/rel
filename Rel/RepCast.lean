@@ -428,7 +428,7 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
   obtain ⟨c, hq⟩ := scanOpt_ok hr
   obtain ⟨hpw, hpi⟩ := kscan_nul_map (o := .min) rfl x.wf y.wf hp
   obtain ⟨-, hdw, hdn⟩ := colMap_closed (by rfl) hd
-  obtain ⟨-, hqi⟩ := kscan_nul_map (o := .min) (post := []) rfl hdw hpw hq
+  obtain ⟨-, hqi⟩ := kscan_nul_map (o := .min) (post := []) rfl hdw hpw (kscan_noMin hq).1
   obtain ⟨-, hc1r⟩ := colMap_post hc1
   obtain ⟨-, -, -, hdr⟩ := colMap_chain hd
   have hspec := stepCols_spec hst
@@ -543,7 +543,7 @@ theorem arithOp_opt_den {n : USize} {X : Vals (.prod (.opt .long) (.opt .long)) 
     · exact .inl rfl
     · exact .inr rfl
     · rw [h] at hnf; cases hnf
-  obtain ⟨-, row⟩ := kscan_nul_map (post := []) ho.2 x.wf y.wf hkr
+  obtain ⟨-, row⟩ := kscan_nul_map (post := []) ho.2 x.wf y.wf (kscan_noMin hkr).1
   have rz : ∀ i : Fin n.toNat, Lang.nulStep k (ValsB.row (o := false) (A := .prod (.opt .long) (.opt .long)) (x, y) i)
       (ValsB.row (o := false) (A := .opt .long) r i) := fun i => by
     obtain ⟨NZ, Z, h1, h2, h34⟩ := row i

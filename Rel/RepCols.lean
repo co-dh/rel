@@ -574,30 +574,27 @@ theorem colMap_max_self {n : USize} {a o : Enc} {s : UInt64} (hW : Enc.WF .i64 n
 theorem Opt.shift_get {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift s x = .ok y) (i : Fin n.toNat)
     (hv : ∀ v, x.get i = some v → 0 ≤ v.toInt ∧ v.toInt + s.toNat < 2 ^ 63) :
     (y.get i).map Int64.toInt = (x.get i).map fun v => v.toInt + (s.toNat : Int) := by
-  unfold Opt.shift at h
-  split at h
-  · rename_i o ho
-    have hy : y.enc = o := Opt.ofEnc_enc h
-    obtain ⟨hf, hw⟩ := colMap_max_self x.wf ho i.1 i.2 fun h0 e => by
-      rw [Opt.get_i64 x i ((Opt.isNul_eq_false x i).2 h0)] at hv
-      obtain ⟨h0', hs⟩ := hv _ rfl
-      have := Int64.toInt_add_shift _ s h0' hs
-      rw [UInt64.add_comm, e, show ((0x8000000000000000 : UInt64).toInt64).toInt = -2 ^ 63 by decide] at this
-      omega
-    rw [← hy] at hf hw
-    have hn : y.isNul i = x.isNul i := by
-      have := (Opt.isNul_eq_false y i).trans ((by rw [hf] : _ ↔ _).trans (Opt.isNul_eq_false x i).symm)
-      cases hx : x.isNul i <;> cases hy' : y.isNul i <;> simp_all
-    cases hx : x.isNul i
-    · have e1 := Opt.get_i64 x i hx
-      have e2 := Opt.get_i64 y i (hn.trans hx)
-      have hr := hw ((Opt.isNul_eq_false x i).1 hx)
-      rw [e1] at hv ⊢; rw [e2, hr]
-      obtain ⟨h0, hs⟩ := hv _ rfl
-      simp only [Option.getD_some, Option.map_some, Option.some.injEq]
-      rw [UInt64.add_comm s]; exact Int64.toInt_add_shift _ s h0 hs
-    · rw [Opt.get_ne y i (by decide), Opt.get_ne x i (by decide), hn, hx]; rfl
-  · cases h
+  obtain ⟨c, hk⟩ := scanOpt_ok h
+  have ho : colMap .max n x.enc x.enc .i64 .i64 [] [(.add, s)] = .ok y.enc := by
+    simp [colMap, (kscan_noMin hk).1, bind, Except.bind, pure, Except.pure]
+  obtain ⟨hf, hw⟩ := colMap_max_self x.wf ho i.1 i.2 fun h0 e => by
+    rw [Opt.get_i64 x i ((Opt.isNul_eq_false x i).2 h0)] at hv
+    obtain ⟨h0', hs⟩ := hv _ rfl
+    have := Int64.toInt_add_shift _ s h0' hs
+    rw [UInt64.add_comm, e, show ((0x8000000000000000 : UInt64).toInt64).toInt = -2 ^ 63 by decide] at this
+    omega
+  have hn : y.isNul i = x.isNul i := by
+    have := (Opt.isNul_eq_false y i).trans ((by rw [hf] : _ ↔ _).trans (Opt.isNul_eq_false x i).symm)
+    cases hx : x.isNul i <;> cases hy' : y.isNul i <;> simp_all
+  cases hx : x.isNul i
+  · have e1 := Opt.get_i64 x i hx
+    have e2 := Opt.get_i64 y i (hn.trans hx)
+    have hr := hw ((Opt.isNul_eq_false x i).1 hx)
+    rw [e1] at hv ⊢; rw [e2, hr]
+    obtain ⟨h0, hs⟩ := hv _ rfl
+    simp only [Option.getD_some, Option.map_some, Option.some.injEq]
+    rw [UInt64.add_comm s]; exact Int64.toInt_add_shift _ s h0 hs
+  · rw [Opt.get_ne y i (by decide), Opt.get_ne x i (by decide), hn, hx]; rfl
 
 /-- **The raw flag and word of `Opt.shift s x`**: row `i` has `x`'s flag, and at flag `0` the word `s + x`'s word
 (`colMap_max_self`; at `t = .i64`, `cutBit` is the identity, so no cut is stated). -/
@@ -605,12 +602,10 @@ theorem Opt.shift_raw {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift
     (hm : (foRNuls n x.enc)[i.1]? = some 0 → s + (raw .i64 n x.enc)[i.1]?.getD 0 ≠ 0x8000000000000000) :
     (foRNuls n y.enc)[i.1]? = (foRNuls n x.enc)[i.1]? ∧
       ((foRNuls n x.enc)[i.1]? = some 0 → (raw .i64 n y.enc)[i.1]? = some (s + (raw .i64 n x.enc)[i.1]?.getD 0)) := by
-  unfold Opt.shift at h
-  split at h
-  · rename_i o ho
-    have hy : y.enc = o := Opt.ofEnc_enc h
-    rw [hy]; exact colMap_max_self x.wf ho i.1 i.2 hm
-  · cases h
+  obtain ⟨c, hk⟩ := scanOpt_ok h
+  have ho : colMap .max n x.enc x.enc .i64 .i64 [] [(.add, s)] = .ok y.enc := by
+    simp [colMap, (kscan_noMin hk).1, bind, Except.bind, pure, Except.pure]
+  exact colMap_max_self x.wf ho i.1 i.2 hm
 
 /-- **The raw flag and word of `ColB.shift s x`** at either ownership: `x`'s flag at row `i` (an `Arr` has none, `0`
 throughout, `foRNuls_plain`), and at flag `0` the word `s + x`'s word (`Opt.shift_raw`, or `colMap_post` for `Arr.shift`). -/

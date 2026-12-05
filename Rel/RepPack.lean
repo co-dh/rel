@@ -358,7 +358,8 @@ theorem Opt.maskWith_get {n : USize} {big : Enc} (hbW : Enc.WF .i64 n big)
     (foRNuls n y.enc)[i.1]? = (foRNuls n big)[i.1]? ∧
       ((foRNuls n big)[i.1]? = some 0 → ColB.get (o := true) y i = x.get i) := by
   obtain ⟨c, hk⟩ := scanOpt_ok h
-  have he : colMap .min n big x.enc = .ok y.enc := by simp [colMap, hk, bind, Except.bind, pure, Except.pure]
+  have he : colMap .min n big x.enc = .ok y.enc := by
+    simp [colMap, (kscan_noMin hk).1, bind, Except.bind, pure, Except.pure]
   have hs : kscanStream .min [(n, big), (n, x.enc)] [] [] = false := by simp [kscanStream]
   obtain ⟨hW, hrow⟩ := colMap_nul_row (op := .min) (b := .or) (fill := 0x7fffffffffffffff) rfl (by simp [Op.eval])
     hbW x.wf hs he (.inl fun j hj hb hv => by
