@@ -28,6 +28,21 @@ def agrees {t : QAtomicType} {n : USize} [BEq (El t)] (x : Opt t n) (f : Nat →
   | some x => agrees x fun i => i % 3 == 0
   | none => false
 
+-- `Opt.read` through the kernels is `get` at every row, null or not, and `nulMask` row `i` is `isNul i`
+#guard match Opt.ofAtoms .i64 longs with
+  | some x => (List.finRange _).all fun i => (x.read i).toOption == some (x.get i)
+  | none => false
+
+#guard match Opt.ofAtoms .u1 bools with
+  | some x => (List.finRange _).all fun i => (x.read i).toOption == some (x.get i)
+  | none => false
+
+#guard match Opt.ofAtoms .i64 longs with
+  | some x => match x.nulMask with
+    | .ok m => (List.finRange _).all fun i => m.get i == x.isNul i
+    | .error _ => false
+  | none => false
+
 -- a column with no null writes no flagged block
 #guard match Opt.ofAtoms .i64 ((Array.range 3000).map fun i => some (.i64 (Int64.ofNat i))) with
   | some x => !Kernel.hasNul x.enc
