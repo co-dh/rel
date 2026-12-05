@@ -821,12 +821,14 @@ theorem Opt.nulRow_get {n : USize} {x : Arr .i64 n} {y : Opt .i64 (n + 1)} (h : 
     y.get j = if hj : j.1 < n.toNat then some (x.get ⟨j.1, hj⟩) else none := by
   simp only [Opt.nulRow, bind, Except.bind] at h
   split at h; · cases h
+  rename_i xo hxo
+  split at h; · cases h
   rename_i z hz
   have hn1 : (n + 1).toNat = n.toNat + (1 : USize).toNat := by
     rw [USize.toNat_add, Nat.mod_eq_of_lt (by simpa using hn)]
   rw [Opt.concat_get hn1 h j]
   split
-  · exact Opt.get_ofArr x _
+  · exact Opt.get_ofArr hxo _
   · exact Opt.nuls_get hz _
 
 /-- `Lang.PF.places` bounds every shape row's count of `X` places. -/
