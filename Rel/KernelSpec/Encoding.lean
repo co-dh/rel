@@ -827,7 +827,6 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 :
     (fun a m e => rfl)
   dsimp only at hQ
   generalize (Array.foldl _ (ByteArray.empty, 0) bs).1 = pack at hQ ⊢
-  have he : Column.blockStart M (Column.nblk M) = pack.size := hQ.1.symm
   -- element `i`'s block
   have hi1 : i / 2 ^ lg * 2 ^ lg ≤ i := Nat.div_mul_le_self _ _
   have hi2 : i < i / 2 ^ lg * 2 ^ lg + 2 ^ lg := by
