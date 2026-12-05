@@ -451,7 +451,7 @@ inductive Obj
   | one
   /-- `fix F = μX. F(X)` (architecture §8.2 P1 = U): an element is the preorder rows of one tree (`Obj.El`). -/
   | fix (F : Lang.PF Obj true)
-  /-- The finite power object `P(b)` (`doc/set-type.zh.typ`): an element is a set of `b`, stored as the ascending
+  /-- The finite power object `P(b)` (`doc/finished/set-type.zh.typ`): an element is a set of `b`, stored as the ascending
       array of its members, the columns of `arr b`. -/
   | set (b : Obj)
   /-- A non-empty list of `b`, stored in the columns of `arr b`. -/

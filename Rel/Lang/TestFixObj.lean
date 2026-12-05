@@ -146,7 +146,7 @@ rel_program objRelator where
     theorem pConv(R : B ⟶ C) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
     theorem pId : P(𝟙) = 𝟙 by Rel.Lang.Tm.pId_den
 
--- rule L (doc/def-call-cite.zh.typ §4): a body reading each parameter at most once is its expansion at a use, so `N(R S)`
+-- rule L (doc/finished/def-call-cite.zh.typ §4): a body reading each parameter at most once is its expansion at a use, so `N(R S)`
 -- is `L(R S)`: a `by` lemma stated on the list map (a), a law cited without arguments (b) and `⊑` inside `N( )` (c)
 -- all pass; a read under a fold counts 2
 #guard (((Tm.prim mapRow : Tm (.arr .long) (.arr .long)).arg (Tm.var 2 : Tm .long .long)).uses 2) == 1

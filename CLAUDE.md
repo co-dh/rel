@@ -25,7 +25,7 @@ holds the design history.
   `[R,S]`, fold `⦇e,f⦈`, hylo, functors `F(R)`, (lax) natural transformations (`∋`, `est`, `front`), maps on positions,
   and `where` (q's: positions numbered in position order, the one place row order enters; not `Enc.enum`).
 
-## Null (`doc/null-zero.zh.typ`)
+## Null (`doc/finished/null-zero.zh.typ`)
 - `1+t` is a band column `Opt t n`: null = residual 0 in a flagged foR block whose base is min−1 (every value ≥ 1); no
   bitmap, no decoded copy. Null test: flag ∧ no patch ∧ residual 0, only in `Column.foRNul` and `Coc.nulBlock`.
 - As q: pointwise ops propagate null (`1+0N = 0N`; a two-column op or div masks with `[r≠0]`); folds skip it

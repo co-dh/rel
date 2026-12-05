@@ -12,7 +12,7 @@ public import Rel.Run.SetOps
 namespace Rel
 open  Rel.Kernel Rel.Verify
 
-/-- **EXPAND** (`doc/rel-kernels.md`) of the `K` widths `w`: `T` output rows, each row's group `G` and its offset `u`
+/-- **EXPAND** (`doc/finished/rel-kernels.md`) of the `K` widths `w`: `T` output rows, each row's group `G` and its offset `u`
 in the group. A prefix sum `P` places the groups (`o = P - w`), `kscatter (.max)` of each group id at its offset,
 filled forward by `colPrefix (.max)`, the spare cell `T` cut off by `kgather`; `u = pos - o[G]`. The one scalar read
 is the count `T` (`lastCount`). -/

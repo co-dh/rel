@@ -13,7 +13,7 @@ demand, which `[R,S] = inl° ≫ R ∪ inr° ≫ S` runs on), and `flat` from `o
 constructor's denotation `Tm.den` (`Rel/Lang/Den.lean`) as its right-hand side. `Tm.join` is `Tab.union`
 (`Rel/Run/SetOps.lean`). No column is decoded or re-encoded between the calls.
 
-CROSS (`doc/rel-kernels.md`): `n · m` rows, row `t` pairing row `t / m` of one side with row `t % m` of the other,
+CROSS (`doc/finished/rel-kernels.md`): `n · m` rows, row `t` pairing row `t / m` of one side with row `t % m` of the other,
 both index columns one `kscan` map (`colMap .div`, `.mod`) of the positions by the constant `m`. -/
 
 namespace Rel

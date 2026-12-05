@@ -9,7 +9,7 @@ public import Rel.Run.Cast
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
 
-/-! The Rel language's surface syntax (`doc/rel-lang-design.md` §c, §h): objects, terms, declarations, each node
+/-! The Rel language's surface syntax (`doc/finished/rel-lang-design.md` §c, §h): objects, terms, declarations, each node
     with its source line and column. The builtin operators are one table, `Op.table`, read by the parser (symbol,
     arity), the elaborator (typing, lifted row) and the expander (the `Gen` op), each by the `Op` constructor; a
     builtin run on the keys in demand, given relations or none, is a row of `prims` with its type and relation
@@ -155,7 +155,7 @@ inductive OExp
   | prod (a b : OExp)
   | sum (a b : OExp)
   | list (a : OExp)
-  /-- `P(A)`, the finite power object `Obj.set` (`doc/set-type.zh.typ`); only a row's signature (`elemsRow`) has it
+  /-- `P(A)`, the finite power object `Obj.set` (`doc/finished/set-type.zh.typ`); only a row's signature (`elemsRow`) has it
       until the surface reads `P(A)`. -/
   | set (a : OExp)
   /-- The non-empty list object in a primitive signature. -/
@@ -196,7 +196,7 @@ def Bin.table : List (Char × Bin) :=
 def Bin.sym (o : Bin) : String := ((Bin.table.find? (·.2 == o)).map (·.1.toString)).getD "?"
 
 /-- A side of a literal's row: a word, a pair of sides, an array of sides, or a set of sides `{1,2}` (a value of
-    `P(A)`, `doc/set-type.zh.typ` §S8), nested to any depth (§c). -/
+    `P(A)`, `doc/finished/set-type.zh.typ` §S8), nested to any depth (§c). -/
 inductive Tup
   | leaf (w : String)
   | pair (a b : Tup)
@@ -411,12 +411,12 @@ def domRow : Prim :=
 def ranRow : Prim :=
   { sym := "ran", sig := ([((.var {} "A", .var {} "B"), none)], .var {} "B", .var {} "B"), conv := "ran",
     prelude := `Rel.Programs.prelude.ran, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
-/-- `elems : P(B) ⟶ [B]`, a set to its ascending array (`doc/set-type.zh.typ` §4, `elemsDen`): a set is stored as
+/-- `elems : P(B) ⟶ [B]`, a set to its ascending array (`doc/finished/set-type.zh.typ` §4, `elemsDen`): a set is stored as
     that array, so the row reads the same columns at `[B]` (`Tab.elems`), no kernel. -/
 def elemsRow : Prim :=
   { sym := "elems", sig := ([], .set (.var {} "B"), .list (.var {} "B")), conv := "unelems",
     aop := .error "AOP's power object is no list: it declares no array of a set's members" }
-/-- `elems° : [B] ⟶ P(B)`, an ascending array to its set (`elemsDen°`, `doc/set-type.zh.typ` §5): `setify`, then the
+/-- `elems° : [B] ⟶ P(B)`, an ascending array to its set (`elemsDen°`, `doc/finished/set-type.zh.typ` §5): `setify`, then the
     rows whose cell it leaves unchanged, their arrays read at `P(B)` (`Tab.unelems`); written as `elems°`. -/
 def unelemsRow : Prim :=
   { sym := "unelems", sig := ([], .list (.var {} "B"), .set (.var {} "B")), conv := "elems", written := false,

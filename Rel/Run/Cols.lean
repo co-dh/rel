@@ -8,7 +8,7 @@ public import Rel.Run.Tree
 
 /-! Column helpers shared by the set operators (`Rel/Run/SetOps.lean`) and composition (`Rel/Run/Comp.lean`), each a
 composition of the five kernels on encoded columns: a constant column, a pointwise map, a running fold, and CONCAT
-(`doc/rel-kernels.md`) of two tables' columns. Their laws are in `Rel/RepCols.lean`. -/
+(`doc/finished/rel-kernels.md`) of two tables' columns. Their laws are in `Rel/RepCols.lean`. -/
 
 namespace Rel
 open  Rel.Kernel Rel.Verify

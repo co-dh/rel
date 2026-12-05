@@ -5,7 +5,7 @@ import Rel.Lang.Laws.Cylinder
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
 import Rel.Lang.PreludeRows
 
-/-! # List as the initial algebra of `1 + E × X`: the right fold's laws (`doc/list-as-fix.zh.typ` §4, LF-2)
+/-! # List as the initial algebra of `1 + E × X`: the right fold's laws (`doc/finished/list-as-fix.zh.typ` §4, LF-2)
 
 `α ⦇h⦈ʳ = G(𝟙,⦇h⦈ʳ) h` at `α = [nil, cons]`, read through its two components, then fusion, the type functor and the
 product law the `consNat` calc cites. -/

@@ -7,7 +7,7 @@ import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA10_3_Tardy
 import Rel.Lang.Laws.EstPoly
 
-/-! # The list as `fix(1 + E×X)`: law rows and the naturality calcs (`doc/list-as-fix.zh.typ` §3, §4)
+/-! # The list as `fix(1 + E×X)`: law rows and the naturality calcs (`doc/finished/list-as-fix.zh.typ` §3, §4)
 
 Not in the prelude: `Laws.ListFix → Laws.Cylinder → PreludeConcat → Programs.Prelude`. A program using them opens
 `Rel.Programs.prelude Rel.Programs.listFix`. -/

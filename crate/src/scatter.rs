@@ -3,7 +3,7 @@
 //! Rel/Kernel/Scatter.lean): `out[ix[k]] := op(out[ix[k]], e[k])` in row order over `n` cells that start as `fill`, `op`
 //! an `Op` constructor index (`scan::op_eval`); `last` (19) is the plain write. An index `>= n` is an error naming
 //! it, never dropped; a composition that discards a row sends it to a spare cell and cuts that cell off (WHERE,
-//! doc/rel-kernels.md). Its `foR` arguments are read a block at a time (`blocks`) and its answer written by the encoder's
+//! doc/finished/rel-kernels.md). Its `foR` arguments are read a block at a time (`blocks`) and its answer written by the encoder's
 //! block step (`ffi::Sink`), so no column is decoded whole.
 use alloc::{format, string::String};
 use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};

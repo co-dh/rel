@@ -11,7 +11,7 @@ public import Rel.Kernel.Db.Csv
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
 
-/-! The elaborator of the Rel language (`doc/rel-lang-design.md` §a, §e): names resolved, every term typed
+/-! The elaborator of the Rel language (`doc/finished/rel-lang-design.md` §a, §e): names resolved, every term typed
     `A ⟶ B` over the declared objects, definitions expanded, a body whose declared parameter is given a family
     lifted by the rows of §e. Two passes: `elabE` types the surface term into `Pre` with object variables,
     unified as it goes; `build` reads the solved objects and gives `Tm`, the core term, indexed by its source,
@@ -35,7 +35,7 @@ inductive OTy
   | prod (a b : OTy)
   | sum (a b : OTy)
   | arr (a : OTy)
-  /-- `P(A)`, the finite power object `Obj.set` (`doc/set-type.zh.typ`). -/
+  /-- `P(A)`, the finite power object `Obj.set` (`doc/finished/set-type.zh.typ`). -/
   | set (a : OTy)
   | mv (m : Lean.MVarId)
   /-- `fix F`, the same functor `Obj.fix` holds (a `PF OTy true`). -/
@@ -1065,7 +1065,7 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
     pure (Schema.objAt b .prod (ws.map (·, b)))
   | .app p n args => do
     -- `P(A)` is the power object where no program declares its own `P` (CylinderList's `obj P(A) = [A]` until its
-    -- migration, `doc/set-type.zh.typ` §10): read only in object position, so a parameter `P` is untouched
+    -- migration, `doc/finished/set-type.zh.typ` §10): read only in object position, so a parameter `P` is untouched
     if let ("P", [a], none) := (n, args, env.pfs.lookup n) then return .set (← oty env vs a)
     let some (xs, body) := env.pfs.lookup n | throw ⟨p, s!"unknown object '{n}'"⟩
     if args.length != xs.length then throw ⟨p, s!"the object `{n}` takes {xs.length} objects, found {args.length}"⟩
@@ -1452,7 +1452,7 @@ def Pre.pick (mc : Lean.MetavarContext) : Pre → Pre
   | .setOr s x y => if zonk mc s matches .set _ then x else y
   | x => x
 
-/-- `∋ : s ⟶ b` ties `b` to its source once the context fixed it (`doc/set-type.zh.typ` §5): `P(b)` or `[b]` (a list
+/-- `∋ : s ⟶ b` ties `b` to its source once the context fixed it (`doc/finished/set-type.zh.typ` §5): `P(b)` or `[b]` (a list
     view's carrier, `unifyC`); an open `s` waits for a later context, and `settleOpen` reads it `[b]`. -/
 def settleMem (p : Pos) (what : String) (s b : OTy) : M Unit := do
   match zonk (← Lean.getMCtx) s with
@@ -2863,7 +2863,7 @@ def convs (prog : Program) : List (String × String) :=
   prog.filterMap fun | .«theorem» _ _ [] (.conv _ (.name _ c)) (.name _ c') true _ [] _ _ => some (c, c') | _ => none
 
 /-- The name of the converse of `c`: a row's `Prim.conv`, or a definition's `c'` from `cs = convs prelude`
-    (§5.2 of `doc/tm-minimal-design.zh.typ`); `none` where the converse is no named one. Not `Expand.convOf`,
+    (§5.2 of `doc/finished/tm-minimal-design.zh.typ`); `none` where the converse is no named one. Not `Expand.convOf`,
     which builds a converse body. -/
 def convOf (cs : List (String × String)) (c : String) : Option String := (Prim.find? c).bind (·.conv) <|> cs.lookup c
 
@@ -3108,7 +3108,7 @@ partial def Tm.reads (k : Nat) : {A B : Obj} → Tm A B → List Res
 
 /-- How often `t` reads the variable `k`, scoped as `Tm.reads`: a read under a fold, `μ`, `ν` or `hylo` counts 2, since
     those read their parts each round. A definition reading each parameter at most once is its expansion at a use
-    (rule L, `doc/def-call-cite.zh.typ` §4): copying the argument recomputes nothing. -/
+    (rule L, `doc/finished/def-call-cite.zh.typ` §4): copying the argument recomputes nothing. -/
 partial def Tm.uses (k : Nat) : {A B : Obj} → Tm A B → Nat
   | _, _, .var j => if j == k then 1 else 0
   | _, _, .mu j _ _ b | _, _, .hylo j _ b => if j == k then 0 else 2 * b.uses k
