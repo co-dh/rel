@@ -230,9 +230,12 @@ as an `i64` (the count mod `2^64`: a shape's count is not bounded below `2^63` f
 theorem Lang.PF.childCount_spec {F : Lang.PF Obj true} {m : USize} (c : Lang.PF.Cols false F m) {y : Arr .i64 m}
     (h : Lang.PF.childCount c = .ok y) (i : Fin m.toNat) :
     y.get i = (UInt64.ofNat (F.Sh.2 (Lang.PF.row c i))).toInt64 := by
-  simp only [Lang.PF.childCount, bind, Except.bind_eq_ok'] at h
-  obtain ⟨e, he, hy⟩ := h
-  rw [Arr.get_i64, Arr.of_enc hy, (Lang.PF.nX_spec c he).2 i]
+  unfold Lang.PF.childCount at h
+  split at h
+  · rename_i e he
+    cases h
+    rw [Arr.get_i64]; exact congrArg UInt64.toInt64 ((Lang.PF.nX_spec c he).2 i)
+  · cases h
 /-! ### `rollF`: what its prologue computes
 
 The first child of row `i` is the sum of the counts below it (`Lang.PF.cntAt`), the children's side `Bt` is `C` and one

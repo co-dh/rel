@@ -718,7 +718,7 @@ theorem Tab.ldivTabMat_spec {n m N N' : USize} {r : Tab A B} {ub : Tab B B} {uc 
         exact e.symm
       have hkm := Nat.mod_lt k hU0
       refine ⟨(Nat.div_lt_iff_lt_mul hU0).2 hk, hkm, ?_, ?_⟩
-      · rw [(kgather_word hge (whereCol_plain hE) k hk').2, ed, toNat_toUInt64 (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))]
+      · rw [(kgather_word hge (whereCol_closed hE).2 k hk').2, ed, toNat_toUInt64 (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))]
       · rw [(kgather_word hgu (Vals.code2_plain hc2).2.1 k hk').2, em, toNat_toUInt64 (by omega), (hcu _ hkm).1]
     have hcuk : ∀ u < uc.n.toNat, ((cu u).toUInt64).toNat = cu u := fun u hu =>
       toNat_toUInt64 (by have := (hcu u hu).2; have := kc.toNat_lt_size; omega)
@@ -1621,7 +1621,7 @@ theorem Tab.ofBits_ok {n m g w : USize} {o ra rc : Enc} {x : Vals A n} {y : Vals
     rw [show w.toUInt64 = w.toNat.toUInt64 from UInt64.toNat_inj.mp (by simp)] at e
     have := congrArg UInt64.toNat e; rw [toNat_toUInt64 (by omega)] at this; simp at this; omega
   have hss : (raw .i64 M sel).size = M.toNat := whereCol_size hsel
-  have hselN : hasNul sel = false := Tab.whereCol_plain hsel
+  have hselN : hasNul sel = false := (whereCol_closed hsel).2
   obtain ⟨⟨dv, dn⟩, hdv0⟩ := kscan_post_ok (op := .first) (rev := false) (s := .i64) (t := .i64) (n := M) (seg := none)
     (c := sel) (cs := [sel]) (post := [(.rdiv, w.toUInt64)]) (fun _ h => by cases h) (by simp [hss])
     (by simp [hselN]) (by lockstep) rfl (by simp [Op.eval]) (fun h0 => by simp [Op.stepFails, Op.readsDivisor, hwM h0])

@@ -883,7 +883,7 @@ theorem Tab.ldivBits_holds {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab 
         rw [Array.getElem?_eq_none_iff.2 (Nat.le_of_not_lt hc)] at hwd; cases hwd
     exact ⟨e, heE, by simp only [ebN]; rw [hwd, Option.getD_some, hwi]⟩
   -- the grouping column `gid` (values of `R`, then the numbers of no row) and the matrix rows `ix` it groups
-  obtain ⟨hN, hgw'⟩ := colCat_raw hgid (Vals.code2_plain hb2).1 (whereCol_plain hE)
+  obtain ⟨hN, hgw'⟩ := colCat_raw hgid (Vals.code2_plain hb2).1 (whereCol_closed hE).2
   obtain ⟨hN2, hixw⟩ := colCat_raw hix (Vals.code2_plain ha2).1 (kscatter_plain hkE rfl)
   obtain rfl : N = N2 := USize.toNat_inj.mp (by omega)
   let gr := fun q => if q < R.n.toNat then bx q else ebN (q - R.n.toNat)

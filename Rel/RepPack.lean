@@ -282,10 +282,6 @@ theorem Vals.cells_expand_row {A B : Obj} {n m : USize} {lo up : ColB false .i64
   rw [← es, ← UInt64.ofNat_add, Nat.add_sub_cancel_left,
     toNat_toUInt64 (by have := (hb1 i.1).2.1; have := hwm i.1; omega)]
 
-/-- **`colConst n w` is a plain column** (`kscatter_closed`, `kscatter_plain`): `Enc.WF` at `i64`, no null. -/
-theorem colConst_plain {n : USize} {w : UInt64} {e : Enc} (h : colConst n w = .ok e) :
-    Enc.WF .i64 n e ∧ hasNul e = false :=
-  ⟨(kscatter_closed h).2.2 (by decide) (by decide), kscatter_plain h rfl⟩
 
 /-- **`colMap` of two columns under an op that orders null** (`Op.nulFold = some (b, fill)`), nulls included: the answer
 is `Enc.WF` and row `i` has the flag `b` folds of the sources' flags (`kscan_nul_row`; `0` and `0` where neither holds a

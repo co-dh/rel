@@ -129,31 +129,30 @@ theorem Arr.read_ok {t : QAtomicType} {n : USize} (x : Arr t n) (hV : Enc.Valid 
   simp only [e, ho, bind, Except.bind]
   exact ⟨_, rfl⟩
 
-/-- `Arr.word` of the checked `first` column answers the raw word, `0` past its end (`raw` has `n` words under `wf`). -/
-theorem Levels.word_eq {L : Levels} {y : Arr .i64 L.nlev.toUSize} (hy : L.firstA = .ok y) {i : Nat} {v : UInt64}
-    (hv : y.word i = .ok v) : v = (raw .i64 L.nlev.toUSize L.first)[i]?.getD 0 := by
-  have he : y.enc = L.first := Arr.of_enc hy
+/-- `Arr.word` of the `first` column answers the raw word, `0` past its end (`raw` has `n` words under `wf`). -/
+theorem Levels.word_eq {L : Levels} {i : Nat} {v : UInt64}
+    (hv : L.first.word i = .ok v) : v = (raw .i64 L.nlev.toUSize L.first.enc)[i]?.getD 0 := by
   unfold Arr.word at hv
   split at hv
   · rename_i h
-    cases hr : y.read ⟨i, h⟩ with
+    cases hr : L.first.read ⟨i, h⟩ with
     | error s => rw [hr] at hv; cases hv
     | ok w =>
       rw [hr] at hv; cases hv
-      rw [Arr.read_sound _ _ hr, Arr.get_i64, he]
+      rw [Arr.read_sound _ _ hr, Arr.get_i64]
       exact UInt64.toUInt64_toInt64 _
   · rename_i h
     cases hv
-    rw [← he, Array.getElem?_eq_none (by rw [raw_size_wf (by decide) y.wf]; omega)]
+    rw [Array.getElem?_eq_none (by rw [raw_size_wf (by decide) L.first.wf]; omega)]
     rfl
 
 /-- **`Levels.bounds` from the first words** (`levels_wf`): with `Fs` the first sorted row of each level (word `j` of
 `L.first` is `Fs[j]`) and `N` the node count, level `l` starts at `Fs[l]` and ends at `Fs[l+1]`, `N` at the last level.
-`hA`: `Tab.levels` checked `first` as a column of standard blocks, so its words are read (`Tab.levels_first`). -/
-theorem Levels.bounds_eq {L : Levels} (hA : (∃ y, L.firstA = .ok y) ∧ Enc.Valid L.nlev.toUSize L.first)
+`hA`: `first` is a column every kernel reads, so its words are read (`Tab.levels_first`). -/
+theorem Levels.bounds_eq {L : Levels} (hA : Enc.Valid L.nlev.toUSize L.first.enc)
     {Fs : List Nat} {N : Nat} {dep : Nat → Nat} (hT : L.T.toNat = N)
     (hnl : L.nlev = Fs.length)
-    (hfw : ∀ j (hj : j < Fs.length), (raw .i64 L.nlev.toUSize L.first)[j]?.getD 0 = Fs[j].toUInt64)
+    (hfw : ∀ j (hj : j < Fs.length), (raw .i64 L.nlev.toUSize L.first.enc)[j]?.getD 0 = Fs[j].toUInt64)
     (hmono : ∀ a b, a ≤ b → b < N → dep a ≤ dep b)
     (hFs : ∀ j (hj : j < Fs.length), Fs[j] < N ∧ dep Fs[j] = j ∧ ∀ q < Fs[j], dep q ≠ j)
     (l : Nat) (hl : l < Fs.length) :
@@ -174,17 +173,16 @@ theorem Levels.bounds_eq {L : Levels} (hA : (∃ y, L.firstA = .ok y) ∧ Enc.Va
       rw [e]; exact ⟨hlt l hl, Nat.le_refl _⟩
   have hU : USize.size ≤ 2 ^ 64 := by
     rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
-  obtain ⟨⟨f, hf⟩, hV⟩ := hA
-  let W : Nat → UInt64 := fun j => (raw .i64 L.nlev.toUSize L.first)[j]?.getD 0
-  have hword : ∀ i, f.word i = .ok (W i) := fun i => by
-    obtain ⟨v, hv⟩ : ∃ v, f.word i = .ok v := by
+  let W : Nat → UInt64 := fun j => (raw .i64 L.nlev.toUSize L.first.enc)[j]?.getD 0
+  have hword : ∀ i, L.first.word i = .ok (W i) := fun i => by
+    obtain ⟨v, hv⟩ : ∃ v, L.first.word i = .ok v := by
       unfold Arr.word
       split
       · rename_i h
-        obtain ⟨w, hw⟩ := Arr.read_ok f (by rw [show f.enc = L.first from Arr.of_enc hf]; exact hV) ⟨i, h⟩
+        obtain ⟨w, hw⟩ := Arr.read_ok L.first hA ⟨i, h⟩
         rw [hw]; exact ⟨_, rfl⟩
       · exact ⟨_, rfl⟩
-    rw [hv, Levels.word_eq hf hv]
+    rw [hv, Levels.word_eq hv]
   have hw : ∀ j (hj : j < Fs.length), (W j).toUSize.toNat = Fs[j] := fun j hj => by
     simp only [W]
     rw [hfw j hj,UInt64.toNat_toUSize, UInt64.toNat_ofNat_of_lt' (by have := hlt j hj; have : UInt64.size = 2 ^ 64 := rfl; omega)]
@@ -204,7 +202,7 @@ theorem Levels.bounds_eq {L : Levels} (hA : (∃ y, L.firstA = .ok y) ∧ Enc.Va
     unfold Levels.bounds
     rw [if_neg (by omega)]
     by_cases hn : l + 1 < L.nlev <;> simp only [hn, ↓reduceIte] at hae <;> subst hae <;>
-      simp only [hf, hword, hn, hlt', ↓reduceIte, bind, Except.bind, Functor.map, Except.map, pure, Except.pure]
+      simp only [hword, hn, hlt', ↓reduceIte, bind, Except.bind, Functor.map, Except.map, pure, Except.pure]
   · rw [USize.toNat_sub_of_le _ _ hle, ha, hat]
 
 /-- **The index column `ix` of a level**: word `r` of `colMap .first c p p (+ a)` over `Arr.pos c` is `a + r`. -/
@@ -337,11 +335,11 @@ theorem shift_word {n : USize} {x kk e : Enc} {a : UInt64} (hc : colConst n a = 
   simp only [Op.eval, Except.ok.injEq] at h
   exact h.symm
 
-/-- **The key shift as `Int64` rows**: `Arr.of` of a shifted key column has row `i` the key row plus `a`. -/
-theorem shiftKey_row {n : USize} {x y : Arr .i64 n} {a : UInt64} {kk e : Enc} {w : String} (hc : colConst n a = .ok kk)
-    (hm : colMap .add n x.enc kk = .ok e) (hy : Arr.of .i64 n e w = .ok y) (i : Fin n.toNat) :
+/-- **The key shift as `Int64` rows**: a shifted key column has row `i` the key row plus `a`. -/
+theorem shiftKey_row {n : USize} {x y : Arr .i64 n} {a : UInt64} {kk : Enc} (hc : colConst n a = .ok kk)
+    (hm : colMap .add n x.enc kk = .ok y.enc) (i : Fin n.toNat) :
     y.get i = x.get i + a.toInt64 := by
-  rw [Arr.get_i64, Arr.get_i64, Arr.of_enc hy, shift_word hc hm i.1 i.2]; rfl
+  rw [Arr.get_i64, Arr.get_i64, shift_word hc hm i.1 i.2]; rfl
 
 /-- **The child keys `ck`** of `Tab.cataRelStep`: `colMap .add` of `kgather nu pu c sl` and `colConst nu a'` has word `j`
 the word `sl[pu[j]]` of the selected position `pu[j] < c`, plus `a'`. -/
@@ -546,12 +544,12 @@ theorem levels_nul {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang
     {S : Lang.PF.Cols false F m} {L : Levels} (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
     hasNul L.row = false ∧ hasNul L.m = false ∧ hasNul L.s = false := by
   obtain ⟨w, G, u, b, r, dr, db, dn, nx, T, dv, p, k, gw, f, r', c, P, e, h1, h2, s, hw, hex, hgb, hr, hdr, hdb, hdn,
-    ha, hk, hr', hnS, hc, hP, he, h1h, h2h, hs, hL⟩ := Tab.levels_unfold h
+    ha, hk, hr', hnS, hc, hP, he, h1h, h2h, hs, _, hL⟩ := Tab.levels_unfold h
   subst hL
   have hnb : hasNul b = false := kgather_nul hgb lo.plain
   have hnu : hasNul u = false := expand_plain hex
   have hrn : hasNul r = false := (colMap_closed (by lockstep) hr).2.2
-  have hnn : hasNul nx = false := Lang.PF.nX_nul S hnS
+  have hnn : hasNul nx = false := (Lang.PF.nX_closed S hnS).2
   have hen : hasNul e = false := (colMap_closed (by lockstep) he).2.2
   have hh1n : hasNul h1 = false := kgather_nul h1h hen
   have h2n : hasNul h2 = false := kgather_nul h2h hh1n
@@ -901,16 +899,16 @@ theorem cataStep_TL_rows {F : Lang.PF Obj true} {B : Obj} {c nl : USize} {Sl : L
 child, whose child key `keyN (a' + sw q)` holds in `W` at the row's value `x`; the rolled row is the shape row `q` joined to `[x]`
 (`rollF` with `d = 1`). `sw q` is the arity prefix sum word of `sl` at `q`. -/
 theorem cataStep_TU_rows {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.PF.Cols false F c}
-    {ms kk o' pu sl g kc ck : Enc} {a' : USize} {ku kck : Arr .i64 nu} {what1 what2 : String}
+    {ms kk o' sl g kc : Enc} {a' : USize} {ku kck : Arr .i64 nu}
     {P : Tab (.atom .i64) B} {gu : ValsB false (F.app fun _ => .one) P.n} {RU : Vals (F.app fun _ => B) P.n}
     {W : Tab (.atom .i64) B} (wW : W.WF)
     (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
     (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
     (hmn : hasNul ms = false) (hkk : colConst c 1 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
-    (hw : whereCol c o' = .ok (nu, pu)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
+    (hw : whereCol c o' = .ok (nu, ku.enc)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
     (hslw : ∀ r : Fin c.toNat, (raw .i64 c sl)[r.1]?.getD 0 = (sw r).toUInt64)
-    (hg : kgather nu pu c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc) (hck : colMap .add nu g kc = .ok ck)
-    (hku : Arr.of .i64 nu pu what1 = .ok ku) (hkck : Arr.of .i64 nu ck what2 = .ok kck)
+    (hg : kgather nu ku.enc c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc)
+    (hck : colMap .add nu g kc = .ok kck.enc)
     (hP : Tab.comp (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) W = .ok P)
     (hgu : ValsB.gather P.n P.key.enc (Lang.PF.toV Sl) = .ok gu)
     (hRU : Tab.rollF (B := B) (Lang.PF.ofV gu) P.val = .ok RU)
@@ -928,20 +926,18 @@ theorem cataStep_TU_rows {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : L
     obtain ⟨b, ⟨j, hj1, hj2⟩, hW⟩ := (Tab.comp_holds hP wR wW (P.key.row i) (P.val.row i)).1 ⟨i, rfl, rfl⟩
     obtain ⟨r, hr, h0⟩ := h1 j.1 j.2
     obtain ⟨q, hq, hrow⟩ := shapeGather_row hgu i
-    have hku' := Arr.of_enc hku
-    have hkck' := Arr.of_enc hkck
-    have e1 : ku.get j = (((raw .i64 nu pu)[j.1]?.getD 0)).toInt64 := by rw [Arr.get_i64, hku']
+    have e1 : ku.get j = (((raw .i64 nu ku.enc)[j.1]?.getD 0)).toInt64 := Arr.get_i64 _ _
     have e2 : P.key.row i = ((raw .i64 P.n P.key.enc)[i.1]?.getD 0).toInt64 := Arr.get_i64 _ _
-    have e3 : ((raw .i64 nu pu)[j.1]?.getD 0) = ((raw .i64 P.n P.key.enc)[i.1]?.getD 0) := by
+    have e3 : ((raw .i64 nu ku.enc)[j.1]?.getD 0) = ((raw .i64 P.n P.key.enc)[i.1]?.getD 0) := by
       have : ku.get j = P.key.row i := hj1
       rw [e1, e2] at this
       exact toInt64_inj this
     have hqr : q = r := Fin.ext (by rw [← hq, ← e3]; exact hr)
     subst hqr
-    have hwd : ((raw .i64 nu pu)[j.1]?.getD 0) = q.1.toUInt64 := by rw [← hr]; simp
+    have hwd : ((raw .i64 nu ku.enc)[j.1]?.getD 0) = q.1.toUInt64 := by rw [← hr]; simp
     refine ⟨q, by simpa using h0, ?_, ?_, hrow⟩
     · rw [e2, ← e3, hwd]; rfl
-    · have e4 : kck.get j = ((raw .i64 nu ck)[j.1]?.getD 0).toInt64 := by rw [Arr.get_i64, hkck']
+    · have e4 : kck.get j = ((raw .i64 nu kck.enc)[j.1]?.getD 0).toInt64 := Arr.get_i64 _ _
       obtain ⟨hc1, -⟩ := childKey_word hsl hg hkc hck j.1 j.2
       have hb : b = kck.get j := hj2.symm
       rw [hb] at hW
@@ -959,12 +955,12 @@ theorem cataStep_TU_rows {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : L
   rw [this]
   simp only [hrow, h0, hrs]
 
-/-- **A key column of node numbers** (the `ku`/`kl` of `Tab.cataRelStep`, `Arr.of` of a selection `pl`): row `j` is `keyN q` when
+/-- **A key column of node numbers** (the `ku`/`kl` of `Tab.cataRelStep`, a selection): row `j` is `keyN q` when
 word `j` of the selection is `q`. -/
-theorem cataStep_TL_key {n : USize} {pl : Enc} {kl : Arr .i64 n} {w : String} (hkl : Arr.of .i64 n pl w = .ok kl)
-    (j : Fin n.toNat) (q : Nat) (hq : ((raw .i64 n pl)[j.1]?.getD 0).toNat = q) : kl.get j = keyN q := by
-  rw [Arr.get_i64, Arr.of_enc hkl]
-  have : (raw .i64 n pl)[j.1]?.getD 0 = q.toUInt64 := by rw [← hq]; simp
+theorem cataStep_TL_key {n : USize} {kl : Arr .i64 n}
+    (j : Fin n.toNat) (q : Nat) (hq : ((raw .i64 n kl.enc)[j.1]?.getD 0).toNat = q) : kl.get j = keyN q := by
+  rw [Arr.get_i64]
+  have : (raw .i64 n kl.enc)[j.1]?.getD 0 = q.toUInt64 := by rw [← hq]; simp
   rw [this]; rfl
 
 /-- **Every leaf node is a row of `TL`**: a shape row `q` of arity `0` is at some word `j` of the `on 0 .eq` selection `pl`. -/
@@ -980,15 +976,15 @@ theorem cataStep_TL_cover {F : Lang.PF Obj true} {c nl : USize} {Sl : Lang.PF.Co
 /-- **Every node with one child whose child key holds is a row of `P`** (the converse of `cataStep_TU_rows`): a shape row `q` of
 arity `1` with `W.Holds (keyN (a' + sw q)) x` is row `i` of `P = comp (pu, child keys) W`, with key `keyN q` and value `x`. -/
 theorem cataStep_TU_cover {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.PF.Cols false F c}
-    {ms kk o' pu sl g kc ck : Enc} {a' : USize} {ku kck : Arr .i64 nu} {what1 what2 : String}
+    {ms kk o' sl g kc : Enc} {a' : USize} {ku kck : Arr .i64 nu}
     {P : Tab (.atom .i64) B} {W : Tab (.atom .i64) B} (wW : W.WF)
     (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
     (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
     (hmn : hasNul ms = false) (hkk : colConst c 1 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
-    (hw : whereCol c o' = .ok (nu, pu)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
+    (hw : whereCol c o' = .ok (nu, ku.enc)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
     (hslw : ∀ r : Fin c.toNat, (raw .i64 c sl)[r.1]?.getD 0 = (sw r).toUInt64)
-    (hg : kgather nu pu c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc) (hck : colMap .add nu g kc = .ok ck)
-    (hku : Arr.of .i64 nu pu what1 = .ok ku) (hkck : Arr.of .i64 nu ck what2 = .ok kck)
+    (hg : kgather nu ku.enc c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc)
+    (hck : colMap .add nu g kc = .ok kck.enc)
     (hP : Tab.comp (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) W = .ok P)
     (q : Fin c.toNat) (h1 : F.Sh.2 (Lang.PF.row Sl q) = 1) (x : B.El)
     (hx : W.Holds (keyN (a'.toNat + sw q)) x) :
@@ -996,11 +992,11 @@ theorem cataStep_TU_cover {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : 
   have wR : Tab.WF (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) :=
     ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn]⟩
   obtain ⟨j, hj, hjr⟩ := (onEq_ar (ar := fun r => F.Sh.2 (Lang.PF.row Sl r)) hlt hw64 hmn hkk hm hw).2 q (by simpa using h1)
-  have e4 : kck.get ⟨j, hj⟩ = ((raw .i64 nu ck)[j]?.getD 0).toInt64 := by rw [Arr.get_i64, Arr.of_enc hkck]
+  have e4 : kck.get ⟨j, hj⟩ = ((raw .i64 nu kck.enc)[j]?.getD 0).toInt64 := Arr.get_i64 _ _
   obtain ⟨hc1, -⟩ := childKey_word hsl hg hkc hck j hj
   have hkey : kck.get ⟨j, hj⟩ = keyN (a'.toNat + sw q) := by
     rw [e4, hc1, hjr, hslw q, toInt64_add]; exact keyN_add (sw q) a'
-  exact (Tab.comp_holds hP wR wW (keyN q.1) x).2 ⟨kck.get ⟨j, hj⟩, ⟨⟨j, hj⟩, cataStep_TL_key hku ⟨j, hj⟩ q.1 hjr, rfl⟩,
+  exact (Tab.comp_holds hP wR wW (keyN q.1) x).2 ⟨kck.get ⟨j, hj⟩, ⟨⟨j, hj⟩, cataStep_TL_key ⟨j, hj⟩ q.1 hjr, rfl⟩,
     hkey ▸ hx⟩
 
 /-- Node numbers below `2^64` have distinct keys. -/
@@ -1011,14 +1007,13 @@ theorem keyN_inj {p q : Nat} (hp : p < 2 ^ 64) (hq : q < 2 ^ 64) (h : keyN p = k
 /-- **`hLr`/`hLc` of `cataStep_V_holds`** for `TL = ⟨nl, kl, RL⟩`: `cataStep_TL_rows` with the key `keyN q` of `cataStep_TL_key`
 (row form), and `cataStep_TL_cover` with the word's `q` fixed by `cataStep_TL_rows` at the covering row (cover form). -/
 theorem cataStep_L_hyps {F : Lang.PF Obj true} {B : Obj} {c nl : USize} {Sl : Lang.PF.Cols false F c}
-    {ms kk o' pl : Enc} {z : Enc} {none0 : Vals B 0} {gl : ValsB false (F.app fun _ => .one) nl}
-    {RL : Vals (F.app fun _ => B) nl} {kl : Arr .i64 nl} {w : String} {W : Tab (.atom .i64) B} (wW : W.WF)
+    {ms kk o' : Enc} {z : Enc} {none0 : Vals B 0} {gl : ValsB false (F.app fun _ => .one) nl}
+    {RL : Vals (F.app fun _ => B) nl} {kl : Arr .i64 nl} {W : Tab (.atom .i64) B} (wW : W.WF)
     (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
     (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
     (hmn : hasNul ms = false) (hkk : colConst c 0 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
-    (hw : whereCol c o' = .ok (nl, pl)) (hz : colConst 0 0 = .ok z) (hnone0 : ValsB.gather 0 z W.val = .ok none0)
-    (hkl : Arr.of .i64 nl pl w = .ok kl)
-    (hgl : ValsB.gather nl pl (Lang.PF.toV Sl) = .ok gl) (hRL : Tab.rollF (B := B) (Lang.PF.ofV gl) none0 = .ok RL)
+    (hw : whereCol c o' = .ok (nl, kl.enc)) (hz : colConst 0 0 = .ok z) (hnone0 : ValsB.gather 0 z W.val = .ok none0)
+    (hgl : ValsB.gather nl kl.enc (Lang.PF.toV Sl) = .ok gl) (hRL : Tab.rollF (B := B) (Lang.PF.ofV gl) none0 = .ok RL)
     (h64 : System.Platform.numBits = 64) :
     (∀ j : Fin (⟨nl, kl, RL⟩ : Tab (.atom .i64) (F.app fun _ => B)).n.toNat, ∃ q : Fin c.toNat,
       (⟨nl, kl, RL⟩ : Tab (.atom .i64) (F.app fun _ => B)).key.row j = keyN q.1 ∧ F.Sh.2 (Lang.PF.row Sl q) = 0 ∧
@@ -1032,25 +1027,25 @@ theorem cataStep_L_hyps {F : Lang.PF Obj true} {B : Obj} {c nl : USize} {Sl : La
   have rows := cataStep_TL_rows wW hlt hw64 hmn hkk hm hw hz hnone0 hgl hRL h64
   refine ⟨fun j => ?_, fun q h0 => ?_⟩
   · obtain ⟨q, hq, h0, hv⟩ := rows j
-    exact ⟨q, cataStep_TL_key hkl j q.1 hq, h0, hv⟩
+    exact ⟨q, cataStep_TL_key j q.1 hq, h0, hv⟩
   · obtain ⟨j, hj⟩ := cataStep_TL_cover hlt hw64 hmn hkk hm hw q h0
     obtain ⟨q', hq', -, hv⟩ := rows j
     obtain rfl : q' = q := Fin.ext (by omega)
-    exact ⟨j, cataStep_TL_key hkl j q'.1 hq', hv⟩
+    exact ⟨j, cataStep_TL_key j q'.1 hq', hv⟩
 
 /-- **`hUr`/`hUc` of `cataStep_V_holds`** for `TU = ⟨P.n, P.key, RU⟩`: `cataStep_TU_rows` with `x` the row's value (row form), and
 `cataStep_TU_cover` with the covering row's `q'` equal to `q` by `keyN_inj` (cover form). -/
 theorem cataStep_U_hyps {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.PF.Cols false F c}
-    {ms kk o' pu sl g kc ck : Enc} {a' : USize} {ku kck : Arr .i64 nu} {what1 what2 : String}
+    {ms kk o' sl g kc : Enc} {a' : USize} {ku kck : Arr .i64 nu}
     {P : Tab (.atom .i64) B} {gu : ValsB false (F.app fun _ => .one) P.n} {RU : Vals (F.app fun _ => B) P.n}
     {W : Tab (.atom .i64) B} (wW : W.WF) (hc : c.toNat < 2 ^ 63)
     (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
     (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
     (hmn : hasNul ms = false) (hkk : colConst c 1 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
-    (hw : whereCol c o' = .ok (nu, pu)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
+    (hw : whereCol c o' = .ok (nu, ku.enc)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
     (hslw : ∀ r : Fin c.toNat, (raw .i64 c sl)[r.1]?.getD 0 = (sw r).toUInt64)
-    (hg : kgather nu pu c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc) (hck : colMap .add nu g kc = .ok ck)
-    (hku : Arr.of .i64 nu pu what1 = .ok ku) (hkck : Arr.of .i64 nu ck what2 = .ok kck)
+    (hg : kgather nu ku.enc c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc)
+    (hck : colMap .add nu g kc = .ok kck.enc)
     (hP : Tab.comp (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) W = .ok P)
     (hgu : ValsB.gather P.n P.key.enc (Lang.PF.toV Sl) = .ok gu)
     (hRU : Tab.rollF (B := B) (Lang.PF.ofV gu) P.val = .ok RU)
@@ -1065,11 +1060,11 @@ theorem cataStep_U_hyps {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : La
         (⟨P.n, P.key, RU⟩ : Tab (.atom .i64) (F.app fun _ => B)).key.row i = keyN q.1 ∧
         ∀ hc : [x].length = F.Sh.2 (Lang.PF.row Sl q),
           (⟨P.n, P.key, RU⟩ : Tab (.atom .i64) (F.app fun _ => B)).val.row i = F.toEl (F.join (Lang.PF.row Sl q) [x] hc) := by
-  have rows := cataStep_TU_rows wW hlt hw64 hmn hkk hm hw hsl sw hslw hg hkc hck hku hkck hP hgu hRU hPn h64
+  have rows := cataStep_TU_rows wW hlt hw64 hmn hkk hm hw hsl sw hslw hg hkc hck hP hgu hRU hPn h64
   refine ⟨fun i => ?_, fun q h1 x hx => ?_⟩
   · obtain ⟨q, h1, hk, hW, hv⟩ := rows i
     exact ⟨q, P.val.row i, h1, hk, hW, hv⟩
-  · obtain ⟨i, hik, hiv⟩ := cataStep_TU_cover wW hlt hw64 hmn hkk hm hw hsl sw hslw hg hkc hck hku hkck hP q h1 x hx
+  · obtain ⟨i, hik, hiv⟩ := cataStep_TU_cover wW hlt hw64 hmn hkk hm hw hsl sw hslw hg hkc hck hP q h1 x hx
     obtain ⟨q', h1', hk', -, hv⟩ := rows i
     obtain rfl : q' = q := Fin.ext (keyN_inj (by have := q'.2; omega) (by have := q.2; omega) (hk'.symm.trans hik))
     exact ⟨i, hik, fun hc => by rw [← hiv]; exact hv (by rw [hiv]; exact hc)⟩
@@ -1132,16 +1127,16 @@ theorem cataStep_N_holds {F : Lang.PF Obj true} {B : Obj} {V : Tab (.atom .i64) 
 
 /-- **The last union of `Tab.cataRelStep`**: `W ∪ (N with every key shifted by the level start `a`)` holds `(k, v)` iff `W` does, or
 `N` holds `(k', v)` with `k = k' + a` as `Int64`s. -/
-theorem cataStep_T_holds {B : Obj} {N W T : Tab (.atom .i64) B} {a : USize} {kk e : Enc} {ky : Arr .i64 N.n} {w : String}
-    (wN : N.WF) (wW : W.WF) (hc : colConst N.n a.toUInt64 = .ok kk) (hm : colMap .add N.n N.key.enc kk = .ok e)
-    (hy : Arr.of .i64 N.n e w = .ok ky) (hT : W.union ⟨N.n, ky, N.val⟩ = .ok T) :
+theorem cataStep_T_holds {B : Obj} {N W T : Tab (.atom .i64) B} {a : USize} {kk : Enc} {ky : Arr .i64 N.n}
+    (wN : N.WF) (wW : W.WF) (hc : colConst N.n a.toUInt64 = .ok kk) (hm : colMap .add N.n N.key.enc kk = .ok ky.enc)
+    (hT : W.union ⟨N.n, ky, N.val⟩ = .ok T) :
     T.WF ∧ ∀ k v, T.Holds k v ↔ W.Holds k v ∨ ∃ k', N.Holds k' v ∧ k = k' + a.toUInt64.toInt64 := by
   have wK : Tab.WF (⟨N.n, ky, N.val⟩ : Tab (.atom .i64) B) := ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], wN.2⟩
   refine ⟨Tab.union_wf hT wW wK, fun k v => ?_⟩
   rw [Tab.union_holds hT wW wK]
   refine or_congr_right ⟨fun ⟨i, hk, hv⟩ => ⟨N.key.row i, ⟨i, rfl, hv⟩, ?_⟩, fun ⟨k', ⟨i, hk', hv⟩, hk⟩ => ⟨i, ?_, hv⟩⟩
-  · rw [← hk]; exact (shiftKey_row hc hm hy i)
-  · rw [hk, ← hk']; exact (shiftKey_row hc hm hy i)
+  · rw [← hk]; exact (shiftKey_row hc hm i)
+  · rw [hk, ← hk']; exact (shiftKey_row hc hm i)
 
 /-- **`Vals.nub` does not add rows**: `sel` of `nub_sorted` is injective (`nub_distinct`). -/
 theorem Vals.nub_n_le {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
@@ -1181,13 +1176,13 @@ theorem Tab.comp_n_lt {A B C : Obj} {R : Tab A B} {S : Tab B C} {T : Tab A C} (h
 /-- **`TL` of `Tab.cataRelStep` is `Tab.WF`**: its key is an `Arr`; its value is `rollF` over the leaf shapes (every one of arity `0`, so
 the count sum is `0 * nl`) and `none0`, by `Tab.rollF_wf`. `hpl` is `F.places < 2^63`. -/
 theorem cataStep_wL {F : Lang.PF Obj true} {B : Obj} {c nl : USize} {Sl : Lang.PF.Cols false F c}
-    {ms kk o' pl z : Enc} {none0 : Vals B 0} {gl : ValsB false (F.app fun _ => .one) nl} {kl : Arr .i64 nl}
+    {ms kk o' z : Enc} {none0 : Vals B 0} {gl : ValsB false (F.app fun _ => .one) nl} {kl : Arr .i64 nl}
     {RL : Vals (F.app fun _ => B) nl} {W : Tab (.atom .i64) B} (wW : W.WF) (hSl : Lang.PF.WFOn Sl fun _ => True)
     (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
     (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
     (hmn : hasNul ms = false) (hkk : colConst c 0 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
-    (hw : whereCol c o' = .ok (nl, pl)) (hnone0 : ValsB.gather 0 z W.val = .ok none0)
-    (hgl : ValsB.gather nl pl (Lang.PF.toV Sl) = .ok gl) (hRL : Tab.rollF (B := B) (Lang.PF.ofV gl) none0 = .ok RL)
+    (hw : whereCol c o' = .ok (nl, kl.enc)) (hnone0 : ValsB.gather 0 z W.val = .ok none0)
+    (hgl : ValsB.gather nl kl.enc (Lang.PF.toV Sl) = .ok gl) (hRL : Tab.rollF (B := B) (Lang.PF.ofV gl) none0 = .ok RL)
     (hpl : F.places < 2 ^ 63) (h64 : System.Platform.numBits = 64) :
     Tab.WF (⟨nl, kl, RL⟩ : Tab (.atom .i64) (F.app fun _ => B)) := by
   have h1 := (onEq_ar (ar := fun r => F.Sh.2 (Lang.PF.row Sl r)) hlt hw64 hmn hkk hm hw).1
@@ -1206,16 +1201,16 @@ theorem cataStep_wL {F : Lang.PF Obj true} {B : Obj} {c nl : USize} {Sl : Lang.P
 arity `1`, read off `cataStep_TU_rows` and the gather's index word, so the count sum is `1 * P.n`) and `P.val`, by `Tab.rollF_wf`.
 `hpP` is `F.places + P.n < 2^63` (the guard of `Tab.cataRelStep` after `P`). -/
 theorem cataStep_wU {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.PF.Cols false F c}
-    {ms kk o' pu sl g kc ck : Enc} {a' : USize} {ku kck : Arr .i64 nu} {what1 what2 : String}
+    {ms kk o' sl g kc : Enc} {a' : USize} {ku kck : Arr .i64 nu}
     {P : Tab (.atom .i64) B} {gu : ValsB false (F.app fun _ => .one) P.n} {RU : Vals (F.app fun _ => B) P.n}
     {W : Tab (.atom .i64) B} (wW : W.WF) (hSl : Lang.PF.WFOn Sl fun _ => True)
     (hlt : ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63)
     (hw64 : ∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64)
     (hmn : hasNul ms = false) (hkk : colConst c 1 = .ok kk) (hm : colMap .eq c ms kk = .ok o')
-    (hw : whereCol c o' = .ok (nu, pu)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
+    (hw : whereCol c o' = .ok (nu, ku.enc)) (hsl : hasNul sl = false) (sw : Fin c.toNat → Nat)
     (hslw : ∀ r : Fin c.toNat, (raw .i64 c sl)[r.1]?.getD 0 = (sw r).toUInt64)
-    (hg : kgather nu pu c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc) (hck : colMap .add nu g kc = .ok ck)
-    (hku : Arr.of .i64 nu pu what1 = .ok ku) (hkck : Arr.of .i64 nu ck what2 = .ok kck)
+    (hg : kgather nu ku.enc c sl = .ok g) (hkc : colConst nu a'.toUInt64 = .ok kc)
+    (hck : colMap .add nu g kc = .ok kck.enc)
     (hP : Tab.comp (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) W = .ok P)
     (hgu : ValsB.gather P.n P.key.enc (Lang.PF.toV Sl) = .ok gu)
     (hRU : Tab.rollF (B := B) (Lang.PF.ofV gu) P.val = .ok RU)
@@ -1226,7 +1221,7 @@ theorem cataStep_wU {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.P
   have wP := Tab.comp_wf hP wR wW
   have hPn : P.n.toNat < 2 ^ 63 := Tab.comp_n_lt hP wR wW
   have hd : ∀ j' < P.n.toNat, Lang.PF.cntAt (Lang.PF.ofV (G := F) gu) j' = 1 := fun j' hj' => by
-    obtain ⟨q, h0, hk, -, -⟩ := cataStep_TU_rows wW hlt hw64 hmn hkk hm hw hsl sw hslw hg hkc hck hku hkck hP hgu hRU hPn h64
+    obtain ⟨q, h0, hk, -, -⟩ := cataStep_TU_rows wW hlt hw64 hmn hkk hm hw hsl sw hslw hg hkc hck hP hgu hRU hPn h64
       ⟨j', hj'⟩
     obtain ⟨q', hq', hrow⟩ := shapeGather_row hgu ⟨j', hj'⟩
     have e2 : P.key.row ⟨j', hj'⟩ = ((raw .i64 P.n P.key.enc)[j']?.getD 0).toInt64 := Arr.get_i64 _ _
@@ -1300,6 +1295,7 @@ theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo u
   obtain ⟨p0, hp0, pp, hpp, ix, hix, ms, hms, sl, hsl, hT⟩ := hT
   cases Except.ok.inj hp0
   obtain ⟨⟨K1, o1⟩, ⟨kk1, hkk1, o1', hm1, hw1⟩, hT⟩ := hT
+  have hw1 := whereArr_ok hw1
   have hK1 : K1 = 0 := Decidable.byContradiction fun hne => by
     simp [hne, Except.bind] at hT
     repeat' (first | cases hT | split at hT)
@@ -1307,18 +1303,20 @@ theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo u
   simp only [Except.bind_eq_ok'] at hT
   obtain ⟨u, hu, Sl, hSl, hT⟩ := hT
   obtain ⟨r0, ⟨kk0, hkk0, o0', hm0, hw0⟩, hT⟩ := hT
-  obtain ⟨z, hz, none0, hnone0, kl, hkl, gl, hgl, RL, hRL, hT⟩ := hT
+  obtain ⟨z, hz, none0, hnone0, gl, hgl, RL, hRL, hT⟩ := hT
   obtain ⟨ru, ⟨kk1', hkk1', o1'', hm1', hw1'⟩, hT⟩ := hT
-  obtain ⟨g, hg, kc, hkc, ck, hck, ku, hku, kck, hkck, P, hP, hT⟩ := hT
-  obtain ⟨nl, pl⟩ := r0
-  obtain ⟨nu, pu⟩ := ru
+  obtain ⟨g, hg, kc, hkc, kck, hkck, P, hP, hT⟩ := hT
+  obtain ⟨nl, kl⟩ := r0
+  obtain ⟨nu, ku⟩ := ru
+  have hw0 := whereArr_ok hw0; have hw1' := whereArr_ok hw1'; have hck := colArr_ok hkck
   dsimp only at *
   have hpP : F.places + P.n.toNat < 2 ^ 63 := Decidable.byContradiction fun hne => by
     rw [if_pos (Nat.not_lt.1 hne)] at hT
     simp [Except.bind] at hT
   rw [if_neg (Nat.not_le.2 hpP)] at hT
   simp only [Except.bind_eq_ok'] at hT
-  obtain ⟨u2, hu2, gu, hgu, RU, hRU, V, hV, Y, hY, N, hN, kk, hkk, e, hme, ky, hky, hT⟩ := hT
+  obtain ⟨u2, hu2, gu, hgu, RU, hRU, V, hV, Y, hY, N, hN, kk, hkk, ky, hky, hT⟩ := hT
+  have hme := colArr_ok hky
   have haT : a.toNat + c.toNat ≤ L.T.toNat := by omega
   obtain ⟨hmn, hw64, hlt⟩ := cata_ar_facts hSl hpp hix hms hc hn hnm haT har
   have har1 := cata_ar_le_one hSl hpp hix hms hc hn hnm haT har hkk1 hm1 hw1 hK1
@@ -1326,18 +1324,18 @@ theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo u
   have hsln : hasNul sl = false := kgather_nul hsl hns
   have hslw := levelS_word hpp hix hsl hc hns haT hs
   have wL : Tab.WF (⟨nl, kl, RL⟩ : Tab (.atom .i64) (F.app fun _ => B)) := cataStep_wL wW hSl' hlt hw64 hmn hkk0 hm0 hw0 hnone0 hgl hRL hpl h64
-  have hL := cataStep_L_hyps wW hlt hw64 hmn hkk0 hm0 hw0 hz hnone0 hkl hgl hRL h64
+  have hL := cataStep_L_hyps wW hlt hw64 hmn hkk0 hm0 hw0 hz hnone0 hgl hRL h64
   have wR : Tab.WF (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) :=
     ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn]⟩
   have hPn := Tab.comp_n_lt hP wR wW
-  have wU := cataStep_wU wW hSl' hlt hw64 hmn hkk1' hm1' hw1' hsln (fun r : Fin c.toNat => sOf (a.toNat + r.1)) hslw hg hkc hck hku
-    hkck hP hgu hRU hpP h64
+  have wU := cataStep_wU wW hSl' hlt hw64 hmn hkk1' hm1' hw1' hsln (fun r : Fin c.toNat => sOf (a.toNat + r.1)) hslw hg hkc hck
+    hP hgu hRU hpP h64
   have hU := cataStep_U_hyps wW hc hlt hw64 hmn hkk1' hm1' hw1' hsln (fun r : Fin c.toNat => sOf (a.toNat + r.1)) hslw hg hkc hck
-    hku hkck hP hgu hRU hPn h64
+    hP hgu hRU hPn h64
   have hVh := cataStep_V_holds (fun r : Fin c.toNat => sOf (a.toNat + r.1)) hV wU wL har1 hL.1 hL.2 hU.1 hU.2
   have wV := Tab.union_wf hV wU wL
   obtain ⟨wN, hNh⟩ := cataStep_N_holds hH wH wV hY hN
-  obtain ⟨wT, hTh⟩ := cataStep_T_holds wN wW hkk hme hky hT
+  obtain ⟨wT, hTh⟩ := cataStep_T_holds wN wW hkk hme hT
   have tr : ∀ {r r' : _} (cs : List B.El), r = r' → ∀ (h1 : cs.length = F.Sh.2 r) (h2 : cs.length = F.Sh.2 r'),
       F.join r cs h1 = F.join r' cs h2 := by
     intro r r' cs e; subst e; intros; rfl
@@ -1378,6 +1376,7 @@ theorem Tab.cataRelStep_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up
   obtain ⟨p0, hp0, pp, hpp, ix, hix, ms, hms, sl, hsl, hT⟩ := hT
   cases Except.ok.inj hp0
   obtain ⟨⟨K1, o1⟩, ⟨kk1, hkk1, o1', hm1, hw1⟩, hT⟩ := hT
+  have hw1 := whereArr_ok hw1
   have hK1 : K1 = 0 := Decidable.byContradiction fun hne => by
     simp [hne, Except.bind] at hT
     repeat' (first | cases hT | split at hT)
@@ -1385,18 +1384,20 @@ theorem Tab.cataRelStep_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up
   simp only [Except.bind_eq_ok'] at hT
   obtain ⟨u, hu, Sl, hSl, hT⟩ := hT
   obtain ⟨r0, ⟨kk0, hkk0, o0', hm0, hw0⟩, hT⟩ := hT
-  obtain ⟨z, hz, none0, hnone0, kl, hkl, gl, hgl, RL, hRL, hT⟩ := hT
+  obtain ⟨z, hz, none0, hnone0, gl, hgl, RL, hRL, hT⟩ := hT
   obtain ⟨ru, ⟨kk1', hkk1', o1'', hm1', hw1'⟩, hT⟩ := hT
-  obtain ⟨g, hg, kc, hkc, ck, hck, ku, hku, kck, hkck, P, hP, hT⟩ := hT
-  obtain ⟨nl, pl⟩ := r0
-  obtain ⟨nu, pu⟩ := ru
+  obtain ⟨g, hg, kc, hkc, kck, hkck, P, hP, hT⟩ := hT
+  obtain ⟨nl, kl⟩ := r0
+  obtain ⟨nu, ku⟩ := ru
+  have hw0 := whereArr_ok hw0; have hw1' := whereArr_ok hw1'; have hck := colArr_ok hkck
   dsimp only at *
   have hpP : F.places + P.n.toNat < 2 ^ 63 := Decidable.byContradiction fun hne => by
     rw [if_pos (Nat.not_lt.1 hne)] at hT
     simp [Except.bind] at hT
   rw [if_neg (Nat.not_le.2 hpP)] at hT
   simp only [Except.bind_eq_ok'] at hT
-  obtain ⟨u2, hu2, gu, hgu, RU, hRU, V, hV, Y, hY, N, hN, kk, hkk, e, hme, ky, hky, hT⟩ := hT
+  obtain ⟨u2, hu2, gu, hgu, RU, hRU, V, hV, Y, hY, N, hN, kk, hkk, ky, hky, hT⟩ := hT
+  have hme := colArr_ok hky
   have haT : a.toNat + c.toNat ≤ L.T.toNat := by omega
   obtain ⟨hmn, hw64, hlt⟩ := cata_ar_facts hSl hpp hix hms hc hn hnm haT har
   have hSl' := Tab.levelShapes_wf hSl hSw
@@ -1406,11 +1407,11 @@ theorem Tab.cataRelStep_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up
   have wR : Tab.WF (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) :=
     ⟨by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn], by simp [Vals.WF, ValsB.WFOn, ColB.OwnedOn]⟩
   have hPn := Tab.comp_n_lt hP wR wW
-  have wU := cataStep_wU wW hSl' hlt hw64 hmn hkk1' hm1' hw1' hsln (fun r : Fin c.toNat => sOf (a.toNat + r.1)) hslw hg hkc hck hku
-    hkck hP hgu hRU hpP h64
+  have wU := cataStep_wU wW hSl' hlt hw64 hmn hkk1' hm1' hw1' hsln (fun r : Fin c.toNat => sOf (a.toNat + r.1)) hslw hg hkc hck
+    hP hgu hRU hpP h64
   have wV := Tab.union_wf hV wU wL
   have hK : Known.WF ({ dom := some ⟨V.n, V.val⟩ } : Known (F.app fun _ => B) B) := ⟨by exact wV.2, trivial, trivial⟩
-  exact (cataStep_T_holds (Tab.comp_wf hN wV (Rel.Wf.runE wH hK hY)) wW hkk hme hky hT).1
+  exact (cataStep_T_holds (Tab.comp_wf hN wV (Rel.Wf.runE wH hK hY)) wW hkk hme hT).1
 /-- **The round of level `l`** at the state level: `cataStepDen` at the bounds of `L.bounds l`, `ri` the payload row of a
 sorted node and `sOf` its side word (`L.row`, `L.s`); a level past the last has no round. -/
 def levelStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols false F m) (L : Levels)

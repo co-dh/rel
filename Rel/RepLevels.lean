@@ -437,77 +437,30 @@ theorem Tab.levels_unfold {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64
       kseen T [(.atom .i64, dv)] = .ok (k, gw, f) ∧ kgather T p T r = .ok r' ∧ Lang.PF.nX S = .ok nx ∧
       kgather T r' m nx = .ok c ∧ colPrefix .add T c = .ok P ∧ colMap .sub T P c = .ok e ∧
       kgather k.toUSize f T e = .ok h1 ∧ kgather T gw k.toUSize h1 = .ok h2 ∧ colMap .sub T e h2 = .ok s ∧
-      L = ⟨T, r', k, gw, f, c, s⟩ := by
+      ∃ hf : Enc.WF .i64 k.toUSize f ∧ hasNul f = false, L = ⟨T, r', k, gw, ⟨f, hf⟩, c, s⟩ := by
   unfold Tab.levels at h
   simp only [bind, Except.bind_eq_ok', pure, Except.pure] at h
   obtain ⟨w, hw, ⟨T, G, u⟩, hex, b, hgb, r, hr, dr, hdr, db, hdb, dn, hdn, ⟨vs, p⟩, ha, h⟩ := h
   rcases vs with _ | ⟨dv, _ | ⟨dv2, vs⟩⟩
   · cases h
-  · simp only [Except.bind_eq_ok'] at h
-    obtain ⟨⟨k, gw, f⟩, hk, r', hr', nx, hnx, c, hc, P, hP, e, he, h1, h1h, h2, h2h, s, hs, y, -, h⟩ := h
+  · dsimp only at h
+    split at h
+    · cases h
+    rename_i k gw f hk
+    simp only [Except.bind_eq_ok'] at h
+    obtain ⟨r', hr', nx, hnx, c, hc, P, hP, e, he, h1, h1h, h2, h2h, s, hs, h⟩ := h
     simp only [Except.ok.injEq] at h
     exact ⟨w, G, u, b, r, dr, db, dn, nx, T, dv, p, k, gw, f, r', c, P, e, h1, h2, s, hw, hex, hgb, hr, hdr, hdb, hdn,
-      ha, hk, hr', hnx, hc, hP, he, h1h, h2h, hs, h.symm⟩
+      ha, hk, hr', hnx, hc, hP, he, h1h, h2h, hs, _, h.symm⟩
   · cases h
 
-/-- `Tab.levels` checks `first` as a column, so `Levels.bounds` can read it. -/
+/-- `Tab.levels`' `first` is a column every kernel reads (`kseen_first`), so `Levels.bounds` can read it. -/
 theorem Tab.levels_first {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m}
     {S : Lang.PF.Cols false F m} {L : Levels} (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
-    (∃ y, L.firstA = .ok y) ∧ Enc.Valid L.nlev.toUSize L.first := by
-  unfold Tab.levels at h
-  simp only [bind, Except.bind_eq_ok', pure, Except.pure] at h
-  obtain ⟨w, hw, ⟨T, G, u⟩, hex, b, hgb, r, hr, dr, hdr, db, hdb, dn, hdn, ⟨vs, p⟩, ha, h⟩ := h
-  rcases vs with _ | ⟨dv, _ | ⟨dv2, vs⟩⟩
-  · cases h
-  · simp only [Except.bind_eq_ok'] at h
-    obtain ⟨⟨k, gw, f⟩, hk, r', hr', nx, hnx, c, hc, P, hP, e, he, h1, h1h, h2, h2h, s, hs, y, hy, h⟩ := h
-    simp only [Except.ok.injEq] at h
-    subst h
-    obtain ⟨hk1, -, hf⟩ := kseen_ok hk
-    refine ⟨⟨y, hy⟩, ?_⟩
-    change Enc.Valid k.toUSize f
-    rw [hf]
-    refine (wordsFoR_closed _ ?_).1
-    have hkT : k ≤ T.toNat := by rw [hk1]; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
-    have := T.toNat_lt_size
-    rw [List.size_toArray, List.length_map, ← hk1]
-    exact USize.toNat_ofNat_of_lt' (by omega)
-  · cases h
-
-/-- `Lang.PF.nX`'s words hold no null (`nX_spec` states their values, this their plainness: `colMap` of null-free columns
-by `add`/`sub`/`mul`, a constant, or `kscan .null` whose output has none). -/
-theorem Lang.PF.nX_nul : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (c : Lang.PF.Cols o F n) → {e : Enc} →
-    Lang.PF.nX c = .ok e → hasNul e = false
-  | _, _, .one, n, _, e, h => (colConst_plain h).2
-  | _, _, .const _, n, _, e, h => (colConst_plain h).2
-  | _, _, .X _, n, _, e, h => (colConst_plain h).2
-  | _, _, .prod f g _, n, x, e, h => by
-    simp only [Lang.PF.nX, bind, Except.bind_eq_ok'] at h
-    obtain ⟨a, ha, b, hb, h⟩ := h
-    have na := Lang.PF.nX_nul x.1 ha
-    have nb := Lang.PF.nX_nul x.2 hb
-    exact (colMap_closed (by lockstep) h).2.2
-  | _, _, .sum f g _, n, s, e, h => by
-    rcases hv : scView _ s with ⟨hh, x⟩ | ⟨hh, tag, x, y⟩
-    · cases f with
-      | X _ =>
-        simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok', pure, Except.pure] at h
-        obtain ⟨r, hr, hre⟩ := h
-        cases hre
-        exact (kscan_closed (by simp [kscanStream]) (Or.inl (by decide)) hr).2.2
-      | one | const _ =>
-        simp only [Lang.PF.nX, hv] at h
-        exact (colConst_plain h).2
-      | sum _ _ _ => exact nomatch (Obj.band_some hh).1
-      | prod _ _ _ => exact nomatch (Obj.band_some hh).1
-    · simp only [Lang.PF.nX, hv, bind, Except.bind_eq_ok'] at h
-      obtain ⟨a, ha, w, hw, d₀, hd₀, d, hd, m, hm, h⟩ := h
-      have na := Lang.PF.nX_nul x ha
-      have nb := Lang.PF.nX_nul y hd₀
-      have nw : hasNul w = false := (colMap_closed (by lockstep) hw (Or.inl (by decide))).2.2
-      have nd : hasNul d = false := (colMap_closed (by lockstep) hd).2.2
-      have nm : hasNul m = false := (colMap_closed (by lockstep) hm).2.2
-      exact (colMap_closed (by lockstep) h).2.2
+    Enc.Valid L.nlev.toUSize L.first.enc := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, -, -, -, -, -, -, -, -, hk, -, -, -, -, -, -,
+    -, -, _, rfl⟩ := Tab.levels_unfold h
+  exact (kseen_first hk).1
 
 /-- The count of `X` places of payload row `j` of a `fix F` side `S` (`nX_spec`'s words, as a natural; `0` past the rows). -/
 def Lang.PF.arAt {F : Lang.PF Obj true} {m : USize} (S : Lang.PF.Cols false F m) (j : Nat) : Nat :=
@@ -536,7 +489,7 @@ theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F :
     ∃ (g Fs : List Nat), g.Perm (List.range xs.length) ∧ L.T.toNat = xs.length ∧
       (∀ k, levelOf xs k = ((List.range xs.length).filter fun q => (xs.getD (g.getD q 0) (0, 0)).1 == k).map (g.getD · 0)) ∧
       (∀ a b, a ≤ b → b < xs.length → (xs.getD (g.getD a 0) (0, 0)).1 ≤ (xs.getD (g.getD b 0) (0, 0)).1) ∧
-      L.nlev = Fs.length ∧ (∀ j (hj : j < Fs.length), (raw .i64 L.nlev.toUSize L.first)[j]?.getD 0 = Fs[j].toUInt64) ∧
+      L.nlev = Fs.length ∧ (∀ j (hj : j < Fs.length), (raw .i64 L.nlev.toUSize L.first.enc)[j]?.getD 0 = Fs[j].toUInt64) ∧
       (∀ j (hj : j < Fs.length), Fs[j] < xs.length ∧ (xs.getD (g.getD Fs[j] 0) (0, 0)).1 = j ∧
         ∀ q < Fs[j], (xs.getD (g.getD q 0) (0, 0)).1 ≠ j) ∧
       (∀ q < xs.length, (xs.getD (g.getD q 0) (0, 0)).1 < Fs.length) ∧
@@ -549,14 +502,14 @@ theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F :
             ((List.range (q - Fs[(xs.getD (g.getD q 0) (0, 0)).1])).map fun i =>
               (xs.getD (g.getD (Fs[(xs.getD (g.getD q 0) (0, 0)).1] + i) 0) (0, 0)).2).sum.toUInt64 := by
   obtain ⟨w, G, u, b, r, dr, db, dn, nx, T, dv, p, k, gw, f, r', c, P, e, h1, h2, s, hw, hex, hgb, hr, hdr, hdb, hdn',
-    ha, hk, hr', hnS, hc, hP, he, h1h, h2h, hs', rfl⟩ := Tab.levels_unfold h
+    ha, hk, hr', hnS, hc, hP, he, h1h, h2h, hs', _, rfl⟩ := Tab.levels_unfold h
   obtain ⟨hTn, hpro⟩ := levels_prologue hn63 hm63 hse hb hs hw hex hgb hr hdr hdb hdn'
   have hTx : T.toNat = xs.length := by rw [hTn, hlen]
   have hT63 : T.toNat < 2 ^ 63 := by rw [hTn, cellNodes_length]; exact hs
   have hnb : hasNul b = false := kgather_nul hgb lo.plain
   have hnu : hasNul u = false := expand_plain hex
   have hrn : hasNul r = false := (colMap_closed (by lockstep) hr).2.2
-  have hnn : hasNul nx = false := Lang.PF.nX_nul S hnS
+  have hnn : hasNul nx = false := (Lang.PF.nX_closed S hnS).2
   have hd : ∀ t < T.toNat, (raw .i64 T dn)[t]?.getD 0 = ((xs.getD t (0, 0)).1).toUInt64 := fun t ht => by
     obtain ⟨-, -, -, h4⟩ := hpro t ht
     rw [h4]; exact (hdn t (by omega)).2
@@ -1005,7 +958,7 @@ theorem levels_wf {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang.
     ∃ (g Fs : List Nat), g.Perm (List.range xs.length) ∧ L.T.toNat = xs.length ∧
       (∀ k, levelOf xs k = ((List.range xs.length).filter fun q => (xs.getD (g.getD q 0) (0, 0)).1 == k).map (g.getD · 0)) ∧
       (∀ a b, a ≤ b → b < xs.length → (xs.getD (g.getD a 0) (0, 0)).1 ≤ (xs.getD (g.getD b 0) (0, 0)).1) ∧
-      L.nlev = Fs.length ∧ (∀ j (hj : j < Fs.length), (raw .i64 L.nlev.toUSize L.first)[j]?.getD 0 = Fs[j].toUInt64) ∧
+      L.nlev = Fs.length ∧ (∀ j (hj : j < Fs.length), (raw .i64 L.nlev.toUSize L.first.enc)[j]?.getD 0 = Fs[j].toUInt64) ∧
       (∀ j (hj : j < Fs.length), Fs[j] < xs.length ∧ (xs.getD (g.getD Fs[j] 0) (0, 0)).1 = j ∧
         ∀ q < Fs[j], (xs.getD (g.getD q 0) (0, 0)).1 ≠ j) ∧
       (∀ q < xs.length, (xs.getD (g.getD q 0) (0, 0)).1 < Fs.length) ∧
