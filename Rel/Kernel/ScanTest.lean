@@ -477,15 +477,17 @@ private def rd (m : USize) (r : Except String (Enc × Option UInt64)) : String :
 #guard rd 4 (kscan .min false .i64 .i64 4 kseg (ks 4 [Coc.encode 8 (Column.packIds 64 4 fun _ => 9), kn5]) [] [] false) = "[5, 2, 7, 3] (some 3) true"
 #guard rd 2 (kscan .min false .i64 .i64 4 kseg (ks 4 [Coc.encode 8 (Column.packIds 64 4 fun _ => 9), kn5]) [] [] true) = "[2, 3] (some 3) true"
 
--- A chain reads a narrow element zero-extended (`Enc.raw`), though its block minimum is the signed `-1`: on the `i32`
--- column `-1 0 -1 0`, `x + 1`, `2 * x`, `0 < x` and `min 0 x` as a `pre` and a `post` chain
-private def kneg : List UInt64 := [0xffffffff, 0, 0xffffffff, 0]
-private def knegChains : List ((Op × UInt64) × List UInt64) := [((.add, 1), [0x100000000, 1, 0x100000000, 1]),
-  ((.mul, 2), [0x1fffffffe, 0, 0x1fffffffe, 0]), ((.lt, 0), [1, 0, 1, 0]), ((.min, 0), [0, 0, 0, 0])]
-example : knegChains.all (fun (p, r) => (chainAll [p] kneg.toArray).toOption.map (·.toList) == some r) := by decide
-#guard knegChains.all fun (p, r) =>
-  let es := ks 4 [Coc.encode 4 (Column.packIds 32 4 fun i => (kneg[i]?.getD 0).toNat)]
-  kread (kscan .first false .i32 .i64 4 none es [p]) == r && kread (kscan .first false .i32 .i64 4 none es [] [p]) == r
+-- A chain reads a narrow element zero-extended (`Enc.raw`), not as the signed `-1`: on the column `-1 0 -1 0` at each
+-- narrow signed type, `x + 1`, `2 * x`, `0 < x` and `min 0 x` as a `pre` and a `post` chain (`m` is `2 ^ (8 * w)`)
+private def kneg (m : UInt64) : List UInt64 := [m - 1, 0, m - 1, 0]
+private def knegChains (m : UInt64) : List ((Op × UInt64) × List UInt64) := [((.add, 1), [m, 1, m, 1]),
+  ((.mul, 2), [2 * m - 2, 0, 2 * m - 2, 0]), ((.lt, 0), [1, 0, 1, 0]), ((.min, 0), [0, 0, 0, 0])]
+example : [0x100, 0x10000, 0x100000000].all (fun m => (knegChains m).all fun (p, r) =>
+    (chainAll [p] (kneg m).toArray).toOption.map (·.toList) == some r) := by decide
+#guard [(QAtomicType.i8, 1, (0x100 : UInt64)), (.i16, 2, 0x10000), (.i32, 4, 0x100000000)].all fun (s, w, m) =>
+  let es := ks 4 [Coc.encode w.toUSize (Column.packIds (8 * w) 4 fun i => ((kneg m)[i]?.getD 0).toNat)]
+  (knegChains m).all fun (p, r) =>
+    kread (kscan .first false s .i64 4 none es [p]) == r && kread (kscan .first false s .i64 4 none es [] [p]) == r
 
 end Rel.Kernel
 
