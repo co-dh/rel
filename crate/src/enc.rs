@@ -94,19 +94,21 @@ pub fn is_nul(nul: &[u8], i: usize) -> bool { nul.get(i >> 3).is_some_and(|b| b 
 /// Lean `Coc.nulBlock`, the null branch of the writer's block step `Coc.planBlock`: block `m.b`'s `nb` elements `x`
 /// (rows `lo ..`), some null. Its values are the rows not null less `i64::MIN`, which a nullable column reads as null;
 /// the base is the least value less one (0 with no value), so every residual is at least 1 and the null is residual 0, the
-/// width `width_for(max - base)`, flagged (`coc::NUL_FLAG`).
-pub fn nul_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, nul: &[u8], lo: usize) {
-    fn go<T: Elt>(m: &mut EncMeta, x: &[u8], nb: usize, nul: &[u8], lo: usize) {
-        let (mut mn, mut mx, mut s, mut any) = (0i64, 0i64, 0i64, false);
+/// width `width_for(max - base)`, flagged (`coc::NUL_FLAG`). Answers whether a row not null holds `i64::MIN`.
+pub fn nul_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, nul: &[u8], lo: usize) -> bool {
+    fn go<T: Elt>(m: &mut EncMeta, x: &[u8], nb: usize, nul: &[u8], lo: usize) -> bool {
+        let (mut mn, mut mx, mut s, mut any, mut min) = (0i64, 0i64, 0i64, false, false);
         for (i, v) in elts::<T>(x, "coc_enc_nul_meta")[..nb].iter().enumerate() {
             let k = v.i();
-            if is_nul(nul, lo + i) || k == i64::MIN { continue }
+            if is_nul(nul, lo + i) { continue }
+            if k == i64::MIN { min = true; continue }
             if any { (mn, mx) = (mn.min(k), mx.max(k)) } else { (mn, mx, any) = (k, k, true) }
             s = s.wrapping_add(k);
         }
         let f = if any { mn - 1 } else { 0 };
         let d = crate::bits::width_for((mx as u64).wrapping_sub(f as u64));
         (*m.base, *m.maxv, *m.bsum, *m.width) = (f, mx, s, d | crate::coc::NUL_FLAG);
+        min
     }
     crate::by_width!(int width, go(m, x, nb, nul, lo))
 }
@@ -259,26 +261,48 @@ pub fn bits_blk<'b>(m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'
 /// column's, which the writer's own step would choose for the same elements. Else the
 /// writer's own steps, reading `x`, rows `lo ..` null where `nul` says (Lean `Coc.planBlock`): a block holding a null is
 /// `nul_meta`'s, any other `for_meta`'s.
+///
+/// With `check`, a block holding `i64::MIN` in a row not null is refused: answers the first such row and packs nothing.
+/// Outside a flagged block the test is the block's base, its minimum in the writer's form, against `i64::MIN`.
 pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'b>>, x: impl FnOnce() -> &'a [u8],
-                        nb: usize, width: usize, nul: &[u8], lo: usize) {
+                        nb: usize, width: usize, nul: &[u8], lo: usize, check: bool) -> Option<usize> {
+    // searched only once the block is suspect, so a clean block is not read again
+    let min_row = |x: &[u8]| elts::<i64>(x, "coc_enc_min_row")[..nb].iter().enumerate().position(|(i, &v)| v == i64::MIN && !is_nul(nul, lo + i)).map(|i| lo + i);
     // only the rows `nul` has bits for: a column with no null (`nul` empty) tests no row, where testing each cost a
     // pass over every block of every written column
     let has_nul = (lo..(lo + nb).min(nul.len() * 8)).any(|i| is_nul(nul, i));
     if !has_nul {
-        if let Some(v) = mv.konst(m.b) { #[cfg(test)] KONST.fetch_add(1, core::sync::atomic::Ordering::Relaxed); konst_meta(m, v, nb, width); return }
-        if let Some((c, pb, delta)) = mv.shift(m.b) { #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed); move_meta(m, &c, pb, nb, delta); let Some(mut k) = pack(true) else { return }; return move_pack(&mut k, &c, pb) }
+        if let Some(v) = mv.konst(m.b) {
+            #[cfg(test)] KONST.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+            konst_meta(m, v, nb, width);
+            return (check && *m.base == i64::MIN).then_some(lo);
+        }
+        if let Some((c, pb, delta)) = mv.shift(m.b) {
+            #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+            move_meta(m, &c, pb, nb, delta);
+            if check && *m.base == i64::MIN && let Some(i) = min_row(x()) { return Some(i) }
+            if let Some(mut k) = pack(true) { move_pack(&mut k, &c, pb) }
+            return None;
+        }
         if nb <= (1usize << crate::DEFAULT_LG) {
             let mut w64 = [0u64; (1usize << crate::DEFAULT_LG) / 64];
             if mv.bits(m.b, lo, nb, &mut w64) {
                 #[cfg(test)] BITS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-                return bits_blk(m, pack, &w64, nb, width);
+                bits_blk(m, pack, &w64, nb, width);
+                return None;
             }
         }
     }
     let x = x();
-    if has_nul { nul_meta(m, x, width, nb, nul, lo); let Some(mut k) = pack(false) else { return }; return nul_pack(&mut k, x, width, nul, lo) }
+    if has_nul {
+        if nul_meta(m, x, width, nb, nul, lo) && check { return min_row(x) }
+        if let Some(mut k) = pack(false) { nul_pack(&mut k, x, width, nul, lo) }
+        return None;
+    }
     for_meta(m, x, width, nb);
-    let Some(mut k) = pack(false) else { return }; for_pack(&mut k, x, width)
+    if check && *m.base == i64::MIN { return min_row(x) }
+    if let Some(mut k) = pack(false) { for_pack(&mut k, x, width) }
+    None
 }
 
 #[cfg(test)]

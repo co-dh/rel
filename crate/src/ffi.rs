@@ -119,7 +119,7 @@ impl CEnc {
 }
 /// A block a `Sink`'s meta pass packed, kept until the layout says where it goes, so its producer runs once: its residuals.
 #[derive(Default)]
-/// `err`: the allocation the block's step could not make, which fails the pass.
+/// `err`: the allocation the block's step could not make, or the row it refused (`Sink::no_min`), which fails the pass.
 pub struct Staged { res: alloc::vec::Vec<u8>, err: Option<String> }
 /// A symbol: its bytes and length.
 #[repr(C)]
@@ -223,7 +223,7 @@ pub unsafe fn enc_free(s: *mut CEnc) {
 
 /// The writer of one answer column (coc plan §3): its grid and the encoder state its passes fill. Dropped
 /// unfinished (a size test failed), it frees what it allocated.
-pub struct Sink { pub e: CEnc, g: Grid, enc: bool, fail: AtomicUsize }
+pub struct Sink { pub e: CEnc, g: Grid, enc: bool, no_min: Option<&'static str>, fail: AtomicUsize }
 /// A pass's step: block `b` (elements `lo .. lo + nb`) of the sink `e`, with the worker's block buffer (`16 << lg` bytes).
 pub type Step<'a> = &'a (dyn Fn(*mut CEnc, usize, usize, usize, &mut [u8]) + Sync);
 /// `fail`: the most bytes a worker's buffer asked for and did not get (0: none).
@@ -261,7 +261,7 @@ impl Drop for Sink { fn drop(&mut self) { unsafe { enc_free(&mut self.e) } } }
 impl Sink {
     /// `n` elements of `width` bytes: coc.rs `coc_enc_open`.
     pub fn new(n: usize, width: usize) -> Result<Sink, String> {
-        let mut s = Sink { e: unsafe { core::mem::zeroed() }, g: Grid { n, lg: DEFAULT_LG }, enc: false, fail: AtomicUsize::new(0) };
+        let mut s = Sink { e: unsafe { core::mem::zeroed() }, g: Grid { n, lg: DEFAULT_LG }, enc: false, no_min: None, fail: AtomicUsize::new(0) };
         unsafe { qrs_coc_enc_open(&mut s.e, n, width)? }
         Ok(s)
     }
@@ -283,8 +283,12 @@ impl Sink {
         // what the residuals may come to before the size test is already failed, the metadata being fixed
         let msz = unsafe { lean::sarray_size(self.e.meta.cast()) };
         if below != usize::MAX { if below <= msz { return Ok(None) } self.e.below = below - msz }
+        let no_min = self.no_min;
+        // the size test stops the pass early, which would leave a block unchecked and answer `None`
+        assert!(!shrinks || no_min.is_none(), "qlean Sink: a no_min write ({no_min:?}) with a size test");
         if self.staged(crate::QLEAN_COST_ARITH, below, &|s, b, lo, nb, buf, st| unsafe {
-            enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo)
+            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, &mut *st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo, no_min.is_some());
+            if let (Some(i), Some(what)) = (bad, no_min) { st.err = Some(format!("{what}: row {i} holds the word 2^63, which a nullable column reads as null")) }
         })?.is_none() { return Ok(None) }
         Ok(Some(self.finish()))
     }
@@ -345,6 +349,10 @@ impl Sink {
     }
     /// The sink answering the `Enc` object rather than its `(meta, pack)` parts.
     pub fn enc(mut self) -> Sink { self.enc = true; self }
+    /// A nullable answer: `write_nul` is `Err`, naming `what` and the first row, where a row not null holds `i64::MIN`,
+    /// which the column would read as null. Not with a size test.
+    #[allow(dead_code)] // F2a's `kscan` is its first caller
+    pub fn no_min(mut self, what: &'static str) -> Sink { self.no_min = Some(what); self }
 }
 
 
@@ -353,6 +361,7 @@ impl Sink {
 mod sink_tests {
     use super::Sink;
     use crate::blocks::Blocks;
+    use crate::enc::Producer;
     use crate::lean::{self, Object};
     use crate::{coc, pod};
     // the Lean runtime's allocation entries, which `cargo test` does not link: `malloc`, and nothing is freed
@@ -388,6 +397,64 @@ mod sink_tests {
     #[test] fn new_at_a_refused_size_is_err() {
         let e = Sink::new(usize::MAX / 64, 8).err().expect("sink_tests: a size no allocator has must be refused");
         assert!(e.contains("bytes for the encoder's"), "{e}");
+    }
+    /// A `no_min("kscan")` write of `p`'s `n` rows: its parts, or its refusal.
+    fn checked(n: usize, p: &(impl Producer + ?Sized), nul: &[u8]) -> Result<[alloc::vec::Vec<u8>; 2], alloc::string::String> {
+        Sink::new(n, 8).expect("test: Sink allocation").no_min("kscan").answer_nul(p, nul).map(|o| pair(&o))
+    }
+    fn unchecked(n: usize, p: &(impl Producer + ?Sized), nul: &[u8]) -> lean::O { Sink::new(n, 8).expect("test: Sink allocation").answer_nul(p, nul).expect("test: Sink allocation") }
+    fn refused(row: usize) -> alloc::string::String { alloc::format!("kscan: row {row} holds the word 2^63, which a nullable column reads as null") }
+    // a computed block, flagged or not: the first row not null holding `i64::MIN`, of the lowest bad block
+    #[test] fn no_min_refuses_a_computed_block() {
+        let one = |x: &[i64], nul: &[u8]| checked(x.len(), &Blocks::dense(pod::bytes(x), 8), nul);
+        assert_eq!(one(&[0, i64::MIN], &[0b01]), Err(refused(1)));
+        assert_eq!(one(&[i64::MIN], &[]), Err(refused(0)));
+        // two bad blocks, the lower one unflagged and the higher one flagged, then the other way round
+        let blk = 1usize << crate::DEFAULT_LG;
+        let mut x = col(3 * blk);
+        (x[blk + 7], x[2 * blk + 3]) = (i64::MIN, i64::MIN);
+        for flagged in [2 * blk, blk] {
+            let mut nul = alloc::vec![0u8; 3 * blk / 8];
+            nul[flagged >> 3] |= 1;
+            assert_eq!(one(&x, &nul), Err(refused(blk + 7)), "null at {flagged}");
+        }
+    }
+    // `i64::MIN` under a null bit is the null's own word: the checked write answers the unchecked one's bytes
+    #[test] fn no_min_writes_the_unchecked_bytes() {
+        let mut x = col(2500);
+        (x[3], x[2000]) = (i64::MIN, i64::MIN);
+        let mut nul = [0u8; 313];
+        (nul[0], nul[250]) = (1 << 3, 1);
+        let p = Blocks::dense(pod::bytes(&x), 8);
+        assert_eq!(checked(x.len(), &p, &nul), Ok(pair(&unchecked(x.len(), &p, &nul))));
+        // a narrow type's least value is not the word
+        let y = [i16::MIN; 5];
+        let p = Blocks::dense(pod::bytes(&y), 2);
+        let o = Sink::new(5, 2).expect("test: Sink allocation").no_min("kscan").answer(&p).expect("a narrow column holds no 2^63");
+        assert_eq!(pair(&o), pair(&Sink::new(5, 2).expect("test: Sink allocation").answer(&p).expect("test: Sink allocation")));
+    }
+    // a block known constant from metadata, and a block moved from a column already holding the word
+    #[test] fn no_min_refuses_a_constant_or_moved_block() {
+        let blk = 1usize << crate::DEFAULT_LG;
+        struct Konst(i64);
+        impl Producer for Konst {
+            fn block<'s>(&'s self, _: usize, _: usize, _: usize, _: usize, _: &'s mut [u8]) -> &'s [u8] { unreachable!("a constant block is not computed") }
+            fn konst(&self, b: usize) -> Option<i64> { Some(if b == 1 { self.0 } else { 0 }) }
+        }
+        assert_eq!(checked(2 * blk, &Konst(i64::MIN), &[]), Err(refused(blk)));
+        assert_eq!(checked(2 * blk, &Konst(5), &[]), Ok(pair(&unchecked(2 * blk, &Konst(5), &[]))));
+        let mut x = col(2 * blk);
+        x[blk + 9] = i64::MIN;
+        let [m, p] = pair(&unchecked(x.len(), &Blocks::dense(pod::bytes(&x), 8), &[]));
+        let c = coc::view(&m, &p, x.len()).unwrap_or_else(|e| panic!("sink_tests: the sink's own column does not view: {e}"));
+        let take = |b: usize| Some((c, b));
+        let fill = |o: &mut [i64], lo: usize| o.copy_from_slice(&x[lo..lo + o.len()]);
+        assert_eq!(checked(x.len(), &crate::enc::Moving { f: fill, t: &take }, &[]), Err(refused(blk + 9)));
+        let clean = |b: usize| (b == 0).then_some((c, b));
+        let y = col(2 * blk);
+        let fill = |o: &mut [i64], lo: usize| o.copy_from_slice(&y[lo..lo + o.len()]);
+        let mv = crate::enc::Moving { f: fill, t: &clean };
+        assert_eq!(checked(y.len(), &mv, &[]), Ok(pair(&unchecked(y.len(), &mv, &[]))));
     }
     // the size test answers exactly where the full encoding is not below the dense bytes
     #[test] fn shrinks() {
