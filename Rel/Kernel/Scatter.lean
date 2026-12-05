@@ -69,6 +69,13 @@ where `Column.bitAt nul i` (its word then unread); empty, the default, for a col
   -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
   Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul
 
+/-- `wordsFoR` of a nullable column: the first row not null holding the word 2^63, which the column would read as null,
+is the error, naming `what`. -/
+def wordsOpt (what : String) (ws : Array UInt64) (nul : ByteArray) : Except String Enc :=
+  match (List.range ws.size).find? fun i => !Column.bitAt nul i && ws[i]?.getD 0 == 0x8000000000000000 with
+  | some i => throw s!"{what}: row {i} holds the word 2^63, which a nullable column reads as null"
+  | none => pure (wordsFoR ws nul)
+
 /-- The flag words `ns` (`foRNuls`' form) as `wordsFoR`'s null bitmap, one bit a row, set where the flag is not `0`:
 `packOf`, the one bit packer, so `bitAt_packOf` reads it back. -/
 def nulMap (ns : Array UInt64) : ByteArray := packOf ns.size fun i => ns[i]?.getD 0 != 0

@@ -354,7 +354,7 @@ impl<'a> Col<'a> {
     }
     /// The FoR column behind block `b` of the writer's grid where its metadata are its rows' words read as `i64`: 8
     /// bytes, or a block whose minimum is at least 0, where zero- and sign-extension agree. `[base, maxv]` bounds
-    /// every element of the block, patches included (`Coc.blockOf`); under a mask, only where `maxv` is within it.
+    /// every element of the block (`Coc.blockOf`); under a mask, only where `maxv` is within it.
     /// Null-flagged blocks are excluded so metadata fast paths never skip a null test.
     fn coc(&self, b: usize) -> Option<Coc<'a>> {
         match *self {
@@ -721,14 +721,14 @@ impl Scan<'_> {
     }
 }
 
-/// Whole-column shift with no patches shares the source `pack` via `lean::B::to_owned` instead of copying (P9).
+/// Whole-column shift shares the source `pack` via `lean::B::to_owned` instead of copying (P9).
 #[cfg(test)]
 static SHARED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
-/// Try to answer a whole-column unpatched shift by allocating new metadata and sharing `src_e.field(1)` (`pack`).
+/// Try to answer a whole-column shift by allocating new metadata and sharing `src_e.field(1)` (`pack`).
 fn try_share_shift<'a>(
     r: &Scan<'a>, es: &[(usize, B<'a>)], post: &[(u8, u64)],
-    n: usize, low: u64, cut: u64, last: usize, has_nul: bool, stream: bool,
+    n: usize, low: u64, cut: u64, last: usize, has_nul: bool, stream: bool, no_min: bool,
 ) -> Option<(O, Option<u64>)> {
     if n == 0 || low != !0 || has_nul || stream { return None }
     let grid = Grid { n, lg: crate::DEFAULT_LG };
@@ -736,7 +736,7 @@ fn try_share_shift<'a>(
     let (which, c, _) = r.shift_src(0, post)?;
     let src_e = es.get(which)?.1;
     if src_e.tag() != tag::FOR { return None }
-    if c.exc.is_some() || c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
+    if c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
         return None;
     }
     let mut deltas = Vec::with_capacity(nblk);
@@ -745,6 +745,8 @@ fn try_share_shift<'a>(
         let (w_b, _, d_b) = r.shift_src(b, post)?;
         if w_b != which || !crate::enc::shiftable(&c, b, b, n, 8, d_b) { return None }
         if c.meta.w(b) > 64 || c.meta.off[b] != cur_off { return None }
+        // a block whose minimum is the word goes to the `Sink`, which names the row
+        if no_min && c.meta.base[b].wrapping_add(d_b) == i64::MIN { return None }
         cur_off += (BLK * c.meta.w(b) as usize / 8) as u64;
         deltas.push(d_b);
     }
@@ -782,7 +784,8 @@ fn try_share_shift<'a>(
 /// Under `rev` the blocks are walked backwards and each block's rows from its end: no column is reversed in memory.
 /// The fold result is the row the fold visits last (row `n - 1`, row 0 under `rev`), taken from the block the writer
 /// fills and cut to `t`'s width as `Enc.raw t` reads it back; `None` at `n = 0`, where no row is visited.
-pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, es: &[(usize, B<'a>)], pre: &'a [(u8, u64)], post: &[(u8, u64)], ends: bool)
+/// `no_min`: the answer is nullable, so a row not null holding the word 2^63 is the error (`Sink::no_min`).
+pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, es: &[(usize, B<'a>)], pre: &'a [(u8, u64)], post: &[(u8, u64)], ends: bool, no_min: bool)
     -> Result<(O, Option<u64>), String> {
     if n != 0 && (reads_divisor(op) && es.len() > 1 || pre.iter().chain(post).any(|&(o, c)| step_fails(o, c))) { return Err("kscan: the op is rdiv or rmod, or a chain step fails at some word (div, mod, or rdiv/rmod by 0)".into()) }
     let g = seg.map(|e| raw_all(QT_BOOLEAN, n, e)).transpose()?;
@@ -817,9 +820,10 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
     let has_nul = !nul.is_empty() || r.fill.is_some();
     // `ends` with every row its own segment keeps every row, so it is the plain scan
     let ends = ends && r.seg.is_some();
-    if !ends && let Some(ans) = try_share_shift(r, es, post, n, low, cut, last, has_nul, stream) {
+    if !ends && let Some(ans) = try_share_shift(r, es, post, n, low, cut, last, has_nul, stream, no_min) {
         return Ok(ans);
     }
+    let sink = |m: usize| Sink::new(m, 8).map(|s| if no_min { s.enc().no_min("kscan") } else { s.enc() });
     struct ScanProd<'a, 'b> {
         r: &'b Scan<'a>,
         post: &'b [(u8, u64)],
@@ -917,10 +921,10 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
                 if lo + i == last { fin.store(o[i] & cut, core::sync::atomic::Ordering::Relaxed) }
             }
         }
-        let e = Sink::new(words.len(), 8)?.enc().answer_nul(&Blocks::dense(pod::bytes(&words), 8), &nb_bits)?;
+        let e = sink(words.len())?.answer_nul(&Blocks::dense(pod::bytes(&words), 8), &nb_bits)?;
         return Ok((e, (n > 0).then(|| fin.load(core::sync::atomic::Ordering::Relaxed))));
     }
-    let e =Sink::new(n, 8)?.enc().answer_nul(&prod, &nul)?;
+    let e = sink(n)?.answer_nul(&prod, &nul)?;
     // every row is written, so at `n > 0` the block holding `last` stored it
     Ok((e, (n > 0).then(|| fin.load(core::sync::atomic::Ordering::Relaxed))))
 }
@@ -951,7 +955,7 @@ mod kscan_tests {
         let b = o.borrow();
         (0..2).map(|i| b.field(i).bytes().to_vec()).collect()
     }
-    /// A column of `n` words: a smooth run, an outlier every 97th row (a patch), negatives, a null every 301st, `0n`
+    /// A column of `n` words: a smooth run, an outlier every 97th row, negatives, a null every 301st, `0n`
     /// every 211th.
     fn column(n: usize, k: u64) -> Vec<u64> {
         (0..n as u64).map(|i| match i % 301 { 7 => i64::MIN as u64, _ if i % 211 == 11 => 0xfff8_0000_0000_0000, _ if i % 97 == 5 => i.wrapping_mul(1_000_003 * k), _ => (1000 + (i * 7919 * k) % 8000).wrapping_sub(3000) }).collect()
@@ -975,20 +979,25 @@ mod kscan_tests {
         let xs: Vec<Vec<u64>> = es.iter().skip(1).map(|e| chained(pre, &e.1)).collect();
         // `kscanStream`: `first` over several sources reads them as one column, whose rows must be the `n`
         let stream = op == 18 && pre.is_empty() && post.is_empty() && es.len() > 1;
-        let model = |ends: bool| match es.first() {
+        let model = |ends: bool, no_min: bool| match es.first() {
             None => Err("kscan: es is empty; its first column is the seed".into()),
             Some(_) if stream && es.iter().map(|e| e.1.len()).sum::<usize>() != n => Err(format!("kscan: the sources do not hold n = {n} rows in all")),
             Some(sd) => rows(op, rev, seg, &chained(pre, &if stream { es.iter().flat_map(|e| e.1.clone()).collect() } else { sd.1.clone() }), if stream { &[] } else { &xs }).map(|r| chained(post, &r)).map_err(String::from).and_then(|r| match qtype_width(t) {
                 None => Err("kscan: the answer type has no fixed width".into()),
-                Some(w) => { let ws: Vec<u64> = r.iter().map(|v| if t == QT_BOOLEAN { v & 1 } else { *v }).collect(); let fin = if rev { ws.first() } else { ws.last() }.map(|v| if w < 8 { v & ((1 << (8 * w)) - 1) } else { *v }); let m = ws.len(); let ws: Vec<u64> = if ends && g.is_some() { (0..m).filter(|&i| if rev { i == 0 || seg[i - 1] & 1 == 1 } else { i + 1 == m || seg[i + 1] & 1 == 1 }).map(|i| ws[i]).collect() } else { ws }; Ok((parts(&enc_for(&ws, 8)), fin)) }
+                Some(w) => { let ws: Vec<u64> = r.iter().map(|v| if t == QT_BOOLEAN { v & 1 } else { *v }).collect(); let fin = if rev { ws.first() } else { ws.last() }.map(|v| if w < 8 { v & ((1 << (8 * w)) - 1) } else { *v }); let m = ws.len(); let ws: Vec<u64> = if ends && g.is_some() { (0..m).filter(|&i| if rev { i == 0 || seg[i - 1] & 1 == 1 } else { i + 1 == m || seg[i + 1] & 1 == 1 }).map(|i| ws[i]).collect() } else { ws };
+                    // `wordsOpt`; no row is null here, every source being unflagged
+                    match ws.iter().position(|&v| no_min && v == 1 << 63) {
+                        Some(i) => Err(format!("kscan: row {i} holds the word 2^63, which a nullable column reads as null")),
+                        None => Ok((parts(&enc_for(&ws, 8)), fin)),
+                    } }
             }),
         };
         let bs: Vec<(usize, B)> = es.iter().map(|e| (e.1.len(), e.0.borrow())).collect();
-        for ends in [false, true] {
-            assert_eq!(kscan(op, rev, s, t, n, g.map(|g| g.borrow()), &bs, pre, post, ends).map(|(o, v)| (parts(&o), v)), model(ends), "op {op} rev {rev} s {s} t {t} n {n} ends {ends}");
+        for (ends, no_min) in [(false, false), (true, false), (false, true), (true, true)] {
+            assert_eq!(kscan(op, rev, s, t, n, g.map(|g| g.borrow()), &bs, pre, post, ends, no_min).map(|(o, v)| (parts(&o), v)), model(ends, no_min), "op {op} rev {rev} s {s} t {t} n {n} ends {ends} no_min {no_min}");
         }
     }
-    // every shape (map, scan, segmented, fill) and op against the row model, over FoR columns with patches and nulls at
+    // every shape (map, scan, segmented, fill) and op against the row model, over FoR columns with outliers and nulls at
     // each width, a dense column cut short, and a constant seed (the compare kernel's path) beside a varying one
     #[test] fn kscan_agrees_with_its_rows() {
         for n in [0usize, 1, 1000, 1024, 2500] {
@@ -1079,7 +1088,7 @@ mod kscan_tests {
                         // a carried null's word is what its flag hides, the encoder reading none
                         let want = enc_nul(&w2, &f2);
                         let g = enc_bits(&sg);
-                        let got = kscan(18, rev, 6, 6, n, Some(g.borrow()), &[(na, a.borrow()), (nb, b.borrow())], &[], &[], false).expect("kscan stream");
+                        let got = kscan(18, rev, 6, 6, n, Some(g.borrow()), &[(na, a.borrow()), (nb, b.borrow())], &[], &[], false, false).expect("kscan stream");
                         assert_eq!(parts(&got.0), parts(&want), "stream na {na} nb {nb} rev {rev}");
                         assert_eq!(got.1, if rev { w2.first() } else { w2.last() }.copied(), "stream fold result na {na} nb {nb} rev {rev}");
                     }
@@ -1089,8 +1098,8 @@ mod kscan_tests {
         let (x, f) = (vec![5u64; 4], vec![0u64, 0, 1, 0]);
         let a = enc_nul(&x, &f);
         let e = Err("kscan: row 2 is null, and a null names no row".to_string());
-        assert_eq!(kscan(0, false, 6, 6, 4, None, &[(4, a.borrow()), (4, a.borrow())], &[], &[], false).map(|_| ()), e);
-        assert_eq!(kscan(18, false, 6, 6, 4, None, &[(4, a.borrow())], &[], &[], false).map(|_| ()), e);
+        assert_eq!(kscan(0, false, 6, 6, 4, None, &[(4, a.borrow()), (4, a.borrow())], &[], &[], false, false).map(|_| ()), e);
+        assert_eq!(kscan(18, false, 6, 6, 4, None, &[(4, a.borrow())], &[], &[], false, false).map(|_| ()), e);
     }
     // `min`/`max` order null below every value (`Op.nulFold`): a null row reads as `i64` max (`min`) or `i64` min (`max`)
     // after `pre`, its flag folding with `or` (`min(0N,5) = 0N`) or `and` (`max(0N,5) = 5`, `max(0N,0N) = 0N`); a null
@@ -1110,7 +1119,7 @@ mod kscan_tests {
                         let w = rows(op, rev, &sg, &wa, &[wb]).expect("rows: min and max fail nowhere");
                         let f = rows(fo, rev, &sg, fa, &[fb.to_vec()]).expect("rows: and, or fail nowhere");
                         let want = if any { enc_nul(&w, &f) } else { enc_for(&w, 8) };
-                        let got = kscan(op, rev, 6, 6, n, Some(enc_bits(&sg).borrow()), &[(n, ea.borrow()), (n, eb.borrow())], pre, &[], false).expect("kscan min/max");
+                        let got = kscan(op, rev, 6, 6, n, Some(enc_bits(&sg).borrow()), &[(n, ea.borrow()), (n, eb.borrow())], pre, &[], false, false).expect("kscan min/max");
                         assert_eq!(parts(&got.0), parts(&want), "op {op} rev {rev} n {n} pre {}", pre.len());
                         assert_eq!(got.1, if rev { w.first() } else { w.last() }.copied(), "op {op} rev {rev} n {n} fold result");
                     }
@@ -1137,13 +1146,13 @@ mod kscan_tests {
                 let x: Vec<u64> = column(n, 3).iter().zip(&fl).map(|(&w, &f)| if f != 0 || w == i64::MIN as u64 { 0 } else { w }).collect();
                 let (a, want) = (enc_nul(&x, &fl), parts(&enc_for(&fl, 8)));
                 for rev in [false, true] {
-                    let got = kscan(NULL, rev, 6, 6, n, None, &[(n, a.borrow())], &[], &[], false).expect("kscan null");
+                    let got = kscan(NULL, rev, 6, 6, n, None, &[(n, a.borrow())], &[], &[], false, false).expect("kscan null");
                     assert_eq!(parts(&got.0), want, "null n {n} rev {rev}");
                 }
             }
         }
         let a = enc_nul(&[5, 0, 7], &[0, 1, 0]);
-        let got = kscan(NULL, false, 6, 6, 3, None, &[(3, a.borrow())], &[], &[], false).expect("kscan null");
+        let got = kscan(NULL, false, 6, 6, 3, None, &[(3, a.borrow())], &[], &[], false, false).expect("kscan null");
         assert_eq!(parts(&got.0), parts(&enc_for(&[0, 1, 0], 8)));
     }
     // a step that can fail (`div`, `mod`, `rdiv`/`rmod` by 0) and an op reading its divisor from the carry are refused
@@ -1152,16 +1161,16 @@ mod kscan_tests {
         let x = enc_for(&[1, 2], 8);
         for c in [[(3u8, 1u64)], [(4, 1)], [(47, 0)], [(48, 0)]] {
             let e = Err("kscan: the op is rdiv or rmod, or a chain step fails at some word (div, mod, or rdiv/rmod by 0)".into());
-            assert_eq!(kscan(0, false, 6, 6, 2, None, &[(2, x.borrow())], &c, &[], false).map(|_| ()), e);
-            assert_eq!(kscan(0, false, 6, 6, 2, None, &[(2, x.borrow())], &[], &c, false).map(|_| ()), e);
+            assert_eq!(kscan(0, false, 6, 6, 2, None, &[(2, x.borrow())], &c, &[], false, false).map(|_| ()), e);
+            assert_eq!(kscan(0, false, 6, 6, 2, None, &[(2, x.borrow())], &[], &c, false, false).map(|_| ()), e);
         }
         for op in [47u8, 48] {
             let e = Err("kscan: the op is rdiv or rmod, or a chain step fails at some word (div, mod, or rdiv/rmod by 0)".into());
-            assert_eq!(kscan(op, false, 6, 6, 2, None, &[(2, x.borrow()), (2, x.borrow())], &[], &[], false).map(|_| ()), e);
-            assert_eq!(kscan(0, false, 6, 6, 2, None, &[(2, x.borrow())], &[], &[(op, 2)], false).map(|_| ()), Ok(()));
+            assert_eq!(kscan(op, false, 6, 6, 2, None, &[(2, x.borrow()), (2, x.borrow())], &[], &[], false, false).map(|_| ()), e);
+            assert_eq!(kscan(0, false, 6, 6, 2, None, &[(2, x.borrow())], &[], &[(op, 2)], false, false).map(|_| ()), Ok(()));
             // no column folded, or no row: nothing is evaluated, so nothing is refused (`kscanRefuses`)
-            assert!(kscan(op, false, 6, 6, 2, None, &[(2, x.borrow())], &[], &[], false).is_ok());
-            assert!(kscan(0, false, 6, 6, 0, None, &[(0, enc_for(&[], 8).borrow())], &[], &[(op, 0)], false).is_ok());
+            assert!(kscan(op, false, 6, 6, 2, None, &[(2, x.borrow())], &[], &[], false, false).is_ok());
+            assert!(kscan(0, false, 6, 6, 0, None, &[(0, enc_for(&[], 8).borrow())], &[], &[(op, 0)], false, false).is_ok());
         }
     }
     #[test] fn op_eval_floors_and_types_its_errors() {
@@ -1249,7 +1258,7 @@ mod kscan_tests {
         use crate::enc::KONST;
         use core::sync::atomic::Ordering::Relaxed;
         for n in [1usize, 1000, 1024, 2500] {
-            // patched column with values mostly in 100..200 and a patch at 100000
+            // column with values mostly in 100..200 and outliers at 100000
             let pat: Vec<u64> = (0..n as u64).map(|i| if i % 97 == 5 { 100_000 } else { 100 + (i * 7) % 100 }).collect();
             let ep = enc_for(&pat, 8);
             // constant k below min (50), at min (100), at max (100000), above max (200000)
@@ -1286,7 +1295,7 @@ mod kscan_tests {
         use crate::enc::BITS;
         use core::sync::atomic::Ordering::Relaxed;
         for n in [0usize, 1, 1000, 1024, 2500] {
-            // source with mixed values across 0..2000 plus outliers (patches)
+            // source with mixed values across 0..2000 plus outliers
             let pat: Vec<u64> = (0..n as u64).map(|i| if i % 97 == 5 { 100_000 } else { (i * 13) % 2000 }).collect();
             let ep = enc_for(&pat, 8);
             // sparse (<=12 matches per block), threshold (12 and 13), dense (~50% matches), tie (pc = nb/2)
@@ -1402,7 +1411,21 @@ mod kscan_tests {
             }
         }
     }
-    #[test] fn kscan_shares_pack_on_unpatched_shift() {
+    // the shared-pack path builds its metadata outside `Sink`: a source block holding the word goes back to the `Sink`
+    #[test] fn kscan_no_min_refuses_a_shared_block() {
+        use core::sync::atomic::Ordering::Relaxed;
+        let n = 2 * BLK;
+        let mut v: Vec<u64> = (0..n as u64).map(|i| 10 + i % 50).collect();
+        v[BLK + 9] = i64::MIN as u64;
+        let e = enc_for(&v, 8);
+        let es = [(n, e.borrow())];
+        let before = SHARED.load(Relaxed);
+        kscan(18, false, 6, 6, n, None, &es, &[], &[], false, false).expect("kscan share");
+        assert!(SHARED.load(Relaxed) > before, "the unchecked scan did not share the pack");
+        assert_eq!(kscan(18, false, 6, 6, n, None, &es, &[], &[], false, true).map(|_| ()),
+                   Err(format!("kscan: row {} holds the word 2^63, which a nullable column reads as null", BLK + 9)));
+    }
+    #[test] fn kscan_shares_pack_on_shift() {
         use core::sync::atomic::Ordering::Relaxed;
         for n in [1usize, 1000, 1024, 2500] {
             let v: Vec<u64> = (0..n as u64).map(|i| 1000 + (i * 17) % 500).collect();
@@ -1421,7 +1444,7 @@ mod kscan_tests {
                 ] {
                     let before = SHARED.load(Relaxed);
                     let bs: Vec<(usize, B)> = es.iter().map(|e| (e.1.len(), e.0.borrow())).collect();
-                    let (got, fin) = kscan(op, rev, 6, 6, n, None, &bs, pre, post, false).expect("kscan share");
+                    let (got, fin) = kscan(op, rev, 6, 6, n, None, &bs, pre, post, false, false).expect("kscan share");
                     assert!(SHARED.load(Relaxed) > before, "n {n} op {op} rev {rev}: pack was not shared");
                     let got_ptr = got.borrow().field(1).bytes().as_ptr();
                     let matches_src = got_ptr == ev.borrow().field(1).bytes().as_ptr()
@@ -1442,14 +1465,14 @@ mod kscan_tests {
             let sg_mix = enc_bits(&seg_mix);
             let assert_not_shared = |t: u8, g: Option<&O>, es: &[(O, Vec<u64>)], post: &[(u8, u64)]| {
                 let bs: Vec<(usize, B)> = es.iter().map(|e| (e.1.len(), e.0.borrow())).collect();
-                let (got, _) = kscan(if es.len() == 1 { 18 } else { 0 }, false, 6, t, n, g.map(|g| g.borrow()), &bs, &[], post, false).expect("kscan neg");
+                let (got, _) = kscan(if es.len() == 1 { 18 } else { 0 }, false, 6, t, n, g.map(|g| g.borrow()), &bs, &[], post, false, false).expect("kscan neg");
                 let gp = got.borrow().field(1).bytes().as_ptr();
                 for (e, _) in es {
                     assert_ne!(gp, e.borrow().field(1).bytes().as_ptr(), "n {n} t {t}: negative case unexpectedly shared pack");
                 }
             };
             if n >= 10 {
-                // outliers widen the block but leave no patch, so only the rows are checked
+                // outliers only widen the block and sharing is not asserted: only the rows are checked
                 let es = [(epat.borrow().to_owned(), pat.clone()), (ec1.borrow().to_owned(), c1.clone())];
                 check1(0, false, 6, 6, n, &seg1, None, &es, &[], &[]);
             }
@@ -1481,7 +1504,7 @@ mod kscan_tests {
         }
         // n = 0 must not share
         let e0 = enc_for(&[], 8);
-        let (got0, _) = kscan(0, false, 6, 6, 0, None, &[(0, e0.borrow()), (0, e0.borrow())], &[], &[], false).expect("kscan n=0");
+        let (got0, _) = kscan(0, false, 6, 6, 0, None, &[(0, e0.borrow()), (0, e0.borrow())], &[], &[], false, false).expect("kscan n=0");
         assert_ne!(got0.borrow().field(1).bytes().as_ptr(), e0.borrow().field(1).bytes().as_ptr());
         check1(0, false, 6, 6, 0, &[], None, &[(e0.borrow().to_owned(), vec![]), (e0, vec![])], &[], &[]);
     }

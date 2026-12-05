@@ -361,7 +361,7 @@ pub mod tests {
         let pack: std::vec::Vec<u8> = (0..nb * blk).map(|i| ((i / blk) * 131 + (i % blk) * 7) as u8).collect();
         let width = std::vec![8u8; nb];
         let meta = crate::coc::Meta { base: &base, maxv: &z, off: &off, bsum: &z, width: &width, lg: crate::DEFAULT_LG, n, nblk: nb, mblk: nb };
-        let c = crate::coc::Coc { meta, pack: &pack, exc: None, fdelta: None };
+        let c = crate::coc::Coc { meta, pack: &pack };
         let mut one = std::vec![0i64; n];
         crate::codec::decode(serial, &c, &mut one);
         assert!(one.iter().enumerate().all(|(i, &x)| x == (i / blk) as i64 * 1000 + (((i / blk) * 131 + (i % blk) * 7) as u8) as i64), "serial decode wrong");

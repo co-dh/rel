@@ -16,8 +16,8 @@ pub fn die(args: core::fmt::Arguments) -> ! {
     os::exit(1)
 }
 
-/// coc.rs `coc_view`: the column `meta`, `pack` hold, its count cut to what the blocks can hold. A pack whose patch
-/// list does not fit is C's `coc_attach` abort; a metadata array with misaligned or missing sections (which C read
+/// coc.rs `coc_view`: the column `meta`, `pack` hold, its count cut to what the blocks can hold. A pack of the wrong
+/// length is C's `coc_attach` abort; a metadata array with misaligned or missing sections (which C read
 /// past) is the same stop.
 pub fn view<'a>(who: &str, meta: B<'a>, pack: B<'a>, n: usize) -> Coc<'a> {
     coc::view(meta.bytes(), pack.bytes(), n).unwrap_or_else(|e| match e {

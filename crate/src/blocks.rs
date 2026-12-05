@@ -66,7 +66,7 @@ impl<'a> Blocks<'a> {
             t => panic!("{who}: an `Enc` of constructor {t} (`gen`) has no raw elements"),
         }
     }
-    /// Block `b`'s first `cnt` elements as `T` into `out`, patches applied; a dense payload's elements are `T`'s width.
+    /// Block `b`'s first `cnt` elements as `T` into `out`; a dense payload's elements are `T`'s width.
     pub fn load<T: Elt>(&self, b: usize, cnt: usize, out: &mut [T]) {
         let lo = b << self.lg();
         match self.src {

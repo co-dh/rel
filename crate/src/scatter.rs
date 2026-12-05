@@ -261,7 +261,6 @@ mod tests {
                 let es = column(m, outliers);
                 let [me, pe] = enc_words(&es);
                 let ce = coc::view(&me, &pe, m).unwrap_or_else(|e| panic!("test column does not view: {e}"));
-                assert!(ce.exc.is_none());
                 let (before, is) = (MOVED.load(Relaxed), (0..m as u64).collect::<Vec<_>>());
                 let o = blocks(LAST, &Blocks::pos(m), &Blocks::from(ce), n, 7, None);
                 // a block moves where `e`'s and the answer's rows agree: the whole blocks, and the tail when `m = n`

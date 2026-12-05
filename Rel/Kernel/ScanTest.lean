@@ -222,10 +222,13 @@ example : kwords ((List.range 1).foldlM (kscanRow .max #[1] #[0x8000000000000000
 example : kwords ((List.range 1).foldlM (kscanRow .and #[1] #[1] [#[0]]) #[]) = [0] := by decide
 example : kwords ((List.range 1).foldlM (kscanRow .or #[1] #[1] [#[0]]) #[]) = [1] := by decide
 example : kwords ((List.range 1).foldlM (kscanRow .and #[1] #[1] [#[1]]) #[]) = [1] := by decide
-private def kno (op : Op) (a b : List (Option UInt64)) : List (Option UInt64) :=
+private def kno (op : Op) (a b : List (Option UInt64)) (noMin : Bool := false) : List (Option UInt64) :=
   let n := a.length
   let col (l : List (Option UInt64)) : Enc := wordsFoR (l.map (·.getD 0)).toArray (packOf n fun i => (l[i]?.getD (some 0)).isNone)
-  knul (kscan op false .i64 .i64 (USize.ofNat n) none [(USize.ofNat n, col a), (USize.ofNat n, col b)]) n
+  knul (kscan op false .i64 .i64 (USize.ofNat n) none [(USize.ofNat n, col a), (USize.ofNat n, col b)] [] [] false noMin) n
+-- under `noMin` a null row passes, though `max` of two nulls leaves the word 2^63 under its flag
+#guard kno .max [none] [none] true = [none]
+#guard kno .max [none, some 5] [none, some 3] true = [none, some 5]
 #guard kno .max [none] [some 5] = [some 5]
 #guard kno .min [none] [some 5] = [none]
 #guard kno .max [none] [none] = [none]
@@ -252,6 +255,24 @@ private def knulRead (fl : Array UInt64) : Option (List UInt64) :=
   some (((Array.range 2048).map fun i => if i = 1023 ∨ i = 1024 then 1 else 0).toList)
 -- a null in the SECOND column refuses (only the seed is read as flags)
 #guard (kscan .null false .i64 .i64 3 none [(3, kflag #[0, 0, 0]), (3, kflag #[0, 1, 0])]).toBool = false
+
+-- `noMin`: `[5 + 0, (2^63 - 1) + 1]` holds the word 2^63 at row 1; refused only when asked, and a null row passes
+example : (wordsOpt "kscan" #[5, 0x8000000000000000] .empty).toBool = false ∧
+    (List.range 2).find? (fun i => !Column.bitAt .empty i && #[5, 0x8000000000000000][i]?.getD 0 == (0x8000000000000000 : UInt64)) =
+      some 1 := by decide
+private def kmin (noMin : Bool) : Except String (Enc × Option UInt64) :=
+  kscan .add false .i64 .i64 2 none (ks 2 [wordsFoR #[5, 0x7fffffffffffffff], wordsFoR #[0, 1]]) [] [] false noMin
+#guard (match kmin true with
+  | .error e => e == "kscan: row 1 holds the word 2^63, which a nullable column reads as null"
+  | .ok _ => false)
+-- two such rows read backwards: the error names the smallest answer row
+#guard (match kscan .add true .i64 .i64 2 none (ks 2 [wordsFoR #[0x7fffffffffffffff, 0x7fffffffffffffff],
+    wordsFoR #[1, 1]]) [] [] false true with
+  | .error e => e == "kscan: row 0 holds the word 2^63, which a nullable column reads as null"
+  | .ok _ => false)
+#guard (kmin false).toOption.map (fun r => (r.1.raw .i64 2).toList) = some [5, 0x8000000000000000]
+#guard (kscan .add false .i64 .i64 2 none (ks 2 [wordsFoR #[5, 6], wordsFoR #[0, 1]]) [] [] false true).toOption.map
+  (fun r => (r.1.raw .i64 2).toList) = some [5, 7]
 
 -- P1: `div`/`mod`/`rdiv`/`rmod` floored division across all four sign combinations, `i64::MIN / -1`, `d = ±1`, exact division
 private def p1xs : Array UInt64 := #[(-7 : Int64).toUInt64, (-7 : Int64).toUInt64, 7, 7, (-6 : Int64).toUInt64, 6,

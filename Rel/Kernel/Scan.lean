@@ -130,10 +130,12 @@ Beside the answer it returns the **fold result**: the word of the row the fold v
 `rev`), cut to `t`'s width as `Enc.raw t` reads it back (`kscan_last`), and `none` at `n = 0`, where no row is visited.
 With `ends` the answer holds only each segment's last row (in fold order, `endRows`): one row for one segment, the
 segments' fold values for `seg`; the fold result is the same.
+With `noMin` the answer is nullable: a row of it not null holding the word 2^63 is the `.error` (`wordsOpt`).
 An `Op.eval` error, a column short of its `nⱼ` raw words, an empty `es` or a `t` of no width is the `.error`, never a default. -/
 @[extern "qlean_k_scan"]
 def kscan (op : @& Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : @& Option Enc) (es : @& List (USize × Enc))
-    (pre post : @& List (Op × UInt64) := []) (ends : Bool := false) : Except String (Enc × Option UInt64) := do
+    (pre post : @& List (Op × UInt64) := []) (ends : Bool := false) (noMin : Bool := false) :
+    Except String (Enc × Option UInt64) := do
   if kscanRefuses op n es pre post then
     throw "kscan: the op is rdiv or rmod, or a chain step fails at some word (div, mod, or rdiv/rmod by 0)"
   let rv := fun a : Array UInt64 => if rev then a.reverse else a
@@ -153,9 +155,11 @@ def kscan (op : @& Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : @& Op
       let nl ← (List.range n.toNat).foldlM (kscanRow (op.nulFold.elim .first (·.1)) (rv g) (rv (ns.headD #[]))
         ((ns.drop 1).map rv)) #[]
       let nul := if ns.any (·.any (· != 0)) then nulMap (rv (keep nl)) else .empty
-      -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
-      let r := Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul
       -- `out` is in fold order, so its last word is the row visited last
-      pure (r, out.back?.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)))
+      let fin := out.back?.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))
+      -- a flag, as a nullable answer with no null has the empty `nul` of one that is not nullable
+      match noMin with
+      | false => pure (wordsFoR ws nul, fin)
+      | true => (·, fin) <$> wordsOpt "kscan" ws nul
 
 end Rel.Kernel

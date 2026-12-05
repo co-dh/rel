@@ -43,7 +43,7 @@ pub fn flat<const W: usize>(c: &Coc, sw: u8, f: [u8; W], ix: &[i64], o: &mut [u8
         *d = if u < sn { word(rd(u as usize)) } else { f };
     }
 }
-// A column whose blocks disagree, or that carries a patch list, has no flat form: a run of indices in one block that
+// A column whose blocks disagree has no flat form: a run of indices in one block that
 // is an eighth of a block long decodes the block once into the scratch (on the source's own grid, whatever its `lg`;
 // allocated at the first such run, so a gather of short runs never zeroes it), a shorter one is read through `get`.
 pub fn runs<const W: usize>(c: &Coc, f: [u8; W], ix: &[i64], o: &mut [u8]) {
