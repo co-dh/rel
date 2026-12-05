@@ -252,6 +252,11 @@ rel_program setLit where
     -- unsorted pairs with a duplicate, and a set holding the empty set, in two rows
     test {(0,{(1,0),(0,2),(1,0)}),(1,{(0,1)})} elems = {(0,[(0,2) (1,0)]),(1,[(0,1)])}
     test {(0,{{2,1},{},{1,2},{}}),(1,{{}})} elems = {(0,[{} {1,2}]),(1,[{}])}
+    -- a set level with no element at all: every column step runs on 0 rows
+    z : N ⟶ P(N) ≜ {(0,{})}
+    test z elems = {(0,[])}
+    zz : N ⟶ P(P(N)) ≜ {(0,{{}})}
+    test zz elems = {(0,[{}])}
     -- `∋` at a set source is `elems ∋` (`elemsDen_memDen`): a set to each of its members
     test k ∋(P(N),N) = {(0,1),(0,2)}
     test {([2 1 2],[2 1 2])} ∋ = {([2 1 2],1),([2 1 2],2)}
