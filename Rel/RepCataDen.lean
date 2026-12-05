@@ -58,7 +58,7 @@ theorem Levels.bounds_ok {L : Levels} {l : Nat} {a c a' : USize} (h : L.bounds l
   by_cases hl : L.nlev ≤ l
   · rw [if_pos hl] at h; cases h
   · rw [if_neg hl] at h
-    try simp only [pure_bind] at h
+    simp only [pure_bind] at h
     obtain ⟨f, hA, h⟩ := Except.bind_eq_ok'.1 h
     obtain ⟨w, hw, h⟩ := Except.bind_eq_ok'.1 h
     simp only [Array.getD_eq_getD_getElem?, ← Levels.word_eq hA hw]
