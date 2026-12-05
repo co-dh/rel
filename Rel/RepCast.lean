@@ -257,20 +257,17 @@ theorem nulStep_fun {k : UInt8} {p : (Obj.prod (.opt .long) (.opt .long)).El} {w
 theorem arithOp_opt {n : USize} {X : Vals (.prod (.opt .long) (.opt .long)) n}
     {T : Tab (.prod (.opt .long) (.opt .long)) (.opt .long)} {s : String} {k : UInt8}
     (hs : arithOps.lookup s = some k) (h : Tab.arithOp s X = .ok T) :
-    ∃ o b f r hz, nulVerb k = some (o, b, f) ∧
+    ∃ o b f r, nulVerb k = some (o, b, f) ∧
       (if o.nulFold = some (b, f) then
-        (·.1) <$> kscan o false .i64 .i64 n none [(n, (X.1 : Opt .i64 n).enc), (n, (X.2 : Opt .i64 n).enc)]
-       else Tab.nulStepCol s k n (X.1 : Opt .i64 n).enc (X.2 : Opt .i64 n).enc) = .ok r ∧
-      T = ⟨n, X, (Opt.mk r hz : Opt .i64 n)⟩ := by
+        scanOpt o false .i64 .i64 n none [(n, (X.1 : Opt .i64 n).enc), (n, (X.2 : Opt .i64 n).enc)]
+       else Tab.nulStepCol s k n X.1 X.2) = .ok r ∧ T = ⟨n, X, r⟩ := by
   simp only [Tab.arithOp, hs] at h
   rcases hv : nulVerb k with _ | ⟨o, b, f⟩ <;> simp only [hv] at h
   · cases h
   refine ⟨o, b, f, ?_⟩
   by_cases hnf : o.nulFold = some (b, f) <;> simp only [hnf, ↓reduceIte] at h ⊢ <;>
   · obtain ⟨r, hr, h⟩ := Except.bind_eq_ok'.1 h
-    rcases hw : Enc.wf? .i64 n r with _ | ⟨⟨hz⟩⟩ <;> simp only [hw] at h
-    · cases h
-    exact ⟨r, hz, by first | rfl | trivial, hr, (Except.ok.inj h).symm⟩
+    exact ⟨r, by first | rfl | trivial, hr, (Except.ok.inj h).symm⟩
 
 /-- **Row `i` of a two-column `kscan` map of an op `o` that orders null** (`Op.nulFold = some (b, f)`), the answer
     through `chain post`, a source null or not: the answer is `WF`, its flag is `b` of the sources' flags, and where
@@ -388,11 +385,11 @@ theorem arithOvf_keep {s : String} {n : USize} {X : Vals (.prod .long .long) n} 
 /-- **`nulStepCol` denotes `nulStep`** at a verb that propagates null (`+ - *`): a row with a null operand is the null
     (`p`'s flag), else the step's word (`keep` `1`, `stepCols_spec`) or `nulWord` where `Ew.intStep` answers the null
     (`keep` `0`, by `arithOvf_keep` and, at a zero operand, `stepDen`). -/
-theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {o b : Op} {f : UInt64} {r : Enc}
-    (hv : nulVerb k = some (o, b, f)) (hnf : ¬o.nulFold = some (b, f))
-    (hr : Tab.nulStepCol s k n x.enc y.enc = .ok r) (hz : Enc.WF .i64 n r)
+theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {o b : Op} {f : UInt64}
+    {q : Opt .i64 n} (hv : nulVerb k = some (o, b, f)) (hnf : ¬o.nulFold = some (b, f))
+    (hr : Tab.nulStepCol s k n x y = .ok q)
     (a : (Obj.prod (.opt .long) (.opt .long)).El) (w : (Obj.opt .long).El) :
-    (⟨n, (x, y), (Opt.mk r hz : Opt .i64 n)⟩ : Tab (.prod (.opt .long) (.opt .long)) (.opt .long)).Holds a w ↔
+    (⟨n, (x, y), q⟩ : Tab (.prod (.opt .long) (.opt .long)) (.opt .long)).Holds a w ↔
       (∃ i, ValsB.row (o := false) (A := .prod (.opt .long) (.opt .long)) (x, y) i = a) ∧ Lang.nulStep k a w := by
   obtain ⟨rfl, rfl, -, hk⟩ : b = .or ∧ f = nulWord ∧ o.nulFold = none ∧ (k = Ew.add ∨ k = Ew.sub ∨ k = Ew.mul) := by
     rcases nulVerb_cases hv with ⟨rfl, rfl, rfl, -⟩ | ⟨rfl, rfl, rfl, -⟩ | h
@@ -407,8 +404,7 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
   obtain ⟨⟨⟩, hov, hr⟩ := Except.bind_eq_ok'.1 hr
   obtain ⟨c1, hc1, hr⟩ := Except.bind_eq_ok'.1 hr
   obtain ⟨d, hd, hr⟩ := Except.bind_eq_ok'.1 hr
-  obtain ⟨q, hq, hr⟩ := Except.bind_eq_ok'.1 hr
-  cases hr
+  obtain ⟨c, hq⟩ := scanOpt_ok hr
   obtain ⟨hpw, hpi⟩ := kscan_nul_map (o := .min) rfl x.wf y.wf hp
   obtain ⟨-, hdw, hdn⟩ := colMap_closed (by rfl) hd
   obtain ⟨-, hqi⟩ := kscan_nul_map (o := .min) (post := []) rfl hdw hpw hq
@@ -419,12 +415,13 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
     simp only [Op.eval, Except.ok.injEq, Op.i]
     rw [if_neg]; intro h; rw [Int64.lt_iff_toInt_lt] at h; have := Int64.toInt_lt v.toInt64; simp at h this; omega
   have rz : ∀ i : Fin n.toNat, Lang.nulStep k (ValsB.row (o := false) (A := .prod (.opt .long) (.opt .long)) (x, y) i)
-      (ValsB.row (o := false) (A := .opt .long) (Opt.mk q.1 hz : Opt .i64 n) i) := fun i => by
+      (ValsB.row (o := false) (A := .opt .long) q i) := fun i => by
     show Lang.nulStep k (ValsB.row (o := false) (A := .opt .long) x i, ValsB.row (o := false) (A := .opt .long) y i) _
     rw [row_opt_i64, row_opt_i64, row_opt_i64]
     refine (Lang.nulStep_iff _ _ _).2 ⟨o, .or, nulWord, hv, ?_⟩
     obtain ⟨NP, ZP, hp1, hp2, hp3, hp4⟩ := hpi i
     obtain ⟨NQ, ZQ, hq1, hq2, hq3, hq4⟩ := hqi i
+    dsimp only [Opt.enc] at hq3 hq4
     have hd0 : rdNul n d i = 0 := by simp [rdNul, Verify.foRNuls_plain hdw hdn i.2]
     -- `p`'s word is `i64` max wherever its flag is `0`, so `rdFill` reads it as `i64` max at every row
     have hpf : rdFill 0x7fffffffffffffff .i64 n p.1 i = 0x7fffffffffffffff := by
@@ -440,8 +437,8 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
     -- both operands non-null: the answer word is `d`'s, `Ew.intStep` of the operands
     have hnn : rdNul n x.enc i = 0 → rdNul n y.enc i = 0 →
         (wd n d i).toInt64 = Ew.intStep k Alg.nul (wd n x.enc i).toInt64 (wd n y.enc i).toInt64 := fun hX hY => by
-      have hfx : wd n x'.enc i = wd n x.enc i := by rw [fillNulCol_row x.wf hx' i, hX]; rfl
-      have hfy : wd n y'.enc i = wd n y.enc i := by rw [fillNulCol_row y.wf hy' i, hY]; rfl
+      have hfx : wd n x'.enc i = wd n x.enc i := by rw [fillNulCol_row hx' i, hX]; rfl
+      have hfy : wd n y'.enc i = wd n y.enc i := by rw [fillNulCol_row hy' i, hY]; rfl
       obtain ⟨hb2, hsp⟩ := hspec i i.2
       rw [hfx, hfy] at hsp
       have hc := hc1r i i.2
@@ -484,7 +481,7 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
         exact hk' hk0
       · rw [hdv, hk1, s1]
         exact ((Lang.stepDen_iff _ _ _).1 ((hsp _).1 ⟨by rw [hk1]; decide, rfl⟩)).1
-    have hqe : (Opt.mk q.1 hz : Opt .i64 n).enc = q.1 := rfl
+    have hqe : q.enc = q.1 := rfl
     rcases rdNul_bit n x.enc i with hX | hX <;> rcases rdNul_bit n y.enc i with hY | hY <;>
       simp only [hX, hY, Op.eval, Except.ok.injEq] at hp2 <;> subst hp2 <;>
       simp only [Op.eval, Except.ok.injEq] at hq2 <;> subst hq2 <;> simp (config := {decide := true}) at hp3 <;>
@@ -501,17 +498,15 @@ theorem arithOp_opt_den {n : USize} {X : Vals (.prod (.opt .long) (.opt .long)) 
     {T : Tab (.prod (.opt .long) (.opt .long)) (.opt .long)} {s : String} {k : UInt8}
     (hs : arithOps.lookup s = some k) (h : Tab.arithOp s X = .ok T) (a : (Obj.prod (.opt .long) (.opt .long)).El)
     (w : (Obj.opt .long).El) : T.Holds a w ↔ (∃ i, X.row i = a) ∧ Lang.nulStep k a w := by
-  obtain ⟨o, b, f, r, hz, hv, hr, rfl⟩ := arithOp_opt hs h
+  obtain ⟨o, b, f, r, hv, hr, rfl⟩ := arithOp_opt hs h
   obtain ⟨x, y⟩ := X
   change Opt .i64 n at x y
   by_cases hnf : o.nulFold = some (b, f)
   case neg =>
     rw [if_neg hnf] at hr
-    exact nulStepCol_den hv hnf hr hz a w
+    exact nulStepCol_den hv hnf hr a w
   rw [if_pos hnf] at hr
-  obtain ⟨r, hkr, rfl⟩ : ∃ r', kscan o false .i64 .i64 n none [(n, x.enc), (n, y.enc)] = .ok r' ∧ r'.1 = r := by
-    revert hr; cases kscan o false .i64 .i64 n none [(n, x.enc), (n, y.enc)] <;>
-      simp [Functor.map, Except.map]
+  obtain ⟨c, hkr⟩ := scanOpt_ok hr
   have ho : (o = .max ∨ o = .min) ∧ o.nulFold = some (b, f) := by
     refine ⟨?_, hnf⟩
     rcases nulVerb_cases hv with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨-, -, h, -⟩
@@ -520,7 +515,7 @@ theorem arithOp_opt_den {n : USize} {X : Vals (.prod (.opt .long) (.opt .long)) 
     · rw [h] at hnf; cases hnf
   obtain ⟨-, row⟩ := kscan_nul_map (post := []) ho.2 x.wf y.wf hkr
   have rz : ∀ i : Fin n.toNat, Lang.nulStep k (ValsB.row (o := false) (A := .prod (.opt .long) (.opt .long)) (x, y) i)
-      (ValsB.row (o := false) (A := .opt .long) (Opt.mk r.1 hz : Opt .i64 n) i) := fun i => by
+      (ValsB.row (o := false) (A := .opt .long) r i) := fun i => by
     obtain ⟨NZ, Z, h1, h2, h3, h4⟩ := row i
     rw [show chain ([] : List (Op × UInt64)) = (pure : UInt64 → Except String UInt64) from rfl, bind_pure] at h1
     show Lang.nulStep k (ValsB.row (o := false) (A := .opt .long) x i, ValsB.row (o := false) (A := .opt .long) y i) _
@@ -561,7 +556,7 @@ theorem arithOp_wf {s : String} {B : Obj} {n : USize} {X : Vals (.prod B B) n} {
   case sum c d =>
     cases c <;> cases d <;> first
       | (rename_i t; cases t <;> first
-          | (obtain ⟨-, -, -, -, -, -, -, rfl⟩ := arithOp_opt hl h; exact ⟨hX, fun _ h => absurd trivial h⟩)
+          | (obtain ⟨-, -, -, -, -, -, rfl⟩ := arithOp_opt hl h; exact ⟨hX, fun _ h => absurd trivial h⟩)
           | simp [Tab.arithOp, hl] at h)
       | simp [Tab.arithOp, hl] at h
   all_goals simp [Tab.arithOp, hl] at h

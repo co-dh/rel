@@ -349,7 +349,7 @@ theorem kscan_wf {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : O
     (h : kscan op rev s t n seg es pre post = .ok r) : Enc.Valid n r.1 ∧ Enc.WF t n r.1 := by
   unfold kscan at h
   by_cases hd : kscanRefuses op n es pre post = true
-  · simp only [hd, ↓reduceIte] at h; simp [bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+  · simp only [hd, ↓reduceIte] at h; simp [bind, Except.bind] at h
   simp only [hd, Bool.false_eq_true, if_false, bind, Except.bind, pure, Except.pure] at h
   split at h; · cases h
   split at h; · cases h

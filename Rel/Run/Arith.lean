@@ -160,7 +160,7 @@ def fillNulCol (n : USize) (x : Opt .i64 n) : Except String (Arr .i64 n) :=
       have hc := kscan_lock_closed rfl (.inl rfl) hz
       .ok (Arr.mk r.1 (kscan_wf h).2 (kscan_and_plain rfl rfl rfl rfl
         (by simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro p (rfl | rfl) <;> first | exact x.wf | exact hc.2.1)
-        ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, rfl, hc.2.2⟩ h))
+        ⟨(n, z.1), List.mem_cons_of_mem _ List.mem_cons_self, rfl, hc.2.2⟩ h))
 
 /-- **A verb `k` that propagates null** (`nulVerb`'s `b = or`: `+ - *`) on the `1+i64` columns `x`, `y`: the carrier
     `p` (`min` of the two, flags `or`, each word to `i64` max by the post chain), `stepCols` and `arithOvf` on the
