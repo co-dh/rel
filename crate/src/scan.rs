@@ -741,6 +741,16 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             }
             Some(v as i64)
         }
+        fn bits(&self, b: usize, lo: usize, nb: usize, w64: &mut [u64]) -> bool {
+            if self.has_nul || !self.post.is_empty() || !(9..=14).contains(&self.r.op) { return false }
+            if !self.r.cmp_blk(b, nb, w64, pod::bytes_mut(&mut pod::Scr::<u64>::new(nb + 8))) { return false }
+            if (lo..lo + nb).contains(&self.last) {
+                let j = self.last - lo;
+                let bit = (w64[j >> 6] >> (j & 63)) & 1;
+                self.fin.store(bit & self.cut, core::sync::atomic::Ordering::Relaxed);
+            }
+            true
+        }
     }
     let prod = ScanProd { r, post, low, cut, last, fin: &fin, has_nul };
     let e = Sink::new(n, 8)?.enc().answer_nul(&prod, &nul)?;
@@ -1094,6 +1104,41 @@ mod kscan_tests {
             // no-segment-start with rare `pre = [(eq, 999_999)]` under `.add`: `col_konst` settles block to 0
             check1(0, false, 6, 6, n, &seg0, None, &[(enc_for(&zeros, 8), zeros), (ep, pat)], &[(9, 999_999)], &[(0, 5)]);
             assert!(KONST.load(Relaxed) > before);
+        }
+    }
+    #[test] fn kscan_writes_compare_blocks_from_bitmap() {
+        use crate::enc::BITS;
+        use core::sync::atomic::Ordering::Relaxed;
+        for n in [0usize, 1, 1000, 1024, 2500] {
+            // source with mixed values across 0..2000 plus outliers (patches)
+            let pat: Vec<u64> = (0..n as u64).map(|i| if i % 97 == 5 { 100_000 } else { (i * 13) % 2000 }).collect();
+            let ep = enc_for(&pat, 8);
+            // sparse (<=12 matches per block), threshold (12 and 13), dense (~50% matches), tie (pc = nb/2)
+            let mut sparse_vec = vec![0u64; n];
+            for i in (0..n).step_by(100) { sparse_vec[i] = 5; }
+            let mut thresh12 = vec![0u64; n];
+            for i in 0..n.min(12) { thresh12[i] = 5; }
+            let mut thresh13 = vec![0u64; n];
+            for i in 0..n.min(13) { thresh13[i] = 5; }
+            let mut tie = vec![0u64; n];
+            for (i, v) in tie.iter_mut().enumerate() { if i % 2 == 0 { *v = 5; } }
+            for (label, data) in [("pat", &pat), ("sparse", &sparse_vec), ("t12", &thresh12), ("t13", &thresh13), ("tie", &tie)] {
+                let kc = vec![5u64; n];
+                let ed = if label == "pat" { ep.borrow().to_owned() } else { enc_for(data, 8) };
+                let ek = enc_for(&kc, 8);
+                let es = [(ek, kc), (ed, data.clone())];
+                let before = BITS.load(Relaxed);
+                for op in [9u8, 10, 11, 12, 13, 14] {
+                    for rev in [false, true] {
+                        for t in [QT_BOOLEAN, 6] {
+                            check1(op, rev, 6, t, n, &vec![1u64; n], None, &es, &[], &[]);
+                        }
+                    }
+                }
+                if n > 1 && (label != "pat" || n >= 10) {
+                    assert!(BITS.load(Relaxed) > before, "n {n} label {label}: bitmap path did not fire");
+                }
+            }
         }
     }
 }

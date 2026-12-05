@@ -325,6 +325,23 @@ private def p2pat (n : Nat) : Array UInt64 :=
     ((List.range n).foldlM (kscanRow .add (rv (Array.replicate n 0 |>.setIfInBounds (if rev then n - 1 else 0) 1)) (rv imin) [rv zeros]) #[]).toOption.map
       (fun out => (rv out).toList)
 
+-- P4: 0/1 compare blocks from bitmap (sparse mi<=12 patched w=0, dense mi>=13 w=1 bitmap, tie pc=nb/2, patched source)
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let sparse : Array UInt64 := (Array.range n).map fun i => if i % 100 = 0 then 5 else 0
+  let t12 : Array UInt64 := (Array.range n).map fun i => if i < 12 then 5 else 0
+  let t13 : Array UInt64 := (Array.range n).map fun i => if i < 13 then 5 else 0
+  let tie : Array UInt64 := (Array.range n).map fun i => if i % 2 = 0 then 5 else 0
+  let pat : Array UInt64 := (Array.range n).map fun i => (if i % 97 = 5 then 100000 else (i * 13) % 2000).toUInt64
+  let kc := Array.replicate n (5 : UInt64)
+  let seg1 := Array.replicate n (1 : UInt64)
+  [sparse, t12, t13, tie, pat].all fun d =>
+    [Op.eq, .ne, .lt, .gt].all fun op => [false, true].all fun rev =>
+      let rv := fun x : Array UInt64 => if rev then x.reverse else x
+      (kscan op rev .i64 .u1 (USize.ofNat n) none (ks (USize.ofNat n) [kfoR kc, kfoR d])).toOption.map
+        (fun r => ((r.1.raw .u1 (USize.ofNat n)).toList, r.2)) ==
+      ((List.range n).foldlM (kscanRow op (rv seg1) (rv kc) [rv d]) #[]).toOption.map
+        (fun out => ((rv out).toList.map (· % 2), out.back?.map (· % 2)))
+
 end Rel.Kernel
 
 
