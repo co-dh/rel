@@ -330,15 +330,16 @@ def Tab.levelShapes {F : Lang.PF Obj true} {m : USize} (S : Lang.PF.Cols false F
   pure (Lang.PF.ofV (← ValsB.gather c r (Lang.PF.toV S)))
 
 /-- Word `i` of `f` as an unsigned, `0` past its end. -/
-def Arr.word {n : USize} (f : Arr .i64 n) (i : Nat) : UInt64 := if h : i < n.toNat then (f.get ⟨i, h⟩).toUInt64 else 0
+def Arr.word {n : USize} (f : Arr .i64 n) (i : Nat) : Except String UInt64 :=
+  if h : i < n.toNat then Int64.toUInt64 <$> f.read ⟨i, h⟩ else pure 0
 
 /-- Level `l`: its first sorted row `a`, its node count `c` and the first row `a'` of level `l + 1`. These are the
 `nlev` control words of `first`, not columns. -/
 def Levels.bounds (L : Levels) (l : Nat) : Except String (USize × USize × USize) := do
   if L.nlev ≤ l then throw s!"cata: level {l} of {L.nlev}"
   let f ← L.firstA
-  let a := (f.word l).toUSize
-  let a' := if l + 1 < L.nlev then (f.word (l + 1)).toUSize else L.T
+  let a := (← f.word l).toUSize
+  let a' ← if l + 1 < L.nlev then (·.toUSize) <$> f.word (l + 1) else pure L.T
   if a' < a then throw s!"cata: level {l} starts at row {a}, past the next level's {a'}"
   pure (a, a' - a, a')
 
@@ -399,7 +400,8 @@ def Tab.cataRelStep {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix
     if big ≠ 0 then
       -- the first wide row's count: the message names one wide row, not the maximum, so no whole-column decode
       let (ma, pa) := (← Arr.of .i64 c ms "cata shape rows", ← Arr.of .i64 big pb "cata wide rows")
-      throw s!"cata: a shape row of F has {ma.word (pa.word 0).toNat} X places; the relation path joins one child per row (see Vals.alphaConv)"
+      let places ← ma.word (← pa.word 0).toNat
+      throw s!"cata: a shape row of F has {places} X places; the relation path joins one child per row (see Vals.alphaConv)"
     let Sl ← Tab.levelShapes S L a c
     -- the leaves: shape rows with no child, rolled over no values
     let (nl, pl) ← on 0 .eq
@@ -445,7 +447,7 @@ def Tab.rootOf {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix F) n
     if n = 0 then return ← Tab.zero
     let w ← colMap .sub n hi.enc lo.enc
     let (e, ps) ← whereCol n (← colMap .eq n w (← colConst n 0))
-    if h : 0 < e.toNat then throw s!"cata: cell {(← Arr.of .i64 e ps "cata: the empty cells").get ⟨0, h⟩} is empty"
+    if h : 0 < e.toNat then throw s!"cata: cell {← (← Arr.of .i64 e ps "cata: the empty cells").read ⟨0, h⟩} is empty"
     let (_, c0, _) ← L.bounds 0
     if c0 ≠ n then throw s!"cata: level 0 has {c0} roots for {n} cells"
     Tab.canon (← Tab.comp (⟨n, X, ← Arr.pos n⟩ : Tab (.fix F) (.atom .i64)) X₀)

@@ -58,16 +58,26 @@ theorem Levels.bounds_ok {L : Levels} {l : Nat} {a c a' : USize} (h : L.bounds l
   by_cases hl : L.nlev ≤ l
   · rw [if_pos hl] at h; cases h
   · rw [if_neg hl] at h
-    simp only [bind, Except.bind, pure, Except.pure] at h
-    rcases hA : L.firstA with e | f
-    · simp only [hA] at h; cases h
-    · simp only [hA] at h
-      simp only [Array.getD_eq_getD_getElem?, ← Levels.word_eq hA]
-      generalize (if l + 1 < L.nlev then (f.word (l + 1)).toUSize else L.T) = x at h ⊢
+    try simp only [pure_bind] at h
+    obtain ⟨f, hA, h⟩ := Except.bind_eq_ok'.1 h
+    obtain ⟨w, hw, h⟩ := Except.bind_eq_ok'.1 h
+    simp only [Array.getD_eq_getD_getElem?, ← Levels.word_eq hA hw]
+    by_cases hn : l + 1 < L.nlev
+    · rw [if_pos hn] at h ⊢
+      obtain ⟨y, hy, h⟩ := Except.bind_eq_ok'.1 h
+      cases hr : f.word (l + 1) with
+      | error s => rw [hr] at hy; cases hy
+      | ok v =>
+        rw [hr] at hy; cases hy; rw [← Levels.word_eq hA hr]
+        split at h
+        · cases h
+        · simp only [pure_bind, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, -, rfl⟩ := h
+          exact ⟨by omega, rfl, rfl⟩
+    · rw [if_neg hn] at h ⊢
       split at h
       · cases h
-      · simp only [Except.ok.injEq, Prod.mk.injEq] at h
-
+      · simp only [pure_bind, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, -, rfl⟩ := h
         exact ⟨by omega, rfl, rfl⟩
 theorem Levels.bounds_err {L : Levels} {l : Nat} (h : L.nlev ≤ l) : ∃ e, L.bounds l = .error e := by

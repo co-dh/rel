@@ -8,6 +8,7 @@ public import Rel.RepCanon
 public import Rel.RepCols
 public import Rel.RepTabCompBase
 public import Rel.Lang.GenKSpec
+public import Rel.Lang.GenKBits
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -112,23 +113,45 @@ end Rel.Lang
 namespace Rel
 open Rel.Kernel Rel.Verify Enc Rel.Rep
 
-/-- `Arr.word` of the checked `first` column is the raw word, `0` past its end (`raw` has `n` words under `wf`). -/
-theorem Levels.word_eq {L : Levels} {y : Arr .i64 L.nlev.toUSize} (hy : L.firstA = .ok y) (i : Nat) :
-    y.word i = (raw .i64 L.nlev.toUSize L.first)[i]?.getD 0 := by
+/-- A row of a column with standard blocks is read: the one-row `kgather` of `Enc.row` answers. -/
+theorem Arr.read_ok {t : QAtomicType} {n : USize} (x : Arr t n) (hV : Enc.Valid n x.enc) (i : Fin n.toNat) :
+    ∃ v, x.read i = .ok v := by
+  have h64 : i.1 < 2 ^ 64 := by
+    have h1 := USize.toNat_lt_two_pow_numBits n
+    have h2 := i.2
+    rcases System.Platform.numBits_eq with h | h <;> rw [h] at h1 <;> omega
+  have hix := wordsFoR_closed #[i.1.toUInt64] (n := 1) (by simp)
+  obtain ⟨o, ho⟩ := kgather_ok hix.1 hV (hasNul_wordsFoR _) (fun k hk => by
+    have h0 : k = 0 := by simp at hk; omega
+    subst h0; rw [hix.2.1]; simp [Nat.toUInt64, Nat.mod_eq_of_lt h64])
+  have e : Coc.encode (USize.ofNat32 8 (by decide)) (Column.pushBits .empty i.1.toUInt64 8) = wordsFoR #[i.1.toUInt64] := rfl
+  unfold Arr.read Enc.row
+  simp only [e, ho, bind, Except.bind]
+  exact ⟨_, rfl⟩
+
+/-- `Arr.word` of the checked `first` column answers the raw word, `0` past its end (`raw` has `n` words under `wf`). -/
+theorem Levels.word_eq {L : Levels} {y : Arr .i64 L.nlev.toUSize} (hy : L.firstA = .ok y) {i : Nat} {v : UInt64}
+    (hv : y.word i = .ok v) : v = (raw .i64 L.nlev.toUSize L.first)[i]?.getD 0 := by
   have he : y.enc = L.first := Arr.of_enc hy
-  unfold Arr.word
-  split
+  unfold Arr.word at hv
+  split at hv
   · rename_i h
-    rw [Arr.get_i64, he]
-    exact UInt64.toUInt64_toInt64 _
+    cases hr : y.read ⟨i, h⟩ with
+    | error s => rw [hr] at hv; cases hv
+    | ok w =>
+      rw [hr] at hv; cases hv
+      rw [Arr.read_sound _ _ hr, Arr.get_i64, he]
+      exact UInt64.toUInt64_toInt64 _
   · rename_i h
+    cases hv
     rw [← he, Array.getElem?_eq_none (by rw [raw_size_wf (by decide) y.wf]; omega)]
     rfl
 
 /-- **`Levels.bounds` from the first words** (`levels_wf`): with `Fs` the first sorted row of each level (word `j` of
 `L.first` is `Fs[j]`) and `N` the node count, level `l` starts at `Fs[l]` and ends at `Fs[l+1]`, `N` at the last level.
-`hA`: `Tab.levels` checked `first` as a column (`Tab.levels_first`). -/
-theorem Levels.bounds_eq {L : Levels} (hA : ∃ y, L.firstA = .ok y) {Fs : List Nat} {N : Nat} {dep : Nat → Nat} (hT : L.T.toNat = N)
+`hA`: `Tab.levels` checked `first` as a column of standard blocks, so its words are read (`Tab.levels_first`). -/
+theorem Levels.bounds_eq {L : Levels} (hA : (∃ y, L.firstA = .ok y) ∧ Enc.Valid L.nlev.toUSize L.first)
+    {Fs : List Nat} {N : Nat} {dep : Nat → Nat} (hT : L.T.toNat = N)
     (hnl : L.nlev = Fs.length)
     (hfw : ∀ j (hj : j < Fs.length), (raw .i64 L.nlev.toUSize L.first)[j]?.getD 0 = Fs[j].toUInt64)
     (hmono : ∀ a b, a ≤ b → b < N → dep a ≤ dep b)
@@ -151,12 +174,23 @@ theorem Levels.bounds_eq {L : Levels} (hA : ∃ y, L.firstA = .ok y) {Fs : List 
       rw [e]; exact ⟨hlt l hl, Nat.le_refl _⟩
   have hU : USize.size ≤ 2 ^ 64 := by
     rcases System.Platform.numBits_eq with h | h <;> simp [USize.size, h]
-  obtain ⟨f, hf⟩ := hA
-  have hw : ∀ j (hj : j < Fs.length), (f.word j).toUSize.toNat = Fs[j] := fun j hj => by
-    rw [Levels.word_eq hf, hfw j hj, UInt64.toNat_toUSize, UInt64.toNat_ofNat_of_lt' (by have := hlt j hj; have : UInt64.size = 2 ^ 64 := rfl; omega)]
+  obtain ⟨⟨f, hf⟩, hV⟩ := hA
+  let W : Nat → UInt64 := fun j => (raw .i64 L.nlev.toUSize L.first)[j]?.getD 0
+  have hword : ∀ i, f.word i = .ok (W i) := fun i => by
+    obtain ⟨v, hv⟩ : ∃ v, f.word i = .ok v := by
+      unfold Arr.word
+      split
+      · rename_i h
+        obtain ⟨w, hw⟩ := Arr.read_ok f (by rw [show f.enc = L.first from Arr.of_enc hf]; exact hV) ⟨i, h⟩
+        rw [hw]; exact ⟨_, rfl⟩
+      · exact ⟨_, rfl⟩
+    rw [hv, Levels.word_eq hf hv]
+  have hw : ∀ j (hj : j < Fs.length), (W j).toUSize.toNat = Fs[j] := fun j hj => by
+    simp only [W]
+    rw [hfw j hj,UInt64.toNat_toUSize, UInt64.toNat_ofNat_of_lt' (by have := hlt j hj; have : UInt64.size = 2 ^ 64 := rfl; omega)]
     exact Nat.mod_eq_of_lt (by have := hlt j hj; have : USize.size = 2 ^ System.Platform.numBits := rfl; omega)
-  have ha : (f.word l).toUSize.toNat = Fs[l] := hw l hl
-  obtain ⟨a', hae, hat⟩ : ∃ a' : USize, (if l + 1 < L.nlev then (f.word (l + 1)).toUSize else L.T) = a' ∧
+  have ha : (W l).toUSize.toNat = Fs[l] := hw l hl
+  obtain ⟨a', hae, hat⟩ : ∃ a' : USize, (if l + 1 < L.nlev then (W (l + 1)).toUSize else L.T) = a' ∧
       a'.toNat = (Fs ++ [N]).getD (l + 1) 0 := by
     by_cases h : l + 1 < Fs.length
     · refine ⟨_, if_pos (by omega), ?_⟩
@@ -164,13 +198,13 @@ theorem Levels.bounds_eq {L : Levels} (hA : ∃ y, L.firstA = .ok y) {Fs : List 
     · refine ⟨_, if_neg (by omega), ?_⟩
       have : l + 1 = Fs.length := by omega
       rw [hT]; simp [List.getD_eq_getElem?_getD, this]
-  have hle : (f.word l).toUSize ≤ a' := by rw [USize.le_iff_toNat_le, ha, hat]; omega
-  refine ⟨(f.word l).toUSize, a' - (f.word l).toUSize, a', ?_, ha, hat, ?_⟩
-  · unfold Levels.bounds
+  have hle : (W l).toUSize ≤ a' := by rw [USize.le_iff_toNat_le, ha, hat]; omega
+  refine ⟨(W l).toUSize, a' - (W l).toUSize, a', ?_, ha, hat, ?_⟩
+  · have hlt' : ¬ a' < (W l).toUSize := by rw [USize.lt_iff_toNat_lt, hat, ha]; omega
+    unfold Levels.bounds
     rw [if_neg (by omega)]
-    simp only [hf, hae, bind, Except.bind]
-    rw [if_neg (by rw [USize.lt_iff_toNat_lt, hat, ha]; omega)]
-    rfl
+    by_cases hn : l + 1 < L.nlev <;> simp only [hn, ↓reduceIte] at hae <;> subst hae <;>
+      simp only [hf, hword, hn, hlt', ↓reduceIte, bind, Except.bind, Functor.map, Except.map, pure, Except.pure]
   · rw [USize.toNat_sub_of_le _ _ hle, ha, hat]
 
 /-- **The index column `ix` of a level**: word `r` of `colMap .first c p p (+ a)` over `Arr.pos c` is `a + r`. -/
@@ -1268,9 +1302,7 @@ theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo u
   obtain ⟨⟨K1, o1⟩, ⟨kk1, hkk1, o1', hm1, hw1⟩, hT⟩ := hT
   have hK1 : K1 = 0 := Decidable.byContradiction fun hne => by
     simp [hne, Except.bind] at hT
-    split at hT
-    · cases hT
-    · split at hT <;> cases hT
+    repeat' (first | cases hT | split at hT)
   simp only [hK1, ne_eq, not_true_eq_false, ↓reduceIte] at hT
   simp only [Except.bind_eq_ok'] at hT
   obtain ⟨u, hu, Sl, hSl, hT⟩ := hT
@@ -1348,9 +1380,7 @@ theorem Tab.cataRelStep_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up
   obtain ⟨⟨K1, o1⟩, ⟨kk1, hkk1, o1', hm1, hw1⟩, hT⟩ := hT
   have hK1 : K1 = 0 := Decidable.byContradiction fun hne => by
     simp [hne, Except.bind] at hT
-    split at hT
-    · cases hT
-    · split at hT <;> cases hT
+    repeat' (first | cases hT | split at hT)
   simp only [hK1, ne_eq, not_true_eq_false, ↓reduceIte] at hT
   simp only [Except.bind_eq_ok'] at hT
   obtain ⟨u, hu, Sl, hSl, hT⟩ := hT
