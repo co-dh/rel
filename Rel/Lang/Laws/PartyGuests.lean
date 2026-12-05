@@ -350,9 +350,7 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List String}
     (hk5 : k5 ≠ 0 := by decide) (hk5' : 1 ≠ k5 := by decide) (hk6 : k6 ≠ 0 := by decide) (hk6' : 1 ≠ k6 := by decide)
     (hk9 : k9 ≠ 0 := by decide) (hk17 : k17 ≠ 0 := by decide) (hk22 : k22 ≠ 0 := by decide)
     (hk24 : k24 ≠ 0 := by decide)
-    (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 ws41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by
-      intro U hU i; rw [hU, Rel.Vals.row_atom]
-      exact (Rel.Lang.Gen.atom_get_bound (by bnd_size) 0 (2 ^ 62 - 1) (by decide +kernel) i).1)
+    (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 ws41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by atom_nonneg)
     (ρ : Val) :
     let U := (Gen.atom .i64 n12 ws12 hw12).1
     let N := (Gen.atom .i64 n41 ws41 hw41).1
@@ -512,9 +510,7 @@ theorem Tm.gfoldBest_den {n12 n41 : USize} {ws12 ws41 : List String}
     {hw12 hw41 : QAtomicType.i64.width.isSome = true} {kg kb k22 k24 k25 : Nat} {wg wb w22 w24 w25 : String}
     (hkg : kg ≠ 0 := by decide) (hkg1 : 1 ≠ kg := by decide) (hkb : kb ≠ 0 := by decide)
     (hk22 : k22 ≠ 0 := by decide) (hk24 : k24 ≠ 0 := by decide)
-    (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 ws41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by
-      intro U hU i; rw [hU, Rel.Vals.row_atom]
-      exact (Rel.Lang.Gen.atom_get_bound (by bnd_size) 0 (2 ^ 62 - 1) (by decide +kernel) i).1)
+    (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 ws41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by atom_nonneg)
     (ρ : Val) :
     let U := (Gen.atom .i64 n12 ws12 hw12).1
     let N := (Gen.atom .i64 n41 ws41 hw41).1
