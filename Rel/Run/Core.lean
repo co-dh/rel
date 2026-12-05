@@ -91,11 +91,6 @@ def Holds (x : Arr t n) (i : Int64) (y : El t) : Prop := ∃ j : Fin n.toNat, In
 
 end Arr
 
-/-- No row of `e` that is no null holds the word `Int64.minValue`, which a writer of a flagged block would turn into
-    the null (decision M). -/
-def _root_.Rel.Enc.NoMin (n : USize) (e : Enc) : Prop :=
-  ∀ i < n.toNat, (Kernel.foRNuls n e)[i]? = some 0 → (Enc.raw .i64 n e)[i]? ≠ some 0x8000000000000000
-
 /-- The null flags of `e`'s `n` rows as a boolean column, one `kscan .null` on the blocks. -/
 def _root_.Rel.Enc.nulMask (n : USize) (e : Enc) : Except String (Arr .u1 n) :=
   match h : Kernel.kscan .null false .i64 .u1 n none [(n, e)] with
@@ -244,18 +239,6 @@ theorem Opt.nulMask_ne_error {t : QAtomicType} {n : USize} (x : Opt t n) (s : St
   unfold Opt.nulMask Enc.nulMask; split
   · simp
   · rename_i h; rw [hr] at h; cases h
-
-/-- A `wordsFoR` answer whose every non-null word is not `Int64.minValue` holds no non-null `Int64.minValue`. -/
-theorem wordsFoR_noMin (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.toNat = ws.size)
-    (h : ∀ i (hi : i < ws.size), Column.bitAt nul i = false → ws[i] ≠ 0x8000000000000000) :
-    Enc.NoMin n (wordsFoR ws nul) := by
-  intro i hi h0 hr
-  have hi' : i < ws.size := by omega
-  have hf := foRNuls_wordsFoR ws nul hn i hi' fun hb => .inl (h i hi' hb)
-  rw [h0] at hf
-  have hb : Column.bitAt nul i = false := by cases hb : Column.bitAt nul i <;> simp_all
-  rw [raw_wordsFoR_of_bit ws nul hn.symm i hi' hb (.inl (h i hi' hb))] at hr
-  exact h i hi' hb (Option.some.inj hr)
 
 /-- Whether the boolean column `b` is all `0`, one kernel: its forward fill from its own `1`s (the column as its own
 segment marks) ends at `0` (`kscan_fill_zero`); `true` carries the fact. The one all-zero test (`Arr.noneK`,
