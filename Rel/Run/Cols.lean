@@ -76,11 +76,12 @@ def scanArr (op : Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : Option
     .ok (Arr.mk r.1 (kscan_lock_closed hs hF h).2.1 (kscan_lock_closed hs hF h).2.2)
   | .error s => .error s
 
-/-- `kscan`'s answer as an `Opt t n`, well formed at `t` whatever nulls its sources hold (`kscan_wf`). -/
+/-- `kscan`'s answer as an `Opt t n`, well formed at `t` whatever nulls its sources hold (`kscan_wf`), an error where
+the op wrote `2^63` into a non-null row (`Opt.ofEnc`). -/
 def scanOpt (op : Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : Option Enc) (es : List (USize × Enc))
     (pre post : List (Op × UInt64) := []) : Except String (Opt t n) :=
   match h : kscan op rev s t n seg es pre post with
-  | .ok r => .ok (Opt.mk r.1 (kscan_wf h).2)
+  | .ok r => Opt.ofEnc r.1 (kscan_wf h).2 "scan"
   | .error s => .error s
 
 /-- **`scanOpt` is `kscan`** on the answer's column. -/
@@ -88,7 +89,8 @@ theorem scanOpt_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg :
     {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {x : Opt t n}
     (h : scanOpt op rev s t n seg es pre post = .ok x) : ∃ c, kscan op rev s t n seg es pre post = .ok (x.enc, c) := by
   unfold scanOpt at h; split at h
-  · cases h; rename_i r hk; exact ⟨r.2, hk⟩
+  · rename_i r hk
+    exact ⟨r.2, by rw [Opt.ofEnc_enc h]; exact hk⟩
   · cases h
 
 /-- **`colArr` is `colMap`** on the array's column. -/
@@ -99,6 +101,89 @@ theorem colArr_ok {op : Op} {n : USize} {a b : Enc} {t s : QAtomicType} {pre pos
   · cases h; rename_i o hc; exact hc
   · cases h
 
+/-- A column's word read at `t` is `2^63` only where its 64-bit word is: a narrower width holds smaller words. -/
+theorem raw_minWord {t : QAtomicType} {n : USize} {e : Enc} {k : Nat}
+    (h : (Enc.raw t n e)[k]?.getD 0 = 0x8000000000000000) : (Enc.raw .i64 n e)[k]? = some 0x8000000000000000 := by
+  cases e with
+  | foR md pk =>
+    by_cases hu : t = .u1
+    · subst hu
+      simp only [Enc.raw, Array.getElem?_map, Array.getElem?_range] at h
+      split at h
+      · have := congrArg UInt64.toNat h
+        simp at this; omega
+      · simp at h
+    cases hw : t.width with
+    | none => cases t <;> simp [Enc.raw, hw] at h hu
+    | some w =>
+      rw [raw_foR t w hw hu, Array.getElem?_map, Array.getElem?_range] at h
+      rw [raw_foR .i64 8 rfl (by decide), Array.getElem?_map, Array.getElem?_range]
+      split at h
+      · rename_i hk
+        rw [if_pos hk]
+        simp only [Option.map_some, Option.getD_some, Option.some.injEq] at h ⊢
+        have hN := congrArg UInt64.toNat h
+        simp only [UInt64.toNat_ofNat', UInt64.reduceToNat] at hN
+        by_cases h8 : 8 * w < 64
+        · have h1 := Nat.mod_lt (Column.foRBits md pk (Column.blockStarts md) k).toNat (Nat.two_pow_pos (8 * w))
+          have h2 : 2 ^ (8 * w) ≤ 2 ^ 63 := Nat.pow_le_pow_right (by decide) (by omega)
+          have h3 := Nat.mod_le ((Column.foRBits md pk (Column.blockStarts md) k).toNat % 2 ^ (8 * w)) (2 ^ 64)
+          omega
+        · rw [Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by omega : 64 ≤ 8 * w))] at hN
+          apply UInt64.toNat_inj.1
+          simpa using hN
+      · simp at h
+  | pos =>
+    -- `pos` is a column at `i64` only; at every other type `raw` is empty
+    cases t <;> try (simp [Enc.raw] at h; done)
+    revert h
+    cases (Enc.raw .i64 n .pos)[k]? <;> simp
+
+/-- A stream of two nullable columns holds no non-null word `2^63`: each of its rows is a source's row, flag and all. -/
+theorem Opt.stream_noMin {t : QAtomicType} {w : Nat} (ht : t.width = some w) {n₁ n₂ n : USize} (x : Opt t n₁)
+    (y : Opt t n₂) (hn : n₁.toNat + n₂.toNat = n.toNat) : Enc.NoMin n (streamEnc t t [(n₁, x.enc), (n₂, y.enc)]) := by
+  intro i hi h0 hr
+  obtain ⟨md, pk, hE⟩ : ∃ md pk, streamEnc t t [(n₁, x.enc), (n₂, y.enc)] = .foR md pk := ⟨_, _, rfl⟩
+  have hW : ∀ p ∈ [(n₁, x.enc), (n₂, y.enc)], Enc.WF t p.1 p.2 := by simp; exact ⟨x.wf, y.wf⟩
+  -- a source row that is no null is not `2^63`, cut to `t` or not
+  have src : ∀ {m : USize} (z : Opt t m) (k : Nat), k < m.toNat → (foRNuls m z.enc)[k]?.getD 0 = 0 →
+      cutBit t ((z.enc.raw t m)[k]?.getD 0) ≠ 0x8000000000000000 := by
+    intro m z k hk hf hc
+    have hs : k < (foRNuls m z.enc).size := by rw [foRNuls_size]; exact hk
+    rw [Array.getElem?_eq_getElem hs, Option.getD_some] at hf
+    unfold cutBit at hc
+    split at hc
+    · have := congrArg UInt64.toNat hc
+      simp at this; omega
+    · exact z.noMin k hk (by rw [Array.getElem?_eq_getElem hs, hf]) (raw_minWord hc)
+  have row : ∀ (j k : Nat) (hj : j < 2), k < ([(n₁, x.enc), (n₂, y.enc)][j]'hj).1.toNat →
+      (([(n₁, x.enc), (n₂, y.enc)].take j).map (·.1.toNat)).sum + k = i → False := by
+    intro j k hj hk hik
+    have hne : (foRNuls ([(n₁, x.enc), (n₂, y.enc)][j]'hj).1 ([(n₁, x.enc), (n₂, y.enc)][j]'hj).2)[k]?.getD 0 = 0 →
+        cutBit t ((([(n₁, x.enc), (n₂, y.enc)][j]'hj).2.raw t ([(n₁, x.enc), (n₂, y.enc)][j]'hj).1)[k]?.getD 0) ≠
+          0x8000000000000000 := by
+      match j, hj with
+      | 0, _ => exact src x k hk
+      | 1, _ => exact src y k hk
+    have hg := kscan_stream_get (s := t) (t := t) (by rw [ht]; rfl) hW (n := n) (by simpa using hn) hj hk hE
+      fun hf => .inl (hne hf)
+    rw [hik] at hg
+    rw [hE] at h0 hr
+    simp only [foRNuls, Array.getElem?_map, Array.getElem?_range, hi, if_true, Option.map_some,
+      Option.some.injEq] at h0
+    rw [raw_foR .i64 8 rfl (by decide), Array.getElem?_map, Array.getElem?_range, if_pos hi, Option.map_some] at hr
+    simp only [Option.some.injEq, Nat.reduceMul, ofNat_toNat_mod64] at hr
+    have hnul : Column.foRNul md pk (Column.blockStarts md) i = false := by
+      revert h0; cases Column.foRNul md pk (Column.blockStarts md) i <;> decide
+    simp only [Column.foROpt, hnul, Bool.false_eq_true, if_false] at hg
+    split at hg
+    · cases hg
+    · rename_i hf
+      exact hne (by simpa using hf) ((Option.some.inj hg).symm.trans hr)
+  by_cases h1 : i < n₁.toNat
+  · exact row 0 i (by decide) h1 (by simp)
+  · exact row 1 (i - n₁.toNat) (by decide) (show _ < n₂.toNat by omega) (by simp; omega)
+
 /-- **CONCAT of two nullable columns of one type**: ONE `kscan` stream of `x` then `y` (`kscanStream`, `.first` with no
 chain), which re-encodes the `n₁ + n₂` words block by block and carries each row's null flag, so a null stays a null
 in-band. Where `t` has no width, the sources do not hold `n` rows between them or `kscan` refuses, the error. -/
@@ -108,10 +193,12 @@ def Opt.concat {t : QAtomicType} {n₁ n₂ : USize} (n : USize) (x : Opt t n₁
     match hw : t.width with
     | some _ =>
       match h : kscan .first false t t n none [(n₁, x.enc), (n₂, y.enc)] with
-      | .ok r => .ok (Opt.mk r.1 (by
-          obtain ⟨h1, -, hwf⟩ := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n) (es := [(n₁, x.enc), (n₂, y.enc)])
-            (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
-          rw [h] at h1; cases h1; exact hwf))
+      | .ok r =>
+        have hc := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n) (es := [(n₁, x.enc), (n₂, y.enc)])
+          (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
+        have hr : r.1 = streamEnc t t [(n₁, x.enc), (n₂, y.enc)] :=
+          congrArg Prod.fst (Except.ok.inj (h.symm.trans hc.1))
+        .ok (Opt.mk r.1 (hr ▸ hc.2.2) (hr ▸ x.stream_noMin hw y hn))
       | .error e => .error e
     | none => .error s!"concat: {repr t} has no fixed width"
   else .error s!"concat: {n₁} + {n₂} rows are not n = {n}"
@@ -131,11 +218,23 @@ theorem Opt.concat_plain {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁
     · cases h
   · cases h
 
-/-- CONCAT of two columns holding no null: `Opt.concat` of them, read back as an `Arr` (`Opt.concat_plain`). -/
+/-- CONCAT of two columns holding no null: the same stream as `Opt.concat`, not through it, because an `Arr` may hold
+the word `2^63`. -/
 def Arr.concat {t : QAtomicType} {n₁ n₂ : USize} (n : USize) (x : Arr t n₁) (y : Arr t n₂) : Except String (Arr t n) :=
-  match h : Opt.concat n (Opt.ofArr x) (Opt.ofArr y) with
-  | .ok z => .ok (Arr.mk z.enc z.wf (Opt.concat_plain h x.plain y.plain))
-  | .error e => .error e
+  if hn : n₁.toNat + n₂.toNat = n.toNat then
+    match hw : t.width with
+    | some _ =>
+      match h : kscan .first false t t n none [(n₁, x.enc), (n₂, y.enc)] with
+      | .ok r =>
+        have hW : ∀ p ∈ [(n₁, x.enc), (n₂, y.enc)], Enc.WF t p.1 p.2 := by simp; exact ⟨x.wf, y.wf⟩
+        have hc := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n) hW (by simp) (by simpa using hn)
+        have hr : r.1 = streamEnc t t [(n₁, x.enc), (n₂, y.enc)] :=
+          congrArg Prod.fst (Except.ok.inj (h.symm.trans hc.1))
+        .ok (Arr.mk r.1 (hr ▸ hc.2.2) (kscan_closed (fun _ => ⟨by simp [x.plain, y.plain], hW⟩)
+          (.inr (by simp [x.plain, y.plain])) h).2.2)
+      | .error e => .error e
+    | none => .error s!"concat: {repr t} has no fixed width"
+  else .error s!"concat: {n₁} + {n₂} rows are not n = {n}"
 
 /-- The count of `n₁` rows then `n₂`, the error where it does not fit a `USize`. -/
 def catRows (n₁ n₂ : USize) : Except String USize :=
@@ -325,8 +424,9 @@ def Arr.pos (n : USize) : Except String (Arr .i64 n) :=
 op is `max` of `x` with itself, the identity on a word, not `first`: `first` refuses a null row (`noNul`), `max` orders it. -/
 def Opt.shift {n : USize} (s : UInt64) (x : Opt .i64 n) : Except String (Opt .i64 n) :=
   match h : colMap .max n x.enc x.enc .i64 .i64 [] [(.add, s)] with
-  | .ok o => .ok (Opt.mk o (colMap_closed_nul (b := .and) (fill := 0x8000000000000000) rfl (by decide) (by decide)
-      x.wf (by lockstep) h).2)
+  -- `add` wraps, so a sum may land on `2^63`
+  | .ok o => Opt.ofEnc o (colMap_closed_nul (b := .and) (fill := 0x8000000000000000) rfl (by decide) (by decide)
+      x.wf (by lockstep) h).2 "shift"
   | .error e => .error e
 
 /-- CONCAT of two atom columns at ownership `o`: `Arr.concat`, or `Opt.concat` where a row may be null. -/
