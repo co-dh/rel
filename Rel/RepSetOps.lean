@@ -656,10 +656,122 @@ theorem seenSeg_ok {n : USize} {es : List (AscKey × Enc)} {m : Nat} {g f : Enc}
     by_cases hm : i ∈ firstsOf Kk n.toNat <;> simp [hm]
   exact hsu
 
+/-- Two ascending lists of the same members are one list. -/
+private theorem eq_of_lt_mem : ∀ {l₁ l₂ : List Nat}, l₁.Pairwise (· < ·) → l₂.Pairwise (· < ·) →
+    (∀ x, x ∈ l₁ ↔ x ∈ l₂) → l₁ = l₂
+  | [], [], _, _, _ => rfl
+  | [], b :: _, _, _, h => absurd ((h b).2 List.mem_cons_self) (by simp)
+  | a :: _, [], _, _, h => absurd ((h a).1 List.mem_cons_self) (by simp)
+  | a :: l₁, b :: l₂, h₁, h₂, h => by
+    rw [List.pairwise_cons] at h₁ h₂
+    have ab : a = b := by
+      rcases List.mem_cons.1 ((h a).1 List.mem_cons_self) with e | ha
+      · exact e
+      rcases List.mem_cons.1 ((h b).2 List.mem_cons_self) with e | hb
+      · exact e.symm
+      have := h₁.1 b hb; have := h₂.1 a ha; omega
+    subst ab
+    have e : l₁ = l₂ := eq_of_lt_mem h₁.2 h₂.2 fun x => ⟨fun hx => by
+        have := h₁.1 x hx
+        rcases List.mem_cons.1 ((h x).1 (List.mem_cons_of_mem _ hx)) with e | e
+        · omega
+        · exact e, fun hx => by
+        have := h₂.1 x hx
+        rcases List.mem_cons.1 ((h x).2 (List.mem_cons_of_mem _ hx)) with e | e
+        · omega
+        · exact e⟩
+    rw [e]
+
+/-- The cut of a filter of `range n` at the last row `e` satisfying `p`. -/
+private theorem filter_range_cut {p : Nat → Bool} {e n : Nat} (hen : e < n) (h : ∀ q, e < q → q < n → p q = false) :
+    (List.range n).filter p = (List.range (e + 1)).filter p := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    by_cases hen' : e < n
+    · rw [List.range_succ, List.filter_append, ih hen' fun q h1 h2 => h q h1 (by omega)]
+      simp [h n hen' (by omega)]
+    · rw [show n = e by omega]
+
+/-- **The last rows of runs**: where equal keys `Kk` sit in runs, the rows `i` with `i + 1 = n` or `i + 1` a first row
+are one per group, the `j`-th of them in group `j`, with no later row in its group. -/
+theorem endsOf_spec {α : Type} [DecidableEq α] {Kk : Nat → α} {n : Nat}
+    (hruns : ∀ a b c, a ≤ b → b ≤ c → c < n → Kk a = Kk c → Kk b = Kk a) :
+    ((List.range n).filter fun i => decide (i + 1 = n ∨ i + 1 ∈ firstsOf Kk n)).length = (firstsOf Kk n).length ∧
+      ∀ j (hj : j < ((List.range n).filter fun i => decide (i + 1 = n ∨ i + 1 ∈ firstsOf Kk n)).length),
+        groupOf Kk n ((List.range n).filter fun i => decide (i + 1 = n ∨ i + 1 ∈ firstsOf Kk n))[j] = j ∧
+          ∀ q < n, groupOf Kk n q = j →
+            q ≤ ((List.range n).filter fun i => decide (i + 1 = n ∨ i + 1 ∈ firstsOf Kk n))[j] := by
+  have fs := firsts_spec Kk n
+  generalize hL : ((List.range n).filter fun i => decide (i + 1 = n ∨ i + 1 ∈ firstsOf Kk n)) = L
+  have hLmem : ∀ e, e ∈ L ↔ e < n ∧ (e + 1 = n ∨ e + 1 ∈ firstsOf Kk n) := fun e => by
+    rw [← hL, List.mem_filter, List.mem_range, decide_eq_true_eq]
+  have hLs : L.Pairwise (· < ·) := hL ▸ (pairwise_range n).filter _
+  -- an end's group holds no later row
+  have hAg : ∀ e ∈ L, ∀ q < n, groupOf Kk n q = groupOf Kk n e → q ≤ e := by
+    intro e he q hq hg
+    obtain ⟨hen, h1⟩ := (hLmem e).1 he
+    refine Nat.le_of_not_lt fun hlt => ?_
+    have hk := (fs.2.2.1 q hq e hen).1 hg
+    rcases h1 with h1 | h1
+    · omega
+    · exact ((fs.2.1 (e + 1)).1 h1).2 e (by omega) (hruns e (e + 1) q (by omega) (by omega) hq hk.symm).symm
+  -- the group is monotone in the row
+  have hB : ∀ i i', i ≤ i' → i' < n → groupOf Kk n i ≤ groupOf Kk n i' := by
+    intro i i' hii hi'
+    refine Nat.le_of_not_lt fun hlt => ?_
+    obtain ⟨ha, -, hak, -⟩ := fs.2.2.2.2.2 i' hi'
+    obtain ⟨hb, hbl, hbk, hbf⟩ := fs.2.2.2.2.2 i (by omega)
+    have hab : (firstsOf Kk n)[groupOf Kk n i'] < (firstsOf Kk n)[groupOf Kk n i] :=
+      List.pairwise_iff_getElem.1 fs.1 _ _ ha hb hlt
+    have h3 := hruns _ _ i' (Nat.le_of_lt hab) (Nat.le_trans hbl hii) hi' hak
+    exact hbf _ hab (h3.symm.trans hbk)
+  -- every row has an end of its key at or after it
+  have hE : ∀ d q, q + d + 1 = n → ∃ e ∈ L, q ≤ e ∧ Kk e = Kk q := by
+    intro d
+    induction d with
+    | zero => intro q hq; exact ⟨q, (hLmem q).2 ⟨by omega, Or.inl (by omega)⟩, Nat.le_refl _, rfl⟩
+    | succ d ih =>
+      intro q hq
+      by_cases hf : q + 1 ∈ firstsOf Kk n
+      · exact ⟨q, (hLmem q).2 ⟨by omega, Or.inr hf⟩, Nat.le_refl _, rfl⟩
+      · obtain ⟨e, he, hqe, hk⟩ := ih (q + 1) (by omega)
+        rw [firsts_runs hruns] at hf
+        have hk' : Kk (q + 1) = Kk q := Classical.byContradiction fun ne =>
+          hf ⟨by omega, fun q' e' h => ne (by rw [show q' = q by omega] at h; exact h.symm)⟩
+        exact ⟨e, he, by omega, hk.trans hk'⟩
+  have hM : L.map (groupOf Kk n) = List.range (firstsOf Kk n).length := by
+    apply eq_of_lt_mem
+    · rw [List.pairwise_map]
+      refine hLs.imp_of_mem fun {a b} ha hb hab => ?_
+      have hbn := ((hLmem b).1 hb).1
+      refine Nat.lt_of_le_of_ne (hB a b (Nat.le_of_lt hab) hbn) fun e => ?_
+      have := hAg a ha b hbn e.symm
+      omega
+    · exact pairwise_range _
+    · intro x
+      rw [List.mem_map, List.mem_range]
+      constructor
+      · rintro ⟨e, he, rfl⟩
+        obtain ⟨hj, -⟩ := (fs.2.2.2.2.1 e ((hLmem e).1 he).1 _).1 rfl
+        exact hj
+      · intro hx
+        have hFx := ((fs.2.1 _).1 (List.getElem_mem hx)).1
+        obtain ⟨e, he, -, hk⟩ := hE (n - 1 - (firstsOf Kk n)[x]) (firstsOf Kk n)[x] (by omega)
+        exact ⟨e, he, by rw [(fs.2.2.1 e ((hLmem e).1 he).1 _ hFx).2 hk, fs.2.2.2.1 x hx]⟩
+  have hlen : L.length = (firstsOf Kk n).length := by simpa using congrArg List.length hM
+  refine ⟨hlen, fun j hj => ?_⟩
+  have hgj : groupOf Kk n L[j] = j := by
+    have := congrArg (·[j]?) hM
+    simp only [List.getElem?_map, List.getElem?_eq_getElem hj, Option.map_some, List.getElem?_range (hlen ▸ hj)]
+      at this
+    exact Option.some.inj this
+  exact ⟨hgj, fun q hq hg => hAg _ (List.getElem_mem hj) q hq (by rw [hg, hgj])⟩
+
 /-- **`groupFold` over `kseen`'s groups is a fold per group** (design §4: a fold is a scan's last row): where `op` is
-the total `fn`, group `j`'s word is `fn` folded from `z` over `x` at the rows of `j` in row order, the form
-`scatterWords_fold` gives `kscatter`. Each row of the segmented scan holds the fold of its group's rows up to it
-(`segScan_ok`), so the group's last row is all of it. -/
+the total `fn`, group `j`'s word is `fn` folded from `z` over `x` at the rows of `j` in row order. Each row of the
+segmented scan holds the fold of its group's rows up to it (`runScan_ok`); `ends` keeps the runs' last rows
+(`kscan_ends`), the `j`-th of which is group `j`'s last row (`endsOf_spec`), so it holds all of the group. -/
 theorem groupFold_ok {op : Op} {fn : UInt64 → UInt64 → UInt64} (hop : ∀ a x, op.eval a x = .ok (fn a x))
     {n : USize} {es : List (AscKey × Enc)} {m : Nat} {g f : Enc} (hr : kseen n es = .ok (m, g, f))
     {z : UInt64} {seg x o : Enc} (hs : seenSeg n f m.toUSize = .ok seg) (h : groupFold op n g seg m.toUSize z x = .ok o)
@@ -672,59 +784,73 @@ theorem groupFold_ok {op : Op} {fn : UInt64 → UInt64 → UInt64} (hop : ∀ a 
   simp only [bind, Except.bind] at h
   repeat (split at h; · cases h)
   rename_i _ zc h3 _ r h4
-  obtain ⟨sc, v⟩ := r
-  dsimp only at h
-  obtain ⟨-, claim⟩ := runScan_ok hop hn (kseen_runs hr) (seenSeg_ok hr hs) h3 (kscanStream_ne ho _ _ _) h4 hF
+  obtain ⟨o', v⟩ := r
+  simp only [pure, Except.pure, Except.ok.injEq] at h
+  subst h
+  obtain ⟨⟨sc, v0⟩, h0⟩ := kscan_ends_ok h4
+  obtain ⟨hsz, claim⟩ := runScan_ok hop hn (kseen_runs hr) (seenSeg_ok hr hs) h3 (kscanStream_ne ho _ _ _) h0 hF
+  obtain ⟨-, gg, hgg, m', hm', hraw⟩ := kscan_ends (w := 8) rfl (kscanStream_ne ho _ _ _) (Or.inl hF) h0 h4
+  obtain ⟨rfl, -⟩ := rawAll_ok (show rawAll .u1 n seg = .ok gg from hgg)
+  simp only [Bool.false_eq_true, ↓reduceIte] at hm' hraw
+  have hsu := seenSeg_ok hr hs
+  have hruns := kseen_runs hr
   have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with e | e <;> omega
-  have hn := n.toNat_lt_size
+  have hnU := n.toNat_lt_size
   have hc64 : ∀ a, a < n.toNat → a.toUInt64.toNat = a := fun a ha => by simp; omega
   obtain ⟨hK, hg, -⟩ := kseen_ok hr
-  generalize seenKey n es = Kk at hK hg claim
+  generalize seenKey n es = Kk at hK hg claim hsu hruns
   have fs := firsts_spec Kk n.toNat
   have hmn : m ≤ n.toNat := by
     rw [hK]; unfold firstsOf; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+  have hmU : m.toUSize.toNat = m := USize.toNat_ofNat_of_lt' (by omega)
   have hgr : Enc.raw .i64 n g = Array.ofFn (n := n.toNat) fun i => (Verify.groupOf Kk n.toNat i.1).toUInt64 := by
     rw [hg]; exact (wordsFoR_closed _ (by simp)).2.1
   have hgs : (Enc.raw .i64 n g).size = n.toNat := by rw [hgr]; simp
   have hgv : ∀ q < n.toNat, ((Enc.raw .i64 n g)[q]?.getD 0).toNat = Verify.groupOf Kk n.toNat q := fun q hq => by
     obtain ⟨hgl, -⟩ := fs.2.2.2.2.2 q hq
     rw [hgr, Array.getElem?_ofFn, dif_pos hq, Option.getD_some]; exact hc64 (Verify.groupOf Kk n.toNat q) (by omega)
-  -- the last scatter keeps each group's last row
-  obtain ⟨-, -, hw⟩ := kscatter_words h (kscan_lock_closed (kscanStream_ne ho _ _ _) (Or.inl hF) h4).2.2
-  obtain ⟨hos', hfin⟩ := scatterWords_fold (f := fun _ y => y) (fun _ _ => rfl) hw
-  have last : ∀ j N', N' ≤ n.toNat →
-      (((List.range N').filter fun k => Verify.groupOf Kk n.toNat k = j).map ((Enc.raw .i64 n sc)[·]?.getD 0)).foldl (fun _ y => y) z =
-      (((List.range N').filter fun k => Verify.groupOf Kk n.toNat k = j).map ((Enc.raw .i64 n x)[·]?.getD 0)).foldl fn z := by
-    intro j N'
-    induction N' with
-    | zero => intro _; rfl
-    | succ N' ih =>
-      intro hN
-      by_cases e : Verify.groupOf Kk n.toNat N' = j
-      · have hs : ([N'].filter fun k => decide (Verify.groupOf Kk n.toNat k = j)) = [N'] := by simp [e]
-        simp only [List.range_succ, List.filter_append, hs, List.map_append, List.foldl_append, List.map_cons,
-          List.map_nil, List.foldl_cons, List.foldl_nil]
-        rw [claim N' (by omega), e]
-        simp only [List.range_succ, List.filter_append, hs, List.map_append, List.foldl_append, List.map_cons,
-          List.map_nil, List.foldl_cons, List.foldl_nil]
-      · have hs : ([N'].filter fun k => decide (Verify.groupOf Kk n.toNat k = j)) = [] := by simp [e]
-        simp only [List.range_succ, List.filter_append, hs, List.append_nil]
-        exact ih (by omega)
+  -- the ends `kscan` keeps are the last rows of the runs
+  have hfilt : ((List.range (Enc.raw .i64 n sc).size).filter fun i => decide (i + 1 = (Enc.raw .i64 n sc).size ∨
+      (Enc.raw .u1 n seg)[i + 1]?.getD 0 ≠ 0)) =
+      (List.range n.toNat).filter fun i => decide (i + 1 = n.toNat ∨ i + 1 ∈ firstsOf Kk n.toNat) := by
+    rw [hsz]
+    refine List.filter_congr fun i hi => ?_
+    rw [List.mem_range] at hi
+    by_cases e : i + 1 = n.toNat
+    · simp [e]
+    · have hi' := hsu (i + 1) (by omega)
+      simp only [e, false_or, decide_eq_decide]
+      exact ⟨fun h => Classical.byContradiction fun hm => h (hi'.2 hm), fun h h0 => hi'.1 h0 h⟩
+  unfold endRows at hm' hraw
+  rw [hfilt] at hm' hraw
+  obtain ⟨hlen, hend⟩ := endsOf_spec hruns
+  have hmm : m' = m.toUSize := USize.toNat_inj.1 (by rw [hm', hmU, hK]; simpa using hlen)
+  subst hmm
   have hfl : ∀ j, ((List.range (Enc.raw .i64 n g).size).filter fun k => ((Enc.raw .i64 n g)[k]?.getD 0).toNat = j) =
       (List.range n.toNat).filter fun k => Verify.groupOf Kk n.toNat k = j := fun j => by
     rw [hgs]; exact List.filter_congr fun k hk => by rw [hgv k (List.mem_range.1 hk)]
-  refine ⟨hgs, hos', fun j hj => ?_⟩
-  rw [hfin j hj, hfl]
-  exact last j n.toNat (Nat.le_refl _)
+  refine ⟨hgs, by rw [hraw, hmU, hK]; simpa using hlen, fun j hj => ?_⟩
+  have hjL : j < ((List.range n.toNat).filter fun i => decide (i + 1 = n.toNat ∨ i + 1 ∈ firstsOf Kk n.toNat)).length := by
+    rw [hlen, ← hK, ← hmU]; exact hj
+  obtain ⟨hgj, hmax⟩ := hend j hjL
+  have hEn := (List.mem_range.1 (List.mem_filter.1 (List.getElem_mem hjL)).1)
+  rw [hraw, Array.getElem?_map, List.getElem?_toArray, List.getElem?_eq_getElem hjL, Option.map_some,
+    Option.getD_some, claim _ hEn]
+  simp only [hgj]
+  rw [hfl, filter_range_cut (p := fun k => decide (groupOf Kk n.toNat k = j)) hEn fun q h1 h2 => ?_]
+  exact decide_eq_false fun e => by have := hmax q h2 e; omega
 
-/-- A `groupFold` answer holds no null: it scatters a `kscan` answer, which holds none (`kscan_closed`). -/
+/-- A `groupFold` answer holds no null: it is a `kscan` answer cut to its ends, which holds none
+(`kscan_ends_plain`). -/
 theorem groupFold_plain {op : Op} {n : USize} {g seg : Enc} {m : USize} {z : UInt64} {x o : Enc}
     (h : groupFold op n g seg m z x = .ok o) (ho : op ≠ .first := by decide) (hF : op.nulFold = none := by rfl) : hasNul o = false := by
   unfold groupFold at h
   simp only [bind, Except.bind] at h
   repeat (split at h; · cases h)
   rename_i _ _ _ _ r h4
-  exact kscatter_plain h (kscan_lock_closed (kscanStream_ne ho _ _ _) (Or.inl hF) h4).2.2
+  simp only [pure, Except.pure, Except.ok.injEq] at h
+  subst h
+  exact kscan_ends_plain (kscanStream_ne ho _ _ _) (Or.inl hF) h4
 
 
 /-- The `m` words of `mn` and of `mx` are all `0` or `1`: what a `select` `keep` may rely on. -/

@@ -471,5 +471,18 @@ theorem kscan_ends {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat} (ht : t.
   rw [raw_encWords t w ht m _ hO]
   cases rev <;> simp [Array.map_reverse]
 
+/-- **`ends` refuses nothing the plain call answers**: `ends` only cuts the answer's rows (`endRows`), after every step
+that can fail, so the call without it answers too and `kscan_ends` relates the two. -/
+theorem kscan_ends_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
+    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {r' : Enc × Option UInt64}
+    (h : kscan op rev s t n seg es pre post true = .ok r') : ∃ r, kscan op rev s t n seg es pre post = .ok r := by
+  unfold kscan at h ⊢
+  by_cases hd : kscanRefuses op n es pre post = true
+  · simp only [hd, ↓reduceIte] at h; simp [bind, Except.bind] at h
+  simp only [hd, Bool.false_eq_true, if_false, bind, Except.bind, pure, Except.pure] at h ⊢
+  -- each `split at h` also fixes the same match in the goal
+  repeat (split at h; · cases h)
+  exact ⟨_, rfl⟩
+
 end Rel.Kernel
 

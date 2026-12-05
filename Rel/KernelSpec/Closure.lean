@@ -342,6 +342,28 @@ theorem kscan_lock_closed {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize}
     Enc.Valid n r.1 ∧ Enc.WF t n r.1 ∧ hasNul r.1 = false :=
   kscan_closed (fun h => absurd h (by rw [hs]; decide)) hF h
 
+/-- **`kscan` with `ends` holds no null** where it is no stream (`kscanStream`): its sources carry no flags
+(`kscanCols_nul`), so the cut answer is written with no null bitmap, as in `kscan_closed`. -/
+theorem kscan_ends_plain {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
+    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {r : Enc × Option UInt64}
+    (hs : kscanStream op es pre post = false) (hF : op.nulFold = none ∨ ∀ p ∈ es, hasNul p.2 = false)
+    (h : kscan op rev s t n seg es pre post true = .ok r) : hasNul r.1 = false := by
+  unfold kscan at h
+  by_cases hd : kscanRefuses op n es pre post = true
+  · simp only [hd, ↓reduceIte] at h; simp [bind, Except.bind] at h
+  simp only [hd, Bool.false_eq_true, if_false, bind, Except.bind, pure, Except.pure] at h
+  split at h; · cases h
+  split at h; · cases h
+  rename_i cs hc
+  split at h; · cases h
+  rename_i c cs' ns
+  have hns := kscanCols_nul (fun h => absurd h (by rw [hs]; decide)) hF hc
+  repeat (split at h; · cases h)
+  simp only [Except.ok.injEq] at h
+  subst h
+  simp only [hns, Bool.false_eq_true, if_false]
+  exact hasNul_wordsFoR _
+
 /-- **`kscan`'s answer is a column whatever its sources hold**: valid at its `n` rows and `Enc.WF` at `t`, null flags or
 not (`wordsFoR_nul`), so a caller whose sources may hold a null needs no runtime check of the answer. -/
 theorem kscan_wf {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
