@@ -66,13 +66,15 @@ def refused (env : Environment) (c : Name) : Option String := do
   return s!"a non-extern def of {mod} that reads or builds a column"
 
 /-- The refused constants that running `c` reaches through compiler helpers of any module. What runs for `c` is its
-value, its `implemented_by` target and, for a `partial def`, its `_unsafe_rec` body. -/
-partial def reach (c : Name) (path : List Name) : StateRefT (Array (Name × String × List Name)) MetaM Unit := do
+value, its `implemented_by` target and, for a `partial def`, its `_unsafe_rec` body. Without `erase` the value's types
+and proofs count too: a superset found without type inference. -/
+partial def reach (erase : Bool) (c : Name) (path : List Name) :
+    StateRefT (Array (Name × String × List Name)) MetaM Unit := do
   let env ← getEnv
   let some ci := env.find? c | return
   let mut cs : NameSet := {}
   if let some v := (match ci with | .defnInfo d => some d.value | .opaqueInfo d => some d.value | _ => none) then
-    cs := (← (runtimeConsts v).run {}).2
+    cs ← if erase then (·.2) <$> (runtimeConsts v).run {} else pure (v.getUsedConstants.foldl (·.insert ·) {})
   if let some impl := Compiler.getImplementedBy? env c then cs := cs.insert impl
   if env.contains (Compiler.mkUnsafeRecName c) then cs := cs.insert (Compiler.mkUnsafeRecName c)
   for u in cs do
@@ -80,33 +82,32 @@ partial def reach (c : Name) (path : List Name) : StateRefT (Array (Name × Stri
     if prims.contains u then
       modify (·.push (u, "a constructor or eliminator of the column representation", path))
     else if (← helper u) then
-      unless path.contains u do reach u (u :: path)
+      unless path.contains u do reach erase u (u :: path)
     else if let some why := refused env u then modify (·.push (u, why, path))
 
 /-- The module prefixes of this package a Run module may import: a wrapper elsewhere would run unchecked. -/
 def runImports : List Name := [`Rel.Run, `Rel.Kernel, `Rel.KernelSpec, `Rel.Core]
 
-initialize checked : IO.Ref NameSet ← IO.mkRef {}
-initialize headerChecked : IO.Ref Bool ← IO.mkRef false
-
+/-- Runs once, on the module's terminal command: every constant of the module is then in `map₂`, so each is checked
+once with no state kept between commands (a per-command pass folds the whole map each time). -/
 def lint : Linter where
-  run := fun _ => do
+  run := fun stx => do
+    unless Parser.isTerminalCommand stx do return
     let env ← getEnv
     unless (`Rel.Run).isPrefixOf env.header.mainModule do return
-    unless (← headerChecked.modifyGet ((·, true))) do
-      -- every other root is the toolchain's: the package has no `require`
-      for i in env.header.imports do
-        if (`Rel).isPrefixOf i.module && !runImports.any (·.isPrefixOf i.module) then
-          logError m!"run-only: `{env.header.mainModule}` imports `{i.module}`: a Run module imports only \
-            {runImports} and the toolchain."
-    -- one atomic step: linter tasks of several commands run at once and would otherwise report a decl twice
-    let new ← checked.modifyGet fun done =>
-      let new := env.constants.map₂.foldl (fun acc n _ => if done.contains n then acc else acc.push n) #[]
-      (new, new.foldl (·.insert ·) done)
-    for n in new do
-      -- a spec def has no code (the compiler refuses its computable callers), a helper is walked from its owner
-      if isNoncomputable env n || legacy.hasTag env n || (← liftTermElabM (helper n)) then continue
-      let (_, hits) ← liftTermElabM <| (reach n []).run #[]
+    -- every other root is the toolchain's: the package has no `require`
+    for i in env.header.imports do
+      if (`Rel).isPrefixOf i.module && !runImports.any (·.isPrefixOf i.module) then
+        logError m!"run-only: `{env.header.mainModule}` imports `{i.module}`: a Run module imports only \
+          {runImports} and the toolchain."
+    -- erasing infers the type of every subterm, so only a decl with a candidate pays for it
+    let candidates ← liftTermElabM do
+      (env.constants.map₂.foldl (fun acc n _ => acc.push n) #[]).filterM fun n => do
+        -- a spec def has no code (the compiler refuses its computable callers), a helper is walked from its owner
+        if isNoncomputable env n || legacy.hasTag env n || (← helper n) then return false
+        return !(← (reach false n []).run #[]).2.isEmpty
+    for n in candidates do
+      let (_, hits) ← liftTermElabM <| (reach true n []).run #[]
       for (u, why, path) in hits do
         let via := if path.isEmpty then "" else s!" (through {path.reverse})"
         logError m!"run-only: `{privateToUserName n}` runs `{u}`{via}: {why}. A Run module calls only the \
