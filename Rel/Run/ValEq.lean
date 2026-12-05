@@ -15,6 +15,7 @@ open Rel
 deriving instance DecidableEq for QAtom
 
 /-- Payload equality: one constructor, equal fields. -/
+@[run_legacy]
 def encEq : Enc → Enc → Bool
   | .foR m p, .foR m' p' => decide (m = m') && decide (p = p')
   | .pos, .pos => true

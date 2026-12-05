@@ -122,16 +122,18 @@ private theorem foldl_toList (ss : List String) (b : ByteArray) :
 /-- The `foR` column of `t` whose metadata and pack are the hex texts `m` and `p`, rebuilt as it was written, and its
     fit as its ok bit: `Enc.WF` and no null (`hasNul`) are decided, so a payload that does not fit `n` is a blank column with bit false, never a
     wrong column read as right. -/
+@[run_legacy]
 def atom (t : QAtomicType) (n : USize) (m p : List String) (hw : t.width.isSome = true := by first | decide | assumption) :
     Arr t n × Bool :=
   let e := Enc.foR (unhex m) (unhex p)
   match Enc.wf? t n e with
   | some ⟨h⟩ => if hN : hasNul e = false then (Arr.mk e h hN, true) else blank
   | none => blank
-where blank := (Arr.mk (Enc.blank t n) (Enc.blank_WF t n hw) (Enc.blank_plain t n hw), false)
+where @[run_legacy] blank := (Arr.mk (Enc.blank t n) (Enc.blank_WF t n hw) (Enc.blank_plain t n hw), false)
 
 /-- A nullable column's payload `m`, `p` rebuilt as `atom` rebuilds a column but nulls allowed: `Enc.WF` decided, a
     payload that does not fit `n` a blank column with bit false. -/
+@[run_legacy]
 def opt (t : QAtomicType) (n : USize) (m p : List String) (hw : t.width.isSome = true := by first | decide | assumption) :
     Opt t n × Bool :=
   let e := Enc.foR (unhex m) (unhex p)

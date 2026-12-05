@@ -93,24 +93,23 @@ def lint : Linter where
   run := fun _ => do
     let env ← getEnv
     unless (`Rel.Run).isPrefixOf env.header.mainModule do return
-    unless (← headerChecked.get) do
-      headerChecked.set true
+    unless (← headerChecked.modifyGet ((·, true))) do
       -- every other root is the toolchain's: the package has no `require`
       for i in env.header.imports do
         if (`Rel).isPrefixOf i.module && !runImports.any (·.isPrefixOf i.module) then
           logError m!"run-only: `{env.header.mainModule}` imports `{i.module}`: a Run module imports only \
             {runImports} and the toolchain."
-    let done ← checked.get
-    let new := env.constants.map₂.foldl (fun acc n _ => if done.contains n then acc else acc.push n) #[]
-    if new.isEmpty then return
-    checked.set (new.foldl (·.insert ·) done)
+    -- one atomic step: linter tasks of several commands run at once and would otherwise report a decl twice
+    let new ← checked.modifyGet fun done =>
+      let new := env.constants.map₂.foldl (fun acc n _ => if done.contains n then acc else acc.push n) #[]
+      (new, new.foldl (·.insert ·) done)
     for n in new do
       -- a spec def has no code (the compiler refuses its computable callers), a helper is walked from its owner
       if isNoncomputable env n || legacy.hasTag env n || (← liftTermElabM (helper n)) then continue
       let (_, hits) ← liftTermElabM <| (reach n []).run #[]
       for (u, why, path) in hits do
         let via := if path.isEmpty then "" else s!" (through {path.reverse})"
-        logWarning m!"run-only: `{privateToUserName n}` runs `{u}`{via}: {why}. A Run module calls only the \
+        logError m!"run-only: `{privateToUserName n}` runs `{u}`{via}: {why}. A Run module calls only the \
           @[extern] kernels: read a column with kgather/kscan, build one with Coc.encode, or state the def \
           `noncomputable` if it is a specification no program runs. See doc/rel-architecture.zh.typ, section run-only."
 

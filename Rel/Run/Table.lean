@@ -80,12 +80,14 @@ def oneKind : UInt8 := 5
 
 /-- A `cols` entry as qlean's column writer takes it (`Db.ownFile`): `code`, `kind`, `count`,
     `parts`; a side of `1` is kind `oneKind`, its count and no part; `none` for positions, which have no file. -/
+@[run_legacy]
 def ownFile (p : String) : SideCol → Except String (Option Db.OwnFile)
   | .inl n => pure (some { code := 0, kind := oneKind, count := n, parts := #[] })
   | .inr ⟨t, k, x⟩ => (Db.ownFile t k x.enc).mapError fun e => s!"column `{p}`: {e}"
 
 /-- The columns of the side `x` (`cols` under the prefix `p`) to `file dir <path>` as they are, whatever the cells: a
     positions column has no file. A test of the reader writes a malformed side through it. -/
+@[run_legacy]
 def writeRaw {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit := do
   for (q, c) in cols A x p do
     if let some f ← IO.ofExcept (ownFile q c) then
@@ -106,6 +108,7 @@ def nonCanonical (t : QAtomicType) (b : El t) : Option Nat :=
     they lie (`Db.ownEnc`) and entered through `Arr.of`, which decides `Enc.WF`; a float column's words checked to be
     canonical (`nonCanonical`), the first row that is not refused. The header's attribute is a promise nothing here
     re-checks, so it is not taken over. -/
+@[run_legacy]
 def readOpt (t : QAtomicType) (path : String) : IO ((n : USize) × Opt t n) := do
   if t matches .general then throw (IO.userError s!"{path}: a general column, which the own format does not hold")
   let f ← Db.ownMap path
@@ -118,6 +121,7 @@ def readOpt (t : QAtomicType) (path : String) : IO ((n : USize) × Opt t n) := d
   return ⟨f.count, Opt.mk e h⟩
 
 /-- `readOpt` of a column that holds no null (an atom side's), its floats canonical. -/
+@[run_legacy]
 def readArr (t : QAtomicType) (path : String) : IO ((n : USize) × Arr t n) := do
   let ⟨n, o⟩ ← readOpt t path
   let x ← if hN : Kernel.hasNul o.enc = false then pure (Arr.mk o.enc o.wf hN)
@@ -164,6 +168,7 @@ def rowsOk (k : Nat) (f : (i : Nat) → i < k → Option String) : IO Unit := do
     of its block (a general leaf's filler, its `default`, is in no file), so two unowned rows read alike
     (`ColB.OwnedOn`); a row it owns holds no null where `dense` (an atom or list-bound leaf; a band sum's leaf is a
     value or the sum's own null). -/
+@[run_legacy]
 def leafFill {t : QAtomicType} {n : USize} (path : String) (own : Array Bool) (dense : Bool) (x : Opt t n) : IO Unit :=
   let starts := x.enc.starts
   rowsOk n.toNat fun i h =>
@@ -292,6 +297,7 @@ mutual
     (a summand's other rows hold the in-band null); a band sum is one `Opt` column. A `fix F` side is a list's `lo`, `hi`,
     then `d` and `F`'s shape columns under `p.e` (`Lang.PF.readCols`). The paths are `cols`'s
     (`TestTable` round-trips each form). -/
+@[run_legacy]
 def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × (n : USize) × ValsB o A n)
   | o, .atom t, dir, p => do let ⟨n, x⟩ ← readCol o t (file dir p); return (file dir p, ⟨n, x⟩)
   | o, .prod a b, dir, p => do
@@ -339,6 +345,7 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     return (file dir p, ⟨f.count, ()⟩)
 /-- The columns of `m` shape rows of `F` (the count `d`, in the file `fd`, gave) mapped from the files under `p`: a
     constant's side, a sum's band or tag and summands, a product's two halves, as `readValsB` reads them. -/
+@[run_legacy]
 def _root_.Rel.Lang.PF.readCols (o : Bool) : {b : Bool} → (F : Lang.PF Obj b) → (dir fd p : String) → (m : USize) →
     IO (Lang.PF.Cols o F m)
   | _, .one, _, _, _, _ => pure ()
