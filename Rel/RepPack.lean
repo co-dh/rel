@@ -878,4 +878,216 @@ theorem Vals.cmpRows_spec {A : Obj} {m : USize} {P T : Vals A m} (hP : Vals.WF P
     have h2 : cd i.1 ≠ cd (m.toNat + i.1) := fun hh => by simp [hh] at he
     have := lt1 ⟨m.toNat + i.1, hjb⟩ ⟨i.1, hja⟩ (by simp only; omega)
     rwa [rowA, rowB] at this
+
+/-- A bound read by `ColB.bound 0` at a row holding a value `≥ 0` is that value's word. -/
+theorem ColB.bound_zero_word {o : Bool} {n : USize} {x : ColB o .i64 n} {y : Arr .i64 n} (hy : ColB.bound 0 x = .ok y)
+    (j : Fin n.toNat) (hj : 0 ≤ (ColB.get x j).toInt) :
+    (raw .i64 n y.enc)[j.1]?.getD 0 = (ColB.get x j).toInt.toNat.toUInt64 ∧ (ColB.get x j).toInt < 2 ^ 63 := by
+  have e : (ColB.get (o := false) y j).toInt = (ColB.get x j).toInt := by
+    rcases ColB.bound_get hy j with e | ⟨-, e⟩
+    · rw [e, show ((0 : UInt64).toInt64).toInt = 0 by decide]; omega
+    · exact congrArg Int64.toInt e
+  rw [show ColB.get (o := false) y j = y.get j from rfl, Arr.get_i64 y j] at e
+  obtain ⟨h63, hv⟩ := toInt64_nonneg (x := (raw .i64 n y.enc)[j.1]?.getD 0) (by rw [e]; exact hj)
+  rw [← e, hv, Int.toNat_natCast]; exact ⟨UInt64.ofNat_toNat.symm, by omega⟩
+
+/-- `x - 1` clamped at `0` by the signed `max`, the post chain of `cellsAscK`'s widths: `b - a - 1` of `a ≤ b < 2^63`. -/
+theorem chain_pred_max {a b : Nat} (hab : a ≤ b) (hb : b < 2 ^ 63) :
+    chain [(.add, 0xffffffffffffffff), (.max, 0)] (b.toUInt64 - a.toUInt64) = .ok (b - a - 1).toUInt64 := by
+  have e : (0xffffffffffffffff : UInt64) + (b.toUInt64 - a.toUInt64) = (b - a - 1).toUInt64 ∨ b = a := by
+    rcases Nat.eq_or_lt_of_le hab with rfl | hlt
+    · exact .inr rfl
+    · left; apply UInt64.toNat_inj.1; simp [UInt64.toNat_add, UInt64.toNat_sub]; omega
+  simp only [chain, List.foldlM_cons, List.foldlM_nil, Op.eval, bind, Except.bind, pure, Except.pure, Except.ok.injEq]
+  rcases e with e | rfl
+  · rw [e]; split
+    · rfl
+    · rename_i hn
+      simp only [Op.i, Int64.lt_iff_toInt_lt, toInt64_toInt_nat (show b - a - 1 < 2 ^ 63 by omega)] at hn
+      have : (0 : UInt64).toInt64.toInt = 0 := by decide
+      have : b - a - 1 = 0 := by omega
+      rw [this]; rfl
+  · simp only [Nat.sub_self, Nat.zero_sub, UInt64.sub_self]; decide
+
+/-- **`cellsAscK` accepts ⇒ each owned cell is ascending**: on a row of `P` whose bounds lie in `[0, m]`, the cell's
+rows are `Pairwise` `B.lt`. -/
+theorem cellsAscK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} {f : Vals B m} {P : Arr .u1 n}
+    (h : cellsAscK lo hi f P = .ok ()) (hf : Vals.WF f)
+    (hb : ∀ i, P.get i = true → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (m.toNat : Int)) (i : Fin n.toNat) (hP : P.get i = true) :
+    (sliceRows lo hi i (ValsB.row f)).Pairwise B.lt := by
+  unfold cellsAscK at h
+  simp only [Bind.bind] at h
+  by_cases hnm : 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat
+  · rw [if_pos hnm] at h; cases h
+  rw [if_neg hnm, Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨L, hL, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨H, hH, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨d, hd, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨T, G, u⟩, hex, h⟩ := h
+  by_cases hT : 2 ^ 63 < 2 * T.toNat
+  · simp only [if_pos hT] at h; cases h
+  simp only [if_neg hT] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨s, hs, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨i0, hi0, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨X, hX, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨i1, hi1, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨Y, hY, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨c, e⟩, hc, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨bad, hbad, h⟩ := h
+  have hm63 : m.toNat < 2 ^ 63 := by omega
+  have hn63 : n.toNat < 2 ^ 63 := by omega
+  have hnm' : n.toNat * m.toNat < 2 ^ 63 := by omega
+  -- the widths: `hi - lo - 1` on `P`, `0` off it
+  obtain ⟨wN, hwN⟩ : ∃ F : Nat → Nat, ∀ g (hg : g < n.toNat), F g = if P.get ⟨g, hg⟩ then
+      (ColB.get hi ⟨g, hg⟩).toInt.toNat - (ColB.get lo ⟨g, hg⟩).toInt.toNat - 1 else 0 :=
+    ⟨fun g => if hg : g < n.toNat then (if P.get ⟨g, hg⟩ then
+      (ColB.get hi ⟨g, hg⟩).toInt.toNat - (ColB.get lo ⟨g, hg⟩).toInt.toNat - 1 else 0) else 0,
+     fun g hg => by simp only [dif_pos hg]⟩
+  have hLw : ∀ g (hg : g < n.toNat), P.get ⟨g, hg⟩ = true →
+      (raw .i64 n L.enc)[g]?.getD 0 = (ColB.get lo ⟨g, hg⟩).toInt.toNat.toUInt64 := fun g hg hp =>
+    (ColB.bound_zero_word hL ⟨g, hg⟩ (hb _ hp).1).1
+  have hww : ∀ g < n.toNat, (raw .i64 n w)[g]?.getD 0 = (wN g).toUInt64 := fun g hg => by
+    have em := (colMap_raw hw).2.2.2 g hg
+    obtain ⟨p, hp, ep⟩ := Arr.get_u1 P ⟨g, hg⟩
+    rw [hp, Option.getD_some, ep] at em
+    rw [hwN g hg]
+    rcases Bool.eq_false_or_eq_true (P.get ⟨g, hg⟩) with hP' | hP'
+    · have hbg := hb _ hP'
+      have l := ColB.bound_zero_word hL ⟨g, hg⟩ hbg.1
+      have r := ColB.bound_zero_word hH ⟨g, hg⟩ (by omega)
+      obtain ⟨x, y, v, w', hx, hy, hv, hw', hdi⟩ := (colMap_chain hd).2.2.2 g hg
+      simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq, l.1, r.1] at hx hy
+      subst hx hy
+      simp only [Op.eval, Except.ok.injEq] at hv; subst hv
+      rw [chain_pred_max (by omega) (by omega)] at hw'; cases hw'
+      simp only [if_neg (show ¬ QAtomicType.i64 = .u1 by decide)] at hdi
+      rw [hdi, Option.getD_some] at em
+      simp only [hP', if_true, Op.eval, Except.ok.injEq, UInt64.mul_one] at em ⊢
+      exact em.symm
+    · simp only [hP', Bool.false_eq_true, if_false, Op.eval, Except.ok.injEq, UInt64.mul_zero] at em ⊢
+      exact em.symm
+  have hwm : ∀ g < n.toNat, wN g ≤ m.toNat := fun g hg => by
+    rw [hwN g hg]; split
+    · have := hb _ (by assumption); omega
+    · omega
+  have hsn : ((List.range n.toNat).map wN).sum < 2 ^ 63 := by
+    have := sum_range_le_mul (k := n.toNat) hwm; omega
+  obtain ⟨hTn, hrun⟩ := expand_spec hex wN hww hsn hn63
+  -- the row `i`: its cell is `[a, b)`
+  have hbi := hb i hP
+  obtain ⟨a, ha⟩ : ∃ a, a = (ColB.get lo i).toInt.toNat := ⟨_, rfl⟩
+  obtain ⟨b, hb'⟩ : ∃ b, b = (ColB.get hi i).toInt.toNat := ⟨_, rfl⟩
+  have hab : a ≤ b ∧ b ≤ m.toNat := by omega
+  have hwi : wN i.1 = b - a - 1 := by rw [hwN i.1 i.2]; simp only [hP, if_true, ha, hb']
+  have hgS : ((List.range i.1).map wN).sum + wN i.1 ≤ ((List.range n.toNat).map wN).sum := by
+    rw [← sum_range_succ']; exact sum_range_mono wN i.2
+  have hwX : Vals.WF X := (ValsB.WFOn_congr X fun j => ⟨fun _ => trivial, fun _ =>
+    let ⟨k, e, _⟩ := ValsB.gather_row f hX j; ⟨k, e, trivial⟩⟩).1 (ValsB.gather_wf hX _ hf)
+  have hwY : Vals.WF Y := (ValsB.WFOn_congr Y fun j => ⟨fun _ => trivial, fun _ =>
+    let ⟨k, e, _⟩ := ValsB.gather_row f hY j; ⟨k, e, trivial⟩⟩).1 (ValsB.gather_wf hY _ hf)
+  -- each adjacent pair of the cell is `<`
+  have hadj : ∀ k (hk : k + 1 < m.toNat), a ≤ k → k + 1 < b →
+      B.lt (ValsB.row f ⟨k, by omega⟩) (ValsB.row f ⟨k + 1, hk⟩) := fun k hk hak hkb => by
+    have ht : ((List.range i.1).map wN).sum + (k - a) < T.toNat := by omega
+    obtain ⟨hG, hu⟩ := hrun i.1 i.2 (((List.range i.1).map wN).sum + (k - a)) (by omega) (by omega)
+    have hsw := (kgather_word hs L.plain _ ht).2
+    rw [hG, toNat_toUInt64 (by omega), hLw i.1 i.2 hP, ← ha] at hsw
+    have hu' : (raw .i64 T u)[((List.range i.1).map wN).sum + (k - a)]?.getD 0 = (k - a).toUInt64 := by
+      rw [hu]; congr 1; omega
+    have e0 := (colMap_raw hi0).2.2.2 _ ht
+    rw [hsw, hu'] at e0; simp only [Op.eval, Except.ok.injEq] at e0
+    obtain ⟨x, y, v, w', hx, hy, hv, hw', hdi⟩ := (colMap_chain hi1).2.2.2 _ ht
+    simp only [chain, List.foldlM_nil, List.foldlM_cons, pure, Except.pure, Except.ok.injEq, hsw, hu', bind,
+      Except.bind] at hx hy hw'
+    subst hx hy
+    simp only [Op.eval, Except.ok.injEq] at hv hw'; subst hv hw'
+    simp only [if_neg (show ¬ QAtomicType.i64 = .u1 by decide)] at hdi
+    obtain ⟨j0, hj0, hrX⟩ := ValsB.gather_row f hX ⟨_, ht⟩
+    obtain ⟨j1, hj1, hrY⟩ := ValsB.gather_row f hY ⟨_, ht⟩
+    rw [← e0] at hj0
+    rw [hdi, Option.getD_some] at hj1
+    have hj0' : j0.1 = k := by rw [← hj0]; simp [UInt64.toNat_add]; omega
+    have hj1' : j1.1 = k + 1 := by rw [← hj1]; simp [UInt64.toNat_add]; omega
+    have hcmp := (Vals.cmpRows_spec hwX hwY (by omega) hc ⟨_, ht⟩).1
+    have hbt := Arr.noneK_get h ⟨_, ht⟩
+    obtain ⟨q, hq, eq⟩ := Arr.get_u1 bad ⟨_, ht⟩
+    obtain ⟨x, y, v, w', hx, hy, hv, hw', hdi⟩ := (colMap_chain (colArr_ok hbad)).2.2.2 _ ht
+    simp only [chain, List.foldlM_nil, List.foldlM_cons, pure, Except.pure, Except.ok.injEq, bind,
+      Except.bind] at hx hy hw'
+    subst hx hy
+    simp only [Op.eval, Except.ok.injEq] at hv hw'; subst hv hw'
+    rw [hq] at hdi; rw [hbt] at eq; subst eq
+    simp only [if_true, Option.some.injEq] at hdi
+    have c1 : (raw .i64 T c)[((List.range i.1).map wN).sum + (k - a)]?.getD 0 = 1 := by
+      generalize (raw .i64 T c)[((List.range i.1).map wN).sum + (k - a)]?.getD 0 = x at hdi ⊢
+      by_cases hx : x = 1
+      · exact hx
+      · rw [bne_iff_ne.2 (Ne.symm hx)] at hdi; simp [Op.w] at hdi
+    have := hcmp.1 c1
+    rw [hrX, hrY] at this
+    rwa [show ValsB.row f j0 = ValsB.row f ⟨k, by omega⟩ from congrArg _ (Fin.ext hj0'),
+      show ValsB.row f j1 = ValsB.row f ⟨k + 1, hk⟩ from congrArg _ (Fin.ext hj1')] at this
+  have htr : ∀ dd k (hk : k + dd + 1 < m.toNat), a ≤ k → k + dd + 1 < b →
+      B.lt (ValsB.row f ⟨k, by omega⟩) (ValsB.row f ⟨k + dd + 1, hk⟩) := by
+    intro dd; induction dd with
+    | zero => intro k hk h1 h2; exact hadj k hk h1 h2
+    | succ dd ih =>
+      intro k hk h1 h2; exact List.lt_trans (ih k (by omega) h1 (by omega)) (hadj (k + dd + 1) hk (by omega) h2)
+  unfold sliceRows
+  rw [List.pairwise_filterMap, List.pairwise_iff_getElem]
+  intro p q hp hq hpq y hy y' hy'
+  simp only [List.getElem_finRange, Fin.cast_mk] at hy hy'
+  split at hy <;> split at hy' <;> simp only [Option.some.injEq, reduceCtorEq] at hy hy'
+  subst hy hy'
+  rename_i c1 c2
+  simp only [List.length_finRange] at hp hq
+  have := htr (q - p - 1) p (by omega) (by omega) (by omega)
+  have e : (⟨p + (q - p - 1) + 1, by omega⟩ : Fin m.toNat) = ⟨q, hq⟩ := Fin.ext (show p + (q - p - 1) + 1 = q by omega)
+  rwa [e] at this
+
+/-- **`cellsNonEmptyK` accepts ⇒ each owned cell is nonempty**: on a row of `P` whose bounds lie in `[0, m]`. -/
+theorem cellsNonEmptyK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} {f : Vals B m} {P : Arr .u1 n}
+    (h : cellsNonEmptyK lo hi P = .ok ())
+    (hb : ∀ i, P.get i = true → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (m.toNat : Int)) (i : Fin n.toNat) (hP : P.get i = true) :
+    sliceRows lo hi i (ValsB.row f) ≠ [] := by
+  unfold cellsNonEmptyK at h
+  simp only [Bind.bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨L, hL, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨H, hH, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨e, he, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
+  have hbi := hb i hP
+  have l := ColB.bound_zero_word hL i hbi.1
+  have r := ColB.bound_zero_word hH i (by omega)
+  have hei : e.get i = false := by
+    obtain ⟨v, w, hv, hw, hcw⟩ := colArr_u1_get hc (by decide) i
+    rw [Arr.noneK_get h i] at hcw; rw [hP] at hv
+    simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hw; subst hw
+    revert hv hcw; cases e.get i <;> simp [Op.eval, Op.w] <;> (intro h; subst h; decide)
+  obtain ⟨q, hq, eq⟩ := Arr.get_u1 e i
+  obtain ⟨x, y, v, w, hx, hy, hv, hw, hdi⟩ := (colMap_chain (colArr_ok he)).2.2.2 i.1 i.2
+  simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq, l.1, r.1] at hx hy hw
+  subst hx hy hw
+  rw [hq] at hdi; rw [hei] at eq; subst eq
+  simp only [if_true, Option.some.injEq, Bool.false_eq_true, if_false] at hdi
+  simp only [Op.eval, Op.w, Op.i, Except.ok.injEq] at hv; subst hv
+  have hlt : (ColB.get lo i).toInt < (ColB.get hi i).toInt := by
+    split at hdi
+    · cases hdi
+    · rename_i hn
+      simp only [decide_eq_true_eq] at hn
+      rw [Int64.le_iff_toInt_le, toInt64_toInt_nat (x := (ColB.get hi i).toInt.toNat) (by omega),
+        toInt64_toInt_nat (x := (ColB.get lo i).toInt.toNat) (by omega)] at hn
+      omega
+  unfold sliceRows
+  rw [Ne, List.filterMap_eq_nil_iff]
+  intro hall
+  have := hall ⟨(ColB.get lo i).toInt.toNat, by omega⟩ (List.mem_finRange _)
+  split at this
+  · cases this
+  · rename_i hc'; exact hc' ⟨by dsimp only; omega, by dsimp only; omega⟩
 end Rel
