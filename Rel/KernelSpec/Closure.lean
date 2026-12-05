@@ -561,23 +561,39 @@ theorem foldlM_row {α : Type} (op : Op) {i : Nat} {F : α → Array UInt64} {r 
     | error m => rfl
     | ok c' => exact ih (fun q' hq' => hr q' (by simp [hq'])) c'
 
+/-- A `wordsOpt` that answers is `wordsFoR`, and no word of a row not null is `Int64.minValue`. -/
+theorem _root_.Rel.wordsOpt_ok {what : String} {ws : Array UInt64} {nul : ByteArray} {e : Enc}
+    (h : wordsOpt what ws nul = .ok e) : e = wordsFoR ws nul ∧
+      ∀ i (hi : i < ws.size), Column.bitAt nul i = false → ws[i] ≠ 0x8000000000000000 := by
+  unfold wordsOpt at h
+  split at h
+  · cases h
+  rename_i hf
+  cases h
+  refine ⟨rfl, fun i hi hb hm => ?_⟩
+  have := List.find?_eq_none.1 hf i (List.mem_range.2 hi)
+  simp [hb, hm, hi] at this
+
 /-- **`kscan` of a map whose op orders null** (`Op.nulFold = some (b, fill)`) over sources one of which holds a null: the
 answer is `wordsFoR` of the words `out` cut to `t` under the flag words `nl`, valid and `Enc.WF` at `t` (an `Opt t n`),
 and row `i` is, with `p :: ps` the sources,
 - word: `op` folded over the sources' words with a null read as `fill` (`rdFill`), then through `chain post`, `out[i]`;
 - flag: `b` (`and`/`or`) folded over the sources' flags (`rdNul`), `nl[i]`, the answer's own flag (`foRNuls`) being
-  whether it is set, but a word `Int64.minValue` beside a null may read as one (`foRNuls_wordsFoR`). -/
+  whether it is set, but a word `Int64.minValue` beside a null may read as one (`foRNuls_wordsFoR`); under `noMin` no
+  row not null holds that word (the writer refuses it, `wordsOpt_ok`). -/
 theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, fill)) {s t : QAtomicType} {w : Nat}
     (ht : t.width = some w) (hs : s.width.isSome) {n : USize} {es : List (USize × Enc)} {post : List (Op × UInt64)}
-    {r : Enc × Option UInt64} (hst : kscanStream op es [] post = false) (hW : ∀ p ∈ es, Enc.WF s p.1 p.2)
-    (hn : ∃ p ∈ es, hasNul p.2 = true) (h : kscan op false s t n none es [] post = .ok r) :
+    {r : Enc × Option UInt64} {noMin : Bool} (hst : kscanStream op es [] post = false)
+    (hW : ∀ p ∈ es, Enc.WF s p.1 p.2) (hn : ∃ p ∈ es, hasNul p.2 = true)
+    (h : kscan op false s t n none es [] post false noMin = .ok r) :
     ∃ out nl : Array UInt64, out.size = n.toNat ∧ nl.size = n.toNat ∧ r.1 = wordsFoR (out.map (cutBit t)) (nulMap nl) ∧
       Enc.Valid n r.1 ∧ Enc.WF t n r.1 ∧ ∃ p ps, es = p :: ps ∧ ∀ i < n.toNat,
         ((ps.map (·.2)).foldlM (fun a e => op.eval a (rdFill fill s n e i)) (rdFill fill s n p.2 i) >>= chain post) =
           .ok (out[i]?.getD 0) ∧
         (ps.map (·.2)).foldlM (fun a e => b.eval a (rdNul n e i)) (rdNul n p.2 i) = .ok (nl[i]?.getD 0) ∧
         ((nl[i]?.getD 0 = 0 → cutBit t (out[i]?.getD 0) ≠ 0x8000000000000000 ∨ ∀ j < n.toNat, nl[j]?.getD 0 = 0) →
-          (foRNuls n r.1)[i]? = some (if nl[i]?.getD 0 != 0 then 1 else 0)) := by
+          (foRNuls n r.1)[i]? = some (if nl[i]?.getD 0 != 0 then 1 else 0)) ∧
+        (noMin = true → nl[i]?.getD 0 = 0 → cutBit t (out[i]?.getD 0) ≠ 0x8000000000000000) := by
   obtain ⟨e, v⟩ := r
   dsimp only
   unfold kscan at h
@@ -613,8 +629,19 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
     rw [List.any_eq_true]
     exact ⟨foRNuls n q.2, List.mem_map.2 ⟨q, hq, rfl⟩, by simpa [hqn] using this.symm⟩
   simp only [List.map_cons] at hany
-  simp only [hany, if_true, Except.ok.injEq, Prod.mk.injEq] at h
-  obtain ⟨rfl, -⟩ := h
+  simp only [hany, if_true, List.map_id'] at h
+  have key : e = wordsFoR (out.map (cutBit t)) (nulMap nl) ∧ (noMin = true → ∀ i (hi : i < (out.map (cutBit t)).size),
+      Column.bitAt (nulMap nl) i = false → (out.map (cutBit t))[i] ≠ 0x8000000000000000) := by
+    cases noMin
+    · simp only [Except.ok.injEq, Prod.mk.injEq] at h
+      exact ⟨h.1.symm, nofun⟩
+    · simp only [Functor.map, Except.map] at h
+      split at h; · cases h
+      rename_i e' he
+      cases h
+      obtain ⟨rfl, hm⟩ := wordsOpt_ok he
+      exact ⟨rfl, fun _ => hm⟩
+  obtain ⟨rfl, hm0⟩ := key
   simp only [hnf, Option.elim, List.headD_cons, List.drop_succ_cons, List.drop_zero, List.map_id'] at hnl
   simp only [List.map_id'] at hf
   obtain ⟨hos₀, hrow⟩ := foldlM_kscanRow _ _ _ _ _ _ hf
@@ -622,9 +649,6 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
   obtain ⟨hns, hnrow⟩ := foldlM_kscanRow _ _ _ _ _ _ hnl
   have hsz' : n.toNat = (out.map (cutBit t)).size := by simp [hos]
   obtain ⟨hV, -, -, hwf⟩ := wordsFoR_nul (out.map (cutBit t)) (nulMap nl) hsz'
-  have he : wordsFoR (Array.map (fun v => if t = QAtomicType.u1 then v % 2 else v) out) (nulMap nl) =
-      wordsFoR (out.map (cutBit t)) (nulMap nl) := rfl
-  rw [he]
   refine ⟨out, nl, hos, hns, rfl, hV, hwf (by simp [ht]) fun hu i hi _ => ?_, p, ps, rfl, fun i hi => ?_⟩
   · simp only [Array.getElem_map, cutBit, hu, ↓reduceIte]
     exact UInt64.lt_iff_toNat_lt.2 (by rw [UInt64.toNat_mod]; exact Nat.mod_lt _ (by decide))
@@ -632,7 +656,12 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
   have hpo : (p.2.raw s n).size = n.toNat := hsz p (by simp)
   have hrd : ∀ q ∈ p :: ps, (fillNul fill (foRNuls n q.2) (q.2.raw s n))[i]?.getD 0 = rdFill fill s n q.2 i := fun q hq => by
     rw [fillNul_get (by rw [hsz q hq]; exact hi)]; rfl
-  refine ⟨?_, ?_, ?_⟩
+  have hbit : ∀ j < n.toNat, Column.bitAt (nulMap nl) j = (nl[j]?.getD 0 != 0) := fun j hj => by
+    rw [nulMap, bitAt_packOf _ _ _ (by omega)]
+  refine ⟨?_, ?_, ?_, fun hc h0 => ?_⟩
+  rotate_right
+  · have := hm0 hc i (by simpa [hos] using hi) (by rw [hbit i hi, h0]; rfl)
+    simpa [Array.getElem?_eq_getElem (show i < out.size by omega)] using this
   · have := hrow i (by omega)
     simp only [hgi, if_false, Array.getElem?_eq_getElem (show i < out₀.size by omega), Option.getD_some] at this
     rw [hrd p (by simp), foldlM_row op (r := fun q => rdFill fill s n q.2 i) ps (fun q hq => hrd q (by simp [hq]))] at this
@@ -644,8 +673,6 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
     rw [List.foldlM_map]; exact this
   · intro hm
     have hi' : i < nl.size := by omega
-    have hbit : ∀ j < n.toNat, Column.bitAt (nulMap nl) j = (nl[j]?.getD 0 != 0) := fun j hj => by
-      rw [nulMap, bitAt_packOf _ _ _ (by omega)]
     rw [foRNuls_wordsFoR _ _ hsz' i (by simpa [hos] using hi) fun hb => ?_, hbit i hi]
     refine (hm (by simpa [hbit i hi] using hb)).imp (fun hne => ?_) fun h0 j hj => ?_
     · simpa [Array.getElem?_eq_getElem (show i < out.size by omega)] using hne
@@ -689,7 +716,7 @@ theorem kscan_and_plain {op : Op} {fill : UInt64} (hnf : op.nulFold = some (.and
   intro i hi
   have hi' : i < n.toNat := by simpa [foRNuls_size] using hi
   -- no row is flagged, so every word reads back, `Int64.minValue` included
-  have h3 := (hrow i hi').2.2 fun _ => .inr hz
+  have h3 := (hrow i hi').2.2.1 fun _ => .inr hz
   rw [hz i hi', Array.getElem?_eq_getElem hi] at h3
   simp at h3
   simp [h3]
@@ -1044,19 +1071,6 @@ theorem wordsFoR_noMin (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n
   have hb : Column.bitAt nul i = false := by cases hb : Column.bitAt nul i <;> simp_all
   rw [raw_wordsFoR_of_bit ws nul hn.symm i hi' hb (.inl (h i hi' hb))] at hr
   exact h i hi' hb (Option.some.inj hr)
-
-/-- A `wordsOpt` that answers is `wordsFoR`, and no word of a row not null is `Int64.minValue`. -/
-theorem wordsOpt_ok {what : String} {ws : Array UInt64} {nul : ByteArray} {e : Enc}
-    (h : wordsOpt what ws nul = .ok e) : e = wordsFoR ws nul ∧
-      ∀ i (hi : i < ws.size), Column.bitAt nul i = false → ws[i] ≠ 0x8000000000000000 := by
-  unfold wordsOpt at h
-  split at h
-  · cases h
-  rename_i hf
-  cases h
-  refine ⟨rfl, fun i hi hb hm => ?_⟩
-  have := List.find?_eq_none.1 hf i (List.mem_range.2 hi)
-  simp [hb, hm, hi] at this
 
 /-- **A checked `kscan`** (`noMin`) answers what the unchecked call answers, and holds `Enc.NoMin`. -/
 theorem kscan_noMin {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
