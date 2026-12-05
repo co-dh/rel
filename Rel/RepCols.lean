@@ -770,16 +770,21 @@ theorem kscan_null_chain {s t : QAtomicType} {n : USize} {a : Enc} {post : List 
 /-- **`lastCount` reads the last word**: `x` where the last of the `K` words is `x < 2^63`, `0` at `K = 0`. -/
 theorem lastCount_eq {K : USize} {P : Enc} (hw : Enc.WF .i64 K P) (hN : hasNul P = false)
     (hf : ∃ md pk, P = .foR md pk) {x : Nat} (hx : x < 2 ^ 63) (hl : 0 < K.toNat → (raw .i64 K P)[K.toNat - 1]?.getD 0 = x.toUInt64)
-    (h0 : K.toNat = 0 → x = 0) : lastCount K P hw hN = x := by
-  unfold lastCount
-  split
+    (h0 : K.toNat = 0 → x = 0) {v : Nat} (h : lastCount K P hw hN = .ok v) : v = x := by
+  unfold lastCount at h
+  split at h
   · rename_i hk
     obtain ⟨md, pk, rfl⟩ := hf
-    rw [Arr.get_raw_foR (Arr.mk _ hw hN) rfl]; change ((raw .i64 K (Enc.foR md pk))[K.toNat - 1]?.getD 0).toInt64.toNatClampNeg = x
-    rw [hl hk, ← Int64.toNat_toInt,
-      toInt64_toInt (by rw [toNat_toUInt64 (by omega)]; omega), toNat_toUInt64 (by omega)]
-    simp
-  · exact (h0 (by omega)).symm
+    cases hr : (Arr.mk (Enc.foR md pk) hw hN).read ⟨K.toNat - 1, by omega⟩ with
+    | error s => rw [hr] at h; cases h
+    | ok w =>
+      rw [hr] at h; cases h
+      rw [Arr.read_sound _ _ hr, Arr.get_raw_foR (Arr.mk _ hw hN) rfl]
+      change ((raw .i64 K (Enc.foR md pk))[K.toNat - 1]?.getD 0).toInt64.toNatClampNeg = x
+      rw [hl hk, ← Int64.toNat_toInt,
+        toInt64_toInt (by rw [toNat_toUInt64 (by omega)]; omega), toNat_toUInt64 (by omega)]
+      simp
+  · cases h; exact (h0 (by omega)).symm
 
 /-- **`Arr.pos n` holds the positions**: row `c` is `c`. -/
 theorem Arr.pos_get {n : USize} {P : Arr .i64 n} (h : Arr.pos n = .ok P) (c : Fin n.toNat) :

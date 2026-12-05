@@ -80,7 +80,7 @@ def compCuts (bound : Nat) (n : USize) :
   | (N, p, g, _, K, _, _, w) =>
     match hP : colPrefix .add K w with
     | .error s => throw s
-    | .ok P => if lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 ≤ bound then pure none else do
+    | .ok P => do if (← lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2) ≤ bound then pure none else do
       -- each constant operand a post step (`colMap_const_eq`): `max (x - 1) 0` as `[(.add, 0 - 1), (.max, 0)]`, then
       -- `/ max bound 1` as `(.rdiv, max bound 1)`
       let dec : List (Op × UInt64) := [(.add, 0 - 1), (.max, 0)]
@@ -94,7 +94,8 @@ def compCuts (bound : Nat) (n : USize) :
       | .error s => throw s
       | .ok I =>
         let rowG ← kgather n .pos N (← kscatter .last N p g N 0)
-        pure (some (lastCount K I (colPrefix_closed hI).2.1 (colPrefix_closed hI).2.2 + 1, ← Arr.gather n rowG (Arr.mk I (colPrefix_closed hI).2.1 (colPrefix_closed hI).2.2)))
+        pure (some ((← lastCount K I (colPrefix_closed hI).2.1 (colPrefix_closed hI).2.2) + 1,
+          ← Arr.gather n rowG (Arr.mk I (colPrefix_closed hI).2.1 (colPrefix_closed hI).2.2)))
 
 /-- Block `j` of `R ≫ S`: the rows of `R` whose block word in `c` is `j` (`keep`), composed with `S` by `compOne`. -/
 def compBlock (R : Tab A B) (S : Tab B C) (c : Enc) (j : Nat) : Except String (Tab A C) := do
@@ -114,7 +115,7 @@ def compBlocks (R : Tab A B) (S : Tab B C) (nb : Nat) (bid : Arr .i64 R.n) : Exc
 def compRows : USize × Enc × Enc × Enc × USize × Enc × Enc × Enc → Except String Nat
   | (_, _, _, _, K, _, _, w) => match hP : colPrefix .add K w with
     | .error s => throw s
-    | .ok P => pure (lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2)
+    | .ok P => lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2
 
 /-- `R ≫ S` from `compGroups`' answer `x`: `compExpand` where the expansion is within `bound`, else `compBlocks` over
 `compCuts`' blocks. -/
