@@ -262,7 +262,7 @@ body:   byte 10: a column of kind 2, found kind 5
 -- a u1 column holding a 2, refused by both, block by block by the extern
 /--
 info: extern: part 0 block 0: a u1 block of values 0 and 1, found base 0, frame 0 and residual width 2
-body:   a Frame of Reference column that is not 2 well-formed elements of QAtomicType.u1 (`Enc.wf?`)
+body:   a Frame of Reference column that is not 2 well-formed elements of Rel.QAtomicType.u1 (`Enc.wf?`)
 -/
 #guard_msgs in #eval readAt .u1 (match Kernel.Coc.encode 8 (dense [0, 2]) with
   | .foR m p => match ownImage ⟨QAtomicType.u1.code.toUInt8, 2, 2, #[m, p]⟩ with | .ok b => b | .error _ => .empty
