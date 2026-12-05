@@ -77,46 +77,49 @@ theorem listKey_lt_of {β : Type} (k : β → List Nat) (hk : ∀ x y r s, k x +
 
 /-- **A nullable column's codes order its rows as `1+t`**: row `q`'s codes (`nulCodes`) are `[0, 0]` at a null and
 `(if hasNul then [1] else []) ++ [code]` elsewhere, while `Obj.key` of `1+t` is `[0]` at the null (`inl ()`) and
-`1 :: [code]` at a value (`inr`, `Obj.key_ordCode`): so code order is key order, the null least. -/
-theorem Opt.lt_of_codes {t : QAtomicType} {n : USize} (x : Opt t n) {cs}
-    (hc : [(.atom t, x.enc)].mapM (ascCol n) = .ok cs) (i i' : Fin n.toNat)
-    (h : (seenKey n [(.atom t, x.enc)] i).map UInt64.toNat < (seenKey n [(.atom t, x.enc)] i').map UInt64.toNat) :
-    (Obj.opt (.atom t)).lt ((x.get i).elim (.inl ()) .inr) ((x.get i').elim (.inl ()) .inr) := by
+`1 :: [code]` at a value (`inr`, `Obj.key_ordCode`): so code order is key order, the null least. `v` reads the rows of
+the payload `e`: an `Opt`'s, or an `Arr`'s, which has no null but may hold MIN and so is no `Opt`. -/
+theorem Enc.lt_of_codes {t : QAtomicType} {n : USize} {e : Enc} (hw : Enc.WF t n e) (v : Fin n.toNat → Option (El t))
+    (hread : t ≠ .general → ∀ q : Fin n.toNat, v q = if (foRNuls n e)[q.1]? = some 0 then
+      some (((Enc.get t n e q).bind fun a => Dep.Carrier.of? t a).getD default) else none) {cs}
+    (hc : [(.atom t, e)].mapM (ascCol n) = .ok cs) (i i' : Fin n.toNat)
+    (h : (seenKey n [(.atom t, e)] i).map UInt64.toNat < (seenKey n [(.atom t, e)] i').map UInt64.toNat) :
+    (Obj.opt (.atom t)).lt ((v i).elim (.inl ()) .inr) ((v i').elim (.inl ()) .inr) := by
   obtain ⟨hlen, hf⟩ := mapM_ok hc
   have hac := hf 0 _ (cs[0]'(by simp at hlen; omega)) rfl (List.getElem?_eq_getElem _)
   obtain ⟨hraw, hsz, -, hat⟩ := ascCol_ok hac
   obtain ⟨f, hof⟩ := hat t rfl
   have hv := ascCol_valid hac
   dsimp only at hv hraw
-  have hs : (Enc.raw .i64 n x.enc).size = n.toNat := by rw [← hraw]; exact hsz
+  have hs : (Enc.raw .i64 n e).size = n.toNat := by rw [← hraw]; exact hsz
   obtain ⟨⟨w, fl, s⟩, hl, rfl⟩ := Option.map_eq_some_iff.1 hof
   have hg : t ≠ .general := by rintro rfl; simp [ascLayout, orderKind] at hl
   -- each row: the null, codes `[0, 0]` and key `[0]`; or a value, its codes ending in its code `c`, key `[1, c]`
   have row : ∀ q : Fin n.toNat,
-      (hasNul x.enc = true ∧ (seenKey n [(.atom t, x.enc)] q).map UInt64.toNat = [0, 0] ∧
-        (Obj.opt (.atom t)).key ((x.get q).elim (.inl ()) .inr) = [0]) ∨
-      ∃ c, (seenKey n [(.atom t, x.enc)] q).map UInt64.toNat = (if hasNul x.enc then [1] else []) ++ [c] ∧
-        (Obj.opt (.atom t)).key ((x.get q).elim (.inl ()) .inr) = [1, c] := fun q => by
-    have hw := Array.getElem?_eq_getElem (show q.1 < _ by rw [hs]; exact q.2)
-    rw [Opt.get_ne x q hg]
+      (hasNul e = true ∧ (seenKey n [(.atom t, e)] q).map UInt64.toNat = [0, 0] ∧
+        (Obj.opt (.atom t)).key ((v q).elim (.inl ()) .inr) = [0]) ∨
+      ∃ c, (seenKey n [(.atom t, e)] q).map UInt64.toNat = (if hasNul e then [1] else []) ++ [c] ∧
+        (Obj.opt (.atom t)).key ((v q).elim (.inl ()) .inr) = [1, c] := fun q => by
+    have hws := Array.getElem?_eq_getElem (show q.1 < _ by rw [hs]; exact q.2)
+    rw [hread hg q]
     simp only [seenKey, ascKeys, ascKey, nulCodes, nulWords, hof, Option.getD_some, List.append_nil]
-    cases hn : x.isNul q
-    · have h0 := (Opt.isNul_eq_false x q).1 hn
-      obtain ⟨a, ha, hua, ex⟩ := Enc.get_raw_atom x.wf hg q h0
-      rw [hw] at ha; cases ha
-      refine .inr ⟨(ordCode w fl s (Enc.raw .i64 n x.enc)[q.1]).toNat, ?_, ?_⟩
-      · cases hasNul x.enc <;> simp [Array.getElem?_mapIdx, hw, h0]
-      · simp only [Bool.false_eq_true, if_false, Option.elim, ex]
+    by_cases h0 : (foRNuls n e)[q.1]? = some 0
+    · obtain ⟨a, ha, hua, ex⟩ := Enc.get_raw_atom hw hg q h0
+      rw [hws] at ha; cases ha
+      refine .inr ⟨(ordCode w fl s (Enc.raw .i64 n e)[q.1]).toNat, ?_, ?_⟩
+      · cases hasNul e <;> simp [Array.getElem?_mapIdx, hws, h0]
+      · simp only [if_pos h0, Option.elim, ex]
         show 1 :: _ = _; rw [Obj.key_ordCode hl hg _ hua]
-    · have h1 : (foRNuls n x.enc)[q.1]? = some 1 := by
-        have e1 := foRNuls_bit n x.enc q.2
-        have e2 : (foRNuls n x.enc)[q.1]? ≠ some 0 := fun e => absurd ((Opt.isNul_eq_false x q).2 e) (by simp [hn])
-        rw [e1] at e2 ⊢; split at e2 <;> simp_all
-      have hN : hasNul x.enc = true := by
-        cases hN : hasNul x.enc; · rw [foRNuls_plain x.wf hN q.2] at h1; cases h1
+    · have h1 : (foRNuls n e)[q.1]? = some 1 := by
+        have e1 := foRNuls_bit n e q.2
+        cases hc : ((foRNuls n e)[q.1]?.getD 0 != 0) <;> rw [hc] at e1
+        · exact absurd e1 h0
+        · exact e1
+      have hN : hasNul e = true := by
+        cases hN : hasNul e; · rw [foRNuls_plain hw hN q.2] at h1; cases h1
         rfl
-      refine .inl ⟨hN, ?_, rfl⟩
-      simp [hN, Array.getElem?_mapIdx, hw, h1]
+      refine .inl ⟨hN, ?_, by rw [if_neg h0]; rfl⟩
+      simp [hN, Array.getElem?_mapIdx, hws, h1]
   show Obj.key _ _ < Obj.key _ _
   rcases row i with ⟨-, ci, ki⟩ | ⟨c, ci, ki⟩ <;> rcases row i' with ⟨hN', ci', ki'⟩ | ⟨c', ci', ki'⟩ <;>
     rw [ci, ci'] at h <;> rw [ki, ki']
@@ -126,14 +129,24 @@ theorem Opt.lt_of_codes {t : QAtomicType} {n : USize} (x : Opt t n) {cs}
   · refine List.cons_lt_cons_iff.2 (.inr ⟨rfl, ?_⟩)
     split at h <;> simpa using h
 
-/-- **One column's codes order its elements**: `Opt.lt_of_codes` at a column with no null, every row `inr`. -/
+/-- `Enc.lt_of_codes` at an `Opt`'s rows. -/
+theorem Opt.lt_of_codes {t : QAtomicType} {n : USize} (x : Opt t n) {cs}
+    (hc : [(.atom t, x.enc)].mapM (ascCol n) = .ok cs) (i i' : Fin n.toNat)
+    (h : (seenKey n [(.atom t, x.enc)] i).map UInt64.toNat < (seenKey n [(.atom t, x.enc)] i').map UInt64.toNat) :
+    (Obj.opt (.atom t)).lt ((x.get i).elim (.inl ()) .inr) ((x.get i').elim (.inl ()) .inr) :=
+  Enc.lt_of_codes x.wf x.get (fun hg q => by
+    rw [Opt.get_ne x q hg]
+    cases hn : x.isNul q
+    · rw [if_pos ((Opt.isNul_eq_false x q).1 hn)]; rfl
+    · rw [if_neg fun e => absurd ((Opt.isNul_eq_false x q).2 e) (by simp [hn])]; rfl) hc i i' h
+
+/-- **One column's codes order its elements**: `Enc.lt_of_codes` at a column with no null, every row `inr`. -/
 theorem Arr.lt_of_codes {t : QAtomicType} {n : USize} (x : Arr t n) {cs}
     (hc : [(.atom t, x.enc)].mapM (ascCol n) = .ok cs) (i i' : Fin n.toNat)
     (h : (seenKey n [(.atom t, x.enc)] i).map UInt64.toNat < (seenKey n [(.atom t, x.enc)] i').map UInt64.toNat) :
-    (Obj.atom t).lt (x.get i) (x.get i') := by
-  have hl := Opt.lt_of_codes (Opt.ofArr x) hc i i' h
-  rw [Opt.get_ofArr, Opt.get_ofArr] at hl
-  exact (Obj.lt_inr _ _ _ _).1 hl
+    (Obj.atom t).lt (x.get i) (x.get i') :=
+  (Obj.lt_inr _ _ _ _).1 (Enc.lt_of_codes x.wf (fun q => some (x.get q))
+    (fun hg q => by rw [if_pos (foRNuls_plain x.wf x.plain q.2), ← Arr.get_ne x q hg]) hc i i' h)
 
 /-- **Codes below, cell below**, for a `cells` key over owned cells inside their payload: the payload's rows `r`, whose
 codes are equal only at equal rows (`heq`) and ordered as their keys `k` (`hord`), make row `i`'s cell below row `i'`'s
