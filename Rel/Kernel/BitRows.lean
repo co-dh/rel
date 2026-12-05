@@ -29,14 +29,14 @@ def bitRowsOf (all : Bool) (w na ni g : Nat) (es is ms : Array UInt64) : Except 
     if all then ks.all on else ks.any on
   -- `ofNat32`, not the literal `1`, whose `toNat` is `1 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
   let r := Coc.encodeAt Column.lgEnc (USize.ofNat32 1 (by decide))
-    ⟨(Array.range (g * w)).map fun i => if b i then 1 else 0⟩ false
+    ⟨(Array.range (g * w)).map fun i => if b i then 1 else 0⟩
   pure (.foR r.1 r.2)
 
 /-- **The bit-row kernel**: `m` a `u1` `foR` of `na · w` bits (row `i` at bits `[i·w, (i+1)·w)`), `idx` `ni` row
 numbers each below `na`, `ends` `g` segment ends, nondecreasing and at most `ni` (segment `r` is
 `[ends[r-1], ends[r])`, `ends[-1] = 0`). Answer bit `r·w + j` is the `∨` (`all = false`; an empty segment `0`) or the
 `∧` (`all = true`; an empty segment `1`) over `k` in segment `r` of bit `idx[k]·w + j` of `m`: `g · w` bits as a
-`u1` `foR` (`Coc.encodeAt lgEnc 1 _ false`, a mixed block its bitmap). Each count is an argument because an `Enc`
+`u1` `foR` (`Coc.encodeAt lgEnc 1 _`, a mixed block its bitmap). Each count is an argument because an `Enc`
 carries none (as `kscatter`'s `m`, `n`). The error, in this order: `na · w` or `g · w` not below `2^32`; `ends`, `idx`,
 `m` not of their layout (`foRWords`, `m` a `foR` alone); then `bitRowsOf`'s. The bound is `2^32`, not `USize.size`:
 every platform's `USize` holds it (`USize.le_size`) and `decide` reduces it, and a matrix is chosen at `≤ 2^27` bits. -/

@@ -84,7 +84,7 @@ example : readN [0x8000000000000000, 5, 0] [2] = [none, some 5, none] := by deci
 -- The Lean body runs at the least block the layout admits, `2 ^ 6`: the kernel walks the pack from byte 0 on every byte
 -- a reader takes, 8192 bytes a block at `lgEnc` and 512 at 6; the answer is the same rows.
 example : readN [0x8000000000000000, 0xc000000000000000, 0x4000000000000000, 0] [3]
-    (fun x n => Coc.encodeAt 6 (u 8) x true n) = [none, some 0xc000000000000000, some 0x4000000000000000, none] := by
+    (fun x n => Coc.encodeAt 6 (u 8) x n) = [none, some 0xc000000000000000, some 0x4000000000000000, none] := by
   decide +kernel
 #guard readN [0x8000000000000000, 0xc000000000000000, 0x4000000000000000, 0] [3] ==
     [none, some 0xc000000000000000, some 0x4000000000000000, none]

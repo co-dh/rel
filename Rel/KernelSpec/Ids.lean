@@ -63,7 +63,7 @@ theorem foRBits_bools (n : Nat) (p : Nat → Bool) {md pk : ByteArray}
     {i : Nat} (hi : i < n) :
     Column.foROpt md pk (Column.blockStarts md) i = some (p i).toNat.toUInt64 ∧
     Column.foRBits md pk (Column.blockStarts md) i = (p i).toNat.toUInt64 := by
-  -- a width-1 column is never patched, so `encode` at 1 is the unpatched `Coc.bools` by unfolding
+  -- `encode` at 1 is `Coc.bools` by unfolding
   injection (he : (.foR (Kernel.Coc.bools n p).1 (Kernel.Coc.bools n p).2 : Enc) = .foR md pk) with h1 h2
   subst h1 h2
   have h1 : USize.ofNat32 1 (by decide) = (1 : Nat).toUSize := USize.toNat_inj.mp (by
