@@ -128,10 +128,12 @@ def nulVerb (k : UInt8) : Option (Op × Op × UInt64) :=
 
 namespace Tab
 
-/-- The error `msg r` at the first row `r` of `X` flagged `1` in `f` (`Tab.keep` keeps row order), none if no row is. -/
-def failAt {A : Obj} {n : USize} (X : Vals A n) (f : Enc) (msg : A.El → String) : Except String Unit := do
+/-- The error `msg x i` at the first row of `X` flagged `1` in `f` (row `i` of the flagged rows `x`; `Tab.keep` keeps
+    row order), none if no row is. `msg` reads that one row by kernel (`Arr.read`), no column decoded. -/
+def failAt {A : Obj} {n : USize} (X : Vals A n) (f : Enc) (msg : {m : USize} → Vals A m → Fin m.toNat → String) :
+    Except String Unit := do
   let T ← Tab.keep (k := A) (v := A) ⟨n, X, X⟩ f
-  if h : 0 < T.n.toNat then throw (msg (T.key.row ⟨0, h⟩)) else pure ()
+  if h : 0 < T.n.toNat then throw (msg T.key ⟨0, h⟩) else pure ()
 
 /-- **An `i64` value verb never wraps** (owner decision): a row `stepCols` drops with both operands non-null and a
     divisor `≠ 0` is a `+ - *` whose answer left `i64` (or is the null word), and the run fails naming the row, the
@@ -144,7 +146,10 @@ def arithOvf (s : String) {t t' : QAtomicType} {n : USize} (X : Vals (.prod (.at
     let z ← colMap .first n X.2.enc X.2.enc .i64 .i64 [] [(.eq, 0)]
     let f ← colMap .and n (← colMap .and n (← nn X.1.enc) (← nn X.2.enc))
       (← colMap .and n (← colMap .not n keep keep) (← colMap .not n z z))
-    failAt (A := .prod .long .long) X f fun (a, b) => s!"{s}: i64 overflow at {s}({a.toInt}, {b.toInt})"
+    failAt (A := .prod .long .long) X f fun x i =>
+      match Arr.read (t := .i64) x.1 i, Arr.read (t := .i64) x.2 i with
+      | .ok a, .ok b => s!"{s}: i64 overflow at {s}({a.toInt}, {b.toInt})"
+      | .error e, _ | _, .error e => s!"{s}: i64 overflow, and reading its row failed: {e}"
   | _, _, _ => pure ()
 
 /-- The `n` words of the `1+i64` column `x` as a plain column, a null row's word `nulWord`: `max` against the constant
@@ -208,7 +213,9 @@ def succOp {A B : Obj} {n : USize} (X : Vals A n) : Except String (Tab A B) :=
   | .atom .i64, .atom .i64, X => do
     let s ← succCol n (Arr.enc X)
     failAt (A := .long) X (← colMap .first n (Arr.enc X) (Arr.enc X) .i64 .i64 [] [(.eq, 0x7FFFFFFFFFFFFFFF)])
-      fun u => s!"succ: i64 overflow at succ({u.toInt})"
+      fun x i => match Arr.read (t := .i64) x i with
+        | .ok u => s!"succ: i64 overflow at succ({u.toInt})"
+        | .error e => s!"succ: i64 overflow, and reading its row failed: {e}"
     pure ⟨n, X, s⟩
   | _, _, _ => .error "succ runs from an object of i64 to it"
 

@@ -159,7 +159,11 @@ def sumsOn {K : Obj} {t u : QAtomicType} (x : Tab (.prod K (.atom t)) (.atom u))
     let firsts ← seenSeg n f m.toUSize
     let (d, sel) ← whereCol n (← colMap .first n firsts firsts .i64 .i64 [] [(.eq, 0)])
     let p ← ValsB.gather (A := .atom t) d sel C.key.2
-    let at0 := if h : 0 < d.toNat then s!"{t.num (ValsB.row (A := .atom t) p ⟨0, h⟩)}" else "?"
+    let at0 := if h : 0 < d.toNat then
+      match Arr.read (t := t) p ⟨0, h⟩ with
+      | .ok v => s!"{t.num v}"
+      | .error e => s!"(unread: {e})"
+      else "?"
     throw s!"sums: x is not simple: two values at the position {at0} of one key ({n.toNat - m} doubled in all); \
       sums folds one value per (key, position)"
   let (gk, _, fk) ← kseen n (← ValsB.cols C.key.1)
