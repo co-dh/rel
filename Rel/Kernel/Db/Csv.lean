@@ -3,6 +3,7 @@ module
 public import Rel.Kernel.Value
 public import Rel.Kernel.Scatter
 public import Rel.Kernel.Scan
+public import Rel.Kernel.Db.Own
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -43,10 +44,9 @@ def CsvShape.rowParts : CsvShape → Nat | .atom => 1 | .null => 2 | .text => 2 
 /-- The encodings a column of shape `s` is stored as: one per word part, but one for the in-band nullable's two. -/
 def CsvShape.encs : CsvShape → Nat | .opt => 1 | s => s.parts
 
-/-- Each encoding's atom as the writer reads it (`Kernel.rawAll`), the column's atom being `t`; `none` for a part whose
-    count alone is read. -/
-def CsvShape.atoms (t : QAtomicType) : CsvShape → List (Option QAtomicType)
-  | .atom | .opt => [some t] | .null => [some .u1, some .i64, some t] | .text => [some .i64, some .i64, some t]
+/-- Each encoding's atom as the writer reads it (`Kernel.rawAll`), the column's atom being `t`. -/
+def CsvShape.atoms (t : QAtomicType) : CsvShape → List QAtomicType
+  | .atom | .opt => [t] | .null => [.u1, .i64, t] | .text => [.i64, .i64, t]
 
 /-- A column as the file names and types it: header name, shape, atom, and the names of a named-element object in
 declared order (empty for every other object). -/
@@ -566,21 +566,52 @@ def csvWords (sep : UInt8) (cols : CsvCols) (b : List UInt8) : Except String (Na
 def csvEncs (sep : UInt8) (cols : CsvCols) (b : List UInt8) : Except String (Nat × List (USize × Enc)) := do
   let (n, ws) ← csvWords sep cols b
   -- each encoding's `least` is its atom's (`CsvShape.atoms`), though its words are 8 bytes wide: a `u1` part's is `0`
-  let lt := fun (t : QAtomicType) (s : CsvShape) (i : Nat) => ((s.atoms t)[i]?.bind id).elim Int64.minValue QAtomicType.least
+  let lt := fun (t : QAtomicType) (s : CsvShape) (i : Nat) => (s.atoms t)[i]?.elim Int64.minValue QAtomicType.least
   return (n, (cols.zip (Csv.groups cols ws)).flatMap fun ((_, s, t, _), ps) => match s, ps with
     -- the in-band nullable: its values under its flags' bitmap, one encoding
     | .opt, [v, f] => [(v.size.toUSize, Kernel.wordsFoR v (Kernel.nulMap f) (lt t s 0))]
     | _, ps => (ps.zipIdx.map fun (a, i) => (a.size.toUSize, Kernel.wordsFoR a .empty (lt t s i))))
 
+/-- Each encoding's nullability and atom (`CsvShape.atoms`), in `csvEncs`' order: only the in-band nullable's (`opt`)
+    may hold the null. -/
+def Csv.types (cols : CsvCols) : List (Bool × QAtomicType) :=
+  cols.flatMap fun (_, s, t, _) => (s.atoms t).map ((s == .opt, ·))
+
+/-- What `csvRead` promises of an encoding `e` of `n` rows, nullable `o` and atom `t`: `n` well-formed elements of `t`,
+    and no null unless `o`. -/
+def Csv.Typed (o : Bool) (t : QAtomicType) (n : USize) (e : Enc) : Prop :=
+  Enc.WF t n e ∧ (o = false → Kernel.hasNul e = false)
+
+/-- Every encoding of `es` `Typed` at its type in `ts`, one for one. -/
+def Csv.AllTyped : List (Bool × QAtomicType) → List (USize × Enc) → Prop
+  | [], [] => True
+  | (o, t) :: ts, (n, e) :: es => Typed o t n e ∧ AllTyped ts es
+  | _, _ => False
+
+/-- `AllTyped` decided (`Enc.wf?`, `Kernel.hasNul`), `i` the place of the first of `es`; the first refusal names its
+    place and type. -/
+def Csv.typed? : (i : Nat) → (ts : List (Bool × QAtomicType)) → (es : List (USize × Enc)) →
+    Except String (PLift (AllTyped ts es))
+  | _, [], [] => .ok ⟨trivial⟩
+  | i, (o, t) :: ts, (n, e) :: es => match Enc.wf? t n e with
+    | none => .error s!"part {i}: not {n} well-formed elements of {repr t} (`Enc.wf?` refuses its blocks)"
+    | some ⟨h⟩ =>
+      if hN : o = false → Kernel.hasNul e = false then do let ⟨hs⟩ ← typed? (i + 1) ts es; pure ⟨⟨h, hN⟩, hs⟩
+      else .error s!"part {i}: a {repr t} column holding a null, and its column is not nullable"
+  | i, ts, es => .error s!"{ts.length} parts declared and {es.length} read from part {i} on"
+
 /-- **The CSV reader**, IO export `qlean_csv_read` (IO design C.1): the file at `path` read under the schema `cols`, its
 fields split at `sep` (`,` CSV, `\t` TSV: one reader, `Csv.dialect`), as the row count and each column's parts (`CsvShape`), each with its count, as a `foR` of 8-byte words (`Kernel.wordsFoR`,
-`kscan`'s answer form), or the first refusal of `csvWords` after `{path}: `. The extern maps the file and reads it a
+`kscan`'s answer form), each `Csv.Typed` at its `Csv.types` (an erased proof: the extern answers the list alone), or
+the first refusal of `csvWords` or `Csv.typed?` after `{path}: `. The extern maps the file and reads it a
 block at a time straight into each part's encoder (`crate/src/csv.rs`), never holding a column decoded;
 `Rel.Kernel.Db.CsvTest` runs it beside this body on every case of the table. -/
 @[extern "qlean_csv_read"]
-def csvRead (path : @& String) (cols : @& CsvCols) (sep : UInt8) : IO (USize × List (USize × Enc)) := do
+def csvRead (path : @& String) (cols : @& CsvCols) (sep : UInt8) :
+    IO (USize × {es : List (USize × Enc) // Csv.AllTyped (Csv.types cols) es}) := do
   let (n, es) ← IO.ofExcept ((csvEncs sep cols (← IO.FS.readBinFile path).data.toList).mapError (s!"{path}: {·}"))
-  return (n.toUSize, es)
+  let ⟨h⟩ ← IO.ofExcept ((Csv.typed? 0 (Csv.types cols) es).mapError (s!"{path}: {·}"))
+  return (n.toUSize, ⟨es, h⟩)
 
 /-- The writer is given `k` parts, as many as the schema's columns are stored as (`CsvShape.parts`). -/
 def Csv.arity (cols : CsvCols) (k : Nat) (count : CsvShape → Nat := CsvShape.parts) : Except String Unit :=
@@ -600,20 +631,18 @@ def csvText (sep : UInt8) (cols : CsvCols) (n : Nat) (ws : List (Array UInt64)) 
   let rs ← rowsText cols 0 (← fieldsOf cols n ws)
   pure (records sep (cols.map (bytes ·.1) :: rs))
 
-/-- The parts `es`, each with its count, as their raw words (`Kernel.rawAll` at each part's atom, `CsvShape.atoms`; of
-    the null's values only the count), after the part count is checked (`arity`). -/
+/-- The parts `es`, each with its count, as their raw words (`Kernel.rawAll` at each part's atom, `CsvShape.atoms`), after the part count is checked (`arity`). -/
 def Csv.raws (cols : CsvCols) (es : List (USize × Enc)) : Except String (List (Array UInt64)) := do
   arity cols es.length CsvShape.encs
   ((cols.flatMap fun (_, s, t, _) => (s.atoms t).map ((s, ·))).zip es).flatMapM fun
     -- the in-band nullable's one encoding as its values and its null flags, each read on the block
-    | ((.opt, some t), m, e) => do pure [← Kernel.rawAll t m e, Kernel.foRNuls m e]
-    | ((_, some t), m, e) => do pure [← Kernel.rawAll t m e]
-    | ((_, none), m, _) => pure [Array.replicate m.toNat 0]
+    | ((.opt, t), m, e) => do pure [← Kernel.rawAll t m e, Kernel.foRNuls m e]
+    | ((_, t), m, e) => do pure [← Kernel.rawAll t m e]
 
 open Csv in
 /-- **The CSV writer**, IO export `qlean_csv_write` (IO design C.1): the `n` rows of the parts `es` (each with its
 count) under the schema `cols` as the file at `path`, `csvText` of each part's raw words (`Kernel.rawAll`, so an `Enc`
-of any form; of the null's values only the count, `CsvShape.atoms`), or the first refusal after `{path}: ` — the part
+of any form, `CsvShape.atoms`), or the first refusal after `{path}: ` — the part
 count, a part with no raw words, then `csvText`'s; the parent directory is made first, as `ownWrite` does. The extern
 reads each row part a block of rows at a time from its encoding, a payload the block holding the position it needs,
 and writes the formatted rows to a temporary renamed over `path` (`crate/src/csv.rs` `write`), so a refusal leaves

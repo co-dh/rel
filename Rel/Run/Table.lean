@@ -670,12 +670,14 @@ def progLib (ts : List (String × String × Schema × Schema)) : Except String (
           to its texts with `unenum` (`I ≫ D`)"
   pure (r.map (·.2))
 
-/-- The first part of `es` as an atom column of type `t`, entered through `Arr.of` as `readArr` enters a mapped one;
-    its count, and the parts left over. -/
-def encArr (path : String) (t : QAtomicType) : List (USize × Enc) →
-    Except String ((n : USize) × Arr t n × List (USize × Enc))
-  | (k, e) :: es => do pure ⟨k, ← Arr.of t k e s!"{path}: a {repr t} column part of {k} rows", es⟩
-  | [] => .error s!"{path}: no column part left for a {repr t} column"
+/-- A part of a CSV file, typed: whether it may hold the null `o`, its atom `t`, count `n` and column (`ColB`). -/
+abbrev Part := (o : Bool) × (t : QAtomicType) × (n : USize) × ColB o t n
+
+/-- `Db.csvRead`'s parts `es` as `Part`s, each typed at its type in `ts` by the read's proof. -/
+def Part.ofRead : (ts : List (Bool × QAtomicType)) → (es : List (USize × Enc)) → Db.Csv.AllTyped ts es → List Part
+  | (false, t) :: ts, (n, e) :: es, h => ⟨false, t, n, Arr.mk e h.1.1 (h.1.2 rfl)⟩ :: ofRead ts es h.2
+  | (true, t) :: ts, (n, e) :: es, h => ⟨true, t, n, Opt.mk e h.1.1⟩ :: ofRead ts es h.2
+  | _, _, _ => []
 
 /-- The first part of `es` as a nullable column of type `t`, its blocks checked by `Enc.wf?` (the whole check: a writer
     takes the block's least key from the atom, `QAtomicType.least`, so a part it refuses is malformed, never decoded
@@ -688,16 +690,22 @@ def encOpt (path : String) (t : QAtomicType) : List (USize × Enc) →
     | none => .error s!"{path}: a {repr t} column part of {k} rows whose blocks are not well-formed (`Enc.wf?` refuses it)"
   | [] => .error s!"{path}: no column part left for a {repr t} column"
 
-/-- The first part of `es` as an atom column of type `t` at ownership `o`: `encArr` where every row is owned, `encOpt`
-    where a row may be the in-band null. -/
-def encCol : (o : Bool) → (t : QAtomicType) → (path : String) → List (USize × Enc) →
-    Except String ((n : USize) × ColB o t n × List (USize × Enc))
-  | false, t, path, es => encArr path t es
-  | true, t, path, es => encOpt path t es
+/-- The first part of `es` as an atom column of type `t` at ownership `o` (`ColB`: `Arr` where every row is owned, `Opt`
+    where a row may be the in-band null), as the part's type says, never decided again: a part of no null serves an `Opt`
+    too; its count, and the parts left over. -/
+def encCol (o : Bool) (t : QAtomicType) (path : String) : List Part →
+    Except String ((n : USize) × ColB o t n × List Part)
+  | ⟨o', t', k, x⟩ :: es =>
+    if h : t' = t then match o, o', h with
+      | false, false, rfl | true, true, rfl => pure ⟨k, x, es⟩
+      | true, false, rfl => pure ⟨k, Opt.mk (Arr.enc x) (Arr.wf x), es⟩
+      | false, true, rfl => .error s!"{path}: a nullable {repr t} column part of {k} rows where one of no null is read"
+    else .error s!"{path}: a {repr t'} column part of {k} rows where a {repr t} column is read"
+  | [] => .error s!"{path}: no column part left for a {repr t} column"
 
 /-- The cell columns `lo`, `hi` of an `arr` or `fix F` side from the first two parts of `es`, of one count. -/
-def encCells (o : Bool) (path : String) (es : List (USize × Enc)) :
-    Except String ((n : USize) × ColB o .i64 n × ColB o .i64 n × List (USize × Enc)) := do
+def encCells (o : Bool) (path : String) (es : List Part) :
+    Except String ((n : USize) × ColB o .i64 n × ColB o .i64 n × List Part) := do
   let ⟨n, lo, es⟩ ← encCol o .i64 path es
   let ⟨m, hi, es⟩ ← encCol o .i64 path es
   if h : m = n then pure ⟨n, lo, h ▸ hi, es⟩ else .error s!"{path}: list bounds of {n} and {m} rows"
@@ -705,13 +713,13 @@ def encCells (o : Bool) (path : String) (es : List (USize × Enc)) :
 /-- A sum side's columns from the parts `es`, read as `encValsB` reads one: the band's one nullable column, or the tag and
     the two summands (`el`, `er` take their parts), of the one count. -/
 def encSumOf {va vb : USize → Type} (path : String) (bd : Option QAtomicType)
-    (el : List (USize × Enc) → Except String ((n : USize) × va n × List (USize × Enc)))
-    (er : List (USize × Enc) → Except String ((n : USize) × vb n × List (USize × Enc))) (es : List (USize × Enc)) :
-    Except String ((n : USize) × SV va vb n bd × List (USize × Enc)) :=
+    (el : List Part → Except String ((n : USize) × va n × List Part))
+    (er : List Part → Except String ((n : USize) × vb n × List Part)) (es : List Part) :
+    Except String ((n : USize) × SV va vb n bd × List Part) :=
   match bd with
-  | some t => do let ⟨k, x, es⟩ ← encOpt path t es; pure ⟨k, .opt rfl x, es⟩
+  | some t => do let ⟨k, x, es⟩ ← encCol true t path es; pure ⟨k, .opt rfl x, es⟩
   | none => do
-    let ⟨n, tag, es⟩ ← encArr path .u1 es
+    let ⟨n, tag, es⟩ ← encCol false .u1 path es
     let ⟨l, x, es⟩ ← el es
     let ⟨r, y, es⟩ ← er es
     if h : l = n then
@@ -724,8 +732,8 @@ mutual
     sum's tag and two summands of the sum's count, a band sum's one nullable column, a list's bounds and payload, a
     `fix F` side's bounds, `d` and the columns of `F`'s shape rows), the
     converse of `csvEncs`: each entered as `readValsB` enters a mapped one; the side's count, and the parts left over. -/
-def encValsB (path : String) : (o : Bool) → (A : Obj) → List (USize × Enc) →
-    Except String ((n : USize) × ValsB o A n × List (USize × Enc))
+def encValsB (path : String) : (o : Bool) → (A : Obj) → List Part →
+    Except String ((n : USize) × ValsB o A n × List Part)
   | o, .atom t, es => encCol o t path es
   | o, .prod a b, es => do
     let ⟨n, x, es⟩ ← encValsB path o a es
@@ -748,15 +756,15 @@ def encValsB (path : String) : (o : Bool) → (A : Obj) → List (USize × Enc) 
     pure ⟨n, v.cols, es⟩
   | o, .fix F, es => do
     let ⟨n, lo, hi, es⟩ ← encCells o path es
-    let ⟨m, d, es⟩ ← encArr path .i64 es
+    let ⟨m, d, es⟩ ← encCol false .i64 path es
     let ⟨e, es⟩ ← Lang.PF.encCols path false F m es
     pure ⟨n, ⟨m, lo, hi, d, e⟩, es⟩
   -- a side of `1`: its part (a CSV column of its one element's code, or a sum's empty right side) gives the count
-  | _, .one, (n, _) :: es => pure ⟨n, (), es⟩
+  | _, .one, ⟨_, _, n, _⟩ :: es => pure ⟨n, (), es⟩
   | _, .one, [] => .error s!"{path}: no column part left for a side of `1`"
 /-- The columns of `m` shape rows of `F` from the parts `es`, as `encValsB` enters a side's. -/
 def _root_.Rel.Lang.PF.encCols (path : String) (o : Bool) : {b : Bool} → (F : Lang.PF Obj b) → (m : USize) →
-    List (USize × Enc) → Except String (Lang.PF.Cols o F m × List (USize × Enc))
+    List Part → Except String (Lang.PF.Cols o F m × List Part)
   | _, .one, _, es => pure ((), es)
   | _, .const A, m, es => do
     let ⟨n, x, es⟩ ← encValsB path o A es
@@ -774,7 +782,7 @@ def _root_.Rel.Lang.PF.encCols (path : String) (o : Bool) : {b : Bool} → (F : 
 end
 
 /-- `encValsB` of a side every row of which is owned: the sides of a table. -/
-abbrev encVals (path : String) (A : Obj) (es : List (USize × Enc)) := encValsB path false A es
+abbrev encVals (path : String) (A : Obj) (es : List Part) := encValsB path false A es
 
 /-- The atom types of `A` when it is a product of atoms (the `S` of a CSV `1+S`), in column order; none for any other object. -/
 def atomTypes : Obj → Option (List QAtomicType)
@@ -836,20 +844,19 @@ def triples {α : Type} : Nat → List α → Option (List (α × α × α) × L
     `n` rows (`ValsB true`): row `j` holds the value at position `i j` of its side where the extern's tag `e` (`1` at a
     null) is `0`, and the in-band null where it is `1`. One `kgather` at `i + m·e` over `v` followed by as many nulls as
     `e` has: a null row's position is the count of nulls before it, so it lands in the nulls after the `m` values. -/
-def denseVals (path : String) (t : QAtomicType) {n : USize} (e : Arr .u1 n) (i : USize × Enc) (m : USize) (v : Enc) :
-    Except String (USize × Enc) := do
-  unless i.1 = n do .error s!"{path}: positions of {i.1} rows beside tags of {n}"
-  let ⟨_, x, _⟩ ← encOpt path t [(m, v)]
+def denseVals (path : String) (t : QAtomicType) {n : USize} (e : Arr .u1 n) (i v : Part) : Except String Part := do
+  let ⟨k, i, _⟩ ← encCol false .i64 path [i]
+  unless k = n do .error s!"{path}: positions of {k} rows beside tags of {n}"
+  let ⟨m, x, _⟩ ← encCol true t path [v]
   let nn := (← tagCount n true e).toUSize
   let y ← Opt.concat (n := (← catRows m nn)) x (← Opt.nuls t nn)
-  let ix ← colMap .add n i.2 (← colMap .first n e.enc e.enc .i64 .i64 [] [(.mul, m.toUInt64)])
-  pure (n, (← Opt.gather n ix y).enc)
+  let ix ← colMap .add n (Arr.enc i) (← colMap .first n e.enc e.enc .i64 .i64 [] [(.mul, m.toUInt64)])
+  pure ⟨true, t, n, ← Opt.gather n ix y⟩
 
 /-- The converse of `toCsv`: the side `A`'s parts in `cols`' order from its CSV columns' parts `cs`, the header names
     of those columns `ns` in step, with what is left of both. The nullable columns of one `1+S` are null in the same
     rows (the `1` is every field of `S` empty): their tags must agree, else the first row where two differ is named. -/
-def ofCsv (path : String) : Obj → List (USize × Enc) → List String →
-    Except String (List (USize × Enc) × List (USize × Enc) × List String)
+def ofCsv (path : String) : Obj → List Part → List String → Except String (List Part × List Part × List String)
   | .atom _, x :: cs, _ :: ns => pure ([x], cs, ns)
   | .prod a b, cs, ns => do
     let (x, cs, ns) ← ofCsv path a cs ns; let (y, cs, ns) ← ofCsv path b cs ns; pure (x ++ y, cs, ns)
@@ -861,9 +868,9 @@ def ofCsv (path : String) : Obj → List (USize × Enc) → List String →
     let some ts := atomTypes a | .error s!"{path}: a `1+S` whose `S` is no product of atoms has no CSV columns"
     let some ((t, i, v) :: g, cs) := triples ts.length cs | .error s!"{path}: too few column parts for {ts.length} nullable columns"
     let some c := ns.head? | .error s!"{path}: no header name left for a nullable column"
-    let ⟨n, x, _⟩ ← encArr path .u1 [t]
+    let ⟨n, x, _⟩ ← encCol false .u1 path [t]
     for ((t', _), c') in g.zip ns.tail do
-      let ⟨m, y, _⟩ ← encArr path .u1 [t']
+      let ⟨m, y, _⟩ ← encCol false .u1 path [t']
       unless m = n do .error s!"{path}: nullable columns '{c}' of {n} rows and '{c'}' of {m}"
       for j in [0:n.toNat] do
         if hj : j < n.toNat ∧ j < m.toNat then
@@ -874,22 +881,23 @@ def ofCsv (path : String) : Obj → List (USize × Enc) → List String →
               `1+S` are empty together, and all of them empty is the `1`"
     -- the dense sum's parts (`cols`): the tag, swapped as the extern's is `1` at a null (`V+1`, `swapTag`); the left `1` of
     -- `n` rows, no column; each atom of `S` as `n` rows with a null where the tag is (`denseVals`), the extern's
-    -- positions `i` and non-null values dropped
-    let ds ← (ts.zip (v :: g.map (·.2.2))).mapM fun (ty, (m, ve)) => denseVals path ty x i m ve
-    pure ([← swapTag t, (n, .pos)] ++ ds, cs, ns.drop ts.length)
+    -- positions `i` and non-null values dropped; the tag swapped as `swapTag` swaps an untyped one
+    let ds ← (ts.zip (v :: g.map (·.2.2))).mapM fun (ty, ve) => denseVals path ty x i ve
+    let sw ← colArr .first n (Arr.enc x) (Arr.enc x) .u1 .i64 [] [(.not, 0)]
+    pure ([⟨false, .u1, n, sw⟩, ⟨false, .i64, n, Arr.mk .pos trivial rfl⟩] ++ ds, cs, ns.drop ts.length)
   | .one, x :: cs, _ :: ns => pure ([x], cs, ns)
   | _, _, _ => .error s!"{path}: a side whose object is no CSV column set (a list of no atom, a sum of no `1+S`), or too few parts"
 
 /-- The parts `es` read under `Db.Csv.symText cols`, each symbol column's three text parts replaced by its ids' one part
     (`intern`) into the one dictionary `D`, left to right; the grown dictionary. -/
-def internCsv (path : String) (D : Dict) : Db.CsvCols → List (USize × Enc) → Except String (List (USize × Enc) × Dict)
+def internCsv (path : String) (D : Dict) : Db.CsvCols → List Part → Except String (List Part × Dict)
   | [], es => pure (es, D)
   | (c, s, t, _) :: cols, es =>
     if t = .sym then do
       let ⟨n, x, es⟩ ← encVals path (.arr (.atom .char)) es
       let (D, y) ← intern s!"{path}: column '{c}'" D x
       let (es, D) ← internCsv path D cols es
-      pure ((n, y.enc) :: es, D)
+      pure (⟨false, .sym, n, y⟩ :: es, D)
     else do
       let (rest, D) ← internCsv path D cols (es.drop s.encs)
       pure (es.take s.encs ++ rest, D)
@@ -902,15 +910,16 @@ def internCsv (path : String) (D : Dict) : Db.CsvCols → List (USize × Enc) �
     (§0.2) and `∪`, `∩`, join meet on ids. -/
 def readCsvDict (D : Dict) (K S : Schema) (cols : Db.CsvCols) (path : String) (sep : UInt8 := 44) :
     IO (Tab K.obj S.obj × Dict) := do
-  let (n, es) ← Db.csvRead path (← IO.ofExcept ((Db.Csv.symText cols).mapError (s!"{path}: " ++ ·))) sep
-  let (es, ds) ← IO.ofExcept (internCsv path D cols es)
-  let side (R : Schema) (es : List (USize × Enc)) (ns : List String) :
-      Except String (Vals R.obj n × List (USize × Enc) × List String) := do
+  let cs ← IO.ofExcept ((Db.Csv.symText cols).mapError (s!"{path}: " ++ ·))
+  let (n, ⟨es, h⟩) ← Db.csvRead path cs sep
+  let (es, ds) ← IO.ofExcept (internCsv path D cols (Part.ofRead (Db.Csv.types cs) es h))
+  let side (R : Schema) (es : List Part) (ns : List String) :
+      Except String (Vals R.obj n × List Part × List String) := do
     let (ps, es, ns) ← ofCsv path R.obj es ns
     let ⟨m, x, rest⟩ ← encVals path R.obj ps
     unless rest.isEmpty do .error s!"{path}: {rest.length} column parts past a side"
     if h : m = n then pure (h ▸ x, es, ns) else .error s!"{path}: a side of {m} rows in a file of {n}"
-  let done (es : List (USize × Enc)) : Except String Unit :=
+  let done (es : List Part) : Except String Unit :=
     unless es.isEmpty do .error s!"{path}: {es.length} column parts past the schema"
   let ns := cols.map (·.1)
   match K with
