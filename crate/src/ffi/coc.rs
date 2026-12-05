@@ -33,11 +33,15 @@ export! {
         // this Lean type has no error to answer, so an allocation that fails stops the run, naming the bytes
         encode(x, elt_width("qlean_coc_encode", width), false, nul.bytes(), least).unwrap_or_else(|e| die(format_args!("qlean_coc_encode: {e}\n")))
     }
-    /// The column restored: `n` elements of `width` bytes, little-endian
-    fn qlean_coc_decode(width: usize, meta: B, pack: B, n: usize) -> O {
-        let c = view("qlean_coc_decode", meta, pack, n);
+    /// The `Enc` `e` restored: `n` elements of `width` bytes, little-endian; a `pos` column's element `i` is `i`
+    fn qlean_coc_decode(width: usize, e: B, n: usize) -> O {
         // the width is chosen once, outside the block loop
-        crate::by_width!(int elt_width("qlean_coc_decode", width), dec(&c))
+        let w = elt_width("qlean_coc_decode", width);
+        match e.tag() {
+            crate::blocks::tag::FOR => { let c = view("qlean_coc_decode", e.field(0), e.field(1), n); crate::by_width!(int w, dec(&c)) }
+            crate::blocks::tag::POS => crate::by_width!(int w, pos(n)),
+            t => die(format_args!("qlean_coc_decode: an `Enc` of constructor {t} has no elements\n")),
+        }
     }
 }
 
@@ -51,6 +55,12 @@ pub fn elt_width(who: &str, width: usize) -> usize {
 pub fn dec<T: pod::Elt + Send>(c: &Coc) -> O {
     let mut out = SArr::new(1, c.meta.n * size_of::<T>());
     codec::decode(pool(), c, pod::cast_mut::<T>(out.bytes_mut()).expect("qlean_coc_decode: the result array is misaligned for its element"));
+    out.into()
+}
+/// The positions `0 .. n` as `n` elements of `T`, through `Blocks::pos`'s one block load
+pub fn pos<T: pod::Elt>(n: usize) -> O {
+    let mut out = SArr::new(1, n * size_of::<T>());
+    Blocks::pos(n).load(0, n, pod::cast_mut::<T>(out.bytes_mut()).expect("qlean_coc_decode: the result array is misaligned for its element"));
     out.into()
 }
 

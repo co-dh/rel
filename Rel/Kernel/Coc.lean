@@ -349,10 +349,12 @@ C calls, which is what `PLAN.ckernel.md` §3.1 permits; what it bans is a per-el
 
 `Column.dense` does not go through this, and neither does the `roundTrips` guard in
 `QLean/Kernel/Test.lean`. That guard exists to hold the C encoder against the *Lean* reader, and
-routing it through a C decoder would turn it into C against C. -/
+routing it through a C decoder would turn it into C against C. A `pos` column's element `i` is `i`. -/
 @[extern "qlean_coc_decode"]
-def decode (width : USize) (metadata : @& ByteArray) (pack : @& ByteArray) (n : USize) : ByteArray :=
-  (elems metadata pack n).foldl (init := ByteArray.empty) fun acc v =>
+def decode (width : USize) (e : @& Enc) (n : USize) : ByteArray :=
+  (match e with
+    | .foR metadata pack => elems metadata pack n
+    | .pos => (List.range n.toNat).map Nat.toUInt64).foldl (init := ByteArray.empty) fun acc v =>
     Rel.Column.pushBits acc v width.toNat
 
 /-- The six verbs, in the order `rust/src/coc.rs` switches on. A Lean enumeration is passed to C as a
@@ -427,12 +429,9 @@ open Column
 /-- The payload as dense bytes, decoded once from its blocks, and `none` at a type whose payload is not fixed-width:
 the form a kernel family outside this file that has not yet been rewritten over blocks reads. -/
 def bytesOf (t : QAtomicType) (n : USize) (e : Enc) : Option ByteArray :=
-  match e, t with
-  | .foR metadata pack, t => t.width.map fun w =>
-    Rel.Kernel.Coc.decode w.toUSize metadata pack n
-  -- a `pos` column is a long since `Enc.WF` admits it (decision M); this old layer reads it as its `n` positions
-  | .pos, .i64 => some (((List.range n.toNat).map Nat.toUInt64).foldl (fun acc v => Column.pushBits acc v 8) .empty)
-  | _, _ => none
+  -- a `pos` column is a long since `Enc.WF` admits it (decision M)
+  (match e, t with | .foR .., _ | .pos, .i64 => t.width | _, _ => none).map fun (w : Nat) =>
+    Rel.Kernel.Coc.decode w.toUSize e n
 end Rel.Enc
 
 namespace Rel.Kernel
