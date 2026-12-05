@@ -121,10 +121,4 @@ which this body does not model. -/
 def ownMapFile (path : @& String) : IO OwnFile := do
   IO.ofExcept (ownParse (← IO.FS.readBinFile path))
 
-/-- `ownWriteFile`'s `parts` grown by one computed buffer: `Array.push` at `ByteArray`, so a plan register can name it
-(`kernel%` reads a monomorphic signature). The symbol is the toolchain's; a native run gets it from `crate/rt`. -/
-@[extern "lean_array_push"]
-def pushPart (parts : Array ByteArray) (b : ByteArray) : Array ByteArray := parts.push b
-
-
 end Rel.Db
