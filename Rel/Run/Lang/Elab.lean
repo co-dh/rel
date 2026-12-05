@@ -2535,26 +2535,30 @@ def litCol (p : Pos) (n : USize) (o : OTy) (rows : List Tup) : Except Err ((A : 
       | .arr es => if set then throw ⟨p, s!"{(Tup.arr es).show} is an array, and {o}'s value is a set: write {(Tup.set es).show}"⟩ else pure es
       | .set es => if set then pure es else throw ⟨p, s!"{(Tup.set es).show} is a set, and {o}'s value is an array: write {(Tup.arr es).show}"⟩
       | r => throw ⟨p, s!"a literal's element of {o} is {if set then "a set" else "an array"}, found {r.show}"⟩
-    -- each set cell ascending in `Obj.lt`, each element once (`Obj.key_inj`): the order of the elements' values, read
-    -- off their column; `ValsB.cellsOkK` checks the result where the literal enters (`Tm.gen`)
-    let ts ← if !set then pure ts else do
-      let es := ts.flatten
-      needSize es.length "literal set elements" (fun _ => internal dp "literal set elements") fun m => do
-      let ⟨B, v⟩ ← litCol p m x es
-      let ks := (List.finRange m.toNat).map fun i => B.key (ValsB.row v i)
-      let cells := (ts.foldl (fun (acc, rest) t => (acc ++ [rest.take t.length], rest.drop t.length)) ([], es.zip ks)).1
-      pure (cells.map fun c => ((c.mergeSort fun a b => !decide (b.2 < a.2)).foldr (fun e acc => match acc with
-        | e' :: _ => if e.2 == e'.2 then acc else e :: acc
-        | [] => [e]) []).map (·.1))
     let es := ts.flatten
-    needSize es.length "literal array cells" (fun _ => internal dp "literal array cells") fun m => do
+    let what := if set then "literal set elements" else "literal array cells"
+    needSize es.length what (fun _ => internal dp what) fun m => do
     let ⟨B, v⟩ ← litCol p m x es
-    let ends := (ts.foldl (fun (k, acc) t => (k + t.length, (k + t.length) :: acc)) (0, ([] : List Nat))).2.reverse
-    let hi := ends.map Int64.ofNat; let lo := (ends.zip ts).map fun (e, t) => Int64.ofNat (e - t.length)
-    if h : lo.length.toUSize = n ∧ hi.length.toUSize = n then
-      (let l : Arr .i64 n := h.1 ▸ col lo; let r : Arr .i64 n := h.2 ▸ col hi
-       if set then pure ⟨.set B, ⟨_, l, r, v⟩⟩ else pure ⟨.arr B, ⟨_, l, r, v⟩⟩)
-    else internal dp "literal array rows"
+    if set then
+      -- each element beside its cell's number: `Vals.nub` of that table is each cell ascending in `kasc`'s order (the
+      -- one `ValsB.cellsOkK` checks where the literal enters), each element once; no element is read
+      let ix := ts.zipIdx.flatMap fun (t, i) => t.map fun _ => Int64.ofNat i
+      if h : ix.length.toUSize = m then
+        let c : Arr .i64 m := h ▸ col ix
+        (do
+          let ⟨k, c', v'⟩ ← Vals.nub (A := .prod .long B) (c, v)
+          let w ← Kernel.kscatter .add k c'.enc (← colConst k 1) n 0
+          -- `pack 0`: the elements' own payloads laid out again, without the dropped rows' and in the new order
+          let z ← Vals.cells n w (← ValsB.pack 0 v')
+          pure ⟨.set B, z⟩ : Except String ((A : Obj) × Vals A n)).mapError fun s => ⟨p, s!"a set literal of {o}: {s}"⟩
+      else internal dp "literal set cells"
+    else
+      let ends := (ts.foldl (fun (k, acc) t => (k + t.length, (k + t.length) :: acc)) (0, ([] : List Nat))).2.reverse
+      let hi := ends.map Int64.ofNat; let lo := (ends.zip ts).map fun (e, t) => Int64.ofNat (e - t.length)
+      if h : lo.length.toUSize = n ∧ hi.length.toUSize = n then
+        (let l : Arr .i64 n := h.1 ▸ col lo; let r : Arr .i64 n := h.2 ▸ col hi
+         pure ⟨.arr B, ⟨_, l, r, v⟩⟩)
+      else internal dp "literal array rows"
   | .mv _ => throw (litOpen objs p rows)
   -- a sum only the context gives, to an empty array's elements: no rows to read
   | .sum x y =>
