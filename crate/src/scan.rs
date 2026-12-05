@@ -721,6 +721,56 @@ impl Scan<'_> {
     }
 }
 
+/// Whole-column shift with no patches shares the source `pack` via `lean::B::to_owned` instead of copying (P9).
+#[cfg(test)]
+static SHARED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
+/// Try to answer a whole-column unpatched shift by allocating new metadata and sharing `src_e.field(1)` (`pack`).
+fn try_share_shift<'a>(
+    r: &Scan<'a>, es: &[(usize, B<'a>)], post: &[(u8, u64)],
+    n: usize, low: u64, cut: u64, last: usize, has_nul: bool, stream: bool,
+) -> Option<(O, Option<u64>)> {
+    if n == 0 || low != !0 || has_nul || stream { return None }
+    let grid = Grid { n, lg: crate::DEFAULT_LG };
+    let nblk = grid.nblk();
+    let (which, c, _) = r.shift_src(0, post)?;
+    let src_e = es.get(which)?.1;
+    if src_e.tag() != tag::FOR { return None }
+    if c.exc.is_some() || c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
+        return None;
+    }
+    let mut deltas = Vec::with_capacity(nblk);
+    let mut cur_off = 0u64;
+    for b in 0..nblk {
+        let (w_b, _, d_b) = r.shift_src(b, post)?;
+        if w_b != which || !crate::enc::shiftable(&c, b, b, n, 8, d_b) { return None }
+        if c.meta.w(b) > 64 || c.meta.off[b] != cur_off { return None }
+        cur_off += (BLK * c.meta.w(b) as usize / 8) as u64;
+        deltas.push(d_b);
+    }
+    if cur_off as usize != c.pack.len() { return None }
+    let mut meta = crate::lean::SArr::new(1, 33 * nblk + 24);
+    let mb = meta.bytes_mut();
+    for (b, &d) in deltas.iter().enumerate() {
+        let (_, nb) = grid.span(b);
+        mb[8 * b..8 * (b + 1)].copy_from_slice(&c.meta.base[b].wrapping_add(d).to_le_bytes());
+        mb[8 * (nblk + b)..8 * (nblk + b + 1)].copy_from_slice(&c.meta.maxv[b].wrapping_add(d).to_le_bytes());
+        mb[8 * (2 * nblk + b)..8 * (2 * nblk + b + 1)].copy_from_slice(&c.meta.off[b].to_le_bytes());
+        mb[8 * (3 * nblk + b)..8 * (3 * nblk + b + 1)].copy_from_slice(&c.meta.bsum[b].wrapping_add(d.wrapping_mul(nb as i64)).to_le_bytes());
+    }
+    mb[32 * nblk..32 * nblk + 8].copy_from_slice(&crate::enc::coc_sumnul(8).to_le_bytes());
+    mb[32 * nblk + 8..32 * nblk + 16].copy_from_slice(&(n as u64).to_le_bytes());
+    mb[32 * nblk + 16..32 * nblk + 24].copy_from_slice(&(crate::DEFAULT_LG as u64).to_le_bytes());
+    mb[32 * nblk + 24..33 * nblk + 24].copy_from_slice(&c.meta.width[..nblk]);
+    let fin = (c.get(last) as u64).wrapping_add(deltas[last >> crate::DEFAULT_LG] as u64) & cut;
+    #[cfg(test)]
+    {
+        SHARED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+        crate::enc::MOVED.fetch_add(nblk, core::sync::atomic::Ordering::Relaxed);
+    }
+    Some((crate::lean::ctor(tag::FOR as u8, [meta.into(), src_e.field(1).to_owned()], &[]), Some(fin)))
+}
+
 /// `Kernel.kscan op s t n seg es` (Rel/Kernel/Scan.lean) on the columns' blocks, in its order of failure: `seg`, each of
 /// `es` left to right, the rows (`div`/`mod` by 0), the width. The answer is the `Enc` the model's `Except` holds.
 ///
@@ -765,6 +815,9 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
     let (fin, last) = (core::sync::atomic::AtomicU64::new(0), if rev { 0 } else { n.wrapping_sub(1) });
     let nul = if (stream && seed.has_nul()) || r.fill.is_some() { r.nul_bits() } else { Vec::new() };
     let has_nul = !nul.is_empty() || r.fill.is_some();
+    if let Some(ans) = try_share_shift(r, es, post, n, low, cut, last, has_nul, stream) {
+        return Ok(ans);
+    }
     struct ScanProd<'a, 'b> {
         r: &'b Scan<'a>,
         post: &'b [(u8, u64)],
@@ -1294,6 +1347,89 @@ mod kscan_tests {
                 check1(0, rev, 6, 6, n, &seg0, Some(&sg0), &[(ez.borrow().to_owned(), zeros.clone()), (ep.borrow().to_owned(), pat.clone())], &[(9, 100), (17, 0)], &[]);
             }
         }
+    }
+    #[test] fn kscan_shares_pack_on_unpatched_shift() {
+        use core::sync::atomic::Ordering::Relaxed;
+        for n in [1usize, 1000, 1024, 2500] {
+            let v: Vec<u64> = (0..n as u64).map(|i| 1000 + (i * 17) % 500).collect();
+            let ev = enc_for(&v, 8);
+            let c1 = vec![1u64; n];
+            let ec1 = enc_for(&c1, 8);
+            let c5 = vec![5u64; n];
+            let ec5 = enc_for(&c5, 8);
+            let seg1 = vec![1u64; n];
+            for rev in [false, true] {
+                // `v + 1`, `v - 5`, `v + 0`, `post = [(.add, 7)]`, `pre = [(.add, 3)]`: all share `ev`'s pack pointer
+                for (op, es, pre, post) in [
+                    (0u8, [(ev.borrow().to_owned(), v.clone()), (ec1.borrow().to_owned(), c1.clone())].as_slice(), &[][..], &[][..]),
+                    (1u8, [(ev.borrow().to_owned(), v.clone()), (ec5.borrow().to_owned(), c5.clone())].as_slice(), &[], &[]),
+                    (18u8, [(ev.borrow().to_owned(), v.clone())].as_slice(), &[(0, 3)], &[(0, 7)]),
+                ] {
+                    let before = SHARED.load(Relaxed);
+                    let bs: Vec<(usize, B)> = es.iter().map(|e| (e.1.len(), e.0.borrow())).collect();
+                    let (got, fin) = kscan(op, rev, 6, 6, n, None, &bs, pre, post).expect("kscan share");
+                    assert!(SHARED.load(Relaxed) > before, "n {n} op {op} rev {rev}: pack was not shared");
+                    let got_ptr = got.borrow().field(1).bytes().as_ptr();
+                    let matches_src = got_ptr == ev.borrow().field(1).bytes().as_ptr()
+                        || (n == 1 && es.len() > 1 && got_ptr == es[1].0.borrow().field(1).bytes().as_ptr());
+                    assert!(matches_src, "n {n} op {op} rev {rev}: shared pack pointer mismatch");
+                    drop((got, fin));
+                    check1(op, rev, 6, 6, n, &seg1, None, es, pre, post);
+                }
+            }
+            // negative cases: must NOT share, must still match rows
+            let pat: Vec<u64> = (0..n as u64).map(|i| if i % 97 == 5 { 1_000_000_000 } else { 1000 + (i * 17) % 500 }).collect();
+            let epat = enc_for(&pat, 8);
+            let ovf: Vec<u64> = (0..n as u64).map(|i| if i == 0 { i64::MAX as u64 } else { 10 + (i % 50) }).collect();
+            let eovf = enc_for(&ovf, 8);
+            let imin: Vec<u64> = (0..n as u64).map(|i| if i == 0 { i64::MIN as u64 } else { 10 + (i % 50) }).collect();
+            let emin = enc_for(&imin, 8);
+            let seg_mix: Vec<u64> = (0..n as u64).map(|i| (i % 2 == 0) as u64).collect();
+            let sg_mix = enc_bits(&seg_mix);
+            let assert_not_shared = |t: u8, g: Option<&O>, es: &[(O, Vec<u64>)], post: &[(u8, u64)]| {
+                let bs: Vec<(usize, B)> = es.iter().map(|e| (e.1.len(), e.0.borrow())).collect();
+                let (got, _) = kscan(if es.len() == 1 { 18 } else { 0 }, false, 6, t, n, g.map(|g| g.borrow()), &bs, &[], post).expect("kscan neg");
+                let gp = got.borrow().field(1).bytes().as_ptr();
+                for (e, _) in es {
+                    assert_ne!(gp, e.borrow().field(1).bytes().as_ptr(), "n {n} t {t}: negative case unexpectedly shared pack");
+                }
+            };
+            if n >= 10 {
+                let es = [(epat.borrow().to_owned(), pat.clone()), (ec1.borrow().to_owned(), c1.clone())];
+                assert_not_shared(6, None, &es, &[]);
+                check1(0, false, 6, 6, n, &seg1, None, &es, &[], &[]);
+            }
+            {
+                let es = [(eovf, ovf), (ec1.borrow().to_owned(), c1.clone())];
+                assert_not_shared(6, None, &es, &[]);
+                check1(0, false, 6, 6, n, &seg1, None, &es, &[], &[]);
+            }
+            {
+                let es = [(emin.borrow().to_owned(), imin.clone())];
+                assert_not_shared(6, None, &es, &[(0, 1)]);
+                check1(18, false, 6, 6, n, &seg1, None, &es, &[], &[(0, 1)]);
+            }
+            if n > 1 {
+                let es = [(emin, imin), (ec1.borrow().to_owned(), c1.clone())];
+                assert_not_shared(6, None, &es, &[]);
+                check1(0, false, 6, 6, n, &seg1, None, &es, &[], &[]);
+            }
+            {
+                let es = [(ev.borrow().to_owned(), v.clone()), (ec1.borrow().to_owned(), c1.clone())];
+                assert_not_shared(QT_BOOLEAN, None, &es, &[]);
+                check1(0, false, 6, QT_BOOLEAN, n, &seg1, None, &es, &[], &[]);
+            }
+            if n > 1 {
+                let es = [(ev.borrow().to_owned(), v.clone()), (ec1.borrow().to_owned(), c1.clone())];
+                assert_not_shared(6, Some(&sg_mix), &es, &[]);
+                check1(0, false, 6, 6, n, &seg_mix, Some(&sg_mix), &es, &[], &[]);
+            }
+        }
+        // n = 0 must not share
+        let e0 = enc_for(&[], 8);
+        let (got0, _) = kscan(0, false, 6, 6, 0, None, &[(0, e0.borrow()), (0, e0.borrow())], &[], &[]).expect("kscan n=0");
+        assert_ne!(got0.borrow().field(1).bytes().as_ptr(), e0.borrow().field(1).bytes().as_ptr());
+        check1(0, false, 6, 6, 0, &[], None, &[(e0.borrow().to_owned(), vec![]), (e0, vec![])], &[], &[]);
     }
 }
 

@@ -423,6 +423,26 @@ private def p2pat (n : Nat) : Array UInt64 :=
       (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
     ((List.range n).foldlM (kscanRow .add (rv gEff) (rv seed2) [rv pat2]) #[]).toOption.map (fun out => (rv out).toList)
 
+-- P9: whole-column shift with no patches shares `pack` (`v + 1`, `v - 5`, `post = [(.add, 7)]`), source `v` stays intact
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let v : Array UInt64 := (Array.range n).map fun i => (1000 + (i * 17) % 500).toUInt64
+  let ev := kfoR v
+  let c1 := Array.replicate n (1 : UInt64)
+  let c5 := Array.replicate n (5 : UInt64)
+  let seg1 := Array.replicate n (1 : UInt64)
+  [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ev, kfoR c1])).toOption.map
+      (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv v) [rv c1]) #[]).toOption.map (fun out => ((rv out).toList, out.back?))
+    && (kscan .sub rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ev, kfoR c5])).toOption.map
+      (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    ((List.range n).foldlM (kscanRow .sub (rv seg1) (rv v) [rv c5]) #[]).toOption.map (fun out => ((rv out).toList, out.back?))
+    && (kscan .first rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ev]) [] [(.add, 7)]).toOption.map
+      (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    some (v.toList.map (· + 7), (if rev then v[0]? else v.back?).map (· + 7))
+    && (ev.raw .i64 (USize.ofNat n)).toList == v.toList
+
 end Rel.Kernel
 
 
