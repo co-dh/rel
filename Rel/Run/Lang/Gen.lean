@@ -122,7 +122,8 @@ private theorem foldl_toList (ss : List String) (b : ByteArray) :
 /-- The `n` 8-byte words of the hex text `ws`, little-endian, as `Expand.atomE` writes them (`Enc.words`); a word past
     the payload reads `0`, so the payload's size is checked beside it. -/
 def words (n : USize) (ws : List String) : Array UInt64 :=
-  (Array.range n.toNat).map fun i => Column.bitsAt (unhex ws) (8 * i) 8
+  -- `b` bound outside the row function: inside it the text is decoded once per row
+  let b := unhex ws; (Array.range n.toNat).map fun i => Column.bitsAt b (8 * i) 8
 
 /-- `Kernel.wordsFoR ws nul` written out, so run calls the extern encoder and the `wordsFoR` lemmas apply as they are. -/
 abbrev wordsEnc (ws : Array UInt64) (nul : ByteArray := .empty) : Enc :=

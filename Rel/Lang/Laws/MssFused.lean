@@ -80,7 +80,7 @@ theorem Tm.toFused_den {T : Tab .one (.atom .i64)} {n : USize} {ws : List String
     {EST : Tm (.arr (.atom .i64)) (.atom .i64)}
     (hn : T.n.toNat = 1 := by first | decide | simp [Rel.Lang.Gen.relV, Rel.Lang.USize.toNat_ofNat_lt])
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
-      intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
+      intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))
     (ρ : Val) :
     Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni (Gen.atom .i64 n ws hw).1)))
       (Tm.outerTm (Tm.comp (Tm.prim (rowOf "prefix")) (Tm.sumTm T (Tm.uni (Gen.atom .i64 n ws hw).1))) EST)) =

@@ -100,7 +100,7 @@ theorem foldr_prefix {TU Te : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64
 theorem Tm.greedyMss_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
-      intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
+      intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
       (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
