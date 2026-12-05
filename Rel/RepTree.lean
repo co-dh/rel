@@ -73,7 +73,9 @@ theorem cellDepthBad_none {o : Bool} {n m : USize} {F : Lang.PF Obj true} {lo hi
       (((ColB.rowsImpl hi)[i.1]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat)
       ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat [] = none := by
   have := firstBad_none 0 h i (Nat.zero_le _)
-  simpa only [hp, Bool.not_true, Bool.false_or, Option.isNone_iff_eq_none] using this
+  have hd : (Arr.rowsImpl d).map (·.toInt) = Array.ofFn fun i : Fin m.toNat => (d.get i).toInt := by
+    rw [Arr.rowsImpl_eq]; ext <;> simp
+  simpa only [hd, hp, Bool.not_true, Bool.false_or, Option.isNone_iff_eq_none] using this
 
 /-- `depthBadAt` reads only the `fuel` rows and depths from `j` on: two arrays alike there scan alike. -/
 theorem depthBadAt_congr {α : Type} (ar : α → Nat) {rs rs' : Array α} {ds ds' : Array Int} (base : Int) :

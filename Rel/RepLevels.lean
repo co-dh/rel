@@ -735,7 +735,9 @@ theorem treeCheck_fix {o : Bool} {F : Lang.PF Obj true} {n m : USize} {lo hi : C
         ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[((ColB.rowsImpl lo)[i]?.getD 0).toInt.toNat]?.getD 0)
         (((ColB.rowsImpl hi)[i]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i]?.getD 0).toInt.toNat)
         ((ColB.rowsImpl lo)[i]?.getD 0).toInt.toNat [] = none := by
-  simp only [ValsB.treeCheck, bind] at h
+  have hd : (Arr.rowsImpl d).map (·.toInt) = Array.ofFn fun i : Fin m.toNat => (d.get i).toInt := by
+    rw [Arr.rowsImpl_eq]; ext <;> simp
+  simp only [ValsB.treeCheck, bind, hd] at h
   rcases hc : cellTreeBad F lo hi f P with _ | c
   · simp only [hc] at h
     refine ⟨rfl, fun i hi' hp => ?_⟩
