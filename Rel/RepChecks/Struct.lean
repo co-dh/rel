@@ -90,12 +90,20 @@ private def injConvOk {A B : Obj} [BEq A.El] [BEq B.El] {n : USize} (X : Vals A 
     specOk (Tab.inrConv R.val) ((Vals.rows Y).map fun b => (.inr b, b)) && specOk (Tab.inlConv R.val) []
   | _, _ => false
 
+/-- `F` with each `-0.0` written `+0.0`: a summand of a sum is a nullable column, which reads `-0.0`'s word `2^63`
+as null (decision M). -/
+private def G : Tab .long (.atom .f64) := ⟨8, col [3, 1, 2, 1, 4, 4, 0, 3],
+  Arr.ofFn .f64 8 fun i => if f64s.getD i.1 0 == 0x8000000000000000 then 0 else f64s.getD i.1 0⟩
+
 -- `inl`, `inr`: duplicates, none, a float and a tuple summand
 #guard ints.all fun ps => let R := tabW ps; injOk R.key R.val
-#guard injOk F.val F.key && injOk P.val P.key
+#guard injOk G.val G.key && injOk P.val P.key
+#guard match Tab.inl (B := .long) F.val with
+  | .error s => s == "inl: row 0 holds the word 2^63, which a nullable column reads as null"
+  | .ok _ => false
 -- `inl°`, `inr°`: duplicates, none, a float and a tuple summand
 #guard ints.all fun ps => let R := tabW ps; injConvOk R.key R.val
-#guard injConvOk F.val F.key && injConvOk P.val P.key
+#guard injConvOk G.val G.key && injConvOk P.val P.key
 
 end Checks
 

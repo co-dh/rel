@@ -1,6 +1,6 @@
 module
 
-public import Rel.Run.Core
+public import Rel.Run.Gather
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -114,21 +114,21 @@ abbrev F3 : Lang.PF Obj true := .sum (.const (.atom .i64)) (.prod (.X 0) (.X 0) 
 
 /-- One cell `[0, e)` over the 3 nodes of a tree of `F3` whose depths are `d` (the root's right: `0, 1, 1`). -/
 def tree3 (d : Fin (3 : USize).toNat → UInt64) (e : UInt64 := 3) (v : Fin (3 : USize).toNat → UInt64 := fun j => j.1.toUInt64) :
-    Tab (.fix F3) .one :=
-  ⟨1, ⟨3, Arr.ofFn .i64 1 fun _ => 0, Arr.ofFn .i64 1 fun _ => e, Arr.ofFn .i64 3 d,
-    Arr.bools 3 (· == 0), Opt.ofArr (Arr.ofFn .i64 3 v), ((), ())⟩, ()⟩
+    Except String (Tab (.fix F3) .one) := do
+  pure ⟨1, ⟨3, Arr.ofFn .i64 1 fun _ => 0, Arr.ofFn .i64 1 fun _ => e, Arr.ofFn .i64 3 d,
+    Arr.bools 3 (· == 0), ← Opt.ofArr (Arr.ofFn .i64 3 v), ((), ())⟩, ()⟩
 
-#guard (tree3 fun j => if j.1 == 0 then 0 else 1).treeCheck matches .ok ()
+#guard (tree3 (fun j => if j.1 == 0 then 0 else 1) >>= Tab.treeCheck) matches .ok ()
 -- read relative to the cell's root: the depths `5, 6, 6` of a tree built inside another
-#guard (tree3 fun j => if j.1 == 0 then 5 else 6).treeCheck matches .ok ()
-#guard match (tree3 fun j => j.1.toUInt64).treeCheck with
+#guard (tree3 (fun j => if j.1 == 0 then 5 else 6) >>= Tab.treeCheck) matches .ok ()
+#guard match tree3 (fun j => j.1.toUInt64) >>= Tab.treeCheck with
   | .error s => s == "treeCheck: node 2: d holds depth 2 in cell 0, its place has 1"
   | .ok _ => false
-#guard match (tree3 fun j => if j.1 == 2 then 1 else 0).treeCheck with
+#guard match tree3 (fun j => if j.1 == 2 then 1 else 0) >>= Tab.treeCheck with
   | .error s => s == "treeCheck: node 1: d holds depth 0 in cell 0, its place has 1"
   | .ok _ => false
 -- the cell `[0, 2)` is the root and its left leaf: one subtree still owed
-#guard match (tree3 (fun j => if j.1 == 0 then 0 else 1) 2).treeCheck with
+#guard match tree3 (fun j => if j.1 == 0 then 0 else 1) 2 >>= Tab.treeCheck with
   | .error s => s == "treeCheck: cell 0: its rows [0, 2) are not one tree"
   | .ok _ => false
 

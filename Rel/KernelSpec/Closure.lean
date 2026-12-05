@@ -60,29 +60,25 @@ theorem _root_.Rel.Kernel.Enc.Valid.wf {t : QAtomicType} {n : USize} {md pk : By
     first | exact ⟨ht, hu, hle, hlg, hN⟩ | exact ⟨ht, fun _ => hu rfl, hle, hlg, hN⟩ | exact ⟨ht, hle, hlg, hN⟩ |
       (simp [QAtomicType.width] at ht)
 
-/-- **A kernel's answer is a column, null flags or not**: `wordsFoR ws nul least`, at the `ws.size` rows it holds, is valid
+/-- **A kernel's answer is a column, null flags or not**: `wordsFoR ws nul`, at the `ws.size` rows it holds, is valid
 (every kernel reads it), holds that many words, reads back through `Column.foROpt` as `none` at a null
-(`Column.bitAt nul`) and `ws` elsewhere (`foROpt_encode`, whose `hbig` the `USize` row count discharges), and is
-`Enc.WF` at every fixed-width type, a boolean one where every word but a null's is `0` or `1`. `hle` is what makes
-`least` the atom type's least key: every word that is not null is at or above it (`planBlock_nul`), which the default
-`Int64.minValue` meets by itself. -/
-theorem wordsFoR_nul (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.toNat = ws.size) (least : Int64 := Int64.minValue)
-    (hle : ∀ i (hi : i < ws.size), Column.bitAt nul i = false → least.toInt ≤ ws[i].toInt64.toInt := by
-      intro _ _ _; rw [Int64.toInt_minValue]; exact Int64.le_toInt _) :
-    Enc.Valid n (wordsFoR ws nul least) ∧ (raw .i64 n (wordsFoR ws nul least)).size = n.toNat ∧
-      (∀ md pk, wordsFoR ws nul least = .foR md pk → ∀ i (hi : i < ws.size),
+(`Column.bitAt nul`) and `ws` elsewhere (`foROpt_encode`), and is `Enc.WF` at every fixed-width type, a boolean one
+where every word but a null's is `0` or `1`. A flagged block writes the word `Int64.minValue` as the null, so such a
+word reads back only where the column has no null. -/
+theorem wordsFoR_nul (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.toNat = ws.size) :
+    Enc.Valid n (wordsFoR ws nul) ∧ (raw .i64 n (wordsFoR ws nul)).size = n.toNat ∧
+      (∀ md pk, wordsFoR ws nul = .foR md pk → ∀ i (hi : i < ws.size),
+        (Column.bitAt nul i = false → ws[i] ≠ 0x8000000000000000 ∨ ∀ j < ws.size, Column.bitAt nul j = false) →
         Column.foROpt md pk (Column.blockStarts md) i = if Column.bitAt nul i then none else some ws[i]) ∧
       ∀ {t : QAtomicType}, t.width.isSome → (t = .u1 → ∀ i (h : i < ws.size), Column.bitAt nul i = false → ws[i] < 2) →
-        Enc.WF t n (wordsFoR ws nul least) := by
+        Enc.WF t n (wordsFoR ws nul) := by
   have h8 : USize.ofNat32 8 (by decide) = (8 : Nat).toUSize := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp [h])
   have hlg : 6 ≤ Column.lgEnc ∧ Column.lgEnc ≤ 16 := ⟨by decide, by decide⟩
   obtain ⟨hxs, -, hxg⟩ := foldl_pushBits (fun v => v) 8 (by decide) ws.toList ByteArray.empty
   rw [Array.foldl_toList] at hxs hxg
   simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
-  -- every fact below holds patched or not, so `Coc.encode`'s `width.toNat != 1` is never evaluated
   simp only [wordsFoR, Coc.encode, h8]
-  generalize ((8 : Nat).toUSize.toNat != 1) = pt
   generalize ws.foldl (init := ByteArray.empty) (fun acc w => Column.pushBits acc w 8) = X at hxs hxg
   have hnX : n.toNat = X.size / 8 := by rw [hxs, hn]; omega
   -- key `i` of `X` is word `i`
@@ -92,40 +88,37 @@ theorem wordsFoR_nul (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.t
     rw [Nat.mod_eq_of_lt (UInt64.toNat_lt _), Nat.mul_comm, hxg i (by simpa using hi), ofNat_toNat_mod64,
       Array.getElem_toList] at h1
     exact UInt64.toNat_inj.mp h1
-  have hleX : ∀ j < X.size / 8, Column.bitAt nul j = false → least.toInt ≤ (Coc.keyAt 8 X j).toInt := fun j hj hb => by
-    have hj' : j < ws.size := by omega
-    have : Coc.keyAt 8 X j = ws[j].toInt64 := by rw [← hkey j hj']; simp
-    rw [this]; exact hle j hj' hb
-  -- a `USize` count is below `2 ^ 64`, where the writer always patches, so `foROpt_encode`'s `hbig` is vacuous
-  have hn64 : n.toNat < 2 ^ 64 := by have := n.toNat_lt_size; rcases USize.size_eq with h | h <;> omega
   have hopt : ∀ i (hi : i < ws.size),
-      Column.foROpt (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X pt nul least).1
-        (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X pt nul least).2
-        (Column.blockStarts (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X pt nul least).1) i =
-        if Column.bitAt nul i then none else some ws[i] := fun i hi => by
-    rw [foROpt_encode Column.lgEnc hlg 8 (by decide) (by decide) X nul i (by omega) hleX fun h64 => absurd h64 (by omega),
-      hkey i hi]
-  have hV : Enc.Valid n (.foR (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X pt nul least).1
-      (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X pt nul least).2) := by
-    have hl := (nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (patch := pt) (nul := nul) (least := least)).2.2
-    refine ⟨by unfold Column.lgOk; rw [hl]; decide, foRStd_iff.2 (hnX ▸ foRWF_encodeAt Column.lgEnc hlg 8 (by omega) X (patch := pt) (nul := nul) (least := least) hleX)⟩
-  refine ⟨hV, by rw [raw_foR .i64 8 rfl (by decide)]; simp, fun md pk he i hi => ?_,
+      (Column.bitAt nul i = false → ws[i] ≠ 0x8000000000000000 ∨ ∀ j < ws.size, Column.bitAt nul j = false) →
+      Column.foROpt (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X nul).1
+        (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X nul).2
+        (Column.blockStarts (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X nul).1) i =
+        if Column.bitAt nul i then none else some ws[i] := fun i hi hm => by
+    rw [foROpt_encode Column.lgEnc hlg 8 (by decide) (by decide) X nul i (by omega) fun h => (hm h).imp
+        (fun hne hk => hne (by rw [← hkey i hi, hk]; rfl)) (fun h j _ _ hj => h j (by omega)), hkey i hi]
+  have hV : Enc.Valid n (.foR (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X nul).1
+      (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X nul).2) := by
+    have hl := (nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul)).2.2
+    refine ⟨by unfold Column.lgOk; rw [hl]; decide,
+      foRStd_iff.2 (hnX ▸ foRWF_encodeAt Column.lgEnc hlg 8 (by omega) X (nul := nul))⟩
+  refine ⟨hV, by rw [raw_foR .i64 8 rfl (by decide)]; simp, fun md pk he i hi hm => ?_,
     fun ht hu => Enc.Valid.wf hV ht (fun h1 i hi v hv => ?_) fun b hb hf => ?_⟩
-  · injection he with h1 h2; subst h1 h2; exact hopt i hi
+  · injection he with h1 h2; subst h1 h2; exact hopt i hi hm
   rotate_left
   · -- a flagged block holds a row null in `nul` (`nulAt_encodeAt`), which reads back as the null
-    obtain ⟨hnb, hbk, -⟩ := nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (patch := pt) (nul := nul)
+    obtain ⟨hnb, hbk, -⟩ := nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul)
     rw [hnb] at hb; rw [hbk]
     obtain ⟨j, hj, hjn, hjb⟩ := nulAt_encodeAt Column.lgEnc hlg 8 (by decide) (by decide) X nul b
       (mul_lt_of_lt_cdiv (Nat.two_pow_pos _) hb) hf
     refine ⟨j, hj, by omega, ?_⟩
-    have h := hopt (b * 2 ^ Column.lgEnc + j) (by omega)
+    have h := hopt (b * 2 ^ Column.lgEnc + j) (by omega) fun h => absurd (h.symm.trans hjb) Bool.false_ne_true
     rw [if_pos hjb] at h
     unfold Column.foROpt at h; split at h
     · assumption
     · cases h
   · have hi' : i < ws.size := by omega
-    rw [hopt i hi'] at hv
+    -- a boolean word is below `2`, so it is not `Int64.minValue`
+    rw [hopt i hi' fun h => .inl fun e => absurd (e ▸ hu h1 i hi' h) (by decide)] at hv
     split at hv; · cases hv
     rename_i hni
     obtain rfl := Option.some.inj hv
@@ -143,7 +136,7 @@ theorem wordsFoR_closed (ws : Array UInt64) {n : USize} (hn : n.toNat = ws.size)
   obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws = .foR md pk := ⟨_, _, rfl⟩
   rw [hE, raw_foR .i64 8 rfl (by decide)]
   refine Array.ext (by simp [hn]) fun i h1 h2 => ?_
-  have h := hopt md pk hE i h2
+  have h := hopt md pk hE i h2 fun _ => .inr fun j _ => h0 j
   rw [h0, if_neg Bool.false_ne_true] at h
   unfold Column.foROpt at h; split at h; · cases h
   simp only [Array.getElem_map, Array.getElem_range]
@@ -184,15 +177,14 @@ theorem foRNuls_plain {t : QAtomicType} {n : USize} {e : Enc} (hw : Enc.WF t n e
   rw [Array.getElem?_eq_getElem hs]
   simpa using hN i hs
 
-/-- **A kernel's answer reads back its null flags**: row `i` of `wordsFoR ws nul least` is flagged exactly where
-`Column.bitAt nul i`. -/
+/-- **A kernel's answer reads back its null flags**: row `i` of `wordsFoR ws nul` is flagged exactly where
+`Column.bitAt nul i`, but a word `Int64.minValue` beside a null may read as one (`wordsFoR_nul`). -/
 theorem foRNuls_wordsFoR (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.toNat = ws.size) (i : Nat)
-    (hi : i < ws.size) (least : Int64 := Int64.minValue)
-    (hle : ∀ i (hi : i < ws.size), Column.bitAt nul i = false → least.toInt ≤ ws[i].toInt64.toInt := by
-      intro _ _ _; rw [Int64.toInt_minValue]; exact Int64.le_toInt _) :
-    (foRNuls n (wordsFoR ws nul least))[i]? = some (if Column.bitAt nul i then 1 else 0) := by
-  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul least = .foR md pk := ⟨_, _, rfl⟩
-  have h := (wordsFoR_nul ws nul hn least hle).2.2.1 md pk hE i hi
+    (hi : i < ws.size)
+    (hm : Column.bitAt nul i = false → ws[i] ≠ 0x8000000000000000 ∨ ∀ j < ws.size, Column.bitAt nul j = false) :
+    (foRNuls n (wordsFoR ws nul))[i]? = some (if Column.bitAt nul i then 1 else 0) := by
+  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul = .foR md pk := ⟨_, _, rfl⟩
+  have h := (wordsFoR_nul ws nul hn).2.2.1 md pk hE i hi hm
   rw [hE]; unfold Column.foROpt at h
   simp only [foRNuls, Array.getElem?_map, Array.getElem?_range, show i < n.toNat by omega, if_true, Option.map_some]
   cases hb : Column.bitAt nul i <;> cases hf : Column.foRNul md pk (Column.blockStarts md) i <;> simp_all
@@ -574,7 +566,7 @@ answer is `wordsFoR` of the words `out` cut to `t` under the flag words `nl`, va
 and row `i` is, with `p :: ps` the sources,
 - word: `op` folded over the sources' words with a null read as `fill` (`rdFill`), then through `chain post`, `out[i]`;
 - flag: `b` (`and`/`or`) folded over the sources' flags (`rdNul`), `nl[i]`, the answer's own flag (`foRNuls`) being
-  whether it is set. -/
+  whether it is set, but a word `Int64.minValue` beside a null may read as one (`foRNuls_wordsFoR`). -/
 theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, fill)) {s t : QAtomicType} {w : Nat}
     (ht : t.width = some w) (hs : s.width.isSome) {n : USize} {es : List (USize × Enc)} {post : List (Op × UInt64)}
     {r : Enc × Option UInt64} (hst : kscanStream op es [] post = false) (hW : ∀ p ∈ es, Enc.WF s p.1 p.2)
@@ -584,7 +576,8 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
         ((ps.map (·.2)).foldlM (fun a e => op.eval a (rdFill fill s n e i)) (rdFill fill s n p.2 i) >>= chain post) =
           .ok (out[i]?.getD 0) ∧
         (ps.map (·.2)).foldlM (fun a e => b.eval a (rdNul n e i)) (rdNul n p.2 i) = .ok (nl[i]?.getD 0) ∧
-        (foRNuls n r.1)[i]? = some (if nl[i]?.getD 0 != 0 then 1 else 0) := by
+        ((nl[i]?.getD 0 = 0 → cutBit t (out[i]?.getD 0) ≠ 0x8000000000000000 ∨ ∀ j < n.toNat, nl[j]?.getD 0 = 0) →
+          (foRNuls n r.1)[i]? = some (if nl[i]?.getD 0 != 0 then 1 else 0)) := by
   obtain ⟨e, v⟩ := r
   dsimp only
   unfold kscan at h
@@ -653,8 +646,14 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
     simp only [hgi, if_false, Array.getElem?_eq_getElem (show i < nl.size by omega), Option.getD_some] at this ⊢
     rw [foldlM_row b (r := fun q => rdNul n q.2 i) ps (fun q _ => rfl)] at this
     rw [List.foldlM_map]; exact this
-  · have hi' : i < nl.size := by omega
-    rw [foRNuls_wordsFoR _ _ hsz' i (by simpa [hos] using hi), nulMap, bitAt_packOf _ _ _ hi']
+  · intro hm
+    have hi' : i < nl.size := by omega
+    have hbit : ∀ j < n.toNat, Column.bitAt (nulMap nl) j = (nl[j]?.getD 0 != 0) := fun j hj => by
+      rw [nulMap, bitAt_packOf _ _ _ (by omega)]
+    rw [foRNuls_wordsFoR _ _ hsz' i (by simpa [hos] using hi) fun hb => ?_, hbit i hi]
+    refine (hm (by simpa [hbit i hi] using hb)).imp (fun hne => ?_) fun h0 j hj => ?_
+    · simpa [Array.getElem?_eq_getElem (show i < out.size by omega)] using hne
+    · rw [← hsz'] at hj; rw [hbit j hj, h0 j hj]; rfl
 
 /-- **`kscan` of a map whose null flags fold with `and` (`max`) holds no null where one source holds none**: its row
 is null only where every source's is (`kscan_nul_row`), so `max` against a plain column fills every null. -/
@@ -684,26 +683,30 @@ theorem kscan_and_plain {op : Op} {fill : UInt64} (hnf : op.nulFold = some (.and
       rcases List.mem_cons.1 he' with rfl | he'
       · left; simp [h0]
       · exact .inr ⟨e', he', h0⟩
-  rw [hasNul_flags hwf, Array.any_eq_false]
-  intro i hi
-  have hi' : i < n.toNat := by simpa [foRNuls_size] using hi
-  obtain ⟨-, h2, h3⟩ := hrow i hi'
-  have hq0' : rdNul n q.2 i = 0 := by simp [rdNul, foRNuls_plain (hqn ▸ hW q hqm) hq0 hi']
-  have hz : nl[i]?.getD 0 = 0 := by
-    refine Except.ok.inj (h2.symm.trans (key (rdNul n · i) _ _ ?_))
+  have hz : ∀ i < n.toNat, nl[i]?.getD 0 = 0 := fun i hi' => by
+    have hq0' : rdNul n q.2 i = 0 := by simp [rdNul, foRNuls_plain (hqn ▸ hW q hqm) hq0 hi']
+    refine Except.ok.inj ((hrow i hi').2.1.symm.trans (key (rdNul n · i) _ _ ?_))
     rcases List.mem_cons.1 hqm with rfl | hqm
     · exact .inl hq0'
     · exact .inr ⟨q.2, List.mem_map_of_mem hqm, hq0'⟩
-  rw [hz, Array.getElem?_eq_getElem hi] at h3
+  rw [hasNul_flags hwf, Array.any_eq_false]
+  intro i hi
+  have hi' : i < n.toNat := by simpa [foRNuls_size] using hi
+  -- no row is flagged, so every word reads back, `Int64.minValue` included
+  have h3 := (hrow i hi').2.2 fun _ => .inr hz
+  rw [hz i hi', Array.getElem?_eq_getElem hi] at h3
   simp at h3
   simp [h3]
 
 /-- **A stream's answer reads each source's rows, null included**: row `k` of source `j` is row `(rows before j) + k` of the
-answer, read through `foROpt` as `none` where the source's flag (`foRNuls`) is set and as its raw word cut to `t` else. -/
+answer, read through `foROpt` as `none` where the source's flag (`foRNuls`) is set and as its raw word cut to `t` else;
+a word `Int64.minValue` reads so only where no source flags a row (`wordsFoR_nul`). -/
 theorem kscan_stream_get {s t : QAtomicType} (hs : s.width.isSome) {n : USize}
     {es : List (USize × Enc)} (hW : ∀ p ∈ es, Enc.WF s p.1 p.2)
     (hn : (es.map (·.1.toNat)).sum = n.toNat) {j k : Nat} (hj : j < es.length) (hk : k < es[j].1.toNat)
-    {md pk : ByteArray} (he : streamEnc s t es = .foR md pk) :
+    {md pk : ByteArray} (he : streamEnc s t es = .foR md pk)
+    (hm : (foRNuls es[j].1 es[j].2)[k]?.getD 0 = 0 →
+      cutBit t ((es[j].2.raw s es[j].1)[k]?.getD 0) ≠ 0x8000000000000000 ∨ (streamNul es).any (· != 0) = false) :
     Column.foROpt md pk (Column.blockStarts md) (((es.take j).map (·.1.toNat)).sum + k) =
       if (foRNuls es[j].1 es[j].2)[k]?.getD 0 != 0 then none
       else some (cutBit t ((es[j].2.raw s es[j].1)[k]?.getD 0)) := by
@@ -715,17 +718,20 @@ theorem kscan_stream_get {s t : QAtomicType} (hs : s.width.isSome) {n : USize}
     rw [List.drop_eq_getElem_cons (by simpa using hj), List.sum_cons, List.getElem_map, ← List.map_take] at h1
     omega
   have hi' : ((es.take j).map (·.1.toNat)).sum + k < ((streamRaw s es).map (cutBit t)).size := hsz ▸ hi
-  have h := (wordsFoR_nul ((streamRaw s es).map (cutBit t)) (if (streamNul es).any (· != 0) then
-    nulMap (streamNul es) else .empty) hsz).2.2.1 md pk he _ hi'
-  have e1 : (streamNul es)[((es.take j).map (·.1.toNat)).sum + k]? = (foRNuls es[j].1 es[j].2)[k]? := by
+  have e1: (streamNul es)[((es.take j).map (·.1.toNat)).sum + k]? = (foRNuls es[j].1 es[j].2)[k]? := by
     rw [streamNul_eq]; exact joined_get (fun p => foRNuls p.1 p.2) (fun p _ => foRNuls_size _ _) hj hk
   have e2 : (streamRaw s es)[((es.take j).map (·.1.toNat)).sum + k]? = (es[j].2.raw s es[j].1)[k]? :=
     joined_get (fun p => p.2.raw s p.1) (fun p hp => raw_size_wf hs (hW p hp)) hj hk
   have hr : ((es.take j).map (·.1.toNat)).sum + k < (streamRaw s es).size := by simpa using hi'
   have hnn : ((es.take j).map (·.1.toNat)).sum + k < (streamNul es).size := by rw [streamNul_size, hn]; exact hi
-  rw [h, bitAt_stream hnn, e1]
   have e3 : (streamRaw s es)[((es.take j).map (·.1.toNat)).sum + k] = (es[j].2.raw s es[j].1)[k]?.getD 0 := by
     rw [← e2, Array.getElem?_eq_getElem hr]; rfl
+  have h := (wordsFoR_nul ((streamRaw s es).map (cutBit t)) (if (streamNul es).any (· != 0) then
+    nulMap (streamNul es) else .empty) hsz).2.2.1 md pk he _ hi' fun hb => by
+      rw [bitAt_stream hnn, e1] at hb
+      refine (hm (by simpa using hb)).imp (fun hne => by rwa [Array.getElem_map, e3]) fun h0 _ _ => ?_
+      rw [if_neg (by rw [h0]; decide), bitAt_empty]
+  rw [h, bitAt_stream hnn, e1]
   simp only [Array.getElem_map, e3]
 
 /-- **`kscatter` closes**: its answer holds `n` words, read back by `raw .i64`, valid and `Enc.WF` at every fixed-width
@@ -800,8 +806,8 @@ namespace Rel
 
 /-- `encodeAt lg` records `lg` in its metadata: `foRMeta_reads` at the block widths `planBlock_bounds` caps
     at 64, the step `Verify.foRWF_encode` takes inside its proof. -/
-theorem lgAt_encodeAt (lg : Nat) (hlg : lg < 2 ^ 64) (width : USize) (hw : width.toNat ≤ 8) (x : ByteArray)
-    {patch : Bool} : Column.lgAt (Kernel.Coc.encodeAt lg width x patch).1 = lg := by
+theorem lgAt_encodeAt (lg : Nat) (hlg : lg < 2 ^ 64) (width : USize) (hw : width.toNat ≤ 8) (x : ByteArray) :
+    Column.lgAt (Kernel.Coc.encodeAt lg width x).1 = lg := by
   have hKp : 0 < 2 ^ lg := Nat.two_pow_pos lg
   simp only [Kernel.Coc.encodeAt, Nat.one_shiftLeft]
   generalize width.toNat = w at hw ⊢
@@ -809,12 +815,11 @@ theorem lgAt_encodeAt (lg : Nat) (hlg : lg < 2 ^ 64) (width : USize) (hw : width
   refine (Verify.foRMeta_reads lg hlg _ n _ fun b h => ?_).2.1
   simp only [Array.size_map, Array.size_range] at h
   simp only [Array.getElem_map, Verify.getElem_range]
-  exact Nat.lt_of_le_of_lt (Verify.planBlock_bounds Int64.minValue lg w n _ x b (Verify.mul_lt_of_lt_cdiv hKp h)).2.1
-    (by decide)
+  exact Nat.lt_of_le_of_lt (Verify.planBlock_bounds lg w n x b (Verify.mul_lt_of_lt_cdiv hKp h)).2.1 (by decide)
 
-/-- `encode`'s metadata passes `Enc.WF`'s `lgOk`: it is `encodeAt` at `Column.lgEnc`, patched or not. -/
-theorem lgOk_encode (width : USize) (hw : width.toNat ≤ 8) (x : ByteArray) {patch : Bool} :
-    Column.lgOk (Kernel.Coc.encodeAt Column.lgEnc width x patch).1 = true := by
+/-- `encode`'s metadata passes `Enc.WF`'s `lgOk`: it is `encodeAt` at `Column.lgEnc`. -/
+theorem lgOk_encode (width : USize) (hw : width.toNat ≤ 8) (x : ByteArray) :
+    Column.lgOk (Kernel.Coc.encodeAt Column.lgEnc width x).1 = true := by
   rw [Column.lgOk, lgAt_encodeAt _ (by decide) _ hw]; rfl
 
 /-- A dense payload `b` of `n` elements of a fixed-width type `t` other than `u1`, `w` bytes each, Frame-of-Reference
@@ -824,17 +829,15 @@ theorem foRBytes_wf (t : QAtomicType) (hu : t ≠ .u1 ∧ t.width.isSome) (b : B
     (hn : b.size = t.width.getD 0 * n.toNat) : Enc.WF t n (Kernel.Coc.encode (t.width.getD 0).toUSize b) := by
   have hw : 0 < t.width.getD 0 ∧ t.width.getD 0 ≤ 8 := by cases t <;> simp [QAtomicType.width] at hu ⊢
   simp only [Kernel.Coc.encode]
-  generalize ((t.width.getD 0).toUSize.toNat != 1) = pt
-  have h := Verify.nblk_encode Column.lgEnc (by decide) _ hw.1 hw.2 b (patch := pt) (nul := .empty) (least := Int64.minValue)
+  have h := Verify.nblk_encode Column.lgEnc (by decide) _ hw.1 hw.2 b (nul := .empty)
   rw [hn, Nat.mul_div_cancel_left _ hw.1] at h
-  have hk : n.toNat ≤ Column.blk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b pt).1 *
-      Column.nblk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b pt).1 := by
+  have hk : n.toNat ≤ Column.blk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1 *
+      Column.nblk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1 := by
     rw [h.1, h.2.1]; simp only [Column.lgEnc, Nat.reducePow]; omega
   have hl := lgOk_encode (t.width.getD 0).toUSize (by
     rw [USize.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt hw.2 (Nat.lt_of_lt_of_le (by decide) USize.le_size))]; exact hw.2) b
-    (patch := pt)
-  have hN : ∀ c < Column.nblk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b pt).1,
-      Column.nulAt (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b pt).1 c = false :=
+  have hN : ∀ c < Column.nblk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1,
+      Column.nulAt (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1 c = false :=
     Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) _ hw.1 hw.2 b
   cases t <;> simp only [Enc.WF] <;> first
     | exact absurd rfl hu.1 | exact absurd hu.2 (by decide)
@@ -856,13 +859,13 @@ theorem wf_bools {n : USize} (p : Nat → Bool) :
   obtain ⟨hs, -⟩ := Verify.packIds_bytes 1 n.toNat (fun i => (p i).toNat) (by decide) (by decide)
   simp only [Nat.mul_one] at hs
   obtain ⟨hn, hk, -⟩ := Verify.nblk_encode Column.lgEnc (by decide) 1 (by decide) (by decide)
-    (Column.packIds 8 n.toNat fun i => (p i).toNat) (patch := false)
+    (Column.packIds 8 n.toNat fun i => (p i).toNat)
   refine ⟨rfl, fun _ i hi v hv => ?_, ?_, ?_, ?_⟩
   · rw [(foRBits_bools (md := (Kernel.Coc.bools n.toNat p).1) (pk := (Kernel.Coc.bools n.toNat p).2) _ _ rfl hi).1] at hv; obtain rfl := Option.some.inj hv; cases p i <;> decide
-  · rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _ false) h1, hn, hk, hs]
+  · rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _) h1, hn, hk, hs]
     simp only [Nat.div_one, Nat.one_mul, Column.lgEnc, Nat.reducePow]; omega
   · rw [Kernel.Coc.bools, Column.lgOk, lgAt_encodeAt Column.lgEnc (by decide) (USize.ofNat32 1 (by decide)) (by simp)]; rfl
-  · rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _ false) h1]
+  · rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _) h1]
     exact fun b hb h => absurd ((Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) 1 (by decide) (by decide) _ b
       hb).symm.trans h) Bool.false_ne_true
 
@@ -873,7 +876,7 @@ theorem bools_plain (n : USize) (p : Nat → Bool) :
   show Kernel.hasNul (.foR (Kernel.Coc.bools n.toNat p).1 (Kernel.Coc.bools n.toNat p).2) = false
   have h1 : USize.ofNat32 1 (by decide) = (1 : Nat).toUSize := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp)
-  rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _ false) h1]
+  rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _) h1]
   exact Verify.hasNul_of_nulAt (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) 1 (by decide) (by decide) _)
 
 /-- `foRBits` with no hoisted table reads the start `blockStarts` holds (`blockStarts_get`), so
@@ -1015,12 +1018,14 @@ theorem foRNuls_bit (m : USize) (e : Enc) {i : Nat} (hi : i < m.toNat) :
   cases e <;> simp only [foRNuls, Array.getElem?_map, Array.getElem?_range, Array.getElem?_replicate, hi, if_true,
     Option.map_some, Option.getD_some] <;> (try split) <;> simp_all
 
-/-- A kernel's answer reads back its word at each row its null bitmap leaves unflagged; a flagged row's raw word is
-its block's top residual, not `ws[k]`. -/
+/-- A kernel's answer reads back its word at each row its null bitmap leaves unflagged, but a word `Int64.minValue`
+beside a null may read as one (`wordsFoR_nul`); a flagged row's raw word is its block's base, not `ws[k]`. -/
 theorem raw_wordsFoR_of_bit (ws : Array UInt64) (nul : ByteArray) {m : USize} (hws : ws.size = m.toNat) (k : Nat)
-    (hk : k < ws.size) (hnk : Column.bitAt nul k = false) : (Enc.raw .i64 m (wordsFoR ws nul))[k]? = some ws[k] := by
+    (hk : k < ws.size) (hnk : Column.bitAt nul k = false)
+    (hm : ws[k] ≠ 0x8000000000000000 ∨ ∀ j < ws.size, Column.bitAt nul j = false) :
+    (Enc.raw .i64 m (wordsFoR ws nul))[k]? = some ws[k] := by
   obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul = .foR md pk := ⟨_, _, rfl⟩
-  have h := (wordsFoR_nul ws nul hws.symm).2.2.1 md pk hE k hk
+  have h := (wordsFoR_nul ws nul hws.symm).2.2.1 md pk hE k hk fun _ => hm
   rw [hnk, if_neg Bool.false_ne_true] at h
   unfold Column.foROpt at h; split at h; · cases h
   rw [hE, raw_foR .i64 8 rfl (by decide)]

@@ -124,50 +124,37 @@ pub fn coc_sumnul(width: usize) -> i64 {
 }
 /// Row `i` of a column is null: bit `i` of the bitmap `nul` (Lean `Column.bitAt`; a bit past `nul` is 0).
 pub fn is_nul(nul: &[u8], i: usize) -> bool { nul.get(i >> 3).is_some_and(|b| b >> (i & 7) & 1 != 0) }
-/// Lean `Coc.lowKey`: `k` is `least`, the least key of the column's atom type (`QAtomicType.least`, never read from the byte
-/// width: a `u1` in 8-byte words has the least 0), the one key a block's base cannot go below.
-fn low_key(least: i64, k: i64) -> bool { k == least }
 /// Lean `Coc.nulBlock`, the null branch of the writer's block step `Coc.planBlock`: block `m.b`'s `nb` elements `x`
-/// (rows `lo ..`), some null. Maximum and sum over the rows that are not null; the base is the least such key less one, so
-/// every value's residual is at least 1 and the null is residual 0, the width `width_for(max - base)`, flagged
-/// (`coc::NUL_FLAG`); its frame the base. Where the least key is the type's own least (`low_key`, which the base cannot go
-/// below) or there is none, the base is that key and the rows holding it are patched (they would read as null).
-pub fn nul_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, nul: &[u8], lo: usize, least: i64) {
-    fn go<T: Elt>(m: &mut EncMeta, x: &[u8], nb: usize, nul: &[u8], lo: usize, least: i64) {
+/// (rows `lo ..`), some null. Its values are the rows not null less `i64::MIN`, which a nullable column reads as null;
+/// the base is the least value less one (0 with no value), so every residual is at least 1 and the null is residual 0, the
+/// width `width_for(max - base)`, flagged (`coc::NUL_FLAG`); its frame the base.
+pub fn nul_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, nul: &[u8], lo: usize) {
+    fn go<T: Elt>(m: &mut EncMeta, x: &[u8], nb: usize, nul: &[u8], lo: usize) {
         let (mut mn, mut mx, mut s, mut any) = (0i64, 0i64, 0i64, false);
         for (i, v) in elts::<T>(x, "coc_enc_nul_meta")[..nb].iter().enumerate() {
-            if is_nul(nul, lo + i) { continue }
             let k = v.i();
+            if is_nul(nul, lo + i) || k == i64::MIN { continue }
             if any { (mn, mx) = (mn.min(k), mx.max(k)) } else { (mn, mx, any) = (k, k, true) }
             s = s.wrapping_add(k);
         }
-        let f = if !any || low_key(least, mn) { mn } else { mn - 1 };
+        let f = if any { mn - 1 } else { 0 };
         let d = crate::bits::width_for((mx as u64).wrapping_sub(f as u64));
-        // a value at the null's code is patched (Lean `Coc.patched`): a column in memory is below Lean's `2 ^ 64` gate
-        let ne = elts::<T>(x, "coc_enc_nul_meta")[..nb].iter().enumerate()
-            .filter(|&(i, v)| !is_nul(nul, lo + i) && v.i() == f).count() as u64;
-        (*m.base, *m.maxv, *m.bsum, *m.width, *m.nexc) = (f, mx, s, d | crate::coc::NUL_FLAG, ne);
+        (*m.base, *m.maxv, *m.bsum, *m.width, *m.nexc) = (f, mx, s, d | crate::coc::NUL_FLAG, 0);
         if let Some(f) = m.frm.as_deref_mut() { *f = 0 }
     }
-    crate::by_width!(int width, go(m, x, nb, nul, lo, least))
+    crate::by_width!(int width, go(m, x, nb, nul, lo))
 }
-/// The residuals of a block `nul_meta` planned: a null row's is 0, a value at that code (the base) a patch (residual 0,
-/// its bytes in the patch list) where `nul_meta` counted patches, every other row its key less the base, so the null
-/// is tested on the block and never decoded. A width-0 block still lists its patches.
+/// The residuals of a block `nul_meta` planned: 0 for a null row and for `i64::MIN`, every other row its key less the
+/// base, so the null is tested on the block and never decoded.
 pub fn nul_pack(p: &mut EncPack, x: &[u8], width: usize, nul: &[u8], lo: usize) {
     fn go<T: Elt>(p: &mut EncPack, x: &[u8], nul: &[u8], lo: usize) {
         let (base, d, nb) = (p.frame, p.width & crate::coc::WIDTH_MASK, p.nb);
-        // the elements whose residuals `pack_block` writes, as `pack_exc_blk` does: a patch's slot the frame (residual 0)
-        let (mut ys, mut k) = (crate::pod::Scr::<T>::filled(nb, T::wrap(base)), 0);
-        let y: &mut [T] = &mut ys;
-        for (i, &v) in elts::<T>(x, "coc_enc_nul_pack")[..nb].iter().enumerate() {
-            if is_nul(nul, lo + i) {}
-            else if v.i() as u64 == base && !p.pos.is_empty() {
-                let mut e = [v];
-                p.raw[k * size_of::<T>()..][..size_of::<T>()].copy_from_slice(crate::pod::bytes_mut(&mut e));
-                p.pos[k] = i as u16;
-                k += 1;
-            } else { y[i] = v }
+        // packed from `i64`: the base is below the element type's range where the least value is the type's least
+        let mut ys = crate::pod::Scr::<i64>::filled(nb, base as i64);
+        let y: &mut [i64] = &mut ys;
+        for (i, v) in elts::<T>(x, "coc_enc_nul_pack")[..nb].iter().enumerate() {
+            let k = v.i();
+            if !is_nul(nul, lo + i) && k != i64::MIN { y[i] = k }
         }
         if d != 0 { pack_block(p.res, y, nb, base as i64, d) }
     }
@@ -350,7 +337,7 @@ pub fn bits_blk<'b>(m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'
 /// writer's own steps, reading `x`, rows `lo ..` null where `nul` says (Lean `Coc.planBlock`): a block holding a null is
 /// `nul_meta`'s, any other `for_meta`'s.
 pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'b>>, x: impl FnOnce() -> &'a [u8],
-                        nb: usize, width: usize, nul: &[u8], lo: usize, least: i64) {
+                        nb: usize, width: usize, nul: &[u8], lo: usize) {
     // only the rows `nul` has bits for: a column with no null (`nul` empty) tests no row, where testing each cost a
     // pass over every block of every written column
     let has_nul = (lo..(lo + nb).min(nul.len() * 8)).any(|i| is_nul(nul, i));
@@ -366,7 +353,7 @@ pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: im
         }
     }
     let x = x();
-    if has_nul { nul_meta(m, x, width, nb, nul, lo, least); let Some(mut k) = pack(false) else { return }; return nul_pack(&mut k, x, width, nul, lo) }
+    if has_nul { nul_meta(m, x, width, nb, nul, lo); let Some(mut k) = pack(false) else { return }; return nul_pack(&mut k, x, width, nul, lo) }
     for_meta(m, x, width, nb);
     let Some(mut k) = pack(false) else { return }; for_pack(&mut k, x, width)
 }
@@ -472,37 +459,32 @@ mod tests {
     fn round<T: Elt + PartialEq + core::fmt::Debug>(x: &[T]) -> u32 {
         let n = x.len();
         let (mut base, mut maxv, mut bsum, mut width, mut frm) = (vec![0i64; 2], vec![0i64; 2], vec![0i64; 2], vec![0u8; 2], vec![0u64; 2]);
-        let mut ne = vec![0u32; 2];
+        let mut ne = 0;
         for b in 0..n.div_ceil(BLK) {
             let mut nx = 0;
             let mut m = EncMeta { b, base: &mut base[b], maxv: &mut maxv[b], width: &mut width[b], bsum: &mut bsum[b],
                                   frm: Some(&mut frm[b]), nexc: &mut nx };
             let nb = BLK.min(n - b * BLK);
-            ne[b] = for_blk(&mut m, &x[b * BLK..], nb);
+            ne += for_blk(&mut m, &x[b * BLK..], nb);
         }
         let (mut off, mut pack, mut at) = (vec![0u64; 2], vec![0u8; 2 * BLK * 8], 0usize);
-        let (mut pos, mut raw) = (vec![0u16; ne.iter().sum::<u32>() as usize], vec![0u8; ne.iter().sum::<u32>() as usize * size_of::<T>()]);
-        let mut eo = vec![0u64; 3];
         for b in 0..n.div_ceil(BLK) {
             off[b] = at as u64;
             let nb = BLK.min(n - b * BLK);
-            let (e0, e1) = (eo[b] as usize, (eo[b] + ne[b] as u64) as usize);
-            eo[b + 1] = eo[b] + ne[b] as u64;
             let mut p = EncPack { nb, frame: (base[b] as u64).wrapping_add(frm[b]), width: width[b],
                                   res: &mut pack[at..at + (nb * width[b] as usize).div_ceil(8)],
-                                  pos: &mut pos[e0..e1], raw: &mut raw[e0 * size_of::<T>()..e1 * size_of::<T>()] };
-            pack_exc_blk(&mut p, &x[b * BLK..], ne[b]);
+                                  pos: &mut [], raw: &mut [] };
+            for_pack(&mut p, crate::pod::bytes(&x[b * BLK..][..nb]), size_of::<T>());
             at += BLK * width[b] as usize / 8;
         }
         let nbk = n.div_ceil(BLK);
         let c = Coc { meta: crate::coc::Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &maxv, off: &off, bsum: &bsum, width: &width,
                                                 n, nblk: nbk, mblk: 2 },
-                      pack: &pack, exc: Some(crate::coc::Exc { off: &eo, pos: &pos, raw: &raw, esz: size_of::<T>(), asc: crate::coc::ascending(&eo, &pos) }),
-                      fdelta: Some(&frm) };
+                      pack: &pack, exc: None, fdelta: None };
         let mut out = vec![T::wrap(0); n];
         decode(&c, &mut out);
         assert_eq!(out, x);
-        ne.iter().sum()
+        ne
     }
     #[test] fn decode_round_trip_unpatched() {
         let mut x: Vec<i64> = (0..BLK as i64 + 300).map(|i| 1_000_000 + (i * 37) % 500).collect();

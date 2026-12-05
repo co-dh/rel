@@ -46,9 +46,8 @@ def width : QAtomicType → Option Nat
   | i64 | f64 | datetime | sym => some 8
   | general => none
 
-/-- The least key of an element of the atom `t`, as the encoder reads a word (`Coc.keyAt`): the key a nullable block's
-base cannot go below by one (`Coc.lowKey`). A one-byte atom is q's unsigned pair, so `0`, at any word width it is held
-in; a wider one is its width's least, and `general`, whose elements are boxed, the `Int64` least. -/
+/-- A lower bound of the keys of the atom `t`'s elements (`least_le_bitsOf`): only the atoms at `Int64.minValue` can
+hold the key a nullable column reads as null. A one-byte atom is q's unsigned pair, so `0`. -/
 def least : QAtomicType → Int64
   | u1 | u8 | char | i8 => 0
   | i16 => -0x8000
@@ -387,7 +386,7 @@ theorem ones_eq (d : Nat) : ones d = (2 ^ d - 1).toUInt64 := by
 
 /-- Whether element `i` is the null of a nullable column (`1+atom`), tested on the encoding and never decoded: its
 block is flagged (`nulAt`), no patch holds it (`foRExc`), and its residual is 0 whatever the width: a flagged block's
-base is its least value less one, so no value's residual is 0 (`Coc.nulBlock`).
+base is its least value less one, so no value's residual is 0 (`Coc.nulBlock`); `Int64.minValue` is no value there.
 `starts` as in `foRBits`; the Rust test is `rust/src/cocops.rs`'s `in_band_null_is_the_flagged_residual_zero`. -/
 def foRNul (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : Bool :=
   let b := i / blk metadata
@@ -401,19 +400,17 @@ def foRNul (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : Bool :=
 def foROpt (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : Option UInt64 :=
   if foRNul metadata pack starts i then none else some (foRBits metadata pack starts i)
 
-/-- Whether every value a `foR` payload holds is below 2, decided per block from its metadata and patch list alone,
-never per element (`Verify.u1Ok_bound`): an unpatched value is `baseAt + foRFrame + residual`, the residual at most
-`ones (widthAt)`, and a patched value is its patch.
-Every `u1` column the encoder writes passes, since it picks the minimal width (`widthFor` of the block's range), so a
-`0`/`1` block is base `0` width `1` or base `0`/`1` width `0`; a file whose `u1` block has a larger frame or width is
-rejected, even where each of its values happens to be `0` or `1`. A `u1` block flagged for a null passes too: `0` is
-the least of a byte (`Coc.lowKey`), so its base is `0`, the null is residual `0`, `1` residual `1` and a `0` a patch,
-width 1 and `base + ones width = 1`. That holds for a column encoded at one byte; the CSV reader's 8-byte words
-(`wordsFoR`) have `Int64.minValue` as their least, so its `u1` block holding a null is base `-1`, width 2, and fails. -/
+/-- Whether every value a `foR` payload holds is below 2 (`Verify.u1Ok_bound`), decided per block from its metadata and
+patch list: an unpatched value is `baseAt + foRFrame + residual`, the residual at most `ones (widthAt)`, and a patched
+value is its patch. So a file whose `u1` block has a larger frame or width is rejected, even where each of its values
+happens to be `0` or `1`. One block is read per row: flagged for a null at base `-1`, the writer's `{0, 1, null}`, whose
+residuals `0` (the null), `1` and `2` fill width 2, so no bound of the width refuses residual `3`. -/
 def u1Ok (metadata pack : ByteArray) : Bool :=
   let e := blockStart metadata (nblk metadata)
   Nat.all (nblk metadata) fun b _ =>
-    (baseAt metadata b).toNat + (foRFrame metadata pack b e).toNat + (ones (widthAt metadata b)).toNat < 2 &&
+    (decide ((baseAt metadata b).toNat + (foRFrame metadata pack b e).toNat + (ones (widthAt metadata b)).toNat < 2) ||
+      nulAt metadata b && baseAt metadata b + foRFrame metadata pack b e == 0xffffffffffffffff &&
+        Nat.all (blk metadata) fun j _ => decide (resAt pack (blockStart metadata b) (widthAt metadata b) j < 3)) &&
     (pack.size ≤ e || (foRPatches metadata pack e b).all fun k => (foRPatch pack e k).toNat < 2)
 
 /-- Exceptions stored out of line. Read out of the alp blob's header rather than derived, `exc_off`
@@ -848,7 +845,7 @@ def bitsOf : QAtom → UInt64
 
 /-- **`QAtomicType.least` bounds every value a column of that type holds**: a column of atom type `t` holds the atoms of
 type `t`, each as its `bitsOf` word (what `wordsFoR` is given), whose key is that word read as an `Int64`; none is below
-`t.least`, the base a nullable block cannot go under (`Coc.lowKey`), so the encoder's `hle` is this at each non-null row.
+`t.least`, so a narrow atom's column never holds `Int64.minValue`, which a nullable block reads as null.
 `general` has no atom, so none to bound. -/
 theorem least_le_bitsOf (a : QAtom) : a.type.least.toInt ≤ (bitsOf a).toInt64.toInt := by
   have pos (v : UInt64) (h : v.toNat < 2 ^ 63) : 0 ≤ v.toInt64.toInt := by

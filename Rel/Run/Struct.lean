@@ -40,23 +40,26 @@ def Opt.nuls (t : QAtomicType) (n : USize) : Except String (Opt t n) :=
     -- `wordsFoR` written out, so run calls the extern and `nulWords_wf` applies as it is
     .ok ⟨Coc.encode (USize.ofNat32 8 (by decide))
       ((Array.replicate n.toNat (0 : UInt64)).foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
-      (packOf n.toNat fun _ => true), nulWords_wf h⟩
+      (packOf n.toNat fun _ => true), nulWords_wf h,
+      wordsFoR_noMin _ _ (by simp) fun i hi hb => by
+        simp only [Array.size_replicate] at hi
+        rw [bitAt_packOf _ _ _ hi] at hb; cases hb⟩
   else .error s!"inl: {repr t} has no width, so no flagged null column"
 
 /-- `n` fillers of `1+t`, each null (`Opt.nuls`); `general` has no column, so it is refused. -/
 def Opt.fill (t : QAtomicType) (n : USize) : Except String (Opt t n) := Opt.nuls t n
 
 /-- `X` with every row owned as the summand column of a dense sum: each atom column `Opt.ofArr`, which leaves the storage
-as it is. -/
-def Vals.lift : {A : Obj} → {n : USize} → Vals A n → ValsB true A n
-  | .atom _, _, x => Opt.ofArr x
-  | .prod _ _, _, x => (Vals.lift x.1, Vals.lift x.2)
-  | .arr _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
-  | .set _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
-  | .nonEmpty _, _, ⟨m, lo, hi, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, f⟩
-  | .sum _ _, _, x => x
-  | .one, _, _ => ()
-  | .fix _, _, ⟨m, lo, hi, d, f⟩ => ⟨m, Opt.ofArr lo, Opt.ofArr hi, d, f⟩
+as it is and refuses the word `2^63`; `what` names the producer. -/
+def Vals.lift (what : String) : {A : Obj} → {n : USize} → Vals A n → Except String (ValsB true A n)
+  | .atom _, _, x => Opt.ofArr x what
+  | .prod _ _, _, x => do pure (← Vals.lift what x.1, ← Vals.lift what x.2)
+  | .arr _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.ofArr lo what, ← Opt.ofArr hi what, f⟩
+  | .set _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.ofArr lo what, ← Opt.ofArr hi what, f⟩
+  | .nonEmpty _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.ofArr lo what, ← Opt.ofArr hi what, f⟩
+  | .sum _ _, _, x => pure x
+  | .one, _, _ => pure ()
+  | .fix _, _, ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← Opt.ofArr lo what, ← Opt.ofArr hi what, d, f⟩
 
 /-- A sum side's `n` rows of no value from the band atom: `Opt.nuls`, or the tag `false` over the summands `zl`, `zr`. -/
 def sumNilOf {va vb : USize → Type} (bd : Option QAtomicType) (n : USize) (zl : Except String (va n))
@@ -90,7 +93,9 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
     pure ⟨1, z, z, f⟩
   | .sum a b => match h : Obj.band a b with
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 0))
-    | .none => do pure (ValsB.ofGen h (← tagCol 0 false) (Vals.lift (← Vals.none a)) (Vals.lift (← Vals.none b)))
+    | .none => do
+      pure (ValsB.ofGen h (← tagCol 0 false) (← Vals.lift "none" (← Vals.none a))
+        (← Vals.lift "none" (← Vals.none b)))
   | .one => pure ()
   | .fix F => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Lang.PF.none F⟩
 /-- The columns of no shape row of `F`; a sum's summands are the null rows (`Lang.PF.zeros`) of no row. -/
@@ -137,7 +142,8 @@ def Vals.defaultRow : (A : Obj) → Except String (Vals A 1)
   | .nonEmpty b => do pure ⟨1, ← Arr.zeros .i64 1, Arr.ofFn .i64 1 (fun _ => 1), ← Vals.defaultRow b⟩
   | .sum a b => match h : Obj.band a b with
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 1))
-    | none => do pure (ValsB.ofGen h (← tagCol 1 false) (Vals.lift (← Vals.defaultRow a)) (← Vals.zeros b 1))
+    | none => do
+      pure (ValsB.ofGen h (← tagCol 1 false) (← Vals.lift "default row" (← Vals.defaultRow a)) (← Vals.zeros b 1))
   | .one => pure ()
   | .fix F => do
     let lo ← Arr.zeros .i64 1
@@ -150,28 +156,29 @@ def Lang.PF.baseRow : {c : Bool} → (F : Lang.PF Obj c) → c = true → Except
   | _, .X _, h => nomatch h
   | _, .sum (a := a) f g _, h => match hb : Obj.band (f.app fun _ => .one) (g.app fun _ => .one) with
     | some t => do
-      let x ← if a then Opt.nuls t 1 else Opt.ofArr <$> Arr.defaultRow t
+      let x ← if a then Opt.nuls t 1 else do Opt.ofArr (← Arr.defaultRow t) "default row"
       pure (SV.cols (.opt hb x))
     | none => do
       if ha : a = true then
         let x ← Lang.PF.baseRow f ha
-        pure (SV.cols (.gen hb (← tagCol 1 false) (Lang.PF.liftRow f x) (← Lang.PF.zeros g 1)))
+        pure (SV.cols (.gen hb (← tagCol 1 false) (← Lang.PF.liftRow f x) (← Lang.PF.zeros g 1)))
       else
         have hg : _ = true := by cases a <;> simp_all
         let y ← Lang.PF.baseRow g hg
-        pure (SV.cols (.gen hb (← tagCol 1 true) (← Lang.PF.zeros f 1) (Lang.PF.liftRow g y)))
+        pure (SV.cols (.gen hb (← tagCol 1 true) (← Lang.PF.zeros f 1) (← Lang.PF.liftRow g y)))
   | _, .prod (a := a) (b := b) f g _, h => do
     have ha : a = true := by cases a <;> simp_all
     have hb : b = true := by cases b <;> simp_all
     pure (← Lang.PF.baseRow f ha, ← Lang.PF.baseRow g hb)
 
 /-- Embed an owned shape row in a dense sum. -/
-def Lang.PF.liftRow : {c : Bool} → (F : Lang.PF Obj c) → Lang.PF.Cols false F 1 → Lang.PF.Cols true F 1
-  | _, .one, _ => ()
-  | _, .const A, x => Vals.lift (A := A) x
-  | _, .X _, _ => ()
-  | _, .sum .., x => x
-  | _, .prod f g _, x => (Lang.PF.liftRow f x.1, Lang.PF.liftRow g x.2)
+def Lang.PF.liftRow : {c : Bool} → (F : Lang.PF Obj c) → Lang.PF.Cols false F 1 →
+    Except String (Lang.PF.Cols true F 1)
+  | _, .one, _ => pure ()
+  | _, .const A, x => Vals.lift "default row" (A := A) x
+  | _, .X _, _ => pure ()
+  | _, .sum .., x => pure x
+  | _, .prod f g _, x => do pure (← Lang.PF.liftRow f x.1, ← Lang.PF.liftRow g x.2)
 end
 
 /-- A summand column whose rows are all owned (`inl°`, `inr°` after the gather), as an `Arr` per atom: `Opt.toArr`
@@ -212,9 +219,11 @@ def Vals.cross {A B : Obj} {n m : USize} (x : Vals A n) (y : Vals B m) :
     let (T, iR, iS) ← crossIx n m
     pure ⟨T, ← ValsB.gather T iR x, ← ValsB.gather T iS y⟩
 
-/-- `Y`'s rows as the band column of `a + b`, each `inr`: the storage as it is (`Opt.ofArr`). -/
-def Vals.optInr {a b : Obj} {t : QAtomicType} {n : USize} (h : Obj.band a b = some t) (Y : Vals b n) : Opt t n := by
-  obtain ⟨rfl, rfl⟩ := Obj.band_some h; exact Opt.ofArr Y
+/-- `Y`'s rows as the band column of `a + b`, each `inr`: the storage as it is (`Opt.ofArr`, which refuses the word
+`2^63`). -/
+def Vals.optInr {a b : Obj} {t : QAtomicType} {n : USize} (h : Obj.band a b = some t) (Y : Vals b n) :
+    Except String (Opt t n) := by
+  obtain ⟨rfl, rfl⟩ := Obj.band_some h; exact Opt.ofArr Y "inr"
 
 /-- The one row of the unit side `1`, as a side `A` known to be `1`. -/
 def Vals.unit {A : Obj} (h : A = .one) : Vals A 1 := by subst h; exact ()
@@ -268,13 +277,13 @@ side of tag `0` over `X` itself and a zero right column (`Vals.zeros`), canonica
 def inl {n : USize} (X : Vals A n) : Except String (Tab A (.sum A B)) := do
   match h : Obj.band A B with
   | some t => canon ⟨n, X, ValsB.ofOpt h (← Opt.nuls t n)⟩
-  | none => do canon ⟨n, X, ValsB.ofGen h (← tagCol n false) (Vals.lift X) (← Vals.zeros B n)⟩
+  | none => do canon ⟨n, X, ValsB.ofGen h (← tagCol n false) (← Vals.lift "inl" X) (← Vals.zeros B n)⟩
 
 /-- **`inr` on the values `Y`**, `idU Y ≫ inr`: the mirror of `inl`, tag `1`. -/
 def inr {n : USize} (Y : Vals B n) : Except String (Tab B (.sum A B)) := do
   match h : Obj.band A B with
-  | some _ => canon ⟨n, Y, ValsB.ofOpt h (Vals.optInr h Y)⟩
-  | none => do canon ⟨n, Y, ValsB.ofGen h (← tagCol n true) (← Vals.zeros A n) (Vals.lift Y)⟩
+  | some _ => do canon ⟨n, Y, ValsB.ofOpt h (← Vals.optInr h Y)⟩
+  | none => do canon ⟨n, Y, ValsB.ofGen h (← tagCol n true) (← Vals.zeros A n) (← Vals.lift "inr" Y)⟩
 
 /-- **`inl°` on the sum values `X`**, `idU X ≫ inl°`: the rows of tag `0` (`whereCol` of the negated tags), each `X` row
 beside its left column's row there, canonical: one `canon` of the selected rows, no `comp`. -/

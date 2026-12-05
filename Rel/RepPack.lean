@@ -299,6 +299,11 @@ theorem Opt.bigOf {n : USize} (lo : Opt .i64 n) {big : Enc}
   have hs : kscanStream .max [(n, lo.enc), (n, lo.enc)] [] [(.and, 0), (.or, 0x7fffffffffffffff)] = false := by
     simp [kscanStream]
   obtain ⟨hW, hrow⟩ := colMap_nul_row (b := .and) (fill := 0x8000000000000000) rfl (by simp [Op.eval]) lo.wf lo.wf hs h
+    (.inl fun i _ _ hv => by
+      -- the post chain ends in `or MAX`, which no `and`/`or` turns into MIN
+      simp only [Op.eval, chain, List.foldlM_cons, List.foldlM_nil, bind, Except.bind, pure, Except.pure, ite_self,
+        UInt64.and_zero, UInt64.zero_or, UInt64.zero_and, UInt64.or_zero, Except.ok.injEq] at hv
+      exact absurd hv (by decide))
   refine ⟨hW, fun i hi => ?_⟩
   obtain ⟨nl, h1, h2, h3⟩ := hrow i hi
   simp only [Op.eval, UInt64.and_self, Except.ok.injEq] at h1
@@ -343,17 +348,30 @@ theorem Opt.ownedOn_flags {n : USize} {P : Fin n.toNat → Prop} {x : Opt .i64 n
     rw [Opt.get_ne y i (by decide), h2]; simp [Opt.filler_ne (by decide : QAtomicType.i64 ≠ .general)]
 
 /-- **`Opt.maskWith big x`** answers `x`'s words under `big`'s flags: row `i` is flagged as `big`, and where `big` is no
-null (reading `i64` max, as `Opt.bigOf` gives) it reads `x`'s long. -/
+null (reading `i64` max, as `Opt.bigOf` gives) it reads `x`'s long. `x` holds no MIN at those rows (`hM`): the
+writer would read it back as a null. -/
 theorem Opt.maskWith_get {n : USize} {big : Enc} (hbW : Enc.WF .i64 n big)
     (hbw : ∀ i < n.toNat, (foRNuls n big)[i]? = some 0 → (raw .i64 n big)[i]? = some 0x7fffffffffffffff)
-    {x : Arr .i64 n} {y : Opt .i64 n} (h : Opt.maskWith big x = .ok y) (i : Fin n.toNat) :
+    {x : Arr .i64 n}
+    (hM : ∀ i < n.toNat, (foRNuls n big)[i]? = some 0 → (raw .i64 n x.enc)[i]? ≠ some 0x8000000000000000)
+    {y : Opt .i64 n} (h : Opt.maskWith big x = .ok y) (i : Fin n.toNat) :
     (foRNuls n y.enc)[i.1]? = (foRNuls n big)[i.1]? ∧
       ((foRNuls n big)[i.1]? = some 0 → ColB.get (o := true) y i = x.get i) := by
   obtain ⟨c, hk⟩ := scanOpt_ok h
   have he : colMap .min n big x.enc = .ok y.enc := by simp [colMap, hk, bind, Except.bind, pure, Except.pure]
   have hs : kscanStream .min [(n, big), (n, x.enc)] [] [] = false := by simp [kscanStream]
   obtain ⟨hW, hrow⟩ := colMap_nul_row (op := .min) (b := .or) (fill := 0x7fffffffffffffff) rfl (by simp [Op.eval])
-    hbW x.wf hs he
+    hbW x.wf hs he (.inl fun j hj hb hv => by
+      have hx0 : rdNul n x.enc j = 0 := by
+        unfold rdNul; rw [show (foRNuls n x.enc)[j]? = some 0 from Arr.flat x ⟨j, hj⟩]; rfl
+      have hr0 : rdNul n big j = 0 := by simpa only [Op.eval, hx0, UInt64.or_zero, Except.ok.injEq] using hb
+      have hb0 : (foRNuls n big)[j]? = some 0 := by
+        rw [foRNuls_bit n big hj, show (foRNuls n big)[j]?.getD 0 = 0 from hr0]; rfl
+      simp only [rdFill, hr0, hx0, bne_self_eq_false, Bool.false_eq_true, if_false, hbw j hj hb0, Option.getD_some,
+        Op.eval, chain, List.foldlM_nil, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at hv
+      rw [min_big] at hv
+      have hs : j < (raw .i64 n x.enc).size := by rw [Verify.raw_size_wf (s := .i64) rfl x.wf]; exact hj
+      exact hM j hj hb0 (by rw [Array.getElem?_eq_getElem hs] at hv ⊢; exact congrArg some hv))
   obtain ⟨nl, h1, h2, h3⟩ := hrow i.1 i.2
   have hx0 : rdNul n x.enc i.1 = 0 := by
     have := Arr.flat x i
@@ -388,6 +406,35 @@ theorem Vals.cells_dense_wf {B : Obj} {n m : USize} {lo up : Arr .i64 n} {f : Va
   refine Vals.cells_expand_wf hex hY m.toNat (fun i hi => ?_) (by omega) (by omega) hp
   obtain ⟨e1, b1⟩ := cellSpan_width hse' hb1 hw i hi
   rw [e1, toNat_toUInt64 (by omega)]; exact b1
+
+/-- The layout of dense cells' own widths holds no MIN word: its offsets are sums below `2^63`, whatever the payload. -/
+theorem Vals.cells_dense_ne_min {A B : Obj} {n m T T' : USize} {lo up : Arr .i64 n} {f : Vals A m} {w G u : Enc}
+    {pay : Vals B T} {lo' hi' : Arr .i64 n} {f' : Vals B T'} (hb : ¬2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat)
+    (hse : ∀ i : Fin n.toNat, 0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (up.get i).toInt ∧
+      (up.get i).toInt ≤ (m.toNat : Int))
+    (hw : colMap .sub n up.enc lo.enc = .ok w) (hex : expand n w = .ok (T, G, u))
+    (hY : Vals.cells n w pay = .ok ⟨T', lo', hi', f'⟩) : ∀ j < n.toNat,
+      (raw .i64 n lo'.enc)[j]? ≠ some 0x8000000000000000 ∧ (raw .i64 n hi'.enc)[j]? ≠ some 0x8000000000000000 := by
+  have hm63 : m.toNat < 2 ^ 63 := by omega
+  obtain ⟨SN, EN, hse', hb1, -⟩ := cellSpan_spec hse hm63 f
+  have hc : ∀ i < n.toNat, ((raw .i64 n w)[i]?.getD 0).toNat ≤ m.toNat := fun i hi => by
+    obtain ⟨e1, b1⟩ := cellSpan_width hse' hb1 hw i hi
+    rw [e1, toNat_toUInt64 (by omega)]; exact b1
+  have hww : ∀ i < n.toNat, (raw .i64 n w)[i]?.getD 0 = ((raw .i64 n w)[i]?.getD 0).toNat.toUInt64 :=
+    fun _ _ => UInt64.ofNat_toNat.symm
+  have hs := sum_range_le_mul hc
+  have hT := (expand_spec hex _ hww (by omega) (by omega)).1
+  obtain ⟨lo2, hi2, e, hbnd⟩ := Vals.cells_spec hY _ hww (by omega) (by omega)
+  cases e
+  intro j hj
+  obtain ⟨h1, hlo, hhi⟩ := hbnd ⟨j, hj⟩
+  have key : ∀ k : Nat, k < 2 ^ 63 → ∀ o : Option UInt64, o.getD 0 = k.toUInt64 → o ≠ some 0x8000000000000000 :=
+    fun k hk o h e => by
+      rw [e, Option.getD_some] at h
+      have := congrArg UInt64.toNat h
+      rw [toNat_toUInt64 (by omega), show (0x8000000000000000 : UInt64).toNat = 2 ^ 63 from rfl] at this
+      omega
+  exact ⟨key _ (by omega) _ hlo, key _ (by omega) _ hhi⟩
 
 /-- **`ValsB.pack` keeps every owned row**: where a payload is cut (`o = false`, every row owned), cell `i`
 (`[SN, EN)`, `cellSpan_spec`) is laid out at `[Σ_{<i} w, Σ_{≤i} w)` (`Vals.cells`), whose row `Σ_{<i} w + d` is
@@ -467,8 +514,11 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
       fun j hj h0 => (hbk j hj).2 ((hbk j hj).1.symm.trans h0)
     have hb0 : (foRNuls n big)[i.1]? = some 0 := by
       rw [(hbk i.1 i.2).1]; exact ColB.flag_of_owned (o := true) lo wx.1 i hp
-    have e3 : ColB.get (o := true) y1 i = ColB.get (o := false) lo' i := (Opt.maskWith_get hbW hbw h1 i).2 hb0
-    have e4 : ColB.get (o := true) y2 i = ColB.get (o := false) hi' i := (Opt.maskWith_get hbW hbw h2 i).2 hb0
+    have hM := Vals.cells_dense_ne_min (f := f) hb hse hw hex hY
+    have e3 : ColB.get (o := true) y1 i = ColB.get (o := false) lo' i :=
+      (Opt.maskWith_get hbW hbw (fun j hj _ => (hM j hj).1) h1 i).2 hb0
+    have e4 : ColB.get (o := true) y2 i = ColB.get (o := false) hi' i :=
+      (Opt.maskWith_get hbW hbw (fun j hj _ => (hM j hj).2) h2 i).2 hb0
     have e1 : (ColB.get (o := false) sA i).toInt = (ColB.get (o := true) lo i).toInt := (hge i hp).1
     have e2 : (ColB.get (o := false) eA i).toInt = (ColB.get (o := true) up i).toInt := (hge i hp).2
     have hr := Vals.cells_expand_row (lo := sA) (up := eA) (f := f) hb hse hw hex hsg hix (fun _ => id) (fun t => by
@@ -587,13 +637,16 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
       fun j hj h0 => (hbk j hj).2 ((hbk j hj).1.symm.trans h0)
     have hY' := Vals.cells_dense_wf (f := f) hb hse hw hex hY
       (ValsB.pack_wf hpk (Vals.gather_wf hg' hx.2.2.2) fun _ _ => trivial)
-    refine ⟨Opt.ownedOn_flags hx.1 y1 fun j => ((Opt.maskWith_get hbW hbw h1 j).1).trans (hbk j.1 j.2).1,
-      Opt.ownedOn_flags hx.1 y2 fun j => ((Opt.maskWith_get hbW hbw h2 j).1).trans (hbk j.1 j.2).1, fun j hj => ?_,
+    have hM := Vals.cells_dense_ne_min (f := f) hb hse hw hex hY
+    have m1 := Opt.maskWith_get hbW hbw (fun j hj _ => (hM j hj).1) h1
+    have m2 := Opt.maskWith_get hbW hbw (fun j hj _ => (hM j hj).2) h2
+    refine ⟨Opt.ownedOn_flags hx.1 y1 fun j => ((m1 j).1).trans (hbk j.1 j.2).1,
+      Opt.ownedOn_flags hx.1 y2 fun j => ((m2 j).1).trans (hbk j.1 j.2).1, fun j hj => ?_,
       hY'.2.2.2⟩
     have hb0 : (foRNuls n big)[j.1]? = some 0 := by
       rw [(hbk j.1 j.2).1]; exact ColB.flag_of_owned (o := true) lo hx.1 j hj
-    have e3 : ColB.get (o := true) y1 j = ColB.get (o := false) lo' j := (Opt.maskWith_get hbW hbw h1 j).2 hb0
-    have e4 : ColB.get (o := true) y2 j = ColB.get (o := false) hi' j := (Opt.maskWith_get hbW hbw h2 j).2 hb0
+    have e3 : ColB.get (o := true) y1 j = ColB.get (o := false) lo' j := (m1 j).2 hb0
+    have e4 : ColB.get (o := true) y2 j = ColB.get (o := false) hi' j := (m2 j).2 hb0
     rw [e3, e4]; exact hY'.2.2.1 j trivial
   | false, .arr B, n, ⟨m, lo, up, f⟩, y, h, P, hx, hall => by
     have hse := fun i => hx.2.2.1 i (hall rfl i)

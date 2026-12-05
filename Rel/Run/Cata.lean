@@ -103,7 +103,7 @@ abbrev XA : Lang.PF Obj true := .sum (.X 0) (.const (.atom .i64)) rfl
     | .ok c => c.toList.map Int64.toInt == [1, 1, 1]
     | .error _ => false
   | .error _ => false
-#guard match Lang.PF.childCount (F := XA) (m := 3) (Opt.ofArr (Arr.ofFn .i64 3 fun _ => 5)) with
+#guard match Opt.ofArr (Arr.ofFn .i64 3 fun _ => 5) >>= Lang.PF.childCount (F := XA) (m := 3) with
   | .ok c => c.toList.map Int64.toInt == [0, 0, 0]
   | .error _ => false
 
@@ -162,15 +162,15 @@ def Tab.rollF {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} (S : Lang.P
   | .error e => throw e
   | .ok (P, tot) =>
     if tot ≠ k.toNat then throw s!"rollF: the shapes have {tot} X places, {k} children given"
-    let Bt ← ValsB.concat (k + 1) (Vals.lift C) (← Vals.zeros B 1)
+    let Bt ← ValsB.concat (k + 1) (← Vals.lift "rollF" C) (← Vals.zeros B 1)
     Lang.PF.rollGo C Bt F (← colMap .sub n P c) S
 
 
 /-- Two rows of `NatF(fix NatF)`: `inl ()` and `inr` of the tree `inr inl` stored at depth `d₀`. -/
-def nat1X (d₀ : UInt64) : Vals (NatF.app fun _ => .fix NatF) 2 :=
-  ValsB.ofGen (a := .one) (b := .fix NatF) rfl (Arr.bools 2 (· == 1)) ()
-    ⟨1, Opt.ofArr (Arr.ofFn .i64 2 fun _ => 0), Opt.ofArr (Arr.ofFn .i64 2 fun j => j.1.toUInt64),
-      Arr.ofFn .i64 1 fun _ => d₀, (Arr.bools 1 fun _ => false, (), ())⟩
+def nat1X (d₀ : UInt64) : Except String (Vals (NatF.app fun _ => .fix NatF) 2) := do
+  pure (ValsB.ofGen (a := .one) (b := .fix NatF) rfl (Arr.bools 2 (· == 1)) ()
+    ⟨1, ← Opt.ofArr (Arr.ofFn .i64 2 fun _ => 0), ← Opt.ofArr (Arr.ofFn .i64 2 fun j => j.1.toUInt64),
+      Arr.ofFn .i64 1 fun _ => d₀, (Arr.bools 1 fun _ => false, (), ())⟩)
 
 /-- The one child of `nat1X`: the tree `inl ()`. -/
 def nat1K : Vals (.fix NatF) 1 := ⟨1, Arr.ofFn .i64 1 fun _ => 0, Arr.ofFn .i64 1 fun _ => 1,
@@ -182,20 +182,20 @@ def binK : Vals (.fix Bin) 2 := ⟨1, Arr.ofFn .i64 2 fun _ => 0, Arr.ofFn .i64 
 
 -- `unroll` then `rollF` rebuilds the rows: the trees `α` makes of the rolled rows are those of the input
 #guard (do
-    let (r, _) ← Lang.PF.unroll NatF NatF (nat1X 5)
+    let (r, _) ← Lang.PF.unroll NatF NatF (← nat1X 5)
     let T ← Tab.alpha (← Tab.rollF (B := .fix NatF) (Lang.PF.ofV r) nat1K)
-    let T₀ ← Tab.alpha (nat1X 5)
+    let T₀ ← Tab.alpha (← nat1X 5)
     pure (T.n == 2 && T.toList.map (·.2.1) == T₀.toList.map (·.2.1) &&
       T.toList.map (·.2.1) == [[.inl ()], [.inr (), .inl ()]]) : Except String Bool) matches .ok true
 #guard (do
-    let (r, _) ← Lang.PF.unroll Bin Bin (binX 7 3)
+    let (r, _) ← Lang.PF.unroll Bin Bin (← binX 7 3)
     let T ← Tab.alpha (← Tab.rollF (B := .fix Bin) (Lang.PF.ofV r) binK)
-    let T₀ ← Tab.alpha (binX 7 3)
+    let T₀ ← Tab.alpha (← binX 7 3)
     pure (T.n == 2 && T.toList.map (·.2.1) == T₀.toList.map (·.2.1) &&
       T.toList.map (·.2.1) == [[.inl ()], [.inr ((), ()), .inl (), .inl ()]]) : Except String Bool) matches .ok true
 -- the shapes count 3 `X` places, 2 children given
 #guard (do
-    let (r, _) ← Lang.PF.unroll Bin Bin (binX 7 3)
+    let (r, _) ← Lang.PF.unroll Bin Bin (← binX 7 3)
     Tab.rollF (B := .fix Bin) (Lang.PF.ofV r) (⟨1, Arr.ofFn .i64 1 fun _ => 0, Arr.ofFn .i64 1 fun _ => 1,
       Arr.ofFn .i64 1 fun _ => 0, (Arr.bools 1 fun _ => false, (), ((), ()))⟩ : Vals (.fix Bin) 1) : Except String _) matches .error _
 
@@ -440,7 +440,7 @@ def Tab.cataRelStep {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix
       -- the first wide row's count: the message names one wide row, not the maximum, so no whole-column decode.
       -- `L.m` is any `Enc` of a `Levels`, so its rows' no-null is no fact here: `Opt.toArr` tests it on this error path.
       let ma ← match hms : kgather c ix L.T L.m with
-        | .ok o => Opt.toArr (Opt.mk o ((kgather_closed hms).2.2 (by decide) (by decide))) "cata shape rows"
+        | .ok o => o.toArr ((kgather_closed hms).2.2 (by decide) (by decide)) "cata shape rows"
         | .error e => throw e
       let places ← ma.word (← pb.word 0).toNat
       throw s!"cata: a shape row of F has {places} X places; the relation path joins one child per row (see Vals.alphaConv)"
@@ -464,7 +464,7 @@ def Tab.cataRelStep {F : Lang.PF Obj true} {n : USize} {B : Obj} (X : Vals (.fix
 
 /-- `h` on `1 + i64` rows, as a table: `null ↦ 0` and `v ↦ v, v + 1` for `v = 0, 1, 2`. -/
 def natH : Rel (NatF.app fun _ => .atom .i64) (.atom .i64) := .tab (do
-  let k ← Opt.concat 7 (← Opt.nuls .i64 1) (Opt.ofArr (Arr.ofFn .i64 6 fun j => j.1.toUInt64 / 2))
+  let k ← Opt.concat 7 (← Opt.nuls .i64 1) (← Opt.ofArr (Arr.ofFn .i64 6 fun j => j.1.toUInt64 / 2) "natH")
   pure ⟨7, ValsB.ofOpt (a := .one) (b := .atom .i64) rfl k, Arr.ofFn .i64 7 fun j => #[0, 0, 1, 1, 2, 2, 3][j.1]?.getD 0⟩)
 
 -- `⦇[0, 𝟙 ∪ suc]⦈`-like fold on the naturals `0, 1, 2`: the images of each root are `0 … value`

@@ -58,13 +58,13 @@ private def sumRows₁ : List (Bool × Int64 × Int64) :=
 private def sumRows₂ : List (Bool × Int64 × Int64) := [(true, 0, 2), (false, 1, 1), (false, 0, 9), (true, 1, 3)]
 
 -- `sum` sides as the key and as the value, with long and with `arr` summands
-#guard let Ss := [sumPos sumRows₁ [5, 7, 5] [9, 4], sumPos sumRows₂ [7, 5] [9, 8]]
+#guard ([sumPos sumRows₁ [5, 7, 5] [9, 4], sumPos sumRows₂ [7, 5] [9, 8]].mapM id).toOption.any fun Ss =>
   Ss.all fun R => Ss.all fun S => setOk R S && setOk (Tab.mk R.n R.val R.key) (Tab.mk S.n S.val S.key)
-#guard let Ss := [sumArr sumRows₁ arrCells arrPay [9, 4], sumArr sumRows₂ arrCells₂ arrPay₂ [9, 8]]
-  Ss.all fun R => Ss.all fun S => setOk R S && setOk (Tab.mk R.n R.val R.key) (Tab.mk S.n S.val S.key)
+#guard ([sumArr sumRows₁ arrCells arrPay [9, 4], sumArr sumRows₂ arrCells₂ arrPay₂ [9, 8]].mapM id).toOption.any
+  fun Ss => Ss.all fun R => Ss.all fun S => setOk R S && setOk (Tab.mk R.n R.val R.key) (Tab.mk S.n S.val S.key)
 -- an all-`inl` and an all-`inr` side: no row is tagged into one summand
-#guard let Ss := [sumTab [(false, 5, 1), (false, 7, 2), (false, 5, 1)], sumTab [(true, 4, 3), (true, 9, 1)],
-    sumTab [(true, 5, 1)]]
+#guard ([sumTab [(false, 5, 1), (false, 7, 2), (false, 5, 1)], sumTab [(true, 4, 3), (true, 9, 1)],
+    sumTab [(true, 5, 1)]].mapM id).toOption.any fun Ss =>
   Ss.all fun R => Ss.all fun S => setOk R S && setOk (Tab.mk R.n R.val R.key) (Tab.mk S.n S.val S.key)
 
 end Checks

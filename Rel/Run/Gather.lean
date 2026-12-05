@@ -23,16 +23,13 @@ theorem kgather_valid {m n : USize} {ix e o : Enc} (h : kgather m ix n e = .ok o
   rename_i ws hws
   exact (foRWords_valid _ _ _).2 _ hws
 
-/-- **A gathered column is a column of its type**, nulls included (`Opt`, so `Arr` by `Opt.ofArr`): the source is a
-valid column under `Enc.WF`, so a `foR` one at a type with a width, whose words at `u1` but a null's are below `2`; a
-gathered row that is no null reads a source row that is no null (its flag moves with it, `raw_kgather`), so its word
-is one of them. -/
-theorem Opt.kgather_wf {t : QAtomicType} {n m : USize} {ix o : Enc} (x : Opt t n) (h : kgather m ix n x.enc = .ok o) :
-    Enc.WF t m o := by
+/-- **A gathered column is a column of its type**, nulls included: the source is a valid column under `Enc.WF`, so a
+`foR` one at a type with a width, whose words at `u1` but a null's are below `2`; a gathered row that is no null reads a
+source row that is no null (its flag moves with it, `raw_kgather`), so its word is one of them. -/
+theorem kgather_keeps_wf {t : QAtomicType} {n m : USize} {ix e o : Enc} (hw : Enc.WF t n e)
+    (h : kgather m ix n e = .ok o) : Enc.WF t m o := by
   have hv := kgather_valid h
-  obtain ⟨his, -, hlt, rfl⟩ := raw_kgather m ix n x.enc o h
-  have hw := x.wf
-  generalize x.enc = e at hv hw hlt ⊢
+  obtain ⟨his, -, hlt, rfl⟩ := raw_kgather m ix n e o h
   cases e with
   | foR md pk =>
     have hw' : t.width.isSome = true ∧ (t = .u1 → ∀ i < n.toNat, ∀ v,
@@ -70,6 +67,25 @@ theorem colConst_plain {n : USize} {w : UInt64} {e : Enc} (h : colConst n w = .o
     Enc.WF .i64 n e ∧ hasNul e = false :=
   ⟨(kscatter_closed h).2.2 (by decide) (by decide), kscatter_plain h rfl⟩
 
+/-- `colConst n 0` read as booleans is `n` zeros: marks that start no segment (`kscan`'s `seg`). -/
+theorem colConst_zero {n : USize} {z : Enc} (h : colConst n 0 = .ok z) :
+    ∀ i < n.toNat, (Enc.raw .u1 n z)[i]?.getD 0 = 0 := by
+  intro i hi
+  have hz : colConst n 0 = .ok (wordsFoR (Array.replicate n.toNat 0)) := by
+    simp [colConst, kscatter, Op.readsDivisor, foRWords, foROk, noNul, hasNul, scatterWords, Enc.raw,
+      QAtomicType.width, bind, Except.bind, pure, Except.pure]
+    simp [wordsFoR]
+  obtain rfl := Except.ok.inj (hz.symm.trans h)
+  have h64 := (wordsFoR_closed (n := n) (Array.replicate n.toNat 0) (by simp)).2.1
+  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR (Array.replicate n.toNat 0) = .foR md pk := ⟨_, _, rfl⟩
+  have hu : Enc.raw .u1 n (.foR md pk) = (Enc.raw .i64 n (.foR md pk)).map fun w => UInt64.ofNat (w.toNat % 2) := by
+    simp only [Enc.raw, QAtomicType.width, Array.map_map]
+    refine Array.ext (by simp) fun j _ _ => ?_
+    simp
+  rw [hE] at h64 ⊢
+  rw [hu, h64]
+  simp [hi]
+
 /-- `op` row by row over the `n` words of `a` and `b` read at `s`, each through `chain pre`, the answer through
 `chain post`: `out[i] = post(op(pre(a[i]), pre(b[i])))` written at `t`, in one `kscan` pass with every row starting a
 segment (`seg = none`: no column is written for it). `.first` over the two columns is a stream (`kscanStream`), not a map. -/
@@ -106,18 +122,52 @@ theorem colMap_closed_nul {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (
   · exact (colMap_closed hs h (Or.inr fun p hp => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> simpa using hN)).imp_right And.left
 
-/-- The rows `ix` (`m` positions) of the column `x`: `kgather` at `ix`, an `Arr` again by `Opt.kgather_wf`. -/
+/-- The rows `ix` (`m` positions) of the column `x`: `kgather` at `ix`, an `Arr` again by `kgather_keeps_wf`. -/
 def Arr.gather {t : QAtomicType} {n : USize} (m : USize) (ix : Enc) (x : Arr t n) : Except String (Arr t m) :=
   match h : kgather m ix n x.enc with
-  | .ok o => .ok (Arr.mk o (Opt.kgather_wf (Opt.ofArr x) h)
+  | .ok o => .ok (Arr.mk o (kgather_keeps_wf x.wf h)
       (by rw [Verify.kgather_plain h x.plain]; exact Verify.hasNul_wordsFoR _))
   | .error s => .error s
 
+/-- A gather of a nullable column holds no non-null word `2^63`: an unflagged row reads an unflagged source row. -/
+theorem Opt.kgather_noMin {t : QAtomicType} {n m : USize} {ix o : Enc} (x : Opt t n) (h : kgather m ix n x.enc = .ok o) :
+    Enc.NoMin m o := by
+  obtain ⟨his, hes, hlt, rfl⟩ := raw_kgather m ix n x.enc o h
+  intro k hk h0 hr
+  have hki : k < (Enc.raw .i64 m ix).size := by omega
+  have hj := hlt k hk
+  rw [Array.getElem?_eq_getElem hki, Option.getD_some] at hj
+  generalize hws : (Enc.raw .i64 m ix).map (fun i => (Enc.raw .i64 n x.enc)[i.toNat]?.getD 0) = ws at h0 hr
+  generalize hnul : (if hasNul x.enc then nulMap ((Enc.raw .i64 m ix).map fun i => (foRNuls n x.enc)[i.toNat]?.getD 0)
+    else .empty) = nul at h0 hr
+  have hsz : ws.size = m.toNat := by rw [← hws, Array.size_map, his]
+  have hk' : k < ws.size := by omega
+  cases hb : Column.bitAt nul k
+  · have h0' : (foRNuls n x.enc)[(Enc.raw .i64 m ix)[k].toNat]? = some 0 := by
+      by_cases hN : hasNul x.enc = true
+      · rw [if_pos hN] at hnul
+        rw [← hnul, nulMap, Verify.bitAt_packOf _ _ _ (by rw [Array.size_map]; exact hki)] at hb
+        simp only [Array.getElem?_map, Array.getElem?_eq_getElem hki, Option.map_some, Option.getD_some] at hb
+        have hs : (Enc.raw .i64 m ix)[k].toNat < (foRNuls n x.enc).size := by
+          cases x.enc <;> simp [foRNuls, hj]
+        rw [Array.getElem?_eq_getElem hs] at hb ⊢
+        simpa using hb
+      · exact foRNuls_plain x.wf (Bool.eq_false_iff.2 hN) hj
+    have hs : (Enc.raw .i64 m ix)[k].toNat < (Enc.raw .i64 n x.enc).size := by omega
+    have hwk : ws[k] = (Enc.raw .i64 n x.enc)[(Enc.raw .i64 m ix)[k].toNat] := by
+      simp [← hws, Array.getElem?_eq_getElem hs]
+    have hne : ws[k] ≠ 0x8000000000000000 := fun hc => x.noMin _ hj h0' (by
+      rw [Array.getElem?_eq_getElem hs, ← hwk, hc])
+    rw [raw_wordsFoR_of_bit ws nul hsz k hk' hb (.inl hne)] at hr
+    exact hne (Option.some.inj hr)
+  · rw [foRNuls_wordsFoR ws nul hsz.symm k hk' (fun hf => absurd (hb.symm.trans hf) (by decide)), hb] at h0
+    exact absurd (Option.some.inj h0) (by decide)
+
 /-- The rows `ix` (`m` positions) of the nullable column `x`: `kgather`, which moves each row's null flag with its word
-(`raw_kgather`), so a null row gathers to a null row; an `Opt` again by `Opt.kgather_wf`. -/
+(`raw_kgather`), so a null row gathers to a null row; an `Opt` again (`kgather_keeps_wf`, `Opt.kgather_noMin`). -/
 def Opt.gather {t : QAtomicType} {n : USize} (m : USize) (ix : Enc) (x : Opt t n) : Except String (Opt t m) :=
   match h : kgather m ix n x.enc with
-  | .ok o => .ok (Opt.mk o (Opt.kgather_wf x h))
+  | .ok o => .ok (Opt.mk o (kgather_keeps_wf x.wf h) (x.kgather_noMin h))
   | .error s => .error s
 
 /-- The rows `ix` (`m` positions) of an atom column at ownership `o`: `Arr.gather`, or `Opt.gather` where a row may be null. -/
@@ -185,6 +235,163 @@ theorem whereArr_ok {m : USize} {b : Enc} {r : (K : USize) × Arr .i64 K} (h : w
   unfold whereArr at h; split at h
   · cases h; rename_i hc; exact hc
   · cases h
+
+/-- `min`'s step lands on the word `2^63`, the least `Int64`, exactly where one of its operands is that word. -/
+theorem min_eq_minWord (a x : UInt64) :
+    (if x.toInt64 < a.toInt64 then x else a) = 0x8000000000000000 ↔
+      x = 0x8000000000000000 ∨ a = 0x8000000000000000 := by
+  have hM : (0x8000000000000000 : UInt64).toInt64 = Int64.minValue := by decide
+  have key (y : UInt64) : y = 0x8000000000000000 ↔ y.toInt64 = Int64.minValue := by
+    rw [← hM]; exact ⟨fun h => h ▸ rfl, fun h => by simpa using congrArg Int64.toUInt64 h⟩
+  split <;> rename_i hlt
+  · refine ⟨.inl, fun h => h.elim id fun ha => ?_⟩
+    rw [(key a).1 ha] at hlt
+    exact absurd hlt (Int64.not_lt.2 (Int64.minValue_le _))
+  · refine ⟨.inr, fun h => h.elim (fun hx => (key a).2 ?_) id⟩
+    rw [(key x).1 hx] at hlt
+    exact Int64.le_antisymm (Int64.not_lt.1 hlt) (Int64.minValue_le _)
+
+/-- **The `min` total of a column is the word `2^63` exactly where a non-null row holds it**: a null row reads as
+`min`'s identity, `2^63 - 1` (`Op.nulFold`), and no step leaves the least `Int64` once it is reached. -/
+theorem kscan_min_total {t : QAtomicType} {n : USize} {e z : Enc} {r : Enc × Option UInt64} (hW : Enc.WF t n e)
+    (hz : ∀ i < n.toNat, (Enc.raw .u1 n z)[i]?.getD 0 = 0)
+    (h : kscan .min false .i64 .i64 n (some z) [(n, e), (n, e)] [] [] true = .ok r) :
+    r.2 = some 0x8000000000000000 ↔
+      ∃ i < n.toNat, rdNul n e i = 0 ∧ (Enc.raw .i64 n e)[i]?.getD 0 = 0x8000000000000000 := by
+  have hs : kscanStream .min [(n, e), (n, e)] [] [] = false := rfl
+  unfold kscan at h
+  rw [show kscanRefuses .min n [(n, e), (n, e)] [] [] = false by simp [kscanRefuses, Op.readsDivisor]] at h
+  simp only [Bool.false_eq_true, if_false, bind, Except.bind, segAll, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i g hg
+  obtain ⟨rfl, hgs⟩ := rawAll_ok hg
+  split at h; · cases h
+  rename_i cs hc
+  obtain ⟨c, hc1, hc2, ns, rfl⟩ : ∃ c : Array UInt64, c.size = n.toNat ∧
+      (∀ i < n.toNat, c[i]?.getD 0 = rdFill 0x7fffffffffffffff .i64 n e i) ∧ ∃ ns, cs = ([c, c], ns) := by
+    obtain ⟨ws, ns⟩ := cs
+    by_cases hN : hasNul e = true
+    · obtain ⟨-, hsz, rfl, -⟩ := kscanCols_fill (op := .min) hs rfl ⟨(n, e), by simp, hN⟩ hc
+      have hs' : (Enc.raw .i64 n e).size = n.toNat := hsz (n, e) (by simp)
+      refine ⟨fillNul 0x7fffffffffffffff (foRNuls n e) (Enc.raw .i64 n e), by simpa [fillNul] using hs',
+        fun i hi => ?_, ns, by simp⟩
+      rw [fillNul_get (by omega)]; rfl
+    · have hN' : hasNul e = false := Bool.eq_false_iff.2 hN
+      obtain ⟨-, rfl, ws', hm, hw⟩ := kscanCols_lock hs (.inr (by simp [hN'])) hc
+      have hw' : ws = ws' := by simpa using hw
+      subst ws
+      have hm' : [e, e].mapM (rawAll .i64 n) = .ok ws' := by
+        have : (fun e => rawAll .i64 n e >>= chainAll []) = rawAll .i64 n := by
+          funext x; rw [chainAll_nil]; exact bind_pure _
+        simpa [this] using hm
+      obtain ⟨rfl, hsz⟩ := mapM_rawAll hm'
+      refine ⟨Enc.raw .i64 n e, hsz e (by simp), fun i hi => ?_, [], by simp⟩
+      simp [rdFill, rdNul, foRNuls_plain hW hN' hi]
+  simp only [Bool.false_eq_true, if_false, chainAll_nil, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i out' hf
+  simp only [QAtomicType.width] at h
+  simp only [List.map_id'] at hf
+  split at h; · cases h
+  have hr := congrArg (·.2) (Except.ok.inj h)
+  simp only [reduceCtorEq, if_false, Nat.reduceMul] at hr
+  rw [← hr]
+  obtain ⟨hsz, hrow⟩ := foldlM_kscanRow _ _ _ _ _ _ hf
+  have key : ∀ i < n.toNat, (out'[i]?.getD 0 = 0x8000000000000000 ↔ ∃ j ≤ i, c[j]?.getD 0 = 0x8000000000000000) := by
+    intro i
+    induction i with
+    | zero =>
+      intro hi
+      have := hrow 0 (by omega)
+      simp [hz 0 hi, Op.eval, Op.i] at this
+      rw [Array.getElem?_eq_getElem (by omega : 0 < out'.size), Option.getD_some, ← this]
+      simp
+    | succ i ih =>
+      intro hi
+      have := hrow (i + 1) (by omega)
+      simp [hz (i + 1) hi, Op.eval, Op.i] at this
+      rw [Array.getElem?_eq_getElem (by omega : i + 1 < out'.size), Option.getD_some, ← this, min_eq_minWord,
+        ih (by omega)]
+      constructor
+      · rintro (h1 | ⟨j, hj, h1⟩)
+        · exact ⟨i + 1, Nat.le_refl _, h1⟩
+        · exact ⟨j, by omega, h1⟩
+      · rintro ⟨j, hj, h1⟩
+        rcases Nat.lt_or_eq_of_le hj with hj | rfl
+        · exact .inr ⟨j, by omega, h1⟩
+        · exact .inl h1
+  have hfill : ∀ i < n.toNat, (c[i]?.getD 0 = 0x8000000000000000 ↔
+      rdNul n e i = 0 ∧ (Enc.raw .i64 n e)[i]?.getD 0 = 0x8000000000000000) := by
+    intro i hi
+    rw [hc2 i hi, rdFill]
+    by_cases h0 : rdNul n e i = 0
+    · simp [h0]
+    · simp [h0]
+  have hback : out'.back?.map (fun v => UInt64.ofNat (v.toNat % 2 ^ 64)) = out'[n.toNat - 1]? := by
+    rw [Array.back?_eq_getElem?, hsz]
+    cases out'[n.toNat - 1]? <;> simp [Verify.ofNat_toNat_mod64]
+  rw [hback]
+  constructor
+  · intro hm
+    have hn : n.toNat - 1 < out'.size := (Array.getElem?_eq_some_iff.1 hm).1
+    obtain ⟨j, hj, h1⟩ := (key (n.toNat - 1) (by omega)).1 (by rw [hm]; rfl)
+    exact ⟨j, by omega, (hfill j (by omega)).1 h1⟩
+  · rintro ⟨i, hi, h1⟩
+    have hn : n.toNat - 1 < out'.size := by omega
+    have := (key (n.toNat - 1) (by omega)).2 ⟨i, by omega, (hfill i hi).2 h1⟩
+    rw [Array.getElem?_eq_getElem hn] at this ⊢
+    exact congrArg some this
+
+/-- The error of `Opt.ofEnc`: the first non-null row holding `2^63`, searched only once the total says one does. -/
+def minRowError (what : String) (n : USize) (e : Enc) : String :=
+  match (do
+      let nl ← kscan .null false .i64 .u1 n none [(n, e)]
+      -- `max` with `2^63` reads a null row as `2^63` too, so the null rows are masked off after
+      let b ← colMap .max n e (← colConst n 0x8000000000000000) .u1 .i64 [] [(.eq, 0x8000000000000000)]
+      let p ← whereArr n (← colMap .gt n b nl.1)
+      if h : 0 < p.1.toNat then
+        pure s!"{what}: row {← p.2.read ⟨0, h⟩} holds the word 2^63, which a nullable column reads as null"
+      else throw "no row holds the word its min total is" : Except String String) with
+  | .ok s => s
+  | .error s => s!"{what}: a row holds the word 2^63, and the search for it failed: {s}"
+
+/-- `e` as a nullable column: one `kscan .min` pass, an error where its total is `2^63` (`kscan_min_total`), which a
+nullable column reads as null. `seg` is a zero column, because `seg = none` starts a segment at every row. -/
+def Opt.ofEnc {t : QAtomicType} {n : USize} (e : Enc) (h : Enc.WF t n e) (what : String) : Except String (Opt t n) :=
+  match hz : colConst n 0 with
+  | .error s => .error s
+  | .ok z =>
+    match hr : kscan .min false .i64 .i64 n (some z) [(n, e), (n, e)] [] [] true with
+    | .error s => .error s
+    | .ok r =>
+      if hm : r.2 = some 0x8000000000000000 then .error (minRowError what n e)
+      else .ok (Opt.mk e h fun i hi h0 hw => hm ((kscan_min_total h (colConst_zero hz) hr).2
+        ⟨i, hi, by simp [rdNul, h0], by simp [hw]⟩))
+
+/-- `ofEnc` keeps the encoding. -/
+theorem Opt.ofEnc_enc {t : QAtomicType} {n : USize} {e : Enc} {h : Enc.WF t n e} {what : String} {x : Opt t n}
+    (hx : Opt.ofEnc e h what = .ok x) : x.enc = e := by
+  unfold Opt.ofEnc at hx
+  split at hx; · cases hx
+  split at hx; · cases hx
+  split at hx; · cases hx
+  cases hx; rfl
+
+/-- A column with no null as a nullable one: `inl`, which leaves the storage as it is (`Opt.ofEnc`). -/
+def Opt.ofArr {t : QAtomicType} {n : USize} (x : Arr t n) (what : String := "ofArr") : Except String (Opt t n) :=
+  Opt.ofEnc x.enc x.wf what
+
+/-- A column `toArr` took the null out of goes back to itself. -/
+theorem Opt.ofArr_toArr {t : QAtomicType} {n : USize} {x z : Opt t n} {w w' : String} {y : Arr t n}
+    (h : x.toArr w = .ok y) (hz : Opt.ofArr y w' = .ok z) : z = x :=
+  Subtype.ext ((Opt.ofEnc_enc hz).trans (Opt.toArr_enc h))
+
+-- `2^63` in a non-null row is the error, naming the row; every other word, `2^63 - 1` included, passes
+#guard match Opt.ofArr (Arr.ofFn .i64 3 fun i => if i.1 == 1 then 0x8000000000000000 else 5) "t" with
+  | .error s => s == "t: row 1 holds the word 2^63, which a nullable column reads as null"
+  | .ok _ => false
+#guard (Opt.ofArr (Arr.ofFn .i64 3 fun i => if i.1 == 1 then 0x7fffffffffffffff else 5)).toBool
+#guard (Opt.ofArr (Arr.ofFn .i64 0 fun _ => 0)).toBool
 
 -- `1 0 1 1 0`: the destinations `0 1 1 2 3` send the dropped row 1 to row 2's cell and row 4 to the spare cell `3`
 #guard (whereCol 5 (Kernel.Coc.encode 8 (Column.packIds 64 5 fun i => [1, 0, 1, 1, 0][i]?.getD 0))).toOption.map

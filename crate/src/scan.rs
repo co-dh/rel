@@ -1133,7 +1133,8 @@ mod kscan_tests {
     #[test] fn kscan_null_reads_the_flag() {
         for n in [1usize, 3, 1000, 1024, 1025, 2500] {
             for fl in [vec![0u64; n], (0..n as u64).map(|i| (i % 7 == 2) as u64).collect(), vec![1u64; n]] {
-                let x: Vec<u64> = column(n, 3).iter().zip(&fl).map(|(&w, &f)| if f != 0 { 0 } else { w }).collect();
+                // `column`'s `i64::MIN` reads as null in a nullable block, which is not this test's subject
+                let x: Vec<u64> = column(n, 3).iter().zip(&fl).map(|(&w, &f)| if f != 0 || w == i64::MIN as u64 { 0 } else { w }).collect();
                 let (a, want) = (enc_nul(&x, &fl), parts(&enc_for(&fl, 8)));
                 for rev in [false, true] {
                     let got = kscan(NULL, rev, 6, 6, n, None, &[(n, a.borrow())], &[], &[], false).expect("kscan null");
@@ -1227,11 +1228,17 @@ mod kscan_tests {
             for seg in [&vec![0u64; n], &vec![1u64; n], &at_1024, &at_1023, &at_last, &blk_const_mixed] {
                 check(0, 6, 6, n, seg, &es);
                 check(18, 6, 6, n, seg, &es[..1]);
-                // null-flagged `foR` seg with `least = 0` (u1's least key): null decodes to 0 whether non-null min is 0 or 1
+                // null-flagged `foR` seg: kscan reads a null as its block's base, the least value less one, whose low bit is 1
+                // where the block has a 0 and 0 where its values are all 1
                 let nf = (0..n).map(|i| (i % 5 == 4) as u64).collect::<Vec<_>>();
                 let vals: Vec<u64> = seg.iter().zip(&nf).map(|(&s, &f)| if f != 0 { 0 } else { s }).collect();
-                let sg_nul = Sink::new(n, 8).expect("test").enc().least(0).write_nul(&Blocks::dense(&bytes(&vals, 8), 8), false, &nul_map(&nf)).expect("test").expect("test");
-                let eff_seg: Vec<u64> = seg.iter().zip(&nf).map(|(&s, &f)| if f != 0 { 0 } else { s }).collect();
+                let sg_nul = Sink::new(n, 8).expect("test").enc().write_nul(&Blocks::dense(&bytes(&vals, 8), 8), false, &nul_map(&nf)).expect("test").expect("test");
+                let eff_seg: Vec<u64> = seg.chunks(crate::BLK).zip(nf.chunks(crate::BLK)).flat_map(|(s, f)| {
+                    let zero = s.iter().zip(f).any(|(&s, &f)| f == 0 && s & 1 == 0);
+                    let some = f.contains(&0);
+                    let null = (f.contains(&1) && some && zero) as u64;
+                    s.iter().zip(f).map(move |(&s, &f)| if f != 0 { null } else { s })
+                }).collect();
                 for rev in [false, true] {
                     check1(0, rev, 6, 6, n, &eff_seg, Some(&sg_nul), &es, &[], &[]);
                 }

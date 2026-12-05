@@ -147,16 +147,43 @@ mod tests {
         let w = c.meta.w(0);
         for i in (0..bk).filter(|&i| nulr(i)) { assert_eq!(res_get_in(&p, w, i, p.len()), 0, "row {i}") }
     }
-    // Lean `CocTest`'s pair: `i64::MIN`, `i64::MAX` and a null in one block span all `2 ^ 64` keys, so width 64 and the
-    // base cannot go below `i64::MIN`: the writer patches that row (residual 0, the null's code), which reads as itself
-    #[test] fn encode_nul_patches_a_value_at_the_null_code() {
+    // Lean `CocTest`'s pair: in a nullable block `i64::MIN` reads as null, so the base is `i64::MAX - 1`
+    #[test] fn encode_nul_reads_min_as_null() {
         let x = [i64::MIN, i64::MAX, 0];
         let o = crate::ffi::Sink::new(3, 8).expect("test: Sink allocation").write_nul(&crate::blocks::Blocks::dense(crate::pod::bytes(&x), 8), false, &[0b100]).expect("test: Sink allocation")
             .expect("encode_nul: a write with no size test has an answer");
         let [m, p] = [0, 1].map(|i| o.borrow().field(i).bytes().to_vec());
         let c = crate::coc::view(&m, &p, 3).unwrap_or_else(|e| panic!("encode_nul: {e}"));
-        assert_eq!((c.meta.nul(0), c.meta.w(0)), (true, 64));
-        assert_eq!((c.get(0), c.get(1)), (i64::MIN, i64::MAX));
-        assert_eq!((c.is_nul(0), c.is_nul(1), c.is_nul(2)), (false, false, true));
+        assert_eq!((c.meta.nul(0), c.meta.w(0), c.exc.map_or(0, |e| e.pos.len())), (true, 1, 0));
+        assert_eq!(c.get(1), i64::MAX);
+        assert_eq!((c.is_nul(0), c.is_nul(1), c.is_nul(2)), (true, false, true));
+    }
+    // Lean `CocTest`'s `{MIN, 5, null}`, and the width-64 block, where `i64::MIN`'s distance from the base fits the width
+    #[test] fn encode_nul_min_is_residual_0() {
+        let read = |x: &[i64]| {
+            let o = crate::ffi::Sink::new(x.len(), 8).expect("test: Sink allocation").write_nul(&crate::blocks::Blocks::dense(crate::pod::bytes(x), 8), false, &[1 << (x.len() - 1)]).expect("test: Sink allocation")
+                .expect("encode_nul: a write with no size test has an answer");
+            let [m, p] = [0, 1].map(|i| o.borrow().field(i).bytes().to_vec());
+            let c = crate::coc::view(&m, &p, x.len()).unwrap_or_else(|e| panic!("encode_nul: {e}"));
+            (c.meta.w(0), (0..x.len()).map(|i| (!c.is_nul(i)).then(|| c.get(i))).collect::<alloc::vec::Vec<_>>())
+        };
+        assert_eq!(read(&[i64::MIN, 5, 0]), (1, alloc::vec![None, Some(5), None]));
+        let (a, b) = (-(1i64 << 62), 1i64 << 62);
+        assert_eq!(read(&[i64::MIN, a, b, 0]), (64, alloc::vec![None, Some(a), Some(b), None]));
+    }
+    // every u8 value and a null: residuals 1 ..= 256 under base -1, one bit wider than the element
+    #[test] fn encode_nul_widens_past_the_element() {
+        let mut x: alloc::vec::Vec<u8> = (0..=255).collect();
+        x.push(0);
+        let mut nul = [0u8; 33];
+        nul[32] = 1;
+        let o = crate::ffi::Sink::new(257, 1).expect("test: Sink allocation").write_nul(&crate::blocks::Blocks::dense(&x, 1), false, &nul).expect("test: Sink allocation")
+            .expect("encode_nul: a write with no size test has an answer");
+        let [m, p] = [0, 1].map(|i| o.borrow().field(i).bytes().to_vec());
+        let c = crate::coc::view(&m, &p, 257).unwrap_or_else(|e| panic!("encode_nul: {e}"));
+        assert_eq!((c.meta.nul(0), c.meta.w(0), c.meta.base[0]), (true, 9, -1));
+        for i in 0..256 { assert_eq!((c.get(i), c.is_nul(i)), (i as i64, false), "row {i}") }
+        assert!(c.is_nul(256));
+        assert_eq!(crate::kwin::range(crate::key::SK_U8, &c), (0, 255));
     }
 }

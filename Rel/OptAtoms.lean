@@ -11,7 +11,7 @@ namespace Opt
 
 /-- The nullable column of `xs`, `none` the null: the values' dense bytes (a null's `0`, never read) and the bitmap of
     the null rows through the one writer `Coc.encode`. `Enc.WF` is decided, never assumed; `none` where an atom is not
-    at `t`, or at `general`, whose payload has no block to hold a null. -/
+    at `t`, a value is the word `2^63` (`Opt.ofEnc`), or at `general`, whose payload has no block to hold a null. -/
 def ofAtoms (t : QAtomicType) (xs : Array (Option QAtom)) : Option (Opt t xs.size.toUSize) :=
   match t.width with
   | none => none
@@ -23,7 +23,7 @@ def ofAtoms (t : QAtomicType) (xs : Array (Option QAtom)) : Option (Opt t xs.siz
       let e : Enc := Kernel.Coc.encode w.toUSize b nul
       -- `WF` itself, not `Enc.wf?`: a flagged `u1` block is widened to width 2 for its null, and its metadata then
       -- admits a residual 2 that only the elements rule out (`Column.u1Ok`)
-      if h : Enc.WF t xs.size.toUSize e then some (mk e h) else none
+      if h : Enc.WF t xs.size.toUSize e then (ofEnc e h "ofAtoms").toOption else none
     else none
 
 end Opt
