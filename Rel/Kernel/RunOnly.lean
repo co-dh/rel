@@ -43,9 +43,15 @@ partial def runtimeConsts (e : Expr) : StateRefT NameSet MetaM Unit := do
   | .proj _ _ b => runtimeConsts b
   | _ => pure ()
 
+/-- Whether some prefix of `n` is compiler-made: a `match_1.splitter` is as internal as its `match_1`. -/
+def internal : Name → Bool
+  | .anonymous => false
+  | n@(.str p _) => n.isInternalDetail || internal p
+  | n@(.num p _) => n.isInternalDetail || internal p
+
 /-- A compiler helper: walked from the declaration that owns it, never reported by its own name. A private name is
 internal by its prefix alone, so the test reads the name the user wrote. -/
-def helper (c : Name) : MetaM Bool := return (privateToUserName c).isInternalDetail || (← isMatcher c)
+def helper (c : Name) : MetaM Bool := return internal (privateToUserName c) || (← isMatcher c)
 
 /-- Why the kernel constant `c` is refused, or `none`. Not only `defnInfo`: a body a `module` does not expose is an
 axiom to its importers, and a `partial` reader is opaque. -/

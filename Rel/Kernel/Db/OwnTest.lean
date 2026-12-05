@@ -82,7 +82,7 @@ foR: metadata 57 bytes, pack 256 bytes
 #eval (ownFile .i64 5 .pos).map (·.map key)
 /--
 info: ("error: a column of kind and part count 2:2 or 5:0, given kind 6 with 0 parts",
- "error: a column of kind and part count 2:2 or 5:0, given kind 6 with 0 parts")
+  "error: a column of kind and part count 2:2 or 5:0, given kind 6 with 0 parts")
 -/
 #guard_msgs in
 #eval show IO _ from do
@@ -166,7 +166,7 @@ body:   byte 10: a constructor kind and part count 2:2 or 5:0, found kind 3 with
 -- the writer refuses kind 1 too
 /--
 info: ("error: a column of kind and part count 2:2 or 5:0, given kind 1 with 1 parts",
- "error: a column of kind and part count 2:2 or 5:0, given kind 1 with 1 parts")
+  "error: a column of kind and part count 2:2 or 5:0, given kind 1 with 1 parts")
 -/
 #guard_msgs in
 #eval show IO _ from do
