@@ -34,7 +34,7 @@ def gatherRows (is es : Array UInt64) : List GatherRow :=
 /-- `out[i] = es[is[i]]` as the design's composition. The first index not below `es.size` is the error; otherwise the
 concatenation is sorted by key (`asc`), its values filled forward from each source row (`kscanRow` with no column to
 fold, the source rows starting the segments), and each query row's value written to its `i` (`scatterWords`), every
-source row to the spare cell `is.size`, which is then cut off (WHERE, `doc/rel-kernels.md`). -/
+source row to the spare cell `is.size`, which is then cut off (WHERE, `doc/finished/rel-kernels.md`). -/
 def gatherWords (is es : Array UInt64) : Except String (Array UInt64) :=
   match (List.range is.size).find? fun k => es.size ≤ (is[k]?.getD 0).toNat with
   | some k => .error s!"gather: index {is[k]?.getD 0} at row {k} is not below n = {es.size}"

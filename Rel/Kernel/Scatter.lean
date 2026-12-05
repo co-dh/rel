@@ -12,7 +12,7 @@ public import Rel.Kernel.Op
 a 64-bit column, so the kernel moves raw words and the caller's type narrows them.
 
 An index `≥ n` is an error naming it, never dropped (owner, PLAN 6.5): a composition that discards a row sends it to a
-spare cell and cuts that cell off (WHERE, `doc/rel-kernels.md`). The `k` in the name is temporary: `Kernel.scan`
+spare cell and cuts that cell off (WHERE, `doc/finished/rel-kernels.md`). The `k` in the name is temporary: `Kernel.scan`
 (`Driver.lean`) already names the driver; 6.11 renames. -/
 
 namespace Rel.Kernel

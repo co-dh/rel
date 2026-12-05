@@ -308,7 +308,7 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
     [`mkRandom(s) ≜ ⟨𝟙 $ R, ⊤ s⟩plus mix`；`rand(s, x) ≜ dom(x) mkRandom(s)`；`shuffle(s, x) ≜ dom(x) iasc(rand(s, x)) x`；`sample(s, n, x) ≜ Take(n, shuffle(s, x))`；
     `randomSplit(s, p, x)`：抽签 `div 2^10` 小于 `p·2^53` 的行，`randomRest` 是其余行；`kFolds(s, k, x) ≜ ⟨rand(s, x), ⊤ k⟩mod`；`stratifiedSample(s, n, a, x) ≜ dom(y) asc(dom(⟨sumsBy(y a, dom(y) ⊤ 1), ⊤ n $ R⟩ cor(≤))) y`，`y = shuffle(s, x)`],
     [随机源是纯哈希 `mix`（splitmix64 在计数 `i + s` 处，`Op.mixWord`，值在 `[0, 2^63)`），同一种子同一答案，程序仍是关系（F8）；
-    `relc` 把 `mix` 编成一次 `kscan`（`mixOpB`）], "full"),
+    `mix` 行运行为一次 `kscan`（`Tab.mixOp`，`Rel/Run/Arith.lean`）], "full"),
   ([`fromList` `fromRows` `fromColumns` `fromUnboxedVector` `empty`], [字面量 `Tm.val`，或 `⟨x, y⟩`], [], "full"),
   ([`columnAsVector` `columnAsList` `toList` `toRowList` `to*Matrix`], [`summarize(F(x c), x)`], [位置顺序的数组], "full"),
   ([`dimensions` `nRows` `nColumns` `columnNames`], [`count(x)`；`nColumns` `columnNames` 读 `Schema`], [列名只在 schema 里，frame 是位置的], "full"),
@@ -419,6 +419,6 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
   `mkRandom(s) : ν ⟶ R` 把位置 `i` 连到 `mix(i + s)`，自身没有定义域，由读它的一方限定（`Take(n, mkRandom(s))`），
   `rand(s, x) ≜ dom(x) mkRandom(s)` 即其限定。`stratifiedSample(s, n, a, x)`（pandas `groupby(a).sample(n)`）复合
   `shuffle`、`sumsBy`（组内从 1 起的计数）与 `cor(≤)`：按 `shuffle` 的顺序保留组内计数不超过 `n` 的行；只有一组时就是
-  `sample`。`relc` 把 `mix` 行编成一次 `kscan`（`Op.mix`，Rust `op_word` 分支 49），native gate 的 `mx` 逐字节比较。
+  `sample`。`mix` 行运行为一次 `kscan`（`Tab.mixOp` 调 `Op.mix`，Rust `op_word` 分支 49）。
 - *F9 位置模型之外的两处。* 单元格里的 list（`Obj.arr`：字符串、`collect` 的结果）是一个值，`N` 只给 frame 的行编号。
   `⟨x, y⟩` 的定义域是 `dom(x) ∩ dom(y)`，长度不等时取较短的；`hstack` 另加行数相等的检查，不等长时是 `𝟘`。

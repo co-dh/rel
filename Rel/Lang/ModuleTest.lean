@@ -1,6 +1,6 @@
 import Rel.Programs.CSP
 
-/-! Rel's module system (`doc/rel-module-design.md` §4): a program's definitions are Lean constants `n.x`, a name
+/-! Rel's module system (`doc/finished/rel-module-design.md` §4): a program's definitions are Lean constants `n.x`, a name
     not the program's own is resolved by Lean (`open`, the namespace, `m.x`) and must be a registered Rel
     definition, and which constants exist never changes how a run of letters is cut. -/
 

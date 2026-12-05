@@ -5,7 +5,7 @@ public import Rel.Lang.PreludeRows
 
 @[expose] public section
 
-/-! `pMap` (`doc/set-type.zh.typ` §5, U1): on sets, `∋ = elems ∋`, the Egli-Milner relator
+/-! `pMap` (`doc/finished/set-type.zh.typ` §5, U1): on sets, `∋ = elems ∋`, the Egli-Milner relator
     `P(f) = (∋ f)/∋ ∩ ((∋ f°)/∋)°` of a map `f` is its existential image `E(f) = elems Λ(∋ f) elems°`, which runs.
     `Tm.isMap` decides a sufficient condition for `f` being a map (`Tm.isMap_den`); `Tm.pMap_den` is the fusion. -/
 

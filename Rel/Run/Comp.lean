@@ -11,7 +11,7 @@ public import Rel.Run.Pack
 encoded columns as they are, in the style of `Rel/Run/Canon.lean`.
 
 `R ≫ S` ranks the middle values of both sides in one order: the middle columns of `R.val` and `S.key` concatenated
-(`ValsB.concat`, CONCAT of `doc/rel-kernels.md`), `kasc` → `kseen` numbers the groups of equal middle values; `kasc`
+(`ValsB.concat`, CONCAT of `doc/finished/rel-kernels.md`), `kasc` → `kseen` numbers the groups of equal middle values; `kasc`
 being stable, a group's sorted rows are its `R` rows, then its `S` rows. Per group `kscatter (.add)` counts both runs,
 their product is the group's output width, `expand` places the groups, and output row `t` of group `G` at offset `u` within it
 pairs `R` row `p[f[G] + u / cS[G]]` with `S` row `p[f[G] + cR[G] + u % cS[G]] - n`. Both sides are `kgather`ed there

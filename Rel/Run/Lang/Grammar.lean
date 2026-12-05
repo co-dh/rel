@@ -214,7 +214,7 @@ syntax (name := lWord) relWord : relLit
 syntax (name := lRow) "(" relLit+ "," relLit+ ")" : relLit
 syntax (name := lArr) "[" relLit* "]" : relLit
 -- a set value `{1,2}`, read in a row's side (`relLit`) where `rLit`'s `{…}` is a relation: one notation, two layers
--- told apart by category (`doc/set-type.zh.typ` §S8); each element juxtaposed items as a row's side
+-- told apart by category (`doc/finished/set-type.zh.typ` §S8); each element juxtaposed items as a row's side
 syntax (name := lSet) "{" sepBy(relLit+, ",") "}" : relLit
 -- a text `"TK, main"`: Lean's string literal, its escapes as Lean's, the array of its bytes (`Tup.ofText`)
 syntax (name := lStr) str : relLit

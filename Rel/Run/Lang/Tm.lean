@@ -7,7 +7,7 @@ public import Rel.Run.Lang.Syntax
 @[expose] public section
 
 /-! The core term `Tm` of the Rel language, indexed by its source and target, and `Tm.dem`, whether it runs on
-    demand; the elaborator (`Elab`) builds it and `Expand` reads it (`doc/rel-lang-design.md` §a, §e). -/
+    demand; the elaborator (`Elab`) builds it and `Expand` reads it (`doc/finished/rel-lang-design.md` §a, §e). -/
 
 namespace Rel.Lang
 
@@ -188,7 +188,7 @@ def Prim.mapAt (r : Prim) (A B : Obj) : Bool :=
 
 /-- `t` denotes a map, simple and entire (`Tm.isMap_den`), by its form: `𝟙`, `π₁` `π₂`, `inl` `inr`, `α`, and their
     `≫`, `⟨,⟩` and calls, and registered map rows at their signatures. This selects `E(f)` for `P(f)`
-    (`Tm.pMap_den`, `doc/set-type.zh.typ` U1). -/
+    (`Tm.pMap_den`, `doc/finished/set-type.zh.typ` U1). -/
 def Tm.isMap : {A B : Obj} → Tm A B → Bool
   | _, _, .id | _, _, .outl | _, _, .outr | _, _, .inl | _, _, .inr | _, _, .alpha _ _ => true
   | _, _, .comp R S | _, _, .pair R S => R.isMap && S.isMap

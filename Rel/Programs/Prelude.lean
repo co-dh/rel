@@ -68,7 +68,7 @@ rel_program prelude where
 
     nonEmpty : [A] ⟶ [A] ≜ dom(at(0))                              -- the non-empty lists, as a coreflexive
     -- `⦇a, S⦈` is the left fold, `S` on (acc, x), building by snoc; `⦇a, S⦈ʳ` the right fold, `S` on (x, acc),
-    -- kept where the meaning reads the input from its end (doc/rel-rows.md, column `reads`).
+    -- kept where the meaning reads the input from its end (doc/finished/rel-rows.md, column `reads`).
 
     prefix : [A] ⟶ [A] ≜ cat° π₁                                  -- B&dM p.126 prefix: x ⧺ y ↦ x
     suffix : [A] ⟶ [A] ≜ cat° π₂                                  -- B&dM p.127 suffix, dual to prefix: x ⧺ y ↦ y

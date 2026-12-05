@@ -5,7 +5,7 @@ import Rel.Lang.Laws.PartyGuests
 
 B&dM §7.3 (diag/aop/07-optimisation.typ, "Planning a company party"): a party is a set of employees with none beside
 his boss; `party ≜ fold choose` and `best` picks one of greatest total rating. The efficient version carries the cost
-as the relation `c` and recovers the guests with `win` and `guests`. Design: doc/rel-party-design.md. -/
+as the relation `c` and recovers the guests with `win` and `guests`. Design: doc/finished/rel-party-design.md. -/
 
 namespace Rel.Programs
 

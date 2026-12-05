@@ -2,7 +2,7 @@ import Rel.Programs.Prelude
 
 /-! SET-TYPE step 5: a declared `L⁺(A) = μ(A + A×X)` is the object `Obj.nonEmpty A`, no array. `toList` and
     `toNonEmpty` convert, `⦇w, S⦈` over it is `toList` then `fold1`, `α` at it is the row `α`, a map, so `P(al)` runs
-    as `E(al)` (`Tm.isMap`, `doc/set-type.zh.typ` U1), and `[A]` where `L⁺(A)` is expected is refused. -/
+    as `E(al)` (`Tm.isMap`, `doc/finished/set-type.zh.typ` U1), and `[A]` where `L⁺(A)` is expected is refused. -/
 
 namespace Rel.Lang.TestLPlus
 

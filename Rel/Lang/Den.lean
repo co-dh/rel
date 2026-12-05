@@ -1,5 +1,5 @@
 /-
-  `⟦−⟧`: the meaning of a core term `Tm` as an arrow of `Rel(Set)` (`doc/rel-denotation-design.md` §1, §2, §7.3).
+  `⟦−⟧`: the meaning of a core term `Tm` as an arrow of `Rel(Set)` (`doc/finished/rel-denotation-design.md` §1, §2, §7.3).
   Total and structural: each node is the `T` its `Gen.*_sound` lemma proves, written with the allegory's operators
   (`≫ ° ∩ ∪ 𝟙 𝟘`, D3 = E); `μ`, `ν` are `Core.Rel.mu`, `nu`, defined for every body, so no monotonicity is assumed here.
 -/
@@ -508,7 +508,7 @@ theorem estDen_iff (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (xs
       · exact .inl e
       · exact .inr (Classical.byContradiction fun hq => h ⟨c, hc, e, hq⟩)⟩
 
-/-- `elems : P(B) ⟶ [B]`: a set to its ascending list, the graph of `Subtype.val` (`doc/set-type.zh.typ` §4). -/
+/-- `elems : P(B) ⟶ [B]`: a set to its ascending list, the graph of `Subtype.val` (`doc/finished/set-type.zh.typ` §4). -/
 abbrev elemsDen : Core.Rel (Obj.El (.set B)) (Obj.El (.arr B)) := graph Subtype.val
 
 /-- `Λ(T)` with `𝒫B` held as `[B]` (D2 = C): `a` to the one list of its image strictly ascending by `Obj.lt`, the
