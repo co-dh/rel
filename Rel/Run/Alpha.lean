@@ -116,16 +116,17 @@ abbrev Bin : Lang.PF Obj true := .sum .one (.prod (.X 0) (.X 0) rfl) rfl
 
 /-- The leaf `inl ()` of `Bin` as the subtree of row 1 of two rows (row 0 none): one node, stored at depth `d₀` (a
 leaf of a tree built before, read relative to itself). -/
-def binLeaf (d₀ : UInt64) : ValsB true (.fix Bin) 2 :=
-  ⟨1, Opt.ofArr (Arr.ofFn .i64 2 fun _ => 0), Opt.ofArr (Arr.ofFn .i64 2 fun j => j.1.toUInt64),
+def binLeaf (d₀ : UInt64) : Except String (ValsB true (.fix Bin) 2) := do
+  pure ⟨1, ← Opt.ofArr (Arr.ofFn .i64 2 fun _ => 0), ← Opt.ofArr (Arr.ofFn .i64 2 fun j => j.1.toUInt64),
     Arr.ofFn .i64 1 fun _ => d₀, (Arr.bools 1 fun _ => false, (), ((), ()))⟩
 
 /-- Two rows of `Bin(fix Bin)`: `inl ()` and `inr (leaf, leaf)`, the leaves stored at depths `d₁`, `d₂`. -/
-def binX (d₁ d₂ : UInt64) : Vals (Bin.app fun _ => .fix Bin) 2 :=
-  ValsB.ofGen (a := .one) (b := .prod (.fix Bin) (.fix Bin)) rfl (Arr.bools 2 (· == 1)) () (binLeaf d₁, binLeaf d₂)
+def binX (d₁ d₂ : UInt64) : Except String (Vals (Bin.app fun _ => .fix Bin) 2) := do
+  pure (ValsB.ofGen (a := .one) (b := .prod (.fix Bin) (.fix Bin)) rfl (Arr.bools 2 (· == 1)) ()
+    (← binLeaf d₁, ← binLeaf d₂))
 
 -- the leaves' stored depths `7` and `3` become `1` under the new root (`alphaDepth`), as `treeCheck` reads them
-#guard [(0, 0), (7, 3)].all fun (d₁, d₂) => match Tab.alpha (binX d₁ d₂) with
+#guard [(0, 0), (7, 3)].all fun (d₁, d₂) => match binX d₁ d₂ >>= Tab.alpha with
   | .ok T => T.treeCheck matches .ok () && T.n == 2 &&
       (T.toList.map (·.2.1)) == [[.inl ()], [.inr ((), ()), .inl (), .inl ()]]
   | .error _ => false
@@ -150,7 +151,7 @@ def Arr.ownIx {n : USize} (s : Bool) (tag : Arr .u1 n) (ix : Arr .i64 n) : Excep
 
 /-- The bound column `x` with one null row after its `n` rows, where a gather at `n` reads a null. -/
 def Opt.nulRow {n : USize} (x : Arr .i64 n) : Except String (Opt .i64 (n + 1)) := do
-  Opt.concat (n + 1) (Opt.ofArr x) (← Opt.nuls .i64 1)
+  Opt.concat (n + 1) (← Opt.ofArr x "alpha: subtree bounds") (← Opt.nuls .i64 1)
 
 /-- The unit side, where `A` is `1`. -/
 def ValsB.unitOf {o : Bool} {n : USize} : (A : Obj) → Option (ValsB o A n)

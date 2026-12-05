@@ -46,34 +46,35 @@ open Rel
 /-- The file of the column `q` in the table directory `dir`. -/
 def file (dir q : String) : String := (System.FilePath.mk dir / q).toString
 
-/-- One column of a side (`cols`): a side of `1`'s count, or an atom column with its type and length. -/
-abbrev SideCol := USize ⊕ (t : QAtomicType) × (k : USize) × Opt t k
+/-- One column of a side (`cols`): a side of `1`'s count, or an atom column with its ownership, type and length, as
+    it lies: an owned column may hold the word `2^63`, so it is not made an `Opt`. -/
+abbrev SideCol := USize ⊕ (o : Bool) × (t : QAtomicType) × (k : USize) × ColB o t k
 
-/-- An atom column at ownership `o` as a nullable one: `Opt.ofArr` where every row is owned, itself where it is `Opt`. -/
-def ColB.toOpt : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → Opt t n
-  | false, _, _, x => Opt.ofArr x
-  | true, _, _, x => x
+/-- An atom column at ownership `o` as one with no null: itself where every row is owned, `Opt.toArr` where `Opt`. -/
+def ColB.toArr : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → String → Except String (Arr t n)
+  | false, _, _, x, _ => .ok x
+  | true, _, _, x, what => x.toArr what
 
 /-- A side's atom columns, each with its path in the side: `""` an atom; `.1`/`.2` a product's; `.lo`/`.hi`/`.e`
     an array's bounds and payload; `.tag`/`.l`/`.r` a sum's tags and two summand columns, a band sum
     (`Obj.band`) its one nullable column at the side's own path. A side of `1`
     is `.inl` its count: it has a file like any side (`Db.ownNParts` kind 5), holding the count and no part. -/
 def cols : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → String → List (String × SideCol)
-  | _, .atom _, _, x, p => [(p, .inr ⟨_, _, ColB.toOpt x⟩)]
+  | _, .atom _, _, x, p => [(p, .inr ⟨_, _, _, x⟩)]
   | _, .prod a b, _, x, p => cols a x.1 (p ++ ".1") ++ cols b x.2 (p ++ ".2")
   | _, .arr b, _, ⟨_, lo, hi, f⟩, p =>
-    [(p ++ ".lo", .inr ⟨_, _, ColB.toOpt lo⟩), (p ++ ".hi", .inr ⟨_, _, ColB.toOpt hi⟩)] ++ cols b f (p ++ ".e")
+    [(p ++ ".lo", .inr ⟨_, _, _, lo⟩), (p ++ ".hi", .inr ⟨_, _, _, hi⟩)] ++ cols b f (p ++ ".e")
   | _, .sum a b, _, s, p => match s.view with
-    | .opt _ x => [(p, .inr ⟨_, _, x⟩)]
-    | .gen _ tag x y => [(p ++ ".tag", .inr ⟨_, _, Opt.ofArr tag⟩)] ++ cols a x (p ++ ".l") ++ cols b y (p ++ ".r")
+    | .opt _ x => [(p, .inr ⟨true, _, _, x⟩)]
+    | .gen _ tag x y => [(p ++ ".tag", .inr ⟨false, _, _, tag⟩)] ++ cols a x (p ++ ".l") ++ cols b y (p ++ ".r")
   | _, .one, n, _, p => [(p, .inl n)]
   -- no column until FIXF-7 (`ValsB` of `fix F` is `Unit`); `Gather`/`Canon` already refuse such a side
   | _, .fix _, _, _, _ => []
   -- a set is stored as its ascending array: the columns of `arr b`
   | _, .set b, _, ⟨_, lo, hi, f⟩, p =>
-    [(p ++ ".lo", .inr ⟨_, _, ColB.toOpt lo⟩), (p ++ ".hi", .inr ⟨_, _, ColB.toOpt hi⟩)] ++ cols b f (p ++ ".e")
+    [(p ++ ".lo", .inr ⟨_, _, _, lo⟩), (p ++ ".hi", .inr ⟨_, _, _, hi⟩)] ++ cols b f (p ++ ".e")
   | _, .nonEmpty b, _, ⟨_, lo, hi, f⟩, p =>
-    [(p ++ ".lo", .inr ⟨_, _, ColB.toOpt lo⟩), (p ++ ".hi", .inr ⟨_, _, ColB.toOpt hi⟩)] ++ cols b f (p ++ ".e")
+    [(p ++ ".lo", .inr ⟨_, _, _, lo⟩), (p ++ ".hi", .inr ⟨_, _, _, hi⟩)] ++ cols b f (p ++ ".e")
 
 /-- The columns of the side `x` (`cols` under the prefix `p`) to `file dir <path>` as they are, whatever the cells: an
     atom column through `Db.ownWrite` (positions have no file), a side of `1` through `Db.ownWriteOne`, its count and
@@ -82,7 +83,7 @@ def writeRaw {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit := 
   for (q, c) in cols A x p do
     match c with
     | .inl m => Db.ownWriteOne (file dir q) m
-    | .inr ⟨t, k, x⟩ => Db.ownWrite (file dir q) t.code.toUInt8 k x.enc
+    | .inr ⟨_, t, k, x⟩ => Db.ownWrite (file dir q) t.code.toUInt8 k (ColB.enc x)
 
 /-- The one column writer of a side: `writeRaw` of `x` with its payloads cut to the cells' reach (`ValsB.pack 0`,
     the form that depends on the cells alone), so a file holds the value and not the dead payload an operator left. -/
@@ -92,7 +93,7 @@ def writeVals {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit :=
 /-- The atom column of type `t` mapped from `path` (`Db.ownMap`, which checks the type code, the kind and `Enc.WF`),
     the parts taken as they lie; a refusal is prefixed with `path`, which an OS error already names, and one of a file
     holding another side names that side (`Db.ownHead`, read only on a refusal). -/
-def readOpt (t : QAtomicType) (path : String) : IO ((n : USize) × Opt t n) := do
+def readEnc (t : QAtomicType) (path : String) : IO ((n : USize) × {e : Enc // Enc.WF t n e}) := do
   let ⟨n, e, h⟩ ← tryCatch (Db.ownMap path t) fun
     | .userError s => do
       match ← (Db.ownHead path).toBaseIO with
@@ -102,7 +103,12 @@ def readOpt (t : QAtomicType) (path : String) : IO ((n : USize) × Opt t n) := d
       | .error _ => pure ()
       throw (IO.userError s!"{path}: {s}")
     | err => throw err
-  return ⟨n, Opt.mk e h⟩
+  return ⟨n, e, h⟩
+
+/-- `readEnc` as a nullable column: a file with the word `2^63` in a non-null row is refused (`Opt.ofEnc`). -/
+def readOpt (t : QAtomicType) (path : String) : IO ((n : USize) × Opt t n) := do
+  let ⟨n, e, h⟩ ← readEnc t path
+  return ⟨n, ← IO.ofExcept (Opt.ofEnc e h path)⟩
 
 /-- The first row the boolean column `b` holds `1` at, `none` where it holds none: `whereArr`, one `Arr.read`. -/
 def firstRow {n : USize} (b : Arr .u1 n) : Except String (Option (Fin n.toNat)) := do
@@ -112,11 +118,11 @@ def firstRow {n : USize} (b : Arr .u1 n) : Except String (Option (Fin n.toNat)) 
     if hr : r < n.toNat then pure (some ⟨r, hr⟩) else .error s!"where: the row {r} of a column of {n} rows"
   else pure none
 
-/-- `readOpt` of a column that holds no null (an atom side's, `Opt.toArr`), its floats canonical: no row is a NaN
+/-- `readEnc` of a column that holds no null (an atom side's, `Enc.toArr`), its floats canonical: no row is a NaN
     (`.fne` of the word with itself) or `-0` (`.eq` the word `2^63`), compared as `f64` words (`widen`). -/
 def readArr (t : QAtomicType) (path : String) : IO ((n : USize) × Arr t n) := do
-  let ⟨n, o⟩ ← readOpt t path
-  let x ← IO.ofExcept (o.toArr path)
+  let ⟨n, e, h⟩ ← readEnc t path
+  let x ← IO.ofExcept (e.toArr h path)
   if t matches .f32 | .f64 then
     let bad ← IO.ofExcept do
       colArr .or n (← colArr .fne n x.enc x.enc .u1 t (widen t)).enc
@@ -605,8 +611,8 @@ def writeSym {n : USize} (dir p : String) (y : Arr .sym n) : IO Unit := writeVal
 def checkSyms {A : Obj} {n : USize} (dir p : String) (D : Dict) (x : Vals A n) : Except String Unit := do
   let E ← D.dom
   for (q, c) in cols A x p do
-    if let .inr ⟨.sym, _, y⟩ := c then
-      let _ ← unenum (file dir q) E (← frame (B := .atom .sym) (← y.toArr (file dir q)))
+    if let .inr ⟨_, .sym, _, y⟩ := c then
+      let _ ← unenum (file dir q) E (← frame (B := .atom .sym) (← ColB.toArr y (file dir q)))
 
 /-- The converse of `writeSym`: the ids at `p`, refused unless each has a text in `D` (`checkSyms`). -/
 def readSym (D : Dict) (dir p : String) : IO ((n : USize) × Arr .sym n) := do
@@ -692,11 +698,16 @@ def progLib (ts : List (String × String × Schema × Schema)) : Except String (
 /-- A part of a CSV file, typed: whether it may hold the null `o`, its atom `t`, count `n` and column (`ColB`). -/
 abbrev Part := (o : Bool) × (t : QAtomicType) × (n : USize) × ColB o t n
 
-/-- `Db.csvRead`'s parts `es` as `Part`s, each typed at its type in `ts` by the read's proof. -/
-def Part.ofRead : (ts : List (Bool × QAtomicType)) → (es : List (USize × Enc)) → Db.Csv.AllTyped ts es → List Part
-  | (false, t) :: ts, (n, e) :: es, h => ⟨false, t, n, Arr.mk e h.1.1 (h.1.2 rfl)⟩ :: ofRead ts es h.2
-  | (true, t) :: ts, (n, e) :: es, h => ⟨true, t, n, Opt.mk e h.1.1⟩ :: ofRead ts es h.2
-  | _, _, _ => []
+/-- `Db.csvRead`'s parts `es` as `Part`s, each typed at its type in `ts` by the read's proof; a nullable part holding
+    the word `2^63` in a non-null row is refused, named by its index `k` among `path`'s parts. -/
+def Part.ofRead (path : String) (k : Nat) : (ts : List (Bool × QAtomicType)) → (es : List (USize × Enc)) →
+    Db.Csv.AllTyped ts es → Except String (List Part)
+  | (false, t) :: ts, (n, e) :: es, h => do
+    pure (⟨false, t, n, Arr.mk e h.1.1 (h.1.2 rfl)⟩ :: (← ofRead path (k + 1) ts es h.2))
+  | (true, t) :: ts, (n, e) :: es, h => do
+    let x ← Opt.ofEnc e h.1.1 s!"{path}: CSV column part {k}"
+    pure (⟨true, t, n, x⟩ :: (← ofRead path (k + 1) ts es h.2))
+  | _, _, _ => pure []
 
 /-- The first part of `es` as an atom column of type `t` at ownership `o` (`ColB`: `Arr` where every row is owned, `Opt`
     where a row may be the in-band null), as the part's type says, never decided again: a part of no null serves an `Opt`
@@ -706,7 +717,7 @@ def encCol (o : Bool) (t : QAtomicType) (path : String) : List Part →
   | ⟨o', t', k, x⟩ :: es =>
     if h : t' = t then match o, o', h with
       | false, false, rfl | true, true, rfl => pure ⟨k, x, es⟩
-      | true, false, rfl => pure ⟨k, Opt.mk (Arr.enc x) (Arr.wf x), es⟩
+      | true, false, rfl => do pure ⟨k, ← Opt.ofArr x path, es⟩
       | false, true, rfl => .error s!"{path}: a nullable {repr t} column part of {k} rows where one of no null is read"
     else .error s!"{path}: a {repr t'} column part of {k} rows where a {repr t} column is read"
   | [] => .error s!"{path}: no column part left for a {repr t} column"
@@ -822,7 +833,7 @@ def toCsv (path : String) : Obj → List Part → Except String (List Part × Li
     | .null, tg :: _ :: ps => do
       let some ts := atomTypes a | .error s!"{path}: a `1+S` whose `S` is no product of atoms has no CSV columns"
       unless ts.length ≤ ps.length do .error s!"{path}: too few parts for a `1+S`"
-      let ⟨n, tg, _⟩ ← encCol true .u1 path [tg]
+      let ⟨n, tg, _⟩ ← encCol false .u1 path [tg]
       -- the tags swapped between the two sides (`A+B ≅ B+A`): the extern lays a nullable field out as `V+1` (tag `1`
       -- at a null), the language's nullable is `1+V` (`Obj.opt`)
       let e ← colArr .first n tg.enc tg.enc .u1 .i64 [] [(.not, 0)]
@@ -916,7 +927,7 @@ def readCsvDict (D : Dict) (K S : Schema) (cols : Db.CsvCols) (path : String) (s
     IO (Tab K.obj S.obj × Dict) := do
   let cs ← IO.ofExcept ((Db.Csv.symText cols).mapError (s!"{path}: " ++ ·))
   let (n, ⟨es, h⟩) ← Db.csvRead path cs sep
-  let (es, ds) ← IO.ofExcept (internCsv path D cols (Part.ofRead (Db.Csv.types cs) es h))
+  let (es, ds) ← IO.ofExcept (Part.ofRead path 0 (Db.Csv.types cs) es h >>= internCsv path D cols)
   let side (R : Schema) (es : List Part) (ns : List String) :
       Except String (Vals R.obj n × List Part × List String) := do
     let (ps, es, ns) ← ofCsv path R.obj es ns
@@ -939,7 +950,7 @@ def csvEncs {A : Obj} {n : USize} (path : String) (x : Vals A n) : Except String
   -- a side of `1` stores no column; its CSV part is its one element's code `0` in each of its rows
   let ps ← (cols A x "").mapM fun
     | (_, .inl k) => return ⟨false, .i64, k, ← constArr k 0⟩
-    | (_, .inr ⟨t, k, y⟩) => return ⟨true, t, k, y⟩
+    | (_, .inr p) => return p
   let (cs, rest) ← toCsv path A ps
   unless rest.isEmpty do .error s!"{path}: {rest.length} column parts past a side"
   pure cs
@@ -953,8 +964,8 @@ def decodeCsv (path : String) (ds : Option Dict) : Db.CsvCols → List Part → 
       let ⟨_, t', _, y⟩ :: es := es | .error s!"{path}: no part left for the symbol column '{c}'"
       let some D := ds | .error s!"{path}: the symbol column '{c}' and no dictionary"
       let what := s!"{path}: column '{c}'"
-      -- the part's own `Enc.WF`; only its no-null is decided, by the kernels (`Opt.toArr`)
-      let y : Arr .sym _ ← if h : t' = .sym then (h ▸ ColB.toOpt y).toArr what
+      -- the part's own `Enc.WF`; only a nullable part's no-null is decided, by the kernels (`Opt.toArr`)
+      let y : Arr .sym _ ← if h : t' = .sym then h ▸ ColB.toArr y what
         else .error s!"{what}: a {repr t'} column part where a symbol column is read"
       pure ((← csvEncs path (← decode what D y)) ++ (← decodeCsv path ds cols es))
     else do pure (es.take s.encs ++ (← decodeCsv path ds cols (es.drop s.encs)))
