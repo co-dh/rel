@@ -623,9 +623,13 @@ theorem Tm.takeLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' :
         (Tm.cutLit B c cv os k .outl .outr [18446744073709551615])))
       (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outl .outr [18446744073709551615]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
   refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
-  obtain ⟨bs, a, rfl, rfl⟩ := (Tm.cutLit_takeLast ρ k ys zs).1 hz
+  obtain ⟨bs, a, rfl, rfl⟩ := (Tm.cutLit_negOne ρ k .outl .outr Prod.fst Prod.snd
+    (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
+    (fun _ => rfl) ys zs).1 hz
   obtain ⟨ws, d, rfl, -, h⟩ := All2.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
-  exact ⟨[d], (Tm.cutLit_takeLast ρ k' _ _).2 ⟨ws, d, rfl, rfl⟩, (Tm.mapAll2 ρ _ _).2 (.cons h .nil)⟩
+  exact ⟨[d], (Tm.cutLit_negOne ρ k' .outl .outr Prod.fst Prod.snd
+    (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
+    (fun _ => rfl) _ _).2 ⟨ws, d, rfl, rfl⟩, (Tm.mapAll2 ρ _ _).2 (.cons h .nil)⟩
 
 /-- `⟨X F(S), Y F(S)⟩ cat = ⟨X, Y⟩ cat F(S)`: `catNat` after a fork. -/
 theorem Tm.catFork_den {A B C : Obj} {X Y : Tm C (.arr A)} {S : Tm A B} (ρ : Val) :

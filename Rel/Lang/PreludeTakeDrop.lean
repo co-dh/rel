@@ -298,11 +298,4 @@ theorem Tm.cutLit_dropLast (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lea
     (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl)]
   exact ⟨fun ⟨bs, a, h, e⟩ => ⟨a, e ▸ h⟩, fun ⟨a, h⟩ => ⟨ys, a, h, rfl⟩⟩
 
-/-- `take({(∗,-1)})` keeps the last element. -/
-theorem Tm.cutLit_takeLast (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (k : Nat)
-    (xs ys : (Obj.arr B).El) :
-    (Tm.cutLit B c cv os k .outl .outr [18446744073709551615]).den ρ xs ys ↔ ∃ bs a, xs = bs ++ [a] ∧ ys = [a] :=
-  Tm.cutLit_negOne ρ k .outl .outr Prod.fst Prod.snd (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
-    (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl) xs ys
-
 end Rel.Lang
