@@ -147,22 +147,27 @@ def arithOvf (s : String) {t t' : QAtomicType} {n : USize} (X : Vals (.prod (.at
     failAt (A := .prod .long .long) X f fun (a, b) => s!"{s}: i64 overflow at {s}({a.toInt}, {b.toInt})"
   | _, _, _ => pure ()
 
-/-- The `n` words of the `1+i64` column `e` as a plain column, a null row's word `nulWord`: `max` against the constant
-    `nulWord` (`kscan .null` for the row count), a null reading `max`'s identity `nulWord`, the flags' `and` `0`. -/
-@[run_legacy]
-def fillNulCol (n : USize) (e : Enc) : Except String (Arr .i64 n) := do
-  let z ← kscan .null false .i64 .i64 n none [(n, e)] [] [(.first, nulWord)]
-  let r ← kscan .max false .i64 .i64 n none [(n, e), (n, z.1)]
-  match Enc.wf? .i64 n r.1, h : hasNul r.1 with
-  | some ⟨hw⟩, false => pure (Arr.mk r.1 hw h)
-  | _, _ => throw s!"fillNulCol: the filled column is not {n} plain elements of i64"
+/-- The `n` words of the `1+i64` column `x` as a plain column, a null row's word `nulWord`: `max` against the constant
+    `nulWord` (`kscan .null` for the row count), a null reading `max`'s identity `nulWord`, the flags' `and` `0`
+    (`kscan_and_plain`: the constant holds no null). -/
+def fillNulCol (n : USize) (x : Opt .i64 n) : Except String (Arr .i64 n) :=
+  match hz : kscan .null false .i64 .i64 n none [(n, x.enc)] [] [(.first, nulWord)] with
+  | .error m => .error m
+  | .ok z =>
+    match h : kscan .max false .i64 .i64 n none [(n, x.enc), (n, z.1)] with
+    | .error m => .error m
+    | .ok r =>
+      have hc := kscan_lock_closed rfl (.inl rfl) hz
+      .ok (Arr.mk r.1 (kscan_wf h).2 (kscan_and_plain rfl rfl rfl rfl
+        (by simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro p (rfl | rfl) <;> first | exact x.wf | exact hc.2.1)
+        ⟨(n, z.1), List.mem_cons_of_mem _ List.mem_cons_self, rfl, hc.2.2⟩ h))
 
 /-- **A verb `k` that propagates null** (`nulVerb`'s `b = or`: `+ - *`) on the `1+i64` columns `x`, `y`: the carrier
     `p` (`min` of the two, flags `or`, each word to `i64` max by the post chain), `stepCols` and `arithOvf` on the
     operands filled with `nulWord` (`fillNulCol`), its answer `nulWord` where it kept no row (an operand's value is the
     word `2^63`, as `Ew.intStep` answers), and the answer `min` of that and `p`: `p`'s null, else the step. -/
-def nulStepCol (s : String) (k : UInt8) (n : USize) (x y : Enc) : Except String Enc := do
-  let p ← kscan .min false .i64 .i64 n none [(n, x), (n, y)] [] [(.first, 0x7fffffffffffffff)]
+def nulStepCol (s : String) (k : UInt8) (n : USize) (x y : Opt .i64 n) : Except String (Opt .i64 n) := do
+  let p ← kscan .min false .i64 .i64 n none [(n, x.enc), (n, y.enc)] [] [(.first, 0x7fffffffffffffff)]
   let x' ← fillNulCol n x; let y' ← fillNulCol n y
   let (w, keep) ← stepCols k n x' y'
   arithOvf s (t := .i64) (t' := .i64) (x', y') keep
@@ -171,12 +176,11 @@ def nulStepCol (s : String) (k : UInt8) (n : USize) (x y : Enc) : Except String 
 
   let d ← colMap .mul n (← colMap .first n w.enc w.enc .i64 .i64 [] [(.sub, nulWord)]) keep .i64 .i64 []
     [(.sub, nulWord)]
-  return (← kscan .min false .i64 .i64 n none [(n, d), (n, p.1)]).1
+  scanOpt .min false .i64 .i64 n none [(n, d), (n, p.1)]
 
 /-- **The row `s` of `arithOps` on the pairs `X`** (`rowDens`: `stepOn`): `stepColsAt` of the two components, the
     rows it keeps with their answers (`Tab.keep`, no `canon`), the run failing where an `i64` answer overflowed
     (`arithOvf`). The row is the first argument so `kernRows` names one constant for every name, as `Tab.floatOp`. -/
-@[run_legacy]
 def arithOp (s : String) {A B : Obj} {n : USize} (X : Vals A n) : Except String (Tab A B) :=
   match arithOps.lookup s, A, B, X with
   | some k, .prod (.atom t) (.atom t'), .atom u, X =>
@@ -188,13 +192,11 @@ def arithOp (s : String) {A B : Obj} {n : USize} (X : Vals A n) : Except String 
   | some k, .prod (.opt (.atom .i64)) (.opt (.atom .i64)), .opt (.atom .i64), X =>
     match nulVerb k with
     | some (o, b, f) => do
-      let x := (X.1 : Opt .i64 n).enc; let y := (X.2 : Opt .i64 n).enc
+      let x : Opt .i64 n := X.1; let y : Opt .i64 n := X.2
       -- an op `kscan` orders null by reads the columns itself; any other propagates null (`nulStepCol`)
-      let r ← if o.nulFold = some (b, f) then (·.1) <$> kscan o false .i64 .i64 n none [(n, x), (n, y)]
+      let r ← if o.nulFold = some (b, f) then scanOpt o false .i64 .i64 n none [(n, x.enc), (n, y.enc)]
         else nulStepCol s k n x y
-      match Enc.wf? .i64 n r with
-      | some ⟨h⟩ => pure ⟨n, X, (Opt.mk r h : Opt .i64 n)⟩
-      | none => .error s!"{s}: the answer column is not {n} well-formed elements of i64"
+      pure ⟨n, X, r⟩
     | none => .error s!"{s} on 1+i64: a zero divisor drops a non-null row, which a `1+i64` answer cannot"
   | some _, _, _, _ => .error s!"{s} runs from a pair of one number object to it"
   | none, _, _, _ => .error s!"{s}: no value verb"
