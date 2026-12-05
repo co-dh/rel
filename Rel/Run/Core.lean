@@ -122,9 +122,6 @@ def filler : (t : QAtomicType) → Option (El t)
   | .general => some ()
   | _ => none
 
-/-- A column with no null as a nullable one: `inl`, which leaves the storage as it is. -/
-def ofArr (x : Arr t n) (h : Enc.NoMin n x.enc) : Opt t n := ⟨x.1, x.2.1, h⟩
-
 /-- Whether row `i` is the null: tested on the block (`Column.foRNul`: flagged, unpatched, top residual), never
     decoded. Only a `foR` payload holds one. -/
 noncomputable def isNul (x : Opt t n) (i : Nat) : Bool := match x.enc with
@@ -282,9 +279,9 @@ def Opt.toArr {t : QAtomicType} {n : USize} (x : Opt t n) (what : String) : Exce
     | .ok ⟨true, hz⟩ => .ok ⟨x.1, x.wf, Opt.hasNul_of_fill hm (hz rfl)⟩
     | .ok ⟨false, _⟩ => .error s!"{what}: a column holding a null, and its type has none"
 
-/-- `toArr` keeps the encoding: its answer is `x` again as a nullable column. -/
-theorem Opt.ofArr_toArr {t : QAtomicType} {n : USize} {x : Opt t n} {w : String} {y : Arr t n}
-    (h : x.toArr w = .ok y) (hM : Enc.NoMin n y.enc) : Opt.ofArr y hM = x := by
+/-- `toArr` keeps the encoding. -/
+theorem Opt.toArr_enc {t : QAtomicType} {n : USize} {x : Opt t n} {w : String} {y : Arr t n}
+    (h : x.toArr w = .ok y) : y.enc = x.enc := by
   unfold Opt.toArr at h
   split at h
   · cases h
@@ -1283,9 +1280,9 @@ private def bs : Arr .u1 3 := Arr.bools 3 fun i => i != 1
 private def ta : Tab .long (.arr .long) := ⟨3, l3, ⟨4, Arr.ofBytes .i64 (packLongs [0, 2, -5]) (by longs_lit),
   Arr.ofBytes .i64 (packLongs [2, 9, 0]) (by longs_lit), Arr.ofBytes .i64 (packLongs [10, 20, 30, 40]) (by longs_lit)⟩⟩
 private def tsum : Tab .long (.sum .long .long) :=
-  ⟨3, l3, ⟨bs, Opt.ofArr (n := 3) (Arr.ofBytes .i64 (packLongs [0, 6, 0]) (by longs_lit))
+  ⟨3, l3, ⟨bs, Opt.mk (n := 3) (Arr.ofBytes .i64 (packLongs [0, 6, 0]) (by longs_lit)).enc (Arr.wf _)
     (Enc.noMin_longs _ (by simp) (by decide)),
-  Opt.ofArr (n := 3) (Arr.ofBytes .i64 (packLongs [9, 0, 9]) (by longs_lit))
+  Opt.mk (n := 3) (Arr.ofBytes .i64 (packLongs [9, 0, 9]) (by longs_lit)).enc (Arr.wf _)
     (Enc.noMin_longs _ (by simp) (by decide))⟩⟩
 #guard (ta.toList : List (Int64 × List Int64)) == [(7, [10, 20]), (-1, [30, 40]), (42, [])]
 #guard (tsum.toList : List (Int64 × Sum Int64 Int64)) == [(7, .inr 9), (-1, .inl 6), (42, .inr 9)]
