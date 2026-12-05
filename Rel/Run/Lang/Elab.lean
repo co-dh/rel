@@ -2849,11 +2849,12 @@ def divTest {A B C : Obj} (c : Tm (.prod A C) (.prod A C)) (s : Tm B C) :
     Tm (.prod A B) (.prod A B) :=
   .diff .id (.dom (.comp (.pair .outl (.comp .outr s)) (.diff .id c)))
 
-/-- The column of the one word `0` of the ordered atom `t` (`wordsFoR`, a kernel's answer form): `t`'s literal zero,
-    `ofBits t 0` (`zeroCol_row`). -/
-@[run_legacy]
+/-- The column of the one word `0` of the ordered atom `t`: `t`'s literal zero, `ofBits t 0` (`zeroCol_row`). -/
 def zeroCol (t : QAtomicType) (h : t.ordNum.isSome) : Arr t 1 :=
-  Arr.mk _ ((Rel.Verify.wordsFoR_closed #[0] (n := 1) (by simp)).2.2
+  -- `wordsFoR #[0]` written out, so run calls the extern and the `wordsFoR` lemmas apply as they are
+  Arr.mk (Rel.Kernel.Coc.encode (USize.ofNat32 8 (by decide))
+      (#[(0 : UInt64)].foldl (init := .empty) fun acc w => Rel.Column.pushBits acc w 8))
+    ((Rel.Verify.wordsFoR_closed #[0] (n := 1) (by simp)).2.2
     (by cases t <;> first | rfl | exact absurd h (by decide)) fun _ i hi => by
       obtain rfl : i = 0 := by simp at hi; omega
       decide +revert) (Rel.Verify.hasNul_wordsFoR #[0])
