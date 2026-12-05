@@ -136,8 +136,8 @@ def valMask {t : QAtomicType} {n : USize} (x : Opt t n) : Except String (Arr .u1
   let z ← Opt.nulMask x
   colArr .and n z.enc z.enc .u1 .i64 [] [(.not, 0)]
 
-/-- Row `i` of a cell bound as message text, read by the kernels (`Arr.read`, `Opt.read`), a null row as `ColB.get`
-    reads it (`0`); a refused read gives the kernel's error. -/
+/-- Row `i` of a cell bound as message text, read by the kernels (`Arr.read`, `Opt.read`), a null row as `0`
+    (the empty cell, as `ColB.cellBound` reads it); a refused read gives the kernel's error. -/
 def ColB.text : {o : Bool} → {n : USize} → ColB o .i64 n → Fin n.toNat → String
   | false, _, x, i => match x.read i with | .ok v => toString v | .error e => e
   | true, _, x, i => match Opt.read x i with | .ok v => toString (v.getD 0) | .error e => e
