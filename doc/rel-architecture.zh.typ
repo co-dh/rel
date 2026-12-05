@@ -231,7 +231,7 @@ runs. See doc/rel-architecture.zh.typ, section run-only.
   `call`，`e` 为其实参（体里其它在作用域内的名字也作为参数传入，因为 `call` 的体只读自己的参数）。`build` 先建这个
   `call`，建不成（体要整读某参数、实参只能按对测试）时退回展开；分析（`numCheck`、`settleOpen`、极性）读展开。
   规则 L：体把每个参数至多读一次（`Tm.uses`，位于 `fold` `foldr` `μ` `ν` `hylo` 之下的读记 2）时，使用处就是展开，不建 `call`，
-  因为复制实参不重算任何东西（`doc/def-call-cite.zh.typ`）；零元定义的 `call` 是共享槽，不受影响。
+  因为复制实参不重算任何东西（`doc/finished/def-call-cite.zh.typ`）；零元定义的 `call` 是共享槽，不受影响。
 
 #tbl(c-syn, (auto, 1fr), ([组], [构造子]),
   [allegory], [`id` `comp` `conv` `meet` `join` `zero` `top`；`dom` `ran` 是定义（`Tm.dom` `Tm.ran`，造 `.arg (.prim r) R`，含义 `Tm.dom_den` `Tm.ran_den`），行 `dom` `ran`（`domRow` `ranRow`，互为 `conv`）是它们的 fused 行],
@@ -243,7 +243,7 @@ runs. See doc/rel-architecture.zh.typ, section run-only.
   [递归], [`mu` `nu` `fold`（`⦇e,S⦈`，代数 `[nil, snoc]` 上的 catamorphism：左折叠，步骤读 `(acc, x)`，从下标 0 向上；尽量从左到右读，程序的含义需要时才用从右到左读的 `foldr`（`⦇e,S⦈ʳ`，步骤读 `(x, acc)`，如 `thinL`）；输出数组只用 `snoc` 在末尾追加构造，从不在前面插入） `fold1`（数组上的非空右折叠；`[A]⁺ = μ(A+A×X)` 上的 `⦇w,S⦈ = ⦇[w,S]⦈` elaborate 为 `toList fold1(w,S)`，`toList` 直接共享数组列，2026-12-02） `hylo`（`μX. c ≫ G(X) ≫ S`；`μ(F)` 上的 `⦇h⦈ ≜ hylo(α°, h)` 按层运行，不适用时走节点路径，§8.7 ✅ 986fbaa、1f3a255）；`foldI` → 定义 + fused 行],
   [绑定 / 复用], [`var` `arg` `call`（带逆常量 `cv : Option Name`，`own` `callCv` 已删；闭部分的共享槽是零元 `call`，`share` 已删）],
   [库原语], [`prim r`：`prims` 表的一行（`inits` `tails` `prefix` `concat` `zip` …；`asc` `seen` 是 kernel，行 `asc` 另有 prelude 定义 `asc`（`Tm.ascDef`）），在某个类型上实例化，参数由 `arg` 给出],
-  [三层], [上面只列 `Tm` 的构造子（今天 28 个 ✅ 66ca7d9 c0f68ea（原：今天 30 个，目标 28 个：再删 `leq` `lt`））。其余运算在另两层：prelude 里的一条 point-free 定义；`prims` 的一行，是某条定义的快速实现并由定理 `行.den = 定义.den` 绑定（fused 行），或不可定义的 native 行。判定规则见 `doc/tm-minimal-design.zh.typ` §1.2],
+  [三层], [上面只列 `Tm` 的构造子（今天 28 个 ✅ 66ca7d9 c0f68ea（原：今天 30 个，目标 28 个：再删 `leq` `lt`））。其余运算在另两层：prelude 里的一条 point-free 定义；`prims` 的一行，是某条定义的快速实现并由定理 `行.den = 定义.den` 绑定（fused 行），或不可定义的 native 行。判定规则见 `doc/finished/tm-minimal-design.zh.typ` §1.2],
 )
 
 #card(c-syn, [改写引理（原 `Tm.Ax`）])[category 律、`°°`、`(RS)° = S°R°`、分配律、`𝟘`、`μ`/`ν` 展开（`ν = S ∩ b[ν]`）：每条写成 `⟦lhs⟧ρ = ⟦rhs⟧ρ`，由 `Rel/Core/` 中 `Core.Rel` 的定理证明；改写 `t₁` 为 `t₂` 只需 `⟦t₁⟧ρ = ⟦t₂⟧ρ`。Rel 只在 `Rel(Set)` 上运行，所以 `Tm.Le`、`Syn`、`Hom.den` 去掉。]
@@ -718,7 +718,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 #grid(columns: (1fr, 1fr), gutter: 8pt,
   card(c-rs, [crate 结构])[`scan.rs` `gather.rs` `scatter.rs` `asc.rs` `seen.rs` 各一个导出；`pack.rs` 是分块编解码（不导出）；
     `pod::Elt`、`by_width!`（u1、char、i8–i64、f32、f64）、`pool` 保留。`RELK.txt` = 5 个 kernel 加保留的 `stop`、
-    `coc_encode`、`coc_decode`（`doc/plan-archive.md` 第 5 节 R4）；`RELIO.txt` = IO 导出（`own_map` `own_write` `csv_read` `csv_write`）。
+    `coc_encode`、`coc_decode`（`doc/finished/plan-archive.md` 第 5 节 R4）；`RELIO.txt` = IO 导出（`own_map` `own_write` `csv_read` `csv_write`）。
     `syms` gate 读两个文件：二者不相交，并集 = crate 定义的 `qlean_*`。],
   card(c-rs, [融合 kernel])[如 join、intern、group ids：只是优化，每个配一条定理说明它等于上表中的某个复合；
     在第二个真实需要出现前不加。],
@@ -751,14 +751,14 @@ pointfree · decode · listban · kernel-tested · externs · compile-diff（`re
   [2], [`share` 含自由变量], [共享部分必须是闭项；开项在每次绑定下重算是代码的错], [✅ de83595 04d6115 2c5fd08 32ff518（原：能：改 `Expand` 不共享开项，无需新证明）],
   [3], [`setify` / `asc` 行], [`asc`、`seen` 改为 kernel 后，缺的是它们的定律：float 不满足 `Obj.Ordered`（NaN）；缺「排序后的排列唯一」（`¬ lt` 反对称）], [✅ `Tm.asc_den`、`rowOK_asc`、`lam_sound`（原：能：float 用保序位映射后有全序；反对称是常规证明。与 float 编码同批做）],
   [4], [`hylo`], [按轮迭代 = lfp，需要 `den_local`（body 在一组 key 上的输出只依赖这组 key）], [✅ 06a7c56（原：多半能（positive body）；可能要加 locality 前提）],
-  [5], [`lam` `E` `front`], [同一集合有多种数组表示；需要 D2 canonical table（有序、无重复）], [✅ ad4299f（原：能：先实现 canonical 形式（`doc/rel-denotation-design.md` §7.1））],
+  [5], [`lam` `E` `front`], [同一集合有多种数组表示；需要 D2 canonical table（有序、无重复）], [✅ ad4299f（原：能：先实现 canonical 形式（`doc/finished/rel-denotation-design.md` §7.1））],
   [6], [`call`], [泛型定义还没有语义（stage 5）], [✅ f57f461（原：能：语义 = 展开成定义的项）],
   [—], [body 非 positive 的 `μ` / `ν`], [非单调函数的不动点，Knaster–Tarski 不适用，迭代可能振荡], [不能；改为 elaboration 时报错，不再是 gap],
 )
 
 其它 TODO：
 - ✅ 1ab20ac（原：`Tm` 加 `inl` `inr` `mem`；行 `inl°` `inr°` 随之删除。）
-- 每个运算的归属（构造子 / 定义 / native 行 / fused 行），结论取自 `doc/tm-minimal-design.zh.typ` §3：
+- 每个运算的归属（构造子 / 定义 / native 行 / fused 行），结论取自 `doc/finished/tm-minimal-design.zh.typ` §3：
 
 #block(breakable: false)[#tbl(c-syn, (auto, 1fr), ([归属], [运算]),
   [构造子], [`mem`（`∋`） `inl` `inr`；`fold` `foldr` `hylo`（AOP 的标准递归组合子；`μ(F)` 上 `⦇h⦈` 是定义 `hylo(α°, h)`，其 fused 行 `Tab.cataRounds` 由 `GenK.cata_sound` 绑定 ✅ 1f3a255）],
