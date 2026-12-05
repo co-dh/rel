@@ -1078,12 +1078,15 @@ theorem Arr.rowsImpl_eq {t : QAtomicType} {n : USize} (x : Arr t n) : Arr.rowsIm
   obtain ⟨a, ha, -, hga⟩ := Arr.get_raw_atom x hg i
   rw [Enc.words, bitsAt_decode i.2, ha, Option.getD_some, hga, ofBits_atomOfBits]
 
-/-- What `Arr.toList` runs as: the exit's one decode (`Arr.rowsImpl_eq`). -/
+/-- What `Arr.toList` runs as: the exit's one decode. -/
 def Arr.toListImpl {t : QAtomicType} {n : USize} (x : Arr t n) : List (El t) := (Arr.rowsImpl x).toList
 
-/-- The elements in position order. The body is the specification; the compiler runs `toListImpl`. -/
-@[implemented_by Arr.toListImpl]
-def Arr.toList {t : QAtomicType} {n : USize} (x : Arr t n) : List (El t) := List.ofFn x.get
+/-- The elements in position order. The body is the specification; the compiler runs `toListImpl` (`toList_csimp`). -/
+noncomputable def Arr.toList {t : QAtomicType} {n : USize} (x : Arr t n) : List (El t) := List.ofFn x.get
+
+/-- `toList` is `toListImpl`, by `Arr.rowsImpl_eq`: proved, where `implemented_by` was trusted. -/
+@[csimp] theorem Arr.toList_csimp : @Arr.toList = @Arr.toListImpl := by
+  funext t n x; simp only [Arr.toList, Arr.toListImpl, Arr.rowsImpl_eq, Array.toList_ofFn]
 
 /-- `Arr.rowsImpl_eq` off the nulls, whose flags are `isNul` (`Opt.nulMask_get`), as `Opt.read_sound` splits. -/
 theorem Opt.rowsImpl_eq {t : QAtomicType} {n : USize} (x : Opt t n) : Opt.rowsImpl x = Array.ofFn x.get := by
