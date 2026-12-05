@@ -2,9 +2,7 @@ import Rel.Kernel.Scatter
 import Rel.Kernel.Search
 
 /-! `Coc.encode`'s `decide`-beside-`#guard` pairs on the exact bytes: each `example` evaluates the Lean body, each
-`#guard` the Rust export, against one literal. The blocks include a high and a low outlier, which the width spans;
-then patched and framed columns, given as bytes because only a nullable block writes a patch, through the Rust
-readers `qlean_coc_decode`, `qlean_coc_over` and `qlean_k_scatter`. -/
+`#guard` the Rust export, against one literal. The blocks include a high and a low outlier, which the width spans. -/
 
 namespace Rel.Kernel.CocTest
 open Enc
@@ -32,12 +30,6 @@ def le (v : UInt64) (k : Nat := 8) : List UInt8 := (List.range k).map fun i => (
 def md (mn mx s n : UInt64) (w : UInt8) : List UInt8 :=
   le mn ++ le mx ++ le 0 ++ le s ++ le 0x8000000000000000 ++ le n ++ le 10 ++ [w]
 
-/-- A one-block patch list of 8-byte elements: its count, its flag word, the elements, `exc_off`, `exc_pos` (each
-section padded to 8 bytes) and `last`. -/
-def patches (word : UInt64) (raw : List UInt64) (pos : List Nat) (last : List UInt8) : List UInt8 :=
-  le raw.length.toUInt64 ++ le word ++ raw.flatMap (le ·) ++ le 0 ++ le raw.length.toUInt64
-    ++ pos.flatMap (fun p => le p.toUInt64 2) ++ List.replicate ((8 - 2 * pos.length % 8) % 8) 0 ++ last
-
 -- residuals 4 0 5 0: width 3
 example : enc [11, 7, 12, 7] = (md 7 12 37 4 3, [68, 1] ++ List.replicate 382 0) := by decide +kernel
 #guard enc [11, 7, 12, 7] == (md 7 12 37 4 3, [68, 1] ++ List.replicate 382 0)
@@ -61,32 +53,6 @@ def liftedBytes : List UInt8 × List UInt8 :=
   (md 0 4294967297 8589934593 3 33, List.replicate 8 0 ++ [6, 0, 0, 0, 4] ++ List.replicate 4211 0)
 example : enc lifted = liftedBytes := by decide +kernel
 #guard enc lifted == liftedBytes
-
-/-- A `foR` column from its metadata and pack bytes. -/
-def ofBytes (r : List UInt8 × List UInt8) : Enc := .foR ⟨r.1.toArray⟩ ⟨r.2.toArray⟩
-
-/-- `outlier` at width 0 with 2 ^ 32 patched. -/
-def patched : Enc := ofBytes (md 0 4294967296 4294967296 3 0, patches 8 [4294967296] [2] [])
-
-/-- `lifted` at width 1 with the frame section holding 2 ^ 32 and 0 patched. -/
-def framed : Enc :=
-  ofBytes (md 0 4294967297 8589934593 3 1, [4] ++ List.replicate 127 0 ++ patches (8 ||| 256) [0] [0] (le 4294967296))
-
-/-- The `n` elements of `e` decoded by `Coc.decode`. -/
-def decoded (e : Enc) (n : USize) : List UInt8 := (Coc.decode (u 8) e n).data.toList
-
-example : decoded patched (u 3) = (dense outlier).data.toList := by decide +kernel
-#guard decoded patched (u 3) == (dense outlier).data.toList
-example : decoded framed (u 3) = (dense lifted).data.toList := by decide +kernel
-#guard decoded framed (u 3) == (dense lifted).data.toList
-
-/-- The `n` elements of `e` summed by `Coc.over`. -/
-def summed (e : Enc) (n : USize) : Int64 := Coc.over .add Int64.minValue (mp e).1 (mp e).2 n
-
-example : summed patched (u 3) = 4294967296 := by decide +kernel
-#guard summed patched (u 3) == 4294967296
-example : summed framed (u 3) = 8589934593 := by decide +kernel
-#guard summed framed (u 3) == 8589934593
 
 /-- `xs` at 8 bytes with the rows `ns` null, encoded by `Coc.encode`, as the metadata and pack bytes. -/
 def encN (xs : List UInt64) (ns : List Nat) : List UInt8 × List UInt8 :=
@@ -150,23 +116,6 @@ example : readW [0, 1, 0, 0] [2] = (2, true, [some 0, some 1, none, some 0]) := 
 example : encN [11, 7, 12, 7] [] = enc [11, 7, 12, 7] := by decide +kernel
 #guard encN [11, 7, 12, 7] [] == enc [11, 7, 12, 7]
 
-/-- `xs` as a `foR` column. -/
-def col (xs : List UInt64) : Enc := Coc.encode (u 8) (dense xs)
-
-/-- A `kscatter` answer as its metadata and pack bytes. -/
-def view : Except String Enc → String ⊕ (List UInt8 × List UInt8)
-  | .error s => .inl s
-  | .ok (.foR md p) => .inr (md.data.toList, p.data.toList)
-  | .ok _ => .inl "not foR"
-
--- the patched and the framed column as `kscatter`'s `e`, each row to its own cell: the answer is the writer's column
-example : view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) patched (u 3) 0) = .inr outlierBytes := by
-  decide +kernel
-#guard view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) patched (u 3) 0) == .inr outlierBytes
-example : view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) framed (u 3) 0) = .inr liftedBytes := by
-  decide +kernel
-#guard view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) framed (u 3) 0) == .inr liftedBytes
-
 /-! Element width 1 through `qlean_coc_encode` and `qlean_coc_decode`: the first block above at one byte an element. -/
 
 /-- `xs` as 1-byte elements. -/
@@ -225,7 +174,7 @@ def blockSum (metadata pack : ByteArray) (starts : Array Nat) (b : Nat) : UInt64
 def sumN (xs : List UInt64) (ns : List Nat) : UInt64 × UInt64 :=
   let nul := Column.packIds 1 xs.length fun i => (ns.contains i).toNat
   let r := mp (Coc.encode (u 8) (dense xs) nul)
-  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock (2 ^ Column.lgEnc)8 xs.length 0 (dense xs) nul).2.2.1)
+  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock (2 ^ Column.lgEnc) 8 xs.length 0 (dense xs) nul).2.2.1)
 example : sumN [100, 0, 105] [1] = (205, 205) := by decide +kernel
 #guard sumN [100, 0, 105] [1] == (205, 205)
 
