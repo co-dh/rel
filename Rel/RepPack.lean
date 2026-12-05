@@ -480,15 +480,8 @@ theorem Opt.maskWith_get {n : USize} {big : Enc} (hbW : Enc.WF .i64 n big)
     {x : Arr .i64 n} {y : Opt .i64 n} (h : Opt.maskWith big x = .ok y) (i : Fin n.toNat) :
     (foRNuls n y.enc)[i.1]? = (foRNuls n big)[i.1]? ∧
       ((foRNuls n big)[i.1]? = some 0 → ColB.get (o := true) y i = x.get i) := by
-  unfold Opt.maskWith at h
-  simp only [bind, Except.bind] at h
-  split at h; · cases h
-  rename_i e he
-  split at h
-  case h_2 => cases h
-  rename_i hh _
-  simp only [pure, Except.pure, Except.ok.injEq] at h
-  subst h
+  obtain ⟨c, hk⟩ := scanOpt_ok h
+  have he : colMap .min n big x.enc = .ok y.enc := by simp [colMap, hk, bind, Except.bind, pure, Except.pure]
   have hs : kscanStream .min [(n, big), (n, x.enc)] [] [] = false := by simp [kscanStream]
   obtain ⟨hW, hrow⟩ := colMap_nul_row (op := .min) (b := .or) (fill := 0x7fffffffffffffff) rfl (by simp [Op.eval])
     hbW x.wf hs he
@@ -500,17 +493,17 @@ theorem Opt.maskWith_get {n : USize} {big : Enc} (hbW : Enc.WF .i64 n big)
   simp only [Op.eval, UInt64.or_zero, Except.ok.injEq] at h1
   subst h1
   have hf := foRNuls_bit n big i.2
-  refine ⟨by show (foRNuls n e)[i.1]? = _; rw [h2]; exact hf.symm, fun h0 => ?_⟩
+  refine ⟨by rw [h2]; exact hf.symm, fun h0 => ?_⟩
   have hr0 : rdNul n big i.1 = 0 := by simp [rdNul, h0]
   obtain ⟨w, hw, hv⟩ := h3 hr0
   have hrb := hbw i.1 i.2 h0
-  have hfy : (foRNuls n e)[i.1]? = some 0 := by rw [h2, hr0]; rfl
+  have hfy : (foRNuls n y.enc)[i.1]? = some 0 := by rw [h2, hr0]; rfl
   simp only [rdFill, hr0, hx0, bne_self_eq_false, Bool.false_eq_true, if_false, hrb, Option.getD_some, Op.eval, chain,
     List.foldlM_nil, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at hv
   rw [min_big] at hv
-  have hg := ColB.get_i64 (o := true) (Opt.mk e hh) hfy
+  have hg := ColB.get_i64 (o := true) y hfy
   rw [hg, Arr.get_i64]
-  show ((raw .i64 n e)[i.1]?.getD 0).toInt64 = ((raw .i64 n x.enc)[i.1]?.getD 0).toInt64
+  show ((raw .i64 n y.enc)[i.1]?.getD 0).toInt64 = ((raw .i64 n x.enc)[i.1]?.getD 0).toInt64
   rw [hw, Option.getD_some, hv]
 
 /-- **`Vals.cells` over the EXPAND of the widths of dense cells keeps `Vals.WF`** (`ValsB.pack`): the cells `[lo, up)`
