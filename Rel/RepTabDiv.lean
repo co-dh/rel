@@ -900,10 +900,6 @@ theorem expand_group_run {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G
       rw [List.mem_range'_1] at ht; simpa using hnot t (by omega) (by omega))]
   simp
 
-theorem eval_eq_word {a b o : UInt64} (h : Op.eval .eq a b = .ok o) : o = if a = b then 1 else 0 := by
-  have e : Op.eval .eq a b = .ok (if (a == b) = true then 1 else 0) := rfl
-  rw [e, Except.ok.injEq] at h; rw [← h]; simp only [beq_iff_eq]
-
 theorem eval_ne_word {a b o : UInt64} (h : Op.eval .ne a b = .ok o) : o = if a ≠ b then 1 else 0 := by
   have e : Op.eval .ne a b = .ok (if (a != b) = true then 1 else 0) := rfl
   rw [e, Except.ok.injEq] at h; rw [← h]; simp only [bne_iff_ne]
