@@ -228,7 +228,7 @@ theorem Opt.stream_raw {t : QAtomicType} {n : USize} {es : List (USize × Enc)} 
   rw [raw_wordsFoR_of_bit _ X (m := n) hws.symm _ hlt' hb, ← e2, Option.getD_some, Array.getElem_map]
 
 /-- **What a successful `Opt.concat` is**: its answer is the stream `streamEnc` of the two sources, a column every kernel
-reads, and the sources are `foROk` and sum to `n` rows at a type with a width. -/
+reads, and the sources sum to `n` rows at a type with a width. -/
 theorem Opt.concat_enc {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁} {y : Opt t n₂} {z : Opt t n}
     (h : Opt.concat n x y = .ok z) : z.enc = streamEnc t t [(n₁, x.enc), (n₂, y.enc)] ∧ Kernel.Enc.Valid n z.enc ∧
       n₁.toNat + n₂.toNat = n.toNat ∧ t.width.isSome := by
