@@ -38,18 +38,12 @@ def Lang.PF.ofV : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} → ValsB
         h tag (Lang.PF.ofV (G := f) x) (Lang.PF.ofV (G := g) y)).cols
   | _, _, .prod _ _ _, _, x => (Lang.PF.ofV x.1, Lang.PF.ofV x.2)
 
-/-- A bound column with every row a value: itself where no row is null (`o = false`), else `max` with `0`, which reads
-a null as `0` (null orders below every value, `Op.nulFold`), so a row the column does not own is the empty cell `[0, 0)`. -/
-def ColB.bound : {o : Bool} → {n : USize} → ColB o .i64 n → Except String (Arr .i64 n)
-  | false, _, x => pure x
-  | true, n, x => do Arr.of .i64 n (← colMap .max n (Opt.enc x) (← colConst n 0)) "alpha: a subtree's bound"
-
-/-- The cells of the subtrees `x` holds as cells of `arr (long × F(1))`: the bounds as they are (`ColB.bound`), the
-payload the `d` column and the shape columns (`Lang.PF.toV`). -/
+/-- The cells of the subtrees `x` holds as cells of `arr (long × F(1))`: the bounds as they are, a null row the empty
+cell `[0, 0)` (`ColB.bound 0`), the payload the `d` column and the shape columns (`Lang.PF.toV`). -/
 def Vals.child {F : Lang.PF Obj true} {o : Bool} {n : USize} (x : ValsB o (.fix F) n) :
     Except String (Vals (.arr (.prod .long (F.app fun _ => .one))) n) :=
   match x with
-  | ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← ColB.bound lo, ← ColB.bound hi, (d, Lang.PF.toV f)⟩
+  | ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← ColB.bound 0 lo, ← ColB.bound 0 hi, (d, Lang.PF.toV f)⟩
 
 /-- A side of `t` read as the band column `Opt t'`, where it is one (`t = t'`). -/
 def ValsB.asOpt {n : USize} (t' : QAtomicType) : {A : Obj} → ValsB true A n → Option (Opt t' n)

@@ -133,18 +133,27 @@ def Arr.noneK {n : USize} (what : String) (b : Arr .u1 n) : Except String Unit :
   match kscan .first false .u1 .u1 n (some b.enc) [(n, b.enc)] with
   | .error s => .error s
   | .ok r => if r.2 = none ∨ r.2 = some 0 then .ok () else .error <| match (do
-      let (K, ps) ← whereCol n b.enc
-      if h : 0 < K.toNat then pure s!"{what}: row {← (← Arr.of .i64 K ps what).read ⟨0, h⟩}"
+      let ⟨K, ps⟩ ← whereArr n b.enc
+      if h : 0 < K.toNat then pure s!"{what}: row {← ps.read ⟨0, h⟩}"
       else pure s!"{what}: a row holds 1 and where finds none" : Except String String) with
     | .ok s | .error s => s
 
-/-- `cellBad` through the kernels (`cellBadK_none`): the rows where `lo < 0`, `hi < lo` or `m < hi` as one boolean
-column, all `0`. The compare is signed, so `m` past `2^63 - 1`, which no `i64` word exceeds, is cut there. -/
-def cellBadK {n : USize} (m : USize) (lo hi : Arr .i64 n) : Except String Unit := do
+/-- The rows where the cell `[lo, hi)` is no slice of a payload of `m` rows (`lo < 0`, `hi < lo` or `m < hi`) as one
+boolean column (`cellBadMask_get`). The compare is signed, so `m` past `2^63 - 1`, which no `i64` word exceeds, is cut
+there. -/
+def cellBadMask {n : USize} (m : USize) (lo hi : Arr .i64 n) : Except String (Arr .u1 n) := do
   let b₁ ← colMap .first n lo.enc lo.enc .u1 .i64 [] [(.gt, 0)]
   let b₂ ← colMap .gt n lo.enc hi.enc .u1
   let b₃ ← colMap .first n hi.enc hi.enc .u1 .i64 [] [(.lt, (min m.toNat (2 ^ 63 - 1)).toUInt64)]
-  (← colArr .or n (← colMap .or n b₁ b₂ .u1) b₃ .u1).noneK "cells: a cell [lo, hi) is no slice of the payload"
+  colArr .or n (← colMap .or n b₁ b₂ .u1) b₃ .u1
+
+/-- A bound column with every row a value: itself where no row is null (`o = false`), else `max` with the constant `w`,
+which reads a null as `w` (null orders below every value, `Op.nulFold`; `ColB.bound_get`): at `0` a row the column
+does not own is the empty cell `[0, 0)`, at `i64` min every row reads as `ColB.get` reads it. -/
+def ColB.bound (w : UInt64) : {o : Bool} → {n : USize} → ColB o .i64 n → Except String (Arr .i64 n)
+  | false, _, x => pure x
+  | true, n, x => do
+    (← scanOpt .max false .i64 .i64 n none [(n, Opt.enc x), (n, ← colConst n w)]).toArr "bound: max with a constant"
 
 /-- `Opt.filler t` decided: the null off `general`, at `general` its one point `()`. -/
 def Opt.fillerOk : (t : QAtomicType) → Option (El t) → Bool
@@ -174,6 +183,15 @@ def cellsBoundsOk {o : Bool} {n : USize} (m : USize) (lo hi : ColB o .i64 n) (P 
   ColB.ownedOk lo P && ColB.ownedOk hi P &&
     (List.finRange n.toNat).all fun i => !P i || decide (0 ≤ (ColB.get lo i).toInt ∧
       (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧ (ColB.get hi i).toInt ≤ (m.toNat : Int))
+
+/-- `cellsBoundsOk` through the kernels (`cellsBoundsOkK_ok`), `P` a boolean column: each bound owned on `P`
+(`ColB.ownedOkK`), and no row of `P` in `cellBadMask` of the bounds read as `ColB.get` reads them (`ColB.bound` at
+`i64` min, so a null row, which `P` does not hold, is read and masked rather than refused by the compares). -/
+def cellsBoundsOkK {o : Bool} {n : USize} (m : USize) (lo hi : ColB o .i64 n) (P : Arr .u1 n) : Except String Unit := do
+  ColB.ownedOkK lo P
+  ColB.ownedOkK hi P
+  let b ← cellBadMask m (← ColB.bound 0x8000000000000000 lo) (← ColB.bound 0x8000000000000000 hi)
+  (← colArr .and n b.enc P.enc .u1).noneK "cells: an owned cell [lo, hi) is no slice of the payload"
 
 /-- A sum side's clause over the rows `P` owns, from the view of its columns (`cx`, `cy` the summands'): the band holds
 no null on `P`, or the tag is `false` off `P` and each summand owns the rows of `P` its tag names. -/

@@ -283,139 +283,11 @@ theorem Vals.cells_expand_row {A B : Obj} {n m : USize} {lo up : ColB false .i64
     toNat_toUInt64 (by have := (hb1 i.1).2.1; have := hwm i.1; omega)]
 
 
-/-- **`colMap` of two columns under an op that orders null** (`Op.nulFold = some (b, fill)`), nulls included: the answer
-is `Enc.WF` and row `i` has the flag `b` folds of the sources' flags (`kscan_nul_row`; `0` and `0` where neither holds a
-null, `colMap_closed`) and, where that flag is `0`, the word `chain post (op (rdFill a) (rdFill c))`. -/
-theorem colMap_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, fill)) (hb : b.eval 0 0 = .ok 0)
-    {n : USize} {a c o : Enc} {post : List (Op × UInt64)} (hWa : Enc.WF .i64 n a) (hWc : Enc.WF .i64 n c)
-    (hs : kscanStream op [(n, a), (n, c)] [] post = false) (h : colMap op n a c .i64 .i64 [] post = .ok o) :
-    Enc.WF .i64 n o ∧ ∀ i < n.toNat, ∃ nl, b.eval (rdNul n a i) (rdNul n c i) = .ok nl ∧
-      (foRNuls n o)[i]? = some (if nl != 0 then 1 else 0) ∧ (nl = 0 → ∃ w, (raw .i64 n o)[i]? = some w ∧
-        (op.eval (rdFill fill .i64 n a i) (rdFill fill .i64 n c i) >>= chain post) = .ok w) := by
-  have hWs : ∀ p ∈ [(n, a), (n, c)], Enc.WF .i64 p.1 p.2 := fun p hp => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> assumption
-  by_cases hN : hasNul a = true ∨ hasNul c = true
-  · have hex : ∃ p ∈ [(n, a), (n, c)], hasNul p.2 = true := by
-      rcases hN with hN | hN
-      · exact ⟨(n, a), by simp, hN⟩
-      · exact ⟨(n, c), by simp, hN⟩
-    unfold colMap at h; simp only [bind, Except.bind] at h
-    split at h; · cases h
-    rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
-    obtain ⟨out, nl, hos, hnl, hr1, hV, hF, p, ps, hes, hrow⟩ :=
-      kscan_nul_row hnf (by decide : (QAtomicType.i64).width = some 8) (by decide) hs hWs hex hr
-    simp only [List.cons.injEq] at hes; obtain ⟨rfl, rfl, -⟩ := hes
-    refine ⟨hF, fun i hi => ?_⟩
-    obtain ⟨hv, hn1, hn2⟩ := hrow i hi
-    simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure] at hn1 hv
-    refine ⟨nl[i]?.getD 0, hn1, hn2, fun h0 => ?_⟩
-    have hsz : n.toNat = (out.map (cutBit .i64)).size := by simp [hos]
-    have hb : Column.bitAt (nulMap nl) i = false := by
-      have h1 := foRNuls_wordsFoR (out.map (cutBit .i64)) (nulMap nl) hsz i (by simpa [hos] using hi)
-      rw [← hr1, hn2, h0] at h1
-      cases hb : Column.bitAt (nulMap nl) i <;> simp_all
-    have h2 := raw_wordsFoR_of_bit (out.map (cutBit .i64)) (nulMap nl) (m := n) (by simp [hos]) i
-      (by simpa [hos] using hi) hb
-    rw [← hr1] at h2
-    refine ⟨out[i]?.getD 0, ?_, hv⟩
-    rw [h2]; simp only [Array.getElem_map, cutBit, if_neg (by decide : QAtomicType.i64 ≠ .u1),
-      Array.getElem?_eq_getElem (show i < out.size by omega), Option.getD_some]
-  · have hNa : hasNul a = false := by simp_all
-    have hNc : hasNul c = false := by simp_all
-    have hF : op.nulFold = none ∨ ∀ p ∈ [(n, a), (n, c)], hasNul p.2 = false := Or.inr fun p hp => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> assumption
-    have hn : op ≠ .null := by rintro rfl; simp [Op.nulFold] at hnf
-    have hC := colMap_closed hs h hF
-    obtain ⟨-, -, -, hrow⟩ := colMap_chain h hs hn hF
-    refine ⟨hC.2.1, fun i hi => ?_⟩
-    have hra : rdNul n a i = 0 := by simp [rdNul, Verify.foRNuls_plain hWa hNa hi]
-    have hrc : rdNul n c i = 0 := by simp [rdNul, Verify.foRNuls_plain hWc hNc hi]
-    refine ⟨0, by rw [hra, hrc]; exact hb, by rw [Verify.foRNuls_plain hC.2.1 hC.2.2 hi]; rfl, fun _ => ?_⟩
-    obtain ⟨x', y', v, w, hx, hy, hv, hw, ho⟩ := hrow i hi
-    simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hx hy
-    subst hx hy
-    refine ⟨w, by rw [ho, if_neg (by decide : QAtomicType.i64 ≠ .u1)], ?_⟩
-    simp only [rdFill, hra, hrc, bne_self_eq_false, Bool.false_eq_true, if_false, hv]
-    exact hw
-
-/-- A null row of an `i64` column reads `default`, `i64` min (`Dep.Carrier.null`). -/
-theorem ColB.get_null {n : USize} {x : Opt .i64 n} {i : Fin n.toNat} (h : x.get i = none) :
-    (ColB.get (o := true) x i).toInt = -2 ^ 63 := by
-  simp only [ColB.get, h]; decide
-
 /-- Row `i` of `x` where it is not owned is the null, read as `i64` min. -/
 theorem ColB.get_unowned {n : USize} {P : Fin n.toNat → Prop} {x : Opt .i64 n} (hx : ColB.OwnedOn (o := true) x P)
     {i : Fin n.toNat} (hp : ¬P i) : (ColB.get (o := true) x i).toInt = -2 ^ 63 :=
   ColB.get_null (by rw [(hx i).2 hp]; exact Opt.filler_ne (by decide))
 
-/-- **`max x 0` of a nullable `i64` column is a plain column** (`colMap_nul_row`: a null reads `i64` min, which `max`
-lifts to `0`): `ColB.get x` clamped below at `0`. -/
-theorem Opt.maxZero {n : USize} (x : Opt .i64 n) {z s : Enc} (hz : colConst n 0 = .ok z)
-    (h : colMap .max n x.enc z = .ok s) : ∃ a : Arr .i64 n, a.enc = s ∧
-      ∀ i : Fin n.toNat, (a.get i).toInt = max (ColB.get (o := true) x i).toInt 0 := by
-  obtain ⟨hzW, hzN⟩ := colConst_plain hz
-  have hs : kscanStream .max [(n, x.enc), (n, z)] [] [] = false := by simp [kscanStream]
-  obtain ⟨hW, hrow⟩ := colMap_nul_row (b := .and) (fill := 0x8000000000000000) rfl (by simp [Op.eval]) x.wf hzW hs h
-  have hz0 : ∀ i < n.toNat, rdNul n z i = 0 := fun i hi => by simp [rdNul, Verify.foRNuls_plain hzW hzN hi]
-  have hnl : ∀ i < n.toNat, ∀ nl, (Op.and).eval (rdNul n x.enc i) (rdNul n z i) = .ok nl → nl = 0 := fun i hi nl h1 => by
-    rw [hz0 i hi] at h1; simp only [Op.eval, UInt64.and_zero, Except.ok.injEq] at h1; exact h1.symm
-  have hfl : ∀ i < n.toNat, (foRNuls n s)[i]? = some 0 := fun i hi => by
-    obtain ⟨nl, h1, h2, -⟩ := hrow i hi
-    rw [h2, hnl i hi nl h1]; rfl
-  have hN : hasNul s = false := by
-    refine Classical.byContradiction fun hc => ?_
-    have hc' : hasNul s = true := by simpa using hc
-    rw [Verify.hasNul_flags hW] at hc'
-    simp only [Array.any_eq_true] at hc'
-    obtain ⟨j, hj, hne⟩ := hc'
-    have hj' : j < n.toNat := by rwa [Verify.foRNuls_size] at hj
-    have := hfl j hj'
-    rw [Array.getElem?_eq_getElem hj] at this
-    simp only [Option.some.injEq] at this
-    simp [this] at hne
-  refine ⟨Arr.mk s hW hN, rfl, fun i => ?_⟩
-  obtain ⟨nl, h1, h2, h3⟩ := hrow i.1 i.2
-  obtain ⟨w, hw, hv⟩ := h3 (hnl i.1 i.2 nl h1)
-  rw [Arr.get_i64]
-  show ((raw .i64 n s)[i.1]?.getD 0).toInt64.toInt = _
-  rw [hw, Option.getD_some]
-  have hzr : rdFill 0x8000000000000000 .i64 n z i.1 = 0 := by
-    simp [rdFill, hz0 i.1 i.2, colConst_raw hz, Array.getElem?_replicate, i.2]
-  rw [hzr] at hv
-  simp only [Op.eval, chain, List.foldlM_nil, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at hv
-  have h0 : ((0 : UInt64).toInt64).toInt = 0 := by decide
-  have hi : ∀ x, Op.i x = x.toInt64 := fun _ => rfl
-  by_cases hn : (foRNuls n x.enc)[i.1]? = some 0
-  · have hr0 : rdNul n x.enc i.1 = 0 := by simp [rdNul, hn]
-    simp only [rdFill, hr0, bne_self_eq_false, Bool.false_eq_true, if_false] at hv
-    have hg := ColB.get_i64 (o := true) x hn
-    rw [hg]
-    split at hv
-    · rename_i hlt
-      have := Int64.lt_iff_toInt_lt.1 hlt
-      simp only [hi] at this
-      rw [h0] at this
-      rw [← hv]
-      change 0 = max ((raw .i64 n x.enc)[i.1]?.getD 0).toInt64.toInt 0
-      omega
-    · rename_i hlt
-      have : ¬ ((raw .i64 n x.enc)[i.1]?.getD 0).toInt64.toInt < (0 : UInt64).toInt64.toInt :=
-        fun hh => hlt (Int64.lt_iff_toInt_lt.2 hh)
-      rw [h0] at this
-      rw [← hv]
-      change _ = max ((raw .i64 n x.enc)[i.1]?.getD 0).toInt64.toInt 0
-      omega
-  · have hr1 : rdNul n x.enc i.1 ≠ 0 := fun h0' => hn (by
-      rw [foRNuls_bit n x.enc i.2]; simp [rdNul] at h0'; simp [h0'])
-    have hnul : x.isNul i = true := by
-      cases hh : x.isNul i
-      · exact absurd ((Opt.isNul_eq_false x i).1 hh) hn
-      · rfl
-    simp only [rdFill, bne_iff_ne, ne_eq, hr1, not_false_eq_true, if_true] at hv
-    have hlt : Op.i 0x8000000000000000 < Op.i 0 := by simp only [hi]; decide
-    rw [if_pos hlt] at hv
-    have hg := ColB.get_null (x := x) (i := i) (by rw [Opt.get_ne x i (by decide : QAtomicType.i64 ≠ .general), hnul]; rfl)
-    rw [← hv, hg, h0]; decide
 
 /-- **`big`** (`max lo lo` post `[(.and, 0), (.or, 0x7fff…)]`) has `lo`'s flag in every row and `i64` max in the
 rows `lo` does not flag. -/
@@ -578,8 +450,9 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     rw [Except.bind_eq_ok'] at h; obtain ⟨y1, h1, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨y2, h2, h⟩ := h
     cases h
-    obtain ⟨sA, rfl, hsA⟩ := Opt.maxZero lo hz hs
-    obtain ⟨eA, rfl, heA⟩ := Opt.maxZero up hz he
+    obtain ⟨sA, rfl, hsA⟩ := Opt.maxConst lo hz hs
+    obtain ⟨eA, rfl, heA⟩ := Opt.maxConst up hz he
+    simp only [show ((0 : UInt64).toInt64).toInt = 0 by decide] at hsA heA
     have hge : ∀ i : Fin n.toNat, P i → (sA.get i).toInt = (ColB.get (o := true) lo i).toInt ∧
         (eA.get i).toInt = (ColB.get (o := true) up i).toInt := fun i hp => by
       have := wx.2.2.1 i hp
@@ -704,8 +577,9 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     rw [Except.bind_eq_ok'] at h; obtain ⟨y1, h1, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨y2, h2, h⟩ := h
     cases h
-    obtain ⟨sA, rfl, hsA⟩ := Opt.maxZero lo hz hs
-    obtain ⟨eA, rfl, heA⟩ := Opt.maxZero up hz he
+    obtain ⟨sA, rfl, hsA⟩ := Opt.maxConst lo hz hs
+    obtain ⟨eA, rfl, heA⟩ := Opt.maxConst up hz he
+    simp only [show ((0 : UInt64).toInt64).toInt = 0 by decide] at hsA heA
     have hse : ∀ i : Fin n.toNat, 0 ≤ (sA.get i).toInt ∧ (sA.get i).toInt ≤ (eA.get i).toInt ∧
         (eA.get i).toInt ≤ (m.toNat : Int) := fun i => by
       by_cases hp : P i
