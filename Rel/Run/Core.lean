@@ -242,18 +242,29 @@ theorem ofBits_atomOfBits {t : QAtomicType} (a : UInt64) (hg : t ≠ .general) :
     (Dep.Carrier.of? t (Column.atomOfBits t a hg) : Option (El t)).getD default = t.ofBits a := by
   cases t <;> first | exact absurd rfl hg | rfl
 
-/-- Word `k` of a `foR` column decoded at 8 bytes is its raw 64-bit word. -/
-theorem bitsAt_decode {md pk : ByteArray} {m : USize} {k : Nat} (hk : k < m.toNat) :
-    Column.bitsAt (Coc.decode (USize.ofNat32 8 (by decide)) (.foR md pk) m) (8 * k) 8 =
-      (Enc.raw .i64 m (.foR md pk))[k]?.getD 0 := by
+/-- Word `k` of a column decoded at 8 bytes is its raw 64-bit word, in either form. -/
+theorem bitsAt_decode {e : Enc} {m : USize} {k : Nat} (hk : k < m.toNat) :
+    Column.bitsAt (Coc.decode (USize.ofNat32 8 (by decide)) e m) (8 * k) 8 = (Enc.raw .i64 m e)[k]?.getD 0 := by
   have h8 : (USize.ofNat32 8 (by decide)).toNat = 8 := rfl
-  simp only [Coc.decode, Coc.elems, h8]
-  obtain ⟨-, -, hg⟩ := foldl_pushBits (fun v => v) 8 (by decide)
-    ((List.range m.toNat).map (Column.foRBits md pk (Column.blockStarts md))) .empty
-  have := hg k (by simp [hk])
-  simp only [ByteArray.size_empty, Nat.zero_add] at this
-  rw [this, raw_foR .i64 8 rfl (by decide)]
-  simp [hk]
+  cases e with
+  | foR md pk =>
+    simp only [Coc.decode, Coc.elems, h8]
+    obtain ⟨-, -, hg⟩ := foldl_pushBits (fun v => v) 8 (by decide)
+      ((List.range m.toNat).map (Column.foRBits md pk (Column.blockStarts md))) .empty
+    have := hg k (by simp [hk])
+    simp only [ByteArray.size_empty, Nat.zero_add] at this
+    rw [this, raw_foR .i64 8 rfl (by decide)]
+    simp [hk]
+  | pos =>
+    simp only [Coc.decode, h8]
+    obtain ⟨-, -, hg⟩ := foldl_pushBits (fun v => v) 8 (by decide) ((List.range m.toNat).map Nat.toUInt64) .empty
+    have := hg k (by simp [hk])
+    simp only [ByteArray.size_empty, Nat.zero_add] at this
+    have h64 : k < 2 ^ 64 := by
+      have := USize.toNat_lt_two_pow_numBits m
+      rcases System.Platform.numBits_eq with h | h <;> rw [h] at this <;> omega
+    rw [this]
+    simp [Enc.raw, hk, Nat.mod_eq_of_lt h64]
 
 /-- A flag word of `foRNuls` is `0` or `1`. -/
 theorem foRNuls_bit (m : USize) (e : Enc) {i : Nat} (hi : i < m.toNat) :
@@ -311,7 +322,7 @@ theorem Enc.row_ok {t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt
   obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul = .foR md pk := ⟨_, _, rfl⟩
   rw [← ho'] at hr hE
   subst hE
-  have hd := bitsAt_decode (md := md) (pk := pk) (m := 1) (k := 0) (by simp)
+  have hd := bitsAt_decode (e := .foR md pk) (m := 1) (k := 0) (by simp)
   rw [Nat.mul_zero, hr] at hd
   rw [hd]; subst hws
   have : i < (Enc.raw .i64 n e).size := by rw [hes]; exact hi
@@ -348,6 +359,29 @@ theorem kscan_null_raw {s : QAtomicType} {n : USize} {e : Enc} {r : Enc × Optio
     show (1 : UInt64) ≠ 0 by decide, and_false, if_false, Array.getElem?_eq_getElem hi₂] at hr hb
   simp only [Array.getElem_map, ← hr]
   rw [Option.some.inj hb]; split <;> decide
+
+/-- `kscan .null` of one column with no segment never refuses: no column is folded in, so each row reads only the carry
+or the seed (the column's flags), and every form holds `n` raw words at `i64`. -/
+theorem kscan_null_ok (n : USize) (e : Enc) : ∃ r, kscan .null false .i64 .u1 n none [(n, e)] = .ok r := by
+  have hraw : rawAll .i64 n e = .ok (e.raw .i64 n) := by
+    unfold rawAll; rw [if_pos]; cases e <;> simp [Enc.raw, QAtomicType.width]
+  have hf : ∀ (op : Op) (g s : Array UInt64) (l : List Nat) (o : Array UInt64),
+      ∃ r, l.foldlM (kscanRow op g s []) o = .ok r := by
+    intro op g s l
+    induction l with
+    | nil => exact fun o => ⟨o, rfl⟩
+    | cons i l ih => intro o; simpa [kscanRow, List.foldlM_cons, bind, Except.bind, pure, Except.pure] using ih _
+  obtain ⟨a, ha⟩ := hf .null (Array.replicate n.toNat 1) (foRNuls n e) (List.range n.toNat) #[]
+  obtain ⟨b, hb⟩ := hf .first (Array.replicate n.toNat 1) #[] (List.range n.toNat) #[]
+  simp [kscan, kscanRefuses, kscanCols, kscanStream, nulFillOf, hraw, chainAll_nil, segAll, Op.readsDivisor,
+    Op.nulFold, bind, Except.bind, pure, Except.pure, ha, hb, QAtomicType.width]
+
+/-- `Opt.nulMask` never refuses (`kscan_null_ok`). -/
+theorem Opt.nulMask_ne_error {t : QAtomicType} {n : USize} (x : Opt t n) (s : String) : x.nulMask ≠ .error s := by
+  obtain ⟨r, hr⟩ := kscan_null_ok n x.enc
+  unfold Opt.nulMask; split
+  · simp
+  · rename_i h; rw [hr] at h; cases h
 
 /-- **The fill of a boolean column from its own `1`s is `0` only where the column is**: `kscan .first` with `seg := m`
 and `es := [(n, m)]` carries the previous row where `m` is `0` and reads `m`'s `1` elsewhere, so a last row of `0`, or
@@ -1173,14 +1207,25 @@ end
 /-- Every row of `x` in position order, `Array.ofFn (ValsB.row x)`, as `Tab.toList` runs it: each column read once
     front to back. `ValsB.row` at an `arr` side scans all `m` payload values per row, reading `lo i` and `hi i` at
     each, which over all rows is `n * m` reads; here a row is the payload's slice `[lo i, hi i)`, the clamp
-    `ValsB.row` applies, and a sum row indexes its side's rows by the clamped position. An atom column is read through
-    `Arr.get`, the one reader, so a gate that walks compiled code stops at it. -/
+    `ValsB.row` applies, and a sum row indexes its side's rows by the clamped position. An atom column is decoded
+    whole, once, by `Coc.decode` into 8-byte words read back at `t`: the exit hands the column to Lean, the one place
+    a decode is approved (owner, RUNONLY §5.4). -/
 def Arr.rowsImpl {t : QAtomicType} {n : USize} (x : Arr t n) : Array (El t) :=
-  let s := x.enc.starts; Array.ofFn (x.getWith s)
+  let d := Kernel.Coc.decode (USize.ofNat32 8 (by decide)) x.enc n
+  Array.ofFn (n := n.toNat) fun i => t.ofBits (Column.bitsAt d (8 * i) 8)
+
+/-- Every row of `x` as `t+1`: its null flags by one `kscan .null` (`nulMask`, which never refuses:
+    `Opt.nulMask_ne_error`) read as `Arr.rowsImpl`, its words by one `Coc.decode`. -/
+def Opt.rowsImpl {t : QAtomicType} {n : USize} (x : Opt t n) : Array (Option (El t)) :=
+  match h : x.nulMask with
+  | .ok m =>
+    let fl := Arr.rowsImpl m; let d := Kernel.Coc.decode (USize.ofNat32 8 (by decide)) x.enc n
+    Array.ofFn (n := n.toNat) fun i => if fl[i]?.getD false then none else some (t.ofBits (Column.bitsAt d (8 * i) 8))
+  | .error s => absurd h (Opt.nulMask_ne_error x s)
 
 def ColB.rowsImpl : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → Array (El t)
   | false, _, _, x => Arr.rowsImpl x
-  | true, _, n, x => let s := x.enc.starts; Array.ofFn (n := n.toNat) fun i => (Opt.getWith s x i).getD default
+  | true, _, _, x => (Opt.rowsImpl x).map (·.getD default)
 
 /-- The slices `[lo i, hi i)` of the payload rows `fs`, one per cell, clamped as `Array.extract` does: the one fast
     reading of an `arr` cell and of a `fix F` cell (`sliceRows` its specification). -/
@@ -1193,7 +1238,7 @@ def sliceRowsImpl {α : Type} {o : Bool} {n : USize} (fs : Array α) (lo hi : Co
 def sumRowsOf {va vb : USize → Type} {α β : Type} {n : USize} {bd : Option QAtomicType}
     (optEl : {t : QAtomicType} → bd = some t → Option (El t) → Sum α β)
     (rx : va n → Array α) (ry : vb n → Array β) (da : α) (db : β) : SV va vb n bd → Array (Sum α β)
-  | .opt h x => let s := x.enc.starts; Array.ofFn (n := n.toNat) fun i => optEl h (x.getWith s i)
+  | .opt h x => (Opt.rowsImpl x).map (optEl h)
   | .gen _ tag x y =>
     let xs := rx x; let ys := ry y; let tags := Arr.rowsImpl tag
     Array.ofFn (n := n.toNat) fun i => if tags[i]?.getD false then .inr (ys[i]?.getD db) else .inl (xs[i]?.getD da)
@@ -1237,14 +1282,39 @@ private theorem slice_aux {α : Type} (n : Nat) (g : Fin n → α) (a b : Nat) :
         exact this
     | succ a => cases b <;> simp [Function.comp_def] <;> exact h _ _
 
+/-- The decoded word of row `i` is its raw word (`bitsAt_decode`), read back at `t` as `get` reads it. -/
 theorem Arr.rowsImpl_eq {t : QAtomicType} {n : USize} (x : Arr t n) : Arr.rowsImpl x = Array.ofFn x.get := by
-  unfold Arr.rowsImpl; exact congrArg Array.ofFn (funext (Arr.getWith_starts x))
+  refine congrArg Array.ofFn (funext fun i => ?_)
+  by_cases hg : t = .general
+  · subst hg; rfl
+  obtain ⟨a, ha, -, hga⟩ := Arr.get_raw_atom x hg i
+  rw [bitsAt_decode i.2, ha, Option.getD_some, hga, ofBits_atomOfBits]
+
+/-- `Arr.rowsImpl_eq` off the nulls, whose flags are `isNul` (`Opt.nulMask_get`), as `Opt.read_sound` splits. -/
+theorem Opt.rowsImpl_eq {t : QAtomicType} {n : USize} (x : Opt t n) : Opt.rowsImpl x = Array.ofFn x.get := by
+  unfold Opt.rowsImpl
+  split
+  · rename_i m hm
+    refine congrArg Array.ofFn (funext fun i => ?_)
+    have hfl : (Arr.rowsImpl m)[i]?.getD false = x.isNul i := by
+      rw [Arr.rowsImpl_eq]; simp [Opt.nulMask_get x hm i]
+    simp only [hfl, Opt.get_eq]
+    cases hn : x.isNul i
+    · have hb := (Opt.isNul_eq_false x i).1 hn
+      simp only [Bool.false_eq_true, if_false]
+      by_cases hg : t = .general
+      · subst hg; rfl
+      obtain ⟨a, ha, -, hga⟩ := Enc.get_raw_atom x.wf hg i hb
+      rw [bitsAt_decode i.2, ha, Option.getD_some]
+      cases t <;> first | exact absurd rfl hg | exact congrArg some (hga.trans (ofBits_atomOfBits _ hg)).symm
+    · rfl
+  · rename_i s hs; exact absurd hs (Opt.nulMask_ne_error x s)
 
 theorem ColB.rowsImpl_eq {o : Bool} {t : QAtomicType} {n : USize} (x : ColB o t n) :
     ColB.rowsImpl x = Array.ofFn (ColB.get x) := by
   cases o
   · exact Arr.rowsImpl_eq x
-  · exact congrArg Array.ofFn (funext fun i => by simp only [Opt.getWith_starts]; rfl)
+  · simp only [ColB.rowsImpl, Opt.rowsImpl_eq]; ext i <;> simp [ColB.get]
 
 /-- `sliceRowsImpl` of a payload `Array.ofFn r` is `sliceRows`'s clamp at every cell (the `arr` and the `fix F` case). -/
 theorem sliceRowsImpl_eq {α : Type} {o : Bool} {n m : USize} (r : Fin m.toNat → α) (lo hi : ColB o .i64 n) :
@@ -1267,7 +1337,7 @@ theorem sumRowsOf_eq {va vb : USize → Type} {α β : Type} {n : USize} {bd : O
     (da : α) (db : β) (hx : ∀ x, rx x = Array.ofFn (ra x)) (hy : ∀ y, ry y = Array.ofFn (rb y)) (v : SV va vb n bd) :
     sumRowsOf optEl rx ry da db v = Array.ofFn fun i => sumRowOf optEl ra rb i v := by
   cases v with
-  | opt h x => exact congrArg Array.ofFn (funext fun i => by simp only [Opt.getWith_starts]; rfl)
+  | opt h x => simp only [sumRowsOf, Opt.rowsImpl_eq]; ext i <;> simp [sumRowOf]
   | gen h tag x y =>
     simp only [sumRowsOf, sumRowOf, hx, hy, Arr.rowsImpl_eq tag]
     refine congrArg Array.ofFn (funext fun i => ?_)
