@@ -253,6 +253,19 @@ private def knulRead (fl : Array UInt64) : Option (List UInt64) :=
 -- a null in the SECOND column refuses (only the seed is read as flags)
 #guard (kscan .null false .i64 .i64 3 none [(3, kflag #[0, 0, 0]), (3, kflag #[0, 1, 0])]).toBool = false
 
+-- `noMin`: `[5 + 0, (2^63 - 1) + 1]` holds the word 2^63 at row 1; refused only when asked, and a null row passes
+example : (wordsOpt "kscan" #[5, 0x8000000000000000] .empty).toBool = false ∧
+    (List.range 2).find? (fun i => !Column.bitAt .empty i && #[5, 0x8000000000000000][i]?.getD 0 == (0x8000000000000000 : UInt64)) =
+      some 1 := by decide
+private def kmin (noMin : Bool) : Except String (Enc × Option UInt64) :=
+  kscan .add false .i64 .i64 2 none (ks 2 [wordsFoR #[5, 0x7fffffffffffffff], wordsFoR #[0, 1]]) [] [] false noMin
+#guard (match kmin true with
+  | .error e => e == "kscan: row 1 holds the word 2^63, which a nullable column reads as null"
+  | .ok _ => false)
+#guard (kmin false).toOption.map (fun r => (r.1.raw .i64 2).toList) = some [5, 0x8000000000000000]
+#guard (kscan .add false .i64 .i64 2 none (ks 2 [wordsFoR #[5, 6], wordsFoR #[0, 1]]) [] [] false true).toOption.map
+  (fun r => (r.1.raw .i64 2).toList) = some [5, 7]
+
 -- P1: `div`/`mod`/`rdiv`/`rmod` floored division across all four sign combinations, `i64::MIN / -1`, `d = ±1`, exact division
 private def p1xs : Array UInt64 := #[(-7 : Int64).toUInt64, (-7 : Int64).toUInt64, 7, 7, (-6 : Int64).toUInt64, 6,
   0x8000000000000000, 0x8000000000000000, (-5 : Int64).toUInt64, 5]
