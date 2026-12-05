@@ -1243,7 +1243,7 @@ theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray
       (Coc.blockOf B w n b x).2.2.2 = Rel.Column.widthFor
         ((Coc.blockOf B w n b x).2.1 - (Coc.blockOf B w n b x).1).toUInt64.toNat := by
     intro w x
-    refine ⟨_, rfl, List.mem_map.2 ⟨0, List.mem_range.2 hcnt, rfl⟩, ?_, ?_, ?_, rfl⟩ <;>
+    refine ⟨_, rfl, List.mem_map.2 ⟨0, List.mem_range.2 hcnt, rfl⟩, ?_, ?_, ?_, ?_⟩ <;>
       simp only [Coc.blockOf, ← Array.foldl_toList, Array.toList_map, Array.toList_range]
   obtain ⟨ks, hks, h0, e1, e2, e3, -⟩ := shape w x
   obtain ⟨ks', hks', h0', f1, f2, f3, f4⟩ := shape 8 y
@@ -1260,15 +1260,16 @@ theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray
   have bounds : ∀ k ∈ ks, (Coc.blockOf B w n b x).1 ≤ k ∧ k ≤ (Coc.blockOf B w n b x).2.1 := fun k hk => by
     rw [e1, e2, Int64.le_iff_toInt_le, Int64.le_iff_toInt_le]
     exact ⟨(Rel.Verify.foldl_min_le _ _).2 _ hk, (Rel.Verify.le_foldl_max _ _).2 _ hk⟩
-  have sound := chainSpan_sound (bounds _ mnmem).2 hs
+  have sound := chainSpan_sound (t := s)
+    (s := ⟨(Coc.blockOf B w n b x).1, (Coc.blockOf B w n b x).2.1, true, some (1, 0)⟩) (bounds _ mnmem).2 hs
   -- position `j` of the block: the output key is the chain of the input key
   have at_ : ∀ j, j < min (b * B + B) n - b * B →
       chain c (Coc.keyAt w x (b * B + j)).toUInt64 = .ok (Coc.keyAt 8 y (b * B + j)).toUInt64 :=
     fun j hj => hy _ (by omega) (by omega)
-  have inx : ∀ j, j < min (b * B + B) n - b * B → Coc.keyAt w x (b * B + j) ∈ ks := fun j hj =>
-    hks ▸ List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩
-  have iny : ∀ j, j < min (b * B + B) n - b * B → Coc.keyAt 8 y (b * B + j) ∈ ks' := fun j hj =>
-    hks' ▸ List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩
+  have inx : ∀ j, j < min (b * B + B) n - b * B → Coc.keyAt w x (b * B + j) ∈ ks := fun j hj => by
+    rw [hks]; exact List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩
+  have iny : ∀ j, j < min (b * B + B) n - b * B → Coc.keyAt 8 y (b * B + j) ∈ ks' := fun j hj => by
+    rw [hks']; exact List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩
   have range : ∀ k ∈ ks', s.lo ≤ k ∧ k ≤ s.hi := by
     intro k hk
     rw [hks'] at hk
@@ -1345,7 +1346,7 @@ theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray
       rw [next, ih (fun j h => hj j (List.mem_cons_of_mem _ h)), List.length_cons, UInt64.ofNat_add,
         show UInt64.ofNat 1 = 1 from rfl, UInt64.add_assoc m, UInt64.add_comm 1]
   have := sum (List.range (min (b * B + B) n - b * B)) (fun j h => List.mem_range.1 h) 0 0
-  rw [← hks, ← hks', ← e3, ← f3] at this
+  rw [← hks, ← hks', show C.toUInt64 * 0 + D.toUInt64 * 0 = 0 by simp, ← e3, ← f3] at this
   simpa using this
 
 end Rel.Kernel
