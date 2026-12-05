@@ -1,13 +1,12 @@
 import Rel.Kernel.Gather
+import Rel.Kernel.TestKit
 
 /-! `kgather`'s `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body (the composition), each `#guard` the
 Rust export `qlean_k_gather` (the fused form), against one literal. -/
 
 namespace Rel.Kernel.GatherTest
 open Enc
-
-/-- `k` as a `USize` whose `toNat` the kernel reduces: a literal's is `k % 2 ^ numBits`, and `numBits` is opaque. -/
-def u (k : Nat) (h : k < 4294967296 := by decide) : USize := USize.ofNat32 k h
+open TestKit (u ncol)
 
 /-- `xs` as the `foR` column the kernels answer (`wordsFoR`). -/
 def col (xs : List UInt64) : Enc := wordsFoR xs.toArray
@@ -76,10 +75,6 @@ def flat3 : Array UInt64 := (Array.range 3000).map fun i => (i * 7919 % 4096).to
   view (kgather (u 3000) .pos (u 3000) (col s.toList)) == want (gatherWords (til 3000) s) &&
   view (kgather (u 3000) (col (til 3000).toList) (u 3000) (col s.toList)) == want (gatherWords (til 3000) s) &&
   view (kgather (u 3000) (col swp.toList) (u 3000) (col s.toList)) == want (gatherWords swp s)
-
-/-- `xs` with the rows `ns` null (`1+atom`, in band), as `wordsFoR` writes it; a null row's word is never read. -/
-def ncol (xs : List UInt64) (ns : List Nat) : Enc :=
-  wordsFoR xs.toArray (Column.packIds 1 xs.length fun i => (ns.contains i).toNat)
 
 -- a null of `e` is a value: rows 0 and 2 read `e`'s null at 1, row 1 reads 5 (rq17c: before, the null read as 7)
 example : view (kgather (u 3) (col [1, 0, 1]) (u 2) (ncol [5, 0] [1])) = view (.ok (ncol [0, 5, 0] [0, 2])) := by

@@ -1,11 +1,12 @@
 import Rel.Kernel.BitRows
 import Rel.Kernel.ScatterTest
+import Rel.Kernel.TestKit
 
 /-! `kbitrows`' `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body, each `#guard` the Rust export
 `qlean_k_bitrows`, against one literal. -/
 
 namespace Rel.Kernel.BitRowsTest
-open Enc ScatterTest
+open Enc ScatterTest TestKit
 
 /-- `bs` as a `u1` `foR` the way `kbitrows` writes one: `Coc.encodeAt lgEnc 1 _ false`, a mixed block its bitmap. -/
 def enc1 (bs : List Bool) : Enc :=

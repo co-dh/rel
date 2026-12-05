@@ -1,17 +1,11 @@
 import Rel.Kernel.Seen
+import Rel.Kernel.TestKit
 
 /-! `kscatter`'s `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body, each `#guard` the Rust export
 `qlean_k_scatter`, against one literal. -/
 
 namespace Rel.Kernel.ScatterTest
-open Enc
-
-/-- `k` as a `USize` whose `toNat` the kernel reduces: a literal's is `k % 2 ^ numBits`, and `numBits` is opaque. -/
-def u (k : Nat) (h : k < 4294967296 := by decide) : USize := USize.ofNat32 k h
-
-/-- `xs` as a `foR` column, `Coc.encode` at 8 bytes. -/
-def col (xs : List UInt64) : Enc :=
-  Coc.encode (u 8) (xs.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
+open Enc TestKit
 
 /-- An answer as its error, or its metadata and pack bytes. -/
 def view : Except String Enc → String ⊕ (List UInt8 × List UInt8)
@@ -121,10 +115,6 @@ def lastABB : Except String Enc := do
   kscatter .last (u 3) g .pos (u 2) 0
 example : view lastABB = enc8 [0, 2] := by decide +kernel
 #guard view lastABB == enc8 [0, 2]
-
-/-- `xs` with the rows `ns` null (`1+atom`, in band), as `wordsFoR` writes it; a null row's word is never read. -/
-def ncol (xs : List UInt64) (ns : List Nat) : Enc :=
-  wordsFoR xs.toArray (Column.packIds 1 xs.length fun i => (ns.contains i).toNat)
 
 -- under `.last` a null moves as a value: cell 2 keeps row 2's null, cell 0 row 1's 11, cells 1 and 3 the fill
 example : view (kscatter .last (u 3) (col [2, 0, 2]) (ncol [10, 11, 0] [2]) (u 4) 7) = view (.ok (ncol [11, 7, 0, 7] [2])) := by

@@ -1,13 +1,12 @@
 import Rel.Kernel.Seen
+import Rel.Kernel.TestKit
 
 /-! `kseen`'s `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body, each `#guard` the Rust export
 `qlean_k_seen`, against one literal. -/
 
 namespace Rel.Kernel.SeenTest
 open Enc
-
-/-- `k` as a `USize` whose `toNat` the kernel reduces: a literal's is `k % 2 ^ numBits`, and `numBits` is opaque. -/
-def u (k : Nat) (h : k < 4294967296 := by decide) : USize := USize.ofNat32 k h
+open TestKit (u)
 
 /-- `xs` as an `i64` key column in the `foR` the kernels answer (`wordsFoR`). -/
 def col (xs : List UInt64) : AscKey × Enc := (.atom .i64, wordsFoR xs.toArray)

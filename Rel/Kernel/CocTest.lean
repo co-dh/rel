@@ -1,5 +1,6 @@
 import Rel.Kernel.Scatter
 import Rel.Kernel.Search
+import Rel.Kernel.TestKit
 
 /-! `Coc.encode`'s `decide`-beside-`#guard` pairs on the exact bytes: each `example` evaluates the Lean body, each
 `#guard` the Rust export, against one literal. The blocks include a high and a low outlier, which the width spans;
@@ -7,13 +8,7 @@ then patched and framed columns, given as bytes because only a nullable block wr
 readers `qlean_coc_decode`, `qlean_coc_over` and `qlean_k_scatter`. -/
 
 namespace Rel.Kernel.CocTest
-open Enc
-
-/-- `k` as a `USize` whose `toNat` the kernel reduces: a literal's is `k % 2 ^ numBits`, and `numBits` is opaque. -/
-def u (k : Nat) (h : k < 4294967296 := by decide) : USize := USize.ofNat32 k h
-
-/-- `xs` as 8-byte elements. -/
-def dense (xs : List UInt64) : ByteArray := xs.foldl (init := .empty) fun acc w => Column.pushBits acc w 8
+open Enc TestKit
 
 /-- A `foR` column's two fields, metadata and pack; empty for `pos`, which no `Coc.encode` answers. -/
 def mp : Enc → ByteArray × ByteArray
@@ -144,9 +139,6 @@ example : readW [0, 1, 0, 0] [2] = (1, true, [some 0, some 1, none, some 0]) := 
 -- no null: the unpatched column, here the same bytes as `encode`'s
 example : encN [11, 7, 12, 7] [] = enc [11, 7, 12, 7] := by decide +kernel
 #guard encN [11, 7, 12, 7] [] == enc [11, 7, 12, 7]
-
-/-- `xs` as a `foR` column. -/
-def col (xs : List UInt64) : Enc := Coc.encode (u 8) (dense xs)
 
 /-- A `kscatter` answer as its metadata and pack bytes. -/
 def view : Except String Enc → String ⊕ (List UInt8 × List UInt8)

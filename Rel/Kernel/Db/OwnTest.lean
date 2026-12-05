@@ -1,5 +1,6 @@
 import Rel.Kernel.Db.Own
 import Rel.Kernel.Coc
+import Rel.Kernel.TestKit
 
 /-! `ownHead`, `ownMap` and `ownWriteOne` beside their bodies, as `decide` beside `#guard` for a pure kernel: every file
 is read twice, by the extern (which maps it) and by the body (`ownParse` of its bytes, then `ownHeadOf` or `ownCol`). A
@@ -10,9 +11,7 @@ answers. -/
 
 namespace Rel.Db.OwnTest
 open Rel
-
-/-- `xs` as 8-byte elements. -/
-def dense (xs : List UInt64) : ByteArray := xs.foldl (init := .empty) fun acc w => Column.pushBits acc w 8
+open Rel.Kernel.TestKit (dense)
 
 /-- An `IO` answer of `ownHead` as text: `ok`, the side and the count, or the error. -/
 def say (r : Except IO.Error (Option QAtomicType × USize)) : String :=

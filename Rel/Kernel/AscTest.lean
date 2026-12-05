@@ -1,13 +1,12 @@
 import Rel.Kernel.Asc
+import Rel.Kernel.TestKit
 
 /-! `kasc`'s `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body, each `#guard` the Rust export
 `qlean_k_asc`, against one literal. -/
 
 namespace Rel.Kernel.AscTest
 open Enc
-
-/-- `k` as a `USize` whose `toNat` the kernel reduces: a literal's is `k % 2 ^ numBits`, and `numBits` is opaque. -/
-def u (k : Nat) (h : k < 4294967296 := by decide) : USize := USize.ofNat32 k h
+open TestKit (u ncol)
 
 /-- `xs` as a `foR` column of 8-byte elements at blocks of `2 ^ 6`, the least block the layout takes. -/
 def col (xs : List UInt64) : Enc :=
@@ -172,10 +171,6 @@ def spans : List (AscKey × Enc) :=
       [(.atom .i64, wcol 3000 fun i => if i % 211 = 0 then (2 ^ 62 + i).toUInt64 else (i * 7919 % 3).toUInt64)],
     wcol 3000 fun i => (i * 7919 % 200).toUInt64)]
 #guard pview (u 3000) (kasc (u 3000) spans) == grade 3000 spans
-
-/-- `xs` with the rows `ns` null (`1+atom`, in band), as `wordsFoR` writes it; a null row's word is never read. -/
-def ncol (xs : List UInt64) (ns : List Nat) : Enc :=
-  wordsFoR xs.toArray (Column.packIds 1 xs.length fun i => (ns.contains i).toNat)
 
 /-- An answer as its error, or each column's and the permutation's metadata and pack bytes, through `.data.toList`, a
 projection: `ByteArray.toList` is well-founded recursion the kernel unfolds a byte at a time. -/
