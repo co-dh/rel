@@ -104,16 +104,6 @@ def toList (x : Arr t n) : List (El t) := List.ofFn x.get
 def Holds (x : Arr t n) (i : Int64) (y : El t) : Prop := ∃ j : Fin n.toNat, Int64.ofNat j = i ∧ x.get j = y
 
 
-/-- A payload as an `Arr`, the one way in: `Enc.WF` is decided (`Enc.wf?`), never assumed; `what` names the producer
-    in the error. -/
-@[run_legacy]
-def of (t : QAtomicType) (n : USize) (e : Enc) (what : String) : Except String (Arr t n) :=
-  match Enc.wf? t n e with
-  | some ⟨h⟩ =>
-    if hN : Kernel.hasNul e = false then .ok ⟨e, h, hN⟩
-    else .error s!"{what}: a column holding a null, and its type has none"
-  | none => .error s!"{what}: a payload that is not {n} well-formed elements of {repr t} (`Enc.wf?` refuses its blocks)"
-
 end Arr
 
 /-- A nullable column of `n` elements of `t`: the side `1+t` (`Obj.opt (.atom t)`) as ONE column (design card
