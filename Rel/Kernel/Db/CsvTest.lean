@@ -28,7 +28,7 @@ def check (name : String) (cols : CsvCols) (s : String) (err : Option String := 
   match x, y, err with
   | .error e, .error f, some w =>
     unless toString e == f ∧ f == s!"{p}: {w}" do throw (IO.userError s!"{name}: refused as '{e}' and '{f}', not '{w}'")
-  | .ok (n, es), .ok (m, fs), none =>
+  | .ok (n, ⟨es, _⟩), .ok (m, fs), none =>
     unless n.toNat == m ∧ es.map key == fs.map key do throw (IO.userError s!"{name}: the extern and the body read apart")
     let q := s!"{dir}/{name}.out.csv"
     csvWrite q cols (UInt8.ofNat 44) n es
