@@ -15,12 +15,11 @@ open  Rel.Kernel Rel.Verify
 /-- **EXPAND** (`doc/finished/rel-kernels.md`) of the `K` widths `w`: `T` output rows, each row's group `G` and its offset `u`
 in the group. A prefix sum `P` places the groups (`o = P - w`), `kscatter (.max)` of each group id at its offset,
 filled forward by `colPrefix (.max)`, the spare cell `T` cut off by `kgather`; `u = pos - o[G]`. The one scalar read
-is the count `T` (`lastCount`). -/
+is the count `T` (`colPrefixN`: the fold result of the prefix sum's `kscan`). -/
 def expand (K : USize) (w : Enc) : Except String (USize × Enc × Enc) := do
-  match hP : colPrefix .add K w with
+  match hP : colPrefixN .add K w with
   | .error s => throw s
-  | .ok P =>
-    let T ← lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2
+  | .ok (P, T) =>
     if USize.size ≤ T + 1 then throw s!"expand: {T} output rows past USize"
     let T := T.toUSize
     expandNote s!"the {K} groups of a composition (expand)" T.toNat fun _ => do
@@ -60,28 +59,22 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
     let z ← colConst n 0
     let s ← colMap .max n lo.enc z
     let w ← colMap .sub n (← colMap .max n hi.enc z) s
-    match hP : colPrefix .add n w with
-    | .error err => throw err
-    | .ok P =>
-      if 0 < m.toNat ∧ k * (← lastCount n P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2) ≤ m.toNat then do
-        let (T, G, u) ← expand n w
-        let ⟨T', lo', hi', f'⟩ ← Vals.cells n w (← ValsB.pack k (← ValsB.gather T (← colMap .add T (← kgather T G n s) u) f))
-        let big ← colMap .max n lo.enc lo.enc .i64 .i64 [] [(.and, 0), (.or, 0x7fffffffffffffff)]
-        pure ⟨T', ← Opt.maskWith big lo', ← Opt.maskWith big hi', f'⟩
-      else pure ⟨m, lo, hi, ← ValsB.pack k f⟩
+    if 0 < m.toNat ∧ k * (← colTotal .add n w) ≤ m.toNat then do
+      let (T, G, u) ← expand n w
+      let ⟨T', lo', hi', f'⟩ ← Vals.cells n w (← ValsB.pack k (← ValsB.gather T (← colMap .add T (← kgather T G n s) u) f))
+      let big ← colMap .max n lo.enc lo.enc .i64 .i64 [] [(.and, 0), (.or, 0x7fffffffffffffff)]
+      pure ⟨T', ← Opt.maskWith big lo', ← Opt.maskWith big hi', f'⟩
+    else pure ⟨m, lo, hi, ← ValsB.pack k f⟩
   | false, .arr _, n, ⟨m, lo, hi, f⟩
   | false, .set _, n, ⟨m, lo, hi, f⟩
   | false, .nonEmpty _, n, ⟨m, lo, hi, f⟩ => do
     -- the bounds, widths, their prefix sums and the positions `lo + u` are read signed: each below `n * m + n + m`
     if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"pack: {n} cells over {m} elements past 2^63"
     let w ← colMap .sub n hi.enc lo.enc
-    match hP : colPrefix .add n w with
-    | .error err => throw err
-    | .ok P =>
-      if 0 < m.toNat ∧ k * (← lastCount n P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2) ≤ m.toNat then do
-        let (T, G, u) ← expand n w
-        Vals.cells n w (← ValsB.pack k (← ValsB.gather T (← colMap .add T (← kgather T G n lo.enc) u) f))
-      else pure ⟨m, lo, hi, ← ValsB.pack k f⟩
+    if 0 < m.toNat ∧ k * (← colTotal .add n w) ≤ m.toNat then do
+      let (T, G, u) ← expand n w
+      Vals.cells n w (← ValsB.pack k (← ValsB.gather T (← colMap .add T (← kgather T G n lo.enc) u) f))
+    else pure ⟨m, lo, hi, ← ValsB.pack k f⟩
   | _, .sum _ _, _, s => match s.view with
     | .opt .. => pure s
     | .gen h tag x y => do pure (ValsB.ofGen h tag (← ValsB.pack k x) (← ValsB.pack k y))
