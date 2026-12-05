@@ -1,5 +1,4 @@
 import Rel.Programs.Prelude
-import Rel.Run.Lang.EmitC
 
 /-! Stage 1 of `doc/dataframe-design.zh.typ` (§6): a two-column frame filtered, grouped by its key and summed per
     group, in the design's position form (§1.2, §2, §3.1), positions `P` standing for `N` below `m = 8`.
@@ -10,7 +9,7 @@ import Rel.Run.Lang.EmitC
 namespace Rel.Lang.TestFrame
 
 -- F10: the list form's `groups(k)` through `strₗ`, which the language does not have
-/-- error: line 21, col 36: unknown name 'str' -/
+/-- error: line 20, col 36: unknown name 'str' -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program frameSpec where

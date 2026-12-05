@@ -30,8 +30,7 @@ mod rt;
 mod c;
 /// cbindgen:ignore
 mod ffi;
-// `pub`: `crate/rt` includes this file by path and uses items no export here reaches, so dead-code analysis of
-// this crate alone must not prune it
+// `pub`: the Lean runtime items of `lean` are not all reached by an export, so dead-code analysis must not prune them
 pub mod lean;
 mod os;
 /// The Lean externs, one file per C file they replace. Not under `cargo test`: they call the Lean runtime, which only

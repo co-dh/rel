@@ -9,13 +9,12 @@ holds the design history.
   the plain Lean the run path reads (`Op`, `Need`, `Db/Own`, `Dep/*`, `Eval/Val`, …). `Rel/KernelSpec/` — their lemmas.
 - `Rel/Run/` — what `rel_program` runs at elaboration time: the expander, `Tm.gen` (`Lang/TmGen.lean`) and the code it
   emits (`GenK.*`). A program definition's value is `Except String (Tab A B)`.
-- `Rel/` (the rest) — `Rep*` laws and checks, `KernelWF/Read`, `HyloSpec`, `Lang` (denotation, plan, C emitter),
+- `Rel/` (the rest) — `Rep*` laws and checks, `KernelWF/Read`, `HyloSpec`, `Lang` (denotation),
   `Programs` (the `.rel` programs), tests.
-- `crate/` — the Rust crate `relk`; `crate/rt/` — the Lean runtime a native program links instead of `libleanshared`.
+- `crate/` — the Rust crate `relk`.
 - Lake libraries: `RelCore`, `RelKernel` (precompiled; `*Test*` modules excluded so a test edit relinks nothing),
   `RelRun` (precompiled), `Rel` (the rest, read from the directory), `RelGate` (`test/TestCompile.lean`, built by
-  `make compile-diff`). `extern_lib relk` runs `crate/build.sh`; `lean_exe relc` prints a plan as C; `target rel-native`
-  links it with `librelk.a` and `qrt.o`.
+  `make compile-diff`). `extern_lib relk` runs `crate/build.sh`.
 
 ## What RelRep is
 - A relation is a pair of typed arrays of one length, `Rel k v = {n, key : Arr k n, val : Arr v n}`; an `Arr` is a
@@ -85,7 +84,6 @@ holds the design history.
 ## Build and gates
 - Build under the cap, naming targets: `CAP_MEM_MB=20000 /home/dh/.local/bin/cap lake build RelCore RelKernel RelRun
   Rel` — green means every `#guard`/`decide` pair, 0 `error`, 0 `sorryAx`. A worktree builds only what it edited.
-- `make check` is the phase gate (build, compile-diff, crate-test, syms, native, ldd, index-complete, axioms, noreduce,
+- `make check` is the phase gate (build, compile-diff, crate-test, syms, index-complete, axioms, noreduce,
   panic, externs), run once in main before a phase merges, never per worktree.
-- `sh crate/build.sh syms`: `crate/` alone defines exactly the `qlean_*` of `RELK.txt`. `rel-native` run in a directory
-  with an empty `out/` writes `out/key`, `out/val` equal to `lake exe relc plan DIR`.
+- `sh crate/build.sh syms`: `crate/` alone defines exactly the `qlean_*` of `RELK.txt`.

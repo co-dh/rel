@@ -53,8 +53,7 @@ pub const CLOSURE_MAX_ARGS: usize = 16;
 /// `LEAN_MAX_SMALL_NAT`: the largest `Nat` a scalar holds
 pub const MAX_SMALL_NAT: usize = 0x7FFF_FFFF_FFFF_FFFF; // SIZE_MAX >> 1 on the 64-bit target, c/abi.c asserts
 
-// The out-of-line runtime: rust/rt defines each for a program linked without Lean, and the Rel gate checks that every
-// `lean_*`/`mi_*` name this object leaves undefined is one qrt.o defines. A module so cbindgen skips the declarations.
+// The out-of-line runtime (the `lean_*` the object links against). A module so cbindgen skips the declarations.
 /// cbindgen:ignore
 mod sys {
     use super::{ExternalClass, Object};

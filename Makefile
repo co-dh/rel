@@ -21,9 +21,7 @@ CONF     = h=$$(find $(CURDIR)/Rel -name '*.lean' | sort | sha256sum | cut -c1-6
 DB      := $(CURDIR)/.lake/build/refactor-index.db
 T       := /data/tmp/rel-gates/$(notdir $(CURDIR))
 GATES   := $(CURDIR)/.lake/build/bin/gates
-RELC    := $(CURDIR)/.lake/build/bin/relc
 RELKA   := $(CURDIR)/.lake/build/lib/librelk.a
-QRT     := $(CURDIR)/.lake/build/native/cargo/qrt.o
 SQL     := sqlite3 -readonly $(DB)
 # prints the gate's wall time when it ends, pass or fail
 GATE     = SECONDS=0; trap 'echo "[$@] $$SECONDS s, exit $$?"' EXIT; mkdir -p $(T); $(CONF)
@@ -33,8 +31,8 @@ UNCHANGED = h=$$( { $(2); } | sha256sum | cut -c1-64); if [ -f $(T)/$(1).pass ] 
 PASSED    = echo "$$h" > $(T)/$(1).pass
 
 # cheapest first: compile-diff takes minutes, so a gate that fails in seconds is reported before it starts
-GATES_LIST := build pc9-time allcov crate-test syms tags native native-all ldd index-complete axioms noreduce panic bang pointfree decode listban kernel-tested externs compile-diff
-.PHONY: check main-only nogmp bench indexpanic-allow bang-allow pointfree-allow decode-allow listban-allow kernel-tested-allow native-all-allow $(GATES_LIST)
+GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree decode listban kernel-tested externs compile-diff
+.PHONY: check main-only bench indexpanic-allow bang-allow pointfree-allow decode-allow listban-allow kernel-tested-allow $(GATES_LIST)
 check: main-only $(GATES_LIST)
 	$(GATE)
 	echo "make check: every gate passed"
@@ -52,7 +50,7 @@ main-only:
 # the compile: every #guard and decide pair, 0 error, 0 sorryAx
 build: main-only
 	$(GATE)
-	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build RelCore RelKernel RelRun Rel rel-native
+	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build RelCore RelKernel RelRun Rel
 
 # Rel/Lang/AllPrograms.lean imports every module of Rel/ that defines a rel_program. It reads the oleans of the modules
 # that list does not import, so it runs after `build`, never as a library module (lake does not know those reads).
@@ -104,62 +102,6 @@ tags:
 	$(LAKE) build Rel.Kernel.Value gates
 	$(LAKE) env $(GATES) tags Rel.Kernel.Value > $(T)/tag.rs
 	cmp $(T)/tag.rs $(CURDIR)/crate/src/tag.rs || { echo "tags: crate/src/tag.rs differs from Lean's Enc; regenerate: $(LAKE) env $(GATES) tags Rel.Kernel.Value > crate/src/tag.rs" >&2; diff $(T)/tag.rs $(CURDIR)/crate/src/tag.rs >&2; exit 1; }
-
-# Each program of test/native/progs.txt (`NATIVES`, default all; `make native NATIVES=rel-native` leaves out the rest):
-# its out/ from the native executable equals the out/ `relc plan` writes from Lean (`Plan.exec`, the same plan) and the
-# out/ `relc run` writes from the program's Lean meaning: the same entries, and each file byte for byte. The obligations
-# are the Lean sides' files, so a file the native run left out fails.
-NAT     := $(T)/native
-PROGS   := $(CURDIR)/test/native/progs.txt
-NATIVES ?= $(shell grep -v '^\#' $(PROGS) | awk '{ print $$1 }')
-native:
-	$(GATE)
-	$(LAKE) build relc
-	REL_NATIVE='$(NATIVES)' $(LAKE) build rel-native
-	rm -rf $(NAT); mkdir -p $(NAT)
-	grep -v '^#' $(PROGS) > $(NAT)/progs
-	while read -r name mod plan run inp out; do
-	  case " $(NATIVES) " in *" $$name "*) ;; *) continue ;; esac
-	  d=$(NAT)/$$name; mkdir -p $$d/lean $$d/native $$d/run
-	  # the inputs, read relative to each run's directory: a program's own writer, or the files of test/native/in
-	  for s in lean native run; do
-	    if [ "$$inp" = - ]; then cp -r $(CURDIR)/test/native/in $$d/$$s/; else (cd $$d/$$s; $(LAKE) env $(RELC) run $$mod $$inp); fi
-	  done
-	  if [ "$$plan" = - ]; then pargs=; else pargs="$$mod $$plan"; fi
-	  # `lake env`, not `lake exe`: relc is built above, and `planIO` imports the modules from the LEAN_PATH it sets
-	  $(LAKE) env $(RELC) plan $$d/lean $$pargs
-	  (cd $$d/native; $(CURDIR)/.lake/build/native/$$name)
-	  # the Lean meaning of the program (`run`, not the plan), whose out/ the native one must hold byte for byte
-	  (cd $$d/run; $(LAKE) env $(RELC) run $$mod $$run)
-	  find $$d/run/$$out -mindepth 1 -printf '%y %P\n' | sort > $$d/run.entries
-	  test -s $$d/run.entries || { echo "native $$name: relc run wrote nothing under $$d/run/$$out; it is written by: $(LAKE) env $(RELC) run $$mod $$run, run in $$d/run" >&2; exit 1; }
-	  test -d $$d/lean/$$out || { echo "native $$name: no $$d/lean/$$out; it is written by: $(LAKE) env $(RELC) plan $$d/lean $$pargs" >&2; exit 1; }
-	  test -d $$d/native/$$out || { echo "native $$name: no $$d/native/$$out; it is written by: $(CURDIR)/.lake/build/native/$$name, run in $$d/native" >&2; exit 1; }
-	  find $$d/lean/$$out -mindepth 1 -printf '%y %P\n' | sort > $$d/lean.entries
-	  find $$d/native/$$out -mindepth 1 -printf '%y %P\n' | sort > $$d/native.entries
-	  test -s $$d/lean.entries || { echo "native $$name: relc plan wrote nothing under $$d/lean/$$out" >&2; exit 1; }
-	  cmp $$d/lean.entries $$d/native.entries || { echo "native $$name: the entries of out/ differ (< lean, > native):" >&2; comm -3 $$d/lean.entries $$d/native.entries >&2; exit 1; }
-	  find $$d/lean/$$out -type f -printf '%P\n' | sort | xargs -I{} cmp $$d/lean/$$out/{} $$d/native/$$out/{}
-	  comm -23 $$d/run.entries $$d/native.entries > $$d/run.missing
-	  if [ -s $$d/run.missing ]; then echo "native $$name: entries relc run wrote and the native run did not:" >&2; cat $$d/run.missing >&2; exit 1; fi
-	  find $$d/run/$$out -type f -printf '%P\n' | sort | xargs -I{} cmp $$d/run/$$out/{} $$d/native/$$out/{}
-	  # the gate plan's own Lean value of each term it outputs (`relc lean`, `writeRel`), not the plan: comparing the plan
-	  # only with itself let a converse that skipped `canon` pass; each file the Lean value writes, the native run writes alike
-	  if [ "$$plan" = - ]; then
-	    mkdir -p $$d/sem/out
-	    $(LAKE) env $(RELC) lean $$d/sem
-	    find $$d/sem/out -type f -printf '%P\n' | sort > $$d/sem.files
-	    test -s $$d/sem.files || { echo "native $$name: relc lean wrote nothing under $$d/sem/out" >&2; exit 1; }
-	    xargs -I{} cmp $$d/sem/out/{} $$d/native/$$out/{} < $$d/sem.files
-	  fi
-	done < $(NAT)/progs
-
-# every native executable needs libc, libm and libpthread only (plus the loader and the vdso)
-ldd: native
-	$(GATE)
-	grep -v '^#' $(PROGS) | awk '{ print $$1 }' | grep -xF -f <(printf '%s\n' $(NATIVES)) | while read -r name; do
-	  ldd $(CURDIR)/.lake/build/native/$$name | awk '$$1 !~ /^(linux-vdso\.so|\/lib64\/ld-linux|libc\.so|libm\.so|libpthread\.so)/ { print "ldd '$$name': unexpected " $$0; bad = 1 } END { exit bad }'
-	done
 
 # the index is read from built modules and refuses a stale one, so it needs exactly the library targets built
 index:
@@ -255,7 +197,7 @@ endef
 # an @[extern] declaration's Lean body is a specification, never compiled, so it is not walked
 define listban_NOW
 $(LAKE) build gates
-$(LAKE) query RelKernel:modules RelRun:modules Rel:modules | tr ' ' '\n' | grep -E '^Rel\.(Run|Kernel|Lang\.GenK)' | grep -v 'Test\|Rel.Run.Lang.EmitC' | xargs $(LAKE) env $(GATES) listban 2> $(T)/listban.chains | sort -u > $(T)/listban.txt
+$(LAKE) query RelKernel:modules RelRun:modules Rel:modules | tr ' ' '\n' | grep -E '^Rel\.(Run|Kernel|Lang\.GenK)' | grep -v 'Test' | xargs $(LAKE) env $(GATES) listban 2> $(T)/listban.chains | sort -u > $(T)/listban.txt
 endef
 
 bang: index
@@ -283,60 +225,18 @@ kernel-tested: index
 	$(kernel-tested_NOW)
 	$(call ALLOWED,kernel-tested)
 
-# which registered definitions run natively: each closed definition of every program of Rel.Lang.AllPrograms is planned and
-# its plan's writes compared with its Lean value (test/NativeAll.lean), one line `program def: first line of the error` per
-# failure (a plan that refuses, a difference, a kernel crash, a timeout), against native-all-allow.txt. The run takes the
-# precompiled libraries of .lake/build/lib for its child processes (one per core, up to 16, sharing the work through the claim
-# directory $(T)/native-all.claims), one of which a kernel panic kills; the exit status and
-# the stderr line of a child stay in $(T)/native-all.err
-define native-all_NOW
-$(LAKE) build Rel.Lang.AllPrograms RelKernel RelRun
-NATIVE_ALL_CLAIMS=$(T)/native-all.claims NATIVE_ALL_LIB=$(CURDIR)/.lake/build/lib CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) env lean $(CURDIR)/test/NativeAll.lean > $(T)/native-all.raw 2> $(T)/native-all.err
-sed '/^cap: /d' $(T)/native-all.raw | sort -u > $(T)/native-all.txt
-cat $(T)/native-all.err
-echo "native-all: $$(wc -l < $(T)/native-all.txt) closed definitions do not run natively"
-endef
-
-native-all: main-only index
-	$(GATE)
-	$(native-all_NOW)
-	$(call ALLOWED,native-all)
-
-native-all-allow: main-only
-
 # regenerate an allowlist from what violates today; read the diff before committing it
-bang-allow pointfree-allow decode-allow listban-allow kernel-tested-allow native-all-allow: %-allow: index
+bang-allow pointfree-allow decode-allow listban-allow kernel-tested-allow: %-allow: index
 	$(GATE)
 	$($*_NOW)
 	cp $(T)/$*.txt $*-allow.txt
 
-# no GMP from this package's code: every *Test* module under Rel/ is elaborated with test/nogmp/nogmp.c preloaded,
-# which aborts on a GMP allocation whose stack holds a frame of a shared library under .lake/build/lib (a precompiled
-# module), except in a module initializer (a closed term computed once at load, listed); Lean's own GMP use (elaborator,
-# kernel, interpreter) is only counted. Every test module elaborates the package, so this runs in the main checkout.
-# The native program links no GMP at all (crate/rt aborts in lean_big_usize_to_nat), so its run is `native`
-NOGMP   := $(CURDIR)/.lake/build/nogmp/libnogmp.so
-# `make nogmp NOGMP_MODE=log` lists every site with its count instead of stopping at the first
-NOGMP_MODE ?= abort
-$(NOGMP): $(CURDIR)/test/nogmp/nogmp.c
-	mkdir -p $(dir $@)
-	cc -O2 -Wall -Werror -shared -fPIC -o $@ $< -ldl -lpthread
-nogmp: main-only $(NOGMP) native
-	$(GATE)
-	grep -v "^#" $(PROGS) | awk "{ print \$$1 }" | grep -xF -f <(printf "%s\n" $(NATIVES)) | sed "s,^,$(CURDIR)/.lake/build/native/," | xargs nm > $(T)/nogmp.nm
-	if grep ' __gmp' $(T)/nogmp.nm >&2; then echo "nogmp: a native executable links GMP (above)" >&2; exit 1; fi
-	find $(CURDIR)/Rel -path "*Test*" -name "*.lean" | sort > $(T)/nogmp.tests
-	test -s $(T)/nogmp.tests || { echo "nogmp: no *Test* module under $(CURDIR)/Rel" >&2; exit 1; }
-	xargs -I{} env REL_NOGMP=$(NOGMP_MODE) REL_NOGMP_OURS=$(CURDIR)/.lake/build/lib LD_PRELOAD=$(NOGMP) \
-	  CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) lean {} < $(T)/nogmp.tests
-
-# every @[extern] name declared in RelKernel is defined in what a native program links: librelk.a (the kernels) or
-# qrt.o (the Lean runtime symbols crate/rt provides, e.g. lean_array_push)
+# every @[extern] name declared in RelKernel is defined in librelk.a (the kernels)
 externs:
 	$(GATE)
-	$(LAKE) build RelKernel gates rel-native
+	$(LAKE) build RelKernel gates
 	$(LAKE) query RelKernel:modules | xargs $(LAKE) env $(GATES) externs > $(T)/extern.tsv
 	cut -f1 $(T)/extern.tsv | sort -u > $(T)/extern.names
-	nm -g --defined-only --format=just-symbols $(RELKA) $(QRT) | sort -u > $(T)/relk.defined
+	nm -g --defined-only --format=just-symbols $(RELKA) | sort -u > $(T)/relk.defined
 	comm -23 $(T)/extern.names $(T)/relk.defined > $(T)/extern.missing
-	if [ -s $(T)/extern.missing ]; then echo "extern names with no definition in $(RELKA) or $(QRT):"; grep -F -f $(T)/extern.missing $(T)/extern.tsv; exit 1; fi
+	if [ -s $(T)/extern.missing ]; then echo "extern names with no definition in $(RELKA):"; grep -F -f $(T)/extern.missing $(T)/extern.tsv; exit 1; fi

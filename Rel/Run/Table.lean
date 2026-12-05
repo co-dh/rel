@@ -1,6 +1,10 @@
 module
 
-public import Rel.Run.Lang.Plan
+public import Rel.Kernel.Db.Own
+public import Rel.Kernel.Gather
+public import Rel.Kernel.Scan
+public import Rel.Kernel.Seen
+public import Rel.Run.Lang.Tm
 public import Rel.Run.Lang.Schema
 public import Rel.Run.Lang.Elab
 public import Rel.Kernel.Db.ObjectFile
@@ -37,10 +41,48 @@ are in `Rel.Lang.Table`. -/
 
 namespace Rel.Lang.Table
 
-open Rel Rel.Lang.Plan
+open Rel
 
 /-- The file of the column `q` in the table directory `dir`. -/
 def file (dir q : String) : String := (System.FilePath.mk dir / q).toString
+
+/-- One column of a side (`cols`): a side of `1`'s count, or an atom column with its type and length. -/
+abbrev SideCol := USize ⊕ (t : QAtomicType) × (k : USize) × Opt t k
+
+/-- An atom column at ownership `o` as a nullable one: `Opt.ofArr` where every row is owned, itself where it is `Opt`. -/
+def ColB.toOpt : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → Opt t n
+  | false, _, _, x => Opt.ofArr x
+  | true, _, _, x => x
+
+/-- A side's atom columns, each with its path in the side: `""` an atom; `.1`/`.2` a product's; `.lo`/`.hi`/`.e`
+    an array's bounds and payload; `.tag`/`.l`/`.r` a sum's tags and two summand columns, a band sum
+    (`Obj.band`) its one nullable column at the side's own path. A side of `1`
+    is `.inl` its count: it has a file like any side (`Db.ownNParts` kind 5), holding the count and no part. -/
+def cols : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → String → List (String × SideCol)
+  | _, .atom _, _, x, p => [(p, .inr ⟨_, _, ColB.toOpt x⟩)]
+  | _, .prod a b, _, x, p => cols a x.1 (p ++ ".1") ++ cols b x.2 (p ++ ".2")
+  | _, .arr b, _, ⟨_, lo, hi, f⟩, p =>
+    [(p ++ ".lo", .inr ⟨_, _, ColB.toOpt lo⟩), (p ++ ".hi", .inr ⟨_, _, ColB.toOpt hi⟩)] ++ cols b f (p ++ ".e")
+  | _, .sum a b, _, s, p => match s.view with
+    | .opt _ x => [(p, .inr ⟨_, _, x⟩)]
+    | .gen _ tag x y => [(p ++ ".tag", .inr ⟨_, _, Opt.ofArr tag⟩)] ++ cols a x (p ++ ".l") ++ cols b y (p ++ ".r")
+  | _, .one, n, _, p => [(p, .inl n)]
+  -- no column until FIXF-7 (`ValsB` of `fix F` is `Unit`); `Gather`/`Canon` already refuse such a side
+  | _, .fix _, _, _, _ => []
+  -- a set is stored as its ascending array: the columns of `arr b`
+  | _, .set b, _, ⟨_, lo, hi, f⟩, p =>
+    [(p ++ ".lo", .inr ⟨_, _, ColB.toOpt lo⟩), (p ++ ".hi", .inr ⟨_, _, ColB.toOpt hi⟩)] ++ cols b f (p ++ ".e")
+  | _, .nonEmpty b, _, ⟨_, lo, hi, f⟩, p =>
+    [(p ++ ".lo", .inr ⟨_, _, ColB.toOpt lo⟩), (p ++ ".hi", .inr ⟨_, _, ColB.toOpt hi⟩)] ++ cols b f (p ++ ".e")
+
+/-- `Db.ownNParts`'s kind of a side of `1`: the header's count, no part. -/
+def oneKind : UInt8 := 5
+
+/-- A `cols` entry as qlean's column writer takes it (`Db.ownFile`): `code`, `kind`, `count`,
+    `parts`; a side of `1` is kind `oneKind`, its count and no part; `none` for positions, which have no file. -/
+def ownFile (p : String) : SideCol → Except String (Option Db.OwnFile)
+  | .inl n => pure (some { code := 0, kind := oneKind, count := n, parts := #[] })
+  | .inr ⟨t, k, x⟩ => (Db.ownFile t k x.enc).mapError fun e => s!"column `{p}`: {e}"
 
 /-- The columns of the side `x` (`cols` under the prefix `p`) to `file dir <path>` as they are, whatever the cells: a
     positions column has no file. A test of the reader writes a malformed side through it. -/

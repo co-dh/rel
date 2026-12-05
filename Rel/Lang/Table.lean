@@ -10,7 +10,7 @@ public import Rel.RepCols
 
 namespace Rel.Lang.Table
 
-open Rel Rel.Lang.Plan
+open Rel
 
 /-- **The renumbering of a positional write, as a relation**: reading back `write S dir t.val` gives `frame t.val`
     (per column the round trip `ownEnc_ownParts`; over files only `#guard`ed), and that frame is
