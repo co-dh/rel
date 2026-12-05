@@ -48,10 +48,11 @@ def seenSeg (n : USize) (f : Enc) (m : USize) : Except String Enc := do
 
 /-- **The fold of each group of a sorted table** (design §4, rows `∩ −` and `R\S`): over `n` rows in `kasc` order
 whose `m` groups `g` are runs marked by `seg` (`seenSeg`), a segmented `kscan` folds `op` over `x` from `z` within each
-run, and a group's answer is its run's last row (`kscatter .last` through `g`, the later row overwriting). -/
-def groupFold (op : Op) (n : USize) (g seg : Enc) (m : USize) (z : UInt64) (x : Enc) : Except String Enc := do
-  let (o, _) ← kscan op false .i64 .i64 n seg [(n, ← colConst n z), (n, x)]
-  kscatter .last n g o m z
+run, and a group's answer is its run's last row: `ends` keeps exactly those, in row order, which is group order. The
+groups `g` and their count `m` are the meaning of the answer (`groupFold_ok`), read by no step. -/
+def groupFold (op : Op) (n : USize) (_g seg : Enc) (_m : USize) (z : UInt64) (x : Enc) : Except String Enc := do
+  let (o, _) ← kscan op false .i64 .i64 n seg [(n, ← colConst n z), (n, x)] (ends := true)
+  pure o
 
 /-- The groups of equal rows of `R.concat S` whose source flags pass `keep`, canonical: `kasc ≫ kseen` over the pair
 columns (`m` groups `g`, first sorted rows `f`), the tags in sorted order (`kgather` through `p`), per group the `and`
