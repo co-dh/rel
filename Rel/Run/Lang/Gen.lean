@@ -119,33 +119,36 @@ private theorem foldl_toList (ss : List String) (b : ByteArray) :
   funext ss; exact ByteArray.ext (Array.toList_inj.1 (by
     rw [unhexFast, foldl_toList]; simp [ByteArray.empty, ByteArray.emptyWithCapacity]; rfl))
 
-/-- The `foR` column of `t` whose metadata and pack are the hex texts `m` and `p`, rebuilt as it was written, and its
-    fit as its ok bit: `Enc.WF` and no null (`hasNul`) are decided, so a payload that does not fit `n` is a blank column with bit false, never a
-    wrong column read as right. -/
-@[run_legacy]
-def atom (t : QAtomicType) (n : USize) (m p : List String) (hw : t.width.isSome = true := by first | decide | assumption) :
-    Arr t n × Bool :=
-  let e := Enc.foR (unhex m) (unhex p)
-  match Enc.wf? t n e with
-  | some ⟨h⟩ => if hN : hasNul e = false then (Arr.mk e h hN, true) else blank
-  | none => blank
-where @[run_legacy] blank := (Arr.mk (Enc.blank t n) (Enc.blank_WF t n hw) (Enc.blank_plain t n hw), false)
+/-- The `n` 8-byte words of the hex text `ws`, little-endian, as `Expand.atomE` writes them (`Enc.words`); a word past
+    the payload reads `0`, so the payload's size is checked beside it. -/
+def words (n : USize) (ws : List String) : Array UInt64 :=
+  (Array.range n.toNat).map fun i => Column.bitsAt (unhex ws) (8 * i) 8
 
-/-- A nullable column's payload `m`, `p` rebuilt as `atom` rebuilds a column but nulls allowed: `Enc.WF` decided, a
-    payload that does not fit `n` a blank column with bit false. -/
-@[run_legacy]
-def opt (t : QAtomicType) (n : USize) (m p : List String) (hw : t.width.isSome = true := by first | decide | assumption) :
+/-- `Kernel.wordsFoR ws nul` written out, so run calls the extern encoder and the `wordsFoR` lemmas apply as they are. -/
+abbrev wordsEnc (ws : Array UInt64) (nul : ByteArray := .empty) : Enc :=
+  Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul
+
+/-- The column of `t` holding the dense words `ws`, through the kernel encoder, and its fit as its ok bit: the payload
+    holds `n` words, each `0` or `1` at `u1` (`wordsFoR_closed`), else a blank column with bit false, never a wrong column
+    read as right. -/
+def atom (t : QAtomicType) (n : USize) (ws : List String) (hw : t.width.isSome = true := by first | decide | assumption) :
+    Arr t n × Bool :=
+  if h : (unhex ws).size = 8 * n.toNat ∧ (t = .u1 → ∀ i (h : i < (words n ws).size), (words n ws)[i] < 2) then
+    (Arr.mk (wordsEnc (words n ws)) ((Verify.wordsFoR_closed (words n ws) (by simp [words])).2.2 hw h.2)
+      (Verify.hasNul_wordsFoR (words n ws)), true)
+  else blank
+where blank := (Arr.mk (wordsEnc (Array.replicate n.toNat 0))
+  ((Verify.wordsFoR_closed (Array.replicate n.toNat 0) (by simp)).2.2 hw fun _ _ _ => by simp)
+  (Verify.hasNul_wordsFoR _), false)
+
+/-- A nullable column rebuilt as `atom` rebuilds one, row `i` null where bit `i` of the hex bitmap `nl` is set
+    (`wordsFoR_nul`); a payload that does not fit `n` is `atom`'s blank column with bit false. -/
+def opt (t : QAtomicType) (n : USize) (ws nl : List String) (hw : t.width.isSome = true := by first | decide | assumption) :
     Opt t n × Bool :=
-  let e := Enc.foR (unhex m) (unhex p)
-  match Enc.wf? t n e with
-  | some ⟨w⟩ => (⟨e, w⟩, true)
-  | none => (⟨Enc.blank t n, Enc.blank_WF t n hw⟩, false)
-/-- An atom column at ownership `o` rebuilt from its payload: `atom`, or `opt` where a row may be null. -/
-def colB (o : Bool) (t : QAtomicType) (n : USize) (m p : List String) (hw : t.width.isSome = true := by first | decide | assumption) :
-    ColB o t n × Bool :=
-  match o with
-  | false => atom t n m p hw
-  | true => opt t n m p hw
+  if h : (unhex ws).size = 8 * n.toNat ∧ (t = .u1 → ∀ i (h : i < (words n ws).size),
+      Column.bitAt (unhex nl) i = false → (words n ws)[i] < 2) then
+    (⟨wordsEnc (words n ws) (unhex nl), (Verify.wordsFoR_nul (words n ws) (unhex nl) (by simp [words])).2.2.2 hw h.2⟩, true)
+  else (⟨(atom.blank t n hw).1.1, (atom.blank t n hw).1.2.1⟩, false)
 
 /-- A rebuilt column from its rebuilt parts, its bit the `&&` of theirs; at ownership `o`, as `ValsB`. -/
 def pairV (o : Bool) (A B : Obj) (n : USize) (x : ValsB o A n × Bool) (y : ValsB o B n × Bool) :
@@ -166,10 +169,10 @@ def sumV (o : Bool) (A B : Obj) (h : Obj.band A B = none) (n : USize) (tag : Arr
     (x : ValsB true A n × Bool) (y : ValsB true B n × Bool) : ValsB o (.sum A B) n × Bool :=
   (ValsB.ofGen h tag.1 x.1 y.1, tag.2 && x.2 && y.2)
 /-- A band sum's one nullable column (`Obj.band`), rebuilt by `opt`. -/
-def optV (o : Bool) (A B : Obj) (t : QAtomicType) (h : Obj.band A B = some t) (n : USize) (m p : List String)
+def optV (o : Bool) (A B : Obj) (t : QAtomicType) (h : Obj.band A B = some t) (n : USize) (ws nl : List String)
     (hw : t.width.isSome = true := by first | decide | assumption) :
     ValsB o (.sum A B) n × Bool :=
-  ((ValsB.ofOpt h (opt t n m p hw).1, (opt t n m p hw).2))
+  ((ValsB.ofOpt h (opt t n ws nl hw).1, (opt t n ws nl hw).2))
 /-- A side of `1`: no column, so nothing to rebuild and nothing to misfit. -/
 def oneV (o : Bool) (n : USize) : ValsB o .one n × Bool := ((), true)
 def relV (A B : Obj) (n : USize) (k : Vals A n × Bool) (v : Vals B n × Bool) : Tab A B × Bool :=

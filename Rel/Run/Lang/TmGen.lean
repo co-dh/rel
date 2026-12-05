@@ -915,8 +915,10 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
     throwError "rel_program {n}: internal: {written.length} terms written by `Expand.tmE` evaluate to {vs.length}"
   let slot (r : Res) : Res := ⟨r.1, r.2.1, r.2.2.numberKey⟩
   for (w, v) in want.zip vs do
-    if let some d := Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] (slot w) (slot v) then
-      throwError "rel_program {n}: internal: a term written by `Expand.tmE`, evaluated, is not the term \
+    match Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] (slot w) (slot v) with
+    | .ok none => pure ()
+    | .error e => throwError "rel_program {n}: comparing a term written by `Expand.tmE` with `Code.program`'s: {e}"
+    | .ok (some d) => throwError "rel_program {n}: internal: a term written by `Expand.tmE`, evaluated, is not the term \
         `Code.program` numbered: {d}"
   let code := es.map fun (A, B, e) => (A, B, g ``Tm.gen #[shC, oE A, oE B, e])
   let (dC, rest) := code.splitAt ds.length

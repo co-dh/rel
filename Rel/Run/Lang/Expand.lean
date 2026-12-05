@@ -1298,31 +1298,29 @@ def hex (b : ByteArray) : Except String String :=
 def hexE (b : ByteArray) : Except String Lean.Expr := do
   pure (toExpr (← (List.range ((b.size + 31) / 32)).mapM fun i => hex (b.extract (32 * i) (32 * i + 32))))
 
-/-- `rfl : true = true`, the proof `Gen.atom`, `colB` and `optV` take that a type has a width (`t.width.isSome = true`). -/
+/-- `rfl : true = true`, the proof `Gen.atom`, `opt` and `optV` take that a type has a width (`t.width.isSome = true`). -/
 def rflTrue : Lean.Expr := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
 
-/-- An atom column rebuilt from its `foR` payload as it is (`Gen.atom`), a boolean one included; a symbol, general or
-    `pos` payload is not rebuilt, and says so. -/
-@[run_legacy]
-def atomE (t : Rel.QAtomicType) (n : USize) (x : Arr t n) : Except String Lean.Expr :=
-  match x.enc with
-  | .foR m p => do pure (g ``Gen.atom #[toExpr t, uE n, ← hexE m, ← hexE p, rflTrue])
-  | _ => throw s!"a column of {n} rows in a symbol, general or pos payload cannot be rebuilt"
+/-- An atom column rebuilt from its words (`Enc.words`, read back by `Gen.atom`), a boolean one included. -/
+def atomE (t : Rel.QAtomicType) (n : USize) (x : Arr t n) : Except String Lean.Expr := do
+  pure (g ``Gen.atom #[toExpr t, uE n, ← hexE (x.enc.words n), rflTrue])
+
+/-- A nullable column's words (`Enc.words`) and its null rows (`nulMask`) as the bitmap `packOf` packs, the two hex
+    texts `Gen.opt` reads back. -/
+def optE {t : Rel.QAtomicType} {n : USize} (x : Opt t n) : Except String (Lean.Expr × Lean.Expr) := do
+  let fl := Arr.rowsImpl (← x.nulMask)
+  pure (← hexE (x.enc.words n), ← hexE (Kernel.packOf n.toNat fun i => fl[i]?.getD false))
 
 /-- `rfl : Obj.band A B = o`, the proof `Gen.optV`/`Gen.sumV` take. -/
 def bandRfl (o : Option Rel.QAtomicType) : Lean.Expr :=
   mkApp2 (mkConst ``Eq.refl [1]) (toTypeExpr (Option Rel.QAtomicType)) (toExpr o)
 
-/-- A column rebuilt from its parts: each atom column from its payload (`atomE`), the rest by `Vals`'s shape. -/
-@[run_legacy]
+/-- A column rebuilt from its parts: an owned one by `atomE`, a nullable one by `optE` and `Gen.opt`. -/
 def colE : (o : Bool) → (t : Rel.QAtomicType) → (n : USize) → ColB o t n → Except String Lean.Expr
   | false, t, n, x => atomE t n x
-  | true, t, n, x => match Opt.enc x with
-    | .foR m p => do pure (g ``Gen.colB #[toExpr true, toExpr t, uE n, ← hexE m, ← hexE p, rflTrue])
-    | _ => throw s!"a column of {n} rows in a symbol, general or pos payload cannot be rebuilt"
+  | true, t, n, x => do let (ws, nl) ← optE x; pure (g ``Gen.opt #[toExpr t, uE n, ws, nl, rflTrue])
 
 /-- A column of ownership `o` rebuilt from its parts (the summand columns of a dense sum are `o = true`). -/
-@[run_legacy]
 def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → Except String Lean.Expr
   | o, .atom t, n, x => colE o t n x
   | o, .prod a b, n, x => do
@@ -1331,10 +1329,9 @@ def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → Except 
     pure (g ``Gen.arrV #[toExpr o, oE b, uE n, uE m, ← colE o .i64 n lo, ← colE o .i64 n hi, ← valsE false b m p])
   -- the `Obj.band` fact is `rfl` at the closed objects the term names, checked when the term is added
   | o, .sum a b, n, s => match s.view with
-    | .opt (t := t) _ x => match x.1 with
-      | .foR m p =>
-        do pure (g ``Gen.optV #[toExpr o, oE a, oE b, toExpr t, bandRfl (some t), uE n, ← hexE m, ← hexE p, rflTrue])
-      | _ => throw s!"a nullable column of {n} rows in a symbol, general or pos payload cannot be rebuilt"
+    | .opt (t := t) _ x => do
+      let (ws, nl) ← optE x
+      pure (g ``Gen.optV #[toExpr o, oE a, oE b, toExpr t, bandRfl (some t), uE n, ws, nl, rflTrue])
     | .gen _ tag x y => do
       pure (g ``Gen.sumV #[toExpr o, oE a, oE b, bandRfl none, uE n, ← atomE .u1 n tag, ← valsE true a n x,
         ← valsE true b n y])
@@ -1348,61 +1345,64 @@ def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → Except 
 def relE {A B : Obj} (R : Tab A B) : Except String Lean.Expr := do
   pure (g ``Gen.relV #[oE A, oE B, uE R.n, ← valsE false A R.n R.key, ← valsE false B R.n R.val])
 
-/-- `x` and `y` are the same columns: of one object and one length, column by column the same payload (`encEq`). -/
-def valsEq : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → (C : Obj) → {m : USize} → ValsB o C m → Bool
-  | _, .atom t, n, x, .atom u, m, y => decide (t = u) && decide (n = m) && encEq (ColB.enc x) (ColB.enc y)
-  | _, .prod a b, _, x, .prod c d, _, y => valsEq a x.1 c y.1 && valsEq b x.2 d y.2
-  | _, .arr b, n, ⟨_, lo, hi, p⟩, .arr d, m, ⟨_, lo', hi', q⟩ =>
-    decide (n = m) && encEq (ColB.enc lo) (ColB.enc lo') && encEq (ColB.enc hi) (ColB.enc hi') && valsEq b p d q
-  | _, .set b, n, ⟨_, lo, hi, p⟩, .set d, m, ⟨_, lo', hi', q⟩ =>
-    decide (n = m) && encEq (ColB.enc lo) (ColB.enc lo') && encEq (ColB.enc hi) (ColB.enc hi') && valsEq b p d q
-  | _, .nonEmpty b, n, ⟨_, lo, hi, p⟩, .nonEmpty d, m, ⟨_, lo', hi', q⟩ =>
-    decide (n = m) && encEq (ColB.enc lo) (ColB.enc lo') && encEq (ColB.enc hi) (ColB.enc hi') && valsEq b p d q
-  | _, .sum a b, n, s, .sum c d, m, s' => match s.view, s'.view with
-    | .opt (t := t) _ x, .opt (t := u) _ y => decide (t = u) && decide (n = m) && encEq x.1 y.1
+/-- `x` and `y` are the same columns: of one object and one length, column by column the same elements (`ColB.eqK`). -/
+def valsEq : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → (C : Obj) → {m : USize} → ValsB o C m →
+    Except String Bool
+  | _, .atom _, _, x, .atom _, _, y => ColB.eqK x y
+  | _, .prod a b, _, x, .prod c d, _, y => return (← valsEq a x.1 c y.1) && (← valsEq b x.2 d y.2)
+  | _, .arr b, _, ⟨_, lo, hi, p⟩, .arr d, _, ⟨_, lo', hi', q⟩ =>
+    return (← ColB.eqK lo lo') && (← ColB.eqK hi hi') && (← valsEq b p d q)
+  | _, .set b, _, ⟨_, lo, hi, p⟩, .set d, _, ⟨_, lo', hi', q⟩ =>
+    return (← ColB.eqK lo lo') && (← ColB.eqK hi hi') && (← valsEq b p d q)
+  | _, .nonEmpty b, _, ⟨_, lo, hi, p⟩, .nonEmpty d, _, ⟨_, lo', hi', q⟩ =>
+    return (← ColB.eqK lo lo') && (← ColB.eqK hi hi') && (← valsEq b p d q)
+  | _, .sum a b, _, s, .sum c d, _, s' => match s.view, s'.view with
+    | .opt _ x, .opt _ y => ColB.eqK (o := true) x y
     | .gen _ tag x y, .gen _ tag' x' y' =>
-      decide (n = m) && encEq tag.enc tag'.enc && valsEq a x c x' && valsEq b y d y'
-    | _, _ => false
-  | _, .one, _, _, .one, _, _ => true
-  | _, _, _, _, _, _, _ => false
+      return (← ColB.eqK (o := false) tag tag') && (← valsEq a x c x') && (← valsEq b y d y')
+    | _, _ => pure false
+  | _, .one, _, _, .one, _, _ => pure true
+  | _, _, _, _, _, _, _ => pure false
 
 /-- `t` and `u`, of one constructor, agree in their fields that are not terms; a call's constant compared by its
     registry key (`key`), since each module names the constant it built `emitter ++ key`; so is its converse
     constant `cv` (`convOf`). A row field by field, as
     `ToExpr Prim` rebuilds it, so `emit`'s check of `tmE` sees a field written wrong. -/
-def Tm.fieldsEq (key : Lean.Name → Lean.Name) {A B C D : Obj} (t : Tm A B) (u : Tm C D) : Bool :=
+def Tm.fieldsEq (key : Lean.Name → Lean.Name) {A B C D : Obj} (t : Tm A B) (u : Tm C D) : Except String Bool :=
   match t with
-  | .val R => match u with | .val S => valsEq _ R.key _ S.key && valsEq _ R.val _ S.val | _ => false
-  | .uni (A := A) U => match u with | .uni (A := C) V => valsEq A U C V | _ => false
+  | .val R => match u with
+    | .val S => return (← valsEq _ R.key _ S.key) && (← valsEq _ R.val _ S.val) | _ => pure false
+  | .uni (A := A) U => match u with | .uni (A := C) V => valsEq A U C V | _ => pure false
   | .prim r => match u with
-    | .prim r' => r.sym == r'.sym && r.sig == r'.sig && r.conv == r'.conv && r.written == r'.written &&
+    | .prim r' => pure <| r.sym == r'.sym && r.sig == r'.sig && r.conv == r'.conv && r.written == r'.written &&
       r.prelude == r'.prelude && r.mono == r'.mono && r.dem == r'.dem && r.num == r'.num && r.native == r'.native && r.ord == r'.ord &&
       r.keyLift == r'.keyLift && r.sorted == r'.sorted && r.map == r'.map &&
       match r.aop, r'.aop with | .ok a, .ok b => a == b | .error a, .error b => a == b | _, _ => false
-    | _ => false
-  | .var k => match u with | .var k' => k == k' | _ => false
-  | .call ks c cv os _ => match u with
+    | _ => pure false
+  | .var k => pure <| match u with | .var k' => k == k' | _ => false
+  | .call ks c cv os _ => pure <| match u with
     | .call ks' c' cv' os' _ => ks == ks' && key c == key c' && cv.map key == cv'.map key && os == os' | _ => false
-  | .nu k .. => match u with | .nu k' .. => k == k' | _ => false
-  | .mu k w n _ => match u with | .mu k' w' n' _ => k == k' && w == w' && n == n' | _ => false
-  | .hylo k w _ => match u with | .hylo k' w' _ => k == k' && w == w' | _ => false
-  | _ => true
+  | .nu k .. => pure <| match u with | .nu k' .. => k == k' | _ => false
+  | .mu k w n _ => pure <| match u with | .mu k' w' n' _ => k == k' && w == w' && n == n' | _ => false
+  | .hylo k w _ => pure <| match u with | .hylo k' w' _ => k == k' && w == w' | _ => false
+  | _ => pure true
 
 /-- The first node, from the root, where the bodies `t`, `u` of one registry key differ, as its path of
     constructors (`ctor`); `none` when they are the same definition: per node its constructor, objects and other
     fields (`Tm.fieldsEq`), then its parts (`Tm.parts`, a call's body) in order. A call's body is
     entered: a `callOf` call has no registry key, so its name does not determine its body. -/
 partial def Tm.diffAt (key : Lean.Name → Lean.Name) (ctor : Nat → String) (path : List String := []) :
-    Res → Res → Option String
-  | ⟨A, B, t⟩, ⟨C, D, u⟩ =>
+    Res → Res → Except String (Option String)
+  | ⟨A, B, t⟩, ⟨C, D, u⟩ => do
     let p := path ++ [ctor t.ctorIdx]
-    if t.ctorIdx != u.ctorIdx then some s!"{" / ".intercalate p} against `{ctor u.ctorIdx}`"
-    else if !(A == C && B == D) then some s!"{" / ".intercalate p}: {repr A} ⟶ {repr B} against {repr C} ⟶ {repr D}"
-    else if !Tm.fieldsEq key t u then some s!"{" / ".intercalate p}: its fields differ"
-    else (t.inner.zip u.inner).findSome? fun (x, y) => Tm.diffAt key ctor p x y
+    if t.ctorIdx != u.ctorIdx then return some s!"{" / ".intercalate p} against `{ctor u.ctorIdx}`"
+    if !(A == C && B == D) then return some s!"{" / ".intercalate p}: {repr A} ⟶ {repr B} against {repr C} ⟶ {repr D}"
+    if !(← Tm.fieldsEq key t u) then return some s!"{" / ".intercalate p}: its fields differ"
+    (t.inner.zip u.inner).findSomeM? fun (x, y) => Tm.diffAt key ctor p x y
 
 -- a row that differs only in a flag is another row: `emit`'s check of `tmE` sees `ToExpr Prim` swap two fields
-#guard (Tm.diffAt id toString [] ⟨.long, .long, .prim consRow⟩ ⟨.long, .long, .prim { consRow with mono := false }⟩).isSome
+#guard match Tm.diffAt id toString [] ⟨.long, .long, .prim consRow⟩ ⟨.long, .long, .prim { consRow with mono := false }⟩ with
+  | .ok (some _) => true | _ => false
 
 /-- An entry of the registry (module design §2.3): a definition elaborated once, its constant (`once`); a program's
     homes, the programs its names reach, in the order they are read (`read`); a program's scope, its namespace and
@@ -1462,7 +1462,10 @@ def Registry.call? (r : Registry) : MetaM (Lean.Name → Option Once) := do
       let some o := r.calls.lookup o'.key
         | throwError "rel registry: internal: `{o'.key}` registered again but never first"
       let why := if o.gen != o'.gen || o.params != o'.params || o.tst != o'.tst || o.kf != o'.kf
-        then some "their object variables, parameters or forms differ" else Tm.diffAt key ctor [] o.res o'.res
+        then .ok (some "their object variables, parameters or forms differ") else Tm.diffAt key ctor [] o.res o'.res
+      let why ← match why with
+        | .ok w => pure w
+        | .error e => throwError "rel registry: comparing the bodies `{o.const}` and `{o'.const}` of `{o.key}`: {e}"
       if let some d := why then
         throwError "rel registry: the key `{o.key}` is held by `{o.const}` and by `{o'.const}`, built by two \
           modules neither importing the other, with different bodies: at {d}"
