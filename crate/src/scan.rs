@@ -597,6 +597,54 @@ impl Scan<'_> {
         crate::codec::mask_blk(&c, b, nb, op, v as i64, w64, scratch);
         true
     }
+    /// Block `b`'s single constant word after `self.pre`, where metadata prove every row holds it.
+    fn col_konst(&self, col: &Col, b: usize) -> Option<u64> {
+        use crate::cocops::{EQ, GE, GT, LE, LT, NE};
+        if self.pre.is_empty() { return col.konst(b) }
+        if let &[(cmp, kv)] = self.pre && (9..=14).contains(&cmp) {
+            let c = col.coc(b)?;
+            let on_x = [EQ, NE, GT, GE, LT, LE];
+            let r = crate::codec::blk_cmp(on_x[(cmp - 9) as usize], c.meta.base[b], c.meta.maxv[b], kv as i64, kv as i64);
+            return (r >= 0).then_some(r as u64);
+        }
+        col.konst(b).map(|v| self.pre.iter().fold(v, |acc, &(o, k)| op_word(o, k, acc)))
+    }
+    /// Block `b`'s constant pre-`post`, pre-`low` answer word when metadata prove every row of block `b` equals it.
+    fn konst_blk(&self, b: usize) -> Option<u64> {
+        use crate::cocops::{EQ, GE, GT, LE, LT, NE};
+        match self.seg_cls[b].0 {
+            SegCls::None => {
+                let c = self.carry[b];
+                if self.xs.is_empty() || self.op == 18 || self.op == NULL { return Some(c) }
+                let id = match self.op {
+                    0 | 1 | 16 => self.xs.iter().all(|x| self.col_konst(x, b) == Some(0)),
+                    2 | 3 => self.xs.iter().all(|x| self.col_konst(x, b) == Some(1)),
+                    15 => self.xs.iter().all(|x| self.col_konst(x, b) == Some(!0)),
+                    5 if self.pre.is_empty() => self.xs.iter().all(|x| x.coc(b).is_some_and(|k| k.meta.base[b] >= c as i64)),
+                    6 if self.pre.is_empty() => self.xs.iter().all(|x| x.coc(b).is_some_and(|k| k.meta.maxv[b] <= c as i64)),
+                    _ => false,
+                };
+                id.then_some(c)
+            }
+            SegCls::All => {
+                if (9..=14).contains(&self.op) && self.pre.is_empty() && let [x] = self.xs {
+                    if let (Some(cs), Some(cx)) = (self.seed.coc(b), x.coc(b)) {
+                        let on_seed = [EQ, NE, LT, LE, GT, GE];
+                        let r = crate::codec::blk_cmp(on_seed[(self.op - 9) as usize], cs.meta.base[b], cs.meta.maxv[b], cx.meta.base[b], cx.meta.maxv[b]);
+                        if r >= 0 { return Some(r as u64) }
+                    }
+                }
+                if self.op == 18 { return self.col_konst(&self.seed, b) }
+                if self.op != NULL && let Some(sv) = self.col_konst(&self.seed, b) {
+                    if let Some(v) = self.xs.iter().try_fold(sv, |a, x| self.col_konst(x, b).map(|xv| op_word(self.op, a, xv))) {
+                        return Some(v);
+                    }
+                }
+                None
+            }
+            SegCls::Mixed => None,
+        }
+    }
     /// The column whose block `b` the map `seed op x` answers unchanged: `x` where the seed's block is the constant left
     /// unit of `op` (or `op` is `last`), the seed where `x`'s is its right unit. `first` over two sources is a stream, never a map.
     fn unit(&self, b: usize) -> Option<Coc<'_>> {
@@ -651,25 +699,51 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
     let cut = if t == QT_BOOLEAN { 1 } else if tw < 8 { (1u64 << (8 * tw)) - 1 } else { !0u64 };
     // the writer may fill blocks on several threads, so the one block holding `last` stores it atomically
     let (fin, last) = (core::sync::atomic::AtomicU64::new(0), if rev { 0 } else { n.wrapping_sub(1) });
-    // a map whose other side is its op's unit on block `b` answers this side's block as it stands; never the block
-    // holding `last`, which the fill stores
-    let t = |b: usize| (r.seg.is_none() && !rev && pre.is_empty() && post.is_empty() && low == !0 && b != last >> crate::DEFAULT_LG)
-        .then(|| r.unit(b)).flatten().filter(|c| crate::enc::movable(c, b, b, n, 8)).map(|c| (c, b));
     let nul = if (stream && seed.has_nul()) || r.fill.is_some() { r.nul_bits() } else { Vec::new() };
-    let e = Sink::new(n, 8)?.enc().answer_nul(&crate::enc::Moving { t: &t, f: |buf: &mut [i64], lo: usize| {
-        let o = pod::cast_mut::<u64>(pod::bytes_mut(buf)).expect("kscan: an i64 block is a u64 block");
-        let (b, nb, mut w64) = (lo >> crate::DEFAULT_LG, o.len(), [0u64; BLK / 64]);
-        // a compare against a constant block: the compare kernel's bits, each a row's word
-        if (9..=14).contains(&r.op) && r.cmp_blk(b, nb, &mut w64, pod::bytes_mut(&mut pod::Scr::<u64>::new(nb + 8))) {
-            for (k, v) in o.iter_mut().enumerate() { *v = w64[k >> 6] >> (k & 63) & 1 }
-        } else {
-            r.block(lo, r.carry[b], o);
+    let has_nul = !nul.is_empty() || r.fill.is_some();
+    struct ScanProd<'a, 'b> {
+        r: &'b Scan<'a>,
+        post: &'b [(u8, u64)],
+        low: u64,
+        cut: u64,
+        last: usize,
+        fin: &'b core::sync::atomic::AtomicU64,
+        has_nul: bool,
+    }
+    impl crate::enc::Producer for ScanProd<'_, '_> {
+        fn block<'s>(&'s self, _b: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
+            crate::enc::filled(|o: &mut [i64], lo: usize| {
+                let o = pod::cast_mut::<u64>(pod::bytes_mut(o)).expect("kscan: an i64 block is a u64 block");
+                let (b, mut w64) = (lo >> crate::DEFAULT_LG, [0u64; BLK / 64]);
+                // a compare against a constant block: the compare kernel's bits, each a row's word
+                if (9..=14).contains(&self.r.op) && self.r.cmp_blk(b, o.len(), &mut w64, pod::bytes_mut(&mut pod::Scr::<u64>::new(o.len() + 8))) {
+                    for (k, v) in o.iter_mut().enumerate() { *v = w64[k >> 6] >> (k & 63) & 1 }
+                } else {
+                    self.r.block(lo, self.r.carry[b], o);
+                }
+                // `post` maps the answer words, never the carry `r.block` folds from
+                chain(self.post, o);
+                if self.low != !0 { for v in o.iter_mut() { *v &= self.low } }
+                if (lo..lo + o.len()).contains(&self.last) { self.fin.store(o[self.last - lo] & self.cut, core::sync::atomic::Ordering::Relaxed) }
+            }, lo, nb, w, buf)
         }
-        // `post` maps the answer words, never the carry `r.block` folds from
-        chain(post, o);
-        if low != !0 { for v in o.iter_mut() { *v &= low } }
-        if (lo..lo + nb).contains(&last) { fin.store(o[last - lo] & cut, core::sync::atomic::Ordering::Relaxed) }
-    }}, &nul)?;
+        fn take(&self, b: usize) -> Option<(Coc<'_>, usize)> {
+            (!self.has_nul && self.r.seg.is_none() && !self.r.rev && self.r.pre.is_empty() && self.post.is_empty()
+                && self.low == !0 && b != self.last >> crate::DEFAULT_LG)
+                .then(|| self.r.unit(b)).flatten().filter(|c| crate::enc::movable(c, b, b, self.r.n, 8)).map(|c| (c, b))
+        }
+        fn konst(&self, b: usize) -> Option<i64> {
+            if self.has_nul { return None }
+            let w = self.r.konst_blk(b)?;
+            let v = self.post.iter().fold(w, |acc, &(o, k)| op_word(o, k, acc)) & self.low;
+            if b == self.last >> crate::DEFAULT_LG {
+                self.fin.store(v & self.cut, core::sync::atomic::Ordering::Relaxed);
+            }
+            Some(v as i64)
+        }
+    }
+    let prod = ScanProd { r, post, low, cut, last, fin: &fin, has_nul };
+    let e = Sink::new(n, 8)?.enc().answer_nul(&prod, &nul)?;
     // every row is written, so at `n > 0` the block holding `last` stored it
     Ok((e, (n > 0).then(|| fin.load(core::sync::atomic::Ordering::Relaxed))))
 }
@@ -983,6 +1057,43 @@ mod kscan_tests {
                     check1(0, rev, 6, 6, n, &eff_seg, Some(&sg_nul), &es, &[], &[]);
                 }
             }
+        }
+    }
+    #[test] fn kscan_writes_constant_blocks_from_metadata() {
+        use crate::enc::KONST;
+        use core::sync::atomic::Ordering::Relaxed;
+        for n in [1usize, 1000, 1024, 2500] {
+            // patched column with values mostly in 100..200 and a patch at 100000
+            let pat: Vec<u64> = (0..n as u64).map(|i| if i % 97 == 5 { 100_000 } else { 100 + (i * 7) % 100 }).collect();
+            let ep = enc_for(&pat, 8);
+            // constant k below min (50), at min (100), at max (100000), above max (200000)
+            for kv in [50u64, 100, 100_000, 200_000] {
+                let kc = vec![kv; n];
+                let ek = enc_for(&kc, 8);
+                let es = [(ek, kc.clone()), (ep.borrow().to_owned(), pat.clone())];
+                let before = KONST.load(Relaxed);
+                for op in [9u8, 10, 11, 12, 13, 14] {
+                    check(op, 6, QT_BOOLEAN, n, &vec![1u64; n], &es);
+                    check(op, 6, 6, n, &vec![1u64; n], &es);
+                }
+                assert!(KONST.load(Relaxed) > before, "n {n} kv {kv}: compare constant block did not fire");
+            }
+            // constant block equal to k under EQ
+            let c100 = vec![100u64; n];
+            let e100 = enc_for(&c100, 8);
+            let before = KONST.load(Relaxed);
+            check(9, 6, QT_BOOLEAN, n, &vec![1u64; n], &[(e100.borrow().to_owned(), c100.clone()), (e100, c100.clone())]);
+            assert!(KONST.load(Relaxed) > before);
+            // no-segment-start fill-forward and constant i64::MIN carry
+            let seg0 = vec![0u64; n];
+            let imin = vec![i64::MIN as u64; n];
+            let zeros = vec![0u64; n];
+            let before = KONST.load(Relaxed);
+            check(18, 6, 6, n, &seg0, &[(enc_for(&imin, 8), imin.clone())]);
+            check(0, 6, 6, n, &seg0, &[(enc_for(&imin, 8), imin), (enc_for(&zeros, 8), zeros.clone())]);
+            // no-segment-start with rare `pre = [(eq, 999_999)]` under `.add`: `col_konst` settles block to 0
+            check1(0, false, 6, 6, n, &seg0, None, &[(enc_for(&zeros, 8), zeros), (ep, pat)], &[(9, 999_999)], &[(0, 5)]);
+            assert!(KONST.load(Relaxed) > before);
         }
     }
 }

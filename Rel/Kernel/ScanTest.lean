@@ -299,6 +299,32 @@ private def p2pat (n : Nat) : Array UInt64 :=
         (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
       ((List.range n).foldlM (kscanRow .add (rv seg) (rv a) [rv b]) #[]).toOption.map (fun out => (rv out).toList)
 
+-- P3: constant answer blocks (compares below/above/at min/max, patched block, fill-forward, i64::MIN constant)
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let pat : Array UInt64 := (Array.range n).map fun i => (if i % 97 = 5 then 100000 else 100 + (i * 7) % 100).toUInt64
+  let ep := kfoR pat
+  let seg1 := Array.replicate n (1 : UInt64)
+  let imin := Array.replicate n (0x8000000000000000 : UInt64)
+  let zeros := Array.replicate n (0 : UInt64)
+  ([(50 : UInt64), 100, 100000, 200000].all fun kv =>
+    let kc := Array.replicate n kv
+    [Op.eq, .ne, .lt, .le, .gt, .ge].all fun op => [false, true].all fun rev =>
+      let rv := fun x : Array UInt64 => if rev then x.reverse else x
+      (kscan op rev .i64 .u1 (USize.ofNat n) none (ks (USize.ofNat n) [kfoR kc, ep])).toOption.map
+        (fun r => (r.1.raw .u1 (USize.ofNat n)).toList) ==
+      ((List.range n).foldlM (kscanRow op (rv seg1) (rv kc) [rv pat]) #[]).toOption.map
+        (fun out => (rv out).toList.map (· % 2)))
+  && [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    (kscan .first rev .i64 .i64 (USize.ofNat n) (some (.foR (Coc.bools n fun _ => false).1 (Coc.bools n fun _ => false).2))
+      (ks (USize.ofNat n) [kfoR imin])).toOption.map (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    ((List.range n).foldlM (kscanRow .first (rv (Array.replicate n 0 |>.setIfInBounds (if rev then n - 1 else 0) 1)) (rv imin) []) #[]).toOption.map
+      (fun out => ((rv out).toList, out.back?))
+    && (kscan .add rev .i64 .i64 (USize.ofNat n) (some (.foR (Coc.bools n fun _ => false).1 (Coc.bools n fun _ => false).2))
+      (ks (USize.ofNat n) [kfoR imin, kfoR zeros])).toOption.map (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv (Array.replicate n 0 |>.setIfInBounds (if rev then n - 1 else 0) 1)) (rv imin) [rv zeros]) #[]).toOption.map
+      (fun out => (rv out).toList)
+
 end Rel.Kernel
 
 

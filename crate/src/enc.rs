@@ -320,6 +320,8 @@ pub trait Producer: Sync {
     fn block<'s>(&'s self, b: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8];
     /// Block `pb` of a column in the writer's own form that answer block `b` equals, with `pb`.
     fn take(&self, _b: usize) -> Option<(Coc<'_>, usize)> { None }
+    /// Block `b`'s single constant value when every element of answer block `b` is known equal to it from metadata.
+    fn konst(&self, _b: usize) -> Option<i64> { None }
 }
 /// A kernel's `fill` (elements `i0 .. i0 + v.len()` as `i64`) narrowed to the writer's `w` bytes, in `buf`.
 pub fn filled<'s>(fill: impl FnOnce(&mut [i64], usize), lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
@@ -358,6 +360,20 @@ impl<F: Fn(&mut [i64], usize) + Sync> Producer for Moving<'_, F> {
 /// The blocks `move_blk` moved: a test asserts its path moved some (the counter only grows, so a test reads a before and after).
 #[cfg(test)]
 pub static MOVED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+/// The blocks `move_blk` wrote as constant from metadata (P3).
+#[cfg(test)]
+pub static KONST: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+/// Write a constant block `v` straight into `m` without materialising element words: width 0, `base = maxv = v`,
+/// `bsum = v * nb` (or 0 when `v` is the element type's `coc_sumnul`), frame delta 0, no patches.
+pub fn konst_meta(m: &mut EncMeta, v: i64, nb: usize, width: usize) {
+    let v = match width { 1 => v as u8 as i64, 2 => v as i16 as i64, 4 => v as i32 as i64, _ => v };
+    *m.base = v;
+    *m.maxv = v;
+    *m.bsum = if v == coc_sumnul(width) { 0 } else { v.wrapping_mul(nb as i64) };
+    *m.width = 0;
+    if let Some(fr) = m.frm.as_deref_mut() { *fr = 0 }
+    *m.nexc = 0;
+}
 /// coc.rs `move_meta` then `move_pack`: block `m.b` of the producer `mv`, its metadata into `m`, then its residuals and patches
 /// into `pack(whole)` (asked once, after `m` is written; `whole` for a taken block's full `blk * width / 8` residual region),
 /// so whatever the producer computes for the block it computes once. A moved block's metadata, residuals and patch list are its
@@ -366,11 +382,15 @@ pub static MOVED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUs
 /// `nul_meta`'s, any other `for_meta`'s.
 pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'b>>, x: impl FnOnce() -> &'a [u8],
                         nb: usize, width: usize, nul: &[u8], lo: usize, least: i64) {
-    if let Some((c, pb)) = mv.take(m.b) { #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed); move_meta(m, &c, pb); let Some(mut k) = pack(true) else { return }; return move_pack(&mut k, &c, pb, width) }
-    let x = x();
     // only the rows `nul` has bits for: a column with no null (`nul` empty) tests no row, where testing each cost a
     // pass over every block of every written column
-    if (lo..(lo + nb).min(nul.len() * 8)).any(|i| is_nul(nul, i)) { nul_meta(m, x, width, nb, nul, lo, least); let Some(mut k) = pack(false) else { return }; return nul_pack(&mut k, x, width, nul, lo) }
+    let has_nul = (lo..(lo + nb).min(nul.len() * 8)).any(|i| is_nul(nul, i));
+    if !has_nul {
+        if let Some(v) = mv.konst(m.b) { #[cfg(test)] KONST.fetch_add(1, core::sync::atomic::Ordering::Relaxed); konst_meta(m, v, nb, width); return }
+        if let Some((c, pb)) = mv.take(m.b) { #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed); move_meta(m, &c, pb); let Some(mut k) = pack(true) else { return }; return move_pack(&mut k, &c, pb, width) }
+    }
+    let x = x();
+    if has_nul { nul_meta(m, x, width, nb, nul, lo, least); let Some(mut k) = pack(false) else { return }; return nul_pack(&mut k, x, width, nul, lo) }
     for_meta(m, x, width, nb);
     let Some(mut k) = pack(false) else { return }; for_pack(&mut k, x, width)
 }
