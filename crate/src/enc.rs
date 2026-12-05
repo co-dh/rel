@@ -53,7 +53,7 @@ pub fn pack_block<T: Elt>(dst: &mut [u8], src: &[T], nb: usize, base: i64, w: u8
     for (o, x) in v.iter_mut().zip(src) { *o = r(x) }
     crate::simd::res_pack(&v, w, nb, dst)
 }
-/// The writer's FoR block, Lean `Coc.planOf`: base the minimum, width the bit length of `max - min`, `bsum` skipping nulls.
+/// The writer's FoR block, Lean `Coc.blockOf`: base the minimum, width the bit length of `max - min`, `bsum` skipping nulls.
 pub fn encode_meta_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize) {
     let x = &x[..nb];
     // one pass: the sum skipping nulls is the whole sum less `nul` once a null, in wrapping arithmetic, where a second
@@ -92,7 +92,7 @@ pub fn coc_sumnul(width: usize) -> i64 {
 /// Row `i` of a column is null: bit `i` of the bitmap `nul` (Lean `Column.bitAt`; a bit past `nul` is 0).
 pub fn is_nul(nul: &[u8], i: usize) -> bool { nul.get(i >> 3).is_some_and(|b| b >> (i & 7) & 1 != 0) }
 /// Lean `Coc.nulBlock`, the null branch of the writer's block step `Coc.planBlock`: block `m.b`'s `nb` elements `x`
-/// (rows `lo ..`), some null. Its values are the rows not null less `i64::MIN`, which a nullable column reads as null;
+/// (rows `lo ..`), some null. Its values are the rows not null less `i64::MIN`, which a checked write (`Sink::no_min`) refuses;
 /// the base is the least value less one (0 with no value), so every residual is at least 1 and the null is residual 0, the
 /// width `width_for(max - base)`, flagged (`coc::NUL_FLAG`). Answers whether a row not null holds `i64::MIN`.
 pub fn nul_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, nul: &[u8], lo: usize) -> bool {
@@ -203,7 +203,7 @@ pub fn movable(c: &Coc, pb: usize, b: usize, n: usize, w: usize) -> bool {
     let (g, cg) = (crate::blocks::Grid { n, lg: crate::DEFAULT_LG }, crate::blocks::Grid { n: c.meta.n, lg: c.meta.lg });
     w == 8 && c.meta.lg == crate::DEFAULT_LG && b < g.nblk() && pb < cg.nblk() && cg.span(pb).1 == g.span(b).1 && !c.meta.nul(pb)
 }
-/// Whether block `pb` of `c` shifted by `+ delta` preserves `planOf` and `bsum` identically: `movable`, and for
+/// Whether block `pb` of `c` shifted by `+ delta` preserves `planBlock`'s choice and `bsum` identically: `movable`, and for
 /// non-zero `delta` neither `[base, maxv]` nor `[base + delta, maxv + delta]` overflows `i64` or hits `i64::MIN`
 /// (`bsum` skips `i64::MIN`).
 pub fn shiftable(c: &Coc, pb: usize, b: usize, n: usize, w: usize, delta: i64) -> bool {

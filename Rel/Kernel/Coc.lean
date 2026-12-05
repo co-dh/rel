@@ -125,7 +125,7 @@ def foRMeta (lg : Nat) (nul : UInt64) (sumn : Nat) (bs : Array (UInt64 × UInt64
 
 /-- Block `b`, of `B` elements, of a nullable column (`1+atom`, owner decision K) where it holds a null: `x` its `n`
 `w`-byte elements, row `i` the null where `Column.bitAt nul i`. Its values are the keys of the other rows less
-`Int64.minValue`, which a nullable column reads as null (owner: it never occurs, and no base is below it). Maximum and sum
+`Int64.minValue`: a nullable column holds no non-null such word (`Enc.NoMin`), and its writers refuse it (`wordsOpt`). Maximum and sum
 are over the values; the sum skips exactly the null rows, so it is `base·k + Σr` (`Verify.blockSum_eq`). The base is the
 least value less one, so every residual is at least 1 and the null is residual 0 (`0` where there is no value); the width
 byte is `widthFor` of the maximum less the base, plus `nulAt`'s bit 7. -/
@@ -143,7 +143,7 @@ def nulBlock (B w n b : Nat) (x nul : ByteArray) : Int64 × Int64 × UInt64 × N
 `Column.bitAt nul i`: `(base, max, sum, frame, width byte)`. A block holding a null is `nulBlock`'s, its frame its base
 (below its least value, not equal to it);
 any other is `blockOf`'s extremes, sum and width with the minimum as frame, so no key lies outside it (owner decision T:
-no patches). Which blocks reserve the null's top residual is decided here and nowhere else. -/
+no patches). Which blocks reserve residual 0 for the null is decided here and nowhere else. -/
 def planBlock (lg w n : Nat) (x nul : ByteArray) (b : Nat) :
     Int64 × Int64 × UInt64 × Int64 × Nat :=
   let lo := b * 2 ^ lg
@@ -160,9 +160,8 @@ columns: `nul` the bitmap of the null rows (a bit past it is `0`), empty for a c
 
 Block `b` is `planBlock`'s base, frame `f` and width byte `d` (its residual width `d % 128`): a null row takes residual 0,
 so the null is tested on the block (`Column.foRNul`) and never decoded, and so does `Int64.minValue` in a flagged block
-(tested by its key: a 64-bit width holds its distance from any frame); every other row is its key less `f` at `d` bits.
-No block is patched.
-`rust/src/enc.rs`'s `for_blk` and `nul_meta` write the same bytes. -/
+(tested by its key; only a caller that skipped `wordsOpt`'s check gets here); every other row is its key less `f` at `d`
+bits. `crate/src/enc.rs`'s `for_meta`, `nul_meta` and their packs write the same bytes. -/
 def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (nul : ByteArray := .empty) :
     ByteArray × ByteArray :=
   let w := width.toNat
