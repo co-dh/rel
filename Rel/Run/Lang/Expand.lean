@@ -1289,8 +1289,12 @@ def addConst (c : Name) (ty v : Lean.Expr) : MetaM Unit := withCurrHeartbeats do
     zero-padded. One `Nat` per chunk, not one per column: the compiler recurses once per chunk, and at 128 bytes a dense
     100000-row column passed `maxRecDepth`. -/
 def natE (b : ByteArray) : Lean.Expr :=
-  toExpr ((List.range ((b.size + 511) / 512)).map fun c =>
-    (List.range 512).foldr (fun k acc => acc <<< 8 ||| (b[512 * c + k]?.getD 0).toNat) 0)
+  -- bytes `[o, o + 8·2^d)` joined by halves: a byte is copied `d` times, where a byte-at-a-time fold copies the
+  -- growing `Nat` 512 times per chunk (realloc took a 10⁶-row column past `maxHeartbeats`)
+  let rec go (o : Nat) : Nat → Nat
+    | 0 => ((List.range 8).foldr (fun k (acc : UInt64) => acc <<< 8 ||| (b[o + k]?.getD 0).toUInt64) 0).toNat
+    | d + 1 => go o d ||| go (o + 8 * 2 ^ d) d <<< (64 * 2 ^ d)
+  toExpr ((List.range ((b.size + 511) / 512)).map fun c => go (512 * c) 6)
 
 /-- `rfl : true = true`, the proof `Gen.atom`, `opt` and `optV` take that a type has a width (`t.width.isSome = true`). -/
 def rflTrue : Lean.Expr := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
