@@ -662,9 +662,45 @@ impl Scan<'_> {
                 let s = self.col_span(x, b).filter(|s| s.shape != Shape::Env)?;
                 Some(op_word(self.op, a, (if self.op == 5 { s.lo } else { s.hi }) as u64))
             }),
+            // on 0/1 words `and` is moved by their least and `or` by their greatest
+            15 | 16 => m(&|a, x, _| {
+                let s = self.col_span(x, b).filter(|s| s.shape != Shape::Env && s.lo >= 0 && s.hi <= 1)?;
+                Some(op_word(self.op, a, (if self.op == 16 { s.hi } else { s.lo }) as u64))
+            }),
             18 => Some(c),
             _ => None,
         }
+    }
+    /// Block `b`'s least and greatest word before `post` where it is one prefix fold that never turns back: no row but the
+    /// one the fold enters by starts a segment, and the steps are `+`, `-` of one sign that cannot wrap, `max`, `min`, or
+    /// `or`, `and` of 0/1 words. The two are then the fold's first row and its last (`summary`).
+    fn fold_ends(&self, b: usize, lo: usize, nb: usize) -> Option<(i64, i64)> {
+        if self.op == NULL || self.xs.is_empty() { return None }
+        let enter = lo + if self.rev { nb - 1 } else { 0 };
+        let mut tmp = pod::Scr::<u64>::new(BLK);
+        let mut at_enter = |col: &Col| { let mut v = [0u64]; self.col(col, enter, &mut v, pod::bytes_mut(&mut tmp)); v[0] };
+        let c = match self.seg_cls[b] {
+            (SegCls::None, _) => self.carry[b],
+            (SegCls::Mixed, true) if self.seg_bits(b, lo, nb).iter().map(|w| w.count_ones()).sum::<u32>() == 1 => at_enter(&self.seed),
+            _ => return None,
+        };
+        let spans = self.xs.iter().map(|x| self.col_span(x, b)).collect::<Option<Vec<_>>>()?;
+        let up = match self.op {
+            0 | 1 => {
+                // each step adds a word of `[a, z]`; `l`, `h` are their signs, `sl`, `sh` a row's least and greatest total
+                let steps = spans.iter().map(|s| if self.op == 0 { (s.lo as i128, s.hi as i128) } else { (-(s.hi as i128), -(s.lo as i128)) });
+                let (l, h, sl, sh) = steps.fold((0, 0, 0, 0), |(l, h, sl, sh), (a, z): (i128, i128)| (a.min(l), z.max(h), sl + a, sh + z));
+                let (c, nb) = (c as i64 as i128, nb as i128);
+                if l >= 0 && c + nb * sh <= i64::MAX as i128 { true } else if h <= 0 && c + nb * sl >= i64::MIN as i128 { false } else { return None }
+            }
+            5 => false,
+            6 => true,
+            15 | 16 if c <= 1 && spans.iter().all(|s| s.lo >= 0 && s.hi <= 1) => self.op == 16,
+            _ => return None,
+        };
+        let first = self.xs.iter().fold(c, |a, x| op_word(self.op, a, at_enter(x))) as i64;
+        let last = self.summary(b, nb, c)? as i64;
+        Some(if up { (first, last) } else { (last, first) })
     }
     /// Each block's carry in, serially in the fold's order (the blocks walked backwards under `rev`): a block's last row
     /// in that order is computed only where the next block's row continues it, from the metadata where `summary`
@@ -911,6 +947,14 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             chain(self.post, o);
             if self.low != !0 { for v in o.iter_mut() { *v &= self.low } }
         }
+        /// Block `b`'s one answer word where metadata prove every row holds it.
+        fn word(&self, b: usize) -> Option<u64> {
+            if self.has_nul { return None }
+            Some(match self.r.konst_blk(b) {
+                Some(w) => self.post.iter().fold(w, |acc, &(o, k)| op_word(o, k, acc)),
+                None => self.r.map_span(b, self.post).filter(|(_, _, s)| s.lo == s.hi)?.2.lo as u64,
+            } & self.low)
+        }
     }
     impl crate::enc::Producer for ScanProd<'_, '_> {
         fn block<'s>(&'s self, _b: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
@@ -931,11 +975,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             Some((c, b, delta))
         }
         fn konst(&self, b: usize) -> Option<i64> {
-            if self.has_nul { return None }
-            let v = match self.r.konst_blk(b) {
-                Some(w) => self.post.iter().fold(w, |acc, &(o, k)| op_word(o, k, acc)),
-                None => self.r.map_span(b, self.post).filter(|(_, _, s)| s.lo == s.hi)?.2.lo as u64,
-            } & self.low;
+            let v = self.word(b)?;
             if b == self.last >> crate::DEFAULT_LG {
                 self.fin.store(v & self.cut, core::sync::atomic::Ordering::Relaxed);
             }
@@ -950,6 +990,18 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
                 self.fin.store(bit & self.cut, core::sync::atomic::Ordering::Relaxed);
             }
             true
+        }
+        fn ends(&self, b: usize) -> Option<(i64, i64)> {
+            if self.has_nul { return None }
+            if let Some(v) = self.word(b) { return Some((v as i64, v as i64)) }
+            let r = self.r;
+            let s = if r.seg_cls[b].0 == SegCls::All { r.map_span(b, self.post)?.2 } else {
+                let (lo, nb) = Grid { n: r.n, lg: crate::DEFAULT_LG }.span(b);
+                let (mn, mx) = r.fold_ends(b, lo, nb)?;
+                chain_span(self.post, Span::of(mn, mx))?
+            };
+            // an envelope's ends need not be taken; a boolean answer's cut keeps 0 and 1 only
+            ((s.shape != Shape::Env || s.lo == s.hi) && (self.low == !0 || s.lo >= 0 && s.hi <= 1)).then_some((s.lo, s.hi))
         }
     }
     let prod = ScanProd { r, post, low, cut, last, fin: &fin, has_nul };
@@ -1187,6 +1239,38 @@ mod kscan_tests {
         }
     }
     // `span` and `chain_span` against `op_word` on every word of small intervals, the ends of `i64` among them
+    // D4: the shapes whose every block's ends metadata give are written into place (`Sink::direct`), a sum within one
+    // segment among them, and `ends_meta` holds each pair of ends against the rows
+    #[test] fn kscan_writes_known_ends_into_place() {
+        use core::sync::atomic::Ordering::Relaxed;
+        for n in [1usize, 1000, 1024, 2500] {
+            let col = |f: &dyn Fn(u64) -> i64| { let v: Vec<u64> = (0..n as u64).map(|i| f(i) as u64).collect(); (enc_for(&v, 8), v) };
+            let (up, down) = (col(&|i| 100 + (i * 7919 % 500) as i64), col(&|i| -100 - (i * 7919 % 500) as i64));
+            let (zero, bit) = (col(&|_| 0), col(&|i| (i % 3 == 0) as i64));
+            let (zeros, ones) = (vec![0u64; n], vec![1u64; n]);
+            let sg = enc_bits(&zeros);
+            let dup = |e: &(O, Vec<u64>)| col(&|i| e.1[i as usize] as i64);
+            let direct = |f: &dyn Fn()| { let before = crate::enc::DIRECT.load(Relaxed); f(); crate::enc::DIRECT.load(Relaxed) > before };
+            // one row is its source's block shifted, so the pack is shared (P9) and no sink runs
+            let direct = |f: &dyn Fn()| direct(f) || n == 1;
+            for rev in [false, true] {
+                for (op, x) in [(0u8, &up), (0, &down), (1, &up), (1, &down), (6, &up), (5, &up), (15, &bit), (16, &bit), (0, &zero)] {
+                    for post in [&[][..], &[(0u8, 5u64)], &[(2, 3)], &[(7, 0)]] {
+                        let es = [dup(&zero), dup(x)];
+                        assert!(direct(&|| check1(op, rev, 6, 6, n, &zeros, Some(&sg), &es, &[], post)), "n {n} rev {rev} op {op} post {post:?}: staged");
+                    }
+                }
+                // a count of the rows a compare holds, and maps
+                let es = [dup(&zero), dup(&up)];
+                assert!(direct(&|| check1(0, rev, 6, 6, n, &zeros, Some(&sg), &es, &[(11, 300)], &[])), "n {n} rev {rev}: sums(v>k) staged");
+                let three = col(&|_| 3);
+                for (op, post) in [(2u8, &[][..]), (0, &[(2u8, 3u64)])] {
+                    let es = [dup(&three), dup(&up)];
+                    assert!(direct(&|| check1(op, rev, 6, 6, n, &ones, None, &es, &[], post)),"n {n} rev {rev} op {op}: map staged");
+                }
+            }
+        }
+    }
     #[test] fn span_bounds_every_word() {
         // the integer atoms' edges among them: each interval below reaches 7 past its `lo`
         let los = [i64::MIN, i64::MIN + 1, -2147483648, -2147483647, -32768, -32767, -200, -131, -128, -127, -9, -3, -1, 0, 1, 5, 60, 120, 248, 250,
