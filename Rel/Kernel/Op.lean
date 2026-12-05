@@ -216,19 +216,20 @@ def span (o : Op) (acc : Bool) (k : UInt64) (s : Span) : Option Span :=
   let L := s.lo.toInt
   let H := s.hi.toInt
   let const := spanEnds s c c (some (0, i k))
-  let ident := spanEnds s L H (some (1, 0))
+  -- `s` itself, not `spanEnds`: an identity keeps `i64::MIN`, which `bsum` skips on both sides
+  let ident := some s
   -- `v + d` and `d - v`
-  let shift := fun d : Int => spanEnds s (L + d) (H + d) (some (1, Int64.ofInt d))
+  let shift := fun d : Int => if d = 0 then ident else spanEnds s (L + d) (H + d) (some (1, Int64.ofInt d))
   let flip := fun d : Int => spanEnds s (d - L) (d - H) (some (-1, Int64.ofInt d))
   -- a monotone step with no affine form but where it is constant
   let mono := fun g : Int → Int => spanEnds s (g L) (g H) (if g L = g H then some (0, Int64.ofInt (g L)) else none)
-  let least := spanEnds s (Min.min c L) (Min.min c H)
+  let least := if L < c ∧ H ≤ c then ident else spanEnds s (Min.min c L) (Min.min c H)
     (if c ≤ L then some (0, i k) else if H ≤ c then some (1, 0) else none)
-  let most := spanEnds s (Max.max c L) (Max.max c H)
+  let most := if c < H ∧ c ≤ L then ident else spanEnds s (Max.max c L) (Max.max c H)
     (if H ≤ c then some (0, i k) else if c ≤ L then some (1, 0) else none)
   -- `v div c` and `c div v`
-  let byK := if c = 0 then none else spanEnds s (L.fdiv c) (H.fdiv c) none
-  let ofK := if 0 < L ∨ H < 0 then spanEnds s (c.fdiv L) (c.fdiv H) none else none
+  let byK := if c = 0 then none else if c = 1 then ident else mono fun v => v.fdiv c
+  let ofK := if 0 < L ∨ H < 0 then mono fun v => c.fdiv v else none
   -- `v mod c`: a shift inside one period, else (for `c > 0`) only the envelope
   let modK := if c = 0 then none
     else if L.fdiv c = H.fdiv c then
@@ -236,13 +237,13 @@ def span (o : Op) (acc : Bool) (k : UInt64) (s : Span) : Option Span :=
     else if 0 < c then some ⟨0, Int64.ofInt (c - 1), false, none⟩ else none
   let same := fun yes no : Int =>
     if c < L ∨ H < c ∨ c = L ∨ c = H then mono fun v => if v = c then yes else no else some ⟨0, 1, false, none⟩
-  -- `and`, `or`, `not` are read on 0/1 words only
+  -- `and -1` and `or 0` keep every word; other constants of `and`, `or`, and `not`, are read on 0/1 words only
   let bit := 0 ≤ L ∧ H ≤ 1
   match o, acc with
   | add, _ => shift c
   | sub, false => flip c
   | sub, true => shift (-c)
-  | mul, _ => spanEnds s (c * L) (c * H) (some (i k, 0))
+  | mul, _ => if c = 1 then ident else spanEnds s (c * L) (c * H) (some (i k, 0))
   | first, false => const
   | first, true => ident
   | last, false => ident
@@ -259,8 +260,8 @@ def span (o : Op) (acc : Bool) (k : UInt64) (s : Span) : Option Span :=
   | le, true | ge, false => mono fun v => if v ≤ c then 1 else 0
   | eq, _ => same 1 0
   | ne, _ => same 0 1
-  | and, _ => if bit ∧ 0 ≤ c ∧ c ≤ 1 then least else none
-  | or, _ => if bit ∧ 0 ≤ c ∧ c ≤ 1 then most else none
+  | and, _ => if c = -1 then ident else if bit ∧ 0 ≤ c ∧ c ≤ 1 then least else none
+  | or, _ => if c = 0 then ident else if bit ∧ 0 ≤ c ∧ c ≤ 1 then most else none
   | not, false => if bit then flip 1 else none
   | div, true | rdiv, false => byK
   | div, false | rdiv, true => ofK
@@ -285,6 +286,11 @@ def chainSpan (c : List (Op × UInt64)) (s : Span) : Option Span := c.foldlM (fu
 -- `{6, 8} mod 7` crosses a period: the envelope alone
 #guard Op.rmod.span false 7 ⟨6, 8, true, some (1, 0)⟩ == some ⟨0, 6, false, none⟩
 #guard (Op.cast .i32 .i64).span false 0 ⟨0, 4294967295, true, some (1, 0)⟩ == none
+-- the identities `and -1`, `or 0` (any words) and `div 1`, on either side of `eval`
+#guard Op.and.span false 0xffffffffffffffff ⟨-5, 9, true, some (1, 0)⟩ == some ⟨-5, 9, true, some (1, 0)⟩
+#guard Op.or.span false 0 ⟨-5, 9, true, some (1, 0)⟩ == some ⟨-5, 9, true, some (1, 0)⟩
+#guard Op.rdiv.span false 1 ⟨Int64.minValue, 9, true, some (1, 0)⟩ == some ⟨Int64.minValue, 9, true, some (1, 0)⟩
+#guard Op.div.span true 1 ⟨-5, 9, true, some (1, 0)⟩ == some ⟨-5, 9, true, some (1, 0)⟩
 
 namespace Op
 
