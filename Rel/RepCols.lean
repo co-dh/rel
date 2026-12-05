@@ -812,16 +812,27 @@ theorem cellBad_none {n m : USize} {lo hi : Arr .i64 n} : cellBad m lo hi = none
     0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧ (hi.get i).toInt ≤ (m.toNat : Int) := by
   simp [cellBad, List.find?_eq_none]
 
-/-- **A boolean column `noneK` passes is all `false`**: the fill's last word `0` leaves every word `0`
-(`kscan_fill_zero`), and a `true` row's word is `1` (`Arr.get_u1`). -/
+/-- **Every row of `tagCol n s` is `s`**: the positions through `[(.and, 0), (.or, s)]`, cut to the bit. -/
+theorem tagCol_get {n : USize} {s : Bool} {tag : Arr .u1 n} (h : tagCol n s = .ok tag) (k : Fin n.toNat) :
+    tag.get k = s := by
+  have hc := colArr_ok h
+  obtain ⟨a, ha, he⟩ := Arr.get_u1 tag k
+  obtain ⟨v, ev, hv⟩ := colMap_first_chain hc k.1 k.2
+  rw [ha] at hv
+  simp [chain, Op.eval, bind, Except.bind, pure, Except.pure] at ev
+  simp only [if_true, Option.some.injEq] at hv
+  subst ev; subst hv
+  cases s <;> cases hg : tag.get k <;> rw [hg] at he <;> revert he <;> decide
+
+/-- **A boolean column `noneK` passes is all `false`**: `Arr.zeroK` leaves every word `0`, and a `true` row's word is
+`1` (`Arr.get_u1`). -/
 theorem Arr.noneK_get {n : USize} {what : String} {b : Arr .u1 n} (h : b.noneK what = .ok ()) (i : Fin n.toNat) :
     b.get i = false := by
   unfold Arr.noneK at h
-  split at h; · cases h
-  rename_i r hr
   split at h
-  · rename_i h0
-    have hz := kscan_fill_zero hr h0 i.1
+  · cases h
+  · rename_i hz0 _
+    have hz := hz0 rfl i.1
     obtain ⟨a, ha, e⟩ := Arr.get_u1 b i
     have hw := b.wf
     cases hg : b.get i; · rfl

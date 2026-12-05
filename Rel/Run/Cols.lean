@@ -121,18 +121,24 @@ def catRows (n₁ n₂ : USize) : Except String USize :=
   if n₁.toNat + n₂.toNat < USize.size then pure (n₁.toNat + n₂.toNat).toUSize
   else .error s!"concat: {n₁} + {n₂} rows do not fit a USize"
 
+/-- The tag column of a sum side whose `n` rows are all in one summand: every tag `s` (the positions through the post
+chain `[(.and, 0), (.or, s)]`, written at `u1`); at `true` the mask owning every row. -/
+def tagCol (n : USize) (s : Bool) : Except String (Arr .u1 n) :=
+  colArr .first n .pos .pos .u1 .i64 [] [(.and, 0), (.or, if s then 1 else 0)]
+
 /-- The first of the `n` cells `[lo, hi)` that is no slice of a payload of `m` rows (`0 ≤ lo ≤ hi ≤ m` fails), the
 check `readVals` makes once (PLAN 8.5); `none` is `Vals.WF`'s cell clause (`cellBad_none`). -/
 def cellBad {n : USize} (m : USize) (lo hi : Arr .i64 n) : Option (Fin n.toNat) :=
   (List.finRange n.toNat).find? fun i =>
     !decide (0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧ (hi.get i).toInt ≤ (m.toNat : Int))
 
-/-- `ok` where the boolean column `b` is all `0` (`Arr.noneK_get`): its forward fill from its own `1`s ends at `0`
-(`kscan_fill_zero`), one kernel; else the error names the first row holding `1` (`whereCol`, one `Arr.read`). -/
+/-- `ok` where the boolean column `b` is all `0` (`Arr.zeroK`, `Arr.noneK_get`); else the error names the first row
+holding `1` (`whereCol`, one `Arr.read`). -/
 def Arr.noneK {n : USize} (what : String) (b : Arr .u1 n) : Except String Unit :=
-  match kscan .first false .u1 .u1 n (some b.enc) [(n, b.enc)] with
+  match b.zeroK with
   | .error s => .error s
-  | .ok r => if r.2 = none ∨ r.2 = some 0 then .ok () else .error <| match (do
+  | .ok ⟨true, _⟩ => .ok ()
+  | .ok ⟨false, _⟩ => .error <| match (do
       let ⟨K, ps⟩ ← whereArr n b.enc
       if h : 0 < K.toNat then pure s!"{what}: row {← ps.read ⟨0, h⟩}"
       else pure s!"{what}: a row holds 1 and where finds none" : Except String String) with

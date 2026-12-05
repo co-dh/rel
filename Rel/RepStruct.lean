@@ -47,18 +47,6 @@ theorem Opt.nuls_get {t : QAtomicType} {n : USize} {x : Opt t n} (h : Opt.nuls t
   cases h
   exact Opt.get_nulWords _ rfl i
 
-/-- **Every row of `tagCol n s` is `s`**: the positions through `[(.and, 0), (.or, s)]`, cut to the bit. -/
-theorem tagCol_get {n : USize} {s : Bool} {tag : Arr .u1 n} (h : tagCol n s = .ok tag) (k : Fin n.toNat) :
-    tag.get k = s := by
-  have hc := colArr_ok h
-  obtain ⟨a, ha, he⟩ := Arr.get_u1 tag k
-  obtain ⟨v, ev, hv⟩ := colMap_first_chain hc k.1 k.2
-  rw [ha] at hv
-  simp [chain, Op.eval, bind, Except.bind, pure, Except.pure] at ev
-  simp only [if_true, Option.some.injEq] at hv
-  subst ev; subst hv
-  cases s <;> cases hg : tag.get k <;> rw [hg] at he <;> revert he <;> decide
-
 /-- **Off `general`, `Opt.fill` writes `Opt.nuls`'s flagged zero words.** `cases t` runs before `Opt.fill` unfolds:
 on a context holding the `Enc.WF` proof of the match, `cases t` hits Lean's missing `Enc.WF.match_1` splitter. -/
 theorem Opt.fill_enc {t : QAtomicType} {n : USize} {x : Opt t n} (hg : t ≠ .general) (h : Opt.fill t n = .ok x) :

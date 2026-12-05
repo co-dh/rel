@@ -43,11 +43,6 @@ def Opt.nuls (t : QAtomicType) (n : USize) : Except String (Opt t n) :=
       (packOf n.toNat fun _ => true), nulWords_wf h⟩
   else .error s!"inl: {repr t} has no width, so no flagged null column"
 
-/-- The tag column of a sum side whose `n` rows are all in one summand: every tag `s` (the positions through the post
-chain `[(.and, 0), (.or, s)]`, written at `u1`). -/
-def tagCol (n : USize) (s : Bool) : Except String (Arr .u1 n) :=
-  colArr .first n .pos .pos .u1 .i64 [] [(.and, 0), (.or, if s then 1 else 0)]
-
 /-- `n` fillers of `1+t`, each null (`Opt.nuls`); `general` has no column, so it is refused. -/
 def Opt.fill (t : QAtomicType) (n : USize) : Except String (Opt t n) := Opt.nuls t n
 

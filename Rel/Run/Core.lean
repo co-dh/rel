@@ -455,12 +455,19 @@ theorem kscan_fill_zero {n : USize} {m : Enc} {r : Enc × Option UInt64}
       simp [Array.getElem?_eq_none this]
   · cases hg
 
-/-- **No null where the fill of the null mask ends at `0`**: `nulMask`'s rows are the flags `foRNuls`
-(`kscan_null_raw`), all `0` by `kscan_fill_zero`, and a column with no row flagged has no flagged block (`hasNul_flags`). -/
-theorem Opt.hasNul_of_fill {t : QAtomicType} {n : USize} {x : Opt t n} {m : Arr .u1 n} {r : Enc × Option UInt64}
-    (hm : x.nulMask = .ok m) (h : kscan .first false .u1 .u1 n (some m.1) [(n, m.1)] = .ok r)
-    (h0 : r.2 = none ∨ r.2 = some 0) : hasNul x.enc = false := by
-  have hz := kscan_fill_zero h h0
+/-- Whether the boolean column `b` is all `0`, one kernel: its forward fill from its own `1`s (the column as its own
+segment marks) ends at `0` (`kscan_fill_zero`); `true` carries the fact. The one all-zero test (`Arr.noneK`,
+`Opt.toArr`). -/
+def Arr.zeroK {n : USize} (b : Arr .u1 n) :
+    Except String {z : Bool // z = true → ∀ i, (b.enc.raw .u1 n)[i]?.getD 0 = 0} :=
+  match h : kscan .first false .u1 .u1 n (some b.enc) [(n, b.enc)] with
+  | .error s => .error s
+  | .ok r => if h0 : r.2 = none ∨ r.2 = some 0 then .ok ⟨true, fun _ => kscan_fill_zero h h0⟩ else .ok ⟨false, nofun⟩
+
+/-- **No null where the null mask is all `0`**: `nulMask`'s rows are the flags `foRNuls` (`kscan_null_raw`), and a
+column with no row flagged has no flagged block (`hasNul_flags`). -/
+theorem Opt.hasNul_of_fill {t : QAtomicType} {n : USize} {x : Opt t n} {m : Arr .u1 n}
+    (hm : x.nulMask = .ok m) (hz : ∀ i, (m.enc.raw .u1 n)[i]?.getD 0 = 0) : hasNul x.enc = false := by
   unfold Opt.nulMask at hm
   split at hm
   · rename_i r' hk
@@ -474,18 +481,15 @@ theorem Opt.hasNul_of_fill {t : QAtomicType} {n : USize} {x : Opt t n} {m : Arr 
     exact fun h => h this
   · cases hm
 
-/-- `x` as a column with no null, on the same encoding (`inl°`): its `nulMask` filled forward from its own `1`s
-(`kscan_fill_zero`) must end at `0`. The fill reads the mask as its own segment marks, since a one-segment fold's zero
-column (`colConst`) is built above this module, and costs one kernel less. -/
+/-- `x` as a column with no null, on the same encoding (`inl°`): its `nulMask` all `0` (`Arr.zeroK`). -/
 def Opt.toArr {t : QAtomicType} {n : USize} (x : Opt t n) (what : String) : Except String (Arr t n) :=
   match hm : x.nulMask with
   | .error s => .error s
   | .ok m =>
-    match h : kscan .first false .u1 .u1 n (some m.1) [(n, m.1)] with
+    match m.zeroK with
     | .error s => .error s
-    | .ok r =>
-      if h0 : r.2 = none ∨ r.2 = some 0 then .ok ⟨x.1, x.2, Opt.hasNul_of_fill hm h h0⟩
-      else .error s!"{what}: a column holding a null, and its type has none"
+    | .ok ⟨true, hz⟩ => .ok ⟨x.1, x.2, Opt.hasNul_of_fill hm (hz rfl)⟩
+    | .ok ⟨false, _⟩ => .error s!"{what}: a column holding a null, and its type has none"
 
 /-- `toArr` keeps the encoding: its answer is `x` again as a nullable column. -/
 theorem Opt.ofArr_toArr {t : QAtomicType} {n : USize} {x : Opt t n} {w : String} {y : Arr t n}
