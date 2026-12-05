@@ -122,8 +122,7 @@ run_cmd do
     for h : k in [0:ts.size] do
       let ⟨A, B, u⟩ := ts[k]
       let key := renumber (fun i => (slots[i]?.join).getD gt.size) u
-      let found : Except String (Option Nat) := (List.range gt.size).findM? fun j => do
-        let some ⟨C, D, v⟩ := gt[j]? | pure false
+      let found : Except String (Option Nat) := gt.findIdxM? fun ⟨C, D, v⟩ => do
         if C == A && D == B then pure (← Tm.diffAt id (fun _ => "") [] ⟨A, B, key⟩ ⟨C, D, v.numberKey⟩).isNone
         else pure false
       let found ← match found with
@@ -155,7 +154,10 @@ run_cmd do
         if s != "ok" then open' := open' ++ [nm]
         if !t.hasCode then none' := none' ++ [(nm, (noCode ctors t).eraseDups)] else
           let t0 ← IO.monoMsNow
-          let g ← IO.lazyPure fun _ => reuse prev t >>= fun t' => (Tm.code η t').runE {}
+          let t' ← match reuse prev t with
+            | .ok t' => pure t'
+            | .error e => throwError "TestCompile: comparing `{nm}` with the earlier definitions: {e}"
+          let g ← IO.lazyPure fun _ => (Tm.code η t').runE {}
           let r := result g
           let ms := (← IO.monoMsNow) - t0
           if let .ok T := g then
