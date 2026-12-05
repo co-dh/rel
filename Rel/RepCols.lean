@@ -495,27 +495,24 @@ theorem Arr.shift_get {n : USize} {s : UInt64} {x y : Arr .i64 n} (h : x.shift s
     exact Int64.toInt_add_shift w s h0 hs
   · cases h
 
-/-- **`colMap .max n a a` with the post step `add s` flags and shifts as `Opt.shift` says**: row `i` of the answer has
-`a`'s own flag (`foRNuls`: `kscan_nul_row` flags `and` of the sources' flags, `a` twice) and, off a null, the word `s + a[i]`
-(`max` of a word with itself is the word, `fill` read at a null being no word of the answer). The word must not be `2^63`,
-which the writer turns into a null. -/
-theorem colMap_max_self {n : USize} {a o : Enc} {s : UInt64} (hW : Enc.WF .i64 n a)
-    (h : colMap .max n a a .i64 .i64 [] [(.add, s)] = .ok o) : ∀ i < n.toNat,
-      ((foRNuls n a)[i]? = some 0 → s + (raw .i64 n a)[i]?.getD 0 ≠ 0x8000000000000000) →
+/-- **The checked `kscan` of `max n a a` with the post step `add s` flags and shifts as `Opt.shift` says**: row `i` of the
+answer has `a`'s own flag (`foRNuls`: `kscan_nul_row` flags `and` of the sources' flags, `a` twice) and, off a null, the word
+`s + a[i]` (`max` of a word with itself is the word, `fill` read at a null being no word of the answer). -/
+theorem colMap_max_self {n : USize} {a o : Enc} {s : UInt64} {c : Option UInt64} (hW : Enc.WF .i64 n a)
+    (h : kscan .max false .i64 .i64 n none [(n, a), (n, a)] [] [(.add, s)] false true = .ok (o, c)) : ∀ i < n.toNat,
       (foRNuls n o)[i]? = (foRNuls n a)[i]? ∧
         ((foRNuls n a)[i]? = some 0 → (raw .i64 n o)[i]? = some (s + (raw .i64 n a)[i]?.getD 0)) := by
   have hs : kscanStream .max [(n, a), (n, a)] [] [(.add, s)] = false := by simp [kscanStream]
   have hWs : ∀ p ∈ [(n, a), (n, a)], Enc.WF .i64 p.1 p.2 := fun p hp => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> exact hW
   by_cases hN : hasNul a = true
-  · unfold colMap at h; simp only [bind, Except.bind] at h
-    split at h; · cases h
-    rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
-    obtain ⟨out, nl, hos, hnl, hr1, hV, hF, p, ps, hes, hrow⟩ := kscan_nul_row (b := .and)
-      (fill := 0x8000000000000000) rfl (by decide : (QAtomicType.i64).width = some 8) (by decide) hs hWs ⟨(n, a), by simp, hN⟩ hr
+  · obtain ⟨out, nl, hos, hnl, hr1, hV, hF, p, ps, hes, hrow⟩ := kscan_nul_row (b := .and)
+      (fill := 0x8000000000000000) rfl (by decide : (QAtomicType.i64).width = some 8) (by decide) hs hWs ⟨(n, a), by simp, hN⟩ h
     simp only [List.cons.injEq] at hes; obtain ⟨rfl, rfl, -⟩ := hes
-    intro i hi hm
-    obtain ⟨hv, hn1, hn2, -⟩ := hrow i hi
+    dsimp only at hr1
+    intro i hi
+    obtain ⟨hv, hn1, hn2, hne⟩ := hrow i hi
+    replace hne := hne rfl
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, Op.eval, bind, Except.bind, pure,
       Except.pure, UInt64.and_self, Except.ok.injEq] at hn1
     have hf := foRNuls_bit n a hi
@@ -530,11 +527,7 @@ theorem colMap_max_self {n : USize} {a o : Enc} {s : UInt64} (hW : Enc.WF .i64 n
         Except.pure, rdFill, hr0, bne_self_eq_false, Bool.false_eq_true, if_false, chain, ite_self, Except.ok.injEq,
         Array.getElem?_eq_getElem (show i < out.size by omega), Option.getD_some] at hv
       rw [Array.getElem?_eq_getElem (show i < out.size by omega), Option.getD_some, ← hv]
-    have hne : nl[i]?.getD 0 = 0 → cutBit .i64 (out[i]?.getD 0) ≠ 0x8000000000000000 := fun h0 => by
-      obtain ⟨hfa, ho⟩ := hword (hn1.trans h0)
-      simp only [cutBit, if_neg (by decide : QAtomicType.i64 ≠ .u1)]
-      rw [ho]; exact hm hfa
-    have e1 : (foRNuls n r.1)[i]? = (foRNuls n a)[i]? := by
+    have e1 : (foRNuls n o)[i]? = (foRNuls n a)[i]? := by
       rw [hn2 fun h0 => .inl (hne h0), hf]; show (some (if nl[i]?.getD 0 != 0 then 1 else 0) : Option UInt64) = _
       rw [← hn1]; rfl
     refine ⟨e1, fun h0 => ?_⟩
@@ -555,10 +548,12 @@ theorem colMap_max_self {n : USize} {a o : Enc} {s : UInt64} (hW : Enc.WF .i64 n
   · have hN' : hasNul a = false := by simpa using hN
     have hF : (Op.max).nulFold = none ∨ ∀ p ∈ [(n, a), (n, a)], hasNul p.2 = false := Or.inr fun p hp => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> exact hN'
-    have hC := colMap_closed hs h hF
+    have ho : colMap .max n a a .i64 .i64 [] [(.add, s)] = .ok o := by
+      simp [colMap, (kscan_noMin h).1, bind, Except.bind, pure, Except.pure]
+    have hC := colMap_closed hs ho hF
     have hP := hC.2.2
-    obtain ⟨-, -, -, hrow⟩ := colMap_chain h hs (by decide) hF
-    intro i hi _
+    obtain ⟨-, -, -, hrow⟩ := colMap_chain ho hs (by decide) hF
+    intro i hi
     refine ⟨by rw [foRNuls_plain hC.2.1 hP hi, foRNuls_plain hW hN' hi], fun _ => ?_⟩
     obtain ⟨x', y', v, w, hx, hy, hv, hw, ho⟩ := hrow i hi
     simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hx hy
@@ -575,14 +570,7 @@ theorem Opt.shift_get {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift
     (hv : ∀ v, x.get i = some v → 0 ≤ v.toInt ∧ v.toInt + s.toNat < 2 ^ 63) :
     (y.get i).map Int64.toInt = (x.get i).map fun v => v.toInt + (s.toNat : Int) := by
   obtain ⟨c, hk⟩ := scanOpt_ok h
-  have ho : colMap .max n x.enc x.enc .i64 .i64 [] [(.add, s)] = .ok y.enc := by
-    simp [colMap, (kscan_noMin hk).1, bind, Except.bind, pure, Except.pure]
-  obtain ⟨hf, hw⟩ := colMap_max_self x.wf ho i.1 i.2 fun h0 e => by
-    rw [Opt.get_i64 x i ((Opt.isNul_eq_false x i).2 h0)] at hv
-    obtain ⟨h0', hs⟩ := hv _ rfl
-    have := Int64.toInt_add_shift _ s h0' hs
-    rw [UInt64.add_comm, e, show ((0x8000000000000000 : UInt64).toInt64).toInt = -2 ^ 63 by decide] at this
-    omega
+  obtain ⟨hf, hw⟩ := colMap_max_self x.wf hk i.1 i.2
   have hn : y.isNul i = x.isNul i := by
     have := (Opt.isNul_eq_false y i).trans ((by rw [hf] : _ ↔ _).trans (Opt.isNul_eq_false x i).symm)
     cases hx : x.isNul i <;> cases hy' : y.isNul i <;> simp_all
@@ -598,20 +586,16 @@ theorem Opt.shift_get {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift
 
 /-- **The raw flag and word of `Opt.shift s x`**: row `i` has `x`'s flag, and at flag `0` the word `s + x`'s word
 (`colMap_max_self`; at `t = .i64`, `cutBit` is the identity, so no cut is stated). -/
-theorem Opt.shift_raw {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift s x = .ok y) (i : Fin n.toNat)
-    (hm : (foRNuls n x.enc)[i.1]? = some 0 → s + (raw .i64 n x.enc)[i.1]?.getD 0 ≠ 0x8000000000000000) :
+theorem Opt.shift_raw {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift s x = .ok y) (i : Fin n.toNat) :
     (foRNuls n y.enc)[i.1]? = (foRNuls n x.enc)[i.1]? ∧
       ((foRNuls n x.enc)[i.1]? = some 0 → (raw .i64 n y.enc)[i.1]? = some (s + (raw .i64 n x.enc)[i.1]?.getD 0)) := by
   obtain ⟨c, hk⟩ := scanOpt_ok h
-  have ho : colMap .max n x.enc x.enc .i64 .i64 [] [(.add, s)] = .ok y.enc := by
-    simp [colMap, (kscan_noMin hk).1, bind, Except.bind, pure, Except.pure]
-  exact colMap_max_self x.wf ho i.1 i.2 hm
+  exact colMap_max_self x.wf hk i.1 i.2
 
 /-- **The raw flag and word of `ColB.shift s x`** at either ownership: `x`'s flag at row `i` (an `Arr` has none, `0`
 throughout, `foRNuls_plain`), and at flag `0` the word `s + x`'s word (`Opt.shift_raw`, or `colMap_post` for `Arr.shift`). -/
 theorem ColB.shift_raw {o : Bool} {n : USize} {s : UInt64} {x y : ColB o .i64 n} (h : ColB.shift s x = .ok y)
-    (i : Fin n.toNat) (hm : o = true → (foRNuls n (ColB.enc x))[i.1]? = some 0 →
-      s + (raw .i64 n (ColB.enc x))[i.1]?.getD 0 ≠ 0x8000000000000000) :
+    (i : Fin n.toNat) :
     (foRNuls n (ColB.enc y))[i.1]? = (foRNuls n (ColB.enc x))[i.1]? ∧
       ((foRNuls n (ColB.enc x))[i.1]? = some 0 →
         (raw .i64 n (ColB.enc y))[i.1]? = some (s + (raw .i64 n (ColB.enc x))[i.1]?.getD 0)) := by
@@ -632,7 +616,7 @@ theorem ColB.shift_raw {o : Bool} {n : USize} {s : UInt64} {x y : ColB o .i64 n}
       rw [Array.getElem?_eq_getElem hlt, Option.getD_some] at r3
       rw [Except.ok.inj r3]
     · cases h
-  · exact Opt.shift_raw h i (hm rfl)
+  · exact Opt.shift_raw h i
 
 /-- **Element `c` of `ColB.concat`** at either ownership:`Arr.concat_get`, or `Opt.concat_get` read through `getD`. -/
 theorem ColB.concat_get {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : ColB o t n₁} {y : ColB o t n₂} {z : ColB o t n}
@@ -1984,15 +1968,14 @@ column shifted by the first payload count `m₁`, so row `c ≥ n₁` reads `m�
 side, row `c < n₁` the left side's word. Composes `ColB.shift_raw` with `ColB.concat_raw`. -/
 theorem ColB.concat_shift_catRaw {o : Bool} {n₁ n₂ n : USize} {m : UInt64} {x : ColB o .i64 n₁} {y L : ColB o .i64 n₂}
     {z : ColB o .i64 n} (hn : n.toNat = n₁.toNat + n₂.toNat) (hs : ColB.shift m y = .ok L)
-    (h : ColB.concat n x L = .ok z) (hm : o = true → ∀ k < n₂.toNat, (foRNuls n₂ (ColB.enc y))[k]? = some 0 →
-      m + (raw .i64 n₂ (ColB.enc y))[k]?.getD 0 ≠ 0x8000000000000000) :
+    (h : ColB.concat n x L = .ok z) :
     Enc.CatRaw .i64 m n₁ n₂ n (ColB.enc z) (ColB.enc x) (ColB.enc y) := fun c => by
   obtain ⟨f, w⟩ := ColB.concat_raw hn h c
   by_cases hc : c.1 < n₁.toNat
   · simp only [dif_pos hc] at f w ⊢
     exact ⟨f, fun h0 => by rw [w h0]⟩
   · simp only [dif_neg hc] at f w ⊢
-    obtain ⟨sf, sw⟩ := ColB.shift_raw hs ⟨c.1 - n₁.toNat, by omega⟩ fun ho => hm ho _ (by omega)
+    obtain ⟨sf, sw⟩ := ColB.shift_raw hs ⟨c.1 - n₁.toNat, by omega⟩
     refine ⟨f.trans sf, fun h0 => ?_⟩
     have h1 : (foRNuls n₂ (ColB.enc y))[c.1 - n₁.toNat]? = some 0 := sf ▸ f ▸ h0
     rw [w h0]
