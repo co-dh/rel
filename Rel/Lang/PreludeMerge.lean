@@ -125,8 +125,7 @@ theorem Prim.den_merge {B : Obj} (T : Core.Rel (Obj.El (.prod B B)) (Obj.El (.pr
 /-- `at(0)` as the prelude elaborates it: `Tm.at0` with the one-row table `{(0, 0)}` of `i64` for `0`. -/
 def Tm.zeroTop {A : Obj} : Tm A (.atom .i64) :=
   .top (.val (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1)
-    (Gen.atom .i64 (USize.ofNat 1) ["0000000000000000000000000000000000000000000000000000000000000000", "000000000000008001000000000000000a0000000000000000"] [])
-    (Gen.atom .i64 (USize.ofNat 1) ["0000000000000000000000000000000000000000000000000000000000000000", "000000000000008001000000000000000a0000000000000000"] [])).1)
+    (Gen.atom .i64 (USize.ofNat 1) ["0000000000000000"]) (Gen.atom .i64 (USize.ofNat 1) ["0000000000000000"])).1)
 
 def Tm.headAt {B : Obj} : Tm (.arr B) B := .comp (.pair .id Tm.zeroTop) (.prim indexRow)
 
@@ -151,13 +150,11 @@ def Tm.mergeDef {B : Obj} (Q : Tm B B) : Tm (.prod (.arr B) (.arr B)) (.arr B) :
           (.comp (.outl : Tm (.prod 𝕊 B) 𝕊) (.join
             (.comp (.var 4 : Tm 𝕊 𝕊)
               (.pair (.pair (.comp (.comp .outl .outl) (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) [B] 1
-                .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
-                  "000000000000008001000000000000000a0000000000000000"])) (.comp .outl .outr))
+                .outr .outl ["0100000000000000"])) (.comp .outl .outr))
                 (.comp (.pair .outr (.var 2 : Tm 𝕊 B)) (.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B)))))
             (.comp (.diff .id (.var 4))
               (.pair (.pair (.comp .outl .outl) (.comp (.comp .outl .outr) (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) [B] 1
-                .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
-                  "000000000000008001000000000000000a0000000000000000"])))
+                .outr .outl ["0100000000000000"])))
                 (.comp (.pair .outr (.var 3 : Tm 𝕊 B)) (.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))))))))) .outr))
         (.join (.dom (.comp (.pair (.var 2 : Tm 𝕊 B) (.var 3))
             (.dom (.meet (.comp .outl (.var 1 : Tm B B)) .outr))))

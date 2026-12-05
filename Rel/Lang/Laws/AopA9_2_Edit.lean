@@ -127,8 +127,7 @@ theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} (ρ : Val)
     Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B)).comp
         ((Tm.outl.comp Tm.id).pair
           (Tm.outr.comp (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
-            ["0100000000000000010000000000000000000000000000000100000000000000",
-              "000000000000008001000000000000000a0000000000000000"])))) ⊑
+            ["0100000000000000"])))) ⊑
       Tm.den ρ (((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr).comp
         (Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B))) := by
   have hE := Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
@@ -153,8 +152,7 @@ theorem Tm.editTailSnd_den {B X M : Obj} {P : Tm X M} {os : List Obj}
     Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B)).comp
         ((Tm.outl.comp Tm.id).pair
           (Tm.outr.comp (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
-            ["0100000000000000010000000000000000000000000000000100000000000000",
-              "000000000000008001000000000000000a0000000000000000"])))) ⊑
+            ["0100000000000000"])))) ⊑
       Tm.den ρ (Q.comp (Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B))) := by
   refine Core.Rel.le_iff.2 fun es w h => ?_
   obtain ⟨fs, hd, he⟩ := Core.Rel.le_iff.1 (Tm.editDropTgt_den (os := os) ρ) es w h

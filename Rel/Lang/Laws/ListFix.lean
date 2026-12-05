@@ -598,10 +598,8 @@ theorem Tm.headLax_den {A B : Obj} {S : Tm A B} (ρ : Val) :
 theorem Tm.dropOneLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
     {os os' : List Obj} {k k' : Nat} (ρ : Val) :
     Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
-        (Tm.cutLit B c cv os k .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
-          "000000000000008001000000000000000a0000000000000000"])))
-      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
-          "000000000000008001000000000000000a0000000000000000"]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
+        (Tm.cutLit B c cv os k .outr .outl ["0100000000000000"])))
+      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl ["0100000000000000"]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
   refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
   obtain ⟨a, rfl⟩ := (Tm.cutLit_dropOne ρ k ys zs).1 hz
   cases (Tm.mapAll2 ρ xs _).1 hxy with
@@ -611,10 +609,8 @@ theorem Tm.dropOneLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : 
 theorem Tm.dropLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
     {os os' : List Obj} {k k' : Nat} (ρ : Val) :
     Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
-        (Tm.cutLit B c cv os k .outr .outl ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
-          "000000000000008001000000000000000a0000000000000000"])))
-      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
-          "000000000000008001000000000000000a0000000000000000"]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
+        (Tm.cutLit B c cv os k .outr .outl ["ffffffffffffffff"])))
+      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl ["ffffffffffffffff"]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
   refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
   obtain ⟨a, rfl⟩ := (Tm.cutLit_dropLast ρ k ys zs).1 hz
   obtain ⟨ws, d, rfl, h, -⟩ := All2.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
@@ -624,10 +620,8 @@ theorem Tm.dropLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' :
 theorem Tm.takeLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
     {os os' : List Obj} {k k' : Nat} (ρ : Val) :
     Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
-        (Tm.cutLit B c cv os k .outl .outr ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
-          "000000000000008001000000000000000a0000000000000000"])))
-      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outl .outr ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
-          "000000000000008001000000000000000a0000000000000000"]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
+        (Tm.cutLit B c cv os k .outl .outr ["ffffffffffffffff"])))
+      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outl .outr ["ffffffffffffffff"]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
   refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
   obtain ⟨bs, a, rfl, rfl⟩ := (Tm.cutLit_takeLast ρ k ys zs).1 hz
   obtain ⟨ws, d, rfl, -, h⟩ := All2.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)

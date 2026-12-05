@@ -1293,10 +1293,11 @@ def hex (b : ByteArray) : Except String String :=
   | some s => pure s
   | none => throw "hex: the digit bytes are not UTF-8 (internal)"
 
-/-- The bytes `b` as the list of hex chunks `Gen.unhex` reads, 32 bytes (64 digits) each: never one long literal, because
-    the kernel is superlinear in the length of one string literal. -/
+/-- The bytes `b` as the list of hex chunks `Gen.unhex` reads, 128 bytes (256 digits) each: never one long literal, because
+    the kernel is superlinear in the length of one string literal; not shorter, because the compiler recurses once per
+    chunk and a dense 50000-row column at 32 bytes passed `maxRecDepth`. -/
 def hexE (b : ByteArray) : Except String Lean.Expr := do
-  pure (toExpr (← (List.range ((b.size + 31) / 32)).mapM fun i => hex (b.extract (32 * i) (32 * i + 32))))
+  pure (toExpr (← (List.range ((b.size + 127) / 128)).mapM fun i => hex (b.extract (128 * i) (128 * i + 128))))
 
 /-- `rfl : true = true`, the proof `Gen.atom`, `opt` and `optV` take that a type has a width (`t.width.isSome = true`). -/
 def rflTrue : Lean.Expr := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
