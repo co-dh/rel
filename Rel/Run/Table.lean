@@ -882,14 +882,13 @@ def ofCsv (path : String) : Obj → List Part → List String → Except String 
     let ⟨n, x, _⟩ ← encCol false .u1 path [t]
     for ((t', _), c') in g.zip ns.tail do
       let ⟨m, y, _⟩ ← encCol false .u1 path [t']
-      unless m = n do .error s!"{path}: nullable columns '{c}' of {n} rows and '{c'}' of {m}"
-      for j in [0:n.toNat] do
-        if hj : j < n.toNat ∧ j < m.toNat then
-          let (a, b) := (x.get ⟨j, hj.1⟩, y.get ⟨j, hj.2⟩)
-          let s (z : Bool) := if z then "empty (null)" else "not empty"
-          unless a == b do
-            .error s!"{path}: data row {j + 1}: column '{c}' is {s a} and column '{c'}' is {s b}; the columns of one \
-              `1+S` are empty together, and all of them empty is the `1`"
+      let y : Arr .u1 n ← if h : m = n then pure (h ▸ y)
+        else .error s!"{path}: nullable columns '{c}' of {n} rows and '{c'}' of {m}"
+      -- the kernels decide (`.ne` then `firstRow`); the two rows are read only for the message
+      if let some j ← firstRow (← colArr .ne n x.enc y.enc .u1) then
+        let s (z : Bool) := if z then "empty (null)" else "not empty"
+        .error s!"{path}: data row {j.val + 1}: column '{c}' is {s (← x.read j)} and column '{c'}' is {s (← y.read j)}; \
+          the columns of one `1+S` are empty together, and all of them empty is the `1`"
     -- the dense sum's parts (`cols`): the tag, swapped as the extern's is `1` at a null (`V+1`, `swapTag`); the left `1` of
     -- `n` rows, no column; each atom of `S` as `n` rows with a null where the tag is (`denseVals`), the extern's
     -- positions `i` and non-null values dropped; the tag swapped as `swapTag` swaps an untyped one
