@@ -355,10 +355,13 @@ impl<'a> Col<'a> {
     /// The FoR column behind block `b` of the writer's grid where its metadata are its rows' words read as `i64`: 8
     /// bytes, or a block whose minimum is at least 0, where zero- and sign-extension agree. `[base, maxv]` bounds
     /// every element of the block, patches included (`Coc.blockOf`); under a mask, only where `maxv` is within it.
+    /// Null-flagged blocks are excluded so metadata fast paths never skip a null test.
     fn coc(&self, b: usize) -> Option<Coc<'a>> {
         match *self {
-            Col::Blk(Blocks { src: Src::For(c), g }, w, m) if g.lg == crate::DEFAULT_LG && (w == 8 || c.meta.base[b] >= 0)
-                && c.meta.maxv[b] as u64 <= m => Some(c),
+            Col::Blk(Blocks { src: Src::For(c), g }, w, m)
+                if g.lg == crate::DEFAULT_LG && b < c.meta.mblk && !c.meta.nul(b)
+                    && (w == 8 || (c.meta.base[b] >= 0 && (c.meta.maxv[b] as u64) <= (1u64 << (8 * w)) - 1))
+                    && (c.meta.maxv[b] as u64) <= m => Some(c),
             _ => None,
         }
     }
@@ -384,10 +387,14 @@ fn widen(x: &[u8], w: usize, out: &mut [u64]) {
 /// `for $p in $it $body`, walking `$it` from its end where `$rev`: a block's rows in the order `kscan` folds them.
 macro_rules! rows { ($rev:expr, $it:expr, $p:pat => $body:block) => { if $rev { for $p in $it.rev() $body } else { for $p in $it $body } } }
 
+/// Per-block effective segment-start classification (after forcing the scan's first row to 1).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SegCls { None, All, Mixed }
+
 /// `kscan`'s columns, read a block of rows at a time, and the carry into each block (`carry[b]`, the answer of the row
 /// the fold reaches the block from: `lo - 1`, or `lo + nb` under `rev`).
 /// `fill` is `nulFillOf`: the word standing for a null row of any column.
-struct Scan<'a> { op: u8, rev: bool, n: usize, seg: Option<Col<'a>>, seed: Col<'a>, xs: &'a [Col<'a>], pre: &'a [(u8, u64)], fill: Option<u64>, carry: Vec<u64> }
+struct Scan<'a> { op: u8, rev: bool, n: usize, seg: Option<Col<'a>>, seed: Col<'a>, xs: &'a [Col<'a>], pre: &'a [(u8, u64)], fill: Option<u64>, carry: Vec<u64>, seg_cls: Vec<(SegCls, bool)> }
 
 /// `Op.nulFold` (Rel/Kernel/Op.lean): how `min` (5) and `max` (6) order null, as the op folding the null flags (`or` 16,
 /// `and` 15) and the identity word a null row is read as (`i64` max, `i64` min); `None` where the op refuses a null row.
@@ -410,16 +417,27 @@ impl Scan<'_> {
             for (o, &x) in out.iter_mut().zip(f.iter()) { if x != 0 { *o = k } }
         }
     }
-    /// The `seg` bits of the `nb` rows from `lo` (a block of the writer's grid), the first row the fold reaches always a
+    /// The `seg` bits of the `nb` rows from `lo` (block `b` of the writer's grid), the first row the fold reaches always a
     /// segment start (`kscanRow`'s `0 < i`): row 0, or row `n - 1` under `rev`.
-    fn seg(&self, lo: usize, nb: usize) -> Seg {
+    fn seg_bits(&self, b: usize, lo: usize, nb: usize) -> Seg {
         let mut g = [0u64; BLK / 64];
-        // a `foR` boolean: the block decoded into the L1 scratch, each row's bit packed
         match &self.seg {
             Some(s) => {
-                let (mut v, mut tmp) = (pod::Scr::<u64>::new(nb), pod::Scr::<u64>::new(nb));
-                s.load(lo, &mut v, pod::bytes_mut(&mut tmp));
-                for (k, &x) in v.iter().enumerate() { g[k >> 6] |= (x & 1) << (k & 63) }
+                if let Some(v) = s.konst(b) {
+                    if v & 1 == 1 { g.fill(!0) }
+                } else if let Col::Blk(Blocks { src: Src::For(c), g: cg }, _, _) = s
+                    && cg.lg == crate::DEFAULT_LG && b < c.meta.mblk
+                    && c.meta.off[b] as usize + c.meta.blk() / 8 <= c.pack.len()
+                    && let Some(p) = c.bit_blk(b)
+                {
+                    for (o, i) in g[..nb.div_ceil(64)].iter_mut().zip(0..nb.div_ceil(64)) {
+                        *o = crate::bitblk::word(p, i);
+                    }
+                } else {
+                    let (mut v, mut tmp) = (pod::Scr::<u64>::new(nb), pod::Scr::<u64>::new(nb));
+                    s.load(lo, &mut v, pod::bytes_mut(&mut tmp));
+                    for (k, &x) in v.iter().enumerate() { g[k >> 6] |= (x & 1) << (k & 63) }
+                }
             }
             // `segAll none`: every row starts a segment
             None => g.fill(!0),
@@ -428,10 +446,24 @@ impl Scan<'_> {
         if self.rev { if lo + nb == self.n { g[(nb - 1) >> 6] |= 1 << ((nb - 1) & 63) } } else if lo == 0 { g[0] |= 1 }
         g
     }
-    /// Row `i`'s `seg` bit, `i` being no row the fold starts at.
-    fn seg_at(&self, i: usize) -> bool {
-        let lo = i / BLK * BLK;
-        self.seg(lo, (self.n - lo).min(BLK))[(i - lo) >> 6] >> ((i - lo) & 63) & 1 == 1
+    /// Classify every block's effective `seg` bits once (`SegCls` and whether the fold's entry row starts a segment),
+    /// skipping decoding on constant `seg` blocks.
+    fn classify_seg(&mut self) {
+        let grid = Grid { n: self.n, lg: crate::DEFAULT_LG };
+        self.seg_cls = grid.walk().map(|(b, lo, nb)| {
+            if self.seg.is_none() { return (SegCls::All, true) }
+            if let Some(v) = self.seg.as_ref().and_then(|s| s.konst(b)) {
+                if v & 1 == 1 { return (SegCls::All, true) }
+                let scan_first = if self.rev { lo + nb == self.n } else { lo == 0 };
+                return if scan_first { (if nb == 1 { SegCls::All } else { SegCls::Mixed }, true) } else { (SegCls::None, false) };
+            }
+            let g = self.seg_bits(b, lo, nb);
+            let none = g.iter().all(|&w| w == 0);
+            let all = (0..nb.div_ceil(64)).all(|k| g[k] == crate::bitblk::live(nb, k));
+            let fi = if self.rev { nb - 1 } else { 0 };
+            let first = (g[fi >> 6] >> (fi & 63) & 1) == 1;
+            (if all { SegCls::All } else if none { SegCls::None } else { SegCls::Mixed }, first)
+        }).collect();
     }
     /// The answer's null bitmap (`Sink::write_nul`'s): every column's null flags folded exactly as its words are
     /// (`kscan`'s `kscanRow` over the flags, with `Op.nulFold`'s op, `first` where the op has none), a segment start
@@ -442,13 +474,15 @@ impl Scan<'_> {
         if self.rev { bs.reverse() }
         let fo = nul_fold(self.op).map_or(18, |f| f.0);
         let (mut bits, mut c, mut v, mut any) = (alloc::vec![0u8; self.n.div_ceil(8)], 0u64, pod::Scr::<u64>::new(self.n.min(BLK)), false);
-        for (_, lo, nb) in bs {
-            let g = self.seg(lo, nb);
+        for (b, lo, nb) in bs {
+            let cls = self.seg_cls[b].0;
+            let g = if cls == SegCls::Mixed { self.seg_bits(b, lo, nb) } else { [0u64; BLK / 64] };
+            let at = |i: usize| match cls { SegCls::None => false, SegCls::All => true, SegCls::Mixed => g[i >> 6] >> (i & 63) & 1 == 1 };
             self.seed.nuls(lo, &mut v[..nb]);
             let xf: Vec<pod::Scr<u64>> = self.xs.iter().map(|x| { let mut u = pod::Scr::<u64>::new(nb); x.nuls(lo, &mut u); u }).collect();
             any |= v[..nb].iter().chain(xf.iter().flat_map(|u| u.iter())).any(|&f| f != 0);
             rows!(self.rev, 0..nb, i => {
-                let mut a = if g[i >> 6] >> (i & 63) & 1 == 1 { v[i] } else { c };
+                let mut a = if at(i) { v[i] } else { c };
                 for u in &xf { a = op_word(fo, a, u[i]) }
                 c = a;
                 if c != 0 { bits[(lo + i) >> 3] |= 1 << ((lo + i) & 7) }
@@ -457,23 +491,29 @@ impl Scan<'_> {
         if any { bits } else { Vec::new() }
     }
     /// Rows `lo .. lo + out.len()` into `out`, from `c`, row `lo - 1`'s answer.
-    fn block(&self, lo: usize, c: u64, out: &mut [u64]) { let g = self.seg(lo, out.len()); by_op!(self.op, OP => self.fold::<OP>(&g, lo, c, out)) }
+    fn block(&self, lo: usize, c: u64, out: &mut [u64]) {
+        let b = lo >> crate::DEFAULT_LG;
+        let cls = self.seg_cls[b].0;
+        let g = if cls == SegCls::Mixed { self.seg_bits(b, lo, out.len()) } else { [0u64; BLK / 64] };
+        by_op!(self.op, OP => self.fold::<OP>(cls, &g, lo, c, out))
+    }
     /// `kscanRow` over one block at the op `OP`: the shapes that need no per-row `seg` test (every row a segment, or
     /// none) and one folded column are loops of their own, so the map shape vectorises.
     #[inline(always)]
-    fn fold<const OP: u8>(&self, g: &Seg, lo: usize, mut c: u64, out: &mut [u64]) {
+    fn fold<const OP: u8>(&self, cls: SegCls, g: &Seg, lo: usize, mut c: u64, out: &mut [u64]) {
         // a cast's code carries its two atoms, so `CAST` stands for all of them and the row reads `self.op`
         let (nb, f) = (out.len(), |a, x| op_word(if OP == CAST { self.op } else { OP }, a, x));
-        let at = |i: usize| g[i >> 6] >> (i & 63) & 1 == 1;
-        let none = g.iter().all(|&w| w == 0);
-        let all = (0..nb.div_ceil(64)).all(|k| g[k] == if 64 * (k + 1) <= nb { !0 } else { !0 >> (64 - (nb & 63)) });
+        let at = |i: usize| match cls { SegCls::None => false, SegCls::All => true, SegCls::Mixed => g[i >> 6] >> (i & 63) & 1 == 1 };
+        let (none, all) = (cls == SegCls::None, cls == SegCls::All);
         let mut tmp = pod::Scr::<u64>::new(nb);
         // the seed is read only at a segment start
         let mut sd = pod::Scr::<u64>::new(if none { 0 } else { nb });
         // `null`: the seed is its null flags, read off the block's flag and residual 0, not the words
         if !none { if self.op == NULL { self.seed.nuls(lo, &mut sd) } else { self.col(&self.seed, lo, &mut sd, pod::bytes_mut(&mut tmp)) } }
         let Some((x0, rest)) = self.xs.split_first() else {
-            rows!(self.rev, out.iter_mut().enumerate(), (i, o) => { if at(i) { c = sd[i] } *o = c });
+            if none { out.fill(c) }
+            else if all { out.copy_from_slice(&sd) }
+            else { rows!(self.rev, out.iter_mut().enumerate(), (i, o) => { if at(i) { c = sd[i] } *o = c }) }
             return
         };
         self.col(x0, lo, out, pod::bytes_mut(&mut tmp));
@@ -511,16 +551,18 @@ impl Scan<'_> {
     /// in that order is computed only where the next block's row continues it, from the metadata where `summary`
     /// answers, else by folding the block.
     fn carries(&mut self) {
+        self.classify_seg();
         let g = Grid { n: self.n, lg: crate::DEFAULT_LG };
         let mut bs: Vec<(usize, usize, usize)> = g.walk().collect();
+        let nblk = bs.len();
         if self.rev { bs.reverse() }
-        let (mut cs, mut c, mut tmp) = (alloc::vec![0u64; bs.len()], 0u64, pod::Scr::<u64>::new(self.n.min(BLK)));
+        let (mut cs, mut c, mut tmp) = (alloc::vec![0u64; nblk], 0u64, pod::Scr::<u64>::new(self.n.min(BLK)));
         for (b, lo, nb) in bs {
             cs[b] = c;
             // the row the fold reaches next, which continues this block unless `seg` starts a segment there
-            let next = if self.rev { lo.checked_sub(1) } else { Some(lo + nb).filter(|&i| i < self.n) };
-            if next.is_none_or(|i| self.seg_at(i)) { continue }
-            let quiet = self.seg(lo, nb).iter().all(|&w| w == 0);
+            let next_b = if self.rev { b.checked_sub(1) } else { (b + 1 < nblk).then_some(b + 1) };
+            if next_b.is_none_or(|nb_| self.seg_cls[nb_].1) { continue }
+            let quiet = self.seg_cls[b].0 == SegCls::None;
             c = match self.summary(b, c).filter(|_| quiet) {
                 Some(v) => v,
                 None => { self.block(lo, c, &mut tmp[..nb]); tmp[if self.rev { 0 } else { nb - 1 }] }
@@ -540,11 +582,10 @@ impl Scan<'_> {
     /// Block `b` of a boolean answer straight from the compare kernel where it is a map of one column against a
     /// block the metadata make constant: `codec::mask_blk`, which settles the block from `[base, maxv]` when it can and
     /// tests the residuals in place when not. `false` where the block is not of that shape.
-    fn cmp_blk(&self, b: usize, lo: usize, nb: usize, w64: &mut [u64], scratch: &mut [u8]) -> bool {
+    fn cmp_blk(&self, b: usize, nb: usize, w64: &mut [u64], scratch: &mut [u8]) -> bool {
         use crate::cocops::{EQ, GE, GT, LE, LT, NE};
         let ([x], 9..=14, []) = (self.xs, self.op, self.pre) else { return false };
-        let g = self.seg(lo, nb);
-        if !(0..nb.div_ceil(64)).all(|k| g[k] == if 64 * (k + 1) <= nb { !0 } else { !0 >> (64 - (nb & 63)) }) { return false }
+        if self.seg_cls[b].0 != SegCls::All { return false }
         // the row is `seed op x`: against a constant seed the column is `x`, the order turned round
         let (on_x, on_seed) = ([EQ, NE, GT, GE, LT, LE], [EQ, NE, LT, LE, GT, GE]);
         let k = (self.op - 9) as usize;
@@ -601,7 +642,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
     let Some((&seed, xs)) = cols.split_first() else { return Err("kscan: es is empty; its first column is the seed".into()) };
     // `nulFillOf`: only where some source holds a null; a stream's op is `first`, which has no `nul_fold`
     let fill = nul_fold(op).map(|f| f.1).filter(|_| cols.iter().any(|c| c.has_nul()));
-    let mut r = Scan { op, rev, n, seg: g, seed, xs, pre, fill, carry: Vec::new() };
+    let mut r = Scan { op, rev, n, seg: g, seed, xs, pre, fill, carry: Vec::new(), seg_cls: Vec::new() };
     if let Err(m) = op_eval(op, 0, 0) && r.zero() { return Err(m.into()) }
     let tw = qtype_width(t).ok_or("kscan: the answer type has no fixed width")?;
     r.carries();
@@ -619,7 +660,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         let o = pod::cast_mut::<u64>(pod::bytes_mut(buf)).expect("kscan: an i64 block is a u64 block");
         let (b, nb, mut w64) = (lo >> crate::DEFAULT_LG, o.len(), [0u64; BLK / 64]);
         // a compare against a constant block: the compare kernel's bits, each a row's word
-        if (9..=14).contains(&r.op) && r.cmp_blk(b, lo, nb, &mut w64, pod::bytes_mut(&mut pod::Scr::<u64>::new(nb + 8))) {
+        if (9..=14).contains(&r.op) && r.cmp_blk(b, nb, &mut w64, pod::bytes_mut(&mut pod::Scr::<u64>::new(nb + 8))) {
             for (k, v) in o.iter_mut().enumerate() { *v = w64[k >> 6] >> (k & 63) & 1 }
         } else {
             r.block(lo, r.carry[b], o);
@@ -914,6 +955,33 @@ mod kscan_tests {
             let es = [(enc_for(&a, 8), a), (enc_for(&b, 8), b)];
             for op in [3u8, 4] {
                 check(op, 6, 6, n, &seg, &es);
+            }
+        }
+    }
+    #[test] fn kscan_seg_boundaries() {
+        for n in [0usize, 1, 1000, 1024, 2500] {
+            let x = column(n, 3);
+            let y = column(n, 5);
+            let es = [(enc_for(&x, 8), x.clone()), (enc_for(&y, 8), y.clone())];
+            let mut at_1024 = vec![0u64; n];
+            if n > 1024 { at_1024[1024] = 1; }
+            let mut at_1023 = vec![0u64; n];
+            if n > 1023 { at_1023[1023] = 1; }
+            let mut at_last = vec![0u64; n];
+            if n > 0 { at_last[n - 1] = 1; }
+            let mut blk_const_mixed = vec![0u64; n];
+            for (i, v) in blk_const_mixed.iter_mut().enumerate() { *v = if (i >> 10) == 1 { 1 } else if i % 13 == 0 { 1 } else { 0 }; }
+            for seg in [&vec![0u64; n], &vec![1u64; n], &at_1024, &at_1023, &at_last, &blk_const_mixed] {
+                check(0, 6, 6, n, seg, &es);
+                check(18, 6, 6, n, seg, &es[..1]);
+                // null-flagged `foR` seg with `least = 0` (u1's least key): null decodes to 0 whether non-null min is 0 or 1
+                let nf = (0..n).map(|i| (i % 5 == 4) as u64).collect::<Vec<_>>();
+                let vals: Vec<u64> = seg.iter().zip(&nf).map(|(&s, &f)| if f != 0 { 0 } else { s }).collect();
+                let sg_nul = Sink::new(n, 8).expect("test").enc().least(0).write_nul(&Blocks::dense(&bytes(&vals, 8), 8), false, &nul_map(&nf)).expect("test").expect("test");
+                let eff_seg: Vec<u64> = seg.iter().zip(&nf).map(|(&s, &f)| if f != 0 { 0 } else { s }).collect();
+                for rev in [false, true] {
+                    check1(0, rev, 6, 6, n, &eff_seg, Some(&sg_nul), &es, &[], &[]);
+                }
             }
         }
     }

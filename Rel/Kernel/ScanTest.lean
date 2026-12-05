@@ -282,6 +282,23 @@ private def p1ys : Array UInt64 := #[3, (-3 : Int64).toUInt64, 3, (-3 : Int64).t
       (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
     ((List.range n).foldlM (kscanRow op (rv seg) (rv a) [rv b]) #[]).toOption.map (fun out => (rv out).toList)
 
+-- P2: seg classification (all-0, all-1, start at row 1024, start at row n - 1, 8-byte `foR` seg, `Coc.bools` seg, patched, both `rev`)
+private def p2pat (n : Nat) : Array UInt64 :=
+  (Array.range n).map fun i => (if i % 97 = 5 then i * 2 ^ 33 else i * 7919 % 5000 + 5).toUInt64
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let a := p2pat n
+  let b := (Array.range n).map fun i => (if i % 97 = 11 then i * 2 ^ 33 else i * 3571 % 4000 + 11).toUInt64
+  let s1024 := (Array.range n).map fun i => if i = 1024 then 1 else 0
+  let sLast := (Array.range n).map fun i => if i + 1 = n then 1 else 0
+  [Array.replicate n 0, Array.replicate n 1, s1024, sLast].all fun seg =>
+    let gb : Enc := .foR (Coc.bools n fun i => seg[i]? == some 1).1 (Coc.bools n fun i => seg[i]? == some 1).2
+    let gf : Enc := kfoR seg
+    [gb, gf].all fun g => [false, true].all fun rev =>
+      let rv := fun x : Array UInt64 => if rev then x.reverse else x
+      (kscan .add rev .i64 .i64 (USize.ofNat n) (some g) (ks (USize.ofNat n) [kfoR a, kfoR b])).toOption.map
+        (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+      ((List.range n).foldlM (kscanRow .add (rv seg) (rv a) [rv b]) #[]).toOption.map (fun out => (rv out).toList)
+
 end Rel.Kernel
 
 
