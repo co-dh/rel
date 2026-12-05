@@ -386,9 +386,9 @@ end
     let s := if r < 1000 then 0 else if r < 1500 then 1000 else 1500
     Int64.ofNat (s + (s + r) * (r + 1 - s) / 2))
 -- a sparse `u1` kscan answer, one `1` a block of 1024 (8-byte words: width 0 and one patch a block), read back by
--- `Arr.get` and by `Arr.read` through the kernels
+-- `Arr.toList`'s decode and by `Arr.read` through the kernels
 #guard (scanArr .first false .i64 .u1 3000 none [(3000, .pos), (3000, .pos)] [] [(.and, 1023), (.eq, 5)]).toOption.map
-    (fun x => (x.toList, (List.ofFn fun i => (x.read i).toOption == some (x.get i)).all id)) ==
+    (fun x => (x.toList, (List.ofFn fun i => (x.read i).toOption) == x.toList.map some)) ==
   some ((List.range 3000).map (· % 1024 == 5), true)
 
 end Rel

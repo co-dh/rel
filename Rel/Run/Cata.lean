@@ -90,10 +90,10 @@ abbrev Nat1 : Lang.PF Obj true := .sum .one (.X 0) rfl
 
 -- `Bin`'s shape rows leaf, node, leaf, node: `0, 2, 0, 2`; `Nat1`'s zero, succ, succ: `0, 1, 1`
 #guard match Lang.PF.childCount (F := Bin) (m := 4) (Arr.bools 4 (· % 2 == 1), (), ((), ())) with
-  | .ok c => (List.finRange (4 : USize).toNat).map (fun i => (c.get i).toInt) == [0, 2, 0, 2]
+  | .ok c => c.toList.map Int64.toInt == [0, 2, 0, 2]
   | .error _ => false
 #guard match Lang.PF.childCount (F := Nat1) (m := 3) (Arr.bools 3 (· ≥ 1), (), ()) with
-  | .ok c => (List.finRange (3 : USize).toNat).map (fun i => (c.get i).toInt) == [0, 1, 1]
+  | .ok c => c.toList.map Int64.toInt == [0, 1, 1]
   | .error _ => false
 
 
@@ -103,11 +103,11 @@ abbrev XA : Lang.PF Obj true := .sum (.X 0) (.const (.atom .i64)) rfl
 -- all-null band rows are `inl` (one place each), all-value rows `inr` (none)
 #guard match Opt.nuls .i64 3 with
   | .ok x => match Lang.PF.childCount (F := XA) (m := 3) x with
-    | .ok c => (List.finRange (3 : USize).toNat).map (fun i => (c.get i).toInt) == [1, 1, 1]
+    | .ok c => c.toList.map Int64.toInt == [1, 1, 1]
     | .error _ => false
   | .error _ => false
 #guard match Lang.PF.childCount (F := XA) (m := 3) (Opt.ofArr (Arr.ofFn .i64 3 fun _ => 5)) with
-  | .ok c => (List.finRange (3 : USize).toNat).map (fun i => (c.get i).toInt) == [0, 0, 0]
+  | .ok c => c.toList.map Int64.toInt == [0, 0, 0]
   | .error _ => false
 
 /-! ### `rollF`: the inverse of `Lang.PF.unroll` on columns (architecture §8.7.1)

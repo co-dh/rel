@@ -70,10 +70,6 @@ theorem colConst_plain {n : USize} {w : UInt64} {e : Enc} (h : colConst n w = .o
     Enc.WF .i64 n e ∧ hasNul e = false :=
   ⟨(kscatter_closed h).2.2 (by decide) (by decide), kscatter_plain h rfl⟩
 
-theorem Except.bind_eq_ok' {ε α β : Type} {e : Except ε α} {f : α → Except ε β} {b : β} :
-    e.bind f = .ok b ↔ ∃ a, e = .ok a ∧ f a = .ok b := by
-  cases e <;> simp [Except.bind]
-
 /-- `op` row by row over the `n` words of `a` and `b` read at `s`, each through `chain pre`, the answer through
 `chain post`: `out[i] = post(op(pre(a[i]), pre(b[i])))` written at `t`, in one `kscan` pass with every row starting a
 segment (`seg = none`: no column is written for it). `.first` over the two columns is a stream (`kscanStream`), not a map. -/

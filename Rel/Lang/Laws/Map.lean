@@ -50,7 +50,7 @@ macro "rows_decide" : tactic => `(tactic| (
   -- `maxRecDepth`: simp's whnf expands a hex text literal of hundreds of digits (as `Gen.atom_zero`)
   set_option maxRecDepth 100000 in
   simp only [Nat.reducePow, Nat.reduceLT, Rel.Lang.USize.toNat_ofNat_lt, Rel.Enc.wf?, Rel.Lang.Gen.atom,
-    Rel.Lang.Gen.relV, Rel.ValsB.row, Rel.ColB.get, Rel.Arr.get, Rel.Arr.getWith, Rel.Enc.get]
+    Rel.Lang.Gen.relV, Rel.ValsB.row, Rel.ColB.get, Rel.Arr.get, Rel.Enc.get]
   decide +kernel))
 
 /-- `T ⊑ 𝟙` for a table `T : A ⟶ A` of `k` rows whose key and value agree on every row, `U` a universe of `A` holding

@@ -1,4 +1,4 @@
-Rel.Arr.toList
+Rel.Arr.toListImpl
 Rel.Db.Csv.bytes
 Rel.Db.Csv.fieldAt
 Rel.Db.Csv.fieldsOf
@@ -55,7 +55,6 @@ Rel.Lang.proj.go
 Rel.Lang.proj.pre
 Rel.Lang.rangeWords
 Rel.Lang.rowObjs
-Rel.Tab.toList
 Rel.Tab.toListImpl
 Rel.ValsB.rowsImpl
 Rel.Verify.bucketOf
