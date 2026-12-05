@@ -262,10 +262,15 @@ pub fn narrow<'b>(width: usize, v: &'b [i64], out: &'b mut [u8]) -> &'b [u8] {
     assert!(matches!(width, 1 | 2 | 4 | 8), "qlean: a Frame of Reference element of {width} bytes; the writer has 1, 2, 4 and 8");
     crate::by_width!(int width, put(v, out))
 }
-/// coc.rs `move_meta`, the branch where block `pb` of the column `p` is taken whole: its metadata is the block's,
-/// and its patch count is what the layout prefix-sums. Answers it, and leaves it in `m.nexc`.
-pub fn move_meta(m: &mut EncMeta, p: &Coc, pb: usize) -> u32 {
-    (*m.base, *m.maxv, *m.bsum, *m.width) = (p.meta.base[pb], p.meta.maxv[pb], p.meta.bsum[pb], p.meta.width[pb]);
+/// coc.rs `move_meta`, the branch where block `pb` of the column `p` is taken whole (optionally shifted by `+ delta`):
+/// its metadata is the block's shifted by `delta`, and its patch count is what the layout prefix-sums.
+pub fn move_meta(m: &mut EncMeta, p: &Coc, pb: usize, nb: usize, delta: i64) -> u32 {
+    (*m.base, *m.maxv, *m.bsum, *m.width) = (
+        p.meta.base[pb].wrapping_add(delta),
+        p.meta.maxv[pb].wrapping_add(delta),
+        p.meta.bsum[pb].wrapping_add(delta.wrapping_mul(nb as i64)),
+        p.meta.width[pb],
+    );
     if let Some(fr) = m.frm.as_deref_mut() { *fr = p.fdelta.map_or(0, |d| d[pb]) }
     let ne = p.blk_nexc(pb) as u32;
     *m.nexc = ne as u64;
@@ -273,8 +278,8 @@ pub fn move_meta(m: &mut EncMeta, p: &Coc, pb: usize) -> u32 {
 }
 /// coc.rs `move_pack`, the taken branch: block `pb` of `c`'s residuals (`p.res` is the whole `blk * width / 8`
 /// bytes, a pack shorter than its widths claim reading zeros past its end, `Column.resAt`'s convention) and its patch
-/// list, whose positions move unchanged. `esz` is the written column's element size.
-pub fn move_pack(p: &mut EncPack, c: &Coc, pb: usize, esz: usize) {
+/// list, whose positions move unchanged and whose values are shifted by `+ delta`. `esz` is the written column's element size.
+pub fn move_pack(p: &mut EncPack, c: &Coc, pb: usize, esz: usize, delta: i64) {
     let (bytes, so) = (c.meta.blk() * c.meta.width[pb] as usize / 8, c.meta.off[pb] as usize);
     let src = c.pack.get(so..).unwrap_or(&[]);
     let avail = src.len().min(bytes);
@@ -284,7 +289,12 @@ pub fn move_pack(p: &mut EncPack, c: &Coc, pb: usize, esz: usize) {
         // the element's first `esz` bytes: a patch of a wider column is truncated as the written column is
         for (q, j) in (e.off[pb] as usize..e.off[pb + 1] as usize).enumerate() {
             p.pos[q] = e.pos[j];
-            p.raw[q * esz..(q + 1) * esz].copy_from_slice(&e.raw[j * e.esz..j * e.esz + esz]);
+            if delta == 0 {
+                p.raw[q * esz..(q + 1) * esz].copy_from_slice(&e.raw[j * e.esz..j * e.esz + esz]);
+            } else {
+                let v = c.exc(j).wrapping_add(delta);
+                p.raw[q * esz..(q + 1) * esz].copy_from_slice(&v.to_ne_bytes()[..esz]);
+            }
         }
     }
 }
@@ -320,6 +330,12 @@ pub trait Producer: Sync {
     fn block<'s>(&'s self, b: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8];
     /// Block `pb` of a column in the writer's own form that answer block `b` equals, with `pb`.
     fn take(&self, _b: usize) -> Option<(Coc<'_>, usize)> { None }
+    /// Block `pb` of a column in the writer's own form shifted by `+ delta` that answer block `b` equals.
+    fn shift(&self, b: usize) -> Option<(Coc<'_>, usize, i64)> { self.take(b).map(|(c, pb)| (c, pb, 0)) }
+    /// Block `b`'s single constant value when every element of answer block `b` is known equal to it from metadata.
+    fn konst(&self, _b: usize) -> Option<i64> { None }
+    /// Block `b`'s 0/1 elements as a bitmap in the zeroed `bits` (first `nb` bits, LSB first). Returns `true` when filled.
+    fn bits(&self, _b: usize, _lo: usize, _nb: usize, _bits: &mut [u64]) -> bool { false }
 }
 /// A kernel's `fill` (elements `i0 .. i0 + v.len()` as `i64`) narrowed to the writer's `w` bytes, in `buf`.
 pub fn filled<'s>(fill: impl FnOnce(&mut [i64], usize), lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
@@ -348,6 +364,17 @@ pub fn movable(c: &Coc, pb: usize, b: usize, n: usize, w: usize) -> bool {
     w == 8 && c.meta.lg == crate::DEFAULT_LG && b < g.nblk() && pb < cg.nblk() && cg.span(pb).1 == g.span(b).1 && !c.meta.nul(pb)
         && c.exc.is_none_or(|e| e.esz == 8)
 }
+/// Whether block `pb` of `c` shifted by `+ delta` preserves `planOf` and `bsum` identically: `movable`, and for
+/// non-zero `delta` neither `[base, maxv]` nor `[base + delta, maxv + delta]` overflows `i64` or hits `i64::MIN`
+/// (`bsum` skips `i64::MIN`).
+pub fn shiftable(c: &Coc, pb: usize, b: usize, n: usize, w: usize, delta: i64) -> bool {
+    if !movable(c, pb, b, n, w) { return false }
+    if delta == 0 { return true }
+    let (ba, ma) = (c.meta.base[pb], c.meta.maxv[pb]);
+    ba <= ma && ba != i64::MIN
+        && ba.checked_add(delta).is_some_and(|v| v != i64::MIN)
+        && ma.checked_add(delta).is_some_and(|v| v != i64::MIN)
+}
 /// A kernel's fill `f` and the blocks it knows from metadata to equal a column block, `t(b)` (`take`): the blocks a plain
 /// write of one row per cell or a map against its op's unit answers unchanged, moved instead of decoded and re-encoded.
 pub struct Moving<'a, F> { pub f: F, pub t: &'a (dyn Fn(usize) -> Option<(Coc<'a>, usize)> + Sync) }
@@ -358,6 +385,62 @@ impl<F: Fn(&mut [i64], usize) + Sync> Producer for Moving<'_, F> {
 /// The blocks `move_blk` moved: a test asserts its path moved some (the counter only grows, so a test reads a before and after).
 #[cfg(test)]
 pub static MOVED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+/// The blocks `move_blk` wrote as constant from metadata (P3).
+#[cfg(test)]
+pub static KONST: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+/// The blocks `move_blk` wrote straight from a 0/1 bitmap (P4).
+#[cfg(test)]
+pub static BITS: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+/// Write a constant block `v` straight into `m` without materialising element words: width 0, `base = maxv = v`,
+/// `bsum = v * nb` (or 0 when `v` is the element type's `coc_sumnul`), frame delta 0, no patches.
+pub fn konst_meta(m: &mut EncMeta, v: i64, nb: usize, width: usize) {
+    let v = match width { 1 => v as u8 as i64, 2 => v as i16 as i64, 4 => v as i32 as i64, _ => v };
+    *m.base = v;
+    *m.maxv = v;
+    *m.bsum = if v == coc_sumnul(width) { 0 } else { v.wrapping_mul(nb as i64) };
+    *m.width = 0;
+    if let Some(fr) = m.frm.as_deref_mut() { *fr = 0 }
+    *m.nexc = 0;
+}
+/// Write a 0/1 block of `nb` rows directly from its bitmap `w64` (`nb <= BLK`) using the exact `Coc.planOf` decision
+/// on `{0, 1}`: constant (`pc = 0` or `nb`), width-1 bitmap when `ceil(nb / 8) < (2 + width) * min(pc, nb - pc)` (or
+/// `width == 1`), else width 0 with frame `maj1` (0 on tie) and `min(pc, nb - pc)` patches.
+pub fn bits_blk<'b>(m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'b>>, w64: &[u64], nb: usize, width: usize) {
+    let nw = nb.div_ceil(64);
+    let pc: usize = (0..nw).map(|wi| (w64[wi] & crate::bitblk::live(nb, wi)).count_ones() as usize).sum();
+    if pc == 0 || pc == nb {
+        konst_meta(m, (pc == nb) as i64, nb, width);
+        return;
+    }
+    let mi = pc.min(nb - pc);
+    let use_w1 = width == 1 || nb.div_ceil(8) < (2 + width) * mi;
+    if use_w1 {
+        (*m.base, *m.maxv, *m.bsum, *m.width, *m.nexc) = (0, 1, pc as i64, 1, 0);
+        if let Some(fr) = m.frm.as_deref_mut() { *fr = 0 }
+        let Some(k) = pack(false) else { return };
+        let mut masked = [0u64; (1usize << crate::DEFAULT_LG) / 64];
+        for wi in 0..nw { masked[wi] = w64[wi] & crate::bitblk::live(nb, wi) }
+        let nbytes = nb.div_ceil(8);
+        k.res[..nbytes].copy_from_slice(&crate::pod::bytes(&masked)[..nbytes]);
+    } else {
+        let maj1 = pc > nb - pc;
+        (*m.base, *m.maxv, *m.bsum, *m.width, *m.nexc) = (0, 1, pc as i64, 0, mi as u64);
+        if let Some(fr) = m.frm.as_deref_mut() { *fr = maj1 as u64 }
+        let Some(k) = pack(false) else { return };
+        let mut q = 0usize;
+        let val = if maj1 { 0u64 } else { 1u64 }.to_ne_bytes();
+        for wi in 0..nw {
+            let mut b = (if maj1 { !w64[wi] } else { w64[wi] }) & crate::bitblk::live(nb, wi);
+            while b != 0 {
+                let tz = b.trailing_zeros() as usize;
+                k.pos[q] = ((wi << 6) + tz) as u16;
+                k.raw[q * width..(q + 1) * width].copy_from_slice(&val[..width]);
+                q += 1;
+                b &= b - 1;
+            }
+        }
+    }
+}
 /// coc.rs `move_meta` then `move_pack`: block `m.b` of the producer `mv`, its metadata into `m`, then its residuals and patches
 /// into `pack(whole)` (asked once, after `m` is written; `whole` for a taken block's full `blk * width / 8` residual region),
 /// so whatever the producer computes for the block it computes once. A moved block's metadata, residuals and patch list are its
@@ -366,11 +449,22 @@ pub static MOVED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUs
 /// `nul_meta`'s, any other `for_meta`'s.
 pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'b>>, x: impl FnOnce() -> &'a [u8],
                         nb: usize, width: usize, nul: &[u8], lo: usize, least: i64) {
-    if let Some((c, pb)) = mv.take(m.b) { #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed); move_meta(m, &c, pb); let Some(mut k) = pack(true) else { return }; return move_pack(&mut k, &c, pb, width) }
-    let x = x();
     // only the rows `nul` has bits for: a column with no null (`nul` empty) tests no row, where testing each cost a
     // pass over every block of every written column
-    if (lo..(lo + nb).min(nul.len() * 8)).any(|i| is_nul(nul, i)) { nul_meta(m, x, width, nb, nul, lo, least); let Some(mut k) = pack(false) else { return }; return nul_pack(&mut k, x, width, nul, lo) }
+    let has_nul = (lo..(lo + nb).min(nul.len() * 8)).any(|i| is_nul(nul, i));
+    if !has_nul {
+        if let Some(v) = mv.konst(m.b) { #[cfg(test)] KONST.fetch_add(1, core::sync::atomic::Ordering::Relaxed); konst_meta(m, v, nb, width); return }
+        if let Some((c, pb, delta)) = mv.shift(m.b) { #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed); move_meta(m, &c, pb, nb, delta); let Some(mut k) = pack(true) else { return }; return move_pack(&mut k, &c, pb, width, delta) }
+        if nb <= (1usize << crate::DEFAULT_LG) {
+            let mut w64 = [0u64; (1usize << crate::DEFAULT_LG) / 64];
+            if mv.bits(m.b, lo, nb, &mut w64) {
+                #[cfg(test)] BITS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                return bits_blk(m, pack, &w64, nb, width);
+            }
+        }
+    }
+    let x = x();
+    if has_nul { nul_meta(m, x, width, nb, nul, lo, least); let Some(mut k) = pack(false) else { return }; return nul_pack(&mut k, x, width, nul, lo) }
     for_meta(m, x, width, nb);
     let Some(mut k) = pack(false) else { return }; for_pack(&mut k, x, width)
 }
@@ -418,7 +512,7 @@ mod a17_tests {
         let c = Coc { meta, pack: &[1, 2, 3], exc: None, fdelta: None };
         let mut res = [0xa5u8; crate::BLK];
         let mut p = EncPack { nb: 3, frame: 5, width: 8, res: &mut res, pos: &mut [], raw: &mut [] };
-        move_pack(&mut p, &c, 0, 2);
+        move_pack(&mut p, &c, 0, 2, 0);
         assert_eq!(&res[..4], [1, 2, 3, 0]);
         assert!(res[3..].iter().all(|&x| x == 0));
     }
@@ -601,5 +695,34 @@ mod a16_tests {
     // compares the block steps over 12,000 columns).
     #[test] fn sumnul() {
         assert_eq!([1, 2, 4, 8].map(coc_sumnul), [i64::MIN, i16::MIN as i64, i32::MIN as i64, i64::MIN]);
+    }
+    #[test] fn bits_blk_matches_for_blk_every_popcount() {
+        struct BitsProd<'a>(&'a [u64]);
+        impl Producer for BitsProd<'_> {
+            fn block<'s>(&'s self, _: usize, _: usize, _: usize, _: usize, _: &'s mut [u8]) -> &'s [u8] { unreachable!() }
+            fn bits(&self, _: usize, _: usize, nb: usize, bits: &mut [u64]) -> bool {
+                let nw = nb.div_ceil(64);
+                bits[..nw].copy_from_slice(&self.0[..nw]);
+                true
+            }
+        }
+        let pair = |o: &crate::lean::O| [0, 1].map(|i| o.borrow().field(i).bytes().to_vec());
+        for nb in [1usize, 80, 1000, crate::BLK] {
+            for pc in 0..=nb {
+                let mut words = vec![0i64; nb];
+                let mut bm = [0u64; crate::BLK / 64];
+                // place `pc` ones spread across the block so positions/bytes vary
+                for k in 0..pc {
+                    let idx = (k * 37) % nb;
+                    let mut p = idx;
+                    while words[p] != 0 { p = (p + 1) % nb; }
+                    words[p] = 1;
+                    bm[p >> 6] |= 1u64 << (p & 63);
+                }
+                let got = crate::ffi::Sink::new(nb, 8).expect("test").enc().answer(&BitsProd(&bm)).expect("test");
+                let want = crate::ffi::Sink::new(nb, 8).expect("test").enc().answer(&crate::blocks::Blocks::dense(crate::pod::bytes(&words), 8)).expect("test");
+                assert_eq!(pair(&got), pair(&want), "nb {nb} pc {pc}");
+            }
+        }
     }
 }

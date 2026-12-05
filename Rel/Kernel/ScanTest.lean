@@ -253,6 +253,196 @@ private def knulRead (fl : Array UInt64) : Option (List UInt64) :=
 -- a null in the SECOND column refuses (only the seed is read as flags)
 #guard (kscan .null false .i64 .i64 3 none [(3, kflag #[0, 0, 0]), (3, kflag #[0, 1, 0])]).toBool = false
 
+-- P1: `div`/`mod`/`rdiv`/`rmod` floored division across all four sign combinations, `i64::MIN / -1`, `d = ±1`, exact division
+private def p1xs : Array UInt64 := #[(-7 : Int64).toUInt64, (-7 : Int64).toUInt64, 7, 7, (-6 : Int64).toUInt64, 6,
+  0x8000000000000000, 0x8000000000000000, (-5 : Int64).toUInt64, 5]
+private def p1ys : Array UInt64 := #[3, (-3 : Int64).toUInt64, 3, (-3 : Int64).toUInt64, 3, (-3 : Int64).toUInt64,
+  (-1 : Int64).toUInt64, 1, 1, (-1 : Int64).toUInt64]
+#guard [Op.div, .mod].all fun op =>
+  (kscan op false .i64 .i64 (USize.ofNat p1xs.size) none (ks (USize.ofNat p1xs.size) [kfoR p1xs, kfoR p1ys])).toOption.map
+    (fun r => (r.1.raw .i64 (USize.ofNat p1xs.size)).toList) ==
+  ((List.range p1xs.size).foldlM (kscanRow op (Array.replicate p1xs.size 1) p1xs [p1ys]) #[]).toOption.map (·.toList)
+#guard kread (kscan .add false .i64 .i64 4 none (ks 4 [kfoR #[(-7 : Int64).toUInt64, 7, 0x8000000000000000, (-6 : Int64).toUInt64],
+    kfoR #[0, 0, 0, 0]]) [] [(.rdiv, (-3 : Int64).toUInt64)]) =
+  [2, (-3 : Int64).toUInt64, 3074457345618258602, 2]
+#guard kread (kscan .add false .i64 .i64 4 none (ks 4 [kfoR #[(-7 : Int64).toUInt64, 7, 0x8000000000000000, (-6 : Int64).toUInt64],
+    kfoR #[0, 0, 0, 0]]) [] [(.rmod, (-3 : Int64).toUInt64)]) =
+  [(-1 : Int64).toUInt64, (-2 : Int64).toUInt64, (-2 : Int64).toUInt64, 0]
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let a : Array UInt64 := (Array.range n).map fun i =>
+    if i % 97 = 5 then 0x8000000000000000 else (Int64.ofInt ((i % 29 : Nat) - 14)).toUInt64
+  let b : Array UInt64 := (Array.range n).map fun i =>
+    let d : Int64 := (#[(1 : Int64), -1, 3, -3, 7, -7])[i % 6]!
+    d.toUInt64
+  let seg : Array UInt64 := (Array.range n).map fun i => if i % 3 = 0 then 1 else 0
+  let sg := Enc.foR (Coc.bools n fun i => seg[i]? == some 1).1 (Coc.bools n fun i => seg[i]? == some 1).2
+  [Op.div, .mod].all fun op => [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    (kscan op rev .i64 .i64 (USize.ofNat n) (some sg) (ks (USize.ofNat n) [kfoR a, kfoR b])).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow op (rv seg) (rv a) [rv b]) #[]).toOption.map (fun out => (rv out).toList)
+
+-- P2: seg classification (all-0, all-1, start at row 1024, start at row n - 1, 8-byte `foR` seg, `Coc.bools` seg, patched, both `rev`)
+private def p2pat (n : Nat) : Array UInt64 :=
+  (Array.range n).map fun i => (if i % 97 = 5 then i * 2 ^ 33 else i * 7919 % 5000 + 5).toUInt64
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let a := p2pat n
+  let b := (Array.range n).map fun i => (if i % 97 = 11 then i * 2 ^ 33 else i * 3571 % 4000 + 11).toUInt64
+  let s1024 := (Array.range n).map fun i => if i = 1024 then 1 else 0
+  let sLast := (Array.range n).map fun i => if i + 1 = n then 1 else 0
+  [Array.replicate n 0, Array.replicate n 1, s1024, sLast].all fun seg =>
+    let gb : Enc := .foR (Coc.bools n fun i => seg[i]? == some 1).1 (Coc.bools n fun i => seg[i]? == some 1).2
+    let gf : Enc := kfoR seg
+    [gb, gf].all fun g => [false, true].all fun rev =>
+      let rv := fun x : Array UInt64 => if rev then x.reverse else x
+      (kscan .add rev .i64 .i64 (USize.ofNat n) (some g) (ks (USize.ofNat n) [kfoR a, kfoR b])).toOption.map
+        (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+      ((List.range n).foldlM (kscanRow .add (rv seg) (rv a) [rv b]) #[]).toOption.map (fun out => (rv out).toList)
+
+-- P3: constant answer blocks (compares below/above/at min/max, patched block, fill-forward, i64::MIN constant)
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let pat : Array UInt64 := (Array.range n).map fun i => (if i % 97 = 5 then 100000 else 100 + (i * 7) % 100).toUInt64
+  let ep := kfoR pat
+  let seg1 := Array.replicate n (1 : UInt64)
+  let imin := Array.replicate n (0x8000000000000000 : UInt64)
+  let zeros := Array.replicate n (0 : UInt64)
+  ([(50 : UInt64), 100, 100000, 200000].all fun kv =>
+    let kc := Array.replicate n kv
+    [Op.eq, .ne, .lt, .le, .gt, .ge].all fun op => [false, true].all fun rev =>
+      let rv := fun x : Array UInt64 => if rev then x.reverse else x
+      (kscan op rev .i64 .u1 (USize.ofNat n) none (ks (USize.ofNat n) [kfoR kc, ep])).toOption.map
+        (fun r => (r.1.raw .u1 (USize.ofNat n)).toList) ==
+      ((List.range n).foldlM (kscanRow op (rv seg1) (rv kc) [rv pat]) #[]).toOption.map
+        (fun out => (rv out).toList.map (· % 2)))
+  && [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    (kscan .first rev .i64 .i64 (USize.ofNat n) (some (.foR (Coc.bools n fun _ => false).1 (Coc.bools n fun _ => false).2))
+      (ks (USize.ofNat n) [kfoR imin])).toOption.map (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    ((List.range n).foldlM (kscanRow .first (rv (Array.replicate n 0 |>.setIfInBounds (if rev then n - 1 else 0) 1)) (rv imin) []) #[]).toOption.map
+      (fun out => ((rv out).toList, out.back?))
+    && (kscan .add rev .i64 .i64 (USize.ofNat n) (some (.foR (Coc.bools n fun _ => false).1 (Coc.bools n fun _ => false).2))
+      (ks (USize.ofNat n) [kfoR imin, kfoR zeros])).toOption.map (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv (Array.replicate n 0 |>.setIfInBounds (if rev then n - 1 else 0) 1)) (rv imin) [rv zeros]) #[]).toOption.map
+      (fun out => (rv out).toList)
+
+-- P4: 0/1 compare blocks from bitmap (sparse mi<=12 patched w=0, dense mi>=13 w=1 bitmap, tie pc=nb/2, patched source)
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let sparse : Array UInt64 := (Array.range n).map fun i => if i % 100 = 0 then 5 else 0
+  let t12 : Array UInt64 := (Array.range n).map fun i => if i < 12 then 5 else 0
+  let t13 : Array UInt64 := (Array.range n).map fun i => if i < 13 then 5 else 0
+  let tie : Array UInt64 := (Array.range n).map fun i => if i % 2 = 0 then 5 else 0
+  let pat : Array UInt64 := (Array.range n).map fun i => (if i % 97 = 5 then 100000 else (i * 13) % 2000).toUInt64
+  let kc := Array.replicate n (5 : UInt64)
+  let seg1 := Array.replicate n (1 : UInt64)
+  [sparse, t12, t13, tie, pat].all fun d =>
+    [Op.eq, .ne, .lt, .gt].all fun op => [false, true].all fun rev =>
+      let rv := fun x : Array UInt64 => if rev then x.reverse else x
+      (kscan op rev .i64 .u1 (USize.ofNat n) none (ks (USize.ofNat n) [kfoR kc, kfoR d])).toOption.map
+        (fun r => ((r.1.raw .u1 (USize.ofNat n)).toList, r.2)) ==
+      ((List.range n).foldlM (kscanRow op (rv seg1) (rv kc) [rv d]) #[]).toOption.map
+        (fun out => ((rv out).toList.map (· % 2), out.back?.map (· % 2)))
+
+-- P5: shifted block move (`x + c`, `c + x`, `x - c`, `c - x` not shifted, `pre`/`post` `.add`/`.sub`, overflow, `i64::MIN`, patched)
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let pat : Array UInt64 := (Array.range n).map fun i => (if i % 97 = 5 then 1000000000 else 1000 + (i * 17) % 500).toUInt64
+  let c5 := Array.replicate n (5 : UInt64)
+  let seg1 := Array.replicate n (1 : UInt64)
+  let neg7 := (-7 : Int64).toUInt64
+  let neg1 := (-1 : Int64).toUInt64
+  [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    let ep := kfoR pat
+    let e5 := kfoR c5
+    (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [e5, ep])).toOption.map
+      (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv c5) [rv pat]) #[]).toOption.map
+      (fun out => ((rv out).toList, out.back?))
+    && (kscan .sub rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ep, e5])).toOption.map
+      (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    ((List.range n).foldlM (kscanRow .sub (rv seg1) (rv pat) [rv c5]) #[]).toOption.map
+      (fun out => ((rv out).toList, out.back?))
+    && (kscan .sub rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [e5, ep])).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .sub (rv seg1) (rv c5) [rv pat]) #[]).toOption.map
+      (fun out => (rv out).toList)
+    && (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [e5, ep]) [(.add, 3)] [(.add, neg7)]).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv (c5.map (· + 3))) [rv (pat.map (· + 3))]) #[]).toOption.map
+      (fun out => (rv out).toList.map (· + neg7))
+    && (kscan .first rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ep]) [] [(.add, neg1)]).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    some (pat.toList.map (· + neg1))
+    && (kscan .first rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ep]) [] [(.sub, 10)]).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    some (pat.toList.map (10 - ·))
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let edge : Array UInt64 := (Array.range n).map fun i =>
+    if i = 0 then 0x7fffffffffffffff else if i = 1024 then 0x8000000000000005 else ((i * 13 % 100) + 10).toUInt64
+  let imin : Array UInt64 := (Array.range n).map fun i => if i = 0 then 0x8000000000000000 else (10 + i % 50).toUInt64
+  let c5 := Array.replicate n (5 : UInt64)
+  let neg5 := Array.replicate n (-5 : Int64).toUInt64
+  let seg1 := Array.replicate n (1 : UInt64)
+  [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [kfoR edge, kfoR c5])).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv edge) [rv c5]) #[]).toOption.map (fun out => (rv out).toList)
+    && (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [kfoR edge, kfoR neg5])).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv edge) [rv neg5]) #[]).toOption.map (fun out => (rv out).toList)
+    && (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [kfoR imin, kfoR c5])).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv imin) [rv c5]) #[]).toOption.map (fun out => (rv out).toList)
+
+-- P8: `summary` for `pre = [(cmp, k)]` with fold `.add` / `.sub`, `seg` all-0 and mixed, patched, 2-step `pre`, both `rev`
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let pat : Array UInt64 := (Array.range n).map fun i => (if i % 97 = 5 then 100000 else 100 + (i * 7) % 100).toUInt64
+  let zeros := Array.replicate n (0 : UInt64)
+  let seg0 := Array.replicate n (0 : UInt64)
+  let segMix : Array UInt64 := (Array.range n).map fun i => if i = 2048 then 1 else 0
+  let ep := kfoR pat
+  let ez := kfoR zeros
+  let g0 : Enc := .foR (Coc.bools n fun _ => false).1 (Coc.bools n fun _ => false).2
+  let gm : Enc := .foR (Coc.bools n fun i => i = 2048).1 (Coc.bools n fun i => i = 2048).2
+  ([Op.eq, .ne, .lt, .le, .gt, .ge].all fun cmp => [(100 : UInt64), 150, 100000].all fun kv =>
+    [(seg0, g0), (segMix, gm)].all fun (seg, g) => [false, true].all fun rev =>
+      let rv := fun x : Array UInt64 => if rev then x.reverse else x
+      let gEff := (Array.range n).map fun i => if (if rev then i + 1 = n else i = 0) then 1 else seg[i]!
+      let seedCmp := zeros.map fun z => (cmp.eval kv z).toOption.getD 0
+      let patCmp := pat.map fun x => (cmp.eval kv x).toOption.getD 0
+      (kscan .add rev .i64 .i64 (USize.ofNat n) (some g) (ks (USize.ofNat n) [ez, ep]) [(cmp, kv)] []).toOption.map
+        (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+      ((List.range n).foldlM (kscanRow .add (rv gEff) (rv seedCmp) [rv patCmp]) #[]).toOption.map
+        (fun out => ((rv out).toList, out.back?)))
+  && [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    let gEff := (Array.range n).map fun i => if (if rev then i + 1 = n else i = 0) then 1 else 0
+    let seed2 := zeros.map fun _ => (1 : UInt64)
+    let pat2 := pat.map fun x => if x = 100 then 0 else 1
+    (kscan .add rev .i64 .i64 (USize.ofNat n) (some g0) (ks (USize.ofNat n) [ez, ep]) [(.eq, 100), (.not, 0)] []).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv gEff) (rv seed2) [rv pat2]) #[]).toOption.map (fun out => (rv out).toList)
+
+-- P9: whole-column shift with no patches shares `pack` (`v + 1`, `v - 5`, `post = [(.add, 7)]`), source `v` stays intact
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let v : Array UInt64 := (Array.range n).map fun i => (1000 + (i * 17) % 500).toUInt64
+  let ev := kfoR v
+  let c1 := Array.replicate n (1 : UInt64)
+  let c5 := Array.replicate n (5 : UInt64)
+  let seg1 := Array.replicate n (1 : UInt64)
+  [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    (kscan .add rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ev, kfoR c1])).toOption.map
+      (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    ((List.range n).foldlM (kscanRow .add (rv seg1) (rv v) [rv c1]) #[]).toOption.map (fun out => ((rv out).toList, out.back?))
+    && (kscan .sub rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ev, kfoR c5])).toOption.map
+      (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    ((List.range n).foldlM (kscanRow .sub (rv seg1) (rv v) [rv c5]) #[]).toOption.map (fun out => ((rv out).toList, out.back?))
+    && (kscan .first rev .i64 .i64 (USize.ofNat n) none (ks (USize.ofNat n) [ev]) [] [(.add, 7)]).toOption.map
+      (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+    some (v.toList.map (· + 7), (if rev then v[0]? else v.back?).map (· + 7))
+    && (ev.raw .i64 (USize.ofNat n)).toList == v.toList
+
 end Rel.Kernel
 
 
