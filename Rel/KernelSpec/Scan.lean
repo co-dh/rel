@@ -666,7 +666,7 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
     intro he h
     refine spanEnds_sound (F := fun _ => (Op.i k).toInt) hle h (fun x h1 h2 => ⟨_, he x h1 h2, hk.symm⟩)
       (.inl fun _ _ _ _ _ => Int.le_refl _) fun C D e x _ _ => ?_
-    cases e; simp [hk, Op.i]
+    cases e; simp [Op.i]
   have ident : (∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt → f x = .ok x) →
       Op.spanEnds s s.lo.toInt s.hi.toInt (some (1, 0)) = some s' → Span.Sound f s s' := by
     intro he h
@@ -897,17 +897,17 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
   all_goals simp only [Bool.false_eq_true, if_true, if_false] at hf
   case add.false | add.true =>
     refine shift _ (fun x => ⟨_, hf x, ?_⟩) h
-    simp only [UInt64.toInt64_add, Int64.ofInt_add, hx, hc, Int64.ofInt_toInt]
+    simp only [UInt64.toInt64_add, Int64.ofInt_add, hx, hc]
     try exact Int64.add_comm _ _
   case sub.false =>
     refine flip _ (fun x _ _ => ⟨_, hf x, ?_⟩) h
-    simp only [UInt64.toInt64_sub, Int64.ofInt_sub, hx, hc, Int64.ofInt_toInt]
+    simp only [UInt64.toInt64_sub, Int64.ofInt_sub, hx, hc]
   case sub.true =>
     refine shift _ (fun x => ⟨_, hf x, ?_⟩) (by simpa only [← Int.sub_eq_add_neg] using h)
     rw [← Int.sub_eq_add_neg, UInt64.toInt64_sub, Int64.ofInt_sub, hx, hc, Int64.ofInt_toInt]
   case mul.false | mul.true =>
     refine spanEnds_sound (F := fun v => (Op.i k).toInt * v) hle h (fun x _ _ => ⟨_, hf x, ?_⟩) ?_ ?_
-    · simp only [UInt64.toInt64_mul, Int64.ofInt_mul, hx, hc, Int64.ofInt_toInt]
+    · simp only [UInt64.toInt64_mul, Int64.ofInt_mul, hx, hc]
       try exact Int64.mul_comm _ _
     · by_cases hc : 0 ≤ (Op.i k).toInt
       · exact .inl fun u v _ huv _ => Int.mul_le_mul_of_nonneg_left huv hc
@@ -1083,7 +1083,7 @@ theorem chainSpan_sound {c : List (Op × UInt64)} {s t : Span} (hle : s.lo ≤ s
     have hstep : ∀ x y, p.1.eval p.2 x = .ok y → chain (p :: c) x = chain c y := fun x y e => by
       rw [chain, List.foldlM_cons, e]; rfl
     have hmle : m.lo ≤ m.hi := by
-      obtain ⟨y, -, h1, h2⟩ := hf.mem s.lo.toUInt64 (by simp [Int64.le_iff_toInt_le])
+      obtain ⟨y, -, h1, h2⟩ := hf.mem s.lo.toUInt64 (by simp)
         (by simpa using hle)
       rw [Int64.le_iff_toInt_le] at h1 h2 ⊢; omega
     have hg := ih hmle ht
