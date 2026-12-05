@@ -122,10 +122,10 @@ theorem shiftCol_raw {n : USize} {s : UInt64} {o : Enc} (h : shiftCol n s = .ok 
   simp only [Op.eval, Except.ok.injEq] at hr
   rw [← hr, UInt64.add_comm]
 
-/-- **A source's word read at `t` is its `i64` word cut to `t`'s width** (a boolean's to its bit), in every column every
-kernel reads: `raw_foR` at `t` and at `i64`, or `pos`, an `i64` column, read at `i64` both times. -/
+/-- **A source's word read at `t` is its `i64` word cut to `t`'s width** (a boolean's to its bit), in every well-formed
+column: `raw_foR` at `t` and at `i64`, or `pos`, an `i64` column, read at `i64` both times. -/
 theorem raw_cut {t : QAtomicType} {w : Nat} (ht : t.width = some w) {m : USize} {e : Enc} (hw : Enc.WF t m e)
-    (hV : Kernel.Enc.Valid m e) {k : Nat} (hk : k < m.toNat) :
+    {k : Nat} (hk : k < m.toNat) :
     (raw t m e)[k]? = some (UInt64.ofNat (((raw .i64 m e)[k]?.getD 0).toNat % 2 ^ (if t = .u1 then 1 else 8 * w))) := by
   cases e with
   | foR md pk =>
@@ -149,9 +149,9 @@ theorem raw_cut {t : QAtomicType} {w : Nat} (ht : t.width = some w) {m : USize} 
 (`atom_of_cut` at a boolean). -/
 theorem Opt.stream_get {t : QAtomicType} {n : USize} {es : List (USize × Enc)} (hwid : t.width.isSome)
     (hW : ∀ p ∈ es, Enc.WF t p.1 p.2) (hn : (es.map (·.1.toNat)).sum = n.toNat) {j k : Nat} (hj : j < es.length)
-    (hk : k < es[j].1.toNat) (z : Opt t n) (hz : z.enc = streamEnc t t es) (hV : Kernel.Enc.Valid n z.enc)
-    (src : Opt t es[j].1) (hs : src.enc = es[j].2) (hVs : Kernel.Enc.Valid es[j].1 src.enc) (i : Fin n.toNat)
-    (hi : i.1 = ((es.take j).map (·.1.toNat)).sum + k) : z.get i = src.get ⟨k, hk⟩ := by
+    (hk : k < es[j].1.toNat) (z : Opt t n) (hz : z.enc = streamEnc t t es) (src : Opt t es[j].1)
+    (hs : src.enc = es[j].2) (i : Fin n.toNat) (hi : i.1 = ((es.take j).map (·.1.toNat)).sum + k) :
+    z.get i = src.get ⟨k, hk⟩ := by
   obtain ⟨w, ht⟩ := Option.isSome_iff_exists.1 hwid
   obtain ⟨i, hlt⟩ := i
   dsimp only at hi; subst hi
@@ -164,13 +164,13 @@ theorem Opt.stream_get {t : QAtomicType} {n : USize} {es : List (USize × Enc)} 
     rw [hz, hs]; unfold streamEnc
     rw [foRNuls_wordsFoR _ _ hsz _ (by rw [Array.size_map, streamRaw_size hwid hW, hn]; exact hlt), bitAt_stream hnn, e1]
     exact (foRNuls_bit _ _ hk).symm
-  refine Opt.get_eq_of_raw z src hV hVs ⟨_, hlt⟩ ⟨k, hk⟩ hf fun h0 hg a b ha hb hu => ?_
+  refine Opt.get_eq_of_raw z src ⟨_, hlt⟩ ⟨k, hk⟩ hf fun h0 hg a b ha hb hu => ?_
   have h0' : (foRNuls es[j].1 es[j].2)[k]? = some 0 := by rw [← hs, ← hf]; exact h0
   obtain ⟨md, pk, hE⟩ : ∃ md pk, z.enc = .foR md pk := ⟨_, _, by rw [hz]; rfl⟩
   have hg' := kscan_stream_get (s := t) (t := t) hwid hW hn hj hk (md := md) (pk := pk) (hz.symm.trans hE)
   simp only [h0', Option.getD_some, bne_self_eq_false, Bool.false_eq_true, if_false] at hg'
   rw [hs] at hb
-  have hb' := raw_cut ht (hW _ (List.getElem_mem hj)) (hs ▸ hVs) hk
+  have hb' := raw_cut ht (hW _ (List.getElem_mem hj)) hk
   rw [hb, Option.getD_some] at hb'
   rw [hb', Option.getD_some] at hg'
   rw [hE, raw_foR .i64 8 rfl (by decide : QAtomicType.i64 ≠ .u1)] at ha
@@ -231,23 +231,20 @@ theorem Opt.stream_raw {t : QAtomicType} {n : USize} {es : List (USize × Enc)} 
 reads, and the sources are `foROk` and sum to `n` rows at a type with a width. -/
 theorem Opt.concat_enc {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁} {y : Opt t n₂} {z : Opt t n}
     (h : Opt.concat n x y = .ok z) : z.enc = streamEnc t t [(n₁, x.enc), (n₂, y.enc)] ∧ Kernel.Enc.Valid n z.enc ∧
-      n₁.toNat + n₂.toNat = n.toNat ∧ foROk n₁ x.enc = true ∧ foROk n₂ y.enc = true ∧ t.width.isSome := by
+      n₁.toNat + n₂.toNat = n.toNat ∧ t.width.isSome := by
   unfold Opt.concat at h
   split at h
   · rename_i hn
     split at h
-    · rename_i hv
+    · rename_i w hw
       split at h
-      · rename_i w hw
-        split at h
-        · rename_i r hr
-          cases h
-          obtain ⟨h1, h2, -⟩ := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n)
-            (es := [(n₁, x.enc), (n₂, y.enc)]) (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
-          rw [hr] at h1
-          have e : r.1 = streamEnc t t [(n₁, x.enc), (n₂, y.enc)] := congrArg Prod.fst (Except.ok.inj h1)
-          exact ⟨e, by show Kernel.Enc.Valid n r.1; rw [e]; exact h2, hn, hv.1, hv.2, by rw [hw]; rfl⟩
-        · cases h
+      · rename_i r hr
+        cases h
+        obtain ⟨h1, h2, -⟩ := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n)
+          (es := [(n₁, x.enc), (n₂, y.enc)]) (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
+        rw [hr] at h1
+        have e : r.1 = streamEnc t t [(n₁, x.enc), (n₂, y.enc)] := congrArg Prod.fst (Except.ok.inj h1)
+        exact ⟨e, by show Kernel.Enc.Valid n r.1; rw [e]; exact h2, hn, by rw [hw]; rfl⟩
       · cases h
     · cases h
   · cases h
@@ -257,16 +254,15 @@ included: the one `kscan` stream reads each source's rows back (`Opt.stream_get`
 theorem Opt.concat_get {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁} {y : Opt t n₂} {z : Opt t n}
     (hn : n.toNat = n₁.toNat + n₂.toNat) (h : Opt.concat n x y = .ok z) (c : Fin n.toNat) :
     z.get c = if hc : c.1 < n₁.toNat then x.get ⟨c.1, hc⟩ else y.get ⟨c.1 - n₁.toNat, by omega⟩ := by
-  obtain ⟨hz, hV, -, hx, hy, hwid⟩ := Opt.concat_enc h
+  obtain ⟨hz, -, -, hwid⟩ := Opt.concat_enc h
   have hW : ∀ p ∈ [(n₁, x.enc), (n₂, y.enc)], Enc.WF t p.1 p.2 := by simp; exact ⟨x.wf, y.wf⟩
   have hs : (([(n₁, x.enc), (n₂, y.enc)] : List (USize × Enc)).map (·.1.toNat)).sum = n.toNat := by simp; omega
   split
   · rename_i hc
-    exact Opt.stream_get hwid hW hs (j := 0) (k := c.1) (by simp) (by simpa using hc) z hz hV x rfl
-      (foROk_valid hx) c (by simp)
+    exact Opt.stream_get hwid hW hs (j := 0) (k := c.1) (by simp) (by simpa using hc) z hz x rfl c (by simp)
   · rename_i hc
-    exact Opt.stream_get hwid hW hs (j := 1) (k := c.1 - n₁.toNat) (by simp) (by simp; omega) z hz hV y rfl
-      (foROk_valid hy) c (by simp; omega)
+    exact Opt.stream_get hwid hW hs (j := 1) (k := c.1 - n₁.toNat) (by simp) (by simp; omega) z hz y rfl c
+      (by simp; omega)
 
 /-- **The raw flag and word at row `c` of `Opt.concat`**: the flag of `x` below `n₁`, of `y` at `c - n₁` from there
 (`Opt.stream_raw`); where it is `0`, the `i64` word is that source's word read at `t`, cut by `cutBit t`. -/
@@ -276,7 +272,7 @@ theorem Opt.concat_raw {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁} 
         else (foRNuls n₂ y.enc)[c.1 - n₁.toNat]?) ∧
       ((foRNuls n z.enc)[c.1]? = some 0 → (raw .i64 n z.enc)[c.1]? = some (cutBit t ((if hc : c.1 < n₁.toNat then
         (raw t n₁ x.enc)[c.1]? else (raw t n₂ y.enc)[c.1 - n₁.toNat]?).getD 0))) := by
-  obtain ⟨hz, hV, -, hx, hy, hwid⟩ := Opt.concat_enc h
+  obtain ⟨hz, -, -, hwid⟩ := Opt.concat_enc h
   have hW : ∀ p ∈ [(n₁, x.enc), (n₂, y.enc)], Enc.WF t p.1 p.2 := by simp; exact ⟨x.wf, y.wf⟩
   have hs : (([(n₁, x.enc), (n₂, y.enc)] : List (USize × Enc)).map (·.1.toNat)).sum = n.toNat := by simp; omega
   rw [hz]
@@ -295,13 +291,10 @@ theorem Arr.concat_get {t : QAtomicType} {n₁ n₂ n : USize} {x : Arr t n₁} 
     (hn : n.toNat = n₁.toNat + n₂.toNat) (h : Arr.concat n x y = .ok z) (c : Fin n.toNat) :
     z.get c = if hc : c.1 < n₁.toNat then x.get ⟨c.1, hc⟩ else y.get ⟨c.1 - n₁.toNat, by omega⟩ := by
   unfold Arr.concat at h
-  simp only [bind, Except.bind] at h
-  split at h; · cases h
-  rename_i zo hzo
   split at h
-  · rename_i hz
-    simp only [pure, Except.pure, Except.ok.injEq] at h
-    subst h
+  · rename_i zo hzo
+    cases h
+    have hz := Opt.concat_plain hzo x.plain y.plain
     have e0 : zo.get c = some ((Arr.mk zo.enc zo.wf hz).get c) := Opt.get_ofArr (Arr.mk zo.enc zo.wf hz) c
     rw [Opt.concat_get hn hzo c] at e0
     by_cases hc : c.1 < n₁.toNat
@@ -527,14 +520,11 @@ theorem ColB.concat_raw {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : 
         some (cutBit t ((if hc : c.1 < n₁.toNat then (raw t n₁ (ColB.enc x))[c.1]?
           else (raw t n₂ (ColB.enc y))[c.1 - n₁.toNat]?).getD 0))) := by
   cases o
-  · unfold ColB.concat at h
+  · change Arr.concat n x y = .ok z at h
     unfold Arr.concat at h
-    simp only [bind, Except.bind] at h
-    split at h; · cases h
-    rename_i zo hzo
     split at h
-    · simp only [pure, Except.pure, Except.ok.injEq] at h
-      subst h
+    · rename_i zo hzo
+      cases h
       exact Opt.concat_raw hn hzo c
     · cases h
   · exact Opt.concat_raw hn h c

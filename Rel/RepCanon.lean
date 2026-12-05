@@ -54,15 +54,14 @@ theorem Opt.get_ofArr {t : QAtomicType} {n : USize} (x : Arr t n) (i : Fin n.toN
 
 /-- **`Arr.get_eq_of_raw` with nulls**: two `Opt`s whose rows `i`, `j` carry one null flag (`foRNuls`) and, off a null,
 words that read as one atom hold one element there, `none` at a null. -/
-theorem Opt.get_eq_of_raw {t : QAtomicType} {n m : USize} (x : Opt t n) (y : Opt t m) (hx : Kernel.Enc.Valid n x.enc)
-    (hy : Kernel.Enc.Valid m y.enc) (i : Fin n.toNat) (j : Fin m.toNat)
-    (hf : (foRNuls n x.enc)[i.1]? = (foRNuls m y.enc)[j.1]?)
+theorem Opt.get_eq_of_raw {t : QAtomicType} {n m : USize} (x : Opt t n) (y : Opt t m) (i : Fin n.toNat)
+    (j : Fin m.toNat) (hf : (foRNuls n x.enc)[i.1]? = (foRNuls m y.enc)[j.1]?)
     (h : (foRNuls n x.enc)[i.1]? = some 0 → ∀ (hg : t ≠ .general) a b, (Enc.raw .i64 n x.enc)[i.1]? = some a →
       (Enc.raw .i64 m y.enc)[j.1]? = some b → (t = .u1 → a < 2 ∧ b < 2) →
         Column.atomOfBits t a hg = Column.atomOfBits t b hg) : x.get i = y.get j := by
   have hg : t ≠ .general := by
     rintro rfl; have hw := x.wf
-    cases hc : x.enc <;> (rw [hc] at hw hx; simp only [Enc.WF, Kernel.Enc.Valid] at hw hx) <;> exact absurd hw.1 (by decide)
+    cases hc : x.enc <;> rw [hc] at hw <;> simp [Enc.WF, QAtomicType.width] at hw
   rw [Opt.get_ne x i hg, Opt.get_ne y j hg]
   by_cases h0 : (foRNuls n x.enc)[i.1]? = some 0
   · rw [(Opt.isNul_eq_false x i).2 h0, (Opt.isNul_eq_false y j).2 (hf ▸ h0)]
@@ -372,8 +371,7 @@ theorem Opt.gather_row {t : QAtomicType} {m n : USize} {ix : Enc} (x : Opt t n) 
         unfold nulMap
         rw [bitAt_packOf _ _ j (by simpa [his] using j.2)]
         simp [Array.getElem?_eq_getElem hj]
-    refine ⟨⟨_, hi⟩, rfl, Opt.get_eq_of_raw _ x (show Kernel.Enc.Valid m o by rw [ho']; exact hc.1) hv j ⟨_, hi⟩ hf
-      fun h0 _ a b ha hb _ => ?_⟩
+    refine ⟨⟨_, hi⟩, rfl, Opt.get_eq_of_raw _ x j ⟨_, hi⟩ hf fun h0 _ a b ha hb _ => ?_⟩
     have h0' : (foRNuls m o)[j.1]? = some 0 := h0
     have ha' : (Enc.raw .i64 m o)[j.1]? = some a := ha
     have hbit : Column.bitAt nul j = false := by
@@ -1067,14 +1065,14 @@ theorem Opt.eq_of_codes {t : QAtomicType} {n : USize} (x : Opt t n) {cs}
     have h0' := foRNuls_plain x.wf hN i'.2
     simp only [hN, Bool.false_eq_true, if_false, List.nil_append, List.map_cons, List.map_nil, List.cons.injEq,
       and_true, Array.getElem?_map, hw, hw', Option.map_some, Option.getD_some] at hk
-    exact Opt.get_eq_of_raw x x hv hv i i' (h0.trans h0'.symm) fun _ hg a b ha hb hh => by
+    exact Opt.get_eq_of_raw x x i i' (h0.trans h0'.symm) fun _ hg a b ha hb hh => by
       rw [hw] at ha; rw [hw'] at hb; cases ha; cases hb; exact (ascOrd_atom hof hg hh).1 hk
   · simp only [hN, if_true, List.singleton_append, List.map_cons, List.map_nil, List.cons.injEq, and_true,
       Array.getElem?_map, Array.getElem?_mapIdx, hu, hu', hw, hw', Option.map_some, Option.getD_some] at hk
     have huu : u = u' := by
       rcases hu2 with rfl | rfl <;> rcases hu2' with rfl | rfl <;> first | rfl | exact absurd hk.1 (by decide)
     subst huu
-    refine Opt.get_eq_of_raw x x hv hv i i' (hu.trans hu'.symm) fun h0 hg a b ha hb hh => ?_
+    refine Opt.get_eq_of_raw x x i i' (hu.trans hu'.symm) fun h0 hg a b ha hb hh => ?_
     rw [hu] at h0; cases h0
     rw [hw] at ha; rw [hw'] at hb; cases ha; cases hb
     exact (ascOrd_atom hof hg hh).1 (by simpa using hk.2)
