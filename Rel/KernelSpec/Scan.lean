@@ -191,6 +191,45 @@ theorem kscanCols_lock {op : Op} {s : QAtomicType} {n : USize} {es : List (USize
         cases h
         exact ⟨hl, rfl, ws', by rw [← mapM_pairs hl]; exact hm, rfl⟩
 
+/-- **The answer's encoding reads back**: the words `O` of `m` rows, each cut to a boolean's low bit at `u1`, encoded
+whole at 8 bytes with no null (`kscan`'s last step), read at `t` of `w` bytes are `O` cut to `t`'s width. -/
+theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : USize) (O : Array UInt64)
+    (hOs : O.size = m.toNat) :
+    (Coc.encode (USize.ofNat32 8 (by decide)) ((O.map fun v => if t = .u1 then v % 2 else v).foldl
+      (init := .empty) fun acc w => Column.pushBits acc w 8)).raw t m =
+      O.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
+  -- every `foR` is read cut to `t`'s width, a boolean's being one bit
+  have hraw : ∀ M P : ByteArray, (Enc.foR M P : Enc).raw t m = (Array.range m.toNat).map fun i =>
+      UInt64.ofNat ((Column.foRBits M P (Column.blockStarts M) i).toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
+    intro M P
+    by_cases hb : t = .u1
+    · subst hb; simp [Enc.raw]
+    · rw [Verify.raw_foR t w ht hb]; simp [hb]
+  -- the words, encoded whole at 8 bytes, read back exactly (`foRBits_encode`), then cut to `t`'s width
+  have h8 : USize.ofNat32 8 (by decide) = (8 : Nat).toUSize := USize.toNat_inj.mp (by
+    rcases System.Platform.numBits_eq with h | h <;> simp [h])
+  generalize hW : O.map (fun v => if t = .u1 then v % 2 else v) = W
+  have hWs : W.size = m.toNat := by subst hW; simp [hOs]
+  generalize hX : W.foldl (init := ByteArray.empty) (fun acc w => Column.pushBits acc w 8) = X
+  obtain ⟨hxs, -, hxg⟩ := Verify.foldl_pushBits (fun v => v) 8 (by decide) W.toList ByteArray.empty
+  rw [Array.foldl_toList, hX] at hxs hxg
+  simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
+  simp only [Coc.encode]
+  rw [hraw]
+  apply Array.ext (by simp [hOs])
+  intro i h1 h2
+  have hi : i < W.size := by simpa [hWs] using h1
+  have hu : (Coc.keyAt 8 X i).toUInt64 = W[i] := by
+    have h1 : (Coc.keyAt 8 X i).toUInt64.toNat % 2 ^ (8 * 8) = (Column.bitsAt X (i * 8) 8).toNat :=
+      Verify.sext_bits 8 (by decide) (by decide) _ (Verify.bitsAt_lt _ _ _ (by decide))
+    rw [Nat.mod_eq_of_lt (UInt64.toNat_lt _), Nat.mul_comm, hxg i (by simpa using hi),
+      Verify.ofNat_toNat_mod64, Array.getElem_toList] at h1
+    exact UInt64.toNat_inj.mp h1
+  simp only [Array.getElem_map, Array.getElem_range, h8]
+  rw [Verify.foRBits_encode Column.lgEnc (by decide) 8 (by decide) (by decide) X i (by rw [hxs]; omega), hu]
+  subst hW
+  by_cases hb : t = .u1 <;> simp [hb]
+
 /-- **`raw_scan`** (design §4), at any segment marks and chains: an answer of `kscan` read back at its type `t` of `w`
 bytes is the word sequence `out` of one word a row, each cut to `t`'s width (a boolean's to its low bit). `out` is
 `chain post` of `out₀`, whose row `i` is `op` folded over the columns after the first at row `i` (each word through
@@ -251,41 +290,9 @@ theorem raw_kscanChain (op : Op) (rev : Bool) (s t : QAtomicType) (w : Nat) (ht 
       have hp1 := hl p (by simp)
       by_cases hn0 : op = .null <;> simp [hn0, hp1] at hcs ⊢ <;> exact hcs
   replace hos : out.size = n.toNat := hps.trans hos
-  -- every `foR` is read cut to `t`'s width, a boolean's being one bit
-  have hraw : ∀ M P : ByteArray, (Enc.foR M P : Enc).raw t n = (Array.range n.toNat).map fun i =>
-      UInt64.ofNat ((Column.foRBits M P (Column.blockStarts M) i).toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
-    intro M P
-    by_cases hb : t = .u1
-    · subst hb; simp [Enc.raw]
-    · rw [Verify.raw_foR t w ht hb]; simp [hb]
-  -- the words, encoded whole at 8 bytes, read back exactly (`foRBits_encode`), then cut to `t`'s width
-  have h8 : USize.ofNat32 8 (by decide) = (8 : Nat).toUSize := USize.toNat_inj.mp (by
-    rcases System.Platform.numBits_eq with h | h <;> simp [h])
-  generalize hO : (if rev then out.reverse else out) = O
-  have hOs : O.size = n.toNat := by subst hO; split <;> simp [hos]
-  generalize hW : O.map (fun v => if t = .u1 then v % 2 else v) = W
-  have hWs : W.size = n.toNat := by subst hW; simp [hOs]
-  generalize hX : W.foldl (init := ByteArray.empty) (fun acc w => Column.pushBits acc w 8) = X
-  obtain ⟨hxs, -, hxg⟩ := Verify.foldl_pushBits (fun v => v) 8 (by decide) W.toList ByteArray.empty
-  rw [Array.foldl_toList, hX] at hxs hxg
-  simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
-  simp only [Coc.encode]
-  rw [hraw]
-  apply Array.ext (by simp [hOs])
-  intro i h1 h2
-  have hi : i < W.size := by simpa [hWs] using h1
-  have hu : (Coc.keyAt 8 X i).toUInt64 = W[i] := by
-    have h1 : (Coc.keyAt 8 X i).toUInt64.toNat % 2 ^ (8 * 8) = (Column.bitsAt X (i * 8) 8).toNat :=
-      Verify.sext_bits 8 (by decide) (by decide) _ (Verify.bitsAt_lt _ _ _ (by decide))
-    rw [Nat.mod_eq_of_lt (UInt64.toNat_lt _), Nat.mul_comm, hxg i (by simpa using hi),
-      Verify.ofNat_toNat_mod64, Array.getElem_toList] at h1
-    exact UInt64.toNat_inj.mp h1
-  simp only [Array.getElem_map, Array.getElem_range, h8,
-    show (([] : List (Array UInt64)).any fun x => x.any fun x : UInt64 => x != 0) = false by simp, Bool.false_eq_true,
-    if_false]
-  rw [Verify.foRBits_encode Column.lgEnc (by decide) 8 (by decide) (by decide) X i (by rw [hxs]; omega), hu]
-  subst hW
-  by_cases hb : t = .u1 <;> simp [hb]
+  simp only [show (([] : List (Array UInt64)).any fun x => x.any fun x : UInt64 => x != 0) = false by simp,
+    Bool.false_eq_true, if_false]
+  exact raw_encWords t w ht n _ (by split <;> simp [hos])
 
 /-- **`raw_scan` at a column of segment marks and no chain** (`raw_kscanChain`): every column, `seg` included, held `n`
 raw words, and they are the columns the fold reads. -/
