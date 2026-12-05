@@ -151,58 +151,10 @@ block holds a null (`d`'s bit 7) and `k` sits at the null's code, residual 0 (`k
 def patched (lst : Bool) (f : Int64) (d : Nat) (k : Int64) : Bool :=
   outside f d k || lst && decide (128 ≤ d) && k == f
 
-/-- Sorted runs `xs` and `ys` merged by `le`, `f` the fuel (their lengths' sum suffices). -/
-def mergeBy {α : Type} (le : α → α → Bool) : Nat → List α → List α → List α
-  | 0, xs, ys => xs ++ ys
-  | _ + 1, [], ys => ys
-  | _ + 1, x :: xs, [] => x :: xs
-  | f + 1, x :: xs, y :: ys => if le x y then x :: mergeBy le f xs (y :: ys) else y :: mergeBy le f (x :: xs) ys
-
-/-- One bottom-up merge pass: neighbouring runs merged two by two. -/
-def mergePairs {α : Type} (le : α → α → Bool) : List (List α) → List (List α)
-  | a :: b :: t => mergeBy le (a.length + b.length) a b :: mergePairs le t
-  | l => l
-
-/-- `l` sorted by `le`: singleton runs merged pairwise `l.length` times, past the `log₂` passes that leave one run.
-Structural recursion throughout, because `decide` reduces it, where core's `List.mergeSort` is well-founded and stops
-the kernel. -/
-def sortBy {α : Type} (le : α → α → Bool) (l : List α) : List α :=
-  (Nat.repeat (mergePairs le) l.length (l.map ([·]))).flatten
-
-/-- `l` less its longest prefix where `p` holds, and that prefix's length added to `n`. -/
-def skipWhile {α : Type} (p : α → Bool) : List α → Nat → List α × Nat
-  | a :: l, n => if p a then skipWhile p l (n + 1) else (a :: l, n)
-  | [], n => ([], n)
-
-/-- The frame at width `d` and the count of keys it patches, over a block's keys sorted ascending, `s`: of `mn` and
-the keys, the one patching fewest, the lowest of those — the least `(count, frame)` pair, whatever order the candidates
-come in. Frame `f` leaves inside the keys from `f` up to below `f + 2 ^ d`, a run of `s` whose two ends only move up as
-`f` does, so one pass counts every candidate's: linear, where a count per candidate was quadratic in a block and
-`decide` ran out of memory at 300 keys. -/
-def frameOf (s : List Int64) (mn : Int64) (d : Nat) : Int64 × Nat :=
-  (s.foldl (init := ((mn, (s.filter (outside mn d)).length), (s, 0), (s, 0)))
-    fun (b, lo, hi) f =>
-      let lo := skipWhile (· < f) lo.1 lo.2
-      let hi := skipWhile (fun k => k < f || !outside f d k) hi.1 hi.2
-      let nf := s.length - (hi.2 - lo.2)
-      (if nf < b.2 || (nf == b.2 && f < b.1) then (f, nf) else b, lo, hi)).1
-
-/-- A block's frame key and residual width: the width of `0 .. W` whose bytes are least, the narrower on a tie, and
-its `frameOf`; a width's bytes are the residual bits rounded up to bytes and `2 + w` a patch (its `u16` position and the
-element). `W`, the bit length of `mx - mn`, patches nothing, and a wider width only costs more. Where `patch` is off —
-ALP's integers, whose exceptions are its own blob's — the width is `W` and the frame `mn`. -/
-def planOf (patch : Bool) (ks : Array Int64) (mn mx : Int64) (w : Nat) : Int64 × Nat :=
-  if patch then
-    -- sorted once a block; the best width's bytes and frame ride in the accumulator
-    let s := sortBy (fun a b => decide (a ≤ b)) ks.toList
-    let cost := fun (d : Nat) (p : Int64 × Nat) => (ks.size * d + 7) / 8 + p.2 * (2 + w)
-    let p0 := frameOf s mn 0
-    let r := (List.range (Rel.Column.widthFor (mx - mn).toUInt64.toNat + 1)).foldl (init := (0, cost 0 p0, p0.1))
-      fun (d, cd, f) c =>
-        let p := frameOf s mn c
-        if cost c p < cd then (c, cost c p, p.1) else (d, cd, f)
-    (r.2.2, r.1)
-  else (mn, Rel.Column.widthFor (mx - mn).toUInt64.toNat)
+/-- A block's frame key and residual width: the minimum and the bit length of `mx - mn`, so no key lies outside the
+frame (owner decision T: no patches). The unused arguments keep `encodeAt`'s signature and the theorems over it. -/
+def planOf (_patch : Bool) (_ks : Array Int64) (mn mx : Int64) (_w : Nat) : Int64 × Nat :=
+  (mn, Rel.Column.widthFor (mx - mn).toUInt64.toNat)
 
 /-- Whether key `k` is the least the column's atom type holds, `least` (`QAtomicType.least`, never read from the byte
 width: a `u1` held as 8-byte words has the least `0`): the one key a block holding a null cannot put its base below,
@@ -262,7 +214,7 @@ def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (patch : Bool := true) (
   let B := 1 <<< lg
   let blk := planBlock least lg w n (patch && decide (n < 2 ^ 64)) x nul
   let bs := (Array.range ((n + B - 1) / B)).map blk
-  -- every per-element read of a plan goes to `bs`, never `blk`: each `blk` call reruns the block's width search
+  -- every per-element read of a plan goes to `bs`, never `blk`: each `blk` call rereads the whole block
   let pack := (bs.foldl (init := (ByteArray.empty, 0)) fun (acc, b) (_, _, _, f, d) =>
     let lo := b * B
     (acc ++ packRes B (d % 128) fun j =>
@@ -284,9 +236,9 @@ def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (patch : Bool := true) (
 
 The obligation is `Column.atoms t (.foR n metadata pack) = Column.atoms t (.bytes x)` — encoding is a
 choice of representation and owes nothing else, which is why the C comment on `qlean_coc_encode_i64`
-states the round trip and not the bytes. A 1-byte column is never patched (owner, 2026-12-04), so a `u1` column built
-at width 1 (`Arr.bools`) is the bitmap `bools` lays out; a kernel's `u1` answer is 8-byte words, patched as any
-(`kscan`), and the `u1` readers take both. This is the one place the width-1 rule is written (Rust `enc::for_blk`).
+states the round trip and not the bytes. A block with no null is never patched (`planOf`), so a `u1` column built
+at width 1 (`Arr.bools`) is the bitmap `bools` lays out; a kernel's `u1` answer is 8-byte words (`kscan`), and the
+`u1` readers take both.
 
 `width` is `QAtomicType.width`, and only 1, 2, 4 and 8 are legal: the kernels are instantiated at
 those four element types, `Column.encode` below refuses everything else, and the Rust stops rather than
@@ -299,9 +251,9 @@ def encode (width : USize) (x : @& ByteArray) (nul : @& ByteArray := .empty) (le
   let p := encodeAt Rel.Column.lgEnc width x (width.toNat != 1) nul least
   .foR p.1 p.2
 
-/-- The `u1` Frame of Reference column of the `n` booleans `p` at width 1: `encodeAt` of their 0/1 bytes, unpatched,
-so a mixed block's residuals are its bitmap at width 1 and an all-0 or all-1 block is width 0 at base 0 or 1 with no
-residual. The extern `encode` at width 1 writes the same bytes (it patches no 1-byte column): `Arr.bools` runs that. -/
+/-- The `u1` Frame of Reference column of the `n` booleans `p` at width 1: `encodeAt` of their 0/1 bytes, so a mixed
+block's residuals are its bitmap at width 1 and an all-0 or all-1 block is width 0 at base 0 or 1 with no residual.
+The extern `encode` at width 1 writes the same bytes: `Arr.bools` runs that. -/
 def bools (n : Nat) (p : Nat → Bool) : ByteArray × ByteArray :=
   encodeAt Rel.Column.lgEnc (USize.ofNat32 1 (by decide)) (Rel.Column.packIds 8 n fun i => (p i).toNat) false
 

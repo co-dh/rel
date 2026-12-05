@@ -505,11 +505,11 @@ mod tests {
         // one block for no element: the grid `Coc.foRStd` asks is no block
         assert_eq!(fit_say(QT_I64, 7, 2, 0, &[5, 9, 6], none),
             "a Frame of Reference column of 0 elements in the writer's layout (`Coc.foRStd`), found 57 metadata bytes and a 384-byte pack");
-        // u1: 0 and 1 at width 1 pass; a 2 widens the block to 2 bits; a lone 5 among zeros is a patch on a width-0 block
-        assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
+        // u1: 0 and 1 at width 1 pass; a 2 widens the block to 2 bits, a lone 5 among zeros to 3
+assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         assert_eq!(fit_say(QT_U1, 1, 2, 2, &[0, 2], none), "part 0 block 0: a u1 block of values 0 and 1, found base 0, frame 0 and residual width 2");
         let mut z = alloc::vec![0u64; 1024]; z[7] = 5;
-        assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "part 1 block 0: a u1 patch of 0 or 1, found 5");
+        assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "part 0 block 0: a u1 block of values 0 and 1, found base 0, frame 0 and residual width 3");
         z[7] = 1;
         assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "");
         // a flagged block: row 1 of [9, 5] is residual 0, the null; below n = 1 only row 0, residual 4, which is no null

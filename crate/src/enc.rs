@@ -105,89 +105,13 @@ pub fn for_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize) {
     fn go<T: Elt>(m: &mut EncMeta, x: &[u8], nb: usize) { for_blk(m, elts::<T>(x, "coc_enc_for_meta"), nb); }
     crate::by_width!(int width, go(m, x, nb))
 }
-/// The writer's FoR block, Lean `Coc.planOf`: of the widths `d` in `0 ..= W` (`W` the bit length of `max - min`), the
-/// one whose cost `⌈nb·d/8⌉ + (2 + esz)·patches` is least, the narrower on a tie, at the frame patching fewest, the
-/// lowest of those; answers the patch count. A 1-byte column is never patched (Lean `Coc.encode`'s `width.toNat != 1`): a
-/// `u1` column encoded at width 1 (Lean `Arr.bools`) is Lean `Coc.bools`' layout, its mixed blocks a bitmap at width 1;
-/// a kernel's `u1` answer is 8-byte words, patched as any.
+/// The writer's FoR block, Lean `Coc.planOf`: base and frame the minimum, width the bit length of `max - min`, so no
+/// element is patched; answers the patch count, 0.
 pub fn for_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize) -> u32 {
     encode_meta_blk(m, x, nb);
-    let (mn, top, esz) = (*m.base, *m.width as usize, size_of::<T>());
-    let (d, f, np) = if esz == 1 { (top, mn, 0) } else { plan(&x[..nb], mn, top, esz) };
-    *m.frm.as_deref_mut().expect("for_blk: a Frame of Reference column keeps its frames") = (f as u64).wrapping_sub(mn as u64);
-    (*m.width, *m.nexc) = (d as u8, np as u64);
-    np as u32
-}
-/// `Coc.planOf`'s width, frame and patch count for the keys `x` of minimum `mn`, `top` the bit length of their range:
-/// the least `(cost, d)`. A width is searched with `frame_at` only while a lower bound on its cost does not already
-/// lose to the best found, so a random block costs a histogram and no sort.
-fn plan<T: Elt>(x: &[T], mn: i64, top: usize, esz: usize) -> (usize, i64, usize) {
-    let (nb, pc) = (x.len(), 2 + esz);
-    let bits = |d: usize| (nb * d).div_ceil(8);
-    // lo[d] <= the patches at width d. Residuals in buckets of 2 ^ b, at most 64: a window of 2 ^ d >= 2 ^ b from a
-    // key spans at most `span` buckets, so leaves at least the keys outside the fullest run of `span`. No more buckets
-    // than keys (⌈log2 nb⌉ bits of them), so the table below costs what the block does
-    let b = top.saturating_sub((usize::BITS - nb.saturating_sub(1).leading_zeros()).min(6) as usize);
-    let nbk = 1usize << (top - b);
-    // a key's bucket is below `nbk` <= 64, its residual being below `2 ^ top`. Four histograms, as one would chain the
-    // increments of a run of keys in one bucket through memory
-    let mut h4 = [[0u32; 65]; 4];
-    let at = |v: &T| 1 + (((v.i() as u64).wrapping_sub(mn as u64) >> b) & 63) as usize;
-    let ch = x.chunks_exact(4);
-    for v in ch.remainder() { h4[0][at(v)] += 1 }
-    for g in ch { for (h, v) in h4.iter_mut().zip(g) { h[at(v)] += 1 } }
-    let mut h = [0usize; 65];
-    for k in 1..=nbk { h[k] = h[k - 1] + h4.iter().map(|g| g[k] as usize).sum::<usize>() } // prefix sums
-    let mut lo = [0usize; 65];
-    for d in b..top {
-        let span = (((1u64 << d) - 1).div_ceil(1u64 << b) as usize + 1).min(nbk); // no overflow at b = d = 63
-        lo[d] = nb - (span..=nbk).map(|e| h[e] - h[e - span]).max().unwrap_or(nb);
-    }
-    for d in 0..b { lo[d] = lo[b] } // patches only grow as the width narrows
-    // the widest width patches nothing at frame `mn`; widths `a .. z` are still open
-    let (mut best, mut pick, mut a, mut z, mut up) = (bits(top), (top, mn, 0usize), 0, top, false);
-    let mut s: Option<crate::pod::Scr<u64>> = None;
-    loop {
-        let open = |d: usize, lo: &[usize; 65]| { let c = bits(d) + lo[d] * pc; c < best || c == best && d < pick.0 };
-        while a < z && !open(a, &lo) { a += 1 }
-        while z > a && !open(z - 1, &lo) { z -= 1 }
-        if a >= z { return pick }
-        // alternate ends: a narrow width lowers `best`, a wide one's patches bound every narrower width's
-        let d = if up { a } else { z - 1 };
-        up = !up;
-        let s = s.get_or_insert_with(|| {
-            let mut s = crate::pod::Scr::<u64>::new(nb);
-            for (o, v) in s.iter_mut().zip(x) { *o = (v.i() as u64).wrapping_sub(mn as u64) }
-            s.sort_unstable(); // an LSD radix sort measured no faster
-            s
-        });
-        // `need` patches close `d`. If every `nb - need + 1` consecutive sorted keys spread at least `2 ^ e`, no window
-        // of `2 ^ e` holds that many, so width `e` patches at least `need`: `need` subtractions close every such `e`
-        let need = if d < pick.0 { (best - bits(d)) / pc + 1 } else { (best - bits(d)).div_ceil(pc) };
-        if need <= nb {
-            let k = nb - need;
-            let spread = (0..need).map(|i| s[i + k] - s[i]).min().unwrap_or(0);
-            if spread >> d != 0 {
-                for e in 0..64 - spread.leading_zeros() as usize { lo[e] = lo[e].max(need) }
-                continue
-            }
-        }
-        let (f, np) = frame_at(&s[..], d);
-        let c = bits(d) + np * pc;
-        if c < best || c == best && d < pick.0 { (best, pick) = (c, (d, (f as i64).wrapping_add(mn), np)) }
-        for e in 0..=d { lo[e] = lo[e].max(np) }
-    }
-}
-/// `Coc.frameAt` over the sorted residuals `s`: a window of `2 ^ d` from each distinct one, its far end `j` only moving
-/// forward; answers the frame's residual and the patches it leaves.
-fn frame_at(s: &[u64], d: usize) -> (u64, usize) {
-    let (nb, mut best, mut j) = (s.len(), (s[0], usize::MAX), 0);
-    for i in 0..nb {
-        if i > 0 && s[i] == s[i - 1] { continue }
-        while j < nb && (d >= 64 || (s[j] - s[i]) >> d == 0) { j += 1 }
-        if nb - (j - i) < best.1 { best = (s[i], nb - (j - i)) }
-    }
-    best
+    *m.frm.as_deref_mut().expect("for_blk: a Frame of Reference column keeps its frames") = 0;
+    *m.nexc = 0;
+    0
 }
 /// coc.rs `coc_enc_for_pack`: `p.pos` holds the block's patches, `exc_off[b + 1] - exc_off[b]` of them.
 pub fn for_pack(p: &mut EncPack, x: &[u8], width: usize) {
@@ -402,9 +326,8 @@ pub fn konst_meta(m: &mut EncMeta, v: i64, nb: usize, width: usize) {
     if let Some(fr) = m.frm.as_deref_mut() { *fr = 0 }
     *m.nexc = 0;
 }
-/// Write a 0/1 block of `nb` rows directly from its bitmap `w64` (`nb <= BLK`) using the exact `Coc.planOf` decision
-/// on `{0, 1}`: constant (`pc = 0` or `nb`), width-1 bitmap when `ceil(nb / 8) < (2 + width) * min(pc, nb - pc)` (or
-/// `width == 1`), else width 0 with frame `maj1` (0 on tie) and `min(pc, nb - pc)` patches.
+/// Write a 0/1 block of `nb` rows directly from its bitmap `w64` (`nb <= BLK`) as `for_blk` would: constant (`pc = 0`
+/// or `nb`), else base 0, width 1 and the bitmap as residuals.
 pub fn bits_blk<'b>(m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'b>>, w64: &[u64], nb: usize, width: usize) {
     let nw = nb.div_ceil(64);
     let pc: usize = (0..nw).map(|wi| (w64[wi] & crate::bitblk::live(nb, wi)).count_ones() as usize).sum();
@@ -412,34 +335,13 @@ pub fn bits_blk<'b>(m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'
         konst_meta(m, (pc == nb) as i64, nb, width);
         return;
     }
-    let mi = pc.min(nb - pc);
-    let use_w1 = width == 1 || nb.div_ceil(8) < (2 + width) * mi;
-    if use_w1 {
-        (*m.base, *m.maxv, *m.bsum, *m.width, *m.nexc) = (0, 1, pc as i64, 1, 0);
-        if let Some(fr) = m.frm.as_deref_mut() { *fr = 0 }
-        let Some(k) = pack(false) else { return };
-        let mut masked = [0u64; (1usize << crate::DEFAULT_LG) / 64];
-        for wi in 0..nw { masked[wi] = w64[wi] & crate::bitblk::live(nb, wi) }
-        let nbytes = nb.div_ceil(8);
-        k.res[..nbytes].copy_from_slice(&crate::pod::bytes(&masked)[..nbytes]);
-    } else {
-        let maj1 = pc > nb - pc;
-        (*m.base, *m.maxv, *m.bsum, *m.width, *m.nexc) = (0, 1, pc as i64, 0, mi as u64);
-        if let Some(fr) = m.frm.as_deref_mut() { *fr = maj1 as u64 }
-        let Some(k) = pack(false) else { return };
-        let mut q = 0usize;
-        let val = if maj1 { 0u64 } else { 1u64 }.to_ne_bytes();
-        for wi in 0..nw {
-            let mut b = (if maj1 { !w64[wi] } else { w64[wi] }) & crate::bitblk::live(nb, wi);
-            while b != 0 {
-                let tz = b.trailing_zeros() as usize;
-                k.pos[q] = ((wi << 6) + tz) as u16;
-                k.raw[q * width..(q + 1) * width].copy_from_slice(&val[..width]);
-                q += 1;
-                b &= b - 1;
-            }
-        }
-    }
+    (*m.base, *m.maxv, *m.bsum, *m.width, *m.nexc) = (0, 1, pc as i64, 1, 0);
+    if let Some(fr) = m.frm.as_deref_mut() { *fr = 0 }
+    let Some(k) = pack(false) else { return };
+    let mut masked = [0u64; (1usize << crate::DEFAULT_LG) / 64];
+    for wi in 0..nw { masked[wi] = w64[wi] & crate::bitblk::live(nb, wi) }
+    let nbytes = nb.div_ceil(8);
+    k.res[..nbytes].copy_from_slice(&crate::pod::bytes(&masked)[..nbytes]);
 }
 /// coc.rs `move_meta` then `move_pack`: block `m.b` of the producer `mv`, its metadata into `m`, then its residuals and patches
 /// into `pack(whole)` (asked once, after `m` is written; `whole` for a taken block's full `blk * width / 8` residual region),
@@ -498,11 +400,9 @@ mod a17_tests {
     }
     #[test] fn blk_meta_at_each_width() {
         let u = [i16::MIN as i64, 3, 9, -2];
-        // the null is the minimum, as in `Coc.blockOf`, and patched at 4 bytes: width 4 from frame -2, 2 + 4 bytes
-        assert_eq!(meta(&u, 2), (1, -32768, 9, 10, 4, 32766));
-        // width 2 from frame 100000 and width 17 from 500 both cost 7 bytes: the narrower wins
-        assert_eq!(meta(&[500, 100000, 100003], 4), (1, 500, 100003, 200503, 2, 99500));
-        // at 8 bytes a patch costs 10, more than width 16's 8 bytes
+        // the null is the minimum, as in `Coc.blockOf`: the width spans it, and nothing is patched
+        assert_eq!(meta(&u, 2), (0, -32768, 9, 10, 16, 0));
+        assert_eq!(meta(&[500, 100000, 100003], 4), (0, 500, 100003, 200503, 17, 0));
         assert_eq!(meta(&u, 8), (0, -32768, 9, -32758, 16, 0));
     }
     #[test] fn move_pack_zero_pads_a_short_pack() {
@@ -535,15 +435,14 @@ mod a7_tests {
         pack_block(&mut d, &x, 10, 5, 16);
         assert_eq!(d, [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0]);
     }
-    #[test] fn for_blk_lifts_over_low_outliers() {
-        // 24 zeros under 100000 .. 100255: width 8 from frame 100000 and 24 patches (1000 + 240 bytes), not width 17
-        // from 0 (2125 bytes)
+    #[test] fn for_blk_spans_low_outliers() {
+        // 24 zeros under 100000 .. 100255: frame 0, width 17, no patch
         let x: [i64; 1000] = core::array::from_fn(|i| if i < 24 { 0 } else { 100000 + (i & 255) as i64 });
-        let (mut base, mut maxv, mut width, mut bsum, mut nexc, mut frm) = (0, 0, 0, 0, 0, 0u64);
+        let (mut base, mut maxv, mut width, mut bsum, mut nexc, mut frm) = (0, 0, 0, 0, 0, 7u64);
         let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, frm: Some(&mut frm),
                               nexc: &mut nexc };
-        assert_eq!(for_blk(&mut m, &x, 1000), 24);
-        assert_eq!((base, width, frm), (0, 8, 100000));
+        assert_eq!(for_blk(&mut m, &x, 1000), 0);
+        assert_eq!((base, width, frm), (0, 17, 0));
     }
     #[test] fn encode_meta_blk_nulls() {
         let x: [i16; 4] = [i16::MIN, 3, 9, -2];
@@ -569,8 +468,7 @@ mod a7_tests {
 mod tests {
     use super::*;
     use crate::BLK;
-    // encode with patches, decode the whole column: the round trip, for a column of low outliers and nulls, so the
-    // frame is lifted and the patch list is non-empty; the C comparison is /data/tmp/qrs/A8/diff.c
+    // encode, decode the whole column: the round trip for a column of low outliers and nulls
     fn round<T: Elt + PartialEq + core::fmt::Debug>(x: &[T]) -> u32 {
         let n = x.len();
         let (mut base, mut maxv, mut bsum, mut width, mut frm) = (vec![0i64; 2], vec![0i64; 2], vec![0i64; 2], vec![0u8; 2], vec![0u64; 2]);
@@ -606,69 +504,16 @@ mod tests {
         assert_eq!(out, x);
         ne.iter().sum()
     }
-    #[test] fn decode_round_trip_with_patches() {
+    #[test] fn decode_round_trip_unpatched() {
         let mut x: Vec<i64> = (0..BLK as i64 + 300).map(|i| 1_000_000 + (i * 37) % 500).collect();
         x[3] = -5; x[900] = 1 << 40; x[1100] = i64::MIN; x[1200] = 7;
-        assert!(round(&x) >= 4);
+        assert_eq!(round(&x), 0);
         let y: Vec<i16> = (0..2000).map(|i| if i % 97 == 0 { i16::MIN } else { 300 + (i % 11) as i16 }).collect();
-        assert!(round(&y) > 0);
+        assert_eq!(round(&y), 0);
         let z: Vec<u8> = (0..BLK as u32 + 5).map(|i| if i == 5 { 0 } else { 200 + (i % 5) as u8 }).collect();
         round(&z);
         round(&[i32::MIN; 7]);
     }
-    /// The search `plan` replaced: `frame_at` at every width `0 ..= top`, the first least cost winning.
-    fn plan_ref<T: Elt>(x: &[T], top: usize) -> (usize, i64, usize) {
-        // the old `Coc.frameAt` over the sorted keys
-        fn frame(s: &[i64], d: usize) -> (i64, usize) {
-            let (nb, mut best, mut j) = (s.len(), (s[0], usize::MAX), 0);
-            for i in 0..nb {
-                if i > 0 && s[i] == s[i - 1] { continue }
-                while j < nb && (d >= 64 || (s[j] as u64).wrapping_sub(s[i] as u64) >> d == 0) { j += 1 }
-                if nb - (j - i) < best.1 { best = (s[i], nb - (j - i)) }
-            }
-            best
-        }
-        let mut s: Vec<i64> = x.iter().map(|v| v.i()).collect();
-        s.sort_unstable();
-        let (mut best, mut pick) = (usize::MAX, (0, s[0], 0));
-        for d in 0..=top {
-            let (f, np) = frame(&s, d);
-            let c = (x.len() * d).div_ceil(8) + np * (2 + size_of::<T>());
-            if c < best { (best, pick) = (c, (d, f, np)) }
-        }
-        pick
-    }
-    // `plan` against `plan_ref` on random, sorted, outlier, constant and few-valued blocks of every element type and
-    // of short lengths, where cost ties between widths are common
-    fn plans<T: Elt>(seed: u64) -> usize {
-        let mut s = seed;
-        let mut rnd = || { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s };
-        let mut n = 0;
-        for k in 0..=64u32 {
-            for nb in (1usize..=64).chain([65, 100, 255, 256, 1000, BLK]) {
-                for kind in 0..7 {
-                    let m = if k == 64 { u64::MAX } else { (1u64 << k) - 1 };
-                    let base = rnd();
-                    let mut x: Vec<u64> = (0..nb).map(|i| base.wrapping_add(match kind {
-                        0 => rnd() & m,                                        // random over 2 ^ k
-                        1 => rnd() & m & 7,                                    // few values: ties
-                        2 => 0,                                                // constant
-                        // a ramp with far outliers, as a scatter into timestamps: the histogram bounds only wide widths
-                        6 => if rnd() % 100 == 0 { rnd() & m } else { ((i as u64) << 4 | rnd() & 15) & m },
-                        _ => if rnd() % [0, 0, 0, 3, 40, 300][kind] == 0 { rnd() & m } else { rnd() & 15 }, // outliers
-                    })).collect();
-                    if kind == 4 { x.sort_unstable() }
-                    let x: Vec<T> = x.into_iter().map(T::wrap).collect();
-                    let (mn, mx) = x.iter().fold((i64::MAX, i64::MIN), |(a, b), v| (a.min(v.i()), b.max(v.i())));
-                    let top = crate::bits::width_for((mx as u64).wrapping_sub(mn as u64)) as usize;
-                    assert_eq!(plan(&x, mn, top, size_of::<T>()), plan_ref(&x, top), "k {k} nb {nb} kind {kind} x {:?}", &x.iter().map(|v| v.i()).collect::<Vec<_>>()[..nb.min(20)]);
-                    n += 1;
-                }
-            }
-        }
-        n
-    }
-    #[test] fn plan_is_the_full_search() { assert!(plans::<u8>(1) + plans::<i16>(2) + plans::<i32>(3) + plans::<i64>(4) + plans::<i64>(5) > 0) }
     // `for_blk` called `reps` times on `x`, for `perf stat` (`cargo test --release -- --ignored bench_for_blk_<shape>`)
     fn bench(x: &[i64], reps: usize) -> u64 {
         let (mut base, mut maxv, mut width, mut bsum, mut nexc, mut frm, mut t) = (0, 0, 0, 0, 0, 0u64, 0u64);
@@ -680,7 +525,6 @@ mod tests {
         t
     }
     #[test] #[ignore] fn bench_for_blk_small() { assert!(bench(&(0..16).map(|i| 100 + i * 3).collect::<Vec<_>>(), 2_000_000) > 0) }
-    // a sorted key column: long runs of one histogram bucket
     #[test] #[ignore] fn bench_for_blk_sorted() { assert!(bench(&(0..BLK as i64).map(|i| 1000 + i / 7).collect::<Vec<_>>(), 100_000) > 0) }
     #[test] #[ignore] fn bench_for_blk_random() {
         let mut s = 7u64;

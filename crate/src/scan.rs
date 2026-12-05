@@ -1026,15 +1026,15 @@ mod kscan_tests {
         }
     }
     // a map against its op's unit (`+`/`-`/`*` with a seed of 0/0/1 or an `x` of 0/0/1, `first`, `last`) answers whole blocks
-    // of the other column by moving them: 3 blocks and a tail, `x` smooth and with patches, the unit on either side and
+    // of the other column by moving them: 3 blocks and a tail, `x` smooth and with low outliers, the unit on either side and
     // on some blocks only; the bytes are the row model's
     #[test] fn kscan_moves_blocks_of_the_other_side() {
         use crate::enc::MOVED;
         use core::sync::atomic::Ordering::Relaxed;
         let n = 3500usize;
         let ones = vec![1u64; n];
-        for patched in [false, true] {
-            let x = crate::testutil::column(n, patched);
+        for outliers in [false, true] {
+            let x = crate::testutil::column(n, outliers);
             // the unit on blocks 0 and 2 only (the rest is `x` itself, so the map is not a copy there)
             let half: Vec<u64> = (0..n).map(|i| if (i >> 10) % 2 == 0 { 0 } else { x[i] }).collect();
             for (op, u) in [(0u8, 0u64), (1, 0), (2, 1), (19, 0)] {
@@ -1045,7 +1045,7 @@ mod kscan_tests {
                     check(op, 6, 6, n, &ones, &es);
                     // `sub` has a right unit only, and `half` is 0 where it is no unit of `mul`
                     let moves = op >= 18 || k == 1 || (k == 0 && op != 1) || (k == 3 && op != 2);
-                    assert!(!moves || MOVED.load(Relaxed) > before, "op {op} case {k} patched {patched}: no block moved")
+                    assert!(!moves || MOVED.load(Relaxed) > before, "op {op} case {k} outliers {outliers}: no block moved")
                 }
             }
         }
@@ -1442,8 +1442,8 @@ mod kscan_tests {
                 }
             };
             if n >= 10 {
+                // outliers widen the block but leave no patch, so only the rows are checked
                 let es = [(epat.borrow().to_owned(), pat.clone()), (ec1.borrow().to_owned(), c1.clone())];
-                assert_not_shared(6, None, &es, &[]);
                 check1(0, false, 6, 6, n, &seg1, None, &es, &[], &[]);
             }
             {

@@ -435,7 +435,7 @@ mod sink_tests {
     #[unsafe(no_mangle)] extern "C" fn lean_inc_heartbeat() {}
     #[unsafe(no_mangle)] extern "C" fn lean_internal_panic_out_of_memory() -> ! { panic!("qlean sink_tests: out of memory") }
     fn pair(o: &lean::O) -> [alloc::vec::Vec<u8>; 2] { [0, 1].map(|i| o.borrow().field(i).bytes().to_vec()) }
-    /// `x` with every 97th element far outside its block's range, so the writer leaves patches
+    /// `x` with every 97th element far above the others, so block widths differ from the narrow ones
     fn col(n: usize) -> alloc::vec::Vec<i64> { (0..n as i64).map(|i| if i % 97 == 5 { i * 1_000_003 } else { 1000 + (i * 7919) % 8000 }).collect() }
     // every producer of a column writes the bytes the dense encoder writes for its elements: a fill narrowed to 2, 4 and
     // 8 bytes, and an encoded column read back as a `Blocks` source

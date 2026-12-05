@@ -48,11 +48,10 @@ def column (t : QAtomicType) (n : USize) (e : Enc) : IO Unit := do
   bothAt t p
   IO.FS.removeFile p
 
--- 64 longs 0..62 and one outlier: Frame of Reference, one block of 1024 at 6 bits (768 residual bytes) and a 40-byte
--- patch list holding the outlier
+-- 64 longs 0..62 and one outlier: Frame of Reference, one block of 1024 at 40 bits (5120 residual bytes)
 /--
-info: extern: ok count 64 metadata 57 bytes, pack 816 bytes
-body:   ok count 64 metadata 57 bytes, pack 816 bytes
+info: extern: ok count 64 metadata 57 bytes, pack 5120 bytes
+body:   ok count 64 metadata 57 bytes, pack 5120 bytes
 -/
 #guard_msgs in
 #eval column .i64 64 (Kernel.Coc.encode 8 (dense ((List.range 63).map (·.toUInt64) ++ [1000000000000])))
