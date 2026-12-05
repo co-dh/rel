@@ -546,12 +546,6 @@ const QT_DATE: u8 = 10;
 const QT_DATETIME: u8 = 11;
 const QT_GENERAL: u8 = 12;
 
-/// Lean `QAtomicType.least`: the least key of an element of atom `t`, as the words hold it, which a nullable block's base
-/// cannot go below (`Coc.lowKey`). One byte is q's unsigned pair, so 0 whatever the width of the words it is held in.
-pub fn least(t: u8) -> i64 {
-    match t { QT_U1 | QT_U8 | QT_CHAR | QT_I8 => 0, QT_I16 => i16::MIN as i64, QT_I32 | QT_F32 | QT_DATE => i32::MIN as i64, _ => i64::MIN }
-}
-
 /// Each encoding's atom (Lean `CsvShape.atoms`), the column's atom being `c.t`: one per `encs` of the shape.
 pub fn atoms(c: &Col) -> alloc::vec::Vec<u8> {
     match c.shape { SH_NULL => alloc::vec![QT_U1, QT_I64, c.t], SH_TEXT => alloc::vec![QT_I64, QT_I64, c.t], _ => alloc::vec![c.t] }

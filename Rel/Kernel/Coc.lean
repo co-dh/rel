@@ -145,38 +145,25 @@ def excBlob (word : UInt64) (B w nb : Nat) (x : ByteArray) (exc : Array Nat) (la
 read unsigned has a bit at `d` or above. A shift and not `2 ^ d`, which is a big `Nat` at `d = 64`. -/
 def outside (f : Int64) (d : Nat) (k : Int64) : Bool := k < f || d < 64 && (k - f).toUInt64 >>> d.toUInt64 != 0
 
-/-- Whether the writer patches key `k` of a block of frame `f` and width byte `d`: it lies `outside` the frame, or the
-block holds a null (`d`'s bit 7) and `k` sits at the null's code, residual 0 (`k = f`), which no value may read as.
-`lst` is whether the column can carry a patch list at all (below `2 ^ 64` rows). -/
-def patched (lst : Bool) (f : Int64) (d : Nat) (k : Int64) : Bool :=
-  outside f d k || lst && decide (128 ≤ d) && k == f
-
 /-- A block's frame key and residual width: the minimum and the bit length of `mx - mn`, so no key lies outside the
 frame (owner decision T: no patches). The unused arguments keep `encodeAt`'s signature and the theorems over it. -/
 def planOf (_patch : Bool) (_ks : Array Int64) (mn mx : Int64) (_w : Nat) : Int64 × Nat :=
   (mn, Rel.Column.widthFor (mx - mn).toUInt64.toNat)
 
-/-- Whether key `k` is the least the column's atom type holds, `least` (`QAtomicType.least`, never read from the byte
-width: a `u1` held as 8-byte words has the least `0`): the one key a block holding a null cannot put its base below,
-every value of the column being at or above it. A `u1` block `{0, 1, null}` is so base `0`, width 1, and `Column.u1Ok`
-decides it. -/
-def lowKey (least k : Int64) : Bool := k == least
-
 /-- Block `b`, of `B` elements, of a nullable column (`1+atom`, owner decision K) where it holds a null: `x` its `n`
-`w`-byte elements, row `i` the null where `Column.bitAt nul i`. Its maximum and `blockOf`'s sum are taken over the
-rows that are not null (`0`, `0` where every row is); the sum skips exactly the null rows, so it is `base·k + Σr`
-(`Verify.blockSum_eq`), a value at `sumNul` being a value here. Its base is the least such key less one, so every value's residual
-is at least 1 and the null is residual 0; its width byte is `widthFor` of the maximum less the base, plus `nulAt`'s bit 7.
-Where the least key is the type's own least (`lowKey`, which the base cannot go below) or no row is a value, the base is
-that key and `encodeAt` patches the rows holding it (`patched`). -/
-def nulBlock (least : Int64) (B w n b : Nat) (x nul : ByteArray) : Int64 × Int64 × UInt64 × Nat :=
+`w`-byte elements, row `i` the null where `Column.bitAt nul i`. Its values are the keys of the other rows less
+`Int64.minValue`, which a nullable column reads as null (owner: it never occurs, and no base is below it). Maximum and sum
+are over the values; the sum skips exactly the null rows, so it is `base·k + Σr` (`Verify.blockSum_eq`). The base is the
+least value less one, so every residual is at least 1 and the null is residual 0 (`0` where there is no value); the width
+byte is `widthFor` of the maximum less the base, plus `nulAt`'s bit 7. -/
+def nulBlock (B w n b : Nat) (x nul : ByteArray) : Int64 × Int64 × UInt64 × Nat :=
   let lo := b * B
-  let ks := ((Array.range (min (lo + B) n - lo)).filter fun j => !Rel.Column.bitAt nul (lo + j)).map
-    fun j => keyAt w x (lo + j)
+  let ks := (((Array.range (min (lo + B) n - lo)).filter fun j => !Rel.Column.bitAt nul (lo + j)).map
+    fun j => keyAt w x (lo + j)).filter (· != Int64.minValue)
   let mn := ks.foldl min (ks.getD 0 0)
   let mx := ks.foldl max (ks.getD 0 0)
   let s := ks.foldl (init := (0 : UInt64)) fun acc k => acc + k.toUInt64
-  let f := if ks.isEmpty || lowKey least mn then mn else mn - 1
+  let f := if ks.isEmpty then mn else mn - 1
   (f, mx, s, 128 + Rel.Column.widthFor (mx - f).toUInt64.toNat)
 
 /-- The writer's block step, block `b` of `n` `w`-byte elements at blocks of `2 ^ lg`, row `i` null where
@@ -184,11 +171,11 @@ def nulBlock (least : Int64) (B w n b : Nat) (x nul : ByteArray) : Int64 × Int6
 (below its least value, not equal to it);
 any other is `blockOf`'s extremes and sum with `planOf`'s frame and width. Which blocks reserve the null's top residual
 is decided here and nowhere else. -/
-def planBlock (least : Int64) (lg w n : Nat) (patch : Bool) (x nul : ByteArray) (b : Nat) :
+def planBlock (lg w n : Nat) (patch : Bool) (x nul : ByteArray) (b : Nat) :
     Int64 × Int64 × UInt64 × Int64 × Nat :=
   let lo := b * 2 ^ lg
   if (Array.range (min (lo + 2 ^ lg) n - lo)).any fun j => Rel.Column.bitAt nul (lo + j) then
-    let (mn, mx, s, d) := nulBlock least (2 ^ lg) w n b x nul
+    let (mn, mx, s, d) := nulBlock (2 ^ lg) w n b x nul
     (mn, mx, s, mn, d)
   else
   let (mn, mx, s, _) := blockOf (2 ^ lg) w n b x
@@ -199,44 +186,33 @@ def planBlock (least : Int64) (lg w n : Nat) (patch : Bool) (x nul : ByteArray) 
 over, at any `lg` the layout admits, `6 .. 16`. `encode` is this at `Column.lgEnc`. The one writer of null and non-null
 columns: `nul` the bitmap of the null rows (a bit past it is `0`), empty for a column with none.
 
-Block `b` is `planBlock`'s base, frame `f` and width byte `d` (its residual width `d % 128`): an element `patched`
-holds — outside the frame, or a value at the null's code in a block holding a null — is patched: its residual 0, its bits in the patch list `excBlob` lays after the residuals — a null row
-takes residual 0 too, so the null is tested on the block (`Column.foRNul`) and never decoded, and every
-other is its key less `f` at `d` bits. The patch list exists where a block patches, its frames (`f - mn` a block) where
-one is not its minimum; `rust/src/enc.rs`'s `for_blk`, `nul_meta` and `pack_exc_blk` write the same bytes. The list's
-count and block offsets are `u64`, so patching is off only past `2 ^ 64` elements, which no column in memory reaches;
-the test stays because a `ByteArray`'s size has no bound in the logic, and the readers' theorems need the count to fit. -/
-def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (patch : Bool := true) (nul : ByteArray := .empty)
-    (least : Int64 := Int64.minValue) : ByteArray × ByteArray :=
+Block `b` is `planBlock`'s base, frame `f` and width byte `d` (its residual width `d % 128`): a null row takes residual 0,
+so the null is tested on the block (`Column.foRNul`) and never decoded, and so does a key `outside` the frame, which only
+`Int64.minValue` in a block holding a null is; every other row is its key less `f` at `d` bits. No block is patched.
+`rust/src/enc.rs`'s `for_blk` and `nul_meta` write the same bytes. -/
+def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (patch : Bool := true) (nul : ByteArray := .empty) :
+    ByteArray × ByteArray :=
   let w := width.toNat
   let n := x.size / w
   -- the block size once as a shift, not a `2 ^ lg` at every element
   let B := 1 <<< lg
-  let blk := planBlock least lg w n (patch && decide (n < 2 ^ 64)) x nul
+  let blk := planBlock lg w n patch x nul
   let bs := (Array.range ((n + B - 1) / B)).map blk
   -- every per-element read of a plan goes to `bs`, never `blk`: each `blk` call rereads the whole block
   let pack := (bs.foldl (init := (ByteArray.empty, 0)) fun (acc, b) (_, _, _, f, d) =>
     let lo := b * B
     (acc ++ packRes B (d % 128) fun j =>
       if lo + j < n && Rel.Column.bitAt nul (lo + j) then 0 else
-      (if lo + j < n && !patched (decide (n < 2 ^ 64)) f d (keyAt w x (lo + j)) then keyAt w x (lo + j) - f else 0).toUInt64,
+      (if lo + j < n && !outside f d (keyAt w x (lo + j)) then keyAt w x (lo + j) - f else 0).toUInt64,
       b + 1)).1
-  let exc := (Array.range n).filter fun i =>
-    !Rel.Column.bitAt nul i &&
-      patched (decide (n < 2 ^ 64)) (bs.getD (i / B) default).2.2.2.1 (bs.getD (i / B) default).2.2.2.2 (keyAt w x i)
-  let fs := bs.map fun (mn, _, _, f, _) => (f - mn).toUInt64
-  let frm := fs.any (· != 0)
-  let tail := if exc.size = 0 then ByteArray.empty else
-    excBlob (w.toUInt64 ||| if frm then 256 else 0) B w bs.size x exc
-      (if frm then fs.foldl (init := ByteArray.empty) fun acc v => Rel.Column.pushBits acc v 8 else ByteArray.empty)
-  (foRMeta lg (sumNul w) n (bs.map fun (mn, mx, s, _, d) => (mn.toUInt64, mx.toUInt64, s, d)), pack ++ tail)
+  (foRMeta lg (sumNul w) n (bs.map fun (mn, mx, s, _, d) => (mn.toUInt64, mx.toUInt64, s, d)), pack)
 
 /-- A dense payload of `width`-byte elements as its `foR` column: where every producer of a fixed-width column
 (a literal, `ofAtoms`, `blank`, a kernel's answer) enters the one encoding.
 
 The obligation is `Column.atoms t (.foR n metadata pack) = Column.atoms t (.bytes x)` — encoding is a
 choice of representation and owes nothing else, which is why the C comment on `qlean_coc_encode_i64`
-states the round trip and not the bytes. A block with no null is never patched (`planOf`), so a `u1` column built
+states the round trip and not the bytes. No block is patched, so a `u1` column built
 at width 1 (`Arr.bools`) is the bitmap `bools` lays out; a kernel's `u1` answer is 8-byte words (`kscan`), and the
 `u1` readers take both.
 
@@ -244,11 +220,11 @@ at width 1 (`Arr.bools`) is the bitmap `bools` lays out; a kernel's `u1` answer 
 those four element types, `Column.encode` below refuses everything else, and the Rust stops rather than
 answering an empty pair, which would drop a column's contents silently; an allocation that fails stops the same
 way, naming the bytes, because this type has no error to answer. `nul` is `encodeAt`'s: the bitmap of the
-null rows, empty for a column with none; `least` its `QAtomicType.least`, the default the `Int64`'s. -/
+null rows, empty for a column with none. -/
 @[extern "qlean_coc_encode"]
-def encode (width : USize) (x : @& ByteArray) (nul : @& ByteArray := .empty) (least : Int64 := Int64.minValue) : Enc :=
+def encode (width : USize) (x : @& ByteArray) (nul : @& ByteArray := .empty) : Enc :=
   -- `toNat`, not the literal `(1 : USize)`: that goes through the opaque `numBits`, where `decide +kernel` sticks
-  let p := encodeAt Rel.Column.lgEnc width x (width.toNat != 1) nul least
+  let p := encodeAt Rel.Column.lgEnc width x (width.toNat != 1) nul
   .foR p.1 p.2
 
 /-- The `u1` Frame of Reference column of the `n` booleans `p` at width 1: `encodeAt` of their 0/1 bytes, so a mixed

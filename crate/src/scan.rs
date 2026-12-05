@@ -1230,7 +1230,7 @@ mod kscan_tests {
                 // null-flagged `foR` seg with `least = 0` (u1's least key): null decodes to 0 whether non-null min is 0 or 1
                 let nf = (0..n).map(|i| (i % 5 == 4) as u64).collect::<Vec<_>>();
                 let vals: Vec<u64> = seg.iter().zip(&nf).map(|(&s, &f)| if f != 0 { 0 } else { s }).collect();
-                let sg_nul = Sink::new(n, 8).expect("test").enc().least(0).write_nul(&Blocks::dense(&bytes(&vals, 8), 8), false, &nul_map(&nf)).expect("test").expect("test");
+                let sg_nul = Sink::new(n, 8).expect("test").enc().write_nul(&Blocks::dense(&bytes(&vals, 8), 8), false, &nul_map(&nf)).expect("test").expect("test");
                 let eff_seg: Vec<u64> = seg.iter().zip(&nf).map(|(&s, &f)| if f != 0 { 0 } else { s }).collect();
                 for rev in [false, true] {
                     check1(0, rev, 6, 6, n, &eff_seg, Some(&sg_nul), &es, &[], &[]);

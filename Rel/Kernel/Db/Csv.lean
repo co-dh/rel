@@ -565,12 +565,10 @@ def csvWords (sep : UInt8) (cols : CsvCols) (b : List UInt8) : Except String (Na
     `csvWords`' parts with its count as a `foR` of 8-byte words, the in-band nullable's two parts as one encoding. -/
 def csvEncs (sep : UInt8) (cols : CsvCols) (b : List UInt8) : Except String (Nat × List (USize × Enc)) := do
   let (n, ws) ← csvWords sep cols b
-  -- each encoding's `least` is its atom's (`CsvShape.atoms`), though its words are 8 bytes wide: a `u1` part's is `0`
-  let lt := fun (t : QAtomicType) (s : CsvShape) (i : Nat) => (s.atoms t)[i]?.elim Int64.minValue QAtomicType.least
-  return (n, (cols.zip (Csv.groups cols ws)).flatMap fun ((_, s, t, _), ps) => match s, ps with
+  return (n, (cols.zip (Csv.groups cols ws)).flatMap fun ((_, s, _, _), ps) => match s, ps with
     -- the in-band nullable: its values under its flags' bitmap, one encoding
-    | .opt, [v, f] => [(v.size.toUSize, Kernel.wordsFoR v (Kernel.nulMap f) (lt t s 0))]
-    | _, ps => (ps.zipIdx.map fun (a, i) => (a.size.toUSize, Kernel.wordsFoR a .empty (lt t s i))))
+    | .opt, [v, f] => [(v.size.toUSize, Kernel.wordsFoR v (Kernel.nulMap f))]
+    | _, ps => ps.map fun a => (a.size.toUSize, Kernel.wordsFoR a))
 
 /-- Each encoding's nullability and atom (`CsvShape.atoms`), in `csvEncs`' order: only the in-band nullable's (`opt`)
     may hold the null. -/
