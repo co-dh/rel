@@ -36,6 +36,7 @@ theorem nulWords_wf {t : QAtomicType} {n : USize} (ht : t.width.isSome) :
 /-- `n` nulls of `1+t` (each `inl ()`): `n` zero words with every row flagged, written by `wordsFoR`, the kernel answer's
 writer, whose null flags `foRNuls_wordsFoR` reads back; `Opt.ofAtoms` has no such lemma for its width-`w` bytes. Only a
 type with no width (`general`) has no such column, and is refused. -/
+@[run_legacy]
 def Opt.nuls (t : QAtomicType) (n : USize) : Except String (Opt t n) :=
   if h : t.width.isSome then .ok ⟨_, nulWords_wf h⟩ else .error s!"inl: {repr t} has no width, so no flagged null column"
 
@@ -67,6 +68,7 @@ def sumNilOf {va vb : USize → Type} (bd : Option QAtomicType) (n : USize) (zl 
   | .none => do pure ⟨← tagCol n false, ← zl, ← zr⟩
 
 /-- The one-element column of an atom's default. -/
+@[run_legacy]
 def Arr.defaultRow (t : QAtomicType) : Except String (Arr t 1) :=
   if h : t ≠ .general then
     match Enc.ofAtoms t #[Eval.nullAtom t h] h with

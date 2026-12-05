@@ -46,6 +46,7 @@ abbrev El := Carrier
 abbrev Arr (t : QAtomicType) (n : USize) := {e : Enc // Enc.WF t n e ∧ Kernel.hasNul e = false}
 
 /-- The block starts a whole-column reader computes once (`Column.blockStarts`); `#[]` where the payload has no block. -/
+@[run_legacy]
 def _root_.Rel.Enc.starts : Enc → Array Nat
   | .foR md _ => Column.blockStarts md
   | _ => #[]
@@ -69,6 +70,7 @@ def mk (e : Enc) (h : Enc.WF t n e) (hN : Kernel.hasNul e = false) : Arr t n := 
 /-- Element `i`, `starts` the block starts of `x.enc` (`Enc.starts`) hoisted by a caller that reads every row, or `#[]`
     (`get`) for a single read. At an atom type it is `Enc.get`'s atom at `i` read back at the index; the
     fallback, the atom of zero bits, is unreachable under `wf`; `general` has the one point `()`. -/
+@[run_legacy]
 def getWith (starts : Array Nat) (x : Arr t n) (i : Fin n.toNat) : El t :=
   match t, x with
   | .general, _ => ()
@@ -96,6 +98,7 @@ def Holds (x : Arr t n) (i : Int64) (y : El t) : Prop := ∃ j : Fin n.toNat, In
     (`Column.u1Ok`, sound by `Verify.u1Ok_bound`), so `none` also where a `u1` block's frame or width admits a value
     of 2. No writer produces one (each takes its block's least key from the atom, `QAtomicType.least`), so `none` is
     final: no caller falls back to a per-element check. -/
+@[run_legacy]
 def _root_.Rel.Enc.wf? (t : QAtomicType) (n : USize) (e : Enc) : Option (PLift (Enc.WF t n e)) :=
   match e with
   | .foR md pk =>
@@ -112,6 +115,7 @@ def _root_.Rel.Enc.wf? (t : QAtomicType) (n : USize) (e : Enc) : Option (PLift (
 
 /-- A payload as an `Arr`, the one way in: `Enc.WF` is decided (`Enc.wf?`), never assumed; `what` names the producer
     in the error. -/
+@[run_legacy]
 def of (t : QAtomicType) (n : USize) (e : Enc) (what : String) : Except String (Arr t n) :=
   match Enc.wf? t n e with
   | some ⟨h⟩ =>
@@ -148,6 +152,7 @@ def ofArr (x : Arr t n) : Opt t n := ⟨x.1, x.2.1⟩
 
 /-- Whether row `i` is the null: tested on the block (`Column.foRNul`: flagged, unpatched, top residual), never
     decoded. Only a `foR` payload holds one. `starts` as `Arr.getWith`. -/
+@[run_legacy]
 def isNulWith (starts : Array Nat) (x : Opt t n) (i : Nat) : Bool := match x.enc with
   | .foR md pk => Column.foRNul md pk starts i
   | _ => false
@@ -157,6 +162,7 @@ def isNul (x : Opt t n) (i : Nat) : Bool := x.isNulWith #[] i
 
 /-- Row `i` as `t+1`: `none` at the null, else `Arr.get`'s element (`foROpt` read back at `t`). `starts` as
     `Arr.getWith`. -/
+@[run_legacy]
 def getWith (starts : Array Nat) (x : Opt t n) (i : Fin n.toNat) : Option (El t) :=
   if x.isNulWith starts i then none else some (match t, x with
     | .general, _ => ()
@@ -286,6 +292,7 @@ theorem Arr.get_raw_foR {m : USize} (x : Arr .i64 m) {md pk : ByteArray} (hc : x
     so the column is `foR` where it is produced (decision M), a float's stored bits included. Every type with a width
     but `u1`, whose bits `Arr.bools` lays out. A literal is packed and encoded here once; an old kernel's dense answer is
     encoded here at its exit, which goes with the old layer (W5). -/
+@[run_legacy]
 def Arr.ofBytes (t : QAtomicType) {n : USize} (b : ByteArray) (h : b.size = t.width.getD 0 * n.toNat)
     (hu : t ≠ .u1 ∧ t.width.isSome := by decide) : Arr t n :=
   Arr.mk (Kernel.Coc.encode (t.width.getD 0).toUSize b) (foRBytes_wf t hu b h)
@@ -396,6 +403,7 @@ theorem get_boolsOf {n : USize} (g : ByteArray) {j : Nat} (hj : j < n.toNat) :
   rename_i hf; simpa using hf
 
 /-- The boolean column of the `n` booleans `p`, as every boolean writer lays it out (`Coc.bools`). -/
+@[run_legacy]
 def Arr.bools (n : USize) (p : Nat → Bool) : Arr .u1 n :=
   Arr.mk (.foR (Kernel.Coc.bools n.toNat p).1 (Kernel.Coc.bools n.toNat p).2) (wf_bools p) (bools_plain n p)
 
@@ -1212,6 +1220,7 @@ open Rel.Kernel
 
 /-- A literal long column, `Coc.encode`d where it is built (`Arr.ofBytes`), its count `xs.length` proved by
     `packLongs_size`; it runs where the count fits a `USize`. -/
+@[run_legacy]
 def col (xs : List Int64) : Arr .i64 xs.length.toUSize :=
   need (xs.length < USize.size) (fun _ => s!"col: {xs.length} longs do not fit a USize")
     (fun _ => Arr.mk (Enc.blank .i64 _) (Enc.blank_WF .i64 _) (Enc.blank_plain .i64 _)) fun h =>

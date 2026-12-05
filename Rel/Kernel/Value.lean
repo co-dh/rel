@@ -1,6 +1,8 @@
 module
 
 public import Rel.Kernel.Need
+-- the run-only linter, loaded wherever `Enc` can be named
+public import Rel.Kernel.RunOnly
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

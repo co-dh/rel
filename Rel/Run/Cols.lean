@@ -76,6 +76,7 @@ theorem foROk_valid {n : USize} {e : Enc} (h : foROk n e = true) : Enc.Valid n e
 chain), which re-encodes the `n₁ + n₂` words block by block and carries each row's null flag, so a null stays a null
 in-band. Where `t` has no width, the sources do not hold `n` rows between them or a source is no `foR`/`pos` column
 of its row count (the check each kernel's reader makes), the error. -/
+@[run_legacy]
 def Opt.concat {t : QAtomicType} {n₁ n₂ : USize} (n : USize) (x : Opt t n₁) (y : Opt t n₂) :
     Except String (Opt t n) :=
   if hn : n₁.toNat + n₂.toNat = n.toNat then
@@ -94,6 +95,7 @@ def Opt.concat {t : QAtomicType} {n₁ n₂ : USize} (n : USize) (x : Opt t n₁
 
 /-- CONCAT of two columns holding no null: `Opt.concat` of them, read back as an `Arr` (the stream writes no flag,
 `streamEnc_plain`, so the `hasNul` test never fails). -/
+@[run_legacy]
 def Arr.concat {t : QAtomicType} {n₁ n₂ : USize} (n : USize) (x : Arr t n₁) (y : Arr t n₂) : Except String (Arr t n) := do
   let z ← Opt.concat n (Opt.ofArr x) (Opt.ofArr y)
   if hz : hasNul z.enc = false then pure (Arr.mk z.enc z.wf hz)

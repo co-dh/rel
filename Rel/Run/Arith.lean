@@ -149,6 +149,7 @@ def arithOvf (s : String) {t t' : QAtomicType} {n : USize} (X : Vals (.prod (.at
 
 /-- The `n` words of the `1+i64` column `e` as a plain column, a null row's word `nulWord`: `max` against the constant
     `nulWord` (`kscan .null` for the row count), a null reading `max`'s identity `nulWord`, the flags' `and` `0`. -/
+@[run_legacy]
 def fillNulCol (n : USize) (e : Enc) : Except String (Arr .i64 n) := do
   let z ← kscan .null false .i64 .i64 n none [(n, e)] [] [(.first, nulWord)]
   let r ← kscan .max false .i64 .i64 n none [(n, e), (n, z.1)]

@@ -2851,6 +2851,7 @@ def divTest {A B C : Obj} (c : Tm (.prod A C) (.prod A C)) (s : Tm B C) :
 
 /-- The column of the one word `0` of the ordered atom `t` (`wordsFoR`, a kernel's answer form): `t`'s literal zero,
     `ofBits t 0` (`zeroCol_row`). -/
+@[run_legacy]
 def zeroCol (t : QAtomicType) (h : t.ordNum.isSome) : Arr t 1 :=
   Arr.mk _ ((Rel.Verify.wordsFoR_closed #[0] (n := 1) (by simp)).2.2
     (by cases t <;> first | rfl | exact absurd h (by decide)) fun _ i hi => by

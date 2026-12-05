@@ -1303,6 +1303,7 @@ def rflTrue : Lean.Expr := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkCo
 
 /-- An atom column rebuilt from its `foR` payload as it is (`Gen.atom`), a boolean one included; a symbol, general or
     `pos` payload is not rebuilt, and says so. -/
+@[run_legacy]
 def atomE (t : Rel.QAtomicType) (n : USize) (x : Arr t n) : Except String Lean.Expr :=
   match x.enc with
   | .foR m p => do pure (g ``Gen.atom #[toExpr t, uE n, ← hexE m, ← hexE p, rflTrue])
@@ -1313,6 +1314,7 @@ def bandRfl (o : Option Rel.QAtomicType) : Lean.Expr :=
   mkApp2 (mkConst ``Eq.refl [1]) (toTypeExpr (Option Rel.QAtomicType)) (toExpr o)
 
 /-- A column rebuilt from its parts: each atom column from its payload (`atomE`), the rest by `Vals`'s shape. -/
+@[run_legacy]
 def colE : (o : Bool) → (t : Rel.QAtomicType) → (n : USize) → ColB o t n → Except String Lean.Expr
   | false, t, n, x => atomE t n x
   | true, t, n, x => match Opt.enc x with
@@ -1320,6 +1322,7 @@ def colE : (o : Bool) → (t : Rel.QAtomicType) → (n : USize) → ColB o t n �
     | _ => throw s!"a column of {n} rows in a symbol, general or pos payload cannot be rebuilt"
 
 /-- A column of ownership `o` rebuilt from its parts (the summand columns of a dense sum are `o = true`). -/
+@[run_legacy]
 def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → Except String Lean.Expr
   | o, .atom t, n, x => colE o t n x
   | o, .prod a b, n, x => do
