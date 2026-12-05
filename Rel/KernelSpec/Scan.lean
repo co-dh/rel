@@ -390,5 +390,86 @@ theorem kscan_last {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat} (ht : t.
   · cases rev <;> simp [h0]
   · cases rev <;> simp [hos, show 0 < n.toNat by omega] <;> exact ⟨_, Array.getElem?_eq_getElem (by omega), rfl⟩
 
+theorem endRows_map (g a : Array UInt64) (f : UInt64 → UInt64) : endRows g (a.map f) = (endRows g a).map f := by
+  unfold endRows
+  rw [Array.size_map]
+  apply Array.ext (by simp)
+  intro i h1 h2
+  simp only [Array.getElem_map, List.getElem_toArray]
+  have hm := List.mem_filter.1 (List.getElem_mem (by simpa using h2) : _ ∈ _)
+  simp only [List.mem_range] at hm
+  simp [Array.getElem?_eq_getElem hm.1]
+
+theorem endRows_size_le (g a : Array UInt64) : (endRows g a).size ≤ a.size := by
+  unfold endRows
+  simpa using (List.length_filter_le _ (List.range a.size))
+
+/-- **`ends` keeps the last row of each segment**: the answer of `kscan` with `ends` is the answer without it reduced to
+the rows `endRows` keeps (in fold order: reversed under `rev`) over the segment marks `g`, and the fold result is the
+same. -/
+theorem kscan_ends {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat} (ht : t.width = some w) {n : USize}
+    {seg : Option Enc} {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {r r' : Enc × Option UInt64}
+    (hs : kscanStream op es pre post = false) (hF : op.nulFold = none ∨ ∀ p ∈ es, hasNul p.2 = false)
+    (h : kscan op rev s t n seg es pre post = .ok r) (he : kscan op rev s t n seg es pre post true = .ok r') :
+    r'.2 = r.2 ∧ ∃ g, segAll n seg = .ok g ∧ ∃ m : USize,
+      m.toNat = (endRows (if rev then g.reverse else g) (if rev then (r.1.raw t n).reverse else r.1.raw t n)).size ∧
+      r'.1.raw t m = if rev then (endRows (if rev then g.reverse else g)
+        (if rev then (r.1.raw t n).reverse else r.1.raw t n)).reverse else
+        endRows (if rev then g.reverse else g) (if rev then (r.1.raw t n).reverse else r.1.raw t n) := by
+  obtain ⟨e, v⟩ := r
+  obtain ⟨e', v'⟩ := r'
+  dsimp only
+  unfold kscan at h he
+  by_cases hd : kscanRefuses op n es pre post = true
+  · simp only [hd, ↓reduceIte] at h; simp [bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+  simp only [hd, Bool.false_eq_true, if_false, bind, Except.bind, pure, Except.pure] at h he
+  split at h; · cases h
+  rename_i g hg
+  simp only [hg] at he
+  split at h; · cases h
+  rename_i cs hc
+  simp only [hc] at he
+  split at h; · cases h
+  rename_i c cs' ns
+  obtain ⟨hl, hns, ws', hm, hcs⟩ := kscanCols_lock hs hF hc
+  simp only at he
+  split at h; · cases h
+  rename_i out₀ hf
+  simp only [hf] at he
+  split at h; · cases h
+  rename_i out hp
+  simp only [hp] at he
+  split at h; · cases h
+  rename_i w' hw
+  rw [ht] at hw; cases hw
+  simp only [ht] at he
+  split at h; · cases h
+  rename_i nl hnl
+  simp only [hnl] at he
+  obtain ⟨hos, -⟩ := foldlM_kscanRow _ _ _ _ _ _ hf
+  have hps := (chainAll_ok hp).1
+  subst hns
+  simp only [if_true] at he
+  cases h; cases he
+  simp only [show (([] : List (Array UInt64)).any fun x => x.any fun x : UInt64 => x != 0) = false by simp,
+    Bool.false_eq_true, if_false]
+  have hsz : (if rev then out.reverse else out).size = n.toNat := by split <;> simp [hps, hos]
+  rw [raw_encWords t w ht n _ hsz]
+  refine ⟨trivial, g, hg, ?_⟩
+  have key : (if rev then ((if rev then out.reverse else out).map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))).reverse
+      else (if rev then out.reverse else out).map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))) =
+      out.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
+    cases rev <;> simp [Array.map_reverse]
+  rw [key, endRows_map]
+  obtain ⟨m, hm⟩ : ∃ m : USize, m.toNat = (endRows (if rev then g.reverse else g) out).size :=
+    ⟨USize.ofNat _, USize.toNat_ofNat_of_lt (by
+      have := endRows_size_le (if rev then g.reverse else g) out
+      have := n.toNat_lt_size; omega)⟩
+  refine ⟨m, by simpa using hm, ?_⟩
+  have hO : (if rev then (endRows (if rev then g.reverse else g) out).reverse
+      else endRows (if rev then g.reverse else g) out).size = m.toNat := by cases rev <;> simpa using hm.symm
+  rw [raw_encWords t w ht m _ hO]
+  cases rev <;> simp [Array.map_reverse]
+
 end Rel.Kernel
 

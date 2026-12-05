@@ -443,6 +443,21 @@ private def p2pat (n : Nat) : Array UInt64 :=
     some (v.toList.map (· + 7), (if rev then v[0]? else v.back?).map (· + 7))
     && (ev.raw .i64 (USize.ofNat n)).toList == v.toList
 
+-- `ends` (COCQ P6) keeps the last row of each segment, in fold order: `kseg` rows 1 and 3 (`103 107`), one segment from `kseg1` (`110`), reversed rows 3, 1, 0, none at `n = 0`, and a null block under `max` (the null read as the fill, so the ends `5 7`) and `min` (the null carried, so the flag kept)
+private def kseg1 : Enc := .foR (Coc.bools 4 (· == 0)).1 (Coc.bools 4 (· == 0)).2
+private def kn5 : Enc := Coc.encode 8 (Column.packIds 64 4 fun i => [5, 0, 7, 3][i]?.getD 0) (nulMap #[0, 1, 0, 0])
+private def rd (m : USize) (r : Except String (Enc × Option UInt64)) : String := match r with
+  | .ok (e, v) => s!"{(e.raw .i64 m).toList} {v} {hasNul e}"
+  | .error s => s
+#guard rd 2 (kscan .add false .i64 .i64 4 kseg kcols [] [] true) = "[103, 107] (some 107) false"
+#guard rd 1 (kscan .add false .i64 .i64 4 kseg1 kcols [] [] true) = "[110] (some 110) false"
+#guard rd 3 (kscan .add true .i64 .i64 4 kseg kcols [] [] true) = "[101, 105, 104] (some 101) false"
+#guard rd 0 (kscan .add false .i64 .i64 0 (some kseg) (ks 0 [.pos, .pos]) [] [] true) = "[] none false"
+#guard rd 4 (kscan .max false .i64 .i64 4 kseg (ks 4 [Coc.encode 8 (Column.packIds 64 4 fun _ => 0), kn5]) [] [] false) = "[5, 5, 7, 7] (some 7) false"
+#guard rd 2 (kscan .max false .i64 .i64 4 kseg (ks 4 [Coc.encode 8 (Column.packIds 64 4 fun _ => 0), kn5]) [] [] true) = "[5, 7] (some 7) false"
+#guard rd 4 (kscan .min false .i64 .i64 4 kseg (ks 4 [Coc.encode 8 (Column.packIds 64 4 fun _ => 9), kn5]) [] [] false) = "[5, 2, 7, 3] (some 3) true"
+#guard rd 2 (kscan .min false .i64 .i64 4 kseg (ks 4 [Coc.encode 8 (Column.packIds 64 4 fun _ => 9), kn5]) [] [] true) = "[2, 3] (some 3) true"
+
 end Rel.Kernel
 
 
