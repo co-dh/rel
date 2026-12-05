@@ -493,7 +493,7 @@ fn chain(c: &[(u8, u64)], v: &mut [u64]) {
     for &(op, k) in c { by_op!(op, OP => { let o = if OP == CAST { op } else { OP }; for x in v.iter_mut() { *x = op_word(o, k, *x) } }) }
 }
 
-/// Blocks summarised by P8 (`pre = [(cmp, k)]` under `.add`/`.sub` without decoding element words).
+/// Blocks summarised by P8 (`pre = [(cmp, k)]` under `.add`/`.sub`: the count of the rows that compare true).
 #[cfg(test)]
 static PRE_SUMMARY: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
@@ -621,10 +621,9 @@ impl Scan<'_> {
             (*o, c) = (a, a);
         });
     }
-    /// Block `b`'s last row from `c` where no row of it starts a segment and the folded columns' metadata give it: `+`
-    /// and `-` move the carry by the blocks' sums (`bsum`, which skips only the null, and a block holding the null
-    /// has it as its minimum), or by the count of a single-compare `pre` step (`blk_cmp` / `mask_blk` popcount),
-    /// `min` and `max` by their extremes, `first` and an empty fold leave it.
+    /// Block `b`'s last row from `c` where no row of it starts a segment and the folded columns' metadata give it
+    /// through `pre` (`blockOf_chain`): `+` and `-` move the carry by `c·bsum + d·nb` at an affine `pre`, or by the count
+    /// of a single-compare one; `min` and `max` by the images of the block's ends; `first` and an empty fold leave it.
     fn summary(&self, b: usize, nb: usize, c: u64) -> Option<u64> {
         let m = |f: &dyn Fn(u64, Coc) -> Option<u64>| self.xs.iter().try_fold(c, |a, x| f(a, x.coc(b)?));
         match self.op {
@@ -650,12 +649,19 @@ impl Scan<'_> {
                 if r.is_some() { PRE_SUMMARY.fetch_add(1, core::sync::atomic::Ordering::Relaxed); }
                 r
             }
-            // the metadata describe the stored words, not the words `pre` maps them to
-            _ if !self.pre.is_empty() => None,
-            0 | 1 => m(&|a, k| (k.meta.base[b] != i64::MIN).then(|| op_word(self.op, a, k.meta.bsum[b] as u64))),
-            // a flagged block's `[base, maxv]` bound the residual-0 null word, not the identity it is read as
-            5 => m(&|a, k| (!k.meta.nul(b)).then(|| op_word(5, a, k.meta.base[b] as u64))),
-            6 => m(&|a, k| (!k.meta.nul(b)).then(|| op_word(6, a, k.meta.maxv[b] as u64))),
+            // `bsum` skips the word `i64::MIN` (then the block's `base`), which the fold adds: such a block is folded by rows
+            0 | 1 => m(&|a, k| match self.meta_span(&k, b)?.shape {
+                Shape::Aff(c, d) if k.meta.base[b] != i64::MIN => {
+                    let sum = (c as u64).wrapping_mul(k.meta.bsum[b] as u64).wrapping_add((d as u64).wrapping_mul(nb as u64));
+                    Some(op_word(self.op, a, sum))
+                }
+                _ => None,
+            }),
+            // an envelope's ends need not be words of the block
+            5 | 6 => m(&|a, k| {
+                let s = self.meta_span(&k, b).filter(|s| s.shape != Shape::Env)?;
+                Some(op_word(self.op, a, (if self.op == 5 { s.lo } else { s.hi }) as u64))
+            }),
             18 => Some(c),
             _ => None,
         }
@@ -676,7 +682,7 @@ impl Scan<'_> {
             let next_b = if self.rev { b.checked_sub(1) } else { (b + 1 < nblk).then_some(b + 1) };
             if next_b.is_none_or(|nb_| self.seg_cls[nb_].1) { continue }
             let quiet = self.seg_cls[b].0 == SegCls::None;
-            c = match self.summary(b, nb, c).filter(|_| quiet) {
+            c = match quiet.then(|| self.summary(b, nb, c)).flatten() {
                 Some(v) => v,
                 None => { self.block(lo, c, &mut tmp[..nb]); tmp[if self.rev { 0 } else { nb - 1 }] }
             };
@@ -711,10 +717,9 @@ impl Scan<'_> {
         true
     }
     /// Block `b`'s `[base, maxv]` of `col` through `self.pre`.
-    fn col_span(&self, col: &Col, b: usize) -> Option<Span> {
-        let c = col.coc(b)?;
-        chain_span(self.pre, Span::of(c.meta.base[b], c.meta.maxv[b]))
-    }
+    fn col_span(&self, col: &Col, b: usize) -> Option<Span> { self.meta_span(&col.coc(b)?, b) }
+    /// `col_span` where the column's metadata are already in hand (`Col::coc`).
+    fn meta_span(&self, c: &Coc, b: usize) -> Option<Span> { chain_span(self.pre, Span::of(c.meta.base[b], c.meta.maxv[b])) }
     /// Block `b`'s single constant word after `self.pre`, where metadata prove every row holds it.
     fn col_konst(&self, col: &Col, b: usize) -> Option<u64> {
         // a constant block is evaluated, which also answers the ops `span` has no shape for
@@ -1147,6 +1152,22 @@ mod kscan_tests {
                     }
                 }
             }
+            // `summary` through a `pre` chain: no segment start, so at 2500 rows block 1's carry comes from its metadata
+            // (the other two blocks are the fold's ends). Every column, the ends of `i64` among them, under affine steps
+            // (the sentinel kept, an end overflowing), monotone ones, an envelope and no shape; one and two folded columns
+            let pres: [&[(u8, u64)]; 28] = [&[], &[(0, 0)], &[(0, 7)], &[(0, k(-5))], &[(0, k(i64::MAX))], &[(0, k(i64::MIN))], &[(1, 7)],
+                &[(2, 1)], &[(2, 3)], &[(2, k(-3))], &[(2, 0)], &[(2, k(i64::MAX))], &[(7, 0)], &[(8, 0)], &[(47, 7)], &[(47, k(-7))], &[(5, 0)],
+                &[(6, 0)], &[(11, 0)], &[(9, 7)], &[(48, 64)], &[(46, 0)], &[(0, k(-1000)), (2, 3), (47, 1000)], &[(7, 0), (0, 3)],
+                &[(2, 3), (0, 5)], &[(48, 64), (2, 0)], &[(9, 7), (17, 0)], &[(18, 5)]];
+            let sg = enc_bits(&zeros);
+            for op in [0u8, 1, 5, 6, 18] {
+                for pre in pres {
+                    for (i, x) in cols.iter().enumerate() {
+                        check1(op, rev, s, 6, n, &zeros, Some(&sg), &[dup(&cols[11]), dup(x)], pre, &[]);
+                        check1(op, rev, s, 6, n, &zeros, Some(&sg), &[dup(&cols[11]), dup(x), dup(&cols[(i + 1) % cols.len()])], pre, &[]);
+                    }
+                }
+            }
         }
         // one period, one sign, a clamp outside the block, a composed identity: the source's pack is the answer's
         if n > 0 && w == 8 {
@@ -1284,9 +1305,10 @@ mod kscan_tests {
             let fill = |w: &[u64], f: &[u64]| w.iter().zip(f).map(|(&w, &f)| if f != 0 { k } else { w }).collect::<Vec<_>>();
             let zero = |w: &[u64], f: &[u64]| w.iter().zip(f).map(|(&w, &f)| if f != 0 { 0 } else { w }).collect::<Vec<_>>();
             let (ea, eb) = (enc_nul(&zero(a, fa), fa), enc_nul(&zero(b, fb), fb));
-            for pre in [&[][..], &[(0u8, 3u64)][..], &[(48, 1 << 20)], &[(5, 100)], &[(8, 0)]] {
+            for pre in [&[][..], &[(0u8, 3u64)][..], &[(48, 1 << 20)], &[(5, 100)], &[(8, 0)], &[(7, 0)], &[(2, (-3i64) as u64)]] {
                 for rev in [false, true] {
-                    for sg in [vec![1u64; n], (0..n as u64).map(|i| (i % 1000 == 0 || i % 37 == 3) as u64).collect()] {
+                    // no segment start last: block 1's carry comes from its metadata where it holds no null
+                    for sg in [vec![1u64; n], (0..n as u64).map(|i| (i % 1000 == 0 || i % 37 == 3) as u64).collect(), vec![0; n]] {
                         let (wa, wb) = (fill(&chained(pre, &zero(a, fa)), fa), fill(&chained(pre, &zero(b, fb)), fb));
                         let w = rows(op, rev, &sg, &wa, &[wb]).expect("rows: min and max fail nowhere");
                         let f = rows(fo, rev, &sg, fa, &[fb.to_vec()]).expect("rows: and, or fail nowhere");
@@ -1300,13 +1322,15 @@ mod kscan_tests {
         };
         for op in [5u8, 6] {
             for (fa, fb) in [([0u64], [1u64]), ([1], [0]), ([1], [1]), ([0], [0])] { run(op, &[7], &fa, &[5], &fb) }
-            for n in [3usize, 1000, 1025, 2500] {
+            for n in [0usize, 1, 3, 1000, 1024, 1025, 2500] {
                 let small = |k: u64| (0..n as u64).map(|i| ((i * 7919 * k) % 8000).wrapping_sub(3000)).collect::<Vec<_>>();
                 let fl = |k: u64| (0..n as u64).map(|i| (i % k == 2) as u64).collect::<Vec<_>>();
                 let (none, all) = (vec![0u64; n], vec![1u64; n]);
-                // one block flagged, the others answered from metadata
-                let one: Vec<u64> = (0..n).map(|i| (i == 1030) as u64).collect();
-                for (fa, fb) in [(&none, &fl(7)), (&fl(7), &none), (&fl(7), &fl(5)), (&all, &fl(5)), (&fl(7), &all), (&none, &none), (&one, &none)] { run(op, &small(3), fa, &small(5), fb) }
+                // one block flagged, the others answered from metadata: block 1, then block 0 (block 1 unflagged in a column
+                // with nulls)
+                let at = |k: usize| (0..n).map(|i| (i == k) as u64).collect::<Vec<u64>>();
+                let (one, first) = (at(1030), at(5));
+                for (fa, fb) in [(&none, &fl(7)), (&fl(7), &none), (&fl(7), &fl(5)), (&all, &fl(5)), (&fl(7), &all), (&none, &none), (&one, &none), (&none, &one), (&none, &first)] { run(op, &small(3), fa, &small(5), fb) }
             }
         }
     }
@@ -1579,7 +1603,7 @@ mod kscan_tests {
                     assert!(PRE_SUMMARY.load(Relaxed) > before, "n {n} kv {kv}: PRE_SUMMARY did not fire");
                 }
             }
-            // 2-step pre must NOT take summary and must match rows
+            // a 2-step pre is not P8's: only its constant blocks are summarised, the others folded by rows
             for rev in [false, true] {
                 check1(0, rev, 6, 6, n, &seg0, Some(&sg0), &[(ez.borrow().to_owned(), zeros.clone()), (ep.borrow().to_owned(), pat.clone())], &[(9, 100), (17, 0)], &[]);
             }
