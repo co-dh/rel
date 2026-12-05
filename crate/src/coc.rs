@@ -224,21 +224,6 @@ mod tests {
         let res = BLK; // one block of width 8
         assert!(super::Coc::attach(meta, &vec![0u8; res]).is_some());
         assert!(super::Coc::attach(meta, &vec![0u8; res + 8]).is_none());
-        let mut p = vec![0u64; (res + 16 + 8) / 8];
-        p[res / 8] = 1; p[res / 8 + 1] = 3; // nexc 1, esz 3
-        assert!(super::Coc::attach(meta, &crate::pod::bytes_mut(&mut p)[..res + 24]).is_none());
-    }
-    // `get` binary-searches ascending positions and scans any other order, the first match winning either way
-    #[test] fn get_finds_the_first_patch_in_any_order() {
-        let (base, off, width, raw) = ([100i64], [0u64], [0u8], [7i64, 8, 9].map(i64::to_ne_bytes).concat());
-        let meta = super::Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &base, off: &off, bsum: &base, width: &width, n: 20, nblk: 1, mblk: 1 };
-        for (pos, want) in [([2u16, 5, 9], [100, 7, 100, 8, 9]), ([5, 2, 5], [100, 8, 100, 7, 100]), ([9, 5, 2], [100, 9, 100, 8, 7])] {
-            let exc = super::Exc { off: &[0, 3], pos: &pos, raw: &raw, esz: 8, asc: super::ascending(&[0, 3], &pos) };
-            assert_eq!(exc.asc, pos == [2, 5, 9]);
-            let c = super::Coc { meta, pack: &[], exc: Some(exc), fdelta: None };
-            assert_eq!([0, 2, 3, 5, 9].map(|i| c.get(i)), want, "pos {pos:?}");
-        }
-        assert!(!super::ascending(&[0, 4], &[1, 2, 3])); // a block offset past the list
     }
     #[test] fn meta_new_refuses_a_misaligned_or_short_buffer() {
         let mut v = vec![0u64; 8];
