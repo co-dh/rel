@@ -104,8 +104,8 @@ info: ok
 #eval show IO Unit from do
   let dir ← fresh "fill"
   let tg (s : Bool) : IO (Arr .u1 3) := IO.ofExcept (tagCol 3 s)
-  let l := Opt.ofArr (← longs 3 [1, 2, 3])
-  let r := Opt.ofArr (← longs 3 [7, 8, 9])
+  let l ← IO.ofExcept (Opt.ofArr (← longs 3 [1, 2, 3]))
+  let r ← IO.ofExcept (Opt.ofArr (← longs 3 [7, 8, 9]))
   let f ← IO.ofExcept (Opt.fill .i64 3)
   writeVals (A := .sum .long .long) dir "ok" (ValsB.ofGen (a := .long) (b := .long) rfl (← tg false) l f)
   writeVals (A := .sum .long .long) dir "bad" (ValsB.ofGen (a := .long) (b := .long) rfl (← tg false) l r)
