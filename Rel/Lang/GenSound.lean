@@ -1855,7 +1855,7 @@ theorem numberSlot_spec {A B : Obj} (t : Tm A B) (s : Shares) (hs : Shares.Inv s
   have np : Expand.closed t = true → ∀ r, t ≠ .prim r := fun h r e => by
     subst e; rw [closed_prim] at h; cases h
   -- a new slot: `t` pushed
-  have new : ∀ m, Expand.closed t = true →
+  have new : ∀ m : Std.HashMap Lean.Expr Nat × Expand.Lits, Expand.closed t = true →
       let s' : Shares := (s.1.push ⟨A, B, t⟩, m)
       Shares.Inv s' ∧ Shares.Ext s.1 s'.1 ∧ NOut t (.slot s.1.size t) s'.1 := fun m h => by
     have he := Shares.Ext.push s.1 ⟨A, B, t⟩
@@ -1864,14 +1864,14 @@ theorem numberSlot_spec {A B : Obj} (t : Tm A B) (s : Shares) (hs : Shares.Inv s
     rcases Array.mem_push.1 hx with hx | hx
     · exact (hs x hx).ext he
     · subst hx; exact ht.ext he
-  obtain ⟨ts, m⟩ := s
+  obtain ⟨ts, m, l⟩ := s
   simp only [Tm.numberSlot, StateT.run]
   by_cases h : Expand.closed t = true
   · simp only [h, Bool.not_true, Bool.false_eq_true, if_false]
     split
-    · exact new m h
+    · exact new (m, _) h
     · split
-      · exact new _ h
+      · exact new (_, _) h
       · split
         · split
           · rename_i hAB
@@ -1879,8 +1879,8 @@ theorem numberSlot_spec {A B : Obj} (t : Tm A B) (s : Shares) (hs : Shares.Inv s
             rename_i hk _
             refine ⟨hs, fun _ _ x => x, ⟨.slot hk (hs _ (Array.mem_of_getElem? hk)), by simp [Tm.slot, Tm.fv],
               fun _ _ _ => by simp [Tm.slot, Tm.pol], fun r e => absurd e (np h r)⟩⟩
-          · exact new m h
-        · exact new m h
+          · exact new (m, _) h
+        · exact new (m, _) h
   · simp only [h, Bool.not_false, if_true]
     exact ⟨hs, fun _ _ x => x, refl⟩
 
@@ -2134,7 +2134,7 @@ theorem Code.program_go : ∀ (ds : List Res), (∀ d ∈ ds, d.2.2.GenHyp fun _
 theorem Code.program_sound (ds : List Res) (h : ∀ d ∈ ds, d.2.2.GenHyp fun _ R => R.fv = []) :
     Sound (Code.shares (Code.program ds).2) Val.empty ∧
       ∀ d ∈ (Code.program ds).1, d.2.2.GenHyp (Code.shares (Code.program ds).2).sh.Shares := by
-  obtain ⟨i, -, o⟩ := Code.program_go ds h (#[], {}) fun _ h => nomatch h
+  obtain ⟨i, -, o⟩ := Code.program_go ds h (#[], {}, {}) fun _ h => nomatch h
   have hs := Code.shares_sound _ i
   exact ⟨hs.1, fun d hd => Tm.GenHyp.mono hs.2 (o d hd)⟩
 

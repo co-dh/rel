@@ -1299,27 +1299,41 @@ def natE (b : ByteArray) : Lean.Expr :=
 /-- `rfl : true = true`, the proof `Gen.atom`, `opt` and `optV` take that a type has a width (`t.width.isSome = true`). -/
 def rflTrue : Lean.Expr := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
 
+/-- The texts written so far, each by its bytes: a program's terms hold one column at many leaves, and `natE` of a
+    10⁵-row column costs 20 ms. -/
+abbrev Lits := Std.HashMap ByteArray Lean.Expr
+
+/-- Building a term as an `Expr`, its column texts shared (`Lits`). -/
+abbrev LitM := StateT Lits (Except String)
+
+/-- `natE b`, computed once per `Lits`. -/
+def litE (b : ByteArray) : LitM Lean.Expr := do
+  if let some e := (← get)[b]? then return e
+  let e := natE b
+  modify (·.insert b e)
+  return e
+
 /-- An atom column rebuilt from its words (`Enc.words`, read back by `Gen.atom`), a boolean one included. -/
-def atomE (t : Rel.QAtomicType) (n : USize) (x : Arr t n) : Except String Lean.Expr := do
-  pure (g ``Gen.atom #[toExpr t, uE n, natE (x.enc.words n), rflTrue])
+def atomE (t : Rel.QAtomicType) (n : USize) (x : Arr t n) : LitM Lean.Expr := do
+  pure (g ``Gen.atom #[toExpr t, uE n, ← litE (x.enc.words n), rflTrue])
 
 /-- A nullable column's words (`Enc.words`) and its null rows (`nulMask`) as the bitmap `packOf` packs, the two
     texts `Gen.opt` reads back. -/
-def optE {t : Rel.QAtomicType} {n : USize} (x : Opt t n) : Except String (Lean.Expr × Lean.Expr) := do
+def optE {t : Rel.QAtomicType} {n : USize} (x : Opt t n) : LitM (Lean.Expr × Lean.Expr) := do
   let fl := Arr.rowsImpl (← x.nulMask)
-  pure (natE (x.enc.words n), natE (Kernel.packOf n.toNat fun i => fl[i]?.getD false))
+  pure (← litE (x.enc.words n), ← litE (Kernel.packOf n.toNat fun i => fl[i]?.getD false))
 
 /-- `rfl : Obj.band A B = o`, the proof `Gen.optV`/`Gen.sumV` take. -/
 def bandRfl (o : Option Rel.QAtomicType) : Lean.Expr :=
   mkApp2 (mkConst ``Eq.refl [1]) (toTypeExpr (Option Rel.QAtomicType)) (toExpr o)
 
 /-- A column rebuilt from its parts: an owned one by `atomE`, a nullable one by `optE` and `Gen.opt`. -/
-def colE : (o : Bool) → (t : Rel.QAtomicType) → (n : USize) → ColB o t n → Except String Lean.Expr
+def colE : (o : Bool) → (t : Rel.QAtomicType) → (n : USize) → ColB o t n → LitM Lean.Expr
   | false, t, n, x => atomE t n x
   | true, t, n, x => do let (ws, nl) ← optE x; pure (g ``Gen.opt #[toExpr t, uE n, ws, nl, rflTrue])
 
 /-- A column of ownership `o` rebuilt from its parts (the summand columns of a dense sum are `o = true`). -/
-def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → Except String Lean.Expr
+def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → LitM Lean.Expr
   | o, .atom t, n, x => colE o t n x
   | o, .prod a b, n, x => do
     pure (g ``Gen.pairV #[toExpr o, oE a, oE b, uE n, ← valsE o a n x.1, ← valsE o b n x.2])
@@ -1340,7 +1354,7 @@ def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → Except 
   | o, .nonEmpty b, n, ⟨m, lo, hi, p⟩ => do
     pure (g ``Gen.nonEmptyV #[toExpr o, oE b, uE n, uE m, ← colE o .i64 n lo, ← colE o .i64 n hi, ← valsE false b m p])
 
-def relE {A B : Obj} (R : Tab A B) : Except String Lean.Expr := do
+def relE {A B : Obj} (R : Tab A B) : LitM Lean.Expr := do
   pure (g ``Gen.relV #[oE A, oE B, uE R.n, ← valsE false A R.n R.key, ← valsE false B R.n R.val])
 
 /-- `x` and `y` are the same columns: of one object and one length, column by column the same elements (`ColB.eqK`). -/
