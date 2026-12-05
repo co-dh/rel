@@ -67,8 +67,7 @@ def noNul (what : String) (m : USize) (e : Enc) : Except String Unit :=
 where `Column.bitAt nul i` (its word then unread); empty, the default, for a column with none. `least` is the column's
 `QAtomicType.least` (`Coc.lowKey`), the `Int64`'s by default. -/
 @[reducible] def wordsFoR (ws : Array UInt64) (nul : ByteArray := .empty) (least : Int64 := Int64.minValue) : Enc :=
-  -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`;
-  -- the extern, not its body: the body's width search is quadratic in a block and costs minutes on a wide column
+  -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
   Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul least
 
 /-- The flag words `ns` (`foRNuls`' form) as `wordsFoR`'s null bitmap, one bit a row, set where the flag is not `0`:
