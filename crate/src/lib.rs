@@ -104,7 +104,6 @@ mod key;
 /// cbindgen:ignore
 mod kwin;
 /// cbindgen:ignore
-mod layout;
 /// cbindgen:ignore
 mod own;
 /// cbindgen:ignore
