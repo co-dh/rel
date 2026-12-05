@@ -178,6 +178,37 @@ theorem Vals.unlift_row {w : String} {A : Obj} {n : USize} (x : ValsB true A n) 
   | .sum _ _ => simp only [Vals.unlift, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
   | .one => rfl
 
+/-- **`Vals.lift` takes `Vals.unlift`'s answer back to `x`** (`Opt.ofArr_toArr` per atom column). -/
+theorem Vals.unlift_lift {w w' : String} {A : Obj} {n : USize} (x : ValsB true A n) (u : Vals A n)
+    (z : ValsB true A n) (h : Vals.unlift w x = .ok u) (hz : Vals.lift w' u = .ok z) : z = x := by
+  match A with
+  | .atom _ => simp only [Vals.unlift] at h; simp only [Vals.lift] at hz; exact Opt.ofArr_toArr h hz
+  | .one => rfl
+  | .sum _ _ =>
+    simp only [Vals.unlift, pure, Except.pure, Except.ok.injEq] at h
+    simp only [Vals.lift, pure, Except.pure, Except.ok.injEq] at hz
+    exact hz.symm.trans h.symm
+  | .prod a b =>
+    simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i p hp; split at h; · cases h
+    rename_i q hq; cases h
+    simp only [Vals.lift, bind, Except.bind, pure, Except.pure] at hz
+    split at hz; · cases hz
+    rename_i p' hp'; split at hz; · cases hz
+    rename_i q' hq'; cases hz
+    exact Prod.ext (Vals.unlift_lift (A := a) _ _ _ hp hp') (Vals.unlift_lift (A := b) _ _ _ hq hq')
+  | .arr _ | .set _ | .nonEmpty _ | .fix _ =>
+    simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i a ha; split at h; · cases h
+    rename_i c hc; cases h
+    simp only [Vals.lift, bind, Except.bind, pure, Except.pure] at hz
+    split at hz; · cases hz
+    rename_i a' ha'; split at hz; · cases hz
+    rename_i c' hc'; cases hz
+    rw [Opt.ofArr_toArr ha ha', Opt.ofArr_toArr hc hc']
+
 /-- **What `Vals.unlift` answers from a column owning every row is `Vals.WF`**. -/
 theorem Vals.wf_of_unlift {w : String} {A : Obj} {n : USize} (x : ValsB true A n) (u : Vals A n)
     (h : Vals.unlift w x = .ok u) (hx : ValsB.WFOn x fun _ => True) : Vals.WF u := by
