@@ -12,8 +12,8 @@ namespace Rel
 
 /-- `Enc.WF` decided on the encoding, never per element: at `foR` its `u1` clause is read off the blocks
     (`Column.u1Ok`, sound by `Verify.u1Ok_bound`), so `none` also where a `u1` block's frame or width admits a value
-    of 2. No writer produces one (each takes its block's least key from the atom, `QAtomicType.least`), so `none` is
-    final: no caller falls back to a per-element check. -/
+    of 2, a flagged block of base -1 being read per row. No writer produces one, so `none` is final: no caller falls
+    back to a per-element check. -/
 def Enc.wf? (t : QAtomicType) (n : USize) (e : Enc) : Option (PLift (Enc.WF t n e)) :=
   match e with
   | .foR md pk =>

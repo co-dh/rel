@@ -46,9 +46,8 @@ def width : QAtomicType → Option Nat
   | i64 | f64 | datetime | sym => some 8
   | general => none
 
-/-- The least key of an element of the atom `t`, as the encoder reads a word (`Coc.keyAt`): the key a nullable block's
-base cannot go below by one (`Coc.lowKey`). A one-byte atom is q's unsigned pair, so `0`, at any word width it is held
-in; a wider one is its width's least, and `general`, whose elements are boxed, the `Int64` least. -/
+/-- A lower bound of the keys of the atom `t`'s elements (`least_le_bitsOf`): only the atoms at `Int64.minValue` can
+hold the key a nullable column reads as null. A one-byte atom is q's unsigned pair, so `0`. -/
 def least : QAtomicType → Int64
   | u1 | u8 | char | i8 => 0
   | i16 => -0x8000
@@ -387,7 +386,7 @@ theorem ones_eq (d : Nat) : ones d = (2 ^ d - 1).toUInt64 := by
 
 /-- Whether element `i` is the null of a nullable column (`1+atom`), tested on the encoding and never decoded: its
 block is flagged (`nulAt`), no patch holds it (`foRExc`), and its residual is 0 whatever the width: a flagged block's
-base is its least value less one, so no value's residual is 0 (`Coc.nulBlock`).
+base is its least value less one, so no value's residual is 0 (`Coc.nulBlock`); `Int64.minValue` is no value there.
 `starts` as in `foRBits`; the Rust test is `rust/src/cocops.rs`'s `in_band_null_is_the_flagged_residual_zero`. -/
 def foRNul (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : Bool :=
   let b := i / blk metadata
@@ -846,7 +845,7 @@ def bitsOf : QAtom → UInt64
 
 /-- **`QAtomicType.least` bounds every value a column of that type holds**: a column of atom type `t` holds the atoms of
 type `t`, each as its `bitsOf` word (what `wordsFoR` is given), whose key is that word read as an `Int64`; none is below
-`t.least`, the base a nullable block cannot go under (`Coc.lowKey`), so the encoder's `hle` is this at each non-null row.
+`t.least`, so a narrow atom's column never holds `Int64.minValue`, which a nullable block reads as null.
 `general` has no atom, so none to bound. -/
 theorem least_le_bitsOf (a : QAtom) : a.type.least.toInt ≤ (bitsOf a).toInt64.toInt := by
   have pos (v : UInt64) (h : v.toNat < 2 ^ 63) : 0 ≤ v.toInt64.toInt := by

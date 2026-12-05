@@ -107,15 +107,21 @@ example : encN [3, 0, 4, 6, 0] [1, 4] = (md 2 6 13 5 131, [129, 8] ++ List.repli
 example : readN [3, 0, 4, 6, 0] [1, 4] = [some 3, none, some 4, some 6, none] := by decide +kernel
 #guard readN [3, 0, 4, 6, 0] [1, 4] == [some 3, none, some 4, some 6, none]
 
--- `Int64.min`, `Int64.max` and a null in one block: the range is all `2 ^ 64` keys, width 64, and the base cannot go
--- below `Int64.min`, so its row sits at residual 0, the null's code: it is patched and reads as itself.
--- The Lean body runs at the least block the layout admits, `2 ^ 6`: the kernel walks the pack from byte 0 on every
--- byte a reader takes, and the patch list sits after the block's `2 ^ lg * 8` residual bytes, 8192 at `lgEnc`
--- (45 s, 16.7 GB) and 512 at 6; the answer is the same rows, which is all `lg` cannot change.
-example : readN [0x8000000000000000, 0x7fffffffffffffff, 0] [2] (fun x n => Coc.encodeAt 6 (u 8) x true n) =
-    [some 0x8000000000000000, some 0x7fffffffffffffff, none] := by decide +kernel
-#guard readN [0x8000000000000000, 0x7fffffffffffffff, 0] [2] ==
-    [some 0x8000000000000000, some 0x7fffffffffffffff, none]
+-- `Int64.min` in a block holding a null reads as null: it is no value of the block, residual 0
+example : readN [0x8000000000000000, 0x7fffffffffffffff, 0] [2] = [none, some 0x7fffffffffffffff, none] := by
+  decide +kernel
+#guard readN [0x8000000000000000, 0x7fffffffffffffff, 0] [2] == [none, some 0x7fffffffffffffff, none]
+example : readN [0x8000000000000000, 5, 0] [2] = [none, some 5, none] := by decide +kernel
+#guard readN [0x8000000000000000, 5, 0] [2] == [none, some 5, none]
+
+-- the same at width 64 (values `-2 ^ 62` and `2 ^ 62`), where the least key's distance from the base fits the width.
+-- The Lean body runs at the least block the layout admits, `2 ^ 6`: the kernel walks the pack from byte 0 on every byte
+-- a reader takes, 8192 bytes a block at `lgEnc` and 512 at 6; the answer is the same rows.
+example : readN [0x8000000000000000, 0xc000000000000000, 0x4000000000000000, 0] [3]
+    (fun x n => Coc.encodeAt 6 (u 8) x true n) = [none, some 0xc000000000000000, some 0x4000000000000000, none] := by
+  decide +kernel
+#guard readN [0x8000000000000000, 0xc000000000000000, 0x4000000000000000, 0] [3] ==
+    [none, some 0xc000000000000000, some 0x4000000000000000, none]
 
 -- every row null: width 0, flagged (128), no residual bytes
 example : encN [0, 0] [0, 1] = (md 0 0 0 2 128, []) := by decide +kernel
@@ -123,23 +129,22 @@ example : encN [0, 0] [0, 1] = (md 0 0 0 2 128, []) := by decide +kernel
 
 /-- A `u1` column `xs` (bytes, `0` or `1`) with nulls at `ns`: its width at block 0, `Column.u1Ok`, and its rows read back. -/
 def readU (xs : List UInt8) (ns : List Nat) : Nat × Bool × List (Option UInt64) :=
-  let r := mp (Coc.encode (u 1) ⟨xs.toArray⟩ (Column.packIds 1 xs.length fun i => (ns.contains i).toNat) QAtomicType.u1.least)
+  let r := mp (Coc.encode (u 1) ⟨xs.toArray⟩ (Column.packIds 1 xs.length fun i => (ns.contains i).toNat))
   (Column.widthAt r.1 0, Column.u1Ok r.1 r.2, (List.range xs.length).map (Column.foROpt r.1 r.2 #[]))
 
-/-- The same `u1` column as `readU` held as 8-byte words, the form the CSV reader writes (`wordsFoR`): the least key is
-the atom's, `QAtomicType.least`, not the byte width's. -/
+/-- The same `u1` column as `readU` held as 8-byte words, the form the CSV reader writes (`wordsFoR`). -/
 def readW (xs : List UInt64) (ns : List Nat) : Nat × Bool × List (Option UInt64) :=
-  let r := mp (Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat) QAtomicType.u1.least)
+  let r := mp (Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat))
   (Column.widthAt r.1 0, Column.u1Ok r.1 r.2, (List.range xs.length).map (Column.foROpt r.1 r.2 #[]))
 
--- `0 1 null 0`: one byte's least is 0 (`lowKey`), so the base is 0, not -1: null residual 0, `1` residual 1, both `0`s
--- patched; width 1, so `u1Ok` holds and the block round-trips
-example : readU [0, 1, 0, 0] [2] = (1, true, [some 0, some 1, none, some 0]) := by decide +kernel
-#guard readU [0, 1, 0, 0] [2] == (1, true, [some 0, some 1, none, some 0])
+-- `0 1 null 0`: base -1, residuals 1 2 0 1, width 2; `u1Ok` reads the rows of such a block and holds
+example : readU [0, 1, 0, 0] [2] = (2, true, [some 0, some 1, none, some 0]) := by decide +kernel
+#guard readU [0, 1, 0, 0] [2] == (2, true, [some 0, some 1, none, some 0])
 
--- `0 1 null 0` as 8-byte words: still base 0, width 1, `u1Ok` true (the width 2 of base -1 was what `Enc.wf?` refused)
-example : readW [0, 1, 0, 0] [2] = (1, true, [some 0, some 1, none, some 0]) := by decide +kernel
-#guard readW [0, 1, 0, 0] [2] == (1, true, [some 0, some 1, none, some 0])
+-- the same as 8-byte words; a `2` among them is residual 3, which `u1Ok` refuses
+example : readW [0, 1, 0, 0] [2] = (2, true, [some 0, some 1, none, some 0]) := by decide +kernel
+#guard readW [0, 1, 0, 0] [2] == (2, true, [some 0, some 1, none, some 0])
+#guard readW [0, 2, 0] [2] == (2, false, [some 0, some 2, none])
 
 -- no null: the unpatched column, here the same bytes as `encode`'s
 example : encN [11, 7, 12, 7] [] = enc [11, 7, 12, 7] := by decide +kernel
@@ -220,7 +225,7 @@ def blockSum (metadata pack : ByteArray) (starts : Array Nat) (b : Nat) : UInt64
 def sumN (xs : List UInt64) (ns : List Nat) : UInt64 × UInt64 :=
   let nul := Column.packIds 1 xs.length fun i => (ns.contains i).toNat
   let r := mp (Coc.encode (u 8) (dense xs) nul)
-  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock Int64.minValue (2 ^ Column.lgEnc) 8 xs.length 0 (dense xs) nul).2.2.1)
+  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock (2 ^ Column.lgEnc)8 xs.length 0 (dense xs) nul).2.2.1)
 example : sumN [100, 0, 105] [1] = (205, 205) := by decide +kernel
 #guard sumN [100, 0, 105] [1] == (205, 205)
 
