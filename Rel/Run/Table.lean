@@ -598,7 +598,7 @@ def checkSyms {A : Obj} {n : USize} (dir p : String) (D : Dict) (x : Vals A n) :
   let E ← D.dom
   for (q, c) in cols A x p do
     if let .inr ⟨.sym, k, y⟩ := c then
-      let _ ← unenum (file dir q) E (← frame (B := .atom .sym) (← Arr.of .sym k y.enc (file dir q)))
+      let _ ← unenum (file dir q) E (← frame (B := .atom .sym) (← y.toArr (file dir q)))
 
 /-- The converse of `writeSym`: the ids at `p`, refused unless each has a text in `D` (`checkSyms`). -/
 def readSym (D : Dict) (dir p : String) : IO ((n : USize) × Arr .sym n) := do
@@ -689,17 +689,6 @@ def Part.ofRead : (ts : List (Bool × QAtomicType)) → (es : List (USize × Enc
   | (false, t) :: ts, (n, e) :: es, h => ⟨false, t, n, Arr.mk e h.1.1 (h.1.2 rfl)⟩ :: ofRead ts es h.2
   | (true, t) :: ts, (n, e) :: es, h => ⟨true, t, n, Opt.mk e h.1.1⟩ :: ofRead ts es h.2
   | _, _, _ => []
-
-/-- The first part of `es` as a nullable column of type `t`, its blocks checked by `Enc.wf?` (the whole check: a writer
-    takes the block's least key from the atom, `QAtomicType.least`, so a part it refuses is malformed, never decoded
-    element by element to find out); its count, and the parts left over. -/
-@[run_legacy]
-def encOpt (path : String) (t : QAtomicType) : List (USize × Enc) →
-    Except String ((n : USize) × Opt t n × List (USize × Enc))
-  | (k, e) :: es => match Enc.wf? t k e with
-    | some ⟨h⟩ => pure ⟨k, Opt.mk e h, es⟩
-    | none => .error s!"{path}: a {repr t} column part of {k} rows whose blocks are not well-formed (`Enc.wf?` refuses it)"
-  | [] => .error s!"{path}: no column part left for a {repr t} column"
 
 /-- The first part of `es` as an atom column of type `t` at ownership `o` (`ColB`: `Arr` where every row is owned, `Opt`
     where a row may be the in-band null), as the part's type says, never decided again: a part of no null serves an `Opt`

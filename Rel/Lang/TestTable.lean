@@ -17,7 +17,10 @@ def fresh (d : String) : IO String := do
 
 /-- The `i64` column of `xs`, encoded as the kernels encode their answers (`wordsFoR`). -/
 def longs (n : USize) (xs : List Int64) : IO (Vals .long n) :=
-  IO.ofExcept (Arr.of .i64 n (wordsFoR (xs.map Int64.toUInt64).toArray) "literal")
+  let ws := (xs.map Int64.toUInt64).toArray
+  if hn : n.toNat = ws.size then
+    pure (Arr.mk (wordsFoR ws) ((Verify.wordsFoR_closed ws hn).2.2 rfl (fun h => nomatch h)) (Verify.hasNul_wordsFoR ws))
+  else throw (IO.userError s!"literal: {ws.size} values for {n} rows")
 
 /-- The names in the directory `dir`, sorted. -/
 def names (dir : String) : IO (List String) :=
@@ -367,13 +370,16 @@ info: ([(0, 1), (1, 0), (2, 2)], "asc: 1 of 1 ids are past the dictionary of 3 t
 #eval show IO _ from do
   let (D, I) ← IO.ofExcept (intern "t" (← IO.ofExcept Dict.empty) (← strs ["b", "a", "c"]))
   let up ← IO.ofExcept (symAsc D ⟨3, I, I⟩)
-  let bad : Arr .sym 1 ← IO.ofExcept (Arr.of .sym 1 (wordsFoR #[7]) "literal")
+  let bad : Arr .sym 1 := Arr.mk (wordsFoR #[7])
+    ((Verify.wordsFoR_closed #[7] (n := 1) (by simp)).2.2 rfl (fun h => nomatch h)) (Verify.hasNul_wordsFoR _)
   return (up.toList.map fun (j, a) => (j.toNatClampNeg, a.toNat),
     match symRanked "asc" D bad with | .error e => e | .ok _ => "accepted")
 
 /-- A `u1` column as a file holds it: `bs`, one byte each, encoded by the one writer `Coc.encode`. -/
-def u1Of (bs : List UInt8) : Except String (Arr .u1 bs.length.toUSize) :=
-  Arr.of .u1 _ (Coc.encode 1 ⟨bs.toArray⟩) "u1 file"
+def u1Of (bs : List UInt8) : Except String (Arr .u1 bs.length.toUSize) := do
+  let e := Coc.encode 1 ⟨bs.toArray⟩
+  let ⟨h⟩ ← Db.Csv.typed? 0 [(false, .u1)] [(_, e)]
+  pure (Arr.mk e h.1.1 (h.1.2 rfl))
 -- `Column.u1Ok` on the blocks: `0`/`1` values are accepted, a value 2 widens its block and is rejected
 #guard ((u1Of [0, 1, 1, 0, 1]).toOption.map Arr.toList) == some [false, true, true, false, true]
 #guard ((u1Of [1, 1, 1]).toOption.map Arr.toList) == some [true, true, true]
