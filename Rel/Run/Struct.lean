@@ -83,7 +83,7 @@ def Vals.none : (A : Obj) → Except String (Vals A 0)
   | .set b => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Vals.none b⟩
   | .nonEmpty b => do
     let f ← Vals.defaultRow b
-    unless ValsB.cellsOk f do throw "non-empty list: malformed default payload"
+    ValsB.cellsOkK f
     -- one `z` for `lo` and `hi`: two equal final binds lose an `inc` in Lean 4.28 (see `Vals.rank`), and the column
     -- held twice at RC 1 is freed under the kernel reading it
     let z ← Arr.zeros .i64 0
@@ -111,7 +111,7 @@ def Vals.zeros : (A : Obj) → (n : USize) → Except String (ValsB true A n)
   | .set b, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Vals.none b⟩
   | .nonEmpty b, n => do
     let f ← Vals.defaultRow b
-    unless ValsB.cellsOk f do throw "non-empty list: malformed default payload"
+    ValsB.cellsOkK f
     -- one `z` for `lo` and `hi`, as in `Vals.none`
     let z ← Opt.fill .i64 n
     pure ⟨1, z, z, f⟩

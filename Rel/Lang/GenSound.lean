@@ -68,13 +68,14 @@ theorem GenK.zero_wf {A B : Obj} : (GenK.zero A B).Wf := GenK.tab_wf fun _ h => 
 /-- A fixed point's round `GenK.const` of a `WF` table is `Wf`. -/
 theorem GenK.const_wf {A B : Obj} {X : Tab A B} (h : X.WF) : (GenK.const A B (.ok X)).Wf := h
 
-/-- A literal is `Wf` where its flag says its cells passed (`Tm.gen` sets it by `ValsB.cellsOk`). -/
-theorem GenK.val_wf {A B : Obj} {R : Tab A B × Bool} (h : R.2 = true → R.1.WF) : (GenK.val A B R).Wf := by
+/-- A literal is `Wf` where its cell check passed (`Tm.gen` runs `ValsB.cellsOkK`). -/
+theorem GenK.val_wf {A B : Obj} {R : Tab A B × Except String Unit} (h : R.2 = .ok () → R.1.WF) :
+    (GenK.val A B R).Wf := by
   unfold GenK.val GenK.const; split
   · exact GenK.tab_wf fun _ ht => Tab.canon_wf ht (h ‹_›)
   · trivial
 
-theorem GenK.uni_wf {A : Obj} {m : USize} {U : Vals A m × Bool} (h : U.2 = true → Vals.WF U.1) :
+theorem GenK.uni_wf {A : Obj} {m : USize} {U : Vals A m × Except String Unit} (h : U.2 = .ok () → Vals.WF U.1) :
     (GenK.uni A m U).Wf := by
   unfold GenK.uni GenK.const; split
   · exact GenK.tab_wf fun _ ht => Tab.idU_wf ht (h ‹_›)
@@ -1592,8 +1593,9 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
   all_goals have w := fun {C D : Obj} (s : Tm C D) (h : s.size ≤ n) => c s h η hη
   case val =>
     refine GenK.val_wf fun h => ?_
-    simp only [Bool.and_eq_true] at h; exact ⟨Vals.cellsOk_wf h.1, Vals.cellsOk_wf h.2⟩
-  case uni => exact GenK.uni_wf Vals.cellsOk_wf
+    simp only [Bind.bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨_, h₁, h₂⟩ := h
+    exact ⟨Vals.cellsOk_wf (ValsB.cellsOkK_ok h₁), Vals.cellsOk_wf (ValsB.cellsOkK_ok h₂)⟩
+  case uni => exact GenK.uni_wf fun h => Vals.cellsOk_wf (ValsB.cellsOkK_ok h)
   case zero => exact GenK.zero_wf
   case id => exact GenK.id_wf
   case top => exact GenK.top_wf (w _ (by omega))
@@ -1681,8 +1683,11 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
   all_goals refine ⟨fun η ρ hl hs => ?_, fun η ρ xs ss ds _ _ _ _ => by unfold Tm.argGen; exact herr _ _⟩
   case alpha F h => subst h; simp only [Tm.gen, Tm.den]; exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.alpha_holds h hX
   all_goals simp only [Tm.GenHyp] at hl <;> simp only [Tm.gen, Tm.den]
-  case val R => exact GenK.val_sound _ fun h => by simp only [Bool.and_eq_true] at h; exact ⟨Vals.cellsOk_wf h.1, Vals.cellsOk_wf h.2⟩
-  case uni U => exact GenK.uni_sound _ Vals.cellsOk_wf
+  case val R =>
+    refine GenK.val_sound _ fun h => ?_
+    simp only [Bind.bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨_, h₁, h₂⟩ := h
+    exact ⟨Vals.cellsOk_wf (ValsB.cellsOkK_ok h₁), Vals.cellsOk_wf (ValsB.cellsOkK_ok h₂)⟩
+  case uni U => exact GenK.uni_sound _ fun h => Vals.cellsOk_wf (ValsB.cellsOkK_ok h)
   case zero => exact GenK.zero_sound
   case id => exact GenK.id_sound
   case top V ih => exact GenK.top_sound (code_of ((ih (by omega)).1 η ρ hl hs)) (code_wf (gen_wf V η hs.2))
