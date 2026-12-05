@@ -143,6 +143,60 @@ theorem raw_cut {t : QAtomicType} {w : Nat} (ht : t.width = some w) {m : USize} 
       Option.some.injEq]
     exact (mod_i64 _).symm
 
+/-- A non-null row of an `Opt` is no word `2^63` read at `t`: what a stream asks of that row (`kscan_stream_get`). The
+fact inside `Opt.stream_noMin` (`Run/Cols.lean`), which exports it only for the whole stream. -/
+theorem Opt.cut_ne_min {t : QAtomicType} {m : USize} (z : Opt t m) {k : Nat} (hk : k < m.toNat)
+    (hf : (foRNuls m z.enc)[k]?.getD 0 = 0) : cutBit t ((raw t m z.enc)[k]?.getD 0) ≠ 0x8000000000000000 := by
+  intro hc
+  have hs : k < (foRNuls m z.enc).size := by rw [foRNuls_size]; exact hk
+  rw [Array.getElem?_eq_getElem hs, Option.getD_some] at hf
+  unfold cutBit at hc
+  split at hc
+  · have := congrArg UInt64.toNat hc
+    simp at this; omega
+  · exact z.noMin k hk (by rw [Array.getElem?_eq_getElem hs, hf]) (raw_minWord hc)
+
+/-- A stream of two columns with no null has no flag: the writer then takes any word (`kscan_stream_get`'s right side). -/
+theorem Arr.streamNul_plain {t : QAtomicType} {n₁ n₂ : USize} (x : Arr t n₁) (y : Arr t n₂) :
+    (streamNul [(n₁, x.enc), (n₂, y.enc)]).any (· != 0) = false := by
+  have all : ∀ {m : USize} (z : Arr t m), ∀ v ∈ foRNuls m z.enc, v = 0 := fun {m} z v hv => by
+    obtain ⟨i, hi, rfl⟩ := Array.getElem_of_mem hv
+    have := foRNuls_plain z.wf z.plain (show i < m.toNat by rwa [foRNuls_size] at hi)
+    rw [Array.getElem?_eq_getElem hi] at this
+    exact Option.some.inj this
+  rw [Array.any_eq_false']
+  intro v hv
+  simp only [streamNul, List.foldl_cons, List.foldl_nil, Array.empty_append, Array.mem_append] at hv
+  rcases hv with h | h
+  · rw [all x v h]; decide
+  · rw [all y v h]; decide
+
+/-- The writer's per-row premise (`foRNuls_wordsFoR`) at row `k` of source `j`, from that row's (`kscan_stream_get`'s). -/
+theorem stream_writer_hm {t : QAtomicType} {n : USize} {es : List (USize × Enc)} (hwid : t.width.isSome)
+    (hW : ∀ p ∈ es, Enc.WF t p.1 p.2) (hn : (es.map (·.1.toNat)).sum = n.toNat) {j k : Nat} (hj : j < es.length)
+    (hk : k < es[j].1.toNat) {i : Nat} (hi : i = ((es.take j).map (·.1.toNat)).sum + k) (hlt : i < n.toNat)
+    (hm : (foRNuls es[j].1 es[j].2)[k]?.getD 0 = 0 →
+      cutBit t ((es[j].2.raw t es[j].1)[k]?.getD 0) ≠ 0x8000000000000000 ∨ (streamNul es).any (· != 0) = false)
+    (hi' : i < ((streamRaw t es).map (cutBit t)).size)
+    (hb : Column.bitAt (if (streamNul es).any (· != 0) then nulMap (streamNul es) else .empty) i = false) :
+    ((streamRaw t es).map (cutBit t))[i] ≠ 0x8000000000000000 ∨ ∀ l < ((streamRaw t es).map (cutBit t)).size,
+      Column.bitAt (if (streamNul es).any (· != 0) then nulMap (streamNul es) else .empty) l = false := by
+  subst hi
+  have hnn : ((es.take j).map (·.1.toNat)).sum + k < (streamNul es).size := by rw [streamNul_size, hn]; exact hlt
+  have e1 : (streamNul es)[((es.take j).map (·.1.toNat)).sum + k]? = (foRNuls es[j].1 es[j].2)[k]? := by
+    rw [streamNul_eq]; exact joined_get (fun p => foRNuls p.1 p.2) (fun p _ => foRNuls_size _ _) hj hk
+  have e2 : (streamRaw t es)[((es.take j).map (·.1.toNat)).sum + k]? = (raw t es[j].1 es[j].2)[k]? := by
+    unfold streamRaw
+    exact joined_get (fun p => p.2.raw t p.1) (fun p hp => raw_size_wf hwid (hW p hp)) hj hk
+  rw [bitAt_stream hnn, e1] at hb
+  rcases hm (by simpa using hb) with h | h
+  · left
+    have hS : ((es.take j).map (·.1.toNat)).sum + k < (streamRaw t es).size := by simpa using hi'
+    rw [Array.getElem?_eq_getElem hS] at e2
+    rw [Array.getElem_map]
+    rwa [← e2, Option.getD_some] at h
+  · exact .inr fun l _ => by simp [h, bitAt_empty]
+
 /-- **A stream's answer reads each source's rows, null included**, as `Opt.get_eq_of_raw` asks: row `S + k` of the answer
 `z` (`streamEnc`), `S` the rows of the sources before source `j`, is row `k` of that source `src`. The flags are
 `kscan_stream_get`'s (`foRNuls_wordsFoR`, `bitAt_stream`, `joined_get`), the words `raw_cut` and `atomOfBits_mod`
@@ -150,7 +204,9 @@ theorem raw_cut {t : QAtomicType} {w : Nat} (ht : t.width = some w) {m : USize} 
 theorem Opt.stream_get {t : QAtomicType} {n : USize} {es : List (USize × Enc)} (hwid : t.width.isSome)
     (hW : ∀ p ∈ es, Enc.WF t p.1 p.2) (hn : (es.map (·.1.toNat)).sum = n.toNat) {j k : Nat} (hj : j < es.length)
     (hk : k < es[j].1.toNat) (z : Opt t n) (hz : z.enc = streamEnc t t es) (src : Opt t es[j].1)
-    (hs : src.enc = es[j].2) (i : Fin n.toNat) (hi : i.1 = ((es.take j).map (·.1.toNat)).sum + k) :
+    (hs : src.enc = es[j].2) (i : Fin n.toNat) (hi : i.1 = ((es.take j).map (·.1.toNat)).sum + k)
+    (hm : (foRNuls es[j].1 es[j].2)[k]?.getD 0 = 0 →
+      cutBit t ((es[j].2.raw t es[j].1)[k]?.getD 0) ≠ 0x8000000000000000 ∨ (streamNul es).any (· != 0) = false) :
     z.get i = src.get ⟨k, hk⟩ := by
   obtain ⟨w, ht⟩ := Option.isSome_iff_exists.1 hwid
   obtain ⟨i, hlt⟩ := i
@@ -162,12 +218,13 @@ theorem Opt.stream_get {t : QAtomicType} {n : USize} {es : List (USize × Enc)} 
     rw [streamNul_eq]; exact joined_get (fun p => foRNuls p.1 p.2) (fun p _ => foRNuls_size _ _) hj hk
   have hf : (foRNuls n z.enc)[((es.take j).map (·.1.toNat)).sum + k]? = (foRNuls es[j].1 src.enc)[k]? := by
     rw [hz, hs]; unfold streamEnc
-    rw [foRNuls_wordsFoR _ _ hsz _ (by rw [Array.size_map, streamRaw_size hwid hW, hn]; exact hlt), bitAt_stream hnn, e1]
+    have hi' : ((es.take j).map (·.1.toNat)).sum + k < ((streamRaw t es).map (cutBit t)).size := by rw [← hsz]; exact hlt
+    rw [foRNuls_wordsFoR _ _ hsz _ hi' (stream_writer_hm hwid hW hn hj hk rfl hlt hm hi'), bitAt_stream hnn, e1]
     exact (foRNuls_bit _ _ hk).symm
   refine Opt.get_eq_of_raw z src ⟨_, hlt⟩ ⟨k, hk⟩ hf fun h0 hg a b ha hb hu => ?_
   have h0' : (foRNuls es[j].1 es[j].2)[k]? = some 0 := by rw [← hs, ← hf]; exact h0
   obtain ⟨md, pk, hE⟩ : ∃ md pk, z.enc = .foR md pk := ⟨_, _, by rw [hz]; rfl⟩
-  have hg' := kscan_stream_get (s := t) (t := t) hwid hW hn hj hk (md := md) (pk := pk) (hz.symm.trans hE)
+  have hg' := kscan_stream_get (s := t) (t := t) hwid hW hn hj hk (md := md) (pk := pk) (hz.symm.trans hE) hm
   simp only [h0', Option.getD_some, bne_self_eq_false, Bool.false_eq_true, if_false] at hg'
   rw [hs] at hb
   have hb' := raw_cut ht (hW _ (List.getElem_mem hj)) hk
@@ -195,7 +252,9 @@ is the source's, and where it is `0` the `i64` word is the source's word read at
 At a flagged row the word is the block's top residual (`raw_wordsFoR_of_bit`), so no word is claimed there. -/
 theorem Opt.stream_raw {t : QAtomicType} {n : USize} {es : List (USize × Enc)} (hwid : t.width.isSome)
     (hW : ∀ p ∈ es, Enc.WF t p.1 p.2) (hn : (es.map (·.1.toNat)).sum = n.toNat) {j k : Nat} (hj : j < es.length)
-    (hk : k < es[j].1.toNat) {i : Nat} (hi : i = ((es.take j).map (·.1.toNat)).sum + k) (hlt : i < n.toNat) :
+    (hk : k < es[j].1.toNat) {i : Nat} (hi : i = ((es.take j).map (·.1.toNat)).sum + k) (hlt : i < n.toNat)
+    (hm : (foRNuls es[j].1 es[j].2)[k]?.getD 0 = 0 →
+      cutBit t ((es[j].2.raw t es[j].1)[k]?.getD 0) ≠ 0x8000000000000000 ∨ (streamNul es).any (· != 0) = false) :
     (foRNuls n (streamEnc t t es))[i]? = (foRNuls es[j].1 es[j].2)[k]? ∧ ((foRNuls es[j].1 es[j].2)[k]? = some 0 →
       (raw .i64 n (streamEnc t t es))[i]? = some (cutBit t ((raw t es[j].1 es[j].2)[k]?.getD 0))) := by
   subst hi
@@ -208,7 +267,7 @@ theorem Opt.stream_raw {t : QAtomicType} {n : USize} {es : List (USize × Enc)} 
   have hf : (foRNuls n (streamEnc t t es))[((es.take j).map (·.1.toNat)).sum + k]? =
       (foRNuls es[j].1 es[j].2)[k]? := by
     unfold streamEnc
-    rw [foRNuls_wordsFoR _ _ hws _ hlt', bitAt_stream hnn, e1]
+    rw [foRNuls_wordsFoR _ _ hws _ hlt' (stream_writer_hm hwid hW hn hj hk rfl hlt hm hlt'), bitAt_stream hnn, e1]
     exact (foRNuls_bit _ _ hk).symm
   refine ⟨hf, fun h0 => ?_⟩
   have e2 : (streamRaw t es)[((es.take j).map (·.1.toNat)).sum + k]? = (raw t es[j].1 es[j].2)[k]? := by
@@ -217,15 +276,11 @@ theorem Opt.stream_raw {t : QAtomicType} {n : USize} {es : List (USize × Enc)} 
   have hS : ((es.take j).map (·.1.toNat)).sum + k < (streamRaw t es).size := by
     rw [streamRaw_size hwid hW, hn]; exact hlt
   rw [Array.getElem?_eq_getElem hS] at e2
-  unfold streamEnc at hf ⊢
-  generalize (if (streamNul es).any (· != 0) then nulMap (streamNul es) else .empty) = X at hf ⊢
-  have hb : Column.bitAt X (((es.take j).map (·.1.toNat)).sum + k) = false := by
-    have := foRNuls_wordsFoR ((streamRaw t es).map (cutBit t)) X hws _ hlt'
-    rw [hf, h0] at this
-    by_cases hb : Column.bitAt X (((es.take j).map (·.1.toNat)).sum + k) = false
-    · exact hb
-    · rw [Bool.not_eq_false] at hb; rw [hb] at this; exact absurd (Option.some.inj this) (by decide)
-  rw [raw_wordsFoR_of_bit _ X (m := n) hws.symm _ hlt' hb, ← e2, Option.getD_some, Array.getElem_map]
+  unfold streamEnc
+  have hb : Column.bitAt (if (streamNul es).any (· != 0) then nulMap (streamNul es) else .empty)
+      (((es.take j).map (·.1.toNat)).sum + k) = false := by rw [bitAt_stream hnn, e1, h0]; rfl
+  rw [raw_wordsFoR_of_bit _ _ (m := n) hws.symm _ hlt' hb (stream_writer_hm hwid hW hn hj hk rfl hlt hm hlt' hb), ← e2,
+    Option.getD_some, Array.getElem_map]
 
 /-- **What a successful `Opt.concat` is**: its answer is the stream `streamEnc` of the two sources, a column every kernel
 reads, and the sources sum to `n` rows at a type with a width. -/
@@ -260,9 +315,35 @@ theorem Opt.concat_get {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁} 
   split
   · rename_i hc
     exact Opt.stream_get hwid hW hs (j := 0) (k := c.1) (by simp) (by simpa using hc) z hz x rfl c (by simp)
+      fun hf => .inl (x.cut_ne_min hc hf)
   · rename_i hc
     exact Opt.stream_get hwid hW hs (j := 1) (k := c.1 - n₁.toNat) (by simp) (by simp; omega) z hz y rfl c
-      (by simp; omega)
+      (by simp; omega) fun hf => .inl (y.cut_ne_min (by omega) hf)
+
+/-- **The raw flag and word at row `c` of a two-source stream**: `Opt.stream_raw` at source `0` below `n₁`, `1` from there. -/
+theorem concat_stream_raw {t : QAtomicType} {n₁ n₂ n : USize} {a b : Enc} (hwid : t.width.isSome)
+    (hWa : Enc.WF t n₁ a) (hWb : Enc.WF t n₂ b) (hn : n.toNat = n₁.toNat + n₂.toNat)
+    (hm : ∀ (j k : Nat) (hj : j < 2), k < ([(n₁, a), (n₂, b)][j]'hj).1.toNat →
+      (foRNuls ([(n₁, a), (n₂, b)][j]'hj).1 ([(n₁, a), (n₂, b)][j]'hj).2)[k]?.getD 0 = 0 →
+        cutBit t ((([(n₁, a), (n₂, b)][j]'hj).2.raw t ([(n₁, a), (n₂, b)][j]'hj).1)[k]?.getD 0) ≠ 0x8000000000000000 ∨
+          (streamNul [(n₁, a), (n₂, b)]).any (· != 0) = false) (c : Fin n.toNat) :
+    (foRNuls n (streamEnc t t [(n₁, a), (n₂, b)]))[c.1]? = (if hc : c.1 < n₁.toNat then (foRNuls n₁ a)[c.1]?
+        else (foRNuls n₂ b)[c.1 - n₁.toNat]?) ∧
+      ((foRNuls n (streamEnc t t [(n₁, a), (n₂, b)]))[c.1]? = some 0 →
+        (raw .i64 n (streamEnc t t [(n₁, a), (n₂, b)]))[c.1]? = some (cutBit t ((if hc : c.1 < n₁.toNat then
+          (raw t n₁ a)[c.1]? else (raw t n₂ b)[c.1 - n₁.toNat]?).getD 0))) := by
+  have hW : ∀ p ∈ [(n₁, a), (n₂, b)], Enc.WF t p.1 p.2 := by simp; exact ⟨hWa, hWb⟩
+  have hs : (([(n₁, a), (n₂, b)] : List (USize × Enc)).map (·.1.toNat)).sum = n.toNat := by simp; omega
+  by_cases hc : c.1 < n₁.toNat
+  · simp only [dif_pos hc]
+    obtain ⟨h1, h2⟩ := Opt.stream_raw (es := [(n₁, a), (n₂, b)]) hwid hW hs (j := 0) (k := c.1) (by simp)
+      (by simpa using hc) (i := c.1) (by simp) c.2 (hm 0 c.1 (by omega) hc)
+    exact ⟨h1, fun h0 => h2 (h1.symm.trans h0)⟩
+  · simp only [dif_neg hc]
+    have hk : c.1 - n₁.toNat < n₂.toNat := by omega
+    obtain ⟨h1, h2⟩ := Opt.stream_raw (es := [(n₁, a), (n₂, b)]) hwid hW hs (j := 1) (k := c.1 - n₁.toNat)
+      (by simp) (by simpa using hk) (i := c.1) (by simp; omega) c.2 (hm 1 _ (by omega) hk)
+    exact ⟨h1, fun h0 => h2 (h1.symm.trans h0)⟩
 
 /-- **The raw flag and word at row `c` of `Opt.concat`**: the flag of `x` below `n₁`, of `y` at `c - n₁` from there
 (`Opt.stream_raw`); where it is `0`, the `i64` word is that source's word read at `t`, cut by `cutBit t`. -/
@@ -273,36 +354,67 @@ theorem Opt.concat_raw {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁} 
       ((foRNuls n z.enc)[c.1]? = some 0 → (raw .i64 n z.enc)[c.1]? = some (cutBit t ((if hc : c.1 < n₁.toNat then
         (raw t n₁ x.enc)[c.1]? else (raw t n₂ y.enc)[c.1 - n₁.toNat]?).getD 0))) := by
   obtain ⟨hz, -, -, hwid⟩ := Opt.concat_enc h
-  have hW : ∀ p ∈ [(n₁, x.enc), (n₂, y.enc)], Enc.WF t p.1 p.2 := by simp; exact ⟨x.wf, y.wf⟩
-  have hs : (([(n₁, x.enc), (n₂, y.enc)] : List (USize × Enc)).map (·.1.toNat)).sum = n.toNat := by simp; omega
   rw [hz]
-  by_cases hc : c.1 < n₁.toNat
-  · simp only [dif_pos hc]
-    obtain ⟨h1, h2⟩ := Opt.stream_raw (es := [(n₁, x.enc), (n₂, y.enc)]) hwid hW hs (j := 0) (k := c.1) (by simp)
-      (by simpa using hc) (i := c.1) (by simp) c.2
-    exact ⟨h1, fun h0 => h2 (h1.symm.trans h0)⟩
-  · simp only [dif_neg hc]
-    obtain ⟨h1, h2⟩ := Opt.stream_raw (es := [(n₁, x.enc), (n₂, y.enc)]) hwid hW hs (j := 1) (k := c.1 - n₁.toNat)
-      (by simp) (by simp; omega) (i := c.1) (by simp; omega) c.2
-    exact ⟨h1, fun h0 => h2 (h1.symm.trans h0)⟩
+  refine concat_stream_raw hwid x.wf y.wf hn (fun j k hj hk hf => .inl ?_) c
+  match j, hj with
+  | 0, _ => exact x.cut_ne_min hk hf
+  | 1, _ => exact y.cut_ne_min hk hf
 
-/-- **Element `c` of `Arr.concat`**: `Opt.concat_get` read through `Opt.ofArr` (`Opt.get_ofArr`). -/
+/-- **What a successful `Arr.concat` is**: `Opt.concat_enc` for its own `kscan`. -/
+theorem Arr.concat_enc {t : QAtomicType} {n₁ n₂ n : USize} {x : Arr t n₁} {y : Arr t n₂} {z : Arr t n}
+    (h : Arr.concat n x y = .ok z) : z.enc = streamEnc t t [(n₁, x.enc), (n₂, y.enc)] ∧ t.width.isSome := by
+  unfold Arr.concat at h
+  split at h
+  · rename_i hn
+    split at h
+    · rename_i w hw
+      split at h
+      · rename_i r hr
+        cases h
+        obtain ⟨h1, -, -⟩ := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n)
+          (es := [(n₁, x.enc), (n₂, y.enc)]) (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
+        rw [hr] at h1
+        exact ⟨congrArg Prod.fst (Except.ok.inj h1), by rw [hw]; rfl⟩
+      · cases h
+    · cases h
+  · cases h
+
+/-- Two columns' elements agree where `z`'s word at row `i` is `src`'s word at row `k`, cut to `t`'s reading. -/
+theorem Arr.get_of_cut {t : QAtomicType} {w : Nat} (ht : t.width = some w) {n m : USize} (z : Arr t n) (src : Arr t m)
+    (i : Fin n.toNat) (k : Fin m.toNat) (h : (raw .i64 n z.enc)[i.1]? = some (cutBit t ((raw t m src.enc)[k.1]?.getD 0))) :
+    z.get i = src.get k := by
+  have hg : t ≠ .general := by rintro rfl; simp [QAtomicType.width] at ht
+  obtain ⟨a, ha, -, ex⟩ := Arr.get_raw_atom z hg i
+  obtain ⟨b, hb, hub, ey⟩ := Arr.get_raw_atom src hg k
+  have hae : a = cutBit t (UInt64.ofNat (b.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))) := by
+    rw [raw_cut ht src.wf k.2, hb] at h
+    exact Option.some.inj (ha.symm.trans h)
+  rw [ex, ey]
+  by_cases tu : t = .u1
+  · subst tu
+    have hb3 : b.toNat < 2 := by simpa using UInt64.lt_iff_toNat_lt.1 (hub rfl)
+    have : a = b := by
+      rw [hae]; simp only [cutBit, if_true]
+      apply UInt64.toNat_inj.mp
+      simp [UInt64.toNat_mod, UInt64.toNat_ofNat]; omega
+    subst this; rfl
+  · subst hae; simp only [cutBit, tu, if_false, atomOfBits_mod ht tu b]
+
+/-- **Element `c` of `Arr.concat`**: its stream's raw words (`concat_stream_raw`), none flagged. -/
 theorem Arr.concat_get {t : QAtomicType} {n₁ n₂ n : USize} {x : Arr t n₁} {y : Arr t n₂} {z : Arr t n}
     (hn : n.toNat = n₁.toNat + n₂.toNat) (h : Arr.concat n x y = .ok z) (c : Fin n.toNat) :
     z.get c = if hc : c.1 < n₁.toNat then x.get ⟨c.1, hc⟩ else y.get ⟨c.1 - n₁.toNat, by omega⟩ := by
-  unfold Arr.concat at h
-  split at h
-  · rename_i zo hzo
-    cases h
-    have hz := Opt.concat_plain hzo x.plain y.plain
-    have e0 : zo.get c = some ((Arr.mk zo.enc zo.wf hz).get c) := Opt.get_ofArr (Arr.mk zo.enc zo.wf hz) c
-    rw [Opt.concat_get hn hzo c] at e0
-    by_cases hc : c.1 < n₁.toNat
-    · rw [dif_pos hc, Opt.get_ofArr] at e0
-      rw [dif_pos hc]; exact (Option.some.inj e0).symm
-    · rw [dif_neg hc, Opt.get_ofArr] at e0
-      rw [dif_neg hc]; exact (Option.some.inj e0).symm
-  · cases h
+  obtain ⟨hz, hwid⟩ := Arr.concat_enc h
+  obtain ⟨w, ht⟩ := Option.isSome_iff_exists.1 hwid
+  obtain ⟨f, hw⟩ := concat_stream_raw hwid x.wf y.wf hn (fun _ _ _ _ _ => .inr (Arr.streamNul_plain x y)) c
+  split
+  · rename_i hc
+    simp only [dif_pos hc] at f hw
+    exact Arr.get_of_cut ht z x c ⟨c.1, hc⟩ (by rw [hz]; exact hw (f.trans (foRNuls_plain x.wf x.plain hc)))
+  · rename_i hc
+    have hk : c.1 - n₁.toNat < n₂.toNat := by omega
+    simp only [dif_neg hc] at f hw
+    exact Arr.get_of_cut ht z y c ⟨_, hk⟩ (by rw [hz]; exact hw (f.trans (foRNuls_plain y.wf y.plain hk)))
 
 /-- What `catRows` answers: the summed count. -/
 theorem catRows_ok {n₁ n₂ n : USize} (h : catRows n₁ n₂ = .ok n) : n.toNat = n₁.toNat + n₂.toNat := by
@@ -385,9 +497,11 @@ theorem Arr.shift_get {n : USize} {s : UInt64} {x y : Arr .i64 n} (h : x.shift s
 
 /-- **`colMap .max n a a` with the post step `add s` flags and shifts as `Opt.shift` says**: row `i` of the answer has
 `a`'s own flag (`foRNuls`: `kscan_nul_row` flags `and` of the sources' flags, `a` twice) and, off a null, the word `s + a[i]`
-(`max` of a word with itself is the word, `fill` read at a null being no word of the answer). -/
+(`max` of a word with itself is the word, `fill` read at a null being no word of the answer). The word must not be `2^63`,
+which the writer turns into a null. -/
 theorem colMap_max_self {n : USize} {a o : Enc} {s : UInt64} (hW : Enc.WF .i64 n a)
     (h : colMap .max n a a .i64 .i64 [] [(.add, s)] = .ok o) : ∀ i < n.toNat,
+      ((foRNuls n a)[i]? = some 0 → s + (raw .i64 n a)[i]?.getD 0 ≠ 0x8000000000000000) →
       (foRNuls n o)[i]? = (foRNuls n a)[i]? ∧
         ((foRNuls n a)[i]? = some 0 → (raw .i64 n o)[i]? = some (s + (raw .i64 n a)[i]?.getD 0)) := by
   have hs : kscanStream .max [(n, a), (n, a)] [] [(.add, s)] = false := by simp [kscanStream]
@@ -400,35 +514,51 @@ theorem colMap_max_self {n : USize} {a o : Enc} {s : UInt64} (hW : Enc.WF .i64 n
     obtain ⟨out, nl, hos, hnl, hr1, hV, hF, p, ps, hes, hrow⟩ := kscan_nul_row (b := .and)
       (fill := 0x8000000000000000) rfl (by decide : (QAtomicType.i64).width = some 8) (by decide) hs hWs ⟨(n, a), by simp, hN⟩ hr
     simp only [List.cons.injEq] at hes; obtain ⟨rfl, rfl, -⟩ := hes
-    intro i hi
+    intro i hi hm
     obtain ⟨hv, hn1, hn2⟩ := hrow i hi
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, Op.eval, bind, Except.bind, pure,
       Except.pure, UInt64.and_self, Except.ok.injEq] at hn1
     have hf := foRNuls_bit n a hi
+    have hword : rdNul n a i = 0 → (foRNuls n a)[i]? = some 0 ∧ out[i]?.getD 0 = s + (raw .i64 n a)[i]?.getD 0 := by
+      intro hr0
+      have h0 : (foRNuls n a)[i]? = some 0 := by
+        have h' := hr0
+        simp [rdNul] at h'
+        rw [hf]; simp [h']
+      refine ⟨h0, ?_⟩
+      simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, Op.eval, bind, Except.bind, pure,
+        Except.pure, rdFill, hr0, bne_self_eq_false, Bool.false_eq_true, if_false, chain, ite_self, Except.ok.injEq,
+        Array.getElem?_eq_getElem (show i < out.size by omega), Option.getD_some] at hv
+      rw [Array.getElem?_eq_getElem (show i < out.size by omega), Option.getD_some, ← hv]
+    have hne : nl[i]?.getD 0 = 0 → cutBit .i64 (out[i]?.getD 0) ≠ 0x8000000000000000 := fun h0 => by
+      obtain ⟨hfa, ho⟩ := hword (hn1.trans h0)
+      simp only [cutBit, if_neg (by decide : QAtomicType.i64 ≠ .u1)]
+      rw [ho]; exact hm hfa
     have e1 : (foRNuls n r.1)[i]? = (foRNuls n a)[i]? := by
-      rw [hn2, hf]; show (some (if nl[i]?.getD 0 != 0 then 1 else 0) : Option UInt64) = _
+      rw [hn2 fun h0 => .inl (hne h0), hf]; show (some (if nl[i]?.getD 0 != 0 then 1 else 0) : Option UInt64) = _
       rw [← hn1]; rfl
     refine ⟨e1, fun h0 => ?_⟩
-    have hsz : n.toNat = (out.map (cutBit .i64)).size := by simp [hos]
-    have hb : Column.bitAt (nulMap nl) i = false := by
-      have h1 := foRNuls_wordsFoR (out.map (cutBit .i64)) (nulMap nl) hsz i (by simpa [hos] using hi)
-      rw [← hr1, e1, h0] at h1
-      cases hb : Column.bitAt (nulMap nl) i <;> simp_all
-    have h2 := raw_wordsFoR_of_bit (out.map (cutBit .i64)) (nulMap nl) (m := n) (by simp [hos]) i
-      (by simpa [hos] using hi) hb
-    rw [← hr1] at h2
     have hr0 : rdNul n a i = 0 := by simp only [rdNul, h0]; rfl
-    simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, Op.eval, bind, Except.bind, pure,
-      Except.pure, rdFill, hr0, bne_self_eq_false, Bool.false_eq_true, if_false, chain, ite_self, Except.ok.injEq,
-      Array.getElem?_eq_getElem (show i < out.size by omega), Option.getD_some] at hv
-    rw [h2]; simp only [Array.getElem_map, cutBit, if_neg (by decide : QAtomicType.i64 ≠ .u1), ← hv]
+    have hnl0 : nl[i]?.getD 0 = 0 := hn1.symm.trans hr0
+    have hb : Column.bitAt (nulMap nl) i = false := by
+      rw [nulMap, bitAt_packOf _ _ _ (show i < nl.size by omega), hnl0]; rfl
+    have hi' : i < (out.map (cutBit .i64)).size := by simpa [hos] using hi
+    have h2 := raw_wordsFoR_of_bit (out.map (cutBit .i64)) (nulMap nl) (m := n) (by simp [hos]) i hi' hb
+      (.inl (by
+        have := hne hnl0
+        rw [Array.getElem?_eq_getElem (show i < out.size by omega), Option.getD_some] at this
+        rwa [Array.getElem_map]))
+    rw [← hr1] at h2
+    rw [h2, ← (hword hr0).2]
+    simp only [Array.getElem_map, cutBit, if_neg (by decide : QAtomicType.i64 ≠ .u1),
+      Array.getElem?_eq_getElem (show i < out.size by omega), Option.getD_some]
   · have hN' : hasNul a = false := by simpa using hN
     have hF : (Op.max).nulFold = none ∨ ∀ p ∈ [(n, a), (n, a)], hasNul p.2 = false := Or.inr fun p hp => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> exact hN'
     have hC := colMap_closed hs h hF
     have hP := hC.2.2
     obtain ⟨-, -, -, hrow⟩ := colMap_chain h hs (by decide) hF
-    intro i hi
+    intro i hi _
     refine ⟨by rw [foRNuls_plain hC.2.1 hP hi, foRNuls_plain hW hN' hi], fun _ => ?_⟩
     obtain ⟨x', y', v, w, hx, hy, hv, hw, ho⟩ := hrow i hi
     simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hx hy
@@ -447,8 +577,13 @@ theorem Opt.shift_get {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift
   unfold Opt.shift at h
   split at h
   · rename_i o ho
-    have hy : y.enc = o := (congrArg Opt.enc (Except.ok.inj h)).symm
-    obtain ⟨hf, hw⟩ := colMap_max_self x.wf ho i.1 i.2
+    have hy : y.enc = o := Opt.ofEnc_enc h
+    obtain ⟨hf, hw⟩ := colMap_max_self x.wf ho i.1 i.2 fun h0 e => by
+      rw [Opt.get_i64 x i ((Opt.isNul_eq_false x i).2 h0)] at hv
+      obtain ⟨h0', hs⟩ := hv _ rfl
+      have := Int64.toInt_add_shift _ s h0' hs
+      rw [UInt64.add_comm, e, show ((0x8000000000000000 : UInt64).toInt64).toInt = -2 ^ 63 by decide] at this
+      omega
     rw [← hy] at hf hw
     have hn : y.isNul i = x.isNul i := by
       have := (Opt.isNul_eq_false y i).trans ((by rw [hf] : _ ↔ _).trans (Opt.isNul_eq_false x i).symm)
@@ -466,20 +601,23 @@ theorem Opt.shift_get {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift
 
 /-- **The raw flag and word of `Opt.shift s x`**: row `i` has `x`'s flag, and at flag `0` the word `s + x`'s word
 (`colMap_max_self`; at `t = .i64`, `cutBit` is the identity, so no cut is stated). -/
-theorem Opt.shift_raw {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift s x = .ok y) (i : Fin n.toNat) :
+theorem Opt.shift_raw {n : USize} {s : UInt64} {x y : Opt .i64 n} (h : Opt.shift s x = .ok y) (i : Fin n.toNat)
+    (hm : (foRNuls n x.enc)[i.1]? = some 0 → s + (raw .i64 n x.enc)[i.1]?.getD 0 ≠ 0x8000000000000000) :
     (foRNuls n y.enc)[i.1]? = (foRNuls n x.enc)[i.1]? ∧
       ((foRNuls n x.enc)[i.1]? = some 0 → (raw .i64 n y.enc)[i.1]? = some (s + (raw .i64 n x.enc)[i.1]?.getD 0)) := by
   unfold Opt.shift at h
   split at h
   · rename_i o ho
-    have hy : y.enc = o := (congrArg Opt.enc (Except.ok.inj h)).symm
-    rw [hy]; exact colMap_max_self x.wf ho i.1 i.2
+    have hy : y.enc = o := Opt.ofEnc_enc h
+    rw [hy]; exact colMap_max_self x.wf ho i.1 i.2 hm
   · cases h
 
 /-- **The raw flag and word of `ColB.shift s x`** at either ownership: `x`'s flag at row `i` (an `Arr` has none, `0`
 throughout, `foRNuls_plain`), and at flag `0` the word `s + x`'s word (`Opt.shift_raw`, or `colMap_post` for `Arr.shift`). -/
 theorem ColB.shift_raw {o : Bool} {n : USize} {s : UInt64} {x y : ColB o .i64 n} (h : ColB.shift s x = .ok y)
-    (i : Fin n.toNat) : (foRNuls n (ColB.enc y))[i.1]? = (foRNuls n (ColB.enc x))[i.1]? ∧
+    (i : Fin n.toNat) (hm : o = true → (foRNuls n (ColB.enc x))[i.1]? = some 0 →
+      s + (raw .i64 n (ColB.enc x))[i.1]?.getD 0 ≠ 0x8000000000000000) :
+    (foRNuls n (ColB.enc y))[i.1]? = (foRNuls n (ColB.enc x))[i.1]? ∧
       ((foRNuls n (ColB.enc x))[i.1]? = some 0 →
         (raw .i64 n (ColB.enc y))[i.1]? = some (s + (raw .i64 n (ColB.enc x))[i.1]?.getD 0)) := by
   cases o
@@ -499,7 +637,7 @@ theorem ColB.shift_raw {o : Bool} {n : USize} {s : UInt64} {x y : ColB o .i64 n}
       rw [Array.getElem?_eq_getElem hlt, Option.getD_some] at r3
       rw [Except.ok.inj r3]
     · cases h
-  · exact Opt.shift_raw h i
+  · exact Opt.shift_raw h i (hm rfl)
 
 /-- **Element `c` of `ColB.concat`** at either ownership:`Arr.concat_get`, or `Opt.concat_get` read through `getD`. -/
 theorem ColB.concat_get {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : ColB o t n₁} {y : ColB o t n₂} {z : ColB o t n}
@@ -521,12 +659,10 @@ theorem ColB.concat_raw {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : 
           else (raw t n₂ (ColB.enc y))[c.1 - n₁.toNat]?).getD 0))) := by
   cases o
   · change Arr.concat n x y = .ok z at h
-    unfold Arr.concat at h
-    split at h
-    · rename_i zo hzo
-      cases h
-      exact Opt.concat_raw hn hzo c
-    · cases h
+    obtain ⟨hz, hwid⟩ := Arr.concat_enc h
+    have := concat_stream_raw hwid x.wf y.wf hn (fun _ _ _ _ _ => .inr (Arr.streamNul_plain x y)) c
+    rw [← hz] at this
+    exact this
   · exact Opt.concat_raw hn h c
 
 /-- **`ColB.shift s x` reads each long of `x` plus `s`** at a row of `P`, the rows `x` owns (`ColB.OwnedOn`: a null `Opt`
@@ -842,10 +978,14 @@ theorem Arr.noneK_get {n : USize} {what : String} {b : Arr .u1 n} (h : b.noneK w
 
 /-- **`colMap` of two columns under an op that orders null** (`Op.nulFold = some (b, fill)`), nulls included: the answer
 is `Enc.WF` and row `i` has the flag `b` folds of the sources' flags (`kscan_nul_row`; `0` and `0` where neither holds a
-null, `colMap_closed`) and, where that flag is `0`, the word `chain post (op (rdFill a) (rdFill c))`. -/
+null, `colMap_closed`) and, where that flag is `0`, the word `chain post (op (rdFill a) (rdFill c))`. `hm`: no such word
+is `2^63`, or no row is null (else the writer turns that word into a null). -/
 theorem colMap_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, fill)) (hb : b.eval 0 0 = .ok 0)
     {n : USize} {a c o : Enc} {post : List (Op × UInt64)} (hWa : Enc.WF .i64 n a) (hWc : Enc.WF .i64 n c)
-    (hs : kscanStream op [(n, a), (n, c)] [] post = false) (h : colMap op n a c .i64 .i64 [] post = .ok o) :
+    (hs : kscanStream op [(n, a), (n, c)] [] post = false) (h : colMap op n a c .i64 .i64 [] post = .ok o)
+    (hm : (∀ i < n.toNat, b.eval (rdNul n a i) (rdNul n c i) = .ok 0 →
+        (op.eval (rdFill fill .i64 n a i) (rdFill fill .i64 n c i) >>= chain post) ≠ .ok 0x8000000000000000) ∨
+      ∀ i < n.toNat, b.eval (rdNul n a i) (rdNul n c i) = .ok 0) :
     Enc.WF .i64 n o ∧ ∀ i < n.toNat, ∃ nl, b.eval (rdNul n a i) (rdNul n c i) = .ok nl ∧
       (foRNuls n o)[i]? = some (if nl != 0 then 1 else 0) ∧ (nl = 0 → ∃ w, (raw .i64 n o)[i]? = some w ∧
         (op.eval (rdFill fill .i64 n a i) (rdFill fill .i64 n c i) >>= chain post) = .ok w) := by
@@ -865,14 +1005,29 @@ theorem colMap_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, 
     refine ⟨hF, fun i hi => ?_⟩
     obtain ⟨hv, hn1, hn2⟩ := hrow i hi
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure] at hn1 hv
-    refine ⟨nl[i]?.getD 0, hn1, hn2, fun h0 => ?_⟩
-    have hsz : n.toNat = (out.map (cutBit .i64)).size := by simp [hos]
-    have hb : Column.bitAt (nulMap nl) i = false := by
-      have h1 := foRNuls_wordsFoR (out.map (cutBit .i64)) (nulMap nl) hsz i (by simpa [hos] using hi)
-      rw [← hr1, hn2, h0] at h1
-      cases hb : Column.bitAt (nulMap nl) i <;> simp_all
-    have h2 := raw_wordsFoR_of_bit (out.map (cutBit .i64)) (nulMap nl) (m := n) (by simp [hos]) i
-      (by simpa [hos] using hi) hb
+    have hw : nl[i]?.getD 0 = 0 →
+        cutBit .i64 (out[i]?.getD 0) ≠ 0x8000000000000000 ∨ ∀ j < n.toNat, nl[j]?.getD 0 = 0 := fun h0 => by
+      rcases hm with hm | hm
+      · refine .inl fun e => hm i hi (h0 ▸ hn1) ?_
+        simp only [cutBit, if_neg (by decide : QAtomicType.i64 ≠ .u1)] at e
+        rw [← e]; exact hv
+      · refine .inr fun j hj => ?_
+        have h1 := (hrow j hj).2.1
+        simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure] at h1
+        exact Except.ok.inj (h1.symm.trans (hm j hj))
+    refine ⟨nl[i]?.getD 0, hn1, hn2 hw, fun h0 => ?_⟩
+    have hbit : ∀ j < n.toNat, Column.bitAt (nulMap nl) j = (nl[j]?.getD 0 != 0) := fun j hj => by
+      rw [nulMap, bitAt_packOf _ _ _ (show j < nl.size by omega)]
+    have hi' : i < (out.map (cutBit .i64)).size := by simpa [hos] using hi
+    have h2 := raw_wordsFoR_of_bit (out.map (cutBit .i64)) (nulMap nl) (m := n) (by simp [hos]) i hi'
+      (by rw [hbit i hi, h0]; rfl) (by
+        rcases hw h0 with h | h
+        · left
+          rw [Array.getElem?_eq_getElem (show i < out.size by omega), Option.getD_some] at h
+          rwa [Array.getElem_map]
+        · refine .inr fun j hj => ?_
+          have hj' : j < n.toNat := by simpa [hos] using hj
+          rw [hbit j hj', h j hj']; rfl)
     rw [← hr1] at h2
     refine ⟨out[i]?.getD 0, ?_, hv⟩
     rw [h2]; simp only [Array.getElem_map, cutBit, if_neg (by decide : QAtomicType.i64 ≠ .u1),
@@ -907,8 +1062,9 @@ theorem Opt.maxConst {n : USize} (x : Opt .i64 n) {w : UInt64} {z s : Enc} (hz :
       ∀ i : Fin n.toNat, (a.get i).toInt = max (ColB.get (o := true) x i).toInt w.toInt64.toInt := by
   obtain ⟨hzW, hzN⟩ := colConst_plain hz
   have hs : kscanStream .max [(n, x.enc), (n, z)] [] [] = false := by simp [kscanStream]
-  obtain ⟨hW, hrow⟩ := colMap_nul_row (b := .and) (fill := 0x8000000000000000) rfl (by simp [Op.eval]) x.wf hzW hs h
   have hz0 : ∀ i < n.toNat, rdNul n z i = 0 := fun i hi => by simp [rdNul, Verify.foRNuls_plain hzW hzN hi]
+  obtain ⟨hW, hrow⟩ := colMap_nul_row (b := .and) (fill := 0x8000000000000000) rfl (by simp [Op.eval]) x.wf hzW hs h
+    (.inr fun i hi => by rw [hz0 i hi]; simp [Op.eval])
   have hnl : ∀ i < n.toNat, ∀ nl, (Op.and).eval (rdNul n x.enc i) (rdNul n z i) = .ok nl → nl = 0 := fun i hi nl h1 => by
     rw [hz0 i hi] at h1; simp only [Op.eval, UInt64.and_zero, Except.ok.injEq] at h1; exact h1.symm
   have hfl : ∀ i < n.toNat, (foRNuls n s)[i]? = some 0 := fun i hi => by
@@ -968,12 +1124,19 @@ theorem ColB.bound_get {o : Bool} {n : USize} {w : UInt64} {x : ColB o .i64 n} {
   · simp only [ColB.bound, bind, Except.bind] at h
     split at h; · cases h
     rename_i z hz
-    split at h; · cases h
-    rename_i s hs
-    obtain ⟨c, hk⟩ := scanOpt_ok hs
-    obtain ⟨a, ha, hga⟩ := Opt.maxConst x hz (s := s.enc) (by simp only [colMap, hk, bind, Except.bind, pure, Except.pure])
-    have hy : y = a := Subtype.ext ((congrArg Subtype.val (Opt.ofArr_toArr h)).trans ha.symm)
-    subst hy; exact .inl (hga i)
+    split at h
+    · rename_i r hr
+      obtain ⟨a, ha, hga⟩ := Opt.maxConst x hz (s := r.1) (by simp only [colMap, hr, bind, Except.bind, pure, Except.pure])
+      have hy : y.enc = r.1 := by
+        unfold Enc.toArr at h
+        split at h
+        · cases h
+        · rename_i m _
+          rcases hz : Arr.zeroK m with _ | ⟨_ | _, _⟩ <;> simp only [hz] at h <;> cases h
+          rfl
+      have : y = a := Subtype.ext (hy.trans ha.symm)
+      subst this; exact .inl (hga i)
+    · cases h
 
 /-- **A row `cellBadMask` leaves `false` is a slice of the payload**: its three compares are `0`, read back through
 `colMap_get`/`colMap_first_chain` to the elements (`Arr.get_i64`). -/
@@ -1835,13 +1998,14 @@ column shifted by the first payload count `m₁`, so row `c ≥ n₁` reads `m�
 side, row `c < n₁` the left side's word. Composes `ColB.shift_raw` with `ColB.concat_raw`. -/
 theorem ColB.concat_shift_catRaw {o : Bool} {n₁ n₂ n : USize} {m : UInt64} {x : ColB o .i64 n₁} {y L : ColB o .i64 n₂}
     {z : ColB o .i64 n} (hn : n.toNat = n₁.toNat + n₂.toNat) (hs : ColB.shift m y = .ok L)
-    (h : ColB.concat n x L = .ok z) : Enc.CatRaw .i64 m n₁ n₂ n (ColB.enc z) (ColB.enc x) (ColB.enc y) := fun c => by
+    (h : ColB.concat n x L = .ok z) (hm : o = true → ∀ k < n₂.toNat, (foRNuls n₂ (ColB.enc y))[k]? = some 0 →
+      m + (raw .i64 n₂ (ColB.enc y))[k]?.getD 0 ≠ 0x8000000000000000) : Enc.CatRaw .i64 m n₁ n₂ n (ColB.enc z) (ColB.enc x) (ColB.enc y) := fun c => by
   obtain ⟨f, w⟩ := ColB.concat_raw hn h c
   by_cases hc : c.1 < n₁.toNat
   · simp only [dif_pos hc] at f w ⊢
     exact ⟨f, fun h0 => by rw [w h0]⟩
   · simp only [dif_neg hc] at f w ⊢
-    obtain ⟨sf, sw⟩ := ColB.shift_raw hs ⟨c.1 - n₁.toNat, by omega⟩
+    obtain ⟨sf, sw⟩ := ColB.shift_raw hs ⟨c.1 - n₁.toNat, by omega⟩ fun ho => hm ho _ (by omega)
     refine ⟨f.trans sf, fun h0 => ?_⟩
     have h1 : (foRNuls n₂ (ColB.enc y))[c.1 - n₁.toNat]? = some 0 := sf ▸ f ▸ h0
     rw [w h0]
