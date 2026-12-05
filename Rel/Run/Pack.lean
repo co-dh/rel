@@ -108,4 +108,26 @@ def Vals.cmpRows {A : Obj} {m : USize} (P T : Vals A m) : Except String (Enc × 
   let a ← kgather m .pos n2 code
   let b ← kgather m (← shiftCol m m.toUInt64) n2 code
   pure (← colMap .lt m a b, ← colMap .eq m a b)
+
+/-- The set clause through the kernels (`cellsAscK_ok`), `P` a boolean column: each owned cell `[lo, hi)` of `f`'s rows
+ascending in `Obj.lt`. A cell's `hi - lo - 1` adjacent pairs (`0` off `P`) are EXPANDed to one row each, the rows
+`lo + u` and `lo + u + 1` of pair `u` gathered and compared by `Vals.cmpRows`; adjacent `<` is the whole `Pairwise`
+by transitivity, so no other pair is read. -/
+def cellsAscK {o : Bool} {B : Obj} {n m : USize} (lo hi : ColB o .i64 n) (f : Vals B m) (P : Arr .u1 n) :
+    Except String Unit := do
+  if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"set: {n} cells over {m} elements past 2^63"
+  let L ← ColB.bound 0 lo
+  let d ← colMap .sub n (← ColB.bound 0 hi).enc L.enc .i64 .i64 [] [(.add, 0xffffffffffffffff), (.max, 0)]
+  let (T, G, u) ← expand n (← colMap .mul n d P.enc)
+  if 2 ^ 63 < 2 * T.toNat then throw s!"set: {T} adjacent pairs past 2^62"
+  let s ← kgather T G n L.enc
+  let ce ← Vals.cmpRows (← ValsB.gather T (← colMap .add T s u) f)
+    (← ValsB.gather T (← colMap .add T s u .i64 .i64 [] [(.add, 1)]) f)
+  (← colArr .first T ce.1 ce.1 .u1 .i64 [] [(.ne, 1)]).noneK "set: an owned cell is not ascending"
+
+/-- The nonEmpty clause through the kernels (`cellsNonEmptyK_ok`), `P` a boolean column: no row of `P` has
+`hi ≤ lo`. -/
+def cellsNonEmptyK {o : Bool} {n : USize} (lo hi : ColB o .i64 n) (P : Arr .u1 n) : Except String Unit := do
+  let e ← colArr .ge n (← ColB.bound 0 lo).enc (← ColB.bound 0 hi).enc .u1
+  (← colArr .and n P.enc e.enc .u1).noneK "nonEmpty: an owned cell is empty"
 end Rel
