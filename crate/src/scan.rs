@@ -1098,16 +1098,23 @@ mod kscan_tests {
     /// The block-metadata paths (`span`'s table): smooth columns, each in one sign and one period or across them, and at
     /// the ends of `i64`, under each step as a `pre` and a `post` chain and as the main op against a constant side.
     fn check_spans(n: usize) {
-        let col = |f: &dyn Fn(i64) -> i64| { let v: Vec<u64> = (0..n as i64).map(|i| f(i) as u64).collect(); (enc_for(&v, 8), v) };
+        for (s, w) in [(6u8, 8usize), (3, 4), (2, 2), (8, 1)] { check_spans_at(n, s, w) }
+    }
+    /// A narrow column's words are its elements zero-extended while its block metadata is sign-extended, and the sum-null
+    /// sentinel (`w`'s minimum) is left out of `bsum`: both are in every width's columns.
+    fn check_spans_at(n: usize, s: u8, w: usize) {
+        let col = |f: &dyn Fn(i64) -> i64| { let v: Vec<u64> = (0..n as i64).map(|i| f(i) as u64 & (!0u64 >> (64 - 8 * w))).collect(); (enc_for(&v, w), v) };
         let dup = |e: &(O, Vec<u64>)| col(&|i| e.1[i as usize] as i64);
+        let min = i64::MIN >> (64 - 8 * w);
         let cols = [col(&|i| 5_000_000 + i * 17 % 500), col(&|i| -1000 - i * 17 % 500), col(&|i| i * 7 % 11 - 5), col(&|i| i % 3 & 1),
-            col(&|i| i64::MAX - i % 50), col(&|i| i64::MIN + i % 50), col(&|i| i64::MIN + 5 + i % 50), col(&|_| 7)];
+            col(&|i| -(i % 2)), col(&|_| -1), col(&|i| if i % 97 == 5 { min } else { i % 50 }), col(&|_| min),
+            col(&|i| i64::MAX - i % 50), col(&|i| min + i % 50), col(&|i| min + 5 + i % 50), col(&|_| 7)];
         let (k, ones, zeros) = (|v: i64| v as u64, vec![1u64; n], vec![0u64; n]);
         let cast = |s: u8, t: u8| CAST + 13 * s + t;
         let mut chains: Vec<Vec<(u8, u64)>> = Vec::new();
-        for (op, ks) in [(0u8, &[7, -5, i64::MAX, i64::MIN][..]), (1, &[7, i64::MIN]), (2, &[0, 1, 3, -3]), (47, &[1, -1, 7, -7]),
-            (48, &[1 << 20, -(1 << 20), 64, -1]), (5, &[0, 5_000_200, 1 << 30]), (6, &[0, 5_000_200, -1200]), (9, &[7, 5_000_000, 5_000_200]),
-            (10, &[7, 5_000_000]), (11, &[5_000_200]), (12, &[-1200]), (13, &[5_000_200]), (14, &[0]), (15, &[-1, 0, 1]), (16, &[0, 1]),
+        for (op, ks) in [(0u8, &[0, 1, 7, -5, i64::MAX, i64::MIN][..]), (1, &[0, 7, i64::MIN]), (2, &[0, 1, -1, 3, -3]), (47, &[1, -1, 7, -7]),
+            (48, &[1 << 20, -(1 << 20), 64, -1]), (5, &[0, -1, 5_000_200, 1 << 30]), (6, &[0, -1, 5_000_200, -1200]), (9, &[0, -1, 7, 5_000_000, 5_000_200]),
+            (10, &[0, 7, 5_000_000]), (11, &[0, 5_000_200]), (12, &[0, -1200]), (13, &[0, 5_000_200]), (14, &[0]), (15, &[-1, 0, 1]), (16, &[0, 1]),
             (18, &[5]), (19, &[5])] {
             chains.extend(ks.iter().map(|&v| vec![(op, k(v))]));
         }
@@ -1120,28 +1127,29 @@ mod kscan_tests {
             for x in &cols {
                 let es = [dup(x)];
                 for c in &chains {
-                    check1(18, rev, 6, 6, n, &ones, None, &es, c, &[]);
-                    check1(18, rev, 6, 6, n, &ones, None, &es, &[], c);
+                    check1(18, rev, s, 6, n, &ones, None, &es, c, &[]);
+                    check1(18, rev, s, 6, n, &ones, None, &es, &[], c);
                 }
             }
-            for x in &cols[..4] {
+            for x in &cols[..8] {
                 for v in [0i64, 1, -1, 5, 5_000_200] {
                     let c = col(&|_| v);
                     for op in [0u8, 1, 2, 3, 4, 5, 6, 9, 11, 13, 15, 16, 18, 19] {
-                        check1(op, rev, 6, 6, n, &ones, None, &[dup(x), dup(&c)], &[], &[]);
-                        check1(op, rev, 6, 6, n, &ones, None, &[dup(&c), dup(x)], &[], &[]);
+                        check1(op, rev, s, 6, n, &ones, None, &[dup(x), dup(&c)], &[], &[]);
+                        check1(op, rev, s, 6, n, &ones, None, &[dup(&c), dup(x)], &[], &[]);
                     }
                 }
-                // no segment start: the carry kept where every block's `x` gives `c op x = c`
+                // no segment start: with no `pre` the block summary (a sum from `bsum`); else the carry kept where every
+                // block's `x` gives `c op x = c`
                 for op in [0u8, 2, 5, 6, 15, 16] {
-                    for pre in [&[(5u8, 0u64)][..], &[(2, 0)], &[(9, 999)], &[(48, 1 << 20)]] {
-                        check1(op, rev, 6, 6, n, &zeros, Some(&enc_bits(&zeros)), &[dup(&cols[7]), dup(x)], pre, &[]);
+                    for pre in [&[][..], &[(5u8, 0u64)], &[(2, 0)], &[(9, 999)], &[(48, 1 << 20)]] {
+                        check1(op, rev, s, 6, n, &zeros, Some(&enc_bits(&zeros)), &[dup(&cols[11]), dup(x)], pre, &[]);
                     }
                 }
             }
         }
         // one period, one sign, a clamp outside the block, a composed identity: the source's pack is the answer's
-        if n > 0 {
+        if n > 0 && w == 8 {
             let (e, _) = &cols[0];
             for pre in [&[(48u8, 1u64 << 20)][..], &[(5, 1 << 30)], &[(6, 0)], &[(8, 0)], &[(2, 1)], &[(47, 1)], &[(7, 0), (7, 0)], &[(0, 9), (1, 3), (7, 0)], &[(cast(4, 3), 0)]] {
                 let got = kscan(18, false, 6, 6, n, None, &[(n, e.borrow())], pre, &[], false, false).expect("kscan span").0;
