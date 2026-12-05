@@ -463,7 +463,7 @@ theorem Tab.levels_first {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 
   exact (kseen_first hk).1
 
 /-- The count of `X` places of payload row `j` of a `fix F` side `S` (`nX_spec`'s words, as a natural; `0` past the rows). -/
-def Lang.PF.arAt {F : Lang.PF Obj true} {m : USize} (S : Lang.PF.Cols false F m) (j : Nat) : Nat :=
+noncomputable def Lang.PF.arAt {F : Lang.PF Obj true} {m : USize} (S : Lang.PF.Cols false F m) (j : Nat) : Nat :=
   if h : j < m.toNat then F.Sh.2 (Lang.PF.row S ⟨j, h⟩) else 0
 
 /-- **`Tab.levels`, assembled** (c8.1): over cells `[SN i, EN i)` whose nodes `cellNodes` read as the `DepthForest xs`
