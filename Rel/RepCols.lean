@@ -381,8 +381,8 @@ theorem Arr.concat_enc {t : QAtomicType} {n₁ n₂ n : USize} {x : Arr t n₁} 
 
 /-- Two columns' elements agree where `z`'s word at row `i` is `src`'s word at row `k`, cut to `t`'s reading. -/
 theorem Arr.get_of_cut {t : QAtomicType} {w : Nat} (ht : t.width = some w) {n m : USize} (z : Arr t n) (src : Arr t m)
-    (i : Fin n.toNat) (k : Fin m.toNat) (h : (raw .i64 n z.enc)[i.1]? = some (cutBit t ((raw t m src.enc)[k.1]?.getD 0))) :
-    z.get i = src.get k := by
+    (i : Fin n.toNat) (k : Fin m.toNat)
+    (h : (raw .i64 n z.enc)[i.1]? = some (cutBit t ((raw t m src.enc)[k.1]?.getD 0))) : z.get i = src.get k := by
   have hg : t ≠ .general := by rintro rfl; simp [QAtomicType.width] at ht
   obtain ⟨a, ha, -, ex⟩ := Arr.get_raw_atom z hg i
   obtain ⟨b, hb, hub, ey⟩ := Arr.get_raw_atom src hg k
@@ -1126,7 +1126,8 @@ theorem ColB.bound_get {o : Bool} {n : USize} {w : UInt64} {x : ColB o .i64 n} {
     rename_i z hz
     split at h
     · rename_i r hr
-      obtain ⟨a, ha, hga⟩ := Opt.maxConst x hz (s := r.1) (by simp only [colMap, hr, bind, Except.bind, pure, Except.pure])
+      obtain ⟨a, ha, hga⟩ := Opt.maxConst x hz (s := r.1)
+        (by simp only [colMap, hr, bind, Except.bind, pure, Except.pure])
       have hy : y.enc = r.1 := by
         unfold Enc.toArr at h
         split at h
@@ -1999,7 +2000,8 @@ side, row `c < n₁` the left side's word. Composes `ColB.shift_raw` with `ColB.
 theorem ColB.concat_shift_catRaw {o : Bool} {n₁ n₂ n : USize} {m : UInt64} {x : ColB o .i64 n₁} {y L : ColB o .i64 n₂}
     {z : ColB o .i64 n} (hn : n.toNat = n₁.toNat + n₂.toNat) (hs : ColB.shift m y = .ok L)
     (h : ColB.concat n x L = .ok z) (hm : o = true → ∀ k < n₂.toNat, (foRNuls n₂ (ColB.enc y))[k]? = some 0 →
-      m + (raw .i64 n₂ (ColB.enc y))[k]?.getD 0 ≠ 0x8000000000000000) : Enc.CatRaw .i64 m n₁ n₂ n (ColB.enc z) (ColB.enc x) (ColB.enc y) := fun c => by
+      m + (raw .i64 n₂ (ColB.enc y))[k]?.getD 0 ≠ 0x8000000000000000) :
+    Enc.CatRaw .i64 m n₁ n₂ n (ColB.enc z) (ColB.enc x) (ColB.enc y) := fun c => by
   obtain ⟨f, w⟩ := ColB.concat_raw hn h c
   by_cases hc : c.1 < n₁.toNat
   · simp only [dif_pos hc] at f w ⊢
