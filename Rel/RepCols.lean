@@ -829,10 +829,8 @@ theorem tagCol_get {n : USize} {s : Bool} {tag : Arr .u1 n} (h : tagCol n s = .o
 theorem Arr.noneK_get {n : USize} {what : String} {b : Arr .u1 n} (h : b.noneK what = .ok ()) (i : Fin n.toNat) :
     b.get i = false := by
   unfold Arr.noneK at h
-  split at h
-  · cases h
-  · rename_i hz0 _
-    have hz := hz0 rfl i.1
+  rcases hz0 : Arr.zeroK b with _ | ⟨_ | _, hzf⟩ <;> simp only [hz0] at h <;> try cases h
+  · have hz := hzf rfl i.1
     obtain ⟨a, ha, e⟩ := Arr.get_u1 b i
     have hw := b.wf
     cases hg : b.get i; · rfl
@@ -848,7 +846,6 @@ theorem Arr.noneK_get {n : USize} {what : String} {b : Arr .u1 n} (h : b.noneK w
       have h2 := congrArg UInt64.toNat hz
       simp at h1 h2
       omega
-  · cases h
 
 /-- **`colMap` of two columns under an op that orders null** (`Op.nulFold = some (b, fill)`), nulls included: the answer
 is `Enc.WF` and row `i` has the flag `b` folds of the sources' flags (`kscan_nul_row`; `0` and `0` where neither holds a
