@@ -507,9 +507,6 @@ theorem cross_wf {n m : USize} {X : Vals A n} {Y : Vals B m} {t : Tab A B} (h : 
   rename_i r hr
   exact canon_wf h (Vals.cross_wf hr hX hY)
 
-theorem top_wf {n m : USize} {X : Vals A n} {Y : Vals B m} {t : Tab A B} (h : Tab.top X Y = .ok t)
-    (hX : Vals.WF X) (hY : Vals.WF Y) : t.WF := cross_wf h hX hY
-
 /-- **`inl X` keeps `Tab.WF`**: `X` on both sides, a right summand of no row. -/
 theorem inl_wf {n : USize} {X : Vals A n} {t : Tab A (.sum A B)} (h : Tab.inl (B := B) X = .ok t)
     (hX : Vals.WF X) : t.WF := by

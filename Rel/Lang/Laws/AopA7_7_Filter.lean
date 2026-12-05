@@ -1,5 +1,6 @@
 import Rel.Lang.Laws.AopA10_4_Tex
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
+import Rel.Lang.Laws.PartyCost
 
 /-! # Laws of freyd `AOP/A7_7_Filter.lean` (B&dM Ex 7.41), at the list datatype, on the concrete core
 
@@ -46,30 +47,6 @@ theorem filtMapNil {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (w : List B.
   · rintro ⟨hl, -⟩; exact List.length_eq_zero_iff.1 (by simpa using hl)
   · rintro rfl; exact ⟨rfl, fun t ht => absurd ht (by simp)⟩
 
-theorem filtMapCons {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (x : A.El) (xs : List A.El) (w : List B.El) :
-    mapDen T (x :: xs) w ↔ ∃ a ws, w = a :: ws ∧ T x a ∧ mapDen T xs ws := by
-  cases w with
-  | nil =>
-    rw [mapDen_iff]
-    constructor
-    · rintro ⟨hl, -⟩
-      exact absurd hl (by simp)
-    · rintro ⟨_, _, h, -⟩
-      exact absurd h (by simp)
-  | cons a ws =>
-    rw [mapDen_iff]
-    constructor
-    · rintro ⟨hl, h⟩
-      refine ⟨a, ws, rfl, h 0 (by simp) (by simp), (mapDen_iff _ _ _).2 ⟨by simpa using hl, fun t ht ht' => ?_⟩⟩
-      simpa using h (t + 1) (by simpa using ht) (by simpa using ht')
-    · rintro ⟨a', ws', h, hT, hm⟩
-      obtain ⟨rfl, rfl⟩ := List.cons.inj h
-      obtain ⟨hl, hm⟩ := (mapDen_iff _ _ _).1 hm
-      refine ⟨by simpa using hl, fun t ht ht' => ?_⟩
-      cases t with
-      | zero => simpa using hT
-      | succ t => simpa using hm t (by simpa using ht) (by simpa using ht')
-
 /-- The fixed-point equation of `⦇[nil, cons ∪ π₂]⦈ʳ ≫ F(P)` at the step `⟨π₁P, π₂⟩cons ∪ π₂`, for any `P`: the
 cons list `x :: xs` keeps its head (which `P` must relate to its image) or drops it. -/
 theorem filtSubseq_fix {E : Obj} {P : Core.Rel E.El E.El} {Te Te' : Core.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
@@ -95,12 +72,12 @@ theorem filtSubseq_fix {E : Obj} {P : Core.Rel E.El E.El} {Te Te' : Core.Rel (Ob
     · rintro ⟨u, ⟨v, hv, hm⟩, hS⟩
       rcases (hS' x u w).1 hS with ⟨a, hP, rfl⟩ | rfl
       · exact ⟨x :: v, (foldrDen_cons Te Ssub x xs _).2 ⟨v, hv, (hSub x v _).2 (Or.inl rfl)⟩,
-          (filtMapCons P x v _).2 ⟨a, u, rfl, hP, hm⟩⟩
+          (mapDen_cons_iff P x v _).2 ⟨a, u, rfl, hP, hm⟩⟩
       · exact ⟨v, (foldrDen_cons Te Ssub x xs _).2 ⟨v, hv, (hSub x v _).2 (Or.inr rfl)⟩, hm⟩
     · rintro ⟨v, hv, hm⟩
       obtain ⟨y, hy, hS⟩ := (foldrDen_cons Te Ssub x xs v).1 hv
       rcases (hSub x y v).1 hS with rfl | rfl
-      · obtain ⟨a, ws, rfl, hP, hws⟩ := (filtMapCons P x y w).1 hm
+      · obtain ⟨a, ws, rfl, hP, hws⟩ := (mapDen_cons_iff P x y w).1 hm
         exact ⟨ws, ⟨y, hy, hws⟩, (hS' x ws _).2 (Or.inl ⟨a, hP, rfl⟩)⟩
       · exact ⟨w, ⟨v, hy, hm⟩, (hS' x w w).2 (Or.inr rfl)⟩
 

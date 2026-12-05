@@ -628,7 +628,7 @@ theorem GenK.fold_wf {E V : Obj} {e : Rel V V} {S : Rel (.prod V E) V} (we : e.W
   obtain ⟨z, hz, h⟩ := GenK.bind_ok h
   exact Tab.foldRounds_wf (fun _ _ => Tab.peelL_wf)
     (fun _ _ _ hs wP wel => (GenK.compT_wf (fun _ hp => Tab.pair_wf hp wP wel) wS).runE Known.wf_empty hs) h
-    (Tab.idU_wf hI hX) (Tab.top_wf hT hX (we.runE Known.wf_empty hv).2) (Tab.zero_wf hz)
+    (Tab.idU_wf hI hX) (Tab.cross_wf hT hX (we.runE Known.wf_empty hv).2) (Tab.zero_wf hz)
 theorem GenK.foldr_wf {E V : Obj} {e : Rel V V} {S : Rel (.prod E V) V} (we : e.Wf) (wS : S.Wf) :
     (GenK.foldr E V e S).Wf := by
   unfold GenK.foldr
@@ -639,7 +639,7 @@ theorem GenK.foldr_wf {E V : Obj} {e : Rel V V} {S : Rel (.prod E V) V} (we : e.
   obtain ⟨z, hz, h⟩ := GenK.bind_ok h
   exact Tab.foldRounds_wf (fun _ _ => Tab.peelR_wf)
     (fun _ _ _ hs wP wel => (GenK.compT_wf (fun _ hp => Tab.pair_wf hp wel wP) wS).runE Known.wf_empty hs) h
-    (Tab.idU_wf hI hX) (Tab.top_wf hT hX (we.runE Known.wf_empty hv).2) (Tab.zero_wf hz)
+    (Tab.idU_wf hI hX) (Tab.cross_wf hT hX (we.runE Known.wf_empty hv).2) (Tab.zero_wf hz)
 theorem GenK.foldI_wf {I E V : Obj} {e : Rel I (.prod V V)} {S : Rel (.prod (.prod I V) E) (.prod I V)}
     (we : e.Wf) (wS : S.Wf) : (GenK.foldI I E V e S).Wf := by
   unfold GenK.foldI

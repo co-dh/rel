@@ -16,7 +16,7 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- `Λ(R S) = Λ(R) E(S)`, `E(S) = Λ(∋ S)`: the image of the set `Λ(R)` under `S`, when `Λ(R)` has a set at every point
-    (`dom(Λ(R)) = 𝟙`). `Tm.Ecomp_den` is the case `R = ∋ R'`. -/
+    (`dom(Λ(R)) = 𝟙`). `EDen_comp` is the case `R = ∋ R'`. -/
 theorem Tm.lamE_den {A B C : Obj} {R : Tm A B} {S : Tm B C} (ρ : Val)
     (h : (Tm.dom R.setLam).den ρ = (Tm.id (A := A)).den ρ) :
     (Tm.comp R S).setLam.den ρ = (Tm.comp R.setLam S.setImage).den ρ :=

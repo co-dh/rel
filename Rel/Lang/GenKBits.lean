@@ -2283,7 +2283,7 @@ theorem top_wf {V : Rel B B} (wV : V.Wf) : (GenK.top A B V).Wf := by
     obtain ⟨w, hw, ht⟩ := bind_ok ht
     have wW := cut_wf kW (wV.runE kW hv) hw
     cases hP : K.pairs with
-    | none => simp only [hP] at ht; exact Tab.top_wf ht hX wW.2
+    | none => simp only [hP] at ht; exact Tab.cross_wf ht hX wW.2
     | some p =>
       simp only [hP] at ht
       have wp : p.WF := by have h3 := hK.2.2; rw [hP] at h3; exact h3
