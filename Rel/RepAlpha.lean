@@ -402,8 +402,8 @@ theorem alphaDepth_spec {B : Obj} {n : USize} {z : Arr .i64 n} {cs : List (Vals 
     rw [Except.bind_eq_ok'] at h₁; obtain ⟨ix, hix, h₁⟩ := h₁
     rw [Except.bind_eq_ok'] at h₁; obtain ⟨ga, hga, h₁⟩ := h₁
     rw [Except.bind_eq_ok'] at h₁; obtain ⟨gb, hgb, h₁⟩ := h₁
-    rw [Except.bind_eq_ok'] at h₁; obtain ⟨e, he, h₁⟩ := h₁
     rw [Except.bind_eq_ok'] at h₁; obtain ⟨p, hp, h₁⟩ := h₁
+    have he := colArr_ok hp
     rw [Except.bind_eq_ok'] at h₁; obtain ⟨Y, hY, h₁⟩ := h₁
     have hb' : ¬2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat := by omega
     have hse : ∀ i : Fin n.toNat, 0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧
@@ -424,7 +424,7 @@ theorem alphaDepth_spec {B : Obj} {n : USize} {z : Arr .i64 n} {cs : List (Vals 
       rw [es, toNat_toUInt64 (by have := hb1 i.1; omega)] at eb
       simp only [bind, Except.bind, Except.ok.injEq] at hw'; subst hw' hx hy hv
       rw [ea, eb] at hE
-      simp only [ValsB.row, ColB.get, Arr.get_i64, Arr.of_enc hp, hE]
+      simp only [ValsB.row, ColB.get, Arr.get_i64, hE]
       apply Int64.toBitVec_inj.1; simp <;> ac_rfl
     have hrY : ∀ i, ValsB.row Y i = (ValsB.row (o := false) (A := .arr (.prod .long B)) ⟨m, lo, hi, (d, fs)⟩ i).map
         fun q => q.1 - ((ValsB.row (o := false) (A := .arr (.prod .long B)) ⟨m, lo, hi, (d, fs)⟩ i).map
@@ -627,7 +627,6 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
   simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r, cs⟩, hu, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨cz, hcz, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z₀, h₀, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨m, lo, hi, d', g⟩, hf, h⟩ := h
@@ -695,7 +694,7 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
       show (Arr.get hi i).toInt = (Arr.get hiD i).toInt
       rw [Arr.get_i64, Arr.get_i64]
       exact congrArg (fun w : UInt64 => w.toInt64.toInt) (((bZ i).2.trans (by rw [hsum, hlen i])).trans (bD i).2.symm)
-    have hz0 : (z.get i).toInt = 0 := by simp [Arr.get_i64, Arr.of_enc hz, colConst_raw hcz, i.2]
+    have hz0 : (z.get i).toInt = 0 := by simp [Arr.get_i64, colConst_raw (constArr_ok hz), i.2]
     -- `p - p₀ + 1` in `Int64` is the `Int` one: `0 ≤ p - p₀ ≤ i < c.m` and `c.m + 1 < 2^63` (`Vals.cat`'s bound)
     have i64 : ∀ a b : Int64, 0 ≤ a.toInt - b.toInt → a.toInt - b.toInt + 1 < 2 ^ 63 →
         (a - b + 1).toInt = a.toInt - b.toInt + 1 := fun a b h0 h1 => by

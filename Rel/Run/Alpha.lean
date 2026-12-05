@@ -94,9 +94,9 @@ def alphaDepth {B : Obj} {n : USize} (z : Arr .i64 n) (cs : List (Vals (.arr (.p
       let w ← colMap .sub n hi.enc lo.enc
       let (T, G, u) ← expand n w
       let s ← kgather T G n lo.enc
-      let e ← colMap .sub T (← kgather T (← colMap .add T s u) m d.enc) (← kgather T s m d.enc) .i64 .i64 []
+      let e ← colArr .sub T (← kgather T (← colMap .add T s u) m d.enc) (← kgather T s m d.enc) .i64 .i64 []
         [(.add, 1)]
-      Vals.cat Z (← Vals.cells n w (← Arr.of .i64 T e "alpha: a subtree's depths"))) (← Vals.tau z)
+      Vals.cat Z (← Vals.cells n w e)) (← Vals.tau z)
 
 /-- **`α` on the rows of `X`**: row `i` the tree whose root is the shape row of `X[i]` and whose subtrees are those at
 its `X` places, `[root] ++ t₁ ++ … ++ tₖ` built as `cons` builds a list (`Vals.tau`, `Vals.cat`), its `d` column the
@@ -105,7 +105,7 @@ def Vals.alpha {F : Lang.PF Obj true} {n : USize} (X : Vals (F.app fun _ => .fix
     Except String (Vals (.fix F) n) := do
   if 2 ^ 63 ≤ n.toNat then throw s!"alpha: {n} rows past 2^63"
   let (r, cs) ← Lang.PF.unroll F F X
-  let z ← Arr.of .i64 n (← colConst n 0) "alpha: the root depths"
+  let z ← constArr n 0
   let Z₀ ← Vals.tau ((z, r) : Vals (.prod .long (F.app fun _ => .one)) n)
   match ← cs.foldlM Vals.cat Z₀, ← alphaDepth z cs with
   | ⟨m, lo, hi, (_, g)⟩, ⟨m', _, _, d⟩ =>
