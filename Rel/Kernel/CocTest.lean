@@ -174,7 +174,7 @@ def blockSum (metadata pack : ByteArray) (starts : Array Nat) (b : Nat) : UInt64
 def sumN (xs : List UInt64) (ns : List Nat) : UInt64 × UInt64 :=
   let nul := Column.packIds 1 xs.length fun i => (ns.contains i).toNat
   let r := mp (Coc.encode (u 8) (dense xs) nul)
-  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock (2 ^ Column.lgEnc)8 xs.length 0 (dense xs) nul).2.2.1)
+  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock (2 ^ Column.lgEnc) 8 xs.length 0 (dense xs) nul).2.2.1)
 example : sumN [100, 0, 105] [1] = (205, 205) := by decide +kernel
 #guard sumN [100, 0, 105] [1] == (205, 205)
 
