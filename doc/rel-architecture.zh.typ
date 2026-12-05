@@ -379,39 +379,36 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   diagram(spacing: (2mm, 8mm), edge-stroke: 0.8pt, label-size: 8pt,
     node((0, 0), [列：$n$ 个 code], ..bx(c-run, none)),
     edge((0, 0), (0, 1), "-|>", [每 $2^"lg"$ 个一块，`lg` 每列自选], label-side: left),
-    node((0, 1), grid(columns: 4, gutter: 0pt,
+    node((0, 1), grid(columns: 3, gutter: 0pt,
       box(fill: c-sem.lighten(70%), inset: 5pt, stroke: 0.6pt + c-sem)[frame $b$],
       box(fill: c-syn.lighten(75%), inset: 5pt, stroke: 0.6pt + c-syn)[宽度 $w ∈ 0..64$],
-      box(fill: c-run.lighten(80%), inset: 5pt, stroke: 0.6pt + c-run)[$2^"lg"$ 个 $w$ 位偏移，紧密打包],
-      box(fill: c-rs.lighten(80%), inset: 5pt, stroke: 0.6pt + c-rs)[patch 列表])),
+      box(fill: c-run.lighten(80%), inset: 5pt, stroke: 0.6pt + c-run)[$2^"lg"$ 个 $w$ 位偏移，紧密打包])),
   ),
-  caption: [第 $i$ 个元素 $= b + "offset"_w [i]$；若 $i$ 在 patch 列表中，则等于 patch 值。
-    写出端 `Coc.planOf`（Lean，是规约）对每块取 $d ∈ 0.."bitwidth"(max − min)$ 使
-    $"cost"(d) = ⌈n_b d \/ 8⌉ + (2 + "esz") · "npatch"("frameAt"(d), d)$ 最小，同价取较窄的 $d$（$w = d$）；
-    $"frameAt"(d)$ 是使 patch 最少的块内 key，同数取最小者，从 $min$ 起找。
+  caption: [第 $i$ 个元素 $= b + "offset"_w [i]$。
+    写出端 `Coc.planOf`（Lean，是规约）对每块取 $b = min$、$w = "bitwidth"(max − min)$，所以块内每个值都在 $w$ 位之内
+    （带 null 标志的块见下面 `1+atom`）。
     `lg` 是列的参数（如 0..16）：值域变化快的列用小块（每块 $w$ 更窄），平稳的列用大块（base 和宽度的开销更少）。],
 )
 
 #tbl(c-run, (auto, auto, 1fr), ([旧形式], [在 foR 中], [说明]),
-  [`bits`（bitmap）], [$b = 0$，$w = 1$], [布尔列、mask；`u1` 列只有这一种布局（owner 2026-12-04）：宽度 1 的列不出 patch，规则只写在 `Coc.encode` 的 body `encodeAt lgEnc width x (width != 1) nul least`],
+  [`bits`（bitmap）], [$b = 0$，$w = 1$], [布尔列、mask；无 null 的 `u1` 块：0 与 1 混合时残差就是 bitmap，全 0 或全 1 时 $w = 0$、$b$ 是该值],
   [`enum` / ids], [$b = 0$，$w = ⌈log_2 "card"⌉$，同样的残差打包], [code 列的常态],
   [`foR`], [一般情形], [不变],
   [常量列], [$w = 0$], [只存 frame],
-  [离群值], [窄 $w$ 加 patch 列表], [如 `[0×10, 255]`：原来 $w = 8$，打包 1024 字节；现在 $w = 0$ 加一个 patch，打包 40 字节；`u1` 列除外（见上行）],
+  [离群值], [所在块取 $w = "bitwidth"(max − min)$], [离群值只加宽它自己那一块],
   [`bytes`（dense）], [不再是一种形式], [只在某块值域确实需要 $w = 8k$ 时出现，是 foR 的退化块，不单独实现],
 )
 
 - 结论：*一种编码*，就是现有的 `Ext.Enc.foR`（曾设想的 `packed` 即去掉缓存的 `foR`，已弃用）。`Enc.raw` 只有一个解码，所有 kernel 的模型仍写在 `raw` 上。
 - 缓存（只服务速度，语义从不读，证明零成本）：`maxv`（谓词跳过整块）、`bsum`/`sumnul`/`sumn`（O(nblk) 求和）、`off`（块起点）。
-- 写出：Lean 的 `Coc.planOf` 是规约，对每块按上图的 cost(d) 选 $d$；Rust `enc::for_blk` 写出同样的字节，`CocTest` 逐字节核对。
+- 写出：Lean 的 `Coc.planOf` 是规约，对每块取上图的 $(b, w)$；Rust `enc::for_blk` 写出同样的字节，`CocTest` 逐字节核对。
   运行路径唯一的写出端是 extern `Coc.encode … : Enc`（K1）；kernel body 里的 `Kernel.wordsFoR` 是它的 `@[reducible]` 写法，Run 不调用（§1.1）。
-- null 是普通值，不是必被 patch 的值。
-- 读：Lean 的 `foRBits`/`foRWords` 读 patch 和 frame，只在 kernel 的 body 与规范里出现，Run 不调用（§1.1）；Rust 的每个读者都经过 `coc::view`。
+- 读：Lean 的 `foRBits`/`foRWords` 读 frame 和残差，只在 kernel 的 body 与规范里出现，Run 不调用（§1.1）；Rust 的每个读者都经过 `coc::view`。
 
 #card(c-run, [`1+atom`：null 在带内（决定 K）])[
   可空原子 `1+V` 存成*一列*，含义仍是 `1+V`（null = `inl ∗`；主人定 2026-11-22：可空类型写 `1+X`，原 `X+1` 废）。宽度字节只用到 64，第 7 位空出来作 null 标志：
-  `widthAt` 读低 7 位，`nulAt` 读第 7 位（Rust `NUL_FLAG`、`Meta::w`、`Meta::nul`）。带标志的块里残差 0 是 null，块基是 min−1，所以每个值的残差 ≥ 1；
-  不带标志的块没有任何代价，现有列的含义不变，解码与宽度也不变。\
+  `widthAt` 读低 7 位，`nulAt` 读第 7 位（Rust `NUL_FLAG`、`Meta::w`、`Meta::nul`）。带标志的块里残差 0 是 null，块基恒为 min−1，所以每个值的残差 ≥ 1，宽度是 `widthFor(max − 块基)`；
+  不带标志的块没有任何代价。可空的 `i64` / `datetime` 列里，非 null 的 `Int64.minValue` 读作 null（假定这样的值不出现）。\
   例：一块 $w = 6$、base $= 99$（min $= 100$）、带标志：残差 `000110` 是 $105$，`000000` 是 null。
   若该块非 null 值的跨度 $max − min$ 恰为 $2^6 − 1 = 63$（最大残差 64），编码器把 $w$ 加宽到 7；全 null 的块是 $w = 0$ 加标志。
   `maxv` 是非 null 值的极大值，带标志块的 base 是 min−1，`bsum` 不计 null（kernel 算 $"base"·k + Σ r$，$k$ 是非 null 行数）。
@@ -419,13 +416,13 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     （q 把 long 的 null 存成最小整数）。kernel：`nulCodes` 先排一列"null 0 / 值 1"，`kasc` 因此把 null 排最前
     （`TestNullband` 的 `#guard`）；`seen` 中所有 null 相等，所以 join 时 null 与 null 相配、与任何值不配。
   - null 码是残差 0（主人定 O）：块内比码即 null 在前；规范只经 `foRNul`/`Opt.isNul`（`noncomputable`）判 null，运行时经 `kscan .null` 的掩码（残差 0 只在 `Column.foRNul`
-    与 `Coc.nulBlock`，即 Rust `is_nul`）；旧的全 1 残差写成的 own 文件要重写。
+    与 `Coc.nulBlock`，即 Rust `is_nul`）。
   - 没有 null 字：规格把可空列的元素读成 `Option`（`foROpt`：带标志块的 null 读成 `none`；
     `foROpt_plain`：不带标志的块读成原值）。普通的 `Arr t n` 只在没有带标志的块时成立。
   - 逐点运算传播 null（q 的 `1+0N = 0N`）：列 × 正常数、标量加减不用判；两列运算与 `div` 以 `[r≠0]` 掩码。折叠跳过 null
     （`sum 100 0N 105 = 205`，`sum ≜ inr° ≫ ⦇0,+⦈`，null 是折叠的单位而不是零）。二元 `max` `min` 把 null 排在每个值之下：
     `max(0N,5) = 5`，`min(0N,5) = 0N`。拼接是同一个 `kscan .first` 流，null 留在带内。
-  - kernel 不解码，只在编码上判 null（`foRNul`：标志 ∧ 无 patch ∧ 残差 $= 0$）：`inl` 不动存储；`inr°` 留非 null 行
+  - kernel 不解码，只在编码上判 null（`foRNul`：标志 ∧ 残差 $= 0$）：`inl` 不动存储；`inr°` 留非 null 行
     （不带标志的块整块留下）；`inl°` 留 null 行；`tot(R)` 是 scatter 到全 null 列；`sum` 经 `bsum` 跳过 null。
     gather、scatter、seen 带着标志走（gather 出的块可能变成带标志）。
   - 浮点：ALP 的每块整数也是 foR（`alpBits` 读 `foRBits`），同一标志适用。
@@ -508,7 +505,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 - `Op` 不再是枚举：`cast (s t : QAtomicType)` 带两个字段（S6），所以 `kscan`/`kscatter` 以借用对象 `@& Op` 传它，
   不再是一个字节。无字段的 `Op` 是 `lean_box(序号)`，`cast s t` 是 tag 46 的构造子对象，两个 `u8` 标量字段；
   Rust 用 `op_code` 读它。
-- 编解码也是 `@[extern]`，但不是关系运算，不计入 5 个：`Coc.encode (width) (x : @& ByteArray) (nul) (least) : Enc`（K1，
+- 编解码也是 `@[extern]`，但不是关系运算，不计入 5 个：`Coc.encode (width) (x : @& ByteArray) (nul) : Enc`（K1，
   原返回 `ByteArray × ByteArray`，Rust 不改：两者在 Lean ABI 里同形）；`Coc.decode (width) (e : @& Enc) (n) : ByteArray`
   （K2，原收 `metadata pack`；`.pos` 列写成 `0 … n−1`）。
 
@@ -1251,7 +1248,7 @@ t {⦇𝟙, plus⦈} 12：
     [理由：程序与证明写成一个：`d` 是值，不是行号，一格读出的行表 `(d − d[lo], F(1))` 只由这一段行决定，所以 `rep` 仍是「读出每格的行」，同 `arr`（P1 = U）；`p` 是指向本列的行号，读出的行表还取决于这一段放在 payload 的哪里。\
     DRY：移动或共享 payload 行的运算在 `d` 上原样可用。`ValsB.gather` 的 `arr` 一支只取 `lo` `hi`，payload 不动（`Rel/Run/Gather.lean:124-135`）；`ValsB.concat` 只把第二侧的 `lo` `hi` 加 `m₁`，payload 走泛型的递归（`Rel/Run/Cols.lean:231-248`；`use_site`：`Rel/Run` 的 `SetOps` `Comp` `Div` `Merge` `Bits` `List`）。
     W 下 `p` 是 `lo` `hi` 之外的第三种位置列，这些运算各要一支专门的平移与一条引理（拼接时的平移是标量加，便宜；代价是多出的机制）。\
-    高效：foR 的位宽按块定（`Column.widthAt`；块长 `2^lg`，`6 ≤ lg ≤ 16`：`Column.blk` `Column.lgOk`，`Rel/Kernel/Value.lean:226-236`）。`d` 的残差不超过深度；`p` 的一块里只要有一行的父在远处（根的靠后的子节点），这一块就要 `log n` 位或一个 patch；在链上两者相同，都是块长（推导，未量）。
+    高效：foR 的位宽按块定（`Column.widthAt`；块长 `2^lg`，`6 ≤ lg ≤ 16`：`Column.blk` `Column.lgOk`，`Rel/Kernel/Value.lean:226-236`）。`d` 的残差不超过深度；`p` 的一块里只要有一行的父在远处（根的靠后的子节点），这一块就要 `log n` 位；在链上两者相同，都是块长（推导，未量）。
     按层运行（§8.7 第 2 步）只读 `d`；W 每次先跑 `p → d`（轮数 = 深度，每轮一次全列 `gather`）。\
     两者相同的：`α°` 都不重写节点行（`d` 读相对值；`p` 的行号仍有效，但子树格的根不再指向自己，要改由「行号 = `lo`」认出根）；`α` 都要给每棵子树的行加一个常数（`d` 加深度差；`p` 加位置差，另把各子树的根指向新根）。删除子树：`d` 不改，`p` 要减去它之前被删的行数（§8.7 的运算表）。\
     未取：W　存 `p`（行仍按 preorder，格仍是区间），`d` 由 `p → d` 算出：父的查找是一次 `gather`，但 `⦇h⦈` 的按层运行不用它],
