@@ -55,7 +55,7 @@ def depthBadAt {α : Type} (ar : α → Nat) (rs : Array α) (ds : Array Int) (b
 `ValsB.treeCheck` reads it): the depth clause of `ValsB.WFOn`, checked where a `fix F` side enters. -/
 def cellDepthBad {o : Bool} {n m : USize} (F : Lang.PF Obj true) (lo hi : ColB o .i64 n) (d : Arr .i64 m)
     (f : Lang.PF.Cols false F m) (P : Fin n.toNat → Bool) : Option (Fin n.toNat) :=
-  let rs := Lang.PF.rowsImpl f; let ds := Array.ofFn fun i : Fin m.toNat => (d.get i).toInt
+  let rs := Lang.PF.rowsImpl f; let ds := (Arr.rowsImpl d).map (·.toInt)
   let los := ColB.rowsImpl lo; let his := ColB.rowsImpl hi
   firstBad (fun i => let a := (los[i.1]?.getD 0).toInt.toNat; let b := (his[i.1]?.getD 0).toInt.toNat
     !P i || (depthBadAt F.Sh.2 rs ds (ds[a]?.getD 0) (b - a) a []).isNone) 0
@@ -66,7 +66,8 @@ def sumTreeOf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
     (cx : va n → (Fin n.toNat → Bool) → Except String Unit) (cy : vb n → (Fin n.toNat → Bool) → Except String Unit)
     (P : Fin n.toNat → Bool) : SV va vb n bd → Except String Unit
   | .opt .. => pure ()
-  | .gen _ tag x y => do cx x (fun i => P i && !tag.get i); cy y (fun i => P i && tag.get i)
+  | .gen _ tag x y => let ts := Arr.rowsImpl tag
+    do cx x (fun i => P i && !(ts[i.1]?.getD false)); cy y (fun i => P i && (ts[i.1]?.getD false))
 
 mutual
 /-- Every `fix F` column of `x` (a payload's included), over the rows `P` owns, has each owned cell one tree of its
@@ -82,10 +83,10 @@ def ValsB.treeCheck : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n �
       (fun y P => ValsB.treeCheck (o := true) (A := b) y P) P (ValsB.view s)
   | _, .one, _, _, _ => pure ()
   | _, .fix F, n, ⟨m, lo, hi, d, f⟩, P => do
-    if let some i := cellTreeBad F lo hi f P then
-      throw s!"treeCheck: cell {i}: its rows [{ColB.get lo i}, {ColB.get hi i}) are not one tree"
-    let rs := Lang.PF.rowsImpl f; let ds := Array.ofFn fun i : Fin m.toNat => (d.get i).toInt
     let los := ColB.rowsImpl lo; let his := ColB.rowsImpl hi
+    if let some i := cellTreeBad F lo hi f P then
+      throw s!"treeCheck: cell {i}: its rows [{los[i.1]?.getD 0}, {his[i.1]?.getD 0}) are not one tree"
+    let rs := Lang.PF.rowsImpl f; let ds := (Arr.rowsImpl d).map (·.toInt)
     for h : i in [0:n.toNat] do
       if P ⟨i, h.upper⟩ then
         let a := (los[i]?.getD 0).toInt.toNat; let b := (his[i]?.getD 0).toInt.toNat
