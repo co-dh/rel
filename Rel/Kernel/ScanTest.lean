@@ -394,6 +394,35 @@ private def p2pat (n : Nat) : Array UInt64 :=
       (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
     ((List.range n).foldlM (kscanRow .add (rv seg1) (rv imin) [rv c5]) #[]).toOption.map (fun out => (rv out).toList)
 
+-- P8: `summary` for `pre = [(cmp, k)]` with fold `.add` / `.sub`, `seg` all-0 and mixed, patched, 2-step `pre`, both `rev`
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let pat : Array UInt64 := (Array.range n).map fun i => (if i % 97 = 5 then 100000 else 100 + (i * 7) % 100).toUInt64
+  let zeros := Array.replicate n (0 : UInt64)
+  let seg0 := Array.replicate n (0 : UInt64)
+  let segMix : Array UInt64 := (Array.range n).map fun i => if i = 2048 then 1 else 0
+  let ep := kfoR pat
+  let ez := kfoR zeros
+  let g0 : Enc := .foR (Coc.bools n fun _ => false).1 (Coc.bools n fun _ => false).2
+  let gm : Enc := .foR (Coc.bools n fun i => i = 2048).1 (Coc.bools n fun i => i = 2048).2
+  ([Op.eq, .ne, .lt, .le, .gt, .ge].all fun cmp => [(100 : UInt64), 150, 100000].all fun kv =>
+    [(seg0, g0), (segMix, gm)].all fun (seg, g) => [false, true].all fun rev =>
+      let rv := fun x : Array UInt64 => if rev then x.reverse else x
+      let gEff := (Array.range n).map fun i => if (if rev then i + 1 = n else i = 0) then 1 else seg[i]!
+      let seedCmp := zeros.map fun z => (cmp.eval kv z).toOption.getD 0
+      let patCmp := pat.map fun x => (cmp.eval kv x).toOption.getD 0
+      (kscan .add rev .i64 .i64 (USize.ofNat n) (some g) (ks (USize.ofNat n) [ez, ep]) [(cmp, kv)] []).toOption.map
+        (fun r => ((r.1.raw .i64 (USize.ofNat n)).toList, r.2)) ==
+      ((List.range n).foldlM (kscanRow .add (rv gEff) (rv seedCmp) [rv patCmp]) #[]).toOption.map
+        (fun out => ((rv out).toList, out.back?)))
+  && [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    let gEff := (Array.range n).map fun i => if (if rev then i + 1 = n else i = 0) then 1 else 0
+    let seed2 := zeros.map fun _ => (1 : UInt64)
+    let pat2 := pat.map fun x => if x = 100 then 0 else 1
+    (kscan .add rev .i64 .i64 (USize.ofNat n) (some g0) (ks (USize.ofNat n) [ez, ep]) [(.eq, 100), (.not, 0)] []).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow .add (rv gEff) (rv seed2) [rv pat2]) #[]).toOption.map (fun out => (rv out).toList)
+
 end Rel.Kernel
 
 

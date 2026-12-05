@@ -415,6 +415,10 @@ fn chain(c: &[(u8, u64)], v: &mut [u64]) {
     for &(op, k) in c { by_op!(op, OP => { let o = if OP == CAST { op } else { OP }; for x in v.iter_mut() { *x = op_word(o, k, *x) } }) }
 }
 
+/// Blocks summarised by P8 (`pre = [(cmp, k)]` under `.add`/`.sub` without decoding element words).
+#[cfg(test)]
+static PRE_SUMMARY: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
 impl Scan<'_> {
     /// `Col::load` of a folded column through `chain pre`, a null row then the word `fill` (`fillNul` after `chainAll pre`).
     fn col(&self, c: &Col, lo: usize, out: &mut [u64], tmp: &mut [u8]) {
@@ -541,11 +545,33 @@ impl Scan<'_> {
     }
     /// Block `b`'s last row from `c` where no row of it starts a segment and the folded columns' metadata give it: `+`
     /// and `-` move the carry by the blocks' sums (`bsum`, which skips only the null, and a block holding the null
-    /// has it as its minimum), `min` and `max` by their extremes, `first` and an empty fold leave it.
-    fn summary(&self, b: usize, c: u64) -> Option<u64> {
+    /// has it as its minimum), or by the count of a single-compare `pre` step (`blk_cmp` / `mask_blk` popcount),
+    /// `min` and `max` by their extremes, `first` and an empty fold leave it.
+    fn summary(&self, b: usize, nb: usize, c: u64) -> Option<u64> {
         let m = |f: &dyn Fn(u64, Coc) -> Option<u64>| self.xs.iter().try_fold(c, |a, x| f(a, x.coc(b)?));
         match self.op {
             _ if self.xs.is_empty() => Some(c),
+            0 | 1 if matches!(self.pre, &[(9..=14, _)]) => {
+                use crate::cocops::{EQ, GE, GT, LE, LT, NE};
+                let (cmp, kv) = self.pre[0];
+                let on_x = [EQ, NE, GT, GE, LT, LE];
+                let cop = on_x[(cmp - 9) as usize];
+                let r = m(&|a, k| {
+                    let cnt = match crate::codec::blk_cmp(cop, k.meta.base[b], k.meta.maxv[b], kv as i64, kv as i64) {
+                        0 => 0u64,
+                        1 => nb as u64,
+                        _ => {
+                            let (mut w64, mut scr) = ([0u64; BLK / 64], pod::Scr::<u64>::new(nb + 8));
+                            crate::codec::mask_blk(&k, b, nb, cop, kv as i64, &mut w64, pod::bytes_mut(&mut scr));
+                            (0..nb.div_ceil(64)).map(|i| (w64[i] & crate::bitblk::live(nb, i)).count_ones() as u64).sum()
+                        }
+                    };
+                    Some(op_word(self.op, a, cnt))
+                });
+                #[cfg(test)]
+                if r.is_some() { PRE_SUMMARY.fetch_add(1, core::sync::atomic::Ordering::Relaxed); }
+                r
+            }
             // the metadata describe the stored words, not the words `pre` maps them to
             _ if !self.pre.is_empty() => None,
             0 | 1 => m(&|a, k| (k.meta.base[b] != i64::MIN).then(|| op_word(self.op, a, k.meta.bsum[b] as u64))),
@@ -572,7 +598,7 @@ impl Scan<'_> {
             let next_b = if self.rev { b.checked_sub(1) } else { (b + 1 < nblk).then_some(b + 1) };
             if next_b.is_none_or(|nb_| self.seg_cls[nb_].1) { continue }
             let quiet = self.seg_cls[b].0 == SegCls::None;
-            c = match self.summary(b, c).filter(|_| quiet) {
+            c = match self.summary(b, nb, c).filter(|_| quiet) {
                 Some(v) => v,
                 None => { self.block(lo, c, &mut tmp[..nb]); tmp[if self.rev { 0 } else { nb - 1 }] }
             };
@@ -847,7 +873,7 @@ mod kscan_tests {
         }
     }
     #[allow(clippy::too_many_arguments)]
-    fn check1(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: &[u64], g: Option<&O>, es: &[(O, Vec<u64>)], pre: &'static [(u8, u64)], post: &[(u8, u64)]) {
+    fn check1(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: &[u64], g: Option<&O>, es: &[(O, Vec<u64>)], pre: &[(u8, u64)], post: &[(u8, u64)]) {
         let xs: Vec<Vec<u64>> = es.iter().skip(1).map(|e| chained(pre, &e.1)).collect();
         // `kscanStream`: `first` over several sources reads them as one column, whose rows must be the `n`
         let stream = op == 18 && pre.is_empty() && post.is_empty() && es.len() > 1;
@@ -1236,6 +1262,37 @@ mod kscan_tests {
             // 4-byte source (must not shift, must match rows)
             let w4: Vec<u64> = (0..n as u64).map(|i| (i * 13) & 0xffff_ffff).collect();
             check1(0, false, 5, 6, n, &seg1, None, &[(enc_for(&w4, 4), w4), (e5, c5)], &[], &[]);
+        }
+    }
+    #[test] fn kscan_summary_counts_predicate_blocks() {
+        use core::sync::atomic::Ordering::Relaxed;
+        for n in [0usize, 1, 1000, 1024, 2500] {
+            let pat: Vec<u64> = (0..n as u64).map(|i| if i % 97 == 5 { 100_000 } else { 100 + (i * 7) % 100 }).collect();
+            let pat2: Vec<u64> = (0..n as u64).map(|i| if i % 53 == 1 { 100_000 } else { 100 + (i * 11) % 100 }).collect();
+            let zeros = vec![0u64; n];
+            let seg0 = vec![0u64; n];
+            let seg_mix: Vec<u64> = (0..n as u64).map(|i| (i == 2048) as u64).collect();
+            let (ep, ep2, ez) = (enc_for(&pat, 8), enc_for(&pat2, 8), enc_for(&zeros, 8));
+            let (sg0, sg_mix) = (enc_bits(&seg0), enc_bits(&seg_mix));
+            for kv in [50u64, 100, 150, 100_000, 200_000] {
+                let before = PRE_SUMMARY.load(Relaxed);
+                for cmp in 9u8..=14 {
+                    for rev in [false, true] {
+                        for (seg, sg) in [(&seg0, &sg0), (&seg_mix, &sg_mix)] {
+                            check1(0, rev, 6, 6, n, seg, Some(sg), &[(ez.borrow().to_owned(), zeros.clone()), (ep.borrow().to_owned(), pat.clone())], &[(cmp, kv)], &[]);
+                            check1(1, rev, 6, 6, n, seg, Some(sg), &[(ez.borrow().to_owned(), zeros.clone()), (ep.borrow().to_owned(), pat.clone())], &[(cmp, kv)], &[]);
+                            check1(0, rev, 6, 6, n, seg, Some(sg), &[(ez.borrow().to_owned(), zeros.clone()), (ep.borrow().to_owned(), pat.clone()), (ep2.borrow().to_owned(), pat2.clone())], &[(cmp, kv)], &[]);
+                        }
+                    }
+                }
+                if n > 1024 {
+                    assert!(PRE_SUMMARY.load(Relaxed) > before, "n {n} kv {kv}: PRE_SUMMARY did not fire");
+                }
+            }
+            // 2-step pre must NOT take summary and must match rows
+            for rev in [false, true] {
+                check1(0, rev, 6, 6, n, &seg0, Some(&sg0), &[(ez.borrow().to_owned(), zeros.clone()), (ep.borrow().to_owned(), pat.clone())], &[(9, 100), (17, 0)], &[]);
+            }
         }
     }
 }
