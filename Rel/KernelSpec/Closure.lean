@@ -197,10 +197,6 @@ theorem foRNuls_wordsFoR (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn :
   simp only [foRNuls, Array.getElem?_map, Array.getElem?_range, show i < n.toNat by omega, if_true, Option.map_some]
   cases hb : Column.bitAt nul i <;> cases hf : Column.foRNul md pk (Column.blockStarts md) i <;> simp_all
 
-/-- A column with no flagged block holds no null: `hasNul` reads the flags alone. -/
-theorem hasNul_of_nulAt {md pk : ByteArray} (h : ∀ b < Column.nblk md, Column.nulAt md b = false) :
-    hasNul (.foR md pk) = false := hasNul_foR_false.2 h
-
 /-- A column with no flagged block has no null row: `foRNul` needs the row's block flagged. -/
 theorem foRNul_of_plain {md pk : ByteArray} (h : hasNul (.foR md pk) = false) {i : Nat}
     (hi : i < Column.blk md * Column.nblk md) : Column.foRNul md pk (Column.blockStarts md) i = false := by
@@ -844,7 +840,7 @@ theorem foRBytes_wf (t : QAtomicType) (hu : t ≠ .u1 ∧ t.width.isSome) (b : B
     `encode` itself, so a caller at a literal width unifies it without evaluating the encoder. -/
 theorem encode_plain (w : Nat) (hw : 0 < w ∧ w ≤ 8) (b : ByteArray) :
     Kernel.hasNul (Kernel.Coc.encode w.toUSize b) = false :=
-  Verify.hasNul_of_nulAt (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) w hw.1 hw.2 b)
+  Kernel.hasNul_foR_false.2 (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) w hw.1 hw.2 b)
 
 /-- The `n` booleans `p` as 0/1 bytes encoded at width 1 are a well formed boolean column of `n` rows: each element
     `0` or `1` (`foRBits_bools`), its blocks covering `n`, its `lg` the encoder's. -/
@@ -874,7 +870,7 @@ theorem bools_plain (n : USize) (p : Nat → Bool) :
   have h1 : USize.ofNat32 1 (by decide) = (1 : Nat).toUSize := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp)
   rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _ false) h1]
-  exact Verify.hasNul_of_nulAt (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) 1 (by decide) (by decide) _)
+  exact Kernel.hasNul_foR_false.2 (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) 1 (by decide) (by decide) _)
 
 /-- `foRBits` with no hoisted table reads the start `blockStarts` holds (`blockStarts_get`), so
     `Column.get`'s `#[]` and the kernels' table are one decode. -/

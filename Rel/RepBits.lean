@@ -118,7 +118,7 @@ theorem Vals.code2_spec {n₁ n₂ : USize} {x : Vals A n₁} {y : Vals A n₂} 
   simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl, rfl, rfl⟩ := h
   have hNn := catRows_ok hcat
-  have hzr := Vals.concat_row hNn x y hz hx hy
+  have hzr := fun c => ValsB.concat_row hNn x y hz hx hy c (by split <;> trivial)
   obtain ⟨hkN, hck, hrep, hceq⟩ := Vals.code_spec hcode (Vals.concat_wf hNn hz hx hy)
   have hU64 : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
   have hNU := N.toNat_lt_size

@@ -1790,13 +1790,6 @@ theorem Tab.concat_key_arr_payload {b : Obj} {v : Obj} {R S C : Tab (.arr b) v} 
   obtain ⟨h1, h2, -⟩ := ValsB.concat_arr_payload this
   exact ⟨h1, h2⟩
 
-/-- **Row `c` of `ValsB.concat`** of two sides owning every row (`Vals.WF`):`ValsB.concat_row` at `P = True`. -/
-theorem Vals.concat_row {A : Obj} {n₁ n₂ n : USize} (hn : n.toNat = n₁.toNat + n₂.toNat) (x : Vals A n₁)
-    (y : Vals A n₂) {z : Vals A n} (h : ValsB.concat n x y = .ok z) (hx : Vals.WF x) (hy : Vals.WF y)
-    (c : Fin n.toNat) : ValsB.row z c =
-      if hc : c.1 < n₁.toNat then ValsB.row x ⟨c.1, hc⟩ else ValsB.row y ⟨c.1 - n₁.toNat, by omega⟩ :=
-  ValsB.concat_row hn x y h hx hy c (by split <;> trivial)
-
 /-- **`ValsB.concat` keeps `Vals.WF`**: `ValsB.concat_wf` at `P = True`. -/
 theorem Vals.concat_wf {A : Obj} {n₁ n₂ n : USize} (hn : n.toNat = n₁.toNat + n₂.toNat) {x : Vals A n₁}
     {y : Vals A n₂} {z : Vals A n} (h : ValsB.concat n x y = .ok z) (hx : Vals.WF x) (hy : Vals.WF y) : Vals.WF z :=

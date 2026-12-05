@@ -235,8 +235,8 @@ theorem concat_holds {R S C : Tab k v} (h : R.concat S = .ok C) (hR : R.WF) (hS 
   rename_i V hV
   cases h
   have hn := catRows_ok hp
-  have rk := Vals.concat_row hn R.key S.key hK hR.1 hS.1
-  have rv := Vals.concat_row hn R.val S.val hV hR.2 hS.2
+  have rk := fun c => ValsB.concat_row hn R.key S.key hK hR.1 hS.1 c (by split <;> trivial)
+  have rv := fun c => ValsB.concat_row hn R.val S.val hV hR.2 hS.2 c (by split <;> trivial)
   simp only [Tab.Holds]
   constructor
   · rintro ⟨c, ha, hb⟩
@@ -433,8 +433,8 @@ theorem concat_split {R S C : Tab k v} (h : R.concat S = .ok C) (hR : R.WF) (hS 
   rename_i V hV
   cases h
   have hn := catRows_ok hp
-  have rk := Vals.concat_row hn R.key S.key hK hR.1 hS.1
-  have rv := Vals.concat_row hn R.val S.val hV hR.2 hS.2
+  have rk := fun c => ValsB.concat_row hn R.key S.key hK hR.1 hS.1 c (by split <;> trivial)
+  have rv := fun c => ValsB.concat_row hn R.val S.val hV hR.2 hS.2 c (by split <;> trivial)
   simp only [Tab.Holds]
   refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
   · rintro ⟨c, hl, ha, hb⟩

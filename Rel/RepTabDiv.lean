@@ -354,7 +354,7 @@ def Vals.Dense {B : Obj} {n : USize} (Z : Vals (.arr B) n) : Prop :=
       (raw .i64 n hi.enc)[i.1]?.getD 0 = (((List.range i.1).map wN).sum + wN i.1).toUInt64
 
 /-- **`Vals.cat` joins cell by cell**, below `2^63` cells (its guard): output element `d` of cell `i` (`expand_spec`)
-reads the joined payload (`Vals.concat_row`) at `SN₁ + d` where `d < w₁`, else at `m₁ + SN₂ + (d - w₁)`. -/
+reads the joined payload (`ValsB.concat_row`) at `SN₁ + d` where `d < w₁`, else at `m₁ + SN₂ + (d - w₁)`. -/
 theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.cat X Y = .ok Z)
     (hX : Vals.WF X) (hY : Vals.WF Y) :
     n.toNat < 2 ^ 63 ∧ (∀ i, ValsB.row Z i = ValsB.row X i ++ ValsB.row Y i) ∧ Vals.Dense Z := by
@@ -444,7 +444,7 @@ theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.c
     have ht : ((List.range i.1).map wN).sum + d < T.toNat := by omega
     rw [List.getElem_map, List.getElem_range', Nat.one_mul, dif_pos ht]
     obtain ⟨j, hj, hgj⟩ := ValsB.gather_row F hg ⟨_, ht⟩
-    rw [hgj, Vals.concat_row hNn f₁ f₂ hF hX.2.2.2 hY.2.2.2]
+    rw [hgj, ValsB.concat_row hNn f₁ f₂ hF hX.2.2.2 hY.2.2.2 _ (by split <;> trivial)]
     obtain ⟨hG, hu⟩ := hrun i.1 i.2 (((List.range i.1).map wN).sum + d) (by omega) (by omega)
     rw [Nat.add_sub_cancel_left] at hu
     have hGi : ((raw .i64 T G)[((List.range i.1).map wN).sum + d]?.getD 0).toNat = i.1 := by
@@ -1506,7 +1506,7 @@ theorem Tab.ldivOf_holds {A B C : Obj} {r : Tab A B} {s : Tab A C} {UB : Tab B B
       (∃ a, R.Holds a b ∧ S.Holds a c) ∧ ∀ a, R.Holds a b → S.Holds a c := by
     have hU64 : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
     have hNn := catRows_ok hcat
-    have hzr := Vals.concat_row hNn r.val Q.key hz hrw.2 (compOne_wf hQ hw.1 hw.2).1
+    have hzr := fun c => ValsB.concat_row hNn r.val Q.key hz hrw.2 (compOne_wf hQ hw.1 hw.2).1 c (by split <;> trivial)
     have hNU := N.toNat_lt_size
     obtain ⟨π1, gr1, fs1, hkN, hp1, -, hsur1, hcnt1, hg1, hf1, hrow1⟩ := group_rows (A := .prod B C) (N := Q.n) (x := (Q.key, (Q.val : Vals A Q.n × Vals C Q.n).2)) ⟨wQ.1, wQ.2.2⟩ hes hasc hseen
     obtain ⟨π2, gr2, fs2, hbkN, hp2, hinj2, hsur2, hcnt2, hg2, -, hrow2⟩ := group_rows (Vals.concat_wf hNn hz hrw.2 (compOne_wf hQ hw.1 hw.2).1) hbs hbasc hbseen
@@ -1924,9 +1924,9 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
     obtain ⟨q, hq, e⟩ := List.mem_iff_getElem.1 (hperm.mem_iff.2 (List.mem_range.2 hi))
     exact ⟨q, by omega, by rw [hps q (by omega)]; exact e⟩
   have zD : ∀ i (hi : i < n.toNat), z.row ⟨i, by omega⟩ = D.row ⟨i, hi⟩ := fun i hi => by
-    rw [Vals.concat_row hNn D r.key hz wD wr.1, dif_pos hi]
+    rw [ValsB.concat_row hNn D r.key hz wD wr.1 _ (by split <;> trivial), dif_pos hi]
   have zR : ∀ j (hj : j < r.n.toNat), z.row ⟨n.toNat + j, by omega⟩ = r.key.row ⟨j, hj⟩ := fun j hj => by
-    rw [Vals.concat_row hNn D r.key hz wD wr.1, dif_neg (by simp)]; simp only [Nat.add_sub_cancel_left]
+    rw [ValsB.concat_row hNn D r.key hz wD wr.1 _ (by split <;> trivial), dif_neg (by simp)]; simp only [Nat.add_sub_cancel_left]
   -- within a group, sorted positions read ascending input rows (`kasc` is stable)
   have hmono : ∀ q q', q < q' → q' < N.toNat →
       Verify.groupOf Kk N.toNat q = Verify.groupOf Kk N.toNat q' → ps[q]?.getD 0 < ps[q']?.getD 0 := by

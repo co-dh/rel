@@ -686,7 +686,7 @@ theorem Tab.mergeDiff_holds {k v : Obj} {X T V U : Tab k v} (hX : X.WF) (hT : T.
     simp [e]
   -- 7. `V` row `mpos q` is row `q` of `X ++ U`
   have hccW := Vals.concat_wf hNn hcc hXW hUW
-  have hcc' := Vals.concat_row hNn _ _ hcc hXW hUW
+  have hcc' := fun c => ValsB.concat_row hNn _ _ hcc hXW hUW c (by split <;> trivial)
   have hVq : ∀ q (hq : q < N.toNat), ValsB.row Vv ⟨mpos X.n.toNat d.toNat t q, hmb q hq⟩ = ValsB.row cc ⟨q, hq⟩ := by
     intro q hq
     obtain ⟨i, hi', e⟩ := ValsB.gather_row cc hVv ⟨_, hmb q hq⟩
