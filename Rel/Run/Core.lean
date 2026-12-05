@@ -13,6 +13,7 @@ public import Rel.KernelSpec.SymFind
 public import Rel.KernelSpec.Gather
 public import Rel.KernelSpec.Closure
 public import Rel.Kernel.Asc
+public import Rel.Kernel.Db.Own
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -91,24 +92,6 @@ def toList (x : Arr t n) : List (El t) := List.ofFn x.get
 /-- The list as a relation from its positions: `x i y ↔ x[j] = y` at the `j` with `Int64.ofNat j = i`. -/
 def Holds (x : Arr t n) (i : Int64) (y : El t) : Prop := ∃ j : Fin n.toNat, Int64.ofNat j = i ∧ x.get j = y
 
-
-/-- `Enc.WF` decided on the encoding, never per element: at `foR` its `u1` clause is read off the blocks
-    (`Column.u1Ok`, sound by `Verify.u1Ok_bound`), so `none` also where a `u1` block's frame or width admits a value
-    of 2. No writer produces one (each takes its block's least key from the atom, `QAtomicType.least`), so `none` is
-    final: no caller falls back to a per-element check. -/
-def _root_.Rel.Enc.wf? (t : QAtomicType) (n : USize) (e : Enc) : Option (PLift (Enc.WF t n e)) :=
-  match e with
-  | .foR md pk =>
-    if h : t.width.isSome ∧ (t = .u1 → Column.u1Ok md pk = true) ∧ n.toNat ≤ Column.blk md * Column.nblk md ∧
-        Column.lgOk md ∧ ∀ b < Column.nblk md, Column.nulAt md b = true → ∃ j < Column.blk md,
-          b * Column.blk md + j < n.toNat ∧ Column.foRNul md pk (Column.blockStarts md) (b * Column.blk md + j) = true
-    then some ⟨by
-      cases t <;> exact ⟨h.1, fun hu i hi v hv =>
-        Verify.u1Ok_bound md pk (h.2.1 hu) i (Nat.div_lt_of_lt_mul (by omega)) v hv, h.2.2⟩⟩
-    else none
-  | .pos => match t with
-    | .i64 => some ⟨trivial⟩
-    | _ => none
 
 /-- A payload as an `Arr`, the one way in: `Enc.WF` is decided (`Enc.wf?`), never assumed; `what` names the producer
     in the error. -/

@@ -5,8 +5,8 @@ module
 
 /-! The part of `Rel.Db.ObjectFile` the Rel kernels reach; `Rel.Db.ObjectFile` imports it.
 
-The own-format column file both ways: `ownWrite` writes a column's parts under a header, `ownMap` maps the file and
-answers them in place. Each is one `@[extern]` def whose body is its specification over the file's bytes, `ownImage`
+The own-format column file both ways: `ownWriteFile` writes a column's parts under a header, `ownMapFile` maps the file
+and answers them in place; `Own.lean`'s typed `ownWrite`/`ownMap` are these at a column of an atom type. Each is one `@[extern]` def whose body is its specification over the file's bytes, `ownImage`
 and `ownParse`, the layout `crate/src/own.rs` documents. -/
 
 
@@ -14,7 +14,7 @@ namespace Rel.Db
 
 open Rel
 
-/-- A column as `ownWrite` takes it and `ownMap` answers it: the header's fields and the constructor's parts. -/
+/-- A column as `ownWriteFile` takes it and `ownMapFile` answers it: the header's fields and the constructor's parts. -/
 structure OwnFile where
   code : UInt8
   kind : UInt8
@@ -60,7 +60,7 @@ def ownLayout (ps : Array ByteArray) (a i : Nat) : Nat → ByteArray × ByteArra
     let r := ownLayout ps (ownOff a + p.size) (i + 1) k
     (leBytes (ownOff a) 8 ++ leBytes p.size 8 ++ r.1, ⟨.replicate (ownOff a - a) 0⟩ ++ p ++ r.2)
 
-/-- The file `ownWrite` writes for `f`, or `own::write`'s refusal: bytes 0..8 `qleancol`, the version `ownVersion`, code,
+/-- The file `ownWriteFile` writes for `f`, or `own::write`'s refusal: bytes 0..8 `qleancol`, the version `ownVersion`, code,
 kind, the part count (1 byte), 4 zero bytes, the element count (8 bytes), the part table, then `ownLayout`. -/
 def ownImage (f : OwnFile) : Except String ByteArray :=
   let np := f.parts.size
@@ -73,8 +73,8 @@ def ownImage (f : OwnFile) : Except String ByteArray :=
 
 /-- The one column writer: `parts` are a `Column` constructor's `ByteArray`s, written as they lie (`ownImage`). The
 extern writes a temporary beside `path` and renames it over `path`, so a mapping of the old file keeps its pages. Missing parent directories are created. -/
-@[extern "qlean_own_write"]
-def ownWrite (path : @& String) (code kind : UInt8) (count : USize) (parts : @& Array ByteArray) : IO Unit := do
+@[extern "qlean_own_write_file"]
+def ownWriteFile (path : @& String) (code kind : UInt8) (count : USize) (parts : @& Array ByteArray) : IO Unit := do
   if let some d := (System.FilePath.mk path).parent then IO.FS.createDirAll d
   IO.FS.writeBinFile path (← IO.ofExcept (ownImage ⟨code, kind, count, parts⟩))
 
@@ -117,11 +117,11 @@ mapping (`crate/src/own.rs`), so no byte of a part is copied or decoded. The par
 file is never written through them. The extern also refuses a part the Rust kernels could read outside of
 (`own::check`: Frame of Reference block widths and offsets, patch lists, ALP sections, symbol ids),
 which this body does not model. -/
-@[extern "qlean_own_map"]
-def ownMap (path : @& String) : IO OwnFile := do
+@[extern "qlean_own_map_file"]
+def ownMapFile (path : @& String) : IO OwnFile := do
   IO.ofExcept (ownParse (← IO.FS.readBinFile path))
 
-/-- `ownWrite`'s `parts` grown by one computed buffer: `Array.push` at `ByteArray`, so a plan register can name it
+/-- `ownWriteFile`'s `parts` grown by one computed buffer: `Array.push` at `ByteArray`, so a plan register can name it
 (`kernel%` reads a monomorphic signature). The symbol is the toolchain's; a native run gets it from `crate/rt`. -/
 @[extern "lean_array_push"]
 def pushPart (parts : Array ByteArray) (b : ByteArray) : Array ByteArray := parts.push b
