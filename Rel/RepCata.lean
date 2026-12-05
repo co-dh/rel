@@ -259,6 +259,7 @@ theorem Tab.rollF_unfold {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} 
   rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
   split at h; · cases h
   rename_i P hP
+  obtain ⟨tot, hlast, h⟩ := Except.bind_eq_ok'.1 h
   split at h; · cases h
   rename_i htot
   rw [Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
@@ -278,7 +279,7 @@ theorem Tab.rollF_unfold {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} 
   have hT : ((List.range n.toNat).map (Lang.PF.cntAt S)).sum = k.toNat := by
     have := lastCount_eq (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 hPf hs
       (fun hk0 => by rw [hPw (n.toNat - 1) (by omega), Nat.sub_add_cancel hk0])
-      (fun hk0 => by rw [hk0]; rfl)
+      (fun hk0 => by rw [hk0]; rfl) hlast
     omega
   have hn1 : (k + 1).toNat = k.toNat + (1 : USize).toNat := by
     rw [USize.toNat_add, USize.toNat_one]

@@ -571,6 +571,7 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     rw [Except.bind_eq_ok'] at h; obtain ⟨e, he, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
     split at h; · cases h
+    obtain ⟨_, -, h⟩ := Except.bind_eq_ok'.1 h
     split at h
     case isFalse =>
       rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h
@@ -625,6 +626,7 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
     split at h; · cases h
     rename_i P hP
+    obtain ⟨_, -, h⟩ := Except.bind_eq_ok'.1 h
     split at h
     case isFalse =>
       rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h
@@ -698,6 +700,7 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     rw [Except.bind_eq_ok'] at h; obtain ⟨e, he, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
     split at h; · cases h
+    obtain ⟨_, -, h⟩ := Except.bind_eq_ok'.1 h
     split at h
     case isFalse =>
       rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h
@@ -741,6 +744,7 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
     split at h; · cases h
+    obtain ⟨_, -, h⟩ := Except.bind_eq_ok'.1 h
     split at h
     case isFalse =>
       rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h

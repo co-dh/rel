@@ -20,7 +20,7 @@ def expand (K : USize) (w : Enc) : Except String (USize × Enc × Enc) := do
   match hP : colPrefix .add K w with
   | .error s => throw s
   | .ok P =>
-    let T := lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2
+    let T ← lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2
     if USize.size ≤ T + 1 then throw s!"expand: {T} output rows past USize"
     let T := T.toUSize
     expandNote s!"the {K} groups of a composition (expand)" T.toNat fun _ => do
@@ -68,7 +68,7 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
     match hP : colPrefix .add n w with
     | .error err => throw err
     | .ok P =>
-      if 0 < m.toNat ∧ k * lastCount n P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 ≤ m.toNat then do
+      if 0 < m.toNat ∧ k * (← lastCount n P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2) ≤ m.toNat then do
         let (T, G, u) ← expand n w
         let ⟨T', lo', hi', f'⟩ ← Vals.cells n w (← ValsB.pack k (← ValsB.gather T (← colMap .add T (← kgather T G n s) u) f))
         let big ← colMap .max n lo.enc lo.enc .i64 .i64 [] [(.and, 0), (.or, 0x7fffffffffffffff)]
@@ -83,7 +83,7 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
     match hP : colPrefix .add n w with
     | .error err => throw err
     | .ok P =>
-      if 0 < m.toNat ∧ k * lastCount n P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 ≤ m.toNat then do
+      if 0 < m.toNat ∧ k * (← lastCount n P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2) ≤ m.toNat then do
         let (T, G, u) ← expand n w
         Vals.cells n w (← ValsB.pack k (← ValsB.gather T (← colMap .add T (← kgather T G n lo.enc) u) f))
       else pure ⟨m, lo, hi, ← ValsB.pack k f⟩

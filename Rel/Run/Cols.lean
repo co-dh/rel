@@ -218,9 +218,9 @@ theorem colPrefix_closed {op : Op} {n : USize} {a o : Enc} (h : colPrefix op n a
   have hF' := colPrefix_hF hz hF
   exact kscan_lock_closed (kscanStream_ne ho _ _ _) hF' hr
 
-/-- The last of the `n` words of the `i64` column `e`, or `0` at `n = 0`, read as a count (`Arr.get`, one element). -/
-def lastCount (n : USize) (e : Enc) (h : Enc.WF .i64 n e) (hN : hasNul e = false) : Nat :=
-  if hn : 0 < n.toNat then (Arr.get (Arr.mk e h hN) ⟨n.toNat - 1, by omega⟩).toNatClampNeg else 0
+/-- The last of the `n` words of the `i64` column `e`, or `0` at `n = 0`, read as a count (`Arr.read`, one element). -/
+def lastCount (n : USize) (e : Enc) (h : Enc.WF .i64 n e) (hN : hasNul e = false) : Except String Nat :=
+  if hn : 0 < n.toNat then Int64.toNatClampNeg <$> (Arr.mk e h hN).read ⟨n.toNat - 1, by omega⟩ else pure 0
 
 /-- The count of the `n` rows `tag` gives to the summand `s`: `tag`'s words (`.not` of them at `s = false`), their running sum
 (`colPrefix .add`), the last word (`lastCount`); past `2^63` rows, which a signed count cannot reach, the error. -/
@@ -228,7 +228,7 @@ def tagCount (n : USize) (s : Bool) (tag : Arr .u1 n) : Except String Nat :=
   if 2 ^ 63 ≤ n.toNat then .error s!"count: {n} rows, past an Int64 count" else do
     let p := (← kscan .first false .i64 .i64 n none [(n, tag.enc)] [] (if s then [] else [(.not, 0)])).1
     match h : colPrefix .add n p with
-    | .ok P => .ok (lastCount n P (colPrefix_closed h).2.1 (colPrefix_closed h).2.2)
+    | .ok P => lastCount n P (colPrefix_closed h).2.1 (colPrefix_closed h).2.2
     | .error e => .error e
 
 /-- The positions `0 … n-1`, a `foR` column (`shiftCol n 0`). -/

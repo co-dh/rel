@@ -453,7 +453,7 @@ theorem Tab.levels_unfold {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64
 /-- `Tab.levels` checks `first` as a column, so `Levels.bounds` can read it. -/
 theorem Tab.levels_first {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m}
     {S : Lang.PF.Cols false F m} {L : Levels} (h : Tab.levels ⟨m, lo, up, d, S⟩ = .ok L) :
-    ∃ y, L.firstA = .ok y := by
+    (∃ y, L.firstA = .ok y) ∧ Enc.Valid L.nlev.toUSize L.first := by
   unfold Tab.levels at h
   simp only [bind, Except.bind_eq_ok', pure, Except.pure] at h
   obtain ⟨w, hw, ⟨T, G, u⟩, hex, b, hgb, r, hr, dr, hdr, db, hdb, dn, hdn, ⟨vs, p⟩, ha, h⟩ := h
@@ -463,7 +463,15 @@ theorem Tab.levels_first {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 
     obtain ⟨⟨k, gw, f⟩, hk, r', hr', nx, hnx, c, hc, P, hP, e, he, h1, h1h, h2, h2h, s, hs, y, hy, h⟩ := h
     simp only [Except.ok.injEq] at h
     subst h
-    exact ⟨y, hy⟩
+    obtain ⟨hk1, -, hf⟩ := kseen_ok hk
+    refine ⟨⟨y, hy⟩, ?_⟩
+    change Enc.Valid k.toUSize f
+    rw [hf]
+    refine (wordsFoR_closed _ ?_).1
+    have hkT : k ≤ T.toNat := by rw [hk1]; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+    have := T.toNat_lt_size
+    rw [List.size_toArray, List.length_map, ← hk1]
+    exact USize.toNat_ofNat_of_lt' (by omega)
   · cases h
 
 /-- `Lang.PF.nX`'s words hold no null (`nX_spec` states their values, this their plainness: `colMap` of null-free columns
