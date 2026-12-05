@@ -714,7 +714,7 @@ theorem planOf_bounds (pl : Bool) (ks : Array Int64) (mn mx : Int64) (w : Nat) :
   unfold Column.bitAt; rw [getElem?_neg _ _ (by simp)]; simp
 
 /-- Block `b`'s plan against its keys: the minimum is one of them and at most each, the frame lies at or above the
-minimum, the width is at most 64, and with patching off no key lies outside the frame. -/
+minimum, the width is at most 64, and no key lies outside the frame. -/
 theorem planBlock_bounds (lg w n : Nat) (pl : Bool) (x : ByteArray) (b : Nat) (hb : b * 2 ^ lg < n) :
     (Kernel.Coc.planBlock lg w n pl x .empty b).1.toInt ≤ (Kernel.Coc.planBlock lg w n pl x .empty b).2.2.2.1.toInt ∧
     (Kernel.Coc.planBlock lg w n pl x .empty b).2.2.2.2 ≤ 64 ∧
@@ -722,8 +722,8 @@ theorem planBlock_bounds (lg w n : Nat) (pl : Bool) (x : ByteArray) (b : Nat) (h
       Kernel.Coc.keyAt w x j = (Kernel.Coc.planBlock lg w n pl x .empty b).1) ∧
     ∀ i, b * 2 ^ lg ≤ i → i < b * 2 ^ lg + 2 ^ lg → i < n →
       (Kernel.Coc.planBlock lg w n pl x .empty b).1.toInt ≤ (Kernel.Coc.keyAt w x i).toInt ∧
-      (pl = false → Kernel.Coc.outside (Kernel.Coc.planBlock lg w n pl x .empty b).2.2.2.1
-        (Kernel.Coc.planBlock lg w n pl x .empty b).2.2.2.2 (Kernel.Coc.keyAt w x i) = false) := by
+      Kernel.Coc.outside (Kernel.Coc.planBlock lg w n pl x .empty b).2.2.2.1
+        (Kernel.Coc.planBlock lg w n pl x .empty b).2.2.2.2 (Kernel.Coc.keyAt w x i) = false := by
   have hBp : 0 < 2 ^ lg := Nat.two_pow_pos _
   have hbo := fun i => blockOf_bounds (2 ^ lg) w n b x i
   have hW : (Kernel.Coc.blockOf (2 ^ lg) w n b x).2.2.2 = Column.widthFor
@@ -747,10 +747,10 @@ theorem planBlock_bounds (lg w n : Nat) (pl : Bool) (x : ByteArray) (b : Nat) (h
       · exact hk
     simp only [Array.toList_map, Array.toList_range, List.mem_map, List.mem_range]
     exact ⟨0, by omega, rfl⟩
-  obtain ⟨hf, hd, hp⟩ := planOf_bounds pl ((Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).map
+  obtain ⟨hf, hd, -⟩ := planOf_bounds pl ((Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).map
       fun j => Kernel.Coc.keyAt w x (b * 2 ^ lg + j)) (Kernel.Coc.blockOf (2 ^ lg) w n b x).1
     (Kernel.Coc.blockOf (2 ^ lg) w n b x).2.1 w
-  rw [← hW] at hd hp
+  rw [← hW] at hd
   obtain ⟨j0, h0a, h0b, h0c, h0k⟩ := hK _ hmn
   have hb64 := (hbo j0 h0a h0b h0c).2.2
   have e : Kernel.Coc.planBlock lg w n pl x .empty b = ((Kernel.Coc.blockOf (2 ^ lg) w n b x).1,
@@ -769,8 +769,7 @@ theorem planBlock_bounds (lg w n : Nat) (pl : Bool) (x : ByteArray) (b : Nat) (h
     · exact hK _ h
   obtain ⟨j1, h1a, h1b, h1c, h1k⟩ := hf'
   refine ⟨h1k ▸ (hbo j1 h1a h1b h1c).1, Nat.le_trans hd hb64, ⟨j0, h0a, h0b, h0c, h0k⟩,
-    fun i h1 h2 h3 => ⟨(hbo i h1 h2 h3).1, fun hpl => ?_⟩⟩
-  rw [hp hpl]
+    fun i h1 h2 h3 => ⟨(hbo i h1 h2 h3).1, ?_⟩⟩
   have := hbo i h1 h2 h3
   exact (outside_false _ _ _).2 ⟨this.1, this.2.1⟩
 
@@ -1148,10 +1147,12 @@ theorem planBlock_byte (lg w n : Nat) (pl : Bool) (x nul : ByteArray) (b : Nat) 
   · rw [planBlock_plain lg w n pl x nul b hA]; have := (planBlock_bounds lg w n pl x b hb).2.1; omega
   · obtain ⟨-, h1, h2, -⟩ := planBlock_nul lg w n pl x nul b hA; omega
 
-/-- With patching off a row that is not `Int64.minValue` (below every flagged block's frame) is null or lies inside its
-block's frame; a block that holds a null has a width byte of 128 or more, no width `outside` tests. -/
-theorem planBlock_inside (lg w n : Nat) (pl : Bool) (x nul : ByteArray) (j : Nat) (hj : j < n) (hpl : pl = false)
-    (hm : Kernel.Coc.keyAt w x j ≠ Int64.minValue) :
+/-- A row is null or lies inside its block's frame, unless it is `Int64.minValue` in a block holding a null; such a
+block has a width byte of 128 or more, no width `outside` tests. -/
+theorem planBlock_inside (lg w n : Nat) (pl : Bool) (x nul : ByteArray) (j : Nat) (hj : j < n)
+    (hm : Kernel.Coc.keyAt w x j ≠ Int64.minValue ∨
+      (Array.range (min (j / 2 ^ lg * 2 ^ lg + 2 ^ lg) n - j / 2 ^ lg * 2 ^ lg)).any
+        (fun k => Column.bitAt nul (j / 2 ^ lg * 2 ^ lg + k)) = false) :
     (!Column.bitAt nul j && Kernel.Coc.outside (Kernel.Coc.planBlock lg w n pl x nul (j / 2 ^ lg)).2.2.2.1
       (Kernel.Coc.planBlock lg w n pl x nul (j / 2 ^ lg)).2.2.2.2 (Kernel.Coc.keyAt w x j)) = false := by
   have hBp : 0 < 2 ^ lg := Nat.two_pow_pos _
@@ -1163,9 +1164,9 @@ theorem planBlock_inside (lg w n : Nat) (pl : Bool) (x nul : ByteArray) (j : Nat
     cases hA : (Array.range (min (j / 2 ^ lg * 2 ^ lg + 2 ^ lg) n - j / 2 ^ lg * 2 ^ lg)).any
         (fun k => Column.bitAt nul (j / 2 ^ lg * 2 ^ lg + k))
     · rw [planBlock_plain lg w n pl x nul _ hA]
-      exact ((planBlock_bounds lg w n pl x _ (Nat.lt_of_le_of_lt h1 hj)).2.2.2 j h1 h2 hj).2 hpl
+      exact ((planBlock_bounds lg w n pl x _ (Nat.lt_of_le_of_lt h1 hj)).2.2.2 j h1 h2 hj).2
     · obtain ⟨hf, h128, -, hk⟩ := planBlock_nul lg w n pl x nul _ hA
-      obtain ⟨hle', -, -⟩ := hk j h1 h2 hj hnj hm
+      obtain ⟨hle', -, -⟩ := hk j h1 h2 hj hnj (hm.resolve_right (by rw [hA]; exact Bool.noConfusion))
       rw [outside_false, hf]
       exact ⟨hle', Nat.lt_of_lt_of_le (UInt64.toNat_lt _) (Nat.pow_le_pow_right (by decide) (by omega))⟩
   · rfl
