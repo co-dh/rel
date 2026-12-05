@@ -6,9 +6,11 @@ holds the design history.
 - `Rel/Core/` — the concrete allegory core: `Rel α β` a predicate on pairs, its operators, `mu`/`nu`. Toolchain only.
 - `Rel/Kernel/` — each kernel as one `@[extern "qlean_…"] def` whose body is its specification (`Scan`, `Scatter`,
   `Gather`, `Asc`, `Seen`, `BitRows`, `Coc`, `Db/ObjectFile` = the exports in `crate/RELK.txt`); `Column`, `QAtom`;
-  the plain Lean the run path reads (`Op`, `Need`, `Db/Own`, `Dep/*`, `Eval/Val`, …). `Rel/KernelSpec/` — their lemmas.
+  the plain Lean the run path reads (`Op`, `Need`, `Db/Own`, `Dep/*`, `Eval/Val`, …); `RunOnly`, the run-only linter.
+  `Rel/KernelSpec/` — their lemmas.
 - `Rel/Run/` — what `rel_program` runs at elaboration time: the expander, `Tm.gen` (`Lang/TmGen.lean`) and the code it
-  emits (`GenK.*`). A program definition's value is `Except String (Tab A B)`.
+  emits (`GenK.*`). A program definition's value is `Except String (Tab A B)`. It calls only `@[extern]` kernels:
+  `Arr.get`, `Opt.get` and `Arr.toList` are noncomputable specs, and the run-time read is `Arr.read`.
 - `Rel/` (the rest) — `Rep*` laws and checks, `KernelWF/Read`, `HyloSpec`, `Lang` (denotation),
   `Programs` (the `.rel` programs), tests.
 - `crate/` — the Rust crate `relk`.
@@ -19,8 +21,9 @@ holds the design history.
 ## What RelRep is
 - A relation is a pair of typed arrays of one length, `Rel k v = {n, key : Arr k n, val : Arr v n}`; an `Arr` is a
   `Column` of one `QAtomicType` (`general` only a type-variable placeholder, no boxed column).
-- `Arr` is the implementation, `List` is for proofs only (a statement or a `#guard`: `toList`, `El`) — because Lean has
-  the lemmas for `List`, not arrays. `Obj.arr` is a cell holding an array (`lo`, `hi` into a flat payload), not `List`.
+- `Arr` is the implementation, `List` is for proofs only (a statement or a `#guard`: `toList`, `El`, `get`) — because
+  Lean has the lemmas for `List`, not arrays; the run path reads an element with `Arr.read`, never `get`. `Obj.arr` is
+  a cell holding an array (`lo`, `hi` into a flat payload), not `List`.
 - The algebra: `≫`, `°`, `∩`, `∪`, `⊑`, `𝟘`, `⊤`, `𝟙`, left/right/symmetric division, `Λ`, `∋`, `⟨R,S⟩`, product,
   `[R,S]`, fold `⦇e,f⦈`, hylo, functors `F(R)`, (lax) natural transformations (`∋`, `est`, `front`), maps on positions,
   and `where` (q's: positions numbered in position order, the one place row order enters; not `Enc.enum`).
@@ -66,7 +69,11 @@ holds the design history.
 - **A kernel computes on the encoded foR blocks, never a decoded copy; one that decodes needs his approval, recorded in
   its doc comment** — because decoding and re-encoding costs more than the operation.
 - **A kernel is one declaration** — the `@[extern]` def is its Lean model, and its `decide`/`#guard` pair is the only
-  Rust-vs-body check; never restate a body by cases.
+  Rust-vs-body check; never restate a body by cases. Its return type may carry a proposition it guarantees
+  (`ownMap`'s `Enc.WF`).
+- **Run calls only `@[extern]` kernels** — a `Rel/Run` def does not write `.foR`, match `Enc` or call a non-extern def
+  of `Rel/Kernel` that reads or builds a column; the `RunOnly` linter refuses it at elaboration, and a spec no
+  program runs is marked `noncomputable` — because a decoded copy on the run path costs more than the operation.
 - **Find declarations and their users with the index, never grep** — run
   `/home/dh/repo/lean-refactor/scripts/lean-refactor index`, query `.lake/build/refactor-index.db` (`decl_info`,
   `decl_range`, `internal = 0`; users: `select use_module, group_concat(l1+1) from use_site where name='<FULL>' group by
