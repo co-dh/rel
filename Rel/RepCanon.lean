@@ -43,15 +43,20 @@ theorem Arr.get_eq_of_raw {t : QAtomicType} {n m : USize} (x : Arr t n) (y : Arr
   obtain ⟨b, hb, hub, ey⟩ := Arr.get_raw_atom y hg j
   rw [ex, ey, h hg a b ha hb fun hu => ⟨hua hu, hub hu⟩]
 
-/-- A column with no null read as nullable (`Opt.ofArr`) holds `some` of its element at every row. -/
-theorem Opt.get_ofArr {t : QAtomicType} {n : USize} {x : Arr t n} {y : Opt t n} {w : String}
-    (h : Opt.ofArr x w = .ok y) (i : Fin n.toNat) : y.get i = some (x.get i) := by
-  have he : y.enc = x.enc := Opt.ofEnc_enc h
+/-- An `Opt` over the payload of a column with no null holds `some` of its element at every row: after `Opt.ofArr`, or
+before `Opt.toArr`. -/
+theorem Opt.get_of_enc {t : QAtomicType} {n : USize} {x : Arr t n} {y : Opt t n} (he : y.enc = x.enc)
+    (i : Fin n.toNat) : y.get i = some (x.get i) := by
   have hn : y.isNul i = false := (Opt.isNul_eq_false _ i).2 (he ▸ foRNuls_plain x.wf x.plain i.2)
   by_cases hg : t = .general
   · subst hg
     simp only [Opt.get, hn, Bool.false_eq_true, if_false]
   · rw [Opt.get_ne _ i hg, hn, Arr.get_ne x i hg, he]; rfl
+
+/-- `Opt.get_of_enc` at `Opt.ofArr`'s answer. -/
+theorem Opt.get_ofArr {t : QAtomicType} {n : USize} {x : Arr t n} {y : Opt t n} {w : String}
+    (h : Opt.ofArr x w = .ok y) (i : Fin n.toNat) : y.get i = some (x.get i) :=
+  Opt.get_of_enc (Opt.ofEnc_enc h) i
 
 /-- **`Arr.get_eq_of_raw` with nulls**: two `Opt`s whose rows `i`, `j` carry one null flag (`foRNuls`) and, off a null,
 words that read as one atom hold one element there, `none` at a null. -/
