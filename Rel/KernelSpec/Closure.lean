@@ -164,7 +164,7 @@ theorem hasNul_flags {t : QAtomicType} {n : USize} {e : Enc} (hw : Enc.WF t n e)
       have hf' : Column.foRNul md pk (Column.blockStarts md) i = true := by
         cases h : Column.foRNul md pk (Column.blockStarts md) i <;> simp_all
       refine ⟨i / Column.blk md, Nat.div_lt_of_lt_mul (Nat.lt_of_lt_of_le hi hle), ?_⟩
-      unfold Column.foRNul at hf'; simp only [Bool.and_eq_true] at hf'; exact hf'.1.1
+      unfold Column.foRNul at hf'; simp only [Bool.and_eq_true] at hf'; exact hf'.1
   | _ =>
     simp only [hasNul, foRNuls]
     exact (Bool.eq_false_iff.2 fun h => by obtain ⟨i, hi, h⟩ := Array.any_eq_true.1 h; simp at h).symm
@@ -886,8 +886,8 @@ theorem foRBits_starts (md pk : ByteArray) (i : Nat) :
   have hs : (Column.blockStarts md).size = Column.nblk md + 1 := (Verify.blockStarts_fold md (Column.nblk md)).2.1
   unfold Column.foRBits
   by_cases h : i / Column.blk md ≤ Column.nblk md
-  · simp [Verify.blockStarts_get md h, Verify.blockStarts_get md (Nat.le_refl _)]
-  · simp [Verify.blockStarts_get md (Nat.le_refl _), Array.getElem?_eq_none (show (Column.blockStarts md).size ≤ i / Column.blk md by omega)]
+  · simp [Verify.blockStarts_get md h]
+  · simp [Array.getElem?_eq_none (show (Column.blockStarts md).size ≤ i / Column.blk md by omega)]
 
 /-- Under `Enc.WF`, a boolean payload's element `j` that is no null is bit `j` of the bitmap `boolBits` reads: such a
     `u1` `foR` element is `0` or `1`, so its low bit, which `bitsOfFoR` keeps, is whether it is nonzero. -/
@@ -985,8 +985,8 @@ theorem foRNul_starts (md pk : ByteArray) (i : Nat) :
   have hs : (Column.blockStarts md).size = Column.nblk md + 1 := (Verify.blockStarts_fold md (Column.nblk md)).2.1
   unfold Column.foRNul
   by_cases h : i / Column.blk md ≤ Column.nblk md
-  · simp [Verify.blockStarts_get md h, Verify.blockStarts_get md (Nat.le_refl _)]
-  · simp [Verify.blockStarts_get md (Nat.le_refl _), Array.getElem?_eq_none (show (Column.blockStarts md).size ≤ i / Column.blk md by omega)]
+  · simp [Verify.blockStarts_get md h]
+  · simp [Array.getElem?_eq_none (show (Column.blockStarts md).size ≤ i / Column.blk md by omega)]
 
 /-- Word `k` of a column decoded at 8 bytes is its raw 64-bit word, in either form. -/
 theorem bitsAt_decode {e : Enc} {m : USize} {k : Nat} (hk : k < m.toNat) :

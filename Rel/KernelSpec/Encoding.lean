@@ -482,21 +482,17 @@ theorem blockOf_bounds (B w n b : Nat) (x : ByteArray) (i : Nat)
   generalize Column.widthFor (mx - mn).toUInt64.toNat = W at hr ⊢
   rw [sub_toNat _ _ a]; rw [sub_toNat _ _ (by omega)] at hr; omega
 
-/-- An element no patch holds: its block's base, plus its frame's lift `fr`, plus its residual. -/
-theorem foRBits_of (M P : ByteArray) (i : Nat) (B : Nat) (hB : Column.blk M = B) (base fr : UInt64) (wd : Nat)
+/-- An element of a block written by `packRes`: its block's base plus its residual. -/
+theorem foRBits_of (M P : ByteArray) (i : Nat) (B : Nat) (hB : Column.blk M = B) (base : UInt64) (wd : Nat)
     (R : Nat → UInt64)
     (hb : i / B ≤ Column.nblk M) (hwd : wd ≤ 64) (h2 : Column.baseAt M (i / B) = base)
     (h3 : Column.widthAt M (i / B) = wd)
-    (h4 : ∀ k < B * wd / 8, P[Column.blockStart M (i / B) + k]? = (Kernel.Coc.packRes B wd R)[k]?)
-    (hx : Column.foRExc M P i = none) (hf : Column.foRFrame M P (i / B) = fr) :
-    Column.foRBits M P (Column.blockStarts M) i = base + fr + ((R (i % B)).toNat % 2 ^ wd).toUInt64 := by
+    (h4 : ∀ k < B * wd / 8, P[Column.blockStart M (i / B) + k]? = (Kernel.Coc.packRes B wd R)[k]?) :
+    Column.foRBits M P (Column.blockStarts M) i = base + ((R (i % B)).toNat % 2 ^ wd).toUInt64 := by
   subst hB
   unfold Column.foRBits
-  simp only [blockStarts_get M (Nat.le_refl _)]
-  rw [hx]
-  simp only [hf, blockStarts_get M hb, h2, h3]
+  simp only [blockStarts_get M hb, h2, h3]
   rw [resAt_packRes (Column.blk M) wd (blk_dvd8 M) hwd R P _ h4 _ (Nat.mod_lt _ (blk_pos M))]
-
 
 /-- An unflagged block reads as before: every element of a block `nulAt` does not flag is `some` of its `foRBits`, so a
 column with no flagged block keeps its denotation. -/
@@ -529,16 +525,6 @@ theorem resAt_le_ones (P : ByteArray) (s w j : Nat) : (Column.resAt P s w j).toN
     have := UInt64.toNat_lt (Column.resAt P s w j)
     omega
 
-/-- A patch `Column.foRExc` answers with is one of block `i / blk`'s, read by `Column.foRPatch`, and the list is there. -/
-theorem foRExc_some {M P : ByteArray} {i e : Nat} {v : UInt64} (h : Column.foRExc M P i e = some v) :
-    ¬ P.size ≤ e ∧ ∃ k ∈ Column.foRPatches M P e (i / Column.blk M), Column.foRPatch P e k = v := by
-  unfold Column.foRExc at h
-  split at h
-  · cases h
-  · rename_i hs
-    obtain ⟨k, hk, hv⟩ := Option.map_eq_some_iff.1 h
-    exact ⟨hs, k, List.mem_of_find?_eq_some hk, hv⟩
-
 /-- `Column.u1Ok`, a check per block, bounds every value of the column below 2: the element-wise clause `Enc.WF` states
 at `u1`, for each element of a block the metadata has. -/
 theorem u1Ok_bound (M P : ByteArray) (h : Column.u1Ok M P = true) (i : Nat)
@@ -546,44 +532,31 @@ theorem u1Ok_bound (M P : ByteArray) (h : Column.u1Ok M P = true) (i : Nat)
     (hv : Column.foROpt M P (Column.blockStarts M) i = some v) : v.toNat < 2 := by
   unfold Column.u1Ok at h
   simp only [Nat.all_eq_finRange_all, List.all_eq_true] at h
-  have hb := h ⟨i / Column.blk M, hi⟩ (List.mem_finRange _)
-  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true] at hb
-  obtain ⟨hr, hx⟩ := hb
+  have hr := h ⟨i / Column.blk M, hi⟩ (List.mem_finRange _)
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true] at hr
   unfold Column.foROpt Column.foRNul Column.foRBits at hv
-  simp only [blockStarts_get M (Nat.le_refl _), blockStarts_get M (Nat.le_of_lt hi)] at hv
-  generalize hE : Column.foRExc M P i (Column.blockStart M (Column.nblk M)) = x at hv
-  cases x with
-  | some u =>
-    simp only [Option.isNone_some, Bool.and_false, Bool.false_and, Bool.false_eq_true, if_false,
-      Option.some.injEq] at hv
-    subst hv
-    obtain ⟨hs, k, hk, rfl⟩ := foRExc_some hE
-    exact hx.resolve_left hs k hk
-  | none =>
-    simp only [Option.isNone_none, Bool.and_true] at hv
-    have hr1 := resAt_le_ones P (Column.blockStart M (i / Column.blk M)) (Column.widthAt M (i / Column.blk M))
-      (i % Column.blk M)
-    split at hv
-    · cases hv
-    rename_i hn
-    cases hv
-    generalize hres : Column.resAt P (Column.blockStart M (i / Column.blk M)) (Column.widthAt M (i / Column.blk M))
-      (i % Column.blk M) = r at hn hr1 ⊢
-    generalize Column.ones (Column.widthAt M (i / Column.blk M)) = o at hr1 hr
-    have hrn : r.toNat ≤ o.toNat := hr1
-    generalize (Column.foRFrame M P (i / Column.blk M) (Column.blockStart M (Column.nblk M))) = f at hr ⊢
-    rcases hr with hr | ⟨⟨hnul, hbase⟩, hall⟩
-    · rw [UInt64.toNat_add, UInt64.toNat_add]
-      have := Nat.mod_le ((Column.baseAt M (i / Column.blk M)).toNat + f.toNat) (2 ^ 64)
-      have := Nat.mod_le (((Column.baseAt M (i / Column.blk M)).toNat + f.toNat) % 2 ^ 64 + r.toNat) (2 ^ 64)
-      omega
-    · -- the flagged `-1` block: the row is no null, so its residual is 1 or 2
-      have h3 : r.toNat < 3 := hres ▸
-        UInt64.lt_iff_toNat_lt.1 (hall ⟨i % Column.blk M, Nat.mod_lt _ (blk_pos M)⟩ (List.mem_finRange _))
-      rw [hnul, Bool.true_and, beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_zero] at hn
-      rw [beq_iff_eq] at hbase
-      rw [hbase, UInt64.toNat_add, show (0xffffffffffffffff : UInt64).toNat = 2 ^ 64 - 1 from rfl]
-      omega
+  simp only [blockStarts_get M (Nat.le_of_lt hi)] at hv
+  have hr1 := resAt_le_ones P (Column.blockStart M (i / Column.blk M)) (Column.widthAt M (i / Column.blk M))
+    (i % Column.blk M)
+  split at hv
+  · cases hv
+  rename_i hn
+  cases hv
+  generalize hres : Column.resAt P (Column.blockStart M (i / Column.blk M)) (Column.widthAt M (i / Column.blk M))
+    (i % Column.blk M) = r at hn hr1 ⊢
+  generalize Column.ones (Column.widthAt M (i / Column.blk M)) = o at hr1 hr
+  have hrn : r.toNat ≤ o.toNat := hr1
+  rcases hr with hr | ⟨⟨hnul, hbase⟩, hall⟩
+  · rw [UInt64.toNat_add]
+    have := Nat.mod_le ((Column.baseAt M (i / Column.blk M)).toNat + r.toNat) (2 ^ 64)
+    omega
+  · -- the flagged `-1` block: the row is no null, so its residual is 1 or 2
+    have h3 : r.toNat < 3 := hres ▸
+      UInt64.lt_iff_toNat_lt.1 (hall ⟨i % Column.blk M, Nat.mod_lt _ (blk_pos M)⟩ (List.mem_finRange _))
+    rw [hnul, Bool.true_and, beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_zero] at hn
+    rw [beq_iff_eq] at hbase
+    rw [hbase, UInt64.toNat_add, show (0xffffffffffffffff : UInt64).toNat = 2 ^ 64 - 1 from rfl]
+    omega
 
 theorem raw_foR (t : QAtomicType) (w : Nat) (ht : t.width = some w) (hb : t ≠ .u1)
     (n : USize) (M P : ByteArray) :
@@ -855,9 +828,6 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 :
   dsimp only at hQ
   generalize (Array.foldl _ (ByteArray.empty, 0) bs).1 = pack at hQ ⊢
   have he : Column.blockStart M (Column.nblk M) = pack.size := hQ.1.symm
-  -- the pack ends at its last block: no patch and no frame lift
-  have hx : Column.foRExc M pack i = none := by unfold Column.foRExc; simp [he]
-  have hfr : Column.foRFrame M pack (i / 2 ^ lg) = 0 := by unfold Column.foRFrame; simp [he]
   -- element `i`'s block
   have hi1 : i / 2 ^ lg * 2 ^ lg ≤ i := Nat.div_mul_le_self _ _
   have hi2 : i < i / 2 ^ lg * 2 ^ lg + 2 ^ lg := by
@@ -884,10 +854,9 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 :
   have hres := resAt_packRes (2 ^ lg) _ (hBM ▸ blk_dvd8 M) hd64 _ pack _ hP (i % 2 ^ lg) (Nat.mod_lt _ hBp)
   simp only [Nat.div_add_mod'] at hres
   unfold Column.foROpt Column.foRNul
-  simp only [hBM, blockStarts_get M (Nat.le_refl _), blockStarts_get M (Nat.le_of_lt hibM), Column.nulAt,
-    Column.widthAt, h3, hres, hx]
-  rw [foRBits_of M pack i (2 ^ lg) hBM _ _ _ _ (Nat.le_of_lt hibM) hd64 h2 (by rw [Column.widthAt, h3]) hP hx hfr]
-  simp only [Nat.div_add_mod', UInt64.add_zero]
+  simp only [hBM, blockStarts_get M (Nat.le_of_lt hibM), Column.nulAt, Column.widthAt, h3, hres]
+  rw [foRBits_of M pack i (2 ^ lg) hBM _ _ _ (Nat.le_of_lt hibM) hd64 h2 (by rw [Column.widthAt, h3]) hP]
+  simp only [Nat.div_add_mod']
   cases hA : (Array.range (min (i / 2 ^ lg * 2 ^ lg + 2 ^ lg) n - i / 2 ^ lg * 2 ^ lg)).any
       (fun k => Column.bitAt nul (i / 2 ^ lg * 2 ^ lg + k))
   · -- no null in the block: unflagged, and every key is inside the frame
