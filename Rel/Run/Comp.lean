@@ -16,7 +16,7 @@ being stable, a group's sorted rows are its `R` rows, then its `S` rows. Per gro
 their product is the group's output width, `expand` places the groups, and output row `t` of group `G` at offset `u` within it
 pairs `R` row `p[f[G] + u / cS[G]]` with `S` row `p[f[G] + cR[G] + u % cS[G]] - n`. Both sides are `kgather`ed there
 and the answer is `Tab.canon`ed. No column is decoded or re-encoded: every argument is a kernel's answer or a side's
-own column; the output count is the one element `Arr.get` reads. -/
+own column; the output count is the one element `Arr.read` reads. -/
 
 namespace Rel
 open  Rel.Kernel Rel.Verify

@@ -185,7 +185,7 @@ structure Levels where
   m : Enc
   s : Enc
 
-/-- `first` as a column: `Tab.levels` checks it (`Enc.wf?`), so `bounds` reads it through `Arr.get`, the one reader. -/
+/-- `first` as a column: `Tab.levels` checks it (`Enc.wf?`), so `bounds` reads it through `Arr.read`. -/
 def Levels.firstA (L : Levels) : Except String (Arr .i64 L.nlev.toUSize) :=
   Arr.of .i64 L.nlev.toUSize L.first "cata levels: first rows"
 
