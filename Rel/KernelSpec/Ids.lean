@@ -55,14 +55,17 @@ end Rel.Verify
 
 namespace Rel
 
-/-- `Coc.bools n p` reads back as `p`: at width 1 a key is zero-extended, so element `i` is the 0/1 byte `i` it encodes
-    (`foROpt_encode` with no null rows), through the null-aware read and so through the raw one. Here, beside
-    `packIds_bytes`, so the driver law (`raw_ofRaw`) reads a boolean answer too. -/
-theorem foRBits_bools (n : Nat) (p : Nat → Bool) {i : Nat} (hi : i < n) :
-    Column.foROpt (Kernel.Coc.bools n p).1 (Kernel.Coc.bools n p).2 (Column.blockStarts (Kernel.Coc.bools n p).1) i =
-      some (p i).toNat.toUInt64 ∧
-    Column.foRBits (Kernel.Coc.bools n p).1 (Kernel.Coc.bools n p).2 (Column.blockStarts (Kernel.Coc.bools n p).1) i =
-      (p i).toNat.toUInt64 := by
+/-- The 0/1 bytes of `p` encoded at width 1 read back as `p`: at width 1 a key is zero-extended, so element `i` is the
+    0/1 byte `i` it encodes (`foROpt_encode` with no null rows), through the null-aware read and so through the raw
+    one. Here, beside `packIds_bytes`, so the driver law (`raw_ofRaw`) reads a boolean answer too. -/
+theorem foRBits_bools (n : Nat) (p : Nat → Bool) {md pk : ByteArray}
+    (he : Kernel.Coc.encode (USize.ofNat32 1 (by decide)) (Column.packIds 8 n fun i => (p i).toNat) = .foR md pk)
+    {i : Nat} (hi : i < n) :
+    Column.foROpt md pk (Column.blockStarts md) i = some (p i).toNat.toUInt64 ∧
+    Column.foRBits md pk (Column.blockStarts md) i = (p i).toNat.toUInt64 := by
+  -- a width-1 column is never patched, so `encode` at 1 is the unpatched `Coc.bools` by unfolding
+  injection (he : (.foR (Kernel.Coc.bools n p).1 (Kernel.Coc.bools n p).2 : Enc) = .foR md pk) with h1 h2
+  subst h1 h2
   have h1 : USize.ofNat32 1 (by decide) = (1 : Nat).toUSize := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp)
   obtain ⟨hs, hb⟩ := Verify.packIds_bytes 1 n (fun i => (p i).toNat) (by decide) (by decide)

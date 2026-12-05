@@ -192,15 +192,6 @@ theorem packLongs_size (xs : List Int64) : (packLongs xs).size = 8 * xs.length :
   | nil => simp
   | cons x xs ih => intro b; rw [List.foldl_cons, ih, Column.pushBits_size, List.length_cons]; omega
 
-/-- `foRBits` with no hoisted table reads the start `blockStarts` holds (`blockStarts_get`), so
-    `Column.get`'s `#[]` and the kernels' table are one decode. -/
-theorem foRBits_starts (md pk : ByteArray) (i : Nat) :
-    Column.foRBits md pk #[] i = Column.foRBits md pk (Column.blockStarts md) i := by
-  have hs : (Column.blockStarts md).size = Column.nblk md + 1 := (Verify.blockStarts_fold md (Column.nblk md)).2.1
-  unfold Column.foRBits
-  by_cases h : i / Column.blk md ≤ Column.nblk md
-  · simp [Verify.blockStarts_get md h, Verify.blockStarts_get md (Nat.le_refl _)]
-  · simp [Verify.blockStarts_get md (Nat.le_refl _), Array.getElem?_eq_none (show (Column.blockStarts md).size ≤ i / Column.blk md by omega)]
 
 /-- `foRNul` with no hoisted table reads the starts `blockStarts` holds, as `foRBits_starts`. -/
 theorem foRNul_starts (md pk : ByteArray) (i : Nat) :
@@ -620,71 +611,11 @@ def Arr.ofFn (t : QAtomicType) (n : USize) (f : Fin n.toNat → UInt64) (hu : t 
 theorem toInt64_inj {x y : UInt64} (h : x.toInt64 = y.toInt64) : x = y := by
   simpa using congrArg Int64.toUInt64 h
 
-/-- Under `Enc.WF`, a boolean payload's element `j` that is no null is bit `j` of the bitmap `boolBits` reads: such a
-    `u1` `foR` element is `0` or `1`, so its low bit, which `bitsOfFoR` keeps, is whether it is nonzero. -/
-theorem get_boolBits {n : USize} {e : Enc} (hw : Enc.WF .u1 n e) {b : ByteArray}
-    (ht : Kernel.boolBits .u1 n e = some b) {j : Nat} (hj : j < n.toNat)
-    (hnn : ∀ md pk, e = .foR md pk → Column.foRNul md pk (Column.blockStarts md) j = false) :
-    Enc.get .u1 n e j = some (.u1 (Column.bitAt b j)) := by
-  revert ht hw hnn
-  cases e <;> simp only [Kernel.boolBits, Enc.WF, reduceCtorEq, false_implies, true_implies, implies_true, Option.some.injEq]
-  · rename_i md pk
-    rintro ⟨-, hl, hn, -⟩ rfl hnn
-    have h2 := hl j hj (Column.foRBits md pk (Column.blockStarts md) j) (by simp [Column.foROpt, hnn md pk rfl])
-    have hb : j < Column.blk md * Column.nblk md := Nat.lt_of_lt_of_le hj hn
-    simp only [Enc.get, if_pos hj, QAtomicType.width, Kernel.bitsOfFoR, Verify.bitAt_packOf _ _ _ hj,
-      foRBits_starts, decide_eq_true hb, Bool.true_and]
-    generalize Column.foRBits md pk (Column.blockStarts md) j = v at h2
-    rcases (show v.toNat = 0 ∨ v.toNat = 1 by omega) with h | h
-    · obtain rfl : v = 0 := UInt64.toNat_inj.1 h; rfl
-    · obtain rfl : v = 1 := UInt64.toNat_inj.1 h; rfl
-
-
-/-- **A boolean writer's column reads as its bitmap**: `boolBits` of `Coc.bools n` of a `packOf n f`'s bits is that
-    `packOf`. Every writer's bitmap body (`member*Bitmap`) is a `packOf`, so this one read
-    serves them all, and `get_boolBits` then reads the column's elements off the bitmap's `*_bitAt` lemma. -/
-theorem boolBits_bools {n : USize} (f : Nat → Bool) :
-    Kernel.boolBits .u1 n (.foR (Kernel.Coc.bools n.toNat (Column.bitAt (Kernel.packOf n.toNat f))).1
-      (Kernel.Coc.bools n.toNat (Column.bitAt (Kernel.packOf n.toNat f))).2 : Enc) = some (Kernel.packOf n.toNat f) := by
-  have hb := (wf_bools (n := n) (Column.bitAt (Kernel.packOf n.toNat f))).2.2.1
-  have hf : ∀ i < n.toNat, Column.bitAt (Kernel.packOf n.toNat f) i = f i := fun i hi => Verify.bitAt_packOf _ _ _ hi
-  generalize Column.bitAt (Kernel.packOf n.toNat f) = P at hb hf ⊢
-  simp only [Kernel.boolBits, Kernel.bitsOfFoR, Option.some.injEq]
-  -- `packOf` reads `f` only below `n`, where the column's element is `f`'s bit
-  have e : ∀ g : Nat → Bool, Kernel.packOf n.toNat g = Kernel.packOf n.toNat fun i => decide (i < n.toNat) && g i :=
-    fun g => by simp only [Kernel.packOf, Bool.and_self_left]
-  rw [e, e f]; congr 1; funext i
-  by_cases hi : i < n.toNat
-  · simp only [hi, decide_true, Bool.true_and, (foRBits_bools _ _ hi).2, hf i hi, decide_eq_true (Nat.lt_of_lt_of_le hi hb)]
-    cases f i <;> decide
-  · simp [hi]
-
-/-- **A boolean writer's column, bit by bit**: below `n`, the bitmap `boolBits` reads off `Coc.bools` of `n` rows is
-    the predicate it encodes (`foRBits_bools`). Every writer's `*_bitAt` lemma states its predicate; this composes. -/
-theorem bitAt_bools {N : Nat} {n : USize} (p : Nat → Bool) (hN : N = n.toNat) {i : Nat} (hi : i < n.toNat) :
-    Column.bitAt (Kernel.bitsOfFoR (Kernel.Coc.bools N p).1 (Kernel.Coc.bools N p).2 n) i = p i := by
-  subst hN
-  have hb := Nat.lt_of_lt_of_le hi (wf_bools (n := n) p).2.2.1
-  simp only [Kernel.bitsOfFoR, Verify.bitAt_packOf _ _ _ hi, (foRBits_bools _ _ hi).2, hb, decide_true, Bool.true_and]
-  cases p i <;> decide
-
-/-- **A bitmap kernel's answer, read back**: element `j < n` of the column `Coc.boolsOf n g` writes is bit `j` of
-    `g` (`get_boolBits`, `bitAt_bools`). -/
-theorem get_boolsOf {n : USize} (g : ByteArray) {j : Nat} (hj : j < n.toNat) :
-    Enc.get .u1 n (.foR (Kernel.Coc.boolsOf n g).1 (Kernel.Coc.boolsOf n g).2 : Enc) j =
-      some (.u1 (Column.bitAt g j)) := by
-  show Enc.get .u1 n
-    (.foR (Kernel.Coc.bools n.toNat (Column.bitAt g)).1 (Kernel.Coc.bools n.toNat (Column.bitAt g)).2) j = _
-  refine (get_boolBits (wf_bools (Column.bitAt g)) rfl hj fun md pk he => ?_).trans (by rw [bitAt_bools _ rfl hj])
-  injection he with h1 h2; subst h1 h2
-  have ho := (foRBits_bools _ (Column.bitAt g) hj).1
-  unfold Column.foROpt at ho; split at ho; · cases ho
-  rename_i hf; simpa using hf
-
-/-- The boolean column of the `n` booleans `p`, as every boolean writer lays it out (`Coc.bools`). -/
-@[run_legacy]
+/-- The boolean column of the `n` booleans `p`: their 0/1 bytes through the extern encoder at width 1, which never
+    patches, so a mixed block is the bitmap at width 1 (`get_bools` reads it back). -/
 def Arr.bools (n : USize) (p : Nat → Bool) : Arr .u1 n :=
-  Arr.mk (.foR (Kernel.Coc.bools n.toNat p).1 (Kernel.Coc.bools n.toNat p).2) (wf_bools p) (bools_plain n p)
+  Arr.mk (Kernel.Coc.encode (USize.ofNat32 1 (by decide)) (Column.packIds 8 n.toNat fun i => (p i).toNat)) (wf_bools p)
+    (bools_plain n p)
 
 namespace Column
 open Enc
