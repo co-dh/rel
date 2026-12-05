@@ -154,7 +154,7 @@ def pairV (o : Bool) (A B : Obj) (n : USize) (x : ValsB o A n × Bool) (y : Vals
 def arrV (o : Bool) (B : Obj) (n m : USize) (lo hi : ColB o .i64 n × Bool) (p : Vals B m × Bool) :
     ValsB o (.arr B) n × Bool :=
   (⟨m, lo.1, hi.1, p.1⟩, lo.2 && hi.2 && p.2)
-/-- A set side's columns, an array's (`ValsB`); its cells ascending is `ValsB.cellsOk`'s, where the literal enters. -/
+/-- A set side's columns, an array's (`ValsB`); its cells ascending is `ValsB.cellsOkK`'s, where the literal enters. -/
 def setV (o : Bool) (B : Obj) (n m : USize) (lo hi : ColB o .i64 n × Bool) (p : Vals B m × Bool) :
     ValsB o (.set B) n × Bool :=
   (⟨m, lo.1, hi.1, p.1⟩, lo.2 && hi.2 && p.2)
