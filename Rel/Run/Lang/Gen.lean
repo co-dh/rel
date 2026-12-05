@@ -66,15 +66,21 @@ where blank := (Arr.mk (wordsEnc (Array.replicate n.toNat 0))
   (Verify.hasNul_wordsFoR _), false)
 
 /-- A nullable column rebuilt as `atom` rebuilds one, row `i` null where bit `i` of the bitmap text `nl` is set
-    (`wordsFoR_nul`), `nl` holding exactly `n` bits; a text that does not fit is `atom`'s blank column with bit false. -/
+    (`wordsFoR_nul`), `nl` holding exactly `n` bits; a text that does not fit, or holds `2^63` in a non-null row, is `atom`'s
+blank column with bit false. -/
 def opt (t : QAtomicType) (n : USize) (ws nl : List Nat) (hw : t.width.isSome = true := by first | decide | assumption) :
     Opt t n × Bool :=
   let nul := bytes (words ((n.toNat + 63) / 64) nl)
   if h : fits (64 * n.toNat) ws = true ∧ fits n.toNat nl = true ∧ (t = .u1 → ∀ i (h : i < (words n.toNat ws).size),
-      Column.bitAt nul i = false → (words n.toNat ws)[i] < 2) then
-    (⟨wordsEnc (words n.toNat ws) nul,
-      (Verify.wordsFoR_nul (words n.toNat ws) nul (by simp [words])).2.2.2 hw h.2.2⟩, true)
-  else (⟨(atom.blank t n hw).1.1, (atom.blank t n hw).1.2.1⟩, false)
+      Column.bitAt nul i = false → (words n.toNat ws)[i] < 2) ∧
+      (∀ i (h : i < (words n.toNat ws).size), Column.bitAt nul i = false →
+        (words n.toNat ws)[i] ≠ 0x8000000000000000) then
+    (Opt.mk (wordsEnc (words n.toNat ws) nul)
+      ((Verify.wordsFoR_nul (words n.toNat ws) nul (by simp [words])).2.2.2 hw h.2.2.1)
+      (wordsFoR_noMin (words n.toNat ws) nul (by simp [words]) h.2.2.2), true)
+  else (Opt.mk (wordsEnc (Array.replicate n.toNat 0))
+    ((Verify.wordsFoR_closed (Array.replicate n.toNat 0) (by simp)).2.2 hw fun _ _ _ => by simp)
+    (wordsFoR_noMin _ .empty (by simp) fun _ _ _ => by simp), false)
 
 /-- A rebuilt column from its rebuilt parts, its bit the `&&` of theirs; at ownership `o`, as `ValsB`. -/
 def pairV (o : Bool) (A B : Obj) (n : USize) (x : ValsB o A n × Bool) (y : ValsB o B n × Bool) :

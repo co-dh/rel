@@ -273,7 +273,11 @@ does not own is the empty cell `[0, 0)`, at `i64` min every row reads as `ColB.g
 def ColB.bound (w : UInt64) : {o : Bool} → {n : USize} → ColB o .i64 n → Except String (Arr .i64 n)
   | false, _, x => pure x
   | true, n, x => do
-    (← scanOpt .max false .i64 .i64 n none [(n, Opt.enc x), (n, ← colConst n w)]).toArr "bound: max with a constant"
+    let c ← colConst n w
+    -- not through `scanOpt`: at `w` = i64 min a null row's answer is that word, which only an `Arr` holds
+    match h : kscan .max false .i64 .i64 n none [(n, Opt.enc x), (n, c)] with
+    | .ok r => r.1.toArr (kscan_wf h).2 "bound: max with a constant"
+    | .error s => .error s
 
 /-- `Opt.filler t` decided: the null off `general`, at `general` its one point `()`. -/
 noncomputable def Opt.fillerOk : (t : QAtomicType) → Option (El t) → Bool

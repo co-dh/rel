@@ -96,6 +96,12 @@ end Arr
 def _root_.Rel.Enc.NoMin (n : USize) (e : Enc) : Prop :=
   ∀ i < n.toNat, (Kernel.foRNuls n e)[i]? = some 0 → (Enc.raw .i64 n e)[i]? ≠ some 0x8000000000000000
 
+/-- The null flags of `e`'s `n` rows as a boolean column, one `kscan .null` on the blocks. -/
+def _root_.Rel.Enc.nulMask (n : USize) (e : Enc) : Except String (Arr .u1 n) :=
+  match h : Kernel.kscan .null false .i64 .u1 n none [(n, e)] with
+  | .ok r => .ok ⟨r.1, (Verify.kscan_closed (fun h => by simp [Kernel.kscanStream] at h) (.inl rfl) h).2⟩
+  | .error s => .error s
+
 /-- A nullable column of `n` elements of `t`: the side `1+t` (`Obj.opt (.atom t)`) as ONE column (design card
     "1+atom", decision K), `Arr t n` without its no-null clause. A null row holds its block's top residual
     (`Column.foRNul`), so a kernel moves and tests it on the encoding. `Enc.NoMin` is beside `Enc.WF`, not in it:
@@ -146,10 +152,7 @@ def read (x : Opt t n) (i : Fin n.toNat) : Except String (Option (El t)) := do
   pure (if r.2 == some 1 then none else some (t.ofBits w))
 
 /-- `isNul` of every row as a boolean column, one `kscan .null` on the blocks (`Opt.nulMask_get`). -/
-def nulMask (x : Opt t n) : Except String (Arr .u1 n) :=
-  match h : Kernel.kscan .null false .i64 .u1 n none [(n, x.enc)] with
-  | .ok r => .ok ⟨r.1, (Verify.kscan_closed (fun h => by simp [Kernel.kscanStream] at h) (.inl rfl) h).2⟩
-  | .error s => .error s
+def nulMask (x : Opt t n) : Except String (Arr .u1 n) := x.enc.nulMask n
 
 end Opt
 
@@ -238,13 +241,25 @@ theorem Enc.row_ok {t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt
 /-- `Opt.nulMask` never refuses (`kscan_null_ok`). -/
 theorem Opt.nulMask_ne_error {t : QAtomicType} {n : USize} (x : Opt t n) (s : String) : x.nulMask ≠ .error s := by
   obtain ⟨r, hr⟩ := kscan_null_ok n x.enc
-  unfold Opt.nulMask; split
+  unfold Opt.nulMask Enc.nulMask; split
   · simp
   · rename_i h; rw [hr] at h; cases h
 
+/-- A `wordsFoR` answer whose every non-null word is not `Int64.minValue` holds no non-null `Int64.minValue`. -/
+theorem wordsFoR_noMin (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.toNat = ws.size)
+    (h : ∀ i (hi : i < ws.size), Column.bitAt nul i = false → ws[i] ≠ 0x8000000000000000) :
+    Enc.NoMin n (wordsFoR ws nul) := by
+  intro i hi h0 hr
+  have hi' : i < ws.size := by omega
+  have hf := foRNuls_wordsFoR ws nul hn i hi' fun hb => .inl (h i hi' hb)
+  rw [h0] at hf
+  have hb : Column.bitAt nul i = false := by cases hb : Column.bitAt nul i <;> simp_all
+  rw [raw_wordsFoR_of_bit ws nul hn.symm i hi' hb (.inl (h i hi' hb))] at hr
+  exact h i hi' hb (Option.some.inj hr)
+
 /-- Whether the boolean column `b` is all `0`, one kernel: its forward fill from its own `1`s (the column as its own
 segment marks) ends at `0` (`kscan_fill_zero`); `true` carries the fact. The one all-zero test (`Arr.noneK`,
-`Opt.toArr`). -/
+`Enc.toArr`). -/
 def Arr.zeroK {n : USize} (b : Arr .u1 n) :
     Except String {z : Bool // z = true → ∀ i : Nat, (b.enc.raw .u1 n)[i]?.getD 0 = 0} :=
   match h : kscan .first false .u1 .u1 n (some b.enc) [(n, b.enc)] with
@@ -254,14 +269,14 @@ def Arr.zeroK {n : USize} (b : Arr .u1 n) :
 
 /-- **No null where the null mask is all `0`**: `nulMask`'s rows are the flags `foRNuls` (`kscan_null_raw`), and a
 column with no row flagged has no flagged block (`hasNul_flags`). -/
-theorem Opt.hasNul_of_fill {t : QAtomicType} {n : USize} {x : Opt t n} {m : Arr .u1 n}
-    (hm : x.nulMask = .ok m) (hz : ∀ i : Nat, (m.1.raw .u1 n)[i]?.getD 0 = 0) : hasNul x.enc = false := by
-  unfold Opt.nulMask at hm
+theorem Enc.hasNul_of_fill {t : QAtomicType} {n : USize} {e : Enc} {m : Arr .u1 n} (hw : Enc.WF t n e)
+    (hm : e.nulMask n = .ok m) (hz : ∀ i : Nat, (m.1.raw .u1 n)[i]?.getD 0 = 0) : hasNul e = false := by
+  unfold Enc.nulMask at hm
   split at hm
   · rename_i r' hk
     cases hm
     rw [kscan_null_raw hk] at hz
-    rw [hasNul_flags x.wf, Bool.eq_false_iff]
+    rw [hasNul_flags hw, Bool.eq_false_iff]
     simp only [ne_eq, Array.any_eq_true, bne_iff_ne, not_exists]
     intro i hi
     have := hz i
@@ -269,20 +284,26 @@ theorem Opt.hasNul_of_fill {t : QAtomicType} {n : USize} {x : Opt t n} {m : Arr 
     exact fun h => h this
   · cases hm
 
-/-- `x` as a column with no null, on the same encoding (`inl°`): its `nulMask` all `0` (`Arr.zeroK`). -/
-def Opt.toArr {t : QAtomicType} {n : USize} (x : Opt t n) (what : String) : Except String (Arr t n) :=
-  match hm : x.nulMask with
+/-- `e` as a column with no null, on the same encoding: its `nulMask` all `0` (`Arr.zeroK`). On the encoding, not on
+`Opt`, because the column it types may hold `Int64.minValue`. -/
+def _root_.Rel.Enc.toArr {t : QAtomicType} {n : USize} (e : Enc) (h : Enc.WF t n e) (what : String) :
+    Except String (Arr t n) :=
+  match hm : e.nulMask n with
   | .error s => .error s
   | .ok m =>
     match Arr.zeroK m with
     | .error s => .error s
-    | .ok ⟨true, hz⟩ => .ok ⟨x.1, x.wf, Opt.hasNul_of_fill hm (hz rfl)⟩
+    | .ok ⟨true, hz⟩ => .ok ⟨e, h, Enc.hasNul_of_fill h hm (hz rfl)⟩
     | .ok ⟨false, _⟩ => .error s!"{what}: a column holding a null, and its type has none"
+
+/-- `x` as a column with no null (`inl°`, `Enc.toArr`). -/
+def Opt.toArr {t : QAtomicType} {n : USize} (x : Opt t n) (what : String) : Except String (Arr t n) :=
+  x.enc.toArr x.wf what
 
 /-- `toArr` keeps the encoding. -/
 theorem Opt.toArr_enc {t : QAtomicType} {n : USize} {x : Opt t n} {w : String} {y : Arr t n}
     (h : x.toArr w = .ok y) : y.enc = x.enc := by
-  unfold Opt.toArr at h
+  unfold Opt.toArr Enc.toArr at h
   split at h
   · cases h
   · rename_i m _
@@ -384,7 +405,7 @@ theorem Opt.read_sound {t : QAtomicType} {n : USize} (x : Opt t n) (i : Fin n.to
 /-- Row `i` of `nulMask` is `isNul i` (plan R4). -/
 theorem Opt.nulMask_get {t : QAtomicType} {n : USize} (x : Opt t n) {m : Arr .u1 n} (h : x.nulMask = .ok m)
     (i : Fin n.toNat) : m.get i = x.isNul i := by
-  unfold Opt.nulMask at h
+  unfold Opt.nulMask Enc.nulMask at h
   split at h
   · rename_i r hk
     cases h
