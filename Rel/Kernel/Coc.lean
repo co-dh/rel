@@ -187,8 +187,9 @@ over, at any `lg` the layout admits, `6 .. 16`. `encode` is this at `Column.lgEn
 columns: `nul` the bitmap of the null rows (a bit past it is `0`), empty for a column with none.
 
 Block `b` is `planBlock`'s base, frame `f` and width byte `d` (its residual width `d % 128`): a null row takes residual 0,
-so the null is tested on the block (`Column.foRNul`) and never decoded, and so does a key `outside` the frame, which only
-`Int64.minValue` in a block holding a null is; every other row is its key less `f` at `d` bits. No block is patched.
+so the null is tested on the block (`Column.foRNul`) and never decoded, and so does `Int64.minValue` in a flagged block
+(tested by its key: a 64-bit width holds its distance from any frame); every other row is its key less `f` at `d` bits.
+No block is patched.
 `rust/src/enc.rs`'s `for_blk` and `nul_meta` write the same bytes. -/
 def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (patch : Bool := true) (nul : ByteArray := .empty) :
     ByteArray × ByteArray :=
@@ -202,7 +203,7 @@ def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (patch : Bool := true) (
   let pack := (bs.foldl (init := (ByteArray.empty, 0)) fun (acc, b) (_, _, _, f, d) =>
     let lo := b * B
     (acc ++ packRes B (d % 128) fun j =>
-      if lo + j < n && Rel.Column.bitAt nul (lo + j) then 0 else
+      if lo + j < n && (Rel.Column.bitAt nul (lo + j) || 128 ≤ d && keyAt w x (lo + j) == Int64.minValue) then 0 else
       (if lo + j < n && !outside f d (keyAt w x (lo + j)) then keyAt w x (lo + j) - f else 0).toUInt64,
       b + 1)).1
   (foRMeta lg (sumNul w) n (bs.map fun (mn, mx, s, _, d) => (mn.toUInt64, mx.toUInt64, s, d)), pack)

@@ -535,12 +535,9 @@ fn civil(z: i64) -> (i64, i64, i64) {
 pub const QT_U1: u8 = 0;
 pub const QT_I64: u8 = 4;
 const QT_U8: u8 = 1;
-const QT_I16: u8 = 2;
-const QT_I32: u8 = 3;
 const QT_F32: u8 = 5;
 const QT_F64: u8 = 6;
 const QT_CHAR: u8 = 7;
-const QT_I8: u8 = 8;
 const QT_SYM: u8 = 9;
 const QT_DATE: u8 = 10;
 const QT_DATETIME: u8 = 11;
