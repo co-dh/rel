@@ -756,14 +756,14 @@ macro "atom_nonneg" : tactic =>
   `(tactic| (intro U hU i; rewrite [hU, Rel.Vals.row_atom]
              refine (Rel.Lang.Gen.atom_get_bound ?_ 0 (2 ^ 62 - 1) ?_ i).1
              · bnd_size
-             · decide +kernel))
+             · bnd_size))
 
 /-- **`c(B, r) max = best(B, r) cost(r)`** (`cMax` of `Party.lean`): the larger of the best include/exclude costs is
     the cost of a best party. `B` is variable 0, `r` variable 1, `U` the universe of `E`, `N` of `N` (non-negative
     words). Premises: `r°r ⊑ 𝟙` (`r` simple); `B ⊑ 𝟙B` (every employee of `B` is in `E`, so the recursion stays in
     `E`); `dom(Λ(party(B))) = 𝟙` (each node's parties form a list); `party(B) ⊑ party(B) dom(cost(r))` (every party
     has a cost in `N`, so no sum overflows). The hylo indices `k*` are the elaborator's, one per occurrence. -/
-theorem Tm.cMax_den {n12 n41 : USize} {ws12 ws41 : List String}
+theorem Tm.cMax_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     {hw12 hw41 : QAtomicType.i64.width.isSome = true} {k8 k9 k22 k24 k25 : Nat} {w8 w9 w22 w24 w25 : String}
     (hk8 : k8 ≠ 0 := by decide) (hk81 : 1 ≠ k8 := by decide) (hk9 : k9 ≠ 0 := by decide)
     (hk22 : k22 ≠ 0 := by decide) (hk24 : k24 ≠ 0 := by decide) (hk25 : k25 ≠ 0 := by decide)

@@ -64,7 +64,7 @@ abbrev Tm.setsTm (T : Tab .one (.atom .i64)) (U : Vals (.atom .i64) n) : Tm (.ar
 /-- `hz0`: every row of one literal is some row of the universe literal, by `Gen.atom_row_mem`, the bounded searches
 decided on the words of both texts, so no `USize.ofNat k` is reduced by the kernel. -/
 macro "atom_mem" : tactic =>
-  `(tactic| exact Rel.Lang.Gen.atom_row_mem (by bnd_size) (by bnd_size) (by decide +kernel))
+  `(tactic| exact Rel.Lang.Gen.atom_row_mem (by bnd_size) (by bnd_size) (by bnd_size))
 
 /-- **`estUnion` on `mss`**, for any `Q` whose members are the prefix-sum sets of some list `s`:
     `Q E(∋) est(≥) = Q E(est(≥)) est(≥)`. `T` is the one-row table of `zero`, `U` the universe of the sums (words below
@@ -128,7 +128,7 @@ theorem estUnionSum_den {A : Obj} {T : Tab .one (.atom .i64)} {n : USize} (U : V
   · exact lamDen_of_flat (by decide) _ _
 
 /-- `zero`'s literal lies in the universe `U` of the sums: its one row is a row of `U` (`hz0`, by the kernel). -/
-theorem Tm.zeroIn_den {n : USize} {ws ws0 : List String} {hw hw0 : QAtomicType.i64.width.isSome = true}
+theorem Tm.zeroIn_den {n : USize} {ws ws0 : List Nat} {hw hw0 : QAtomicType.i64.width.isSome = true}
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
       (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i) (ρ : Val) :
     ∀ z, (Tm.val (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
@@ -163,7 +163,7 @@ theorem lamDen_elems_mem {C : Obj} (X : Core.Rel (Obj.El (.arr B)) (Obj.El C)) :
 /-- **`estUnion` on the program `mss`**, list carrier: `T` is the one-row table literal of `zero` (its value column
     `Gen.atom` at `m0 p0`), `U` the universe `Gen.atom .i64 n m p` of the sums, its words below `2 ^ 62`
     (`Gen.atom_bnd`) and holding the value of `zero` (`hz0`, by the kernel on the literals). -/
-theorem Tm.estUnionList_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.estUnionList_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))
@@ -189,7 +189,7 @@ theorem Tm.estUnionList_den {n : USize} {ws ws0 : List String} {hw : QAtomicType
 /-- **`estUnion` on the program `mss`**, `sets : [N] ⟶ P(P(N))`: `sets E(∋) elems est(≥) = sets E(elems est(≥)) elems
     est(≥)`; read through the members' lists (`lamDen_elems_mem`) it is `estUnionSum_den`. Literals as in
     `Tm.estUnionList_den`. -/
-theorem Tm.estUnion_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.estUnion_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))

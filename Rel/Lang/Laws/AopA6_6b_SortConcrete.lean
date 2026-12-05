@@ -125,7 +125,7 @@ theorem pairwise_iff_drop {α : Type} (Q : α → α → Prop) (xs : List α) :
 def Tm.orderedBad (B : Obj) (os : List Obj) (S : Tm B B) : Tm (.arr B) B :=
   (((Tm.prim (rowOf "tails") : Tm (.arr B) (.arr (.arr B))).comp Tm.mem).comp
       ((Tm.headAt (B := B)).pair (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1
-        .outr .outl ["0100000000000000"]))).comp
+        .outr .outl [1]))).comp
     ((Tm.outl.comp ((Tm.id : Tm B B).top.diff S)).meet (Tm.outr.comp Tm.mem))
 
 /-- `ordered(Q) ≜ 𝟙 − dom(tails ∋ ⟨at(0),tail⟩(π₁∼Q ∩ (π₂∋)))` (Prelude) at the object `B`, `Q` the term `S`. -/
@@ -151,7 +151,7 @@ theorem Tm.orderedDef_iff {B : Obj} (ρ : Val) (S : Tm B B) (Q : Core.Rel B.El B
   have hH : (Tm.headAt (B := B)).den ρ = fun xs b => ∃ h : 0 < xs.length, b = xs[0]'h :=
     funext fun xs => funext fun b => propext (Tm.headAt_den ρ xs b)
   have hT : (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) [B] 1 .outr .outl
-      ["0100000000000000"]).den ρ = fun xs ys => ∃ a, xs = a :: ys :=
+      [1]).den ρ = fun xs ys => ∃ a, xs = a :: ys :=
     funext fun xs => funext fun ys => propext (Tm.cutLit_dropOne ρ 1 xs ys)
   have hm : ∀ (h : B.El) (t : List B.El) z,
       ((Tm.outl.comp ((Tm.id : Tm B B).top.diff S)).meet (Tm.outr.comp Tm.mem) : Tm (.prod B (.arr B)) B).den ρ

@@ -126,7 +126,7 @@ theorem foldrDen_graph {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {TS :
 /-- **`safe greedy = safe scan` on the program `mss`**: `Tm.toScanAt_den` at the literals the program elaborates. `T` is
     the one-row table of `zero` (value column at `m0 p0`), `U` the universe of `N` (`m p`, words below `2 ^ 62` by `hb`,
     holding `zero` by `hz0`). -/
-theorem Tm.toScanMssList_den {n : USize} {ws ws0 : List String}
+theorem Tm.toScanMssList_den {n : USize} {ws ws0 : List Nat}
     {hw hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))
@@ -161,7 +161,7 @@ theorem Tm.toScanMssList_den {n : USize} {ws ws0 : List String}
 
 /-- **`safe greedy = safe scan` on the program `mss`**, the scan's carrier `N×P(N)` (`k`'s set of candidates is a set):
     `Tm.toScanMssList_den` on the carrier `N×[N]`, which `𝟙×elems` maps the set carrier onto (`foldrDen_graph`). -/
-theorem Tm.toScanMss_den {n : USize} {ws ws0 : List String}
+theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
     {hw hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))

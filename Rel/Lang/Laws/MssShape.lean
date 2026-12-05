@@ -46,7 +46,7 @@ theorem lamSuffixLam_total {B C : Obj} (hC : C.flat = true)
 
 /-- **`toShape` on the program `mss`**: `mss = shape`, with the same literals as `Tm.estUnion_den` (`T` the one-row table
     of `zero`, `U` the universe of the sums). No guard: no premise past those of `estUnion`. -/
-theorem Tm.toShape_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.toShape_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))
@@ -82,7 +82,7 @@ theorem Tm.toShape_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.
 
 /-- **`toShape` under `safe`**: `safe mss = safe shape`, `Tm.toShape_den` composed after `safe` (a `calc` step has no
     congruence through the `safe` context, so the step is stated whole, as `Tm.toFused_den` is). -/
-theorem Tm.toShapeSafe_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.toShapeSafe_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))
@@ -153,7 +153,7 @@ theorem foldrDen_congr_inv {E V : Obj} (Z Z' : Core.Rel (Obj.El V) (Obj.El V))
     `Tm.greedyMss_den` at `s` turns `Λ(⦇S⦈) est` into `⦇Λ(zero) est, Λ(S) est⦈`; there the seed `Λ(zero) est` is `zero`
     and the steps agree on the fold's values, which stay in `U`. `oplus` is its body inlined, as a theorem builds a
     definition it uses (no run-mode cast in front). -/
-theorem Tm.toGreedy_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.toGreedy_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))

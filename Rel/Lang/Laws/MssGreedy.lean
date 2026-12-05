@@ -97,7 +97,7 @@ theorem foldr_prefix {TU Te : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64
     and `S = ⊤zero ∪ plus` monotone on `≥` between fold values of a `safe` tail: the fold value of `xs` is the seed plus
     a prefix sum, so `x + u` for a larger `u` is a segment sum of `x :: xs`, a member of `U`. `hz0`: the seed is a
     word of `U`. -/
-theorem Tm.greedyMss_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.greedyMss_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))

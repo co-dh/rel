@@ -58,18 +58,18 @@ theorem Tm.safeComp_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (O : Tm B.arr B)
   · rintro ⟨hg, ho⟩
     exact ⟨xs, (Tm.safeG_den ρ Sum xs xs).2 ⟨rfl, hg⟩, ho⟩
 
-/-- A fact about a size written `USize.ofNat k`: the platform's word size is a case split, `k` below `2 ^ 32` in both.
-The split goes first: a kernel `decide` through `USize.ofNat` fails only after decoding the text, past the budget. -/
+/-- A fact about sizes written `USize.ofNat k`: the platform's word size is a case split, each `k` below `2 ^ 32` in
+both. `simp only`, not `rw`, so every size rewrites; the kernel cannot reduce the opaque `numBits` itself. -/
 macro "bnd_size" : tactic =>
-  `(tactic| first | (rw [USize.toNat_ofNat']; rcases System.Platform.numBits_eq with h | h <;>
+  `(tactic| first | (simp only [USize.toNat_ofNat']; rcases System.Platform.numBits_eq with h | h <;>
     rw [h] <;> (decide +kernel)) | decide +kernel)
 
-/-- **Every row of a generated `i64` literal stays below `2 ^ 62`**, from its text `ws`: its size and each of its words,
+/-- **Every row of a generated `i64` literal stays below `2 ^ 62`**, from its text `ws`: its fit and each of its words,
     `decide +kernel` on the text, never through the encoder. -/
-theorem Gen.atom_bnd {n : USize} {ws : List String} {hw : QAtomicType.i64.width.isSome = true}
-    (h1 : (Gen.unhex ws).size = 8 * n.toNat := by bnd_size)
-    (h2 : ∀ i < (Gen.unhex ws).size / 8, -2 ^ 62 + 1 ≤ (Column.bitsAt (Gen.unhex ws) (8 * i) 8).toInt64.toInt ∧
-      (Column.bitsAt (Gen.unhex ws) (8 * i) 8).toInt64.toInt ≤ 2 ^ 62 - 1 := by decide +kernel)
+theorem Gen.atom_bnd {n : USize} {ws : List Nat} {hw : QAtomicType.i64.width.isSome = true}
+    (h1 : Gen.fits (64 * n.toNat) ws = true := by bnd_size)
+    (h2 : ∀ i < n.toNat, -2 ^ 62 + 1 ≤ (Gen.word ws i).toInt64.toInt ∧
+      (Gen.word ws i).toInt64.toInt ≤ 2 ^ 62 - 1 := by bnd_size)
     (i : Fin n.toNat) : Bnd ((Lang.Gen.atom .i64 n ws hw).1.get i) := by
   obtain ⟨g1, g2⟩ := Lang.Gen.atom_get_bound h1 (-2 ^ 62 + 1) (2 ^ 62 - 1) h2 i
   exact ⟨by omega, by omega⟩
@@ -77,7 +77,7 @@ theorem Gen.atom_bnd {n : USize} {ws : List String} {hw : QAtomicType.i64.width.
 /-- **`safe shape = safe fused`**: on a `safe` list `prefix sum` and the fold `⦇[zero, ⊤zero ∪ plus]⦈ʳ` agree at every
     suffix, so the outer `(𝟙÷∋)E(suffix)E(·)est(≥)` agrees. `T` is the one-row table of `zero`, `U` the universe of the
     sums, its words below `2 ^ 62`, `EST` the `est(≥)`. -/
-theorem Tm.toFused_den {T : Tab .one (.atom .i64)} {n : USize} {ws : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.toFused_den {T : Tab .one (.atom .i64)} {n : USize} {ws : List Nat} {hw : QAtomicType.i64.width.isSome = true}
     {EST : Tm (.arr (.atom .i64)) (.atom .i64)}
     (hn : T.n.toNat = 1 := by first | decide | simp [Rel.Lang.Gen.relV, Rel.Lang.USize.toNat_ofNat_lt])
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by

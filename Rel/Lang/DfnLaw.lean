@@ -95,10 +95,11 @@ theorem Gen.atom_get {t : QAtomicType} {n : USize} {ws : List Nat} {hw : t.width
     `Gen.words` is `#[0]`, the array `zeroCol` encodes. -/
 theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) [0] = (zeroCol .i64 rfl, true) := by
   have h1 : (USize.ofNat 1).toNat = 1 := by simp
-  have hw : Gen.words (USize.ofNat 1).toNat [0] = #[0] := by rw [h1]; decide
+  have hw : Gen.words (USize.ofNat 1).toNat [0] = #[0] := by
+    rw [h1]; apply Array.ext <;> simp [Gen.words]
   have h : Gen.fits (64 * (USize.ofNat 1).toNat) [0] = true ∧
       (QAtomicType.i64 = .u1 → ∀ i (h : i < (Gen.words (USize.ofNat 1).toNat [0]).size),
-        (Gen.words (USize.ofNat 1).toNat [0])[i] < 2) := ⟨by rw [h1]; decide, fun h => nomatch h⟩
+        (Gen.words (USize.ofNat 1).toNat [0])[i] < 2) := ⟨by rw [h1]; decide +kernel, fun h => nomatch h⟩
   unfold Gen.atom; rw [dif_pos h]
   exact Prod.ext (Subtype.ext (by simp only [zeroCol, Arr.mk, hw])) rfl
 
