@@ -15,9 +15,14 @@ def u (k : Nat) (h : k < 4294967296 := by decide) : USize := USize.ofNat32 k h
 /-- `xs` as 8-byte elements. -/
 def dense (xs : List UInt64) : ByteArray := xs.foldl (init := .empty) fun acc w => Column.pushBits acc w 8
 
+/-- A `foR` column's two fields, metadata and pack; empty for `pos`, which no `Coc.encode` answers. -/
+def mp : Enc → ByteArray × ByteArray
+  | .foR m p => (m, p)
+  | _ => (.empty, .empty)
+
 /-- `xs` encoded at 8 bytes, as the metadata and pack bytes. -/
 def enc (xs : List UInt64) : List UInt8 × List UInt8 :=
-  let r := Coc.encode (u 8) (dense xs)
+  let r := mp (Coc.encode (u 8) (dense xs))
   (r.1.data.toList, r.2.data.toList)
 
 /-- `v` as `k` little-endian bytes. -/
@@ -59,7 +64,7 @@ example : enc lifted = liftedBytes := by decide +kernel
 
 /-- `xs` (`n` elements) encoded, decoded back by `Coc.decode`. -/
 def decoded (xs : List UInt64) (n : USize) : List UInt8 :=
-  let r := Coc.encode (u 8) (dense xs)
+  let r := mp (Coc.encode (u 8) (dense xs))
   (Coc.decode (u 8) r.1 r.2 n).data.toList
 
 example : decoded outlier (u 3) = (dense outlier).data.toList := by decide +kernel
@@ -69,7 +74,7 @@ example : decoded lifted (u 3) = (dense lifted).data.toList := by decide +kernel
 
 /-- `xs` (`n` elements) encoded, summed by `Coc.over`. -/
 def summed (xs : List UInt64) (n : USize) : Int64 :=
-  let r := Coc.encode (u 8) (dense xs)
+  let r := mp (Coc.encode (u 8) (dense xs))
   Coc.over .add Int64.minValue r.1 r.2 n
 
 example : summed outlier (u 3) = 4294967296 := by decide +kernel
@@ -79,13 +84,13 @@ example : summed lifted (u 3) = 8589934593 := by decide +kernel
 
 /-- `xs` at 8 bytes with the rows `ns` null, encoded by `Coc.encode`, as the metadata and pack bytes. -/
 def encN (xs : List UInt64) (ns : List Nat) : List UInt8 × List UInt8 :=
-  let r := Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat)
+  let r := mp (Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat))
   (r.1.data.toList, r.2.data.toList)
 
 /-- Each row of `encN xs ns` read back by `Column.foROpt`: `none` at a null, tested on the block. `enc` is the writer,
 `Coc.encode` unless a `decide` passes `Coc.encodeAt` at a smaller block (see the `Int64.min` pair below). -/
 def readN (xs : List UInt64) (ns : List Nat)
-    (enc : ByteArray → ByteArray → ByteArray × ByteArray := fun x n => Coc.encode (u 8) x n) : List (Option UInt64) :=
+    (enc : ByteArray → ByteArray → ByteArray × ByteArray := fun x n => mp (Coc.encode (u 8) x n)) : List (Option UInt64) :=
   let r := enc (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat)
   (List.range xs.length).map (Column.foROpt r.1 r.2 #[])
 
@@ -112,13 +117,13 @@ example : encN [0, 0] [0, 1] = (md 0 0 0 2 128, []) := by decide +kernel
 
 /-- A `u1` column `xs` (bytes, `0` or `1`) with nulls at `ns`: its width at block 0, `Column.u1Ok`, and its rows read back. -/
 def readU (xs : List UInt8) (ns : List Nat) : Nat × Bool × List (Option UInt64) :=
-  let r := Coc.encode (u 1) ⟨xs.toArray⟩ (Column.packIds 1 xs.length fun i => (ns.contains i).toNat) QAtomicType.u1.least
+  let r := mp (Coc.encode (u 1) ⟨xs.toArray⟩ (Column.packIds 1 xs.length fun i => (ns.contains i).toNat) QAtomicType.u1.least)
   (Column.widthAt r.1 0, Column.u1Ok r.1 r.2, (List.range xs.length).map (Column.foROpt r.1 r.2 #[]))
 
 /-- The same `u1` column as `readU` held as 8-byte words, the form the CSV reader writes (`wordsFoR`): the least key is
 the atom's, `QAtomicType.least`, not the byte width's. -/
 def readW (xs : List UInt64) (ns : List Nat) : Nat × Bool × List (Option UInt64) :=
-  let r := Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat) QAtomicType.u1.least
+  let r := mp (Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat) QAtomicType.u1.least)
   (Column.widthAt r.1 0, Column.u1Ok r.1 r.2, (List.range xs.length).map (Column.foROpt r.1 r.2 #[]))
 
 -- `0 1 null 0`: one byte's least is 0 (`lowKey`), so the base is 0, not -1: null residual 0, `1` residual 1, both `0`s
@@ -135,7 +140,7 @@ example : encN [11, 7, 12, 7] [] = enc [11, 7, 12, 7] := by decide +kernel
 #guard encN [11, 7, 12, 7] [] == enc [11, 7, 12, 7]
 
 /-- `xs` as a `foR` column. -/
-def col (xs : List UInt64) : Enc := let r := Coc.encode (u 8) (dense xs); .foR r.1 r.2
+def col (xs : List UInt64) : Enc := Coc.encode (u 8) (dense xs)
 
 /-- A `kscatter` answer as its metadata and pack bytes. -/
 def view : Except String Enc → String ⊕ (List UInt8 × List UInt8)
@@ -156,13 +161,13 @@ example : view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) (c
 /-- `xs` as 1-byte elements. -/
 def bytes1 (xs : List UInt8) : ByteArray := ⟨xs.toArray⟩
 
-example : (fun r : ByteArray × ByteArray => (r.1.data.toList, r.2.data.toList)) (Coc.encode (u 1) (bytes1 [11, 7, 12, 7]))
+example : (fun r : ByteArray × ByteArray => (r.1.data.toList, r.2.data.toList)) (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])))
     = (md 7 12 37 4 3, [68, 1] ++ List.replicate 382 0) := by decide +kernel
-#guard (fun r : ByteArray × ByteArray => (r.1.data.toList, r.2.data.toList)) (Coc.encode (u 1) (bytes1 [11, 7, 12, 7]))
+#guard (fun r : ByteArray × ByteArray => (r.1.data.toList, r.2.data.toList)) (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])))
     == (md 7 12 37 4 3, [68, 1] ++ List.replicate 382 0)
-example : (Coc.decode (u 1) (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])).1 (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])).2 (u 4)).data.toList
+example : (Coc.decode (u 1) (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7]))).1 (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7]))).2 (u 4)).data.toList
     = [11, 7, 12, 7] := by decide +kernel
-#guard (Coc.decode (u 1) (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])).1 (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])).2 (u 4)).data.toList
+#guard (Coc.decode (u 1) (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7]))).1 (mp (Coc.encode (u 1) (bytes1 [11, 7, 12, 7]))).2 (u 4)).data.toList
     == [11, 7, 12, 7]
 
 /-! The boolean writer: `Coc.boolsOf` answers `Coc.bools`' `u1` column. -/
@@ -187,6 +192,13 @@ example : parts (Coc.bools 5 (Column.bitAt (bytes1 [0]))) = (md 0 0 0 5 0, []) :
   parts (Coc.bools 2600 (Column.bitAt (packOf 2600 fun i => (i % 3 == 0 && i < 1024) || 2048 ≤ i)))
 #guard parts (Coc.boolsOf (u 12) (bytes1 [0b101])) == parts (Coc.bools 12 (Column.bitAt (bytes1 [0b101])))
 
+-- a sparse `u1` column through `Coc.encode` at width 1: one `1` in 64 rows is the bitmap at width 1 (128 bytes), not
+-- width 0 with one patch (48 bytes) — a 1-byte column is never patched, so it is `bools`' layout
+def sparse : ByteArray := ⟨(Array.range 64).map fun i => if i == 5 then 1 else 0⟩
+example : parts (mp (Coc.encode (u 1) sparse)) = (md 0 1 1 64 1, mixed 32) := by decide +kernel
+#guard parts (mp (Coc.encode (u 1) sparse)) == (md 0 1 1 64 1, mixed 32)
+#guard parts (mp (Coc.encode (u 1) sparse)) == parts (Coc.bools 64 fun i => i == 5)
+
 /-- Block `b`'s sum as the language states it, `sum ≜ inr° ≫ ⦇0,+⦈` over `foROpt`: the values added, a null skipped
 (wrapping at 64 bits, as the kernel's `bsum` does). -/
 def blockSum (metadata pack : ByteArray) (starts : Array Nat) (b : Nat) : UInt64 :=
@@ -197,7 +209,7 @@ def blockSum (metadata pack : ByteArray) (starts : Array Nat) (b : Nat) : UInt64
 -- writer's `bsum` of the flagged block (`Coc.nulBlock`), base 99 and residuals 1 and 6, so `99 * 2 + 7`
 def sumN (xs : List UInt64) (ns : List Nat) : UInt64 × UInt64 :=
   let nul := Column.packIds 1 xs.length fun i => (ns.contains i).toNat
-  let r := Coc.encode (u 8) (dense xs) nul
+  let r := mp (Coc.encode (u 8) (dense xs) nul)
   (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock Int64.minValue (2 ^ Column.lgEnc) 8 xs.length 0 (dense xs) nul).2.2.1)
 example : sumN [100, 0, 105] [1] = (205, 205) := by decide +kernel
 #guard sumN [100, 0, 105] [1] == (205, 205)

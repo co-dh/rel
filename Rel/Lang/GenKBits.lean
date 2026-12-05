@@ -1054,7 +1054,7 @@ theorem kscatter_ok {op : Op} {m n : USize} {ix e : Enc} {fill : UInt64} (hix : 
 /-- **`colConst` answers**, a `foR` column. -/
 theorem colConst_ok (n : USize) (w : UInt64) : ∃ md pk, colConst n w = .ok (.foR md pk) := by
   simp [colConst, kscatter, noNul, hasNul, Op.readsDivisor, foRWords, scatterWords, Enc.raw, bind, Except.bind, pure,
-    Except.pure]
+    Except.pure, Coc.encode]
 
 /-- **A chain with no step `Op.stepFails` answers** on every word: only `div`, `mod`, `rdiv`, `rmod` fail. -/
 theorem chainAll_ok {c : List (Op × UInt64)} (h : ∀ p ∈ c, p.1.stepFails p.2 = false) (a : Array UInt64) :

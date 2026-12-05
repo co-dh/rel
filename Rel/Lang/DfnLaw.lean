@@ -66,7 +66,7 @@ theorem zeroCol_row {t : QAtomicType} (h : t.ordNum.isSome) (i : Fin (1 : USize)
   have hi : i.1 = 0 := by have := i.2; simp at this; omega
   rw [Vals.row_atom, Arr.get_word _ h]
   congr 1
-  simp only [zeroCol, Arr.mk, Arr.enc, wordsFoR] at h0 ⊢
+  simp only [zeroCol, Arr.mk, Arr.enc, wordsFoR, Coc.encode] at h0 ⊢
   rw [Rel.Verify.raw_foR .i64 8 rfl (by decide)] at h0
   rw [Rel.Verify.raw_foR t w hw hu]
   generalize Column.foRBits _ _ _ = f at h0 ⊢

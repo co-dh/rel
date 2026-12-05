@@ -80,8 +80,9 @@ theorem wordsFoR_nul (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.t
   obtain ⟨hxs, -, hxg⟩ := foldl_pushBits (fun v => v) 8 (by decide) ws.toList ByteArray.empty
   rw [Array.foldl_toList] at hxs hxg
   simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
-  unfold wordsFoR Coc.encode
-  simp only [h8]
+  -- every fact below holds patched or not, so `Coc.encode`'s `width.toNat != 1` is never evaluated
+  simp only [wordsFoR, Coc.encode, h8]
+  generalize ((8 : Nat).toUSize.toNat != 1) = pt
   generalize ws.foldl (init := ByteArray.empty) (fun acc w => Column.pushBits acc w 8) = X at hxs hxg
   have hnX : n.toNat = X.size / 8 := by rw [hxs, hn]; omega
   -- key `i` of `X` is word `i`
@@ -98,22 +99,22 @@ theorem wordsFoR_nul (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.t
   -- a `USize` count is below `2 ^ 64`, where the writer always patches, so `foROpt_encode`'s `hbig` is vacuous
   have hn64 : n.toNat < 2 ^ 64 := by have := n.toNat_lt_size; rcases USize.size_eq with h | h <;> omega
   have hopt : ∀ i (hi : i < ws.size),
-      Column.foROpt (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X true nul least).1
-        (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X true nul least).2
-        (Column.blockStarts (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X true nul least).1) i =
+      Column.foROpt (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X pt nul least).1
+        (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X pt nul least).2
+        (Column.blockStarts (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X pt nul least).1) i =
         if Column.bitAt nul i then none else some ws[i] := fun i hi => by
     rw [foROpt_encode Column.lgEnc hlg 8 (by decide) (by decide) X nul i (by omega) hleX fun h64 => absurd h64 (by omega),
       hkey i hi]
-  have hV : Enc.Valid n (.foR (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X true nul least).1
-      (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X true nul least).2) := by
-    have hl := (nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (patch := true) (nul := nul) (least := least)).2.2
-    refine ⟨by unfold Column.lgOk; rw [hl]; decide, foRStd_iff.2 (hnX ▸ foRWF_encodeAt Column.lgEnc hlg 8 (by omega) X (patch := true) (nul := nul) (least := least) hleX)⟩
+  have hV : Enc.Valid n (.foR (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X pt nul least).1
+      (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X pt nul least).2) := by
+    have hl := (nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (patch := pt) (nul := nul) (least := least)).2.2
+    refine ⟨by unfold Column.lgOk; rw [hl]; decide, foRStd_iff.2 (hnX ▸ foRWF_encodeAt Column.lgEnc hlg 8 (by omega) X (patch := pt) (nul := nul) (least := least) hleX)⟩
   refine ⟨hV, by rw [raw_foR .i64 8 rfl (by decide)]; simp, fun md pk he i hi => ?_,
     fun ht hu => Enc.Valid.wf hV ht (fun h1 i hi v hv => ?_) fun b hb hf => ?_⟩
   · injection he with h1 h2; subst h1 h2; exact hopt i hi
   rotate_left
   · -- a flagged block holds a row null in `nul` (`nulAt_encodeAt`), which reads back as the null
-    obtain ⟨hnb, hbk, -⟩ := nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (patch := true) (nul := nul)
+    obtain ⟨hnb, hbk, -⟩ := nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (patch := pt) (nul := nul)
     rw [hnb] at hb; rw [hbk]
     obtain ⟨j, hj, hjn, hjb⟩ := nulAt_encodeAt Column.lgEnc hlg 8 (by decide) (by decide) X nul b
       (mul_lt_of_lt_cdiv (Nat.two_pow_pos _) hb) hf
@@ -210,7 +211,7 @@ theorem foRNul_of_plain {md pk : ByteArray} (h : hasNul (.foR md pk) = false) {i
 theorem hasNul_wordsFoR (ws : Array UInt64) : hasNul (wordsFoR ws) = false := by
   have h8 : USize.ofNat32 8 (by decide) = (8 : Nat).toUSize := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp [h])
-  unfold wordsFoR Coc.encode
+  simp only [wordsFoR, Coc.encode]
   rw [hasNul_foR_false]
   simp only [h8]
   intro b hb
@@ -573,12 +574,9 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
   obtain ⟨hns, hnrow⟩ := foldlM_kscanRow _ _ _ _ _ _ hnl
   have hsz' : n.toNat = (out.map (cutBit t)).size := by simp [hos]
   obtain ⟨hV, -, -, hwf⟩ := wordsFoR_nul (out.map (cutBit t)) (nulMap nl) hsz'
-  have he : (Enc.foR (Coc.encode (USize.ofNat32 8 (by decide))
+  have he : Coc.encode (USize.ofNat32 8 (by decide))
       (Array.foldl (fun acc w => Column.pushBits acc w 8) ByteArray.empty
-        (Array.map (fun v => if t = QAtomicType.u1 then v % 2 else v) out)) (nulMap nl)).1
-      (Coc.encode (USize.ofNat32 8 (by decide))
-      (Array.foldl (fun acc w => Column.pushBits acc w 8) ByteArray.empty
-        (Array.map (fun v => if t = QAtomicType.u1 then v % 2 else v) out)) (nulMap nl)).2) =
+        (Array.map (fun v => if t = QAtomicType.u1 then v % 2 else v) out)) (nulMap nl) =
       wordsFoR (out.map (cutBit t)) (nulMap nl) := by
     simp only [wordsFoR]
     rfl

@@ -107,11 +107,12 @@ pub fn for_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize) {
 }
 /// The writer's FoR block, Lean `Coc.planOf`: of the widths `d` in `0 ..= W` (`W` the bit length of `max - min`), the
 /// one whose cost `⌈nb·d/8⌉ + (2 + esz)·patches` is least, the narrower on a tie, at the frame patching fewest, the
-/// lowest of those; answers the patch count.
+/// lowest of those; answers the patch count. A 1-byte column is never patched (Lean `Coc.encode`'s `width.toNat != 1`): a
+/// `u1` column has the one layout `Sink::bools` writes, its mixed blocks a bitmap at width 1.
 pub fn for_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize) -> u32 {
     encode_meta_blk(m, x, nb);
     let (mn, top, esz) = (*m.base, *m.width as usize, size_of::<T>());
-    let (d, f, np) = plan(&x[..nb], mn, top, esz);
+    let (d, f, np) = if esz == 1 { (top, mn, 0) } else { plan(&x[..nb], mn, top, esz) };
     *m.frm.as_deref_mut().expect("for_blk: a Frame of Reference column keeps its frames") = (f as u64).wrapping_sub(mn as u64);
     (*m.width, *m.nexc) = (d as u8, np as u64);
     np as u32

@@ -11,8 +11,7 @@ def u (k : Nat) (h : k < 4294967296 := by decide) : USize := USize.ofNat32 k h
 
 /-- `xs` as a `foR` column, `Coc.encode` at 8 bytes. -/
 def col (xs : List UInt64) : Enc :=
-  let r := Coc.encode (u 8) (xs.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
-  .foR r.1 r.2
+  Coc.encode (u 8) (xs.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
 
 /-- An answer as its error, or its metadata and pack bytes. -/
 def view : Except String Enc → String ⊕ (List UInt8 × List UInt8)
