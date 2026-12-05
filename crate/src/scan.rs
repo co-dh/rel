@@ -400,14 +400,92 @@ struct Scan<'a> { op: u8, rev: bool, n: usize, seg: Option<Col<'a>>, seed: Col<'
 /// `and` 15) and the identity word a null row is read as (`i64` max, `i64` min); `None` where the op refuses a null row.
 fn nul_fold(op: u8) -> Option<(u8, u64)> { match op { 5 => Some((16, i64::MAX as u64)), 6 => Some((15, i64::MIN as u64)), _ => None } }
 
-/// `Some(c)` when the chain `steps` is a pure translation `x -> x + c` (`(.add, k)` and `(.last, _)` only; `(.sub, k)` is `k - x`, NOT a shift).
-fn chain_shift(steps: &[(u8, u64)]) -> Option<i64> {
-    steps.iter().try_fold(0i64, |acc, &(o, k)| match o {
-        0 => Some(acc.wrapping_add(k as i64)),
-        19 => Some(acc),
-        _ => None,
-    })
+/// What a step (or a chain) does on the words `[lo, hi]` read as `i64`: `Aff(c, d)` is `c·x + d`, `Up`/`Down` are
+/// monotone (both: `lo`, `hi` of the image are values it takes), `Env` only bounds the image.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Shape { Aff(i64, i64), Up, Down, Env }
+/// The image's bounds and the shape from the words the first step read.
+#[derive(Clone, Copy, Debug)]
+struct Span { lo: i64, hi: i64, shape: Shape }
+
+impl Span {
+    fn of(lo: i64, hi: i64) -> Span { Span { lo, hi, shape: Shape::Aff(1, 0) } }
+    /// `self` then the step `span(op, acc, k, ..)`.
+    fn then(self, op: u8, acc: bool, k: u64) -> Option<Span> {
+        use Shape::{Aff, Down, Env, Up};
+        let t = span(op, acc, k, self.lo, self.hi)?;
+        let down = |s| matches!(s, Down) || matches!(s, Aff(c, _) if c < 0);
+        let mono = || if down(self.shape) != down(t.shape) { Down } else { Up };
+        let shape = match (self.shape, t.shape) {
+            (Env, _) | (_, Env) => Env,
+            (Aff(c, d), Aff(e, g)) => e.checked_mul(c).zip(e.checked_mul(d).and_then(|x| x.checked_add(g))).map_or_else(mono, |(c, d)| Aff(c, d)),
+            _ => mono(),
+        };
+        Some(Span { shape, ..t })
+    }
 }
+
+/// The step `x ↦ o.eval k x` (`acc = false`, a chain's step) or `a ↦ o.eval a k` (`acc = true`) on `[lo, hi]`, `None`
+/// where nothing is known: the Rust side of `Op.span` (Rel/Kernel/Op.lean).
+fn span(op: u8, acc: bool, k: u64, lo: i64, hi: i64) -> Option<Span> {
+    use Shape::{Aff, Down, Env, Up};
+    let k = k as i64;
+    let f = |x: i64| (if acc { op_word(op, x as u64, k as u64) } else { op_word(op, k as u64, x as u64) }) as i64;
+    let keep = Some(Span::of(lo, hi));
+    // an end past `i64`, or at the word `bsum` skips, gives no shape
+    let end = |v: i128| i64::try_from(v).ok().filter(|&v| v != i64::MIN);
+    let aff = |c: i64, d: i128| {
+        if (c, d) == (1, 0) { return keep }
+        // the input's `bsum` skipped a word the output's would count
+        if c != 0 && lo == i64::MIN { return None }
+        let at = |x: i64| end(c as i128 * x as i128 + d);
+        let (a, b) = (at(lo)?, at(hi)?);
+        let shape = i64::try_from(d).map_or(if c < 0 { Down } else { Up }, |d| Aff(c, d));
+        Some(Span { lo: a.min(b), hi: a.max(b), shape })
+    };
+    let mono = || {
+        let (a, b) = (end(f(lo) as i128)?, end(f(hi) as i128)?);
+        let shape = if a < b { Up } else if a > b { Down } else { Aff(0, a) };
+        Some(Span { lo: a.min(b), hi: a.max(b), shape })
+    };
+    let env = |lo, hi| Some(Span { lo, hi, shape: Env });
+    let bit = 0 <= lo && hi <= 1;
+    // the varying word is the dividend: `div`/`mod` with it the carry, `rdiv`/`rmod` with it the element
+    let by_k = acc == matches!(op, 3 | 4);
+    match op {
+        0 => aff(1, k as i128),
+        1 => if acc { aff(1, -(k as i128)) } else { aff(-1, k as i128) },
+        2 => aff(k, 0),
+        3 | 47 if by_k => match k { 0 => None, 1 => keep, _ => mono() },
+        3 | 47 => if lo > 0 || hi < 0 { mono() } else { None },
+        4 | 48 if by_k && k != 0 && lo != i64::MIN => {
+            let q = fdivmod(lo, k).0;
+            if q == fdivmod(hi, k).0 { aff(1, -(k as i128 * q as i64 as i128)) } else if k > 0 { env(0, k - 1) } else { None }
+        }
+        5 => if lo >= k { aff(0, k as i128) } else if hi <= k { keep } else { mono() },
+        6 => if hi <= k { aff(0, k as i128) } else if lo >= k { keep } else { mono() },
+        7 if !acc => aff(-1, 0),
+        8 if !acc => if lo >= 0 { keep } else if hi <= 0 { aff(-1, 0) } else { env(0, end(-(lo as i128))?.max(hi)) },
+        9 | 10 => if k < lo || k > hi { aff(0, f(lo) as i128) } else if k == lo || k == hi { mono() } else { env(0, 1) },
+        11..=14 => mono(),
+        // `and -1` and `or 0` keep every word; the other constants are decided on 0/1 words only
+        15 if k == -1 => keep,
+        16 if k == 0 => keep,
+        15 if bit && k == 1 => keep,
+        15 if bit && k == 0 => aff(0, 0),
+        16 if bit && k == 1 => aff(0, 1),
+        17 if bit && !acc => aff(-1, 1),
+        18 => if acc { keep } else { aff(0, k as i128) },
+        19 => if acc { aff(0, k as i128) } else { keep },
+        // between integer atoms the words a cast keeps are an interval, so its ends decide (not so a float's, 5 and 6)
+        CAST..FTO if !acc && lo != i64::MIN && ![(op - CAST) / 13, (op - CAST) % 13].iter().any(|a| matches!(a, 5 | 6))
+            && f(lo) == lo && f(hi) == hi => keep,
+        _ => None,
+    }
+}
+
+/// `chainAll`'s steps over a span, each step's condition read on the span it receives.
+fn chain_span(steps: &[(u8, u64)], s: Span) -> Option<Span> { steps.iter().try_fold(s, |s, &(o, k)| s.then(o, false, k)) }
 
 /// `chainAll c` (Rel/Kernel/Scan.lean) on a block in place: each step `(o, k)` maps every word `x` to `o.eval k x`, the
 /// steps being pure, step by step over the block rather than word by word, each step's loop compiled for its op.
@@ -609,8 +687,8 @@ impl Scan<'_> {
     fn zero(&self) -> bool {
         let g = Grid { n: self.n, lg: crate::DEFAULT_LG };
         let (mut v, mut tmp) = (pod::Scr::<u64>::new(self.n.min(BLK)), pod::Scr::<u64>::new(self.n.min(BLK)));
-        self.xs.iter().any(|x| g.walk().any(|(b, lo, nb)| match x.coc(b) {
-            Some(c) if self.pre.is_empty() && (c.meta.base[b] > 0 || c.meta.maxv[b] < 0) => false,
+        self.xs.iter().any(|x| g.walk().any(|(b, lo, nb)| match self.col_span(x, b) {
+            Some(s) if s.lo > 0 || s.hi < 0 => false,
             _ => { x.load(lo, &mut v[..nb], pod::bytes_mut(&mut tmp)); chain(self.pre, &mut v[..nb]); v[..nb].contains(&0) }
         }))
     }
@@ -632,17 +710,16 @@ impl Scan<'_> {
         crate::codec::mask_blk(&c, b, nb, op, v as i64, w64, scratch);
         true
     }
+    /// Block `b`'s `[base, maxv]` of `col` through `self.pre`.
+    fn col_span(&self, col: &Col, b: usize) -> Option<Span> {
+        let c = col.coc(b)?;
+        chain_span(self.pre, Span::of(c.meta.base[b], c.meta.maxv[b]))
+    }
     /// Block `b`'s single constant word after `self.pre`, where metadata prove every row holds it.
     fn col_konst(&self, col: &Col, b: usize) -> Option<u64> {
-        use crate::cocops::{EQ, GE, GT, LE, LT, NE};
-        if self.pre.is_empty() { return col.konst(b) }
-        if let &[(cmp, kv)] = self.pre && (9..=14).contains(&cmp) {
-            let c = col.coc(b)?;
-            let on_x = [EQ, NE, GT, GE, LT, LE];
-            let r = crate::codec::blk_cmp(on_x[(cmp - 9) as usize], c.meta.base[b], c.meta.maxv[b], kv as i64, kv as i64);
-            return (r >= 0).then_some(r as u64);
-        }
-        col.konst(b).map(|v| self.pre.iter().fold(v, |acc, &(o, k)| op_word(o, k, acc)))
+        // a constant block is evaluated, which also answers the ops `span` has no shape for
+        if let Some(v) = col.konst(b) { return Some(self.pre.iter().fold(v, |acc, &(o, k)| op_word(o, k, acc))) }
+        self.col_span(col, b).filter(|s| s.lo == s.hi).map(|s| s.lo as u64)
     }
     /// Block `b`'s constant pre-`post`, pre-`low` answer word when metadata prove every row of block `b` equals it.
     fn konst_blk(&self, b: usize) -> Option<u64> {
@@ -651,15 +728,11 @@ impl Scan<'_> {
             SegCls::None => {
                 let c = self.carry[b];
                 if self.xs.is_empty() || self.op == 18 || self.op == NULL { return Some(c) }
-                let id = match self.op {
-                    0 | 1 | 16 => self.xs.iter().all(|x| self.col_konst(x, b) == Some(0)),
-                    2 | 3 => self.xs.iter().all(|x| self.col_konst(x, b) == Some(1)),
-                    15 => self.xs.iter().all(|x| self.col_konst(x, b) == Some(!0)),
-                    5 if self.pre.is_empty() => self.xs.iter().all(|x| x.coc(b).is_some_and(|k| k.meta.base[b] >= c as i64)),
-                    6 if self.pre.is_empty() => self.xs.iter().all(|x| x.coc(b).is_some_and(|k| k.meta.maxv[b] <= c as i64)),
-                    _ => false,
-                };
-                id.then_some(c)
+                // every `x` of every column keeps the carry: `c op x = c`
+                self.xs.iter().all(|x| match self.col_konst(x, b) {
+                    Some(k) => op_word(self.op, c, k) == c,
+                    None => self.col_span(x, b).and_then(|s| s.then(self.op, false, c)).is_some_and(|s| (s.lo, s.hi) == (c as i64, c as i64)),
+                }).then_some(c)
             }
             SegCls::All => {
                 if (9..=14).contains(&self.op) && self.pre.is_empty() && let [x] = self.xs {
@@ -680,44 +753,29 @@ impl Scan<'_> {
             SegCls::Mixed => None,
         }
     }
-    /// The source column `(es_index, Coc, delta)` whose block `b` the map answers as `x + delta`: covers pure chains
-    /// (`(.add, k)` / `(.last, _)`), `.add` with a constant side, `.sub` with a constant right side, `.first`, `.last`,
-    /// and `.mul`/`.or`/`.and`/`.div` with an identity constant side (after `pre`).
-    fn shift_src(&self, b: usize, post: &[(u8, u64)]) -> Option<(usize, Coc<'_>, i64)> {
-        if self.seg_cls[b].0 != SegCls::All { return None }
-        let c_pre = chain_shift(self.pre)?;
-        let c_post = chain_shift(post)?;
-        match self.xs {
-            [] if self.op != NULL => self.seed.words().map(|c| (0, c, c_pre.wrapping_add(c_post))),
-            [x] => match self.op {
-                0 => {
-                    let off = c_pre.wrapping_add(c_pre).wrapping_add(c_post);
-                    if let (Some(sv), Some(c)) = (self.seed.konst(b), x.words()) {
-                        Some((1, c, (sv as i64).wrapping_add(off)))
-                    } else if let (Some(xv), Some(c)) = (x.konst(b), self.seed.words()) {
-                        Some((0, c, (xv as i64).wrapping_add(off)))
-                    } else { None }
-                }
-                1 => {
-                    if let (Some(xv), Some(c)) = (x.konst(b), self.seed.words()) {
-                        Some((0, c, c_post.wrapping_sub(xv as i64)))
-                    } else { None }
-                }
-                19 => x.words().map(|c| (1, c, c_pre.wrapping_add(c_post))),
-                18 => self.seed.words().map(|c| (0, c, c_pre.wrapping_add(c_post))),
-                2 | 16 | 15 | 3 => {
-                    let id = match self.op { 2 | 3 => 1u64, 16 => 0, _ => !0 };
-                    let is_id = |v: u64| v.wrapping_add(c_pre as u64) == id;
-                    if self.op != 3 && self.seed.konst(b).is_some_and(is_id) && let Some(c) = x.words() {
-                        Some((1, c, c_pre.wrapping_add(c_post)))
-                    } else if x.konst(b).is_some_and(is_id) && let Some(c) = self.seed.words() {
-                        Some((0, c, c_pre.wrapping_add(c_post)))
-                    } else { None }
-                }
-                _ => None,
+    /// Block `b` of a map as one column's `[base, maxv]` through `pre`, the op against the other side's constant word,
+    /// and `post`: that column's index in `es`, the column, and the span of the answer words.
+    fn map_span(&self, b: usize, post: &[(u8, u64)]) -> Option<(usize, Col<'_>, Span)> {
+        if self.seg_cls[b].0 != SegCls::All || self.op == NULL { return None }
+        // the main step `(acc, k)`: `acc` where the seed varies and `x` is the constant `k`
+        let (i, col, step) = match self.xs {
+            [] => (0, self.seed, None),
+            [_] if self.op == 18 => (0, self.seed, None),
+            &[x] if self.op == 19 => (1, x, None),
+            &[x] => match self.col_konst(&x, b) {
+                Some(k) => (0, self.seed, Some((true, k))),
+                None => (1, x, Some((false, self.col_konst(&self.seed, b)?))),
             },
-            _ => None,
-        }
+            _ => return None,
+        };
+        let mut s = self.col_span(&col, b)?;
+        if let Some((acc, k)) = step { s = s.then(self.op, acc, k)? }
+        Some((i, col, chain_span(post, s)?))
+    }
+    /// The source column `(es_index, Coc, delta)` whose block `b` the map answers as `x + delta`.
+    fn shift_src(&self, b: usize, post: &[(u8, u64)]) -> Option<(usize, Coc<'_>, i64)> {
+        let (i, col, s) = self.map_span(b, post)?;
+        match s.shape { Shape::Aff(1, d) => Some((i, col.words()?, d)), _ => None }
     }
 }
 
@@ -868,8 +926,10 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         }
         fn konst(&self, b: usize) -> Option<i64> {
             if self.has_nul { return None }
-            let w = self.r.konst_blk(b)?;
-            let v = self.post.iter().fold(w, |acc, &(o, k)| op_word(o, k, acc)) & self.low;
+            let v = match self.r.konst_blk(b) {
+                Some(w) => self.post.iter().fold(w, |acc, &(o, k)| op_word(o, k, acc)),
+                None => self.r.map_span(b, self.post).filter(|(_, _, s)| s.lo == s.hi)?.2.lo as u64,
+            } & self.low;
             if b == self.last >> crate::DEFAULT_LG {
                 self.fin.store(v & self.cut, core::sync::atomic::Ordering::Relaxed);
             }
@@ -1032,6 +1092,118 @@ mod kscan_tests {
                 check(op, QT_BOOLEAN, QT_BOOLEAN, n, &segs[2], &[(enc_for(&a, 8), a.clone()), (enc_for(&q, 8), ql.clone())]);
                 check(op, QT_BOOLEAN, 6, n, &segs[1], &[(enc_for(&q, 1), ql.clone()), (enc_bits(&b), b.clone())]);
             }
+            check_spans(n);
+        }
+    }
+    /// The block-metadata paths (`span`'s table): smooth columns, each in one sign and one period or across them, and at
+    /// the ends of `i64`, under each step as a `pre` and a `post` chain and as the main op against a constant side.
+    fn check_spans(n: usize) {
+        for (s, w) in [(6u8, 8usize), (3, 4), (2, 2), (8, 1)] { check_spans_at(n, s, w) }
+    }
+    /// A narrow column's words are its elements zero-extended while its block metadata is sign-extended, and the sum-null
+    /// sentinel (`w`'s minimum) is left out of `bsum`: both are in every width's columns.
+    fn check_spans_at(n: usize, s: u8, w: usize) {
+        let col = |f: &dyn Fn(i64) -> i64| { let v: Vec<u64> = (0..n as i64).map(|i| f(i) as u64 & (!0u64 >> (64 - 8 * w))).collect(); (enc_for(&v, w), v) };
+        let dup = |e: &(O, Vec<u64>)| col(&|i| e.1[i as usize] as i64);
+        let min = i64::MIN >> (64 - 8 * w);
+        let cols = [col(&|i| 5_000_000 + i * 17 % 500), col(&|i| -1000 - i * 17 % 500), col(&|i| i * 7 % 11 - 5), col(&|i| i % 3 & 1),
+            col(&|i| -(i % 2)), col(&|_| -1), col(&|i| if i % 97 == 5 { min } else { i % 50 }), col(&|_| min),
+            col(&|i| i64::MAX - i % 50), col(&|i| min + i % 50), col(&|i| min + 5 + i % 50), col(&|_| 7)];
+        let (k, ones, zeros) = (|v: i64| v as u64, vec![1u64; n], vec![0u64; n]);
+        let cast = |s: u8, t: u8| CAST + 13 * s + t;
+        let mut chains: Vec<Vec<(u8, u64)>> = Vec::new();
+        for (op, ks) in [(0u8, &[0, 1, 7, -5, i64::MAX, i64::MIN][..]), (1, &[0, 7, i64::MIN]), (2, &[0, 1, -1, 3, -3]), (47, &[1, -1, 7, -7]),
+            (48, &[1 << 20, -(1 << 20), 64, -1]), (5, &[0, -1, 5_000_200, 1 << 30]), (6, &[0, -1, 5_000_200, -1200]), (9, &[0, -1, 7, 5_000_000, 5_000_200]),
+            (10, &[0, 7, 5_000_000]), (11, &[0, 5_000_200]), (12, &[0, -1200]), (13, &[0, 5_000_200]), (14, &[0]), (15, &[-1, 0, 1]), (16, &[0, 1]),
+            (18, &[5]), (19, &[5])] {
+            chains.extend(ks.iter().map(|&v| vec![(op, k(v))]));
+        }
+        for op in [7u8, 8, 17, 46, cast(4, 3), cast(4, 2), cast(2, 4), cast(4, 1), cast(8, 4)] { chains.push(vec![(op, 0)]) }
+        chains.push(vec![(0, k(-1000)), (2, 3), (47, 1000)]);
+        chains.push(vec![(0, 5), (13, 5_000_200)]);
+        chains.push(vec![(48, 1 << 20), (0, 3)]);
+        chains.push(vec![(7, 0), (7, 0)]);
+        for rev in [false, true] {
+            for x in &cols {
+                let es = [dup(x)];
+                for c in &chains {
+                    check1(18, rev, s, 6, n, &ones, None, &es, c, &[]);
+                    check1(18, rev, s, 6, n, &ones, None, &es, &[], c);
+                }
+            }
+            for x in &cols[..8] {
+                for v in [0i64, 1, -1, 5, 5_000_200] {
+                    let c = col(&|_| v);
+                    for op in [0u8, 1, 2, 3, 4, 5, 6, 9, 11, 13, 15, 16, 18, 19] {
+                        check1(op, rev, s, 6, n, &ones, None, &[dup(x), dup(&c)], &[], &[]);
+                        check1(op, rev, s, 6, n, &ones, None, &[dup(&c), dup(x)], &[], &[]);
+                    }
+                }
+                // no segment start: with no `pre` the block summary (a sum from `bsum`); else the carry kept where every
+                // block's `x` gives `c op x = c`
+                for op in [0u8, 2, 5, 6, 15, 16] {
+                    for pre in [&[][..], &[(5u8, 0u64)], &[(2, 0)], &[(9, 999)], &[(48, 1 << 20)]] {
+                        check1(op, rev, s, 6, n, &zeros, Some(&enc_bits(&zeros)), &[dup(&cols[11]), dup(x)], pre, &[]);
+                    }
+                }
+            }
+        }
+        // one period, one sign, a clamp outside the block, a composed identity: the source's pack is the answer's
+        if n > 0 && w == 8 {
+            let (e, _) = &cols[0];
+            for pre in [&[(48u8, 1u64 << 20)][..], &[(5, 1 << 30)], &[(6, 0)], &[(8, 0)], &[(2, 1)], &[(47, 1)], &[(7, 0), (7, 0)], &[(0, 9), (1, 3), (7, 0)], &[(cast(4, 3), 0)]] {
+                let got = kscan(18, false, 6, 6, n, None, &[(n, e.borrow())], pre, &[], false, false).expect("kscan span").0;
+                // `(.sub, 3)` is `3 - x`: `3 - (x + 9)` negated is `x + 6`
+                assert_eq!(got.borrow().field(1).bytes().as_ptr(), e.borrow().field(1).bytes().as_ptr(), "n {n} pre {pre:?}: not moved");
+            }
+            // constants no row is read for: a compare outside the block, one decided by `mod`'s envelope, a clamp past it
+            for pre in [&[(9u8, 7u64)][..], &[(48, 64), (11, 1000)], &[(5, 7)]] {
+                let before = crate::enc::KONST.load(core::sync::atomic::Ordering::Relaxed);
+                kscan(18, false, 6, 6, n, None, &[(n, e.borrow())], pre, &[], false, false).expect("kscan span");
+                assert!(crate::enc::KONST.load(core::sync::atomic::Ordering::Relaxed) > before, "n {n} pre {pre:?}: no constant block");
+            }
+        }
+    }
+    // `span` and `chain_span` against `op_word` on every word of small intervals, the ends of `i64` among them
+    #[test] fn span_bounds_every_word() {
+        // the integer atoms' edges among them: each interval below reaches 7 past its `lo`
+        let los = [i64::MIN, i64::MIN + 1, -2147483648, -2147483647, -32768, -32767, -200, -131, -128, -127, -9, -3, -1, 0, 1, 5, 60, 120, 248, 250,
+            32760, 32764, 2147483640, i64::MAX - 7];
+        let ks = [i64::MIN, i64::MIN + 1, -64, -7, -3, -1, 0, 1, 2, 3, 7, 64, 200, i64::MAX];
+        let ops: Vec<u8> = (0..20).chain([46, 47, 48, NULL]).chain(CAST..FTO).collect();
+        let ok = |s: Option<Span>, lo: i64, hi: i64, f: &dyn Fn(i64) -> i64, what: &dyn Fn() -> alloc::string::String| {
+            let Some(s) = s else { return };
+            let ys: Vec<(i64, i64)> = (lo..=hi).map(|x| (x, f(x))).collect();
+            assert!(ys.iter().all(|&(_, y)| s.lo <= y && y <= s.hi), "{}: bounds {s:?}", what());
+            let ends = (f(lo).min(f(hi)), f(lo).max(f(hi))) == (s.lo, s.hi);
+            match s.shape {
+                Shape::Aff(c, d) => assert!(ends && ys.iter().all(|&(x, y)| y == c.wrapping_mul(x).wrapping_add(d)), "{}: {s:?}", what()),
+                Shape::Up => assert!(ends && ys.windows(2).all(|w| w[0].1 <= w[1].1), "{}: {s:?}", what()),
+                Shape::Down => assert!(ends && ys.windows(2).all(|w| w[0].1 >= w[1].1), "{}: {s:?}", what()),
+                Shape::Env => {}
+            }
+        };
+        for &lo in &los {
+            for hi in [0, 1, 2, 7].map(|d| lo.saturating_add(d)) {
+                for &op in &ops {
+                    for &k in &ks {
+                        for acc in [false, true] {
+                            let f = |x: i64| (if acc { op_word(op, x as u64, k as u64) } else { op_word(op, k as u64, x as u64) }) as i64;
+                            // a zero divisor fails the kernel before any word is read
+                            if (matches!(op, 3 | 4) && !acc) || (matches!(op, 47 | 48) && acc) { if lo <= 0 && 0 <= hi { continue } }
+                            if k == 0 && ((matches!(op, 3 | 4) && acc) || (matches!(op, 47 | 48) && !acc)) { continue }
+                            ok(span(op, acc, k as u64, lo, hi), lo, hi, &f, &|| alloc::format!("op {op} acc {acc} k {k} [{lo}, {hi}]"));
+                        }
+                    }
+                }
+                for c1 in [(0u8, -5i64), (0, i64::MAX), (2, -3), (47, -1), (5, 3), (8, 0), (9, 0)] {
+                    for c2 in [(0u8, -5i64), (0, i64::MAX), (2, -3), (2, i64::MAX), (47, 7), (48, 64), (6, 3), (8, 0)] {
+                        let c = [(c1.0, c1.1 as u64), (c2.0, c2.1 as u64)];
+                        let f = |x: i64| chained(&c, &[x as u64])[0] as i64;
+                        ok(chain_span(&c, Span::of(lo, hi)), lo, hi, &f, &|| alloc::format!("chain {c:?} [{lo}, {hi}]"));
+                    }
+                }
+            }
         }
     }
     // a map against its op's unit (`+`/`-`/`*` with a seed of 0/0/1 or an `x` of 0/0/1, `first`, `last`) answers whole blocks
@@ -1112,7 +1284,7 @@ mod kscan_tests {
             let fill = |w: &[u64], f: &[u64]| w.iter().zip(f).map(|(&w, &f)| if f != 0 { k } else { w }).collect::<Vec<_>>();
             let zero = |w: &[u64], f: &[u64]| w.iter().zip(f).map(|(&w, &f)| if f != 0 { 0 } else { w }).collect::<Vec<_>>();
             let (ea, eb) = (enc_nul(&zero(a, fa), fa), enc_nul(&zero(b, fb), fb));
-            for pre in [&[][..], &[(0u8, 3u64)][..]] {
+            for pre in [&[][..], &[(0u8, 3u64)][..], &[(48, 1 << 20)], &[(5, 100)], &[(8, 0)]] {
                 for rev in [false, true] {
                     for sg in [vec![1u64; n], (0..n as u64).map(|i| (i % 1000 == 0 || i % 37 == 3) as u64).collect()] {
                         let (wa, wb) = (fill(&chained(pre, &zero(a, fa)), fa), fill(&chained(pre, &zero(b, fb)), fb));
@@ -1132,7 +1304,9 @@ mod kscan_tests {
                 let small = |k: u64| (0..n as u64).map(|i| ((i * 7919 * k) % 8000).wrapping_sub(3000)).collect::<Vec<_>>();
                 let fl = |k: u64| (0..n as u64).map(|i| (i % k == 2) as u64).collect::<Vec<_>>();
                 let (none, all) = (vec![0u64; n], vec![1u64; n]);
-                for (fa, fb) in [(&none, &fl(7)), (&fl(7), &none), (&fl(7), &fl(5)), (&all, &fl(5)), (&fl(7), &all), (&none, &none)] { run(op, &small(3), fa, &small(5), fb) }
+                // one block flagged, the others answered from metadata
+                let one: Vec<u64> = (0..n).map(|i| (i == 1030) as u64).collect();
+                for (fa, fb) in [(&none, &fl(7)), (&fl(7), &none), (&fl(7), &fl(5)), (&all, &fl(5)), (&fl(7), &all), (&none, &none), (&one, &none)] { run(op, &small(3), fa, &small(5), fb) }
             }
         }
     }
