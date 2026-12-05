@@ -484,5 +484,586 @@ theorem kscan_ends_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {se
   repeat (split at h; · cases h)
   exact ⟨_, rfl⟩
 
+/-! ## The shape of a chain on a block's interval (`Op.span`, `doc/kscan-derive.zh.typ` §3)
+
+Why a Rust fast path of `kscan` may write a block's metadata without reading its rows: the bytes are those of the
+body's `Coc.blockOf`, from the input block's metadata alone (`blockOf_chain`). The body names none of this. -/
+
+/-- What `s'` says of the step `f` on the words of `s`: every one answers, inside `[s'.lo, s'.hi]`; at `s'.exact`,
+`s` is exact, `f` is monotone there (either way) and sends the two ends to the two ends; at `s'.aff`, `f` is
+`C·x + D` there and `s'.aff` is that after `s.aff`. -/
+structure Span.Sound (f : UInt64 → Except String UInt64) (s s' : Span) : Prop where
+  mem : ∀ x : UInt64, s.lo ≤ x.toInt64 → x.toInt64 ≤ s.hi → ∃ y, f x = .ok y ∧ s'.lo ≤ y.toInt64 ∧ y.toInt64 ≤ s'.hi
+  mono : s'.exact → s.exact ∧
+    ((∀ x x' y y' : UInt64, s.lo ≤ x.toInt64 → x.toInt64 ≤ x'.toInt64 → x'.toInt64 ≤ s.hi → f x = .ok y →
+        f x' = .ok y' → y.toInt64 ≤ y'.toInt64) ∨
+      (∀ x x' y y' : UInt64, s.lo ≤ x.toInt64 → x.toInt64 ≤ x'.toInt64 → x'.toInt64 ≤ s.hi → f x = .ok y →
+        f x' = .ok y' → y'.toInt64 ≤ y.toInt64))
+  ends : s'.exact → ∃ y z, f s.lo.toUInt64 = .ok y ∧ f s.hi.toUInt64 = .ok z ∧
+    (y.toInt64 = s'.lo ∧ z.toInt64 = s'.hi ∨ y.toInt64 = s'.hi ∧ z.toInt64 = s'.lo)
+  aff : ∀ c d, s'.aff = some (c, d) → ∃ c₀ d₀ C D, s.aff = some (c₀, d₀) ∧ c = C * c₀ ∧ d = C * d₀ + D ∧
+    ∀ x : UInt64, s.lo ≤ x.toInt64 → x.toInt64 ≤ s.hi → ∃ y, f x = .ok y ∧ y.toInt64 = C * x.toInt64 + D
+
+/-- A step computing the integer function `F`, monotone on `s`, has the span `spanEnds` of `F`'s ends. -/
+theorem spanEnds_sound {f : UInt64 → Except String UInt64} {s s' : Span} {F : Int → Int} {e : Option (Int64 × Int64)}
+    (hle : s.lo ≤ s.hi) (h : Op.spanEnds s (F s.lo.toInt) (F s.hi.toInt) e = some s')
+    (hf : ∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt →
+      ∃ y, f x = .ok y ∧ y.toInt64 = Int64.ofInt (F x.toInt64.toInt))
+    (hm : (∀ u v, s.lo.toInt ≤ u → u ≤ v → v ≤ s.hi.toInt → F u ≤ F v) ∨
+      (∀ u v, s.lo.toInt ≤ u → u ≤ v → v ≤ s.hi.toInt → F v ≤ F u))
+    (ha : ∀ C D, e = some (C, D) → ∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt →
+      Int64.ofInt (F x.toInt64.toInt) = C * x.toInt64 + D) :
+    Span.Sound f s s' := by
+  have hLH := Int64.le_iff_toInt_le.1 hle
+  unfold Op.spanEnds at h
+  split at h
+  case isFalse => cases h
+  rename_i hr
+  cases h
+  have hb : ∀ v, s.lo.toInt ≤ v → v ≤ s.hi.toInt → min (F s.lo.toInt) (F s.hi.toInt) ≤ F v ∧
+      F v ≤ max (F s.lo.toInt) (F s.hi.toInt) := by
+    intro v h1 h2
+    rcases hm with hm | hm
+    · have := hm _ _ (Int.le_refl _) h1 h2
+      have := hm _ _ h1 h2 (Int.le_refl _)
+      omega
+    · have := hm _ _ (Int.le_refl _) h1 h2
+      have := hm _ _ h1 h2 (Int.le_refl _)
+      omega
+  have hmin : Int64.minValue.toInt = -2 ^ 63 := Int64.toInt_minValue
+  have hmax : Int64.maxValue.toInt = 2 ^ 63 - 1 := by decide
+  have ho : ∀ v : Int, min (F s.lo.toInt) (F s.hi.toInt) ≤ v → v ≤ max (F s.lo.toInt) (F s.hi.toInt) →
+      (Int64.ofInt v).toInt = v := fun v h1 h2 => Int64.toInt_ofInt_of_le (by omega) (by omega)
+  have hlo := ho (min (F s.lo.toInt) (F s.hi.toInt)) (Int.le_refl _) (by omega)
+  have hhi := ho (max (F s.lo.toInt) (F s.hi.toInt)) (by omega) (Int.le_refl _)
+  -- the answer at a word of `s`, read as an integer
+  have hv : ∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt →
+      ∀ y, f x = .ok y → y.toInt64.toInt = F x.toInt64.toInt := by
+    intro x h1 h2 y hy
+    obtain ⟨z, hz, hz'⟩ := hf x h1 h2
+    rw [hy] at hz; cases hz
+    rw [hz']; exact ho _ (hb _ h1 h2).1 (hb _ h1 h2).2
+  refine ⟨fun x h1 h2 => ?_, fun he => ⟨he, ?_⟩, fun _ => ?_, fun c d hcd => ?_⟩
+  · rw [Int64.le_iff_toInt_le] at h1 h2
+    obtain ⟨y, hy, -⟩ := hf x h1 h2
+    refine ⟨y, hy, ?_⟩
+    simp only [Int64.le_iff_toInt_le, hlo, hhi, hv x h1 h2 y hy]
+    exact hb _ h1 h2
+  · refine hm.imp (fun hm x x' y y' h1 h2 h3 hy hy' => ?_) (fun hm x x' y y' h1 h2 h3 hy hy' => ?_) <;>
+    · rw [Int64.le_iff_toInt_le] at h1 h2 h3 ⊢
+      rw [hv x h1 (by omega) y hy, hv x' (by omega) h3 y' hy']
+      exact hm _ _ h1 h2 h3
+  · have hl : s.lo.toUInt64.toInt64 = s.lo := Int64.toInt64_toUInt64 _
+    have hh : s.hi.toUInt64.toInt64 = s.hi := Int64.toInt64_toUInt64 _
+    obtain ⟨y, hy, -⟩ := hf s.lo.toUInt64 (by rw [hl]; omega) (by rw [hl]; omega)
+    obtain ⟨z, hz, -⟩ := hf s.hi.toUInt64 (by rw [hh]; omega) (by rw [hh]; omega)
+    have h1 := hv _ (by rw [hl]; omega) (by rw [hl]; omega) y hy
+    have h2 := hv _ (by rw [hh]; omega) (by rw [hh]; omega) z hz
+    rw [hl] at h1; rw [hh] at h2
+    refine ⟨y, z, hy, hz, ?_⟩
+    simp only [← Int64.toInt_inj, hlo, hhi, h1, h2]
+    omega
+  · obtain ⟨⟨C, D⟩, rfl, hq⟩ := Option.bind_eq_some_iff.1 hcd
+    obtain ⟨⟨c₀, d₀⟩, hs, heq⟩ := Option.map_eq_some_iff.1 hq
+    cases heq
+    refine ⟨c₀, d₀, C, D, hs, rfl, rfl, fun x h1 h2 => ?_⟩
+    rw [Int64.le_iff_toInt_le] at h1 h2
+    obtain ⟨y, hy, hy'⟩ := hf x h1 h2
+    exact ⟨y, hy, hy'.trans (ha C D rfl x h1 h2)⟩
+
+/-- `v div c` rises with `v` for `c > 0` and falls for `c < 0`. -/
+theorem fdiv_mono_left {c u v : Int} (h : u ≤ v) :
+    (0 < c → u.fdiv c ≤ v.fdiv c) ∧ (c < 0 → v.fdiv c ≤ u.fdiv c) := by
+  have pos : ∀ d u v : Int, 0 < d → u ≤ v → u.fdiv d ≤ v.fdiv d := fun d u v hd h => by
+    rw [Int.fdiv_eq_ediv_of_nonneg _ (by omega), Int.fdiv_eq_ediv_of_nonneg _ (by omega)]
+    exact Int.ediv_le_ediv hd h
+  refine ⟨fun hc => pos c u v hc h, fun hc => ?_⟩
+  have := pos (-c) (-v) (-u) (by omega) (by omega)
+  simpa only [Int.neg_fdiv_neg] using this
+
+/-- For `v > 0`, `c div v` falls with `v` when `c ≥ 0` and rises when `c < 0`. -/
+theorem fdiv_anti_right (c : Int) {u v : Int} (hu : 0 < u) (h : u ≤ v) :
+    (0 ≤ c → c.fdiv v ≤ c.fdiv u) ∧ (c < 0 → c.fdiv u ≤ c.fdiv v) := by
+  rw [Int.fdiv_eq_ediv_of_nonneg _ (by omega), Int.fdiv_eq_ediv_of_nonneg _ (by omega)]
+  refine ⟨fun hc => ?_, fun hc => ?_⟩
+  · have hq := Int.ediv_nonneg hc (show 0 ≤ v by omega)
+    exact (Int.le_ediv_iff_mul_le hu).2
+      (Int.le_trans (Int.mul_le_mul_of_nonneg_left h hq) (Int.ediv_mul_le c (by omega)))
+  · have hq := Int.ediv_neg_of_neg_of_pos hc hu
+    exact (Int.le_ediv_iff_mul_le (by omega)).2
+      (Int.le_trans (Int.mul_le_mul_of_nonpos_left (by omega) h) (Int.ediv_mul_le c (by omega)))
+
+/-- A word inside an integer atom's range is the word of the value read from its low bits: `cast` leaves it. -/
+theorem castWord_int {u t : QAtomicType} {a a' : Bool} {m m' : Nat} (hu : u.storeFmt? = some (.int a m))
+    (ht : t.storeFmt? = some (.int a' m')) {x : UInt64}
+    (h : max (QAtomicType.NumFmt.int a m).lo (QAtomicType.NumFmt.int a' m').lo ≤ x.toInt64.toInt ∧
+      x.toInt64.toInt ≤ min (QAtomicType.NumFmt.int a m).hi (QAtomicType.NumFmt.int a' m').hi) :
+    QAtomicType.castWord u t x = x := by
+  have hx : x.toInt64.toInt = if x.toNat < 2 ^ 63 then (x.toNat : Int) else (x.toNat : Int) - 2 ^ 64 := by
+    show x.toBitVec.toInt = _
+    rw [BitVec.toInt_eq_toNat_cond]
+    simp only [UInt64.toNat_toBitVec]
+    split <;> split <;> omega
+  have hlt := x.toNat_lt
+  have key : ∀ (r : QAtomicType) (b : Bool) (k : Nat), r.storeFmt? = some (.int b k) →
+      (QAtomicType.NumFmt.int b k).lo ≤ x.toInt64.toInt → x.toInt64.toInt ≤ (QAtomicType.NumFmt.int b k).hi →
+      r.num (QAtomicType.ofBits r x) = x.toInt64.toInt ∧
+        r.ofNum x.toInt64.toInt = QAtomicType.ofBits r x := by
+    intro r b k hr h1 h2
+    cases r <;> simp (config := {decide := true}) only [QAtomicType.storeFmt?, QAtomicType.ordNum,
+      QAtomicType.numFmt?, QAtomicType.width, ite_true, ite_false, Option.bind_some, Option.bind_none,
+      Option.some.injEq, reduceCtorEq, QAtomicType.NumFmt.int.injEq] at hr <;>
+      obtain ⟨rfl, rfl⟩ := hr <;>
+      simp [QAtomicType.NumFmt.lo, QAtomicType.NumFmt.hi] at h1 h2 <;>
+      simp only [QAtomicType.ofBits, QAtomicType.num, QAtomicType.ofNum]
+    case u8 | char =>
+      have hn : x.toUInt8.toNat = x.toInt64.toInt := by simp; rw [hx] at h1 h2 ⊢; split at h2 <;> omega
+      exact ⟨hn, by rw [← hn, Int.toNat_natCast, UInt8.ofNat_toNat]⟩
+    case i64 | datetime => exact ⟨trivial, Int64.ofInt_toInt _⟩
+    case i8 =>
+      have hn : x.toUInt8.toInt8.toInt = x.toInt64.toInt := by
+        show x.toUInt8.toBitVec.toInt = _
+        rw [BitVec.toInt_eq_toNat_cond, hx]; rw [hx] at h1 h2; simp; split at h1 <;> split <;> omega
+      exact ⟨hn, by rw [← hn, Int8.ofInt_toInt]⟩
+    case i16 =>
+      have hn : x.toUInt16.toInt16.toInt = x.toInt64.toInt := by
+        show x.toUInt16.toBitVec.toInt = _
+        rw [BitVec.toInt_eq_toNat_cond, hx]; rw [hx] at h1 h2; simp; split at h1 <;> split <;> omega
+      exact ⟨hn, by rw [← hn, Int16.ofInt_toInt]⟩
+    case i32 | date =>
+      have hn : x.toUInt32.toInt32.toInt = x.toInt64.toInt := by
+        show x.toUInt32.toBitVec.toInt = _
+        rw [BitVec.toInt_eq_toNat_cond, hx]; rw [hx] at h1 h2; simp; split at h1 <;> split <;> omega
+      exact ⟨hn, by rw [← hn, Int32.ofInt_toInt]⟩
+  have h1 := key u a m hu (by omega) (by omega)
+  have h2 := key t a' m' ht (by omega) (by omega)
+  have hw : QAtomicType.word t (QAtomicType.ofBits t x) = x := by
+    rw [QAtomicType.word, h2.1]
+    exact UInt64.toNat_inj.1 (by simp only [UInt64.ofInt, UInt64.toNat_ofNat']; rw [hx]; split <;> omega)
+  have hv : QAtomicType.value u (QAtomicType.ofBits u x) = some (x.toInt64.toInt, 0) := by
+    simp only [QAtomicType.value, hu, h1.1]
+    exact if_pos (by omega)
+  have ho : QAtomicType.ofValue t (x.toInt64.toInt, 0) = some (QAtomicType.ofBits t x) := by
+    simp only [QAtomicType.ofValue, ht, QAtomicType.intOf, Int.le_refl, if_true, Int.toNat_zero, Int.pow_zero,
+      Int.mul_one, Option.bind_some]
+    rw [if_pos (by omega), h2.2]
+  simp [QAtomicType.castWord, QAtomicType.embed, hv, ho, hw]
+
+/-- **`Op.span` is right**: the step on the words of `[s.lo, s.hi]`, the variable as `eval`'s second argument (a chain
+step, `acc = false`) or its first (`acc = true`). -/
+theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.lo ≤ s.hi)
+    (h : o.span acc k s = some s') :
+    Span.Sound (fun x => if acc then o.eval x k else o.eval k x) s s' := by
+  have hLH := Int64.le_iff_toInt_le.1 hle
+  have hk : Int64.ofInt (Op.i k).toInt = k.toInt64 := Int64.ofInt_toInt _
+  have hx : ∀ x : UInt64, Int64.ofInt x.toInt64.toInt = x.toInt64 := fun x => Int64.ofInt_toInt _
+  have hc : (Op.i k).toInt = k.toInt64.toInt := rfl
+  generalize hf : (fun x => if acc then o.eval x k else o.eval k x) = f
+  have hf : ∀ x, f x = if acc then o.eval x k else o.eval k x := fun x => by rw [← hf]
+  -- one lemma per shape `Op.span` uses
+  have const : (∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt → f x = .ok k) →
+      Op.spanEnds s (Op.i k).toInt (Op.i k).toInt (some (0, Op.i k)) = some s' → Span.Sound f s s' := by
+    intro he h
+    refine spanEnds_sound (F := fun _ => (Op.i k).toInt) hle h (fun x h1 h2 => ⟨_, he x h1 h2, hk.symm⟩)
+      (.inl fun _ _ _ _ _ => Int.le_refl _) fun C D e x _ _ => ?_
+    cases e; simp [hk, Op.i]
+  have ident : (∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt → f x = .ok x) →
+      Op.spanEnds s s.lo.toInt s.hi.toInt (some (1, 0)) = some s' → Span.Sound f s s' := by
+    intro he h
+    refine spanEnds_sound (F := fun v => v) hle h (fun x h1 h2 => ⟨_, he x h1 h2, (hx x).symm⟩)
+      (.inl fun _ _ _ h _ => h) fun C D e x _ _ => ?_
+    cases e; simp [hx]
+  have shift : ∀ d : Int, (∀ x : UInt64, ∃ y, f x = .ok y ∧ y.toInt64 = Int64.ofInt (x.toInt64.toInt + d)) →
+      Op.spanEnds s (s.lo.toInt + d) (s.hi.toInt + d) (some (1, Int64.ofInt d)) = some s' → Span.Sound f s s' := by
+    intro d he h
+    refine spanEnds_sound (F := fun v => v + d) hle h (fun x _ _ => he x)
+      (.inl fun _ _ _ _ _ => by dsimp only; omega) fun C D e x _ _ => ?_
+    cases e; rw [Int64.ofInt_add, hx, Int64.one_mul]
+  have flip : ∀ d : Int, (∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt →
+        ∃ y, f x = .ok y ∧ y.toInt64 = Int64.ofInt (d - x.toInt64.toInt)) →
+      Op.spanEnds s (d - s.lo.toInt) (d - s.hi.toInt) (some (-1, Int64.ofInt d)) = some s' → Span.Sound f s s' := by
+    intro d he h
+    refine spanEnds_sound (F := fun v => d - v) hle h he (.inr fun _ _ _ _ _ => by dsimp only; omega) fun C D e x _ _ => ?_
+    cases e
+    rw [Int64.ofInt_sub, hx, Int64.neg_mul, Int64.one_mul, Int64.sub_eq_add_neg, Int64.add_comm]
+  have mono : ∀ g : Int → Int, (∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt →
+        ∃ y, f x = .ok y ∧ y.toInt64 = Int64.ofInt (g x.toInt64.toInt)) →
+      ((∀ u v, s.lo.toInt ≤ u → u ≤ v → v ≤ s.hi.toInt → g u ≤ g v) ∨
+        (∀ u v, s.lo.toInt ≤ u → u ≤ v → v ≤ s.hi.toInt → g v ≤ g u)) →
+      Op.spanEnds s (g s.lo.toInt) (g s.hi.toInt)
+        (if g s.lo.toInt = g s.hi.toInt then some (0, Int64.ofInt (g s.lo.toInt)) else none) = some s' →
+      Span.Sound f s s' := by
+    intro g he hm h
+    refine spanEnds_sound (F := g) hle h he hm fun C D e x h1 h2 => ?_
+    split at e
+    case isFalse => cases e
+    rename_i hg
+    cases e
+    have : g x.toInt64.toInt = g s.lo.toInt := by
+      rcases hm with hm | hm <;>
+      · have := hm _ _ (Int.le_refl _) h1 h2
+        have := hm _ _ h1 h2 (Int.le_refl _)
+        omega
+    simp [this]
+  have env : ∀ lo hi : Int64, (∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt →
+        ∃ y, f x = .ok y ∧ lo.toInt ≤ y.toInt64.toInt ∧ y.toInt64.toInt ≤ hi.toInt) →
+      some ⟨lo, hi, false, none⟩ = some s' → Span.Sound f s s' := by
+    intro lo hi he h
+    cases h
+    refine ⟨fun x h1 h2 => ?_, fun h => by simp at h, fun h => by simp at h, fun _ _ h => by simp at h⟩
+    simp only [Int64.le_iff_toInt_le] at h1 h2 ⊢
+    exact he x h1 h2
+  -- `min`, `max`, and `and`, `or` on 0/1 words
+  have least : (∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt →
+        ∃ y, f x = .ok y ∧ y.toInt64 = Int64.ofInt (Min.min (Op.i k).toInt x.toInt64.toInt)) →
+      Op.spanEnds s (Min.min (Op.i k).toInt s.lo.toInt) (Min.min (Op.i k).toInt s.hi.toInt)
+        (if (Op.i k).toInt ≤ s.lo.toInt then some (0, Op.i k)
+          else if s.hi.toInt ≤ (Op.i k).toInt then some (1, 0) else none) = some s' → Span.Sound f s s' := by
+    intro he h
+    refine spanEnds_sound (F := fun v => Min.min (Op.i k).toInt v) hle h he (.inl fun u v _ _ _ => by dsimp only; omega)
+      fun C D e x h1 h2 => ?_
+    split at e
+    · cases e
+      dsimp only
+      rw [show Min.min (Op.i k).toInt x.toInt64.toInt = (Op.i k).toInt by omega, Int64.ofInt_toInt]
+      simp
+    · split at e
+      · cases e
+        dsimp only
+        rw [show Min.min (Op.i k).toInt x.toInt64.toInt = x.toInt64.toInt by omega, hx]
+        simp
+      · cases e
+  have most : (∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt →
+        ∃ y, f x = .ok y ∧ y.toInt64 = Int64.ofInt (Max.max (Op.i k).toInt x.toInt64.toInt)) →
+      Op.spanEnds s (Max.max (Op.i k).toInt s.lo.toInt) (Max.max (Op.i k).toInt s.hi.toInt)
+        (if s.hi.toInt ≤ (Op.i k).toInt then some (0, Op.i k)
+          else if (Op.i k).toInt ≤ s.lo.toInt then some (1, 0) else none) = some s' → Span.Sound f s s' := by
+    intro he h
+    refine spanEnds_sound (F := fun v => Max.max (Op.i k).toInt v) hle h he (.inl fun u v _ _ _ => by dsimp only; omega)
+      fun C D e x h1 h2 => ?_
+    split at e
+    · cases e
+      dsimp only
+      rw [show Max.max (Op.i k).toInt x.toInt64.toInt = (Op.i k).toInt by omega, Int64.ofInt_toInt]
+      simp
+    · split at e
+      · cases e
+        dsimp only
+        rw [show Max.max (Op.i k).toInt x.toInt64.toInt = x.toInt64.toInt by omega, hx]
+        simp
+      · cases e
+  -- a comparison: 0/1, monotone in `x`
+  have bool : ∀ (b : UInt64 → Bool) (P : Int → Prop) [DecidablePred P],
+      (∀ x, f x = .ok (Op.w (b x))) → (∀ x, b x = true ↔ P x.toInt64.toInt) →
+      ((∀ u v, u ≤ v → P u → P v) ∨ (∀ u v, u ≤ v → P v → P u)) →
+      Op.spanEnds s (if P s.lo.toInt then 1 else 0) (if P s.hi.toInt then 1 else 0)
+        (if (if P s.lo.toInt then (1 : Int) else 0) = (if P s.hi.toInt then 1 else 0)
+          then some (0, Int64.ofInt (if P s.lo.toInt then 1 else 0)) else none) = some s' → Span.Sound f s s' := by
+    intro b P _ he hb hm h
+    refine mono (fun v => if P v then 1 else 0) (fun x _ _ => ⟨_, he x, ?_⟩) ?_ h
+    · dsimp only
+      by_cases hp : P x.toInt64.toInt
+      · rw [(hb x).2 hp, if_pos hp]; rfl
+      · rw [Bool.eq_false_iff.2 (mt (hb x).1 hp), if_neg hp]; rfl
+    · refine hm.imp (fun hm u v _ huv _ => ?_) (fun hm u v _ huv _ => ?_) <;>
+      · have := hm u v huv
+        dsimp only
+        split <;> split <;> first | omega | (exfalso; apply ‹¬ _›; exact this ‹_›)
+  -- `v div c`, monotone by the sign of `c`
+  have byK : (Op.i k).toInt ≠ 0 → (∀ x : UInt64, ∃ y, f x = .ok y ∧
+        y.toInt64 = Int64.ofInt (x.toInt64.toInt.fdiv (Op.i k).toInt)) →
+      Op.spanEnds s (s.lo.toInt.fdiv (Op.i k).toInt) (s.hi.toInt.fdiv (Op.i k).toInt) none = some s' →
+      Span.Sound f s s' := by
+    intro h0 he h
+    refine spanEnds_sound (F := fun v => v.fdiv (Op.i k).toInt) hle h (fun x _ _ => he x) ?_ (fun _ _ e => by cases e)
+    rcases Int.lt_or_gt_of_ne h0 with hc | hc
+    · exact .inr fun u v _ huv _ => (fdiv_mono_left huv).2 hc
+    · exact .inl fun u v _ huv _ => (fdiv_mono_left huv).1 hc
+  have ofK : (0 < s.lo.toInt ∨ s.hi.toInt < 0) → (∀ x : UInt64, x.toInt64.toInt ≠ 0 → ∃ y, f x = .ok y ∧
+        y.toInt64 = Int64.ofInt ((Op.i k).toInt.fdiv x.toInt64.toInt)) →
+      Op.spanEnds s ((Op.i k).toInt.fdiv s.lo.toInt) ((Op.i k).toInt.fdiv s.hi.toInt) none = some s' →
+      Span.Sound f s s' := by
+    intro h0 he h
+    refine spanEnds_sound (F := fun v => (Op.i k).toInt.fdiv v) hle h (fun x _ _ => he x (by omega)) ?_
+      (fun _ _ e => by cases e)
+    -- the same sign of `c` orders every pair of one sign of `v`
+    have key : ∀ c u v : Int, u ≤ v → 0 < u ∨ v < 0 →
+        (0 ≤ c → c.fdiv v ≤ c.fdiv u) ∧ (c < 0 → c.fdiv u ≤ c.fdiv v) := by
+      intro c u v huv hs
+      rcases hs with hs | hs
+      · exact fdiv_anti_right c hs huv
+      · have := fdiv_anti_right (-c) (u := -v) (v := -u) (by omega) (by omega)
+        simp only [Int.neg_fdiv_neg] at this
+        rcases Int.lt_trichotomy c 0 with hc | rfl | hc
+        · exact ⟨fun h => by omega, fun _ => this.1 (by omega)⟩
+        · simp
+        · exact ⟨fun _ => this.2 (by omega), fun h => by omega⟩
+    by_cases hc : 0 ≤ (Op.i k).toInt
+    · exact .inr fun u v h1 huv h2 => (key _ u v huv (by omega)).1 hc
+    · exact .inl fun u v h1 huv h2 => (key _ u v huv (by omega)).2 (by omega)
+  -- `v mod c`
+  have modK : (Op.i k).toInt ≠ 0 → (∀ x : UInt64, ∃ y, f x = .ok y ∧
+        y.toInt64 = Int64.ofInt (x.toInt64.toInt.fmod (Op.i k).toInt)) →
+      (if s.lo.toInt.fdiv (Op.i k).toInt = s.hi.toInt.fdiv (Op.i k).toInt then
+        Op.spanEnds s (s.lo.toInt.fmod (Op.i k).toInt) (s.hi.toInt.fmod (Op.i k).toInt)
+          (some (1, Int64.ofInt (-((Op.i k).toInt * s.lo.toInt.fdiv (Op.i k).toInt))))
+        else if 0 < (Op.i k).toInt then some ⟨0, Int64.ofInt ((Op.i k).toInt - 1), false, none⟩ else none) = some s' →
+      Span.Sound f s s' := by
+    intro h0 he h
+    split at h
+    · rename_i hq
+      have hv : ∀ v, s.lo.toInt ≤ v → v ≤ s.hi.toInt →
+          v.fmod (Op.i k).toInt = v + -((Op.i k).toInt * s.lo.toInt.fdiv (Op.i k).toInt) := by
+        intro v h1 h2
+        have : v.fdiv (Op.i k).toInt = s.lo.toInt.fdiv (Op.i k).toInt := by
+          rcases Int.lt_or_gt_of_ne h0 with hc | hc
+          · have := (fdiv_mono_left (c := (Op.i k).toInt) h1).2 hc
+            have := (fdiv_mono_left (c := (Op.i k).toInt) h2).2 hc
+            omega
+          · have := (fdiv_mono_left (c := (Op.i k).toInt) h1).1 hc
+            have := (fdiv_mono_left (c := (Op.i k).toInt) h2).1 hc
+            omega
+        rw [Int.fmod_def, this]; omega
+      refine spanEnds_sound (F := fun v => v.fmod (Op.i k).toInt) hle h (fun x _ _ => he x) (.inl ?_) ?_
+      · intro u v h1 huv h2
+        dsimp only
+        rw [hv u h1 (by omega), hv v (by omega) h2]; omega
+      · intro C D e x h1 h2
+        cases e
+        dsimp only
+        rw [hv _ h1 h2, Int64.ofInt_add, hx, Int64.one_mul]
+    · split at h
+      case isFalse => cases h
+      rename_i hc
+      have hk2 := Int64.toInt_lt (Op.i k)
+      have hb : (Int64.ofInt ((Op.i k).toInt - 1)).toInt = (Op.i k).toInt - 1 :=
+        Int64.toInt_ofInt_of_le (by omega) (by omega)
+      refine env _ _ (fun x _ _ => ?_) h
+      obtain ⟨y, hy, hy'⟩ := he x
+      have h1 := Int.fmod_nonneg_of_pos x.toInt64.toInt hc
+      have h2 := Int.fmod_lt_of_pos x.toInt64.toInt hc
+      have : y.toInt64.toInt = x.toInt64.toInt.fmod (Op.i k).toInt := by
+        rw [hy']; exact Int64.toInt_ofInt_of_le (by omega) (by omega)
+      exact ⟨y, hy, by rw [this]; exact h1, by rw [this, hb]; omega⟩
+  -- a 0/1 word is its value
+  have bit : ∀ x : UInt64, 0 ≤ x.toInt64.toInt → x.toInt64.toInt ≤ 1 → x = 0 ∨ x = 1 := by
+    intro x h1 h2
+    have word : ∀ n : Int, x.toInt64.toInt = n → x = (Int64.ofInt n).toUInt64 := fun n h => by
+      rw [← h, Int64.ofInt_toInt, UInt64.toUInt64_toInt64]
+    rcases (show x.toInt64.toInt = 0 ∨ x.toInt64.toInt = 1 by omega) with h | h
+    · exact .inl (word 0 h)
+    · exact .inr (word 1 h)
+  -- `x = k` read on the values
+  have eqk : ∀ x : UInt64, k = x ↔ x.toInt64.toInt = (Op.i k).toInt := by
+    intro x
+    refine ⟨fun h => by rw [h]; rfl, fun h => ?_⟩
+    have := congrArg Int64.toUInt64 (Int64.toInt_inj.1 h)
+    exact this.symm
+  have eqw : ∀ x : UInt64,
+      (Op.w (k == x)).toInt64 = Int64.ofInt (if x.toInt64.toInt = (Op.i k).toInt then 1 else 0) ∧
+        (Op.w (k != x)).toInt64 = Int64.ofInt (if x.toInt64.toInt = (Op.i k).toInt then 0 else 1) := by
+    intro x
+    by_cases e : k = x
+    · rw [if_pos ((eqk x).1 e), if_pos ((eqk x).1 e)]; subst e; simp [Op.w] <;> decide
+    · rw [if_neg (mt (eqk x).2 e), if_neg (mt (eqk x).2 e)]; simp [Op.w, e] <;> decide
+  -- `x = c`, `x ≠ c`: monotone when `c` is outside `s` or an end of it, else both answers occur
+  have same : ∀ yes no : Int, (yes = 1 ∧ no = 0) ∨ (yes = 0 ∧ no = 1) → (∀ x : UInt64, ∃ y, f x = .ok y ∧
+        y.toInt64 = Int64.ofInt (if x.toInt64.toInt = (Op.i k).toInt then yes else no)) →
+      (if (Op.i k).toInt < s.lo.toInt ∨ s.hi.toInt < (Op.i k).toInt ∨ (Op.i k).toInt = s.lo.toInt ∨
+          (Op.i k).toInt = s.hi.toInt then
+        Op.spanEnds s (if s.lo.toInt = (Op.i k).toInt then yes else no)
+          (if s.hi.toInt = (Op.i k).toInt then yes else no)
+          (if (if s.lo.toInt = (Op.i k).toInt then yes else no) = (if s.hi.toInt = (Op.i k).toInt then yes else no)
+            then some (0, Int64.ofInt (if s.lo.toInt = (Op.i k).toInt then yes else no)) else none)
+        else some ⟨0, 1, false, none⟩) = some s' → Span.Sound f s s' := by
+    intro yes no hyn he h
+    split at h
+    · rename_i hc
+      refine mono (fun v => if v = (Op.i k).toInt then yes else no) (fun x _ _ => he x) ?_ h
+      have : (Op.i k).toInt ≤ s.lo.toInt ∨ s.hi.toInt ≤ (Op.i k).toInt := by omega
+      rcases this with this | this <;> rcases hyn with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact .inr fun u v _ _ _ => by dsimp only; split <;> split <;> omega
+      · exact .inl fun u v _ _ _ => by dsimp only; split <;> split <;> omega
+      · exact .inl fun u v _ _ _ => by dsimp only; split <;> split <;> omega
+      · exact .inr fun u v _ _ _ => by dsimp only; split <;> split <;> omega
+    · refine env _ _ (fun x _ _ => ?_) h
+      obtain ⟨y, hy, hy'⟩ := he x
+      refine ⟨y, hy, ?_⟩
+      rw [hy']
+      rcases hyn with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> split <;> decide
+  unfold Op.span at h
+  dsimp only at h
+  cases o <;> cases acc <;> dsimp only at h <;> try (cases h; done)
+  all_goals simp only [Bool.false_eq_true, if_true, if_false] at hf
+  case add.false | add.true =>
+    refine shift _ (fun x => ⟨_, hf x, ?_⟩) h
+    simp only [UInt64.toInt64_add, Int64.ofInt_add, hx, hc, Int64.ofInt_toInt]
+    try exact Int64.add_comm _ _
+  case sub.false =>
+    refine flip _ (fun x _ _ => ⟨_, hf x, ?_⟩) h
+    simp only [UInt64.toInt64_sub, Int64.ofInt_sub, hx, hc, Int64.ofInt_toInt]
+  case sub.true =>
+    refine shift _ (fun x => ⟨_, hf x, ?_⟩) (by simpa only [← Int.sub_eq_add_neg] using h)
+    rw [← Int.sub_eq_add_neg, UInt64.toInt64_sub, Int64.ofInt_sub, hx, hc, Int64.ofInt_toInt]
+  case mul.false | mul.true =>
+    refine spanEnds_sound (F := fun v => (Op.i k).toInt * v) hle h (fun x _ _ => ⟨_, hf x, ?_⟩) ?_ ?_
+    · simp only [UInt64.toInt64_mul, Int64.ofInt_mul, hx, hc, Int64.ofInt_toInt]
+      try exact Int64.mul_comm _ _
+    · by_cases hc : 0 ≤ (Op.i k).toInt
+      · exact .inl fun u v _ huv _ => Int.mul_le_mul_of_nonneg_left huv hc
+      · exact .inr fun u v _ huv _ => Int.mul_le_mul_of_nonpos_left (by omega) huv
+    · intro C D e x _ _
+      cases e
+      rw [Int64.ofInt_mul, hx, hk, Int64.add_zero]; rfl
+  case first.false => exact const (fun x _ _ => hf x) h
+  case first.true => exact ident (fun x _ _ => hf x) h
+  case last.false => exact ident (fun x _ _ => hf x) h
+  case last.true => exact const (fun x _ _ => hf x) h
+  case neg.false =>
+    refine flip _ (fun x _ _ => ⟨_, hf x, ?_⟩) h
+    rw [UInt64.toInt64_sub, Int64.ofInt_sub, hx]; rfl
+  case abs.false =>
+    have neg : ∀ x : UInt64, (0 - x).toInt64 = Int64.ofInt (0 - x.toInt64.toInt) := fun x => by
+      rw [UInt64.toInt64_sub, Int64.ofInt_sub, hx]; rfl
+    have ev : ∀ x : UInt64, f x = .ok (if x.toInt64.toInt < 0 then 0 - x else x) := fun x => by
+      rw [hf x]; simp only [Op.eval, Op.i, Int64.lt_iff_toInt_lt]; rfl
+    split at h
+    · refine ident (fun x _ _ => ?_) h
+      rw [ev, if_neg (by omega)]
+    · split at h
+      · refine flip _ (fun x _ _ => ⟨_, ev x, ?_⟩) h
+        split
+        · exact neg x
+        · rw [show 0 - x.toInt64.toInt = x.toInt64.toInt by omega, hx]
+      · split at h
+        case isFalse => cases h
+        rename_i hmin
+        have hm : Int64.minValue.toInt = -2 ^ 63 := Int64.toInt_minValue
+        have hH := Int64.toInt_lt s.hi
+        have hb : (Int64.ofInt (Max.max (-s.lo.toInt) s.hi.toInt)).toInt = Max.max (-s.lo.toInt) s.hi.toInt :=
+          Int64.toInt_ofInt_of_le (by omega) (by omega)
+        refine env _ _ (fun x h1 h2 => ⟨_, ev x, ?_⟩) h
+        rw [hb, show (0 : Int64).toInt = 0 from rfl]
+        split
+        · have : (0 - x).toInt64.toInt = -x.toInt64.toInt := by
+            rw [neg, Int.zero_sub]; exact Int64.toInt_ofInt_of_le (by omega) (by omega)
+          omega
+        · omega
+  case min.false | min.true =>
+    refine least (fun x _ _ => ⟨_, hf x, ?_⟩) h
+    simp only [Op.i, Int64.lt_iff_toInt_lt]
+    split <;> first
+      | rw [show Min.min k.toInt64.toInt x.toInt64.toInt = x.toInt64.toInt by omega, hx]
+      | rw [show Min.min k.toInt64.toInt x.toInt64.toInt = k.toInt64.toInt by omega, Int64.ofInt_toInt]
+  case max.false | max.true =>
+    refine most (fun x _ _ => ⟨_, hf x, ?_⟩) h
+    simp only [Op.i, Int64.lt_iff_toInt_lt]
+    split <;> first
+      | rw [show Max.max k.toInt64.toInt x.toInt64.toInt = x.toInt64.toInt by omega, hx]
+      | rw [show Max.max k.toInt64.toInt x.toInt64.toInt = k.toInt64.toInt by omega, Int64.ofInt_toInt]
+  case lt.false =>
+    exact bool _ (fun v => (Op.i k).toInt < v) (fun x => hf x)
+      (fun x => by simp [Op.i, Int64.lt_iff_toInt_lt]) (.inl fun _ _ _ _ => by omega) h
+  case gt.true =>
+    exact bool _ (fun v => (Op.i k).toInt < v) (fun x => hf x)
+      (fun x => by simp [Op.i, Int64.lt_iff_toInt_lt]) (.inl fun _ _ _ _ => by omega) h
+  case lt.true =>
+    exact bool _ (fun v => v < (Op.i k).toInt) (fun x => hf x)
+      (fun x => by simp [Op.i, Int64.lt_iff_toInt_lt]) (.inr fun _ _ _ _ => by omega) h
+  case gt.false =>
+    exact bool _ (fun v => v < (Op.i k).toInt) (fun x => hf x)
+      (fun x => by simp [Op.i, Int64.lt_iff_toInt_lt]) (.inr fun _ _ _ _ => by omega) h
+  case le.false =>
+    exact bool _ (fun v => (Op.i k).toInt ≤ v) (fun x => hf x)
+      (fun x => by simp [Op.i, Int64.le_iff_toInt_le]) (.inl fun _ _ _ _ => by omega) h
+  case ge.true =>
+    exact bool _ (fun v => (Op.i k).toInt ≤ v) (fun x => hf x)
+      (fun x => by simp [Op.i, Int64.le_iff_toInt_le]) (.inl fun _ _ _ _ => by omega) h
+  case le.true =>
+    exact bool _ (fun v => v ≤ (Op.i k).toInt) (fun x => hf x)
+      (fun x => by simp [Op.i, Int64.le_iff_toInt_le]) (.inr fun _ _ _ _ => by omega) h
+  case ge.false =>
+    exact bool _ (fun v => v ≤ (Op.i k).toInt) (fun x => hf x)
+      (fun x => by simp [Op.i, Int64.le_iff_toInt_le]) (.inr fun _ _ _ _ => by omega) h
+  case eq.false => exact same 1 0 (by omega) (fun x => ⟨_, hf x, (eqw x).1⟩) h
+  case eq.true =>
+    exact same 1 0 (by omega) (fun x => ⟨_, hf x, by simpa [Op.eval, BEq.comm] using (eqw x).1⟩) h
+  case ne.false => exact same 0 1 (by omega) (fun x => ⟨_, hf x, (eqw x).2⟩) h
+  case ne.true =>
+    exact same 0 1 (by omega) (fun x => ⟨_, hf x, by simpa [Op.eval, bne, BEq.comm] using (eqw x).2⟩) h
+  case and.false | and.true =>
+    split at h
+    case isFalse => cases h
+    rename_i hb
+    refine least (fun x h1 h2 => ⟨_, hf x, ?_⟩) h
+    rcases bit x (by omega) (by omega) with rfl | rfl <;>
+      rcases bit k (by simp only [Op.i] at hb; omega) (by simp only [Op.i] at hb; omega) with rfl | rfl <;> decide
+  case or.false | or.true =>
+    split at h
+    case isFalse => cases h
+    rename_i hb
+    refine most (fun x h1 h2 => ⟨_, hf x, ?_⟩) h
+    rcases bit x (by omega) (by omega) with rfl | rfl <;>
+      rcases bit k (by simp only [Op.i] at hb; omega) (by simp only [Op.i] at hb; omega) with rfl | rfl <;> decide
+  case not.false =>
+    split at h
+    case isFalse => cases h
+    rename_i hb
+    refine flip _ (fun x h1 h2 => ⟨_, hf x, ?_⟩) h
+    rcases bit x (by omega) (by omega) with rfl | rfl <;> decide
+  case div.true =>
+    split at h
+    · cases h
+    rename_i h0
+    have : k ≠ 0 := fun e => h0 (by rw [e]; rfl)
+    refine byK h0 (fun x => ⟨_, (hf x).trans (if_neg (by simpa using this)), ?_⟩) h
+    rfl
+  case rdiv.false =>
+    split at h
+    · cases h
+    rename_i h0
+    have : k ≠ 0 := fun e => h0 (by rw [e]; rfl)
+    refine byK h0 (fun x => ⟨_, (hf x).trans (if_neg (by simpa using this)), ?_⟩) h
+    rfl
+  case div.false =>
+    split at h
+    case isFalse => cases h
+    rename_i h0
+    refine ofK h0 (fun x hx0 => ?_) h
+    have : x ≠ 0 := fun e => hx0 (by rw [e]; rfl)
+    exact ⟨_, (hf x).trans (if_neg (by simpa using this)), rfl⟩
+  case rdiv.true =>
+    split at h
+    case isFalse => cases h
+    rename_i h0
+    refine ofK h0 (fun x hx0 => ?_) h
+    have : x ≠ 0 := fun e => hx0 (by rw [e]; rfl)
+    exact ⟨_, (hf x).trans (if_neg (by simpa using this)), rfl⟩
+  case mod.true =>
+    split at h
+    · cases h
+    rename_i h0
+    have : k ≠ 0 := fun e => h0 (by rw [e]; rfl)
+    refine modK h0 (fun x => ⟨_, (hf x).trans (if_neg (by simpa using this)), ?_⟩) h
+    rfl
+  case rmod.false =>
+    split at h
+    · cases h
+    rename_i h0
+    have : k ≠ 0 := fun e => h0 (by rw [e]; rfl)
+    refine modK h0 (fun x => ⟨_, (hf x).trans (if_neg (by simpa using this)), ?_⟩) h
+    rfl
+  case cast.false u t =>
+    split at h
+    case h_2 => cases h
+    rename_i a m a' m' hu ht
+    split at h
+    case isFalse => cases h
+    rename_i hb
+    refine ident (fun x h1 h2 => ?_) h
+    rw [hf x]
+    simp only [Op.eval]
+    rw [castWord_int hu ht (x := x) ⟨by omega, by omega⟩]
+
 end Rel.Kernel
 
