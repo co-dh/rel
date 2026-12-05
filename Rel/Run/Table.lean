@@ -89,12 +89,6 @@ def writeRaw {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit := 
 def writeVals {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit := do
   writeRaw dir p (← IO.ofExcept (ValsB.pack 0 x))
 
-/-- The bit pattern of a word of type `t` that is not in the canonical form `Obj.key` and the kernels assume (typed
-    base design, R7 and decision D: a NaN has no row, `-0` is `+0`), `none` for a canonical word: the stored word
-    (`QAtomicType.word`) where `QAtomicType.nonCanonical`, the one predicate, holds of it. -/
-def nonCanonical (t : QAtomicType) (b : El t) : Option Nat :=
-  if t.nonCanonical (t.word b) then some (t.word b).toNat else none
-
 /-- The atom column of type `t` mapped from `path` (`Db.ownMap`, which checks the type code, the kind and `Enc.WF`),
     the parts taken as they lie; a refusal is prefixed with `path`, which an OS error already names, and one of a file
     holding another side names that side (`Db.ownHead`, read only on a refusal). -/
@@ -110,17 +104,26 @@ def readOpt (t : QAtomicType) (path : String) : IO ((n : USize) × Opt t n) := d
     | err => throw err
   return ⟨n, Opt.mk e h⟩
 
-/-- `readOpt` of a column that holds no null (an atom side's), its floats canonical. -/
-@[run_legacy]
+/-- The first row the boolean column `b` holds `1` at, `none` where it holds none: `whereArr`, one `Arr.read`. -/
+def firstRow {n : USize} (b : Arr .u1 n) : Except String (Option (Fin n.toNat)) := do
+  let ⟨K, ps⟩ ← whereArr n b.enc
+  if h : 0 < K.toNat then
+    let r := (← ps.read ⟨0, h⟩).toInt.toNat
+    if hr : r < n.toNat then pure (some ⟨r, hr⟩) else .error s!"where: the row {r} of a column of {n} rows"
+  else pure none
+
+/-- `readOpt` of a column that holds no null (an atom side's, `Opt.toArr`), its floats canonical: no row is a NaN
+    (`.fne` of the word with itself) or `-0` (`.eq` the word `2^63`), compared as `f64` words (`widen`). -/
 def readArr (t : QAtomicType) (path : String) : IO ((n : USize) × Arr t n) := do
   let ⟨n, o⟩ ← readOpt t path
-  let x ← if hN : Kernel.hasNul o.enc = false then pure (Arr.mk o.enc o.wf hN)
-    else throw (IO.userError s!"{path}: a column holding a null, and its type {repr t} has none")
+  let x ← IO.ofExcept (o.toArr path)
   if t matches .f32 | .f64 then
-    for h : i in [0:n.toNat] do
-      if let some b := nonCanonical t (x.get ⟨i, h.upper⟩) then
-        throw (IO.userError s!"{path}: row {i} holds the {repr t} bit pattern 0x{String.mk (Nat.toDigits 16 b)}, \
-          which is not canonical (a NaN or -0)")
+    let bad ← IO.ofExcept do
+      colArr .or n (← colArr .fne n x.enc x.enc .u1 t (widen t)).enc
+        (← colArr .first n x.enc x.enc .u1 t (widen t) [(.eq, 0x8000000000000000)]).enc .u1
+    if let some i ← IO.ofExcept (firstRow bad) then
+      throw (IO.userError s!"{path}: row {i} holds the {repr t} bit pattern \
+        0x{String.mk (Nat.toDigits 16 (t.word (← IO.ofExcept (x.read i))).toNat)}, which is not canonical (a NaN or -0)")
   return ⟨n, x⟩
 
 /-- `y`, read from `fy`, as a column of the side whose count `n` was read from `fx`: the two counts are equal. -/
