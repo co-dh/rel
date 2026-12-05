@@ -796,11 +796,6 @@ def atomTypes : Obj → Option (List QAtomicType)
   | .prod a b => return (← atomTypes a) ++ (← atomTypes b)
   | _ => none
 
-/-- The tags of a sum's `n` rows swapped between its two sides (`A+B ≅ B+A`, positions and payloads unchanged): the
-    CSV extern lays a nullable field out as `V+1` (tag `1` at a null), the language's nullable is `1+V` (`Obj.opt`). -/
-def swapTag : USize × Enc → Except String (USize × Enc)
-  | (n, t) => return (n, ← colMap .first n t t .u1 .i64 [] [(.not, 0)])
-
 /-- The CSV shape of each nullable column of a `1+S` (`Obj.opt S`): the one column `opt` where `1+S` is in-band
     (`Obj.band`), else one `null` column per atom of `S`. The one decision every CSV reader and writer reads
     (`Expand.ioCols`, `toCsv`, `ofCsv`), so the header and the parts cannot disagree. -/
@@ -808,8 +803,8 @@ def nullShape (S : Obj) : Db.CsvShape := if (Obj.band .one S).isSome then .opt e
 
 /-- The parts of a side of object `A`, `ps` in `cols`' order, as its CSV columns' parts (`Db.CsvShape.atoms`), with
     the parts left over. A nullable `1+S` (`Obj.opt`, `Expand.csvLeaves`) is one nullable column per atom of `S`, each
-    with its own copy of the sum's tags (`swapTag`), positions and null values; every other part as it lies. -/
-def toCsv (path : String) : Obj → List (USize × Enc) → Except String (List (USize × Enc) × List (USize × Enc))
+    with its own copy of the sum's tags (swapped), positions and null values; every other part as it lies. -/
+def toCsv (path : String) : Obj → List Part → Except String (List Part × List Part)
   | .atom _, x :: ps => pure ([x], ps)
   | .prod a b, ps => do let (x, ps) ← toCsv path a ps; let (y, ps) ← toCsv path b ps; pure (x ++ y, ps)
   | .arr (.atom _), lo :: hi :: e :: ps => pure ([lo, hi, e], ps)
@@ -825,16 +820,18 @@ def toCsv (path : String) : Obj → List (USize × Enc) → Except String (List 
     | .null, tg :: _ :: ps => do
       let some ts := atomTypes a | .error s!"{path}: a `1+S` whose `S` is no product of atoms has no CSV columns"
       unless ts.length ≤ ps.length do .error s!"{path}: too few parts for a `1+S`"
-      let n := tg.1
-      let e ← swapTag tg
-      let own ← colPrefix .add n tg.2
-      let oth ← colPrefix .add n e.2
-      let own ← colMap .sub n own tg.2
-      let oth ← colMap .sub n oth e.2
-      let i ← colMap .add n (← colMap .mul n e.2 oth) (← colMap .mul n tg.2 own)
-      let (m, w) ← whereCol n tg.2
-      let vs ← (ps.take ts.length).mapM fun (_, y) => do pure (m, ← Kernel.kgather m w n y)
-      pure (vs.flatMap fun v => [e, (n, i), v], ps.drop ts.length)
+      let ⟨n, tg, _⟩ ← encCol true .u1 path [tg]
+      -- the tags swapped between the two sides (`A+B ≅ B+A`): the extern lays a nullable field out as `V+1` (tag `1`
+      -- at a null), the language's nullable is `1+V` (`Obj.opt`)
+      let e ← colArr .first n tg.enc tg.enc .u1 .i64 [] [(.not, 0)]
+      let own ← colPrefix .add n tg.enc
+      let oth ← colPrefix .add n e.enc
+      let own ← colMap .sub n own tg.enc
+      let oth ← colMap .sub n oth e.enc
+      let i ← colArr .add n (← colMap .mul n e.enc oth) (← colMap .mul n tg.enc own)
+      let (m, w) ← whereCol n tg.enc
+      let vs ← (ps.take ts.length).mapM fun ⟨o, t, _, y⟩ => do pure (⟨o, t, m, ← ColB.gather m w y⟩ : Part)
+      pure (vs.flatMap fun v => [⟨false, .u1, n, e⟩, ⟨false, .i64, n, i⟩, v], ps.drop ts.length)
     | .null, _ => .error s!"{path}: too few parts for a `1+S`"
     | _, _ => .error s!"{path}: too few parts for a `1+S`"
   | _, _ => .error s!"{path}: a side whose object is no CSV column set (a list of no atom, a sum of no `1+S`), or too few parts"
@@ -884,9 +881,9 @@ def ofCsv (path : String) : Obj → List Part → List String → Except String 
         let s (z : Bool) := if z then "empty (null)" else "not empty"
         .error s!"{path}: data row {j.val + 1}: column '{c}' is {s (← x.read j)} and column '{c'}' is {s (← y.read j)}; \
           the columns of one `1+S` are empty together, and all of them empty is the `1`"
-    -- the dense sum's parts (`cols`): the tag, swapped as the extern's is `1` at a null (`V+1`, `swapTag`); the left `1` of
+    -- the dense sum's parts (`cols`): the tag, swapped as the extern's is `1` at a null (`V+1`, as `toCsv` swaps it); the left `1` of
     -- `n` rows, no column; each atom of `S` as `n` rows with a null where the tag is (`denseVals`), the extern's
-    -- positions `i` and non-null values dropped; the tag swapped as `swapTag` swaps an untyped one
+    -- positions `i` and non-null values dropped
     let ds ← (ts.zip (v :: g.map (·.2.2))).mapM fun (ty, ve) => denseVals path ty x i ve
     let sw ← colArr .first n (Arr.enc x) (Arr.enc x) .u1 .i64 [] [(.not, 0)]
     pure ([⟨false, .u1, n, sw⟩, ⟨false, .i64, n, Arr.mk .pos trivial rfl⟩] ++ ds, cs, ns.drop ts.length)
@@ -936,25 +933,28 @@ def readCsvDict (D : Dict) (K S : Schema) (cols : Db.CsvCols) (path : String) (s
 
 /-- The encodings of the side `x`'s CSV columns' parts with their counts (`toCsv` of `cols`' order), as
     `Db.CsvShape.atoms` lists them; which objects a CSV column may be is `Db.Csv.schema`'s to say. -/
-def csvEncs {A : Obj} {n : USize} (path : String) (x : Vals A n) : Except String (List (USize × Enc)) := do
+def csvEncs {A : Obj} {n : USize} (path : String) (x : Vals A n) : Except String (List Part) := do
   -- a side of `1` stores no column; its CSV part is its one element's code `0` in each of its rows
   let ps ← (cols A x "").mapM fun
-    | (_, .inl k) => return (k, ← colConst k 0)
-    | (_, .inr ⟨_, k, y⟩) => return (k, y.enc)
+    | (_, .inl k) => return ⟨false, .i64, k, ← constArr k 0⟩
+    | (_, .inr ⟨t, k, y⟩) => return ⟨true, t, k, y⟩
   let (cs, rest) ← toCsv path A ps
   unless rest.isEmpty do .error s!"{path}: {rest.length} column parts past a side"
   pure cs
 
 /-- The converse of `internCsv`: each symbol column's ids part replaced by its texts' three parts, decoded through
     the database's dictionary `D` (`decode`); a symbol column with no dictionary is refused. -/
-def decodeCsv (path : String) (ds : Option Dict) : Db.CsvCols → List (USize × Enc) → Except String (List (USize × Enc))
+def decodeCsv (path : String) (ds : Option Dict) : Db.CsvCols → List Part → Except String (List Part)
   | [], es => pure es
   | (c, s, t, _) :: cols, es =>
     if t = .sym then do
-      let (k, e) :: es := es | .error s!"{path}: no part left for the symbol column '{c}'"
+      let ⟨_, t', _, y⟩ :: es := es | .error s!"{path}: no part left for the symbol column '{c}'"
       let some D := ds | .error s!"{path}: the symbol column '{c}' and no dictionary"
-      let x ← decode s!"{path}: column '{c}'" D (← Arr.of .sym k e s!"{path}: column '{c}'")
-      pure ((← csvEncs path x) ++ (← decodeCsv path ds cols es))
+      let what := s!"{path}: column '{c}'"
+      -- the part's own `Enc.WF`; only its no-null is decided, by the kernels (`Opt.toArr`)
+      let y : Arr .sym _ ← if h : t' = .sym then (h ▸ ColB.toOpt y).toArr what
+        else .error s!"{what}: a {repr t'} column part where a symbol column is read"
+      pure ((← csvEncs path (← decode what D y)) ++ (← decodeCsv path ds cols es))
     else do pure (es.take s.encs ++ (← decodeCsv path ds cols (es.drop s.encs)))
 
 /-- The table `t : K ⟶ S` as the CSV file `path`, the converse of `readCsvDict`: its header `cols`, then each row's
@@ -965,7 +965,8 @@ def writeCsv (ds : Option Dict) (K S : Schema) (cols : Db.CsvCols) (path : Strin
     (sep : UInt8 := 44) : IO Unit := do
   let ks ← match K with | [] => pure [] | _ => IO.ofExcept (csvEncs path t.key)
   let es ← IO.ofExcept (decodeCsv path ds cols (ks ++ (← IO.ofExcept (csvEncs path t.val))))
-  Db.csvWrite path (← IO.ofExcept ((Db.Csv.symText cols).mapError (s!"{path}: " ++ ·))) sep t.n es
+  Db.csvWrite path (← IO.ofExcept ((Db.Csv.symText cols).mapError (s!"{path}: " ++ ·))) sep t.n
+    (es.map fun ⟨_, _, k, y⟩ => (k, ColB.enc y))
 
 /-- The table of the run-time definition `x` (IO design B) as an `Except`: its code run closed, as a closed
     definition's is (`Expand.emit`), its error the op's message after `x`. `ofRun` is this lifted to `IO`; the
