@@ -8,7 +8,6 @@ Rel.Kernel.Coc.elems
 Rel.Kernel.Coc.foRStd
 Rel.Kernel.Coc.packRes
 Rel.Kernel.Coc.packResImpl
-Rel.Kernel.Coc.planOf
 Rel.Kernel.Order.firstsBy
 Rel.Kernel.ascGrade
 Rel.Kernel.bitRowsOf
