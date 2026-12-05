@@ -40,12 +40,6 @@ def optCol (ts : List (Bool × Int64 × Int64)) (f : Bool × Int64 × Int64 → 
     Except String (Opt .i64 ts.length.toUSize) :=
   Opt.ofArr (List.length_map _ ▸ Alg.col (ts.map f))
 
-/-- `p` of the tables `rs`, `false` where one of them was not built. -/
-def allBuilt {α : Type} (rs : List (Except String α)) (p : List α → Bool) : Bool :=
-  match rs.mapM id with
-  | .ok xs => p xs
-  | .error _ => false
-
 /-- The table whose row `i` is tagged `ts[i].1` with the value `ts[i].2.2`, its key the dense sum side of the summands
 `x` (tag `false`) and `y` (tag `true`), each of all `n` rows (`ValsB true`). -/
 def sumOn {a b : Obj} (hb : Obj.band a b = none) (ts : List (Bool × Int64 × Int64))
@@ -79,7 +73,7 @@ def sumArr (ts : List (Bool × Int64 × Int64)) (cs : List (Int64 × Int64 × In
 -- sum sides, as the key, the value and both: rows of one tag and payload are one row; all-right, all-left, and no row
 #guard [[(false, 5, 1), (true, 4, 2), (false, 5, 1), (false, 5, 1), (true, 9, 2), (true, 4, 2), (false, 7, 3)],
     [(true, 9, 1), (true, 4, 2), (true, 9, 1)], [(false, 6, 1), (false, 6, 1)], []].all fun ts =>
-  allBuilt [sumTab ts] fun Rs => Rs.all fun R =>
+  (sumTab ts).toOption.any fun R =>
     R.canon.toOption.isSome && canonAgrees R && canonAgrees (Tab.mk R.n R.val R.key) &&
       canonAgrees (Tab.mk R.n R.key R.key)
 

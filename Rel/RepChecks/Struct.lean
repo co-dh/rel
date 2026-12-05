@@ -98,7 +98,9 @@ private def G : Tab .long (.atom .f64) := ⟨8, col [3, 1, 2, 1, 4, 4, 0, 3],
 -- `inl`, `inr`: duplicates, none, a float and a tuple summand
 #guard ints.all fun ps => let R := tabW ps; injOk R.key R.val
 #guard injOk G.val G.key && injOk P.val P.key
-#guard !(Tab.inl (B := .long) F.val).toBool
+#guard match Tab.inl (B := .long) F.val with
+  | .error s => s == "inl: row 0 holds the word 2^63, which a nullable column reads as null"
+  | .ok _ => false
 -- `inl°`, `inr°`: duplicates, none, a float and a tuple summand
 #guard ints.all fun ps => let R := tabW ps; injConvOk R.key R.val
 #guard injConvOk G.val G.key && injConvOk P.val P.key
