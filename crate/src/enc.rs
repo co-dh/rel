@@ -79,22 +79,6 @@ pub fn for_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize) {
     fn go<T: Elt>(m: &mut EncMeta, x: &[u8], nb: usize) { encode_meta_blk(m, elts::<T>(x, "coc_enc_for_meta"), nb) }
     crate::by_width!(int width, go(m, x, nb))
 }
-/// `for_meta` where `(mn, mx)` are known to be `x`'s ends, so only `bsum` is left to read.
-pub fn ends_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, (mn, mx): (i64, i64)) {
-    fn go<T: Elt>(x: &[u8], nb: usize) -> i64 {
-        let z = nul::<T>();
-        elts::<T>(x, "coc_enc_ends_meta")[..nb].iter().fold(0i64, |s, v| { let v = v.i(); s.wrapping_add(if v == z { 0 } else { v }) })
-    }
-    // the tests hold every known pair of ends against the pass it replaces
-    #[cfg(test)]
-    {
-        for_meta(m, x, width, nb);
-        assert_eq!((*m.base, *m.maxv), (mn, mx), "ends of block {}", m.b);
-        assert_eq!(*m.bsum, crate::by_width!(int width, go(x, nb)), "bsum of block {}", m.b);
-    }
-    (*m.base, *m.maxv, *m.width) = (mn, mx, crate::bits::width_for((mx as u64).wrapping_sub(mn as u64)));
-    *m.bsum = crate::by_width!(int width, go(x, nb));
-}
 /// coc.rs `coc_enc_for_pack`: the residuals of the block `for_meta` planned.
 pub fn for_pack(p: &mut EncPack, x: &[u8], width: usize) {
     fn go<T: Elt>(p: &mut EncPack, x: &[u8]) { pack_block(p.res, elts::<T>(x, "coc_enc_for_pack"), p.nb, p.base, p.width) }
@@ -281,12 +265,12 @@ pub fn bits_blk<'b>(m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'
 /// so whatever the producer computes for the block it computes once. A moved block's metadata and residuals are its
 /// column's, which the writer's own step would choose for the same elements. Else the
 /// writer's own steps, reading `x`, rows `lo ..` null where `nul` says (Lean `Coc.planBlock`): a block holding a null is
-/// `nul_meta`'s, any other `for_meta`'s, or `ends_meta`'s where `known` gives its ends.
+/// `nul_meta`'s, any other `for_meta`'s.
 ///
 /// With `check`, a block holding `i64::MIN` in a row not null is refused: answers the first such row and packs nothing.
 /// Outside a flagged block the test is the block's base, its minimum in the writer's form, against `i64::MIN`.
 pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'b>>, x: impl FnOnce() -> &'a [u8],
-                        nb: usize, width: usize, nul: &[u8], lo: usize, check: bool, known: Option<(i64, i64)>) -> Option<usize> {
+                        nb: usize, width: usize, nul: &[u8], lo: usize, check: bool) -> Option<usize> {
     // searched only once the block is suspect, so a clean block is not read again
     let min_row = |x: &[u8]| elts::<i64>(x, "coc_enc_min_row")[..nb].iter().enumerate().position(|(i, &v)| v == i64::MIN && !is_nul(nul, lo + i)).map(|i| lo + i);
     // only the rows `nul` has bits for: a column with no null (`nul` empty) tests no row, where testing each cost a
@@ -320,10 +304,7 @@ pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: im
         if let Some(mut k) = pack(false) { nul_pack(&mut k, x, width, nul, lo) }
         return None;
     }
-    match known {
-        Some(e) => ends_meta(m, x, width, nb, e),
-        None => for_meta(m, x, width, nb),
-    }
+    for_meta(m, x, width, nb);
     if check && *m.base == i64::MIN { return min_row(x) }
     if let Some(mut k) = pack(false) { for_pack(&mut k, x, width) }
     None

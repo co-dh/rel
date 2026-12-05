@@ -288,15 +288,17 @@ impl Sink {
         assert!(!shrinks || no_min.is_none(), "qlean Sink: a no_min write ({no_min:?}) with a size test");
         if !shrinks && nul.is_empty() && self.direct(p, no_min.is_some())? { return Ok(Some(self.finish())) }
         if self.staged(crate::QLEAN_COST_ARITH, below, &|s, b, lo, nb, buf, st| unsafe {
-            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, &mut *st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo, no_min.is_some(), None);
+            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, &mut *st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo, no_min.is_some());
             if let (Some(i), Some(what)) = (bad, &no_min) { st.err = Some(format!("{what}: row {i} holds the word 2^63, which a nullable column reads as null")) }
         })?.is_none() { return Ok(None) }
         Ok(Some(self.finish()))
     }
     /// `write_nul` where `p` knows every block's ends (`Producer::ends`): the offsets first, then each block written into
-    /// its place, nothing staged. `false`, nothing laid out, where a block's ends are unknown, or a `checked` block holds
-    /// the word 2^63 (the staged pass names its row).
+    /// its place, nothing staged; the rows' own min and max are still taken and held against them. `false`, nothing laid
+    /// out, where a block's ends are unknown, or a `checked` block holds the word 2^63 (the staged pass names its row).
     fn direct<P: Producer + ?Sized>(&mut self, p: &P, checked: bool) -> Result<bool, String> {
+        // asked before the allocation: most producers know no block
+        if self.g.nblk() > 0 && p.ends(0).is_none() { return Ok(false) }
         let width_of = |(mn, mx): (i64, i64)| crate::bits::width_for((mx as u64).wrapping_sub(mn as u64));
         let mut ends = crate::pod::vec_of("Sink", "the blocks' ends", self.g.nblk(), (0i64, 0i64))?;
         for (b, e) in ends.iter_mut().enumerate() {
@@ -311,7 +313,7 @@ impl Sink {
             let (planned, at) = (width_of(known), c.pack.add(*c.off.add(b) as usize));
             // a block of any other width would run into its neighbour's room
             let pack = |whole| (*c.width.add(b) == planned).then(|| (*s).pack_at(b, nb, whole, at));
-            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), pack, || p.block(b, lo, nb, w, buf), nb, w, &[], lo, checked, Some(known));
+            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), pack, || p.block(b, lo, nb, w, buf), nb, w, &[], lo, checked);
             if bad.is_some() || (*c.base.add(b), *c.maxv.add(b), *c.width.add(b)) != (known.0, known.1, planned) {
                 wrong.fetch_min(b, core::sync::atomic::Ordering::SeqCst);
             }
@@ -459,6 +461,17 @@ mod sink_tests {
         assert_eq!(checked(x.len(), &Known(&x, true), &[]), Err(refused(2000)));
         x[2000] = 0;
         assert_eq!(checked(x.len(), &Known(&x, true), &[]), checked(x.len(), &Known(&x, false), &[]));
+        // ends the rows do not have are an error, never a column
+        struct Off<'a>(Known<'a>, i64);
+        impl Producer for Off<'_> {
+            fn block<'s>(&'s self, b: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] { self.0.block(b, lo, nb, w, buf) }
+            fn ends(&self, b: usize) -> Option<(i64, i64)> { self.0.ends(b).map(|(mn, mx)| (mn, mx + self.1)) }
+        }
+        // one off keeps the width, 1 << 40 does not
+        for d in [1, -1, 1 << 40] {
+            let e = checked(x.len(), &Off(Known(&x, true), d), &[]).expect_err("sink_tests: wrong ends must be refused");
+            assert!(e.contains("do not have the ends"), "{e}");
+        }
     }
     // an encoder whose metadata the allocator cannot give is `Err` naming the bytes, and the process lives on
     #[test] fn new_at_a_refused_size_is_err() {
