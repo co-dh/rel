@@ -812,6 +812,86 @@ theorem cellBad_none {n m : USize} {lo hi : Arr .i64 n} : cellBad m lo hi = none
     0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧ (hi.get i).toInt ≤ (m.toNat : Int) := by
   simp [cellBad, List.find?_eq_none]
 
+/-- **A boolean column `noneK` passes is all `false`**: the fill's last word `0` leaves every word `0`
+(`kscan_fill_zero`), and a `true` row's word is `1` (`Arr.get_u1`). -/
+theorem Arr.noneK_get {n : USize} {what : String} {b : Arr .u1 n} (h : b.noneK what = .ok ()) (i : Fin n.toNat) :
+    b.get i = false := by
+  unfold Arr.noneK at h
+  split at h; · cases h
+  rename_i r hr
+  split at h
+  · rename_i h0
+    have hz := kscan_fill_zero hr h0 i.1
+    obtain ⟨a, ha, e⟩ := Arr.get_u1 b i
+    have hw := b.wf
+    cases hg : b.get i; · rfl
+    rw [hg] at e; subst e
+    exfalso
+    cases hc : b.enc with
+    | pos => rw [hc] at hw; simp [Enc.WF] at hw
+    | foR md pk =>
+      rw [hc] at hz ha
+      simp only [Enc.raw, QAtomicType.width, Array.getElem?_map, Array.getElem?_range, i.2, if_true,
+        Option.map_some, Option.getD_some, Option.some.injEq] at hz ha
+      have h1 := congrArg UInt64.toNat ha
+      have h2 := congrArg UInt64.toNat hz
+      simp at h1 h2
+      omega
+  · cases h
+
+/-- **`cellBadK` passes only where `cellBad` finds no cell**: each row's three compares are `0` (`Arr.noneK_get`), read
+back through `colMap_get`/`colMap_first_chain` to the elements (`Arr.get_i64`). -/
+theorem cellBadK_none {n m : USize} {lo hi : Arr .i64 n} (h : cellBadK m lo hi = .ok ()) : cellBad m lo hi = none := by
+  rw [cellBad_none]
+  intro i
+  simp only [cellBadK, bind, Except.bind] at h
+  split at h; · cases h
+  rename_i b₁ h₁
+  split at h; · cases h
+  rename_i b₂ h₂
+  split at h; · cases h
+  rename_i b₃ h₃
+  split at h; · cases h
+  rename_i b₁₂ h₁₂
+  split at h; · cases h
+  rename_i b hb
+  unfold colArr at hb
+  split at hb
+  case h_2 => cases hb
+  rename_i o ho
+  have hbe : b.enc = o := by cases hb; rfl
+  obtain ⟨a, ha, e⟩ := Arr.get_u1 b i
+  rw [Arr.noneK_get h i] at e; rw [hbe] at ha; subst e
+  obtain ⟨-, r⟩ := colMap_get ho
+  obtain ⟨-, r₁₂⟩ := colMap_get h₁₂
+  obtain ⟨-, r₂⟩ := colMap_get h₂
+  obtain ⟨v, hv, hov⟩ := r i.1 i.2
+  obtain ⟨v₁₂, hv₁₂, ho₁₂⟩ := r₁₂ i.1 i.2
+  obtain ⟨v₂, hv₂, ho₂⟩ := r₂ i.1 i.2
+  obtain ⟨w₁, hw₁, ho₁⟩ := colMap_first_chain h₁ i.1 i.2
+  obtain ⟨w₃, hw₃, ho₃⟩ := colMap_first_chain h₃ i.1 i.2
+  rw [ho₁₂, ho₃] at hv
+  rw [ho₁, ho₂] at hv₁₂
+  rw [hov] at ha
+  rw [Arr.get_i64 lo i, Arr.get_i64 hi i]
+  simp only [chain, List.foldlM_cons, List.foldlM_nil, Op.eval, pure, Except.pure, bind, Except.bind,
+    Except.ok.injEq, Option.getD_some, Option.some.injEq, ↓reduceIte] at hw₁ hw₃ hv hv₁₂ hv₂ ha
+  subst hw₁ hw₃ hv hv₁₂ hv₂
+  have key : ∀ c₁ c₂ c₃ : Bool, ((Op.w c₁ % 2 ||| Op.w c₂ % 2) % 2 ||| Op.w c₃ % 2) % 2 =
+      (if false = true then 1 else 0) → c₁ = false ∧ c₂ = false ∧ c₃ = false := by decide
+  obtain ⟨k₁, k₂, k₃⟩ := key _ _ _ ha
+  -- the cut bound `M` read signed is itself: it is below `2^63`
+  have hM : ((min m.toNat (2 ^ 63 - 1)).toUInt64).toInt64.toInt = (min m.toNat (2 ^ 63 - 1) : Nat) := by
+    have hw : ((min m.toNat (2 ^ 63 - 1)).toUInt64).toNat = min m.toNat (2 ^ 63 - 1) := by
+      simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat']; omega
+    rw [Int64.toInt, UInt64.toInt64, Int64.toBitVec]
+    simp only [BitVec.toInt]
+    have : ((min m.toNat (2 ^ 63 - 1)).toUInt64).toBitVec.toNat = ((min m.toNat (2 ^ 63 - 1)).toUInt64).toNat := rfl
+    omega
+  simp only [decide_eq_false_iff_not, Op.i, Int64.lt_iff_toInt_lt, Int.not_lt, hM] at k₁ k₂ k₃
+  have h0 : ((0 : UInt64).toInt64).toInt = 0 := rfl
+  omega
+
 /-- `Opt.fillerOk` tests for `Opt.filler`. -/
 theorem Opt.fillerOk_eq {t : QAtomicType} {v : Option (El t)} (h : Opt.fillerOk t v = true) : v = Opt.filler t := by
   cases t
@@ -837,6 +917,131 @@ theorem ColB.ownedOk_on {o : Bool} {t : QAtomicType} {n : USize} (x : ColB o t n
         · exact absurd ((hQ i).2 hp) hq
       rw [hp] at hi; simp only [Bool.false_eq_true, ↓reduceIte] at hi
       exact Opt.fillerOk_eq hi
+
+/-- **`ColB.ownedOkK` passes only where `ColB.ownedOk` holds** of `P`'s rows: a row of the `.eq` mask is `0`
+(`Arr.noneK_get`), so `P` and the null flag (`Opt.nulMask_get`) differ there. -/
+theorem ColB.ownedOkK_ok {o : Bool} {t : QAtomicType} {n : USize} {x : ColB o t n} {P : Arr .u1 n}
+    (h : ColB.ownedOkK x P = .ok ()) : ColB.ownedOk x (fun i => P.get i) = true := by
+  cases o
+  · rfl
+  · simp only [ColB.ownedOkK, bind, Except.bind] at h
+    split at h; · cases h
+    rename_i m hm
+    simp only [ColB.ownedOk, List.all_eq_true, List.mem_finRange, true_implies]
+    intro i
+    have hn := Opt.nulMask_get x hm i
+    split at h
+    · rename_i hg; subst hg
+      rw [Arr.noneK_get h i] at hn
+      rw [Opt.get_eq, ← hn]; split <;> rfl
+    · rename_i hg
+      split at h; · cases h
+      rename_i c hc
+      unfold colArr at hc
+      split at hc
+      case h_2 => cases hc
+      rename_i e he
+      have hce : c.enc = e := by cases hc; rfl
+      obtain ⟨a, ha, ea⟩ := Arr.get_u1 c i
+      rw [Arr.noneK_get h i] at ea; rw [hce] at ha; subst ea
+      obtain ⟨-, r⟩ := colMap_get he
+      obtain ⟨v, hv, hov⟩ := r i.1 i.2
+      obtain ⟨p, hp, ep⟩ := Arr.get_u1 P i
+      obtain ⟨q, hq, eq⟩ := Arr.get_u1 m i
+      rw [hp, hq] at hv; rw [hov] at ha
+      simp only [Op.eval, Option.getD_some, Except.ok.injEq] at hv
+      simp only [Option.some.injEq, ↓reduceIte] at ha
+      subst hv ep eq
+      rw [hn] at ha
+      rw [Opt.get_eq]
+      rcases Bool.eq_false_or_eq_true (P.get i) with hP | hP <;>
+        rcases Bool.eq_false_or_eq_true (x.isNul i) with hN | hN <;> simp only [hP, hN] at ha ⊢ <;>
+        first | exact absurd ha (by decide) | (cases t <;> simp_all [Opt.fillerOk])
+
+/-- **A boolean map of two boolean columns, row by row**: row `i` of `c` is `op` of `P`'s and `Q`'s rows as words, through
+`post`, cut to its bit (`colMap_chain`, `Arr.get_u1`). -/
+theorem colArr_u1_get {op : Op} {n : USize} {P Q c : Arr .u1 n} {post : List (Op × UInt64)} {hs hF}
+    (h : colArr op n P.enc Q.enc .u1 .i64 [] post hs hF = .ok c) (hn : op ≠ .null) (i : Fin n.toNat) :
+    ∃ v w, op.eval (Op.w (P.get i)) (Op.w (Q.get i)) = .ok v ∧ chain post v = .ok w ∧ Op.w (c.get i) = w % 2 := by
+  unfold colArr at h
+  split at h
+  case h_2 => cases h
+  rename_i o ho
+  have hce : c.enc = o := by cases h; rfl
+  obtain ⟨x, y, v, w, hx, hy, hv, hw, hoi⟩ := (colMap_chain ho hs hn hF).2.2.2 i.1 i.2
+  obtain ⟨a, ha, ea⟩ := Arr.get_u1 c i
+  obtain ⟨p, hp, ep⟩ := Arr.get_u1 P i
+  obtain ⟨q, hq, eq⟩ := Arr.get_u1 Q i
+  rw [hce, hoi] at ha
+  simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq, hp, hq, Option.getD_some] at hx hy
+  simp only [Option.some.injEq, ↓reduceIte] at ha
+  subst hx hy ep eq
+  exact ⟨v, w, hv, hw, by rw [ha, ea]; rfl⟩
+
+/-- **`sumCellsOkK` passes only where `sumCellsOk` holds** of `P`'s rows, each summand's kernel check implying its
+own (`hx`, `hy`). -/
+theorem sumCellsOkK_ok {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
+    {cx : {l : USize} → va l → (Fin l.toNat → Bool) → Bool} {cy : {l : USize} → vb l → (Fin l.toNat → Bool) → Bool}
+    {cxK : {l : USize} → va l → Arr .u1 l → Except String Unit} {cyK : {l : USize} → vb l → Arr .u1 l → Except String Unit}
+    (hx : ∀ x (P : Arr .u1 n), cxK x P = .ok () → cx x (fun i => P.get i) = true)
+    (hy : ∀ y (P : Arr .u1 n), cyK y P = .ok () → cy y (fun i => P.get i) = true) {P : Arr .u1 n} :
+    (v : SV va vb n bd) → sumCellsOkK cxK cyK P v = .ok () → sumCellsOk cx cy (fun i => P.get i) v = true
+  | .opt _ x, h => by
+    simp only [sumCellsOkK, bind, Except.bind] at h
+    split at h; · cases h
+    rename_i m hm
+    split at h; · cases h
+    rename_i c hc
+    simp only [sumCellsOk, List.all_eq_true, List.mem_finRange, true_implies]
+    intro i
+    obtain ⟨v, w, hv, hw, e⟩ := colArr_u1_get hc (by decide) i
+    have h0 := Arr.noneK_get h i
+    rw [Opt.get_eq, ← Opt.nulMask_get x hm i]
+    simp only [Op.eval, chain, List.foldlM_cons, List.foldlM_nil, bind, Except.bind, pure, Except.pure,
+      Except.ok.injEq] at hv hw
+    subst hv hw
+    revert e
+    rcases Bool.eq_false_or_eq_true (P.get i) with hP | hP <;>
+      rcases Bool.eq_false_or_eq_true (m.get i) with hN | hN <;> simp only [hP, hN, h0] <;>
+      first | (intro e; exact absurd e (by decide)) | (intro _; simp)
+  | .gen _ tag x y, h => by
+    simp only [sumCellsOkK, bind, Except.bind] at h
+    split at h; · cases h
+    rename_i c hc
+    split at h; · cases h
+    rename_i u₁ hc0
+    split at h; · cases h
+    rename_i d hd
+    split at h; · cases h
+    rename_i u₂ hdx
+    split at h; · cases h
+    rename_i e he
+    have hgt : (fun i => d.get i) = fun i => P.get i && !tag.get i := funext fun i => by
+      obtain ⟨v, w, hv, hw, ee⟩ := colArr_u1_get hd (by decide) i
+      simp only [Op.eval, chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hv hw
+      subst hv hw; revert ee
+      rcases Bool.eq_false_or_eq_true (P.get i) with hP | hP <;>
+        rcases Bool.eq_false_or_eq_true (tag.get i) with hN | hN <;>
+        rcases Bool.eq_false_or_eq_true (d.get i) with hD | hD <;> simp only [hP, hN, hD] <;> decide
+    have hand : (fun i => e.get i) = fun i => P.get i && tag.get i := funext fun i => by
+      obtain ⟨v, w, hv, hw, ee⟩ := colArr_u1_get he (by decide) i
+      simp only [Op.eval, chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hv hw
+      subst hv hw; revert ee
+      rcases Bool.eq_false_or_eq_true (P.get i) with hP | hP <;>
+        rcases Bool.eq_false_or_eq_true (tag.get i) with hN | hN <;>
+        rcases Bool.eq_false_or_eq_true (e.get i) with hD | hD <;> simp only [hP, hN, hD] <;> decide
+    simp only [sumCellsOk, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies]
+    refine ⟨⟨fun i => ?_, ?_⟩, ?_⟩
+    · obtain ⟨v, w, hv, hw, ee⟩ := colArr_u1_get hc (by decide) i
+      have h0 := Arr.noneK_get (show c.noneK _ = .ok () by cases u₁; exact hc0) i
+      simp only [Op.eval, chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hv hw
+      subst hv hw; revert ee
+      rcases Bool.eq_false_or_eq_true (P.get i) with hP | hP <;>
+        rcases Bool.eq_false_or_eq_true (tag.get i) with hN | hN <;> simp only [hP, hN, h0] <;> decide
+    · have := hx x d (by cases u₂; exact hdx)
+      rwa [hgt] at this
+    · have := hy y e h
+      rwa [hand] at this
 
 /-- `sumCellsOk` decides `sumWFOf` where each summand's check decides its clause (`hx`, `hy`). -/
 theorem sumCellsOk_wf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}

@@ -127,6 +127,25 @@ def cellBad {n : USize} (m : USize) (lo hi : Arr .i64 n) : Option (Fin n.toNat) 
   (List.finRange n.toNat).find? fun i =>
     !decide (0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧ (hi.get i).toInt ≤ (m.toNat : Int))
 
+/-- `ok` where the boolean column `b` is all `0` (`Arr.noneK_get`): its forward fill from its own `1`s ends at `0`
+(`kscan_fill_zero`), one kernel; else the error names the first row holding `1` (`whereCol`, one `Arr.read`). -/
+def Arr.noneK {n : USize} (what : String) (b : Arr .u1 n) : Except String Unit :=
+  match kscan .first false .u1 .u1 n (some b.enc) [(n, b.enc)] with
+  | .error s => .error s
+  | .ok r => if r.2 = none ∨ r.2 = some 0 then .ok () else .error <| match (do
+      let (K, ps) ← whereCol n b.enc
+      if h : 0 < K.toNat then pure s!"{what}: row {← (← Arr.of .i64 K ps what).read ⟨0, h⟩}"
+      else pure s!"{what}: a row holds 1 and where finds none" : Except String String) with
+    | .ok s | .error s => s
+
+/-- `cellBad` through the kernels (`cellBadK_none`): the rows where `lo < 0`, `hi < lo` or `m < hi` as one boolean
+column, all `0`. The compare is signed, so `m` past `2^63 - 1`, which no `i64` word exceeds, is cut there. -/
+def cellBadK {n : USize} (m : USize) (lo hi : Arr .i64 n) : Except String Unit := do
+  let b₁ ← colMap .first n lo.enc lo.enc .u1 .i64 [] [(.gt, 0)]
+  let b₂ ← colMap .gt n lo.enc hi.enc .u1
+  let b₃ ← colMap .first n hi.enc hi.enc .u1 .i64 [] [(.lt, (min m.toNat (2 ^ 63 - 1)).toUInt64)]
+  (← colArr .or n (← colMap .or n b₁ b₂ .u1) b₃ .u1).noneK "cells: a cell [lo, hi) is no slice of the payload"
+
 /-- `Opt.filler t` decided: the null off `general`, at `general` its one point `()`. -/
 def Opt.fillerOk : (t : QAtomicType) → Option (El t) → Bool
   | .general, some _ => true
@@ -139,6 +158,15 @@ def ColB.ownedOk : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t
   | false, _, _, _, _ => true
   | true, t, n, x, P => (List.finRange n.toNat).all fun i =>
     if P i then (Opt.get x i).isSome else Opt.fillerOk t (Opt.get x i)
+
+/-- `ColB.ownedOk` through the kernels (`ColB.ownedOkK_ok`), `P` a boolean column: the rows where `P` and the null mask
+agree are bad (an owned null, an unowned value); at `general`, whose filler is a value, every null row. -/
+def ColB.ownedOkK : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → Arr .u1 n → Except String Unit
+  | false, _, _, _, _ => .ok ()
+  | true, t, n, x, P => do
+    let m ← Opt.nulMask x
+    if t = .general then m.noneK "owned: a null cell" else
+    (← colArr .eq n P.enc m.enc .u1).noneK "owned: a null cell owned, or a value cell not owned"
 
 /-- The cell clause of an `arr` or `fix F` side over the rows `P` owns: its bounds hold no unowned null and each owned
 cell `[lo, hi)` is a slice of the `m` payload rows. -/
@@ -155,6 +183,19 @@ def sumCellsOk {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
   | .opt _ x => (List.finRange n.toNat).all fun i => P i || (Opt.get x i).isNone
   | .gen _ tag x y => (List.finRange n.toNat).all (fun i => P i || !tag.get i) &&
     cx x (fun i => P i && !tag.get i) && cy y (fun i => P i && tag.get i)
+
+/-- `sumCellsOk` through the kernels (`sumCellsOkK_ok`), `P` a boolean column: no row is off `P` and a value
+(`¬(P ∨ null)`, one `.or` with the post step `.not`), or off `P` and tagged (`.lt`), and each summand passes on
+`P ∧ ¬tag` (`.gt`) and `P ∧ tag` (`.and`). -/
+def sumCellsOkK {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
+    (cx : {l : USize} → va l → Arr .u1 l → Except String Unit) (cy : {l : USize} → vb l → Arr .u1 l → Except String Unit)
+    (P : Arr .u1 n) : SV va vb n bd → Except String Unit
+  | .opt _ x => do
+    (← colArr .or n P.enc (← Opt.nulMask x).enc .u1 .i64 [] [(.not, 0)]).noneK "sum: a value in a row not owned"
+  | .gen _ tag x y => do
+    (← colArr .lt n P.enc tag.enc .u1).noneK "sum: a tagged row not owned"
+    cx x (← colArr .gt n P.enc tag.enc .u1)
+    cy y (← colArr .and n P.enc tag.enc .u1)
 
 mutual
 /-- `ValsB.WFOn` decided over the rows `P` owns (`ValsB.cellsOkOn_wf`): the cell clause of an `arr` or `fix F` side (of
