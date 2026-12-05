@@ -104,6 +104,10 @@ def kscanCols (op : Op) (s : QAtomicType) (n : USize) (es : List (USize × Enc))
       (es.drop fl.length).forM fun p => noNul "kscan" p.1 p.2
       pure (fl.map (fun p => foRNuls p.1 p.2) ++ ws.drop fl.length, [])
 
+/-- The rows of `a` that end a segment of the marks `g`: the last row, and each row before one that starts a segment. -/
+def endRows (g a : Array UInt64) : Array UInt64 :=
+  ((List.range a.size).filter fun i => i + 1 = a.size ∨ g[i + 1]?.getD 0 ≠ 0).toArray.map fun i => a[i]?.getD 0
+
 /-- **The scan primitive** (design §4, `raw_kscan`): the segmented prefix fold of `op` over the `n` rows of `es`, read
 at `s`. Each source is a count `nⱼ` of rows and a column (`kscanCols`: all `n` but in a stream). `seg`, read as booleans, marks the rows that start a segment (`none`: every row does); the first column of
 `es` is the seed a segment starts from and the others are folded into each row. So a map is every row a segment
@@ -124,14 +128,18 @@ The answer is `foR` at every `t`, the words encoded whole by `Coc.encode` at 8 b
 `t`'s width; at a boolean `t` each word is cut to its low bit first, a `foR` of `u1` being what `Enc.WF` admits there.
 Beside the answer it returns the **fold result**: the word of the row the fold visits last (row `n − 1`, row 0 under
 `rev`), cut to `t`'s width as `Enc.raw t` reads it back (`kscan_last`), and `none` at `n = 0`, where no row is visited.
+With `ends` the answer holds only each segment's last row (in fold order, `endRows`): one row for one segment, the
+segments' fold values for `seg`; the fold result is the same.
 An `Op.eval` error, a column short of its `nⱼ` raw words, an empty `es` or a `t` of no width is the `.error`, never a default. -/
 @[extern "qlean_k_scan"]
 def kscan (op : @& Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : @& Option Enc) (es : @& List (USize × Enc))
-    (pre post : @& List (Op × UInt64) := []) : Except String (Enc × Option UInt64) := do
+    (pre post : @& List (Op × UInt64) := []) (ends : Bool := false) : Except String (Enc × Option UInt64) := do
   if kscanRefuses op n es pre post then
     throw "kscan: the op is rdiv or rmod, or a chain step fails at some word (div, mod, or rdiv/rmod by 0)"
   let rv := fun a : Array UInt64 => if rev then a.reverse else a
   let g ← segAll n seg
+  -- `ends`: only the last row of each segment, in fold order (`kscan_ends`); the fold result is still the last row
+  let keep := fun a : Array UInt64 => if ends then endRows (rv g) a else a
   match ← kscanCols op s n es pre post with
   | ([], _) => .error "kscan: es is empty; its first column is the seed"
   | (seed :: xs, ns) =>
@@ -139,12 +147,12 @@ def kscan (op : @& Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : @& Op
     match t.width with
     | none => .error "kscan: the answer type has no fixed width"
     | some w =>
-      let ws := (rv out).map fun v => if t = .u1 then v % 2 else v
+      let ws := (rv (keep out)).map fun v => if t = .u1 then v % 2 else v
       -- the flags go through the fold as the seed's words do, a carried row keeping its flag
       -- and fold as the op orders null (`Op.nulFold`: `and`/`or`), `first` where the op has no order
       let nl ← (List.range n.toNat).foldlM (kscanRow (op.nulFold.elim .first (·.1)) (rv g) (rv (ns.headD #[]))
         ((ns.drop 1).map rv)) #[]
-      let nul := if ns.any (·.any (· != 0)) then nulMap (rv nl) else .empty
+      let nul := if ns.any (·.any (· != 0)) then nulMap (rv (keep nl)) else .empty
       -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
       let r := Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul
       -- `out` is in fold order, so its last word is the row visited last

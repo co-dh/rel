@@ -757,24 +757,33 @@ theorem kscan_null_chain {s t : QAtomicType} {n : USize} {a : Enc} {post : List 
   · rw [hr]; simpa [Array.getElem?_eq_getElem (show i < out₀.size by omega)] using hq
   · simp [Array.getElem?_eq_getElem (show i < out.size by omega)]
 
-/-- **`lastCount` reads the last word**: `x` where the last of the `K` words is `x < 2^63`, `0` at `K = 0`. -/
-theorem lastCount_eq {K : USize} {P : Enc} (hw : Enc.WF .i64 K P) (hN : hasNul P = false)
-    (hf : ∃ md pk, P = .foR md pk) {x : Nat} (hx : x < 2 ^ 63) (hl : 0 < K.toNat → (raw .i64 K P)[K.toNat - 1]?.getD 0 = x.toUInt64)
-    (h0 : K.toNat = 0 → x = 0) {v : Nat} (h : lastCount K P hw hN = .ok v) : v = x := by
-  unfold lastCount at h
-  split at h
-  · rename_i hk
-    obtain ⟨md, pk, rfl⟩ := hf
-    cases hr : (Arr.mk (Enc.foR md pk) hw hN).read ⟨K.toNat - 1, by omega⟩ with
-    | error s => rw [hr] at h; cases h
-    | ok w =>
-      rw [hr] at h; cases h
-      rw [Arr.read_sound _ _ hr, Arr.get_raw_foR (Arr.mk _ hw hN) rfl]
-      change ((raw .i64 K (Enc.foR md pk))[K.toNat - 1]?.getD 0).toInt64.toNatClampNeg = x
-      rw [hl hk, ← Int64.toNat_toInt,
-        toInt64_toInt (by rw [toNat_toUInt64 (by omega)]; omega), toNat_toUInt64 (by omega)]
-      simp
-  · cases h; exact (h0 (by omega)).symm
+/-- `colPrefixN`'s column is `colPrefix`'s. -/
+theorem colPrefixN_prefix {op : Op} {n : USize} {a P : Enc} {c : Nat} (h : colPrefixN op n a = .ok (P, c)) :
+    colPrefix op n a = .ok P := by
+  unfold colPrefixN at h; unfold colPrefix; simp only [bind, Except.bind] at h ⊢; split at h; · cases h
+  rename_i z hz
+  split at h; · cases h
+  rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h ⊢; exact h.1
+
+/-- **`colPrefixN`'s count is the last word** (`kscan_last`): `x` where the last of the `K` words is `x < 2^63`, `0` at
+`K = 0`. -/
+theorem colPrefixN_eq {op : Op} {K : USize} {a P : Enc} {c : Nat} (h : colPrefixN op K a = .ok (P, c))
+    (ho : op ≠ .first := by decide) (hn : op ≠ .null := by decide) (hF : op.nulFold = none ∨ hasNul a = false := by nulfree)
+    {x : Nat} (hx : x < 2 ^ 63) (hl : 0 < K.toNat → (raw .i64 K P)[K.toNat - 1]?.getD 0 = x.toUInt64)
+    (h0 : K.toNat = 0 → x = 0) : c = x := by
+  have hs := (colPrefix_raw (colPrefixN_prefix h) ho hn hF).2.1
+  unfold colPrefixN at h; simp only [bind, Except.bind] at h; split at h; · cases h
+  rename_i z hz
+  split at h; · cases h
+  rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+  have hk := kscan_last (show QAtomicType.i64.width = some 8 from rfl) (kscanStream_ne ho _ _ _) (colPrefix_hF hz hF) hr
+  simp only [Bool.false_eq_true, ↓reduceIte] at hk
+  rcases Nat.eq_zero_or_pos K.toNat with h0' | hk0
+  · have : r.2 = none := by rw [hk, h0', Nat.zero_sub]; exact Array.getElem?_eq_none (by omega)
+    rw [this, h0 h0']; simp [foldCount]
+  · rw [foldCount, hk, hl hk0, ← Int64.toNat_toInt,
+      toInt64_toInt (by rw [toNat_toUInt64 (by omega)]; omega), toNat_toUInt64 (by omega)]
+    simp
 
 /-- **`Arr.pos n` holds the positions**: row `c` is `c`. -/
 theorem Arr.pos_get {n : USize} {P : Arr .i64 n} (h : Arr.pos n = .ok P) (c : Fin n.toNat) :

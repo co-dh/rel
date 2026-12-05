@@ -261,8 +261,7 @@ theorem Tab.rollF_unfold {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} 
   rw [Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
   split at h; · cases h
-  rename_i P hP
-  obtain ⟨tot, hlast, h⟩ := Except.bind_eq_ok'.1 h
+  rename_i P tot hP
   split at h; · cases h
   rename_i htot
   rw [Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
@@ -272,17 +271,12 @@ theorem Tab.rollF_unfold {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} 
   obtain ⟨-, wc⟩ := Lang.PF.nX_spec S hc
   have hw : ∀ g < n.toNat, (Enc.raw .i64 n c)[g]?.getD 0 = (Lang.PF.cntAt S g).toUInt64 := fun g hg => by
     rw [wc ⟨g, hg⟩]; simp only [Lang.PF.cntAt, dif_pos hg]
-  have hPw := colPrefix_add_sum hP (Lang.PF.cntAt S) hw
-  have hPf : ∃ md pk, P = .foR md pk := by
-    unfold colPrefix at hP; simp only [bind, Except.bind] at hP; split at hP; · cases hP
-    split at hP; · cases hP
-    rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq] at hP; subst hP
-    exact kscan_foR hr
+  have hPw := colPrefix_add_sum (colPrefixN_prefix hP) (Lang.PF.cntAt S) hw
   have hK : n.toNat < 2 ^ 63 := by omega
   have hT : ((List.range n.toNat).map (Lang.PF.cntAt S)).sum = k.toNat := by
-    have := lastCount_eq (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2 hPf hs
-      (fun hk0 => by rw [hPw (n.toNat - 1) (by omega), Nat.sub_add_cancel hk0])
-      (fun hk0 => by rw [hk0]; rfl) hlast
+    have := colPrefixN_eq hP (hx := hs)
+      (hl := fun hk0 => by rw [hPw (n.toNat - 1) (by omega), Nat.sub_add_cancel hk0])
+      (h0 := fun hk0 => by rw [hk0]; rfl)
     omega
   have hn1 : (k + 1).toNat = k.toNat + (1 : USize).toNat := by
     rw [USize.toNat_add, USize.toNat_one]

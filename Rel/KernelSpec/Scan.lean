@@ -191,6 +191,45 @@ theorem kscanCols_lock {op : Op} {s : QAtomicType} {n : USize} {es : List (USize
         cases h
         exact ⟨hl, rfl, ws', by rw [← mapM_pairs hl]; exact hm, rfl⟩
 
+/-- **The answer's encoding reads back**: the words `O` of `m` rows, each cut to a boolean's low bit at `u1`, encoded
+whole at 8 bytes with no null (`kscan`'s last step), read at `t` of `w` bytes are `O` cut to `t`'s width. -/
+theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : USize) (O : Array UInt64)
+    (hOs : O.size = m.toNat) :
+    (Coc.encode (USize.ofNat32 8 (by decide)) ((O.map fun v => if t = .u1 then v % 2 else v).foldl
+      (init := .empty) fun acc w => Column.pushBits acc w 8)).raw t m =
+      O.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
+  -- every `foR` is read cut to `t`'s width, a boolean's being one bit
+  have hraw : ∀ M P : ByteArray, (Enc.foR M P : Enc).raw t m = (Array.range m.toNat).map fun i =>
+      UInt64.ofNat ((Column.foRBits M P (Column.blockStarts M) i).toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
+    intro M P
+    by_cases hb : t = .u1
+    · subst hb; simp [Enc.raw]
+    · rw [Verify.raw_foR t w ht hb]; simp [hb]
+  -- the words, encoded whole at 8 bytes, read back exactly (`foRBits_encode`), then cut to `t`'s width
+  have h8 : USize.ofNat32 8 (by decide) = (8 : Nat).toUSize := USize.toNat_inj.mp (by
+    rcases System.Platform.numBits_eq with h | h <;> simp [h])
+  generalize hW : O.map (fun v => if t = .u1 then v % 2 else v) = W
+  have hWs : W.size = m.toNat := by subst hW; simp [hOs]
+  generalize hX : W.foldl (init := ByteArray.empty) (fun acc w => Column.pushBits acc w 8) = X
+  obtain ⟨hxs, -, hxg⟩ := Verify.foldl_pushBits (fun v => v) 8 (by decide) W.toList ByteArray.empty
+  rw [Array.foldl_toList, hX] at hxs hxg
+  simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
+  simp only [Coc.encode]
+  rw [hraw]
+  apply Array.ext (by simp [hOs])
+  intro i h1 h2
+  have hi : i < W.size := by simpa [hWs] using h1
+  have hu : (Coc.keyAt 8 X i).toUInt64 = W[i] := by
+    have h1 : (Coc.keyAt 8 X i).toUInt64.toNat % 2 ^ (8 * 8) = (Column.bitsAt X (i * 8) 8).toNat :=
+      Verify.sext_bits 8 (by decide) (by decide) _ (Verify.bitsAt_lt _ _ _ (by decide))
+    rw [Nat.mod_eq_of_lt (UInt64.toNat_lt _), Nat.mul_comm, hxg i (by simpa using hi),
+      Verify.ofNat_toNat_mod64, Array.getElem_toList] at h1
+    exact UInt64.toNat_inj.mp h1
+  simp only [Array.getElem_map, Array.getElem_range, h8]
+  rw [Verify.foRBits_encode Column.lgEnc (by decide) 8 (by decide) (by decide) X i (by rw [hxs]; omega), hu]
+  subst hW
+  by_cases hb : t = .u1 <;> simp [hb]
+
 /-- **`raw_scan`** (design §4), at any segment marks and chains: an answer of `kscan` read back at its type `t` of `w`
 bytes is the word sequence `out` of one word a row, each cut to `t`'s width (a boolean's to its low bit). `out` is
 `chain post` of `out₀`, whose row `i` is `op` folded over the columns after the first at row `i` (each word through
@@ -251,41 +290,9 @@ theorem raw_kscanChain (op : Op) (rev : Bool) (s t : QAtomicType) (w : Nat) (ht 
       have hp1 := hl p (by simp)
       by_cases hn0 : op = .null <;> simp [hn0, hp1] at hcs ⊢ <;> exact hcs
   replace hos : out.size = n.toNat := hps.trans hos
-  -- every `foR` is read cut to `t`'s width, a boolean's being one bit
-  have hraw : ∀ M P : ByteArray, (Enc.foR M P : Enc).raw t n = (Array.range n.toNat).map fun i =>
-      UInt64.ofNat ((Column.foRBits M P (Column.blockStarts M) i).toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
-    intro M P
-    by_cases hb : t = .u1
-    · subst hb; simp [Enc.raw]
-    · rw [Verify.raw_foR t w ht hb]; simp [hb]
-  -- the words, encoded whole at 8 bytes, read back exactly (`foRBits_encode`), then cut to `t`'s width
-  have h8 : USize.ofNat32 8 (by decide) = (8 : Nat).toUSize := USize.toNat_inj.mp (by
-    rcases System.Platform.numBits_eq with h | h <;> simp [h])
-  generalize hO : (if rev then out.reverse else out) = O
-  have hOs : O.size = n.toNat := by subst hO; split <;> simp [hos]
-  generalize hW : O.map (fun v => if t = .u1 then v % 2 else v) = W
-  have hWs : W.size = n.toNat := by subst hW; simp [hOs]
-  generalize hX : W.foldl (init := ByteArray.empty) (fun acc w => Column.pushBits acc w 8) = X
-  obtain ⟨hxs, -, hxg⟩ := Verify.foldl_pushBits (fun v => v) 8 (by decide) W.toList ByteArray.empty
-  rw [Array.foldl_toList, hX] at hxs hxg
-  simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
-  simp only [Coc.encode]
-  rw [hraw]
-  apply Array.ext (by simp [hOs])
-  intro i h1 h2
-  have hi : i < W.size := by simpa [hWs] using h1
-  have hu : (Coc.keyAt 8 X i).toUInt64 = W[i] := by
-    have h1 : (Coc.keyAt 8 X i).toUInt64.toNat % 2 ^ (8 * 8) = (Column.bitsAt X (i * 8) 8).toNat :=
-      Verify.sext_bits 8 (by decide) (by decide) _ (Verify.bitsAt_lt _ _ _ (by decide))
-    rw [Nat.mod_eq_of_lt (UInt64.toNat_lt _), Nat.mul_comm, hxg i (by simpa using hi),
-      Verify.ofNat_toNat_mod64, Array.getElem_toList] at h1
-    exact UInt64.toNat_inj.mp h1
-  simp only [Array.getElem_map, Array.getElem_range, h8,
-    show (([] : List (Array UInt64)).any fun x => x.any fun x : UInt64 => x != 0) = false by simp, Bool.false_eq_true,
-    if_false]
-  rw [Verify.foRBits_encode Column.lgEnc (by decide) 8 (by decide) (by decide) X i (by rw [hxs]; omega), hu]
-  subst hW
-  by_cases hb : t = .u1 <;> simp [hb]
+  simp only [show (([] : List (Array UInt64)).any fun x => x.any fun x : UInt64 => x != 0) = false by simp,
+    Bool.false_eq_true, if_false]
+  exact raw_encWords t w ht n _ (by split <;> simp [hos])
 
 /-- **`raw_scan` at a column of segment marks and no chain** (`raw_kscanChain`): every column, `seg` included, held `n`
 raw words, and they are the columns the fold reads. -/
@@ -382,6 +389,87 @@ theorem kscan_last {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat} (ht : t.
   rcases Nat.eq_zero_or_pos out.size with h0 | h0
   · cases rev <;> simp [h0]
   · cases rev <;> simp [hos, show 0 < n.toNat by omega] <;> exact ⟨_, Array.getElem?_eq_getElem (by omega), rfl⟩
+
+theorem endRows_map (g a : Array UInt64) (f : UInt64 → UInt64) : endRows g (a.map f) = (endRows g a).map f := by
+  unfold endRows
+  rw [Array.size_map]
+  apply Array.ext (by simp)
+  intro i h1 h2
+  simp only [Array.getElem_map, List.getElem_toArray]
+  have hm := List.mem_filter.1 (List.getElem_mem (by simpa using h2) : _ ∈ _)
+  simp only [List.mem_range] at hm
+  simp [Array.getElem?_eq_getElem hm.1]
+
+theorem endRows_size_le (g a : Array UInt64) : (endRows g a).size ≤ a.size := by
+  unfold endRows
+  simpa using (List.length_filter_le _ (List.range a.size))
+
+/-- **`ends` keeps the last row of each segment**: the answer of `kscan` with `ends` is the answer without it reduced to
+the rows `endRows` keeps (in fold order: reversed under `rev`) over the segment marks `g`, and the fold result is the
+same. -/
+theorem kscan_ends {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat} (ht : t.width = some w) {n : USize}
+    {seg : Option Enc} {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {r r' : Enc × Option UInt64}
+    (hs : kscanStream op es pre post = false) (hF : op.nulFold = none ∨ ∀ p ∈ es, hasNul p.2 = false)
+    (h : kscan op rev s t n seg es pre post = .ok r) (he : kscan op rev s t n seg es pre post true = .ok r') :
+    r'.2 = r.2 ∧ ∃ g, segAll n seg = .ok g ∧ ∃ m : USize,
+      m.toNat = (endRows (if rev then g.reverse else g) (if rev then (r.1.raw t n).reverse else r.1.raw t n)).size ∧
+      r'.1.raw t m = if rev then (endRows (if rev then g.reverse else g)
+        (if rev then (r.1.raw t n).reverse else r.1.raw t n)).reverse else
+        endRows (if rev then g.reverse else g) (if rev then (r.1.raw t n).reverse else r.1.raw t n) := by
+  obtain ⟨e, v⟩ := r
+  obtain ⟨e', v'⟩ := r'
+  dsimp only
+  unfold kscan at h he
+  by_cases hd : kscanRefuses op n es pre post = true
+  · simp only [hd, ↓reduceIte] at h; simp [bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+  simp only [hd, Bool.false_eq_true, if_false, bind, Except.bind, pure, Except.pure] at h he
+  split at h; · cases h
+  rename_i g hg
+  simp only [hg] at he
+  split at h; · cases h
+  rename_i cs hc
+  simp only [hc] at he
+  split at h; · cases h
+  rename_i c cs' ns
+  obtain ⟨hl, hns, ws', hm, hcs⟩ := kscanCols_lock hs hF hc
+  simp only at he
+  split at h; · cases h
+  rename_i out₀ hf
+  simp only [hf] at he
+  split at h; · cases h
+  rename_i out hp
+  simp only [hp] at he
+  split at h; · cases h
+  rename_i w' hw
+  rw [ht] at hw; cases hw
+  simp only [ht] at he
+  split at h; · cases h
+  rename_i nl hnl
+  simp only [hnl] at he
+  obtain ⟨hos, -⟩ := foldlM_kscanRow _ _ _ _ _ _ hf
+  have hps := (chainAll_ok hp).1
+  subst hns
+  simp only [if_true] at he
+  cases h; cases he
+  simp only [show (([] : List (Array UInt64)).any fun x => x.any fun x : UInt64 => x != 0) = false by simp,
+    Bool.false_eq_true, if_false]
+  have hsz : (if rev then out.reverse else out).size = n.toNat := by split <;> simp [hps, hos]
+  rw [raw_encWords t w ht n _ hsz]
+  refine ⟨trivial, g, hg, ?_⟩
+  have key : (if rev then ((if rev then out.reverse else out).map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))).reverse
+      else (if rev then out.reverse else out).map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))) =
+      out.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
+    cases rev <;> simp [Array.map_reverse]
+  rw [key, endRows_map]
+  obtain ⟨m, hm⟩ : ∃ m : USize, m.toNat = (endRows (if rev then g.reverse else g) out).size :=
+    ⟨USize.ofNat _, USize.toNat_ofNat_of_lt (by
+      have := endRows_size_le (if rev then g.reverse else g) out
+      have := n.toNat_lt_size; omega)⟩
+  refine ⟨m, by simpa using hm, ?_⟩
+  have hO : (if rev then (endRows (if rev then g.reverse else g) out).reverse
+      else endRows (if rev then g.reverse else g) out).size = m.toNat := by cases rev <;> simpa using hm.symm
+  rw [raw_encWords t w ht m _ hO]
+  cases rev <;> simp [Array.map_reverse]
 
 end Rel.Kernel
 

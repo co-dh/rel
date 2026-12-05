@@ -508,8 +508,7 @@ theorem expand_groups {K M : USize} {o sc pm : Enc} (hsc : kscatter .max K o .po
 /-- **EXPAND's offsets hold no null**: `u` is a `colMap .sub` (`colMap_closed`). -/
 theorem expand_plain {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G, u)) : hasNul u = false := by
   unfold expand at h; split at h; · cases h
-  obtain ⟨_, -, h⟩ := Except.bind_eq_ok'.1 h
-  dsimp only at h; split at h; · cases h
+  split at h; · cases h
   simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
@@ -532,16 +531,9 @@ theorem expand_spec {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G, u))
         (raw .i64 T u)[t]?.getD 0 = (t - ((List.range g).map wN).sum).toUInt64 := by
   unfold expand at h
   split at h; · cases h
-  rename_i P hP
-  obtain ⟨Tn, hT, h⟩ := Except.bind_eq_ok'.1 h
-  dsimp only at h
+  rename_i P Tn hP
   split at h; · cases h
   rename_i hTU
-  have hPf : ∃ md pk, P = .foR md pk := by
-    unfold colPrefix at hP; simp only [bind, Except.bind] at hP; split at hP; · cases hP
-    split at hP; · cases hP
-    rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq] at hP; subst hP
-    exact kscan_foR hr
   simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨o, ho, h⟩ := h
@@ -552,14 +544,14 @@ theorem expand_spec {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G, u))
   rw [Except.bind_eq_ok'] at h; obtain ⟨u', hu, h⟩ := h
   simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl, rfl⟩ := h
-  have hPw := colPrefix_add_sum hP wN hw
+  have hPw := colPrefix_add_sum (colPrefixN_prefix hP) wN hw
   have hSwm : ∀ g g', g < g' → ((List.range g).map wN).sum + wN g ≤ ((List.range g').map wN).sum :=
     fun g g' hg => by rw [← sum_range_succ']; exact sum_range_mono wN hg
   have hSwk : ∀ g ≤ K.toNat, ((List.range g).map wN).sum ≤ ((List.range K.toNat).map wN).sum :=
     fun g hg => sum_range_mono wN hg
-  have hTn : Tn = ((List.range K.toNat).map wN).sum := lastCount_eq _ ((colPrefix_closed hP).2.2) hPf hs
-    (fun hk0 => by rw [hPw (K.toNat - 1) (by omega), Nat.sub_add_cancel hk0])
-    (fun hk0 => by rw [hk0]; rfl) hT
+  have hTn : Tn = ((List.range K.toNat).map wN).sum := colPrefixN_eq hP (hx := hs)
+    (hl := fun hk0 => by rw [hPw (K.toNat - 1) (by omega), Nat.sub_add_cancel hk0])
+    (h0 := fun hk0 => by rw [hk0]; rfl)
   have how : ∀ g < K.toNat, (raw .i64 K o)[g]?.getD 0 = ((List.range g).map wN).sum.toUInt64 := fun g hg => by
     have e := (colMap_raw ho).2.2.2 g hg
     rw [hPw g hg, hw g hg, sum_range_succ'] at e; simp only [Op.eval, Except.ok.injEq] at e
@@ -928,28 +920,21 @@ theorem Tab.compCuts_none {A B C : Obj} {R : Tab A B} {S : Tab B C}
   have hNU := N.toNat_lt_size
   dsimp only [Tab.compExpand] at hc; simp only [bind] at hc
   rw [Except.bind_eq_ok'] at hc; obtain ⟨⟨T', Gc, u⟩, hex, -⟩ := hc
-  obtain ⟨P, hPok, Tn, hT⟩ : ∃ (P : Enc) (hPok : colPrefix .add k.toUSize w = .ok P) (Tn : Nat),
-      lastCount k.toUSize P (colPrefix_closed hPok).2.1 (colPrefix_closed hPok).2.2 = .ok Tn := by
+  obtain ⟨P, Tn, hT⟩ : ∃ (P : Enc) (Tn : Nat), colPrefixN .add k.toUSize w = .ok (P, Tn) := by
     unfold expand at hex; split at hex; · cases hex
-    rename_i P hP
-    obtain ⟨Tn, hT, -⟩ := Except.bind_eq_ok'.1 hex
-    exact ⟨P, hP, Tn, hT⟩
+    rename_i P Tn hP
+    exact ⟨P, Tn, hP⟩
   ------------------------------------------------------------------ the last prefix word is the sum
-  have hPf : ∃ md pk, P = .foR md pk := by
-    unfold colPrefix at hPok; simp only [bind, Except.bind] at hPok; split at hPok; · cases hPok
-    split at hPok; · cases hPok
-    rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq] at hPok; subst hPok
-    exact kscan_foR hr
-  have hPw := colPrefix_add_sum hPok wN (fun G hG => hww G (by omega))
+  have hPw := colPrefix_add_sum (colPrefixN_prefix hT) wN (fun G hG => hww G (by omega))
   have hs : ((List.range k.toUSize.toNat).map wN).sum < 2 ^ 63 := by rw [hK]; omega
-  have hlc := lastCount_eq (colPrefix_closed hPok).2.1 ((colPrefix_closed hPok).2.2) hPf hs
-    (fun hk0 => by rw [hPw (k.toUSize.toNat - 1) (by omega), Nat.sub_add_cancel hk0])
-    (fun hk0 => by rw [hk0]; rfl) hT
+  have hlc := colPrefixN_eq hT (hx := hs)
+    (hl := fun hk0 => by rw [hPw (k.toUSize.toNat - 1) (by omega), Nat.sub_add_cancel hk0])
+    (h0 := fun hk0 => by rw [hk0]; rfl)
   simp only [Tab.compCuts]
   split
-  · rename_i s hs'; rw [hPok] at hs'; cases hs'
-  · rename_i P' hP'; rw [hPok] at hP'; cases hP'
-    simp only [hT, bind, Except.bind]
+  · rename_i s hs'; rw [hT] at hs'; cases hs'
+  · rename_i P' cnt hP'; rw [hT] at hP'; cases hP'
+    simp only [bind, Except.bind]
     rw [if_pos (by rw [hlc, hK]; omega)]; rfl
 
 /-- A step that keeps `P` keeps it through `List.foldlM`. -/

@@ -161,10 +161,9 @@ def Tab.rollF {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} (S : Lang.P
     Except String (Vals (F.app fun _ => B) n) := do
   if 2 ^ 63 ≤ n.toNat + k.toNat + 1 then throw s!"rollF: {n} rows and {k} children past 2^63"
   let c ← Lang.PF.nX S
-  match hP : colPrefix .add n c with
+  match hP : colPrefixN .add n c with
   | .error e => throw e
-  | .ok P =>
-    let tot ← lastCount n P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2
+  | .ok (P, tot) =>
     if tot ≠ k.toNat then throw s!"rollF: the shapes have {tot} X places, {k} children given"
     let Bt ← ValsB.concat (k + 1) (Vals.lift C) (← Vals.zeros B 1)
     Lang.PF.rollGo C Bt F (← colMap .sub n P c) S

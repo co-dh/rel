@@ -19,6 +19,21 @@ def colPrefix (op : Op) (n : USize) (a : Enc) : Except String Enc := do
   let r ← kscan op false .i64 .i64 n z [(n, z), (n, a)]
   pure r.1
 
+/-- The count a fold result `v` (`kscan`'s second component) reads as: its word as a signed count, `0` at `n = 0`. -/
+def foldCount (v : Option UInt64) : Nat := (v.getD 0).toInt64.toNatClampNeg
+
+/-- `colPrefix` and its last word as a count, from the one `kscan`'s fold result. -/
+def colPrefixN (op : Op) (n : USize) (a : Enc) : Except String (Enc × Nat) := do
+  let z ← colConst n 0
+  let r ← kscan op false .i64 .i64 n z [(n, z), (n, a)]
+  pure (r.1, foldCount r.2)
+
+/-- The last word of `colPrefix op n a` as a count, where the column itself is not read again: `kscan` with `ends`, so
+no `n`-row column is written. -/
+def colTotal (op : Op) (n : USize) (a : Enc) : Except String Nat := do
+  let z ← colConst n 0
+  pure (foldCount (← kscan op false .i64 .i64 n z [(n, z), (n, a)] [] [] true).2)
+
 /-- The `n` words `i + s`: one `kscan` of the positions with `s` added by its post chain, not `colMap .add` of a
 `colConst n s`, which costs a `kscatter` more (`colMap_const_eq`). -/
 def shiftCol (n : USize) (s : UInt64) : Except String Enc := colMap .first n .pos .pos .i64 .i64 [] [(.add, s)]
@@ -284,18 +299,21 @@ theorem colPrefix_closed {op : Op} {n : USize} {a o : Enc} (h : colPrefix op n a
   have hF' := colPrefix_hF hz hF
   exact kscan_lock_closed (kscanStream_ne ho _ _ _) hF' hr
 
-/-- The last of the `n` words of the `i64` column `e`, or `0` at `n = 0`, read as a count (`Arr.read`, one element). -/
-def lastCount (n : USize) (e : Enc) (h : Enc.WF .i64 n e) (hN : hasNul e = false) : Except String Nat :=
-  if hn : 0 < n.toNat then Int64.toNatClampNeg <$> (Arr.mk e h hN).read ⟨n.toNat - 1, by omega⟩ else pure 0
+/-- `colPrefixN`'s column is `colPrefix`'s, a column every kernel reads and holding no null. -/
+theorem colPrefixN_closed {op : Op} {n : USize} {a o : Enc} {c : Nat} (h : colPrefixN op n a = .ok (o, c))
+    (ho : op ≠ .first := by decide) (hF : op.nulFold = none ∨ hasNul a = false := by nulfree) :
+    Kernel.Enc.Valid n o ∧ Enc.WF .i64 n o ∧ hasNul o = false := by
+  unfold colPrefixN at h; simp only [bind, Except.bind] at h; split at h; · cases h
+  rename_i z hz
+  split at h; · cases h
+  rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+  exact kscan_lock_closed (kscanStream_ne ho _ _ _) (colPrefix_hF hz hF) hr
 
-/-- The count of the `n` rows `tag` gives to the summand `s`: `tag`'s words (`.not` of them at `s = false`), their running sum
-(`colPrefix .add`), the last word (`lastCount`); past `2^63` rows, which a signed count cannot reach, the error. -/
+/-- The count of the `n` rows `tag` gives to the summand `s`: `tag`'s words (`.not` of them at `s = false`), their running sum's
+last word (`colTotal .add`); past `2^63` rows, which a signed count cannot reach, the error. -/
 def tagCount (n : USize) (s : Bool) (tag : Arr .u1 n) : Except String Nat :=
   if 2 ^ 63 ≤ n.toNat then .error s!"count: {n} rows, past an Int64 count" else do
-    let p := (← kscan .first false .i64 .i64 n none [(n, tag.enc)] [] (if s then [] else [(.not, 0)])).1
-    match h : colPrefix .add n p with
-    | .ok P => lastCount n P (colPrefix_closed h).2.1 (colPrefix_closed h).2.2
-    | .error e => .error e
+    colTotal .add n (← kscan .first false .i64 .i64 n none [(n, tag.enc)] [] (if s then [] else [(.not, 0)])).1
 
 /-- The positions `0 … n-1`, a `foR` column (`shiftCol n 0`). -/
 def Arr.pos (n : USize) : Except String (Arr .i64 n) :=

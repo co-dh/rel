@@ -78,9 +78,9 @@ group's (`kscatter .last` of `g` through `p`, then `kgather`). `nb` is the count
 def compCuts (bound : Nat) (n : USize) :
     USize × Enc × Enc × Enc × USize × Enc × Enc × Enc → Except String (Option (Nat × Arr .i64 n))
   | (N, p, g, _, K, _, _, w) =>
-    match hP : colPrefix .add K w with
+    match hP : colPrefixN .add K w with
     | .error s => throw s
-    | .ok P => do if (← lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2) ≤ bound then pure none else do
+    | .ok (P, cnt) => do if cnt ≤ bound then pure none else do
       -- each constant operand a post step (`colMap_const_eq`): `max (x - 1) 0` as `[(.add, 0 - 1), (.max, 0)]`, then
       -- `/ max bound 1` as `(.rdiv, max bound 1)`
       let dec : List (Op × UInt64) := [(.add, 0 - 1), (.max, 0)]
@@ -90,12 +90,11 @@ def compCuts (bound : Nat) (n : USize) :
       let pw ← kgather K prev K win
       let pb ← kgather K prev K big
       let cut ← colMap .or K (← colMap .ne K win pw) (← colMap .or K big pb)
-      match hI : colPrefix .add K (← colMap .and K cut (← colMap .first K .pos .pos .i64 .i64 [] [(.lt, 0)])) with
+      match hI : colPrefixN .add K (← colMap .and K cut (← colMap .first K .pos .pos .i64 .i64 [] [(.lt, 0)])) with
       | .error s => throw s
-      | .ok I =>
+      | .ok (I, nb) =>
         let rowG ← kgather n .pos N (← kscatter .last N p g N 0)
-        pure (some ((← lastCount K I (colPrefix_closed hI).2.1 (colPrefix_closed hI).2.2) + 1,
-          ← Arr.gather n rowG (Arr.mk I (colPrefix_closed hI).2.1 (colPrefix_closed hI).2.2)))
+        pure (some (nb + 1, ← Arr.gather n rowG (Arr.mk I (colPrefixN_closed hI).2.1 (colPrefixN_closed hI).2.2)))
 
 /-- Block `j` of `R ≫ S`: the rows of `R` whose block word in `c` is `j` (`keep`), composed with `S` by `compOne`. -/
 def compBlock (R : Tab A B) (S : Tab B C) (c : Enc) (j : Nat) : Except String (Tab A C) := do
@@ -113,9 +112,7 @@ def compBlocks (R : Tab A B) (S : Tab B C) (nb : Nat) (bid : Arr .i64 R.n) : Exc
 
 /-- The output rows of `compGroups`' answer before `canon`: the last word of the prefix sum of `w` (`compCuts`' `P`). -/
 def compRows : USize × Enc × Enc × Enc × USize × Enc × Enc × Enc → Except String Nat
-  | (_, _, _, _, K, _, _, w) => match hP : colPrefix .add K w with
-    | .error s => throw s
-    | .ok P => lastCount K P (colPrefix_closed hP).2.1 (colPrefix_closed hP).2.2
+  | (_, _, _, _, K, _, _, w) => colTotal .add K w
 
 /-- `R ≫ S` from `compGroups`' answer `x`: `compExpand` where the expansion is within `bound`, else `compBlocks` over
 `compCuts`' blocks. -/
