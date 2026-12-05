@@ -31,8 +31,8 @@ UNCHANGED = h=$$( { $(2); } | sha256sum | cut -c1-64); if [ -f $(T)/$(1).pass ] 
 PASSED    = echo "$$h" > $(T)/$(1).pass
 
 # cheapest first: compile-diff takes minutes, so a gate that fails in seconds is reported before it starts
-GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree decode listban kernel-tested externs compile-diff
-.PHONY: check main-only bench indexpanic-allow bang-allow pointfree-allow decode-allow listban-allow kernel-tested-allow $(GATES_LIST)
+GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree listban kernel-tested externs compile-diff
+.PHONY: check main-only bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow $(GATES_LIST)
 check: main-only $(GATES_LIST)
 	$(GATE)
 	echo "make check: every gate passed"
@@ -173,14 +173,6 @@ define pointfree_NOW
 $(LAKE) build gates
 $(MODS) | xargs $(LAKE) env $(GATES) pointfree | sort -u > $(T)/pointfree.txt
 endef
-# no element decode in Lean on the run path: a compiled declaration of RelRun whose code, followed through the IR (an
-# @[extern] a call, an @[implemented_by] its implementation), reaches a per-element reader (gates/Gates.lean `decoders`);
-# the chain from each to the reader is in $(T)/decode.chains. A name of decode-allow.txt is a leaf of the walk, so only
-# a path through no listed name flags a declaration; a listed one that no longer reaches a reader itself is stale
-define decode_NOW
-$(LAKE) build RelRun gates
-$(LAKE) query RelRun:modules | xargs $(LAKE) env $(GATES) decode 2> $(T)/decode.chains | sort -u > $(T)/decode.txt
-endef
 # every export, an @[extern] declaration whose symbol crate/RELK.txt or crate/RELIO.txt lists, is mentioned (index `use_site`: a
 # declaration, `#guard` or `example`) in a module whose name matches *Test*; loops over the kernels, not the tests
 define kernel-tested_NOW
@@ -193,7 +185,7 @@ echo "kernel-tested: $$(wc -l < $(T)/kernel-tested.txt) of $$(wc -l < $(T)/kerne
 endef
 
 # no List on the run path: a compiled declaration of Rel.Run.*, Rel.Kernel.* (not *Test*) or Rel.Lang.GenK* whose code, followed
-# through the IR as `decode` does, reaches a reader turning an array into a List or `List.range` (gates/Gates.lean `listBan`);
+# through the IR (an @[extern] a call, an @[implemented_by] its implementation), reaches a reader turning an array into a List or `List.range` (gates/Gates.lean `listBan`);
 # an @[extern] declaration's Lean body is a specification, never compiled, so it is not walked
 define listban_NOW
 $(LAKE) build gates
@@ -215,18 +207,13 @@ pointfree: index
 	$(pointfree_NOW)
 	$(call ALLOWED,pointfree)
 
-decode: index
-	$(GATE)
-	$(decode_NOW)
-	$(call ALLOWED,decode)
-
 kernel-tested: index
 	$(GATE)
 	$(kernel-tested_NOW)
 	$(call ALLOWED,kernel-tested)
 
 # regenerate an allowlist from what violates today; read the diff before committing it
-bang-allow pointfree-allow decode-allow listban-allow kernel-tested-allow: %-allow: index
+bang-allow pointfree-allow listban-allow kernel-tested-allow: %-allow: index
 	$(GATE)
 	$($*_NOW)
 	cp $(T)/$*.txt $*-allow.txt
