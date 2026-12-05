@@ -179,17 +179,17 @@ def Lang.PF.liftRow : {c : Bool} → (F : Lang.PF Obj c) → Lang.PF.Cols false 
   | _, .prod f g _, x => (Lang.PF.liftRow f x.1, Lang.PF.liftRow g x.2)
 end
 
-/-- A summand column whose rows are all owned (`inl°`, `inr°` after the gather), as an `Arr` per atom: `Arr.of` refuses a
-column holding a null, which no owned row is; `what` names the producer. -/
+/-- A summand column whose rows are all owned (`inl°`, `inr°` after the gather), as an `Arr` per atom: `Opt.toArr`
+refuses a column holding a null, which no owned row is; `what` names the producer. -/
 def Vals.unlift (what : String) : {A : Obj} → {n : USize} → ValsB true A n → Except String (Vals A n)
-  | .atom t, n, x => Arr.of t n (Opt.enc x) what
+  | .atom _, _, x => Opt.toArr x what
   | .prod _ _, _, x => do pure (← Vals.unlift what x.1, ← Vals.unlift what x.2)
-  | .arr _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
-  | .set _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
-  | .nonEmpty _, n, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, f⟩
+  | .arr _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.toArr lo what, ← Opt.toArr hi what, f⟩
+  | .set _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.toArr lo what, ← Opt.toArr hi what, f⟩
+  | .nonEmpty _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.toArr lo what, ← Opt.toArr hi what, f⟩
   | .sum _ _, _, x => pure x
   | .one, _, _ => pure ()
-  | .fix _, n, ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← Arr.of .i64 n (Opt.enc lo) what, ← Arr.of .i64 n (Opt.enc hi) what, d, f⟩
+  | .fix _, _, ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← Opt.toArr lo what, ← Opt.toArr hi what, d, f⟩
 
 /-- The index columns of CROSS: `T = n · m` rows, `iR = pos / m`, `iS = pos % m` (`colMap` of the positions and
 the post steps `(.rdiv, m)`, `(.rmod, m)`). `.rdiv`, `.rmod` read their words signed, so `n · m + m` stays below
@@ -293,8 +293,8 @@ def inlConv {n : USize} (X : Vals (.sum A B) n) : Except String (Tab (.sum A B) 
 
 /-- **`inr°` on a band column `x`** (`1 + t`, a null row the all-ones residual): `X ≫ inr°` keeps the rows that are no
 null, each beside its value. The null test is a scan comparing with the residual (`kscan .null`, then `not`), `whereCol`
-numbers the kept rows, and the key `X` and the value `x` are gathered there; `Arr.of` refuses a null, which none of the
-kept rows is. Canonical, as the dense `inrConv`: a domain read in any order or with repeats gives one table. -/
+numbers the kept rows, and the key `X` and the value `x` are gathered there; `Opt.toArr` refuses a null, which none of
+the kept rows is. Canonical, as the dense `inrConv`: a domain read in any order or with repeats gives one table. -/
 def inrConvBand {a b : Obj} {t : QAtomicType} {n : USize} (h : Obj.band a b = some t) (x : Opt t n) :
     Except String (Tab (.sum a b) b) := by
   -- two `Eq` casts, not one `And.rec`: a `rfl` cast reduces, so a proof about a band column unfolds this to the body
@@ -302,7 +302,7 @@ def inrConvBand {a b : Obj} {t : QAtomicType} {n : USize} (h : Obj.band a b = so
   obtain rfl := (Obj.band_some h).2
   exact do
     let (m, sel) ← whereCol n (← kscan .null false t .u1 n none [(n, x.enc)] [] [(.not, 0)]).1
-    canon ⟨m, ← ValsB.gather m sel (ValsB.ofOpt h x), ← Arr.of t m (← Opt.gather m sel x).enc "inr°"⟩
+    canon ⟨m, ← ValsB.gather m sel (ValsB.ofOpt h x), ← (← Opt.gather m sel x).toArr "inr°"⟩
 
 /-- **`inr°` on the sum values `X`**, `idU X ≫ inr°`: the mirror of `inlConv`, the rows of tag `1`. -/
 def inrConv {n : USize} (X : Vals (.sum A B) n) : Except String (Tab (.sum A B) B) := do
