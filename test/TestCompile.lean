@@ -45,11 +45,12 @@ partial def fresh {A B : Obj} (t : Tm A B) : Nat :=
     one holds it inline once per use, and `Tm.code` would run it again at each. `GenK.memo` of a closed term is
     `.tab` of its table in every context, so the result is the same. A call's body is not entered (`Tm.mapM`):
     `Code.args` rebinds the variables there. -/
-partial def reuse (prev : List (Nat × Res)) {A B : Obj} (t : Tm A B) : Tm A B :=
-  match prev.findSome? fun (k, ⟨C, D, u⟩) =>
-      if C == A && D == B && (Tm.diffAt id (fun _ => "") [] ⟨A, B, t⟩ ⟨C, D, u⟩).isNone then some k else none with
-  | some k => .var k
-  | none => Id.run (t.mapM fun c => pure (reuse prev c))
+partial def reuse (prev : List (Nat × Res)) {A B : Obj} (t : Tm A B) : Except String (Tm A B) := do
+  match ← prev.findSomeM? fun (k, ⟨C, D, u⟩) => do
+      if C == A && D == B && (← Tm.diffAt id (fun _ => "") [] ⟨A, B, t⟩ ⟨C, D, u⟩).isNone then pure (some k)
+      else pure none with
+  | some k => pure (.var k)
+  | none => t.mapM fun c => reuse prev c
 
 /-- `t` with each numbered part read as slot `f k` of another numbering, `k` its own (`Tm.numberKey` at `f = id`):
     a call's body is entered, as `Tm.number` numbers it. -/
@@ -121,8 +122,14 @@ run_cmd do
     for h : k in [0:ts.size] do
       let ⟨A, B, u⟩ := ts[k]
       let key := renumber (fun i => (slots[i]?.join).getD gt.size) u
-      match gt.findIdx? fun ⟨C, D, v⟩ => C == A && D == B &&
-          (Tm.diffAt id (fun _ => "") [] ⟨A, B, key⟩ ⟨C, D, v.numberKey⟩).isNone with
+      let found : Except String (Option Nat) := (List.range gt.size).findM? fun j => do
+        let some ⟨C, D, v⟩ := gt[j]? | pure false
+        if C == A && D == B then pure (← Tm.diffAt id (fun _ => "") [] ⟨A, B, key⟩ ⟨C, D, v.numberKey⟩).isNone
+        else pure false
+      let found ← match found with
+        | .ok j => pure j
+        | .error e => throwError "TestCompile: comparing a part of `{n}` with its generated slots: {e}"
+      match found with
       | some j =>
         let some x := η1.sh[j]? | throwError "TestCompile: `{n ++ `shares}` has {η1.sh.length} slots, not {gt.size}"
         slots := slots.push (some j); sh := sh ++ [x]
@@ -148,7 +155,7 @@ run_cmd do
         if s != "ok" then open' := open' ++ [nm]
         if !t.hasCode then none' := none' ++ [(nm, (noCode ctors t).eraseDups)] else
           let t0 ← IO.monoMsNow
-          let g ← IO.lazyPure fun _ => (Tm.code η (reuse prev t)).runE {}
+          let g ← IO.lazyPure fun _ => reuse prev t >>= fun t' => (Tm.code η t').runE {}
           let r := result g
           let ms := (← IO.monoMsNow) - t0
           if let .ok T := g then
@@ -204,6 +211,11 @@ run_cmd do
     | throwError "TestCompile: re-reading {n} without certificates"
   let .ok (ds', _, _, _, _, fs', _) ← liftTermElabM (Expand.reread n)
     | throwError "TestCompile: re-reading {n}"
-  unless ds.length == ds'.length && (ds.zip ds').all (fun ((x, r), (y, r')) => x == y && (Tm.diffAt id (fun _ => "") [] r r').isNone) && fs.map (·.key) == fs'.map (·.key) do
+  let same : Except String Bool := (ds.zip ds').allM fun ((x, r), (y, r')) => do
+    pure (x == y && (← Tm.diffAt id (fun _ => "") [] r r').isNone)
+  let same ← match same with
+    | .ok b => pure b
+    | .error e => throwError "TestCompile: comparing the two reads of {n}: {e}"
+  unless ds.length == ds'.length && same && fs.map (·.key) == fs'.map (·.key) do
     throwError "TestCompile: the read of {n} without certificates differs from the full read"
 end Rel.Lang.TestCompile
