@@ -48,8 +48,8 @@ theorem Opt.get_ofArr {t : QAtomicType} {n : USize} (x : Arr t n) (i : Fin n.toN
     (Opt.ofArr x).get i = some (x.get i) := by
   have hn : (Opt.ofArr x).isNul i = false := (Opt.isNul_eq_false _ i).2 (foRNuls_plain x.wf x.plain i.2)
   by_cases hg : t = .general
-  · subst hg; have hn' : (Opt.ofArr x).isNulWith #[] i = false := hn
-    simp only [Opt.get, Opt.getWith, hn', Bool.false_eq_true, if_false]
+  · subst hg
+    simp only [Opt.get, hn, Bool.false_eq_true, if_false]
   · rw [Opt.get_ne _ i hg, hn, Arr.get_ne x i hg]; rfl
 
 /-- **`Arr.get_eq_of_raw` with nulls**: two `Opt`s whose rows `i`, `j` carry one null flag (`foRNuls`) and, off a null,

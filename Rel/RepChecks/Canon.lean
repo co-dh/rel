@@ -20,7 +20,7 @@ def specOk {A B : Obj} [BEq A.El] [BEq B.El] (r : Except String (Tab A B)) (sp :
   | .error _ => false
 
 /-- The rows of a side, in position order. -/
-def Vals.rows {A : Obj} {n : USize} (X : Vals A n) : List A.El := List.ofFn (ValsB.row X)
+def Vals.rows {A : Obj} {n : USize} (X : Vals A n) : List A.El := (ValsB.rowsImpl X).toList
 
 #guard ((tab [(3, 1), (1, 2), (3, 1), (-1, 2), (1, 2), (2, 7)]).canon.toOption.map Tab.toList) ==
   some [(-1, 2), (1, 2), (2, 7), (3, 1)]

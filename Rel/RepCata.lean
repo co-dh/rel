@@ -243,7 +243,7 @@ null row. The total of the counts is `k`; it is read as a word, so it must be be
 bounds `n + k + 1` only, not the sum, which `n` rows of up to `|F|` places each could pass. -/
 
 /-- The count of `X` places of shape row `m` of `S`, `0` past the last row. -/
-def Lang.PF.cntAt {o b : Bool} {F : Lang.PF Obj b} {n : USize} (S : Lang.PF.Cols o F n) (m : Nat) : Nat :=
+noncomputable def Lang.PF.cntAt {o b : Bool} {F : Lang.PF Obj b} {n : USize} (S : Lang.PF.Cols o F n) (m : Nat) : Nat :=
   if hm : m < n.toNat then F.Sh.2 (Lang.PF.row S ⟨m, hm⟩) else 0
 
 theorem Tab.rollF_unfold {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} (S : Lang.PF.Cols false F n)
@@ -694,7 +694,7 @@ theorem DepthForest.of_cell {α : Type} {ar : α → Nat} {rs : Array α} {ds : 
   DepthForest.of_tree (by unfold TreeOK; rw [treeNeed_depthRows]; exact ht) hr
 
 /-- The `c` children of `C` from child `a` on, in child order: row `a + j`, `B.dflt` past the last. -/
-def Vals.rowsAt {B : Obj} {k : USize} (C : Vals B k) (a c : Nat) : List B.El :=
+noncomputable def Vals.rowsAt {B : Obj} {k : USize} (C : Vals B k) (a c : Nat) : List B.El :=
   (List.range c).map fun j => if h : a + j < k.toNat then ValsB.row C ⟨a + j, h⟩ else B.dflt
 
 theorem Vals.rowsAt_add {B : Obj} {k : USize} (C : Vals B k) (a c d : Nat) :

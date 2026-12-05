@@ -46,12 +46,6 @@ abbrev El := Carrier
     null (design card "1+atom", decision K). -/
 abbrev Arr (t : QAtomicType) (n : USize) := {e : Enc // Enc.WF t n e ∧ Kernel.hasNul e = false}
 
-/-- The block starts a whole-column reader computes once (`Column.blockStarts`); `#[]` where the payload has no block. -/
-@[run_legacy]
-def _root_.Rel.Enc.starts : Enc → Array Nat
-  | .foR md _ => Column.blockStarts md
-  | _ => #[]
-
 /-- Row `i` of the payload `e` of `n` rows through the kernels: the one-row column `kgather` takes from it (null flag
     moved with the word), and that row's 64-bit word, decoded from the one-row answer by `Coc.decode`. -/
 def _root_.Rel.Enc.row (n : USize) (e : Enc) (i : Nat) : Except String (Enc × UInt64) := do
@@ -74,17 +68,12 @@ theorem plain (x : Arr t n) : Kernel.hasNul x.enc = false := x.2.2
 /-- `e` as a column of `n` elements of `t`. -/
 def mk (e : Enc) (h : Enc.WF t n e) (hN : Kernel.hasNul e = false) : Arr t n := ⟨e, h, hN⟩
 
-/-- Element `i`, `starts` the block starts of `x.enc` (`Enc.starts`) hoisted by a caller that reads every row, or `#[]`
-    (`get`) for a single read. At an atom type it is `Enc.get`'s atom at `i` read back at the index; the
-    fallback, the atom of zero bits, is unreachable under `wf`; `general` has the one point `()`. -/
-@[run_legacy]
-def getWith (starts : Array Nat) (x : Arr t n) (i : Fin n.toNat) : El t :=
+/-- Element `i`, the specification (`read` is the run's). At an atom type it is `Enc.get`'s atom at `i` read back at
+    the index; the fallback, the atom of zero bits, is unreachable under `wf`; `general` has the one point `()`. -/
+noncomputable def get (x : Arr t n) (i : Fin n.toNat) : El t :=
   match t, x with
   | .general, _ => ()
-  | t, x => ((Enc.get t n x.enc i starts).bind fun a => Carrier.of? t a).getD default
-
-/-- Element `i` of a single read: no hoisted block starts. -/
-def get (x : Arr t n) (i : Fin n.toNat) : El t := x.getWith #[] i
+  | t, x => ((Enc.get t n x.enc i).bind fun a => Carrier.of? t a).getD default
 
 /-- `get` through the kernels (`Enc.row`): an error where `kgather` refuses the layout, else `get` (`Arr.read_sound`). -/
 def read (x : Arr t n) (i : Fin n.toNat) : Except String (El t) := (t.ofBits ·.2) <$> x.enc.row n i
@@ -93,10 +82,6 @@ def read (x : Arr t n) (i : Fin n.toNat) : Except String (El t) := (t.ofBits ·.
 theorem get_ne (x : Arr t n) (i : Fin n.toNat) (h : t ≠ .general) :
     x.get i = ((Enc.get t n x.enc i).bind fun a => Carrier.of? t a).getD default := by
   cases t <;> first | exact absurd rfl h | rfl
-
-/-- The elements in position order, for proofs only. -/
-def toList (x : Arr t n) : List (El t) := List.ofFn x.get
-
 
 -- Kept with no caller: the specification of `Arr` as a `List`, `Arr` the implementation, `List` for proofs.
 
@@ -132,27 +117,18 @@ def filler : (t : QAtomicType) → Option (El t)
 def ofArr (x : Arr t n) : Opt t n := ⟨x.1, x.2.1⟩
 
 /-- Whether row `i` is the null: tested on the block (`Column.foRNul`: flagged, unpatched, top residual), never
-    decoded. Only a `foR` payload holds one. `starts` as `Arr.getWith`. -/
-@[run_legacy]
-def isNulWith (starts : Array Nat) (x : Opt t n) (i : Nat) : Bool := match x.enc with
-  | .foR md pk => Column.foRNul md pk starts i
+    decoded. Only a `foR` payload holds one. -/
+noncomputable def isNul (x : Opt t n) (i : Nat) : Bool := match x.enc with
+  | .foR md pk => Column.foRNul md pk #[] i
   | _ => false
 
-/-- `isNulWith` of a single read: no hoisted block starts. -/
-def isNul (x : Opt t n) (i : Nat) : Bool := x.isNulWith #[] i
-
-/-- Row `i` as `t+1`: `none` at the null, else `Arr.get`'s element (`foROpt` read back at `t`). `starts` as
-    `Arr.getWith`. -/
-@[run_legacy]
-def getWith (starts : Array Nat) (x : Opt t n) (i : Fin n.toNat) : Option (El t) :=
-  if x.isNulWith starts i then none else some (match t, x with
+/-- Row `i` as `t+1`: `none` at the null, else `Arr.get`'s element (`foROpt` read back at `t`). -/
+noncomputable def get (x : Opt t n) (i : Fin n.toNat) : Option (El t) :=
+  if x.isNul i then none else some (match t, x with
     | .general, _ => ()
-    | t, x => ((Enc.get t n x.enc i starts).bind fun a => Carrier.of? t a).getD default)
+    | t, x => ((Enc.get t n x.enc i).bind fun a => Carrier.of? t a).getD default)
 
-/-- Row `i` of a single read: no hoisted block starts. -/
-def get (x : Opt t n) (i : Fin n.toNat) : Option (El t) := x.getWith #[] i
-
-/-- `get`'s body at the single-read `#[]`: the null test, else the element read back at `t`. -/
+/-- `get`'s body: the null test, else the element read back at `t`. -/
 theorem get_eq (x : Opt t n) (i : Fin n.toNat) : x.get i = if x.isNul i then none else some (match t, x with
     | .general, _ => ()
     | t, x => ((Enc.get t n x.enc i).bind fun a => Carrier.of? t a).getD default) := rfl
@@ -191,25 +167,6 @@ theorem foRNul_starts (md pk : ByteArray) (i : Nat) :
   by_cases h : i / Column.blk md ≤ Column.nblk md
   · simp [Verify.blockStarts_get md h, Verify.blockStarts_get md (Nat.le_refl _)]
   · simp [Verify.blockStarts_get md (Nat.le_refl _), Array.getElem?_eq_none (show (Column.blockStarts md).size ≤ i / Column.blk md by omega)]
-
-/-- A whole-column reader's hoisted starts change no element: `Arr.getWith` at `Enc.starts` is `Arr.get`. -/
-theorem Arr.getWith_starts {t : QAtomicType} {n : USize} (x : Arr t n) (i : Fin n.toNat) :
-    x.getWith x.enc.starts i = x.get i := by
-  unfold Arr.get Arr.getWith
-  cases t <;> (try rfl) <;> (
-    simp only [Enc.get]; cases hc : x.enc <;> simp [Enc.starts, foRBits_starts])
-
-theorem Opt.getWith_starts {t : QAtomicType} {n : USize} (x : Opt t n) (i : Fin n.toNat) :
-    x.getWith x.enc.starts i = x.get i := by
-  unfold Opt.get Opt.getWith Opt.isNulWith
-  cases hc : x.enc with
-  | foR md pk =>
-    simp only [Enc.starts, foRNul_starts]
-    split
-    · rfl
-    · refine congrArg some ?_
-      cases t <;> simp [Arr.getWith, Enc.get, hc, foRBits_starts]
-  | pos => simp [Enc.starts]
 
 /-- Under `wf`, a long `foR` column's element `i` is its `foRBits` decode, read as a long. -/
 theorem Arr.get_long_foR {m : USize} (x : Arr .i64 m) {md pk : ByteArray} (hc : x.enc = .foR md pk)
@@ -526,7 +483,7 @@ and the kernels' `blockStarts` are one decode (`blockStarts_get`), as in `foRBit
 theorem Opt.isNul_eq_false {t : QAtomicType} {n : USize} (x : Opt t n) (i : Fin n.toNat) :
     x.isNul i = false ↔ (foRNuls n x.enc)[i.1]? = some 0 := by
   have hw := x.wf
-  unfold Opt.isNul Opt.isNulWith
+  unfold Opt.isNul
   cases hc : x.enc with
   | foR md pk =>
     rw [hc] at hw; simp only [Enc.WF] at hw
@@ -1125,7 +1082,7 @@ def ValsB.ofGen {o : Bool} {a b : Obj} {n : USize} (h : Obj.band a b = none) (ta
 
 /-- Row `i` of an atom column at ownership `o`; a null row of an `Opt` reads `t`'s `default`, the value no owned row has
     to read (`Vals.WFOn`). -/
-def ColB.get : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → Fin n.toNat → El t
+noncomputable def ColB.get : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → Fin n.toNat → El t
   | false, _, _, x, i => Arr.get x i
   | true, _, _, x, i => (Opt.get x i).getD default
 
@@ -1134,7 +1091,7 @@ def ColB.get : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n �
 abbrev Vals.enc {t : QAtomicType} {n : USize} (x : Vals (.atom t) n) : Enc := Arr.enc (t := t) x
 
 /-- See `Vals.enc`. -/
-abbrev Vals.get {t : QAtomicType} {n : USize} (x : Vals (.atom t) n) (i : Fin n.toNat) : El t := Arr.get (t := t) x i
+noncomputable abbrev Vals.get {t : QAtomicType} {n : USize} (x : Vals (.atom t) n) (i : Fin n.toNat) : El t := Arr.get (t := t) x i
 
 /-- The position `k` clamped into `[0, m)`: the nearest position of a side of `m > 0` values. -/
 def clampFin (k : Int64) (m : Nat) (h : 0 < m) : Fin m :=
@@ -1142,14 +1099,14 @@ def clampFin (k : Int64) (m : Nat) (h : 0 < m) : Fin m :=
 
 /-- The slice `[lo i, hi i)` of a payload of `m` rows read by `r`, clamped into `[0, m)`: the one reading of an `arr`
     cell, and of a `fix F` cell. -/
-def sliceRows {α : Type} {o : Bool} {n m : USize} (lo hi : ColB o .i64 n) (i : Fin n.toNat) (r : Fin m.toNat → α) :
+noncomputable def sliceRows {α : Type} {o : Bool} {n m : USize} (lo hi : ColB o .i64 n) (i : Fin n.toNat) (r : Fin m.toNat → α) :
     List α :=
   (List.finRange m.toNat).filterMap fun j =>
     if (ColB.get lo i).toInt ≤ (j.1 : Int) ∧ (j.1 : Int) < (ColB.get hi i).toInt then some (r j) else none
 
 /-- Row `i` of a sum side read from the view of its columns: the band's `optEl`, or the summand the tag names. `ra`,
     `rb` read a summand's row, so `ValsB.row` and `Lang.PF.row` share this one reading of `SumCols`. -/
-def sumRowOf {va vb : USize → Type} {α β : Type} {n : USize} {bd : Option QAtomicType}
+noncomputable def sumRowOf {va vb : USize → Type} {α β : Type} {n : USize} {bd : Option QAtomicType}
     (optEl : {t : QAtomicType} → bd = some t → Option (El t) → Sum α β)
     (ra : va n → Fin n.toNat → α) (rb : vb n → Fin n.toNat → β) (i : Fin n.toNat) : SV va vb n bd → Sum α β
   | .opt h x => optEl h (x.get i)
@@ -1177,7 +1134,7 @@ mutual
 /-- The value at row `i`, read across the columns. An array row is its slice clamped to `[0, m)`, so every
     `lo`, `hi` reads as an array. A sum row is the value of the side its tag names, at the row itself. A `fix F` row is
     its slice read as preorder rows, `Obj.dflt` where they are no tree (`Obj.treeOf`). -/
-def ValsB.row : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Fin n.toNat → A.El
+noncomputable def ValsB.row : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Fin n.toNat → A.El
   | _, .atom _, _, x, i => ColB.get x i
   | _, .prod _ _, _, x, i => (ValsB.row x.1 i, ValsB.row x.2 i)
   | _, .arr _, _, ⟨_, lo, hi, f⟩, i => sliceRows lo hi i (ValsB.row f)
@@ -1188,7 +1145,7 @@ def ValsB.row : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Fin
   | _, .set b, _, ⟨_, lo, hi, f⟩, i => Obj.setRd b (sliceRows lo hi i (ValsB.row f))
   | _, .nonEmpty b, _, ⟨_, lo, hi, f⟩, i => Obj.nonEmptyRd b (sliceRows lo hi i (ValsB.row f))
 /-- The shape row `i` of the columns `x` of `F`, as `ValsB.row` reads a `fix F` payload. -/
-def Lang.PF.row : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Fin n.toNat → F.Sh.1
+noncomputable def Lang.PF.row : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Fin n.toNat → F.Sh.1
   | _, _, .one, _, _, _ => ()
   | _, _, .const _, _, x, i => ValsB.row x i
   | _, _, .X _, _, _, _ => ()
@@ -1286,6 +1243,13 @@ theorem Arr.rowsImpl_eq {t : QAtomicType} {n : USize} (x : Arr t n) : Arr.rowsIm
   · subst hg; rfl
   obtain ⟨a, ha, -, hga⟩ := Arr.get_raw_atom x hg i
   rw [bitsAt_decode i.2, ha, Option.getD_some, hga, ofBits_atomOfBits]
+
+/-- What `Arr.toList` runs as: the exit's one decode (`Arr.rowsImpl_eq`). -/
+def Arr.toListImpl {t : QAtomicType} {n : USize} (x : Arr t n) : List (El t) := (Arr.rowsImpl x).toList
+
+/-- The elements in position order. The body is the specification; the compiler runs `toListImpl`. -/
+@[implemented_by Arr.toListImpl]
+def Arr.toList {t : QAtomicType} {n : USize} (x : Arr t n) : List (El t) := List.ofFn x.get
 
 /-- `Arr.rowsImpl_eq` off the nulls, whose flags are `isNul` (`Opt.nulMask_get`), as `Opt.read_sound` splits. -/
 theorem Opt.rowsImpl_eq {t : QAtomicType} {n : USize} (x : Opt t n) : Opt.rowsImpl x = Array.ofFn x.get := by
@@ -1394,7 +1358,7 @@ def toArrayImpl (R : Tab k v) : Array (k.El × v.El) := (ValsB.rowsImpl R.key).z
 
 /-- The pairs in position order as an array, what the run path reads. The body is the specification; the compiler
     replaces it by `toArrayImpl` (`toArray_eq_impl`). -/
-def toArray (R : Tab k v) : Array (k.El × v.El) := Array.ofFn fun i => (R.key.row i, R.val.row i)
+noncomputable def toArray (R : Tab k v) : Array (k.El × v.El) := Array.ofFn fun i => (R.key.row i, R.val.row i)
 
 /-- `toArray` is `toArrayImpl` for every table, well-formed or not (`ValsB.rowsImpl_eq`), so the compiler may swap them. -/
 @[csimp] theorem toArray_eq_impl : @toArray = @toArrayImpl := by
@@ -1408,7 +1372,7 @@ def toListImpl (R : Tab k v) : List (k.El × v.El) := (toArrayImpl R).toList
 
 /-- The pairs, in position order. The body is the specification; the compiler replaces it by `toListImpl`
     (`toList_eq_impl`). -/
-def toList (R : Tab k v) : List (k.El × v.El) := List.ofFn fun i => (R.key.row i, R.val.row i)
+noncomputable def toList (R : Tab k v) : List (k.El × v.El) := List.ofFn fun i => (R.key.row i, R.val.row i)
 
 @[csimp] theorem toList_eq_impl : @toList = @toListImpl := by
   funext k v R
@@ -1444,27 +1408,27 @@ private def l3 : Arr .i64 3 := Arr.ofBytes .i64 (packLongs [7, -1, 42]) (by long
 private def bs : Arr .u1 3 := Arr.bools 3 fun i => i != 1
 #guard bs.toList == [true, false, true]
 
--- `Arr.read` through the kernels is `get`, at a long, a boolean and a column of two blocks
-#guard (List.ofFn fun i => (l3.read i).toOption == some (l3.get i)).all id
-#guard (List.ofFn fun i => (bs.read i).toOption == some (bs.get i)).all id
+-- `Arr.read` through the kernels answers `toList`'s decode, at a long, a boolean and a column of two blocks
+#guard (List.ofFn fun i => (l3.read i).toOption) == l3.toList.map some
+#guard (List.ofFn fun i => (bs.read i).toOption) == bs.toList.map some
 
 
--- `Tab.toList` runs as `toListImpl`; the spec `List.ofFn` of the rows is computed beside it. An `arr` side whose
--- slices are in range, past the payload and negative, and a dense `sum` side.
+-- `Tab.toList` on an `arr` side whose slices are in range, past the payload and negative, and a dense `sum` side.
 private def ta : Tab .long (.arr .long) := ⟨3, l3, ⟨4, Arr.ofBytes .i64 (packLongs [0, 2, -5]) (by longs_lit),
   Arr.ofBytes .i64 (packLongs [2, 9, 0]) (by longs_lit), Arr.ofBytes .i64 (packLongs [10, 20, 30, 40]) (by longs_lit)⟩⟩
 private def tsum : Tab .long (.sum .long .long) :=
   ⟨3, l3, ⟨bs, Opt.ofArr (Arr.ofBytes .i64 (packLongs [0, 6, 0]) (by longs_lit)),
   Opt.ofArr (Arr.ofBytes .i64 (packLongs [9, 0, 9]) (by longs_lit))⟩⟩
 #guard (ta.toList : List (Int64 × List Int64)) == [(7, [10, 20]), (-1, [30, 40]), (42, [])]
-#guard (ta.toList : List (Int64 × List Int64)) == List.ofFn fun i => (ta.key.row i, ta.val.row i)
 #guard (tsum.toList : List (Int64 × Sum Int64 Int64)) == [(7, .inr 9), (-1, .inl 6), (42, .inr 9)]
-#guard (tsum.toList : List (Int64 × Sum Int64 Int64)) == List.ofFn fun i => (tsum.key.row i, tsum.val.row i)
 -- on a multi-block `foR` side (`Arr.ofFn` encodes), with an `arr` of it
 private def big (d : Nat) : Arr .i64 1100 := Arr.ofFn .i64 1100 fun i => (i.1 * 7 % 1000 + d).toUInt64
 private def tbig : Tab .long (.arr .long) := ⟨1100, big 0, ⟨1100, big 0, big 3, big 5⟩⟩
-#guard (List.ofFn fun i => ((big 3).read i).toOption == some ((big 3).get i)).all id
-#guard (tbig.toList : List (Int64 × List Int64)) == List.ofFn fun i => (tbig.key.row i, tbig.val.row i)
+#guard (List.ofFn fun i => ((big 3).read i).toOption) == (big 3).toList.map some
+-- row `i` of `tbig` is `big 0` at `i` and the slice `[big 0 i, big 3 i)` of the payload `big 5`
+#guard (tbig.toList : List (Int64 × List Int64)) == (List.range 1100).map fun i =>
+  let w (d j : Nat) := j * 7 % 1000 + d
+  (Int64.ofNat (w 0 i), (((List.range 1100).take (w 3 i)).drop (w 0 i)).map fun j => Int64.ofNat (w 5 j))
 
 
 end Checks

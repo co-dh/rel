@@ -18,7 +18,11 @@ def bools : Array (Option QAtom) := (Array.range 3000).map fun i =>
 
 /-- Every row of `x` against `f`, `none` at the null rows. -/
 def agrees {t : QAtomicType} {n : USize} [BEq (El t)] (x : Opt t n) (f : Nat → El t) : Bool :=
-  (List.finRange n.toNat).all fun i => x.get i == if nulRow i then none else some (f i)
+  (Opt.rowsImpl x).toList == (List.range n.toNat).map fun i => if nulRow i then none else some (f i)
+
+/-- `Opt.read` through the kernels against `f` at every row, `none` at the null rows. -/
+def reads {t : QAtomicType} {n : USize} [BEq (El t)] (x : Opt t n) (f : Nat → El t) : Bool :=
+  (List.finRange n.toNat).all fun i => (x.read i).toOption == some (if nulRow i then none else some (f i))
 
 #guard match Opt.ofAtoms .i64 longs with
   | some x => agrees x fun i => (Int64.ofNat (i * 5) - 7000 : Int64)
@@ -28,18 +32,18 @@ def agrees {t : QAtomicType} {n : USize} [BEq (El t)] (x : Opt t n) (f : Nat →
   | some x => agrees x fun i => i % 3 == 0
   | none => false
 
--- `Opt.read` through the kernels is `get` at every row, null or not, and `nulMask` row `i` is `isNul i`
+-- `Opt.read` answers every row, null or not, and `nulMask` flags the null rows
 #guard match Opt.ofAtoms .i64 longs with
-  | some x => (List.finRange _).all fun i => (x.read i).toOption == some (x.get i)
+  | some x => reads x fun i => (Int64.ofNat (i * 5) - 7000 : Int64)
   | none => false
 
 #guard match Opt.ofAtoms .u1 bools with
-  | some x => (List.finRange _).all fun i => (x.read i).toOption == some (x.get i)
+  | some x => reads x fun i => i % 3 == 0
   | none => false
 
 #guard match Opt.ofAtoms .i64 longs with
   | some x => match x.nulMask with
-    | .ok m => (List.finRange _).all fun i => m.get i == x.isNul i
+    | .ok m => m.toList == (List.range 3000).map nulRow
     | .error _ => false
   | none => false
 
@@ -51,7 +55,7 @@ def agrees {t : QAtomicType} {n : USize} [BEq (El t)] (x : Opt t n) (f : Nat →
 -- rows 3 (null), 4, 1004 (null), 1005 and 2999 (null), gathered
 #guard match Opt.ofAtoms .i64 longs with
   | some x => match Opt.gather 5 (Rel.Kernel.Coc.encode 8 (packLongs [3, 4, 1004, 1005, 2999])) x with
-    | .ok g => (List.finRange _).map g.get == [none, some (20 - 7000), none, some (5025 - 7000), none]
+    | .ok g => (Opt.rowsImpl g).toList == [none, some (20 - 7000), none, some (5025 - 7000), none]
     | .error _ => false
   | none => false
 
@@ -59,7 +63,7 @@ def agrees {t : QAtomicType} {n : USize} [BEq (El t)] (x : Opt t n) (f : Nat →
 #guard match Opt.ofAtoms .i64 #[some (.i64 3), none, some (.i64 1)] with
   | some x => match Kernel.kasc 3 [(.atom .i64, x.enc)] with
     | .ok (_, p) => Enc.raw .i64 3 p == #[1, 2, 0] && match Opt.gather 3 p x with
-      | .ok s => (List.finRange _).map s.get == [none, some 1, some 3]
+      | .ok s => (Opt.rowsImpl s).toList == [none, some 1, some 3]
       | .error _ => false
     | .error _ => false
   | none => false
