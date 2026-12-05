@@ -148,6 +148,6 @@ def kscan (op : @& Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : @& Op
       -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
       let r := Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul
       -- `out` is in fold order, so its last word is the row visited last
-      pure (.foR r.1 r.2, out.back?.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)))
+      pure (r, out.back?.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)))
 
 end Rel.Kernel

@@ -146,15 +146,15 @@ theorem kscatter_words {op : Op} {m n : USize} {ix e o : Enc} {fill : UInt64} (h
         have h8 : USize.ofNat32 8 (by decide) = 8 := USize.toNat_inj.mp (by simp)
         have hs := scatterWords_size hw
         -- the `noNul` checks and the op's guard only fail; past them the answer is the words' encoding
-        have ho : o = .foR (Coc.encode 8 (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)).1
-            (Coc.encode 8 (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)).2 := by
+        have ho : o = Coc.encode 8 (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) := by
           revert h; rw [hw, h8]; split <;> (try split) <;> (try split) <;> simp_all
         obtain ⟨hxs, -, hxg⟩ := foldl_pushBits (fun v => v) 8 (by decide) ws.toList ByteArray.empty
         rw [Array.foldl_toList] at hxs hxg
         simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
         refine ⟨hisz, hesz, congrArg Except.ok ?_⟩
         have h88 : (8 : USize) = (8 : Nat).toUSize := rfl
-        rw [ho, Coc.encode, h88, raw_encodeAt .i64 8 rfl (by decide) Column.lgEnc (by decide) _ n (by rw [hxs]; omega)]
+        simp only [ho, Coc.encode]
+        rw [h88, raw_encodeAt .i64 8 rfl (by decide) Column.lgEnc (by decide) _ n (by rw [hxs]; omega)]
         refine (Array.ext (by simp [hs]) fun i h1 _ => ?_).symm
         simp only [Array.getElem_map, Array.getElem_range]
         rw [Nat.mul_comm, hxg i (by simp at h1; omega), ofNat_toNat_mod64, Array.getElem_toList]
@@ -174,7 +174,8 @@ theorem colConst_u1 {n : USize} {w : UInt64} {e : Enc} (h : colConst n w = .ok e
   intro i hi
   obtain ⟨hfo, -⟩ := raw_scatter 0 .pos .pos n w e rfl h
   have he := colConst_raw h
-  generalize Coc.encode _ _ = q at hfo; subst hfo
+  simp only [Coc.encode] at hfo
+  generalize Coc.encodeAt _ _ _ _ _ _ = q at hfo; subst hfo
   have hu : raw .u1 n (.foR q.1 q.2 : Enc) = (raw .i64 n (.foR q.1 q.2 : Enc)).map fun w => UInt64.ofNat (w.toNat % 2) := by
     simp only [raw, QAtomicType.width, Array.map_map]
     refine Array.ext (by simp) fun j _ _ => ?_

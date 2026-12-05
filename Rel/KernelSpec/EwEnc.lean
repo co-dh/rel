@@ -24,8 +24,10 @@ theorem toUSize_toNat_of_le8 (w : Nat) (hw : w ≤ 8) : w.toUSize.toNat = w := b
 /-- **The Frame-of-Reference round trip on a payload**: decoding what `Coc.encode` wrote gives the
     elements back, at the widths it packs (`1 < w`: `byte` and `char` stay dense). -/
 theorem elemsW_decode_encode (w : Nat) (hw1 : 1 < w) (hw : w ≤ 8) (x : ByteArray) (n : USize)
-    (hn : n.toNat = x.size / w) :
-    elemsW w (Coc.decode w.toUSize (Coc.encode w.toUSize x).1 (Coc.encode w.toUSize x).2 n) = elemsW w x := by
+    (hn : n.toNat = x.size / w) {m p : ByteArray} (h : Coc.encode w.toUSize x = .foR m p) :
+    elemsW w (Coc.decode w.toUSize m p n) = elemsW w x := by
+  simp only [Coc.encode, Enc.foR.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
   simp only [Coc.decode, Coc.elems, toUSize_toNat_of_le8 w hw, List.foldl_map]
   rw [elemsW_foldl_mod _ w (by omega) hw, hn]
   apply List.ext_getElem (by simp [elemsW])
@@ -33,11 +35,9 @@ theorem elemsW_decode_encode (w : Nat) (hw1 : 1 < w) (hw : w ≤ 8) (x : ByteArr
   simp only [List.length_map, List.length_range] at h1
   simp only [elemsW, List.getElem_map, List.getElem_range]
   apply UInt64.toNat_inj.1
-  have hlt : (Column.foRBits (Coc.encode w.toUSize x).1 (Coc.encode w.toUSize x).2
-      (Column.blockStarts (Coc.encode w.toUSize x).1) i).toNat % 2 ^ (8 * w) < 2 ^ 64 :=
+  have hlt : ∀ v : UInt64, v.toNat % 2 ^ (8 * w) < 2 ^ 64 := fun _ =>
     Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _)) (Nat.pow_le_pow_right (by decide) (by omega))
-  unfold Rel.Kernel.Coc.encode at hlt ⊢
-  rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlt, foRBits_encode_bits Rel.Column.lgEnc (by decide) w hw1 hw x i h1]
+  rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (hlt _), foRBits_encode_bits Rel.Column.lgEnc (by decide) w hw1 hw x i h1]
 
 theorem eq_of_ite_some {α : Type} {c : Prop} [Decidable c] {x y : α}
     (h : (if c then some x else none) = some y) : x = y := by
@@ -50,12 +50,6 @@ theorem eq_of_ite_none {α : Type} {c : Prop} [Decidable c] {x y : α}
   split at h
   · cases h
   · exact Option.some.inj h
-
-/-- An eight-byte encode, read back: what `foRShift`, `foRScale` and `foRValVV` answer. -/
-theorem decode_of_encode8 {x m p : ByteArray} {n : USize} (h : Coc.encode 8 x = (m, p))
-    (hn : n.toNat = x.size / 8) : elemsW 8 (Coc.decode 8 m p n) = elemsW 8 x := by
-  rw [show m = _ from (congrArg Prod.fst h).symm, show p = _ from (congrArg Prod.snd h).symm]
-  exact elemsW_decode_encode 8 (by decide) (by decide) x n hn
 
 
 

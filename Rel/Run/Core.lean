@@ -197,35 +197,38 @@ theorem lgAt_encodeAt (lg : Nat) (hlg : lg < 2 ^ 64) (width : USize) (hw : width
   exact Nat.lt_of_le_of_lt (Verify.planBlock_bounds Int64.minValue lg w n _ x b (Verify.mul_lt_of_lt_cdiv hKp h)).2.1
     (by decide)
 
-/-- `encode`'s metadata passes `Enc.WF`'s `lgOk`: it is `encodeAt` at `Column.lgEnc`. -/
-theorem lgOk_encode (width : USize) (hw : width.toNat ≤ 8) (x : ByteArray) :
-    Column.lgOk (Kernel.Coc.encode width x).1 = true := by
-  rw [Kernel.Coc.encode, Column.lgOk, lgAt_encodeAt _ (by decide) _ hw (patch := true)]; rfl
+/-- `encode`'s metadata passes `Enc.WF`'s `lgOk`: it is `encodeAt` at `Column.lgEnc`, patched or not. -/
+theorem lgOk_encode (width : USize) (hw : width.toNat ≤ 8) (x : ByteArray) {patch : Bool} :
+    Column.lgOk (Kernel.Coc.encodeAt Column.lgEnc width x patch).1 = true := by
+  rw [Column.lgOk, lgAt_encodeAt _ (by decide) _ hw]; rfl
 
 /-- A dense payload `b` of `n` elements of a fixed-width type `t` other than `u1`, `w` bytes each, Frame-of-Reference
     encoded at `w` is well formed at `n`: every such column the runtime builds (`Arr.ofBytes`), which `decide` cannot
     evaluate through `Coc.encode`. -/
 theorem foRBytes_wf (t : QAtomicType) (hu : t ≠ .u1 ∧ t.width.isSome) (b : ByteArray) {n : USize}
-    (hn : b.size = t.width.getD 0 * n.toNat) : Enc.WF t n
-    (.foR (Kernel.Coc.encode (t.width.getD 0).toUSize b).1 (Kernel.Coc.encode (t.width.getD 0).toUSize b).2) := by
+    (hn : b.size = t.width.getD 0 * n.toNat) : Enc.WF t n (Kernel.Coc.encode (t.width.getD 0).toUSize b) := by
   have hw : 0 < t.width.getD 0 ∧ t.width.getD 0 ≤ 8 := by cases t <;> simp [QAtomicType.width] at hu ⊢
-  have h := Verify.nblk_encode Column.lgEnc (by decide) _ hw.1 hw.2 b (patch := true) (nul := .empty) (least := Int64.minValue)
+  simp only [Kernel.Coc.encode]
+  generalize ((t.width.getD 0).toUSize.toNat != 1) = pt
+  have h := Verify.nblk_encode Column.lgEnc (by decide) _ hw.1 hw.2 b (patch := pt) (nul := .empty) (least := Int64.minValue)
   rw [hn, Nat.mul_div_cancel_left _ hw.1] at h
-  have hk : n.toNat ≤ Column.blk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1 *
-      Column.nblk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1 := by
+  have hk : n.toNat ≤ Column.blk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b pt).1 *
+      Column.nblk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b pt).1 := by
     rw [h.1, h.2.1]; simp only [Column.lgEnc, Nat.reducePow]; omega
   have hl := lgOk_encode (t.width.getD 0).toUSize (by
     rw [USize.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt hw.2 (Nat.lt_of_lt_of_le (by decide) USize.le_size))]; exact hw.2) b
-  have hN : ∀ c < Column.nblk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1,
-      Column.nulAt (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1 c = false :=
+    (patch := pt)
+  have hN : ∀ c < Column.nblk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b pt).1,
+      Column.nulAt (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b pt).1 c = false :=
     Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) _ hw.1 hw.2 b
   cases t <;> simp only [Enc.WF] <;> first
     | exact absurd rfl hu.1 | exact absurd hu.2 (by decide)
     | exact ⟨rfl, fun h => absurd h (by decide), hk, hl, fun c hc h => absurd ((hN c hc).symm.trans h) Bool.false_ne_true⟩
 
 /-- A dense payload encoded at `w` bytes holds no null: the encoder flags no block without a null bitmap. Stated on
-    `ofBytes` itself, so a caller at a literal width unifies it without evaluating the encoder. -/
-theorem ofBytes_plain (w : Nat) (hw : 0 < w ∧ w ≤ 8) (b : ByteArray) : Kernel.hasNul (Enc.ofBytes w b) = false :=
+    `encode` itself, so a caller at a literal width unifies it without evaluating the encoder. -/
+theorem encode_plain (w : Nat) (hw : 0 < w ∧ w ≤ 8) (b : ByteArray) :
+    Kernel.hasNul (Kernel.Coc.encode w.toUSize b) = false :=
   Verify.hasNul_of_nulAt (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) w hw.1 hw.2 b)
 
 /-- `foRBits` with no hoisted table reads the start `blockStarts` holds (`blockStarts_get`), so
@@ -285,8 +288,8 @@ theorem Arr.get_raw_foR {m : USize} (x : Arr .i64 m) {md pk : ByteArray} (hc : x
     encoded here at its exit, which goes with the old layer (W5). -/
 def Arr.ofBytes (t : QAtomicType) {n : USize} (b : ByteArray) (h : b.size = t.width.getD 0 * n.toNat)
     (hu : t ≠ .u1 ∧ t.width.isSome := by decide) : Arr t n :=
-  Arr.mk (Enc.ofBytes (t.width.getD 0) b) (foRBytes_wf t hu b h)
-    (ofBytes_plain _ (by cases t <;> simp [QAtomicType.width] at hu ⊢) b)
+  Arr.mk (Kernel.Coc.encode (t.width.getD 0).toUSize b) (foRBytes_wf t hu b h)
+    (encode_plain _ (by cases t <;> simp [QAtomicType.width] at hu ⊢) b)
 
 
 
@@ -409,7 +412,7 @@ theorem Enc.blank_plain (t : QAtomicType) (n : USize) (h : t.width.isSome = true
   cases t
   case u1 => exact bools_plain n fun _ => false
   case general => simp [QAtomicType.width] at h
-  all_goals (simp only [Enc.blank, QAtomicType.width]; exact ofBytes_plain _ (by decide) _)
+  all_goals (simp only [Enc.blank, QAtomicType.width]; exact encode_plain _ (by decide) _)
 
 namespace Column
 open Enc

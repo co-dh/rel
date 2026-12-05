@@ -66,11 +66,10 @@ def noNul (what : String) (m : USize) (e : Enc) : Except String Unit :=
 `lgEnc`), which `qlean_coc_encode` writes (`exports::scan::for_words`). `nul` is `encode`'s null bitmap, row `i` null
 where `Column.bitAt nul i` (its word then unread); empty, the default, for a column with none. `least` is the column's
 `QAtomicType.least` (`Coc.lowKey`), the `Int64`'s by default. -/
-def wordsFoR (ws : Array UInt64) (nul : ByteArray := .empty) (least : Int64 := Int64.minValue) : Enc :=
+@[reducible] def wordsFoR (ws : Array UInt64) (nul : ByteArray := .empty) (least : Int64 := Int64.minValue) : Enc :=
   -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`;
   -- the extern, not its body: the body's width search is quadratic in a block and costs minutes on a wide column
-  let p := Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul least
-  .foR p.1 p.2
+  Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul least
 
 /-- The flag words `ns` (`foRNuls`' form) as `wordsFoR`'s null bitmap, one bit a row, set where the flag is not `0`:
 `packOf`, the one bit packer, so `bitAt_packOf` reads it back. -/
@@ -104,7 +103,6 @@ def kscatter (op : @& Op) (m : USize) (ix e : @& Enc) (n : USize) (fill : UInt64
   let o ← scatterWords op is es n.toNat fill
   let nul ← if hasNul e then nulMap <$> scatterWords .last is (foRNuls m e) n.toNat 0 else pure .empty
   -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
-  let r := Coc.encode (USize.ofNat32 8 (by decide)) (o.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul
-  pure (.foR r.1 r.2)
+  pure (Coc.encode (USize.ofNat32 8 (by decide)) (o.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul)
 
 end Rel.Kernel

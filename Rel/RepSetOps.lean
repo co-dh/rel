@@ -644,7 +644,8 @@ theorem seenSeg_ok {n : USize} {es : List (AscKey × Enc)} {m : Nat} {g f : Enc}
   have hsu : ∀ i < n.toNat, ((Enc.raw .u1 n seg)[i]?.getD 0 = 0 ↔ i ∉ firstsOf Kk n.toNat) := by
     have hu : Enc.raw .u1 n seg = (Enc.raw .i64 n seg).map fun w => UInt64.ofNat (w.toNat % 2) := by
       obtain ⟨hfo, -⟩ := raw_scatter m.toUSize f one n 0 seg (kscatter_plain h1 rfl) h2
-      generalize Coc.encode _ _ = q at hfo; subst hfo
+      simp only [Coc.encode] at hfo
+      generalize Coc.encodeAt _ _ _ _ _ _ = q at hfo; subst hfo
       simp only [Enc.raw, QAtomicType.width, Array.map_map]
       refine Array.ext (by simp) fun j _ _ => ?_
       simp

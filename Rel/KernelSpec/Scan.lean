@@ -269,6 +269,7 @@ theorem raw_kscanChain (op : Op) (rev : Bool) (s t : QAtomicType) (w : Nat) (ht 
   obtain ⟨hxs, -, hxg⟩ := Verify.foldl_pushBits (fun v => v) 8 (by decide) W.toList ByteArray.empty
   rw [Array.foldl_toList, hX] at hxs hxg
   simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
+  simp only [Coc.encode]
   rw [hraw]
   apply Array.ext (by simp [hOs])
   intro i h1 h2
@@ -279,7 +280,7 @@ theorem raw_kscanChain (op : Op) (rev : Bool) (s t : QAtomicType) (w : Nat) (ht 
     rw [Nat.mod_eq_of_lt (UInt64.toNat_lt _), Nat.mul_comm, hxg i (by simpa using hi),
       Verify.ofNat_toNat_mod64, Array.getElem_toList] at h1
     exact UInt64.toNat_inj.mp h1
-  simp only [Array.getElem_map, Array.getElem_range, h8, Coc.encode,
+  simp only [Array.getElem_map, Array.getElem_range, h8,
     show (([] : List (Array UInt64)).any fun x => x.any fun x : UInt64 => x != 0) = false by simp, Bool.false_eq_true,
     if_false]
   rw [Verify.foRBits_encode Column.lgEnc (by decide) 8 (by decide) (by decide) X i (by rw [hxs]; omega), hu]

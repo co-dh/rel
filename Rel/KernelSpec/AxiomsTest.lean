@@ -51,8 +51,6 @@ modules they check. -/
 #guard_msgs in #print axioms Rel.Verify.eq_of_ite_some
 /-- info: 'Rel.Verify.eq_of_ite_none' does not depend on any axioms -/
 #guard_msgs in #print axioms Rel.Verify.eq_of_ite_none
-/-- info: 'Rel.Verify.decode_of_encode8' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Rel.Verify.decode_of_encode8
 
 /-- info: 'Rel.Verify.elemsW_decode' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.elemsW_decode

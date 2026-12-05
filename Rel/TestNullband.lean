@@ -35,7 +35,7 @@ def agrees {t : QAtomicType} {n : USize} [BEq (El t)] (x : Opt t n) (f : Nat →
 
 -- rows 3 (null), 4, 1004 (null), 1005 and 2999 (null), gathered
 #guard match Opt.ofAtoms .i64 longs with
-  | some x => match Opt.gather 5 (Enc.ofBytes 8 (packLongs [3, 4, 1004, 1005, 2999])) x with
+  | some x => match Opt.gather 5 (Rel.Kernel.Coc.encode 8 (packLongs [3, 4, 1004, 1005, 2999])) x with
     | .ok g => (List.finRange _).map g.get == [none, some (20 - 7000), none, some (5025 - 7000), none]
     | .error _ => false
   | none => false

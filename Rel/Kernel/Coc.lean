@@ -279,11 +279,13 @@ def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (patch : Bool := true) (
       (if frm then fs.foldl (init := ByteArray.empty) fun acc v => Rel.Column.pushBits acc v 8 else ByteArray.empty)
   (foRMeta lg (sumNul w) n (bs.map fun (mn, mx, s, _, d) => (mn.toUInt64, mx.toUInt64, s, d)), pack ++ tail)
 
-/-- A dense payload of `width`-byte elements as `(metadata, pack)`.
+/-- A dense payload of `width`-byte elements as its `foR` column: where every producer of a fixed-width column
+(a literal, `ofAtoms`, `blank`, a kernel's answer) enters the one encoding.
 
 The obligation is `Column.atoms t (.foR n metadata pack) = Column.atoms t (.bytes x)` — encoding is a
 choice of representation and owes nothing else, which is why the C comment on `qlean_coc_encode_i64`
-states the round trip and not the bytes.
+states the round trip and not the bytes. A 1-byte column is never patched (owner, 2026-12-04): a `u1` column has
+one layout, the bitmap `bools` writes, and this is the one place that rule is written (Rust `enc::for_blk`).
 
 `width` is `QAtomicType.width`, and only 1, 2, 4 and 8 are legal: the kernels are instantiated at
 those four element types, `Column.encode` below refuses everything else, and the Rust stops rather than
@@ -291,9 +293,10 @@ answering an empty pair, which would drop a column's contents silently; an alloc
 way, naming the bytes, because this type has no error to answer. `nul` is `encodeAt`'s: the bitmap of the
 null rows, empty for a column with none; `least` its `QAtomicType.least`, the default the `Int64`'s. -/
 @[extern "qlean_coc_encode"]
-def encode (width : USize) (x : @& ByteArray) (nul : @& ByteArray := .empty) (least : Int64 := Int64.minValue) :
-    ByteArray × ByteArray :=
-  encodeAt Rel.Column.lgEnc width x true nul least
+def encode (width : USize) (x : @& ByteArray) (nul : @& ByteArray := .empty) (least : Int64 := Int64.minValue) : Enc :=
+  -- `toNat`, not the literal `(1 : USize)`: that goes through the opaque `numBits`, where `decide +kernel` sticks
+  let p := encodeAt Rel.Column.lgEnc width x (width.toNat != 1) nul least
+  .foR p.1 p.2
 
 /-- The `u1` Frame of Reference column of the `n` booleans `p`, the form every boolean writer answers: `encodeAt` of
 their 0/1 bytes, unpatched, so a mixed block's residuals are its bitmap at width 1 and an all-0 or all-1 block is
@@ -430,11 +433,6 @@ def bytesOf (t : QAtomicType) (n : USize) (e : Enc) : Option ByteArray :=
   -- a `pos` column is a long since `Enc.WF` admits it (decision M); this old layer reads it as its `n` positions
   | .pos, .i64 => some (((List.range n.toNat).map Nat.toUInt64).foldl (fun acc v => Column.pushBits acc v 8) .empty)
   | _, _ => none
-
-/-- The `foR` column of the dense payload `b`, `w` bytes an element: where every producer of a fixed-width column
-(a literal, `ofAtoms`, `blank`, a test) enters the one encoding. -/
-def ofBytes (w : Nat) (b : ByteArray) : Enc :=
-  .foR (Rel.Kernel.Coc.encode w.toUSize b).1 (Rel.Kernel.Coc.encode w.toUSize b).2
 end Rel.Enc
 
 namespace Rel.Kernel
@@ -477,7 +475,7 @@ boolean is a `u1` `foR`. -/
 def blank (t : QAtomicType) (n : USize) : Enc :=
   match t, t.width with
   | .u1, _ => .foR (Kernel.Coc.bools n.toNat fun _ => false).1 (Kernel.Coc.bools n.toNat fun _ => false).2
-  | _, some w => ofBytes w ⟨Array.replicate (n.toNat * w) 0⟩
+  | _, some w => Kernel.Coc.encode w.toUSize ⟨Array.replicate (n.toNat * w) 0⟩
   | _, none => default
 
 /-- The payload holding exactly these atoms at `t`, count `as.size`, or `none` if one of them is not
@@ -492,7 +490,7 @@ def ofAtoms (t : QAtomicType) (as : Array QAtom) (h : t ≠ .general := by first
         (Kernel.Coc.bools as.size fun i => (as[i]?.map boolOf).getD false).2)
     | t => match t.width with
       | some w =>
-        some (ofBytes w (as.foldl (init := ByteArray.emptyWithCapacity (as.size * w))
+        some (Kernel.Coc.encode w.toUSize (as.foldl (init := ByteArray.emptyWithCapacity (as.size * w))
           fun acc a => pushBits acc (bitsOf a) w))
       | none => none
   else none
