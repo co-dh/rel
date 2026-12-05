@@ -9,9 +9,9 @@ public import Rel.RepCanon
 
 @[expose] public section
 
-/-! **Bounds on the rows of an encoded `i64` column, read from its header.** A `foR` payload with no patch list
-(`pack.size ≤ blockStart md (nblk md)`: nothing after the last block's residuals) holds each element as its block's base
-plus a residual of at most `ones (widthAt b)`, so every row lies in `[base, base + 2^w - 1]` of its block. A generated
+/-! **Bounds on the rows of an encoded `i64` column, read from its header.** A `foR` payload holds each element as its
+block's base plus a residual of at most `ones (widthAt b)`, so every row lies in `[base, base + 2^w - 1]` of its
+block. A generated
 literal (`Gen.atom`) is dense words, so its bounds and its rows are read from its text (`Gen.atom_get`). -/
 
 namespace Rel
@@ -33,13 +33,13 @@ theorem add_toInt64 (b r : UInt64) (hl : -2 ^ 63 ≤ b.toInt64.toInt + r.toNat)
   rw [e b] at hl hh ⊢
   split at hl <;> split at hh <;> split <;> omega
 
-/-- Without a patch list, a `foR` element is its block's base plus a residual of at most `ones w`. -/
-theorem foRBits_bound (md pk : ByteArray) (i : Nat) (hp : pk.size ≤ Column.blockStart md (Column.nblk md)) :
+/-- A `foR` element is its block's base plus a residual of at most `ones w`. -/
+theorem foRBits_bound (md pk : ByteArray) (i : Nat) :
     ∃ r : UInt64, r.toNat ≤ (Column.ones (Column.widthAt md (i / Column.blk md))).toNat ∧
       Column.foRBits md pk #[] i = Column.baseAt md (i / Column.blk md) + r := by
   refine ⟨Column.resAt pk (Column.blockStart md (i / Column.blk md)) (Column.widthAt md (i / Column.blk md))
     (i % Column.blk md), Verify.resAt_le_ones _ _ _ _, ?_⟩
-  simp [Column.foRBits, Column.foRExc, Column.foRFrame, hp]
+  simp [Column.foRBits]
 
 /-- A `foR` `i64` element is `foRBits` of its header and payload read as an `Int64`: the one reading the bound and the
 equality of two literals' rows both go through. -/
@@ -51,9 +51,9 @@ theorem Arr.get_foR_eq {n : USize} (x : Arr .i64 n) {md pk : ByteArray} (hx : x.
   rw [hraw]
 
 /-- **Every row of a `foR` `i64` column lies in `[lo, hi]`** when each block's base and base plus `ones w` do: the
-condition `hb` reads only the header (`baseAt`, `widthAt` per block), and `hp` says the payload has no patch list. -/
+condition `hb` reads only the header (`baseAt`, `widthAt` per block). -/
 theorem Arr.get_foR_bound {n : USize} (x : Arr .i64 n) {md pk : ByteArray} (hx : x.enc = .foR md pk)
-    (hp : pk.size ≤ Column.blockStart md (Column.nblk md)) (lo hi : Int) (hl : -2 ^ 63 ≤ lo) (hh : hi < 2 ^ 63)
+    (lo hi : Int) (hl : -2 ^ 63 ≤ lo) (hh : hi < 2 ^ 63)
     (hb : ∀ b < Column.nblk md, lo ≤ (Column.baseAt md b).toInt64.toInt ∧
       (Column.baseAt md b).toInt64.toInt + (Column.ones (Column.widthAt md b)).toNat ≤ hi) (i : Fin n.toNat) :
     lo ≤ (x.get i).toInt ∧ (x.get i).toInt ≤ hi := by
@@ -61,7 +61,7 @@ theorem Arr.get_foR_bound {n : USize} (x : Arr .i64 n) {md pk : ByteArray} (hx :
   rw [hx] at hw
   have hlt : i.1 / Column.blk md < Column.nblk md := Nat.div_lt_of_lt_mul (by
     have := hw.2.2.1; have := i.2; have := Nat.mul_comm (Column.blk md) (Column.nblk md); omega)
-  obtain ⟨r, hr, he⟩ := foRBits_bound md pk i.1 hp
+  obtain ⟨r, hr, he⟩ := foRBits_bound md pk i.1
   obtain ⟨h1, h2⟩ := hb _ hlt
   rw [Arr.get_foR_eq x hx i, he]
   have := add_toInt64 (Column.baseAt md (i.1 / Column.blk md)) r (by omega) (by omega)
