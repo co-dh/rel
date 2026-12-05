@@ -7,6 +7,7 @@ public import Rel.RepCols
 public import Rel.RepTabDiv
 public import Rel.RepTabArith
 public import Rel.Lang.Den
+public import Rel.Lang.GenKBits
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -17,13 +18,6 @@ namespace Rel
 open  Rel.Kernel
 
 namespace Tab
-
-/-- The rows of an `Arr.gather` read a valid column. -/
-theorem gather_valid {u : QAtomicType} {m n : USize} {ix : Enc} {x : Arr u n} {y : Arr u m}
-    (h : Arr.gather m ix x = .ok y) : Kernel.Enc.Valid n x.enc := by
-  unfold Arr.gather at h; split at h
-  · exact kgather_valid (by assumption)
-  · cases h
 
 /-- **A column map followed by a filter of nulls** (`$`, the unary float verbs): `Tab.keep` of the rows `(X i, w i)` at
 the flag `flag` holds `a b` exactly where `a` is a value of `X` and `P a b`, given that row by row the flag is a bit,
@@ -61,7 +55,7 @@ theorem cast_holds {s t : QAtomicType} {n : USize} {X : Vals (.atom s) n} {T : T
     obtain ⟨⟨M, sel⟩, -, hU⟩ := Except.bind_eq_ok'.1 hU
     obtain ⟨K, hK, hU⟩ := Except.bind_eq_ok'.1 hU
     obtain ⟨V, hV, -⟩ := Except.bind_eq_ok'.1 hU
-    exact ⟨gather_valid (x := X) hK, gather_valid (x := w) hV⟩
+    exact ⟨Arr.valid_of_gather (x := X) hK, Arr.valid_of_gather (x := w) hV⟩
   have hcm := colMap_get (colArr_ok hw) (hn := nofun)
   have hfl := colMap_post hf
   -- each row: the flag `1` and the image read back, or the flag `0` and no image

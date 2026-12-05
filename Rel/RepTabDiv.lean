@@ -253,9 +253,9 @@ theorem mem_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) B} (h : Ta
   obtain ⟨EN, hEN⟩ : ∃ F : Nat → Nat, ∀ i, F i = max (min (Hf i).toNat m.toNat) (SN i) := ⟨_, fun _ => rfl⟩
   obtain ⟨wN, hwN⟩ : ∃ F : Nat → Nat, ∀ i, F i = EN i - SN i := ⟨_, fun _ => rfl⟩
   have hL63 : ∀ i, Lf i < 2 ^ 63 := fun i => by
-    rw [hLf, toInt64_toInt_cond]; have := ((raw .i64 n lo.enc)[i]?.getD 0).toNat_lt; split <;> omega
+    rw [hLf, Verify.toInt_toInt64]; have := ((raw .i64 n lo.enc)[i]?.getD 0).toNat_lt; split <;> omega
   have hH63 : ∀ i, Hf i < 2 ^ 63 := fun i => by
-    rw [hHf, toInt64_toInt_cond]; have := ((raw .i64 n up.enc)[i]?.getD 0).toNat_lt; split <;> omega
+    rw [hHf, Verify.toInt_toInt64]; have := ((raw .i64 n up.enc)[i]?.getD 0).toNat_lt; split <;> omega
   have hcell : ∀ (i : Fin n.toNat) (j : Nat), j < m.toNat →
       (((lo.get i).toInt ≤ (j : Int) ∧ (j : Int) < (up.get i).toInt) ↔ SN i ≤ j ∧ j < EN i) := by
     intro i j hj
@@ -2535,7 +2535,7 @@ theorem atIx_holds {B : Obj} {n : USize} {X : Vals (.prod (.arr B) .long) n} {T 
     rw [eg, Except.ok.injEq] at e2
     rw [ea, Except.ok.injEq] at e3
     rw [← e3, ← e1, ← e2]
-    have hA := toInt64_toInt_cond a0
+    have hA := Verify.toInt_toInt64 a0
     have hE := toInt64_toInt_nat (hwl i)
     have h0 : (0 : UInt64).toInt64.toInt = 0 := rfl
     simp only [decide_eq_true_eq, Int64.lt_iff_toInt_lt, Int64.le_iff_toInt_le, hE, h0]

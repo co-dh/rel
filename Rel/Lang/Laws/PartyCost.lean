@@ -112,38 +112,34 @@ theorem mapDen_mem {A B : Obj} {T : Core.Rel A.El B.El} : ∀ {xs : List A.El} {
 
 /-! ### Sums of non-negative words -/
 
-/-- The integer sum of a list of words. -/
-def isum (ys : List Int64) : Int := (ys.map Int64.toInt).sum
-
-theorem isum_cons (y : Int64) (ys : List Int64) : isum (y :: ys) = y.toInt + isum ys := by simp [isum]
-theorem isum_append (a b : List Int64) : isum (a ++ b) = isum a + isum b := by
+theorem ysum_append (a b : List Int64) : ysum (a ++ b) = ysum a + ysum b := by
   induction a with
-  | nil => simp [isum]
-  | cons x a ih => rw [List.cons_append, isum_cons, isum_cons, ih]; omega
+  | nil => simp [ysum]
+  | cons x a ih => rw [List.cons_append, ysum_cons, ysum_cons, ih]; omega
 
-theorem isum_nonneg {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) : 0 ≤ isum ys := by
+theorem ysum_nonneg {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) : 0 ≤ ysum ys := by
   induction ys with
-  | nil => simp [isum]
+  | nil => simp [ysum]
   | cons y ys ih =>
-    rw [isum_cons]
+    rw [ysum_cons]
     have := h y (by simp); have := ih fun z hz => h z (by simp [hz]); omega
 
 /-- `sum` at `i64` over non-negative words: defined exactly where the integer sum is a word, and equal to it. -/
 theorem sumDen_nn {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) (s : Int64) :
-    sumDen .i64 ys s ↔ isum ys < 2 ^ 63 ∧ s.toInt = isum ys := by
+    sumDen .i64 ys s ↔ ysum ys < 2 ^ 63 ∧ s.toInt = ysum ys := by
   rw [sumDen_fold (by decide)]
   induction ys using snocInd generalizing s with
   | nil =>
     rw [foldDen_empty]
     constructor
-    · rintro ⟨_, rfl⟩; exact ⟨by simp [isum], rfl⟩
-    · rintro ⟨-, hs⟩; exact ⟨0, Int64.toInt_inj.1 (by simpa [isum] using hs)⟩
+    · rintro ⟨_, rfl⟩; exact ⟨by simp [ysum], rfl⟩
+    · rintro ⟨-, hs⟩; exact ⟨0, Int64.toInt_inj.1 (by simpa [ysum] using hs)⟩
   | snoc ys y ih =>
     have hy : 0 ≤ y.toInt := h y (by simp)
     have hys : ∀ z ∈ ys, 0 ≤ z.toInt := fun z hz => h z (by simp [hz])
-    have h0 := isum_nonneg hys
-    rw [foldDen_snoc, isum_append]
-    have hsy : isum [y] = y.toInt := by simp [isum]
+    have h0 := ysum_nonneg hys
+    rw [foldDen_snoc, ysum_append]
+    have hsy : ysum [y] = y.toInt := by simp [ysum]
     rw [hsy]
     have hnul : ∀ x : Int64, 0 ≤ x.toInt → x ≠ Alg.nul := fun x hx e => by
       subst e; have : Alg.nul.toInt = -2 ^ 63 := by decide
@@ -155,8 +151,8 @@ theorem sumDen_nn {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) (s : Int64
       refine ⟨by omega, ?_⟩
       rw [Int64.toInt_add, Int.bmod_eq_of_le (by omega) (by omega)]; omega
     · rintro ⟨h1, h2⟩
-      have hb : -2 ^ 63 ≤ isum ys ∧ isum ys < 2 ^ 63 := ⟨by omega, by omega⟩
-      refine ⟨Int64.ofInt (isum ys), (ih hys _).2 ⟨hb.2, Int64.toInt_ofInt_of_le hb.1 hb.2⟩, ?_⟩
+      have hb : -2 ^ 63 ≤ ysum ys ∧ ysum ys < 2 ^ 63 := ⟨by omega, by omega⟩
+      refine ⟨Int64.ofInt (ysum ys), (ih hys _).2 ⟨hb.2, Int64.toInt_ofInt_of_le hb.1 hb.2⟩, ?_⟩
       have e1 := Int64.toInt_ofInt_of_le hb.1 hb.2
       refine (stepDen_add_iff _ _ _).2 ⟨hnul _ (by omega), hnul _ hy, by omega, by omega, ?_⟩
       apply Int64.toInt_inj.1
@@ -188,7 +184,7 @@ variable (r : Core.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop)
 
 /-- `p` costs `z`: its ratings `ys` (`F(r)`), each in `N`, sum to `z`. -/
 def CostI (p : List Int64) (z : Int) : Prop :=
-  ∃ ys, mapDen (A := .long) (B := .long) r p ys ∧ (∀ y ∈ ys, uN y) ∧ isum ys = z
+  ∃ ys, mapDen (A := .long) (B := .long) r p ys ∧ (∀ y ∈ ys, uN y) ∧ ysum ys = z
 
 theorem costI_nil (z : Int) : CostI r uN [] z ↔ z = 0 := by
   constructor
@@ -200,10 +196,10 @@ theorem costI_cons (e : Int64) (p : List Int64) (z : Int) :
   constructor
   · rintro ⟨_, h, hu, rfl⟩
     obtain ⟨y, ys, rfl, h0, h⟩ := (mapDen_cons_iff _ _ _ _).1 h
-    exact ⟨y, isum ys, h0, hu y (by simp), ⟨ys, h, fun x hx => hu x (by simp [hx]), rfl⟩, isum_cons _ _⟩
+    exact ⟨y, ysum ys, h0, hu y (by simp), ⟨ys, h, fun x hx => hu x (by simp [hx]), rfl⟩, ysum_cons _ _⟩
   · rintro ⟨y, _, h0, hy, ⟨ys, h, hu, rfl⟩, rfl⟩
     exact ⟨y :: ys, (mapDen_cons_iff _ _ _ _).2 ⟨y, ys, rfl, h0, h⟩,
-      fun x hx => (List.mem_cons.1 hx).elim (· ▸ hy) (hu x), isum_cons _ _⟩
+      fun x hx => (List.mem_cons.1 hx).elim (· ▸ hy) (hu x), ysum_cons _ _⟩
 
 theorem costI_append (p q : List Int64) (z : Int) :
     CostI r uN (p ++ q) z ↔ ∃ z1 z2, CostI r uN p z1 ∧ CostI r uN q z2 ∧ z = z1 + z2 := by
@@ -230,7 +226,7 @@ theorem costI_fun (hr : ∀ e y y', r e y → r e y' → y = y') :
     rw [hr _ _ _ h0 h0', costI_fun hr hp hp']
 
 theorem costI_nonneg (hnn : ∀ x, uN x → 0 ≤ x.toInt) {p : List Int64} {z : Int} (h : CostI r uN p z) : 0 ≤ z := by
-  obtain ⟨ys, -, hu, rfl⟩ := h; exact isum_nonneg fun y hy => hnn y (hu y hy)
+  obtain ⟨ys, -, hu, rfl⟩ := h; exact ysum_nonneg fun y hy => hnn y (hu y hy)
 
 /-- `choose = π₁ ∪ π₂` on a pair of parties. -/
 def CH : Core.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)) := graph Prod.fst ∪ graph Prod.snd
@@ -251,9 +247,9 @@ theorem SX_iff (C : Core.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El 
 abbrev SF := SX CH
 
 /-- `F(U) sum U` at the integers: a list to the word of `N` its integer sum is. -/
-def sumN : Core.Rel (List Int64) Int64 := graph isum ≫ (graph Int64.toInt)° ≫ corefl uN
+def sumN : Core.Rel (List Int64) Int64 := graph ysum ≫ (graph Int64.toInt)° ≫ corefl uN
 
-theorem sumN_iff (ys : List Int64) (s : Int64) : sumN uN ys s ↔ uN s ∧ s.toInt = isum ys := by
+theorem sumN_iff (ys : List Int64) (s : Int64) : sumN uN ys s ↔ uN s ∧ s.toInt = ysum ys := by
   simp only [sumN, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.corefl]
   constructor
   · rintro ⟨_, rfl, _, h, rfl, hs⟩; exact ⟨hs, h.symm⟩
@@ -281,19 +277,19 @@ def ST : Core.Rel (Obj.El (.prod .long (.arr (.prod .long .long)))) (Obj.El (.pr
     (graph Prod.snd ≫ mapDen (MX uN) ≫ sumN uN)
 
 theorem ST_iff (q : Obj.El (.prod .long (.arr (.prod .long .long)))) (w : Obj.El (.prod .long .long)) :
-    ST r uN q w ↔ (∃ y s, r q.1 y ∧ uN y ∧ (∀ x ∈ q.2, uN x.2) ∧ uN s ∧ s.toInt = isum (q.2.map Prod.snd) ∧ uN w.1 ∧
-      w.1.toInt = y.toInt + s.toInt) ∧ ∃ ms, mapDen (MX uN) q.2 ms ∧ uN w.2 ∧ w.2.toInt = isum ms := by
+    ST r uN q w ↔ (∃ y s, r q.1 y ∧ uN y ∧ (∀ x ∈ q.2, uN x.2) ∧ uN s ∧ s.toInt = ysum (q.2.map Prod.snd) ∧ uN w.1 ∧
+      w.1.toInt = y.toInt + s.toInt) ∧ ∃ ms, mapDen (MX uN) q.2 ms ∧ uN w.2 ∧ w.2.toInt = ysum ms := by
   have hg : ∀ (m : List (Int64 × Int64)) w, mapDen (A := .prod .long .long) (B := .long) (graph Prod.snd) m w ↔
     w = m.map Prod.snd := mapDen_graph (A := .prod .long .long) (B := .long) Prod.snd
   simp only [ST, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph, Prod.exists, sumN_iff, hg]
   constructor
   · rintro ⟨⟨y, s, ⟨⟨_, rfl, y', hy, rfl, hyu⟩, _, rfl, _, rfl, ys, hys, hsu, hs⟩, _, rfl, hw1u, hw1⟩, _, rfl, ms, hms, hw2⟩
     obtain ⟨rfl, hall⟩ := (mapDen_corefl uN _ _).1 hys
-    exact ⟨⟨_, s, hy, hyu, fun x hx => hall _ (List.mem_map_of_mem hx), hsu, hs, hw1u, by rw [hw1]; simp [isum]⟩,
+    exact ⟨⟨_, s, hy, hyu, fun x hx => hall _ (List.mem_map_of_mem hx), hsu, hs, hw1u, by rw [hw1]; simp [ysum]⟩,
       ms, hms, hw2⟩
   · rintro ⟨⟨y, s, hy, hyu, hall, hsu, hs, hw1u, hw1⟩, ms, hms, hw2⟩
     refine ⟨⟨y, s, ⟨⟨_, rfl, y, hy, rfl, hyu⟩, _, rfl, _, rfl, _, (mapDen_corefl uN _ _).2 ⟨rfl, ?_⟩, hsu, hs⟩, _, rfl, hw1u,
-      by rw [hw1]; simp [isum]⟩, _, rfl, ms, hms, hw2⟩
+      by rw [hw1]; simp [ysum]⟩, _, rfl, ms, hms, hw2⟩
     intro z hz; obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hz; exact hall x hx
 
 variable (K : Core.Rel (Obj.El .long) (Obj.El (.arr .long)))
@@ -308,16 +304,16 @@ def PA (e : Int64) (w : Obj.El (.prod .long .long)) : Prop :=
 theorem inc_bound : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long))}
     {ps : List (Obj.El (.prod (.arr .long) (.arr .long)))} {z : Int},
     mapDen (A := .long) (B := .prod .long .long) (fun k v => PA r uN K k v) ks vs → mapDen (mu (forestStep K SF)) ks ps →
-    CostI r uN (ps.map Prod.snd).flatten z → z ≤ isum (vs.map Prod.snd)
+    CostI r uN (ps.map Prod.snd).flatten z → z ≤ ysum (vs.map Prod.snd)
   | [], vs, ps, z, hv, hp, hz => by
     rw [(mapDen_nil_iff _ _).1 hv, (mapDen_nil_iff _ _).1 hp] at *
-    simp [(costI_nil r uN _).1 hz, isum]
+    simp [(costI_nil r uN _).1 hz, ysum]
   | k :: ks, _, _, z, hv, hp, hz => by
     obtain ⟨v, vs, rfl, hv0, hv⟩ := (mapDen_cons_iff _ _ _ _).1 hv
     obtain ⟨p, ps, rfl, hp0, hp⟩ := (mapDen_cons_iff _ _ _ _).1 hp
     simp only [List.map_cons, List.flatten_cons] at hz ⊢
     obtain ⟨z1, z2, h1, h2, rfl⟩ := (costI_append r uN _ _ _).1 hz
-    rw [isum_cons]
+    rw [ysum_cons]
     have := (hv0.2.2.1 p hp0).2 z1 h1
     have := inc_bound hv hp h2
     omega
@@ -325,11 +321,11 @@ theorem inc_bound : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long)
 theorem exc_bound : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long))}
     {ps : List (Obj.El (.prod (.arr .long) (.arr .long)))} {qs : List (Obj.El (.arr .long))} {ms : List Int64} {z : Int},
     mapDen (A := .long) (B := .prod .long .long) (fun k v => PA r uN K k v) ks vs → mapDen (mu (forestStep K SF)) ks ps → mapDen CH ps qs →
-    mapDen (MX uN) vs ms → CostI r uN qs.flatten z → z ≤ isum ms
+    mapDen (MX uN) vs ms → CostI r uN qs.flatten z → z ≤ ysum ms
   | [], vs, ps, qs, ms, z, hv, hp, hq, hm, hz => by
     rw [(mapDen_nil_iff _ _).1 hv] at hm; rw [(mapDen_nil_iff _ _).1 hp] at hq
     rw [(mapDen_nil_iff _ _).1 hq] at hz; rw [(mapDen_nil_iff _ _).1 hm]
-    simp [(costI_nil r uN _).1 hz, isum]
+    simp [(costI_nil r uN _).1 hz, ysum]
   | k :: ks, _, _, _, _, z, hv, hp, hq, hm, hz => by
     obtain ⟨v, vs, rfl, hv0, hv⟩ := (mapDen_cons_iff _ _ _ _).1 hv
     obtain ⟨p, ps, rfl, hp0, hp⟩ := (mapDen_cons_iff _ _ _ _).1 hp
@@ -337,7 +333,7 @@ theorem exc_bound : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long)
     obtain ⟨m, ms, rfl, hm0, hm⟩ := (mapDen_cons_iff _ _ _ _).1 hm
     simp only [List.flatten_cons] at hz
     obtain ⟨z1, z2, h1, h2, rfl⟩ := (costI_append r uN _ _ _).1 hz
-    rw [isum_cons]
+    rw [ysum_cons]
     have := exc_bound hv hp hq hm h2
     obtain ⟨-, -, rfl⟩ := (MX_iff uN _ _).1 hm0
     have hb := hv0.2.2.1 p hp0
@@ -356,7 +352,7 @@ theorem exc_bound : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long)
 theorem attain : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long))} {ms : List Int64},
     mapDen (A := .long) (B := .prod .long .long) (fun k v => PA r uN K k v) ks vs → mapDen (MX uN) vs ms →
     ∃ ps qs, mapDen (mu (forestStep K SF)) ks ps ∧ mapDen CH ps qs ∧
-      CostI r uN (ps.map Prod.snd).flatten (isum (vs.map Prod.snd)) ∧ CostI r uN qs.flatten (isum ms)
+      CostI r uN (ps.map Prod.snd).flatten (ysum (vs.map Prod.snd)) ∧ CostI r uN qs.flatten (ysum ms)
   | [], vs, ms, hv, hm => by
     rw [(mapDen_nil_iff _ _).1 hv] at hm ⊢; rw [(mapDen_nil_iff _ _).1 hm]
     exact ⟨[], [], mapDen_nil_nil _, mapDen_nil_nil _, (costI_nil r uN _).2 rfl, (costI_nil r uN _).2 rfl⟩
@@ -368,9 +364,9 @@ theorem attain : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long))} 
     obtain ⟨-, -, rfl⟩ := (MX_iff uN _ _).1 hm0
     refine ⟨p :: ps, (if v.2 < v.1 then p.1 else p.2) :: qs, (mapDen_cons_iff _ _ _ _).2 ⟨p, ps, rfl, hp0, hp⟩,
       (mapDen_cons_iff _ _ _ _).2 ⟨_, qs, rfl, by split <;> simp [CH, Core.Rel.graph], hq⟩, ?_, ?_⟩
-    · simp only [List.map_cons, List.flatten_cons, isum_cons]
+    · simp only [List.map_cons, List.flatten_cons, ysum_cons]
       exact (costI_append r uN _ _ _).2 ⟨_, _, hc2, h1, rfl⟩
-    · simp only [List.flatten_cons, isum_cons]
+    · simp only [List.flatten_cons, ysum_cons]
       refine (costI_append r uN _ _ _).2 ⟨_, _, ?_, h2, rfl⟩
       split
       · exact hc1
@@ -606,7 +602,7 @@ variable (hnn : ∀ i, 0 ≤ (U.row i).toInt)
 
 include hnn in
 theorem Tm.sumU_den (ρ : Val) :
-    (Tm.sumU U).den ρ = fun ys s => (∀ y ∈ ys, InU U y) ∧ InU U s ∧ s.toInt = isum ys := by
+    (Tm.sumU U).den ρ = fun ys s => (∀ y ∈ ys, InU U y) ∧ InU U s ∧ s.toInt = ysum ys := by
   funext ys s; apply propext
   unfold Tm.sumU
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_sumRow]

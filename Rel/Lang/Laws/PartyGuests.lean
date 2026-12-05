@@ -34,7 +34,7 @@ include hG hW in
 theorem attainG : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long))} {ms : List Int64},
     mapDen (A := .long) (B := .prod .long .long) (fun k v => CB k v ∧ GP B r uN G k v) ks vs → mapDen (MX uN) vs ms →
     ∃ ps qs, mapDen FB ks ps ∧ mapDen CH ps qs ∧
-      CostI r uN (ps.map Prod.snd).flatten (isum (vs.map Prod.snd)) ∧ CostI r uN qs.flatten (isum ms) ∧
+      CostI r uN (ps.map Prod.snd).flatten (ysum (vs.map Prod.snd)) ∧ CostI r uN qs.flatten (ysum ms) ∧
       (∀ y, y ∈ (ps.map Prod.snd).flatten ↔ ∃ k ∈ ks, ∃ g, B g k ∧ G g y) ∧ (∀ y, y ∈ qs.flatten ↔ ∃ k ∈ ks, G k y)
   | [], vs, ms, hv, hm => by
     rw [(mapDen_nil_iff _ _).1 hv] at hm ⊢; rw [(mapDen_nil_iff _ _).1 hm]
@@ -50,9 +50,9 @@ theorem attainG : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long))}
     have hle := @Int64.le_iff_toInt_le v.2 v.1
     refine ⟨p :: ps, (if v.2 ≤ v.1 then p.1 else p.2) :: qs, (mapDen_cons_iff _ _ _ _).2 ⟨p, ps, rfl, hp0, hp⟩,
       (mapDen_cons_iff _ _ _ _).2 ⟨_, qs, rfl, by split <;> simp [CH, Core.Rel.graph], hq⟩, ?_, ?_, ?_, ?_⟩
-    · simp only [List.map_cons, List.flatten_cons, isum_cons]
+    · simp only [List.map_cons, List.flatten_cons, ysum_cons]
       exact (costI_append r uN _ _ _).2 ⟨_, _, hc2, h1, rfl⟩
-    · simp only [List.flatten_cons, isum_cons]
+    · simp only [List.flatten_cons, ysum_cons]
       refine (costI_append r uN _ _ _).2 ⟨_, _, ?_, h2, rfl⟩
       by_cases h : v.2 < v.1
       · rw [if_pos h, if_pos (hle.2 (Int.le_of_lt (hlt.1 h)))]; exact hc1
@@ -219,7 +219,7 @@ theorem greedy_list : ∀ {ks : List Int64} {gs : List (Obj.El (.prod (.arr .lon
     {cs : List (List Int64)} {vs : List (Obj.El (.prod .long .long))} {ms : List Int64},
     mapDen (A := .long) (B := .prod (.arr .long) (.arr .long)) (fun k g => GQ B r uN k g) ks gs →
     mapDen (PK r uN) gs cs → mapDen (A := .long) (B := .prod .long .long) CB ks vs → mapDen (MX uN) vs ms →
-    CostI r uN (gs.map Prod.snd).flatten (isum (vs.map Prod.snd)) ∧ CostI r uN cs.flatten (isum ms)
+    CostI r uN (gs.map Prod.snd).flatten (ysum (vs.map Prod.snd)) ∧ CostI r uN cs.flatten (ysum ms)
   | [], gs, cs, vs, ms, hg, hc, hv, hm => by
     rw [(mapDen_nil_iff _ _).1 hg] at hc ⊢; rw [(mapDen_nil_iff _ _).1 hv] at hm ⊢
     rw [(mapDen_nil_iff _ _).1 hc, (mapDen_nil_iff _ _).1 hm]
@@ -234,9 +234,9 @@ theorem greedy_list : ∀ {ks : List Int64} {gs : List (Obj.El (.prod (.arr .lon
     obtain ⟨-, -, rfl⟩ := (MX_iff uN _ _).1 hm0
     obtain ⟨-, hcc⟩ := pick_cost hr h1 h2 hc0
     refine ⟨?_, ?_⟩
-    · simp only [List.map_cons, List.flatten_cons, isum_cons]
+    · simp only [List.map_cons, List.flatten_cons, ysum_cons]
       exact (costI_append r uN _ _ _).2 ⟨_, _, h2, r3, rfl⟩
-    · simp only [List.flatten_cons, isum_cons]
+    · simp only [List.flatten_cons, ysum_cons]
       exact (costI_append r uN _ _ _).2 ⟨_, _, hcc, r4, rfl⟩
 
 variable {uE : Int64 → Prop} (hKE : ∀ e ks, uE e → lamDen (A := Obj.long) (B := Obj.long) B° e ks → ∀ k ∈ ks, uE k)

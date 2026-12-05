@@ -133,10 +133,6 @@ theorem Tm.moves_length (ρ : Val) {B : Obj} {os : List Obj} {x : Obj.El (.arr B
     (h : (((Tm.upCall B os).join .id).join (Tm.downCall B os)).lam.den ρ x xss) : ∀ ys ∈ xss, ys.length = x.length :=
   fun ys hys => (((Tm.rotMoves_den ρ x ys).1 ((((lamDen_iff _ _ _).1 h).2 ys).1 hys))).length_eq
 
-theorem Tm.mapRow_den (ρ : Val) {A B : Obj} (R : Tm A B) :
-    ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R).den ρ = mapDen (R.den ρ) := by
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow]
-
 /-- `e ≜ (nil°×𝟙) π₂ F(τ)` of `trans`: the next row's columns, `F(τ)`, where the columns so far are none. -/
 def Tm.transE (B : Obj) : Tm (.prod (.arr (.set B)) (.arr B)) (.arr (.set B)) :=
   ((Tm.pair (.comp .outl (Tm.closedNil (.set B)).conv) (.comp .outr .id)).comp .outr).comp
@@ -219,7 +215,7 @@ theorem Tm.transStep_iff (ρ : Val) (u : List (Obj.set B).El) (y : List B.El) (w
   simp only [Tm.den] at hn
   have he : ∀ w, (Tm.transE B).den ρ (u, y) w ↔ u = [] ∧ w = y.map fun a => B.setOf [a] (by simp) := fun w => by
     unfold Tm.transE
-    rw [Tm.den_comp_eq, Tm.mapRow_den, hτ]
+    rw [Tm.den_comp_eq, Tm.fmap_den, hτ]
     simp only [Tm.den, hn]
     constructor
     · rintro ⟨b, ⟨p, ⟨⟨m, hm, hm0⟩, ⟨m', hm', hid⟩⟩, hb⟩, hw⟩
@@ -231,7 +227,7 @@ theorem Tm.transStep_iff (ρ : Val) (u : List (Obj.set B).El) (y : List B.El) (w
   have hd : ¬ (Tm.dom (Tm.transE B)).den ρ (u, y) (u, y) ↔ u ≠ [] := by
     rw [Tm.dom_den]
     exact ⟨fun h hu => h ⟨rfl, _, (he _).2 ⟨hu, rfl⟩, (he _).2 ⟨hu, rfl⟩⟩, fun hu ⟨_, _, h, _⟩ => hu ((he _).1 h).1⟩
-  have hmap := Tm.mapRow_den ρ ((((Tm.outl.comp (.prim elemsRow : Tm (.set B) (.arr B))).pair
+  have hmap := Tm.fmap_den ρ ((((Tm.outl.comp (.prim elemsRow : Tm (.set B) (.arr B))).pair
     (Tm.outr.comp .id)).comp (Tm.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))).comp (Tm.collect B))
   rw [hs] at hmap
   unfold Tm.transStep
@@ -566,7 +562,7 @@ theorem Tm.alImageLift_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os
     let lift : Tm (.arr (.sum A (.prod A (.set (.arr A))))) (.arr (.set (.arr A))) := Tm.prim mapRow
     (lift.arg (cp.comp p)).den ρ = (lift.arg (cp.comp (image.meet p))).den ρ := by
   dsimp only
-  rw [Tm.mapRow_den, Tm.mapRow_den, Tm.den_comp_eq, Tm.den_comp_eq, Tm.alImage_den]
+  rw [Tm.fmap_den, Tm.fmap_den, Tm.den_comp_eq, Tm.den_comp_eq, Tm.alImage_den]
 
 /-- `(R×N(R)) (𝟙×nonEmpty) cons = (𝟙×nonEmpty) cons N(R)`: `cons` is natural and `N(R)` keeps a list non-empty. -/
 theorem Tm.consNonEmpty_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ : Val) :
@@ -591,8 +587,8 @@ theorem Tm.consNonEmpty_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ :
   obtain ⟨a, m⟩ := p
   have hpair : ∀ q, ((Tm.outl.comp R).pair (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R))).den ρ (a, m) q ↔
       R.den ρ a q.1 ∧ mapDen (R.den ρ) m q.2 := fun q => by
-    rw [← Tm.mapRow_den]; simp [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph]
-  simp only [hpair, e, Tm.mapRow_den]
+    rw [← Tm.fmap_den]; simp [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph]
+  simp only [hpair, e, Tm.fmap_den]
   constructor
   · rintro ⟨⟨b, m'⟩, ⟨hb, hm⟩, rfl, hpos⟩
     have hl := ((mapDen_iff _ _ _).1 hm).1

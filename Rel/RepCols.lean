@@ -599,19 +599,9 @@ theorem toInt64_toInt {x : UInt64} (h : x.toNat < 2 ^ 63) : x.toInt64.toInt = x.
   rw [show x.toInt64.toInt = x.toBitVec.toInt from rfl, BitVec.toInt]; simp only [UInt64.toNat_toBitVec]
   omega
 
-/-- The signed reading of a word: itself below `2^63`, itself less `2^64` from there. -/
-theorem toInt64_toInt_cond (x : UInt64) :
-    x.toInt64.toInt = if x.toNat < 2 ^ 63 then (x.toNat : Int) else (x.toNat : Int) - 2 ^ 64 := by
-  split
-  · exact toInt64_toInt (by assumption)
-  · rename_i hx
-    have := x.toNat_lt
-    simp only [UInt64.toInt64, Int64.toInt, Int64.toBitVec, BitVec.toInt_eq_toNat_cond, UInt64.toNat] at *
-    rw [if_neg (by omega)]; simp
-
 /-- A word whose signed reading is not negative is below `2^63` and reads as itself. -/
 theorem toInt64_nonneg {x : UInt64} (h : 0 ≤ x.toInt64.toInt) : x.toNat < 2 ^ 63 ∧ x.toInt64.toInt = x.toNat := by
-  rw [toInt64_toInt_cond] at h ⊢
+  rw [Verify.toInt_toInt64] at h ⊢
   have := x.toNat_lt
   split at h <;> rename_i hx
   · rw [if_pos hx]; exact ⟨hx, rfl⟩

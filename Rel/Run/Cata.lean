@@ -85,14 +85,11 @@ def Lang.PF.childCount {F : Lang.PF Obj true} {m : USize} (c : Lang.PF.Cols fals
   | .ok e => .ok (Arr.mk e (Lang.PF.nX_closed c h).1 (Lang.PF.nX_closed c h).2)
   | .error s => .error s
 
-/-- `fix(1 + X)`, the naturals. -/
-abbrev Nat1 : Lang.PF Obj true := .sum .one (.X 0) rfl
-
--- `Bin`'s shape rows leaf, node, leaf, node: `0, 2, 0, 2`; `Nat1`'s zero, succ, succ: `0, 1, 1`
+-- `Bin`'s shape rows leaf, node, leaf, node: `0, 2, 0, 2`; `NatF`'s zero, succ, succ: `0, 1, 1`
 #guard match Lang.PF.childCount (F := Bin) (m := 4) (Arr.bools 4 (· % 2 == 1), (), ((), ())) with
   | .ok c => c.toList.map Int64.toInt == [0, 2, 0, 2]
   | .error _ => false
-#guard match Lang.PF.childCount (F := Nat1) (m := 3) (Arr.bools 3 (· ≥ 1), (), ()) with
+#guard match Lang.PF.childCount (F := NatF) (m := 3) (Arr.bools 3 (· ≥ 1), (), ()) with
   | .ok c => c.toList.map Int64.toInt == [0, 1, 1]
   | .error _ => false
 
@@ -169,14 +166,14 @@ def Tab.rollF {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} (S : Lang.P
     Lang.PF.rollGo C Bt F (← colMap .sub n P c) S
 
 
-/-- Two rows of `Nat1(fix Nat1)`: `inl ()` and `inr` of the tree `inr inl` stored at depth `d₀`. -/
-def nat1X (d₀ : UInt64) : Vals (Nat1.app fun _ => .fix Nat1) 2 :=
-  ValsB.ofGen (a := .one) (b := .fix Nat1) rfl (Arr.bools 2 (· == 1)) ()
+/-- Two rows of `NatF(fix NatF)`: `inl ()` and `inr` of the tree `inr inl` stored at depth `d₀`. -/
+def nat1X (d₀ : UInt64) : Vals (NatF.app fun _ => .fix NatF) 2 :=
+  ValsB.ofGen (a := .one) (b := .fix NatF) rfl (Arr.bools 2 (· == 1)) ()
     ⟨1, Opt.ofArr (Arr.ofFn .i64 2 fun _ => 0), Opt.ofArr (Arr.ofFn .i64 2 fun j => j.1.toUInt64),
       Arr.ofFn .i64 1 fun _ => d₀, (Arr.bools 1 fun _ => false, (), ())⟩
 
 /-- The one child of `nat1X`: the tree `inl ()`. -/
-def nat1K : Vals (.fix Nat1) 1 := ⟨1, Arr.ofFn .i64 1 fun _ => 0, Arr.ofFn .i64 1 fun _ => 1,
+def nat1K : Vals (.fix NatF) 1 := ⟨1, Arr.ofFn .i64 1 fun _ => 0, Arr.ofFn .i64 1 fun _ => 1,
   Arr.ofFn .i64 1 fun _ => 0, (Arr.bools 1 fun _ => false, (), ())⟩
 
 /-- The two children of `binX`: the leaf `inl ()` twice, over one shape row. -/
@@ -185,8 +182,8 @@ def binK : Vals (.fix Bin) 2 := ⟨1, Arr.ofFn .i64 2 fun _ => 0, Arr.ofFn .i64 
 
 -- `unroll` then `rollF` rebuilds the rows: the trees `α` makes of the rolled rows are those of the input
 #guard (do
-    let (r, _) ← Lang.PF.unroll Nat1 Nat1 (nat1X 5)
-    let T ← Tab.alpha (← Tab.rollF (B := .fix Nat1) (Lang.PF.ofV r) nat1K)
+    let (r, _) ← Lang.PF.unroll NatF NatF (nat1X 5)
+    let T ← Tab.alpha (← Tab.rollF (B := .fix NatF) (Lang.PF.ofV r) nat1K)
     let T₀ ← Tab.alpha (nat1X 5)
     pure (T.n == 2 && T.toList.map (·.2.1) == T₀.toList.map (·.2.1) &&
       T.toList.map (·.2.1) == [[.inl ()], [.inr (), .inl ()]]) : Except String Bool) matches .ok true

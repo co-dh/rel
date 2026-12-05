@@ -70,7 +70,7 @@ theorem cellSpan_spec {B : Obj} {n m : USize} {lo up : ColB false .i64 n}
   obtain ⟨SN, hSN⟩ : ∃ F : Nat → Nat, ∀ i, F i = (Lf i).toNat := ⟨_, fun _ => rfl⟩
   obtain ⟨EN, hEN⟩ : ∃ F : Nat → Nat, ∀ i, F i = max (min (Hf i).toNat m.toNat) (SN i) := ⟨_, fun _ => rfl⟩
   have hL63 : ∀ i, Lf i < 2 ^ 63 := fun i => by
-    rw [hLf, toInt64_toInt_cond]; have := ((raw .i64 n lo.enc)[i]?.getD 0).toNat_lt; split <;> omega
+    rw [hLf, Verify.toInt_toInt64]; have := ((raw .i64 n lo.enc)[i]?.getD 0).toNat_lt; split <;> omega
   have hcw : ∀ i < n.toNat, 0 ≤ Lf i ∧ Lf i ≤ Hf i ∧ Hf i ≤ m.toNat := fun i hi => by
     have := hc ⟨i, hi⟩; rw [ColB.get_i64 lo (Arr.flat lo _), ColB.get_i64 up (Arr.flat up _)] at this; rw [hLf, hHf]; exact this
   have hsw : ∀ i < n.toNat, (raw .i64 n lo.enc)[i]?.getD 0 = (SN i).toUInt64 := fun i hi => by
