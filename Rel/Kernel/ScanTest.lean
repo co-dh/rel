@@ -222,10 +222,13 @@ example : kwords ((List.range 1).foldlM (kscanRow .max #[1] #[0x8000000000000000
 example : kwords ((List.range 1).foldlM (kscanRow .and #[1] #[1] [#[0]]) #[]) = [0] := by decide
 example : kwords ((List.range 1).foldlM (kscanRow .or #[1] #[1] [#[0]]) #[]) = [1] := by decide
 example : kwords ((List.range 1).foldlM (kscanRow .and #[1] #[1] [#[1]]) #[]) = [1] := by decide
-private def kno (op : Op) (a b : List (Option UInt64)) : List (Option UInt64) :=
+private def kno (op : Op) (a b : List (Option UInt64)) (noMin : Bool := false) : List (Option UInt64) :=
   let n := a.length
   let col (l : List (Option UInt64)) : Enc := wordsFoR (l.map (·.getD 0)).toArray (packOf n fun i => (l[i]?.getD (some 0)).isNone)
-  knul (kscan op false .i64 .i64 (USize.ofNat n) none [(USize.ofNat n, col a), (USize.ofNat n, col b)]) n
+  knul (kscan op false .i64 .i64 (USize.ofNat n) none [(USize.ofNat n, col a), (USize.ofNat n, col b)] [] [] false noMin) n
+-- under `noMin` a null row passes, though `max` of two nulls leaves the word 2^63 under its flag
+#guard kno .max [none] [none] true = [none]
+#guard kno .max [none, some 5] [none, some 3] true = [none, some 5]
 #guard kno .max [none] [some 5] = [some 5]
 #guard kno .min [none] [some 5] = [none]
 #guard kno .max [none] [none] = [none]
@@ -261,6 +264,11 @@ private def kmin (noMin : Bool) : Except String (Enc × Option UInt64) :=
   kscan .add false .i64 .i64 2 none (ks 2 [wordsFoR #[5, 0x7fffffffffffffff], wordsFoR #[0, 1]]) [] [] false noMin
 #guard (match kmin true with
   | .error e => e == "kscan: row 1 holds the word 2^63, which a nullable column reads as null"
+  | .ok _ => false)
+-- two such rows read backwards: the error names the smallest answer row
+#guard (match kscan .add true .i64 .i64 2 none (ks 2 [wordsFoR #[0x7fffffffffffffff, 0x7fffffffffffffff],
+    wordsFoR #[1, 1]]) [] [] false true with
+  | .error e => e == "kscan: row 0 holds the word 2^63, which a nullable column reads as null"
   | .ok _ => false)
 #guard (kmin false).toOption.map (fun r => (r.1.raw .i64 2).toList) = some [5, 0x8000000000000000]
 #guard (kscan .add false .i64 .i64 2 none (ks 2 [wordsFoR #[5, 6], wordsFoR #[0, 1]]) [] [] false true).toOption.map
