@@ -123,28 +123,6 @@ def foRMeta (lg : Nat) (nul : UInt64) (sumn : Nat) (bs : Array (UInt64 × UInt64
         lg.toUInt64 8
     ++ bs.foldl (init := ByteArray.empty) fun acc b => acc.push b.2.2.2.toUInt8
 
-/-- A section padded up to the multiple of eight the next one starts on. -/
-def alpPad (b : ByteArray) : ByteArray :=
-  b ++ ⟨Array.replicate ((8 - b.size % 8) % 8) 0⟩
-
-/-- The exception ladder `Column.alpSects` reads back, `rust/src/layout.rs`'s `exc_layout`: the header (the count of
-`exc`, then `word`), `exc_raw` (element `i` of `x` at `w` bytes, each `i` of `exc`), `exc_off` (at each of the `nb + 1`
-block starts, the exceptions before it, a `u64` like the count, so a column of any length is patched), `exc_pos` (each one's place in its block of `B`) and `last`, each section
-aligned. ALP's blob ends in its block exponents, a FoR patch list in its frames or in nothing. -/
-def excBlob (word : UInt64) (B w nb : Nat) (x : ByteArray) (exc : Array Nat) (last : ByteArray) : ByteArray :=
-  alpPad (Rel.Column.pushBits (Rel.Column.pushBits ByteArray.empty exc.size.toUInt64 8) word 8)
-    ++ alpPad (exc.foldl (init := ByteArray.empty) fun acc i =>
-         Rel.Column.pushBits acc (Rel.Column.bitsAt x (i * w) w) w)
-    ++ alpPad ((Array.range (nb + 1)).foldl (init := ByteArray.empty) fun acc b =>
-         Rel.Column.pushBits acc (exc.filter (· < b * B)).size.toUInt64 8)
-    ++ alpPad (exc.foldl (init := ByteArray.empty) fun acc i =>
-         Rel.Column.pushBits acc (i % B).toUInt64 2)
-    ++ alpPad last
-
-/-- Whether key `k` lies outside the `2 ^ d` keys from frame `f`, so that its block patches it: below `f`, or `k - f`
-read unsigned has a bit at `d` or above. A shift and not `2 ^ d`, which is a big `Nat` at `d = 64`. -/
-def outside (f : Int64) (d : Nat) (k : Int64) : Bool := k < f || d < 64 && (k - f).toUInt64 >>> d.toUInt64 != 0
-
 /-- A block's frame key and residual width: the minimum and the bit length of `mx - mn`, so no key lies outside the
 frame (owner decision T: no patches). The unused arguments keep `encodeAt`'s signature and the theorems over it. -/
 def planOf (_patch : Bool) (_ks : Array Int64) (mn mx : Int64) (_w : Nat) : Int64 × Nat :=
@@ -204,7 +182,7 @@ def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (patch : Bool := true) (
     let lo := b * B
     (acc ++ packRes B (d % 128) fun j =>
       if lo + j < n && (Rel.Column.bitAt nul (lo + j) || 128 ≤ d && keyAt w x (lo + j) == Int64.minValue) then 0 else
-      (if lo + j < n && !outside f d (keyAt w x (lo + j)) then keyAt w x (lo + j) - f else 0).toUInt64,
+      (if lo + j < n then keyAt w x (lo + j) - f else 0).toUInt64,
       b + 1)).1
   (foRMeta lg (sumNul w) n (bs.map fun (mn, mx, s, _, d) => (mn.toUInt64, mx.toUInt64, s, d)), pack)
 
@@ -239,30 +217,15 @@ kernel whose answer is a bitmap hands it to, so no boolean answer is a bitmap `E
 def boolsOf (n : USize) (b : @& ByteArray) : ByteArray × ByteArray := bools n.toNat (Rel.Column.bitAt b)
 
 
-/-- The bytes of the patch list whose header is at byte `e` of `pk`, for `nb` blocks: `rust/src/coc.rs`'s
-`for_layout` of the header's count, element width and frame flag — the ladder `Column.alpSects` gives,
-then a `u64` frame a block when bit 8 of the width word is set. `none` where that word is not one
-`coc_attach` reads: an element width of 1, 2, 4 or 8 and no bit above the flag. -/
-def foRTail (nb : Nat) (pk : ByteArray) (e : Nat) : Option Nat :=
-  let f := (Rel.Column.bitsAt pk (e + 8) 8).toNat
-  if [1, 2, 4, 8].contains (f % 256) && f < 512 then
-    some ((Rel.Column.alpSects nb (Rel.Column.bitsAt pk e 8).toNat (f % 256)).2.2
-      + if f < 256 then 0 else 8 * nb)
-  else none
-
 /-- Whether `(md, pk)` holds `n` elements in the form the writers lay out: one block per started `blk`
-elements, a pack that ends where its last block's residuals do or, with a patch list, where the
-layout its header declares does, `foRTail`, and no width past 64. A column mapped from a file or
+elements, a pack that ends where its last block's residuals do, and no width past 64. A column mapped from a file or
 built by hand can satisfy `Column.WF` without it, and a kernel that moves blocks or residuals whole
 claims only where this holds: a block past the count would be carried into the answer, and a short
-pack would put the next part's residuals in its place. A kernel that cannot carry a patch list
-declines one on top of this. `Verify.foRStd_iff` is `Verify.FoRWF`, `Verify.foRWF_encodeAt` that
-`encode` establishes it, and `rust/src/coc.rs`'s `coc_std` is the same test. -/
+pack would put the next part's residuals in its place. `Verify.foRStd_iff` is `Verify.FoRWF`,
+`Verify.foRWF_encodeAt` that `encode` establishes it. -/
 def foRStd (n : USize) (md pk : ByteArray) : Bool :=
   Rel.Column.nblk md == (n.toNat + Rel.Column.blk md - 1) / Rel.Column.blk md
-    && (pk.size == Rel.Column.blockStart md (Rel.Column.nblk md)
-      || (foRTail (Rel.Column.nblk md) pk (Rel.Column.blockStart md (Rel.Column.nblk md))).map
-          (Rel.Column.blockStart md (Rel.Column.nblk md) + ·) == some pk.size)
+    && pk.size == Rel.Column.blockStart md (Rel.Column.nblk md)
     && (List.range (Rel.Column.nblk md)).all fun b => Rel.Column.widthAt md b ≤ 64
 
 /-- The elements as raw bits. Every specification below is a fold over this, `decode` included, so it
