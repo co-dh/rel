@@ -13,24 +13,24 @@
   {
     "id": "PLAN-THM-E14",
     "name": "plan逐节点正确",
-    "mark": "▶",
+    "mark": "○",
     "content": "NodeSound per nodeB node (allegory+Boolean+product fragment), mirrors gen_sound_spine",
     "deps": [],
     "sha": "",
     "note": "fable 2026-12-01: nuAC risk obsolete (gone since 9907da6; nodeB has no nuAC arm). Open: NodeSound for Plan.nodeB/tabB (EmitC.lean:2292), stated against t.gen (DRY; Tm.gen_sound GenSound.lean:1635 gives den). Missing builder lemmas: shareB, rowB/argB, bothB, known/domOf/boundOf, sizeB, compB, litSide/colsOf, hylo guard, comp tryCatch order, alpha throw. Unit 1 dispatched: PlanSound.lean statement + leaf/Boolean arms. 2026-12-01: units 2–10 merged (last 2aed9a9): NodeSound per arm, every Typed premise closed. Left: op-success premises (hrunN, hrunM, hrunD, hpreI, hWA), inl°/inr° band, arms share/row/both/comp/hylo/alpha. 2026-12-01 u11-u13 merged (master after sdk-u13): 8 arms proved (id outl outr mem top comp meet pair), hWA/hpreI discharged. Every hrun* run-success premise is FALSE on WF input: 2^63-row tables (nub/canon/select/compGroups guards) and foR columns with extra blocks (Enc.WF allows n ≤ blk·nblk, kernels need foRStd); counterexamples /data/tmp/sdk/out-u13/Cex.lean. fable 2026-12-01: invariant (B) is false too (top 2^28+1×1 > crossMax with small std inputs); design already chose partial correctness (Rel/Rep.lean:37-43 error ↦ True; plan-archive R1/Q4). Change BldSound (PlanSound.lean:93) from ∃X, T K = .ok X ∧ … to ∀X, T K = .ok X → …; removes every hrun*; left: LdivBitsPre (hrunL/hrunR), hrunD second conjunct used by comp/meet, ν/μ hF to per-round success. 2026-12-04: PlanOk was unsatisfiable on column-reading nodes and call args; fixed (14f4d0e), every Tm constructor and prim row now has a satisfiability theorem, enforced by Rel/Lang/TestPlanOk.lean (97450e0). Next: rowSound_map.",
     "what": "把上面每一种运算的正确性拼起来：编译出的 plan 里每个节点都正确，所以整棵 plan 正确。",
-    "hold": "owner 2026-12-04 K: run only; plan side deleted (RUNONLY)"
+    "hold": "superseded by RUNONLY: plan side deleted (cfbe4db)"
   },
   {
     "id": "PLAN-THM-E15",
     "name": "编译器总正确性",
-    "mark": "▶",
+    "mark": "○",
     "content": "ofTm_sound (Holds ↔ den) + Plan.run_ofTm in Rel/Lang/PlanSound.lean",
     "deps": [],
     "sha": "",
     "note": "fable 2026-12-01: open. Needs ofTm_sound + Plan.run_ofTm; illFormed side conditions are already GenHyp premises (only closed shares left), R2/Q12 library question overturned 2026-11-18 (plan-archive:23,1313). Adds the non-error side: a refused node (.alpha, row without recipe) throws in Bld.",
     "what": "最终定理：任何 Rel 程序编译后运行的结果，等于它的数学含义。完成后，编译器的正确性就有了完整证明。",
-    "hold": "owner 2026-12-04 K: run only; plan side deleted (RUNONLY)"
+    "hold": "superseded by RUNONLY: plan side deleted (cfbe4db)"
   },
   {
     "id": "9.9",
@@ -100,21 +100,21 @@
   },
   {
     "id": "ONESRC",
-    "mark": "▶",
+    "mark": "○",
     "content": "One source per prim: plan and run from one definition",
     "what": "每个 prim 只写一份（kernel 调用的组合），运行和出 C 都从这一份来；取代逐个 row 证明两份一致的 E14 RowSound。",
     "note": "owner 2026-12-04 J: pause E14 rows; fable design first (two interpretations of one prim program, or Lean compiler C replacing EmitC); evidence: flatten m.toNat+2 vs (m+2).toNat, plan-archive:1653 concatB kept in step by hand; owner 2026-12-04 fix F: write plan builders + Yields for alpha/cata/treeMap (no run copy kept, no program deleted)",
     "deps": [],
     "sha": null,
     "name": "单一来源",
-    "hold": "owner 2026-12-04 K: superseded by RUNONLY (run is the one source)"
+    "hold": "superseded by RUNONLY: plan side deleted (cfbe4db)"
   },
   {
     "id": "FUSED-MEASURE",
     "mark": "○",
     "name": "测量融合",
-    "content": "After the plan-only migration (ONESRC), measure which allegory ops make the most memory passes and make only those fused kernels (Lean body = the small-kernel composition, Rust tied by #guard + differential test, as bitrows).",
-    "what": "plan-only 迁移完成后，测哪些 allegory 运算读写内存最多，只把那几个做成 fused kernel。",
+    "content": "Measure which allegory ops make the most memory passes and make only those fused kernels (Lean body = the small-kernel composition, Rust tied by #guard + differential test, as bitrows).",
+    "what": "测哪些 allegory 运算读写内存最多，只把那几个做成 fused kernel。",
     "note": "owner 2026-12-04 A: keep the small kernels as the trust base; no wholesale allegory-op kernels",
     "deps": [
       "RUNONLY"
@@ -123,12 +123,125 @@
   },
   {
     "id": "RUNONLY",
-    "mark": "▶",
+    "mark": "✓",
     "content": "Run only: the plan side goes; run code reaches encoded columns only through kernels.",
     "what": "只保留 run 一份：kernel 之外的 Lean 代码不能直接读列的编码，只能调 kernel；然后删掉 plan、C emitter、relc、rel-native 和 plan 的证明。",
-    "note": "owner 2026-12-04 K (native exe not the goal, speed is; coc beats dense). Steps: (1) audit run decls reading <code>Enc</code>/<code>Column</code> internals outside kernels + sealing mechanism; (2) route each through a kernel; (3) seal; (4) delete plan side. 2026-12-04 plan approved (/data/tmp/runonly/plan.pdf, T,Q,A, K1-K3, tree check C, exits E, u1 bitmap A); executing; d177536 merged first.",
+    "note": "owner 2026-12-04 K (native exe not the goal, speed is; coc beats dense). Steps: (1) audit run decls reading <code>Enc</code>/<code>Column</code> internals outside kernels + sealing mechanism; (2) route each through a kernel; (3) seal; (4) delete plan side. 2026-12-04 plan approved (/data/tmp/runonly/plan.pdf, T,Q,A, K1-K3, tree check C, exits E, u1 bitmap A); executing; d177536 merged first. 2026-12-05: S1-S26 merged, make check green (compile-diff re-run after TestCompile fix e9ddf1c; 1692 definitions equal, no re-pin). Owner picked T 2026-12-05: no column patches (planOf = (mn, width(mx-mn)), no search). Left: implement T. Owner 2026-12-05 E,G: after the writer step (planOf, no search) delete the patch format and readers; nullable block base = min-1 always (no lowKey/least), a non-null Int64.minValue in a nullable i64/datetime column reads as null (assumed never to occur). Owner 2026-12-05 M: a nullable i64/datetime column never holds a non-null Int64.minValue (element type is Int64 without MIN), stated as an invariant of Opt; writers map MIN to null. Step 1 (ebd5102, unmerged) is red until that lands. Owner 2026-12-05 P,Y: a MIN word entering a nullable column (inr, file load, CSV, set) is a run error naming the row, never a silent null; the invariant covers every atom type incl. f64. Plan /data/tmp/RUNONLY-T4/plan.md (K1-K8). Owner 2026-12-05 F: writers return an error on a non-null word 2^63, in the same pass as the encode. 2026-12-05: T, M, P, Y, E, G, F done and merged (F6 81cfc1e), make check green. Step (4): the plan side was deleted in cfbe4db, its residue in 40d9a82, make check green. The run-time check cost is RUNONLY-COST.",
+    "deps": [],
+    "sha": "40d9a82",
+    "name": "只保留 run"
+  },
+  {
+    "id": "COCQ",
+    "mark": "▶",
+    "content": "kdb 常用的列运算在压缩列上要和 L 一样快：<code>count where v=k</code>、<code>sum v&gt;k</code>、<code>v+1</code>、<code>v*3</code>、<code>sum v mod 7</code>、<code>sums v</code>、<code>sum</code>/<code>max</code>。",
+    "what": "先用 kscan 在同一份数据上测这些运算的单线程 ns/row，和 L 对比，再按差距排优化。",
+    "note": "L 实测在 /data/tmp/lv1/{bench,scan,blk}.log. Design doc/kscan-fast.zh.typ. P1-P5, P8, P9 (Rust fast paths, agy) merged at 851cc24: add1 0.01, max 0.03, rare eq/gt 0.04-0.09, sum 1.6-3.2 ns/row (was 2.2-5.2). Next: P6/P7 (Lean <code>ends</code>, unblocked by RUNONLY), P6 + P7(1) merged f48a8b5; listban fix 51c0376 and P7b groupFold 36419b3 handed to sonrel. Owner picked T (no patches) 2026-12-05: encoding is min/max only, so doc/kscan-derive.zh.typ (E1-E7, J/K/L) is void; bench again after T lands. 2026-12-05: P6, P7(1), P7b (groupFold one kscan with ends) merged at 80c9ccb, make check green. Correction (sonrel): the current doc/kscan-derive.zh.typ is COCQ-D, the post-T range-derivation design (D1-D8), draft awaiting review, not void; only the patch version (E1-E7) is void. Re-bench after T writer step (868d698), /data/tmp/cocq/ks-t.log: mul3 0.23-0.87x, sum 0.62-0.94x, cmp/count _c ~0.72-0.84x, summod7 ~0.9x (scan::chain 59%); no regression beyond noise. Design doc/kscan-derive.zh.typ (D1-D8, N chosen = FOR-STEP). D2+ wait for sonrel patch-reader deletion (enc.rs collision).",
+    "deps": [],
+    "sha": "80c9ccb"
+  },
+  {
+    "id": "LEAN-FLOAT",
+    "mark": "○",
+    "content": "Upgrade the Lean toolchain to a release whose core has <code>Float.Model</code> (at latest v4.33.1); prove monotonicity of <code>+</code>, <code>*</code> by a positive constant, <code>min</code>, <code>max</code> on the model outside NaN, so float blocks join the derived-range class of doc/kscan-derive.zh.typ.",
+    "what": "升级 Lean 版本，用核心自带的浮点模型证明浮点加乘单调，让浮点列也能从元数据推导范围。",
+    "note": "Owner picked X 2026-12-05 (toolchain upgrade, not FloatSpec). Waits for T to land (sonrel) so the bump does not collide with it; core model has no lemmas, monotonicity is ours to prove.",
+    "deps": [
+      "RUNONLY"
+    ],
+    "sha": null
+  },
+  {
+    "id": "FOR-STEP",
+    "mark": "○",
+    "content": "Generalise the foR decode from <code>base + r</code> to <code>base + step·r</code> (per block); affine maps rewrite <code>(base, step)</code> and share the packed bytes. Every <code>foR</code> theorem carries <code>step</code>; old format is <code>step = 1</code>.",
+    "what": "把列的解码从 base+r 推广成 base+step·r，让 v*3、v+5 这类运算只改元数据、不重写数据。",
+    "note": "Owner picked N (as H, go) 2026-12-05. Design: doc/kscan-derive.zh.typ last section. After T lands.",
+    "deps": [
+      "RUNONLY"
+    ],
+    "sha": null
+  },
+  {
+    "id": "GEN-ADJ",
+    "mark": "○",
+    "content": "Add <code>Galois le₁ le₂ l u</code> (explicit relations, owner H) and its consequences to <code>Rel/Core/Order.lean</code>; restate <code>le_ldiv_iff</code>/<code>le_rdiv_iff</code>/<code>Along</code> witnesses as instances and prove the ~20 instances (<code>comp_union</code>, <code>AopS2_30</code> <code>Tm.*_den</code>, …) from them.",
+    "what": "把伴随（Galois 连接）做成 Rel.Core 里的一个通用概念，约 20 条引理改成用它的通用推论证明。",
+    "note": "fable design lean-refactor/doc/generalise-design.zh.typ §4. Owner J: scope set by the measured ranking of lean-refactor GALOIS m1. Data 2026-12-05: galois-m1 <code>instances</code>: 4 known adjunctions, 57 candidates (~40 trivial identity maps); codex LEVEL cluster 71 (<code>pull_le_iff_le_every</code>/<code>pullDef_le_iff</code>).",
     "deps": [],
     "sha": null,
-    "name": "只保留 run"
+    "hold": "owner question 9 open (2026-12-05): D = GEN-MONO first (7-member cluster: one general theorem, the 7 as instances), measure lines removed, then decide the rest; E = all four at once; F = keep waiting until instances filters trivial identity maps and ranks"
+  },
+  {
+    "id": "GEN-MONO",
+    "mark": "○",
+    "content": "Monotonicity family <code>X ⊑ X′ → F X ⊑ F X′</code> (~27 lemmas, 15 in <code>Rel/Lang/Den.lean:1340-1405</code>): state each through <code>Monotonic</code> / <code>MonoRelator.map_mono</code> / <code>Tm.den_mono</code> instead of a separate proof.",
+    "what": "约 27 条“单调性”引理改成同一个通用单调定理的实例。",
+    "note": "fable hand count; class B (same statement shape, different proofs). Scope from GALOIS m1 ranking. Data 2026-12-05: codex mknn cluster 13 (7 members: <code>two_mono</code>, <code>one_mono</code>, <code>recip_mono_den</code>, <code>pDen_mono</code>, <code>Prim.den_mono</code>, <code>compMono_den</code>, <code>Tm.den_mono</code>) and cluster 18 (<code>leq_le</code>/<code>lt_le</code>); galois-m1 <code>instances</code>: 3 confirmed monotone instances.",
+    "deps": [],
+    "sha": null,
+    "hold": "owner question 9 open (2026-12-05): D = GEN-MONO first (7-member cluster: one general theorem, the 7 as instances), measure lines removed, then decide the rest; E = all four at once; F = keep waiting until instances filters trivial identity maps and ranks"
+  },
+  {
+    "id": "GEN-RELATOR",
+    "mark": "○",
+    "content": "Relator laws (id, comp, recip, mono) of <code>rprodMap</code>, <code>sumMap</code>, <code>mapDen</code>, <code>pDen</code>, <code>EDen</code> (~17 lemmas): each map an instance of the existing <code>Relator</code> structure, its laws the structure fields.",
+    "what": "约 17 条函子（relator）定律改成已有 Relator 结构的实例，不再逐个证明。",
+    "note": "fable hand count; not checked whether mapDen/pDen already go through Relator. Data 2026-12-05: Lean <code>instances</code> found 0 relator instances; codex only cluster 72 (<code>listMem_lax</code>, <code>PF.memT_lax</code>, <code>PF.mem_lax</code>).",
+    "deps": [],
+    "sha": null,
+    "hold": "owner question 9 open (2026-12-05): D = GEN-MONO first (7-member cluster: one general theorem, the 7 as instances), measure lines removed, then decide the rest; E = all four at once; F = keep waiting until instances filters trivial identity maps and ranks"
+  },
+  {
+    "id": "GEN-MIRROR",
+    "mark": "○",
+    "content": "Converse mirror pairs (<code>ldiv_le</code>/<code>rdiv_le</code>, <code>fold_le</code>/<code>foldr_le</code>, <code>leq_le</code>/<code>lt_le</code>, ≥ 6 pairs) and Core laws restated at Tm level (≥ 8 pairs, e.g. <code>cstar_simulation</code>/<code>Tm.star_simulation_den</code>): one side derived from the other (converse duality, <code>Tm.den</code>).",
+    "what": "左右镜像的成对引理、以及同一定律在 Core 和 Tm 两层各证一遍的，改成一边由另一边推出。",
+    "note": "fable hand count. Scope from GALOIS m1 ranking. Data 2026-12-05: codex reports list 27 MIRROR clusters (<code>ldivDen</code>/<code>rdivDen</code>, <code>mu</code>/<code>nu</code>, <code>inl</code>/<code>inr</code>, <code>le_union_left</code>/<code>right</code>, le/lt comparisons); /data/tmp/clones/classify/codex-*-report.md.",
+    "deps": [],
+    "sha": null,
+    "hold": "owner question 9 open (2026-12-05): D = GEN-MONO first (7-member cluster: one general theorem, the 7 as instances), measure lines removed, then decide the rest; E = all four at once; F = keep waiting until instances filters trivial identity maps and ranks"
+  },
+  {
+    "id": "DRY-EMB",
+    "mark": "✓",
+    "content": "Delete the true copies the embedding matrix found (lean-refactor <code>similar --all --kind thm --min 0.90</code>, /data/tmp/clones/matrix/thm-090.txt): <code>Vals.row_of_seenKey</code>/<code>seenKey_of_row</code> (= <code>seenKey_iff_row</code> .1/.2), <code>Vals.row_of_codes</code>/<code>codes_of_row</code> (wrappers of <code>ValsB.*</code> at P=True); <code>Tab.gather_valid</code> (RepCast:21) = <code>Arr.valid_of_gather</code> (GenKBits:1355); <code>Tm.mapRow_den</code> = <code>fmap_den</code>; <code>RepCols.toInt64_toInt_cond</code> = <code>Verify.toInt_toInt64</code>; <code>TestFixObj.meetLe_den</code> vs <code>Tm.meetLe_den</code>. Inline callers, keep one statement.",
+    "what": "删掉 embedding 相似度找到的几组重复引理（陈述相同或只是一行包装），调用处改用保留的那条。",
+    "note": "Agent classification by reading sources; verify each pair is the same statement before deleting (use_site for callers). codex (thm-090 clusters 16-80, /data/tmp/clones/classify/codex-thm090-report.md) adds one-line wrappers: Tab.ldivSel_holds, Table.nodup_length_le (= Rel.nodup_length_le), Tab.ofBits_set, Obj.lt_append_iff, lamDen_fun, EDen_iff, Tm.nComp_den (= Fcomp_den.symm), Tm.nMono_den; it also classed 19 clusters GENERAL, 14 MIRROR, 6 LEVEL (input for GEN-*). agy verified (/data/tmp/agy/dryemb-tmp/report.md): seenKey/codes wrappers, gather_valid, mapRow_den, toInt64_toInt_cond confirmed with user lists; TestFixObj.meetLe_den is DIFFERENT (var 0/var 1 instance), drop it. Defs: Rel.Nat1 = NatF (keep NatF), Lang.isum = ysum (keep ysum). Kernel *Test helpers (u, dense, col, ncol, posPast) repeat across standalone test files. Owner 2026-12-05 D: Kernel *Test helpers move to one shared test module the test files import. Runner: agy.",
+    "deps": [],
+    "sha": "28c4e79"
+  },
+  {
+    "id": "DRY-EMB2",
+    "mark": "✓",
+    "content": "Second embedding pass (mutual-2-NN, S 0.82): delete the COPY/wrapper pairs codex found.",
+    "what": "删掉第二轮相似度找到的重复引理和一行包装，调用处改用保留的那条。",
+    "note": "List: /data/tmp/clones/classify/codex-mknn-report.md (17 keep/delete pairs, e.g. <code>Tab.top_wf</code> to <code>cross_wf</code>, three <code>Except</code> bind iffs to <code>Except.bind_eq_ok'</code>, <code>GenK.stepAfter_wf</code>/<code>testAfter_wf</code> to <code>after_wf</code>). Verify each before deleting, as DRY-EMB. Also 21 GENERAL, 13 MIRROR, 3 LEVEL clusters for later. Done 13/17 (merge 65726a5). Skipped: <code>nComp_den</code> (cited by name in a rel_program), <code>bind_ok_iff</code> (26 simp only uses on do-notation), <code>EDen_iff</code> (rw on EDen head), <code>uni_cast_comp_den</code> (more general; registered by name in Embed.lean).",
+    "deps": [
+      "DRY-EMB"
+    ],
+    "sha": "65726a5"
+  },
+  {
+    "id": "DRY-EMB3",
+    "mark": "○",
+    "content": "删掉 Lean 判定为陈述相同（SAME）的重复定理，调用处改用保留的那条。",
+    "what": "Delete the theorems the Lean same-statement check calls SAME; callers use the kept one.",
+    "note": "Source: <code>similar --all --kind thm --stmt --top 1000</code> on branch clones-emb2: 18 SAME, 14 INSTANCE pairs; list in /data/tmp/clones/same-ranked.txt and full-stmt.log. Exclude pairs already handled by DRY-EMB/DRY-EMB2. Check result on 20 ground-truth pairs: 6 SAME, 1 INSTANCE, 13 different (the wrappers); the check finds same statements, not one-line wrappers. Needs a fresh embedded index of rel master first.",
+    "deps": [
+      "DRY-EMB2"
+    ],
+    "sha": null
+  },
+  {
+    "id": "RUNONLY-COST",
+    "mark": "○",
+    "name": "测量新检查开销",
+    "content": "Measure the cost of the run-time checks RUNONLY added: the writers' no_min check and CSV load.",
+    "what": "测 RUNONLY 新增的运行时检查（writer 拒绝 2^63、CSV 载入）花多少时间，再决定要不要优化。",
+    "deps": [
+      "RUNONLY"
+    ],
+    "sha": ""
   }
 ]
