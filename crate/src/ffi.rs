@@ -351,7 +351,6 @@ impl Sink {
     pub fn enc(mut self) -> Sink { self.enc = true; self }
     /// A nullable answer: `write_nul` is `Err`, naming `what` and the first row, where a row not null holds `i64::MIN`,
     /// which the column would read as null. Not with a size test.
-    #[allow(dead_code)] // F2a's `kscan` is its first caller
     pub fn no_min(mut self, what: &'static str) -> Sink { self.no_min = Some(what); self }
 }
 
