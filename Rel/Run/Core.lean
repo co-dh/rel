@@ -987,22 +987,27 @@ end
 @[simp] theorem Vals.row_atom {t : QAtomicType} {n : USize} (x : Arr t n) (i : Fin n.toNat) :
     ValsB.row (o := false) (A := .atom t) x i = x.get i := rfl
 
+/-- The `n` elements of `e` decoded whole into 8-byte little-endian words by `Coc.decode` (word `k` is
+    `Enc.raw .i64 n e`'s, `bitsAt_decode`): the one decode point of the run path. Approved by the owner where a column
+    leaves the kernels whole: an exit handing it to Lean (`Arr.rowsImpl`, `Opt.rowsImpl`; RUNONLY §5.4), and a literal
+    written back to source as its words (`Expand.atomE`, `Expand.optE`; 2026-12-05). -/
+def Enc.words (e : Enc) (n : USize) : ByteArray := Kernel.Coc.decode (USize.ofNat32 8 (by decide)) e n
+
 /-- Every row of `x` in position order, `Array.ofFn (ValsB.row x)`, as `Tab.toList` runs it: each column read once
     front to back. `ValsB.row` at an `arr` side scans all `m` payload values per row, reading `lo i` and `hi i` at
     each, which over all rows is `n * m` reads; here a row is the payload's slice `[lo i, hi i)`, the clamp
     `ValsB.row` applies, and a sum row indexes its side's rows by the clamped position. An atom column is decoded
-    whole, once, by `Coc.decode` into 8-byte words read back at `t`: the exit hands the column to Lean, the one place
-    a decode is approved (owner, RUNONLY §5.4). -/
+    whole, once, into 8-byte words read back at `t` (`Enc.words`). -/
 def Arr.rowsImpl {t : QAtomicType} {n : USize} (x : Arr t n) : Array (El t) :=
-  let d := Kernel.Coc.decode (USize.ofNat32 8 (by decide)) x.enc n
+  let d := x.enc.words n
   Array.ofFn (n := n.toNat) fun i => t.ofBits (Column.bitsAt d (8 * i) 8)
 
 /-- Every row of `x` as `t+1`: its null flags by one `kscan .null` (`nulMask`, which never refuses:
-    `Opt.nulMask_ne_error`) read as `Arr.rowsImpl`, its words by one `Coc.decode`. -/
+    `Opt.nulMask_ne_error`) read as `Arr.rowsImpl`, its words by `Enc.words`. -/
 def Opt.rowsImpl {t : QAtomicType} {n : USize} (x : Opt t n) : Array (Option (El t)) :=
   match h : x.nulMask with
   | .ok m =>
-    let fl := Arr.rowsImpl m; let d := Kernel.Coc.decode (USize.ofNat32 8 (by decide)) x.enc n
+    let fl := Arr.rowsImpl m; let d := x.enc.words n
     Array.ofFn (n := n.toNat) fun i => if fl[i]?.getD false then none else some (t.ofBits (Column.bitsAt d (8 * i) 8))
   | .error s => absurd h (Opt.nulMask_ne_error x s)
 
@@ -1071,7 +1076,7 @@ theorem Arr.rowsImpl_eq {t : QAtomicType} {n : USize} (x : Arr t n) : Arr.rowsIm
   by_cases hg : t = .general
   · subst hg; rfl
   obtain ⟨a, ha, -, hga⟩ := Arr.get_raw_atom x hg i
-  rw [bitsAt_decode i.2, ha, Option.getD_some, hga, ofBits_atomOfBits]
+  rw [Enc.words, bitsAt_decode i.2, ha, Option.getD_some, hga, ofBits_atomOfBits]
 
 /-- What `Arr.toList` runs as: the exit's one decode (`Arr.rowsImpl_eq`). -/
 def Arr.toListImpl {t : QAtomicType} {n : USize} (x : Arr t n) : List (El t) := (Arr.rowsImpl x).toList
@@ -1095,7 +1100,7 @@ theorem Opt.rowsImpl_eq {t : QAtomicType} {n : USize} (x : Opt t n) : Opt.rowsIm
       by_cases hg : t = .general
       · subst hg; rfl
       obtain ⟨a, ha, -, hga⟩ := Enc.get_raw_atom x.wf hg i hb
-      rw [bitsAt_decode i.2, ha, Option.getD_some]
+      rw [Enc.words, bitsAt_decode i.2, ha, Option.getD_some]
       cases t <;> first | exact absurd rfl hg | exact congrArg some (hga.trans (ofBits_atomOfBits _ hg)).symm
     · rfl
   · rename_i s hs; exact absurd hs (Opt.nulMask_ne_error x s)

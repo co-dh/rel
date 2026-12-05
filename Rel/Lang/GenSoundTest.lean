@@ -87,7 +87,7 @@ run_cmd do
         if t.hasCode && keyed A && keyed B && c matches .ok _ then cands := cands.push (t.size, s!"{n}.{x}", r, v)
   -- a constant whose payload `valsE` cannot rebuild (symbol, general, ALP) is counted, not sampled
   let (built, refused) := (cands.qsort (·.1 < ·.1)).toList.partitionMap fun (k, nm, r, v) =>
-    match Expand.tmE #[] r.2.2 with | .ok e => .inl (k, nm, r, v, e) | .error m => .inr s!"`{nm}`: {m}"
+    match (Expand.tmE #[] r.2.2).run' {} with | .ok e => .inl (k, nm, r, v, e) | .error m => .inr s!"`{nm}`: {m}"
   logInfo m!"Expand.tmE rebuilds {built.length} of {cands.size} definitions; refuses {refused.length}: {refused.take 3}"
   let has (p : Lean.Expr → Bool) (e : Lean.Expr) := (e.find? p).isSome
   let objs (i : Nat) (x : Lean.Expr) := x.getAppArgs[i]?.any fun o => !o.isAppOf ``List.nil
@@ -101,8 +101,10 @@ run_cmd do
       | throwError "GenSoundTest: no definition with code and a keyed ok table holds {what}"
     unless A == A' && B == B' do throwError "GenSoundTest: `{nm}` is re-read at other objects than it is generated at"
     let t' ← liftTermElabM do unsafe Meta.evalExpr (Tm A B) (Expand.g ``Tm #[Expand.oE A, Expand.oE B]) e
-    if let some d := Expand.Tm.diffAt id toString [] ⟨A, B, t⟩ ⟨A, B, t'⟩ then
-      throwError "GenSoundTest: `{nm}` rebuilt from `Expand.tmE` is not its term: {d}"
+    match Expand.Tm.diffAt id toString [] ⟨A, B, t⟩ ⟨A, B, t'⟩ with
+    | .ok none => pure ()
+    | .ok (some d) => throwError "GenSoundTest: `{nm}` rebuilt from `Expand.tmE` is not its term: {d}"
+    | .error e => throwError "GenSoundTest: comparing `{nm}` with its rebuilt term: {e}"
     match c, (Tm.code Code.empty t').runE {} with
     | .ok T, .ok T' => unless rowsOf T == rowsOf T' do
         throwError "GenSoundTest: `{nm}` rebuilt runs to other rows than its generated constant"

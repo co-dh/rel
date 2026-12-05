@@ -45,12 +45,13 @@ theorem Tm.dom_single {B : Obj} {T : Tab .one B} {m : USize} {U : Vals .one m}
 -- unhygienic: the names resolve where the default is run, as the text written there would
 set_option hygiene false in
 /-- Decides a statement about the rows of literal tables over `Fin k` with the kernel. The lengths are read as
-    literals first (`System.Platform.numBits` is opaque to the kernel), and so is the column `Gen.atom` rebuilds. -/
+    literals first (`System.Platform.numBits` is opaque to the kernel). A row of a literal column is read from its
+    text (`Gen.atom_get`), so the kernel never runs the encoder. -/
 macro "rows_decide" : tactic => `(tactic| (
-  -- `maxRecDepth`: simp's whnf expands a hex text literal of hundreds of digits (as `Gen.atom_zero`)
-  set_option maxRecDepth 100000 in
-  simp only [Nat.reducePow, Nat.reduceLT, Rel.Lang.USize.toNat_ofNat_lt, Rel.Enc.wf?, Rel.Lang.Gen.atom,
-    Rel.Lang.Gen.relV, Rel.ValsB.row, Rel.ColB.get, Rel.Arr.get, Rel.Enc.get]
+  simp (disch := first | decide +kernel |
+      (simp only [Nat.reducePow, Nat.reduceLT, Rel.Lang.USize.toNat_ofNat_lt]; decide +kernel)) only
+    [Nat.reducePow, Nat.reduceLT, Rel.Lang.USize.toNat_ofNat_lt, Rel.Lang.Gen.atom_get, Rel.Lang.Gen.relV,
+      Rel.ValsB.row, Rel.ColB.get]
   decide +kernel))
 
 /-- `T ⊑ 𝟙` for a table `T : A ⟶ A` of `k` rows whose key and value agree on every row, `U` a universe of `A` holding

@@ -750,22 +750,27 @@ theorem Tm.estCost_den (ρ : Val) (X : Tm .long .long) (xs : List (List Int64)) 
 
 end Bridge
 
+/-- `hnn`: every row of a literal universe is non-negative, read from the words of its text (`Gen.atom_get_bound`).
+`refine` with the two facts as goals: as nested `by` blocks under `exact` the unifier reaches the text first. -/
+macro "atom_nonneg" : tactic =>
+  `(tactic| (intro U hU i; rewrite [hU, Rel.Vals.row_atom]
+             refine (Rel.Lang.Gen.atom_get_bound ?_ 0 (2 ^ 62 - 1) ?_ i).1
+             · bnd_size
+             · bnd_size))
+
 /-- **`c(B, r) max = best(B, r) cost(r)`** (`cMax` of `Party.lean`): the larger of the best include/exclude costs is
     the cost of a best party. `B` is variable 0, `r` variable 1, `U` the universe of `E`, `N` of `N` (non-negative
     words). Premises: `r°r ⊑ 𝟙` (`r` simple); `B ⊑ 𝟙B` (every employee of `B` is in `E`, so the recursion stays in
     `E`); `dom(Λ(party(B))) = 𝟙` (each node's parties form a list); `party(B) ⊑ party(B) dom(cost(r))` (every party
     has a cost in `N`, so no sum overflows). The hylo indices `k*` are the elaborator's, one per occurrence. -/
-theorem Tm.cMax_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
+theorem Tm.cMax_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     {hw12 hw41 : QAtomicType.i64.width.isSome = true} {k8 k9 k22 k24 k25 : Nat} {w8 w9 w22 w24 w25 : String}
     (hk8 : k8 ≠ 0 := by decide) (hk81 : 1 ≠ k8 := by decide) (hk9 : k9 ≠ 0 := by decide)
     (hk22 : k22 ≠ 0 := by decide) (hk24 : k24 ≠ 0 := by decide) (hk25 : k25 ≠ 0 := by decide)
-    (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 m41 p41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by
-      intro U hU i; subst hU
-      exact (Rel.Lang.Gen.atom_get_bound rfl (by bnd_size) (by decide +kernel) (by decide +kernel)
-        (by rw [Rel.Lang.Gen.unhex_size]; decide +kernel) 0 (2 ^ 62 - 1) (by decide) (by decide) (by decide +kernel) i).1)
+    (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 ws41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by atom_nonneg)
     (ρ : Val) :
-    let U := (Gen.atom .i64 n12 m12 p12 hw12).1
-    let N := (Gen.atom .i64 n41 m41 p41 hw41).1
+    let U := (Gen.atom .i64 n12 ws12 hw12).1
+    let N := (Gen.atom .i64 n41 ws41 hw41).1
     Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni N) Tm.id) →
     Tm.den ρ (Tm.var 0 : Tm .long .long) ⊑ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →

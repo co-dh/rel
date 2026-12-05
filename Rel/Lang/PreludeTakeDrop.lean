@@ -148,25 +148,19 @@ theorem Prim.den_num (r : Prim) (ns : List (String × List QAtomicType)) :
     Prim.den {r with num := ns} = Prim.den r := rfl
 
 /-- **An `i64` literal `{(∗, w)}`** of a body, its column the payload `m`, `p` that `Expand.atomE` writes for
-    `wordsFoR #[w]`: its one value is `w`. `he` evaluates both payloads, as `Gen.atom_zero` does for `0`. -/
-theorem Gen.relVLit_den (ρ : Val) (w : Int64) {m p : List String}
-    (he : Enc.foR (Gen.unhex m) (Gen.unhex p) = Kernel.wordsFoR #[w.toUInt64] := by
-      set_option maxRecDepth 100000 in
-      (unfold Kernel.wordsFoR; congr 1 <;> apply ByteArray.ext <;> apply Array.toList_inj.1 <;>
-        rw [Gen.unhex_toList] <;> with_unfolding_all rfl))
+    the word `ws` that `Expand.atomE` writes for `w`: its one value is `w`. `he` reads the word from the text
+    (`Gen.atom_get`), never through the encoder. -/
+theorem Gen.relVLit_den (ρ : Val) (w : Int64) {ws : List Nat}
+    (he : Gen.fits 64 ws = true ∧ (Gen.word ws 0).toInt64 = w := by decide +kernel)
     (a : Obj.one.El) (b : Int64) :
     (Tm.val (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) m p)).fst).den ρ a b ↔ b = w := by
-  have hc := Rel.Verify.wordsFoR_closed #[w.toUInt64] (n := USize.ofNat 1) (by simp [USize.toNat_ofNat])
-  rw [Gen.atom_eq he (hc.2.2 rfl (fun h => absurd h (by decide))) (fun _ _ _ h => absurd h (by decide))
-    (Rel.Verify.hasNul_wordsFoR _)]
-  have hr : ∀ i, ValsB.row (o := false) (A := .atom .i64) (Arr.mk (Kernel.wordsFoR #[w.toUInt64])
-      (hc.2.2 rfl (fun h => absurd h (by decide))) (Rel.Verify.hasNul_wordsFoR _)) i = w := by
+      (Gen.atom .i64 (USize.ofNat 1) ws)).fst).den ρ a b ↔ b = w := by
+  have hr : ∀ i, ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) ws).1 i = w := by
     intro i
     have hi : i.1 = 0 := by have := i.2; simp [USize.toNat_ofNat] at this; omega
-    rw [Vals.row_atom, Arr.get_word _ rfl]
-    have h1 : Enc.raw .i64 1 (Kernel.wordsFoR #[w.toUInt64]) = #[w.toUInt64] := hc.2.1
-    simp only [Arr.enc, hi]; erw [h1]; simp [QAtomicType.ofBits]
+    rw [Vals.row_atom, (Gen.atom_get (t := .i64)
+      ⟨by rw [show (USize.ofNat 1).toNat = 1 by simp [USize.toNat_ofNat]]; exact he.1, nofun⟩ (by decide) i).1]
+    simp only [hi]; exact he.2
   exact (Tm.relV_den (A := .one) (B := .atom .i64) (n := USize.ofNat 1) ρ (Gen.oneV false (USize.ofNat 1)) _ a b).trans
     ⟨fun ⟨i, _, h⟩ => by rw [← h, hr], fun h => ⟨⟨0, by simp [USize.toNat_ofNat]⟩, Subsingleton.elim _ _, by rw [hr, h]⟩⟩
 
@@ -176,18 +170,17 @@ def Tm.negVar (k : Nat) (z : Tm .one .long) : Tm .one .long :=
   .comp (B := .prod .long .long) (.pair z (.var k))
     (.comp (B := .prod .long .long) (.pair (.comp .outl .id) (.comp .outr .id)) (.comp (.prim (arithRow "minus")) .id))
 
-/-- The `i64` literal `{(∗, w)}` of a body, `m` the payload `Expand.atomE` writes for `w` (`Gen.relVLit_den`). -/
-def Tm.litI64 (m : List String) : Tm .one .long :=
-  .val (Gen.relV .one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1)) (Gen.atom .i64 (USize.ofNat 1) m [])).fst
+/-- The `i64` literal `{(∗, w)}` of a body, `ws` the word `Expand.atomE` writes for `w` (`Gen.relVLit_den`). -/
+def Tm.litI64 (ws : List Nat) : Tm .one .long :=
+  .val (Gen.relV .one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1)) (Gen.atom .i64 (USize.ofNat 1) ws)).fst
 
 /-- `take({(∗,w)})` (`s₁ = π₁`, `s₂ = π₂`) or `drop({(∗,w)})` (the converse) as a program elaborates it, the call
-    `c`, `cv`, `os` (a prelude body: `prelude.drop`, its converse, `[B]`) binding the variable `k`, `m` the payload of `w`. -/
+    `c`, `cv`, `os` (a prelude body: `prelude.drop`, its converse, `[B]`) binding the variable `k`, `ws` the word of `w`. -/
 def Tm.cutLit (B : Obj) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (k : Nat)
-    (s₁ s₂ : Tm (.prod (.arr B) (.arr B)) (.arr B)) (m : List String) :
+    (s₁ s₂ : Tm (.prod (.arr B) (.arr B)) (.arr B)) (ws : List Nat) :
     Tm (.arr B) (.arr B) :=
   (Tm.call [k] c cv os (Tm.cutBody (.prim {lengthRow with num := [("ℕ", [.i64])]}) (.var k)
-    (Tm.negVar k (Tm.litI64 ["0000000000000000000000000000000000000000000000000000000000000000",
-      "000000000000008001000000000000000a0000000000000000"])) s₁ s₂)).arg (Tm.litI64 m)
+    (Tm.negVar k (Tm.litI64 [0])) s₁ s₂)).arg (Tm.litI64 ws)
 
 /-- **The body of `take` or `drop` at an `i64` count**: `cutBody` with `length` at `i64`, the count the variable `k`
     (`hn`: `n` in `ρ`), the second half's count `Tm.negVar k z` (`z` the literal `0`). `take` picks `s₁ = π₁`,
@@ -262,8 +255,7 @@ theorem Tm.dropDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) (n : I
 /-- `drop({(∗,1)})` drops the head: `Tm.cutCall_den` at the count `1`. -/
 theorem Tm.cutLit_dropOne (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (k : Nat)
     (xs ys : (Obj.arr B).El) :
-    (Tm.cutLit B c cv os k .outr .outl ["0100000000000000010000000000000000000000000000000100000000000000",
-      "000000000000008001000000000000000a0000000000000000"]).den ρ xs ys ↔ ∃ a, xs = a :: ys := by
+    (Tm.cutLit B c cv os k .outr .outl [1]).den ρ xs ys ↔ ∃ a, xs = a :: ys := by
   refine (Tm.cutCall_den ρ k .outr .outl Prod.snd Prod.fst (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
     (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl) _ _ ?hz 1
     ?ha xs ys).trans ?_
@@ -278,8 +270,7 @@ theorem Tm.cutLit_negOne (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.
     (s₁ s₂ : Tm (.prod (.arr B) (.arr B)) (.arr B)) (f₁ f₂ : List B.El × List B.El → List B.El)
     (h₁ : ∀ ρ p ys, s₁.den ρ p ys ↔ ys = f₁ p) (h₂ : ∀ ρ p ys, s₂.den ρ p ys ↔ ys = f₂ p)
     (h0 : ∀ xs, f₂ (xs, []) = f₁ ([], xs)) (xs ys : (Obj.arr B).El) :
-    (Tm.cutLit B c cv os k s₁ s₂ ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
-      "000000000000008001000000000000000a0000000000000000"]).den ρ xs ys ↔
+    (Tm.cutLit B c cv os k s₁ s₂ [18446744073709551615]).den ρ xs ys ↔
       ∃ bs a, xs = bs ++ [a] ∧ ys = f₂ (bs, [a]) := by
   refine (Tm.cutCall_den ρ k s₁ s₂ f₁ f₂ h₁ h₂ h0 _ _ ?hz (-1) ?ha xs ys).trans ?_
   case hz => exact fun ρ u w => Gen.relVLit_den ρ 0 (a := u) (b := w)
@@ -302,8 +293,7 @@ theorem Tm.cutLit_negOne (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.
 /-- `drop({(∗,-1)})` drops the last element (`init`). -/
 theorem Tm.cutLit_dropLast (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (k : Nat)
     (xs ys : (Obj.arr B).El) :
-    (Tm.cutLit B c cv os k .outr .outl ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
-      "000000000000008001000000000000000a0000000000000000"]).den ρ xs ys ↔ ∃ a, xs = ys ++ [a] := by
+    (Tm.cutLit B c cv os k .outr .outl [18446744073709551615]).den ρ xs ys ↔ ∃ a, xs = ys ++ [a] := by
   rw [Tm.cutLit_negOne ρ k .outr .outl Prod.snd Prod.fst (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
     (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl)]
   exact ⟨fun ⟨bs, a, h, e⟩ => ⟨a, e ▸ h⟩, fun ⟨a, h⟩ => ⟨ys, a, h, rfl⟩⟩
@@ -311,8 +301,7 @@ theorem Tm.cutLit_dropLast (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lea
 /-- `take({(∗,-1)})` keeps the last element. -/
 theorem Tm.cutLit_takeLast (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (k : Nat)
     (xs ys : (Obj.arr B).El) :
-    (Tm.cutLit B c cv os k .outl .outr ["ffffffffffffffffffffffffffffffff0000000000000000ffffffffffffffff",
-      "000000000000008001000000000000000a0000000000000000"]).den ρ xs ys ↔ ∃ bs a, xs = bs ++ [a] ∧ ys = [a] :=
+    (Tm.cutLit B c cv os k .outl .outr [18446744073709551615]).den ρ xs ys ↔ ∃ bs a, xs = bs ++ [a] ∧ ys = [a] :=
   Tm.cutLit_negOne ρ k .outl .outr Prod.fst Prod.snd (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
     (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl) xs ys
 

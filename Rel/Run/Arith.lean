@@ -152,18 +152,21 @@ def arithOvf (s : String) {t t' : QAtomicType} {n : USize} (X : Vals (.prod (.at
       | .error e, _ | _, .error e => s!"{s}: i64 overflow, and reading its row failed: {e}"
   | _, _, _ => pure ()
 
-/-- The `n` words of the `1+i64` column `x` as a plain column, a null row's word `nulWord`: `max` against the constant
-    `nulWord` (`kscan .null` for the row count), a null reading `max`'s identity `nulWord`, the flags' `and` `0`
-    (`kscan_and_plain`: the constant holds no null). -/
-def fillNulCol (n : USize) (x : Opt .i64 n) : Except String (Arr .i64 n) :=
-  match hz : kscan .null false .i64 .i64 n none [(n, x.enc)] [] [(.first, nulWord)] with
+/-- The `n` words of the `1+t` column `x` as a plain column, a null row's word the fill: `max` against the constant fill
+    (`kscan .null` for the row count), a null reading `max`'s identity `nulWord`, the flags' `and` `0`
+    (`kscan_and_plain`: the constant holds no null). The fill is `nulWord`, the least `i64`, at an 8-byte `t`, and `0`
+    at a narrower one, whose raw words are zero-extended, so `max` keeps every value. -/
+def fillNulCol {t : QAtomicType} (n : USize) (x : Opt t n) : Except String (Arr t n) :=
+  match hz : kscan .null false t t n none [(n, x.enc)] [] [(.first, if t.width = some 8 then nulWord else 0)] with
   | .error m => .error m
   | .ok z =>
-    match h : kscan .max false .i64 .i64 n none [(n, x.enc), (n, z.1)] with
+    match h : kscan .max false t t n none [(n, x.enc), (n, z.1)] with
     | .error m => .error m
     | .ok r =>
       have hc := kscan_lock_closed rfl (.inl rfl) hz
-      .ok (Arr.mk r.1 (kscan_wf h).2 (kscan_and_plain rfl rfl rfl rfl
+      have hs : t.width.isSome := by
+        have hx := x.wf; unfold Enc.WF at hx; split at hx <;> first | exact hx.1 | rfl | exact hx.elim
+      .ok (Arr.mk r.1 (kscan_wf h).2 (kscan_and_plain rfl (Option.some_get hs).symm hs rfl
         (by simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro p (rfl | rfl) <;> first | exact x.wf | exact hc.2.1)
         ⟨(n, z.1), List.mem_cons_of_mem _ List.mem_cons_self, rfl, hc.2.2⟩ h))
 

@@ -540,7 +540,7 @@ instance : ToExpr Prim where
 /-- `t` as the `Expr` that builds it, constructor by constructor, its objects by `oE` and a constant by `relE`,
     `valsE`; a `share k R` whose slot `sh` names (`emit`'s constant of slot `k`) by that constant, not by `R`
     again. Not a `ToExpr`: it fails where those do (a symbol, general or ALP payload is not rebuilt). -/
-def tmE (sh : Array Lean.Expr) : {A B : Obj} → Tm A B → Except String Lean.Expr
+def tmE (sh : Array Lean.Expr) : {A B : Obj} → Tm A B → LitM Lean.Expr
   | _, _, .val (A := A) (B := B) R => return g ``Tm.val #[oE A, oE B, fst (g ``Tab #[oE A, oE B]) (← relE R)]
   | _, _, .uni (A := A) (m := m) U => return g ``Tm.uni #[oE A, uE m, fst (g ``Vals #[oE A, uE m]) (← valsE false A m U)]
   | _, _, .zero (A := A) (B := B) => return g ``Tm.zero #[oE A, oE B]
@@ -585,7 +585,7 @@ end Expand
 /-! ### The share table: each closed part of a program computed once -/
 
 /-- The closed parts numbered so far, and the slot of each by its key (`Tm.numberKey`). -/
-abbrev Shares := Array Res × Std.HashMap Lean.Expr Nat
+abbrev Shares := Array Res × (Std.HashMap Lean.Expr Nat × Expand.Lits)
 
 /-- `t` with each numbered part read as its slot: equal keys are equal terms, slot by slot. -/
 def Tm.numberKey {A B : Obj} (t : Tm A B) : Tm A B := match t with
@@ -596,17 +596,17 @@ decreasing_by all_goals first | assumption | (simp only [Tm.size]; omega)
 
 /-- `t` as a slot where it is closed: a slot of an equal part numbered before (its key, `Tm.numberKey`), read as that
     slot's own term, so a `share k R` always holds slot `k`'s term; else a new slot. -/
-def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (ts, m) =>
-  if !Expand.closed t then (t, ts, m) else
-  let new (m : Std.HashMap Lean.Expr Nat) : Tm A B × Shares := (.slot ts.size t, ts.push ⟨A, B, t⟩, m)
+def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (ts, m, l) =>
+  if !Expand.closed t then (t, ts, m, l) else
+  let new (m : Std.HashMap Lean.Expr Nat) (l : Expand.Lits) : Tm A B × Shares := (.slot ts.size t, ts.push ⟨A, B, t⟩, m, l)
   -- a part `tmE` cannot rebuild (a symbol, general or ALP payload) has no key: a slot of its own, never shared
-  match Expand.tmE #[] t.numberKey with
-  | .error _ => new m
-  | .ok e => match m[e]? with
-    | none => new (m.insert e ts.size)
+  match (Expand.tmE #[] t.numberKey).run l with
+  | .error _ => new m l
+  | .ok (e, l) => match m[e]? with
+    | none => new (m.insert e ts.size) l
     | some k => match ts[k]? with
-      | some ⟨A', B', R⟩ => if h : A' = A ∧ B' = B then (.slot k (h.1 ▸ h.2 ▸ R), ts, m) else new m
-      | none => new m
+      | some ⟨A', B', R⟩ => if h : A' = A ∧ B' = B then (.slot k (h.1 ▸ h.2 ▸ R), ts, m, l) else new m l
+      | none => new m l
 
 /-- `numberSlot` but at the head of a spine (`hd`), where a node stays as it is: the head and the earlier arguments
     are each a function of the arguments still to come (`Tm.argGen`), no closed part however closed it reads, and
@@ -635,7 +635,7 @@ def Code.shares (ts : Array Res) : Code :=
     (`Code.shares`) computes each, a call body's included, once per program: `emit` builds it once per program, as
     the constant `n.shares`. -/
 def Code.program (ds : List Res) : List Res × Array Res :=
-  let r := (ds.mapM (m := StateM Shares) fun (r : Res) => do pure (⟨r.1, r.2.1, ← r.2.2.number⟩ : Res)).run (#[], {})
+  let r := (ds.mapM (m := StateM Shares) fun (r : Res) => do pure (⟨r.1, r.2.1, ← r.2.2.number⟩ : Res)).run (#[], {}, {})
   (r.1, r.2.1)
 
 /-- Two call sites of one body `b`, which reads its parameter `0` beside the closed part `(𝟘)°`; each call given a
@@ -647,9 +647,9 @@ private def twoCalls (b : Tm .long .long) : Tm .long .long :=
 -- each computed once (`Code.shares`), where `Tm.mapM`'s walk numbers none and one slot per site would be four
 #guard
   let b : Tm .long .long := .meet (.var 0) (.conv .zero)
-  let (t, ts, _) := ((twoCalls b).number).run (#[], {})
+  let (t, ts, _) := ((twoCalls b).number).run (#[], {}, {})
   let b' : Tm .long .long := .meet (.var 0) (.slot 1 (.conv (.slot 0 .zero)))
-  ts.size == 2 && ((Expand.tmE #[] t).toOption.map toString == (Expand.tmE #[] (twoCalls b')).toOption.map toString)
+  ts.size == 2 && (((Expand.tmE #[] t).run' {}).toOption.map toString == ((Expand.tmE #[] (twoCalls b')).run' {}).toOption.map toString)
 
 /-! ### What `rel_program n` emits: its share table once, each term as `Tm.gen` under it -/
 
@@ -689,6 +689,9 @@ end
 def liftE {α : Type} (x : Except String α) : MetaM α := match x with
   | .ok a => pure a
   | .error e => throwError "rel_program expansion: {e}"
+
+/-- `x` on the column texts written so far, in `MetaM`. -/
+def litM {α : Type} (x : LitM α) : StateT Lits MetaM α := fun l => liftE (x.run l)
 
 def pairT (a b : Lean.Expr) : Lean.Expr := mkApp2 (mkConst ``Prod [0, 0]) a b
 def listT (a : Lean.Expr) : Lean.Expr := mkApp (mkConst ``List [0]) a
@@ -861,8 +864,11 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
       add `import Rel.Lang.GenSound` (`Rel.Programs.Prelude` imports it) to this module"
   let pn := n ++ `proof
   let inpN := pn ++ `input
-  let inp ← mkListLit (mkConst ``Res) (← (terms ++ rts.map (·.2.res)).mapM fun ⟨A, B, t⟩ =>
-    return sigE ``Tm A B (← liftE (tmE #[] t)))
+  -- `lits` carried over every term written below, so each column's text is built once
+  let (inps, lits) ← ((terms ++ rts.map (·.2.res)).mapM (m := StateT Lits MetaM) fun ⟨A, B, t⟩ =>
+    return sigE ``Tm A B (← litM (tmE #[] t))).run {}
+  let mut lits := lits
+  let inp ← mkListLit (mkConst ``Res) inps
   addConst inpN (listT (mkConst ``Res)) inp
   -- idents built, not quoted: a quoted name resolves here, where `GenSound` is not imported
   let sOK : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.shareOK
@@ -892,17 +898,22 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
   let mut sh : Array Lean.Expr := #[]
   for ⟨A, B, t⟩ in parts do
     let c := n ++ `c ++ Name.mkSimple s!"t{sh.size}"
-    addConst c (g ``Tm #[oE A, oE B]) (← liftE (tmE sh t))
+    let (e, l) ← (litM (tmE sh t)).run lits
+    lits := l
+    addConst c (g ``Tm #[oE A, oE B]) e
     sh := sh.push (mkConst c)
   addConst (n ++ `shares) (mkConst ``Code) (g ``Code.shares
     #[← mkArrayLit (mkConst ``Res) ((parts.toList.zip sh.toList).map fun (⟨A, B, _⟩, c) => sigE ``Tm A B c)])
   let shC := mkConst (n ++ `shares)
-  let es ← nt.mapM fun ⟨A, B, t⟩ => return (A, B, ← liftE (tmE sh t))
+  let (es, l) ← (nt.mapM (m := StateT Lits MetaM) fun ⟨A, B, t⟩ => return (A, B, ← litM (tmE sh t))).run lits
+  lits := l
   -- each `Once`'s definition as built once, at its placeholders (`Once.ph`): the constant `c.body`,
   -- the term the row's binding theorem is about (Q3 = H); not numbered, so a call's body is written whole
   -- exported with its value, as `@[expose]` would: the theorem unfolds it in another module
   for o in os do
-    withExporting <| addConst (o.const ++ `body) (g ``Tm #[oE o.res.1, oE o.res.2.1]) (← liftE (tmE #[] o.res.2.2))
+    let (e, l) ← (litM (tmE #[] o.res.2.2)).run lits
+    lits := l
+    withExporting <| addConst (o.const ++ `body) (g ``Tm #[oE o.res.1, oE o.res.2.1]) e
   -- `tmE` checked, not proved: a `Lean.Expr` has no meaning inside Lean's logic. Every term written (each slot's
   -- constant, each numbered term, each body), evaluated, is the term `Code.program` gave (the `Once`'s body), node by
   -- node (`Tm.diffAt`); a `share` compares its slot only (`Tm.numberKey`), since that slot's constant is checked itself
@@ -915,8 +926,10 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
     throwError "rel_program {n}: internal: {written.length} terms written by `Expand.tmE` evaluate to {vs.length}"
   let slot (r : Res) : Res := ⟨r.1, r.2.1, r.2.2.numberKey⟩
   for (w, v) in want.zip vs do
-    if let some d := Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] (slot w) (slot v) then
-      throwError "rel_program {n}: internal: a term written by `Expand.tmE`, evaluated, is not the term \
+    match Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] (slot w) (slot v) with
+    | .ok none => pure ()
+    | .error e => throwError "rel_program {n}: comparing a term written by `Expand.tmE` with `Code.program`'s: {e}"
+    | .ok (some d) => throwError "rel_program {n}: internal: a term written by `Expand.tmE`, evaluated, is not the term \
         `Code.program` numbered: {d}"
   let code := es.map fun (A, B, e) => (A, B, g ``Tm.gen #[shC, oE A, oE B, e])
   let (dC, rest) := code.splitAt ds.length

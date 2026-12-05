@@ -40,12 +40,10 @@ Rel.Lang.Embed.theoremDecl
 Rel.Lang.Expand.Registry.call?
 Rel.Lang.Expand.callDef
 Rel.Lang.Expand.emit
-Rel.Lang.Expand.hexE
 Rel.Lang.Expand.once
 Rel.Lang.Expand.reread
 Rel.Lang.Expand.resolverAt
 Rel.Lang.Expand.sigOf
-Rel.Lang.Gen.unhexS
 Rel.Lang.Once.binds
 Rel.Lang.Tup.char?
 Rel.Lang.Tup.ofText

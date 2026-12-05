@@ -342,7 +342,7 @@ abbrev Tm.guestsT {n : USize} (N : Vals .long n) (k1 k2 k3 k4 k5 k6 : Nat) (w1 w
     `dom(party(B)) = 𝟙` (each employee has a fold value, so `c` has one); `dom(Λ(party(B))) = 𝟙` (the parties form the
     list `best` reads); `party(B) ⊑ party(B) dom(cost(r))` (every party has a cost in `N`). The hylo indices `k*` are
     the elaborator's, one per occurrence. -/
-theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
+theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     {hw12 hw41 : QAtomicType.i64.width.isSome = true} {k1 k2 k3 k4 k5 k6 k9 k17 k22 k24 k25 : Nat}
     {w1 w2 w3 w4 w5 w6 w9 w17 w22 w24 w25 : String}
     (hk1 : k1 ≠ 0 := by decide) (hk1' : 1 ≠ k1 := by decide) (hk2 : k2 ≠ 0 := by decide) (hk2' : 1 ≠ k2 := by decide)
@@ -350,13 +350,10 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
     (hk5 : k5 ≠ 0 := by decide) (hk5' : 1 ≠ k5 := by decide) (hk6 : k6 ≠ 0 := by decide) (hk6' : 1 ≠ k6 := by decide)
     (hk9 : k9 ≠ 0 := by decide) (hk17 : k17 ≠ 0 := by decide) (hk22 : k22 ≠ 0 := by decide)
     (hk24 : k24 ≠ 0 := by decide)
-    (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 m41 p41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by
-      intro U hU i; subst hU
-      exact (Rel.Lang.Gen.atom_get_bound rfl (by bnd_size) (by decide +kernel) (by decide +kernel)
-        (by rw [Rel.Lang.Gen.unhex_size]; decide +kernel) 0 (2 ^ 62 - 1) (by decide) (by decide) (by decide +kernel) i).1)
+    (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 ws41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by atom_nonneg)
     (ρ : Val) :
-    let U := (Gen.atom .i64 n12 m12 p12 hw12).1
-    let N := (Gen.atom .i64 n41 m41 p41 hw41).1
+    let U := (Gen.atom .i64 n12 ws12 hw12).1
+    let N := (Gen.atom .i64 n41 ws41 hw41).1
     Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni N) Tm.id) →
     Tm.den ρ (Tm.var 0 : Tm .long .long) ⊑ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →
@@ -509,17 +506,14 @@ theorem Tm.pickT_den {n : USize} (N : Vals .long n) (hnn : ∀ i, 0 ≤ (N.row i
 
 /-- **`gfold(B, r) Λ(choose)est(R(r)°) ⊑ best(B, r)`** (law 43, `gfoldBest` of `Party.lean`): the better part of the
     greedy pair is a best party. Premises as `Tm.cMax_den`; the hylo indices `k*` are the elaborator's. -/
-theorem Tm.gfoldBest_den {n12 n41 : USize} {m12 p12 m41 p41 : List String}
+theorem Tm.gfoldBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     {hw12 hw41 : QAtomicType.i64.width.isSome = true} {kg kb k22 k24 k25 : Nat} {wg wb w22 w24 w25 : String}
     (hkg : kg ≠ 0 := by decide) (hkg1 : 1 ≠ kg := by decide) (hkb : kb ≠ 0 := by decide)
     (hk22 : k22 ≠ 0 := by decide) (hk24 : k24 ≠ 0 := by decide)
-    (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 m41 p41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by
-      intro U hU i; subst hU
-      exact (Rel.Lang.Gen.atom_get_bound rfl (by bnd_size) (by decide +kernel) (by decide +kernel)
-        (by rw [Rel.Lang.Gen.unhex_size]; decide +kernel) 0 (2 ^ 62 - 1) (by decide) (by decide) (by decide +kernel) i).1)
+    (hnn : ∀ U : Vals .long n41, U = (Gen.atom .i64 n41 ws41 hw41).1 → ∀ i, 0 ≤ (U.row i).toInt := by atom_nonneg)
     (ρ : Val) :
-    let U := (Gen.atom .i64 n12 m12 p12 hw12).1
-    let N := (Gen.atom .i64 n41 m41 p41 hw41).1
+    let U := (Gen.atom .i64 n12 ws12 hw12).1
+    let N := (Gen.atom .i64 n41 ws41 hw41).1
     Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni N) Tm.id) →
     Tm.den ρ (Tm.var 0 : Tm .long .long) ⊑ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →

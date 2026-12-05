@@ -369,7 +369,7 @@ def substTy : Lean.Expr := mkApp (mkConst ``List [0]) (mkConst ``Rel.Obj)
 def termAt (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : List QAtomicType) (p : Pos) (side : String)
     (A B : Obj) (t : Tm A B) : TermElabM (Lean.Expr × Lean.Expr × Lean.Expr) := do
   let denName := `Rel.Lang.Tm.den
-  let t ← ofExcept (Expand.tmE #[] t)
+  let t ← ofExcept ((Expand.tmE #[] t).run' {})
   let (a, b) := (Expand.oE A, Expand.oE B)
   let some σ := σ | return (a, b, mkAppN (mkConst denName) #[ρ, a, b, t])
   let ph := toExpr ph
@@ -600,7 +600,7 @@ def Res.compose : List Res → Option Res
 
 /-- One term: the same objects and the same `Expr` (a term `tmE` cannot build is equal to none). -/
 def Res.same (a b : Res) : Bool :=
-  a.1 == b.1 && a.2.1 == b.2.1 && match Expand.tmE #[] a.2.2, Expand.tmE #[] b.2.2 with
+  a.1 == b.1 && a.2.1 == b.2.1 && match (Expand.tmE #[] a.2.2).run' {}, (Expand.tmE #[] b.2.2).run' {} with
     | .ok x, .ok y => x == y
     | _, _ => false
 
@@ -650,7 +650,7 @@ partial def holes (k : Nat) (a b : Res) : List (Res × Res × Res) :=
     whole :: segs ++ inner
   else
     let zero {C D : Obj} (_ : Tm C D) : Id (Tm C D) := pure .zero
-    let head (r : Res) := Expand.tmE #[] (Id.run (r.2.2.mapM zero))
+    let head (r : Res) := (Expand.tmE #[] (Id.run (r.2.2.mapM zero))).run' {}
     let same := match head a, head b with | .ok x, .ok y => x == y | _, _ => false
     let (pa, pb) := (a.2.2.parts, b.2.2.parts)
     match same, (pa.zip pb).zipIdx.filter (fun ((x, y), _) => !Res.same x y) with

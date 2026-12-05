@@ -97,17 +97,17 @@ theorem foldr_prefix {TU Te : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64
     and `S = ⊤zero ∪ plus` monotone on `≥` between fold values of a `safe` tail: the fold value of `xs` is the seed plus
     a prefix sum, so `x + u` for a larger `u` is a segment sum of `x :: xs`, a member of `U`. `hz0`: the seed is a
     word of `U`. -/
-theorem Tm.greedyMss_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.greedyMss_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
-    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
-      intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
+    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
+      intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
-      (Gen.atom .i64 n m p hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1.get i := by
+      (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
     (ρ : Val) :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1
-    let U := (Gen.atom .i64 n m p hw).1
+      (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
+    let U := (Gen.atom .i64 n ws hw).1
     Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
         (Tm.comp (Tm.lam (Tm.foldr (Tm.ran (Tm.val T)) (Tm.mssS T U))) (Tm.mssEst U))) =
     Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
@@ -129,8 +129,8 @@ theorem Tm.greedyMss_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType
     have hv : (Tm.val T).den ρ () z := hz0'
     obtain ⟨i, -, rfl⟩ := (Tm.relV_den ρ _ _ _ _).1 hv
     obtain ⟨j, hj⟩ := hz0 i
-    have hj' : ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 n m p hw).1 j =
-        ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1 i := by
+    have hj' : ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 n ws hw).1 j =
+        ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1 i := by
       rw [Vals.row_atom, Vals.row_atom]; exact hj
     exact ⟨j, hj'.symm, hj'.symm⟩
   have hSum := Tm.sumTm_den ρ T (Tm.uni U) hU
