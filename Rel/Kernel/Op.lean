@@ -186,6 +186,108 @@ def readsDivisor : Op → Bool
 reading its divisor from `c` at `c = 0`. `kscan` refuses such a step up front, so a chain never fails part way. -/
 def stepFails (o : Op) (c : UInt64) : Bool := o == .div || o == .mod || (o.readsDivisor && c == 0)
 
+end Op
+
+/-- An interval of words read as `Int64`, as a block's `(base, maxv)` holds it, carried through a chain of steps
+(`doc/kscan-derive.zh.typ` §3). `exact`: both ends are values, so the image's ends are its `min` and `max`; `aff`:
+the value is `c·x + d` of the chain's own argument `x`, in wrapping arithmetic (what `bsum` needs). -/
+structure Span where
+  lo : Int64
+  hi : Int64
+  exact : Bool
+  aff : Option (Int64 × Int64)
+  deriving DecidableEq, Repr
+
+namespace Op
+
+/-- The span of a step monotone on `s` sending `s.lo`, `s.hi` to the integers `a`, `b`, its own `(c, d)` being `e`.
+None where an end leaves `(i64 min, i64 max]`: the step wraps there, and `bsum` skips `i64::MIN`. -/
+def spanEnds (s : Span) (a b : Int) (e : Option (Int64 × Int64)) : Option Span :=
+  if Int64.minValue.toInt < Min.min a b ∧ Max.max a b ≤ Int64.maxValue.toInt then
+    some ⟨Int64.ofInt (Min.min a b), Int64.ofInt (Max.max a b), s.exact,
+      e.bind fun p => s.aff.map fun q => (p.1 * q.1, p.1 * q.2 + p.2)⟩
+  else none
+
+/-- **The shape of a step on an interval**: `x ↦ o.eval k x` (`acc = false`, a chain step) or `a ↦ o.eval a k`
+(`acc = true`) on the words of `[s.lo, s.hi]` (`Op.span_sound`). None where the step has no known shape there: floats,
+`mix`, `null`, `k mod x`, a unary op at `acc = true`. A result with `lo = hi` is a constant whatever `exact` says. -/
+def span (o : Op) (acc : Bool) (k : UInt64) (s : Span) : Option Span :=
+  let c := (i k).toInt
+  let L := s.lo.toInt
+  let H := s.hi.toInt
+  let const := spanEnds s c c (some (0, i k))
+  let ident := spanEnds s L H (some (1, 0))
+  -- `v + d` and `d - v`
+  let shift := fun d : Int => spanEnds s (L + d) (H + d) (some (1, Int64.ofInt d))
+  let flip := fun d : Int => spanEnds s (d - L) (d - H) (some (-1, Int64.ofInt d))
+  -- a monotone step with no affine form but where it is constant
+  let mono := fun g : Int → Int => spanEnds s (g L) (g H) (if g L = g H then some (0, Int64.ofInt (g L)) else none)
+  let least := spanEnds s (Min.min c L) (Min.min c H)
+    (if c ≤ L then some (0, i k) else if H ≤ c then some (1, 0) else none)
+  let most := spanEnds s (Max.max c L) (Max.max c H)
+    (if H ≤ c then some (0, i k) else if c ≤ L then some (1, 0) else none)
+  -- `v div c` and `c div v`
+  let byK := if c = 0 then none else spanEnds s (L.fdiv c) (H.fdiv c) none
+  let ofK := if 0 < L ∨ H < 0 then spanEnds s (c.fdiv L) (c.fdiv H) none else none
+  -- `v mod c`: a shift inside one period, else (for `c > 0`) only the envelope
+  let modK := if c = 0 then none
+    else if L.fdiv c = H.fdiv c then
+      spanEnds s (L.fmod c) (H.fmod c) (some (1, Int64.ofInt (-(c * L.fdiv c))))
+    else if 0 < c then some ⟨0, Int64.ofInt (c - 1), false, none⟩ else none
+  let same := fun yes no : Int =>
+    if c < L ∨ H < c ∨ c = L ∨ c = H then mono fun v => if v = c then yes else no else some ⟨0, 1, false, none⟩
+  -- `and`, `or`, `not` are read on 0/1 words only
+  let bit := 0 ≤ L ∧ H ≤ 1
+  match o, acc with
+  | add, _ => shift c
+  | sub, false => flip c
+  | sub, true => shift (-c)
+  | mul, _ => spanEnds s (c * L) (c * H) (some (i k, 0))
+  | first, false => const
+  | first, true => ident
+  | last, false => ident
+  | last, true => const
+  | neg, false => flip 0
+  | abs, false =>
+    if 0 ≤ L then ident else if H ≤ 0 then flip 0
+    else if Int64.minValue.toInt < L then some ⟨0, Int64.ofInt (Max.max (-L) H), false, none⟩ else none
+  | min, _ => least
+  | max, _ => most
+  | lt, false | gt, true => mono fun v => if c < v then 1 else 0
+  | lt, true | gt, false => mono fun v => if v < c then 1 else 0
+  | le, false | ge, true => mono fun v => if c ≤ v then 1 else 0
+  | le, true | ge, false => mono fun v => if v ≤ c then 1 else 0
+  | eq, _ => same 1 0
+  | ne, _ => same 0 1
+  | and, _ => if bit ∧ 0 ≤ c ∧ c ≤ 1 then least else none
+  | or, _ => if bit ∧ 0 ≤ c ∧ c ≤ 1 then most else none
+  | not, false => if bit then flip 1 else none
+  | div, true | rdiv, false => byK
+  | div, false | rdiv, true => ofK
+  | mod, true | rmod, false => modK
+  -- the word is read at `u` before it is written at `t`, so it must be a value of both
+  | cast u t, false =>
+    match u.storeFmt?, t.storeFmt? with
+    | some f@(.int ..), some g@(.int ..) => if Max.max f.lo g.lo ≤ L ∧ H ≤ Min.min f.hi g.hi then ident else none
+    | _, _ => none
+  | _, _ => none
+
+end Op
+
+/-- The span of `chain c` on `s`. -/
+def chainSpan (c : List (Op × UInt64)) (s : Span) : Option Span := c.foldlM (fun s p => p.1.span false p.2 s) s
+
+-- the design's example: `(x - 500)·3 div 1000` on `[500, 100003]`
+#guard chainSpan [(.add, 0xfffffffffffffe0c), (.mul, 3), (.rdiv, 1000)] ⟨500, 100003, true, some (1, 0)⟩ ==
+  some ⟨0, 298, true, none⟩
+#guard chainSpan [(.add, 0xfffffffffffffe0c), (.mul, 3)] ⟨500, 100003, true, some (1, 0)⟩ ==
+  some ⟨0, 298509, true, some (3, -1500)⟩
+-- `{6, 8} mod 7` crosses a period: the envelope alone
+#guard Op.rmod.span false 7 ⟨6, 8, true, some (1, 0)⟩ == some ⟨0, 6, false, none⟩
+#guard (Op.cast .i32 .i64).span false 0 ⟨0, 4294967295, true, some (1, 0)⟩ == none
+
+namespace Op
+
 def one (n : Float) : UInt64 := n.toBits
 def neg1 : UInt64 := 0xffffffffffffffff
 
