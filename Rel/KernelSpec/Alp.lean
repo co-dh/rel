@@ -24,17 +24,17 @@ open Rel
 
 /-- `Coc.encode`'s block count, the one `Column.alpSects` is laid out by. -/
 theorem nblk_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0 < w) (hw : w ≤ 8) (x : ByteArray)
-    {patch : Bool} {nul : ByteArray} :
-    Column.nblk (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1 = (x.size / w + 2 ^ lg - 1) / 2 ^ lg ∧
-      Column.blk (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1 = 2 ^ lg ∧
-      Column.lgAt (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1 = lg := by
+    {nul : ByteArray} :
+    Column.nblk (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = (x.size / w + 2 ^ lg - 1) / 2 ^ lg ∧
+      Column.blk (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = 2 ^ lg ∧
+      Column.lgAt (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = lg := by
   have hwt : w.toUSize.toNat = w := by
     rcases System.Platform.numBits_eq with h | h <;> simp [Nat.toUSize, h] <;> omega
   unfold Kernel.Coc.encodeAt
   simp only [hwt, Nat.one_shiftLeft]
   generalize x.size / w = n
-  have hd := fun b => planBlock_byte lg w n patch x nul b
-  generalize Kernel.Coc.planBlock lg w n patch x nul = blk at hd ⊢
+  have hd := fun b => planBlock_byte lg w n x nul b
+  generalize Kernel.Coc.planBlock lg w n x nul = blk at hd ⊢
   have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
     ((Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg))).map fun x =>
       (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) (fun b h => by
@@ -45,10 +45,10 @@ theorem nblk_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0
 
 /-- A column encoded with no null bitmap flags no block (`nulAt_encodeAt`). -/
 theorem nulAt_encodeAt_empty (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0 < w) (hw : w ≤ 8) (x : ByteArray)
-    {patch : Bool} (b : Nat) (hb : b < Column.nblk (Kernel.Coc.encodeAt lg w.toUSize x patch).1) :
-    Column.nulAt (Kernel.Coc.encodeAt lg w.toUSize x patch).1 b = false := by
+    (b : Nat) (hb : b < Column.nblk (Kernel.Coc.encodeAt lg w.toUSize x).1) :
+    Column.nulAt (Kernel.Coc.encodeAt lg w.toUSize x).1 b = false := by
   rw [(nblk_encode lg hlg w hw0 hw x (nul := .empty)).1] at hb
-  cases h : Column.nulAt (Kernel.Coc.encodeAt lg w.toUSize x patch).1 b
+  cases h : Column.nulAt (Kernel.Coc.encodeAt lg w.toUSize x).1 b
   · rfl
   · obtain ⟨j, -, -, hj⟩ := nulAt_encodeAt lg hlg w hw0 hw x .empty b (mul_lt_of_lt_cdiv (Nat.two_pow_pos _) hb) h
     rw [bitAt_empty] at hj; cases hj
@@ -77,16 +77,16 @@ theorem foRStd_iff {n : USize} {md pk : ByteArray} : Kernel.Coc.foRStd n md pk =
 block size the layout admits: the codec's half of the closure law, a column the codec answers is one every kernel that
 reads `foR` through `Coc.foRStd` accepts. -/
 theorem foRWF_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw : w = 1 ∨ w = 2 ∨ w = 4 ∨ w = 8)
-    (x : ByteArray) {patch : Bool} {nul : ByteArray} :
-    FoRWF (x.size / w) (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1 (Kernel.Coc.encodeAt lg w.toUSize x patch nul).2 := by
+    (x : ByteArray) {nul : ByteArray} :
+    FoRWF (x.size / w) (Kernel.Coc.encodeAt lg w.toUSize x nul).1 (Kernel.Coc.encodeAt lg w.toUSize x nul).2 := by
   have hwt : w.toUSize.toNat = w := by
     rcases System.Platform.numBits_eq with h | h <;> simp [Nat.toUSize, h] <;> omega
   have hBp : 0 < 2 ^ lg := Nat.two_pow_pos _
   unfold Kernel.Coc.encodeAt
   simp only [hwt, Nat.one_shiftLeft]
   generalize x.size / w = n
-  have hd := fun b => planBlock_byte lg w n patch x nul b
-  generalize Kernel.Coc.planBlock lg w n patch x nul = blk at hd ⊢
+  have hd := fun b => planBlock_byte lg w n x nul b
+  generalize Kernel.Coc.planBlock lg w n x nul = blk at hd ⊢
   generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs
   have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
   have hbget : ∀ b (h : b < bs.size), bs[b] = blk b := by

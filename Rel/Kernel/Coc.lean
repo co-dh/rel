@@ -123,11 +123,6 @@ def foRMeta (lg : Nat) (nul : UInt64) (sumn : Nat) (bs : Array (UInt64 × UInt64
         lg.toUInt64 8
     ++ bs.foldl (init := ByteArray.empty) fun acc b => acc.push b.2.2.2.toUInt8
 
-/-- A block's frame key and residual width: the minimum and the bit length of `mx - mn`, so no key lies outside the
-frame (owner decision T: no patches). The unused arguments keep `encodeAt`'s signature and the theorems over it. -/
-def planOf (_patch : Bool) (_ks : Array Int64) (mn mx : Int64) (_w : Nat) : Int64 × Nat :=
-  (mn, Rel.Column.widthFor (mx - mn).toUInt64.toNat)
-
 /-- Block `b`, of `B` elements, of a nullable column (`1+atom`, owner decision K) where it holds a null: `x` its `n`
 `w`-byte elements, row `i` the null where `Column.bitAt nul i`. Its values are the keys of the other rows less
 `Int64.minValue`, which a nullable column reads as null (owner: it never occurs, and no base is below it). Maximum and sum
@@ -147,18 +142,17 @@ def nulBlock (B w n b : Nat) (x nul : ByteArray) : Int64 × Int64 × UInt64 × N
 /-- The writer's block step, block `b` of `n` `w`-byte elements at blocks of `2 ^ lg`, row `i` null where
 `Column.bitAt nul i`: `(base, max, sum, frame, width byte)`. A block holding a null is `nulBlock`'s, its frame its base
 (below its least value, not equal to it);
-any other is `blockOf`'s extremes and sum with `planOf`'s frame and width. Which blocks reserve the null's top residual
-is decided here and nowhere else. -/
-def planBlock (lg w n : Nat) (patch : Bool) (x nul : ByteArray) (b : Nat) :
+any other is `blockOf`'s extremes, sum and width with the minimum as frame, so no key lies outside it (owner decision T:
+no patches). Which blocks reserve the null's top residual is decided here and nowhere else. -/
+def planBlock (lg w n : Nat) (x nul : ByteArray) (b : Nat) :
     Int64 × Int64 × UInt64 × Int64 × Nat :=
   let lo := b * 2 ^ lg
   if (Array.range (min (lo + 2 ^ lg) n - lo)).any fun j => Rel.Column.bitAt nul (lo + j) then
     let (mn, mx, s, d) := nulBlock (2 ^ lg) w n b x nul
     (mn, mx, s, mn, d)
   else
-  let (mn, mx, s, _) := blockOf (2 ^ lg) w n b x
-  let (f, d) := planOf patch ((Array.range (min (lo + 2 ^ lg) n - lo)).map fun j => keyAt w x (lo + j)) mn mx w
-  (mn, mx, s, f, d)
+  let (mn, mx, s, d) := blockOf (2 ^ lg) w n b x
+  (mn, mx, s, mn, d)
 
 /-- `encode` at blocks of `2 ^ lg` elements: the model every theorem about the encoder is stated
 over, at any `lg` the layout admits, `6 .. 16`. `encode` is this at `Column.lgEnc`. The one writer of null and non-null
@@ -169,13 +163,13 @@ so the null is tested on the block (`Column.foRNul`) and never decoded, and so d
 (tested by its key: a 64-bit width holds its distance from any frame); every other row is its key less `f` at `d` bits.
 No block is patched.
 `rust/src/enc.rs`'s `for_blk` and `nul_meta` write the same bytes. -/
-def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (patch : Bool := true) (nul : ByteArray := .empty) :
+def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (nul : ByteArray := .empty) :
     ByteArray × ByteArray :=
   let w := width.toNat
   let n := x.size / w
   -- the block size once as a shift, not a `2 ^ lg` at every element
   let B := 1 <<< lg
-  let blk := planBlock lg w n patch x nul
+  let blk := planBlock lg w n x nul
   let bs := (Array.range ((n + B - 1) / B)).map blk
   -- every per-element read of a plan goes to `bs`, never `blk`: each `blk` call rereads the whole block
   let pack := (bs.foldl (init := (ByteArray.empty, 0)) fun (acc, b) (_, _, _, f, d) =>
@@ -202,15 +196,14 @@ way, naming the bytes, because this type has no error to answer. `nul` is `encod
 null rows, empty for a column with none. -/
 @[extern "qlean_coc_encode"]
 def encode (width : USize) (x : @& ByteArray) (nul : @& ByteArray := .empty) : Enc :=
-  -- `toNat`, not the literal `(1 : USize)`: that goes through the opaque `numBits`, where `decide +kernel` sticks
-  let p := encodeAt Rel.Column.lgEnc width x (width.toNat != 1) nul
+  let p := encodeAt Rel.Column.lgEnc width x nul
   .foR p.1 p.2
 
 /-- The `u1` Frame of Reference column of the `n` booleans `p` at width 1: `encodeAt` of their 0/1 bytes, so a mixed
 block's residuals are its bitmap at width 1 and an all-0 or all-1 block is width 0 at base 0 or 1 with no residual.
 The extern `encode` at width 1 writes the same bytes: `Arr.bools` runs that. -/
 def bools (n : Nat) (p : Nat → Bool) : ByteArray × ByteArray :=
-  encodeAt Rel.Column.lgEnc (USize.ofNat32 1 (by decide)) (Rel.Column.packIds 8 n fun i => (p i).toNat) false
+  encodeAt Rel.Column.lgEnc (USize.ofNat32 1 (by decide)) (Rel.Column.packIds 8 n fun i => (p i).toNat)
 
 /-- The first `n` bits of the bitmap `b` as the `u1` column `bools` lays out, a bit past `b` being `0`: the writer a
 kernel whose answer is a bitmap hands it to, so no boolean answer is a bitmap `Enc`. -/
