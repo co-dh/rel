@@ -30,7 +30,9 @@ holds the design history.
 
 ## Null (`doc/null-zero.zh.typ`)
 - `1+t` is a band column `Opt t n`: null = residual 0 in a flagged foR block whose base is min−1 (every value ≥ 1); no
-  bitmap, no decoded copy. Null test: flag ∧ no patch ∧ residual 0, only in `Column.foRNul` and `Coc.nulBlock`.
+  bitmap, no decoded copy. Null test: flag ∧ residual 0, only in `Column.foRNul` and `Coc.nulBlock`.
+- foR blocks are (min, width) only, no patches. A nullable column never holds a non-null word 2^63 (`Enc.NoMin`): a
+  writer meeting one returns an error naming the row, never a silent null.
 - As q: pointwise ops propagate null (`1+0N = 0N`; a two-column op or div masks with `[r≠0]`); folds skip it
   (`sum ≜ inr° ≫ ⦇0,+⦈`, kernel `base·k + Σr` tied by a theorem); `max(0N,5) = 5`, `min(0N,5) = 0N`; concat is one
   `kscan .first` stream.
