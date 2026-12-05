@@ -133,8 +133,8 @@ def Arr.noneK {n : USize} (what : String) (b : Arr .u1 n) : Except String Unit :
   match kscan .first false .u1 .u1 n (some b.enc) [(n, b.enc)] with
   | .error s => .error s
   | .ok r => if r.2 = none ∨ r.2 = some 0 then .ok () else .error <| match (do
-      let (K, ps) ← whereCol n b.enc
-      if h : 0 < K.toNat then pure s!"{what}: row {← (← Arr.of .i64 K ps what).read ⟨0, h⟩}"
+      let ⟨K, ps⟩ ← whereArr n b.enc
+      if h : 0 < K.toNat then pure s!"{what}: row {← ps.read ⟨0, h⟩}"
       else pure s!"{what}: a row holds 1 and where finds none" : Except String String) with
     | .ok s | .error s => s
 
