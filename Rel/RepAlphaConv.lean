@@ -487,6 +487,7 @@ theorem Vals.alphaConvK_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨b, hgb, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨r, hr, h⟩ := h
+  replace hr := colArr_ok hr
   rw [Except.bind_eq_ok'] at h; obtain ⟨dr, hdr, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨db, hdb, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨dn, hdn, h⟩ := h
@@ -503,13 +504,15 @@ theorem Vals.alphaConvK_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
   rw [Except.bind_eq_ok'] at h; obtain ⟨ge, hge, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨ce, hce, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨en, hen, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨clo, hclo, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨A1, hclo, h⟩ := h
+  replace hclo : kgather K ws T r.enc = .ok A1.enc := by
+    unfold Arr.gather at hclo; split at hclo
+    · cases hclo; rename_i ho; exact ho
+    · cases hclo
   rw [Except.bind_eq_ok'] at h; obtain ⟨sb, hsb, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨chi, hchi, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨A1, hA1, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨A2, hA2, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨A2, hchi, h⟩ := h
+  replace hchi := colArr_ok hchi
   rw [Except.bind_eq_ok'] at h; obtain ⟨g, hg, h⟩ := h
-  have e1 := Arr.of_enc hA1; have e2 := Arr.of_enc hA2
   obtain ⟨hn63, hm63, hs⟩ := Tab.cataSizes_ok hcs
   obtain ⟨hb, hse, ht, hd⟩ := fix_cells hX hm63
   have hsz : (Lang.PF.rowsImpl f).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
@@ -541,7 +544,6 @@ theorem Vals.alphaConvK_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
     obtain ⟨x, hx, w1, w2⟩ := hkw k.1 k.2
     have hxl : x < xs.length := by have := List.mem_of_getElem? hx; simp at this; omega
     have hle := (hsub x hxl).1; rw [hsz] at hle
-    rw [← e1] at w1; rw [← e2] at w2
     exact ⟨x, hx, hxl, w1, w2, cellLo_eq A1 k.2 (by omega) w1, cellLo_eq A2 k.2 (by omega) w2, hle⟩
   have wC : Vals.WF (A := .fix F) (n := K) ⟨m, A1, A2, d, f⟩ := by
     refine ⟨trivial, trivial, fun k _ => ?_, hX.2.2.2.1, fun k _ => ?_, fun k _ => ?_⟩

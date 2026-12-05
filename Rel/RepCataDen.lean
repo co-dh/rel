@@ -52,23 +52,22 @@ abbrev Levels.ri (L : Levels) (q : Nat) : Nat := ((raw .i64 L.T L.row)[q]?.getD 
 abbrev Levels.so (L : Levels) (q : Nat) : Nat := ((raw .i64 L.T L.s)[q]?.getD 0).toNat
 
 theorem Levels.bounds_ok {L : Levels} {l : Nat} {a c a' : USize} (h : L.bounds l = .ok (a, c, a')) :
-    l < L.nlev ∧ a = ((Enc.raw .i64 L.nlev.toUSize L.first).getD l 0).toUSize ∧
-    a' = if l + 1 < L.nlev then ((Enc.raw .i64 L.nlev.toUSize L.first).getD (l + 1) 0).toUSize else L.T := by
+    l < L.nlev ∧ a = ((Enc.raw .i64 L.nlev.toUSize L.first.enc).getD l 0).toUSize ∧
+    a' = if l + 1 < L.nlev then ((Enc.raw .i64 L.nlev.toUSize L.first.enc).getD (l + 1) 0).toUSize else L.T := by
   unfold Levels.bounds at h
   by_cases hl : L.nlev ≤ l
   · rw [if_pos hl] at h; cases h
   · rw [if_neg hl] at h
     simp only [pure_bind] at h
-    obtain ⟨f, hA, h⟩ := Except.bind_eq_ok'.1 h
     obtain ⟨w, hw, h⟩ := Except.bind_eq_ok'.1 h
-    simp only [Array.getD_eq_getD_getElem?, ← Levels.word_eq hA hw]
+    simp only [Array.getD_eq_getD_getElem?, ← Levels.word_eq hw]
     by_cases hn : l + 1 < L.nlev
     · rw [if_pos hn] at h ⊢
       obtain ⟨y, hy, h⟩ := Except.bind_eq_ok'.1 h
-      cases hr : f.word (l + 1) with
+      cases hr : L.first.word (l + 1) with
       | error s => rw [hr] at hy; cases hy
       | ok v =>
-        rw [hr] at hy; cases hy; rw [← Levels.word_eq hA hr]
+        rw [hr] at hy; cases hy; rw [← Levels.word_eq hr]
         split at h
         · cases h
         · simp only [pure_bind, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
