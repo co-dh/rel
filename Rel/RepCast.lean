@@ -291,7 +291,7 @@ theorem kscan_nul_map {o b : Op} {f : UInt64} (hnf : o.nulFold = some (b, f)) {n
     have hc : colMap o n x y .i64 .i64 [] post = .ok r.1 := by
       simp only [colMap, h, bind, Except.bind, pure, Except.pure]
     have hon : o ≠ .null := by rintro rfl; simp [Op.nulFold] at hnf
-    have cl := Verify.kscan_lock_closed hk hF h
+    have cl := Verify.kscan_closed (fun h => absurd h (by rw [hk]; decide)) hF h
     obtain ⟨-, -, -, hcr⟩ := colMap_chain hc hk hon hF
     have h0 : ∀ e : Enc, Enc.WF .i64 n e → hasNul e = false → ∀ i : Fin n.toNat, rdNul n e i = 0 :=
       fun e hw he i => by simp [rdNul, Verify.foRNuls_plain hw he i.2]
@@ -314,7 +314,7 @@ theorem fillNulCol_row {n : USize} {x : Opt .i64 n} {z : Arr .i64 n} (h : Tab.fi
   have hz : z.enc = m.1 := by cases h; rfl
   have hck : kscanStream .null [(n, x.enc)] [] [(.first, nulWord)] = false := rfl
   obtain ⟨-, hzc⟩ := kscan_null_chain hck hc
-  have cl := Verify.kscan_lock_closed hck (.inl rfl) hc
+  have cl := Verify.kscan_closed (fun h => by cases h) (.inl rfl) hc
   have hc0 : rdNul n c.1 i = 0 := by simp [rdNul, Verify.foRNuls_plain cl.2.1 cl.2.2 i.2]
   have hzi : rdFill 0x8000000000000000 .i64 n c.1 i = nulWord := by
     obtain ⟨v, hw, hr⟩ := hzc i i.2
@@ -487,7 +487,7 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
   · rintro ⟨⟨i, rfl⟩, hw⟩; exact ⟨i, rfl, nulStep_fun (rz i) hw⟩
 
 /-- **`Tab.arithOp` at `1+i64` denotes `nulStep`**: a source holding a null is read through `kscan_nul_row`, none
-    through `colMap_raw` (the answer then holds none, `kscan_lock_closed`), both giving `nulStep_words` row by row. -/
+    through `colMap_raw` (the answer then holds none, `kscan_closed`), both giving `nulStep_words` row by row. -/
 theorem arithOp_opt_den {n : USize} {X : Vals (.prod (.opt .long) (.opt .long)) n}
     {T : Tab (.prod (.opt .long) (.opt .long)) (.opt .long)} {s : String} {k : UInt8}
     (hs : arithOps.lookup s = some k) (h : Tab.arithOp s X = .ok T) (a : (Obj.prod (.opt .long) (.opt .long)).El)

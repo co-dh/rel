@@ -73,7 +73,8 @@ def scanArr (op : Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : Option
     Except String (Arr t n) :=
   match h : kscan op rev s t n seg es pre post with
   | .ok r =>
-    .ok (Arr.mk r.1 (kscan_lock_closed hs hF h).2.1 (kscan_lock_closed hs hF h).2.2)
+    let hc := kscan_closed (fun h => absurd h (by rw [hs]; decide)) hF h
+    .ok (Arr.mk r.1 hc.2.1 hc.2.2)
   | .error s => .error s
 
 /-- `kscan`'s answer as an `Opt t n`, well formed at `t` whatever nulls its sources hold (`kscan_wf`). -/
@@ -297,7 +298,7 @@ theorem colPrefix_closed {op : Op} {n : USize} {a o : Enc} (h : colPrefix op n a
   split at h; · cases h
   rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
   have hF' := colPrefix_hF hz hF
-  exact kscan_lock_closed (kscanStream_ne ho _ _ _) hF' hr
+  exact kscan_closed (fun h => absurd h (by rw [kscanStream_ne ho _ _ _]; decide)) hF' hr
 
 /-- `colPrefixN`'s column is `colPrefix`'s, a column every kernel reads and holding no null. -/
 theorem colPrefixN_closed {op : Op} {n : USize} {a o : Enc} {c : Nat} (h : colPrefixN op n a = .ok (o, c))
@@ -307,7 +308,7 @@ theorem colPrefixN_closed {op : Op} {n : USize} {a o : Enc} {c : Nat} (h : colPr
   rename_i z hz
   split at h; · cases h
   rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-  exact kscan_lock_closed (kscanStream_ne ho _ _ _) (colPrefix_hF hz hF) hr
+  exact kscan_closed (fun h => absurd h (by rw [kscanStream_ne ho _ _ _]; decide)) (colPrefix_hF hz hF) hr
 
 /-- The count of the `n` rows `tag` gives to the summand `s`: `tag`'s words (`.not` of them at `s = false`), their running sum's
 last word (`colTotal .add`); past `2^63` rows, which a signed count cannot reach, the error. -/

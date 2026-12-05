@@ -1312,7 +1312,7 @@ theorem whereCol_ok {m : USize} {b : Enc} (hm : m.toNat < min (USize.size - 1) (
     rw [hk, hc64 _ (by have := hCle m.toNat; omega)]
     exact USize.toNat_ofNat_of_lt' (by have := hCle m.toNat; omega)
   obtain ⟨d, hd⟩ := colMap_ok (op := .sub) (n := m) (a := sk.1) (b := b) (t := .i64) rfl (colPrefix_raw hP).2.1 sb
-    (kscan_lock_closed (kscanStream_ne (by decide) _ _ _) (Or.inl rfl) hsk').2.2 hbN (fun _ _ _ => ⟨_, rfl⟩)
+    (kscan_closed (fun h => absurd h (by rw [kscanStream_ne (by decide) _ _ _]; decide)) (Or.inl rfl) hsk').2.2 hbN (fun _ _ _ => ⟨_, rfl⟩)
   have hdv : ∀ i < m.toNat, (raw .i64 m d)[i]?.getD 0 = (C i).toUInt64 := by
     intro i hi
     have := (colMap_raw hd).2.2.2 i hi

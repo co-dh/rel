@@ -247,7 +247,7 @@ theorem scatterWords_size {op : Op} {is es : Array UInt64} {n : Nat} {fill : UIn
 and for a chain with a step: the autoParam of every caller that maps or scans in lock-step. -/
 macro "lockstep" : tactic => `(tactic| first | decide | (simp [kscanStream]; done) | (simp only [kscanStream]; split <;> (try (rename_i h; split at h)) <;> simp_all))
 
-/-- Discharges `op.nulFold = none ∨ …` for an `op` that is a concrete constructor other than `min`/`max`: the autoParam `hF` of every caller that scans in lock-step (`kscan_lock_closed`). -/
+/-- Discharges `op.nulFold = none ∨ …` for an `op` that is a concrete constructor other than `min`/`max`: the autoParam `hF` of every caller that scans in lock-step (`kscan_closed`). -/
 macro "nulfree" : tactic => `(tactic| first | exact Or.inl rfl | (left; split <;> rfl))
 
 /-- Only `first` reads its sources as a stream, so any other op closes with no hypothesis on its sources. -/
@@ -329,14 +329,6 @@ theorem kscan_closed {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg
   refine ⟨hc.1, hc.2.2 (by simp [ht]) fun hu i hi => ?_, hasNul_wordsFoR _⟩
   simp only [Array.getElem_map, hu, ↓reduceIte]
   exact UInt64.lt_iff_toNat_lt.2 (by rw [UInt64.toNat_mod]; exact Nat.mod_lt _ (by decide))
-
-/-- **`kscan` closes** where it is no stream (`kscanStream`): no hypothesis on its sources. -/
-theorem kscan_lock_closed {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
-    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {r : Enc × Option UInt64}
-    (hs : kscanStream op es pre post = false) (hF : op.nulFold = none ∨ ∀ p ∈ es, hasNul p.2 = false)
-    (h : kscan op rev s t n seg es pre post = .ok r) :
-    Enc.Valid n r.1 ∧ Enc.WF t n r.1 ∧ hasNul r.1 = false :=
-  kscan_closed (fun h => absurd h (by rw [hs]; decide)) hF h
 
 /-- **`kscan` with `ends` holds no null** where it is no stream (`kscanStream`): its sources carry no flags
 (`kscanCols_nul`), so the cut answer is written with no null bitmap, as in `kscan_closed`. -/
@@ -662,7 +654,7 @@ theorem kscan_and_plain {op : Op} {fill : UInt64} (hnf : op.nulFold = some (.and
   by_cases hn : ∃ p ∈ es, hasNul p.2 = true
   case neg =>
     simp only [not_exists, not_and, Bool.not_eq_true] at hn
-    exact (kscan_lock_closed hst (.inr hn) h).2.2
+    exact (kscan_closed (fun h => absurd h (by rw [hst]; decide)) (.inr hn) h).2.2
   obtain ⟨out, nl, -, hns, -, -, hwf, p, ps, rfl, hrow⟩ := kscan_nul_row hnf ht hs hst hW hn h
   obtain ⟨q, hqm, hqn, hq0⟩ := hq
   -- an `and` fold from a `0` seed, or over a `0` anywhere, ends at `0`
