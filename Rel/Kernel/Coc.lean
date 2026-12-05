@@ -284,8 +284,9 @@ def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (patch : Bool := true) (
 
 The obligation is `Column.atoms t (.foR n metadata pack) = Column.atoms t (.bytes x)` — encoding is a
 choice of representation and owes nothing else, which is why the C comment on `qlean_coc_encode_i64`
-states the round trip and not the bytes. A 1-byte column is never patched (owner, 2026-12-04): a `u1` column has
-one layout, the bitmap `bools` writes, and this is the one place that rule is written (Rust `enc::for_blk`).
+states the round trip and not the bytes. A 1-byte column is never patched (owner, 2026-12-04), so a `u1` column built
+at width 1 (`Arr.bools`) is the bitmap `bools` lays out; a kernel's `u1` answer is 8-byte words, patched as any
+(`kscan`), and the `u1` readers take both. This is the one place the width-1 rule is written (Rust `enc::for_blk`).
 
 `width` is `QAtomicType.width`, and only 1, 2, 4 and 8 are legal: the kernels are instantiated at
 those four element types, `Column.encode` below refuses everything else, and the Rust stops rather than
@@ -298,9 +299,9 @@ def encode (width : USize) (x : @& ByteArray) (nul : @& ByteArray := .empty) (le
   let p := encodeAt Rel.Column.lgEnc width x (width.toNat != 1) nul least
   .foR p.1 p.2
 
-/-- The `u1` Frame of Reference column of the `n` booleans `p`, the form every boolean writer answers: `encodeAt` of
-their 0/1 bytes, unpatched, so a mixed block's residuals are its bitmap at width 1 and an all-0 or all-1 block is
-width 0 at base 0 or 1 with no residual. `rust/src/ffi.rs`'s `Sink::bools` writes it a block at a time. -/
+/-- The `u1` Frame of Reference column of the `n` booleans `p` at width 1: `encodeAt` of their 0/1 bytes, unpatched,
+so a mixed block's residuals are its bitmap at width 1 and an all-0 or all-1 block is width 0 at base 0 or 1 with no
+residual. The extern `encode` at width 1 writes the same bytes (it patches no 1-byte column): `Arr.bools` runs that. -/
 def bools (n : Nat) (p : Nat → Bool) : ByteArray × ByteArray :=
   encodeAt Rel.Column.lgEnc (USize.ofNat32 1 (by decide)) (Rel.Column.packIds 8 n fun i => (p i).toNat) false
 
