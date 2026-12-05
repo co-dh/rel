@@ -32,8 +32,8 @@ pub fn keys_blk(kind: u8, c: &Coc, b: usize, k: &mut [u64]) {
     let p = &c.pack[c.meta.off[b] as usize..];
     let cnt = k.len();
     let w = c.meta.w(b);
-    // a patched block, and an odd width, are decoded (frame + residual, patches over it); frame is base without patches
-    if c.blk_nexc(b) != 0 || !matches!(w, 0 | 8 | 16 | 32 | 64) {
+    // an odd width is decoded (base + residual)
+    if !matches!(w, 0 | 8 | 16 | 32 | 64) {
         let mut dec = crate::pod::Scr::<i64>::new(c.meta.blk());
         c.decode_blk(b, cnt, &mut dec);
         for j in 0..cnt { k[j] = dec[j] as u64 & mask ^ flip }
@@ -46,7 +46,7 @@ pub fn keys_blk(kind: u8, c: &Coc, b: usize, k: &mut [u64]) {
     crate::by_width!(w, go(p, base, mask, flip, k))
 }
 
-/// `range_foR` (sort.rs): the least and greatest key, from the bases, the maxima and the patches. A flagged block's base
+/// `range_foR` (sort.rs): the least and greatest key, from the bases and the maxima. A flagged block's base
 /// is one below its least value (an all-null block, width 0, has base = max = 0).
 pub fn range(kind: u8, c: &Coc) -> (u64, u64) {
     let (mask, flip) = (mask(kind), key_flip(kind));
@@ -55,11 +55,6 @@ pub fn range(kind: u8, c: &Coc) -> (u64, u64) {
         let lo = c.meta.base[b].wrapping_add((c.meta.nul(b) && c.meta.w(b) != 0) as i64);
         mn = mn.min((lo as u64 & mask) ^ flip);
         mx = mx.max((c.meta.maxv[b] as u64 & mask) ^ flip);
-    }
-    for j in 0..c.exc.map_or(0, |e| e.pos.len()) {
-        let k = (c.exc(j) as u64 & mask) ^ flip;
-        mn = mn.min(k);
-        mx = mx.max(k);
     }
     (mn, mx)
 }

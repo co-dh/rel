@@ -12,13 +12,13 @@ use crate::{blocks::Blocks, coc::Coc, codec, enc::Producer, ffi::Sink, lean, pod
 ///
 /// Per block (owner approval S, PLAN 6.10: one block decoded into an L1 scratch of 8 KiB at a time is per-block work):
 /// answer block `b` decodes index rows `b`'s span only, reads `e` only where they point (`structural::enc`: a flat
-/// address where `e` has one width and no patch, else `Coc::get` by address, a long run in one block decoding that block
+/// address where `e` has one width, else `Coc::get` by address, a long run in one block decoding that block
 /// into the scratch), and goes to the encoder's block step through `Sink`. The index column is never decoded whole and
 /// no per-row `Result` is collected: a row past `n` is read as 0 and marked, and the first marked row is the error.
 ///
 /// Decodes the source once when #idx ≥ #src and the source is not flat (approved 2026-11-18: the decode is O(n) ≤ the
 /// O(m) output, and a flat column already reads in one load): each read is then one load from the dense words. Not flat
-/// is `structural::enc`'s own test, `one_width() == 255` (blocks of unequal widths, or a patch list).
+/// is `structural::enc`'s own test, `one_width() == 255` (blocks of unequal widths).
 pub fn enc(ix: &Blocks, e: &Coc) -> Result<lean::O, String> {
     let sw = e.one_width();
     let d = if ix.n >= e.meta.n && sw == 255 {
@@ -138,7 +138,6 @@ mod tests {
             let es = column(n, outliers);
             let [me, pe] = enc_words(&es);
             let ce = coc::view(&me, &pe, n).unwrap_or_else(|e| panic!("test column does not view: {e}"));
-            assert!(ce.exc.is_none());
             let ids: Vec<u64> = (0..n as u64).collect();
             for (k, is) in [&ids, &rot].into_iter().enumerate() {
                 let [mi, pi] = enc_words(is);

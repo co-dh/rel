@@ -354,7 +354,7 @@ impl<'a> Col<'a> {
     }
     /// The FoR column behind block `b` of the writer's grid where its metadata are its rows' words read as `i64`: 8
     /// bytes, or a block whose minimum is at least 0, where zero- and sign-extension agree. `[base, maxv]` bounds
-    /// every element of the block, patches included (`Coc.blockOf`); under a mask, only where `maxv` is within it.
+    /// every element of the block (`Coc.blockOf`); under a mask, only where `maxv` is within it.
     /// Null-flagged blocks are excluded so metadata fast paths never skip a null test.
     fn coc(&self, b: usize) -> Option<Coc<'a>> {
         match *self {
@@ -721,11 +721,11 @@ impl Scan<'_> {
     }
 }
 
-/// Whole-column shift with no patches shares the source `pack` via `lean::B::to_owned` instead of copying (P9).
+/// Whole-column shift shares the source `pack` via `lean::B::to_owned` instead of copying (P9).
 #[cfg(test)]
 static SHARED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
-/// Try to answer a whole-column unpatched shift by allocating new metadata and sharing `src_e.field(1)` (`pack`).
+/// Try to answer a whole-column shift by allocating new metadata and sharing `src_e.field(1)` (`pack`).
 fn try_share_shift<'a>(
     r: &Scan<'a>, es: &[(usize, B<'a>)], post: &[(u8, u64)],
     n: usize, low: u64, cut: u64, last: usize, has_nul: bool, stream: bool,
@@ -736,7 +736,7 @@ fn try_share_shift<'a>(
     let (which, c, _) = r.shift_src(0, post)?;
     let src_e = es.get(which)?.1;
     if src_e.tag() != tag::FOR { return None }
-    if c.exc.is_some() || c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
+    if c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
         return None;
     }
     let mut deltas = Vec::with_capacity(nblk);

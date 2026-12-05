@@ -267,24 +267,16 @@ pub fn asc_blk(c: &Coc, b: usize, desc: bool, strict: bool) -> Ends {
         if bad { None } else { Some((rd(0), rd(cnt - 1))) }
     }
     let cnt = crate::blocks::Blocks::from(*c).span(b).1;
-    // a patched block is decoded and re-biased: residuals compare unsigned, so `v ^ sign` over a base of INT64_MIN
-    // keeps signed order, and `base + r` is `v` again
-    let (base, r) = if c.blk_nexc(b) > 0 {
-        let mut dec = pod::Scr::<i64>::new(c.meta.blk());
-        c.decode_blk(b, cnt, &mut dec);
-        (1u64 << 63, walk(cnt, desc, strict, |j| dec[j] as u64 ^ (1 << 63)))
-    } else {
-        let at = c.meta.off[b] as usize;
-        let mut w = c.meta.w(b);
-        let mut lb = pod::Scr::<u64>::new(c.meta.blk());
-        let p = lanes(&c.pack[at..at + c.meta.blk() * w as usize / 8], &mut w, cnt, pod::bytes_mut(&mut lb));
-        fn ends_at<const W: u32>(p: &[u8], cnt: usize, desc: bool, strict: bool) -> Option<(u64, u64)> {
-            walk(cnt, desc, strict, |j| crate::ids::lane::<W>(p, j))
-        }
-        // a zero-width block is its base repeated, which is not a strict order past one element
-        let r = if w == 0 && strict && cnt > 1 { None } else { crate::by_width!(w, ends_at(p, cnt, desc, strict)) };
-        (c.frame(b), r)
-    };
+    let at = c.meta.off[b] as usize;
+    let mut w = c.meta.w(b);
+    let mut lb = pod::Scr::<u64>::new(c.meta.blk());
+    let p = lanes(&c.pack[at..at + c.meta.blk() * w as usize / 8], &mut w, cnt, pod::bytes_mut(&mut lb));
+    fn ends_at<const W: u32>(p: &[u8], cnt: usize, desc: bool, strict: bool) -> Option<(u64, u64)> {
+        walk(cnt, desc, strict, |j| crate::ids::lane::<W>(p, j))
+    }
+    // a zero-width block is its base repeated, which is not a strict order past one element
+    let r = if w == 0 && strict && cnt > 1 { None } else { crate::by_width!(w, ends_at(p, cnt, desc, strict)) };
+    let base = c.meta.base[b] as u64;
     match r {
         Some((r0, rl)) => Ends { fst: base.wrapping_add(r0) as i64, lst: base.wrapping_add(rl) as i64, ok: true },
         None => Ends { fst: 0, lst: 0, ok: false },

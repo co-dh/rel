@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! A coc block of width 1, base 0 and no patch is a bit vector: its `blk / 8` payload bytes are the `Column.bits`
+//! A coc block of width 1 and base 0 is a bit vector: its `blk / 8` payload bytes are the `Column.bits`
 //! encoding of its rows, LSB first. The coc kernels ask `Coc::bit_blk` once per block, outside the element loops, and run
 //! the `bits.rs` / `search.rs` word algorithms on the payload instead of unpacking it (G3: bits folded into coc).
 use crate::coc::Coc;
@@ -11,10 +11,10 @@ pub fn word(p: &[u8], i: usize) -> u64 { u64::from_le_bytes(p[i * 8..i * 8 + 8].
 pub fn live(nb: usize, i: usize) -> u64 { let r = nb - (i << 6).min(nb); if r >= 64 { !0 } else { !0 >> (64 - r) } }
 
 impl<'a> Coc<'a> {
-    /// Block `b`'s payload when the block is a bit vector: width 1, frame 0 (base and frame delta), no patch.
+    /// Block `b`'s payload when the block is a bit vector: width 1, base 0, no null.
     pub fn bit_blk(&self, b: usize) -> Option<&'a [u8]> {
         let m = &self.meta;
-        if m.w(b) != 1 || m.nul(b) || self.frame(b) != 0 || self.blk_nexc(b) != 0 { return None }
+        if m.w(b) != 1 || m.nul(b) || m.base[b] != 0 { return None }
         let at = m.off[b] as usize;
         Some(&self.pack[at..at + m.blk() / 8])
     }
