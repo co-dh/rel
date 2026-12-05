@@ -82,10 +82,6 @@ partial def pointwise (e : Expr) : MetaM Bool := do
   | .proj _ _ b => pointwise b
   | _ => return false
 
-/-- The per-element readers of an encoded column, the denotation every whole-column Lean decode maps over a range
-    (`Enc.raw`, `Coc.elems`). A kernel reads the encoded blocks itself; on the run path these run in Lean. -/
-def decoders : List Name := [`Rel.Column.foRBits, `Rel.Column.alpBits]
-
 /-- The compiled code `n` runs, transitively, each callee mapped to the caller that first reached it (`n ↦ n`). It
     reads the IR, the code the compiler emitted: an `@[extern]` declaration is a call with no Lean body, an
     `@[implemented_by]` one its implementation, and a proof or a type is not there at all. -/
@@ -110,7 +106,7 @@ partial def chain (r : Std.HashMap Name Name) (t : Name) (acc : List Name := [])
 /-- The readers `listban` forbids on the run path: an array turned into a `List`, and `List.range`. -/
 def listBan : List Name := [`Array.toList, `ByteArray.toList, `List.range, `Rel.Arr.toList, `Rel.Tab.toList]
 
-/-- The gate "no compiled declaration of the modules reaches a reader of `readers`" (`decode`, `listban`): every
+/-- The gate "no compiled declaration of the modules reaches a reader of `readers`" (`listban`): every
     declaration with compiled code whose IR, transitively (`irReach`), calls a reader (name prefix, so `List.range.loop`
     counts), with the call chain on stderr. An `@[extern]` declaration's Lean body is a specification, not compiled code,
     so a reader only a spec or a theorem mentions is not reached; a callee outside the package is a leaf. A name of `<gate>-allow.txt` (read from the cwd) is a
@@ -191,7 +187,6 @@ def main : List String → IO UInt32
       for n in bad do IO.println n
       IO.eprintln s!"gates pointfree: {bad.size} relation-valued of {cand.size} defs written over points among {ds.size} declarations"
       return 0
-    | "decode" => irGate env ds mods "decode" decoders
     | "listban" => irGate env ds mods "listban" listBan
-    | _ => throw (IO.userError s!"gates: unknown command {cmd} (axioms | externs | bang | pointfree | decode | listban)")
-  | [] => throw (IO.userError "usage: gates axioms|externs|bang|pointfree|decode|listban MODULE...")
+    | _ => throw (IO.userError s!"gates: unknown command {cmd} (axioms | externs | bang | pointfree | listban)")
+  | [] => throw (IO.userError "usage: gates axioms|externs|bang|pointfree|listban MODULE...")

@@ -52,6 +52,12 @@ def _root_.Rel.Enc.starts : Enc → Array Nat
   | .foR md _ => Column.blockStarts md
   | _ => #[]
 
+/-- Row `i` of the payload `e` of `n` rows through the kernels: the one-row column `kgather` takes from it (null flag
+    moved with the word), and that row's 64-bit word, decoded from the one-row answer by `Coc.decode`. -/
+def _root_.Rel.Enc.row (n : USize) (e : Enc) (i : Nat) : Except String (Enc × UInt64) := do
+  let g ← Kernel.kgather 1 (Kernel.Coc.encode (USize.ofNat32 8 (by decide)) (Column.pushBits .empty i.toUInt64 8)) n e
+  pure (g, Column.bitsAt (Kernel.Coc.decode (USize.ofNat32 8 (by decide)) g 1) 0 8)
+
 namespace Arr
 
 variable {t : QAtomicType} {n : USize}
@@ -79,6 +85,9 @@ def getWith (starts : Array Nat) (x : Arr t n) (i : Fin n.toNat) : El t :=
 
 /-- Element `i` of a single read: no hoisted block starts. -/
 def get (x : Arr t n) (i : Fin n.toNat) : El t := x.getWith #[] i
+
+/-- `get` through the kernels (`Enc.row`): an error where `kgather` refuses the layout, else `get` (`Arr.read_sound`). -/
+def read (x : Arr t n) (i : Fin n.toNat) : Except String (El t) := (t.ofBits ·.2) <$> x.enc.row n i
 
 /-- `get` at an atom type: `Enc.get`'s atom read back at `t`. -/
 theorem get_ne (x : Arr t n) (i : Fin n.toNat) (h : t ≠ .general) :
@@ -157,6 +166,18 @@ def get (x : Opt t n) (i : Fin n.toNat) : Option (El t) := x.getWith #[] i
 theorem get_eq (x : Opt t n) (i : Fin n.toNat) : x.get i = if x.isNul i then none else some (match t, x with
     | .general, _ => ()
     | t, x => ((Enc.get t n x.enc i).bind fun a => Carrier.of? t a).getD default) := rfl
+
+/-- `get` through the kernels: the gathered row's null flag is its one-row `kscan .null` (`Opt.read_sound`). -/
+def read (x : Opt t n) (i : Fin n.toNat) : Except String (Option (El t)) := do
+  let (g, w) ← x.enc.row n i
+  let r ← Kernel.kscan .null false .i64 .u1 1 none [(1, g)]
+  pure (if r.2 == some 1 then none else some (t.ofBits w))
+
+/-- `isNul` of every row as a boolean column, one `kscan .null` on the blocks (`Opt.nulMask_get`). -/
+def nulMask (x : Opt t n) : Except String (Arr .u1 n) :=
+  match h : Kernel.kscan .null false .i64 .u1 n none [(n, x.enc)] with
+  | .ok r => .ok ⟨r.1, (Verify.kscan_closed (fun h => by simp [Kernel.kscanStream] at h) (.inl rfl) h).2⟩
+  | .error s => .error s
 
 end Opt
 
@@ -269,6 +290,246 @@ theorem Arr.get_raw_foR {m : USize} (x : Arr .i64 m) {md pk : ByteArray} (hc : x
     x.get i = ((Enc.raw .i64 m x.enc)[i.1]?.getD 0).toInt64 := by
   rw [Arr.get_long_foR x hc, hc, Verify.raw_foR .i64 8 rfl (by decide)]
   simp [i.2]
+
+section
+open Kernel Verify
+
+/-- `atomOfBits` read back at `t` is `ofBits`: the run reads' element is `get`'s. -/
+theorem ofBits_atomOfBits {t : QAtomicType} (a : UInt64) (hg : t ≠ .general) :
+    (Dep.Carrier.of? t (Column.atomOfBits t a hg) : Option (El t)).getD default = t.ofBits a := by
+  cases t <;> first | exact absurd rfl hg | rfl
+
+/-- Word `k` of a `foR` column decoded at 8 bytes is its raw 64-bit word. -/
+theorem bitsAt_decode {md pk : ByteArray} {m : USize} {k : Nat} (hk : k < m.toNat) :
+    Column.bitsAt (Coc.decode (USize.ofNat32 8 (by decide)) (.foR md pk) m) (8 * k) 8 =
+      (Enc.raw .i64 m (.foR md pk))[k]?.getD 0 := by
+  have h8 : (USize.ofNat32 8 (by decide)).toNat = 8 := rfl
+  simp only [Coc.decode, Coc.elems, h8]
+  obtain ⟨-, -, hg⟩ := foldl_pushBits (fun v => v) 8 (by decide)
+    ((List.range m.toNat).map (Column.foRBits md pk (Column.blockStarts md))) .empty
+  have := hg k (by simp [hk])
+  simp only [ByteArray.size_empty, Nat.zero_add] at this
+  rw [this, raw_foR .i64 8 rfl (by decide)]
+  simp [hk]
+
+/-- A flag word of `foRNuls` is `0` or `1`. -/
+theorem foRNuls_bit (m : USize) (e : Enc) {i : Nat} (hi : i < m.toNat) :
+    (foRNuls m e)[i]? = some (if (foRNuls m e)[i]?.getD 0 != 0 then 1 else 0) := by
+  cases e <;> simp only [foRNuls, Array.getElem?_map, Array.getElem?_range, Array.getElem?_replicate, hi, if_true,
+    Option.map_some, Option.getD_some] <;> (try split) <;> simp_all
+
+/-- A kernel's answer reads back its word at each row its null bitmap leaves unflagged; a flagged row's raw word is
+its block's top residual, not `ws[k]`. -/
+theorem raw_wordsFoR_of_bit (ws : Array UInt64) (nul : ByteArray) {m : USize} (hws : ws.size = m.toNat) (k : Nat)
+    (hk : k < ws.size) (hnk : Column.bitAt nul k = false) : (Enc.raw .i64 m (wordsFoR ws nul))[k]? = some ws[k] := by
+  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul = .foR md pk := ⟨_, _, rfl⟩
+  have h := (wordsFoR_nul ws nul hws.symm).2.2.1 md pk hE k hk
+  rw [hnk, if_neg Bool.false_ne_true] at h
+  unfold Column.foROpt at h; split at h; · cases h
+  rw [hE, raw_foR .i64 8 rfl (by decide)]
+  simp only [Array.getElem?_map, Array.getElem?_range, show k < m.toNat by omega, if_true, Option.map_some,
+    Nat.reduceMul, Option.some.inj h, ofNat_toNat_mod64]
+
+/-- `Enc.row` answers row `i`: the one-row column carries row `i`'s null flag, and off a null its word is row `i`'s. -/
+theorem Enc.row_ok {t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt64} (hw : Enc.WF t n e)
+    (hi : i < n.toNat) (h : e.row n i = .ok (g, w)) :
+    (foRNuls 1 g)[0]? = (foRNuls n e)[i]? ∧ ((foRNuls n e)[i]? = some 0 → (Enc.raw .i64 n e)[i]? = some w) := by
+  simp only [Enc.row, bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · cases h
+  rename_i o ho
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+  have hix : Coc.encode (USize.ofNat32 8 (by decide)) (Column.pushBits .empty i.toUInt64 8) =
+    wordsFoR #[i.toUInt64] := rfl
+  rw [hix] at ho
+  obtain ⟨-, hes, -, ho'⟩ := raw_kgather 1 _ n e o ho
+  rw [(wordsFoR_closed #[i.toUInt64] (n := 1) (by simp)).2.1] at ho'
+  have h64 : i < 2 ^ 64 := by
+    have := USize.toNat_lt_two_pow_numBits n
+    rcases System.Platform.numBits_eq with h | h <;> rw [h] at this <;> omega
+  have hit : i.toUInt64.toNat = i := by simp [Nat.toUInt64, Nat.mod_eq_of_lt h64]
+  simp only [List.map_toArray, List.map_cons, List.map_nil, hit] at ho'
+  generalize hws : #[(Enc.raw .i64 n e)[i]?.getD 0] = ws at ho'
+  generalize hnul : (if hasNul e then nulMap #[(foRNuls n e)[i]?.getD 0] else .empty) = nul at ho'
+  have hf : (foRNuls 1 o)[0]? = (foRNuls n e)[i]? := by
+    rw [ho', foRNuls_wordsFoR ws nul (by rw [← hws]; simp) 0 (by rw [← hws]; simp)]
+    cases hN : hasNul e
+    · rw [foRNuls_plain hw hN hi]; simp [← hnul, hN, bitAt_empty]
+    · rw [foRNuls_bit n e hi]; simp only [← hnul, hN, if_true]
+      unfold nulMap
+      rw [bitAt_packOf _ _ 0 (by simp)]
+      simp
+  refine ⟨hf, fun h0 => ?_⟩
+  have hbit : Column.bitAt nul 0 = false := by
+    have h1 := foRNuls_wordsFoR ws nul (n := 1) (by rw [← hws]; simp) 0 (by rw [← hws]; simp)
+    rw [← ho', hf, h0] at h1
+    cases hb' : Column.bitAt nul 0 <;> simp_all
+  have hr := raw_wordsFoR_of_bit ws nul (m := 1) (by rw [← hws]; simp) 0 (by rw [← hws]; simp) hbit
+  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul = .foR md pk := ⟨_, _, rfl⟩
+  rw [← ho'] at hr hE
+  subst hE
+  have hd := bitsAt_decode (md := md) (pk := pk) (m := 1) (k := 0) (by simp)
+  rw [Nat.mul_zero, hr] at hd
+  rw [hd]; subst hws
+  have : i < (Enc.raw .i64 n e).size := by rw [hes]; exact hi
+  simp [Array.getElem?_eq_getElem this]
+
+/-- `kscan .null` with no segment writes each row's null flag: its boolean answer is `foRNuls`. -/
+theorem kscan_null_raw {s : QAtomicType} {n : USize} {e : Enc} {r : Enc × Option UInt64}
+    (h : kscan .null false s .u1 n none [(n, e)] = .ok r) : r.1.raw .u1 n = foRNuls n e := by
+  obtain ⟨g, hg, -, c', cs', ⟨e₀, es₀, ws', he, hm, hc⟩, out₀, out, hos₀, hp, hv, -, hrow⟩ :=
+    raw_kscanChain .null false s .u1 1 rfl n none [(n, e)] [] [] r (by simp [kscanStream]) (.inl rfl) h
+  simp only [List.map_cons, List.map_nil, List.cons.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  obtain ⟨w', rfl⟩ : ∃ w', ws' = [w'] := by
+    simp only [List.map_cons, List.map_nil, List.mapM_cons, List.mapM_nil, bind, Except.bind, pure, Except.pure] at hm
+    repeat' split at hm
+    all_goals simp_all
+    all_goals exact ⟨_, hm.symm⟩
+  simp only [if_true, List.drop_succ_cons, List.drop_zero, List.cons.injEq] at hc
+  obtain ⟨rfl, rfl⟩ := hc
+  simp only [segAll, Except.ok.injEq] at hg
+  subst hg
+  have hout : out = out₀ := by
+    rw [chainAll_nil] at hp
+    exact (Except.ok.inj hp).symm
+  subst hout
+  simp only [Bool.false_eq_true, if_false, if_true, List.map_nil, List.foldlM_nil, pure, Except.pure] at hv hrow
+  rw [hv]
+  apply Array.ext (by simp [hos₀, foRNuls_size])
+  intro i hi hi₂
+  simp only [Array.size_map] at hi
+  have hr := Except.ok.inj (hrow i hi)
+  have hb := foRNuls_bit n e (show i < n.toNat by omega)
+  simp only [Array.getElem?_replicate, show i < n.toNat by omega, if_true, Option.getD_some,
+    show (1 : UInt64) ≠ 0 by decide, and_false, if_false, Array.getElem?_eq_getElem hi₂] at hr hb
+  simp only [Array.getElem_map, ← hr]
+  rw [Option.some.inj hb]; split <;> decide
+
+/-- **An element is the atom of its word**: in a column every kernel reads (`foR`, or `pos` at `i64`), element `i` is
+`Carrier.of?` of the atom its raw word `a` reads as (`atomOfBits`), and at `u1` that word is below `2`. Stated on the
+payload `e` at a row `foRNuls` flags as no null, so it serves `Arr` (no null anywhere) and `Opt` (off its nulls). -/
+theorem Enc.get_raw_atom {t : QAtomicType} {n : USize} {e : Enc} (hw : Enc.WF t n e)
+    (hg : t ≠ .general) (i : Fin n.toNat) (h0 : (foRNuls n e)[i.1]? = some 0) :
+    ∃ a, (Enc.raw .i64 n e)[i.1]? = some a ∧ (t = .u1 → a < 2) ∧
+      ((Enc.get t n e i).bind fun a => (Dep.Carrier.of? t a : Option (El t))).getD default =
+        (Dep.Carrier.of? t (Column.atomOfBits t a hg) : Option (El t)).getD default := by
+  cases e with
+  | foR md pk =>
+    have hnul : Column.foRNul md pk (Column.blockStarts md) i = false := by simpa [foRNuls, i.2] using h0
+    refine ⟨Column.foRBits md pk (Column.blockStarts md) i, by simp only [raw_foR .i64 8 rfl
+      (by decide : QAtomicType.i64 ≠ .u1), Array.getElem?_map, Array.getElem?_range, i.2, if_true, Option.map_some,
+      Nat.reduceMul, ofNat_toNat_mod64], fun hu => by
+        subst hu; simp only [Enc.WF] at hw
+        exact UInt64.lt_iff_toNat_lt.2 (hw.2.1 trivial i i.2 _ (by simp [Column.foROpt, hnul])), ?_⟩
+    cases t <;> first | exact absurd rfl hg |
+      simp only [Enc.get, if_pos i.2, QAtomicType.width, foRBits_starts, Option.bind_some]
+  | pos =>
+    cases t <;> simp only [Enc.WF] at hw
+    exact ⟨UInt64.ofNat i.1, by simp [Enc.raw, i.2], fun h => absurd h (by decide),
+      by simp [Enc.get, i.2, Column.atomOfBits]⟩
+
+/-- `Enc.get_raw_atom` at an `Arr`, whose every row is no null (`foRNuls_plain`). -/
+theorem Arr.get_raw_atom {t : QAtomicType} {n : USize} (x : Arr t n)
+    (hg : t ≠ .general) (i : Fin n.toNat) : ∃ a, (Enc.raw .i64 n x.enc)[i.1]? = some a ∧ (t = .u1 → a < 2) ∧
+      x.get i = (Dep.Carrier.of? t (Column.atomOfBits t a hg)).getD default := by
+  rw [Arr.get_ne x i hg]; exact Enc.get_raw_atom x.wf hg i (foRNuls_plain x.wf x.plain i.2)
+
+/-- **`Opt.isNul` is the flag `foRNuls` moves**: row `i` is no null exactly where its flag word is `0`; `isNul`'s `#[]`
+and the kernels' `blockStarts` are one decode (`blockStarts_get`), as in `foRBits_starts`. -/
+theorem Opt.isNul_eq_false {t : QAtomicType} {n : USize} (x : Opt t n) (i : Fin n.toNat) :
+    x.isNul i = false ↔ (foRNuls n x.enc)[i.1]? = some 0 := by
+  have hw := x.wf
+  unfold Opt.isNul Opt.isNulWith
+  cases hc : x.enc with
+  | foR md pk =>
+    rw [hc] at hw; simp only [Enc.WF] at hw
+    have hs := foRNul_starts md pk i
+    simp only [hs, foRNuls, Array.getElem?_map, Array.getElem?_range, i.2, if_true, Option.map_some]
+    cases Column.foRNul md pk (Column.blockStarts md) i <;> simp
+  | _ => simp [foRNuls, i.2]
+
+/-- **The run read is `get`** (plan D2): where `kgather` takes the layout, `read` answers `get`'s element. -/
+theorem Arr.read_sound {t : QAtomicType} {n : USize} (x : Arr t n) (i : Fin n.toNat) {v : El t}
+    (h : x.read i = .ok v) : v = x.get i := by
+  cases hr : x.enc.row n i with
+  | error s => simp [Arr.read, hr, Functor.map, Except.map] at h
+  | ok gw =>
+    obtain ⟨g, w⟩ := gw
+    simp only [Arr.read, hr, Functor.map, Except.map, Except.ok.injEq] at h
+    subst h
+    by_cases hg : t = .general
+    · subst hg; rfl
+    obtain ⟨a, ha, -, hga⟩ := Arr.get_raw_atom x hg i
+    rw [(Enc.row_ok x.wf i.2 hr).2 (foRNuls_plain x.wf x.plain i.2)] at ha
+    cases ha
+    rw [hga, ofBits_atomOfBits]
+
+/-- **The run read is `get`**, null included: the gathered row's flag is row `i`'s (`Enc.row_ok`, `kscan_null_raw`). -/
+theorem Opt.read_sound {t : QAtomicType} {n : USize} (x : Opt t n) (i : Fin n.toNat) {v : Option (El t)}
+    (h : x.read i = .ok v) : v = x.get i := by
+  unfold Opt.read at h
+  cases hr : x.enc.row n i with
+  | error s => simp [hr, bind, Except.bind] at h
+  | ok gw =>
+    obtain ⟨g, w⟩ := gw
+    cases hk : kscan .null false .i64 .u1 1 none [(1, g)] with
+    | error s => simp [hr, hk, bind, Except.bind] at h
+    | ok r =>
+      simp only [hr, hk, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h
+      subst h
+      obtain ⟨hf, hwd⟩ := Enc.row_ok x.wf i.2 hr
+      have h2 := kscan_last (w := 1) rfl (by simp [kscanStream]) (.inl rfl) hk
+      rw [kscan_null_raw hk] at h2
+      simp only [Bool.false_eq_true, if_false, show (1 : USize).toNat - 1 = 0 by simp] at h2
+      rw [h2, hf, Opt.get_eq]
+      have hb := foRNuls_bit n x.enc i.2
+      cases hc : ((foRNuls n x.enc)[i.1]?.getD 0 != 0) <;> rw [hc] at hb
+      · rw [(Opt.isNul_eq_false x i).2 hb, hb]
+        by_cases hg : t = .general
+        · subst hg; rfl
+        obtain ⟨a, ha, -, hga⟩ := Enc.get_raw_atom x.wf hg i hb
+        rw [hwd hb] at ha
+        cases ha
+        cases t <;> first | exact absurd rfl hg | exact congrArg some (hga.trans (ofBits_atomOfBits _ hg)).symm
+      · have hn : x.isNul i = true := by
+          cases h' : x.isNul i
+          · rw [(Opt.isNul_eq_false x i).1 h'] at hb; cases hb
+          · rfl
+        rw [hn, hb]; rfl
+
+/-- Row `i` of `nulMask` is `isNul i` (plan R4). -/
+theorem Opt.nulMask_get {t : QAtomicType} {n : USize} (x : Opt t n) {m : Arr .u1 n} (h : x.nulMask = .ok m)
+    (i : Fin n.toNat) : m.get i = x.isNul i := by
+  unfold Opt.nulMask at h
+  split at h
+  · rename_i r hk
+    cases h
+    obtain ⟨a, ha, ha2, hga⟩ := Arr.get_raw_atom ⟨r.1, (kscan_closed (fun h => by simp [kscanStream] at h)
+      (.inl rfl) hk).2⟩ (by decide) i
+    have hu := kscan_null_raw hk
+    have hw := (kscan_closed (fun h => by simp [kscanStream] at h) (.inl rfl) hk).2.1
+    have ha1 := ha2 rfl
+    -- a boolean word below 2 reads the same at `u1` and at `i64`
+    have key : ∀ e : Enc, Enc.WF .u1 n e → (Enc.raw .i64 n e)[i.1]? = some a → (Enc.raw .u1 n e)[i.1]? = some a := by
+      intro e hw ha
+      cases e with
+      | pos => simp [Enc.WF] at hw
+      | foR md pk =>
+        simp only [raw_foR .i64 8 rfl (by decide), Array.getElem?_map, Array.getElem?_range, i.2,
+          if_true, Option.map_some, Nat.reduceMul, ofNat_toNat_mod64, Option.some.injEq] at ha
+        simp only [Enc.raw, Array.getElem?_map, Array.getElem?_range, i.2, if_true, Option.map_some, ← ha]
+        rw [Nat.mod_eq_of_lt (by rw [ha]; exact UInt64.lt_iff_toNat_lt.1 ha1)]
+        simp
+    have hm : (foRNuls n x.enc)[i.1]? = some a := by rw [← hu]; exact key r.1 hw ha
+    rw [hga, ofBits_atomOfBits]
+    cases hn : x.isNul i
+    · rw [(Opt.isNul_eq_false x i).1 hn] at hm; cases hm; rfl
+    · have : a ≠ 0 := fun h0 => by subst h0; rw [(Opt.isNul_eq_false x i).2 hm] at hn; cases hn
+      simp [QAtomicType.ofBits, this]
+  · cases h
+
+end
 
 /-- A column of `n` rows of the fixed-width type `t` from the dense payload `b`, `w` bytes a row: `Coc.encode` at `w`,
     so the column is `foR` where it is produced (decision M), a float's stored bits included. Every type with a width
@@ -1174,6 +1435,10 @@ private def l3 : Arr .i64 3 := Arr.ofBytes .i64 (packLongs [7, -1, 42]) (by long
 private def bs : Arr .u1 3 := Arr.bools 3 (Column.bitAt ⟨#[0b101]⟩)
 #guard bs.toList == [true, false, true]
 
+-- `Arr.read` through the kernels is `get`, at a long, a boolean and a column of two blocks
+#guard (List.ofFn fun i => (l3.read i).toOption == some (l3.get i)).all id
+#guard (List.ofFn fun i => (bs.read i).toOption == some (bs.get i)).all id
+
 
 -- `Tab.toList` runs as `toListImpl`; the spec `List.ofFn` of the rows is computed beside it. An `arr` side whose
 -- slices are in range, past the payload and negative, and a dense `sum` side.
@@ -1189,6 +1454,7 @@ private def tsum : Tab .long (.sum .long .long) :=
 -- on a multi-block `foR` side (`Arr.ofFn` encodes), with an `arr` of it
 private def big (d : Nat) : Arr .i64 1100 := Arr.ofFn .i64 1100 fun i => (i.1 * 7 % 1000 + d).toUInt64
 private def tbig : Tab .long (.arr .long) := ⟨1100, big 0, ⟨1100, big 0, big 3, big 5⟩⟩
+#guard (List.ofFn fun i => ((big 3).read i).toOption == some ((big 3).get i)).all id
 #guard (tbig.toList : List (Int64 × List Int64)) == List.ofFn fun i => (tbig.key.row i, tbig.val.row i)
 
 
