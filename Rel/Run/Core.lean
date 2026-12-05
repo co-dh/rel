@@ -159,15 +159,6 @@ theorem packLongs_size (xs : List Int64) : (packLongs xs).size = 8 * xs.length :
   | cons x xs ih => intro b; rw [List.foldl_cons, ih, Column.pushBits_size, List.length_cons]; omega
 
 
-/-- `foRNul` with no hoisted table reads the starts `blockStarts` holds, as `foRBits_starts`. -/
-theorem foRNul_starts (md pk : ByteArray) (i : Nat) :
-    Column.foRNul md pk #[] i = Column.foRNul md pk (Column.blockStarts md) i := by
-  have hs : (Column.blockStarts md).size = Column.nblk md + 1 := (Verify.blockStarts_fold md (Column.nblk md)).2.1
-  unfold Column.foRNul
-  by_cases h : i / Column.blk md ≤ Column.nblk md
-  · simp [Verify.blockStarts_get md h, Verify.blockStarts_get md (Nat.le_refl _)]
-  · simp [Verify.blockStarts_get md (Nat.le_refl _), Array.getElem?_eq_none (show (Column.blockStarts md).size ≤ i / Column.blk md by omega)]
-
 /-- Under `wf`, a long `foR` column's element `i` is its `foRBits` decode, read as a long. -/
 theorem Arr.get_long_foR {m : USize} (x : Arr .i64 m) {md pk : ByteArray} (hc : x.enc = .foR md pk)
     (i : Fin m.toNat) : x.get i = (Column.foRBits md pk (Column.blockStarts md) i.1).toInt64 := by
@@ -188,48 +179,6 @@ open Kernel Verify
 theorem ofBits_atomOfBits {t : QAtomicType} (a : UInt64) (hg : t ≠ .general) :
     (Dep.Carrier.of? t (Column.atomOfBits t a hg) : Option (El t)).getD default = t.ofBits a := by
   cases t <;> first | exact absurd rfl hg | rfl
-
-/-- Word `k` of a column decoded at 8 bytes is its raw 64-bit word, in either form. -/
-theorem bitsAt_decode {e : Enc} {m : USize} {k : Nat} (hk : k < m.toNat) :
-    Column.bitsAt (Coc.decode (USize.ofNat32 8 (by decide)) e m) (8 * k) 8 = (Enc.raw .i64 m e)[k]?.getD 0 := by
-  have h8 : (USize.ofNat32 8 (by decide)).toNat = 8 := rfl
-  cases e with
-  | foR md pk =>
-    simp only [Coc.decode, Coc.elems, h8]
-    obtain ⟨-, -, hg⟩ := foldl_pushBits (fun v => v) 8 (by decide)
-      ((List.range m.toNat).map (Column.foRBits md pk (Column.blockStarts md))) .empty
-    have := hg k (by simp [hk])
-    simp only [ByteArray.size_empty, Nat.zero_add] at this
-    rw [this, raw_foR .i64 8 rfl (by decide)]
-    simp [hk]
-  | pos =>
-    simp only [Coc.decode, h8]
-    obtain ⟨-, -, hg⟩ := foldl_pushBits (fun v => v) 8 (by decide) ((List.range m.toNat).map Nat.toUInt64) .empty
-    have := hg k (by simp [hk])
-    simp only [ByteArray.size_empty, Nat.zero_add] at this
-    have h64 : k < 2 ^ 64 := by
-      have := USize.toNat_lt_two_pow_numBits m
-      rcases System.Platform.numBits_eq with h | h <;> rw [h] at this <;> omega
-    rw [this]
-    simp [Enc.raw, hk, Nat.mod_eq_of_lt h64]
-
-/-- A flag word of `foRNuls` is `0` or `1`. -/
-theorem foRNuls_bit (m : USize) (e : Enc) {i : Nat} (hi : i < m.toNat) :
-    (foRNuls m e)[i]? = some (if (foRNuls m e)[i]?.getD 0 != 0 then 1 else 0) := by
-  cases e <;> simp only [foRNuls, Array.getElem?_map, Array.getElem?_range, Array.getElem?_replicate, hi, if_true,
-    Option.map_some, Option.getD_some] <;> (try split) <;> simp_all
-
-/-- A kernel's answer reads back its word at each row its null bitmap leaves unflagged; a flagged row's raw word is
-its block's top residual, not `ws[k]`. -/
-theorem raw_wordsFoR_of_bit (ws : Array UInt64) (nul : ByteArray) {m : USize} (hws : ws.size = m.toNat) (k : Nat)
-    (hk : k < ws.size) (hnk : Column.bitAt nul k = false) : (Enc.raw .i64 m (wordsFoR ws nul))[k]? = some ws[k] := by
-  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul = .foR md pk := ⟨_, _, rfl⟩
-  have h := (wordsFoR_nul ws nul hws.symm).2.2.1 md pk hE k hk
-  rw [hnk, if_neg Bool.false_ne_true] at h
-  unfold Column.foROpt at h; split at h; · cases h
-  rw [hE, raw_foR .i64 8 rfl (by decide)]
-  simp only [Array.getElem?_map, Array.getElem?_range, show k < m.toNat by omega, if_true, Option.map_some,
-    Nat.reduceMul, Option.some.inj h, ofNat_toNat_mod64]
 
 /-- `Enc.row` answers row `i`: the one-row column carries row `i`'s null flag, and off a null its word is row `i`'s. -/
 theorem Enc.row_ok {t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt64} (hw : Enc.WF t n e)
@@ -275,132 +224,12 @@ theorem Enc.row_ok {t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt
   have : i < (Enc.raw .i64 n e).size := by rw [hes]; exact hi
   simp [Array.getElem?_eq_getElem this]
 
-/-- `kscan .null` with no segment writes each row's null flag: its boolean answer is `foRNuls`. -/
-theorem kscan_null_raw {s : QAtomicType} {n : USize} {e : Enc} {r : Enc × Option UInt64}
-    (h : kscan .null false s .u1 n none [(n, e)] = .ok r) : r.1.raw .u1 n = foRNuls n e := by
-  obtain ⟨g, hg, -, c', cs', ⟨e₀, es₀, ws', he, hm, hc⟩, out₀, out, hos₀, hp, hv, -, hrow⟩ :=
-    raw_kscanChain .null false s .u1 1 rfl n none [(n, e)] [] [] r (by simp [kscanStream]) (.inl rfl) h
-  simp only [List.map_cons, List.map_nil, List.cons.injEq] at he
-  obtain ⟨rfl, rfl⟩ := he
-  obtain ⟨w', rfl⟩ : ∃ w', ws' = [w'] := by
-    simp only [List.map_cons, List.map_nil, List.mapM_cons, List.mapM_nil, bind, Except.bind, pure, Except.pure] at hm
-    repeat' split at hm
-    all_goals simp_all
-    all_goals exact ⟨_, hm.symm⟩
-  simp only [if_true, List.drop_succ_cons, List.drop_zero, List.cons.injEq] at hc
-  obtain ⟨rfl, rfl⟩ := hc
-  simp only [segAll, Except.ok.injEq] at hg
-  subst hg
-  have hout : out = out₀ := by
-    rw [chainAll_nil] at hp
-    exact (Except.ok.inj hp).symm
-  subst hout
-  simp only [Bool.false_eq_true, if_false, if_true, List.map_nil, List.foldlM_nil, pure, Except.pure] at hv hrow
-  rw [hv]
-  apply Array.ext (by simp [hos₀, foRNuls_size])
-  intro i hi hi₂
-  simp only [Array.size_map] at hi
-  have hr := Except.ok.inj (hrow i hi)
-  have hb := foRNuls_bit n e (show i < n.toNat by omega)
-  simp only [Array.getElem?_replicate, show i < n.toNat by omega, if_true, Option.getD_some,
-    show (1 : UInt64) ≠ 0 by decide, and_false, if_false, Array.getElem?_eq_getElem hi₂] at hr hb
-  simp only [Array.getElem_map, ← hr]
-  rw [Option.some.inj hb]; split <;> decide
-
-/-- `kscan .null` of one column with no segment never refuses: no column is folded in, so each row reads only the carry
-or the seed (the column's flags), and every form holds `n` raw words at `i64`. -/
-theorem kscan_null_ok (n : USize) (e : Enc) : ∃ r, kscan .null false .i64 .u1 n none [(n, e)] = .ok r := by
-  have hraw : rawAll .i64 n e = .ok (e.raw .i64 n) := by
-    unfold rawAll; rw [if_pos]; cases e <;> simp [Enc.raw, QAtomicType.width]
-  have hf : ∀ (op : Op) (g s : Array UInt64) (l : List Nat) (o : Array UInt64),
-      ∃ r, l.foldlM (kscanRow op g s []) o = .ok r := by
-    intro op g s l
-    induction l with
-    | nil => exact fun o => ⟨o, rfl⟩
-    | cons i l ih => intro o; simpa [kscanRow, List.foldlM_cons, bind, Except.bind, pure, Except.pure] using ih _
-  obtain ⟨a, ha⟩ := hf .null (Array.replicate n.toNat 1) (foRNuls n e) (List.range n.toNat) #[]
-  obtain ⟨b, hb⟩ := hf .first (Array.replicate n.toNat 1) #[] (List.range n.toNat) #[]
-  simp [kscan, kscanRefuses, kscanCols, kscanStream, nulFillOf, hraw, chainAll_nil, segAll, Op.readsDivisor,
-    Op.nulFold, bind, Except.bind, pure, Except.pure, ha, hb, QAtomicType.width]
-
 /-- `Opt.nulMask` never refuses (`kscan_null_ok`). -/
 theorem Opt.nulMask_ne_error {t : QAtomicType} {n : USize} (x : Opt t n) (s : String) : x.nulMask ≠ .error s := by
   obtain ⟨r, hr⟩ := kscan_null_ok n x.enc
   unfold Opt.nulMask; split
   · simp
   · rename_i h; rw [hr] at h; cases h
-
-/-- **The fill of a boolean column from its own `1`s is `0` only where the column is**: `kscan .first` with `seg := m`
-and `es := [(n, m)]` carries the previous row where `m` is `0` and reads `m`'s `1` elsewhere, so a last row of `0`, or
-no row, leaves every row of `m` at `0`. The one-kernel test that a boolean column is all `0`. -/
-theorem kscan_fill_zero {n : USize} {m : Enc} {r : Enc × Option UInt64}
-    (h : kscan .first false .u1 .u1 n (some m) [(n, m)] = .ok r) (h0 : r.2 = none ∨ r.2 = some 0) (i : Nat) :
-    (m.raw .u1 n)[i]?.getD 0 = 0 := by
-  obtain ⟨g, hg, -, c', cs', ⟨e₀, es₀, ws', he, hm, hc⟩, out₀, out, hos₀, hp, -, hr2, hrow⟩ :=
-    raw_kscanChain .first false .u1 .u1 _ rfl n (some m) [(n, m)] [] [] r (by simp [kscanStream]) (.inl rfl) h
-  simp only [List.map_cons, List.map_nil, List.cons.injEq] at he
-  obtain ⟨rfl, rfl⟩ := he
-  simp only [segAll, rawAll] at hg
-  split at hg
-  · rename_i hgs
-    cases hg
-    simp only [List.map_cons, List.map_nil, List.mapM_cons, List.mapM_nil, rawAll, hgs, if_true, chainAll_nil,
-      bind, Except.bind, pure, Except.pure, Except.ok.injEq] at hm
-    subst hm
-    simp only [if_neg (by decide : Op.first ≠ .null), List.cons.injEq] at hc
-    obtain ⟨rfl, rfl⟩ := hc
-    rw [chainAll_nil] at hp
-    cases hp
-    simp only [Bool.false_eq_true, if_false, List.map_nil, List.foldlM_nil, pure, Except.pure, Except.ok.injEq]
-      at hrow
-    have hb : ∀ j : Nat, (m.raw .u1 n)[j]?.getD 0 < 2 := by
-      intro j
-      cases m <;> simp only [Enc.raw] <;> try simp
-      simp only [Array.getElem?_range]
-      split <;> simp [UInt64.lt_iff_toNat_lt] <;> omega
-    have key : ∀ k (hk : k < out₀.size), out₀[k] < 2 ∧ (out₀[k] = 0 → ∀ j ≤ k, (m.raw .u1 n)[j]?.getD 0 = 0) := by
-      intro k
-      induction k with
-      | zero =>
-        intro hk
-        have hr := hrow 0 hk
-        simp only [Nat.lt_irrefl, false_and, if_false] at hr
-        rw [← hr]
-        exact ⟨hb 0, fun h0 j hj => by rw [Nat.le_zero.1 hj]; exact h0⟩
-      | succ k ih =>
-        intro hk
-        have hr := hrow (k + 1) hk
-        obtain ⟨ihb, ihz⟩ := ih (by omega)
-        simp only [Nat.succ_pos, true_and, Nat.add_sub_cancel,
-          Array.getElem?_eq_getElem (show k < out₀.size by omega), Option.getD_some] at hr
-        split at hr
-        · rename_i hz
-          rw [← hr]
-          refine ⟨ihb, fun h0 j hj => ?_⟩
-          rcases Nat.lt_or_eq_of_le hj with hj | rfl
-          · exact ihz h0 j (by omega)
-          · exact hz
-        · rename_i hz
-          rw [← hr]
-          exact ⟨hb (k + 1), fun h0 => absurd h0 hz⟩
-    rcases Nat.lt_or_ge i n.toNat with hi | hi
-    · have hpos : 0 < out₀.size := by omega
-      have hl := key (out₀.size - 1) (by omega)
-      have hlast : out₀[out₀.size - 1] = 0 := by
-        rw [Array.back?_eq_getElem?, Array.getElem?_eq_getElem (by omega)] at hr2
-        rcases h0 with h0 | h0 <;> rw [h0] at hr2
-        · cases hr2
-        · simp only [Option.map_some, if_true, Option.some.injEq] at hr2
-          have := congrArg UInt64.toNat hr2
-          have h2 := UInt64.lt_iff_toNat_lt.1 hl.1
-          simp at this h2
-          apply UInt64.toNat_inj.1
-          simp only [UInt64.toNat_zero]
-          omega
-      exact hl.2 hlast i (by omega)
-    · have : (m.raw .u1 n).size ≤ i := by omega
-      simp [Array.getElem?_eq_none this]
-  · cases hg
 
 /-- Whether the boolean column `b` is all `0`, one kernel: its forward fill from its own `1`s (the column as its own
 segment marks) ends at `0` (`kscan_fill_zero`); `true` carries the fact. The one all-zero test (`Arr.noneK`,

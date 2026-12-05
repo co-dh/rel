@@ -102,6 +102,10 @@ theorem ascGrade_spec (m : Nat) (ks : List (Array UInt64)) :
     exact ⟨((ascIns_perm _ m _).trans (hp.cons m)).trans (List.perm_append_singleton m (List.range m)).symm,
       ascIns_pairwise (lexLe_trans ks) (lexLe_total ks) m _ (fun y hy => List.mem_range.1 (hp.mem_iff.1 hy)) hs⟩
 
+theorem _root_.Rel.Except.bind_eq_ok' {ε α β : Type} {e : Except ε α} {f : α → Except ε β} {b : β} :
+    e.bind f = .ok b ↔ ∃ a, e = .ok a ∧ f a = .ok b := by
+  cases e <;> simp [Except.bind]
+
 theorem mapM_ok {α β ε : Type} {f : α → Except ε β} :
     ∀ {l : List α} {r : List β}, l.mapM f = .ok r →
       r.length = l.length ∧ ∀ (i : Nat) a b, l[i]? = some a → r[i]? = some b → f a = .ok b
