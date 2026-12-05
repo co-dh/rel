@@ -14,21 +14,6 @@ compare as its step (`Vals.rank`), and `(X ∪ T, T − X)` of a canonical `X` f
 namespace Rel
 open  Rel.Kernel Rel.Verify
 
-/-- **The row compare** `P < T` and `P = T`, row by row, as `0`/`1` words: `P ++ T` (`2m` rows) is grouped by `kasc ≫
-kseen`, whose group numbers grow with the order, so `<` and `=` of two rows are `<` and `=` of their numbers; `kscatter
-.last` through the permutation writes each number back at its input row, `kgather` reads the two halves, `colMap` of
-`lt`, `eq`. The order is `asc`'s own, so one path serves every `Obj`. -/
-def Vals.cmpRows {A : Obj} {m : USize} (P T : Vals A m) : Except String (Enc × Enc) := do
-  let n2 ← catRows m m
-  let C ← ValsB.concat n2 P T
-  let es ← ValsB.cols C
-  let (vs, p) ← kasc n2 es
-  let (_, g, _) ← kseen n2 ((es.map (·.1)).zip vs)
-  let code ← kscatter .last n2 p g n2 0
-  let a ← kgather m .pos n2 code
-  let b ← kgather m (← shiftCol m m.toUInt64) n2 code
-  pure (← colMap .lt m a b, ← colMap .eq m a b)
-
 /-- **`rank(X)` on `T`** and its hit test, `(r, h)`: `r[i]` the number of rows of the strictly ascending `X` below `T[i]`
 (`Λ(> X) length`), `h[i] = 1` iff `T[i]` is a row of `X`. Bisection on the scalar `len` (from `n`, independent of the
 data) and the column `base` (from `0`): the lower bound stays in `[base, base + len]`; a round probes `X[base + half − 1]`
