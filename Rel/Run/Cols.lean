@@ -61,6 +61,21 @@ def scanArr (op : Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : Option
     .ok (Arr.mk r.1 (kscan_lock_closed hs hF h).2.1 (kscan_lock_closed hs hF h).2.2)
   | .error s => .error s
 
+/-- `kscan`'s answer as an `Opt t n`, well formed at `t` whatever nulls its sources hold (`kscan_wf`). -/
+def scanOpt (op : Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : Option Enc) (es : List (USize × Enc))
+    (pre post : List (Op × UInt64) := []) : Except String (Opt t n) :=
+  match h : kscan op rev s t n seg es pre post with
+  | .ok r => .ok (Opt.mk r.1 (kscan_wf h).2)
+  | .error s => .error s
+
+/-- **`scanOpt` is `kscan`** on the answer's column. -/
+theorem scanOpt_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
+    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {x : Opt t n}
+    (h : scanOpt op rev s t n seg es pre post = .ok x) : ∃ c, kscan op rev s t n seg es pre post = .ok (x.enc, c) := by
+  unfold scanOpt at h; split at h
+  · cases h; rename_i r hk; exact ⟨r.2, hk⟩
+  · cases h
+
 /-- **`colArr` is `colMap`** on the array's column. -/
 theorem colArr_ok {op : Op} {n : USize} {a b : Enc} {t s : QAtomicType} {pre post : List (Op × UInt64)}
     {w : Arr t n} {hs : kscanStream op [(n, a), (n, b)] pre post = false}

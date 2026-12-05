@@ -313,14 +313,15 @@ theorem kscan_nul_map {o b : Op} {f : UInt64} (hnf : o.nulFold = some (b, f)) {n
     · rw [hx0, hy0]; cases o <;> simp [Op.nulFold] at hnf <;> obtain ⟨rfl, rfl⟩ := hnf <;> rfl
 
 /-- **`fillNulCol` writes each row's word, a null row's as `nulWord`.** -/
-theorem fillNulCol_row {n : USize} {x : Enc} (hx : Enc.WF .i64 n x) {z : Arr .i64 n} (h : Tab.fillNulCol n x = .ok z)
-    (i : Fin n.toNat) : wd n z.enc i = if rdNul n x i != 0 then nulWord else wd n x i := by
+theorem fillNulCol_row {n : USize} {x : Opt .i64 n} {z : Arr .i64 n} (h : Tab.fillNulCol n x = .ok z)
+    (i : Fin n.toNat) : wd n z.enc i = if rdNul n x.enc i != 0 then nulWord else wd n x.enc i := by
   unfold Tab.fillNulCol at h
-  obtain ⟨c, hc, h⟩ := Except.bind_eq_ok'.1 h
-  obtain ⟨m, hm, h⟩ := Except.bind_eq_ok'.1 h
-  have hz : z.enc = m.1 := by
-    split at h <;> first | (cases h; rfl) | simp [throw, throwThe, MonadExceptOf.throw] at h
-  have hck : kscanStream .null [(n, x)] [] [(.first, nulWord)] = false := rfl
+  split at h; · cases h
+  rename_i c hc
+  split at h; · cases h
+  rename_i m hm
+  have hz : z.enc = m.1 := by cases h; rfl
+  have hck : kscanStream .null [(n, x.enc)] [] [(.first, nulWord)] = false := rfl
   obtain ⟨-, hzc⟩ := kscan_null_chain hck hc
   have cl := Verify.kscan_lock_closed hck (.inl rfl) hc
   have hc0 : rdNul n c.1 i = 0 := by simp [rdNul, Verify.foRNuls_plain cl.2.1 cl.2.2 i.2]
@@ -328,16 +329,16 @@ theorem fillNulCol_row {n : USize} {x : Enc} (hx : Enc.WF .i64 n x) {z : Arr .i6
     obtain ⟨v, hw, hr⟩ := hzc i i.2
     simp [chain, Op.eval] at hw
     simp [rdFill, hc0, hr, ← hw]
-  obtain ⟨-, row⟩ := kscan_nul_map (o := .max) (post := []) rfl hx cl.2.1 hm
+  obtain ⟨-, row⟩ := kscan_nul_map (o := .max) (post := []) rfl x.wf cl.2.1 hm
   obtain ⟨NZ, Z, h1, h2, -, h4⟩ := row i
   have hNZ : NZ = 0 := by rw [hc0] at h2; simpa [Op.eval] using h2.symm
   rw [hz, h4 hNZ]
   rw [show chain ([] : List (Op × UInt64)) = (pure : UInt64 → Except String UInt64) from rfl, bind_pure, hzi] at h1
-  rcases rdNul_bit n x i with h0 | h0 <;> simp only [rdFill, h0] at h1 ⊢
+  rcases rdNul_bit n x.enc i with h0 | h0 <;> simp only [rdFill, h0] at h1 ⊢
   · simp only [bne_self_eq_false, Bool.false_eq_true, if_false] at h1 ⊢
     simp only [Op.eval, Except.ok.injEq, Op.i] at h1
     rw [← h1, if_neg]; intro hl; rw [Int64.lt_iff_toInt_lt] at hl
-    have := Int64.minValue_le_toInt ((Enc.raw .i64 n x)[i.1]?.getD 0).toInt64; simp [nulWord] at hl this; omega
+    have := Int64.minValue_le_toInt ((Enc.raw .i64 n x.enc)[i.1]?.getD 0).toInt64; simp [nulWord] at hl this; omega
   · simp only [Op.eval, Except.ok.injEq] at h1; rw [← h1]; simp [nulWord]
 
 /-- **`arithOvf` passing keeps every checked row**: where `arithOvf` answers `.ok ()` on the `i64` pairs `X` and the

@@ -342,6 +342,39 @@ theorem kscan_lock_closed {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize}
     Enc.Valid n r.1 ∧ Enc.WF t n r.1 ∧ hasNul r.1 = false :=
   kscan_closed (fun h => absurd h (by rw [hs]; decide)) hF h
 
+/-- **`kscan`'s answer is a column whatever its sources hold**: valid at its `n` rows and `Enc.WF` at `t`, null flags or
+not (`wordsFoR_nul`), so a caller whose sources may hold a null needs no runtime check of the answer. -/
+theorem kscan_wf {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
+    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {r : Enc × Option UInt64}
+    (h : kscan op rev s t n seg es pre post = .ok r) : Enc.Valid n r.1 ∧ Enc.WF t n r.1 := by
+  unfold kscan at h
+  by_cases hd : kscanRefuses op n es pre post = true
+  · simp only [hd, ↓reduceIte] at h; simp [bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+  simp only [hd, Bool.false_eq_true, if_false, bind, Except.bind, pure, Except.pure] at h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  rename_i out₀ hf
+  split at h; · cases h
+  rename_i out hp
+  have hos := (chainAll_ok hp).1.trans (foldlM_kscanRow _ _ _ _ _ _ hf).1
+  split at h; · cases h
+  rename_i w' ht
+  split at h; · cases h
+  simp only [Except.ok.injEq] at h
+  subst h
+  have hW : (Array.map (fun v => if t = .u1 then v % 2 else v) (if rev = true then out.reverse else out)).size =
+      n.toNat := by rw [Array.size_map]; split <;> simp [hos]
+  have key : ∀ nul, Enc.Valid n (wordsFoR (Array.map (fun v => if t = .u1 then v % 2 else v)
+      (if rev = true then out.reverse else out)) nul) ∧ Enc.WF t n (wordsFoR (Array.map
+      (fun v => if t = .u1 then v % 2 else v) (if rev = true then out.reverse else out)) nul) := fun nul => by
+    obtain ⟨hV, -, -, hwf⟩ := wordsFoR_nul _ nul hW.symm
+    refine ⟨hV, hwf (by simp [ht]) fun hu i hi _ => ?_⟩
+    simp only [Array.getElem_map, hu, ↓reduceIte]
+    exact UInt64.lt_iff_toNat_lt.2 (by rw [UInt64.toNat_mod]; exact Nat.mod_lt _ (by decide))
+  exact key _
+
 /-! A stream (`kscanStream`, no segment marks) over sources that may hold nulls: the answer is the sources' words joined
 and their flags joined (`streamEnc`), and reads back each source's rows, null included. -/
 
@@ -600,6 +633,48 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
     rw [List.foldlM_map]; exact this
   · have hi' : i < nl.size := by omega
     rw [foRNuls_wordsFoR _ _ hsz' i (by simpa [hos] using hi), nulMap, bitAt_packOf _ _ _ hi']
+
+/-- **`kscan` of a map whose null flags fold with `and` (`max`) holds no null where one source holds none**: its row
+is null only where every source's is (`kscan_nul_row`), so `max` against a plain column fills every null. -/
+theorem kscan_and_plain {op : Op} {fill : UInt64} (hnf : op.nulFold = some (.and, fill)) {s t : QAtomicType}
+    {w : Nat} (ht : t.width = some w) (hs : s.width.isSome) {n : USize} {es : List (USize × Enc)}
+    {post : List (Op × UInt64)} {r : Enc × Option UInt64} (hst : kscanStream op es [] post = false)
+    (hW : ∀ p ∈ es, Enc.WF s p.1 p.2) (hq : ∃ q ∈ es, q.1 = n ∧ hasNul q.2 = false)
+    (h : kscan op false s t n none es [] post = .ok r) : hasNul r.1 = false := by
+  by_cases hn : ∃ p ∈ es, hasNul p.2 = true
+  case neg =>
+    simp only [not_exists, not_and, Bool.not_eq_true] at hn
+    exact (kscan_lock_closed hst (.inr hn) h).2.2
+  obtain ⟨out, nl, -, hns, -, -, hwf, p, ps, rfl, hrow⟩ := kscan_nul_row hnf ht hs hst hW hn h
+  obtain ⟨q, hqm, hqn, hq0⟩ := hq
+  -- an `and` fold from a `0` seed, or over a `0` anywhere, ends at `0`
+  have key : ∀ (g : Enc → UInt64) (l : List Enc) (c : UInt64), (c = 0 ∨ ∃ e ∈ l, g e = 0) →
+      l.foldlM (fun a e => Op.and.eval a (g e)) c = .ok 0 := fun g l => by
+    induction l with
+    | nil => rintro c (rfl | ⟨_, h, _⟩); · rfl
+             · cases h
+    | cons e l ih =>
+      rintro c hc
+      rw [List.foldlM_cons]
+      refine ih _ ?_
+      rcases hc with rfl | ⟨e', he', h0⟩
+      · left; simp
+      rcases List.mem_cons.1 he' with rfl | he'
+      · left; simp [h0]
+      · exact .inr ⟨e', he', h0⟩
+  rw [hasNul_flags hwf, Array.any_eq_false]
+  intro i hi
+  have hi' : i < n.toNat := by simpa [foRNuls_size] using hi
+  obtain ⟨-, h2, h3⟩ := hrow i hi'
+  have hq0' : rdNul n q.2 i = 0 := by simp [rdNul, foRNuls_plain (hqn ▸ hW q hqm) hq0 hi']
+  have hz : nl[i]?.getD 0 = 0 := by
+    refine Except.ok.inj (h2.symm.trans (key (rdNul n · i) _ _ ?_))
+    rcases List.mem_cons.1 hqm with rfl | hqm
+    · exact .inl hq0'
+    · exact .inr ⟨q.2, List.mem_map_of_mem hqm, hq0'⟩
+  rw [hz, Array.getElem?_eq_getElem hi] at h3
+  simp at h3
+  simp [h3]
 
 /-- **A stream's answer reads each source's rows, null included**: row `k` of source `j` is row `(rows before j) + k` of the
 answer, read through `foROpt` as `none` where the source's flag (`foRNuls`) is set and as its raw word cut to `t` else. -/
