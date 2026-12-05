@@ -10,9 +10,9 @@ public import Rel.Kernel.Value
 
 namespace Rel.Kernel.Coc
 
-/-- Element `i` of a dense payload of `w`-byte elements as the value q holds, `Column.sext` of its bits: the reading
-`Column.foRExc` gives a patch, and `toUInt64` of it is the `int64_t` a block minimum is stored as. The encoder orders
-and subtracts keys as `Int64`, so no key is a `Nat` past a machine word. -/
+/-- Element `i` of a dense payload of `w`-byte elements as the value q holds, `Column.sext` of its bits; `toUInt64` of
+it is the `int64_t` a block minimum is stored as. The encoder orders and subtracts keys as `Int64`, so no key is a `Nat`
+past a machine word. -/
 def keyAt (w : Nat) (x : ByteArray) (i : Nat) : Int64 := Rel.Column.sext w (Rel.Column.bitsAt x (i * w) w)
 
 /-- The element a block's cached sum skips, as the raw bits `Column.foRBits` answers. q's null is the

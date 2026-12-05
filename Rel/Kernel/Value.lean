@@ -326,39 +326,7 @@ arithmetic shift down, except one byte, q's unsigned pair, which is its bits zer
 def sext (w : Nat) (v : UInt64) : Int64 :=
   if w == 1 then v.toInt64 else (v <<< (64 - 8 * w).toUInt64).toInt64 >>> (64 - 8 * w).toUInt64.toInt64
 
-/-- Patch `k`'s value in the patch list at `e`, sign-extended from its stored width (`foRExc`). -/
-def foRPatch (pack : ByteArray) (e k : Nat) : UInt64 :=
-  let esz := (bitsAt pack (e + 8) 8).toNat % 256
-  (sext esz (bitsAt pack (e + 16 + k * esz) esz)).toUInt64
-
-/-- The patches block `b` owns, as indices into the patch list at `e`: `exc_off`'s entries `b` to `b + 1`. -/
-def foRPatches (metadata pack : ByteArray) (e b : Nat) : List Nat :=
-  let o := (alpSects (nblk metadata) (bitsAt pack e 8).toNat ((bitsAt pack (e + 8) 8).toNat % 256)).1
-  let off (b : Nat) := (bitsAt pack (e + o + b * 8) 8).toNat
-  List.range' (off b) (off (b + 1) - off b)
-
-/-- Element `i`'s own bits when the pack's patch list holds it: the list `rust/src/coc.rs` lays after the
-last block's residuals when some element is a null or an outlier, the ladder `alpSects` describes,
-an element sign-extended from its stored width as `baseAt` is (one byte, q's unsigned pair, is not).
-`e`, where the last block's residuals end, is `blockStart` at `nblk`; `foRBits` passes its hoisted table's last entry
-(`Verify.blockStarts_get`), because the sum over every block on each element read is what made a column read quadratic. -/
-def foRExc (metadata pack : ByteArray) (i : Nat) (e : Nat := blockStart metadata (nblk metadata)) : Option UInt64 :=
-  if pack.size ≤ e then none else
-  let p := (alpSects (nblk metadata) (bitsAt pack e 8).toNat ((bitsAt pack (e + 8) 8).toNat % 256)).2.1
-  ((foRPatches metadata pack e (i / blk metadata)).find?
-      fun k => (bitsAt pack (e + p + k * 2) 2).toNat == i % blk metadata).map (foRPatch pack e)
-
-/-- How far block `b`'s frame, the value its residuals are measured from, lies above its minimum:
-the `u64` the patch list keeps per block after `exc_pos` when bit 8 of its width word says so, and
-`0` for a pack with no patch list or no frames. A
-frame above the minimum is what lets a low outlier be patched as a high one is. `e` is `foRExc`'s. -/
-def foRFrame (metadata pack : ByteArray) (b : Nat) (e : Nat := blockStart metadata (nblk metadata)) : UInt64 :=
-  let f := (bitsAt pack (e + 8) 8).toNat
-  if pack.size ≤ e || f / 256 % 2 == 0 then 0 else
-  let (_, _, q) := alpSects (nblk metadata) (bitsAt pack e 8).toNat (f % 256)
-  bitsAt pack (e + q + b * 8) 8
-
-/-- The raw bits element `i` denotes: its block's frame plus its residual, added with `UInt64`
+/-- The raw bits element `i` denotes: its block's base plus its residual, added with `UInt64`
 wrapping. This *is* the denotation of the encoding, and it is one definition rather than one inside
 `atoms` and another inside each kernel specification, so a reduction proved against a kernel and the
 atoms it is meant to agree with are reading the same expression.
@@ -370,12 +338,8 @@ instead, `blockStarts_get` being that this is the same number. It is not `0`, wh
 with the wrong element rather than decline. -/
 def foRBits (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : UInt64 :=
   let b := i / blk metadata
-  let e := match starts[nblk metadata]? with | some s => s | none => blockStart metadata (nblk metadata)
-  match foRExc metadata pack i e with
-  | some v => v
-  | none => baseAt metadata b + foRFrame metadata pack b e +
-    resAt pack (match starts[b]? with | some s => s | none => blockStart metadata b)
-      (widthAt metadata b) (i % blk metadata)
+  baseAt metadata b + resAt pack (match starts[b]? with | some s => s | none => blockStart metadata b)
+    (widthAt metadata b) (i % blk metadata)
 
 /-- `2 ^ d - 1` as a `UInt64`, all ones at `d ≥ 64`: by a shift, since `2 ^ d` is a big `Nat` from `d = 63`. -/
 def ones (d : Nat) : UInt64 := pow2 d - 1
@@ -385,13 +349,12 @@ theorem ones_eq (d : Nat) : ones d = (2 ^ d - 1).toUInt64 := by
 
 
 /-- Whether element `i` is the null of a nullable column (`1+atom`), tested on the encoding and never decoded: its
-block is flagged (`nulAt`), no patch holds it (`foRExc`), and its residual is 0 whatever the width: a flagged block's
+block is flagged (`nulAt`) and its residual is 0 whatever the width: a flagged block's
 base is its least value less one, so no value's residual is 0 (`Coc.nulBlock`); `Int64.minValue` is no value there.
 `starts` as in `foRBits`; the Rust test is `rust/src/cocops.rs`'s `in_band_null_is_the_flagged_residual_zero`. -/
 def foRNul (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : Bool :=
   let b := i / blk metadata
-  let e := match starts[nblk metadata]? with | some s => s | none => blockStart metadata (nblk metadata)
-  nulAt metadata b && (foRExc metadata pack i e).isNone &&
+  nulAt metadata b &&
     resAt pack (match starts[b]? with | some s => s | none => blockStart metadata b) (widthAt metadata b)
       (i % blk metadata) == 0
 
@@ -400,18 +363,16 @@ def foRNul (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : Bool :=
 def foROpt (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : Option UInt64 :=
   if foRNul metadata pack starts i then none else some (foRBits metadata pack starts i)
 
-/-- Whether every value a `foR` payload holds is below 2 (`Verify.u1Ok_bound`), decided per block from its metadata and
-patch list: an unpatched value is `baseAt + foRFrame + residual`, the residual at most `ones (widthAt)`, and a patched
-value is its patch. So a file whose `u1` block has a larger frame or width is rejected, even where each of its values
-happens to be `0` or `1`. One block is read per row: flagged for a null at base `-1`, the writer's `{0, 1, null}`, whose
-residuals `0` (the null), `1` and `2` fill width 2, so no bound of the width refuses residual `3`. -/
+/-- Whether every value a `foR` payload holds is below 2 (`Verify.u1Ok_bound`), decided per block from its metadata: a
+value is `baseAt + residual`, the residual at most `ones (widthAt)`. So a file whose `u1` block has a larger base or
+width is rejected, even where each of its values happens to be `0` or `1`. One block is read per row: flagged for a null
+at base `-1`, the writer's `{0, 1, null}`, whose residuals `0` (the null), `1` and `2` fill width 2, so no bound of the
+width refuses residual `3`. -/
 def u1Ok (metadata pack : ByteArray) : Bool :=
-  let e := blockStart metadata (nblk metadata)
   Nat.all (nblk metadata) fun b _ =>
-    (decide ((baseAt metadata b).toNat + (foRFrame metadata pack b e).toNat + (ones (widthAt metadata b)).toNat < 2) ||
-      nulAt metadata b && baseAt metadata b + foRFrame metadata pack b e == 0xffffffffffffffff &&
-        Nat.all (blk metadata) fun j _ => decide (resAt pack (blockStart metadata b) (widthAt metadata b) j < 3)) &&
-    (pack.size ≤ e || (foRPatches metadata pack e b).all fun k => (foRPatch pack e k).toNat < 2)
+    decide ((baseAt metadata b).toNat + (ones (widthAt metadata b)).toNat < 2) ||
+      nulAt metadata b && baseAt metadata b == 0xffffffffffffffff &&
+        Nat.all (blk metadata) fun j _ => decide (resAt pack (blockStart metadata b) (widthAt metadata b) j < 3)
 
 /-- Exceptions stored out of line. Read out of the alp blob's header rather than derived, `exc_off`
 being a prefix sum whose last entry is this. -/
