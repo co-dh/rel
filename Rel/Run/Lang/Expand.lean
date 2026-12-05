@@ -1294,7 +1294,7 @@ def natE (b : ByteArray) : Lean.Expr :=
   let rec go (o : Nat) : Nat → Nat
     | 0 => (Nat.fold 8 (fun k _ (acc : UInt64) => acc <<< 8 ||| (b[o + (7 - k)]?.getD 0).toUInt64) 0).toNat
     | d + 1 => go o d ||| go (o + 8 * 2 ^ d) d <<< (64 * 2 ^ d)
-  toExpr ((Array.range ((b.size + 511) / 512)).map fun c => go (512 * c) 6).toList
+  toExpr (Nat.foldRev ((b.size + 511) / 512) (fun c _ acc => go (512 * c) 6 :: acc) [])
 
 /-- `rfl : true = true`, the proof `Gen.atom`, `opt` and `optV` take that a type has a width (`t.width.isSome = true`). -/
 def rflTrue : Lean.Expr := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
