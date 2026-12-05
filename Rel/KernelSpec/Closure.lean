@@ -622,12 +622,8 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
   obtain ⟨hns, hnrow⟩ := foldlM_kscanRow _ _ _ _ _ _ hnl
   have hsz' : n.toNat = (out.map (cutBit t)).size := by simp [hos]
   obtain ⟨hV, -, -, hwf⟩ := wordsFoR_nul (out.map (cutBit t)) (nulMap nl) hsz'
-  have he : Coc.encode (USize.ofNat32 8 (by decide))
-      (Array.foldl (fun acc w => Column.pushBits acc w 8) ByteArray.empty
-        (Array.map (fun v => if t = QAtomicType.u1 then v % 2 else v) out)) (nulMap nl) =
-      wordsFoR (out.map (cutBit t)) (nulMap nl) := by
-    simp only [wordsFoR]
-    rfl
+  have he : wordsFoR (Array.map (fun v => if t = QAtomicType.u1 then v % 2 else v) out) (nulMap nl) =
+      wordsFoR (out.map (cutBit t)) (nulMap nl) := rfl
   rw [he]
   refine ⟨out, nl, hos, hns, rfl, hV, hwf (by simp [ht]) fun hu i hi _ => ?_, p, ps, rfl, fun i hi => ?_⟩
   · simp only [Array.getElem_map, cutBit, hu, ↓reduceIte]
@@ -1048,6 +1044,47 @@ theorem wordsFoR_noMin (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n
   have hb : Column.bitAt nul i = false := by cases hb : Column.bitAt nul i <;> simp_all
   rw [raw_wordsFoR_of_bit ws nul hn.symm i hi' hb (.inl (h i hi' hb))] at hr
   exact h i hi' hb (Option.some.inj hr)
+
+/-- A `wordsOpt` that answers is `wordsFoR`, and no word of a row not null is `Int64.minValue`. -/
+theorem wordsOpt_ok {what : String} {ws : Array UInt64} {nul : ByteArray} {e : Enc}
+    (h : wordsOpt what ws nul = .ok e) : e = wordsFoR ws nul ∧
+      ∀ i (hi : i < ws.size), Column.bitAt nul i = false → ws[i] ≠ 0x8000000000000000 := by
+  unfold wordsOpt at h
+  split at h
+  · cases h
+  rename_i hf
+  cases h
+  refine ⟨rfl, fun i hi hb hm => ?_⟩
+  have := List.find?_eq_none.1 hf i (List.mem_range.2 hi)
+  simp [hb, hm, hi] at this
+
+/-- **A checked `kscan`** (`noMin`) answers what the unchecked call answers, and holds `Enc.NoMin`. -/
+theorem kscan_noMin {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
+    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {r : Enc × Option UInt64}
+    (h : kscan op rev s t n seg es pre post false true = .ok r) :
+    kscan op rev s t n seg es pre post = .ok r ∧ Enc.NoMin n r.1 := by
+  unfold kscan at h ⊢
+  by_cases hd : kscanRefuses op n es pre post = true
+  · simp only [hd, ↓reduceIte] at h; simp [bind, Except.bind] at h
+  simp only [hd, Bool.false_eq_true, if_false, bind, Except.bind, pure, Except.pure] at h ⊢
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  rename_i out₀ hf
+  split at h; · cases h
+  rename_i out hp
+  have hos := (chainAll_ok hp).1.trans (foldlM_kscanRow _ _ _ _ _ _ hf).1
+  split at h; · cases h
+  split at h; · cases h
+  have hW : n.toNat = (Array.map (fun v => if t = .u1 then v % 2 else v) (if rev = true then out.reverse else out)).size := by
+    rw [Array.size_map]; split <;> simp [hos]
+  simp only [Functor.map, Except.map] at h
+  split at h; · cases h
+  rename_i e he
+  cases h
+  obtain ⟨rfl, hm⟩ := wordsOpt_ok he
+  exact ⟨rfl, wordsFoR_noMin _ _ hW hm⟩
 
 /-- `kscan .null` with no segment writes each row's null flag: its boolean answer is `foRNuls`. -/
 theorem kscan_null_raw {s : QAtomicType} {n : USize} {e : Enc} {r : Enc × Option UInt64}
