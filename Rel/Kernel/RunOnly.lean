@@ -27,10 +27,6 @@ def prims : Array Name := #[`Rel.Enc.foR, `Rel.Enc.casesOn, `Rel.Enc.rec, `Rel.E
 def packers : Array Name := #[`Rel.Column.pushBits, `Rel.Kernel.packOf, `Rel.Column.bitsAt, `Rel.Column.bitAt,
   `Rel.Column.bitsOf, `Rel.Column.ones, `Rel.Column.packIds]
 
-/-- Temporary: an offender left to migrate. Deleting this attribute is the migration's last edit: a tag left is then a
-compile error. -/
-initialize legacy : TagAttribute ← registerTagAttribute `run_legacy "a Run decl still reading the column representation"
-
 /-- The constants of `e` that survive erasure: no type, no proof, no binder type. -/
 partial def runtimeConsts (e : Expr) : StateRefT NameSet MetaM Unit := do
   if (← isProof e) || (← isTypeFormer e) then return
@@ -104,7 +100,7 @@ def lint : Linter where
     let candidates ← liftTermElabM do
       (env.constants.map₂.foldl (fun acc n _ => acc.push n) #[]).filterM fun n => do
         -- a spec def has no code (the compiler refuses its computable callers), a helper is walked from its owner
-        if isNoncomputable env n || legacy.hasTag env n || (← helper n) then return false
+        if isNoncomputable env n || (← helper n) then return false
         return !(← (reach false n []).run #[]).2.isEmpty
     for n in candidates do
       let (_, hits) ← liftTermElabM <| (reach true n []).run #[]
