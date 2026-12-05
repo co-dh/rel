@@ -108,20 +108,6 @@ theorem sliceRows_congr {α : Type} {o o' : Bool} {n n' m : USize} {lo hi : ColB
     (h₂ : (ColB.get hi i).toInt = (ColB.get hi' i').toInt) : sliceRows lo hi i r = sliceRows lo' hi' i' r := by
   simp only [sliceRows, h₁, h₂]
 
-/-- **`ColB.bound`**: a row that is a value `≥ 0` reads unchanged, a null row (`o = true`) reads `0`. -/
-theorem ColB.bound_get {o : Bool} {n : USize} {x : ColB o .i64 n} {y : Arr .i64 n} (h : ColB.bound x = .ok y)
-    (i : Fin n.toNat) : (ColB.get (o := false) y i).toInt = max (ColB.get x i).toInt 0 ∨
-      (o = false ∧ ColB.get (o := false) y i = ColB.get x i) := by
-  cases o
-  · simp only [ColB.bound, pure, Except.pure, Except.ok.injEq] at h; subst h; exact .inr ⟨rfl, rfl⟩
-  · simp only [ColB.bound, bind, Except.bind] at h
-    split at h; · cases h
-    rename_i z hz
-    split at h; · cases h
-    rename_i s hs
-    obtain ⟨a, rfl, ha⟩ := Opt.maxZero x hz hs
-    rw [Subtype.ext (Arr.of_enc h)]; exact .inl (ha i)
-
 /-- A cell of `(depth, shape)` rows that is empty or one tree, whose depths less the first are its preorder depths (the
 depth clause of `ValsB.WFOn`, read on the cell's own rows as `depthBadAt_cell` reads it). -/
 def DepthCell {S : Type} (ar : S → Nat) (l : List (Int × S)) : Prop :=
@@ -144,19 +130,20 @@ theorem Vals.child_spec {F : Lang.PF Obj true} {o : Bool} {n : USize} {x : ValsB
   rename_i hi' hhi
   cases h
   obtain ⟨hl, hh, hb, hf, ht, hd⟩ := hx
+  have z0 : ((0 : UInt64).toInt64).toInt = 0 := by decide
   have own : ∀ i, P i → (ColB.get (o := false) lo' i).toInt = (ColB.get lo i).toInt ∧
       (ColB.get (o := false) hi' i).toInt = (ColB.get hi i).toInt :=
     fun i hp => by
       have b := hb i hp
       rcases ColB.bound_get hlo i with e₁ | ⟨-, e₁⟩ <;> rcases ColB.bound_get hhi i with e₂ | ⟨-, e₂⟩ <;>
-        (simp only [e₁, e₂, and_true, true_and]; try omega)
+        (simp only [e₁, e₂, z0, and_true, true_and]; try omega)
   have unown : ∀ i, ¬P i → (ColB.get (o := false) lo' i).toInt = 0 ∧ (ColB.get (o := false) hi' i).toInt = 0 :=
     fun i hp => by
     cases o
     · exact absurd (hP rfl i) hp
     · rcases ColB.bound_get hlo i with e₁ | ⟨h₁, -⟩
       · rcases ColB.bound_get hhi i with e₂ | ⟨h₂, -⟩
-        · rw [e₁, e₂, ColB.get_unowned hl hp, ColB.get_unowned hh hp]; omega
+        · rw [e₁, e₂, ColB.get_unowned hl hp, ColB.get_unowned hh hp, z0]; omega
         · cases h₂
       · cases h₁
   have hun : ∀ i, ¬P i → ValsB.row (o := false) (A := .arr (.prod .long (F.app fun _ => .one)))

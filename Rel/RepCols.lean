@@ -839,12 +839,147 @@ theorem Arr.noneK_get {n : USize} {what : String} {b : Arr .u1 n} (h : b.noneK w
       omega
   · cases h
 
-/-- **`cellBadK` passes only where `cellBad` finds no cell**: each row's three compares are `0` (`Arr.noneK_get`), read
-back through `colMap_get`/`colMap_first_chain` to the elements (`Arr.get_i64`). -/
-theorem cellBadK_none {n m : USize} {lo hi : Arr .i64 n} (h : cellBadK m lo hi = .ok ()) : cellBad m lo hi = none := by
-  rw [cellBad_none]
-  intro i
-  simp only [cellBadK, bind, Except.bind] at h
+/-- **`colMap` of two columns under an op that orders null** (`Op.nulFold = some (b, fill)`), nulls included: the answer
+is `Enc.WF` and row `i` has the flag `b` folds of the sources' flags (`kscan_nul_row`; `0` and `0` where neither holds a
+null, `colMap_closed`) and, where that flag is `0`, the word `chain post (op (rdFill a) (rdFill c))`. -/
+theorem colMap_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, fill)) (hb : b.eval 0 0 = .ok 0)
+    {n : USize} {a c o : Enc} {post : List (Op × UInt64)} (hWa : Enc.WF .i64 n a) (hWc : Enc.WF .i64 n c)
+    (hs : kscanStream op [(n, a), (n, c)] [] post = false) (h : colMap op n a c .i64 .i64 [] post = .ok o) :
+    Enc.WF .i64 n o ∧ ∀ i < n.toNat, ∃ nl, b.eval (rdNul n a i) (rdNul n c i) = .ok nl ∧
+      (foRNuls n o)[i]? = some (if nl != 0 then 1 else 0) ∧ (nl = 0 → ∃ w, (raw .i64 n o)[i]? = some w ∧
+        (op.eval (rdFill fill .i64 n a i) (rdFill fill .i64 n c i) >>= chain post) = .ok w) := by
+  have hWs : ∀ p ∈ [(n, a), (n, c)], Enc.WF .i64 p.1 p.2 := fun p hp => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> assumption
+  by_cases hN : hasNul a = true ∨ hasNul c = true
+  · have hex : ∃ p ∈ [(n, a), (n, c)], hasNul p.2 = true := by
+      rcases hN with hN | hN
+      · exact ⟨(n, a), by simp, hN⟩
+      · exact ⟨(n, c), by simp, hN⟩
+    unfold colMap at h; simp only [bind, Except.bind] at h
+    split at h; · cases h
+    rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+    obtain ⟨out, nl, hos, hnl, hr1, hV, hF, p, ps, hes, hrow⟩ :=
+      kscan_nul_row hnf (by decide : (QAtomicType.i64).width = some 8) (by decide) hs hWs hex hr
+    simp only [List.cons.injEq] at hes; obtain ⟨rfl, rfl, -⟩ := hes
+    refine ⟨hF, fun i hi => ?_⟩
+    obtain ⟨hv, hn1, hn2⟩ := hrow i hi
+    simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure] at hn1 hv
+    refine ⟨nl[i]?.getD 0, hn1, hn2, fun h0 => ?_⟩
+    have hsz : n.toNat = (out.map (cutBit .i64)).size := by simp [hos]
+    have hb : Column.bitAt (nulMap nl) i = false := by
+      have h1 := foRNuls_wordsFoR (out.map (cutBit .i64)) (nulMap nl) hsz i (by simpa [hos] using hi)
+      rw [← hr1, hn2, h0] at h1
+      cases hb : Column.bitAt (nulMap nl) i <;> simp_all
+    have h2 := raw_wordsFoR_of_bit (out.map (cutBit .i64)) (nulMap nl) (m := n) (by simp [hos]) i
+      (by simpa [hos] using hi) hb
+    rw [← hr1] at h2
+    refine ⟨out[i]?.getD 0, ?_, hv⟩
+    rw [h2]; simp only [Array.getElem_map, cutBit, if_neg (by decide : QAtomicType.i64 ≠ .u1),
+      Array.getElem?_eq_getElem (show i < out.size by omega), Option.getD_some]
+  · have hNa : hasNul a = false := by simp_all
+    have hNc : hasNul c = false := by simp_all
+    have hF : op.nulFold = none ∨ ∀ p ∈ [(n, a), (n, c)], hasNul p.2 = false := Or.inr fun p hp => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> assumption
+    have hn : op ≠ .null := by rintro rfl; simp [Op.nulFold] at hnf
+    have hC := colMap_closed hs h hF
+    obtain ⟨-, -, -, hrow⟩ := colMap_chain h hs hn hF
+    refine ⟨hC.2.1, fun i hi => ?_⟩
+    have hra : rdNul n a i = 0 := by simp [rdNul, Verify.foRNuls_plain hWa hNa hi]
+    have hrc : rdNul n c i = 0 := by simp [rdNul, Verify.foRNuls_plain hWc hNc hi]
+    refine ⟨0, by rw [hra, hrc]; exact hb, by rw [Verify.foRNuls_plain hC.2.1 hC.2.2 hi]; rfl, fun _ => ?_⟩
+    obtain ⟨x', y', v, w, hx, hy, hv, hw, ho⟩ := hrow i hi
+    simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hx hy
+    subst hx hy
+    refine ⟨w, by rw [ho, if_neg (by decide : QAtomicType.i64 ≠ .u1)], ?_⟩
+    simp only [rdFill, hra, hrc, bne_self_eq_false, Bool.false_eq_true, if_false, hv]
+    exact hw
+
+/-- A null row of an `i64` column reads `default`, `i64` min (`Dep.Carrier.null`). -/
+theorem ColB.get_null {n : USize} {x : Opt .i64 n} {i : Fin n.toNat} (h : x.get i = none) :
+    (ColB.get (o := true) x i).toInt = -2 ^ 63 := by
+  simp only [ColB.get, h]; decide
+
+/-- **`max x w` of a nullable `i64` column is a plain column** (`colMap_nul_row`: a null reads `i64` min, which `max`
+lifts to `w`): `ColB.get x` clamped below at `w`. -/
+theorem Opt.maxConst {n : USize} (x : Opt .i64 n) {w : UInt64} {z s : Enc} (hz : colConst n w = .ok z)
+    (h : colMap .max n x.enc z = .ok s) : ∃ a : Arr .i64 n, a.enc = s ∧
+      ∀ i : Fin n.toNat, (a.get i).toInt = max (ColB.get (o := true) x i).toInt w.toInt64.toInt := by
+  obtain ⟨hzW, hzN⟩ := colConst_plain hz
+  have hs : kscanStream .max [(n, x.enc), (n, z)] [] [] = false := by simp [kscanStream]
+  obtain ⟨hW, hrow⟩ := colMap_nul_row (b := .and) (fill := 0x8000000000000000) rfl (by simp [Op.eval]) x.wf hzW hs h
+  have hz0 : ∀ i < n.toNat, rdNul n z i = 0 := fun i hi => by simp [rdNul, Verify.foRNuls_plain hzW hzN hi]
+  have hnl : ∀ i < n.toNat, ∀ nl, (Op.and).eval (rdNul n x.enc i) (rdNul n z i) = .ok nl → nl = 0 := fun i hi nl h1 => by
+    rw [hz0 i hi] at h1; simp only [Op.eval, UInt64.and_zero, Except.ok.injEq] at h1; exact h1.symm
+  have hfl : ∀ i < n.toNat, (foRNuls n s)[i]? = some 0 := fun i hi => by
+    obtain ⟨nl, h1, h2, -⟩ := hrow i hi
+    rw [h2, hnl i hi nl h1]; rfl
+  have hN : hasNul s = false := by
+    refine Classical.byContradiction fun hc => ?_
+    have hc' : hasNul s = true := by simpa using hc
+    rw [Verify.hasNul_flags hW] at hc'
+    simp only [Array.any_eq_true] at hc'
+    obtain ⟨j, hj, hne⟩ := hc'
+    have hj' : j < n.toNat := by rwa [Verify.foRNuls_size] at hj
+    have := hfl j hj'
+    rw [Array.getElem?_eq_getElem hj] at this
+    simp only [Option.some.injEq] at this
+    simp [this] at hne
+  refine ⟨Arr.mk s hW hN, rfl, fun i => ?_⟩
+  obtain ⟨nl, h1, h2, h3⟩ := hrow i.1 i.2
+  obtain ⟨v, hw, hv⟩ := h3 (hnl i.1 i.2 nl h1)
+  rw [Arr.get_i64]
+  show ((raw .i64 n s)[i.1]?.getD 0).toInt64.toInt = _
+  rw [hw, Option.getD_some]
+  have hzr : rdFill 0x8000000000000000 .i64 n z i.1 = w := by
+    simp [rdFill, hz0 i.1 i.2, colConst_raw hz, Array.getElem?_replicate, i.2]
+  rw [hzr] at hv
+  simp only [Op.eval, chain, List.foldlM_nil, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at hv
+  have hi : ∀ x, Op.i x = x.toInt64 := fun _ => rfl
+  -- `max` of two words is the larger read signed
+  have hmax : ∀ u, (if Op.i u < Op.i w then w else u).toInt64.toInt = max u.toInt64.toInt w.toInt64.toInt := by
+    intro u; split
+    · rename_i hlt; have := Int64.lt_iff_toInt_lt.1 hlt; simp only [hi] at this; omega
+    · rename_i hlt
+      have : ¬ u.toInt64.toInt < w.toInt64.toInt := fun hh => hlt (by simp only [hi]; exact Int64.lt_iff_toInt_lt.2 hh)
+      omega
+  by_cases hn : (foRNuls n x.enc)[i.1]? = some 0
+  · have hr0 : rdNul n x.enc i.1 = 0 := by simp [rdNul, hn]
+    simp only [rdFill, hr0, bne_self_eq_false, Bool.false_eq_true, if_false] at hv
+    rw [ColB.get_i64 (o := true) x hn, ← hv]
+    exact hmax _
+  · have hr1 : rdNul n x.enc i.1 ≠ 0 := fun h0' => hn (by
+      rw [foRNuls_bit n x.enc i.2]; simp [rdNul] at h0'; simp [h0'])
+    have hnul : x.isNul i = true := by
+      cases hh : x.isNul i
+      · exact absurd ((Opt.isNul_eq_false x i).1 hh) hn
+      · rfl
+    simp only [rdFill, bne_iff_ne, ne_eq, hr1, not_false_eq_true, if_true] at hv
+    have hg := ColB.get_null (x := x) (i := i) (by rw [Opt.get_ne x i (by decide : QAtomicType.i64 ≠ .general), hnul]; rfl)
+    rw [← hv, hmax, hg, show ((0x8000000000000000 : UInt64).toInt64).toInt = -2 ^ 63 by decide]
+
+/-- **`ColB.bound w`**: a row reads `max` of itself and `w` (`Opt.maxConst`), or itself where no row is null. -/
+theorem ColB.bound_get {o : Bool} {n : USize} {w : UInt64} {x : ColB o .i64 n} {y : Arr .i64 n}
+    (h : ColB.bound w x = .ok y) (i : Fin n.toNat) :
+    (ColB.get (o := false) y i).toInt = max (ColB.get x i).toInt w.toInt64.toInt ∨
+      (o = false ∧ ColB.get (o := false) y i = ColB.get x i) := by
+  cases o
+  · simp only [ColB.bound, pure, Except.pure, Except.ok.injEq] at h; subst h; exact .inr ⟨rfl, rfl⟩
+  · simp only [ColB.bound, bind, Except.bind] at h
+    split at h; · cases h
+    rename_i z hz
+    split at h; · cases h
+    rename_i s hs
+    obtain ⟨c, hk⟩ := scanOpt_ok hs
+    obtain ⟨a, ha, hga⟩ := Opt.maxConst x hz (s := s.enc) (by simp only [colMap, hk, bind, Except.bind, pure, Except.pure])
+    have hy : y = a := Subtype.ext ((congrArg Subtype.val (Opt.ofArr_toArr h)).trans ha.symm)
+    subst hy; exact .inl (hga i)
+
+/-- **A row `cellBadMask` leaves `false` is a slice of the payload**: its three compares are `0`, read back through
+`colMap_get`/`colMap_first_chain` to the elements (`Arr.get_i64`). -/
+theorem cellBadMask_get {n m : USize} {lo hi : Arr .i64 n} {b : Arr .u1 n} (h : cellBadMask m lo hi = .ok b)
+    (i : Fin n.toNat) (hbi : b.get i = false) :
+    0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧ (hi.get i).toInt ≤ (m.toNat : Int) := by
+  simp only [cellBadMask, bind, Except.bind] at h
   split at h; · cases h
   rename_i b₁ h₁
   split at h; · cases h
@@ -853,15 +988,13 @@ theorem cellBadK_none {n m : USize} {lo hi : Arr .i64 n} (h : cellBadK m lo hi =
   rename_i b₃ h₃
   split at h; · cases h
   rename_i b₁₂ h₁₂
-  split at h; · cases h
-  rename_i b hb
-  unfold colArr at hb
-  split at hb
-  case h_2 => cases hb
+  unfold colArr at h
+  split at h
+  case h_2 => cases h
   rename_i o ho
-  have hbe : b.enc = o := by cases hb; rfl
+  have hbe : b.enc = o := by cases h; rfl
   obtain ⟨a, ha, e⟩ := Arr.get_u1 b i
-  rw [Arr.noneK_get h i] at e; rw [hbe] at ha; subst e
+  rw [hbi] at e; rw [hbe] at ha; subst e
   obtain ⟨-, r⟩ := colMap_get ho
   obtain ⟨-, r₁₂⟩ := colMap_get h₁₂
   obtain ⟨-, r₂⟩ := colMap_get h₂
@@ -977,6 +1110,47 @@ theorem colArr_u1_get {op : Op} {n : USize} {P Q c : Arr .u1 n} {post : List (Op
   simp only [Option.some.injEq, ↓reduceIte] at ha
   subst hx hy ep eq
   exact ⟨v, w, hv, hw, by rw [ha, ea]; rfl⟩
+
+/-- **`cellsBoundsOkK` passes only where `cellsBoundsOk` holds** of `P`'s rows: the bounds owned (`ColB.ownedOkK_ok`),
+and a row of `P` is `false` in `cellBadMask` (`Arr.noneK_get`) of the bounds, which read as `ColB.get` reads them
+(`ColB.bound_get` at `i64` min, below every value). -/
+theorem cellsBoundsOkK_ok {o : Bool} {n m : USize} {lo hi : ColB o .i64 n} {P : Arr .u1 n}
+    (h : cellsBoundsOkK m lo hi P = .ok ()) : cellsBoundsOk m lo hi (fun i => P.get i) = true := by
+  simp only [cellsBoundsOkK, bind, Except.bind] at h
+  split at h; · cases h
+  rename_i u₁ h₁
+  split at h; · cases h
+  rename_i u₂ h₂
+  split at h; · cases h
+  rename_i l hl
+  split at h; · cases h
+  rename_i r hr
+  split at h; · cases h
+  rename_i b hb
+  split at h; · cases h
+  rename_i c hc
+  simp only [cellsBoundsOk, ColB.ownedOkK_ok h₁, ColB.ownedOkK_ok h₂, Bool.true_and, List.all_eq_true,
+    List.mem_finRange, true_implies]
+  intro i
+  have hc0 := Arr.noneK_get h i
+  obtain ⟨v, w, hv, hw, e⟩ := colArr_u1_get hc (by decide) i
+  simp only [Op.eval, chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hv hw
+  subst hv hw
+  cases hP : P.get i
+  · simp
+  · have hbi : b.get i = false := by
+      revert e; rcases Bool.eq_false_or_eq_true (b.get i) with hB | hB <;> simp only [hP, hB, hc0] <;>
+        first | (intro e; exact absurd e (by decide)) | (intro _; trivial)
+    have bnd : ∀ {x : ColB o .i64 n} {y : Arr .i64 n}, ColB.bound 0x8000000000000000 x = .ok y →
+        (y.get i).toInt = (ColB.get x i).toInt := fun {x _} hx => by
+      rcases ColB.bound_get hx i with e | ⟨-, e⟩
+      · have := Int64.le_toInt (ColB.get x i)
+        rw [show ((0x8000000000000000 : UInt64).toInt64).toInt = -2 ^ 63 by decide] at e
+        exact e.trans (by omega)
+      · exact congrArg Int64.toInt e
+    simp only [Bool.not_true, Bool.false_or, decide_eq_true_eq]
+    rw [← bnd hl, ← bnd hr]
+    exact cellBadMask_get hb i hbi
 
 /-- **`sumCellsOkK` passes only where `sumCellsOk` holds** of `P`'s rows, each summand's kernel check implying its
 own (`hx`, `hy`). -/
