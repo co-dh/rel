@@ -302,13 +302,63 @@ in a pack of {} bytes", b, need, o, plen));
     }
     true
 }
+/// Lean `QAtomicType.code` at the constructor index `t` (Rel/Kernel/Value.lean's order, `scan::qtype_width`'s): the q
+/// type code byte 9 of a column file holds; None past the last constructor.
+pub fn qtype_code(t: u8) -> Option<u8> { [1u8, 4, 5, 6, 7, 8, 9, 10, 3, 11, 14, 12, 0].get(t as usize).copied() }
+
+/// `qlean_own_map` at the atom type `t`: what `Enc.WF t n` adds to `check`, in the order of `Own.lean`'s `ownCol`, whose
+/// texts the first three share: a type with a width, its code, kind 2; then the writer's layout (`Coc::std`, which the
+/// Lean body does not model), every value of a `u1` column below 2 (`Column.u1Ok`: a block's base, frame and widest
+/// residual, and each patch), and a null row below `n` in each flagged block (`foRNul`). False with `why` filled.
+pub fn fit(t: u8, h: &OwnHead, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
+    let code = qtype_code(t).unwrap_or(0);
+    if crate::scan::qtype_width(t).is_none() {
+        why.say(format_args!("type code {}: a type of no fixed width, which the own format holds no column of", code));
+        return false;
+    }
+    if h.code != code { why.say(format_args!("byte 9: atom type code {}, found {}", code, h.code)); return false }
+    if h.kind != 2 { why.say(format_args!("byte 10: a column of kind 2, found kind {}", h.kind)); return false }
+    let n = h.n as usize;
+    let c = match crate::coc::view(p[0], p[1], n) { Ok(c) if c.std(n) => c, _ => {
+        why.say(format_args!("a Frame of Reference column of {} elements in the writer's layout (`Coc.foRStd`), found {} \
+metadata bytes and a {}-byte pack", n, p[0].len(), p[1].len()));
+        return false;
+    } };
+    let m = c.meta;
+    if t == crate::csv::QT_U1 {
+        for b in 0..m.mblk {
+            let (base, f, w) = (m.base[b] as u64, c.fdelta.map_or(0, |d| d[b]), m.w(b));
+            if base as u128 + f as u128 + ((1u128 << w.min(64)) - 1) >= 2 {
+                why.say(format_args!("part 0 block {}: a u1 block of values 0 and 1, found base {}, frame {} and residual \
+width {}", b, base, f, w));
+                return false;
+            }
+            if let Some(e) = c.exc.filter(|e| !e.pos.is_empty()) {
+                if let Some(j) = (e.off[b] as usize..e.off[b + 1] as usize).find(|&j| c.exc(j) as u64 >= 2) {
+                    why.say(format_args!("part 1 block {}: a u1 patch of 0 or 1, found {}", b, c.exc(j) as u64));
+                    return false;
+                }
+            }
+        }
+    }
+    if let Some(b) = (0..m.mblk).find(|&b| m.nul(b) && !(b << m.lg..((b + 1) << m.lg).min(n)).any(|i| c.is_nul(i))) {
+        why.say(format_args!("part 0 block {}: flagged as holding a null, and none of its rows below {} is one", b, n));
+        return false;
+    }
+    true
+}
+
 /// What `map` hands the Lean side, `Db.OwnFile`'s fields: the header's and the mapping with each part's
 /// `(offset, length)` in it, which `lean::sarrays_in` turns into `ByteArray`s in place.
 pub struct Mapped { pub code: u8, pub kind: u8, pub n: u64, pub map: &'static mut [u8], pub spans: Vec<(usize, usize)> }
-/// own.rs `qlean_own_map`: maps `path` (`MAP_PRIVATE`, so the header write of a part copies the page and never reaches the
-/// file) and checks it. The mapping is never unmapped, the lifetime rule of a compact region: a persistent object has no
-/// count to say when the last `ByteArray` into it is gone; a refused file is unmapped.
-pub fn map(path: &CStr) -> Result<Mapped, Fail> {
+/// own.rs `qlean_own_map_file`: `map_with` and no test past `check`.
+pub fn map(path: &CStr) -> Result<Mapped, Fail> { map_with(path, |_, _, _| true) }
+/// own.rs `qlean_own_map`: `map_with` and `fit` at the atom type `t`, so the column is `Enc.WF t n`.
+pub fn map_at(path: &CStr, t: u8) -> Result<Mapped, Fail> { map_with(path, |h, p, why| fit(t, h, p, why)) }
+/// Maps `path` (`MAP_PRIVATE`, so the header write of a part copies the page and never reaches the file) and checks it,
+/// `head`, `check`, then `more`. The mapping is never unmapped, the lifetime rule of a compact region: a persistent object
+/// has no count to say when the last `ByteArray` into it is gone; a refused file is unmapped.
+pub fn map_with(path: &CStr, more: impl FnOnce(&OwnHead, [&[u8]; OWN_MAXPARTS], &mut Why) -> bool) -> Result<Mapped, Fail> {
     let f = File::open(path, os::O_RDONLY | os::O_CLOEXEC, 0)?;
     let st = f.stat()?;
     if st.mode & os::S_IFMT == os::S_IFDIR { return Err(Fail::Errno(os::EISDIR)) }
@@ -326,7 +376,8 @@ pub fn map(path: &CStr) -> Result<Mapped, Fail> {
     let none: &[u8] = &[];
     let ok = h.as_ref().is_some_and(|h| {
         let s = m.as_slice();
-        check(h.kind, h.n, core::array::from_fn(|k| if k < h.np { &s[h.off[k]..h.off[k] + h.len[k]] } else { none }), &mut why)
+        let p = core::array::from_fn(|k| if k < h.np { &s[h.off[k]..h.off[k] + h.len[k]] } else { none });
+        check(h.kind, h.n, p, &mut why) && more(h, p, &mut why)
     });
     let Some(h) = h.filter(|_| ok) else { m.unmap()?; return Err(Fail::User(text(&buf))) };
     Ok(Mapped { code: h.code, kind: h.kind, n: h.n,
@@ -415,6 +466,40 @@ mod tests {
         assert_eq!(say(2, 10, [&m, &[0; 8], e]).1, "part 1 block 0: 1024 residual bytes at a pack offset that is a multiple of 8, found offset 0 in a pack of 8 bytes");
     }
 
+    // `fit` on `Coc.encode 8` of `ws` as a kind 2 file of `n` elements of the type at constructor index `t`, the
+    // header's code and kind as given; the text it refuses with, "" where it passes
+    fn fit_say(t: u8, code: u8, kind: u8, n: u64, ws: &[u64], edit: impl FnOnce(&mut [alloc::vec::Vec<u8>; 2])) -> alloc::string::String {
+        let mut p = crate::testutil::enc_words(ws);
+        edit(&mut p);
+        let h = OwnHead { n, np: 2, off: [0; OWN_MAXPARTS], len: [0; OWN_MAXPARTS], code, kind };
+        let mut buf = [0u8; 320];
+        let ok = fit(t, &h, [&p[0], &p[1], &[]], &mut Why::new(&mut buf));
+        assert_eq!(ok, buf[0] == 0, "fit: the answer and the text disagree");
+        text(&buf)
+    }
+    #[test] fn fit_refuses_what_enc_wf_does() {
+        use crate::csv::{QT_I64, QT_U1};
+        let none = |_: &mut [alloc::vec::Vec<u8>; 2]| {};
+        assert_eq!(fit_say(QT_I64, 7, 2, 3, &[5, 9, 6], none), "");
+        assert_eq!(fit_say(12, 0, 2, 3, &[5, 9, 6], none), "type code 0: a type of no fixed width, which the own format holds no column of");
+        assert_eq!(fit_say(QT_U1, 7, 2, 3, &[0, 1, 1], none), "byte 9: atom type code 1, found 7");
+        assert_eq!(fit_say(QT_I64, 7, 5, 3, &[5, 9, 6], none), "byte 10: a column of kind 2, found kind 5");
+        // one block for no element: the grid `Coc.foRStd` asks is no block
+        assert_eq!(fit_say(QT_I64, 7, 2, 0, &[5, 9, 6], none),
+            "a Frame of Reference column of 0 elements in the writer's layout (`Coc.foRStd`), found 57 metadata bytes and a 384-byte pack");
+        // u1: 0 and 1 at width 1 pass; a 2 widens the block to 2 bits; a lone 5 among zeros is a patch on a width-0 block
+        assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
+        assert_eq!(fit_say(QT_U1, 1, 2, 2, &[0, 2], none), "part 0 block 0: a u1 block of values 0 and 1, found base 0, frame 0 and residual width 2");
+        let mut z = alloc::vec![0u64; 1024]; z[7] = 5;
+        assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "part 1 block 0: a u1 patch of 0 or 1, found 5");
+        z[7] = 1;
+        assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "");
+        // a flagged block: row 1 of [9, 5] is residual 0, the null; below n = 1 only row 0, residual 4, which is no null
+        let flag = |p: &mut [alloc::vec::Vec<u8>; 2]| { let w = p[0].len() - 1; p[0][w] |= crate::coc::NUL_FLAG };
+        assert_eq!(fit_say(QT_I64, 7, 2, 2, &[9, 5], flag), "");
+        assert_eq!(fit_say(QT_I64, 7, 2, 1, &[9, 5], flag), "part 0 block 0: flagged as holding a null, and none of its rows below 1 is one");
+    }
+
     fn tmp(name: &str) -> alloc::ffi::CString {
         let d = std::path::PathBuf::from(std::env::var("TMPDIR").unwrap_or("/data/tmp/relk".into())).join("own-unit");
         let f = d.join(name);
@@ -434,6 +519,9 @@ mod tests {
         let f = std::fs::read(p.to_str().unwrap()).unwrap();
         assert_eq!(&f[..12], b"qleancol\x08\x07\x02\x02");
         assert_eq!(f.len(), m.spans[1].0 + OWN_ROOM as usize);
+        // the typed map: the same file at its own type, and refused at another
+        assert_eq!(map_at(&p, crate::csv::QT_I64).unwrap().n, 0);
+        assert!(matches!(map_at(&p, crate::csv::QT_U1), Err(Fail::User(w)) if w == "byte 9: atom type code 1, found 7"));
     }
     #[test] fn write_refuses_and_fails() {
         let p = tmp("r.col");
