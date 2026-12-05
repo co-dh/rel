@@ -515,7 +515,7 @@ theorem colMap_max_self {n : USize} {a o : Enc} {s : UInt64} (hW : Enc.WF .i64 n
       (fill := 0x8000000000000000) rfl (by decide : (QAtomicType.i64).width = some 8) (by decide) hs hWs ⟨(n, a), by simp, hN⟩ hr
     simp only [List.cons.injEq] at hes; obtain ⟨rfl, rfl, -⟩ := hes
     intro i hi hm
-    obtain ⟨hv, hn1, hn2⟩ := hrow i hi
+    obtain ⟨hv, hn1, hn2, -⟩ := hrow i hi
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, Op.eval, bind, Except.bind, pure,
       Except.pure, UInt64.and_self, Except.ok.injEq] at hn1
     have hf := foRNuls_bit n a hi
@@ -988,7 +988,7 @@ theorem colMap_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, 
       kscan_nul_row hnf (by decide : (QAtomicType.i64).width = some 8) (by decide) hs hWs hex hr
     simp only [List.cons.injEq] at hes; obtain ⟨rfl, rfl, -⟩ := hes
     refine ⟨hF, fun i hi => ?_⟩
-    obtain ⟨hv, hn1, hn2⟩ := hrow i hi
+    obtain ⟨hv, hn1, hn2, -⟩ := hrow i hi
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure] at hn1 hv
     have hw : nl[i]?.getD 0 = 0 →
         cutBit .i64 (out[i]?.getD 0) ≠ 0x8000000000000000 ∨ ∀ j < n.toNat, nl[j]?.getD 0 = 0 := fun h0 => by

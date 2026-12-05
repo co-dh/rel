@@ -275,16 +275,17 @@ theorem arithOp_opt {n : USize} {X : Vals (.prod (.opt .long) (.opt .long)) n}
     exact ⟨r, by first | rfl | trivial, hr, (Except.ok.inj h).symm⟩
 
 /-- **Row `i` of a two-column `kscan` map of an op `o` that orders null** (`Op.nulFold = some (b, f)`), the answer
-    through `chain post`, a source null or not: the answer is `WF`; unless a row beside a null answers `nulWord`
-    (which the writer turns into the null), its flag is `b` of the sources' flags, and where that is `0` its word is
-    `chain post` of `o` on the sources' words, a null read as `f` (`rdFill`). -/
+    through `chain post`, a source null or not: the answer is `WF`, its flag is `b` of the sources' flags, and where
+    that is `0` its word is `chain post` of `o` on the sources' words, a null read as `f` (`rdFill`). Under `noMin`
+    outright; the unchecked call, whose answer may be an `Arr` holding `nulWord`, needs no row beside a null to answer
+    it (the writer turns that word into the null). -/
 theorem kscan_nul_map {o b : Op} {f : UInt64} (hnf : o.nulFold = some (b, f)) {n : USize} {x y : Enc}
-    {post : List (Op × UInt64)} {r : Enc × Option UInt64} (hx : Enc.WF .i64 n x) (hy : Enc.WF .i64 n y)
-    (h : kscan o false .i64 .i64 n none [(n, x), (n, y)] [] post = .ok r) :
+    {post : List (Op × UInt64)} {r : Enc × Option UInt64} {noMin : Bool} (hx : Enc.WF .i64 n x)
+    (hy : Enc.WF .i64 n y) (h : kscan o false .i64 .i64 n none [(n, x), (n, y)] [] post false noMin = .ok r) :
     Enc.WF .i64 n r.1 ∧ ∀ i : Fin n.toNat, ∃ NZ Z,
       (o.eval (rdFill f .i64 n x i) (rdFill f .i64 n y i) >>= chain post) = .ok Z ∧
       b.eval (rdNul n x i) (rdNul n y i) = .ok NZ ∧
-      ((NZ = 0 → Z ≠ nulWord ∨ ∀ j : Fin n.toNat, b.eval (rdNul n x j) (rdNul n y j) = .ok 0) →
+      ((noMin = false → NZ = 0 → Z ≠ nulWord ∨ ∀ j : Fin n.toNat, b.eval (rdNul n x j) (rdNul n y j) = .ok 0) →
         rdNul n r.1 i = (if NZ != 0 then 1 else 0) ∧ (NZ = 0 → wd n r.1 i = Z)) := by
   have hk : kscanStream o [(n, x), (n, y)] [] post = false := by cases o <;> simp_all [Op.nulFold, kscanStream]
   by_cases hN : ∃ p ∈ [(n, x), (n, y)], hasNul p.2 = true
@@ -292,15 +293,17 @@ theorem kscan_nul_map {o b : Op} {f : UInt64} (hnf : o.nulFold = some (b, f)) {n
       Verify.kscan_nul_row hnf rfl rfl hk (by simp [hx, hy]) hN h
     simp only [List.cons.injEq] at hes; obtain ⟨rfl, rfl⟩ := hes
     refine ⟨hwf, fun i => ?_⟩
-    obtain ⟨h1, h2, h3⟩ := hrow i i.2
+    obtain ⟨h1, h2, h3, h4⟩ := hrow i i.2
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure] at h1 h2
     refine ⟨_, _, h1, h2, fun hm => ?_⟩
     have hm' : nl[i.1]?.getD 0 = 0 → Verify.cutBit .i64 (out[i.1]?.getD 0) ≠ 0x8000000000000000 ∨
-        ∀ j < n.toNat, nl[j]?.getD 0 = 0 := fun h0 =>
-      (hm h0).imp (fun h => by simpa [Verify.cutBit, nulWord] using h) fun hz j hj => by
-        have := (hrow j hj).2.1
-        simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure] at this
-        exact Except.ok.inj (this.symm.trans (hz ⟨j, hj⟩))
+        ∀ j < n.toNat, nl[j]?.getD 0 = 0 := fun h0 => by
+      cases hc : noMin
+      · exact (hm hc h0).imp (fun h => by simpa [Verify.cutBit, nulWord] using h) fun hz j hj => by
+          have := (hrow j hj).2.1
+          simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure] at this
+          exact Except.ok.inj (this.symm.trans (hz ⟨j, hj⟩))
+      · exact .inl (h4 hc h0)
     refine ⟨by simp [rdNul, h3 hm'], fun h0 => ?_⟩
     have hbit : Column.bitAt (nulMap nl) i = false := by
       rw [nulMap, Verify.bitAt_packOf _ _ _ (by rw [hns]; exact i.2)]; simp [h0]
@@ -312,10 +315,14 @@ theorem kscan_nul_map {o b : Op} {f : UInt64} (hnf : o.nulFold = some (b, f)) {n
     simp [Verify.cutBit, Array.getElem?_eq_getElem (show i.1 < out.size by rw [hos]; exact i.2)]
   · simp only [not_exists, not_and, Bool.not_eq_true] at hN
     have hF : o.nulFold = none ∨ ∀ p ∈ [(n, x), (n, y)], hasNul p.2 = false := .inr hN
+    have hu : kscan o false .i64 .i64 n none [(n, x), (n, y)] [] post = .ok r := by
+      cases noMin
+      · exact h
+      · exact (kscan_noMin h).1
     have hc : colMap o n x y .i64 .i64 [] post = .ok r.1 := by
-      simp only [colMap, h, bind, Except.bind, pure, Except.pure]
+      simp only [colMap, hu, bind, Except.bind, pure, Except.pure]
     have hon : o ≠ .null := by rintro rfl; simp [Op.nulFold] at hnf
-    have cl := Verify.kscan_lock_closed hk hF h
+    have cl := Verify.kscan_lock_closed hk hF hu
     obtain ⟨-, -, -, hcr⟩ := colMap_chain hc hk hon hF
     have h0 : ∀ e : Enc, Enc.WF .i64 n e → hasNul e = false → ∀ i : Fin n.toNat, rdNul n e i = 0 :=
       fun e hw he i => by simp [rdNul, Verify.foRNuls_plain hw he i.2]
@@ -350,7 +357,7 @@ theorem fillNulCol_row {n : USize} {x : Opt .i64 n} {z : Arr .i64 n} (h : Tab.fi
   obtain ⟨NZ, Z, h1, h2, h4⟩ := row i
   have hNZ : NZ = 0 := by rw [hc0] at h2; simpa [Op.eval] using h2.symm
   -- the constant column holds no null, so no row of the answer is one
-  rw [hz, (h4 fun _ => .inr fun j => by simp [Op.eval, hc0' j]).2 hNZ]
+  rw [hz, (h4 fun _ _ => .inr fun j => by simp [Op.eval, hc0' j]).2 hNZ]
   rw [show chain ([] : List (Op × UInt64)) = (pure : UInt64 → Except String UInt64) from rfl, bind_pure, hzi] at h1
   rcases rdNul_bit n x.enc i with h0 | h0 <;> simp only [rdFill, h0] at h1 ⊢
   · simp only [bne_self_eq_false, Bool.false_eq_true, if_false] at h1 ⊢
@@ -428,7 +435,7 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
   obtain ⟨c, hq⟩ := scanOpt_ok hr
   obtain ⟨hpw, hpi⟩ := kscan_nul_map (o := .min) rfl x.wf y.wf hp
   obtain ⟨-, hdw, hdn⟩ := colMap_closed (by rfl) hd
-  obtain ⟨-, hqi⟩ := kscan_nul_map (o := .min) (post := []) rfl hdw hpw (kscan_noMin hq).1
+  obtain ⟨-, hqi⟩ := kscan_nul_map (o := .min) (post := []) rfl hdw hpw hq
   obtain ⟨-, hc1r⟩ := colMap_post hc1
   obtain ⟨-, -, -, hdr⟩ := colMap_chain hd
   have hspec := stepCols_spec hst
@@ -445,7 +452,7 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
     have hZP : ZP = 0x7fffffffffffffff := by
       revert hp1; cases Op.min.eval _ _ <;> simp [bind, Except.bind, chain, Op.eval] <;>
         exact fun h => (Except.ok.inj h).symm
-    obtain ⟨hp3, hp4⟩ := hp34 fun _ => .inl (by rw [hZP]; decide)
+    obtain ⟨hp3, hp4⟩ := hp34 fun _ _ => .inl (by rw [hZP]; decide)
     have hd0 : rdNul n d i = 0 := by simp [rdNul, Verify.foRNuls_plain hdw hdn i.2]
     -- `p`'s word is `i64` max wherever its flag is `0`, so `rdFill` reads it as `i64` max at every row
     have hpf : rdFill 0x7fffffffffffffff .i64 n p.1 i = 0x7fffffffffffffff := by
@@ -457,10 +464,9 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
     rw [hpf] at hq1; rw [hd0] at hq2
     rw [show chain ([] : List (Op × UInt64)) = (pure : UInt64 → Except String UInt64) from rfl, bind_pure] at hq1
     simp only [rdFill, hd0, bne_self_eq_false, Bool.false_eq_true, if_false, imax, Except.ok.injEq] at hq1
-    -- both operands non-null: the answer word is `d`'s, `Ew.intStep` of the operands, which is not `nulWord`
+    -- both operands non-null: the answer word is `d`'s, `Ew.intStep` of the operands
     have hnn : rdNul n x.enc i = 0 → rdNul n y.enc i = 0 →
-        (wd n d i).toInt64 = Ew.intStep k Alg.nul (wd n x.enc i).toInt64 (wd n y.enc i).toInt64 ∧
-          wd n d i ≠ nulWord := fun hX hY => by
+        (wd n d i).toInt64 = Ew.intStep k Alg.nul (wd n x.enc i).toInt64 (wd n y.enc i).toInt64 := fun hX hY => by
       have hfx : wd n x'.enc i = wd n x.enc i := by rw [fillNulCol_row hx' i, hX]; rfl
       have hfy : wd n y'.enc i = wd n y.enc i := by rw [fillNulCol_row hy' i, hY]; rfl
       obtain ⟨hb2, hsp⟩ := hspec i i.2
@@ -500,16 +506,8 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
           rw [hk0] at hw1; exact absurd hw1 (by decide)
       have hs := (Lang.stepDen_iff _ _ _).1 ((hsp _).1 ⟨by rw [hk1]; decide, rfl⟩)
       rw [hdv, hk1, s1]
-      exact ⟨hs.1, fun h => hs.2.1 (by rw [h]; rfl)⟩
-    have hqm : NQ = 0 → ZQ ≠ nulWord := fun h0 => by
-      have hXY : rdNul n x.enc i = 0 ∧ rdNul n y.enc i = 0 := by
-        rcases rdNul_bit n x.enc i with hX | hX <;> rcases rdNul_bit n y.enc i with hY | hY <;>
-          first
-          | exact ⟨hX, hY⟩
-          | (simp only [hX, hY, Op.eval, Except.ok.injEq] at hp2; subst hp2; simp (config := {decide := true}) at hp3
-             rw [hp3, h0] at hq2; simp (config := {decide := true}) [Op.eval] at hq2)
-      rw [← hq1]; exact (hnn hXY.1 hXY.2).2
-    obtain ⟨hq3, hq4⟩ := hq34 fun h0 => .inl (hqm h0)
+      exact hs.1
+    obtain ⟨hq3, hq4⟩ := hq34 nofun
     dsimp only [Opt.enc] at hq3 hq4
     have hqe : q.enc = q.1 := rfl
     rcases rdNul_bit n x.enc i with hX | hX <;> rcases rdNul_bit n y.enc i with hY | hY <;>
@@ -517,7 +515,7 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
       simp only [Op.eval, Except.ok.injEq] at hq2 <;> subst hq2 <;> simp (config := {decide := true}) at hp3 <;>
       simp (config := {decide := true}) only [hp3] at hq3 hq4 <;>
       simp (config := {decide := true}) [hX, hY, hq3, hqe, optWord]
-    show (wd n q.1 i).toInt64 = _; rw [hq4 trivial, ← hq1]; exact (hnn hX hY).1
+    show (wd n q.1 i).toInt64 = _; rw [hq4 trivial, ← hq1]; exact hnn hX hY
   constructor
   · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, rz i⟩
   · rintro ⟨⟨i, rfl⟩, hw⟩; exact ⟨i, rfl, nulStep_fun (rz i) hw⟩
@@ -543,40 +541,12 @@ theorem arithOp_opt_den {n : USize} {X : Vals (.prod (.opt .long) (.opt .long)) 
     · exact .inl rfl
     · exact .inr rfl
     · rw [h] at hnf; cases hnf
-  obtain ⟨-, row⟩ := kscan_nul_map (post := []) ho.2 x.wf y.wf (kscan_noMin hkr).1
+  obtain ⟨-, row⟩ := kscan_nul_map (post := []) ho.2 x.wf y.wf hkr
   have rz : ∀ i : Fin n.toNat, Lang.nulStep k (ValsB.row (o := false) (A := .prod (.opt .long) (.opt .long)) (x, y) i)
       (ValsB.row (o := false) (A := .opt .long) r i) := fun i => by
     obtain ⟨NZ, Z, h1, h2, h34⟩ := row i
     rw [show chain ([] : List (Op × UInt64)) = (pure : UInt64 → Except String UInt64) from rfl, bind_pure] at h1
-    -- no operand column holds `nulWord` off its nulls, so `max`/`min` of a non-null row does not answer it
-    obtain ⟨h3, h4⟩ := h34 fun h0 => .inl <| by
-      have hxm := wd_ne_nul x i
-      have hym := wd_ne_nul y i
-      have key : ∀ u : UInt64, u ≠ nulWord → nulWord.toInt64.toInt < u.toInt64.toInt := fun u hu => by
-        have := Int64.minValue_le_toInt u.toInt64
-        have hne : u.toInt64.toInt ≠ nulWord.toInt64.toInt := fun e =>
-          hu (congrArg Int64.toUInt64 (Int64.toInt_inj.1 e))
-        have hm : nulWord.toInt64.toInt = Int64.minValue.toInt := rfl
-        omega
-      intro hZ
-      rcases nulVerb_cases hv with ⟨rfl, rfl, rfl, -⟩ | ⟨rfl, rfl, rfl, -⟩ | ⟨-, -, h, -⟩
-      rotate_right; · rw [h] at hnf; cases hnf
-      all_goals
-        rcases rdNul_bit n x.enc i with hX | hX <;> rcases rdNul_bit n y.enc i with hY | hY <;>
-          simp only [hX, hY, Op.eval, Except.ok.injEq] at h2 <;> subst h2 <;>
-          simp (config := {decide := true}) at h0 <;>
-          simp (config := {decide := true}) only [rdFill, hX, hY, if_true, if_false, Op.eval, Except.ok.injEq,
-            Op.i, hZ] at h1 <;>
-          split at h1 <;> rename_i hlt <;> simp only [Int64.lt_iff_toInt_lt] at hlt <;>
-          first
-          | (have := key _ (hxm hX); simp only [wd] at this hxm; rw [h1] at this hlt; omega)
-          | (have := key _ (hym hY); simp only [wd] at this hym; rw [h1] at this hlt; omega)
-          | exact absurd h1 (hxm hX)
-          | exact absurd h1 (hym hY)
-          | (have := key _ (hxm hX); simp only [wd] at this; exact absurd this hlt)
-          | (have := key _ (hym hY); simp only [wd] at this; exact absurd this hlt)
-          | (have := key _ (hxm hX); simp only [wd] at this; exact absurd (Int.lt_trans this hlt) (Int.lt_irrefl _))
-          | (have := key _ (hym hY); simp only [wd] at this; exact absurd (Int.lt_trans this hlt) (Int.lt_irrefl _))
+    obtain ⟨h3, h4⟩ := h34 nofun
     show Lang.nulStep k (ValsB.row (o := false) (A := .opt .long) x i, ValsB.row (o := false) (A := .opt .long) y i) _
     rw [row_opt_i64, row_opt_i64, row_opt_i64]
     exact nulStep_words hv hnf (rdNul_bit n _ i) (rdNul_bit n _ i) h1 h2 h3 h4
