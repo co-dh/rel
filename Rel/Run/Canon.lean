@@ -83,6 +83,21 @@ def canon (R : Tab k v) : Except String (Tab k v) :=
 taking such an `r` (`lamOf`), so no kernel runs on a table known canonical. -/
 def Canonical (r : Tab k v) : Prop := ∃ U : Tab k v, U.canon = .ok r
 
+/-- **A `canon` answer's atom value column is `foR`**: `kgather`'s answer (`kgather_foR`), never a frame's `.pos`. -/
+theorem canon_val_foR {t : QAtomicType} {R T : Tab k (.atom t)} (h : R.canon = .ok T) :
+    ∃ md pk, Arr.enc T.val = .foR md pk := by
+  simp only [Tab.canon, Vals.nub, bind, Except.bind, Functor.map, Except.map, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i hv; cases h
+  repeat' (split at hv <;> try (cases hv; done))
+  rename_i hg; cases hv
+  simp only [ValsB.gather, ColB.gather, Arr.gather, bind, Except.bind, pure, Except.pure] at hg
+  repeat' (split at hg <;> try (cases hg; done))
+  cases hg; rename_i ha
+  split at ha
+  · rename_i hk; cases ha; exact kgather_foR hk
+  · cases ha
+
 /-- **The range of `R`**, `𝟙 ∩ R° ≫ R°°`: the value side without duplicates (`Vals.nub`), each row paired with
 itself. -/
 def ran (R : Tab k v) : Except String (Tab v v) := (fun y => ⟨y.1, y.2, y.2⟩) <$> Vals.nub R.val
