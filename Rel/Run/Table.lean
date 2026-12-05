@@ -207,20 +207,23 @@ def checkTrees (dir p : String) {o : Bool} {n m : USize} (own : Array Bool) (F :
       `d - d[lo]` is not each row's preorder depth: a `fix` side's `d` holds its rows' depths")
 
 /-- The one place a `set b` side's cells are checked to ascend in `b.lt`, over the rows `own` owns: past here each
-owned cell is a set (`ValsB.WFOn`), which `Obj.setRd` reads as it is. -/
-def checkSet (dir p : String) (b : Obj) {o : Bool} {n m : USize} (own : Array Bool) (lo hi : ColB o .i64 n)
-    (e : ValsB false b m) : IO Unit := do
-  if let some i := (List.finRange n.toNat).find? fun i =>
-      own.getD i.1 true && !decide ((sliceRows lo hi i (ValsB.row e)).Pairwise b.lt) then
-    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.text lo i}, {ColB.text hi i}), whose \
-      rows under {file dir (p ++ ".e")} do not strictly ascend: a `set` cell holds its elements in ascending order")
+owned cell is a set (`ValsB.WFOn`), which `Obj.setRd` reads as it is (`cellsAscK`); the row of a refusal is the cell
+`G[j]` of the first failing pair `j`. -/
+def checkSet (dir p : String) (b : Obj) {o : Bool} {n m : USize} (own : Arr .u1 n) (lo hi : ColB o .i64 n)
+    (e : ValsB false b m) : IO Unit :=
+  failAt (file dir (p ++ ".lo")) (cellsAscK lo hi e own)
+    (fun _ => do
+      let ⟨T, G, bad⟩ ← cellsAscPairs lo hi e own
+      let some j ← firstRow bad | .error "set: no pair of a refused column fails"
+      let r ← (← colArr .and T G G .i64).read j
+      colArr .eq n (← Arr.pos n).enc (← colConst n r.toInt.toNat.toUInt64) .u1)
+    fun i => s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.text lo i}, {ColB.text hi i}), whose rows under \
+      {file dir (p ++ ".e")} do not strictly ascend: a `set` cell holds its elements in ascending order"
 
-/-- Check that every owned non-empty list cell has a payload row. -/
-def checkNonEmpty (dir p : String) {b : Obj} {o : Bool} {n m : USize} (own : Array Bool) (lo hi : ColB o .i64 n)
-    (e : ValsB false b m) : IO Unit := do
-  if let some i := (List.finRange n.toNat).find? fun i =>
-      own.getD i.1 true && (sliceRows lo hi i (ValsB.row e)).isEmpty then
-    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is an empty list cell [{ColB.text lo i}, {ColB.text hi i})")
+/-- Check that every owned non-empty list cell has a payload row (`cellsNonEmptyK`). -/
+def checkNonEmpty (dir p : String) {o : Bool} {n : USize} (own : Arr .u1 n) (lo hi : ColB o .i64 n) : IO Unit :=
+  failAt (file dir (p ++ ".lo")) (cellsNonEmptyK lo hi own) (fun _ => cellsEmpty lo hi own)
+    fun i => s!"{file dir (p ++ ".lo")}: row {i} is an empty list cell [{ColB.text lo i}, {ColB.text hi i})"
 
 mutual
 /-- Every summand of the dense sum (or of one inside a summand) in `x`, over the rows `own` owns, holds the filler off
@@ -230,9 +233,8 @@ def fillBad (dir : String) : {o : Bool} → {A : Obj} → {n : USize} → String
   | _, .atom _, _, p, own, x => colFill (file dir p) own x
   | _, .prod _ _, _, p, own, x => do fillBad dir (p ++ ".1") own x.1; fillBad dir (p ++ ".2") own x.2
   | _, .arr _, _, p, own, ⟨_, lo, hi, _⟩ => cellsFill dir p own lo hi
-  | _, .set b, _, p, own, ⟨_, lo, hi, e⟩ => do cellsFill dir p own lo hi; checkSet dir p b (Arr.rowsImpl own) lo hi e
-  | _, .nonEmpty _, _, p, own, ⟨_, lo, hi, e⟩ => do
-    cellsFill dir p own lo hi; checkNonEmpty dir p (Arr.rowsImpl own) lo hi e
+  | _, .set b, _, p, own, ⟨_, lo, hi, e⟩ => do cellsFill dir p own lo hi; checkSet dir p b own lo hi e
+  | _, .nonEmpty _, _, p, own, ⟨_, lo, hi, _⟩ => do cellsFill dir p own lo hi; checkNonEmpty dir p own lo hi
   | _, .one, _, _, _, _ => pure ()
   | _, .fix F, _, p, own, ⟨_, lo, hi, d, f⟩ => do
     cellsFill dir p own lo hi; checkTrees dir p (Arr.rowsImpl own) F lo hi d f
@@ -313,14 +315,14 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     let (_, ⟨m, e⟩) ← readValsB false b dir (p ++ ".e")
     checkCells dir p (file dir (p ++ ".e")) m lo hi
     -- a summand's cells are checked over the rows it owns, from the outermost sum (`fillBad`)
-    unless o do checkSet dir p b (Array.replicate n.toNat true) lo hi e
+    unless o do checkSet dir p b (← IO.ofExcept (tagCol n true)) lo hi e
     return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, e⟩)
   | o, .nonEmpty b, dir, p => do
     let ⟨n, lo, hi⟩ ← readCells o dir p
     let (_, ⟨m, e⟩) ← readValsB false b dir (p ++ ".e")
     checkCells dir p (file dir (p ++ ".e")) m lo hi
     -- a summand's cells are checked over the rows it owns, from the outermost sum (`fillBad`)
-    unless o do checkNonEmpty dir p (Array.replicate n.toNat true) lo hi e
+    unless o do checkNonEmpty dir p (← IO.ofExcept (tagCol n true)) lo hi
     return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, e⟩)
   -- the summands' filler is checked once, from the outermost sum (`fillBad` descends into the nested ones)
   | o, .sum a b, dir, p => do
