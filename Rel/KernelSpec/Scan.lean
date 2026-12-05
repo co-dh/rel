@@ -1065,5 +1065,288 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
     simp only [Op.eval]
     rw [castWord_int hu ht (x := x) ⟨by omega, by omega⟩]
 
+/-- The steps of a chain compose: `chainSpan` is the span of `chain`. -/
+theorem chainSpan_sound {c : List (Op × UInt64)} {s t : Span} (hle : s.lo ≤ s.hi) (h : chainSpan c s = some t) :
+    Span.Sound (chain c) s t := by
+  induction c generalizing s with
+  | nil =>
+    cases h
+    refine ⟨fun x h1 h2 => ⟨x, rfl, h1, h2⟩, fun he => ⟨he, .inl fun x x' y y' _ hxx _ hy hy' => ?_⟩,
+      fun _ => ⟨_, _, rfl, rfl, .inl ⟨rfl, rfl⟩⟩, fun c d hcd => ⟨c, d, 1, 0, hcd, by simp, by simp,
+        fun x _ _ => ⟨x, rfl, by simp⟩⟩⟩
+    cases hy; cases hy'; exact hxx
+  | cons p c ih =>
+    rw [chainSpan, List.foldlM_cons] at h
+    obtain ⟨m, hm, ht⟩ := Option.bind_eq_some_iff.1 h
+    have hf := Op.span_sound hle hm
+    simp only [Bool.false_eq_true, if_false] at hf
+    have hstep : ∀ x y, p.1.eval p.2 x = .ok y → chain (p :: c) x = chain c y := fun x y e => by
+      rw [chain, List.foldlM_cons, e]; rfl
+    have hmle : m.lo ≤ m.hi := by
+      obtain ⟨y, -, h1, h2⟩ := hf.mem s.lo.toUInt64 (by simp [Int64.le_iff_toInt_le])
+        (by simpa using hle)
+      rw [Int64.le_iff_toInt_le] at h1 h2 ⊢; omega
+    have hg := ih hmle ht
+    -- a chain on a word of `s` is the rest of the chain on the first step's answer, a word of `m`
+    have via : ∀ x : UInt64, s.lo ≤ x.toInt64 → x.toInt64 ≤ s.hi → ∃ y, p.1.eval p.2 x = .ok y ∧
+        m.lo ≤ y.toInt64 ∧ y.toInt64 ≤ m.hi ∧ chain (p :: c) x = chain c y := fun x h1 h2 => by
+      obtain ⟨y, hy, h3, h4⟩ := hf.mem x h1 h2
+      exact ⟨y, hy, h3, h4, hstep _ _ hy⟩
+    refine ⟨fun x h1 h2 => ?_, fun he => ?_, fun he => ?_, fun C D hCD => ?_⟩
+    · obtain ⟨y, -, h3, h4, e⟩ := via x h1 h2
+      rw [e]; exact hg.mem y h3 h4
+    · obtain ⟨hme, gm⟩ := hg.mono he
+      obtain ⟨hse, fm⟩ := hf.mono hme
+      refine ⟨hse, ?_⟩
+      -- the two directions compose as signs do
+      have comp : ∀ x x' z z' : UInt64, s.lo ≤ x.toInt64 → x.toInt64 ≤ x'.toInt64 → x'.toInt64 ≤ s.hi →
+          chain (p :: c) x = .ok z → chain (p :: c) x' = .ok z' → ∃ y y', p.1.eval p.2 x = .ok y ∧
+          p.1.eval p.2 x' = .ok y' ∧ m.lo ≤ y.toInt64 ∧ y.toInt64 ≤ m.hi ∧ m.lo ≤ y'.toInt64 ∧
+          y'.toInt64 ≤ m.hi ∧ chain c y = .ok z ∧ chain c y' = .ok z' := by
+        intro x x' z z' h1 h2 h3 hz hz'
+        have b1 : x.toInt64 ≤ s.hi := by rw [Int64.le_iff_toInt_le] at h2 h3 ⊢; omega
+        have b2 : s.lo ≤ x'.toInt64 := by rw [Int64.le_iff_toInt_le] at h1 h2 ⊢; omega
+        obtain ⟨y, hy, a1, a2, e⟩ := via x h1 b1
+        obtain ⟨y', hy', a3, a4, e'⟩ := via x' b2 h3
+        exact ⟨y, y', hy, hy', a1, a2, a3, a4, e ▸ hz, e' ▸ hz'⟩
+      rcases fm with fm | fm <;> rcases gm with gm | gm
+      · refine .inl fun x x' z z' h1 h2 h3 hz hz' => ?_
+        obtain ⟨y, y', hy, hy', a1, a2, a3, a4, e, e'⟩ := comp x x' z z' h1 h2 h3 hz hz'
+        exact gm y y' z z' a1 (fm x x' y y' h1 h2 h3 hy hy') a4 e e'
+      · refine .inr fun x x' z z' h1 h2 h3 hz hz' => ?_
+        obtain ⟨y, y', hy, hy', a1, a2, a3, a4, e, e'⟩ := comp x x' z z' h1 h2 h3 hz hz'
+        exact gm y y' z z' a1 (fm x x' y y' h1 h2 h3 hy hy') a4 e e'
+      · refine .inr fun x x' z z' h1 h2 h3 hz hz' => ?_
+        obtain ⟨y, y', hy, hy', a1, a2, a3, a4, e, e'⟩ := comp x x' z z' h1 h2 h3 hz hz'
+        exact gm y' y z' z a3 (fm x x' y y' h1 h2 h3 hy hy') a2 e' e
+      · refine .inl fun x x' z z' h1 h2 h3 hz hz' => ?_
+        obtain ⟨y, y', hy, hy', a1, a2, a3, a4, e, e'⟩ := comp x x' z z' h1 h2 h3 hz hz'
+        exact gm y' y z' z a3 (fm x x' y y' h1 h2 h3 hy hy') a2 e' e
+    · have hme := (hg.mono he).1
+      obtain ⟨y, z, hy, hz, hyz⟩ := hf.ends hme
+      obtain ⟨u, v, hu, hv, huv⟩ := hg.ends he
+      have word : ∀ (y : UInt64) (a : Int64), y.toInt64 = a → y = a.toUInt64 := fun y a e => by
+        rw [← e, UInt64.toUInt64_toInt64]
+      rw [hstep _ _ hy, hstep _ _ hz]
+      rcases hyz with ⟨a, b⟩ | ⟨a, b⟩
+      · rw [word _ _ a, word _ _ b]; exact ⟨u, v, hu, hv, huv⟩
+      · rw [word _ _ a, word _ _ b]; exact ⟨v, u, hv, hu, huv.symm.imp (fun h => ⟨h.2, h.1⟩) fun h => ⟨h.2, h.1⟩⟩
+    · obtain ⟨c₁, d₁, C₂, D₂, hmaff, rfl, rfl, g⟩ := hg.aff C D hCD
+      obtain ⟨c₀, d₀, C₁, D₁, hsaff, rfl, rfl, f⟩ := hf.aff _ _ hmaff
+      refine ⟨c₀, d₀, C₂ * C₁, C₂ * D₁ + D₂, hsaff, by rw [Int64.mul_assoc],
+        by rw [Int64.mul_add, Int64.mul_assoc, Int64.add_assoc], fun x h1 h2 => ?_⟩
+      obtain ⟨y, hy, a1, a2, e⟩ := via x h1 h2
+      obtain ⟨y', hy', f'⟩ := f x h1 h2
+      rw [hy] at hy'; cases hy'
+      obtain ⟨z, hz, g'⟩ := g y a1 a2
+      exact ⟨z, e.trans hz, by rw [g', f', Int64.mul_add, Int64.mul_assoc, Int64.add_assoc]⟩
+
+/-- `min`, `max` of a list answer one of its elements. -/
+theorem foldl_select {α : Type} {op : α → α → α} (h : ∀ a b, op a b = a ∨ op a b = b) (l : List α) (a : α) :
+    l.foldl op a ∈ a :: l := by
+  induction l generalizing a with
+  | nil => simp
+  | cons b l ih =>
+    have := ih (op a b)
+    rcases h a b with e | e <;> rw [e] at this <;> simp only [List.foldl_cons, e, List.mem_cons] at this ⊢
+    · exact this.imp id .inr
+    · exact .inr this
+
+/-- An element that bounds the rest is the fold's answer. -/
+theorem foldl_extremes {a m : Int64} {l : List Int64} (hm : m ∈ a :: l) :
+    ((∀ y ∈ a :: l, m ≤ y) → l.foldl min a = m) ∧ ((∀ y ∈ a :: l, y ≤ m) → l.foldl max a = m) := by
+  refine ⟨fun h => ?_, fun h => ?_⟩ <;> apply Int64.toInt_inj.1
+  · have h1 := Int64.le_iff_toInt_le.1 (h _ (foldl_select (op := min) (fun a b => by
+      show (if a ≤ b then a else b) = a ∨ (if a ≤ b then a else b) = b
+      split <;> simp) l a))
+    have h2 := Rel.Verify.foldl_min_le l a
+    rcases List.mem_cons.1 hm with rfl | hm
+    · omega
+    · have := h2.2 _ hm; omega
+  · have h1 := Int64.le_iff_toInt_le.1 (h _ (foldl_select (op := max) (fun a b => by
+      show (if a ≤ b then b else a) = a ∨ (if a ≤ b then b else a) = b
+      split <;> simp) l a))
+    have h2 := Rel.Verify.le_foldl_max l a
+    rcases List.mem_cons.1 hm with rfl | hm
+    · omega
+    · have := h2.2 _ hm; omega
+
+/-- **A monotone sequence has its extremes at its ends**, rising or falling. -/
+theorem extremes_of_monotone (a : Int64) (l : List Int64)
+    (h : (a :: l).Pairwise (· ≤ ·) ∨ (a :: l).Pairwise (fun x y => y ≤ x)) :
+    l.foldl min a = min a ((a :: l).getLast (List.cons_ne_nil _ _)) ∧
+      l.foldl max a = max a ((a :: l).getLast (List.cons_ne_nil _ _)) := by
+  have hz := List.getLast_mem (List.cons_ne_nil a l)
+  have split := List.dropLast_concat_getLast (List.cons_ne_nil a l)
+  generalize (a :: l).getLast (List.cons_ne_nil _ _) = z at hz split ⊢
+  -- every element is before the last one, and after the first
+  have first : ∀ R : Int64 → Int64 → Prop, (∀ x, R x x) → (a :: l).Pairwise R → ∀ y ∈ a :: l, R a y ∧ R y z := by
+    intro R refl hp y hy
+    refine ⟨?_, ?_⟩
+    · rcases List.mem_cons.1 hy with rfl | hy
+      · exact refl _
+      · exact (List.pairwise_cons.1 hp).1 _ hy
+    · rw [← split] at hp hy
+      rcases List.mem_append.1 hy with hy | hy
+      · exact (List.pairwise_append.1 hp).2.2 _ hy _ (List.mem_singleton.2 rfl)
+      · rw [List.mem_singleton.1 hy]; exact refl _
+  have ha : a ∈ a :: l := List.mem_cons_self
+  have le : ∀ x : Int64, x ≤ x := fun x => Int64.le_iff_toInt_le.2 (Int.le_refl _)
+  rcases h with h | h
+  · have h := first _ le h
+    have haz : a ≤ z := (h a ha).2
+    rw [show min a z = a from if_pos haz, show max a z = z from if_pos haz]
+    exact ⟨(foldl_extremes ha).1 fun y hy => (h y hy).1, (foldl_extremes hz).2 fun y hy => (h y hy).2⟩
+  · have h := first (fun x y => y ≤ x) le h
+    have hza : z ≤ a := (h a ha).2
+    have e1 : min a z = z := by
+      show (if a ≤ z then a else z) = z
+      split
+      · rename_i haz
+        rw [Int64.le_iff_toInt_le] at haz hza
+        exact Int64.toInt_inj.1 (by omega)
+      · rfl
+    have e2 : max a z = a := by
+      show (if a ≤ z then z else a) = a
+      split
+      · rename_i haz
+        rw [Int64.le_iff_toInt_le] at haz hza
+        exact Int64.toInt_inj.1 (by omega)
+      · rfl
+    rw [e1, e2]
+    exact ⟨(foldl_extremes hz).1 fun y hy => (h y hy).2, (foldl_extremes ha).2 fun y hy => (h y hy).1⟩
+
+/-- **The image of a block's metadata is the metadata of the block's image**: where `chainSpan` is exact on a block's
+`(base, maxv)`, the `Coc.blockOf` of the chain's output (8-byte words, as `kscan` writes them) has `s`'s ends and
+their width, and its `bsum` is `c·bsum + d·nb`. `bsum` skips `sumNul`, so that formula needs no input element at it. -/
+theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray} {s : Span} (hB : 0 < B)
+    (hb : b * B < n)
+    (hs : chainSpan c ⟨(Coc.blockOf B w n b x).1, (Coc.blockOf B w n b x).2.1, true, some (1, 0)⟩ = some s)
+    (he : s.exact)
+    (hy : ∀ i, b * B ≤ i → i < min (b * B + B) n →
+      chain c (Coc.keyAt w x i).toUInt64 = .ok (Coc.keyAt 8 y i).toUInt64) :
+    (Coc.blockOf B 8 n b y).1 = s.lo ∧ (Coc.blockOf B 8 n b y).2.1 = s.hi ∧
+      (Coc.blockOf B 8 n b y).2.2.2 = Rel.Column.widthFor (s.hi - s.lo).toUInt64.toNat ∧
+      ∀ cc d, s.aff = some (cc, d) → s.lo ≠ Int64.minValue →
+        (∀ i, b * B ≤ i → i < min (b * B + B) n → (Coc.keyAt w x i).toUInt64 ≠ Coc.sumNul w) →
+        (Coc.blockOf B 8 n b y).2.2.1 =
+          cc.toUInt64 * (Coc.blockOf B w n b x).2.2.1 + d.toUInt64 * UInt64.ofNat (min (b * B + B) n - b * B) := by
+  have hcnt : 0 < min (b * B + B) n - b * B := by omega
+  -- the block as the list of its keys
+  have shape : ∀ (w : Nat) (x : ByteArray), ∃ ks : List Int64,
+      ks = (List.range (min (b * B + B) n - b * B)).map (fun j => Coc.keyAt w x (b * B + j)) ∧
+      Coc.keyAt w x (b * B) ∈ ks ∧
+      (Coc.blockOf B w n b x).1 = ks.foldl min (Coc.keyAt w x (b * B)) ∧
+      (Coc.blockOf B w n b x).2.1 = ks.foldl max (Coc.keyAt w x (b * B)) ∧
+      (Coc.blockOf B w n b x).2.2.1 = ks.foldl (fun acc k =>
+        if k.toUInt64 == Coc.sumNul w then acc else acc + k.toUInt64) 0 ∧
+      (Coc.blockOf B w n b x).2.2.2 = Rel.Column.widthFor
+        ((Coc.blockOf B w n b x).2.1 - (Coc.blockOf B w n b x).1).toUInt64.toNat := by
+    intro w x
+    refine ⟨_, rfl, List.mem_map.2 ⟨0, List.mem_range.2 hcnt, rfl⟩, ?_, ?_, ?_, rfl⟩ <;>
+      simp only [Coc.blockOf, ← Array.foldl_toList, Array.toList_map, Array.toList_range]
+  obtain ⟨ks, hks, h0, e1, e2, e3, -⟩ := shape w x
+  obtain ⟨ks', hks', h0', f1, f2, f3, f4⟩ := shape 8 y
+  have mem : ∀ k, k ∈ Coc.keyAt w x (b * B) :: ks → k ∈ ks := fun k hk =>
+    (List.mem_cons.1 hk).elim (fun e => e ▸ h0) id
+  have mnmem : (Coc.blockOf B w n b x).1 ∈ ks := by
+    rw [e1]; exact mem _ (foldl_select (op := min) (fun a b => by
+      show (if a ≤ b then a else b) = a ∨ (if a ≤ b then a else b) = b
+      split <;> simp) _ _)
+  have mxmem : (Coc.blockOf B w n b x).2.1 ∈ ks := by
+    rw [e2]; exact mem _ (foldl_select (op := max) (fun a b => by
+      show (if a ≤ b then b else a) = a ∨ (if a ≤ b then b else a) = b
+      split <;> simp) _ _)
+  have bounds : ∀ k ∈ ks, (Coc.blockOf B w n b x).1 ≤ k ∧ k ≤ (Coc.blockOf B w n b x).2.1 := fun k hk => by
+    rw [e1, e2, Int64.le_iff_toInt_le, Int64.le_iff_toInt_le]
+    exact ⟨(Rel.Verify.foldl_min_le _ _).2 _ hk, (Rel.Verify.le_foldl_max _ _).2 _ hk⟩
+  have sound := chainSpan_sound (bounds _ mnmem).2 hs
+  -- position `j` of the block: the output key is the chain of the input key
+  have at_ : ∀ j, j < min (b * B + B) n - b * B →
+      chain c (Coc.keyAt w x (b * B + j)).toUInt64 = .ok (Coc.keyAt 8 y (b * B + j)).toUInt64 :=
+    fun j hj => hy _ (by omega) (by omega)
+  have inx : ∀ j, j < min (b * B + B) n - b * B → Coc.keyAt w x (b * B + j) ∈ ks := fun j hj =>
+    hks ▸ List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩
+  have iny : ∀ j, j < min (b * B + B) n - b * B → Coc.keyAt 8 y (b * B + j) ∈ ks' := fun j hj =>
+    hks' ▸ List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩
+  have range : ∀ k ∈ ks', s.lo ≤ k ∧ k ≤ s.hi := by
+    intro k hk
+    rw [hks'] at hk
+    obtain ⟨j, hj, rfl⟩ := List.mem_map.1 hk
+    rw [List.mem_range] at hj
+    have hb := bounds _ (inx j hj)
+    obtain ⟨z, hz, h⟩ := sound.mem (Coc.keyAt w x (b * B + j)).toUInt64 (by simpa using hb.1) (by simpa using hb.2)
+    rw [at_ j hj] at hz; cases hz
+    simpa using h
+  -- the ends of `s` are the images of the block's `min` and `max`, so both occur
+  have image : ∀ k ∈ ks, ∀ z : UInt64, chain c k.toUInt64 = .ok z → z.toInt64 ∈ ks' := by
+    intro k hk z hz
+    rw [hks] at hk
+    obtain ⟨j, hj, rfl⟩ := List.mem_map.1 hk
+    rw [List.mem_range] at hj
+    rw [at_ j hj] at hz; cases hz
+    simpa using iny j hj
+  obtain ⟨u, v, hu, hv, huv⟩ := sound.ends he
+  have hu' := image _ mnmem u hu
+  have hv' := image _ mxmem v hv
+  have occ : s.lo ∈ ks' ∧ s.hi ∈ ks' := by
+    rcases huv with ⟨a, b⟩ | ⟨a, b⟩ <;> rw [a] at hu' <;> rw [b] at hv'
+    · exact ⟨hu', hv'⟩
+    · exact ⟨hv', hu'⟩
+  have o1 : (Coc.blockOf B 8 n b y).1 = s.lo := by
+    rw [f1]
+    exact (foldl_extremes (.tail _ occ.1)).1 fun k hk =>
+      (range k ((List.mem_cons.1 hk).elim (fun e => e ▸ h0') id)).1
+  have o2 : (Coc.blockOf B 8 n b y).2.1 = s.hi := by
+    rw [f2]
+    exact (foldl_extremes (.tail _ occ.2)).2 fun k hk =>
+      (range k ((List.mem_cons.1 hk).elim (fun e => e ▸ h0') id)).2
+  refine ⟨o1, o2, by rw [f4, o1, o2], fun cc d haff hlo hnul => ?_⟩
+  obtain ⟨c₀, d₀, C, D, h1, rfl, rfl, aff⟩ := sound.aff cc d haff
+  cases h1
+  simp only [Int64.mul_one, Int64.mul_zero, Int64.zero_add]
+  -- no output key is skipped: all are at least `s.lo`, above the 8-byte null
+  have keep : ∀ k ∈ ks', (k.toUInt64 == Coc.sumNul 8) = false := by
+    intro k hk
+    rw [beq_eq_false_iff_ne]
+    intro e
+    have e8 : Coc.sumNul 8 = Int64.minValue.toUInt64 := by decide
+    have : k = Int64.minValue := by simpa using congrArg UInt64.toInt64 (e.trans e8)
+    have h := (range k hk).1
+    rw [this, Int64.le_iff_toInt_le] at h
+    have := Int64.minValue_le_toInt s.lo
+    exact hlo (Int64.toInt_inj.1 (by omega))
+  have sum : ∀ js : List Nat, (∀ j ∈ js, j < min (b * B + B) n - b * B) → ∀ a m : UInt64,
+      (js.map fun j => Coc.keyAt 8 y (b * B + j)).foldl
+          (fun acc k => if k.toUInt64 == Coc.sumNul 8 then acc else acc + k.toUInt64)
+          (C.toUInt64 * a + D.toUInt64 * m) =
+        C.toUInt64 * (js.map fun j => Coc.keyAt w x (b * B + j)).foldl
+          (fun acc k => if k.toUInt64 == Coc.sumNul w then acc else acc + k.toUInt64) a +
+        D.toUInt64 * (m + UInt64.ofNat js.length) := by
+    intro js
+    induction js with
+    | nil => simp
+    | cons j js ih =>
+      intro hj a m
+      have hj0 := hj j List.mem_cons_self
+      have hb := bounds _ (inx j hj0)
+      have hx : ((Coc.keyAt w x (b * B + j)).toUInt64 == Coc.sumNul w) = false :=
+        beq_eq_false_iff_ne.2 (hnul _ (by omega) (by omega))
+      have step : (Coc.keyAt 8 y (b * B + j)).toUInt64 =
+          C.toUInt64 * (Coc.keyAt w x (b * B + j)).toUInt64 + D.toUInt64 := by
+        obtain ⟨z, hz, h⟩ := aff (Coc.keyAt w x (b * B + j)).toUInt64 (by simpa using hb.1) (by simpa using hb.2)
+        rw [at_ j hj0] at hz; cases hz
+        simp only [Int64.toInt64_toUInt64] at h
+        rw [h]; rfl
+      simp only [List.map_cons, List.foldl_cons, keep _ (iny j hj0), hx, Bool.false_eq_true, if_false]
+      have next : C.toUInt64 * a + D.toUInt64 * m + (Coc.keyAt 8 y (b * B + j)).toUInt64 =
+          C.toUInt64 * (a + (Coc.keyAt w x (b * B + j)).toUInt64) + D.toUInt64 * (m + 1) := by
+        rw [step, UInt64.mul_add, UInt64.mul_add, UInt64.mul_one]; ac_rfl
+      rw [next, ih (fun j h => hj j (List.mem_cons_of_mem _ h)), List.length_cons, UInt64.ofNat_add,
+        show UInt64.ofNat 1 = 1 from rfl, UInt64.add_assoc m, UInt64.add_comm 1]
+  have := sum (List.range (min (b * B + B) n - b * B)) (fun j h => List.mem_range.1 h) 0 0
+  rw [← hks, ← hks', ← e3, ← f3] at this
+  simpa using this
+
 end Rel.Kernel
 
