@@ -2,9 +2,9 @@ import Rel.Kernel.Scatter
 import Rel.Kernel.Search
 
 /-! `Coc.encode`'s `decide`-beside-`#guard` pairs on the exact bytes: each `example` evaluates the Lean body, each
-`#guard` the Rust export, against one literal. The blocks are a tie in `Coc.cost` (the narrower width wins), an
-outlier a patch is cheaper for, and a low outlier under which the frame is lifted; then the patched and framed
-columns through the Rust readers `qlean_coc_decode`, `qlean_coc_over` and `qlean_k_scatter`. -/
+`#guard` the Rust export, against one literal. The blocks include a high and a low outlier, which the width spans;
+then patched and framed columns, given as bytes because only a nullable block writes a patch, through the Rust
+readers `qlean_coc_decode`, `qlean_coc_over` and `qlean_k_scatter`. -/
 
 namespace Rel.Kernel.CocTest
 open Enc
@@ -38,48 +38,55 @@ def patches (word : UInt64) (raw : List UInt64) (pos : List Nat) (last : List UI
   le raw.length.toUInt64 ++ le word ++ raw.flatMap (le ·) ++ le 0 ++ le raw.length.toUInt64
     ++ pos.flatMap (fun p => le p.toUInt64 2) ++ List.replicate ((8 - 2 * pos.length % 8) % 8) 0 ++ last
 
--- residuals 4 0 5 0: width 3 (2 bytes); width 4 costs the same 2 bytes, and the narrower wins
+-- residuals 4 0 5 0: width 3
 example : enc [11, 7, 12, 7] = (md 7 12 37 4 3, [68, 1] ++ List.replicate 382 0) := by decide +kernel
 #guard enc [11, 7, 12, 7] == (md 7 12 37 4 3, [68, 1] ++ List.replicate 382 0)
 
--- residuals 0 1: width 1 (1 byte); width 0 with a patch costs 10
+-- residuals 0 1: width 1
 example : enc [0, 1] = (md 0 1 1 2 1, [2] ++ List.replicate 127 0) := by decide +kernel
 #guard enc [0, 1] == (md 0 1 1 2 1, [2] ++ List.replicate 127 0)
 
 -- Each instance below is the fewest elements its case needs: `decide +kernel`'s memory grows with the elements read and
--- the pack's `2 ^ lgEnc * width / 8` bytes (17 at width 4 took 13.7 GB through `kscatter`); a large outlier lets three win.
--- one outlier 2 ^ 32 after two zeros: width 0 and 2 ^ 32 patched (10 bytes), not width 33 (13 bytes)
+-- the pack's `2 ^ lgEnc * width / 8` bytes (17 at width 4 took 13.7 GB through `kscatter`).
+-- one outlier 2 ^ 32 after two zeros: width 33 from the minimum, no patch
 def outlier : List UInt64 := [0, 0, 4294967296]
-def outlierBytes : List UInt8 × List UInt8 := (md 0 4294967296 4294967296 3 0, patches 8 [4294967296] [2] [])
+def outlierBytes : List UInt8 × List UInt8 :=
+  (md 0 4294967296 4294967296 3 33, List.replicate 12 0 ++ [4] ++ List.replicate 4211 0)
 example : enc outlier = outlierBytes := by decide +kernel
 #guard enc outlier == outlierBytes
 
--- a low outlier 0 under 2 ^ 32 and 2 ^ 32 + 1: the frame lifted to 2 ^ 32 at width 1 (1 byte) and 0 patched, 11 bytes
--- in all, under width 33 from the minimum (13 bytes); the frame section holds 2 ^ 32
+-- a low outlier 0 under 2 ^ 32 and 2 ^ 32 + 1: the frame stays at the minimum, width 33
 def lifted : List UInt64 := [0, 4294967296, 4294967297]
 def liftedBytes : List UInt8 × List UInt8 :=
-  (md 0 4294967297 8589934593 3 1, [4] ++ List.replicate 127 0 ++ patches (8 ||| 256) [0] [0] (le 4294967296))
+  (md 0 4294967297 8589934593 3 33, List.replicate 8 0 ++ [6, 0, 0, 0, 4] ++ List.replicate 4211 0)
 example : enc lifted = liftedBytes := by decide +kernel
 #guard enc lifted == liftedBytes
 
-/-- `xs` (`n` elements) encoded, decoded back by `Coc.decode`. -/
-def decoded (xs : List UInt64) (n : USize) : List UInt8 :=
-  (Coc.decode (u 8) (Coc.encode (u 8) (dense xs)) n).data.toList
+/-- A `foR` column from its metadata and pack bytes. -/
+def ofBytes (r : List UInt8 × List UInt8) : Enc := .foR ⟨r.1.toArray⟩ ⟨r.2.toArray⟩
 
-example : decoded outlier (u 3) = (dense outlier).data.toList := by decide +kernel
-#guard decoded outlier (u 3) == (dense outlier).data.toList
-example : decoded lifted (u 3) = (dense lifted).data.toList := by decide +kernel
-#guard decoded lifted (u 3) == (dense lifted).data.toList
+/-- `outlier` at width 0 with 2 ^ 32 patched. -/
+def patched : Enc := ofBytes (md 0 4294967296 4294967296 3 0, patches 8 [4294967296] [2] [])
 
-/-- `xs` (`n` elements) encoded, summed by `Coc.over`. -/
-def summed (xs : List UInt64) (n : USize) : Int64 :=
-  let r := mp (Coc.encode (u 8) (dense xs))
-  Coc.over .add Int64.minValue r.1 r.2 n
+/-- `lifted` at width 1 with the frame section holding 2 ^ 32 and 0 patched. -/
+def framed : Enc :=
+  ofBytes (md 0 4294967297 8589934593 3 1, [4] ++ List.replicate 127 0 ++ patches (8 ||| 256) [0] [0] (le 4294967296))
 
-example : summed outlier (u 3) = 4294967296 := by decide +kernel
-#guard summed outlier (u 3) == 4294967296
-example : summed lifted (u 3) = 8589934593 := by decide +kernel
-#guard summed lifted (u 3) == 8589934593
+/-- The `n` elements of `e` decoded by `Coc.decode`. -/
+def decoded (e : Enc) (n : USize) : List UInt8 := (Coc.decode (u 8) e n).data.toList
+
+example : decoded patched (u 3) = (dense outlier).data.toList := by decide +kernel
+#guard decoded patched (u 3) == (dense outlier).data.toList
+example : decoded framed (u 3) = (dense lifted).data.toList := by decide +kernel
+#guard decoded framed (u 3) == (dense lifted).data.toList
+
+/-- The `n` elements of `e` summed by `Coc.over`. -/
+def summed (e : Enc) (n : USize) : Int64 := Coc.over .add Int64.minValue (mp e).1 (mp e).2 n
+
+example : summed patched (u 3) = 4294967296 := by decide +kernel
+#guard summed patched (u 3) == 4294967296
+example : summed framed (u 3) = 8589934593 := by decide +kernel
+#guard summed framed (u 3) == 8589934593
 
 /-- `xs` at 8 bytes with the rows `ns` null, encoded by `Coc.encode`, as the metadata and pack bytes. -/
 def encN (xs : List UInt64) (ns : List Nat) : List UInt8 × List UInt8 :=
@@ -147,13 +154,13 @@ def view : Except String Enc → String ⊕ (List UInt8 × List UInt8)
   | .ok (.foR md p) => .inr (md.data.toList, p.data.toList)
   | .ok _ => .inl "not foR"
 
--- the patched and the framed column as `kscatter`'s `e`, each row to its own cell: the answer is the column again
-example : view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) (col outlier) (u 3) 0) = .inr outlierBytes := by
+-- the patched and the framed column as `kscatter`'s `e`, each row to its own cell: the answer is the writer's column
+example : view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) patched (u 3) 0) = .inr outlierBytes := by
   decide +kernel
-#guard view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) (col outlier) (u 3) 0) == .inr outlierBytes
-example : view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) (col lifted) (u 3) 0) = .inr liftedBytes := by
+#guard view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) patched (u 3) 0) == .inr outlierBytes
+example : view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) framed (u 3) 0) = .inr liftedBytes := by
   decide +kernel
-#guard view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) (col lifted) (u 3) 0) == .inr liftedBytes
+#guard view (kscatter .last (u 3) (col ((List.range 3).map (·.toUInt64))) framed (u 3) 0) == .inr liftedBytes
 
 /-! Element width 1 through `qlean_coc_encode` and `qlean_coc_decode`: the first block above at one byte an element. -/
 
@@ -195,8 +202,8 @@ example : parts (Coc.bools 5 (Column.bitAt (bytes1 [0]))) = (md 0 0 0 5 0, []) :
   parts (Coc.bools 2600 (Column.bitAt (packOf 2600 fun i => (i % 3 == 0 && i < 1024) || 2048 ≤ i)))
 #guard parts (Coc.boolsOf (u 12) (bytes1 [0b101])) == parts (Coc.bools 12 (Column.bitAt (bytes1 [0b101])))
 
--- a sparse `u1` column through `Coc.encode` at width 1: one `1` in 64 rows is the bitmap at width 1 (128 bytes), not
--- width 0 with one patch (48 bytes) — a 1-byte column is never patched, so it is `bools`' layout
+-- a sparse `u1` column through `Coc.encode` at width 1: one `1` in 64 rows is the bitmap at width 1 (128 bytes),
+-- `bools`' layout
 def sparse : ByteArray := ⟨(Array.range 64).map fun i => if i == 5 then 1 else 0⟩
 example : parts (mp (Coc.encode (u 1) sparse)) = (md 0 1 1 64 1, mixed 32) := by decide +kernel
 #guard parts (mp (Coc.encode (u 1) sparse)) == (md 0 1 1 64 1, mixed 32)
