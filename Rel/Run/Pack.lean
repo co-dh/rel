@@ -38,6 +38,7 @@ def Vals.cells {B : Obj} {T : USize} (n : USize) (w : Enc) (pay : Vals B T) : Ex
 /-- The words of `x` as a nullable column, null in the rows where `big` (a nullable column of `i64` max) is: `min` of the
 two, `big` being above every word of `x` there (null orders below, and `min` is null where any source is); decided
 `Enc.WF` as `Arr.of` decides it. -/
+@[run_legacy]
 def Opt.maskWith {n : USize} (big : Enc) (x : Arr .i64 n) : Except String (Opt .i64 n) := do
   let e ← colMap .min n big x.enc
   match Enc.wf? .i64 n e with

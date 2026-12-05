@@ -1,4 +1,6 @@
 qlean_own_map
 qlean_own_write
+qlean_own_map_file
+qlean_own_write_file
 qlean_csv_read
 qlean_csv_write

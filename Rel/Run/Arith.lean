@@ -176,6 +176,7 @@ def nulStepCol (s : String) (k : UInt8) (n : USize) (x y : Enc) : Except String 
 /-- **The row `s` of `arithOps` on the pairs `X`** (`rowDens`: `stepOn`): `stepColsAt` of the two components, the
     rows it keeps with their answers (`Tab.keep`, no `canon`), the run failing where an `i64` answer overflowed
     (`arithOvf`). The row is the first argument so `kernRows` names one constant for every name, as `Tab.floatOp`. -/
+@[run_legacy]
 def arithOp (s : String) {A B : Obj} {n : USize} (X : Vals A n) : Except String (Tab A B) :=
   match arithOps.lookup s, A, B, X with
   | some k, .prod (.atom t) (.atom t'), .atom u, X =>

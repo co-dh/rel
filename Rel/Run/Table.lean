@@ -78,20 +78,14 @@ def cols : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → String �
 /-- `Db.ownNParts`'s kind of a side of `1`: the header's count, no part. -/
 def oneKind : UInt8 := 5
 
-/-- A `cols` entry as qlean's column writer takes it (`Db.ownFile`): `code`, `kind`, `count`,
-    `parts`; a side of `1` is kind `oneKind`, its count and no part; `none` for positions, which have no file. -/
-@[run_legacy]
-def ownFile (p : String) : SideCol → Except String (Option Db.OwnFile)
-  | .inl n => pure (some { code := 0, kind := oneKind, count := n, parts := #[] })
-  | .inr ⟨t, k, x⟩ => (Db.ownFile t k x.enc).mapError fun e => s!"column `{p}`: {e}"
-
-/-- The columns of the side `x` (`cols` under the prefix `p`) to `file dir <path>` as they are, whatever the cells: a
-    positions column has no file. A test of the reader writes a malformed side through it. -/
-@[run_legacy]
+/-- The columns of the side `x` (`cols` under the prefix `p`) to `file dir <path>` as they are, whatever the cells: an
+    atom column through `Db.ownWrite` (positions have no file), a side of `1` as kind `oneKind`, its count and no part.
+    A test of the reader writes a malformed side through it. -/
 def writeRaw {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit := do
   for (q, c) in cols A x p do
-    if let some f ← IO.ofExcept (ownFile q c) then
-      Db.ownWrite (file dir q) f.code f.kind f.count f.parts
+    match c with
+    | .inl m => Db.ownWriteFile (file dir q) 0 oneKind m #[]
+    | .inr ⟨t, k, x⟩ => Db.ownWrite (file dir q) t.code.toUInt8 k x.enc
 
 /-- The one column writer of a side: `writeRaw` of `x` with its payloads cut to the cells' reach (`ValsB.pack 0`,
     the form that depends on the cells alone), so a file holds the value and not the dead payload an operator left. -/
@@ -104,21 +98,13 @@ def writeVals {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit :=
 def nonCanonical (t : QAtomicType) (b : El t) : Option Nat :=
   if t.nonCanonical (t.word b) then some (t.word b).toNat else none
 
-/-- The atom column of type `t` mapped from `path`: the header's type code and domain checked, the parts taken as
-    they lie (`Db.ownEnc`) and entered through `Arr.of`, which decides `Enc.WF`; a float column's words checked to be
-    canonical (`nonCanonical`), the first row that is not refused. The header's attribute is a promise nothing here
-    re-checks, so it is not taken over. -/
-@[run_legacy]
+/-- The atom column of type `t` mapped from `path` (`Db.ownMap`, which checks the type code, the kind and `Enc.WF`),
+    the parts taken as they lie; a refusal is prefixed with `path`, which an OS error already names. -/
 def readOpt (t : QAtomicType) (path : String) : IO ((n : USize) × Opt t n) := do
-  if t matches .general then throw (IO.userError s!"{path}: a general column, which the own format does not hold")
-  let f ← Db.ownMap path
-  unless f.code == t.code.toUInt8 do
-    throw (IO.userError s!"{path}: atom type code {f.code}, the column is {repr t} (code {t.code})")
-  let some e := Db.ownEnc f.kind f.parts
-    | throw (IO.userError s!"{path}: constructor kind {f.kind}, which `Db.ownEnc` does not rebuild")
-  let some ⟨h⟩ := Enc.wf? t f.count e
-    | throw (IO.userError s!"{path}: a payload that is not {f.count} well-formed elements of {repr t}")
-  return ⟨f.count, Opt.mk e h⟩
+  let ⟨n, e, h⟩ ← tryCatch (Db.ownMap path t) fun
+    | .userError s => throw (IO.userError s!"{path}: {s}")
+    | err => throw err
+  return ⟨n, Opt.mk e h⟩
 
 /-- `readOpt` of a column that holds no null (an atom side's), its floats canonical. -/
 @[run_legacy]
@@ -339,7 +325,7 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, d, e⟩)
   -- a side of `1`: its file holds its count and no part (`Plan.oneKind`)
   | _, .one, dir, p => do
-    let f ← Db.ownMap (file dir p)
+    let f ← Db.ownMapFile (file dir p)
     unless f.kind == oneKind && f.parts.isEmpty do
       throw (IO.userError s!"{file dir p}: constructor kind {f.kind} with {f.parts.size} parts, a side of `1` is kind {oneKind} with none")
     return (file dir p, ⟨f.count, ()⟩)
@@ -413,7 +399,7 @@ def objOfK (dir : String) : Nat → String → IO (Option Obj)
       let some a ← objOfK dir k q | throw (IO.userError s!"{file dir q}: no column file, a part of the side {file dir p}")
       pure a
     if ← has p then
-      let f ← Db.ownMap (file dir p)
+      let f ← Db.ownMapFile (file dir p)
       if f.kind == oneKind then return some .one
       let some (_, t) := atomNames.find? (·.2.code.toUInt8 == f.code)
         | throw (IO.userError s!"{file dir p}: atom type code {f.code}, the code of no atom")
@@ -697,6 +683,7 @@ def encArr (path : String) (t : QAtomicType) : List (USize × Enc) →
 /-- The first part of `es` as a nullable column of type `t`, its blocks checked by `Enc.wf?` (the whole check: a writer
     takes the block's least key from the atom, `QAtomicType.least`, so a part it refuses is malformed, never decoded
     element by element to find out); its count, and the parts left over. -/
+@[run_legacy]
 def encOpt (path : String) (t : QAtomicType) : List (USize × Enc) →
     Except String ((n : USize) × Opt t n × List (USize × Enc))
   | (k, e) :: es => match Enc.wf? t k e with
