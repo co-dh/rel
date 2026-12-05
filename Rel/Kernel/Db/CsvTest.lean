@@ -57,4 +57,10 @@ def mixed : CsvCols := [("a", .atom, .i64, []), ("b", .opt, .i64, []), ("c", .nu
 #eval check "bad" [("b", .opt, .i64, [])] "b\n1\nx\n"
   (some "row 1 (line 3), column 'b': expected i64: an integer from -9223372036854775808 to 9223372036854775807, or the empty field (the null), found 'x'")
 
+#eval check "min" [("a", .atom, .i64, []), ("b", .opt, .i64, [])] "a,b\n-9223372036854775808,\n1,-9223372036854775808\n"
+  (some "column 'b': row 1 holds the word 2^63, which a nullable column reads as null")
+-- every bad field is refused before any part is written, a later column's too
+#eval check "minbad" [("b", .opt, .i64, []), ("c", .atom, .i64, [])] "b,c\n-9223372036854775808,1\n2,x\n"
+  (some "row 1 (line 3), column 'c': expected i64: an integer from -9223372036854775808 to 9223372036854775807, found 'x'")
+
 end Rel.Db.CsvTest

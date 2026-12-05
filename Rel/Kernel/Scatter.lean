@@ -76,6 +76,13 @@ def wordsOpt (what : String) (ws : Array UInt64) (nul : ByteArray) : Except Stri
   | some i => throw s!"{what}: row {i} holds the word 2^63, which a nullable column reads as null"
   | none => pure (wordsFoR ws nul)
 
+/-- No row of `e` that is no null holds the word `Int64.minValue`, which a writer of a flagged block would turn into
+    the null (decision M). -/
+def _root_.Rel.Enc.NoMin (n : USize) (e : Enc) : Prop :=
+  ∀ i < n.toNat, (foRNuls n e)[i]? = some 0 → (Enc.raw .i64 n e)[i]? ≠ some 0x8000000000000000
+
+instance (n : USize) (e : Enc) : Decidable (Rel.Enc.NoMin n e) := by unfold Rel.Enc.NoMin; infer_instance
+
 /-- The flag words `ns` (`foRNuls`' form) as `wordsFoR`'s null bitmap, one bit a row, set where the flag is not `0`:
 `packOf`, the one bit packer, so `bitAt_packOf` reads it back. -/
 def nulMap (ns : Array UInt64) : ByteArray := packOf ns.size fun i => ns[i]?.getD 0 != 0

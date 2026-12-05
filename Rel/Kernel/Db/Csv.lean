@@ -562,13 +562,15 @@ def csvWords (sep : UInt8) (cols : CsvCols) (b : List UInt8) : Except String (Na
   pure (recs.tail.length, wordsOf cols rs)
 
 /-- `csvRead`'s answer from the file's bytes `b`, which `Rel.Kernel.Db.CsvTest` sets beside the extern's: each of
-    `csvWords`' parts with its count as a `foR` of 8-byte words, the in-band nullable's two parts as one encoding. -/
+    `csvWords`' parts with its count as a `foR` of 8-byte words, the in-band nullable's two parts as one encoding,
+    written checked (`Kernel.wordsOpt`, naming the column). -/
 def csvEncs (sep : UInt8) (cols : CsvCols) (b : List UInt8) : Except String (Nat × List (USize × Enc)) := do
   let (n, ws) ← csvWords sep cols b
-  return (n, (cols.zip (Csv.groups cols ws)).flatMap fun ((_, s, _, _), ps) => match s, ps with
+  let es ← (cols.zip (Csv.groups cols ws)).flatMapM fun ((c, s, _, _), ps) => match s, ps with
     -- the in-band nullable: its values under its flags' bitmap, one encoding
-    | .opt, [v, f] => [(v.size.toUSize, Kernel.wordsFoR v (Kernel.nulMap f))]
-    | _, ps => ps.map fun a => (a.size.toUSize, Kernel.wordsFoR a))
+    | .opt, [v, f] => do pure [(v.size.toUSize, ← Kernel.wordsOpt s!"column '{c}'" v (Kernel.nulMap f))]
+    | _, ps => pure (ps.map fun a => (a.size.toUSize, Kernel.wordsFoR a))
+  return (n, es)
 
 /-- Each encoding's nullability and atom (`CsvShape.atoms`), in `csvEncs`' order: only the in-band nullable's (`opt`)
     may hold the null. -/
@@ -576,9 +578,9 @@ def Csv.types (cols : CsvCols) : List (Bool × QAtomicType) :=
   cols.flatMap fun (_, s, t, _) => (s.atoms t).map ((s == .opt, ·))
 
 /-- What `csvRead` promises of an encoding `e` of `n` rows, nullable `o` and atom `t`: `n` well-formed elements of `t`,
-    and no null unless `o`. -/
+    no null unless `o`, and if `o` no non-null row holding the null's word. -/
 def Csv.Typed (o : Bool) (t : QAtomicType) (n : USize) (e : Enc) : Prop :=
-  Enc.WF t n e ∧ (o = false → Kernel.hasNul e = false)
+  Enc.WF t n e ∧ (o = false → Kernel.hasNul e = false) ∧ (o = true → Enc.NoMin n e)
 
 /-- Every encoding of `es` `Typed` at its type in `ts`, one for one. -/
 def Csv.AllTyped : List (Bool × QAtomicType) → List (USize × Enc) → Prop
@@ -586,7 +588,7 @@ def Csv.AllTyped : List (Bool × QAtomicType) → List (USize × Enc) → Prop
   | (o, t) :: ts, (n, e) :: es => Typed o t n e ∧ AllTyped ts es
   | _, _ => False
 
-/-- `AllTyped` decided (`Enc.wf?`, `Kernel.hasNul`), `i` the place of the first of `es`; the first refusal names its
+/-- `AllTyped` decided (`Enc.wf?`, `Kernel.hasNul`, `Enc.NoMin`), `i` the place of the first of `es`; the first refusal names its
     place and type. -/
 def Csv.typed? : (i : Nat) → (ts : List (Bool × QAtomicType)) → (es : List (USize × Enc)) →
     Except String (PLift (AllTyped ts es))
@@ -594,14 +596,16 @@ def Csv.typed? : (i : Nat) → (ts : List (Bool × QAtomicType)) → (es : List 
   | i, (o, t) :: ts, (n, e) :: es => match Enc.wf? t n e with
     | none => .error s!"part {i}: not {n} well-formed elements of {repr t} (`Enc.wf?` refuses its blocks)"
     | some ⟨h⟩ =>
-      if hN : o = false → Kernel.hasNul e = false then do let ⟨hs⟩ ← typed? (i + 1) ts es; pure ⟨⟨h, hN⟩, hs⟩
+      if hN : o = false → Kernel.hasNul e = false then
+        if hM : o = true → Enc.NoMin n e then do let ⟨hs⟩ ← typed? (i + 1) ts es; pure ⟨⟨h, hN, hM⟩, hs⟩
+        else .error s!"part {i}: a nullable {repr t} column holding the word 2^63 in a non-null row"
       else .error s!"part {i}: a {repr t} column holding a null, and its column is not nullable"
   | i, ts, es => .error s!"{ts.length} parts declared and {es.length} read from part {i} on"
 
 /-- **The CSV reader**, IO export `qlean_csv_read` (IO design C.1): the file at `path` read under the schema `cols`, its
 fields split at `sep` (`,` CSV, `\t` TSV: one reader, `Csv.dialect`), as the row count and each column's parts (`CsvShape`), each with its count, as a `foR` of 8-byte words (`Kernel.wordsFoR`,
 `kscan`'s answer form), each `Csv.Typed` at its `Csv.types` (an erased proof: the extern answers the list alone), or
-the first refusal of `csvWords` or `Csv.typed?` after `{path}: `. The extern maps the file and reads it a
+the first refusal of `csvEncs` or `Csv.typed?` after `{path}: `. The extern maps the file and reads it a
 block at a time straight into each part's encoder (`crate/src/csv.rs`), never holding a column decoded;
 `Rel.Kernel.Db.CsvTest` runs it beside this body on every case of the table. -/
 @[extern "qlean_csv_read"]

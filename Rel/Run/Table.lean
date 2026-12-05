@@ -698,16 +698,11 @@ def progLib (ts : List (String × String × Schema × Schema)) : Except String (
 /-- A part of a CSV file, typed: whether it may hold the null `o`, its atom `t`, count `n` and column (`ColB`). -/
 abbrev Part := (o : Bool) × (t : QAtomicType) × (n : USize) × ColB o t n
 
-/-- `Db.csvRead`'s parts `es` as `Part`s, each typed at its type in `ts` by the read's proof; a nullable part holding
-    the word `2^63` in a non-null row is refused, named by its index `k` among `path`'s parts. -/
-def Part.ofRead (path : String) (k : Nat) : (ts : List (Bool × QAtomicType)) → (es : List (USize × Enc)) →
-    Db.Csv.AllTyped ts es → Except String (List Part)
-  | (false, t) :: ts, (n, e) :: es, h => do
-    pure (⟨false, t, n, Arr.mk e h.1.1 (h.1.2 rfl)⟩ :: (← ofRead path (k + 1) ts es h.2))
-  | (true, t) :: ts, (n, e) :: es, h => do
-    let x ← Opt.ofEnc e h.1.1 s!"{path}: CSV column part {k}"
-    pure (⟨true, t, n, x⟩ :: (← ofRead path (k + 1) ts es h.2))
-  | _, _, _ => pure []
+/-- `Db.csvRead`'s parts `es` as `Part`s, each typed at its type in `ts` by the read's proof. -/
+def Part.ofRead : (ts : List (Bool × QAtomicType)) → (es : List (USize × Enc)) → Db.Csv.AllTyped ts es → List Part
+  | (false, t) :: ts, (n, e) :: es, h => ⟨false, t, n, Arr.mk e h.1.1 (h.1.2.1 rfl)⟩ :: ofRead ts es h.2
+  | (true, t) :: ts, (n, e) :: es, h => ⟨true, t, n, Opt.mk e h.1.1 (h.1.2.2 rfl)⟩ :: ofRead ts es h.2
+  | _, _, _ => []
 
 /-- The first part of `es` as an atom column of type `t` at ownership `o` (`ColB`: `Arr` where every row is owned, `Opt`
     where a row may be the in-band null), as the part's type says, never decided again: a part of no null serves an `Opt`
@@ -927,7 +922,7 @@ def readCsvDict (D : Dict) (K S : Schema) (cols : Db.CsvCols) (path : String) (s
     IO (Tab K.obj S.obj × Dict) := do
   let cs ← IO.ofExcept ((Db.Csv.symText cols).mapError (s!"{path}: " ++ ·))
   let (n, ⟨es, h⟩) ← Db.csvRead path cs sep
-  let (es, ds) ← IO.ofExcept (Part.ofRead path 0 (Db.Csv.types cs) es h >>= internCsv path D cols)
+  let (es, ds) ← IO.ofExcept (internCsv path D cols (Part.ofRead (Db.Csv.types cs) es h))
   let side (R : Schema) (es : List Part) (ns : List String) :
       Except String (Vals R.obj n × List Part × List String) := do
     let (ps, es, ns) ← ofCsv path R.obj es ns

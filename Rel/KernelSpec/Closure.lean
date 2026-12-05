@@ -1055,11 +1055,6 @@ theorem raw_wordsFoR_of_bit (ws : Array UInt64) (nul : ByteArray) {m : USize} (h
   simp only [Array.getElem?_map, Array.getElem?_range, show k < m.toNat by omega, if_true, Option.map_some,
     Nat.reduceMul, Option.some.inj h, ofNat_toNat_mod64]
 
-/-- No row of `e` that is no null holds the word `Int64.minValue`, which a writer of a flagged block would turn into
-    the null (decision M). -/
-def _root_.Rel.Enc.NoMin (n : USize) (e : Enc) : Prop :=
-  ∀ i < n.toNat, (Kernel.foRNuls n e)[i]? = some 0 → (Enc.raw .i64 n e)[i]? ≠ some 0x8000000000000000
-
 /-- A `wordsFoR` answer whose every non-null word is not `Int64.minValue` holds no non-null `Int64.minValue`. -/
 theorem wordsFoR_noMin (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.toNat = ws.size)
     (h : ∀ i (hi : i < ws.size), Column.bitAt nul i = false → ws[i] ≠ 0x8000000000000000) :

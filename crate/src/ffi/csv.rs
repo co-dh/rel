@@ -40,14 +40,21 @@ fn read(path: B, cs: B, sep: u8) -> Result<O, Fail> {
     csv::header(&cs, &lx).map_err(at)?;
     let bad: Vec<AtomicUsize> = cs.iter().map(|_| AtomicUsize::new(usize::MAX)).collect();
     let mut es: Vec<O> = Vec::new();
+    // a writer's refusal waits for `csv::refusal`: the body refuses every bad field before it writes (`csvEncs`)
+    let mut refused: Option<String> = None;
     for (c, (col, bad)) in cs.iter().zip(&bad).enumerate() {
-        // an in-band nullable's one encoding: its values under its null bitmap (`wordsFoR v (nulMap f)`)
+        // an in-band nullable's one encoding: its values under its null bitmap (`wordsOpt v (nulMap f)`)
         for (part, k) in csv::counts(&lx, c, col).into_iter().enumerate() {
-            let e = Sink::new(k, 8).map_err(at)?.enc().answer_nul(&|buf: &mut [i64], lo: usize| csv::fill(b, &lx, c, col, part, lo, buf, bad), lx.nul(c)).map_err(at)?;
-            es.push(ctor(0, [box_usize_o(k), e], &[]));
+            let mut s = Sink::new(k, 8).map_err(at)?.enc();
+            if col.shape == csv::SH_OPT { s = s.no_min(&format!("column '{}'", col.name)) }
+            match s.answer_nul(&|buf: &mut [i64], lo: usize| csv::fill(b, &lx, c, col, part, lo, buf, bad), lx.nul(c)) {
+                Ok(e) => es.push(ctor(0, [box_usize_o(k), e], &[])),
+                Err(e) => { refused.get_or_insert(e); }
+            }
         }
     }
     csv::refusal(b, &lx, &cs, &bad).map_err(at)?;
+    if let Some(e) = refused { return Err(at(e)) }
     if let Some(m) = m { m.unmap()? }
     Ok(ctor(0, [box_usize_o(lx.n), es.into_iter().rev().fold(boxed(0), |t, h| ctor(1, [h, t], &[]))], &[]))
 }

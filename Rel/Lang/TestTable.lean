@@ -379,7 +379,7 @@ info: ([(0, 1), (1, 0), (2, 2)], "asc: 1 of 1 ids are past the dictionary of 3 t
 def u1Of (bs : List UInt8) : Except String (Arr .u1 bs.length.toUSize) := do
   let e := Coc.encode 1 ⟨bs.toArray⟩
   let ⟨h⟩ ← Db.Csv.typed? 0 [(false, .u1)] [(_, e)]
-  pure (Arr.mk e h.1.1 (h.1.2 rfl))
+  pure (Arr.mk e h.1.1 (h.1.2.1 rfl))
 -- `Column.u1Ok` on the blocks: `0`/`1` values are accepted, a value 2 widens its block and is rejected
 #guard ((u1Of [0, 1, 1, 0, 1]).toOption.map Arr.toList) == some [false, true, true, false, true]
 #guard ((u1Of [1, 1, 1]).toOption.map Arr.toList) == some [true, true, true]

@@ -223,7 +223,7 @@ pub unsafe fn enc_free(s: *mut CEnc) {
 
 /// The writer of one answer column (coc plan §3): its grid and the encoder state its passes fill. Dropped
 /// unfinished (a size test failed), it frees what it allocated.
-pub struct Sink { pub e: CEnc, g: Grid, enc: bool, no_min: Option<&'static str>, fail: AtomicUsize }
+pub struct Sink { pub e: CEnc, g: Grid, enc: bool, no_min: Option<String>, fail: AtomicUsize }
 /// A pass's step: block `b` (elements `lo .. lo + nb`) of the sink `e`, with the worker's block buffer (`16 << lg` bytes).
 pub type Step<'a> = &'a (dyn Fn(*mut CEnc, usize, usize, usize, &mut [u8]) + Sync);
 /// `fail`: the most bytes a worker's buffer asked for and did not get (0: none).
@@ -283,12 +283,12 @@ impl Sink {
         // what the residuals may come to before the size test is already failed, the metadata being fixed
         let msz = unsafe { lean::sarray_size(self.e.meta.cast()) };
         if below != usize::MAX { if below <= msz { return Ok(None) } self.e.below = below - msz }
-        let no_min = self.no_min;
+        let no_min = self.no_min.take();
         // the size test stops the pass early, which would leave a block unchecked and answer `None`
         assert!(!shrinks || no_min.is_none(), "qlean Sink: a no_min write ({no_min:?}) with a size test");
         if self.staged(crate::QLEAN_COST_ARITH, below, &|s, b, lo, nb, buf, st| unsafe {
             let bad = enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, &mut *st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo, no_min.is_some());
-            if let (Some(i), Some(what)) = (bad, no_min) { st.err = Some(format!("{what}: row {i} holds the word 2^63, which a nullable column reads as null")) }
+            if let (Some(i), Some(what)) = (bad, &no_min) { st.err = Some(format!("{what}: row {i} holds the word 2^63, which a nullable column reads as null")) }
         })?.is_none() { return Ok(None) }
         Ok(Some(self.finish()))
     }
@@ -351,7 +351,7 @@ impl Sink {
     pub fn enc(mut self) -> Sink { self.enc = true; self }
     /// A nullable answer: `write_nul` is `Err`, naming `what` and the first row, where a row not null holds `i64::MIN`,
     /// which the column would read as null. Not with a size test.
-    pub fn no_min(mut self, what: &'static str) -> Sink { self.no_min = Some(what); self }
+    pub fn no_min(mut self, what: &str) -> Sink { self.no_min = Some(what.into()); self }
 }
 
 
