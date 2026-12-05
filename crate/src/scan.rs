@@ -354,7 +354,7 @@ impl<'a> Col<'a> {
     }
     /// The FoR column behind block `b` of the writer's grid where its metadata are its rows' words read as `i64`: 8
     /// bytes, or a block whose minimum is at least 0, where zero- and sign-extension agree. `[base, maxv]` bounds
-    /// every element of the block, patches included (`Coc.blockOf`); under a mask, only where `maxv` is within it.
+    /// every element of the block (`Coc.blockOf`); under a mask, only where `maxv` is within it.
     /// Null-flagged blocks are excluded so metadata fast paths never skip a null test.
     fn coc(&self, b: usize) -> Option<Coc<'a>> {
         match *self {
@@ -721,11 +721,11 @@ impl Scan<'_> {
     }
 }
 
-/// Whole-column shift with no patches shares the source `pack` via `lean::B::to_owned` instead of copying (P9).
+/// Whole-column shift shares the source `pack` via `lean::B::to_owned` instead of copying (P9).
 #[cfg(test)]
 static SHARED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
-/// Try to answer a whole-column unpatched shift by allocating new metadata and sharing `src_e.field(1)` (`pack`).
+/// Try to answer a whole-column shift by allocating new metadata and sharing `src_e.field(1)` (`pack`).
 fn try_share_shift<'a>(
     r: &Scan<'a>, es: &[(usize, B<'a>)], post: &[(u8, u64)],
     n: usize, low: u64, cut: u64, last: usize, has_nul: bool, stream: bool,
@@ -736,7 +736,7 @@ fn try_share_shift<'a>(
     let (which, c, _) = r.shift_src(0, post)?;
     let src_e = es.get(which)?.1;
     if src_e.tag() != tag::FOR { return None }
-    if c.exc.is_some() || c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
+    if c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
         return None;
     }
     let mut deltas = Vec::with_capacity(nblk);
@@ -951,7 +951,7 @@ mod kscan_tests {
         let b = o.borrow();
         (0..2).map(|i| b.field(i).bytes().to_vec()).collect()
     }
-    /// A column of `n` words: a smooth run, an outlier every 97th row (a patch), negatives, a null every 301st, `0n`
+    /// A column of `n` words: a smooth run, an outlier every 97th row, negatives, a null every 301st, `0n`
     /// every 211th.
     fn column(n: usize, k: u64) -> Vec<u64> {
         (0..n as u64).map(|i| match i % 301 { 7 => i64::MIN as u64, _ if i % 211 == 11 => 0xfff8_0000_0000_0000, _ if i % 97 == 5 => i.wrapping_mul(1_000_003 * k), _ => (1000 + (i * 7919 * k) % 8000).wrapping_sub(3000) }).collect()
@@ -988,7 +988,7 @@ mod kscan_tests {
             assert_eq!(kscan(op, rev, s, t, n, g.map(|g| g.borrow()), &bs, pre, post, ends).map(|(o, v)| (parts(&o), v)), model(ends), "op {op} rev {rev} s {s} t {t} n {n} ends {ends}");
         }
     }
-    // every shape (map, scan, segmented, fill) and op against the row model, over FoR columns with patches and nulls at
+    // every shape (map, scan, segmented, fill) and op against the row model, over FoR columns with outliers and nulls at
     // each width, a dense column cut short, and a constant seed (the compare kernel's path) beside a varying one
     #[test] fn kscan_agrees_with_its_rows() {
         for n in [0usize, 1, 1000, 1024, 2500] {
@@ -1249,7 +1249,7 @@ mod kscan_tests {
         use crate::enc::KONST;
         use core::sync::atomic::Ordering::Relaxed;
         for n in [1usize, 1000, 1024, 2500] {
-            // patched column with values mostly in 100..200 and a patch at 100000
+            // column with values mostly in 100..200 and outliers at 100000
             let pat: Vec<u64> = (0..n as u64).map(|i| if i % 97 == 5 { 100_000 } else { 100 + (i * 7) % 100 }).collect();
             let ep = enc_for(&pat, 8);
             // constant k below min (50), at min (100), at max (100000), above max (200000)
@@ -1286,7 +1286,7 @@ mod kscan_tests {
         use crate::enc::BITS;
         use core::sync::atomic::Ordering::Relaxed;
         for n in [0usize, 1, 1000, 1024, 2500] {
-            // source with mixed values across 0..2000 plus outliers (patches)
+            // source with mixed values across 0..2000 plus outliers
             let pat: Vec<u64> = (0..n as u64).map(|i| if i % 97 == 5 { 100_000 } else { (i * 13) % 2000 }).collect();
             let ep = enc_for(&pat, 8);
             // sparse (<=12 matches per block), threshold (12 and 13), dense (~50% matches), tie (pc = nb/2)
@@ -1402,7 +1402,7 @@ mod kscan_tests {
             }
         }
     }
-    #[test] fn kscan_shares_pack_on_unpatched_shift() {
+    #[test] fn kscan_shares_pack_on_shift() {
         use core::sync::atomic::Ordering::Relaxed;
         for n in [1usize, 1000, 1024, 2500] {
             let v: Vec<u64> = (0..n as u64).map(|i| 1000 + (i * 17) % 500).collect();
@@ -1449,7 +1449,7 @@ mod kscan_tests {
                 }
             };
             if n >= 10 {
-                // outliers widen the block but leave no patch, so only the rows are checked
+                // outliers only widen the block and sharing is not asserted: only the rows are checked
                 let es = [(epat.borrow().to_owned(), pat.clone()), (ec1.borrow().to_owned(), c1.clone())];
                 check1(0, false, 6, 6, n, &seg1, None, &es, &[], &[]);
             }

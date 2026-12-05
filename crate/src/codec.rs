@@ -19,10 +19,6 @@ pub fn decode<T: Elt + Send>(run: Runner, c: &Coc, out: &mut [T]) {
     });
 }
 
-/// coc.rs `coc_cmp1`: one element of `x op v`, the exceptions a mask pass corrects.
-pub fn cmp1(op: i32, x: i64, v: i64) -> bool {
-    match op { EQ => x == v, NE => x != v, LT => x < v, LE => x <= v, GT => x > v, _ => x >= v }
-}
 /// coc.rs `coc_blk_cmp`: 1 when every pair passes `x op y` for x anywhere in [ba, ma] and y anywhere in [bb, mb], 0 when
 /// none does, -1 when the residuals decide. An atom on the right is `bb = mb = v`, so one rule serves it and `x op y`.
 pub fn blk_cmp(op: i32, ba: i64, ma: i64, bb: i64, mb: i64) -> i32 {
@@ -87,8 +83,7 @@ pub fn res_mask_cmp(p: &[u8], nb: usize, w: u8, lo: u64, span: u64, inv: bool, o
     let p = lanes(p, &mut w, nb, scratch);
     crate::by_width!(w, mask_at(p, nb, lo, span, inv, out, &mut []))
 }
-/// coc.rs `coc_mask_cmp_blk`: block `b`'s first `nb` elements of `x op v` into its zeroed words `w64`, the patches
-/// applied. A block whose range the threshold `v` leaves is a window on the residuals: `r - lo <= hi - lo`, inverted for
+/// coc.rs `coc_mask_cmp_blk`: block `b`'s first `nb` elements of `x op v` into its zeroed words `w64`. A block whose range the threshold `v` leaves is a window on the residuals: `r - lo <= hi - lo`, inverted for
 /// `<>`, which is never empty there.
 pub fn mask_blk(c: &Coc, b: usize, nb: usize, op: i32, v: i64, w64: &mut [u64], scratch: &mut [u8]) {
     let m = &c.meta;
@@ -97,7 +92,7 @@ pub fn mask_blk(c: &Coc, b: usize, nb: usize, op: i32, v: i64, w64: &mut [u64], 
         0 => {}
         _ if c.bit_blk(b).is_some_and(|p| { crate::bitblk::mask_cmp(p, nb, op, v, w64); true }) => {}
         _ => {
-            let f = c.frame(b) as i64;
+            let f = m.base[b];
             // a frame above v is the one case the window cannot say: every residual is then above it
             if f > v { if matches!(op, GT | GE | NE) { mask_fill(w64, nb) } } else {
                 let t = (v as u64).wrapping_sub(f as u64);
@@ -110,15 +105,6 @@ pub fn mask_blk(c: &Coc, b: usize, nb: usize, op: i32, v: i64, w64: &mut [u64], 
                     res_mask_cmp(&c.pack[at..at + m.blk() * m.w(b) as usize / 8], nb, m.w(b), lo, hi.wrapping_sub(lo), op == NE,
                                  w64, scratch)
                 }
-            }
-        }
-    }
-    if let Some(e) = c.exc.filter(|e| !e.pos.is_empty()) {
-        for j in e.off[b] as usize..e.off[b + 1] as usize {
-            let p = e.pos[j] as usize;
-            if p < nb {
-                let one = 1u64 << (p & 63);
-                w64[p >> 6] = (w64[p >> 6] & !one) | if cmp1(op, c.exc(j), v) { one } else { 0 };
             }
         }
     }

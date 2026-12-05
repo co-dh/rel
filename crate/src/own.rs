@@ -19,8 +19,7 @@
 //! a persistent object has no finaliser, so nothing can say when the last `ByteArray` into it is gone. That is why a file is
 //! replaced by a temporary and a rename: truncating a mapped path would turn every later read of its pages into SIGBUS.
 use crate::why::Why;
-use crate::coc::{COC_EXC_FRM, Meta};
-use crate::layout::{Tail, exc_ok};
+use crate::coc::Meta;
 use crate::os::{self, File, Map};
 use alloc::{format, string::String, vec, vec::Vec};
 use core::ffi::CStr;
@@ -236,13 +235,13 @@ bytes", k, at, l, off, size));
 /// `why` filled. `p` are the parts, `kind`'s first `nparts(kind)` of them.
 pub fn check(kind: u8, n: u64, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
     if kind == 2 {
-        if !check_coc(kind, n, p, why) { return false }
+        if !check_coc(n, p, why) { return false }
     }
     // the dense kind's `n * width` is checked by `Own.lean`, which alone knows the type's width
     true
 }
-/// `check`'s Frame of Reference and ALP kinds (2 and 3): the metadata part, the pack, the patch list or ALP blob.
-pub fn check_coc(kind: u8, n: u64, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
+/// `check`'s Frame of Reference kind (2): the metadata part and the pack.
+pub fn check_coc(n: u64, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
     let (m, pk) = (p[0], p[1]);
     let nblk = m.len() / 33;
     if m.len() != 33 * nblk + 24 {
@@ -284,23 +283,6 @@ in a pack of {} bytes", b, need, o, plen));
             }
         }
     }
-    let e = meta.res_end();
-    if kind == 2 {
-        if pk.len() > e {
-            let t = &pk[e..];
-            if t.len() < 16 {
-                why.say(format_args!("part 1: a 16-byte patch list header at byte {}, found {} bytes", e, t.len()));
-                return false;
-            }
-            let (nexc, h1) = (u64::from_ne_bytes(t[..8].try_into().unwrap()), u64::from_ne_bytes(t[8..16].try_into().unwrap()));
-            let (frm, esz) = (h1 & COC_EXC_FRM as u64 != 0, h1 & !(COC_EXC_FRM as u64));
-            if !matches!(esz, 1 | 2 | 4 | 8) {
-                why.say(format_args!("part 1: a patch list element width of 1, 2, 4 or 8 bytes, found {}", esz));
-                return false;
-            }
-            return exc_ok(t, blk as usize, nblk, nexc, esz as usize, 1, if frm { Tail::Frames } else { Tail::None }, why);
-        }
-    }
     true
 }
 /// Lean `QAtomicType.code` at the constructor index `t` (Rel/Kernel/Value.lean's order, `scan::qtype_width`'s): the q
@@ -311,8 +293,8 @@ pub fn qtype_of_code(c: u8) -> Option<u8> { (0..=u8::MAX).find(|&t| qtype_code(t
 
 /// `qlean_own_map` at the atom type `t`: what `Enc.WF t n` adds to `check`, in the order of `Own.lean`'s `ownCol`, whose
 /// texts the first three share: a type with a width, its code, kind 2; then the writer's layout (`Coc::std`, which the
-/// Lean body does not model), every value of a `u1` column below 2 (`Column.u1Ok`: a block's base, frame and widest
-/// residual, and each patch), and a null row below `n` in each flagged block (`foRNul`). False with `why` filled.
+/// Lean body does not model), every value of a `u1` column below 2 (`Column.u1Ok`: a block's base and widest
+/// residual), and a null row below `n` in each flagged block (`foRNul`). False with `why` filled.
 pub fn fit(t: u8, h: &OwnHead, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
     let code = qtype_code(t).unwrap_or(0);
     if crate::scan::qtype_width(t).is_none() {
@@ -330,20 +312,14 @@ metadata bytes and a {}-byte pack", n, p[0].len(), p[1].len()));
     let m = c.meta;
     if t == crate::csv::QT_U1 {
         for b in 0..m.mblk {
-            let (base, f, w) = (m.base[b] as u64, c.fdelta.map_or(0, |d| d[b]), m.w(b));
+            let (base, w) = (m.base[b] as u64, m.w(b));
             // a flagged block of base -1 is the writer's `{0, 1, null}`: residuals 0 (the null), 1 and 2, so read per row
-            let nul01 = || m.nul(b) && base.wrapping_add(f as u64) == u64::MAX
+            let nul01 = || m.nul(b) && base == u64::MAX
                 && (b << m.lg..(b + 1) << m.lg).all(|i| (c.get(i) as u64).wrapping_add(1) < 3);
-            if base as u128 + f as u128 + ((1u128 << w.min(64)) - 1) >= 2 && !nul01() {
-                why.say(format_args!("part 0 block {}: a u1 block of values 0 and 1, found base {}, frame {} and residual \
-width {}", b, base, f, w));
+            if base as u128 + ((1u128 << w.min(64)) - 1) >= 2 && !nul01() {
+                why.say(format_args!("part 0 block {}: a u1 block of values 0 and 1, found base {} and residual \
+width {}", b, base, w));
                 return false;
-            }
-            if let Some(e) = c.exc.filter(|e| !e.pos.is_empty()) {
-                if let Some(j) = (e.off[b] as usize..e.off[b + 1] as usize).find(|&j| c.exc(j) as u64 >= 2) {
-                    why.say(format_args!("part 1 block {}: a u1 patch of 0 or 1, found {}", b, c.exc(j) as u64));
-                    return false;
-                }
             }
         }
     }
@@ -510,9 +486,9 @@ mod tests {
             "a Frame of Reference column of 0 elements in the writer's layout (`Coc.foRStd`), found 57 metadata bytes and a 384-byte pack");
         // u1: 0 and 1 at width 1 pass; a 2 widens the block to 2 bits, a lone 5 among zeros to 3
 assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
-        assert_eq!(fit_say(QT_U1, 1, 2, 2, &[0, 2], none), "part 0 block 0: a u1 block of values 0 and 1, found base 0, frame 0 and residual width 2");
+        assert_eq!(fit_say(QT_U1, 1, 2, 2, &[0, 2], none), "part 0 block 0: a u1 block of values 0 and 1, found base 0 and residual width 2");
         let mut z = alloc::vec![0u64; 1024]; z[7] = 5;
-        assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "part 0 block 0: a u1 block of values 0 and 1, found base 0, frame 0 and residual width 3");
+        assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "part 0 block 0: a u1 block of values 0 and 1, found base 0 and residual width 3");
         z[7] = 1;
         assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "");
         // a flagged block of base -1: residuals 0 (the null), 1 and 2 pass, a residual 3 (the value 2) is refused

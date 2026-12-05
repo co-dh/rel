@@ -21,18 +21,10 @@ pub const GE: i32 = 5;
 /// `coc_meta_view` (coc.rs) and `coc_attach` (coc.rs) are `Meta::new` and `Coc::attach`; `coc_blocks`
 /// (coc.rs) is `Coc::blocks`; `coc_res_end`, `coc_grid`, `coc_std` are `Meta::res_end`, `Meta::grid`, `Coc::std`.
 impl<'a> Coc<'a> {
-    /// coc.rs `coc_get`: element `i`, its patch applied. Per element: C keeps its body while a C caller remains.
+    /// coc.rs `coc_get`: element `i`. Per element: C keeps its body while a C caller remains.
     pub fn get(&self, i: usize) -> i64 {
         let (b, j) = (i >> self.meta.lg, i & (self.meta.blk() - 1));
-        if let Some(x) = self.patch(b, j) { return self.exc(x) }
-        self.frame(b).wrapping_add(self.res(b, j)) as i64
-    }
-    /// The patch of row `j` of block `b`, if any: the first at `j`, Lean `foRExc`'s `find?`; in ascending positions it
-    /// is the only one.
-    fn patch(&self, b: usize, j: usize) -> Option<usize> {
-        let e = self.exc.filter(|e| !e.pos.is_empty())?;
-        let r = e.off[b] as usize..e.off[b + 1] as usize;
-        if e.asc { e.pos[r.clone()].binary_search(&(j as u16)).ok().map(|k| r.start + k) } else { r.clone().find(|&x| e.pos[x] as usize == j) }
+        (self.meta.base[b] as u64).wrapping_add(self.res(b, j)) as i64
     }
     /// The residual of row `j` of block `b`, Lean `resAt`.
     fn res(&self, b: usize, j: usize) -> u64 {
@@ -40,10 +32,10 @@ impl<'a> Coc<'a> {
         res_get_in(p, self.meta.w(b), j, p.len())
     }
     /// Lean `foRNul`: row `i` is the null of a nullable column, tested on the encoding and never decoded: its block
-    /// flagged (`Meta::nul`), no patch holding it, its residual 0.
+    /// flagged (`Meta::nul`), its residual 0.
     pub fn is_nul(&self, i: usize) -> bool {
         let (b, j) = (i >> self.meta.lg, i & (self.meta.blk() - 1));
-        self.meta.nul(b) && self.patch(b, j).is_none() && self.res(b, j) == 0
+        self.meta.nul(b) && self.res(b, j) == 0
     }
     /// The null bitmap of rows `0 .. n`, bit `i` (LSB first) row `i`, the form `Sink::write_nul` takes; `None` where no
     /// block is flagged (Lean `hasNul`). Only flagged blocks are read, one width byte each for the rest.
@@ -60,7 +52,7 @@ impl<'a> Coc<'a> {
     /// coc.rs `coc_get_w`: `get` for a column whose every block has residual width `uw` (`one_width`).
     pub fn get_w(&self, uw: u8, i: usize) -> i64 {
         let (base, p) = (self.meta.base[i >> self.meta.lg] as u64, self.pack);
-        if uw == 255 || self.exc.is_some_and(|e| !e.pos.is_empty()) { return self.get(i) }
+        if uw == 255 { return self.get(i) }
         // a lane width through `by_width!`; an odd width is flat too, so the residual is read at `i * uw` bits of the pack
         base.wrapping_add(if uw <= 64 && uw & uw.wrapping_sub(1) == 0 { use crate::ids::lane; crate::by_width!(uw, lane(p, i)) }
             else { res_get_in(p, uw, i, p.len()) }) as i64
@@ -74,7 +66,6 @@ impl<'a> Coc<'a> {
     }
     /// coc.rs `coc_one_width`: the width every block shares, as C answers when they differ.
     pub fn one_width(&self) -> u8 {
-        if self.exc.is_some_and(|e| !e.pos.is_empty()) { return 255 } // a flat read would miss the patch list
         let mut w = (0..self.meta.nblk).map(|b| self.meta.w(b));
         match w.next() { None => 0, Some(w0) if w.all(|x| x == w0) => w0, _ => 255 }
     }
@@ -110,7 +101,7 @@ mod tests {
     #[test] fn std_grid_and_one_width_of_a_constant_column() {
         let (z, base, off, width) = ([0i64], [7i64], [0u64], [0u8]);
         let meta = Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width, n: 3, nblk: 1, mblk: 1 };
-        let c = Coc { meta, pack: &[], exc: None, fdelta: None };
+        let c = Coc { meta, pack: &[] };
         assert_eq!((c.std(3), c.std(1025), c.std(0)), (true, false, false));
         assert_eq!(c.one_width(), 0);
     }
@@ -121,7 +112,7 @@ mod tests {
         let mut pack = [0u8; (1 << crate::DEFAULT_LG) * 6 / 8];
         (pack[0], pack[1]) = (1, 6 << 4); // residuals 1, 0 (bits 6..12), 6 (bits 12..18)
         let meta = Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width, n: 3, nblk: 1, mblk: 1 };
-        let c = Coc { meta, pack: &pack, exc: None, fdelta: None };
+        let c = Coc { meta, pack: &pack };
         assert_eq!((c.meta.w(0), c.meta.nul(0), c.meta.res_end(), c.one_width()), (6, true, pack.len(), 6));
         assert_eq!((c.is_nul(0), c.is_nul(1), c.is_nul(2), c.get(0), c.get(2)), (false, true, false, 100, 105));
         let plain = Coc { meta: Meta { width: &[6u8], ..meta }, ..c };
@@ -154,7 +145,7 @@ mod tests {
             .expect("encode_nul: a write with no size test has an answer");
         let [m, p] = [0, 1].map(|i| o.borrow().field(i).bytes().to_vec());
         let c = crate::coc::view(&m, &p, 3).unwrap_or_else(|e| panic!("encode_nul: {e}"));
-        assert_eq!((c.meta.nul(0), c.meta.w(0), c.exc.map_or(0, |e| e.pos.len())), (true, 1, 0));
+        assert_eq!((c.meta.nul(0), c.meta.w(0)), (true, 1));
         assert_eq!(c.get(1), i64::MAX);
         assert_eq!((c.is_nul(0), c.is_nul(1), c.is_nul(2)), (true, false, true));
     }

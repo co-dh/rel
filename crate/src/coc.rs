@@ -1,10 +1,7 @@
 #![forbid(unsafe_code)]
-//! The read views of coc.rs's `coc`: metadata, patch list, and the whole column.
-use crate::layout::{Tail, exc_layout};
+//! The read views of coc.rs's `coc`: metadata and the whole column.
 use crate::pod::{self, Elt};
 
-/// coc.rs: bit 8 of the patch list's element size, set when the frames follow
-pub const COC_EXC_FRM: usize = 0x100;
 /// Bit 7 of a block's width byte: the block holds nulls in band (Lean `nulAt`). Free because a width is at most 64.
 pub const NUL_FLAG: u8 = 0x80;
 /// The width byte's residual width (Lean `widthAt`).
@@ -19,11 +16,8 @@ pub struct Meta<'a> {
     /// slices are mblk long; nblk <= mblk is what n reaches
     pub n: usize, pub nblk: usize, pub mblk: usize,
 }
-/// nexc = pos.len(); `asc`: every block's positions strictly ascending (`ascending`), so `Coc::get` binary-searches them
 #[derive(Clone, Copy)]
-pub struct Exc<'a> { pub off: &'a [u64], pub pos: &'a [u16], pub raw: &'a [u8], pub esz: usize, pub asc: bool }
-#[derive(Clone, Copy)]
-pub struct Coc<'a> { pub meta: Meta<'a>, pub pack: &'a [u8], pub exc: Option<Exc<'a>>, pub fdelta: Option<&'a [u64]> }
+pub struct Coc<'a> { pub meta: Meta<'a>, pub pack: &'a [u8] }
 
 impl<'a> Meta<'a> {
     /// coc.rs; None = misaligned buffer, or one shorter than `33 * (len / 33) + 24` where C reads past it, or whose `lg` is outside `MIN_LG ..= MAX_LG`
@@ -59,32 +53,14 @@ impl<'a> Meta<'a> {
     pub fn grid(&self, n: usize) -> bool { self.mblk == n.div_ceil(self.blk()) }
 }
 impl<'a> Coc<'a> {
-    /// coc.rs; None where C aborts, or where the pack's tail is misaligned for its sections
+    /// None unless the pack ends where the residuals do.
     pub fn attach(meta: Meta<'a>, pack: &'a [u8]) -> Option<Self> {
-        let e = meta.res_end();
-        let c = Coc { meta, pack, exc: None, fdelta: None };
-        if pack.len() <= e { return Some(c) }
-        let t = &pack[e..];
-        let (nexc, h1) = (u64::from_ne_bytes(t.get(..8)?.try_into().ok()?), u64::from_ne_bytes(t.get(8..16)?.try_into().ok()?));
-        let (esz, frm) = (h1 & !(COC_EXC_FRM as u64), h1 & COC_EXC_FRM as u64);
-        if !matches!(esz, 1 | 2 | 4 | 8) || nexc > t.len() as u64 / 2 { return None }
-        let (nexc, esz, mb) = (nexc as usize, esz as usize, meta.mblk);
-        let l = exc_layout(mb, nexc, esz, if frm != 0 { Tail::Frames } else { Tail::None })?;
-        if l.size != t.len() { return None }
-        let (off, pos) = (pod::cast(&t[l.off..l.off + 8 * (mb + 1)])?, pod::cast(&t[l.pos..l.pos + 2 * nexc])?);
-        let exc = Exc { off, pos, asc: ascending(off, pos),
-                        raw: &t[l.raw..l.raw + nexc * esz], esz };
-        let fdelta = if frm != 0 { Some(pod::cast(&t[l.tail..l.tail + 8 * mb])?) } else { None };
-        Some(Coc { exc: Some(exc), fdelta, ..c })
+        (pack.len() == meta.res_end()).then_some(Coc { meta, pack })
     }
     /// coc.rs
     pub fn std(&self, n: usize) -> bool {
-        let (m, e) = (&self.meta, self.meta.res_end());
-        let pb = self.pack.len();
-        if !m.grid(n) || pb < e || (0..m.mblk).any(|b| m.w(b) > 64) { return false }
-        if pb == e { return true }
-        let (nexc, esz) = self.exc.map_or((0, 0), |x| (x.pos.len(), x.esz));
-        exc_layout(m.mblk, nexc, esz, if self.fdelta.is_some() { Tail::Frames } else { Tail::None }).is_some_and(|l| pb == e + l.size)
+        let m = &self.meta;
+        m.grid(n) && self.pack.len() == m.res_end() && (0..m.mblk).all(|b| m.w(b) <= 64)
     }
     /// coc.rs; off stays absolute into pack
     pub fn blocks(&self, b0: usize, b1: usize) -> Coc<'a> {
@@ -92,31 +68,11 @@ impl<'a> Coc<'a> {
         let n = m.n.saturating_sub(b0 << m.lg).min(k << m.lg);
         let meta = Meta { base: &m.base[b0..b1], maxv: &m.maxv[b0..b1], off: &m.off[b0..b1], bsum: &m.bsum[b0..b1],
                           width: &m.width[b0..b1], n, nblk: k, mblk: k, ..*m };
-        Coc { meta, pack: self.pack, exc: self.exc.map(|e| Exc { off: &e.off[b0..=b1], ..e }),
-              fdelta: self.fdelta.map(|f| &f[b0..b1]) }
+        Coc { meta, pack: self.pack }
     }
-    /// coc.rs
-    pub fn frame(&self, b: usize) -> u64 {
-        (self.meta.base[b] as u64).wrapping_add(self.fdelta.map_or(0, |f| f[b]))
-    }
-    /// coc.rs: exception `j`'s element, sign-extended; one byte zero-extends.
-    pub fn exc(&self, j: usize) -> i64 {
-        let e = self.exc.expect("coc exc: no patch list");
-        let r = &e.raw[j * e.esz..(j + 1) * e.esz];
-        match e.esz {
-            1 => r[0] as i64,
-            2 => i16::from_ne_bytes([r[0], r[1]]) as i64,
-            4 => i32::from_ne_bytes([r[0], r[1], r[2], r[3]]) as i64,
-            _ => i64::from_ne_bytes([r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]]),
-        }
-    }
-    /// coc.rs
-    pub fn blk_nexc(&self, b: usize) -> usize {
-        self.exc.filter(|e| !e.pos.is_empty()).map_or(0, |e| (e.off[b + 1] - e.off[b]) as usize)
-    }
-    /// coc.rs: block `b`'s first `nb` elements into `out`, the patches applied.
+    /// coc.rs: block `b`'s first `nb` elements into `out`.
     pub fn decode_blk<T: Elt>(&self, b: usize, nb: usize, out: &mut [T]) {
-        let (mut w, base, out) = (self.meta.w(b), self.frame(b), &mut out[..nb]);
+        let (mut w, base, out) = (self.meta.w(b), self.meta.base[b] as u64, &mut out[..nb]);
         let at = self.meta.off[b] as usize;
         let p = &self.pack[at..at + self.meta.blk() * w as usize / 8];
         // an odd width decoded in one pass, the lanes never stored
@@ -124,11 +80,6 @@ impl<'a> Coc<'a> {
             let mut lb = crate::pod::Scr::<u64>::new(self.meta.blk());
             let p = lanes(p, &mut w, nb, crate::pod::bytes_mut(&mut lb));
             crate::by_width!(w, load_lanes::<T>(p, base, out))
-        }
-        if let Some(e) = self.exc.filter(|e| !e.pos.is_empty()) {
-            for j in e.off[b] as usize..e.off[b + 1] as usize {
-                if (e.pos[j] as usize) < nb { out[e.pos[j] as usize] = T::wrap(self.exc(j) as u64) }
-            }
         }
     }
 }
@@ -167,13 +118,6 @@ pub fn lanes<'b>(p: &'b [u8], w: &mut u8, nb: usize, buf: &'b mut [u8]) -> &'b [
     buf
 }
 
-/// Whether each block's patch positions `pos[off[b] .. off[b + 1]]` lie in `pos` and strictly ascend, as the writer
-/// lays them. Lean's `foRExc` reads the first match in any order and `Enc.WF` does not state the order, so an order
-/// that fails this is still a column: `Coc::get` scans it.
-pub fn ascending(off: &[u64], pos: &[u16]) -> bool {
-    off.windows(2).all(|r| r[0] <= r[1] && r[1] as usize <= pos.len() && pos[r[0] as usize..r[1] as usize].windows(2).all(|p| p[0] < p[1]))
-}
-
 /// Why a metadata array and a pack are no column.
 pub enum ViewErr { Meta, Pack { pack: usize, end: usize, mblk: usize } }
 impl core::fmt::Display for ViewErr {
@@ -181,7 +125,7 @@ impl core::fmt::Display for ViewErr {
         match self {
             ViewErr::Meta => f.write_str("the metadata array is not a column's 33 * nblk + 24 bytes with 6 <= lg <= 16"),
             // coc.rs `coc_attach`'s text
-            ViewErr::Pack { pack, end, mblk } => write!(f, "a Frame of Reference pack of {pack} bytes whose residuals end at {end} holds no patch list of {mblk} blocks after them"),
+            ViewErr::Pack { pack, end, mblk } => write!(f, "a Frame of Reference pack of {pack} bytes, where the residuals of {mblk} blocks end at {end}"),
         }
     }
 }
@@ -194,15 +138,15 @@ pub fn view<'a>(mv: &'a [u8], pv: &'a [u8], n: usize) -> Result<Coc<'a>, ViewErr
 #[cfg(test)]
 mod tests {
     use crate::BLK;
-    // decode_blk at every width 0..=64 and element type against B8's scalar unpack plus the frame, on a block of
-    // random residuals; the patches are checked against the C decoder in ffi.rs
+    // decode_blk at every width 0..=64 and element type against B8's scalar unpack plus the base, on a block of
+    // random residuals
     fn check<T: crate::pod::Elt + PartialEq + core::fmt::Debug>(mut s: u64) {
         for w in 0..=64u8 {
             let pack: Vec<u8> = (0..BLK * w as usize / 8).map(|_| { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s as u8 }).collect();
             let base = [s as i64]; let (z, off, width) = ([0i64], [0u64], [w]);
             let meta = super::Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width,
                                      n: BLK, nblk: 1, mblk: 1 };
-            let c = super::Coc { meta, pack: &pack, exc: None, fdelta: None };
+            let c = super::Coc { meta, pack: &pack };
             for nb in [1, 7, 63, 64, 1023, 1024] {
                 let mut got = vec![T::wrap(0x5A); nb];
                 c.decode_blk(0, nb, &mut got);

@@ -1,7 +1,6 @@
 //! The `#[repr(C)]` column and encoder structs the block encoder and the pool workers share, and the helpers the
 //! `ffi/*.rs` exports call. No symbol leaves the object from here: the Lean externs are in `ffi/*.rs`.
 use alloc::{format, string::String};
-use core::alloc::Layout;
 use core::ffi::{c_int, c_void};
 use core::ptr::null_mut;
 use core::slice;
@@ -10,8 +9,6 @@ use core::sync::atomic::{AtomicI32, AtomicUsize};
 
 use crate::{c, lean};
 
-
-use crate::layout::Tail;
 
 use crate::DEFAULT_LG;
 
@@ -25,8 +22,6 @@ pub struct CCoc {
     pub base: *mut i64, pub maxv: *mut i64, pub width: *mut u8, pub off: *mut u64, pub bsum: *mut i64,
     pub sumnul: *mut i64, pub sumn: *mut u64, pub pack: *mut u8,
     pub n: usize, pub nblk: usize, pub packbytes: usize, pub mblk: usize,
-    pub exc_off: *const u64, pub exc_pos: *const u16, pub exc_raw: *const u8, pub fdelta: *mut u64,
-    pub nexc: usize, pub exc_esz: usize,
 }
 impl CCoc {
     /// The block size exponent, read from the metadata trailer the `sumnul` slot points into (two words on). A view with no
@@ -45,7 +40,7 @@ pub struct CPass {
     pub op: u8, pub cls: u8, pub shape: u8,
 }
 
-pub const _: () = assert!(size_of::<CCoc>() == 144);
+pub const _: () = assert!(size_of::<CCoc>() == 96);
 pub const _: () = assert!(size_of::<CPass>() == 72);
 
 
@@ -82,66 +77,50 @@ pub struct CEnc {
     pub src: *const CSrc, pub n: usize, pub width: usize,
     pub blk: Option<unsafe extern "C" fn(*mut c_void, usize, *const c_void, usize)>,
     pub c: CCoc, pub meta: *mut c_void, pub pack: *mut c_void,
-    pub exc_off: *mut u64, pub exc_heap: *mut u64, pub frm_heap: *mut u64, pub exc_pos: *mut u16,
-    pub exc_raw: *mut u8, pub out: *mut u8, pub planned: c_int, pub frm: c_int,
-    pub at: usize, pub nexc: usize, pub tail: usize, pub below: usize, pub lb: usize, pub over: c_int,
+    pub out: *mut u8, pub planned: c_int, pub below: usize, pub lb: usize, pub over: c_int,
 }
 impl CEnc {
-    /// Block `b`'s meta-pass view: the slots `coc_enc_open` set up (`c`'s four arrays, `frm_heap` as `c.fdelta`, `exc_off`,
-    /// the one a column does not keep is null).
+    /// Block `b`'s meta-pass view: its slots of `c`'s four arrays, which `coc_enc_open` set up.
     /// Safety: `self` is an open encoder, `b < c.mblk`, no other view of `b` alive.
     pub unsafe fn meta_blk<'a>(&mut self, b: usize) -> EncMeta<'a> {
         let c = &self.c;
-        unsafe { EncMeta { b, base: &mut *c.base.add(b), maxv: &mut *c.maxv.add(b), width: &mut *c.width.add(b), bsum: &mut *c.bsum.add(b),
-                           frm: if c.fdelta.is_null() { None } else { Some(&mut *c.fdelta.add(b)) }, nexc: &mut *self.exc_off.add(b + 1),
-                           } }
+        unsafe { EncMeta { b, base: &mut *c.base.add(b), maxv: &mut *c.maxv.add(b), width: &mut *c.width.add(b), bsum: &mut *c.bsum.add(b) } }
     }
-    /// Block `b`'s pack view after its meta step (`exc_off[b + 1]` still the block's count), its residuals at `res`, its `ne`
-    /// patches at `pos` and `raw`: the `nb` elements' `ceil(nb * width / 8)` residual bytes, or with `whole` the full
-    /// `blk * width / 8` (`move_pack` copies a whole block). Safety: as `meta_blk`, the three regions large enough.
-    unsafe fn pack_at<'a>(&self, b: usize, nb: usize, whole: bool, res: *mut u8, pos: *mut u16, raw: *mut u8, ne: usize) -> EncPack<'a> {
+    /// Block `b`'s pack view after its meta step, its residuals at `res`: the `nb` elements' `ceil(nb * width / 8)` residual
+    /// bytes, or with `whole` the full `blk * width / 8` (`move_pack` copies a whole block). Safety: as `meta_blk`, `res`
+    /// large enough.
+    unsafe fn pack_at<'a>(&self, b: usize, nb: usize, whole: bool, res: *mut u8) -> EncPack<'a> {
         let c = &self.c;
         unsafe {
             let (base, w) = (*c.base.add(b), *c.width.add(b));
-            EncPack { nb, frame: (base as u64).wrapping_add(if c.fdelta.is_null() { 0 } else { *c.fdelta.add(b) }), width: w,
-                      res: sl_mut(res, (if whole { 1usize << c.lg() } else { nb } * w as usize).div_ceil(8)),
-                      pos: sl_mut(pos, ne), raw: sl_mut(raw, ne * self.width) }
+            EncPack { nb, base, width: w, res: sl_mut(res, (if whole { 1usize << c.lg() } else { nb } * w as usize).div_ceil(8)) }
         }
     }
     /// Block `b` packed in the meta pass, into `st`: its full residual room (`Meta::offsets`' share, zeroed, as
-    /// `coc_enc_layout` zeroes a short last block's) and its patches.
-    /// The answer is the `pack` of `move_blk` and `Scatter::write`, which reads the block's width and patch count when it is
-    /// called, so it is called after block `b`'s meta step.
+    /// `coc_enc_layout` zeroes a short last block's).
+    /// The answer is the `pack` of `move_blk` and `Scatter::write`, which reads the block's width when it is called, so it
+    /// is called after block `b`'s meta step.
     /// `None` where the allocator has not got the block's room: the error is left in `st.err` and the block writes nothing.
     unsafe fn stage<'a>(&'a self, b: usize, nb: usize, st: &'a mut Staged) -> impl FnOnce(bool) -> Option<EncPack<'a>> + 'a {
         move |whole| unsafe {
-            let (w, ne) = (*self.c.width.add(b) & crate::coc::WIDTH_MASK, *self.exc_off.add(b + 1) as usize);
-            let mk = || Ok(Staged { res: crate::pod::vec_of("Sink", "a staged block's residuals", (1usize << self.c.lg()) * w as usize / 8, 0)?,
-                                    pos: crate::pod::vec_of("Sink", "a staged block's patch positions", ne, 0)?,
-                                    raw: crate::pod::vec_of("Sink", "a staged block's patch elements", (ne * self.width).div_ceil(8), 0)?, err: None });
-            *st = mk().unwrap_or_else(|e| Staged { err: Some(e), ..Staged::default() });
+            let w = *self.c.width.add(b) & crate::coc::WIDTH_MASK;
+            *st = match crate::pod::vec_of("Sink", "a staged block's residuals", (1usize << self.c.lg()) * w as usize / 8, 0) {
+                Ok(res) => Staged { res, err: None },
+                Err(e) => Staged { err: Some(e), ..Staged::default() },
+            };
             if st.err.is_some() { return None }
-            Some(self.pack_at(b, nb, whole, st.res.as_mut_ptr(), st.pos.as_mut_ptr(), st.raw.as_mut_ptr().cast(), ne))
+            Some(self.pack_at(b, nb, whole, st.res.as_mut_ptr()))
         }
     }
     /// A `Staged` block copied to where `coc_enc_layout` put block `b`. Safety: after `coc_enc_layout`, `st` block `b`'s.
     unsafe fn place(&mut self, b: usize, st: &Staged) {
-        unsafe {
-            let at = *self.exc_off.add(b) as usize;
-            sl_mut(self.c.pack.add(*self.c.off.add(b) as usize), st.res.len()).copy_from_slice(&st.res);
-            if !st.pos.is_empty() {
-                sl_mut(self.exc_pos.add(at), st.pos.len()).copy_from_slice(&st.pos);
-                let raw = &crate::pod::bytes(&st.raw)[..st.pos.len() * self.width];
-                sl_mut(self.exc_raw.add(at * self.width), raw.len()).copy_from_slice(raw);
-            }
-        }
+        unsafe { sl_mut(self.c.pack.add(*self.c.off.add(b) as usize), st.res.len()).copy_from_slice(&st.res) }
     }
 }
-/// A block a `Sink`'s meta pass packed, kept until the layout says where it goes, so its producer runs once: its residuals
-/// and its patch positions and raw elements (in words, so a float patch list is aligned for its floats).
+/// A block a `Sink`'s meta pass packed, kept until the layout says where it goes, so its producer runs once: its residuals.
 #[derive(Default)]
-/// `err`: the allocation the block's step could not make, which fails the pass.
-pub struct Staged { res: alloc::vec::Vec<u8>, pos: alloc::vec::Vec<u16>, raw: alloc::vec::Vec<u64>, err: Option<String> }
+/// `err`: the allocation the block's step could not make, or the row it refused (`Sink::no_min`), which fails the pass.
+pub struct Staged { res: alloc::vec::Vec<u8>, err: Option<String> }
 /// A symbol: its bytes and length.
 #[repr(C)]
 pub struct CSym { pub p: *const u8, pub len: usize }
@@ -151,7 +130,7 @@ pub struct CStage {
     pub f: Option<unsafe extern "C" fn(usize, usize, *const CPass)>, pub p: CPass, pub asrc: u8, pub bsrc: u8, pub osrc: u8,
     pub abits: u16, pub bbits: u16, pub obits: u16, pub bytewise: u8,
 }
-pub const _: () = assert!(size_of::<CSrc>() == 40 && size_of::<CEnc>() == 296);
+pub const _: () = assert!(size_of::<CSrc>() == 40 && size_of::<CEnc>() == 184);
 pub const _: () = assert!(size_of::<CSym>() == 16 && size_of::<CStage>() == 96);
 impl CPass {
 }
@@ -174,15 +153,6 @@ impl CCoc {
 // itself (`each`). Allocation of the scratch is fallible: the error names the bytes, and reaches Lean as `Except.error`
 // (or stops the run, at an export whose Lean type has no error).
 
-/// coc.rs `coc_alloc`: 64-byte aligned, never size 0; the error where the allocator has not got the bytes for `what`.
-pub unsafe fn coc_alloc(what: &str, bytes: usize) -> Result<*mut u8, String> {
-    let no = || format!("coc_alloc: cannot allocate {bytes} bytes for {what}");
-    let want = bytes.checked_next_multiple_of(64).ok_or_else(no)?.max(64);
-    let p = unsafe { alloc::alloc::alloc(Layout::from_size_align(want, 64).map_err(|_| no())?) };
-    if p.is_null() { Err(no()) } else { Ok(p) }
-}
-/// Frees what `coc_alloc` or C's `aligned_alloc` gave (the allocator's `dealloc` is `free`, whatever the layout says).
-pub unsafe fn coc_free(p: *mut u8) { if !p.is_null() { unsafe { alloc::alloc::dealloc(p, Layout::from_size_align_unchecked(64, 64)) } } }
 /// coc.rs `coc_meta_view`: the five sections and the trailer over `metabytes` bytes at `m`, the count cut to what they hold.
 pub unsafe fn meta_view(m: *mut u8, metabytes: usize, n: usize) -> CCoc {
     let nblk = metabytes / 33;
@@ -192,12 +162,11 @@ pub unsafe fn meta_view(m: *mut u8, metabytes: usize, n: usize) -> CCoc {
         let (lg, n) = (lg as u32, n.min(nblk << lg));
         CCoc { base: m.cast(), maxv: m.add(8 * nblk).cast(), off: m.add(16 * nblk).cast(), bsum: m.add(24 * nblk).cast(),
                sumnul: m.add(32 * nblk).cast(), sumn: m.add(32 * nblk + 8).cast(), width: m.add(32 * nblk + 24), pack: null_mut(),
-               n, nblk: n.div_ceil(1 << lg), packbytes: 0, mblk: nblk, exc_off: core::ptr::null(), exc_pos: core::ptr::null(),
-               exc_raw: core::ptr::null(), fdelta: null_mut(), nexc: 0, exc_esz: 0 }
+               n, nblk: n.div_ceil(1 << lg), packbytes: 0, mblk: nblk }
     }
 }
 
-/// coc.rs `coc_enc_open`: the metadata sarray and the heap copies the meta pass fills.
+/// coc.rs `coc_enc_open`: the metadata sarray the meta pass fills.
 /// A failure leaves the encoder for `enc_free`, which frees every non-null part.
 pub unsafe fn qrs_coc_enc_open(s: *mut CEnc, n: usize, width: usize) -> Result<(), String> {
     unsafe {
@@ -205,83 +174,48 @@ pub unsafe fn qrs_coc_enc_open(s: *mut CEnc, n: usize, width: usize) -> Result<(
         core::ptr::write_bytes(s, 0, 1);
         (*s).n = n;
         (*s).width = width;
-        // the fallible Rust allocations first: a size the allocator refuses is an `Err` before the Lean allocation, which aborts
-        (*s).frm_heap = coc_alloc("the encoder's frame deltas", nblk * 8)?.cast();
-        (*s).exc_heap = coc_alloc("the encoder's patch offsets", (nblk + 1) * 8)?.cast();
+        // a size the allocator refuses is an `Err` here, since the Lean allocation aborts; `black_box` keeps the unused
+        // block from being optimised away with its success assumed
+        core::hint::black_box(crate::pod::try_uninit::<u8>("Sink", "the encoder's block metadata", msz)?);
         let meta = lean::alloc_sarray(1, msz, msz);
         // the trailer's block size, which every reader of this metadata (the encoder's own view first) takes its grid from
         lean::sarray_cptr(meta).add(32 * nblk + 16).cast::<u64>().write(DEFAULT_LG as u64);
         (*s).meta = meta.cast();
         (*s).c = meta_view(lean::sarray_cptr(meta), msz, n);
-        (*s).c.fdelta = (*s).frm_heap;
-        (*s).exc_off = (*s).exc_heap;
         Ok(())
     }
 }
-/// coc.rs `coc_enc_plan`: between the two passes, the offsets, the exception prefix sums and the tail's size; answers the
-/// encoded column's whole size. Once per encoder.
+/// coc.rs `coc_enc_plan`: between the two passes, the offsets; answers the encoded column's whole size. Once per encoder.
 pub unsafe extern "C" fn qrs_coc_enc_plan(s: *mut CEnc) -> usize {
     unsafe {
-        let (nblk, width) = ((*s).c.nblk, (*s).width);
+        let nblk = (*s).c.nblk;
         if (*s).planned == 0 {
             (*s).planned = 1;
-            let at = crate::coc::Meta::offsets((*s).c.lg(), sl((*s).c.width, nblk), nblk, sl_mut((*s).c.off, nblk));
-            (*s).c.packbytes = at as usize;
-            (*s).at = at as usize;
-            (*s).nexc = enc::exc_offsets(sl_mut((*s).exc_off, nblk + 1), nblk);
-            (*s).frm = sl((*s).frm_heap, nblk).iter().any(|&f| f != 0) as c_int;
-            // Frame of Reference's patch list is the pack's tail: `tail` is what follows the residuals
-            (*s).tail = enc::tail_bytes((*s).nexc, (*s).frm != 0, width, nblk);
+            (*s).c.packbytes = crate::coc::Meta::offsets((*s).c.lg(), sl((*s).c.width, nblk), nblk, sl_mut((*s).c.off, nblk)) as usize;
         }
-        lean::sarray_size((*s).meta.cast()) + (*s).at + (*s).tail
+        lean::sarray_size((*s).meta.cast()) + (*s).c.packbytes
     }
 }
-/// coc.rs `coc_enc_layout`: the trailer, then the pack with the patch list as its tail, the heap copies moved in.
+/// coc.rs `coc_enc_layout`: the trailer, then the pack.
 pub unsafe extern "C" fn qrs_coc_enc_layout(s: *mut CEnc) {
-    use crate::layout::exc_layout;
     unsafe {
         let (nblk, n, width) = ((*s).c.nblk, (*s).n, (*s).width);
         // the trailer is the column's, so it is written here and not inside a block slice
         *(*s).c.sumnul = enc::coc_sumnul(width);
         *(*s).c.sumn = n as u64;
         qrs_coc_enc_plan(s);
-        let (at, nexc) = ((*s).at, (*s).nexc);
-        let put = |t: *mut u8, tail: usize, w: u64| enc::exc_header(sl_mut(t, tail), nexc, w);
-        // Frame of Reference's patch list is the pack's tail, and there is none without an exception
-        let frm = (*s).frm != 0;
-        let l = if nexc != 0 { exc_layout(nblk, nexc, width, if frm { Tail::Frames } else { Tail::None }) } else { None };
-        let tail = l.as_ref().map_or(0, |l| l.size);
-        let pack = lean::alloc_sarray(1, at + tail, at + tail);
+        let at = (*s).c.packbytes;
+        let pack = lean::alloc_sarray(1, at, at);
         (*s).pack = pack.cast();
         (*s).c.pack = lean::sarray_cptr(pack);
-        (*s).c.packbytes = at + tail;
         // a short last block reserves a full block's room and packs only `n % blk` residuals into it; the rest is written
         // here, so equal columns are equal bytes
         if n % (1 << (*s).c.lg()) != 0 { core::ptr::write_bytes((*s).c.pack.add(*(*s).c.off.add(nblk - 1) as usize), 0, at - *(*s).c.off.add(nblk - 1) as usize) }
-        let o_frm = l.as_ref().map_or(0, |l| l.tail);
-        if let Some(l) = l {
-            let t = (*s).c.pack.add(at);
-            put(t, tail, width as u64 | if frm { 0x100 } else { 0 }); // COC_EXC_FRM
-            core::ptr::copy_nonoverlapping((*s).exc_off.cast::<u8>(), t.add(l.off), (nblk + 1) * 8);
-            if frm { core::ptr::copy_nonoverlapping((*s).frm_heap.cast::<u8>(), t.add(o_frm), nblk * 8) }
-            coc_free((*s).exc_heap.cast());
-            (*s).exc_heap = null_mut();
-            (*s).exc_off = t.add(l.off).cast();
-            (*s).exc_pos = t.add(l.pos).cast();
-            (*s).exc_raw = t.add(l.raw);
-        }
-        // a frame above the minimum leaves an element under it, which is an exception, so a column with no patch list has
-        // every frame at base and the null `fdelta` says so
-        coc_free((*s).frm_heap.cast());
-        (*s).frm_heap = null_mut();
-        (*s).c.fdelta = if frm { (*s).c.pack.add(at + o_frm).cast() } else { null_mut() };
     }
 }
-/// Whatever a failed pass leaves: the heap copies and every part allocated so far.
+/// Whatever a failed pass leaves: every part allocated so far.
 pub unsafe fn enc_free(s: *mut CEnc) {
     unsafe {
-        coc_free((*s).exc_heap.cast());
-        coc_free((*s).frm_heap.cast());
         if !(*s).meta.is_null() { lean::dec((*s).meta.cast()) }
         if !(*s).pack.is_null() { lean::dec((*s).pack.cast()) }
     }
@@ -289,31 +223,31 @@ pub unsafe fn enc_free(s: *mut CEnc) {
 
 /// The writer of one answer column (coc plan §3): its grid and the encoder state its passes fill. Dropped
 /// unfinished (a size test failed), it frees what it allocated.
-pub struct Sink { pub e: CEnc, g: Grid, enc: bool, fail: AtomicUsize }
+pub struct Sink { pub e: CEnc, g: Grid, enc: bool, no_min: Option<&'static str>, fail: AtomicUsize }
 /// A pass's step: block `b` (elements `lo .. lo + nb`) of the sink `e`, with the worker's block buffer (`16 << lg` bytes).
 pub type Step<'a> = &'a (dyn Fn(*mut CEnc, usize, usize, usize, &mut [u8]) + Sync);
 /// `fail`: the most bytes a worker's buffer asked for and did not get (0: none).
 struct Pass<'a> { step: Step<'a>, g: Grid, sized: bool, fail: &'a AtomicUsize }
 /// coc.rs `src_run`: the blocks `[b0, b1)` through the step; a worker writes only what its block owns (its metadata
-/// entries, its bytes at off[b], its exceptions at exc_off[b]), so any pass may be split.
+/// entries, its bytes at off[b]), so any pass may be split.
 unsafe extern "C" fn sink_run(b0: usize, b1: usize, p: *const CPass) {
     use core::sync::atomic::Ordering::SeqCst;
     unsafe {
         let (s, job) = ((*p).o.cast::<CEnc>(), &*(*p).a.cast::<Pass>());
-        let (width, lg) = ((*s).width, job.g.lg);
+        let lg = job.g.lg;
         let Ok(mut buf) = crate::pod::try_uninit::<i64>("Sink", "a worker's block buffer", 2 << lg) else {
             job.fail.fetch_max(16 << lg, SeqCst);
             return;
         };
         let (lb, over) = (AtomicUsize::from_ptr(&raw mut (*s).lb), AtomicI32::from_ptr(&raw mut (*s).over));
-        // the meta pass under a size test stops once the blocks it has sized already reach it: each block's residuals and its
-        // exceptions' bytes are a part of the total `qrs_coc_enc_plan` would answer, so their sum is a lower bound
+        // the meta pass under a size test stops once the blocks it has sized already reach it: each block's residuals are a
+        // part of the total `qrs_coc_enc_plan` would answer, so their sum is a lower bound
         let mut mine = 0usize;
         for b in b0..b1 {
             let (lo, nb) = job.g.span(b);
             (job.step)(s, b, lo, nb, crate::pod::bytes_mut(&mut buf));
             if !job.sized { continue }
-            mine += enc::block_bytes(lg, *(*s).c.width.add(b) & crate::coc::WIDTH_MASK, *(*s).exc_off.add(b + 1), width);
+            mine += (1usize << lg) * (*(*s).c.width.add(b) & crate::coc::WIDTH_MASK) as usize / 8;
             if (b - b0) % 16 == 15 {
                 if lb.fetch_add(mine, SeqCst) + mine >= (*s).below { over.store(1, SeqCst) }
                 mine = 0;
@@ -327,7 +261,7 @@ impl Drop for Sink { fn drop(&mut self) { unsafe { enc_free(&mut self.e) } } }
 impl Sink {
     /// `n` elements of `width` bytes: coc.rs `coc_enc_open`.
     pub fn new(n: usize, width: usize) -> Result<Sink, String> {
-        let mut s = Sink { e: unsafe { core::mem::zeroed() }, g: Grid { n, lg: DEFAULT_LG }, enc: false, fail: AtomicUsize::new(0) };
+        let mut s = Sink { e: unsafe { core::mem::zeroed() }, g: Grid { n, lg: DEFAULT_LG }, enc: false, no_min: None, fail: AtomicUsize::new(0) };
         unsafe { qrs_coc_enc_open(&mut s.e, n, width)? }
         Ok(s)
     }
@@ -346,11 +280,15 @@ impl Sink {
     pub fn write_nul<P: Producer + ?Sized>(mut self, p: &P, shrinks: bool, nul: &[u8]) -> Result<Option<lean::O>, String> {
         let (w, n) = (self.e.width, self.g.n);
         let below = if shrinks { n * w } else { usize::MAX };
-        // what the residuals and exceptions may come to before the size test is already failed, the metadata being fixed
+        // what the residuals may come to before the size test is already failed, the metadata being fixed
         let msz = unsafe { lean::sarray_size(self.e.meta.cast()) };
         if below != usize::MAX { if below <= msz { return Ok(None) } self.e.below = below - msz }
+        let no_min = self.no_min;
+        // the size test stops the pass early, which would leave a block unchecked and answer `None`
+        assert!(!shrinks || no_min.is_none(), "qlean Sink: a no_min write ({no_min:?}) with a size test");
         if self.staged(crate::QLEAN_COST_ARITH, below, &|s, b, lo, nb, buf, st| unsafe {
-            enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo)
+            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, &mut *st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo, no_min.is_some());
+            if let (Some(i), Some(what)) = (bad, no_min) { st.err = Some(format!("{what}: row {i} holds the word 2^63, which a nullable column reads as null")) }
         })?.is_none() { return Ok(None) }
         Ok(Some(self.finish()))
     }
@@ -359,8 +297,8 @@ impl Sink {
         crate::pod::collect_of("Sink", "the staging table", self.g.nblk(), (0..self.g.nblk()).map(|_| Staged::default()))
     }
     /// The one pass of an encoded form: `step` writes block `b`'s metadata and packs it into the `Staged` it is handed, then
-    /// `lay`. A block's pack goes at the prefix sum of every earlier block's widths and patch counts, known only after every
-    /// meta step, so staging it while its elements are at hand is what spares a second pass computing them again.
+    /// `lay`. A block's pack goes at the prefix sum of every earlier block's widths, known only after every meta step, so
+    /// staging it while its elements are at hand is what spares a second pass computing them again.
     pub fn staged(&mut self, cost: u32, below: usize, step: &(dyn Fn(*mut CEnc, usize, usize, usize, &mut [u8], &mut Staged) + Sync)) -> Result<Option<()>, String> {
         let mut st = self.staging()?;
         let sp = st.as_mut_ptr() as usize;
@@ -397,23 +335,24 @@ impl Sink {
             let pc = res.iter().map(|x| x.count_ones() as usize).sum::<usize>();
             let mixed = pc != 0 && pc != nb;
             let m = unsafe { (*s).meta_blk(b) };
-            (*m.base, *m.maxv, *m.bsum, *m.width, *m.nexc) = ((pc == nb) as i64, (pc != 0) as i64, pc as i64, mixed as u8, 0);
-            if let Some(fr) = m.frm { *fr = 0 }
+            (*m.base, *m.maxv, *m.bsum, *m.width) = ((pc == nb) as i64, (pc != 0) as i64, pc as i64, mixed as u8);
             *st = Staged { res: if mixed { res } else { alloc::vec::Vec::new() }, ..Staged::default() };
         })?.expect("qlean Sink::bools: a write with no size test has an answer");
         Ok(self.finish())
     }
     /// The finished parts as the form's Lean answer, handed over: the writer's scratch freed, nothing left for `drop`.
     fn finish(mut self) -> lean::O {
-        let e = &mut self.e;
-        unsafe { coc_free(e.exc_heap.cast()) };
-        let [m, b] = [&mut e.meta, &mut e.pack].map(|p| core::mem::replace(p, null_mut()));
-        e.exc_heap = null_mut();
+        // the parts are taken out, so `drop` frees nothing
+        let [m, b] = [&mut self.e.meta, &mut self.e.pack].map(|p| core::mem::replace(p, null_mut()));
         let o = |p: *mut c_void| unsafe { lean::O::from_raw(p.cast()) };
         lean::ctor(if self.enc { crate::blocks::tag::FOR as u8 } else { 0 }, [o(m), o(b)], &[])
     }
     /// The sink answering the `Enc` object rather than its `(meta, pack)` parts.
     pub fn enc(mut self) -> Sink { self.enc = true; self }
+    /// A nullable answer: `write_nul` is `Err`, naming `what` and the first row, where a row not null holds `i64::MIN`,
+    /// which the column would read as null. Not with a size test.
+    #[allow(dead_code)] // F2a's `kscan` is its first caller
+    pub fn no_min(mut self, what: &'static str) -> Sink { self.no_min = Some(what); self }
 }
 
 
@@ -422,6 +361,7 @@ impl Sink {
 mod sink_tests {
     use super::Sink;
     use crate::blocks::Blocks;
+    use crate::enc::Producer;
     use crate::lean::{self, Object};
     use crate::{coc, pod};
     // the Lean runtime's allocation entries, which `cargo test` does not link: `malloc`, and nothing is freed
@@ -453,10 +393,68 @@ mod sink_tests {
             assert_eq!(pair(&Sink::new(n, 8).expect("test: Sink allocation").answer(&Blocks::from(c)).expect("test: Sink allocation")), [m.clone(), p.clone()], "transcode, n {n}");
         }
     }
-    // an encoder whose frame deltas the allocator cannot give is `Err` naming the bytes, and the process lives on
+    // an encoder whose metadata the allocator cannot give is `Err` naming the bytes, and the process lives on
     #[test] fn new_at_a_refused_size_is_err() {
         let e = Sink::new(usize::MAX / 64, 8).err().expect("sink_tests: a size no allocator has must be refused");
         assert!(e.contains("bytes for the encoder's"), "{e}");
+    }
+    /// A `no_min("kscan")` write of `p`'s `n` rows: its parts, or its refusal.
+    fn checked(n: usize, p: &(impl Producer + ?Sized), nul: &[u8]) -> Result<[alloc::vec::Vec<u8>; 2], alloc::string::String> {
+        Sink::new(n, 8).expect("test: Sink allocation").no_min("kscan").answer_nul(p, nul).map(|o| pair(&o))
+    }
+    fn unchecked(n: usize, p: &(impl Producer + ?Sized), nul: &[u8]) -> lean::O { Sink::new(n, 8).expect("test: Sink allocation").answer_nul(p, nul).expect("test: Sink allocation") }
+    fn refused(row: usize) -> alloc::string::String { alloc::format!("kscan: row {row} holds the word 2^63, which a nullable column reads as null") }
+    // a computed block, flagged or not: the first row not null holding `i64::MIN`, of the lowest bad block
+    #[test] fn no_min_refuses_a_computed_block() {
+        let one = |x: &[i64], nul: &[u8]| checked(x.len(), &Blocks::dense(pod::bytes(x), 8), nul);
+        assert_eq!(one(&[0, i64::MIN], &[0b01]), Err(refused(1)));
+        assert_eq!(one(&[i64::MIN], &[]), Err(refused(0)));
+        // two bad blocks, the lower one unflagged and the higher one flagged, then the other way round
+        let blk = 1usize << crate::DEFAULT_LG;
+        let mut x = col(3 * blk);
+        (x[blk + 7], x[2 * blk + 3]) = (i64::MIN, i64::MIN);
+        for flagged in [2 * blk, blk] {
+            let mut nul = alloc::vec![0u8; 3 * blk / 8];
+            nul[flagged >> 3] |= 1;
+            assert_eq!(one(&x, &nul), Err(refused(blk + 7)), "null at {flagged}");
+        }
+    }
+    // `i64::MIN` under a null bit is the null's own word: the checked write answers the unchecked one's bytes
+    #[test] fn no_min_writes_the_unchecked_bytes() {
+        let mut x = col(2500);
+        (x[3], x[2000]) = (i64::MIN, i64::MIN);
+        let mut nul = [0u8; 313];
+        (nul[0], nul[250]) = (1 << 3, 1);
+        let p = Blocks::dense(pod::bytes(&x), 8);
+        assert_eq!(checked(x.len(), &p, &nul), Ok(pair(&unchecked(x.len(), &p, &nul))));
+        // a narrow type's least value is not the word
+        let y = [i16::MIN; 5];
+        let p = Blocks::dense(pod::bytes(&y), 2);
+        let o = Sink::new(5, 2).expect("test: Sink allocation").no_min("kscan").answer(&p).expect("a narrow column holds no 2^63");
+        assert_eq!(pair(&o), pair(&Sink::new(5, 2).expect("test: Sink allocation").answer(&p).expect("test: Sink allocation")));
+    }
+    // a block known constant from metadata, and a block moved from a column already holding the word
+    #[test] fn no_min_refuses_a_constant_or_moved_block() {
+        let blk = 1usize << crate::DEFAULT_LG;
+        struct Konst(i64);
+        impl Producer for Konst {
+            fn block<'s>(&'s self, _: usize, _: usize, _: usize, _: usize, _: &'s mut [u8]) -> &'s [u8] { unreachable!("a constant block is not computed") }
+            fn konst(&self, b: usize) -> Option<i64> { Some(if b == 1 { self.0 } else { 0 }) }
+        }
+        assert_eq!(checked(2 * blk, &Konst(i64::MIN), &[]), Err(refused(blk)));
+        assert_eq!(checked(2 * blk, &Konst(5), &[]), Ok(pair(&unchecked(2 * blk, &Konst(5), &[]))));
+        let mut x = col(2 * blk);
+        x[blk + 9] = i64::MIN;
+        let [m, p] = pair(&unchecked(x.len(), &Blocks::dense(pod::bytes(&x), 8), &[]));
+        let c = coc::view(&m, &p, x.len()).unwrap_or_else(|e| panic!("sink_tests: the sink's own column does not view: {e}"));
+        let take = |b: usize| Some((c, b));
+        let fill = |o: &mut [i64], lo: usize| o.copy_from_slice(&x[lo..lo + o.len()]);
+        assert_eq!(checked(x.len(), &crate::enc::Moving { f: fill, t: &take }, &[]), Err(refused(blk + 9)));
+        let clean = |b: usize| (b == 0).then_some((c, b));
+        let y = col(2 * blk);
+        let fill = |o: &mut [i64], lo: usize| o.copy_from_slice(&y[lo..lo + o.len()]);
+        let mv = crate::enc::Moving { f: fill, t: &clean };
+        assert_eq!(checked(y.len(), &mv, &[]), Ok(pair(&unchecked(y.len(), &mv, &[]))));
     }
     // the size test answers exactly where the full encoding is not below the dense bytes
     #[test] fn shrinks() {
