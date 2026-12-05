@@ -50,7 +50,7 @@ f = 99, w = 3, 带标志    r = 001  000  110    null = 0
   [null 码], [带标志的块里残差 `0` 是 null], [判 null 是 `r == 0`，不含 `w`],
   [块基], [带标志的块恒取 `f = min − 1`（`min` 是非 null 值的最小者）；值的残差 `r = v − f ≥ 1`],
     [解码是 `v = f + r`，与无 null 的块同一条。例：`min = 100` → `f = 99`，`105` 存 `110`],
-  [`Int64.minValue`], [可空的 `i64` / `datetime` 列里，非 null 的 `Int64.minValue` 读作 null；假定这样的值不出现],
+  [`Int64.minValue`], [可空列不含非 null 的字 `2^63`（即 `Int64.minValue`，`Enc.NoMin`）：写出端（`wordsOpt`、`kscan` 的 `noMin`、CSV 读入）遇到它返回错误],
     [块基只有 `min − 1` 一条规则，写出端不需要知道列的类型最小值],
   [宽度], [`w = widthFor(max − f)`],
     [带标志的块即 `widthFor(max − min + 1)`。例：值 `100..163` 加 null：`f = 99`，`r = 1..64`，`w = 7`],

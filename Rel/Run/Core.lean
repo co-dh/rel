@@ -98,7 +98,7 @@ def _root_.Rel.Enc.nulMask (n : USize) (e : Enc) : Except String (Arr .u1 n) :=
   | .error s => .error s
 
 /-- A nullable column of `n` elements of `t`: the side `1+t` (`Obj.opt (.atom t)`) as ONE column (design card
-    "1+atom", decision K), `Arr t n` without its no-null clause. A null row holds its block's top residual
+    "1+atom", decision K), `Arr t n` without its no-null clause. A null row is residual 0 in a flagged block
     (`Column.foRNul`), so a kernel moves and tests it on the encoding. `Enc.NoMin` is beside `Enc.WF`, not in it:
     `Arr` shares `Enc.WF` and may hold `Int64.minValue`. -/
 abbrev Opt (t : QAtomicType) (n : USize) := {e : Enc // Enc.WF t n e ∧ Enc.NoMin n e}
@@ -123,7 +123,7 @@ def filler : (t : QAtomicType) → Option (El t)
   | .general => some ()
   | _ => none
 
-/-- Whether row `i` is the null: tested on the block (`Column.foRNul`: flagged, unpatched, top residual), never
+/-- Whether row `i` is the null: tested on the block (`Column.foRNul`: flagged, residual 0), never
     decoded. Only a `foR` payload holds one. -/
 noncomputable def isNul (x : Opt t n) (i : Nat) : Bool := match x.enc with
   | .foR md pk => Column.foRNul md pk #[] i
@@ -443,8 +443,7 @@ def Arr.ofFn (t : QAtomicType) (n : USize) (f : Fin n.toNat → UInt64) (hu : t 
 theorem toInt64_inj {x y : UInt64} (h : x.toInt64 = y.toInt64) : x = y := by
   simpa using congrArg Int64.toUInt64 h
 
-/-- The boolean column of the `n` booleans `p`: their 0/1 bytes through the extern encoder at width 1, which never
-    patches, so a mixed block is the bitmap at width 1 (`get_bools` reads it back). -/
+/-- The boolean column of the `n` booleans `p`: their 0/1 bytes through the extern encoder at width 1, so a mixed block is the bitmap at width 1 (`get_bools` reads it back). -/
 def Arr.bools (n : USize) (p : Nat → Bool) : Arr .u1 n :=
   Arr.mk (Kernel.Coc.encode (USize.ofNat32 1 (by decide)) (Column.packIds 8 n.toNat fun i => (p i).toNat)) (wf_bools p)
     (bools_plain n p)

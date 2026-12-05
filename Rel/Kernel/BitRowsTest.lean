@@ -15,7 +15,7 @@ def enc1 (bs : List Bool) : Enc :=
 /-- An expected answer as `view` shows it. -/
 def bits (bs : List Bool) : String ⊕ (List UInt8 × List UInt8) := view (.ok (enc1 bs))
 
-/-- Three rows of two bits, `10 01 11`, as `Coc.encode 8` of their words (patches and all) and as a bitmap. -/
+/-- Three rows of two bits, `10 01 11`, as `Coc.encode 8` of their words and as a bitmap. -/
 def m3 : Enc := col [1, 0, 0, 1, 1, 1]
 def m3b : Enc := enc1 [true, false, false, true, true, true]
 

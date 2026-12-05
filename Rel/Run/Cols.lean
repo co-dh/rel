@@ -498,7 +498,7 @@ def Lang.PF.concat : {o b : Bool} → {F : Lang.PF Obj b} → {n₁ n₂ : USize
   | _, _, .prod _ _ _, _, _, n, x, y => do pure (← Lang.PF.concat n x.1 y.1, ← Lang.PF.concat n x.2 y.2)
 end
 
--- `kscan` takes a sparse `Arr.bools` column (width 1, never patched) as `seg`: segments start at rows 0, 1000 and 1500
+-- `kscan` takes a sparse `Arr.bools` column (width 1) as `seg`: segments start at rows 0, 1000 and 1500
 -- of 3000, so block 0 is a mixed bitmap block and block 2 an all-0 block at width 0. The seed column (positions)
 -- starts each segment and the positions are added: row `r` of the segment from `s` is `s + (s + … + r)`
 #guard (scanArr .add false .i64 .i64 3000 (some (Arr.bools 3000 fun i => i == 0 || i == 1000 || i == 1500).enc)
@@ -506,7 +506,7 @@ end
   some ((List.range 3000).map fun r =>
     let s := if r < 1000 then 0 else if r < 1500 then 1000 else 1500
     Int64.ofNat (s + (s + r) * (r + 1 - s) / 2))
--- a sparse `u1` kscan answer, one `1` a block of 1024 (8-byte words: width 0 and one patch a block), read back by
+-- a sparse `u1` kscan answer, one `1` a block of 1024 (8-byte words: width 1 a block), read back by
 -- `Arr.toList`'s decode and by `Arr.read` through the kernels
 #guard (scanArr .first false .i64 .u1 3000 none [(3000, .pos), (3000, .pos)] [] [(.and, 1023), (.eq, 5)]).toOption.map
     (fun x => (x.toList, (List.ofFn fun i => (x.read i).toOption) == x.toList.map some)) ==

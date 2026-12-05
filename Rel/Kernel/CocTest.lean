@@ -1,4 +1,3 @@
-import Rel.Kernel.Scatter
 import Rel.Kernel.Search
 import Rel.Kernel.TestKit
 
@@ -68,7 +67,7 @@ example : encN [3, 0, 4, 6, 0] [1, 4] = (md 2 6 13 5 131, [129, 8] ++ List.repli
 example : readN [3, 0, 4, 6, 0] [1, 4] = [some 3, none, some 4, some 6, none] := by decide +kernel
 #guard readN [3, 0, 4, 6, 0] [1, 4] == [some 3, none, some 4, some 6, none]
 
--- `Int64.min` in a block holding a null reads as null: it is no value of the block, residual 0
+-- `Coc.encode` unchecked (no `wordsOpt`): `Int64.min` in a block holding a null is no value of it, residual 0
 example : readN [0x8000000000000000, 0x7fffffffffffffff, 0] [2] = [none, some 0x7fffffffffffffff, none] := by
   decide +kernel
 #guard readN [0x8000000000000000, 0x7fffffffffffffff, 0] [2] == [none, some 0x7fffffffffffffff, none]
@@ -107,7 +106,7 @@ example : readW [0, 1, 0, 0] [2] = (2, true, [some 0, some 1, none, some 0]) := 
 #guard readW [0, 1, 0, 0] [2] == (2, true, [some 0, some 1, none, some 0])
 #guard readW [0, 2, 0] [2] == (2, false, [some 0, some 2, none])
 
--- no null: the unpatched column, here the same bytes as `encode`'s
+-- an empty null list: the same bytes as `encode` without one
 example : encN [11, 7, 12, 7] [] = enc [11, 7, 12, 7] := by decide +kernel
 #guard encN [11, 7, 12, 7] [] == enc [11, 7, 12, 7]
 

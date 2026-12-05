@@ -63,7 +63,7 @@ def ownWriteOne (path : @& String) (count : USize) : IO Unit := do
 
 /-- The column of `t` the file at `path` holds, mapped and not read, with its `Enc.WF` proof: `ownCol` of `ownParse`.
     The extern also refuses a part the Rust kernels could read outside of (`own::check`: Frame of Reference block
-    widths and offsets, patch lists) and a column not in the writer's layout (`own::fit`), which this body does not
+    widths and offsets) and a column not in the writer's layout (`own::fit`), which this body does not
     model. -/
 @[extern "qlean_own_map"]
 def ownMap (path : @& String) (t : QAtomicType) : IO ((n : USize) × {e : Enc // Enc.WF t n e}) := do
