@@ -28,17 +28,20 @@ def Arr.zeros (t : QAtomicType) (n : USize) : Except String (Arr t n) :=
 every row being null (`bitAt_packOf`). Proved here so the writers below run no `Decidable (Enc.WF …)` instance, which
 decodes the column. -/
 theorem nulWords_wf {t : QAtomicType} {n : USize} (ht : t.width.isSome) :
-    Enc.WF t n (wordsFoR (Array.replicate n.toNat 0) (nulMap (Array.replicate n.toNat 1))) :=
+    Enc.WF t n (wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true)) :=
   (wordsFoR_nul _ _ (by simp)).2.2.2 ht fun _ i hi hb => by
-    simp only [nulMap, Array.size_replicate] at hb hi
-    rw [bitAt_packOf _ _ _ hi] at hb; simp [hi] at hb
+    simp only [Array.size_replicate] at hi
+    rw [bitAt_packOf _ _ _ hi] at hb; cases hb
 
-/-- `n` nulls of `1+t` (each `inl ()`): `n` zero words with every row flagged, written by `wordsFoR`, the kernel answer's
-writer, whose null flags `foRNuls_wordsFoR` reads back; `Opt.ofAtoms` has no such lemma for its width-`w` bytes. Only a
-type with no width (`general`) has no such column, and is refused. -/
-@[run_legacy]
+/-- `n` nulls of `1+t` (each `inl ()`): `n` zero words with every row flagged, in `wordsFoR`'s form, whose null flags
+`foRNuls_wordsFoR` reads back. Only a type with no width (`general`) has no such column, and is refused. -/
 def Opt.nuls (t : QAtomicType) (n : USize) : Except String (Opt t n) :=
-  if h : t.width.isSome then .ok ⟨_, nulWords_wf h⟩ else .error s!"inl: {repr t} has no width, so no flagged null column"
+  if h : t.width.isSome then
+    -- `wordsFoR` written out, so run calls the extern and `nulWords_wf` applies as it is
+    .ok ⟨Coc.encode (USize.ofNat32 8 (by decide))
+      ((Array.replicate n.toNat (0 : UInt64)).foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
+      (packOf n.toNat fun _ => true), nulWords_wf h⟩
+  else .error s!"inl: {repr t} has no width, so no flagged null column"
 
 /-- The tag column of a sum side whose `n` rows are all in one summand: every tag `s` (the positions through the post
 chain `[(.and, 0), (.or, s)]`, written at `u1`). -/
@@ -67,13 +70,12 @@ def sumNilOf {va vb : USize → Type} (bd : Option QAtomicType) (n : USize) (zl 
   | some t => Opt.nuls t n
   | .none => do pure ⟨← tagCol n false, ← zl, ← zr⟩
 
-/-- The one-element column of an atom's default. -/
-@[run_legacy]
+/-- The one-element column of an atom's default; `u1` apart, `Arr.ofFn` packing no bits. -/
 def Arr.defaultRow (t : QAtomicType) : Except String (Arr t 1) :=
-  if h : t ≠ .general then
-    match Enc.ofAtoms t #[Eval.nullAtom t h] h with
-    | some e => Arr.of t 1 e "default row"
-    | none => .error "default row: cannot encode the default atom"
+  if hu : t = .u1 then hu ▸ tagCol 1 false
+  else if h : t ≠ .general then
+    .ok (Arr.ofFn t 1 (fun _ => Column.bitsOf (Eval.nullAtom t h))
+      ⟨hu, by cases t <;> first | rfl | exact absurd rfl h⟩)
   else .error "default row: general has no atom column"
 
 mutual
