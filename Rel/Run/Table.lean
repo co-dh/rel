@@ -23,7 +23,7 @@ public import Rel.Run.Asc
 
 A directory is a table and a file one column: an own-format file written by `Db.ownWrite` and mapped back by
 `Db.ownMap`, its parts taken as they lie, so nothing is decoded, converted or copied. A side's files are the paths
-`cols` gives its atom columns under a prefix, the column's name; a positions column has no file (`Db.ownParts`), so a
+`cols` gives its atom columns under a prefix, the column's name; a positions column has no file (`Db.ownWrite`), so a
 frame's key `0 … n-1` is not on disk.
 
 A side is read and written by a `Schema`: each column's files under its name. A side that is not a record is the
@@ -75,16 +75,13 @@ def cols : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → String �
   | _, .nonEmpty b, _, ⟨_, lo, hi, f⟩, p =>
     [(p ++ ".lo", .inr ⟨_, _, ColB.toOpt lo⟩), (p ++ ".hi", .inr ⟨_, _, ColB.toOpt hi⟩)] ++ cols b f (p ++ ".e")
 
-/-- `Db.ownNParts`'s kind of a side of `1`: the header's count, no part. -/
-def oneKind : UInt8 := 5
-
 /-- The columns of the side `x` (`cols` under the prefix `p`) to `file dir <path>` as they are, whatever the cells: an
-    atom column through `Db.ownWrite` (positions have no file), a side of `1` as kind `oneKind`, its count and no part.
-    A test of the reader writes a malformed side through it. -/
+    atom column through `Db.ownWrite` (positions have no file), a side of `1` through `Db.ownWriteOne`, its count and
+    no part. A test of the reader writes a malformed side through it. -/
 def writeRaw {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit := do
   for (q, c) in cols A x p do
     match c with
-    | .inl m => Db.ownWriteFile (file dir q) 0 oneKind m #[]
+    | .inl m => Db.ownWriteOne (file dir q) m
     | .inr ⟨t, k, x⟩ => Db.ownWrite (file dir q) t.code.toUInt8 k x.enc
 
 /-- The one column writer of a side: `writeRaw` of `x` with its payloads cut to the cells' reach (`ValsB.pack 0`,
@@ -99,10 +96,17 @@ def nonCanonical (t : QAtomicType) (b : El t) : Option Nat :=
   if t.nonCanonical (t.word b) then some (t.word b).toNat else none
 
 /-- The atom column of type `t` mapped from `path` (`Db.ownMap`, which checks the type code, the kind and `Enc.WF`),
-    the parts taken as they lie; a refusal is prefixed with `path`, which an OS error already names. -/
+    the parts taken as they lie; a refusal is prefixed with `path`, which an OS error already names, and one of a file
+    holding another side names that side (`Db.ownHead`, read only on a refusal). -/
 def readOpt (t : QAtomicType) (path : String) : IO ((n : USize) × Opt t n) := do
   let ⟨n, e, h⟩ ← tryCatch (Db.ownMap path t) fun
-    | .userError s => throw (IO.userError s!"{path}: {s}")
+    | .userError s => do
+      match ← (Db.ownHead path).toBaseIO with
+      | .ok (some u, _) => if u != t then throw (IO.userError s!"{path}: a column of {repr u}, read as {repr t}")
+      | .ok (none, _) => throw (IO.userError s!"{path}: a side of `1`, read as a column of {repr t}")
+      -- a header `ownHead` refuses too: `ownMap`'s refusal `s` of the same file is the answer, thrown below
+      | .error _ => pure ()
+      throw (IO.userError s!"{path}: {s}")
     | err => throw err
   return ⟨n, Opt.mk e h⟩
 
@@ -283,7 +287,6 @@ mutual
     (a summand's other rows hold the in-band null); a band sum is one `Opt` column. A `fix F` side is a list's `lo`, `hi`,
     then `d` and `F`'s shape columns under `p.e` (`Lang.PF.readCols`). The paths are `cols`'s
     (`TestTable` round-trips each form). -/
-@[run_legacy]
 def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × (n : USize) × ValsB o A n)
   | o, .atom t, dir, p => do let ⟨n, x⟩ ← readCol o t (file dir p); return (file dir p, ⟨n, x⟩)
   | o, .prod a b, dir, p => do
@@ -323,15 +326,13 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     -- a summand's cells are checked over the rows it owns, from the outermost sum (`fillBad`)
     unless o do checkTrees dir p (Array.replicate n.toNat true) F lo hi d e
     return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, d, e⟩)
-  -- a side of `1`: its file holds its count and no part (`Plan.oneKind`)
+  -- a side of `1`: its file holds its count and no part (`Db.ownWriteOne`)
   | _, .one, dir, p => do
-    let f ← Db.ownMapFile (file dir p)
-    unless f.kind == oneKind && f.parts.isEmpty do
-      throw (IO.userError s!"{file dir p}: constructor kind {f.kind} with {f.parts.size} parts, a side of `1` is kind {oneKind} with none")
-    return (file dir p, ⟨f.count, ()⟩)
+    match ← Db.ownHead (file dir p) with
+    | (none, n) => return (file dir p, ⟨n, ()⟩)
+    | (some t, _) => throw (IO.userError s!"{file dir p}: a column of {repr t}, read as a side of `1`")
 /-- The columns of `m` shape rows of `F` (the count `d`, in the file `fd`, gave) mapped from the files under `p`: a
     constant's side, a sum's band or tag and summands, a product's two halves, as `readValsB` reads them. -/
-@[run_legacy]
 def _root_.Rel.Lang.PF.readCols (o : Bool) : {b : Bool} → (F : Lang.PF Obj b) → (dir fd p : String) → (m : USize) →
     IO (Lang.PF.Cols o F m)
   | _, .one, _, _, _, _ => pure ()
@@ -399,11 +400,7 @@ def objOfK (dir : String) : Nat → String → IO (Option Obj)
       let some a ← objOfK dir k q | throw (IO.userError s!"{file dir q}: no column file, a part of the side {file dir p}")
       pure a
     if ← has p then
-      let f ← Db.ownMapFile (file dir p)
-      if f.kind == oneKind then return some .one
-      let some (_, t) := atomNames.find? (·.2.code.toUInt8 == f.code)
-        | throw (IO.userError s!"{file dir p}: atom type code {f.code}, the code of no atom")
-      return some (.atom t)
+      return some ((← Db.ownHead (file dir p)).1.elim .one .atom)
     if ← has (p ++ ".lo") then return some (.arr (← need (p ++ ".e")))
     if ← has (p ++ ".tag") then return some (.sum (← need (p ++ ".l")) (← need (p ++ ".r")))
     match ← objOfK dir k (p ++ ".1") with
@@ -411,7 +408,7 @@ def objOfK (dir : String) : Nat → String → IO (Option Obj)
     | none => return none
 
 /-- The object of the side stored under `p` in `dir`, read back from its files, the converse of `cols`'s paths: a file
-    at `p` is an atom (its header's type code) or a side of `1` (`oneKind`); `p.lo` a list, `p.tag` a sum, `p.1` a
+    at `p` is an atom (its header's type code) or a side of `1` (`Db.ownHead`); `p.lo` a list, `p.tag` a sum, `p.1` a
     pair; `none` when no file of `dir` is stored under `p`, and always ends: the depth is bounded by the entries of
     `dir` (`objOfK`). -/
 def objOf? (dir p : String) : IO (Option Obj) := do

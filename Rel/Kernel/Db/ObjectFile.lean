@@ -5,16 +5,17 @@ module
 
 /-! The part of `Rel.Db.ObjectFile` the Rel kernels reach; `Rel.Db.ObjectFile` imports it.
 
-The own-format column file both ways: `ownWriteFile` writes a column's parts under a header, `ownMapFile` maps the file
-and answers them in place; `Own.lean`'s typed `ownWrite`/`ownMap` are these at a column of an atom type. Each is one `@[extern]` def whose body is its specification over the file's bytes, `ownImage`
-and `ownParse`, the layout `crate/src/own.rs` documents. -/
+The own-format column file both ways, as a specification over the file's bytes: `ownImage` the file a header and
+parts make, `ownParse` the header and parts a file holds, the layout `crate/src/own.rs` documents. The externs whose
+bodies they are live in `Own.lean`, each typed: `ownWrite`/`ownMap` a column of an atom type, `ownWriteOne` a side of
+`1`, `ownHead` which of the two a file holds. -/
 
 
 namespace Rel.Db
 
 open Rel
 
-/-- A column as `ownWriteFile` takes it and `ownMapFile` answers it: the header's fields and the constructor's parts. -/
+/-- A column as `ownImage` writes it and `ownParse` reads it: the header's fields and the constructor's parts. -/
 structure OwnFile where
   code : UInt8
   kind : UInt8
@@ -60,7 +61,7 @@ def ownLayout (ps : Array ByteArray) (a i : Nat) : Nat → ByteArray × ByteArra
     let r := ownLayout ps (ownOff a + p.size) (i + 1) k
     (leBytes (ownOff a) 8 ++ leBytes p.size 8 ++ r.1, ⟨.replicate (ownOff a - a) 0⟩ ++ p ++ r.2)
 
-/-- The file `ownWriteFile` writes for `f`, or `own::write`'s refusal: bytes 0..8 `qleancol`, the version `ownVersion`, code,
+/-- The file written for `f`, or `own::write`'s refusal: bytes 0..8 `qleancol`, the version `ownVersion`, code,
 kind, the part count (1 byte), 4 zero bytes, the element count (8 bytes), the part table, then `ownLayout`. -/
 def ownImage (f : OwnFile) : Except String ByteArray :=
   let np := f.parts.size
@@ -70,13 +71,6 @@ def ownImage (f : OwnFile) : Except String ByteArray :=
     let r := ownLayout f.parts (24 + 16 * np) 0 np
     .ok (ownMagic ++ ⟨#[ownVersion, f.code, f.kind]⟩ ++ leBytes np 1 ++ leBytes 0 4 ++ leBytes f.count.toNat 8 ++
       r.1 ++ r.2)
-
-/-- The one column writer: `parts` are a `Column` constructor's `ByteArray`s, written as they lie (`ownImage`). The
-extern writes a temporary beside `path` and renames it over `path`, so a mapping of the old file keeps its pages. Missing parent directories are created. -/
-@[extern "qlean_own_write_file"]
-def ownWriteFile (path : @& String) (code kind : UInt8) (count : USize) (parts : @& Array ByteArray) : IO Unit := do
-  if let some d := (System.FilePath.mk path).parent then IO.FS.createDirAll d
-  IO.FS.writeBinFile path (← IO.ofExcept (ownImage ⟨code, kind, count, parts⟩))
 
 /-- `own::head`'s loop: the `k` parts from part `i`, whose table entry is at `24 + 16 * i`, the bytes before it ending
 at `e`. -/
@@ -93,8 +87,8 @@ def ownSpans (b : ByteArray) (i e : Nat) : Nat → Except String (List ByteArray
       .error s!"part {i} at byte {a}: {l} bytes from byte {off}, the file is {b.size} bytes"
     else (b.extract off (off + l) :: ·) <$> ownSpans b (i + 1) (off + l) k
 
-/-- The column file `b` holds, or `own::map`'s refusal, test for test and word for word: the header, the part table,
-each part inside the file after its reserved bytes. -/
+/-- The column file `b` holds, or `own::head`'s refusal (after `map_with`'s size test), test for test and word for
+word: the header, the part table, each part inside the file after its reserved bytes. -/
 def ownParse (b : ByteArray) : Except String OwnFile :=
   let byte (o : Nat) : UInt8 := b.data[o]?.getD 0
   let kind := leAt b 10 1
@@ -111,14 +105,5 @@ def ownParse (b : ByteArray) : Except String OwnFile :=
   else do
     let parts ← ownSpans b 0 (24 + 16 * np) np
     .ok ⟨byte 9, kind.toUInt8, (leAt b 16 8).toUSize, parts.toArray⟩
-
-/-- An own-format column file **mapped**, not read: `ownParse` of its bytes, each part a `ByteArray` lying in the
-mapping (`crate/src/own.rs`), so no byte of a part is copied or decoded. The parts are persistent objects (rc 0): an update copies first, and the mapping is `MAP_PRIVATE`, so the
-file is never written through them. The extern also refuses a part the Rust kernels could read outside of
-(`own::check`: Frame of Reference block widths and offsets, patch lists, ALP sections, symbol ids),
-which this body does not model. -/
-@[extern "qlean_own_map_file"]
-def ownMapFile (path : @& String) : IO OwnFile := do
-  IO.ofExcept (ownParse (← IO.FS.readBinFile path))
 
 end Rel.Db

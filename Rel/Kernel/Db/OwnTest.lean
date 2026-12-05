@@ -1,11 +1,12 @@
 import Rel.Kernel.Db.Own
 import Rel.Kernel.Coc
 
-/-! `ownMapFile` and `ownMap` beside their bodies, as `decide` beside `#guard` for a pure kernel: every file is read
-twice, by the extern (which maps it) and by the body (`ownParse` of its bytes, then `ownCol`). A column written by
-`ownWrite` must come back from both as the column written; a file broken in one place must be refused by both with the
-same text, one file per refusal of `own::map`. The places the two differ by design are `own::check` and the writer's
-layout and the per-block texts of `own::fit`, which the body does not model: their tests pin both answers. -/
+/-! `ownHead`, `ownMap` and `ownWriteOne` beside their bodies, as `decide` beside `#guard` for a pure kernel: every file
+is read twice, by the extern (which maps it) and by the body (`ownParse` of its bytes, then `ownHeadOf` or `ownCol`). A
+column written by `ownWrite` must come back from both as the column written; a file broken in one place must be refused
+by both with the same text, one file per refusal of `own::head`. The places the two differ by design are `own::check`
+and the writer's layout and the per-block texts of `own::fit`, which the body does not model: their tests pin both
+answers. -/
 
 namespace Rel.Db.OwnTest
 open Rel
@@ -13,16 +14,17 @@ open Rel
 /-- `xs` as 8-byte elements. -/
 def dense (xs : List UInt64) : ByteArray := xs.foldl (init := .empty) fun acc w => Column.pushBits acc w 8
 
-/-- An `IO` answer as text: `ok` and the column's kind and part sizes, or the error. -/
-def say (r : Except IO.Error OwnFile) : String :=
+/-- An `IO` answer of `ownHead` as text: `ok`, the side and the count, or the error. -/
+def say (r : Except IO.Error (Option QAtomicType × USize)) : String :=
   match r with
-  | .ok f => s!"ok kind {f.kind} count {f.count} part sizes {f.parts.toList.map (·.size)}"
+  | .ok (t, n) => s!"ok {repr t} count {n}"
   | .error e => toString e
 
-/-- The file at `p` read by the extern and by the body. -/
-def both (p : System.FilePath) : IO (Except IO.Error OwnFile × Except IO.Error OwnFile) :=
-  return (← (ownMapFile p.toString).toBaseIO,
-          ← (do IO.ofExcept (ownParse (← IO.FS.readBinFile p)) : IO OwnFile).toBaseIO)
+/-- The file at `p` read by the extern `ownHead` and by its body. -/
+def both (p : System.FilePath) : IO (Except IO.Error (Option QAtomicType × USize) ×
+    Except IO.Error (Option QAtomicType × USize)) :=
+  return (← (ownHead p.toString).toBaseIO,
+          ← (do IO.ofExcept (ownHeadOf (← IO.FS.readBinFile p)) : IO _).toBaseIO)
 
 /-- A typed answer as text: `ok`, the count and the `foR`'s part sizes, or the error. -/
 def sayAt (r : Except IO.Error ((n : USize) × {e : Enc // Enc.WF t n e})) : String :=
@@ -77,18 +79,16 @@ body:   ok count 3 metadata 57 bytes, pack 256 bytes
   ownWrite p.toString 7 5 .pos
   System.FilePath.pathExists p
 
--- the untyped writer refuses kind 6, a number that is no kind
-/--
-info: ("error: a column of kind and part count 2:2 or 5:0, given kind 6 with 0 parts",
-  "error: a column of kind and part count 2:2 or 5:0, given kind 6 with 0 parts")
--/
+-- a side of `1` of 9 rows: the extern writes the body's bytes, and `ownHead` reads it back as one
+/-- info: (true, "ok none count 9") -/
 #guard_msgs in
 #eval show IO _ from do
   let (_, p) ← IO.FS.createTempFile
-  let w ← (ownWriteFile p.toString 7 6 5 #[]).toBaseIO
+  ownWriteOne p.toString 9
+  let b ← IO.FS.readBinFile p
+  let h ← (ownHead p.toString).toBaseIO
   IO.FS.removeFile p
-  return (match w with | .ok () => "ok" | .error e => s!"error: {e}",
-          match ownImage ⟨7, 6, 5, #[]⟩ with | .ok _ => "ok" | .error e => s!"error: {e}")
+  return (some b.data == (ownImage ⟨0, 5, 9, #[]⟩).toOption.map (·.data), say h)
 
 /-- A good kind-2 file: 2 longs Frame-of-Reference encoded. -/
 def good : ByteArray :=
@@ -114,8 +114,8 @@ def readBoth (b : ByteArray) : IO Unit := do
   IO.println s!"extern: {say m}\nbody:   {say s}"
 
 /--
-info: extern: ok kind 2 count 2 part sizes [57, 128]
-body:   ok kind 2 count 2 part sizes [57, 128]
+info: extern: ok some (Rel.QAtomicType.i64) count 2
+body:   ok some (Rel.QAtomicType.i64) count 2
 -/
 #guard_msgs in #eval readBoth good
 
@@ -163,18 +163,12 @@ body:   byte 10: a constructor kind and part count 2:2 or 5:0, found kind 3 with
 -/
 #guard_msgs in #eval readBoth (mutate good [(10, 3), (11, 3)])
 
--- the writer refuses kind 1 too
+-- a code of no atom: 2, q's guid, which Rel does not carry
 /--
-info: ("error: a column of kind and part count 2:2 or 5:0, given kind 1 with 1 parts",
-  "error: a column of kind and part count 2:2 or 5:0, given kind 1 with 1 parts")
+info: extern: byte 9: an atom type code, found 2
+body:   byte 9: an atom type code, found 2
 -/
-#guard_msgs in
-#eval show IO _ from do
-  let (_, p) ← IO.FS.createTempFile
-  let w ← (ownWriteFile p.toString 7 1 5 #[.empty]).toBaseIO
-  IO.FS.removeFile p
-  return (match w with | .ok () => "ok" | .error e => s!"error: {e}",
-          match ownImage ⟨7, 1, 5, #[.empty]⟩ with | .ok _ => "ok" | .error e => s!"error: {e}")
+#guard_msgs in #eval readBoth (mutate good [(9, 2)])
 
 -- the worst kind and part count a header can hold, refused whole by both
 /--
@@ -216,15 +210,6 @@ body:   part 1 at byte 40: 32 reserved bytes after byte 145 before its data, fou
 -/
 #guard_msgs in #eval readBoth (mutate good [(40, 160)])
 
--- `own::check`, which the body does not model: Frame of Reference metadata of 20 bytes is no whole block
-/--
-info: extern: part 0: Frame of Reference metadata of 33 bytes a block and a 24-byte trailer, found 20 bytes
-body:   ok kind 2 count 0 part sizes [20, 0]
--/
-#guard_msgs in
-#eval readBoth (match ownImage ⟨QAtomicType.i64.code.toUInt8, 2, 0, #[⟨.replicate 20 0⟩, .empty]⟩ with
-  | .ok b => b | .error _ => .empty)
-
 /-- The bytes `b` as a file, read at the type `t` by `bothAt`. -/
 def readAt (t : QAtomicType) (b : ByteArray) : IO Unit := do
   let (h, p) ← IO.FS.createTempFile
@@ -232,6 +217,15 @@ def readAt (t : QAtomicType) (b : ByteArray) : IO Unit := do
   h.flush
   bothAt t p
   IO.FS.removeFile p
+
+-- `own::check`, which the body does not model: Frame of Reference metadata of 20 bytes is no whole block
+/--
+info: extern: part 0: Frame of Reference metadata of 33 bytes a block and a 24-byte trailer, found 20 bytes
+body:   a Frame of Reference column that is not 0 well-formed elements of Rel.QAtomicType.i64 (`Enc.wf?`)
+-/
+#guard_msgs in
+#eval readAt .i64 (match ownImage ⟨QAtomicType.i64.code.toUInt8, 2, 0, #[⟨.replicate 20 0⟩, .empty]⟩ with
+  | .ok b => b | .error _ => .empty)
 
 -- `own::fit`'s refusals at a type: no width, another code, a kind that is no column
 /--

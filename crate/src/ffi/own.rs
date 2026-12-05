@@ -1,11 +1,11 @@
-//! own.rs's Lean exports: the whole-file replace, the column writer and the column mapper (`own.rs` holds the file format and
-//! the logic). Each is an `IO` extern, so none takes a world argument in Lean 4.28; a failure is an errno the Lean side reports
-//! as `path. OS reports: <strerror>`, or the text of a refusal.
+//! own.rs's Lean exports: the column writer and mapper, the side-of-`1` writer and the header reader (`own.rs` holds the
+//! file format and the logic). Each is an `IO` extern, so none takes a world argument in Lean 4.28; a failure is an errno
+//! the Lean side reports as `path. OS reports: <strerror>`, or the text of a refusal.
 #![deny(unsafe_code)]
 use crate::lean::{B, Io, O, export};
 use crate::own::Fail;
 #[cfg(all(feature = "ffi", not(any(test, feature = "std"))))]
-use {alloc::vec::Vec, crate::blocks::tag::POS, crate::lean::{arr, box_usize_o, boxed, ctor, sarrays_in}, crate::own};
+use {crate::blocks::tag::POS, crate::lean::{box_usize_o, boxed, ctor, sarrays_in}, crate::own};
 
 pub fn answer(r: Result<O, Fail>, path: B) -> O {
     match r { Ok(v) => Io::ok(v), Err(Fail::Errno(e)) => Io::errno(e, Some(path)), Err(Fail::User(w)) => Io::user(&w) }
@@ -30,21 +30,16 @@ export! {
         }), path)
     }
 
-    /// `Db.ownWriteFile`: the one column writer of any kind. `parts` are the constructor's `ByteArray`s in the order the
-    /// header note of `own.rs` lists them. `IO Unit`.
-    fn qlean_own_write_file(path: B, code: u8, kind: u8, count: usize, parts: B) -> O {
-        let ps: Vec<&[u8]> = parts.array().iter().map(|p| p.bytes()).collect();
-        answer(own::write(path.cstr(), code, kind, count as u64, &ps).map(|()| boxed(0)), path)
+    /// `Db.ownWriteOne`: a side of `1` of `count` rows, a kind 5 file of type code 0 and no part. `IO Unit`.
+    fn qlean_own_write_one(path: B, count: usize) -> O {
+        answer(own::write(path.cstr(), 0, 5, count as u64, &[]).map(|()| boxed(0)), path)
     }
 
-    /// `Db.ownMapFile`: the `OwnFile` the file holds, each part a `ByteArray` inside the mapping. `IO OwnFile`, whose ctor
-    /// holds `parts` as its object, then the `USize` `count`, then the bytes `code`, `kind`.
-    fn qlean_own_map_file(path: B) -> O {
-        answer(own::map(path.cstr()).map(|m| {
-            let mut sc = [0u8; 10];
-            sc[..8].copy_from_slice(&(m.n as usize).to_ne_bytes());
-            sc[8..].copy_from_slice(&[m.code, m.kind]);
-            ctor(0, [arr(sarrays_in(m.map, &m.spans).into_iter())], &sc)
+    /// `Db.ownHead`: the side the file holds by its header (`own::head_at`). `IO (Option QAtomicType × USize)`: a
+    /// `Prod.mk` of `none` (box 0) or `some` of the boxed constructor index, and the boxed `USize`.
+    fn qlean_own_head(path: B) -> O {
+        answer(own::head_at(path.cstr()).map(|(t, n)| {
+            ctor(0, [t.map_or(boxed(0), |t| ctor(1, [boxed(t as usize)], &[])), box_usize_o(n as usize)], &[])
         }), path)
     }
 

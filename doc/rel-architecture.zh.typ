@@ -709,6 +709,8 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     布局是 writer 的（`coc_std`，即 `Coc.foRStd`，使 `Arr.read` 不报错）。子类型运行时擦除，Rust 返回的对象形状不变],
     [`ownParse`；`WF` 由 `Enc.wf?`（移到 `Rel/Kernel/Db/Own.lean`）判定], [—],
   [`own_write`], [`(path) (code) (count) (e : @& Enc) : IO Unit`（K3，原收 `parts`）：写临时文件再 rename；`.pos` 列由 extern 跳过], [`ownImage`], [`ownParse_ownImage`],
+  [`own_write_one`], [`(path) (count : USize) : IO Unit`（S4b，原 `own_write_file` 的 kind 5）：`1` 的一侧写成 kind 5 文件，只有行数、没有 part], [`ownImage ⟨0, 5, count, #[]⟩`], [—],
+  [`own_head`], [`(path) : IO (Option QAtomicType × USize)`（S4b，原 `own_map_file`）：只读文件头，`none` 是 `1` 的一侧，`some t` 是类型码为 `t.code` 的列，无此类型码则拒绝；不交出 part，所以不查 part、并 unmap], [`ownHeadOf`（`ownParse` 加类型码查找）], [—],
   [`csv_read`], [`(path cols) : IO (USize × List Enc)`：CSV 直接读成按声明的 schema 定型的 foR 列，不经解码的整列], [`csvWords`], [—],
   [`csv_write`], [`(path cols n es) : IO Unit`：每块取列的一段，格式化后按序写临时文件再 rename], [`csvText`], [`csvWords_csvText`],
 )

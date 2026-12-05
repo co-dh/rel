@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
-//! qlean's own column file (own.rs's `qlean_file_replace`, `qlean_own_write`, `qlean_own_map`), without the Lean objects:
+//! qlean's own column file (own.rs's `qlean_file_replace`, `qlean_own_write`, `qlean_own_map`, `qlean_own_write_one`,
+//! `qlean_own_head`), without the Lean objects:
 //! the header and its checks, the write-all and the temp-file-and-rename replace, and the mapping of the parts.
 //!
 //! The file: bytes 0..8 `qleancol`; byte 8 the format version (`OWN_VERSION`, `OWN_OLDEST` is read too); byte 9 the q type
@@ -305,6 +306,8 @@ in a pack of {} bytes", b, need, o, plen));
 /// Lean `QAtomicType.code` at the constructor index `t` (Rel/Kernel/Value.lean's order, `scan::qtype_width`'s): the q
 /// type code byte 9 of a column file holds; None past the last constructor.
 pub fn qtype_code(t: u8) -> Option<u8> { [1u8, 4, 5, 6, 7, 8, 9, 10, 3, 11, 14, 12, 0].get(t as usize).copied() }
+/// The constructor index whose `qtype_code` is `c`, None for a code of no atom: the inverse, read off `qtype_code`.
+pub fn qtype_of_code(c: u8) -> Option<u8> { (0..=u8::MAX).find(|&t| qtype_code(t) == Some(c)) }
 
 /// `qlean_own_map` at the atom type `t`: what `Enc.WF t n` adds to `check`, in the order of `Own.lean`'s `ownCol`, whose
 /// texts the first three share: a type with a width, its code, kind 2; then the writer's layout (`Coc::std`, which the
@@ -348,17 +351,27 @@ width {}", b, base, f, w));
     true
 }
 
-/// What `map` hands the Lean side, `Db.OwnFile`'s fields: the header's and the mapping with each part's
-/// `(offset, length)` in it, which `lean::sarrays_in` turns into `ByteArray`s in place.
-pub struct Mapped { pub code: u8, pub kind: u8, pub n: u64, pub map: &'static mut [u8], pub spans: Vec<(usize, usize)> }
-/// own.rs `qlean_own_map_file`: `map_with` and no test past `check`.
-pub fn map(path: &CStr) -> Result<Mapped, Fail> { map_with(path, |_, _, _| true) }
+/// What `map_at` hands the Lean side: the header's fields and the mapping with each part's `(offset, length)` in it,
+/// which `lean::sarrays_in` turns into `ByteArray`s in place.
+pub struct Mapped { pub n: u64, pub map: &'static mut [u8], pub spans: Vec<(usize, usize)> }
 /// own.rs `qlean_own_map`: `map_with` and `fit` at the atom type `t`, so the column is `Enc.WF t n`.
 pub fn map_at(path: &CStr, t: u8) -> Result<Mapped, Fail> { map_with(path, |h, p, why| fit(t, h, p, why)) }
-/// Maps `path` (`MAP_PRIVATE`, so the header write of a part copies the page and never reaches the file) and checks it,
-/// `head`, `check`, then `more`. The mapping is never unmapped, the lifetime rule of a compact region: a persistent object
-/// has no count to say when the last `ByteArray` into it is gone; a refused file is unmapped.
-pub fn map_with(path: &CStr, more: impl FnOnce(&OwnHead, [&[u8]; OWN_MAXPARTS], &mut Why) -> bool) -> Result<Mapped, Fail> {
+/// own.rs `qlean_own_head` (`Own.lean`'s `ownHeadOf`): the side the file holds by its header, `None` a side of `1`
+/// (kind 5) and `Some` the constructor index of a column's atom, with the count. No part is handed out, so the parts
+/// are not checked and the mapping is unmapped.
+pub fn head_at(path: &CStr) -> Result<(Option<u8>, u64), Fail> {
+    let m = open(path)?;
+    let mut buf = [0u8; 320];
+    let h = head(m.as_slice(), &mut Why::new(&mut buf));
+    m.unmap()?;
+    let h = h.ok_or_else(|| Fail::User(text(&buf)))?;
+    if h.kind == 5 { return Ok((None, h.n)) }
+    let t = qtype_of_code(h.code).ok_or_else(|| Fail::User(format!("byte 9: an atom type code, found {}", h.code)))?;
+    Ok((Some(t), h.n))
+}
+/// `path` mapped (`MAP_PRIVATE`, so the header write of a part copies the page and never reaches the file), refused
+/// when it is a directory or shorter than a header.
+fn open(path: &CStr) -> Result<Map, Fail> {
     let f = File::open(path, os::O_RDONLY | os::O_CLOEXEC, 0)?;
     let st = f.stat()?;
     if st.mode & os::S_IFMT == os::S_IFDIR { return Err(Fail::Errno(os::EISDIR)) }
@@ -366,10 +379,15 @@ pub fn map_with(path: &CStr, more: impl FnOnce(&OwnHead, [&[u8]; OWN_MAXPARTS], 
     if size < OWN_HEAD as u64 {
         return Err(Fail::User(format!("a {}-byte own-format header, the file is {} bytes", OWN_HEAD, size)));
     }
-    // NORESERVE: only the header pages are ever written, so the file's size is not memory to commit
-    let m = Map::file(&f, size as usize, os::PROT_READ | os::PROT_WRITE, os::MAP_PRIVATE | os::MAP_NORESERVE)?;
-    // the mapping holds the file; the descriptor has nothing left to report that a read could lose
-    drop(f);
+    // NORESERVE: only the header pages are ever written, so the file's size is not memory to commit; the mapping holds
+    // the file, so the descriptor, dropped on return, has nothing left to report that a read could lose
+    Ok(Map::file(&f, size as usize, os::PROT_READ | os::PROT_WRITE, os::MAP_PRIVATE | os::MAP_NORESERVE)?)
+}
+/// Maps `path` (`open`) and checks it, `head`, `check`, then `more`. The mapping is never unmapped, the lifetime rule of a
+/// compact region: a persistent object has no count to say when the last `ByteArray` into it is gone; a refused file is
+/// unmapped.
+pub fn map_with(path: &CStr, more: impl FnOnce(&OwnHead, [&[u8]; OWN_MAXPARTS], &mut Why) -> bool) -> Result<Mapped, Fail> {
+    let m = open(path)?;
     let mut buf = [0u8; 320];
     let mut why = Why::new(&mut buf);
     let h = head(m.as_slice(), &mut why);
@@ -380,7 +398,7 @@ pub fn map_with(path: &CStr, more: impl FnOnce(&OwnHead, [&[u8]; OWN_MAXPARTS], 
         check(h.kind, h.n, p, &mut why) && more(h, p, &mut why)
     });
     let Some(h) = h.filter(|_| ok) else { m.unmap()?; return Err(Fail::User(text(&buf))) };
-    Ok(Mapped { code: h.code, kind: h.kind, n: h.n,
+    Ok(Mapped { n: h.n,
                 spans: (0..h.np).map(|k| (h.off[k], h.len[k])).collect(), map: m.leak() })
 }
 #[cfg(test)]
@@ -512,8 +530,8 @@ mod tests {
         let p = tmp("w.col");
         let mut md = [0u8; 24]; md[16] = 10;
         write(&p, 7, 2, 0, &[&md, &[]]).unwrap();
-        let m = map(&p).unwrap();
-        assert_eq!((m.code, m.kind, m.n, m.spans.len()), (7, 2, 0, 2));
+        let m = map_at(&p, crate::csv::QT_I64).unwrap();
+        assert_eq!((m.n, m.spans.len()), (0, 2));
         assert_eq!(&m.map[m.spans[0].0..m.spans[0].0 + 24], &md);
         assert_eq!((m.spans[0].0 % 8, m.spans[1].0 % 8), (0, 0));
         let f = std::fs::read(p.to_str().unwrap()).unwrap();
@@ -535,11 +553,23 @@ mod tests {
         refuse_head(255, usize::MAX, &mut Why::new(&mut buf));
         assert_eq!(text(&buf), "a column of kind and part count 2:2 or 5:0, given kind 255 with 18446744073709551615 parts");
         assert!(matches!(write(c"/dev/null/x", 7, 2, 3, &[b"abc", b"d"]), Err(Fail::Errno(20))));
-        assert!(matches!(map(c"/data/tmp/relk-absent-dir/x"), Err(Fail::Errno(os::ENOENT))));
-        assert!(matches!(map(c"/data/tmp"), Err(Fail::Errno(os::EISDIR))));
+        assert!(matches!(head_at(c"/data/tmp/relk-absent-dir/x"), Err(Fail::Errno(os::ENOENT))));
+        assert!(matches!(head_at(c"/data/tmp"), Err(Fail::Errno(os::EISDIR))));
         let short = tmp("short.col");
         std::fs::write(short.to_str().unwrap(), b"qleancol").unwrap();
-        assert!(matches!(map(&short), Err(Fail::User(w)) if w == "a 24-byte own-format header, the file is 8 bytes"));
+        assert!(matches!(head_at(&short), Err(Fail::User(w)) if w == "a 24-byte own-format header, the file is 8 bytes"));
+    }
+    // the header alone: a side of `1`, a column of i64, a code of no atom
+    #[test] fn head_at_reads_the_side() {
+        let p = tmp("h.col");
+        write(&p, 0, 5, 9, &[]).unwrap();
+        assert!(matches!(head_at(&p), Ok((None, 9))));
+        let mut md = [0u8; 24]; md[16] = 10;
+        write(&p, 7, 2, 0, &[&md, &[]]).unwrap();
+        assert!(matches!(head_at(&p), Ok((Some(crate::csv::QT_I64), 0))));
+        write(&p, 2, 2, 0, &[&md, &[]]).unwrap();
+        assert!(matches!(head_at(&p), Err(Fail::User(w)) if w == "byte 9: an atom type code, found 2"));
+        assert!((0..=u8::MAX).all(|t| qtype_code(t).is_none_or(|c| qtype_of_code(c) == Some(t))));
     }
     // a target whose ancestors do not exist gets them; an ancestor that is a regular file is ENOTDIR, not success
     #[test] fn replace_makes_ancestors() {

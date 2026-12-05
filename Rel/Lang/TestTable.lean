@@ -59,9 +59,9 @@ def say {α : Type} (r : Except IO.Error α) : String := match r with | .ok _ =>
 info: no such file or directory (error code: 2)
   file: /data/tmp/rel-test-table/bad/nope
 /data/tmp/rel-test-table/bad/u.2 has 3 rows and /data/tmp/rel-test-table/bad/u.1 has 4: the columns of one side have one count
-/data/tmp/rel-test-table/bad/u.1: byte 9: atom type code 4, found 7
-/data/tmp/rel-test-table/bad/u.1: byte 9: atom type code 9, found 7
-/data/tmp/rel-test-table/bad/u.1: byte 9: atom type code 11, found 7
+/data/tmp/rel-test-table/bad/u.1: a column of Rel.QAtomicType.i64, read as Rel.QAtomicType.u8
+/data/tmp/rel-test-table/bad/u.1: a column of Rel.QAtomicType.i64, read as Rel.QAtomicType.f64
+/data/tmp/rel-test-table/bad/u.1: a column of Rel.QAtomicType.i64, read as Rel.QAtomicType.sym
 -/
 #guard_msgs in
 #eval show IO Unit from do
@@ -231,9 +231,9 @@ column 'id' appears twice in schema [id, id]
 /--
 info: no such file or directory (error code: 2)
   file: /data/tmp/rel-test-table/schemabad/qty
-/data/tmp/rel-test-table/schemabad/px: byte 9: atom type code 6, found 7
+/data/tmp/rel-test-table/schemabad/px: a column of Rel.QAtomicType.i64, read as Rel.QAtomicType.i32
 /data/tmp/rel-test-table/schemabad/px has 2 rows and /data/tmp/rel-test-table/schemabad/id has 3: the columns of one side have one count
-/data/tmp/rel-test-table/schemabad/id: byte 9: atom type code 11, found 7
+/data/tmp/rel-test-table/schemabad/id: a column of Rel.QAtomicType.i64, read as Rel.QAtomicType.sym
 -/
 #guard_msgs in
 #eval show IO Unit from do

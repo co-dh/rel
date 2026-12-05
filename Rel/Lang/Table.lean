@@ -13,7 +13,7 @@ namespace Rel.Lang.Table
 open Rel
 
 /-- **The renumbering of a positional write, as a relation**: reading back `write S dir t.val` gives `frame t.val`
-    (per column the round trip `ownEnc_ownParts`; over files only `#guard`ed), and that frame is
+    (only `#guard`ed: a column in `Db.OwnTest`, a table in `TestTable`), and that frame is
     `ι ≫ t` for `ι = {(j, t.key.row j)}`, new position ↦ old key, when no two rows of `t` share a key. -/
 theorem frame_holds {K B : Obj} {t : Tab K B} {r : Tab .long B} (h : frame t.val = .ok r)
     (hk : ∀ j j', t.key.row j = t.key.row j' → j = j') (i : Int64) (y : B.El) :

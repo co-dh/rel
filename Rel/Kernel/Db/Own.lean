@@ -43,18 +43,47 @@ def ownCol (t : QAtomicType) (f : OwnFile) : Except String ((n : USize) × {e : 
   | k, _ => throw s!"byte 10: a column of kind 2, found kind {k}"
 
 /-- The column `e` of `count` elements of type code `code` as a kind 2 file of its `foR`'s metadata and pack
-    (`ownWriteFile`); positions have no file (PLAN 6.13), so nothing is written. -/
+    (`ownImage`); positions have no file (PLAN 6.13), so nothing is written. The extern writes a temporary beside
+    `path` and renames it over `path`, so a mapping of the old file keeps its pages. Missing parent directories are
+    created. -/
 @[extern "qlean_own_write"]
 def ownWrite (path : @& String) (code : UInt8) (count : USize) (e : @& Enc) : IO Unit :=
   match e with
-  | .foR md pk => ownWriteFile path code 2 count #[md, pk]
+  | .foR md pk => do
+    if let some d := (System.FilePath.mk path).parent then IO.FS.createDirAll d
+    IO.FS.writeBinFile path (← IO.ofExcept (ownImage ⟨code, 2, count, #[md, pk]⟩))
   | .pos => pure ()
 
-/-- The column of `t` the file at `path` holds, mapped and not read (`ownMapFile`), with its `Enc.WF` proof: `ownCol`.
-    The extern also refuses a column not in the writer's layout (`own::fit`), which this body does not model. -/
+/-- A side of `1` of `count` rows as its file: kind 5, the count and no part (`ownImage`), written as `ownWrite`
+    writes. -/
+@[extern "qlean_own_write_one"]
+def ownWriteOne (path : @& String) (count : USize) : IO Unit := do
+  if let some d := (System.FilePath.mk path).parent then IO.FS.createDirAll d
+  IO.FS.writeBinFile path (← IO.ofExcept (ownImage ⟨0, 5, count, #[]⟩))
+
+/-- The column of `t` the file at `path` holds, mapped and not read, with its `Enc.WF` proof: `ownCol` of `ownParse`.
+    The extern also refuses a part the Rust kernels could read outside of (`own::check`: Frame of Reference block
+    widths and offsets, patch lists) and a column not in the writer's layout (`own::fit`), which this body does not
+    model. -/
 @[extern "qlean_own_map"]
 def ownMap (path : @& String) (t : QAtomicType) : IO ((n : USize) × {e : Enc // Enc.WF t n e}) := do
   IO.ofExcept (ownCol t (← IO.ofExcept (ownParse (← IO.FS.readBinFile path))))
+
+/-- The side the file `b` holds by its header (`ownParse`), with its count: `none` a side of `1` (kind 5), `some t` a
+    column of the atom `t` whose `code` the header's byte 9 is; a code of no atom is refused. -/
+def ownHeadOf (b : ByteArray) : Except String (Option QAtomicType × USize) := do
+  let f ← ownParse b
+  if f.kind == 5 then return (none, f.count)
+  -- `ofNat` clamps past the last constructor, so the range of a byte reaches every atom
+  let some t := (Array.range 256).map QAtomicType.ofNat |>.find? (·.code.toUInt8 == f.code)
+    | throw s!"byte 9: an atom type code, found {f.code}"
+  return (some t, f.count)
+
+/-- What the file at `path` holds, read from its header alone (`ownHeadOf`): which side, and its count. No part is
+    answered, so the extern unmaps the file and makes no test of the parts (`own::head_at`). -/
+@[extern "qlean_own_head"]
+def ownHead (path : @& String) : IO (Option QAtomicType × USize) := do
+  IO.ofExcept (ownHeadOf (← IO.FS.readBinFile path))
 
 end Db
 
