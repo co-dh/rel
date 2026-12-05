@@ -70,11 +70,11 @@ example : view (u 4) (u 3) (kseen (u 4)
     [(.atom .f64, wordsFoR #[0x8000000000000000, 0, 0, 0x7ff8000000000000])]) = sameBits := by decide +kernel
 #guard view (u 4) (u 3) (kseen (u 4) [(.atom .f64, wordsFoR #[0x8000000000000000, 0, 0, 0x7ff8000000000000])]) == sameBits
 
--- a block with a patch (the outlier `2^40` among small words), beside a second column
-def patched : String ⊕ (Nat × List UInt64 × List UInt64) := .inr (3, [0, 0, 0, 0, 0, 0, 1, 2], [0, 6, 7])
-example : view (u 8) (u 3) (kseen (u 8) [col [1, 1, 1, 1, 1, 1, 1, 2 ^ 40], col [0, 0, 0, 0, 0, 0, 1, 1]]) = patched := by
+-- a block with an outlier (`2^40` among small words), beside a second column
+def spiky : String ⊕ (Nat × List UInt64 × List UInt64) := .inr (3, [0, 0, 0, 0, 0, 0, 1, 2], [0, 6, 7])
+example : view (u 8) (u 3) (kseen (u 8) [col [1, 1, 1, 1, 1, 1, 1, 2 ^ 40], col [0, 0, 0, 0, 0, 0, 1, 1]]) = spiky := by
   decide +kernel
-#guard view (u 8) (u 3) (kseen (u 8) [col [1, 1, 1, 1, 1, 1, 1, 2 ^ 40], col [0, 0, 0, 0, 0, 0, 1, 1]]) == patched
+#guard view (u 8) (u 3) (kseen (u 8) [col [1, 1, 1, 1, 1, 1, 1, 2 ^ 40], col [0, 0, 0, 0, 0, 0, 1, 1]]) == spiky
 
 -- a symbol column is ordered as its ids, an `i64` column (PLAN 8.3)
 example : view (u 2) (u 2) (kseen (u 2) [(.atom .sym, wordsFoR #[0, 1])]) = view (u 2) (u 2) (kseen (u 2) [(.atom .i64, wordsFoR #[0, 1])]) := by decide +kernel
@@ -91,7 +91,7 @@ example : view (u 0) (u 0) (kseen (u 2) [(.atom .i32, .pos)]) = posType := by de
 #guard view (u 0) (u 0) (kseen (u 2) [(.atom .i32, .pos)]) == posType
 
 -- the key's range does not matter: rows in order answer at any range, and rows out of order are the error at every
--- range, narrow or wide, one column or two (the second's `2^40` a patch)
+-- range, narrow or wide, one column or two (the second's `2^40` an outlier)
 def two : String ⊕ (Nat × List UInt64 × List UInt64) := .inr (2, [0, 1], [0, 1])
 example : view (u 0) (u 0) (kseen (u 2) [col [1031, 0]]) = unsorted 0 := by decide +kernel
 #guard view (u 0) (u 0) (kseen (u 2) [col [1031, 0]]) == unsorted 0
@@ -149,8 +149,8 @@ def edge : String ⊕ (Nat × List UInt64 × List UInt64) :=
     [col ((List.range 1100).map Nat.toUInt64)] (List.replicate 400 2 ++ List.replicate 400 1 ++ List.replicate 300 0)]) == edge
 
 -- atom keys past a block of `2 ^ 10`, `#guard` only, the expected words plain arithmetic: a tie across the block edge
--- at 1024 (one run from row 1020); a drop at the edge itself (row 1024 below row 1023); a patch at the end (the
--- outlier `2 ^ 40` on row 1999 its own group beside runs of 7); two columns, the second splitting each run of the first
+-- at 1024 (one run from row 1020); a drop at the edge itself (row 1024 below row 1023); an outlier at the end (the
+-- word `2 ^ 40` on row 1999 its own group beside runs of 7); two columns, the second splitting each run of the first
 -- in two, one of them across the edge
 def tieEdge : String ⊕ (Nat × List UInt64 × List UInt64) := .inr (2, List.replicate 1020 0 ++ List.replicate 980 1, [0, 1020])
 #guard view (u 2000) (u 2) (kseen (u 2000) [col ((List.range 2000).map fun i => if i < 1020 then 0 else 1)]) == tieEdge

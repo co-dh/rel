@@ -49,16 +49,16 @@ example : view (kgather (u 3) (col [1, 3, 9]) (u 3) .pos) = past := by decide +k
 #guard view (kgather (u 3) (col [1, 3, 9]) (u 3) .pos) == past
 
 -- past a block of `2 ^ 10`, `#guard` only (encoding that many rows is more than `decide +kernel` reduces): the Lean
--- side is the body's `gatherWords` run compiled, the `#guard` the Rust. Sources: one with patches (every 97th word an
--- outlier) and one flat (one width); indices: a run of 600 into the second block, then scattered, the positions, and
+-- side is the body's `gatherWords` run compiled, the `#guard` the Rust. Sources: one with outliers (every 97th
+-- word) and one flat (one width); indices: a run of 600 into the second block, then scattered, the positions, and
 -- one past `n` in the second block
-def patched : Array UInt64 :=
+def spiky : Array UInt64 :=
   (Array.range 1500).map fun i => (if i % 97 = 5 then i * 1000003 else 1000 + i * 7919 % 8000).toUInt64
 def flat : Array UInt64 := (Array.range 1500).map fun i => (i * 7919 % 4096).toUInt64
 def idx : Array UInt64 := (Array.range 1100).map fun k => (if k < 600 then 1024 + k % 400 else k * 2654435761 % 1500).toUInt64
 def til (n : Nat) : Array UInt64 := (Array.range n).map Nat.toUInt64
 def want (r : Except String (Array UInt64)) : String ⊕ (List UInt8 × List UInt8) := view (wordsFoR <$> r)
-#guard [patched, flat].all fun s =>
+#guard [spiky, flat].all fun s =>
   view (kgather (u 1100) (col idx.toList) (u 1500) (col s.toList)) == want (gatherWords idx s) &&
   view (kgather (u 1100) .pos (u 1500) (col s.toList)) == want (gatherWords (til 1100) s) &&
   view (kgather (u 1100) (col (idx.setIfInBounds 1050 1504).toList) (u 1500) (col s.toList)) ==
@@ -66,12 +66,12 @@ def want (r : Except String (Array UInt64)) : String ⊕ (List UInt8 × List UIn
 #guard view (kgather (u 1100) (col idx.toList) (u 1500) .pos) == want (gatherWords idx (til 1500))
 
 -- an index reading whole blocks of `e` in order (3000 rows: the positions, `.pos`, and the first two blocks swapped)
--- answers them by moving, patched `e` or flat: the Rust against `gatherWords`, compiled
+-- answers them by moving, spiky `e` or flat: the Rust against `gatherWords`, compiled
 def swp : Array UInt64 := (Array.range 3000).map fun k => (if k < 1024 then k + 1024 else if k < 2048 then k - 1024 else k).toUInt64
-def patched3 : Array UInt64 :=
+def spiky3 : Array UInt64 :=
   (Array.range 3000).map fun i => (if i % 97 = 5 then i * 1000003 else 1000 + i * 7919 % 8000).toUInt64
 def flat3 : Array UInt64 := (Array.range 3000).map fun i => (i * 7919 % 4096).toUInt64
-#guard [patched3, flat3].all fun s =>
+#guard [spiky3, flat3].all fun s =>
   view (kgather (u 3000) .pos (u 3000) (col s.toList)) == want (gatherWords (til 3000) s) &&
   view (kgather (u 3000) (col (til 3000).toList) (u 3000) (col s.toList)) == want (gatherWords (til 3000) s) &&
   view (kgather (u 3000) (col swp.toList) (u 3000) (col s.toList)) == want (gatherWords swp s)

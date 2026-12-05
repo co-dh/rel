@@ -90,20 +90,20 @@ def parityModel (op : Op) (m : Nat) : Option (List UInt64) :=
 #guard parityModel .last 1025 == some [1024, 1023]
 #guard view (kscatter .last (u 1025) (parity 1025) .pos (u 2) 0) == enc8 [1024, 1023]
 
--- an `e` with patches (every 97th word an outlier `k * 2 ^ 30`) into 5000 cells, the answer and both arguments
+-- an `e` with outliers (every 97th word `k * 2 ^ 30`) into 5000 cells, the answer and both arguments
 -- several blocks: indices out of order with repeats, a permutation, and a sparse one; the Lean side `scatterWords` run
 -- compiled under each op, the Rust beside it
-def patchedE (m : Nat) : Array UInt64 :=
+def spikyE (m : Nat) : Array UInt64 :=
   (Array.range m).map fun k => (1000 + k * 31 % 777 + if k % 97 = 5 then k * 2 ^ 30 else 0).toUInt64
 def idxs : List (Array UInt64) := [(Array.range 4000).map fun k => (k * 7919 % 900 + k % 3 * 1500).toUInt64,
   (Array.range 5000).map fun k => (k * 2654435761 % 5000).toUInt64, (Array.range 40).map fun k => (k * 117).toUInt64]
 #guard idxs.all fun is => [Op.last, .add, .sub, .min, .first].all fun op =>
-  view (kscatter op (USize.ofNat is.size) (col is.toList) (col (patchedE is.size).toList) (u 5000) 9) ==
-    view (wordsFoR <$> scatterWords op is (patchedE is.size) 5000 9)
+  view (kscatter op (USize.ofNat is.size) (col is.toList) (col (spikyE is.size).toList) (u 5000) 9) ==
+    view (wordsFoR <$> scatterWords op is (spikyE is.size) 5000 9)
 
 -- a plain write of 3000 rows (3 blocks and a tail) through the positions, as `.pos` and as the column `0 .. 2999`, answers
--- the blocks of `e` as they stand, with patches or without: the Rust against the Lean fold, compiled
-#guard [patchedE 3000, (Array.range 3000).map fun k => (3 * k + 1).toUInt64].all fun es =>
+-- the blocks of `e` as they stand, with outliers or without: the Rust against the Lean fold, compiled
+#guard [spikyE 3000, (Array.range 3000).map fun k => (3 * k + 1).toUInt64].all fun es =>
   [(.pos : Enc), col ((List.range 3000).map Nat.toUInt64)].all fun ix =>
   view (kscatter .last (u 3000) ix (col es.toList) (u 3000) 9) ==
     view (wordsFoR <$> scatterWords .last ((Array.range 3000).map Nat.toUInt64) es 3000 9)
