@@ -72,7 +72,8 @@ where `Column.bitAt nul i` (its word then unread); empty, the default, for a col
 /-- `wordsFoR` of a nullable column: the first row not null holding the word 2^63, which the column would read as null,
 is the error, naming `what`. -/
 def wordsOpt (what : String) (ws : Array UInt64) (nul : ByteArray) : Except String Enc :=
-  match (List.range ws.size).find? fun i => !Column.bitAt nul i && ws[i]?.getD 0 == 0x8000000000000000 with
+  -- `Array.range`, not `List.range`: `listban` keeps lists off the compiled path
+  match (Array.range ws.size).find? fun i => !Column.bitAt nul i && ws[i]?.getD 0 == 0x8000000000000000 with
   | some i => throw s!"{what}: row {i} holds the word 2^63, which a nullable column reads as null"
   | none => pure (wordsFoR ws nul)
 

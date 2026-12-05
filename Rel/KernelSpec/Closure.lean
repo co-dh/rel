@@ -559,7 +559,7 @@ theorem _root_.Rel.wordsOpt_ok {what : String} {ws : Array UInt64} {nul : ByteAr
   rename_i hf
   cases h
   refine ⟨rfl, fun i hi hb hm => ?_⟩
-  have := List.find?_eq_none.1 hf i (List.mem_range.2 hi)
+  have := Array.find?_eq_none.1 hf i (Array.mem_range.2 hi)
   simp [hb, hm, hi] at this
 
 /-- **`kscan` of a map whose op orders null** (`Op.nulFold = some (b, fill)`) over sources one of which holds a null: the
