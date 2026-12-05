@@ -1211,7 +1211,7 @@ end
     whole, once, by `Coc.decode` into 8-byte words read back at `t`: the exit hands the column to Lean, the one place
     a decode is approved (owner, RUNONLY §5.4). -/
 def Arr.rowsImpl {t : QAtomicType} {n : USize} (x : Arr t n) : Array (El t) :=
-  let d := Coc.decode (USize.ofNat32 8 (by decide)) x.enc n
+  let d := Kernel.Coc.decode (USize.ofNat32 8 (by decide)) x.enc n
   Array.ofFn (n := n.toNat) fun i => t.ofBits (Column.bitsAt d (8 * i) 8)
 
 /-- Every row of `x` as `t+1`: its null flags by one `kscan .null` (`nulMask`, which never refuses:
@@ -1219,7 +1219,7 @@ def Arr.rowsImpl {t : QAtomicType} {n : USize} (x : Arr t n) : Array (El t) :=
 def Opt.rowsImpl {t : QAtomicType} {n : USize} (x : Opt t n) : Array (Option (El t)) :=
   match h : x.nulMask with
   | .ok m =>
-    let fl := Arr.rowsImpl m; let d := Coc.decode (USize.ofNat32 8 (by decide)) x.enc n
+    let fl := Arr.rowsImpl m; let d := Kernel.Coc.decode (USize.ofNat32 8 (by decide)) x.enc n
     Array.ofFn (n := n.toNat) fun i => if fl[i]?.getD false then none else some (t.ofBits (Column.bitsAt d (8 * i) 8))
   | .error s => absurd h (Opt.nulMask_ne_error x s)
 
@@ -1314,7 +1314,7 @@ theorem ColB.rowsImpl_eq {o : Bool} {t : QAtomicType} {n : USize} (x : ColB o t 
     ColB.rowsImpl x = Array.ofFn (ColB.get x) := by
   cases o
   · exact Arr.rowsImpl_eq x
-  · simp only [ColB.rowsImpl, Opt.rowsImpl_eq, Array.map_ofFn]; rfl
+  · simp only [ColB.rowsImpl, Opt.rowsImpl_eq]; ext i <;> simp [ColB.get]
 
 /-- `sliceRowsImpl` of a payload `Array.ofFn r` is `sliceRows`'s clamp at every cell (the `arr` and the `fix F` case). -/
 theorem sliceRowsImpl_eq {α : Type} {o : Bool} {n m : USize} (r : Fin m.toNat → α) (lo hi : ColB o .i64 n) :
@@ -1337,7 +1337,7 @@ theorem sumRowsOf_eq {va vb : USize → Type} {α β : Type} {n : USize} {bd : O
     (da : α) (db : β) (hx : ∀ x, rx x = Array.ofFn (ra x)) (hy : ∀ y, ry y = Array.ofFn (rb y)) (v : SV va vb n bd) :
     sumRowsOf optEl rx ry da db v = Array.ofFn fun i => sumRowOf optEl ra rb i v := by
   cases v with
-  | opt h x => simp only [sumRowsOf, Opt.rowsImpl_eq, Array.map_ofFn]; rfl
+  | opt h x => simp only [sumRowsOf, Opt.rowsImpl_eq]; ext i <;> simp [sumRowOf]
   | gen h tag x y =>
     simp only [sumRowsOf, sumRowOf, hx, hy, Arr.rowsImpl_eq tag]
     refine congrArg Array.ofFn (funext fun i => ?_)
