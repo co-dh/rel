@@ -75,7 +75,7 @@ theorem Lang.Gen.atom_get_bound {n : USize} {ws : List String} {hw : QAtomicType
       (Column.bitsAt (Gen.unhex ws) (8 * i) 8).toInt64.toInt ≤ hi)
     (i : Fin n.toNat) :
     lo ≤ ((Gen.atom .i64 n ws hw).1.get i).toInt ∧ ((Gen.atom .i64 n ws hw).1.get i).toInt ≤ hi := by
-  rw [(Gen.atom_get ⟨hs, fun h => nomatch h⟩ (by decide) i).1]
+  rw [(Gen.atom_get (hw := hw) ⟨hs, nofun⟩ (by decide) i).1]
   exact hb i (by have := i.2; omega)
 
 /-- **A row of one generated literal is a row of another** when some word `j` of the first text is word `i` of the
@@ -89,7 +89,7 @@ theorem Lang.Gen.atom_row_mem {n n0 : USize} {ws ws0 : List String} {hw : QAtomi
     ∃ j : Fin n.toNat, (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 n0 ws0 hw0).1.get ⟨i, hi⟩ := by
   obtain ⟨j, hj, h⟩ := h
   refine ⟨⟨j, by omega⟩, ?_⟩
-  rw [(Gen.atom_get ⟨hs, fun h => nomatch h⟩ (by decide) _).1, (Gen.atom_get ⟨hs0, fun h => nomatch h⟩ (by decide) _).1]
+  rw [(Gen.atom_get (hw := hw) ⟨hs, nofun⟩ (by decide) _).1, (Gen.atom_get (hw := hw0) ⟨hs0, nofun⟩ (by decide) _).1]
   exact congrArg _ h
 
 end Rel

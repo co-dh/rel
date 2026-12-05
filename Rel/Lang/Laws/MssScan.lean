@@ -126,17 +126,17 @@ theorem foldrDen_graph {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {TS :
 /-- **`safe greedy = safe scan` on the program `mss`**: `Tm.toScanAt_den` at the literals the program elaborates. `T` is
     the one-row table of `zero` (value column at `m0 p0`), `U` the universe of `N` (`m p`, words below `2 ^ 62` by `hb`,
     holding `zero` by `hz0`). -/
-theorem Tm.toScanMssList_den {n : USize} {m p m0 p0 : List String}
+theorem Tm.toScanMssList_den {n : USize} {ws ws0 : List String}
     {hw hw0 : QAtomicType.i64.width.isSome = true}
-    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
+    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
-      (Gen.atom .i64 n m p hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1.get i := by
+      (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
     (ρ : Val) :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1
-    let U := (Gen.atom .i64 n m p hw).1
+      (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
+    let U := (Gen.atom .i64 n ws hw).1
     (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U))) (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix")))
         (Tm.lam (Tm.comp Tm.mem (Tm.foldr (Tm.ran (Tm.val T)) (Tm.mssOP T U))))) (Tm.mssEst U))).den ρ =
       (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U))) (Tm.comp (Tm.comp (Tm.foldr (Tm.ran (Tm.comp (Tm.val T)
@@ -154,24 +154,24 @@ theorem Tm.toScanMssList_den {n : USize} {m p m0 p0 : List String}
   · intro z hz
     obtain ⟨i, -, rfl⟩ := (Tm.relV_den ρ _ _ _ _).1 hz
     obtain ⟨j, hj⟩ := hz0 i
-    have hj' : ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 n m p hw).1 j =
-        ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1 i := by
+    have hj' : ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 n ws hw).1 j =
+        ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1 i := by
       rw [Vals.row_atom, Vals.row_atom]; exact hj
     exact ⟨j, hj'.symm, hj'.symm⟩
 
 /-- **`safe greedy = safe scan` on the program `mss`**, the scan's carrier `N×P(N)` (`k`'s set of candidates is a set):
     `Tm.toScanMssList_den` on the carrier `N×[N]`, which `𝟙×elems` maps the set carrier onto (`foldrDen_graph`). -/
-theorem Tm.toScanMss_den {n : USize} {m p m0 p0 : List String}
+theorem Tm.toScanMss_den {n : USize} {ws ws0 : List String}
     {hw hw0 : QAtomicType.i64.width.isSome = true}
-    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
+    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
-      (Gen.atom .i64 n m p hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1.get i := by
+      (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
     (ρ : Val) :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1
-    let U := (Gen.atom .i64 n m p hw).1
+      (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
+    let U := (Gen.atom .i64 n ws hw).1
     (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
       (Tm.outerSetJ (Tm.foldr (Tm.ran (Tm.val T)) (Tm.mssOP T U)) (Tm.mssEst U))).den ρ =
       (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U))) (Tm.comp (Tm.comp (Tm.comp (Tm.foldr (Tm.ran (Tm.comp (Tm.val T)

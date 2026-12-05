@@ -46,17 +46,17 @@ theorem lamSuffixLam_total {B C : Obj} (hC : C.flat = true)
 
 /-- **`toShape` on the program `mss`**: `mss = shape`, with the same literals as `Tm.estUnion_den` (`T` the one-row table
     of `zero`, `U` the universe of the sums). No guard: no premise past those of `estUnion`. -/
-theorem Tm.toShape_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.toShape_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
-    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
+    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
-      (Gen.atom .i64 n m p hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1.get i := by
+      (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
     (ρ : Val) :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1
-    let U := (Gen.atom .i64 n m p hw).1
+      (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
+    let U := (Gen.atom .i64 n ws hw).1
     Tm.den ρ (Tm.comp (Tm.lam (Tm.comp (Tm.comp (Tm.prim (rowOf "suffix") : Tm (.arr (.atom .i64)) (.arr (.atom .i64)))
         (Tm.prim (rowOf "prefix"))) (Tm.sumTm T (Tm.uni U))))
       (Tm.est (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))))) =
@@ -66,8 +66,8 @@ theorem Tm.toShape_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.i
   dsimp only at hE ⊢
   rw [Tm.outerSetJ_den]
   generalize (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-    (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1 = T at hE ⊢
-  generalize (Gen.atom .i64 n m p hw).1 = U at hE ⊢
+    (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1 = T at hE ⊢
+  generalize (Gen.atom .i64 n ws hw).1 = U at hE ⊢
   generalize Tm.est (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))) = EST at hE ⊢
   simp only [Tm.den, Prim.den_suffix, Prim.den_prefix] at hE ⊢
   let Sf : Core.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.arr (.atom .i64))) := splitDen false (Obj.atom .i64).El
@@ -82,17 +82,17 @@ theorem Tm.toShape_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.i
 
 /-- **`toShape` under `safe`**: `safe mss = safe shape`, `Tm.toShape_den` composed after `safe` (a `calc` step has no
     congruence through the `safe` context, so the step is stated whole, as `Tm.toFused_den` is). -/
-theorem Tm.toShapeSafe_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.toShapeSafe_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
-    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
+    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
-      (Gen.atom .i64 n m p hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1.get i := by
+      (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
     (ρ : Val) :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1
-    let U := (Gen.atom .i64 n m p hw).1
+      (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
+    let U := (Gen.atom .i64 n ws hw).1
     Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U))) (Tm.comp (Tm.lam (Tm.comp (Tm.comp
         (Tm.prim (rowOf "suffix") : Tm (.arr (.atom .i64)) (.arr (.atom .i64))) (Tm.prim (rowOf "prefix")))
         (Tm.sumTm T (Tm.uni U))))
@@ -153,17 +153,17 @@ theorem foldrDen_congr_inv {E V : Obj} (Z Z' : Core.Rel (Obj.El V) (Obj.El V))
     `Tm.greedyMss_den` at `s` turns `Λ(⦇S⦈) est` into `⦇Λ(zero) est, Λ(S) est⦈`; there the seed `Λ(zero) est` is `zero`
     and the steps agree on the fold's values, which stay in `U`. `oplus` is its body inlined, as a theorem builds a
     definition it uses (no run-mode cast in front). -/
-theorem Tm.toGreedy_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.i64.width.isSome = true}
+theorem Tm.toGreedy_den {n : USize} {ws ws0 : List String} {hw : QAtomicType.i64.width.isSome = true}
     {hw0 : QAtomicType.i64.width.isSome = true}
-    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n m p hw).1 → ∀ i, Bnd (U.row i) := by
+    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; subst hU; exact Rel.Lang.Gen.atom_bnd (i := i))
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
-      (Gen.atom .i64 n m p hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1.get i := by
+      (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
     (ρ : Val) :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1
-    let U := (Gen.atom .i64 n m p hw).1
+      (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
+    let U := (Gen.atom .i64 n ws hw).1
     Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
       (Tm.outerTm (Tm.foldr (Tm.ran (Tm.val T)) (Tm.mssS T U)) (Tm.mssEst U))) =
     Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
@@ -171,8 +171,8 @@ theorem Tm.toGreedy_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.
   have hGM := Tm.greedyMss_den (hb := hb) (hz0 := hz0) ρ
   dsimp only at hGM ⊢
   obtain ⟨T, hTe⟩ : ∃ T, T = (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-    (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0)).1 := ⟨_, rfl⟩
-  obtain ⟨U, hUe⟩ : ∃ U, U = (Gen.atom .i64 n m p hw).1 := ⟨_, rfl⟩
+    (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1 := ⟨_, rfl⟩
+  obtain ⟨U, hUe⟩ : ∃ U, U = (Gen.atom .i64 n ws hw).1 := ⟨_, rfl⟩
   rw [← hTe, ← hUe] at hGM ⊢
   rw [← hUe] at hz0
   have hn : T.n.toNat = 1 := by rw [hTe]; simp [Gen.relV]
@@ -192,7 +192,7 @@ theorem Tm.toGreedy_den {n : USize} {m p m0 p0 : List String} {hw : QAtomicType.
     obtain ⟨i, -, rfl⟩ := (Tm.relV_den ρ _ _ _ _).1 hv
     obtain ⟨j, hj⟩ := hz0 i
     have hj' : ValsB.row (o := false) (A := .atom .i64) U j =
-        ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) m0 p0 hw0).1 i := by
+        ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1 i := by
       rw [Vals.row_atom, Vals.row_atom]; exact hj
     exact ⟨j, hj'.symm, hj'.symm⟩
   have hSum := Tm.sumTm_den ρ T (Tm.uni U) hU

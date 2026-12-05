@@ -106,7 +106,10 @@ theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) ["0000000000000000"] = (ze
       cases a; cases b; simp_all
     apply hb; rw [Gen.unhex_toList]; with_unfolding_all rfl
   have hw : Gen.words (USize.ofNat 1) ["0000000000000000"] = #[0] := by
-    simp only [Gen.words, h1, hu]; decide +kernel
+    apply Array.ext (by simp [Gen.words])
+    intro i h _
+    obtain rfl : i = 0 := by simp [Gen.words] at h; omega
+    simp only [Gen.words, hu, Array.getElem_map, Array.getElem_range]; decide +revert
   have h : (Gen.unhex ["0000000000000000"]).size = 8 * (USize.ofNat 1).toNat ∧
       (QAtomicType.i64 = .u1 → ∀ i (h : i < (Gen.words (USize.ofNat 1) ["0000000000000000"]).size),
         (Gen.words (USize.ofNat 1) ["0000000000000000"])[i] < 2) := ⟨by rw [h1, hu]; rfl, fun h => nomatch h⟩

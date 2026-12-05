@@ -326,9 +326,9 @@ abbrev Tm.partyT (k : Nat) (w : String) : Tm .long (.arr .long) := Tm.comp (Tm.f
     disjoint and a party built from them stays independent); `dom(party(B)) = 𝟙` (each employee has a party, so no
     cycle lies below him; the right side always holds the empty set, so this is needed). The hylo indices `k*` are the
     elaborator's, one per occurrence. -/
-theorem Tm.partySet_den {n12 : USize} {m12 p12 : List String} {hw12 : QAtomicType.i64.width.isSome = true}
+theorem Tm.partySet_den {n12 : USize} {ws12 : List String} {hw12 : QAtomicType.i64.width.isSome = true}
     {k1 k17 : Nat} {w1 w17 : String} (hk1 : k1 ≠ 0 := by decide) (hk17 : k17 ≠ 0 := by decide) (ρ : Val) :
-    let U := (Gen.atom .i64 n12 m12 p12 hw12).1
+    let U := (Gen.atom .i64 n12 ws12 hw12).1
     Tm.den ρ (Tm.comp (Tm.conv (Tm.var 0 : Tm .long .long)) (Tm.var 0 : Tm .long .long)) ⊑
       Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.partyT k17 w17))) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
