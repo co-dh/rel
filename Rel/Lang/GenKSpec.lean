@@ -201,13 +201,13 @@ theorem ofVals_row_sound {f : {n : USize} → Vals A n → Except String (Tab A 
 theorem zero_sound : ∀ K, K.WF → (GenK.zero A B).Reps K 𝟘 :=
   fun _ _ => (reps_iff _ _ _).2 fun _ h x y _ _ _ => Tab.zero_holds h x y
 
-theorem val_sound (R : Tab A B × Bool) (hR : R.2 = true → R.1.WF) : ∀ K, K.WF → (GenK.val A B R).Reps K (rep R.1) := fun K hW => by
+theorem val_sound (R : Tab A B × Except String Unit) (hR : R.2 = .ok () → R.1.WF) : ∀ K, K.WF → (GenK.val A B R).Reps K (rep R.1) := fun K hW => by
   rw [reps_iff]; intro t h; unfold GenK.val const at h
   split at h
   · exact fun x y _ _ _ => Tab.canon_holds h (hR ‹_›) x y
   · nomatch h
 
-theorem uni_sound {m : USize} (U : Vals A m × Bool) (hU : U.2 = true → Vals.WF U.1) :
+theorem uni_sound {m : USize} (U : Vals A m × Except String Unit) (hU : U.2 = .ok () → Vals.WF U.1) :
     ∀ K, K.WF → (GenK.uni A m U).Reps K ((graph U.1.row)° ≫ graph U.1.row) := fun K hW => by
   rw [reps_iff]; intro t h; unfold GenK.uni const at h
   split at h

@@ -132,12 +132,6 @@ chain `[(.and, 0), (.or, s)]`, written at `u1`); at `true` the mask owning every
 def tagCol (n : USize) (s : Bool) : Except String (Arr .u1 n) :=
   colArr .first n .pos .pos .u1 .i64 [] [(.and, 0), (.or, if s then 1 else 0)]
 
-/-- The first of the `n` cells `[lo, hi)` that is no slice of a payload of `m` rows (`0 ≤ lo ≤ hi ≤ m` fails), the
-check `readVals` makes once (PLAN 8.5); `none` is `Vals.WF`'s cell clause (`cellBad_none`). -/
-def cellBad {n : USize} (m : USize) (lo hi : Arr .i64 n) : Option (Fin n.toNat) :=
-  (List.finRange n.toNat).find? fun i =>
-    !decide (0 ≤ (lo.get i).toInt ∧ (lo.get i).toInt ≤ (hi.get i).toInt ∧ (hi.get i).toInt ≤ (m.toNat : Int))
-
 /-- `ok` where the boolean column `b` is all `0` (`Arr.zeroK`, `Arr.noneK_get`); else the error names the first row
 holding `1` (`whereCol`, one `Arr.read`). -/
 def Arr.noneK {n : USize} (what : String) (b : Arr .u1 n) : Except String Unit :=
@@ -168,14 +162,14 @@ def ColB.bound (w : UInt64) : {o : Bool} → {n : USize} → ColB o .i64 n → E
     (← scanOpt .max false .i64 .i64 n none [(n, Opt.enc x), (n, ← colConst n w)]).toArr "bound: max with a constant"
 
 /-- `Opt.filler t` decided: the null off `general`, at `general` its one point `()`. -/
-def Opt.fillerOk : (t : QAtomicType) → Option (El t) → Bool
+noncomputable def Opt.fillerOk : (t : QAtomicType) → Option (El t) → Bool
   | .general, some _ => true
   | .general, none => false
   | .u1, v | .u8, v | .i16, v | .i32, v | .i64, v | .f32, v | .f64, v | .char, v | .i8, v | .sym, v | .date, v
   | .datetime, v => v.isNone
 
 /-- `ColB.OwnedOn` decided over the rows `P` owns: an `Opt` leaf is no null on `P` and `Opt.fillerOk` off it. -/
-def ColB.ownedOk : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → (Fin n.toNat → Bool) → Bool
+noncomputable def ColB.ownedOk : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → (Fin n.toNat → Bool) → Bool
   | false, _, _, _, _ => true
   | true, t, n, x, P => (List.finRange n.toNat).all fun i =>
     if P i then (Opt.get x i).isSome else Opt.fillerOk t (Opt.get x i)
@@ -191,7 +185,7 @@ def ColB.ownedOkK : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o 
 
 /-- The cell clause of an `arr` or `fix F` side over the rows `P` owns: its bounds hold no unowned null and each owned
 cell `[lo, hi)` is a slice of the `m` payload rows. -/
-def cellsBoundsOk {o : Bool} {n : USize} (m : USize) (lo hi : ColB o .i64 n) (P : Fin n.toNat → Bool) : Bool :=
+noncomputable def cellsBoundsOk {o : Bool} {n : USize} (m : USize) (lo hi : ColB o .i64 n) (P : Fin n.toNat → Bool) : Bool :=
   ColB.ownedOk lo P && ColB.ownedOk hi P &&
     (List.finRange n.toNat).all fun i => !P i || decide (0 ≤ (ColB.get lo i).toInt ∧
       (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧ (ColB.get hi i).toInt ≤ (m.toNat : Int))
@@ -207,7 +201,7 @@ def cellsBoundsOkK {o : Bool} {n : USize} (m : USize) (lo hi : ColB o .i64 n) (P
 
 /-- A sum side's clause over the rows `P` owns, from the view of its columns (`cx`, `cy` the summands'): the band holds
 no null on `P`, or the tag is `false` off `P` and each summand owns the rows of `P` its tag names. -/
-def sumCellsOk {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
+noncomputable def sumCellsOk {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
     (cx : {l : USize} → va l → (Fin l.toNat → Bool) → Bool) (cy : {l : USize} → vb l → (Fin l.toNat → Bool) → Bool)
     (P : Fin n.toNat → Bool) : SV va vb n bd → Bool
   | .opt _ x => (List.finRange n.toNat).all fun i => P i || (Opt.get x i).isNone
@@ -231,7 +225,7 @@ mutual
 /-- `ValsB.WFOn` decided over the rows `P` owns (`ValsB.cellsOkOn_wf`): the cell clause of an `arr` or `fix F` side (of
 `fix F` each owned cell one tree, `cellTreeBad`, and `d` its depths, `cellDepthBad`), the
 filler clause of a leaf (`ColB.ownedOk`), the tag `false` off `P` and each summand owning the rows of `P` its tag names. -/
-def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Bool) → Bool
+noncomputable def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Bool) → Bool
   | _, .atom _, _, x, P => ColB.ownedOk x P
   | _, .one, _, _, _ => true
   | _, .fix F, _, ⟨m, lo, hi, d, f⟩, P => cellsBoundsOk m lo hi P && (cellTreeBad F lo hi f P).isNone &&
@@ -246,7 +240,7 @@ def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n �
   | _, .sum a b, _, s, P => sumCellsOk (fun x P => ValsB.cellsOkOn (o := true) (A := a) x P)
       (fun y P => ValsB.cellsOkOn (o := true) (A := b) y P) P (ValsB.view s)
 /-- `ValsB.cellsOkOn` of the columns of `F`'s shape rows. -/
-def Lang.PF.cellsOkOn : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n →
+noncomputable def Lang.PF.cellsOkOn : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n →
     (Fin n.toNat → Bool) → Bool
   | _, _, .one, _, _, _ => true
   | _, _, .const _, _, x, P => ValsB.cellsOkOn x P
@@ -256,8 +250,9 @@ def Lang.PF.cellsOkOn : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} →
   | _, _, .prod _ _ _, _, x, P => Lang.PF.cellsOkOn x.1 P && Lang.PF.cellsOkOn x.2 P
 end
 
-/-- `Vals.WF` decided (`Vals.cellsOk_wf`), for a table no `readVals` read (a literal, a universe). -/
-def ValsB.cellsOk {A : Obj} {n : USize} (x : Vals A n) : Bool := ValsB.cellsOkOn x fun _ => true
+/-- `Vals.WF` decided (`Vals.cellsOk_wf`), for a table no `readVals` read (a literal, a universe); the check that
+runs is `ValsB.cellsOkK`. -/
+noncomputable def ValsB.cellsOk {A : Obj} {n : USize} (x : Vals A n) : Bool := ValsB.cellsOkOn x fun _ => true
 
 /-- The words of `x` with `s` added: one `kscan` whose post chain adds `s` (`colMap_const_eq`). -/
 def Arr.shift {n : USize} (s : UInt64) (x : Arr .i64 n) : Except String (Arr .i64 n) :=

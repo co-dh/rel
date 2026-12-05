@@ -19,17 +19,17 @@ def pairs (m : Nat) (f : Nat → Nat) : Tab .long .long :=
 
 /-- The frame: row `i` holds the value `i·7919 mod 1000`. -/
 def R : Rel .long .long :=
-  val _ _ (pairs n fun i => i * 7919 % 1000, true)
+  val _ _ (pairs n fun i => i * 7919 % 1000, .ok ())
 
 /-- The key `v mod m` of each of the 1000 values. -/
 def key (m : Nat) : Rel .long .long :=
-  val _ _ (pairs 1000 fun v => v % m, true)
+  val _ _ (pairs 1000 fun v => v % m, .ok ())
 
 /-- The values below 500 each their own key, the other 500 one key: 501 groups, one of `n / 2` rows. -/
-def skew : Rel .long .long := val _ _ (pairs 1000 fun v => min v 500, true)
+def skew : Rel .long .long := val _ _ (pairs 1000 fun v => min v 500, .ok ())
 
 /-- The coreflexive of the values below 500. -/
-def p : Rel .long .long := val _ _ (pairs 500 id, true)
+def p : Rel .long .long := val _ _ (pairs 500 id, .ok ())
 
 def groups (k : Rel .long .long) : Rel .long (.arr .long) :=
   let rk := comp _ _ _ R k

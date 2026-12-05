@@ -2536,7 +2536,7 @@ def litCol (p : Pos) (n : USize) (o : OTy) (rows : List Tup) : Except Err ((A : 
       | .set es => if set then pure es else throw ⟨p, s!"{(Tup.set es).show} is a set, and {o}'s value is an array: write {(Tup.arr es).show}"⟩
       | r => throw ⟨p, s!"a literal's element of {o} is {if set then "a set" else "an array"}, found {r.show}"⟩
     -- each set cell ascending in `Obj.lt`, each element once (`Obj.key_inj`): the order of the elements' values, read
-    -- off their column; `ValsB.cellsOk` checks the result where the literal enters (`Tm.gen`)
+    -- off their column; `ValsB.cellsOkK` checks the result where the literal enters (`Tm.gen`)
     let ts ← if !set then pure ts else do
       let es := ts.flatten
       needSize es.length "literal set elements" (fun _ => internal dp "literal set elements") fun m => do

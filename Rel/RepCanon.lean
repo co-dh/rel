@@ -483,7 +483,7 @@ theorem ValsB.gather_row {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {
 /-- **A side whose every cell is a slice of its payload** (PLAN 8.5), over the rows `P` the side owns: at an `arr` side
 each owned row's `[lo, hi)` has `0 ≤ lo ≤ hi ≤ m` and the payload is `WFOn` all its rows; an `Opt` leaf (`o = true`) is
 no null on `P` and the filler (`Opt.filler`) off `P`, so two unowned rows read alike; a generic sum has tag `false` off `P`, and each summand owns the rows of `P` its tag names.
-`readVals` checks the cells (`cellBad`) and each producer keeps it, so a reader may take `[lo, hi)` as it is, where
+`readVals` checks the cells (`cellBadMask`) and each producer keeps it, so a reader may take `[lo, hi)` as it is, where
 `ValsB.row` clamps it. -/
 def ColB.OwnedOn : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → (Fin n.toNat → Prop) → Prop
   | false, _, _, _, _ => True

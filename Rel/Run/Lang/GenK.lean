@@ -33,11 +33,11 @@ open Rel Gen
 def const (A B : Obj) (t : Except String (Tab A B)) : Rel A B := .tab t
 
 /-- A literal: its `foR` columns as `Gen.atom` rebuilt them, in canonical order (`Tab.canon`); a column whose
-    payload does not fit its length is an error. -/
-def val (A B : Obj) (R : Tab A B × Bool) : Rel A B :=
-  const A B (if R.2 then Tab.canon R.1 else .error s!"val: a literal column of {R.1.n} rows does not fit its payload")
-def uni (A : Obj) (m : USize) (U : Vals A m × Bool) : Rel A A :=
-  const A A (if U.2 then Tab.idU U.1 else .error s!"uni: a universe column of {m} rows does not fit its payload")
+    payload does not fit its length is an error, the cell check's (`ValsB.cellsOkK`). -/
+def val (A B : Obj) (R : Tab A B × Except String Unit) : Rel A B :=
+  const A B (match R.2 with | .ok _ => Tab.canon R.1 | .error e => .error s!"val: a literal of {R.1.n} rows: {e}")
+def uni (A : Obj) (m : USize) (U : Vals A m × Except String Unit) : Rel A A :=
+  const A A (match U.2 with | .ok _ => Tab.idU U.1 | .error e => .error s!"uni: a universe of {m} rows: {e}")
 def zero (A B : Obj) : Rel A B := const A B Tab.zero
 
 /-- A leaf on demand: `f` on the values its context knows its domain to hold; an error where it is unknown. -/
