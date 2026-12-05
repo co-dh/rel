@@ -136,18 +136,33 @@ def _root_.Rel.sumShapeOf {va vb : USize → Type} {n : USize} {bd : Option QAto
   | .opt _ _ => True
   | .gen _ _ x y => sx x ∧ sy y
 
-/-- A side whose cells are slices of its payload on every row, as `readValsB` checks them (`cellBadB`) and with the
+/-- The bound of row `i` of a cell column at ownership `o`, a null row read as `0` (the empty cell `[0, 0)`), where
+`ColB.get` reads it as `i64` min: the reading `Shape` states every row's cell in; a spec only, never run. -/
+noncomputable def ColB.cellBound : {o : Bool} → {n : USize} → ColB o .i64 n → Fin n.toNat → Int64
+  | false, _, x, i => x.get i
+  | true, _, x, i => (Opt.get x i).getD 0
+
+/-- At an owned row the bound is the row (`ColB.get`): an `Opt`'s `some` is read as it is. -/
+theorem ColB.get_cellBound {o : Bool} {n : USize} {x : ColB o .i64 n} {P : Fin n.toNat → Prop} (h : ColB.OwnedOn x P)
+    {i : Fin n.toNat} (hp : P i) : ColB.get x i = ColB.cellBound x i := by
+  cases o
+  · rfl
+  · obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.1 ((h i).1 hp)
+    simp [ColB.get, ColB.cellBound, hv]
+
+/-- A side whose cells are slices of its payload on every row, as `readValsB` checks them (`checkCells`) and with the
 payload `WFOn`, and whose summands hold such sides; what `readValsB` reads before `fillBad` says which rows are owned.
 A `fix F` side is an `arr` side whose payload is its shape rows; its trees are checked over the owned rows (`fillBad`). -/
 def _root_.Rel.ValsB.Shape : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Prop
   | _, .atom _, _, _ => True
   | _, .one, _, _ => True
-  | _, .fix _, _, ⟨m, lo, hi, _, f⟩ => (∀ i, 0 ≤ (ColB.bound lo i).toInt ∧
-      (ColB.bound lo i).toInt ≤ (ColB.bound hi i).toInt ∧ (ColB.bound hi i).toInt ≤ (m.toNat : Int)) ∧
+  | _, .fix _, _, ⟨m, lo, hi, _, f⟩ => (∀ i, 0 ≤ (ColB.cellBound lo i).toInt ∧
+      (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧ (ColB.cellBound hi i).toInt ≤ (m.toNat : Int)) ∧
       Lang.PF.WFOn f fun _ => True
   | _, .prod _ _, _, x => ValsB.Shape x.1 ∧ ValsB.Shape x.2
-  | _, .arr _, _, ⟨m, lo, hi, f⟩ | _, .set _, _, ⟨m, lo, hi, f⟩ | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩ => (∀ i, 0 ≤ (ColB.bound lo i).toInt ∧
-      (ColB.bound lo i).toInt ≤ (ColB.bound hi i).toInt ∧ (ColB.bound hi i).toInt ≤ (m.toNat : Int)) ∧
+  | _, .arr _, _, ⟨m, lo, hi, f⟩ | _, .set _, _, ⟨m, lo, hi, f⟩ | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩ => (∀ i,
+      0 ≤ (ColB.cellBound lo i).toInt ∧ (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧
+      (ColB.cellBound hi i).toInt ≤ (m.toNat : Int)) ∧
       ValsB.WFOn f fun _ => True
   | _, .sum a b, _, s => sumShapeOf (fun x => ValsB.Shape (o := true) (A := a) x)
       (fun y => ValsB.Shape (o := true) (A := b) y) (ValsB.view s)
@@ -161,21 +176,6 @@ def _root_.Rel.Lang.PF.Shape : {o b : Bool} → {F : Lang.PF Obj b} → {n : USi
       (fun y => Lang.PF.Shape (o := true) (F := g) y) (scView _ s)
   | _, _, .prod _ _ _, _, x => Lang.PF.Shape x.1 ∧ Lang.PF.Shape x.2
 
-/-- `cellBadB` finds no bad cell exactly where every row's bounds (`ColB.bound`) are a slice. -/
-theorem cellBadB_none {o : Bool} {n : USize} {m : USize} {lo hi : ColB o .i64 n} : cellBadB m lo hi = none ↔
-    ∀ i, 0 ≤ (ColB.bound lo i).toInt ∧ (ColB.bound lo i).toInt ≤ (ColB.bound hi i).toInt ∧
-      (ColB.bound hi i).toInt ≤ (m.toNat : Int) := by
-  cases o
-  · exact cellBad_none
-  · simp [cellBadB, ColB.bound, List.find?_eq_none]
-
-/-- At an owned row the bound is the row (`ColB.get`): an `Opt`'s `some` is read as it is. -/
-theorem ColB.get_bound {o : Bool} {n : USize} {x : ColB o .i64 n} {P : Fin n.toNat → Prop} (h : ColB.OwnedOn x P)
-    {i : Fin n.toNat} (hp : P i) : ColB.get x i = ColB.bound x i := by
-  cases o
-  · rfl
-  · obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.1 ((h i).1 hp)
-    simp [ColB.get, ColB.bound, hv]
 
 theorem tags_getD {n : USize} (tag : Arr .u1 n) (i : Fin n.toNat) : (Arr.rowsImpl tag).getD i.1 false = tag.get i := by
   rw [Arr.rowsImpl_eq]; simp [Array.getD, i.2]
@@ -281,7 +281,7 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
     obtain ⟨ht, hd⟩ := checkTrees_ok h
-    exact ⟨hl, hh, fun i hp => by rw [ColB.get_bound hl hp, ColB.get_bound hh hp]; exact hS.1 i, hS.2,
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
       fun i hp => cellTreeBad_none ht i ((hP i).1 hp), fun i hp => cellDepthBad_none hd i ((hP i).1 hp)⟩
   | _, .prod a b, _, p, own, x, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
@@ -290,18 +290,18 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
   | _, .arr b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨hl, hh⟩ := cellsFill_ok h hP
-    exact ⟨hl, hh, fun i hp => by rw [ColB.get_bound hl hp, ColB.get_bound hh hp]; exact hS.1 i, hS.2⟩
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2⟩
   | _, .set b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
-    exact ⟨hl, hh, fun i hp => by rw [ColB.get_bound hl hp, ColB.get_bound hh hp]; exact hS.1 i, hS.2,
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
       fun i hp => checkSet_ok h i ((hP i).1 hp)⟩
   | _, .nonEmpty b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
-    exact ⟨hl, hh, fun i hp => by rw [ColB.get_bound hl hp, ColB.get_bound hh hp]; exact hS.1 i, hS.2,
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
       fun i hp => checkNonEmpty_ok h i ((hP i).1 hp)⟩
   | _, .sum a b, n, p, own, s, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
@@ -332,13 +332,43 @@ theorem _root_.Rel.Lang.PF.fillBad_wf (dir : String) : {o b : Bool} → (F : Lan
     exact sumFill_wf (fun q w x hs _ _ _ h P hP => Lang.PF.fillBad_wf dir f q w x hs h P hP)
       (fun q w y hs _ _ _ h P hP => Lang.PF.fillBad_wf dir g q w y hs h P hP) _ hS h P hP
 
-/-- `checkCells` that returned found no bad cell. -/
+/-- `checkCells` that returned found every cell a slice: at `o = false` no row in `cellBadMask`; at `o = true`
+`cellsBoundsOk` over the rows `valMask` holds, and off them both bounds are null (`ColB.ownedOk_on`), read as `[0, 0)`. -/
 theorem checkCells_ok {o : Bool} {n : USize} {dir p fe : String} {m : USize} {lo hi : ColB o .i64 n} {u : PUnit}
-    {s s' : Void IO.RealWorld} (h : checkCells dir p fe m lo hi s = .ok u s') : cellBadB m lo hi = none := by
+    {s s' : Void IO.RealWorld} (h : checkCells dir p fe m lo hi s = .ok u s') : ∀ i, 0 ≤ (ColB.cellBound lo i).toInt ∧
+      (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧ (ColB.cellBound hi i).toInt ≤ (m.toNat : Int) := by
   unfold checkCells at h
-  cases hc : cellBadB m lo hi with
-  | none => rfl
-  | some i => simp only [hc] at h; exact (io_throw_ne h).elim
+  cases hk : cellsOk m lo hi with
+  | error e =>
+    simp only [hk] at h
+    obtain ⟨a, s1, -, h⟩ := io_bind_ok h
+    split at h <;> exact (io_throw_ne h).elim
+  | ok u =>
+  cases o with
+  | false =>
+    cases hb : cellBadMask m lo hi with
+    | error e => rw [cellsOk, hb] at hk; cases hk
+    | ok b =>
+    rw [cellsOk, hb] at hk
+    intro i
+    exact cellBadMask_get hb i (Arr.noneK_get hk i)
+  | true =>
+    cases hP : valMask lo with
+    | error e => rw [cellsOk, hP] at hk; cases hk
+    | ok P =>
+    rw [cellsOk, hP] at hk
+    have hc : cellsBoundsOkK m lo hi P = .ok () := hk
+    have hb := cellsBoundsOkK_ok hc
+    simp only [cellsBoundsOk, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies] at hb
+    obtain ⟨⟨hl, hh⟩, hb⟩ := hb
+    have ol := ColB.ownedOk_on (Q := fun i => P.get i = true) lo (fun _ => Iff.rfl) hl
+    have oh := ColB.ownedOk_on (Q := fun i => P.get i = true) hi (fun _ => Iff.rfl) hh
+    intro i
+    rcases Bool.eq_false_or_eq_true (P.get i) with hp | hp
+    · rw [← ColB.get_cellBound ol hp, ← ColB.get_cellBound oh hp]; simpa [hp] using hb i
+    · have e₁ := (ol i).2 (by simp [hp]); have e₂ := (oh i).2 (by simp [hp])
+      simp only [ColB.cellBound, e₁, e₂, Opt.filler]
+      exact ⟨by decide, Int.le_refl _, Int.le_trans (by decide) (Int.natCast_nonneg _)⟩
 
 /-- `readSumOf` that returned holds the summands' `Shape` (`sx`, `sy`) where each summand reader (`rl`, `rr`) does. -/
 theorem readSumOf_shape {va vb : USize → Type} {bd : Option QAtomicType} {dir p : String}
@@ -397,7 +427,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     obtain ⟨⟨fe, m, e⟩, s2, h2, h⟩ := io_bind_ok h
     obtain ⟨z, s3, h3, h⟩ := io_bind_ok h
     have := io_pure_ok h; subst this
-    have hb := cellBadB_none.1 (checkCells_ok h3)
+    have hb := checkCells_ok h3
     have h2' := (readValsB_wf false b h2).2 rfl
     exact ⟨⟨hb, h2'⟩, fun ho => by subst ho; exact ⟨trivial, trivial, fun i _ => hb i, h2'⟩⟩
   | o, .set b, dir, p, s, s', r, h => by
@@ -405,7 +435,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨⟨fe, m, e⟩, s2, h2, h⟩ := io_bind_ok h
     obtain ⟨z, s3, h3, h⟩ := io_bind_ok h
-    have hb := cellBadB_none.1 (checkCells_ok h3)
+    have hb := checkCells_ok h3
     have h2' := (readValsB_wf false b h2).2 rfl
     cases o
     · simp only [Bool.false_eq_true, ↓reduceIte] at h
@@ -421,7 +451,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨⟨fe, m, e⟩, s2, h2, h⟩ := io_bind_ok h
     obtain ⟨z, s3, h3, h⟩ := io_bind_ok h
-    have hb := cellBadB_none.1 (checkCells_ok h3)
+    have hb := checkCells_ok h3
     have h2' := (readValsB_wf false b h2).2 rfl
     cases o
     · simp only [Bool.false_eq_true, ↓reduceIte] at h
@@ -462,7 +492,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     obtain ⟨⟨m, d⟩, s2, h2, h⟩ := io_bind_ok h
     obtain ⟨e, s3, h3, h⟩ := io_bind_ok h
     obtain ⟨z, s4, h4, h⟩ := io_bind_ok h
-    have hb := cellBadB_none.1 (checkCells_ok h4)
+    have hb := checkCells_ok h4
     have he := (Lang.PF.readCols_wf false F h3).2 rfl
     cases o
     · simp only [Bool.false_eq_true, ↓reduceIte] at h
@@ -578,7 +608,7 @@ theorem frame_wf {B : Obj} {n : USize} {x : Vals B n} {t : Tab .long B} (h : fra
   | ok P => rw [hp] at h; cases h; exact ⟨trivial, hx⟩
 
 /-- **`Table.read` establishes `Tab.WF`**: the cell bounds of its arrays are
-checked at load (`cellBadB`) and a dense sum's summands by `fillBad`. -/
+checked at load (`checkCells`) and a dense sum's summands by `fillBad`. -/
 theorem read_wf {S : Schema} {dir : String} {s s' : Void IO.RealWorld}
     {t : Tab .long S.obj} (h : read S dir s = .ok t s') : Tab.WF t := by
   rw [read] at h

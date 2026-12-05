@@ -131,19 +131,16 @@ def same {F : USize → Type} (fx : String) (n : USize) (fy : String) (y : (m : 
   if h : y.1 = n then pure (h ▸ y.2)
   else throw (IO.userError s!"{fy} has {y.1} rows and {fx} has {n}: the columns of one side have one count")
 
-/-- The first of the `n` cells `[lo, hi)` of columns at ownership `o` that is no slice of a payload of `m` rows: `cellBad`
-    where every row is owned; where a row may be the in-band null (a summand's), the null row reads as the cell `[0, 0)`. -/
-def cellBadB {o : Bool} {n : USize} (m : USize) (lo hi : ColB o .i64 n) : Option (Fin n.toNat) :=
-  match o, lo, hi with
-  | false, lo, hi => cellBad m lo hi
-  | true, lo, hi => (List.finRange n.toNat).find? fun i =>
-      let l := (Opt.get lo i).getD 0; let h := (Opt.get hi i).getD 0
-      !decide (0 ≤ l.toInt ∧ l.toInt ≤ h.toInt ∧ h.toInt ≤ (m.toNat : Int))
+/-- The rows where `x` holds a value, `¬ nulMask`: the rows a summand's cell bound owns. -/
+def valMask {t : QAtomicType} {n : USize} (x : Opt t n) : Except String (Arr .u1 n) := do
+  let z ← Opt.nulMask x
+  colArr .and n z.enc z.enc .u1 .i64 [] [(.not, 0)]
 
-/-- The bound of row `i` of a cell column at ownership `o`, a null row's `0` (as `cellBadB` reads it). -/
-def ColB.bound : {o : Bool} → {n : USize} → ColB o .i64 n → Fin n.toNat → Int64
-  | false, _, x, i => x.get i
-  | true, _, x, i => (Opt.get x i).getD 0
+/-- Row `i` of a cell bound as message text, read by the kernels (`Arr.read`, `Opt.read`), a null row as `ColB.get`
+    reads it (`0`); a refused read gives the kernel's error. -/
+def ColB.text : {o : Bool} → {n : USize} → ColB o .i64 n → Fin n.toNat → String
+  | false, _, x, i => match x.read i with | .ok v => toString v | .error e => e
+  | true, _, x, i => match Opt.read x i with | .ok v => toString (v.getD 0) | .error e => e
 
 /-- The atom column of type `t` at ownership `o` from `path`: `readArr` where every row is owned, `readOpt` where a row
     may be the in-band null. -/
@@ -206,10 +203,10 @@ tree of its shape rows `f`, and `d - d[lo]` is each row's depth in it. -/
 def checkTrees (dir p : String) {o : Bool} {n m : USize} (own : Array Bool) (F : Lang.PF Obj true)
     (lo hi : ColB o .i64 n) (d : Arr .i64 m) (f : Lang.PF.Cols false F m) : IO Unit := do
   if let some i := cellTreeBad F lo hi f fun i => own.getD i.1 true then
-    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.bound lo i}, {ColB.bound hi i}), not \
+    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.text lo i}, {ColB.text hi i}), not \
       exactly one tree of the shape rows under {file dir (p ++ ".e")}: a `fix` cell is the preorder of one tree")
   if let some i := cellDepthBad F lo hi d f fun i => own.getD i.1 true then
-    throw (IO.userError s!"{file dir (p ++ ".d")}: in row {i}'s cell [{ColB.bound lo i}, {ColB.bound hi i}), \
+    throw (IO.userError s!"{file dir (p ++ ".d")}: in row {i}'s cell [{ColB.text lo i}, {ColB.text hi i}), \
       `d - d[lo]` is not each row's preorder depth: a `fix` side's `d` holds its rows' depths")
 
 /-- The one place a `set b` side's cells are checked to ascend in `b.lt`, over the rows `own` owns: past here each
@@ -218,7 +215,7 @@ def checkSet (dir p : String) (b : Obj) {o : Bool} {n m : USize} (own : Array Bo
     (e : ValsB false b m) : IO Unit := do
   if let some i := (List.finRange n.toNat).find? fun i =>
       own.getD i.1 true && !decide ((sliceRows lo hi i (ValsB.row e)).Pairwise b.lt) then
-    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.bound lo i}, {ColB.bound hi i}), whose \
+    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.text lo i}, {ColB.text hi i}), whose \
       rows under {file dir (p ++ ".e")} do not strictly ascend: a `set` cell holds its elements in ascending order")
 
 /-- Check that every owned non-empty list cell has a payload row. -/
@@ -226,7 +223,7 @@ def checkNonEmpty (dir p : String) {b : Obj} {o : Bool} {n m : USize} (own : Arr
     (e : ValsB false b m) : IO Unit := do
   if let some i := (List.finRange n.toNat).find? fun i =>
       own.getD i.1 true && (sliceRows lo hi i (ValsB.row e)).isEmpty then
-    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is an empty list cell [{ColB.bound lo i}, {ColB.bound hi i})")
+    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is an empty list cell [{ColB.text lo i}, {ColB.text hi i})")
 
 mutual
 /-- Every summand of the dense sum (or of one inside a summand) in `x`, over the rows `own` owns, holds the filler off
@@ -261,12 +258,26 @@ def readCells (o : Bool) (dir p : String) : IO ((n : USize) × ColB o .i64 n × 
   let hi ← same (F := ColB o .i64) (file dir (p ++ ".lo")) n (file dir (p ++ ".hi")) (← readCol o .i64 (file dir (p ++ ".hi")))
   return ⟨n, lo, hi⟩
 
-/-- The one place a cell's bounds are checked (PLAN 8.5): past here every cell is a slice of its `m` payload rows, in
-    the file `fe`. -/
+/-- Every cell `[lo, hi)` a slice of `m` payload rows, decided by the kernels: no row in `cellBadMask` where every row is
+    owned; `cellsBoundsOkK` over the rows the bound `lo` holds a value at (`valMask`) where a row may be null. -/
+def cellsOk {n : USize} (m : USize) : {o : Bool} → ColB o .i64 n → ColB o .i64 n → Except String Unit
+  | false, lo, hi => do (← cellBadMask m lo hi).noneK "cells"
+  | true, lo, hi => do cellsBoundsOkK m lo hi (← valMask lo)
+
+/-- The one place a cell's bounds are checked (PLAN 8.5, `cellsOk`): past here every cell is a slice of its `m` payload
+    rows, in the file `fe`. -/
 def checkCells {o : Bool} {n : USize} (dir p fe : String) (m : USize) (lo hi : ColB o .i64 n) : IO Unit := do
-  if let some i := cellBadB m lo hi then
-    throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.bound lo i}, {ColB.bound hi i}), not a slice of the {m} rows of \
-      {fe}: a cell [lo, hi) needs 0 ≤ lo ≤ hi ≤ {m}")
+  if let .error e := cellsOk m lo hi then
+    -- the failing row is looked for only here, so the decision above stays `cellsBoundsOkK`'s
+    let bad : Except String (Arr .u1 n) := match o, lo, hi with
+      | false, lo, hi => cellBadMask m lo hi
+      | true, lo, hi => do
+        colArr .and n (← cellBadMask m (← ColB.bound 0x8000000000000000 lo)
+          (← ColB.bound 0x8000000000000000 hi)).enc (← valMask lo).enc .u1
+    match ← IO.ofExcept (bad >>= firstRow) with
+    | some i => throw (IO.userError s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.text lo i}, \
+        {ColB.text hi i}), not a slice of the {m} rows of {fe}: a cell [lo, hi) needs 0 ≤ lo ≤ hi ≤ {m}")
+    | none => throw (IO.userError s!"{file dir (p ++ ".lo")}, {file dir (p ++ ".hi")}: {e}")
 
 /-- A sum side's columns from `p`, read as `readValsB` reads one: the band's one `Opt` column, or the tag and the two
     summands (`rl`, `rr` read each at its path), of the one count. -/
