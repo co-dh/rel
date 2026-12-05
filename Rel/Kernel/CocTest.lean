@@ -189,7 +189,8 @@ example : parts (Coc.bools 5 (Column.bitAt (bytes1 [0b11111]))) = (md 1 1 5 5 0,
 example : parts (Coc.bools 5 (Column.bitAt (bytes1 [0]))) = (md 0 0 0 5 0, []) := by decide +kernel
 #guard parts (Coc.boolsOf (u 5) (bytes1 [0])) == (md 0 0 0 5 0, [])
 
--- `boolsOf`'s Rust against its body: a mixed, an all-0 and a short all-1 block, and a bitmap shorter than `n`
+-- `boolsOf` against `bools` of the bitmap's bits: a mixed, an all-0 and a short all-1 block, and a bitmap shorter than
+-- `n`. Both are Lean (`boolsOf` has no extern; the Rust writer of this layout is `encode` at width 1, pinned below)
 #guard parts (Coc.boolsOf (u 2600) (packOf 2600 fun i => (i % 3 == 0 && i < 1024) || 2048 ≤ i)) ==
   parts (Coc.bools 2600 (Column.bitAt (packOf 2600 fun i => (i % 3 == 0 && i < 1024) || 2048 ≤ i)))
 #guard parts (Coc.boolsOf (u 12) (bytes1 [0b101])) == parts (Coc.bools 12 (Column.bitAt (bytes1 [0b101])))
