@@ -36,14 +36,9 @@ def Vals.cells {B : Obj} {T : USize} (n : USize) (w : Enc) (pay : Vals B T) : Ex
   pure ⟨T, ← colArr .sub n P w, ← scanArr .first false .i64 .i64 n Option.none [(n, P)], pay⟩
 
 /-- The words of `x` as a nullable column, null in the rows where `big` (a nullable column of `i64` max) is: `min` of the
-two, `big` being above every word of `x` there (null orders below, and `min` is null where any source is); decided
-`Enc.WF` as `Arr.of` decides it. -/
-@[run_legacy]
-def Opt.maskWith {n : USize} (big : Enc) (x : Arr .i64 n) : Except String (Opt .i64 n) := do
-  let e ← colMap .min n big x.enc
-  match Enc.wf? .i64 n e with
-  | some ⟨h⟩ => pure (Opt.mk e h)
-  | none => throw s!"pack: the masked bounds are not {n} well-formed longs (`Enc.wf?` refuses their blocks)"
+two, `big` being above every word of `x` there (null orders below, and `min` is null where any source is). -/
+def Opt.maskWith {n : USize} (big : Enc) (x : Arr .i64 n) : Except String (Opt .i64 n) :=
+  scanOpt .min false .i64 .i64 n none [(n, big), (n, x.enc)]
 
 /-- `x` with every array and set payload cut to the elements its cells read, where at most `1/k` of it is read (`k · T ≤ m`,
 `T` the summed widths): the widths EXPANDed, the payload `kgather`ed there, laid out by `Vals.cells`; nested payloads
