@@ -558,26 +558,10 @@ theorem GenK.after_wf {A B : Obj} {f : {K : Obj} → Tab K A → Except String (
     (hf : ∀ {K : Obj} (D : Tab K A) t, f D = .ok t → D.WF → t.WF) : (GenK.after A B f).Wf :=
   GenK.ofVals_wf fun _ _ t hX h => by obtain ⟨D, hD, h⟩ := GenK.bind_ok h; exact hf D t h (Tab.idU_wf hD hX)
 
-/-- `stepAfter`'s step `D ≫ F` keeps `Tab.WF` (`compT_wf`), so `f` keeping it makes the row `Wf`. -/
-theorem GenK.stepAfter_wf {S T A C : Obj} {F : Rel S T}
-    {f : {K : Obj} → (Tab S S → Except String (Tab S T)) → Tab K A → Except String (Tab K C)}
-    (hf : ∀ {K : Obj} (q : Tab S S → Except String (Tab S T)), (∀ D t, q D = .ok t → D.WF → t.WF) →
-      ∀ (P : Tab K A) t, f q P = .ok t → P.WF → t.WF) (wF : F.Wf) : (GenK.stepAfter S T A C F f).Wf :=
-  GenK.after_wf fun P t h wP => hf _ (fun D _ hD wD =>
-    (compT_wf (r' := .ok D) (fun _ hr => by cases hr; exact wD) wF).runE Known.wf_empty hD) P t h wP
-
 /-- The pair test `Q` run on a `WF` table's pairs (`testAfter`, `testVals`) answers `WF` tables. -/
 theorem GenK.testQ_wf {B : Obj} {Q : Rel (.prod B B) (.prod B B)} (wQ : Q.Wf) :
     ∀ (D : Tab (.prod B B) (.prod B B)) t, Q.runE ⟨some ⟨D.n, D.val⟩, none, none⟩ = .ok t → D.WF → t.WF :=
   fun D _ hD wD => wQ.runE (K := ⟨some ⟨D.n, D.val⟩, none, none⟩) ⟨wD.2, trivial, trivial⟩ hD
-
-theorem GenK.testAfter_wf {B A C : Obj} {Q : Rel (.prod B B) (.prod B B)}
-    {f : {K : Obj} → (Tab (.prod B B) (.prod B B) → Except String (Tab (.prod B B) (.prod B B))) → Tab K A →
-      Except String (Tab K C)}
-    (hf : ∀ {K : Obj} (q : Tab (.prod B B) (.prod B B) → Except String (Tab (.prod B B) (.prod B B))),
-      (∀ D t, q D = .ok t → D.WF → t.WF) → ∀ (P : Tab K A) t, f q P = .ok t → P.WF → t.WF) (wQ : Q.Wf) :
-    (GenK.testAfter B A C Q f).Wf :=
-  GenK.after_wf fun P t h wP => hf _ (GenK.testQ_wf wQ) P t h wP
 
 theorem GenK.testVals_wf {B A C : Obj} {Q : Rel (.prod B B) (.prod B B)}
     {f : {n : USize} → (Tab (.prod B B) (.prod B B) → Except String (Tab (.prod B B) (.prod B B))) → Vals A n →
@@ -628,7 +612,7 @@ theorem GenK.fold_wf {E V : Obj} {e : Rel V V} {S : Rel (.prod V E) V} (we : e.W
   obtain ⟨z, hz, h⟩ := GenK.bind_ok h
   exact Tab.foldRounds_wf (fun _ _ => Tab.peelL_wf)
     (fun _ _ _ hs wP wel => (GenK.compT_wf (fun _ hp => Tab.pair_wf hp wP wel) wS).runE Known.wf_empty hs) h
-    (Tab.idU_wf hI hX) (Tab.top_wf hT hX (we.runE Known.wf_empty hv).2) (Tab.zero_wf hz)
+    (Tab.idU_wf hI hX) (Tab.cross_wf hT hX (we.runE Known.wf_empty hv).2) (Tab.zero_wf hz)
 theorem GenK.foldr_wf {E V : Obj} {e : Rel V V} {S : Rel (.prod E V) V} (we : e.Wf) (wS : S.Wf) :
     (GenK.foldr E V e S).Wf := by
   unfold GenK.foldr
@@ -639,7 +623,7 @@ theorem GenK.foldr_wf {E V : Obj} {e : Rel V V} {S : Rel (.prod E V) V} (we : e.
   obtain ⟨z, hz, h⟩ := GenK.bind_ok h
   exact Tab.foldRounds_wf (fun _ _ => Tab.peelR_wf)
     (fun _ _ _ hs wP wel => (GenK.compT_wf (fun _ hp => Tab.pair_wf hp wel wP) wS).runE Known.wf_empty hs) h
-    (Tab.idU_wf hI hX) (Tab.top_wf hT hX (we.runE Known.wf_empty hv).2) (Tab.zero_wf hz)
+    (Tab.idU_wf hI hX) (Tab.cross_wf hT hX (we.runE Known.wf_empty hv).2) (Tab.zero_wf hz)
 theorem GenK.foldI_wf {I E V : Obj} {e : Rel I (.prod V V)} {S : Rel (.prod (.prod I V) E) (.prod I V)}
     (we : e.Wf) (wS : S.Wf) : (GenK.foldI I E V e S).Wf := by
   unfold GenK.foldI
@@ -901,7 +885,9 @@ theorem rowOK_loop : RowOK "loop" := rowOK_args (c := RowCode.loop) rfl rfl fun 
     case isFalse => simp at hv
     rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
     cases hv
-    refine ⟨GenK.stepAfter_wf (fun _ hq _ _ h wP => Tab.loop_wf hq h wP) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
+    refine ⟨GenK.after_wf (fun _ _ h wP => Tab.loop_wf (fun D _ hD wD =>
+      (GenK.compT_wf (r' := .ok D) (fun _ hr => by cases hr; exact wD) (hw _ (List.mem_singleton_self _))).runE Known.wf_empty hD) h wP),
+      fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
     split at hss
     case isFalse => exact hss.elim
@@ -1065,7 +1051,8 @@ theorem rowOK_merge : RowOK "merge" := rowOK_args (c := RowCode.merge) rfl rfl f
     case isFalse => simp at hv
     rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
     cases hv
-    refine ⟨GenK.testAfter_wf (fun _ hq _ _ h wP => Tab.merge_wf hq h wP) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
+    refine ⟨GenK.after_wf (fun _ _ h wP => Tab.merge_wf (GenK.testQ_wf (hw _ (List.mem_singleton_self _))) h wP),
+      fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
     split at hss
     case isFalse => exact hss.elim
@@ -1243,7 +1230,9 @@ theorem rowOK_star : RowOK "star" := rowOK_args (c := RowCode.star) rfl rfl fun 
     case isFalse => simp at hv
     rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
     cases hv
-    refine ⟨GenK.stepAfter_wf (fun _ hq _ _ h wP => Tab.star_wf hq h wP) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
+    refine ⟨GenK.after_wf (fun _ _ h wP => Tab.star_wf (fun D _ hD wD =>
+      (GenK.compT_wf (r' := .ok D) (fun _ hr => by cases hr; exact wD) (hw _ (List.mem_singleton_self _))).runE Known.wf_empty hD) h wP),
+      fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
     split at hss
     case isFalse => exact hss.elim

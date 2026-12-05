@@ -209,7 +209,6 @@ rel_program noProof where
 #print axioms Tm.entire_of_dom
 #print axioms Tm.absorption_den
 #print axioms Tm.Eunion_den
-#print axioms Tm.Ecomp_den
 #print axioms Tm.estMap_den
 #print axioms Tm.permConv_den
 #print axioms Tm.closedNil_den

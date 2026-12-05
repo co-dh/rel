@@ -630,7 +630,7 @@ theorem Lang.PF.rollGo_wf {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true 
         have e : ∀ m : Nat, (UInt64.ofNat m).toNat = m % 2 ^ 64 := fun m => by simp
         rw [← ea, UInt64.toNat_add, e]; omega
       have em := rm i.1 i.2
-      rw [rk i.1 i.2, Op.eval_min (by omega) (by rw [USize.toNat_toUInt64]; omega)] at em
+      rw [rk i.1 i.2, eval_min_nat (by omega) (by rw [USize.toNat_toUInt64]; omega)] at em
       rw [← Except.ok.inj em]
       refine ⟨fun hP => ?_, fun hP => ?_⟩
       · have := hp.1 hP; simp only [Lang.PF.row] at this

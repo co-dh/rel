@@ -205,15 +205,12 @@ theorem stepDen_iff (k : UInt8) (p : Int64 × Int64) (w : Int64) :
   · rintro ⟨hc, h⟩; obtain rfl := (Option.some.inj h); exact ⟨rfl, hc⟩
   · rintro ⟨rfl, h⟩; exact ⟨h, rfl⟩
 
-/-- The value verb `k` at the atom `t`: `stepDen k` at `i64`; at a float atom `fstep` on the operands' `f64` words
-    (`fval`), the word of `t` it answers, no row where that is `2^63` (the IEEE answer is NaN); none elsewhere. -/
-theorem exceptBind_eq_ok {ε α β : Type} (e : Except ε α) (g : α → Except ε β) (R : β) :
-    e.bind g = .ok R ↔ ∃ Y, e = .ok Y ∧ g Y = .ok R := by cases e <;> simp [Except.bind]
-
 /-- `stepAt` at a float atom: the graph of the `Option` computation of `fstep` on the operands' words. -/
 abbrev fstepDen (t : QAtomicType) (k : UInt8) : Core.Rel (Obj.El (.prod (.atom t) (.atom t))) (Obj.El (.atom t)) :=
   graph (fun p => (fval t p.1).bind fun x => (fval t p.2).bind fun y => wordOut t (fstep t k x y)) ≫ (graph some)°
 
+/-- The value verb `k` at the atom `t`: `stepDen k` at `i64`; at a float atom `fstep` on the operands' `f64` words
+    (`fval`), the word of `t` it answers, no row where that is `2^63` (the IEEE answer is NaN); none elsewhere. -/
 def stepAt : (t : QAtomicType) → UInt8 → Core.Rel (Obj.El (.prod (.atom t) (.atom t))) (Obj.El (.atom t))
   | .i64, k => stepDen k
   | t, k => fstepDen t k
@@ -521,9 +518,6 @@ theorem lamDen_iff (T : Core.Rel (Obj.El A) (Obj.El B)) (a : Obj.El A) (ys : Obj
   ⟨fun ⟨_, ⟨h1, h2⟩, rfl, hp⟩ => ⟨hp, fun b => ⟨h1 b, h2 b⟩⟩,
    fun ⟨hp, h⟩ => ⟨_, ⟨fun b => (h b).1, fun b => (h b).2⟩, rfl, hp⟩⟩
 
-theorem lamDen_fun (T : Core.Rel (Obj.El A) (Obj.El B)) :
-    lamDen T = fun a ys => ys.Pairwise B.lt ∧ ∀ b, b ∈ ys ↔ T a b := funext fun a => funext fun ys => propext (lamDen_iff T a ys)
-
 /-- `Λ(T)` is `T ÷ ∋` within the universes everything and the sorted arrays (companion 0.10a row 3, freyd `Λ R := R /ₛ ∋`). -/
 theorem lamDen_symDiv (T : Core.Rel (Obj.El A) (Obj.El B)) :
     lamDen T = symDivDen (fun _ _ => True) (corefl (List.Pairwise B.lt)) T memDen ≫ corefl (List.Pairwise B.lt) := by
@@ -787,9 +781,9 @@ theorem floatDen_iff₁ (o : Rel.Kernel.Op) (t u : QAtomicType) (x : Obj.El (.at
     simp only [Option.bind_eq_some_iff]
     constructor
     · rintro ⟨X, hX, hw⟩; obtain ⟨R, hR, hne, rfl⟩ := (wordOut_eq_some _ _ _).1 hw
-      obtain ⟨Y, hY, hR'⟩ := (exceptBind_eq_ok _ _ _).1 hR; exact ⟨X, Y, R, hX, hY, hR', hne, rfl⟩
+      obtain ⟨Y, hY, hR'⟩ := Rel.Except.bind_eq_ok'.1 hR; exact ⟨X, Y, R, hX, hY, hR', hne, rfl⟩
     · rintro ⟨X, Y, R, hX, hY, hR, hne, rfl⟩
-      exact ⟨X, hX, (wordOut_eq_some _ _ _).2 ⟨R, (exceptBind_eq_ok _ _ _).2 ⟨Y, hY, hR⟩, hne, rfl⟩⟩
+      exact ⟨X, hX, (wordOut_eq_some _ _ _).2 ⟨R, Rel.Except.bind_eq_ok'.2 ⟨Y, hY, hR⟩, hne, rfl⟩⟩
   · simp only [floatDen]; rw [if_neg h]; exact ⟨False.elim, fun ⟨h', _⟩ => absurd h' h⟩
 
 theorem floatDen_iff₂ (o : Rel.Kernel.Op) (t t' u : QAtomicType) (x : Obj.El (.prod (.atom t) (.atom t')))
@@ -802,9 +796,9 @@ theorem floatDen_iff₂ (o : Rel.Kernel.Op) (t t' u : QAtomicType) (x : Obj.El (
     simp only [Option.bind_eq_some_iff]
     constructor
     · rintro ⟨X, hX, X', hX', hw⟩; obtain ⟨R, hR, hne, rfl⟩ := (wordOut_eq_some _ _ _).1 hw
-      obtain ⟨Y, hY, hR'⟩ := (exceptBind_eq_ok _ _ _).1 hR; exact ⟨X, X', Y, R, hX, hX', hY, hR', hne, rfl⟩
+      obtain ⟨Y, hY, hR'⟩ := Rel.Except.bind_eq_ok'.1 hR; exact ⟨X, X', Y, R, hX, hX', hY, hR', hne, rfl⟩
     · rintro ⟨X, X', Y, R, hX, hX', hY, hR, hne, rfl⟩
-      exact ⟨X, hX, X', hX', (wordOut_eq_some _ _ _).2 ⟨R, (exceptBind_eq_ok _ _ _).2 ⟨Y, hY, hR⟩, hne, rfl⟩⟩
+      exact ⟨X, hX, X', hX', (wordOut_eq_some _ _ _).2 ⟨R, Rel.Except.bind_eq_ok'.2 ⟨Y, hY, hR⟩, hne, rfl⟩⟩
   · simp only [floatDen]; rw [if_neg h]; exact ⟨False.elim, fun ⟨a, b, _⟩ => absurd ⟨a, b⟩ h⟩
 
 /-- A value verb `k` at `1+i64` where it orders null (`nulVerb k = some (o, b, _)`, `Op.nulFold`): null is below every

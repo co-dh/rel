@@ -826,7 +826,7 @@ theorem Vals.cmpRows_spec {A : Obj} {m : USize} {P T : Vals A m} (hP : Vals.WF P
   simp only [Pure.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   have hn := catRows_ok hn2
-  have hrow := Vals.concat_row hn P T hC hP hT
+  have hrow := fun c => ValsB.concat_row hn P T hC hP hT c (by split <;> trivial)
   obtain ⟨hnc, cd, hcd, heq, hlt⟩ := codes_spec hes ha hs hsc
   have hwC := Vals.concat_wf hn hC hP hT
   obtain ⟨cs, hcs, -⟩ := kasc_ok ha

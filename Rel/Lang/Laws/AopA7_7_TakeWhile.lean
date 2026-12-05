@@ -43,13 +43,13 @@ theorem twPrefix_fix {E : Obj} {P : Core.Rel E.El E.El} {Te Te' : Core.Rel (Obj.
     · rintro ⟨u, ⟨v, hv, hm⟩, hS⟩
       rcases (hS' x u w).1 hS with ⟨a, hP, rfl⟩ | rfl
       · exact ⟨x :: v, (foldrDen_cons Te Spre x xs _).2 ⟨v, hv, (hSub x v _).2 (Or.inr rfl)⟩,
-          (filtMapCons P x v _).2 ⟨a, u, rfl, hP, hm⟩⟩
+          (mapDen_cons_iff P x v _).2 ⟨a, u, rfl, hP, hm⟩⟩
       · exact ⟨[], (foldrDen_cons Te Spre x xs _).2 ⟨v, hv, (hSub x v _).2 (Or.inl rfl)⟩, (filtMapNil P []).2 rfl⟩
     · rintro ⟨v, hv, hm⟩
       obtain ⟨y, hy, hS⟩ := (foldrDen_cons Te Spre x xs v).1 hv
       rcases (hSub x y v).1 hS with rfl | rfl
       · exact ⟨[], ⟨[], hnil xs, (filtMapNil P []).2 rfl⟩, (hS' x [] w).2 (Or.inr ((filtMapNil P w).1 hm))⟩
-      · obtain ⟨a, ws, rfl, hP, hws⟩ := (filtMapCons P x y w).1 hm
+      · obtain ⟨a, ws, rfl, hP, hws⟩ := (mapDen_cons_iff P x y w).1 hm
         exact ⟨ws, ⟨y, hy, hws⟩, (hS' x ws _).2 (Or.inl ⟨a, hP, rfl⟩)⟩
 
 /-- `⦇[nil, nil ∪ cons]⦈ʳ`, the prefixes, as the program's `prefC` elaborates. -/

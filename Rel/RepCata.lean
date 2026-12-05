@@ -294,20 +294,6 @@ theorem Tab.rollF_unfold {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} 
       (by simp [hj])
     rw [this, dif_pos hj, Vals.lift_row C L hL]
 
-/-- `min` on words below `2^63` is the unsigned minimum (`Op.eval` compares as `Int64`): the product case of `rollGo`
-clamps `ix + nX` to `k` with it. -/
-theorem Kernel.Op.eval_min {a x : UInt64} (ha : a.toNat < 2 ^ 63) (hx : x.toNat < 2 ^ 63) :
-    Kernel.Op.eval .min a x = .ok (if x.toNat < a.toNat then x else a) := by
-  have : (Kernel.Op.i x < Kernel.Op.i a) ↔ x.toNat < a.toNat := by
-    simp only [Kernel.Op.i, Int64.lt_iff_toInt_lt, UInt64.toInt64]
-    simp only [Int64.toInt, BitVec.toInt]
-    have e1 : ({ toUInt64 := x } : Int64).toBitVec.toNat = x.toNat := rfl
-    have e2 : ({ toUInt64 := a } : Int64).toBitVec.toNat = a.toNat := rfl
-    rw [e1, e2]
-    split <;> split <;> omega
-  show (Except.ok (if Kernel.Op.i x < Kernel.Op.i a then x else a) : Except String UInt64) = _
-  simp only [this]
-
 /-! The level structure of a preorder forest (architecture §8.7.1), on its `(depth, arity)` rows: the combinatorial
 core `Tab.levels` (`Rel/Run/Cata.lean`) computes with kernels. -/
 
@@ -753,7 +739,7 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
         have e : ∀ m : Nat, (UInt64.ofNat m).toNat = m % 2 ^ 64 := fun m => by simp
         rw [← ea, UInt64.toNat_add, e]; omega
       have em := rm i.1 i.2
-      rw [rk i.1 i.2, Op.eval_min (by omega) (by rw [USize.toNat_toUInt64]; omega)] at em
+      rw [rk i.1 i.2, eval_min_nat (by omega) (by rw [USize.toNat_toUInt64]; omega)] at em
       rw [← Except.ok.inj em, if_neg (by rw [USize.toNat_toUInt64]; omega), hs]
     have i1 := Lang.PF.rollGo_row C Bt wB rB h63 f ix x.1 h₁ P (fun i hi => by
       have := hP i hi; simp only [Lang.PF.row] at this; omega) i hi

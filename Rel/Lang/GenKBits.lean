@@ -1312,7 +1312,7 @@ theorem whereCol_ok {m : USize} {b : Enc} (hm : m.toNat < min (USize.size - 1) (
     rw [hk, hc64 _ (by have := hCle m.toNat; omega)]
     exact USize.toNat_ofNat_of_lt' (by have := hCle m.toNat; omega)
   obtain ⟨d, hd⟩ := colMap_ok (op := .sub) (n := m) (a := sk.1) (b := b) (t := .i64) rfl (colPrefix_raw hP).2.1 sb
-    (kscan_lock_closed (kscanStream_ne (by decide) _ _ _) (Or.inl rfl) hsk').2.2 hbN (fun _ _ _ => ⟨_, rfl⟩)
+    (kscan_closed (fun h => absurd h (by rw [kscanStream_ne (by decide) _ _ _]; decide)) (Or.inl rfl) hsk').2.2 hbN (fun _ _ _ => ⟨_, rfl⟩)
   have hdv : ∀ i < m.toNat, (raw .i64 m d)[i]?.getD 0 = (C i).toUInt64 := by
     intro i hi
     have := (colMap_raw hd).2.2.2 i hi
@@ -2283,7 +2283,7 @@ theorem top_wf {V : Rel B B} (wV : V.Wf) : (GenK.top A B V).Wf := by
     obtain ⟨w, hw, ht⟩ := bind_ok ht
     have wW := cut_wf kW (wV.runE kW hv) hw
     cases hP : K.pairs with
-    | none => simp only [hP] at ht; exact Tab.top_wf ht hX wW.2
+    | none => simp only [hP] at ht; exact Tab.cross_wf ht hX wW.2
     | some p =>
       simp only [hP] at ht
       have wp : p.WF := by have h3 := hK.2.2; rw [hP] at h3; exact h3

@@ -319,7 +319,7 @@ theorem fold_sound {E V : Obj} {e : Rel V V} {S : Rel (.prod V E) V} {Te : Core.
       (fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial)
       (fun _ _ _ hT wP wel => pairStep_wf wS wP wel hT)
       (fun P el T hT wP wel _ _ k v' => (pairStep_holds hS wS wP wel hT k v')) _ _ _ _ _ h
-      (Tab.idU_wf hr wX) (Tab.top_wf hP wX (we.runE Known.wf_empty hte).2) (Tab.zero_wf hz)
+      (Tab.idU_wf hr wX) (Tab.cross_wf hP wX (we.runE Known.wf_empty hte).2) (Tab.zero_wf hz)
       (fun k a b ha hb => ((Tab.idU_holds hr wX k a).1 ha).1.symm.trans ((Tab.idU_holds hr wX k b).1 hb).1)
       (fun k v hv => ⟨k, (Tab.idU_holds hr wX k k).2 ⟨rfl, ((Tab.top_holds hP wX (we.runE Known.wf_empty hte).2 k v).1 hv).1⟩, trivial⟩)).2 xs w).trans ?_
     rw [Tab.zero_holds hz, false_or, foldDen_start]
@@ -348,7 +348,7 @@ theorem foldr_sound {E V : Obj} {e : Rel V V} {S : Rel (.prod E V) V} {Te : Core
       (fun _ _ _ hT wP wel => pairStep_wf wS wel wP hT)
       (fun P el T hT wP wel _ _ k v' => (pairStep_holds hS wS wel wP hT k v').trans
         ⟨fun ⟨x, v, h1, h2, h3⟩ => ⟨v, x, h2, h1, h3⟩, fun ⟨v, x, h1, h2, h3⟩ => ⟨x, v, h2, h1, h3⟩⟩)
-      _ _ _ _ _ h (Tab.idU_wf hr wX) (Tab.top_wf hP wX (we.runE Known.wf_empty hte).2) (Tab.zero_wf hz)
+      _ _ _ _ _ h (Tab.idU_wf hr wX) (Tab.cross_wf hP wX (we.runE Known.wf_empty hte).2) (Tab.zero_wf hz)
       (fun k a b ha hb => ((Tab.idU_holds hr wX k a).1 ha).1.symm.trans ((Tab.idU_holds hr wX k b).1 hb).1)
       (fun k v hv => ⟨k, (Tab.idU_holds hr wX k k).2 ⟨rfl, ((Tab.top_holds hP wX (we.runE Known.wf_empty hte).2 k v).1 hv).1⟩, trivial⟩)).2 xs w).trans ?_
     rw [Tab.zero_holds hz, false_or, foldrDen_start]

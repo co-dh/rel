@@ -189,10 +189,6 @@ theorem foRNuls_wordsFoR (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn :
   simp only [foRNuls, Array.getElem?_map, Array.getElem?_range, show i < n.toNat by omega, if_true, Option.map_some]
   cases hb : Column.bitAt nul i <;> cases hf : Column.foRNul md pk (Column.blockStarts md) i <;> simp_all
 
-/-- A column with no flagged block holds no null: `hasNul` reads the flags alone. -/
-theorem hasNul_of_nulAt {md pk : ByteArray} (h : ∀ b < Column.nblk md, Column.nulAt md b = false) :
-    hasNul (.foR md pk) = false := hasNul_foR_false.2 h
-
 /-- A column with no flagged block has no null row: `foRNul` needs the row's block flagged. -/
 theorem foRNul_of_plain {md pk : ByteArray} (h : hasNul (.foR md pk) = false) {i : Nat}
     (hi : i < Column.blk md * Column.nblk md) : Column.foRNul md pk (Column.blockStarts md) i = false := by
@@ -243,7 +239,7 @@ theorem scatterWords_size {op : Op} {is es : Array UInt64} {n : Nat} {fill : UIn
 and for a chain with a step: the autoParam of every caller that maps or scans in lock-step. -/
 macro "lockstep" : tactic => `(tactic| first | decide | (simp [kscanStream]; done) | (simp only [kscanStream]; split <;> (try (rename_i h; split at h)) <;> simp_all))
 
-/-- Discharges `op.nulFold = none ∨ …` for an `op` that is a concrete constructor other than `min`/`max`: the autoParam `hF` of every caller that scans in lock-step (`kscan_lock_closed`). -/
+/-- Discharges `op.nulFold = none ∨ …` for an `op` that is a concrete constructor other than `min`/`max`: the autoParam `hF` of every caller that scans in lock-step (`kscan_closed`). -/
 macro "nulfree" : tactic => `(tactic| first | exact Or.inl rfl | (left; split <;> rfl))
 
 /-- Only `first` reads its sources as a stream, so any other op closes with no hypothesis on its sources. -/
@@ -325,14 +321,6 @@ theorem kscan_closed {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg
   refine ⟨hc.1, hc.2.2 (by simp [ht]) fun hu i hi => ?_, hasNul_wordsFoR _⟩
   simp only [Array.getElem_map, hu, ↓reduceIte]
   exact UInt64.lt_iff_toNat_lt.2 (by rw [UInt64.toNat_mod]; exact Nat.mod_lt _ (by decide))
-
-/-- **`kscan` closes** where it is no stream (`kscanStream`): no hypothesis on its sources. -/
-theorem kscan_lock_closed {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
-    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {r : Enc × Option UInt64}
-    (hs : kscanStream op es pre post = false) (hF : op.nulFold = none ∨ ∀ p ∈ es, hasNul p.2 = false)
-    (h : kscan op rev s t n seg es pre post = .ok r) :
-    Enc.Valid n r.1 ∧ Enc.WF t n r.1 ∧ hasNul r.1 = false :=
-  kscan_closed (fun h => absurd h (by rw [hs]; decide)) hF h
 
 /-- **`kscan` with `ends` holds no null** where it is no stream (`kscanStream`): its sources carry no flags
 (`kscanCols_nul`), so the cut answer is written with no null bitmap, as in `kscan_closed`. -/
@@ -688,7 +676,7 @@ theorem kscan_and_plain {op : Op} {fill : UInt64} (hnf : op.nulFold = some (.and
   by_cases hn : ∃ p ∈ es, hasNul p.2 = true
   case neg =>
     simp only [not_exists, not_and, Bool.not_eq_true] at hn
-    exact (kscan_lock_closed hst (.inr hn) h).2.2
+    exact (kscan_closed (fun h => absurd h (by rw [hst]; decide)) (.inr hn) h).2.2
   obtain ⟨out, nl, -, hns, -, -, hwf, p, ps, rfl, hrow⟩ := kscan_nul_row hnf ht hs hst hW hn h
   obtain ⟨q, hqm, hqn, hq0⟩ := hq
   -- an `and` fold from a `0` seed, or over a `0` anywhere, ends at `0`
@@ -870,7 +858,7 @@ theorem foRBytes_wf (t : QAtomicType) (hu : t ≠ .u1 ∧ t.width.isSome) (b : B
     `encode` itself, so a caller at a literal width unifies it without evaluating the encoder. -/
 theorem encode_plain (w : Nat) (hw : 0 < w ∧ w ≤ 8) (b : ByteArray) :
     Kernel.hasNul (Kernel.Coc.encode w.toUSize b) = false :=
-  Verify.hasNul_of_nulAt (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) w hw.1 hw.2 b)
+  Kernel.hasNul_foR_false.2 (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) w hw.1 hw.2 b)
 
 /-- The `n` booleans `p` as 0/1 bytes encoded at width 1 are a well formed boolean column of `n` rows: each element
     `0` or `1` (`foRBits_bools`), its blocks covering `n`, its `lg` the encoder's. -/
@@ -900,7 +888,7 @@ theorem bools_plain (n : USize) (p : Nat → Bool) :
   have h1 : USize.ofNat32 1 (by decide) = (1 : Nat).toUSize := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp)
   rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _) h1]
-  exact Verify.hasNul_of_nulAt (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) 1 (by decide) (by decide) _)
+  exact Kernel.hasNul_foR_false.2 (Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) 1 (by decide) (by decide) _)
 
 /-- `foRBits` with no hoisted table reads the start `blockStarts` holds (`blockStarts_get`), so
     `Column.get`'s `#[]` and the kernels' table are one decode. -/

@@ -838,9 +838,9 @@ theorem Tab.compOne_canon {A B C : Obj}
   ------------------------------------------------------------------ the rows of `U` are the pairs of `R ≫ S`
   have fs := firsts_spec Kk N.toNat
   have zR : ∀ i (hi : i < R.n.toNat), z.row ⟨i, by omega⟩ = R.val.row ⟨i, hi⟩ := fun i hi => by
-    rw [Vals.concat_row hNn R.val S.key hz hR.2 hS.1, dif_pos hi]
+    rw [ValsB.concat_row hNn R.val S.key hz hR.2 hS.1 _ (by split <;> trivial), dif_pos hi]
   have zS : ∀ j (hj : j < S.n.toNat), z.row ⟨R.n.toNat + j, by omega⟩ = S.key.row ⟨j, hj⟩ := fun j hj => by
-    rw [Vals.concat_row hNn R.val S.key hz hR.2 hS.1, dif_neg (by simp)]; simp only [Nat.add_sub_cancel_left]
+    rw [ValsB.concat_row hNn R.val S.key hz hR.2 hS.1 _ (by split <;> trivial), dif_neg (by simp)]; simp only [Nat.add_sub_cancel_left]
   unfold Tab.Holds
   constructor
   · rintro ⟨t, ha, hc⟩

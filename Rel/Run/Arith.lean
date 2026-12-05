@@ -163,7 +163,7 @@ def fillNulCol {t : QAtomicType} (n : USize) (x : Opt t n) : Except String (Arr 
     match h : kscan .max false t t n none [(n, x.enc), (n, z.1)] with
     | .error m => .error m
     | .ok r =>
-      have hc := kscan_lock_closed rfl (.inl rfl) hz
+      have hc := kscan_closed (fun h => by cases h) (.inl rfl) hz
       have hs : t.width.isSome := by
         have hx := x.wf; unfold Enc.WF at hx; split at hx <;> first | exact hx.1 | rfl | exact hx.elim
       .ok (Arr.mk r.1 (kscan_wf h).2 (kscan_and_plain rfl (Option.some_get hs).symm hs rfl

@@ -1,6 +1,7 @@
 module
 
 public import Rel.Kernel.Db.Csv
+import Rel.KernelSpec.Asc
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -10,10 +11,6 @@ no exception because the writer refuses what text cannot hold: `cell` writes a w
 it. The records part is proved over the lexer: a written record is lexed back as its fields, quoted or not. -/
 
 namespace Rel.Db.Csv
-
-theorem ok_bind {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β} :
-    x >>= f = .ok b ↔ ∃ a, x = .ok a ∧ f a = .ok b := by
-  cases x <;> simp [bind, Except.bind]
 
 theorem lex_plain (all r : List UInt8) (sep c : UInt8) (p : Nat) (fld row st acc) (h : special sep c = false) :
     lex all sep (c :: r) .plain p fld row st acc = lex all sep r .plain (p + 1) (fld ++ [c]) row st acc := by
@@ -132,7 +129,7 @@ theorem mapM_getField (r r' l : Nat) : ∀ (cols : CsvCols) (f : List (List UInt
     simp only [List.zip_nil_right, List.mapM_nil, pure, Except.pure, Except.ok.injEq] at h; subst h; simp [pure, Except.pure]
   | x :: cols, [], fs, hl, _ => by simp at hl
   | x :: cols, a :: f, fs, hl, h => by
-    simp only [List.zip_cons_cons, List.mapM_cons, ok_bind] at h
+    simp only [List.zip_cons_cons, List.mapM_cons, bind, Rel.Except.bind_eq_ok'] at h
     obtain ⟨s, hs, fs', hfs, h⟩ := h
     cases h
     obtain ⟨h1, h2⟩ := mapM_getField r r' l cols f fs' (by simpa using hl) hfs
@@ -149,7 +146,7 @@ theorem rows_back (cols : CsvCols) (all : List UInt8) : ∀ (fss : List (List (L
     refine ⟨rfl, by simp, fun tail r0 ht => ?_⟩
     simp at ht; subst ht; simp [rows]
   | f :: fss, s, rs, hf, h => by
-    simp only [rowsText, ok_bind] at h
+    simp only [rowsText, bind, Rel.Except.bind_eq_ok'] at h
     obtain ⟨g, hg, rs', hrs, h⟩ := h
     cases h
     obtain ⟨hlen, hall, hrows⟩ := rows_back cols all fss (s + 1) rs' (fun x hx => hf x (by simp [hx])) hrs
@@ -173,7 +170,7 @@ theorem mapM_ok {ε α β : Type} {f : α → Except ε β} : ∀ {xs : List α}
     ys.length = xs.length ∧ ∀ y ∈ ys, ∃ x ∈ xs, f x = .ok y
   | [], ys, h => by simp only [List.mapM_nil, pure, Except.pure, Except.ok.injEq] at h; subst h; simp
   | x :: xs, ys, h => by
-    simp only [List.mapM_cons, ok_bind] at h
+    simp only [List.mapM_cons, bind, Rel.Except.bind_eq_ok'] at h
     obtain ⟨y, hy, ys', hys, h⟩ := h
     cases h
     obtain ⟨h1, h2⟩ := mapM_ok hys
@@ -207,7 +204,7 @@ the writer refuses what text cannot hold (`fieldText`) and a separator that quot
 theorem Rel.Db.csvWords_csvText {sep : UInt8} {cols : Rel.Db.CsvCols} {n : Nat} {ws : List (Array UInt64)} {b : List UInt8}
     (h : Rel.Db.csvText sep cols n ws = .ok b) :
     ∃ fs, Rel.Db.Csv.fieldsOf cols n ws = .ok fs ∧ Rel.Db.csvWords sep cols b = .ok (n, Rel.Db.Csv.wordsOf cols fs) := by
-  simp only [Rel.Db.csvText, ok_bind] at h
+  simp only [Rel.Db.csvText, bind, Rel.Except.bind_eq_ok'] at h
   obtain ⟨u0, hd, u, hs, u2, _, u3, _, fs, hfs, rs, hrs, h⟩ := h
   simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
   have hne : cols ≠ [] := by intro h0; simp [schema, h0] at hs

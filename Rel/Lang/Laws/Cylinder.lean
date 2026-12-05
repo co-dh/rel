@@ -260,12 +260,14 @@ theorem Prim.den_zip {A B : Obj} :
   unfold Prim.den; simp only [List.map_nil]
   rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
 
-/-- `take({(∗,-1)}) at(0)` is `last`: `Tm.cutLit_takeLast` then `Tm.headAt_den`. -/
+/-- `take({(∗,-1)}) at(0)` is `last`: `Tm.cutLit_negOne` then `Tm.headAt_den`. -/
 theorem Tm.cutLit_lastAt (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (k : Nat)
     (xs : Obj.El (.arr B)) (a : Obj.El B) :
     Tm.den ρ (.comp (B := .arr B) (Tm.cutLit B c cv os k .outl .outr
       [18446744073709551615]) Tm.headAt) xs a ↔ ∃ ys, xs = ys ++ [a] := by
-  simp only [Tm.den, Core.Rel.comp, Tm.cutLit_takeLast, Tm.headAt_den]
+  simp only [Tm.den, Core.Rel.comp, Tm.cutLit_negOne (B := B) (c := c) (cv := cv) (os := os) ρ k .outl .outr Prod.fst Prod.snd
+    (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl),
+    Tm.headAt_den]
   constructor
   · rintro ⟨_, ⟨bs, b, rfl, rfl⟩, -, rfl⟩; exact ⟨bs, rfl⟩
   · rintro ⟨bs, rfl⟩; exact ⟨[a], ⟨bs, a, rfl, rfl⟩, by simp, rfl⟩
