@@ -244,7 +244,7 @@ def Tab.levels {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) : Except
     match ← kasc T [(.atom .i64, dn)] with
     | ([dv], p) =>
       match hk : kseen T [(.atom .i64, dv)] with
-      | .error e => throw e
+      | .error e => .error e
       | .ok (k, g, f) => do
         let r' ← kgather T p T r
         let c ← kgather T r' m (← Lang.PF.nX S)
