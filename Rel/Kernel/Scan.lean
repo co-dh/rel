@@ -105,7 +105,7 @@ def kscanCols (op : Op) (s : QAtomicType) (n : USize) (es : List (USize × Enc))
       pure (fl.map (fun p => foRNuls p.1 p.2) ++ ws.drop fl.length, [])
 
 /-- The rows of `a` that end a segment of the marks `g`: the last row, and each row before one that starts a segment. -/
-def endRows (g a : Array UInt64) : Array UInt64 :=
+noncomputable def endRows (g a : Array UInt64) : Array UInt64 :=
   ((List.range a.size).filter fun i => i + 1 = a.size ∨ g[i + 1]?.getD 0 ≠ 0).toArray.map fun i => a[i]?.getD 0
 
 /-- **The scan primitive** (design §4, `raw_kscan`): the segmented prefix fold of `op` over the `n` rows of `es`, read
