@@ -45,13 +45,6 @@ theorem compSelM_inl_wf {bits : Nat} {R : Tab A B} {S : Tab B C} {t : Tab A C}
   okSplit
   all_goals first | (cases h; exact compFrom_wf ‹_› hR hS) | cases h
 
-/-- **`compSel` keeps `Tab.WF`**: `compFrom`'s table or the matrix read back (`ofBits_wf`). -/
-theorem compSel_wf {bits : Nat} {R : Tab A B} {S : Tab B C} {t : Tab A C} (h : compSel bits R S = .ok t)
-    (hR : R.WF) (hS : S.WF) : t.WF := by
-  simp only [Tab.compSel, bind, Except.bind, pure, Except.pure] at h
-  okSplit
-  all_goals first | (cases h; exact compSelM_inl_wf ‹_› hR hS) | exact ofBits_wf h hR.1 hS.2
-
 /-- **`keepBits` keeps `Tab.WF`**: rows of `T.canon` kept twice (`keep_wf`). -/
 theorem keepBits_wf {T t : Tab A C} {n m : USize} {g w : USize} {o ra rc : Enc} {x : Vals A n} {y : Vals C m}
     (h : T.keepBits g w o x ra y rc = .ok t) (hT : T.WF) : t.WF := by

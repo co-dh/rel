@@ -140,7 +140,7 @@ def compSel (bits : Nat) (R : Tab A B) (S : Tab B C) : Except String (Tab A C) :
   | .inl t => pure t
   | .inr (ka, kc, o, ra, rc) => Tab.ofBits ka kc o R.key ra S.val rc
 
-/-- The two universe joins in the division selector fit the signed row indices used by the plan. -/
+/-- The two universe joins in the division selector fit signed row indices. -/
 abbrev ldivRowsOk (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Prop :=
   R.n.toNat + UB.n.toNat < 2 ^ 63 ∧ S.n.toNat + UC.n.toNat < 2 ^ 63
 

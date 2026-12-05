@@ -32,7 +32,7 @@ target relk.o pkg : System.FilePath := do
     proc { cmd := "sh", args := #[(crate / "build.sh").toString, (dir / "relk.o").toString],
            env := #[("CARGO_TARGET_DIR", (dir / "target").toString)] }
 
-/-- `librelk.a`, the one archive both the Lean build and the native program link. -/
+/-- `librelk.a`, the archive the Lean build links. -/
 def relkLib (pkg : Package) : FetchM (Job System.FilePath) := do
   buildStaticLib (pkg.staticLibDir / nameToStaticLib "relk") #[← relk.o.fetch]
 

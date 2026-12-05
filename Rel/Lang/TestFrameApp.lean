@@ -111,8 +111,7 @@ def quotesCsv := "sym,time,bid\nA,0,9\nB,1,19\nA,3,10\nA,3,11\nB,4,20\nA,6,13\n"
 def venuesCsv := "sym,venue\nA,NY\nB,\"LN, main\"\n"
 def marksCsv := "sym,px\nA,\nB,5\nC,\nA,7\nB,\n"
 
-/-- The four inputs of `tradeApp` written to the current directory: the `#eval` below and `make native` (`relc run`
-    names `tradeInputs`, runs its `io`) read the one copy of the texts. -/
+/-- The four inputs of `tradeApp` written to the current directory, where the `#eval` below runs it. -/
 def tradeInputs.io : IO Unit := do
   for (p, t) in [("trades.csv", tradesCsv), ("quotes.csv", quotesCsv), ("venues.csv", venuesCsv),
       ("marks.csv", marksCsv)] do IO.FS.writeFile p t

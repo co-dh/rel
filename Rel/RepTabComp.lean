@@ -156,19 +156,6 @@ theorem compFrom_canon {bound : Nat} {R : Tab A B} {S : Tab B C}
   · exact compOne_canon (by rw [compOne, hx]; exact h) hR hS
   · exact compBlocks_canon h hR hS
 
-/-- **`compWith` is `compGroups >>= compFrom` at every bound**: past `bound` it is that by definition; within it
-`compOne` is `compGroups >>= compExpand`, and `compCuts` makes one block there (`compCuts_none`), so the same table.
-`Tab.comp` is `bound = blockRows`. -/
-theorem compWith_eq_from {bound : Nat} {R : Tab A B} {S : Tab B C} {T : Tab A C} (h : compWith bound R S = .ok T)
-    (hR : R.WF) (hS : S.WF) : (compGroups R S >>= compFrom bound R S) = .ok T := by
-  unfold compWith at h
-  split at h
-  · rename_i hb
-    simp only [compOne, bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨x, hx, h⟩ := h
-    simp only [bind]; rw [Except.bind_eq_ok']
-    exact ⟨x, hx, by simp only [compFrom, bind]; rw [compCuts_none hx h hR hS hb]; exact h⟩
-  · exact h
-
 theorem comp_canon {bound : Nat} {R : Tab A B} {S : Tab B C} {T : Tab A C} (h : compWith bound R S = .ok T)
     (hR : R.WF) (hS : S.WF) :
     ∃ U : Tab A C, U.canon = .ok T ∧ U.WF ∧ ∀ a c, U.Holds a c ↔ ∃ b, R.Holds a b ∧ S.Holds b c := by

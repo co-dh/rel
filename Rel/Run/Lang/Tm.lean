@@ -237,7 +237,7 @@ def Dem.args (ks : List Nat) (ds : List Bool) : Dem := fun k => ((ks.zip ds).loo
     (`Tm.whole`) given all of them needs keys where one of them does, its head alone (`prim`) is no term that runs.
     `ds`: the bits of the arguments of the spine not yet bound, which `call` binds to its `ks`. `lz` (default `false`)
     counts a `bounds` row as running on demand: the value `GenK` makes of it is `Rel.lazy`, which `meetK`, `pairK`
-    and `diff` (and the plan's `bothB`) read to let the other operand bound it, though the elaborator asks it no keys. -/
+    and `diff` read to let the other operand bound it, though the elaborator asks it no keys. -/
 def Tm.dem : {A B : Obj} → Tm A B → Dem → List Bool → optParam Bool false → Bool
   | _, _, .arg R x, δ, ds, lz =>
     let d := x.dem δ [] lz

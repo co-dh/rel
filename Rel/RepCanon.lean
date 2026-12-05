@@ -214,63 +214,6 @@ theorem colMap_chain {op : Op} {t s : QAtomicType} {n : USize} {a b o : Enc} {pr
         op.eval x y = .ok v ∧ chain post v = .ok w ∧ (raw .i64 n o)[i]? = some (if t = .u1 then w % 2 else w) :=
   (colMap_enc h hs hn hF).2
 
-/-- **`colMap_const_eq`: a map against a constant column is the one-`kscan` post step.** `op` of each word of `a` and
-the column `colConst n c` (two columns read, one written: the C builders' form) answers the same `Enc` as `colMap .first`
-of `a` with the post step `(op', c')` (one column read: the Lean spec's form), wherever `op w c` answers what
-`op' c' w` answers: `.lt`/`(.gt, c)`, `.div`/`(.rdiv, c)`, `.mod`/`(.rmod, c)` at `c' = c` (only their messages at a
-divisor 0 differ), and `.sub`/`(.add, 0 - c)` (`neg_add_word`). -/
-theorem colMap_const_eq {op op' : Op} {n : USize} {a k o e : Enc} {c c' : UInt64}
-    (hk : colConst n c = .ok k) (ho : colMap op n a k = .ok o)
-    (he : colMap .first n a a .i64 .i64 [] [(op', c')] = .ok e)
-    (hf : ∀ w v, op'.eval c' w = .ok v → op.eval w c = .ok v)
-    (hs : kscanStream op [(n, a), (n, k)] [] [] = false := by lockstep) (hn : op ≠ .null := by decide)
-    (hF : op.nulFold = none ∨ ∀ p ∈ [(n, a), (n, k)], hasNul p.2 = false := by nulfree) : o = e := by
-  obtain ⟨ho', -, -, hso, hro⟩ := colMap_enc ho hs hn hF
-  obtain ⟨he', -, -, hse, hre⟩ := colMap_enc he (by simp [kscanStream]) (by decide) (.inl rfl)
-  rw [ho', he']
-  refine congrArg (wordsFoR ·) (Array.ext (by rw [hso, hse]) fun i h1 h2 => ?_)
-  obtain ⟨x, y, v, w, hx, hy, hv, hw, hoi⟩ := hro i (by omega)
-  obtain ⟨x', y', v', w', hx', -, hv', hw', hei⟩ := hre i (by omega)
-  simp only [chain, List.foldlM_nil, List.foldlM_cons, pure, Except.pure, Except.ok.injEq, bind,
-    Except.bind] at hx hy hw hx' hv' hw'
-  subst hx hy hw hx'
-  simp only [Op.eval, Except.ok.injEq] at hv'
-  subst hv'
-  have hw2 : op'.eval c' ((raw .i64 n a)[i]?.getD 0) = .ok w' := by
-    cases h : op'.eval c' ((raw .i64 n a)[i]?.getD 0) <;> rw [h] at hw' <;> simpa using hw'
-  rw [colConst_raw hk, Array.getElem?_replicate, if_pos (by omega), Option.getD_some, hf _ _ hw2,
-    Except.ok.injEq] at hv
-  rw [Array.getElem?_eq_getElem h1, if_neg (by decide)] at hoi
-  rw [Array.getElem?_eq_getElem h2, if_neg (by decide)] at hei
-  rw [Option.some.inj hoi, Option.some.inj hei, hv]
-
-/-- **`colMap_const_eq` with the constant column on the LEFT**: `op` of `colConst n c` and `a` (the post step `(op', c')`
-reads the constant first, so `op' = op` at `c' = c`, e.g. `.lt`/`(.lt, 0)` for `0 < cD`). -/
-theorem colMap_const_eq_left {op op' : Op} {n : USize} {a k o e : Enc} {c c' : UInt64}
-    (hk : colConst n c = .ok k) (ho : colMap op n k a = .ok o)
-    (he : colMap .first n a a .i64 .i64 [] [(op', c')] = .ok e)
-    (hf : ∀ w v, op'.eval c' w = .ok v → op.eval c w = .ok v)
-    (hs : kscanStream op [(n, k), (n, a)] [] [] = false := by lockstep) (hn : op ≠ .null := by decide)
-    (hF : op.nulFold = none ∨ ∀ p ∈ [(n, k), (n, a)], hasNul p.2 = false := by nulfree) : o = e := by
-  obtain ⟨ho', -, -, hso, hro⟩ := colMap_enc ho hs hn hF
-  obtain ⟨he', -, -, hse, hre⟩ := colMap_enc he (by simp [kscanStream]) (by decide) (.inl rfl)
-  rw [ho', he']
-  refine congrArg (wordsFoR ·) (Array.ext (by rw [hso, hse]) fun i h1 h2 => ?_)
-  obtain ⟨x, y, v, w, hx, hy, hv, hw, hoi⟩ := hro i (by omega)
-  obtain ⟨x', y', v', w', hx', -, hv', hw', hei⟩ := hre i (by omega)
-  simp only [chain, List.foldlM_nil, List.foldlM_cons, pure, Except.pure, Except.ok.injEq, bind,
-    Except.bind] at hx hy hw hx' hv' hw'
-  subst hx hy hw hx'
-  simp only [Op.eval, Except.ok.injEq] at hv'
-  subst hv'
-  have hw2 : op'.eval c' ((raw .i64 n a)[i]?.getD 0) = .ok w' := by
-    cases h : op'.eval c' ((raw .i64 n a)[i]?.getD 0) <;> rw [h] at hw' <;> simpa using hw'
-  rw [colConst_raw hk, Array.getElem?_replicate, if_pos (by omega), Option.getD_some, hf _ _ hw2,
-    Except.ok.injEq] at hv
-  rw [Array.getElem?_eq_getElem h1, if_neg (by decide)] at hoi
-  rw [Array.getElem?_eq_getElem h2, if_neg (by decide)] at hei
-  rw [Option.some.inj hoi, Option.some.inj hei, hv]
-
 /-- **`colMap op n a b t` at any answer type `t`**: word `i` is `op` of `a`'s and `b`'s words `i`, a boolean answer's
 cut to its bit (`colMap_chain` at no chain; `colMap_raw` is the `i64` case with the argument sizes). -/
 theorem colMap_get {op : Op} {t : QAtomicType} {n : USize} {a b o : Enc}

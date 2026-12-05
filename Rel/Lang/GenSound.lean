@@ -489,7 +489,7 @@ theorem lamDen_inits {B : Obj} {T : Core.Rel (Obj.El (.arr B)) (Obj.El (.arr B))
       exact ⟨ys.length, List.mem_range.2 (Nat.lt_succ_of_le h.length_le), (List.prefix_iff_eq_take.1 h).symm⟩) zs
 
 /-- The second split column of `lamOf` of any canonicalisation `r` of a table `C` holding the splits of `X`: stated
-    apart from `Tab.tails` since a plan canonicalises the splits once more. -/
+    apart from `Tab.tails`: `r` is whichever canonicalisation the caller made. -/
 theorem Tab.tails_lamOf_den {B : Obj} {n : USize} {X : Vals (.arr B) n}
     {U C r : Tab (.arr B) (.prod (.arr B) (.arr B))} (hU : Tab.uncat X = .ok U) (wX : Vals.WF X)
     (hC : C.canon = .ok r) (wC : C.WF) (wr : r.WF) (hCU : ∀ xs p, C.Holds xs p ↔ U.Holds xs p)
@@ -721,7 +721,7 @@ theorem rowOK_unsnoc : RowOK "unsnoc" := rowOK_of (c := RowCode.unsnoc) rfl rfl 
   cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.unsnoc_wf h hX, ⟨⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.unsnoc_holds h hX⟩⟩
 
 /-- `lamOf` of any canonicalisation `r` of a table `C` holding the prefixes of `X`: stated apart from `Tab.inits` since
-    a plan canonicalises the prefixes once more. -/
+    `r` is whichever canonicalisation the caller made. -/
 theorem Tab.inits_lamOf_den {B : Obj} {n : USize} {X : Vals (.arr B) n} {P C r : Tab (.arr B) (.arr B)}
     (hP : Tab.prefix X = .ok P) (wX : Vals.WF X) (hC : C.canon = .ok r) (wC : C.WF) (wr : r.WF)
     (hCP : ∀ xs ys, C.Holds xs ys ↔ P.Holds xs ys) {T : Tab (.arr B) (.arr (.arr B))} (h : Tab.lamOf X r = .ok T)

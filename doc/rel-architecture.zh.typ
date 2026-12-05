@@ -140,7 +140,7 @@ Tm.gen_sound : t.GenHyp η.sh.Shares → Sound η ρ → K.WF → (t.gen η).Rep
 
 == run-only：运行路径只调用 `@[extern]` kernel
 
-设计（owner 2026-12-04，决定 K T Q A 与 K1–K3）；master cfbe4db 上尚未实现，计划见 `/data/tmp/runonly/plan.zh.typ`。
+设计（owner 2026-12-04，决定 K T Q A 与 K1–K3）；已实现，由 `Rel/Kernel/RunOnly.lean` 的 linter 在 elaboration 时检查。
 plan 侧（`Lang/Plan`、`EmitC`、`Abi`、`relc`、`rel-native` 与 plan 的证明）已于 cfbe4db 删除；程序只经 `Tm.gen` →
 `Tab.*` `Vals.*` `GenK.*` 运行（K）。
 

@@ -1202,41 +1202,6 @@ theorem kscanCols_noNul {op : Op} {s : QAtomicType} {n : USize} {es : List (USiz
   | error m => simp [hf, pure, Except.pure] at h
   | ok u => cases u; rfl
 
-/-- **A `colMap .first` through a `post` chain answered**, so `colMap .sub` of the same column and a constant column does
-(`CompPost.hsub`): both refuse a null row alike, hold the `n` words, and `.sub` has no step to fail. -/
-theorem colMap_first_sub {T : USize} {pq e k : Enc} {post : List (Op × UInt64)} {c : UInt64} (hp : post ≠ [])
-    (h : colMap .first T pq pq .i64 .i64 [] post = .ok e) (hk : colConst T c = .ok k) :
-    ∃ o, colMap .sub T pq k = .ok o := by
-  have hs : kscanStream .first [(T, pq), (T, pq)] [] post = false := by
-    cases post with | nil => exact absurd rfl hp | cons _ _ => simp [kscanStream]
-  have hc : ∃ r, kscanCols .first .i64 T [(T, pq), (T, pq)] [] post = .ok r := by
-    unfold colMap at h
-    simp only [bind, Except.bind] at h
-    split at h; · cases h
-    rename_i r0 hr
-    unfold kscan at hr
-    by_cases hd : kscanRefuses .first T [(T, pq), (T, pq)] [] post = true
-    · simp only [hd, ↓reduceIte] at hr; simp [bind, Except.bind] at hr
-    simp only [hd, Bool.false_eq_true, if_false, bind, Except.bind, pure, Except.pure, segAll] at hr
-    split at hr; · cases hr
-    rename_i cs hc; split at hr; · cases hr
-    exact ⟨_, hc⟩
-  obtain ⟨r, hr⟩ := hc
-  have hnn := kscanCols_noNul rfl (by decide) hr hs
-  have hpN : noNul "kscan" T pq = .ok () := by
-    cases hq : noNul "kscan" T pq with
-    | ok u => cases u; rfl
-    | error m => simp [List.forM, hq, bind, Except.bind] at hnn
-  obtain ⟨hsz, -⟩ := colMap_chain h hs
-  obtain ⟨hkz, hkN⟩ := colConst_plain hk
-  have hkn : noNul "kscan" T k = .ok () := by simp [noNul, hkN]
-  obtain ⟨r2, hr2⟩ := kscan_post_ok' (op := .sub) (rev := false) (s := .i64) (t := .i64) (n := T) (seg := none)
-    (post := []) (c := pq) (cs := [k]) (fun _ h => by cases h) (by simp [hsz, colConst_raw hk])
-    (.inl rfl) (by simp [hpN, hkn, List.forM, bind, Except.bind, pure, Except.pure]) (kscanStream_ne (by decide) _ _ _)
-    (by decide) (fun x hx i hi a => by simp at hx; subst hx; exact ⟨_, rfl⟩) (fun _ p hp => by cases hp) (by decide)
-  have hr' : kscan .sub false .i64 .i64 T none [(T, pq), (T, k)] = .ok r2 := hr2
-  unfold colMap; simp only [hr', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
-
 /-- **`kscan` answers** on columns of `n` raw words, a seed column first, at a type of fixed width, where `op` answers
     on every row's word of every column after the seed. -/
 theorem kscan_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc} {c : Enc} {cs : List Enc}

@@ -2,10 +2,9 @@
 //! Column (a): the Frame of Reference encoder's per-block steps — coc.rs's FoR encode (A7), the whole-column decode
 //! (A8), coc.rs's block steps of `coc_enc` (A16) and of the fill/move sources (A17).
 //!
-//! `coc_enc` (coc.rs) owns three `lean_object*` and calls the source's C callbacks, so its orchestration —
-//! `coc_enc_open/plan/layout/pair/free`, `src_pass`, `qlean_coc_encode_src`, `fill_*` — stays C in phase 1 (§1, Lean
-//! boundary), as the pool does. Rust gets one block at a time: `EncMeta` is what the meta pass may write for block
-//! `b`, `EncPack` what the pack pass may write; `ffi::CEnc` cuts them, so parallel blocks hold disjoint borrows.
+//! The orchestration owns `lean_object*`s, so it is in `ffi.rs`. This module gets one block at a time: `EncMeta` is
+//! what the meta pass may write for block `b`, `EncPack` what the pack pass may write; `ffi::CEnc` cuts them, so
+//! parallel blocks hold disjoint borrows.
 
 use crate::coc::Coc;
 use crate::pod::Elt;

@@ -15,7 +15,7 @@ demand `D`, as the compiled term reads it (`Tm.lam`'s doc). Their laws are in `R
 namespace Rel
 open  Rel.Kernel Rel.Verify
 
-/-- The `n` words `w` as an `Arr`: `colConst`, the scatter the plan's `constB` runs (`kscatter_closed`, `kscatter_plain`). -/
+/-- The `n` words `w` as an `Arr`: `colConst`'s scatter (`kscatter_closed`, `kscatter_plain`). -/
 def constArr (n : USize) (w : UInt64) : Except String (Arr .i64 n) :=
   match h : colConst n w with
   | .ok c => .ok (Arr.mk c ((kscatter_closed h).2.2 (t := .i64) rfl (by decide)) (kscatter_plain h rfl))
@@ -54,10 +54,9 @@ in `r`, ascending and each once, `[]` where `r` has none. One GROUP over the key
 group's sorted rows are its `D` rows (`cD`, input row below `n`), then its `r` rows, which `canon` put in ascending
 value order. The cell of group `G` is the sorted rows `[f + cD, f + c)` of the payload `r.val` gathered in sorted
 order (a `D` row reads `r`'s row `0`, inside no cell); the groups with `0 < cD` are kept (`whereCol`), keyed by their
-first row, a row of `D`. Then `canon`. The chain is the plan's (`lamBody`) at every `r`: at `r.n = 0` the payload is
-`r.val` itself (no row to gather), and the bounds are clamped to the payload's row count (`min`), so `[0, 0)` there and
-unchanged otherwise (at most `N`). At `r.n = 0` it throws where the chain throws (`ValsB.concat` past `2^63` payload
-rows), as the plan does. -/
+first row, a row of `D`. Then `canon`. One chain at every `r`: at `r.n = 0` the payload is `r.val` itself (no row to
+gather), and the bounds are clamped to the payload's row count (`min`), so `[0, 0)` there and unchanged otherwise (at
+most `N`). At `r.n = 0` it throws where the chain throws (`ValsB.concat` past `2^63` payload rows). -/
 def lamOf {n : USize} (D : Vals A n) (r : Tab A B) : Except String (Tab A (.arr B)) := do
   let N ← catRows n r.n
   -- `.lt`, `.sub`, `.max` read positions and counts signed: every one is below `N`
