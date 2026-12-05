@@ -24,8 +24,8 @@ pub fn enc_words(ws: &[u64]) -> [alloc::vec::Vec<u8>; 2] {
 }
 /// The `(meta, pack)` field bytes of a kernel's answer.
 pub fn parts(o: &crate::lean::O) -> [alloc::vec::Vec<u8>; 2] { [0, 1].map(|i| o.borrow().field(i).bytes().to_vec()) }
-/// A column of `n` words whose blocks are all smooth (`patched` false), or each a run near 100000 under outliers of 0
-/// every 50th row, which Frame of Reference lifts over as patches (`patched`); the second moves with its patch list.
-pub fn column(n: usize, patched: bool) -> alloc::vec::Vec<u64> {
-    (0..n as u64).map(|i| if !patched { 3 * i + 1 } else if i % 50 == 3 { 0 } else { 100000 + (i & 255) }).collect()
+/// A column of `n` words whose blocks are all smooth (`outliers` false), or each a run near 100000 under outliers of 0
+/// every 50th row, which widen the block to the whole range (`outliers`).
+pub fn column(n: usize, outliers: bool) -> alloc::vec::Vec<u64> {
+    (0..n as u64).map(|i| if !outliers { 3 * i + 1 } else if i % 50 == 3 { 0 } else { 100000 + (i & 255) }).collect()
 }
