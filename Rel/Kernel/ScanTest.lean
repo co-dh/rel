@@ -253,6 +253,35 @@ private def knulRead (fl : Array UInt64) : Option (List UInt64) :=
 -- a null in the SECOND column refuses (only the seed is read as flags)
 #guard (kscan .null false .i64 .i64 3 none [(3, kflag #[0, 0, 0]), (3, kflag #[0, 1, 0])]).toBool = false
 
+-- P1: `div`/`mod`/`rdiv`/`rmod` floored division across all four sign combinations, `i64::MIN / -1`, `d = ±1`, exact division
+private def p1xs : Array UInt64 := #[(-7 : Int64).toUInt64, (-7 : Int64).toUInt64, 7, 7, (-6 : Int64).toUInt64, 6,
+  0x8000000000000000, 0x8000000000000000, (-5 : Int64).toUInt64, 5]
+private def p1ys : Array UInt64 := #[3, (-3 : Int64).toUInt64, 3, (-3 : Int64).toUInt64, 3, (-3 : Int64).toUInt64,
+  (-1 : Int64).toUInt64, 1, 1, (-1 : Int64).toUInt64]
+#guard [Op.div, .mod].all fun op =>
+  (kscan op false .i64 .i64 (USize.ofNat p1xs.size) none (ks (USize.ofNat p1xs.size) [kfoR p1xs, kfoR p1ys])).toOption.map
+    (fun r => (r.1.raw .i64 (USize.ofNat p1xs.size)).toList) ==
+  ((List.range p1xs.size).foldlM (kscanRow op (Array.replicate p1xs.size 1) p1xs [p1ys]) #[]).toOption.map (·.toList)
+#guard kread (kscan .add false .i64 .i64 4 none (ks 4 [kfoR #[(-7 : Int64).toUInt64, 7, 0x8000000000000000, (-6 : Int64).toUInt64],
+    kfoR #[0, 0, 0, 0]]) [] [(.rdiv, (-3 : Int64).toUInt64)]) =
+  [2, (-3 : Int64).toUInt64, 3074457345618258602, 2]
+#guard kread (kscan .add false .i64 .i64 4 none (ks 4 [kfoR #[(-7 : Int64).toUInt64, 7, 0x8000000000000000, (-6 : Int64).toUInt64],
+    kfoR #[0, 0, 0, 0]]) [] [(.rmod, (-3 : Int64).toUInt64)]) =
+  [(-1 : Int64).toUInt64, (-2 : Int64).toUInt64, (-2 : Int64).toUInt64, 0]
+#guard [0, 1, 1000, 1024, 2500].all fun n =>
+  let a : Array UInt64 := (Array.range n).map fun i =>
+    if i % 97 = 5 then 0x8000000000000000 else (Int64.ofInt ((i % 29 : Nat) - 14)).toUInt64
+  let b : Array UInt64 := (Array.range n).map fun i =>
+    let d : Int64 := (#[(1 : Int64), -1, 3, -3, 7, -7])[i % 6]!
+    d.toUInt64
+  let seg : Array UInt64 := (Array.range n).map fun i => if i % 3 = 0 then 1 else 0
+  let sg := Enc.foR (Coc.bools n fun i => seg[i]? == some 1).1 (Coc.bools n fun i => seg[i]? == some 1).2
+  [Op.div, .mod].all fun op => [false, true].all fun rev =>
+    let rv := fun x : Array UInt64 => if rev then x.reverse else x
+    (kscan op rev .i64 .i64 (USize.ofNat n) (some sg) (ks (USize.ofNat n) [kfoR a, kfoR b])).toOption.map
+      (fun r => (r.1.raw .i64 (USize.ofNat n)).toList) ==
+    ((List.range n).foldlM (kscanRow op (rv seg) (rv a) [rv b]) #[]).toOption.map (fun out => (rv out).toList)
+
 end Rel.Kernel
 
 

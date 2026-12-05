@@ -102,9 +102,12 @@ pub fn qtype_width(t: u8) -> Option<usize> {
 
 /// `Int.fdiv` and `Int.fmod` cut to 64 bits (`Int64.ofInt`): floored, so `i64::MIN / -1` wraps to `i64::MIN`; `y != 0`.
 fn fdivmod(x: i64, y: i64) -> (u64, u64) {
-    let (x, y) = (x as i128, y as i128);
-    let q = x / y - if x % y != 0 && (x < 0) != (y < 0) { 1 } else { 0 };
-    (q as i64 as u64, (x - y * q) as i64 as u64)
+    let (mut q, mut r) = (x.wrapping_div(y), x.wrapping_rem(y));
+    if r != 0 && (r < 0) != (y < 0) {
+        q = q.wrapping_sub(1);
+        r = r.wrapping_add(y);
+    }
+    (q as u64, r as u64)
 }
 /// `Op.widen32`: an `f32` word widened, a NaN keeping its sign as the quiet `f64` NaN.
 fn widen32(x: u64) -> u64 {
@@ -694,13 +697,13 @@ mod kscan_tests {
     // every shape (map, scan, segmented, fill) and op against the row model, over FoR columns with patches and nulls at
     // each width, a dense column cut short, and a constant seed (the compare kernel's path) beside a varying one
     #[test] fn kscan_agrees_with_its_rows() {
-        for n in [0usize, 1, 1000, 2500] {
+        for n in [0usize, 1, 1000, 1024, 2500] {
             let segs = [vec![1u64; n], vec![0; n], (0..n as u64).map(|i| (i % 1000 == 0 || i % 37 == 3) as u64).collect()];
             for (s, w) in [(6u8, 8usize), (5, 4), (2, 2)] {
                 let m = |v: Vec<u64>| -> Vec<u64> { v.into_iter().map(|x| if w == 8 { x } else { x & ((1 << (8 * w)) - 1) }).collect() };
                 let (x, y, c) = (m(column(n, 3)), m(column(n, 5)), m(vec![column(n.max(3), 3)[2]; n]));
                 let col = |v: &Vec<u64>| (enc_for(v, w), v.clone());
-                for op in [0u8, 1, 2, 3, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18, 19, 20, 25, 40, 42, 46] {
+                for op in [0u8, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18, 19, 20, 25, 40, 42, 46] {
                     for g in &segs {
                         for t in [QT_BOOLEAN, 6] {
                             check(op, s, t, n, g, &[col(&c), col(&x)]);
@@ -888,6 +891,31 @@ mod kscan_tests {
         assert_eq!(op_word(39, 0, 0x7ff8000000000001), 0x7ff8000000000001);
         // `mix` at the counters Op.lean's `#guard` checks the Lean body on
         assert_eq!([0, 1, 2, u64::MAX].map(|x| op_word(49, 0, x)), [0x7110541cbd8ee6d7, 0x373c4f3550dcb2fa, 0x03622e8c4004a2a7, 0]);
+    }
+    #[test] fn fdivmod_matches_i128() {
+        let ref_fdivmod = |x: i64, y: i64| -> (u64, u64) {
+            let (x, y) = (x as i128, y as i128);
+            let q = x / y - if x % y != 0 && (x < 0) != (y < 0) { 1 } else { 0 };
+            (q as i64 as u64, (x - y * q) as i64 as u64)
+        };
+        let xs = [0, 1, -1, 2, -2, 3, -3, 5, -5, 6, -6, 7, -7, 100, -100, i64::MAX, i64::MIN, i64::MIN + 1, i64::MAX - 1];
+        let ys = [1, -1, 2, -2, 3, -3, 5, -5, 7, -7, i64::MAX, i64::MIN, i64::MIN + 1, i64::MAX - 1];
+        for &x in &xs {
+            for &y in &ys {
+                assert_eq!(fdivmod(x, y), ref_fdivmod(x, y), "fdivmod({x}, {y})");
+            }
+        }
+        assert_eq!(fdivmod(i64::MIN, -1), (i64::MIN as u64, 0));
+        assert_eq!(fdivmod(i64::MIN, 1), (i64::MIN as u64, 0));
+        for n in [0usize, 1, 1000, 1024, 2500] {
+            let a: Vec<u64> = (0..n as u64).map(|i| match i % 97 { 5 => i64::MIN as u64, 11 => i.wrapping_mul(1_000_003), _ => ((i as i64 % 29) - 14) as u64 }).collect();
+            let b: Vec<u64> = (0..n as u64).map(|i| { let d = [1i64, -1, 3, -3, 7, -7, i64::MIN][(i as usize) % 7]; if i % 97 == 5 { d.wrapping_neg() as u64 } else { d as u64 } }).collect();
+            let seg: Vec<u64> = (0..n as u64).map(|i| (i % 3 == 0) as u64).collect();
+            let es = [(enc_for(&a, 8), a), (enc_for(&b, 8), b)];
+            for op in [3u8, 4] {
+                check(op, 6, 6, n, &seg, &es);
+            }
+        }
     }
 }
 
