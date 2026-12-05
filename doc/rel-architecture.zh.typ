@@ -385,7 +385,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
       box(fill: c-run.lighten(80%), inset: 5pt, stroke: 0.6pt + c-run)[$2^"lg"$ 个 $w$ 位偏移，紧密打包])),
   ),
   caption: [第 $i$ 个元素 $= b + "offset"_w [i]$。
-    写出端 `Coc.planOf`（Lean，是规约）对每块取 $b = min$、$w = "bitwidth"(max − min)$，所以块内每个值都在 $w$ 位之内
+    写出端 `Coc.planBlock`（Lean，是规约）对每块取 $b = min$、$w = "bitwidth"(max − min)$，所以块内每个值都在 $w$ 位之内
     （带 null 标志的块见下面 `1+atom`）。
     `lg` 是列的参数（如 0..16）：值域变化快的列用小块（每块 $w$ 更窄），平稳的列用大块（base 和宽度的开销更少）。],
 )
@@ -401,14 +401,14 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 
 - 结论：*一种编码*，就是现有的 `Ext.Enc.foR`（曾设想的 `packed` 即去掉缓存的 `foR`，已弃用）。`Enc.raw` 只有一个解码，所有 kernel 的模型仍写在 `raw` 上。
 - 缓存（只服务速度，语义从不读，证明零成本）：`maxv`（谓词跳过整块）、`bsum`/`sumnul`/`sumn`（O(nblk) 求和）、`off`（块起点）。
-- 写出：Lean 的 `Coc.planOf` 是规约，对每块取上图的 $(b, w)$；Rust `enc::for_blk` 写出同样的字节，`CocTest` 逐字节核对。
+- 写出：Lean 的 `Coc.planBlock` 是规约，对每块取上图的 $(b, w)$；Rust 的 `enc::for_meta`（带 null 的块是 `nul_meta`）写出同样的字节，`CocTest` 逐字节核对。
   运行路径唯一的写出端是 extern `Coc.encode … : Enc`（K1）；kernel body 里的 `Kernel.wordsFoR` 是它的 `@[reducible]` 写法，Run 不调用（§1.1）。
 - 读：Lean 的 `foRBits`/`foRWords` 读 frame 和残差，只在 kernel 的 body 与规范里出现，Run 不调用（§1.1）；Rust 的每个读者都经过 `coc::view`。
 
 #card(c-run, [`1+atom`：null 在带内（决定 K）])[
   可空原子 `1+V` 存成*一列*，含义仍是 `1+V`（null = `inl ∗`；主人定 2026-11-22：可空类型写 `1+X`，原 `X+1` 废）。宽度字节只用到 64，第 7 位空出来作 null 标志：
   `widthAt` 读低 7 位，`nulAt` 读第 7 位（Rust `NUL_FLAG`、`Meta::w`、`Meta::nul`）。带标志的块里残差 0 是 null，块基恒为 min−1，所以每个值的残差 ≥ 1，宽度是 `widthFor(max − 块基)`；
-  不带标志的块没有任何代价。可空的 `i64` / `datetime` 列里，非 null 的 `Int64.minValue` 读作 null（假定这样的值不出现）。\
+  不带标志的块没有任何代价。可空列不含非 null 的字 $2^63$（`Int64.minValue`，`Enc.NoMin`）：写出端遇到它返回错误。\
   例：一块 $w = 6$、base $= 99$（min $= 100$）、带标志：残差 `000110` 是 $105$，`000000` 是 null。
   若该块非 null 值的跨度 $max − min$ 恰为 $2^6 − 1 = 63$（最大残差 64），编码器把 $w$ 加宽到 7；全 null 的块是 $w = 0$ 加标志。
   `maxv` 是非 null 值的极大值，带标志块的 base 是 min−1，`bsum` 不计 null（kernel 算 $"base"·k + Σ r$，$k$ 是非 null 行数）。
