@@ -2,7 +2,7 @@ module
 public import Rel.Lang.Laws.LamTotal
 @[expose] public section
 
-/-! The row `elems : P(B) ⟶ [B]` (`doc/finished/set-type.zh.typ` §3–§4): `set_ext` and `set_of_list` make `El (P B)` the finite
+/-! The row `elems : P(B) ⟶ [B]` (`doc/set-type.zh.typ` §3–§4): `set_ext` and `set_of_list` make `El (P B)` the finite
     sets of `B`; `elems` splits the coreflexive of the strictly ascending lists (`elems elems° = 𝟙`,
     `elems° elems = corefl(ascending)`), so `Λ(R) elems = lam R`: the elimination of `elems° ≫ elems` after `lam`. -/
 

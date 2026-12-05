@@ -1,6 +1,6 @@
 import Rel.Programs.Prelude
 
-/-! `∋` is shared by `[A]` and `P(A)` and chosen by type (`doc/finished/set-type.zh.typ` U3 F): the choice is made once the whole
+/-! `∋` is shared by `[A]` and `P(A)` and chosen by type (`doc/set-type.zh.typ` U3 F): the choice is made once the whole
     term is unified (`Pre.setOr`), never by how a chain is grouped. `flat` is `grouped` without the brackets: both
     elaborate, `(𝟙÷∋)E(prefix sum)` fuses to `Λ(prefix sum)` in each, and the two differ only in the bracketing of the
     composition (`flatGrouped`, whose `≜` steps compare denotations up to association). In `seedSet` the step's `P(N)`

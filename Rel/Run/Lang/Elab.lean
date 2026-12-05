@@ -35,7 +35,7 @@ inductive OTy
   | prod (a b : OTy)
   | sum (a b : OTy)
   | arr (a : OTy)
-  /-- `P(A)`, the finite power object `Obj.set` (`doc/finished/set-type.zh.typ`). -/
+  /-- `P(A)`, the finite power object `Obj.set` (`doc/set-type.zh.typ`). -/
   | set (a : OTy)
   | mv (m : Lean.MVarId)
   /-- `fix F`, the same functor `Obj.fix` holds (a `PF OTy true`). -/
@@ -1065,7 +1065,7 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
     pure (Schema.objAt b .prod (ws.map (·, b)))
   | .app p n args => do
     -- `P(A)` is the power object where no program declares its own `P` (CylinderList's `obj P(A) = [A]` until its
-    -- migration, `doc/finished/set-type.zh.typ` §10): read only in object position, so a parameter `P` is untouched
+    -- migration, `doc/set-type.zh.typ` §10): read only in object position, so a parameter `P` is untouched
     if let ("P", [a], none) := (n, args, env.pfs.lookup n) then return .set (← oty env vs a)
     let some (xs, body) := env.pfs.lookup n | throw ⟨p, s!"unknown object '{n}'"⟩
     if args.length != xs.length then throw ⟨p, s!"the object `{n}` takes {xs.length} objects, found {args.length}"⟩
@@ -1452,7 +1452,7 @@ def Pre.pick (mc : Lean.MetavarContext) : Pre → Pre
   | .setOr s x y => if zonk mc s matches .set _ then x else y
   | x => x
 
-/-- `∋ : s ⟶ b` ties `b` to its source once the context fixed it (`doc/finished/set-type.zh.typ` §5): `P(b)` or `[b]` (a list
+/-- `∋ : s ⟶ b` ties `b` to its source once the context fixed it (`doc/set-type.zh.typ` §5): `P(b)` or `[b]` (a list
     view's carrier, `unifyC`); an open `s` waits for a later context, and `settleOpen` reads it `[b]`. -/
 def settleMem (p : Pos) (what : String) (s b : OTy) : M Unit := do
   match zonk (← Lean.getMCtx) s with

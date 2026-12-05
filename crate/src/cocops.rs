@@ -114,7 +114,7 @@ mod tests {
         assert_eq!((c.std(3), c.std(1025), c.std(0)), (true, false, false));
         assert_eq!(c.one_width(), 0);
     }
-    // doc/finished/null-zero.zh.typ's example: a 6-bit block, base 99, flagged; residual 0 is the null, the other residuals
+    // doc/null-zero.zh.typ's example: a 6-bit block, base 99, flagged; residual 0 is the null, the other residuals
     // read as values, and the flag leaves the width, the offsets and `get` of a value unchanged
     #[test] fn in_band_null_is_the_flagged_residual_zero() {
         let (z, base, off, width) = ([0i64], [99i64], [0u64], [6u8 | crate::coc::NUL_FLAG]);

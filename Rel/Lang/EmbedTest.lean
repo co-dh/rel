@@ -234,7 +234,7 @@ rel_program setElems where
     test {([0 3],[0 3]),([3 0],[3 0])} s e = {([0 3],[0 3])}
     test {(1,1)} q({(1,2)}) = {(1,2)}
 
-/-! The set literal `{…}` in a row's side (`lSet`, `doc/finished/set-type.zh.typ` §S8): any order and repeats in, the
+/-! The set literal `{…}` in a row's side (`lSet`, `doc/set-type.zh.typ` §S8): any order and repeats in, the
     canonical form stored (ascending in `Obj.lt`, each element once), so `elems` reads it back sorted. The term-level
     `{…}` is still a relation, its rows pairs. -/
 /-- info: parsed f:A⟶B≜{(a,1), (b,2)} -/
@@ -267,7 +267,7 @@ rel_program setMem where
     test k e = {(0,1),(0,2)}
     test w = {(0,1),(0,2)}
     -- a set literal's `P(N)` fixes the bare `∋` after it, inside a composition too; a term-level `{1,2}` is no
-    -- relation (`doc/finished/set-type.zh.typ` S8), its point is `{(0,{1,2})}`
+    -- relation (`doc/set-type.zh.typ` S8), its point is `{(0,{1,2})}`
     v : N ⟶ N ≜ {(0,{1,2})} ∋
     test v = {(0,1),(0,2)}
     test {(0,{1,2})} ∋ = {(0,1),(0,2)}

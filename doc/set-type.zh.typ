@@ -23,7 +23,7 @@
 #show heading.where(level: 2): set text(12pt, fill: c-sem)
 #set list(marker: text(fill: c-syn)[▸])
 
-#import "../tbl.typ": tbl, soft
+#import "tbl.typ": tbl, soft
 #let card(color, title, body) = block(width: 100%, fill: soft(color), stroke: (left: 3pt + color),
   inset: 9pt, radius: (right: 4pt))[#text(weight: "bold", fill: color, font: "Noto Sans CJK SC", title) \ #body]
 
