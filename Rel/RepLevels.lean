@@ -203,7 +203,8 @@ theorem levels_kasc {T : USize} {dr db dn : Enc} {dep : Nat → Nat} (hdn : colM
   obtain ⟨dv, rfl⟩ : ∃ dv, vs = [dv] := by
     match vs, hvl with
     | [dv], _ => exact ⟨dv, rfl⟩
-  obtain ⟨-, -, hraw, hseen⟩ := kasc_grade ha (fun x hx => ⟨.i64, by simp at hx; subst hx; exact hwf⟩)
+  obtain ⟨-, -, hraw, hseen⟩ := kasc_grade ha
+    (fun x hx => ⟨.i64, by simp at hx; subst hx; exact ⟨hwf, fun h => by simp [hnn] at h⟩⟩)
   obtain ⟨hgp, hgs⟩ := ascGrade_spec T.toNat (ascKeys T [(.atom .i64, dn)])
   rw [ascKeys_i64 T hnn] at hgp hgs hraw
   simp only [ascKeys_i64 T hnn] at hseen
