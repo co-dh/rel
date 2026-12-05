@@ -1090,4 +1090,100 @@ theorem cellsNonEmptyK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i6
   split at this
   · cases this
   · rename_i hc'; exact hc' ⟨by dsimp only; omega, by dsimp only; omega⟩
+
+/-- An owned row of `cellsBoundsOk`'s cell clause: its bounds lie in `[0, m]`. -/
+theorem cellsBoundsOk_row {o : Bool} {n m : USize} {lo hi : ColB o .i64 n} {P : Fin n.toNat → Bool}
+    (h : cellsBoundsOk m lo hi P = true) (i : Fin n.toNat) (hP : P i = true) :
+    0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (m.toNat : Int) := by
+  simp only [cellsBoundsOk, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies, Bool.or_eq_true,
+    Bool.not_eq_true', decide_eq_true_eq] at h
+  exact (h.2 i).resolve_left (by simp [hP])
+
+mutual
+/-- **`ValsB.cellsOkOnK` passes only where `ValsB.cellsOkOn` holds** of `P`'s rows: each clause's `_ok`, a payload's
+on the all-`1` mask (`tagCol_get`), the tree clauses on `P` read whole (`Arr.rowsImpl_eq`). -/
+theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB o A n) → {P : Arr .u1 n} →
+    ValsB.cellsOkOnK x P = .ok () → ValsB.cellsOkOn x (fun i => P.get i) = true
+  | _, .atom _, _, _, _, h => ColB.ownedOkK_ok h
+  | _, .one, _, _, _, _ => rfl
+  | _, .fix F, _, ⟨m, lo, hi, d, f⟩, P, h => by
+    have hps : (fun i : Fin _ => (Arr.rowsImpl P)[i.1]?.getD false) = fun i => P.get i :=
+      funext fun i => by simp [Arr.rowsImpl_eq]
+    simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
+    rw [hps] at h
+    cases ht : cellTreeBad F lo hi f (fun i => P.get i) <;> simp only [ht] at h
+    · rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+      cases hd : cellDepthBad F lo hi d f (fun i => P.get i) <;> simp only [hd] at h
+      · rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+        rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
+        have hf := Lang.PF.cellsOkOnK_ok f h
+        rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
+        simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, ht, hd, hf, Option.isNone_none, Bool.and_self]
+      · cases h
+    · cases h
+  | _, .prod _ _, _, x, _, h => by
+    simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, h₁, h₂⟩ := h
+    simp only [ValsB.cellsOkOn, ValsB.cellsOkOnK_ok x.1 h₁, ValsB.cellsOkOnK_ok x.2 h₂, Bool.and_self]
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, _, h => by
+    simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
+    have hf := ValsB.cellsOkOnK_ok f h
+    rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
+    simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, hf, Bool.and_self]
+  | _, .set _, _, ⟨m, lo, hi, f⟩, P, h => by
+    simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
+    have hf := ValsB.cellsOkOnK_ok f hf
+    rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
+    have hB := cellsBoundsOkK_ok hb
+    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    intro i
+    cases hP : P.get i
+    · rfl
+    · simp [cellsAscK_ok h (Vals.cellsOk_wf hf) (cellsBoundsOk_row hB) i hP]
+  | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P, h => by
+    simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
+    have hf := ValsB.cellsOkOnK_ok f hf
+    rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
+    have hB := cellsBoundsOkK_ok hb
+    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    intro i
+    cases hP : P.get i
+    · rfl
+    · simp [cellsNonEmptyK_ok (f := f) h (cellsBoundsOk_row hB) i hP]
+  | _, .sum _ _, _, s, _, h => by
+    simp only [ValsB.cellsOkOnK] at h; simp only [ValsB.cellsOkOn]
+    exact sumCellsOkK_ok (fun x _ h => ValsB.cellsOkOnK_ok x h) (fun y _ h => ValsB.cellsOkOnK_ok y h) _ h
+/-- `Lang.PF.cellsOkOnK` passes only where `Lang.PF.cellsOkOn` holds: `ValsB.cellsOkOnK_ok` over the columns of `F`'s
+shape rows. -/
+theorem Lang.PF.cellsOkOnK_ok : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (x : Lang.PF.Cols o F n) →
+    {P : Arr .u1 n} → Lang.PF.cellsOkOnK x P = .ok () → Lang.PF.cellsOkOn x (fun i => P.get i) = true
+  | _, _, .one, _, _, _, _ => rfl
+  | _, _, .X _, _, _, _, _ => rfl
+  | _, _, .const _, _, x, _, h => ValsB.cellsOkOnK_ok x h
+  | _, _, .prod _ _ _, _, x, _, h => by
+    simp only [Lang.PF.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, h₁, h₂⟩ := h
+    simp only [Lang.PF.cellsOkOn, Lang.PF.cellsOkOnK_ok x.1 h₁, Lang.PF.cellsOkOnK_ok x.2 h₂, Bool.and_self]
+  | _, _, .sum _ _ _, _, s, _, h => by
+    simp only [Lang.PF.cellsOkOnK] at h; simp only [Lang.PF.cellsOkOn]
+    exact sumCellsOkK_ok (fun x _ h => Lang.PF.cellsOkOnK_ok x h) (fun y _ h => Lang.PF.cellsOkOnK_ok y h) _ h
+end
+
+/-- **`ValsB.cellsOkK` passes only where `ValsB.cellsOk` holds**: `ValsB.cellsOkOnK_ok` on the all-`1` mask. -/
+theorem ValsB.cellsOkK_ok {A : Obj} {n : USize} {x : Vals A n} (h : ValsB.cellsOkK x = .ok ()) :
+    ValsB.cellsOk x = true := by
+  simp only [ValsB.cellsOkK, Bind.bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨t, ht, h⟩ := h
+  have := ValsB.cellsOkOnK_ok x h
+  rwa [show (fun i => t.get i) = fun _ => true from funext (tagCol_get ht)] at this
 end Rel

@@ -130,4 +130,41 @@ def cellsAscK {o : Bool} {B : Obj} {n m : USize} (lo hi : ColB o .i64 n) (f : Va
 def cellsNonEmptyK {o : Bool} {n : USize} (lo hi : ColB o .i64 n) (P : Arr .u1 n) : Except String Unit := do
   let e ← colArr .ge n (← ColB.bound 0 lo).enc (← ColB.bound 0 hi).enc .u1
   (← colArr .and n P.enc e.enc .u1).noneK "nonEmpty: an owned cell is empty"
+
+mutual
+/-- `ValsB.cellsOkOn` through the kernels (`ValsB.cellsOkOnK_ok`), `P` a boolean column: each clause's kernel check, a
+payload checked on the all-`1` mask (`tagCol`). The tree clauses walk the rows, so `P` is read whole once
+(`Arr.rowsImpl`, owner decision C). -/
+def ValsB.cellsOkOnK : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Arr .u1 n → Except String Unit
+  | _, .atom _, _, x, P => ColB.ownedOkK x P
+  | _, .one, _, _, _ => pure ()
+  | _, .fix F, _, ⟨m, lo, hi, d, f⟩, P => do
+    cellsBoundsOkK m lo hi P
+    let ps := Arr.rowsImpl P
+    if let some i := cellTreeBad F lo hi f fun i => ps[i.1]?.getD false then
+      throw s!"fix: owned cell {i} is not one tree"
+    if let some i := cellDepthBad F lo hi d f fun i => ps[i.1]?.getD false then
+      throw s!"fix: owned cell {i} has a node whose d is not its depth"
+    Lang.PF.cellsOkOnK f (← tagCol m true)
+  | _, .prod _ _, _, x, P => do ValsB.cellsOkOnK x.1 P; ValsB.cellsOkOnK x.2 P
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => do cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true)
+  | _, .set _, _, ⟨m, lo, hi, f⟩, P => do
+    cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsAscK lo hi f P
+  | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P => do
+    cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsNonEmptyK lo hi P
+  | _, .sum a b, _, s, P => sumCellsOkK (fun x P => ValsB.cellsOkOnK (o := true) (A := a) x P)
+      (fun y P => ValsB.cellsOkOnK (o := true) (A := b) y P) P (ValsB.view s)
+/-- `ValsB.cellsOkOnK` of the columns of `F`'s shape rows. -/
+def Lang.PF.cellsOkOnK : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Arr .u1 n →
+    Except String Unit
+  | _, _, .one, _, _, _ => pure ()
+  | _, _, .const _, _, x, P => ValsB.cellsOkOnK x P
+  | _, _, .X _, _, _, _ => pure ()
+  | _, _, .sum f g _, _, s, P => sumCellsOkK (fun x P => Lang.PF.cellsOkOnK (o := true) (F := f) x P)
+      (fun y P => Lang.PF.cellsOkOnK (o := true) (F := g) y P) P (scView _ s)
+  | _, _, .prod _ _ _, _, x, P => do Lang.PF.cellsOkOnK x.1 P; Lang.PF.cellsOkOnK x.2 P
+end
+
+/-- `ValsB.cellsOk` through the kernels (`ValsB.cellsOkK_ok`): `ValsB.cellsOkOnK` on the all-`1` mask. -/
+def ValsB.cellsOkK {A : Obj} {n : USize} (x : Vals A n) : Except String Unit := do ValsB.cellsOkOnK x (← tagCol n true)
 end Rel
