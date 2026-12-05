@@ -625,7 +625,7 @@ impl Scan<'_> {
     /// through `pre` (`blockOf_chain`): `+` and `-` move the carry by `c·bsum + d·nb` at an affine `pre`, or by the count
     /// of a single-compare one; `min` and `max` by the images of the block's ends; `first` and an empty fold leave it.
     fn summary(&self, b: usize, nb: usize, c: u64) -> Option<u64> {
-        let m = |f: &dyn Fn(u64, Coc) -> Option<u64>| self.xs.iter().try_fold(c, |a, x| f(a, x.coc(b)?));
+        let m = |f: &dyn Fn(u64, &Col, Coc) -> Option<u64>| self.xs.iter().try_fold(c, |a, x| f(a, x, x.coc(b)?));
         match self.op {
             _ if self.xs.is_empty() => Some(c),
             0 | 1 if matches!(self.pre, &[(9..=14, _)]) => {
@@ -633,7 +633,7 @@ impl Scan<'_> {
                 let (cmp, kv) = self.pre[0];
                 let on_x = [EQ, NE, GT, GE, LT, LE];
                 let cop = on_x[(cmp - 9) as usize];
-                let r = m(&|a, k| {
+                let r = m(&|a, _, k| {
                     let cnt = match crate::codec::blk_cmp(cop, k.meta.base[b], k.meta.maxv[b], kv as i64, kv as i64) {
                         0 => 0u64,
                         1 => nb as u64,
@@ -650,7 +650,7 @@ impl Scan<'_> {
                 r
             }
             // `bsum` skips the word `i64::MIN` (then the block's `base`), which the fold adds: such a block is folded by rows
-            0 | 1 => m(&|a, k| match self.meta_span(&k, b)?.shape {
+            0 | 1 => m(&|a, x, k| match self.col_span(x, b)?.shape {
                 Shape::Aff(c, d) if k.meta.base[b] != i64::MIN => {
                     let sum = (c as u64).wrapping_mul(k.meta.bsum[b] as u64).wrapping_add((d as u64).wrapping_mul(nb as u64));
                     Some(op_word(self.op, a, sum))
@@ -658,8 +658,8 @@ impl Scan<'_> {
                 _ => None,
             }),
             // an envelope's ends need not be words of the block
-            5 | 6 => m(&|a, k| {
-                let s = self.meta_span(&k, b).filter(|s| s.shape != Shape::Env)?;
+            5 | 6 => m(&|a, x, _| {
+                let s = self.col_span(x, b).filter(|s| s.shape != Shape::Env)?;
                 Some(op_word(self.op, a, (if self.op == 5 { s.lo } else { s.hi }) as u64))
             }),
             18 => Some(c),
@@ -717,9 +717,10 @@ impl Scan<'_> {
         true
     }
     /// Block `b`'s `[base, maxv]` of `col` through `self.pre`.
-    fn col_span(&self, col: &Col, b: usize) -> Option<Span> { self.meta_span(&col.coc(b)?, b) }
-    /// `col_span` where the column's metadata are already in hand (`Col::coc`).
-    fn meta_span(&self, c: &Coc, b: usize) -> Option<Span> { chain_span(self.pre, Span::of(c.meta.base[b], c.meta.maxv[b])) }
+    fn col_span(&self, col: &Col, b: usize) -> Option<Span> {
+        let c = col.coc(b)?;
+        chain_span(self.pre, Span::of(c.meta.base[b], c.meta.maxv[b]))
+    }
     /// Block `b`'s single constant word after `self.pre`, where metadata prove every row holds it.
     fn col_konst(&self, col: &Col, b: usize) -> Option<u64> {
         // a constant block is evaluated, which also answers the ops `span` has no shape for
