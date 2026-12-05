@@ -84,37 +84,43 @@ theorem colArr_ok {op : Op} {n : USize} {a b : Enc} {t s : QAtomicType} {pre pos
   · cases h; rename_i o hc; exact hc
   · cases h
 
-/-- A column of `foROk` rows is one every kernel reads (`Enc.Valid`). -/
-theorem foROk_valid {n : USize} {e : Enc} (h : foROk n e = true) : Enc.Valid n e := by cases e <;> simpa [Enc.Valid] using h
-
 /-- **CONCAT of two nullable columns of one type**: ONE `kscan` stream of `x` then `y` (`kscanStream`, `.first` with no
 chain), which re-encodes the `n₁ + n₂` words block by block and carries each row's null flag, so a null stays a null
-in-band. Where `t` has no width, the sources do not hold `n` rows between them or a source is no `foR`/`pos` column
-of its row count (the check each kernel's reader makes), the error. -/
-@[run_legacy]
+in-band. Where `t` has no width, the sources do not hold `n` rows between them or `kscan` refuses, the error. -/
 def Opt.concat {t : QAtomicType} {n₁ n₂ : USize} (n : USize) (x : Opt t n₁) (y : Opt t n₂) :
     Except String (Opt t n) :=
   if hn : n₁.toNat + n₂.toNat = n.toNat then
-    if hv : foROk n₁ x.enc = true ∧ foROk n₂ y.enc = true then
-      match hw : t.width with
-      | some _ =>
-        match h : kscan .first false t t n none [(n₁, x.enc), (n₂, y.enc)] with
-        | .ok r => .ok (Opt.mk r.1 (by
-            obtain ⟨h1, -, hwf⟩ := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n) (es := [(n₁, x.enc), (n₂, y.enc)])
-              (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
-            rw [h] at h1; cases h1; exact hwf))
-        | .error e => .error e
-      | none => .error s!"concat: {repr t} has no fixed width"
-    else .error s!"concat: a column of {n₁} or {n₂} rows is no foR or pos column of its row count"
+    match hw : t.width with
+    | some _ =>
+      match h : kscan .first false t t n none [(n₁, x.enc), (n₂, y.enc)] with
+      | .ok r => .ok (Opt.mk r.1 (by
+          obtain ⟨h1, -, hwf⟩ := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n) (es := [(n₁, x.enc), (n₂, y.enc)])
+            (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
+          rw [h] at h1; cases h1; exact hwf))
+      | .error e => .error e
+    | none => .error s!"concat: {repr t} has no fixed width"
   else .error s!"concat: {n₁} + {n₂} rows are not n = {n}"
 
-/-- CONCAT of two columns holding no null: `Opt.concat` of them, read back as an `Arr` (the stream writes no flag,
-`streamEnc_plain`, so the `hasNul` test never fails). -/
-@[run_legacy]
-def Arr.concat {t : QAtomicType} {n₁ n₂ : USize} (n : USize) (x : Arr t n₁) (y : Arr t n₂) : Except String (Arr t n) := do
-  let z ← Opt.concat n (Opt.ofArr x) (Opt.ofArr y)
-  if hz : hasNul z.enc = false then pure (Arr.mk z.enc z.wf hz)
-  else .error s!"concat: the stream of two columns with no null holds one"
+/-- `Opt.concat` of two columns holding no null holds none: `kscan` of a stream over null-free sources
+(`kscan_closed`). -/
+theorem Opt.concat_plain {t : QAtomicType} {n₁ n₂ n : USize} {x : Opt t n₁} {y : Opt t n₂} {z : Opt t n}
+    (h : Opt.concat n x y = .ok z) (hx : hasNul x.enc = false) (hy : hasNul y.enc = false) : hasNul z.enc = false := by
+  unfold Opt.concat at h
+  split at h
+  · split at h
+    · split at h
+      · rename_i r hk
+        cases h
+        exact (kscan_closed (fun _ => ⟨by simp [hx, hy], by simp; exact ⟨x.wf, y.wf⟩⟩) (.inr (by simp [hx, hy])) hk).2.2
+      · cases h
+    · cases h
+  · cases h
+
+/-- CONCAT of two columns holding no null: `Opt.concat` of them, read back as an `Arr` (`Opt.concat_plain`). -/
+def Arr.concat {t : QAtomicType} {n₁ n₂ : USize} (n : USize) (x : Arr t n₁) (y : Arr t n₂) : Except String (Arr t n) :=
+  match h : Opt.concat n (Opt.ofArr x) (Opt.ofArr y) with
+  | .ok z => .ok (Arr.mk z.enc z.wf (Opt.concat_plain h x.plain y.plain))
+  | .error e => .error e
 
 /-- The count of `n₁` rows then `n₂`, the error where it does not fit a `USize`. -/
 def catRows (n₁ n₂ : USize) : Except String USize :=
