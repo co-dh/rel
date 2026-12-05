@@ -53,81 +53,34 @@ theorem same_ok {F : USize → Type} {fx fy : String} {n : USize} {y : (m : USiz
   · rename_i hh; exact ⟨hh, (io_pure_ok h).symm⟩
   · exact (io_throw_ne h).elim
 
-/-- `rowsOk` that returned found no row to refuse. -/
-theorem rowsOk_ok {k : Nat} {f : (i : Nat) → i < k → Option String} {u : PUnit} {s s' : Void IO.RealWorld}
-    (h : rowsOk k f s = .ok u s') : ∀ i (hi : i < k), f i hi = none := by
-  unfold rowsOk at h
-  obtain ⟨r, s1, h1, -⟩ := io_bind_ok h
-  rw [Std.Legacy.Range.forIn'_eq_forIn'_range'] at h1
-  have key : ∀ (l : List Nat) (hl : ∀ a ∈ l, a < k) {s s' : Void IO.RealWorld} {u : PUnit},
-      (forIn' l PUnit.unit (fun a ha _ => do
-        if let some m := f a (hl a ha) then throw (IO.userError m)
-        pure (ForInStep.yield PUnit.unit)) : IO PUnit) s = .ok u s' → ∀ a (ha : a ∈ l), f a (hl a ha) = none := by
-    intro l
-    induction l with
-    | nil => intro _ _ _ _ _ a ha; cases ha
-    | cons b l ih =>
-      intro hl s s' u h a ha
-      rw [List.forIn'_cons] at h
-      obtain ⟨r, s1, h1, h⟩ := io_bind_ok h
-      cases hf : f b (hl b (List.mem_cons_self ..)) with
-      | some m =>
-        simp only [hf] at h1
-        obtain ⟨r', s2, h2, -⟩ := io_bind_ok h1
-        exact (io_throw_ne h2).elim
-      | none =>
-        cases List.mem_cons.1 ha with
-        | inl e => subst e; exact hf
-        | inr hm =>
-          simp only [hf] at h1
-          have hr := io_pure_ok h1
-          subst hr
-          exact ih (fun a ha => hl a (List.mem_cons_of_mem _ ha)) h a hm
-  intro i hi
-  exact key _ (fun a ha => (Std.Legacy.Range.mem_of_mem_range' (r := [0:k]) ha).2.1) h1 i
-    (List.mem_range'_1.2 ⟨Nat.zero_le _, by simpa [Std.Legacy.Range.size] using hi⟩)
+/-- `IO.ofExcept` that returns ran an `Except` that returned the same. -/
+theorem ofExcept_ok {α : Type} {e : Except String α} {a : α} {s s' : Void IO.RealWorld}
+    (h : IO.ofExcept e s = .ok a s') : e = .ok a := by
+  unfold IO.ofExcept at h
+  cases e with
+  | error m => simp [throw, throwThe, MonadExceptOf.throw, EST.throw] at h
+  | ok b => simp only [pure, EST.pure] at h; cases h; rfl
 
-
-/-- A leaf column has a real type: `Opt .general` has no well-formed payload (`Enc.WF`). -/
-theorem Opt.ne_general {t : QAtomicType} {n : USize} (x : Opt t n) : t ≠ .general := by
-  rintro rfl; have hw := x.wf
-  cases hc : x.enc <;> (rw [hc] at hw; simp only [Enc.WF] at hw) <;> exact absurd hw.1 (by decide)
-
-/-- `Opt.get` is the null where the block says so: the test `leafFill` makes, `Opt.isNulWith` at the column's starts. -/
-theorem Opt.get_none_iff {t : QAtomicType} {n : USize} (x : Opt t n) (i : Fin n.toNat) :
-    x.get i = none ↔ x.isNulWith x.enc.starts i = true := by
-  rw [← Opt.getWith_starts]
-  by_cases h : x.isNulWith x.enc.starts i = true <;> simp [Opt.getWith, h]
-
-/-- **`leafFill` that returned owns every row `own` owns (where `dense`) and nulls every row it does not.** -/
-theorem leafFill_ok {t : QAtomicType} {n : USize} {path : String} {own : Array Bool} {dense : Bool} {x : Opt t n}
-    {u : PUnit} {s s' : Void IO.RealWorld} (h : leafFill path own dense x s = .ok u s') (i : Fin n.toNat) :
-    (own.getD i true = true → dense = true → x.get i ≠ none) ∧ (own.getD i true = false → x.get i = none) := by
-  unfold leafFill at h
-  have hi := rowsOk_ok h i.1 i.2
-  simp only [ne_eq, Opt.get_none_iff]
-  refine ⟨fun ho hd hn => ?_, fun ho => ?_⟩
-  · simp [ho, hd, hn] at hi
-  · refine Classical.byContradiction fun hn => ?_
-    simp [ho, hn] at hi
+/-- `failAt` that returned ran a `k` that passed. -/
+theorem failAt_ok {n : USize} {what : String} {k : Except String Unit} {bad : Unit → Except String (Arr .u1 n)}
+    {msg : Fin n.toNat → String} {u : PUnit} {s s' : Void IO.RealWorld} (h : failAt what k bad msg s = .ok u s') :
+    k = .ok () := by
+  unfold failAt at h
+  cases hk : k with
+  | ok u => rfl
+  | error e =>
+    simp only [hk] at h
+    obtain ⟨a, s1, -, h⟩ := io_bind_ok h
+    split at h <;> exact (io_throw_ne h).elim
 
 /-- **`colFill` that returned gives `ColB.OwnedOn`** over the rows `own` owns. -/
-theorem colFill_ok {o : Bool} {t : QAtomicType} {n : USize} {path : String} {own : Array Bool} {x : ColB o t n}
+theorem colFill_ok {o : Bool} {t : QAtomicType} {n : USize} {path : String} {own : Arr .u1 n} {x : ColB o t n}
     {u : PUnit} {s s' : Void IO.RealWorld} (h : colFill path own x s = .ok u s') {P : Fin n.toNat → Prop}
-    (hP : ∀ i, P i ↔ own.getD i.1 true = true) : ColB.OwnedOn x P := by
+    (hP : ∀ i, P i ↔ own.get i = true) : ColB.OwnedOn x P := by
   cases o
   · trivial
   · simp only [colFill] at h
-    intro i
-    refine ⟨fun hp => (leafFill_ok h i).1 ((hP i).1 hp) rfl, fun hp => ?_⟩
-    have ho : own.getD i.1 true = false := by
-      cases e : own.getD i.1 true
-      · rfl
-      · exact absurd ((hP i).2 e) hp
-    rw [(leafFill_ok h i).2 ho]
-    have hg := Opt.ne_general x
-    clear h hP hp x
-    cases t <;> first | exact absurd rfl hg | rfl
+    exact ColB.ownedOk_on x hP (ColB.ownedOkK_ok (failAt_ok h))
 
 /-- A sum side's `Shape` from the view of its columns (`sx`, `sy` the summands'): the band has none, a tag and two
 summands each its own. -/
@@ -177,18 +130,14 @@ def _root_.Rel.Lang.PF.Shape : {o b : Bool} → {F : Lang.PF Obj b} → {n : USi
   | _, _, .prod _ _ _, _, x => Lang.PF.Shape x.1 ∧ Lang.PF.Shape x.2
 
 
-theorem tags_getD {n : USize} (tag : Arr .u1 n) (i : Fin n.toNat) : (Arr.rowsImpl tag).getD i.1 false = tag.get i := by
+theorem rowsImpl_getD {n : USize} (b : Arr .u1 n) (i : Fin n.toNat) (d : Bool) :
+    (Arr.rowsImpl b).getD i.1 d = b.get i := by
   rw [Arr.rowsImpl_eq]; simp [Array.getD, i.2]
 
-theorem owns_getD {n : USize} (own tags : Array Bool) (v : Bool) (i : Fin n.toNat) :
-    ((Array.range n.toNat).map fun j => own.getD j true && tags.getD j false == v).getD i.1 true =
-      (own.getD i.1 true && tags.getD i.1 false == v) := by
-  simp [Array.getD, i.2]
-
 /-- `cellsFill` that returned gives `ColB.OwnedOn` of both bounds over the rows `own` owns. -/
-theorem cellsFill_ok {dir p : String} {o : Bool} {n : USize} {own : Array Bool} {lo hi : ColB o .i64 n} {u : PUnit}
+theorem cellsFill_ok {dir p : String} {o : Bool} {n : USize} {own : Arr .u1 n} {lo hi : ColB o .i64 n} {u : PUnit}
     {s s' : Void IO.RealWorld} (h : cellsFill dir p own lo hi s = .ok u s') {P : Fin n.toNat → Prop}
-    (hP : ∀ i, P i ↔ own.getD i.1 true = true) : ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P := by
+    (hP : ∀ i, P i ↔ own.get i = true) : ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P := by
   unfold cellsFill at h
   obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
   exact ⟨colFill_ok h1 hP, colFill_ok h hP⟩
@@ -229,49 +178,71 @@ theorem checkNonEmpty_ok {dir p : String} {b : Obj} {o : Bool} {n m : USize} {ow
 
 /-- `sumFill` that returned gives `sumWFOf` over the rows `own` owns, where each summand's filler (`fx`, `fy`) gives
 its clause (`wx`, `wy`) of a summand `Shape`d by `sx`, `sy`. -/
-theorem sumFill_wf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType} {dir p : String} {own : Array Bool}
-    {fx : String → Array Bool → va n → IO Unit} {fy : String → Array Bool → vb n → IO Unit}
+theorem sumFill_wf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType} {dir p : String} {own : Arr .u1 n}
+    {fx : String → Arr .u1 n → va n → IO Unit} {fy : String → Arr .u1 n → vb n → IO Unit}
     {sx : va n → Prop} {sy : vb n → Prop}
     {wx : va n → (Fin n.toNat → Prop) → Prop} {wy : vb n → (Fin n.toNat → Prop) → Prop}
     (hx : ∀ q w x, sx x → ∀ {u : PUnit} {st st' : Void IO.RealWorld}, fx q w x st = .ok u st' →
-      ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ w.getD i.1 true = true) → wx x P)
+      ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ w.get i = true) → wx x P)
     (hy : ∀ q w y, sy y → ∀ {u : PUnit} {st st' : Void IO.RealWorld}, fy q w y st = .ok u st' →
-      ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ w.getD i.1 true = true) → wy y P)
+      ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ w.get i = true) → wy y P)
     (v : SV va vb n bd) (hS : sumShapeOf sx sy v) {u : PUnit} {st st' : Void IO.RealWorld}
     (h : sumFill dir p own fx fy v st = .ok u st') (P : Fin n.toNat → Prop)
-    (hP : ∀ i, P i ↔ own.getD i.1 true = true) : sumWFOf wx wy P v := by
+    (hP : ∀ i, P i ↔ own.get i = true) : sumWFOf wx wy P v := by
   cases v with
   | opt hb x =>
     rw [sumFill] at h
-    simp only [sumWFOf]
-    intro i hp
-    refine (leafFill_ok h i).2 ?_
-    cases e : own.getD i.1 true
-    · rfl
-    · exact absurd ((hP i).2 e) hp
+    have hk := sumCellsOkK_ok (cx := fun _ _ => true) (cy := fun _ _ => true) (fun _ _ _ => rfl) (fun _ _ _ => rfl) _
+      (failAt_ok h)
+    simpa only [sumWFOf] using sumCellsOk_wf (wx := fun _ _ => True) (wy := fun _ _ => True)
+      (fun _ _ _ _ _ => trivial) (fun _ _ _ _ _ => trivial) hP _ hk
   | gen hb tag x y =>
     rw [sumFill] at h
     simp only [sumShapeOf] at hS
     simp only [sumWFOf]
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
-    obtain ⟨u2, s2, h2, h3⟩ := io_bind_ok h
-    refine ⟨fun i hp => ?_, hx _ _ x hS.1 h2 _ fun i => ?_, hy _ _ y hS.2 h3 _ fun i => ?_⟩
-    · have ht := rowsOk_ok h1 i.1 i.2
-      have ho : own.getD i.1 true = false := by
-        cases e : own.getD i.1 true
-        · rfl
-        · exact absurd ((hP i).2 e) hp
-      refine Classical.byContradiction fun hn => ?_
-      rw [tags_getD] at ht
-      simp [ho, hn] at ht
-    · rw [owns_getD, tags_getD, hP i]; simp
-    · rw [owns_getD, tags_getD, hP i]; simp
+    obtain ⟨d, s2, h2, h⟩ := io_bind_ok h
+    obtain ⟨u2, s3, h3, h⟩ := io_bind_ok h
+    obtain ⟨e, s4, h4, h5⟩ := io_bind_ok h
+    have hd := ofExcept_ok h2
+    have he := ofExcept_ok h4
+    have hk := failAt_ok h1
+    cases hc : colArr .lt n own.enc tag.enc .u1 with
+    | error _ => rw [hc] at hk; cases hk
+    | ok c =>
+    have h0 := Arr.noneK_get (show c.noneK _ = .ok () by rw [hc] at hk; exact hk)
+    -- the masks of `sumCellsOkK` (`sumCellsOkK_ok`), each row read by `colArr_u1_get`
+    have hgt : ∀ i, d.get i = (own.get i && !tag.get i) := fun i => by
+      obtain ⟨v, w, hv, hw, ee⟩ := colArr_u1_get hd (by decide) i
+      simp only [Kernel.Op.eval, Kernel.chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hv hw
+      subst hv hw; revert ee
+      rcases Bool.eq_false_or_eq_true (own.get i) with hP | hP <;>
+        rcases Bool.eq_false_or_eq_true (tag.get i) with hN | hN <;>
+        rcases Bool.eq_false_or_eq_true (d.get i) with hD | hD <;> simp only [hP, hN, hD] <;> decide
+    have hand : ∀ i, e.get i = (own.get i && tag.get i) := fun i => by
+      obtain ⟨v, w, hv, hw, ee⟩ := colArr_u1_get he (by decide) i
+      simp only [Kernel.Op.eval, Kernel.chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hv hw
+      subst hv hw; revert ee
+      rcases Bool.eq_false_or_eq_true (own.get i) with hP | hP <;>
+        rcases Bool.eq_false_or_eq_true (tag.get i) with hN | hN <;>
+        rcases Bool.eq_false_or_eq_true (e.get i) with hD | hD <;> simp only [hP, hN, hD] <;> decide
+    refine ⟨fun i hp => ?_, hx _ _ x hS.1 h3 _ fun i => ?_, hy _ _ y hS.2 h5 _ fun i => ?_⟩
+    · have ho : own.get i = false := by
+        rcases Bool.eq_false_or_eq_true (own.get i) with e' | e'
+        · exact absurd ((hP i).2 e') hp
+        · exact e'
+      obtain ⟨v, w, hv, hw, ee⟩ := colArr_u1_get hc (by decide) i
+      simp only [Kernel.Op.eval, Kernel.chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hv hw
+      subst hv hw; revert ee
+      rcases Bool.eq_false_or_eq_true (tag.get i) with hN | hN <;> simp only [ho, hN, h0 i] <;> decide
+    · rw [hgt, hP i]; simp
+    · rw [hand, hP i]; simp
 
 /-- **`fillBad` that returned gives `ValsB.WFOn`** over the rows `own` owns, of a side whose cells and payloads are
 `Shape`d. -/
-theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} → (p : String) → (own : Array Bool) →
+theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} → (p : String) → (own : Arr .u1 n) →
     (s : ValsB o A n) → ValsB.Shape s → ∀ {u : PUnit} {st st' : Void IO.RealWorld}, fillBad dir p own s st = .ok u st' →
-    ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ own.getD i.1 true = true) → ValsB.WFOn s P
+    ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ own.get i = true) → ValsB.WFOn s P
   | _, .atom _, _, p, own, x, _, _, st, st', h, P, hP => by
     rw [fillBad] at h
     exact colFill_ok h hP
@@ -282,7 +253,8 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
     obtain ⟨ht, hd⟩ := checkTrees_ok h
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
-      fun i hp => cellTreeBad_none ht i ((hP i).1 hp), fun i hp => cellDepthBad_none hd i ((hP i).1 hp)⟩
+      fun i hp => cellTreeBad_none ht i ((rowsImpl_getD own i true).trans ((hP i).1 hp)),
+      fun i hp => cellDepthBad_none hd i ((rowsImpl_getD own i true).trans ((hP i).1 hp))⟩
   | _, .prod a b, _, p, own, x, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
@@ -296,13 +268,13 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
-      fun i hp => checkSet_ok h i ((hP i).1 hp)⟩
+      fun i hp => checkSet_ok h i ((rowsImpl_getD own i true).trans ((hP i).1 hp))⟩
   | _, .nonEmpty b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
-      fun i hp => checkNonEmpty_ok h i ((hP i).1 hp)⟩
+      fun i hp => checkNonEmpty_ok h i ((rowsImpl_getD own i true).trans ((hP i).1 hp))⟩
   | _, .sum a b, n, p, own, s, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     simp only [ValsB.Shape] at hS
@@ -312,9 +284,9 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
 
 /-- **`Lang.PF.fillBad` that returned gives `Lang.PF.WFOn`**: `fillBad_wf` over the columns of `F`'s shape rows. -/
 theorem _root_.Rel.Lang.PF.fillBad_wf (dir : String) : {o b : Bool} → (F : Lang.PF Obj b) → {n : USize} →
-    (p : String) → (own : Array Bool) → (s : Lang.PF.Cols o F n) → Lang.PF.Shape s →
+    (p : String) → (own : Arr .u1 n) → (s : Lang.PF.Cols o F n) → Lang.PF.Shape s →
     ∀ {u : PUnit} {st st' : Void IO.RealWorld}, Lang.PF.fillBad dir p own s st = .ok u st' →
-    ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ own.getD i.1 true = true) → Lang.PF.WFOn s P
+    ∀ P : Fin n.toNat → Prop, (∀ i, P i ↔ own.get i = true) → Lang.PF.WFOn s P
   | _, _, .one, _, _, _, _, _, _, _, _, _, _, _ => trivial
   | _, _, .X _, _, _, _, _, _, _, _, _, _, _, _ => trivial
   | _, _, .const A, _, p, own, x, hS, _, st, st', h, P, hP => by
@@ -337,13 +309,7 @@ theorem _root_.Rel.Lang.PF.fillBad_wf (dir : String) : {o b : Bool} → (F : Lan
 theorem checkCells_ok {o : Bool} {n : USize} {dir p fe : String} {m : USize} {lo hi : ColB o .i64 n} {u : PUnit}
     {s s' : Void IO.RealWorld} (h : checkCells dir p fe m lo hi s = .ok u s') : ∀ i, 0 ≤ (ColB.cellBound lo i).toInt ∧
       (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧ (ColB.cellBound hi i).toInt ≤ (m.toNat : Int) := by
-  unfold checkCells at h
-  cases hk : cellsOk m lo hi with
-  | error e =>
-    simp only [hk] at h
-    obtain ⟨a, s1, -, h⟩ := io_bind_ok h
-    split at h <;> exact (io_throw_ne h).elim
-  | ok u =>
+  have hk := failAt_ok h
   cases o with
   | false =>
     cases hb : cellBadMask m lo hi with
@@ -479,9 +445,11 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     | gen hb tag x y =>
       cases o
       · simp only [Bool.false_eq_true, ↓reduceIte] at h
+        obtain ⟨w, s7, h7, h⟩ := io_bind_ok h
         obtain ⟨u, s6, h6, h⟩ := io_bind_ok h
         have := io_pure_ok h; subst this
-        exact ⟨hS, fun _ => fillBad_wf dir (.sum a b) p _ _ hS h6 _ fun i => iff_of_true trivial (by simp)⟩
+        exact ⟨hS, fun _ => fillBad_wf dir (.sum a b) p _ _ hS h6 _
+          fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)⟩
       · simp only [↓reduceIte] at h
         obtain ⟨u, s6, h6, h⟩ := io_bind_ok h
         have := io_pure_ok h; subst this
@@ -553,24 +521,17 @@ theorem _root_.Rel.Lang.PF.readCols_wf : (o : Bool) → {b : Bool} → (F : Lang
     | gen hb tag x y =>
       cases o
       · simp only [Bool.false_eq_true, ↓reduceIte] at h
+        obtain ⟨w, s7, h7, h⟩ := io_bind_ok h
         obtain ⟨u, s6, h6, h⟩ := io_bind_ok h
         have := io_pure_ok h; subst this
         exact ⟨hS, fun _ => Lang.PF.fillBad_wf dir (.sum f g hc) p _ _ hS h6 _
-          fun i => iff_of_true trivial (by simp)⟩
+          fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)⟩
       · simp only [↓reduceIte] at h
         obtain ⟨u, s6, h6, h⟩ := io_bind_ok h
         have := io_pure_ok h; subst this
         exact ⟨hS, fun ho => absurd ho (by simp)⟩
 end
 
-
-/-- `IO.ofExcept` that returns ran an `Except` that returned the same. -/
-theorem ofExcept_ok {α : Type} {e : Except String α} {a : α} {s s' : Void IO.RealWorld}
-    (h : IO.ofExcept e s = .ok a s') : e = .ok a := by
-  unfold IO.ofExcept at h
-  cases e with
-  | error m => simp [throw, throwThe, MonadExceptOf.throw, EST.throw] at h
-  | ok u => simp only [pure, EST.pure] at h; cases h; rfl
 
 /-- `readCols` establishes `Vals.WF` of the columns it reads. -/
 theorem readCols_wf : (R : Schema) → ∀ {dir : String} {s s' : Void IO.RealWorld}
