@@ -7,7 +7,7 @@
     "deps": [],
     "content": "qlean builds against rel without QValue/Rel.Ext (GEN-DEL-B)",
     "note": "survey done: no Rel.Ext/QValue.ext use; ~67 Rel.Enc hits to check on pin move",
-    "hold": "qlean pins rel at qlean-base (e024297); own QValue/Enc.gen in QLean.Value; act only when the pin moves",
+    "hold": "owner 2026-12-04: qlean has its own branch; not rel's concern",
     "what": "qlean 项目里还有自己的一套值类型，和 rel 重复。这一项让 qlean 直接用 rel 的类型，删掉重复的那套。要等 qlean 升级它依赖的 rel 版本时再做。"
   },
   {
@@ -19,7 +19,7 @@
     "sha": "",
     "note": "fable 2026-12-01: nuAC risk obsolete (gone since 9907da6; nodeB has no nuAC arm). Open: NodeSound for Plan.nodeB/tabB (EmitC.lean:2292), stated against t.gen (DRY; Tm.gen_sound GenSound.lean:1635 gives den). Missing builder lemmas: shareB, rowB/argB, bothB, known/domOf/boundOf, sizeB, compB, litSide/colsOf, hylo guard, comp tryCatch order, alpha throw. Unit 1 dispatched: PlanSound.lean statement + leaf/Boolean arms. 2026-12-01: units 2–10 merged (last 2aed9a9): NodeSound per arm, every Typed premise closed. Left: op-success premises (hrunN, hrunM, hrunD, hpreI, hWA), inl°/inr° band, arms share/row/both/comp/hylo/alpha. 2026-12-01 u11-u13 merged (master after sdk-u13): 8 arms proved (id outl outr mem top comp meet pair), hWA/hpreI discharged. Every hrun* run-success premise is FALSE on WF input: 2^63-row tables (nub/canon/select/compGroups guards) and foR columns with extra blocks (Enc.WF allows n ≤ blk·nblk, kernels need foRStd); counterexamples /data/tmp/sdk/out-u13/Cex.lean. fable 2026-12-01: invariant (B) is false too (top 2^28+1×1 > crossMax with small std inputs); design already chose partial correctness (Rel/Rep.lean:37-43 error ↦ True; plan-archive R1/Q4). Change BldSound (PlanSound.lean:93) from ∃X, T K = .ok X ∧ … to ∀X, T K = .ok X → …; removes every hrun*; left: LdivBitsPre (hrunL/hrunR), hrunD second conjunct used by comp/meet, ν/μ hF to per-round success. 2026-12-04: PlanOk was unsatisfiable on column-reading nodes and call args; fixed (14f4d0e), every Tm constructor and prim row now has a satisfiability theorem, enforced by Rel/Lang/TestPlanOk.lean (97450e0). Next: rowSound_map.",
     "what": "把上面每一种运算的正确性拼起来：编译出的 plan 里每个节点都正确，所以整棵 plan 正确。",
-    "hold": "served by codex (tmux codex-e14p) and agy (tmux agy:pieces), not Claude agents"
+    "hold": "owner 2026-12-04 K: run only; plan side deleted (RUNONLY)"
   },
   {
     "id": "PLAN-THM-E15",
@@ -30,7 +30,7 @@
     "sha": "",
     "note": "fable 2026-12-01: open. Needs ofTm_sound + Plan.run_ofTm; illFormed side conditions are already GenHyp premises (only closed shares left), R2/Q12 library question overturned 2026-11-18 (plan-archive:23,1313). Adds the non-error side: a refused node (.alpha, row without recipe) throws in Bld.",
     "what": "最终定理：任何 Rel 程序编译后运行的结果，等于它的数学含义。完成后，编译器的正确性就有了完整证明。",
-    "hold": "served by codex (tmux codex-e15), not a Claude agent"
+    "hold": "owner 2026-12-04 K: run only; plan side deleted (RUNONLY)"
   },
   {
     "id": "9.9",
@@ -97,5 +97,38 @@
     "sha": null,
     "what": "能由程序里已有定律推出的定律，都在 rel_program 里用 calc 证明，_den 只留给原语；先从 CylinderList 的 movesLax 做起。",
     "hold": "left _den: zipFLax, cpTotal (dom); pAl (0e05c48) and cpLax (c6c6013) are calcs now"
+  },
+  {
+    "id": "ONESRC",
+    "mark": "▶",
+    "content": "One source per prim: plan and run from one definition",
+    "what": "每个 prim 只写一份（kernel 调用的组合），运行和出 C 都从这一份来；取代逐个 row 证明两份一致的 E14 RowSound。",
+    "note": "owner 2026-12-04 J: pause E14 rows; fable design first (two interpretations of one prim program, or Lean compiler C replacing EmitC); evidence: flatten m.toNat+2 vs (m+2).toNat, plan-archive:1653 concatB kept in step by hand; owner 2026-12-04 fix F: write plan builders + Yields for alpha/cata/treeMap (no run copy kept, no program deleted)",
+    "deps": [],
+    "sha": null,
+    "name": "单一来源",
+    "hold": "owner 2026-12-04 K: superseded by RUNONLY (run is the one source)"
+  },
+  {
+    "id": "FUSED-MEASURE",
+    "mark": "○",
+    "name": "测量融合",
+    "content": "After the plan-only migration (ONESRC), measure which allegory ops make the most memory passes and make only those fused kernels (Lean body = the small-kernel composition, Rust tied by #guard + differential test, as bitrows).",
+    "what": "plan-only 迁移完成后，测哪些 allegory 运算读写内存最多，只把那几个做成 fused kernel。",
+    "note": "owner 2026-12-04 A: keep the small kernels as the trust base; no wholesale allegory-op kernels",
+    "deps": [
+      "RUNONLY"
+    ],
+    "sha": null
+  },
+  {
+    "id": "RUNONLY",
+    "mark": "▶",
+    "content": "Run only: the plan side goes; run code reaches encoded columns only through kernels.",
+    "what": "只保留 run 一份：kernel 之外的 Lean 代码不能直接读列的编码，只能调 kernel；然后删掉 plan、C emitter、relc、rel-native 和 plan 的证明。",
+    "note": "owner 2026-12-04 K (native exe not the goal, speed is; coc beats dense). Steps: (1) audit run decls reading <code>Enc</code>/<code>Column</code> internals outside kernels + sealing mechanism; (2) route each through a kernel; (3) seal; (4) delete plan side. 2026-12-04 plan approved (/data/tmp/runonly/plan.pdf, T,Q,A, K1-K3, tree check C, exits E, u1 bitmap A); executing; d177536 merged first.",
+    "deps": [],
+    "sha": null,
+    "name": "只保留 run"
   }
 ]
