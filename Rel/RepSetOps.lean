@@ -909,8 +909,8 @@ theorem select_flags01 {R S C : Tab k v} {tag p ts g f seg mn mx : Enc} {m : Nat
 
 /-- **What `select keep R S` answers**, `keep` answering per group a `0`/`1` word that is `1` iff
 `κ (and = 0) (or = 1)`: the pairs of `R ∪ S` whose flags pass `κ`, and, in `Tab.canon_sorted`'s form over
-`C = R.concat S`, its rows ascending with unequal codes. A group is a run of equal rows (`Vals.row_of_codes`,
-`Vals.codes_of_row`), its `and` of the tags is `0` iff it holds a row of `R` and its `or` is `1` iff one of `S`
+`C = R.concat S`, its rows ascending with unequal codes. A group is a run of equal rows (`ValsB.row_of_codes`,
+`ValsB.codes_of_row`), its `and` of the tags is `0` iff it holds a row of `R` and its `or` is `1` iff one of `S`
 (`scatterWords_fold`), the kept groups are `whereCol_spec`'s positions, ascending, and answer row `j` is the first input
 row `ps[F[sel[j]]]` of its group (`ValsB.gather_row`), which ascend with `sel` (`Verify.firsts_sorted`). -/
 theorem select_ok {keep : USize → Enc → Enc → Except String Enc} {κ : Prop → Prop → Prop}
@@ -959,8 +959,8 @@ theorem select_ok {keep : USize → Enc → Enc → Except String Enc} {κ : Pro
         ValsB.row (A := .prod k v) (C.key, C.val) ⟨ps[F[G]]'(by have := hFlt G hG; omega), hpsl _ _⟩ := by
     intro q hq G hG
     rw [(hsp.2.2.2.2.1 q (by omega) G), exists_prop_of_true hG, hkey _ (by have := hFlt G hG; omega), hkey q hq]
-    exact ⟨fun e => Vals.row_of_codes (A := .prod k v) (C.key, C.val) (concat_wf hcat hR hS) hes hc _ _ e.symm,
-      fun e => (Vals.codes_of_row (A := .prod k v) (C.key, C.val) (concat_wf hcat hR hS) hes hc _ _ e).symm⟩
+    exact ⟨fun e => ValsB.row_of_codes (A := .prod k v) (C.key, C.val) _ (concat_wf hcat hR hS) hes hc _ _ trivial trivial e.symm,
+      fun e => (ValsB.codes_of_row (A := .prod k v) (C.key, C.val) _ (concat_wf hcat hR hS) hes hc _ _ trivial trivial e).symm⟩
   -- the tags in sorted order, and their `and`/`or` per group
   have hts' := kgather_plain hts hTN
   have hrp : Enc.raw .i64 C.n p = (ps.map Nat.toUInt64).toArray := by

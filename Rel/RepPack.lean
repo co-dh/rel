@@ -828,7 +828,7 @@ theorem Vals.cmpRows_spec {A : Obj} {m : USize} {P T : Vals A m} (hP : Vals.WF P
     obtain ⟨hl, hne⟩ := hlt x.1 x.2 y.1 y.2 h
     exact ValsB.lt_of_codes C _ hwC hes hcs x y trivial trivial (lexLe_lt _ hl hne)
   have eq1 : ∀ x y : Fin n2.toNat, cd x.1 = cd y.1 ↔ ValsB.row C x = ValsB.row C y := fun x y =>
-    (heq x.1 x.2 y.1 y.2).trans ⟨fun k => Vals.row_of_codes C hwC hes hcs x y k, fun r => Vals.codes_of_row C hwC hes hcs x y r⟩
+    (heq x.1 x.2 y.1 y.2).trans ⟨fun k => ValsB.row_of_codes C _ hwC hes hcs x y trivial trivial k, fun r => ValsB.codes_of_row C _ hwC hes hcs x y trivial trivial r⟩
   have key : cd i.1 < cd (m.toNat + i.1) ↔ A.lt (P.row i) (T.row i) := by
     rw [← rowA, ← rowB]
     refine ⟨lt1 ⟨i.1, hja⟩ ⟨m.toNat + i.1, hjb⟩, fun hl => Classical.byContradiction fun hn => ?_⟩

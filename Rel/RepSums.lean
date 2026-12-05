@@ -591,7 +591,7 @@ theorem canon_pos_lt {K : Obj} {t u : QAtomicType} {f : UInt64 → UInt64} (hf :
   obtain ⟨cs1, -, hcs1, -, -⟩ := mapM_append_ok (l1 := [(AscKey.atom t, Arr.enc x.key.2)])
     (l2 := [(AscKey.atom u, Arr.enc (t := u) x.val)]) hcsP
   have hκ : x.key.1.row (sel i) = x.key.1.row (sel j) := by rw [hki, hki] at hk; exact hk
-  have hcode := Vals.codes_of_row x.key.1 hw.1.1 heK hcsK (sel i) (sel j) hκ
+  have hcode := ValsB.codes_of_row x.key.1 _ hw.1.1 heK hcsK (sel i) (sel j) trivial trivial hκ
   have hlex := (hord i j hij).1
   rw [hes', ascKeys_append, lexLe_append_of_eq _ _ hcode] at hlex
   have hg : t ≠ .general := by rintro rfl; simp [ascOrd, ascLayout, orderKind] at hf
@@ -820,7 +820,7 @@ theorem sums_holds {K : Obj} {t u : QAtomicType} (hord : Lang.OrdAt t) {x T : Ta
   have hall : firstsOf (seenKey C.n e1) C.n.toNat = List.range C.n.toNat :=
     List.filter_sublist.eq_of_length (by rw [List.length_range]; exact (kseen_ok hk1).1.symm.trans hmn)
   have hfirst : ∀ i j : Fin C.n.toNat, i.1 < j.1 → C.key.row i ≠ C.key.row j := fun i j h e =>
-    ((hfs1.2.1 j).1 (by rw [hall]; exact List.mem_range.2 j.2)).2 i h (Vals.codes_of_row C.key (canon_wf hC hw).1 he1 hcs1 i j e)
+    ((hfs1.2.1 j).1 (by rw [hall]; exact List.mem_range.2 j.2)).2 i h (ValsB.codes_of_row C.key _ (canon_wf hC hw).1 he1 hcs1 i j trivial trivial e)
   have hD : ∀ i j : Fin C.n.toNat, C.key.row i = C.key.row j → i = j := fun i j e => by
     rcases Nat.lt_trichotomy i.1 j.1 with h' | h' | h'
     · exact absurd e (hfirst i j h')
@@ -829,7 +829,7 @@ theorem sums_holds {K : Obj} {t u : QAtomicType} (hord : Lang.OrdAt t) {x T : Ta
   have hG : ∀ i j : Fin C.n.toNat, Verify.groupOf (seenKey C.n e2) C.n.toNat i =
       Verify.groupOf (seenKey C.n e2) C.n.toNat j ↔ (C.key.row i).1 = (C.key.row j).1 := fun i j =>
     ((firsts_spec (seenKey C.n e2) C.n.toNat).2.2.1 i i.2 j j.2).trans
-      ⟨Vals.row_of_codes C.key.1 (canon_wf hC hw).1.1 he2 hcs2 i j, Vals.codes_of_row C.key.1 (canon_wf hC hw).1.1 he2 hcs2 i j⟩
+      ⟨ValsB.row_of_codes C.key.1 _ (canon_wf hC hw).1.1 he2 hcs2 i j trivial trivial, ValsB.codes_of_row C.key.1 _ (canon_wf hC hw).1.1 he2 hcs2 i j trivial trivial⟩
   -- the left fold per key up to each row, and the prefix `|` of the bad words
   have hsu := seenSeg_ok hk2 hseg
   obtain ⟨hu, hF⟩ := sumTail_fold (kseen_runs hk2) hsu hst

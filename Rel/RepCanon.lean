@@ -1995,7 +1995,7 @@ theorem Lang.PF.codes_of_row : {o b : Bool} → {F : Lang.PF Obj b} → {n : USi
 end
 
 /-- **Rows of `x` are equal iff their order codes are** where `Vals.nub x` answers: `kasc` read every column
-(`Vals.row_of_codes`, `Vals.codes_of_row`). -/
+(`ValsB.row_of_codes`, `ValsB.codes_of_row`). -/
 theorem Vals.seenKey_iff_row {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m}
     (h : Vals.nub x = .ok r) (hw : Vals.WF x) {es} (hes : ValsB.cols x = .ok es) (i i' : Fin n.toNat) :
     seenKey n es i = seenKey n es i' ↔ x.row i = x.row i' := by
@@ -2005,17 +2005,7 @@ theorem Vals.seenKey_iff_row {A : Obj} {n : USize} {x : Vals A n} {r : (m : USiz
   exact ⟨fun hk => ValsB.row_of_codes x _ hw hes hc i i' trivial trivial hk,
     fun hr => ValsB.codes_of_row x _ hw hes hc i i' trivial trivial hr⟩
 
-/-- **Rows of `x` with equal order codes are equal** where `Vals.nub x` answers. -/
-theorem Vals.row_of_seenKey {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m}
-    (h : Vals.nub x = .ok r) (hw : Vals.WF x) {es} (hes : ValsB.cols x = .ok es) (i i' : Fin n.toNat)
-    (hk : seenKey n es i = seenKey n es i') : x.row i = x.row i' := (Vals.seenKey_iff_row h hw hes i i').1 hk
-
-/-- **Equal rows of `x` have equal order codes** where `Vals.nub x` answers. -/
-theorem Vals.seenKey_of_row {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m}
-    (h : Vals.nub x = .ok r) (hw : Vals.WF x) {es} (hes : ValsB.cols x = .ok es) (i i' : Fin n.toNat)
-    (hr : x.row i = x.row i') : seenKey n es i = seenKey n es i' := (Vals.seenKey_iff_row h hw hes i i').2 hr
-
-/-- **`Vals.nub x` holds exactly `x`'s rows**: `Vals.nub_sub` one way, `Vals.nub_cover` with `Vals.row_of_seenKey`
+/-- **`Vals.nub x` holds exactly `x`'s rows**: `Vals.nub_sub` one way, `Vals.nub_cover` with `Vals.seenKey_iff_row`
 the other. -/
 theorem Vals.nub_rows {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
     (hw : Vals.WF x) (a : A.El) : (∃ j, ValsB.row r.2 j = a) ↔ ∃ i, ValsB.row x i = a := by
@@ -2023,7 +2013,7 @@ theorem Vals.nub_rows {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × V
   constructor
   · rintro ⟨j, rfl⟩; obtain ⟨i, hi⟩ := Vals.nub_sub h j; exact ⟨i, hi.symm⟩
   · rintro ⟨i, rfl⟩; obtain ⟨j, i', h1, h2⟩ := Vals.nub_cover h hes i
-    exact ⟨j, h1.trans (Vals.row_of_seenKey h hw hes i' i h2)⟩
+    exact ⟨j, h1.trans ((Vals.seenKey_iff_row h hw hes i' i).1 h2)⟩
 
 /-- **`kgather` of `kseen`'s first rows through `kasc`'s permutation `p`** (`Vals.nub`'s and `Vals.code`'s
 representatives): word `j` is input row `ps[F[j]]`, `ps` the grade of the codes, `F` the first rows (`firstsOf`) of
@@ -2163,7 +2153,7 @@ theorem Vals.nub_first {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × 
     omega
 
 /-- **The rows of `Vals.nub x` are pairwise distinct**: two of them are input rows with unequal codes
-(`Vals.nub_sorted`), so unequal rows (`Vals.seenKey_of_row`). -/
+(`Vals.nub_sorted`), so unequal rows (`Vals.seenKey_iff_row`). -/
 theorem Vals.nub_distinct {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
     (hw : Vals.WF x) {j j' : Fin r.1.toNat} (hjj : j ≠ j') : ValsB.row r.2 j ≠ ValsB.row r.2 j' := by
   obtain ⟨es, _, _, _, _, _, _, _, hes, _⟩ := Vals.nub_ok h
@@ -2171,8 +2161,8 @@ theorem Vals.nub_distinct {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) 
   intro e
   rw [hs, hs] at e
   rcases Nat.lt_or_gt_of_ne (Fin.val_ne_of_ne hjj) with l | l
-  · exact (hlt j j' l).2 (Vals.seenKey_of_row h hw hes _ _ e)
-  · exact (hlt j' j l).2 (Vals.seenKey_of_row h hw hes _ _ e.symm)
+  · exact (hlt j j' l).2 ((Vals.seenKey_iff_row h hw hes _ _).2 e)
+  · exact (hlt j' j l).2 ((Vals.seenKey_iff_row h hw hes _ _).2 e.symm)
 
 namespace Tab
 variable {k v : Obj}
@@ -2237,17 +2227,5 @@ end Tab
 
 
 
-
-/-- **Equal codes, equal rows** of a side owning every row (`Vals.WF`): `ValsB.row_of_codes` at `P = True`. -/
-theorem Vals.row_of_codes {A : Obj} {n : USize} (x : Vals A n) (hw : Vals.WF x) {es : List (AscKey × Enc)}
-    (hes : ValsB.cols x = .ok es) {cs} (hc : es.mapM (ascCol n) = .ok cs) (i i' : Fin n.toNat)
-    (hk : seenKey n es i = seenKey n es i') : ValsB.row x i = ValsB.row x i' :=
-  ValsB.row_of_codes x _ hw hes hc i i' trivial trivial hk
-
-/-- **Equal rows, equal codes** of a side owning every row (`Vals.WF`): `ValsB.codes_of_row` at `P = True`. -/
-theorem Vals.codes_of_row {A : Obj} {n : USize} (x : Vals A n) (hw : Vals.WF x) {es : List (AscKey × Enc)}
-    (hes : ValsB.cols x = .ok es) {cs} (hc : es.mapM (ascCol n) = .ok cs) (i i' : Fin n.toNat)
-    (hr : ValsB.row x i = ValsB.row x i') : seenKey n es i = seenKey n es i' :=
-  ValsB.codes_of_row x _ hw hes hc i i' trivial trivial hr
 
 end Rel

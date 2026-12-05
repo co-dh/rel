@@ -22,7 +22,7 @@ namespace Tab
 variable {k v : Obj}
 
 /-- **`R ∩ S`'s rows are distinct**: two of them are rows of `R.concat S` with unequal codes (`inter_sorted`), and
-    `kasc` ran on that table's columns, so equal rows would have equal codes (`Vals.codes_of_row`). -/
+    `kasc` ran on that table's columns, so equal rows would have equal codes (`ValsB.codes_of_row`). -/
 theorem inter_distinct {R S U : Tab k v} (h : R.inter S = .ok U) (wR : R.WF) (wS : S.WF) {j j' : Fin U.n.toNat}
     (hjj : j ≠ j') : (U.key.row j, U.val.row j) ≠ (U.key.row j', U.val.row j') := by
   obtain ⟨C, es, hC, hes, sel, hs, hlt⟩ := Tab.inter_sorted h wR wS
@@ -43,8 +43,8 @@ theorem inter_distinct {R S U : Tab k v} (h : R.inter S = .ok U) (wR : R.WF) (wS
   intro e
   rw [hs, hs] at e
   rcases Nat.lt_or_gt_of_ne (Fin.val_ne_of_ne hjj) with l | l
-  · exact (hlt j j' l).2 (Vals.codes_of_row (A := .prod k v) (C.key, C.val) ⟨(Tab.concat_wf hC wR wS).1, (Tab.concat_wf hC wR wS).2⟩ hes hc _ _ e)
-  · exact (hlt j' j l).2 (Vals.codes_of_row (A := .prod k v) (C.key, C.val) ⟨(Tab.concat_wf hC wR wS).1, (Tab.concat_wf hC wR wS).2⟩ hes hc _ _ e.symm)
+  · exact (hlt j j' l).2 (ValsB.codes_of_row (A := .prod k v) (C.key, C.val) (fun _ => True) ⟨(Tab.concat_wf hC wR wS).1, (Tab.concat_wf hC wR wS).2⟩ hes hc _ _ trivial trivial e)
+  · exact (hlt j' j l).2 (ValsB.codes_of_row (A := .prod k v) (C.key, C.val) (fun _ => True) ⟨(Tab.concat_wf hC wR wS).1, (Tab.concat_wf hC wR wS).2⟩ hes hc _ _ trivial trivial e.symm)
 
 end Tab
 

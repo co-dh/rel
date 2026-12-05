@@ -1913,11 +1913,11 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
       z.row ⟨_, hpsN q hq⟩ = z.row ⟨_, hpsN q' hq'⟩ := fun q hq q' hq' e => by
     have eK := (fs'.2.2.1 q hq q' hq').1 e
     rw [hkq q (by omega), hkq q' (by omega), ← hps q hq, ← hps q' hq'] at eK
-    exact Vals.row_of_codes z wz hes hcs _ _ eK
+    exact ValsB.row_of_codes z _ wz hes hcs _ _ trivial trivial eK
   have row_grp : ∀ q (hq : q < N.toNat) q' (hq' : q' < N.toNat),
       z.row ⟨_, hpsN q hq⟩ = z.row ⟨_, hpsN q' hq'⟩ →
       Verify.groupOf Kk N.toNat q = Verify.groupOf Kk N.toNat q' := fun q hq q' hq' e => by
-    have eK := Vals.codes_of_row z wz hes hcs _ _ e
+    have eK := ValsB.codes_of_row z _ wz hes hcs _ _ trivial trivial e
     have eK2 : Kk q = Kk q' := by rw [hkq q (by omega), hkq q' (by omega), ← hps q hq, ← hps q' hq']; exact eK
     exact (fs'.2.2.1 q hq q' hq').2 eK2
   have hinv : ∀ i < N.toNat, ∃ q, ∃ hq : q < N.toNat, ps[q]?.getD 0 = i := fun i hi => by
@@ -2178,7 +2178,7 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
 
 /-- **`lam D R` denotes `Λ(R)` on the keys `D`, each cell in `R`'s order codes**: `a` of `D` to the list `ys` of its
 images under `R`, each once and ascending by the codes `kasc` gives the rows `(a, b)` of `R` (strictly: no two
-equal by stored bits). The codes order the images strictly (`keys_of_lexLe`, `Vals.codes_of_row`), so two such
+equal by stored bits). The codes order the images strictly (`keys_of_lexLe`, `ValsB.codes_of_row`), so two such
 lists are one (`pairwise_eq_of_mem`), and `lam_canon`'s cell is one (`canon_sorted`). -/
 theorem lamOf_holds {n : USize} {D : Vals A n} {R r : Tab A B} {T : Tab A (.arr B)} (hr : R.canon = .ok r)
     (h : Tab.lamOf D r = .ok T) (wD : Vals.WF D) (wr : r.WF) (wR : R.WF) (a : A.El) (ys : List B.El) :
@@ -2193,7 +2193,7 @@ theorem lamOf_holds {n : USize} {D : Vals A n} {R r : Tab A B} {T : Tab A (.arr 
   -- the strict order the codes put on the images of `a`
   have hsk : ∀ i j : Fin R.n.toNat, R.key.row i = R.key.row j → R.val.row i = R.val.row j →
       seenKey R.n es0 i = seenKey R.n es0 j := fun i j e1 e2 =>
-    Vals.codes_of_row (A := .prod A B) (R.key, R.val) wR hes0 hcs i j (Prod.ext e1 e2)
+    ValsB.codes_of_row (A := .prod A B) (R.key, R.val) _ wR hes0 hcs i j trivial trivial (Prod.ext e1 e2)
   have hks : ∀ i : Nat, seenKey R.n es0 i = (ascKeys R.n es0).map (·[i]?.getD 0) := fun i => by simp [seenKey]
   obtain ⟨lc, hlc⟩ : ∃ F : B.El → B.El → Prop, ∀ x y, F x y ↔ ∃ i j : Fin R.n.toNat, R.key.row i = a ∧
       R.val.row i = x ∧ R.key.row j = a ∧ R.val.row j = y ∧ lexLe (ascKeys R.n es0) i j = true ∧

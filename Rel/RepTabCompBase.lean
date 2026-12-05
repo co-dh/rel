@@ -361,8 +361,8 @@ theorem group_rows {A : Obj} {N : USize} {x : Vals A N} {es : List (AscKey × En
     simp only [List.getElem?_eq_getElem (show q < ps.length by omega),
       List.getElem?_eq_getElem (show q' < ps.length by omega), Option.getD_some]
     rw [hgg q hq q' hq', hkq q (by omega), hkq q' (by omega)]
-    exact ⟨fun e h h' => Vals.row_of_codes x hw hes hcs ⟨ps[q], h⟩ ⟨ps[q'], h'⟩ e,
-      fun e => Vals.codes_of_row x hw hes hcs ⟨_, hpsN' q (by omega)⟩ ⟨_, hpsN' q' (by omega)⟩
+    exact ⟨fun e h h' => ValsB.row_of_codes x _ hw hes hcs ⟨ps[q], h⟩ ⟨ps[q'], h'⟩ trivial trivial e,
+      fun e => ValsB.codes_of_row x _ hw hes hcs ⟨_, hpsN' q (by omega)⟩ ⟨_, hpsN' q' (by omega)⟩ trivial trivial
         (e (hpsN' q (by omega)) (hpsN' q' (by omega)))⟩
 
 /-- `n` of the first `M` rows lie below `n ≤ M`. -/
@@ -856,14 +856,14 @@ theorem Tab.compOne_canon {A B C : Obj}
     rw [wS, toNat_toUInt64 (by have := hpsN a2 qS.1; omega)] at hj
     have eK : Kk a1 = Kk a2 := (fs.2.2.1 a1 qR.1 a2 qS.1).1 (qR.2.1.trans qS.2.1.symm)
     rw [hkq a1 (by omega), hkq a2 (by omega), ← hps a1 qR.1, ← hps a2 qS.1] at eK
-    have ez := Vals.row_of_codes z hzw hes hcs ⟨_, hpsN a1 qR.1⟩ ⟨_, hpsN a2 qS.1⟩ eK
+    have ez := ValsB.row_of_codes z _ hzw hes hcs ⟨_, hpsN a1 qR.1⟩ ⟨_, hpsN a2 qS.1⟩ trivial trivial eK
     obtain ⟨i, hi'⟩ := i; obtain ⟨j, hj'⟩ := j
     simp only at hi hj; subst hi hj
     have e2 := zS _ hj'; simp only [Nat.add_sub_cancel' qS.2.2] at e2
     refine ⟨R.val.row ⟨_, hi'⟩, ⟨⟨_, hi'⟩, hXi.symm.trans ha, rfl⟩, ⟨⟨_, hj'⟩, ?_, hYj.symm.trans hc⟩⟩
     rw [← e2, ← zR _ hi']; exact ez.symm
   · rintro ⟨b, ⟨i, hia, hib⟩, ⟨j, hjb, hjc⟩⟩
-    have ecode := Vals.codes_of_row z hzw hes hcs ⟨i.1, by omega⟩ ⟨R.n.toNat + j.1, by omega⟩
+    have ecode := ValsB.codes_of_row z _ hzw hes hcs ⟨i.1, by omega⟩ ⟨R.n.toNat + j.1, by omega⟩ trivial trivial
       (by rw [zR i.1 i.2, zS j.1 j.2]; exact hib.trans hjb.symm)
     obtain ⟨qi, hqi, ei⟩ := List.mem_iff_getElem.1 (hperm.mem_iff.2 (List.mem_range.2 (show i.1 < N.toNat by omega)))
     obtain ⟨qj, hqj, ej⟩ :=
