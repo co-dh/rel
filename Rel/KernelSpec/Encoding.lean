@@ -1171,50 +1171,29 @@ theorem planBlock_inside (lg w n : Nat) (pl : Bool) (x nul : ByteArray) (j : Nat
       exact ⟨hle', Nat.lt_of_lt_of_le (UInt64.toNat_lt _) (Nat.pow_le_pow_right (by decide) (by omega))⟩
   · rfl
 
-/-- **The encoder model reads back element by element**, at any block size `2 ^ lg` the layout admits, patched or not,
-nulls or none: a null row (`Column.bitAt nul`) reads `none` through `Column.foROpt`, any other `some` of its key — a
-kept element its block's base, plus its frame's lift, plus its residual, a patched one its own bits. `hbig` is the one
-case no encoding holds: a column of `2 ^ 64` rows or more carries no patch list, so in a block holding a null whose keys
-span all `2 ^ 64` a row that is no null keeping the key `2 ^ 63 - 1` keeps the null's top residual. -/
+/-- **The encoder model reads back element by element**, at any block size `2 ^ lg` the layout admits: a null row reads
+`none`, any other `some` of its key. `hm`: a flagged block writes `Int64.minValue` as the null, so such a key reads so. -/
 theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0 < w) (hw : w ≤ 8) (x nul : ByteArray)
-    {patch : Bool} {least : Int64} (i : Nat) (hi : i < x.size / w)
-    (hle : ∀ j < x.size / w, Column.bitAt nul j = false → least.toInt ≤ (Kernel.Coc.keyAt w x j).toInt)
-    (hbig : 2 ^ 64 ≤ x.size / w → Column.bitAt nul i = false → Kernel.Coc.lowKey least (Kernel.Coc.keyAt w x i) = true →
-      ∀ j, i / 2 ^ lg * 2 ^ lg ≤ j →
-      j < i / 2 ^ lg * 2 ^ lg + 2 ^ lg → j < x.size / w → Column.bitAt nul j = false) :
-    Column.foROpt (Kernel.Coc.encodeAt lg w.toUSize x patch nul least).1 (Kernel.Coc.encodeAt lg w.toUSize x patch nul least).2
-      (Column.blockStarts (Kernel.Coc.encodeAt lg w.toUSize x patch nul least).1) i =
+    {patch : Bool} (i : Nat) (hi : i < x.size / w)
+    (hm : Column.bitAt nul i = false → Kernel.Coc.keyAt w x i ≠ Int64.minValue ∨
+      ∀ j, i / 2 ^ lg * 2 ^ lg ≤ j → j < i / 2 ^ lg * 2 ^ lg + 2 ^ lg → j < x.size / w → Column.bitAt nul j = false) :
+    Column.foROpt (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1 (Kernel.Coc.encodeAt lg w.toUSize x patch nul).2
+      (Column.blockStarts (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1) i =
       if Column.bitAt nul i then none else some (Kernel.Coc.keyAt w x i).toUInt64 := by
   have hwt : w.toUSize.toNat = w := by
     rcases System.Platform.numBits_eq with h | h <;> simp [Nat.toUSize, h] <;> omega
   have hBp : 0 < 2 ^ lg := Nat.two_pow_pos _
-  have hB16 : 2 ^ lg ≤ 65536 := Nat.pow_le_pow_right (by decide) hlg.2
   unfold Kernel.Coc.encodeAt
   simp only [hwt, Nat.one_shiftLeft]
   generalize hn : x.size / w = n at *
-  have hpb := fun b => planBlock_bounds least lg w n (patch && decide (n < 2 ^ 64)) x b
-  have hpp := fun b => planBlock_plain least lg w n (patch && decide (n < 2 ^ 64)) x nul b
-  have hpn := fun b => planBlock_nul least lg w n (patch && decide (n < 2 ^ 64)) x nul b
-  have h64 : (patch && decide (n < 2 ^ 64)) = true → n < 2 ^ 64 := fun h => by simp at h; exact h.2
-  generalize (patch && decide (n < 2 ^ 64)) = pl at hpb hpp hpn h64 ⊢
-  generalize hlst : decide (n < 2 ^ 64) = lst
-  generalize Kernel.Coc.planBlock least lg w n pl x nul = blk at hpp hpn ⊢
-  have hblk : ∀ j, j / 2 ^ lg * 2 ^ lg ≤ j ∧ j < j / 2 ^ lg * 2 ^ lg + 2 ^ lg := fun j =>
-    ⟨Nat.div_mul_le_self _ _, by have := Nat.mod_add_div' j (2 ^ lg); have := Nat.mod_lt j hBp; omega⟩
-  have hnone : ∀ c, (Array.range (min (c * 2 ^ lg + 2 ^ lg) n - c * 2 ^ lg)).any
-      (fun j => Column.bitAt nul (c * 2 ^ lg + j)) = false → ∀ j, c * 2 ^ lg ≤ j → j < c * 2 ^ lg + 2 ^ lg → j < n →
-      Column.bitAt nul j = false := fun c hc j h1 h2 h3 => by
-    cases hb : Column.bitAt nul j
-    · rfl
-    · rw [any_nul_of lg n nul c j h1 h2 h3 hb] at hc; cases hc
-  -- a width byte is below 256, its residual width at most 64, and it carries `nulAt`'s bit where the block holds a null
-  have hd : ∀ c, c * 2 ^ lg < n → (blk c).2.2.2.2 ≤ 192 ∧ (blk c).2.2.2.2 % 128 ≤ 64 ∧
-      (128 ≤ (blk c).2.2.2.2 ↔ (Array.range (min (c * 2 ^ lg + 2 ^ lg) n - c * 2 ^ lg)).any
-        (fun j => Column.bitAt nul (c * 2 ^ lg + j)) = true) := fun c hc => by
-    cases hA : (Array.range (min (c * 2 ^ lg + 2 ^ lg) n - c * 2 ^ lg)).any (fun j => Column.bitAt nul (c * 2 ^ lg + j))
-    · rw [hpp c hA]; have := (hpb c hc).2.1
-      exact ⟨by omega, by omega, fun h => absurd h (by omega), fun h => by cases h⟩
-    · obtain ⟨-, h1, h2, -⟩ := hpn c hA; exact ⟨h2, by omega, fun _ => rfl, fun _ => h1⟩
+  have hpb := fun b => planBlock_bounds lg w n patch x b
+  have hpp := fun b => planBlock_plain lg w n patch x nul b
+  have hpn := fun b => planBlock_nul lg w n patch x nul b
+  have hpy := fun b => planBlock_byte lg w n patch x nul b
+  -- no block is patched, so every frame is its block's base
+  have hfb : ∀ c, (Kernel.Coc.planBlock lg w n patch x nul c).2.2.2.1 = (Kernel.Coc.planBlock lg w n patch x nul c).1 :=
+    fun c => by unfold Kernel.Coc.planBlock Kernel.Coc.planOf; dsimp only; split <;> rfl
+  generalize Kernel.Coc.planBlock lg w n patch x nul = blk at hpp hpn hpy hfb ⊢
   generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs
   have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
   have hbget : ∀ b (h : b < bs.size), bs[b] = blk b := by
@@ -1224,261 +1203,114 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 :
   have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
     (bs.map fun x => (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) (fun b h => by
       simp only [Array.size_map] at h; simp only [Array.getElem_map]; rw [hbget b h]
-      exact Nat.lt_of_le_of_lt (hd b (mul_lt_of_lt_cdiv hBp (hbsz ▸ h))).1 (by decide))
+      exact Nat.lt_of_le_of_lt (hpy b (mul_lt_of_lt_cdiv hBp (hbsz ▸ h))).1 (by decide))
   generalize Kernel.Coc.foRMeta lg (Kernel.Coc.sumNul w) n _ = M at hMr ⊢
   obtain ⟨hnb, hlgM, hMb⟩ := hMr
   -- the pair, not `by omega`: omega's proof of this `∧` goal depends on `Classical.choice`
   have hBM : Column.blk M = 2 ^ lg := by rw [blk_of_lgAt M ⟨hlgM ▸ hlg.1, hlgM ▸ hlg.2⟩, hlgM]
   simp only [Array.size_map] at hnb hMb
-  -- the patch list: the rows that are not null and lie outside their block's frame
-  have hbg : ∀ j < n, bs.getD (j / 2 ^ lg) default = blk (j / 2 ^ lg) := fun j hj => by
-    have h : j / 2 ^ lg < bs.size := hbsz ▸ lt_cdiv hBp hj
-    unfold Array.getD; rw [dif_pos h]; exact hbget _ h
-  generalize hexc : Array.filter (fun i => !Column.bitAt nul i && Kernel.Coc.patched lst
-      (bs.getD (i / 2 ^ lg) default).2.2.2.1 (bs.getD (i / 2 ^ lg) default).2.2.2.2 (Kernel.Coc.keyAt w x i))
-      (Array.range n) = exc
-  have hexs : exc.toList.Pairwise (· < ·) := by
-    -- by index, not `List.pairwise_lt_range`, which carries `Classical.choice`
-    subst hexc; rw [Array.toList_filter, Array.toList_range]
-    exact (List.pairwise_iff_getElem.2 fun i j _ _ h => by rw [List.getElem_range, List.getElem_range]; exact h).filter _
-  have hmem : ∀ j, j ∈ exc.toList ↔ j < n ∧ (!Column.bitAt nul j && Kernel.Coc.patched lst (blk (j / 2 ^ lg)).2.2.2.1
-      (blk (j / 2 ^ lg)).2.2.2.2 (Kernel.Coc.keyAt w x j)) = true := by
-    intro j; subst hexc; rw [Array.toList_filter, Array.toList_range, List.mem_filter, List.mem_range]
-    exact and_congr_right fun h => by rw [hbg j h]
-  have hen : exc.size ≤ n := by
-    subst hexc; rw [← Array.length_toList, Array.toList_filter, Array.toList_range]
-    exact Nat.le_trans (List.length_filter_le _ _) (by simp)
-  have hnil : exc.size = 0 → exc.toList = [] := fun h => by
-    rw [← Array.length_toList] at h; exact List.eq_nil_of_length_eq_zero h
-  -- a row that is not null stays inside its frame where patching is off or its block holds a null, whose width byte,
-  -- 128 or more, is no width `outside` tests
-  have hout : ∀ j < n, Column.bitAt nul j = false → (pl = false ∨
-      (Array.range (min (j / 2 ^ lg * 2 ^ lg + 2 ^ lg) n - j / 2 ^ lg * 2 ^ lg)).any
-        (fun k => Column.bitAt nul (j / 2 ^ lg * 2 ^ lg + k)) = true) →
-      Kernel.Coc.outside (blk (j / 2 ^ lg)).2.2.2.1 (blk (j / 2 ^ lg)).2.2.2.2 (Kernel.Coc.keyAt w x j) = false := by
-    intro j hj hnj hc
-    obtain ⟨h1, h2⟩ := hblk j
-    cases hA : (Array.range (min (j / 2 ^ lg * 2 ^ lg + 2 ^ lg) n - j / 2 ^ lg * 2 ^ lg)).any
-        (fun k => Column.bitAt nul (j / 2 ^ lg * 2 ^ lg + k))
-    · rw [hpp _ hA]
-      exact ((hpb _ (Nat.lt_of_le_of_lt h1 hj)).2.2.2 j h1 h2 hj).2
-        (hc.resolve_right (by rw [hA]; exact Bool.false_ne_true))
-    · obtain ⟨hf, h128, -, hk⟩ := hpn _ hA
-      obtain ⟨hle', -, -⟩ := hk hle j h1 h2 hj hnj
-      rw [outside_false, hf]
-      exact ⟨hle', Nat.lt_of_lt_of_le (UInt64.toNat_lt _) (Nat.pow_le_pow_right (by decide) (by omega))⟩
-  -- a list is written only with patching on, so below `2 ^ 64` elements
-  have h64' : exc.size ≠ 0 → exc.size < 2 ^ 64 := fun h => by
-    by_cases hn64 : n < 2 ^ 64
-    · exact Nat.lt_of_le_of_lt hen hn64
-    · have hpl : pl = false := by cases hp : pl; rfl; exact absurd (h64 hp) hn64
-      -- by cases on the list, not `List.eq_nil_iff_forall_not_mem`, which carries `Classical.choice`
-      have he : exc.toList = [] := by
-        cases hl : exc.toList with
-        | nil => rfl
-        | cons j t =>
-          have := (hmem j).1 (hl ▸ List.mem_cons_self)
-          simp only [Kernel.Coc.patched, ← hlst, decide_eq_false hn64, Bool.false_and, Bool.or_false] at this
-          cases hnj : Column.bitAt nul j
-          · rw [hnj, hout j this.1 hnj (Or.inl hpl)] at this; exact (Bool.false_ne_true this.2).elim
-          · rw [hnj] at this; exact (Bool.false_ne_true this.2).elim
-      exact absurd (by rw [← Array.length_toList, he]; rfl) h
-  -- the frames
-  have hfr0 : ((Array.map (fun x : Int64 × Int64 × UInt64 × Int64 × Nat => (x.2.2.2.1 - x.1).toUInt64) bs).any
-      fun a => a != 0) = false → ∀ b (h : b < bs.size), ((blk b).2.2.2.1 - (blk b).1).toUInt64 = 0 := fun h b hb =>
-    Decidable.byContradiction fun hne => by
-      have : ((Array.map (fun x : Int64 × Int64 × UInt64 × Int64 × Nat => (x.2.2.2.1 - x.1).toUInt64) bs).any
-          fun a => a != 0) = true := Array.any_eq_true.2 ⟨b, by simpa using hb, by
-            simp only [Int64.toUInt64_sub] at hne; simp [hbget b hb, hne]⟩
-      rw [h] at this; cases this
-  have hfs : ∀ b (h : b < bs.size), (Array.map (fun x : Int64 × Int64 × UInt64 × Int64 × Nat => (x.2.2.2.1 - x.1).toUInt64)
-      bs)[b]? = some ((blk b).2.2.2.1 - (blk b).1).toUInt64 := fun b h => by simp [h, hbget b h]
-  have hfsz : (Array.map (fun x : Int64 × Int64 × UInt64 × Int64 × Nat => (x.2.2.2.1 - x.1).toUInt64) bs).size =
-      Column.nblk M := by simp [hnb]
-  generalize Array.map (fun x : Int64 × Int64 × UInt64 × Int64 × Nat => (x.2.2.2.1 - x.1).toUInt64) bs = fs
-    at hfr0 hfs hfsz ⊢
-  have hword : ∀ fr : Bool, (w.toUInt64 ||| if fr = true then 256 else 0).toNat % 256 = w ∧
-      ((w.toUInt64 ||| if fr = true then 256 else 0).toNat / 256 % 2 = 1 ↔ fr = true) := by
-    intro fr
-    rcases (by omega : w = 1 ∨ w = 2 ∨ w = 3 ∨ w = 4 ∨ w = 5 ∨ w = 6 ∨ w = 7 ∨ w = 8) with
-      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases fr <;> decide
-  generalize (fs.any fun a => a != 0) = frm at hfr0 ⊢
-  -- the residuals, at each block's width `% 128`; a null row's is the top one
+  -- the residuals, at each block's width `% 128`
   have hQ := pack_blockStart M (2 ^ lg) hBM bs (·.2.2.2.2 % 128) hnb
     (fun c h => by rw [Column.widthAt, (hMb c h).2]; simp)
     (fun (a : ByteArray × Nat) (e : Int64 × Int64 × UInt64 × Int64 × Nat) =>
       (a.1 ++ Kernel.Coc.packRes (2 ^ lg) (e.2.2.2.2 % 128) fun j =>
-        if (decide (a.2 * 2 ^ lg + j < n) && Column.bitAt nul (a.2 * 2 ^ lg + j)) = true then
+        if (decide (a.2 * 2 ^ lg + j < n) && (Column.bitAt nul (a.2 * 2 ^ lg + j) ||
+            decide (128 ≤ e.2.2.2.2) && Kernel.Coc.keyAt w x (a.2 * 2 ^ lg + j) == Int64.minValue)) = true then
           0 else
-        (if (decide (a.2 * 2 ^ lg + j < n) && !Kernel.Coc.patched lst e.2.2.2.1 e.2.2.2.2
+        (if (decide (a.2 * 2 ^ lg + j < n) && !Kernel.Coc.outside e.2.2.2.1 e.2.2.2.2
           (Kernel.Coc.keyAt w x (a.2 * 2 ^ lg + j))) = true then
           Kernel.Coc.keyAt w x (a.2 * 2 ^ lg + j) - e.2.2.2.1 else 0).toUInt64, a.2 + 1))
     (fun m (e : Int64 × Int64 × UInt64 × Int64 × Nat) j =>
-      if (decide (m * 2 ^ lg + j < n) && Column.bitAt nul (m * 2 ^ lg + j)) = true then
+      if (decide (m * 2 ^ lg + j < n) && (Column.bitAt nul (m * 2 ^ lg + j) ||
+          decide (128 ≤ e.2.2.2.2) && Kernel.Coc.keyAt w x (m * 2 ^ lg + j) == Int64.minValue)) = true then
         0 else
-      (if (decide (m * 2 ^ lg + j < n) && !Kernel.Coc.patched lst e.2.2.2.1 e.2.2.2.2
+      (if (decide (m * 2 ^ lg + j < n) && !Kernel.Coc.outside e.2.2.2.1 e.2.2.2.2
         (Kernel.Coc.keyAt w x (m * 2 ^ lg + j))) = true then
         Kernel.Coc.keyAt w x (m * 2 ^ lg + j) - e.2.2.2.1 else 0).toUInt64)
     (fun a m e => rfl)
   dsimp only at hQ
   generalize (Array.foldl _ (ByteArray.empty, 0) bs).1 = pack at hQ ⊢
   have he : Column.blockStart M (Column.nblk M) = pack.size := hQ.1.symm
+  -- the pack ends at its last block: no patch and no frame lift
+  have hx : Column.foRExc M pack i = none := by unfold Column.foRExc; simp [he]
+  have hfr : Column.foRFrame M pack (i / 2 ^ lg) = 0 := by unfold Column.foRFrame; simp [he]
   -- element `i`'s block
-  obtain ⟨hi1, hi2⟩ := hblk i
+  have hi1 : i / 2 ^ lg * 2 ^ lg ≤ i := Nat.div_mul_le_self _ _
+  have hi2 : i < i / 2 ^ lg * 2 ^ lg + 2 ^ lg := by
+    have := Nat.mod_add_div' i (2 ^ lg); have := Nat.mod_lt i hBp; omega
   have hic : i / 2 ^ lg * 2 ^ lg < n := Nat.lt_of_le_of_lt hi1 hi
-  obtain ⟨-, hd64, hd128⟩ := hd _ hic
-  obtain ⟨A, hA⟩ : ∃ A, (Array.range (min (i / 2 ^ lg * 2 ^ lg + 2 ^ lg) n - i / 2 ^ lg * 2 ^ lg)).any
-      (fun k => Column.bitAt nul (i / 2 ^ lg * 2 ^ lg + k)) = A := ⟨_, rfl⟩
-  rw [hA] at hd128
+  have hd64 := (hpy _ hic).2
   have h2 : Column.baseAt M (i / 2 ^ lg) = (blk (i / 2 ^ lg)).1.toUInt64 := by
     rw [(hMb _ hib).1]; simp [hbget _ hib]
   have h3 : Column.widthByte M (i / 2 ^ lg) = (blk (i / 2 ^ lg)).2.2.2.2 := by
     rw [(hMb _ hib).2]; simp [hbget _ hib]
   have hibM : i / 2 ^ lg < Column.nblk M := by rw [hnb]; exact hib
-  have hnulAt : Column.nulAt M (i / 2 ^ lg) = A := by
-    rw [Column.nulAt, h3]; cases A <;> simpa using hd128
-  generalize htail : (if exc.size = 0 then ByteArray.empty else _) = tail
-  -- with no patch list, every frame is its block's base
-  have hfm : exc.size = 0 → (blk (i / 2 ^ lg)).2.2.2.1 = (blk (i / 2 ^ lg)).1 := fun h0 => by
-    cases A
-    · rw [hpp _ hA]
-      obtain ⟨hmf, -, ⟨j0, h0a, h0b, h0c, h0k⟩, -⟩ := hpb (i / 2 ^ lg) hic
-      have hj0 : j0 / 2 ^ lg = i / 2 ^ lg := Nat.div_eq_of_lt_le h0a (by rw [Nat.succ_mul]; exact h0b)
-      have hk0 : Kernel.Coc.outside (Kernel.Coc.planBlock least lg w n pl x .empty (i / 2 ^ lg)).2.2.2.1
-          (Kernel.Coc.planBlock least lg w n pl x .empty (i / 2 ^ lg)).2.2.2.2
-          (Kernel.Coc.planBlock least lg w n pl x .empty (i / 2 ^ lg)).1 = false := by
-        cases ho : Kernel.Coc.outside (Kernel.Coc.planBlock least lg w n pl x .empty (i / 2 ^ lg)).2.2.2.1
-          (Kernel.Coc.planBlock least lg w n pl x .empty (i / 2 ^ lg)).2.2.2.2
-          (Kernel.Coc.planBlock least lg w n pl x .empty (i / 2 ^ lg)).1
-        · rfl
-        · have := (hmem j0).2 ⟨h0c, by
-            rw [hnone _ hA j0 h0a h0b h0c, hj0, hpp _ hA, h0k]
-            simp only [Kernel.Coc.patched, ho, Bool.not_false, Bool.true_or, Bool.true_and]⟩
-          rw [hnil h0] at this; cases this
-      have := ((outside_false _ _ _).1 hk0).1
-      exact Int64.toInt_inj.1 (by omega)
-    · exact (hpn _ hA).1
-  -- a row the patch list does not hold: no patch, and its block's frame lift
-  have hx : i ∉ exc.toList → Column.foRExc M (pack ++ tail) i = none ∧
-      Column.foRFrame M (pack ++ tail) (i / 2 ^ lg) = ((blk (i / 2 ^ lg)).2.2.2.1 - (blk (i / 2 ^ lg)).1).toUInt64 := by
-    intro hnot
-    split at htail
-    · next h0 =>
-      subst htail
-      rw [hfm h0, Int64.sub_self]
-      constructor
-      · unfold Column.foRExc; simp [he]
-      · unfold Column.foRFrame; simp [he]; rfl
-    · next h0 =>
-      subst htail
-      rw [← hnb]
-      refine ⟨?_, ?_⟩
-      · rw [foRExc_excBlob M pack (2 ^ lg) hBM ⟨hBp, hB16⟩ w hw x exc hexs (h64' h0) _ _ (hword frm).1 he i
-          (hnb ▸ hib), if_neg hnot]
-      · rw [foRFrame_excBlob M pack (2 ^ lg) ⟨hBp, hB16⟩ w hw x exc (h64' h0) _ _ (hword frm).1 he fs hfsz
-          (fun h => if_pos ((hword frm).2.1 h)) _ (hnb ▸ hib)]
-        cases frm
-        · rw [if_neg (fun h => Bool.false_ne_true ((hword false).2.1 h)), hfr0 rfl _ hib]
-        · rw [if_pos ((hword true).2.2 rfl), hfs _ hib]; rfl
   have hP : ∀ k < 2 ^ lg * ((blk (i / 2 ^ lg)).2.2.2.2 % 128) / 8,
-      (pack ++ tail)[Column.blockStart M (i / 2 ^ lg) + k]? =
+      pack[Column.blockStart M (i / 2 ^ lg) + k]? =
       (Kernel.Coc.packRes (2 ^ lg) ((blk (i / 2 ^ lg)).2.2.2.2 % 128) fun j =>
-        if (decide (i / 2 ^ lg * 2 ^ lg + j < n) && Column.bitAt nul (i / 2 ^ lg * 2 ^ lg + j)) = true then
+        if (decide (i / 2 ^ lg * 2 ^ lg + j < n) && (Column.bitAt nul (i / 2 ^ lg * 2 ^ lg + j) ||
+            decide (128 ≤ (blk (i / 2 ^ lg)).2.2.2.2) &&
+              Kernel.Coc.keyAt w x (i / 2 ^ lg * 2 ^ lg + j) == Int64.minValue)) = true then
           0 else
-        (if (decide (i / 2 ^ lg * 2 ^ lg + j < n) && !Kernel.Coc.patched lst (blk (i / 2 ^ lg)).2.2.2.1
+        (if (decide (i / 2 ^ lg * 2 ^ lg + j < n) && !Kernel.Coc.outside (blk (i / 2 ^ lg)).2.2.2.1
           (blk (i / 2 ^ lg)).2.2.2.2 (Kernel.Coc.keyAt w x (i / 2 ^ lg * 2 ^ lg + j))) = true then
           Kernel.Coc.keyAt w x (i / 2 ^ lg * 2 ^ lg + j) - (blk (i / 2 ^ lg)).2.2.2.1 else 0).toUInt64)[k]? := by
     intro k hk
     have hq := hQ.2 (i / 2 ^ lg) hib k (by rw [packRes_size, hbget _ hib]; exact hk)
-    rw [hbget _ hib] at hq
-    rw [getElem?_pos _ k (by rw [packRes_size]; exact hk)] at hq ⊢
-    exact ba_append_of _ _ _ _ hq
-  have hres := resAt_packRes (2 ^ lg) _ (hBM ▸ blk_dvd8 M) hd64 _ (pack ++ tail) _ hP (i % 2 ^ lg) (Nat.mod_lt _ hBp)
+    rwa [hbget _ hib] at hq
+  have hres := resAt_packRes (2 ^ lg) _ (hBM ▸ blk_dvd8 M) hd64 _ pack _ hP (i % 2 ^ lg) (Nat.mod_lt _ hBp)
   simp only [Nat.div_add_mod'] at hres
-  -- a row that is not null reads its key
-  have hbits : Column.bitAt nul i = false →
-      Column.foRBits M (pack ++ tail) (Column.blockStarts M) i = (Kernel.Coc.keyAt w x i).toUInt64 := by
-    intro hni
-    cases hk : Kernel.Coc.patched lst (blk (i / 2 ^ lg)).2.2.2.1 (blk (i / 2 ^ lg)).2.2.2.2
-        (Kernel.Coc.keyAt w x i)
-    · -- kept: base, frame and residual
-      have hnot : i ∉ exc.toList := fun h => by rw [hmem, hni, hk] at h; exact Bool.false_ne_true h.2
-      obtain ⟨hx1, hx2⟩ := hx hnot
-      have hkf := (outside_false _ _ _).1 (by simp only [Kernel.Coc.patched, Bool.or_eq_false_iff] at hk; exact hk.1)
-      have hlt : (Kernel.Coc.keyAt w x i - (blk (i / 2 ^ lg)).2.2.2.1).toUInt64.toNat <
-          2 ^ ((blk (i / 2 ^ lg)).2.2.2.2 % 128) := by
-        cases A
-        · rw [Nat.mod_eq_of_lt (Nat.lt_of_not_le fun h => Bool.false_ne_true (hd128.1 h))]; exact hkf.2
-        · obtain ⟨hf, -, -, hk'⟩ := hpn _ hA; rw [hf]; exact (hk' hle i hi1 hi2 hi hni).2.1
-      rw [foRBits_of M (pack ++ tail) i (2 ^ lg) hBM _ _ _ _ (Nat.le_of_lt hibM) hd64 h2
-        (by rw [Column.widthAt, h3]) hP hx1 hx2]
-      simp only [Nat.div_add_mod']
-      rw [if_neg (by simp [hni]), if_pos (by simp [hi, hk]), Nat.mod_eq_of_lt hlt, Nat.toUInt64_eq, UInt64.ofNat_toNat,
-        Int64.toUInt64_sub, Int64.toUInt64_sub, UInt64.add_comm (blk (i / 2 ^ lg)).1.toUInt64, UInt64.sub_add_cancel,
-        UInt64.add_comm, UInt64.sub_add_cancel]
-    · -- patched: its own bits
-      have hin : i ∈ exc.toList := (hmem i).2 ⟨hi, by rw [hni, hk]; rfl⟩
-      have h0 : exc.size ≠ 0 := fun h => by rw [hnil h] at hin; cases hin
-      rw [if_neg h0] at htail; subst htail
-      rw [← hnb]
-      unfold Column.foRBits
-      simp only [blockStarts_get _ (Nat.le_refl _)]
-      rw [foRExc_excBlob M pack (2 ^ lg) hBM ⟨hBp, hB16⟩ w hw x exc hexs (h64' h0) _ _ (hword frm).1 he i
-        (hnb ▸ hib), if_pos hin]
-  -- the null test on the encoding is the bitmap's
-  have hnul : Column.foRNul M (pack ++ tail) (Column.blockStarts M) i = Column.bitAt nul i := by
-    unfold Column.foRNul
-    simp only [hBM, blockStarts_get M (Nat.le_refl _), blockStarts_get M (Nat.le_of_lt hibM), Column.widthAt, h3,
-      hnulAt, hres]
-    cases hni : Column.bitAt nul i
-    · cases A
+  unfold Column.foROpt Column.foRNul
+  simp only [hBM, blockStarts_get M (Nat.le_refl _), blockStarts_get M (Nat.le_of_lt hibM), Column.nulAt,
+    Column.widthAt, h3, hres, hx]
+  rw [foRBits_of M pack i (2 ^ lg) hBM _ _ _ _ (Nat.le_of_lt hibM) hd64 h2 (by rw [Column.widthAt, h3]) hP hx hfr]
+  simp only [Nat.div_add_mod', UInt64.add_zero]
+  cases hA : (Array.range (min (i / 2 ^ lg * 2 ^ lg + 2 ^ lg) n - i / 2 ^ lg * 2 ^ lg)).any
+      (fun k => Column.bitAt nul (i / 2 ^ lg * 2 ^ lg + k))
+  · -- no null in the block: unflagged, and every key is inside the frame
+    have hni : Column.bitAt nul i = false := by
+      cases h : Column.bitAt nul i
       · rfl
-      · obtain ⟨hf, -, -, hk'⟩ := hpn _ hA
-        obtain ⟨hle, hlt, hcol⟩ := hk' hle i hi1 hi2 hi hni
-        have hk := hout i hi hni (Or.inr hA)
-        cases hpt : Kernel.Coc.patched lst (blk (i / 2 ^ lg)).2.2.2.1 (blk (i / 2 ^ lg)).2.2.2.2
-            (Kernel.Coc.keyAt w x i)
-        · have hnot : i ∉ exc.toList := fun h => by rw [hmem, hni, hpt] at h; exact Bool.false_ne_true h.2
-          rw [(hx hnot).1, if_neg (by simp), if_pos (by simp [hi, hpt]), hf, Nat.mod_eq_of_lt hlt,
-            Nat.toUInt64_eq, UInt64.ofNat_toNat]
-          cases hb : ((Kernel.Coc.keyAt w x i - (blk (i / 2 ^ lg)).1).toUInt64 == 0)
-          · rfl
-          · -- residual 0 and no patch: the key is the base, patched wherever a list exists, so the column has none and
-            -- `hbig` says the block holds no null
-            have hb0 := beq_iff_eq.1 hb
-            have hn64 : ¬ n < 2 ^ 64 := fun h64n => by
-              have hkb := eq_of_sub_zero _ _ hle hb0
-              rw [hf] at hpt
-              simp only [Kernel.Coc.patched, ← hlst, decide_eq_true h64n, decide_eq_true (hd128.2 rfl), hkb,
-                beq_self_eq_true, Bool.true_and, Bool.or_true] at hpt
-              cases hpt
-            obtain ⟨k, hk1, hb1⟩ := Array.any_eq_true.1 hA
-            simp only [Array.size_range, getElem_range] at hk1 hb1
-            rw [hbig (by omega) hni (hcol hb0) (i / 2 ^ lg * 2 ^ lg + k) (by omega) (by omega) (by omega)]
-              at hb1
-            cases hb1
-        · -- a value at the null's code: the patch list holds it, so it is no null
-          have hin : i ∈ exc.toList := (hmem i).2 ⟨hi, by rw [hni, hpt]; rfl⟩
-          have h0 : exc.size ≠ 0 := fun h => by rw [hnil h] at hin; cases hin
-          rw [if_neg h0] at htail; subst htail
-          rw [← hnb, foRExc_excBlob M pack (2 ^ lg) hBM ⟨hBp, hB16⟩ w hw x exc hexs (h64' h0) _ _ (hword frm).1 he i
-            (hnb ▸ hib), if_pos hin, Option.isNone_some, Bool.and_false, Bool.false_and]
-    · have hA' := any_nul_of lg n nul (i / 2 ^ lg) i hi1 hi2 hi hni
-      rw [hA] at hA'; subst hA'
-      have hnot : i ∉ exc.toList := fun h => by rw [hmem, hni] at h; exact Bool.false_ne_true h.2
-      rw [(hx hnot).1, if_pos (by simp [hi])]
-      simp
-  unfold Column.foROpt
-  rw [hnul]
-  cases hni : Column.bitAt nul i
-  · rw [hbits hni]
-  · rfl
+      · rw [any_nul_of lg n nul _ i hi1 hi2 hi h] at hA; cases hA
+    have hb := (hpb _ hic).2.2.2 i hi1 hi2 hi
+    rw [← hpp _ hA] at hb
+    have h64 := (hpb _ hic).2.1
+    rw [← hpp _ hA] at h64
+    have hk := (outside_false _ _ _).1 hb.2
+    have h128 : ¬ 128 ≤ (blk (i / 2 ^ lg)).2.2.2.2 := by omega
+    have hlt : (Kernel.Coc.keyAt w x i - (blk (i / 2 ^ lg)).2.2.2.1).toUInt64.toNat <
+        2 ^ ((blk (i / 2 ^ lg)).2.2.2.2 % 128) := by rw [Nat.mod_eq_of_lt (by omega)]; exact hk.2
+    rw [decide_eq_false h128]
+    simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, hni, Bool.or_false, Bool.and_false]
+    rw [if_pos (by simp [hi, hb.2]), Nat.mod_eq_of_lt hlt, Nat.toUInt64_eq, UInt64.ofNat_toNat, hfb,
+      Int64.toUInt64_sub, UInt64.add_comm, UInt64.sub_add_cancel]
+  · obtain ⟨hf, h128, -, hk⟩ := hpn _ hA
+    rw [decide_eq_true h128]
+    cases hni : Column.bitAt nul i
+    · have hmin : Kernel.Coc.keyAt w x i ≠ Int64.minValue := (hm hni).resolve_right fun h => by
+        obtain ⟨k, hk1, hb1⟩ := Array.any_eq_true.1 hA
+        simp only [Array.size_range, getElem_range] at hk1 hb1
+        rw [h (i / 2 ^ lg * 2 ^ lg + k) (by omega) (by omega) (by omega)] at hb1
+        cases hb1
+      obtain ⟨hle, hlt, hne⟩ := hk i hi1 hi2 hi hni hmin
+      rw [← hf] at hle hlt hne
+      have hout : Kernel.Coc.outside (blk (i / 2 ^ lg)).2.2.2.1 (blk (i / 2 ^ lg)).2.2.2.2 (Kernel.Coc.keyAt w x i) = false :=
+        (outside_false _ _ _).2 ⟨hle, Nat.lt_of_lt_of_le (UInt64.toNat_lt _) (Nat.pow_le_pow_right (by decide) (by omega))⟩
+      have hR : (if (decide (i < n) && (false || true && Kernel.Coc.keyAt w x i == Int64.minValue)) = true then 0 else
+          (if (decide (i < n) && !Kernel.Coc.outside (blk (i / 2 ^ lg)).2.2.2.1 (blk (i / 2 ^ lg)).2.2.2.2
+              (Kernel.Coc.keyAt w x i)) = true then Kernel.Coc.keyAt w x i - (blk (i / 2 ^ lg)).2.2.2.1 else 0).toUInt64) =
+          (Kernel.Coc.keyAt w x i - (blk (i / 2 ^ lg)).2.2.2.1).toUInt64 := by
+        rw [if_neg (by simp [hmin]), if_pos (by simp [hi, hout])]
+      rw [hR, Nat.mod_eq_of_lt hlt, Nat.toUInt64_eq, UInt64.ofNat_toNat, beq_false_of_ne hne, Bool.and_false]
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      rw [hfb, Int64.toUInt64_sub, UInt64.add_comm, UInt64.sub_add_cancel]
+    · simp [hi]
 
 /-- **The encoder flags a block only where it holds a null** (owner decision F): block `b`'s `nulAt` bit names a row
 `b * 2 ^ lg + j` of the block that is null in `nul`. -/
 theorem nulAt_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0 < w) (hw : w ≤ 8) (x nul : ByteArray)
-    {patch : Bool} {least : Int64} (b : Nat) (hb : b * 2 ^ lg < x.size / w)
-    (h : Column.nulAt (Kernel.Coc.encodeAt lg w.toUSize x patch nul least).1 b = true) :
+    {patch : Bool} (b : Nat) (hb : b * 2 ^ lg < x.size / w)
+    (h : Column.nulAt (Kernel.Coc.encodeAt lg w.toUSize x patch nul).1 b = true) :
     ∃ j < 2 ^ lg, b * 2 ^ lg + j < x.size / w ∧ Column.bitAt nul (b * 2 ^ lg + j) = true := by
   have hwt : w.toUSize.toNat = w := by
     rcases System.Platform.numBits_eq with h | h <;> simp [Nat.toUSize, h] <;> omega
@@ -1488,15 +1320,10 @@ theorem nulAt_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 
   generalize x.size / w = n at *
   cases hA : (Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).any (fun j => Column.bitAt nul (b * 2 ^ lg + j))
   · exfalso
-    have hpb := fun c => planBlock_bounds least lg w n (patch && decide (n < 2 ^ 64)) x c
-    have hpp := fun c => planBlock_plain least lg w n (patch && decide (n < 2 ^ 64)) x nul c
-    have hpn := fun c => planBlock_nul least lg w n (patch && decide (n < 2 ^ 64)) x nul c
-    generalize (patch && decide (n < 2 ^ 64)) = pl at hpb hpp hpn h
-    generalize Kernel.Coc.planBlock least lg w n pl x nul = blk at hpp hpn h
-    have hd : ∀ c, c * 2 ^ lg < n → (blk c).2.2.2.2 ≤ 192 := fun c hc => by
-      cases hc' : (Array.range (min (c * 2 ^ lg + 2 ^ lg) n - c * 2 ^ lg)).any (fun j => Column.bitAt nul (c * 2 ^ lg + j))
-      · rw [hpp c hc']; have := (hpb c hc).2.1; omega
-      · exact (hpn c hc').2.2.1
+    have hpb := fun c => planBlock_bounds lg w n patch x c
+    have hpp := fun c => planBlock_plain lg w n patch x nul c
+    have hpy := fun c => planBlock_byte lg w n patch x nul c
+    generalize Kernel.Coc.planBlock lg w n patch x nul = blk at hpp hpy h
     generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs at h
     have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
     have hbget : ∀ c (h : c < bs.size), bs[c] = blk c := by
@@ -1505,7 +1332,7 @@ theorem nulAt_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 
     have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
       (bs.map fun x => (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) (fun c h => by
         simp only [Array.size_map] at h; simp only [Array.getElem_map]; rw [hbget c h]
-        exact Nat.lt_of_le_of_lt (hd c (mul_lt_of_lt_cdiv hBp (hbsz ▸ h))) (by decide))
+        exact Nat.lt_of_le_of_lt (hpy c (mul_lt_of_lt_cdiv hBp (hbsz ▸ h))).1 (by decide))
     generalize Kernel.Coc.foRMeta lg (Kernel.Coc.sumNul w) n _ = M at hMr h
     obtain ⟨-, -, hMb⟩ := hMr
     have h3 : Column.widthByte M b = (blk b).2.2.2.2 := by
@@ -1523,8 +1350,7 @@ theorem foRBits_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 
     Column.foRBits (Kernel.Coc.encodeAt lg w.toUSize x patch).1 (Kernel.Coc.encodeAt lg w.toUSize x patch).2
       (Column.blockStarts (Kernel.Coc.encodeAt lg w.toUSize x patch).1) i =
       (Kernel.Coc.keyAt w x i).toUInt64 := by
-  have h := foROpt_encode lg hlg w hw0 hw x .empty (patch := patch) (least := Int64.minValue) i hi
-    (fun _ _ _ => by rw [Int64.toInt_minValue]; exact Int64.le_toInt _) fun _ _ _ j _ _ _ => bitAt_empty j
+  have h := foROpt_encode lg hlg w hw0 hw x .empty (patch := patch) i hi fun _ => Or.inr fun j _ _ _ => bitAt_empty j
   simp only [Column.foROpt, bitAt_empty, Bool.false_eq_true, ↓reduceIte] at h
   split at h
   · cases h
@@ -1730,22 +1556,34 @@ theorem sum_opt_fold (f : Nat → Option UInt64) (g : Nat → UInt64) (c : UInt6
       simp only [hf]
       rw [e]; exact ih (r + 1) (a + g i)
 
-/-- The sum of the keys a flagged block's writer adds, `Coc.nulBlock`'s `bsum`: over the rows that are not null, so it is
-the base times their count plus the sum of their keys less the base, the residuals of rows below the base's patches. -/
-theorem nulBlock_sum (least : Int64) (B w n b : Nat) (x nul : ByteArray) :
-    (Kernel.Coc.nulBlock least B w n b x nul).2.2.1 =
-      (Kernel.Coc.nulBlock least B w n b x nul).1.toUInt64 *
+/-- The sum of the keys a flagged block's writer adds, `Coc.nulBlock`'s `bsum`: the base times the count of the rows that
+are not null plus the sum of their keys less the base. `hm`: the writer takes `Int64.minValue` for the null. -/
+theorem nulBlock_sum (B w n b : Nat) (x nul : ByteArray)
+    (hm : ∀ j, b * B ≤ j → j < b * B + B → j < n → Column.bitAt nul j = false → Kernel.Coc.keyAt w x j ≠ Int64.minValue) :
+    (Kernel.Coc.nulBlock B w n b x nul).2.2.1 =
+      (Kernel.Coc.nulBlock B w n b x nul).1.toUInt64 *
         UInt64.ofNat (((Array.range (min (b * B + B) n - b * B)).filter fun j => !Column.bitAt nul (b * B + j)).size) +
       ((((Array.range (min (b * B + B) n - b * B)).filter fun j => !Column.bitAt nul (b * B + j)).map
         fun j => (Kernel.Coc.keyAt w x (b * B + j)).toUInt64).toList.foldl
-          (fun s k => s + (k - (Kernel.Coc.nulBlock least B w n b x nul).1.toUInt64)) 0) := by
-  have h := sum_res (Kernel.Coc.nulBlock least B w n b x nul).1.toUInt64
+          (fun s k => s + (k - (Kernel.Coc.nulBlock B w n b x nul).1.toUInt64)) 0) := by
+  have h := sum_res (Kernel.Coc.nulBlock B w n b x nul).1.toUInt64
     (((Array.range (min (b * B + B) n - b * B)).filter fun j => !Column.bitAt nul (b * B + j)).map
       fun j => (Kernel.Coc.keyAt w x (b * B + j)).toUInt64).toList 0 0
   simp only [UInt64.mul_zero, UInt64.zero_add, UInt64.add_zero, Array.length_toList, Array.size_map] at h
   refine Eq.trans ?_ h
+  -- the writer's filter of `Int64.minValue` keeps every key
+  have hf : (((Array.range (min (b * B + B) n - b * B)).filter fun j => !Column.bitAt nul (b * B + j)).map
+      fun j => Kernel.Coc.keyAt w x (b * B + j)).filter (· != Int64.minValue) =
+      ((Array.range (min (b * B + B) n - b * B)).filter fun j => !Column.bitAt nul (b * B + j)).map
+      fun j => Kernel.Coc.keyAt w x (b * B + j) := by
+    rw [Array.filter_eq_self]
+    intro k hk
+    obtain ⟨j, hj, rfl⟩ := Array.mem_map.1 hk
+    rw [Array.mem_filter, Array.mem_range] at hj
+    exact bne_iff_ne.2 (hm _ (by omega) (by omega) (by omega) (by simpa using hj.2))
   rw [Array.toList_map, List.foldl_map, Array.foldl_toList]
   unfold Kernel.Coc.nulBlock
-  simp only [Array.foldl_map]
+  dsimp only
+  rw [hf, Array.foldl_map]
 
 end Rel.Verify
