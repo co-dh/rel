@@ -21,7 +21,7 @@ theorem Prim.den_setify {B : Obj} : Prim.den (rowOf "setify") (.arr B) (.arr B) 
   have hf : rowDens.find? (·.1.sym == (rowOf "setify").sym) =
       some ⟨RowCode.setify, fun σ _ => lamDen (memDen (A := σ₁ σ))⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; rfl
 
 /-- The prelude's setification and the fused list row have the same set reading. -/
 theorem Tm.setifyDef_row (ρ : Val) {B : Obj} (xs : (Obj.arr B).El) (s : (Obj.set B).El) :
