@@ -183,7 +183,7 @@ theorem Tm.toGreedy_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wi
   have hU : ∀ a b, (Tm.uni U).den ρ a b → a = b := fun a b h => (hUb a b h).1
   obtain ⟨z, hz0'⟩ := Tab.entire_of_one T hn ()
   have hz1 : ∀ v, (Tm.val T).den ρ () v ↔ v = z := fun v =>
-    ⟨fun h => Tab.simple_of_one T hn () v z h hz0', fun h => h ▸ hz0'⟩
+    ⟨fun h => Tab.simple_of_one T hn h hz0', fun h => h ▸ hz0'⟩
   have hz : ∀ u, (∃ a, (Tm.ran (Tm.val T)).den ρ a u) ↔ u = z := fun u =>
     (Tm.ran_seed_iff ρ (Tm.val T) u).trans ⟨fun ⟨_, ht⟩ => (hz1 u).1 ht, fun h => ⟨(), (hz1 u).2 h⟩⟩
   have hzU : (Tm.uni U).den ρ z z := by

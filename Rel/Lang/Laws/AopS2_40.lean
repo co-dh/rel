@@ -40,7 +40,7 @@ theorem Tm.lam_of_map_den {A B : Obj} {f : Tm A B} (ρ : Val)
     f.setLam.den ρ = (Tm.comp f (Tm.id (A := B)).setLam).den ρ := by
   have e : (Tm.lam f).den ρ = (Tm.comp f (Tm.lam (Tm.id (A := B)))).den ρ := Core.Rel.ext fun a ys => by
     obtain ⟨b, hb⟩ := Tm.entire_of_dom hE a
-    have one : ∀ c, f.den ρ a c → c = b := fun c hc => fun_of_simple hS a c b hc hb
+    have one : ∀ c, f.den ρ a c → c = b := fun c hc => fun_of_simple hS hc hb
     change lamDen (f.den ρ) a ys ↔ ∃ b', f.den ρ a b' ∧ lamDen (𝟙 B.El) b' ys
     refine ⟨fun hl => let ⟨hp, h⟩ := (lamDen_iff _ _ _).1 hl
         ⟨b, hb, (lamDen_iff _ _ _).2 ⟨hp, fun c => (h c).trans ⟨fun hc => (one c hc).symm, fun e => e ▸ hb⟩⟩⟩,

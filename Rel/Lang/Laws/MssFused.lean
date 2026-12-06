@@ -99,7 +99,7 @@ theorem Tm.toFused_den {T : Tab .one (.atom .i64)} {n : USize} {ws : List Nat} {
   obtain ⟨z, hz0⟩ := Tab.entire_of_one T hn ()
   have hz : ∀ u, (∃ a, (Tm.ran (Tm.val T)).den ρ a u) ↔ u = z := fun u =>
     (Tm.ran_seed_iff ρ (Tm.val T) u).trans
-      ⟨fun ⟨t, ht⟩ => Tab.simple_of_one T hn t u z ht hz0, fun h => h ▸ ⟨(), hz0⟩⟩
+      ⟨fun ⟨t, ht⟩ => Tab.simple_of_one T hn ht hz0, fun h => h ▸ ⟨(), hz0⟩⟩
   have hS := Tm.cut2_plus_den ρ (Tm.uni U) hU
   have hSum := Tm.sumTm_den ρ T (Tm.uni U) hU
   funext xs w; apply propext

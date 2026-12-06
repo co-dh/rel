@@ -42,7 +42,7 @@ theorem Tm.toScanAt_den {T : Tab .one (.atom .i64)} {n : USize} (U : Vals (.atom
   obtain ⟨z, hz0'⟩ := Tab.entire_of_one T hn ()
   have hz : ∀ u, (∃ a, (Tm.ran (Tm.val T)).den ρ a u) ↔ u = z := fun u =>
     (Tm.ran_seed_iff ρ (Tm.val T) u).trans
-      ⟨fun ⟨t, ht⟩ => Tab.simple_of_one T hn t u z ht hz0', fun h => h ▸ ⟨(), hz0'⟩⟩
+      ⟨fun ⟨t, ht⟩ => Tab.simple_of_one T hn ht hz0', fun h => h ▸ ⟨(), hz0'⟩⟩
   have hzU : (Tm.uni U).den ρ z z := hz0 z hz0'
   have hS := Tm.cut2_plus_den ρ (Tm.uni U) hU
   have hSum := Tm.sumTm_den ρ T (Tm.uni U) hU
@@ -86,7 +86,7 @@ theorem Tm.toScanAt_den {T : Tab .one (.atom .i64)} {n : USize} (U : Vals (.atom
       (lamDen ((Tm.mssS T U).den ρ) ≫ estDen ((Tm.dom (.meet .outr (.comp .outl (Tm.mssR U)))).den ρ)) p w :=
     fun p w => by simp only [Tm.mssEst, Tm.den, Tm.est_den]
   refine Tm.toScan_den (by decide) ρ (fun a b h => ((Tm.safeG_den ρ _ a b).1 h).1) ?_
-    (fun x y ⟨m, hm⟩ ⟨m', hm'⟩ => Tab.simple_of_one T hn () x y hm hm')
+    (fun x y ⟨m, hm⟩ ⟨m', hm'⟩ => Tab.simple_of_one T hn hm hm')
     (fun p w w' h h' => lamEst_simple _ _ _ has hX p w w' ((hOP p w).1 h) ((hOP p w').1 h'))
   -- on a `safe` list each element lies in `U` (the segment `[x]` has a sum), so the fold has a value
   intro xs hg
