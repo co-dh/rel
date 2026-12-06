@@ -10,15 +10,15 @@ namespace Rel.Lang
 open Rel.Kernel
 
 /-- The left fold over `i64` words, `E` and `V` named so that a `List Int64` argument elaborates. -/
-abbrev FI (Te : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64)))
-    (TS : Core.Rel (Obj.El (.prod (.atom .i64) (.atom .i64))) (Obj.El (.atom .i64))) :
-    Core.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.atom .i64)) := foldDen (E := .atom .i64) (V := .atom .i64) Te TS
+abbrev FI (Te : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64)))
+    (TS : _root_.Rel (Obj.El (.prod (.atom .i64) (.atom .i64))) (Obj.El (.atom .i64))) :
+    _root_.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.atom .i64)) := foldDen (E := .atom .i64) (V := .atom .i64) Te TS
 
 /-- A word of `TU` stays clear of the `i64` edge, so a sum of two of them is exact. -/
 def Bnd (a : Int64) : Prop := -2 ^ 62 < a.toInt ∧ a.toInt < 2 ^ 62
 
 /-- `+` on the universe `TU`: both operands and the result members, and the result is the sum of the integers. -/
-theorem arithAdd_iff {TU : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a) (a b w : Int64) :
+theorem arithAdd_iff {TU : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a) (a b w : Int64) :
     arithDen .i64 Ew.add TU (a, b) w ↔ TU a a ∧ TU b b ∧ TU w w ∧ w.toInt = a.toInt + b.toInt := by
   refine (arithDen_iff .i64 Ew.add TU (a, b) w).trans ?_
   have hne : ∀ x : Int64, Bnd x → x ≠ Alg.nul := fun x hx e => by
@@ -41,7 +41,7 @@ theorem arithAdd_iff {TU : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))}
     exact ⟨⟨a, ha⟩, ⟨b, hb⟩, a + b, (stepDen_add_iff _ _ _).2 ⟨hne _ ⟨ha1, ha2⟩, hne _ ⟨hb1, hb2⟩, by omega, by omega, rfl⟩,
       hs ▸ hw⟩
 
-theorem arithAdd_comm {TU : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a) (a b w : Int64) :
+theorem arithAdd_comm {TU : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a) (a b w : Int64) :
     arithDen .i64 Ew.add TU (a, b) w ↔ arithDen .i64 Ew.add TU (b, a) w := by
   rw [arithAdd_iff hU, arithAdd_iff hU]
   constructor <;> rintro ⟨h1, h2, h3, h4⟩ <;> exact ⟨h2, h1, h3, by omega⟩
@@ -58,7 +58,7 @@ theorem ysum_snoc (ys : List Int64) (y : Int64) : ysum (ys ++ [y]) = ysum ys + y
 
 /-- The fold of `+` from the one seed `z` over `ys` is `z` plus the sum of `ys`, and the elements and (past the seed) the
     value are members. -/
-theorem foldAdd_facts {TU : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a) {Te : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))}
+theorem foldAdd_facts {TU : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a) {Te : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))}
     {z : Int64} (hz : ∀ u, (∃ a, Te a u) ↔ u = z) (ys : List Int64) :
     ∀ v, FI Te (arithDen .i64 Ew.add TU) ys v →
       v.toInt = z.toInt + ysum ys ∧ (∀ y ∈ ys, TU y y) ∧ (ys ≠ [] → TU v v) := by
@@ -93,12 +93,12 @@ theorem SumGood.tail {α β : Type} {Sm : List α → β → Prop} (x : α) (xs 
     SumGood Sm xs := h.infix (List.suffix_cons x xs).isInfix
 
 /-- The seed commutes with `+`. -/
-theorem foldAdd_hc {TU : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a) (Te : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))) (x w : Int64) :
+theorem foldAdd_hc {TU : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a) (Te : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))) (x w : Int64) :
     (∃ u, (∃ a, Te a u) ∧ arithDen .i64 Ew.add TU (u, x) w) ↔ ∃ u, (∃ a, Te a u) ∧ arithDen .i64 Ew.add TU (x, u) w :=
   exists_congr fun u => and_congr_right fun _ => arithAdd_comm hU u x w
 
 /-- `+` associates on the fold value `v` of `ys` when `x :: (ys ++ [y])` is safe. -/
-theorem foldAdd_ha {TU : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a) {Te : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))}
+theorem foldAdd_ha {TU : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a) {Te : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))}
     {z : Int64} (hz : ∀ u, (∃ a, Te a u) ↔ u = z) (x y : Int64) (ys : List Int64)
     (hg : SumGood (FI Te (arithDen .i64 Ew.add TU)) (x :: (ys ++ [y]))) (v w : Int64)
     (hv : FI Te (arithDen .i64 Ew.add TU) ys v) :

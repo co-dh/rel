@@ -17,12 +17,12 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 /-- The prelude row `snoc`, with its object fixed. -/
 abbrev Tm.snocRow (B : Obj) : Tm (.prod (.arr B) B) (.arr B) := .prim (rowOf "snoc")
 
-theorem lcompLe {α β γ : Type} {R : Core.Rel α β} {S T : Core.Rel β γ} (h : S ⊑ T) : R ≫ S ⊑ R ≫ T :=
+theorem lcompLe {α β γ : Type} {R : _root_.Rel α β} {S T : _root_.Rel β γ} (h : S ⊑ T) : R ≫ S ⊑ R ≫ T :=
   Core.Rel.le_iff.2 fun a c ⟨b, hr, hs⟩ => ⟨b, hr, Core.Rel.le_iff.1 h b c hs⟩
 
 /-- p.153 `select_proviso`: `(P×𝟙) select° ⊑ K snoc P` from `select° ⊑ K snoc P`, `K (P×𝟙) = (P×𝟙) K` (Ex 6.22) and the
     snoc branch of `P`. -/
-theorem selectProviso_core {X Y : Type} {A K : Core.Rel X X} {sn : Core.Rel X Y} {P : Core.Rel Y Y} {S' : Core.Rel X Y}
+theorem selectProviso_core {X Y : Type} {A K : _root_.Rel X X} {sn : _root_.Rel X Y} {P : _root_.Rel Y Y} {S' : _root_.Rel X Y}
     (hK : K ≫ A = A ≫ K) (hs : sn ≫ P = (A ≫ sn) ≫ P) (hsel : S' ⊑ (K ≫ sn) ≫ P) : A ≫ S' ⊑ (K ≫ sn) ≫ P := by
   have heq : A ≫ ((K ≫ sn) ≫ P) = (K ≫ sn) ≫ P :=
     calc A ≫ ((K ≫ sn) ≫ P) = A ≫ (K ≫ (sn ≫ P)) := by rw [Core.Rel.comp_assoc K sn P]
@@ -133,7 +133,7 @@ def Tm.orderedDef (B : Obj) (os : List Obj) (S : Tm B B) : Tm (.arr B) (.arr B) 
   Tm.id.diff (Tm.dom (Tm.orderedBad B os S))
 
 /-- `Tm.orderedDef` keeps exactly the `Q`-pairwise arrays, `Q` the meaning of `S`. -/
-theorem Tm.orderedDef_iff {B : Obj} (ρ : Val) (S : Tm B B) (Q : Core.Rel B.El B.El)
+theorem Tm.orderedDef_iff {B : Obj} (ρ : Val) (S : Tm B B) (Q : _root_.Rel B.El B.El)
     (hv : S.den ρ = Q) (xs ys : List B.El) :
     (Tm.orderedDef B [B] S).den ρ xs ys ↔ xs = ys ∧ xs.Pairwise (fun a b => Q a b) := by
   have dc : ∀ {X Y Z : Obj} (R : Tm X Y) (S : Tm Y Z), (R.comp S).den ρ = R.den ρ ≫ S.den ρ := fun _ _ => rfl
@@ -191,8 +191,8 @@ theorem Tm.orderedDef_iff {B : Obj} (ρ : Val) (S : Tm B B) (Q : Core.Rel B.El B
 
 /-- A left fold whose seed is `[]` and whose step appends `x` to `u` exactly when every `c ∈ u` has `Q c x` is the
     coreflexive of the `Q`-sorted arrays. -/
-theorem foldDen_pairwise {A : Obj} (Te : Core.Rel (Obj.El (.arr A)) (Obj.El (.arr A)))
-    (TS : Core.Rel (Obj.El (.prod (.arr A) A)) (Obj.El (.arr A))) (Q : A.El → A.El → Prop)
+theorem foldDen_pairwise {A : Obj} (Te : _root_.Rel (Obj.El (.arr A)) (Obj.El (.arr A)))
+    (TS : _root_.Rel (Obj.El (.prod (.arr A) A)) (Obj.El (.arr A))) (Q : A.El → A.El → Prop)
     (hseed : ∀ v, (∃ a, Te a v) ↔ v = []) (hstep : ∀ u x w, TS (u, x) w ↔ (∀ c ∈ u, Q c x) ∧ w = u ++ [x])
     (xs ys : List A.El) : foldDen Te TS xs ys ↔ xs = ys ∧ xs.Pairwise Q := by
   obtain ⟨n, hn⟩ : ∃ n, xs.length = n := ⟨_, rfl⟩

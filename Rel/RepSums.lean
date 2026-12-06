@@ -79,7 +79,7 @@ theorem lexLe_append_of_eq : ∀ (ks ks2 : List (Array UInt64)) {i j : Nat},
 namespace Lang
 
 /-- `dom(T) (𝟙 × ≥) dom(T)` pointwise. -/
-theorem upToDen_iff {K V : Obj} {t : QAtomicType} (T : Core.Rel (Obj.El (.prod K (.atom t))) (Obj.El V)) (a b : (Obj.prod K (.atom t)).El) :
+theorem upToDen_iff {K V : Obj} {t : QAtomicType} (T : _root_.Rel (Obj.El (.prod K (.atom t))) (Obj.El V)) (a b : (Obj.prod K (.atom t)).El) :
     upToDen T a b ↔ (∃ c, T a c) ∧ (∃ c, T b c) ∧ a.1 = b.1 ∧ leAt t b.2 a.2 := by
   simp only [upToDen, Core.Rel.comp, Core.Rel.inter, Core.Rel.recip, Core.Rel.id, Core.Rel.graph]
   constructor
@@ -189,7 +189,7 @@ abbrev faddW (a x : UInt64) : UInt64 := match Op.eval .fadd a x with | .ok r => 
 /-- **A left fold one element longer, row by row** (`foldDen_snoc`): where the fold over the rows `P` is exactly `A` when
 no `bad` word of `P` is set, and the step from `A` at row `q` is exactly `B` when `bad q` is not, the fold over
 `P ++ [q]` is exactly `B` when no bad word of `P ++ [q]` is set. -/
-theorem foldDen_snoc_iff {E V : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)}
+theorem foldDen_snoc_iff {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
     {v : Nat → E.El} {bad : Nat → UInt64} {P : List Nat} {A B : V.El} {q : Nat}
     (hfold : ∀ y, foldDen Te TS (P.map v) y ↔ (∀ p ∈ P, bad p = 0) ∧ y = A)
     (hq : ∀ y, TS (A, v q) y ↔ bad q = 0 ∧ y = B) (y : V.El) :
@@ -218,9 +218,9 @@ theorem fsum_fold {α : Type} [DecidableEq α] {g : Nat → α} {m : Nat}
     ∀ t < m, ∀ w, fsumDen u (((List.range (t + 1)).filter fun q => Verify.groupOf g m q = Verify.groupOf g m t).map v)
       w ↔ (∀ q ∈ (List.range (t + 1)).filter (fun q => Verify.groupOf g m q = Verify.groupOf g m t), bad q = 0) ∧
         w = QAtomicType.ofBits u (R t) := by
-  obtain ⟨Te, TS, hD, hTe, hTS⟩ : ∃ (Te : Core.Rel (Obj.El (.prod (.atom .f64) (.atom u)))
+  obtain ⟨Te, TS, hD, hTe, hTS⟩ : ∃ (Te : _root_.Rel (Obj.El (.prod (.atom .f64) (.atom u)))
       (Obj.El (.prod (.atom .f64) (.atom u))))
-      (TS : Core.Rel (Obj.El (.prod (.prod (.atom .f64) (.atom u)) (.atom u))) (Obj.El (.prod (.atom .f64) (.atom u)))),
+      (TS : _root_.Rel (Obj.El (.prod (.prod (.atom .f64) (.atom u)) (.atom u))) (Obj.El (.prod (.atom .f64) (.atom u)))),
       (∀ xs w, fsumDen u xs w ↔ ∃ y, foldDen Te TS xs y ∧ w = y.2) ∧
       (∀ y, foldDen Te TS [] y ↔ y = (Z, QAtomicType.ofBits u 0)) ∧
       (∀ (A : UInt64) r x Xx, fval u x = some Xx → ∀ y, TS ((A, r), x) y ↔

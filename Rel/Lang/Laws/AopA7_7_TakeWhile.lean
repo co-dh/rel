@@ -15,8 +15,8 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- The fixed-point equation of `⦇[nil, nil ∪ cons]⦈ʳ ≫ F(P)` at the step `⟨π₁P, π₂⟩cons ∪ nil`, for any `P`. -/
-theorem twPrefix_fix {E : Obj} {P : Core.Rel E.El E.El} {Te Te' : Core.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
-    {Spre S' : Core.Rel (Obj.El (.prod E (.arr E))) (Obj.El (.arr E))}
+theorem twPrefix_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
+    {Spre S' : _root_.Rel (Obj.El (.prod E (.arr E))) (Obj.El (.arr E))}
     (hTe : ∀ v, (∃ a, Te a v) ↔ v = []) (hTe' : ∀ v, (∃ a, Te' a v) ↔ v = [])
     (hSub : ∀ x u v, Spre (x, u) v ↔ v = [] ∨ v = x :: u)
     (hS' : ∀ x u w, S' (x, u) w ↔ (∃ a, P x a ∧ w = a :: u) ∨ w = []) :

@@ -20,7 +20,7 @@ theorem lamDen_id_iff (a : Obj.El A) (xs : Obj.El (.arr A)) : lamDen (𝟙 _) a 
     (h c).trans (by simp [Core.Rel.id, eq_comm]), fun e => e ▸ ⟨List.pairwise_singleton _ _, fun c => ?_⟩⟩
   simp [Core.Rel.id, eq_comm]
 
-theorem lamDen_id_EDen (T : Core.Rel (Obj.El A) (Obj.El B)) : lamDen (𝟙 _) ≫ EDen T = lamDen T := by
+theorem lamDen_id_EDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen (𝟙 _) ≫ EDen T = lamDen T := by
   funext a zs
   refine propext ⟨fun ⟨ys, h1, h2⟩ => ?_, fun h => ⟨[a], (lamDen_id_iff a _).2 rfl, ?_⟩⟩
   · rw [(lamDen_id_iff a ys).1 h1] at h2
@@ -29,7 +29,7 @@ theorem lamDen_id_EDen (T : Core.Rel (Obj.El A) (Obj.El B)) : lamDen (𝟙 _) �
   · obtain ⟨hp, hz⟩ := (lamDen_iff T a zs).1 h
     exact (EDen_iff T _ zs).2 ⟨hp, fun c => (hz c).trans (by simp)⟩
 
-theorem EDen_absorb (S : Core.Rel (Obj.El A) (Obj.El B)) (R : Core.Rel (Obj.El B) (Obj.El C))
+theorem EDen_absorb (S : _root_.Rel (Obj.El A) (Obj.El B)) (R : _root_.Rel (Obj.El B) (Obj.El C))
     (hS : ∀ a, ∃ ys, lamDen S a ys) : (lamDen (𝟙 _) ≫ EDen S) ≫ EDen R = lamDen (𝟙 _) ≫ EDen (S ≫ R) := by
   rw [lamDen_id_EDen, lamDen_id_EDen]
   exact lamDen_absorb S R hS

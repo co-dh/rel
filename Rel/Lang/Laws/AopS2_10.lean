@@ -12,11 +12,11 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- `f° f ⊑ 𝟙` read as: at most one image. -/
-theorem fun_of_simple {α β : Type} {T : Core.Rel α β} (h : T° ≫ T ⊑ 𝟙 β) : ∀ a b b', T a b → T a b' → b = b' :=
+theorem fun_of_simple {α β : Type} {T : _root_.Rel α β} (h : T° ≫ T ⊑ 𝟙 β) : ∀ a b b', T a b → T a b' → b = b' :=
   fun a b b' h₁ h₂ => Core.Rel.le_iff.1 h b b' ⟨a, h₁, h₂⟩
 
 /-- `dom(R) = 𝟙` read as: an image at every point (`Tm.entire_of_dom` without the term). -/
-theorem entire_of_dom_eq {α β : Type} {R : Core.Rel α β} (h : 𝟙 α ∩ R ≫ R° = 𝟙 α) : ∀ a, ∃ b, R a b := fun a =>
+theorem entire_of_dom_eq {α β : Type} {R : _root_.Rel α β} (h : 𝟙 α ∩ R ≫ R° = 𝟙 α) : ∀ a, ∃ b, R a b := fun a =>
   let ⟨b, hab, _⟩ := (h.symm ▸ (rfl : (𝟙 α) a a) : (𝟙 α ∩ R ≫ R°) a a).2
   ⟨b, hab⟩
 

@@ -76,7 +76,7 @@ theorem Tab.cataSizes_ok {F : PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d
 /-- **The roots of either path**: `Tab.rootOf` on a `WF` state `X₀` whose row at each root key `keyN i` (`i < n`) is the
 level rounds' fold `cataRel (levelStepDen S L H)` gives a `WF` table, every cell's slice one tree (`hok`), and
 `t.Holds x y` exactly when `x` is the value of a cell `i` whose slice folds to `y` by `H` (`Tab.cataRel_roots`). -/
-theorem Tab.cata_roots {F : PF Obj true} {B : Obj} {H : Core.Rel (F.app fun _ => B).El B.El} {n m : USize}
+theorem Tab.cata_roots {F : PF Obj true} {B : Obj} {H : _root_.Rel (F.app fun _ => B).El B.El} {n m : USize}
     {lo up : Arr .i64 n} {d : Arr .i64 m} {S : PF.Cols false F m} {L : Levels} {X₀ : Tab (.atom .i64) B}
     {t : Tab (.fix F) B} (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
     {X : Vals (.fix F) n} (hX : X = ⟨m, lo, up, d, S⟩) (wX : Vals.WF X)
@@ -120,7 +120,7 @@ step `h` meets `hh` under `M`. `Tab.zero` is the state past the last level (`Lev
 theorem Tab.cataFnRounds_zero {F : PF Obj true} {B : Obj} {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m}
     {S : PF.Cols false F m} {L : Levels}
     {h : Tab (.atom .i64) (F.app fun _ => B) → Except String (Tab (.atom .i64) B)}
-    {H : Core.Rel (F.app fun _ => B).El B.El} {M : Prop}
+    {H : _root_.Rel (F.app fun _ => B).El B.El} {M : Prop}
     (hh : ∀ R T, R.WF → h R = .ok T → T.WF ∧ (M → ∀ k w, T.Holds k w ↔ ∃ r, R.Holds k r ∧ H r w))
     (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63) {X : Vals (.fix F) n}
     (hX : X = ⟨m, lo, up, d, S⟩) (wX : Vals.WF X)
@@ -181,7 +181,7 @@ when `x` is the value of a cell `i` whose slice folds to `y` by `H`. Either path
 path by `Tab.cataRounds_levels`, the function path by `Tab.cataFnRounds_zero` (its state at level `0` is keyed by the
 roots in order, `L.start 0 = 0`). `h64` is the word size; `F.places` is bounded by `places ≤ 1` or the run's guard. -/
 theorem GenK.cata_run {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B}
-    {H : Core.Rel (F.app fun _ => B).El B.El} (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf) {n m : USize}
+    {H : _root_.Rel (F.app fun _ => B).El B.El} (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf) {n m : USize}
     {lo up : Arr .i64 n} {d : Arr .i64 m} {S : PF.Cols false F m}
     (h64 : System.Platform.numBits = 64)
     {X : Vals (.fix F) n} (hX : X = ⟨m, lo, up, d, S⟩) (wX : Vals.WF X) {t : Tab (.fix F) B}
@@ -270,8 +270,8 @@ theorem sliceRows_rowSlice {n m : USize} {F : PF Obj true} {lo up : Arr .i64 n} 
 from a cell's slice-level fold to `Y` at the cell's value: `Y (X.row i) y ↔ foldRel H (slice of cell i) y` (FIXF-10f,
 `Obj.treeOf`). No bound on `F.places`: the level run checks the one it needs (FIXF-R7). -/
 theorem GenK.cata_sound {F : PF Obj true} {B : Obj} {h : Rel (F.app fun _ => B) B} {node : Rel (.fix F) B}
-    {H : Core.Rel (F.app fun _ => B).El B.El} (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf)
-    {Y : Core.Rel (Obj.fix F).El B.El} (h64 : System.Platform.numBits = 64) (ho : ∀ K, K.WF → node.Reps K Y)
+    {H : _root_.Rel (F.app fun _ => B).El B.El} (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf)
+    {Y : _root_.Rel (Obj.fix F).El B.El} (h64 : System.Platform.numBits = 64) (ho : ∀ K, K.WF → node.Reps K Y)
     (hlink : ∀ {n m} {lo up : Arr .i64 n} {d : Arr .i64 m} {S : PF.Cols false F m} {X : Vals (.fix F) n},
       X = ⟨m, lo, up, d, S⟩ → Vals.WF X →
       ∀ i (hi : i < n.toNat) hok y, foldRel H ⟨rowSlice (PF.rowsImpl S).toList (cellWord lo i) (cellWord up i - cellWord lo i), hok⟩ y ↔

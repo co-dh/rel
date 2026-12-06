@@ -51,7 +51,7 @@ theorem Tm.tailsStep_den (ρ : Val) {B : Obj} (hd : Tm (.arr (.arr B)) (.arr B))
     exact ⟨(x :: a, a :: as), ⟨⟨(x, a), ⟨rfl, a :: as, rfl, (hhd _ _ _).2 rfl⟩, rfl⟩, rfl⟩, rfl⟩
 
 theorem Tm.tailsSeed_den (ρ : Val) {B : Obj} :
-    (Tm.comp (B := .arr B) (A := .arr (.arr B)) Tm.nil (.prim (rowOf "τ"))).den ρ = (fun _ b => b = [[]] : Core.Rel (Obj.El (.arr (.arr B))) (Obj.El (.arr (.arr B)))) := by
+    (Tm.comp (B := .arr B) (A := .arr (.arr B)) Tm.nil (.prim (rowOf "τ"))).den ρ = (fun _ b => b = [[]] : _root_.Rel (Obj.El (.arr (.arr B))) (Obj.El (.arr (.arr B)))) := by
   funext a v
   simp [Tm.den, Tm.nil, Prim.den_nilRow, Prim.den_tau, nilDen, Core.Rel.graph, Core.Rel.comp]
 

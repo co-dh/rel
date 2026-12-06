@@ -14,8 +14,8 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- One unfolding of the right fold at `[]`: the seed. -/
-theorem filtStepNil {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
-    (X : Core.Rel (Obj.El (.arr E)) (Obj.El V)) (w : V.El) : foldrStep Te TS X [] w ↔ ∃ a, Te a w := by
+theorem filtStepNil {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
+    (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) (w : V.El) : foldrStep Te TS X [] w ↔ ∃ a, Te a w := by
   simp only [foldrStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id,
     Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap]
   constructor
@@ -26,8 +26,8 @@ theorem filtStepNil {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core
     exact Or.inl ⟨[], ⟨rfl, trivial⟩, w, trivial, rfl, a, ha, trivial⟩
 
 /-- One unfolding of the right fold at `x :: xs`: the step. -/
-theorem filtStepCons {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
-    (X : Core.Rel (Obj.El (.arr E)) (Obj.El V)) (x : E.El) (xs : List E.El) (w : V.El) :
+theorem filtStepCons {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
+    (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) (x : E.El) (xs : List E.El) (w : V.El) :
     foldrStep Te TS X (x :: xs) w ↔ ∃ u, X xs u ∧ TS (x, u) w := by
   simp only [foldrStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.recip, Core.Rel.graph,
     Core.Rel.rprodMap, Core.Rel.id]
@@ -40,7 +40,7 @@ theorem filtStepCons {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Cor
   · rintro ⟨u, hu, hS⟩
     exact Or.inr ⟨(x, xs), rfl, (x, u), ⟨rfl, hu⟩, hS⟩
 
-theorem filtMapNil {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (w : List B.El) :
+theorem filtMapNil {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (w : List B.El) :
     mapDen T ([] : List A.El) w ↔ w = [] := by
   rw [mapDen_iff]
   constructor
@@ -49,8 +49,8 @@ theorem filtMapNil {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (w : List B.
 
 /-- The fixed-point equation of `⦇[nil, cons ∪ π₂]⦈ʳ ≫ F(P)` at the step `⟨π₁P, π₂⟩cons ∪ π₂`, for any `P`: the
 cons list `x :: xs` keeps its head (which `P` must relate to its image) or drops it. -/
-theorem filtSubseq_fix {E : Obj} {P : Core.Rel E.El E.El} {Te Te' : Core.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
-    {Ssub S' : Core.Rel (Obj.El (.prod E (.arr E))) (Obj.El (.arr E))}
+theorem filtSubseq_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
+    {Ssub S' : _root_.Rel (Obj.El (.prod E (.arr E))) (Obj.El (.arr E))}
     (hTe : ∀ v, (∃ a, Te a v) ↔ v = []) (hTe' : ∀ v, (∃ a, Te' a v) ↔ v = [])
     (hSub : ∀ x u v, Ssub (x, u) v ↔ v = x :: u ∨ v = u)
     (hS' : ∀ x u w, S' (x, u) w ↔ (∃ a, P x a ∧ w = a :: u) ∨ w = u) :

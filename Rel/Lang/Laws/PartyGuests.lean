@@ -12,7 +12,7 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 section Guests
-variable {B : Core.Rel Int64 Int64} {r : Core.Rel (Obj.El .long) (Obj.El .long)} {uN : Int64 → Prop}
+variable {B : _root_.Rel Int64 Int64} {r : _root_.Rel (Obj.El .long) (Obj.El .long)} {uN : Int64 → Prop}
   {W : Int64 → Prop} {G : Int64 → Int64 → Prop}
 
 local notation "FB" => Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) SF)
@@ -20,7 +20,7 @@ local notation "CB" => Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) (ST 
 
 /-- What the induction on `c` carries at `e`: a fold pair whose parts cost `w` and hold the guests with `e` in (`e`
     and the guests of its grandchildren) and with `e` out (the guests of its children). -/
-def GP (B : Core.Rel Int64 Int64) (r : Core.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop)
+def GP (B : _root_.Rel Int64 Int64) (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop)
     (G : Int64 → Int64 → Prop) (e : Int64) (w : Obj.El (.prod .long .long)) : Prop :=
   ∃ p, Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) SF) e p ∧ CostI r uN p.1 w.1.toInt ∧
     CostI r uN p.2 w.2.toInt ∧ (∀ y, y ∈ p.1 ↔ y = e ∨ ∃ k, B k e ∧ ∃ g, B g k ∧ G g y) ∧
@@ -137,22 +137,22 @@ end Guests
 section Greedy
 
 /-- `R(r)° = cost(r) ≥ cost(r)°` at the costs of `N`. -/
-def QC (r : Core.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : Core.Rel (List Int64) (List Int64) :=
-  Cost r uN ≫ (GE.ge : Core.Rel Int64 Int64) ≫ (Cost r uN)°
+def QC (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : _root_.Rel (List Int64) (List Int64) :=
+  Cost r uN ≫ (GE.ge : _root_.Rel Int64 Int64) ≫ (Cost r uN)°
 
 /-- `est(R(r)°) = ∋° ∩ (∋° ⧹ (R(r)° ∪ 𝟙)°)`: a member of the list no other member outweighs. -/
-def estR (r : Core.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : Core.Rel (List (List Int64)) (List Int64) :=
+def estR (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : _root_.Rel (List (List Int64)) (List Int64) :=
   memDen (A := .arr .long) ∩ Core.Rel.ldiv (memDen (A := .arr .long))° ((QC r uN ∪ 𝟙 _)°)
 
 /-- `Λ(choose) est(R(r)°)`: the better part of a fold pair. -/
-def PK (r : Core.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) :
-    Core.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)) :=
+def PK (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) :
+    _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)) :=
   lamDen CH ≫ estR r uN
 
 /-- `⟨include, exclude₁(r)⟩`: exclude keeps the better part of each child's pair. -/
-abbrev SG (r : Core.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) := SX (PK r uN)
+abbrev SG (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) := SX (PK r uN)
 
-variable {B : Core.Rel Int64 Int64} {r : Core.Rel (Obj.El .long) (Obj.El .long)} {uN : Int64 → Prop}
+variable {B : _root_.Rel Int64 Int64} {r : _root_.Rel (Obj.El .long) (Obj.El .long)} {uN : Int64 → Prop}
 
 local notation "FB" => Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) SF)
 local notation "CB" => Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) (ST r uN))
@@ -171,13 +171,13 @@ theorem estR_iff (L : List (List Int64)) (c : List Int64) :
     · exact .inl ⟨a, ha, b, hab, hb⟩
 
 /-- The greedy pair at `e` is a fold pair whose parts cost `c`'s components. -/
-def GQ (B : Core.Rel Int64 Int64) (r : Core.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) (e : Int64)
+def GQ (B : _root_.Rel Int64 Int64) (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) (e : Int64)
     (g : Obj.El (.prod (.arr .long) (.arr .long))) : Prop :=
   Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) SF) e g ∧
     ∃ w, Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) (ST r uN)) e w ∧ CostI r uN g.1 w.1.toInt ∧
       CostI r uN g.2 w.2.toInt
 
-theorem mapDen_imp {A B : Obj} {T T' : Core.Rel A.El B.El} : ∀ {xs : List A.El} {ys : List B.El}, mapDen T xs ys →
+theorem mapDen_imp {A B : Obj} {T T' : _root_.Rel A.El B.El} : ∀ {xs : List A.El} {ys : List B.El}, mapDen T xs ys →
     (∀ x ∈ xs, ∀ y, T x y → T' x y) → mapDen T' xs ys
   | [], ys, h, _ => by rw [(mapDen_nil_iff _ _).1 h]; exact mapDen_nil_nil _
   | x :: xs, _, h, hT => by
@@ -305,7 +305,7 @@ abbrev Tm.winM {n : USize} (N : Vals .long n) (k k' : Nat) (w w' : String) : Tm 
     (Tm.comp (Tm.cT N k' w') Tm.outr)
 
 theorem Tm.winM_den {n : USize} (N : Vals .long n) (ρ : Val) (k k' : Nat) (w w' : String)
-    (C : Core.Rel Int64 (Obj.El (.prod .long .long)))
+    (C : _root_.Rel Int64 (Obj.El (.prod .long .long)))
     (e1 : (Tm.cT N k w).den ρ = C) (e2 : (Tm.cT N k' w').den ρ = C) (x n : Int64) :
     (Tm.winM N k k' w w').den ρ x n ↔ (∃ w1, C x w1 ∧ InU N n ∧ InU N w1.1 ∧ n ≤ w1.1) ∧ ∃ w2, C x w2 ∧ w2.2 = n := by
   have e3 : (Tm.arg (Tm.prim (cmpRelRow false)) (Tm.uni N) : Tm .long .long).den ρ =
@@ -415,7 +415,7 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
       obtain ⟨hu1, hu2, -⟩ := tally_best hK hr x w hw
       exact ⟨w.2, ⟨w, hw, hu2, hu1, hle⟩, w, hw, rfl⟩
   -- `guests` as the least fixed point of its step
-  let SR : Core.Rel Int64 Int64 := fun x m =>
+  let SR : _root_.Rel Int64 Int64 := fun x m =>
     (W x ∧ ∃ k, ρ 0 .long .long k x ∧ ρ 0 .long .long m k) ∨ (¬ W x ∧ ρ 0 .long .long m x)
   have hS : (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4).den ρ = SR := by
     funext x m; apply propext

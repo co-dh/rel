@@ -112,7 +112,7 @@ theorem elemsDen_conv_comp : elemsDen° ≫ elemsDen (B := B) = corefl (List.Pai
 
 /-- `Λ(T) elems° elems = Λ(T)`: `Λ`'s lists ascend (`lamDen_iff`), where `elems° elems` is the identity. What lets
     the elaborator drop `elems° ≫ elems` after `lam`, so `Λ(R) elems` is today's `lam R`. -/
-theorem lamDen_elems (T : Core.Rel (Obj.El A) (Obj.El B)) : lamDen T ≫ elemsDen° ≫ elemsDen = lamDen T := by
+theorem lamDen_elems (T : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen T ≫ elemsDen° ≫ elemsDen = lamDen T := by
   rw [elemsDen_conv_comp]
   exact ext fun a l => ⟨fun ⟨_, h, e, _⟩ => e ▸ h, fun h => ⟨l, h, rfl, ((lamDen_iff T a l).1 h).1⟩⟩
 

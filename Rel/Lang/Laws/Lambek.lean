@@ -161,7 +161,7 @@ theorem PF.alpha_wf (F : PF Obj true) (t : (Obj.fix F).El) :
 
 /-- `⦇h⦈ = μY. α° F(Y) h`, Core: the `X` with `X (α s) b ↔ ∃ y, F(X) s y ∧ H y b` is the `mu` (`hyloUP` at `c = α°`,
     well-founded by `alpha_wf`; `α` is a bijection, so `α X = F(X) H` is `X = α° F(X) H`). -/
-theorem PF.cataUP_core {F : PF Obj true} {B : Obj} (H : Core.Rel (F.El B.El) B.El) (X : Core.Rel (Obj.fix F).El B.El)
+theorem PF.cataUP_core {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.El B.El) B.El) (X : _root_.Rel (Obj.fix F).El B.El)
     (hX : ∀ s b, X (F.alpha s) b ↔ ∃ y, F.mapDen X s y ∧ H y b) :
     X = Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° H) := by
   have hstep : X = hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° H X := by
@@ -178,7 +178,7 @@ theorem PF.cataUP_core {F : PF Obj true} {B : Obj} (H : Core.Rel (F.El B.El) B.E
 
 /-- The body of `⦇h⦈` is one unfolding `hyloStep` with `Y` for the variable `j`. -/
 theorem Tm.cataBody_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B} {j : Nat}
-    (hj : h.fv.contains j = false) (ρ : Val) (Y : Core.Rel (Obj.fix F).El B.El) :
+    (hj : h.fv.contains j = false) (ρ : Val) (Y : _root_.Rel (Obj.fix F).El B.El) :
     (Tm.comp (.comp (.conv (Tm.alpha (A := F.app fun _ => .fix F) F rfl))
       (PF.map PF.tmAlg F fun _ => (.var j : Tm (.fix F) B))) h).den (ρ.bind j Y) =
     hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => h.den ρ (F.toEl y) b) Y := by

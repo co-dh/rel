@@ -86,11 +86,11 @@ theorem _root_.Rel.Rel.Wf.runE {r : Rel A B} (h : r.Wf) {K : Known A B} (hK : K.
 /-! ### Reading `Reps` off `runE` -/
 
 /-- `P` and `Q` agree at every pair `K` admits: its two values inside `K`'s sides, the pair one of `K`'s pairs. -/
-def Agrees (K : Known A B) (P Q : Core.Rel A.El B.El) : Prop :=
+def Agrees (K : Known A B) (P Q : _root_.Rel A.El B.El) : Prop :=
   ∀ x y, K.den.1 x x → K.den.2 y y → K.on x y → (P x y ↔ Q x y)
 
 /-- In the empty context agreeing is being equal. -/
-theorem agrees_empty {P Q : Core.Rel A.El B.El} (h : Agrees {} P Q) : Q = P :=
+theorem agrees_empty {P Q : _root_.Rel A.El B.El} (h : Agrees {} P Q) : Q = P :=
   Core.Rel.ext fun a b => (h a b rfl rfl trivial).symm
 
 /-- `R°` reads `R` on the converse pairs (`GenK.conv`'s context). -/
@@ -113,7 +113,7 @@ theorem side_or {K : Known A A} {x : A.El} (h₁ : K.den.1 x x) (h₂ : K.den.2 
   · exact h₁
 
 /-- `r` represents `X` in `K` iff every table `r` computes there agrees with `X` on `K`'s sides. -/
-theorem reps_iff (K : Known A B) (r : Rel A B) (X : Core.Rel A.El B.El) :
+theorem reps_iff (K : Known A B) (r : Rel A B) (X : _root_.Rel A.El B.El) :
     r.Reps K X ↔ ∀ t, r.runE K = .ok t → Agrees K (rep t) X := by
   induction r with
   | tab t => cases t <;> simp [Rel.Rel.Reps, Rel.Rel.runE, Agrees]
@@ -146,7 +146,7 @@ theorem retried_ok {e : String} {r : Rel A B} {K : Known A B} {t : Tab A B} (h :
   | lazy f ih => exact ih K h
   | bits => exact h
 
-theorem retried_reps {e : String} {r : Rel A B} {K : Known A B} {X : Core.Rel A.El B.El} (h : r.Reps K X) :
+theorem retried_reps {e : String} {r : Rel A B} {K : Known A B} {X : _root_.Rel A.El B.El} (h : r.Reps K X) :
     (r.retried e).Reps K X :=
   (reps_iff _ _ _).2 fun t ht => (reps_iff _ _ _).1 h t (retried_ok ht)
 
@@ -161,7 +161,7 @@ theorem lift2_runE {E F : Obj} (f : Tab A B → Tab C D → Except String (Tab E
   cases R <;> cases S <;> rfl
 
 theorem lift1_sound {f : Tab A B → Except String (Tab C D)} {k : Known C D → Known A B} {R : Rel A B}
-    {X : Core.Rel A.El B.El} {Y : Core.Rel C.El D.El} (hk : ∀ K, K.WF → (k K).WF) (hR : ∀ K, K.WF → R.Reps K X)
+    {X : _root_.Rel A.El B.El} {Y : _root_.Rel C.El D.El} (hk : ∀ K, K.WF → (k K).WF) (hR : ∀ K, K.WF → R.Reps K X)
     (wR : R.Wf) (hf : ∀ K r t, f r = .ok t → r.WF → Agrees (k K) (rep r) X → Agrees K (rep t) Y) (K : Known C D)
     (hK : K.WF) : (lift1 f k R).Reps K Y := by
   rw [reps_iff, lift1_runE]; intro t h
@@ -169,8 +169,8 @@ theorem lift1_sound {f : Tab A B → Except String (Tab C D)} {k : Known C D →
   exact hf K r t ht (wR.runE (hk K hK) hr) ((reps_iff _ _ _).1 (hR _ (hk K hK)) r hr)
 
 theorem lift2_sound {E F : Obj} {f : Tab A B → Tab C D → Except String (Tab E F)} {kl : Known E F → Known A B}
-    {kr : Known E F → Known C D} {R : Rel A B} {S : Rel C D} {X : Core.Rel A.El B.El} {Y : Core.Rel C.El D.El}
-    {Z : Core.Rel E.El F.El} (hkl : ∀ K, K.WF → (kl K).WF) (hkr : ∀ K, K.WF → (kr K).WF)
+    {kr : Known E F → Known C D} {R : Rel A B} {S : Rel C D} {X : _root_.Rel A.El B.El} {Y : _root_.Rel C.El D.El}
+    {Z : _root_.Rel E.El F.El} (hkl : ∀ K, K.WF → (kl K).WF) (hkr : ∀ K, K.WF → (kr K).WF)
     (hR : ∀ K, K.WF → R.Reps K X) (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf)
     (hf : ∀ K r s t, f r s = .ok t → r.WF → s.WF → Agrees (kl K) (rep r) X → Agrees (kr K) (rep s) Y →
       Agrees K (rep t) Z)
@@ -181,7 +181,7 @@ theorem lift2_sound {E F : Obj} {f : Tab A B → Tab C D → Except String (Tab 
   exact hf K r s t ht (wR.runE (hkl K hK) hr) (wS.runE (hkr K hK) hs) ((reps_iff _ _ _).1 (hR _ (hkl K hK)) r hr)
     ((reps_iff _ _ _).1 (hS _ (hkr K hK)) s hs)
 
-theorem ofVals_sound {f : {n : USize} → Vals A n → Except String (Tab A B)} {Y : Core.Rel A.El B.El}
+theorem ofVals_sound {f : {n : USize} → Vals A n → Except String (Tab A B)} {Y : _root_.Rel A.El B.El}
     (hf : ∀ K n (X : Vals A n) t, K.dom = some ⟨n, X⟩ → Vals.WF X → f X = .ok t → Agrees K (rep t) Y) (K : Known A B)
     (hW : K.WF) : (ofVals A B f).Reps K Y := by
   rw [reps_iff]; intro t h
@@ -191,7 +191,7 @@ theorem ofVals_sound {f : {n : USize} → Vals A n → Except String (Tab A B)} 
 
 /-- A leaf on demand whose `Tab` law is "a key in demand, related by `P`": `id outl outr nil`, and the rows
     `∋ inl inr` (`τ`, `setify` given their `Obj.lt` hypothesis) run under `ofVals`. -/
-theorem ofVals_row_sound {f : {n : USize} → Vals A n → Except String (Tab A B)} {P : Core.Rel A.El B.El}
+theorem ofVals_row_sound {f : {n : USize} → Vals A n → Except String (Tab A B)} {P : _root_.Rel A.El B.El}
     (hf : ∀ n (X : Vals A n) t, Vals.WF X → f X = .ok t → ∀ a b, t.Holds a b ↔ (∃ i, X.row i = a) ∧ P a b) :
     ∀ K, K.WF → (ofVals A B f).Reps K P :=
   ofVals_sound fun _ _ _ _ hK hX h a b ha _ _ => (hf _ _ _ hX h a b).trans (and_iff_right ((side_some hK a).1 ha))
@@ -233,24 +233,24 @@ theorem id_sound : ∀ K, K.WF → (GenK.id A).Reps K (𝟙 _) := fun K hW => by
     refine (Tab.idU_holds h hwo a b).trans ⟨fun ⟨e, _⟩ => e, fun e => ⟨e, ?_⟩⟩
     subst e; exact (side_some rfl a).1 (hs ha hb)
 
-theorem conv_sound {R : Rel A B} {X : Core.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
+theorem conv_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
     ∀ K, K.WF → (GenK.conv A B R).Reps K X° :=
   lift1_sound (fun _ h => h.conv) hR wR fun _ _ _ ht wr hr x y hx hy ho =>
     (Tab.conv_holds ht wr x y).trans (hr y x hy hx (on_conv ho))
 
-theorem join_sound {R S : Rel A B} {X Y : Core.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X)
+theorem join_sound {R S : Rel A B} {X Y : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X)
     (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf) : ∀ K, K.WF → (GenK.join A B R S).Reps K (X ∪ Y) :=
   lift2_sound (fun _ h => h) (fun _ h => h) hR hS wR wS fun _ _ _ _ ht wr ws hr hs x y hx hy ho =>
     (Tab.union_holds ht wr ws x y).trans (or_congr (hr x y hx hy ho) (hs x y hx hy ho))
 
-theorem dom_sound {R : Rel A B} {X : Core.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
+theorem dom_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
     ∀ K, K.WF → (GenK.dom A B R).Reps K (𝟙 _ ∩ X ≫ X°) :=
   lift1_sound (fun _ h => ⟨h.side, trivial, trivial⟩) hR wR fun _ r _ ht wr hr x x' hx hx' _ => by
     refine (Tab.dom_holds ht wr.1 x x').trans ⟨?_, ?_⟩
     · rintro ⟨rfl, y, h⟩; have e := hr _ y (side_or hx hx') rfl trivial; exact ⟨rfl, y, e.1 h, e.1 h⟩
     · rintro ⟨rfl, y, h, -⟩; exact ⟨rfl, y, (hr _ y (side_or hx hx') rfl trivial).2 h⟩
 
-theorem ran_sound {R : Rel A B} {X : Core.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
+theorem ran_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
     ∀ K, K.WF → (GenK.ran A B R).Reps K (𝟙 _ ∩ X° ≫ X°°) :=
   lift1_sound (fun _ h => ⟨trivial, h.side, trivial⟩) hR wR fun _ r _ ht wr hr y y' hy hy' _ => by
     refine (Tab.ran_holds ht wr.2 y y').trans (Iff.trans ⟨?_, ?_⟩ (ran_iff X y y').symm)
@@ -326,7 +326,7 @@ theorem bound_spec {K : Known A B} {r : Tab A B} {p : Tab A B × Known A B} (hK 
   exact ⟨cut_agrees hK hr ht, fun x y hxy => ⟨(side_some rfl x).2 ((keyRowRep d x).2 ⟨x, (Tab.dom_holds hd wt.1 x x).2 ⟨rfl, y, hxy⟩⟩),
     (side_some rfl y).2 ((keyRowRep l y).2 ⟨y, (Tab.ran_holds hl wt.2 y y).2 ⟨rfl, x, hxy⟩⟩), hxy⟩⟩
 
-theorem top_sound {V : Rel B B} {Y : Core.Rel B.El B.El} (hV : ∀ K, K.WF → V.Reps K Y) (wV : V.Wf) :
+theorem top_sound {V : Rel B B} {Y : _root_.Rel B.El B.El} (hV : ∀ K, K.WF → V.Reps K Y) (wV : V.Wf) :
     ∀ K, K.WF → (GenK.top A B V).Reps K (Core.Rel.top ≫ Y) := fun K hW => by
   rw [reps_iff]; intro t h
   cases hK : K.dom with
@@ -390,8 +390,8 @@ theorem pairOn_wf {D : Option ((n : USize) × Vals A n)} {T : Rel A B} {S : Rel 
 
 /-- `pairOn D T S`'s two tables relate a value of `D` as `X` and `Y` do: `S` agrees with `Y` on the domain of `T`'s
     table (`bound_spec`), and off it both sides are false. -/
-theorem pairOn_sound {D : Option ((n : USize) × Vals A n)} {T : Rel A B} {S : Rel A C} {X : Core.Rel A.El B.El}
-    {Y : Core.Rel A.El C.El} (hT : ∀ K, K.WF → T.Reps K X) (hS : ∀ K, K.WF → S.Reps K Y)
+theorem pairOn_sound {D : Option ((n : USize) × Vals A n)} {T : Rel A B} {S : Rel A C} {X : _root_.Rel A.El B.El}
+    {Y : _root_.Rel A.El C.El} (hT : ∀ K, K.WF → T.Reps K X) (hS : ∀ K, K.WF → S.Reps K Y)
     (wT : T.Wf) (hD : (⟨D, none, none⟩ : Known A B).WF) {p : Tab A B × Tab A C}
     (h : pairOn D T S = .ok p) (a : A.El) (ha : (⟨D, none, none⟩ : Known A B).den.1 a a) (b : B.El) (c : C.El) :
     rep p.1 a b ∧ rep p.2 a c ↔ X a b ∧ Y a c := by
@@ -408,7 +408,7 @@ theorem pairOn_sound {D : Option ((n : USize) × Vals A n)} {T : Rel A B} {S : R
   have u' := eu.2 (er.2 u)
   exact ⟨u', (es a c (hK a b u').1 rfl trivial).2 v⟩
 
-theorem pairK_sound {R : Rel A B} {S : Rel A C} {X : Core.Rel A.El B.El} {Y : Core.Rel A.El C.El}
+theorem pairK_sound {R : Rel A B} {S : Rel A C} {X : _root_.Rel A.El B.El} {Y : _root_.Rel A.El C.El}
     (hR : ∀ K, K.WF → R.Reps K X) (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf)
     (K : Known A (.prod B C)) (hK : K.WF) {t : Tab A (.prod B C)}
     (h : pairK K.dom R S = .ok t) : Agrees K (rep t) (rpair X Y) := by
@@ -427,7 +427,7 @@ theorem pairK_sound {R : Rel A B} {S : Rel A C} {X : Core.Rel A.El B.El} {Y : Co
   · exact M p hp ht
   · exact L p hp ht
 
-theorem pair_sound {R : Rel A B} {S : Rel A C} {X : Core.Rel A.El B.El} {Y : Core.Rel A.El C.El}
+theorem pair_sound {R : Rel A B} {S : Rel A C} {X : _root_.Rel A.El B.El} {Y : _root_.Rel A.El C.El}
     (hR : ∀ K, K.WF → R.Reps K X) (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf) :
     ∀ K, K.WF → (GenK.pair A B C R S).Reps K (rpair X Y) := by
   have hL : ∀ K, K.WF → (Rel.lazy fun K => .tab (pairK K.dom R S) : Rel A (.prod B C)).Reps K (rpair X Y) := fun K hK =>
@@ -443,7 +443,7 @@ example : ∀ K, K.WF → (GenK.outr A B).Reps K (graph Prod.snd) := ofVals_row_
 
 /-! ### `diff rdiv lam nil succ leq lt` (`nil` by `ofVals_row_sound`, `leq lt` by `cmp_sound`) -/
 
-theorem diff_sound {R S : Rel A B} {X Y : Core.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X)
+theorem diff_sound {R S : Rel A B} {X Y : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X)
     (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf) :
     ∀ K, K.WF → (GenK.diff A B R S).Reps K (Core.Rel.diff X Y) := by
   unfold GenK.diff; split
@@ -463,8 +463,8 @@ theorem diff_sound {R S : Rel A B} {X Y : Core.Rel A.El B.El} (hR : ∀ K, K.WF 
   · exact lift2_sound (fun _ h => h) (fun _ h => h) hR hS wR wS fun _ _ _ _ ht wr ws hr hs x y hx hy ho =>
       (Tab.diff_holds ht wr ws x y).trans (and_congr (hr x y hx hy ho) (not_congr (hs x y hx hy ho)))
 
-theorem rdiv_sound {R : Rel A C} {S : Rel B C} {UA : Rel A A} {UB : Rel B B} {X : Core.Rel A.El C.El}
-    {Y : Core.Rel B.El C.El} {TA : Core.Rel A.El A.El} {TB : Core.Rel B.El B.El} (hR : ∀ K, K.WF → R.Reps K X)
+theorem rdiv_sound {R : Rel A C} {S : Rel B C} {UA : Rel A A} {UB : Rel B B} {X : _root_.Rel A.El C.El}
+    {Y : _root_.Rel B.El C.El} {TA : _root_.Rel A.El A.El} {TB : _root_.Rel B.El B.El} (hR : ∀ K, K.WF → R.Reps K X)
     (hS : ∀ K, K.WF → S.Reps K Y) (hA : ∀ K, K.WF → UA.Reps K TA) (hB : ∀ K, K.WF → UB.Reps K TB) (wR : R.Wf)
     (wS : S.Wf) (wA : UA.Wf) (wB : UB.Wf) : ∀ K, K.WF → (GenK.rdiv A B C R S UA UB).Reps K (rdivDen X Y TA TB) :=
   lift2_sound (fun _ _ => Known.wf_empty) (fun _ _ => Known.wf_empty) hR hS wR wS fun _ r s _ ht wr ws hr hs => by
@@ -486,7 +486,7 @@ theorem rdiv_sound {R : Rel A C} {S : Rel B C} {UA : Rel A A} {UB : Rel B B} {X 
     erw [ldivDen_iff]; simp only [rdivDen_iff, rep_apply, Tab.conv_holds hsc ws, Tab.conv_holds hrc wr]
     exact and_congr Iff.rfl (or_congr Iff.rfl and_comm)
 
-theorem lam_sound {R : Rel A B} {X : Core.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
+theorem lam_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
     ∀ K, K.WF → (GenK.lam A B R).Reps K (lamDen X) :=
   ofVals_sound fun _ _ _ _ hK hX h a ys ha _ _ => by
     obtain ⟨r, hr, ht⟩ := bind_ok h
@@ -499,7 +499,7 @@ theorem lam_sound {R : Rel A B} {X : Core.Rel A.El B.El} (hR : ∀ K, K.WF → R
 example : ∀ K, K.WF → (GenK.nil A B).Reps K nilDen := ofVals_row_sound fun _ _ _ hX h => Tab.nil_holds h hX
 
 theorem cmp_side {op w : String} {t : QAtomicType} {U : Rel (.atom t) (.atom t)}
-    {TU : Core.Rel (Obj.atom t).El (Obj.atom t).El} (hU : ∀ K, K.WF → U.Reps K TU) (wU : U.Wf)
+    {TU : _root_.Rel (Obj.atom t).El (Obj.atom t).El} (hU : ∀ K, K.WF → U.Reps K TU) (wU : U.Wf)
     {o : Option ((n : USize) × Vals (.atom t) n)} {k : (n : USize) × Vals (.atom t) n}
     (hoW : o.elim True fun c => Vals.WF c.2) (h : GenK.cmpSide op w U o = .ok k) {a : (Obj.atom t).El} (ha : o.elim (𝟙 _) (fun c => (graph c.2.row)° ≫ graph c.2.row) a a) :
     (∃ i, k.2.row i = a) ↔ ∃ v, TU a v := by
@@ -528,7 +528,7 @@ theorem cmp_side {op w : String} {t : QAtomicType} {U : Rel (.atom t) (.atom t)}
     `p` cut to the two sides then tested (`Tab.cmpPairs_holds`), agreeing with the order on exactly `p`; else on the
     cross of the sides (`Tab.cmpOn_holds`). `GenK.cmpRel` at an atom is it (`rowOK_cmpRel`). -/
 theorem cmp_sound {op : String} {s : Bool} {t : QAtomicType} {U : Rel (.atom t) (.atom t)}
-    {TU : Core.Rel (Obj.atom t).El (Obj.atom t).El} (hU : ∀ K, K.WF → U.Reps K TU) (wU : U.Wf) :
+    {TU : _root_.Rel (Obj.atom t).El (Obj.atom t).El} (hU : ∀ K, K.WF → U.Reps K TU) (wU : U.Wf) :
     ∀ K, K.WF → (GenK.cmp op (Tab.ordOp s t) U).Reps K
       (fun a b => (∃ v, TU a v) ∧ (∃ v, TU b v) ∧ Tab.ordAt s t a b) := fun K hW => by
   erw [reps_iff]; intro T h

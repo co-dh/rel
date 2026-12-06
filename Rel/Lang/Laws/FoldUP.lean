@@ -20,29 +20,29 @@ abbrev foldF (E : Obj) : PF Obj true := .sum .one (.prod (.X 0) (.const E) rfl) 
 abbrev foldrF (E : Obj) : PF Obj true := .sum .one (.prod (.const E) (.X 0) rfl) rfl
 
 /-- `[nil, snoc]°`: an array to `inl ()` when empty, to `inr (xs, x)` when it is `xs ++ [x]`. -/
-abbrev foldC (E : Obj) : Core.Rel (List E.El) ((foldF E).El (List E.El)) :=
+abbrev foldC (E : Obj) : _root_.Rel (List E.El) ((foldF E).El (List E.El)) :=
   (Core.Rel.junc (graph fun _ : Unit => ([] : List E.El)) (graph fun p : List E.El × E.El => p.1 ++ [p.2]))°
 
 /-- `[nil, cons]°`. -/
-abbrev foldrC (E : Obj) : Core.Rel (List E.El) ((foldrF E).El (List E.El)) :=
+abbrev foldrC (E : Obj) : _root_.Rel (List E.El) ((foldrF E).El (List E.El)) :=
   (Core.Rel.junc (graph fun _ : Unit => ([] : List E.El)) (graph fun p : E.El × List E.El => p.1 :: p.2))°
 
 /-- `[⊤ ran(e), S]`: the empty array's value is the range of `e`, a step is `S`. -/
-abbrev foldH {E V : Obj} (Te : Core.Rel V.El V.El) (TS : Core.Rel (V.El × E.El) V.El) :
-    Core.Rel ((foldF E).El V.El) V.El :=
+abbrev foldH {E V : Obj} (Te : _root_.Rel V.El V.El) (TS : _root_.Rel (V.El × E.El) V.El) :
+    _root_.Rel ((foldF E).El V.El) V.El :=
   Core.Rel.junc (top ≫ (𝟙 _ ∩ Te° ≫ top)) TS
 
-abbrev foldrH {E V : Obj} (Te : Core.Rel V.El V.El) (TS : Core.Rel (E.El × V.El) V.El) :
-    Core.Rel ((foldrF E).El V.El) V.El :=
+abbrev foldrH {E V : Obj} (Te : _root_.Rel V.El V.El) (TS : _root_.Rel (E.El × V.El) V.El) :
+    _root_.Rel ((foldrF E).El V.El) V.El :=
   Core.Rel.junc (top ≫ (𝟙 _ ∩ Te° ≫ top)) TS
 
-theorem foldStep_eq {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)) :
+theorem foldStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
     foldStep Te TS = hyloStep (foldF E).relator.toMonoRelator (foldC E) (foldH Te TS) := by
   funext X xs w
   refine propext ?_
   simp only [foldStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
     Core.Rel.id, Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap]
-  have hm : ∀ Y : Core.Rel E.arr.El V.El, (foldF E).relator.map Y = Core.Rel.sumMap (𝟙 Unit) (rprodMap Y (𝟙 E.El)) :=
+  have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldF E).relator.map Y = Core.Rel.sumMap (𝟙 Unit) (rprodMap Y (𝟙 E.El)) :=
     fun _ => rfl
   simp only [hm]
   constructor
@@ -60,13 +60,13 @@ theorem foldStep_eq {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core
       have h3 := junc_inr.1 hh
       exact Or.inr ⟨b, h1, b1, h2, h3⟩
 
-theorem foldrStep_eq {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V)) :
+theorem foldrStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) :
     foldrStep Te TS = hyloStep (foldrF E).relator.toMonoRelator (foldrC E) (foldrH Te TS) := by
   funext X xs w
   refine propext ?_
   simp only [foldrStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
     Core.Rel.id, Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap]
-  have hm : ∀ Y : Core.Rel E.arr.El V.El, (foldrF E).relator.map Y = Core.Rel.sumMap (𝟙 Unit) (rprodMap (𝟙 E.El) Y) :=
+  have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldrF E).relator.map Y = Core.Rel.sumMap (𝟙 Unit) (rprodMap (𝟙 E.El) Y) :=
     fun _ => rfl
   simp only [hm]
   constructor
@@ -118,27 +118,27 @@ theorem foldrWf (E : Obj) (xs : List E.El) :
 
 /-- B&dM (5.12), the fold's universal property on arrays: `foldStep` has the one fixed point `foldDen`. It is `hyloUP`
     at `F(X) = 1 + X × E`, `c = [nil, snoc]°`, well-founded by length. -/
-theorem foldUP {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V))
-    (X : Core.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldStep Te TS X ↔ X = foldDen Te TS := by
+theorem foldUP {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
+    (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldStep Te TS X ↔ X = foldDen Te TS := by
   show X = foldStep Te TS X ↔ X = mu (foldStep Te TS)
   rw [foldStep_eq]
   exact hyloUP _ _ _ (foldF E).mem (fun R S s h t => (foldF E).mapDen_local R S s h t) (foldWf E) X
 
 /-- Universal property of `fold(e, S)` over `[nil, cons]`: `foldrStep` has the one fixed point `foldrDen`. -/
-theorem foldrUP {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
-    (X : Core.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldrStep Te TS X ↔ X = foldrDen Te TS := by
+theorem foldrUP {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
+    (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldrStep Te TS X ↔ X = foldrDen Te TS := by
   show X = foldrStep Te TS X ↔ X = mu (foldrStep Te TS)
   rw [foldrStep_eq]
   exact hyloUP _ _ _ (foldrF E).mem (fun R S s h t => (foldrF E).mapDen_local R S s h t) (foldrWf E) X
 
 /-- `⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])`: the fold is the least fixed point of `c F(X) h`. -/
-theorem fold_eq_hylo {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)) :
+theorem fold_eq_hylo {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
     foldDen Te TS = mu (hyloStep (foldF E).relator.toMonoRelator (foldC E) (foldH Te TS)) := by
   show mu (foldStep Te TS) = _
   rw [foldStep_eq]
 
 /-- `⦇e,S⦈ʳ = hylo([nil,cons]°, [⊤ ran(e), S])`. -/
-theorem foldr_eq_hylo {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V)) :
+theorem foldr_eq_hylo {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) :
     foldrDen Te TS = mu (hyloStep (foldrF E).relator.toMonoRelator (foldrC E) (foldrH Te TS)) := by
   show mu (foldrStep Te TS) = _
   rw [foldrStep_eq]

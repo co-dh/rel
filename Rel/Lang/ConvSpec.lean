@@ -14,7 +14,7 @@ open scoped Rel.Core.Rel
 /-! ### `convTm` read back: the converse it builds means the converse (§4.2) -/
 
 /-- `t°` as `Proj` holds it: `Zπ₁°` or `Zπ₂°`. -/
-noncomputable def Proj.den (ρ : Val) {B A₁ A₂ : Obj} : Proj B A₁ A₂ → Core.Rel (Obj.El B) (Obj.El (.prod A₁ A₂))
+noncomputable def Proj.den (ρ : Val) {B A₁ A₂ : Obj} : Proj B A₁ A₂ → _root_.Rel (Obj.El B) (Obj.El (.prod A₁ A₂))
   | .inl z => z.den ρ ≫ (graph Prod.fst)°
   | .inr z => z.den ρ ≫ (graph Prod.snd)°
 
@@ -62,7 +62,7 @@ local macro "objs_simp" : tactic => `(tactic| simp [Prim.objs, Option.orElse, Pr
   RowCode.alphaNonEmpty, RowCode.alphaNonEmptyConv, toListRow, toNonEmptyRow, alphaNonEmpty, alphaNonEmptyConv, List.lookup, σ₁, σ₂])
 
 /-- A row whose meaning of its one argument is a coreflexive (`dom`, `ran`) relates a value only to itself. -/
-theorem Sem.one_corefl {X Y A : Obj} {D : Core.Rel (Obj.El X) (Obj.El Y) → Core.Rel (Obj.El A) (Obj.El A)} (hD : ∀ T a b, D T a b → a = b) :
+theorem Sem.one_corefl {X Y A : Obj} {D : _root_.Rel (Obj.El X) (Obj.El Y) → _root_.Rel (Obj.El A) (Obj.El A)} (hD : ∀ T a b, D T a b → a = b) :
     ∀ ss a b, Sem.one D ss a b → a = b := by
   intro ss a b h; unfold Sem.one at h; split at h
   · split at h
@@ -139,11 +139,11 @@ theorem conv_false_den (ρ : Val) {A B : Obj} {t : Tm A B} {δ ds} (u : Tm B A) 
   rw [convTm_of_false h] at hu; cases hu
   exact ⟨rfl, fun h' => absurd (h.symm.trans h') Bool.false_ne_true⟩
 
-theorem recip_comp' {α β γ : Type} (R : Core.Rel α β) (S : Core.Rel β γ) : (R ≫ S)° = S° ≫ R° :=
+theorem recip_comp' {α β γ : Type} (R : _root_.Rel α β) (S : _root_.Rel β γ) : (R ≫ S)° = S° ≫ R° :=
   funext fun _ => funext fun _ => propext ⟨fun ⟨b, h1, h2⟩ => ⟨b, h2, h1⟩, fun ⟨b, h1, h2⟩ => ⟨b, h2, h1⟩⟩
 
 /-- `⟨X,Y⟩° = π₁X° ∩ π₂Y°`: the converse `convTm` and `convProj` build for a pair. -/
-theorem recip_rpair {α β γ : Type} (X : Core.Rel γ α) (Y : Core.Rel γ β) :
+theorem recip_rpair {α β γ : Type} (X : _root_.Rel γ α) (Y : _root_.Rel γ β) :
     (graph Prod.fst ≫ X° ∩ graph Prod.snd ≫ Y°) = (rpair X Y)° :=
   funext fun _ => funext fun _ => propext
     ⟨fun ⟨⟨_, e1, h1⟩, ⟨_, e2, h2⟩⟩ => ⟨e1 ▸ h1, e2 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩⟩

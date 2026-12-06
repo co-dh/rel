@@ -17,10 +17,10 @@ abbrev Tm.junc {A B C : Obj} (R : Tm A C) (S : Tm B C) : Tm (.sum A B) C :=
   .join (.comp (.conv .inl) R) (.comp (.conv .inr) S)
 
 section core
-variable {α β γ : Type} {R : Core.Rel α γ} {S : Core.Rel β γ}
+variable {α β γ : Type} {R : _root_.Rel α γ} {S : _root_.Rel β γ}
 
 /-- A relation out of a sum is determined by its two restrictions. -/
-theorem junc_eta (T : Core.Rel (α ⊕ β) γ) :
+theorem junc_eta (T : _root_.Rel (α ⊕ β) γ) :
     T = Core.Rel.junc (Core.Rel.inl ≫ T) (Core.Rel.inr ≫ T) :=
   Core.Rel.ext fun x c => by
     cases x <;> simp [junc_inl, junc_inr, Core.Rel.comp, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
@@ -32,8 +32,8 @@ theorem inr_junc : Core.Rel.inr ≫ Core.Rel.junc R S = S :=
   Core.Rel.ext fun b c => by simp [Core.Rel.comp, Core.Rel.inr, Core.Rel.graph, junc_inr]
 
 /-- `(R ⊕ S) ∩ ([P,Q] [U,V]°) = (R ∩ P U°) ⊕ (S ∩ Q V°)`, `⊕` the sum of relations `[R inl, S inr]`. -/
-theorem sumMap_inter_junc_recip {α α' β β' δ : Type} (R : Core.Rel α β) (S : Core.Rel α' β') (P : Core.Rel α δ)
-    (Q : Core.Rel α' δ) (U : Core.Rel β δ) (V : Core.Rel β' δ) :
+theorem sumMap_inter_junc_recip {α α' β β' δ : Type} (R : _root_.Rel α β) (S : _root_.Rel α' β') (P : _root_.Rel α δ)
+    (Q : _root_.Rel α' δ) (U : _root_.Rel β δ) (V : _root_.Rel β' δ) :
     Core.Rel.junc (R ≫ Core.Rel.inl) (S ≫ Core.Rel.inr) ∩ (Core.Rel.junc P Q ≫ (Core.Rel.junc U V)°) =
       Core.Rel.junc ((R ∩ P ≫ U°) ≫ Core.Rel.inl) ((S ∩ Q ≫ V°) ≫ Core.Rel.inr) :=
   Core.Rel.ext fun x y => by

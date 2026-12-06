@@ -46,15 +46,15 @@ theorem Tab.cataRounds_holds {K V : Obj} {step : Nat → Tab K V → Except Stri
       exact ⟨v', (Tab.pack_holds hT' wT k v').2 ((hTh k v').2 ⟨v, hv, hs⟩), hd⟩
 
 /-- Rounds `n-1, …, 0` of a global step: `Step l` takes the relation `rep P` to `rep T`. -/
-def cataRel {K V : Obj} (Step : Nat → Core.Rel K.El V.El → Core.Rel K.El V.El) :
-    Nat → Core.Rel K.El V.El → Core.Rel K.El V.El
+def cataRel {K V : Obj} (Step : Nat → _root_.Rel K.El V.El → _root_.Rel K.El V.El) :
+    Nat → _root_.Rel K.El V.El → _root_.Rel K.El V.El
   | 0, X => X
   | n + 1, X => cataRel Step n (Step n X)
 
 /-- **`Tab.cataRounds` at the state level**: each `step l` is well-formed and takes `rep P` to `Step l (rep P)`
 (`Step l` reads other keys too), so `n` rounds take `rep P` to `cataRel Step n (rep P)`. -/
 theorem Tab.cataRounds_rel {K V : Obj} {step : Nat → Tab K V → Except String (Tab K V)}
-    (Step : Nat → Core.Rel K.El V.El → Core.Rel K.El V.El)
+    (Step : Nat → _root_.Rel K.El V.El → _root_.Rel K.El V.El)
     (hstep : ∀ l P T, step l P = .ok T → P.WF → T.WF ∧ Rep.rep T = Step l (Rep.rep P)) :
     ∀ n P res, Tab.cataRounds step n P = .ok res → P.WF → res.WF ∧ Rep.rep res = cataRel Step n (Rep.rep P)
   | 0, P, res, h, wP => by

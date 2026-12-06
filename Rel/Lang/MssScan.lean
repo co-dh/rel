@@ -24,7 +24,7 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 variable {E V : Obj}
 
 /-- `⦇e, S⦈ʳ` is simple where the range of `e` has at most one value and `S` is simple. -/
-theorem foldrDen_simple (Te : Core.Rel (Obj.El V) (Obj.El V)) (TO : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
+theorem foldrDen_simple (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TO : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
     (hTe : ∀ a a' v v', Te a v → Te a' v' → v = v') (hTO : ∀ p w w', TO p w → TO p w' → w = w') :
     ∀ xs g g', foldrDen Te TO xs g → foldrDen Te TO xs g' → g = g'
   | [], g, g', h, h' => by
@@ -38,7 +38,7 @@ theorem foldrDen_simple (Te : Core.Rel (Obj.El V) (Obj.El V)) (TO : Core.Rel (Ob
     exact hTO _ _ _ hg hg'
 
 /-- `⦇e, S⦈ʳ` is entire where `e` has a value and `S` is entire. -/
-theorem foldrDen_entire (Te : Core.Rel (Obj.El V) (Obj.El V)) (TO : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
+theorem foldrDen_entire (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TO : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
     (hTe : ∃ a v, Te a v) (hTO : ∀ p, ∃ w, TO p w) : ∀ xs, ∃ g, foldrDen Te TO xs g
   | [] => let ⟨a, v, h⟩ := hTe; ⟨v, (foldrDen_empty _ _ _).2 ⟨a, h⟩⟩
   | x :: xs => by
@@ -47,8 +47,8 @@ theorem foldrDen_entire (Te : Core.Rel (Obj.El V) (Obj.El V)) (TO : Core.Rel (Ob
     exact ⟨w, (foldrDen_cons _ _ _ _ _).2 ⟨u, hu, hw⟩⟩
 
 /-- The scan's step `⟨w, (𝟙÷∋)E(w ∪ π₂π₂∋)⟩` at `(x, (u, s))`: `w` of it, and the list of `w`'s values and `s`'s. -/
-theorem scan_step_iff (TO : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
-    (W : Core.Rel (Obj.El (.prod E (.prod V (.arr V)))) (Obj.El V)) (hW : ∀ x u s c, W (x, (u, s)) c ↔ TO (x, u) c)
+theorem scan_step_iff (TO : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
+    (W : _root_.Rel (Obj.El (.prod E (.prod V (.arr V)))) (Obj.El V)) (hW : ∀ x u s c, W (x, (u, s)) c ↔ TO (x, u) c)
     (x : E.El) (u : V.El) (s : List V.El) (g : V.El) (L : List V.El) :
     rpair W (lamDen (W ∪ (graph Prod.snd ≫ graph Prod.snd) ≫ memDen)) (x, (u, s)) (g, L) ↔
       TO (x, u) g ∧ L.Pairwise V.lt ∧ ∀ c, c ∈ L ↔ TO (x, u) c ∨ c ∈ s := by
@@ -57,8 +57,8 @@ theorem scan_step_iff (TO : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
 /-- **The scan's fold**: `⦇[zero⟨𝟙,(𝟙÷∋)⟩, ⟨w,(𝟙÷∋)E(w ∪ π₂π₂∋)⟩]⦈ʳ` relates `xs` to `(g, L)` iff `g` is `G xs` and `L`
     is the canonical list of `G`'s values on the suffixes of `xs`, `G = ⦇[zero, oplus]⦈ʳ`. `Tz` is `zero` read at the
     scan's carrier: only its range, the range of `Te`, counts. -/
-theorem scan_fold_iff (Te : Core.Rel (Obj.El V) (Obj.El V)) (Zs : Core.Rel (Obj.El (.prod V (.arr V))) (Obj.El (.prod V (.arr V))))
-    (TO : Core.Rel (Obj.El (.prod E V)) (Obj.El V)) (W : Core.Rel (Obj.El (.prod E (.prod V (.arr V)))) (Obj.El V))
+theorem scan_fold_iff (Te : _root_.Rel (Obj.El V) (Obj.El V)) (Zs : _root_.Rel (Obj.El (.prod V (.arr V))) (Obj.El (.prod V (.arr V))))
+    (TO : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) (W : _root_.Rel (Obj.El (.prod E (.prod V (.arr V)))) (Obj.El V))
     (hz : ∀ g L, (∃ a, Zs a (g, L)) ↔ (∃ a, Te a g) ∧ L = [g]) (hTe : ∀ a a' v v', Te a v → Te a' v' → v = v')
     (hTO : ∀ p w w', TO p w → TO p w' → w = w') (hW : ∀ x u s c, W (x, (u, s)) c ↔ TO (x, u) c) :
     ∀ (xs : List E.El) (p : V.El × List V.El),
@@ -125,8 +125,8 @@ theorem scan_fold_iff (Te : Core.Rel (Obj.El V) (Obj.El V)) (Zs : Core.Rel (Obj.
 
 /-- `⦇e, S⦈ʳ` is entire on the lists of a carrier `P` where `e` has a value in `Q` and `S` is entire on `P × Q` into `Q`:
     a step that is partial outside the carrier still has a value on every list in `P`. -/
-theorem foldrDen_entire_on (P : E.El → Prop) (Q : V.El → Prop) (Te : Core.Rel (Obj.El V) (Obj.El V))
-    (TO : Core.Rel (Obj.El (.prod E V)) (Obj.El V)) (hTe : ∃ a v, Te a v ∧ Q v)
+theorem foldrDen_entire_on (P : E.El → Prop) (Q : V.El → Prop) (Te : _root_.Rel (Obj.El V) (Obj.El V))
+    (TO : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) (hTe : ∃ a v, Te a v ∧ Q v)
     (hTO : ∀ x u, P x → Q u → ∃ w, TO (x, u) w ∧ Q w) :
     ∀ xs : List E.El, (∀ x ∈ xs, P x) → ∃ g, foldrDen Te TO xs g ∧ Q g
   | [], _ => let ⟨a, v, h, hq⟩ := hTe; ⟨v, (foldrDen_empty _ _ _).2 ⟨a, h⟩, hq⟩
@@ -140,9 +140,9 @@ theorem foldrDen_entire_on (P : E.El → Prop) (Q : V.El → Prop) (Te : Core.Re
     having a value on every guarded list (`hG`: `oplus` is partial outside `N × N`, so on `[100]` the left side is `{0}`
     and the right side is empty), `zero`'s range at most one value (`Te`), the scan's seed `Zs` the `ran` of
     `zero⟨𝟙,Λ𝟙⟩` (`hz`), `oplus` (`TO`) simple, and `w` (`W`) `oplus` of the head and the carried value. -/
-theorem toScan_den (Te : Core.Rel (Obj.El V) (Obj.El V)) (Zs : Core.Rel (Obj.El (.prod V (.arr V))) (Obj.El (.prod V (.arr V))))
-    (TO : Core.Rel (Obj.El (.prod E V)) (Obj.El V)) (W : Core.Rel (Obj.El (.prod E (.prod V (.arr V)))) (Obj.El V))
-    (TQ : Core.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (Gd : Core.Rel (Obj.El (.arr E)) (Obj.El (.arr E)))
+theorem toScan_den (Te : _root_.Rel (Obj.El V) (Obj.El V)) (Zs : _root_.Rel (Obj.El (.prod V (.arr V))) (Obj.El (.prod V (.arr V))))
+    (TO : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) (W : _root_.Rel (Obj.El (.prod E (.prod V (.arr V)))) (Obj.El V))
+    (TQ : _root_.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (Gd : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E)))
     (hz : ∀ g L, (∃ a, Zs a (g, L)) ↔ (∃ a, Te a g) ∧ L = [g]) (hTe : ∀ a a' v v', Te a v → Te a' v' → v = v')
     (hTO : ∀ p w w', TO p w → TO p w' → w = w') (hGd : ∀ a b, Gd a b → a = b)
     (hG : ∀ xs, Gd xs xs → ∃ g, foldrDen Te TO xs g) (hW : ∀ x u s c, W (x, (u, s)) c ↔ TO (x, u) c) :
@@ -160,7 +160,7 @@ theorem toScan_den (Te : Core.Rel (Obj.El V) (Obj.El V)) (Zs : Core.Rel (Obj.El 
 
 /-- `Λ(X) est(R)` is simple where `R` is antisymmetric on a carrier `U` holding the values of `X`: two extremes of one
     set are each `R`-above the other. -/
-theorem lamEst_simple {A : Obj} (TQ : Core.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (X : Core.Rel (Obj.El A) (Obj.El V))
+theorem lamEst_simple {A : Obj} (TQ : _root_.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (X : _root_.Rel (Obj.El A) (Obj.El V))
     (U : V.El → Prop) (has : ∀ b c, U b → U c → qtDen TQ b c → qtDen TQ c b → b = c) (hX : ∀ a c, X a c → U c) :
     ∀ a w w', (lamDen X ≫ estDen TQ) a w → (lamDen X ≫ estDen TQ) a w' → w = w' := by
   rintro a w w' ⟨ys, h1, h2⟩ ⟨ys', h1', h2'⟩
@@ -172,7 +172,7 @@ theorem lamEst_simple {A : Obj} (TQ : Core.Rel (Obj.El (.prod V V)) (Obj.El (.pr
 
 /-- `Λ(X) est(R)` is entire where `R` is a total preorder on a carrier `U` holding the values of `X`, every `X a` is an
     array (`hS`) and has a value (`hne`). -/
-theorem lamEst_entire {A : Obj} (TQ : Core.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (X : Core.Rel (Obj.El A) (Obj.El V))
+theorem lamEst_entire {A : Obj} (TQ : _root_.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (X : _root_.Rel (Obj.El A) (Obj.El V))
     (U : V.El → Prop) (ht : ∀ b c, U b → U c → qtDen TQ b c ∨ qtDen TQ c b)
     (htr : ∀ b c d, U b → U c → U d → qtDen TQ b c → qtDen TQ c d → qtDen TQ b d) (hX : ∀ a c, X a c → U c)
     (hS : ∀ a, ∃ ys, lamDen X a ys) (hne : ∀ a, ∃ c, X a c) : ∀ a, ∃ w, (lamDen X ≫ estDen TQ) a w := by
@@ -194,7 +194,7 @@ theorem lamSuffix_total {B : Obj} (hB : B.flat = true) (xs : List B.El) :
     fun b c _ _ e => arr_key_inj B b c (fun x _ y _ e' => Obj.key_inj_of_flat B hB x y e') e
 
 /-- `Λ(S) E(F)` is `Λ(S F)` where every `S a` is an array: `E(F) = Λ(∋ F)` reads its argument only by membership. -/
-theorem lamDen_comp_lam_mem {A B C : Obj} (S : Core.Rel (Obj.El A) (Obj.El B)) (F : Core.Rel (Obj.El B) (Obj.El C))
+theorem lamDen_comp_lam_mem {A B C : Obj} (S : _root_.Rel (Obj.El A) (Obj.El B)) (F : _root_.Rel (Obj.El B) (Obj.El C))
     (hS : ∀ a, ∃ ys, lamDen S a ys) : lamDen S ≫ lamDen (memDen ≫ F) = lamDen (S ≫ F) := by
   funext a zs
   simp only [Core.Rel.comp, lamDen_iff]

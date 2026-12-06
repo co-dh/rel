@@ -14,7 +14,7 @@ namespace Rel
 
 /-- A successful reachability loop gives a coreflexive table containing the demand and closed under the children. -/
 theorem Tab.hyloNodes_holds {A : Obj} {what : String} {cap : Nat} {D N : Tab A A}
-    {CH : Core.Rel A.El A.El} {f : Tab A A → Except String (Tab A A)}
+    {CH : _root_.Rel A.El A.El} {f : Tab A A → Except String (Tab A A)}
     (hD : ∀ a a', D.Holds a a' → a = a')
     (hf : ∀ M T, M.WF → f M = .ok T → ∀ a a',
       T.Holds a a' ↔ D.Holds a a' ∨ (a = a' ∧ ∃ x y, M.Holds x y ∧ CH y a))
@@ -38,7 +38,7 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 namespace GenK
 
 /-- `M ≫ S` run on the table `M` (`compT`, the empty context): `S` read on `ran M` (`compT_sound`). -/
-theorem compT_holds {A B C : Obj} {S : Rel B C} {Y : Core.Rel B.El C.El} (hS : ∀ K, K.WF → S.Reps K Y) (wS : S.Wf)
+theorem compT_holds {A B C : Obj} {S : Rel B C} {Y : _root_.Rel B.El C.El} (hS : ∀ K, K.WF → S.Reps K Y) (wS : S.Wf)
     (M : Tab A B) (wM : M.WF) (T : Tab A C) (h : (compT (.ok M) S).runE {} = .ok T) (a : A.El) (c : C.El) :
     T.Holds a c ↔ ∃ b, M.Holds a b ∧ Y b c :=
   (reps_iff _ _ _).1 (compT_sound (r' := .ok M) (K := {}) (X := rep M)
@@ -50,8 +50,8 @@ body `φ Y` representing `Φ (rep Y)` for every table `Y`, `Φ` monotonic and lo
 nodes `N` (`Tab.mu_holds`) are coreflexive, hold the keys in demand and are closed under `CH`; the rounds on `N` stay
 below `μ Φ` and end at `Y` with `N ≫ Φ(Y) ⊑ Y`, so `Z = (N ⇒ Y)` is a prefixed point and `μ Φ ⊑ Y` on `N`. No
 well-foundedness is read: a cyclic `ch` makes the code an error table, which represents `μ Φ` vacuously. -/
-theorem hylo_sound {A B : Obj} {what : String} {ch : Rel A A} {CH : Core.Rel (Obj.El A) (Obj.El A)}
-    {φ : Tab A B → Rel A B} {Φ : Core.Rel (Obj.El A) (Obj.El B) → Core.Rel (Obj.El A) (Obj.El B)} (hch : ∀ K, K.WF → ch.Reps K CH) (wch : ch.Wf)
+theorem hylo_sound {A B : Obj} {what : String} {ch : Rel A A} {CH : _root_.Rel (Obj.El A) (Obj.El A)}
+    {φ : Tab A B → Rel A B} {Φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} (hch : ∀ K, K.WF → ch.Reps K CH) (wch : ch.Wf)
     (hφ : ∀ Y, Y.WF → ∀ K, K.WF → (φ Y).Reps K (Φ (rep Y))) (wφ : ∀ Y, Y.WF → (φ Y).Wf) (hm : Monotonic Φ)
     (hl : ∀ X Y a, (∀ a', CH a a' → ∀ b, (X a' b ↔ Y a' b)) → ∀ b, (Φ X a b ↔ Φ Y a b)) :
     ∀ K, K.WF → (GenK.hylo A B what ch φ).Reps K (Core.Rel.mu Φ) := by

@@ -63,8 +63,8 @@ theorem GenK.treeMap_wf {F F' : PF Obj true} {r : Rel (F.app fun _ => .one) (F'.
     the same meaning: a passed run is `X ≫ ⦇F(σ_Q, 𝟙) α'⦈` on the cells in demand (`Tab.treeMap_holds_rel`, `r` run on
     exactly the stored shape rows, so it agrees with `Q` there). -/
 theorem GenK.treeMap_sound {F F' : PF Obj true} {r : Rel (F.app fun _ => .one) (F'.app fun _ => .one)}
-    {other : Rel (.fix F) (.fix F')} {Q : Core.Rel (F.app fun _ => Obj.one).El (F'.app fun _ => Obj.one).El}
-    {Y : Core.Rel (Obj.fix F).El (Obj.fix F').El} (hr : ∀ K, K.WF → r.Reps K Q) (wr : r.Wf)
+    {other : Rel (.fix F) (.fix F')} {Q : _root_.Rel (F.app fun _ => Obj.one).El (F'.app fun _ => Obj.one).El}
+    {Y : _root_.Rel (Obj.fix F).El (Obj.fix F').El} (hr : ∀ K, K.WF → r.Reps K Q) (wr : r.Wf)
     (hY : Y = foldRel (PF.treeMapAlg ((Core.Rel.graph (PF.shOf F))° ≫ Q ≫ Core.Rel.graph (PF.shOf F'))))
     (ho : ∀ K, K.WF → other.Reps K Y) : ∀ K, K.WF → (GenK.treeMap F F' r other).Reps K Y := by
   intro K hK

@@ -16,8 +16,8 @@ variable {E V : Obj}
 
 /-- The greedy step on relations: the fold of the `R`-extreme at each step is below the `R`-extreme of the fold, for
     `R' = R ∪ 𝟙` transitive (`htr`) and `TS(x, ·)` monotone on `R'` (`hmono`); no totality of `R`. -/
-theorem greedyLe_den (Te Te' : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
-    (TQ : Core.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V)))
+theorem greedyLe_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
+    (TQ : _root_.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V)))
     (htr : ∀ b c d, (b = c ∨ qtDen TQ b c) → (c = d ∨ qtDen TQ c d) → (b = d ∨ qtDen TQ b d))
     (hmono : ∀ x u u' c, (u = u' ∨ qtDen TQ u u') → TS (x, u') c →
       ∃ c', TS (x, u) c' ∧ (c' = c ∨ qtDen TQ c' c))
@@ -113,8 +113,8 @@ theorem Tm.fmapEstCompLeFmapEpsComp_den {B C : Obj} {f : Tm (.arr B) C} {Q : Tm 
     monotone, `F(R°) f ⊑ f R°` for `R = Q ∪ 𝟙` (`J' b c ↔ Q c b ∨ b = c`). Path: `ys` picks the `Q`-extreme `ys[t]` of
     each `zs[t]`; another pick `ys'` has `ys'[t] = ys[t]` or `Q(ys[t], ys'[t])`, so `ys' F(J') ys`, `f` carries it to
     `f ys' c` with `J' c w`, that is `c = w` or `Q(w, c)`: `w = f ys` is the extreme of the images of all picks. -/
-theorem distributesOfPres_core {B : Obj} (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
-    (f : Core.Rel (Obj.El (.arr B)) (Obj.El B)) (J : Core.Rel (Obj.El B) (Obj.El B))
+theorem distributesOfPres_core {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
+    (f : _root_.Rel (Obj.El (.arr B)) (Obj.El B)) (J : _root_.Rel (Obj.El B) (Obj.El B))
     (hJ : ∀ b c, J b c ↔ qtDen TQ c b ∨ b = c)
     (hsim : ∀ ys c c', f ys c → f ys c' → c = c')
     (hpres : ∀ ys ys' c, mapDen J ys' ys → f ys c → ∃ c', f ys' c' ∧ J c' c)

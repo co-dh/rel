@@ -21,12 +21,12 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 variable {E V : Obj}
 
 /-- `w` is the `R`-extreme of the set `T`: in it, and `R`-above every other member (`estDen`'s test). -/
-def Extr (R : Core.Rel (Obj.El V) (Obj.El V)) (T : Obj.El V → Prop) (w : Obj.El V) : Prop :=
+def Extr (R : _root_.Rel (Obj.El V) (Obj.El V)) (T : Obj.El V → Prop) (w : Obj.El V) : Prop :=
   T w ∧ ∀ c, T c → c ≠ w → R w c
 
 /-- `est(R)` on the array of `Λ(X)` picks the `R`-extreme of the image of `X`. -/
-theorem estDen_lam {A : Obj} (TQ : Core.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V)))
-    {X : Core.Rel (Obj.El A) (Obj.El V)} {a : Obj.El A} {ys : Obj.El (.arr V)} (h : lamDen X a ys) (w : Obj.El V) :
+theorem estDen_lam {A : Obj} (TQ : _root_.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V)))
+    {X : _root_.Rel (Obj.El A) (Obj.El V)} {a : Obj.El A} {ys : Obj.El (.arr V)} (h : lamDen X a ys) (w : Obj.El V) :
     estDen TQ ys w ↔ Extr (qtDen TQ) (X a) w := by
   obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 h
   rw [estDen_iff]
@@ -36,7 +36,7 @@ theorem estDen_lam {A : Obj} (TQ : Core.Rel (Obj.El (.prod V V)) (Obj.El (.prod 
     exact hq ((qtDen_iff TQ w c).1 (hn c ((hm c).1 hc) hne))
 
 /-- A non-empty list inside the carrier `U` has an `R`-extreme member when `R` is a total preorder on `U`. -/
-theorem exists_ext {R : Core.Rel (Obj.El V) (Obj.El V)} (U : V.El → Prop) (ht : ∀ b c, U b → U c → R b c ∨ R c b)
+theorem exists_ext {R : _root_.Rel (Obj.El V) (Obj.El V)} (U : V.El → Prop) (ht : ∀ b c, U b → U c → R b c ∨ R c b)
     (htr : ∀ b c d, U b → U c → U d → R b c → R c d → R b d) :
     ∀ L : List V.El, (∀ c ∈ L, U c) → L ≠ [] → ∃ u ∈ L, ∀ c ∈ L, c ≠ u → R u c
   | [], _, h => absurd rfl h
@@ -59,9 +59,9 @@ theorem exists_ext {R : Core.Rel (Obj.El V) (Obj.El V)} (U : V.El → Prop) (ht 
 /-- The one step: the extreme of the results of `x :: xs` is the extreme of the step from an extreme result of `xs`.
     `R` is a total order only on the carrier `U`, which holds the results `F` of `xs` and their steps; `TS(x, ·)` is
     monotone only between members of `F`. -/
-theorem ext_cons {R : Core.Rel (Obj.El V) (Obj.El V)} (U : V.El → Prop) (ht : ∀ b c, U b → U c → R b c ∨ R c b)
+theorem ext_cons {R : _root_.Rel (Obj.El V) (Obj.El V)} (U : V.El → Prop) (ht : ∀ b c, U b → U c → R b c ∨ R c b)
     (htr : ∀ b c d, U b → U c → U d → R b c → R c d → R b d) (has : ∀ b c, U b → U c → R b c → R c b → b = c)
-    (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V)) (F : Obj.El V → Prop) (x : E.El)
+    (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) (F : Obj.El V → Prop) (x : E.El)
     (hFU : ∀ u, F u → U u) (hSU : ∀ u c, F u → TS (x, u) c → U c)
     (hmono : ∀ u u' c, F u → F u' → R u u' → TS (x, u') c → ∃ c', TS (x, u) c' ∧ R c' c)
     (hFL : ∃ L : List V.El, L.Pairwise V.lt ∧ ∀ c, c ∈ L ↔ F c) (w : V.El) :
@@ -100,9 +100,9 @@ theorem ext_cons {R : Core.Rel (Obj.El V) (Obj.El V)} (U : V.El → Prop) (ht : 
     inputs are arrays (`hS`, `hF`); the new seed `Te'` is the `R`-extreme of the old one (`hZ`).
     Path: Mss's `+` has no value past 20, so `S(15, 15) = {0}` is not above `S(15, 0) ∋ 15`; but an `xs` with prefix sum
     15 under `x = 15` has segment sum 30, so `G = safe` rejects `15 :: xs` and `hmono` is never asked there. -/
-theorem greedyFold_den (Te Te' : Core.Rel (Obj.El V) (Obj.El V)) (TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
-    (TQ : Core.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (U : V.El → Prop)
-    (G : Core.Rel (Obj.El (.arr E)) (Obj.El (.arr E))) (hG : ∀ a b, G a b → a = b)
+theorem greedyFold_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
+    (TQ : _root_.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (U : V.El → Prop)
+    (G : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))) (hG : ∀ a b, G a b → a = b)
     (hGt : ∀ x xs, G (x :: xs) (x :: xs) → G xs xs)
     (ht : ∀ b c, U b → U c → qtDen TQ b c ∨ qtDen TQ c b)
     (htr : ∀ b c d, U b → U c → U d → qtDen TQ b c → qtDen TQ c d → qtDen TQ b d)

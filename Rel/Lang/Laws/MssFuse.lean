@@ -16,7 +16,7 @@ variable {B : Obj}
 /-- The left fold from the seed `Te` over `x :: ys` is `Tp` of `x` and the fold over `ys`, on the lists a guard `Good`
     admits (`hGp`: closed under prefix): the seed commutes with `Tp` at a guarded `[x]` (`hc`) and `Tp` associates on a
     fold value `v` of `ys` under a guarded `x :: ys ++ [y]` (`ha`). -/
-theorem foldDen_cons_assoc (Te : Core.Rel (Obj.El B) (Obj.El B)) (Tp : Core.Rel (Obj.El (.prod B B)) (Obj.El B))
+theorem foldDen_cons_assoc (Te : _root_.Rel (Obj.El B) (Obj.El B)) (Tp : _root_.Rel (Obj.El (.prod B B)) (Obj.El B))
     (Good : List B.El → Prop) (hGp : ∀ ys zs, Good (ys ++ zs) → Good ys)
     (hc : ∀ x, Good [x] → ∀ w, (∃ u, (∃ a, Te a u) ∧ Tp (u, x) w) ↔ ∃ u, (∃ a, Te a u) ∧ Tp (x, u) w)
     (ha : ∀ x ys y, Good (x :: (ys ++ [y])) → ∀ v w, foldDen Te Tp ys v →
@@ -46,7 +46,7 @@ theorem foldDen_cons_assoc (Te : Core.Rel (Obj.El B) (Obj.El B)) (Tp : Core.Rel 
 /-- **The fusion**: the folds over the prefixes of a guarded `xs` are the right fold with the restarting step `Tf`
     (`hT`: `Tf (x, u) = ⊤Te ∪ Tp (x, u)`). `Good` is closed under prefix (`hGp`) and tail (`hGt`); `hc`, `ha` as in
     `foldDen_cons_assoc`. -/
-theorem prefix_foldDen_fuse (Te : Core.Rel (Obj.El B) (Obj.El B)) (Tp Tf : Core.Rel (Obj.El (.prod B B)) (Obj.El B))
+theorem prefix_foldDen_fuse (Te : _root_.Rel (Obj.El B) (Obj.El B)) (Tp Tf : _root_.Rel (Obj.El (.prod B B)) (Obj.El B))
     (Good : List B.El → Prop) (hGp : ∀ ys zs, Good (ys ++ zs) → Good ys) (hGt : ∀ x xs, Good (x :: xs) → Good xs)
     (hc : ∀ x, Good [x] → ∀ w, (∃ u, (∃ a, Te a u) ∧ Tp (u, x) w) ↔ ∃ u, (∃ a, Te a u) ∧ Tp (x, u) w)
     (ha : ∀ x ys y, Good (x :: (ys ++ [y])) → ∀ v w, foldDen Te Tp ys v →

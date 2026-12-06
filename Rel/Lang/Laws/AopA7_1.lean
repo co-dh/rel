@@ -96,7 +96,7 @@ theorem Tm.memLeftDivEq_den {A C : Obj} {Z : Tm A C} (ρ : Val)
 /-- The prelude's `est(Q)` is freyd's `est(Q ∪ 𝟙) = ∋ ∩ (∈ \ (Q ∪ 𝟙)°)`: the extreme under `Q ∪ 𝟙`, no reflexivity needed. -/
 theorem Tm.estPairTest_den {B : Obj} (Q : Tm B B) (ρ : Val) :
     (Tm.est (pairTest Q)).den ρ =
-      (memDen : Core.Rel (Obj.El (.arr B)) (Obj.El B)) ∩ Core.Rel.ldiv memDen° ((Q.den ρ ∪ 𝟙 _)°) := by
+      (memDen : _root_.Rel (Obj.El (.arr B)) (Obj.El B)) ∩ Core.Rel.ldiv memDen° ((Q.den ρ ∪ 𝟙 _)°) := by
   refine Core.Rel.ext fun xs c => ?_
   rw [Tm.est_den]
   refine (estDen_iff _ xs c).trans ?_

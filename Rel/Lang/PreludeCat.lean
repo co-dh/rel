@@ -17,7 +17,7 @@ namespace Rel.Lang
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- The left fold of `cons` on (acc, x), from `a` over `l`, is `l.reverse ++ a`. -/
-theorem loopDen_cons {B : Obj} (T : Core.Rel (Obj.El (.prod (.arr B) B)) (Obj.El (.arr B)))
+theorem loopDen_cons {B : Obj} (T : _root_.Rel (Obj.El (.prod (.arr B) B)) (Obj.El (.arr B)))
     (hT : ∀ acc y w, T (acc, y) w ↔ w = y :: acc) (a l : List B.El) (c : List B.El) :
     loopDen T (a, l) c ↔ c = l.reverse ++ a := by
   rw [loopDen_iff]
@@ -101,7 +101,7 @@ theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El)
     intro l; induction l with
     | nil => intro a; simp
     | cons x l ih => intro a; simp [ih, g]
-  have hinr : ∀ (a : List B.El) (b : B.El ⊕ List B.El), (Core.Rel.inr : Core.Rel (List B.El) (B.El ⊕ List B.El)) a b ↔
+  have hinr : ∀ (a : List B.El) (b : B.El ⊕ List B.El), (Core.Rel.inr : _root_.Rel (List B.El) (B.El ⊕ List B.El)) a b ↔
       b = Sum.inr a := fun _ _ => Iff.rfl
   simp only [Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph, hinr, hr, hm, hs]
   have hf : ∀ l : List B.El, List.foldl g [] (Sum.inr ys :: List.map Sum.inl l) = l.reverse ++ ys := fun l => by

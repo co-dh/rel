@@ -15,8 +15,8 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- Fusion of a right fold into a fold (B&dM p.260): a seed of the first fold is `R` of a seed of the second, and a step
     of the first from an `R`-image is `R` of a step of the second, so each value of the first fold is `R` of the second's. -/
-theorem foldrDen_fusion {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V)}
-    {Te' : Core.Rel (Obj.El W) (Obj.El W)} {TS' : Core.Rel (Obj.El (.prod E W)) (Obj.El W)} {R : Core.Rel (Obj.El W) (Obj.El V)}
+theorem foldrDen_fusion {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)}
+    {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {TS' : _root_.Rel (Obj.El (.prod E W)) (Obj.El W)} {R : _root_.Rel (Obj.El W) (Obj.El V)}
     (he : ∀ v, (∃ a, Te a v) → ∃ w, (∃ a, Te' a w) ∧ R w v)
     (hS : ∀ x w u v, R w u → TS (x, u) v → ∃ w', TS' (x, w) w' ∧ R w' v) :
     ∀ (xs : List E.El) v, foldrDen Te TS xs v → ∃ w, foldrDen Te' TS' xs w ∧ R w v := fun xs v h => by

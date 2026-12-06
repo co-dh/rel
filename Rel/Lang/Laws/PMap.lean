@@ -16,7 +16,7 @@ variable {A B : Obj}
 
 /-- `pSimple`: `f° f ⊑ 𝟙` alone gives `P(f) ⊑ E(f)` on sets. With `f` simple but undefined at `1`, `{0,1} {P(f)} t`
     fails for every `t` (`1` has no image in `t`), while `{0,1} {E(f)} {f 0}`: the converse needs `f` entire. -/
-theorem pSimpleDen (T : Core.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _) :
+theorem pSimpleDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _) :
     Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
         (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° ⊑ elemsDen ≫ EDen T ≫ elemsDen° := by
   have hs' := le_iff.1 hs
@@ -30,7 +30,7 @@ theorem pSimpleDen (T : Core.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙
 
 /-- `pMap`: `f° f ⊑ 𝟙`, `𝟙 ⊑ f f°` give `P(f) = E(f)` on sets. `{0,1} {P(f)} t` says every member of `t` is an
     `f`-image of `{0,1}` and every member of `{0,1}` has its `f`-image in `t`: with `f` a map, `t = {f 0, f 1}`. -/
-theorem pMapDen (T : Core.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _) (he : 𝟙 _ ⊑ T ≫ T°) :
+theorem pMapDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _) (he : 𝟙 _ ⊑ T ≫ T°) :
     Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
         (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° = elemsDen ≫ EDen T ≫ elemsDen° := by
   have he' := le_iff.1 he

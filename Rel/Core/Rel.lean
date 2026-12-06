@@ -1,9 +1,12 @@
 /-
-  The concrete core (`doc/rel-repo-split-design.md` §2.1): a relation `Rel α β` is a predicate on pairs, with the
-  allegory operators of `Rel(Set)` defined on it pointwise. No class: Rel proper is about this one model, and
-  Imports only the toolchain.
+  The concrete core (`doc/rel-repo-split-design.md` §2.1): a relation is Mathlib's `Rel α β`, a predicate on pairs,
+  with the allegory operators of `Rel(Set)` as abbreviations of Mathlib's lattice, `Relation.Comp` and `flip`.
 -/
 module
+
+public import Mathlib.Basic.Rel
+public import Mathlib.Logic.Relation
+public import Mathlib.Order.BooleanAlgebra.Basic
 
 -- exposed: the bodies are the interface, unfolded by every importer
 @[expose] public section
@@ -12,10 +15,6 @@ namespace Rel.Core
 
 universe u v w x
 
-/-- A relation from `α` to `β`. Reducible: a `fun a b => …` must stand where a `Rel` is expected at the implicit
-    transparency at which `rw`/`simp` check instances, as it did before Lean 4.33. -/
-abbrev Rel (α : Type u) (β : Type v) : Type (max u v) := α → β → Prop
-
 namespace Rel
 
 variable {α : Type u} {β : Type v} {γ : Type w} {δ : Type x}
@@ -23,30 +22,30 @@ variable {α : Type u} {β : Type v} {γ : Type w} {δ : Type x}
 /-! ### Operations -/
 
 /-- The identity relation on `α`. -/
-def id (α : Type u) : Rel α α := fun a b => a = b
+abbrev id (α : Type u) : Rel α α := @Eq α
 
 /-- `R ≫ S`, diagram order: first `R`, then `S`. -/
-def comp (R : Rel α β) (S : Rel β γ) : Rel α γ := fun a c => ∃ b, R a b ∧ S b c
+abbrev comp (R : Rel α β) (S : Rel β γ) : Rel α γ := Relation.Comp R S
 
 /-- The converse `R°`. -/
-def recip (R : Rel α β) : Rel β α := fun b a => R a b
+abbrev recip (R : Rel α β) : Rel β α := flip R
 
-def inter (R S : Rel α β) : Rel α β := fun a b => R a b ∧ S a b
+abbrev inter (R S : Rel α β) : Rel α β := R ⊓ S
 
-def union (R S : Rel α β) : Rel α β := fun a b => R a b ∨ S a b
+abbrev union (R S : Rel α β) : Rel α β := R ⊔ S
 
 /-- `R − S`: the pairs of `R` not in `S` (the hom-lattices of `Rel(Set)` are Boolean). -/
-def diff (R S : Rel α β) : Rel α β := fun a b => R a b ∧ ¬ S a b
+abbrev diff (R S : Rel α β) : Rel α β := R \ S
 
-def zero : Rel α β := fun _ _ => False
+abbrev zero : Rel α β := ⊥
 
-/-- The allegory order, as freyd states it (§2.11): `R ⊑ S` iff `R ∩ S = R`. -/
-def le (R S : Rel α β) : Prop := inter R S = R
+/-- The allegory order `R ⊑ S`: pointwise implication, Mathlib's `≤`. -/
+abbrev le (R S : Rel α β) : Prop := R ≤ S
 
 scoped infixr:80 " ≫ " => Rel.comp
 scoped postfix:max "°" => Rel.recip
-scoped infixl:70 " ∩ " => Rel.inter
-scoped infixl:65 " ∪ " => Rel.union
+scoped infixl:70 (priority := high) " ∩ " => Rel.inter
+scoped infixl:65 (priority := high) " ∪ " => Rel.union
 scoped infix:50 " ⊑ " => Rel.le
 scoped notation "𝟘" => Rel.zero
 scoped notation:max "𝟙" α:max => Rel.id α
@@ -54,7 +53,7 @@ scoped notation:max "𝟙" α:max => Rel.id α
 /-! ### Structure maps -/
 
 /-- `⊤`, every pair. -/
-def top : Rel α β := fun _ _ => True
+abbrev top : Rel α β := ⊤
 
 /-- The graph `b = f(a)` of a function. -/
 def graph (f : α → β) : Rel α β := fun a b => b = f a
@@ -82,9 +81,7 @@ def junc (R : Rel α γ) (S : Rel β γ) : Rel (α ⊕ β) γ := (inl° ≫ R) �
 theorem ext {R S : Rel α β} (h : ∀ a b, R a b ↔ S a b) : R = S :=
   funext fun a => funext fun b => propext (h a b)
 
-theorem le_iff {R S : Rel α β} : R ⊑ S ↔ ∀ a b, R a b → S a b :=
-  ⟨fun h a b hR => (show (R ∩ S) a b from (congrFun (congrFun h a) b) ▸ hR).2,
-   fun h => ext fun a b => ⟨And.left, fun hR => ⟨hR, h a b hR⟩⟩⟩
+theorem le_iff {R S : Rel α β} : R ⊑ S ↔ ∀ a b, R a b → S a b := Iff.rfl
 
 @[simp] theorem comp_apply (R : Rel α β) (S : Rel β γ) (a : α) (c : γ) : (R ≫ S) a c = ∃ b, R a b ∧ S b c := rfl
 
@@ -121,7 +118,7 @@ theorem inter_idem (R : Rel α β) : R ∩ R = R := ext fun _ _ => ⟨And.left, 
 
 theorem union_idem (R : Rel α β) : R ∪ R = R := ext fun _ _ => ⟨fun h => h.elim (fun h => h) (fun h => h), Or.inl⟩
 
-theorem le_refl (R : Rel α β) : R ⊑ R := inter_idem R
+theorem le_refl (R : Rel α β) : R ⊑ R := le_iff.2 fun _ _ h => h
 
 theorem le_antisymm {R S : Rel α β} (h₁ : R ⊑ S) (h₂ : S ⊑ R) : R = S :=
   ext fun a b => ⟨le_iff.1 h₁ a b, le_iff.1 h₂ a b⟩

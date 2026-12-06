@@ -19,7 +19,7 @@ def Tm.loopDef {X Y : Obj} (T : Tm (.prod X Y) X) : Tm (.prod X (.arr Y)) X :=
   .arg (.arg (.prim foldIRow) (.pair .id .id : Tm X (.prod X X)))
     (.pair (.comp .outl .outl) (.comp (.pair (.comp .outl .outr) .outr) T) : Tm (.prod (.prod X X) Y) (.prod X X))
 
-theorem Prim.den_loopRow {X Y : Obj} (T : Core.Rel (Obj.El (.prod X Y)) (Obj.El X)) :
+theorem Prim.den_loopRow {X Y : Obj} (T : _root_.Rel (Obj.El (.prod X Y)) (Obj.El X)) :
     Prim.den (rowOf "loop") (.prod X (.arr Y)) X [⟨.prod X Y, X, T⟩] = loopDen T := by
   have hs : (rowOf "loop").sig = ([((.prod (.var {} "X") (.var {} "Y"), .var {} "X"), some false)],
       .prod (.var {} "X") (.list (.var {} "Y")), .var {} "X") := rfl

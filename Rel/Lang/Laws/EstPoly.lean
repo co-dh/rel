@@ -98,7 +98,7 @@ theorem Tm.pEst_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List
       · exact htr b y c (hbmax y hy hyb) (hymax c hcx hcy)
 
 /-- `F(T)` has an image of `l` where `T` has one at each member. -/
-theorem mapDen_exists (T : Core.Rel (Obj.El A) (Obj.El B)) (l : List A.El) (h : ∀ a ∈ l, ∃ b, T a b) :
+theorem mapDen_exists (T : _root_.Rel (Obj.El A) (Obj.El B)) (l : List A.El) (h : ∀ a ∈ l, ∃ b, T a b) :
     ∃ ws : List B.El, mapDen T l ws :=
   ⟨l.attach.map fun a => Classical.choose (h a.1 a.2), (mapDen_iff _ _ _).2 ⟨by simp, fun t ht ht' => by
     simpa using Classical.choose_spec (h (l[t]'ht) (List.getElem_mem ht))⟩⟩

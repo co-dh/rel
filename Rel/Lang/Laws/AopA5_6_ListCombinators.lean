@@ -119,8 +119,8 @@ theorem Tm.lamNilJunc_den {D E : Obj} {U : Tm D (.set (.arr E))} (ρ : Val) :
   rw [h]
 
 /-- The right fold with step `x :: u ∨ u` from `[]` relates `xs` to its sublists: keep or drop each head. -/
-theorem foldrDen_sublist {E : Obj} {Te : Core.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
-    {TS : Core.Rel (Obj.El (.prod E (.arr E))) (Obj.El (.arr E))} (hTe : ∀ v, (∃ a, Te a v) ↔ v = [])
+theorem foldrDen_sublist {E : Obj} {Te : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
+    {TS : _root_.Rel (Obj.El (.prod E (.arr E))) (Obj.El (.arr E))} (hTe : ∀ v, (∃ a, Te a v) ↔ v = [])
     (hS : ∀ x u v, TS (x, u) v ↔ v = x :: u ∨ v = u) (xs w : List E.El) : foldrDen Te TS xs w ↔ w.Sublist xs := by
   induction xs generalizing w with
   | nil => rw [foldrDen_empty, hTe]; exact List.sublist_nil.symm
@@ -138,8 +138,8 @@ theorem foldrDen_sublist {E : Obj} {Te : Core.Rel (Obj.El (.arr E)) (Obj.El (.ar
         exact ⟨r, (ih r).2 h2, (hS x r _).2 (Or.inl rfl)⟩
 
 /-- The left fold with step `u ++ [x] ∨ u` from `[]` relates `xs` to its sublists. -/
-theorem foldDen_sublist {E : Obj} {Te : Core.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
-    {TS : Core.Rel (Obj.El (.prod (.arr E) E)) (Obj.El (.arr E))} (hTe : ∀ v, (∃ a, Te a v) ↔ v = [])
+theorem foldDen_sublist {E : Obj} {Te : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
+    {TS : _root_.Rel (Obj.El (.prod (.arr E) E)) (Obj.El (.arr E))} (hTe : ∀ v, (∃ a, Te a v) ↔ v = [])
     (hS : ∀ u x v, TS (u, x) v ↔ v = u ++ [x] ∨ v = u) (xs w : List E.El) : foldDen Te TS xs w ↔ w.Sublist xs := by
   obtain ⟨n, hn⟩ : ∃ n, xs.length = n := ⟨_, rfl⟩
   induction n generalizing xs w with
@@ -183,7 +183,7 @@ theorem Tm.subseqDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   exact Tm.subseqSnoc_iff ρ xs ys
 
 /-- A left fold `loop(T)` whose step is a function `f` of the state and the element is `List.foldl f`. -/
-theorem loopDen_foldl {X Y : Obj} {T : Core.Rel (Obj.El (.prod X Y)) (Obj.El X)} {f : X.El → Y.El → X.El}
+theorem loopDen_foldl {X Y : Obj} {T : _root_.Rel (Obj.El (.prod X Y)) (Obj.El X)} {f : X.El → Y.El → X.El}
     (hT : ∀ s y w, T (s, y) w ↔ w = f s y) (s : X.El) (l : List Y.El) (c : X.El) :
     loopDen T (s, l) c ↔ c = l.foldl f s := by
   rw [loopDen_iff]
@@ -525,7 +525,7 @@ theorem Tm.subseqCata_den {B : Obj} {t' : Tm (.arr B) (.arr B)}
   exact (foldrDen_sublist (filtRanNil ρ _ (Tm.closedNil_iff ρ)) (fun x u v => Tm.subseqStep_iff ρ x u v) xs ys).symm
 
 /-- `Λ(graph f ≫ G) = graph f ≫ Λ(G)`: a map in front of a relation moves out of `Λ`. -/
-theorem lamDen_graph_comp {Y Y' C : Obj} (f : Y'.El → Y.El) (G : Core.Rel Y.El C.El) :
+theorem lamDen_graph_comp {Y Y' C : Obj} (f : Y'.El → Y.El) (G : _root_.Rel Y.El C.El) :
     lamDen (Core.Rel.graph f ≫ G) = Core.Rel.graph f ≫ lamDen G :=
   Core.Rel.ext fun y l => by
     simp only [lamDen_iff, Core.Rel.comp, Core.Rel.graph, exists_eq_left]

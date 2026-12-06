@@ -24,7 +24,7 @@ theorem Tm.Peel.den {A B : Obj} {t u : Tm A B} (h : Tm.Peel t u) (ρ : Val) : t.
 /-- A `Tm.treeMapOf?` hit at `fix F`: under `k` bound to `X` the body is one unfolding `hyloStep` of `T(f) = ⦇m α'⦈`
     (each peeled node means its wrapper, `Tm.Peel.den`; `m` is free of `k`, so `Tm.cataBody_den` applies). -/
 theorem Tm.TreeMapBody.den {k : Nat} {F F' : PF Obj true} {m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')}
-    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody k F F' m b) (ρ : Val) (X : Core.Rel (Obj.fix F).El (Obj.fix F').El) :
+    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody k F F' m b) (ρ : Val) (X : _root_.Rel (Obj.fix F).El (Obj.fix F').El) :
     b.den (ρ.bind k X) =
       hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y w => (Tm.comp m (.alpha F' rfl)).den ρ (F.toEl y) w) X := by
   obtain ⟨hb, ha, hc, hc', hh, hal, hk⟩ := e
@@ -121,7 +121,7 @@ theorem Tm.CataPeel.den {k : Nat} {F : PF Obj true} {B : Obj} {h : Tm (F.app fun
     (`(α° ≫ F(X)) ≫ h`; `h` is free of `k`, so `k` binding `X` does not reach it). -/
 theorem Tm.cataOf?_den {k : Nat} {F : PF Obj true} {B : Obj} {b : Tm (.fix F) B} {h : Tm (F.app fun _ => B) B}
     {hs : h.size < b.size ∧ h.fv.contains k = false ∧ Tm.CataPeel k F h b}
-    (c : Tm.cataOf? k (.fix F) B b = some ⟨F, rfl, h, hs⟩) (ρ : Val) (X : Core.Rel (Obj.fix F).El B.El) :
+    (c : Tm.cataOf? k (.fix F) B b = some ⟨F, rfl, h, hs⟩) (ρ : Val) (X : _root_.Rel (Obj.fix F).El B.El) :
     b.den (ρ.bind k X) = hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => h.den ρ (F.toEl y) b) X := by
   obtain ⟨-, hk, hb⟩ := hs
   rw [hb.den]

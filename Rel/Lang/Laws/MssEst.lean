@@ -72,7 +72,7 @@ macro "atom_mem" : tactic =>
 theorem estUnionSum_den {A : Obj} {T : Tab .one (.atom .i64)} {n : USize} (U : Vals (.atom .i64) n)
     (hn : T.n.toNat = 1) (hb : ∀ i, Bnd (U.row i))
     (ρ : Val) (hz0 : ∀ z, (Tm.val T).den ρ () z → (Tm.uni U).den ρ z z)
-    (Q : Core.Rel (Obj.El A) (Obj.El (.arr (.arr (.atom .i64)))))
+    (Q : _root_.Rel (Obj.El A) (Obj.El (.arr (.arr (.atom .i64)))))
     (hQ : ∀ a xss, Q a xss → ∀ xs ∈ xss, ∃ s : List (Obj.El (.atom .i64)),
       ∀ b, b ∈ xs ↔ ∃ pre, pre <+: s ∧ (Tm.sumTm T (Tm.uni U)).den ρ pre b) :
     Q ≫ EDen memDen ≫ estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ) =
@@ -152,9 +152,9 @@ abbrev Tm.setsSetTm (T : Tab .one (.atom .i64)) (U : Vals (.atom .i64) n) :
 
 /-- `E(X)` read through the members' lists: `{s₁,s₂} {Λ(elems ∋ elems X)} r` iff
     `{s₁,s₂} {elems} [s₁,s₂] {L(elems)} [s₁.1,s₂.1] {E(X)} r`. -/
-theorem lamDen_elems_mem {C : Obj} (X : Core.Rel (Obj.El (.arr B)) (Obj.El C)) :
+theorem lamDen_elems_mem {C : Obj} (X : _root_.Rel (Obj.El (.arr B)) (Obj.El C)) :
     lamDen ((elemsDen ≫ memDen) ≫ (elemsDen ≫ X)) =
-      (elemsDen : Core.Rel (Obj.El (.set (.set B))) _) ≫ graph (List.map Subtype.val) ≫ EDen X := by
+      (elemsDen : _root_.Rel (Obj.El (.set (.set B))) _) ≫ graph (List.map Subtype.val) ≫ EDen X := by
   funext S r
   simp only [EDen, Core.Rel.comp, Core.Rel.graph, elemsDen, lamDen_iff, memDen, exists_eq_left, List.mem_map]
   exact propext (and_congr_right fun _ => forall_congr' fun _ => iff_congr Iff.rfl

@@ -19,10 +19,10 @@ theorem Tm.fmap_den (ρ : Val) {A B : Obj} (R : Tm A B) :
 theorem mapDen_id (A : Obj) : mapDen (𝟙 (Obj.El A)) = 𝟙 (Obj.El (.arr A)) := by
   rw [mapDen_eq_listRelator]; exact listRelator.map_id _
 
-theorem mapDen_recip {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) : (mapDen T)° = mapDen T° := by
+theorem mapDen_recip {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) : (mapDen T)° = mapDen T° := by
   rw [mapDen_eq_listRelator, mapDen_eq_listRelator]; exact (listRelator.map_recip T).symm
 
-theorem mapDen_mono {A B : Obj} {T U : Core.Rel (Obj.El A) (Obj.El B)} (h : T ⊑ U) : mapDen T ⊑ mapDen U := by
+theorem mapDen_mono {A B : Obj} {T U : _root_.Rel (Obj.El A) (Obj.El B)} (h : T ⊑ U) : mapDen T ⊑ mapDen U := by
   rw [mapDen_eq_listRelator, mapDen_eq_listRelator]; exact listRelator.map_mono h
 
 theorem Tm.fmap_id_den {A : Obj} (ρ : Val) :
@@ -47,7 +47,7 @@ theorem Tm.fmap_recip_den {A B : Obj} {R : Tm A B} (ρ : Val) :
   rw [Tm.fmap_den, Tm.fmap_den, Core.Rel.id_comp]; exact mapDen_recip _
 
 
-theorem mapDen_snoc {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (xs : List A.El) (x : A.El) (zs : List B.El) :
+theorem mapDen_snoc {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : List A.El) (x : A.El) (zs : List B.El) :
     mapDen T (xs ++ [x]) zs ↔ ∃ ws y, zs = ws ++ [y] ∧ mapDen T xs ws ∧ T x y := by
   rw [mapDen_iff]
   constructor
@@ -69,8 +69,8 @@ theorem mapDen_snoc {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (xs : List 
       simpa [hl] using hy
 
 /-- Type functor fusion (2.14) on lists: `F(T) ⦇Te,TS⦈ = ⦇Te, ⟨π₁, π₂ T⟩ TS⦈`. -/
-theorem mapDen_foldDen {A B V : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (Te : Core.Rel (Obj.El V) (Obj.El V))
-    (TS : Core.Rel (Obj.El (.prod V B)) (Obj.El V)) :
+theorem mapDen_foldDen {A B V : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (Te : _root_.Rel (Obj.El V) (Obj.El V))
+    (TS : _root_.Rel (Obj.El (.prod V B)) (Obj.El V)) :
     mapDen T ≫ foldDen Te TS = foldDen Te (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _) (Core.Rel.graph Prod.snd ≫ T) ≫ TS) := by
   refine Core.Rel.ext fun xs w => ?_
   induction h : xs.length generalizing xs w with

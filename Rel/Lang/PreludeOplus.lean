@@ -20,7 +20,7 @@ abbrev Tm.oplusDef (k l : Nat) (A B C D : Obj) : Tm (.sum A C) (.sum B D) :=
     The node is stated with its body written out, as the elaborator builds it: a call renumbers its body's parameters
     to fresh variables `k`, `l` per call site, so a body fixed at `prelude.«⊕».body` (variables 4, 5) would not match. -/
 theorem Tm.oplusCall_den {A B C D : Obj} {k l : Nat} (hkl : l ≠ k) {cv : Option Lean.Name} {os : List Obj} (ρ : Val)
-    (R : Tm A B) (S : Core.Rel (Obj.El C) (Obj.El D)) (p : (Obj.sum A C).El) (q : (Obj.sum B D).El) :
+    (R : Tm A B) (S : _root_.Rel (Obj.El C) (Obj.El D)) (p : (Obj.sum A C).El) (q : (Obj.sum B D).El) :
     Tm.argDen ρ (Tm.arg (Tm.call [k, l] `«_⊕_» cv os (Tm.oplusDef k l A B C D)) R) [⟨C, D, S⟩] p q ↔
       (∃ a b, p = Sum.inl a ∧ q = Sum.inl b ∧ R.den ρ a b) ∨ ∃ a b, p = Sum.inr a ∧ q = Sum.inr b ∧ S a b := by
   have h2 : (Val.args [k, l] [⟨_, _, R.den ρ⟩, ⟨_, _, S⟩]) k A B = R.den ρ := Val.bind_apply _ _ _ rfl rfl

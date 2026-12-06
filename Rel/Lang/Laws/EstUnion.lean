@@ -33,13 +33,13 @@ theorem exists_max {α : Type} (q : α → α → Prop) : ∀ xs : List α, xs �
       · exact htr x hx m (sub m hm) c (sub c hc) h (hmax c hc)
 
 /-- `est` read as: a member of `xs` that every other member is `TQ`-below. -/
-theorem estDen_iff' (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (xs : Obj.El (.arr B)) (b : Obj.El B) :
+theorem estDen_iff' (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (xs : Obj.El (.arr B)) (b : Obj.El B) :
     estDen TQ xs b ↔ b ∈ xs ∧ ∀ c ∈ xs, c ≠ b → TQ (b, c) (b, c) :=
   (estDen_iff TQ xs b).trans (and_congr_right fun _ => ⟨fun h c hc hne => Classical.byContradiction fun hq =>
     h ⟨c, hc, hne, hq⟩, fun h ⟨c, hc, hne, hq⟩ => hq (h c hc hne)⟩)
 
 /-- The extreme of the union `ys1` of `xss` is the extreme of the union `ys2` of the members' extremes. -/
-theorem est_union_ext (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) {xss : List (List B.El)}
+theorem est_union_ext (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) {xss : List (List B.El)}
     {ys1 ys2 : List B.El} (hne : ∀ xs ∈ xss, xs ≠ [])
     (hr : ∀ xs ∈ xss, ∀ b ∈ xs, TQ (b, b) (b, b))
     (ht : ∀ xs ∈ xss, ∀ zs ∈ xss, ∀ b ∈ xs, ∀ c ∈ zs, TQ (b, c) (b, c) ∨ TQ (c, b) (c, b))
@@ -72,8 +72,8 @@ theorem est_union_ext (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) 
 /-- **`estUnion`**: after `Q`, whose images are lists `xss` of nonempty lists (the premises `hne`, `hr`, `ht`, `htr`: `TQ`
     reflexive, total and transitive on their elements) with a union list (`hex`), `E(∋) est(TQ)` is
     `E(est(TQ)) est(TQ)`. -/
-theorem estUnion_den (Q : Core.Rel (Obj.El A) (Obj.El (.arr (.arr B))))
-    (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
+theorem estUnion_den (Q : _root_.Rel (Obj.El A) (Obj.El (.arr (.arr B))))
+    (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
     (hne : ∀ a xss, Q a xss → ∀ xs ∈ xss, xs ≠ [])
     (hr : ∀ a xss, Q a xss → ∀ xs ∈ xss, ∀ b ∈ xs, TQ (b, b) (b, b))
     (ht : ∀ a xss, Q a xss → ∀ xs ∈ xss, ∀ zs ∈ xss, ∀ b ∈ xs, ∀ c ∈ zs, TQ (b, c) (b, c) ∨ TQ (c, b) (c, b))

@@ -15,7 +15,7 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 variable {A B : Obj}
 
-theorem EDen_iff (T : Core.Rel (Obj.El A) (Obj.El B)) (xs : Obj.El (.arr A)) (ys : Obj.El (.arr B)) :
+theorem EDen_iff (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : Obj.El (.arr A)) (ys : Obj.El (.arr B)) :
     EDen T xs ys ↔ ys.Pairwise B.lt ∧ ∀ c, c ∈ ys ↔ ∃ x, x ∈ xs ∧ T x c := lamDen_iff _ _ _
 
 /-- A strictly ascending list has no two members of one key. -/
@@ -108,14 +108,14 @@ theorem sort_pw : ∀ l : List B.El, (∀ x ∈ l, ∀ y ∈ l, B.key x = B.key 
     exact ⟨M, hM, fun z => by simp only [hmm, hm, List.mem_cons]⟩
 
 /-- The image of `T` is at most one list at each point. -/
-theorem lamDen_unique (T : Core.Rel (Obj.El A) (Obj.El B)) {a : Obj.El A} {g g' : Obj.El (.arr B)}
+theorem lamDen_unique (T : _root_.Rel (Obj.El A) (Obj.El B)) {a : Obj.El A} {g g' : Obj.El (.arr B)}
     (h : lamDen T a g) (h' : lamDen T a g') : g = g' := by
   obtain ⟨p, m⟩ := (lamDen_iff T a g).1 h
   obtain ⟨p', m'⟩ := (lamDen_iff T a g').1 h'
   exact pw_eq p p' fun c => (m c).trans (m' c).symm
 
 /-- A list of images, one for each point of `l` and none else. -/
-theorem images (T : Core.Rel (Obj.El A) (Obj.El B)) (h : ∀ a, ∃ ys, lamDen T a ys) :
+theorem images (T : _root_.Rel (Obj.El A) (Obj.El B)) (h : ∀ a, ∃ ys, lamDen T a ys) :
     ∀ l : List (Obj.El A), ∃ gs : List (Obj.El (.arr B)), (∀ g ∈ gs, ∃ x ∈ l, lamDen T x g) ∧
       ∀ x ∈ l, ∃ g ∈ gs, lamDen T x g
   | [] => ⟨[], by simp, by simp⟩
@@ -134,7 +134,7 @@ theorem images (T : Core.Rel (Obj.El A) (Obj.El B)) (h : ∀ a, ∃ ys, lamDen T
 
 /-- **`Eunion`**: `E(T) = E((𝟙÷∋)E(T)) E(∋)` — `(𝟙÷∋)E(T)` is `Λ(T)` (`lamDen T`), the premise says every image of `T`
     is a strictly ascending list. -/
-theorem EDen_union (T : Core.Rel (Obj.El A) (Obj.El B)) (h : ∀ a, ∃ ys, lamDen T a ys) :
+theorem EDen_union (T : _root_.Rel (Obj.El A) (Obj.El B)) (h : ∀ a, ∃ ys, lamDen T a ys) :
     EDen T = EDen (lamDen T) ≫ EDen memDen := by
   funext xs ws
   refine propext ⟨fun hw => ?_, fun ⟨L, h1, h2⟩ => ?_⟩
@@ -175,7 +175,7 @@ theorem Tm.Eunion_den {R : Tm A B} (ρ : Val)
   EDen_union (R.den ρ) (Tm.entire_of_dom h)
 
 /-- An image inside a list `l`, with no two members of one key but equal ones, has a strictly ascending list. -/
-theorem lamDen_total (T : Core.Rel (Obj.El A) (Obj.El B)) (a : A.El) (l : List B.El) (hl : ∀ b, T a b → b ∈ l)
+theorem lamDen_total (T : _root_.Rel (Obj.El A) (Obj.El B)) (a : A.El) (l : List B.El) (hl : ∀ b, T a b → b ∈ l)
     (hk : ∀ b c, T a b → T a c → B.key b = B.key c → b = c) : ∃ ys, lamDen T a ys := by
   classical
   obtain ⟨L, hL, hm⟩ := sort_pw (B := B) (l.filter fun b => decide (T a b)) fun x hx y hy e => by

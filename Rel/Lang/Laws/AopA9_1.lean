@@ -14,8 +14,8 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 /-- Proposition 9.2 (B&dM p.222): a cost `cost` that is a map, an algebra `h` with `h cost = F(cost) k`, and `k`
     monotonic on `S`: `h` is monotonic on `cost S cost°`. Pointwise on the list: pick the costs `cs` of `xs`, the
     costs `ds` of `ys` from `h ys a ↦ e`, relate them by `S`, and take `k`'s answer back to `h` through `cost`. -/
-theorem presOfCost_core {A C : Obj} {h : Core.Rel (List A.El) A.El} {cost : Core.Rel A.El C.El}
-    {k : Core.Rel (List C.El) C.El} {S : Core.Rel C.El C.El}
+theorem presOfCost_core {A C : Obj} {h : _root_.Rel (List A.El) A.El} {cost : _root_.Rel A.El C.El}
+    {k : _root_.Rel (List C.El) C.El} {S : _root_.Rel C.El C.El}
     (he : ∀ a, ∃ c, cost a c) (hs : ∀ a c c', cost a c → cost a c' → c = c')
     (hch : h ≫ cost = mapDen cost ≫ k) (hk : mapDen S ≫ k ⊑ k ≫ S) :
     mapDen ((cost ≫ S) ≫ cost°) ≫ h ⊑ h ≫ ((cost ≫ S) ≫ cost°) := by
@@ -55,12 +55,12 @@ theorem Tm.presOfCost_den {A C : Obj} {h : Tm (.arr A) A} {cost : Tm A C} {k : T
 /-- Proposition 9.3 (B&dM p.223), monotonicity in context: `Hc = H°` is simple, `cost` bundled with it is `⟨cost,Hc⟩`,
     and `k` monotonic on `S×𝟙`. Related elements of `xs, ys` share one `Hc`-image `b`, so the bundles of `ys` are those
     of `xs` with the cost moved by `S`. -/
-theorem presInContext_core {A B C : Obj} {h : Core.Rel (List A.El) A.El} {cost : Core.Rel A.El C.El}
-    {Hc : Core.Rel A.El B.El} {k : Core.Rel (List (Obj.El (.prod C B))) C.El} {S : Core.Rel C.El C.El}
+theorem presInContext_core {A B C : Obj} {h : _root_.Rel (List A.El) A.El} {cost : _root_.Rel A.El C.El}
+    {Hc : _root_.Rel A.El B.El} {k : _root_.Rel (List (Obj.El (.prod C B))) C.El} {S : _root_.Rel C.El C.El}
     (he : ∀ a, ∃ c, cost a c) (hs : ∀ a c c', cost a c → cost a c' → c = c')
     (hH : ∀ a b b', Hc a b → Hc a b' → b = b')
     (hch : h ≫ cost = mapDen (Core.Rel.rpair cost Hc) ≫ k)
-    (hk : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd) : Core.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) ≫ k ⊑ k ≫ S) :
+    (hk : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd) : _root_.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) ≫ k ⊑ k ≫ S) :
     mapDen (((cost ≫ S) ≫ cost°) ∩ (Hc ≫ Hc°)) ≫ h ⊑ h ≫ ((cost ≫ S) ≫ cost°) := by
   classical
   refine Core.Rel.le_iff.2 fun xs a ⟨ys, hR, hya⟩ => ?_
@@ -77,7 +77,7 @@ theorem presInContext_core {A B C : Obj} {h : Core.Rel (List A.El) A.El} {cost :
     List.ofFn fun i : Fin xs.length => (Classical.choose (he xs[i]), Classical.choose (hb i.1 i.2))
   have hcs : mapDen (Core.Rel.rpair cost Hc) xs cs := (mapDen_iff _ _ _).2 ⟨by simp [cs], fun t h1 h2 =>
     ⟨by simpa [cs] using Classical.choose_spec (he xs[t]), by simpa [cs] using Classical.choose_spec (hb t h1)⟩⟩
-  have hSd : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd) : Core.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) cs ps :=
+  have hSd : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd) : _root_.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) cs ps :=
     (mapDen_iff _ _ _).2 ⟨by simp [cs]; omega, fun t h1 h2 => by
       obtain ⟨⟨d, ⟨c, hc, hSc⟩, hd⟩, b, hb1, hb2⟩ := hR t (by simpa [cs] using h1) (by omega)
       have e1 : cs[t].1 = c := hs _ _ _ (by simpa [cs] using Classical.choose_spec (he xs[t])) hc

@@ -131,7 +131,7 @@ theorem Tm.foldIDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     apply propext
     simp [Core.Rel.id, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Core.Rel.rpair, Core.Rel.top, hU0, hU1]
     rintro rfl; rfl
-  have key : ∀ {E V : Obj} (Te Te' : Core.Rel V.El V.El) (TS : Core.Rel (Obj.prod V E).El V.El),
+  have key : ∀ {E V : Obj} (Te Te' : _root_.Rel V.El V.El) (TS : _root_.Rel (Obj.prod V E).El V.El),
       (∀ v, (∃ a, Te a v) ↔ ∃ a, Te' a v) → foldDen Te TS = foldDen Te' TS := fun Te Te' TS h => by
     funext xs w; apply propext; rw [foldDen_start, foldDen_start]; simp only [h]
   simp only [Tm.foldIDef, Tm.den, Tm.argDen, hran, hRU, cast_eq, Core.Rel.comp_id, Core.Rel.id_comp, Core.Rel.comp_assoc]

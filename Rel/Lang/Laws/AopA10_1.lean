@@ -30,8 +30,8 @@ theorem estP_iff {B : Obj} (Q : Tm B B) (ρ : Val) (xs : List B.El) (c : B.El) :
 
 /-- Theorem 10.1 (i), B&dM p.245: the greedy body at `M = Λ(H) est(R)` returns only what `H` returns. `est(Q) ⊑ ∋` and
     `est(R) ⊑ ∋` pick members, `Λ(T°) ∋ ⊑ T°` and `Λ(H) ∋ ⊑ H`, and `T° F(H) h ⊑ H`. -/
-theorem greedyDpLower_core {A B : Obj} (T : Core.Rel (Obj.El (.arr A)) (Obj.El A)) (h : Core.Rel (Obj.El (.arr B)) (Obj.El B))
-    (H : Core.Rel (Obj.El A) (Obj.El B)) (E : Core.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : Core.Rel (Obj.El (.arr B)) (Obj.El B))
+theorem greedyDpLower_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El A)) (h : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
+    (H : _root_.Rel (Obj.El A) (Obj.El B)) (E : _root_.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (hE : ∀ xs c, E xs c → c ∈ xs) (hER : ∀ xs c, ER xs c → c ∈ xs)
     (hH : ((T° ≫ mapDen H) ≫ h) ⊑ H) :
     ((((lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ⊑ H := by
@@ -46,9 +46,9 @@ theorem greedyDpLower_core {A B : Obj} (T : Core.Rel (Obj.El (.arr A)) (Obj.El A
     `l` is a candidate of `Λ(T°)`, and the extreme `l0` is `Qb`-before it. `Qb F(H) h ⊑ F(H) h Rb` moves `l0` to `ls0`
     with `h ls0 b''`, `Rb b'' b'`; `M = Λ(H) est(R)` gives `Rb m_i ls0_i` pointwise, so `F(Rb) ms ls0`, `h` monotone on
     `Rb` and simple gives `h ms y` with `Rb y b''`, and `Rb` transitive finishes. -/
-theorem greedyDpUpper_core {A B : Obj} (T : Core.Rel (Obj.El (.arr A)) (Obj.El A)) (h : Core.Rel (Obj.El (.arr B)) (Obj.El B))
-    (H : Core.Rel (Obj.El A) (Obj.El B)) (Q : Core.Rel (Obj.El (.arr A)) (Obj.El (.arr A))) (R : Core.Rel (Obj.El B) (Obj.El B))
-    (E : Core.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : Core.Rel (Obj.El (.arr B)) (Obj.El B))
+theorem greedyDpUpper_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El A)) (h : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
+    (H : _root_.Rel (Obj.El A) (Obj.El B)) (Q : _root_.Rel (Obj.El (.arr A)) (Obj.El (.arr A))) (R : _root_.Rel (Obj.El B) (Obj.El B))
+    (E : _root_.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (hE : ∀ xs c, E xs c → c ∈ xs ∧ ∀ a ∈ xs, c = a ∨ Q c a)
     (hER : ∀ xs c, ER xs c → c ∈ xs ∧ ∀ a ∈ xs, c = a ∨ R c a)
     (hfix : H ⊑ ((T° ≫ mapDen H) ≫ h))
@@ -157,14 +157,14 @@ theorem exists_map_inr {X Y : Type} (S : List (X ⊕ Y)) (h : ∀ s ∈ S, ∃ y
     at `a` holds only left summands (or only right ones), so the extreme under `Q₁ + Q₂` is the extreme of `Λ(V₁°)` (or
     `Λ(V₂°)`) under `Q₁`, and `ran(V₁)` (`ran(V₂)`) tells which side `a` is on. -/
 theorem greedyDisjoint_core {A B C D : Obj}
-    (V1 : Core.Rel (Obj.El A) (Obj.El C)) (V2 : Core.Rel (Obj.El B) (Obj.El C))
-    (U1 : Core.Rel (Obj.El A) (Obj.El D)) (U2 : Core.Rel (Obj.El B) (Obj.El D))
-    (Q1 : Core.Rel (Obj.El A) (Obj.El A)) (Q2 : Core.Rel (Obj.El B) (Obj.El B))
-    (JV : Core.Rel (Obj.El C) (Obj.El (.sum A B))) (JU : Core.Rel (Obj.El (.sum A B)) (Obj.El D))
-    (Qs : Core.Rel (Obj.El (.sum A B)) (Obj.El (.sum A B)))
-    (E : Core.Rel (Obj.El (.arr (.sum A B))) (Obj.El (.sum A B)))
-    (E1 : Core.Rel (Obj.El (.arr A)) (Obj.El A)) (E2 : Core.Rel (Obj.El (.arr B)) (Obj.El B))
-    (R1 : Core.Rel (Obj.El C) (Obj.El C)) (R2 : Core.Rel (Obj.El C) (Obj.El C))
+    (V1 : _root_.Rel (Obj.El A) (Obj.El C)) (V2 : _root_.Rel (Obj.El B) (Obj.El C))
+    (U1 : _root_.Rel (Obj.El A) (Obj.El D)) (U2 : _root_.Rel (Obj.El B) (Obj.El D))
+    (Q1 : _root_.Rel (Obj.El A) (Obj.El A)) (Q2 : _root_.Rel (Obj.El B) (Obj.El B))
+    (JV : _root_.Rel (Obj.El C) (Obj.El (.sum A B))) (JU : _root_.Rel (Obj.El (.sum A B)) (Obj.El D))
+    (Qs : _root_.Rel (Obj.El (.sum A B)) (Obj.El (.sum A B)))
+    (E : _root_.Rel (Obj.El (.arr (.sum A B))) (Obj.El (.sum A B)))
+    (E1 : _root_.Rel (Obj.El (.arr A)) (Obj.El A)) (E2 : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
+    (R1 : _root_.Rel (Obj.El C) (Obj.El C)) (R2 : _root_.Rel (Obj.El C) (Obj.El C))
     (hJV : ∀ a t, JV a t ↔ (∃ x, V1 x a ∧ t = Sum.inl x) ∨ (∃ y, V2 y a ∧ t = Sum.inr y))
     (hJU : ∀ t z, JU t z ↔ (∃ x, t = Sum.inl x ∧ U1 x z) ∨ (∃ y, t = Sum.inr y ∧ U2 y z))
     (hQs : ∀ s t, Qs s t ↔ (∃ x y, s = Sum.inl x ∧ t = Sum.inl y ∧ Q1 x y) ∨ (∃ x y, s = Sum.inr x ∧ t = Sum.inr y ∧ Q2 x y))

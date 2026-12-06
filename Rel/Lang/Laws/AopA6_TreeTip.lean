@@ -12,7 +12,7 @@ open scoped Rel.Core.Rel
 
 /-- Two relations between `G(A)` and `G(B)` are equal when they agree on every `toEl x`, `toEl y` (`PF.toEl_surj`). -/
 theorem PF.rel_ext {b : Bool} (F : PF Obj b) {A B : Obj}
-    {P Q : Core.Rel (Obj.El (F.app fun _ => A)) (Obj.El (F.app fun _ => B))}
+    {P Q : _root_.Rel (Obj.El (F.app fun _ => A)) (Obj.El (F.app fun _ => B))}
     (h : ∀ x y, P (F.toEl x) (F.toEl y) ↔ Q (F.toEl x) (F.toEl y)) : P = Q := by
   funext u v
   obtain ⟨x, rfl⟩ := F.toEl_surj u

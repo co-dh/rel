@@ -23,7 +23,7 @@ def Tm.takewhileStep {B : Obj} (P : Tm B B) : Tm (.prod B (.arr B)) (.arr B) :=
 /-- `takewhile(P)` at `[B] ⟶ [B]`: the right fold from `nil` of `Tm.takewhileStep`. -/
 def Tm.takewhileDef {B : Obj} (P : Tm B B) : Tm (.arr B) (.arr B) := .foldr .nil (Tm.takewhileStep P)
 
-theorem Prim.den_takewhile {B : Obj} (T : Core.Rel (Obj.El B) (Obj.El B)) :
+theorem Prim.den_takewhile {B : Obj} (T : _root_.Rel (Obj.El B) (Obj.El B)) :
     Prim.den (rowOf "takewhile") (.arr B) (.arr B) [⟨B, B, T⟩] =
       fun xs ys => ys = xs.takeWhile fun x => decide (∃ y, T x y) := by
   have hs : (rowOf "takewhile").sig =

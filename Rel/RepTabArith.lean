@@ -482,7 +482,7 @@ theorem stepColsAt_spec {t : QAtomicType} {k : UInt8} {n : USize} {x y w : Arr t
                                exact ⟨h2, fun v => (hv v).trans (Lang.fstepDen_iff _ k (x.get i, y.get i) v).symm⟩)
 
 /-- `arithDen t k TU` pointwise: both operands in `dom TU`, then `stepAt t k ≫ TU`. -/
-theorem Lang.arithDen_iff (t : QAtomicType) (k : UInt8) (TU : Core.Rel (Obj.atom t).El (Obj.atom t).El)
+theorem Lang.arithDen_iff (t : QAtomicType) (k : UInt8) (TU : _root_.Rel (Obj.atom t).El (Obj.atom t).El)
     (p : (Obj.atom t).El × (Obj.atom t).El) (w : (Obj.atom t).El) :
     Lang.arithDen t k TU p w ↔ (∃ c, TU p.1 c) ∧ (∃ c, TU p.2 c) ∧ ∃ v, Lang.stepAt t k p v ∧ TU v w := by
   simp only [Lang.arithDen, Core.Rel.comp, Core.Rel.inter, Core.Rel.recip, Core.Rel.id, Core.Rel.graph]

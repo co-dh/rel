@@ -66,7 +66,7 @@ theorem Tm.allDef_ldiv_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (U :
 /-! ## T1′–T4′: the Core adjunction laws on the prelude `pullDef`, `anyDef` -/
 
 /-- A `∀ x y, … → x = y` hypothesis is `⊑ 𝟙`. -/
-theorem le_id_of_corefl {A : Obj} {R : Core.Rel A.El A.El} (h : ∀ x y, R x y → x = y) : R ⊑ 𝟙 A.El :=
+theorem le_id_of_corefl {A : Obj} {R : _root_.Rel A.El A.El} (h : ∀ x y, R x y → x = y) : R ⊑ 𝟙 A.El :=
   Core.Rel.le_iff.2 fun a b hab => h a b hab
 
 /-- T1′ `f* ⊣ ∀_f`: `pull(f, X) ⊑ P ↔ X ⊑ ∀_f(P)` for coreflexives `X`, `P`. -/

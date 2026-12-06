@@ -69,7 +69,7 @@ def PF.alpha (F : PF Obj true) (x : F.El (Obj.fix F).El) : (Obj.fix F).El :=
     simpa using e⟩
 
 /-- `⟦α⟧`: `F(fix F)` is `F.El (fix F).El` read through `PF.toEl`. -/
-def PF.alphaDen (F : PF Obj true) : Core.Rel (Obj.El (F.app fun _ => .fix F)) (Obj.El (.fix F)) :=
+def PF.alphaDen (F : PF Obj true) : _root_.Rel (Obj.El (F.app fun _ => .fix F)) (Obj.El (.fix F)) :=
   Core.Rel.comp (Core.Rel.recip (Core.Rel.graph F.toEl)) (Core.Rel.graph F.alpha)
 
 end Rel.Lang

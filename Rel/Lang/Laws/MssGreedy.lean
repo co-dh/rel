@@ -79,7 +79,7 @@ abbrev Tm.mssEst {n : USize} (U : Vals (.atom .i64) n) : Tm (.arr (.atom .i64)) 
   Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl (Tm.mssR U))))
 
 /-- The fold value of a list is the seed plus the sum of one of its prefixes. -/
-theorem foldr_prefix {TU Te : Core.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a)
+theorem foldr_prefix {TU Te : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64))} (hU : ∀ a b, TU a b → a = b ∧ Bnd a)
     {z : Int64} (hz : ∀ u, (∃ a, Te a u) ↔ u = z) :
     ∀ (xs : List Int64) (u : Int64), foldrDen (E := .atom .i64) (V := .atom .i64) Te
       (fun p w => w = z ∨ arithDen .i64 Ew.add TU p w) xs u → ∃ k, u.toInt = z.toInt + ysum (xs.take k)

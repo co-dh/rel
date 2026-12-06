@@ -71,7 +71,7 @@ theorem Tm.corCall_den {A B : Obj} (ρ : Val) (X : Tm A B) (p q) :
 theorem Tm.corDef_den (ph : List QAtomicType) (σ : List Obj)
     {t' : Tm (((Obj.atom .general).prod (Obj.atom .u1)).inst ph σ) (((Obj.atom .general).prod (Obj.atom .u1)).inst ph σ)}
     (ht : Rel.Programs.prelude.cor.body.instObj ph σ = .ok t')
-    (S : Core.Rel (Obj.El ((Obj.atom .general).inst ph σ)) (Obj.El ((Obj.atom .u1).inst ph σ))) (p q) :
+    (S : _root_.Rel (Obj.El ((Obj.atom .general).inst ph σ)) (Obj.El ((Obj.atom .u1).inst ph σ))) (p q) :
     t'.den (Val.args [2] [⟨_, _, S⟩]) p q ↔ p = q ∧ S p.1 p.2 := by
   obtain rfl : Tm.corDef (Tm.var 2) = t' := Except.ok.inj ht
   have hv : (Val.args [2] [⟨_, _, S⟩]) 2 ((Obj.atom .general).inst ph σ) ((Obj.atom .u1).inst ph σ) = S :=
@@ -80,7 +80,7 @@ theorem Tm.corDef_den (ph : List QAtomicType) (σ : List Obj)
 
 /-- `R/S` with the universes `𝟙` (an object variable's), `S` the converse of a membership `𝟙 ∋`: every element
     of the array is `R`-related to the left side; the universes' disjunct always holds. -/
-theorem rdivDen_mem_iff {A C : Obj} (T : Core.Rel (Obj.El A) (Obj.El C)) (a : Obj.El A) (xs : Obj.El (.arr C)) :
+theorem rdivDen_mem_iff {A C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El C)) (a : Obj.El A) (xs : Obj.El (.arr C)) :
     rdivDen T (Core.Rel.comp (Core.Rel.id _) memDen) (Core.Rel.id _) (Core.Rel.id _) a xs ↔ ∀ c ∈ xs, T a c := by
   rw [rdivDen_iff]
   simp only [Core.Rel.comp, Core.Rel.id, memDen]

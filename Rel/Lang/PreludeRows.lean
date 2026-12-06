@@ -53,7 +53,7 @@ theorem Prim.den_alphaNonEmptyConv {B : Obj} :
   simp only [List.map_nil, ho]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- A left fold whose step relation is the function `f` is `List.foldl f`. -/
-theorem foldDen_foldl {E V : Obj} {TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)} {f : V.El → E.El → V.El}
+theorem foldDen_foldl {E V : Obj} {TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)} {f : V.El → E.El → V.El}
     (hS : ∀ a x w, TS (a, x) w ↔ w = f a x) :
     ∀ (xs : List E.El) (v w : V.El), foldDen (fun _ b => b = v) TS xs w ↔ w = xs.foldl f v
   | [], v, w => foldDen_nil TS v w
@@ -66,7 +66,7 @@ theorem foldDen_foldl {E V : Obj} {TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)
 
 /-- A right fold whose step relation is the function `f` on the values satisfying the invariant `I` (kept by `f`,
     true of the seed) is `List.foldr f`. -/
-theorem foldrDen_foldr {E V : Obj} {TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V)} {f : E.El → V.El → V.El}
+theorem foldrDen_foldr {E V : Obj} {TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)} {f : E.El → V.El → V.El}
     {I : V.El → Prop} (hS : ∀ x a, I a → ∀ w, TS (x, a) w ↔ w = f x a) (hI : ∀ x a, I a → I (f x a)) :
     ∀ (xs : List E.El) (v : V.El), I v → ∀ w, foldrDen (fun _ b => b = v) TS xs w ↔ w = xs.foldr f v := by
   suffices ∀ n (xs : List E.El), xs.length = n → ∀ v, I v → ∀ w,
@@ -135,7 +135,7 @@ theorem Prim.den_cat {B : Obj} :
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `F(T)` at `[A] ⟶ [B]`: `mapDen`. -/
-theorem Prim.den_mapRow {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :
+theorem Prim.den_mapRow {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     Prim.den mapRow (.arr A) (.arr B) [⟨A, B, T⟩] = mapDen T := by
   have ho : ∀ ps, mapRow.objs (.arr A) (.arr B) ps = some [A, B] := by
     simp [Prim.objs, Option.orElse, mapRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,

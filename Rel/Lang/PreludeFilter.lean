@@ -22,7 +22,7 @@ def Tm.filterStep {B : Obj} (P : Tm B B) : Tm (.prod (.arr B) B) (.arr B) :=
 /-- `filter(P)` at `[B] ⟶ [B]`: the left fold from `nil` of `Tm.filterStep`. -/
 def Tm.filterDef {B : Obj} (P : Tm B B) : Tm (.arr B) (.arr B) := .fold .nil (Tm.filterStep P)
 
-theorem Prim.den_filter {B : Obj} (T : Core.Rel (Obj.El B) (Obj.El B)) :
+theorem Prim.den_filter {B : Obj} (T : _root_.Rel (Obj.El B) (Obj.El B)) :
     Prim.den (rowOf "filter") (.arr B) (.arr B) [⟨B, B, T⟩] =
       fun xs ys => ys = xs.filter fun x => decide (∃ y, T x y) := by
   have hs : (rowOf "filter").sig =

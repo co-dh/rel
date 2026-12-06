@@ -20,12 +20,12 @@ theorem snocInd {α : Type} {P : List α → Prop} (nil : P []) (snoc : ∀ L x,
   | cons x l ih => simpa using snoc _ x ih
 
 /-- (6.2) on the core: `foldDen` is the least fixed point of `foldStep`, so it is below every prefixed point. -/
-theorem foldDen_le_of_prefixed {E V : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)}
-    {X : Core.Rel (Obj.El (.arr E)) (Obj.El V)} (h : foldStep Te TS X ⊑ X) : foldDen Te TS ⊑ X := mu_le h
+theorem foldDen_le_of_prefixed {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
+    {X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)} (h : foldStep Te TS X ⊑ X) : foldDen Te TS ⊑ X := mu_le h
 
 /-- (6.3) on the core: a postfixed point `X ⊑ foldStep X` is below `foldDen`, by induction on the array. -/
-theorem le_foldDen_of_postfixed {E V : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)}
-    {X : Core.Rel (Obj.El (.arr E)) (Obj.El V)} (hX : X ⊑ foldStep Te TS X) : X ⊑ foldDen Te TS := by
+theorem le_foldDen_of_postfixed {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
+    {X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)} (hX : X ⊑ foldStep Te TS X) : X ⊑ foldDen Te TS := by
   refine Core.Rel.le_iff.2 fun xs w h => ?_
   induction xs using snocInd generalizing w with
   | nil =>
@@ -48,8 +48,8 @@ theorem le_foldDen_of_postfixed {E V : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)
 
 /-- (6.4)'s prefix-point condition on the core: `⦇R⦈ S` is a prefix point of `T`'s body when `F(S) T ⊑ R S`, here
     seed `Te' ⊑ Te S` and step `(S×𝟙) G ⊑ F S`. -/
-theorem foldDen_comp_prefixed {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {F : Core.Rel (Obj.El (.prod V E)) (Obj.El V)}
-    {Te' : Core.Rel (Obj.El W) (Obj.El W)} {G : Core.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : Core.Rel (Obj.El V) (Obj.El W)}
+theorem foldDen_comp_prefixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {F : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
+    {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ w, (∃ a, Te' a w) → ∃ v, (∃ a, Te a v) ∧ S v w)
     (hS : ∀ v u x w, S v u → G (u, x) w → ∃ v', F (v, x) v' ∧ S v' w) :
     foldStep Te' G (foldDen Te F ≫ S) ⊑ foldDen Te F ≫ S := by
@@ -66,8 +66,8 @@ theorem foldDen_comp_prefixed {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)
     exact ⟨v', (foldDen_snoc Te F ys y v').2 ⟨v, hv, hF⟩, hS'⟩
 
 /-- (6.5)'s postfix-point condition on the core: `⦇R⦈ S` is a postfix point of `T`'s body when `R S ⊑ F(S) T`. -/
-theorem foldDen_comp_postfixed {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {F : Core.Rel (Obj.El (.prod V E)) (Obj.El V)}
-    {Te' : Core.Rel (Obj.El W) (Obj.El W)} {G : Core.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : Core.Rel (Obj.El V) (Obj.El W)}
+theorem foldDen_comp_postfixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {F : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
+    {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ v w, (∃ a, Te a v) → S v w → ∃ a, Te' a w)
     (hS : ∀ v x v' w, F (v, x) v' → S v' w → ∃ u, S v u ∧ G (u, x) w) :
     foldDen Te F ≫ S ⊑ foldStep Te' G (foldDen Te F ≫ S) := by
@@ -84,15 +84,15 @@ theorem foldDen_comp_postfixed {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V
     exact Or.inr ⟨(L, x), rfl, (u, x), ⟨⟨v0, hv0, hSu⟩, rfl⟩, hG⟩
 
 /-- (6.4) on the core: fusion `⦇T⦈ ⊑ ⦇R⦈ S`, (6.2) at the prefixed point `⦇R⦈ S`. -/
-theorem foldDen_le_comp {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {F : Core.Rel (Obj.El (.prod V E)) (Obj.El V)}
-    {Te' : Core.Rel (Obj.El W) (Obj.El W)} {G : Core.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : Core.Rel (Obj.El V) (Obj.El W)}
+theorem foldDen_le_comp {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {F : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
+    {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ w, (∃ a, Te' a w) → ∃ v, (∃ a, Te a v) ∧ S v w)
     (hS : ∀ v u x w, S v u → G (u, x) w → ∃ v', F (v, x) v' ∧ S v' w) : foldDen Te' G ⊑ foldDen Te F ≫ S :=
   foldDen_le_of_prefixed (foldDen_comp_prefixed he hS)
 
 /-- (6.5) on the core: `⦇R⦈ S ⊑ ⦇T⦈`, (6.3) at the postfixed point `⦇R⦈ S`. -/
-theorem comp_le_foldDen {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {F : Core.Rel (Obj.El (.prod V E)) (Obj.El V)}
-    {Te' : Core.Rel (Obj.El W) (Obj.El W)} {G : Core.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : Core.Rel (Obj.El V) (Obj.El W)}
+theorem comp_le_foldDen {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {F : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
+    {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ v w, (∃ a, Te a v) → S v w → ∃ a, Te' a w)
     (hS : ∀ v x v' w, F (v, x) v' → S v' w → ∃ u, S v u ∧ G (u, x) w) : foldDen Te F ≫ S ⊑ foldDen Te' G :=
   le_foldDen_of_postfixed (foldDen_comp_postfixed he hS)

@@ -20,7 +20,7 @@ value is the image under `H` of the node's shape row `i` with its `X` places fil
 theorem Tab.cataFnStep_rep {F : PF Obj true} {n m : USize} {B : Obj} {lo up : Arr .i64 n} {d : Arr .i64 m}
     {S : PF.Cols false F m} {L : Levels}
     {h : Tab (.atom .i64) (F.app fun _ => B) → Except String (Tab (.atom .i64) B)}
-    {H : Core.Rel (F.app fun _ => B).El B.El}
+    {H : _root_.Rel (F.app fun _ => B).El B.El}
     {M : Prop} (hh : ∀ R T, R.WF → h R = .ok T → T.WF ∧ (M → ∀ k w, T.Holds k w ↔ ∃ r, R.Holds k r ∧ H r w))
     {l : Nat} {a c a' : USize} (hb : L.bounds l = .ok (a, c, a'))
     (haT : a.toNat + c.toNat ≤ L.T.toNat) (hc : c.toNat < 2 ^ 63) (hn : hasNul L.row = false)
@@ -107,7 +107,7 @@ theorem Tab.cataFnStep_rep {F : PF Obj true} {n m : USize} {B : Obj} {lo up : Ar
 `j` in order, whose value is the one `w` the level rounds `cataRel (levelStepDen S L H)` relate the sorted node
 `start l + j` to, under `M` (`Tab.cataFnStep_rep`). Past the last level (`l = L.nlev`) it is the empty table. -/
 def FnLevel {F : PF Obj true} {m : USize} {B : Obj} (S : PF.Cols false F m) (L : Levels)
-    (H : Core.Rel (F.app fun _ => B).El B.El) (M : Prop) (l : Nat) (V : Tab (.atom .i64) B) : Prop :=
+    (H : _root_.Rel (F.app fun _ => B).El B.El) (M : Prop) (l : Nat) (V : Tab (.atom .i64) B) : Prop :=
   V.WF ∧ V.n.toNat = L.start (l + 1) - L.start l ∧ (∀ j : Fin V.n.toNat, ValsB.row V.key j = keyN j.1) ∧
     (M → ∀ (j : Fin V.n.toNat) w, ValsB.row V.val j = w ↔
       cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) (keyN (L.start l + j.1)) w)
@@ -120,7 +120,7 @@ over a whole level, which the caller checks once. -/
 theorem Tab.cataFnRounds_levels {F : PF Obj true} {n m : USize} {B : Obj} {lo up : Arr .i64 n} {d : Arr .i64 m}
     {S : PF.Cols false F m} {L : Levels}
     {h : Tab (.atom .i64) (F.app fun _ => B) → Except String (Tab (.atom .i64) B)}
-    {H : Core.Rel (F.app fun _ => B).El B.El} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+    {H : _root_.Rel (F.app fun _ => B).El B.El} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
     {M : Prop} (hh : ∀ R T, R.WF → h R = .ok T → T.WF ∧ (M → ∀ k w, T.Holds k w ↔ ∃ r, R.Holds k r ∧ H r w))
     (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
     (hxs : xs = cellForest F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)

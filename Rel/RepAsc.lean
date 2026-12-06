@@ -73,8 +73,8 @@ namespace Lang.GenK
 
 /-- A row whose table is made from its relation's whole table (`ofRel`) represents `Y` when `f` makes a table of
 meaning `Y` from one of meaning `X`. -/
-theorem ofRel_sound {A B C D : Obj} {R : Rel A B} {X : Core.Rel A.El B.El}
-    {f : Tab A B → Except String (Tab C D)} {Y : Core.Rel C.El D.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf)
+theorem ofRel_sound {A B C D : Obj} {R : Rel A B} {X : _root_.Rel A.El B.El}
+    {f : Tab A B → Except String (Tab C D)} {Y : _root_.Rel C.El D.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf)
     (hf : ∀ r t, f r = .ok t → r.WF → rep r = X → rep t = Y) : ∀ K, K.WF → (GenK.ofRel A B C D R f).Reps K Y :=
   lift1_sound (fun _ _ => Known.wf_empty) hR wR fun _ r t ht wr hr => by
     rw [hf r t ht wr (agrees_empty hr).symm]; exact fun _ _ _ _ _ => Iff.rfl

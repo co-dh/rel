@@ -106,8 +106,8 @@ theorem Tm.toScanAt_den {T : Tab .one (.atom .i64)} {n : USize} (U : Vals (.atom
 
 /-- A fold read through a map `f` of its carrier (`foldrDen_fusion` both ways): when `f` takes seeds and steps of the first
     fold to those of the second and each seed and step of the second has an `f`-preimage, `fold(e', S') f = fold(e, S)`. -/
-theorem foldrDen_graph {E V W : Obj} {Te : Core.Rel (Obj.El V) (Obj.El V)} {TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V)}
-    {Te' : Core.Rel (Obj.El W) (Obj.El W)} {TS' : Core.Rel (Obj.El (.prod E W)) (Obj.El W)} (f : W.El → V.El)
+theorem foldrDen_graph {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)}
+    {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {TS' : _root_.Rel (Obj.El (.prod E W)) (Obj.El W)} (f : W.El → V.El)
     (he1 : ∀ w, (∃ a, Te' a w) → ∃ a, Te a (f w)) (he2 : ∀ v, (∃ a, Te a v) → ∃ w, (∃ a, Te' a w) ∧ v = f w)
     (hS1 : ∀ x w w', TS' (x, w) w' → TS (x, f w) (f w'))
     (hS2 : ∀ x w v, TS (x, f w) v → ∃ w', TS' (x, w) w' ∧ v = f w') :
@@ -189,7 +189,7 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
   refine congrArg (_ ≫ ·) (congrArg (· ≫ _) ?_)
   generalize Tm.mssOP T U = OP
   generalize Tm.val T = Z
-  have hfo : (Tm.outr.den ρ : Core.Rel (Obj.El (.prod (.atom .i64) (.set (.atom .i64)))) _) ≫
+  have hfo : (Tm.outr.den ρ : _root_.Rel (Obj.El (.prod (.atom .i64) (.set (.atom .i64)))) _) ≫
       (Tm.prim elemsRow).den ρ = graph (fun p : Obj.El (.prod (.atom .i64) (.set (.atom .i64))) =>
         ((p.1, p.2.val) : Obj.El (.prod (.atom .i64) (.arr (.atom .i64))))) ≫ Tm.outr.den ρ := by
     funext p l

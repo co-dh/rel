@@ -18,7 +18,7 @@ theorem Tm.prefixRow_iff (ρ : Val) {B : Obj} (xs ys : List B.El) :
 
 /-- `L(R) prefix ⊑ prefix L(R)`: a prefix `w` of an `R`-image `ys` of `xs` is the `R`-image of the prefix of `xs`
     of the same length. -/
-theorem mapDen_prefix_lax {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (xs : List A.El) (ys w : List B.El)
+theorem mapDen_prefix_lax {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : List A.El) (ys w : List B.El)
     (h : mapDen T xs ys) (hw : w <+: ys) : ∃ v, v <+: xs ∧ mapDen T v w := by
   obtain ⟨t, rfl⟩ := hw
   obtain ⟨hl, h⟩ := (mapDen_iff _ _ _).1 h

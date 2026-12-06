@@ -13,12 +13,12 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- Within the identity universes `ldivDen` is the book's left division. -/
-theorem ldivDen_id {A B C : Obj} {R : Core.Rel (Obj.El A) (Obj.El B)} {S : Core.Rel (Obj.El A) (Obj.El C)} :
+theorem ldivDen_id {A B C : Obj} {R : _root_.Rel (Obj.El A) (Obj.El B)} {S : _root_.Rel (Obj.El A) (Obj.El C)} :
     ldivDen R S (𝟙 (Obj.El B)) (𝟙 (Obj.El C)) = ldiv R S :=
   Core.Rel.ext fun b c => ldivDen_iff.trans ⟨fun h => h.1, fun h => ⟨h, Or.inr ⟨⟨b, rfl⟩, c, rfl⟩⟩⟩
 
 /-- Within the identity universes `rdivDen` is the book's right division. -/
-theorem rdivDen_id {A B C : Obj} {R : Core.Rel (Obj.El A) (Obj.El C)} {S : Core.Rel (Obj.El B) (Obj.El C)} :
+theorem rdivDen_id {A B C : Obj} {R : _root_.Rel (Obj.El A) (Obj.El C)} {S : _root_.Rel (Obj.El B) (Obj.El C)} :
     rdivDen R S (𝟙 (Obj.El A)) (𝟙 (Obj.El B)) = rdiv R S :=
   Core.Rel.ext fun a b => rdivDen_iff.trans ⟨fun h => h.1, fun h => ⟨h, Or.inr ⟨⟨a, rfl⟩, b, rfl⟩⟩⟩
 

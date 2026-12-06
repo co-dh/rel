@@ -26,7 +26,7 @@ variable {B : Obj}
 
 /-- **`estConcat`**: with `TQ` transitive, a member `m` of each list `xss[t]` that no other member beats, then a member
     `b` of those `m` that no other beats, is a member of `xss.flatten` that no other beats. -/
-theorem estConcat_den (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
+theorem estConcat_den (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
     (htr : ∀ b c d, TQ (b, c) (b, c) → TQ (c, d) (c, d) → TQ (b, d) (b, d)) :
     mapDen (estDen TQ) ≫ estDen TQ ⊑ graph (fun xss : List (List B.El) => xss.flatten) ≫ estDen TQ := by
   refine Core.Rel.le_iff.2 ?_
@@ -79,7 +79,7 @@ theorem cp_iff (ρ : Val) {E X : Obj} (a : E.El) (xs : List X.El) (ys : List (Ob
 /-- `cp(a, xs)` exists: `Obj.key` tells the pairs `(a, x)` apart. -/
 theorem cp_den (ρ : Val) {E X : Obj} (a : E.El) (xs : List X.El) :
     ∃ ys, (cpTm E X).den ρ (a, xs) ys ∧ ∀ p : (Obj.prod E X).El, p ∈ ys ↔ p.1 = a ∧ p.2 ∈ xs := by
-  let T : Core.Rel (Obj.El (.prod E (.arr X))) (Obj.El (.prod E X)) := fun q p => p.1 = q.1 ∧ p.2 ∈ q.2
+  let T : _root_.Rel (Obj.El (.prod E (.arr X))) (Obj.El (.prod E X)) := fun q p => p.1 = q.1 ∧ p.2 ∈ q.2
   obtain ⟨ys, hys⟩ := lamDen_total T (a, xs) (xs.map (a, ·)) (fun p ⟨h1, h2⟩ =>
       List.mem_map.2 ⟨p.2, h2, Prod.ext h1.symm rfl⟩)
     fun (p q : (Obj.prod E X).El) hp hq e => by
@@ -222,7 +222,7 @@ theorem toNonEmpty_toList_den {A : Obj} (ρ : Val) :
     exact ⟨⟨_, List.length_pos_iff.mp hx⟩, rfl, rfl⟩
 
 /-- `F` is a functor on `mapDen`: `F(T) F(U) = F(T U)`. -/
-theorem mapDen_comp {A B C : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) (U : Core.Rel (Obj.El B) (Obj.El C)) :
+theorem mapDen_comp {A B C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (U : _root_.Rel (Obj.El B) (Obj.El C)) :
     mapDen T ≫ mapDen U = mapDen (T ≫ U) := by
   rw [mapDen_eq_listRelator, mapDen_eq_listRelator, mapDen_eq_listRelator]; exact listRelator.map_comp T U
 
@@ -378,7 +378,7 @@ theorem Tm.movesLax_den {A B : Obj} {os os' : List Obj} (ρ : Val) :
 
 /-- `F` of a function `f` maps it over the list. -/
 theorem mapDen_graph {A B : Obj} (f : A.El → B.El) (m : List A.El) (w : List B.El) :
-    mapDen (fun p ys => ys = f p : Core.Rel (Obj.El A) (Obj.El B)) m w ↔ w = m.map f := by
+    mapDen (fun p ys => ys = f p : _root_.Rel (Obj.El A) (Obj.El B)) m w ↔ w = m.map f := by
   rw [mapDen_iff]
   constructor
   · rintro ⟨hl, h⟩

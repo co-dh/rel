@@ -29,7 +29,7 @@ def Tm.thinLStep {B : Obj} (h : Tm (.prod B (.arr B)) (.prod B B)) (c : Tm (.pro
 def Tm.thinLDef {B : Obj} (h : Tm (.prod B (.arr B)) (.prod B B)) (c : Tm (.prod B B) (.prod B B))
     (tl : Tm (.arr B) (.arr B)) : Tm (.arr B) (.arr B) := .foldr .nil (Tm.thinLStep h c tl)
 
-theorem Prim.den_thinL {B : Obj} (T : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
+theorem Prim.den_thinL {B : Obj} (T : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
     Prim.den (rowOf "thinL") (.arr B) (.arr B) [⟨.prod B B, .prod B B, T⟩] =
       Rel.Rep.thinLDen fun a b => decide (T (a, b) (a, b)) := by
   have hs : (rowOf "thinL").sig =
@@ -99,7 +99,7 @@ theorem Tm.thinLFold_row (ρ : Val) {B : Obj} (e : Tm (.arr B) (.arr B)) (h : Tm
 
 /-- **The definition of `thinL` means the row**: the chain of bumps of `xs` from `[]`, `le` the test `Q` on pairs. -/
 theorem Tm.thinLDef_row (ρ : Val) {B : Obj} (h : Tm (.prod B (.arr B)) (.prod B B)) (c : Tm (.prod B B) (.prod B B))
-    (tl : Tm (.arr B) (.arr B)) (T : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
+    (tl : Tm (.arr B) (.arr B)) (T : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
     (hh : ∀ x ys p, h.den ρ (x, ys) p ↔ ∃ y t, ys = y :: t ∧ p = (x, y))
     (hc : ∀ a b p, c.den ρ (a, b) p ↔ p = (a, b) ∧ T (a, b) (a, b))
     (htl : ∀ a as w, tl.den ρ (a :: as) w ↔ w = as) (xs ys : Obj.El (.arr B)) :

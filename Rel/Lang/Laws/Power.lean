@@ -10,11 +10,11 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 variable {A B C : Obj}
 
 /-- The Egli-Milner relator on finite sets. -/
-def pDen (S : Core.Rel (Obj.El A) (Obj.El B)) : Core.Rel (Obj.El (.set A)) (Obj.El (.set B)) :=
+def pDen (S : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.set A)) (Obj.El (.set B)) :=
   Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S) (elemsDen ≫ memDen) ∩
     (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S°) (elemsDen ≫ memDen))°
 
-theorem pDen_iff (S : Core.Rel (Obj.El A) (Obj.El B)) (xs ys) :
+theorem pDen_iff (S : _root_.Rel (Obj.El A) (Obj.El B)) (xs ys) :
     pDen S xs ys ↔ (∀ c ∈ ys.1, ∃ a ∈ xs.1, S a c) ∧ ∀ a ∈ xs.1, ∃ c ∈ ys.1, S a c := by
   simp only [pDen, Core.Rel.inter_apply, Core.Rel.recip_apply, Core.Rel.rdiv_apply, Core.Rel.comp_apply (elemsDen ≫ memDen),
     elemsDen_memDen xs, elemsDen_memDen ys]
@@ -66,7 +66,7 @@ theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name
     (Tm.pCall k c cv os S).den ρ = pDen (S.den ρ) :=
   Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Core.Rel.id_comp]) S
 
-theorem pDen_comp (R : Core.Rel (Obj.El A) (Obj.El B)) (S : Core.Rel (Obj.El B) (Obj.El C)) :
+theorem pDen_comp (R : _root_.Rel (Obj.El A) (Obj.El B)) (S : _root_.Rel (Obj.El B) (Obj.El C)) :
     pDen (R ≫ S) = pDen R ≫ pDen S := by
   classical
   funext xs zs
@@ -106,13 +106,13 @@ theorem pDen_comp (R : Core.Rel (Obj.El A) (Obj.El B)) (S : Core.Rel (Obj.El B) 
       obtain ⟨c, hc, hbc⟩ := s2 b hb
       exact ⟨c, hc, b, hab, hbc⟩
 
-theorem pDen_mono {R S : Core.Rel (Obj.El A) (Obj.El B)} (h : R ⊑ S) : pDen R ⊑ pDen S :=
+theorem pDen_mono {R S : _root_.Rel (Obj.El A) (Obj.El B)} (h : R ⊑ S) : pDen R ⊑ pDen S :=
   Core.Rel.le_iff.2 fun xs ys hp => by
     obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 hp
     exact (pDen_iff _ _ _).2 ⟨fun c hc => let ⟨a, ha, r⟩ := h1 c hc; ⟨a, ha, Core.Rel.le_iff.1 h _ _ r⟩,
       fun a ha => let ⟨c, hc, r⟩ := h2 a ha; ⟨c, hc, Core.Rel.le_iff.1 h _ _ r⟩⟩
 
-theorem pDen_recip (R : Core.Rel (Obj.El A) (Obj.El B)) : pDen R° = (pDen R)° := by
+theorem pDen_recip (R : _root_.Rel (Obj.El A) (Obj.El B)) : pDen R° = (pDen R)° := by
   funext ys xs
   exact propext ((pDen_iff _ _ _).trans (((pDen_iff _ _ _).trans and_comm)).symm)
 

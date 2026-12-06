@@ -291,12 +291,12 @@ open scoped Rel.Core.Rel
 
 /-- **`F(σ, 𝟙) ≫ α'`**, the algebra of the type functor `T(σ) = ⦇F(σ, 𝟙) α'⦈` (architecture §8.7 "`T(f)` 与 `F(R)`"):
 an `F(fix F')` split into its shape row and places, `σ` on the shape row, the places kept, joined by `F'`'s `α`. -/
-def Lang.PF.treeMapAlg {F F' : Lang.PF Obj true} (σ : Core.Rel F.Sh.1 F'.Sh.1) :
-    Core.Rel (F.app fun _ => Obj.fix F').El (Obj.fix F').El :=
+def Lang.PF.treeMapAlg {F F' : Lang.PF Obj true} (σ : _root_.Rel F.Sh.1 F'.Sh.1) :
+    _root_.Rel (F.app fun _ => Obj.fix F').El (Obj.fix F').El :=
   (Core.Rel.graph (F.toEl (A := .fix F')))° ≫ Core.Rel.graph (F.split (X := (Obj.fix F').El)) ≫
     Core.Rel.rprodMap σ (Core.Rel.id _) ≫ (Core.Rel.graph (F'.split (X := (Obj.fix F').El)))° ≫ Core.Rel.graph F'.alpha
 
-theorem Lang.PF.treeMapAlg_toEl {F F' : Lang.PF Obj true} (σ : Core.Rel F.Sh.1 F'.Sh.1) (y : F.El (Obj.fix F').El)
+theorem Lang.PF.treeMapAlg_toEl {F F' : Lang.PF Obj true} (σ : _root_.Rel F.Sh.1 F'.Sh.1) (y : F.El (Obj.fix F').El)
     (w : (Obj.fix F').El) : Lang.PF.treeMapAlg σ (F.toEl y) w ↔
       ∃ v : F'.El (Obj.fix F').El, σ (F.split y).1 (F'.split v).1 ∧ (F.split y).2 = (F'.split v).2 ∧ w = F'.alpha v := by
   constructor
@@ -350,7 +350,7 @@ theorem Lang.All2.unflatten_trees {F F' : Lang.PF Obj true} {Q : F.Sh.1 → F'.S
 /-- **`T(σ)` relates trees row by row** (the stronger form of `T(f)`'s spec): `⦇F(σ, 𝟙) α'⦈` relates `t` to `t'` exactly
 when their preorder rows are `σ`-related one by one, each pair with one number of `X` places. A relational `σ` gives
 every pointwise choice, so a tree has as many images as the product of its rows' image counts. -/
-theorem Lang.PF.treeMap_fold {F F' : Lang.PF Obj true} (σ : Core.Rel F.Sh.1 F'.Sh.1) :
+theorem Lang.PF.treeMap_fold {F F' : Lang.PF Obj true} (σ : _root_.Rel F.Sh.1 F'.Sh.1) :
     ∀ (t : (Obj.fix F).El) (t' : (Obj.fix F').El), foldRel (Lang.PF.treeMapAlg σ) t t' ↔
       All2 (fun s s' => σ s s' ∧ F'.Sh.2 s' = F.Sh.2 s) t.1 t'.1 := by
   intro t
@@ -425,7 +425,7 @@ theorem Lang.All2.iff_map {α β : Type} {Q : α → β → Prop} {g : α → β
 
 /-- The shape-row relation `R` stores, read through `shOf`: `σ_R = (graph shOf)° ≫ R ≫ graph shOf`. -/
 def Tab.shRel {F F' : Lang.PF Obj true} (R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)) :
-    Core.Rel F.Sh.1 F'.Sh.1 :=
+    _root_.Rel F.Sh.1 F'.Sh.1 :=
   (Core.Rel.graph (Lang.PF.shOf F))° ≫ R.Holds ≫ Core.Rel.graph (Lang.PF.shOf F')
 
 /-- A table that passes `Tab.treeCheck` passes it on its key side. -/
@@ -523,7 +523,7 @@ theorem Tab.treeMap_holds_rel {F F' : Lang.PF Obj true} {n : USize}
     {R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)} {m : USize} {lo hi : ColB false .i64 n} {d : Arr .i64 m}
     {f : Lang.PF.Cols false F m} {T : Tab (.fix F) (.fix F')} (hf : Lang.PF.WFOn f (fun _ => True)) (hR : R.WF)
     (h : Tab.treeMap R ⟨m, lo, hi, d, f⟩ = .ok (some T))
-    (Q : Core.Rel (F.app fun _ => Obj.one).El (F'.app fun _ => Obj.one).El)
+    (Q : _root_.Rel (F.app fun _ => Obj.one).El (F'.app fun _ => Obj.one).El)
     (he : ∀ (j : Fin m.toNat) y, R.Holds (ValsB.row (Lang.PF.toV f) j) y ↔ Q (ValsB.row (Lang.PF.toV f) j) y)
     (x : (Obj.fix F).El) (y : (Obj.fix F').El) :
     T.Holds x y ↔ ∃ i, ValsB.row (⟨m, lo, hi, d, f⟩ : Vals (.fix F) n) i = x ∧

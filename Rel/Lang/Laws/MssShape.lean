@@ -15,8 +15,8 @@ open Rel.Kernel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- `toShape` on relations: `S` is `suffix`, `P` is `prefix sum`, `E` an extreme; `hE` is `estUnion` unfolded. -/
-theorem toShape_rel {X Y B : Obj} (S : Core.Rel (Obj.El X) (Obj.El (.arr Y))) (P : Core.Rel (Obj.El (.arr Y)) (Obj.El B))
-    (E : Core.Rel (Obj.El (.arr B)) (Obj.El B))
+theorem toShape_rel {X Y B : Obj} (S : _root_.Rel (Obj.El X) (Obj.El (.arr Y))) (P : _root_.Rel (Obj.El (.arr Y)) (Obj.El B))
+    (E : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (hS : ∀ a, ∃ ys, lamDen S a ys) (hP : ∀ a, ∃ ys, lamDen P a ys)
     (hT : ∀ a, ∃ ys, lamDen (S ≫ lamDen P) a ys)
     (hE : ((lamDen S ≫ lamDen (memDen ≫ lamDen P)) ≫ lamDen (memDen ≫ memDen)) ≫ E =
@@ -33,7 +33,7 @@ theorem toShape_rel {X Y B : Obj} (S : Core.Rel (Obj.El X) (Obj.El (.arr Y))) (P
 
 /-- `Λ(suffix Λ(P))` has an array at every list of a flat object `B`, `P` having a value array at every list. -/
 theorem lamSuffixLam_total {B C : Obj} (hC : C.flat = true)
-    (P : Core.Rel (Obj.El (.arr B)) (Obj.El C)) (hP : ∀ a, ∃ ys, lamDen P a ys) (xs : List B.El) :
+    (P : _root_.Rel (Obj.El (.arr B)) (Obj.El C)) (hP : ∀ a, ∃ ys, lamDen P a ys) (xs : List B.El) :
     ∃ ys, lamDen (A := .arr B) (B := .arr C) (splitDen false B.El ≫ lamDen P) xs ys := by
   classical
   refine lamDen_total (A := .arr B) (B := .arr C) _ xs
@@ -70,8 +70,8 @@ theorem Tm.toShape_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wid
   generalize (Gen.atom .i64 n ws hw).1 = U at hE ⊢
   generalize Tm.est (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))) = EST at hE ⊢
   simp only [Tm.den, Prim.den_suffix, Prim.den_prefix] at hE ⊢
-  let Sf : Core.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.arr (.atom .i64))) := splitDen false (Obj.atom .i64).El
-  let Sp : Core.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.arr (.atom .i64))) := splitDen true (Obj.atom .i64).El
+  let Sf : _root_.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.arr (.atom .i64))) := splitDen false (Obj.atom .i64).El
+  let Sp : _root_.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.arr (.atom .i64))) := splitDen true (Obj.atom .i64).El
   have hP : ∀ a, ∃ ys, lamDen (Sp ≫ Tm.den ρ (Tm.sumTm T (Tm.uni U))) a ys :=
     fun a => lamDen_of_flat (B := .atom .i64) rfl _ a
   have key := toShape_rel Sf (Sp ≫ Tm.den ρ (Tm.sumTm T (Tm.uni U))) (Tm.den ρ EST)
@@ -121,7 +121,7 @@ theorem Tm.outerJ_congr (ρ : Val) {B : Obj} (EST J1 J2 : Tm B.arr B) (xs : B.ar
     (exists_congr fun s => and_congr_right fun hsm => h s (hs s hsm) b)
 
 /-- A fold stays inside an invariant `I` of its values, the elements in `J`. -/
-theorem foldrDen_inv {E V : Obj} (Z : Core.Rel (Obj.El V) (Obj.El V)) (S : Core.Rel (Obj.El (.prod E V)) (Obj.El V))
+theorem foldrDen_inv {E V : Obj} (Z : _root_.Rel (Obj.El V) (Obj.El V)) (S : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
     (I : V.El → Prop) (J : E.El → Prop) (hZ : ∀ u, (∃ a, Z a u) → I u)
     (hS : ∀ x u w, J x → I u → S (x, u) w → I w) :
     ∀ xs : List E.El, (∀ x ∈ xs, J x) → ∀ w, foldrDen Z S xs w → I w
@@ -132,8 +132,8 @@ theorem foldrDen_inv {E V : Obj} (Z : Core.Rel (Obj.El V) (Obj.El V)) (S : Core.
       (foldrDen_inv Z S I J hZ hS xs (fun y hy => hx y (List.mem_cons_of_mem _ hy)) u hu) hs
 
 /-- Two folds agree where their seeds agree and their steps agree on arguments inside the invariant `I`, `J`. -/
-theorem foldrDen_congr_inv {E V : Obj} (Z Z' : Core.Rel (Obj.El V) (Obj.El V))
-    (S S' : Core.Rel (Obj.El (.prod E V)) (Obj.El V)) (I : V.El → Prop) (J : E.El → Prop)
+theorem foldrDen_congr_inv {E V : Obj} (Z Z' : _root_.Rel (Obj.El V) (Obj.El V))
+    (S S' : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) (I : V.El → Prop) (J : E.El → Prop)
     (hZ : ∀ u, (∃ a, Z a u) ↔ (∃ a, Z' a u)) (hZI : ∀ u, (∃ a, Z a u) → I u)
     (hSI : ∀ x u w, J x → I u → S (x, u) w → I w) (hS : ∀ x u w, J x → I u → (S (x, u) w ↔ S' (x, u) w)) :
     ∀ xs : List E.El, (∀ x ∈ xs, J x) → ∀ w, foldrDen Z S xs w ↔ foldrDen Z' S' xs w

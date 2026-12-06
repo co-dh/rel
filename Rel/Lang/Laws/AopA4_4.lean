@@ -18,7 +18,7 @@ theorem Tm.implC_den {A B : Obj} (R S : Tm A B) (ρ : Val)
     Core.Rel.top, Core.Rel.id]
 
 /-- `X / S` with the universe `𝟙`: `x (X/S) y` iff every image of `y` under `S` is an image of `x` under `X`. -/
-theorem rdivDen_one_iff {A B C : Obj} (TR : Core.Rel (Obj.El A) (Obj.El C)) (TS : Core.Rel (Obj.El B) (Obj.El C))
+theorem rdivDen_one_iff {A B C : Obj} (TR : _root_.Rel (Obj.El A) (Obj.El C)) (TS : _root_.Rel (Obj.El B) (Obj.El C))
     (x : Obj.El A) (y : Obj.El B) : rdivDen TR TS (𝟙 _) (𝟙 _) x y ↔ ∀ c, TS y c → TR x c :=
   (rdivDen_iff).trans ⟨fun h => h.1, fun h => ⟨h, Or.inr ⟨⟨x, rfl⟩, ⟨y, rfl⟩⟩⟩⟩
 

@@ -86,7 +86,7 @@ theorem positionsL_sorted {α : Type} (p : α → Bool) (xs : List α) (hx : xs.
   rw [Table.Obj.lt_long, Int64.lt_iff_toInt_lt, Int64.toInt_ofNat_of_lt (by omega), Int64.toInt_ofNat_of_lt (by omega)]
   omega
 
-theorem Prim.den_positions {B : Obj} (T : Core.Rel (Obj.El B) (Obj.El B)) :
+theorem Prim.den_positions {B : Obj} (T : _root_.Rel (Obj.El B) (Obj.El B)) :
     Prim.den (rowOf "positions") (.arr B) (.arr .long) [⟨B, B, T⟩] =
       fun xs ys => ys = positionsL (fun x => decide (∃ y, T x y)) xs := by
   have hs : (rowOf "positions").sig = ([((.var {} "B", .var {} "B"), some false)], .list (.var {} "B"),

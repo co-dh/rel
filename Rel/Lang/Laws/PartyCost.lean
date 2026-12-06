@@ -25,24 +25,24 @@ section Forest
 variable {A V : Obj}
 
 /-- One step of `hylo(⟨𝟙, K⟩, S)`: `⟨𝟙, K⟩ (𝟙 × F(X)) S`, `e` to `v` through the children of `e` and their values. -/
-def forestStep (K : Core.Rel A.El (Obj.El (.arr A))) (S : Core.Rel (Obj.El (.prod A (.arr V))) V.El)
-    (X : Core.Rel A.El V.El) : Core.Rel A.El V.El :=
+def forestStep (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El)
+    (X : _root_.Rel A.El V.El) : _root_.Rel A.El V.El :=
   rpair (𝟙 _) K ≫ rprodMap (𝟙 _) (mapDen X) ≫ S
 
-theorem forestStep_iff (K : Core.Rel A.El (Obj.El (.arr A))) (S : Core.Rel (Obj.El (.prod A (.arr V))) V.El)
-    (X : Core.Rel A.El V.El) (e : A.El) (v : V.El) :
+theorem forestStep_iff (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El)
+    (X : _root_.Rel A.El V.El) (e : A.El) (v : V.El) :
     forestStep K S X e v ↔ ∃ ks vs, K e ks ∧ mapDen X ks vs ∧ S (e, vs) v := by
   simp only [forestStep, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.id, Prod.exists]
   constructor
   · rintro ⟨a, ks, ⟨rfl, hk⟩, b, vs, ⟨rfl, hm⟩, hs⟩; exact ⟨ks, vs, hk, hm, hs⟩
   · rintro ⟨ks, vs, hk, hm, hs⟩; exact ⟨e, ks, ⟨rfl, hk⟩, e, vs, ⟨rfl, hm⟩, hs⟩
 
-theorem forestStep_mono (K : Core.Rel A.El (Obj.El (.arr A))) (S : Core.Rel (Obj.El (.prod A (.arr V))) V.El) :
+theorem forestStep_mono (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El) :
     Monotonic (forestStep K S) := fun _ _ h => Core.Rel.le_iff.2 fun _ _ hx => by
   obtain ⟨ks, vs, hk, hm, hs⟩ := (forestStep_iff _ _ _ _ _).1 hx
   exact (forestStep_iff _ _ _ _ _).2 ⟨ks, vs, hk, Core.Rel.le_iff.1 (mapDen_mono h) _ _ hm, hs⟩
 
-theorem forest_unfold (K : Core.Rel A.El (Obj.El (.arr A))) (S : Core.Rel (Obj.El (.prod A (.arr V))) V.El)
+theorem forest_unfold (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El)
     (e : A.El) (v : V.El) :
     mu (forestStep K S) e v ↔ ∃ ks vs, K e ks ∧ mapDen (mu (forestStep K S)) ks vs ∧ S (e, vs) v := by
   rw [← forestStep_iff, mu_fix (forestStep_mono K S)]
@@ -52,13 +52,13 @@ abbrev forestM (A : Obj) : Core.MonoRelator :=
   (Core.Relator.prod (Core.Relator.const A.El) listRelator).toMonoRelator
 
 /-- `forestStep K S` is `hyloStep` at `E × T(X)` with `c = ⟨𝟙, K⟩` and `h = S`. -/
-theorem forestStep_eq (K : Core.Rel A.El (Obj.El (.arr A))) (S : Core.Rel (Obj.El (.prod A (.arr V))) V.El) :
+theorem forestStep_eq (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El) :
     forestStep K S = hyloStep (forestM A) (rpair (𝟙 _) K) S := by
   funext X; unfold forestStep hyloStep; rw [mapDen_eq_listRelator X]; rfl
 
 /-- Induction over the derivation of a least fixed point value: `P` holds at `e` once it holds at its children. It is
     `hyloInd` at `E × T(X)`. -/
-theorem forest_ind (K : Core.Rel A.El (Obj.El (.arr A))) (S : Core.Rel (Obj.El (.prod A (.arr V))) V.El)
+theorem forest_ind (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El)
     (P : A.El → V.El → Prop)
     (h : ∀ e ks vs v, K e ks → mapDen (fun a b => mu (forestStep K S) a b ∧ P a b) ks vs → S (e, vs) v → P e v)
     (e : A.El) (v : V.El) (hv : mu (forestStep K S) e v) : P e v := by
@@ -70,13 +70,13 @@ theorem forest_ind (K : Core.Rel A.El (Obj.El (.arr A))) (S : Core.Rel (Obj.El (
 
 end Forest
 
-theorem mapDen_nil_nil {A B : Obj} (T : Core.Rel A.El B.El) : mapDen T [] [] := (mapDen_iff _ _ _).2 ⟨rfl, nofun⟩
+theorem mapDen_nil_nil {A B : Obj} (T : _root_.Rel A.El B.El) : mapDen T [] [] := (mapDen_iff _ _ _).2 ⟨rfl, nofun⟩
 
-theorem mapDen_nil_iff {A B : Obj} (T : Core.Rel A.El B.El) (ys : List B.El) : mapDen T [] ys ↔ ys = [] :=
+theorem mapDen_nil_iff {A B : Obj} (T : _root_.Rel A.El B.El) (ys : List B.El) : mapDen T [] ys ↔ ys = [] :=
   ⟨fun h => List.length_eq_zero_iff.1 ((mapDen_iff _ _ _).1 h).1, fun h => h ▸ mapDen_nil_nil T⟩
 
 /-- `F(T)` at a cons: the heads related by `T`, the tails by `F(T)`. -/
-theorem mapDen_cons_iff {A B : Obj} (T : Core.Rel A.El B.El) (x : A.El) (xs : List A.El) (zs : List B.El) :
+theorem mapDen_cons_iff {A B : Obj} (T : _root_.Rel A.El B.El) (x : A.El) (xs : List A.El) (zs : List B.El) :
     mapDen T (x :: xs) zs ↔ ∃ y ys, zs = y :: ys ∧ T x y ∧ mapDen T xs ys := by
   constructor
   · intro h
@@ -92,7 +92,7 @@ theorem mapDen_cons_iff {A B : Obj} (T : Core.Rel A.El B.El) (x : A.El) (xs : Li
     | zero => exact h0
     | succ t => exact h t (by simp at h1; omega) (by simp at h2; omega)
 
-theorem mapDen_choice {A B : Obj} {T : Core.Rel A.El B.El} : ∀ {xs : List A.El}, (∀ x ∈ xs, ∃ y, T x y) →
+theorem mapDen_choice {A B : Obj} {T : _root_.Rel A.El B.El} : ∀ {xs : List A.El}, (∀ x ∈ xs, ∃ y, T x y) →
     ∃ ys, mapDen T xs ys
   | [], _ => ⟨[], mapDen_nil_nil T⟩
   | x :: xs, h => by
@@ -100,7 +100,7 @@ theorem mapDen_choice {A B : Obj} {T : Core.Rel A.El B.El} : ∀ {xs : List A.El
     obtain ⟨ys, hys⟩ := mapDen_choice (xs := xs) fun z hz => h z (by simp [hz])
     exact ⟨y :: ys, (mapDen_cons_iff _ _ _ _).2 ⟨y, ys, rfl, hy, hys⟩⟩
 
-theorem mapDen_mem {A B : Obj} {T : Core.Rel A.El B.El} : ∀ {xs : List A.El} {ys : List B.El}, mapDen T xs ys →
+theorem mapDen_mem {A B : Obj} {T : _root_.Rel A.El B.El} : ∀ {xs : List A.El} {ys : List B.El}, mapDen T xs ys →
     ∀ y ∈ ys, ∃ x ∈ xs, T x y
   | [], ys, h => by rw [(mapDen_nil_iff _ _).1 h]; simp
   | x :: xs, _, h => by
@@ -158,7 +158,7 @@ theorem sumDen_nn {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) (s : Int64
       apply Int64.toInt_inj.1
       rw [Int64.toInt_add, Int.bmod_eq_of_le (by omega) (by omega)]; omega
 
-theorem mapDen_mem_left {A B : Obj} {T : Core.Rel A.El B.El} : ∀ {xs : List A.El} {ys : List B.El}, mapDen T xs ys →
+theorem mapDen_mem_left {A B : Obj} {T : _root_.Rel A.El B.El} : ∀ {xs : List A.El} {ys : List B.El}, mapDen T xs ys →
     ∀ x ∈ xs, ∃ y, T x y
   | [], _, _ => by simp
   | x :: xs, _, h => by
@@ -180,7 +180,7 @@ theorem mapDen_corefl (P : Int64 → Prop) : ∀ (xs ys : List Int64),
 /-! ### The party semantics: costs, the fold `⟨include, exclude⟩` and the pair of best costs `tally` -/
 
 section Party
-variable (r : Core.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop)
+variable (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop)
 
 /-- `p` costs `z`: its ratings `ys` (`F(r)`), each in `N`, sum to `z`. -/
 def CostI (p : List Int64) (z : Int) : Prop :=
@@ -229,15 +229,15 @@ theorem costI_nonneg (hnn : ∀ x, uN x → 0 ≤ x.toInt) {p : List Int64} {z :
   obtain ⟨ys, -, hu, rfl⟩ := h; exact ysum_nonneg fun y hy => hnn y (hu y hy)
 
 /-- `choose = π₁ ∪ π₂` on a pair of parties. -/
-def CH : Core.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)) := graph Prod.fst ∪ graph Prod.snd
+def CH : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)) := graph Prod.fst ∪ graph Prod.snd
 
 /-- `⟨(𝟙 × F(π₂) concat) cons, π₂ F(C) concat⟩`: include, and exclude through the choice `C` of each child's pair. -/
-def SX (C : Core.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long))) :
-    Core.Rel (Obj.El (.prod .long (.arr (.prod (.arr .long) (.arr .long))))) (Obj.El (.prod (.arr .long) (.arr .long))) :=
+def SX (C : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long))) :
+    _root_.Rel (Obj.El (.prod .long (.arr (.prod (.arr .long) (.arr .long))))) (Obj.El (.prod (.arr .long) (.arr .long))) :=
   rpair (rprodMap (𝟙 Int64) (graph (List.map Prod.snd) ≫ graph List.flatten) ≫ graph (Function.uncurry List.cons))
     (graph Prod.snd ≫ mapDen (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) C ≫ graph List.flatten)
 
-theorem SX_iff (C : Core.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)))
+theorem SX_iff (C : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)))
     (q : Obj.El (.prod .long (.arr (.prod (.arr .long) (.arr .long))))) (w : Obj.El (.prod (.arr .long) (.arr .long))) :
     SX C q w ↔ w.1 = q.1 :: (q.2.map Prod.snd).flatten ∧ ∃ qs, mapDen C q.2 qs ∧ w.2 = qs.flatten := by
   simp [SX, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, Core.Rel.id]
@@ -247,7 +247,7 @@ theorem SX_iff (C : Core.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El 
 abbrev SF := SX CH
 
 /-- `F(U) sum U` at the integers: a list to the word of `N` its integer sum is. -/
-def sumN : Core.Rel (List Int64) Int64 := graph ysum ≫ (graph Int64.toInt)° ≫ corefl uN
+def sumN : _root_.Rel (List Int64) Int64 := graph ysum ≫ (graph Int64.toInt)° ≫ corefl uN
 
 theorem sumN_iff (ys : List Int64) (s : Int64) : sumN uN ys s ↔ uN s ∧ s.toInt = ysum ys := by
   simp only [sumN, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.corefl]
@@ -256,7 +256,7 @@ theorem sumN_iff (ys : List Int64) (s : Int64) : sumN uN ys s ↔ uN s ∧ s.toI
   · rintro ⟨hs, h⟩; exact ⟨_, rfl, s, h.symm, rfl, hs⟩
 
 /-- The binary `max` on `N`, guarded: `(N × N) max`. -/
-def MX : Core.Rel (Obj.El (.prod .long .long)) (Obj.El .long) :=
+def MX : _root_.Rel (Obj.El (.prod .long .long)) (Obj.El .long) :=
   rprodMap (corefl uN) (corefl uN) ≫ graph fun v : Int64 × Int64 => if v.2 < v.1 then v.1 else v.2
 
 theorem MX_iff (v : Obj.El (.prod .long .long)) (m : Int64) :
@@ -269,7 +269,7 @@ theorem MX_iff (v : Obj.El (.prod .long .long)) (m : Int64) :
 
 /-- `tally(r) = ⟨⟨π₁ r N, π₂ F(π₂) F(N) sum N⟩ + , π₂ F(max) sum N⟩`, its sums integers (`sumDen_nn`), `+` the sum
     of the two-element list. -/
-def ST : Core.Rel (Obj.El (.prod .long (.arr (.prod .long .long)))) (Obj.El (.prod .long .long)) :=
+def ST : _root_.Rel (Obj.El (.prod .long (.arr (.prod .long .long)))) (Obj.El (.prod .long .long)) :=
   rpair (rpair (graph Prod.fst ≫ r ≫ corefl uN)
       (graph Prod.snd ≫ mapDen (A := .prod .long .long) (B := .long) (graph Prod.snd) ≫
         mapDen (A := .long) (B := .long) (corefl uN) ≫ sumN uN) ≫
@@ -292,7 +292,7 @@ theorem ST_iff (q : Obj.El (.prod .long (.arr (.prod .long .long)))) (w : Obj.El
       by rw [hw1]; simp [ysum]⟩, _, rfl, ms, hms, hw2⟩
     intro z hz; obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hz; exact hall x hx
 
-variable (K : Core.Rel (Obj.El .long) (Obj.El (.arr .long)))
+variable (K : _root_.Rel (Obj.El .long) (Obj.El (.arr .long)))
 
 /-- The claim the induction on `c` carries: both components are in `N`, bound the costs of every fold pair, and are
     attained by one fold pair. -/
@@ -437,7 +437,7 @@ theorem tally_total : ∀ e p, mu (forestStep K SF) e p → uE e → ∃ w, mu (
     ⟨⟨y, n0, hy, hyu, fun x hx => (hvu x hx).2, hn0u, e0, hn1u, show n1.toInt = y.toInt + n0.toInt by omega⟩, ms, hms, hn2u, e2⟩⟩⟩
 
 /-- `p` costs the word `n` of `N`. -/
-def Cost (r : Core.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) (p : List Int64) (n : Int64) : Prop :=
+def Cost (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) (p : List Int64) (n : Int64) : Prop :=
   uN n ∧ CostI r uN p n.toInt
 
 include hK hr hKE hP in
@@ -500,8 +500,8 @@ abbrev Tm.forestHylo {V : Obj} (k : Nat) (w : String) (S : Tm (.prod .long (.arr
   Tm.hylo k w (Tm.comp (Tm.comp (Tm.pair Tm.id (Tm.lam (Tm.conv (Tm.var (A := .long) 0)))) (Tm.crossId (Tm.fmapT (Tm.var k)))) S)
 
 theorem Tm.forestHylo_den {V : Obj} {k : Nat} (w : String) (S : Tm (.prod .long (.arr V)) V)
-    (SD : Core.Rel (Obj.El (.prod .long (.arr V))) V.El) (ρ : Val) (hk : k ≠ 0)
-    (hS : ∀ X : Core.Rel (Obj.El .long) V.El, S.den (ρ.bind k X) = SD) :
+    (SD : _root_.Rel (Obj.El (.prod .long (.arr V))) V.El) (ρ : Val) (hk : k ≠ 0)
+    (hS : ∀ X : _root_.Rel (Obj.El .long) V.El, S.den (ρ.bind k X) = SD) :
     (Tm.forestHylo k w S).den ρ = Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SD) := by
   show Core.Rel.mu _ = _
   congr 1; funext X e v
@@ -531,7 +531,7 @@ theorem Tm.partyX_den (C : Tm (.prod (.arr .long) (.arr .long)) (.arr .long)) (�
   funext q w
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_cons, Prim.den_concat, Core.Rel.comp_apply, Core.Rel.rpair,
     Core.Rel.graph, SX_iff]
-  have hg : ∀ m w, mapDen (graph Prod.snd : Core.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long))) m w ↔
+  have hg : ∀ m w, mapDen (graph Prod.snd : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long))) m w ↔
     w = m.map Prod.snd := mapDen_graph (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) Prod.snd
   apply propext; constructor
   · rintro ⟨⟨⟨a, b⟩, ⟨⟨_, rfl, ha⟩, _, rfl, ys, hys, rfl⟩, h1⟩, qs, ⟨_, rfl, hq⟩, h2⟩
@@ -578,7 +578,7 @@ theorem uni_den' (ρ : Val) : (Tm.uni U).den ρ = fun a b => a = b ∧ InU U a :
   funext a b; apply propext; rw [Tm.uni_iff]
   exact ⟨fun ⟨i, h1, h2⟩ => ⟨h1.trans h2.symm, i, h1⟩, fun ⟨h, i, h1⟩ => ⟨i, h1, h ▸ h1⟩⟩
 
-theorem uni_graph : ((graph U.row)° ≫ graph U.row : Core.Rel (Obj.El .long) (Obj.El .long)) =
+theorem uni_graph : ((graph U.row)° ≫ graph U.row : _root_.Rel (Obj.El .long) (Obj.El .long)) =
     fun a b => a = b ∧ InU U a := uni_den' U Val.empty
 
 variable (hnn : ∀ i, 0 ≤ (U.row i).toInt)
@@ -673,7 +673,7 @@ theorem Tm.tallyT_den (ρ : Val) : (Tm.tallyT U).den ρ = ST (ρ 1 .long .long) 
   simp (config := {decide := true}) only [Tm.tallyT, Tm.den, Tm.argDen, Val.args, Val.bind, Tm.cutPlus_den U hnn,
     Tm.cutMax_den U hnn, Tm.sumU_den U hnn, Prim.den_mapRow, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph,
     ite_true, dite_true, and_self, ↓reduceIte]
-  have hg : ∀ m w, mapDen (graph Prod.snd : Core.Rel (Obj.El (.prod .long .long)) (Obj.El .long)) m w ↔
+  have hg : ∀ m w, mapDen (graph Prod.snd : _root_.Rel (Obj.El (.prod .long .long)) (Obj.El .long)) m w ↔
     w = m.map Prod.snd := mapDen_graph (A := .prod .long .long) (B := .long) Prod.snd
   rw [ST_iff]
   constructor
@@ -693,7 +693,7 @@ theorem uniComp_den {B : Obj} (ρ : Val) (S : Tm .long B) (a : Int64) (b : B.El)
   rw [uni_den']
   exact ⟨fun ⟨_, ⟨rfl, h⟩, hs⟩ => ⟨h, hs⟩, fun ⟨h, hs⟩ => ⟨a, ⟨rfl, h⟩, hs⟩⟩
 
-theorem conv4 {α β γ δ ε : Type} (R1 : Core.Rel α β) (R2 : Core.Rel β γ) (R3 : Core.Rel γ δ) (R4 : Core.Rel δ ε) :
+theorem conv4 {α β γ δ ε : Type} (R1 : _root_.Rel α β) (R2 : _root_.Rel β γ) (R3 : _root_.Rel γ δ) (R4 : _root_.Rel δ ε) :
     ((R4° ≫ (R3° ≫ R2°)) ≫ R1°) = (R1 ≫ ((R2 ≫ R3) ≫ R4))° := by
   funext a b; apply propext; simp only [Core.Rel.comp_apply, Core.Rel.recip_apply]
   constructor

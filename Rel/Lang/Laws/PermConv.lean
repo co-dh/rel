@@ -11,7 +11,7 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- `perm ≜ ⦇[nil, add]⦈` with `add ≜ (cat°×𝟙)⟨⟨π₁π₁,π₂⟩snoc,π₁π₂⟩cat` (Prelude), as `Tm.den` reads it: `fold` over
     `nilDen`, `×` is `rprodMap`, a pair `rpair`, and the rows `cat`, `snoc` mean `zs = p.1 ++ p.2`, `zs = p.1 ++ [p.2]`. -/
-abbrev permDen {B : Obj} : Core.Rel (Obj.El (.arr B)) (Obj.El (.arr B)) :=
+abbrev permDen {B : Obj} : _root_.Rel (Obj.El (.arr B)) (Obj.El (.arr B)) :=
   foldDen (E := B) nilDen
     (rprodMap (graph fun p : Obj.El (.prod (.arr B) (.arr B)) => p.1 ++ p.2)° (𝟙 _) ≫
       rpair (rpair (graph Prod.fst ≫ graph Prod.fst) (graph Prod.snd) ≫

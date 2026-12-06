@@ -14,8 +14,8 @@ needed, so the theorem is stated with `simple(f)` alone, which gives the Prelude
 namespace Rel.Lang
 open scoped Rel.Core.Rel
 
-theorem estMap_den {A B : Obj} (f : Core.Rel (Obj.El A) (Obj.El B))
-    (TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
+theorem estMap_den {A B : Obj} (f : _root_.Rel (Obj.El A) (Obj.El B))
+    (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
     (hsimple : f° ≫ f ⊑ 𝟙 _) : lamDen (𝟙 _) ≫ EDen f ≫ estDen TQ = f := by
   have hs : ∀ a b b', f a b → f a b' → b = b' := fun a b b' h h' => Core.Rel.le_iff.1 hsimple b b' ⟨a, h, h'⟩
   funext a c

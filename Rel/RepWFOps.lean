@@ -159,7 +159,7 @@ theorem front_wf {B : Obj} {n : USize} {q : Tab (.prod B B) (.prod B B) → Exce
 given (`QDiag`): `(xs, b)` of `G = ∋` dropped exactly where some `(b, c)` of `ran ⟨G, G⟩` off the diagonal fails
 `TQ`. -/
 theorem est_holds {B : Obj} {q : Tab (.prod B B) (.prod B B) → Except String (Tab (.prod B B) (.prod B B))}
-    {TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))} (hq : QDiag q TQ) (hqw : ∀ D t, q D = .ok t → D.WF → t.WF)
+    {TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))} (hq : QDiag q TQ) (hqw : ∀ D t, q D = .ok t → D.WF → t.WF)
     {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) B} (h : Tab.est q X = .ok T)
     (hX : Vals.WF X) (xs : List B.El) (b : B.El) :
     T.Holds xs b ↔ (∃ i, X.row i = xs) ∧ Lang.estDen TQ xs b := by
@@ -223,7 +223,7 @@ theorem est_holds {B : Obj} {q : Tab (.prod B B) (.prod B B) → Except String (
 given: `(xs, c)` of `G = ∋` dropped exactly where some `(b, c)` of `D = ran ⟨G, G⟩` has `TQ (b, c) (b, c)` and its
 swap has not; then `lam_den`. -/
 theorem front_den {B : Obj} {q : Tab (.prod B B) (.prod B B) → Except String (Tab (.prod B B) (.prod B B))}
-    {TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))} (hq : QDiag q TQ) (hqw : ∀ D t, q D = .ok t → D.WF → t.WF)
+    {TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))} (hq : QDiag q TQ) (hqw : ∀ D t, q D = .ok t → D.WF → t.WF)
     {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.arr B)} (h : Tab.front q X = .ok T) (hX : Vals.WF X)
     (xs ys : List B.El) : T.Holds xs ys ↔ (∃ i, X.row i = xs) ∧ Lang.frontDen TQ xs ys := by
   unfold Tab.front at h; simp only [bind] at h
@@ -403,9 +403,9 @@ theorem map_wf {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n} {t : 
 property `S` that `𝟘` has and each round `X ↦ X ∪ F(X)` keeps (`fixOn_inv`), and is a prefixed point of `F`: the
 last round keeps the row count of the table before it, so it keeps the relation (`holds_of_n`). -/
 theorem mu_holds {A B : Obj} {what : String} {cap : Nat} {f : Tab A B → Except String (Tab A B)}
-    {F : Core.Rel A.El B.El → Core.Rel A.El B.El} (hf : ∀ X T, X.WF → f X = .ok T → ∀ a b, T.Holds a b ↔ F X.Holds a b)
+    {F : _root_.Rel A.El B.El → _root_.Rel A.El B.El} (hf : ∀ X T, X.WF → f X = .ok T → ∀ a b, T.Holds a b ↔ F X.Holds a b)
     (hfw : ∀ X t, f X = .ok t → X.WF → t.WF)
-    (S : Core.Rel A.El B.El → Prop) (h0 : S fun _ _ => False) (hS : ∀ X, S X → S fun a b => X a b ∨ F X a b)
+    (S : _root_.Rel A.El B.El → Prop) (h0 : S fun _ _ => False) (hS : ∀ X, S X → S fun a b => X a b ∨ F X a b)
     {Y : Tab A B} (h : Tab.mu what cap f = .ok Y) : S Y.Holds ∧ ∀ a b, F Y.Holds a b → Y.Holds a b := by
   unfold Tab.mu at h; simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
@@ -472,10 +472,10 @@ lie in any `M` that `F` keeps (`hM`), and `F(X) ⊑ X ∪ F(Δ)` (from `(𝟘, �
 `F(X') ⊑ F(X) ∪ F(Δ') ⊑ X ∪ F(Δ) ∪ F(Δ') = X' ∪ F(Δ')`). The last round adds no row (`holds_of_n`), so `F(Δ) ⊑ X`
 and the answer is a prefixed point of `F`. -/
 theorem muLin_holds {A B : Obj} {what : String} {cap : Nat} {f : Tab A B → Except String (Tab A B)}
-    {F : Core.Rel A.El B.El → Core.Rel A.El B.El} (hf : ∀ X T, X.WF → f X = .ok T → ∀ a b, T.Holds a b ↔ F X.Holds a b)
+    {F : _root_.Rel A.El B.El → _root_.Rel A.El B.El} (hf : ∀ X T, X.WF → f X = .ok T → ∀ a b, T.Holds a b ↔ F X.Holds a b)
     (hfw : ∀ X t, f X = .ok t → X.WF → t.WF)
-    (hadd : ∀ X Y : Core.Rel A.El B.El, ∀ a b, F (fun a b => X a b ∨ Y a b) a b → F X a b ∨ F Y a b)
-    (M : Core.Rel A.El B.El) (hM : ∀ X : Core.Rel A.El B.El, (∀ a b, X a b → M a b) → ∀ a b, F X a b → M a b)
+    (hadd : ∀ X Y : _root_.Rel A.El B.El, ∀ a b, F (fun a b => X a b ∨ Y a b) a b → F X a b ∨ F Y a b)
+    (M : _root_.Rel A.El B.El) (hM : ∀ X : _root_.Rel A.El B.El, (∀ a b, X a b → M a b) → ∀ a b, F X a b → M a b)
     {Y : Tab A B} (h : Tab.muLin what cap f = .ok Y) :
     (∀ a b, Y.Holds a b → M a b) ∧ ∀ a b, F Y.Holds a b → Y.Holds a b := by
   simp only [Tab.muLin, bind, pure, Except.pure, Except.bind_eq_ok', Except.ok.injEq] at h
@@ -539,12 +539,12 @@ open Core.Rel in
 /-- **`P ≫ star(R)`** (`Tab.star`), its step given the coreflexive `D` acting as `D ≫ R`: the table it returns is
 `P ≫ μX : 𝟙 ∪ R X`. Each round keeps `X ⊑ P μ`, `P ⊑ X`, `Δ ⊑ X`, and `k X b`, `b R c` give `k X c` or `k Δ b`; the
 last round adds no row, so its `Δ'` is empty and `X` is closed under `R`, which puts `P μ` inside it (`mu_le`). -/
-theorem star_holds {K B : Obj} {step : Tab B B → Except String (Tab B B)} {R : Core.Rel B.El B.El}
+theorem star_holds {K B : Obj} {step : Tab B B → Except String (Tab B B)} {R : _root_.Rel B.El B.El}
     (hs : ∀ D T, step D = .ok T → D.WF → ∀ a c, T.Holds a c ↔ ∃ b, D.Holds a b ∧ R b c)
     (hsw : ∀ D T, step D = .ok T → D.WF → T.WF)
     {P Y : Tab K B} (hPw : P.WF) (h : Tab.star step P = .ok Y) (k : K.El) (c : B.El) :
     Y.Holds k c ↔ ∃ a, P.Holds k a ∧ Core.Rel.mu (fun X => 𝟙 _ ∪ R ≫ X) a c := by
-  have hm : Monotonic fun X : Core.Rel B.El B.El => 𝟙 _ ∪ R ≫ X := fun X Y hXY =>
+  have hm : Monotonic fun X : _root_.Rel B.El B.El => 𝟙 _ ∪ R ≫ X := fun X Y hXY =>
     le_iff.2 fun a c h => h.elim .inl fun ⟨b, hb, hx⟩ => .inr ⟨b, hb, le_iff.1 hXY _ _ hx⟩
   have pre := le_iff.1 (mu_prefixed hm)
   -- `μ ≫ R ⊑ μ`: `μ` lies in `{(a, b) | ∀ c, b R c → a μ c}`

@@ -65,7 +65,7 @@ theorem mstep_iter {α : Type} (le : α → α → Bool) (x y : List α) (t : Na
 
 /-- The loop with step `T = mstep` (on non-final states) from `((x, y), [])` clocked by `x ++ y` ends at `merge x y`. -/
 theorem loopDen_merge {B : Obj} (le : B.El → B.El → Bool)
-    (T : Core.Rel (Obj.El (.prod (.prod (.prod (.arr B) (.arr B)) (.arr B)) B))
+    (T : _root_.Rel (Obj.El (.prod (.prod (.prod (.arr B) (.arr B)) (.arr B)) B))
       (Obj.El (.prod (.prod (.arr B) (.arr B)) (.arr B))))
     (hT : ∀ s e w, T (s, e) w ↔ (s.1.1 ≠ [] ∨ s.1.2 ≠ []) ∧ w = mstep le s) (x y : List B.El) (c) :
     loopDen T (((x, y), []), x ++ y) c ↔ c = (([], []), List.merge x y le) := by
@@ -107,7 +107,7 @@ theorem loopDen_merge {B : Obj} (le : B.El → B.El → Bool)
       simp only [List.nil_merge, List.append_nil] at h1
       simp [h1]
 
-theorem Prim.den_merge {B : Obj} (T : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
+theorem Prim.den_merge {B : Obj} (T : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
     Prim.den (rowOf "merge") (.prod (.arr B) (.arr B)) (.arr B) [⟨.prod B B, .prod B B, T⟩] =
       fun p ys => ys = List.merge p.1 p.2 fun a b => decide (T (a, b) (a, b)) := by
   have hs : (rowOf "merge").sig = ([((.var {} "B", .var {} "B"), some true)],
@@ -169,11 +169,11 @@ theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.ar
     (ys : (Obj.arr B).El) :
     (Tm.mergeDef Q).den ρ p ys ↔ (Tm.arg (.prim (rowOf "merge")) (pairTest Q)).den ρ p ys := by
   have hτ := Tm.pairTest_den ρ Q
-  have hnil : ∀ x (l : (Obj.arr B).El), (nilDen : Core.Rel (Obj.El (.prod (.arr B) (.arr B))) _) x l ↔ l = [] :=
+  have hnil : ∀ x (l : (Obj.arr B).El), (nilDen : _root_.Rel (Obj.El (.prod (.arr B) (.arr B))) _) x l ↔ l = [] :=
     fun x l => by
       simp [nilDen, Core.Rel.graph]
   -- the clocked loop from `((x, y), [])` over `x ++ y`, then `π₂`, is `merge x y` for any step that is `mstep`
-  have outer : ∀ (T : Core.Rel (Obj.El (.prod 𝕊 B)) (Obj.El 𝕊)) (le : B.El → B.El → Bool),
+  have outer : ∀ (T : _root_.Rel (Obj.El (.prod 𝕊 B)) (Obj.El 𝕊)) (le : B.El → B.El → Bool),
       (∀ s e w, T (s, e) w ↔ (s.1.1 ≠ [] ∨ s.1.2 ≠ []) ∧ w = mstep le s) →
       ((((((𝟙 _).rpair nilDen).rpair fun (q : (Obj.prod (.arr B) (.arr B)).El) (zs : (Obj.arr B).El) => zs = q.1 ++ q.2) ≫ loopDen T) ≫ graph Prod.snd) p ys ↔
         ys = List.merge p.1 p.2 le) := by

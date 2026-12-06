@@ -117,7 +117,7 @@ theorem Obj.fin_of_flat : ∀ (B : Obj), B.flat = true → ∃ l : List B.El, �
 variable {A B C : Obj}
 
 /-- **`Λ(S)` has an array at every point** where `S`'s target is flat. -/
-theorem lamDen_of_flat (hB : B.flat = true) (S : Core.Rel (Obj.El A) (Obj.El B)) (a : A.El) : ∃ ys, lamDen S a ys := by
+theorem lamDen_of_flat (hB : B.flat = true) (S : _root_.Rel (Obj.El A) (Obj.El B)) (a : A.El) : ∃ ys, lamDen S a ys := by
   obtain ⟨l, hl⟩ := Obj.fin_of_flat B hB
   exact lamDen_total S a l (fun b _ => hl b) fun b c _ _ e => Obj.key_inj_of_flat B hB b c e
 

@@ -40,7 +40,7 @@ theorem All2.append_inj {α β : Type} {R : α → β → Prop} :
 
 /-- **`F(R)` is shape equality and `R` on the places**: `x` and `y` are `F(R)`-related when their shape rows agree and the
 `X` places are `R`-related one by one. -/
-theorem PF.mapDen_split : {b : Bool} → (F : PF Obj b) → {X Y : Type} → (R : Core.Rel X Y) → (x : F.El X) → (y : F.El Y) →
+theorem PF.mapDen_split : {b : Bool} → (F : PF Obj b) → {X Y : Type} → (R : _root_.Rel X Y) → (x : F.El X) → (y : F.El Y) →
     (F.mapDen R x y ↔ (F.split x).1 = (F.split y).1 ∧ All2 R (F.split x).2 (F.split y).2)
   | _, .one, _, _, _, _, _ => ⟨fun _ => ⟨rfl, .nil⟩, fun _ => rfl⟩
   | _, .const _, _, _, _, _, _ => ⟨fun h => ⟨h, .nil⟩, fun h => h.1⟩
@@ -75,7 +75,7 @@ theorem PF.mapDen_split : {b : Bool} → (F : PF Obj b) → {X Y : Type} → (R 
       exact ⟨(f.mapDen_split R a c).2 ⟨hs.1, hl1⟩, (g.mapDen_split R b d).2 ⟨hs.2, hl2⟩⟩
 
 /-- `F(R)` at `join s ts` relates it to the `join s ds` whose places `ds` are `R`-related to `ts`. -/
-theorem PF.mapDen_join {b : Bool} (F : PF Obj b) {X Y : Type} (R : Core.Rel X Y) (s : F.Sh.1) (ts : List X)
+theorem PF.mapDen_join {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) (s : F.Sh.1) (ts : List X)
     (h : ts.length = F.Sh.2 s) (y : F.El Y) :
     F.mapDen R (F.join s ts h) y ↔ ∃ ds, ∃ hd : ds.length = F.Sh.2 s, y = F.join s ds hd ∧ All2 R ts ds := by
   rw [F.mapDen_split, F.split_join]
@@ -1112,7 +1112,7 @@ theorem cataStep_V_holds {F : Lang.PF Obj true} {B : Obj} {c : USize} {Sl : Lang
 /-- **The composed rows `N = V ∘ h` of `Tab.cataRelStep`**: `h` run in the context that knows only `V`'s values (`dom`) is
 `Tab.WF`, and `N` holds `(k, w)` iff `V` holds `(k, b)` for some `b` with `H b w`. -/
 theorem cataStep_N_holds {F : Lang.PF Obj true} {B : Obj} {V : Tab (.atom .i64) (F.app fun _ => B)} {N : Tab (.atom .i64) B} {Y : Tab (F.app fun _ => B) B}
-    {h : Rel (F.app fun _ => B) B} {H : Core.Rel (F.app fun _ => B).El B.El} (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf)
+    {h : Rel (F.app fun _ => B) B} {H : _root_.Rel (F.app fun _ => B).El B.El} (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf)
     (wV : V.WF) (hY : h.runE { dom := some ⟨V.n, V.val⟩ } = .ok Y) (hN : Tab.comp V Y = .ok N) :
     N.WF ∧ ∀ k w, N.Holds k w ↔ ∃ b, V.Holds k b ∧ H b w := by
   have hK : Known.WF ({ dom := some ⟨V.n, V.val⟩ } : Known (F.app fun _ => B) B) := ⟨by exact wV.2, trivial, trivial⟩
@@ -1239,8 +1239,8 @@ theorem cataStep_wU {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.P
 value `w` with `H (F.toEl (join shape children)) w`, the children being the `X`-values at the keys `a' + sOf (a + q) + j`
 of the next level (`sOf` the arity prefix sums, `ri` the payload row of a sorted node). -/
 def cataStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols false F m) (a a' c : Nat)
-    (ri sOf : Nat → Nat) (H : Core.Rel (F.app fun _ => B).El B.El) (X : Core.Rel (Obj.atom .i64).El B.El) :
-    Core.Rel (Obj.atom .i64).El B.El :=
+    (ri sOf : Nat → Nat) (H : _root_.Rel (F.app fun _ => B).El B.El) (X : _root_.Rel (Obj.atom .i64).El B.El) :
+    _root_.Rel (Obj.atom .i64).El B.El :=
   Core.Rel.union X
     (Core.Rel.comp (Core.Rel.recip (Core.Rel.graph keyN)) (Core.Rel.comp (Core.Rel.corefl (Nat.le a))
       (Core.Rel.comp (Core.Rel.corefl (GT.gt (a + c)))
@@ -1253,7 +1253,7 @@ def cataStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols f
 
 /-- The pointwise form of `cataStepDen`. -/
 theorem cataStepDen_iff {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols false F m) (a a' c : Nat)
-    (ri sOf : Nat → Nat) (H : Core.Rel (F.app fun _ => B).El B.El) (X : Core.Rel (Obj.atom .i64).El B.El)
+    (ri sOf : Nat → Nat) (H : _root_.Rel (F.app fun _ => B).El B.El) (X : _root_.Rel (Obj.atom .i64).El B.El)
     (k : (Obj.atom .i64).El) (w : B.El) :
     cataStepDen S a a' c ri sOf H X k w ↔ X k w ∨ ∃ q < c, ∃ i : Fin m.toNat, ri (a + q) = i.1 ∧ k = keyN (a + q) ∧
       ∃ cs : List B.El, ∃ hc : cs.length = F.Sh.2 (Lang.PF.row S i),
@@ -1278,7 +1278,7 @@ theorem cataStepDen_iff {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.P
 `cataStep_V_holds`, `cataStep_N_holds`, `cataStep_T_holds`; `hpl` is `F.places < 2^63` (the rest of the `rollF_wf` bounds come
 from the guard after `P` and `Tab.comp_n_lt`). -/
 theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up : Arr .i64 n} {d : Arr .i64 m}
-    {S : Lang.PF.Cols false F m} {L : Levels} {h : Rel (F.app fun _ => B) B} {H : Core.Rel (F.app fun _ => B).El B.El}
+    {S : Lang.PF.Cols false F m} {L : Levels} {h : Rel (F.app fun _ => B) B} {H : _root_.Rel (F.app fun _ => B).El B.El}
     (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf) {l : Nat} {a c a' : USize} (hb : L.bounds l = .ok (a, c, a'))
     (hbd : a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat) (hc : c.toNat < 2 ^ 63)
     (hn : hasNul L.row = false) (hnm : hasNul L.m = false) (hns : hasNul L.s = false)
@@ -1415,8 +1415,8 @@ theorem Tab.cataRelStep_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up
 /-- **The round of level `l`** at the state level: `cataStepDen` at the bounds of `L.bounds l`, `ri` the payload row of a
 sorted node and `sOf` its side word (`L.row`, `L.s`); a level past the last has no round. -/
 def levelStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols false F m) (L : Levels)
-    (H : Core.Rel (F.app fun _ => B).El B.El) (l : Nat) (X : Core.Rel (Obj.atom .i64).El B.El) :
-    Core.Rel (Obj.atom .i64).El B.El :=
+    (H : _root_.Rel (F.app fun _ => B).El B.El) (l : Nat) (X : _root_.Rel (Obj.atom .i64).El B.El) :
+    _root_.Rel (Obj.atom .i64).El B.El :=
   match L.bounds l with
   | .ok (a, c, a') => cataStepDen S a.toNat a'.toNat c.toNat (fun q => ((raw .i64 L.T L.row)[q]?.getD 0).toNat)
       (fun q => ((raw .i64 L.T L.s)[q]?.getD 0).toNat) H X
@@ -1462,7 +1462,7 @@ column (the hypotheses of `levels_wf`), the per-level bounds (`levels_side`, `Le
 `dep Fs[j] = j`), the null-freeness (`levels_nul`) and the arity words (`levels_arity`) are discharged here, so `N ≤ L.nlev`
 rounds from `P` take `rep P` to `cataRel (levelStepDen S L H) N (rep P)`. `sOf` is `L.s` itself. -/
 theorem Tab.cataRounds_levels {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up : Arr .i64 n} {d : Arr .i64 m}
-    {S : Lang.PF.Cols false F m} {L : Levels} {h : Rel (F.app fun _ => B) B} {H : Core.Rel (F.app fun _ => B).El B.El}
+    {S : Lang.PF.Cols false F m} {L : Levels} {h : Rel (F.app fun _ => B) B} {H : _root_.Rel (F.app fun _ => B).El B.El}
     {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
     (hH : ∀ K, K.WF → h.Reps K H) (wH : h.Wf)
     (hSN : SN = cellWord lo) (hEN : EN = cellWord up)

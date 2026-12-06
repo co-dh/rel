@@ -152,7 +152,7 @@ theorem Code.Wf.bind {η : Code} (hη : η.Wf) (k : Nat) {A B : Obj} {r : Rel A 
 
 /-- `η` with `k` bound to a `Wf` code `r` that represents `X` represents `ρ` with `k` bound to `X`: a fixed point's
     round (`GenK.const` of its table) or a call's argument (`Sound.args`). -/
-theorem Sound.bind {η : Code} {ρ : Val} (hs : Sound η ρ) (k : Nat) {A B : Obj} {r : Rel A B} {X : Core.Rel (Obj.El A) (Obj.El B)}
+theorem Sound.bind {η : Code} {ρ : Val} (hs : Sound η ρ) (k : Nat) {A B : Obj} {r : Rel A B} {X : _root_.Rel (Obj.El A) (Obj.El B)}
     (hr : ∀ K, K.WF → r.Reps K X) (hw : r.Wf) : Sound (η.bind k r) (ρ.bind k X) := by
   refine ⟨fun j A' B' K hK => ?_, hs.2.bind k hw⟩
   by_cases hj : j = k
@@ -168,7 +168,7 @@ theorem Sound.bind {η : Code} {ρ : Val} (hs : Sound η ρ) (k : Nat) {A B : Ob
     `GenK.val_sound`; a run-time definition's code, `Tm.gen_sound` of its body at the names before it), leaves the
     environment sound; then `Tm.gen_sound` of an output's term gives that its table represents its meaning. -/
 theorem Sound.inputs {η : Code} {ρ : Val} (hs : Sound η ρ) :
-    ∀ bs : List (Nat × (A : Obj) × (B : Obj) × (Rel A B × Core.Rel (Obj.El A) (Obj.El B))),
+    ∀ bs : List (Nat × (A : Obj) × (B : Obj) × (Rel A B × _root_.Rel (Obj.El A) (Obj.El B))),
       (∀ b ∈ bs, (∀ K, K.WF → b.2.2.2.1.Reps K b.2.2.2.2) ∧ b.2.2.2.1.Wf) →
       Sound (bs.foldl (fun η b => η.bind b.1 b.2.2.2.1) η) (bs.foldl (fun ρ b => ρ.bind b.1 b.2.2.2.2) ρ)
   | [], _ => hs
@@ -190,7 +190,7 @@ theorem Code.args_wf {η : Code} (hη : η.Wf) :
 
 /-- The arguments of a call, bound at `ks` (`Code.args`, `Val.args`): a code `r` that represents `X` and is `Wf`, with
     its objects, per argument. -/
-abbrev ArgPair := (A : Obj) × (B : Obj) × (Rel A B × Core.Rel (Obj.El A) (Obj.El B))
+abbrev ArgPair := (A : Obj) × (B : Obj) × (Rel A B × _root_.Rel (Obj.El A) (Obj.El B))
 
 /-- `Code.args` over a sound table (no variable bound) is `Sound` for `Val.args` of the same arguments, as meanings:
     what `n.io` runs a run-time definition's body under (`Expand.ioGo`: `Code.args` of the input tables). -/
@@ -319,7 +319,7 @@ theorem Tm.genHyp_kids {P : {A B : Obj} → Nat → Tm A B → Prop} (k : Nat) (
 
 namespace GenK
 
-theorem memo_sound {A B : Obj} {R : Rel A B} {X : Core.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) :
+theorem memo_sound {A B : Obj} {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) :
     ∀ K, K.WF → (GenK.memo A B R).Reps K X := fun K hK => by
   cases R with
   | lazy f =>
@@ -339,7 +339,7 @@ theorem memo_wf {A B : Obj} {R : Rel A B} (h : R.Wf) : (GenK.memo A B R).Wf := b
 
 end GenK
 
-theorem Tm.code_of {η : Code} {A B : Obj} {t : Tm A B} {X : Core.Rel A.El B.El} (h : ∀ K, K.WF → (t.gen η).Reps K X) :
+theorem Tm.code_of {η : Code} {A B : Obj} {t : Tm A B} {X : _root_.Rel A.El B.El} (h : ∀ K, K.WF → (t.gen η).Reps K X) :
     ∀ K, K.WF → (t.code η).Reps K X := by
   unfold Tm.code
   -- the condition held abstract: `split` would split the `matches` inside it
@@ -396,7 +396,7 @@ theorem rowOK_args {s : String} {c : RowCode} {D : RowDen c}
       (∀ x ∈ xs, x.2.2.Wf) → f σ xs = some ⟨A, B, v⟩ → v.Wf ∧ ∀ ss, CodesRep xs ss →
         ∃ hc : (c.ty σ).1 = A ∧ (c.ty σ).2 = B, ∀ K, K.WF → v.Reps K (hc.1 ▸ hc.2 ▸ D σ ss)) : RowOK s := by
   intro r A B xs hs hn hw
-  have err (e : String) (X : List Sem → Core.Rel (Obj.El A) (Obj.El B)) : (Rel.tab (A := A) (B := B) (.error e)).Wf ∧ ∀ ss,
+  have err (e : String) (X : List Sem → _root_.Rel (Obj.El A) (Obj.El B)) : (Rel.tab (A := A) (B := B) (.error e)).Wf ∧ ∀ ss,
       CodesRep xs ss → ∀ K, K.WF → (Rel.tab (A := A) (B := B) (.error e)).Reps K (X ss) :=
     ⟨trivial, fun _ _ _ _ => (GenK.reps_iff _ _ _).2 fun t h => by simp [Rel.Rel.runE] at h⟩
   unfold primGen; rw [hs, if_neg fun h => h hn, hf]
@@ -459,14 +459,14 @@ theorem arr_lt_take (B : Obj) (xs : List B.El) {i j : Nat} (hij : i < j) (hj : j
   rwa [e] at h
 
 /-- **`Λ(T)` at `a` is `L`** when `L` ascends strictly in `Obj.lt` and its members are the image of `a` under `T`. -/
-theorem lamDen_eq {A B : Obj} {T : Core.Rel (Obj.El A) (Obj.El B)} {a : A.El} {L : List B.El} (hL : L.Pairwise B.lt)
+theorem lamDen_eq {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} {a : A.El} {L : List B.El} (hL : L.Pairwise B.lt)
     (hm : ∀ b, b ∈ L ↔ T a b) (zs : List B.El) : lamDen T a zs ↔ zs = L :=
   ⟨fun h => let ⟨hp, hz⟩ := (lamDen_iff _ _ _).1 h; pairwise_eq_of_mem (Obj.lt_irrefl _) (fun _ _ => Obj.lt_asymm _) hp hL
     fun b => (hz b).trans (hm b).symm, fun h => (lamDen_iff _ _ _).2 (by subst h; exact ⟨hL, hm⟩)⟩
 
 /-- **`Λ(cat°)` at `xs`**: the one list strictly ascending in `Obj.lt` of the splits `(p₁, p₂)` of `xs` is the splits by
 increasing split point, since a shorter first part is a proper prefix of a longer one. -/
-theorem lamDen_splits {B : Obj} {T : Core.Rel (Obj.El (.arr B)) (Obj.El (.prod (.arr B) (.arr B)))} (xs : List B.El)
+theorem lamDen_splits {B : Obj} {T : _root_.Rel (Obj.El (.arr B)) (Obj.El (.prod (.arr B) (.arr B)))} (xs : List B.El)
     (hT : ∀ p, T xs p ↔ xs = p.1 ++ p.2) (zs : List (Obj.prod (.arr B) (.arr B)).El) :
     lamDen T xs zs ↔ zs = (List.range (xs.length + 1)).map fun k => (xs.take k, xs.drop k) :=
   lamDen_eq ((pairwise_map_range_iff _ _ _).2 fun _ _ hij hj =>
@@ -478,7 +478,7 @@ theorem lamDen_splits {B : Obj} {T : Core.Rel (Obj.El (.arr B)) (Obj.El (.prod (
 
 /-- **`Λ(prefix)` at `xs`**: the one list strictly ascending in `Obj.lt` of the prefixes of `xs` is its prefixes by
 increasing length. -/
-theorem lamDen_inits {B : Obj} {T : Core.Rel (Obj.El (.arr B)) (Obj.El (.arr B))} (xs : List B.El) (hT : ∀ ys, T xs ys ↔ ys <+: xs)
+theorem lamDen_inits {B : Obj} {T : _root_.Rel (Obj.El (.arr B)) (Obj.El (.arr B))} (xs : List B.El) (hT : ∀ ys, T xs ys ↔ ys <+: xs)
     (zs : List (List B.El)) : lamDen T xs zs ↔ zs = (List.range (xs.length + 1)).map fun k => xs.take k :=
   lamDen_eq ((pairwise_map_range_iff _ _ _).2 fun _ _ hij hj => arr_lt_take B xs hij (by omega)) (fun ys => by
     rw [hT, List.mem_map]
@@ -539,7 +539,7 @@ theorem rowOK_tails : RowOK "tails" := rowOK_of (c := RowCode.tails) rfl rfl fun
 
 /-- A row run after the keys (`GenK.after`) represents `P` when `f D`, on the keys' coreflexive `D`, holds `D ≫ P`. -/
 theorem GenK.after_row_sound {A B : Obj} {f : {K : Obj} → Tab K A → Except String (Tab K B)}
-    {P : Core.Rel A.El B.El}
+    {P : _root_.Rel A.El B.El}
     (hf : ∀ {K : Obj} (D : Tab K A) t, D.WF → f D = .ok t → ∀ k b, t.Holds k b ↔ ∃ a, D.Holds k a ∧ P a b) :
     ∀ K, K.WF → (GenK.after A B f).Reps K P :=
   GenK.ofVals_row_sound fun _ X t hX h a b => by
@@ -831,7 +831,7 @@ theorem rowOK_cmp {s : String} (hs : s ∈ cmpOps.map (·.1)) : RowOK s := by
       rcases σ with _ | ⟨_, _⟩ <;>
         exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.cmpOp_wf h hX, ⟨⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ _ h => Tab.cmpOp_den rfl h⟩⟩
 
-theorem ordRelDen_eq (s : Bool) (t : QAtomicType) (TU : Core.Rel (Obj.atom t).El (Obj.atom t).El) :
+theorem ordRelDen_eq (s : Bool) (t : QAtomicType) (TU : _root_.Rel (Obj.atom t).El (Obj.atom t).El) :
     ordRelDen s (.atom t) TU = fun a b => (∃ v, TU a v) ∧ (∃ v, TU b v) ∧ Tab.ordAt s t a b := by
   funext a b; apply propext; cases s
   · exact leqDen_iff t TU a b
@@ -1024,7 +1024,7 @@ theorem rowOK_F : RowOK "L" := rowOK_args (c := RowCode.map) rfl rfl fun _ σ xs
 open Classical in
 /-- `merge(Q)`, `Expand.primE`'s fit of the row (`testAfter`, `Tab.merge`): each `(x, y)` in demand to
 `List.merge x y` under `Q`'s meaning `TQ` as the test, `Q` run on the pairs of heads it is asked about (`est`'s rule). -/
-theorem GenK.merge_sound {B : Obj} {Q : Rel (.prod B B) (.prod B B)} {TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))}
+theorem GenK.merge_sound {B : Obj} {Q : Rel (.prod B B) (.prod B B)} {TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))}
     (hQ : ∀ K, K.WF → Q.Reps K TQ) (wQ : Q.Wf) :
     ∀ K, K.WF → (GenK.testAfter B (.prod (.arr B) (.arr B)) (.arr B) Q fun q P => Tab.merge q P).Reps K
       (fun p zs => zs = List.merge p.1 p.2 fun a b => decide (TQ (a, b) (a, b))) :=
@@ -1056,7 +1056,7 @@ theorem rowOK_merge : RowOK "merge" := rowOK_args (c := RowCode.merge) rfl rfl f
 open Classical in
 /-- `thinL(Q)`, `Expand.primE`'s fit of the row (`testVals`, `Tab.thinL`): each array in demand to `thinLDen` under
 `Q`'s meaning `TQ` as the test, `Q` run on the pairs it is asked about (`est`'s rule). -/
-theorem GenK.thinL_sound {B : Obj} {Q : Rel (.prod B B) (.prod B B)} {TQ : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))}
+theorem GenK.thinL_sound {B : Obj} {Q : Rel (.prod B B) (.prod B B)} {TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))}
     (hQ : ∀ K, K.WF → Q.Reps K TQ) (wQ : Q.Wf) :
     ∀ K, K.WF → (GenK.testVals B (.arr B) (.arr B) Q fun q X => Tab.thinL q X).Reps K
       (thinLDen fun a b => decide (TQ (a, b) (a, b))) :=
@@ -1128,7 +1128,7 @@ theorem rowOK_front : RowOK "front" := rowOK_args (c := RowCode.front) rfl rfl f
     · exact GenK.front_sound hss (hw _ (List.mem_singleton_self _))
 /-- `Rᴵ`, `Expand.primE`'s fit of the row (`onKeys`, `Tab.flat`): the `(a', b)` of `R` at the key of each pair in
 demand, kept where `a'` is its source, `R` run on the keys in demand. -/
-theorem GenK.flat_sound {I A B : Obj} {R : Rel I (.prod A B)} {X : Core.Rel I.El (Obj.prod A B).El}
+theorem GenK.flat_sound {I A B : Obj} {R : Rel I (.prod A B)} {X : _root_.Rel I.El (Obj.prod A B).El}
     (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
     ∀ K, K.WF → (GenK.onKeys I A B (.prod A B) R fun X r => Tab.flat X r).Reps K (flatDen X) :=
   GenK.ofVals_sound fun _ _ Xs _ hK wX h p b hp _ _ => by
@@ -1187,7 +1187,7 @@ theorem rowOK_foldI : RowOK "foldI" := rowOK_args (c := RowCode.foldI) rfl rfl f
 
 /-- `star(R)`, `Expand.primE`'s fit of the row (`stepAfter`, `Tab.star`): each key in demand to `μX : 𝟙 ∪ R X`,
     `R` run on the frontier each round meets (`compT_sound`, `Tab.star_holds`). -/
-theorem GenK.star_sound {B : Obj} {F : Rel B B} {TF : Core.Rel (Obj.El B) (Obj.El B)} (hF : ∀ K, K.WF → F.Reps K TF)
+theorem GenK.star_sound {B : Obj} {F : Rel B B} {TF : _root_.Rel (Obj.El B) (Obj.El B)} (hF : ∀ K, K.WF → F.Reps K TF)
     (wF : F.Wf) :
     ∀ K, K.WF → (GenK.stepAfter B B B B F fun F P => Tab.star F P).Reps K (Core.Rel.mu fun X => 𝟙 _ ∪ TF ≫ X) := by
   have hF' : ∀ (D : Tab B B) T, (GenK.compT (.ok D) F).runE {} = .ok T → D.WF →
@@ -1333,11 +1333,11 @@ private theorem alphaNonEmpty_code {A : Obj} :
   constructor
   · unfold GenK.alphaNonEmpty
     alpha_wf
-  let left : Core.Rel A.El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inl
-  let right : Core.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
-  let singleton : Core.Rel A.El (Obj.arr A).El := graph fun a => [a]
-  let prepend : Core.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
-  let tail : Core.Rel (Obj.prod A (.nonEmpty A)).El (Obj.arr A).El := graph Prod.snd ≫ toListDen
+  let left : _root_.Rel A.El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inl
+  let right : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
+  let singleton : _root_.Rel A.El (Obj.arr A).El := graph fun a => [a]
+  let prepend : _root_.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
+  let tail : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.arr A).El := graph Prod.snd ≫ toListDen
   let spec := (left° ≫ singleton ∪ right° ≫ (rpair (graph Prod.fst) tail ≫ prepend)) ≫ toListDen°
   have e : spec = graph alphaNonEmptyEl := by
     apply Core.Rel.ext
@@ -1359,11 +1359,11 @@ private theorem alphaNonEmptyConv_code {A : Obj} :
   constructor
   · unfold GenK.alphaNonEmptyConv
     alpha_wf
-  let left : Core.Rel A.El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inl
-  let right : Core.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
-  let splitList : Core.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
-  let head : Core.Rel (Obj.prod A (.arr A)).El A.El := graph Prod.fst
-  let tail : Core.Rel (Obj.prod A (.arr A)).El (Obj.nonEmpty A).El := graph Prod.snd ≫ toListDen°
+  let left : _root_.Rel A.El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inl
+  let right : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
+  let splitList : _root_.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
+  let head : _root_.Rel (Obj.prod A (.arr A)).El A.El := graph Prod.fst
+  let tail : _root_.Rel (Obj.prod A (.arr A)).El (Obj.nonEmpty A).El := graph Prod.snd ≫ toListDen°
   let singleton := Core.Rel.diff head ((𝟙 _ ∩ tail ≫ tail°) ≫ head)
   let spec := (toListDen ≫ splitList°) ≫ (singleton ≫ left ∪ rpair head tail ≫ right)
   have e : spec = (graph alphaNonEmptyEl)° := by
@@ -1609,7 +1609,7 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
   have hconst {A B : Obj} (Y : Tab A B) : ∀ K, K.WF → (GenK.const A B (.ok Y)).Reps K (rep Y) :=
     fun _ _ => (GenK.reps_iff _ _ _).2 fun t ht x y _ _ _ => by cases ht; exact Iff.rfl
   -- an error table runs to no table, so it represents every meaning
-  have herr {A B : Obj} (e : String) (X : Core.Rel (Obj.El A) (Obj.El B)) : ∀ K, K.WF → (Rel.tab (A := A) (B := B) (.error e)).Reps K X :=
+  have herr {A B : Obj} (e : String) (X : _root_.Rel (Obj.El A) (Obj.El B)) : ∀ K, K.WF → (Rel.tab (A := A) (B := B) (.error e)).Reps K X :=
     fun _ _ => (GenK.reps_iff _ _ _).2 fun t h => by simp [Rel.Rel.runE] at h
   intro n
   induction n
@@ -2134,7 +2134,7 @@ theorem _root_.Rel.Rel.tab_input {A B : Obj} {t : Tab A B} (h : t.WF) :
 /-- **What a closed run computes** (`Table.ofRun`): a `Wf` code that represents `X` in every context runs in the empty
     context to a `WF` table that is `X`. `Table.ofRun x r` is `IO.ofExcept (r.runE {} …)` (its body is not visible
     here, so no theorem names the IO action): the table it returns is the `t` of `h`. -/
-theorem _root_.Rel.Rel.runE_empty {A B : Obj} {r : Rel A B} {X : Core.Rel A.El B.El} (hr : ∀ K, K.WF → r.Reps K X)
+theorem _root_.Rel.Rel.runE_empty {A B : Obj} {r : Rel A B} {X : _root_.Rel A.El B.El} (hr : ∀ K, K.WF → r.Reps K X)
     (hw : r.Wf) {t : Tab A B} (h : r.runE {} = .ok t) : t.WF ∧ rep t = X :=
   ⟨hw.runE Known.wf_empty h, (GenK.agrees_empty ((GenK.reps_iff _ _ _).1 (hr {} Known.wf_empty) t h)).symm⟩
 

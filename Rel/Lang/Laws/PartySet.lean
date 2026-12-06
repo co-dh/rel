@@ -20,21 +20,21 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 /-! ### `under(B) = B°*` read as the least fixed point the row `star` means -/
 
 section Under
-variable {B : Core.Rel Int64 Int64}
+variable {B : _root_.Rel Int64 Int64}
 
 /-- `B°*`: `e` to `e` and to everyone below `e`. -/
-def UnderR (B : Core.Rel Int64 Int64) : Core.Rel Int64 Int64 := Core.Rel.mu fun X => 𝟙 _ ∪ B° ≫ X
+def UnderR (B : _root_.Rel Int64 Int64) : _root_.Rel Int64 Int64 := Core.Rel.mu fun X => 𝟙 _ ∪ B° ≫ X
 
 /-- `B°⁺`: `e` to everyone strictly below `e`. -/
-def PlusR (B : Core.Rel Int64 Int64) (e x : Int64) : Prop := ∃ k, B k e ∧ UnderR B k x
+def PlusR (B : _root_.Rel Int64 Int64) (e x : Int64) : Prop := ∃ k, B k e ∧ UnderR B k x
 
 /-- Each employee has at most one boss. -/
-def SimpleR (B : Core.Rel Int64 Int64) : Prop := ∀ y x z, B y x → B y z → x = z
+def SimpleR (B : _root_.Rel Int64 Int64) : Prop := ∀ y x z, B y x → B y z → x = z
 
 /-- No member of `p` is the boss of another (`𝟙 − dom(∋ ∩ (∋ B))` holds at `p`). -/
-def IndepL (B : Core.Rel Int64 Int64) (p : List Int64) : Prop := ∀ x ∈ p, ∀ z ∈ p, ¬ B z x
+def IndepL (B : _root_.Rel Int64 Int64) (p : List Int64) : Prop := ∀ x ∈ p, ∀ z ∈ p, ¬ B z x
 
-theorem under_mono (B : Core.Rel Int64 Int64) : Monotonic (fun X : Core.Rel Int64 Int64 => 𝟙 _ ∪ B° ≫ X) :=
+theorem under_mono (B : _root_.Rel Int64 Int64) : Monotonic (fun X : _root_.Rel Int64 Int64 => 𝟙 _ ∪ B° ≫ X) :=
   fun _ _ h => Core.Rel.le_iff.2 fun _ _ hab => by
     rcases hab with h0 | ⟨c, hc, hx⟩
     · exact .inl h0
@@ -135,7 +135,7 @@ end Under
 /-! ### The fold `hylo(⟨𝟙, kids(B)⟩, ⟨include, exclude⟩)` and the independent sets under `e` -/
 
 section Forest
-variable {B : Core.Rel Int64 Int64}
+variable {B : _root_.Rel Int64 Int64}
 
 local notation "FB" => Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) SF)
 
@@ -157,7 +157,7 @@ theorem forest_acyc : ∀ e w, FB e w → ¬ PlusR B e e := by
   · exact ih c hc ⟨c', hc', under_trans hu' (under_step hc (under_refl c))⟩
 
 /-- What a fold pair of `e` is: its first party under `e`, its second strictly under `e`, both independent. -/
-def ForestInv (B : Core.Rel Int64 Int64) (e : Int64) (w : List Int64 × List Int64) : Prop :=
+def ForestInv (B : _root_.Rel Int64 Int64) (e : Int64) (w : List Int64 × List Int64) : Prop :=
   (∀ x ∈ w.1, UnderR B e x) ∧ (∀ x ∈ w.2, PlusR B e x) ∧ IndepL B w.1 ∧ IndepL B w.2
 
 theorem forest_inv (hs : SimpleR B) : ∀ e w, FB e w → ForestInv B e w := by
@@ -217,8 +217,8 @@ theorem forest_inv (hs : SimpleR B) : ∀ e w, FB e w → ForestInv B e w := by
     · exact i1 x hx z hz hb
 
 /-- A choice per child of a fold value and a part: the list of values, the list of parts, and their union. -/
-theorem mapDen_build {T : Core.Rel (Obj.El .long) (Obj.El (.prod (.arr .long) (.arr .long)))}
-    {C : Core.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long))} {G : Int64 → Int64 → Prop} :
+theorem mapDen_build {T : _root_.Rel (Obj.El .long) (Obj.El (.prod (.arr .long) (.arr .long)))}
+    {C : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long))} {G : Int64 → Int64 → Prop} :
     ∀ {ks : List Int64}, (∀ k ∈ ks, ∃ v q, T k v ∧ C v q ∧ ∀ x, x ∈ q ↔ G k x) →
       ∃ vs qs, mapDen T ks vs ∧ mapDen C vs qs ∧ ∀ x, x ∈ qs.flatten ↔ ∃ k ∈ ks, G k x
   | [], _ => ⟨[], [], mapDen_nil_nil _, mapDen_nil_nil _, by simp⟩

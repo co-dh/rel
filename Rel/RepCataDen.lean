@@ -13,11 +13,11 @@ namespace Rel.Lang
 open scoped Rel.Core.Rel
 
 /-- The fold `⦇H⦈ = μY. α° F(Y) H` over `fix F`, read as `Tm.cataUP_den` reads the program's `hylo` (`PF.cataUP_core`). -/
-def foldRel {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) : Core.Rel (Obj.fix F).El B.El :=
+def foldRel {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) : _root_.Rel (Obj.fix F).El B.El :=
   Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (Core.Rel.comp (Core.Rel.graph F.toEl) H))
 
 /-- The pointwise form of the step relation of `foldRel`. -/
-theorem foldRel_iff {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
+theorem foldRel_iff {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) :
     foldRel H = Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => H (F.toEl y) b)) := by
   have : Core.Rel.comp (Core.Rel.graph F.toEl) H = fun y b => H (F.toEl y) b :=
     Core.Rel.ext fun y b => by
@@ -27,7 +27,7 @@ theorem foldRel_iff {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B)
   rw [foldRel, this]
 
 /-- The fold equation `α X = F(X) H` of `foldRel`, at the tree `α s`. -/
-theorem foldRel_alpha {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) (s : F.El (Obj.fix F).El)
+theorem foldRel_alpha {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) (s : F.El (Obj.fix F).El)
     (w : B.El) : foldRel H (F.alpha s) w ↔ ∃ y, F.mapDen (foldRel H) s y ∧ H (F.toEl y) w := by
   have e := congrFun (congrFun (hyloStep_mu F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => H (F.toEl y) b))
     (F.alpha s)) w
@@ -109,13 +109,13 @@ def LevelTrees {F : PF Obj true} {m : USize} (S : PF.Cols false F m) (L : Levels
       T (a.toNat + q) = F.alpha (F.join (PF.row S i) ts hts)
 
 /-- The fold on the trees of the nodes `s ≤ k < N`, keyed by `keyN k`. -/
-def foldFrom {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) (T : Nat → (Obj.fix F).El) (N s : Nat) :
-    Core.Rel (Obj.atom .i64).El B.El :=
+def foldFrom {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) (T : Nat → (Obj.fix F).El) (N s : Nat) :
+    _root_.Rel (Obj.atom .i64).El B.El :=
   Core.Rel.comp (Core.Rel.recip (Core.Rel.graph keyN)) (Core.Rel.comp (Core.Rel.corefl (Nat.le s))
     (Core.Rel.comp (Core.Rel.corefl (GT.gt N)) (Core.Rel.comp (Core.Rel.graph T) (foldRel H))))
 
 /-- The pointwise form of `foldFrom`. -/
-theorem foldFrom_iff {F : PF Obj true} {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) (T : Nat → (Obj.fix F).El)
+theorem foldFrom_iff {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) (T : Nat → (Obj.fix F).El)
     (N s : Nat) (key : (Obj.atom .i64).El) (w : B.El) :
     foldFrom H T N s key w ↔ ∃ k, s ≤ k ∧ k < N ∧ key = keyN k ∧ foldRel H (T k) w := by
   constructor
@@ -131,7 +131,7 @@ theorem exists_children {X : Type} (n : Nat) (f : Nat → X) :
 /-- **One round is the fold on the nodes from level `l`**: `levelStepDen` of level `l` takes the fold on the nodes from level
 `l + 1` to the fold on the nodes from level `l`. -/
 theorem levelStepDen_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols false F m} {L : Levels}
-    {H : Core.Rel (F.app fun _ => B).El B.El} {T : Nat → (Obj.fix F).El} (hT : LevelTrees S L T)
+    {H : _root_.Rel (F.app fun _ => B).El B.El} {T : Nat → (Obj.fix F).El} (hT : LevelTrees S L T)
     (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
     (hri : ∀ q < L.T.toNat, L.ri q < m.toNat) (hN : L.T.toNat < 2 ^ 64) {l : Nat} (hl : l < L.nlev) :
     levelStepDen S L H l (foldFrom H T L.T.toNat (L.start (l + 1))) = foldFrom H T L.T.toNat (L.start l) := by
@@ -177,7 +177,7 @@ theorem levelStepDen_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols f
 hypotheses: `hlev` (each level has bounds `a + c = a' ≤ T`), `hri` (payload rows are `< m`), `h0` (level 0 starts at row 0,
 so the levels cover every node: they are contiguous, `Levels.start_succ`, and end at `T`), `hT` (`LevelTrees`). -/
 theorem cataRel_levels_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols false F m} {L : Levels}
-    {H : Core.Rel (F.app fun _ => B).El B.El} {T : Nat → (Obj.fix F).El} (hT : LevelTrees S L T)
+    {H : _root_.Rel (F.app fun _ => B).El B.El} {T : Nat → (Obj.fix F).El} (hT : LevelTrees S L T)
     (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
     (hri : ∀ q < L.T.toNat, L.ri q < m.toNat) (h0 : L.start 0 = 0) :
     cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) = fun key w => ∃ k < L.T.toNat, key = keyN k ∧ foldRel H (T k) w := by
@@ -553,7 +553,7 @@ theorem Levels.exists_blk {L : Levels}
 
 /-- No node (`T = 0`): no round writes a pair. -/
 theorem cataRel_empty {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols false F m} {L : Levels}
-    {H : Core.Rel (F.app fun _ => B).El B.El}
+    {H : _root_.Rel (F.app fun _ => B).El B.El}
     (hlev : ∀ l < L.nlev, ∃ a c a' : USize, L.bounds l = .ok (a, c, a') ∧ a.toNat + c.toNat = a'.toNat ∧ a'.toNat ≤ L.T.toNat)
     (hT : L.T.toNat = 0) : cataRel (levelStepDen S L H) L.nlev (fun _ _ => False) = fun _ _ => False := by
   have : ∀ n ≤ L.nlev, ∀ X, cataRel (levelStepDen S L H) n X = X := by
@@ -575,7 +575,7 @@ theorem cataRel_empty {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols false
 map `T` of the levels (`LevelTrees`; one exists when `T > 0`, and `treeAt` is it), `L.nlev` rounds from the empty start are the
 fold `foldRel H` on the tree `T k` of every sorted node `k < L.T`, keyed `keyN k`; with no node they are empty. -/
 theorem Tab.cataRel_levels_trees {F : PF Obj true} {n m : USize} {B : Obj} {lo up : Arr .i64 n} {d : Arr .i64 m}
-    {S : PF.Cols false F m} {L : Levels} {H : Core.Rel (F.app fun _ => B).El B.El} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
+    {S : PF.Cols false F m} {L : Levels} {H : _root_.Rel (F.app fun _ => B).El B.El} {SN EN : Nat → Nat} {xs : List (Nat × Nat)}
     (hSN : SN = cellWord lo) (hEN : EN = cellWord up)
     (hxs : xs = cellForest F.Sh.2 (PF.rowsImpl S) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN)
     (hn63 : n.toNat < 2 ^ 63) (hm63 : m.toNat < 2 ^ 63)
@@ -863,7 +863,7 @@ theorem Tab.levels_slice_trees (T : Nat → (Obj.fix F).El) (hT : LevelTrees S L
 sorted node `k < T`, the forest node `v = g k` it is (`g` hits every forest node, FIXF-11j) has depth `L.lvl k` and the preorder slice
 at its payload row `L.ri k` of length `size xs v`, which is a `TreeOK` tree, and the `L.nlev` rounds relate `keyN k` to `w` exactly
 when `foldRel H` of that slice does. No `T` in the statement. -/
-theorem Tab.cataRel_levels_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
+theorem Tab.cataRel_levels_cells {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) :
     ∃ g : List Nat, (∀ v < xs.length, ∃ k < L.T.toNat, g.getD k 0 = v) ∧ Lvl0 L xs g ∧
     ∀ k < L.T.toNat, g.getD k 0 < xs.length ∧ L.ri k = cellRow n.toNat SN (fun i => EN i - SN i) (g.getD k 0) ∧
       (xs.getD (g.getD k 0) (0, 0)).1 = L.lvl k ∧
@@ -895,7 +895,7 @@ theorem Tab.cataRel_levels_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B
 /-- **The level fold on a cell's root is the fold of the cell** (FIXF-11j): for every nonempty cell `i` there is a sorted node `k` of
 level `0` whose payload row is `SN i`, whose forest node `v` has `size xs v = EN i - SN i` (`cell_root`), and the level rounds
 relate `keyN k` to `w` exactly when `foldRel H` of the cell's `TreeOK` slice does. -/
-theorem Tab.cataRel_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
+theorem Tab.cataRel_cells {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) :
     ∀ i < n.toNat, SN i < EN i → ∃ k < L.T.toNat, L.lvl k = 0 ∧ L.ri k = SN i ∧
       (∃ v < xs.length, L.ri k = cellRow n.toNat SN (fun i => EN i - SN i) v ∧ size xs v = EN i - SN i) ∧
       ∃ hok : TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i)),
@@ -922,7 +922,7 @@ theorem Tab.cataRel_cells {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) :
 /-- **The level fold on sorted node `i` is the fold of cell `i`** (FIXF-10d, the join of `rootOf`): when level 0 has `n` nodes
 (`c0 = n`), every cell is nonempty (`levelOf_zero_cells`: level 0 lists the nonempty cells' roots), so sorted node `i < n` is
 the root of cell `i` (`g i = Σ_{<i} width`, `Lvl0`), its payload row is `SN i`, and its rounds read `foldRel H` of the cell slice. -/
-theorem Tab.cataRel_roots {B : Obj} (H : Core.Rel (F.app fun _ => B).El B.El) {a c a' : USize}
+theorem Tab.cataRel_roots {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) {a c a' : USize}
     (hb0 : L.bounds 0 = .ok (a, c, a')) (hc0 : c.toNat = n.toNat) :
     (∀ i < n.toNat, SN i < EN i) ∧ ∀ i < n.toNat, i < L.T.toNat ∧ L.ri i = SN i ∧
       ∃ hok : TreeOK F.Sh.2 (rowSlice (PF.rowsImpl S).toList (SN i) (EN i - SN i)),
