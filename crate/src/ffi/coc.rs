@@ -21,7 +21,7 @@ pub fn die(args: core::fmt::Arguments) -> ! {
 /// past) is the same stop.
 pub fn view<'a>(who: &str, meta: B<'a>, pack: B<'a>, n: usize) -> Coc<'a> {
     coc::view(meta.bytes(), pack.bytes(), n).unwrap_or_else(|e| match e {
-        ViewErr::Meta => die(format_args!("{who}: {e}\n")),
+        ViewErr::Meta | ViewErr::Step(_) => die(format_args!("{who}: {e}\n")),
         ViewErr::Pack { .. } => die(format_args!("qlean: {e}\n")),
     })
 }

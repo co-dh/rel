@@ -27,7 +27,8 @@ theorem nblk_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0
     {nul : ByteArray} :
     Column.nblk (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = (x.size / w + 2 ^ lg - 1) / 2 ^ lg ∧
       Column.blk (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = 2 ^ lg ∧
-      Column.lgAt (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = lg := by
+      Column.lgAt (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = lg ∧
+      Column.stepAt (Kernel.Coc.encodeAt lg w.toUSize x nul).1 = 1 := by
   have hwt : w.toUSize.toNat = w := by
     rcases System.Platform.numBits_eq with h | h <;> simp [Nat.toUSize, h] <;> omega
   unfold Kernel.Coc.encodeAt
@@ -37,11 +38,11 @@ theorem nblk_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0
   generalize Kernel.Coc.planBlock lg w n x nul = blk at hd ⊢
   have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
     ((Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg))).map fun x =>
-      (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) (fun b h => by
+      (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) 1 (fun b h => by
       simp only [Array.size_map, Array.size_range] at h
       simp only [Array.getElem_map, getElem_range]
       exact Nat.lt_of_le_of_lt (hd b (mul_lt_of_lt_cdiv (Nat.two_pow_pos lg) h)).1 (by decide))
-  exact ⟨by rw [hMr.1]; simp, by rw [blk_of_lgAt _ (by rw [hMr.2.1]; exact hlg), hMr.2.1], hMr.2.1⟩
+  exact ⟨by rw [hMr.1]; simp, by rw [blk_of_lgAt _ (by rw [hMr.2.1]; exact hlg), hMr.2.1], hMr.2.1, hMr.2.2.1⟩
 
 /-- A column encoded with no null bitmap flags no block (`nulAt_encodeAt`). -/
 theorem nulAt_encodeAt_empty (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0 < w) (hw : w ≤ 8) (x : ByteArray)
@@ -92,11 +93,11 @@ theorem foRWF_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw :
   have hbget : ∀ b (h : b < bs.size), bs[b] = blk b := by
     intro b h; subst hbs; simp only [Array.getElem_map, getElem_range]
   have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
-    (bs.map fun x => (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) (fun b h => by
+    (bs.map fun x => (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) 1 (fun b h => by
       simp only [Array.size_map] at h; simp only [Array.getElem_map]; rw [hbget b h]
       exact Nat.lt_of_le_of_lt (hd b (mul_lt_of_lt_cdiv hBp (hbsz ▸ h))).1 (by decide))
-  generalize Kernel.Coc.foRMeta lg (Kernel.Coc.sumNul w) n _ = M at hMr ⊢
-  obtain ⟨hnb, hlgM, hMb⟩ := hMr
+  generalize Kernel.Coc.foRMeta lg (Kernel.Coc.sumNul w) n _ 1 = M at hMr ⊢
+  obtain ⟨hnb, hlgM, -, hMb⟩ := hMr
   have hBM : Column.blk M = 2 ^ lg := by rw [blk_of_lgAt M ⟨hlgM ▸ hlg.1, hlgM ▸ hlg.2⟩, hlgM]
   simp only [Array.size_map] at hnb hMb
   have hQ := pack_blockStart M (2 ^ lg) hBM bs (·.2.2.2.2 % 128) hnb (fun c h => by rw [Column.widthAt, (hMb c h).2]; simp)

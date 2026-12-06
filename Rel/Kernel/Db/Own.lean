@@ -18,8 +18,9 @@ def Enc.wf? (t : QAtomicType) (n : USize) (e : Enc) : Option (PLift (Enc.WF t n 
   match e with
   | .foR md pk =>
     if h : t.width.isSome ∧ (t = .u1 → Column.u1Ok md pk = true) ∧ n.toNat ≤ Column.blk md * Column.nblk md ∧
-        Column.lgOk md ∧ ∀ b < Column.nblk md, Column.nulAt md b = true → ∃ j < Column.blk md,
-          b * Column.blk md + j < n.toNat ∧ Column.foRNul md pk (Column.blockStarts md) (b * Column.blk md + j) = true
+        Column.lgOk md ∧ (∀ b < Column.nblk md, Column.nulAt md b = true → ∃ j < Column.blk md,
+          b * Column.blk md + j < n.toNat ∧ Column.foRNul md pk (Column.blockStarts md) (b * Column.blk md + j) = true) ∧
+        Column.stepOk md
     then some ⟨by
       cases t <;> exact ⟨h.1, fun hu i hi v hv =>
         Verify.u1Ok_bound md pk (h.2.1 hu) i (Nat.div_lt_of_lt_mul (by omega)) v hv, h.2.2⟩⟩

@@ -100,7 +100,7 @@ mod tests {
     // is /data/tmp/qrs/A1/{gen.c,diff_test.rs}; only the `std` and `one_width` assertions of that test have a live subject
     #[test] fn std_grid_and_one_width_of_a_constant_column() {
         let (z, base, off, width) = ([0i64], [7i64], [0u64], [0u8]);
-        let meta = Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width, n: 3, nblk: 1, mblk: 1 };
+        let meta = Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width, step: 1, n: 3, nblk: 1, mblk: 1 };
         let c = Coc { meta, pack: &[] };
         assert_eq!((c.std(3), c.std(1025), c.std(0)), (true, false, false));
         assert_eq!(c.one_width(), 0);
@@ -111,7 +111,7 @@ mod tests {
         let (z, base, off, width) = ([0i64], [99i64], [0u64], [6u8 | crate::coc::NUL_FLAG]);
         let mut pack = [0u8; (1 << crate::DEFAULT_LG) * 6 / 8];
         (pack[0], pack[1]) = (1, 6 << 4); // residuals 1, 0 (bits 6..12), 6 (bits 12..18)
-        let meta = Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width, n: 3, nblk: 1, mblk: 1 };
+        let meta = Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width, step: 1, n: 3, nblk: 1, mblk: 1 };
         let c = Coc { meta, pack: &pack };
         assert_eq!((c.meta.w(0), c.meta.nul(0), c.meta.res_end(), c.one_width()), (6, true, pack.len(), 6));
         assert_eq!((c.is_nul(0), c.is_nul(1), c.is_nul(2), c.get(0), c.get(2)), (false, true, false, 100, 105));

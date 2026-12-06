@@ -360,7 +360,7 @@ pub mod tests {
         let (z, off) = (std::vec![0i64; nb], (0..nb as u64).map(|b| b * blk as u64).collect::<std::vec::Vec<_>>());
         let pack: std::vec::Vec<u8> = (0..nb * blk).map(|i| ((i / blk) * 131 + (i % blk) * 7) as u8).collect();
         let width = std::vec![8u8; nb];
-        let meta = crate::coc::Meta { base: &base, maxv: &z, off: &off, bsum: &z, width: &width, lg: crate::DEFAULT_LG, n, nblk: nb, mblk: nb };
+        let meta = crate::coc::Meta { base: &base, maxv: &z, off: &off, bsum: &z, width: &width, lg: crate::DEFAULT_LG, step: 1, n, nblk: nb, mblk: nb };
         let c = crate::coc::Coc { meta, pack: &pack };
         let mut one = std::vec![0i64; n];
         crate::codec::decode(serial, &c, &mut one);

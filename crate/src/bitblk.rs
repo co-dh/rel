@@ -71,7 +71,7 @@ mod coc_tests {
         let (blk, nb) = (1usize << lg, n.div_ceil(1 << lg));
         let mut pack = vec![0u8; nb * blk / 8];
         pack[..payload.len()].copy_from_slice(payload);
-        let mut m = vec![0u64; (33 * nb + 24).div_ceil(8) + 1];
+        let mut m = vec![0u64; (33 * nb + 32).div_ceil(8) + 1];
         let any = |b: usize| (b * blk / 8..((b + 1) * blk / 8).min(payload.len())).any(|i| payload[i] != 0);
         for b in 0..nb {
             m[nb + b] = any(b) as u64; // maxv; base 0
@@ -80,6 +80,7 @@ mod coc_tests {
         m[4 * nb + 2] = lg as u64; // trailer: sumnul, sumn, lg
         let mb = pod::bytes_mut(&mut m);
         mb[32 * nb + 24..33 * nb + 24].fill(1); // width
+        mb[33 * nb + 24] = 1; // step
         let pk = pack.chunks(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect();
         (m, pk)
     }
@@ -91,7 +92,7 @@ mod coc_tests {
     fn bit(p: &[u8], i: usize) -> i64 { (p[i >> 3] >> (i & 7) & 1) as i64 }
     fn view_of<'a>(m: &'a [u64], p: &'a [u64], n: usize, lg: u32) -> Coc<'a> {
         let nb = n.div_ceil(1 << lg);
-        view(&pod::bytes(m)[..33 * nb + 24], pod::bytes(p), n).unwrap_or_else(|e| panic!("{e}"))
+        view(&pod::bytes(m)[..33 * nb + 32], pod::bytes(p), n).unwrap_or_else(|e| panic!("{e}"))
     }
     #[test] fn coc_w1_answers_equal_the_bits_answers() {
         let mut s = 0x9E3779B97F4A7C15u64;

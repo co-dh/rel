@@ -193,8 +193,8 @@ def bitAt (b : ByteArray) (i : Nat) : Bool :=
   ((b[i / 8]?.getD 0) >>> (i % 8).toUInt8) &&& 1 == 1
 
 /-- Blocks in a Frame-of-Reference payload, from the 33 bytes each one contributes to `metadata`.
-Exact rather than a floor even though the trailer follows the last block: the trailer is 24 bytes and
-a block's share is 33, so it never reaches the next multiple. -/
+Exact rather than a floor even though 32 bytes besides the blocks' own (the trailer and the step) are there: a
+block's share is 33, so they never reach the next multiple. -/
 def nblk (metadata : ByteArray) : Nat := metadata.size / 33
 
 /-- The trailer's `lg` as stored: the block size's base-2 logarithm. -/
@@ -209,6 +209,12 @@ def lgOk (metadata : ByteArray) : Bool := 6 ≤ lgAt metadata && lgAt metadata �
 column's reads total and cheap — `2 ^ lg` at an arbitrary `UInt64` would not be — and every fact the
 layout rests on (a positive block size, an 8-byte-aligned block start) unconditional. -/
 def lgOf (metadata : ByteArray) : Nat := min 16 (max 6 (lgAt metadata))
+
+/-- The column's step, after the widths: element `i` is `base + step * residual`. -/
+def stepAt (metadata : ByteArray) : UInt64 := bitsAt metadata (33 * nblk metadata + 24) 8
+
+/-- Whether the step is one the layout admits, `1 ≤ step < 2 ^ 63`; `Enc.WF` requires it. -/
+def stepOk (metadata : ByteArray) : Bool := 1 ≤ stepAt metadata && stepAt metadata < 0x8000000000000000
 
 /-- `2 ^ lgOf`, the elements a block holds. -/
 def blk (metadata : ByteArray) : Nat := 2 ^ lgOf metadata
@@ -329,7 +335,7 @@ instead, `blockStarts_get` being that this is the same number. It is not `0`, wh
 with the wrong element rather than decline. -/
 def foRBits (metadata pack : ByteArray) (starts : Array Nat) (i : Nat) : UInt64 :=
   let b := i / blk metadata
-  baseAt metadata b + resAt pack (match starts[b]? with | some s => s | none => blockStart metadata b)
+  baseAt metadata b + stepAt metadata * resAt pack (match starts[b]? with | some s => s | none => blockStart metadata b)
     (widthAt metadata b) (i % blk metadata)
 
 /-- `2 ^ d - 1` as a `UInt64`, all ones at `d ≥ 64`: by a shift, since `2 ^ d` is a big `Nat` from `d = 63`. -/
@@ -360,7 +366,8 @@ width is rejected, even where each of its values happens to be `0` or `1`. One b
 at base `-1`, the writer's `{0, 1, null}`, whose residuals `0` (the null), `1` and `2` fill width 2, so no bound of the
 width refuses residual `3`. -/
 def u1Ok (metadata pack : ByteArray) : Bool :=
-  Nat.all (nblk metadata) fun b _ =>
+  -- the bounds below read `base + residual`, which is the value only at step 1
+  stepAt metadata == 1 && Nat.all (nblk metadata) fun b _ =>
     decide ((baseAt metadata b).toNat + (ones (widthAt metadata b)).toNat < 2) ||
       nulAt metadata b && baseAt metadata b == 0xffffffffffffffff &&
         Nat.all (blk metadata) fun j _ => decide (resAt pack (blockStart metadata b) (widthAt metadata b) j < 3)
@@ -505,8 +512,8 @@ def WF (t : QAtomicType) (n : USize) (e : Enc) : Prop :=
     t.width.isSome ∧ (t = .u1 → ∀ i < n.toNat, ∀ v, foROpt metadata pack (blockStarts metadata) i = some v → v.toNat < 2) ∧
       n.toNat ≤ blk metadata * nblk metadata ∧ lgOk metadata ∧
       -- owner decision F: a block is flagged only where it holds a null, so a column's `hasNul` is its rows' flags
-      ∀ b < nblk metadata, nulAt metadata b = true → ∃ j < blk metadata, b * blk metadata + j < n.toNat ∧
-        foRNul metadata pack (blockStarts metadata) (b * blk metadata + j) = true
+      (∀ b < nblk metadata, nulAt metadata b = true → ∃ j < blk metadata, b * blk metadata + j < n.toNat ∧
+        foRNul metadata pack (blockStarts metadata) (b * blk metadata + j) = true) ∧ stepOk metadata
   -- owner decision M (PLAN): the encodings are `foR` and `pos`; `pos` holds the positions `0..n-1`, so it is a long
   | .i64, .pos => True
   | _, _ => False

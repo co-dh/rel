@@ -358,7 +358,7 @@ mod a17_tests {
     #[test] fn move_pack_zero_pads_a_short_pack() {
         // block 0 of width 8 whose pack holds 3 of its 1024 bytes: the rest reads as zeros, `Column.resAt`'s convention
         let (base, z, off, width) = ([5i64], [0i64], [0u64], [8u8]);
-        let meta = crate::coc::Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width, n: 3, nblk: 1, mblk: 1 };
+        let meta = crate::coc::Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width, step: 1, n: 3, nblk: 1, mblk: 1 };
         let c = Coc { meta, pack: &[1, 2, 3] };
         let mut res = [0xa5u8; crate::BLK];
         let mut p = EncPack { nb: 3, base: 5, width: 8, res: &mut res };
@@ -434,7 +434,7 @@ mod tests {
         }
         let nbk = n.div_ceil(BLK);
         let c = Coc { meta: crate::coc::Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &maxv, off: &off, bsum: &bsum, width: &width,
-                                                n, nblk: nbk, mblk: 2 },
+                                                step: 1, n, nblk: nbk, mblk: 2 },
                       pack: &pack };
         let mut out = vec![T::wrap(0); n];
         decode(&c, &mut out);

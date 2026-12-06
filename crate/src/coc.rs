@@ -7,10 +7,12 @@ pub const NUL_FLAG: u8 = 0x80;
 /// The width byte's residual width (Lean `widthAt`).
 pub const WIDTH_MASK: u8 = 0x7f;
 
-/// `coc_meta_view`: the 33*mblk + 24 byte buffer (the trailer: sumnul, sumn, lg, then the widths).
+/// `coc_meta_view`: the 33*mblk + 32 byte buffer (the trailer: sumnul, sumn, lg, then the widths, then the step).
 #[derive(Clone, Copy)]
 pub struct Meta<'a> {
     pub base: &'a [i64], pub maxv: &'a [i64], pub off: &'a [u64], pub bsum: &'a [i64], pub width: &'a [u8],
+    /// Lean `stepAt`: row `i` is `base + step * residual`, `1 <= step < 2^63`
+    pub step: u64,
     /// the block size is `1 << lg`, `MIN_LG <= lg <= MAX_LG`
     pub lg: u32,
     /// slices are mblk long; nblk <= mblk is what n reaches
@@ -20,22 +22,29 @@ pub struct Meta<'a> {
 pub struct Coc<'a> { pub meta: Meta<'a>, pub pack: &'a [u8] }
 
 impl<'a> Meta<'a> {
-    /// coc.rs; None = misaligned buffer, or one shorter than `33 * (len / 33) + 24` where C reads past it, or whose `lg` is outside `MIN_LG ..= MAX_LG`
-    pub fn new(m: &'a [u8], n: usize) -> Option<Self> {
+    /// coc.rs; refuses a misaligned buffer, one shorter than `33 * (len / 33) + 32` where C reads past it, an `lg` outside
+    /// `MIN_LG ..= MAX_LG` and a step outside `1 .. 2^63`
+    pub fn new(m: &'a [u8], n: usize) -> Result<Self, ViewErr> {
         let nb = m.len() / 33;
-        if m.len() < 33 * nb + 24 { return None }
+        if m.len() < 33 * nb + 32 { return Err(ViewErr::Meta) }
         let (w, tail) = m.split_at(32 * nb + 24);
         let (head, sums) = w.split_at(32 * nb);
         let (base, rest) = head.split_at(8 * nb);
         let (maxv, rest) = rest.split_at(8 * nb);
         let (off, bsum) = rest.split_at(8 * nb);
-        let lg = pod::cast::<u64>(&sums[16..24])?[0];
-        if !(crate::MIN_LG as u64..=crate::MAX_LG as u64).contains(&lg) { return None }
+        let lg = pod::cast::<u64>(&sums[16..24]).ok_or(ViewErr::Meta)?[0];
+        if !(crate::MIN_LG as u64..=crate::MAX_LG as u64).contains(&lg) { return Err(ViewErr::Meta) }
         let (lg, n) = (lg as u32, n.min(nb << lg));
-        Some(Meta {
-            base: pod::cast(base)?, maxv: pod::cast(maxv)?, off: pod::cast(off)?, bsum: pod::cast(bsum)?,
+        // the step follows the widths, so it is unaligned
+        let step = u64::from_le_bytes(tail[nb..nb + 8].try_into().map_err(|_| ViewErr::Meta)?);
+        if step == 0 || step >= 1 << 63 { return Err(ViewErr::Meta) }
+        // TEMPORARY until the readers multiply by the step
+        if step != 1 { return Err(ViewErr::Step(step)) }
+        Ok(Meta {
+            base: pod::cast(base).ok_or(ViewErr::Meta)?, maxv: pod::cast(maxv).ok_or(ViewErr::Meta)?,
+            off: pod::cast(off).ok_or(ViewErr::Meta)?, bsum: pod::cast(bsum).ok_or(ViewErr::Meta)?,
             width: &tail[..nb],
-            lg,
+            step, lg,
             n, nblk: n.div_ceil(1 << lg), mblk: nb,
         })
     }
@@ -119,11 +128,12 @@ pub fn lanes<'b>(p: &'b [u8], w: &mut u8, nb: usize, buf: &'b mut [u8]) -> &'b [
 }
 
 /// Why a metadata array and a pack are no column.
-pub enum ViewErr { Meta, Pack { pack: usize, end: usize, mblk: usize } }
+pub enum ViewErr { Meta, Step(u64), Pack { pack: usize, end: usize, mblk: usize } }
 impl core::fmt::Display for ViewErr {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            ViewErr::Meta => f.write_str("the metadata array is not a column's 33 * nblk + 24 bytes with 6 <= lg <= 16"),
+            ViewErr::Meta => f.write_str("the metadata array is not a column's 33 * nblk + 32 bytes with 6 <= lg <= 16 and 1 <= step < 2^63"),
+            ViewErr::Step(s) => write!(f, "step {s}: this build reads only step 1"),
             // coc.rs `coc_attach`'s text
             ViewErr::Pack { pack, end, mblk } => write!(f, "a Frame of Reference pack of {pack} bytes, where the residuals of {mblk} blocks end at {end}"),
         }
@@ -131,7 +141,7 @@ impl core::fmt::Display for ViewErr {
 }
 /// coc.rs `coc_view` over slices: `mv`, `pv` as a column of at most `n` elements (cut to what the blocks hold).
 pub fn view<'a>(mv: &'a [u8], pv: &'a [u8], n: usize) -> Result<Coc<'a>, ViewErr> {
-    let m = Meta::new(mv, n).ok_or(ViewErr::Meta)?;
+    let m = Meta::new(mv, n)?;
     Coc::attach(m, pv).ok_or(ViewErr::Pack { pack: pv.len(), end: m.res_end(), mblk: m.mblk })
 }
 
@@ -145,7 +155,7 @@ mod tests {
             let pack: Vec<u8> = (0..BLK * w as usize / 8).map(|_| { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s as u8 }).collect();
             let base = [s as i64]; let (z, off, width) = ([0i64], [0u64], [w]);
             let meta = super::Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width,
-                                     n: BLK, nblk: 1, mblk: 1 };
+                                     step: 1, n: BLK, nblk: 1, mblk: 1 };
             let c = super::Coc { meta, pack: &pack };
             for nb in [1, 7, 63, 64, 1023, 1024] {
                 let mut got = vec![T::wrap(0x5A); nb];
@@ -164,17 +174,22 @@ mod tests {
     // expected values: coc.rs's coc_attach (aborts) and coc_meta_view at 152d98f
     #[test] fn attach_refuses_what_c_aborts_on() {
         let (z, off, width) = ([0i64], [0u64], [8u8]);
-        let meta = super::Meta { lg: crate::DEFAULT_LG, base: &z, maxv: &z, off: &off, bsum: &z, width: &width, n: 1, nblk: 1, mblk: 1 };
+        let meta = super::Meta { lg: crate::DEFAULT_LG, base: &z, maxv: &z, off: &off, bsum: &z, width: &width, step: 1, n: 1, nblk: 1, mblk: 1 };
         let res = BLK; // one block of width 8
         assert!(super::Coc::attach(meta, &vec![0u8; res]).is_some());
         assert!(super::Coc::attach(meta, &vec![0u8; res + 8]).is_none());
     }
     #[test] fn meta_new_refuses_a_misaligned_or_short_buffer() {
-        let mut v = vec![0u64; 8];
+        let mut v = vec![0u64; 9];
         v[6] = 10; // lg
-        let b = &*crate::pod::bytes_mut(&mut v);
-        assert!(super::Meta::new(&b[..57], 1).is_some()); // 33 + 24
-        assert!(super::Meta::new(&b[1..58], 1).is_none());
-        assert!(super::Meta::new(&b[..40], 1).is_none());
+        let b = crate::pod::bytes_mut(&mut v);
+        b[57] = 1; // step, after one width byte
+        assert!(super::Meta::new(&b[..65], 1).is_ok()); // 33 + 32
+        assert!(super::Meta::new(&b[1..66], 1).is_err());
+        assert!(super::Meta::new(&b[..40], 1).is_err());
+        b[57] = 3;
+        assert!(matches!(super::Meta::new(&b[..65], 1), Err(super::ViewErr::Step(3))));
+        b[57] = 0;
+        assert!(matches!(super::Meta::new(&b[..65], 1), Err(super::ViewErr::Meta)));
     }
 }

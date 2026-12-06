@@ -49,22 +49,22 @@ def column (t : QAtomicType) (n : USize) (e : Enc) : IO Unit := do
 
 -- 64 longs 0..62 and one outlier: Frame of Reference, one block of 1024 at 40 bits (5120 residual bytes)
 /--
-info: extern: ok count 64 metadata 57 bytes, pack 5120 bytes
-body:   ok count 64 metadata 57 bytes, pack 5120 bytes
+info: extern: ok count 64 metadata 65 bytes, pack 5120 bytes
+body:   ok count 64 metadata 65 bytes, pack 5120 bytes
 -/
 #guard_msgs in
 #eval column .i64 64 (Kernel.Coc.encode 8 (dense ((List.range 63).map (·.toUInt64) ++ [1000000000000])))
 
 /--
-info: extern: ok count 0 metadata 24 bytes, pack 0 bytes
-body:   ok count 0 metadata 24 bytes, pack 0 bytes
+info: extern: ok count 0 metadata 32 bytes, pack 0 bytes
+body:   ok count 0 metadata 32 bytes, pack 0 bytes
 -/
 #guard_msgs in
 #eval column .i64 0 (Kernel.Coc.encode 8 .empty)
 
 /--
-info: extern: ok count 3 metadata 57 bytes, pack 256 bytes
-body:   ok count 3 metadata 57 bytes, pack 256 bytes
+info: extern: ok count 3 metadata 65 bytes, pack 256 bytes
+body:   ok count 3 metadata 65 bytes, pack 256 bytes
 -/
 #guard_msgs in
 #eval column .i64 3 (Kernel.Coc.encode 8 (dense [2, 0, 1]))
@@ -94,9 +94,9 @@ def good : ByteArray :=
   | .foR m p => match ownImage ⟨QAtomicType.i64.code.toUInt8, 2, 2, #[m, p]⟩ with | .ok b => b | .error _ => .empty
   | _ => .empty
 
--- header 24, part table 24..56, part 0 (57 bytes) at `ownOff 56 = 88`, part 1 (128 bytes) at `ownOff 145 = 184`,
+-- header 24, part table 24..56, part 0 (65 bytes) at `ownOff 56 = 88`, part 1 (128 bytes) at `ownOff 153 = 192`,
 -- 32 trailing zeros
-#guard good.size == 344
+#guard good.size == 352
 
 /-- `b` with byte `i` set to `v` for each `(i, v)`. -/
 def mutate (b : ByteArray) (edits : List (Nat × UInt8)) : ByteArray :=
@@ -130,10 +130,10 @@ body:   byte 0: the magic `qleancol`
 #guard_msgs in #eval readBoth (mutate good [(0, 120)])
 
 /--
-info: extern: byte 8: format version 9, found 2; a file before version 9 is rewritten by `set` from the data it was made from: version 9 removed the patch list, 8 made null residual 0, 7 removed the attribute byte and the domain name, and 5 removed the dense `bytes` (kind 0) and `alp` (kind 3) forms
-body:   byte 8: format version 9, found 2; a file before version 9 is rewritten by `set` from the data it was made from: version 9 removed the patch list, 8 made null residual 0, 7 removed the attribute byte and the domain name, and 5 removed the dense `bytes` (kind 0) and `alp` (kind 3) forms
+info: extern: byte 8: format version 10, found 9; a file before version 10 is rewritten by `set` from the data it was made from: version 10 added the column step, 9 removed the patch list, 8 made null residual 0, 7 removed the attribute byte and the domain name, and 5 removed the dense `bytes` (kind 0) and `alp` (kind 3) forms
+body:   byte 8: format version 10, found 9; a file before version 10 is rewritten by `set` from the data it was made from: version 10 added the column step, 9 removed the patch list, 8 made null residual 0, 7 removed the attribute byte and the domain name, and 5 removed the dense `bytes` (kind 0) and `alp` (kind 3) forms
 -/
-#guard_msgs in #eval readBoth (mutate good [(8, 2)])
+#guard_msgs in #eval readBoth (mutate good [(8, 9)])
 
 -- a kind at a part count not its own
 /--
@@ -194,17 +194,17 @@ body:   part 0 at byte 24: 32 reserved bytes after byte 56 before its data, foun
 -/
 #guard_msgs in #eval readBoth (mutate good [(24, 72)])
 
--- part 0's length 57 + 256
+-- part 0's length 65 + 256
 /--
-info: extern: part 0 at byte 24: 313 bytes from byte 88, the file is 344 bytes
-body:   part 0 at byte 24: 313 bytes from byte 88, the file is 344 bytes
+info: extern: part 0 at byte 24: 321 bytes from byte 88, the file is 352 bytes
+body:   part 0 at byte 24: 321 bytes from byte 88, the file is 352 bytes
 -/
 #guard_msgs in #eval readBoth (mutate good [(33, 1)])
 
--- part 1 too close after part 0, which ends at byte 145
+-- part 1 too close after part 0, which ends at byte 153
 /--
-info: extern: part 1 at byte 40: 32 reserved bytes after byte 145 before its data, found offset 160
-body:   part 1 at byte 40: 32 reserved bytes after byte 145 before its data, found offset 160
+info: extern: part 1 at byte 40: 32 reserved bytes after byte 153 before its data, found offset 160
+body:   part 1 at byte 40: 32 reserved bytes after byte 153 before its data, found offset 160
 -/
 #guard_msgs in #eval readBoth (mutate good [(40, 160)])
 
@@ -218,7 +218,7 @@ def readAt (t : QAtomicType) (b : ByteArray) : IO Unit := do
 
 -- `own::check`, which the body does not model: Frame of Reference metadata of 20 bytes is no whole block
 /--
-info: extern: part 0: Frame of Reference metadata of 33 bytes a block and a 24-byte trailer, found 20 bytes
+info: extern: part 0: Frame of Reference metadata of 33 bytes a block and a 32-byte trailer, found 20 bytes
 body:   a Frame of Reference column that is not 0 well-formed elements of Rel.QAtomicType.i64 (`Enc.wf?`)
 -/
 #guard_msgs in
@@ -227,8 +227,8 @@ body:   a Frame of Reference column that is not 0 well-formed elements of Rel.QA
 
 -- `own::fit`'s refusals at a type: no width, another code, a kind that is no column
 /--
-info: extern: ok count 2 metadata 57 bytes, pack 128 bytes
-body:   ok count 2 metadata 57 bytes, pack 128 bytes
+info: extern: ok count 2 metadata 65 bytes, pack 128 bytes
+body:   ok count 2 metadata 65 bytes, pack 128 bytes
 -/
 #guard_msgs in #eval readAt .i64 good
 
@@ -262,8 +262,8 @@ body:   a Frame of Reference column that is not 2 well-formed elements of Rel.QA
 
 -- the writer's layout (`Coc.foRStd`), which the body does not model: `good` claiming 0 elements keeps its one block
 /--
-info: extern: a Frame of Reference column of 0 elements in the writer's layout (`Coc.foRStd`), found 57 metadata bytes and a 128-byte pack
-body:   ok count 0 metadata 57 bytes, pack 128 bytes
+info: extern: a Frame of Reference column of 0 elements in the writer's layout (`Coc.foRStd`), found 65 metadata bytes and a 128-byte pack
+body:   ok count 0 metadata 65 bytes, pack 128 bytes
 -/
 #guard_msgs in #eval readAt .i64 (mutate good [(16, 0)])
 

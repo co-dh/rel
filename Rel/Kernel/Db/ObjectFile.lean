@@ -37,9 +37,9 @@ def ownKinds : String :=
 /-- The file's first 8 bytes, `qleancol`. -/
 def ownMagic : ByteArray := ⟨#[0x71, 0x6c, 0x65, 0x61, 0x6e, 0x63, 0x6f, 0x6c]⟩
 
-/-- Byte 8, the format version, `own.rs`'s `OWN_VERSION`: 9 since a foR block has no patch list. A file of an older
-version may hold patches, or code null as the top residual (before 8), so it is refused. -/
-def ownVersion : UInt8 := 9
+/-- Byte 8, the format version, `own.rs`'s `OWN_VERSION`: 10 since a foR column's metadata ends in its step. A file of
+an older version has no step, may hold patches (before 9) or code null as the top residual (before 8): refused. -/
+def ownVersion : UInt8 := 10
 
 /-- The low `w` bytes of `v`, little-endian. -/
 def leBytes (v w : Nat) : ByteArray := ⟨.ofFn (n := w) fun k => (v / 256 ^ k.val).toUInt8⟩
@@ -98,7 +98,7 @@ def ownParse (b : ByteArray) : Except String OwnFile :=
   if b.size < 24 then .error s!"a 24-byte own-format header, the file is {b.size} bytes"
   else if b.extract 0 8 ≠ ownMagic then .error "byte 0: the magic `qleancol`"
   else if v != ownVersion.toNat then
-    .error s!"byte 8: format version {ownVersion}, found {v}; a file before version {ownVersion} is rewritten by `set` from the data it was made from: version 9 removed the patch list, 8 made null residual 0, 7 removed the attribute byte and the domain name, and 5 removed the dense `bytes` (kind 0) and `alp` (kind 3) forms"
+    .error s!"byte 8: format version {ownVersion}, found {v}; a file before version {ownVersion} is rewritten by `set` from the data it was made from: version 10 added the column step, 9 removed the patch list, 8 made null residual 0, 7 removed the attribute byte and the domain name, and 5 removed the dense `bytes` (kind 0) and `alp` (kind 3) forms"
   else if ownNParts[kind]?.join != some np then
     .error s!"byte 10: a constructor kind and part count {ownKinds}, found kind {kind} with {np} parts"
   else if 24 + 16 * np > b.size then

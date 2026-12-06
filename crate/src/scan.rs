@@ -914,7 +914,7 @@ fn try_share_shift<'a>(
         }
         (cur_off as usize == c.pack.len()).then_some((c, src_e, deltas))
     })?;
-    let mut meta = crate::lean::SArr::new(1, 33 * nblk + 24);
+    let mut meta = crate::lean::SArr::new(1, 33 * nblk + 32);
     let mb = meta.bytes_mut();
     for (b, &d) in deltas.iter().enumerate() {
         let (_, nb) = grid.span(b);
@@ -927,6 +927,7 @@ fn try_share_shift<'a>(
     mb[32 * nblk + 8..32 * nblk + 16].copy_from_slice(&(n as u64).to_le_bytes());
     mb[32 * nblk + 16..32 * nblk + 24].copy_from_slice(&(crate::DEFAULT_LG as u64).to_le_bytes());
     mb[32 * nblk + 24..33 * nblk + 24].copy_from_slice(&c.meta.width[..nblk]);
+    mb[33 * nblk + 24..33 * nblk + 32].copy_from_slice(&c.meta.step.to_le_bytes());
     let fin = (c.get(last) as u64).wrapping_add(deltas[last >> crate::DEFAULT_LG] as u64) & cut;
     #[cfg(test)]
     {
