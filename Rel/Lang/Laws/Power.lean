@@ -212,7 +212,7 @@ theorem Tm.setPMap_den {f : Tm A B} (ρ : Val)
     (hs : (f.conv.comp f).den ρ ⊑ (Tm.id (A := B)).den ρ)
     (he : (Tm.id (A := A)).den ρ ⊑ (f.comp f.conv).den ρ) :
     (Tm.pBody f f).den ρ = f.setImage.den ρ := by
-  rw [Tm.pBody_den _ _ _ rfl, pDen, pMapDen _ hs he]
+  rw [Tm.pBody_den _ _ _ rfl, pDen, pMapDen (f.den ρ) hs he]
   apply Core.Rel.ext
   intro s t
   rw [Tm.setImage_iff]

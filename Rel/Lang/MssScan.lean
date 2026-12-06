@@ -197,7 +197,7 @@ theorem lamSuffix_total {B : Obj} (hB : B.flat = true) (xs : List B.El) :
 theorem lamDen_comp_lam_mem {A B C : Obj} (S : _root_.Rel (Obj.El A) (Obj.El B)) (F : _root_.Rel (Obj.El B) (Obj.El C))
     (hS : ∀ a, ∃ ys, lamDen S a ys) : lamDen S ≫ lamDen (memDen ≫ F) = lamDen (S ≫ F) := by
   funext a zs
-  simp only [Core.Rel.comp, lamDen_iff]
+  simp only [Core.Rel.comp, Relation.Comp, lamDen_iff]
   refine propext ⟨fun ⟨ys, ⟨_, hy⟩, hp, hz⟩ => ⟨hp, fun w => (hz w).trans ?_⟩, fun ⟨hp, hz⟩ => ?_⟩
   · exact exists_congr fun y => and_congr_left fun _ => hy y
   · obtain ⟨ys, hys⟩ := hS a
@@ -231,10 +231,7 @@ theorem Tm.toScan_den {N : Obj} (hN : N.flat = true := by decide) {G : Tm (.arr 
       exact ⟨(a, [a]), (Tm.ran_den' ρ _ _ _).2 ⟨rfl, m, a, hy, rfl, (lamDen_id_iff a [a]).2 rfl⟩⟩
   have hW : ∀ (x u : N.El) (s : N.arr.El) c, (Tm.comp (A := .prod N (.prod N N.arr)) (B := .prod N N)
       (.pair (.comp .outl .id) (.comp .outr .outl)) OP).den ρ (x, (u, s)) c ↔ OP.den ρ (x, u) c := fun x u s c => by
-    simp [Tm.den, Core.Rel.comp, rpair, Core.Rel.graph, Core.Rel.id]
-    constructor
-    · rintro ⟨a, b, ⟨rfl, rfl⟩, h⟩; exact h
-    · intro h; exact ⟨x, u, ⟨rfl, rfl⟩, h⟩
+    simp [Tm.den, Core.Rel.comp, Relation.Comp, rpair, Core.Rel.graph, Core.Rel.id]
   have key := Rel.Lang.toScan_den (E := N) (V := N) ((Tm.ran z).den ρ) ((Tm.ran (Tm.comp z (.pair .id (.lam .id)))).den ρ)
     (OP.den ρ) ((Tm.comp (.pair (.comp .outl .id) (.comp .outr .outl)) OP).den ρ)
     ((Tm.dom (.meet .outr (.comp .outl R))).den ρ) (G.den ρ) hZ

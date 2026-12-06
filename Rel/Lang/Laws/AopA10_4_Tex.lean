@@ -39,7 +39,7 @@ theorem ranArg_den {A B : Obj} (ρ : Val) (e : Tm A B) (a w : Obj.El B) :
     ((Tm.prim ranRow).arg e).den ρ a w ↔ a = w ∧ ∃ m, e.den ρ m a := by
   show Prim.den ranRow _ _ [⟨_, _, e.den ρ⟩] a w ↔ _
   rw [Prim.den_ranRow]
-  simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def]
+  simp only [Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def]
   constructor
   · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
   · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
@@ -50,7 +50,7 @@ theorem Tm.tex_fusion_den {O D B C : Obj} {e : Tm O B} {S : Tm (.prod D B) B} {e
     (hS : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S).den ρ ⊑ (Tm.comp S' R).den ρ) :
     (Tm.foldr ((Tm.prim ranRow).arg e) S).den ρ ⊑ (Tm.comp (Tm.foldr ((Tm.prim ranRow).arg e') S') R).den ρ := by
   refine Core.Rel.le_iff.2 fun xs v h => ?_
-  simp only [Tm.den, Core.Rel.comp] at h hS ⊢
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp] at h hS ⊢
   refine foldrDen_fusion (R := R.den ρ) ?_ ?_ xs v h
   · rintro v ⟨a, ha⟩
     obtain ⟨rfl, m, hm⟩ := (ranArg_den ρ e a v).1 ha
@@ -70,7 +70,7 @@ theorem Tm.tex_fusion_condition_den {O D B C : Obj} {e : Tm O B} {S : Tm (.prod 
     (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S))).den ρ ⊑
       (Tm.comp (Tm.join (Tm.comp Tm.inl.conv e') (Tm.comp Tm.inr.conv S')) R).den ρ := by
   refine Core.Rel.le_iff.2 fun a b h => ?_
-  simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr] at h hS he ⊢
+  simp only [Tm.den, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr] at h hS he ⊢
   rcases h with ⟨m, hm, hb⟩ | ⟨m, hm, hb⟩
   · obtain ⟨c, hc, hR⟩ := Core.Rel.le_iff.1 he m b hb
     exact ⟨c, Or.inl ⟨m, hm, hc⟩, hR⟩
@@ -102,13 +102,13 @@ theorem Tm.texGreedy_den {E E' A : Obj} {U : Vals .one (USize.ofNat 1)} {h : Tm 
     (((Tm.texF (Tm.var 0)).comp Tm.texAlg).comp (Tm.var 1)).den ρ := by
   rw [Tm.uni_cast_comp_den U (by simp) rfl h, Tm.uni_cast_comp_den U (by simp) rfl h] at hnil
   refine Core.Rel.le_iff.2 fun x z hx => ?_
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
     Core.Rel.top, Core.Rel.id, Core.Rel.rpair, Prim.den_cons] at hx ⊢
   have hn : ∀ {B : Obj} (a b), (rowOf "nil").den Obj.one B.arr [] a b ↔ b = [] := fun a b => by
     rw [show rowOf "nil" = nilRow from rfl, Prim.den_nilRow]; simp [nilDen, Core.Rel.graph]
   have hR : ∀ z, ρ 1 E.arr E.arr [] z := fun z => by
     have := Core.Rel.le_iff.1 hnil ⟨⟩ z
-    simp only [Tm.den, Core.Rel.comp, Core.Rel.top, Core.Rel.id, hn] at this
+    simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.top, Core.Rel.id, hn] at this
     obtain ⟨b, rfl, h⟩ := this ⟨[], rfl, z, trivial, rfl⟩
     exact h
   obtain ⟨w, ⟨y, hy, hF⟩, hw⟩ := hx

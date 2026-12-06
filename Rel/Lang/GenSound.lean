@@ -1347,7 +1347,6 @@ private theorem alphaNonEmpty_code {A : Obj} :
         Core.Rel.inr, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm]
     · simp [spec, left, right, tail, prepend, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
         Core.Rel.inr, Core.Rel.rpair, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm, xs.property]
-      exact ⟨fun ⟨_, _, ⟨e1, e2⟩, h⟩ => by subst e1 e2; exact h, fun h => ⟨_, _, ⟨rfl, rfl⟩, h⟩⟩
   rw [← e]
   unfold GenK.alphaNonEmpty
   dsimp only [spec, left, right, singleton, prepend, tail]
@@ -1368,7 +1367,7 @@ private theorem alphaNonEmptyConv_code {A : Obj} :
   let spec := (toListDen ≫ splitList°) ≫ (singleton ≫ left ∪ rpair head tail ≫ right)
   have e : spec = (graph alphaNonEmptyEl)° := by
     have ht (p : (Obj.prod A (.arr A)).El) (xs : (Obj.nonEmpty A).El) : tail p xs ↔ p.2 = xs.val := by
-      simp [tail, Core.Rel.comp, Core.Rel.graph, Core.Rel.recip, Function.flip_def]
+      simp [tail, Core.Rel.comp, Core.Rel.graph, Core.Rel.recip, Function.flip_def, eq_comm]
     have hs (p : (Obj.prod A (.arr A)).El) (a : A.El) : singleton p a ↔ a = p.1 ∧ p.2 = [] := by
       constructor
       · rintro ⟨rfl, h⟩

@@ -24,11 +24,10 @@ theorem Tm.snocBi_comp_den {O A B C E F : Obj} {V : Tm A B} {W : Tm B C} {U : Tm
       Core.Rel.id, Core.Rel.rpair]
   · exact eq_comm
   · constructor
-    · rintro ⟨_, ⟨a, b, ⟨h1, h2⟩, rfl⟩, a', h3, h4⟩
-      obtain ⟨rfl, rfl⟩ := by simpa using h3
-      exact ⟨⟨a, h1, h4⟩, h2⟩
+    · rintro ⟨b, ⟨h1, h2⟩, h3⟩
+      exact ⟨⟨b, h1, h3⟩, h2⟩
     · rintro ⟨⟨b, h1, h2⟩, h3⟩
-      exact ⟨_, ⟨b, _, ⟨h1, h3⟩, rfl⟩, b, rfl, h2⟩
+      exact ⟨b, ⟨h1, h3⟩, h2⟩
 
 theorem Tm.snocBi_comp_left_den {O A B C E F : Obj} {D : Tm A B} {R : Tm B C} {U : Tm E F} (ρ : Val) :
     (Tm.comp (Tm.snocBi (O := O) D (Tm.id (A := E))) (Tm.snocBi R U)).den ρ =
@@ -39,10 +38,9 @@ theorem Tm.snocBi_comp_left_den {O A B C E F : Obj} {D : Tm A B} {R : Tm B C} {U
       Core.Rel.id, Core.Rel.rpair]
   · exact eq_comm
   · constructor
-    · rintro ⟨_, ⟨a, b, ⟨h1, rfl⟩, rfl⟩, a', b', h3, h4, h5⟩
-      obtain ⟨rfl, rfl⟩ := by simpa using h3
-      exact ⟨⟨a, h1, h4⟩, h5⟩
+    · rintro ⟨b, h1, h2, h3⟩
+      exact ⟨⟨b, h1, h2⟩, h3⟩
     · rintro ⟨⟨b, h1, h2⟩, h3⟩
-      exact ⟨_, ⟨b, _, ⟨h1, rfl⟩, rfl⟩, b, _, rfl, h2, h3⟩
+      exact ⟨b, h1, h2, h3⟩
 
 end Rel.Lang

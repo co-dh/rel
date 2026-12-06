@@ -556,7 +556,8 @@ theorem sumsDen_rows {K : Obj} {t u : QAtomicType} (hord : Lang.OrdAt t) (C : Ta
       exact (hval _ (List.getElem_mem _) _).2 rfl
   simp only [Lang.sumsDen, Lang.lamDen_iff, Core.Rel.comp, Core.Rel.inter, Core.Rel.id, Core.Rel.recip, Function.flip_def]
   constructor
-  · rintro ⟨a', ⟨rfl, b, hb, -⟩, ys, ⟨hys, hmem⟩, vs, hmap, hf⟩
+  · rintro ⟨a', ⟨rfl, b, hb, -⟩, ys, hl, vs, hmap, hf⟩
+    obtain ⟨hys, hmem⟩ := (Lang.lamDen_iff (Lang.upToDen (rep C)) _ _).1 hl
     obtain ⟨⟨c, hc⟩, -⟩ := (hU _ _).1 hb
     obtain ⟨t, rfl, -⟩ := (hR _ _).1 hc
     have hy : ys = ((List.range (t.1 + 1)).filter fun q => grp q = grp t).map (kAt t) :=
@@ -567,7 +568,7 @@ theorem sumsDen_rows {K : Obj} {t u : QAtomicType} (hord : Lang.OrdAt t) (C : Ta
   · rintro ⟨t, rfl, hf⟩
     have hd : ∃ v, rep C (C.key.row t) v := ⟨_, (hR _ _).2 ⟨t, rfl, rfl⟩⟩
     exact ⟨_, ⟨rfl, _, (hU _ _).2 ⟨hd, hd, rfl, hle _⟩, (hU _ _).2 ⟨hd, hd, rfl, hle _⟩⟩, _,
-      ⟨hS t, fun b => ((hM t b).trans ⟨fun h => ⟨hd, h⟩, fun ⟨_, h⟩ => h⟩).trans (hU _ _).symm⟩, _,
+      (Lang.lamDen_iff _ _ _).2 ⟨hS t, fun b => ((hM t b).trans ⟨fun h => ⟨hd, h⟩, fun ⟨_, h⟩ => h⟩).trans (hU _ _).symm⟩, _,
       (hV t _).2 rfl, hf⟩
 
 namespace Tab

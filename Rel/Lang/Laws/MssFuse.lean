@@ -92,7 +92,7 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 /-- `⊤e`, the one universe `1` of `⊤` composed with the seed `e`, relates every source to each value of `e`. -/
 theorem Tm.topSeed_den {A B : Obj} (ρ : Val) (e : Tm .one B) (a : A.El) (u : B.El) :
     (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) e : Tm A B).den ρ a u ↔ ∃ t, e.den ρ t u := by
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.top]
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.top]
   exact ⟨fun ⟨b, _, he⟩ => ⟨b, he⟩, fun ⟨t, he⟩ => ⟨t, ⟨(), trivial, ⟨0, by simp⟩, by trivial, by trivial⟩, he⟩⟩
 
 theorem Tm.topSeed_rel {A B : Obj} (ρ : Val) (e : Tm .one B) :
@@ -102,7 +102,7 @@ theorem Tm.topSeed_rel {A B : Obj} (ρ : Val) (e : Tm .one B) :
 /-- The values of `ran e` are those of `e`. -/
 theorem Tm.ran_seed_iff {B : Obj} (ρ : Val) (e : Tm .one B) (u : B.El) :
     (∃ a, (Tm.ran e).den ρ a u) ↔ ∃ t, e.den ρ t u := by
-  simp only [Tm.ran_den, Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def]
+  simp only [Tm.ran_den, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def]
   constructor
   · rintro ⟨a, rfl, b, -, h⟩
     exact ⟨b, h⟩
@@ -131,7 +131,7 @@ theorem Tm.prefixFuse_good_den {B : Obj} (ρ : Val) (e : Tm .one B) (S : Tm (.pr
     (Iff.of_eq (congrFun (congrFun (Tm.prefixFold_row ρ (Tm.prefixSeed B) (Tm.prefixFold_seed ρ)) xs) b)).symm.trans
       (Tm.prefixFold_iff ρ _ (Tm.prefixFold_seed ρ) xs b)
   refine Iff.trans ?_ (prefix_foldDen_fuse _ _ _ Good hGp hGt hc ha hT xs hg w)
-  simp only [Tm.den, Core.Rel.comp]
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp]
   constructor
   · rintro ⟨b, hb, hf⟩
     obtain ⟨zs, h⟩ := (hpre xs b).1 hb
@@ -157,7 +157,7 @@ theorem Tm.prefixFuse_den {B : Obj} (ρ : Val) (e : Tm .one B) (S : Tm (.prod B 
     have e2 : ∀ T : Tm B B, (Tm.comp (.pair .id T) S).den ρ = rpair (𝟙 _) (T.den ρ) ≫ S.den ρ := fun _ => rfl
     rw [e1, e2, Tm.topSeed_rel] at h1
     have := Iff.of_eq (congrFun (congrFun h1 x) w)
-    simp only [Core.Rel.comp, rpair, Prod.exists, Core.Rel.id] at this
+    simp only [Core.Rel.comp, Relation.Comp, rpair, Prod.exists, Core.Rel.id] at this
     constructor
     · rintro ⟨u, hu, hs⟩
       obtain ⟨t, ht⟩ := (hTe u).1 hu
@@ -169,8 +169,9 @@ theorem Tm.prefixFuse_den {B : Obj} (ρ : Val) (e : Tm .one B) (S : Tm (.prod B 
       exact ⟨a, (hTe a).2 ⟨t', ht'⟩, hs'⟩
   have ha : ∀ x v y w, (∃ u, S.den ρ (x, v) u ∧ S.den ρ (u, y) w) ↔ ∃ v', S.den ρ (v, y) v' ∧ S.den ρ (x, v') w :=
     fun x v y w => by
+    trace_state
     have := Iff.of_eq (congrFun (congrFun h2 ((x, v), y)) w)
-    simp [Tm.den, Core.Rel.comp, rpair, Core.Rel.graph, Prod.exists] at this
+    simp [Tm.den, Core.Rel.comp, Relation.Comp, rpair, Core.Rel.graph, Prod.exists] at this
     constructor
     · rintro ⟨u, h1, h2⟩
       obtain ⟨a, b, ⟨rfl, a', b', ⟨rfl, rfl⟩, hs⟩, hs2⟩ := this.1 ⟨u, y, ⟨h1, rfl⟩, h2⟩

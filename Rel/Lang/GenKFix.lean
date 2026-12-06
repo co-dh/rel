@@ -63,7 +63,7 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
     fun X g wX hg => agrees_empty ((reps_iff _ _ _).1 (hφ X wX {} Known.wf_empty) g hg)
   have hfix : rep s ∩ Φ (Core.Rel.nu fun X => rep s ∩ Φ X) = Core.Rel.nu fun X => rep s ∩ Φ X :=
     nu_fix (φ := fun X => rep s ∩ Φ X) fun X Y hXY =>
-      le_inter (inter_le_left _ _) (Core.Rel.le_trans (inter_le_right _ _) (hm X Y hXY))
+      le_inter (inter_le_left _ _) (Core.Rel.le_trans (inter_le_right _ _) (hm hXY))
   -- a round: `Y = X ∩ g`, `rep g = Φ(rep X)`, then `pack`
   have round : ∀ X Y Y', X.WF → ((φ X).runE {} >>= X.inter) = .ok Y → Y.pack = .ok Y' →
       Y'.toList.Nodup ∧ (∀ a b, Y'.Holds a b ↔ X.Holds a b ∧ Φ (rep X) a b) ∧ Y'.WF := by
@@ -82,7 +82,7 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
       refine ⟨d, le_iff.2 fun a b hab => (hY' a b).2 ⟨le_iff.1 nX a b hab, ?_⟩,
         le_iff.2 fun a b hab => le_iff.1 sX a b ((hY' a b).1 hab).1, w⟩
       rw [← hfix, inter_apply] at hab
-      exact le_iff.1 (hm _ _ nX) a b hab.2)
+      exact le_iff.1 (hm nX) a b hab.2)
     _ _ _ ⟨Tab.toList_nodup fun _ _ => Tab.canon_distinct hT (wS.runE Known.wf_empty hs),
       le_iff.2 fun a b ⟨Z, hZ, hz⟩ => (Tab.canon_holds hT (wS.runE Known.wf_empty hs) a b).2 (Eq.mp (inter_apply _ _ _ _) (le_iff.1 hZ a b hz)).1,
       le_iff.2 fun a b hab => (Tab.canon_holds hT (wS.runE Known.wf_empty hs) a b).1 hab, Tab.canon_wf hT (wS.runE Known.wf_empty hs)⟩ h
@@ -112,10 +112,10 @@ theorem mu_sound {A B : Obj} {w : String} {cap : Nat} {lin : Bool} {φ : Tab A B
   obtain ⟨mt, ft⟩ : rep t ⊑ Core.Rel.mu Φ ∧ ∀ a b, Φ (rep t) a b → rep t a b := by
     cases lin
     · exact Tab.mu_holds (F := Φ) hf hfw (· ⊑ Core.Rel.mu Φ) (le_iff.2 fun _ _ hz => hz.elim)
-        (fun X mX => le_iff.2 fun a b hab => hab.elim (le_iff.1 mX a b) fun hx => pre a b (le_iff.1 (hm _ _ mX) a b hx))
+        (fun X mX => le_iff.2 fun a b hab => hab.elim (le_iff.1 mX a b) fun hx => pre a b (le_iff.1 (hm mX) a b hx))
         (show Tab.mu w cap (fun X => (φ X).runE {}) = .ok t from h)
     · obtain ⟨m, f⟩ := Tab.muLin_holds (F := Φ) hf hfw (fun X Y a b hab => le_iff.1 (hadd rfl X Y) a b hab)
-        (Core.Rel.mu Φ) (fun X hX a b hx => pre a b (le_iff.1 (hm _ _ (le_iff.2 hX)) a b hx))
+        (Core.Rel.mu Φ) (fun X hX a b hx => pre a b (le_iff.1 (hm (le_iff.2 hX)) a b hx))
         (show Tab.muLin w cap (fun X => (φ X).runE {}) = .ok t from h)
       exact ⟨le_iff.2 m, f⟩
   have e : rep t = Core.Rel.mu Φ := Core.Rel.le_antisymm mt (mu_le (le_iff.2 ft))

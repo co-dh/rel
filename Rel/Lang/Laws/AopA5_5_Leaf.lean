@@ -75,11 +75,6 @@ theorem Tm.relCata_mapAlg_cancel_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod 
       exact ⟨w, rfl, b, hb, hb⟩
   · simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prim.den_snoc, rpair]
     rw [foldDen_snoc]
-    constructor
-    · rintro ⟨u, h, s⟩
-      exact ⟨u, a, ⟨h, rfl⟩, s⟩
-    · rintro ⟨u, b, ⟨h, rfl⟩, s⟩
-      exact ⟨u, h, s⟩
 
 /-- Banana split's first β-law `⟨R,S⟩ π₁ = R`: the fork loses nothing of `R` where `S` has an image everywhere
     (`dom(S) = 𝟙`), which is what totality of the folds `⦇h⦈`, `⦇k⦈` supplies. -/

@@ -25,7 +25,7 @@ theorem rdivDen_id {A B C : Obj} {R : _root_.Rel (Obj.El A) (Obj.El C)} {S : _ro
 theorem Tm.div_comp_le_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
     (Tm.comp (Tm.rdiv R S Tm.id Tm.id) S).den ρ ⊑ R.den ρ := by
   simp only [Tm.den, rdivDen_id]
-  exact (galois_rdiv _).counit Core.Rel.le_refl _
+  exact (galois_rdiv _).l_u_le _
 
 theorem Tm.div_comp_den {A B C D : Obj} {X : Tm A D} {S : Tm B D} {W : Tm C D} (ρ : Val) :
     (Tm.comp (Tm.rdiv X S Tm.id Tm.id) (Tm.rdiv S W Tm.id Tm.id)).den ρ ⊑ (Tm.rdiv X W Tm.id Tm.id).den ρ := by
@@ -65,7 +65,7 @@ theorem Tm.left_div_comp_den {A B C D : Obj} {S₁ : Tm A B} {S₂ : Tm B C} {X 
 theorem Tm.left_div_comp_le_den {A B C : Obj} {S : Tm A B} {X : Tm A C} (ρ : Val) :
     (Tm.comp S (Tm.ldiv S X Tm.id Tm.id)).den ρ ⊑ X.den ρ := by
   simp only [Tm.den, ldivDen_id]
-  exact (galois_ldiv _).counit Core.Rel.le_refl _
+  exact (galois_ldiv _).l_u_le _
 
 theorem Tm.left_div_div_den {A B C D : Obj} {S : Tm A B} {X : Tm A D} {W : Tm C D} (ρ : Val) :
     (Tm.ldiv S (Tm.rdiv X W Tm.id Tm.id) Tm.id Tm.id).den ρ = (Tm.rdiv (Tm.ldiv S X Tm.id Tm.id) W Tm.id Tm.id).den ρ := by

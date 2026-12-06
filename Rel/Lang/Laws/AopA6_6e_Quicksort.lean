@@ -42,7 +42,7 @@ theorem Tm.joinPerm_den {B : Obj} {t' : Tm (.arr B) (.arr B)}
     Tm.permDef_den [.general] [B] _ ht xs ys
   apply Core.Rel.ext
   rintro ⟨⟨x, a⟩, y⟩ z
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, hP, Prim.den_snoc, Prim.den_cat, Core.Rel.id]
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, hP, Prim.den_snoc, Prim.den_cat, Core.Rel.id]
   simp only [Prod.exists, exists_eq_left, exists_eq_right, exists_and_left, exists_and_right, and_assoc,
     exists_eq_left', exists_eq_right', Prod.mk.injEq]
   rw [show x ++ [a] ++ y = x ++ a :: y by simp, joinPerm_core]
@@ -60,7 +60,7 @@ abbrev Tm.corDef {A B : Obj} (S : Tm A B) : Tm (.prod A B) (.prod A B) :=
 /-- `cor(X)`: the pairs of `X`, as a coreflexive. -/
 theorem Tm.corCall_den {A B : Obj} (ρ : Val) (X : Tm A B) (p q) :
     (Tm.corDef X).den ρ p q ↔ p = q ∧ X.den ρ p.1 p.2 := by
-  simp only [Tm.corDef, Tm.dom_den, Tm.den, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
+  simp only [Tm.corDef, Tm.dom_den, Tm.den, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
     Core.Rel.id]
   constructor
   · rintro ⟨rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, -⟩; exact ⟨rfl, h⟩
@@ -83,7 +83,7 @@ theorem Tm.corDef_den (ph : List QAtomicType) (σ : List Obj)
 theorem rdivDen_mem_iff {A C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El C)) (a : Obj.El A) (xs : Obj.El (.arr C)) :
     rdivDen T (Core.Rel.comp (Core.Rel.id _) memDen) (Core.Rel.id _) (Core.Rel.id _) a xs ↔ ∀ c ∈ xs, T a c := by
   rw [rdivDen_iff]
-  simp only [Core.Rel.comp, Core.Rel.id, memDen]
+  simp only [Core.Rel.comp, Relation.Comp, Core.Rel.id, memDen]
   exact ⟨fun ⟨h, _⟩ c hc => h c ⟨xs, rfl, hc⟩, fun h => ⟨fun c ⟨_, e, hc⟩ => h c (e ▸ hc), Or.inr ⟨⟨a, rfl⟩, xs, rfl⟩⟩⟩
 
 /-- B&dM p.155 `check'(R)` as the program elaborates it: `dom(π₁⟨π₂,π₁⟩cor(R°/∋)) ∩ dom(⟨π₁π₂,π₂⟩cor(R/∋))`, `R` the
@@ -107,7 +107,7 @@ theorem Tm.checkT_den {A : Obj} (ρ : Val) (p q) :
   obtain ⟨⟨x, a⟩, y⟩ := p
   show Core.Rel.inter (Tm.den ρ (Tm.dom _)) (Tm.den ρ (Tm.dom _)) _ _ ↔ _
   rw [Tm.dom_den, Tm.dom_den]
-  simp only [Tm.den, Core.Rel.inter, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.rpair,
+  simp only [Tm.den, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.rpair,
     Core.Rel.id] at h1 h2 ⊢
   simp only [h1, h2]
   constructor
