@@ -23,10 +23,8 @@ theorem Tm.snocDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) B).El) (zs :
     (Tm.snocDef B).den ρ p zs ↔ Prim.den (rowOf "snoc") (.prod (.arr B) B) (.arr B) [] p zs := by
   rw [Prim.den_snoc]
   obtain ⟨xs, x⟩ := p
-  simp only [Tm.snocDef, Tm.den, Prim.den_tau, Prim.den_cat, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph,
-    Core.Rel.id, Prod.exists]
-  simp
-  exact ⟨fun ⟨_, _, ⟨rfl, rfl⟩, h⟩ => h, fun h => ⟨_, _, ⟨rfl, rfl⟩, h⟩⟩
+  simp only [Tm.snocDef, Tm.den, Prim.den_tau, Prim.den_cat, Core.Rel.comp, Core.Rel.id]
+  simp [Core.Rel.rpair, Core.Rel.graph, Relation.Comp]
 
 /-- **`snoc`'s text means the row** (Q3 = G): `prelude.snoc.body` at any objects `σ` means `snoc` there. -/
 theorem Tm.snocDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
