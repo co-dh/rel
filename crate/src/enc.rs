@@ -175,6 +175,9 @@ pub trait Producer: Sync {
     fn konst(&self, _b: usize) -> Option<i64> { None }
     /// Block `b`'s 0/1 elements as a bitmap in the zeroed `bits` (first `nb` bits, LSB first). Returns `true` when filled.
     fn bits(&self, _b: usize, _lo: usize, _nb: usize, _bits: &mut [u64]) -> bool { false }
+    /// Block `b`'s least and greatest element, as the writer's element type reads them, where metadata give both: values the
+    /// block takes, never a bound, since the layout is made from them before any row is computed (`Sink::direct`).
+    fn ends(&self, _b: usize) -> Option<(i64, i64)> { None }
 }
 /// A kernel's `fill` (elements `i0 .. i0 + v.len()` as `i64`) narrowed to the writer's `w` bytes, in `buf`.
 pub fn filled<'s>(fill: impl FnOnce(&mut [i64], usize), lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
@@ -229,6 +232,12 @@ pub static KONST: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUs
 /// The blocks `move_blk` wrote straight from a 0/1 bitmap (P4).
 #[cfg(test)]
 pub static BITS: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+/// The columns `Sink::direct` wrote (D4).
+#[cfg(test)]
+pub static DIRECT: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+/// Set by the D4 tests: `Sink::direct` takes narrow columns too, so their ends are held against their rows.
+#[cfg(test)]
+pub static NARROW: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 /// Write a constant block `v` straight into `m` without materialising element words: width 0, `base = maxv = v`,
 /// `bsum = v * nb` (or 0 when `v` is the element type's `coc_sumnul`).
 pub fn konst_meta(m: &mut EncMeta, v: i64, nb: usize, width: usize) {
