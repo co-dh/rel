@@ -2,7 +2,7 @@
 //! of an encoded integral column (`meta`, `pack`, `n`; the layout is documented at the top of rust/src/coc.rs and rust/src/coc.rs).
 //! Each unpacks the two byte arrays into a `Coc`, makes one call into a kernel and packs the answer.
 #![deny(unsafe_code)]
-use alloc::string::String;
+use alloc::{format, string::String};
 use crate::c::pool;
 use crate::coc::{self, Coc, ViewErr};
 use crate::blocks::Blocks;
@@ -73,6 +73,8 @@ pub fn pos<T: pod::Elt>(n: usize) -> O {
 /// The dense column `x` of `w`-byte elements through a `Sink`: the answer, or with `shrinks` `some` of it, `none`
 /// where the encoded form is not shorter than `x` (the `*_below` exports). `step` is `Sink::step`'s.
 pub fn encode(x: B, w: usize, shrinks: bool, nul: &[u8], step: u64) -> Result<O, String> {
+    // a flagged block's base is its minimum less one, which at a step above 1 floors a residual onto the null's code
+    if step != 1 && nul.iter().any(|&b| b != 0) { return Err(format!("a column with null rows has step 1 (step {step} asked)")) }
     let (s, p) = (Sink::new(x.bytes().len() / w, w)?.step(step)?, Blocks::dense(x.bytes(), w));
     if !shrinks { return s.answer_nul(&p, nul) }
     Ok(s.write_nul(&p, true, nul)?.map_or_else(|| boxed(0), |a| ctor(1, [a], &[])))

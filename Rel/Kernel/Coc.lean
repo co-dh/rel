@@ -198,7 +198,8 @@ those four element types, `Column.encode` below refuses everything else, and the
 answering an empty pair, which would drop a column's contents silently; an allocation that fails stops the same
 way, naming the bytes, because this type has no error to answer. `nul` is `encodeAt`'s: the bitmap of the
 null rows, empty for a column with none. `step` is the column's (`Column.stepAt`), 1 unless the caller knows a
-common divisor of each block's key differences; the Rust stops at a `step` outside `1 .. 2^63`. -/
+common divisor of each block's key differences; the Rust stops at a `step` outside `1 .. 2^63`, and at a `step` above 1 with a null row (a flagged block's base is its
+minimum less one, which no step above 1 keeps clear of the null's residual 0; `Verify.foROpt_encode` is step 1). -/
 @[extern "qlean_coc_encode"]
 def encode (width : USize) (x : @& ByteArray) (nul : @& ByteArray := .empty) (step : UInt64 := 1) : Enc :=
   let p := encodeAt Rel.Column.lgEnc step width x nul

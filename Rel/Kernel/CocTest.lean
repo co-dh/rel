@@ -61,10 +61,7 @@ example : enc [11, 8, 14, 8] 3 = (md 8 14 41 4 2 3, [33] ++ List.replicate 255 0
 example : enc [0, 12, 21] 3 = (md 0 21 33 3 3 3, [224, 1] ++ List.replicate 382 0) := by decide +kernel
 #guard enc [0, 12, 21] 3 == (md 0 21 33 3 3 3, [224, 1] ++ List.replicate 382 0)
 
--- step 3 with a null: base 2, flagged (130), residuals 0 0 2. The bytes alone: row 0's residual is the null's, so a null
--- reads back only at step 1 (`Verify.foROpt_encode`)
-example : encN [3, 0, 9] [1] 3 = (md 2 9 12 3 130 3, [32] ++ List.replicate 255 0) := by decide +kernel
-#guard encN [3, 0, 9] [1] 3 == (md 2 9 12 3 130 3, [32] ++ List.replicate 255 0)
+-- no pair for a null at step 3: a flagged block's base is the minimum less one, so the Rust stops there (step 1 only)
 
 /-- Each row of `encN xs ns` read back by `Column.foROpt`: `none` at a null, tested on the block. `enc` is the writer,
 `Coc.encode` unless a `decide` passes `Coc.encodeAt` at a smaller block (see the `Int64.min` pair below). -/
