@@ -587,15 +587,10 @@ end Enc
 namespace Column
 open Enc
 
-/-- `push` grows the array by one byte. -/
-theorem push_size (b : ByteArray) (x : UInt8) : (b.push x).size = b.size + 1 := by
-  cases b
-  simp [← ByteArray.size_data, ByteArray.push]
-
 /-- Reading an existing byte after one push. -/
 theorem push_getElem?_lt {b : ByteArray} {x : UInt8} {j : Nat} (hj : j < b.size) :
     (b.push x)[j]? = b[j]? := by
-  rw [getElem?_pos (b.push x) j (by rw [push_size]; omega), getElem?_pos b j hj]
+  rw [getElem?_pos (b.push x) j (by rw [ByteArray.size_push]; omega), getElem?_pos b j hj]
   congr 1
   rw [ByteArray.getElem_eq_getElem_data, ByteArray.getElem_eq_getElem_data]
   exact Array.getElem_push_lt (by simpa [← ByteArray.size_data] using hj)
@@ -603,7 +598,7 @@ theorem push_getElem?_lt {b : ByteArray} {x : UInt8} {j : Nat} (hj : j < b.size)
 /-- Reading the byte just pushed. -/
 theorem push_getElem?_eq {b : ByteArray} {x : UInt8} :
     (b.push x)[b.size]? = some x := by
-  rw [getElem?_pos (b.push x) b.size (by rw [push_size]; omega)]
+  rw [getElem?_pos (b.push x) b.size (by rw [ByteArray.size_push]; omega)]
   congr 1
   rw [ByteArray.getElem_eq_getElem_data]
   exact Array.getElem_push_eq
@@ -618,7 +613,7 @@ theorem pushBits_size (b : ByteArray) (v : UInt64) (w : Nat) :
   induction w with
   | zero => simp [pushBits]
   | succ w ih =>
-      rw [pushBits_succ, push_size, ih]
+      rw [pushBits_succ, ByteArray.size_push, ih]
       omega
 
 /-- What was already there is still there. -/
