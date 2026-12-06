@@ -40,7 +40,7 @@ theorem nblk_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0
     ((Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg))).map fun x =>
       (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) 1 (fun b h => by
       simp only [Array.size_map, Array.size_range] at h
-      simp only [Array.getElem_map, getElem_range]
+      simp only [Array.getElem_map, Array.getElem_range]
       exact Nat.lt_of_le_of_lt (hd b (mul_lt_of_lt_cdiv (Nat.two_pow_pos lg) h)).1 (by decide))
   exact ⟨by rw [hMr.1]; simp, by rw [blk_of_lgAt _ (by rw [hMr.2.1]; exact hlg), hMr.2.1], hMr.2.1, hMr.2.2.1⟩
 
@@ -91,7 +91,7 @@ theorem foRWF_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw :
   generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs
   have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
   have hbget : ∀ b (h : b < bs.size), bs[b] = blk b := by
-    intro b h; subst hbs; simp only [Array.getElem_map, getElem_range]
+    intro b h; subst hbs; simp only [Array.getElem_map, Array.getElem_range]
   have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
     (bs.map fun x => (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) 1 (fun b h => by
       simp only [Array.size_map] at h; simp only [Array.getElem_map]; rw [hbget b h]
