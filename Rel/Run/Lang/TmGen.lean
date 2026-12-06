@@ -3,6 +3,11 @@ module
 public import Rel.Run.Lang.Expand
 public import Rel.Run.Lang.Grammar
 public import Rel.Run.Alpha
+-- v4.33: `run_elab` and `#guard` evaluate at compile time, so what they run is imported `meta`
+public meta import Rel.Run.Lang.GenK
+public meta import Rel.Run.Cata
+public meta import Rel.Run.Lang.Elab
+public meta import Rel.Run.Lang.Expand
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -237,10 +242,10 @@ theorem Tm.CMap.size_le {S : Obj} {b b' : Bool} {F : Lang.PF Obj b} {F' : Lang.P
   | one h | X h => exact h.size_le
   | const => exact Nat.le_refl _
   | prod h h₁ h₂ _ _ ih₁ ih₂ =>
-    have := h.size_le; have := h₁.size_le; have := h₂.size_le; simp only [Tm.size] at *; omega
+    have := h.size_le; have := h₁.size_le; have := h₂.size_le; simp only [Tm.size, Lang.PF.app] at *; omega
   | sum h h₁ k₁ h₂ k₂ _ _ ih₁ ih₂ =>
     have := h.size_le; have := h₁.size_le; have := k₁.size_le; have := h₂.size_le; have := k₂.size_le
-    simp only [Tm.size] at *; omega
+    simp only [Tm.size, Lang.PF.app] at *; omega
 
 /-- `m` is `F(f, 𝟙)` (`Tm.CMap`): its map `n` at the shape rows, with the evidence; a missed match is `none`. -/
 def Tm.cmapOf? (S : Obj) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : Lang.PF Obj b') →
