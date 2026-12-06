@@ -45,8 +45,8 @@ pub const MAX_THREADS: u32 = 64;
 /// A pass splits when `n * cost * wide` (its work in payload bytes) reaches this: every measured loser was at or
 /// below 8M and every winner at or above 9.6M (`xf+xf` 1M 115 us -> 71 split, `xh+xh` 1M 271 -> 454).
 pub const SPLIT: usize = 8388608;
-// Under `cargo test` every pass of one element or more splits, three ways on the shared pool, so the kernels' unit
-// tests run their multi-slice paths on real threads.
+// Under `cargo test` every pass of one element or more splits, three ways on the shared pool unless `QLEAN_THREADS`
+// says otherwise (a benchmark's 1), so the kernels' unit tests run their multi-slice paths on real threads.
 pub const SPLIT_AT: usize = if cfg!(test) { 1 } else { SPLIT };
 
 /// Counter indices of `stat` (Lean `poolStat`): 0-2 are P0's, the bench's `split`/`passes`/`slices` columns.
@@ -72,7 +72,7 @@ pub struct Job { call: Call, ctx: *const (), arg: *const (), n: usize, parts: u3
 pub struct Line<T>(T);
 
 pub struct Pool {
-    /// fixed width (a test's pool) or 0: `QLEAN_THREADS`, else the CPUs this process may run on
+    /// fixed width (a test's own pool) or 0: `QLEAN_THREADS`, else the CPUs this process may run on (3 under `cargo test`)
     fixed: u32,
     /// the least `n * cost * wide` a pass splits at: `SPLIT_AT`, or `SPLIT` for a test pool that must take the real threshold
     at: usize,
@@ -173,7 +173,7 @@ impl Pool {
         let w = self.width.load(Relaxed);
         if w != 0 { return w }
         let want = if self.fixed != 0 { self.fixed as i64 } else {
-            env_threads().unwrap_or_else(|| match cpu_count() {
+            env_threads().unwrap_or_else(|| match if cfg!(test) { 3 } else { cpu_count() } {
                 c if c < 1 => crate::os::sysconf(SC_NPROCESSORS_ONLN).unwrap_or(1),
                 c => c,
             })
@@ -282,7 +282,7 @@ impl Pool {
 pub fn nop(_: *const (), _: *const (), _: u32, _: usize, _: usize) {}
 
 /// The one pool of the process: one, not one per C translation unit (three statics once made 69 threads).
-pub static THE: Pool = Pool::new(if cfg!(test) { 3 } else { 0 });
+pub static THE: Pool = Pool::new(0);
 
 
 
