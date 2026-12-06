@@ -11,9 +11,9 @@ public import Rel.Core.Rel
 
 namespace Rel.Core.Rel
 
-universe u v w
+universe u v w x
 
-variable {α : Type u} {β : Type v} {γ : Type w}
+variable {α : Type u} {β : Type v} {γ : Type w} {δ : Type x}
 
 /-- Right division `R / S`: the largest `X` with `X ≫ S ⊑ R` (`le_rdiv_iff`). -/
 def rdiv (R : Rel α γ) (S : Rel β γ) : Rel α β := fun a b => ∀ c, S b c → R a c
@@ -51,7 +51,7 @@ theorem eq_union_of_isLub {j R S : Rel α β} (h : IsLub (· ⊑ ·) j R S) : j 
   h.unique le_refl (fun _ _ => le_antisymm) (isLub_union R S)
 
 theorem eq_inter_of_isLub {j R S : Rel α β} (h : IsLub (flip (· ⊑ ·)) j R S) : j = R ∩ S :=
-  h.unique le_refl (fun _ _ h h' => le_antisymm h' h) (isLub_inter R S)
+  IsLub.unique (le := flip (· ⊑ ·)) le_refl (fun _ _ h h' => le_antisymm h' h) h (isLub_inter R S)
 
 theorem comp_union (R : Rel α β) (S T : Rel β γ) : R ≫ (S ∪ T) = (R ≫ S) ∪ (R ≫ T) :=
   eq_union_of_isLub ((galois_ldiv R).l_lub (isLub_union S T))
@@ -72,6 +72,18 @@ theorem rdiv_inter (R R' : Rel α γ) (S : Rel β γ) : rdiv (R ∩ R') S = rdiv
 /-- `R \ S` preserves meets in `S`. -/
 theorem ldiv_inter (R : Rel α β) (S S' : Rel α γ) : ldiv R (S ∩ S') = ldiv R S ∩ ldiv R S' :=
   eq_inter_of_isLub ((galois_ldiv R).dual.l_lub (isLub_inter S S'))
+
+/-- Right adjoints compose: `X / (S₁ S₂) = (X / S₂) / S₁`. -/
+theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : rdiv X (S₁ ≫ S₂) = rdiv (rdiv X S₂) S₁ := by
+  have g := (galois_rdiv (α := α) S₁).comp (galois_rdiv S₂)
+  rw [← show (fun x : Rel α β => x ≫ (S₁ ≫ S₂)) = (· ≫ S₂) ∘ (· ≫ S₁) from funext fun _ => (comp_assoc ..).symm] at g
+  exact congrFun ((galois_rdiv _).u_unique le_refl (fun _ _ => le_antisymm) g) X
+
+/-- `(S₁ S₂) \ X = S₂ \ (S₁ \ X)`. -/
+theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : ldiv (S₁ ≫ S₂) X = ldiv S₂ (ldiv S₁ X) := by
+  have g := (galois_ldiv (γ := δ) S₂).comp (galois_ldiv S₁)
+  rw [← show (fun x : Rel γ δ => (S₁ ≫ S₂) ≫ x) = (S₁ ≫ ·) ∘ (S₂ ≫ ·) from funext fun _ => comp_assoc ..] at g
+  exact congrFun ((galois_ldiv _).u_unique le_refl (fun _ _ => le_antisymm) g) X
 
 /-- `R / S` turns joins in `S` into meets. -/
 theorem rdiv_union (X : Rel α γ) (S S' : Rel β γ) : rdiv X (S ∪ S') = rdiv X S ∩ rdiv X S' :=
