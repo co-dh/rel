@@ -172,7 +172,7 @@
     "note": "fable design lean-refactor/doc/generalise-design.zh.typ §4. Owner J: scope set by the measured ranking of lean-refactor GALOIS m1. Data 2026-12-05: galois-m1 <code>instances</code>: 4 known adjunctions, 57 candidates (~40 trivial identity maps); codex LEVEL cluster 71 (<code>pull_le_iff_le_every</code>/<code>pullDef_le_iff</code>).",
     "deps": [],
     "sha": null,
-    "hold": "owner question 9 open (2026-12-05): D = GEN-MONO first (7-member cluster: one general theorem, the 7 as instances), measure lines removed, then decide the rest; E = all four at once; F = keep waiting until instances filters trivial identity maps and ranks"
+    "hold": "tried 2026-12-06: Galois layer at 1db3e7e is net +120 lines (Order +75, Div +55); after inlining the one-user wrappers no instance (le_rdiv_iff/le_ldiv_iff, Core/Along pull/any, AopS2_30 div_*_den) got shorter, so the branch is reverted to net 0. Owner condition (merge only when net lines drop) not met; reopen if a second adjunction instance appears."
   },
   {
     "id": "GEN-MONO",
@@ -192,7 +192,7 @@
     "note": "fable hand count; not checked whether mapDen/pDen already go through Relator. Data 2026-12-05: Lean <code>instances</code> found 0 relator instances; codex only cluster 72 (<code>listMem_lax</code>, <code>PF.memT_lax</code>, <code>PF.mem_lax</code>).",
     "deps": [],
     "sha": null,
-    "hold": "owner question 9 open (2026-12-05): D = GEN-MONO first (7-member cluster: one general theorem, the 7 as instances), measure lines removed, then decide the rest; E = all four at once; F = keep waiting until instances filters trivial identity maps and ranks"
+    "hold": "measured 2026-12-05: 0 lines convertible; reopen if a second lax-natural-transformation instance appears."
   },
   {
     "id": "GEN-MIRROR",
