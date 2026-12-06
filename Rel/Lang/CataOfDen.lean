@@ -74,7 +74,7 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
   | X h =>
     intro y v; erw [h.den]
     simp [Tm.den, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, PF.split, PF.toEl]
-    exact ⟨fun h => ⟨⟨(), (), rfl⟩, by rw [h]⟩, fun ⟨_, h⟩ => by cases h; rfl⟩
+    exact List.singleton_inj.symm
   | prod h h₁ h₂ c₁ c₂ ih₁ ih₂ =>
     intro y v; obtain ⟨a, b⟩ := y; obtain ⟨c, d⟩ := v
     erw [h.den]; simp only [Tm.den, Core.Rel.rpair]; erw [h₁.den, h₂.den]
