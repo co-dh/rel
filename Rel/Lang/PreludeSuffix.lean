@@ -10,7 +10,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The prelude's `suffix = cat° π₂` at `[B] ⟶ [B]`. -/
 def Tm.suffixDef (B : Obj) : Tm (.arr B) (.arr B) := .comp (B := .prod (.arr B) (.arr B)) (.prim (rowOf "uncat")) .outr
@@ -33,7 +33,7 @@ theorem Prim.den_suffix_iff {B : Obj} (xs ys : Obj.El (.arr B)) :
 theorem Tm.suffixDef_row (ρ : Val) {B : Obj} (xs ys : Obj.El (.arr B)) :
     (Tm.suffixDef B).den ρ xs ys ↔ Prim.den (rowOf "suffix") (.arr B) (.arr B) [] xs ys := by
   rw [Prim.den_suffix_iff]
-  simp only [Tm.suffixDef, Tm.den, Prim.den_uncat, Core.Rel.comp, Core.Rel.graph]
+  simp only [Tm.suffixDef, Tm.den, Prim.den_uncat, Core.Rel.graph]
   constructor
   · rintro ⟨p, hp, rfl⟩; exact ⟨p.1, hp.symm⟩
   · rintro ⟨t, ht⟩; exact ⟨(t, ys), ht.symm, rfl⟩

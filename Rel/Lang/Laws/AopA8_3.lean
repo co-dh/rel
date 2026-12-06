@@ -8,7 +8,7 @@ prelude's `setify`; `sort(≼) = setify° ordered(≼)`, and `min` on a set is `
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- (8.7) `sort(≼) minL(R) ≤ est(R)`, with `ordered(≼)` any coreflexive `C`: `Λ(∋)` is single-valued, so
 `Λ(∋)° C Λ(∋)` is below `elems`. The elaborator fuses `Λ(∋) elems` to the list `Λ(∋)`, so `E` reads a list. -/
@@ -17,7 +17,7 @@ theorem Tm.sortCompMinLLe_den {A : Obj} {C : Tm A.arr A.arr} {E : Tm A.arr A} (�
     (Tm.comp (Tm.comp (Tm.comp (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv C) Tm.mem.lam) E).den ρ ≤
       E.fromSet.den ρ := by
   refine fun xs b h => ?_
-  simp only [Tm.den, Core.Rel.comp] at h
+  simp only [Tm.den] at h
   obtain ⟨w, ⟨z, ⟨y, ⟨u, hu, hL⟩, hC'⟩, hL'⟩, hE⟩ := h
   obtain rfl : y = u := hu
   obtain rfl : y = z := hC y z hC'
@@ -33,7 +33,7 @@ theorem Tm.sortCompThinLLe_den {B A : Obj} {X : Tm B (.set A)} {C S : Tm A.arr A
         (Tm.meet (Tm.comp (Tm.comp (Tm.mem (B := A)).setLam T) (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv) S)).den ρ ≤
       (Tm.comp (Tm.comp (Tm.comp X T) (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv) C).den ρ := by
   refine fun x z h => ?_
-  simp only [Tm.den, Core.Rel.comp] at h ⊢
+  simp only [Tm.den] at h ⊢
   obtain ⟨w, ⟨v, ⟨y, hxy, u, hu, hL⟩, hCv⟩, ⟨t', ⟨t, hLw, hT⟩, u', hu', hLz⟩, hS⟩ := h
   obtain rfl : v = u := hu
   obtain rfl : z = u' := hu'

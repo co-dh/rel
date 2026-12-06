@@ -6,17 +6,17 @@ public import Rel.Lang.Laws.PMap
 /-! The relator of the finite power object and its prelude laws. -/
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 variable {A B C : Obj}
 
 /-- The Egli-Milner relator on finite sets. -/
 def pDen (S : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.set A)) (Obj.El (.set B)) :=
-  Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S) (elemsDen ≫ memDen) ⊓
-    (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S°) (elemsDen ≫ memDen))°
+  Core.Rel.rdiv ((elemsDen ∘r memDen) ∘r S) (elemsDen ∘r memDen) ⊓
+    (Core.Rel.rdiv ((elemsDen ∘r memDen) ∘r S°) (elemsDen ∘r memDen))°
 
 theorem pDen_iff (S : _root_.Rel (Obj.El A) (Obj.El B)) (xs ys) :
     pDen S xs ys ↔ (∀ c ∈ ys.1, ∃ a ∈ xs.1, S a c) ∧ ∀ a ∈ xs.1, ∃ c ∈ ys.1, S a c := by
-  simp only [pDen, Core.Rel.inter_apply, Core.Rel.recip_apply, Core.Rel.rdiv_apply, Core.Rel.comp_apply (elemsDen ≫ memDen),
+  simp only [pDen, Core.Rel.inter_apply, Core.Rel.recip_apply, Core.Rel.rdiv_apply, Core.Rel.comp_apply (elemsDen ∘r memDen),
     elemsDen_memDen xs, elemsDen_memDen ys]
 
 def Tm.setMem (A : Obj) : Tm (.set A) A := .comp (.prim elemsRow) .mem
@@ -67,7 +67,7 @@ theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name
   Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Core.Rel.id_comp]) S
 
 theorem pDen_comp (R : _root_.Rel (Obj.El A) (Obj.El B)) (S : _root_.Rel (Obj.El B) (Obj.El C)) :
-    pDen (R ≫ S) = pDen R ≫ pDen S := by
+    pDen (R ∘r S) = pDen R ∘r pDen S := by
   classical
   funext xs zs
   apply propext
@@ -216,7 +216,7 @@ theorem Tm.setPMap_den {f : Tm A B} (ρ : Val)
   apply Core.Rel.ext
   intro s t
   rw [Tm.setImage_iff]
-  have h : (elemsDen ≫ EDen (f.den ρ) ≫ elemsDen°) s t ↔ EDen (f.den ρ) s.1 t.1 :=
+  have h : (elemsDen ∘r EDen (f.den ρ) ∘r elemsDen°) s t ↔ EDen (f.den ρ) s.1 t.1 :=
     ⟨fun ⟨_, e, _, h, e'⟩ => by cases e; cases e'; exact h, fun h => ⟨_, rfl, _, h, rfl⟩⟩
   exact h.trans ((EDen_iff _ _ _).trans (and_iff_right (Obj.set_sorted t)))
 

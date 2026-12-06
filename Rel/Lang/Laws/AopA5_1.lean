@@ -10,7 +10,7 @@ freyd states each row over a relator parameter; here it is the list instance `F(
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The list relator preserves `∩` of ANY two relations (elementwise, equal lengths), which subsumes
     freyd's coreflexive case. -/
@@ -26,18 +26,18 @@ theorem mapDen_inter {A B : Obj} (R S : _root_.Rel (Obj.El A) (Obj.El B)) :
       obtain ⟨-, h2⟩ := (mapDen_iff _ _ _).1 h2
       exact (mapDen_iff _ _ _).2 ⟨hl, fun t a b => ⟨h1 t a b, h2 t a b⟩⟩
 
-theorem mapDen_entire {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : 𝟙 _ ≤ T ≫ T°) :
-    𝟙 (Obj.El (.arr A)) ≤ mapDen T ≫ (mapDen T)° := by
+theorem mapDen_entire {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : 𝟙 _ ≤ T ∘r T°) :
+    𝟙 (Obj.El (.arr A)) ≤ mapDen T ∘r (mapDen T)° := by
   have := mapDen_mono h
   rwa [mapDen_id _, ← mapDen_comp, ← mapDen_recip] at this
 
-theorem mapDen_simple {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : T° ≫ T ≤ 𝟙 _) :
-    (mapDen T)° ≫ mapDen T ≤ 𝟙 (Obj.El (.arr B)) := by
+theorem mapDen_simple {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : T° ∘r T ≤ 𝟙 _) :
+    (mapDen T)° ∘r mapDen T ≤ 𝟙 (Obj.El (.arr B)) := by
   have := mapDen_mono h
   rwa [mapDen_id _, ← mapDen_comp, ← mapDen_recip] at this
 
 theorem mapDen_dom {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
-    mapDen (𝟙 _ ∩ T ≫ T°) = 𝟙 (Obj.El (.arr A)) ∩ mapDen T ≫ (mapDen T)° := by
+    mapDen (𝟙 _ ∩ T ∘r T°) = 𝟙 (Obj.El (.arr A)) ∩ mapDen T ∘r (mapDen T)° := by
   rw [mapDen_inter, mapDen_id, ← mapDen_comp, ← mapDen_recip]
 
 /-- `map_is_map`, entire half, at `F(R)`: `𝟙 ≤ f f°` gives `𝟙 ≤ F(f) F(f)°`. -/

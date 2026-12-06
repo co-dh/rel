@@ -10,7 +10,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The body of `⊕` at a call: `[R inl, S inr]` with the call's parameters `R`, `S` bound to the variables `k`, `l`. -/
 abbrev Tm.oplusDef (k l : Nat) (A B C D : Obj) : Tm (.sum A C) (.sum B D) :=
@@ -27,7 +27,7 @@ theorem Tm.oplusCall_den {A B C D : Obj} {k l : Nat} (hkl : l ≠ k) {cv : Optio
   have h3 : (Val.args [k, l] [⟨_, _, R.den ρ⟩, ⟨_, _, S⟩]) l C D = S := by
     rw [Val.args, Val.bind_ne hkl]
     exact Val.bind_apply _ _ _ rfl rfl
-  simp only [Tm.den, Tm.argDen, h2, h3, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
+  simp only [Tm.den, Tm.argDen, h2, h3, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
     Core.Rel.inr, Core.Rel.graph]
   constructor
   · rintro (⟨a, rfl, b, h, rfl⟩ | ⟨a, rfl, b, h, rfl⟩)

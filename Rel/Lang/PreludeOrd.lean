@@ -23,7 +23,7 @@ theorem Tm.le_row_den (ρ : Val) {t : QAtomicType} (h : t.intOrd = true) :
   obtain ⟨x', y'⟩ := q
   rw [ordDen_iff]
   simp only [Tm.leDef, Tm.den, Tm.lt_den, Tm.dom_den, Bool.false_eq_true, if_false, (ordAt_int h).2,
-    (ordAt_int h).1, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
+    (ordAt_int h).1, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
     Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, Prod.mk.injEq]
   constructor
   · rintro ⟨⟨rfl, rfl⟩, hl | rfl⟩
@@ -40,7 +40,7 @@ theorem Tm.zeroLit_den (ρ : Val) : (Tm.val (Gen.relV (.atom .i64) (.atom .i64) 
     rw [zeroCol_row]; rfl
   funext a b; apply propext
   rw [Tm.relV_den]
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+  simp only [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨i, ha, hb⟩; exact ⟨i, ha.symm, hb ▸ (hz i).trans (hz i).symm⟩
   · rintro ⟨i, ha, hb⟩; exact ⟨i, ha.symm, hb ▸ (hz i).trans (hz i).symm⟩
@@ -143,7 +143,7 @@ theorem Tm.ascDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {Q : Ob
     have hl : ∀ b, Prim.den lengthRow ((Obj.arr (.atom .general)).inst [.general] [(Obj.atom .general).inst ph σ])
         .long [] zs b ↔ b = Int64.ofNat zs.length ∧ zs.length < 2 ^ 63 :=
       fun b => iff_of_eq (congrFun (congrFun (Prim.den_lengthRow (E := (Obj.atom .general).inst ph σ)) zs) b)
-    simp only [Tm.den, Core.Rel.comp, Val.args, Val.bind, if_true, and_self]
+    simp only [Tm.den, Val.args, Val.bind, if_true, and_self]
     constructor
     · rintro ⟨b, hb, h⟩; obtain ⟨rfl, -⟩ := (hl b).1 hb; obtain ⟨rfl, hb⟩ := (hU' _ _).1 h; exact ⟨rfl, hb⟩
     · rintro ⟨rfl, hb⟩; exact ⟨_, (hl _).2 ⟨rfl, hs⟩, (hU' _ _).2 ⟨rfl, hb⟩⟩

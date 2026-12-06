@@ -8,15 +8,15 @@ import Rel.Lang.Den
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The domain coreflexive `𝟙 ∩ T T°` of a relation with an image at every point is the identity. -/
-theorem dom_of_entire {α β : Type} {T : _root_.Rel α β} (h : Relator.LeftTotal T) : 𝟙 α ⊓ T ≫ T° = 𝟙 α :=
+theorem dom_of_entire {α β : Type} {T : _root_.Rel α β} (h : Relator.LeftTotal T) : 𝟙 α ⊓ T ∘r T° = 𝟙 α :=
   funext fun a => funext fun _ => propext
     ⟨fun e => e.1, fun e => ⟨e, e ▸ (h a).elim fun b hb => ⟨b, hb, hb⟩⟩⟩
 
 /-- A relation with at most one image at every point is simple: `T° T ≤ 𝟙`. -/
-theorem simple_of_fun {α β : Type} {T : _root_.Rel α β} (h : Relator.RightUnique T) : T° ≫ T ≤ 𝟙 β :=
+theorem simple_of_fun {α β : Type} {T : _root_.Rel α β} (h : Relator.RightUnique T) : T° ∘r T ≤ 𝟙 β :=
   fun _ _ ⟨_, h₁, h₂⟩ => h h₁ h₂
 
 /-- The table `T` of one row at a key of `1` has the single position `0`: its relation is entire. -/

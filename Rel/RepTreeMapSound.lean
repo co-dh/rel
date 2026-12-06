@@ -21,13 +21,13 @@ theorem Lang.Tm.TreeMapBody.mu_den {k : Nat} {F F' : PF Obj true}
     {m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')} {g : Tm (F.app fun _ => .one) (F'.app fun _ => .one)}
     {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody k F F' m b) (c : Tm.CMap (.fix F') F F' m g) (ρ : Val) :
     (Core.Rel.mu fun X => b.den (ρ.bind k X)) =
-      foldRel (PF.treeMapAlg ((Core.Rel.graph (PF.shOf F))° ≫ g.den ρ ≫ Core.Rel.graph (PF.shOf F'))) := by
+      foldRel (PF.treeMapAlg ((Core.Rel.graph (PF.shOf F))° ∘r g.den ρ ∘r Core.Rel.graph (PF.shOf F'))) := by
   have hH : (fun y w => (Tm.comp m (.alpha F' rfl)).den ρ (F.toEl y) w) = fun y w =>
-      PF.treeMapAlg ((Core.Rel.graph (PF.shOf F))° ≫ g.den ρ ≫ Core.Rel.graph (PF.shOf F')) (F.toEl y) w := by
+      PF.treeMapAlg ((Core.Rel.graph (PF.shOf F))° ∘r g.den ρ ∘r Core.Rel.graph (PF.shOf F')) (F.toEl y) w := by
     funext y w
     apply propext
     rw [PF.treeMapAlg_toEl]
-    simp only [Tm.den, PF.alphaDen, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+    simp only [Tm.den, PF.alphaDen, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
     constructor
     · rintro ⟨v', hm, u, hu, hw⟩
       subst hu
@@ -65,7 +65,7 @@ theorem GenK.treeMap_wf {F F' : PF Obj true} {r : Rel (F.app fun _ => .one) (F'.
 theorem GenK.treeMap_sound {F F' : PF Obj true} {r : Rel (F.app fun _ => .one) (F'.app fun _ => .one)}
     {other : Rel (.fix F) (.fix F')} {Q : _root_.Rel (F.app fun _ => Obj.one).El (F'.app fun _ => Obj.one).El}
     {Y : _root_.Rel (Obj.fix F).El (Obj.fix F').El} (hr : ∀ K, K.WF → r.Reps K Q) (wr : r.Wf)
-    (hY : Y = foldRel (PF.treeMapAlg ((Core.Rel.graph (PF.shOf F))° ≫ Q ≫ Core.Rel.graph (PF.shOf F'))))
+    (hY : Y = foldRel (PF.treeMapAlg ((Core.Rel.graph (PF.shOf F))° ∘r Q ∘r Core.Rel.graph (PF.shOf F'))))
     (ho : ∀ K, K.WF → other.Reps K Y) : ∀ K, K.WF → (GenK.treeMap F F' r other).Reps K Y := by
   intro K hK
   simp only [GenK.treeMap, Rel.Rel.Reps]

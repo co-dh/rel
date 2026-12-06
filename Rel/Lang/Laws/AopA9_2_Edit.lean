@@ -59,7 +59,7 @@ theorem Tm.foldrRan_fun {E V A : Obj} (ρ : Val) (R : Tm A V) (S : Tm (.prod E V
     (Tm.foldr (Tm.ran R) S).den ρ xs w ↔ (∃ m, R.den ρ m v₀) ∧ w = xs.foldr f v₀ := by
   have hF := foldrDen_foldr (I := fun _ => True) (fun x a _ w => hS x a w) (fun _ _ _ => trivial)
   have hr : ∀ a v, (Tm.ran R).den ρ a v ↔ a = v ∧ ∃ m, R.den ρ m a := fun a v => by
-    rw [Tm.ran_den]; simp only [Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def]
+    rw [Tm.ran_den]; simp only [Core.Rel.id, Core.Rel.recip, Function.flip_def]
     exact ⟨fun ⟨h, m, hm, _⟩ => ⟨h, m, hm⟩, fun ⟨h, m, hm⟩ => ⟨h, m, hm, h ▸ hm⟩⟩
   change foldrDen ((Tm.ran R).den ρ) (S.den ρ) xs w ↔ _
   rw [foldrDen_start]
@@ -75,7 +75,7 @@ theorem Tm.foldrRan_fun {E V A : Obj} (ρ : Val) (R : Tm A V) (S : Tm (.prod E V
 theorem Tm.nilPairSeed_iff {X M C D : Obj} (ρ : Val) (P : Tm X M) (m : X.El) (v : Obj.El (.prod (.arr C) (.arr D))) :
     (P.comp (Tm.nil.pair Tm.nil)).den ρ m v ↔ v = ([], []) ∧ ∃ u, P.den ρ m u := by
   obtain ⟨v1, v2⟩ := v
-  simp only [Tm.den, Tm.nil, Prim.den_nilRow, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Prod.mk.injEq]
+  simp only [Tm.den, Tm.nil, Prim.den_nilRow, Core.Rel.rpair, Core.Rel.graph, Prod.mk.injEq]
   exact ⟨fun ⟨u, hu, h1, h2⟩ => ⟨⟨h1, h2⟩, u, hu⟩, fun ⟨⟨h1, h2⟩, u, hu⟩ => ⟨u, hu, h1, h2⟩⟩
 
 /-- `step = ⟨⟨π₁cpy°,π₂π₁⟩cons,⟨π₁cpy°,π₂π₂⟩cons⟩ ∪ ⟨⟨π₁del°,π₂π₁⟩cons,π₂π₂⟩ ∪ ⟨π₂π₁,⟨π₁ins°,π₂π₂⟩cons⟩` as the
@@ -109,7 +109,7 @@ theorem Tm.editStepT_iff (ρ : Val) {B : Obj} (o : Obj.El (.sum B (.sum B B))) (
     (w : List B.El × List B.El) : (Tm.editStepT B).den ρ (o, p) w ↔ w = editStep o p := by
   obtain ⟨xs, ys⟩ := p; obtain ⟨w1, w2⟩ := w
   rcases o with c | c | c <;>
-    simp [Tm.editStepT, Tm.den, Prim.den_cons, editStep, Core.Rel.comp, Core.Rel.rpair,
+    simp [Tm.editStepT, Tm.den, Prim.den_cons, editStep, Core.Rel.rpair,
       Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, and_assoc, exists_eq_left, exists_eq_left', eq_comm]
 
 theorem Tm.dropStepT_iff (ρ : Val) {B : Obj} (o : Obj.El (.sum B (.sum B B)))
@@ -118,7 +118,7 @@ theorem Tm.dropStepT_iff (ρ : Val) {B : Obj} (o : Obj.El (.sum B (.sum B B)))
     (Tm.dropStepT B).den ρ (o, p) w ↔ w = dropStep o p := by
   obtain ⟨xs, ys⟩ := p; obtain ⟨w1, w2⟩ := w
   rcases o with c | c | c <;>
-    simp [Tm.dropStepT, Tm.den, Prim.den_cons, dropStep, Core.Rel.comp, Core.Rel.rpair,
+    simp [Tm.dropStepT, Tm.den, Prim.den_cons, dropStep, Core.Rel.rpair,
       Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, and_assoc, exists_eq_left, exists_eq_left', eq_comm]
 
 /-- **edit-tail, the drop**: `edit (𝟙×drop({(∗,1)})) ≤ dropTgt edit` (freyd `edit_dropTgt` is `=`; `drop({(∗,1)})`
@@ -138,7 +138,7 @@ theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} (ρ : Val)
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Tm.cutLit_dropOne] at hw
+  simp only [Tm.den, Core.Rel.rpair, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Tm.cutLit_dropOne] at hw
   obtain ⟨⟨_, rfl, rfl⟩, _, rfl, a, rfl⟩ := hw
   refine ⟨(es.foldr dropStep ([], [])).2, ⟨_, (hD es _).2 ⟨⟨m, (Tm.nilPairSeed_iff ρ P m _).2 ⟨rfl, u, hu⟩⟩, rfl⟩, rfl⟩,
     (hE _ _).2 ⟨⟨m, hm⟩, ?_⟩⟩
@@ -194,21 +194,21 @@ theorem Tm.dropTgtLe_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum 
   induction es with
   | nil =>
     refine h0 [] [] ⟨m, ?_, ?_⟩ <;>
-      simp only [Tm.den, Tm.nil, Prim.den_nilRow, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph] <;> first | exact ⟨u, hu, rfl⟩ | exact ⟨u, hu, trivial⟩ | trivial
+      simp only [Tm.den, Tm.nil, Prim.den_nilRow, Core.Rel.recip, Function.flip_def, Core.Rel.graph] <;> first | exact ⟨u, hu, rfl⟩ | exact ⟨u, hu, trivial⟩ | trivial
   | cons o es ih =>
     rw [dropFold_cons]
     rcases o with c | c | c
     · have := h2 (Sum.inl c, es) (Sum.inr (Sum.inl c) :: es) (by
-        simp [Tm.den, Prim.den_cons, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+        simp [Tm.den, Prim.den_cons, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
           Core.Rel.graph])
-      simpa [Tm.den, Prim.den_cons, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+      simpa [Tm.den, Prim.den_cons, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
         Core.Rel.graph, dropStep, and_assoc, exists_eq_left] using this
     · have := h1 (Sum.inr (Sum.inl c), es) (Sum.inr (Sum.inl c) :: (es.foldr dropStep ([], [])).2)
-        (by simp only [Tm.den, Prim.den_cons, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]; exact ⟨(Sum.inr (Sum.inl c), (es.foldr dropStep ([], [])).2), ⟨rfl, _, rfl, ih⟩, rfl⟩)
-      simpa [Tm.den, Prim.den_cons, Core.Rel.comp, Core.Rel.graph, dropStep] using this
+        (by simp only [Tm.den, Prim.den_cons, Core.Rel.rpair, Core.Rel.graph]; exact ⟨(Sum.inr (Sum.inl c), (es.foldr dropStep ([], [])).2), ⟨rfl, _, rfl, ih⟩, rfl⟩)
+      simpa [Tm.den, Prim.den_cons, Core.Rel.graph, dropStep] using this
     · have := h3 (Sum.inr (Sum.inr c), es) es (by
-        simp [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph])
-      simpa [Tm.den, Prim.den_cons, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+        simp [Tm.den, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph])
+      simpa [Tm.den, Prim.den_cons, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
         Core.Rel.graph, dropStep, and_assoc, exists_eq_left] using this
 
 /-! ## The `suffix` rows: `suffix = tail*`, so the tail/drop step of `edit` iterates along it -/
@@ -266,7 +266,7 @@ theorem Tm.dropStepST_iff (ρ : Val) {B : Obj} (o : Obj.El (.sum B (.sum B B)))
     (Tm.dropStepST B).den ρ (o, p) w ↔ w = dropStepS o p := by
   obtain ⟨xs, ys⟩ := p; obtain ⟨w1, w2⟩ := w
   rcases o with c | c | c <;>
-    simp [Tm.dropStepST, Tm.den, Prim.den_cons, dropStepS, Core.Rel.comp, Core.Rel.rpair,
+    simp [Tm.dropStepST, Tm.den, Prim.den_cons, dropStepS, Core.Rel.rpair,
       Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, and_assoc, exists_eq_left, exists_eq_left', eq_comm]
 
 /-- `suffix = tail*`: `Qp` answers one dropped head (`hs`, `mk` puts the shortened list back in its pair), `Qp`
@@ -326,7 +326,7 @@ theorem Tm.editSuffixRight_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B 
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Prim.den_suffix_iff] at hw
+  simp only [Tm.den, Core.Rel.rpair, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Prim.den_suffix_iff] at hw
   obtain ⟨⟨x, rfl, hw1⟩, y, rfl, t, hw2⟩ := hw
   obtain ⟨w1, w2⟩ := w
   obtain rfl : x = w1 := hw1
@@ -350,7 +350,7 @@ theorem Tm.editSuffixLeft_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Prim.den_suffix_iff] at hw
+  simp only [Tm.den, Core.Rel.rpair, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Prim.den_suffix_iff] at hw
   obtain ⟨⟨x, rfl, t, hw1⟩, y, rfl, hw2⟩ := hw
   obtain ⟨w1, w2⟩ := w
   obtain rfl : t ++ w1 = x := hw1
@@ -376,7 +376,7 @@ theorem Tm.editVrecip_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Prim.den_suffix_iff] at hw
+  simp only [Tm.den, Core.Rel.rpair, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Prim.den_suffix_iff] at hw
   obtain ⟨⟨x, rfl, t, hw1⟩, y, rfl, t', hw2⟩ := hw
   obtain ⟨w1, w2⟩ := w
   obtain rfl : t ++ w1 = x := hw1
@@ -439,7 +439,7 @@ theorem Tm.editThinCondition_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum 
   have hCp := hC
   have h1p := h1
   refine fun s l h => ?_
-  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  simp only [Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
     Core.Rel.id, Core.Rel.rpair, Prim.den_cons, Tm.nil, Prim.den_nilRow, nilDen] at h hCp h1p ⊢
   obtain ⟨b, ⟨b1, hb1, hb⟩, hl⟩ := h
   rcases s with u | ⟨o, p⟩

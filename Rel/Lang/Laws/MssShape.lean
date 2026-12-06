@@ -12,29 +12,29 @@ point, which holds with no guard: the target of `sum` is the finite `i64`, the s
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `toShape` on relations: `S` is `suffix`, `P` is `prefix sum`, `E` an extreme; `hE` is `estUnion` unfolded. -/
 theorem toShape_rel {X Y B : Obj} (S : _root_.Rel (Obj.El X) (Obj.El (.arr Y))) (P : _root_.Rel (Obj.El (.arr Y)) (Obj.El B))
     (E : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (hS : ∀ a, ∃ ys, lamDen S a ys) (hP : ∀ a, ∃ ys, lamDen P a ys)
-    (hT : ∀ a, ∃ ys, lamDen (S ≫ lamDen P) a ys)
-    (hE : ((lamDen S ≫ lamDen (memDen ≫ lamDen P)) ≫ lamDen (memDen ≫ memDen)) ≫ E =
-      ((lamDen S ≫ lamDen (memDen ≫ lamDen P)) ≫ lamDen (memDen ≫ E)) ≫ E) :
-    lamDen (S ≫ P) ≫ E = lamDen S ≫ lamDen (memDen ≫ (lamDen P ≫ E)) ≫ E := by
+    (hT : ∀ a, ∃ ys, lamDen (S ∘r lamDen P) a ys)
+    (hE : ((lamDen S ∘r lamDen (memDen ∘r lamDen P)) ∘r lamDen (memDen ∘r memDen)) ∘r E =
+      ((lamDen S ∘r lamDen (memDen ∘r lamDen P)) ∘r lamDen (memDen ∘r E)) ∘r E) :
+    lamDen (S ∘r P) ∘r E = lamDen S ∘r lamDen (memDen ∘r (lamDen P ∘r E)) ∘r E := by
   have e1 := lamDen_comp_lam_mem S (lamDen P) hS
-  have e2 : lamDen (S ≫ P) = (lamDen S ≫ lamDen (memDen ≫ lamDen P)) ≫ lamDen (memDen ≫ memDen) := by
+  have e2 : lamDen (S ∘r P) = (lamDen S ∘r lamDen (memDen ∘r lamDen P)) ∘r lamDen (memDen ∘r memDen) := by
     rw [← lamDen_comp_lam_mem S P hS, Core.Rel.comp_assoc]
-    exact congrArg (lamDen S ≫ ·) (EDen_union P hP)
-  have e3 := lamDen_comp_lam_mem (S ≫ lamDen P) E hT
-  have e4 := lamDen_comp_lam_mem S (lamDen P ≫ E) hS
+    exact congrArg (lamDen S ∘r ·) (EDen_union P hP)
+  have e3 := lamDen_comp_lam_mem (S ∘r lamDen P) E hT
+  have e4 := lamDen_comp_lam_mem S (lamDen P ∘r E) hS
   rw [e2, hE, e1, e3, ← Core.Rel.comp_assoc, e4]
   simp only [Core.Rel.comp_assoc]
 
 /-- `Λ(suffix Λ(P))` has an array at every list of a flat object `B`, `P` having a value array at every list. -/
 theorem lamSuffixLam_total {B C : Obj} (hC : C.flat = true)
     (P : _root_.Rel (Obj.El (.arr B)) (Obj.El C)) (hP : ∀ a, ∃ ys, lamDen P a ys) (xs : List B.El) :
-    ∃ ys, lamDen (A := .arr B) (B := .arr C) (splitDen false B.El ≫ lamDen P) xs ys := by
+    ∃ ys, lamDen (A := .arr B) (B := .arr C) (splitDen false B.El ∘r lamDen P) xs ys := by
   classical
   refine lamDen_total (A := .arr B) (B := .arr C) _ xs
     (((List.range (xs.length + 1)).map xs.drop).map fun s => Classical.choose (hP s)) (fun b ⟨s, hs, hb⟩ => ?_)
@@ -72,9 +72,9 @@ theorem Tm.toShape_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wid
   simp only [Tm.den, Prim.den_suffix, Prim.den_prefix] at hE ⊢
   let Sf : _root_.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.arr (.atom .i64))) := splitDen false (Obj.atom .i64).El
   let Sp : _root_.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.arr (.atom .i64))) := splitDen true (Obj.atom .i64).El
-  have hP : ∀ a, ∃ ys, lamDen (Sp ≫ Tm.den ρ (Tm.sumTm T (Tm.uni U))) a ys :=
+  have hP : ∀ a, ∃ ys, lamDen (Sp ∘r Tm.den ρ (Tm.sumTm T (Tm.uni U))) a ys :=
     fun a => lamDen_of_flat (B := .atom .i64) rfl _ a
-  have key := toShape_rel Sf (Sp ≫ Tm.den ρ (Tm.sumTm T (Tm.uni U))) (Tm.den ρ EST)
+  have key := toShape_rel Sf (Sp ∘r Tm.den ρ (Tm.sumTm T (Tm.uni U))) (Tm.den ρ EST)
     (lamSuffix_total (B := .atom .i64) rfl) hP
     (lamSuffixLam_total (B := .atom .i64) (C := .atom .i64) rfl _ hP) hE
   simp only [Core.Rel.comp_assoc] at key ⊢
@@ -110,13 +110,13 @@ theorem Tm.outerJ_congr (ρ : Val) {B : Obj} (EST J1 J2 : Tm B.arr B) (xs : B.ar
     (h : ∀ s, s <:+ xs → ∀ w, J1.den ρ s w ↔ J2.den ρ s w) (w : B.El) :
     (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr)) (Tm.lam (Tm.comp Tm.mem J1))) EST).den ρ xs w ↔
     (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr)) (Tm.lam (Tm.comp Tm.mem J2))) EST).den ρ xs w := by
-  simp only [Tm.den, Core.Rel.comp]
+  simp only [Tm.den]
   refine exists_congr fun L => and_congr_left' (exists_congr fun ys => and_congr_right fun hys => ?_)
   have hs : ∀ s, s ∈ ys → s <:+ xs := fun s hs => by
     have := ((lamDen_iff _ _ _).1 hys).2 s |>.1 hs
     simpa [Prim.den_suffix, splitDen_iff] using this
   have hm : ∀ (ys : B.arr.arr.El) (s : B.arr.El), memDen ys s ↔ s ∈ ys := fun _ _ => Iff.rfl
-  simp only [lamDen_iff, Core.Rel.comp, hm]
+  simp only [lamDen_iff, hm]
   exact and_congr_right fun _ => forall_congr' fun b => iff_congr Iff.rfl
     (exists_congr fun s => and_congr_right fun hsm => h s (hs s hsm) b)
 

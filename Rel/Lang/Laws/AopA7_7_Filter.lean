@@ -11,7 +11,7 @@ freyd's `α subseq L(p) = F(subseq L(p)) S` with `S = [nil, (p×𝟙)cons ∪ π
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- One unfolding of the right fold at `[]`: the seed. -/
 theorem filtStepNil {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
@@ -53,7 +53,7 @@ theorem filtSubseq_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel
     (hTe : ∀ v, (∃ a, Te a v) ↔ v = []) (hTe' : ∀ v, (∃ a, Te' a v) ↔ v = [])
     (hSub : ∀ x u v, Ssub (x, u) v ↔ v = x :: u ∨ v = u)
     (hS' : ∀ x u w, S' (x, u) w ↔ (∃ a, P x a ∧ w = a :: u) ∨ w = u) :
-    foldrStep Te' S' (foldrDen Te Ssub ≫ mapDen P) = foldrDen Te Ssub ≫ mapDen P := by
+    foldrStep Te' S' (foldrDen Te Ssub ∘r mapDen P) = foldrDen Te Ssub ∘r mapDen P := by
   funext xs w
   refine propext ?_
   cases xs with
@@ -151,7 +151,7 @@ abbrev Tm.keepFst {E : Obj} (Q : Tm (.arr E) (.arr E)) : Tm (.prod E (.arr E)) (
 theorem Tm.keepFst_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (x x' : E.El) (u u' : List E.El) :
     (Tm.keepFst Q).den ρ (x, u) (x', u') ↔
       x' = x ∧ Q.den ρ u u' := by
-  simp only [Tm.den, rpair, Core.Rel.graph, Core.Rel.comp]
+  simp only [Tm.den, rpair, Core.Rel.graph]
   exact and_congr_right fun _ => ⟨fun ⟨_, rfl, h⟩ => h, fun h => ⟨_, rfl, h⟩⟩
 
 /-- `filter_mono`'s cons arm `F(R°) S ≤ S R°` with `R°` any `Q` that `cons` commutes past (`⟨π₁, π₂Q⟩cons ≤ cons Q`), and

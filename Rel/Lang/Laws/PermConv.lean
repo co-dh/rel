@@ -7,16 +7,16 @@ public section
 namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `perm ≜ ⦇[nil, add]⦈` with `add ≜ (cat°×𝟙)⟨⟨π₁π₁,π₂⟩snoc,π₁π₂⟩cat` (Prelude), as `Tm.den` reads it: `fold` over
     `nilDen`, `×` is `rprodMap`, a pair `rpair`, and the rows `cat`, `snoc` mean `zs = p.1 ++ p.2`, `zs = p.1 ++ [p.2]`. -/
 abbrev permDen {B : Obj} : _root_.Rel (Obj.El (.arr B)) (Obj.El (.arr B)) :=
   foldDen (E := B) nilDen
-    (rprodMap (graph fun p : Obj.El (.prod (.arr B) (.arr B)) => p.1 ++ p.2)° (𝟙 _) ≫
-      rpair (rpair (graph Prod.fst ≫ graph Prod.fst) (graph Prod.snd) ≫
+    (rprodMap (graph fun p : Obj.El (.prod (.arr B) (.arr B)) => p.1 ++ p.2)° (𝟙 _) ∘r
+      rpair (rpair (graph Prod.fst ∘r graph Prod.fst) (graph Prod.snd) ∘r
         graph fun p : Obj.El (.prod (.arr B) B) => p.1 ++ [p.2])
-        (graph Prod.fst ≫ graph Prod.snd) ≫
+        (graph Prod.fst ∘r graph Prod.snd) ∘r
       graph fun p : Obj.El (.prod (.arr B) (.arr B)) => p.1 ++ p.2)
 
 /-- `perm` relates an array to exactly its permutations: `add` inserts the new element at any position. -/
@@ -31,8 +31,7 @@ theorem permDen_iff {B : Obj} (xs ys : List B.El) : permDen xs ys ↔ xs.Perm ys
     obtain ⟨L, x, rfl⟩ := (List.eq_nil_or_concat xs).resolve_left (by rintro rfl; simp at hn)
     rw [List.concat_eq_append] at *
     refine (foldDen_snoc _ _ _ _ _).trans ?_
-    simp only [Core.Rel.comp_apply, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id,
-      Core.Rel.comp, Core.Rel.recip, Function.flip_def]
+    simp only [Core.Rel.comp_apply, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def]
     constructor
     · rintro ⟨u, hu, ⟨⟨l, r⟩, x'⟩, ⟨hu', hx⟩, b1, ⟨⟨b2, ⟨⟨b3, rfl, h3⟩, h4⟩, h5⟩, ⟨b4, rfl, h6⟩⟩, h7⟩
       have hy : ys = l ++ x :: r := by simp_all
@@ -60,7 +59,7 @@ abbrev Tm.permStep (B : Obj) : Tm (.prod (.arr B) B) (.arr B) :=
 theorem Tm.permFold_den {B : Obj} (ρ : Val) :
     foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ) = permDen := by
   have hseed (v : List B.El) : (∃ a, (Tm.ran (Tm.closedNil B)).den ρ a v) ↔ v = [] := by
-    simp [Tm.ran_den, Tm.closedNil_den, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+    simp [Tm.ran_den, Tm.closedNil_den, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   apply Core.Rel.ext
   intro xs ys
   unfold permDen
@@ -74,7 +73,7 @@ theorem Tm.permFold_den {B : Obj} (ρ : Val) :
 theorem Tm.permConv_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ : Val) :
     ((Tm.comp .id (Tm.fold (Tm.ran (Tm.closedNil B)) (Tm.permStep B))).conv).den ρ =
       (Tm.arg (.call [k] c none os (.fold (Tm.ran (Tm.closedNil B)) (.var k))) (Tm.permStep B)).den ρ := by
-  change (𝟙 _ ≫ foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
+  change (𝟙 _ ∘r foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
   rw [Core.Rel.id_comp]
   change (foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° =
     foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Val.empty.bind k ((Tm.permStep B).den ρ)) k _ _)
@@ -85,7 +84,7 @@ theorem Tm.permConv_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ 
 theorem Tm.permCall_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ : Val) :
     (Tm.arg (.call [k] c none os (.fold (Tm.ran (Tm.closedNil B)) (.var k))) (Tm.permStep B)).den ρ = permDen := by
   rw [← Tm.permConv_den]
-  change (𝟙 _ ≫ foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
+  change (𝟙 _ ∘r foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
   rw [Core.Rel.id_comp, Tm.permFold_den]
   exact permDen_conv
 

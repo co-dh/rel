@@ -12,7 +12,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The prelude's `loop(T)` at `X×[Y] ⟶ X`: `foldI` seeded with `⟨𝟙,𝟙⟩`, the step `⟨π₁π₁, ⟨π₁π₂,π₂⟩T⟩`. -/
 def Tm.loopDef {X Y : Obj} (T : Tm (.prod X Y) X) : Tm (.prod X (.arr Y)) X :=
@@ -44,7 +44,7 @@ theorem Tm.loopDef_row (ρ : Val) {X Y : Obj} (T : Tm (.prod X Y) X) :
     · rintro ⟨rfl, h⟩; exact Prod.ext rfl h.symm
     · rintro rfl; exact ⟨rfl, rfl⟩
   · funext x p; apply propext
-    simp [Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.comp, Relation.Comp, Core.Rel.graph, Core.Rel.id]
+    simp [Core.Rel.rpair, Core.Rel.rprodMap, Relation.Comp, Core.Rel.graph, Core.Rel.id]
 
 /-- **`loop`'s text means the row** (Q3 = H): the body the prelude elaborates, `prelude.loop.body` (placeholders
     `general`, `u1` of `χ`, `υ`; its parameter `T` the variable 2), at any objects `σ` (`Tm.instObj`) means the row. -/

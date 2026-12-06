@@ -21,7 +21,7 @@ theorem Rel.rprodMap_id (α β : Type) : Rel.rprodMap (Rel.id α) (Rel.id β) = 
   Rel.ext fun _ _ => ⟨fun ⟨h1, h2⟩ => Prod.ext h1 h2, fun h => ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩⟩
 
 theorem Rel.rprodMap_comp {α β γ α' β' γ' : Type} (R : Rel α β) (S : Rel β γ) (R' : Rel α' β') (S' : Rel β' γ') :
-    Rel.rprodMap R R' ≫ Rel.rprodMap S S' = Rel.rprodMap (R ≫ S) (R' ≫ S') :=
+    Rel.rprodMap R R' ∘r Rel.rprodMap S S' = Rel.rprodMap (R ∘r S) (R' ∘r S') :=
   Rel.ext fun _ _ => ⟨fun ⟨r, ⟨h1, h2⟩, h3, h4⟩ => ⟨⟨r.1, h1, h3⟩, ⟨r.2, h2, h4⟩⟩,
     fun ⟨⟨b, h1, h3⟩, ⟨b', h2, h4⟩⟩ => ⟨(b, b'), ⟨h1, h2⟩, h3, h4⟩⟩
 
@@ -34,8 +34,8 @@ theorem Rel.rprodMap_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) 
 
 /-- `R × S` written as the pair `⟨π₁R, π₂S⟩`, as a product relator elaborates: its converse is `⟨π₁R°, π₂S°⟩`. -/
 theorem Rel.rpair_proj_recip {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
-    (Rel.rpair (Rel.graph Prod.fst ≫ R) (Rel.graph Prod.snd ≫ S))° =
-      Rel.rpair (Rel.graph Prod.fst ≫ R°) (Rel.graph Prod.snd ≫ S°) :=
+    (Rel.rpair (Rel.graph Prod.fst ∘r R) (Rel.graph Prod.snd ∘r S))° =
+      Rel.rpair (Rel.graph Prod.fst ∘r R°) (Rel.graph Prod.snd ∘r S°) :=
   Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩,
     fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩⟩
 
@@ -49,7 +49,7 @@ theorem Rel.liftRel_id (α β : Type) : Sum.LiftRel (Rel.id α) (Rel.id β) = Re
     · exact ⟨fun h => congrArg Sum.inr (Sum.liftRel_inr_inr.1 h), fun h => Sum.liftRel_inr_inr.2 (Sum.inr.inj h)⟩
 
 theorem Rel.liftRel_comp {α β γ α' β' γ' : Type} (R : Rel α β) (S : Rel β γ) (R' : Rel α' β') (S' : Rel β' γ') :
-    Sum.LiftRel R R' ≫ Sum.LiftRel S S' = Sum.LiftRel (R ≫ S) (R' ≫ S') :=
+    Sum.LiftRel R R' ∘r Sum.LiftRel S S' = Sum.LiftRel (R ∘r S) (R' ∘r S') :=
   Rel.ext fun x z => by
     cases x <;> cases z
     · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => ?_⟩
@@ -98,7 +98,7 @@ structure MonoRelator where
     `R ≤ S ⟹ F(R) ≤ F(S)` and `F(R°) = F(R)°`. -/
 structure Relator extends MonoRelator where
   map_id : ∀ α, map (Rel.id α) = Rel.id (F α)
-  map_comp : ∀ {α β γ : Type} (R : Rel α β) (S : Rel β γ), map R ≫ map S = map (R ≫ S)
+  map_comp : ∀ {α β γ : Type} (R : Rel α β) (S : Rel β γ), map R ∘r map S = map (R ∘r S)
   map_recip : ∀ {α β : Type} (R : Rel α β), map R° = (map R)°
 
 namespace Relator

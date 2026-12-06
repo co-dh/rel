@@ -31,7 +31,7 @@ namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- Every bit matrix `η` holds is `Rel.Wf`: each variable's code at every objects, and each slot's. -/
 def Code.Wf (η : Code) : Prop := (∀ k A B, (η k A B).Wf) ∧ ∀ x ∈ η.sh, x.2.2.Wf
@@ -1189,7 +1189,7 @@ theorem rowOK_foldI : RowOK "foldI" := rowOK_args (c := RowCode.foldI) rfl rfl f
     `R` run on the frontier each round meets (`compT_sound`, `Tab.star_holds`). -/
 theorem GenK.star_sound {B : Obj} {F : Rel B B} {TF : _root_.Rel (Obj.El B) (Obj.El B)} (hF : ∀ K, K.WF → F.Reps K TF)
     (wF : F.Wf) :
-    ∀ K, K.WF → (GenK.stepAfter B B B B F fun F P => Tab.star F P).Reps K (Core.Rel.mu fun X => 𝟙 _ ⊔ TF ≫ X) := by
+    ∀ K, K.WF → (GenK.stepAfter B B B B F fun F P => Tab.star F P).Reps K (Core.Rel.mu fun X => 𝟙 _ ⊔ TF ∘r X) := by
   have hF' : ∀ (D : Tab B B) T, (GenK.compT (.ok D) F).runE {} = .ok T → D.WF →
       ∀ a c, T.Holds a c ↔ ∃ b, D.Holds a b ∧ TF b c := fun D T hT wD a c =>
     (GenK.reps_iff _ _ _).1 (GenK.compT_sound (r' := .ok D) (K := {}) (X := rep D)
@@ -1337,15 +1337,15 @@ private theorem alphaNonEmpty_code {A : Obj} :
   let right : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
   let singleton : _root_.Rel A.El (Obj.arr A).El := graph fun a => [a]
   let prepend : _root_.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
-  let tail : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.arr A).El := graph Prod.snd ≫ toListDen
-  let spec := (left° ≫ singleton ⊔ right° ≫ (rpair (graph Prod.fst) tail ≫ prepend)) ≫ toListDen°
+  let tail : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.arr A).El := graph Prod.snd ∘r toListDen
+  let spec := (left° ∘r singleton ⊔ right° ∘r (rpair (graph Prod.fst) tail ∘r prepend)) ∘r toListDen°
   have e : spec = graph alphaNonEmptyEl := by
     apply Core.Rel.ext
     intro x ys
     rcases x with a | ⟨a, xs⟩
-    · simp [spec, left, right, singleton, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
+    · simp [spec, left, right, singleton, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
         Core.Rel.inr, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm]
-    · simp [spec, left, right, tail, prepend, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
+    · simp [spec, left, right, tail, prepend, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
         Core.Rel.inr, Core.Rel.rpair, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm, xs.property]
   rw [← e]
   unfold GenK.alphaNonEmpty
@@ -1362,12 +1362,12 @@ private theorem alphaNonEmptyConv_code {A : Obj} :
   let right : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
   let splitList : _root_.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
   let head : _root_.Rel (Obj.prod A (.arr A)).El A.El := graph Prod.fst
-  let tail : _root_.Rel (Obj.prod A (.arr A)).El (Obj.nonEmpty A).El := graph Prod.snd ≫ toListDen°
-  let singleton := sdiff head ((𝟙 _ ⊓ tail ≫ tail°) ≫ head)
-  let spec := (toListDen ≫ splitList°) ≫ (singleton ≫ left ⊔ rpair head tail ≫ right)
+  let tail : _root_.Rel (Obj.prod A (.arr A)).El (Obj.nonEmpty A).El := graph Prod.snd ∘r toListDen°
+  let singleton := sdiff head ((𝟙 _ ⊓ tail ∘r tail°) ∘r head)
+  let spec := (toListDen ∘r splitList°) ∘r (singleton ∘r left ⊔ rpair head tail ∘r right)
   have e : spec = (graph alphaNonEmptyEl)° := by
     have ht (p : (Obj.prod A (.arr A)).El) (xs : (Obj.nonEmpty A).El) : tail p xs ↔ p.2 = xs.val := by
-      simp [tail, Core.Rel.comp, Core.Rel.graph, Core.Rel.recip, Function.flip_def, eq_comm]
+      simp [tail, Core.Rel.graph, Core.Rel.recip, Function.flip_def, eq_comm]
     have hs (p : (Obj.prod A (.arr A)).El) (a : A.El) : singleton p a ↔ a = p.1 ∧ p.2 = [] := by
       constructor
       · rintro ⟨rfl, h⟩
@@ -1379,9 +1379,9 @@ private theorem alphaNonEmptyConv_code {A : Obj} :
     apply Core.Rel.ext
     intro ys x
     rcases x with a | ⟨a, xs⟩
-    · simp [spec, left, right, splitList, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
+    · simp [spec, left, right, splitList, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
         Core.Rel.inr, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, hs, eq_comm]
-    · simp [spec, left, right, splitList, head, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
+    · simp [spec, left, right, splitList, head, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
         Core.Rel.inr, Core.Rel.rpair, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, ht, eq_comm]
   rw [← e]
   unfold GenK.alphaNonEmptyConv

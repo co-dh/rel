@@ -6,7 +6,7 @@ import Rel.Lang.Laws.Eunion
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 variable {A B : Obj}
 
@@ -80,7 +80,7 @@ theorem estUnion_den (Q : _root_.Rel (Obj.El A) (Obj.El (.arr (.arr B))))
     (htr : ∀ a xss, Q a xss → ∀ xs ∈ xss, ∀ ys ∈ xss, ∀ zs ∈ xss, ∀ b ∈ xs, ∀ c ∈ ys, ∀ d ∈ zs,
       TQ (b, c) (b, c) → TQ (c, d) (c, d) → TQ (b, d) (b, d))
     (hex : ∀ a xss, Q a xss → ∃ ys, EDen memDen xss ys) :
-    Q ≫ EDen memDen ≫ estDen TQ = Q ≫ EDen (estDen TQ) ≫ estDen TQ := by
+    Q ∘r EDen memDen ∘r estDen TQ = Q ∘r EDen (estDen TQ) ∘r estDen TQ := by
   classical
   funext a b
   refine propext ⟨fun ⟨xss, hq, ys1, h1, he⟩ => ?_, fun ⟨xss, hq, ys2, h2, he⟩ => ?_⟩

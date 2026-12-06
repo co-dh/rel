@@ -37,7 +37,7 @@ example : StrictPseudofunctor RelObj.{0} RelObj.{0} := StrictPseudofunctor.id _
 /-- Lax naturality `F(R) ≫ φ ≤ φ ≫ G(R)` of a family `φ α : F α ⟶ G α` is an `OplaxTrans` of the strict pseudofunctors; the
     inclusion is read back with `leOfHom (η.naturality R)`, and composition is Mathlib's `OplaxTrans.vcomp`. -/
 def laxNat (F G : Relator) (φ : ∀ α : Type, _root_.Rel (F.F α) (G.F α))
-    (h : ∀ {α β : Type} (R : _root_.Rel α β), F.map R ∘r φ β ≤ φ α ∘r G.map R) :
+    (h : ∀ {α β : Type} (R : _root_.Rel α β), Relation.Comp (F.map R) (φ β) ≤ Relation.Comp (φ α) (G.map R)) :
     Oplax.OplaxTrans F.toStrict.toOplax G.toStrict.toOplax where
   app X := φ X.carrier
   naturality R := homOfLE (h R)

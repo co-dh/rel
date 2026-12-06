@@ -16,7 +16,7 @@ by `mapDen_all2`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `F(R)` on relations between types: the denotation of `PF.app` on `Core.Rel`. -/
 abbrev PF.mapDen {b : Bool} (F : PF Obj b) {α β : Type} (R : _root_.Rel α β) : _root_.Rel (F.El α) (F.El β) := F.relator.map R
@@ -41,14 +41,14 @@ theorem PF.map_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val)
   | X => exact Iff.rfl
   | prod F G _ ihF ihG =>
     obtain ⟨a, b⟩ := x; obtain ⟨c, d⟩ := y
-    simp only [PF.map, PF.tmAlg, Tm.den, PF.toEl, Core.Rel.rpair, Core.Rel.comp, Relation.Comp, Core.Rel.graph, exists_eq_left]
+    simp only [PF.map, PF.tmAlg, Tm.den, PF.toEl, Core.Rel.rpair, Relation.Comp, Core.Rel.graph, exists_eq_left]
     exact and_congr (ihF a c) (ihG b d)
   | sum F G _ ihF ihG =>
     rw [PF.map]
     generalize PF.map PF.tmAlg F (fun _ => R) = FM at ihF ⊢
     generalize PF.map PF.tmAlg G (fun _ => R) = GM at ihG ⊢
     rcases x with a | b <;> rcases y with c | d <;>
-    simp only [PF.tmAlg, Tm.den, PF.toEl, Pi.sup_apply, sup_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+    simp only [PF.tmAlg, Tm.den, PF.toEl, Pi.sup_apply, sup_Prop_eq, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph, Sum.inl.injEq, Sum.inr.injEq, reduceCtorEq, exists_eq_left', exists_eq_right', false_and, and_false, or_false, false_or,
       exists_false]
     · exact (ihF a c).trans (Sum.liftRel_inl_inl (r := F.mapDen (R.den ρ)) (s := G.mapDen (R.den ρ))).symm
@@ -115,14 +115,14 @@ def PF.mem : {b : Bool} → (F : PF Obj b) → (T : Type) → _root_.Rel (F.El T
   | _, .X _, T => Core.Rel.id T
   | _, .sum F G _, T => Core.Rel.junc (F.mem T) (G.mem T)
   | _, .prod F G _, T =>
-    max (Core.Rel.comp (Core.Rel.graph Prod.fst) (F.mem T)) (Core.Rel.comp (Core.Rel.graph Prod.snd) (G.mem T))
+    max (Relation.Comp (Core.Rel.graph Prod.fst) (F.mem T)) (Relation.Comp (Core.Rel.graph Prod.snd) (G.mem T))
 
 /-- `∋ᶠ` of the composite `F(T(X))`, `F` over lists: `∋ᶠ ∋`. -/
-def PF.memT {b : Bool} (F : PF Obj b) (X : Type) : _root_.Rel (F.El (List X)) X := Core.Rel.comp (F.mem (List X)) (listMem X)
+def PF.memT {b : Bool} (F : PF Obj b) (X : Type) : _root_.Rel (F.El (List X)) X := Relation.Comp (F.mem (List X)) (listMem X)
 
 /-- `T(R) ∋ ≤ ∋ R`: lax naturality of list membership. -/
 theorem listMem_lax {X Y : Type} (R : _root_.Rel X Y) :
-    Core.Rel.comp (listRelator.map R) (listMem Y) ≤ Core.Rel.comp (listMem X) R := by
+    Relation.Comp (listRelator.map R) (listMem Y) ≤ Relation.Comp (listMem X) R := by
   refine fun xs y hxy => ?_
   obtain ⟨ys, h, hy⟩ := hxy
   induction h with
@@ -135,7 +135,7 @@ theorem listMem_lax {X Y : Type} (R : _root_.Rel X Y) :
 
 /-- **`F(R) ∋ᶠ ≤ ∋ᶠ R`**: `∋ᶠ` is lax natural, `F ⇝ id`. -/
 theorem PF.mem_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
-    Core.Rel.comp (F.mapDen R) (F.mem Y) ≤ Core.Rel.comp (F.mem X) R := by
+    Relation.Comp (F.mapDen R) (F.mem Y) ≤ Relation.Comp (F.mem X) R := by
   induction F with
   | one => exact fun _ _ ⟨_, _, h⟩ => False.elim h
   | const C => exact fun _ _ ⟨_, _, h⟩ => False.elim h
@@ -172,7 +172,7 @@ def PF.memTrans {b : Bool} (F : PF Obj b) : Oplax.OplaxTrans F.relator.toStrict.
 open CategoryTheory in
 /-- `F(T(R)) ∋ᶠ ∋ ≤ ∋ᶠ ∋ R`: `∋ᶠ` at `T(R)` then `∋`, the `vcomp` of `F ∘ T ⇝ T` and `T ⇝ id`. -/
 theorem PF.memT_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
-    Core.Rel.comp (F.mapDen (listRelator.map R)) (F.memT Y) ≤ Core.Rel.comp (F.memT X) R :=
+    Relation.Comp (F.mapDen (listRelator.map R)) (F.memT Y) ≤ Relation.Comp (F.memT X) R :=
   leOfHom (((Core.laxNat (F.relator.comp listRelator) listRelator (fun X => F.mem (List X)) (fun R => F.mem_lax (listRelator.map R))).vcomp
     listMemTrans).naturality (a := .of X) (b := .of Y) R)
 

@@ -283,7 +283,7 @@ open Rel Rel.Rep Table
 theorem Tm.dom_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El A) :
     (Tm.dom R).den ρ x v ↔ x = v ∧ ∃ y, R.den ρ x y := by
   rw [Tm.dom_den]
-  simp only [Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def]
+  simp only [Core.Rel.id, Core.Rel.recip, Function.flip_def]
   constructor
   · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
   · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
@@ -298,7 +298,7 @@ theorem Tm.symLt_den (ρ : Val) (r : Tm (.atom .sym) (.atom .i64)) {D : Dict} {R
     (Tm.comp r (.comp (Tm.lt (t := .i64) (.ran r)) (.conv r))).den ρ a b ↔
       (∃ q, Rk.Holds a.toInt64 q) ∧ (∃ s, Rk.Holds b.toInt64 s) ∧
         ∃ t u, D.Holds a.toInt64 t ∧ D.Holds b.toInt64 u ∧ Obj.lt (.arr (.atom .char)) t u := by
-  simp only [Tm.den, Tm.lt, Tm.argDen, Prim.den_cmpRelRow, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, inU_iff, ltAt, Tm.ran_den', Core.Rel.id, Core.Rel.recip, Function.flip_def, hr]
+  simp only [Tm.den, Tm.lt, Tm.argDen, Prim.den_cmpRelRow, Relation.Comp, Core.Rel.recip, Function.flip_def, inU_iff, ltAt, Tm.ran_den', Core.Rel.id, Core.Rel.recip, Function.flip_def, hr]
   constructor
   · rintro ⟨x, hx, y, ⟨x', ⟨rfl, v, rfl, m, hm⟩, y3, hxy, rfl, v', rfl, m', hm'⟩, hy⟩
     obtain ⟨t, ht, -⟩ := (rank_holds h wD _ _).1 hx
@@ -317,11 +317,11 @@ theorem Tm.symAsc_den (ρ : Val) (r : Tm (.atom .sym) (.atom .i64)) (S : Tm (.at
   rw [symAsc_holds h hR wD wP]
   have hset : (fun b => ∃ c, (Tm.ran (.comp (.dom S) r)).den ρ b c) =
       fun b => ∃ x, (∃ y, P.Holds x y) ∧ Rk.Holds x.toInt64 b := funext fun b => propext <| by
-    simp only [Tm.ran_den', Tm.den, Core.Rel.comp, Relation.Comp, Tm.dom_den', hr, hS]
+    simp only [Tm.ran_den', Tm.den, Relation.Comp, Tm.dom_den', hr, hS]
     constructor
     · rintro ⟨-, rfl, m, x, ⟨rfl, y, hy⟩, hx⟩; exact ⟨m, ⟨y, hy⟩, hx⟩
     · rintro ⟨x, ⟨y, hy⟩, hx⟩; exact ⟨b, rfl, x, x, ⟨rfl, y, hy⟩, hx⟩
-  simp only [Tm.den, Tm.asc, Tm.argDen, Prim.den_ascRow, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, hset, Tm.dom_den', hr, hS]
+  simp only [Tm.den, Tm.asc, Tm.argDen, Prim.den_ascRow, Relation.Comp, Core.Rel.recip, Function.flip_def, hset, Tm.dom_den', hr, hS]
   constructor
   · rintro ⟨q, hq, x, ⟨rfl, y, hy⟩, hx⟩; exact ⟨⟨y, hy⟩, q, hx, hq⟩
   · rintro ⟨⟨y, hy⟩, q, hx, hq⟩; exact ⟨q, hq, a, ⟨rfl, y, hy⟩, hx⟩

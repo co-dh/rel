@@ -11,7 +11,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 open Classical
 
 /-- The step of `filter(P)` on `(acc, x)`: `acc` with `x` snoc'd when `x` is in `dom(P)`, else `acc`. -/
@@ -38,7 +38,7 @@ theorem Prim.den_filter {B : Obj} (T : _root_.Rel (Obj.El B) (Obj.El B)) :
 
 theorem Tm.filterStep_den (ρ : Val) {B : Obj} (P : Tm B B) (acc : List B.El) (x : B.El) (w : List B.El) :
     (Tm.filterStep P).den ρ (acc, x) w ↔ w = if ∃ y, P.den ρ x y then acc ++ [x] else acc := by
-  simp only [Tm.filterStep, Tm.den, Tm.dom_den, Prim.den_snoc, Core.Rel.comp, Relation.Comp, Core.Rel.graph, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.recip, Function.flip_def]
+  simp only [Tm.filterStep, Tm.den, Tm.dom_den, Prim.den_snoc, Relation.Comp, Core.Rel.graph, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.recip, Function.flip_def]
   by_cases h : ∃ y, den ρ P x y <;> simp [h, eq_comm]
   · obtain ⟨y, hy⟩ := h
     intro e hn; exact (hn e y x rfl hy hy).elim
@@ -84,7 +84,7 @@ theorem Tm.filterDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   erw [Prim.den_ranRow, Prim.den_domRow, Prim.den_snoc, Prim.den_nilRow]
   rw [foldDen_start, foldDen_start (Te := nilDen)]
   refine exists_congr fun v => and_congr ?_ Iff.rfl
-  simp [nilDen, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+  simp [nilDen, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   exact fun h => ⟨⟨⟨0, by simp⟩⟩, h⟩
 
 end Rel.Lang

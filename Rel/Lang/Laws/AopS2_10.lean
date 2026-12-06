@@ -9,15 +9,15 @@ Each `Rel.Lang.Tm.<name>_den` is the law of the freyd declaration `<name>` read 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `f° f ≤ 𝟙` read as: at most one image. -/
-theorem fun_of_simple {α β : Type} {T : _root_.Rel α β} (h : T° ≫ T ≤ 𝟙 β) : Relator.RightUnique T :=
+theorem fun_of_simple {α β : Type} {T : _root_.Rel α β} (h : T° ∘r T ≤ 𝟙 β) : Relator.RightUnique T :=
   fun ⦃a b b'⦄ h₁ h₂ => h b b' ⟨a, h₁, h₂⟩
 
 /-- `dom(R) = 𝟙` read as: an image at every point (`Tm.entire_of_dom` without the term). -/
-theorem entire_of_dom_eq {α β : Type} {R : _root_.Rel α β} (h : 𝟙 α ∩ R ≫ R° = 𝟙 α) : Relator.LeftTotal R := fun a =>
-  let ⟨b, hab, _⟩ := (h.symm ▸ (rfl : (𝟙 α) a a) : (𝟙 α ∩ R ≫ R°) a a).2
+theorem entire_of_dom_eq {α β : Type} {R : _root_.Rel α β} (h : 𝟙 α ∩ R ∘r R° = 𝟙 α) : Relator.LeftTotal R := fun a =>
+  let ⟨b, hab, _⟩ := (h.symm ▸ (rfl : (𝟙 α) a a) : (𝟙 α ∩ R ∘r R°) a a).2
   ⟨b, hab⟩
 
 theorem Tm.recip_inter_den {A B : Obj} {R S : Tm A B} (ρ : Val) :

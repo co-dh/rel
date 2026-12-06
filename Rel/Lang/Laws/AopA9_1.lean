@@ -9,7 +9,7 @@ import Rel.Lang.Laws.AopA5_5_TypeFunctor
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- Proposition 9.2 (B&dM p.222): a cost `cost` that is a map, an algebra `h` with `h cost = F(cost) k`, and `k`
     monotonic on `S`: `h` is monotonic on `cost S cost°`. Pointwise on the list: pick the costs `cs` of `xs`, the
@@ -17,13 +17,13 @@ open Rel.Core.Rel hiding id comp recip inl inr junc
 theorem presOfCost_core {A C : Obj} {h : _root_.Rel (List A.El) A.El} {cost : _root_.Rel A.El C.El}
     {k : _root_.Rel (List C.El) C.El} {S : _root_.Rel C.El C.El}
     (he : ∀ a, ∃ c, cost a c) (hs : ∀ a c c', cost a c → cost a c' → c = c')
-    (hch : h ≫ cost = mapDen cost ≫ k) (hk : mapDen S ≫ k ≤ k ≫ S) :
-    mapDen ((cost ≫ S) ≫ cost°) ≫ h ≤ h ≫ ((cost ≫ S) ≫ cost°) := by
+    (hch : h ∘r cost = mapDen cost ∘r k) (hk : mapDen S ∘r k ≤ k ∘r S) :
+    mapDen ((cost ∘r S) ∘r cost°) ∘r h ≤ h ∘r ((cost ∘r S) ∘r cost°) := by
   classical
   refine fun xs a ⟨ys, hR, hya⟩ => ?_
   obtain ⟨hl, hR⟩ := (mapDen_iff _ _ _).1 hR
   obtain ⟨e, hae⟩ := he a
-  have hye : (h ≫ cost) ys e := ⟨a, hya, hae⟩
+  have hye : (h ∘r cost) ys e := ⟨a, hya, hae⟩
   rw [hch] at hye
   obtain ⟨ds, hds, hkd⟩ := hye
   obtain ⟨hl2, hds'⟩ := (mapDen_iff _ _ _).1 hds
@@ -36,7 +36,7 @@ theorem presOfCost_core {A C : Obj} {h : _root_.Rel (List A.El) A.El} {cost : _r
     have e2 : ds[t] = d := hs _ _ _ (hds' t (by omega) h2) hd
     rw [e1, e2]; exact hSc⟩
   obtain ⟨e', hke, hSe⟩ := hk cs e ⟨ds, hSd, hkd⟩
-  have hxe : (mapDen cost ≫ k) xs e' := ⟨cs, hcs, hke⟩
+  have hxe : (mapDen cost ∘r k) xs e' := ⟨cs, hcs, hke⟩
   rw [← hch] at hxe
   obtain ⟨a', hxa, hae'⟩ := hxe
   exact ⟨a', hxa, e, ⟨e', hae', hSe⟩, hae⟩
@@ -59,14 +59,14 @@ theorem presInContext_core {A B C : Obj} {h : _root_.Rel (List A.El) A.El} {cost
     {Hc : _root_.Rel A.El B.El} {k : _root_.Rel (List (Obj.El (.prod C B))) C.El} {S : _root_.Rel C.El C.El}
     (he : ∀ a, ∃ c, cost a c) (hs : ∀ a c c', cost a c → cost a c' → c = c')
     (hH : ∀ a b b', Hc a b → Hc a b' → b = b')
-    (hch : h ≫ cost = mapDen (Core.Rel.rpair cost Hc) ≫ k)
-    (hk : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd) : _root_.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) ≫ k ≤ k ≫ S) :
-    mapDen (((cost ≫ S) ≫ cost°) ∩ (Hc ≫ Hc°)) ≫ h ≤ h ≫ ((cost ≫ S) ≫ cost°) := by
+    (hch : h ∘r cost = mapDen (Core.Rel.rpair cost Hc) ∘r k)
+    (hk : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r S) (Core.Rel.graph Prod.snd) : _root_.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) ∘r k ≤ k ∘r S) :
+    mapDen (((cost ∘r S) ∘r cost°) ∩ (Hc ∘r Hc°)) ∘r h ≤ h ∘r ((cost ∘r S) ∘r cost°) := by
   classical
   refine fun xs a ⟨ys, hR, hya⟩ => ?_
   obtain ⟨hl, hR⟩ := (mapDen_iff _ _ _).1 hR
   obtain ⟨e, hae⟩ := he a
-  have hye : (h ≫ cost) ys e := ⟨a, hya, hae⟩
+  have hye : (h ∘r cost) ys e := ⟨a, hya, hae⟩
   rw [hch] at hye
   obtain ⟨ps, hps, hkp⟩ := hye
   obtain ⟨hl2, hps'⟩ := (mapDen_iff _ _ _).1 hps
@@ -77,7 +77,7 @@ theorem presInContext_core {A B C : Obj} {h : _root_.Rel (List A.El) A.El} {cost
     List.ofFn fun i : Fin xs.length => (Classical.choose (he xs[i]), Classical.choose (hb i.1 i.2))
   have hcs : mapDen (Core.Rel.rpair cost Hc) xs cs := (mapDen_iff _ _ _).2 ⟨by simp [cs], fun t h1 h2 =>
     ⟨by simpa [cs] using Classical.choose_spec (he xs[t]), by simpa [cs] using Classical.choose_spec (hb t h1)⟩⟩
-  have hSd : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd) : _root_.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) cs ps :=
+  have hSd : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r S) (Core.Rel.graph Prod.snd) : _root_.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) cs ps :=
     (mapDen_iff _ _ _).2 ⟨by simp [cs]; omega, fun t h1 h2 => by
       obtain ⟨⟨d, ⟨c, hc, hSc⟩, hd⟩, b, hb1, hb2⟩ := hR t (by simpa [cs] using h1) (by omega)
       have e1 : cs[t].1 = c := hs _ _ _ (by simpa [cs] using Classical.choose_spec (he xs[t])) hc
@@ -86,7 +86,7 @@ theorem presInContext_core {A B C : Obj} {h : _root_.Rel (List A.El) A.El} {cost
       have e4 : ps[t].2 = b := hH _ _ _ (hps' t (by omega) h2).2 hb2
       exact ⟨⟨cs[t].1, rfl, by rw [e1, e2]; exact hSc⟩, (by show ps[t].snd = cs[t].snd; rw [e3, e4])⟩⟩
   obtain ⟨e', hke, hSe⟩ := hk cs e ⟨ps, hSd, hkp⟩
-  have hxe : (mapDen (Core.Rel.rpair cost Hc) ≫ k) xs e' := ⟨cs, hcs, hke⟩
+  have hxe : (mapDen (Core.Rel.rpair cost Hc) ∘r k) xs e' := ⟨cs, hcs, hke⟩
   rw [← hch] at hxe
   obtain ⟨a', hxa, hae'⟩ := hxe
   exact ⟨a', hxa, e, ⟨e', hae', hSe⟩, hae⟩

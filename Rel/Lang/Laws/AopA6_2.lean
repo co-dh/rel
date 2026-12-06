@@ -9,7 +9,7 @@ law of the freyd declaration `<name>`; the pointwise lemmas below are `Core.Rel`
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- Induction on the last element, the shape `foldDen_snoc` unfolds. -/
 theorem snocInd {α : Type} {P : List α → Prop} (nil : P []) (snoc : ∀ L x, P L → P (L ++ [x])) (xs : List α) : P xs := by
@@ -51,7 +51,7 @@ theorem foldDen_comp_prefixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El 
     {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ w, (∃ a, Te' a w) → ∃ v, (∃ a, Te a v) ∧ S v w)
     (hS : ∀ v u x w, S v u → G (u, x) w → ∃ v', F (v, x) v' ∧ S v' w) :
-    foldStep Te' G (foldDen Te F ≫ S) ≤ foldDen Te F ≫ S := by
+    foldStep Te' G (foldDen Te F ∘r S) ≤ foldDen Te F ∘r S := by
   refine fun xs w h => ?_
   simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at h
   rcases h with ⟨z, ⟨h1, h2⟩, _, -, rfl, e, he', -⟩ | ⟨⟨ys, y⟩, hp, ⟨u, z⟩, ⟨⟨v, hv, hSv⟩, hz⟩, hG⟩
@@ -68,7 +68,7 @@ theorem foldDen_comp_postfixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El
     {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ v w, (∃ a, Te a v) → S v w → ∃ a, Te' a w)
     (hS : ∀ v x v' w, F (v, x) v' → S v' w → ∃ u, S v u ∧ G (u, x) w) :
-    foldDen Te F ≫ S ≤ foldStep Te' G (foldDen Te F ≫ S) := by
+    foldDen Te F ∘r S ≤ foldStep Te' G (foldDen Te F ∘r S) := by
   refine fun xs w ⟨v, hv, hSv⟩ => ?_
   simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   induction xs using snocInd generalizing v with
@@ -84,14 +84,14 @@ theorem foldDen_comp_postfixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El
 theorem foldDen_le_comp {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {F : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
     {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ w, (∃ a, Te' a w) → ∃ v, (∃ a, Te a v) ∧ S v w)
-    (hS : ∀ v u x w, S v u → G (u, x) w → ∃ v', F (v, x) v' ∧ S v' w) : foldDen Te' G ≤ foldDen Te F ≫ S :=
+    (hS : ∀ v u x w, S v u → G (u, x) w → ∃ v', F (v, x) v' ∧ S v' w) : foldDen Te' G ≤ foldDen Te F ∘r S :=
   foldDen_le_of_prefixed (foldDen_comp_prefixed he hS)
 
 /-- (6.5) on the core: `⦇R⦈ S ≤ ⦇T⦈`, (6.3) at the postfixed point `⦇R⦈ S`. -/
 theorem comp_le_foldDen {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {F : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
     {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ v w, (∃ a, Te a v) → S v w → ∃ a, Te' a w)
-    (hS : ∀ v x v' w, F (v, x) v' → S v' w → ∃ u, S v u ∧ G (u, x) w) : foldDen Te F ≫ S ≤ foldDen Te' G :=
+    (hS : ∀ v x v' w, F (v, x) v' → S v' w → ∃ u, S v u ∧ G (u, x) w) : foldDen Te F ∘r S ≤ foldDen Te' G :=
   le_foldDen_of_postfixed (foldDen_comp_postfixed he hS)
 
 /-- The recursion body `α° ≫ F(X) ≫ [e, S]` of `⦇[e,S]⦈`, as the program's `nil°e ∪ (snoc°(X×𝟙)S)` elaborates. -/

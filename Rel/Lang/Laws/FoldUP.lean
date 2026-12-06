@@ -9,7 +9,7 @@ public section
 namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-! ### `foldStep = [nil, snoc]° F(X) [⊤ ran(e), S]` and its `ʳ` twin, so `foldUP` `foldrUP` are `hyloUP` -/
 
@@ -30,11 +30,11 @@ abbrev foldrC (E : Obj) : _root_.Rel (List E.El) ((foldrF E).El (List E.El)) :=
 /-- `[⊤ ran(e), S]`: the empty array's value is the range of `e`, a step is `S`. -/
 abbrev foldH {E V : Obj} (Te : _root_.Rel V.El V.El) (TS : _root_.Rel (V.El × E.El) V.El) :
     _root_.Rel ((foldF E).El V.El) V.El :=
-  Core.Rel.junc (Top.top ≫ (𝟙 _ ∩ Te° ≫ Top.top)) TS
+  Core.Rel.junc (Top.top ∘r (𝟙 _ ∩ Te° ∘r Top.top)) TS
 
 abbrev foldrH {E V : Obj} (Te : _root_.Rel V.El V.El) (TS : _root_.Rel (E.El × V.El) V.El) :
     _root_.Rel ((foldrF E).El V.El) V.El :=
-  Core.Rel.junc (Top.top ≫ (𝟙 _ ∩ Te° ≫ Top.top)) TS
+  Core.Rel.junc (Top.top ∘r (𝟙 _ ∩ Te° ∘r Top.top)) TS
 
 theorem foldStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
     foldStep Te TS = hyloStep (foldF E).relator.toMonoRelator (foldC E) (foldH Te TS) := by
@@ -152,7 +152,7 @@ theorem Tm.closedNil_den (E : Obj) (ρ : Val) :
     (Tm.closedNil E).den ρ = nilDen (A := .one) (B := E) := by
   funext u xs
   apply propext
-  simp only [Tm.nil, Tm.den, Prim.den_nilRow, nilDen, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+  simp only [Tm.nil, Tm.den, Prim.den_nilRow, nilDen, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨_, _, h⟩
     exact h
@@ -161,8 +161,8 @@ theorem Tm.closedNil_den (E : Obj) (ρ : Val) :
 
 theorem foldSeed_den {E V : Obj} (ρ : Val) (e : Tm .one V) :
     (Tm.comp (Tm.closedNil E).conv e).den ρ =
-      corefl (Eq ([] : List E.El)) ≫ Top.top ≫ (𝟙 _ ∩ ((Tm.ran e).den ρ)° ≫ Top.top) := by
-  change ((Tm.closedNil E).den ρ)° ≫ e.den ρ = _
+      corefl (Eq ([] : List E.El)) ∘r Top.top ∘r (𝟙 _ ∩ ((Tm.ran e).den ρ)° ∘r Top.top) := by
+  change ((Tm.closedNil E).den ρ)° ∘r e.den ρ = _
   rw [Tm.closedNil_den, Tm.ran_den]
   funext xs w
   apply propext
@@ -175,7 +175,7 @@ theorem foldSeed_den {E V : Obj} (ρ : Val) (e : Tm .one V) :
 theorem pairComp_den {A B C D : Obj} (ρ : Val) (R : Tm A C) (S : Tm B D) :
     (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ = rprodMap (R.den ρ) (S.den ρ) := by
   funext p q
-  simp [Tm.den, rpair, rprodMap, Core.Rel.comp, graph]
+  simp [Tm.den, rpair, rprodMap, graph]
 
 /-- The denotation of the prelude's left fold equation is the fixed-point premise of `foldUP`. -/
 theorem Tm.foldUP_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod V E) V} {X : Tm (.arr E) V}

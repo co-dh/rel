@@ -5,7 +5,7 @@ import Rel.Lang.Laws.FoldUP
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- **The fold of `nil ∪ cons` means the prefixes**, whatever its seed `e` whose values are `[]` alone. -/
 theorem Tm.prefixFold_iff (ρ : Val) {B : Obj} (e : Tm (.arr B) (.arr B)) (he : ∀ v, (∃ a, e.den ρ a v) ↔ v = [])
@@ -34,7 +34,7 @@ theorem Tm.prefixFold_prefixDef (ρ ρ' : Val) {B : Obj} (e : Tm (.arr B) (.arr 
     (Tm.foldr e (.join .nil (.prim (rowOf "cons")))).den ρ = (Tm.prefixDef B).den ρ' := by
   funext xs ys; apply propext
   rw [Tm.prefixFold_iff ρ e he]
-  simp only [Tm.prefixDef, Tm.den, Prim.den_uncat, Core.Rel.comp, Core.Rel.graph]
+  simp only [Tm.prefixDef, Tm.den, Prim.den_uncat, Core.Rel.graph]
   constructor
   · rintro ⟨t, ht⟩; exact ⟨(ys, t), ht.symm, rfl⟩
   · rintro ⟨p, hp, rfl⟩; exact ⟨p.2, hp.symm⟩
@@ -65,7 +65,7 @@ theorem Tm.prefixFold_seed (ρ : Val) {B : Obj} (v : B.arr.El) :
     (∃ a, (Tm.prefixSeed B).den ρ a v) ↔ v = [] := by
   simp only [Tm.prefixSeed, Tm.den, Tm.argDen, Tm.nil]
   erw [Prim.den_ranRow, Prim.den_nilRow]
-  simp only [Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, nilDen]
+  simp only [Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph, nilDen]
   have i : Fin (USize.ofNat 1).toNat := ⟨0, by simp [USize.toNat_ofNat]⟩
   constructor
   · rintro ⟨_, rfl, -, -, _, -, rfl⟩
@@ -78,7 +78,7 @@ theorem Tm.prefixFold_input {A B : Obj} {X : Tm A B.arr} (ρ : Val) :
     (X.comp (Tm.foldr (Tm.prefixSeed B) (.join .nil (.prim (rowOf "cons"))))).den ρ =
     (X.comp (Tm.prim (rowOf "prefix") : Tm B.arr B.arr)).den ρ := by
   have compDen {C D E : Obj} (R : Tm C D) (S : Tm D E) :
-      (R.comp S).den ρ = R.den ρ ≫ S.den ρ := by
+      (R.comp S).den ρ = R.den ρ ∘r S.den ρ := by
     simp only [Tm.den]
   rw [compDen, compDen]
   rw [Tm.prefixFold_row ρ _ (Tm.prefixFold_seed ρ)]
@@ -93,7 +93,7 @@ theorem Tm.prefixEq_den {B : Obj} (ρ : Val) :
           (Tm.outr.comp ((Tm.prim (rowOf "uncat") : Tm B.arr (.prod B.arr B.arr)).comp Tm.outl)))).comp
         (Tm.join (Tm.nil : Tm (.prod B B.arr) B.arr) (Tm.prim (rowOf "cons"))))) := by
   funext xs ys; apply propext
-  simp only [↓Tm.closedNil_den, Tm.nil, Tm.den, Prim.den_nilRow, Prim.den_cons, Prim.den_uncat, Prim.den_uncons, nilDen, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
+  simp only [↓Tm.closedNil_den, Tm.nil, Tm.den, Prim.den_nilRow, Prim.den_cons, Prim.den_uncat, Prim.den_uncons, nilDen, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
   constructor
   · rintro ⟨⟨a, t⟩, h1, h2⟩
     simp only at h1 h2; subst h2

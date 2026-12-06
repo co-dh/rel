@@ -543,14 +543,14 @@ theorem star_holds {K B : Obj} {step : Tab B B → Except String (Tab B B)} {R :
     (hs : ∀ D T, step D = .ok T → D.WF → ∀ a c, T.Holds a c ↔ ∃ b, D.Holds a b ∧ R b c)
     (hsw : ∀ D T, step D = .ok T → D.WF → T.WF)
     {P Y : Tab K B} (hPw : P.WF) (h : Tab.star step P = .ok Y) (k : K.El) (c : B.El) :
-    Y.Holds k c ↔ ∃ a, P.Holds k a ∧ Core.Rel.mu (fun X => 𝟙 _ ⊔ R ≫ X) a c := by
-  have hm : Monotone fun X : _root_.Rel B.El B.El => 𝟙 _ ⊔ R ≫ X := fun X Y hXY =>
+    Y.Holds k c ↔ ∃ a, P.Holds k a ∧ Core.Rel.mu (fun X => 𝟙 _ ⊔ R ∘r X) a c := by
+  have hm : Monotone fun X : _root_.Rel B.El B.El => 𝟙 _ ⊔ R ∘r X := fun X Y hXY =>
     fun a c h => h.elim .inl fun ⟨b, hb, hx⟩ => .inr ⟨b, hb, hXY _ _ hx⟩
   have pre := (mu_prefixed hm)
   -- `μ ≫ R ≤ μ`: `μ` lies in `{(a, b) | ∀ c, b R c → a μ c}`
-  have muR : ∀ a b c, Core.Rel.mu (fun X => 𝟙 _ ⊔ R ≫ X) a b → R b c → Core.Rel.mu (fun X => 𝟙 _ ⊔ R ≫ X) a c :=
-    fun a b c hab hbc => (mu_le (φ := fun X => 𝟙 _ ⊔ R ≫ X)
-      (Y := fun a b => ∀ c, R b c → Core.Rel.mu (fun X => 𝟙 _ ⊔ R ≫ X) a c) (fun a b h c hbc => h.elim
+  have muR : ∀ a b c, Core.Rel.mu (fun X => 𝟙 _ ⊔ R ∘r X) a b → R b c → Core.Rel.mu (fun X => 𝟙 _ ⊔ R ∘r X) a c :=
+    fun a b c hab hbc => (mu_le (φ := fun X => 𝟙 _ ⊔ R ∘r X)
+      (Y := fun a b => ∀ c, R b c → Core.Rel.mu (fun X => 𝟙 _ ⊔ R ∘r X) a c) (fun a b h c hbc => h.elim
         (fun e => pre a c (.inr ⟨c, (e : a = b) ▸ hbc, pre c c (.inl rfl)⟩))
         fun ⟨a', ha, hz⟩ => pre a c (.inr ⟨a', ha, hz c hbc⟩))) a b hab c hbc
   simp only [Tab.star, bind] at h
@@ -586,7 +586,7 @@ theorem star_holds {K B : Obj} {step : Tab B B → Except String (Tab B B)} {R :
     rw [pack_holds hU' wU, hV, pack_holds hD' wD, hD1]
     by_cases e : s.1.Holds k c <;> simp [e]
   let I : Tab K B × Tab K B → Prop := fun s => s.1.Asc ∧ (∀ k b, s.2.Holds k b → s.1.Holds k b) ∧
-    (∀ k b, s.1.Holds k b → ∃ a, P'.Holds k a ∧ Core.Rel.mu (fun X => 𝟙 _ ⊔ R ≫ X) a b) ∧
+    (∀ k b, s.1.Holds k b → ∃ a, P'.Holds k a ∧ Core.Rel.mu (fun X => 𝟙 _ ⊔ R ∘r X) a b) ∧
     (∀ k a, P'.Holds k a → s.1.Holds k a) ∧
     (∀ k b c, s.1.Holds k b → R b c → s.1.Holds k c ∨ s.2.Holds k b) ∧ s.1.WF ∧ s.2.WF
   obtain ⟨X, Z, ⟨dX, -, sX, pX, cX, wX1, wX2⟩, hZ, hp, hn⟩ := fixOn_inv I
@@ -617,7 +617,7 @@ theorem star_holds {K B : Obj} {step : Tab B B → Except String (Tab B B)} {R :
   rw [show r.1.Holds k c ↔ X.1.Holds k c from ⟨hX k c, fun h => (eX k c).2 (.inl h)⟩]
   refine ⟨fun h => ?_, fun ⟨a, ha, hac⟩ => ?_⟩
   · obtain ⟨a, ha, hac⟩ := sX k c h; exact ⟨a, (hP k a).1 ha, hac⟩
-  · exact (mu_le (φ := fun X => 𝟙 _ ⊔ R ≫ X) (Y := fun a c => ∀ k, X.1.Holds k a → X.1.Holds k c)
+  · exact (mu_le (φ := fun X => 𝟙 _ ⊔ R ∘r X) (Y := fun a c => ∀ k, X.1.Holds k a → X.1.Holds k c)
       (fun a c h k hk => h.elim (fun e => (e : a = c) ▸ hk)
         fun ⟨a', ha, hz⟩ => hz k (cl k a a' hk ha))) a c hac k (pX k a ((hP k a).2 ha))
 

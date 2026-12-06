@@ -42,7 +42,7 @@ theorem Tm.joinPerm_den {B : Obj} {t' : Tm (.arr B) (.arr B)}
     Tm.permDef_den [.general] [B] _ ht xs ys
   apply Core.Rel.ext
   rintro ⟨⟨x, a⟩, y⟩ z
-  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, hP, Prim.den_snoc, Prim.den_cat, Core.Rel.id]
+  simp only [Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, hP, Prim.den_snoc, Prim.den_cat, Core.Rel.id]
   simp only [Prod.exists, exists_eq_left, exists_eq_right, exists_and_left, exists_and_right, and_assoc,
     exists_eq_left', exists_eq_right', Prod.mk.injEq]
   rw [show x ++ [a] ++ y = x ++ a :: y by simp, joinPerm_core]
@@ -60,7 +60,7 @@ abbrev Tm.corDef {A B : Obj} (S : Tm A B) : Tm (.prod A B) (.prod A B) :=
 /-- `cor(X)`: the pairs of `X`, as a coreflexive. -/
 theorem Tm.corCall_den {A B : Obj} (ρ : Val) (X : Tm A B) (p q) :
     (Tm.corDef X).den ρ p q ↔ p = q ∧ X.den ρ p.1 p.2 := by
-  simp only [Tm.corDef, Tm.dom_den, Tm.den, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
+  simp only [Tm.corDef, Tm.dom_den, Tm.den, Pi.inf_apply, inf_Prop_eq, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
     Core.Rel.id]
   constructor
   · rintro ⟨rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, -⟩; exact ⟨rfl, h⟩
@@ -81,9 +81,9 @@ theorem Tm.corDef_den (ph : List QAtomicType) (σ : List Obj)
 /-- `R/S` with the universes `𝟙` (an object variable's), `S` the converse of a membership `𝟙 ∋`: every element
     of the array is `R`-related to the left side; the universes' disjunct always holds. -/
 theorem rdivDen_mem_iff {A C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El C)) (a : Obj.El A) (xs : Obj.El (.arr C)) :
-    rdivDen T (Core.Rel.comp (Core.Rel.id _) memDen) (Core.Rel.id _) (Core.Rel.id _) a xs ↔ ∀ c ∈ xs, T a c := by
+    rdivDen T (Relation.Comp (Core.Rel.id _) memDen) (Core.Rel.id _) (Core.Rel.id _) a xs ↔ ∀ c ∈ xs, T a c := by
   rw [rdivDen_iff]
-  simp only [Core.Rel.comp, Relation.Comp, Core.Rel.id, memDen]
+  simp only [Relation.Comp, Core.Rel.id, memDen]
   exact ⟨fun ⟨h, _⟩ c hc => h c ⟨xs, rfl, hc⟩, fun h => ⟨fun c ⟨_, e, hc⟩ => h c (e ▸ hc), Or.inr ⟨⟨a, rfl⟩, xs, rfl⟩⟩⟩
 
 /-- B&dM p.155 `check'(R)` as the program elaborates it: `dom(π₁⟨π₂,π₁⟩cor(R°/∋)) ∩ dom(⟨π₁π₂,π₂⟩cor(R/∋))`, `R` the
@@ -144,7 +144,7 @@ theorem Tm.checkPerm_den {A : Obj} {tp : Tm (.arr A) (.arr A)}
       xs.Perm ys := fun xs ys => Tm.permDef_den [.general] [A] _ hp xs ys
   apply Core.Rel.ext
   intro p q
-  show Core.Rel.comp _ _ p q ↔ Core.Rel.comp _ _ p q
+  show Relation.Comp _ _ p q ↔ Relation.Comp _ _ p q
   simp only [Core.Rel.comp_apply, Tm.checkT_den, Tm.triple_den, hP]
   constructor
   · rintro ⟨_, ⟨rfl, h1, h2⟩, hx, ha, hy⟩

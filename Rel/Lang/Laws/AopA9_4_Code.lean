@@ -8,7 +8,7 @@ import Rel.Lang.Laws.AopA5_3
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `𝟙 ⊕ ⟨π₁X,π₂Y⟩`: the action `F(Y,X)` of `F(E,X) = 1+(X×E)` on a pair of relations, as the elaborator builds it. -/
 abbrev Tm.snocBi {O A B E F : Obj} (X : Tm A B) (Y : Tm E F) : Tm (.sum O (.prod A E)) (.sum O (.prod B F)) :=
@@ -20,7 +20,7 @@ theorem Tm.snocBi_comp_den {O A B C E F : Obj} {V : Tm A B} {W : Tm B C} {U : Tm
       (Tm.snocBi (O := O) (Tm.comp V W) U).den ρ := by
   refine Core.Rel.ext fun x y => ?_
   cases x <;> cases y <;>
-    simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+    simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.id, Core.Rel.rpair]
   · exact eq_comm
   · constructor
@@ -34,7 +34,7 @@ theorem Tm.snocBi_comp_left_den {O A B C E F : Obj} {D : Tm A B} {R : Tm B C} {U
       (Tm.snocBi (O := O) (Tm.comp D R) U).den ρ := by
   refine Core.Rel.ext fun x y => ?_
   cases x <;> cases y <;>
-    simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+    simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.id, Core.Rel.rpair]
   · exact eq_comm
   · constructor

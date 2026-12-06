@@ -14,7 +14,7 @@ The rose tree and the rating sum are not in rel, so `R` is any relation on `[α]
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `⟨π₁R, π₂R⟩`, the product `R×R` without a guard. -/
 abbrev Tm.prodR {B : Obj} (R : Tm B B) : Tm (.prod B B) (.prod B B) := Tm.pair (Tm.comp Tm.outl R) (Tm.comp Tm.outr R)
@@ -68,7 +68,7 @@ theorem Tm.branchMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (.pr
   rintro ⟨b, ⟨⟨_, rfl, hid⟩, ⟨_, rfl, hmap⟩⟩, b1, ⟨⟨_, rfl, hid2⟩, ⟨_, rfl, qs, hF, hC1⟩⟩, hh1⟩
   obtain ⟨hl, hp⟩ := (mapDen_iff _ _ _).1 hmap
   obtain ⟨hl2, hq⟩ := (mapDen_iff _ _ _).1 hF
-  have hgl : mapDen (den ρ g ≫ (den ρ R)°) u.2 qs := (mapDen_iff _ _ _).2 ⟨by omega, fun t h1 h2 => by
+  have hgl : mapDen (den ρ g ∘r (den ρ R)°) u.2 qs := (mapDen_iff _ _ _).2 ⟨by omega, fun t h1 h2 => by
     obtain ⟨hp1, hp2⟩ := hp t h1 (by omega)
     exact hg' u.2[t] qs[t] ⟨b.2[t]'(by omega), ⟨hp1, hp2⟩, hq t (by omega) h2⟩⟩
   rw [← mapDen_comp] at hgl
@@ -112,7 +112,7 @@ theorem Tm.excludeMonotonic_den {A S : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (
   rintro ⟨b, ⟨⟨_, rfl, hid⟩, ⟨_, rfl, hmap⟩⟩, qs, ⟨_, rfl, hF⟩, hC1⟩
   obtain ⟨hl, hp⟩ := (mapDen_iff _ _ _).1 hmap
   obtain ⟨hl2, hq⟩ := (mapDen_iff _ _ _).1 hF
-  have hgl : mapDen (den ρ g ≫ (den ρ R)°) u.2 qs := (mapDen_iff _ _ _).2 ⟨by omega, fun t h1 h2 => by
+  have hgl : mapDen (den ρ g ∘r (den ρ R)°) u.2 qs := (mapDen_iff _ _ _).2 ⟨by omega, fun t h1 h2 => by
     obtain ⟨hp1, hp2⟩ := hp t h1 (by omega)
     exact hg' u.2[t] qs[t] ⟨b.2[t]'(by omega), ⟨hp1, hp2⟩, hq t (by omega) h2⟩⟩
   rw [← mapDen_comp] at hgl
@@ -163,9 +163,9 @@ theorem Tm.graphLeLamEst_den {A B : Obj} {f : Tm B A} {Q : Tm A A} (ρ : Val)
   refine fun b c hbc => ?_
   obtain ⟨ys, hl⟩ := e b
   obtain ⟨-, hy⟩ := (lamDen_iff _ _ _).1 hl
-  change (Core.Rel.comp (Tm.den ρ (Tm.lam f)) (Tm.den ρ (Tm.est (pairTest Q)))) b c
+  change (Relation.Comp (Tm.den ρ (Tm.lam f)) (Tm.den ρ (Tm.est (pairTest Q)))) b c
   rw [Tm.estPairTest_den]
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.id] at hs' ⊢
+  simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.id] at hs' ⊢
   refine ⟨ys, hl, (hy c).2 hbc, fun a ha => ?_⟩
   exact .inr (hs' c a ⟨b, hbc, (hy a).1 ha⟩)
 

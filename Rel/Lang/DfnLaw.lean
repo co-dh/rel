@@ -20,7 +20,7 @@ namespace Rel.Lang
 
 open Rel.Kernel
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `P` an initial segment `0…k` of ℕ: no number in it is negative, and with a number every smaller one down to `0`
     is in it. -/
@@ -113,7 +113,7 @@ theorem ranZeroCol_den {t : QAtomicType} (h : t.ordNum.isSome) (u₀ : Tm (.atom
     {P : (Obj.atom t).El → Prop} (hU : ∀ x y, u₀.den ρ x y ↔ x = y ∧ P x) (v : (Obj.atom t).El) :
     (∃ a, (Tm.ran (.comp u₀ (.uni (A := .atom t) (zeroCol t h)))).den ρ a v) ↔
       v = QAtomicType.ofBits t 0 ∧ P (QAtomicType.ofBits t 0) := by
-  simp only [↓Tm.ran_den, Tm.ran_den, Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, hU,
+  simp only [↓Tm.ran_den, Tm.ran_den, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, hU,
     zeroCol_row]
   constructor
   · rintro ⟨a, rfl, b, ⟨_, ⟨rfl, hb⟩, _, rfl, -⟩, _, -, _, -, hv⟩
@@ -163,7 +163,7 @@ theorem stepDen_add_iff (x v w : Int64) : stepDen Ew.add (x, v) w ↔
 theorem count_iff {E : Obj} {Te TU : _root_.Rel (Obj.El .long) (Obj.El .long)} {P : Int64 → Prop}
     (he : ∀ v, (∃ a, Te a v) ↔ v = 0 ∧ P 0) (hU : ∀ x y, TU x y ↔ x = y ∧ P x)
     (xs : List E.El) (hn : xs.length < 2 ^ 63) (w : Int64) :
-    foldDen (E := E) (V := .long) Te (graph Prod.fst ≫ succDen TU) xs w ↔
+    foldDen (E := E) (V := .long) Te (graph Prod.fst ∘r succDen TU) xs w ↔
       (∀ t ≤ xs.length, P (Int64.ofNat t)) ∧ w = Int64.ofNat xs.length := by
   have hd : ∀ x, (∃ v, TU x v) ↔ P x := fun x =>
     ⟨fun ⟨_, h⟩ => ((hU _ _).1 h).2, fun h => ⟨x, (hU _ _).2 ⟨rfl, h⟩⟩⟩
@@ -174,9 +174,9 @@ theorem count_iff {E : Obj} {Te TU : _root_.Rel (Obj.El .long) (Obj.El .long)} {
       rw [Int64.toInt_ofNat_of_lt (by omega), show Alg.nul.toInt = -2 ^ 63 by decide] at this
       omega
     rw [Rel.Verify.Ew.intStep_add, if_neg (not_or.2 ⟨hnt, by decide⟩), Int64.ofNat_add]; rfl
-  have hS : ∀ a x b, (graph Prod.fst ≫ succDen TU : _root_.Rel (Obj.El (.prod .long E)) (Obj.El .long)) (a, x) b ↔
+  have hS : ∀ a x b, (graph Prod.fst ∘r succDen TU : _root_.Rel (Obj.El (.prod .long E)) (Obj.El .long)) (a, x) b ↔
       P a ∧ b = Ew.intStep Ew.add Alg.nul a 1 ∧ P b := fun a x b => by
-    simp only [Core.Rel.comp, Core.Rel.graph, hd]
+    simp only [Relation.Comp, Core.Rel.graph, hd]
     exact ⟨fun ⟨_, rfl, h⟩ => let ⟨h1, h2, h3⟩ := (succDen_iff _ _ _).1 h; ⟨(hd _).1 h1, h2, (hd _).1 h3⟩,
       fun ⟨h1, h2, h3⟩ => ⟨a, rfl, (succDen_iff _ _ _).2 ⟨(hd _).2 h1, h2, (hd _).2 h3⟩⟩⟩
   rw [foldDen_start]
@@ -246,7 +246,7 @@ theorem plus_iff {t : QAtomicType} {TU : _root_.Rel (Obj.El (.atom t)) (Obj.El (
 theorem Tm.cut2_plus_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t)) (hU : ∀ x y, U.den ρ x y → x = y) :
     (Tm.cut2 (arithRow "plus") U).den ρ = arithDen t Ew.add (U.den ρ) := by
   funext p w; obtain ⟨a, b⟩ := p; apply propext; rw [arithDen_iff]
-  simp only [Tm.cut2, Tm.prod, Tm.den, Tm.argDen, Prim.den_plusRow, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
+  simp only [Tm.cut2, Tm.prod, Tm.den, Tm.argDen, Prim.den_plusRow, Core.Rel.rpair, Core.Rel.graph]
   constructor
   · rintro ⟨⟨qa, qb⟩, ⟨⟨a', e1, h1⟩, ⟨b', e2, h2⟩⟩, v, hs, hv⟩
     subst e1 e2
@@ -263,7 +263,7 @@ theorem Prim.den_lengthRow {E : Obj} :
     simp [Prim.objs, Option.orElse, lengthRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == lengthRow.sym) =
-      some ⟨RowCode.length, fun _ _ => Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫
+      some ⟨RowCode.length, fun _ _ => Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ∘r
         Core.Rel.graph fun xs => Int64.ofNat xs.length⟩ := rfl
   unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   funext xs w; refine propext ⟨?_, fun ⟨e, hl⟩ => ⟨xs, ⟨rfl, hl⟩, e⟩⟩
@@ -343,7 +343,7 @@ def Prim.KeyLifts (r : Prim) : Prop :=
 theorem Prim.starRow_keyLifts : starRow.KeyLifts := by
   intro I A B fs
   have hf : rowDens.find? (·.1.sym == starRow.sym) = some ⟨RowCode.star, fun σ =>
-      Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ≫ X⟩ := rfl
+      Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ∘r X⟩ := rfl
   have ho : ∀ C D ps, starRow.objs C D ps = if D = C then some [C] else none := fun C D ps => by
     by_cases h : D = C <;> simp [h, Prim.objs, starRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups,
       List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup]
@@ -435,7 +435,7 @@ theorem Prim.den_cmpRelRow (s : Bool) {t : QAtomicType} (T : _root_.Rel (Obj.El 
 theorem Tm.cmpDef_den (ρ : Val) {B : Obj} (c : Tm (.prod B B) (.prod B B)) (U : Tm B B)
     (hc : ∀ p q, c.den ρ p q → q = p) (a b : Obj.El B) :
     (Tm.cmpDef c U).den ρ a b ↔ (∃ v, U.den ρ a v) ∧ (∃ w, U.den ρ b w) ∧ c.den ρ (a, b) (a, b) := by
-  simp only [Tm.cmpDef, Tm.den, Tm.dom_den, Core.Rel.comp, Core.Rel.rpair,
+  simp only [Tm.cmpDef, Tm.den, Tm.dom_den, Core.Rel.rpair,
     Core.Rel.recip, Function.flip_def, Core.Rel.id, Core.Rel.graph]
   constructor
   · rintro ⟨⟨x, y⟩, ⟨⟨rfl, v, h1, -⟩, w, -, rfl, w2, -, hw⟩, p, hcp, rfl⟩
@@ -467,7 +467,7 @@ theorem Tm.cmpDef_le_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t
 theorem Tm.at0_den (ρ : Val) {B : Obj} (xs : Obj.El (.arr B)) (b : Obj.El B) :
     (Tm.at0 (B := B)).den ρ xs b ↔ ∃ h : 0 < xs.length, b = xs[0]'h := by
   simp only [Tm.at0, Tm.den, Tm.argDen, Prim.den_indexRow]
-  simp only [Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, atOn_iff]
+  simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, atOn_iff]
   have h0 : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64) i = (0 : Int64) := fun i => by rw [zeroCol_row]; rfl
   simp only [h0, exists_eq_left, exists_const, and_true, true_and, exists_and_left]
   constructor
@@ -497,7 +497,7 @@ theorem Tm.lt_den (ρ : Val) (B : Obj) :
     (Tm.ltDef B).den ρ = fun p q => q = p ∧ B.lt p.1 p.2 := by
   funext p q; apply propext
   simp only [Tm.ltDef, Tm.den, Tm.dom_den]
-  simp only [Pi.sdiff_apply, sdiff_eq, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.id,
+  simp only [Pi.sdiff_apply, sdiff_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.id,
     Core.Rel.graph, Pi.sup_apply, sup_Prop_eq, lamDen_iff, Tm.at0_den]
   obtain ⟨x, y⟩ := p
   obtain ⟨x', y'⟩ := q
@@ -568,12 +568,12 @@ theorem Tm.ascDef_of_len (ρ : Val) {B : Obj} (P G : Tm B B) (L : Tm (.arr B) .l
     (a : B.El) :
     (Tm.ascDef P G L).den ρ j a ↔ Q j ∧ ascDen B (fun b => ∃ c, P.den ρ b c) j a := by
   have hd : ∀ x y, (Tm.dom P).den ρ x y ↔ y = x ∧ ∃ c, P.den ρ x c := fun x y => by
-    simp only [Tm.dom_den, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.id]
+    simp only [Tm.dom_den, Pi.inf_apply, inf_Prop_eq, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.id]
     constructor
     · rintro ⟨rfl, c, h, -⟩; exact ⟨rfl, c, h⟩
     · rintro ⟨rfl, c, h⟩; exact ⟨rfl, c, h, h⟩
   simp only [Tm.ascDef, Tm.den]
-  simp only [Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, lamDen_iff, hd]
+  simp only [Relation.Comp, Core.Rel.recip, Function.flip_def, lamDen_iff, hd]
   unfold ascDen
   constructor
   · rintro ⟨zs, ⟨a1, ⟨rfl, ha⟩, hzp, hzm⟩, hl⟩

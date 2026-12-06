@@ -12,13 +12,13 @@ import Rel.Lang.DfnLaw
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The pair test of `est(R)`: `dom(π₂ ∩ π₁R)` holds at `(b, c)` exactly where `R` holds from `b` to `c`. -/
 theorem Tm.estTest_den (ρ : Val) {B : Obj} (R : Tm B B) (b c : B.El) :
     (Tm.dom (Tm.outr.meet (Tm.outl.comp R))).den ρ (b, c) (b, c) ↔ R.den ρ b c := by
   rw [Tm.dom_den']
-  simp only [Tm.den, Core.Rel.comp, true_and]
+  simp only [Tm.den, true_and]
   constructor
   · rintro ⟨y, h1, ⟨x, hx, h2⟩⟩
     obtain rfl : y = c := h1
@@ -41,14 +41,14 @@ theorem Tm.sets_den (ρ : Val) {B C : Obj} (P : Tm B.arr C) (a : B.arr.El) (xss 
     (h : (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr))
       (Tm.lam (Tm.comp Tm.mem (Tm.lam (Tm.comp (Tm.prim (rowOf "prefix") : Tm B.arr B.arr) P))))).den ρ a xss) :
     ∀ xs ∈ xss, ∃ s, s <:+ a ∧ ∀ b, b ∈ xs ↔ ∃ pre, pre <+: s ∧ P.den ρ pre b := by
-  simp only [Tm.den, Core.Rel.comp] at h
+  simp only [Tm.den] at h
   obtain ⟨L, hL, hx⟩ := h
   intro xs hxs
   obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 hx
   obtain ⟨s, hs, hxs'⟩ := (hm xs).1 hxs
   refine ⟨s, by simpa [Prim.den_suffix, splitDen_iff] using ((lamDen_iff _ _ _).1 hL).2 s |>.1 hs, fun b => ?_⟩
   rw [((lamDen_iff _ _ _).1 hxs').2 b]
-  simp [Core.Rel.comp, Prim.den_prefix, splitDen_iff]
+  simp [Prim.den_prefix, splitDen_iff]
 
 /-- `≥` at the universe `U` of `i64` words, as the program elaborates it. -/
 abbrev Tm.geqTm (U : Vals (.atom .i64) n) : Tm (.atom .i64) (.atom .i64) :=
@@ -75,8 +75,8 @@ theorem estUnionSum_den {A : Obj} {T : Tab .one (.atom .i64)} {n : USize} (U : V
     (Q : _root_.Rel (Obj.El A) (Obj.El (.arr (.arr (.atom .i64)))))
     (hQ : ∀ a xss, Q a xss → ∀ xs ∈ xss, ∃ s : List (Obj.El (.atom .i64)),
       ∀ b, b ∈ xs ↔ ∃ pre, pre <+: s ∧ (Tm.sumTm T (Tm.uni U)).den ρ pre b) :
-    Q ≫ EDen memDen ≫ estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ) =
-      Q ≫ EDen (estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ)) ≫
+    Q ∘r EDen memDen ∘r estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ) =
+      Q ∘r EDen (estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ)) ∘r
         estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ) := by
   have hUb : ∀ a b, (Tm.uni U).den ρ a b → a = b ∧ Bnd a := by
     rintro a b ⟨i, rfl, rfl⟩
@@ -153,10 +153,10 @@ abbrev Tm.setsSetTm (T : Tab .one (.atom .i64)) (U : Vals (.atom .i64) n) :
 /-- `E(X)` read through the members' lists: `{s₁,s₂} {Λ(elems ∋ elems X)} r` iff
     `{s₁,s₂} {elems} [s₁,s₂] {L(elems)} [s₁.1,s₂.1] {E(X)} r`. -/
 theorem lamDen_elems_mem {C : Obj} (X : _root_.Rel (Obj.El (.arr B)) (Obj.El C)) :
-    lamDen ((elemsDen ≫ memDen) ≫ (elemsDen ≫ X)) =
-      (elemsDen : _root_.Rel (Obj.El (.set (.set B))) _) ≫ graph (List.map Subtype.val) ≫ EDen X := by
+    lamDen ((elemsDen ∘r memDen) ∘r (elemsDen ∘r X)) =
+      (elemsDen : _root_.Rel (Obj.El (.set (.set B))) _) ∘r graph (List.map Subtype.val) ∘r EDen X := by
   funext S r
-  simp only [EDen, Core.Rel.comp, Core.Rel.graph, Relation.Comp, elemsDen, lamDen_iff, memDen, exists_eq_left, List.mem_map]
+  simp only [EDen, Core.Rel.graph, Relation.Comp, elemsDen, lamDen_iff, memDen, exists_eq_left, List.mem_map]
   simp [listMem]
 
 /-- **`estUnion` on the program `mss`**, list carrier: `T` is the one-row table literal of `zero` (its value column
@@ -209,17 +209,17 @@ theorem Tm.estUnion_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wi
         (Tm.est (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))))))))
       (Tm.est (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))))) := by
   intro T U
-  have hQ : ∀ a xss, ((Tm.setsSetTm T U).den ρ ≫ elemsDen ≫ graph (List.map Subtype.val)) a xss → ∀ xs ∈ xss,
+  have hQ : ∀ a xss, ((Tm.setsSetTm T U).den ρ ∘r elemsDen ∘r graph (List.map Subtype.val)) a xss → ∀ xs ∈ xss,
       ∃ s : List (Obj.El (.atom .i64)), ∀ b, b ∈ xs ↔ ∃ pre, pre <+: s ∧ (Tm.sumTm T (Tm.uni U)).den ρ pre b := by
     rintro a xss ⟨S, hS, _, rfl, rfl⟩ xs hx
     obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hx
-    simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Prim.den_elemsRow, Prim.den_unelemsRow,
+    simp only [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Prim.den_elemsRow, Prim.den_unelemsRow,
       elemsDen] at hS
     obtain ⟨s1, -, L2, hL2, e⟩ := hS
     obtain ⟨y, -, z, hz, hzt⟩ := (((lamDen_iff _ _ _).1 hL2).2 t).1 (by rw [e]; exact ht)
     refine ⟨y, fun b => ?_⟩
     rw [← show z = t.val from hzt, ((lamDen_iff _ _ _).1 hz).2 b]
-    simp [Core.Rel.comp, Prim.den_prefix, splitDen_iff]
+    simp [Prim.den_prefix, splitDen_iff]
   have h := estUnionSum_den U (by simp [T, Gen.relV]) (hb U rfl) ρ (Tm.zeroIn_den hz0 ρ) _ hQ
   generalize Tm.setsSetTm T U = S at h ⊢
   simp only [Tm.den, Tm.argDen, Tm.est, Prim.den_estRow, Prim.den_elemsRow] at h ⊢

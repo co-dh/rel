@@ -11,7 +11,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- Union concatenates the two enumerations and takes the set of their members. -/
 def Tm.cupBody (B : Obj) : Tm (.prod (.set B) (.set B)) (.set B) :=
@@ -24,7 +24,7 @@ theorem Tm.cupDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     (ht : Rel.Programs.prelude.cup.body.instObj ph σ = .ok t') (p zs) :
     t'.den ρ p zs ↔ lamDen memDen (p.1.1 ++ p.2.1) zs.1 := by
   obtain rfl : Tm.cupBody ((Obj.atom .general).inst ph σ) = t' := Except.ok.inj ht
-  simp only [Tm.cupBody, Tm.den, Core.Rel.comp, Relation.Comp, Tm.toSet_iff, Prim.den_elemsRow, Prim.den_cat, Prim.den_setify,
+  simp only [Tm.cupBody, Tm.den, Relation.Comp, Tm.toSet_iff, Prim.den_elemsRow, Prim.den_cat, Prim.den_setify,
     Core.Rel.rpair, Core.Rel.graph, elemsDen]
   constructor
   · rintro ⟨_, ⟨⟨l, r⟩, ⟨⟨_, rfl, h1⟩, _, rfl, h2⟩, rfl⟩, h⟩

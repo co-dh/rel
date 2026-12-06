@@ -20,8 +20,6 @@ namespace Rel.Core
 open CategoryTheory
 universe u
 
-scoped infixr:80 " ∘r " => Relation.Comp
-
 -- Why not Mathlib's `CategoryTheory.RelCat`: it is a 1-category whose `Hom` wraps the relation (`.rel`), with no `≤` on
 -- homs and no `Bicategory`; adjunction, `PrelaxFunctor` and `OplaxTrans` need the 2-cells `R ≤ S`, and every law about
 -- the root `Rel α β` would need the wrapper. This file adds only that order and the bicategory; the rest is Mathlib's.
@@ -33,7 +31,7 @@ structure RelObj : Type (u + 1) where of ::
 instance : CategoryStruct.{u} RelObj.{u} where
   Hom X Y := Rel X.carrier Y.carrier
   id X := @Eq X.carrier
-  comp R S := R ∘r S
+  comp R S := Relation.Comp R S
 
 -- instance search does not see through `X ⟶ Y` (head `Quiver.Hom`), and on the bare `α → β → Prop` it finds
 -- `CategoryTheory.pi`, not `Preorder.smallCategory` (measured): the order is transported by hand, once.
@@ -73,7 +71,7 @@ example (X Y : RelObj.{u}) (R S : X ⟶ Y) (h : R ≤ S) : R ⟶ S := homOfLE h
 example (X Y : RelObj.{u}) (R S : X ⟶ Y) (h : R ⟶ S) : R ≤ S := leOfHom h
 example (X Y : RelObj.{u}) (R S : X ⟶ Y) : X ⟶ Y := R ⊓ S
 example (α β γ : Type u) (R : Rel α β) (S : Rel β γ) :
-    @CategoryStruct.comp RelObj _ (.of α) (.of β) (.of γ) R S = R ∘r S := rfl
+    @CategoryStruct.comp RelObj _ (.of α) (.of β) (.of γ) R S = Relation.Comp R S := rfl
 
 -- §4 a map (simple and entire) is a left adjoint 1-cell: `f ⊣ flip f`
 def mapAdj {X Y : RelObj.{u}} (f : X ⟶ Y) (entire : 𝟙 X ≤ f ≫ (flip f : Y ⟶ X))
@@ -84,9 +82,9 @@ def mapAdj {X Y : RelObj.{u}} (f : X ⟶ Y) (entire : 𝟙 X ≤ f ≫ (flip f :
   right_triangle := Subsingleton.elim _ _
 
 -- Mathlib's pointwise names for the two halves
-example {α β : Type u} (f : Rel α β) (h : Relator.RightUnique f) : flip f ∘r f ≤ Eq :=
+example {α β : Type u} (f : Rel α β) (h : Relator.RightUnique f) : Relation.Comp (flip f) f ≤ Eq :=
   fun _ _ ⟨_, h1, h2⟩ => h h1 h2
-example {α β : Type u} (f : Rel α β) (h : Relator.LeftTotal f) : Eq ≤ f ∘r flip f :=
+example {α β : Type u} (f : Rel α β) (h : Relator.LeftTotal f) : Eq ≤ Relation.Comp f (flip f) :=
   fun a _ e => e ▸ (h a).elim fun b hb => ⟨b, hb, hb⟩
 
 end Rel.Core

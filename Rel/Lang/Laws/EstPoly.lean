@@ -9,7 +9,7 @@ import Rel.Lang.Laws.AopA7_2
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 variable {A B C : Obj}
 
@@ -56,7 +56,7 @@ theorem Tm.setUnion_iff (ρ : Val) (ss : (Obj.set (.set B)).El) (s : (Obj.set B)
 theorem Tm.unionSetTotal_den {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
     (Tm.dom (Tm.call [] c cv os (Tm.setUnion B))).den ρ = (Tm.id (A := .set (.set B))).den ρ := by
   rw [Tm.dom_den]
-  change 𝟙 _ ⊓ (Tm.setUnion B).den (Val.args [] []) ≫ ((Tm.setUnion B).den (Val.args [] []))° = _
+  change 𝟙 _ ⊓ (Tm.setUnion B).den (Val.args [] []) ∘r ((Tm.setUnion B).den (Val.args [] []))° = _
   generalize Val.args [] [] = ρ
   apply Core.Rel.ext
   intro s t
@@ -231,7 +231,7 @@ theorem Tm.transStep_iff (ρ : Val) (u : List (Obj.set B).El) (y : List B.El) (w
     (Tm.outr.comp .id)).comp (Tm.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))).comp (Tm.collect B))
   rw [hs] at hmap
   unfold Tm.transStep
-  change (den ρ (Tm.transE B) ∪ ((den ρ (Tm.id.diff (Tm.dom (Tm.transE B))) ≫ den ρ _) ≫ den ρ _)) (u, y) w ↔ _
+  change (den ρ (Tm.transE B) ∪ ((den ρ (Tm.id.diff (Tm.dom (Tm.transE B))) ∘r den ρ _) ∘r den ρ _)) (u, y) w ↔ _
   rw [hmap]
   simp only [Tm.den, Prim.den_zip]
   refine or_congr (he w) ⟨fun ⟨b, ⟨p, ⟨hp, hnd⟩, hb⟩, hm⟩ => ?_, fun ⟨hu, hm⟩ => ⟨_, ⟨(u, y), ⟨rfl, hd.2 hu⟩, rfl⟩, hm⟩⟩
@@ -415,9 +415,9 @@ theorem Tm.nonEmptyLaxFold_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Optio
     intro C g
     funext x y
     rcases x with a | p <;>
-      simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+      simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
   refine Tm.nonEmptyLax_den ρ ?_
-  change Tm.den ρ _ ≫ Tm.den ρ _ ≤ Tm.den ρ _ ≫ Tm.den ρ _
+  change Tm.den ρ _ ∘r Tm.den ρ _ ≤ Tm.den ρ _ ∘r Tm.den ρ _
   rw [eta h, eta k]
   exact hh
 
@@ -483,14 +483,14 @@ theorem Tm.nId_den (ρ : Val) :
 
 theorem Tm.lpMap_inl (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a : A.El)
     (z : (Obj.sum A' (.prod A' B')).El) : (Tm.lpMap R S).den ρ (Sum.inl a) z ↔ ∃ a', R.den ρ a a' ∧ z = Sum.inl a' := by
-  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
     Core.Rel.graph, Core.Rel.rpair]
   simp
 
 theorem Tm.lpMap_inr (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a : A.El) (b : B.El)
     (z : (Obj.sum A' (.prod A' B')).El) :
     (Tm.lpMap R S).den ρ (Sum.inr (a, b)) z ↔ ∃ a' b', R.den ρ a a' ∧ S.den ρ b b' ∧ z = Sum.inr (a', b') := by
-  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
     Core.Rel.graph, Core.Rel.rpair]
   simp [eq_comm]
   constructor
@@ -576,7 +576,7 @@ theorem Tm.consNonEmpty_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ :
         (Tm.prim (rowOf "cons") : Tm (.prod X (.arr X)) (.arr X))).den ρ p z ↔ z = p.1 :: p.2 ∧ 0 < p.2.length := by
     intro X o p z
     have := alTm_inr ρ (os := o) p.1 p.2 z
-    simpa [alTm, Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+    simpa [alTm, Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph] using this
   rw [Tm.den_comp_eq ρ (Tm.comp _ _) (Tm.prim (rowOf "cons")), Tm.den_comp_eq ρ _ ((Tm.outl.comp Tm.id).pair _),
     Core.Rel.comp_assoc, ← Tm.den_comp_eq ρ ((Tm.outl.comp Tm.id).pair _) (Tm.prim (rowOf "cons"))]
@@ -587,7 +587,7 @@ theorem Tm.consNonEmpty_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ :
   obtain ⟨a, m⟩ := p
   have hpair : ∀ q, ((Tm.outl.comp R).pair (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R))).den ρ (a, m) q ↔
       R.den ρ a q.1 ∧ mapDen (R.den ρ) m q.2 := fun q => by
-    rw [← Tm.fmap_den]; simp [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph]
+    rw [← Tm.fmap_den]; simp [Tm.den, Core.Rel.rpair, Core.Rel.graph]
   simp only [hpair, e, Tm.fmap_den]
   constructor
   · rintro ⟨⟨b, m'⟩, ⟨hb, hm⟩, rfl, hpos⟩
@@ -612,7 +612,7 @@ theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean
     intro a m x h
     have h' := hmono (Sum.inr (a, m)) (Sum.inr (a, x))
       ((Tm.lpMap_inr ρ _ R a m _).2 ⟨a, x, by simp [Tm.den, Core.Rel.id], h, rfl⟩)
-    simp only [Tm.den, Core.Rel.comp] at h'
+    simp only [Tm.den] at h'
     obtain ⟨p, ⟨q, hq, hRq⟩, hc⟩ := h'
     rw [alConvTm_iff] at hc
     obtain ⟨rfl, -⟩ := (alTm_inr ρ a m q).1 hq
@@ -709,7 +709,7 @@ theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option
     intro a m x h
     have h' := hmono (Sum.inr (a, m)) (Sum.inr (a, x))
       ((Tm.lpMap_inr ρ _ R a m _).2 ⟨a, x, by simp [Tm.den, Core.Rel.id], h, rfl⟩)
-    simp only [Tm.den, Core.Rel.comp] at h'
+    simp only [Tm.den] at h'
     obtain ⟨p, ⟨q, hq, hRq⟩, hc⟩ := h'
     rw [(hal _ _).1 hq] at hRq
     rw [(halc _ _).1 hc] at hRq

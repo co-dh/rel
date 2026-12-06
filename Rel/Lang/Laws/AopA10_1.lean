@@ -10,7 +10,7 @@ inequation for each theorem: a stronger form, with `⦇h⦈ ⦇T⦈°` as an ins
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The prelude's `est(Q)` reads: `c` of `xs`, and every `a` of `xs` is `c` or `Q`-after `c`. -/
 theorem estP_iff {B : Obj} (Q : Tm B B) (ρ : Val) (xs : List B.El) (c : B.El) :
@@ -33,8 +33,8 @@ theorem estP_iff {B : Obj} (Q : Tm B B) (ρ : Val) (xs : List B.El) (c : B.El) :
 theorem greedyDpLower_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El A)) (h : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (H : _root_.Rel (Obj.El A) (Obj.El B)) (E : _root_.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (hE : ∀ xs c, E xs c → c ∈ xs) (hER : ∀ xs c, ER xs c → c ∈ xs)
-    (hH : ((T° ≫ mapDen H) ≫ h) ≤ H) :
-    ((((lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ≤ H := by
+    (hH : ((T° ∘r mapDen H) ∘r h) ≤ H) :
+    ((((lamDen T°) ∘r E) ∘r mapDen (lamDen H ∘r ER)) ∘r h) ≤ H := by
   refine fun a y ⟨ms, ⟨l, ⟨S, hS, hEl⟩, hF⟩, hy⟩ => ?_
   have hT : T l a := ((lamDen_iff _ _ _).1 hS).2 l |>.1 (hE _ _ hEl)
   obtain ⟨hlen, hm⟩ := (mapDen_iff _ _ _).1 hF
@@ -51,13 +51,13 @@ theorem greedyDpUpper_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El
     (E : _root_.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (hE : ∀ xs c, E xs c → c ∈ xs ∧ ∀ a ∈ xs, c = a ∨ Q c a)
     (hER : ∀ xs c, ER xs c → c ∈ xs ∧ ∀ a ∈ xs, c = a ∨ R c a)
-    (hfix : H ≤ ((T° ≫ mapDen H) ≫ h))
+    (hfix : H ≤ ((T° ∘r mapDen H) ∘r h))
     (hs : ∀ ms y y', h ms y → h ms y' → y = y')
     (hp : ∀ ms ls z, mapDen (fun x y => R x y ∨ x = y) ms ls → h ls z → ∃ y, h ms y ∧ (R y z ∨ y = z))
     (htr : ∀ x y z, (R x y ∨ x = y) → (R y z ∨ y = z) → (R x z ∨ x = z))
-    (hQ : ∀ l0 l z, (Q l0 l ∨ l0 = l) → (mapDen H ≫ h) l z →
+    (hQ : ∀ l0 l z, (Q l0 l ∨ l0 = l) → (mapDen H ∘r h) l z →
       ∃ ls0 b, mapDen H l0 ls0 ∧ h ls0 b ∧ (R b z ∨ b = z)) :
-    ((((H° ≫ lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ≤ (fun b' y => R y b' ∨ b' = y) := by
+    ((((H° ∘r lamDen T°) ∘r E) ∘r mapDen (lamDen H ∘r ER)) ∘r h) ≤ (fun b' y => R y b' ∨ b' = y) := by
   refine fun b' y ⟨ms, ⟨l0, ⟨S, ⟨a, hHa, hS⟩, hEl⟩, hF⟩, hy⟩ => ?_
   have hHa : H a b' := hHa
   obtain ⟨ls, ⟨l, hTl, hFH⟩, hh⟩ := hfix a b' hHa
@@ -173,8 +173,8 @@ theorem greedyDisjoint_core {A B C D : Obj}
     (hE2 : ∀ S t, E2 S t ↔ t ∈ S ∧ ∀ s ∈ S, t = s ∨ Q2 t s)
     (hR1 : ∀ a w, R1 a w ↔ a = w ∧ ∃ m, V1 m a) (hR2 : ∀ a w, R2 a w ↔ a = w ∧ ∃ m, V2 m a)
     (hd : ∀ a x y, V1 x a → V2 y a → False) :
-    ((lamDen JV ≫ E) ≫ JU) =
-      ((((R1 ≫ lamDen V1°) ≫ E1) ≫ U1) ∪ (((R2 ≫ lamDen V2°) ≫ E2) ≫ U2)) := by
+    ((lamDen JV ∘r E) ∘r JU) =
+      ((((R1 ∘r lamDen V1°) ∘r E1) ∘r U1) ∪ (((R2 ∘r lamDen V2°) ∘r E2) ∘r U2)) := by
   refine Core.Rel.ext fun a z => ?_
   constructor
   · rintro ⟨t, ⟨S, hS, hEt⟩, hU⟩
@@ -283,11 +283,11 @@ theorem Tm.greedyDisjointRanges_den {A B C D : Obj} {V₁ : Tm A C} {V₂ : Tm B
     ?_ ?_ ?_ (fun S t => estP_iff _ ρ S t) (fun S t => estP_iff Q₁ ρ S t) (fun S t => estP_iff Q₂ ρ S t)
     (fun a w => Tm.ran_den' ρ V₁ a w) (fun a w => Tm.ran_den' ρ V₂ a w) hd'
   · intro a t
-    simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+    simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
   · intro t z
-    simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+    simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
   · intro s t
-    simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+    simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
     constructor
     · rintro (⟨x, hs, y, hq, ht⟩ | ⟨x, hs, y, hq, ht⟩)
       · exact .inl ⟨x, y, hs, ht, hq⟩

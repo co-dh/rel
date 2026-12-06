@@ -17,7 +17,7 @@ namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 namespace GenK
 
@@ -102,12 +102,12 @@ theorem on_conv {K : Known A B} {x : A.El} {y : B.El} (h : K.on x y) :
 
 /-- A known side admits exactly its values. -/
 theorem side_some {o : Option ((n : USize) × Vals C n)} {n : USize} {X : Vals C n} (h : o = some ⟨n, X⟩)
-    (x : C.El) : o.elim (𝟙 _) (fun c => (graph c.2.row)° ≫ graph c.2.row) x x ↔ ∃ i, X.row i = x := by
+    (x : C.El) : o.elim (𝟙 _) (fun c => (graph c.2.row)° ∘r graph c.2.row) x x ↔ ∃ i, X.row i = x := by
   subst h; exact ⟨fun ⟨i, e, _⟩ => ⟨i, e.symm⟩, fun ⟨i, e⟩ => ⟨i, e.symm, e.symm⟩⟩
 
 /-- A value both sides of `K` admit is admitted by whichever side is known first (`GenK.dom`, `GenK.ran`). -/
 theorem side_or {K : Known A A} {x : A.El} (h₁ : K.den.1 x x) (h₂ : K.den.2 x x) :
-    (K.dom <|> K.ran).elim (𝟙 _) (fun c => (graph c.2.row)° ≫ graph c.2.row) x x := by
+    (K.dom <|> K.ran).elim (𝟙 _) (fun c => (graph c.2.row)° ∘r graph c.2.row) x x := by
   obtain ⟨_ | _, _⟩ := K
   · exact h₂
   · exact h₁
@@ -208,7 +208,7 @@ theorem val_sound (R : Tab A B × Except String Unit) (hR : R.2 = .ok () → R.1
   · nomatch h
 
 theorem uni_sound {m : USize} (U : Vals A m × Except String Unit) (hU : U.2 = .ok () → Vals.WF U.1) :
-    ∀ K, K.WF → (GenK.uni A m U).Reps K ((graph U.1.row)° ≫ graph U.1.row) := fun K hW => by
+    ∀ K, K.WF → (GenK.uni A m U).Reps K ((graph U.1.row)° ∘r graph U.1.row) := fun K hW => by
   rw [reps_iff]; intro t h; unfold GenK.uni const at h
   split at h
   · refine fun x y _ _ _ => (Tab.idU_holds h (hU ‹_›) x y).trans ⟨?_, ?_⟩
@@ -244,14 +244,14 @@ theorem join_sound {R S : Rel A B} {X Y : _root_.Rel A.El B.El} (hR : ∀ K, K.W
     (Tab.union_holds ht wr ws x y).trans (or_congr (hr x y hx hy ho) (hs x y hx hy ho))
 
 theorem dom_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
-    ∀ K, K.WF → (GenK.dom A B R).Reps K (𝟙 _ ⊓ X ≫ X°) :=
+    ∀ K, K.WF → (GenK.dom A B R).Reps K (𝟙 _ ⊓ X ∘r X°) :=
   lift1_sound (fun _ h => ⟨h.side, trivial, trivial⟩) hR wR fun _ r _ ht wr hr x x' hx hx' _ => by
     refine (Tab.dom_holds ht wr.1 x x').trans ⟨?_, ?_⟩
     · rintro ⟨rfl, y, h⟩; have e := hr _ y (side_or hx hx') rfl trivial; exact ⟨rfl, y, e.1 h, e.1 h⟩
     · rintro ⟨rfl, y, h, -⟩; exact ⟨rfl, y, (hr _ y (side_or hx hx') rfl trivial).2 h⟩
 
 theorem ran_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
-    ∀ K, K.WF → (GenK.ran A B R).Reps K (𝟙 _ ⊓ X° ≫ X°°) :=
+    ∀ K, K.WF → (GenK.ran A B R).Reps K (𝟙 _ ⊓ X° ∘r X°°) :=
   lift1_sound (fun _ h => ⟨trivial, h.side, trivial⟩) hR wR fun _ r _ ht wr hr y y' hy hy' _ => by
     refine (Tab.ran_holds ht wr.2 y y').trans (Iff.trans ⟨?_, ?_⟩ (ran_iff X y y').symm)
     · rintro ⟨rfl, x, h⟩; have e := hr x _ rfl (side_or hy hy') trivial; exact ⟨rfl, x, e.1 h, e.1 h⟩
@@ -327,7 +327,7 @@ theorem bound_spec {K : Known A B} {r : Tab A B} {p : Tab A B × Known A B} (hK 
     (side_some rfl y).2 ((keyRowRep l y).2 ⟨y, (Tab.ran_holds hl wt.2 y y).2 ⟨rfl, x, hxy⟩⟩), hxy⟩⟩
 
 theorem top_sound {V : Rel B B} {Y : _root_.Rel B.El B.El} (hV : ∀ K, K.WF → V.Reps K Y) (wV : V.Wf) :
-    ∀ K, K.WF → (GenK.top A B V).Reps K (Top.top ≫ Y) := fun K hW => by
+    ∀ K, K.WF → (GenK.top A B V).Reps K (Top.top ∘r Y) := fun K hW => by
   rw [reps_iff]; intro t h
   cases hK : K.dom with
   | none => simp [GenK.top, Rel.Rel.runE, hK] at h
@@ -501,7 +501,7 @@ example : ∀ K, K.WF → (GenK.nil A B).Reps K nilDen := ofVals_row_sound fun _
 theorem cmp_side {op w : String} {t : QAtomicType} {U : Rel (.atom t) (.atom t)}
     {TU : _root_.Rel (Obj.atom t).El (Obj.atom t).El} (hU : ∀ K, K.WF → U.Reps K TU) (wU : U.Wf)
     {o : Option ((n : USize) × Vals (.atom t) n)} {k : (n : USize) × Vals (.atom t) n}
-    (hoW : o.elim True fun c => Vals.WF c.2) (h : GenK.cmpSide op w U o = .ok k) {a : (Obj.atom t).El} (ha : o.elim (𝟙 _) (fun c => (graph c.2.row)° ≫ graph c.2.row) a a) :
+    (hoW : o.elim True fun c => Vals.WF c.2) (h : GenK.cmpSide op w U o = .ok k) {a : (Obj.atom t).El} (ha : o.elim (𝟙 _) (fun c => (graph c.2.row)° ∘r graph c.2.row) a a) :
     (∃ i, k.2.row i = a) ↔ ∃ v, TU a v := by
   obtain ⟨u, hu', h⟩ := bind_ok h
   have hu : U.runE ⟨o, none, none⟩ = .ok u := by

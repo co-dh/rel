@@ -10,7 +10,7 @@ public import Rel.Lang.Laws.Eunion
 namespace Rel.Lang
 
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 variable {A B C : Obj}
 
@@ -20,7 +20,7 @@ theorem lamDen_id_iff (a : Obj.El A) (xs : Obj.El (.arr A)) : lamDen (𝟙 _) a 
     (h c).trans (by simp [Core.Rel.id, eq_comm]), fun e => e ▸ ⟨List.pairwise_singleton _ _, fun c => ?_⟩⟩
   simp [Core.Rel.id, eq_comm]
 
-theorem lamDen_id_EDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen (𝟙 _) ≫ EDen T = lamDen T := by
+theorem lamDen_id_EDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen (𝟙 _) ∘r EDen T = lamDen T := by
   funext a zs
   refine propext ⟨fun ⟨ys, h1, h2⟩ => ?_, fun h => ⟨[a], (lamDen_id_iff a _).2 rfl, ?_⟩⟩
   · rw [(lamDen_id_iff a ys).1 h1] at h2
@@ -30,7 +30,7 @@ theorem lamDen_id_EDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen (𝟙 _) 
     exact (EDen_iff T _ zs).2 ⟨hp, fun c => (hz c).trans (by simp)⟩
 
 theorem EDen_absorb (S : _root_.Rel (Obj.El A) (Obj.El B)) (R : _root_.Rel (Obj.El B) (Obj.El C))
-    (hS : ∀ a, ∃ ys, lamDen S a ys) : (lamDen (𝟙 _) ≫ EDen S) ≫ EDen R = lamDen (𝟙 _) ≫ EDen (S ≫ R) := by
+    (hS : ∀ a, ∃ ys, lamDen S a ys) : (lamDen (𝟙 _) ∘r EDen S) ∘r EDen R = lamDen (𝟙 _) ∘r EDen (S ∘r R) := by
   rw [lamDen_id_EDen, lamDen_id_EDen]
   exact lamDen_absorb S R hS
 

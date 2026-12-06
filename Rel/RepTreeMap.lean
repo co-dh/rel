@@ -293,8 +293,8 @@ open scoped Rel.Core.Rel
 an `F(fix F')` split into its shape row and places, `σ` on the shape row, the places kept, joined by `F'`'s `α`. -/
 def Lang.PF.treeMapAlg {F F' : Lang.PF Obj true} (σ : _root_.Rel F.Sh.1 F'.Sh.1) :
     _root_.Rel (F.app fun _ => Obj.fix F').El (Obj.fix F').El :=
-  (Core.Rel.graph (F.toEl (A := .fix F')))° ≫ Core.Rel.graph (F.split (X := (Obj.fix F').El)) ≫
-    Core.Rel.rprodMap σ (Core.Rel.id _) ≫ (Core.Rel.graph (F'.split (X := (Obj.fix F').El)))° ≫ Core.Rel.graph F'.alpha
+  (Core.Rel.graph (F.toEl (A := .fix F')))° ∘r Core.Rel.graph (F.split (X := (Obj.fix F').El)) ∘r
+    Core.Rel.rprodMap σ (Core.Rel.id _) ∘r (Core.Rel.graph (F'.split (X := (Obj.fix F').El)))° ∘r Core.Rel.graph F'.alpha
 
 theorem Lang.PF.treeMapAlg_toEl {F F' : Lang.PF Obj true} (σ : _root_.Rel F.Sh.1 F'.Sh.1) (y : F.El (Obj.fix F').El)
     (w : (Obj.fix F').El) : Lang.PF.treeMapAlg σ (F.toEl y) w ↔
@@ -426,7 +426,7 @@ theorem _root_.List.Forall₂.iff_map {α β : Type} {Q : α → β → Prop} {g
 /-- The shape-row relation `R` stores, read through `shOf`: `σ_R = (graph shOf)° ≫ R ≫ graph shOf`. -/
 def Tab.shRel {F F' : Lang.PF Obj true} (R : Tab (F.app fun _ => .one) (F'.app fun _ => .one)) :
     _root_.Rel F.Sh.1 F'.Sh.1 :=
-  (Core.Rel.graph (Lang.PF.shOf F))° ≫ R.Holds ≫ Core.Rel.graph (Lang.PF.shOf F')
+  (Core.Rel.graph (Lang.PF.shOf F))° ∘r R.Holds ∘r Core.Rel.graph (Lang.PF.shOf F')
 
 /-- A table that passes `Tab.treeCheck` passes it on its key side. -/
 theorem Tab.treeCheck_key {k v : Obj} {R : Tab k v} (h : R.treeCheck = .ok ()) :
@@ -528,7 +528,7 @@ theorem Tab.treeMap_holds_rel {F F' : Lang.PF Obj true} {n : USize}
     (x : (Obj.fix F).El) (y : (Obj.fix F').El) :
     T.Holds x y ↔ ∃ i, ValsB.row (⟨m, lo, hi, d, f⟩ : Vals (.fix F) n) i = x ∧
       foldRel (Lang.PF.treeMapAlg
-        ((Core.Rel.graph (Lang.PF.shOf F))° ≫ Q ≫ Core.Rel.graph (Lang.PF.shOf F'))) x y := by
+        ((Core.Rel.graph (Lang.PF.shOf F))° ∘r Q ∘r Core.Rel.graph (Lang.PF.shOf F'))) x y := by
   rw [Tab.treeMap_holds hf hR h]
   obtain ⟨_, _, _, _, _, _, _, _, rfl, hT⟩ := Tab.treeMap_ok h
   have hkey : ValsB.treeCheck (A := .fix F) (⟨m, lo, hi, d, f⟩ : ValsB false (.fix F) n) (fun _ => true) = .ok () :=

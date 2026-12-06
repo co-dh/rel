@@ -98,21 +98,21 @@ theorem set_of_list (l : List B.El) : ∃ s : (Obj.set B).El, ∀ b, b ∈ s.1 �
 
 /-- `∋` on `P(B)` is `elems ∋` (§5): `{1,2} {elems} [1 2] {∋} 2`, so a set is related to exactly its members, `P`'s
     membership as the array's `∋` is `[B]`'s. The elaborator builds `elems ≫ mem` for a `∋` whose source is a set. -/
-theorem elemsDen_memDen (s : (Obj.set B).El) (b : B.El) : (elemsDen ≫ memDen) s b ↔ b ∈ s.1 :=
+theorem elemsDen_memDen (s : (Obj.set B).El) (b : B.El) : (elemsDen ∘r memDen) s b ↔ b ∈ s.1 :=
   ⟨fun ⟨_, e, h⟩ => e ▸ h, fun h => ⟨_, rfl, h⟩⟩
 
 /-- `elems elems° = 𝟙`: one set has one ascending list. -/
-theorem elemsDen_comp_conv : elemsDen (B := B) ≫ elemsDen° = 𝟙 _ :=
+theorem elemsDen_comp_conv : elemsDen (B := B) ∘r elemsDen° = 𝟙 _ :=
   ext fun s t => (graph_recip_graph _ _ s t).trans ⟨Subtype.ext, fun h => h ▸ rfl⟩
 
 /-- `elems° elems = corefl(ascending)`: the lists that are a set's are the strictly ascending ones. -/
-theorem elemsDen_conv_comp : elemsDen° ≫ elemsDen (B := B) = corefl (List.Pairwise B.lt) :=
+theorem elemsDen_conv_comp : elemsDen° ∘r elemsDen (B := B) = corefl (List.Pairwise B.lt) :=
   ext fun l l' => ⟨fun ⟨s, h1, h2⟩ => ⟨h1.trans h2.symm, h1 ▸ Obj.set_sorted s⟩,
     fun ⟨e, hp⟩ => ⟨B.setOf l hp, rfl, e ▸ rfl⟩⟩
 
 /-- `Λ(T) elems° elems = Λ(T)`: `Λ`'s lists ascend (`lamDen_iff`), where `elems° elems` is the identity. What lets
     the elaborator drop `elems° ≫ elems` after `lam`, so `Λ(R) elems` is today's `lam R`. -/
-theorem lamDen_elems (T : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen T ≫ elemsDen° ≫ elemsDen = lamDen T := by
+theorem lamDen_elems (T : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen T ∘r elemsDen° ∘r elemsDen = lamDen T := by
   rw [elemsDen_conv_comp]
   exact ext fun a l => ⟨fun ⟨_, h, e, _⟩ => e ▸ h, fun h => ⟨l, h, rfl, ((lamDen_iff T a l).1 h).1⟩⟩
 

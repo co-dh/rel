@@ -14,7 +14,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The left fold of `cons` on (acc, x), from `a` over `l`, is `l.reverse ++ a`. -/
 theorem loopDen_cons {B : Obj} (T : _root_.Rel (Obj.El (.prod (.arr B) B)) (Obj.El (.arr B)))
@@ -65,11 +65,10 @@ theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El)
   simp only [Tm.catDef, Tm.den, Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff, reduceIte, and_self,
     ↓reduceDIte, Tm.nil, Prim.den_nilRow, Prim.den_cons, Prim.den_mapRow]
   have hr : ∀ (l w : List B.El), foldDen (E := B) (V := .arr B) nilDen
-      (Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ≫ fun (p : B.El × List B.El) (ys : List B.El) =>
+      (Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ∘r fun (p : B.El × List B.El) (ys : List B.El) =>
         ys = p.fst :: p.snd) l w ↔ w = l.reverse := fun l w => by
     refine (foldDen_foldl (E := B) (V := .arr B) (f := fun acc x => x :: acc) (fun a x w => ?_) l [] w).trans ?_
-    · simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
-      exact ⟨fun ⟨b, ⟨h1, h2⟩, h⟩ => by rw [h, h1, h2], fun h => ⟨(x, a), ⟨rfl, rfl⟩, h⟩⟩
+    · exact ⟨fun ⟨b, ⟨h1, h2⟩, h⟩ => by rw [h, h1, h2], fun h => ⟨(x, a), ⟨rfl, rfl⟩, h⟩⟩
     · have : ∀ (l acc : List B.El), l.foldl (fun acc x => x :: acc) acc = l.reverse ++ acc := fun l => by
         induction l with
         | nil => simp
@@ -86,15 +85,15 @@ theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El)
       | cons h1 h2 => rw [List.map_cons, h1, (ih _).1 ((mapDen_all2 _ _ _).2 h2)]
   let g : List B.El → (B.El ⊕ List B.El) → List B.El := fun a e => Sum.elim (fun x => x :: a) (fun y => y) e
   have hs : ∀ (q : List (B.El ⊕ List B.El)) (w : List B.El), foldDen (E := .sum B (.arr B)) (V := .arr B) nilDen
-      (Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ≫ 𝟙 _)
-          (Core.Rel.graph Prod.snd ≫ Core.Rel.inr°) ≫ Core.Rel.graph Prod.snd ∪
-        Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ≫ 𝟙 _)
-          (Core.Rel.graph Prod.snd ≫ Core.Rel.inl°) ≫ Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ≫
+      (Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ∘r 𝟙 _)
+          (Core.Rel.graph Prod.snd ∘r Core.Rel.inr°) ∘r Core.Rel.graph Prod.snd ∪
+        Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ∘r 𝟙 _)
+          (Core.Rel.graph Prod.snd ∘r Core.Rel.inl°) ∘r Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ∘r
             fun (p : B.El × List B.El) (ys : List B.El) => ys = p.fst :: p.snd) q w ↔ w = q.foldl g [] :=
     fun q w => foldDen_foldl (E := .sum B (.arr B)) (V := .arr B) (f := g) (fun a e w => by
       rcases e with x | y
-      · simp [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Core.Rel.recip, Function.flip_def, Core.Rel.id, g]
-      · simp [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Core.Rel.recip, Function.flip_def, Core.Rel.id, g]
+      · simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Core.Rel.recip, Function.flip_def, Core.Rel.id, g]
+      · simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Core.Rel.recip, Function.flip_def, Core.Rel.id, g]
         ) q [] w
   have hg : ∀ (l a : List B.El), (l.map (Sum.inl : B.El → B.El ⊕ List B.El)).foldl g a = l.reverse ++ a := by
     intro l; induction l with
@@ -142,7 +141,7 @@ theorem Tm.catDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     have hn : Prim.den nilRow (Obj.inst ph σ Obj.one) (Obj.inst ph σ (Obj.atom .general).arr) [] = nilDen :=
       Prim.den_nilRow (B := Obj.inst ph σ (Obj.atom .general))
     rw [show rowOf "ran" = ranRow from rfl, Prim.den_ranRow, show rowOf "nil" = nilRow from rfl, hn]
-    simp [Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.id, nilDen]
+    simp [Core.Rel.recip, Function.flip_def, Core.Rel.id, nilDen]
     constructor
     · rintro ⟨b, h⟩; exact ⟨[], h⟩
     · rintro ⟨a, h⟩; exact ⟨(), h⟩

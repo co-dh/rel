@@ -16,7 +16,7 @@ theorem Tm.zipNatural_den {X A B : Obj} (ρ : Val) :
     Tm.den ρ ((Tm.prim mapRow : Tm (.arr X) (.arr (.prod A B))).arg
       ((Tm.var 0 : Tm X A).pair (Tm.var 1 : Tm X B))) := by
   funext xs zs; apply propext
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.rpair, Core.Rel.graph]
   constructor
   · rintro ⟨⟨ys, ws⟩, ⟨h1, h2⟩, rfl⟩
     obtain ⟨l1, g1⟩ := (mapDen_iff _ _ _).1 h1
@@ -33,7 +33,7 @@ theorem Tm.zipNatural_den {X A B : Obj} (ρ : Val) :
 
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- freyd's conditional filter `F((K, D → τ, nil)) concat` on lists: at each element `x`, keep it where `K x`, drop it
     where `D x`; both where both hold (a relational test), neither where neither holds (no image). -/

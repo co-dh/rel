@@ -10,7 +10,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The prelude's `prefix = cat° π₁` at `[B] ⟶ [B]`. -/
 def Tm.prefixDef (B : Obj) : Tm (.arr B) (.arr B) := .comp (B := .prod (.arr B) (.arr B)) (.prim (rowOf "uncat")) .outl
@@ -27,7 +27,7 @@ theorem Tm.prefixDef_row (ρ : Val) {B : Obj} (xs ys : Obj.El (.arr B)) :
     unfold Prim.den; simp only [List.map_nil]
     rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; exact splitDen_iff _ xs ys
   rw [hr]
-  simp only [Tm.prefixDef, Tm.den, Prim.den_uncat, Core.Rel.comp, Core.Rel.graph]
+  simp only [Tm.prefixDef, Tm.den, Prim.den_uncat, Core.Rel.graph]
   constructor
   · rintro ⟨p, hp, rfl⟩; exact ⟨p.2, hp.symm⟩
   · rintro ⟨t, ht⟩; exact ⟨(ys, t), ht.symm, rfl⟩

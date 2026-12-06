@@ -272,7 +272,7 @@ theorem Tab.compTabMat_law {n m M : USize} {r : Tab A B} {g w ka : USize} {o o' 
     (hx : ∀ a a' : Fin g.toNat, ∀ i i' : Fin n.toNat, ((raw .i64 g ra)[a.1]?.getD 0).toNat = i.1 →
       ((raw .i64 g ra)[a'.1]?.getD 0).toNat = i'.1 → x.row i = x.row i' → a = a')
     (hra : hasNul ra = false) (hrc : hasNul rc = false) (hr : r.WF) (wx : Vals.WF x) :
-    rep t = rep r ≫ rep s := by
+    rep t = rep r ∘r rep s := by
   simp only [Tab.compTabMat, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨X', hX', h⟩ := h
   have wX' := Vals.gather_wf hX' wx
@@ -1814,7 +1814,7 @@ namespace Rel.Lang.GenK
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 variable {A B C : Obj}
 
@@ -1983,7 +1983,7 @@ theorem compR_runE (r : Tab A B) (s : Tab B C) (K : Known A C) :
   rcases Tab.compSelM Tab.bitsMax r s with e | t | ⟨g, w, o, ra, rc⟩ <;> rfl
 
 theorem compR_sound {r : Tab A B} {s : Tab B C} {K : Known A C} {Z : _root_.Rel A.El C.El}
-    (wr : r.WF) (ws : s.WF) (H : Agrees K (rep r ≫ rep s) Z) : (compR r s).Reps K Z := by
+    (wr : r.WF) (ws : s.WF) (H : Agrees K (rep r ∘r rep s) Z) : (compR r s).Reps K Z := by
   rw [reps_iff, compR_runE]; intro t ht x z hx hz ho
   exact (Tab.compSel_holds ht wr ws x z).trans (H x z hx hz ho)
 
@@ -1994,7 +1994,7 @@ theorem compR_wf {r : Tab A B} {s : Tab B C} (wr : r.WF) (ws : s.WF) : (compR r 
   all_goals trivial
 
 theorem compV_sound {r : Tab A B} {S : Rel B C} {K : Known A C} {Z : _root_.Rel A.El C.El} (wr : r.WF) (wS : S.Wf)
-    (H : ∀ s, S.runE {} = .ok s → Agrees K (rep r ≫ rep s) Z) : (compV r S).Reps K Z := by
+    (H : ∀ s, S.runE {} = .ok s → Agrees K (rep r ∘r rep s) Z) : (compV r S).Reps K Z := by
   cases S with
   | bits g w o x ra y rc =>
     obtain ⟨hr, -, ho, hx, -, hra, hrc, -⟩ := wS.1
@@ -2042,7 +2042,7 @@ theorem compT_sound {r' : Except String (Tab A B)} {S : Rel B C} {K : Known A C}
     {X : _root_.Rel A.El B.El} {Y : _root_.Rel B.El C.El}
     (hr : ∀ r, r' = .ok r → Agrees ⟨K.dom, none, none⟩ (rep r) X) (hS : ∀ K, K.WF → S.Reps K Y) (wS : S.Wf)
     (hK : K.WF) (wr : ∀ r, r' = .ok r → r.WF) :
-    (compT r' S).Reps K (X ≫ Y) := by
+    (compT r' S).Reps K (X ∘r Y) := by
   rcases r' with e | r
   · rw [reps_iff]; intro t ht; nomatch ht
   have er := hr r rfl
@@ -2094,7 +2094,7 @@ theorem compT_wf {r' : Except String (Tab A B)} {S : Rel B C} (wr : ∀ r, r' = 
 theorem compS_sound {R : Rel A B} {s' : Except String (Tab B C)} {K : Known A C} {X : _root_.Rel A.El B.El}
     {Y : _root_.Rel B.El C.El} (hR : ∀ K, K.WF → R.Reps K X) (hs : ∀ s, s' = .ok s → Agrees ⟨none, K.ran, none⟩ (rep s) Y)
     (hK : K.WF) (ws : ∀ s, s' = .ok s → s.WF) (wR : R.Wf) :
-    (compS R K.dom s').Reps K (X ≫ Y) := by
+    (compS R K.dom s').Reps K (X ∘r Y) := by
   rcases s' with e | s
   · rw [reps_iff]; intro t ht; nomatch ht
   have es := hs s rfl
@@ -2119,7 +2119,7 @@ theorem compS_wf {R : Rel A B} {D : Option ((n : USize) × Vals A n)} {s' : Exce
 
 theorem comp_sound {R : Rel A B} {S : Rel B C} {X : _root_.Rel A.El B.El}
     {Y : _root_.Rel B.El C.El} (hR : ∀ K, K.WF → R.Reps K X) (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf) :
-    ∀ K, K.WF → (GenK.comp A B C R S).Reps K (X ≫ Y) := fun K hK => by
+    ∀ K, K.WF → (GenK.comp A B C R S).Reps K (X ∘r Y) := fun K hK => by
   have eR := fun K hK => (reps_iff K R X).1 (hR K hK)
   have eS := fun K hK => (reps_iff K S Y).1 (hS K hK)
   have kD : (⟨K.dom, none, none⟩ : Known A B).WF := hK.dom

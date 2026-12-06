@@ -18,7 +18,7 @@ public import Rel.Lang.PreludeTakeDrop
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 open Classical
 
 /-- One round of the merge loop on `((xs, ys), acc)`: the head of `xs` when it is `le`-before the head of `ys` or `ys`
@@ -175,13 +175,13 @@ theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.ar
   -- the clocked loop from `((x, y), [])` over `x ++ y`, then `π₂`, is `merge x y` for any step that is `mstep`
   have outer : ∀ (T : _root_.Rel (Obj.El (.prod 𝕊 B)) (Obj.El 𝕊)) (le : B.El → B.El → Bool),
       (∀ s e w, T (s, e) w ↔ (s.1.1 ≠ [] ∨ s.1.2 ≠ []) ∧ w = mstep le s) →
-      (((Core.Rel.rpair (Core.Rel.rpair (𝟙 _) nilDen) (fun (q : (Obj.prod (.arr B) (.arr B)).El) (zs : (Obj.arr B).El) => zs = q.1 ++ q.2) ≫ loopDen T) ≫ graph Prod.snd) p ys ↔
+      (((Core.Rel.rpair (Core.Rel.rpair (𝟙 _) nilDen) (fun (q : (Obj.prod (.arr B) (.arr B)).El) (zs : (Obj.arr B).El) => zs = q.1 ++ q.2) ∘r loopDen T) ∘r graph Prod.snd) p ys ↔
         ys = List.merge p.1 p.2 le) := by
     intro T le hT
     obtain ⟨x, y⟩ := p
     have hl := loopDen_merge le T hT x y
     generalize loopDen T = L at hl ⊢
-    simp only [Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, hnil, Prod.exists, Prod.mk.injEq]
+    simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, hnil, Prod.exists, Prod.mk.injEq]
     constructor
     · rintro ⟨a, b, c, ⟨a1, b2, b3, b4, ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, h⟩, rfl⟩
       exact (Prod.mk.inj ((hl _).1 h)).2
@@ -192,7 +192,7 @@ theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.ar
   have hd : ∀ ρ' (xs : (Obj.arr B).El) b, (Tm.headAt (B := B)).den ρ' xs b ↔ xs.head? = some b := fun ρ' xs b => by
     rw [Tm.headAt_den]; cases xs <;> simp [eq_comm]
   obtain ⟨⟨xs, zs⟩, acc⟩ := s
-  simp only [Core.Rel.comp, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.diff_apply,
+  simp only [Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.diff_apply,
     Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.graph, Core.Rel.rpair,
     Core.Rel.recip, Function.flip_def, Prim.den_snoc, hd, Tm.cutLit_dropOne, Tm.dom_den, Tm.den,
     Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self]

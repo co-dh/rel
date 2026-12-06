@@ -11,16 +11,16 @@ the guard into `Λ`: `safe (𝟙÷∋)E(F)est(R)` is `Λ(safe Λ(𝟙) ∋ F) es
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `G Λ(𝟙) Λ(∋ F) est = G Λ(F) est`: `(𝟙÷∋)E(F)est` is `Λ(𝟙) E(F) est`, and `Λ(𝟙) E(F) = Λ(F)` (`lamDen_id_EDen`). -/
 theorem Tm.guardLam_den {E V : Obj} (ρ : Val) (G : Tm (.arr E) (.arr E)) (F : Tm (.arr E) V) (EST : Tm (.arr V) V) :
     (Tm.comp (Tm.comp (Tm.comp G (Tm.lam Tm.id)) (Tm.lam (Tm.comp Tm.mem F))) EST).den ρ =
       (Tm.comp G (Tm.comp (Tm.lam F) EST)).den ρ := by
-  have h : lamDen (𝟙 _) ≫ EDen (F.den ρ) = lamDen (F.den ρ) := lamDen_id_EDen _
+  have h : lamDen (𝟙 _) ∘r EDen (F.den ρ) = lamDen (F.den ρ) := lamDen_id_EDen _
   simp only [Tm.den]
   rw [Core.Rel.comp_assoc, Core.Rel.comp_assoc, ← Core.Rel.comp_assoc (lamDen _)]
-  exact congrArg (fun R => _ ≫ R ≫ _) h
+  exact congrArg (fun R => _ ∘r R ∘r _) h
 
 
 theorem Tm.uni_iff {B : Obj} {n : USize} (ρ : Val) (U : Vals B n) (a b : B.El) :
@@ -37,7 +37,7 @@ theorem Tm.mssR_den {n : USize} (ρ : Val) (U : Vals (.atom .i64) n) (b c : Int6
     Prim.den_cmpRelRow]
   show leqDen .i64 _ c b ↔ _
   rw [leqDen_iff]
-  simp only [leAt, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Int64.le_iff_toInt_le]
+  simp only [leAt, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Int64.le_iff_toInt_le]
   constructor
   · rintro ⟨⟨v, i, h1, h2⟩, ⟨w, j, h3, h4⟩, h5⟩; exact ⟨⟨j, h3, h3⟩, ⟨i, h1, h1⟩, h5⟩
   · rintro ⟨⟨j, h3, -⟩, ⟨i, h1, -⟩, h5⟩; exact ⟨⟨_, i, h1, rfl⟩, ⟨_, j, h3, rfl⟩, h5⟩
@@ -46,7 +46,7 @@ theorem Tm.mssR_den {n : USize} (ρ : Val) (U : Vals (.atom .i64) n) (b c : Int6
 theorem Tm.uni_one_comp {B : Obj} (ρ : Val) (X : Tm .one B) :
     (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) X).den ρ = X.den ρ := by
   funext a b; apply propext
-  simp only [Tm.den, Core.Rel.comp]
+  simp only [Tm.den]
   exact ⟨fun ⟨_, _, h⟩ => h, fun h => ⟨(), ⟨⟨0, by simp⟩, rfl, rfl⟩, h⟩⟩
 
 /-- `dom(Λ(X)) = 𝟙` where the target of `X` is the finite `i64`. -/

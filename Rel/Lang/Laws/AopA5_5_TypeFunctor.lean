@@ -10,7 +10,7 @@ import Rel.Lang.Laws.Cylinder
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 theorem Tm.fmap_den (ρ : Val) {A B : Obj} (R : Tm A B) :
     (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ = mapDen (R.den ρ) := by
@@ -36,14 +36,14 @@ theorem Tm.fmap_mono_den {A B : Obj} {R S : Tm A B} (ρ : Val) (h : R.den ρ ≤
 theorem Tm.fmap_comp_den {A B C : Obj} {R : Tm A B} {S : Tm B C} (ρ : Val) :
     (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R) (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr C)) S)).den ρ =
       (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr C)) (Tm.comp R S)).den ρ := by
-  show (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr C)) S).den ρ =
+  show (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ ∘r (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr C)) S).den ρ =
     (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr C)) (Tm.comp R S)).den ρ
   rw [Tm.fmap_den, Tm.fmap_den, Tm.fmap_den]; exact mapDen_comp _ _
 
 theorem Tm.fmap_recip_den {A B : Obj} {R : Tm A B} (ρ : Val) :
     (Tm.conv (Tm.comp Tm.id (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R))).den ρ =
       (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr A)) (Tm.conv R)).den ρ := by
-  show ((𝟙 _ ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ))° = (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr A)) (Tm.conv R)).den ρ
+  show ((𝟙 _ ∘r (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ))° = (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr A)) (Tm.conv R)).den ρ
   rw [Tm.fmap_den, Tm.fmap_den, Core.Rel.id_comp]; exact mapDen_recip _
 
 
@@ -71,7 +71,7 @@ theorem mapDen_snoc {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : Lis
 /-- Type functor fusion (2.14) on lists: `F(T) ⦇Te,TS⦈ = ⦇Te, ⟨π₁, π₂ T⟩ TS⦈`. -/
 theorem mapDen_foldDen {A B V : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (Te : _root_.Rel (Obj.El V) (Obj.El V))
     (TS : _root_.Rel (Obj.El (.prod V B)) (Obj.El V)) :
-    mapDen T ≫ foldDen Te TS = foldDen Te (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _) (Core.Rel.graph Prod.snd ≫ T) ≫ TS) := by
+    mapDen T ∘r foldDen Te TS = foldDen Te (Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r 𝟙 _) (Core.Rel.graph Prod.snd ∘r T) ∘r TS) := by
   refine Core.Rel.ext fun xs w => ?_
   induction h : xs.length generalizing xs w with
   | zero =>
@@ -88,7 +88,7 @@ theorem mapDen_foldDen {A B V : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (Te 
     rw [List.concat_eq_append] at *
     have ih := fun w => ih xs w (by simpa using h)
     rw [foldDen_snoc]
-    simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id] at ih ⊢
+    simp only [Core.Rel.rpair, Core.Rel.graph, Core.Rel.id] at ih ⊢
     constructor
     · rintro ⟨ys', h, hf⟩
       obtain ⟨ws, y, rfl, hw, hy⟩ := (mapDen_snoc _ _ _ _).1 h
@@ -101,14 +101,14 @@ theorem mapDen_foldDen {A B V : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (Te 
 theorem Tm.fmap_fold_den {A B V : Obj} {f : Tm A B} {e : Tm .one V} {S : Tm (.prod V B) V} (ρ : Val) :
     (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f) (Tm.fold (Tm.ran e) S)).den ρ =
       (Tm.fold (Tm.ran e) (Tm.comp (Tm.pair (Tm.comp Tm.outl Tm.id) (Tm.comp Tm.outr f)) S)).den ρ := by
-  show (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ ≫ foldDen ((Tm.ran e).den ρ) (S.den ρ) = _
+  show (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ ∘r foldDen ((Tm.ran e).den ρ) (S.den ρ) = _
   rw [Tm.fmap_den]; exact mapDen_foldDen _ _ _
 
 /-- `nil F(f) = nil`, behind the universe `U` of `nil`'s source, bracketed as the program elaborates it. -/
 theorem Tm.fmap_nil_den {X A B : Obj} {U : Tm X X} {f : Tm A B} (ρ : Val) :
     (U.comp (Tm.comp (Tm.nil : Tm X (.arr A)) (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f))).den ρ =
       (U.comp (Tm.nil : Tm X (.arr B))).den ρ := by
-  show U.den ρ ≫ (Prim.den nilRow X (.arr A) [] ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ) = U.den ρ ≫ Prim.den nilRow X (.arr B) []
+  show U.den ρ ∘r (Prim.den nilRow X (.arr A) [] ∘r (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ) = U.den ρ ∘r Prim.den nilRow X (.arr B) []
   rw [Tm.fmap_den, Prim.den_nilRow, Prim.den_nilRow]; congr 1
   refine Core.Rel.ext fun x zs => ?_
   constructor
@@ -125,13 +125,12 @@ theorem Tm.fmap_snoc_den {A B : Obj} {f : Tm A B} (ρ : Val) :
     (Tm.comp (Tm.prim (rowOf "snoc") : Tm (.prod (.arr A) A) (.arr A)) (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f)).den ρ =
       (Tm.comp (Tm.pair (Tm.comp Tm.outl (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f)) (Tm.comp Tm.outr f))
         (Tm.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))).den ρ := by
-  show Prim.den (rowOf "snoc") (.prod (.arr A) A) (.arr A) [] ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ =
-    Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ)
-      (Core.Rel.graph Prod.snd ≫ f.den ρ) ≫ Prim.den (rowOf "snoc") (.prod (.arr B) B) (.arr B) []
+  show Prim.den (rowOf "snoc") (.prod (.arr A) A) (.arr A) [] ∘r (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ =
+    Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ)
+      (Core.Rel.graph Prod.snd ∘r f.den ρ) ∘r Prim.den (rowOf "snoc") (.prod (.arr B) B) (.arr B) []
   rw [Tm.fmap_den, Prim.den_snoc, Prim.den_snoc]
   refine Core.Rel.ext fun p zs => ?_
   obtain ⟨xs, x⟩ := p
-  simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
   constructor
   · rintro ⟨ys, rfl, h⟩
     obtain ⟨ws, y, rfl, hw, hy⟩ := (mapDen_snoc _ _ _ _).1 h

@@ -24,14 +24,11 @@ variable {α : Type u} {β : Type v} {γ : Type w} {δ : Type x}
 /-- The identity relation on `α`. -/
 abbrev id (α : Type u) : Rel α α := @Eq α
 
-/-- `R ≫ S`, diagram order: first `R`, then `S`. -/
-abbrev comp (R : Rel α β) (S : Rel β γ) : Rel α γ := Relation.Comp R S
-
 /-- The converse `R°`. -/
 abbrev recip (R : Rel α β) : Rel β α := flip R
 
 
-scoped infixr:80 " ≫ " => Rel.comp
+scoped infixr:80 " ∘r " => Relation.Comp
 scoped postfix:max "°" => Rel.recip
 scoped infixl:70 (priority := high) " ∩ " => Min.min
 scoped infixl:65 (priority := high) " ∪ " => Max.max
@@ -59,18 +56,18 @@ def inl : Rel α (α ⊕ β) := graph Sum.inl
 def inr : Rel β (α ⊕ β) := graph Sum.inr
 
 /-- `[R,S] = inl° R ∪ inr° S` (B&dM 5.9). -/
-def junc (R : Rel α γ) (S : Rel β γ) : Rel (α ⊕ β) γ := (inl° ≫ R) ⊔ (inr° ≫ S)
+def junc (R : Rel α γ) (S : Rel β γ) : Rel (α ⊕ β) γ := (inl° ∘r R) ⊔ (inr° ∘r S)
 
 /-! ### Unfolding lemmas -/
 
 theorem ext {R S : Rel α β} (h : ∀ a b, R a b ↔ S a b) : R = S :=
   funext fun a => funext fun b => propext (h a b)
 
-@[simp] theorem comp_apply (R : Rel α β) (S : Rel β γ) (a : α) (c : γ) : (R ≫ S) a c = ∃ b, R a b ∧ S b c := rfl
+@[simp] theorem comp_apply (R : Rel α β) (S : Rel β γ) (a : α) (c : γ) : (R ∘r S) a c = ∃ b, R a b ∧ S b c := rfl
 
 @[simp] theorem recip_apply (R : Rel α β) (b : β) (a : α) : R° b a = R a b := rfl
 
-theorem graph_recip_graph (f : α → γ) (g : β → γ) (a : α) (b : β) : (graph f ≫ (graph g)°) a b ↔ f a = g b :=
+theorem graph_recip_graph (f : α → γ) (g : β → γ) (a : α) (b : β) : (graph f ∘r (graph g)°) a b ↔ f a = g b :=
   ⟨fun ⟨_, h, h'⟩ => h.symm.trans h', fun h => ⟨_, rfl, h⟩⟩
 
 @[simp] theorem diff_apply (R S : Rel α β) (a : α) (b : β) : sdiff R S a b = (R a b ∧ ¬ S a b) := rfl
@@ -81,31 +78,31 @@ theorem graph_recip_graph (f : α → γ) (g : β → γ) (a : α) (b : β) : (g
 
 /-! ### Laws -/
 
-theorem comp_assoc (R : Rel α β) (S : Rel β γ) (T : Rel γ δ) : (R ≫ S) ≫ T = R ≫ (S ≫ T) :=
+theorem comp_assoc (R : Rel α β) (S : Rel β γ) (T : Rel γ δ) : (R ∘r S) ∘r T = R ∘r (S ∘r T) :=
   ext fun _ _ => ⟨fun ⟨b, ⟨c, hR, hS⟩, hT⟩ => ⟨c, hR, b, hS, hT⟩, fun ⟨c, hR, b, hS, hT⟩ => ⟨b, ⟨c, hR, hS⟩, hT⟩⟩
 
-theorem id_comp (R : Rel α β) : 𝟙 α ≫ R = R := ext fun _ _ => ⟨fun ⟨_, h, hR⟩ => h ▸ hR, fun hR => ⟨_, rfl, hR⟩⟩
+theorem id_comp (R : Rel α β) : 𝟙 α ∘r R = R := ext fun _ _ => ⟨fun ⟨_, h, hR⟩ => h ▸ hR, fun hR => ⟨_, rfl, hR⟩⟩
 
-theorem comp_id (R : Rel α β) : R ≫ 𝟙 β = R := ext fun _ _ => ⟨fun ⟨_, hR, h⟩ => h ▸ hR, fun hR => ⟨_, hR, rfl⟩⟩
+theorem comp_id (R : Rel α β) : R ∘r 𝟙 β = R := ext fun _ _ => ⟨fun ⟨_, hR, h⟩ => h ▸ hR, fun hR => ⟨_, hR, rfl⟩⟩
 
 /-- `⟨π₁, π₂⟩ = 𝟙`: the product relator at identities. -/
 theorem rpair_fst_snd : rpair (graph Prod.fst) (graph Prod.snd) = 𝟙 (α × β) :=
   ext fun _ _ => ⟨fun ⟨h1, h2⟩ => (Prod.ext h1 h2).symm, fun h => by subst h; exact ⟨rfl, rfl⟩⟩
 
 /-- `[inl, inr] = 𝟙`: the sum relator at identities. -/
-theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ⊔ ((inr : Rel β (α ⊕ β))° ≫ inr) = 𝟙 (α ⊕ β) :=
+theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ∘r inl) ⊔ ((inr : Rel β (α ⊕ β))° ∘r inr) = 𝟙 (α ⊕ β) :=
   ext fun x y => ⟨fun h => h.elim (fun ⟨_, hx, hy⟩ => hx.trans hy.symm) (fun ⟨_, hx, hy⟩ => hx.trans hy.symm),
     fun h => by subst h; cases x with | inl a => exact .inl ⟨a, rfl, rfl⟩ | inr b => exact .inr ⟨b, rfl, rfl⟩⟩
 
 /-! ### The allegory axioms (Freyd §2.1) and the distributive laws (§2.21) in `Rel(Set)` -/
 
-theorem recip_comp (R : Rel α β) (S : Rel β γ) : (R ≫ S)° = S° ≫ R° :=
+theorem recip_comp (R : Rel α β) (S : Rel β γ) : (R ∘r S)° = S° ∘r R° :=
   ext fun _ _ => ⟨fun ⟨b, h, h'⟩ => ⟨b, h', h⟩, fun ⟨b, h, h'⟩ => ⟨b, h', h⟩⟩
 
 theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° := ext fun _ _ => Iff.rfl
 
 /-- The modular law: `R S ∩ T ⊑ (R ∩ T S°) S`. -/
-theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ⊓ T ≤ (R ⊓ (T ≫ S°)) ≫ S :=
+theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ∘r S) ⊓ T ≤ (R ⊓ (T ∘r S°)) ∘r S :=
   fun _ c ⟨⟨b, hR, hS⟩, hT⟩ => ⟨b, ⟨hR, c, hT, hS⟩, hS⟩
 
 end Rel

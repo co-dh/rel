@@ -19,7 +19,7 @@ entire. `TO` need not be total arithmetic: the program's `oplus` is `(𝟙÷∋)
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 variable {E V : Obj}
 
@@ -50,7 +50,7 @@ theorem foldrDen_entire (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TO : _root_.Rel
 theorem scan_step_iff (TO : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
     (W : _root_.Rel (Obj.El (.prod E (.prod V (.arr V)))) (Obj.El V)) (hW : ∀ x u s c, W (x, (u, s)) c ↔ TO (x, u) c)
     (x : E.El) (u : V.El) (s : List V.El) (g : V.El) (L : List V.El) :
-    rpair W (lamDen (W ∪ (graph Prod.snd ≫ graph Prod.snd) ≫ memDen)) (x, (u, s)) (g, L) ↔
+    rpair W (lamDen (W ∪ (graph Prod.snd ∘r graph Prod.snd) ∘r memDen)) (x, (u, s)) (g, L) ↔
       TO (x, u) g ∧ L.Pairwise V.lt ∧ ∀ c, c ∈ L ↔ TO (x, u) c ∨ c ∈ s := by
   simp [Core.Rel.rpair, lamDen_iff, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.graph, memDen, hW]
 
@@ -63,11 +63,11 @@ theorem scan_fold_iff (Te : _root_.Rel (Obj.El V) (Obj.El V)) (Zs : _root_.Rel (
     (hTO : ∀ p w w', TO p w → TO p w' → w = w') (hW : ∀ x u s c, W (x, (u, s)) c ↔ TO (x, u) c) :
     ∀ (xs : List E.El) (p : V.El × List V.El),
       foldrDen Zs
-          (rpair W (lamDen (W ∪ (graph Prod.snd ≫ graph Prod.snd) ≫ memDen))) xs p ↔
-        foldrDen Te TO xs p.1 ∧ lamDen (A := .arr E) (B := V) (splitDen false E.El ≫ foldrDen Te TO) xs p.2
+          (rpair W (lamDen (W ∪ (graph Prod.snd ∘r graph Prod.snd) ∘r memDen))) xs p ↔
+        foldrDen Te TO xs p.1 ∧ lamDen (A := .arr E) (B := V) (splitDen false E.El ∘r foldrDen Te TO) xs p.2
   | [], (g, L) => by
     -- the one suffix of `[]` is `[]`, so the values on suffixes are the range of `e`
-    have hm0 : ∀ c, (splitDen false E.El ≫ foldrDen Te TO) [] c ↔ ∃ a, Te a c := fun c => by
+    have hm0 : ∀ c, (splitDen false E.El ∘r foldrDen Te TO) [] c ↔ ∃ a, Te a c := fun c => by
       rw [Core.Rel.comp_apply]
       constructor
       · rintro ⟨t, ht, hc⟩
@@ -146,8 +146,8 @@ theorem toScan_den (Te : _root_.Rel (Obj.El V) (Obj.El V)) (Zs : _root_.Rel (Obj
     (hz : ∀ g L, (∃ a, Zs a (g, L)) ↔ (∃ a, Te a g) ∧ L = [g]) (hTe : ∀ a a' v v', Te a v → Te a' v' → v = v')
     (hTO : ∀ p w w', TO p w → TO p w' → w = w') (hGd : ∀ a b, Gd a b → a = b)
     (hG : ∀ xs, Gd xs xs → ∃ g, foldrDen Te TO xs g) (hW : ∀ x u s c, W (x, (u, s)) c ↔ TO (x, u) c) :
-    Gd ≫ (lamDen (A := .arr E) (B := V) (splitDen false E.El ≫ foldrDen Te TO) ≫ estDen TQ) =
-      Gd ≫ ((foldrDen Zs (rpair W (lamDen (W ∪ (graph Prod.snd ≫ graph Prod.snd) ≫ memDen))) ≫ graph Prod.snd) ≫
+    Gd ∘r (lamDen (A := .arr E) (B := V) (splitDen false E.El ∘r foldrDen Te TO) ∘r estDen TQ) =
+      Gd ∘r ((foldrDen Zs (rpair W (lamDen (W ∪ (graph Prod.snd ∘r graph Prod.snd) ∘r memDen))) ∘r graph Prod.snd) ∘r
         estDen TQ) := by
   funext xs c
   refine propext ⟨fun ⟨ys, hy, L, hL, he⟩ => ?_, fun ⟨ys, hy, l, ⟨p, hF, hl⟩, he⟩ => ?_⟩
@@ -162,7 +162,7 @@ theorem toScan_den (Te : _root_.Rel (Obj.El V) (Obj.El V)) (Zs : _root_.Rel (Obj
     set are each `R`-above the other. -/
 theorem lamEst_simple {A : Obj} (TQ : _root_.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (X : _root_.Rel (Obj.El A) (Obj.El V))
     (U : V.El → Prop) (has : ∀ b c, U b → U c → qtDen TQ b c → qtDen TQ c b → b = c) (hX : ∀ a c, X a c → U c) :
-    ∀ a w w', (lamDen X ≫ estDen TQ) a w → (lamDen X ≫ estDen TQ) a w' → w = w' := by
+    ∀ a w w', (lamDen X ∘r estDen TQ) a w → (lamDen X ∘r estDen TQ) a w' → w = w' := by
   rintro a w w' ⟨ys, h1, h2⟩ ⟨ys', h1', h2'⟩
   obtain rfl := lamDen_unique X h1 h1'
   obtain ⟨hw, hn⟩ := (estDen_lam TQ h1 w).1 h2
@@ -175,7 +175,7 @@ theorem lamEst_simple {A : Obj} (TQ : _root_.Rel (Obj.El (.prod V V)) (Obj.El (.
 theorem lamEst_entire {A : Obj} (TQ : _root_.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (X : _root_.Rel (Obj.El A) (Obj.El V))
     (U : V.El → Prop) (ht : ∀ b c, U b → U c → qtDen TQ b c ∨ qtDen TQ c b)
     (htr : ∀ b c d, U b → U c → U d → qtDen TQ b c → qtDen TQ c d → qtDen TQ b d) (hX : ∀ a c, X a c → U c)
-    (hS : ∀ a, ∃ ys, lamDen X a ys) (hne : ∀ a, ∃ c, X a c) : ∀ a, ∃ w, (lamDen X ≫ estDen TQ) a w := by
+    (hS : ∀ a, ∃ ys, lamDen X a ys) (hne : ∀ a, ∃ c, X a c) : ∀ a, ∃ w, (lamDen X ∘r estDen TQ) a w := by
   intro a
   obtain ⟨ys, hy⟩ := hS a
   obtain ⟨-, hm⟩ := (lamDen_iff _ _ _).1 hy
@@ -195,9 +195,9 @@ theorem lamSuffix_total {B : Obj} (hB : B.flat = true) (xs : List B.El) :
 
 /-- `Λ(S) E(F)` is `Λ(S F)` where every `S a` is an array: `E(F) = Λ(∋ F)` reads its argument only by membership. -/
 theorem lamDen_comp_lam_mem {A B C : Obj} (S : _root_.Rel (Obj.El A) (Obj.El B)) (F : _root_.Rel (Obj.El B) (Obj.El C))
-    (hS : ∀ a, ∃ ys, lamDen S a ys) : lamDen S ≫ lamDen (memDen ≫ F) = lamDen (S ≫ F) := by
+    (hS : ∀ a, ∃ ys, lamDen S a ys) : lamDen S ∘r lamDen (memDen ∘r F) = lamDen (S ∘r F) := by
   funext a zs
-  simp only [Core.Rel.comp, Relation.Comp, lamDen_iff]
+  simp only [Relation.Comp, lamDen_iff]
   refine propext ⟨fun ⟨ys, ⟨_, hy⟩, hp, hz⟩ => ⟨hp, fun w => (hz w).trans ?_⟩, fun ⟨hp, hz⟩ => ?_⟩
   · exact exists_congr fun y => and_congr_left fun _ => hy y
   · obtain ⟨ys, hys⟩ := hS a
@@ -231,7 +231,7 @@ theorem Tm.toScan_den {N : Obj} (hN : N.flat = true := by decide) {G : Tm (.arr 
       exact ⟨(a, [a]), (Tm.ran_den' ρ _ _ _).2 ⟨rfl, m, a, hy, rfl, (lamDen_id_iff a [a]).2 rfl⟩⟩
   have hW : ∀ (x u : N.El) (s : N.arr.El) c, (Tm.comp (A := .prod N (.prod N N.arr)) (B := .prod N N)
       (.pair (.comp .outl .id) (.comp .outr .outl)) OP).den ρ (x, (u, s)) c ↔ OP.den ρ (x, u) c := fun x u s c => by
-    simp [Tm.den, Core.Rel.comp, Relation.Comp, rpair, Core.Rel.graph, Core.Rel.id]
+    simp [Tm.den, Relation.Comp, rpair, Core.Rel.graph, Core.Rel.id]
   have key := Rel.Lang.toScan_den (E := N) (V := N) ((Tm.ran z).den ρ) ((Tm.ran (Tm.comp z (.pair .id (.lam .id)))).den ρ)
     (OP.den ρ) ((Tm.comp (.pair (.comp .outl .id) (.comp .outr .outl)) OP).den ρ)
     ((Tm.dom (.meet .outr (.comp .outl R))).den ρ) (G.den ρ) hZ

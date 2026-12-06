@@ -24,12 +24,12 @@ theorem Tm.allDef_fail_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (b b
 /-- `all(f, P) = (𝟙 ∩ f° f) ∩ ∀_f(P)` for a coreflexive `P`: the `b` with some preimage, all of whose preimages lie
     in `P` (`𝟙 ∩ f° f` is `ran f`). -/
 theorem Tm.allDef_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (hP : ∀ x y, P.den ρ x y → x = y) :
-    (Tm.allDef f P).den ρ = (Core.Rel.id _ ∩ (f.den ρ)° ≫ f.den ρ) ∩ every (f.den ρ) (P.den ρ) := by
+    (Tm.allDef f P).den ρ = (Core.Rel.id _ ∩ (f.den ρ)° ∘r f.den ρ) ∩ every (f.den ρ) (P.den ρ) := by
   funext b b'; apply propext
   have h : (Tm.allDef f P).den ρ b b' ↔ (Tm.ran f).den ρ b b' ∧ ¬(Tm.ran (.comp (.diff (.dom f) P) f)).den ρ b b' :=
     Iff.rfl
   rw [h, Tm.allDef_fail_den, Tm.ran_den']
-  simp only [every, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.ldiv_apply, Core.Rel.id]
+  simp only [every, Core.Rel.recip, Function.flip_def, Core.Rel.ldiv_apply, Core.Rel.id]
   constructor
   · rintro ⟨⟨rfl, a, ha⟩, hn⟩
     refine ⟨⟨rfl, a, ha, ha⟩, rfl, fun x hx => ⟨x, ?_, hx⟩⟩
@@ -49,9 +49,8 @@ theorem Tm.allDef_ldiv_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (U :
   have h : (Tm.allDef f P).den ρ b b' ↔ (Tm.ran f).den ρ b b' ∧ ¬(Tm.ran (.comp (.diff (.dom f) P) f)).den ρ b b' :=
     Iff.rfl
   have h2 : (Tm.meet (Tm.ran f) (Tm.ldiv f (Tm.comp P f) U U)).den ρ b b' ↔
-      (Tm.ran f).den ρ b b' ∧ ldivDen (f.den ρ) (P.den ρ ≫ f.den ρ) (U.den ρ) (U.den ρ) b b' := Iff.rfl
+      (Tm.ran f).den ρ b b' ∧ ldivDen (f.den ρ) (P.den ρ ∘r f.den ρ) (U.den ρ) (U.den ρ) b b' := Iff.rfl
   rw [h, h2, Tm.allDef_fail_den, Tm.ran_den', ldivDen_iff]
-  simp only [Core.Rel.comp]
   constructor
   · rintro ⟨⟨rfl, a, ha⟩, hall, -⟩
     refine ⟨⟨rfl, a, ha⟩, ?_⟩
@@ -105,7 +104,7 @@ theorem Tm.anyDef_pullDef (ρ : Val) {A B : Obj} (c : Tm A B) (Q : Tm B B)
     (Tm.anyDef c (Tm.pullDef c Q)).den ρ = (Tm.meet (Tm.ran c) Q).den ρ := by
   have hpull : ∀ x y, (Tm.pullDef c Q).den ρ x y → x = y := fun x y h => by
     rw [Tm.pullDef_den ρ c Q hQ] at h; exact h.1
-  have hs : (c.den ρ)° ≫ c.den ρ ≤ 𝟙 B.El := fun b b' ⟨a, h1, h2⟩ => hc a b b' h1 h2
+  have hs : (c.den ρ)° ∘r c.den ρ ≤ 𝟙 B.El := fun b b' ⟨a, h1, h2⟩ => hc a b b' h1 h2
   have h := Core.Rel.any_inter_pull (P := 𝟙 A.El) (Q := Q.den ρ) hs (_root_.le_refl _)
   have e : 𝟙 A.El ∩ Core.Rel.pull (c.den ρ) (Q.den ρ) = Core.Rel.pull (c.den ρ) (Q.den ρ) :=
     Core.Rel.ext fun _ _ => ⟨fun h => h.2, fun h => ⟨h.1, h⟩⟩

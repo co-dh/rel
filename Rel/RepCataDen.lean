@@ -14,12 +14,12 @@ open scoped Rel.Core.Rel
 
 /-- The fold `⦇H⦈ = μY. α° F(Y) H` over `fix F`, read as `Tm.cataUP_den` reads the program's `hylo` (`PF.cataUP_core`). -/
 def foldRel {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) : _root_.Rel (Obj.fix F).El B.El :=
-  Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (Core.Rel.comp (Core.Rel.graph F.toEl) H))
+  Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (Relation.Comp (Core.Rel.graph F.toEl) H))
 
 /-- The pointwise form of the step relation of `foldRel`. -/
 theorem foldRel_iff {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) :
     foldRel H = Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => H (F.toEl y) b)) := by
-  have : Core.Rel.comp (Core.Rel.graph F.toEl) H = fun y b => H (F.toEl y) b :=
+  have : Relation.Comp (Core.Rel.graph F.toEl) H = fun y b => H (F.toEl y) b :=
     Core.Rel.ext fun y b => by
       constructor
       · rintro ⟨_, h, hH⟩; exact h ▸ hH
@@ -111,8 +111,8 @@ def LevelTrees {F : PF Obj true} {m : USize} (S : PF.Cols false F m) (L : Levels
 /-- The fold on the trees of the nodes `s ≤ k < N`, keyed by `keyN k`. -/
 def foldFrom {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) (T : Nat → (Obj.fix F).El) (N s : Nat) :
     _root_.Rel (Obj.atom .i64).El B.El :=
-  Core.Rel.comp (Core.Rel.recip (Core.Rel.graph keyN)) (Core.Rel.comp (Core.Rel.corefl (Nat.le s))
-    (Core.Rel.comp (Core.Rel.corefl (GT.gt N)) (Core.Rel.comp (Core.Rel.graph T) (foldRel H))))
+  Relation.Comp (Core.Rel.recip (Core.Rel.graph keyN)) (Relation.Comp (Core.Rel.corefl (Nat.le s))
+    (Relation.Comp (Core.Rel.corefl (GT.gt N)) (Relation.Comp (Core.Rel.graph T) (foldRel H))))
 
 /-- The pointwise form of `foldFrom`. -/
 theorem foldFrom_iff {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) (T : Nat → (Obj.fix F).El)

@@ -10,7 +10,7 @@ import Rel.Lang.Laws.Power
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 variable {E V : Obj}
 
@@ -23,10 +23,10 @@ theorem greedyLe_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Re
       ∃ c', TS (x, u) c' ∧ (c' = c ∨ qtDen TQ c' c))
     (hF : ∀ xs, ∃ ys, lamDen (foldrDen Te TS) xs ys)
     (hZ : ∀ w, (∃ a, Te' a w) → Extr (qtDen TQ) (fun v => ∃ a, Te a v) w) :
-    foldrDen Te' (lamDen TS ≫ estDen TQ) ≤ lamDen (foldrDen Te TS) ≫ estDen TQ := by
-  have keyS : ∀ p c, (lamDen TS ≫ estDen TQ) p c → Extr (qtDen TQ) (TS p) c := fun p c ⟨ys, h1, h2⟩ =>
+    foldrDen Te' (lamDen TS ∘r estDen TQ) ≤ lamDen (foldrDen Te TS) ∘r estDen TQ := by
+  have keyS : ∀ p c, (lamDen TS ∘r estDen TQ) p c → Extr (qtDen TQ) (TS p) c := fun p c ⟨ys, h1, h2⟩ =>
     (estDen_lam TQ h1 c).1 h2
-  have main : ∀ xs w, foldrDen Te' (lamDen TS ≫ estDen TQ) xs w → Extr (qtDen TQ) (foldrDen Te TS xs) w := by
+  have main : ∀ xs w, foldrDen Te' (lamDen TS ∘r estDen TQ) xs w → Extr (qtDen TQ) (foldrDen Te TS xs) w := by
     intro xs
     induction xs with
     | nil => intro w h; simpa only [Extr, foldrDen_empty Te TS] using hZ w ((foldrDen_empty ..).1 h)
@@ -81,12 +81,12 @@ theorem Tm.greedy_den {e : Tm .one V} {S : Tm (.prod E V) V} {Q : Tm V V} (ρ : 
   · exact (htr b d ⟨c, h1.symm, h2.symm⟩).symm
   · obtain ⟨c', h3, h4⟩ := hmono (x, u) c ⟨(x, u'), ⟨rfl, u, rfl, h1.symm⟩, h2⟩
     exact ⟨c', h3, h4.symm⟩
-  · have hE : ∀ x w, (lamDen (e.den ρ) ≫ estDen TQ) x w → Extr (qtDen TQ) (e.den ρ x) w := fun x w ⟨ys, h1, h2⟩ =>
+  · have hE : ∀ x w, (lamDen (e.den ρ) ∘r estDen TQ) x w → Extr (qtDen TQ) (e.den ρ x) w := fun x w ⟨ys, h1, h2⟩ =>
       (estDen_lam TQ h1 w).1 h2
     have hZe : ∀ b : Obj.one.El, (fun v => ∃ a, a = v ∧ ∃ b', den ρ e b' a ∧ den ρ e b' v) = den ρ e b := fun b =>
       funext fun v => propext ⟨fun ⟨_, rfl, b', h, _⟩ => (show b' = b from rfl) ▸ h,
         fun h => ⟨v, rfl, b, h, h⟩⟩
-    generalize (lamDen (e.den ρ) ≫ estDen TQ) = M at hE ⊢
+    generalize (lamDen (e.den ρ) ∘r estDen TQ) = M at hE ⊢
     simp only [Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.id, Core.Rel.recip, Function.flip_def]
     rintro ⟨a, rfl, b, hb, -⟩
     rw [hZe b]
@@ -118,8 +118,8 @@ theorem distributesOfPres_core {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (
     (hJ : ∀ b c, J b c ↔ qtDen TQ c b ∨ b = c)
     (hsim : ∀ ys c c', f ys c → f ys c' → c = c')
     (hpres : ∀ ys ys' c, mapDen J ys' ys → f ys c → ∃ c', f ys' c' ∧ J c' c)
-    (hF : ∀ zs, ∃ L, lamDen (mapDen memDen ≫ f) zs L) :
-    mapDen (estDen TQ) ≫ f ≤ lamDen (mapDen memDen ≫ f) ≫ estDen TQ := by
+    (hF : ∀ zs, ∃ L, lamDen (mapDen memDen ∘r f) zs L) :
+    mapDen (estDen TQ) ∘r f ≤ lamDen (mapDen memDen ∘r f) ∘r estDen TQ := by
   refine fun zs w ⟨ys, hm, hf⟩ => ?_
   obtain ⟨L, hL⟩ := hF zs
   refine ⟨L, hL, (estDen_lam TQ hL w).2 ?_⟩

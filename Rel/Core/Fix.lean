@@ -46,7 +46,7 @@ theorem nu_mono (h : ∀ X, φ X ≤ ψ X) : nu φ ≤ nu ψ :=
 /-- `starLinear` (the prelude's `star(R) ≜ μX : 𝟙 ∪ R X`): `μX : S ∪ R X = star(R) S`, so a linear recursion runs
     as the row `star` (`Tab.star`, semi-naive) on `S`. -/
 theorem starLinear (R : Rel α α) (S : Rel α β) :
-    mu (fun X => S ⊔ R ≫ X) = mu (fun X => 𝟙 α ⊔ R ≫ X) ≫ S := by
+    mu (fun X => S ⊔ R ∘r X) = mu (fun X => 𝟙 α ⊔ R ∘r X) ∘r S := by
   apply _root_.le_antisymm
   · -- `star(R) S` is a prefixed point of `S ∪ R X`
     refine mu_le (fun a c h => ?_)
@@ -56,7 +56,7 @@ theorem starLinear (R : Rel α α) (S : Rel α β) :
   · -- `star(R)` is below the pairs `(a,b)` with `S b c ⟹ M a c`, `M` the left side: a prefixed point of `𝟙 ∪ R X`
     refine fun a c h => ?_
     obtain ⟨b, hs, hS⟩ := h
-    refine hs (fun a b => ∀ c, S b c → mu (fun X => S ⊔ R ≫ X) a c) (fun a b h c hc Z hZ => ?_) c hS
+    refine hs (fun a b => ∀ c, S b c → mu (fun X => S ⊔ R ∘r X) a c) (fun a b h c hc Z hZ => ?_) c hS
     rcases h with rfl | ⟨d, hR, hd⟩
     · exact hZ a c (Or.inl hc)
     · exact hZ a c (Or.inr ⟨d, hR, hd c hc Z hZ⟩)
@@ -81,7 +81,7 @@ theorem union_keyOf {ι : Type} (F G : ι → Rel α β) : keyOf F ⊔ keyOf G =
     fun ⟨e, h⟩ => h.elim (fun f => Or.inl ⟨e, f⟩) fun g => Or.inr ⟨e, g⟩⟩
 
 theorem comp_keyOf {γ ι : Type} (F : ι → Rel α β) (G : ι → Rel β γ) :
-    keyOf F ≫ keyOf G = keyOf fun i => F i ≫ G i :=
+    keyOf F ∘r keyOf G = keyOf fun i => F i ∘r G i :=
   ext fun x _ => ⟨fun ⟨y, ⟨e1, f⟩, e2, g⟩ => ⟨e2.trans e1, y.2, f, e1 ▸ g⟩,
     fun ⟨e, b, f, g⟩ => ⟨(x.1, b), ⟨rfl, f⟩, e, g⟩⟩
 
@@ -106,8 +106,8 @@ theorem mu_keyOf {ι : Type} {Φ : Rel (ι × α) (ι × β) → Rel (ι × α) 
 /-- `star` commutes with keying: `star(⟨π₁,Fᴵ⟩) = ⟨π₁,(fun i => star(F i))ᴵ⟩`, since `𝟙`, `∪` and `≫` do
     (`id_keyOf`, `union_keyOf`, `comp_keyOf`) and so `μ` of their composition does (`mu_keyOf`). -/
 theorem star_keyOf {ι : Type} (F : ι → Rel α α) :
-    mu (fun X => 𝟙 _ ⊔ keyOf F ≫ X) = keyOf fun i => mu fun X => 𝟙 α ⊔ F i ≫ X := by
-  have hm : ∀ {γ : Type} (R : Rel γ γ), Monotone fun X => 𝟙 γ ⊔ R ≫ X := fun R X Y hXY =>
+    mu (fun X => 𝟙 _ ⊔ keyOf F ∘r X) = keyOf fun i => mu fun X => 𝟙 α ⊔ F i ∘r X := by
+  have hm : ∀ {γ : Type} (R : Rel γ γ), Monotone fun X => 𝟙 γ ⊔ R ∘r X := fun R X Y hXY =>
     fun a b hab => by
       rcases hab with h | ⟨c, hR, hX⟩
       · exact Or.inl h

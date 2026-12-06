@@ -12,7 +12,7 @@ premise `dom(Λ(R)) = 𝟙`, as in `absorption`. `Rel/Programs/Aop/S2_40.lean` s
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `Λ(R)` is simple (the simple half of `Λ_is_map'`): one set per point. -/
 theorem Tm.lam_simple_den {A B : Obj} {R : Tm A B} (ρ : Val) :

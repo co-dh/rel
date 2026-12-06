@@ -16,7 +16,7 @@ open scoped Rel.Core.Rel
 
 theorem estMap_den {A B : Obj} (f : _root_.Rel (Obj.El A) (Obj.El B))
     (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
-    (hsimple : f° ≫ f ≤ 𝟙 _) : lamDen (𝟙 _) ≫ EDen f ≫ estDen TQ = f := by
+    (hsimple : f° ∘r f ≤ 𝟙 _) : lamDen (𝟙 _) ∘r EDen f ∘r estDen TQ = f := by
   have hs : ∀ a b b', f a b → f a b' → b = b' := fun a b b' h h' => hsimple b b' ⟨a, h, h'⟩
   funext a c
   refine propext ⟨fun ⟨xs, hx, ys, hy, he⟩ => ?_, fun h => ?_⟩

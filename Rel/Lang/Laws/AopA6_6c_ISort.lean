@@ -9,7 +9,7 @@ with `O`. Stated for any `O` (stronger than freyd's `ordered R`), under `nil ≤
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The prelude's `perm` call node: its body is `permConv_den`'s forward term. -/
 abbrev Tm.permCall (B : Obj) (n : Lean.Name) (cv : Option Lean.Name) (os0 : List Obj) (k : Nat) (c : Lean.Name)
@@ -22,7 +22,7 @@ theorem Tm.insertionSort_den {B : Obj} {ins : Tm (.prod (.arr B) B) (.arr B)} {O
     (h1 : (Tm.closedNil B).den ρ ≤ (Tm.comp (.uni (Gen.oneV false 1).1) (Tm.comp .nil O)).den ρ)
     (h2 : (Tm.comp (Tm.pair (Tm.comp .outl O) (Tm.comp .outr .id)) ins).den ρ ≤ ((Tm.permStep B).comp O).den ρ) :
     (Tm.fold (Tm.ran (Tm.closedNil B)) ins).den ρ ≤ ((Tm.permCall B n cv os0 k c os).comp O).den ρ := by
-  change foldDen _ _ ≤ (Tm.permCall B n cv os0 k c os).den ρ ≫ O.den ρ
+  change foldDen _ _ ≤ (Tm.permCall B n cv os0 k c os).den ρ ∘r O.den ρ
   rw [show (Tm.permCall B n cv os0 k c os).den ρ = permDen from Tm.permCall_den (k := k) (c := c) (os := os) ρ]
   rw [← Tm.permFold_den ρ]
   refine foldDen_le_comp ?_ ?_

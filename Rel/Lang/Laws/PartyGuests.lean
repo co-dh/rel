@@ -9,7 +9,7 @@ a best party. The proof builds, by induction on `c`, a fold pair of each employe
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 section Guests
 variable {B : _root_.Rel Int64 Int64} {r : _root_.Rel (Obj.El .long) (Obj.El .long)} {uN : Int64 → Prop}
@@ -138,7 +138,7 @@ section Greedy
 
 /-- `R(r)° = cost(r) ≥ cost(r)°` at the costs of `N`. -/
 def QC (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : _root_.Rel (List Int64) (List Int64) :=
-  Cost r uN ≫ (GE.ge : _root_.Rel Int64 Int64) ≫ (Cost r uN)°
+  Cost r uN ∘r (GE.ge : _root_.Rel Int64 Int64) ∘r (Cost r uN)°
 
 /-- `est(R(r)°) = ∋° ∩ (∋° ⧹ (R(r)° ∪ 𝟙)°)`: a member of the list no other member outweighs. -/
 def estR (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : _root_.Rel (List (List Int64)) (List Int64) :=
@@ -147,7 +147,7 @@ def estR (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : 
 /-- `Λ(choose) est(R(r)°)`: the better part of a fold pair. -/
 def PK (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) :
     _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)) :=
-  lamDen CH ≫ estR r uN
+  lamDen CH ∘r estR r uN
 
 /-- `⟨include, exclude₁(r)⟩`: exclude keeps the better part of each child's pair. -/
 abbrev SG (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) := SX (PK r uN)
@@ -369,18 +369,18 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
   rw [Tm.den_comp_eq, Tm.dom_lam_toSet, ← Tm.den_comp_eq] at h2
   have hN := hnn N rfl
   have hPC : ∀ k w, k ≠ 0 → (Tm.partyT k w).den ρ =
-      Core.Rel.comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH := fun k w hk => by
-    show Core.Rel.comp _ _ = _; rw [Tm.forestHylo_den w _ SF ρ hk (fun _ => by rw [Tm.partyX_den, Tm.chooseT_den])]; rfl
+      Relation.Comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH := fun k w hk => by
+    show Relation.Comp _ _ = _; rw [Tm.forestHylo_den w _ SF ρ hk (fun _ => by rw [Tm.partyX_den, Tm.chooseT_den])]; rfl
   have hT : ∀ k w, k ≠ 0 → 1 ≠ k → (Tm.cT N k w).den ρ =
       Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) (ST (ρ 1 .long .long) (InU N))) := fun k w hk hk1 =>
     Tm.forestHylo_den w _ _ ρ hk (fun X => by rw [Tm.tallyT_den N hN _, Val.bind_ne hk1])
   have hcost : (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)).den ρ = Cost (ρ 1 .long .long) (InU N) :=
     Tm.costU_den N hN ρ _
-  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ≫ (R.den ρ)° :=
+  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ∘r (R.den ρ)° :=
     fun R => Prim.den_domRow _
   have hr : ∀ e y y', ρ 1 .long .long e y → ρ 1 .long .long e y' → y = y' := fun e y y' h h' =>
     ((uniComp_den N ρ _ y y').1 (h1 y y'
-      (show Core.Rel.comp ((ρ 1 .long .long)°) (ρ 1 .long .long) y y' from ⟨e, h, h'⟩))).2
+      (show Relation.Comp ((ρ 1 .long .long)°) (ρ 1 .long .long) y y' from ⟨e, h, h'⟩))).2
   have hK : ∀ e ks ks', lamDen ((ρ 0 .long .long)°) e ks → lamDen ((ρ 0 .long .long)°) e ks' → ks = ks' :=
     fun _ _ _ h h' => lamDen_unique _ h h'
   have hKE : ∀ e ks, InU U e → lamDen ((ρ 0 .long .long)°) e ks → ∀ k ∈ ks, InU U k := fun e ks _ hk k hk' => by
@@ -476,7 +476,7 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     obtain ⟨w, hw, -⟩ := hp
     exact ⟨w, hw⟩
   obtain ⟨p0, hp0⟩ := hp0
-  have hL : ∃ Lp, lamDen (Core.Rel.comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH) a Lp := by
+  have hL : ∃ Lp, lamDen (Relation.Comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH) a Lp := by
     have h := (uniComp_den U ρ Tm.id a a).2 ⟨he, show (Tm.id : Tm .long .long).den ρ a a from rfl⟩
     rw [← h2] at h
     obtain ⟨-, h⟩ := (uniComp_den U ρ _ a a).1 h
@@ -502,7 +502,7 @@ theorem Tm.pickT_den {n : USize} (N : Vals .long n) (hnn : ∀ i, 0 ≤ (N.row i
     (Tm.pickT N).den ρ = PK (ρ 1 .long .long) (InU N) := by
   have he : (Tm.est (pairTest (Tm.costQ N (Tm.var 1)))).den ρ = estR (ρ 1 .long .long) (InU N) := by
     funext L c; apply propext; rw [Tm.estCost_den N hnn, estR_iff]; rfl
-  show Core.Rel.comp _ _ = _; rw [he]; rfl
+  show Relation.Comp _ _ = _; rw [he]; rfl
 
 /-- **`gfold(B, r) Λ(choose)est(R(r)°) ≤ best(B, r)`** (law 43, `gfoldBest` of `Party.lean`): the better part of the
     greedy pair is a best party. Premises as `Tm.cMax_den`; the hylo indices `k*` are the elaborator's. -/
@@ -528,18 +528,18 @@ theorem Tm.gfoldBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
   rw [Tm.den_comp_eq, Tm.dom_lam_toSet, ← Tm.den_comp_eq] at h2
   have hN := hnn N rfl
   have hPC : ∀ k w, k ≠ 0 → (Tm.partyT k w).den ρ =
-      Core.Rel.comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH := fun k w hk => by
-    show Core.Rel.comp _ _ = _; rw [Tm.forestHylo_den w _ SF ρ hk (fun _ => by rw [Tm.partyX_den, Tm.chooseT_den])]; rfl
+      Relation.Comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH := fun k w hk => by
+    show Relation.Comp _ _ = _; rw [Tm.forestHylo_den w _ SF ρ hk (fun _ => by rw [Tm.partyX_den, Tm.chooseT_den])]; rfl
   have hG : (Tm.forestHylo kg wg (Tm.partyX (Tm.pickT N))).den ρ =
       Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) (SG (ρ 1 .long .long) (InU N))) :=
     Tm.forestHylo_den wg _ _ ρ hkg (fun X => by rw [Tm.partyX_den, Tm.pickT_den N hN, Val.bind_ne hkg1])
   have hcost : (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)).den ρ = Cost (ρ 1 .long .long) (InU N) :=
     Tm.costU_den N hN ρ _
-  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ≫ (R.den ρ)° :=
+  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ∘r (R.den ρ)° :=
     fun R => Prim.den_domRow _
   have hr : ∀ e y y', ρ 1 .long .long e y → ρ 1 .long .long e y' → y = y' := fun e y y' h h' =>
     ((uniComp_den N ρ _ y y').1 (h1 y y'
-      (show Core.Rel.comp ((ρ 1 .long .long)°) (ρ 1 .long .long) y y' from ⟨e, h, h'⟩))).2
+      (show Relation.Comp ((ρ 1 .long .long)°) (ρ 1 .long .long) y y' from ⟨e, h, h'⟩))).2
   have hKE : ∀ e ks, InU U e → lamDen ((ρ 0 .long .long)°) e ks → ∀ k ∈ ks, InU U k := fun e ks _ hk k hk' => by
     have h0 : ρ 0 .long .long k e := (((lamDen_iff _ _ _).1 hk).2 k).1 hk'
     exact ((uniComp_den U ρ (Tm.comp Tm.id (Tm.var 0 : Tm .long .long)) k e).1 (h4 k e h0)).1
@@ -559,7 +559,7 @@ theorem Tm.gfoldBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
   rw [hG] at hg
   have hpk : PK (ρ 1 .long .long) (InU N) g c := by rw [← Tm.pickT_den N hN]; exact ⟨d, hd, hc⟩
   refine (uniComp_den U ρ _ a c).2 ⟨ha, ?_⟩
-  have hL : ∃ Lp, lamDen (Core.Rel.comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH) a Lp := by
+  have hL : ∃ Lp, lamDen (Relation.Comp (Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF)) CH) a Lp := by
     have h := (uniComp_den U ρ Tm.id a a).2 ⟨ha, show (Tm.id : Tm .long .long).den ρ a a from rfl⟩
     rw [← h2] at h
     obtain ⟨-, h⟩ := (uniComp_den U ρ _ a a).1 h

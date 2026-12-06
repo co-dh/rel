@@ -81,7 +81,7 @@ namespace Lang
 /-- `dom(T) (𝟙 × ≥) dom(T)` pointwise. -/
 theorem upToDen_iff {K V : Obj} {t : QAtomicType} (T : _root_.Rel (Obj.El (.prod K (.atom t))) (Obj.El V)) (a b : (Obj.prod K (.atom t)).El) :
     upToDen T a b ↔ (∃ c, T a c) ∧ (∃ c, T b c) ∧ a.1 = b.1 ∧ leAt t b.2 a.2 := by
-  simp only [upToDen, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.id, Core.Rel.graph]
+  simp only [upToDen, Core.Rel.recip, Function.flip_def, Core.Rel.id, Core.Rel.graph]
   constructor
   · rintro ⟨a', ⟨rfl, c, hc, -⟩, b', ⟨⟨k, hk1, hk2⟩, s, rfl, s', hs, rfl⟩, rfl, c', -, hc'⟩
     exact ⟨⟨c, hc⟩, ⟨c', hc'⟩, hk1.symm.trans hk2, hs⟩
@@ -226,9 +226,9 @@ theorem fsum_fold {α : Type} [DecidableEq α] {g : Nat → α} {m : Nat}
       (∀ (A : UInt64) r x Xx, fval u x = some Xx → ∀ y, TS ((A, r), x) y ↔
         Op.ftoWord u (faddW A Xx) ≠ 0x8000000000000000 ∧
           y = (faddW A Xx, QAtomicType.ofBits u (Op.ftoWord u (faddW A Xx)))) := by
-    refine ⟨(Core.Rel.graph fun _ => QAtomicType.ofBits u 0) ≫ Core.Rel.rpair (fwideDen u) (𝟙 _),
+    refine ⟨(Core.Rel.graph fun _ => QAtomicType.ofBits u 0) ∘r Core.Rel.rpair (fwideDen u) (𝟙 _),
       Core.Rel.rpair (Core.Rel.graph fun p : Obj.El (.prod (.prod (.atom .f64) (.atom u)) (.atom u)) => p.1.1)
-        (Core.Rel.graph Prod.snd ≫ fwideDen u) ≫ faddDen ≫ Core.Rel.rpair (𝟙 _) (froundDen u),
+        (Core.Rel.graph Prod.snd ∘r fwideDen u) ∘r faddDen ∘r Core.Rel.rpair (𝟙 _) (froundDen u),
       fun _ _ => Iff.rfl, fun y => ⟨?_, ?_⟩, fun A r x Xx hx y => ?_⟩
     · intro h
       obtain ⟨_, hs⟩ := (Lang.foldDen_empty _ _ _).1 h
@@ -554,7 +554,7 @@ theorem sumsDen_rows {K : Obj} {t u : QAtomicType} (hord : Lang.OrdAt t) (C : Ta
       refine ⟨by simp, fun i hi hi' => ?_⟩
       simp only [List.getElem_map]
       exact (hval _ (List.getElem_mem _) _).2 rfl
-  simp only [Lang.sumsDen, Lang.lamDen_iff, Core.Rel.comp, Core.Rel.id, Core.Rel.recip, Function.flip_def]
+  simp only [Lang.sumsDen, Lang.lamDen_iff, Core.Rel.id, Core.Rel.recip, Function.flip_def]
   constructor
   · rintro ⟨a', ⟨rfl, b, hb, -⟩, ys, hl, vs, hmap, hf⟩
     obtain ⟨hys, hmem⟩ := (Lang.lamDen_iff (Lang.upToDen (rep C)) _ _).1 hl

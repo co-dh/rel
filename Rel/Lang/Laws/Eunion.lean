@@ -11,7 +11,7 @@ public import Rel.Lang.Den
 namespace Rel.Lang
 
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 variable {A B : Obj}
 
@@ -135,7 +135,7 @@ theorem images (T : _root_.Rel (Obj.El A) (Obj.El B)) (h : ∀ a, ∃ ys, lamDen
 /-- **`Eunion`**: `E(T) = E((𝟙÷∋)E(T)) E(∋)` — `(𝟙÷∋)E(T)` is `Λ(T)` (`lamDen T`), the premise says every image of `T`
     is a strictly ascending list. -/
 theorem EDen_union (T : _root_.Rel (Obj.El A) (Obj.El B)) (h : ∀ a, ∃ ys, lamDen T a ys) :
-    EDen T = EDen (lamDen T) ≫ EDen memDen := by
+    EDen T = EDen (lamDen T) ∘r EDen memDen := by
   funext xs ws
   refine propext ⟨fun hw => ?_, fun ⟨L, h1, h2⟩ => ?_⟩
   · obtain ⟨hws, hwm⟩ := (EDen_iff T xs ws).1 hw

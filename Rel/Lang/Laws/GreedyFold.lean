@@ -16,7 +16,7 @@ General, on the inputs a tail-closed coreflexive `G` admits: `R` a total order o
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 variable {E V : Obj}
 
@@ -112,15 +112,15 @@ theorem greedyFold_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.
       qtDen TQ u u' → TS (x, u') c → ∃ c', TS (x, u) c' ∧ qtDen TQ c' c)
     (hS : ∀ p, ∃ ys, lamDen TS p ys) (hF : ∀ xs, G xs xs → ∃ ys, lamDen (foldrDen Te TS) xs ys)
     (hZ : ∀ w, (∃ a, Te' a w) ↔ Extr (qtDen TQ) (fun v => ∃ a, Te a v) w) :
-    G ≫ (lamDen (foldrDen Te TS) ≫ estDen TQ) = G ≫ foldrDen Te' (lamDen TS ≫ estDen TQ) := by
-  have key : ∀ xs w, G xs xs → ((lamDen (foldrDen Te TS) ≫ estDen TQ) xs w ↔ Extr (qtDen TQ) (foldrDen Te TS xs) w) :=
+    G ∘r (lamDen (foldrDen Te TS) ∘r estDen TQ) = G ∘r foldrDen Te' (lamDen TS ∘r estDen TQ) := by
+  have key : ∀ xs w, G xs xs → ((lamDen (foldrDen Te TS) ∘r estDen TQ) xs w ↔ Extr (qtDen TQ) (foldrDen Te TS xs) w) :=
     fun xs w hg => ⟨fun ⟨ys, h1, h2⟩ => (estDen_lam TQ h1 w).1 h2, fun h =>
       let ⟨ys, hy⟩ := hF xs hg; ⟨ys, hy, (estDen_lam TQ hy w).2 h⟩⟩
-  have keyS : ∀ p c, (lamDen TS ≫ estDen TQ) p c ↔ Extr (qtDen TQ) (TS p) c := fun p c =>
+  have keyS : ∀ p c, (lamDen TS ∘r estDen TQ) p c ↔ Extr (qtDen TQ) (TS p) c := fun p c =>
     ⟨fun ⟨ys, h1, h2⟩ => (estDen_lam TQ h1 c).1 h2, fun h =>
       let ⟨ys, hy⟩ := hS p; ⟨ys, hy, (estDen_lam TQ hy c).2 h⟩⟩
   have main : ∀ xs, G xs xs → ∀ w,
-      foldrDen Te' (lamDen TS ≫ estDen TQ) xs w ↔ Extr (qtDen TQ) (foldrDen Te TS xs) w := by
+      foldrDen Te' (lamDen TS ∘r estDen TQ) xs w ↔ Extr (qtDen TQ) (foldrDen Te TS xs) w := by
     intro xs
     induction xs with
     | nil =>
@@ -179,7 +179,7 @@ theorem Tm.greedyFold_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} {R 
   generalize (Tm.dom (.meet .outr (.comp .outl R))).den ρ = TQ at hq ⊢
   rw [← hq] at ht htr has hmono
   have heA := Tm.entire_of_dom he
-  have hE : ∀ x w, (lamDen (e.den ρ) ≫ estDen TQ) x w ↔ Extr (qtDen TQ) (e.den ρ x) w := fun x w =>
+  have hE : ∀ x w, (lamDen (e.den ρ) ∘r estDen TQ) x w ↔ Extr (qtDen TQ) (e.den ρ x) w := fun x w =>
     ⟨fun ⟨ys, h1, h2⟩ => (estDen_lam TQ h1 w).1 h2, fun h =>
       let ⟨ys, hy⟩ := heA x; ⟨ys, hy, (estDen_lam TQ hy w).2 h⟩⟩
   have hF' := Tm.entire_of_dom hF
@@ -189,7 +189,7 @@ theorem Tm.greedyFold_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} {R 
       fun h => ⟨v, rfl, b, h, h⟩⟩
   refine Rel.Lang.greedyFold_den _ _ _ TQ U _ hG hGt ht htr has hU hmono (Tm.entire_of_dom hS) (fun xs _ => hF' xs)
     fun w => ?_
-  generalize (lamDen (e.den ρ) ≫ estDen TQ) = M at hE ⊢
+  generalize (lamDen (e.den ρ) ∘r estDen TQ) = M at hE ⊢
   simp only [Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.id, Core.Rel.recip, Function.flip_def, hE]
   constructor
   · rintro ⟨a, rfl, b, hb, -⟩

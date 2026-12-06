@@ -12,7 +12,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 open Classical
 
 /-- The step of `takewhile(P)` on `(x, acc)`: `x :: acc` when `x` is in `dom(P)`, else `[]`. -/
@@ -39,7 +39,7 @@ theorem Prim.den_takewhile {B : Obj} (T : _root_.Rel (Obj.El B) (Obj.El B)) :
 
 theorem Tm.takewhileStep_den (ρ : Val) {B : Obj} (P : Tm B B) (x : B.El) (acc : List B.El) (w : List B.El) :
     (Tm.takewhileStep P).den ρ (x, acc) w ↔ w = if ∃ y, P.den ρ x y then x :: acc else [] := by
-  simp only [Tm.takewhileStep, Tm.den, Tm.dom_den, Prim.den_cons, Tm.nil, Prim.den_nilRow, Core.Rel.comp, Relation.Comp,
+  simp only [Tm.takewhileStep, Tm.den, Tm.dom_den, Prim.den_cons, Tm.nil, Prim.den_nilRow, Relation.Comp,
     Core.Rel.graph, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.recip, Function.flip_def]
   by_cases h : ∃ y, den ρ P x y <;> simp [h, eq_comm]
   · obtain ⟨y, hy⟩ := h
@@ -87,7 +87,7 @@ theorem Tm.takewhileDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   erw [Prim.den_ranRow, Prim.den_domRow, Prim.den_cons, Prim.den_nilRow, Prim.den_nilRow]
   rw [foldrDen_start, foldrDen_start (Te := nilDen)]
   refine exists_congr fun v => and_congr ?_ Iff.rfl
-  simp [nilDen, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+  simp [nilDen, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   exact fun h => ⟨⟨⟨0, by simp⟩⟩, h⟩
 
 end Rel.Lang

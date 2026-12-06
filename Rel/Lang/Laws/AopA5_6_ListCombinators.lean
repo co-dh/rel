@@ -13,7 +13,7 @@ import Rel.Lang.PreludeLoop
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `Λ(R S) = Λ(R) E(S)`, `E(S) = Λ(∋ S)`: the image of the set `Λ(R)` under `S`, when `Λ(R)` has a set at every point
     (`dom(Λ(R)) = 𝟙`). `EDen_comp` is the case `R = ∋ R'`. -/
@@ -31,7 +31,7 @@ theorem Tm.lamNilSingleton_den {A B : Obj} (ρ : Val) :
       simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.id]
       exact ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, [], rfl, rfl⟩⟩)
     (fun a b h => by
-      simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def] at h ⊢
+      simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def] at h ⊢
       obtain ⟨_, rfl, rfl⟩ := h; rfl)
 
 /-- The same after any prefix `P` (the elaborator puts the closed source `uni(1)` in front of a closed `nil`). -/
@@ -70,7 +70,7 @@ theorem Tm.lamOutr_den {B C D : Obj} {R : Tm C D} (ρ : Val) :
       simp only [Tm.dom_den, Tm.den]
       exact ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, a.2, rfl, rfl⟩⟩)
     (fun a b h => by
-      simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id] at h ⊢
+      simp only [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id] at h ⊢
       obtain ⟨_, rfl, rfl⟩ := h; rfl)
 
 /-- `Λ(⟨π₁,π₂ R⟩ π₂) = π₂ Λ(R)`: `⟨π₁,S⟩ π₂ = S`, then `Tm.lamOutr_den`. -/
@@ -223,11 +223,11 @@ theorem Tm.cprTm_iff {A B : Obj} (ρ : Val) (a : A.El) (ys : List B.El) (l : Lis
     (Tm.cprTm A B).den ρ (a, ys) l ↔ l = ys.map fun b => (a, b) := by
   have hT : ∀ s y w, (Tm.cprStep A B).den ρ (s, y) w ↔ w = (s.1, s.2 ++ [(s.1, y)]) := by
     rintro ⟨a, acc⟩ y w
-    simp only [Tm.cprStep, Tm.den, Prim.den_snoc, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
+    simp only [Tm.cprStep, Tm.den, Prim.den_snoc, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
     obtain ⟨w1, w2⟩ := w
     simp [Prod.ext_iff, eq_comm]
   have hl := fun s l c => loopDen_foldl (T := (Tm.cprStep A B).den ρ) (f := fun s y => (s.1, s.2 ++ [(s.1, y)])) hT s l c
-  simp only [Tm.cprTm, Tm.cprStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.comp, Relation.Comp,
+  simp only [Tm.cprTm, Tm.cprStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen, Relation.Comp,
     Core.Rel.rpair, Core.Rel.graph] at hl ⊢
   have hf : ∀ (acc : List (A.prod B).El) (zs : List B.El),
       zs.foldl (fun s y => (s.1, s.2 ++ [(s.1, y)])) (a, acc) = (a, acc ++ zs.map fun b => (a, b)) := by
@@ -258,7 +258,7 @@ theorem Tm.setifyCprList_den {A B : Obj} (ρ : Val) :
       (Tm.lam (Tm.pair Tm.outl (Tm.comp Tm.outr Tm.mem) : Tm (.prod A (.arr B)) (.prod A B))).den ρ p s
   refine (exists_congr fun l => and_congr_left' (Tm.cprTm_iff ρ a ys l)).trans ?_
   simp only [exists_eq_left]
-  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
+  simp only [Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
   have hm : ∀ {C : Obj} (l : List C.El) (b : C.El), memDen l b ↔ b ∈ l := fun _ _ => Iff.rfl
   simp only [hm, List.mem_map]
   constructor
@@ -323,11 +323,11 @@ theorem Tm.cplTm_iff {A B : Obj} (ρ : Val) (xs : List A.El) (b : B.El) (l : Lis
     (Tm.cplTm A B).den ρ (xs, b) l ↔ l = xs.map fun a => (a, b) := by
   have hT : ∀ s y w, (Tm.cplStep A B).den ρ (s, y) w ↔ w = (s.1, s.2 ++ [(y, s.1)]) := by
     rintro ⟨b, acc⟩ y w
-    simp only [Tm.cplStep, Tm.den, Prim.den_snoc, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
+    simp only [Tm.cplStep, Tm.den, Prim.den_snoc, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
     obtain ⟨w1, w2⟩ := w
     simp [Prod.ext_iff, eq_comm]
   have hl := fun s l c => loopDen_foldl (T := (Tm.cplStep A B).den ρ) (f := fun s y => (s.1, s.2 ++ [(y, s.1)])) hT s l c
-  simp only [Tm.cplTm, Tm.cplStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.comp, Relation.Comp,
+  simp only [Tm.cplTm, Tm.cplStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen, Relation.Comp,
     Core.Rel.rpair, Core.Rel.graph] at hl ⊢
   have hf : ∀ (acc : List (A.prod B).El) (zs : List A.El),
       zs.foldl (fun s y => (s.1, s.2 ++ [(y, s.1)])) (b, acc) = (b, acc ++ zs.map fun a => (a, b)) := by
@@ -358,7 +358,7 @@ theorem Tm.setifyCplList_den {A B : Obj} (ρ : Val) :
       (Tm.lam (Tm.pair (Tm.comp Tm.outl Tm.mem) Tm.outr : Tm (.prod (.arr A) B) (.prod A B))).den ρ p s
   refine (exists_congr fun l => and_congr_left' (Tm.cplTm_iff ρ xs b l)).trans ?_
   simp only [exists_eq_left]
-  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
+  simp only [Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
   have hm : ∀ {C : Obj} (l : List C.El) (b : C.El), memDen l b ↔ b ∈ l := fun _ _ => Iff.rfl
   simp only [hm, List.mem_map]
   constructor
@@ -424,7 +424,7 @@ theorem Tm.cppTm_iff {A B : Obj} (ρ : Val) (xs : List A.El) (ys : List B.El) (l
     (Tm.cppTm A B).den ρ (xs, ys) l ↔ l = xs.flatMap fun a => ys.map fun b => (a, b) := by
   have hT : ∀ s y w, (Tm.cppStep A B).den ρ (s, y) w ↔ w = (s.1, s.2 ++ s.1.map fun b => (y, b)) := by
     rintro ⟨ys', acc⟩ a w
-    simp only [Tm.cppStep, Tm.den, Prim.den_cat, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
+    simp only [Tm.cppStep, Tm.den, Prim.den_cat, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
     obtain ⟨w1, w2⟩ := w
     simp [Prod.ext_iff, eq_comm]
     intro h
@@ -432,7 +432,7 @@ theorem Tm.cppTm_iff {A B : Obj} (ρ : Val) (xs : List A.El) (ys : List B.El) (l
     refine ⟨fun ⟨b, hb, h⟩ => (Tm.cprTm_iff ρ _ _ _).1 hb ▸ h, fun h => ⟨_, (Tm.cprTm_iff ρ _ _ _).2 rfl, h⟩⟩
   have hl := fun s l c => loopDen_foldl (T := (Tm.cppStep A B).den ρ)
     (f := fun s y => (s.1, s.2 ++ s.1.map fun b => (y, b))) hT s l c
-  simp only [Tm.cppTm, Tm.cppStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.comp,
+  simp only [Tm.cppTm, Tm.cppStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen,
     Core.Rel.rpair, Core.Rel.graph] at hl ⊢
   have hf : ∀ (acc : List (A.prod B).El) (zs : List A.El),
       zs.foldl (fun s y => (s.1, s.2 ++ s.1.map fun b => (y, b))) (ys, acc) =
@@ -471,7 +471,7 @@ theorem Tm.setifyCppList_den {A B : Obj} {U : Tm (.arr A) (.arr A)} {V : Tm (.ar
         Tm (.prod (.arr A) (.arr B)) (.prod A B))).den ρ p s
   refine (exists_congr fun l => and_congr_left' (Tm.cppTm_iff ρ xs ys l)).trans ?_
   simp only [exists_eq_left]
-  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff, hU, hV]
+  simp only [Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff, hU, hV]
   have hm : ∀ {C : Obj} (l : List C.El) (b : C.El), memDen l b ↔ b ∈ l := fun _ _ => Iff.rfl
   simp only [hm, List.mem_flatMap, List.mem_map]
   constructor
@@ -508,15 +508,15 @@ theorem Tm.subseqCata_den {B : Obj} {t' : Tm (.arr B) (.arr B)}
 
 /-- `Λ(graph f ≫ G) = graph f ≫ Λ(G)`: a map in front of a relation moves out of `Λ`. -/
 theorem lamDen_graph_comp {Y Y' C : Obj} (f : Y'.El → Y.El) (G : _root_.Rel Y.El C.El) :
-    lamDen (Core.Rel.graph f ≫ G) = Core.Rel.graph f ≫ lamDen G :=
+    lamDen (Core.Rel.graph f ∘r G) = Core.Rel.graph f ∘r lamDen G :=
   Core.Rel.ext fun y l => by
-    simp only [lamDen_iff, Core.Rel.comp, Relation.Comp, Core.Rel.graph, exists_eq_left]
+    simp only [lamDen_iff, Relation.Comp, Core.Rel.graph, exists_eq_left]
 
 /-- The set form of a `setify` law `K Λ(∋) = P Λ(G)` (`K`, `P` read lists): when `P' graph f = P` and
     `G' = graph f G` (`f` reads a set as its `elems`), `K Λ(∋) elems° = P' Λ(G') elems°`. -/
 theorem Tm.setLam_transfer {X Y Y' C : Obj} {K : Tm X (.arr C)} {P : Tm X Y} {G : Tm Y C} {P' : Tm X Y'}
     {G' : Tm Y' C} (ρ : Val) (f : Y'.El → Y.El) (h : (Tm.comp K (Tm.lam Tm.mem)).den ρ = (Tm.comp P G.lam).den ρ)
-    (hP : P'.den ρ ≫ Core.Rel.graph f = P.den ρ) (hG : G'.den ρ = Core.Rel.graph f ≫ G.den ρ) :
+    (hP : P'.den ρ ∘r Core.Rel.graph f = P.den ρ) (hG : G'.den ρ = Core.Rel.graph f ∘r G.den ρ) :
     (Tm.comp K (Tm.mem (B := C)).setLam).den ρ = (Tm.comp P' G'.setLam).den ρ := by
   simp only [Tm.setLam, Tm.toSet, Tm.den] at h ⊢
   rw [← Core.Rel.comp_assoc, h, hG, lamDen_graph_comp, ← hP]
@@ -529,10 +529,10 @@ theorem Tm.setifyCpr_den {A B : Obj} (ρ : Val) :
         (Tm.pair Tm.outl (Tm.comp Tm.outr (Tm.setMem B))).setLam).den ρ :=
   Tm.setLam_transfer ρ (fun p => (p.1, p.2.1)) (Tm.setifyCprList_den ρ)
     (Core.Rel.ext fun _ y => by
-      simp only [Tm.setLam, Tm.toSet_iff, Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
+      simp only [Tm.setLam, Tm.toSet_iff, Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
       exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun ⟨h1, h2⟩ => ⟨(y.1, B.setOf y.2 ((lamDen_iff _ _ _).1 h2).1), ⟨h1, h2⟩, rfl⟩⟩)
     (Core.Rel.ext fun _ _ => by
-      simp only [Tm.setMem, Tm.den, Prim.den_elemsRow, elemsDen, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph,
+      simp only [Tm.setMem, Tm.den, Prim.den_elemsRow, elemsDen, Relation.Comp, Core.Rel.rpair, Core.Rel.graph,
         exists_eq_left])
 
 /-- **`cpl setify = (setify×𝟙) Λ(∋×𝟙)`** on `P(A)`: `Tm.setifyCplList_den`, read through `elems`. -/
@@ -542,10 +542,10 @@ theorem Tm.setifyCpl_den {A B : Obj} (ρ : Val) :
         (Tm.pair (Tm.comp Tm.outl (Tm.setMem A)) Tm.outr).setLam).den ρ :=
   Tm.setLam_transfer ρ (fun p => (p.1.1, p.2)) (Tm.setifyCplList_den ρ)
     (Core.Rel.ext fun _ y => by
-      simp only [Tm.setLam, Tm.toSet_iff, Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
+      simp only [Tm.setLam, Tm.toSet_iff, Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
       exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun ⟨h1, h2⟩ => ⟨(A.setOf y.1 ((lamDen_iff _ _ _).1 h1).1, y.2), ⟨h1, h2⟩, rfl⟩⟩)
     (Core.Rel.ext fun _ _ => by
-      simp only [Tm.setMem, Tm.den, Prim.den_elemsRow, elemsDen, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph,
+      simp only [Tm.setMem, Tm.den, Prim.den_elemsRow, elemsDen, Relation.Comp, Core.Rel.rpair, Core.Rel.graph,
         exists_eq_left])
 
 /-- **`cpp setify = (setify×setify) Λ(∋×∋)`** on `P(A)`, `P(B)`, with `U`, `V` the two `setify`s and their premises
@@ -561,11 +561,11 @@ theorem Tm.setifyCpp_den {A B : Obj} {U : Tm (.arr A) (.set A)} {V : Tm (.arr B)
       (fun xs => let ⟨s, hs⟩ := Tm.entire_of_dom hdU xs; ⟨s.1, (Tm.toSet_iff ρ _ xs s).1 (hU ▸ hs)⟩)
       (fun ys => let ⟨s, hs⟩ := Tm.entire_of_dom hdV ys; ⟨s.1, (Tm.toSet_iff ρ _ ys s).1 (hV ▸ hs)⟩))
     (Core.Rel.ext fun _ y => by
-      simp only [Tm.den, hU, hV, Tm.setLam, Tm.toSet_iff, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
+      simp only [Tm.den, hU, hV, Tm.setLam, Tm.toSet_iff, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
       exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun ⟨h1, h2⟩ => ⟨(A.setOf y.1 ((lamDen_iff _ _ _).1 h1).1,
         B.setOf y.2 ((lamDen_iff _ _ _).1 h2).1), ⟨h1, h2⟩, rfl⟩⟩)
     (Core.Rel.ext fun _ _ => by
-      simp only [Tm.setMem, Tm.den, Prim.den_elemsRow, elemsDen, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph,
+      simp only [Tm.setMem, Tm.den, Prim.den_elemsRow, elemsDen, Relation.Comp, Core.Rel.rpair, Core.Rel.graph,
         exists_eq_left])
 
 end Rel.Lang

@@ -11,7 +11,7 @@ vacuous. Each lemma is `Rel/Programs/Aop/A7_1.lean`'s theorem of that name. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `∋` on `P(A)` after `𝟙`, as `∋°\R` elaborates it: a set to its members (`Tm.setMem_iff`). -/
 theorem Tm.setMemId_iff {A : Obj} (ρ : Val) (s : (Obj.set A).El) (a : A.El) :
@@ -26,7 +26,7 @@ theorem Tm.singletonMapCompLb_den {A : Obj} {R : Tm A A} (ρ : Val) :
   refine Core.Rel.ext fun a c => ?_
   have ht : ∀ s : (Obj.set A).El,
       (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim unelemsRow)).den ρ a s ↔ s.1 = [a] := fun s => by
-    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, elemsDen, graph,
+    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, Relation.Comp, Core.Rel.recip, Function.flip_def, elemsDen, graph,
       exists_eq_left]
     exact eq_comm
   rw [Tm.den_comp_eq]
@@ -62,7 +62,7 @@ theorem Tm.bigUnionCompLb_den {A C : Obj} {R : Tm A C} {X : Tm (.arr (.arr A)) A
       (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv R Tm.id Tm.id) Tm.id Tm.id).den ρ := by
   rw [Tm.lamCompLb_den ρ h]
   refine Core.Rel.ext fun xss c => ?_
-  simp only [Tm.den, hX, Core.Rel.comp]
+  simp only [Tm.den, hX]
   refine ⟨fun hd => ?_, fun hd => ?_⟩
   · refine ldivDen_iff.2 ⟨?_, .inr ⟨⟨xss, rfl⟩, ⟨c, rfl⟩⟩⟩
     rintro xs ⟨y, rfl, hxs⟩
@@ -120,9 +120,9 @@ theorem Tm.lamCompEst_den {A B : Obj} {S : Tm B A} {Q : Tm A A} (ρ : Val)
       (Tm.meet S (Tm.ldiv S.conv (Tm.join Q.conv (Tm.ran S)) Tm.id Tm.id)).den ρ := by
   have e := Tm.entire_of_dom h
   refine Core.Rel.ext fun b c => ?_
-  change (Core.Rel.comp (Tm.den ρ (Tm.lam S)) (Tm.den ρ (Tm.est (pairTest Q)))) b c ↔ _
+  change (Relation.Comp (Tm.den ρ (Tm.lam S)) (Tm.den ρ (Tm.est (pairTest Q)))) b c ↔ _
   rw [Tm.estPairTest_den]
-  simp only [Tm.den, Tm.ran_den, Core.Rel.comp]
+  simp only [Tm.den, Tm.ran_den]
   refine ⟨fun ⟨ys, hl, hm, hn⟩ => ?_, fun ⟨hs, hd⟩ => ?_⟩
   · obtain ⟨-, hy⟩ := (lamDen_iff _ _ _).1 hl
     refine ⟨(hy c).1 hm, ldivDen_iff.2 ⟨fun a ha => ?_, .inr ⟨⟨b, rfl⟩, ⟨c, rfl⟩⟩⟩⟩
@@ -144,10 +144,10 @@ theorem Tm.lamCompEstContext_den {A B : Obj} {S : Tm B A} {Q : Tm A A} (ρ : Val
     (Tm.comp (Tm.lam S) (Tm.est (pairTest (Tm.meet (Tm.join Q Tm.id) (Tm.comp S.conv S))))).den ρ =
       (Tm.comp (Tm.lam S) (Tm.est (pairTest Q))).den ρ := by
   refine Core.Rel.ext fun b c => ?_
-  change (Core.Rel.comp (Tm.den ρ (Tm.lam S)) (Tm.den ρ (Tm.est (pairTest _)))) b c ↔
-    (Core.Rel.comp (Tm.den ρ (Tm.lam S)) (Tm.den ρ (Tm.est (pairTest Q)))) b c
+  change (Relation.Comp (Tm.den ρ (Tm.lam S)) (Tm.den ρ (Tm.est (pairTest _)))) b c ↔
+    (Relation.Comp (Tm.den ρ (Tm.lam S)) (Tm.den ρ (Tm.est (pairTest Q)))) b c
   rw [Tm.estPairTest_den, Tm.estPairTest_den]
-  simp only [Tm.den, Core.Rel.comp]
+  simp only [Tm.den]
   refine ⟨fun ⟨ys, hl, hm, hn⟩ => ?_, fun ⟨ys, hl, hm, hn⟩ => ?_⟩
   · refine ⟨ys, hl, hm, fun a ha => ?_⟩
     rcases hn a ha with ⟨hq, -⟩ | heq
@@ -166,9 +166,9 @@ theorem Tm.singletonMapCompEst_den {A : Obj} {Q : Tm A A} (ρ : Val) :
     (Tm.comp (Tm.prim (rowOf "τ")) (Tm.est (pairTest Q))).den ρ =
       (Tm.meet Tm.id (Tm.join Q.conv Tm.id)).den ρ := by
   refine Core.Rel.ext fun a c => ?_
-  change (Core.Rel.comp (Tm.den ρ (Tm.prim (rowOf "τ"))) (Tm.den ρ (Tm.est (pairTest Q)))) a c ↔ _
+  change (Relation.Comp (Tm.den ρ (Tm.prim (rowOf "τ"))) (Tm.den ρ (Tm.est (pairTest Q)))) a c ↔ _
   rw [Tm.estPairTest_den]
-  simp only [Tm.den, Prim.den_tau, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, exists_eq_left]
+  simp only [Tm.den, Prim.den_tau, Pi.inf_apply, inf_Prop_eq, Relation.Comp, exists_eq_left]
   refine ⟨fun ⟨hm, hn⟩ => ?_, fun h => ?_⟩
   · obtain rfl := List.mem_singleton.1 hm
     exact ⟨rfl, .inr rfl⟩
@@ -192,11 +192,11 @@ theorem Tm.powerRelMapCompEst_den {A B : Obj} {f : Tm A B} {Q : Tm B B} (ρ : Va
   refine Core.Rel.ext fun xs d => ?_
   obtain ⟨t, ht⟩ := e3 xs
   have hy := (Tm.toSet_iff ρ _ xs t).1 ht
-  change (Core.Rel.comp (Tm.den ρ (Tm.lam (Tm.comp (Tm.setMem A) f))) (Tm.den ρ (Tm.est (pairTest Q)))) xs d ↔
-    (Core.Rel.comp (Core.Rel.comp (Tm.den ρ (Tm.prim elemsRow : Tm (.set A) (.arr A)))
+  change (Relation.Comp (Tm.den ρ (Tm.lam (Tm.comp (Tm.setMem A) f))) (Tm.den ρ (Tm.est (pairTest Q)))) xs d ↔
+    (Relation.Comp (Relation.Comp (Tm.den ρ (Tm.prim elemsRow : Tm (.set A) (.arr A)))
       (Tm.den ρ (Tm.est (pairTest (Tm.comp (Tm.comp f (Tm.join Q Tm.id)) f.conv))))) (Tm.den ρ f)) xs d
   rw [Tm.estPairTest_den, Tm.estPairTest_den]
-  simp only [Tm.den, Prim.den_elemsRow, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, elemsDen, graph,
+  simp only [Tm.den, Prim.den_elemsRow, Pi.inf_apply, inf_Prop_eq, Relation.Comp, elemsDen, graph,
     exists_eq_left] at hy ⊢
   refine ⟨fun ⟨ys, hy, hm, hn⟩ => ?_, fun ⟨a, ⟨ha, hl⟩, hF⟩ => ?_⟩
   · obtain ⟨-, hys⟩ := (lamDen_iff _ _ _).1 hy

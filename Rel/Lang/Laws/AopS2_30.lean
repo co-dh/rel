@@ -10,7 +10,7 @@ the freyd declaration `<name>` read off `Tm.den`, so that `Rel/Programs/Aop/S2_3
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- Within the identity universes `ldivDen` is the book's left division. -/
 theorem ldivDen_id {A B C : Obj} {R : _root_.Rel (Obj.El A) (Obj.El B)} {S : _root_.Rel (Obj.El A) (Obj.El C)} :
@@ -80,6 +80,6 @@ theorem Tm.left_div_inter_den {A B C : Obj} {S : Tm A B} {R R' : Tm A C} (ρ : V
 theorem Tm.one_le_div_self_den {A B : Obj} {X : Tm A B} (ρ : Val) :
     (Tm.id (A := A)).den ρ ≤ (Tm.rdiv X X Tm.id Tm.id).den ρ := by
   simp only [Tm.den, rdivDen_id]
-  exact (galois_rdiv _ _ _).1 (by show _ ≫ _ ≤ _; rw [Core.Rel.id_comp])
+  exact (galois_rdiv _ _ _).1 (by show _ ∘r _ ≤ _; rw [Core.Rel.id_comp])
 
 end Rel.Lang

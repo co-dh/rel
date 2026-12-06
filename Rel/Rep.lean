@@ -14,7 +14,7 @@ namespace Rel.Rep
 
 open Tab
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 variable {A B C : Obj}
 
@@ -24,8 +24,8 @@ def rep (R : Tab A B) : _root_.Rel (A.El) (B.El) := R.Holds
 /-- The coreflexives `K` confines a relation's two sides to: `𝟙` on an unknown side, the coreflexive on `c`'s
     values on a known one. -/
 def _root_.Rel.Known.den (K : Known A B) : _root_.Rel A.El A.El × _root_.Rel B.El B.El :=
-  (K.dom.elim (𝟙 _) fun c => (graph c.2.row)° ≫ graph c.2.row,
-   K.ran.elim (𝟙 _) fun c => (graph c.2.row)° ≫ graph c.2.row)
+  (K.dom.elim (𝟙 _) fun c => (graph c.2.row)° ∘r graph c.2.row,
+   K.ran.elim (𝟙 _) fun c => (graph c.2.row)° ∘r graph c.2.row)
 
 /-- The pairs `K` admits: every pair where it hands no `pairs`, else the pairs of that table (§0: the operand of a
     meet is read only on the other operand's pairs). -/
@@ -49,7 +49,7 @@ theorem rep_apply (R : Tab A B) (x : A.El) (y : B.El) : rep R x y = R.Holds x y 
 /-- What a context knows of each side is a coreflexive. -/
 theorem _root_.Rel.Known.cor (K : Known A B) : (∀ x y, K.den.1 x y → x = y) ∧ (∀ x y, K.den.2 x y → x = y) := by
   have e : ∀ {C : Obj} (o : Option ((n : USize) × Vals C n)) (x y : C.El),
-      o.elim (𝟙 _) (fun c => (graph c.2.row)° ≫ graph c.2.row) x y → x = y := fun o x y h => by
+      o.elim (𝟙 _) (fun c => (graph c.2.row)° ∘r graph c.2.row) x y → x = y := fun o x y h => by
     cases o with
     | none => exact h
     | some _ => obtain ⟨_, h₁, h₂⟩ := h; exact h₁.trans h₂.symm
@@ -64,18 +64,18 @@ theorem keyRowRep (U : Tab A B) (a : A.El) : (∃ p, U.key.row p = a) ↔ ∃ b,
 
 /-- The range coreflexive of `R`, read pointwise. -/
 theorem ran_iff (R : _root_.Rel A.El B.El) (y y' : B.El) :
-    (𝟙 _ ⊓ R° ≫ R°° : _root_.Rel B.El B.El) y y' ↔ y = y' ∧ ∃ x, R x y ∧ R x y' := Iff.rfl
+    (𝟙 _ ⊓ R° ∘r R°° : _root_.Rel B.El B.El) y y' ↔ y = y' ∧ ∃ x, R x y ∧ R x y' := Iff.rfl
 
 /-- `⟨X,Y⟩ = Xπ₁° ∩ Yπ₂°`: the converse `convTm` gives two sides each read through one projection
     (`Proj.meet`), which is how `(P×Q)° = P°×Q°` runs on demand. -/
 theorem rpair_eq_meet_proj {α β γ : Type} (X : _root_.Rel γ α) (Y : _root_.Rel γ β) :
-    (X ≫ (graph Prod.fst : _root_.Rel (α × β) α)° ⊓ Y ≫ (graph Prod.snd : _root_.Rel (α × β) β)°) = rpair X Y :=
+    (X ∘r (graph Prod.fst : _root_.Rel (α × β) α)° ⊓ Y ∘r (graph Prod.snd : _root_.Rel (α × β) β)°) = rpair X Y :=
   funext fun _ => funext fun _ => propext
     ⟨fun ⟨⟨_, ha, ea⟩, ⟨_, hb, eb⟩⟩ => ⟨ea ▸ ha, eb ▸ hb⟩, fun ⟨ha, hb⟩ => ⟨⟨_, ha, rfl⟩, ⟨_, hb, rfl⟩⟩⟩
 
 /-- `Xf° ∩ Yf° = (X∩Y)f°` for a map `f`: two sides read through one projection stay so (`Proj.meet`). -/
 theorem meet_comp_conv_graph {α β γ : Type} (f : α → β) (X Y : _root_.Rel γ β) :
-    (X ≫ (graph f)° ⊓ Y ≫ (graph f)°) = (X ⊓ Y) ≫ (graph f)° :=
+    (X ∘r (graph f)° ⊓ Y ∘r (graph f)°) = (X ⊓ Y) ∘r (graph f)° :=
   funext fun _ => funext fun a => propext
     ⟨fun ⟨⟨w, hx, ex⟩, ⟨w', hy, ey⟩⟩ =>
       ⟨w, ⟨hx, ((show w' = f a from ey).trans (show w = f a from ex).symm) ▸ hy⟩, ex⟩,

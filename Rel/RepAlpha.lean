@@ -727,7 +727,7 @@ theorem Tab.alpha_holds {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
   obtain ⟨wZ, rZ⟩ := Vals.alpha_spec hZ hX
   rw [Tab.canon_holds h ⟨hX, wZ⟩]
-  simp only [Tab.Holds, Lang.PF.alphaDen, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+  simp only [Tab.Holds, Lang.PF.alphaDen, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨i, rfl, rfl⟩
     obtain ⟨e, he⟩ := F.toEl_surj (ValsB.row X i)

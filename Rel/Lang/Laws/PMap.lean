@@ -16,9 +16,9 @@ variable {A B : Obj}
 
 /-- `pSimple`: `f° f ≤ 𝟙` alone gives `P(f) ≤ E(f)` on sets. With `f` simple but undefined at `1`, `{0,1} {P(f)} t`
     fails for every `t` (`1` has no image in `t`), while `{0,1} {E(f)} {f 0}`: the converse needs `f` entire. -/
-theorem pSimpleDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ≤ 𝟙 _) :
-    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ⊓
-        (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° ≤ elemsDen ≫ EDen T ≫ elemsDen° := by
+theorem pSimpleDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ∘r T ≤ 𝟙 _) :
+    Core.Rel.rdiv ((elemsDen ∘r memDen) ∘r T) (elemsDen ∘r memDen) ⊓
+        (Core.Rel.rdiv ((elemsDen ∘r memDen) ∘r T°) (elemsDen ∘r memDen))° ≤ elemsDen ∘r EDen T ∘r elemsDen° := by
   have hs' := hs
   refine fun s t h => ⟨_, rfl, _, ?_, rfl⟩
   rw [inter_apply, recip_apply, rdiv_apply, rdiv_apply] at h; obtain ⟨h1, h2⟩ := h
@@ -30,9 +30,9 @@ theorem pSimpleDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ≤ �
 
 /-- `pMap`: `f° f ≤ 𝟙`, `𝟙 ≤ f f°` give `P(f) = E(f)` on sets. `{0,1} {P(f)} t` says every member of `t` is an
     `f`-image of `{0,1}` and every member of `{0,1}` has its `f`-image in `t`: with `f` a map, `t = {f 0, f 1}`. -/
-theorem pMapDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ≤ 𝟙 _) (he : 𝟙 _ ≤ T ≫ T°) :
-    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ⊓
-        (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° = elemsDen ≫ EDen T ≫ elemsDen° := by
+theorem pMapDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ∘r T ≤ 𝟙 _) (he : 𝟙 _ ≤ T ∘r T°) :
+    Core.Rel.rdiv ((elemsDen ∘r memDen) ∘r T) (elemsDen ∘r memDen) ⊓
+        (Core.Rel.rdiv ((elemsDen ∘r memDen) ∘r T°) (elemsDen ∘r memDen))° = elemsDen ∘r EDen T ∘r elemsDen° := by
   have he' := he
   refine _root_.le_antisymm (pSimpleDen T hs) (fun s t ⟨_, e1, _, h, e2⟩ => ?_)
   cases e1; cases e2; rw [EDen_iff] at h; obtain ⟨_, hmem⟩ := h
@@ -64,8 +64,8 @@ private theorem alphaNonEmpty_shape {A B : Obj} {ts}
 
 /-- A successful map check uses the registered map row's object instantiation. -/
 theorem Prim.mapAt_den (r : Prim) {A B : Obj} (h : r.mapAt A B = true) :
-    (Prim.den r A B [])° ≫ Prim.den r A B [] ≤ 𝟙 _ ∧
-      𝟙 _ ≤ Prim.den r A B [] ≫ (Prim.den r A B [])° := by
+    (Prim.den r A B [])° ∘r Prim.den r A B [] ≤ 𝟙 _ ∧
+      𝟙 _ ≤ Prim.den r A B [] ∘r (Prim.den r A B [])° := by
   unfold Prim.mapAt at h
   split at h
   · next p hp =>
@@ -125,7 +125,7 @@ theorem Tm.isMap_one : {A B : Obj} → (t : Tm A B) → t.isMap = true → ∀ �
 
 /-- **`Tm.isMap` is sound**: a term it accepts denotes a map, simple (`f° f ≤ 𝟙`) and entire (`𝟙 ≤ f f°`). -/
 theorem Tm.isMap_den {A B : Obj} (t : Tm A B) (h : t.isMap = true) (ρ : Val) :
-    (t.den ρ)° ≫ t.den ρ ≤ 𝟙 _ ∧ 𝟙 _ ≤ t.den ρ ≫ (t.den ρ)° :=
+    (t.den ρ)° ∘r t.den ρ ≤ 𝟙 _ ∧ 𝟙 _ ≤ t.den ρ ∘r (t.den ρ)° :=
   ⟨fun _ _ ⟨a, h1, h2⟩ => by
       obtain ⟨_, -, u⟩ := t.isMap_one h ρ a; exact (u _ h1).trans (u _ h2).symm,
     fun a _ e => by obtain ⟨b, hb, -⟩ := t.isMap_one h ρ a; exact e ▸ ⟨b, hb, hb⟩⟩
@@ -133,8 +133,8 @@ theorem Tm.isMap_den {A B : Obj} (t : Tm A B) (h : t.isMap = true) (ρ : Val) :
 /-- **The fusion `P(f) ↦ E(f)`**: where `Tm.isMap f`, the Egli-Milner relator of `f` on sets is the term
     `elems Λ(∋ f) elems°`, which runs (`Tm.E_den`). -/
 theorem Tm.pMap_den {A B : Obj} (f : Tm A B) (h : f.isMap = true) (ρ : Val) :
-    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ f.den ρ) (elemsDen ≫ memDen) ⊓
-        (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ (f.den ρ)°) (elemsDen ≫ memDen))° =
+    Core.Rel.rdiv ((elemsDen ∘r memDen) ∘r f.den ρ) (elemsDen ∘r memDen) ⊓
+        (Core.Rel.rdiv ((elemsDen ∘r memDen) ∘r (f.den ρ)°) (elemsDen ∘r memDen))° =
       (Tm.comp (.prim elemsRow : Tm (.set A) (.arr A))
         (.comp (.lam (.comp .mem f)) (.conv (.prim elemsRow : Tm (.set B) (.arr B))))).den ρ := by
   simp only [Tm.den, Prim.den_elemsRow]; exact pMapDen _ (f.isMap_den h ρ).1 (f.isMap_den h ρ).2

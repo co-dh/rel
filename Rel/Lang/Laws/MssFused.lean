@@ -11,7 +11,7 @@ being exact on a universe whose words stay below `2 ^ 62` (`Bnd`). -/
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `safe ≜ 𝟙 − dom(suffix prefix (𝟙 − dom(sum)))`. -/
 abbrev Tm.safeTm {B : Obj} (Sum : Tm B.arr B) : Tm B.arr B.arr :=
@@ -34,15 +34,15 @@ abbrev Tm.outerTm {B : Obj} (IN EST : Tm B.arr B) : Tm B.arr B := Tm.outerSetJ (
 
 /-- `elems Λ(R) = Λ(elems R)`: `{1,2} {elems} [1 2] {Λ(R)} r` iff `{1,2} {Λ(elems R)} r`, `elems` being a map. -/
 theorem elemsDen_lamDen {B C : Obj} (R : _root_.Rel (Obj.El (.arr B)) (Obj.El C)) :
-    (elemsDen : _root_.Rel (Obj.El (.set B)) _) ≫ lamDen R = lamDen (elemsDen ≫ R) := by
+    (elemsDen : _root_.Rel (Obj.El (.set B)) _) ∘r lamDen R = lamDen (elemsDen ∘r R) := by
   funext s r
-  simp only [Core.Rel.comp, Relation.Comp, Core.Rel.graph, elemsDen, lamDen_iff, exists_eq_left]
+  simp only [Relation.Comp, Core.Rel.graph, elemsDen, lamDen_iff, exists_eq_left]
 
 /-- The set of suffixes read by `E(J)` is the list of suffixes read by `L`'s `E(J)`: `Λ(suffix)`'s list ascends, so
     `unelems elems` after it is the identity (`lamDen_elems`), and `elems Λ(∋ J) = Λ(elems ∋ J)` (`elemsDen_lamDen`). -/
 theorem Tm.outerSetJ_den (ρ : Val) {B : Obj} (J EST : Tm B.arr B) :
     (Tm.outerSetJ J EST).den ρ = (Tm.outerListJ J EST).den ρ := by
-  have h : ∀ {A C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El C)), (lamDen T ≫ elemsDen°) ≫ elemsDen = lamDen T :=
+  have h : ∀ {A C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El C)), (lamDen T ∘r elemsDen°) ∘r elemsDen = lamDen T :=
     fun T => (Core.Rel.comp_assoc _ _ _).trans (lamDen_elems T)
   simp only [Tm.den, Prim.den_elemsRow, Prim.den_unelemsRow, Core.Rel.comp_assoc]
   rw [← elemsDen_lamDen]
@@ -50,7 +50,7 @@ theorem Tm.outerSetJ_den (ρ : Val) {B : Obj} (J EST : Tm B.arr B) :
 
 theorem Tm.safeComp_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (O : Tm B.arr B) (xs : B.arr.El) (w : B.El) :
     (Tm.comp (Tm.safeTm Sum) O).den ρ xs w ↔ SumGood (Sum.den ρ) xs ∧ O.den ρ xs w := by
-  simp only [Tm.den, Core.Rel.comp]
+  simp only [Tm.den]
   constructor
   · rintro ⟨xs', hG, ho⟩
     obtain ⟨rfl, hg⟩ := (Tm.safeG_den ρ Sum xs xs').1 hG
@@ -112,7 +112,7 @@ theorem Tm.toFused_den {T : Tab .one (.atom .i64)} {n : USize} {ws : List Nat} {
     (fun ys zs h => SumGood.prefix ys zs h) (fun x xs h => SumGood.tail x xs h)
     (fun x _ w => by rw [hS]; exact foldAdd_hc hUb _ x w)
     (fun x ys y hg v w hv => by rw [hS] at hv ⊢; exact foldAdd_ha hUb hz x y ys hg v w hv) s hgs v
-  simp only [Tm.den, Core.Rel.comp] at this ⊢
+  simp only [Tm.den] at this ⊢
   rw [hSum, hS] at *
   exact this
 

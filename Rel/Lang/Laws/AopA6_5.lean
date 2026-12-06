@@ -8,7 +8,7 @@ states it as `theorem <name> … by Rel.Lang.Tm.<name>_den`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- `((X/R)/S) R R ≤ X` when `R R ≤ S R`: `(X/R)/S` at `a b` sends every `S`-image `e` of `b` to an `X/R` image of `a`,
     and `R b c, R c d` factors as `S b e, R e d`. The universes of the divisions only restrict them. -/

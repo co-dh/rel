@@ -12,7 +12,7 @@ a prefix `v` of `x :: xs` is `[]` or `x :: v'` with `v'` a prefix of `xs`, and `
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inl inr junc
+open Rel.Core.Rel hiding id recip inl inr junc
 
 /-- The fixed-point equation of `⦇[nil, nil ∪ cons]⦈ʳ ≫ F(P)` at the step `⟨π₁P, π₂⟩cons ∪ nil`, for any `P`. -/
 theorem twPrefix_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
@@ -20,7 +20,7 @@ theorem twPrefix_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (
     (hTe : ∀ v, (∃ a, Te a v) ↔ v = []) (hTe' : ∀ v, (∃ a, Te' a v) ↔ v = [])
     (hSub : ∀ x u v, Spre (x, u) v ↔ v = [] ∨ v = x :: u)
     (hS' : ∀ x u w, S' (x, u) w ↔ (∃ a, P x a ∧ w = a :: u) ∨ w = []) :
-    foldrStep Te' S' (foldrDen Te Spre ≫ mapDen P) = foldrDen Te Spre ≫ mapDen P := by
+    foldrStep Te' S' (foldrDen Te Spre ∘r mapDen P) = foldrDen Te Spre ∘r mapDen P := by
   have hnil : ∀ xs : List E.El, foldrDen Te Spre xs [] := by
     intro xs
     induction xs with
