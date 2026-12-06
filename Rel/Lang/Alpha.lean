@@ -70,6 +70,6 @@ def PF.alpha (F : PF Obj true) (x : F.El (Obj.fix F).El) : (Obj.fix F).El :=
 
 /-- `⟦α⟧`: `F(fix F)` is `F.El (fix F).El` read through `PF.toEl`. -/
 def PF.alphaDen (F : PF Obj true) : _root_.Rel (Obj.El (F.app fun _ => .fix F)) (Obj.El (.fix F)) :=
-  Relation.Comp (Core.Rel.recip (Core.Rel.graph F.toEl)) (Core.Rel.graph F.alpha)
+  Relation.Comp (flip (Core.Rel.graph F.toEl)) (Core.Rel.graph F.alpha)
 
 end Rel.Lang

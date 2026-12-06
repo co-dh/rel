@@ -13,7 +13,7 @@ import Rel.Lang.PreludeLoop
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- `Λ(R S) = Λ(R) E(S)`, `E(S) = Λ(∋ S)`: the image of the set `Λ(R)` under `S`, when `Λ(R)` has a set at every point
     (`dom(Λ(R)) = 𝟙`). `EDen_comp` is the case `R = ∋ R'`. -/
@@ -31,7 +31,7 @@ theorem Tm.lamNilSingleton_den {A B : Obj} (ρ : Val) :
       simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.id]
       exact ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, [], rfl, rfl⟩⟩)
     (fun a b h => by
-      simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def] at h ⊢
+      simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph, Core.Rel.id, flip, Function.flip_def] at h ⊢
       obtain ⟨_, rfl, rfl⟩ := h; rfl)
 
 /-- The same after any prefix `P` (the elaborator puts the closed source `uni(1)` in front of a closed `nil`). -/
@@ -70,7 +70,7 @@ theorem Tm.lamOutr_den {B C D : Obj} {R : Tm C D} (ρ : Val) :
       simp only [Tm.dom_den, Tm.den]
       exact ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, a.2, rfl, rfl⟩⟩)
     (fun a b h => by
-      simp only [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id] at h ⊢
+      simp only [Tm.den, flip, Function.flip_def, Core.Rel.graph, Core.Rel.id] at h ⊢
       obtain ⟨_, rfl, rfl⟩ := h; rfl)
 
 /-- `Λ(⟨π₁,π₂ R⟩ π₂) = π₂ Λ(R)`: `⟨π₁,S⟩ π₂ = S`, then `Tm.lamOutr_den`. -/

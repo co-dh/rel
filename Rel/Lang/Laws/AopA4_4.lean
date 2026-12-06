@@ -6,7 +6,7 @@ import Rel.Lang.Laws.AopS2_10
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- The prelude's `R ⇒ S` as the elaborator emits it: `∼R ∪ S` expanded (rule L), `⊤` onto the universe `𝟙`. -/
 abbrev Tm.implC {A B : Obj} (R S : Tm A B) : Tm A B :=

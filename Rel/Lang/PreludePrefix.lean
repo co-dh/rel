@@ -10,7 +10,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- The prelude's `prefix = cat° π₁` at `[B] ⟶ [B]`. -/
 def Tm.prefixDef (B : Obj) : Tm (.arr B) (.arr B) := .comp (B := .prod (.arr B) (.arr B)) (.prim (rowOf "uncat")) .outl

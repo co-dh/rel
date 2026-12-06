@@ -16,7 +16,7 @@ by `mapDen_all2`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- `F(R)` on relations between types: the denotation of `PF.app` on `Core.Rel`. -/
 abbrev PF.mapDen {b : Bool} (F : PF Obj b) {α β : Type} (R : _root_.Rel α β) : _root_.Rel (F.El α) (F.El β) := F.relator.map R
@@ -48,7 +48,7 @@ theorem PF.map_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val)
     generalize PF.map PF.tmAlg F (fun _ => R) = FM at ihF ⊢
     generalize PF.map PF.tmAlg G (fun _ => R) = GM at ihG ⊢
     rcases x with a | b <;> rcases y with c | d <;>
-    simp only [PF.tmAlg, Tm.den, PF.toEl, Pi.sup_apply, sup_Prop_eq, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+    simp only [PF.tmAlg, Tm.den, PF.toEl, Pi.sup_apply, sup_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph, Sum.inl.injEq, Sum.inr.injEq, reduceCtorEq, exists_eq_left', exists_eq_right', false_and, and_false, or_false, false_or,
       exists_false]
     · exact (ihF a c).trans (Sum.liftRel_inl_inl (r := F.mapDen (R.den ρ)) (s := G.mapDen (R.den ρ))).symm

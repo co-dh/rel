@@ -8,7 +8,7 @@ public import Rel.Lang.PreludeMerge
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /--`(at(0)τ ∩ 𝟙)` keeps the one-element lists. -/
 def Tm.single (B : Obj) : Tm (.arr B) (.arr B) := .meet (.comp (Tm.headAt (B := B)) (.prim (rowOf "τ"))) .id

@@ -10,7 +10,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- `concat` at `[[B]] ⟶ [B]`: the left fold from `nil` of the row `cat`. -/
 def Tm.concatDef (B : Obj) : Tm (.arr (.arr B)) (.arr B) := .fold .nil (.prim (rowOf "cat"))
@@ -60,7 +60,7 @@ theorem Tm.concatDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   change (∃ a, Prim.den ranRow _ _ [⟨Obj.one, .arr ((Obj.atom .general).inst ph σ), Tm.den ρ (Tm.uni (Gen.oneV false 1).fst) ∘r
     Prim.den nilRow Obj.one (.arr ((Obj.atom .general).inst ph σ)) []⟩] a _) ↔ _
   rw [Prim.den_ranRow, Prim.den_nilRow]
-  simp only [Tm.den, Pi.inf_apply, inf_Prop_eq, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, nilDen]
+  simp only [Tm.den, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, Core.Rel.id, nilDen]
   simp
   exact fun _ => ⟨⟨0, by simp⟩⟩
 

@@ -9,7 +9,7 @@ a best party. The proof builds, by induction on `c`, a fold pair of each employe
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 section Guests
 variable {B : _root_.Rel Int64 Int64} {r : _root_.Rel (Obj.El .long) (Obj.El .long)} {uN : Int64 → Prop}
@@ -432,7 +432,7 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
   have hstar : (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4)).den ρ =
       UnderR SR° := by
     show Prim.den (rowOf "star") .long .long [⟨.long, .long, (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4).den ρ⟩] = _
-    rw [Prim.den_star, hS]; unfold UnderR; simp only [Core.Rel.recip, flip_flip]
+    rw [Prim.den_star, hS]; unfold UnderR; simp only [flip, flip_flip]
   let G : Int64 → Int64 → Prop := fun x y => UnderR SR° x y ∧ W y
   have hGd : ∀ x y, (Tm.guestsT N k1 k2 k3 k4 k5 k6 w1 w2 w3 w4 w5 w6).den ρ x y ↔ G x y := fun x y => by
     show (∃ z, (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4)).den ρ x z ∧

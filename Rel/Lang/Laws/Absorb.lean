@@ -10,7 +10,7 @@ public import Rel.Lang.Laws.Eunion
 namespace Rel.Lang
 
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 variable {A B C : Obj}
 

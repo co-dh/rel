@@ -14,7 +14,7 @@ The rose tree and the rating sum are not in rel, so `R` is any relation on `[α]
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- `⟨π₁R, π₂R⟩`, the product `R×R` without a guard. -/
 abbrev Tm.prodR {B : Obj} (R : Tm B B) : Tm (.prod B B) (.prod B B) := Tm.pair (Tm.comp Tm.outl R) (Tm.comp Tm.outr R)

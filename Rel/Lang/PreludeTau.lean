@@ -11,7 +11,7 @@ public import Rel.ObjOrder
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- A singleton set's enumeration is the singleton returned by the list row. -/
 theorem Tm.tauDef_row (ρ : Val) {B : Obj} (a : B.El) (s : (Obj.set B).El) :

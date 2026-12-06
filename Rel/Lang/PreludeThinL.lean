@@ -13,7 +13,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 open Classical
 
 /-- The step of `thinL(Q)` on `(x, ys)`, `h` the pair `(x, head ys)`, `c` the coreflexive `cor(Q)` on pairs and `tl`
@@ -55,7 +55,7 @@ theorem Tm.thinLStep_den (ρ : Val) {B : Obj} (h : Tm (.prod B (.arr B)) (.prod 
       ((le x b = true ∧ v = x :: bs) ∨ (le b x = true ∧ v = u) ∨ (le x b = false ∧ le b x = false ∧ v = x :: u)) := by
   have hd₁ : ∀ q, (Tm.dom (.comp h c)).den ρ (x, u) q ↔ q = (x, u) ∧ ∃ b bs, u = b :: bs ∧ le x b = true := by
     intro q
-    simp only [Tm.dom_den, Core.Rel.id, Core.Rel.recip, Function.flip_def, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Tm.den, hh, hc]
+    simp only [Tm.dom_den, Core.Rel.id, flip, Function.flip_def, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Tm.den, hh, hc]
     constructor
     · rintro ⟨rfl, p, ⟨_, ⟨y, t, rfl, rfl⟩, rfl, hl⟩, -⟩
       exact ⟨rfl, y, t, rfl, hl⟩
@@ -64,7 +64,7 @@ theorem Tm.thinLStep_den (ρ : Val) {B : Obj} (h : Tm (.prod B (.arr B)) (.prod 
   have hd₂ : ∀ q, (Tm.dom (.comp (.comp h (.pair .outr .outl)) c)).den ρ (x, u) q ↔
       q = (x, u) ∧ ∃ b bs, u = b :: bs ∧ le b x = true := by
     intro q
-    simp only [Tm.dom_den, Core.Rel.id, Core.Rel.recip, Function.flip_def, Tm.den, hh, hc,
+    simp only [Tm.dom_den, Core.Rel.id, flip, Function.flip_def, Tm.den, hh, hc,
       Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Pi.inf_apply, inf_Prop_eq]
     constructor
     · rintro ⟨rfl, _, ⟨⟨a₁, a₂⟩, ⟨_, ⟨y, t, rfl, rfl⟩, h₁, h₂⟩, -, hl⟩, -⟩
@@ -123,7 +123,7 @@ theorem Tm.thinLDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     intro v
     simp only [Tm.den, Tm.argDen, cast_eq]
     erw [Prim.den_ranRow, Prim.den_nilRow]
-    simp only [Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph, nilDen]
+    simp only [Core.Rel.id, flip, Function.flip_def, Core.Rel.graph, nilDen]
     have i : Fin (USize.ofNat 1).toNat := ⟨0, by simp [USize.toNat_ofNat]⟩
     constructor
     · rintro ⟨a, rfl, b, ⟨b₁, -, -⟩, b₂, -, h⟩; exact h
@@ -138,7 +138,7 @@ theorem Tm.thinLDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
         (zeroCol .i64, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64)).den ρ := by
       funext x y; apply propext
       refine (Tm.relV_den ρ (zeroCol .i64, true) (zeroCol .i64, true) x y).trans ?_
-      simp only [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+      simp only [Tm.den, flip, Function.flip_def, Core.Rel.graph]
       exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩, fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩⟩
     rw [hu]
     have h0 := fun b => Tm.at0_den ρ (B := (Obj.atom .general).inst ph σ) ys b
@@ -156,7 +156,7 @@ theorem Tm.thinLDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     intro a b p
     simp only [Tm.den, Tm.argDen, Val.args, Val.bind, cast_eq]
     erw [Prim.den_domRow]
-    simp [pairTest, Tm.dom_den, Tm.den, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+    simp [pairTest, Tm.dom_den, Tm.den, Core.Rel.id, flip, Function.flip_def, Core.Rel.graph]
     constructor
     · rintro ⟨rfl, h⟩; simp_all
     · rintro ⟨rfl, h⟩; simp_all

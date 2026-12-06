@@ -12,7 +12,7 @@ a prefix `v` of `x :: xs` is `[]` or `x :: v'` with `v'` a prefix of `xs`, and `
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- The fixed-point equation of `⦇[nil, nil ∪ cons]⦈ʳ ≫ F(P)` at the step `⟨π₁P, π₂⟩cons ∪ nil`, for any `P`. -/
 theorem twPrefix_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
@@ -205,7 +205,7 @@ abbrev Tm.twAlg {E : Obj} (p : Tm E E) : Tm (.sum .one (.prod E (.arr E))) (.arr
 
 theorem Tm.twAlg_inl_iff {E : Obj} (ρ : Val) (p : Tm E E) (a : Obj.one.El) (w : List E.El) :
     (Tm.twAlg p).den ρ (Sum.inl a) w ↔ w = [] := by
-  simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def,
+  simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.union_apply, Core.Rel.comp_apply, flip, Function.flip_def,
     Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
   constructor
   · rintro (⟨_, -, h⟩ | ⟨b, hb, -⟩)
@@ -216,7 +216,7 @@ theorem Tm.twAlg_inl_iff {E : Obj} (ρ : Val) (p : Tm E E) (a : Obj.one.El) (w :
 
 theorem Tm.twAlg_inr_iff {E : Obj} (ρ : Val) (p : Tm E E) (q : (Obj.prod E (.arr E)).El) (w : List E.El) :
     (Tm.twAlg p).den ρ (Sum.inr q) w ↔ (Tm.twStep p).den ρ q w := by
-  simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def,
+  simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.union_apply, Core.Rel.comp_apply, flip, Function.flip_def,
     Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
   constructor
   · rintro (⟨b, hb, -⟩ | ⟨b, hb, h⟩)
@@ -228,7 +228,7 @@ theorem Tm.twAlg_inr_iff {E : Obj} (ρ : Val) (p : Tm E E) (q : (Obj.prod E (.ar
 
 theorem Tm.snocBiQ_inl_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (a : Obj.one.El) (v : (Obj.sum .one (.prod E (.arr E))).El) :
     (Tm.snocBi (O := .one) (Tm.id (A := E)) Q).den ρ (Sum.inl a) v ↔ v = Sum.inl a := by
-  simp only [Tm.den, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  simp only [Tm.den, Core.Rel.union_apply, Core.Rel.comp_apply, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
     Core.Rel.id]
   constructor
   · rintro (⟨_, -, b', -, rfl⟩ | ⟨b, hb, -⟩)
@@ -240,7 +240,7 @@ theorem Tm.snocBiQ_inl_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (a : 
 theorem Tm.snocBiQ_inr_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (x : E.El) (u : List E.El)
     (v : (Obj.sum .one (.prod E (.arr E))).El) :
     (Tm.snocBi (O := .one) (Tm.id (A := E)) Q).den ρ (Sum.inr (x, u)) v ↔ ∃ u', Q.den ρ u u' ∧ v = Sum.inr (x, u') := by
-  simp only [Tm.den, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  simp only [Tm.den, Core.Rel.union_apply, Core.Rel.comp_apply, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
     Core.Rel.id, rpair]
   constructor
   · rintro (⟨b, hb, -⟩ | ⟨b, hb, ⟨x1, u1⟩, ⟨⟨c, hc1, hc2⟩, ⟨d, hd, h⟩⟩, rfl⟩)
@@ -290,14 +290,14 @@ theorem Tm.takewhileSimple_den {E : Obj} {X Q : Tm (.arr E) (.arr E)} (ρ : Val)
   obtain rfl := hv
   obtain rfl := lamDen_unique _ hy hy'
   rw [Tm.estPairTest_den] at he he'
-  simp only [Core.Rel.ldiv_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id] at he he'
+  simp only [Core.Rel.ldiv_apply, flip, Function.flip_def, Core.Rel.id] at he he'
   obtain ⟨-, hmx⟩ := (lamDen_iff _ _ _).1 hy
   have hw : ws ∈ ys := he.1
   have hz : zs ∈ ys := he'.1
   refine h ws zs ⟨⟨u, ⟨u, rfl, (hmx ws).1 hw⟩, (hmx zs).1 hz⟩, ?_, ?_⟩
   · simp only [Tm.den, Core.Rel.union_apply, Core.Rel.id]
     exact (he.2 zs hz)
-  · simp only [Tm.den, Core.Rel.union_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id]
+  · simp only [Tm.den, Core.Rel.union_apply, flip, Function.flip_def, Core.Rel.id]
     exact (he'.2 ws hw).imp (fun h => h) (fun h => h.symm)
 
 end Rel.Lang

@@ -11,7 +11,7 @@ the guard into `Λ`: `safe (𝟙÷∋)E(F)est(R)` is `Λ(safe Λ(𝟙) ∋ F) es
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- `G Λ(𝟙) Λ(∋ F) est = G Λ(F) est`: `(𝟙÷∋)E(F)est` is `Λ(𝟙) E(F) est`, and `Λ(𝟙) E(F) = Λ(F)` (`lamDen_id_EDen`). -/
 theorem Tm.guardLam_den {E V : Obj} (ρ : Val) (G : Tm (.arr E) (.arr E)) (F : Tm (.arr E) V) (EST : Tm (.arr V) V) :
@@ -37,7 +37,7 @@ theorem Tm.mssR_den {n : USize} (ρ : Val) (U : Vals (.atom .i64) n) (b c : Int6
     Prim.den_cmpRelRow]
   show leqDen .i64 _ c b ↔ _
   rw [leqDen_iff]
-  simp only [leAt, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Int64.le_iff_toInt_le]
+  simp only [leAt, flip, Function.flip_def, Core.Rel.graph, Int64.le_iff_toInt_le]
   constructor
   · rintro ⟨⟨v, i, h1, h2⟩, ⟨w, j, h3, h4⟩, h5⟩; exact ⟨⟨j, h3, h3⟩, ⟨i, h1, h1⟩, h5⟩
   · rintro ⟨⟨j, h3, -⟩, ⟨i, h1, -⟩, h5⟩; exact ⟨⟨_, i, h1, rfl⟩, ⟨_, j, h3, rfl⟩, h5⟩

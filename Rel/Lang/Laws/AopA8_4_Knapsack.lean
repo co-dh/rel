@@ -9,7 +9,7 @@ dropping arm is `π₁`, so the law is stated as `⟨π₁Q,π₂⟩π₁ ≤ π
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 theorem Tm.knapMonoDrop_den {A B C : Obj} {Q : Tm A B} (ρ : Val) :
     ((Tm.comp (Tm.pair (Tm.comp Tm.outl Q) Tm.outr) Tm.outl : Tm (.prod A C) B).den ρ) ≤

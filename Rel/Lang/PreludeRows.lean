@@ -11,7 +11,7 @@ public import Rel.Lang.GenKFold
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- The row of `prims` named `s`; a name no row has gives `default`, which no `rowDens` entry answers to, so a
     theorem about it fails to hold rather than holding of the wrong row. -/
@@ -113,13 +113,13 @@ theorem Prim.den_cons {B : Obj} :
 
 theorem Prim.den_uncons {B : Obj} :
     Prim.den (rowOf "uncons") (.arr B) (.prod B (.arr B)) [] =
-      Core.Rel.recip (Core.Rel.graph fun p => p.1 :: p.2) := by
+      flip (Core.Rel.graph fun p => p.1 :: p.2) := by
   have hs : (rowOf "uncons").sig = ([], .list B1, .prod B1 (.list B1)) := rfl
   have ho : (rowOf "uncons").objs (.arr B) (.prod B (.arr B)) [] = some [B] := by
     simp [Prim.objs, Prim.vars, hs, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == (rowOf "uncons").sym) =
-      some ⟨RowCode.uncons, fun _ _ => Core.Rel.recip (Core.Rel.graph fun p => p.1 :: p.2)⟩ := rfl
+      some ⟨RowCode.uncons, fun _ _ => flip (Core.Rel.graph fun p => p.1 :: p.2)⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
@@ -170,13 +170,13 @@ theorem Prim.den_snoc {B : Obj} :
 
 theorem Prim.den_unsnoc {B : Obj} :
     Prim.den (rowOf "unsnoc") (.arr B) (.prod (.arr B) B) [] =
-      Core.Rel.recip (Core.Rel.graph fun p => p.1 ++ [p.2]) := by
+      flip (Core.Rel.graph fun p => p.1 ++ [p.2]) := by
   have hs : (rowOf "unsnoc").sig = ([], .list B1, .prod (.list B1) B1) := rfl
   have ho : (rowOf "unsnoc").objs (.arr B) (.prod (.arr B) B) [] = some [B] := by
     simp [Prim.objs, Prim.vars, hs, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == (rowOf "unsnoc").sym) =
-      some ⟨RowCode.unsnoc, fun _ _ => Core.Rel.recip (Core.Rel.graph fun p => p.1 ++ [p.2])⟩ := rfl
+      some ⟨RowCode.unsnoc, fun _ _ => flip (Core.Rel.graph fun p => p.1 ++ [p.2])⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 

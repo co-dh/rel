@@ -27,7 +27,7 @@ theorem Lang.Tm.TreeMapBody.mu_den {k : Nat} {F F' : PF Obj true}
     funext y w
     apply propext
     rw [PF.treeMapAlg_toEl]
-    simp only [Tm.den, PF.alphaDen, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+    simp only [Tm.den, PF.alphaDen, flip, Function.flip_def, Core.Rel.graph]
     constructor
     · rintro ⟨v', hm, u, hu, hw⟩
       subst hu

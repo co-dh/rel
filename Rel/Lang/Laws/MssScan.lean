@@ -13,7 +13,7 @@ of the two universes (`Tm.prodUni`, `Tm.prodUni_den`): no pair is checked. -/
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- The program's `oplus`: `(𝟙÷∋)E(⊤zero ∪ plus)est(≥)`, its body inlined as a theorem builds a definition it uses
     (no run-mode cast to `N×N` in front). -/
@@ -216,7 +216,7 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
   case he1 =>
     intro w hw
     obtain ⟨t, z, hz, hid, L, hL, e⟩ := (Tm.ran_seed_iff ρ _ w).1 hw
-    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, Core.Rel.recip, Function.flip_def, graph, elemsDen] at hL e
+    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, flip, Function.flip_def, graph, elemsDen] at hL e
     refine (Tm.ran_seed_iff ρ _ _).2 ⟨t, z, hz, hid, ?_⟩
     show lamDen _ z w.2.val
     rw [← e, hL]; exact hz1 z
@@ -226,7 +226,7 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
     have e : v.2 = [z] := lamDen_unique _ hl (hz1 z)
     refine ⟨(v.1, (Obj.atom .i64).setOf v.2 ((lamDen_iff _ _ _).1 hl).1),
       (Tm.ran_seed_iff ρ _ _).2 ⟨t, z, hz, hid, [z], by simp only [Tm.den, Prim.den_tau], ?_⟩, rfl⟩
-    simp only [Tm.den, Prim.den_unelemsRow, Core.Rel.recip, Function.flip_def, graph, elemsDen]
+    simp only [Tm.den, Prim.den_unelemsRow, flip, Function.flip_def, graph, elemsDen]
     exact e.symm
 
 end Rel.Lang

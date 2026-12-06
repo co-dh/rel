@@ -31,7 +31,7 @@ namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- Every bit matrix `η` holds is `Rel.Wf`: each variable's code at every objects, and each slot's. -/
 def Code.Wf (η : Code) : Prop := (∀ k A B, (η k A B).Wf) ∧ ∀ x ∈ η.sh, x.2.2.Wf
@@ -1343,9 +1343,9 @@ private theorem alphaNonEmpty_code {A : Obj} :
     apply Core.Rel.ext
     intro x ys
     rcases x with a | ⟨a, xs⟩
-    · simp [spec, left, right, singleton, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
+    · simp [spec, left, right, singleton, flip, Function.flip_def, Core.Rel.inl,
         Core.Rel.inr, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm]
-    · simp [spec, left, right, tail, prepend, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
+    · simp [spec, left, right, tail, prepend, flip, Function.flip_def, Core.Rel.inl,
         Core.Rel.inr, Core.Rel.rpair, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, eq_comm, xs.property]
   rw [← e]
   unfold GenK.alphaNonEmpty
@@ -1367,7 +1367,7 @@ private theorem alphaNonEmptyConv_code {A : Obj} :
   let spec := (toListDen ∘r splitList°) ∘r (singleton ∘r left ⊔ rpair head tail ∘r right)
   have e : spec = (graph alphaNonEmptyEl)° := by
     have ht (p : (Obj.prod A (.arr A)).El) (xs : (Obj.nonEmpty A).El) : tail p xs ↔ p.2 = xs.val := by
-      simp [tail, Core.Rel.graph, Core.Rel.recip, Function.flip_def, eq_comm]
+      simp [tail, Core.Rel.graph, flip, Function.flip_def, eq_comm]
     have hs (p : (Obj.prod A (.arr A)).El) (a : A.El) : singleton p a ↔ a = p.1 ∧ p.2 = [] := by
       constructor
       · rintro ⟨rfl, h⟩
@@ -1379,9 +1379,9 @@ private theorem alphaNonEmptyConv_code {A : Obj} :
     apply Core.Rel.ext
     intro ys x
     rcases x with a | ⟨a, xs⟩
-    · simp [spec, left, right, splitList, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
+    · simp [spec, left, right, splitList, flip, Function.flip_def, Core.Rel.inl,
         Core.Rel.inr, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, hs, eq_comm]
-    · simp [spec, left, right, splitList, head, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
+    · simp [spec, left, right, splitList, head, flip, Function.flip_def, Core.Rel.inl,
         Core.Rel.inr, Core.Rel.rpair, Core.Rel.graph, alphaNonEmptyEl, Subtype.ext_iff, ht, eq_comm]
   rw [← e]
   unfold GenK.alphaNonEmptyConv

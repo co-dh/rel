@@ -12,7 +12,7 @@ import Rel.Lang.DfnLaw
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- The pair test of `est(R)`: `dom(π₂ ∩ π₁R)` holds at `(b, c)` exactly where `R` holds from `b` to `c`. -/
 theorem Tm.estTest_den (ρ : Val) {B : Obj} (R : Tm B B) (b c : B.El) :
@@ -213,7 +213,7 @@ theorem Tm.estUnion_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wi
       ∃ s : List (Obj.El (.atom .i64)), ∀ b, b ∈ xs ↔ ∃ pre, pre <+: s ∧ (Tm.sumTm T (Tm.uni U)).den ρ pre b := by
     rintro a xss ⟨S, hS, _, rfl, rfl⟩ xs hx
     obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hx
-    simp only [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Prim.den_elemsRow, Prim.den_unelemsRow,
+    simp only [Tm.den, flip, Function.flip_def, Core.Rel.graph, Prim.den_elemsRow, Prim.den_unelemsRow,
       elemsDen] at hS
     obtain ⟨s1, -, L2, hL2, e⟩ := hS
     obtain ⟨y, -, z, hz, hzt⟩ := (((lamDen_iff _ _ _).1 hL2).2 t).1 (by rw [e]; exact ht)

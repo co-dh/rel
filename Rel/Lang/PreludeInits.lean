@@ -11,7 +11,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- The prelude's `inits = Λ(prefix)` at `[B] ⟶ [[B]]`. -/
 def Tm.initsDef (B : Obj) : Tm (.arr B) (.arr (.arr B)) := .lam (.prim (rowOf "prefix"))

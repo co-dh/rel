@@ -12,7 +12,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- `snoc` at `[B]×B ⟶ [B]`: `prelude.snoc.body` as the term the elaborator builds, `(𝟙×τ)` as `⟨π₁ 𝟙, π₂ τ⟩`. -/
 def Tm.snocDef (B : Obj) : Tm (.prod (.arr B) B) (.arr B) :=

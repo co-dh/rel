@@ -48,7 +48,7 @@ theorem Tm.CMap.sh_len {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
     simp only [PF.shOf]; omega
   | sum _ _ _ _ _ _ _ ih₁ ih₂ =>
     intro u w h
-    simp only [Tm.den, Pi.sup_apply, sup_Prop_eq, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at h
+    simp only [Tm.den, Pi.sup_apply, sup_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at h
     rcases h with ⟨x, rfl, y, h₁, rfl⟩ | ⟨x, rfl, y, h₂, rfl⟩
     · exact ih₁ _ _ h₁
     · exact ih₂ _ _ h₂
@@ -65,15 +65,15 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
   induction c with
   | one h =>
     intro y v; erw [h.den]; cases y; cases v
-    simp [Tm.den, Core.Rel.id, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl]
+    simp [Tm.den, Core.Rel.id, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl]
     exact ⟨()⟩
   | const m =>
     intro y v
-    simp [Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl, PF.shOf, -existsAndEq]
+    simp [Relation.Comp, flip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl, PF.shOf, -existsAndEq]
     exact ⟨fun h => ⟨_, rfl, _, h, rfl⟩, fun ⟨_, e, _, h, e'⟩ => by cases e; cases e'; exact h⟩
   | X h =>
     intro y v; erw [h.den]
-    simp [Tm.den, Core.Rel.id, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl]
+    simp [Tm.den, Core.Rel.id, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl]
     exact List.singleton_inj.symm
   | prod h h₁ h₂ c₁ c₂ ih₁ ih₂ =>
     intro y v; obtain ⟨a, b⟩ := y; obtain ⟨c, d⟩ := v
@@ -85,7 +85,7 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
       ⟨⟨(u₁, u₂), Prod.ext e₁ e₂, (w₁, w₂), ⟨⟨_, rfl, n₁'⟩, ⟨_, rfl, n₂'⟩⟩, Prod.ext e₃ e₄⟩, by rw [l₁, l₂]⟩,
       fun ⟨⟨u, e, w, ⟨⟨_, hx₁, n₁'⟩, ⟨_, hx₂, n₂'⟩⟩, e'⟩, l⟩ => ?_⟩
     subst hx₁ hx₂
-    simp only [Core.Rel.recip, Function.flip_def, Core.Rel.graph, PF.shOf, Prod.mk.injEq] at e e'
+    simp only [flip, Function.flip_def, Core.Rel.graph, PF.shOf, Prod.mk.injEq] at e e'
     obtain ⟨e₁, e₂⟩ := e; obtain ⟨e₃, e₄⟩ := e'
     obtain ⟨l₁, l₂⟩ := List.append_inj l (by
       rw [PF.split_len, PF.split_len, e₁, e₃]; exact (c₁.sh_len ρ _ _ n₁').symm)
@@ -94,8 +94,8 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
     intro y v
     erw [h.den]; simp only [Tm.den]; erw [h₁.den, h₂.den]; simp only [Tm.den]; erw [k₁.den, k₂.den]
     rcases y with a | a <;> rcases v with c | c <;>
-      simp only [Tm.den, Pi.sup_apply, sup_Prop_eq, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, PF.toEl, PF.split, PF.shOf]
-    all_goals simp [ih₁, ih₂, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+      simp only [Tm.den, Pi.sup_apply, sup_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, PF.toEl, PF.split, PF.shOf]
+    all_goals simp [ih₁, ih₂, Relation.Comp, flip, Function.flip_def, Core.Rel.graph]
     · intro _
       refine ⟨fun ⟨x, e, y, hn, e'⟩ => ⟨.inl x, congrArg Sum.inl e, .inl y, .inl ⟨x, rfl, y, hn, rfl⟩,
         congrArg Sum.inl e'⟩, fun ⟨x, e, y, hn, e'⟩ => ?_⟩

@@ -8,7 +8,7 @@ freyd's `InitialAlgebra F` is the left-fold list (`α = [nil, snoc]`, `F X = 1 +
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- (5.12) at `X := ⦇R⦈`, the converse of `Tm.foldUP_den`: `⦇[e,S]⦈` satisfies its own defining equation
     (`α ≫ ⦇R⦈ = F(⦇R⦈) ≫ R`, read through `α° `). -/

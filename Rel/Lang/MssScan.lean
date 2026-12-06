@@ -19,7 +19,7 @@ entire. `TO` need not be total arithmetic: the program's `oplus` is `(𝟙÷∋)
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 variable {E V : Obj}
 

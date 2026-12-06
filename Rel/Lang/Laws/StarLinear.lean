@@ -8,7 +8,7 @@ public import Rel.Core.Fix
 namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 theorem Prim.den_star {B : Obj} (T : _root_.Rel (Obj.El B) (Obj.El B)) :
     Prim.den (rowOf "star") B B [⟨B, B, T⟩] = Core.Rel.mu fun X => 𝟙 _ ∪ T ∘r X := by

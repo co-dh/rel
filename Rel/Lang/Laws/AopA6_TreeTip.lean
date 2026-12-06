@@ -62,7 +62,7 @@ def PF.mapConv : {b : Bool} → (F : PF Obj b) → {σ τ : Nat → Obj} → ((i
 theorem PF.convIn_den (ρ : Val) {S : Obj} {b : Bool} (F : PF Obj b) {σ τ : Nat → Obj} (R : (i : Nat) → Tm (σ i) (τ i))
     (c : Tm (F.app τ) (F.app σ)) (j : Tm (F.app τ) S) (hc : c.den ρ = ((PF.map PF.tmAlg F R).den ρ)°) :
     (F.convIn R c j).den ρ = ((PF.map PF.tmAlg F R).den ρ ∘r j.den ρ)° := by
-  cases F <;> first | rfl | (show (j.den ρ)° ∘r c.den ρ = _; rw [hc, Core.Rel.recip_comp])
+  cases F <;> first | rfl | (show (j.den ρ)° ∘r c.den ρ = _; rw [hc, Relation.flip_comp])
 
 /-- `PF.mapConv` denotes the converse of `PF.map`. -/
 theorem PF.mapConv_den (ρ : Val) : ∀ {b : Bool} (F : PF Obj b) {σ τ : Nat → Obj} (R : (i : Nat) → Tm (σ i) (τ i)),

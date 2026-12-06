@@ -6,7 +6,7 @@ import Rel.Lang.Laws.AopS2_10
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 theorem Tm.recip_of_comp_id_den {A B : Obj} {R : Tm A B} {S : Tm B A} (ρ : Val)
     (h1 : (Tm.id (A := A)).den ρ ≤ (Tm.comp R S).den ρ) (h2 : (Tm.comp S R).den ρ ≤ (Tm.id (A := B)).den ρ) :

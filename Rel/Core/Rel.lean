@@ -24,12 +24,9 @@ variable {α : Type u} {β : Type v} {γ : Type w} {δ : Type x}
 /-- The identity relation on `α`. -/
 abbrev id (α : Type u) : Rel α α := @Eq α
 
-/-- The converse `R°`. -/
-abbrev recip (R : Rel α β) : Rel β α := flip R
-
 
 scoped infixr:80 " ∘r " => Relation.Comp
-scoped postfix:max "°" => Rel.recip
+scoped postfix:max "°" => flip
 scoped infixl:70 (priority := high) " ∩ " => Min.min
 scoped infixl:65 (priority := high) " ∪ " => Max.max
 scoped notation "𝟘" => Bot.bot
@@ -95,9 +92,6 @@ theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ∘r inl) ⊔ ((inr : Rel 
     fun h => by subst h; cases x with | inl a => exact .inl ⟨a, rfl, rfl⟩ | inr b => exact .inr ⟨b, rfl, rfl⟩⟩
 
 /-! ### The allegory axioms (Freyd §2.1) and the distributive laws (§2.21) in `Rel(Set)` -/
-
-theorem recip_comp (R : Rel α β) (S : Rel β γ) : (R ∘r S)° = S° ∘r R° :=
-  ext fun _ _ => ⟨fun ⟨b, h, h'⟩ => ⟨b, h', h⟩, fun ⟨b, h, h'⟩ => ⟨b, h', h⟩⟩
 
 theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° := ext fun _ _ => Iff.rfl
 

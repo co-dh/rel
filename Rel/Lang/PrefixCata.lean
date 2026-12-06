@@ -6,7 +6,7 @@ import Rel.Programs.Prefix
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- **The fold and the prelude's text of `prefix` are one relation**: the body the prelude elaborates,
     `prelude.prefix.body`, at any objects `σ` (`Tm.instObj`). -/

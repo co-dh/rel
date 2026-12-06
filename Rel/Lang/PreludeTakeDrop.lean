@@ -17,7 +17,7 @@ import all Init.Data.Array.Basic
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 open Classical
 
 /-- The shape of both bodies: `cat°` cut to the cuts `(a, b)` whose first half has the count `N` (`L` the count) or
@@ -35,7 +35,7 @@ theorem Tm.cutBody_den (ρ : Val) {B : Obj} (L : Tm (.arr B) .long) (N M : Tm .o
     (Tm.cutBody L N M s₁ s₂).den ρ xs ys ↔ ∃ a b, xs = a ++ b ∧
       (((∃ w, L.den ρ a w ∧ N.den ρ () w) ∧ s₁.den ρ (a, b) ys) ∨
        ((∃ w, L.den ρ b w ∧ M.den ρ () w) ∧ s₂.den ρ (a, b) ys)) := by
-  simp only [Tm.cutBody, Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_uncat, Core.Rel.id, Core.Rel.recip, Function.flip_def,
+  simp only [Tm.cutBody, Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_uncat, Core.Rel.id, flip, Function.flip_def,
     Relation.Comp, Core.Rel.graph, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq]
   simp only [Core.Rel.graph, Prod.exists, Prod.mk.injEq, exists_eq_left]
   constructor <;> grind

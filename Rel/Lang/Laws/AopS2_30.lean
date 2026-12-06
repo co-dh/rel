@@ -10,7 +10,7 @@ the freyd declaration `<name>` read off `Tm.den`, so that `Rel/Programs/Aop/S2_3
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- Within the identity universes `ldivDen` is the book's left division. -/
 theorem ldivDen_id {A B C : Obj} {R : _root_.Rel (Obj.El A) (Obj.El B)} {S : _root_.Rel (Obj.El A) (Obj.El C)} :

@@ -13,7 +13,7 @@ product law the `consNat` calc cites. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- `nil ⦇[e,S]⦈ʳ = e`, at the term the program elaborates: `nil` behind the universe `uni(1)` of its source, which
     `Tm.uni_one_comp` drops. -/
@@ -225,7 +225,7 @@ theorem Tm.fold1Step_map {C A B : Obj} (ρ : Val) (f : Tm C A) (w : Tm A B) (S :
   funext ⟨c, s⟩ v
   apply propext
   simp only [Tm.fold1Step, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id,
-    Core.Rel.recip, Function.flip_def]
+    flip, Function.flip_def]
   rcases s with u | b0 <;> rcases v with v0 | v1 <;> simp [Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prod.exists]
 
 /-- `F(f) fold1(w, S) = fold1(f w, (f×𝟙) S)`: `F(f)` is the fold `⦇[nil, (f×𝟙)cons]⦈ʳ` (`typeFunctor`), fused into
@@ -281,20 +281,20 @@ theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
     obtain ⟨v, hv, hb⟩ := h
     obtain ⟨v', hv', hR⟩ := hx xs v hv
     rcases v with u | v1
-    · simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inr, Core.Rel.graph] at hb
+    · simp [Tm.den, flip, Function.flip_def, Core.Rel.inr, Core.Rel.graph] at hb
     rcases v' with u' | c
     · simp [Tm.den, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hR
-    · simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hR hb
+    · simp [Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hR hb
       subst hb
-      simp only [Tm.fold1Of, Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inr]
+      simp only [Tm.fold1Of, Tm.den, flip, Function.flip_def, Core.Rel.inr]
       exact ⟨c, ⟨_, hv', rfl⟩, hR⟩
   · refine fun u x h => ?_
     simp [Tm.den, Core.Rel.inl, Core.Rel.graph] at h
     subst h
-    simp [Tm.den, Core.Rel.inl, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+    simp [Tm.den, Core.Rel.inl, flip, Function.flip_def, Core.Rel.graph]
   · refine fun ⟨d, c⟩ v h => ?_
     simp only [Tm.fold1Step, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id,
-      Core.Rel.recip, Function.flip_def] at h ⊢
+      flip, Function.flip_def] at h ⊢
     rcases c with u0 | c0 <;> simp [Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prod.exists] at h ⊢
     · obtain ⟨b1, hb, rfl⟩ := h
       obtain ⟨b', hw', hT⟩ := hw d b1 hb
@@ -317,20 +317,20 @@ theorem Tm.nonEmptyLax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Le
   refine Tm.fold1Lax_den ρ ?_ ?_
   · refine fun a b hab => ?_
     obtain ⟨x, hx, hT⟩ := h (Sum.inl a) b
-      ⟨Sum.inl a, by simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.id],
-        by simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, hab]⟩
-    simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hx ⊢
+      ⟨Sum.inl a, by simp [Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.id],
+        by simp [Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, hab]⟩
+    simp [Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hx ⊢
     exact ⟨x, hx, hT⟩
   · refine fun ⟨a, c⟩ b hab => ?_
     simp only [Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id] at hab
     obtain ⟨⟨a1, b1⟩, ⟨⟨_, ha, ha1⟩, ⟨_, hc, hT0⟩⟩, hS0⟩ := hab
     obtain ⟨x, hx, hT⟩ := h (Sum.inr (a, c)) b
       ⟨Sum.inr (a1, b1), by
-        simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair,
+        simp [Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair,
           Core.Rel.id]
         subst ha hc; exact ⟨ha1.symm, hT0⟩,
-        by simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, hS0]⟩
-    simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hx ⊢
+        by simp [Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, hS0]⟩
+    simp [Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hx ⊢
     exact ⟨x, hx, hT⟩
 
 /-! ### LF-4c: `fold1` is the unique solution of its equation, and lives on the non-empty lists -/
@@ -341,7 +341,7 @@ theorem Tm.fold1Step_iff {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B)
     (Tm.fold1Step w S).den ρ (a, u) v ↔ ∃ b, v = Sum.inr b ∧
       ((∃ x, u = Sum.inl x) ∧ w.den ρ a b ∨ ∃ c, u = Sum.inr c ∧ S.den ρ (a, c) b) := by
   simp only [Tm.fold1Step, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id,
-    Core.Rel.recip, Function.flip_def]
+    flip, Function.flip_def]
   simp [Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prod.exists]
   exact exists_congr fun b => and_comm
 
@@ -361,7 +361,7 @@ theorem Tm.fold1F_inl {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) B)
 /-- `fold1(w,S)` has no image on `[]`. -/
 theorem Tm.fold1Of_nil {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) B) (b : B.El) :
     ¬ (Tm.fold1Of w S).den ρ [] b := by
-  simp only [Tm.fold1Of, Tm.den, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inr, Core.Rel.graph]
+  simp only [Tm.fold1Of, Tm.den, Relation.Comp, flip, Function.flip_def, Core.Rel.inr, Core.Rel.graph]
   rintro ⟨v, hv, rfl⟩
   obtain ⟨a, ha⟩ := (foldrDen_empty _ _ _).1 hv
   obtain ⟨rfl, m, hm⟩ := (Tm.ran_den' ρ _ a _).1 ha
@@ -371,7 +371,7 @@ theorem Tm.fold1Of_nil {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) B
 theorem Tm.fold1Of_cons {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) B) (a : A.El) (ys : List A.El) (b : B.El) :
     (Tm.fold1Of w S).den ρ (a :: ys) b ↔
       (ys = [] ∧ w.den ρ a b) ∨ ∃ c, (Tm.fold1Of w S).den ρ ys c ∧ S.den ρ (a, c) b := by
-  simp only [Tm.fold1Of, Tm.den, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inr, Core.Rel.graph]
+  simp only [Tm.fold1Of, Tm.den, Relation.Comp, flip, Function.flip_def, Core.Rel.inr, Core.Rel.graph]
   constructor
   · rintro ⟨_, hF, rfl⟩
     obtain ⟨u, hu, hs⟩ := (foldrDen_cons _ _ _ _ _).1 hF
@@ -474,7 +474,7 @@ theorem Tm.fold1UP_den {A B : Obj} {n : Lean.Name} {nv : Option Lean.Name} {os :
       ∃ a ys c, xs = a :: ys ∧ X.den ρ ys c ∧ S.den ρ (a, c) b := by
     intro xs b
     refine (Iff.of_eq (congrFun (congrFun h xs) b)).trans ?_
-    simp only [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.id, Prim.den_tau, Prim.den_uncons,
+    simp only [Tm.den, flip, Function.flip_def, Core.Rel.id, Prim.den_tau, Prim.den_uncons,
       Core.Rel.rpair, Core.Rel.graph]
     constructor
     · rintro (⟨b1, ⟨b', h1, hxs⟩, hw⟩ | ⟨⟨a, c⟩, ⟨q, hxs, ⟨_, rfl, h1⟩, ⟨_, rfl, hX⟩⟩, hS⟩)
@@ -547,7 +547,7 @@ theorem Tm.concatFold_den {B : Obj} (ρ : Val) :
   rw [foldDen_iff, foldDen_iff]
   refine exists_congr fun l => exists_congr fun hl => and_congr_left' ?_
   simp only [Tm.ran_den', Tm.nil, Tm.den, Prim.den_nilRow, nilDen, Core.Rel.graph]
-  simp [Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+  simp [flip, Function.flip_def, Core.Rel.graph]
   exact fun _ => ⟨0⟩
 
 /-! ### The pieces of `listFix.up` and `down` under the list map: each moves positions only, so `F(S)` passes it -/
@@ -679,7 +679,7 @@ theorem alConvAl_den {A : Obj} (ρ : Val) :
   simp only [Tm.den, Prim.den_alphaNonEmpty, Prim.den_alphaNonEmptyConv]
   funext y y'
   apply propext
-  simp only [Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
+  simp only [flip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
   constructor
   · rintro ⟨x, h1, h2⟩; exact h1.trans h2.symm
   · rintro rfl
@@ -693,7 +693,7 @@ theorem alAlConv_den {A : Obj} (ρ : Val) :
   simp only [Tm.den, Prim.den_alphaNonEmpty, Prim.den_alphaNonEmptyConv]
   funext x x'
   apply propext
-  simp only [Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
+  simp only [flip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
   constructor
   · rintro ⟨y, h1, h2⟩; exact alphaNonEmptyEl_inj (h1.symm.trans h2)
   · rintro rfl; exact ⟨_, rfl, rfl⟩
@@ -709,9 +709,9 @@ theorem alBridge_den {A : Obj} (ρ : Val) :
   funext x ys
   apply propext
   rcases x with a | ⟨a, t⟩
-  · simp [Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  · simp [flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.rpair, Core.Rel.id, alphaNonEmptyEl, eq_comm]
-  · simp [Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  · simp [flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.rpair, Core.Rel.id, alphaNonEmptyEl, eq_comm]
 
 /-- `α X = Y ⟹ X = α° Y`, by `α° α = 𝟙`. -/
@@ -732,7 +732,7 @@ theorem alSplit_den {A B : Obj} {Y : Tm (.sum A (.prod A (.nonEmpty A))) B} (ρ 
   simp only [Tm.den, Prim.den_toNonEmptyRow, Prim.den_alphaNonEmptyConv, Prim.den_tau, Prim.den_uncons]
   funext xs b
   apply propext
-  simp only [Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  simp only [flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
     Core.Rel.rpair, Core.Rel.id]
   constructor
   · rintro ⟨x, ⟨y, hxs, hy⟩, hY⟩

@@ -452,7 +452,7 @@ def objNorm (e : Lean.Expr) : MetaM Lean.Expr := do
     by defeq, else by `decide` or the default simp set. -/
 def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
-  let rules ← [`Rel.Core.Rel.comp_assoc, `Rel.Core.Rel.recip_comp, `Rel.Core.Rel.recip_union,
+  let rules ← [`Rel.Core.Rel.comp_assoc, `Relation.flip_comp,`Rel.Core.Rel.recip_union,
     `flip_flip, `Rel.Core.Rel.rpair_proj_recip].foldlM (fun s n => s.addConst n) (← denRules)
   -- `R/S` unfolded to its `(S°\R°)°`: else `recip_recip` reads the reducible `(R/S)°` as `(S°\R°)°°` and leaves
   -- `S°\R°`, so a citation's `((R/S)°)°` ends as `(S°\R°)°` with its operands simplified, where `R/S` kept them

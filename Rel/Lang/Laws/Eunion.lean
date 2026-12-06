@@ -11,7 +11,7 @@ public import Rel.Lang.Den
 namespace Rel.Lang
 
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 variable {A B : Obj}
 

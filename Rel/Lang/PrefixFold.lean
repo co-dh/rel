@@ -5,7 +5,7 @@ import Rel.Lang.Laws.FoldUP
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id recip inl inr junc
+open Rel.Core.Rel hiding id inl inr junc
 
 /-- **The fold of `nil ∪ cons` means the prefixes**, whatever its seed `e` whose values are `[]` alone. -/
 theorem Tm.prefixFold_iff (ρ : Val) {B : Obj} (e : Tm (.arr B) (.arr B)) (he : ∀ v, (∃ a, e.den ρ a v) ↔ v = [])
@@ -65,7 +65,7 @@ theorem Tm.prefixFold_seed (ρ : Val) {B : Obj} (v : B.arr.El) :
     (∃ a, (Tm.prefixSeed B).den ρ a v) ↔ v = [] := by
   simp only [Tm.prefixSeed, Tm.den, Tm.argDen, Tm.nil]
   erw [Prim.den_ranRow, Prim.den_nilRow]
-  simp only [Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph, nilDen]
+  simp only [Core.Rel.id, flip, Function.flip_def, Core.Rel.graph, nilDen]
   have i : Fin (USize.ofNat 1).toNat := ⟨0, by simp [USize.toNat_ofNat]⟩
   constructor
   · rintro ⟨_, rfl, -, -, _, -, rfl⟩
@@ -93,7 +93,7 @@ theorem Tm.prefixEq_den {B : Obj} (ρ : Val) :
           (Tm.outr.comp ((Tm.prim (rowOf "uncat") : Tm B.arr (.prod B.arr B.arr)).comp Tm.outl)))).comp
         (Tm.join (Tm.nil : Tm (.prod B B.arr) B.arr) (Tm.prim (rowOf "cons"))))) := by
   funext xs ys; apply propext
-  simp only [↓Tm.closedNil_den, Tm.nil, Tm.den, Prim.den_nilRow, Prim.den_cons, Prim.den_uncat, Prim.den_uncons, nilDen, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
+  simp only [↓Tm.closedNil_den, Tm.nil, Tm.den, Prim.den_nilRow, Prim.den_cons, Prim.den_uncat, Prim.den_uncons, nilDen, Core.Rel.rpair, flip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
   constructor
   · rintro ⟨⟨a, t⟩, h1, h2⟩
     simp only at h1 h2; subst h2

@@ -111,7 +111,7 @@ def LevelTrees {F : PF Obj true} {m : USize} (S : PF.Cols false F m) (L : Levels
 /-- The fold on the trees of the nodes `s ≤ k < N`, keyed by `keyN k`. -/
 def foldFrom {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) (T : Nat → (Obj.fix F).El) (N s : Nat) :
     _root_.Rel (Obj.atom .i64).El B.El :=
-  Relation.Comp (Core.Rel.recip (Core.Rel.graph keyN)) (Relation.Comp (Core.Rel.corefl (Nat.le s))
+  Relation.Comp (flip (Core.Rel.graph keyN)) (Relation.Comp (Core.Rel.corefl (Nat.le s))
     (Relation.Comp (Core.Rel.corefl (GT.gt N)) (Relation.Comp (Core.Rel.graph T) (foldRel H))))
 
 /-- The pointwise form of `foldFrom`. -/
