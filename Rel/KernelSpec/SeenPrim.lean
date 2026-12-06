@@ -334,7 +334,7 @@ theorem seenPrims_eq {n : Nat} (hn : n < 2 ^ 64) (ks : List (Array UInt64))
     rw [hF, List.mem_filter, List.mem_range] at hm
     refine ⟨hm.1, hm.2, ?_⟩
     have := hrank i hm.1 hm.2
-    exact (List.getElem?_inj (List.getElem?_eq_some_iff.1 h).1 hnodup (h.trans this.symm)).symm
+    exact ((List.getElem?_inj (List.getElem?_eq_some_iff.1 h).1 hnodup).1 (h.trans this.symm)).symm
   have hG : ∀ i < n, groupOf (keyAt ks) n i = cnt ks (i + 1) - 1 := by
     intro i
     induction i using Nat.strongRecOn with

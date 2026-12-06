@@ -1131,7 +1131,8 @@ theorem kscan_null_ok (n : USize) (e : Enc) : ∃ r, kscan .null false .i64 .u1 
     intro op g s l
     induction l with
     | nil => exact fun o => ⟨o, rfl⟩
-    | cons i l ih => intro o; simpa [kscanRow, List.foldlM_cons, bind, Except.bind, pure, Except.pure] using ih _
+    | cons i l ih => intro o; simpa [kscanRow, List.foldlM_cons, bind, Except.bind, pure, Except.pure, Functor.map,
+        Except.map] using ih _
   obtain ⟨a, ha⟩ := hf .null (Array.replicate n.toNat 1) (foRNuls n e) (List.range n.toNat) #[]
   obtain ⟨b, hb⟩ := hf .first (Array.replicate n.toNat 1) #[] (List.range n.toNat) #[]
   simp [kscan, kscanRefuses, kscanCols, kscanStream, nulFillOf, hraw, chainAll_nil, segAll, Op.readsDivisor,
