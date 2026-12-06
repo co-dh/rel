@@ -93,7 +93,7 @@ theorem Gen.atom_get {t : QAtomicType} {n : USize} {ws : List Nat} {hw : t.width
 
 /-- **The literal `0`** of a body, as `Expand.atomE` writes `zeroCol .i64`, is `zeroCol .i64`: one word `0`, whose
     `Gen.words` is `#[0]`, the array `zeroCol` encodes. -/
-theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) [0] = (zeroCol .i64 (by decide), true) := by
+theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) [0] = (zeroCol .i64, true) := by
   have h1 : (USize.ofNat 1).toNat = 1 := by simp
   have hw : Gen.words (USize.ofNat 1).toNat [0] = #[0] := by
     rw [h1]; apply Array.ext <;> simp [Gen.words]
@@ -386,7 +386,7 @@ theorem Tm.den_keyedRow (ρ : Val) {r : Prim} (hr : r ∈ prims) (hk : r.keyLift
 /-- `at(0) ≜ ⟨𝟙, ⊤{0}⟩ at : [B] ⟶ B`, the head of an array; the index `0` is the one-word column `zeroCol`, whose row
     `zeroCol_row` states (a `col [0]` literal has no row lemma). -/
 def Tm.at0 {B : Obj} : Tm (.arr B) B :=
-  .comp (.pair .id (.top (.uni (A := .atom .i64) (zeroCol .i64 rfl)))) (.prim indexRow)
+  .comp (.pair .id (.top (.uni (A := .atom .i64) (zeroCol .i64)))) (.prim indexRow)
 
 /-- **`lt` on any object `B`, a definition (B5b3)**: `dom(Λ(π₁ ∪ π₂) at(0) ∩ π₁) − dom(π₁ ∩ π₂)`, the coreflexive on
     the pairs `(x, y)` whose sorted two-element array `Λ(π₁ ∪ π₂)` starts with `x`, minus the pairs `x = y`
@@ -468,7 +468,7 @@ theorem Tm.at0_den (ρ : Val) {B : Obj} (xs : Obj.El (.arr B)) (b : Obj.El B) :
     (Tm.at0 (B := B)).den ρ xs b ↔ ∃ h : 0 < xs.length, b = xs[0]'h := by
   simp only [Tm.at0, Tm.den, Tm.argDen, Prim.den_indexRow]
   simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.id, atOn_iff]
-  have h0 : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64 rfl) i = (0 : Int64) := fun i => by erw [zeroCol_row]; rfl
+  have h0 : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64) i = (0 : Int64) := fun i => by rw [zeroCol_row]; rfl
   simp only [h0, exists_eq_left, exists_const, and_true, true_and, exists_and_left]
   constructor
   · rintro ⟨⟨ys, k⟩, ⟨rfl, -, hk⟩, -, h⟩

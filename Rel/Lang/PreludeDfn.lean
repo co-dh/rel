@@ -215,7 +215,7 @@ theorem Tm.frontDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {t' :
 
 /-- `length ≜ ⦇[0, π₁ succ]⦈`, the base `0` on the universe `u₀`, the step on `u`. -/
 def Tm.lengthDef {E : Obj} (u₀ u : Tm .long .long) : Tm (.arr E) .long :=
-  .fold (.ran (.comp u₀ (.uni (A := .atom .i64) (zeroCol .i64 rfl)))) (.comp .outl (Tm.cut1 succRow u))
+  .fold (.ran (.comp u₀ (.uni (A := .atom .i64) (zeroCol .i64)))) (.comp .outl (Tm.cut1 succRow u))
 
 /-- `sum ≜ ⦇[0, plus]⦈` at the atom `t`. -/
 def Tm.sumDef {t : QAtomicType} (h : t.ordNum.isSome) (u₀ u : Tm (.atom t) (.atom t)) :
@@ -230,7 +230,7 @@ theorem Tm.lengthDef_row (ρ : Val) {E : Obj} (u₀ u : Tm .long .long) {P : Obj
     ((Tm.lengthDef u₀ u).den ρ x w ↔ (Tm.comp (.prim lengthRow) u).den ρ x w) ∧
       ((∀ x, P x) → ((Tm.lengthDef u₀ u).den ρ x w ↔ (Tm.prim lengthRow : Tm (.arr E) .long).den ρ x w)) := by
   -- `⦇[0, π₁ succ]⦈`: the counts `0…n` rise from `0`, so all are in `P` iff `n` is
-  have hd := count_iff (ranZeroCol_den (t := .i64) rfl u₀ ρ hU₀) hU x hx w
+  have hd := count_iff (ranZeroCol_den (t := .i64) (by decide) u₀ ρ hU₀) hU x hx w
   simp only [Tm.lengthDef, Tm.den, Prim.den_lengthRow, Tm.cut1_succ_den ρ u fun x y h => ((hU x y).1 h).1]
   rw [hd]
   have hx : x.length < 2 ^ 63 := hx
@@ -285,9 +285,9 @@ theorem Tm.ascDef_row (ρ : Val) {B : Obj} (Pa G : Tm B B) (u₀ u : Tm .long .l
 /-- The seed of the `length` and `sum` bodies, the table `{((), 0)}` (its column the literal `0`, `Gen.atom_zero`):
     its one value is `0`. -/
 theorem Gen.relVZero_rep (ρ : Val) (a : Obj.one.El) (b : Int64) : Rep.rep (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1)
-    (Gen.oneV false (USize.ofNat 1)) (zeroCol .i64 rfl, true)).fst a b ↔ b = 0 :=
+    (Gen.oneV false (USize.ofNat 1)) (zeroCol .i64, true)).fst a b ↔ b = 0 :=
   (Tm.relV_den (A := .one) (B := .atom .i64) (n := USize.ofNat 1) ρ (Gen.oneV false (USize.ofNat 1))
-      ((zeroCol .i64 rfl : Arr .i64 (USize.ofNat 1)), true) a b).trans ⟨fun ⟨i, _, h⟩ => by rw [← h, zeroCol_row]; rfl,
+      ((zeroCol .i64 : Arr .i64 (USize.ofNat 1)), true) a b).trans ⟨fun ⟨i, _, h⟩ => by rw [← h, zeroCol_row]; rfl,
     fun h => ⟨⟨0, by simp [USize.toNat_ofNat]⟩, Subsingleton.elim _ _, by rw [h, zeroCol_row]; rfl⟩⟩
 
 /-- `pull(f, Q) ≜ dom(f Q)` is `f*(Q)` for a coreflexive `Q`: `f Q Q° f° = f Q f°` as `Q Q° = Q`. -/
@@ -328,7 +328,7 @@ theorem Tm.lengthDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {P :
         (t'.den ρ x w ↔ (Tm.prim lengthRow : Tm ((Obj.arr (Obj.atom .general)).inst ph σ) .long).den ρ x w)) := by
   obtain rfl := Except.ok.inj ht
   have hl := Tm.lengthDef_row ρ (E := (Obj.atom .general).inst ph σ) (.var 1) (.var 1) hP hU hU x hx w
-  have hz := ranZeroCol_den (t := .i64) rfl (.var 1) ρ (P := P) hU
+  have hz := ranZeroCol_den (t := .i64) (by decide) (.var 1) ρ (P := P) hU
   have hb : QAtomicType.ofBits .i64 0 = (0 : Int64) := rfl
   haveI : Nonempty (Obj.inst ph σ Obj.one).El := ⟨()⟩
   simp only [Tm.lengthDef, Tm.den, Tm.argDen, Gen.atom_zero, cast_eq] at hl hz ⊢
@@ -348,8 +348,8 @@ theorem Tm.sumDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {P : (O
       (.var 0 : Tm (.atom .i64) (.atom .i64))) (.prim sumRow : Tm (.arr (.atom .i64)) (.atom .i64))) (.var 0)).den ρ x w) ∧
       ((∀ x, P x) → (t'.den ρ x w ↔ (Tm.prim sumRow : Tm (.arr (.atom .i64)) (.atom .i64)).den ρ x w)) := by
   obtain rfl := Except.ok.inj ht
-  have hl := Tm.sumDef_row ρ (t := .i64) rfl (by decide) (.var 0) (.var 0) hP hU hU x hx w
-  have hz := ranZeroCol_den (t := .i64) rfl (.var 0) ρ (P := P) hU
+  have hl := Tm.sumDef_row ρ (t := .i64) (by decide) (by decide) (.var 0) (.var 0) hP hU hU x hx w
+  have hz := ranZeroCol_den (t := .i64) (by decide) (.var 0) ρ (P := P) hU
   have hb : QAtomicType.ofBits .i64 0 = (0 : Int64) := rfl
   haveI : Nonempty (Obj.inst ph σ Obj.one).El := ⟨()⟩
   simp only [Tm.sumDef, Tm.den, Tm.argDen, Gen.atom_zero, cast_eq] at hl hz ⊢
