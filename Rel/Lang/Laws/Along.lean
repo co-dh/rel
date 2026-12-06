@@ -106,13 +106,13 @@ theorem Tm.anyDef_pullDef (ρ : Val) {A B : Obj} (c : Tm A B) (Q : Tm B B)
   have hpull : ∀ x y, (Tm.pullDef c Q).den ρ x y → x = y := fun x y h => by
     rw [Tm.pullDef_den ρ c Q hQ] at h; exact h.1
   have hs : (c.den ρ)° ≫ c.den ρ ⊑ 𝟙 B.El := fun b b' ⟨a, h1, h2⟩ => hc a b b' h1 h2
-  have h := Core.Rel.any_inter_pull (P := 𝟙 A.El) (Q := Q.den ρ) hs (Core.Rel.le_refl _)
+  have h := Core.Rel.any_inter_pull (P := 𝟙 A.El) (Q := Q.den ρ) hs (_root_.le_refl _)
   have e : 𝟙 A.El ∩ Core.Rel.pull (c.den ρ) (Q.den ρ) = Core.Rel.pull (c.den ρ) (Q.den ρ) :=
     Core.Rel.ext fun _ _ => ⟨fun h => h.2, fun h => ⟨h.1, h⟩⟩
   rw [Tm.anyDef_den ρ c _ hpull, Tm.pullDef_den ρ c Q hQ, ← e, h]
   show _ = (Tm.ran c).den ρ ∩ Q.den ρ
   rw [Tm.ran_den ρ c]
-  simp only [Core.Rel.any, Core.Rel.id_comp, Core.Rel.comp_id, Core.Rel.recip_recip]
+  simp only [Core.Rel.any, Core.Rel.id_comp, Core.Rel.comp_id, flip_flip]
 
 /-- T4′ `∃_{f g} = ∃_g ∃_f` for a coreflexive `P`. -/
 theorem Tm.anyDef_comp (ρ : Val) {A B C : Obj} (f : Tm A B) (g : Tm B C) (P : Tm A A)

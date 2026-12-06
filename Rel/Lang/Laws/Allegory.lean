@@ -12,7 +12,7 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- `R ∩ S ⊑ R`. -/
 theorem Tm.meetLe_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Core.Rel.le (Tm.den ρ (R.meet S)) (Tm.den ρ R) :=
-  Core.Rel.inter_le_left _ _
+  inf_le_left
 
 /-- `R ∩ S = S ∩ R`. -/
 theorem Tm.meetComm_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Tm.den ρ (R.meet S) = Tm.den ρ (S.meet R) :=

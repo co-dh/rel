@@ -112,31 +112,12 @@ theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ∪ ((inr : Rel �
   ext fun x y => ⟨fun h => h.elim (fun ⟨_, hx, hy⟩ => hx.trans hy.symm) (fun ⟨_, hx, hy⟩ => hx.trans hy.symm),
     fun h => by subst h; cases x with | inl a => exact .inl ⟨a, rfl, rfl⟩ | inr b => exact .inr ⟨b, rfl, rfl⟩⟩
 
-theorem le_refl (R : Rel α β) : R ⊑ R := fun _ _ h => h
-
-theorem le_antisymm {R S : Rel α β} (h₁ : R ⊑ S) (h₂ : S ⊑ R) : R = S :=
-  ext fun a b => ⟨h₁ a b, h₂ a b⟩
-
-theorem le_trans {R S T : Rel α β} (h₁ : R ⊑ S) (h₂ : S ⊑ T) : R ⊑ T :=
-  fun a b h => h₂ a b (h₁ a b h)
-
 /-! ### The allegory axioms (Freyd §2.1) and the distributive laws (§2.21) in `Rel(Set)` -/
-
-theorem recip_recip (R : Rel α β) : R°° = R := rfl
 
 theorem recip_comp (R : Rel α β) (S : Rel β γ) : (R ≫ S)° = S° ≫ R° :=
   ext fun _ _ => ⟨fun ⟨b, h, h'⟩ => ⟨b, h', h⟩, fun ⟨b, h, h'⟩ => ⟨b, h', h⟩⟩
 
 theorem recip_union (R S : Rel α β) : (R ∪ S)° = R° ∪ S° := ext fun _ _ => Iff.rfl
-
-theorem inter_le_left (R S : Rel α β) : R ∩ S ⊑ R := fun _ _ h => h.1
-
-theorem inter_le_right (R S : Rel α β) : R ∩ S ⊑ S := fun _ _ h => h.2
-
-theorem le_inter {R S T : Rel α β} (h₁ : T ⊑ R) (h₂ : T ⊑ S) : T ⊑ R ∩ S :=
-  fun a b h => ⟨h₁ a b h, h₂ a b h⟩
-
-theorem zero_le (R : Rel α β) : 𝟘 ⊑ R := fun _ _ h => h.elim
 
 /-- The modular law: `R S ∩ T ⊑ (R ∩ T S°) S`. -/
 theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ∩ T ⊑ (R ∩ (T ≫ S°)) ≫ S :=

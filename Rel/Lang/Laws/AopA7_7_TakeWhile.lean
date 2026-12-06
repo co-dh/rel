@@ -178,7 +178,7 @@ theorem Tm.takewhileMonoNil_den {E : Obj} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
     (h1 : (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ ⊑ (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ)
     (h2 : (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ ⊑ (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ) :
     (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ = (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ :=
-  Core.Rel.le_antisymm h1 h2
+  _root_.le_antisymm h1 h2
 
 /-- `(𝟙×Q)(⟨π₁p, π₂⟩cons ∪ ⊸ nil) ⊑ (⟨π₁p, π₂⟩cons ∪ ⊸ nil)Q` (`takewhile_mono_cons`), for any `p` and any `Q` that `cons`
 commutes past (`⟨π₁, π₂Q⟩cons ⊑ cons Q`) and keeps `[]` (`nil ⊑ nil Q`). -/

@@ -36,7 +36,7 @@ abbrev Dom (f : Rel α β) : Type u := {P : Rel α α // P ⊑ 𝟙 α ∧ P ⊑
 /-- T1 `f* ⊣ ∀_f` on coreflexives: `f*(X) ⊑ P ↔ X ⊑ ∀_f(P)`, by `galois_ldiv` and `f ≫ X ⊑ P ≫ f ↔ f*(X) ⊑ P`. -/
 theorem galois_pull_every (f : Rel α β) :
     GaloisConnection (α := Cor β) (β := Cor α)
-      (fun X => ⟨pull f X.1, inter_le_left _ _⟩) (fun P => ⟨every f P.1, inter_le_left _ _⟩) :=
+      (fun X => ⟨pull f X.1, inf_le_left⟩) (fun P => ⟨every f P.1, inf_le_left⟩) :=
   fun ⟨X, hX⟩ ⟨P, hP⟩ => by
   show pull f X ⊑ P ↔ X ⊑ every f P
   have key : f ≫ X ⊑ P ≫ f ↔ pull f X ⊑ P := by
@@ -58,7 +58,7 @@ theorem galois_pull_every (f : Rel α β) :
 (`f° ≫ f ⊑ 𝟙`), `⇒` that `P` is a coreflexive inside the domain of `f`. -/
 theorem galois_any_pull {f : Rel α β} (hf : f° ≫ f ⊑ 𝟙 β) :
     GaloisConnection (α := Dom f) (β := Rel β β) (fun P => any f P.1)
-      (fun Q => ⟨pull f Q,inter_le_left _ _, fun a a' ⟨e, b, hb, _⟩ => by subst e; exact ⟨b, hb, hb⟩⟩) :=
+      (fun Q => ⟨pull f Q,inf_le_left, fun a a' ⟨e, b, hb, _⟩ => by subst e; exact ⟨b, hb, hb⟩⟩) :=
   fun ⟨P, hP, hd⟩ Q => show any f P ⊑ Q ↔ P ⊑ pull f Q from ⟨fun h => by
     intro a a' ha
     have e : a = a' := hP a a' ha

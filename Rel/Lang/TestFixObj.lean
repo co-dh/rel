@@ -155,7 +155,7 @@ rel_program objRelator where
 
 theorem Tm.meetLe_den (ρ : Val) :
     Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm A B).meet (Tm.var 1))) (Tm.den ρ (Tm.var 0 : Tm A B)) :=
-  Core.Rel.inter_le_left _ _
+  inf_le_left
 
 open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program defCallCite where

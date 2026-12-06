@@ -63,7 +63,7 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
     fun X g wX hg => agrees_empty ((reps_iff _ _ _).1 (hφ X wX {} Known.wf_empty) g hg)
   have hfix : rep s ∩ Φ (Core.Rel.nu fun X => rep s ∩ Φ X) = Core.Rel.nu fun X => rep s ∩ Φ X :=
     nu_fix (φ := fun X => rep s ∩ Φ X) fun X Y hXY =>
-      le_inter (inter_le_left _ _) (Core.Rel.le_trans (inter_le_right _ _) (hm hXY))
+      le_inf inf_le_left (_root_.le_trans inf_le_right (hm hXY))
   -- a round: `Y = X ∩ g`, `rep g = Φ(rep X)`, then `pack`
   have round : ∀ X Y Y', X.WF → ((φ X).runE {} >>= X.inter) = .ok Y → Y.pack = .ok Y' →
       Y'.toList.Nodup ∧ (∀ a b, Y'.Holds a b ↔ X.Holds a b ∧ Φ (rep X) a b) ∧ Y'.WF := by
@@ -90,7 +90,7 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
   have hX := Tab.holds_of_n dt dX (fun a b hab => ((ht a b).1 hab).1) hn
   have hXt : rep X = rep t := Core.Rel.ext fun a b => ⟨hX a b, fun h => ((ht a b).1 h).1⟩
   have e : rep t = Core.Rel.nu fun X => rep s ∩ Φ X := by
-    refine Core.Rel.le_antisymm (le_nu (fun a b hab => ?_))
+    refine _root_.le_antisymm (le_nu (fun a b hab => ?_))
       (fun a b hab => hX a b (nX a b hab))
     obtain ⟨hx, hΦ⟩ := (ht a b).1 hab
     show (rep s ∩ Φ (rep t)) a b
@@ -118,7 +118,7 @@ theorem mu_sound {A B : Obj} {w : String} {cap : Nat} {lin : Bool} {φ : Tab A B
         (Core.Rel.mu Φ) (fun X hX a b hx => pre a b ((hm (hX)) a b hx))
         (show Tab.muLin w cap (fun X => (φ X).runE {}) = .ok t from h)
       exact ⟨m, f⟩
-  have e : rep t = Core.Rel.mu Φ := Core.Rel.le_antisymm mt (mu_le (ft))
+  have e : rep t = Core.Rel.mu Φ := _root_.le_antisymm mt (mu_le (ft))
   exact fun x y _ _ _ => by rw [e]
 
 end GenK

@@ -453,7 +453,7 @@ def objNorm (e : Lean.Expr) : MetaM Lean.Expr := do
 def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
   let rules ← [`Rel.Core.Rel.comp_assoc, `Rel.Core.Rel.recip_comp, `Rel.Core.Rel.recip_union,
-    `Rel.Core.Rel.recip_recip, `Rel.Core.Rel.rpair_proj_recip].foldlM (fun s n => s.addConst n) (← denRules)
+    `flip_flip, `Rel.Core.Rel.rpair_proj_recip].foldlM (fun s n => s.addConst n) (← denRules)
   -- `R/S` unfolded to its `(S°\R°)°`: else `recip_recip` reads the reducible `(R/S)°` as `(S°\R°)°°` and leaves
   -- `S°\R°`, so a citation's `((R/S)°)°` ends as `(S°\R°)°` with its operands simplified, where `R/S` kept them
   let rules ← rules.addDeclToUnfold `Rel.Lang.rdivDen
@@ -733,7 +733,7 @@ def lawInContext (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : List QAtomicType
 /-- The theorem `t` of the program `n` with steps `:= why` then `x` (`theorem t : e = f := calc …`) certified as the chain
     of its steps, `n.proof.t`: a `≜ m` step is `rfl` (the expander inlines definitions, so both sides elaborate to one
     `Tm`), a step citing a theorem is that theorem's own `….proof.m`, joined by `Eq.trans`; a chain with a `⊑` step
-    (goal `e ⊑ f`) joins by `Rel.le_trans`, each `=` step lifted by `leOfEq`.
+    (goal `e ⊑ f`) joins by `le_trans`, each `=` step lifted by `leOfEq`.
     A citation can use the elaborated hypotheses and previously certified theorems. -/
 def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Bool)
     (steps : List (Pos × Bool × Expr × Why)) (siblings : List (Name × Expand.ThmSig)) :
@@ -860,7 +860,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
           if !sLe && isEq then pure (some (← Meta.mkEqTrans s step, false)) else
             let s ← if sLe then pure s else leOfEq s
             let step ← if isEq then leOfEq step else pure step
-            pure (some (← Meta.mkAppM `Rel.Core.Rel.le_trans #[s, step], true))
+            pure (some (← Meta.mkAppM `le_trans #[s, step], true))
     let some (chain, chainLe) := acc | throwError "rel_program: theorem {t} has no steps"
     let chain ← if !eq && !chainLe then leOfEq chain else pure chain
     pure (.ok (← Meta.mkLambdaFVars args chain))

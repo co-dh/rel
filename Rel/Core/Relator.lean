@@ -118,7 +118,7 @@ def const (C : Type) : Relator where
   map _ := Rel.id C
   map_id _ := rfl
   map_comp _ _ := Rel.id_comp _
-  map_mono _ := Rel.le_refl _
+  map_mono _ := _root_.le_refl _
   map_recip _ := Rel.ext fun _ _ => eq_comm
 
 /-- `(G ∘ F)(X) = G(F(X))`: each law of the composite is the same law of `F`, then of `G`. -/

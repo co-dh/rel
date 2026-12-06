@@ -29,25 +29,25 @@ theorem mu_prefixed (hφ : Monotone φ) : φ (mu φ) ⊑ mu φ :=
   fun a b hx _ hY => hY a b ((hφ (mu_le hY)) a b hx)
 
 theorem mu_fix (hφ : Monotone φ) : φ (mu φ) = mu φ :=
-  le_antisymm (mu_prefixed hφ) (mu_le (hφ (mu_prefixed hφ)))
+  _root_.le_antisymm (mu_prefixed hφ) (mu_le (hφ (mu_prefixed hφ)))
 
 theorem nu_fix (hφ : Monotone φ) : φ (nu φ) = nu φ := by
   have h1 : nu φ ⊑ φ (nu φ) :=
     fun a b ⟨Y, hY, hy⟩ => (hφ (le_nu hY)) a b (hY a b hy)
-  exact le_antisymm (le_nu (hφ h1)) h1
+  exact _root_.le_antisymm (le_nu (hφ h1)) h1
 
 /-- `mu` is monotone in its body, pointwise: no monotonicity of either body is needed. -/
 theorem mu_mono (h : ∀ X, φ X ⊑ ψ X) : mu φ ⊑ mu ψ :=
-  fun _ _ hx Y hY => hx Y (le_trans (h Y) hY)
+  fun _ _ hx Y hY => hx Y (_root_.le_trans (h Y) hY)
 
 theorem nu_mono (h : ∀ X, φ X ⊑ ψ X) : nu φ ⊑ nu ψ :=
-  fun _ _ ⟨Y, hY, hy⟩ => ⟨Y, le_trans hY (h Y), hy⟩
+  fun _ _ ⟨Y, hY, hy⟩ => ⟨Y, _root_.le_trans hY (h Y), hy⟩
 
 /-- `starLinear` (the prelude's `star(R) ≜ μX : 𝟙 ∪ R X`): `μX : S ∪ R X = star(R) S`, so a linear recursion runs
     as the row `star` (`Tab.star`, semi-naive) on `S`. -/
 theorem starLinear (R : Rel α α) (S : Rel α β) :
     mu (fun X => S ∪ R ≫ X) = mu (fun X => 𝟙 α ∪ R ≫ X) ≫ S := by
-  apply le_antisymm
+  apply _root_.le_antisymm
   · -- `star(R) S` is a prefixed point of `S ∪ R X`
     refine mu_le (fun a c h => ?_)
     rcases h with h | ⟨b, hR, d, hs, hS⟩
@@ -71,7 +71,7 @@ theorem keyOf_mono {ι : Type} {F G : ι → Rel α β} (h : ∀ i, F i ⊑ G i)
   fun x _ ⟨e, f⟩ => ⟨e, (h x.1) _ _ f⟩
 
 theorem keyOf_zero {ι : Type} : keyOf (fun _ : ι => (𝟘 : Rel α β)) = 𝟘 :=
-  le_antisymm (fun _ _ h => h.2.elim) (zero_le _)
+  _root_.le_antisymm (fun _ _ h => h.2.elim) bot_le
 
 theorem id_keyOf {ι : Type} : 𝟙 (ι × α) = keyOf fun _ => 𝟙 α :=
   ext fun _ _ => ⟨fun h => h ▸ ⟨rfl, rfl⟩, fun ⟨h1, h2⟩ => Prod.ext h1.symm h2⟩
@@ -90,7 +90,7 @@ theorem comp_keyOf {γ ι : Type} (F : ι → Rel α β) (G : ι → Rel β γ) 
 theorem mu_keyOf {ι : Type} {Φ : Rel (ι × α) (ι × β) → Rel (ι × α) (ι × β)} {Ψ : ι → Rel α β → Rel α β}
     (hΦ : Monotone Φ) (hΨ : ∀ i, Monotone (Ψ i)) (h : ∀ G, Φ (keyOf G) = keyOf fun i => Ψ i (G i)) :
     mu Φ = keyOf fun i => mu (Ψ i) := by
-  apply le_antisymm
+  apply _root_.le_antisymm
   · refine mu_le ?_
     rw [h]
     exact keyOf_mono fun i => mu_prefixed (hΨ i)
@@ -98,7 +98,7 @@ theorem mu_keyOf {ι : Type} {Φ : Rel (ι × α) (ι × β) → Rel (ι × α) 
     have hk : keyOf (fun i a b => Y (i, a) (i, b)) ⊑ Y := fun x y ⟨e, f⟩ => by
       obtain ⟨i, a⟩ := x; obtain ⟨j, b⟩ := y; cases e; exact f
     have hfib : ∀ i, Ψ i (fun a b => Y (i, a) (i, b)) ⊑ fun a b => Y (i, a) (i, b) := fun i =>
-      fun a b hab => (le_trans (hΦ hk) hY) (i, a) (i, b)
+      fun a b hab => (_root_.le_trans (hΦ hk) hY) (i, a) (i, b)
         (by rw [congrFun (congrFun (h fun i a b => Y (i, a) (i, b)) (i, a)) (i, b)]; exact ⟨rfl, hab⟩)
     obtain ⟨i, a⟩ := x; obtain ⟨j, b⟩ := y; cases hy
     exact hx _ (hfib i)

@@ -631,7 +631,7 @@ theorem toListConv_den {A : Obj} (ρ : Val) :
 theorem toNonEmptyConv_den {A : Obj} (ρ : Val) :
     (Tm.conv (Tm.comp .id (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A)))).den ρ =
       (Tm.prim toListRow : Tm (.nonEmpty A) (.arr A)).den ρ := by
-  simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Core.Rel.id_comp, Core.Rel.recip_recip]
+  simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Core.Rel.id_comp, flip_flip]
 
 /-- `L(R) nonEmpty = nonEmpty L(R)`: `L(R)` keeps the length. -/
 theorem Tm.fmapNonEmpty_den {A B : Obj} {os os' : List Obj} {R : Tm A B} (ρ : Val) :
