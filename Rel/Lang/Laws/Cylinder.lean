@@ -265,7 +265,7 @@ theorem Tm.cutLit_lastAt (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.
     (xs : Obj.El (.arr B)) (a : Obj.El B) :
     Tm.den ρ (.comp (B := .arr B) (Tm.cutLit B c cv os k .outl .outr
       [18446744073709551615]) Tm.headAt) xs a ↔ ∃ ys, xs = ys ++ [a] := by
-  simp only [Tm.den, Core.Rel.comp, Tm.cutLit_negOne (B := B) (c := c) (cv := cv) (os := os) ρ k .outl .outr Prod.fst Prod.snd
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Tm.cutLit_negOne (B := B) (c := c) (cv := cv) (os := os) ρ k .outl .outr Prod.fst Prod.snd
     (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl),
     Tm.headAt_den]
   constructor
@@ -293,7 +293,7 @@ def Tm.downCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
 
 theorem Tm.upCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr B)) :
     (Tm.upCall B os).den ρ xs ys ↔ ∃ a as, xs = a :: as ∧ ys = as ++ [a] := by
-  simp only [Tm.upCall, Tm.den, Core.Rel.comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat, Tm.cutLit_dropOne,
+  simp only [Tm.upCall, Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat, Tm.cutLit_dropOne,
     Tm.headAt_den]
   constructor
   · rintro ⟨q, ⟨⟨a, hxa⟩, c', ⟨h, hc'⟩, hq2⟩, hy⟩
@@ -304,7 +304,7 @@ theorem Tm.upCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr
 
 theorem Tm.downCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr B)) :
     (Tm.downCall B os).den ρ xs ys ↔ ∃ bs c, xs = bs ++ [c] ∧ ys = c :: bs := by
-  simp only [Tm.downCall, ↓Tm.cutLit_lastAt, Tm.den, Core.Rel.comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat,
+  simp only [Tm.downCall, ↓Tm.cutLit_lastAt, Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat,
     Tm.cutLit_dropLast]
   constructor
   · rintro ⟨s, ⟨⟨e, ⟨zs, hzs⟩, hs1⟩, ⟨f, hf⟩⟩, hy⟩
@@ -325,7 +325,7 @@ def Tm.movesCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr (.arr B)) :=
 theorem Tm.movesCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs : Obj.El (.arr B)) (zs : Obj.El (.arr (.arr B))) :
     (Tm.movesCall B os).den ρ xs zs ↔
       ∃ a as bs c, xs = a :: as ∧ xs = bs ++ [c] ∧ zs = [as ++ [a], xs, c :: bs] := by
-  simp only [Tm.movesCall, Tm.upCall, Tm.downCall, ↓Tm.cutLit_lastAt, Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.id, Prim.den_tau,
+  simp only [Tm.movesCall, Tm.upCall, Tm.downCall, ↓Tm.cutLit_lastAt, Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.id, Prim.den_tau,
     Prim.den_cat, Prim.den_cons, Tm.cutLit_dropOne, Tm.headAt_den, Tm.cutLit_dropLast]
   constructor
   · rintro ⟨p, ⟨⟨q, ⟨⟨a, hxa⟩, c', ⟨h, hc'⟩, hq2⟩, hpq⟩,
@@ -404,7 +404,7 @@ theorem Tm.tauEstPt_den {A : Obj} (ρ : Val) :
       (Tm.den ρ (((Tm.prim (rowOf "τ") : Tm A A.arr).comp (Tm.prim (rowOf "τ") : Tm A.arr A.arr.arr)).comp
         (Tm.est (pairTest (Tm.var 0 : Tm A.arr A.arr))))) := by
   refine Core.Rel.le_iff.2 fun x ys h => ?_
-  simp only [Tm.den, Core.Rel.comp, Tm.est_den, Prim.den_tau, Core.Rel.graph] at h ⊢
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Tm.est_den, Prim.den_tau, Core.Rel.graph] at h ⊢
   subst h
   refine ⟨[[x]], ⟨[x], rfl, rfl⟩, (estDen_iff _ _ _).2 ⟨by simp, ?_⟩⟩
   rintro ⟨c, hc, hne, -⟩
