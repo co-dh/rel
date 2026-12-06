@@ -110,9 +110,6 @@ theorem ba_push_getElem? (b : ByteArray) (v : UInt8) (i : Nat) :
   show (b.data.push v)[i]? = _
   rw [getElem?_push]; rfl
 
-theorem ba_size_push (b : ByteArray) (v : UInt8) : (b.push v).size = b.size + 1 := by
-  show (b.data.push v).size = b.data.size + 1; simp
-
 
 
 theorem field_of (w p j : Nat) (h1 : j * w ≤ p) (h2 : p < j * w + w) :
@@ -245,13 +242,13 @@ theorem foldl_push8 {E : Type} (g : E → UInt8) (l : List E) (a : ByteArray) :
   | cons e l ih =>
     obtain ⟨hs, hp, hb⟩ := ih (a.push (g e))
     simp only [List.foldl_cons, List.length_cons]
-    refine ⟨by rw [hs, ba_size_push]; omega,
-      fun i hi => by rw [hp i (by rw [ba_size_push]; omega), ba_push_getElem?, if_neg (by omega)], fun i hi => ?_⟩
+    refine ⟨by rw [hs, ByteArray.size_push]; omega,
+      fun i hi => by rw [hp i (by rw [ByteArray.size_push]; omega), ba_push_getElem?, if_neg (by omega)], fun i hi => ?_⟩
     cases i with
     | zero =>
-      rw [Nat.add_zero, hp _ (by rw [ba_size_push]; omega), ba_push_getElem?, if_pos rfl, List.getElem_cons_zero]
+      rw [Nat.add_zero, hp _ (by rw [ByteArray.size_push]; omega), ba_push_getElem?, if_pos rfl, List.getElem_cons_zero]
     | succ i =>
-      rw [List.getElem_cons_succ, ← hb i (by simp at hi; omega), ba_size_push, show a.size + (i + 1) = a.size + 1 + i by omega]
+      rw [List.getElem_cons_succ, ← hb i (by simp at hi; omega), ByteArray.size_push, show a.size + (i + 1) = a.size + 1 + i by omega]
 
 theorem ba_append_right' (a b : ByteArray) (i : Nat) (h : a.size ≤ i) : (a ++ b)[i]? = b[i - a.size]? := by
   rw [show i = a.size + (i - a.size) by omega, ba_append_right]; congr 1; omega
