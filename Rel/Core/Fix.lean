@@ -21,27 +21,27 @@ def mu (φ : Rel α β → Rel α β) : Rel α β := fun a b => ∀ Y : Rel α �
 /-- `(νX : φX)`: the pairs in some postfixed point. -/
 def nu (φ : Rel α β → Rel α β) : Rel α β := fun a b => ∃ Y : Rel α β, Y ⊑ φ Y ∧ Y a b
 
-theorem mu_le (h : φ Y ⊑ Y) : mu φ ⊑ Y := le_iff.2 fun _ _ hx => hx Y h
+theorem mu_le (h : φ Y ⊑ Y) : mu φ ⊑ Y := fun _ _ hx => hx Y h
 
-theorem le_nu (h : Y ⊑ φ Y) : Y ⊑ nu φ := le_iff.2 fun _ _ hy => ⟨Y, h, hy⟩
+theorem le_nu (h : Y ⊑ φ Y) : Y ⊑ nu φ := fun _ _ hy => ⟨Y, h, hy⟩
 
 theorem mu_prefixed (hφ : Monotone φ) : φ (mu φ) ⊑ mu φ :=
-  le_iff.2 fun a b hx _ hY => le_iff.1 hY a b (le_iff.1 (hφ (mu_le hY)) a b hx)
+  fun a b hx _ hY => hY a b ((hφ (mu_le hY)) a b hx)
 
 theorem mu_fix (hφ : Monotone φ) : φ (mu φ) = mu φ :=
   le_antisymm (mu_prefixed hφ) (mu_le (hφ (mu_prefixed hφ)))
 
 theorem nu_fix (hφ : Monotone φ) : φ (nu φ) = nu φ := by
   have h1 : nu φ ⊑ φ (nu φ) :=
-    le_iff.2 fun a b ⟨Y, hY, hy⟩ => le_iff.1 (hφ (le_nu hY)) a b (le_iff.1 hY a b hy)
+    fun a b ⟨Y, hY, hy⟩ => (hφ (le_nu hY)) a b (hY a b hy)
   exact le_antisymm (le_nu (hφ h1)) h1
 
 /-- `mu` is monotone in its body, pointwise: no monotonicity of either body is needed. -/
 theorem mu_mono (h : ∀ X, φ X ⊑ ψ X) : mu φ ⊑ mu ψ :=
-  le_iff.2 fun _ _ hx Y hY => hx Y (le_trans (h Y) hY)
+  fun _ _ hx Y hY => hx Y (le_trans (h Y) hY)
 
 theorem nu_mono (h : ∀ X, φ X ⊑ ψ X) : nu φ ⊑ nu ψ :=
-  le_iff.2 fun _ _ ⟨Y, hY, hy⟩ => ⟨Y, le_trans hY (h Y), hy⟩
+  fun _ _ ⟨Y, hY, hy⟩ => ⟨Y, le_trans hY (h Y), hy⟩
 
 /-- `starLinear` (the prelude's `star(R) ≜ μX : 𝟙 ∪ R X`): `μX : S ∪ R X = star(R) S`, so a linear recursion runs
     as the row `star` (`Tab.star`, semi-naive) on `S`. -/
@@ -49,17 +49,17 @@ theorem starLinear (R : Rel α α) (S : Rel α β) :
     mu (fun X => S ∪ R ≫ X) = mu (fun X => 𝟙 α ∪ R ≫ X) ≫ S := by
   apply le_antisymm
   · -- `star(R) S` is a prefixed point of `S ∪ R X`
-    refine mu_le (le_iff.2 fun a c h => ?_)
+    refine mu_le (fun a c h => ?_)
     rcases h with h | ⟨b, hR, d, hs, hS⟩
-    · exact ⟨a, fun Y hY => le_iff.1 hY a a (Or.inl rfl), h⟩
-    · exact ⟨d, fun Y hY => le_iff.1 hY a d (Or.inr ⟨b, hR, hs Y hY⟩), hS⟩
+    · exact ⟨a, fun Y hY => hY a a (Or.inl rfl), h⟩
+    · exact ⟨d, fun Y hY => hY a d (Or.inr ⟨b, hR, hs Y hY⟩), hS⟩
   · -- `star(R)` is below the pairs `(a,b)` with `S b c ⟹ M a c`, `M` the left side: a prefixed point of `𝟙 ∪ R X`
-    refine le_iff.2 fun a c h => ?_
+    refine fun a c h => ?_
     obtain ⟨b, hs, hS⟩ := h
-    refine hs (fun a b => ∀ c, S b c → mu (fun X => S ∪ R ≫ X) a c) (le_iff.2 fun a b h c hc Z hZ => ?_) c hS
+    refine hs (fun a b => ∀ c, S b c → mu (fun X => S ∪ R ≫ X) a c) (fun a b h c hc Z hZ => ?_) c hS
     rcases h with rfl | ⟨d, hR, hd⟩
-    · exact le_iff.1 hZ a c (Or.inl hc)
-    · exact le_iff.1 hZ a c (Or.inr ⟨d, hR, hd c hc Z hZ⟩)
+    · exact hZ a c (Or.inl hc)
+    · exact hZ a c (Or.inr ⟨d, hR, hd c hc Z hZ⟩)
 
 /-! ### Keying (§e): a family `F : ι → Rel α β` run once as one relation on (key, source) -/
 
@@ -68,10 +68,10 @@ theorem starLinear (R : Rel α α) (S : Rel α β) :
 def keyOf {ι : Type} (F : ι → Rel α β) : Rel (ι × α) (ι × β) := rpair (graph Prod.fst) fun x b => F x.1 x.2 b
 
 theorem keyOf_mono {ι : Type} {F G : ι → Rel α β} (h : ∀ i, F i ⊑ G i) : keyOf F ⊑ keyOf G :=
-  le_iff.2 fun x _ ⟨e, f⟩ => ⟨e, le_iff.1 (h x.1) _ _ f⟩
+  fun x _ ⟨e, f⟩ => ⟨e, (h x.1) _ _ f⟩
 
 theorem keyOf_zero {ι : Type} : keyOf (fun _ : ι => (𝟘 : Rel α β)) = 𝟘 :=
-  le_antisymm (le_iff.2 fun _ _ h => h.2.elim) (zero_le _)
+  le_antisymm (fun _ _ h => h.2.elim) (zero_le _)
 
 theorem id_keyOf {ι : Type} : 𝟙 (ι × α) = keyOf fun _ => 𝟙 α :=
   ext fun _ _ => ⟨fun h => h ▸ ⟨rfl, rfl⟩, fun ⟨h1, h2⟩ => Prod.ext h1.symm h2⟩
@@ -94,11 +94,11 @@ theorem mu_keyOf {ι : Type} {Φ : Rel (ι × α) (ι × β) → Rel (ι × α) 
   · refine mu_le ?_
     rw [h]
     exact keyOf_mono fun i => mu_prefixed (hΨ i)
-  · refine le_iff.2 fun x y ⟨hy, hx⟩ Y hY => ?_
-    have hk : keyOf (fun i a b => Y (i, a) (i, b)) ⊑ Y := le_iff.2 fun x y ⟨e, f⟩ => by
+  · refine fun x y ⟨hy, hx⟩ Y hY => ?_
+    have hk : keyOf (fun i a b => Y (i, a) (i, b)) ⊑ Y := fun x y ⟨e, f⟩ => by
       obtain ⟨i, a⟩ := x; obtain ⟨j, b⟩ := y; cases e; exact f
     have hfib : ∀ i, Ψ i (fun a b => Y (i, a) (i, b)) ⊑ fun a b => Y (i, a) (i, b) := fun i =>
-      le_iff.2 fun a b hab => le_iff.1 (le_trans (hΦ hk) hY) (i, a) (i, b)
+      fun a b hab => (le_trans (hΦ hk) hY) (i, a) (i, b)
         (by rw [congrFun (congrFun (h fun i a b => Y (i, a) (i, b)) (i, a)) (i, b)]; exact ⟨rfl, hab⟩)
     obtain ⟨i, a⟩ := x; obtain ⟨j, b⟩ := y; cases hy
     exact hx _ (hfib i)
@@ -108,10 +108,10 @@ theorem mu_keyOf {ι : Type} {Φ : Rel (ι × α) (ι × β) → Rel (ι × α) 
 theorem star_keyOf {ι : Type} (F : ι → Rel α α) :
     mu (fun X => 𝟙 _ ∪ keyOf F ≫ X) = keyOf fun i => mu fun X => 𝟙 α ∪ F i ≫ X := by
   have hm : ∀ {γ : Type} (R : Rel γ γ), Monotone fun X => 𝟙 γ ∪ R ≫ X := fun R X Y hXY =>
-    le_iff.2 fun a b hab => by
+    fun a b hab => by
       rcases hab with h | ⟨c, hR, hX⟩
       · exact Or.inl h
-      · exact Or.inr ⟨c, hR, le_iff.1 hXY _ _ hX⟩
+      · exact Or.inr ⟨c, hR, hXY _ _ hX⟩
   exact mu_keyOf (hm _) (fun i => hm _) fun G => by rw [comp_keyOf, id_keyOf, union_keyOf]
 
 end Rel.Core.Rel

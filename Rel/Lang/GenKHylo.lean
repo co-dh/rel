@@ -90,14 +90,14 @@ theorem hylo_sound {A B : Obj} {what : String} {ch : Rel A A} {CH : _root_.Rel (
         rw [compT_holds (hφ M wM) (wφ M wM) N wN T hT a b]
         exact ⟨fun ⟨a', hn, hp⟩ => by obtain rfl := hNc a a' hn; exact ⟨hn, hp⟩, fun ⟨hn, hp⟩ => ⟨a, hn, hp⟩⟩)
       hYw (fun R => ∀ a b, R a b → Core.Rel.mu Φ a b) (fun _ _ h => h.elim)
-      (fun R hR a b h => h.elim (hR a b) fun h => le_iff.1 (mu_prefixed hm) a b
-        (le_iff.1 (hm (le_iff.2 hR)) a b h.2)) hY
-    have hZ : Core.Rel.mu Φ ⊑ fun a b => N.Holds a a → Y.Holds a b := mu_le <| le_iff.2 fun a b hz hn =>
+      (fun R hR a b h => h.elim (hR a b) fun h => (mu_prefixed hm) a b
+        ((hm (hR)) a b h.2)) hY
+    have hZ : Core.Rel.mu Φ ⊑ fun a b => N.Holds a a → Y.Holds a b := mu_le <| fun a b hz hn =>
       hYF a b ⟨hn, (hl (fun a b => N.Holds a a → Y.Holds a b) (rep Y) a (fun a' c b' => ⟨fun hy => hy (hcl a a' hn c), fun hy _ => hy⟩) b).1 hz⟩
     have hDa : D.Holds a a := (Tab.idU_holds hD wX a a).2 ⟨rfl, (side_some hK a).1 ha⟩
     rw [rep_apply, Tab.comp_holds h wD (Tab.mu_wf hYw hY)]
     exact ⟨fun ⟨a', hd, hy⟩ => by obtain ⟨rfl, -⟩ := (Tab.idU_holds hD wX a a').1 hd; exact hYm a b hy,
-      fun hm' => ⟨a, hDa, le_iff.1 hZ a b hm' (hDN a hDa)⟩⟩
+      fun hm' => ⟨a, hDa, hZ a b hm' (hDN a hDa)⟩⟩
 
 end GenK
 

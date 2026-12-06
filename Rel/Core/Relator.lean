@@ -27,7 +27,7 @@ theorem Rel.rprodMap_comp {α β γ α' β' γ' : Type} (R : Rel α β) (S : Rel
 
 theorem Rel.rprodMap_mono {α β γ δ : Type} {R R' : Rel α β} {S S' : Rel γ δ} (h : R ⊑ R') (h' : S ⊑ S') :
     Rel.rprodMap R S ⊑ Rel.rprodMap R' S' :=
-  Rel.le_iff.2 fun _ _ ⟨a, b⟩ => ⟨Rel.le_iff.1 h _ _ a, Rel.le_iff.1 h' _ _ b⟩
+  fun _ _ ⟨a, b⟩ => ⟨h _ _ a, h' _ _ b⟩
 
 theorem Rel.rprodMap_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
     (Rel.rprodMap R S)° = Rel.rprodMap R° S° := rfl

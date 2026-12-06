@@ -79,22 +79,22 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
     (fun X : Tab A B => X.toList.Nodup ∧ (Core.Rel.nu fun X => rep s ∩ Φ X) ⊑ rep X ∧ rep X ⊑ rep s ∧ X.WF)
     (fun X Y Y' ⟨_, nX, sX, wX⟩ hY hp => by
       obtain ⟨d, hY', w⟩ := round X Y Y' wX hY hp
-      refine ⟨d, le_iff.2 fun a b hab => (hY' a b).2 ⟨le_iff.1 nX a b hab, ?_⟩,
-        le_iff.2 fun a b hab => le_iff.1 sX a b ((hY' a b).1 hab).1, w⟩
+      refine ⟨d, fun a b hab => (hY' a b).2 ⟨nX a b hab, ?_⟩,
+        fun a b hab => sX a b ((hY' a b).1 hab).1, w⟩
       rw [← hfix, inter_apply] at hab
-      exact le_iff.1 (hm nX) a b hab.2)
+      exact (hm nX) a b hab.2)
     _ _ _ ⟨Tab.toList_nodup fun _ _ => Tab.canon_distinct hT (wS.runE Known.wf_empty hs),
-      le_iff.2 fun a b ⟨Z, hZ, hz⟩ => (Tab.canon_holds hT (wS.runE Known.wf_empty hs) a b).2 (Eq.mp (inter_apply _ _ _ _) (le_iff.1 hZ a b hz)).1,
-      le_iff.2 fun a b hab => (Tab.canon_holds hT (wS.runE Known.wf_empty hs) a b).1 hab, Tab.canon_wf hT (wS.runE Known.wf_empty hs)⟩ h
+      fun a b ⟨Z, hZ, hz⟩ => (Tab.canon_holds hT (wS.runE Known.wf_empty hs) a b).2 (Eq.mp (inter_apply _ _ _ _) (hZ a b hz)).1,
+      fun a b hab => (Tab.canon_holds hT (wS.runE Known.wf_empty hs) a b).1 hab, Tab.canon_wf hT (wS.runE Known.wf_empty hs)⟩ h
   obtain ⟨dt, ht, -⟩ := round X Y t wX hY hp
   have hX := Tab.holds_of_n dt dX (fun a b hab => ((ht a b).1 hab).1) hn
   have hXt : rep X = rep t := Core.Rel.ext fun a b => ⟨hX a b, fun h => ((ht a b).1 h).1⟩
   have e : rep t = Core.Rel.nu fun X => rep s ∩ Φ X := by
-    refine Core.Rel.le_antisymm (le_nu (le_iff.2 fun a b hab => ?_))
-      (le_iff.2 fun a b hab => hX a b (le_iff.1 nX a b hab))
+    refine Core.Rel.le_antisymm (le_nu (fun a b hab => ?_))
+      (fun a b hab => hX a b (nX a b hab))
     obtain ⟨hx, hΦ⟩ := (ht a b).1 hab
     show (rep s ∩ Φ (rep t)) a b
-    rw [← hXt, inter_apply]; exact ⟨le_iff.1 sX a b hx, hΦ⟩
+    rw [← hXt, inter_apply]; exact ⟨sX a b hx, hΦ⟩
   exact fun x y _ _ _ => by rw [e]
 
 /-- **`μX : φ`** (`Tab.mu`): from `𝟘`, rounds `X ↦ X ∪ φ(X)` (`Tab.mu_holds`). Each round lies inside `μ` (`Φ`
@@ -108,17 +108,17 @@ theorem mu_sound {A B : Obj} {w : String} {cap : Nat} {lin : Bool} {φ : Tab A B
   have hf : ∀ X g, X.WF → (φ X).runE {} = .ok g → ∀ a b, g.Holds a b ↔ Φ X.Holds a b := fun X g wX hg a b => by
     show rep g a b ↔ Φ (rep X) a b; rw [agrees_empty ((reps_iff _ _ _).1 (hφ X wX {} Known.wf_empty) g hg)]
   have hfw : ∀ X g, (φ X).runE {} = .ok g → X.WF → g.WF := fun X g hg wX => (wφ X wX).runE Known.wf_empty hg
-  have pre := le_iff.1 (mu_prefixed hm)
+  have pre := (mu_prefixed hm)
   obtain ⟨mt, ft⟩ : rep t ⊑ Core.Rel.mu Φ ∧ ∀ a b, Φ (rep t) a b → rep t a b := by
     cases lin
-    · exact Tab.mu_holds (F := Φ) hf hfw (· ⊑ Core.Rel.mu Φ) (le_iff.2 fun _ _ hz => hz.elim)
-        (fun X mX => le_iff.2 fun a b hab => hab.elim (le_iff.1 mX a b) fun hx => pre a b (le_iff.1 (hm mX) a b hx))
+    · exact Tab.mu_holds (F := Φ) hf hfw (· ⊑ Core.Rel.mu Φ) (fun _ _ hz => hz.elim)
+        (fun X mX => fun a b hab => hab.elim (mX a b) fun hx => pre a b ((hm mX) a b hx))
         (show Tab.mu w cap (fun X => (φ X).runE {}) = .ok t from h)
-    · obtain ⟨m, f⟩ := Tab.muLin_holds (F := Φ) hf hfw (fun X Y a b hab => le_iff.1 (hadd rfl X Y) a b hab)
-        (Core.Rel.mu Φ) (fun X hX a b hx => pre a b (le_iff.1 (hm (le_iff.2 hX)) a b hx))
+    · obtain ⟨m, f⟩ := Tab.muLin_holds (F := Φ) hf hfw (fun X Y a b hab => (hadd rfl X Y) a b hab)
+        (Core.Rel.mu Φ) (fun X hX a b hx => pre a b ((hm (hX)) a b hx))
         (show Tab.muLin w cap (fun X => (φ X).runE {}) = .ok t from h)
-      exact ⟨le_iff.2 m, f⟩
-  have e : rep t = Core.Rel.mu Φ := Core.Rel.le_antisymm mt (mu_le (le_iff.2 ft))
+      exact ⟨m, f⟩
+  have e : rep t = Core.Rel.mu Φ := Core.Rel.le_antisymm mt (mu_le (ft))
   exact fun x y _ _ _ => by rw [e]
 
 end GenK

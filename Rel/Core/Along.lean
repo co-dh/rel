@@ -40,17 +40,17 @@ theorem galois_pull_every (f : Rel α β) :
   fun ⟨X, hX⟩ ⟨P, hP⟩ => by
   show pull f X ⊑ P ↔ X ⊑ every f P
   have key : f ≫ X ⊑ P ≫ f ↔ pull f X ⊑ P := by
-    refine ⟨fun h => le_iff.2 ?_, fun h => le_iff.2 ?_⟩
+    refine ⟨fun h => ?_, fun h => ?_⟩
     · rintro a _ ⟨rfl, b, hf, c, hx, -⟩
-      obtain ⟨a', hPa, -⟩ := le_iff.1 h a c ⟨b, hf, hx⟩
-      obtain rfl := le_iff.1 hP a a' hPa
+      obtain ⟨a', hPa, -⟩ := h a c ⟨b, hf, hx⟩
+      obtain rfl := hP a a' hPa
       exact hPa
     · rintro a c ⟨b, hf, hx⟩
-      obtain rfl := le_iff.1 hX b c hx
-      exact ⟨a, le_iff.1 h a a ⟨rfl, b, hf, b, hx, hf⟩, hf⟩
-  refine ⟨fun h => le_iff.2 fun b c hx => ⟨le_iff.1 hX b c hx, ?_⟩, fun h => key.1 ((galois_ldiv f _ _).2 ?_)⟩
-  · exact le_iff.1 ((galois_ldiv f _ _).1 (key.2 h)) b c hx
-  · exact le_iff.2 fun b c hx => (le_iff.1 h b c hx).2
+      obtain rfl := hX b c hx
+      exact ⟨a, h a a ⟨rfl, b, hf, b, hx, hf⟩, hf⟩
+  refine ⟨fun h => fun b c hx => ⟨hX b c hx, ?_⟩, fun h => key.1 ((galois_ldiv f _ _).2 ?_)⟩
+  · exact ((galois_ldiv f _ _).1 (key.2 h)) b c hx
+  · exact fun b c hx => (h b c hx).2
 
 /-! ### Adjunction `∃_f ⊣ f*` on coreflexives (ADJ-C2) -/
 
@@ -58,15 +58,13 @@ theorem galois_pull_every (f : Rel α β) :
 (`f° ≫ f ⊑ 𝟙`), `⇒` that `P` is a coreflexive inside the domain of `f`. -/
 theorem galois_any_pull {f : Rel α β} (hf : f° ≫ f ⊑ 𝟙 β) :
     GaloisConnection (α := Dom f) (β := Rel β β) (fun P => any f P.1)
-      (fun Q => ⟨pull f Q,inter_le_left _ _, le_iff.2 fun a a' ⟨e, b, hb, _⟩ => by subst e; exact ⟨b, hb, hb⟩⟩) :=
+      (fun Q => ⟨pull f Q,inter_le_left _ _, fun a a' ⟨e, b, hb, _⟩ => by subst e; exact ⟨b, hb, hb⟩⟩) :=
   fun ⟨P, hP, hd⟩ Q => show any f P ⊑ Q ↔ P ⊑ pull f Q from ⟨fun h => by
-    rw [le_iff] at hP hd h ⊢
     intro a a' ha
     have e : a = a' := hP a a' ha
     subst e
     obtain ⟨b, hb, _⟩ := hd a a ha
     exact ⟨rfl, b, hb, b, h b b ⟨rfl, a, hb, a, ha, hb⟩, hb⟩, fun h => by
-    rw [le_iff] at hf h ⊢
     intro b b' ⟨hb, x, hx, y, hP, hy⟩
     obtain ⟨hxy, c, hc, d, hQ, hd⟩ := h x y hP
     subst hxy hb
@@ -79,15 +77,15 @@ theorem galois_any_pull {f : Rel α β} (hf : f° ≫ f ⊑ 𝟙 β) :
 /-- Frobenius: `∃_f(P ∩ f*(Q)) = ∃_f(P) ∩ Q` for simple `f` and a coreflexive `P`. -/
 theorem any_inter_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hf : f° ≫ f ⊑ 𝟙 β) (hP : P ⊑ 𝟙 α) :
     any f (P ∩ pull f Q) = any f P ∩ Q :=
-  have s : ∀ {a b c}, f a b → f a c → b = c := fun h₁ h₂ => le_iff.1 hf _ _ ⟨_, h₁, h₂⟩
+  have s : ∀ {a b c}, f a b → f a c → b = c := fun h₁ h₂ => hf _ _ ⟨_, h₁, h₂⟩
   ext fun b b' => ⟨fun ⟨e, a, h₁, a', ⟨hP', _, c, hc, d, hQ, hd⟩, h₂⟩ => by
-      obtain rfl : a = a' := le_iff.1 hP _ _ hP'
+      obtain rfl : a = a' := hP _ _ hP'
       obtain rfl : c = d := s hc hd
       obtain rfl : b = b' := e
       obtain rfl : c = b := s hc h₂
       exact ⟨⟨rfl, a, h₁, a, hP', h₂⟩, hQ⟩,
     fun ⟨⟨e, a, h₁, a', hP', h₂⟩, hQ⟩ => by
-      obtain rfl : a = a' := le_iff.1 hP _ _ hP'
+      obtain rfl : a = a' := hP _ _ hP'
       obtain rfl : b = b' := e
       exact ⟨rfl, a, h₁, a, ⟨hP', rfl, b, h₁, b, hQ, h₁⟩, h₂⟩⟩
 
@@ -98,7 +96,6 @@ theorem any_inter_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hf : f°
 -- `P ⊑ 𝟙` is needed: for `P x z` with `x ≠ z`, `f x y`, `f z w`, `g y c`, `g w c`, `y ≠ w`, the left side holds, the right not
 theorem any_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (P : Rel α α) (hP : P ⊑ 𝟙 α) :
     any (f ≫ g) P = any g (any f P) := by
-  rw [Rel.le_iff] at hP
   apply Rel.ext; intro a c
   simp only [any, inter_apply, comp_apply, recip_apply, Rel.id]
   constructor
@@ -110,7 +107,6 @@ theorem any_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (P : Rel α α) (
 
 theorem pull_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (Q : Rel γ γ) (hQ : Q ⊑ 𝟙 γ) :
     pull (f ≫ g) Q = pull f (pull g Q) := by
-  rw [Rel.le_iff] at hQ
   apply Rel.ext; intro a c
   simp only [pull, inter_apply, comp_apply, recip_apply, Rel.id]
   constructor
