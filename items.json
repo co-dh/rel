@@ -169,10 +169,18 @@
     "mark": "○",
     "content": "Add <code>Galois le₁ le₂ l u</code> (explicit relations, owner H) and its consequences to <code>Rel/Core/Order.lean</code>; restate <code>le_ldiv_iff</code>/<code>le_rdiv_iff</code>/<code>Along</code> witnesses as instances and prove the ~20 instances (<code>comp_union</code>, <code>AopS2_30</code> <code>Tm.*_den</code>, …) from them.",
     "what": "把伴随（Galois 连接）做成 Rel.Core 里的一个通用概念，约 20 条引理改成用它的通用推论证明。",
-    "note": "fable design lean-refactor/doc/generalise-design.zh.typ §4. Owner J: scope set by the measured ranking of lean-refactor GALOIS m1. Data 2026-12-05: galois-m1 <code>instances</code>: 4 known adjunctions, 57 candidates (~40 trivial identity maps); codex LEVEL cluster 71 (<code>pull_le_iff_le_every</code>/<code>pullDef_le_iff</code>).",
     "deps": [],
-    "sha": null,
-    "hold": "tried 2026-12-06: Galois layer at 1db3e7e is net +120 lines (Order +75, Div +55); after inlining the one-user wrappers no instance (le_rdiv_iff/le_ldiv_iff, Core/Along pull/any, AopS2_30 div_*_den) got shorter, so the branch is reverted to net 0. Owner condition (merge only when net lines drop) not met; reopen if a second adjunction instance appears."
+    "sha": "73128e7",
+    "note": "fable design lean-refactor/doc/generalise-design.zh.typ §4. Owner J: scope set by the measured ranking of lean-refactor GALOIS m1. Data 2026-12-05: galois-m1 <code>instances</code>: 4 known adjunctions, 57 candidates (~40 trivial identity maps). 2026-12-06 owner: use the adjunction regardless of size; 1db3e7e merged as is (73128e7). Halstead (lean-refactor a8d1741): total E +103,757 (Order +58,863; Along restatement +57,012; lub/meet/zero laws -53,836)."
+  },
+  {
+    "id": "GEN-ADJ-ROWS",
+    "mark": "○",
+    "content": "State the companion PDF table 0.1a adjunctions whose functors exist as <code>Galois</code> instances and derive their 0.2a/0.3a cells from the Galois laws: 14/15 (<code>·f ⊣ ·f°</code>, <code>f°· ⊣ f·</code>; unit <code>Tm.map_entire_le_den</code>, counit <code>Tm.simple_of_comp_id_den</code>), then 12/13, 11, 3, 6/7/8, 16, 17/18.",
+    "what": "把伴随表 0.1a 里函子已有的各行写成 Galois 实例，0.2a/0.3a 的格子由伴随推论得到。",
+    "note": "Audit 2026-12-06 in the rel handover. Rows 1, 2, 4/5 and table 0.4 need new operators (◁, ⊸, cup/cap): architecture question, not in this item.",
+    "deps": ["GEN-ADJ"],
+    "sha": null
   },
   {
     "id": "GEN-MONO",
