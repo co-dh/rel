@@ -349,7 +349,7 @@ asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) length)°
   例：`⟦nu k S b⟧ρ = Core.Rel.nu (X ↦ ⟦S⟧ρ ∩ ⟦b⟧(ρ[k ↦ X]))`（最大不动点）。
 - 有 `input` 时，`⟦d⟧ρ` 在 `ρ` 把每个输入名绑到它的表上读（`Tm.gen_sound` 本来就对环境 `η` `ρ` 量化）；没有 `input` 的闭程序仍从 `Val.empty` 开始。
 - 与 `Tm.argDen` 互递归：一行 `arg` 脊的含义（`rowDens`）。
-- `Rel.Core` 只用 `{propext, Quot.sound}`（构造性），freyd bridge 把它按 `rfl` 映到 freyd 的 `RelSet`。
+- `Rel.Core` 只用 Lean 的标准公理 `{propext, Quot.sound, Classical.choice}`：它实现的是集合上的关系（Mathlib 的 `SetRel`），不是每个 allegory，所以经典证明可以用（owner，2026-12-06；此前限于 `{propext, Quot.sound}`）。
 
 // ───────────────────────────── 4
 = 最小 kernel（目标设计）
@@ -726,7 +726,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 = 分层（目录 = Lake library）
 
 #tbl(c-syn, (auto, auto, auto, 1fr, auto), ([层], [目录], [lib], [内容], [axiom]),
-  text(fill: c-sem)[core], [`Rel/Core/`], [RelCore], [`Core.Rel α β`，`≫ ° ∩ ∪ 𝟙 𝟘`，`mu`，`nu`], [`propext` `Quot.sound`],
+  text(fill: c-sem)[core], [`Rel/Core/`], [RelCore], [`Core.Rel α β`，`≫ ° ∩ ∪ 𝟙 𝟘`，`mu`，`nu`], [`propext` `Quot.sound` `Classical.choice`],
   text(fill: c-run)[kernel], [`Rel/Kernel/`], [RelKernel], [`Enc`（foR）、5 个 extern、driver；`RunOnly`：run-only linter（§1.1）], [Classical],
   text(fill: c-run)[kernel spec], [`Rel/KernelSpec/`], [RelKernel], [其余部分引用的 kernel 引理], [],
   text(fill: c-run)[run-time], [`Rel/Run/`], [RelRun], [`Obj` `Vals` `Rel` `Known` `Alg` `Tm` `Gen` `Tm.gen`；只调用 `@[extern]` kernel，linter 检查], [precompiled],
@@ -876,7 +876,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
 == P1–P5：已定（2026-11-28）
 
 P3 P4 P5 由 owner 决定；P1 P2 由 owner 交给 fable 按已有规则决定（CLAUDE.md、§0 §1 §4、§8.7–§8.8 与 G J L）。P1 P2 的首要标准是 owner 给的（CLAUDE.md「a program and its proof go together」）：哪个选项让 `μ(F)` 上的 `rel_program` 与它的证明写成一个，即含义陈述的值类型 `El(μ(F))` 就是 kernel-checked 的断言所说的那张存储的节点行数组，没有第二个表示要手工对应。本节没有待定项；P6–P8 也已由 owner 定（§8.6）；§8.7 的 P9 P10 由 owner 交给 fable 按「DRY, efficient」决定（P9 = V、P10 = X，2026-11-28）；§8 没有待 owner 决定的项。
-`Obj.El` 在 `Rel/Run/Core.lean`（RelRun），不在 `Rel/Core`；`{propext, Quot.sound}` 的限制只管 `Rel/Core`，所以它只约束 P5 = L 放进 `Rel/Core` 的那一部分，不约束 P1。
+`Obj.El` 在 `Rel/Run/Core.lean`（RelRun），不在 `Rel/Core`；`{propext, Quot.sound}` 的限制只管 `Rel/Core`，所以它只约束 P5 = L 放进 `Rel/Core` 的那一部分，不约束 P1（这条限制已于 2026-12-06 取消，见 §0）。
 
 #strong[P1 白话。]问题：程序里的 `bin(tip(a), tip(b))`，在证明里是 Lean 的什么值。U 的回答：就是 q 里会存的那张表，节点按 preorder 一行一个，每行只写种类与 payload：
 
@@ -936,7 +936,8 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
     UP、fusion、lax natural 的定律陈述在它上面],
     [理由：已有三个实例（list、`×`、`+`），不是为单个使用者造的抽象；`Party` 的函子 `E×[X]` 是实例的复合，`hyloInd` 陈述一次，`forest_ind` 是它的特例。\
     约束：放进 `Rel/Core` 的（结构，`×` `+` 恒等与复合的实例，陈述在它上面的定律）须留在 `{propext, Quot.sound}` 内。探针：list 的四律今天依赖 `Classical.choice`（下表），
-    所以 list、`E`、`PF` 的实例留在 `Rel/Lang/Laws`（它们的 `map` 在 `Obj.El` 上，本来就不在 Core），不搬进 Core。\
+    所以 list、`E`、`PF` 的实例留在 `Rel/Lang/Laws`（它们的 `map` 在 `Obj.El` 上，本来就不在 Core），不搬进 Core。
+    （2026-12-06 owner 取消这条公理约束：Core 允许 `Classical.choice`；实例留在 `Rel/Lang/Laws` 仍因 `Obj.El` 不在 Core。）\
     未取：K　只有 `PF`，四律与 UP 陈述在 `PF` 与 `Obj.El` 上],
 )
 

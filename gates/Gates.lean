@@ -9,8 +9,9 @@ constants a declaration mentions, but not the code the elaborator moved into its
 not a table of records.
 -/
 
-/-- The axioms `Rel.Core` may rest on (`CLAUDE.md`: the core is constructive, so it holds in every allegory). -/
-def allowed : List Name := [`propext, `Quot.sound]
+/-- The axioms `Rel.Core` may rest on: Lean's standard three (`CLAUDE.md`), so a `sorryAx` or a user `axiom` is refused.
+    `Classical.choice` is allowed because the core implements set relations, not every allegory. -/
+def allowed : List Name := [`propext, `Quot.sound, `Classical.choice]
 
 /-- Every constant of the imported environment whose defining module is one of `mods`, internal ones included. -/
 def declsOf (env : Environment) (mods : Array Name) : Array Name :=
