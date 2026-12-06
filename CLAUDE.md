@@ -3,7 +3,7 @@ kernels its programs run on. It was split out of freyd's `leetq/` and qlean's `Q
 holds the design history.
 
 ## Layout
-- `Rel/Core/` — the concrete allegory core: `Rel α β` a predicate on pairs, its operators, `mu`/`nu`. Toolchain only.
+- `Rel/Core/` — the concrete allegory core: `Rel α β` a predicate on pairs, its operators, `mu`/`nu`. Toolchain and Mathlib only.
 - `Rel/Kernel/` — each kernel as one `@[extern "qlean_…"] def` whose body is its specification (`Scan`, `Scatter`,
   `Gather`, `Asc`, `Seen`, `BitRows`, `Coc`, `Db/ObjectFile` = the exports in `crate/RELK.txt`); `Column`, `QAtom`;
   the plain Lean the run path reads (`Op`, `Need`, `Db/Own`, `Dep/*`, `Eval/Val`, …); `RunOnly`, the run-only linter.
@@ -85,7 +85,7 @@ holds the design history.
   stale until rebuilt.
 - **Extend the existing type, never add a `Rel k v`, `RelRep`, `FinRel` or `Column` twin; state the stronger theorem and
   get the weaker by specialisation** — because the twin is the duplicate this repository was split to avoid.
-- **Never depend on freyd; every other dependency needs his approval** (approved: `lean-diagram`) — because rel stands
+- **Never depend on freyd; every other dependency needs his approval** (approved: `lean-diagram`, `Mathlib` from toolchain v4.36) — because rel stands
   alone; qlean `require`s rel and names `Rel.*`, and namespaces say nothing about qlean or freyd.
 - **Break a task into small decided pieces for sonnet agents; a sonnet step whose build fails on a proof stops and
   reports** — because a decided piece lands first time, and a mechanical step that starts proving stalls.
