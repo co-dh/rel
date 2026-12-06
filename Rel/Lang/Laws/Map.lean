@@ -27,15 +27,10 @@ theorem Tab.entire_of_one {B : Obj} (T : Tab .one B) (hn : T.n.toNat = 1) : Rela
 theorem Tab.simple_of_one {B : Obj} (T : Tab .one B) (hn : T.n.toNat = 1) : Relator.RightUnique (rep T) :=
   fun ⦃_ _ _⦄ ⟨i, _, hb⟩ ⟨i', _, hb'⟩ => hb.symm.trans (congrArg T.val.row (Fin.ext (by omega)) ▸ hb')
 
-/-- A literal's length `USize.ofNat n` reads back as `n` on both word sizes. -/
-theorem USize.toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 32) : (USize.ofNat n).toNat = n := by
-  rw [USize.toNat_ofNat']
-  rcases System.Platform.numBits_eq with e | e <;> simp only [e] <;> omega
-
 /-- `dom(T) = 𝟙` for a table `T : 1 ⟶ B` of one row, `U` a universe of `1` with a row (`Tm.uni U ≫ 𝟙` is the identity
     on its values). The side conditions are decided at the table, so the lemma applies by name. -/
 theorem Tm.dom_single {B : Obj} {T : Tab .one B} {m : USize} {U : Vals .one m}
-    (hn : T.n.toNat = 1 := by first | decide | simp [Rel.Lang.Gen.relV, Rel.Lang.USize.toNat_ofNat_lt]) (hm : 0 < m.toNat := by first | decide | simp [Rel.Lang.Gen.relV, Rel.Lang.USize.toNat_ofNat_lt]) (ρ : Val) :
+    (hn : T.n.toNat = 1 := by first | decide | simp [Rel.Lang.Gen.relV, USize.toNat_ofNat_of_lt_32]) (hm : 0 < m.toNat := by first | decide | simp [Rel.Lang.Gen.relV, USize.toNat_ofNat_of_lt_32]) (ρ : Val) :
     Tm.den ρ ((Tm.prim domRow).arg (Tm.val T)) = Tm.den ρ ((Tm.uni U).comp Tm.id) := by
   simp only [Tm.den, Tm.argDen, Prim.den_domRow, Core.Rel.comp_id]
   rw [dom_of_entire (Tab.entire_of_one T hn)]
@@ -49,16 +44,16 @@ set_option hygiene false in
     text (`Gen.atom_get`), so the kernel never runs the encoder. -/
 macro "rows_decide" : tactic => `(tactic| (
   simp (disch := first | decide +kernel |
-      (simp only [Nat.reducePow, Nat.reduceLT, Rel.Lang.USize.toNat_ofNat_lt]; decide +kernel)) only
-    [Nat.reducePow, Nat.reduceLT, Rel.Lang.USize.toNat_ofNat_lt, Rel.Lang.Gen.atom_get, Rel.Lang.Gen.relV,
+      (simp only [Nat.reducePow, Nat.reduceLT, USize.toNat_ofNat_of_lt_32]; decide +kernel)) only
+    [Nat.reducePow, Nat.reduceLT, USize.toNat_ofNat_of_lt_32, Rel.Lang.Gen.atom_get, Rel.Lang.Gen.relV,
       Rel.ValsB.row, Rel.ColB.get]
   decide +kernel))
 
 /-- `T ≤ 𝟙` for a table `T : A ⟶ A` of `k` rows whose key and value agree on every row, `U` a universe of `A` holding
     them (`Tm.uni U ≫ 𝟙`). The side condition is decided at the table, so the lemma applies by name. -/
 theorem Tm.corefl_tab {A : Obj} {T : Tab A A} {m : USize} {U : Vals A m} {k l : Nat}
-    (hk : T.n.toNat = k := by exact Rel.Lang.USize.toNat_ofNat_lt (by omega))
-    (hl : m.toNat = l := by exact Rel.Lang.USize.toNat_ofNat_lt (by omega))
+    (hk : T.n.toNat = k := by exact USize.toNat_ofNat_of_lt_32 (by omega))
+    (hl : m.toNat = l := by exact USize.toNat_ofNat_of_lt_32 (by omega))
     (hT : ∀ i : Fin k, T.key.row (i.cast hk.symm) = T.val.row (i.cast hk.symm) ∧
       ∃ j : Fin l, U.row (j.cast hl.symm) = T.val.row (i.cast hk.symm) := by rows_decide)
     (ρ : Val) :
@@ -72,8 +67,8 @@ theorem Tm.corefl_tab {A : Obj} {T : Tab A A} {m : USize} {U : Vals A m} {k l : 
 /-- `T° T ≤ 𝟙` for a table `T : A ⟶ B` of `k` rows where two rows of one key hold one value, `U` a universe of `B`
     holding the values (`Tm.uni U ≫ 𝟙`). The side conditions are decided at the table, so the lemma applies by name. -/
 theorem Tm.simple_tab {A B : Obj} {T : Tab A B} {m : USize} {U : Vals B m} {k l : Nat}
-    (hk : T.n.toNat = k := by exact Rel.Lang.USize.toNat_ofNat_lt (by omega))
-    (hl : m.toNat = l := by exact Rel.Lang.USize.toNat_ofNat_lt (by omega))
+    (hk : T.n.toNat = k := by exact USize.toNat_ofNat_of_lt_32 (by omega))
+    (hl : m.toNat = l := by exact USize.toNat_ofNat_of_lt_32 (by omega))
     (hT : ∀ i i' : Fin k, T.key.row (i.cast hk.symm) = T.key.row (i'.cast hk.symm) →
       T.val.row (i.cast hk.symm) = T.val.row (i'.cast hk.symm) := by rows_decide)
     (hU : ∀ i : Fin k, ∃ j : Fin l, U.row (j.cast hl.symm) = T.val.row (i.cast hk.symm) := by rows_decide)

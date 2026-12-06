@@ -25,18 +25,6 @@ theorem bitsAt_pushBits8 (out : ByteArray) (v : UInt64) :
   -- `Column.bitsAt_pushBits` at full width rather than `bv_decide`, which brings `Lean.ofReduceBool`
   rw [Column.bitsAt_pushBits out v 8 (Nat.le_refl 8), show 8 * 8 = 64 from rfl, ofNat_toNat_mod64]
 
-theorem getElem?_push {α : Type} (a : Array α) (v : α) (i : Nat) :
-    (a.push v)[i]? = if i = a.size then some v else a[i]? := by
-  split
-  · next h => subst h; exact Array.getElem?_push_size
-  · next h =>
-    rcases Nat.lt_or_gt_of_ne h with h | h
-    · rw [Array.getElem?_push_lt h, Array.getElem?_eq_getElem h]
-    · rw [Array.getElem?_eq_none (by rw [Array.size_push]; omega), Array.getElem?_eq_none (by omega)]
-
-theorem getElem_range (n i : Nat) (h : i < (Array.range n).size) : (Array.range n)[i] = i := by
-  rw [← Array.getElem_toList]; simp only [Array.toList_range, List.getElem_range]
-
 /-- The fold behind `blockStarts` carries `blockStart` at the block it has reached, one entry per
 block reached and `0` before any, which is the invariant all three parts of the statement are. -/
 theorem blockStarts_fold (metadata : ByteArray) (n : Nat) :
@@ -51,7 +39,7 @@ theorem blockStarts_fold (metadata : ByteArray) (n : Nat) :
     obtain ⟨h2, hsz, hget⟩ := ih
     refine ⟨by simp [Column.blockStart, h2], by simp [hsz], ?_⟩
     intro b hb
-    simp only [Nat.fold_succ, getElem?_push, hsz, h2]
+    simp only [Nat.fold_succ, Array.getElem?_push, hsz, h2]
     by_cases hbn : b = n + 1
     · subst hbn; simp [Column.blockStart]
     · simp [hbn, hget b (by omega)]
@@ -108,10 +96,7 @@ theorem foldl_or_u64 (l : List Nat) (g : Nat → Nat) (a : UInt64) :
 theorem ba_push_getElem? (b : ByteArray) (v : UInt8) (i : Nat) :
     (b.push v)[i]? = if i = b.size then some v else b[i]? := by
   show (b.data.push v)[i]? = _
-  rw [getElem?_push]; rfl
-
-theorem ba_size_push (b : ByteArray) (v : UInt8) : (b.push v).size = b.size + 1 := by
-  show (b.data.push v).size = b.data.size + 1; simp
+  rw [Array.getElem?_push]; rfl
 
 
 
@@ -245,13 +230,13 @@ theorem foldl_push8 {E : Type} (g : E → UInt8) (l : List E) (a : ByteArray) :
   | cons e l ih =>
     obtain ⟨hs, hp, hb⟩ := ih (a.push (g e))
     simp only [List.foldl_cons, List.length_cons]
-    refine ⟨by rw [hs, ba_size_push]; omega,
-      fun i hi => by rw [hp i (by rw [ba_size_push]; omega), ba_push_getElem?, if_neg (by omega)], fun i hi => ?_⟩
+    refine ⟨by rw [hs, ByteArray.size_push]; omega,
+      fun i hi => by rw [hp i (by rw [ByteArray.size_push]; omega), ba_push_getElem?, if_neg (by omega)], fun i hi => ?_⟩
     cases i with
     | zero =>
-      rw [Nat.add_zero, hp _ (by rw [ba_size_push]; omega), ba_push_getElem?, if_pos rfl, List.getElem_cons_zero]
+      rw [Nat.add_zero, hp _ (by rw [ByteArray.size_push]; omega), ba_push_getElem?, if_pos rfl, List.getElem_cons_zero]
     | succ i =>
-      rw [List.getElem_cons_succ, ← hb i (by simp at hi; omega), ba_size_push, show a.size + (i + 1) = a.size + 1 + i by omega]
+      rw [List.getElem_cons_succ, ← hb i (by simp at hi; omega), ByteArray.size_push, show a.size + (i + 1) = a.size + 1 + i by omega]
 
 theorem ba_append_right' (a b : ByteArray) (i : Nat) (h : a.size ≤ i) : (a ++ b)[i]? = b[i - a.size]? := by
   rw [show i = a.size + (i - a.size) by omega, ba_append_right]; congr 1; omega
@@ -690,7 +675,7 @@ theorem any_nul_of (lg n : Nat) (nul : ByteArray) (b j : Nat) (h1 : b * 2 ^ lg �
     (h3 : j < n) (hj : Column.bitAt nul j = true) :
     (Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).any (fun j => Column.bitAt nul (b * 2 ^ lg + j)) = true :=
   Array.any_eq_true.2 ⟨j - b * 2 ^ lg, by simp only [Array.size_range]; omega, by
-    simp only [getElem_range]; rw [Nat.add_sub_cancel' h1]; exact hj⟩
+    simp only [Array.getElem_range]; rw [Nat.add_sub_cancel' h1]; exact hj⟩
 
 /-- A block holding no null is planned as in a column with none: `planBlock`'s null branch is its one reader of
 `nul`. -/
@@ -838,7 +823,7 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64) 
   generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs
   have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
   have hbget : ∀ b (h : b < bs.size), bs[b] = blk b := by
-    intro b h; subst hbs; simp only [Array.getElem_map, getElem_range]
+    intro b h; subst hbs; simp only [Array.getElem_map, Array.getElem_range]
   have hib : i / 2 ^ lg < bs.size := hbsz ▸ lt_cdiv hBp hi
   -- the metadata
   have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
@@ -924,7 +909,7 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64) 
     -- a flagged block holds a null, so the step is 1
     obtain rfl : step = 1 := hstep.resolve_right fun h => by
       obtain ⟨k, hk1, hb1⟩ := Array.any_eq_true.1 hA
-      simp only [Array.size_range, getElem_range] at hk1 hb1
+      simp only [Array.size_range, Array.getElem_range] at hk1 hb1
       rw [h (i / 2 ^ lg * 2 ^ lg + k) (by omega)] at hb1
       cases hb1
     simp only [UInt64.div_one, UInt64.toNat_one, Nat.div_one, UInt64.one_mul] at hk hP hres ⊢
@@ -932,7 +917,7 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64) 
     cases hni : Column.bitAt nul i
     · have hmin : Kernel.Coc.keyAt w x i ≠ Int64.minValue := (hm hni).resolve_right fun h => by
         obtain ⟨k, hk1, hb1⟩ := Array.any_eq_true.1 hA
-        simp only [Array.size_range, getElem_range] at hk1 hb1
+        simp only [Array.size_range, Array.getElem_range] at hk1 hb1
         rw [h (i / 2 ^ lg * 2 ^ lg + k) (by omega) (by omega) (by omega)] at hb1
         cases hb1
       obtain ⟨hle, hlt, hne⟩ := hk i hi1 hi2 hi hni hmin
@@ -967,7 +952,7 @@ theorem nulAt_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64)
     generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs at h
     have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
     have hbget : ∀ c (h : c < bs.size), bs[c] = blk c := by
-      intro c h; subst hbs; simp only [Array.getElem_map, getElem_range]
+      intro c h; subst hbs; simp only [Array.getElem_map, Array.getElem_range]
     have hib : b < bs.size := hbsz ▸ (Nat.le_div_iff_mul_le hBp).2 (by rw [Nat.succ_mul]; omega)
     have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
       (bs.map fun x => (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) step (fun c h => by
@@ -981,7 +966,7 @@ theorem nulAt_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64)
     have := (hpb b hb).2.1
     simp only [decide_eq_true_eq] at h; omega
   · obtain ⟨j, hj, hj'⟩ := Array.any_eq_true.1 hA
-    simp only [Array.size_range, getElem_range] at hj hj'
+    simp only [Array.size_range, Array.getElem_range] at hj hj'
     exact ⟨j, by omega, by omega, hj'⟩
 
 /-- `foROpt_encode` without a null: every element reads back as its key. -/

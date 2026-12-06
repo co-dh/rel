@@ -79,7 +79,7 @@ theorem Gen.atom_bnd {n : USize} {ws : List Nat} {hw : QAtomicType.i64.width.isS
     sums, its words below `2 ^ 62`, `EST` the `est(≥)`. -/
 theorem Tm.toFused_den {T : Tab .one (.atom .i64)} {n : USize} {ws : List Nat} {hw : QAtomicType.i64.width.isSome = true}
     {EST : Tm (.arr (.atom .i64)) (.atom .i64)}
-    (hn : T.n.toNat = 1 := by first | decide | simp [Rel.Lang.Gen.relV, Rel.Lang.USize.toNat_ofNat_lt])
+    (hn : T.n.toNat = 1 := by first | decide | simp [Rel.Lang.Gen.relV, USize.toNat_ofNat_of_lt_32])
     (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
       intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))
     (ρ : Val) :

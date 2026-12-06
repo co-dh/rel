@@ -52,7 +52,7 @@ theorem flatMap_range_lt {k : Nat} {F G : Nat → List Nat} (hF : ∀ a, (F a).l
   | c + 1, h => by
     rw [List.range_succ, List.flatMap_append, List.flatMap_append] at h
     by_cases e : (List.range c).flatMap F = (List.range c).flatMap G
-    · rw [e, lt_append_left_iff] at h
+    · rw [e, List.append_left_lt_iff] at h
       exact ⟨c, Nat.lt_succ_self c, fun q hq => (flatMap_eq_iff hF hG _).1 e q (List.mem_range.2 hq), by simpa using h⟩
     · obtain ⟨p, hp, hq, hlt⟩ := flatMap_range_lt hF hG c
         (lt_of_append_lt (by simp [List.length_flatMap, hF, hG]) e h)
@@ -275,7 +275,7 @@ theorem sumLt_of_codes {va vb : USize → Type} {α β : Type} {n : USize} {bd :
     by_cases et : (seenKey n [(.atom .u1, tag.enc)] i).map UInt64.toNat =
         (seenKey n [(.atom .u1, tag.enc)] i').map UInt64.toNat
     · have ht := heq i i' (map_toNat_inj et)
-      rw [et, lt_append_left_iff] at h
+      rw [et, List.append_left_lt_iff] at h
       rw [ht]
       cases htt : tag.get i'
       · have ky : seenKey n ys i = seenKey n ys i' :=
@@ -291,7 +291,7 @@ theorem sumLt_of_codes {va vb : USize → Type} {α β : Type} {n : USize} {bd :
       · have kx : seenKey n xs i = seenKey n xs i' :=
           hux x _ hw.2.1 hxs hc1 i i' (fun hh => absurd (hh.2.symm.trans (ht.trans htt)) (by decide))
             (fun hh => absurd (hh.2.symm.trans htt) (by decide))
-        rw [kx, lt_append_left_iff] at h
+        rw [kx, List.append_left_lt_iff] at h
         simp only [↓reduceIte, hr]
         exact List.cons_lt_cons_iff.2 (.inr ⟨rfl, hy y _ hw.2.2 hys hc2 i i' ⟨hPi, ht.trans htt⟩ ⟨hPi', htt⟩ h⟩)
     · have hT := Arr.lt_of_codes tag hc0 i i' (lt_of_append_lt (by simp [seenKey]) et h)
@@ -362,7 +362,7 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
     show (Obj.prod a b).lt (ValsB.row x.1 i, ValsB.row x.2 i) (ValsB.row x.1 i', ValsB.row x.2 i')
     rw [Obj.lt_prod]
     by_cases e : (seenKey n es1 i).map UInt64.toNat = (seenKey n es1 i').map UInt64.toNat
-    · rw [e, lt_append_left_iff] at h
+    · rw [e, List.append_left_lt_iff] at h
       exact .inr ⟨by rw [ValsB.row_of_codes x.1 P hw.1 h1 hc1 i i' hPi hPi' (map_toNat_inj e)],
         ValsB.lt_of_codes x.2 P hw.2 h2 hc2 i i' hPi hPi' h⟩
     · exact .inl (ValsB.lt_of_codes x.1 P hw.1 h1 hc1 i i' hPi hPi' (lt_of_append_lt (by simp [seenKey]) e h))
@@ -450,8 +450,8 @@ theorem Lang.PF.lt_of_codes : {o b : Bool} → {F : Lang.PF Obj b} → {n : USiz
     show f.shKey (Lang.PF.row x.1 i) ++ g.shKey (Lang.PF.row x.2 i) <
       f.shKey (Lang.PF.row x.1 i') ++ g.shKey (Lang.PF.row x.2 i')
     by_cases e : (seenKey n es1 i).map UInt64.toNat = (seenKey n es1 i').map UInt64.toNat
-    · rw [e, lt_append_left_iff] at h
-      rw [Lang.PF.row_of_codes x.1 P hw.1 h1 hc1 i i' hPi hPi' (map_toNat_inj e), lt_append_left_iff]
+    · rw [e, List.append_left_lt_iff] at h
+      rw [Lang.PF.row_of_codes x.1 P hw.1 h1 hc1 i i' hPi hPi' (map_toNat_inj e), List.append_left_lt_iff]
       exact Lang.PF.lt_of_codes x.2 P hw.2 h2 hc2 i i' hPi hPi' h
     · have l1 := Lang.PF.lt_of_codes x.1 P hw.1 h1 hc1 i i' hPi hPi' (lt_of_append_lt (by simp [seenKey]) e h)
       exact (lt_append_iff_of (Lang.PF.shKey_prefix f _ _) (fun e => List.lt_irrefl _ (e ▸ l1)) _ _).2 l1

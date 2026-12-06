@@ -572,7 +572,7 @@ theorem take_sum_range (f : Nat → Nat) (l : List Nat) : ∀ p, p ≤ l.length 
   | p + 1, h => by
     have hp : p < l.length := by omega
     rw [List.take_add_one, List.getElem?_eq_getElem hp, sum_range_succ', ← take_sum_range f l p (by omega)]
-    simp only [Option.toList_some, List.map_append, List.map_cons, List.map_nil, sum_append_nat, List.sum_cons,
+    simp only [Option.toList_some, List.map_append, List.map_cons, List.map_nil, List.sum_append_nat, List.sum_cons,
       List.sum_nil, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hp, Option.getD_some, Nat.add_zero]
 
 /-- **The root of a nonempty cell** (FIXF-11j): the cell's first forest node `b` has payload row `SN i`, depth `0`, and its

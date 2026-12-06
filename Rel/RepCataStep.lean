@@ -1114,7 +1114,7 @@ theorem Vals.nub_n_le {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × V
   have inj : Function.Injective sel := fun j j' e =>
     Decidable.byContradiction fun hne => Vals.nub_distinct h hw hne (by rw [hsel, hsel, e])
   let g (i : Nat) : Nat := if h : i < r.1.toNat then (sel ⟨i, h⟩).1 else 0
-  have := nodup_length_le (l₁ := (List.range r.1.toNat).map g) (l₂ := List.range n.toNat)
+  have := List.Nodup.length_le_of_subset (l₁ := (List.range r.1.toNat).map g) (l₂ := List.range n.toNat)
     (List.pairwise_map.2 (List.nodup_range.imp_of_mem fun {a b} ha hb hne e => hne (by
       have ha := List.mem_range.1 ha
       have hb := List.mem_range.1 hb

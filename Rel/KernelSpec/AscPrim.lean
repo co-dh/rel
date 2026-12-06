@@ -221,21 +221,6 @@ theorem nodup_perm_range : ∀ (n : Nat) (l : List Nat), l.Nodup → (∀ x ∈ 
     rw [List.range_succ]
     exact (List.perm_cons_erase hm).trans ((ih.cons n).trans (List.perm_append_singleton n _).symm)
 
-theorem idxOf_getElem' {p : List Nat} (hnd : p.Nodup) {r : Nat} (hr : r < p.length) : p.idxOf p[r] = r := by
-  induction p generalizing r with
-  | nil => simp at hr
-  | cons a l ih =>
-    cases r with
-    | zero => simp [List.idxOf_cons]
-    | succ r =>
-      obtain ⟨ha, hl⟩ := List.nodup_cons.mp hnd
-      have hr' : r < l.length := by simpa using hr
-      have hne : (a == l[r]) = false := by
-        simp only [beq_eq_false_iff_ne, ne_eq]; exact fun h => ha (h ▸ List.getElem_mem hr')
-      simp only [List.getElem_cons_succ]
-      rw [List.idxOf_cons, hne]
-      simp [ih hl hr']
-
 /-! ### The scans and the scatter on words -/
 
 theorem foldlM_ok {step : Array UInt64 → Nat → Except String (Array UInt64)} (o : Array UInt64) :
@@ -504,7 +489,7 @@ theorem countPass_stable (B : Nat) (k : Array UInt64) (p : List Nat) (hn : p.len
     have hs'' := List.mem_range.mp hs'
     subst hra hsb
     obtain ⟨h1, h2⟩ := place_stable d p.length hr' hs'' hab
-    rw [hgp r hr', hgp s hs'', idxOf_getElem' hnd hr', idxOf_getElem' hnd hs'', ← hdg r hr', ← hdg s hs'', ← hd,
+    rw [hgp r hr', hgp s hs'', hnd.idxOf_getElem _ hr', hnd.idxOf_getElem _ hs'', ← hdg r hr', ← hdg s hs'', ← hd,
       ← hd]
     exact ⟨h1, h2⟩
 
@@ -518,7 +503,7 @@ theorem pairwise_idxOf {p : List Nat} {R : Nat → Nat → Prop} (hnd : p.Nodup)
     (ha : a ∈ p) (hb : b ∈ p) (h : p.idxOf a < p.idxOf b) : R a b := by
   obtain ⟨r, hr, rfl⟩ := List.getElem_of_mem ha
   obtain ⟨s, hs, rfl⟩ := List.getElem_of_mem hb
-  rw [idxOf_getElem' hnd hr, idxOf_getElem' hnd hs] at h
+  rw [hnd.idxOf_getElem _ hr, hnd.idxOf_getElem _ hs] at h
   exact List.pairwise_iff_getElem.mp hp r s hr hs h
 
 /-- The first column `c` decides unless the two digits are equal, and then the later columns `cs` do. -/

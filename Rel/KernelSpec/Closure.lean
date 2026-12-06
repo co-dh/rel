@@ -828,7 +828,7 @@ theorem lgAt_encodeAt (lg : Nat) (hlg : lg < 2 ^ 64) (width : USize) (hw : width
   generalize x.size / w = n
   refine (Verify.foRMeta_reads lg hlg _ n _ _ fun b h => ?_).2.1
   simp only [Array.size_map, Array.size_range] at h
-  simp only [Array.getElem_map, Verify.getElem_range]
+  simp only [Array.getElem_map, Array.getElem_range]
   exact Nat.lt_of_le_of_lt (Verify.planBlock_bounds lg 1 w n x b (Verify.mul_lt_of_lt_cdiv hKp h)).2.1 (by decide)
 
 /-- `encode`'s metadata passes `Enc.WF`'s `lgOk`: it is `encodeAt` at `Column.lgEnc`. -/
