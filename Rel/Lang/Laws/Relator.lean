@@ -1,6 +1,7 @@
 module
 
 public import Rel.Core.Relator
+public import Rel.Core.RelatorCat
 public import Rel.Lang.Den
 
 @[expose] public section
@@ -158,13 +159,23 @@ theorem PF.mem_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
     · obtain ⟨z, hz, hR⟩ := ihG a y ⟨c, Sum.liftRel_inr_inr.1 hb, junc_inr.1 hy⟩
       exact ⟨z, junc_inr.2 hz, hR⟩
 
-/-- `F(T(R)) ∋ᶠ ∋ ⊑ ∋ᶠ ∋ R`: lax naturality of the composite's membership, from `PF.mem_lax` at `T(R)` and `listMem_lax`. -/
+open CategoryTheory in
+/-- `∋ : T ⇝ id` as an `OplaxTrans` of the strict pseudofunctors of `listRelator` and `idR`. -/
+def listMemTrans : Oplax.OplaxTrans listRelator.toStrict.toOplax Core.Relator.idR.toStrict.toOplax :=
+  Core.laxNat _ _ (fun X => listMem X) listMem_lax
+
+open CategoryTheory in
+/-- `∋ᶠ : F ⇝ id` as an `OplaxTrans`. -/
+def PF.memTrans {b : Bool} (F : PF Obj b) : Oplax.OplaxTrans F.relator.toStrict.toOplax Core.Relator.idR.toStrict.toOplax :=
+  Core.laxNat _ _ (fun X => F.mem X) F.mem_lax
+
+open CategoryTheory in
+/-- `F(T(R)) ∋ᶠ ∋ ⊑ ∋ᶠ ∋ R`: `∋ᶠ` at `T(R)` then `∋`, the `vcomp` of `F ∘ T ⇝ T` and `T ⇝ id`. -/
 theorem PF.memT_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
-    Core.Rel.comp (F.mapDen (listRelator.map R)) (F.memT Y) ⊑ Core.Rel.comp (F.memT X) R := by
-  refine fun x y ⟨b, hb, c, hc, hy⟩ => ?_
-  obtain ⟨z, hz, hall⟩ := (F.mem_lax (listRelator.map R)) x c ⟨b, hb, hc⟩
-  obtain ⟨w, hw, hR⟩ := (listMem_lax R) z y ⟨c, hall, hy⟩
-  exact ⟨w, ⟨z, hz, hw⟩, hR⟩
+    Core.Rel.comp (F.mapDen (listRelator.map R)) (F.memT Y) ⊑ Core.Rel.comp (F.memT X) R :=
+  leOfHom (((Core.laxNat (F.relator.comp listRelator) listRelator (fun X => F.mem (List X)) (fun R => F.mem_lax (listRelator.map R))).vcomp
+    listMemTrans).naturality (a := .of X) (b := .of Y) R)
+
 
 /-! ### locality: `F(R)` at `a` reads `R` only at the points `a ∋ᶠ` -/
 
