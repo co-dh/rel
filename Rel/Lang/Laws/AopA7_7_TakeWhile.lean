@@ -107,7 +107,7 @@ theorem Tm.nilPair_iff {E : Obj} (ρ : Val) (a : (Obj.prod E (.arr E)).El) (w : 
 
 /-- `(𝟙×Q) ⊸ nil ⊑ ⊸ nil` (`takewhile_mono_disc`), for any `Q`: `⊸` discards the pair. -/
 theorem Tm.takewhileMonoDisc_den {E : Obj} {Q : Tm (.arr E) (.arr E)} (ρ : Val) :
-    (Tm.comp (Tm.keepFst Q) (Tm.nil : Tm (.prod E (.arr E)) (.arr E))).den ρ ⊑
+    (Tm.comp (Tm.keepFst Q) (Tm.nil : Tm (.prod E (.arr E)) (.arr E))).den ρ ≤
       (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ :=
   fun _ _ ⟨_, _, h⟩ => (Tm.nilPair_iff ρ _ _).2 ((Tm.nilPair_iff ρ _ _).1 h)
 
@@ -162,8 +162,8 @@ theorem Tm.takewhileMonoFork_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E
 /-- `⟨π₁p, π₂Q⟩cons ⊑ ⟨π₁p, π₂⟩cons Q` (`takewhile_mono_slide`), for any `p` and any `Q` that `cons` commutes past
 (`⟨π₁, π₂Q⟩cons ⊑ cons Q`). -/
 theorem Tm.takewhileMonoSlide_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
-    (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E))).den ρ ⊑ (Tm.comp (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ) :
-    (Tm.comp (Tm.pair (Tm.comp Tm.outl p) (Tm.comp Tm.outr Q)) (Tm.prim (rowOf "cons"))).den ρ ⊑
+    (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E))).den ρ ≤ (Tm.comp (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ) :
+    (Tm.comp (Tm.pair (Tm.comp Tm.outl p) (Tm.comp Tm.outr Q)) (Tm.prim (rowOf "cons"))).den ρ ≤
       (Tm.comp (Tm.comp (Tm.pair (Tm.comp Tm.outl p) Tm.outr) (Tm.prim (rowOf "cons"))) Q).den ρ := by
   refine fun ⟨x, u⟩ w h => ?_
   obtain ⟨a, u', hp, hq, rfl⟩ := (Tm.pconsQ_iff ρ p Q x u w).1 h
@@ -175,18 +175,18 @@ theorem Tm.takewhileMonoSlide_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr 
 
 /-- `⊸ nil Q = ⊸ nil` (`takewhile_mono_nil`) for a `Q` that keeps `[]` as it is: `nil Q ⊑ nil` and `nil ⊑ nil Q`. -/
 theorem Tm.takewhileMonoNil_den {E : Obj} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
-    (h1 : (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ ⊑ (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ)
-    (h2 : (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ ⊑ (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ) :
+    (h1 : (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ ≤ (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ)
+    (h2 : (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ ≤ (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ) :
     (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ = (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ :=
   _root_.le_antisymm h1 h2
 
 /-- `(𝟙×Q)(⟨π₁p, π₂⟩cons ∪ ⊸ nil) ⊑ (⟨π₁p, π₂⟩cons ∪ ⊸ nil)Q` (`takewhile_mono_cons`), for any `p` and any `Q` that `cons`
 commutes past (`⟨π₁, π₂Q⟩cons ⊑ cons Q`) and keeps `[]` (`nil ⊑ nil Q`). -/
 theorem Tm.takewhileMonoCons_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
-    (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E))).den ρ ⊑
+    (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E))).den ρ ≤
       (Tm.comp (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ)
-    (hN : (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ ⊑ (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ) :
-    (Tm.comp (Tm.keepFst Q) (Tm.twStep p)).den ρ ⊑ (Tm.comp (Tm.twStep p) Q).den ρ := by
+    (hN : (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ ≤ (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ) :
+    (Tm.comp (Tm.keepFst Q) (Tm.twStep p)).den ρ ≤ (Tm.comp (Tm.twStep p) Q).den ρ := by
   refine fun ⟨x, u⟩ w h => ?_
   obtain ⟨⟨x', u'⟩, hk, hs⟩ := h
   obtain ⟨rfl, hQu⟩ := (Tm.keepFst_iff ρ Q x x' u u').1 hk
@@ -256,13 +256,13 @@ theorem Tm.snocBiQ_inr_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (x : 
 /-- `F(Q)[nil, S] ⊑ [nil, S]Q` (`takewhile_mono`) for `S = ⟨π₁p, π₂⟩cons ∪ ⊸ nil`, any `p`, and any `Q` that `cons`
 commutes past (`⟨π₁, π₂Q⟩cons ⊑ cons Q`) and keeps `[]` (`nil ⊑ nil Q`), with `F(Q) = [𝟙 inl, ⟨π₁𝟙, π₂Q⟩ inr]`. -/
 theorem Tm.takewhileMono_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
-    (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E))).den ρ ⊑
+    (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E))).den ρ ≤
       (Tm.comp (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ)
-    (hE : (Tm.comp (Tm.closedNil E).conv (Tm.nil : Tm .one (.arr E))).den ρ ⊑ Q.den ρ) :
-    (Tm.comp (Tm.snocBi (O := .one) (Tm.id (A := E)) Q) (Tm.twAlg p)).den ρ ⊑ (Tm.comp (Tm.twAlg p) Q).den ρ := by
+    (hE : (Tm.comp (Tm.closedNil E).conv (Tm.nil : Tm .one (.arr E))).den ρ ≤ Q.den ρ) :
+    (Tm.comp (Tm.snocBi (O := .one) (Tm.id (A := E)) Q) (Tm.twAlg p)).den ρ ≤ (Tm.comp (Tm.twAlg p) Q).den ρ := by
   have hQ0 : Q.den ρ [] [] :=
     hE [] [] ⟨(), (Tm.closedNil_iff ρ () []).2 rfl, by simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph]⟩
-  have hN : (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ ⊑ (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ :=
+  have hN : (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ ≤ (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ :=
     fun q w h => ⟨[], (Tm.nilPair_iff ρ _ _).2 rfl, by rw [(Tm.nilPair_iff ρ _ _).1 h]; exact hQ0⟩
   refine fun q w h => ?_
   obtain ⟨v, hv, hs⟩ := h
@@ -282,8 +282,8 @@ theorem Tm.takewhileMono_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (
 /-- `takewhile(p) = Λ(X) est(Q)` is simple (`takewhile_simple`) for any `X` and `Q` such that two images of one point that
 `Q ∪ 𝟙` orders both ways are equal (`X°X ∩ ((Q ∪ 𝟙) ∩ (Q ∪ 𝟙)°) ⊑ 𝟙`): the extreme of a set is unique. -/
 theorem Tm.takewhileSimple_den {E : Obj} {X Q : Tm (.arr E) (.arr E)} (ρ : Val)
-    (h : (Tm.meet (Tm.comp (Tm.comp Tm.id X).conv X) (Tm.meet (Tm.join Q Tm.id) (Tm.join Q.conv Tm.id))).den ρ ⊑ (Tm.id : Tm (.arr E) (.arr E)).den ρ) :
-    (Tm.comp (Tm.comp Tm.id (Tm.comp (Tm.lam X) (Tm.est (pairTest Q)))).conv (Tm.comp (Tm.lam X) (Tm.est (pairTest Q)))).den ρ ⊑
+    (h : (Tm.meet (Tm.comp (Tm.comp Tm.id X).conv X) (Tm.meet (Tm.join Q Tm.id) (Tm.join Q.conv Tm.id))).den ρ ≤ (Tm.id : Tm (.arr E) (.arr E)).den ρ) :
+    (Tm.comp (Tm.comp Tm.id (Tm.comp (Tm.lam X) (Tm.est (pairTest Q)))).conv (Tm.comp (Tm.lam X) (Tm.est (pairTest Q)))).den ρ ≤
       (Tm.id : Tm (.arr E) (.arr E)).den ρ := by
   refine fun ws zs hws => ?_
   obtain ⟨u, ⟨v, hv, ⟨ys, hy, he⟩⟩, ⟨ys', hy', he'⟩⟩ := hws

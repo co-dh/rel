@@ -47,7 +47,7 @@ theorem hyloUP (mem : ∀ T, _root_.Rel (M.F T) T)
 theorem hyloInd (P : A → B → Prop)
     (hP : ∀ a s t b, c a s → M.map (fun a b => mu (hyloStep M c h) a b ∧ P a b) s t → h t b → P a b)
     {a : A} {b : B} (hv : mu (hyloStep M c h) a b) : P a b :=
-  have hY : hyloStep M c h (fun a b => mu (hyloStep M c h) a b ∧ P a b) ⊑ fun a b => mu (hyloStep M c h) a b ∧ P a b :=
+  have hY : hyloStep M c h (fun a b => mu (hyloStep M c h) a b ∧ P a b) ≤ fun a b => mu (hyloStep M c h) a b ∧ P a b :=
     fun a b ⟨s, hs, t, ht, hh⟩ =>
       ⟨(Iff.of_eq (congrFun (congrFun (hyloStep_mu M c h) a) b)).1
         ⟨s, hs, t, (M.map_mono (fun _ _ h => h.1)) _ _ ht, hh⟩, hP a s t b hs ht hh⟩
@@ -60,8 +60,8 @@ variable {A B B' : Type} (M : Core.Relator) (c : _root_.Rel A (M.F A))
 
 /-- **`hyloLax`** (lax fusion, B&dM p.260): `F(T) h ⊑ h' T ⟹ μX. c F(X) h ⊑ (μX. c F(X) h') T`, for `T : B' → B`. The right
     side is a prefixed point of `X ↦ c F(X) h` by `F(μ' T) = F(μ') F(T)`, so `mu_le` applies. -/
-theorem hyloLax (h : _root_.Rel (M.F B) B) (h' : _root_.Rel (M.F B') B') (T : _root_.Rel B' B) (hT : M.map T ≫ h ⊑ h' ≫ T) :
-    mu (hyloStep M.toMonoRelator c h) ⊑ mu (hyloStep M.toMonoRelator c h') ≫ T :=
+theorem hyloLax (h : _root_.Rel (M.F B) B) (h' : _root_.Rel (M.F B') B') (T : _root_.Rel B' B) (hT : M.map T ≫ h ≤ h' ≫ T) :
+    mu (hyloStep M.toMonoRelator c h) ≤ mu (hyloStep M.toMonoRelator c h') ≫ T :=
   mu_le (fun a b ⟨s, hs, t, ht, hh⟩ => by
     obtain ⟨u, hu, hut⟩ := (M.map_comp _ _ ▸ ht : (M.map _ ≫ M.map T) s t)
     obtain ⟨b', hb', hb'T⟩ := hT _ _ ⟨t, hut, hh⟩

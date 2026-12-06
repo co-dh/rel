@@ -23,12 +23,12 @@ theorem rdivDen_id {A B C : Obj} {R : _root_.Rel (Obj.El A) (Obj.El C)} {S : _ro
   Core.Rel.ext fun a b => rdivDen_iff.trans ⟨fun h => h.1, fun h => ⟨h, Or.inr ⟨⟨a, rfl⟩, b, rfl⟩⟩⟩
 
 theorem Tm.div_comp_le_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
-    (Tm.comp (Tm.rdiv R S Tm.id Tm.id) S).den ρ ⊑ R.den ρ := by
+    (Tm.comp (Tm.rdiv R S Tm.id Tm.id) S).den ρ ≤ R.den ρ := by
   simp only [Tm.den, rdivDen_id]
   exact (galois_rdiv _).l_u_le _
 
 theorem Tm.div_comp_den {A B C D : Obj} {X : Tm A D} {S : Tm B D} {W : Tm C D} (ρ : Val) :
-    (Tm.comp (Tm.rdiv X S Tm.id Tm.id) (Tm.rdiv S W Tm.id Tm.id)).den ρ ⊑ (Tm.rdiv X W Tm.id Tm.id).den ρ := by
+    (Tm.comp (Tm.rdiv X S Tm.id Tm.id) (Tm.rdiv S W Tm.id Tm.id)).den ρ ≤ (Tm.rdiv X W Tm.id Tm.id).den ρ := by
   simp only [Tm.den, rdivDen_id]
   exact fun a c ⟨b, h₁, h₂⟩ d hd => h₁ d (h₂ d hd)
 
@@ -63,7 +63,7 @@ theorem Tm.left_div_comp_den {A B C D : Obj} {S₁ : Tm A B} {S₂ : Tm B C} {X 
   exact ldiv_comp _ _ _
 
 theorem Tm.left_div_comp_le_den {A B C : Obj} {S : Tm A B} {X : Tm A C} (ρ : Val) :
-    (Tm.comp S (Tm.ldiv S X Tm.id Tm.id)).den ρ ⊑ X.den ρ := by
+    (Tm.comp S (Tm.ldiv S X Tm.id Tm.id)).den ρ ≤ X.den ρ := by
   simp only [Tm.den, ldivDen_id]
   exact (galois_ldiv _).l_u_le _
 
@@ -78,8 +78,8 @@ theorem Tm.left_div_inter_den {A B C : Obj} {S : Tm A B} {R R' : Tm A C} (ρ : V
   exact ldiv_inter _ _ _
 
 theorem Tm.one_le_div_self_den {A B : Obj} {X : Tm A B} (ρ : Val) :
-    (Tm.id (A := A)).den ρ ⊑ (Tm.rdiv X X Tm.id Tm.id).den ρ := by
+    (Tm.id (A := A)).den ρ ≤ (Tm.rdiv X X Tm.id Tm.id).den ρ := by
   simp only [Tm.den, rdivDen_id]
-  exact (galois_rdiv _ _ _).1 (by show _ ≫ _ ⊑ _; rw [Core.Rel.id_comp])
+  exact (galois_rdiv _ _ _).1 (by show _ ≫ _ ≤ _; rw [Core.Rel.id_comp])
 
 end Rel.Lang

@@ -40,7 +40,7 @@ theorem Tm.impl_curry_den {A B : Obj} {R S T : Tm A B}
         (Tm.implC_den (Tm.meet R S) T ρ a b).symm
 
 theorem Tm.map_comp_div_den {A B C D : Obj} {f : Tm D A} {R : Tm A C} {S : Tm B C} (ρ : Val)
-    (hf : (Tm.dom f).den ρ = (Tm.id (A := D)).den ρ) (hs : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := A)).den ρ) :
+    (hf : (Tm.dom f).den ρ = (Tm.id (A := D)).den ρ) (hs : (Tm.comp f.conv f).den ρ ≤ (Tm.id (A := A)).den ρ) :
     (Tm.comp f (Tm.rdiv R S Tm.id Tm.id)).den ρ = (Tm.rdiv (Tm.comp f R) S Tm.id Tm.id).den ρ := by
   have ef := Tm.entire_of_dom hf
   have sf := fun_of_simple hs
@@ -53,7 +53,7 @@ theorem Tm.map_comp_div_den {A B C D : Obj} {f : Tm D A} {R : Tm A C} {S : Tm B 
   exact (sf hfa' hfa) ▸ hr
 
 theorem Tm.div_comp_recip_map_den {A B C D : Obj} {f : Tm D B} {R : Tm A C} {S : Tm B C} (ρ : Val)
-    (hf : (Tm.dom f).den ρ = (Tm.id (A := D)).den ρ) (hs : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := B)).den ρ) :
+    (hf : (Tm.dom f).den ρ = (Tm.id (A := D)).den ρ) (hs : (Tm.comp f.conv f).den ρ ≤ (Tm.id (A := B)).den ρ) :
     (Tm.rdiv R (Tm.comp f S) Tm.id Tm.id).den ρ = (Tm.comp (Tm.rdiv R S Tm.id Tm.id) f.conv).den ρ := by
   have ef := Tm.entire_of_dom hf
   have sf := fun_of_simple hs

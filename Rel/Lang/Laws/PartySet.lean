@@ -50,7 +50,7 @@ theorem under_step {e k x : Int64} (hk : B k e) (h : UnderR B k x) : UnderR B e 
 /-- Induction over a path of `B°*`. -/
 theorem under_ind (P : Int64 → Int64 → Prop) (h0 : ∀ e, P e e)
     (h1 : ∀ e k x, B k e → UnderR B k x → P k x → P e x) {e x : Int64} (h : UnderR B e x) : P e x := by
-  have hY : (𝟙 _ ∪ B° ≫ fun a b => UnderR B a b ∧ P a b) ⊑ fun a b => UnderR B a b ∧ P a b :=
+  have hY : (𝟙 _ ∪ B° ≫ fun a b => UnderR B a b ∧ P a b) ≤ fun a b => UnderR B a b ∧ P a b :=
     fun a b hab => by
       rcases hab with h | ⟨k, hk, hx⟩
       · obtain rfl : a = b := h
@@ -329,7 +329,7 @@ abbrev Tm.partyT (k : Nat) (w : String) : Tm .long (.arr .long) := Tm.comp (Tm.f
 theorem Tm.partySet_den {n12 : USize} {ws12 : List Nat} {hw12 : QAtomicType.i64.width.isSome = true}
     {k1 k17 : Nat} {w1 w17 : String} (hk1 : k1 ≠ 0 := by decide) (hk17 : k17 ≠ 0 := by decide) (ρ : Val) :
     let U := (Gen.atom .i64 n12 ws12 hw12).1
-    Tm.den ρ (Tm.comp (Tm.conv (Tm.var 0 : Tm .long .long)) (Tm.var 0 : Tm .long .long)) ⊑
+    Tm.den ρ (Tm.comp (Tm.conv (Tm.var 0 : Tm .long .long)) (Tm.var 0 : Tm .long .long)) ≤
       Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.partyT k17 w17))) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.partyT k1 w1) (Tm.collect .long))) =

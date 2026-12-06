@@ -76,7 +76,7 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
   unfold Tab.nu at h
   obtain ⟨T, hT, h⟩ := bind_ok h
   obtain ⟨X, Y, ⟨dX, nX, sX, wX⟩, hY, hp, hn⟩ := Tab.fixOn_inv
-    (fun X : Tab A B => X.toList.Nodup ∧ (Core.Rel.nu fun X => rep s ∩ Φ X) ⊑ rep X ∧ rep X ⊑ rep s ∧ X.WF)
+    (fun X : Tab A B => X.toList.Nodup ∧ (Core.Rel.nu fun X => rep s ∩ Φ X) ≤ rep X ∧ rep X ≤ rep s ∧ X.WF)
     (fun X Y Y' ⟨_, nX, sX, wX⟩ hY hp => by
       obtain ⟨d, hY', w⟩ := round X Y Y' wX hY hp
       refine ⟨d, fun a b hab => (hY' a b).2 ⟨nX a b hab, ?_⟩,
@@ -102,16 +102,16 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
     (`mu_le`). A run reaching its cap is an error, which represents anything. -/
 theorem mu_sound {A B : Obj} {w : String} {cap : Nat} {lin : Bool} {φ : Tab A B → Rel A B} {Φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)}
     (hφ : ∀ X, X.WF → ∀ K, K.WF → (φ X).Reps K (Φ (rep X))) (wφ : ∀ X, X.WF → (φ X).Wf) (hm : Monotone Φ)
-    (hadd : lin = true → ∀ X Y, Φ (X ∪ Y) ⊑ Φ X ∪ Φ Y) :
+    (hadd : lin = true → ∀ X Y, Φ (X ∪ Y) ≤ Φ X ∪ Φ Y) :
     ∀ K, K.WF → (GenK.mu A B w cap lin φ).Reps K (Core.Rel.mu Φ) := by
   intro K _; rw [reps_iff]; intro t h
   have hf : ∀ X g, X.WF → (φ X).runE {} = .ok g → ∀ a b, g.Holds a b ↔ Φ X.Holds a b := fun X g wX hg a b => by
     show rep g a b ↔ Φ (rep X) a b; rw [agrees_empty ((reps_iff _ _ _).1 (hφ X wX {} Known.wf_empty) g hg)]
   have hfw : ∀ X g, (φ X).runE {} = .ok g → X.WF → g.WF := fun X g hg wX => (wφ X wX).runE Known.wf_empty hg
   have pre := (mu_prefixed hm)
-  obtain ⟨mt, ft⟩ : rep t ⊑ Core.Rel.mu Φ ∧ ∀ a b, Φ (rep t) a b → rep t a b := by
+  obtain ⟨mt, ft⟩ : rep t ≤ Core.Rel.mu Φ ∧ ∀ a b, Φ (rep t) a b → rep t a b := by
     cases lin
-    · exact Tab.mu_holds (F := Φ) hf hfw (· ⊑ Core.Rel.mu Φ) (fun _ _ hz => hz.elim)
+    · exact Tab.mu_holds (F := Φ) hf hfw (· ≤ Core.Rel.mu Φ) (fun _ _ hz => hz.elim)
         (fun X mX => fun a b hab => hab.elim (mX a b) fun hx => pre a b ((hm mX) a b hx))
         (show Tab.mu w cap (fun X => (φ X).runE {}) = .ok t from h)
     · obtain ⟨m, f⟩ := Tab.muLin_holds (F := Φ) hf hfw (fun X Y a b hab => (hadd rfl X Y) a b hab)

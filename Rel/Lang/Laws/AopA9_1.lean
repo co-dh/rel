@@ -17,8 +17,8 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 theorem presOfCost_core {A C : Obj} {h : _root_.Rel (List A.El) A.El} {cost : _root_.Rel A.El C.El}
     {k : _root_.Rel (List C.El) C.El} {S : _root_.Rel C.El C.El}
     (he : ∀ a, ∃ c, cost a c) (hs : ∀ a c c', cost a c → cost a c' → c = c')
-    (hch : h ≫ cost = mapDen cost ≫ k) (hk : mapDen S ≫ k ⊑ k ≫ S) :
-    mapDen ((cost ≫ S) ≫ cost°) ≫ h ⊑ h ≫ ((cost ≫ S) ≫ cost°) := by
+    (hch : h ≫ cost = mapDen cost ≫ k) (hk : mapDen S ≫ k ≤ k ≫ S) :
+    mapDen ((cost ≫ S) ≫ cost°) ≫ h ≤ h ≫ ((cost ≫ S) ≫ cost°) := by
   classical
   refine fun xs a ⟨ys, hR, hya⟩ => ?_
   obtain ⟨hl, hR⟩ := (mapDen_iff _ _ _).1 hR
@@ -43,10 +43,10 @@ theorem presOfCost_core {A C : Obj} {h : _root_.Rel (List A.El) A.El} {cost : _r
 
 theorem Tm.presOfCost_den {A C : Obj} {h : Tm (.arr A) A} {cost : Tm A C} {k : Tm (.arr C) C} {S : Tm C C} (ρ : Val)
     (he : (Tm.dom cost).den ρ = (Tm.id (A := A)).den ρ)
-    (hs : (Tm.comp cost.conv cost).den ρ ⊑ (Tm.id (A := C)).den ρ)
+    (hs : (Tm.comp cost.conv cost).den ρ ≤ (Tm.id (A := C)).den ρ)
     (hch : (Tm.comp h cost).den ρ = (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr C)) cost) k).den ρ)
-    (hk : (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr C) (.arr C)) S) k).den ρ ⊑ (Tm.comp k S).den ρ) :
-    (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr A)) (Tm.comp (Tm.comp cost S) cost.conv)) h).den ρ ⊑
+    (hk : (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr C) (.arr C)) S) k).den ρ ≤ (Tm.comp k S).den ρ) :
+    (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr A)) (Tm.comp (Tm.comp cost S) cost.conv)) h).den ρ ≤
       (Tm.comp h (Tm.comp (Tm.comp cost S) cost.conv)).den ρ := by
   have sf := fun_of_simple hs
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow] at hch hk ⊢
@@ -60,8 +60,8 @@ theorem presInContext_core {A B C : Obj} {h : _root_.Rel (List A.El) A.El} {cost
     (he : ∀ a, ∃ c, cost a c) (hs : ∀ a c c', cost a c → cost a c' → c = c')
     (hH : ∀ a b b', Hc a b → Hc a b' → b = b')
     (hch : h ≫ cost = mapDen (Core.Rel.rpair cost Hc) ≫ k)
-    (hk : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd) : _root_.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) ≫ k ⊑ k ≫ S) :
-    mapDen (((cost ≫ S) ≫ cost°) ∩ (Hc ≫ Hc°)) ≫ h ⊑ h ≫ ((cost ≫ S) ≫ cost°) := by
+    (hk : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd) : _root_.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) ≫ k ≤ k ≫ S) :
+    mapDen (((cost ≫ S) ≫ cost°) ∩ (Hc ≫ Hc°)) ≫ h ≤ h ≫ ((cost ≫ S) ≫ cost°) := by
   classical
   refine fun xs a ⟨ys, hR, hya⟩ => ?_
   obtain ⟨hl, hR⟩ := (mapDen_iff _ _ _).1 hR
@@ -94,14 +94,14 @@ theorem presInContext_core {A B C : Obj} {h : _root_.Rel (List A.El) A.El} {cost
 theorem Tm.presInContext_den {A B C : Obj} {h : Tm (.arr A) A} {cost : Tm A C} {H : Tm B A} {k : Tm (.arr (.prod C B)) C}
     {S : Tm C C} (ρ : Val)
     (he : (Tm.dom cost).den ρ = (Tm.id (A := A)).den ρ)
-    (hs : (Tm.comp cost.conv cost).den ρ ⊑ (Tm.id (A := C)).den ρ)
-    (hH : (Tm.comp H H.conv).den ρ ⊑ (Tm.id (A := B)).den ρ)
+    (hs : (Tm.comp cost.conv cost).den ρ ≤ (Tm.id (A := C)).den ρ)
+    (hH : (Tm.comp H H.conv).den ρ ≤ (Tm.id (A := B)).den ρ)
     (hch : (Tm.comp h cost).den ρ =
       (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr (.prod C B))) (Tm.pair cost H.conv)) k).den ρ)
     (hk : (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.prod C B)) (.arr (.prod C B)))
-        (Tm.pair (Tm.comp Tm.outl S) (Tm.outr : Tm (.prod C B) B))) k).den ρ ⊑ (Tm.comp k S).den ρ) :
+        (Tm.pair (Tm.comp Tm.outl S) (Tm.outr : Tm (.prod C B) B))) k).den ρ ≤ (Tm.comp k S).den ρ) :
     (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr A))
-        (Tm.meet (Tm.comp (Tm.comp cost S) cost.conv) (Tm.comp H.conv H))) h).den ρ ⊑
+        (Tm.meet (Tm.comp (Tm.comp cost S) cost.conv) (Tm.comp H.conv H))) h).den ρ ≤
       (Tm.comp h (Tm.comp (Tm.comp cost S) cost.conv)).den ρ := by
   have hHs := fun_of_simple (T := (H.den ρ)°) hH
   have hss := fun_of_simple hs

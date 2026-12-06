@@ -92,7 +92,7 @@ theorem hylo_sound {A B : Obj} {what : String} {ch : Rel A A} {CH : _root_.Rel (
       hYw (fun R => ∀ a b, R a b → Core.Rel.mu Φ a b) (fun _ _ h => h.elim)
       (fun R hR a b h => h.elim (hR a b) fun h => (mu_prefixed hm) a b
         ((hm (hR)) a b h.2)) hY
-    have hZ : Core.Rel.mu Φ ⊑ fun a b => N.Holds a a → Y.Holds a b := mu_le <| fun a b hz hn =>
+    have hZ : Core.Rel.mu Φ ≤ fun a b => N.Holds a a → Y.Holds a b := mu_le <| fun a b hz hn =>
       hYF a b ⟨hn, (hl (fun a b => N.Holds a a → Y.Holds a b) (rep Y) a (fun a' c b' => ⟨fun hy => hy (hcl a a' hn c), fun hy _ => hy⟩) b).1 hz⟩
     have hDa : D.Holds a a := (Tab.idU_holds hD wX a a).2 ⟨rfl, (side_some hK a).1 ha⟩
     rw [rep_apply, Tab.comp_holds h wD (Tab.mu_wf hYw hY)]

@@ -32,7 +32,7 @@ theorem mapDen_prefix_lax {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs
 
 /-- `F(R) prefix ⊑ prefix F(R)` (freyd `prefix_lax_natural` at the list relator). -/
 theorem Tm.prefixLaxNatural_den {A B : Obj} {R : Tm A B} (ρ : Val) :
-    (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R) (Tm.prim (rowOf "prefix") : Tm (.arr B) (.arr B))).den ρ ⊑
+    (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R) (Tm.prim (rowOf "prefix") : Tm (.arr B) (.arr B))).den ρ ≤
       (Tm.comp (Tm.prim (rowOf "prefix") : Tm (.arr A) (.arr A)) (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R)).den ρ := by
   refine fun xs w => ?_
   rintro ⟨ys, hy, hw⟩

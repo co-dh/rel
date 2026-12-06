@@ -11,7 +11,7 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- `Λ(f R) = f Λ(R)` for a map `f`: the array law, then `elems°` after both sides. -/
 theorem Tm.lam_fusion_den {A B D : Obj} {f : Tm D A} {R : Tm A B} (ρ : Val)
-    (hf : (Tm.dom f).den ρ = (Tm.id (A := D)).den ρ) (hs : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := A)).den ρ) :
+    (hf : (Tm.dom f).den ρ = (Tm.id (A := D)).den ρ) (hs : (Tm.comp f.conv f).den ρ ≤ (Tm.id (A := A)).den ρ) :
     (Tm.comp f R).setLam.den ρ = (Tm.comp f R.setLam).den ρ := by
   suffices e : (Tm.lam (Tm.comp f R)).den ρ = (Tm.comp f (Tm.lam R)).den ρ by
     simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢
@@ -30,7 +30,7 @@ theorem Tm.lam_fusion_den {A B D : Obj} {f : Tm D A} {R : Tm A B} (ρ : Val)
 
 /-- `f Λ(𝟙) = Λ(f)`: the elaborator fuses `Λ(𝟙) E(f)` to `Λ(f)`. -/
 theorem Tm.singleton_natural_den {A B : Obj} {f : Tm A B} (ρ : Val)
-    (hf : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ) (hs : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := B)).den ρ) :
+    (hf : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ) (hs : (Tm.comp f.conv f).den ρ ≤ (Tm.id (A := B)).den ρ) :
     (Tm.comp f (Tm.id (A := B)).setLam).den ρ = f.setLam.den ρ := by
   have := Tm.lam_fusion_den (R := Tm.id) ρ hf hs
   simp only [Tm.setLam, Tm.toSet, Tm.den, Core.Rel.comp_id] at this ⊢

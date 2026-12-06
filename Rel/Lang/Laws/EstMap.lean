@@ -16,7 +16,7 @@ open scoped Rel.Core.Rel
 
 theorem estMap_den {A B : Obj} (f : _root_.Rel (Obj.El A) (Obj.El B))
     (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
-    (hsimple : f° ≫ f ⊑ 𝟙 _) : lamDen (𝟙 _) ≫ EDen f ≫ estDen TQ = f := by
+    (hsimple : f° ≫ f ≤ 𝟙 _) : lamDen (𝟙 _) ≫ EDen f ≫ estDen TQ = f := by
   have hs : ∀ a b b', f a b → f a b' → b = b' := fun a b b' h h' => hsimple b b' ⟨a, h, h'⟩
   funext a c
   refine propext ⟨fun ⟨xs, hx, ys, hy, he⟩ => ?_, fun h => ?_⟩
@@ -38,7 +38,7 @@ theorem estMap_den {A B : Obj} (f : _root_.Rel (Obj.El A) (Obj.El B))
 
 /-- The prelude builds `Λ(f)` and passes the pair test of `R` to the extreme row. -/
 theorem Tm.estMap_den {A B : Obj} {f : Tm A B} {R : Tm B B} (ρ : Val)
-    (hsimple : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := B)).den ρ) :
+    (hsimple : (Tm.comp f.conv f).den ρ ≤ (Tm.id (A := B)).den ρ) :
     (Tm.comp (.lam f) (.est (.dom (.meet .outr (.comp .outl R))))).den ρ = f.den ρ := by
   rw [Tm.den, Tm.est_den, Tm.den, ← lamDen_id_EDen, Core.Rel.comp_assoc]
   exact Rel.Lang.estMap_den (f.den ρ) _ hsimple

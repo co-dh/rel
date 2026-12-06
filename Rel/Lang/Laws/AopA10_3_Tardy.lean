@@ -12,8 +12,8 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- A step `Y` after a refinement `P ⊑ H` keeps it: `P Y ⊑ H Y`. `pick_branch_le` is this at `P = pick`,
     `H = Λ(arm₂ β°) est(Q')` and `Y = (X×𝟙) arm₂ α`. -/
-theorem Tm.pickBranchLe_den {A B C : Obj} {P H : Tm A B} {Y : Tm B C} (ρ : Val) (h : P.den ρ ⊑ H.den ρ) :
-    (Tm.comp P Y).den ρ ⊑ (Tm.comp H Y).den ρ :=
+theorem Tm.pickBranchLe_den {A B C : Obj} {P H : Tm A B} {Y : Tm B C} (ρ : Val) (h : P.den ρ ≤ H.den ρ) :
+    (Tm.comp P Y).den ρ ≤ (Tm.comp H Y).den ρ :=
   fun a c ⟨b, hb, hy⟩ => ⟨b, h a b hb, hy⟩
 
 /-- `inr [Z,P] = P`: the second arm of a junction. -/

@@ -9,7 +9,7 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 theorem Tm.comp_inter_le_den {A B C : Obj} {R : Tm A B} {S T : Tm B C} (ρ : Val) :
-    (Tm.comp R (Tm.meet S T)).den ρ ⊑ (Tm.meet (Tm.comp R S) (Tm.comp R T)).den ρ :=
+    (Tm.comp R (Tm.meet S T)).den ρ ≤ (Tm.meet (Tm.comp R S) (Tm.comp R T)).den ρ :=
   fun _ _ ⟨b, hr, hs, ht⟩ => ⟨⟨b, hr, hs⟩, ⟨b, hr, ht⟩⟩
 
 end Rel.Lang

@@ -16,7 +16,7 @@ theorem dom_of_entire {α β : Type} {T : _root_.Rel α β} (h : Relator.LeftTot
     ⟨fun e => e.1, fun e => ⟨e, e ▸ (h a).elim fun b hb => ⟨b, hb, hb⟩⟩⟩
 
 /-- A relation with at most one image at every point is simple: `T° T ⊑ 𝟙`. -/
-theorem simple_of_fun {α β : Type} {T : _root_.Rel α β} (h : Relator.RightUnique T) : T° ≫ T ⊑ 𝟙 β :=
+theorem simple_of_fun {α β : Type} {T : _root_.Rel α β} (h : Relator.RightUnique T) : T° ≫ T ≤ 𝟙 β :=
   fun _ _ ⟨_, h₁, h₂⟩ => h h₁ h₂
 
 /-- The table `T` of one row at a key of `1` has the single position `0`: its relation is entire. -/

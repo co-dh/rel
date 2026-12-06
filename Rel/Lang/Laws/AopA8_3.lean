@@ -13,8 +13,8 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 /-- (8.7) `sort(≼) minL(R) ⊑ est(R)`, with `ordered(≼)` any coreflexive `C`: `Λ(∋)` is single-valued, so
 `Λ(∋)° C Λ(∋)` is below `elems`. The elaborator fuses `Λ(∋) elems` to the list `Λ(∋)`, so `E` reads a list. -/
 theorem Tm.sortCompMinLLe_den {A : Obj} {C : Tm A.arr A.arr} {E : Tm A.arr A} (ρ : Val)
-    (hC : C.den ρ ⊑ (Tm.id (A := A.arr)).den ρ) :
-    (Tm.comp (Tm.comp (Tm.comp (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv C) Tm.mem.lam) E).den ρ ⊑
+    (hC : C.den ρ ≤ (Tm.id (A := A.arr)).den ρ) :
+    (Tm.comp (Tm.comp (Tm.comp (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv C) Tm.mem.lam) E).den ρ ≤
       E.fromSet.den ρ := by
   refine fun xs b h => ?_
   simp only [Tm.den, Core.Rel.comp] at h
@@ -28,9 +28,9 @@ theorem Tm.sortCompMinLLe_den {A : Obj} {C : Tm A.arr A.arr} {E : Tm A.arr A} (�
 (`subseq`) and `ordered(≼)` any coreflexive `C` with `C S ⊑ S C`, after any `X`: `Λ(∋)` is single-valued, so
 `Λ(∋)° (Λ(∋) T Λ(∋)°)` is below `T Λ(∋)°`, and `C` moves across `S` by its hypothesis. -/
 theorem Tm.sortCompThinLLe_den {B A : Obj} {X : Tm B (.set A)} {C S : Tm A.arr A.arr} {T : Tm (.set A) (.set A)} (ρ : Val)
-    (hC : C.den ρ ⊑ (Tm.id (A := A.arr)).den ρ) (hCS : (Tm.comp C S).den ρ ⊑ (Tm.comp S C).den ρ) :
+    (hC : C.den ρ ≤ (Tm.id (A := A.arr)).den ρ) (hCS : (Tm.comp C S).den ρ ≤ (Tm.comp S C).den ρ) :
     (Tm.comp (Tm.comp (Tm.comp X (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv) C)
-        (Tm.meet (Tm.comp (Tm.comp (Tm.mem (B := A)).setLam T) (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv) S)).den ρ ⊑
+        (Tm.meet (Tm.comp (Tm.comp (Tm.mem (B := A)).setLam T) (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv) S)).den ρ ≤
       (Tm.comp (Tm.comp (Tm.comp X T) (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv) C).den ρ := by
   refine fun x z h => ?_
   simp only [Tm.den, Core.Rel.comp] at h ⊢

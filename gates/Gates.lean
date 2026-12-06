@@ -52,10 +52,10 @@ def panicking (inMods : Name → Bool) : Name → Bool
   | n@(.str _ s) => s.endsWith "!" && !inMods n
   | _ => false
 
-/-- The repo's relation types. `Core.Rel α β` is the arrow of `Rel(Set)`, the only one: `Den` and `RowDen` are reducible
+/-- The repo's relation types. `_root_.Rel α β` is the arrow of `Rel(Set)`, the only one: `Den` and `RowDen` are reducible
     abbreviations that reach it, so they need no entry; `Tab`/`CRel` are executable tables, not predicates. A predicate
     or invariant of two arguments is written `… → Prop`, never as one of these, so it is not a relation here. -/
-def relTypes : List Name := [`Rel.Core.Rel]
+def relTypes : List Name := [`_root_.Rel]
 
 /-- Whether the result of type `t` (after its `∀`s), unfolding reducible abbreviations only and never a `relTypes`
     head itself, is a relation type or a type built from one (`List ((c : RowCode) × RowDen c)`). -/
