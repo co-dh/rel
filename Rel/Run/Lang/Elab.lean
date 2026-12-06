@@ -363,7 +363,8 @@ deriving instance Repr for Rel.Lang.PF, Rel.Obj
 mutual
 /-- `A` with the placeholder `ph[k]` of each object variable `k` replaced by `σ[k]`, kept where `σ` has none. An
     atom outside `varAtoms` is no placeholder whatever `ph` holds, so `.long` is kept by every `ph`. -/
-def _root_.Rel.Obj.inst (ph : List Rel.QAtomicType) (σ : List Obj) : Obj → Obj
+-- v4.33 checks implicit arguments at `.implicit`: a term at `Tm (A.inst ph σ) _` meets one at the unfolded object
+@[implicit_reducible] def _root_.Rel.Obj.inst (ph : List Rel.QAtomicType) (σ : List Obj) : Obj → Obj
   | .atom t => match varAtoms.idxOf? t with
     | none => .atom t
     | some _ => match ph.idxOf? t with | some k => σ.getD k (.atom t) | none => .atom t

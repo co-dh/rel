@@ -59,12 +59,13 @@ theorem PF.join_split : {b : Bool} → (G : PF Obj b) → {X : Type} → (x : G.
   | _, .const _, _, _ => rfl
   | _, .X _, _, _ => rfl
   | _, .sum f g _, _, x => match x with
-    | .inl a => by simp only [PF.split, PF.join, f.join_split a]
-    | .inr b => by simp only [PF.split, PF.join, g.join_split b]
+    -- v4.33's simp leaves `x = x` whose sides differ in `relator.F` vs `El` at their implicit types: `rfl` closes it
+    | .inl a => by simp only [PF.split, PF.join, f.join_split a]; rfl
+    | .inr b => by simp only [PF.split, PF.join, g.join_split b]; rfl
   | _, .prod f g _, _, x => match x with
     | (a, b) => by
       have h1 := f.split_len a; have h2 := g.split_len b
-      simp only [PF.split, PF.join, List.take_left' h1, List.drop_left' h1, f.join_split a, g.join_split b]
+      simp only [PF.split, PF.join, List.take_left' h1, List.drop_left' h1, f.join_split a, g.join_split b]; rfl
 
 /-- Subtrees with the same rows, owing the same number, are the same trees. -/
 theorem trees_eq (F : PF Obj true) : ∀ ts ts' : List (Obj.fix F).El, ts.length = ts'.length →
