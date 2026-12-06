@@ -74,7 +74,7 @@ theorem Tm.pullDef_le_iff (ρ : Val) {A B : Obj} (f : Tm A B) (X : Tm B B) (P : 
     (hX : ∀ x y, X.den ρ x y → x = y) (hP : ∀ x y, P.den ρ x y → x = y) :
     Core.Rel.le ((Tm.pullDef f X).den ρ) (P.den ρ) ↔ Core.Rel.le (X.den ρ) (every (f.den ρ) (P.den ρ)) := by
   rw [Tm.pullDef_den ρ f X hX]
-  exact Core.Rel.pull_le_iff_le_every (le_id_of_corefl hX) (le_id_of_corefl hP)
+  exact Core.Rel.galois_pull_every _ ⟨_, le_id_of_corefl hX⟩ ⟨_, le_id_of_corefl hP⟩
 
 /-- T2′ `∃_f ⊣ f*`: `any(f, P) ⊑ Q ↔ P ⊑ pull(f, Q)` for simple `f` and a coreflexive `P` inside the domain of `f`. -/
 theorem Tm.anyDef_le_iff (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (Q : Tm B B)
@@ -82,8 +82,8 @@ theorem Tm.anyDef_le_iff (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (Q : T
     (hd : ∀ a, P.den ρ a a → ∃ b, f.den ρ a b) :
     Core.Rel.le ((Tm.anyDef f P).den ρ) (Q.den ρ) ↔ Core.Rel.le (P.den ρ) (Core.Rel.pull (f.den ρ) (Q.den ρ)) := by
   rw [Tm.anyDef_den ρ f P hP]
-  refine Core.Rel.any_le_iff_le_pull (le_id_of_corefl hP)
-    (Core.Rel.le_iff.2 fun b c ⟨a, h1, h2⟩ => hf a b c h1 h2) (Core.Rel.le_iff.2 fun a a' ha => ?_)
+  refine Core.Rel.galois_any_pull (Core.Rel.le_iff.2 fun b c ⟨a, h1, h2⟩ => hf a b c h1 h2)
+    ⟨_, le_id_of_corefl hP, Core.Rel.le_iff.2 fun a a' ha => ?_⟩ _
   obtain rfl := hP a a' ha
   obtain ⟨b, hb⟩ := hd a ha
   exact ⟨b, hb, hb⟩

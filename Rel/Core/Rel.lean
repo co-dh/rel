@@ -157,18 +157,6 @@ theorem inter_union (R S T : Rel α β) : R ∩ (S ∪ T) = (R ∩ S) ∪ (R ∩
   ext fun _ _ => ⟨fun ⟨h, h'⟩ => h'.imp (⟨h, ·⟩) (⟨h, ·⟩),
     fun h => h.elim (fun ⟨h, h'⟩ => ⟨h, Or.inl h'⟩) (fun ⟨h, h'⟩ => ⟨h, Or.inr h'⟩)⟩
 
-theorem comp_union (R : Rel α β) (S T : Rel β γ) : R ≫ (S ∪ T) = (R ≫ S) ∪ (R ≫ T) :=
-  ext fun _ _ => ⟨fun ⟨b, h, h'⟩ => h'.imp (fun h' => ⟨b, h, h'⟩) (fun h' => ⟨b, h, h'⟩),
-    fun h => h.elim (fun ⟨b, h, h'⟩ => ⟨b, h, Or.inl h'⟩) (fun ⟨b, h, h'⟩ => ⟨b, h, Or.inr h'⟩)⟩
-
-theorem union_comp (R S : Rel α β) (T : Rel β γ) : (R ∪ S) ≫ T = (R ≫ T) ∪ (S ≫ T) :=
-  ext fun _ _ => ⟨fun ⟨b, h, h'⟩ => h.imp (fun h => ⟨b, h, h'⟩) (fun h => ⟨b, h, h'⟩),
-    fun h => h.elim (fun ⟨b, h, h'⟩ => ⟨b, Or.inl h, h'⟩) (fun ⟨b, h, h'⟩ => ⟨b, Or.inr h, h'⟩)⟩
-
-theorem comp_zero (R : Rel α β) : R ≫ (𝟘 : Rel β γ) = 𝟘 := ext fun _ _ => ⟨fun ⟨_, _, h⟩ => h, False.elim⟩
-
-theorem zero_comp (R : Rel β γ) : (𝟘 : Rel α β) ≫ R = 𝟘 := ext fun _ _ => ⟨fun ⟨_, h, _⟩ => h, False.elim⟩
-
 /-- The modular law: `R S ∩ T ⊑ (R ∩ T S°) S`. -/
 theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ∩ T ⊑ (R ∩ (T ≫ S°)) ≫ S :=
   le_iff.2 fun _ c ⟨⟨b, hR, hS⟩, hT⟩ => ⟨b, ⟨hR, c, hT, hS⟩, hS⟩
