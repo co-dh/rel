@@ -278,9 +278,10 @@ pub fn asc_blk(c: &Coc, b: usize, desc: bool, strict: bool) -> Ends {
     }
     // a zero-width block is its base repeated, which is not a strict order past one element
     let r = if w == 0 && strict && cnt > 1 { None } else { crate::by_width!(w, ends_at(p, cnt, desc, strict)) };
-    let base = c.meta.base[b] as u64;
+    let (base, step) = (c.meta.base[b] as u64, c.meta.step);
+    let dec = |r: u64| base.wrapping_add(step.wrapping_mul(r));
     match r {
-        Some((r0, rl)) => Ends { fst: base.wrapping_add(r0) as i64, lst: base.wrapping_add(rl) as i64, ok: true },
+        Some((r0, rl)) => Ends { fst: dec(r0) as i64, lst: dec(rl) as i64, ok: true },
         None => Ends { fst: 0, lst: 0, ok: false },
     }
 }

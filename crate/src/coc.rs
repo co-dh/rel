@@ -38,8 +38,6 @@ impl<'a> Meta<'a> {
         // the step follows the widths, so it is unaligned
         let step = u64::from_le_bytes(tail[nb..nb + 8].try_into().map_err(|_| ViewErr::Meta)?);
         if step == 0 || step >= 1 << 63 { return Err(ViewErr::Meta) }
-        // TEMPORARY until the readers multiply by the step
-        if step != 1 { return Err(ViewErr::Step(step)) }
         Ok(Meta {
             base: pod::cast(base).ok_or(ViewErr::Meta)?, maxv: pod::cast(maxv).ok_or(ViewErr::Meta)?,
             off: pod::cast(off).ok_or(ViewErr::Meta)?, bsum: pod::cast(bsum).ok_or(ViewErr::Meta)?,
@@ -81,14 +79,14 @@ impl<'a> Coc<'a> {
     }
     /// coc.rs: block `b`'s first `nb` elements into `out`.
     pub fn decode_blk<T: Elt>(&self, b: usize, nb: usize, out: &mut [T]) {
-        let (mut w, base, out) = (self.meta.w(b), self.meta.base[b] as u64, &mut out[..nb]);
+        let (mut w, base, step, out) = (self.meta.w(b), self.meta.base[b] as u64, self.meta.step, &mut out[..nb]);
         let at = self.meta.off[b] as usize;
         let p = &self.pack[at..at + self.meta.blk() * w as usize / 8];
-        // an odd width decoded in one pass, the lanes never stored
-        if !crate::simd::res_unpack_add(p, w, nb, base, crate::pod::bytes_mut(out), size_of::<T>() as u32) {
+        // an odd width decoded in one pass, the lanes never stored; the SIMD add has no multiply, so it is step 1's
+        if !(step == 1 && crate::simd::res_unpack_add(p, w, nb, base, crate::pod::bytes_mut(out), size_of::<T>() as u32)) {
             let mut lb = crate::pod::Scr::<u64>::new();
             let p = lanes(p, &mut w, nb, crate::pod::bytes_mut(lb.uninit(self.meta.blk())));
-            crate::by_width!(w, load_lanes::<T>(p, base, out))
+            crate::by_width!(w, load_lanes::<T>(p, base, step, out))
         }
     }
 }
@@ -98,25 +96,32 @@ impl Coc<'_> {
 
 /// coc.rs's `COC_LOAD_SUB`: residuals of `W` < 8 bits, `8 / W` to a byte, the shift a literal per byte so the loop
 /// vectorises.
-pub fn load_sub<T: Elt, const W: u32>(p: &[u8], base: u64, out: &mut [T]) {
+pub fn load_sub<T: Elt, const W: u32>(p: &[u8], at: impl Fn(u64) -> u64, out: &mut [T]) {
     let (per, m, w) = (8 / W as usize, ((1u16 << W) - 1) as u8, W as usize);
     let g = out.len() / per;
     let mut whole = out.chunks_exact_mut(per);
     for (o, &v) in (&mut whole).zip(p) {
-        for (s, x) in o.iter_mut().enumerate() { *x = T::wrap(base.wrapping_add(((v >> (s * w)) & m) as u64)) }
+        for (s, x) in o.iter_mut().enumerate() { *x = T::wrap(at(((v >> (s * w)) & m) as u64)) }
     }
     let rest = whole.into_remainder();
-    for (s, x) in rest.iter_mut().enumerate() { *x = T::wrap(base.wrapping_add(((p[g] >> (s * w)) & m) as u64)) }
+    for (s, x) in rest.iter_mut().enumerate() { *x = T::wrap(at(((p[g] >> (s * w)) & m) as u64)) }
 }
 
-/// `base` plus each residual of a block at the lane width `W` into `out`: a sub-byte lane by `load_sub`, a whole one
-/// through `ids::unpack`'s chunked load.
+/// `at(residual)` of each residual of a block at the lane width `W` into `out`: a sub-byte lane by `load_sub`, a whole
+/// one through `ids::unpack`'s chunked load.
 #[inline(always)]
-pub fn load_lanes<T: Elt, const W: u32>(p: &[u8], base: u64, out: &mut [T]) {
+fn load_at<T: Elt, const W: u32>(p: &[u8], at: impl Fn(u64) -> u64, out: &mut [T]) {
     match W {
-        1 | 2 | 4 => load_sub::<T, W>(p, base, out),
-        _ => crate::ids::unpack::<W, T>(p, out, |_, o, r| *o = T::wrap(base.wrapping_add(r as u64))),
+        1 | 2 | 4 => load_sub::<T, W>(p, at, out),
+        _ => crate::ids::unpack::<W, T>(p, out, |_, o, r| *o = T::wrap(at(r as u64))),
     }
+}
+/// `base + step * residual` (wrapping, Lean `foRBits`) of each residual of a block at the lane width `W` into `out`. Step
+/// 1 is a separate loop, so a column of step 1 pays no multiply.
+#[inline(always)]
+pub fn load_lanes<T: Elt, const W: u32>(p: &[u8], base: u64, step: u64, out: &mut [T]) {
+    if step == 1 { load_at::<T, W>(p, |r| base.wrapping_add(r), out) }
+    else { load_at::<T, W>(p, |r| base.wrapping_add(step.wrapping_mul(r)), out) }
 }
 /// coc.rs: the residuals of a block at a power-of-two width in place, else unpacked into `buf` (`blk * 8` bytes)
 /// with `*w` raised to the lane it now has.
@@ -128,12 +133,11 @@ pub fn lanes<'b>(p: &'b [u8], w: &mut u8, nb: usize, buf: &'b mut [u8]) -> &'b [
 }
 
 /// Why a metadata array and a pack are no column.
-pub enum ViewErr { Meta, Step(u64), Pack { pack: usize, end: usize, mblk: usize } }
+pub enum ViewErr { Meta, Pack { pack: usize, end: usize, mblk: usize } }
 impl core::fmt::Display for ViewErr {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             ViewErr::Meta => f.write_str("the metadata array is not a column's 33 * nblk + 32 bytes with 6 <= lg <= 16 and 1 <= step < 2^63"),
-            ViewErr::Step(s) => write!(f, "step {s}: this build reads only step 1"),
             // coc.rs `coc_attach`'s text
             ViewErr::Pack { pack, end, mblk } => write!(f, "a Frame of Reference pack of {pack} bytes, where the residuals of {mblk} blocks end at {end}"),
         }
@@ -150,18 +154,19 @@ mod tests {
     use crate::BLK;
     // decode_blk at every width 0..=64 and element type against B8's scalar unpack plus the base, on a block of
     // random residuals
-    fn check<T: crate::pod::Elt + PartialEq + core::fmt::Debug>(mut s: u64) {
+    fn check<T: crate::pod::Elt + PartialEq + core::fmt::Debug>(s: u64) { for step in [1u64, 3, 0x1_0000_0001] { check_at::<T>(s, step) } }
+    fn check_at<T: crate::pod::Elt + PartialEq + core::fmt::Debug>(mut s: u64, step: u64) {
         for w in 0..=64u8 {
             let pack: Vec<u8> = (0..BLK * w as usize / 8).map(|_| { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s as u8 }).collect();
             let base = [s as i64]; let (z, off, width) = ([0i64], [0u64], [w]);
             let meta = super::Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width,
-                                     step: 1, n: BLK, nblk: 1, mblk: 1 };
+                                     step, n: BLK, nblk: 1, mblk: 1 };
             let c = super::Coc { meta, pack: &pack };
             for nb in [1, 7, 63, 64, 1023, 1024] {
                 let mut got = vec![T::wrap(0x5A); nb];
                 c.decode_blk(0, nb, &mut got);
-                let want: Vec<T> = (0..nb).map(|i| T::wrap((s as u64).wrapping_add(res_get(&pack, w, i)))).collect();
-                assert_eq!(got, want, "w {w} nb {nb}");
+                let want: Vec<T> = (0..nb).map(|i| T::wrap((s as u64).wrapping_add(step.wrapping_mul(res_get(&pack, w, i))))).collect();
+                assert_eq!(got, want, "w {w} nb {nb} step {step}");
             }
         }
     }
@@ -188,7 +193,7 @@ mod tests {
         assert!(super::Meta::new(&b[1..66], 1).is_err());
         assert!(super::Meta::new(&b[..40], 1).is_err());
         b[57] = 3;
-        assert!(matches!(super::Meta::new(&b[..65], 1), Err(super::ViewErr::Step(3))));
+        assert_eq!(super::Meta::new(&b[..65], 1).map(|m| m.step).ok(), Some(3));
         b[57] = 0;
         assert!(matches!(super::Meta::new(&b[..65], 1), Err(super::ViewErr::Meta)));
     }

@@ -79,21 +79,22 @@ pub fn enc_w<const W: usize>(c: &Coc, sw: u8, fill: u64, ix: &[i64], o: &mut [u8
     let f = word::<W>(fill);
     // the block of `u` on the source's own grid: a column of any `lg` the layout admits
     let (sb, sp, lg) = (c.meta.base, c.pack, c.meta.lg);
-    let base = |u: usize| sb[u >> lg] as u64;
+    let (step, base) = (c.meta.step, |u: usize| sb[u >> lg] as u64);
+    let dec = |u: usize, r: u64| base(u).wrapping_add(step.wrapping_mul(r));
     let at = |k: usize, n: usize| &sp[k..k + n];
     match sw {
         0 => flat(c, sw, f, ix, o, base),
-        1 => flat(c, sw, f, ix, o, |u| base(u).wrapping_add((sp[u >> 3] >> (u & 7) & 1) as u64)),
-        2 => flat(c, sw, f, ix, o, |u| base(u).wrapping_add((sp[u >> 2] >> ((u & 3) * 2) & 3) as u64)),
-        4 => flat(c, sw, f, ix, o, |u| base(u).wrapping_add((sp[u >> 1] >> ((u & 1) * 4) & 15) as u64)),
-        8 => flat(c, sw, f, ix, o, |u| base(u).wrapping_add(sp[u] as u64)),
-        16 => flat(c, sw, f, ix, o, |u| base(u).wrapping_add(u16::from_ne_bytes(at(2 * u, 2).try_into().unwrap()) as u64)),
-        32 => flat(c, sw, f, ix, o, |u| base(u).wrapping_add(u32::from_ne_bytes(at(4 * u, 4).try_into().unwrap()) as u64)),
-        64 => flat(c, sw, f, ix, o, |u| base(u).wrapping_add(u64::from_ne_bytes(at(8 * u, 8).try_into().unwrap()))),
+        1 => flat(c, sw, f, ix, o, |u| dec(u, (sp[u >> 3] >> (u & 7) & 1) as u64)),
+        2 => flat(c, sw, f, ix, o, |u| dec(u, (sp[u >> 2] >> ((u & 3) * 2) & 3) as u64)),
+        4 => flat(c, sw, f, ix, o, |u| dec(u, (sp[u >> 1] >> ((u & 1) * 4) & 15) as u64)),
+        8 => flat(c, sw, f, ix, o, |u| dec(u, sp[u] as u64)),
+        16 => flat(c, sw, f, ix, o, |u| dec(u, u16::from_ne_bytes(at(2 * u, 2).try_into().unwrap()) as u64)),
+        32 => flat(c, sw, f, ix, o, |u| dec(u, u32::from_ne_bytes(at(4 * u, 4).try_into().unwrap()) as u64)),
+        64 => flat(c, sw, f, ix, o, |u| dec(u, u64::from_ne_bytes(at(8 * u, 8).try_into().unwrap()))),
         // `check_enc` refused width 16 here at the entry: coc.rs `coc_load_blk_at` decodes at 8 bytes, which C misreads as a `u128`
         255 if W <= 8 => runs(c, f, ix, o),
         255 => unreachable!("an unequal-blocks gather at width {W} is refused at the entry"),
-        _ => flat(c, sw, f, ix, o, |u| base(u).wrapping_add(crate::res::res_get_in(sp, sw, u, sp.len()))),
+        _ => flat(c, sw, f, ix, o, |u| dec(u, crate::res::res_get_in(sp, sw, u, sp.len()))),
     }
 }
 pub fn enc(w: usize, c: &Coc, sw: u8, fill: u64, ix: &[i64], o: &mut [u8]) {

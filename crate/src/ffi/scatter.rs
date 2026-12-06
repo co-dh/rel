@@ -25,8 +25,6 @@ pub fn for_view<'a>(what: &str, m: usize, e: B<'a>) -> Result<coc::Coc<'a>, Stri
     let (md, pk) = (e.field(0).bytes(), e.field(1).bytes());
     match coc::view(md, pk, m) {
         Ok(c) if c.std(m) => return Ok(c),
-        // the layout text below would hide which step was refused
-        Err(e @ coc::ViewErr::Step(_)) => return Err(format!("{what}: {e}")),
         _ => {}
     }
     // `Column.nblk` and `Column.lgAt`: a byte past the metadata reads 0, as `bitsAt` does

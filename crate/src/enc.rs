@@ -66,6 +66,19 @@ pub fn encode_meta_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize) {
     let span = (mx as u64).wrapping_sub(mn as u64);
     *m.width = crate::bits::width_for(if m.step == 1 { span } else { span / m.step });
 }
+/// The first row of the dense `x` (`width`-byte elements, blocks of `BLK`) whose key is not its block's minimum plus a
+/// multiple of `step`, with that minimum: `(key - min) / step` would read back as another key (Lean `foROpt_encode`'s
+/// `step ∣ key j - key i`). Only an explicit step above 1 pays this pass; the writer's answers (kscan) hold it by construction.
+pub fn incongruent(x: &[u8], width: usize, step: u64) -> Option<(usize, i64)> {
+    fn go<T: Elt>(x: &[u8], step: u64) -> Option<(usize, i64)> {
+        let x = elts::<T>(x, "incongruent");
+        x.chunks(1usize << crate::DEFAULT_LG).enumerate().find_map(|(b, blk)| {
+            let mn = blk.iter().map(|v| v.i()).min()?;
+            blk.iter().position(|v| (v.i() as u64).wrapping_sub(mn as u64) % step != 0).map(|j| (b * (1usize << crate::DEFAULT_LG) + j, mn))
+        })
+    }
+    crate::by_width!(int width, go(x, step))
+}
 /// The key whose residual at step 1 is `k`'s at `step`: `pack_block` then packs `(k - base) / step`.
 fn stepped(k: i64, base: i64, step: u64) -> i64 { base.wrapping_add(((k.wrapping_sub(base) as u64) / step) as i64) }
 // ---- A8: coc.rs ----
@@ -519,5 +532,17 @@ mod a16_tests {
                 assert_eq!(pair(&got), pair(&want), "nb {nb} pc {pc}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod incongruent_tests {
+    use super::incongruent;
+    // keys [0, 1] at step 3: (1 - 0) / 3 = 0 would read back as 0, so row 1 is named; a lattice of the block minimum passes
+    #[test] fn a_key_off_the_step_lattice_is_named() {
+        let bytes = |v: &[i64]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
+        assert_eq!(incongruent(&bytes(&[0, 1]), 8, 3), Some((1, 0)));
+        assert_eq!(incongruent(&bytes(&[4, 7, 10, 1]), 8, 3), None);
+        assert_eq!(incongruent(&bytes(&[4, 7, 10, 2]), 8, 3), Some((0, 2))); // the minimum 2 moves the lattice
     }
 }

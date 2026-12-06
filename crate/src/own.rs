@@ -19,7 +19,7 @@
 //! a persistent object has no finaliser, so nothing can say when the last `ByteArray` into it is gone. That is why a file is
 //! replaced by a temporary and a rename: truncating a mapped path would turn every later read of its pages into SIGBUS.
 use crate::why::Why;
-use crate::coc::{Meta, ViewErr};
+use crate::coc::Meta;
 use crate::os::{self, File, Map};
 use alloc::{format, string::String, vec, vec::Vec};
 use core::ffi::CStr;
@@ -265,7 +265,6 @@ pub fn check_coc(n: u64, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
     }
     let meta = match Meta::new(m, n as usize) {
         Ok(meta) => meta,
-        Err(e @ ViewErr::Step(_)) => { why.say(format_args!("part 0: {e}")); return false }
         Err(_) => { why.say(format_args!("part 0: Frame of Reference metadata at an address that is not a multiple of 8")); return false }
     };
     // one branch-free pass that vectorises; only a file it rejects is walked again for the block
@@ -474,7 +473,7 @@ it was made from: version 10 added the column step"));
         m[48] = 10;
         assert_eq!(say(2, 10, [&m, e, e]).1, "part 0: a step in 1..2^63, found 0");
         m[57] = 3;
-        assert_eq!(say(2, 10, [&m, e, e]).1, "part 0: step 3: this build reads only step 1");
+        assert_eq!(say(2, 10, [&m, e, e]).1, ""); // a step above 1 is a column
         m[57] = 1; // the step, after one width byte
         m[48] = 0;
         assert_eq!(say(2, 2000, [&m, e, e]).1, "part 0: a block size lg in 6..=16, found 0");
