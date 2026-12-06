@@ -143,7 +143,7 @@ run_cmd do
       closed := closed + 1
       let some ⟨A', B', t⟩ := dn.lookup x | throwError "TestCompile: `{nm}` is in `{n ++ `expanded}` but not re-read"
       -- the proof casts the re-read term to the generated constant's objects, so the two tables compare
-      let .isTrue h := inferInstanceAs (Decidable (A' = A ∧ B' = B))
+      let .isTrue h := (inferInstance : Decidable (A' = A ∧ B' = B))
         | throwError "TestCompile: `{nm}` is re-read at other objects than it is generated at"
       let t : Tm A B := h.1 ▸ h.2 ▸ t
       match result c with
