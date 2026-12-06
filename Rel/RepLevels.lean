@@ -743,7 +743,6 @@ theorem treeCheck_fix {o : Bool} {F : Lang.PF Obj true} {n m : USize} {lo hi : C
   · simp only [hc] at h
     refine ⟨rfl, fun i hi' hp => ?_⟩
     simp only [pure, Except.pure] at h
-    obtain ⟨-, -, h⟩ := Except.bind_eq_ok'.1 h
     obtain ⟨r, hr, -⟩ := Except.bind_eq_ok'.1 h
     rw [Std.Legacy.Range.forIn'_eq_forIn'_range'] at hr
     have key := forIn'_list_ok _ _ r (fun a ha => ?_) hr i (by simp [Std.Legacy.Range.size]; omega)

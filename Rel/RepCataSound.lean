@@ -18,13 +18,10 @@ theorem Tab.rootOf_spec {F : PF Obj true} {n : USize} {B : Obj} {X : Vals (.fix 
   by_cases hn : n = 0
   · subst hn
     simp only [if_true] at h
-    obtain ⟨z, hz, h⟩ := bind_ok h
-    cases h
-    refine ⟨Tab.zero_wf hz, Or.inl rfl, fun x y => ?_⟩
-    rw [Tab.zero_holds hz]
+    refine ⟨Tab.zero_wf h, Or.inl rfl, fun x y => ?_⟩
+    rw [Tab.zero_holds h]
     exact ⟨False.elim, fun ⟨i, _⟩ => absurd i.2 (by simp)⟩
   · simp only [hn, if_false] at h
-    obtain ⟨u0, -, h⟩ := bind_ok h
     obtain ⟨w, hw, h⟩ := bind_ok h
     obtain ⟨k, hk, h⟩ := bind_ok h
     obtain ⟨b, hb, h⟩ := bind_ok h
@@ -34,12 +31,10 @@ theorem Tab.rootOf_spec {F : PF Obj true} {n : USize} {B : Obj} {X : Vals (.fix 
     · rw [dif_pos he] at h
       cases hr : ps.read ⟨0, he⟩ <;> simp [hr, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
     rw [dif_neg he] at h
-    obtain ⟨u1, -, h⟩ := bind_ok h
     obtain ⟨⟨a, c0, a'⟩, hL, h⟩ := bind_ok h
     by_cases hc : c0 ≠ n
-    · simp [hc, bind, Except.bind] at h
+    · simp [hc, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
     simp only [if_neg hc] at h
-    obtain ⟨u2, -, h⟩ := bind_ok h
     obtain ⟨p, hp, h⟩ := bind_ok h
     obtain ⟨C, hC, h⟩ := bind_ok h
     have wP : Tab.WF (⟨n, ⟨m, lo, hi, d, S⟩, p⟩ : Tab (.fix F) (.atom .i64)) := ⟨wX, trivial⟩

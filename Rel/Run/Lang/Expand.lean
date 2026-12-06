@@ -6,6 +6,8 @@ public import Rel.Run.Lang.Elab
 public import Rel.Run.Lang.Parse
 public import Rel.Run.ValEq
 public import Rel.Run.Table
+-- v4.33: a `#guard` evaluates at compile time, so what it runs is imported `meta`
+public meta import Rel.Run.Lang.Tm
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

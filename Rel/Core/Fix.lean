@@ -101,7 +101,8 @@ theorem mu_keyOf {ι : Type} {Φ : Rel (ι × α) (ι × β) → Rel (ι × α) 
     have hk : keyOf (fun i a b => Y (i, a) (i, b)) ⊑ Y := le_iff.2 fun x y ⟨e, f⟩ => by
       obtain ⟨i, a⟩ := x; obtain ⟨j, b⟩ := y; cases e; exact f
     have hfib : ∀ i, Ψ i (fun a b => Y (i, a) (i, b)) ⊑ fun a b => Y (i, a) (i, b) := fun i =>
-      le_iff.2 fun a b hab => le_iff.1 (le_trans (hΦ _ _ hk) hY) (i, a) (i, b) (by rw [h]; exact ⟨rfl, hab⟩)
+      le_iff.2 fun a b hab => le_iff.1 (le_trans (hΦ _ _ hk) hY) (i, a) (i, b)
+        (by rw [congrFun (congrFun (h fun i a b => Y (i, a) (i, b)) (i, a)) (i, b)]; exact ⟨rfl, hab⟩)
     obtain ⟨i, a⟩ := x; obtain ⟨j, b⟩ := y; cases hy
     exact hx _ (hfib i)
 

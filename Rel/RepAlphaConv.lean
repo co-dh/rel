@@ -88,7 +88,7 @@ theorem DepthForest.sub {xs : List (Nat × Nat)} (h : DepthForest xs) {v : Nat} 
         refine ⟨T', ?_, ?_⟩
         · rw [hB, List.map_cons]
           simp only [depthRun, depthStep, List.dropWhile_nil, List.length_nil]
-          rw [if_pos (by simp [dp, hv]), Option.bind_some]
+          erw [if_pos (by simp [dp, hv])]; rw [Option.bind_some]
           rw [← hP]; exact h2
         · by_cases hT : T'.sum = 0
           · exact hT
@@ -484,7 +484,6 @@ theorem Vals.alphaConvK_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
   dsimp only at h
   split at h; · cases h
   rename_i hT
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨b, hgb, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨r, hr, h⟩ := h
   replace hr := colArr_ok hr
@@ -496,7 +495,6 @@ theorem Vals.alphaConvK_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
   dsimp only at h
   split at h; · cases h
   rename_i hpl
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sh, hsh, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sc, hsc, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨nxt, hnx, h⟩ := h

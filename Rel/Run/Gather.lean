@@ -3,6 +3,9 @@ module
 public import Rel.Run.Core
 public import Rel.Kernel.Seen
 public import Rel.KernelSpec.Closure
+-- v4.33: a `#guard` evaluates at compile time, so what it runs is imported `meta`
+public meta import Rel.Run.Core
+public meta import Rel.Kernel.Coc
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -242,7 +245,7 @@ theorem min_eq_minWord (a x : UInt64) :
       x = 0x8000000000000000 ∨ a = 0x8000000000000000 := by
   have hM : (0x8000000000000000 : UInt64).toInt64 = Int64.minValue := by decide
   have key (y : UInt64) : y = 0x8000000000000000 ↔ y.toInt64 = Int64.minValue := by
-    rw [← hM]; exact ⟨fun h => h ▸ rfl, fun h => by simpa using congrArg Int64.toUInt64 h⟩
+    rw [← hM]; exact ⟨fun h => h ▸ rfl, fun h => by rw [← UInt64.toUInt64_toInt64 y, h, UInt64.toUInt64_toInt64]⟩
   split <;> rename_i hlt
   · refine ⟨.inl, fun h => h.elim id fun ha => ?_⟩
     rw [(key a).1 ha] at hlt
@@ -310,8 +313,10 @@ theorem kscan_min_total {t : QAtomicType} {n : USize} {e z : Enc} {r : Enc × Op
       intro hi
       have := hrow (i + 1) (by omega)
       simp [hz (i + 1) hi, Op.eval, Op.i] at this
-      rw [Array.getElem?_eq_getElem (by omega : i + 1 < out'.size), Option.getD_some, ← this, min_eq_minWord,
-        ih (by omega)]
+      rw [Array.getElem?_eq_getElem (by omega : i + 1 < out'.size), Option.getD_some, ← this]
+      -- `simp at this` leaves the `<` instance in another (defeq) form, which `rw` cannot match
+      refine (min_eq_minWord _ _).trans ?_
+      rw [ih (by omega)]
       constructor
       · rintro (h1 | ⟨j, hj, h1⟩)
         · exact ⟨i + 1, Nat.le_refl _, h1⟩

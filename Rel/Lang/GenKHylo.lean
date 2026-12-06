@@ -63,7 +63,6 @@ theorem hylo_sound {A B : Obj} {what : String} {ch : Rel A A} {CH : Core.Rel (Ob
     obtain ⟨cyc, -, h⟩ := bind_ok h
     split at h
     · nomatch h
-    obtain ⟨_, -, h⟩ := bind_ok h
     obtain ⟨Y, hY, h⟩ := bind_ok h
     -- the nodes: coreflexive, holding `D`, closed under `CH`
     have wD := Tab.idU_wf hD wX
