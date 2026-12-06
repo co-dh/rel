@@ -412,6 +412,8 @@ struct Span { lo: i64, hi: i64, shape: Shape }
 impl Span {
     fn of(lo: i64, hi: i64) -> Span { Span { lo, hi, shape: Shape::Aff(1, 0) } }
     /// `self` then the step `span(op, acc, k, ..)`.
+    // inlined down to `span`: a `Span` returned through memory is reloaded wide, a store-forwarding stall per block
+    #[inline(always)]
     fn then(self, op: u8, acc: bool, k: u64) -> Option<Span> {
         use Shape::{Aff, Down, Env, Up};
         let t = span(op, acc, k, self.lo, self.hi)?;
@@ -428,6 +430,7 @@ impl Span {
 
 /// The step `x ↦ o.eval k x` (`acc = false`, a chain's step) or `a ↦ o.eval a k` (`acc = true`) on `[lo, hi]`, `None`
 /// where nothing is known: the Rust side of `Op.span` (Rel/Kernel/Op.lean).
+#[inline(always)]
 fn span(op: u8, acc: bool, k: u64, lo: i64, hi: i64) -> Option<Span> {
     use Shape::{Aff, Down, Env, Up};
     let k = k as i64;
@@ -486,6 +489,7 @@ fn span(op: u8, acc: bool, k: u64, lo: i64, hi: i64) -> Option<Span> {
 }
 
 /// `chainAll`'s steps over a span, each step's condition read on the span it receives.
+#[inline(always)]
 fn chain_span(steps: &[(u8, u64)], s: Span) -> Option<Span> { steps.iter().try_fold(s, |s, &(o, k)| s.then(o, false, k)) }
 
 /// `chainAll c` (Rel/Kernel/Scan.lean) on a block in place: each step `(o, k)` maps every word `x` to `o.eval k x`, the
@@ -719,7 +723,7 @@ impl Scan<'_> {
     }
     /// Block `b` of a folded column `c` after `pre`: its `[base, maxv]` through the chain; a constant block the chain has
     /// no shape for is evaluated.
-    #[inline]
+    #[inline(always)]
     fn pre_span(&self, c: &Coc, b: usize) -> Option<Span> {
         let (lo, hi) = (c.meta.base[b], c.meta.maxv[b]);
         chain_span(self.pre, Span::of(lo, hi)).or_else(|| (lo == hi).then(|| {
