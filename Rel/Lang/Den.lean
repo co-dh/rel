@@ -1323,7 +1323,7 @@ theorem Val.Grow.of_le {k : Nat} {ρ : Val} {X Y : _root_.Rel (Obj.El A) (Obj.El
   simp only [Val.bind, if_true]
   by_cases h : A = A' ∧ B = B'
   · obtain ⟨rfl, rfl⟩ := h; simpa using hXY
-  · simp only [dif_neg h]; exact Core.Rel.le_refl _
+  · simp only [dif_neg h]; exact _root_.le_refl _
 
 section ops
 variable {D E F : Obj}

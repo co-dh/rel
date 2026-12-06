@@ -112,10 +112,6 @@ theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ∪ ((inr : Rel �
   ext fun x y => ⟨fun h => h.elim (fun ⟨_, hx, hy⟩ => hx.trans hy.symm) (fun ⟨_, hx, hy⟩ => hx.trans hy.symm),
     fun h => by subst h; cases x with | inl a => exact .inl ⟨a, rfl, rfl⟩ | inr b => exact .inr ⟨b, rfl, rfl⟩⟩
 
-theorem inter_idem (R : Rel α β) : R ∩ R = R := ext fun _ _ => ⟨And.left, fun h => ⟨h, h⟩⟩
-
-theorem union_idem (R : Rel α β) : R ∪ R = R := ext fun _ _ => ⟨fun h => h.elim (fun h => h) (fun h => h), Or.inl⟩
-
 theorem le_refl (R : Rel α β) : R ⊑ R := fun _ _ h => h
 
 theorem le_antisymm {R S : Rel α β} (h₁ : R ⊑ S) (h₂ : S ⊑ R) : R = S :=
@@ -140,18 +136,7 @@ theorem inter_le_right (R S : Rel α β) : R ∩ S ⊑ S := fun _ _ h => h.2
 theorem le_inter {R S T : Rel α β} (h₁ : T ⊑ R) (h₂ : T ⊑ S) : T ⊑ R ∩ S :=
   fun a b h => ⟨h₁ a b h, h₂ a b h⟩
 
-theorem le_union_left (R S : Rel α β) : R ⊑ R ∪ S := fun _ _ => Or.inl
-
-theorem le_union_right (R S : Rel α β) : S ⊑ R ∪ S := fun _ _ => Or.inr
-
-theorem union_le {R S T : Rel α β} (h₁ : R ⊑ T) (h₂ : S ⊑ T) : R ∪ S ⊑ T :=
-  fun a b h => h.elim (h₁ a b) (h₂ a b)
-
 theorem zero_le (R : Rel α β) : 𝟘 ⊑ R := fun _ _ h => h.elim
-
-theorem inter_union (R S T : Rel α β) : R ∩ (S ∪ T) = (R ∩ S) ∪ (R ∩ T) :=
-  ext fun _ _ => ⟨fun ⟨h, h'⟩ => h'.imp (⟨h, ·⟩) (⟨h, ·⟩),
-    fun h => h.elim (fun ⟨h, h'⟩ => ⟨h, Or.inl h'⟩) (fun ⟨h, h'⟩ => ⟨h, Or.inr h'⟩)⟩
 
 /-- The modular law: `R S ∩ T ⊑ (R ∩ T S°) S`. -/
 theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ∩ T ⊑ (R ∩ (T ≫ S°)) ≫ S :=

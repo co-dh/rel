@@ -24,7 +24,7 @@ theorem Tm.prefixFold_den (ph : List QAtomicType) (σ : List Obj) (ρ ρ' : Val)
 
 private theorem denLeRefl {A B : Obj} {R : Tm A B} (ρ : Val) :
     Core.Rel.le (R.den ρ) (R.den ρ) :=
-  Core.Rel.le_refl _
+  _root_.le_refl _
 
 open Rel.Programs.prelude in
 rel_program prefixInclusion where
