@@ -421,7 +421,11 @@ impl Span {
         let mono = || if down(self.shape) != down(t.shape) { Down } else { Up };
         let shape = match (self.shape, t.shape) {
             (Env, _) | (_, Env) => Env,
-            (Aff(c, d), Aff(e, g)) => e.checked_mul(c).zip(e.checked_mul(d).and_then(|x| x.checked_add(g))).map_or_else(mono, |(c, d)| Aff(c, d)),
+            // `match`, not the `Option` combinators: those stay out of line and return the `Span` through memory
+            (Aff(c, d), Aff(e, g)) => match (e.checked_mul(c), e.checked_mul(d).and_then(|x| x.checked_add(g))) {
+                (Some(c), Some(d)) => Aff(c, d),
+                _ => mono(),
+            },
             _ => mono(),
         };
         Some(Span { shape, ..t })
@@ -490,7 +494,10 @@ fn span(op: u8, acc: bool, k: u64, lo: i64, hi: i64) -> Option<Span> {
 
 /// `chainAll`'s steps over a span, each step's condition read on the span it receives.
 #[inline(always)]
-fn chain_span(steps: &[(u8, u64)], s: Span) -> Option<Span> { steps.iter().try_fold(s, |s, &(o, k)| s.then(o, false, k)) }
+fn chain_span(steps: &[(u8, u64)], mut s: Span) -> Option<Span> {
+    for &(o, k) in steps { s = s.then(o, false, k)? }
+    Some(s)
+}
 
 /// `chainAll c` (Rel/Kernel/Scan.lean) on a block in place: each step `(o, k)` maps every word `x` to `o.eval k x`, the
 /// steps being pure, step by step over the block rather than word by word, each step's loop compiled for its op.
@@ -726,10 +733,13 @@ impl Scan<'_> {
     #[inline(always)]
     fn pre_span(&self, c: &Coc, b: usize) -> Option<Span> {
         let (lo, hi) = (c.meta.base[b], c.meta.maxv[b]);
-        chain_span(self.pre, Span::of(lo, hi)).or_else(|| (lo == hi).then(|| {
-            let v = self.pre.iter().fold(lo as u64, |a, &(o, k)| op_word(o, k, a)) as i64;
-            Span { lo: v, hi: v, shape: Shape::Aff(0, v) }
-        }))
+        match chain_span(self.pre, Span::of(lo, hi)) {
+            None if lo == hi => {
+                let v = self.pre.iter().fold(lo as u64, |a, &(o, k)| op_word(o, k, a)) as i64;
+                Some(Span { lo: v, hi: v, shape: Shape::Aff(0, v) })
+            }
+            s => s,
+        }
     }
     /// Block `b`'s single constant word after `self.pre`, where metadata prove every row holds it.
     #[inline]
