@@ -70,7 +70,7 @@ theorem Lang.PF.ofV_row : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} �
       erw [ValsB.row, hv]; simp only [sumRowOf]
       split <;> simp only [Lang.PF.shOf, Lang.PF.ofV_row]
   | _, _, .prod _ _ _, _, x, i => by
-    simp only [Lang.PF.ofV, ValsB.row, Lang.PF.shOf, Lang.PF.row, Lang.PF.ofV_row]; rfl
+    simp only [Lang.PF.ofV, ValsB.row, Lang.PF.shOf, Lang.PF.row, Lang.PF.ofV_row]
 
 theorem Lang.PF.toV_wf : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} → (c : Lang.PF.Cols o G n) →
     (P : Fin n.toNat → Prop) → Lang.PF.WFOn c P → ValsB.WFOn (Lang.PF.toV c) P
@@ -214,7 +214,8 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
   | _, _, .X _, _, x, P, hP, hx, r, cs, h => by
     simp only [Lang.PF.unroll, bind, pure, Except.pure] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
-    simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+    -- `r` is a unit value: simp reads `() = r` as `True`
+    simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h
     obtain ⟨wc, own, unown, dc⟩ := Vals.child_spec hc hP hx
     refine ⟨trivial, by simpa using ⟨wc, dc⟩, fun i hp => by simpa using unown i hp, fun i hp e he => ⟨rfl, ?_⟩⟩
     simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil, Lang.PF.split]
@@ -331,7 +332,7 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
           · rw [hn i fun h => by simp_all]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf]
           · obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.1 ((w₂ i).1 ⟨hp, ht⟩)
             simp only [ColB.get, hw]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf]
-            show _ = Sum.inr (ColB.get x₂ i); simp only [ColB.get, hw, Option.getD_some]
+            erw [ValsB.row]; simp only [ColB.get, hw, Option.getD_some]
 
 /-- **`Vals.cat` stays below its bound**: `n` cells over the right side's payload below `2^63` (its guard). -/
 theorem Vals.cat_bound {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.cat X Y = .ok Z) :
