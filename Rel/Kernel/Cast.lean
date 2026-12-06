@@ -101,26 +101,28 @@ def NumFmt.exactImpl : NumFmt → NumFmt → Bool
 
 @[csimp] theorem NumFmt.exact_eq_impl : @NumFmt.exact = @NumFmt.exactImpl := by
   funext f g
-  have P (x y : Nat) : 2 ^ x ≤ 2 ^ y ↔ x ≤ y := Nat.pow_le_pow_iff_right (by decide)
-  have Q (x p : Nat) : 2 ^ x ≤ 2 ^ (p + 1) + 1 ↔ x ≤ p + 1 := two_pow_le_add_one (Nat.le_add_left 1 p)
-  have R (x : Nat) : 2 ^ x ≤ 1 ↔ x = 0 := two_pow_le_one
-  have W (x : Nat) : 1 ≤ 2 ^ x := Nat.one_le_two_pow
+  -- the bounds and these facts both as casts `↑(2 ^ x)` (`T`), so omega reads one atom per power
+  have T (x : Nat) : (2 : Int) ^ x = ((2 ^ x : Nat) : Int) := by simp
+  have P (x y : Nat) : ((2 ^ x : Nat) : Int) ≤ ((2 ^ y : Nat) : Int) ↔ x ≤ y := by
+    exact_mod_cast Nat.pow_le_pow_iff_right (by decide)
+  have Q (x p : Nat) : ((2 ^ x : Nat) : Int) ≤ ((2 ^ (p + 1) : Nat) : Int) + 1 ↔ x ≤ p + 1 := by
+    exact_mod_cast two_pow_le_add_one (Nat.le_add_left 1 p)
+  have R (x : Nat) : ((2 ^ x : Nat) : Int) ≤ 1 ↔ x = 0 := by exact_mod_cast two_pow_le_one
+  have W (x : Nat) : (1 : Int) ≤ ((2 ^ x : Nat) : Int) := by exact_mod_cast Nat.one_le_two_pow
   cases f with
   | int s b => cases g with
     | int s' b' =>
       have := P (b - 1) (b' - 1); have := P (b - 1) b'; have := P b (b' - 1); have := P b b'; have := R (b - 1)
       have := W (b - 1); have := W (b' - 1); have := W b; have := W b'
-      have WI (x : Nat) : (1 : Int) ≤ ((2 : Nat) : Int) ^ x := by exact_mod_cast Nat.one_le_two_pow
-      have PI (x y : Nat) : ((2 : Nat) : Int) ^ x ≤ ((2 : Nat) : Int) ^ y ↔ x ≤ y := by exact_mod_cast P x y
-      have RI (x : Nat) : ((2 : Nat) : Int) ^ x ≤ 1 ↔ x = 0 := by exact_mod_cast R x
-      have := PI (b - 1) (b' - 1); have := PI (b - 1) b'; have := PI b (b' - 1); have := PI b b'; have := RI (b - 1)
-      have := WI (b - 1); have := WI (b' - 1)
       cases s <;> cases s' <;>
-        (simp only [NumFmt.exact, NumFmt.exactImpl, NumFmt.lo, NumFmt.hi]; rw [Bool.eq_iff_iff]; try simp) <;> (try simp only [decide_eq_true_eq]) <;> omega
+        (simp only [NumFmt.exact, NumFmt.exactImpl, NumFmt.lo, NumFmt.hi, T]; rw [Bool.eq_iff_iff]) <;>
+        simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_true, Bool.not_false, Bool.true_or, Bool.false_or,
+          Bool.false_eq_true, ↓reduceIte, true_and, Int.le_refl, decide_true] <;> omega
     | float e p =>
       have := Q (b - 1) p; have := Q b p; have := W (b - 1); have := W b; have := W (p + 1)
       cases s <;>
-        (simp only [NumFmt.exact, NumFmt.exactImpl, NumFmt.lo, NumFmt.hi]; rw [Bool.eq_iff_iff]; try simp) <;> omega
+        (simp only [NumFmt.exact, NumFmt.exactImpl, NumFmt.lo, NumFmt.hi, T]; rw [Bool.eq_iff_iff]) <;>
+        simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte] <;> omega
   | float e p => cases g <;> simp [NumFmt.exact, NumFmt.exactImpl]
 
 /-- `$` admits `s → t`: both hold a number (`storeFmt?`), at most one counts in a unit of its own (no number atom:
@@ -288,7 +290,7 @@ theorem word_ne_nul {s t : QAtomicType} {x : Carrier s} {y : Carrier t} (h : emb
   have hn := congrArg UInt64.toNat he
   cases t <;> simp (config := {decide := true}) only [ofValue, storeFmt?, ordNum, numFmt?, QAtomicType.width,
     ite_true, ite_false, Option.bind_some, Option.bind_none, Option.bind_eq_some_iff,
-    Option.map_eq_some_iff, NumFmt.lo, NumFmt.hi, reduceCtorEq, Option.ite_none_right_eq_some] at hv
+    Option.map_eq_some_iff, NumFmt.lo, NumFmt.hi, reduceCtorEq] at hv
   case f32 =>
     obtain ⟨b, hb, rfl⟩ := hv
     cases hf : floatBits 8 23 v <;> simp [hf] at hb
@@ -304,8 +306,9 @@ theorem word_ne_nul {s t : QAtomicType} {x : Carrier s} {y : Carrier t} (h : emb
     simp [word, num, ofNum, UInt64.ofInt, UInt64.toNat_ofNat'] at hn
     omega
   case u8 | i8 | i16 | i32 | i64 | char | date | datetime =>
-    obtain ⟨k, -, ⟨h1, h2⟩, hy⟩ := hv
-    obtain ⟨-, rfl⟩ := Option.ite_none_right_eq_some.1 hy.symm
+    obtain ⟨k, -, hy⟩ := hv
+    -- the simp above rewrote the condition but not its instance, so `split` cannot match it; the lemma unifies both
+    obtain ⟨⟨h1, h2⟩, hs⟩ := Option.ite_none_right_eq_some.1 hy; cases hs
     simp [word, num, ofNum, UInt64.ofInt, UInt64.toNat_ofNat', Int8.toInt_ofInt, Int16.toInt_ofInt,
       Int32.toInt_ofInt, Int64.toInt_ofInt, Int.bmod] at hn
     omega
@@ -320,7 +323,7 @@ theorem embed_canonical {s t : QAtomicType} {x : Carrier s} {y : Carrier t} (h :
   have k (x : Nat) (j : Nat) : x &&& (2 ^ j - 1) = x % 2 ^ j := Nat.and_two_pow_sub_one_eq_mod x j
   cases t <;> simp (config := {decide := true}) only [ofValue, storeFmt?, ordNum, numFmt?, QAtomicType.width,
     ite_true, ite_false, Option.bind_some, Option.bind_none, Option.bind_eq_some_iff,
-    Option.map_eq_some_iff, NumFmt.lo, NumFmt.hi, reduceCtorEq, Option.ite_none_right_eq_some] at hv
+    Option.map_eq_some_iff, NumFmt.lo, NumFmt.hi, reduceCtorEq] at hv
   case f32 =>
     obtain ⟨b, hb, rfl⟩ := hv
     cases hf : floatBits 8 23 v <;> simp [hf] at hb
