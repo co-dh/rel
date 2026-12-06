@@ -257,7 +257,7 @@ theorem depthRows_arity_eq {α β : Type} {ar : α → Nat} {ar' : β → Nat} {
     rw [List.getD_eq_getElem?_getD]
     cases hk : s.reverse[k]? with
     | none => rfl
-    | some v => exact sum_zero_iff.1 hs v (List.mem_reverse.1 (List.mem_of_getElem? hk))
+    | some v => exact List.sum_eq_zero_iff_forall_eq_nat.1 hs v (List.mem_reverse.1 (List.mem_of_getElem? hk))
   obtain ⟨fx, hfx, hfx0⟩ := hx
   obtain ⟨fy, hfy, hfy0⟩ := hy
   have := (depthRun_arity_eq _ _ [] [] fx fy (hd l l' j hlen) hfx hfy

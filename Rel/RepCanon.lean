@@ -1068,28 +1068,15 @@ theorem Opt.eq_of_codes {t : QAtomicType} {n : USize} (x : Opt t n) {cs}
     rw [hw] at ha; rw [hw'] at hb; cases ha; cases hb
     exact (ascOrd_atom hof hg hh).1 (by simpa using hk.2)
 
-/-- **A duplicate-free list inside another is no longer**: each element of `l₁` erased from `l₂` in turn. -/
-theorem nodup_length_le {α : Type} [DecidableEq α] : ∀ {l₁ l₂ : List α}, l₁.Nodup → l₁ ⊆ l₂ →
-    l₁.length ≤ l₂.length
-  | [], _, _, _ => Nat.zero_le _
-  | a :: l, l₂, d, h => by
-    obtain ⟨ha, d⟩ := List.nodup_cons.1 d
-    have hm : a ∈ l₂ := h (List.mem_cons.2 (Or.inl rfl))
-    have := nodup_length_le (l₂ := l₂.erase a) d fun x hx =>
-      (List.mem_erase_of_ne fun e => ha (by rw [← e]; exact hx)).2 (h (List.mem_cons_of_mem _ hx))
-    rw [List.length_erase_of_mem hm] at this
-    have := List.length_pos_of_mem hm
-    simp only [List.length_cons]; omega
-
 /-- **A duplicate-free list inside another is as long as it exactly when it holds all of it**: an element of `l₂`
 missing from `l₁` leaves `l₁` inside `l₂` less that element (`nodup_length_le`). -/
 theorem nodup_length_eq_iff {α : Type} [DecidableEq α] {l₁ l₂ : List α} (d₁ : l₁.Nodup) (d₂ : l₂.Nodup)
     (h : l₁ ⊆ l₂) : l₁.length = l₂.length ↔ l₂ ⊆ l₁ :=
   ⟨fun e y hy => Classical.byContradiction fun hn => by
-      have := nodup_length_le d₁ fun x hx => (List.mem_erase_of_ne (a := x) (b := y) fun e' => hn (by rw [← e']; exact hx)).2 (h hx)
+      have := List.Nodup.length_le_of_subset d₁ fun x hx => (List.mem_erase_of_ne (a := x) (b := y) fun e' => hn (by rw [← e']; exact hx)).2 (h hx)
       rw [List.length_erase_of_mem hy] at this
       have := List.length_pos_of_mem hy; omega,
-   fun h' => Nat.le_antisymm (nodup_length_le d₁ h) (nodup_length_le d₂ h')⟩
+   fun h' => Nat.le_antisymm (List.Nodup.length_le_of_subset d₁ h) (List.Nodup.length_le_of_subset d₂ h')⟩
 
 /-- **Two lists ascending by a strict order `lt` with the same elements are equal**: their heads are each other's
 least element. -/

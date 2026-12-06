@@ -412,7 +412,7 @@ theorem surj_of_inj (N : Nat) (f : Nat → Nat) (hb : ∀ q < N, f q < N)
     rw [List.pairwise_map]
     exact List.Pairwise.imp_of_mem (fun {a b} ha hb hab e =>
       Nat.ne_of_lt hab (hi a b (List.mem_range.1 ha) (List.mem_range.1 hb) e)) List.pairwise_lt_range
-  have := nodup_length_le hnd fun x hx => by
+  have := List.Nodup.length_le_of_subset hnd fun x hx => by
     obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx
     have hq := List.mem_range.1 hq
     exact (List.mem_erase_of_ne (fun e => hne ⟨q, hq, e⟩)).2 (List.mem_range.2 (hb q hq))

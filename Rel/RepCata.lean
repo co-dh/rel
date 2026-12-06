@@ -424,11 +424,6 @@ theorem depthStep_owe {st st2 : List Nat} {d a : Nat} (h : depthStep st (d, a) =
         simp only [getD_rev_cons, List.length_cons, hold, Nat.lt_irrefl, ↓reduceIte] <;> (repeat' split) <;> omega
   · simp at h
 
-theorem sum_zero_iff {l : List Nat} : l.sum = 0 ↔ ∀ v ∈ l, v = 0 := by
-  induction l with
-  | nil => simp
-  | cons v l ih => simp [ih, Nat.add_eq_zero_iff]
-
 /-- Closing the levels that owe nothing leaves the sum owed. -/
 theorem dropZ_sum : ∀ st : List Nat, (st.dropWhile (· == 0)).sum = st.sum
   | [] => rfl
@@ -515,7 +510,7 @@ theorem levels_parents {xs : List (Nat × Nat)} (h : DepthForest xs) (k : Nat) :
     rw [List.getD_eq_getElem?_getD]
     cases e : st.reverse[k]? with
     | none => rfl
-    | some v => exact sum_zero_iff.1 hs v (List.mem_reverse.1 (List.mem_of_getElem? e))
+    | some v => exact List.sum_eq_zero_iff_forall_eq_nat.1 hs v (List.mem_reverse.1 (List.mem_of_getElem? e))
   rw [this, List.replicate_zero, List.append_nil]
 
 /-- No level is skipped: an empty level has none below it. -/
