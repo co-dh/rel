@@ -32,13 +32,13 @@ theorem Tm.new_eq_cons_den {X Y Z V W : Obj} {T : Tm X V} {R : Tm Y Z} {K : Tm (
   refine Core.Rel.ext fun xy w => ?_
   simp only [Tm.den, Core.Rel.comp]
   obtain ⟨x, y⟩ := xy
-  simp only [Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id]
+  simp only [Core.Rel.rpair, Relation.Comp, Core.Rel.graph, Core.Rel.id]
   simp [Prod.exists]
   constructor
-  · rintro ⟨a, b, ⟨rfl, hR⟩, a1, b1, ⟨hT, rfl⟩, hk⟩
-    exact ⟨a1, b, ⟨hT, hR⟩, hk⟩
+  · rintro ⟨b, hR, a, hT, hk⟩
+    exact ⟨a, b, ⟨hT, hR⟩, hk⟩
   · rintro ⟨a, b, ⟨hT, hR⟩, hk⟩
-    exact ⟨x, b, ⟨rfl, hR⟩, a, b, ⟨hT, rfl⟩, hk⟩
+    exact ⟨b, hR, a, hT, hk⟩
 
 /-- `(𝟙×R)K ⊑ K R` for `R = ℓ O ℓ°` (B&dM p.186, `cons` monotonic on `R = length ≤ length°`), stated for any map `ℓ`
     (entire, simple) that `K` sends to the `u`-image of `ℓ` of its second component (`K ℓ = π₂ ℓ u`), `u` entire and
@@ -57,8 +57,8 @@ theorem Tm.cons_mono_r_den {L G V : Obj} {K : Tm (.prod V L) L} {l : Tm L G} {O 
   have sl := fun_of_simple hs
   refine Core.Rel.le_iff.2 fun sx w h => ?_
   obtain ⟨s, x⟩ := sx
-  simp [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def, Prod.exists] at h ha hb hb' ⊢
-  obtain ⟨a, y, ⟨rfl, n0, ⟨m, hm, hO⟩, hy⟩, hK⟩ := h
+  simp [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def, Prod.exists] at h ha hb hb' ⊢
+  obtain ⟨y, ⟨n0, ⟨m, hm, hO⟩, hy⟩, hK⟩ := h
   obtain ⟨m', hu1⟩ := eu m
   obtain ⟨v, hlw⟩ := el w
   obtain ⟨c, hKc, hlc⟩ := Core.Rel.le_iff.1 ha (s, x) m' ⟨m, ⟨x, rfl, hm⟩, hu1⟩
@@ -81,7 +81,7 @@ theorem Tm.van718_den {B : Obj} {T X : Tm (.arr (.arr B)) (.arr (.arr B))}
         (Tm.headConvBody (B := .arr B))) X)).den ρ := by
   refine Core.Rel.le_iff.2 fun p r h => ?_
   obtain ⟨a, x⟩ := p
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.union, Prim.den_tau, Prim.den_cons, Prod.exists] at h ⊢
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.union, Prim.den_tau, Prim.den_cons, Prod.exists] at h ⊢
   obtain ⟨a1, y, ⟨⟨a2, h1, h2⟩, x2, h3, hT⟩, a3, b1, ⟨⟨a4, h4, h5⟩, x3, h6, h7⟩, h8⟩ := h
   obtain rfl := h1.symm
   obtain rfl := h2
