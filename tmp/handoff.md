@@ -3,6 +3,9 @@ Build: `ELAN_HOME=/data/tmp/elan CAP_JOB=float CAP_MEM_MB=64000 /home/dh/.local/
 RelKernel RelRun Rel`; cap writes the log to /data/tmp/job/float.log (not the redirect). Wait with `cap -w float`.
 Single file: `LEAN_PATH=<wt>/.lake/build/lib/lean CAP_MEM_MB=40000 ELAN_HOME=/data/tmp/elan /home/dh/.local/bin/cap
 /data/tmp/elan/toolchains/leanprover--lean4---v4.33.0/bin/lean <file> > log 2>&1`.
+LATEST full build (log copy /data/tmp/lfloat/full-job.log) reaches 646/652; failures only in: PermConv 70:2 (`rfl`
+failed), RepForestShape 663:34 (simp no progress), RepCataStep 318:86 (unsolved), 581/583/611/716/722 (`subst`: not
+`x = t`, likely rule b `cases h`), 665:12 (type mismatch), 1305/1386 (`cases` nested error).
 NEWEST: green through RepSums, RepLevels, FoldUP, StarLinear, Power, RepWhere, PreludeRows, DfnLaw, GenKFold, RepCast.
 Extra fix kinds: `rw [dif_pos ⟨rfl, rfl⟩]` → `erw`; a `split` on an `if` whose instance went stale → `simp (disch :=
 omega) only [if_pos, if_neg]`; `iterate k` bind steps after a guard → `k-1`. Rerun the full build for the next errors.
