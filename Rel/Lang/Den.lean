@@ -1370,7 +1370,7 @@ theorem ordRelDen_le (s : Bool) (A : Obj) {U U' : _root_.Rel (Obj.El A) (Obj.El 
     refine fun _ _ h => ?_
     cases s <;> simp only [ordRelDen, Bool.false_eq_true, ↓reduceIte] at h ⊢ <;> (first | rw [leqDen_iff] at h ⊢ | rw [ltDen_iff] at h ⊢) <;>
       obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h <;> exact ⟨⟨v, hU _ _ hv⟩, ⟨v', hU _ _ hv'⟩, e⟩
-  all_goals simp only [ordRelDen]; exact Core.Rel.le_refl _
+  all_goals simp only [ordRelDen]; exact _root_.le_refl _
 
 theorem foldr_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod A B)) (Obj.El B)} (he : e ⊑ e') (hS : S ⊑ S') :
     foldrDen e S ⊑ foldrDen e' S' :=
@@ -1418,25 +1418,25 @@ theorem Sems.sle.cons {s : Bool} {X Y : Obj} {T T' : _root_.Rel (Obj.El X) (Obj.
 theorem Sem.one_mono {X Y A B : Obj} {D : _root_.Rel (Obj.El X) (Obj.El Y) → _root_.Rel (Obj.El A) (Obj.El B)} (hD : ∀ {T T'}, T ⊑ T' → D T ⊑ D T')
     {ss ss' : List Sem} (h : Sems.le ss ss') : Sem.one D ss ⊑ Sem.one D ss' := by
   cases h with
-  | nil => exact Core.Rel.le_refl _
+  | nil => exact _root_.le_refl _
   | @cons X' Y' T T' _ _ h t =>
     cases t with
     | nil =>
       simp only [Sem.one]
       by_cases hh : X' = X ∧ Y' = Y
       · simp only [dif_pos hh]; obtain ⟨rfl, rfl⟩ := hh; exact hD h
-      · simp only [dif_neg hh]; exact Core.Rel.le_refl _
-    | cons => first | exact Core.Rel.le_refl _ | (simp only [Sem.one]; exact Core.Rel.le_refl _)
+      · simp only [dif_neg hh]; exact _root_.le_refl _
+    | cons => first | exact _root_.le_refl _ | (simp only [Sem.one]; exact _root_.le_refl _)
 
 theorem Sem.two_mono {X Y X₂ Y₂ A B : Obj} {D : _root_.Rel (Obj.El X) (Obj.El Y) → _root_.Rel (Obj.El X₂) (Obj.El Y₂) → _root_.Rel (Obj.El A) (Obj.El B)}
     (hD : ∀ {T T' U U'}, T ⊑ T' → U ⊑ U' → D T U ⊑ D T' U') {ss ss' : List Sem} (h : Sems.le ss ss') :
     Sem.two D ss ⊑ Sem.two D ss' := by
   rcases h with _ | @⟨X', Y', T, T', _, _, h, _ | @⟨X₂', Y₂', U, U', _, _, h', _ | _⟩⟩
-  all_goals first | exact Core.Rel.le_refl _ | simp only [Sem.two]
-  all_goals first | exact Core.Rel.le_refl _ | skip
+  all_goals first | exact _root_.le_refl _ | simp only [Sem.two]
+  all_goals first | exact _root_.le_refl _ | skip
   by_cases hh : X' = X ∧ Y' = Y ∧ X₂' = X₂ ∧ Y₂' = Y₂
   · simp only [dif_pos hh]; obtain ⟨rfl, rfl, rfl, rfl⟩ := hh; exact hD h h'
-  · simp only [dif_neg hh]; exact Core.Rel.le_refl _
+  · simp only [dif_neg hh]; exact _root_.le_refl _
 
 /-- Every row its `prims` entry marks `mono` reads its relation arguments monotonically, however many: the fact
     `Tm.spinePol` rests on. -/
@@ -1448,10 +1448,10 @@ theorem rowDens_mono : ∀ e ∈ rowDens, (Prim.find? e.1.sym).any (·.mono) = t
   -- in `rowDens` order
   rcases he with ((((he | ⟨_, -, rfl⟩) | ⟨_, -, rfl⟩) | (rfl | rfl | rfl)) | ⟨_, -, rfl⟩) | ⟨_, -, rfl⟩
   rotate_left
-  iterate 6 exact Core.Rel.le_refl _
+  iterate 6 exact _root_.le_refl _
   · dsimp only; exact Sem.one_mono (fun hT => ordRelDen_le _ _ hT) h
   repeat' first | (rcases he with rfl | he) | subst he
-  all_goals first | exact Core.Rel.le_refl _ | exact absurd hm (by decide) | skip
+  all_goals first | exact _root_.le_refl _ | exact absurd hm (by decide) | skip
   · dsimp only; refine Sem.one_mono (fun hT => fun _ _ hm => ?_) h
     obtain ⟨hl, hs⟩ := (mapDen_iff _ _ _).1 hm
     exact (mapDen_iff _ _ _).2 ⟨hl, fun t ht ht' => hT _ _ (hs t ht ht')⟩
@@ -1479,10 +1479,10 @@ theorem Prim.den_mono {r : Prim} (hr : (Prim.find? r.sym).any (·.mono) = true) 
     have hm := rowDens_mono ⟨c, D⟩ (List.mem_of_find?_eq_some hf) (by rw [hc]; exact hr) σ h
     by_cases hh : (c.ty σ).1 = A ∧ (c.ty σ).2 = B
     · simp only [dif_pos hh]; obtain ⟨rfl, rfl⟩ := hh; exact hm
-    · simp only [dif_neg hh]; exact Core.Rel.le_refl _
-  next => exact Core.Rel.le_refl _
+    · simp only [dif_neg hh]; exact _root_.le_refl _
+  next => exact _root_.le_refl _
 
-theorem sle.refl {s : Bool} (X : _root_.Rel (Obj.El A) (Obj.El B)) : sle s X X := by cases s <;> exact Core.Rel.le_refl X
+theorem sle.refl {s : Bool} (X : _root_.Rel (Obj.El A) (Obj.El B)) : sle s X X := by cases s <;> exact _root_.le_refl X
 
 theorem sle.of_eq {s : Bool} {X Y : _root_.Rel (Obj.El A) (Obj.El B)} (h : X = Y) : sle s X Y := h ▸ sle.refl X
 
@@ -1530,7 +1530,7 @@ theorem Tm.den_pol_spine (k : Nat) : ∀ {A B : Obj} (t : Tm A B),
     by_cases e : j = k
     · subst e; simp only [Tm.pol, beq_self_eq_true, if_true] at hp; subst hp; exact g.1 _ _
     · rw [g.2 j e]; exact sle.refl _
-  | top V ih => refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩; exact sle.map1 (comp_le' (Core.Rel.le_refl _)) (ih.1 s ρ ρ' hp g)
+  | top V ih => refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩; exact sle.map1 (comp_le' (_root_.le_refl _)) (ih.1 s ρ ρ' hp g)
   | conv R ih => refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩; exact sle.map1 conv_le' (ih.1 s ρ ρ' hp g)
   | comp R S ihR ihS =>
     refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩; simp only [Tm.pol, Bool.and_eq_true] at hp

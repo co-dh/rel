@@ -595,7 +595,7 @@ def siblingProof (ρ : Lean.Expr) (σs : List Lean.Expr) (hyps : List Lean.Expr)
 /-- An equal pair is `⊑`: a `=` step inside a `⊑` chain. -/
 def leOfEq (h : Lean.Expr) : MetaM Lean.Expr := do
   let some (ty, r, _) := (← Meta.inferType h).eq? | throwError "rel_program: leOfEq of a non-equation"
-  let refl ← Meta.mkAppM `Rel.Core.Rel.le_refl #[r]
+  let refl ← Meta.mkAppM `le_refl #[r]
   -- `le R R` rewritten along `h` in its second argument
   let motive ← Meta.withLocalDeclD `x ty fun x => do
     let .app f _ ← Meta.inferType refl | throwError "rel_program: leOfEq: the type of le_refl is not an application"
