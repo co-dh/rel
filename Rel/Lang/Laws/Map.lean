@@ -62,7 +62,7 @@ theorem Tm.corefl_tab {A : Obj} {T : Tab A A} {m : USize} {U : Vals A m} {k l : 
     (hT : ∀ i : Fin k, T.key.row (i.cast hk.symm) = T.val.row (i.cast hk.symm) ∧
       ∃ j : Fin l, U.row (j.cast hl.symm) = T.val.row (i.cast hk.symm) := by rows_decide)
     (ρ : Val) :
-    (Tm.den ρ (Tm.val T)).le (Tm.den ρ ((Tm.uni U).comp Tm.id)) := by
+    Tm.den ρ (Tm.val T) ≤ (Tm.den ρ ((Tm.uni U).comp Tm.id)) := by
   subst hk hl
   simp only [Tm.den, Core.Rel.comp_id]
   refine Core.Rel.le_iff.2 fun a b ⟨i, ha, hb⟩ => ?_
@@ -78,7 +78,7 @@ theorem Tm.simple_tab {A B : Obj} {T : Tab A B} {m : USize} {U : Vals B m} {k l 
       T.val.row (i.cast hk.symm) = T.val.row (i'.cast hk.symm) := by rows_decide)
     (hU : ∀ i : Fin k, ∃ j : Fin l, U.row (j.cast hl.symm) = T.val.row (i.cast hk.symm) := by rows_decide)
     (ρ : Val) :
-    (Tm.den ρ ((Tm.val T).conv.comp (Tm.val T))).le (Tm.den ρ ((Tm.uni U).comp Tm.id)) := by
+    Tm.den ρ ((Tm.val T).conv.comp (Tm.val T)) ≤ (Tm.den ρ ((Tm.uni U).comp Tm.id)) := by
   subst hk hl
   simp only [Tm.den, Core.Rel.comp_id]
   refine Core.Rel.le_iff.2 fun b b' h => ?_

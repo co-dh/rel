@@ -23,7 +23,7 @@ theorem Tm.le_row_den (ρ : Val) {t : QAtomicType} (h : t.intOrd = true) :
   obtain ⟨x', y'⟩ := q
   rw [ordDen_iff]
   simp only [Tm.leDef, Tm.den, Tm.lt_den, Tm.dom_den, Bool.false_eq_true, if_false, (ordAt_int h).2,
-    (ordAt_int h).1, Core.Rel.union, Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph,
+    (ordAt_int h).1, Core.Rel.union, Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
     Prod.mk.injEq]
   constructor
   · rintro ⟨⟨rfl, rfl⟩, hl | rfl⟩
@@ -40,7 +40,7 @@ theorem Tm.zeroLit_den (ρ : Val) : (Tm.val (Gen.relV (.atom .i64) (.atom .i64) 
     rw [zeroCol_row]; rfl
   funext a b; apply propext
   rw [Tm.relV_den]
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
+  simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨i, ha, hb⟩; exact ⟨i, ha.symm, hb ▸ (hz i).trans (hz i).symm⟩
   · rintro ⟨i, ha, hb⟩; exact ⟨i, ha.symm, hb ▸ (hz i).trans (hz i).symm⟩

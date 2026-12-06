@@ -37,7 +37,7 @@ theorem Tm.mssR_den {n : USize} (ρ : Val) (U : Vals (.atom .i64) n) (b c : Int6
     Prim.den_cmpRelRow]
   show leqDen .i64 _ c b ↔ _
   rw [leqDen_iff]
-  simp only [leAt, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Int64.le_iff_toInt_le]
+  simp only [leAt, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Int64.le_iff_toInt_le]
   constructor
   · rintro ⟨⟨v, i, h1, h2⟩, ⟨w, j, h3, h4⟩, h5⟩; exact ⟨⟨j, h3, h3⟩, ⟨i, h1, h1⟩, h5⟩
   · rintro ⟨⟨j, h3, -⟩, ⟨i, h1, -⟩, h5⟩; exact ⟨⟨_, i, h1, rfl⟩, ⟨_, j, h3, rfl⟩, h5⟩

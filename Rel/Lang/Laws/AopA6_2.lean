@@ -31,13 +31,13 @@ theorem le_foldDen_of_postfixed {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El 
   | nil =>
     have hx := Core.Rel.le_iff.1 hX _ w h
     simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id,
-      Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap] at hx
+      Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at hx
     rcases hx with ⟨_, ⟨-, -⟩, _, -, rfl, e, he, -⟩ | ⟨p, hp, -⟩
     · exact (foldDen_empty Te TS _).2 ⟨e, he⟩
     · exact absurd (List.append_eq_nil_iff.1 hp.symm).2 (List.cons_ne_nil _ _)
   | snoc L x ih =>
     have hx := Core.Rel.le_iff.1 hX _ w h
-    simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.recip, Core.Rel.graph,
+    simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
       Core.Rel.rprodMap, Core.Rel.id] at hx
     rcases hx with ⟨_, ⟨-, h⟩, -⟩ | ⟨⟨ys, y⟩, hp, ⟨u, z⟩, ⟨hu, hz⟩, hS⟩
     · exact absurd (List.append_eq_nil_iff.1 h.symm).2 (List.cons_ne_nil _ _)
@@ -55,7 +55,7 @@ theorem foldDen_comp_prefixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El 
     foldStep Te' G (foldDen Te F ≫ S) ⊑ foldDen Te F ≫ S := by
   refine Core.Rel.le_iff.2 fun xs w h => ?_
   simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id,
-    Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap] at h
+    Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at h
   rcases h with ⟨z, ⟨h1, h2⟩, _, -, rfl, e, he', -⟩ | ⟨⟨ys, y⟩, hp, ⟨u, z⟩, ⟨⟨v, hv, hSv⟩, hz⟩, hG⟩
   · subst h2; subst h1
     obtain ⟨v, hv, hSv⟩ := he _ ⟨e, he'⟩
@@ -73,7 +73,7 @@ theorem foldDen_comp_postfixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El
     foldDen Te F ≫ S ⊑ foldStep Te' G (foldDen Te F ≫ S) := by
   refine Core.Rel.le_iff.2 fun xs w ⟨v, hv, hSv⟩ => ?_
   simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id,
-    Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap]
+    Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   induction xs using snocInd generalizing v with
   | nil =>
     obtain ⟨a, ha⟩ := he v w ((foldDen_empty Te F v).1 hv) hSv

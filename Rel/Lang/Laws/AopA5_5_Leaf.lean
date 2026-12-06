@@ -27,7 +27,7 @@ theorem Tm.pair_relCata_eq_relCata_pair_den {E V W : Obj} {e : Tm .one V} {e' : 
     obtain rfl := List.length_eq_zero_iff.1 h
     show foldDen _ _ [] x ∧ foldDen _ _ [] y ↔ _
     rw [foldDen_empty, foldDen_empty, foldDen_empty]
-    simp only [Tm.ran_den, Tm.den, rpair, Core.Rel.comp, Core.Rel.inter, Core.Rel.id, Core.Rel.recip]
+    simp only [Tm.ran_den, Tm.den, rpair, Core.Rel.comp, Core.Rel.inter, Core.Rel.id, Core.Rel.recip, Function.flip_def]
     constructor
     · rintro ⟨⟨_, rfl, b, hb, -⟩, ⟨_, rfl, b', hb', -⟩⟩
       cases b
@@ -64,16 +64,16 @@ theorem Tm.relCata_mapAlg_cancel_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod 
   funext s w
   refine propext ?_
   rcases s with u | ⟨xs, a⟩
-  · simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prim.den_nilRow,
+  · simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prim.den_nilRow,
       nilDen, Tm.ran_den]
     rw [foldDen_empty]
-    simp only [Core.Rel.inter_apply, Core.Rel.id, Core.Rel.comp_apply, Core.Rel.recip]
+    simp only [Core.Rel.inter_apply, Core.Rel.id, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def]
     constructor
     · rintro ⟨_, rfl, b, -, hb⟩
       exact ⟨b, hb⟩
     · rintro ⟨b, hb⟩
       exact ⟨w, rfl, b, hb, hb⟩
-  · simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prim.den_snoc, rpair]
+  · simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prim.den_snoc, rpair]
     rw [foldDen_snoc]
     constructor
     · rintro ⟨u, h, s⟩

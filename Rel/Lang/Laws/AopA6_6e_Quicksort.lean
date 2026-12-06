@@ -60,7 +60,7 @@ abbrev Tm.corDef {A B : Obj} (S : Tm A B) : Tm (.prod A B) (.prod A B) :=
 /-- `cor(X)`: the pairs of `X`, as a coreflexive. -/
 theorem Tm.corCall_den {A B : Obj} (ρ : Val) (X : Tm A B) (p q) :
     (Tm.corDef X).den ρ p q ↔ p = q ∧ X.den ρ p.1 p.2 := by
-  simp only [Tm.corDef, Tm.dom_den, Tm.den, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph,
+  simp only [Tm.corDef, Tm.dom_den, Tm.den, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
     Core.Rel.id]
   constructor
   · rintro ⟨rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, -⟩; exact ⟨rfl, h⟩
@@ -173,7 +173,7 @@ theorem Tm.splitBase_den {A : Obj} {tp : Tm (.arr A) (.arr A)}
   refine ⟨(([], a), []), ⟨[a], ⟨[a], ?_, (hP _ _).2 (List.Perm.refl _)⟩, ?_⟩, (Tm.checkT_den ρ _ _).2 ⟨rfl, ?_, ?_⟩⟩
   · simp [Tm.den, Prim.den_tau]
   · simp only [Tm.den, Prim.den_uncat, Prim.den_unsnoc, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph,
-      Core.Rel.recip, Core.Rel.id]
+      Core.Rel.recip, Function.flip_def, Core.Rel.id]
     exact ⟨([a], []), rfl, ⟨[a], rfl, ([], a), rfl, rfl⟩, [], rfl, [], rfl, rfl⟩
   · simp
   · simp

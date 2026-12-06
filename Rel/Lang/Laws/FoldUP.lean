@@ -41,7 +41,7 @@ theorem foldStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _r
   funext X xs w
   refine propext ?_
   simp only [foldStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
-    Core.Rel.id, Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap]
+    Core.Rel.id, Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldF E).relator.map Y = Core.Rel.sumMap (𝟙 Unit) (rprodMap Y (𝟙 E.El)) :=
     fun _ => rfl
   simp only [hm]
@@ -65,7 +65,7 @@ theorem foldrStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _
   funext X xs w
   refine propext ?_
   simp only [foldrStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
-    Core.Rel.id, Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.rprodMap]
+    Core.Rel.id, Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldrF E).relator.map Y = Core.Rel.sumMap (𝟙 Unit) (rprodMap (𝟙 E.El) Y) :=
     fun _ => rfl
   simp only [hm]
@@ -152,7 +152,7 @@ theorem Tm.closedNil_den (E : Obj) (ρ : Val) :
     (Tm.closedNil E).den ρ = nilDen (A := .one) (B := E) := by
   funext u xs
   apply propext
-  simp only [Tm.nil, Tm.den, Prim.den_nilRow, nilDen, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
+  simp only [Tm.nil, Tm.den, Prim.den_nilRow, nilDen, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨_, _, h⟩
     exact h

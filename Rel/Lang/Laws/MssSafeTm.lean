@@ -27,7 +27,7 @@ theorem Tm.safeG_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (xs xs' : B.arr.El)
         (Tm.id.diff ((Tm.prim domRow : Tm B.arr B.arr).arg Sum))))).den ρ xs xs' ↔
       xs = xs' ∧ SumGood (Sum.den ρ) xs := by
   simp only [Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_suffix, Prim.den_prefix, Core.Rel.diff, Core.Rel.comp,
-    Core.Rel.inter, Core.Rel.id, Core.Rel.recip, splitDen_iff, Bool.false_eq_true, if_false, if_true]
+    Core.Rel.inter, Core.Rel.id, Core.Rel.recip, Function.flip_def, splitDen_iff, Bool.false_eq_true, if_false, if_true]
   constructor
   · rintro ⟨rfl, h⟩
     refine ⟨rfl, fun b hb => ?_⟩

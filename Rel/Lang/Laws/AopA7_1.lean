@@ -26,7 +26,7 @@ theorem Tm.singletonMapCompLb_den {A : Obj} {R : Tm A A} (ρ : Val) :
   refine Core.Rel.ext fun a c => ?_
   have ht : ∀ s : (Obj.set A).El,
       (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim unelemsRow)).den ρ a s ↔ s.1 = [a] := fun s => by
-    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, Core.Rel.comp, Core.Rel.recip, elemsDen, graph,
+    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, Core.Rel.comp, Core.Rel.recip, Function.flip_def, elemsDen, graph,
       exists_eq_left]
     exact eq_comm
   rw [Tm.den_comp_eq]
@@ -100,7 +100,7 @@ theorem Tm.estPairTest_den {B : Obj} (Q : Tm B B) (ρ : Val) :
   refine Core.Rel.ext fun xs c => ?_
   rw [Tm.est_den]
   refine (estDen_iff _ xs c).trans ?_
-  simp only [Tm.pairTest_den, Core.Rel.inter, Core.Rel.ldiv_apply, Core.Rel.recip, Core.Rel.union, Core.Rel.id]
+  simp only [Tm.pairTest_den, Core.Rel.inter, Core.Rel.ldiv_apply, Core.Rel.recip, Function.flip_def, Core.Rel.union, Core.Rel.id]
   refine and_congr_right fun _ => ?_
   refine ⟨fun h a ha => ?_, fun h ⟨a, ha, hne, hq⟩ => ?_⟩
   · by_cases hq : Q.den ρ c a

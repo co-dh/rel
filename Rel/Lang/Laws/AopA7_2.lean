@@ -87,7 +87,7 @@ theorem Tm.greedy_den {e : Tm .one V} {S : Tm (.prod E V) V} {Q : Tm V V} (ρ : 
       funext fun v => propext ⟨fun ⟨_, rfl, b', h, _⟩ => (show b' = b from rfl) ▸ h,
         fun h => ⟨v, rfl, b, h, h⟩⟩
     generalize (lamDen (e.den ρ) ≫ estDen TQ) = M at hE ⊢
-    simp only [Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.id, Core.Rel.recip]
+    simp only [Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.id, Core.Rel.recip, Function.flip_def]
     rintro ⟨a, rfl, b, hb, -⟩
     rw [hZe b]
     exact hE b a hb
@@ -153,11 +153,11 @@ theorem Tm.distributesOfPres_den {B : Obj} {f : Tm (.arr B) B} {Q : Tm B B} (ρ 
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.fmap_den] at hpres
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.den_lam_eq, Tm.den_comp_eq, Tm.fmap_den, Tm.fmap_den, Tm.est_den, Tm.mem_den]
   rw [Tm.den_lam_eq, Tm.den_comp_eq, Tm.fmap_den, Tm.mem_den] at hFe
-  simp only [Tm.den, Core.Rel.le_iff, Core.Rel.comp_apply, Core.Rel.recip, Core.Rel.id] at hsim
+  simp only [Tm.den, Core.Rel.le_iff, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id] at hsim
   generalize (Tm.dom (.meet .outr (.comp .outl Q))).den ρ = TQ at hq ⊢
   refine distributesOfPres_core TQ (f.den ρ) ((Q.den ρ)° ∪ 𝟙 _) (fun b c => ?_) (fun ys c c' h1 h2 => hsim c c' ⟨ys, h1, h2⟩)
     (fun ys ys' c hm hf => ?_) hFe
-  · rw [hq]; simp only [Core.Rel.union_apply, Core.Rel.recip, Core.Rel.id]
+  · rw [hq]; simp only [Core.Rel.union_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id]
   · simp only [Tm.den] at hpres
     exact Core.Rel.le_iff.1 hpres ys' c ⟨ys, hm, hf⟩
 

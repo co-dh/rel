@@ -53,7 +53,7 @@ theorem Prim.den_iff {r : Prim} {x : (c : RowCode) × RowDen c} (e : rowDens.fin
   | some σ =>
     by_cases h : (x.1.ty σ).1 = A ∧ (x.1.ty σ).2 = B
     · simp [h]
-    · simp [h]; exact ⟨fun h' => False.elim h', fun ⟨h', _⟩ => h'.elim⟩
+    · simp [h]
 
 /-- `Prim.objs` of a row with a converse, computed: the variables its constant's type names, as `Prim.den_conv` reads them. -/
 local macro "objs_simp" : tactic => `(tactic| simp [Prim.objs, Option.orElse, Prim.vars, OExp.vars, OExp.unify, List.eraseDups,
@@ -377,7 +377,7 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
             ((𝟙 _ ∩ (graph Prod.snd ∩ graph Prod.fst ≫ S.den ρ) ≫ (graph Prod.snd ∩ graph Prod.fst ≫ S.den ρ)°) ≫
               graph Prod.fst) = _
           rw [hr]; funext q a; apply propext
-          simp only [Core.Rel.comp, Core.Rel.inter, Core.Rel.recip, Core.Rel.id, graph, rpair, Prod.exists,
+          simp only [Core.Rel.comp, Relation.Comp, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.id, graph, rpair, Prod.exists,
             Prod.mk.injEq]
           constructor
           · rintro ⟨a1, c1, ⟨⟨b, rfl, h1⟩, rfl⟩, a2, c2, ⟨⟨rfl, rfl⟩, w, ⟨rfl, x, rfl, h2⟩, -⟩, rfl⟩
@@ -397,7 +397,7 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
               ((𝟙 _ ∩ (graph Prod.snd ∩ graph Prod.fst ≫ R.den ρ) ≫ (graph Prod.snd ∩ graph Prod.fst ≫ R.den ρ)°) ≫
                 (rpair (graph Prod.snd) (graph Prod.fst) ≫ graph Prod.snd))) = _
           rw [hs]; funext q a; apply propext
-          simp only [Core.Rel.comp, Core.Rel.inter, Core.Rel.recip, Core.Rel.id, graph, rpair, Prod.exists,
+          simp only [Core.Rel.comp, Relation.Comp, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.id, graph, rpair, Prod.exists,
             Prod.mk.injEq]
           constructor
           · rintro ⟨b1, a1, ⟨rfl, c, rfl, h2⟩, a2, b2, ⟨rfl, rfl⟩, a3, b3, ⟨⟨rfl, rfl⟩, w, ⟨rfl, x, rfl, h1⟩, -⟩,
@@ -821,7 +821,7 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
             ((𝟙 _ ∩ (graph Prod.snd ∩ graph Prod.fst ≫ S'.den ρ) ≫ (graph Prod.snd ∩ graph Prod.fst ≫ S'.den ρ)°) ≫
               graph Prod.fst) = _
           rw [hr' r' hr]; funext q a; apply propext
-          simp only [Core.Rel.comp, Core.Rel.inter, Core.Rel.recip, Core.Rel.id, graph, rpair, Prod.exists,
+          simp only [Core.Rel.comp, Relation.Comp, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.id, graph, rpair, Prod.exists,
             Prod.mk.injEq]
           constructor
           · rintro ⟨a1, c1, ⟨⟨b, rfl, h1⟩, rfl⟩, a2, c2, ⟨⟨rfl, rfl⟩, w, ⟨rfl, x, rfl, h2⟩, -⟩, rfl⟩
@@ -846,7 +846,7 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
               ((𝟙 _ ∩ (graph Prod.snd ∩ graph Prod.fst ≫ R'.den ρ) ≫ (graph Prod.snd ∩ graph Prod.fst ≫ R'.den ρ)°) ≫
                 (rpair (graph Prod.snd) (graph Prod.fst) ≫ graph Prod.snd))) = _
           rw [hs s' hs']; funext q a; apply propext
-          simp only [Core.Rel.comp, Core.Rel.inter, Core.Rel.recip, Core.Rel.id, graph, rpair, Prod.exists,
+          simp only [Core.Rel.comp, Relation.Comp, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.id, graph, rpair, Prod.exists,
             Prod.mk.injEq]
           constructor
           · rintro ⟨b1, a1, ⟨rfl, c, rfl, h2⟩, a2, b2, ⟨rfl, rfl⟩, a3, b3, ⟨⟨rfl, rfl⟩, w, ⟨rfl, x, rfl, h1⟩, -⟩,

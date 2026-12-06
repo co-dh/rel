@@ -38,7 +38,7 @@ theorem sumMap_inter_junc_recip {α α' β β' δ : Type} (R : _root_.Rel α β)
       Core.Rel.junc ((R ∩ P ≫ U°) ≫ Core.Rel.inl) ((S ∩ Q ≫ V°) ≫ Core.Rel.inr) :=
   Core.Rel.ext fun x y => by
     cases x <;> cases y <;>
-      simp [junc_inl, junc_inr, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+      simp [junc_inl, junc_inr, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
 
 end core
 
@@ -66,7 +66,7 @@ theorem Tm.juncConv_den {A B C : Obj} {U : Tm A C} {V : Tm B C} (ρ : Val) :
     (Tm.juncConv U V).den ρ = ((Tm.junc U V).den ρ)° :=
   Core.Rel.ext fun d x => by
     change ((U.den ρ)° ≫ Core.Rel.inl ∪ (V.den ρ)° ≫ Core.Rel.inr) d x ↔ Core.Rel.junc (U.den ρ) (V.den ρ) x d
-    cases x <;> simp [junc_inl, junc_inr, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr,
+    cases x <;> simp [junc_inl, junc_inr, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph]
 
 theorem Tm.junc_recip_junc_den {A B D E : Obj} {U : Tm A D} {V : Tm B D} {R : Tm A E} {S : Tm B E} (ρ : Val) :

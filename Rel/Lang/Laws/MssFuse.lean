@@ -102,7 +102,7 @@ theorem Tm.topSeed_rel {A B : Obj} (ρ : Val) (e : Tm .one B) :
 /-- The values of `ran e` are those of `e`. -/
 theorem Tm.ran_seed_iff {B : Obj} (ρ : Val) (e : Tm .one B) (u : B.El) :
     (∃ a, (Tm.ran e).den ρ a u) ↔ ∃ t, e.den ρ t u := by
-  simp only [Tm.ran_den, Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip]
+  simp only [Tm.ran_den, Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def]
   constructor
   · rintro ⟨a, rfl, b, -, h⟩
     exact ⟨b, h⟩

@@ -27,7 +27,7 @@ theorem Tm.oplusCall_den {A B C D : Obj} {k l : Nat} (hkl : l ≠ k) {cv : Optio
   have h3 : (Val.args [k, l] [⟨_, _, R.den ρ⟩, ⟨_, _, S⟩]) l C D = S := by
     rw [Val.args, Val.bind_ne hkl]
     exact Val.bind_apply _ _ _ rfl rfl
-  simp only [Tm.den, Tm.argDen, h2, h3, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl,
+  simp only [Tm.den, Tm.argDen, h2, h3, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl,
     Core.Rel.inr, Core.Rel.graph]
   constructor
   · rintro (⟨a, rfl, b, h, rfl⟩ | ⟨a, rfl, b, h, rfl⟩)

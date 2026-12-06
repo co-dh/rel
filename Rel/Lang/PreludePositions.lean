@@ -38,7 +38,7 @@ theorem Tm.positionsBody_den (ρ : Val) {B : Obj} (s : Tm (.arr B) (.arr B)) (L 
     (Tm.positionsBody s L).den ρ xs w ↔
       (∀ pre, s.den ρ xs pre → ∃ n, L.den ρ pre n) ∧ lamDen (s.den ρ ≫ L.den ρ) xs w := by
   simp only [Tm.positionsBody, Tm.den, Tm.dom_den, Core.Rel.diff, Core.Rel.comp, Core.Rel.inter, Core.Rel.id,
-    Core.Rel.recip]
+    Core.Rel.recip, Function.flip_def]
   constructor
   · rintro ⟨b, ⟨rfl, hn⟩, hl⟩
     refine ⟨fun pre hs => Classical.byContradiction fun hc => hn ⟨rfl, pre, ⟨pre, hs, rfl, ?_⟩, pre, hs, rfl, ?_⟩, hl⟩
@@ -52,7 +52,7 @@ theorem Tm.positionsBody_den (ρ : Val) {B : Obj} (s : Tm (.arr B) (.arr B)) (L 
 theorem Tm.positionsS_den (ρ : Val) {B : Obj} (p : Tm B B) (xs pre : List B.El) :
     (Tm.positionsS p).den ρ xs pre ↔ ∃ k, ∃ h : k < xs.length, pre = xs.take k ∧ ∃ c, p.den ρ xs[k] c := by
   simp only [Tm.positionsS, Tm.den, Tm.dom_den, Prim.den_uncat, Core.Rel.comp, Core.Rel.graph, Core.Rel.inter,
-    Core.Rel.id, Core.Rel.recip, Tm.at0_den]
+    Core.Rel.id, Core.Rel.recip, Function.flip_def, Tm.at0_den]
   constructor
   · rintro ⟨b, hxs, b₁, ⟨rfl, d, ⟨_, rfl, y, ⟨h, rfl⟩, hy⟩, -⟩, rfl⟩
     obtain ⟨a, c⟩ := b

@@ -93,9 +93,9 @@ theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El)
             fun (p : B.El × List B.El) (ys : List B.El) => ys = p.fst :: p.snd)) q w ↔ w = q.foldl g [] :=
     fun q w => foldDen_foldl (E := .sum B (.arr B)) (V := .arr B) (f := g) (fun a e w => by
       rcases e with x | y
-      · simp [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Core.Rel.recip, Core.Rel.id, g]
+      · simp [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Core.Rel.recip, Function.flip_def, Core.Rel.id, g]
         exact ⟨fun ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, h⟩ => h, fun h => ⟨a, x, ⟨rfl, rfl⟩, x, a, ⟨rfl, rfl⟩, h⟩⟩
-      · simp [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Core.Rel.recip, Core.Rel.id, g]
+      · simp [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Core.Rel.recip, Function.flip_def, Core.Rel.id, g]
         exact eq_comm) q [] w
   have hg : ∀ (l a : List B.El), (l.map (Sum.inl : B.El → B.El ⊕ List B.El)).foldl g a = l.reverse ++ a := by
     intro l; induction l with
@@ -143,7 +143,7 @@ theorem Tm.catDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     have hn : Prim.den nilRow (Obj.inst ph σ Obj.one) (Obj.inst ph σ (Obj.atom .general).arr) [] = nilDen :=
       Prim.den_nilRow (B := Obj.inst ph σ (Obj.atom .general))
     rw [show rowOf "ran" = ranRow from rfl, Prim.den_ranRow, show rowOf "nil" = nilRow from rfl, hn]
-    simp [Core.Rel.comp, Core.Rel.inter, Core.Rel.recip, Core.Rel.id, nilDen]
+    simp [Core.Rel.comp, Core.Rel.inter, Core.Rel.recip, Function.flip_def, Core.Rel.id, nilDen]
     constructor
     · rintro ⟨b, h⟩; exact ⟨[], h⟩
     · rintro ⟨a, h⟩; exact ⟨(), h⟩

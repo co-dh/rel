@@ -57,7 +57,7 @@ theorem Tm.cons_mono_r_den {L G V : Obj} {K : Tm (.prod V L) L} {l : Tm L G} {O 
   have sl := fun_of_simple hs
   refine Core.Rel.le_iff.2 fun sx w h => ?_
   obtain ⟨s, x⟩ := sx
-  simp [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Prod.exists] at h ha hb hb' ⊢
+  simp [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def, Prod.exists] at h ha hb hb' ⊢
   obtain ⟨a, y, ⟨rfl, n0, ⟨m, hm, hO⟩, hy⟩, hK⟩ := h
   obtain ⟨m', hu1⟩ := eu m
   obtain ⟨v, hlw⟩ := el w
@@ -81,7 +81,7 @@ theorem Tm.van718_den {B : Obj} {T X : Tm (.arr (.arr B)) (.arr (.arr B))}
         (Tm.headConvBody (B := .arr B))) X)).den ρ := by
   refine Core.Rel.le_iff.2 fun p r h => ?_
   obtain ⟨a, x⟩ := p
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Core.Rel.union, Prim.den_tau, Prim.den_cons, Prod.exists] at h ⊢
+  simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.union, Prim.den_tau, Prim.den_cons, Prod.exists] at h ⊢
   obtain ⟨a1, y, ⟨⟨a2, h1, h2⟩, x2, h3, hT⟩, a3, b1, ⟨⟨a4, h4, h5⟩, x3, h6, h7⟩, h8⟩ := h
   obtain rfl := h1.symm
   obtain rfl := h2

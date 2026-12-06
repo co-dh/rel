@@ -36,7 +36,7 @@ theorem Tm.cutBody_den (ρ : Val) {B : Obj} (L : Tm (.arr B) .long) (N M : Tm .o
       (((∃ w, L.den ρ a w ∧ N.den ρ () w) ∧ s₁.den ρ (a, b) ys) ∨
        ((∃ w, L.den ρ b w ∧ M.den ρ () w) ∧ s₂.den ρ (a, b) ys)) := by
   simp only [Tm.cutBody, Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_uncat, Core.Rel.comp, Core.Rel.union,
-    Core.Rel.inter, Core.Rel.id, Core.Rel.recip]
+    Core.Rel.inter, Core.Rel.id, Core.Rel.recip, Function.flip_def]
   simp only [Core.Rel.graph, Prod.exists, Prod.mk.injEq, exists_eq_left]
   constructor <;> grind
 

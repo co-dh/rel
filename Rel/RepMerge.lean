@@ -612,7 +612,7 @@ theorem Tab.mergeDiff_holds {k v : Obj} {X T V U : Tab k v} (hX : X.WF) (hT : T.
     · rw [ht j', if_neg hj']
       by_cases hj : j < d.toNat
       · exact htn j hj
-      · rw [ht, if_neg hj]; exact Nat.le_refl _
+      · rw [ht, if_neg hj]
   -- 5. `cnt[g]` counts the `j` with `t j = g`; `c[i] = cntLe`; `posX[i] = i + cntLe`, `posD[j] = j + t j`
   have hNones := kscatter_plain hones rfl
   have hones' := colConst_raw hones

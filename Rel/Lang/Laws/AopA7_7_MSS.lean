@@ -53,7 +53,7 @@ theorem Tm.mssStep_den {D B : Obj} {e : Tm .one B} {S : Tm (.prod D B) B} {R : T
   · obtain rfl : u = () := rfl
     have hJ : ∀ b, (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv S) : Tm (.sum .one (.prod D B)) B).den ρ
         (Sum.inl ()) b ↔ e.den ρ () b := fun b => by
-      simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+      simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
       first | exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨(), h⟩⟩ | exact ⟨fun h => ⟨(), h⟩, fun ⟨_, h⟩ => h⟩
     have hl : ∀ ys, lamDen ((Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv S) : Tm (.sum .one (.prod D B)) B).den ρ)
         (Sum.inl ()) ys ↔ lamDen (e.den ρ) () ys := fun ys => by
@@ -62,17 +62,17 @@ theorem Tm.mssStep_den {D B : Obj} {e : Tm .one B} {S : Tm (.prod D B) B} {R : T
         e.den ρ () b := Iff.of_eq (congrFun (congrFun hE ()) b)
     refine Iff.trans (b := ∃ ys, lamDen (e.den ρ) () ys ∧ (Tm.est (.dom (.meet .outr (.comp .outl R))) : Tm B.arr B).den ρ ys b)
       (exists_congr fun ys => and_congr_left' (hl ys)) (hE'.trans ?_)
-    simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+    simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
     first | exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨(), h⟩⟩ | exact ⟨fun h => ⟨(), h⟩, fun ⟨_, h⟩ => h⟩
   · have hJ : ∀ b, (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv S) : Tm (.sum .one (.prod D B)) B).den ρ
         (Sum.inr p) b ↔ S.den ρ p b := fun b => by
-      simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+      simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
     have hr : ∀ ys, lamDen ((Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv S) : Tm (.sum .one (.prod D B)) B).den ρ)
         (Sum.inr p) ys ↔ lamDen (S.den ρ) p ys := fun ys => by
       rw [lamDen_iff, lamDen_iff]; simp only [hJ]
     refine Iff.trans (b := ∃ ys, lamDen (S.den ρ) p ys ∧ (Tm.est (.dom (.meet .outr (.comp .outl R))) : Tm B.arr B).den ρ ys b)
       (exists_congr fun ys => and_congr_left' (hr ys)) ?_
-    simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+    simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
 
 /-- `prefAlg_comp_sum` for any `X` entire with `nil X = e` and `cons X = ⟨π₁,π₂X⟩P` (`sum`'s equations): the algebra
     `[nil, ⊤nil ∪ cons]` of `prefix` composed with `X` is `F(X)[e, ⊤e ∪ P]`. The `⊤` arm is the seed arm because `X` is entire. -/
@@ -113,7 +113,7 @@ theorem Tm.prefAlgCompSum_den {B L V : Obj} {N : Tm .one L} {C : Tm (.prod B L) 
   refine Core.Rel.ext fun a v => ?_
   rcases a with u | p
   · obtain rfl : u = () := rfl
-    simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.top]
+    simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.top]
     constructor
     · rintro ⟨l, ⟨t, ht⟩, hx⟩
       obtain rfl : t = () := rfl
@@ -122,7 +122,7 @@ theorem Tm.prefAlgCompSum_den {B L V : Obj} {N : Tm .one L} {C : Tm (.prod B L) 
       obtain rfl : t = () := rfl
       obtain ⟨l, h1, h2⟩ := (hNX v).2 he
       exact ⟨l, ⟨(), h1⟩, h2⟩
-  · simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.top,
+  · simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.top,
       Core.Rel.rpair]
     constructor
     · rintro ⟨l, (⟨E, t, ht⟩ | hc), hx⟩

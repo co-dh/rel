@@ -32,7 +32,7 @@ theorem permDen_iff {B : Obj} (xs ys : List B.El) : permDen xs ys ↔ xs.Perm ys
     rw [List.concat_eq_append] at *
     refine (foldDen_snoc _ _ _ _ _).trans ?_
     simp only [Core.Rel.comp_apply, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id,
-      Core.Rel.comp, Core.Rel.recip]
+      Core.Rel.comp, Core.Rel.recip, Function.flip_def]
     constructor
     · rintro ⟨u, hu, ⟨⟨l, r⟩, x'⟩, ⟨hu', hx⟩, b1, ⟨⟨b2, ⟨⟨b3, rfl, h3⟩, h4⟩, h5⟩, ⟨b4, rfl, h6⟩⟩, h7⟩
       have hy : ys = l ++ x :: r := by simp_all
@@ -60,7 +60,7 @@ abbrev Tm.permStep (B : Obj) : Tm (.prod (.arr B) B) (.arr B) :=
 theorem Tm.permFold_den {B : Obj} (ρ : Val) :
     foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ) = permDen := by
   have hseed (v : List B.El) : (∃ a, (Tm.ran (Tm.closedNil B)).den ρ a v) ↔ v = [] := by
-    simp [Tm.ran_den, Tm.closedNil_den, Core.Rel.id, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
+    simp [Tm.ran_den, Tm.closedNil_den, Core.Rel.id, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   apply Core.Rel.ext
   intro xs ys
   unfold permDen

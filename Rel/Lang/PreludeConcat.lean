@@ -60,7 +60,7 @@ theorem Tm.concatDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   change (∃ a, Prim.den ranRow _ _ [⟨Obj.one, .arr ((Obj.atom .general).inst ph σ), Tm.den ρ (Tm.uni (Gen.oneV false 1).fst) ≫
     Prim.den nilRow Obj.one (.arr ((Obj.atom .general).inst ph σ)) []⟩] a _) ↔ _
   rw [Prim.den_ranRow, Prim.den_nilRow]
-  simp only [Tm.den, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Core.Rel.id, nilDen]
+  simp only [Tm.den, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, nilDen]
   simp
   exact fun _ => ⟨⟨0, by simp⟩, trivial⟩
 

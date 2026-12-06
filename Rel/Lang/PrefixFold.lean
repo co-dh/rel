@@ -65,7 +65,7 @@ theorem Tm.prefixFold_seed (ρ : Val) {B : Obj} (v : B.arr.El) :
     (∃ a, (Tm.prefixSeed B).den ρ a v) ↔ v = [] := by
   simp only [Tm.prefixSeed, Tm.den, Tm.argDen, Tm.nil]
   erw [Prim.den_ranRow, Prim.den_nilRow]
-  simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, nilDen]
+  simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, nilDen]
   have i : Fin (USize.ofNat 1).toNat := ⟨0, by simp [USize.toNat_ofNat]⟩
   constructor
   · rintro ⟨_, rfl, -, -, _, -, rfl⟩
@@ -94,7 +94,7 @@ theorem Tm.prefixEq_den {B : Obj} (ρ : Val) :
         (Tm.join (Tm.nil : Tm (.prod B B.arr) B.arr) (Tm.prim (rowOf "cons"))))) := by
   funext xs ys; apply propext
   simp only [↓Tm.closedNil_den, Tm.nil, Tm.den, Prim.den_nilRow, Prim.den_cons, Prim.den_uncat, Prim.den_uncons, nilDen,
-    Core.Rel.union, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Core.Rel.graph, Core.Rel.id]
+    Core.Rel.union, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
   constructor
   · rintro ⟨⟨a, t⟩, h1, h2⟩
     simp only at h1 h2; subst h2

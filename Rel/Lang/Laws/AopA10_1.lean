@@ -111,7 +111,7 @@ theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B}
         (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ⊑
       (Tm.join R.conv Tm.id).den ρ := by
   simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.join_id_den] at hfix hp htr hQ ⊢
-  simp only [Tm.den, Core.Rel.le_iff, Core.Rel.comp_apply, Core.Rel.recip, Core.Rel.id] at hs
+  simp only [Tm.den, Core.Rel.le_iff, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id] at hs
   change _ ⊑ (fun b' y => R.den ρ y b' ∨ b' = y)
   refine greedyDpUpper_core (T.den ρ) (h.den ρ) (H.den ρ) (Q.den ρ) (R.den ρ) _ _
     (fun xs c hc => (estP_iff Q ρ xs c).1 hc) (fun xs c hc => (estP_iff R ρ xs c).1 hc) ?_
@@ -283,11 +283,11 @@ theorem Tm.greedyDisjointRanges_den {A B C D : Obj} {V₁ : Tm A C} {V₂ : Tm B
     ?_ ?_ ?_ (fun S t => estP_iff _ ρ S t) (fun S t => estP_iff Q₁ ρ S t) (fun S t => estP_iff Q₂ ρ S t)
     (fun a w => Tm.ran_den' ρ V₁ a w) (fun a w => Tm.ran_den' ρ V₂ a w) hd'
   · intro a t
-    simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+    simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
   · intro t z
-    simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+    simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
   · intro s t
-    simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+    simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
     constructor
     · rintro (⟨x, hs, y, hq, ht⟩ | ⟨x, hs, y, hq, ht⟩)
       · exact .inl ⟨x, y, hs, ht, hq⟩

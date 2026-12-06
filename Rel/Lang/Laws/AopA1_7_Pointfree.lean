@@ -53,7 +53,7 @@ abbrev Tm.cfilterBody (E C : Obj) (k d : Nat) : Tm (.arr E) (.arr E) :=
 theorem Tm.cfilterStep_iff {E C : Obj} (ρ : Val) (k d : Nat) (x : E.El) (u w : List E.El) :
     (Tm.cfilterStep E C k d).den ρ (x, u) w ↔ ((∃ c, ρ k E C x c) ∧ w = x :: u) ∨ ((∃ c, ρ d E C x c) ∧ w = u) := by
   simp only [Tm.den, Tm.dom_den, Prim.den_cons, Core.Rel.union_apply, Core.Rel.comp_apply,
-    Core.Rel.inter_apply, Core.Rel.id, Core.Rel.recip, Core.Rel.graph, Prod.exists, Prod.mk.injEq]
+    Core.Rel.inter_apply, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Prod.exists, Prod.mk.injEq]
   constructor
   · rintro (⟨a, b, ⟨⟨rfl, rfl⟩, c, ⟨_, rfl, h⟩, -⟩, rfl⟩ | ⟨a, b, ⟨⟨rfl, rfl⟩, c, ⟨_, rfl, h⟩, -⟩, rfl⟩)
     · exact Or.inl ⟨⟨c, h⟩, rfl⟩
@@ -70,7 +70,7 @@ theorem Tm.cfilterBody_iff {E C : Obj} (ρ : Val) (k d : Nat) :
     show foldrDen (E := E) (V := .arr E) _ _ [] ys ↔ _
     rw [foldrDen_empty]
     simp [cfiltL, Tm.ran_den, Tm.closedNil_den, nilDen, Core.Rel.inter_apply, Core.Rel.id, Core.Rel.comp_apply,
-      Core.Rel.recip, Core.Rel.graph]
+      Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   | x :: xs, ys => by
     show foldrDen (E := E) (V := .arr E) _ _ (x :: xs) ys ↔ _
     rw [foldrDen_cons]
@@ -170,7 +170,7 @@ abbrev Tm.condT {E B C : Obj} (K D : Tm E C) (R S : Tm E B) : Tm E B :=
 theorem Tm.condT_iff {E B C : Obj} (ρ : Val) (K D : Tm E C) (R S : Tm E B) (x : E.El) (y : B.El) :
     (Tm.condT K D R S).den ρ x y ↔ ((∃ c, K.den ρ x c) ∧ R.den ρ x y) ∨ ((∃ c, D.den ρ x c) ∧ S.den ρ x y) := by
   simp only [Tm.den, Tm.dom_den, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.inter_apply, Core.Rel.id,
-    Core.Rel.recip]
+    Core.Rel.recip, Function.flip_def]
   constructor
   · rintro (⟨w, ⟨rfl, c, h, -⟩, h2⟩ | ⟨w, ⟨rfl, c, h, -⟩, h2⟩)
     · exact Or.inl ⟨⟨c, h⟩, h2⟩

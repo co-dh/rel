@@ -40,14 +40,14 @@ theorem PF.map_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val)
   | X => exact Iff.rfl
   | prod F G _ ihF ihG =>
     obtain ⟨a, b⟩ := x; obtain ⟨c, d⟩ := y
-    simp only [PF.map, PF.tmAlg, Tm.den, PF.toEl, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, exists_eq_left]
+    simp only [PF.map, PF.tmAlg, Tm.den, PF.toEl, Core.Rel.rpair, Core.Rel.comp, Relation.Comp, Core.Rel.graph, exists_eq_left]
     exact and_congr (ihF a c) (ihG b d)
   | sum F G _ ihF ihG =>
     rw [PF.map]
     generalize PF.map PF.tmAlg F (fun _ => R) = FM at ihF ⊢
     generalize PF.map PF.tmAlg G (fun _ => R) = GM at ihG ⊢
     rcases x with a | b <;> rcases y with c | d <;>
-    simp only [PF.tmAlg, Tm.den, PF.toEl, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr,
+    simp only [PF.tmAlg, Tm.den, PF.toEl, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph, Sum.inl.injEq, Sum.inr.injEq, reduceCtorEq, exists_eq_left', exists_eq_right', false_and, and_false, or_false, false_or,
       exists_false]
     · exact (ihF a c).trans (Core.Rel.sumMap_inl_inl (R := F.mapDen (R.den ρ)) (S := G.mapDen (R.den ρ))).symm

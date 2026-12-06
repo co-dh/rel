@@ -79,7 +79,7 @@ theorem Tm.sortRec_den {B : Obj} {S : Tm (.arr B) (.prod (.arr B) B)} {e : Tm .o
   induction xs using snocInd generalizing w with
   | nil =>
     simp only [↓pairComp_den, Tm.nil, Prim.den_nilRow, Tm.den, Prim.den_snoc, nilDen, Core.Rel.union, Core.Rel.comp,
-      Core.Rel.rprodMap, Core.Rel.recip, Core.Rel.graph, Core.Rel.id, exists_eq_left, exists_eq_left']
+      Core.Rel.rprodMap, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, exists_eq_left, exists_eq_left']
     rw [foldDen_empty]
     constructor
     · rintro ⟨a, ha⟩
@@ -90,7 +90,7 @@ theorem Tm.sortRec_den {B : Obj} {S : Tm (.arr B) (.prod (.arr B) B)} {e : Tm .o
       · exact absurd h (by simp)
   | snoc L x ih =>
     simp only [↓pairComp_den, Tm.nil, Prim.den_nilRow, Tm.den, Prim.den_snoc, nilDen, Core.Rel.union, Core.Rel.comp,
-      Core.Rel.rprodMap, Core.Rel.recip, Core.Rel.graph, Core.Rel.id, exists_eq_left, exists_eq_left']
+      Core.Rel.rprodMap, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, exists_eq_left, exists_eq_left']
     rw [foldDen_snoc]
     constructor
     · rintro ⟨u, hu, hS⟩
@@ -224,7 +224,7 @@ theorem Tm.orderedCata_den {A : Obj} (ρ : Val) :
           ((Tm.var 0 : Tm A A).conv.rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id)))).comp
         (Tm.prim (rowOf "snoc")))) := by
   have hseed (v : List A.El) : (∃ a, (Tm.ran (Tm.closedNil A)).den ρ a v) ↔ v = [] := by
-    simp [Tm.ran_den, Tm.closedNil_den, Core.Rel.id, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
+    simp [Tm.ran_den, Tm.closedNil_den, Core.Rel.id, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   have h1 : ∀ p q, (Tm.corDef
       ((Tm.var 0 : Tm A A).conv.rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id)).den ρ p q ↔ p = q ∧ ∀ c ∈ p.2, ρ 0 A A c p.1 :=
     fun p q => (Tm.corCall_den ρ _ p q).trans (and_congr Iff.rfl (rdivDen_mem_iff _ _ _))

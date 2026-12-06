@@ -29,7 +29,7 @@ theorem Tm.allDef_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (hP : ∀
   have h : (Tm.allDef f P).den ρ b b' ↔ (Tm.ran f).den ρ b b' ∧ ¬(Tm.ran (.comp (.diff (.dom f) P) f)).den ρ b b' :=
     Iff.rfl
   rw [h, Tm.allDef_fail_den, Tm.ran_den']
-  simp only [every, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Core.Rel.ldiv_apply, Core.Rel.id]
+  simp only [every, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.ldiv_apply, Core.Rel.id]
   constructor
   · rintro ⟨⟨rfl, a, ha⟩, hn⟩
     refine ⟨⟨rfl, a, ha, ha⟩, rfl, fun x hx => ⟨x, ?_, hx⟩⟩

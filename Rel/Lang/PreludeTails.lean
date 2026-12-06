@@ -95,7 +95,7 @@ theorem Tm.tailsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   · intro v
     simp only [Tm.den, Tm.argDen, cast_eq]
     erw [Prim.den_ranRow, Prim.den_nilRow, Prim.den_tau]
-    simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, nilDen]
+    simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, nilDen]
     have i : Fin (USize.ofNat 1).toNat := ⟨0, by simp [USize.toNat_ofNat]⟩
     constructor
     · rintro ⟨_, rfl, -, -, _, -, _, rfl, rfl⟩; rfl
@@ -107,7 +107,7 @@ theorem Tm.tailsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
         (zeroCol .i64, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64)).den ρ := by
       funext x y; apply propext
       refine (Tm.relV_den ρ (zeroCol .i64, true) (zeroCol .i64, true) x y).trans ?_
-      simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
+      simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
       exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩, fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩⟩
     rw [hu]
     exact (Tm.at0_den ρ (a :: as) w).trans (by simp)

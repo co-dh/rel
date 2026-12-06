@@ -193,7 +193,7 @@ theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.ar
     rw [Tm.headAt_den]; cases xs <;> simp [eq_comm]
   obtain ⟨⟨xs, zs⟩, acc⟩ := s
   simp only [Core.Rel.comp, Core.Rel.union, Core.Rel.diff, Core.Rel.inter, Core.Rel.id, Core.Rel.graph,
-    Core.Rel.rpair, Core.Rel.recip, Prim.den_snoc, hd, Tm.cutLit_dropOne, Tm.dom_den, Tm.den,
+    Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Prim.den_snoc, hd, Tm.cutLit_dropOne, Tm.dom_den, Tm.den,
     Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self]
   rcases xs with _ | ⟨a, xs⟩ <;> rcases zs with _ | ⟨b, zs⟩ <;>
     simp only [mstep, exists_eq_left, exists_eq_left', exists_and_left,

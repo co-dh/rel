@@ -20,7 +20,7 @@ theorem Tm.snocBi_comp_den {O A B C E F : Obj} {V : Tm A B} {W : Tm B C} {U : Tm
       (Tm.snocBi (O := O) (Tm.comp V W) U).den ρ := by
   refine Core.Rel.ext fun x y => ?_
   cases x <;> cases y <;>
-    simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+    simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.id, Core.Rel.rpair]
   · exact eq_comm
   · constructor
@@ -35,7 +35,7 @@ theorem Tm.snocBi_comp_left_den {O A B C E F : Obj} {D : Tm A B} {R : Tm B C} {U
       (Tm.snocBi (O := O) (Tm.comp D R) U).den ρ := by
   refine Core.Rel.ext fun x y => ?_
   cases x <;> cases y <;>
-    simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+    simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.id, Core.Rel.rpair]
   · exact eq_comm
   · constructor
