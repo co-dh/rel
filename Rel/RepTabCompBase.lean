@@ -75,7 +75,7 @@ theorem sum_countP_groups (gr : Nat → Nat) (P : Nat → Bool) (l : List Nat) :
       l.countP fun q => decide (gr q < K) && P q
   | 0 => by simp
   | K + 1 => by
-    rw [List.range_succ, List.map_append, sum_append_nat, sum_countP_groups gr P l K,
+    rw [List.range_succ, List.map_append, List.sum_append_nat, sum_countP_groups gr P l K,
       countP_split (fun q => decide (gr q < K + 1) && P q) (fun q => gr q == K) l]
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
     rw [Nat.add_comm]
@@ -377,7 +377,7 @@ theorem sum_mul_le (a b : Nat → Nat) (m : Nat) (hb : ∀ G, b G ≤ m) :
     ∀ k, ((List.range k).map fun G => a G * b G).sum ≤ m * ((List.range k).map a).sum
   | 0 => by simp
   | k + 1 => by
-    rw [List.range_succ, List.map_append, List.map_append, sum_append_nat, sum_append_nat, Nat.mul_add]
+    rw [List.range_succ, List.map_append, List.map_append, List.sum_append_nat, List.sum_append_nat, Nat.mul_add]
     have := sum_mul_le a b m hb k
     have := Nat.mul_le_mul_left (a k) (hb k)
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
@@ -385,7 +385,7 @@ theorem sum_mul_le (a b : Nat → Nat) (m : Nat) (hb : ∀ G, b G ≤ m) :
 
 theorem sum_range_succ' (f : Nat → Nat) (j : Nat) :
     ((List.range (j + 1)).map f).sum = ((List.range j).map f).sum + f j := by
-  rw [List.range_succ, List.map_append, sum_append_nat]; simp
+  rw [List.range_succ, List.map_append, List.sum_append_nat]; simp
 
 theorem sum_range_mono (f : Nat → Nat) {i : Nat} : ∀ {j}, i ≤ j →
     ((List.range i).map f).sum ≤ ((List.range j).map f).sum

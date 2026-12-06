@@ -221,7 +221,7 @@ theorem Tab.cataFnRounds_levels {F : PF Obj true} {n m : USize} {B : Obj} {lo up
       | succ q ihq =>
         intro hq
         have ih' := ihq (by omega)
-        rw [List.range_succ, List.map_append, sum_append_nat]
+        rw [List.range_succ, List.map_append, List.sum_append_nat]
         simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
         by_cases hA : A q = 0
         · omega

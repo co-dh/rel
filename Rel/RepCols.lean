@@ -705,10 +705,6 @@ theorem filterMap_finRange_add {α : Type} {M a b : Nat} (h : M = a + b) (G : Fi
       (List.ofFn fun i : Fin b => i).map (fun j => ⟨a + j.1, by omega⟩) from
       List.ext_getElem (by simp) (fun _ _ _ => by simp [Fin.natAdd]), List.filterMap_map]; rfl
 
-theorem sum_append_nat : ∀ l1 l2 : List Nat, (l1 ++ l2).sum = l1.sum + l2.sum
-  | [], _ => by simp
-  | x :: l, l2 => by simp [sum_append_nat l l2, Nat.add_assoc]
-
 /-- A word below `2^63` read signed is its `Nat`. -/
 theorem toInt64_toInt {x : UInt64} (h : x.toNat < 2 ^ 63) : x.toInt64.toInt = x.toNat := by
   rw [show x.toInt64.toInt = x.toBitVec.toInt from rfl, BitVec.toInt]; simp only [UInt64.toNat_toBitVec]
@@ -741,7 +737,7 @@ theorem colPrefix_add_sum {K : USize} {w P : Enc} (h : colPrefix .add K w = .ok 
     have := hr (G + 1) hG
     rw [if_neg (by omega), Nat.add_sub_cancel, ih (by omega), hw _ hG] at this
     simp only [Op.eval, Except.ok.injEq] at this
-    rw [← this]; simp only [List.range_succ, List.map_append, sum_append_nat, List.map_cons, List.map_nil,
+    rw [← this]; simp only [List.range_succ, List.map_append, List.sum_append_nat, List.map_cons, List.map_nil,
       List.sum_cons, List.sum_nil, Nat.add_zero]; exact (UInt64.ofNat_add _ _).symm
 
 /-- `kscan`'s answer is a `foR` column. -/

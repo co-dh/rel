@@ -1259,7 +1259,7 @@ theorem whereCol_ok {m : USize} {b : Enc} (hm : m.toNat < min (USize.size - 1) (
   have hsum : ∀ a, ((List.range a).map fun G => if f G then 1 else 0).sum = C a := by
     intro a; induction a with
     | zero => rw [hC]; rfl
-    | succ a ih => rw [hstep, ← ih, List.range_succ, List.map_append, sum_append_nat]; simp
+    | succ a ih => rw [hstep, ← ih, List.range_succ, List.map_append, List.sum_append_nat]; simp
   have hs : ∀ i < m.toNat, (raw .i64 m sk.1)[i]?.getD 0 = (C (i + 1)).toUInt64 := fun i hi => by
     rw [colPrefix_add_sum hP (fun G => if f G then 1 else 0)
       (fun G hG => by rw [hbit G hG]; by_cases hfg : f G <;> simp [hfg]) i hi, hsum]
