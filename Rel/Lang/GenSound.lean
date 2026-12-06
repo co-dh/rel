@@ -844,7 +844,8 @@ theorem rowOK_cmpRel (b : Bool) : RowOK (ordSym b) := by
   exact rowOK_args (c := ⟨_, fun σ => (σ₁ σ, σ₁ σ)⟩) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
     rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil,
       show rowArity (ordSym true) = 1 by decide, show rowArity (ordSym false) = 1 by decide] at hn <;> try omega
-    rcases σ with _ | ⟨a, σ⟩ <;> (try dsimp only [List.getD, List.getElem?_cons_zero, Option.getD_some] at hv) <;>
+    rcases σ with _ | ⟨a, σ⟩ <;> dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv <;>
       simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
         Option.some.injEq] at hv
     all_goals
@@ -867,7 +868,6 @@ theorem rowOK_cmpRel (b : Bool) : RowOK (ordSym b) := by
               | exact fun _ _ => (GenK.reps_iff _ _ _).2 fun t h => by
                   dsimp only [List.getD_cons_zero, GenK.cmpRel] at h; exact absurd h (by simp [Rel.Rel.runE]))
       · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-#exit
 
 theorem rowOK_sum : RowOK "sum" := rowOK_of (c := RowCode.sum) rfl rfl fun _ σ _ _ _ _ hv => by
   cases hv
@@ -878,11 +878,12 @@ theorem rowOK_loop : RowOK "loop" := rowOK_args (c := RowCode.loop) rfl rfl fun 
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, _ | ⟨b, σ⟩⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_cons_succ, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.after_wf (fun _ _ h wP => Tab.loop_wf (fun D _ hD wD =>
       (GenK.compT_wf (r' := .ok D) (fun _ hr => by cases hr; exact wD) (hw _ (List.mem_singleton_self _))).runE Known.wf_empty hD) h wP),
@@ -892,20 +893,19 @@ theorem rowOK_loop : RowOK "loop" := rowOK_args (c := RowCode.loop) rfl rfl fun 
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.loop_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_filter : RowOK "filter" := rowOK_args (c := RowCode.filter) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "filter" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, σ⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.elems_wf (fun _ _ _ h wP hX => Tab.filter_wf h wP hX) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
@@ -913,21 +913,20 @@ theorem rowOK_filter : RowOK "filter" := rowOK_args (c := RowCode.filter) rfl rf
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.filter_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_takewhile : RowOK "takewhile" :=
   rowOK_args (c := RowCode.takewhile) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "takewhile" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, σ⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.elems_wf (fun _ _ _ h wP hX => Tab.takewhile_wf h wP hX) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
@@ -935,21 +934,20 @@ theorem rowOK_takewhile : RowOK "takewhile" :=
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.takewhile_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_positions : RowOK "positions" :=
   rowOK_args (c := RowCode.positions) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "positions" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, σ⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.elems_wf (fun _ _ _ h wP hX => (Tab.positions_spec h wP hX).2) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
@@ -957,21 +955,20 @@ theorem rowOK_positions : RowOK "positions" :=
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.positions_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_asc : RowOK "asc" :=
   rowOK_args (c := RowCode.asc) rfl rfl fun _ σ xs _ _ _ hs hn hw hv => by
   have h1 : rowArity "asc" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, σ⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.lift1_wf (fun _ _ => Known.wf_empty) (fun _ _ wP h => Tab.asc_wf h wP) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
@@ -979,21 +976,20 @@ theorem rowOK_asc : RowOK "asc" :=
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.ofRel_sound hss (hw _ (List.mem_singleton_self _)) fun _ _ h wr hr => by subst hr; exact Tab.asc_holds h wr
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_sums : RowOK "sums" :=
   rowOK_args (c := RowCode.sums) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "sums" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, _ | ⟨b, _ | ⟨c, σ⟩⟩⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_cons_succ, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.lift1_wf (fun _ _ => Known.wf_empty) (fun _ _ wP h => Tab.sums_wf h wP) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
@@ -1001,20 +997,19 @@ theorem rowOK_sums : RowOK "sums" :=
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.ofRel_sound hss (hw _ (List.mem_singleton_self _)) fun _ _ h wr hr => by subst hr; exact Tab.sums_den h wr
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_F : RowOK "L" := rowOK_args (c := RowCode.map) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "L" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, _ | ⟨b, σ⟩⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_cons_succ, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.elems_wf (fun _ _ _ h wP hX => Tab.map_wf h wP hX) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
@@ -1022,12 +1017,10 @@ theorem rowOK_F : RowOK "L" := rowOK_args (c := RowCode.map) rfl rfl fun _ σ xs
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact fun K hK => (GenK.reps_iff _ _ _).2 fun t ht x y h1 h2 h3 =>
         ((GenK.reps_iff _ _ _).1 (GenK.map_sound hss (hw _ (List.mem_singleton_self _)) K hK) t ht x y h1 h2 h3).trans
           (mapDen_iff _ x y).symm
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 open Classical in
 /-- `merge(Q)`, `Expand.primE`'s fit of the row (`testAfter`, `Tab.merge`): each `(x, y)` in demand to
 `List.merge x y` under `Q`'s meaning `TQ` as the test, `Q` run on the pairs of heads it is asked about (`est`'s rule). -/
@@ -1044,11 +1037,12 @@ theorem rowOK_merge : RowOK "merge" := rowOK_args (c := RowCode.merge) rfl rfl f
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, σ⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.after_wf (fun _ _ h wP => Tab.merge_wf (GenK.testQ_wf (hw _ (List.mem_singleton_self _))) h wP),
       fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
@@ -1057,10 +1051,8 @@ theorem rowOK_merge : RowOK "merge" := rowOK_args (c := RowCode.merge) rfl rfl f
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.merge_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 open Classical in
 /-- `thinL(Q)`, `Expand.primE`'s fit of the row (`testVals`, `Tab.thinL`): each array in demand to `thinLDen` under
 `Q`'s meaning `TQ` as the test, `Q` run on the pairs it is asked about (`est`'s rule). -/
@@ -1077,11 +1069,12 @@ theorem rowOK_thinL : RowOK "thinL" := rowOK_args (c := RowCode.thinL) rfl rfl f
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, σ⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.testVals_wf (fun _ hq _ _ h hX => Tab.thinL_wf hq h hX) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
@@ -1089,20 +1082,19 @@ theorem rowOK_thinL : RowOK "thinL" := rowOK_args (c := RowCode.thinL) rfl rfl f
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.thinL_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_est : RowOK "est" := rowOK_args (c := RowCode.est) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "est" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, σ⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.testVals_wf (fun _ hq _ _ h hX => Tab.est_wf hq h hX) (hw _ (List.mem_singleton_self _)),
       fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
@@ -1111,20 +1103,19 @@ theorem rowOK_est : RowOK "est" := rowOK_args (c := RowCode.est) rfl rfl fun _ �
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.est_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_front : RowOK "front" := rowOK_args (c := RowCode.front) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "front" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, σ⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.testVals_wf (fun _ hq _ _ h hX => Tab.front_wf hq h hX) (hw _ (List.mem_singleton_self _)),
       fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
@@ -1133,10 +1124,8 @@ theorem rowOK_front : RowOK "front" := rowOK_args (c := RowCode.front) rfl rfl f
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.front_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 /-- `Rᴵ`, `Expand.primE`'s fit of the row (`onKeys`, `Tab.flat`): the `(a', b)` of `R` at the key of each pair in
 demand, kept where `a'` is its source, `R` run on the keys in demand. -/
 theorem GenK.flat_sound {I A B : Obj} {R : Rel I (.prod A B)} {X : Core.Rel I.El (Obj.prod A B).El}
@@ -1155,11 +1144,12 @@ theorem rowOK_flat : RowOK "flat" := rowOK_args (c := RowCode.flat) rfl rfl fun 
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, _ | ⟨b, _ | ⟨c, σ⟩⟩⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_cons_succ, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.onKeys_wf (fun _ _ _ h hX wR => Tab.flat_wf h hX wR) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
@@ -1167,26 +1157,19 @@ theorem rowOK_flat : RowOK "flat" := rowOK_args (c := RowCode.flat) rfl rfl fun 
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.flat_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_foldI : RowOK "foldI" := rowOK_args (c := RowCode.foldI) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have hr : rowArity "foldI" = 2 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨⟨X₂, Y₂, x₂⟩, _ | ⟨_, _⟩⟩⟩ <;>
     simp only [List.length_cons, List.length_nil, hr] at hn <;> try omega
   rcases σ with _ | ⟨a, _ | ⟨b, _ | ⟨c, σ⟩⟩⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getElem?_cons_succ, List.getD_cons_zero,
-      List.getD_cons_succ, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
-    simp only [Option.bind_some] at hv
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
-    simp only [Option.bind_some] at hv
+    simp only [Codes.at, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_eq_some_iff,
+      Option.dite_none_right_eq_some, Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, _, ⟨⟨h4, h5⟩, h6⟩, hv⟩ := hv; subst h3 h6; revert hv; subst h1 h2 h4 h5; intro hv
     cases hv
     refine ⟨GenK.foldI_wf (hw _ List.mem_cons_self) (hw _ (List.mem_cons_of_mem _ List.mem_cons_self)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨⟨X₂', Y₂', U⟩, _ | ⟨_, _⟩⟩⟩ <;>
@@ -1199,9 +1182,8 @@ theorem rowOK_foldI : RowOK "foldI" := rowOK_args (c := RowCode.foldI) rfl rfl f
     case isFalse => exact hs2.elim
     rename_i he; revert hs2; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hs2
     simp only [Sem.two]
-    split
-    · exact GenK.foldI_sound hs1 (hw _ List.mem_cons_self) hs2 (hw _ (List.mem_cons_of_mem _ List.mem_cons_self))
-    · rename_i h; exact absurd ⟨rfl, rfl, rfl, rfl⟩ h
+    erw [dif_pos (show _ ∧ _ ∧ _ ∧ _ from ⟨rfl, rfl, rfl, rfl⟩)]
+    exact GenK.foldI_sound hs1 (hw _ List.mem_cons_self) hs2 (hw _ (List.mem_cons_of_mem _ List.mem_cons_self))
 
 /-- `star(R)`, `Expand.primE`'s fit of the row (`stepAfter`, `Tab.star`): each key in demand to `μX : 𝟙 ∪ R X`,
     `R` run on the frontier each round meets (`compT_sound`, `Tab.star_holds`). -/
@@ -1223,11 +1205,12 @@ theorem rowOK_star : RowOK "star" := rowOK_args (c := RowCode.star) rfl rfl fun 
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, σ⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.after_wf (fun _ _ h wP => Tab.star_wf (fun D _ hD wD =>
       (GenK.compT_wf (r' := .ok D) (fun _ hr => by cases hr; exact wD) (hw _ (List.mem_singleton_self _))).runE Known.wf_empty hD) h wP),
@@ -1237,20 +1220,19 @@ theorem rowOK_star : RowOK "star" := rowOK_args (c := RowCode.star) rfl rfl fun 
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.star_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_dom : RowOK "dom" := rowOK_args (c := RowCode.dom) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "dom" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, _ | ⟨b, σ⟩⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_cons_succ, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.dom_wf (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
@@ -1258,20 +1240,19 @@ theorem rowOK_dom : RowOK "dom" := rowOK_args (c := RowCode.dom) rfl rfl fun _ �
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.dom_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_ran : RowOK "ran" := rowOK_args (c := RowCode.ran) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "ran" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
     try omega
   rcases σ with _ | ⟨a, _ | ⟨b, σ⟩⟩ <;>
-    simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_cons_succ, List.getD_nil] at hv
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
   all_goals
-    split at hv
-    case isFalse => simp at hv
-    rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
     cases hv
     refine ⟨GenK.ran_wf (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
     rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
@@ -1279,10 +1260,8 @@ theorem rowOK_ran : RowOK "ran" := rowOK_args (c := RowCode.ran) rfl rfl fun _ �
     case isFalse => exact hss.elim
     rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
     simp only [Sem.one]
-    split
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.ran_sound hss (hw _ (List.mem_singleton_self _))
-    · rename_i h; exact absurd ⟨rfl, rfl⟩ h
-
 theorem rowOK_nil : RowOK "nil" := rowOK_of (c := RowCode.nil) rfl rfl fun _ σ _ _ _ _ hv => by
   cases hv
   rcases σ with _ | ⟨a, _ | ⟨b, σ⟩⟩ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.nil_wf h hX,
