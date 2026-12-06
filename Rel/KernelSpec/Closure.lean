@@ -654,7 +654,8 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
     simpa [Array.getElem?_eq_getElem (show i < out.size by omega)] using this
   · have := hrow i (by omega)
     simp only [hgi, if_false, Array.getElem?_eq_getElem (show i < out₀.size by omega), Option.getD_some] at this
-    rw [hrd p (by simp), foldlM_row op (r := fun q => rdFill fill s n q.2 i) ps (fun q hq => hrd q (by simp [hq]))] at this
+    rw [hrd p (by simp), foldlM_row op (F := fun q => fillNul fill (foRNuls n q.2) (q.2.raw s n))
+      (r := fun q => rdFill fill s n q.2 i) ps (fun q hq => hrd q (by simp [hq]))] at this
     rw [List.foldlM_map, this]
     simpa [bind, Except.bind, Array.getElem?_eq_getElem (show i < out₀.size by omega)] using hpc i (by omega)
   · have := hnrow i (by omega)
