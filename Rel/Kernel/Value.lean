@@ -833,6 +833,9 @@ end Column
 namespace Enc
 open Column
 
+-- v4.36's `UInt64.instDecidableForall` decides `∀ v : UInt64` by enumerating 2^64 words; the `∀ v, o = some v → _`
+-- here must go through `Option`, so the enumerating instance is off.
+attribute [-instance] UInt64.instDecidableForall in
 instance (t : QAtomicType) (n : USize) (e : Enc) : Decidable (WF t n e) := by
   unfold WF; split <;> (try split) <;> exact inferInstance
 
