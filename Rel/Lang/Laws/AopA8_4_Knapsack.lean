@@ -15,7 +15,7 @@ theorem Tm.knapMonoDrop_den {A B C : Obj} {Q : Tm A B} (ρ : Val) :
     ((Tm.comp (Tm.pair (Tm.comp Tm.outl Q) Tm.outr) Tm.outl : Tm (.prod A C) B).den ρ) ≤
       ((Tm.comp Tm.outl Q : Tm (.prod A C) B).den ρ) := by
   simp only [Tm.den]
-  rw [Core.Rel.le_iff]
+  refine Core.Rel.le_iff.2 ?_
   rintro a b ⟨p, ⟨⟨u, hu, hq⟩, -⟩, hb⟩
   subst hb
   exact ⟨u, hu, hq⟩

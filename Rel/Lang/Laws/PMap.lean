@@ -34,7 +34,7 @@ theorem pMapDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 
     Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
         (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° = elemsDen ≫ EDen T ≫ elemsDen° := by
   have he' := le_iff.1 he
-  refine le_antisymm (pSimpleDen T hs) (le_iff.2 fun s t ⟨_, e1, _, h, e2⟩ => ?_)
+  refine _root_.le_antisymm (pSimpleDen T hs) (le_iff.2 fun s t ⟨_, e1, _, h, e2⟩ => ?_)
   cases e1; cases e2; rw [EDen_iff] at h; obtain ⟨_, hmem⟩ := h
   rw [inter_apply, recip_apply, rdiv_apply, rdiv_apply]
   refine ⟨fun c hc => ?_, fun a ha => ?_⟩

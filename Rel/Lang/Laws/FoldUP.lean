@@ -157,7 +157,7 @@ theorem Tm.closedNil_den (E : Obj) (ρ : Val) :
   · rintro ⟨_, _, h⟩
     exact h
   · intro h
-    exact ⟨(), ⟨⟨0, by simp⟩, trivial, trivial⟩, h⟩
+    exact ⟨(), ⟨⟨0, by simp⟩, trivial, rfl⟩, h⟩
 
 theorem foldSeed_den {E V : Obj} (ρ : Val) (e : Tm .one V) :
     (Tm.comp (Tm.closedNil E).conv e).den ρ =
