@@ -26,8 +26,8 @@ theorem Tm.safeG_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (xs xs' : B.arr.El)
       (Tm.comp (Tm.comp (Tm.prim (rowOf "suffix") : Tm B.arr B.arr) (Tm.prim (rowOf "prefix")))
         (Tm.id.diff ((Tm.prim domRow : Tm B.arr B.arr).arg Sum))))).den ρ xs xs' ↔
       xs = xs' ∧ SumGood (Sum.den ρ) xs := by
-  simp only [Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_suffix, Prim.den_prefix, Core.Rel.diff, Core.Rel.comp,
-    Core.Rel.inter, Core.Rel.id, Core.Rel.recip, Function.flip_def, splitDen_iff, Bool.false_eq_true, if_false, if_true]
+  simp only [Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_suffix, Prim.den_prefix, Core.Rel.diff_apply, Core.Rel.comp, Relation.Comp,
+    Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.recip, Function.flip_def, splitDen_iff, Bool.false_eq_true, if_false, if_true]
   constructor
   · rintro ⟨rfl, h⟩
     refine ⟨rfl, fun b hb => ?_⟩
@@ -62,7 +62,7 @@ theorem Tm.outer_congr (ρ : Val) {B : Obj} (EST IN1 IN2 : Tm B.arr B) (xs : B.a
       (Tm.lam (Tm.comp Tm.mem (Tm.comp (Tm.lam IN1) EST)))) EST).den ρ xs w ↔
     (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr))
       (Tm.lam (Tm.comp Tm.mem (Tm.comp (Tm.lam IN2) EST)))) EST).den ρ xs w := by
-  simp only [Tm.den, Core.Rel.comp]
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp]
   refine exists_congr fun L => and_congr_left' (exists_congr fun ys => and_congr_right fun hys => ?_)
   have hs : ∀ s, s ∈ ys → s <:+ xs := fun s hs => by
     have := ((lamDen_iff _ _ _).1 hys).2 s |>.1 hs
@@ -70,7 +70,7 @@ theorem Tm.outer_congr (ρ : Val) {B : Obj} (EST IN1 IN2 : Tm B.arr B) (xs : B.a
   simp only [lamDen_iff]
   refine and_congr_right fun _ => forall_congr' fun b => iff_congr Iff.rfl ?_
   have hm : ∀ (ys : B.arr.arr.El) (s : B.arr.El), memDen ys s ↔ s ∈ ys := fun _ _ => Iff.rfl
-  simp only [Core.Rel.comp, hm]
+  simp only [Core.Rel.comp, Relation.Comp, hm]
   refine exists_congr fun s => and_congr_right fun hsm => exists_congr fun L' => and_congr_left' ?_
   rw [lamDen_iff, lamDen_iff]
   exact and_congr_right fun _ => forall_congr' fun b' => iff_congr Iff.rfl (h s (hs s hsm) b')
