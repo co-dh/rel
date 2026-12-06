@@ -331,6 +331,7 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
           · rw [hn i fun h => by simp_all]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf]
           · obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.1 ((w₂ i).1 ⟨hp, ht⟩)
             simp only [ColB.get, hw]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf]
+            show _ = Sum.inr (ColB.get x₂ i); simp only [ColB.get, hw, Option.getD_some]
 
 /-- **`Vals.cat` stays below its bound**: `n` cells over the right side's payload below `2^63` (its guard). -/
 theorem Vals.cat_bound {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.cat X Y = .ok Z) :
@@ -964,13 +965,13 @@ theorem Lang.PF.roll_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64
         simp only [ValsB.unitOf, ValsB.ofOptAt, Lang.PF.app, dite_true] at h
         erw [Except.bind_eq_ok'] at h; obtain ⟨ix₁, hix₁, h⟩ := h
         erw [Except.bind_eq_ok'] at h; obtain ⟨u, hu, h⟩ := h
-        simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+        simp only [pure, Except.pure] at h; cases h
         have hz : ∀ i, tag.get i = false ↔ y.get i = Option.none := fun i => by
           rw [Arr.nulTag_get htag, Opt.get_eq]; cases y.isNul i <;> simp
         obtain ⟨wu, su⟩ := Lang.PF.rollX_spec F hcl hch hn wc _ hu (Arr.ownIx_spec hix₁ hn' hix) fun i hp =>
           hC i hp.1 (by rw [hrow, Lang.PF.shOf_optEl, (hz i).1 hp.2]; unfold Lang.PF.optEl; simp [k])
         refine ⟨?_, fun i hp e he hs => ?_⟩
-        · erw [ValsB.WFOn, ValsB.view_ofGen]; simp only [sumWFOf, ColB.OwnedOn]
+        · erw [ValsB.WFOn, ValsB.view_ofGen]; simp only [sumWFOf]
           refine ⟨fun i hp => (hz i).2 (hw i hp), wu, fun i => ⟨fun hp hn => ?_, fun hp => ?_⟩⟩
           · have := (hz i).2 hn; rw [hp.2] at this; cases this
           · rw [Opt.filler_ne hg]
@@ -983,12 +984,12 @@ theorem Lang.PF.roll_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64
           · rw [(hz i).1 ht] at he
             unfold Lang.PF.optEl at he
             cases e <;> simp [k, Lang.PF.split] at he hs ⊢
-            exact congrArg Sum.inl ((su i ⟨hp, ht⟩).trans hs.symm)
+            exact congrArg Sum.inl ((su i ⟨hp, ht⟩).trans (hs _ _ (List.mem_singleton_self _)).symm)
           · obtain ⟨v, hv'⟩ := Option.ne_none_iff_exists'.1 fun hn => by rw [(hz i).2 hn] at ht; cases ht
             rw [hv'] at he
             unfold Lang.PF.optEl at he
             cases e <;> simp [k, Lang.PF.split] at he ⊢
-            simp [ColB.get, hv', he, Lang.PF.toEl]
+            show Sum.inr (ColB.get (o := true) y i) = _; simp only [ColB.get, hv', Option.getD_some]; cases he; rfl
       -- `f` is `1` or the constant `1`: the band at `G(fix F)` too
       all_goals first
         | (rename_i h'; cases h'.symm.trans hb; done)
@@ -999,7 +1000,7 @@ theorem Lang.PF.roll_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64
              rw [hrow, Lang.PF.shOf_optEl] at he
              erw [ValsB.row, ValsB.view_ofOpt]; simp only [sumRowOf]
              revert he; generalize y.get i = v; unfold Obj.optEl Lang.PF.optEl
-             cases v <;> cases e <;> simp [k, Lang.PF.toEl, Lang.PF.split] <;> first | rfl | (erw [k]; rfl) | (intro h; cases h <;> rfl)
+             cases v <;> cases e <;> simp [k, Lang.PF.toEl, Lang.PF.split] <;> first | rfl | exact k _ _ | (intro h; cases h <;> first | rfl | exact k _ _)
            · cases h)
     · obtain ⟨htag, v₁, v₂⟩ : (∀ i, ¬P i → tag.get i = false) ∧ ValsB.WFOn r₁ (fun i => P i ∧ tag.get i = false) ∧
           ValsB.WFOn r₂ (fun i => P i ∧ tag.get i = true) := by have h := hr; erw [ValsB.WFOn, hv] at h; exact h
@@ -1104,7 +1105,7 @@ theorem depthBadAt_child {α : Type} (ar : α → Nat) (rs : Array α) (ds : Arr
     · rw [List.drop_eq_getElem_cons (by simpa using hj), List.take_succ_cons] at ht
       simp only [TreeOK, treeNeed, Nat.zero_add, Array.getElem_toList] at ht
       simp only [depthBadAt, dif_pos hj, List.dropWhile_nil, List.length_nil] at h ⊢
-      simp only [Int.sub_self, Nat.cast_zero, beq_self_eq_true, ↓reduceIte]
+      simp only [Int.sub_self, Int.natCast_zero, beq_self_eq_true, ↓reduceIte]
       simp only [List.dropWhile_cons, Nat.one_ne_zero, beq_iff_eq, ↓reduceIte, List.length_cons, List.length_nil,
         Nat.zero_add, Nat.sub_self] at h
       by_cases he : ds[a + 1]?.getD 0 - ds[a]?.getD 0 = ((1 : Nat) : Int)

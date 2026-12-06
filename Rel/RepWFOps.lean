@@ -30,7 +30,7 @@ theorem foldRounds_wf {K E V : Obj} {peel : Tab K (.arr E) → Except String (Ta
     split at h
     · simp only [pure, Except.pure, Except.ok.injEq] at h; exact h ▸ hw
     simp only [bind, Except.bind_eq_ok'] at h
-    obtain ⟨_, -, p, hp, s1, hs1, s2, hs2, d, hd, c, hc, x, hx, u, hu, o, ho, h⟩ := h
+    obtain ⟨p, hp, s1, hs1, s2, hs2, d, hd, c, hc, x, hx, u, hu, o, ho, h⟩ := h
     obtain ⟨wel, wr⟩ := hpeel _ _ hp hr
     exact foldRounds_wf hpeel hstep h wr (Tab.pack_wf hs2 (hstep _ _ _ hs1 hP wel))
       (Tab.pack_wf ho (union_wf hu hw (diff_wf hx hP (comp_wf hc (dom_wf hd wel) hP))))
@@ -276,7 +276,7 @@ theorem front_den {B : Obj} {q : Tab (.prod B B) (.prod B B) → Except String (
         exact ((eD _ _).1 hd).2.2
   rw [lam_den h hX wGd]
   refine and_congr_right fun hx => ?_
-  rw [Lang.frontDen_iff, Lang.lamDen_iff]
+  rw [Lang.frontDen_iff]; erw [Lang.lamDen_iff]
   refine and_congr_right fun _ => forall_congr' fun c => iff_congr Iff.rfl ?_
   rw [diff_holds hGd wG wPO, mem_holds hG hX xs c, comp_holds hPO wP (outr_wf hO wY.1), and_iff_right hx]
   refine and_congr_right fun hc => not_congr ⟨fun ⟨p, hp, ho⟩ => ?_, fun ⟨b, hb, hbt, hn⟩ => ?_⟩
@@ -371,7 +371,6 @@ theorem map_wf {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n} {t : 
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨T, G, u⟩, hex, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sg, -, h⟩ := h
@@ -457,13 +456,11 @@ theorem star_wf {K B : Obj} {step : Tab B B → Except String (Tab B B)} (hf : �
   obtain rfl : r.1 = t := Except.ok.inj h
   refine (fixOn_wf (fun s : Tab K B × Tab K B => s.1.WF ∧ s.2.WF ∧ s.1.Asc) (fun s t hs ws => ?_) (fun s t hs ws => ?_) hr
     ⟨canon_wf hP' hP, canon_wf hP' hP, fun i j hij => canon_lt hP' hP i j hij⟩).1
-  · simp only [bind] at hs
-    rw [Except.bind_eq_ok'] at hs; obtain ⟨U, hU, hs⟩ := hs
+  · rw [Except.bind_eq_ok'] at hs; obtain ⟨U, hU, hs⟩ := hs
     rw [Except.bind_eq_ok'] at hs; obtain ⟨D, hD, hs⟩ := hs
     obtain rfl : (U, D) = t := Except.ok.inj hs
     exact ⟨pack_wf hU ws.1, pack_wf hD ws.2.1, pack_asc hU ws.1 ws.2.2⟩
-  · simp only [bind] at hs
-    rw [Except.bind_eq_ok'] at hs; obtain ⟨Dr, hDr, hs⟩ := hs
+  · rw [Except.bind_eq_ok'] at hs; obtain ⟨Dr, hDr, hs⟩ := hs
     rw [Except.bind_eq_ok'] at hs; obtain ⟨T, hT, hs⟩ := hs
     rw [Except.bind_eq_ok'] at hs; obtain ⟨N, hN, hs⟩ := hs
     have wN := comp_wf hN ws.2.1 (hf _ _ hT (ran_wf hDr ws.2.1))
