@@ -55,7 +55,7 @@ theorem Tm.thinLStep_den (ρ : Val) {B : Obj} (h : Tm (.prod B (.arr B)) (.prod 
       ((le x b = true ∧ v = x :: bs) ∨ (le b x = true ∧ v = u) ∨ (le x b = false ∧ le b x = false ∧ v = x :: u)) := by
   have hd₁ : ∀ q, (Tm.dom (.comp h c)).den ρ (x, u) q ↔ q = (x, u) ∧ ∃ b bs, u = b :: bs ∧ le x b = true := by
     intro q
-    simp only [Tm.dom_den, Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Tm.den, hh, hc]
+    simp only [Tm.dom_den, Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Tm.den, hh, hc]
     constructor
     · rintro ⟨rfl, p, ⟨_, ⟨y, t, rfl, rfl⟩, rfl, hl⟩, -⟩
       exact ⟨rfl, y, t, rfl, hl⟩
@@ -65,7 +65,7 @@ theorem Tm.thinLStep_den (ρ : Val) {B : Obj} (h : Tm (.prod B (.arr B)) (.prod 
       q = (x, u) ∧ ∃ b bs, u = b :: bs ∧ le b x = true := by
     intro q
     simp only [Tm.dom_den, Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Tm.den, hh, hc,
-      Core.Rel.rpair, Core.Rel.graph]
+      Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Pi.inf_apply, inf_Prop_eq]
     constructor
     · rintro ⟨rfl, _, ⟨⟨a₁, a₂⟩, ⟨_, ⟨y, t, rfl, rfl⟩, h₁, h₂⟩, -, hl⟩, -⟩
       obtain rfl : a₁ = y := h₁
@@ -75,7 +75,7 @@ theorem Tm.thinLStep_den (ρ : Val) {B : Obj} (h : Tm (.prod B (.arr B)) (.prod 
       exact ⟨rfl, (y, x), ⟨(y, x), ⟨(x, y), ⟨y, t, rfl, rfl⟩, rfl, rfl⟩, rfl, hl⟩, (y, x),
         ⟨(x, y), ⟨y, t, rfl, rfl⟩, rfl, rfl⟩, rfl, hl⟩
   simp only [Tm.thinLStep, Tm.den, Prim.den_cons, Core.Rel.union, Core.Rel.diff, Core.Rel.comp, Core.Rel.id,
-    Core.Rel.graph, Core.Rel.rpair, hd₁, hd₂]
+    Core.Rel.graph, Core.Rel.rpair, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.diff_apply, hd₁, hd₂]
   rcases u with _ | ⟨b, bs⟩
   · simp
   · simp only [Prod.exists, exists_eq_left, Prod.mk.injEq, List.cons.injEq]
