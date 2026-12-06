@@ -25,7 +25,7 @@ theorem Tm.recip_inter_den {A B : Obj} {R S : Tm A B} (ρ : Val) :
 
 theorem Tm.recip_mono_den {A B : Obj} {R S : Tm A B} (ρ : Val) (h : R.den ρ ⊑ S.den ρ) :
     (Tm.conv R).den ρ ⊑ (Tm.conv S).den ρ :=
-  Core.Rel.le_iff.2 fun b a hr => Core.Rel.le_iff.1 h a b hr
+  conv_le' h
 
 theorem Tm.dom_inter_den {A B : Obj} {R S : Tm A B} (ρ : Val) :
     (Tm.dom (Tm.meet R S)).den ρ = (Tm.meet Tm.id (Tm.comp S (Tm.conv R))).den ρ := by
