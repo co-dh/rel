@@ -52,7 +52,6 @@ theorem Vals.bisect_spec {A : Obj} {n m : USize} {X : Vals A n} {T : Vals A m} (
       have : len = 1 := by omega
       subst this; exact hb
     simp only [hl, if_false, Bind.bind] at h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨q, hq, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨g, hg, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨pk, hpk, h⟩ := h
@@ -147,11 +146,9 @@ theorem Vals.rank_spec {A : Obj} {n m : USize} {X : Vals A n} {T : Vals A m} (hX
   split at hk
   · rw [Except.bind_eq_ok'] at hk; obtain ⟨_, hth, _⟩ := hk; cases hth
   rename_i hn63
-  rw [Except.bind_eq_ok'] at hk; obtain ⟨-, -, hk⟩ := hk
   split at hk
   · rw [Except.bind_eq_ok'] at hk; obtain ⟨_, hth, _⟩ := hk; cases hth
   rename_i hm62
-  rw [Except.bind_eq_ok'] at hk; obtain ⟨-, -, hk⟩ := hk
   split at hk
   · rename_i hn0
     rw [Except.bind_eq_ok'] at hk; obtain ⟨z, hz, hk⟩ := hk
@@ -167,7 +164,6 @@ theorem Vals.rank_spec {A : Obj} {n m : USize} {X : Vals A n} {T : Vals A m} (hX
   have hn1 : 1 ≤ n.toNat := by
     refine Nat.pos_of_ne_zero fun e => hn0 ?_
     apply USize.toNat_inj.1; simpa using e
-  rw [Except.bind_eq_ok'] at hk; obtain ⟨-, -, hk⟩ := hk
   rw [Except.bind_eq_ok'] at hk; obtain ⟨z0, hz0, hk⟩ := hk
   rw [Except.bind_eq_ok'] at hk; obtain ⟨base, hbis, hk⟩ := hk
   rw [Except.bind_eq_ok'] at hk; obtain ⟨g1, hg1, hk⟩ := hk
@@ -282,16 +278,13 @@ theorem Vals.rank_plain {A : Obj} {n m : USize} {X : Vals A n} {T : Vals A m} {r
   simp only [Bind.bind] at hk
   split at hk
   · rw [Except.bind_eq_ok'] at hk; obtain ⟨_, hth, _⟩ := hk; cases hth
-  rw [Except.bind_eq_ok'] at hk; obtain ⟨-, -, hk⟩ := hk
   split at hk
   · rw [Except.bind_eq_ok'] at hk; obtain ⟨_, hth, _⟩ := hk; cases hth
-  rw [Except.bind_eq_ok'] at hk; obtain ⟨-, -, hk⟩ := hk
   split at hk
   · rw [Except.bind_eq_ok'] at hk; obtain ⟨z, hz, hk⟩ := hk
     simp only [Pure.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hk
     obtain ⟨rfl, rfl⟩ := hk
     exact ⟨kscatter_plain hz rfl, kscatter_plain hz rfl⟩
-  rw [Except.bind_eq_ok'] at hk; obtain ⟨-, -, hk⟩ := hk
   rw [Except.bind_eq_ok'] at hk; obtain ⟨z0, hz0, hk⟩ := hk
   rw [Except.bind_eq_ok'] at hk; obtain ⟨base, hbis, hk⟩ := hk
   rw [Except.bind_eq_ok'] at hk; obtain ⟨g1, hg1, hk⟩ := hk
@@ -469,7 +462,6 @@ theorem Vals.rank_bounds {A : Obj} {n m : USize} {X : Vals A n} {T : Vals A m} {
   split at hk
   · rw [Except.bind_eq_ok'] at hk; obtain ⟨_, hth, _⟩ := hk; cases hth
   rename_i hn63
-  rw [Except.bind_eq_ok'] at hk; obtain ⟨-, -, hk⟩ := hk
   split at hk
   · rw [Except.bind_eq_ok'] at hk; obtain ⟨_, hth, _⟩ := hk; cases hth
   rename_i hm62
@@ -663,9 +655,9 @@ theorem Tab.mergeDiff_holds {k v : Obj} {X T V U : Tab k v} (hX : X.WF) (hT : T.
     unfold mpos
     by_cases hpn : p < X.n.toNat
     · rw [dif_pos hpn] at e; rw [if_pos hpn, ← hpX p hpn]
-      simpa [ColB.get, Arr.get_i64] using e
+      simp [ColB.get, Arr.get_i64] at e; exact e
     · rw [dif_neg hpn] at e; rw [if_neg hpn, ← hpD (p - X.n.toNat) (by omega)]
-      simpa [ColB.get, Arr.get_i64] using e
+      simp [ColB.get, Arr.get_i64] at e; exact e
   obtain ⟨hb, hi⟩ := mpos_inj hm htn
   have hmb : ∀ q < N.toNat, mpos X.n.toNat d.toNat t q < N.toNat := fun q hq => by have := hb q (by omega); omega
   have hsc := raw_scatter N (ColB.enc ix1) .pos N 0 ix2 rfl hix2
@@ -764,7 +756,6 @@ theorem Tab.mergeDiff_holds {k v : Obj} {X T V U : Tab k v} (hX : X.WF) (hT : T.
       rw [hs1] at h0
       exact (rs s).2.2.2 ⟨i, hi⟩ (by rw [← this]; exact hij) h0⟩)
     (fun q hq => by
-      dsimp only
       rw [dif_pos (hmb q (by omega)), hVq q (by omega), hcc' ⟨q, by omega⟩]
       by_cases hqn : q < X.n.toNat
       · rw [dif_pos hqn, if_pos hqn, dif_pos hqn]
@@ -772,7 +763,6 @@ theorem Tab.mergeDiff_holds {k v : Obj} {X T V U : Tab k v} (hX : X.WF) (hT : T.
   refine ⟨fun a b => by rw [hVH, hUH, Tab.canon_holds hTc hT]; by_cases hx : X.Holds a b <;> simp [hx],
     fun a b => by rw [hUH, Tab.canon_holds hTc hT], ⟨hVW.1, hVW.2⟩, ⟨hUW.1, hUW.2⟩, fun i j hij => ?_, hUs⟩
   obtain ⟨x, y, hx, hy, hl⟩ := hsV i j hij (by omega)
-  dsimp only at hx hy
   rw [dif_pos i.2] at hx
   rw [dif_pos j.2] at hy
   obtain rfl := Option.some.inj hx

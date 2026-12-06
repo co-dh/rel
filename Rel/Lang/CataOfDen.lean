@@ -64,19 +64,20 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
         (F.split y).2 = (F'.split v).2 := by
   induction c with
   | one h =>
-    intro y v; rw [h.den]; cases y; cases v
+    intro y v; erw [h.den]; cases y; cases v
     simp [Tm.den, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, PF.split, PF.toEl]
     exact ⟨(), trivial⟩
   | const m =>
     intro y v
     simp [Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, PF.split, PF.toEl, PF.shOf]
+    exact ⟨fun h => ⟨_, rfl, _, h, rfl⟩, fun ⟨_, e, _, h, e'⟩ => by cases e; cases e'; exact h⟩
   | X h =>
-    intro y v; rw [h.den]
+    intro y v; erw [h.den]
     simp [Tm.den, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, PF.split, PF.toEl]
-    exact fun _ => ⟨(), trivial⟩
+    exact ⟨fun h => ⟨⟨(), (), rfl⟩, by rw [h]⟩, fun ⟨_, h⟩ => by cases h; rfl⟩
   | prod h h₁ h₂ c₁ c₂ ih₁ ih₂ =>
     intro y v; obtain ⟨a, b⟩ := y; obtain ⟨c, d⟩ := v
-    rw [h.den]; simp only [Tm.den, Core.Rel.rpair]; rw [h₁.den, h₂.den]
+    erw [h.den]; simp only [Tm.den, Core.Rel.rpair]; erw [h₁.den, h₂.den]
     simp only [Tm.den, Core.Rel.comp, Core.Rel.graph, PF.toEl, exists_eq_left]
     rw [ih₁ a c, ih₂ b d]
     simp only [PF.split]
@@ -91,7 +92,7 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
     exact ⟨⟨⟨_, e₁, _, n₁', e₃⟩, l₁⟩, ⟨⟨_, e₂, _, n₂', e₄⟩, l₂⟩⟩
   | sum h h₁ k₁ h₂ k₂ c₁ c₂ ih₁ ih₂ =>
     intro y v
-    rw [h.den]; simp only [Tm.den]; rw [h₁.den, h₂.den]; simp only [Tm.den]; rw [k₁.den, k₂.den]
+    erw [h.den]; simp only [Tm.den]; erw [h₁.den, h₂.den]; simp only [Tm.den]; erw [k₁.den, k₂.den]
     rcases y with a | a <;> rcases v with c | c <;>
       simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, PF.toEl, PF.split, PF.shOf]
     all_goals simp [ih₁, ih₂, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]

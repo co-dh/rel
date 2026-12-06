@@ -32,7 +32,7 @@ theorem getElem?_flatten_runs {α : Type} (F : Nat → List α) : ∀ n i d, i <
     rw [List.range_succ, List.map_append, List.flatten_append]
     by_cases c : i < n
     · have := sum_range_mono (fun g => (F g).length) (show i + 1 ≤ n by omega)
-      rw [sum_range_succ'] at this; simp only at this
+      rw [sum_range_succ'] at this
       rw [List.getElem?_append_left (by rw [hlen]; omega), getElem?_flatten_runs F n i d c hd]
     · obtain rfl : i = n := by omega
       rw [List.getElem?_append_right (by rw [hlen]; omega), hlen]; simp
@@ -52,7 +52,6 @@ theorem positions_spec {B : Obj} {n : USize} {P : Tab B B} {X : Vals (.arr B) n}
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨T, G, u⟩, hex, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sg, hsg, h⟩ := h

@@ -66,7 +66,8 @@ theorem Tm.permFold_den {B : Obj} (ρ : Val) :
   unfold permDen
   rw [foldDen_iff, foldDen_iff]
   simp only [hseed, Tm.den, Tm.prod_den, Prim.den_uncat, Prim.den_snoc, Prim.den_cat,
-    nilDen, Core.Rel.graph, Core.Rel.comp_assoc, exists_const]
+    nilDen, Core.Rel.graph, exists_const]
+  erw [Core.Rel.comp_assoc]
   rfl
 
 /-- The converse contains the expanded fold. The forward term binds its insertion step through the local call. -/

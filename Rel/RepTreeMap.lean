@@ -363,7 +363,7 @@ theorem Lang.PF.treeMap_fold {F F' : Lang.PF Obj true} (σ : Core.Rel F.Sh.1 F'.
     intro a ha
     refine ih _ ?_ a rfl
     have hm := List.Sublist.length_le (List.sublist_flatten_of_mem (List.mem_map_of_mem (f := (·.1)) ha))
-    dsimp only at hm; rw [← hn]; simp only [Lang.PF.alpha, List.length_cons]; omega
+    rw [← hn]; simp only [Lang.PF.alpha, List.length_cons]; omega
   rw [foldRel_alpha]
   constructor
   · rintro ⟨y, hm, hH⟩

@@ -122,7 +122,7 @@ theorem sums_snoc {v W bad : Nat → UInt64} {P : List Nat} {A : Int64} {q : Nat
       ¬(((v q).toInt64 < 0 ↔ (W q - v q).toInt64 < 0) ∧ ¬((v q).toInt64 < 0 ↔ (W q).toInt64 < 0))) (w : Int64) :
     foldDen (E := .long) (V := .long) (fun _ b => b = 0) (stepDen Ew.add)
       ((P ++ [q]).map fun p => (v p).toInt64) w ↔ (∀ p ∈ P ++ [q], bad p = 0) ∧ w = (W q).toInt64 := by
-  rw [List.map_append, List.map_singleton, foldDen_snoc]
+  rw [List.map_append, List.map_singleton]; erw [foldDen_snoc]
   simp only [List.mem_append, List.mem_singleton, or_imp, forall_and, forall_eq]
   constructor
   · rintro ⟨u, hu, hs⟩
@@ -315,7 +315,7 @@ theorem castWord_int {r : QAtomicType} {s : Bool} {b : Nat} (hr : r.storeFmt? = 
   · simp only [Option.bind_some, QAtomicType.ofValue, (show QAtomicType.i64.storeFmt? = some (.int true 64) from rfl), QAtomicType.intOf, QAtomicType.NumFmt.lo,
       QAtomicType.NumFmt.hi]
     simp only [Int.le_refl, ↓reduceIte, Int.toNat_zero, Int.pow_zero, Int.mul_one, Option.bind_some]
-    rw [if_pos (by constructor <;> omega)]
+    erw [if_pos (by constructor <;> omega)]
     exact i64_word _ (by omega) (by omega)
   · rfl
 
@@ -413,7 +413,7 @@ theorem iord_num {t : QAtomicType} (h : t.intOrd = true) (a b : (Obj.atom t).El)
     rw [Int64.lt_iff_toInt_lt, Int64.le_iff_toInt_le, cw, cw, hxa, hyb]
     generalize t.num a = A at *; generalize t.num b = B at *
     rcases hw with rfl | rfl | rfl | rfl <;> cases s <;> simp only [QAtomicType.NumFmt.lo] at hv hv' ⊢ <;>
-      simp at hv hv' ⊢ <;> split <;> split <;> (constructor <;> constructor <;> intro <;> omega)
+      simp at hv hv' ⊢ <;> (try simp (disch := omega) only [if_pos, if_neg]) <;> (constructor <;> constructor <;> intro <;> omega)
   have elt : ∀ p q : UInt64, Op.eval .lt p q = .ok 1 ↔ p.toInt64 < q.toInt64 := fun p q => by
     rw [show Op.eval .lt p q = .ok (if decide (p.toInt64 < q.toInt64) = true then 1 else 0) from rfl]
     by_cases hp : p.toInt64 < q.toInt64 <;> simp [hp]
@@ -805,7 +805,6 @@ theorem sums_holds {K : Obj} {t u : QAtomicType} (hord : Lang.OrdAt t) {x T : Ta
   · iterate 4 (rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h)
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, h, -⟩ := h; cases h
   rename_i hmn; simp only [ne_eq, Decidable.not_not] at hmn
-  rw [Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨e2, he2, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨gk, g2, fk⟩, hk2, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨seg, hseg, h⟩ := h
@@ -905,7 +904,7 @@ theorem sums_wf {K P V : Obj} {x T : Tab (.prod K P) V} (h : Tab.sums x = .ok T)
     split at h
     · iterate 4 (rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h)
       rw [Except.bind_eq_ok'] at h; obtain ⟨_, h, -⟩ := h; cases h
-    iterate 8 (rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h)
+    iterate 7 (rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h)
     exact Tab.keep_wf h ⟨(Tab.canon_wf hC hx).1, trivial⟩
   cases P with
   | atom t =>
@@ -935,7 +934,6 @@ theorem sum_holds {V : Obj} {n : USize} {X : Vals (.arr V) n} {T : Tab (.arr V) 
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨T', G, i⟩, hTGu, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨g1, hg1, h⟩ := h

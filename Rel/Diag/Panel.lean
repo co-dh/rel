@@ -1,6 +1,8 @@
 module
 
 public import Rel.Run.Lang.Elab
+-- v4.33: a `#guard` evaluates at compile time, so what it runs is imported `meta`
+public meta import Rel.Run.Lang.Elab
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

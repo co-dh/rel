@@ -229,7 +229,7 @@ theorem Tab.keepBits_law {n m : USize} {T : Tab A C} {g w : USize} {o : Enc} {x 
   · rintro ⟨⟨k, hk⟩, hb1, rfl, rfl⟩
     obtain ⟨i, -, rk, rv, ep, hA, hC⟩ := hrow k hk
     refine ⟨⟨i, rk.symm, rv.symm⟩, _, hA, _, hC, ?_, ?_, ?_⟩
-    · dsimp only; rw [← ep, ← hbw k hk]; exact (one _ (hbw2 k hk)).1 hb1
+    · rw [← ep, ← hbw k hk]; exact (one _ (hbw2 k hk)).1 hb1
     · rcases Tab.index_spec hia wX' wt.1 i with ⟨a', ea, ra'⟩ | ⟨ea, -⟩
       · obtain ⟨i0, h0, r0⟩ := ValsB.gather_row _ hX' a'
         exact ⟨i0, by rw [ea]; exact h0, by rw [← r0, ra', ← rk]⟩
@@ -425,7 +425,6 @@ theorem Tab.compSelM_wf {r : Tab A B} {s : Tab B C} {g w : USize} {o ra rc : Enc
     split at hm; · cases hm
     rw [Except.bind_eq_ok'] at hm; obtain ⟨_, -, hm⟩ := hm
     rw [Except.bind_eq_ok'] at hm; obtain ⟨_, -, hm⟩ := hm
-    rw [Except.bind_eq_ok'] at hm; obtain ⟨_, -, hm⟩ := hm
     rw [Except.bind_eq_ok'] at hm; obtain ⟨o0, hko, hm⟩ := hm
     simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hm
     obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hm
@@ -555,7 +554,6 @@ theorem Tab.ldivTabMat_spec {n m N N' : USize} {r : Tab A B} {ub : Tab B B} {uc 
   split at h
   · cases h
   rename_i hov
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Xg, hXg, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨ix, hix, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨on, hon, h⟩ := h
@@ -895,7 +893,7 @@ theorem Tab.ldivTabMat_spec {n m N N' : USize} {r : Tab A B} {ub : Tab B B} {uc 
   have hb63 : kb.toNat * kc.toNat < 2 ^ 63 := by omega
   refine ⟨hkbc, hb63, PP, hout', fun b c => ?_, Vals.code2_rep_inj hb2 hr.2 hub.2, Vals.code2_rep_inj hc2 wyM huc.2,
     (Vals.code2_plain hb2).2.2, (Vals.code2_plain hc2).2.2, (colMap_closed (by lockstep) hout).2.2⟩
-  rw [Lang.ldivDen_iff]
+  erw [Lang.ldivDen_iff]
   constructor
   · rintro ⟨G, hG, jj, hjj, hPP, ⟨i0, h0, r0⟩, ⟨i1, h1, r1⟩⟩
     obtain ⟨t0, ht0, hexb, hxb, hub⟩ := hrb G hG
@@ -1692,7 +1690,6 @@ theorem Tab.compSelM_reads {r : Tab A B} {s : Tab B C} {g w : USize} {o ra rc : 
     rw [Except.bind_eq_ok'] at hm; obtain ⟨⟨ka, aR, ra'⟩, hca, hm⟩ := hm; try dsimp only at hm
     rw [Except.bind_eq_ok'] at hm; obtain ⟨⟨kc, cS, rc'⟩, hcc, hm⟩ := hm; try dsimp only at hm
     split at hm; · cases hm
-    rw [Except.bind_eq_ok'] at hm; obtain ⟨_, -, hm⟩ := hm
     rw [Except.bind_eq_ok'] at hm; obtain ⟨_, -, hm⟩ := hm
     rw [Except.bind_eq_ok'] at hm; obtain ⟨_, -, hm⟩ := hm
     rw [Except.bind_eq_ok'] at hm; obtain ⟨o0, hko, hm⟩ := hm

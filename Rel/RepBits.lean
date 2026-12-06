@@ -497,7 +497,6 @@ theorem Tab.compBits_holds {R : Tab A B} {S : Tab B C} {X : Tab A C} (h : Tab.co
   split at h
   · cases h
   rename_i hov
-  rw [Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨ends, idx⟩, hcsr, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨m, hm, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨o, hk, h⟩ := h
@@ -695,7 +694,6 @@ theorem Tab.compBits_eq {R : Tab A B} {S : Tab B C} {X Y : Tab A C} (h : Tab.com
   rename_i hov
   rw [Except.bind_eq_ok'] at hM; obtain ⟨_, _, hM⟩ := hM
   rw [Except.bind_eq_ok'] at hM; obtain ⟨_, _, hM⟩ := hM
-  rw [Except.bind_eq_ok'] at hM; obtain ⟨_, _, hM⟩ := hM
   rw [Except.bind_eq_ok'] at hM; obtain ⟨o, hk, hM⟩ := hM
   simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hM
   obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hM
@@ -736,9 +734,9 @@ theorem colCat_raw {n₁ n₂ N : USize} {a b o : Enc} (h : colCat n₁ n₂ a b
     split
     · rename_i hq'
       have := scatter_last_at hs he (fun k => d + k) (fun k hk => UInt64.toNat_inj.mp (by
-        dsimp only; rw [hix k hk, toNat_toUInt64 (by omega)])) (fun k hk => by dsimp only; omega)
-        (fun k _ kk _ e => by dsimp only at e; omega) (q - d) (by omega)
-      dsimp only at this; rwa [Nat.add_sub_cancel' hq'.1] at this
+        rw [hix k hk, toNat_toUInt64 (by omega)])) (fun k hk => by omega)
+        (fun k _ kk _ e => by omega) (q - d) (by omega)
+      rwa [Nat.add_sub_cancel' hq'.1] at this
     · rename_i hq'
       obtain ⟨hsz, -, hw⟩ := kscatter_words hs he
       obtain ⟨-, hfill, -⟩ := (scatterWords_spec _ _ _ _).2 _ hw
@@ -781,7 +779,6 @@ theorem Tab.ldivBits_holds {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab 
   split at h
   · cases h
   rename_i hov
-  rw [Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨one, hone, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨cnt, hcnt, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨eqc, heqc, h⟩ := h
@@ -812,7 +809,7 @@ theorem Tab.ldivBits_holds {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab 
       rcases h0 with h0 | h0 <;> simp [USize.toNat_mul, h0]
     rw [hX (fun _ _ => False) hgw (by rcases h0 with h0 | h0 <;> simp [h0])
       (fun G hG j hj => (by rcases h0 with h0 | h0 <;> omega : False).elim)]
-    rw [Lang.ldivDen_iff]
+    erw [Lang.ldivDen_iff]
     refine ⟨fun ⟨_, _, _, _, hP, _⟩ => hP.elim, fun ⟨h1, h2⟩ => ?_⟩
     rcases h2 with ⟨a, t, ht1, ht2⟩ | ⟨⟨b', u, hu1, hu2⟩, c', u', hu1', hu2'⟩
     · obtain ⟨s, -, -⟩ := h1 a ⟨t, ht1, ht2⟩
@@ -1011,7 +1008,7 @@ theorem Tab.ldivBits_holds {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab 
       · rename_i hh; rw [if_neg hh] at hgt
         exact P2 fun i hi e => (heb1 _ (by omega)).2 i hi (e.trans hgt.symm)
   rw [hX P hgw hb63 ho]
-  rw [Lang.ldivDen_iff]
+  erw [Lang.ldivDen_iff]
   constructor
   · rintro ⟨G, hG, j, hj, ⟨P1, P2⟩, ⟨i0, h0, r0⟩, ⟨i1, h1, r1⟩⟩
     obtain ⟨t, ht, hexb, hxb, hub⟩ := hrb G hG
