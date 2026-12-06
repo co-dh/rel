@@ -298,7 +298,7 @@ theorem Tm.symLt_den (ρ : Val) (r : Tm (.atom .sym) (.atom .i64)) {D : Dict} {R
     (Tm.comp r (.comp (Tm.lt (t := .i64) (.ran r)) (.conv r))).den ρ a b ↔
       (∃ q, Rk.Holds a.toInt64 q) ∧ (∃ s, Rk.Holds b.toInt64 s) ∧
         ∃ t u, D.Holds a.toInt64 t ∧ D.Holds b.toInt64 u ∧ Obj.lt (.arr (.atom .char)) t u := by
-  simp only [Tm.den, Tm.lt, Tm.argDen, Prim.den_cmpRelRow, ordRelDen, Bool.false_eq_true, ↓reduceIte, Core.Rel.comp, Core.Rel.recip, inU_iff, ltAt, Tm.ran_den', Core.Rel.id, Core.Rel.recip, hr]
+  simp only [Tm.den, Tm.lt, Tm.argDen, Prim.den_cmpRelRow, Core.Rel.comp, Core.Rel.recip, inU_iff, ltAt, Tm.ran_den', Core.Rel.id, Core.Rel.recip, hr]
   constructor
   · rintro ⟨x, hx, y, ⟨x', ⟨rfl, v, rfl, m, hm⟩, y3, hxy, rfl, v', rfl, m', hm'⟩, hy⟩
     obtain ⟨t, ht, -⟩ := (rank_holds h wD _ _).1 hx

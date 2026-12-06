@@ -1370,11 +1370,9 @@ theorem ordRelDen_le (s : Bool) (A : Obj) {U U' : Core.Rel (Obj.El A) (Obj.El A)
     ordRelDen s A U ⊑ ordRelDen s A U' := by
   cases A
   case atom t =>
-    cases s <;> refine le_iff.2 fun _ _ h => ?_
-    · change leqDen t U _ _ at h; change leqDen t U' _ _; rw [leqDen_iff] at h ⊢
-      obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h; exact ⟨⟨v, le_iff.1 hU _ _ hv⟩, ⟨v', le_iff.1 hU _ _ hv'⟩, e⟩
-    · change ltDen t U _ _ at h; change ltDen t U' _ _; rw [ltDen_iff] at h ⊢
-      obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h; exact ⟨⟨v, le_iff.1 hU _ _ hv⟩, ⟨v', le_iff.1 hU _ _ hv'⟩, e⟩
+    refine le_iff.2 fun _ _ h => ?_
+    cases s <;> simp only [ordRelDen, Bool.false_eq_true, ↓reduceIte] at h ⊢ <;> (first | rw [leqDen_iff] at h ⊢ | rw [ltDen_iff] at h ⊢) <;>
+      obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h <;> exact ⟨⟨v, le_iff.1 hU _ _ hv⟩, ⟨v', le_iff.1 hU _ _ hv'⟩, e⟩
   all_goals simp only [ordRelDen]; exact Core.Rel.le_refl _
 
 theorem foldr_le {e e' : Core.Rel (Obj.El B) (Obj.El B)} {S S' : Core.Rel (Obj.El (.prod A B)) (Obj.El B)} (he : e ⊑ e') (hS : S ⊑ S') :

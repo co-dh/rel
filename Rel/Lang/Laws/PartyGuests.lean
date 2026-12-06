@@ -311,7 +311,7 @@ theorem Tm.winM_den {n : USize} (N : Vals .long n) (ρ : Val) (k k' : Nat) (w w'
   have e3 : (Tm.arg (Tm.prim (cmpRelRow false)) (Tm.uni N) : Tm .long .long).den ρ =
       fun a b => InU N a ∧ InU N b ∧ a ≤ b := by
     have hleq : (Tm.arg (Tm.prim (cmpRelRow false)) (Tm.uni N) : Tm .long .long).den ρ = leqDen .i64 ((Tm.uni N).den ρ) := by
-      simp only [Tm.den, Tm.argDen, Prim.den_cmpRelRow, ordRelDen, Bool.false_eq_true, ↓reduceIte]
+      simp only [Tm.den, Tm.argDen, Prim.den_cmpRelRow]
     rw [hleq]; funext a b; apply propext; rw [leqDen_iff, uni_den']
     constructor
     · rintro ⟨⟨_, -, ha⟩, ⟨_, -, hb⟩, h⟩; exact ⟨ha, hb, h⟩
