@@ -76,8 +76,9 @@ pub fn ksrc_blocks(s: &Ksrc, mut f: impl FnMut(usize, &[u64])) {
         let k = crate::pod::cast::<u64>(s.p).expect("ksrc_blocks: the key array is misaligned");
         for (b, ch) in k[..s.n].chunks(s.grid().blk()).enumerate() { f(b * s.grid().blk(), ch) }
     } else {
-        let mut kb = pod::Scr::<u64>::new(s.grid().blk());
-        for (b, at, _) in s.grid().walk() { let c = s.blk(b, &mut kb); f(at, &kb[..c]) }
+        let mut st = pod::Scr::<u64>::new();
+        let kb = st.uninit(s.grid().blk());
+        for (b, at, _) in s.grid().walk() { let c = s.blk(b, kb); f(at, &kb[..c]) }
     }
 }
 /// `f(i, key)` for every key of `s` in order.
@@ -135,9 +136,10 @@ pub fn grade_count(s: &Ksrc, mn: u64, mx: u64, desc: bool, rank: bool, span: u64
 /// column that is not a permutation exits at its first repeated key. Under `rank` the answer is the narrowed key itself.
 pub fn grade_perm(s: &Ksrc, mn: u64, mx: u64, desc: bool, rank: bool, out: &mut [i64]) -> Result<bool, String> {
     let mut seen = pod::vec_of("asc", "a permutation test's bitmap", s.n.div_ceil(64), 0u64)?;
-    let (mut kb, mut ok, bl) = (pod::Scr::<u64>::new(s.grid().blk()), true, s.grid().blk());
+    let (mut st, mut ok, bl) = (pod::Scr::<u64>::new(), true, s.grid().blk());
+    let kb = st.uninit(bl);
     'blocks: for b in 0..s.n.div_ceil(bl) {
-        let cnt = s.blk(b, &mut kb);
+        let cnt = s.blk(b, kb);
         for j in 0..cnt {
             let v = if desc { mx - kb[j] } else { kb[j] - mn }; // <= span == n-1, so `seen` holds it
             let w = &mut seen[(v >> 6) as usize];
@@ -181,7 +183,7 @@ pub fn radix<T: Elt, const D: u32>(s: &Ksrc, wid: u32, bits: u32, xr: u64, base:
     let ixb = 64 - (n as u64 - 1).leading_zeros() as i32; // n >= 2: a run answered above
     let d = |k: u64| (k ^ xr).wrapping_sub(base);
     let mut cnt = pod::vec_of("asc", "a radix sort's digit counts", nb * np, T::default())?;
-    let v0 = { let mut kb = pod::Scr::<u64>::new(s.grid().blk()); s.blk(0, &mut kb); d(kb[0]) };
+    let v0 = { let mut st = pod::Scr::<u64>::new(); let kb = st.uninit(s.grid().blk()); s.blk(0, kb); d(kb[0]) };
     // one loop per digit over a block that is in L1, not np updates an element: the shift is a constant of its loop
     ksrc_blocks(s, |_, ks| for (p, c) in cnt.chunks_exact_mut(nb).enumerate() {
         for &k in ks { let x = &mut c[((d(k) >> (p as u32 * dig)) & mask) as usize]; *x = T::wrap(x.bits() + 1) }
@@ -269,8 +271,8 @@ pub fn asc_blk(c: &Coc, b: usize, desc: bool, strict: bool) -> Ends {
     let cnt = crate::blocks::Blocks::from(*c).span(b).1;
     let at = c.meta.off[b] as usize;
     let mut w = c.meta.w(b);
-    let mut lb = pod::Scr::<u64>::new(c.meta.blk());
-    let p = lanes(&c.pack[at..at + c.meta.blk() * w as usize / 8], &mut w, cnt, pod::bytes_mut(&mut lb));
+    let mut lb = pod::Scr::<u64>::new();
+    let p = lanes(&c.pack[at..at + c.meta.blk() * w as usize / 8], &mut w, cnt, pod::bytes_mut(lb.uninit(c.meta.blk())));
     fn ends_at<const W: u32>(p: &[u8], cnt: usize, desc: bool, strict: bool) -> Option<(u64, u64)> {
         walk(cnt, desc, strict, |j| crate::ids::lane::<W>(p, j))
     }

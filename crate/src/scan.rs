@@ -345,7 +345,8 @@ impl<'a> Col<'a> {
     /// The first null row of the column's `n` rows (`noNul`'s `findIdx?` of `foRNuls`), read a block at a time.
     fn first_nul(&self, n: usize) -> Option<usize> {
         if !self.has_nul() { return None }
-        let mut v = pod::Scr::<u64>::new(n.min(BLK));
+        let mut st = pod::Scr::<u64>::new();
+        let v = st.uninit(n.min(BLK));
         (0..n).step_by(BLK).find_map(|lo| {
             let nb = (n - lo).min(BLK);
             self.nuls(lo, &mut v[..nb]);
@@ -515,8 +516,9 @@ impl Scan<'_> {
         c.load(lo, out, tmp);
         chain(self.pre, out);
         if let Some(k) = self.fill && c.has_nul() {
-            let mut f = pod::Scr::<u64>::new(out.len());
-            c.nuls(lo, &mut f);
+            let mut st = pod::Scr::<u64>::new();
+            let f = st.uninit(out.len());
+            c.nuls(lo, f);
             for (o, &x) in out.iter_mut().zip(f.iter()) { if x != 0 { *o = k } }
         }
     }
@@ -537,8 +539,9 @@ impl Scan<'_> {
                         *o = crate::bitblk::word(p, i);
                     }
                 } else {
-                    let (mut v, mut tmp) = (pod::Scr::<u64>::new(nb), pod::Scr::<u64>::new(nb));
-                    s.load(lo, &mut v, pod::bytes_mut(&mut tmp));
+                    let (mut sv, mut st) = (pod::Scr::<u64>::new(), pod::Scr::<u64>::new());
+                    let v = sv.uninit(nb);
+                    s.load(lo, v, pod::bytes_mut(st.uninit(nb)));
                     for (k, &x) in v.iter().enumerate() { g[k >> 6] |= (x & 1) << (k & 63) }
                 }
             }
@@ -576,17 +579,19 @@ impl Scan<'_> {
         let mut bs: Vec<(usize, usize, usize)> = Grid { n: self.n, lg: crate::DEFAULT_LG }.walk().collect();
         if self.rev { bs.reverse() }
         let fo = nul_fold(self.op).map_or(18, |f| f.0);
-        let (mut bits, mut c, mut v, mut any) = (alloc::vec![0u8; self.n.div_ceil(8)], 0u64, pod::Scr::<u64>::new(self.n.min(BLK)), false);
+        let (mut bits, mut c, mut st, mut any, m) = (alloc::vec![0u8; self.n.div_ceil(8)], 0u64, pod::Scr::<u64>::new(), false, self.n.min(BLK));
+        // the folded columns' flags, `m` words a column
+        let (v, mut xf) = (st.uninit(m), pod::uninit::<u64>(self.xs.len() * m));
         for (b, lo, nb) in bs {
             let cls = self.seg_cls[b].0;
             let g = if cls == SegCls::Mixed { self.seg_bits(b, lo, nb) } else { [0u64; BLK / 64] };
             let at = |i: usize| match cls { SegCls::None => false, SegCls::All => true, SegCls::Mixed => g[i >> 6] >> (i & 63) & 1 == 1 };
             self.seed.nuls(lo, &mut v[..nb]);
-            let xf: Vec<pod::Scr<u64>> = self.xs.iter().map(|x| { let mut u = pod::Scr::<u64>::new(nb); x.nuls(lo, &mut u); u }).collect();
-            any |= v[..nb].iter().chain(xf.iter().flat_map(|u| u.iter())).any(|&f| f != 0);
+            for (x, u) in self.xs.iter().zip(xf.chunks_mut(m)) { x.nuls(lo, &mut u[..nb]) }
+            any |= v[..nb].iter().chain(xf.chunks(m).flat_map(|u| &u[..nb])).any(|&f| f != 0);
             rows!(self.rev, 0..nb, i => {
                 let mut a = if at(i) { v[i] } else { c };
-                for u in &xf { a = op_word(fo, a, u[i]) }
+                for &u in xf.iter().skip(i).step_by(m) { a = op_word(fo, a, u) }
                 c = a;
                 if c != 0 { bits[(lo + i) >> 3] |= 1 << ((lo + i) & 7) }
             });
@@ -608,28 +613,31 @@ impl Scan<'_> {
         let (nb, f) = (out.len(), |a, x| op_word(if OP == CAST { self.op } else { OP }, a, x));
         let at = |i: usize| match cls { SegCls::None => false, SegCls::All => true, SegCls::Mixed => g[i >> 6] >> (i & 63) & 1 == 1 };
         let (none, all) = (cls == SegCls::None, cls == SegCls::All);
-        let mut tmp = pod::Scr::<u64>::new(nb);
+        let (mut st, mut ss) = (pod::Scr::<u64>::new(), pod::Scr::<u64>::new());
+        let tmp = st.uninit(nb);
         // the seed is read only at a segment start
-        let mut sd = pod::Scr::<u64>::new(if none { 0 } else { nb });
+        let sd = ss.uninit(if none { 0 } else { nb });
         // `null`: the seed is its null flags, read off the block's flag and residual 0, not the words
-        if !none { if self.op == NULL { self.seed.nuls(lo, &mut sd) } else { self.col(&self.seed, lo, &mut sd, pod::bytes_mut(&mut tmp)) } }
+        if !none { if self.op == NULL { self.seed.nuls(lo, sd) } else { self.col(&self.seed, lo, sd, pod::bytes_mut(tmp)) } }
         let Some((x0, rest)) = self.xs.split_first() else {
             if none { out.fill(c) }
-            else if all { out.copy_from_slice(&sd) }
+            else if all { out.copy_from_slice(sd) }
             else { rows!(self.rev, out.iter_mut().enumerate(), (i, o) => { if at(i) { c = sd[i] } *o = c }) }
             return
         };
-        self.col(x0, lo, out, pod::bytes_mut(&mut tmp));
+        self.col(x0, lo, out, pod::bytes_mut(tmp));
         if rest.is_empty() {
-            if all { for (o, &a) in out.iter_mut().zip(sd.iter()) { *o = f(a, *o) } }
+            if all { for (o, &a) in out.iter_mut().zip(&*sd) { *o = f(a, *o) } }
             else if none { rows!(self.rev, out.iter_mut(), o => { c = f(c, *o); *o = c }) }
             else { rows!(self.rev, out.iter_mut().enumerate(), (i, o) => { c = f(if at(i) { sd[i] } else { c }, *o); *o = c }) }
             return
         }
-        let xr: Vec<pod::Scr<u64>> = rest.iter().map(|x| { let mut v = pod::Scr::<u64>::new(nb); self.col(x, lo, &mut v, pod::bytes_mut(&mut tmp)); v }).collect();
+        // the other columns' words, `nb` a column
+        let mut xr = pod::uninit::<u64>(rest.len() * nb);
+        for (x, v) in rest.iter().zip(xr.chunks_mut(nb)) { self.col(x, lo, v, pod::bytes_mut(tmp)) }
         rows!(self.rev, out.iter_mut().enumerate(), (i, o) => {
             let mut a = f(if at(i) { sd[i] } else { c }, *o);
-            for x in &xr { a = f(a, x[i]) }
+            for &x in xr.iter().skip(i).step_by(nb) { a = f(a, x) }
             (*o, c) = (a, a);
         });
     }
@@ -650,8 +658,8 @@ impl Scan<'_> {
                         0 => 0u64,
                         1 => nb as u64,
                         _ => {
-                            let (mut w64, mut scr) = ([0u64; BLK / 64], pod::Scr::<u64>::new(nb + 8));
-                            crate::codec::mask_blk(k, b, nb, cop, kv as i64, &mut w64, pod::bytes_mut(&mut scr));
+                            let (mut w64, mut scr) = ([0u64; BLK / 64], pod::Scr::<u64>::new());
+                            crate::codec::mask_blk(k, b, nb, cop, kv as i64, &mut w64, pod::bytes_mut(scr.uninit(nb + 8)));
                             (0..nb.div_ceil(64)).map(|i| (w64[i] & crate::bitblk::live(nb, i)).count_ones() as u64).sum()
                         }
                     };
@@ -692,8 +700,8 @@ impl Scan<'_> {
         let c = match self.seg_cls[b] {
             (SegCls::None, _) => self.carry[b],
             (SegCls::Mixed, true) if self.seg_bits(b, lo, nb).iter().map(|w| w.count_ones()).sum::<u32>() == 1 => {
-                let (mut v, mut tmp) = ([0u64], pod::Scr::<u64>::new(BLK));
-                self.col(&self.seed, enter, &mut v, pod::bytes_mut(&mut tmp));
+                let (mut v, mut tmp) = ([0u64], pod::Scr::<u64>::new());
+                self.col(&self.seed, enter, &mut v, pod::bytes_mut(tmp.uninit(BLK)));
                 v[0]
             }
             _ => return None,
@@ -740,7 +748,8 @@ impl Scan<'_> {
         let mut bs: Vec<(usize, usize, usize)> = g.walk().collect();
         let nblk = bs.len();
         if self.rev { bs.reverse() }
-        let (mut cs, mut c, mut tmp) = (alloc::vec![0u64; nblk], 0u64, pod::Scr::<u64>::new(self.n.min(BLK)));
+        let (mut cs, mut c, mut st) = (alloc::vec![0u64; nblk], 0u64, pod::Scr::<u64>::new());
+        let tmp = st.uninit(self.n.min(BLK));
         for (b, lo, nb) in bs {
             cs[b] = c;
             // the row the fold reaches next, which continues this block unless `seg` starts a segment there
@@ -756,10 +765,11 @@ impl Scan<'_> {
     /// Whether some row of a folded column reads 0: `div` and `mod` then fail, and every row folds every column.
     fn zero(&self) -> bool {
         let g = Grid { n: self.n, lg: crate::DEFAULT_LG };
-        let (mut v, mut tmp) = (pod::Scr::<u64>::new(self.n.min(BLK)), pod::Scr::<u64>::new(self.n.min(BLK)));
+        let (mut sv, mut st) = (pod::Scr::<u64>::new(), pod::Scr::<u64>::new());
+        let (v, tmp) = (sv.uninit(self.n.min(BLK)), st.uninit(self.n.min(BLK)));
         self.xs.iter().any(|x| g.walk().any(|(b, lo, nb)| match x.coc(b).and_then(|k| self.pre_span(ends(k, b))) {
             Some(s) if s.lo > 0 || s.hi < 0 => false,
-            _ => { x.load(lo, &mut v[..nb], pod::bytes_mut(&mut tmp)); chain(self.pre, &mut v[..nb]); v[..nb].contains(&0) }
+            _ => { x.load(lo, &mut v[..nb], pod::bytes_mut(tmp)); chain(self.pre, &mut v[..nb]); v[..nb].contains(&0) }
         }))
     }
     /// Block `b` of a boolean answer straight from the compare kernel where it is a map of one column against a
@@ -991,7 +1001,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         fn rows(&self, lo: usize, o: &mut [u64]) {
             let (b, mut w64) = (lo >> crate::DEFAULT_LG, [0u64; BLK / 64]);
             // a compare against a constant block: the compare kernel's bits, each a row's word
-            if (9..=14).contains(&self.r.op) && self.r.cmp_blk(b, o.len(), &mut w64, pod::bytes_mut(&mut pod::Scr::<u64>::new(o.len() + 8))) {
+            if (9..=14).contains(&self.r.op) && self.r.cmp_blk(b, o.len(), &mut w64, pod::bytes_mut(pod::Scr::<u64>::new().uninit(o.len() + 8))) {
                 for (k, v) in o.iter_mut().enumerate() { *v = w64[k >> 6] >> (k & 63) & 1 }
             } else {
                 self.r.block(lo, self.r.carry[b], o);
@@ -1035,7 +1045,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         }
         fn bits(&self, b: usize, lo: usize, nb: usize, w64: &mut [u64]) -> bool {
             if self.has_nul || !self.post.is_empty() || !(9..=14).contains(&self.r.op) { return false }
-            if !self.r.cmp_blk(b, nb, w64, pod::bytes_mut(&mut pod::Scr::<u64>::new(nb + 8))) { return false }
+            if !self.r.cmp_blk(b, nb, w64, pod::bytes_mut(pod::Scr::<u64>::new().uninit(nb + 8))) { return false }
             if (lo..lo + nb).contains(&self.last) {
                 let j = self.last - lo;
                 let bit = (w64[j >> 6] >> (j & 63)) & 1;
@@ -1078,11 +1088,12 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             k
         };
         let (mut words, mut nb_bits) = (Vec::<u64>::new(), Vec::<u8>::new());
+        let mut st = pod::Scr::<u64>::new();
         for (bi, &(_, lo, nb)) in bs.iter().enumerate() {
             let k = kept(bi);
             if k.iter().all(|&w| w == 0) { continue }
-            let mut o = pod::Scr::<u64>::new(nb);
-            prod.rows(lo, &mut o[..nb]);
+            let o = st.uninit(nb);
+            prod.rows(lo, o);
             for i in (0..nb).filter(|&i| bit(&k, i)) {
                 if !nul.is_empty() {
                     if words.len() & 7 == 0 { nb_bits.push(0) }
@@ -1296,7 +1307,7 @@ mod kscan_tests {
     // segment among them, and `ends_meta` holds each pair of ends against the rows
     #[test] fn kscan_writes_known_ends_into_place() {
         use core::sync::atomic::Ordering::Relaxed;
-        crate::enc::NARROW.store(true, Relaxed);
+        let _narrow = crate::enc::Narrow::set();
         for n in [1usize, 1000, 1024, 2500] {
             let col = |f: &dyn Fn(u64) -> i64| { let v: Vec<u64> = (0..n as u64).map(|i| f(i) as u64).collect(); (enc_for(&v, 8), v) };
             let (up, down) = (col(&|i| 100 + (i * 7919 % 500) as i64), col(&|i| -100 - (i * 7919 % 500) as i64));

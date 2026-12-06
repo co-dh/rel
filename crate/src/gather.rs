@@ -32,9 +32,10 @@ pub fn enc(ix: &Blocks, e: &Coc) -> Result<lean::O, String> {
     let nul = match e.nuls() {
         None => None,
         Some(en) => {
-            let (mut o, mut buf) = (pod::vec_of("gather", "the answer's null bits", ix.n.div_ceil(8), 0u8)?, pod::Scr::<u64>::new(ix.blk()));
+            let (mut o, mut st) = (pod::vec_of("gather", "the answer's null bits", ix.n.div_ceil(8), 0u8)?, pod::Scr::<u64>::new());
+            let buf = st.uninit(ix.blk());
             for (b, lo, _) in ix.walk() {
-                let x = pod::cast::<i64>(ix.view(b, 8, pod::bytes_mut(&mut buf))).expect("qlean gather: an index block buffer is misaligned for i64");
+                let x = pod::cast::<i64>(ix.view(b, 8, pod::bytes_mut(buf))).expect("qlean gather: an index block buffer is misaligned for i64");
                 for (k, &u) in x.iter().enumerate() {
                     if (u as u64) < e.meta.n as u64 && crate::enc::is_nul(&en, u as usize) { o[(lo + k) >> 3] |= 1 << ((lo + k) & 7) }
                 }
@@ -55,9 +56,10 @@ fn row(ix: &Blocks, k: usize) -> u64 { let mut b = [0u8; 8]; ix.range(k, 1, 8, &
 /// `words` where `e` is the positions `0 .. n` (`Enc.pos`), law G2: `e[ix[i]] = ix[i]`, so the answer is `ix` re-encoded
 /// as `Coc.encode 8` writes it, once a walk over `ix`'s blocks finds every index below `n`; else `words`' error.
 pub fn of_pos(ix: &Blocks, n: usize) -> Result<lean::O, String> {
-    let mut buf = pod::Scr::<u64>::new(ix.blk());
+    let mut st = pod::Scr::<u64>::new();
+    let buf = st.uninit(ix.blk());
     for (b, lo, _) in ix.walk() {
-        let x = pod::cast::<i64>(ix.view(b, 8, pod::bytes_mut(&mut buf))).expect("qlean gather: an index block buffer is misaligned for i64");
+        let x = pod::cast::<i64>(ix.view(b, 8, pod::bytes_mut(buf))).expect("qlean gather: an index block buffer is misaligned for i64");
         if let Some(k) = x.iter().position(|&u| u as u64 >= n as u64) {
             return Err(format!("gather: index {} at row {} is not below n = {n}", x[k] as u64, lo + k))
         }
@@ -104,8 +106,8 @@ impl Producer for Take<'_> {
                 let (base, maxv, s) = (c.meta.base[b], c.meta.maxv[b], c.meta.bsum[b]);
                 let run = (nb as i64).wrapping_mul(base).wrapping_add((nb as i64) * (nb as i64 - 1) / 2);
                 if c.meta.nul(b) || base < 0 || maxv.wrapping_sub(base) != nb as i64 - 1 || s != run || base as usize & ((1 << lg) - 1) != 0 { return None }
-                let mut buf = pod::Scr::<u64>::new(nb);
-                let x = pod::cast::<i64>(self.ix.block(b, lo, nb, 8, pod::bytes_mut(&mut buf))).expect("qlean gather: an index block buffer is misaligned for i64");
+                let mut buf = pod::Scr::<u64>::new();
+                let x = pod::cast::<i64>(self.ix.block(b, lo, nb, 8, pod::bytes_mut(buf.uninit(nb)))).expect("qlean gather: an index block buffer is misaligned for i64");
                 if !x.iter().enumerate().all(|(k, &u)| u == base + k as i64) { return None }
                 base as usize
             }

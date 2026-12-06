@@ -96,39 +96,25 @@ pub fn bytes_mut<T: Pod>(s: &mut [T]) -> &mut [u8] {
     unsafe { core::slice::from_raw_parts_mut(s.as_mut_ptr().cast::<u8>(), size_of_val(s)) }
 }
 
-/// A zeroed scratch of `len` elements: inline up to `N` (the default block of 1024, so a column at `DEFAULT_LG` pays what a
-/// stack array did), on the heap above it. One per call, never per block.
-/// Only `inl[..len]` is ever written: initialising all `N` made every small kernel call pay `N` elements of memset.
-pub struct Scr<T: Pod + Default, const N: usize = 1024> { inl: core::mem::MaybeUninit<[T; N]>, heap: alloc::vec::Vec<T>, len: usize }
-impl<T: Pod + Default, const N: usize> Scr<T, N> {
+/// Scratch storage, inline up to `N` (the default block) and on the heap above it. Made empty where it lives and handed out
+/// unfilled, because returning it filled copied all `N` elements whatever the length and zeroed what callers overwrite.
+pub struct Scr<T: Pod, const N: usize = 1024> { inl: core::mem::MaybeUninit<[T; N]>, heap: alloc::vec::Vec<T> }
+impl<T: Pod, const N: usize> Scr<T, N> {
+    /// Not `inline(always)`: unoptimised, a kernel expanded at every op (`by_op!`) would then hold this frame's copy of
+    /// the inline array once per op, which overflowed a test thread's stack
     #[inline]
-    pub fn new(len: usize) -> Self { Self::filled(len, T::default()) }
-    /// `len` copies of `x`, written once. Not `inline(always)`: unoptimised, a kernel expanded at every op (`by_op!`)
-    /// then holds this frame's copy of the inline array once per op, which overflowed a test thread's stack
+    pub fn new() -> Self { Scr { inl: core::mem::MaybeUninit::uninit(), heap: alloc::vec::Vec::new() } }
+    /// `len` elements of arbitrary value, as the free `uninit`; a heap block is kept for the next call
     #[inline]
-    pub fn filled(len: usize, x: T) -> Self {
-        let mut s = Scr { inl: core::mem::MaybeUninit::uninit(), heap: alloc::vec::Vec::new(), len };
-        // Safety: `i < len <= N`
-        if len > N { s.heap = alloc::vec![x; len] } else { let p = s.inl.as_mut_ptr().cast::<T>(); for i in 0..len { unsafe { p.add(i).write(x) } } }
-        s
+    pub fn uninit(&mut self, len: usize) -> &mut [T] {
+        if len <= N {
+            // Safety: `len <= N` elements of `inl`, and a `Pod` is valid for any bit pattern; the caller writes before it reads
+            unsafe { core::slice::from_raw_parts_mut(self.inl.as_mut_ptr().cast::<T>(), len) }
+        } else {
+            if self.heap.len() < len { self.heap = uninit(len) }
+            &mut self.heap[..len]
+        }
     }
-}
-impl<T: Pod + Default, const N: usize> core::ops::Deref for Scr<T, N> {
-    type Target = [T];
-    // Safety: `filled` wrote `inl[..len]` whenever `len <= N`
-    fn deref(&self) -> &[T] { if self.len > N { &self.heap } else { unsafe { core::slice::from_raw_parts(self.inl.as_ptr().cast::<T>(), self.len) } } }
-}
-impl<T: Pod + Default, const N: usize> core::ops::DerefMut for Scr<T, N> {
-    // Safety: as `deref`
-    fn deref_mut(&mut self) -> &mut [T] { if self.len > N { &mut self.heap } else { unsafe { core::slice::from_raw_parts_mut(self.inl.as_mut_ptr().cast::<T>(), self.len) } } }
-}
-impl<'a, T: Pod + Default, const N: usize> IntoIterator for &'a Scr<T, N> {
-    type Item = &'a T; type IntoIter = core::slice::Iter<'a, T>;
-    fn into_iter(self) -> Self::IntoIter { (**self).iter() }
-}
-impl<'a, T: Pod + Default, const N: usize> IntoIterator for &'a mut Scr<T, N> {
-    type Item = &'a mut T; type IntoIter = core::slice::IterMut<'a, T>;
-    fn into_iter(self) -> Self::IntoIter { (**self).iter_mut() }
 }
 
 
