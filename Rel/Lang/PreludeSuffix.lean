@@ -23,7 +23,7 @@ theorem Prim.den_suffix {B : Obj} : Prim.den (rowOf "suffix") (.arr B) (.arr B) 
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == (rowOf "suffix").sym) = some ⟨RowCode.suffix, fun σ _ => splitDen false (σ₁ σ).El⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; rfl
 
 theorem Prim.den_suffix_iff {B : Obj} (xs ys : Obj.El (.arr B)) :
     Prim.den (rowOf "suffix") (.arr B) (.arr B) [] xs ys ↔ (ys <:+ xs) := by
