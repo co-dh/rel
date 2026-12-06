@@ -356,9 +356,10 @@ impl<'a> Col<'a> {
     /// bytes, or a block whose minimum is at least 0, where zero- and sign-extension agree. `[base, maxv]` bounds
     /// every element of the block (`Coc.blockOf`); under a mask, only where `maxv` is within it.
     /// Null-flagged blocks are excluded so metadata fast paths never skip a null test.
-    fn coc(&self, b: usize) -> Option<Coc<'a>> {
+    #[inline]
+    fn coc(&self, b: usize) -> Option<&Coc<'a>> {
         match *self {
-            Col::Blk(Blocks { src: Src::For(c), g }, w, m)
+            Col::Blk(Blocks { src: Src::For(ref c), g }, w, m)
                 if g.lg == crate::DEFAULT_LG && b < c.meta.mblk && !c.meta.nul(b)
                     && (w == 8 || (c.meta.base[b] >= 0 && (c.meta.maxv[b] as u64) <= (1u64 << (8 * w)) - 1))
                     && (c.meta.maxv[b] as u64) <= m => Some(c),
@@ -411,6 +412,8 @@ struct Span { lo: i64, hi: i64, shape: Shape }
 impl Span {
     fn of(lo: i64, hi: i64) -> Span { Span { lo, hi, shape: Shape::Aff(1, 0) } }
     /// `self` then the step `span(op, acc, k, ..)`.
+    // inlined down to `span`: a `Span` returned through memory is reloaded wide, a store-forwarding stall per block
+    #[inline(always)]
     fn then(self, op: u8, acc: bool, k: u64) -> Option<Span> {
         use Shape::{Aff, Down, Env, Up};
         let t = span(op, acc, k, self.lo, self.hi)?;
@@ -418,7 +421,11 @@ impl Span {
         let mono = || if down(self.shape) != down(t.shape) { Down } else { Up };
         let shape = match (self.shape, t.shape) {
             (Env, _) | (_, Env) => Env,
-            (Aff(c, d), Aff(e, g)) => e.checked_mul(c).zip(e.checked_mul(d).and_then(|x| x.checked_add(g))).map_or_else(mono, |(c, d)| Aff(c, d)),
+            // `match`, not the `Option` combinators: those stay out of line and return the `Span` through memory
+            (Aff(c, d), Aff(e, g)) => match (e.checked_mul(c), e.checked_mul(d).and_then(|x| x.checked_add(g))) {
+                (Some(c), Some(d)) => Aff(c, d),
+                _ => mono(),
+            },
             _ => mono(),
         };
         Some(Span { shape, ..t })
@@ -427,6 +434,7 @@ impl Span {
 
 /// The step `x ↦ o.eval k x` (`acc = false`, a chain's step) or `a ↦ o.eval a k` (`acc = true`) on `[lo, hi]`, `None`
 /// where nothing is known: the Rust side of `Op.span` (Rel/Kernel/Op.lean).
+#[inline(always)]
 fn span(op: u8, acc: bool, k: u64, lo: i64, hi: i64) -> Option<Span> {
     use Shape::{Aff, Down, Env, Up};
     let k = k as i64;
@@ -485,7 +493,11 @@ fn span(op: u8, acc: bool, k: u64, lo: i64, hi: i64) -> Option<Span> {
 }
 
 /// `chainAll`'s steps over a span, each step's condition read on the span it receives.
-fn chain_span(steps: &[(u8, u64)], s: Span) -> Option<Span> { steps.iter().try_fold(s, |s, &(o, k)| s.then(o, false, k)) }
+#[inline(always)]
+fn chain_span(steps: &[(u8, u64)], mut s: Span) -> Option<Span> {
+    for &(o, k) in steps { s = s.then(o, false, k)? }
+    Some(s)
+}
 
 /// `chainAll c` (Rel/Kernel/Scan.lean) on a block in place: each step `(o, k)` maps every word `x` to `o.eval k x`, the
 /// steps being pure, step by step over the block rather than word by word, each step's loop compiled for its op.
@@ -625,7 +637,7 @@ impl Scan<'_> {
     /// through `pre` (`blockOf_chain`): `+` and `-` move the carry by `c·bsum + d·nb` at an affine `pre`, or by the count
     /// of a single-compare one; `min` and `max` by the images of the block's ends; `first` and an empty fold leave it.
     fn summary(&self, b: usize, nb: usize, c: u64) -> Option<u64> {
-        let m = |f: &dyn Fn(u64, &Col, Coc) -> Option<u64>| self.xs.iter().try_fold(c, |a, x| f(a, x, x.coc(b)?));
+        let m = |f: &dyn Fn(u64, &Coc) -> Option<u64>| self.xs.iter().try_fold(c, |a, x| f(a, x.coc(b)?));
         match self.op {
             _ if self.xs.is_empty() => Some(c),
             0 | 1 if matches!(self.pre, &[(9..=14, _)]) => {
@@ -633,13 +645,13 @@ impl Scan<'_> {
                 let (cmp, kv) = self.pre[0];
                 let on_x = [EQ, NE, GT, GE, LT, LE];
                 let cop = on_x[(cmp - 9) as usize];
-                let r = m(&|a, _, k| {
+                let r = m(&|a, k| {
                     let cnt = match crate::codec::blk_cmp(cop, k.meta.base[b], k.meta.maxv[b], kv as i64, kv as i64) {
                         0 => 0u64,
                         1 => nb as u64,
                         _ => {
                             let (mut w64, mut scr) = ([0u64; BLK / 64], pod::Scr::<u64>::new(nb + 8));
-                            crate::codec::mask_blk(&k, b, nb, cop, kv as i64, &mut w64, pod::bytes_mut(&mut scr));
+                            crate::codec::mask_blk(k, b, nb, cop, kv as i64, &mut w64, pod::bytes_mut(&mut scr));
                             (0..nb.div_ceil(64)).map(|i| (w64[i] & crate::bitblk::live(nb, i)).count_ones() as u64).sum()
                         }
                     };
@@ -650,7 +662,7 @@ impl Scan<'_> {
                 r
             }
             // `bsum` skips the word `i64::MIN` (then the block's `base`), which the fold adds: such a block is folded by rows
-            0 | 1 => m(&|a, x, k| match self.col_span(x, b)?.shape {
+            0 | 1 => m(&|a, k| match self.pre_span(ends(k, b))?.shape {
                 Shape::Aff(c, d) if k.meta.base[b] != i64::MIN => {
                     let sum = (c as u64).wrapping_mul(k.meta.bsum[b] as u64).wrapping_add((d as u64).wrapping_mul(nb as u64));
                     Some(op_word(self.op, a, sum))
@@ -658,8 +670,8 @@ impl Scan<'_> {
                 _ => None,
             }),
             // an envelope's ends need not be words of the block
-            5 | 6 => m(&|a, x, _| {
-                let s = self.col_span(x, b).filter(|s| s.shape != Shape::Env)?;
+            5 | 6 => m(&|a, k| {
+                let s = self.pre_span(ends(k, b)).filter(|s| s.shape != Shape::Env)?;
                 Some(op_word(self.op, a, (if self.op == 5 { s.lo } else { s.hi }) as u64))
             }),
             18 => Some(c),
@@ -693,7 +705,7 @@ impl Scan<'_> {
     fn zero(&self) -> bool {
         let g = Grid { n: self.n, lg: crate::DEFAULT_LG };
         let (mut v, mut tmp) = (pod::Scr::<u64>::new(self.n.min(BLK)), pod::Scr::<u64>::new(self.n.min(BLK)));
-        self.xs.iter().any(|x| g.walk().any(|(b, lo, nb)| match self.col_span(x, b) {
+        self.xs.iter().any(|x| g.walk().any(|(b, lo, nb)| match x.coc(b).and_then(|k| self.pre_span(ends(k, b))) {
             Some(s) if s.lo > 0 || s.hi < 0 => false,
             _ => { x.load(lo, &mut v[..nb], pod::bytes_mut(&mut tmp)); chain(self.pre, &mut v[..nb]); v[..nb].contains(&0) }
         }))
@@ -713,20 +725,29 @@ impl Scan<'_> {
             (_, _, Some(c), Some(v)) => (c, on_seed[k], v),
             _ => return false,
         };
-        crate::codec::mask_blk(&c, b, nb, op, v as i64, w64, scratch);
+        crate::codec::mask_blk(c, b, nb, op, v as i64, w64, scratch);
         true
     }
-    /// Block `b`'s `[base, maxv]` of `col` through `self.pre`.
-    fn col_span(&self, col: &Col, b: usize) -> Option<Span> {
-        let c = col.coc(b)?;
-        chain_span(self.pre, Span::of(c.meta.base[b], c.meta.maxv[b]))
+    /// A folded column's words in `[lo, hi]` after `pre`: the range through the chain; a constant the chain has no shape
+    /// for is evaluated.
+    #[inline(always)]
+    fn pre_span(&self, (lo, hi): (i64, i64)) -> Option<Span> {
+        match chain_span(self.pre, Span::of(lo, hi)) {
+            None if lo == hi => {
+                let v = self.pre.iter().fold(lo as u64, |a, &(o, k)| op_word(o, k, a)) as i64;
+                Some(Span { lo: v, hi: v, shape: Shape::Aff(0, v) })
+            }
+            s => s,
+        }
     }
     /// Block `b`'s single constant word after `self.pre`, where metadata prove every row holds it.
+    #[inline]
     fn col_konst(&self, col: &Col, b: usize) -> Option<u64> {
-        // a constant block is evaluated, which also answers the ops `span` has no shape for
-        if let Some(v) = col.konst(b) { return Some(self.pre.iter().fold(v, |acc, &(o, k)| op_word(o, k, acc))) }
-        self.col_span(col, b).filter(|s| s.lo == s.hi).map(|s| s.lo as u64)
+        self.konst_in(ends(col.coc(b)?, b))
     }
+    /// `col_konst` of a column whose words are in `e`.
+    #[inline(always)]
+    fn konst_in(&self, e: (i64, i64)) -> Option<u64> { self.pre_span(e).filter(|s| s.lo == s.hi).map(|s| s.lo as u64) }
     /// Block `b`'s constant pre-`post`, pre-`low` answer word when metadata prove every row of block `b` equals it.
     fn konst_blk(&self, b: usize) -> Option<u64> {
         use crate::cocops::{EQ, GE, GT, LE, LT, NE};
@@ -735,10 +756,11 @@ impl Scan<'_> {
                 let c = self.carry[b];
                 if self.xs.is_empty() || self.op == 18 || self.op == NULL { return Some(c) }
                 // every `x` of every column keeps the carry: `c op x = c`
-                self.xs.iter().all(|x| match self.col_konst(x, b) {
-                    Some(k) => op_word(self.op, c, k) == c,
-                    None => self.col_span(x, b).and_then(|s| s.then(self.op, false, c)).is_some_and(|s| (s.lo, s.hi) == (c as i64, c as i64)),
-                }).then_some(c)
+                self.xs.iter().all(|x| x.coc(b).and_then(|k| self.pre_span(ends(k, b))).is_some_and(|s| if s.lo == s.hi {
+                    op_word(self.op, c, s.lo as u64) == c
+                } else {
+                    s.then(self.op, false, c).is_some_and(|t| (t.lo, t.hi) == (c as i64, c as i64))
+                })).then_some(c)
             }
             SegCls::All => {
                 if (9..=14).contains(&self.op) && self.pre.is_empty() && let [x] = self.xs {
@@ -759,31 +781,40 @@ impl Scan<'_> {
             SegCls::Mixed => None,
         }
     }
-    /// Block `b` of a map as one column's `[base, maxv]` through `pre`, the op against the other side's constant word,
-    /// and `post`: that column's index in `es`, the column, and the span of the answer words.
-    fn map_span(&self, b: usize, post: &[(u8, u64)]) -> Option<(usize, Col<'_>, Span)> {
-        if self.seg_cls[b].0 != SegCls::All || self.op == NULL { return None }
+    /// A map as operand `i`'s (0 the seed, 1 `x`) range through `pre`, the op against the other operand's constant word,
+    /// and `post`: that column and the span of the answer words, where each column's words are in `of(col)`. The caller
+    /// names `i`, so which operand is the source never depends on one block's constancy; `of` one block or the column.
+    #[inline(always)]
+    fn map_span<'s>(&'s self, i: usize, post: &[(u8, u64)], of: impl Fn(&Col) -> Option<(i64, i64)>) -> Option<(&'s Col<'s>, Span)> {
+        if self.op == NULL { return None }
         // the main step `(acc, k)`: `acc` where the seed varies and `x` is the constant `k`
-        let (i, col, step) = match self.xs {
-            [] => (0, self.seed, None),
-            [_] if self.op == 18 => (0, self.seed, None),
-            &[x] if self.op == 19 => (1, x, None),
-            &[x] => match self.col_konst(&x, b) {
-                Some(k) => (0, self.seed, Some((true, k))),
-                None => (1, x, Some((false, self.col_konst(&self.seed, b)?))),
-            },
+        let (col, step) = match (self.xs, i) {
+            ([], 0) => (&self.seed, None),
+            ([_], 0) if self.op == 18 => (&self.seed, None),
+            ([x], 1) if self.op == 19 => (x, None),
+            ([x], 0) => (&self.seed, Some((true, self.konst_in(of(x)?)?))),
+            ([x], 1) => (x, Some((false, self.konst_in(of(&self.seed)?)?))),
             _ => return None,
         };
-        let mut s = self.col_span(&col, b)?;
+        let mut s = self.pre_span(of(col)?)?;
         if let Some((acc, k)) = step { s = s.then(self.op, acc, k)? }
-        Some((i, col, chain_span(post, s)?))
+        Some((col, chain_span(post, s)?))
     }
-    /// The source column `(es_index, Coc, delta)` whose block `b` the map answers as `x + delta`.
-    fn shift_src(&self, b: usize, post: &[(u8, u64)]) -> Option<(usize, Coc<'_>, i64)> {
-        let (i, col, s) = self.map_span(b, post)?;
-        match s.shape { Shape::Aff(1, d) => Some((i, col.words()?, d)), _ => None }
+    /// `map_span` on block `b`, where the segments leave it a map.
+    #[inline(always)]
+    fn block_span(&self, i: usize, b: usize, post: &[(u8, u64)]) -> Option<(&Col<'_>, Span)> {
+        if self.seg_cls[b].0 != SegCls::All { return None }
+        self.map_span(i, post, |c| c.coc(b).map(|k| ends(k, b)))
+    }
+    /// Operand `i`'s column and the `delta` of a span that answers it as that column `+ delta`.
+    fn shift_of<'s>(&self, (col, s): (&Col<'s>, Span)) -> Option<(Coc<'s>, i64)> {
+        match s.shape { Shape::Aff(1, d) => Some((col.words()?, d)), _ => None }
     }
 }
+
+/// Block `b`'s `[base, maxv]`.
+#[inline(always)]
+fn ends(c: &Coc, b: usize) -> (i64, i64) { (c.meta.base[b], c.meta.maxv[b]) }
 
 /// Whole-column shift shares the source `pack` via `lean::B::to_owned` instead of copying (P9).
 #[cfg(test)]
@@ -797,24 +828,30 @@ fn try_share_shift<'a>(
     if n == 0 || low != !0 || has_nul || stream { return None }
     let grid = Grid { n, lg: crate::DEFAULT_LG };
     let nblk = grid.nblk();
-    let (which, c, _) = r.shift_src(0, post)?;
-    let src_e = es.get(which)?.1;
-    if src_e.tag() != tag::FOR { return None }
-    if c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
-        return None;
-    }
-    let mut deltas = Vec::with_capacity(nblk);
-    let mut cur_off = 0u64;
-    for b in 0..nblk {
-        let (w_b, _, d_b) = r.shift_src(b, post)?;
-        if w_b != which || !crate::enc::shiftable(&c, b, b, n, 8, d_b) { return None }
-        if c.meta.w(b) > 64 || c.meta.off[b] != cur_off { return None }
-        // a block whose minimum is the word goes to the `Sink`, which names the row
-        if no_min && c.meta.base[b].wrapping_add(d_b) == i64::MIN { return None }
-        cur_off += (BLK * c.meta.w(b) as usize / 8) as u64;
-        deltas.push(d_b);
-    }
-    if cur_off as usize != c.pack.len() { return None }
+    // one operand every block of which is the answer's block shifted
+    let (c, src_e, deltas) = (0..2).find_map(|i| {
+        let shift = |b| r.block_span(i, b, post).and_then(|s| r.shift_of(s));
+        let (c, _) = shift(0)?;
+        let src_e = es.get(i)?.1;
+        if src_e.tag() != tag::FOR || c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
+            return None;
+        }
+        // one derivation on the column's hull where it holds (a step that holds on a range holds on every sub-range), and
+        // the hull is a point exactly where the column is one constant; block by block where it does not
+        let hull = |c: &Col| (0..nblk).try_fold((i64::MAX, i64::MIN), |h, b| c.coc(b).map(|k| (h.0.min(k.meta.base[b]), h.1.max(k.meta.maxv[b]))));
+        let whole = r.seg_cls.iter().all(|s| s.0 == SegCls::All).then(|| r.map_span(i, post, hull)).flatten().and_then(|s| r.shift_of(s));
+        let mut deltas = Vec::with_capacity(nblk);
+        let mut cur_off = 0u64;
+        for b in 0..nblk {
+            let d = match whole { Some((_, d)) => d, None => shift(b)?.1 };
+            if !crate::enc::shiftable(&c, b, b, n, 8, d) || c.meta.w(b) > 64 || c.meta.off[b] != cur_off { return None }
+            // a block whose minimum is the word goes to the `Sink`, which names the row
+            if no_min && c.meta.base[b].wrapping_add(d) == i64::MIN { return None }
+            cur_off += (BLK * c.meta.w(b) as usize / 8) as u64;
+            deltas.push(d);
+        }
+        (cur_off as usize == c.pack.len()).then_some((c, src_e, deltas))
+    })?;
     let mut meta = crate::lean::SArr::new(1, 33 * nblk + 24);
     let mb = meta.bytes_mut();
     for (b, &d) in deltas.iter().enumerate() {
@@ -922,8 +959,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         }
         fn shift(&self, b: usize) -> Option<(Coc<'_>, usize, i64)> {
             if self.has_nul || self.low != !0 { return None }
-            let (_, c, delta) = self.r.shift_src(b, self.post)?;
-            if !crate::enc::shiftable(&c, b, b, self.r.n, 8, delta) { return None }
+            let (c, delta) = (0..2).find_map(|i| self.r.block_span(i, b, self.post).and_then(|s| self.r.shift_of(s)).filter(|(c, d)| crate::enc::shiftable(c, b, b, self.r.n, 8, *d)))?;
             if b == self.last >> crate::DEFAULT_LG {
                 let v = (c.get(self.last) as u64).wrapping_add(delta as u64);
                 self.fin.store(v & self.cut, core::sync::atomic::Ordering::Relaxed);
@@ -934,7 +970,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             if self.has_nul { return None }
             let v = match self.r.konst_blk(b) {
                 Some(w) => self.post.iter().fold(w, |acc, &(o, k)| op_word(o, k, acc)),
-                None => self.r.map_span(b, self.post).filter(|(_, _, s)| s.lo == s.hi)?.2.lo as u64,
+                None => (0..2).find_map(|i| self.r.block_span(i, b, self.post).filter(|(_, s)| s.lo == s.hi))?.1.lo as u64,
             } & self.low;
             if b == self.last >> crate::DEFAULT_LG {
                 self.fin.store(v & self.cut, core::sync::atomic::Ordering::Relaxed);
@@ -1623,6 +1659,43 @@ mod kscan_tests {
         assert!(SHARED.load(Relaxed) > before, "the unchecked scan did not share the pack");
         assert_eq!(kscan(18, false, 6, 6, n, None, &es, &[], &[], false, true).map(|_| ()),
                    Err(format!("kscan: row {} holds the word 2^63, which a nullable column reads as null", BLK + 9)));
+    }
+    // the source operand is the column's, not a block's: one block where it is constant too (both operands constant
+    // there, either could be the source of that block) leaves its pack shared, on either side of the op
+    #[test] fn kscan_shares_pack_past_a_constant_block() {
+        let n = 3500usize;
+        for at in 0..4 {
+            let v: Vec<u64> = (0..n).map(|i| if i >> 10 == at { 1200 } else { 1000 + (i as u64 * 17) % 500 }).collect();
+            let (ev, c1) = (enc_for(&v, 8), vec![1u64; n]);
+            let ec = enc_for(&c1, 8);
+            let (col, one) = ((ev.borrow().to_owned(), v.clone()), (ec.borrow().to_owned(), c1.clone()));
+            let seed_first = [col, one];
+            let [col, one] = &seed_first;
+            let x_first = [(one.0.borrow().to_owned(), one.1.clone()), (col.0.borrow().to_owned(), col.1.clone())];
+            // `1 + v`, `v + 1`, `v - 1`
+            for (op, es) in [(0u8, &x_first), (0, &seed_first), (1, &seed_first)] {
+                for rev in [false, true] {
+                    let bs: Vec<(usize, B)> = es.iter().map(|e| (n, e.0.borrow())).collect();
+                    let got = kscan(op, rev, 6, 6, n, None, &bs, &[], &[], false, false).expect("kscan share").0;
+                    assert_eq!(got.borrow().field(1).bytes().as_ptr(), ev.borrow().field(1).bytes().as_ptr(), "block {at} op {op} rev {rev}: pack was not shared");
+                    check1(op, rev, 6, 6, n, &vec![1u64; n], None, es, &[], &[]);
+                }
+            }
+        }
+    }
+    // the other operand one word per block, not one for the column: the hull is no point, so block by block, still shared
+    #[test] fn kscan_shares_pack_on_a_blockwise_constant() {
+        let n = 3500usize;
+        let v: Vec<u64> = (0..n as u64).map(|i| 1000 + (i * 17) % 500).collect();
+        let k: Vec<u64> = (0..n as u64).map(|i| 1 + (i >> 10)).collect();
+        let (ev, ek) = (enc_for(&v, 8), enc_for(&k, 8));
+        let es = [(ev.borrow().to_owned(), v), (ek.borrow().to_owned(), k)];
+        for op in [0u8, 1] {
+            let bs: Vec<(usize, B)> = es.iter().map(|e| (n, e.0.borrow())).collect();
+            let got = kscan(op, false, 6, 6, n, None, &bs, &[], &[], false, false).expect("kscan share").0;
+            assert_eq!(got.borrow().field(1).bytes().as_ptr(), ev.borrow().field(1).bytes().as_ptr(), "op {op}: pack was not shared");
+            check1(op, false, 6, 6, n, &vec![1u64; n], None, &es, &[], &[]);
+        }
     }
     #[test] fn kscan_shares_pack_on_shift() {
         use core::sync::atomic::Ordering::Relaxed;
