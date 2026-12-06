@@ -300,7 +300,9 @@ pub fn qtype_of_code(c: u8) -> Option<u8> { (0..=u8::MAX).find(|&t| qtype_code(t
 /// `qlean_own_map` at the atom type `t`: what `Enc.WF t n` adds to `check`, in the order of `Own.lean`'s `ownCol`, whose
 /// texts the first three share: a type with a width, its code, kind 2; then the writer's layout (`Coc::std`, which the
 /// Lean body does not model), every value of a `u1` column below 2 (`Column.u1Ok`: a block's base and widest
-/// residual), and a null row below `n` in each flagged block (`foRNul`). False with `why` filled.
+/// residual), and a null row below `n` in each flagged block (`foRNul`). The trailer's `sumn` must equal `n` and its
+/// `sumnul` be the type's null (`coc_sumnul`); `bsum` and `maxv` stay writer-trusted, nothing here recomputes them.
+/// False with `why` filled.
 pub fn fit(t: u8, h: &OwnHead, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
     let code = qtype_code(t).unwrap_or(0);
     if crate::scan::qtype_width(t).is_none() {
@@ -332,6 +334,13 @@ width {}", b, base, w));
     }
     if let Some(b) = (0..m.mblk).find(|&b| m.nul(b) && !(b << m.lg..((b + 1) << m.lg).min(n)).any(|i| c.is_nul(i))) {
         why.say(format_args!("part 0 block {}: flagged as holding a null, and none of its rows below {} is one", b, n));
+        return false;
+    }
+    // the summary trailer is the only part of the sums a reader can compare to something cheap: `bsum` and `maxv` stay trusted
+    let (tn, tnul, w) = (le(p[0], 32 * m.mblk + 8, 8), le(p[0], 32 * m.mblk, 8) as i64, crate::scan::qtype_width(t).unwrap_or(0));
+    if tn != h.n { why.say(format_args!("part 0 trailer: sumn {}, the count the block sums were taken at, found {}", h.n, tn)); return false }
+    if tnul != crate::enc::coc_sumnul(w) {
+        why.say(format_args!("part 0 trailer: sumnul {}, the null of a {}-byte element, found {}", crate::enc::coc_sumnul(w), w, tnul));
         return false;
     }
     true
@@ -519,6 +528,15 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         assert_eq!(fit_say(QT_I64, 7, 2, 2, &[9, 5], flag), "");
         assert_eq!(fit_say(QT_I64, 7, 2, 1, &[9, 5], flag), "part 0 block 0: flagged as holding a null, and none of its rows below 1 is one");
     }
+    // the trailer is writer-trusted except for the two words `fit` compares: sumn to n, sumnul to the type's null
+    #[test] fn fit_refuses_a_wrong_trailer() {
+        use crate::csv::QT_I64;
+        // one block: the trailer starts at byte 32; sumnul, then sumn
+        let sumn = |p: &mut [alloc::vec::Vec<u8>; 2]| p[0][40..48].copy_from_slice(&7u64.to_le_bytes());
+        assert_eq!(fit_say(QT_I64, 7, 2, 3, &[5, 9, 6], sumn), "part 0 trailer: sumn 3, the count the block sums were taken at, found 7");
+        let nul = |p: &mut [alloc::vec::Vec<u8>; 2]| p[0][32..40].copy_from_slice(&0i64.to_le_bytes());
+        assert_eq!(fit_say(QT_I64, 7, 2, 3, &[5, 9, 6], nul), "part 0 trailer: sumnul -9223372036854775808, the null of a 8-byte element, found 0");
+    }
 
     fn tmp(name: &str) -> alloc::ffi::CString {
         let d = std::path::PathBuf::from(std::env::var("TMPDIR").unwrap_or("/data/tmp/relk".into())).join("own-unit");
@@ -530,7 +548,7 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
     // back at their offsets, the file is the layout of the header note
     #[test] fn write_then_map() {
         let p = tmp("w.col");
-        let mut md = [0u8; 32]; md[16] = 10; md[24] = 1;
+        let mut md = [0u8; 32]; md[7] = 0x80; md[16] = 10; md[24] = 1; // sumnul i64::MIN, sumn 0
         write(&p, 7, 2, 0, &[&md, &[]]).unwrap();
         let m = map_at(&p, crate::csv::QT_I64).unwrap();
         assert_eq!((m.n, m.spans.len()), (0, 2));
@@ -566,7 +584,7 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         let p = tmp("h.col");
         write(&p, 0, 5, 9, &[]).unwrap();
         assert!(matches!(head_at(&p), Ok((None, 9))));
-        let mut md = [0u8; 32]; md[16] = 10; md[24] = 1;
+        let mut md = [0u8; 32]; md[7] = 0x80; md[16] = 10; md[24] = 1; // sumnul i64::MIN, sumn 0
         write(&p, 7, 2, 0, &[&md, &[]]).unwrap();
         assert!(matches!(head_at(&p), Ok((Some(crate::csv::QT_I64), 0))));
         write(&p, 2, 2, 0, &[&md, &[]]).unwrap();

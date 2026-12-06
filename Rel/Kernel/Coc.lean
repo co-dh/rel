@@ -111,8 +111,11 @@ carried over, because that is what `Column.blockStarts` recomputes — copying a
 would let the metadata and the denotation drift. `rust/src/coc.rs`'s `coc_offsets` is the same prefix sum.
 
 `nul`, `sumn` and `lg` are the trailer: the null the sums skipped, the count they were taken at and
-the block size's logarithm, `2 ^ lg` elements a block. A caller
-that has no sums to offer passes `0` and `0`, which is what every reader tests for. `step` (`Column.stepAt`) is last,
+the block size's logarithm, `2 ^ lg` elements a block. No Rust
+reader checks the trailer (`Meta::new` reads only `lg`): the readers trust the writer's `bsum` and `maxv`, and only
+`own::fit` enforces anything of the trailer (`sumn = n`, `sumnul` the type's null). A caller that has no sums to offer
+passes `0` and `0`, and the writer-side readers (`Col::coc`, `movable`) reject such a column; a column mapped from disk
+must carry the writer's trailer. `step` (`Column.stepAt`) is last,
 so that adding it moved no offset. -/
 def foRMeta (lg : Nat) (nul : UInt64) (sumn : Nat) (bs : Array (UInt64 × UInt64 × UInt64 × Nat)) (step : UInt64) :
     ByteArray :=

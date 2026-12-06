@@ -505,8 +505,13 @@ every reader trusts the header, so a vector that fails this is a bug where it wa
 a `u1` `foR` and never `bytes`; Frame of Reference takes every fixed-width type, a `boolean` one being `u1` (every
 element but a null 0 or 1, read through `foROpt`, since a null row holds residual 0 and no value does); a `foR` payload's blocks cover its `n`, and a block flagged `nulAt` holds a null row (`foRNul`). A `sym` column is
 its ids, positions in the sorted, distinct dictionary held beside it at the Rel level and never in the payload,
-so id order is symbol order and every integer kernel reads it unchanged (PLAN 8.3). -/
-def WF (t : QAtomicType) (n : USize) (e : Enc) : Prop :=
+so id order is symbol order and every integer kernel reads it unchanged (PLAN 8.3).
+
+`bsum`, `maxv` and the summary trailer (`sumnul`, `sumn`) are writer-trusted and no part of `WF`. The trust is checked
+only by `own::fit` (crate/src/own.rs), which compares `sumn` to `n` and `sumnul` to the type's null at a mapped file,
+and never recomputes `bsum` or `maxv`. It is not checked by the summary readers: `+`/`-` in crate/src/scan.rs,
+`fold_ends`, `carries`, `try_share_shift`, and `move_meta` in crate/src/enc.rs. -/
+def WF(t : QAtomicType) (n : USize) (e : Enc) : Prop :=
   match t, e with
   | t, .foR metadata pack =>
     t.width.isSome ∧ (t = .u1 → ∀ i < n.toNat, ∀ v, foROpt metadata pack (blockStarts metadata) i = some v → v.toNat < 2) ∧
