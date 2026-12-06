@@ -156,9 +156,8 @@ theorem lamDen_elems_mem {C : Obj} (X : _root_.Rel (Obj.El (.arr B)) (Obj.El C))
     lamDen ((elemsDen ≫ memDen) ≫ (elemsDen ≫ X)) =
       (elemsDen : _root_.Rel (Obj.El (.set (.set B))) _) ≫ graph (List.map Subtype.val) ≫ EDen X := by
   funext S r
-  simp only [EDen, Core.Rel.comp, Core.Rel.graph, elemsDen, lamDen_iff, memDen, exists_eq_left, List.mem_map]
-  exact propext (and_congr_right fun _ => forall_congr' fun _ => iff_congr Iff.rfl
-    ⟨fun ⟨y, hy, hX⟩ => ⟨y.val, ⟨y, hy, rfl⟩, hX⟩, fun ⟨_, ⟨y, hy, e⟩, hX⟩ => ⟨y, hy, e ▸ hX⟩⟩)
+  simp only [EDen, Core.Rel.comp, Core.Rel.graph, Relation.Comp, elemsDen, lamDen_iff, memDen, exists_eq_left, List.mem_map]
+  simp [listMem]
 
 /-- **`estUnion` on the program `mss`**, list carrier: `T` is the one-row table literal of `zero` (its value column
     `Gen.atom` at `m0 p0`), `U` the universe `Gen.atom .i64 n m p` of the sums, its words below `2 ^ 62`
