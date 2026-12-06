@@ -709,7 +709,7 @@ def lawInContext (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : List QAtomicType
           let (_, _, cv) ← ctxAt dv
           denMonoAt q (mkAppN (mkConst `Rel.Core.Rel.le [0, 0]) #[mkApp (mkConst ``Rel.Obj.El) oa, mkApp (mkConst ``Rel.Obj.El) ob, cu, cv]) h
       if let some p ← calcMatch step expected true then return .ok p
-      refused := some s!"the cited law fits a part, but the context rebuilt around it proves {← Meta.ppExpr (← Meta.inferType step)} DEBUGA {← Meta.ppExpr (← denSimp (← Meta.inferType step)).expr} DEBUGB {← Meta.ppExpr (← denSimp expected).expr}"
+      refused := some s!"the cited law fits a part, but the context rebuilt around it proves {← Meta.ppExpr (← Meta.inferType step)}"
   let cs := (holes k ⟨A, B, a⟩ ⟨A, B, b⟩).drop 1
   return .error (refused.getD s!"no part of the step is the cited law ({(Res.chain ⟨A, B, a⟩).length}/{(Res.chain ⟨A, B, b⟩).length} factors, {cs.length} contexts:{cs.map fun (_, u, v) => (Res.chain u).length + 100 * (Res.chain v).length})")
 

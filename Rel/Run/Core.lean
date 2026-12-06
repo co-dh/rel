@@ -806,8 +806,9 @@ class Lang.PF.Ob (O : Type) where
 instance : Lang.PF.Ob Obj := ⟨.one, .prod, .sum⟩
 
 /-- `F(σ)`: the position `X i` replaced by `σ i`, every other node its same-named object constructor. A `PF` under
-    `Obj.fix` has every position the recursion place, read at one object (`fun _ => A`). -/
-def Lang.PF.app {O : Type} [o : Lang.PF.Ob O] : {b : Bool} → Lang.PF O b → (Nat → O) → O
+    `Obj.fix` has every position the recursion place, read at one object (`fun _ => A`). Reducible as `Obj.El` is:
+    v4.36 checks a simp lemma's argument types reducibly, so `α`'s `(F.app σ).El` must meet `(.sum A B).El`. -/
+@[reducible] def Lang.PF.app {O : Type} [o : Lang.PF.Ob O] : {b : Bool} → Lang.PF O b → (Nat → O) → O
   | _, .one, _ => o.one
   | _, .const C, _ => C
   | _, .X i, σ => σ i
