@@ -161,8 +161,8 @@
     "deps": [
       "RUNONLY"
     ],
-    "sha": "b2ed087",
-    "hold": "paused 2026-12-05 after step B (b2ed087); review 2026-12-06: Rust readers refuse step != 1, so a step > 1 column is unreadable (/data/tmp/review-1205/g4-report.md #1-3), sent to sonrel"
+    "sha": "dcc3157",
+    "hold": "step C merged dcc3157 (gate green): Rust readers decode base + step*r, writer refuses off-lattice keys. Open: Lean encodeAt does not enforce congruence (Rust export only); no Rust-vs-Lean pair for gather/asc_blk/keys_blk at step 3; null rows at step > 1 refused, not implemented."
   },
   {
     "id": "GEN-ADJ",
