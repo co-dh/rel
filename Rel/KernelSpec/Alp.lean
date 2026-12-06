@@ -113,7 +113,6 @@ theorem foRWF_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw :
         0 else
       (if m * 2 ^ lg + j < n then Kernel.Coc.keyAt w x (m * 2 ^ lg + j) - e.2.2.2.1 else 0).toUInt64 / 1)
     (fun a m e => rfl)
-  dsimp only at hQ
   generalize (Array.foldl _ (ByteArray.empty, 0) bs).1 = pack at hQ ⊢
   refine ⟨by rw [hnb, hbsz, hBM], hQ.1, fun b hb => ?_⟩
   rw [Column.widthAt, (hMb b (hnb ▸ hb)).2]; simp only [Array.getElem_map]; rw [hbget b (hnb ▸ hb)]

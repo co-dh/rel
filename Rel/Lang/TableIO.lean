@@ -19,8 +19,9 @@ theorem ofRun_ok {A B : Obj} {x : String} {r : Rel.Rel A B} {t : Tab A B} {s s' 
     (h : ofRun x r s = .ok t s') : ofRunE x r = .ok t := by
   unfold ofRun IO.ofExcept at h
   cases e : ofRunE x r with
-  | error m => rw [e] at h; simp [throw, throwThe, MonadExceptOf.throw, EST.throw] at h
-  | ok u => rw [e] at h; simp [pure, EST.pure] at h; rw [h.1]
+  -- v4.33's `IO` instances are auxiliary defs simp does not unfold; `cases` reduces them
+  | error m => rw [e] at h; cases h
+  | ok u => rw [e] at h; cases h; rfl
 
 /-- A run of `ofRun` that returns `t` is `r.runE {}` returning `t`. -/
 theorem ofRun_runE {A B : Obj} {x : String} {r : Rel.Rel A B} {t : Tab A B} {s s' : Void IO.RealWorld}
@@ -40,11 +41,11 @@ theorem io_bind_ok {α β : Type} {x : IO α} {f : α → IO β} {s s' : Void IO
   · cases h
 
 theorem io_pure_ok {α : Type} {a b : α} {s s' : Void IO.RealWorld} (h : (pure a : IO α) s = .ok b s') : a = b := by
-  simp only [pure, EST.pure] at h; cases h; rfl
+  cases h; rfl
 
 theorem io_throw_ne {α : Type} {e : IO.Error} {b : α} {s s' : Void IO.RealWorld}
     (h : (throw e : IO α) s = .ok b s') : False := by
-  simp [throw, throwThe, MonadExceptOf.throw, EST.throw] at h
+  cases h
 
 /-- `same` returns its column cast along the equality of the counts it checked. -/
 theorem same_ok {F : USize → Type} {fx fy : String} {n : USize} {y : (m : USize) × F m} {z : F n}
@@ -59,8 +60,8 @@ theorem ofExcept_ok {α : Type} {e : Except String α} {a : α} {s s' : Void IO.
     (h : IO.ofExcept e s = .ok a s') : e = .ok a := by
   unfold IO.ofExcept at h
   cases e with
-  | error m => simp [throw, throwThe, MonadExceptOf.throw, EST.throw] at h
-  | ok b => simp only [pure, EST.pure] at h; cases h; rfl
+  | error m => cases h
+  | ok b => cases h; rfl
 
 /-- `failAt` that returned ran a `k` that passed. -/
 theorem failAt_ok {n : USize} {what : String} {k : Except String Unit} {bad : Unit → Except String (Arr .u1 n)}
@@ -421,7 +422,6 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkSet_ok h5 h2'
         (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial⟩⟩
     · simp only [↓reduceIte] at h
-      obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, h2'⟩, fun ho => absurd ho (by simp)⟩
   | o, .nonEmpty b, dir, p, s, s', r, h => by
@@ -439,7 +439,6 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkNonEmpty_ok h5
         (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial⟩⟩
     · simp only [↓reduceIte] at h
-      obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, h2'⟩, fun ho => absurd ho (by simp)⟩
   | o, .sum a b, dir, p, s, s', r, h => by
@@ -465,7 +464,6 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
         exact ⟨hS, fun _ => fillBad_wf dir (.sum a b) p _ _ hS h6 _
           fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)⟩
       · simp only [↓reduceIte] at h
-        obtain ⟨u, s6, h6, h⟩ := io_bind_ok h
         have := io_pure_ok h; subst this
         exact ⟨hS, fun ho => absurd ho (by simp)⟩
   | o, .fix F, dir, p, s, s', r, h => by
@@ -484,7 +482,6 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       exact ⟨⟨hb, he⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, he, fun i _ => cellTreeBad_none ht i (by simp),
         fun i _ => cellDepthBad_none hd i (by simp)⟩⟩
     · simp only [↓reduceIte] at h
-      obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, he⟩, fun ho => absurd ho (by simp)⟩
 /-- `Lang.PF.readCols` holds `Lang.PF.Shape` of the columns it reads, and `WFOn` every row where they are owned:
@@ -541,7 +538,6 @@ theorem _root_.Rel.Lang.PF.readCols_wf : (o : Bool) → {b : Bool} → (F : Lang
         exact ⟨hS, fun _ => Lang.PF.fillBad_wf dir (.sum f g hc) p _ _ hS h6 _
           fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)⟩
       · simp only [↓reduceIte] at h
-        obtain ⟨u, s6, h6, h⟩ := io_bind_ok h
         have := io_pure_ok h; subst this
         exact ⟨hS, fun ho => absurd ho (by simp)⟩
 end

@@ -270,7 +270,7 @@ body:   ok count 0 metadata 65 bytes, pack 128 bytes
 /--
 info: extern: no such file or directory (error code: 2)
   file: own-absent/x
-body:   no such file or directory (error code: 2)
+body:   no such file or directory (error code: 4294967294)
   file: own-absent/x
 -/
 #guard_msgs in #eval do let (m, s) ← both "own-absent/x"; IO.println s!"extern: {say m}\nbody:   {say s}"

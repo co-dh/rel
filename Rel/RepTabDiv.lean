@@ -234,7 +234,6 @@ theorem mem_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) B} (h : Ta
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨wd, hwd, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨Tn, G, u⟩, hex, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sg, hsg, h⟩ := h
@@ -364,7 +363,6 @@ theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.c
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨N, hpl, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨F, hF, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w₁, hw₁, h⟩ := h
@@ -555,7 +553,6 @@ theorem Vals.zip_row {A B : Obj} {n : USize} {X : Vals (.arr A) n} {Y : Vals (.a
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w₁, hw₁, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w₂, hw₂, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
@@ -659,7 +656,6 @@ theorem Vals.cat_wf {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.ca
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨N, hpl, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨F, hF, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w₁, hw₁, h⟩ := h
@@ -701,7 +697,6 @@ theorem Vals.zip_wf {A B : Obj} {n : USize} {X : Vals (.arr A) n} {Y : Vals (.ar
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w₁, hw₁, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w₂, hw₂, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
@@ -788,7 +783,6 @@ theorem length_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) .long} 
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨wd, hwd, h⟩ := h
   rw [canon_holds h ⟨hX, trivial⟩]
   have hm63 : m.toNat < 2 ^ 63 := by omega
@@ -996,7 +990,6 @@ theorem uncons_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.prod B (
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨lt, hlt, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨M, sel⟩, hwh, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sM, hsM, h⟩ := h
@@ -1039,7 +1032,6 @@ theorem unsnoc_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.prod (.a
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨lt, hlt, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨M, sel⟩, hwh, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨eM, heM, h⟩ := h
@@ -1058,7 +1050,6 @@ theorem uncons_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.prod 
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨lt, hlt, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨M, sel⟩, hw, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sM, hsM, h⟩ := h
@@ -1126,7 +1117,6 @@ theorem unsnoc_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.prod 
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨lt, hlt, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨M, sel⟩, hw, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨eM, heM, h⟩ := h
@@ -1254,7 +1244,6 @@ theorem uncat_canonical {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.pr
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨Tn, G, u⟩, hex, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sG, hsG, h⟩ := h
@@ -1279,7 +1268,6 @@ theorem uncat_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.prod (
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨Tn, G, u⟩, hex, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sG, hsG, h⟩ := h
@@ -1475,7 +1463,6 @@ theorem Tab.ldivOf_holds {A B C : Obj} {r : Tab A B} {s : Tab A C} {UB : Tab B B
   split at h
   · rw [Except.bind_eq_ok'] at h; obtain ⟨_, h', -⟩ := h; cases h'
   rename_i hN63
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨bs, hbs, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨bv, bp⟩, hbasc, h⟩ := h; try dsimp only at h
@@ -1761,7 +1748,8 @@ theorem Tab.ldivOf_holds {A B C : Obj} {r : Tab A B} {s : Tab A C} {UB : Tab B B
     · intro hc
       obtain ⟨j, h1, -⟩ := (ran_holds huc hUC.2 c c).2 ⟨rfl, hc⟩
       exact ⟨j, h1⟩
-  rw [Lang.ldivDen_iff]
+  -- v4.33 matches `Core.Rel` against `R.Holds`'s function type at `.implicit`, where it does not unfold
+  erw [Lang.ldivDen_iff]
   rw [hP, hD, hU]
   by_cases hb : ∃ a, R.Holds a b
   · constructor
@@ -1815,7 +1803,6 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
   rw [Except.bind_eq_ok'] at h; obtain ⟨N, hcat, h⟩ := h; try dsimp only at h
   split at h; · cases h
   rename_i hN
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨es, hes, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨vs, p⟩, hasc, h⟩ := h; try dsimp only at h
@@ -2272,7 +2259,7 @@ theorem lamOf_den {n : USize} {D : Vals A n} {R r : Tab A B} {T : Tab A (.arr B)
     simp only [Fin.getElem_fin] at h2 h4
     rw [← h2, ← h4]; exact this
   rw [lamOf_holds hr h wD wr wR]
-  rw [Lang.lamDen_iff]
+  erw [Lang.lamDen_iff]
   constructor
   · rintro ⟨hD, hm, ho⟩; exact ⟨hD, up ys ho, hm⟩
   · rintro ⟨hD, hp, hm⟩
@@ -2303,7 +2290,6 @@ theorem mem_canonical {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) B} (h 
   dsimp only [Tab.mem] at h
   split at h; · cases h
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨wd, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨Tn, G, u⟩, -, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sg, -, h⟩ := h
@@ -2321,7 +2307,7 @@ theorem setify_den {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.arr B)}
   rw [Except.bind_eq_ok'] at h; obtain ⟨G, hG, h⟩ := h
   obtain ⟨U, hU, wU⟩ := mem_canonical hG hw
   rw [lamOf_den hU h hw (mem_wf hG hw) wU]
-  rw [Lang.lamDen_iff, Lang.lamDen_iff]
+  erw [Lang.lamDen_iff, Lang.lamDen_iff]
   have hm' : (∃ i, X.row i = xs) → ∀ b, U.Holds xs b ↔ b ∈ xs := fun hX b =>
     (canon_holds hU wU xs b).symm.trans ((mem_holds hG hw xs b).trans (and_iff_right hX))
   constructor
@@ -2387,8 +2373,6 @@ private theorem toNonEmpty_parts {n : USize} {X : Vals (.arr B) n} {T : Tab (.ar
   rename_i hb
   simp only [bind] at h
   rw [Except.bind_eq_ok'] at h
-  obtain ⟨_, -, h⟩ := h
-  rw [Except.bind_eq_ok'] at h
   obtain ⟨lt, hlt, h⟩ := h
   rw [Except.bind_eq_ok'] at h
   obtain ⟨⟨k, sel⟩, hsel, h⟩ := h
@@ -2444,7 +2428,7 @@ theorem tau_den {A : Obj} {n : USize} {X : Vals A n} {T : Tab A (.arr A)} (h : T
   unfold Tab.tau at h; simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨I, hI, h⟩ := h
   rw [lam_den h wX (idU_wf hI wX)]
-  rw [Lang.lamDen_iff]
+  erw [Lang.lamDen_iff]
   have lirr : ∀ x, ¬A.lt x x := fun x => List.lt_irrefl _
   have lasym : ∀ x y, A.lt x y → ¬A.lt y x := fun _ _ => List.lt_asymm
   constructor
@@ -2500,7 +2484,6 @@ theorem atIx_holds {B : Obj} {n : USize} {X : Vals (.prod (.arr B) .long) n} {T 
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨lt, hl, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨ge, hg, h⟩ := h

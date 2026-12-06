@@ -165,7 +165,7 @@ theorem scanArr_first_word {n : USize} {P : Enc} {hs : kscanStream .first [(n, P
     obtain ⟨v, hc, ho⟩ := hrow i hi
     simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hc
     subst hc
-    simpa only [if_neg (by decide : QAtomicType.i64 ≠ .u1), Arr.enc] using ho
+    exact ho
   · cases h
 
 /-- **`Vals.cells` lays cell `i` out at `[Σ_{<i} w, Σ_{≤i} w)`** of its payload, as the words of `lo` and `hi`. -/
@@ -452,7 +452,6 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     split at h; · cases h
     rename_i hb
     simp only [bind] at h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨s, hs, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨e, he, h⟩ := h
@@ -509,7 +508,6 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     split at h; · cases h
     rename_i hb
     simp only [bind] at h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
     obtain ⟨_, -, h⟩ := Except.bind_eq_ok'.1 h
     split at h
@@ -579,7 +577,6 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     split at h; · cases h
     rename_i hb
     simp only [bind] at h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨s, hs, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨e, he, h⟩ := h
@@ -628,7 +625,6 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     split at h; · cases h
     rename_i hb
     simp only [bind] at h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
     obtain ⟨_, -, h⟩ := Except.bind_eq_ok'.1 h
     split at h
@@ -933,8 +929,7 @@ theorem cellsAscK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} 
   simp only [Bind.bind] at h
   by_cases hnm : 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat
   · rw [if_pos hnm] at h; cases h
-  rw [if_neg hnm, Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨L, hL, h⟩ := h
+  rw [if_neg hnm, Except.bind_eq_ok'] at h; obtain ⟨L, hL, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨H, hH, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨d, hd, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
@@ -942,7 +937,6 @@ theorem cellsAscK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} 
   by_cases hT : 2 ^ 63 < 2 * T.toNat
   · simp only [if_pos hT] at h; cases h
   simp only [if_neg hT] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨-, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨s, hs, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨i0, hi0, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨X, hX, h⟩ := h
@@ -1092,11 +1086,10 @@ theorem cellsNonEmptyK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i6
   simp only [if_true, Option.some.injEq, Bool.false_eq_true, if_false] at hdi
   simp only [Op.eval, Op.w, Op.i, Except.ok.injEq] at hv; subst hv
   have hlt : (ColB.get lo i).toInt < (ColB.get hi i).toInt := by
-    split at hdi
-    · cases hdi
-    · rename_i hn
-      simp only [decide_eq_true_eq] at hn
-      rw [Int64.le_iff_toInt_le, toInt64_toInt_nat (x := (ColB.get hi i).toInt.toNat) (by omega),
+    -- v4.33's `split` does not reach the `if` under `hdi`'s `% 2`
+    by_cases hn : (ColB.get hi i).toInt.toNat.toUInt64.toInt64 ≤ (ColB.get lo i).toInt.toNat.toUInt64.toInt64
+    · simp only [hn] at hdi; exact absurd hdi (by decide)
+    · rw [Int64.le_iff_toInt_le, toInt64_toInt_nat (x := (ColB.get hi i).toInt.toNat) (by omega),
         toInt64_toInt_nat (x := (ColB.get lo i).toInt.toNat) (by omega)] at hn
       omega
   unfold sliceRows
@@ -1130,10 +1123,8 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [hps] at h
     cases ht : cellTreeBad F lo hi f (fun i => P.get i) <;> simp only [ht] at h
-    · rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
-      cases hd : cellDepthBad F lo hi d f (fun i => P.get i) <;> simp only [hd] at h
-      · rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
-        rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
+    · cases hd : cellDepthBad F lo hi d f (fun i => P.get i) <;> simp only [hd] at h
+      · rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
         have hf := Lang.PF.cellsOkOnK_ok f h
         rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
         simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, ht, hd, hf, Option.isNone_none, Bool.and_self]
