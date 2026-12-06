@@ -52,10 +52,8 @@ abbrev Tm.cfilterBody (E C : Obj) (k d : Nat) : Tm (.arr E) (.arr E) :=
 
 theorem Tm.cfilterStep_iff {E C : Obj} (ρ : Val) (k d : Nat) (x : E.El) (u w : List E.El) :
     (Tm.cfilterStep E C k d).den ρ (x, u) w ↔ ((∃ c, ρ k E C x c) ∧ w = x :: u) ∨ ((∃ c, ρ d E C x c) ∧ w = u) := by
-  -- `den_cons` last: its lambda must land applied, not as the `Core.Rel` argument of `≫`
-  simp only [Tm.den, Tm.dom_den, Core.Rel.union_apply, Core.Rel.comp_apply,
+  simp only [Tm.den, Tm.dom_den, Prim.den_cons, Core.Rel.union_apply, Core.Rel.comp_apply,
     Core.Rel.inter_apply, Core.Rel.id, Core.Rel.recip, Core.Rel.graph, Prod.exists, Prod.mk.injEq]
-  simp only [Prim.den_cons]
   constructor
   · rintro (⟨a, b, ⟨⟨rfl, rfl⟩, c, ⟨_, rfl, h⟩, -⟩, rfl⟩ | ⟨a, b, ⟨⟨rfl, rfl⟩, c, ⟨_, rfl, h⟩, -⟩, rfl⟩)
     · exact Or.inl ⟨⟨c, h⟩, rfl⟩
@@ -154,7 +152,7 @@ theorem Tm.filterPointfree_den {A B C : Obj} {k d k' d' : Nat} {c c' : Lean.Name
       exact ⟨fun ⟨c, b, h1, h2⟩ => ⟨b, h1, c, h2⟩, fun ⟨b, h1, c, h2⟩ => ⟨c, b, h1, h2⟩⟩
   rw [hR]
   funext xs ys; apply propext
-  refine Iff.trans ?_ (cfiltL_zip _ _ _ xs ys)
+  rw [← cfiltL_zip]
   simp only [↓hL, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp_apply, Core.Rel.rpair,
     Core.Rel.graph, Core.Rel.id]
   constructor

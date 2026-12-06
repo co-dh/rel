@@ -165,11 +165,10 @@ abbrev leqDen (t : QAtomicType) (TU : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom
 
 theorem leqDen_iff (t : QAtomicType) (TU : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom t))) (a b : Obj.El (.atom t)) :
     leqDen t TU a b ↔ (∃ v, TU a v) ∧ (∃ v, TU b v) ∧ leAt t a b := by
-  -- v4.33's simp leaves the inner `leAt t ≫ inU TU` folded: `inU TU b b` is matched as `𝟙 ∩ TU ≫ TU°`
   simp only [Core.Rel.comp_apply, inU_iff]
   constructor
-  · rintro ⟨_, ⟨rfl, ha⟩, _, h, rfl, v, hb, -⟩; exact ⟨ha, ⟨v, hb⟩, h⟩
-  · rintro ⟨ha, ⟨v, hb⟩, h⟩; exact ⟨a, ⟨rfl, ha⟩, b, h, rfl, v, hb, hb⟩
+  · rintro ⟨_, ⟨rfl, ha⟩, _, h, rfl, hb⟩; exact ⟨ha, hb, h⟩
+  · rintro ⟨ha, hb, h⟩; exact ⟨a, ⟨rfl, ha⟩, b, h, rfl, hb⟩
 
 /-- `<` on the universe `TU` of the atom `t`. -/
 abbrev ltDen (t : QAtomicType) (TU : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom t))) : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom t)) :=
@@ -179,8 +178,8 @@ theorem ltDen_iff (t : QAtomicType) (TU : Core.Rel (Obj.El (.atom t)) (Obj.El (.
     ltDen t TU a b ↔ (∃ v, TU a v) ∧ (∃ v, TU b v) ∧ ltAt t a b := by
   simp only [Core.Rel.comp_apply, inU_iff]
   constructor
-  · rintro ⟨_, ⟨rfl, ha⟩, _, h, rfl, v, hb, -⟩; exact ⟨ha, ⟨v, hb⟩, h⟩
-  · rintro ⟨ha, ⟨v, hb⟩, h⟩; exact ⟨a, ⟨rfl, ha⟩, b, h, rfl, v, hb, hb⟩
+  · rintro ⟨_, ⟨rfl, ha⟩, _, h, rfl, hb⟩; exact ⟨ha, hb, h⟩
+  · rintro ⟨ha, hb, h⟩; exact ⟨a, ⟨rfl, ha⟩, b, h, rfl, hb⟩
 
 /-- The word `Int64`'s verb `k` answers on `p`: `some` of the step when it is not the null and, for `+ - *`, not wrapped. -/
 def stepOpt (k : UInt8) (p : Int64 × Int64) : Option Int64 :=

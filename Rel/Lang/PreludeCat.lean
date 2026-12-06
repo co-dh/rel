@@ -108,10 +108,10 @@ theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El)
     rw [List.foldl_cons]; exact hg l ys
   constructor
   · rintro ⟨b, ⟨⟨f, s⟩, ⟨⟨_, rfl, h1⟩, ⟨_, ⟨_, rfl, h3⟩, h2⟩⟩, rfl⟩, rfl⟩
-    rw [hr] at h3; subst h3; simp only [hs, hm] at h1 h2
+    subst h3
     rw [h1, h2, hf, List.reverse_reverse]
   · rintro rfl
-    exact ⟨_, ⟨(Sum.inr ys, List.map Sum.inl xs.reverse), ⟨⟨_, rfl, rfl⟩, ⟨_, ⟨_, rfl, (hr _ _).2 rfl⟩, (hm _ _).2 rfl⟩⟩, rfl⟩,
+    exact ⟨_, ⟨(Sum.inr ys, List.map Sum.inl xs.reverse), ⟨⟨_, rfl, rfl⟩, ⟨_, ⟨_, rfl, rfl⟩, rfl⟩⟩, rfl⟩,
       by rw [hf, List.reverse_reverse]⟩
 
 /-- **`cat`'s text means the row** (Q3 = G): the body the prelude elaborates, `prelude.cat.body`, at any objects `σ`
