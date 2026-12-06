@@ -844,15 +844,14 @@ theorem rowOK_cmpRel (b : Bool) : RowOK (ordSym b) := by
   exact rowOK_args (c := ⟨_, fun σ => (σ₁ σ, σ₁ σ)⟩) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
     rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil,
       show rowArity (ordSym true) = 1 by decide, show rowArity (ordSym false) = 1 by decide] at hn <;> try omega
-    rcases σ with _ | ⟨a, σ⟩ <;>
-      simp only [Codes.at, List.getElem?_cons_zero, List.getD_cons_zero, List.getD_nil] at hv
+    rcases σ with _ | ⟨a, σ⟩ <;> (try dsimp only [List.getD, List.getElem?_cons_zero, Option.getD_some] at hv) <;>
+      simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+        Option.some.injEq] at hv
     all_goals
-      split at hv
-      case isFalse => simp at hv
-      rename_i he; revert hv; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hv
+      obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
       cases hv
       refine ⟨?_, fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
-      · first | exact GenK.cmp_wf | (cases Y <;> first | exact GenK.cmp_wf | exact trivial)
+      · first | exact GenK.cmp_wf | (cases ‹Obj› <;> first | exact GenK.cmp_wf | exact trivial)
       rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
       split at hss
       case isFalse => exact hss.elim
@@ -866,8 +865,9 @@ theorem rowOK_cmpRel (b : Bool) : RowOK (ordSym b) := by
               | exact fun K wK => Eq.mp (congrArg (Rel.Rel.Reps K _) (ordRelDen_eq _ _ T).symm)
                   (GenK.cmp_sound hss (hw _ (List.mem_singleton_self _)) K wK)
               | exact fun _ _ => (GenK.reps_iff _ _ _).2 fun t h => by
-                  simp [Rel.Rel.runE, GenK.cmpRel, List.getD_cons_zero] at h)
+                  dsimp only [List.getD_cons_zero, GenK.cmpRel] at h; exact absurd h (by simp [Rel.Rel.runE]))
       · rename_i h; exact absurd ⟨rfl, rfl⟩ h
+#exit
 
 theorem rowOK_sum : RowOK "sum" := rowOK_of (c := RowCode.sum) rfl rfl fun _ σ _ _ _ _ hv => by
   cases hv
