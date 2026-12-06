@@ -23,7 +23,12 @@ pub fn blocks_view<'a>(what: &str, m: usize, e: B<'a>) -> Result<Blocks<'a>, Str
 pub fn for_view<'a>(what: &str, m: usize, e: B<'a>) -> Result<coc::Coc<'a>, String> {
     if e.tag() != FOR { return Err(format!("{what}: constructor {} is not foR", e.tag())) }
     let (md, pk) = (e.field(0).bytes(), e.field(1).bytes());
-    if let Ok(c) = coc::view(md, pk, m) && c.std(m) { return Ok(c) }
+    match coc::view(md, pk, m) {
+        Ok(c) if c.std(m) => return Ok(c),
+        // the layout text below would hide which step was refused
+        Err(e @ coc::ViewErr::Step(_)) => return Err(format!("{what}: {e}")),
+        _ => {}
+    }
     // `Column.nblk` and `Column.lgAt`: a byte past the metadata reads 0, as `bitsAt` does
     let nb = md.len() / 33;
     let lg = (0..8).fold(0u64, |v, k| v | (md.get(32 * nb + 16 + k).copied().unwrap_or(0) as u64) << (8 * k));

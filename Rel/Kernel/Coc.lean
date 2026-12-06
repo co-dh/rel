@@ -112,8 +112,10 @@ would let the metadata and the denotation drift. `rust/src/coc.rs`'s `coc_offset
 
 `nul`, `sumn` and `lg` are the trailer: the null the sums skipped, the count they were taken at and
 the block size's logarithm, `2 ^ lg` elements a block. A caller
-that has no sums to offer passes `0` and `0`, which is what every reader tests for. -/
-def foRMeta (lg : Nat) (nul : UInt64) (sumn : Nat) (bs : Array (UInt64 × UInt64 × UInt64 × Nat)) : ByteArray :=
+that has no sums to offer passes `0` and `0`, which is what every reader tests for. `step` (`Column.stepAt`) is last,
+so that adding it moved no offset. -/
+def foRMeta (lg : Nat) (nul : UInt64) (sumn : Nat) (bs : Array (UInt64 × UInt64 × UInt64 × Nat)) (step : UInt64) :
+    ByteArray :=
   (bs.foldl (init := ByteArray.empty) fun acc b => Rel.Column.pushBits acc b.1 8)
     ++ (bs.foldl (init := ByteArray.empty) fun acc b => Rel.Column.pushBits acc b.2.1 8)
     ++ (bs.foldl (init := (ByteArray.empty, 0)) fun (acc, pos) b =>
@@ -121,7 +123,8 @@ def foRMeta (lg : Nat) (nul : UInt64) (sumn : Nat) (bs : Array (UInt64 × UInt64
     ++ (bs.foldl (init := ByteArray.empty) fun acc b => Rel.Column.pushBits acc b.2.2.1 8)
     ++ Rel.Column.pushBits (Rel.Column.pushBits (Rel.Column.pushBits ByteArray.empty nul 8) sumn.toUInt64 8)
         lg.toUInt64 8
-    ++ bs.foldl (init := ByteArray.empty) fun acc b => acc.push b.2.2.2.toUInt8
+    ++ (bs.foldl (init := ByteArray.empty) fun acc b => acc.push b.2.2.2.toUInt8)
+    ++ Rel.Column.pushBits ByteArray.empty step 8
 
 /-- Block `b`, of `B` elements, of a nullable column (`1+atom`, owner decision K) where it holds a null: `x` its `n`
 `w`-byte elements, row `i` the null where `Column.bitAt nul i`. Its values are the keys of the other rows less
@@ -177,7 +180,7 @@ def encodeAt (lg : Nat) (width : USize) (x : ByteArray) (nul : ByteArray := .emp
       if lo + j < n && (Rel.Column.bitAt nul (lo + j) || 128 ≤ d && keyAt w x (lo + j) == Int64.minValue) then 0 else
       (if lo + j < n then keyAt w x (lo + j) - f else 0).toUInt64,
       b + 1)).1
-  (foRMeta lg (sumNul w) n (bs.map fun (mn, mx, s, _, d) => (mn.toUInt64, mx.toUInt64, s, d)), pack)
+  (foRMeta lg (sumNul w) n (bs.map fun (mn, mx, s, _, d) => (mn.toUInt64, mx.toUInt64, s, d)) 1, pack)
 
 /-- A dense payload of `width`-byte elements as its `foR` column: where every producer of a fixed-width column
 (a literal, `ofAtoms`, `blank`, a kernel's answer) enters the one encoding.

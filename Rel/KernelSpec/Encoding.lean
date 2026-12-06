@@ -263,9 +263,9 @@ theorem foldl_pair_size {E : Type} (f : ByteArray × Nat → E → ByteArray × 
   | nil => simp
   | cons e l ih => simp only [List.foldl_cons, ih, hf, List.length_cons]; omega
 
-/-- `Coc.foRMeta`'s size: 33 bytes a block and the 24-byte trailer. -/
-theorem foRMeta_size (lg : Nat) (nul : UInt64) (sumn : Nat) (bs : Array (UInt64 × UInt64 × UInt64 × Nat)) :
-    (Kernel.Coc.foRMeta lg nul sumn bs).size = 33 * bs.size + 24 := by
+/-- `Coc.foRMeta`'s size: 33 bytes a block, the 24-byte trailer and the 8-byte step. -/
+theorem foRMeta_size (lg : Nat) (nul : UInt64) (sumn : Nat) (bs : Array (UInt64 × UInt64 × UInt64 × Nat))
+    (step : UInt64) : (Kernel.Coc.foRMeta lg nul sumn bs step).size = 33 * bs.size + 32 := by
   have e0 : ByteArray.empty.size = 0 := rfl
   obtain ⟨s1, -, -⟩ := foldl_pushBits (fun b : UInt64 × UInt64 × UInt64 × Nat => b.1) 8 (by decide) bs.toList ByteArray.empty
   obtain ⟨s2, -, -⟩ := foldl_pushBits (fun b : UInt64 × UInt64 × UInt64 × Nat => b.2.1) 8 (by decide) bs.toList ByteArray.empty
@@ -277,15 +277,18 @@ theorem foRMeta_size (lg : Nat) (nul : UInt64) (sumn : Nat) (bs : Array (UInt64 
   have s3 := foldl_pair_size (fun (x : ByteArray × Nat) (b : UInt64 × UInt64 × UInt64 × Nat) =>
     (Column.pushBits x.fst x.snd.toUInt64 8, x.snd + 2 ^ lg * (b.snd.snd.snd % 128) / 8))
     (fun _ _ => by simp only [Column.pushBits_size]) bs.toList (ByteArray.empty, 0)
+  have sS : (Column.pushBits ByteArray.empty step 8).size = 8 := by simp only [Column.pushBits_size, e0]
   simp only [e0, Nat.zero_add, Array.length_toList] at s1 s2 s3 s4 s6
   unfold Kernel.Coc.foRMeta
-  simp only [← Array.foldl_toList, ByteArray.size_append, s1, s2, s3, s4, s6, sT]; omega
+  simp only [← Array.foldl_toList, ByteArray.size_append, s1, s2, s3, s4, s6, sT, sS]; omega
 
 theorem foRMeta_reads (lg : Nat) (hlg : lg < 2 ^ 64) (nul : UInt64) (sumn : Nat)
-    (bs : Array (UInt64 × UInt64 × UInt64 × Nat)) (hw : ∀ b (h : b < bs.size), bs[b].2.2.2 < 256) :
-    Column.nblk (Kernel.Coc.foRMeta lg nul sumn bs) = bs.size ∧ Column.lgAt (Kernel.Coc.foRMeta lg nul sumn bs) = lg ∧
-    ∀ b (h : b < bs.size), Column.baseAt (Kernel.Coc.foRMeta lg nul sumn bs) b = bs[b].1 ∧
-      Column.widthByte (Kernel.Coc.foRMeta lg nul sumn bs) b = bs[b].2.2.2 := by
+    (bs : Array (UInt64 × UInt64 × UInt64 × Nat)) (step : UInt64) (hw : ∀ b (h : b < bs.size), bs[b].2.2.2 < 256) :
+    Column.nblk (Kernel.Coc.foRMeta lg nul sumn bs step) = bs.size ∧
+    Column.lgAt (Kernel.Coc.foRMeta lg nul sumn bs step) = lg ∧
+    Column.stepAt (Kernel.Coc.foRMeta lg nul sumn bs step) = step ∧
+    ∀ b (h : b < bs.size), Column.baseAt (Kernel.Coc.foRMeta lg nul sumn bs step) b = bs[b].1 ∧
+      Column.widthByte (Kernel.Coc.foRMeta lg nul sumn bs step) b = bs[b].2.2.2 := by
   have e0 : ByteArray.empty.size = 0 := rfl
   obtain ⟨s1, -, g1⟩ := foldl_pushBits (fun b : UInt64 × UInt64 × UInt64 × Nat => b.1) 8 (by decide) bs.toList ByteArray.empty
   obtain ⟨s2, -, -⟩ := foldl_pushBits (fun b : UInt64 × UInt64 × UInt64 × Nat => b.2.1) 8 (by decide) bs.toList ByteArray.empty
@@ -301,9 +304,9 @@ theorem foRMeta_reads (lg : Nat) (hlg : lg < 2 ^ 64) (nul : UInt64) (sumn : Nat)
     (Column.pushBits x.fst x.snd.toUInt64 8, x.snd + 2 ^ lg * (b.snd.snd.snd % 128) / 8))
     (fun _ _ => by simp only [Column.pushBits_size]) bs.toList (ByteArray.empty, 0)
   simp only [e0, Array.length_toList, Nat.zero_add] at s3
-  have hn : Column.nblk (Kernel.Coc.foRMeta lg nul sumn bs) = bs.size := by
+  have hn : Column.nblk (Kernel.Coc.foRMeta lg nul sumn bs step) = bs.size := by
     rw [Column.nblk, foRMeta_size]; omega
-  refine ⟨hn, ?_, fun b hb => ⟨?_, ?_⟩⟩
+  refine ⟨hn, ?_, ?_, fun b hb => ⟨?_, ?_⟩⟩
   · unfold Column.lgAt
     rw [hn]
     unfold Kernel.Coc.foRMeta
@@ -312,23 +315,36 @@ theorem foRMeta_reads (lg : Nat) (hlg : lg < 2 ^ 64) (nul : UInt64) (sumn : Nat)
       lg.toUInt64 8) _ 16 8 (fun k hk => ?_)]
     · have := bitsAt_pushBits8 (Column.pushBits (Column.pushBits ByteArray.empty nul 8) sumn.toUInt64 8) lg.toUInt64
       rw [sT2] at this; rw [this, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlg]
-    rw [ba_append_left _ _ _ (by simp only [ByteArray.size_append, s1, s2, s3, s4, sT]; omega),
+    rw [ba_append_left _ _ _ (by simp only [ByteArray.size_append, s1, s2, s3, s4, s6, sT]; omega),
+      ba_append_left _ _ _ (by simp only [ByteArray.size_append, s1, s2, s3, s4, sT]; omega),
       ba_append_right' _ _ _ (by simp only [ByteArray.size_append, s1, s2, s3, s4]; omega)]
     simp only [ByteArray.size_append, s1, s2, s3, s4]
     have e : ∀ m, m = 16 + k → (Column.pushBits (Column.pushBits (Column.pushBits ByteArray.empty nul 8)
         sumn.toUInt64 8) lg.toUInt64 8)[m]? = (Column.pushBits (Column.pushBits (Column.pushBits ByteArray.empty nul 8)
         sumn.toUInt64 8) lg.toUInt64 8)[16 + k]? := fun m hm => hm ▸ rfl
     exact e _ (by omega)
+  · unfold Column.stepAt
+    rw [hn]
+    unfold Kernel.Coc.foRMeta
+    simp only [← Array.foldl_toList]
+    rw [bitsAt_shift _ (Column.pushBits ByteArray.empty step 8) _ 0 8 (fun k hk => ?_)]
+    · exact bitsAt_pushBits8 ByteArray.empty step
+    rw [ba_append_right' _ _ _ (by simp only [ByteArray.size_append, s1, s2, s3, s4, s6, sT]; omega)]
+    simp only [ByteArray.size_append, s1, s2, s3, s4, s6, sT]
+    have e : ∀ m, m = 0 + k → (Column.pushBits ByteArray.empty step 8)[m]? =
+        (Column.pushBits ByteArray.empty step 8)[0 + k]? := fun m hm => hm ▸ rfl
+    exact e _ (by omega)
   · unfold Column.baseAt Kernel.Coc.foRMeta
     simp only [← Array.foldl_toList]
     rw [Nat.mul_comm b 8, Column.bitsAt_congr _ _ (8 * b) 8 (fun k hk => ?_), g1 b hb]
     · simp only [Nat.reduceMul, ofNat_toNat_mod64]; simp
-    repeat rw [ba_append_left _ _ _ (by simp only [ByteArray.size_append, s1, s2, s3, s4, sT]; omega)]
+    repeat rw [ba_append_left _ _ _ (by simp only [ByteArray.size_append, s1, s2, s3, s4, s6, sT]; omega)]
   · unfold Column.widthByte
     rw [hn]
     unfold Kernel.Coc.foRMeta
     simp only [← Array.foldl_toList]
-    rw [ba_append_right' _ _ _ (by simp only [ByteArray.size_append, s1, s2, s3, s4, sT]; omega)]
+    rw [ba_append_left _ _ _ (by simp only [ByteArray.size_append, s1, s2, s3, s4, s6, sT]; omega),
+      ba_append_right' _ _ _ (by simp only [ByteArray.size_append, s1, s2, s3, s4, sT]; omega)]
     simp only [ByteArray.size_append, s1, s2, s3, s4, sT]
     have e : ∀ m, m = b → (List.foldl (fun acc (e : UInt64 × UInt64 × UInt64 × Nat) => acc.push e.snd.snd.snd.toUInt8)
         ByteArray.empty bs.toList)[m]? = some bs.toList[b].snd.snd.snd.toUInt8 := fun m hm => hm ▸ g6 b hb
@@ -488,7 +504,7 @@ theorem foRBits_of (M P : ByteArray) (i : Nat) (B : Nat) (hB : Column.blk M = B)
     (hb : i / B ≤ Column.nblk M) (hwd : wd ≤ 64) (h2 : Column.baseAt M (i / B) = base)
     (h3 : Column.widthAt M (i / B) = wd)
     (h4 : ∀ k < B * wd / 8, P[Column.blockStart M (i / B) + k]? = (Kernel.Coc.packRes B wd R)[k]?) :
-    Column.foRBits M P (Column.blockStarts M) i = base + ((R (i % B)).toNat % 2 ^ wd).toUInt64 := by
+    Column.foRBits M P (Column.blockStarts M) i = base + Column.stepAt M * ((R (i % B)).toNat % 2 ^ wd).toUInt64 := by
   subst hB
   unfold Column.foRBits
   simp only [blockStarts_get M hb, h2, h3]
@@ -531,11 +547,13 @@ theorem u1Ok_bound (M P : ByteArray) (h : Column.u1Ok M P = true) (i : Nat)
     (hi : i / Column.blk M < Column.nblk M) (v : UInt64)
     (hv : Column.foROpt M P (Column.blockStarts M) i = some v) : v.toNat < 2 := by
   unfold Column.u1Ok at h
+  rw [Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨hst, h⟩ := h
   simp only [Nat.all_eq_finRange_all, List.all_eq_true] at h
   have hr := h ⟨i / Column.blk M, hi⟩ (List.mem_finRange _)
   simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true] at hr
   unfold Column.foROpt Column.foRNul Column.foRBits at hv
-  simp only [blockStarts_get M (Nat.le_of_lt hi)] at hv
+  simp only [blockStarts_get M (Nat.le_of_lt hi), hst, UInt64.one_mul] at hv
   have hr1 := resAt_le_ones P (Column.blockStart M (i / Column.blk M)) (Column.widthAt M (i / Column.blk M))
     (i % Column.blk M)
   split at hv
@@ -802,11 +820,11 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 :
   have hib : i / 2 ^ lg < bs.size := hbsz ▸ lt_cdiv hBp hi
   -- the metadata
   have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
-    (bs.map fun x => (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) (fun b h => by
+    (bs.map fun x => (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) 1 (fun b h => by
       simp only [Array.size_map] at h; simp only [Array.getElem_map]; rw [hbget b h]
       exact Nat.lt_of_le_of_lt (hpy b (mul_lt_of_lt_cdiv hBp (hbsz ▸ h))).1 (by decide))
-  generalize Kernel.Coc.foRMeta lg (Kernel.Coc.sumNul w) n _ = M at hMr ⊢
-  obtain ⟨hnb, hlgM, hMb⟩ := hMr
+  generalize Kernel.Coc.foRMeta lg (Kernel.Coc.sumNul w) n _ 1 = M at hMr ⊢
+  obtain ⟨hnb, hlgM, hstM, hMb⟩ := hMr
   -- the pair, not `by omega`: omega's proof of this `∧` goal depends on `Classical.choice`
   have hBM : Column.blk M = 2 ^ lg := by rw [blk_of_lgAt M ⟨hlgM ▸ hlg.1, hlgM ▸ hlg.2⟩, hlgM]
   simp only [Array.size_map] at hnb hMb
@@ -855,7 +873,7 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 :
   unfold Column.foROpt Column.foRNul
   simp only [hBM, blockStarts_get M (Nat.le_of_lt hibM), Column.nulAt, Column.widthAt, h3, hres]
   rw [foRBits_of M pack i (2 ^ lg) hBM _ _ _ (Nat.le_of_lt hibM) hd64 h2 (by rw [Column.widthAt, h3]) hP]
-  simp only [Nat.div_add_mod']
+  simp only [Nat.div_add_mod', hstM, UInt64.one_mul]
   cases hA : (Array.range (min (i / 2 ^ lg * 2 ^ lg + 2 ^ lg) n - i / 2 ^ lg * 2 ^ lg)).any
       (fun k => Column.bitAt nul (i / 2 ^ lg * 2 ^ lg + k))
   · -- no null in the block: unflagged, and every key is inside the frame
@@ -917,11 +935,11 @@ theorem nulAt_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 
       intro c h; subst hbs; simp only [Array.getElem_map, getElem_range]
     have hib : b < bs.size := hbsz ▸ (Nat.le_div_iff_mul_le hBp).2 (by rw [Nat.succ_mul]; omega)
     have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
-      (bs.map fun x => (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) (fun c h => by
+      (bs.map fun x => (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) 1 (fun c h => by
         simp only [Array.size_map] at h; simp only [Array.getElem_map]; rw [hbget c h]
         exact Nat.lt_of_le_of_lt (hpy c (mul_lt_of_lt_cdiv hBp (hbsz ▸ h))).1 (by decide))
-    generalize Kernel.Coc.foRMeta lg (Kernel.Coc.sumNul w) n _ = M at hMr h
-    obtain ⟨-, -, hMb⟩ := hMr
+    generalize Kernel.Coc.foRMeta lg (Kernel.Coc.sumNul w) n _ 1 = M at hMr h
+    obtain ⟨-, -, -, hMb⟩ := hMr
     have h3 : Column.widthByte M b = (blk b).2.2.2.2 := by
       rw [(hMb b (by simpa using hib)).2]; simp [hbget _ hib]
     rw [Column.nulAt, h3, hpp b hA] at h

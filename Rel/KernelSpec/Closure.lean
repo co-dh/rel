@@ -46,7 +46,7 @@ theorem foRWords_valid (what : String) (m : USize) (e : Enc) :
 theorem _root_.Rel.Kernel.Enc.Valid.wf {t : QAtomicType} {n : USize} {md pk : ByteArray} (h : Enc.Valid n (.foR md pk))
     (ht : t.width.isSome) (hu : t = .u1 → ∀ i < n.toNat, ∀ v, Column.foROpt md pk (Column.blockStarts md) i = some v → v.toNat < 2)
     (hN : ∀ b < Column.nblk md, Column.nulAt md b = true → ∃ j < Column.blk md, b * Column.blk md + j < n.toNat ∧
-      Column.foRNul md pk (Column.blockStarts md) (b * Column.blk md + j) = true) :
+      Column.foRNul md pk (Column.blockStarts md) (b * Column.blk md + j) = true) (hS : Column.stepOk md = true) :
     Enc.WF t n (.foR md pk : Enc) := by
   obtain ⟨hlg, hs⟩ := h
   have hF := (foRStd_iff.1 hs).nblk
@@ -57,8 +57,8 @@ theorem _root_.Rel.Kernel.Enc.Valid.wf {t : QAtomicType} {n : USize} {md pk : By
     have := Nat.mod_lt (n.toNat + Column.blk md - 1) hb
     omega
   cases t <;> simp only [Enc.WF] <;>
-    first | exact ⟨ht, hu, hle, hlg, hN⟩ | exact ⟨ht, fun _ => hu rfl, hle, hlg, hN⟩ | exact ⟨ht, hle, hlg, hN⟩ |
-      (simp [QAtomicType.width] at ht)
+    first | exact ⟨ht, hu, hle, hlg, hN, hS⟩ | exact ⟨ht, fun _ => hu rfl, hle, hlg, hN, hS⟩ |
+      exact ⟨ht, hle, hlg, hN, hS⟩ | (simp [QAtomicType.width] at ht)
 
 /-- **A kernel's answer is a column, null flags or not**: `wordsFoR ws nul`, at the `ws.size` rows it holds, is valid
 (every kernel reads it), holds that many words, reads back through `Column.foROpt` as `none` at a null
@@ -98,11 +98,12 @@ theorem wordsFoR_nul (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.t
         (fun hne hk => hne (by rw [← hkey i hi, hk]; rfl)) (fun h j _ _ hj => h j (by omega)), hkey i hi]
   have hV : Enc.Valid n (.foR (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X nul).1
       (Coc.encodeAt Column.lgEnc (8 : Nat).toUSize X nul).2) := by
-    have hl := (nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul)).2.2
+    have hl := (nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul)).2.2.1
     refine ⟨by unfold Column.lgOk; rw [hl]; decide,
       foRStd_iff.2 (hnX ▸ foRWF_encodeAt Column.lgEnc hlg 8 (by omega) X (nul := nul))⟩
   refine ⟨hV, by rw [raw_foR .i64 8 rfl (by decide)]; simp, fun md pk he i hi hm => ?_,
-    fun ht hu => Enc.Valid.wf hV ht (fun h1 i hi v hv => ?_) fun b hb hf => ?_⟩
+    fun ht hu => Enc.Valid.wf hV ht (fun h1 i hi v hv => ?_) (fun b hb hf => ?_)
+      (by unfold Column.stepOk; rw [(nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul)).2.2.2]; decide)⟩
   · injection he with h1 h2; subst h1 h2; exact hopt i hi hm
   rotate_left
   · -- a flagged block holds a row null in `nul` (`nulAt_encodeAt`), which reads back as the null
@@ -152,7 +153,7 @@ theorem hasNul_flags {t : QAtomicType} {n : USize} {e : Enc} (hw : Enc.WF t n e)
     have hw' : n.toNat ≤ Column.blk md * Column.nblk md ∧ ∀ b < Column.nblk md, Column.nulAt md b = true →
         ∃ j < Column.blk md, b * Column.blk md + j < n.toNat ∧
           Column.foRNul md pk (Column.blockStarts md) (b * Column.blk md + j) = true := by
-      cases t <;> simp only [Enc.WF] at hw <;> exact ⟨hw.2.2.1, hw.2.2.2.2⟩
+      cases t <;> simp only [Enc.WF] at hw <;> exact ⟨hw.2.2.1, hw.2.2.2.2.1⟩
     obtain ⟨hle, hN⟩ := hw'
     rw [Bool.eq_iff_iff, hasNul, foRNuls, Array.any_eq_true, Array.any_eq_true]
     simp only [List.mem_range, Array.size_map, Array.size_range, Array.getElem_map, Array.getElem_range]
@@ -823,7 +824,7 @@ theorem lgAt_encodeAt (lg : Nat) (hlg : lg < 2 ^ 64) (width : USize) (hw : width
   simp only [Kernel.Coc.encodeAt, Nat.one_shiftLeft]
   generalize width.toNat = w at hw ⊢
   generalize x.size / w = n
-  refine (Verify.foRMeta_reads lg hlg _ n _ fun b h => ?_).2.1
+  refine (Verify.foRMeta_reads lg hlg _ n _ _ fun b h => ?_).2.1
   simp only [Array.size_map, Array.size_range] at h
   simp only [Array.getElem_map, Verify.getElem_range]
   exact Nat.lt_of_le_of_lt (Verify.planBlock_bounds lg w n x b (Verify.mul_lt_of_lt_cdiv hKp h)).2.1 (by decide)
@@ -850,9 +851,11 @@ theorem foRBytes_wf (t : QAtomicType) (hu : t ≠ .u1 ∧ t.width.isSome) (b : B
   have hN : ∀ c < Column.nblk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1,
       Column.nulAt (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1 c = false :=
     Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) _ hw.1 hw.2 b
+  have hS : Column.stepOk (Kernel.Coc.encodeAt Column.lgEnc (t.width.getD 0).toUSize b).1 = true := by
+    unfold Column.stepOk; rw [h.2.2.2]; decide
   cases t <;> simp only [Enc.WF] <;> first
     | exact absurd rfl hu.1 | exact absurd hu.2 (by decide)
-    | exact ⟨rfl, fun h => absurd h (by decide), hk, hl, fun c hc h => absurd ((hN c hc).symm.trans h) Bool.false_ne_true⟩
+    | exact ⟨rfl, fun h => absurd h (by decide), hk, hl, fun c hc h => absurd ((hN c hc).symm.trans h) Bool.false_ne_true, hS⟩
 
 /-- A dense payload encoded at `w` bytes holds no null: the encoder flags no block without a null bitmap. Stated on
     `encode` itself, so a caller at a literal width unifies it without evaluating the encoder. -/
@@ -869,9 +872,9 @@ theorem wf_bools {n : USize} (p : Nat → Bool) :
     rcases System.Platform.numBits_eq with h | h <;> simp)
   obtain ⟨hs, -⟩ := Verify.packIds_bytes 1 n.toNat (fun i => (p i).toNat) (by decide) (by decide)
   simp only [Nat.mul_one] at hs
-  obtain ⟨hn, hk, -⟩ := Verify.nblk_encode Column.lgEnc (by decide) 1 (by decide) (by decide)
+  obtain ⟨hn, hk, -, hst⟩ := Verify.nblk_encode Column.lgEnc (by decide) 1 (by decide) (by decide)
     (Column.packIds 8 n.toNat fun i => (p i).toNat)
-  refine ⟨rfl, fun _ i hi v hv => ?_, ?_, ?_, ?_⟩
+  refine ⟨rfl, fun _ i hi v hv => ?_, ?_, ?_, ?_, ?_⟩
   · rw [(foRBits_bools (md := (Kernel.Coc.bools n.toNat p).1) (pk := (Kernel.Coc.bools n.toNat p).2) _ _ rfl hi).1] at hv; obtain rfl := Option.some.inj hv; cases p i <;> decide
   · rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _) h1, hn, hk, hs]
     simp only [Nat.div_one, Nat.one_mul, Column.lgEnc, Nat.reducePow]; omega
@@ -879,6 +882,8 @@ theorem wf_bools {n : USize} (p : Nat → Bool) :
   · rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _) h1]
     exact fun b hb h => absurd ((Verify.nulAt_encodeAt_empty Column.lgEnc (by decide) 1 (by decide) (by decide) _ b
       hb).symm.trans h) Bool.false_ne_true
+  · rw [show Kernel.Coc.bools n.toNat p = _ from congrArg (fun w => Kernel.Coc.encodeAt Column.lgEnc w _) h1,
+      Column.stepOk, hst]; decide
 
 /-- `wf_bools`'s column holds no null: it passes the encoder no null bitmap. -/
 theorem bools_plain (n : USize) (p : Nat → Bool) :

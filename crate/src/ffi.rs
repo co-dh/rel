@@ -170,7 +170,7 @@ pub unsafe fn meta_view(m: *mut u8, metabytes: usize, n: usize) -> CCoc {
 /// A failure leaves the encoder for `enc_free`, which frees every non-null part.
 pub unsafe fn qrs_coc_enc_open(s: *mut CEnc, n: usize, width: usize) -> Result<(), String> {
     unsafe {
-        let (nblk, msz) = (n.div_ceil(1 << DEFAULT_LG), 33 * n.div_ceil(1 << DEFAULT_LG) + 24);
+        let (nblk, msz) = (n.div_ceil(1 << DEFAULT_LG), 33 * n.div_ceil(1 << DEFAULT_LG) + 32);
         core::ptr::write_bytes(s, 0, 1);
         (*s).n = n;
         (*s).width = width;
@@ -180,6 +180,8 @@ pub unsafe fn qrs_coc_enc_open(s: *mut CEnc, n: usize, width: usize) -> Result<(
         let meta = lean::alloc_sarray(1, msz, msz);
         // the trailer's block size, which every reader of this metadata (the encoder's own view first) takes its grid from
         lean::sarray_cptr(meta).add(32 * nblk + 16).cast::<u64>().write(DEFAULT_LG as u64);
+        // unaligned, being after the widths; every column this writer makes has step 1
+        lean::sarray_cptr(meta).add(33 * nblk + 24).cast::<u64>().write_unaligned(1u64.to_le());
         (*s).meta = meta.cast();
         (*s).c = meta_view(lean::sarray_cptr(meta), msz, n);
         Ok(())
@@ -240,7 +242,7 @@ unsafe extern "C" fn sink_run(b0: usize, b1: usize, p: *const CPass) {
     unsafe {
         let (s, job) = ((*p).o.cast::<CEnc>(), &*(*p).a.cast::<Pass>());
         let lg = job.g.lg;
-        let Ok(mut buf) = crate::pod::try_uninit::<i64>("Sink", "a worker's block buffer", 2 << lg) else {
+        let Ok(mut buf) = crate::pod::try_uninit::<crate::pod::Line>("Sink", "a worker's block buffer", (16usize << lg).div_ceil(64)) else {
             job.fail.fetch_max(16 << lg, SeqCst);
             return;
         };

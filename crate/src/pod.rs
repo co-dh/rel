@@ -96,9 +96,18 @@ pub fn bytes_mut<T: Pod>(s: &mut [T]) -> &mut [u8] {
     unsafe { core::slice::from_raw_parts_mut(s.as_mut_ptr().cast::<u8>(), size_of_val(s)) }
 }
 
-/// Scratch storage, inline up to `N` (the default block) and on the heap above it. Made empty where it lives and handed out
-/// unfilled, because returning it filled copied all `N` elements whatever the length and zeroed what callers overwrite.
-pub struct Scr<T: Pod, const N: usize = 1024> { inl: core::mem::MaybeUninit<[T; N]>, heap: alloc::vec::Vec<T> }
+/// `A` on a cache line. Block scratch is made of these: elsewhere its address mod 64 follows the caller's stack depth or
+/// the heap's history, and every 64-byte SIMD access then crosses two lines (an 8-byte field upstream cost `kscan` 10%).
+#[repr(C, align(64))]
+#[derive(Clone, Copy)]
+pub struct Line<A = [u64; 8]>(A);
+// Safety: 64 bytes of `u64`, no padding
+unsafe impl Pod for Line {}
+
+/// Scratch storage on a cache line, inline up to `N` (the default block) and on the heap above it. Made empty where it lives
+/// and handed out unfilled, because returning it filled copied all `N` elements whatever the length and zeroed what callers
+/// overwrite.
+pub struct Scr<T: Pod, const N: usize = 1024> { inl: core::mem::MaybeUninit<Line<[T; N]>>, heap: alloc::vec::Vec<Line> }
 impl<T: Pod, const N: usize> Scr<T, N> {
     /// Not `inline(always)`: unoptimised, a kernel expanded at every op (`by_op!`) would then hold this frame's copy of
     /// the inline array once per op, which overflowed a test thread's stack
@@ -108,11 +117,14 @@ impl<T: Pod, const N: usize> Scr<T, N> {
     #[inline]
     pub fn uninit(&mut self, len: usize) -> &mut [T] {
         if len <= N {
-            // Safety: `len <= N` elements of `inl`, and a `Pod` is valid for any bit pattern; the caller writes before it reads
+            // Safety: `len <= N` elements of `inl` (`repr(C)`: at offset 0), and a `Pod` is valid for any bit pattern; the
+            // caller writes before it reads
             unsafe { core::slice::from_raw_parts_mut(self.inl.as_mut_ptr().cast::<T>(), len) }
         } else {
-            if self.heap.len() < len { self.heap = uninit(len) }
-            &mut self.heap[..len]
+            let lines = (len * size_of::<T>()).div_ceil(size_of::<Line>());
+            if self.heap.len() < lines { self.heap = uninit(lines) }
+            // Safety: the lines hold `len` elements, `T` is no more aligned than a line, and a `Pod` is valid for any bits
+            unsafe { core::slice::from_raw_parts_mut(self.heap.as_mut_ptr().cast::<T>(), len) }
         }
     }
 }
@@ -127,6 +139,14 @@ mod tests {
             Some(alloc::format!("gather: cannot allocate {} bytes for the output ({n} elements)", n * 8)));
         assert!(try_uninit::<u64>("scatter", "the values", n).is_err());
         assert_eq!(vec_of("k", "x", 3, 7u8), Ok(alloc::vec![7, 7, 7]));
+    }
+    #[test] fn scratch_starts_on_a_cache_line() {
+        let (mut a, mut b) = (Scr::<u8, 3>::new(), Scr::<u64, 0>::new());
+        for len in [3, 65, 1000] {
+            let (x, y) = (a.uninit(len), b.uninit(len));
+            assert_eq!((x.len(), x.as_ptr() as usize % 64, y.len(), y.as_ptr() as usize % 64), (len, 0, len, 0));
+            (x[len - 1], y[len - 1]) = (1, 1);
+        }
     }
     #[test] fn cast_rejects_misaligned_and_ragged() {
         let a = [0u64; 4];

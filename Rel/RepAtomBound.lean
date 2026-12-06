@@ -33,10 +33,10 @@ theorem add_toInt64 (b r : UInt64) (hl : -2 ^ 63 ≤ b.toInt64.toInt + r.toNat)
   rw [e b] at hl hh ⊢
   split at hl <;> split at hh <;> split <;> omega
 
-/-- A `foR` element is its block's base plus a residual of at most `ones w`. -/
+/-- A `foR` element is its block's base plus the column's step times a residual of at most `ones w`. -/
 theorem foRBits_bound (md pk : ByteArray) (i : Nat) :
     ∃ r : UInt64, r.toNat ≤ (Column.ones (Column.widthAt md (i / Column.blk md))).toNat ∧
-      Column.foRBits md pk #[] i = Column.baseAt md (i / Column.blk md) + r := by
+      Column.foRBits md pk #[] i = Column.baseAt md (i / Column.blk md) + Column.stepAt md * r := by
   refine ⟨Column.resAt pk (Column.blockStart md (i / Column.blk md)) (Column.widthAt md (i / Column.blk md))
     (i % Column.blk md), Verify.resAt_le_ones _ _ _ _, ?_⟩
   simp [Column.foRBits]
@@ -50,12 +50,13 @@ theorem Arr.get_foR_eq {n : USize} (x : Arr .i64 n) {md pk : ByteArray} (hx : x.
     simp [Enc.raw, QAtomicType.width, foRBits_starts]
   rw [hraw]
 
-/-- **Every row of a `foR` `i64` column lies in `[lo, hi]`** when each block's base and base plus `ones w` do: the
-condition `hb` reads only the header (`baseAt`, `widthAt` per block). -/
+/-- **Every row of a `foR` `i64` column lies in `[lo, hi]`** when each block's base and base plus `step · ones w` (over
+`Int`) do: the condition `hb` reads only the header (`baseAt`, `stepAt`, `widthAt`). -/
 theorem Arr.get_foR_bound {n : USize} (x : Arr .i64 n) {md pk : ByteArray} (hx : x.enc = .foR md pk)
     (lo hi : Int) (hl : -2 ^ 63 ≤ lo) (hh : hi < 2 ^ 63)
     (hb : ∀ b < Column.nblk md, lo ≤ (Column.baseAt md b).toInt64.toInt ∧
-      (Column.baseAt md b).toInt64.toInt + (Column.ones (Column.widthAt md b)).toNat ≤ hi) (i : Fin n.toNat) :
+      (Column.baseAt md b).toInt64.toInt +
+        ((Column.stepAt md).toNat : Int) * (Column.ones (Column.widthAt md b)).toNat ≤ hi) (i : Fin n.toNat) :
     lo ≤ (x.get i).toInt ∧ (x.get i).toInt ≤ hi := by
   have hw := x.wf
   rw [hx] at hw
@@ -64,8 +65,18 @@ theorem Arr.get_foR_bound {n : USize} (x : Arr .i64 n) {md pk : ByteArray} (hx :
   obtain ⟨r, hr, he⟩ := foRBits_bound md pk i.1
   obtain ⟨h1, h2⟩ := hb _ hlt
   rw [Arr.get_foR_eq x hx i, he]
-  have := add_toInt64 (Column.baseAt md (i.1 / Column.blk md)) r (by omega) (by omega)
-  rw [this]; omega
+  have hsr : ((Column.stepAt md).toNat : Int) * r.toNat ≤
+      ((Column.stepAt md).toNat : Int) * (Column.ones (Column.widthAt md (i.1 / Column.blk md))).toNat :=
+    Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.2 hr) (Int.natCast_nonneg _)
+  have h0 : 0 ≤ ((Column.stepAt md).toNat : Int) * r.toNat :=
+    Int.mul_nonneg (Int.natCast_nonneg _) (Int.natCast_nonneg _)
+  -- `hi - lo < 2^64`, so the product does not wrap
+  have hm : (Column.stepAt md * r).toNat = (Column.stepAt md).toNat * r.toNat := by
+    rw [UInt64.toNat_mul, Nat.mod_eq_of_lt]
+    exact Int.ofNat_lt.1 (by rw [Int.natCast_mul]; omega)
+  have := add_toInt64 (Column.baseAt md (i.1 / Column.blk md)) (Column.stepAt md * r)
+    (by rw [hm, Int.natCast_mul]; omega) (by rw [hm, Int.natCast_mul]; omega)
+  rw [this, hm, Int.natCast_mul]; omega
 
 /-- **Every row of a generated `i64` literal lies in `[lo, hi]`** when every word of its text does (`Gen.atom_get`): the
 hypothesis reads the text, so it is decided once the text is a literal. -/

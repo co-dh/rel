@@ -20,9 +20,9 @@ def enc (xs : List UInt64) : List UInt8 × List UInt8 :=
 /-- `v` as `k` little-endian bytes. -/
 def le (v : UInt64) (k : Nat := 8) : List UInt8 := (List.range k).map fun i => (v >>> (8 * i).toUInt64).toUInt8
 
-/-- One block's metadata: base, maximum, offset 0, sum, the trailer (null, count, `lg` 10), the width. -/
+/-- One block's metadata: base, maximum, offset 0, sum, the trailer (null, count, `lg` 10), the width, the step 1. -/
 def md (mn mx s n : UInt64) (w : UInt8) : List UInt8 :=
-  le mn ++ le mx ++ le 0 ++ le s ++ le 0x8000000000000000 ++ le n ++ le 10 ++ [w]
+  le mn ++ le mx ++ le 0 ++ le s ++ le 0x8000000000000000 ++ le n ++ le 10 ++ [w] ++ le 1
 
 -- residuals 4 0 5 0: width 3
 example : enc [11, 7, 12, 7] = (md 7 12 37 4 3, [68, 1] ++ List.replicate 382 0) := by decide +kernel

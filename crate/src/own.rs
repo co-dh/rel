@@ -19,7 +19,7 @@
 //! a persistent object has no finaliser, so nothing can say when the last `ByteArray` into it is gone. That is why a file is
 //! replaced by a temporary and a rename: truncating a mapped path would turn every later read of its pages into SIGBUS.
 use crate::why::Why;
-use crate::coc::Meta;
+use crate::coc::{Meta, ViewErr};
 use crate::os::{self, File, Map};
 use alloc::{format, string::String, vec, vec::Vec};
 use core::ffi::CStr;
@@ -30,7 +30,7 @@ pub const OWN_MAXPARTS: usize = 3;
 
 pub const OWN_ROOM: u64 = 32;
 pub const OWN_HEAD: usize = 24;
-pub const OWN_VERSION: u8 = 9;
+pub const OWN_VERSION: u8 = 10;
 /// The part count of each constructor kind, `None` for a number that is no kind: 1 was the bitmap, gone since a boolean
 /// is a u1 foR (kind 2), 4 the symbol dictionary and ids, gone since a symbol column is its foR ids (PLAN 8.3); 2 and 5
 /// keep their numbers, so a file on disk keeps its meaning. `Own.lean`'s `ownNParts`.
@@ -175,7 +175,7 @@ pub fn write(target: &CStr, code: u8, kind: u8, count: u64, parts: &[&[u8]]) -> 
 
 pub struct OwnHead { pub n: u64, pub np: usize,
                      pub off: [usize; OWN_MAXPARTS], pub len: [usize; OWN_MAXPARTS], pub code: u8, pub kind: u8 }
-pub const OWN_OLDEST: u8 = 9;
+pub const OWN_OLDEST: u8 = 10;
 pub fn le(m: &[u8], at: usize, w: usize) -> u64 {
     let mut b = [0u8; 8];
     b[..w].copy_from_slice(&m[at..at + w]);
@@ -191,7 +191,7 @@ pub fn head(m: &[u8], why: &mut Why) -> Option<OwnHead> {
     if &m[..8] != b"qleancol" { why.say(format_args!("byte 0: the magic `qleancol`")); return None; }
     if m[8] < OWN_OLDEST || m[8] > OWN_VERSION {
         why.say(format_args!("byte 8: format version {}, found {}; a file before version {} is rewritten by `set` from the data \
-it was made from: version 9 removed the patch list, 8 made null residual 0, 7 removed the attribute byte and the domain name, \
+it was made from: version 10 added the column step, 9 removed the patch list, 8 made null residual 0, 7 removed the attribute byte and the domain name, \
 and 5 removed the dense `bytes` (kind 0) and `alp` (kind 3) forms", OWN_VERSION, m[8], OWN_VERSION));
         return None;
     }
@@ -244,8 +244,8 @@ pub fn check(kind: u8, n: u64, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool 
 pub fn check_coc(n: u64, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
     let (m, pk) = (p[0], p[1]);
     let nblk = m.len() / 33;
-    if m.len() != 33 * nblk + 24 {
-        why.say(format_args!("part 0: Frame of Reference metadata of 33 bytes a block and a 24-byte trailer, found {} bytes", m.len()));
+    if m.len() != 33 * nblk + 32 {
+        why.say(format_args!("part 0: Frame of Reference metadata of 33 bytes a block and a 32-byte trailer, found {} bytes", m.len()));
         return false;
     }
     let lg = le(m, 32 * nblk + 16, 8);
@@ -258,9 +258,15 @@ pub fn check_coc(n: u64, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
         why.say(format_args!("part 0: blocks for {} elements, found {} blocks of {}", n, nblk, blk));
         return false;
     }
-    let Some(meta) = Meta::new(m, n as usize) else {
-        why.say(format_args!("part 0: Frame of Reference metadata at an address that is not a multiple of 8"));
+    let step = le(m, 33 * nblk + 24, 8);
+    if step == 0 || step >= 1 << 63 {
+        why.say(format_args!("part 0: a step in 1..2^63, found {step}"));
         return false;
+    }
+    let meta = match Meta::new(m, n as usize) {
+        Ok(meta) => meta,
+        Err(e @ ViewErr::Step(_)) => { why.say(format_args!("part 0: {e}")); return false }
+        Err(_) => { why.say(format_args!("part 0: Frame of Reference metadata at an address that is not a multiple of 8")); return false }
     };
     // one branch-free pass that vectorises; only a file it rejects is walked again for the block
     let plen = pk.len() as u64;
@@ -311,6 +317,7 @@ metadata bytes and a {}-byte pack", n, p[0].len(), p[1].len()));
     } };
     let m = c.meta;
     if t == crate::csv::QT_U1 {
+        if m.step != 1 { why.say(format_args!("part 0: a u1 column of step 1, found step {}", m.step)); return false }
         for b in 0..m.mblk {
             let (base, w) = (m.base[b] as u64, m.w(b));
             // a flagged block of base -1 is the writer's `{0, 1, null}`: residuals 0 (the null), 1 and 2, so read per row
@@ -415,7 +422,11 @@ mod tests {
         let mut m = good(); m[0] = b'x';
         assert_eq!(err(&m), "byte 0: the magic `qleancol`");
         let mut m = good(); m[8] = 4;
-        assert!(err(&m).starts_with("byte 8: format version 9, found 4; a file before version 9 is rewritten by `set`"));
+        assert!(err(&m).starts_with("byte 8: format version 10, found 4; a file before version 10 is rewritten by `set`"));
+        // version 9 has no step in its metadata
+        let mut m = good(); m[8] = 9;
+        assert!(err(&m).starts_with("byte 8: format version 10, found 9; a file before version 10 is rewritten by `set` from the data \
+it was made from: version 10 added the column step"));
         let mut m = good(); m[10] = 5;
         assert_eq!(err(&m), "byte 10: a constructor kind and part count 2:2 or 5:0, found kind 5 with 2 parts");
         let mut m = good(); m[11] = 1;
@@ -448,8 +459,15 @@ mod tests {
     }
     #[test] fn check_frame_of_reference_metadata() {
         let e: &[u8] = &[];
-        assert_eq!(say(2, 0, [&[0; 20], e, e]).1, "part 0: Frame of Reference metadata of 33 bytes a block and a 24-byte trailer, found 20 bytes");
-        let mut m = [0u8; 57];
+        assert_eq!(say(2, 0, [&[0; 20], e, e]).1, "part 0: Frame of Reference metadata of 33 bytes a block and a 32-byte trailer, found 20 bytes");
+        let mut m = [0u8; 65];
+        assert_eq!(say(2, 0, [&m, e, e]).1, "part 0: a block size lg in 6..=16, found 0");
+        m[48] = 10;
+        assert_eq!(say(2, 10, [&m, e, e]).1, "part 0: a step in 1..2^63, found 0");
+        m[57] = 3;
+        assert_eq!(say(2, 10, [&m, e, e]).1, "part 0: step 3: this build reads only step 1");
+        m[57] = 1; // the step, after one width byte
+        m[48] = 0;
         assert_eq!(say(2, 2000, [&m, e, e]).1, "part 0: a block size lg in 6..=16, found 0");
         for lg in [5u8, 17] { m[48] = lg; assert_eq!(say(2, 10, [&m, e, e]).1, format!("part 0: a block size lg in 6..=16, found {lg}")) }
         m[48] = 10;
@@ -483,7 +501,7 @@ mod tests {
         assert_eq!(fit_say(QT_I64, 7, 5, 3, &[5, 9, 6], none), "byte 10: a column of kind 2, found kind 5");
         // one block for no element: the grid `Coc.foRStd` asks is no block
         assert_eq!(fit_say(QT_I64, 7, 2, 0, &[5, 9, 6], none),
-            "a Frame of Reference column of 0 elements in the writer's layout (`Coc.foRStd`), found 57 metadata bytes and a 384-byte pack");
+            "a Frame of Reference column of 0 elements in the writer's layout (`Coc.foRStd`), found 65 metadata bytes and a 384-byte pack");
         // u1: 0 and 1 at width 1 pass; a 2 widens the block to 2 bits, a lone 5 among zeros to 3
 assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         assert_eq!(fit_say(QT_U1, 1, 2, 2, &[0, 2], none), "part 0 block 0: a u1 block of values 0 and 1, found base 0 and residual width 2");
@@ -492,11 +510,12 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         z[7] = 1;
         assert_eq!(fit_say(QT_U1, 1, 2, 1024, &z, none), "");
         // a flagged block of base -1: residuals 0 (the null), 1 and 2 pass, a residual 3 (the value 2) is refused
-        let nul1 = |p: &mut [alloc::vec::Vec<u8>; 2]| { let w = p[0].len() - 1; p[0][w] |= crate::coc::NUL_FLAG };
+        // the one width byte sits before the 8 step bytes
+        let nul1 = |p: &mut [alloc::vec::Vec<u8>; 2]| { let w = p[0].len() - 9; p[0][w] |= crate::coc::NUL_FLAG };
         assert_eq!(fit_say(QT_U1, 1, 2, 3, &[u64::MAX, 0, 1], nul1), "");
         assert!(fit_say(QT_U1, 1, 2, 3, &[u64::MAX, 0, 2], nul1).starts_with("part 0 block 0: a u1 block of values 0 and 1"));
         // a flagged block: row 1 of [9, 5] is residual 0, the null; below n = 1 only row 0, residual 4, which is no null
-        let flag = |p: &mut [alloc::vec::Vec<u8>; 2]| { let w = p[0].len() - 1; p[0][w] |= crate::coc::NUL_FLAG };
+        let flag = |p: &mut [alloc::vec::Vec<u8>; 2]| { let w = p[0].len() - 9; p[0][w] |= crate::coc::NUL_FLAG };
         assert_eq!(fit_say(QT_I64, 7, 2, 2, &[9, 5], flag), "");
         assert_eq!(fit_say(QT_I64, 7, 2, 1, &[9, 5], flag), "part 0 block 0: flagged as holding a null, and none of its rows below 1 is one");
     }
@@ -511,14 +530,14 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
     // back at their offsets, the file is the layout of the header note
     #[test] fn write_then_map() {
         let p = tmp("w.col");
-        let mut md = [0u8; 24]; md[16] = 10;
+        let mut md = [0u8; 32]; md[16] = 10; md[24] = 1;
         write(&p, 7, 2, 0, &[&md, &[]]).unwrap();
         let m = map_at(&p, crate::csv::QT_I64).unwrap();
         assert_eq!((m.n, m.spans.len()), (0, 2));
-        assert_eq!(&m.map[m.spans[0].0..m.spans[0].0 + 24], &md);
+        assert_eq!(&m.map[m.spans[0].0..m.spans[0].0 + 32], &md);
         assert_eq!((m.spans[0].0 % 8, m.spans[1].0 % 8), (0, 0));
         let f = std::fs::read(p.to_str().unwrap()).unwrap();
-        assert_eq!(&f[..12], b"qleancol\x09\x07\x02\x02");
+        assert_eq!(&f[..12], b"qleancol\x0a\x07\x02\x02");
         assert_eq!(f.len(), m.spans[1].0 + OWN_ROOM as usize);
         // the typed map: the same file at its own type, and refused at another
         assert_eq!(map_at(&p, crate::csv::QT_I64).unwrap().n, 0);
@@ -547,7 +566,7 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         let p = tmp("h.col");
         write(&p, 0, 5, 9, &[]).unwrap();
         assert!(matches!(head_at(&p), Ok((None, 9))));
-        let mut md = [0u8; 24]; md[16] = 10;
+        let mut md = [0u8; 32]; md[16] = 10; md[24] = 1;
         write(&p, 7, 2, 0, &[&md, &[]]).unwrap();
         assert!(matches!(head_at(&p), Ok((Some(crate::csv::QT_I64), 0))));
         write(&p, 2, 2, 0, &[&md, &[]]).unwrap();
