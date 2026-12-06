@@ -1614,6 +1614,11 @@ theorem Tm.den_pol_spine (k : Nat) : ∀ {A B : Obj} (t : Tm A B),
 theorem Tm.den_pol (k : Nat) {A B : Obj} (t : Tm A B) (s : Bool) (ρ ρ' : Val) (hp : t.pol s k = true)
     (g : Val.Grow k ρ ρ') : sle s (t.den ρ) (t.den ρ') := (t.den_pol_spine k).1 s ρ ρ' hp g
 
+/-- Named by the `rel_program` elaborator (`Rel/Run/Lang/Embed.lean`), so it is a theorem and not inlined. -/
+theorem Tm.den_mono {A' B' : Obj} {t : Tm A' B'} {k : Nat} (h : t.pol true k = true) {ρ : Val}
+    {X Y : Core.Rel (Obj.El A) (Obj.El B)} (hXY : X ⊑ Y) : t.den (ρ.bind k X) ⊑ t.den (ρ.bind k Y) :=
+  t.den_pol k true _ _ h (Val.Grow.of_le hXY)
+
 /-- **`⟦t⟧` distributes over `∪` in `X`** where `t.linIn k`, by induction on `Tm.linIn`'s cases; a part free of `k`
     reads the same under the three bindings (`Val.Grow.congr`). What makes `Tab.muLin`'s rounds `Tab.mu`'s
     (`GenK.mu_sound`). -/
