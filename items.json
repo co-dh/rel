@@ -146,9 +146,20 @@
     "mark": "○",
     "content": "Upgrade the Lean toolchain to a release whose core has <code>Float.Model</code> (at latest v4.33.1); prove monotonicity of <code>+</code>, <code>*</code> by a positive constant, <code>min</code>, <code>max</code> on the model outside NaN, so float blocks join the derived-range class of doc/kscan-derive.zh.typ.",
     "what": "升级 Lean 版本，用核心自带的浮点模型证明浮点加乘单调，让浮点列也能从元数据推导范围。",
-    "note": "Owner picked X 2026-12-05 (toolchain upgrade, not FloatSpec). Waits for T to land (sonrel) so the bump does not collide with it; core model has no lemmas, monotonicity is ours to prove.",
+    "note": "Owner picked X 2026-12-05 (toolchain upgrade, not FloatSpec). Waits for T to land (sonrel) so the bump does not collide with it; core model has no lemmas, monotonicity is ours to prove. 2026-12-06: target is Lean v4.36.0 (v4.33 dropped); all modules green except Cylinder, CylinderList (see LEAN-FLOAT-CYL); then merge, make check, push.",
     "deps": [
       "RUNONLY"
+    ],
+    "sha": null
+  },
+  {
+    "id": "LEAN-FLOAT-CYL",
+    "mark": "○",
+    "content": "Make Rel.Programs.Cylinder (theorem fusion, Cylinder.lean:121-149) and Rel.Programs.CylinderList elaborate on Lean v4.36.0 within the default heartbeats, by finding why the rel_program step check (denSimp / calcMatch simp) is 2-4x slower and runs more often per step than on v4.28, and fixing that rule; no maxHeartbeats raise.",
+    "what": "v4.36 上 Cylinder 的 fusion 定理超过默认 heartbeat（需 500k–1M，v4.28 只要 100k–200k），查出 simp 变慢的原因并修规则，不抬预算；它挡着 LEAN-FLOAT 的合并。",
+    "note": "2026-12-06: ListFix fixed (f43dd95, discharger typed by mkExpectedTypeHint). fusion: each of its 13 steps passes alone; s3 (movesLax(est(R))) and s8 (prodComp(moves trans L(concat), L(est(R)))) each exceed 60k on v4.36, 20k on v4.28; s8 runs simp 10 times at 175-475 ms on v4.36 against 6 times at ~120 ms on v4.28. CylinderList has the same error, not bisected. Handoff: tmp/handoff.md on branch worktree-agent-ad041d083ca120ada (848d173); scratch /data/tmp/lfloat/{P_s8,PO_s8,split.sh}. Blocks Rel.Lang.AllPrograms and the LEAN-FLOAT merge.",
+    "deps": [
+      "LEAN-FLOAT"
     ],
     "sha": null
   },
@@ -179,7 +190,9 @@
     "content": "State the companion PDF table 0.1a adjunctions whose functors exist as <code>Galois</code> instances and derive their 0.2a/0.3a cells from the Galois laws: 14/15 (<code>·f ⊣ ·f°</code>, <code>f°· ⊣ f·</code>; unit <code>Tm.map_entire_le_den</code>, counit <code>Tm.simple_of_comp_id_den</code>), then 12/13, 11, 3, 6/7/8, 16, 17/18.",
     "what": "把伴随表 0.1a 里函子已有的各行写成 Galois 实例，0.2a/0.3a 的格子由伴随推论得到。",
     "note": "Audit 2026-12-06 in the rel handover. Rows 1, 2, 4/5 and table 0.4 need new operators (◁, ⊸, cup/cap): architecture question, not in this item.",
-    "deps": ["GEN-ADJ"],
+    "deps": [
+      "GEN-ADJ"
+    ],
     "sha": null
   },
   {
