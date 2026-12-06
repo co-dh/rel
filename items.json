@@ -156,11 +156,11 @@
     "mark": "○",
     "content": "Generalise the foR decode from <code>base + r</code> to <code>base + step·r</code> (per block); affine maps rewrite <code>(base, step)</code> and share the packed bytes. Every <code>foR</code> theorem carries <code>step</code>; old format is <code>step = 1</code>.",
     "what": "把列的解码从 base+r 推广成 base+step·r，让 v*3、v+5 这类运算只改元数据、不重写数据。",
-    "note": "Owner picked N (as H, go) 2026-12-05. Design: doc/kscan-derive.zh.typ last section. After T lands. 2026-12-05, decided by measurement (owner delegated): one step per column set by the operation, c>0 only. Plan /data/tmp/forstep/plan.md: A layout, B1 encoder proof + B2, C readers, D kscan, E bench, F docs. Step A dispatched. fable review (/data/tmp/forstep/review.md): structural kernels must keep the source step (column-wide congruence in WF), else regression.",
+    "note": "Owner picked N (as H, go) 2026-12-05. Design: doc/kscan-derive.zh.typ last section. After T lands. 2026-12-05, decided by measurement (owner delegated): one step per column set by the operation, c>0 only. Plan /data/tmp/forstep/plan.md: A layout, B1 encoder proof + B2, C readers, D kscan, E bench, F docs. Step A dispatched. fable review (/data/tmp/forstep/review.md): structural kernels must keep the source step (column-wide congruence in WF), else regression. Step A merged 1eeb320, make check green; it had slowed mul3 1.11x (unaligned kscan scratch), fixed before merge. Step B (encoder step, Lean+Rust) and the vector pack for widths 3,5,6,7 (COCQ) dispatched.",
     "deps": [
       "RUNONLY"
     ],
-    "sha": null
+    "sha": "1eeb320"
   },
   {
     "id": "GEN-ADJ",
