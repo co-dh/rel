@@ -365,9 +365,9 @@ mutual
     atom outside `varAtoms` is no placeholder whatever `ph` holds, so `.long` is kept by every `ph`. -/
 -- v4.33 checks implicit arguments at `.implicit`: a term at `Tm (A.inst ph σ) _` meets one at the unfolded object
 @[implicit_reducible] def _root_.Rel.Obj.inst (ph : List Rel.QAtomicType) (σ : List Obj) : Obj → Obj
-  | .atom t => match varAtoms.idxOf? t with
-    | none => .atom t
-    | some _ => match ph.idxOf? t with | some k => σ.getD k (.atom t) | none => .atom t
+  -- `.long` by pattern, not by `varAtoms.idxOf?`: a pattern reduces at `.implicit`, so `cast_eq` meets `Tm.instObj.fixed`
+  | .atom .i64 => .atom .i64
+  | .atom t => match ph.idxOf? t with | some k => σ.getD k (.atom t) | none => .atom t
   | .prod a b => .prod (a.inst ph σ) (b.inst ph σ)
   | .arr b => .arr (b.inst ph σ)
   | .sum a b => .sum (a.inst ph σ) (b.inst ph σ)
@@ -2855,7 +2855,8 @@ def divTest {A B C : Obj} (c : Tm (.prod A C) (.prod A C)) (s : Tm B C) :
   .diff .id (.dom (.comp (.pair .outl (.comp .outr s)) (.diff .id c)))
 
 /-- The column of the one word `0` of the ordered atom `t`: `t`'s literal zero, `ofBits t 0` (`zeroCol_row`). -/
-def zeroCol (t : QAtomicType) (h : t.ordNum.isSome) : Arr t 1 :=
+-- `h` by `decide`, never `rfl`: `rfl : isSome _ = isSome _` is ill-typed at `.implicit`, where rw checks it
+def zeroCol (t : QAtomicType) (h : t.ordNum.isSome := by decide) : Arr t 1 :=
   -- `wordsFoR #[0]` written out, so run calls the extern and the `wordsFoR` lemmas apply as they are
   Arr.mk (Rel.Kernel.Coc.encode (USize.ofNat32 8 (by decide))
       (#[(0 : UInt64)].foldl (init := .empty) fun acc w => Rel.Column.pushBits acc w 8))

@@ -19,7 +19,7 @@ def Tm.headConvBody {B : Obj} : Tm B (.arr B) :=
 theorem Tm.zeroTop_den (ρ : Val) {A : Obj} (x : A.El) (n : Int64) : (Tm.zeroTop (A := A)).den ρ x n ↔ n = 0 := by
   have hz := Tm.zeroLit_den ρ
   simp only [Tm.den] at hz
-  have h0 : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64 rfl) i = (0 : Int64) := fun i => by
+  have h0 : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64) i = (0 : Int64) := fun i => by
     rw [zeroCol_row]; rfl
   simp only [Tm.zeroTop, Tm.den, Gen.atom_zero, hz, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Core.Rel.top, h0]
   exact ⟨fun ⟨_, _, _, _, h⟩ => h, fun h => ⟨0, trivial, ⟨0, by simp⟩, rfl, h⟩⟩
