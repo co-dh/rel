@@ -28,7 +28,7 @@ def bitRowsOf (all : Bool) (w na ni g : Nat) (es is ms : Array UInt64) : Except 
     let on := fun k => (ms[(is[k]?.getD 0).toNat * w + i % w]?.getD 0) % 2 == 1
     if all then ks.all on else ks.any on
   -- `ofNat32`, not the literal `1`, whose `toNat` is `1 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
-  let r := Coc.encodeAt Column.lgEnc (USize.ofNat32 1 (by decide))
+  let r := Coc.encodeAt Column.lgEnc 1 (USize.ofNat32 1 (by decide))
     ⟨(Array.range (g * w)).map fun i => if b i then 1 else 0⟩
   pure (.foR r.1 r.2)
 
