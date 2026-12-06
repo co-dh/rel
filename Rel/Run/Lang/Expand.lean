@@ -1298,8 +1298,15 @@ def natE (b : ByteArray) : Lean.Expr :=
     | d + 1 => go o d ||| go (o + 8 * 2 ^ d) d <<< (64 * 2 ^ d)
   toExpr (Nat.foldRev ((b.size + 511) / 512) (fun c _ acc => go (512 * c) 6 :: acc) [])
 
-/-- `rfl : true = true`, the proof `Gen.atom`, `opt` and `optV` take that a type has a width (`t.width.isSome = true`). -/
-def rflTrue : Lean.Expr := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+/-- `rfl : l = r` stated at `l = r`, not at `r = r`: v4.33+ unifies a proof argument's type at `.implicit`, where
+    `r = r` meets the parameter's `l = r` only by unfolding `l`'s non-reducible def (`QAtomicType.width`, `Obj.band`). -/
+def rflAt (α l r : Lean.Expr) : Lean.Expr :=
+  mkApp2 (mkConst ``id [0]) (mkApp3 (mkConst ``Eq [1]) α l r) (mkApp2 (mkConst ``Eq.refl [1]) α r)
+
+/-- The proof `Gen.atom`, `opt` and `optV` take that `t` has a width, `rfl : t.width.isSome = true`. -/
+def widthRfl (t : Rel.QAtomicType) : Lean.Expr :=
+  rflAt (mkConst ``Bool) (mkApp2 (mkConst ``Option.isSome [0]) (mkConst ``Nat) (mkApp (mkConst ``Rel.QAtomicType.width) (toExpr t)))
+    (mkConst ``Bool.true)
 
 /-- The texts written so far, each by its bytes: a program's terms hold one column at many leaves, and `natE` of a
     10⁵-row column costs 20 ms. -/
@@ -1317,7 +1324,7 @@ def litE (b : ByteArray) : LitM Lean.Expr := do
 
 /-- An atom column rebuilt from its words (`Enc.words`, read back by `Gen.atom`), a boolean one included. -/
 def atomE (t : Rel.QAtomicType) (n : USize) (x : Arr t n) : LitM Lean.Expr := do
-  pure (g ``Gen.atom #[toExpr t, uE n, ← litE (x.enc.words n), rflTrue])
+  pure (g ``Gen.atom #[toExpr t, uE n, ← litE (x.enc.words n), widthRfl t])
 
 /-- A nullable column's words (`Enc.words`) and its null rows (`nulMask`) as the bitmap `packOf` packs, the two
     texts `Gen.opt` reads back. -/
@@ -1325,14 +1332,14 @@ def optE {t : Rel.QAtomicType} {n : USize} (x : Opt t n) : LitM (Lean.Expr × Le
   let fl := Arr.rowsImpl (← x.nulMask)
   pure (← litE (x.enc.words n), ← litE (Kernel.packOf n.toNat fun i => fl[i]?.getD false))
 
-/-- `rfl : Obj.band A B = o`, the proof `Gen.optV`/`Gen.sumV` take. -/
-def bandRfl (o : Option Rel.QAtomicType) : Lean.Expr :=
-  mkApp2 (mkConst ``Eq.refl [1]) (toTypeExpr (Option Rel.QAtomicType)) (toExpr o)
+/-- `rfl : Obj.band a b = o`, the proof `Gen.optV`/`Gen.sumV` take. -/
+def bandRfl (a b : Obj) (o : Option Rel.QAtomicType) : Lean.Expr :=
+  rflAt (toTypeExpr (Option Rel.QAtomicType)) (mkApp2 (mkConst ``Rel.Obj.band) (oE a) (oE b)) (toExpr o)
 
 /-- A column rebuilt from its parts: an owned one by `atomE`, a nullable one by `optE` and `Gen.opt`. -/
 def colE : (o : Bool) → (t : Rel.QAtomicType) → (n : USize) → ColB o t n → LitM Lean.Expr
   | false, t, n, x => atomE t n x
-  | true, t, n, x => do let (ws, nl) ← optE x; pure (g ``Gen.opt #[toExpr t, uE n, ws, nl, rflTrue])
+  | true, t, n, x => do let (ws, nl) ← optE x; pure (g ``Gen.opt #[toExpr t, uE n, ws, nl, widthRfl t])
 
 /-- A column of ownership `o` rebuilt from its parts (the summand columns of a dense sum are `o = true`). -/
 def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → LitM Lean.Expr
@@ -1345,9 +1352,9 @@ def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → LitM Le
   | o, .sum a b, n, s => match s.view with
     | .opt (t := t) _ x => do
       let (ws, nl) ← optE x
-      pure (g ``Gen.optV #[toExpr o, oE a, oE b, toExpr t, bandRfl (some t), uE n, ws, nl, rflTrue])
+      pure (g ``Gen.optV #[toExpr o, oE a, oE b, toExpr t, bandRfl a b (some t), uE n, ws, nl, widthRfl t])
     | .gen _ tag x y => do
-      pure (g ``Gen.sumV #[toExpr o, oE a, oE b, bandRfl none, uE n, ← atomE .u1 n tag, ← valsE true a n x,
+      pure (g ``Gen.sumV #[toExpr o, oE a, oE b, bandRfl a b none, uE n, ← atomE .u1 n tag, ← valsE true a n x,
         ← valsE true b n y])
   | o, .one, n, _ => pure (g ``Gen.oneV #[toExpr o, uE n])
   | _, .fix _, _, _ => throw "a table of a `fix F` side cannot be rebuilt as a term: its column is FIXF-7 (architecture §8.7)"
