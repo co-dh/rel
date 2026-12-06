@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-The gates that need Lean's environment (`make axioms`, `externs`, `bang`, `pointfree`): the index records which
+The gates that need Lean's environment (`make axioms`, `externs`, `bang`, `pointfree`, `listban`): the index records which
 constants a declaration mentions, but not the code the elaborator moved into its auxiliaries (`f._unsafe_rec` of a
 `partial def`, reached through `@[implemented_by]`), nor what a type unfolds to. `gates/` is outside the `Rel` glob, so
 `lake build Rel` never builds or runs this. Each gate enumerates the declarations of the named modules, the obligations,
@@ -128,12 +128,53 @@ def irGate (env : Environment) (ds : Array Name) (mods : Array Name) (gate : Str
   IO.eprintln s!"gates {gate}: {bad.size} of {compiled.size} compiled declarations of {mods.size} modules reach {readers}"
   return 0
 
+/-- What an extern's C parameter is, in the words of `crate/src/lean.rs` `Abi`: for an object, `B` where Lean keeps its
+    reference (`@&`) and `O` where it hands it over; a scalar's width. `none`: not passed (`EmitC.emitFnDeclAux`). -/
+def abiKind (p : IR.Param) : Option String :=
+  match p.ty with
+  | .erased | .void => none
+  | .object | .tobject | .tagged => some (if p.borrow then "B" else "O")
+  | .uint8 => some "u8" | .uint16 => some "u16" | .uint32 => some "u32" | .uint64 => some "u64"
+  | .usize => some "usize" | .float => some "f64" | .float32 => some "f32"
+  | .struct .. => some "struct" | .union .. => some "union"
+
+/-- The gate "each export takes each parameter as Lean passes it" (`externs`): a reference Lean hands over to an export
+    that only borrows it is never dropped. `table` is section `.relk_abi` of `relk.o`, one `sym\tKIND…` line per export,
+    written by the Rust compiler from the parameter types (`export!`). Every extern of the modules needs a line, and
+    every line an extern. -/
+def borrowGate (env : Environment) (ds : Array Name) (table : String) : IO UInt32 := do
+  let rows : Std.HashMap String (List String) := (← IO.FS.readFile table).splitOn "\n" |>.filter (· ≠ "") |>.foldl
+    (init := {}) fun m l => match l.splitOn "\t" with
+      | s :: ks => m.insert s ks
+      | [] => m
+  let es := (ds.filterMap fun n => (getExternNameFor env `c n).map (·, n)).qsort (·.1 < ·.1)
+  let mut bad : Array String := #[]
+  for (s, n) in es do
+    let some d := IR.findEnvDecl env n | bad := bad.push s!"{s} ({n}): no IR declaration"
+    let some info := env.find? n | throw (IO.userError s!"gates borrows: no constant {n}")
+    let names := info.type.getForallBinderNames.toArray
+    let lean := d.params.zipIdx.filterMap fun (p, i) =>
+      (abiKind p).map (((names[i]?.map toString).getD s!"#{i}"), ·)
+    let some rust := rows[s]? | bad := bad.push s!"{s} ({n}): no export line in {table}; define it through `export!`"
+    if lean.size != rust.length then
+      bad := bad.push s!"{s} ({n}): Lean passes {lean.size} parameters {lean.toList}, the Rust export takes {rust.length} {rust}"
+    else
+      for ((x, l), r) in lean.toList.zip rust do
+        if l != r then bad := bad.push s!"{s} ({n}) parameter {x}: Lean passes {l}, the Rust export takes {r}"
+  for s in rows.keys do
+    unless es.any (·.1 == s) do bad := bad.push s!"{s}: exported by Rust, no @[extern] declaration in the modules"
+  for b in bad do IO.println b
+  IO.eprintln s!"gates borrows: {es.size} @[extern] declarations against {rows.size} Rust exports, {bad.size} mismatches (B borrowed, O owned)"
+  return if bad.isEmpty then 0 else 1
+
 def runMeta (env : Environment) (x : MetaM α) : IO α :=
   Prod.fst <$> (x.run' {}).toIO { fileName := "<gates>", fileMap := default } { env }
 
 def main : List String → IO UInt32
-  | cmd :: mods => do
+  | cmd :: args => do
     initSearchPath (← findSysroot)
+    -- `borrows` takes its data file before the modules
+    let (table, mods) := if cmd == "borrows" then (args.head?, args.drop 1) else (none, args)
     let mods := mods.toArray.map String.toName
     if mods.isEmpty then throw (IO.userError s!"gates {cmd}: no module given")
     let env ← importModules (mods.map ({ module := · })) {} 0
@@ -188,5 +229,8 @@ def main : List String → IO UInt32
       IO.eprintln s!"gates pointfree: {bad.size} relation-valued of {cand.size} defs written over points among {ds.size} declarations"
       return 0
     | "listban" => irGate env ds mods "listban" listBan
-    | _ => throw (IO.userError s!"gates: unknown command {cmd} (axioms | externs | bang | pointfree | listban)")
-  | [] => throw (IO.userError "usage: gates axioms|externs|bang|pointfree|listban MODULE...")
+    | "borrows" =>
+      let some t := table | throw (IO.userError "gates borrows: no table file given")
+      borrowGate env ds t
+    | _ => throw (IO.userError s!"gates: unknown command {cmd} (axioms | externs | borrows TABLE | bang | pointfree | listban)")
+  | [] => throw (IO.userError "usage: gates axioms|externs|bang|pointfree|listban MODULE... | borrows TABLE MODULE...")

@@ -37,8 +37,9 @@ export! {
     /// `Except String (Enc × Option UInt64)`, the error (tag 0)
     /// carrying the model's text, the answer (tag 1) a pair (tag 0) of an `Enc.foR` (tag 3) at every `t`, a boolean one
     /// a `foR` of `u1`, and the fold result: `none` (the scalar 0) at `n = 0`, else `some` (tag 1) of a boxed `UInt64`.
-    fn qlean_k_scan(op: B, rev: u8, s: u8, t: u8, n: usize, seg: B, es: B, pre: B, post: B, ends: u8, no_min: u8) -> O {
-        match kscan(scan::op_code(op), rev != 0, s, t, n, seg, es, pre, post, ends != 0, no_min != 0) {
+    // `pre`, `post` are `O`: Lean drops `@&` from a parameter with a default, so it hands over its reference
+    fn qlean_k_scan(op: B, rev: u8, s: u8, t: u8, n: usize, seg: B, es: B, pre: O, post: O, ends: u8, no_min: u8) -> O {
+        match kscan(scan::op_code(op), rev != 0, s, t, n, seg, es, pre.borrow(), post.borrow(), ends != 0, no_min != 0) {
             Ok((e, v)) => ctor(1, [ctor(0, [e, v.map_or_else(|| boxed(0), |v| ctor(1, [box_u64(v)], &[]))], &[])], &[]),
             Err(m) => ctor(0, [string(&m)], &[]),
         }

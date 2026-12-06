@@ -29,9 +29,10 @@ pub fn view<'a>(who: &str, meta: B<'a>, pack: B<'a>, n: usize) -> Coc<'a> {
 export! {
     /// `(meta, pack)` of the dense column `x` of elements `width` bytes wide (`elt_width`), its null rows the set bits of
     /// `nul` (empty: none)
-    fn qlean_coc_encode(width: usize, x: B, nul: B) -> O {
+    // `nul` is `O`: Lean drops `@&` from a parameter with a default, so it hands over its reference
+    fn qlean_coc_encode(width: usize, x: B, nul: O) -> O {
         // this Lean type has no error to answer, so an allocation that fails stops the run, naming the bytes
-        encode(x, elt_width("qlean_coc_encode", width), false, nul.bytes()).unwrap_or_else(|e| die(format_args!("qlean_coc_encode: {e}\n")))
+        encode(x, elt_width("qlean_coc_encode", width), false, nul.borrow().bytes()).unwrap_or_else(|e| die(format_args!("qlean_coc_encode: {e}\n")))
     }
     /// The `Enc` `e` restored: `n` elements of `width` bytes, little-endian; a `pos` column's element `i` is `i`
     fn qlean_coc_decode(width: usize, e: B, n: usize) -> O {

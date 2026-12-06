@@ -22,6 +22,7 @@ DB      := $(CURDIR)/.lake/build/refactor-index.db
 T       := /data/tmp/rel-gates/$(notdir $(CURDIR))
 GATES   := $(CURDIR)/.lake/build/bin/gates
 RELKA   := $(CURDIR)/.lake/build/lib/librelk.a
+RELKO   := $(CURDIR)/.lake/build/crate/relk.o
 SQL     := sqlite3 -readonly $(DB)
 # prints the gate's wall time when it ends, pass or fail
 GATE     = SECONDS=0; trap 'echo "[$@] $$SECONDS s, exit $$?"' EXIT; mkdir -p $(T); $(CONF)
@@ -218,7 +219,8 @@ bang-allow pointfree-allow listban-allow kernel-tested-allow: %-allow: index
 	$($*_NOW)
 	cp $(T)/$*.txt $*-allow.txt
 
-# every @[extern] name declared in RelKernel is defined in librelk.a (the kernels)
+# every @[extern] name declared in RelKernel is defined in librelk.a (the kernels), and its export takes each parameter as
+# Lean passes it, borrowed or owned (`gates borrows`; section .relk_abi of relk.o is what rustc saw, crate/src/lean.rs)
 externs:
 	$(GATE)
 	$(LAKE) build RelKernel gates
@@ -227,3 +229,5 @@ externs:
 	nm -g --defined-only --format=just-symbols $(RELKA) | sort -u > $(T)/relk.defined
 	comm -23 $(T)/extern.names $(T)/relk.defined > $(T)/extern.missing
 	if [ -s $(T)/extern.missing ]; then echo "extern names with no definition in $(RELKA):"; grep -F -f $(T)/extern.missing $(T)/extern.tsv; exit 1; fi
+	objcopy --dump-section .relk_abi=$(T)/abi.tsv $(RELKO) $(T)/relk.copy.o
+	$(LAKE) query RelKernel:modules | xargs $(LAKE) env $(GATES) borrows $(T)/abi.tsv
