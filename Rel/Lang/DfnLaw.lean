@@ -265,7 +265,7 @@ theorem Prim.den_lengthRow {E : Obj} :
   have hf : rowDens.find? (·.1.sym == lengthRow.sym) =
       some ⟨RowCode.length, fun _ _ => Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫
         Core.Rel.graph fun xs => Int64.ofNat xs.length⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   funext xs w; refine propext ⟨?_, fun ⟨e, hl⟩ => ⟨xs, ⟨rfl, hl⟩, e⟩⟩
   rintro ⟨_, ⟨rfl, hl⟩, e⟩; exact ⟨e, hl⟩
 
@@ -281,7 +281,7 @@ theorem Prim.den_sumRow {t : QAtomicType} : Prim.den sumRow (.arr (.atom t)) (.a
     simp [Prim.objs, Option.orElse, sumRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == sumRow.sym) = some ⟨RowCode.sum, fun σ _ => sumAt (σ₁ σ)⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `flatRow` at `I×A ⟶ B` given `R : I ⟶ A×B` is `flatDen`. -/
 theorem Prim.den_flatRow {I A B : Obj} (T : Core.Rel (Obj.El I) (Obj.El (.prod A B))) :
@@ -291,7 +291,7 @@ theorem Prim.den_flatRow {I A B : Obj} (T : Core.Rel (Obj.El I) (Obj.El (.prod A
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == flatRow.sym) = some ⟨RowCode.flat, fun σ =>
       Sem.one (X := σ₁ σ) (Y := .prod (σ₂ σ) (σ.getD 2 .long)) flatDen⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- `foldIRow` at `I×[E] ⟶ V` given `e : I ⟶ V×V`, `S : (I×V)×E ⟶ I×V` is `foldIDen`. -/
@@ -304,7 +304,7 @@ theorem Prim.den_foldIRow {I E V : Obj} (Te : Core.Rel (Obj.El I) (Obj.El (.prod
   have hf : rowDens.find? (·.1.sym == foldIRow.sym) = some ⟨RowCode.foldI, fun σ =>
       Sem.two (X := σ₁ σ) (Y := .prod (σ₂ σ) (σ₂ σ)) (X₂ := .prod (.prod (σ₁ σ) (σ₂ σ)) (σ.getD 2 .long))
         (Y₂ := .prod (σ₁ σ) (σ₂ σ)) foldIDen⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.two]; exact dif_pos ⟨rfl, rfl, rfl, rfl⟩
 
 /-- `F(U)` at `[V] ⟶ [V]`, `U` the coreflexive on `P`: the lists whose elements are all in `P`. -/
@@ -316,9 +316,9 @@ theorem Prim.den_mapRow_corefl {V : Obj} {TU : Core.Rel (Obj.El V) (Obj.El V)} {
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == mapRow.sym) =
       some ⟨RowCode.map, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) mapDen⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one, σ₁, σ₂, List.headD, List.getD, List.getElem?_cons_succ, List.getElem?_cons_zero,
-    Option.getD_some, dite_true, and_self]
+    Option.getD_some, dite_true, and_self]; erw [dif_pos ⟨rfl, rfl⟩]
   rw [Rel.Lang.mapDen_iff]; simp only [hU]
   constructor
   · rintro ⟨hl, h⟩
@@ -400,7 +400,7 @@ theorem Prim.den_indexRow {B : Obj} : Prim.den indexRow (.prod (.arr B) .long) B
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == indexRow.sym) =
       some ⟨⟨"at", fun σ => (.prod (.arr (σ₁ σ)) (σ₂ σ), σ₁ σ)⟩, fun σ _ => atOn (σ₁ σ) (σ₂ σ)⟩ := rfl
-  unfold Prim.den; simp only [List.map_nil]; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  unfold Prim.den; simp only [List.map_nil]; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 theorem Prim.den_cmpRow_lt {A : Obj} : Prim.den (cmpRow "lt") (.prod A A) (.prod A A) [] = ordDen true A := by
   have ho : (cmpRow "lt").objs (.prod A A) (.prod A A) [] = some [A] := by
@@ -408,7 +408,7 @@ theorem Prim.den_cmpRow_lt {A : Obj} : Prim.den (cmpRow "lt") (.prod A A) (.prod
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == (cmpRow "lt").sym) =
       some ⟨⟨"lt", fun σ => (.prod (σ₁ σ) (σ₁ σ), .prod (σ₁ σ) (σ₁ σ))⟩, fun σ _ => ordDen true (σ₁ σ)⟩ := rfl
-  unfold Prim.den; simp only [List.map_nil]; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  unfold Prim.den; simp only [List.map_nil]; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 theorem Prim.den_cmpRow_le {A : Obj} : Prim.den (cmpRow "le") (.prod A A) (.prod A A) [] = ordDen false A := by
   have ho : (cmpRow "le").objs (.prod A A) (.prod A A) [] = some [A] := by
@@ -416,7 +416,7 @@ theorem Prim.den_cmpRow_le {A : Obj} : Prim.den (cmpRow "le") (.prod A A) (.prod
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == (cmpRow "le").sym) =
       some ⟨⟨"le", fun σ => (.prod (σ₁ σ) (σ₁ σ), .prod (σ₁ σ) (σ₁ σ))⟩, fun σ _ => ordDen false (σ₁ σ)⟩ := rfl
-  unfold Prim.den; simp only [List.map_nil]; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  unfold Prim.den; simp only [List.map_nil]; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `cmpRelRow s` at an atom given `T` means `ltDen`/`leqDen` of it (`ordRelDen s`), for both strictness flags at once; the `match` reduces at a literal flag, so `simp` needs this lemma alone. -/
 theorem Prim.den_cmpRelRow (s : Bool) {t : QAtomicType} (T : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom t))) :
@@ -428,7 +428,7 @@ theorem Prim.den_cmpRelRow (s : Bool) {t : QAtomicType} (T : Core.Rel (Obj.El (.
       some ⟨⟨ordSym s, fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen s (σ₁ σ))⟩ := by
     cases s <;> rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact ((dif_pos ⟨rfl, rfl⟩).trans rfl).trans (by cases s <;> rfl)
 
 /-- `Tm.cmpDef c U` for a coreflexive test `c` of the pairs: `(a, b)` with `a` and `b` in `dom U` that `c` holds at. -/
@@ -468,7 +468,7 @@ theorem Tm.at0_den (ρ : Val) {B : Obj} (xs : Obj.El (.arr B)) (b : Obj.El B) :
     (Tm.at0 (B := B)).den ρ xs b ↔ ∃ h : 0 < xs.length, b = xs[0]'h := by
   simp only [Tm.at0, Tm.den, Tm.argDen, Prim.den_indexRow]
   simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.top, Core.Rel.recip, Core.Rel.graph, Core.Rel.id, atOn_iff]
-  have h0 : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64 rfl) i = (0 : Int64) := fun i => by rw [zeroCol_row]; rfl
+  have h0 : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64 rfl) i = (0 : Int64) := fun i => by erw [zeroCol_row]; rfl
   simp only [h0, exists_eq_left, exists_const, and_true, true_and, exists_and_left]
   constructor
   · rintro ⟨⟨ys, k⟩, ⟨rfl, -, hk⟩, -, h⟩
@@ -520,7 +520,7 @@ theorem Prim.den_ascRow {B : Obj} (T : Core.Rel (Obj.El B) (Obj.El B)) :
   have hf : rowDens.find? (·.1.sym == ascRow.sym) = some ⟨RowCode.asc, fun σ =>
       Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => ascDen (σ₁ σ) fun b => ∃ c, T b c⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- **`asc(P)` as a definition (B5b5)**: `(dom(P) Λ(G dom(P)) L)°`, `a` of `dom P` to the count `L` of the list
