@@ -39,19 +39,19 @@ theorem galois_div_anti (X : Rel α γ) :
       (fun Y => ldiv (OrderDual.ofDual Y) X) :=
   fun S Y => (galois_rdiv S (OrderDual.ofDual Y) X).symm.trans (galois_ldiv (OrderDual.ofDual Y) S X)
 
-theorem comp_union (R : Rel α β) (S T : Rel β γ) : R ≫ (S ∪ T) = (R ≫ S) ∪ (R ≫ T) := (galois_ldiv R).l_sup
+theorem comp_union (R : Rel α β) (S T : Rel β γ) : R ≫ (S ⊔ T) = (R ≫ S) ⊔ (R ≫ T) := (galois_ldiv R).l_sup
 
-theorem union_comp (R S : Rel α β) (T : Rel β γ) : (R ∪ S) ≫ T = (R ≫ T) ∪ (S ≫ T) := (galois_rdiv T).l_sup
+theorem union_comp (R S : Rel α β) (T : Rel β γ) : (R ⊔ S) ≫ T = (R ≫ T) ⊔ (S ≫ T) := (galois_rdiv T).l_sup
 
-theorem comp_zero (R : Rel α β) : R ≫ (𝟘 : Rel β γ) = 𝟘 := (galois_ldiv R).l_bot
+theorem comp_zero (R : Rel α β) : R ≫ (⊥ : Rel β γ) = ⊥ := (galois_ldiv R).l_bot
 
-theorem zero_comp (R : Rel β γ) : (𝟘 : Rel α β) ≫ R = 𝟘 := (galois_rdiv R).l_bot
+theorem zero_comp (R : Rel β γ) : (⊥ : Rel α β) ≫ R = ⊥ := (galois_rdiv R).l_bot
 
 /-- `R / S` preserves meets in `R`. -/
-theorem rdiv_inter (R R' : Rel α γ) (S : Rel β γ) : rdiv (R ∩ R') S = rdiv R S ∩ rdiv R' S := (galois_rdiv S).u_inf
+theorem rdiv_inter (R R' : Rel α γ) (S : Rel β γ) : rdiv (R ⊓ R') S = rdiv R S ⊓ rdiv R' S := (galois_rdiv S).u_inf
 
 /-- `R \ S` preserves meets in `S`. -/
-theorem ldiv_inter (R : Rel α β) (S S' : Rel α γ) : ldiv R (S ∩ S') = ldiv R S ∩ ldiv R S' := (galois_ldiv R).u_inf
+theorem ldiv_inter (R : Rel α β) (S S' : Rel α γ) : ldiv R (S ⊓ S') = ldiv R S ⊓ ldiv R S' := (galois_ldiv R).u_inf
 
 /-- Right adjoints compose: `X / (S₁ S₂) = (X / S₂) / S₁`. -/
 theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : rdiv X (S₁ ≫ S₂) = rdiv (rdiv X S₂) S₁ := by
@@ -64,7 +64,7 @@ theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : ldiv (
     fun _ => comp_assoc ..
 
 /-- `R / S` turns joins in `S` into meets. -/
-theorem rdiv_union (X : Rel α γ) (S S' : Rel β γ) : rdiv X (S ∪ S') = rdiv X S ∩ rdiv X S' :=
+theorem rdiv_union (X : Rel α γ) (S S' : Rel β γ) : rdiv X (S ⊔ S') = rdiv X S ⊓ rdiv X S' :=
   (galois_div_anti X).l_sup
 
 end Rel.Core.Rel

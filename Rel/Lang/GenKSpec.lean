@@ -239,19 +239,19 @@ theorem conv_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF �
     (Tab.conv_holds ht wr x y).trans (hr y x hy hx (on_conv ho))
 
 theorem join_sound {R S : Rel A B} {X Y : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X)
-    (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf) : ∀ K, K.WF → (GenK.join A B R S).Reps K (X ∪ Y) :=
+    (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf) : ∀ K, K.WF → (GenK.join A B R S).Reps K (X ⊔ Y) :=
   lift2_sound (fun _ h => h) (fun _ h => h) hR hS wR wS fun _ _ _ _ ht wr ws hr hs x y hx hy ho =>
     (Tab.union_holds ht wr ws x y).trans (or_congr (hr x y hx hy ho) (hs x y hx hy ho))
 
 theorem dom_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
-    ∀ K, K.WF → (GenK.dom A B R).Reps K (𝟙 _ ∩ X ≫ X°) :=
+    ∀ K, K.WF → (GenK.dom A B R).Reps K (𝟙 _ ⊓ X ≫ X°) :=
   lift1_sound (fun _ h => ⟨h.side, trivial, trivial⟩) hR wR fun _ r _ ht wr hr x x' hx hx' _ => by
     refine (Tab.dom_holds ht wr.1 x x').trans ⟨?_, ?_⟩
     · rintro ⟨rfl, y, h⟩; have e := hr _ y (side_or hx hx') rfl trivial; exact ⟨rfl, y, e.1 h, e.1 h⟩
     · rintro ⟨rfl, y, h, -⟩; exact ⟨rfl, y, (hr _ y (side_or hx hx') rfl trivial).2 h⟩
 
 theorem ran_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
-    ∀ K, K.WF → (GenK.ran A B R).Reps K (𝟙 _ ∩ X° ≫ X°°) :=
+    ∀ K, K.WF → (GenK.ran A B R).Reps K (𝟙 _ ⊓ X° ≫ X°°) :=
   lift1_sound (fun _ h => ⟨trivial, h.side, trivial⟩) hR wR fun _ r _ ht wr hr y y' hy hy' _ => by
     refine (Tab.ran_holds ht wr.2 y y').trans (Iff.trans ⟨?_, ?_⟩ (ran_iff X y y').symm)
     · rintro ⟨rfl, x, h⟩; have e := hr x _ rfl (side_or hy hy') trivial; exact ⟨rfl, x, e.1 h, e.1 h⟩

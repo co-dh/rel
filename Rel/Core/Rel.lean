@@ -71,7 +71,7 @@ def inl : Rel α (α ⊕ β) := graph Sum.inl
 def inr : Rel β (α ⊕ β) := graph Sum.inr
 
 /-- `[R,S] = inl° R ∪ inr° S` (B&dM 5.9). -/
-def junc (R : Rel α γ) (S : Rel β γ) : Rel (α ⊕ β) γ := (inl° ≫ R) ∪ (inr° ≫ S)
+def junc (R : Rel α γ) (S : Rel β γ) : Rel (α ⊕ β) γ := (inl° ≫ R) ⊔ (inr° ≫ S)
 
 /-! ### Unfolding lemmas -/
 
@@ -87,9 +87,9 @@ theorem graph_recip_graph (f : α → γ) (g : β → γ) (a : α) (b : β) : (g
 
 @[simp] theorem diff_apply (R S : Rel α β) (a : α) (b : β) : diff R S a b = (R a b ∧ ¬ S a b) := rfl
 
-@[simp] theorem inter_apply (R S : Rel α β) (a : α) (b : β) : (R ∩ S) a b = (R a b ∧ S a b) := rfl
+@[simp] theorem inter_apply (R S : Rel α β) (a : α) (b : β) : (R ⊓ S) a b = (R a b ∧ S a b) := rfl
 
-@[simp] theorem union_apply (R S : Rel α β) (a : α) (b : β) : (R ∪ S) a b = (R a b ∨ S a b) := rfl
+@[simp] theorem union_apply (R S : Rel α β) (a : α) (b : β) : (R ⊔ S) a b = (R a b ∨ S a b) := rfl
 
 /-! ### Laws -/
 
@@ -105,7 +105,7 @@ theorem rpair_fst_snd : rpair (graph Prod.fst) (graph Prod.snd) = 𝟙 (α × β
   ext fun _ _ => ⟨fun ⟨h1, h2⟩ => (Prod.ext h1 h2).symm, fun h => by subst h; exact ⟨rfl, rfl⟩⟩
 
 /-- `[inl, inr] = 𝟙`: the sum relator at identities. -/
-theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ∪ ((inr : Rel β (α ⊕ β))° ≫ inr) = 𝟙 (α ⊕ β) :=
+theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ⊔ ((inr : Rel β (α ⊕ β))° ≫ inr) = 𝟙 (α ⊕ β) :=
   ext fun x y => ⟨fun h => h.elim (fun ⟨_, hx, hy⟩ => hx.trans hy.symm) (fun ⟨_, hx, hy⟩ => hx.trans hy.symm),
     fun h => by subst h; cases x with | inl a => exact .inl ⟨a, rfl, rfl⟩ | inr b => exact .inr ⟨b, rfl, rfl⟩⟩
 
@@ -114,10 +114,10 @@ theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ∪ ((inr : Rel �
 theorem recip_comp (R : Rel α β) (S : Rel β γ) : (R ≫ S)° = S° ≫ R° :=
   ext fun _ _ => ⟨fun ⟨b, h, h'⟩ => ⟨b, h', h⟩, fun ⟨b, h, h'⟩ => ⟨b, h', h⟩⟩
 
-theorem recip_union (R S : Rel α β) : (R ∪ S)° = R° ∪ S° := ext fun _ _ => Iff.rfl
+theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° := ext fun _ _ => Iff.rfl
 
 /-- The modular law: `R S ∩ T ⊑ (R ∩ T S°) S`. -/
-theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ∩ T ≤ (R ∩ (T ≫ S°)) ≫ S :=
+theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ⊓ T ≤ (R ⊓ (T ≫ S°)) ≫ S :=
   fun _ c ⟨⟨b, hR, hS⟩, hT⟩ => ⟨b, ⟨hR, c, hT, hS⟩, hS⟩
 
 end Rel

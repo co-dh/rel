@@ -56,7 +56,7 @@ theorem Tm.setUnion_iff (ρ : Val) (ss : (Obj.set (.set B)).El) (s : (Obj.set B)
 theorem Tm.unionSetTotal_den {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
     (Tm.dom (Tm.call [] c cv os (Tm.setUnion B))).den ρ = (Tm.id (A := .set (.set B))).den ρ := by
   rw [Tm.dom_den]
-  change 𝟙 _ ∩ (Tm.setUnion B).den (Val.args [] []) ≫ ((Tm.setUnion B).den (Val.args [] []))° = _
+  change 𝟙 _ ⊓ (Tm.setUnion B).den (Val.args [] []) ≫ ((Tm.setUnion B).den (Val.args [] []))° = _
   generalize Val.args [] [] = ρ
   apply Core.Rel.ext
   intro s t

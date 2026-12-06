@@ -11,7 +11,7 @@ variable {A B C : Obj}
 
 /-- The Egli-Milner relator on finite sets. -/
 def pDen (S : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.set A)) (Obj.El (.set B)) :=
-  Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S) (elemsDen ≫ memDen) ∩
+  Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S) (elemsDen ≫ memDen) ⊓
     (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S°) (elemsDen ≫ memDen))°
 
 theorem pDen_iff (S : _root_.Rel (Obj.El A) (Obj.El B)) (xs ys) :

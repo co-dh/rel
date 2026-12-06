@@ -132,7 +132,7 @@ theorem Tab.keepBits_law {n m : USize} {T : Tab A C} {g w : USize} {o : Enc} {x 
     (hy : ∀ c c' : Fin w.toNat, ∀ i i' : Fin m.toNat, ((raw .i64 w rc)[c.1]?.getD 0).toNat = i.1 →
       ((raw .i64 w rc)[c'.1]?.getD 0).toNat = i'.1 → y.row i = y.row i' → c = c')
     (hra : hasNul ra = false) (hrc : hasNul rc = false) (hoN : hasNul o = false)
-    (hT : T.WF) (wx : Vals.WF x) (wy : Vals.WF y) : rep u = rep T ∩ rep s := by
+    (hT : T.WF) (wx : Vals.WF x) (wy : Vals.WF y) : rep u = rep T ⊓ rep s := by
   simp only [Tab.keepBits, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨t, ht, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨X', hX', h⟩ := h
@@ -1858,9 +1858,9 @@ theorem _root_.Rel.Known.WF.orElse {K : Known A B} (h : K.WF) {n m : USize} {x :
     off it both sides are false. -/
 theorem meetOn_sound {K : Known A B} {T S : Rel A B} {P Q : _root_.Rel A.El B.El} (hK : K.WF) (wT : T.Wf)
     (eT : ∀ r, T.runE {} = .ok r → Agrees K (rep r) P) (wS : S.Wf) (hS : ∀ K, K.WF → S.Reps K Q) :
-    ∀ t, (meetOn K T S).runE K = .ok t → Agrees K (rep t) (P ∩ Q) := by
+    ∀ t, (meetOn K T S).runE K = .ok t → Agrees K (rep t) (P ⊓ Q) := by
   intro t h
-  have fb : (meetV T (S.force K)).runE K = .ok t → Agrees K (rep t) (P ∩ Q) := fun h => by
+  have fb : (meetV T (S.force K)).runE K = .ok t → Agrees K (rep t) (P ⊓ Q) := fun h => by
     obtain ⟨r, s, hr, hs, e⟩ := meetV_law wT (wS.force hK) h
     have es := (reps_iff _ _ _).1 (hS K hK) s ((force_runE S K {}).symm.trans hs)
     exact fun x y hx hy ho => (e x y).trans (and_congr (eT r hr x y hx hy ho) (es x y hx hy ho))
@@ -1906,11 +1906,11 @@ theorem meetOn_sound {K : Known A B} {T S : Rel A B} {P Q : _root_.Rel A.El B.El
 
 theorem meetK_sound {R S : Rel A B} {X Y : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (hS : ∀ K, K.WF → S.Reps K Y)
     (wR : R.Wf) (wS : S.Wf) (K : Known A B) (hK : K.WF) :
-    ∀ t, (meetK K R S).runE K = .ok t → Agrees K (rep t) (X ∩ Y) := by
+    ∀ t, (meetK K R S).runE K = .ok t → Agrees K (rep t) (X ⊓ Y) := by
   intro t h
   have eF : ∀ {Z : Rel A B} {W : _root_.Rel A.El B.El}, (∀ K, K.WF → Z.Reps K W) → ∀ r, (Z.force K).runE {} = .ok r →
       Agrees K (rep r) W := fun hZ r h => (reps_iff _ _ _).1 (hZ K hK) r ((force_runE _ K {}).symm.trans h)
-  have sw : Agrees K (rep t) (Y ∩ X) → Agrees K (rep t) (X ∩ Y) := fun h x y hx hy ho => (h x y hx hy ho).trans and_comm
+  have sw : Agrees K (rep t) (Y ⊓ X) → Agrees K (rep t) (X ⊓ Y) := fun h x y hx hy ho => (h x y hx hy ho).trans and_comm
   cases R <;> cases S
   case lazy.lazy f g =>
     simp only [meetK] at h
@@ -1924,7 +1924,7 @@ theorem meetK_sound {R S : Rel A B} {X Y : _root_.Rel A.El B.El} (hR : ∀ K, K.
     | exact meetOn_sound hK (wR.force hK) (eF hR) wS hS t h
 
 theorem meet_sound {R S : Rel A B} {X Y : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X)
-    (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf) : ∀ K, K.WF → (GenK.meet A B R S).Reps K (X ∩ Y) :=
+    (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf) : ∀ K, K.WF → (GenK.meet A B R S).Reps K (X ⊓ Y) :=
   fun K hK => by
   have eR := (reps_iff _ _ _).1 (hR K hK); have eS := (reps_iff _ _ _).1 (hS K hK)
   rw [reps_iff]

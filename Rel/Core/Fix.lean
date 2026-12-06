@@ -46,7 +46,7 @@ theorem nu_mono (h : ∀ X, φ X ≤ ψ X) : nu φ ≤ nu ψ :=
 /-- `starLinear` (the prelude's `star(R) ≜ μX : 𝟙 ∪ R X`): `μX : S ∪ R X = star(R) S`, so a linear recursion runs
     as the row `star` (`Tab.star`, semi-naive) on `S`. -/
 theorem starLinear (R : Rel α α) (S : Rel α β) :
-    mu (fun X => S ∪ R ≫ X) = mu (fun X => 𝟙 α ∪ R ≫ X) ≫ S := by
+    mu (fun X => S ⊔ R ≫ X) = mu (fun X => 𝟙 α ⊔ R ≫ X) ≫ S := by
   apply _root_.le_antisymm
   · -- `star(R) S` is a prefixed point of `S ∪ R X`
     refine mu_le (fun a c h => ?_)
@@ -56,7 +56,7 @@ theorem starLinear (R : Rel α α) (S : Rel α β) :
   · -- `star(R)` is below the pairs `(a,b)` with `S b c ⟹ M a c`, `M` the left side: a prefixed point of `𝟙 ∪ R X`
     refine fun a c h => ?_
     obtain ⟨b, hs, hS⟩ := h
-    refine hs (fun a b => ∀ c, S b c → mu (fun X => S ∪ R ≫ X) a c) (fun a b h c hc Z hZ => ?_) c hS
+    refine hs (fun a b => ∀ c, S b c → mu (fun X => S ⊔ R ≫ X) a c) (fun a b h c hc Z hZ => ?_) c hS
     rcases h with rfl | ⟨d, hR, hd⟩
     · exact hZ a c (Or.inl hc)
     · exact hZ a c (Or.inr ⟨d, hR, hd c hc Z hZ⟩)
@@ -70,13 +70,13 @@ def keyOf {ι : Type} (F : ι → Rel α β) : Rel (ι × α) (ι × β) := rpai
 theorem keyOf_mono {ι : Type} {F G : ι → Rel α β} (h : ∀ i, F i ≤ G i) : keyOf F ≤ keyOf G :=
   fun x _ ⟨e, f⟩ => ⟨e, (h x.1) _ _ f⟩
 
-theorem keyOf_zero {ι : Type} : keyOf (fun _ : ι => (𝟘 : Rel α β)) = 𝟘 :=
+theorem keyOf_zero {ι : Type} : keyOf (fun _ : ι => (⊥ : Rel α β)) = ⊥ :=
   _root_.le_antisymm (fun _ _ h => h.2.elim) bot_le
 
 theorem id_keyOf {ι : Type} : 𝟙 (ι × α) = keyOf fun _ => 𝟙 α :=
   ext fun _ _ => ⟨fun h => h ▸ ⟨rfl, rfl⟩, fun ⟨h1, h2⟩ => Prod.ext h1.symm h2⟩
 
-theorem union_keyOf {ι : Type} (F G : ι → Rel α β) : keyOf F ∪ keyOf G = keyOf fun i => F i ∪ G i :=
+theorem union_keyOf {ι : Type} (F G : ι → Rel α β) : keyOf F ⊔ keyOf G = keyOf fun i => F i ⊔ G i :=
   ext fun _ _ => ⟨fun h => h.elim (fun ⟨e, f⟩ => ⟨e, Or.inl f⟩) fun ⟨e, g⟩ => ⟨e, Or.inr g⟩,
     fun ⟨e, h⟩ => h.elim (fun f => Or.inl ⟨e, f⟩) fun g => Or.inr ⟨e, g⟩⟩
 
@@ -106,8 +106,8 @@ theorem mu_keyOf {ι : Type} {Φ : Rel (ι × α) (ι × β) → Rel (ι × α) 
 /-- `star` commutes with keying: `star(⟨π₁,Fᴵ⟩) = ⟨π₁,(fun i => star(F i))ᴵ⟩`, since `𝟙`, `∪` and `≫` do
     (`id_keyOf`, `union_keyOf`, `comp_keyOf`) and so `μ` of their composition does (`mu_keyOf`). -/
 theorem star_keyOf {ι : Type} (F : ι → Rel α α) :
-    mu (fun X => 𝟙 _ ∪ keyOf F ≫ X) = keyOf fun i => mu fun X => 𝟙 α ∪ F i ≫ X := by
-  have hm : ∀ {γ : Type} (R : Rel γ γ), Monotone fun X => 𝟙 γ ∪ R ≫ X := fun R X Y hXY =>
+    mu (fun X => 𝟙 _ ⊔ keyOf F ≫ X) = keyOf fun i => mu fun X => 𝟙 α ⊔ F i ≫ X := by
+  have hm : ∀ {γ : Type} (R : Rel γ γ), Monotone fun X => 𝟙 γ ⊔ R ≫ X := fun R X Y hXY =>
     fun a b hab => by
       rcases hab with h | ⟨c, hR, hX⟩
       · exact Or.inl h

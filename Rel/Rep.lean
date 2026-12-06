@@ -64,18 +64,18 @@ theorem keyRowRep (U : Tab A B) (a : A.El) : (∃ p, U.key.row p = a) ↔ ∃ b,
 
 /-- The range coreflexive of `R`, read pointwise. -/
 theorem ran_iff (R : _root_.Rel A.El B.El) (y y' : B.El) :
-    (𝟙 _ ∩ R° ≫ R°° : _root_.Rel B.El B.El) y y' ↔ y = y' ∧ ∃ x, R x y ∧ R x y' := Iff.rfl
+    (𝟙 _ ⊓ R° ≫ R°° : _root_.Rel B.El B.El) y y' ↔ y = y' ∧ ∃ x, R x y ∧ R x y' := Iff.rfl
 
 /-- `⟨X,Y⟩ = Xπ₁° ∩ Yπ₂°`: the converse `convTm` gives two sides each read through one projection
     (`Proj.meet`), which is how `(P×Q)° = P°×Q°` runs on demand. -/
 theorem rpair_eq_meet_proj {α β γ : Type} (X : _root_.Rel γ α) (Y : _root_.Rel γ β) :
-    (X ≫ (graph Prod.fst : _root_.Rel (α × β) α)° ∩ Y ≫ (graph Prod.snd : _root_.Rel (α × β) β)°) = rpair X Y :=
+    (X ≫ (graph Prod.fst : _root_.Rel (α × β) α)° ⊓ Y ≫ (graph Prod.snd : _root_.Rel (α × β) β)°) = rpair X Y :=
   funext fun _ => funext fun _ => propext
     ⟨fun ⟨⟨_, ha, ea⟩, ⟨_, hb, eb⟩⟩ => ⟨ea ▸ ha, eb ▸ hb⟩, fun ⟨ha, hb⟩ => ⟨⟨_, ha, rfl⟩, ⟨_, hb, rfl⟩⟩⟩
 
 /-- `Xf° ∩ Yf° = (X∩Y)f°` for a map `f`: two sides read through one projection stay so (`Proj.meet`). -/
 theorem meet_comp_conv_graph {α β γ : Type} (f : α → β) (X Y : _root_.Rel γ β) :
-    (X ≫ (graph f)° ∩ Y ≫ (graph f)°) = (X ∩ Y) ≫ (graph f)° :=
+    (X ≫ (graph f)° ⊓ Y ≫ (graph f)°) = (X ⊓ Y) ≫ (graph f)° :=
   funext fun _ => funext fun a => propext
     ⟨fun ⟨⟨w, hx, ex⟩, ⟨w', hy, ey⟩⟩ =>
       ⟨w, ⟨hx, ((show w' = f a from ey).trans (show w = f a from ex).symm) ▸ hy⟩, ex⟩,

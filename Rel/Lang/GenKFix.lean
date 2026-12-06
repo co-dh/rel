@@ -55,14 +55,14 @@ namespace GenK
 theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _root_.Rel (Obj.El A) (Obj.El B)} {Φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)}
     (hS : ∀ K, K.WF → S.Reps K TS) (wS : S.Wf) (hφ : ∀ X, X.WF → ∀ K, K.WF → (φ X).Reps K (Φ (rep X)))
     (wφ : ∀ X, X.WF → (φ X).Wf) (hm : Monotone Φ) :
-    ∀ K, K.WF → (GenK.nu A B S φ).Reps K (Core.Rel.nu fun X => TS ∩ Φ X) := by
+    ∀ K, K.WF → (GenK.nu A B S φ).Reps K (Core.Rel.nu fun X => TS ⊓ Φ X) := by
   intro K _; rw [reps_iff]; intro t h
   obtain ⟨s, hs, h⟩ := bind_ok (show (S.runE {} >>= fun s => Tab.nu (fun X => (φ X).runE {}) s) = .ok t from h)
   obtain rfl : TS = rep s := agrees_empty ((reps_iff _ _ _).1 (hS {} Known.wf_empty) s hs)
   have eφ : ∀ X g, X.WF → (φ X).runE {} = .ok g → Φ (rep X) = rep g :=
     fun X g wX hg => agrees_empty ((reps_iff _ _ _).1 (hφ X wX {} Known.wf_empty) g hg)
-  have hfix : rep s ∩ Φ (Core.Rel.nu fun X => rep s ∩ Φ X) = Core.Rel.nu fun X => rep s ∩ Φ X :=
-    nu_fix (φ := fun X => rep s ∩ Φ X) fun X Y hXY =>
+  have hfix : rep s ⊓ Φ (Core.Rel.nu fun X => rep s ⊓ Φ X) = Core.Rel.nu fun X => rep s ⊓ Φ X :=
+    nu_fix (φ := fun X => rep s ⊓ Φ X) fun X Y hXY =>
       le_inf inf_le_left (_root_.le_trans inf_le_right (hm hXY))
   -- a round: `Y = X ∩ g`, `rep g = Φ(rep X)`, then `pack`
   have round : ∀ X Y Y', X.WF → ((φ X).runE {} >>= X.inter) = .ok Y → Y.pack = .ok Y' →
@@ -76,7 +76,7 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
   unfold Tab.nu at h
   obtain ⟨T, hT, h⟩ := bind_ok h
   obtain ⟨X, Y, ⟨dX, nX, sX, wX⟩, hY, hp, hn⟩ := Tab.fixOn_inv
-    (fun X : Tab A B => X.toList.Nodup ∧ (Core.Rel.nu fun X => rep s ∩ Φ X) ≤ rep X ∧ rep X ≤ rep s ∧ X.WF)
+    (fun X : Tab A B => X.toList.Nodup ∧ (Core.Rel.nu fun X => rep s ⊓ Φ X) ≤ rep X ∧ rep X ≤ rep s ∧ X.WF)
     (fun X Y Y' ⟨_, nX, sX, wX⟩ hY hp => by
       obtain ⟨d, hY', w⟩ := round X Y Y' wX hY hp
       refine ⟨d, fun a b hab => (hY' a b).2 ⟨nX a b hab, ?_⟩,
@@ -89,11 +89,11 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
   obtain ⟨dt, ht, -⟩ := round X Y t wX hY hp
   have hX := Tab.holds_of_n dt dX (fun a b hab => ((ht a b).1 hab).1) hn
   have hXt : rep X = rep t := Core.Rel.ext fun a b => ⟨hX a b, fun h => ((ht a b).1 h).1⟩
-  have e : rep t = Core.Rel.nu fun X => rep s ∩ Φ X := by
+  have e : rep t = Core.Rel.nu fun X => rep s ⊓ Φ X := by
     refine _root_.le_antisymm (le_nu (fun a b hab => ?_))
       (fun a b hab => hX a b (nX a b hab))
     obtain ⟨hx, hΦ⟩ := (ht a b).1 hab
-    show (rep s ∩ Φ (rep t)) a b
+    show (rep s ⊓ Φ (rep t)) a b
     rw [← hXt, inter_apply]; exact ⟨sX a b hx, hΦ⟩
   exact fun x y _ _ _ => by rw [e]
 
@@ -102,7 +102,7 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
     (`mu_le`). A run reaching its cap is an error, which represents anything. -/
 theorem mu_sound {A B : Obj} {w : String} {cap : Nat} {lin : Bool} {φ : Tab A B → Rel A B} {Φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)}
     (hφ : ∀ X, X.WF → ∀ K, K.WF → (φ X).Reps K (Φ (rep X))) (wφ : ∀ X, X.WF → (φ X).Wf) (hm : Monotone Φ)
-    (hadd : lin = true → ∀ X Y, Φ (X ∪ Y) ≤ Φ X ∪ Φ Y) :
+    (hadd : lin = true → ∀ X Y, Φ (X ⊔ Y) ≤ Φ X ⊔ Φ Y) :
     ∀ K, K.WF → (GenK.mu A B w cap lin φ).Reps K (Core.Rel.mu Φ) := by
   intro K _; rw [reps_iff]; intro t h
   have hf : ∀ X g, X.WF → (φ X).runE {} = .ok g → ∀ a b, g.Holds a b ↔ Φ X.Holds a b := fun X g wX hg a b => by

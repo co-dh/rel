@@ -17,7 +17,7 @@ variable {A B : Obj}
 /-- `pSimple`: `f° f ≤ 𝟙` alone gives `P(f) ≤ E(f)` on sets. With `f` simple but undefined at `1`, `{0,1} {P(f)} t`
     fails for every `t` (`1` has no image in `t`), while `{0,1} {E(f)} {f 0}`: the converse needs `f` entire. -/
 theorem pSimpleDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ≤ 𝟙 _) :
-    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
+    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ⊓
         (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° ≤ elemsDen ≫ EDen T ≫ elemsDen° := by
   have hs' := hs
   refine fun s t h => ⟨_, rfl, _, ?_, rfl⟩
@@ -31,7 +31,7 @@ theorem pSimpleDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ≤ �
 /-- `pMap`: `f° f ≤ 𝟙`, `𝟙 ≤ f f°` give `P(f) = E(f)` on sets. `{0,1} {P(f)} t` says every member of `t` is an
     `f`-image of `{0,1}` and every member of `{0,1}` has its `f`-image in `t`: with `f` a map, `t = {f 0, f 1}`. -/
 theorem pMapDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ≤ 𝟙 _) (he : 𝟙 _ ≤ T ≫ T°) :
-    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
+    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ⊓
         (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° = elemsDen ≫ EDen T ≫ elemsDen° := by
   have he' := he
   refine _root_.le_antisymm (pSimpleDen T hs) (fun s t ⟨_, e1, _, h, e2⟩ => ?_)
@@ -133,7 +133,7 @@ theorem Tm.isMap_den {A B : Obj} (t : Tm A B) (h : t.isMap = true) (ρ : Val) :
 /-- **The fusion `P(f) ↦ E(f)`**: where `Tm.isMap f`, the Egli-Milner relator of `f` on sets is the term
     `elems Λ(∋ f) elems°`, which runs (`Tm.E_den`). -/
 theorem Tm.pMap_den {A B : Obj} (f : Tm A B) (h : f.isMap = true) (ρ : Val) :
-    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ f.den ρ) (elemsDen ≫ memDen) ∩
+    Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ f.den ρ) (elemsDen ≫ memDen) ⊓
         (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ (f.den ρ)°) (elemsDen ≫ memDen))° =
       (Tm.comp (.prim elemsRow : Tm (.set A) (.arr A))
         (.comp (.lam (.comp .mem f)) (.conv (.prim elemsRow : Tm (.set B) (.arr B))))).den ρ := by

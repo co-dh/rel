@@ -30,13 +30,13 @@ open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 abbrev Val := Nat → (A B : Obj) → _root_.Rel (Obj.El A) (Obj.El B)
 
 /-- No variable bound: what a closed term (a call's body) is read under. -/
-def Val.empty : Val := fun _ _ _ => 𝟘
+def Val.empty : Val := fun _ _ _ => ⊥
 
 open Classical in
 /-- `ρ` with the variable `k` bound to `X : A ⟶ B`. A use of `k` at other objects is ill-typed and reads `𝟘`, so
     the binder hides every outer `k`, as `Tm.fv` drops it. -/
 noncomputable def Val.bind (ρ : Val) (k : Nat) {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) : Val := fun j A' B' =>
-  if j = k then (if h : A = A' ∧ B = B' then h.1 ▸ h.2 ▸ X else 𝟘) else ρ j A' B'
+  if j = k then (if h : A = A' ∧ B = B' then h.1 ▸ h.2 ▸ X else ⊥) else ρ j A' B'
 
 theorem Val.bind_ne {ρ : Val} {k j : Nat} {A B : Obj} {X : _root_.Rel (Obj.El A) (Obj.El B)} (h : j ≠ k) : ρ.bind k X j = ρ j := by
   funext A' B'; simp [Val.bind, h]
@@ -59,7 +59,7 @@ variable {A B C : Obj} {Φ Ψ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel 
 /-- `R\S` within the universes `UB`, `UC`: the book's left division where `R` has a column (`R° ≫ ⊤`), every pair
     of the universes where it has none (`UB° ≫ ⊤ ≫ UC`). -/
 abbrev ldivDen (TR : _root_.Rel (Obj.El A) (Obj.El B)) (TS : _root_.Rel (Obj.El A) (Obj.El C)) (TB : _root_.Rel (Obj.El B) (Obj.El B)) (TC : _root_.Rel (Obj.El C) (Obj.El C)) : _root_.Rel (Obj.El B) (Obj.El C) :=
-  ldiv TR TS ∩ ((TR° ≫ top) ∪ (TB° ≫ top ≫ TC))
+  ldiv TR TS ⊓ ((TR° ≫ top) ⊔ (TB° ≫ top ≫ TC))
 
 /-- `R/S = (S° \ R°)°` within the universes `UA`, `UB`. -/
 abbrev rdivDen (TR : _root_.Rel (Obj.El A) (Obj.El C)) (TS : _root_.Rel (Obj.El B) (Obj.El C)) (TA : _root_.Rel (Obj.El A) (Obj.El A)) (TB : _root_.Rel (Obj.El B) (Obj.El B)) : _root_.Rel (Obj.El A) (Obj.El B) :=
@@ -78,10 +78,10 @@ theorem rdivDen_iff {TR : _root_.Rel (Obj.El A) (Obj.El C)} {TS : _root_.Rel (Ob
 
 /-- `R÷S = R/S ∩ (S/R)°` within the universes `UA`, `UB`: `x` to `y` when `R x` and `S y` are one image. -/
 abbrev symDivDen (TA : _root_.Rel (Obj.El A) (Obj.El A)) (TB : _root_.Rel (Obj.El B) (Obj.El B)) (TR : _root_.Rel (Obj.El A) (Obj.El C)) (TS : _root_.Rel (Obj.El B) (Obj.El C)) : _root_.Rel (Obj.El A) (Obj.El B) :=
-  rdivDen TR TS TA TB ∩ (rdivDen TS TR TB TA)°
+  rdivDen TR TS TA TB ⊓ (rdivDen TS TR TB TA)°
 
 /-- The test `a ∈ TU`: the coreflexive on the points `TU` relates to something. -/
-abbrev inU {α : Type} (TU : _root_.Rel α α) : _root_.Rel α α := 𝟙 α ∩ TU ≫ TU°
+abbrev inU {α : Type} (TU : _root_.Rel α α) : _root_.Rel α α := 𝟙 α ⊓ TU ≫ TU°
 
 theorem inU_iff {α : Type} (TU : _root_.Rel α α) (a b : α) : inU TU a b ↔ a = b ∧ ∃ v, TU a v :=
   ⟨fun ⟨h, v, hv, _⟩ => ⟨h, v, hv⟩, fun ⟨h, v, hv⟩ => ⟨h, v, hv, by subst h; exact hv⟩⟩
@@ -99,7 +99,7 @@ theorem atDen_iff (k : Nat) (xs : Obj.El (.arr B)) (x : Obj.El B) : atDen k xs x
 def atOn (B : Obj) : (N : Obj) → _root_.Rel (Obj.El (.prod (.arr B) N)) (Obj.El B)
   | .atom .i64 => rpair (graph Prod.snd ≫ graph Int64.toInt ≫ (graph Int.ofNat)°) (graph Prod.fst) ≫
       keyOf atDen ≫ graph Prod.snd
-  | _ => 𝟘
+  | _ => ⊥
 
 theorem atOn_iff (p : Obj.El (.prod (.arr B) (.atom .i64))) (x : Obj.El B) :
     atOn B (.atom .i64) p x ↔ 0 ≤ p.2.toInt ∧ atDen p.2.toInt.toNat p.1 x := by
@@ -232,14 +232,14 @@ theorem fstepDen_iff (t : QAtomicType) (k : UInt8) (p : Obj.El (.prod (.atom t) 
     `succDen`'s, then the step, its result in `TU`. The input test makes `(TU×TU) arith = arith` at a coreflexive
     `TU`. -/
 abbrev arithDen (t : QAtomicType) (k : UInt8) (TU : _root_.Rel (Obj.El (.atom t)) (Obj.El (.atom t))) : _root_.Rel (Obj.El (.prod (.atom t) (.atom t))) (Obj.El (.atom t)) :=
-  (𝟙 _ ∩ (graph Prod.fst ≫ TU) ≫ (graph Prod.fst ≫ TU)°) ≫
-    ((𝟙 _ ∩ (graph Prod.snd ≫ TU) ≫ (graph Prod.snd ≫ TU)°) ≫ (stepAt t k ≫ TU))
+  (𝟙 _ ⊓ (graph Prod.fst ≫ TU) ≫ (graph Prod.fst ≫ TU)°) ≫
+    ((𝟙 _ ⊓ (graph Prod.snd ≫ TU) ≫ (graph Prod.snd ≫ TU)°) ≫ (stepAt t k ≫ TU))
 
 /-- One unfolding of `⦇e, S⦈` over `[nil, snoc]`, `μX. (nil ≫ ⊤ ≫ ran e) ∪ (snoc° ≫ (X × 𝟙) ≫ S)`: the empty array
     has the value `v` of `e`'s range, an array `xs ++ [x]` the step `S` of a value of `xs` and `x`. -/
 abbrev foldStep {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
     (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : _root_.Rel (Obj.El (.arr E)) (Obj.El V) :=
-  (corefl (Eq ([] : List E.El)) ≫ top ≫ (𝟙 _ ∩ Te° ≫ top)) ∪
+  (corefl (Eq ([] : List E.El)) ≫ top ≫ (𝟙 _ ⊓ Te° ≫ top)) ⊔
     ((graph fun p : List E.El × E.El => p.1 ++ [p.2])° ≫ rprodMap X (𝟙 _) ≫ TS)
 
 /-- The left fold `⦇e, S⦈` over `[nil, snoc]`: the least fixed point of `foldStep`. `foldDen_iff` reads it as a chain
@@ -250,7 +250,7 @@ abbrev foldDen {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.
 /-- One unfolding of `fold(e, S)` over `[nil, cons]`: `μX. (nil ≫ ⊤ ≫ ran e) ∪ (cons° ≫ (𝟙 × X) ≫ S)`. -/
 abbrev foldrStep {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
     (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : _root_.Rel (Obj.El (.arr E)) (Obj.El V) :=
-  (corefl (Eq ([] : List E.El)) ≫ top ≫ (𝟙 _ ∩ Te° ≫ top)) ∪
+  (corefl (Eq ([] : List E.El)) ≫ top ≫ (𝟙 _ ⊓ Te° ≫ top)) ⊔
     ((graph fun p : E.El × List E.El => p.1 :: p.2)° ≫ rprodMap (𝟙 _) X ≫ TS)
 
 /-- `fold(e, S)`: the least fixed point of `foldrStep`; `foldrDen_iff` reads it as a chain of values `ys`, its last
@@ -425,10 +425,10 @@ theorem foldrDen_iff {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _
     is `S` at `i`, keeping the key. -/
 abbrev foldIDen {I E V : Obj} (Te : _root_.Rel (Obj.El I) (Obj.El (.prod V V))) (TS : _root_.Rel (Obj.El (.prod (.prod I V) E)) (Obj.El (.prod I V))) :
     _root_.Rel (Obj.El (.prod I (.arr E))) (Obj.El V) :=
-  ((graph Prod.fst ≫ (graph Prod.fst)°) ∩
+  ((graph Prod.fst ≫ (graph Prod.fst)°) ⊓
     (graph Prod.snd ≫ foldDen (E := E) (V := .prod I V)
-      (𝟙 _ ∩ (rpair (𝟙 _) (Te ≫ graph Prod.snd))° ≫ (rpair (𝟙 _) (Te ≫ graph Prod.snd))°°)
-      (TS ∩ (graph Prod.fst ≫ graph Prod.fst ≫ (graph Prod.fst)°)))) ≫ graph Prod.snd
+      (𝟙 _ ⊓ (rpair (𝟙 _) (Te ≫ graph Prod.snd))° ≫ (rpair (𝟙 _) (Te ≫ graph Prod.snd))°°)
+      (TS ⊓ (graph Prod.fst ≫ graph Prod.fst ≫ (graph Prod.fst)°)))) ≫ graph Prod.snd
 
 /-- `foldIDen` is one `foldDen` on the carrier `I×V`: start `ran⟨𝟙, Te ≫ π₂⟩`, step `TS` met with
     `π₁ ≫ π₁ ≫ π₁°` (the step keeps the index), its result's index met with the key's, then `π₂`; at a pair it is the
@@ -470,7 +470,7 @@ theorem foldIDen_iff {I E V : Obj} (Te : _root_.Rel (Obj.El I) (Obj.El (.prod V 
 
 /-- `Rᴵ`: the family `R : I ⟶ A×B` as one relation of the key and the source. -/
 abbrev flatDen {I A B : Obj} (T : _root_.Rel (Obj.El I) (Obj.El (.prod A B))) : _root_.Rel (Obj.El (.prod I A)) (Obj.El B) :=
-  ((graph Prod.fst ≫ T) ∩ (graph Prod.snd ≫ (graph Prod.fst)°)) ≫ graph Prod.snd
+  ((graph Prod.fst ≫ T) ⊓ (graph Prod.snd ≫ (graph Prod.fst)°)) ≫ graph Prod.snd
 
 theorem flatDen_iff {I A B : Obj} (T : _root_.Rel (Obj.El I) (Obj.El (.prod A B))) (x : Obj.El (.prod I A)) (b : Obj.El B) :
     flatDen T x b ↔ T x.1 (x.2, b) :=
@@ -486,7 +486,7 @@ abbrev memDen : _root_.Rel (Obj.El (.arr A)) (Obj.El A) := listMem _
 
 /-- The pair test `TQ` read at `(b, c)` as a relation `B ⟶ B`: `qtDen TQ b c ↔ TQ (b, c) (b, c)`. -/
 abbrev qtDen (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) : _root_.Rel (Obj.El B) (Obj.El B) :=
-  (graph Prod.fst)° ≫ (𝟙 _ ∩ TQ) ≫ graph Prod.snd
+  (graph Prod.fst)° ≫ (𝟙 _ ⊓ TQ) ≫ graph Prod.snd
 
 theorem qtDen_iff (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (b c : Obj.El B) :
     qtDen TQ b c ↔ TQ (b, c) (b, c) :=
@@ -495,7 +495,7 @@ theorem qtDen_iff (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (b
 
 /-- `est(Q)` keeps `b` of `xs` unless some other `c` of `xs` fails `Q` at `(b, c)`: `∋ ∩ (∋° \ (𝟙 ∪ Qt°))`. -/
 abbrev estDen (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) : _root_.Rel (Obj.El (.arr B)) (Obj.El B) :=
-  memDen ∩ (ldiv memDen° (𝟙 _ ∪ (qtDen TQ)°))
+  memDen ⊓ (ldiv memDen° (𝟙 _ ⊔ (qtDen TQ)°))
 
 theorem estDen_iff (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (xs : Obj.El (.arr B)) (b : Obj.El B) :
     estDen TQ xs b ↔ b ∈ xs ∧ ¬ ∃ c, c ∈ xs ∧ c ≠ b ∧ ¬ TQ (b, c) (b, c) :=
@@ -512,7 +512,7 @@ abbrev elemsDen : _root_.Rel (Obj.El (.set B)) (Obj.El (.arr B)) := graph Subtyp
 /-- `Λ(T)` with `𝒫B` held as `[B]` (D2 = C): `a` to the one list of its image strictly ascending by `Obj.lt`, the
     order `Rel.Canon` puts a table's rows in; no list where that image has no such list. -/
 def lamDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El A) (Obj.El (.arr B)) :=
-  (rdiv T memDen ∩ (rdiv memDen T)°) ≫ corefl (List.Pairwise B.lt)
+  (rdiv T memDen ⊓ (rdiv memDen T)°) ≫ corefl (List.Pairwise B.lt)
 
 theorem lamDen_iff (T : _root_.Rel (Obj.El A) (Obj.El B)) (a : Obj.El A) (ys : Obj.El (.arr B)) :
     lamDen T a ys ↔ ys.Pairwise B.lt ∧ ∀ b, b ∈ ys ↔ T a b :=
@@ -578,8 +578,8 @@ theorem mapDen_iff {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : Obj.
     atom `t`; `𝟙 × ≥` is `π₁ π₁° ∩ π₂ ≥ π₂°`. -/
 abbrev upToDen {K V : Obj} {t : QAtomicType} (T : _root_.Rel (Obj.El (.prod K (.atom t))) (Obj.El V)) :
     _root_.Rel (Obj.El (.prod K (.atom t))) (Obj.El (.prod K (.atom t))) :=
-  (𝟙 _ ∩ T ≫ T°) ≫ ((graph Prod.fst ≫ (graph Prod.fst)°) ∩
-    (graph Prod.snd ≫ (leAt t : _root_.Rel (Obj.El (.atom t)) (Obj.El (.atom t)))° ≫ (graph Prod.snd)°)) ≫ (𝟙 _ ∩ T ≫ T°)
+  (𝟙 _ ⊓ T ≫ T°) ≫ ((graph Prod.fst ≫ (graph Prod.fst)°) ⊓
+    (graph Prod.snd ≫ (leAt t : _root_.Rel (Obj.El (.atom t)) (Obj.El (.atom t)))° ≫ (graph Prod.snd)°)) ≫ (𝟙 _ ⊓ T ≫ T°)
 
 /-- A value of the atom `t` to its `f64` word (`fval`): none at an atom holding no float. -/
 abbrev fwideDen (t : QAtomicType) : _root_.Rel (Obj.El (.atom t)) (Obj.El (.atom .f64)) := graph (fval t) ≫ (graph some)°
@@ -632,19 +632,19 @@ def sumDen : (u : QAtomicType) → _root_.Rel (Obj.El (.arr (.atom u))) (Obj.El 
     null, a NaN); at a float atom each prefix the `f64` sum rounded once to `u`. -/
 abbrev sumsDen {K : Obj} {t u : QAtomicType} (T : _root_.Rel (Obj.El (.prod K (.atom t))) (Obj.El (.atom u))) :
     _root_.Rel (Obj.El (.prod K (.atom t))) (Obj.El (.atom u)) :=
-  (𝟙 _ ∩ upToDen T ≫ (upToDen T)°) ≫ lamDen (upToDen T) ≫ mapDen T ≫ sumDen u
+  (𝟙 _ ⊓ upToDen T ≫ (upToDen T)°) ≫ lamDen (upToDen T) ≫ mapDen T ≫ sumDen u
 
 /-- `sums` at the position object `P` and the value object `V`: `sumsDen` where both are atoms, `𝟘` elsewhere (no
     `≤`, no `plus`). -/
 def sumsAt (K : Obj) : (P V : Obj) → _root_.Rel (Obj.El (.prod K P)) (Obj.El V) → _root_.Rel (Obj.El (.prod K P)) (Obj.El V)
   | .atom _, .atom _, T => sumsDen T
-  | _, _, _ => 𝟘
+  | _, _, _ => ⊥
 
 /-- `sum` at the element object `V`: `sumDen t` where `V` is the atom `t` (q's order, index `0` up), `𝟘` where `V`
     is no atom (no `plus`). -/
 def sumAt : (V : Obj) → _root_.Rel (Obj.El (.arr V)) (Obj.El V)
   | .atom t => sumDen t
-  | _ => 𝟘
+  | _ => ⊥
 
 /-- `E(T) = Λ(∋ T)`: an array to the canonical list of the images of its elements. -/
 abbrev EDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.arr A)) (Obj.El (.arr B)) := lamDen (memDen ≫ T)
@@ -652,7 +652,7 @@ abbrev EDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.arr A)
 /-- `front(Q)`: the canonical list of the `c` of `xs` that no `b` of `xs` beats
     strictly, `Q` read as its pair test as in `estDen`. -/
 abbrev frontDen (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) : _root_.Rel (Obj.El (.arr B)) (Obj.El (.arr B)) :=
-  lamDen (memDen ∩ ldiv memDen° (diff top (diff (qtDen TQ) (qtDen TQ)°)))
+  lamDen (memDen ⊓ ldiv memDen° (diff top (diff (qtDen TQ) (qtDen TQ)°)))
 
 theorem frontDen_iff (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (xs ys : Obj.El (.arr B)) :
     frontDen TQ xs ys ↔ ys.Pairwise B.lt ∧ ∀ c, c ∈ ys ↔ c ∈ xs ∧ ¬ ∃ b, b ∈ xs ∧ TQ (b, c) (b, c) ∧ ¬ TQ (c, b) (c, b) := by
@@ -668,14 +668,14 @@ abbrev Sem := (X Y : Obj) × _root_.Rel (Obj.El X) (Obj.El Y)
 /-- A row's meaning `D` of its one relation argument, read at `X ⟶ Y`; `𝟘` where the arguments are not one at
     `X ⟶ Y`, where `RowCode.unary` has no code. -/
 def Sem.one {X Y A B : Obj} (D : _root_.Rel (Obj.El X) (Obj.El Y) → _root_.Rel (Obj.El A) (Obj.El B)) : List Sem → _root_.Rel (Obj.El A) (Obj.El B)
-  | [⟨X', Y', T⟩] => if h : X' = X ∧ Y' = Y then D (h.1 ▸ h.2 ▸ T) else 𝟘
-  | _ => 𝟘
+  | [⟨X', Y', T⟩] => if h : X' = X ∧ Y' = Y then D (h.1 ▸ h.2 ▸ T) else ⊥
+  | _ => ⊥
 
 /-- `Sem.one` for a row of two relation arguments, read at `X ⟶ Y` and `X₂ ⟶ Y₂`. -/
 def Sem.two {X Y X₂ Y₂ A B : Obj} (D : _root_.Rel (Obj.El X) (Obj.El Y) → _root_.Rel (Obj.El X₂) (Obj.El Y₂) → _root_.Rel (Obj.El A) (Obj.El B)) : List Sem → _root_.Rel (Obj.El A) (Obj.El B)
   | [⟨X', Y', T⟩, ⟨X₂', Y₂', U⟩] =>
-    if h : X' = X ∧ Y' = Y ∧ X₂' = X₂ ∧ Y₂' = Y₂ then D (h.1 ▸ h.2.1 ▸ T) (h.2.2.1 ▸ h.2.2.2 ▸ U) else 𝟘
-  | _ => 𝟘
+    if h : X' = X ∧ Y' = Y ∧ X₂' = X₂ ∧ Y₂' = Y₂ then D (h.1 ▸ h.2.1 ▸ T) (h.2.2.1 ▸ h.2.2.2 ▸ U) else ⊥
+  | _ => ⊥
 
 /-- The arguments `ss` bound to the variables `ks`, one for one, the first outermost (as `List.lookup` finds the
     first); every other variable `𝟘`: what a call's body is read under (`Tm.call`). -/
@@ -749,7 +749,7 @@ end RowCode
     copied), the day at `date`'s carrier; `𝟘` at any other objects. -/
 def ymdDen : (A B : Obj) → _root_.Rel (Obj.El A) (Obj.El B)
   | .arr (.atom .char), .atom .date => graph (fun cs => (Db.Csv.ymd cs).map Int32.ofInt) ≫ (graph some)°
-  | _, _ => 𝟘
+  | _, _ => ⊥
 theorem ymdDen_iff (cs : Obj.El (.arr (.atom .char))) (d : Obj.El (.atom .date)) :
     ymdDen _ _ cs d ↔ (Db.Csv.ymd cs).map Int32.ofInt = some d := graph_recip_graph _ _ _ _
 
@@ -757,7 +757,7 @@ theorem ymdDen_iff (cs : Obj.El (.arr (.atom .char))) (d : Obj.El (.atom .date))
     never rounds; `𝟘` where a side is no atom. -/
 def castDen : (A B : Obj) → _root_.Rel (Obj.El A) (Obj.El B)
   | .atom s, .atom t => graph (QAtomicType.embed s t) ≫ (graph some)°
-  | _, _ => 𝟘
+  | _, _ => ⊥
 theorem castDen_iff (s t : QAtomicType) (x : Obj.El (.atom s)) (y : Obj.El (.atom t)) :
     castDen _ _ x y ↔ QAtomicType.embed s t x = some y := graph_recip_graph _ _ _ _
 
@@ -767,11 +767,11 @@ theorem castDen_iff (s t : QAtomicType) (x : Obj.El (.atom s)) (y : Obj.El (.ato
 def floatDen (o : Rel.Kernel.Op) : (A B : Obj) → _root_.Rel (Obj.El A) (Obj.El B)
   | .atom t, .atom u => if o.readsAcc = false then
       graph (fun x => (fval t x).bind fun X => wordOut u ((o.eval 0 X).bind fun Y => (Rel.Kernel.Op.ofF64 u).eval 0 Y)) ≫
-        (graph some)° else 𝟘
+        (graph some)° else ⊥
   | .prod (.atom t) (.atom t'), .atom u => if o.readsAcc = true ∧ t = t' then
       graph (fun x => (fval t x.1).bind fun X => (fval t' x.2).bind fun X' =>
-        wordOut u ((o.eval X X').bind fun Y => (Rel.Kernel.Op.ofF64 u).eval 0 Y)) ≫ (graph some)° else 𝟘
-  | _, _ => 𝟘
+        wordOut u ((o.eval X X').bind fun Y => (Rel.Kernel.Op.ofF64 u).eval 0 Y)) ≫ (graph some)° else ⊥
+  | _, _ => ⊥
 
 theorem floatDen_iff₁ (o : Rel.Kernel.Op) (t u : QAtomicType) (x : Obj.El (.atom t)) (w : Obj.El (.atom u)) :
     floatDen o (.atom t) (.atom u) x w ↔ o.readsAcc = false ∧ ∃ X Y R, fval t x = some X ∧ o.eval 0 X = .ok Y ∧
@@ -810,12 +810,12 @@ def nulStep (k : UInt8) : _root_.Rel (Obj.El (.prod (.opt .long) (.opt .long))) 
   match nulVerb k with
   | some (_, b, _) =>
     (rprodMap Core.Rel.inr° Core.Rel.inr° ≫ graph (fun p : Int64 × Int64 => Ew.intStep k Alg.nul p.1 p.2) ≫
-      Core.Rel.inr) ∪
-    (if b = Op.and then (rprodMap Core.Rel.inr° Core.Rel.inl° ≫ graph Prod.fst ≫ Core.Rel.inr) ∪
-        (rprodMap Core.Rel.inl° Core.Rel.inr° ≫ graph Prod.snd ≫ Core.Rel.inr) ∪
+      Core.Rel.inr) ⊔
+    (if b = Op.and then (rprodMap Core.Rel.inr° Core.Rel.inl° ≫ graph Prod.fst ≫ Core.Rel.inr) ⊔
+        (rprodMap Core.Rel.inl° Core.Rel.inr° ≫ graph Prod.snd ≫ Core.Rel.inr) ⊔
         (rprodMap Core.Rel.inl° Core.Rel.inl° ≫ graph Prod.fst ≫ Core.Rel.inl)
-     else (graph Prod.fst ≫ Core.Rel.inl° ≫ Core.Rel.inl) ∪ (graph Prod.snd ≫ Core.Rel.inl° ≫ Core.Rel.inl))
-  | none => 𝟘
+     else (graph Prod.fst ≫ Core.Rel.inl° ≫ Core.Rel.inl) ⊔ (graph Prod.snd ≫ Core.Rel.inl° ≫ Core.Rel.inl))
+  | none => ⊥
 
 theorem nulStep_iff (k : UInt8) (p : Obj.El (.prod (.opt .long) (.opt .long))) (w : Obj.El (.opt .long)) :
     nulStep k p w ↔ ∃ o b f, nulVerb k = some (o, b, f) ∧ match p.1, p.2 with
@@ -836,23 +836,23 @@ theorem nulStep_iff (k : UInt8) (p : Obj.El (.prod (.opt .long) (.opt .long))) (
 def stepOn (k : UInt8) : (A : Obj) → _root_.Rel (Obj.El (.prod A A)) (Obj.El A)
   | .atom t => stepAt t k
   | .opt .long => nulStep k
-  | _ => 𝟘
+  | _ => ⊥
 
 /-- The row `succ` at `A`: at `i64` each value to `Ew.intStep`'s `u + 1` (`succDen` with no universe), `𝟘` elsewhere. -/
 def succOn : (A : Obj) → _root_.Rel (Obj.El A) (Obj.El A)
   | .atom .i64 => graph fun u => Ew.intStep Ew.add Alg.nul u 1
-  | _ => 𝟘
+  | _ => ⊥
 
 /-- The row `mix` at `A`: at `i64` each counter `u` to `Op.mixWord u`, splitmix64 there; `𝟘` elsewhere. -/
 def mixOn : (A : Obj) → _root_.Rel (Obj.El A) (Obj.El A)
   | .atom .i64 => graph fun u => (Rel.Kernel.Op.mixWord u.toUInt64).toInt64
-  | _ => 𝟘
+  | _ => ⊥
 
 /-- An order test of `cmpOps` at `A`: at an atom the coreflexive on the pairs `(a, b)` with `ltAt t a b` (`s`) or
     `leAt t a b`, `𝟘` elsewhere. -/
 def ordDen (s : Bool) : (A : Obj) → _root_.Rel (Obj.El (.prod A A)) (Obj.El (.prod A A))
-  | .atom t => 𝟙 _ ∩ (graph Prod.fst ≫ (if s then (ltAt t : _root_.Rel _ _) else leAt t) ≫ (graph Prod.snd)°)
-  | _ => 𝟘
+  | .atom t => 𝟙 _ ⊓ (graph Prod.fst ≫ (if s then (ltAt t : _root_.Rel _ _) else leAt t) ≫ (graph Prod.snd)°)
+  | _ => ⊥
 
 theorem ordDen_iff (s : Bool) (t : QAtomicType) (p q : Obj.El (.prod (.atom t) (.atom t))) :
     ordDen s (.atom t) p q ↔ q = p ∧ if s then ltAt t p.1 p.2 else leAt t p.1 p.2 := by
@@ -862,7 +862,7 @@ theorem ordDen_iff (s : Bool) (t : QAtomicType) (p q : Obj.El (.prod (.atom t) (
 /-- The row `cmpRelRow` at `A` given the universe `U`: `ltDen`/`leqDen` at an atom, `𝟘` elsewhere. -/
 def ordRelDen (s : Bool) : (A : Obj) → _root_.Rel (Obj.El A) (Obj.El A) → _root_.Rel (Obj.El A) (Obj.El A)
   | .atom t => fun U => if s then ltDen t U else leqDen t U
-  | _ => fun _ => 𝟘
+  | _ => fun _ => ⊥
 
 /-- A row's meaning at its object variables `σ`, given its relation arguments' meanings. -/
 abbrev RowDen (c : RowCode) := (σ : List Obj) → List Sem → _root_.Rel (Obj.El (c.ty σ).1) (Obj.El (c.ty σ).2)
@@ -942,9 +942,9 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
    ⟨foldI, fun σ => Sem.two (X := σ₁ σ) (Y := .prod (σ₂ σ) (σ₂ σ))
       (X₂ := .prod (.prod (σ₁ σ) (σ₂ σ)) (σ.getD 2 .long)) (Y₂ := .prod (σ₁ σ) (σ₂ σ)) foldIDen⟩,
    -- the prelude's `star(R) ≜ μX : 𝟙 ∪ R X`, its body as `Tm.den` reads the definition's `μ`
-   ⟨star, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ∪ T ≫ X⟩,
-   ⟨dom, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ∩ T ≫ T°⟩,
-   ⟨ran, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ∩ T° ≫ T°°⟩,
+   ⟨star, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ≫ X⟩,
+   ⟨dom, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ⊓ T ≫ T°⟩,
+   ⟨ran, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ⊓ T° ≫ T°°⟩,
    ⟨nil, fun _ _ => nilDen⟩,
    ⟨est, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) estDen⟩,
    ⟨front, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) frontDen⟩,
@@ -969,8 +969,8 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
     `𝟘` where it has none there. -/
 def Prim.den (r : Prim) (A B : Obj) (ss : List Sem) : _root_.Rel (Obj.El A) (Obj.El B) :=
   match rowDens.find? (·.1.sym == r.sym), r.objs A B (ss.map fun s => (s.1, s.2.1)) with
-  | some ⟨c, D⟩, some σ => if h : (c.ty σ).1 = A ∧ (c.ty σ).2 = B then h.1 ▸ h.2 ▸ D σ ss else 𝟘
-  | _, _ => 𝟘
+  | some ⟨c, D⟩, some σ => if h : (c.ty σ).1 = A ∧ (c.ty σ).2 = B then h.1 ▸ h.2 ▸ D σ ss else ⊥
+  | _, _ => ⊥
 
 /-! ### `⟦−⟧` -/
 
@@ -981,15 +981,15 @@ mutual
 noncomputable def Tm.den : Val → {A B : Obj} → Tm A B → _root_.Rel (Obj.El A) (Obj.El B)
   | _, _, _, .val R => rep R
   | _, _, _, .uni U => (graph U.row)° ≫ graph U.row
-  | _, _, _, .zero => 𝟘
+  | _, _, _, .zero => ⊥
   | _, _, _, .id => 𝟙 _
   | ρ, _, _, .top V => Core.Rel.top ≫ V.den ρ
   | _, _, _, .outl => graph Prod.fst
   | _, _, _, .outr => graph Prod.snd
   | ρ, _, _, .comp R S => R.den ρ ≫ S.den ρ
   | ρ, _, _, .conv R => (R.den ρ)°
-  | ρ, _, _, .meet R S => R.den ρ ∩ S.den ρ
-  | ρ, _, _, .join R S => R.den ρ ∪ S.den ρ
+  | ρ, _, _, .meet R S => R.den ρ ⊓ S.den ρ
+  | ρ, _, _, .join R S => R.den ρ ⊔ S.den ρ
   | ρ, _, _, .diff R S => Core.Rel.diff (R.den ρ) (S.den ρ)
   | ρ, _, _, .ldiv R S U V => ldivDen (R.den ρ) (S.den ρ) (U.den ρ) (V.den ρ)
   | ρ, _, _, .rdiv R S U V => rdivDen (R.den ρ) (S.den ρ) (U.den ρ) (V.den ρ)
@@ -1006,7 +1006,7 @@ noncomputable def Tm.den : Val → {A B : Obj} → Tm A B → _root_.Rel (Obj.El
   | _, _, _, .call ks _ _ _ b => b.den (Val.args ks [])
   | ρ, _, _, .arg f x => f.argDen ρ [⟨_, _, x.den ρ⟩]
   -- the rounds start at `⟦S⟧` and meet each with it (`Gen.nu`), so `S` bounds the greatest fixed point
-  | ρ, _, _, .nu k S b => Core.Rel.nu fun X => S.den ρ ∩ b.den (ρ.bind k X)
+  | ρ, _, _, .nu k S b => Core.Rel.nu fun X => S.den ρ ⊓ b.den (ρ.bind k X)
   | ρ, _, _, .mu k _ _ b => Core.Rel.mu fun X => b.den (ρ.bind k X)
   | ρ, _, _, .hylo k _ b => Core.Rel.mu fun X => b.den (ρ.bind k X)
 
@@ -1019,7 +1019,7 @@ noncomputable def Tm.argDen : Val → {A B : Obj} → Tm A B → List Sem → _r
   | ρ, _, _, .arg f x, ss => f.argDen ρ (⟨_, _, x.den ρ⟩ :: ss)
   -- a spine's converse (`convTm` of a row with no converse row) means its meaning conversed
   | ρ, _, _, .conv R, ss => (R.argDen ρ ss)°
-  | _, _, _, _, _ => 𝟘
+  | _, _, _, _, _ => ⊥
 end
 
 example (F : PF Obj true) (ρ : Val) : (Tm.alpha F rfl).den ρ = F.alphaDen := rfl
@@ -1046,12 +1046,12 @@ theorem Tm.uni_cast_comp_den {m : USize} (U : Vals .one m) (h0 : 0 < m.toNat) {A
 /-- `domRow` at `A ⟶ A` given `T : A ⟶ B` means `𝟙 ∩ T T°`; its definition `⟨𝟙,R⟩π₁` means the same
     (`Tm.domDef_den`). -/
 theorem Prim.den_domRow {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
-    Prim.den domRow A A [⟨A, B, T⟩] = 𝟙 _ ∩ T ≫ T° := by
+    Prim.den domRow A A [⟨A, B, T⟩] = 𝟙 _ ⊓ T ≫ T° := by
   have ho : domRow.objs A A [(A, B)] = some [A, B] := by
     simp [Prim.objs, Option.orElse, domRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == domRow.sym) =
-      some ⟨RowCode.dom, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ∩ T ≫ T°⟩ := rfl
+      some ⟨RowCode.dom, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ⊓ T ≫ T°⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
@@ -1066,12 +1066,12 @@ theorem Prim.den_domRow_id {d : Prim} (hd : d = domRow) {A : Obj} {T : _root_.Re
 /-- `ranRow` at `B ⟶ B` given `T : A ⟶ B` means `𝟙 ∩ T° T`; its definition `dom(R°)` means the same
     (`Tm.ranDef_den`). -/
 theorem Prim.den_ranRow {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
-    Prim.den ranRow B B [⟨A, B, T⟩] = 𝟙 _ ∩ T° ≫ T°° := by
+    Prim.den ranRow B B [⟨A, B, T⟩] = 𝟙 _ ⊓ T° ≫ T°° := by
   have ho : ranRow.objs B B [(A, B)] = some [A, B] := by
     simp [Prim.objs, Option.orElse, ranRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == ranRow.sym) =
-      some ⟨RowCode.ran, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ∩ T° ≫ T°°⟩ := rfl
+      some ⟨RowCode.ran, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ⊓ T° ≫ T°°⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
@@ -1095,7 +1095,7 @@ theorem Prim.den_elemsRow {B : Obj} : Prim.den elemsRow (.set B) (.arr B) [] = e
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `Tm.dom R`, `domRow` given `R`, means `𝟙 ∩ R R°` (`Prim.den_domRow`). -/
-theorem Tm.dom_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.dom R).den ρ = 𝟙 _ ∩ R.den ρ ≫ (R.den ρ)° := by
+theorem Tm.dom_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ≫ (R.den ρ)° := by
   simp only [Tm.dom, Tm.den, Tm.argDen]; exact Prim.den_domRow _
 
 /-- A term whose domain is the identity has an image at every point. -/
@@ -1103,12 +1103,12 @@ theorem Tm.entire_of_dom {A B : Obj} {ρ : Val} {R : Tm A B}
     (h : (Tm.dom R).den ρ = (Tm.id (A := A)).den ρ) : Relator.LeftTotal (R.den ρ) := by
   rw [Tm.dom_den] at h
   intro a
-  have ha : (𝟙 A.El ∩ R.den ρ ≫ (R.den ρ)°) a a := h.symm ▸ rfl
+  have ha : (𝟙 A.El ⊓ R.den ρ ≫ (R.den ρ)°) a a := h.symm ▸ rfl
   obtain ⟨b, hab, _⟩ := ha.2
   exact ⟨b, hab⟩
 
 /-- `Tm.ran R`, `ranRow` given `R`, means `𝟙 ∩ R° R` (`Prim.den_ranRow`). -/
-theorem Tm.ran_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.ran R).den ρ = 𝟙 _ ∩ (R.den ρ)° ≫ (R.den ρ)°° := by
+theorem Tm.ran_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.ran R).den ρ = 𝟙 _ ⊓ (R.den ρ)° ≫ (R.den ρ)°° := by
   simp only [Tm.ran, Tm.den, Tm.argDen]; exact Prim.den_ranRow _
 
 /-- `ran(R)` relates `x` to itself when `x` is a target of `R` (`Tm.ran_den`). -/
@@ -1335,10 +1335,10 @@ theorem comp_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (O
 theorem conv_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') : X° ≤ X'° :=
   fun a b h => by rw [recip_apply] at h ⊢; exact hX _ _ h
 
-theorem inter_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y ≤ Y') : X ∩ Y ≤ X' ∩ Y' :=
+theorem inter_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y ≤ Y') : X ⊓ Y ≤ X' ⊓ Y' :=
   fun a b h => by rw [inter_apply] at h ⊢; exact ⟨hX _ _ h.1, hY _ _ h.2⟩
 
-theorem union_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y ≤ Y') : X ∪ Y ≤ X' ∪ Y' :=
+theorem union_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y ≤ Y') : X ⊔ Y ≤ X' ⊔ Y' :=
   fun a b h => by rw [union_apply] at h ⊢; exact h.imp (hX _ _) (hY _ _)
 
 theorem diff_le {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y' ≤ Y) : Core.Rel.diff X Y ≤ Core.Rel.diff X' Y' :=
@@ -1566,9 +1566,9 @@ theorem Tm.den_pol_spine (k : Nat) : ∀ {A B : Obj} (t : Tm A B),
         by_cases e' : i = j
         · subst e'; exact Val.bind_same
         · rw [Val.bind_ne e', Val.bind_ne e', g.2 i e']
-      simp only [hb]; exact sle.gfp fun X => sle.map2 (f := fun X Y => X ∩ Y) inter_le' hS (sle.refl _)
+      simp only [hb]; exact sle.gfp fun X => sle.map2 (f := fun X Y => X ⊓ Y) inter_le' hS (sle.refl _)
     · simp only [Bool.or_eq_true, beq_iff_eq, e, false_or] at hp
-      exact sle.gfp fun X => sle.map2 (f := fun X Y => X ∩ Y) inter_le' hS (ih.1 s _ _ hp.2 (g.bind e X))
+      exact sle.gfp fun X => sle.map2 (f := fun X Y => X ⊓ Y) inter_le' hS (ih.1 s _ _ hp.2 (g.bind e X))
   | mu j _ _ b ih | hylo j _ b ih =>
     refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩
     simp only [Tm.den]
@@ -1618,19 +1618,19 @@ theorem Tm.den_mono {A' B' : Obj} {t : Tm A' B'} {k : Nat} (h : t.pol true k = t
     reads the same under the three bindings (`Val.Grow.congr`). What makes `Tab.muLin`'s rounds `Tab.mu`'s
     (`GenK.mu_sound`). -/
 theorem Tm.den_linIn {k : Nat} {A' B' : Obj} {t : Tm A' B'} (h : t.linIn k = true) (ρ : Val)
-    (X Y : _root_.Rel (Obj.El A) (Obj.El B)) : t.den (ρ.bind k (X ∪ Y)) ≤ t.den (ρ.bind k X) ∪ t.den (ρ.bind k Y) := by
-  have g₁ : Val.Grow k (ρ.bind k X) (ρ.bind k (X ∪ Y)) := Val.Grow.of_le (fun _ _ => Or.inl)
-  have g₂ : Val.Grow k (ρ.bind k Y) (ρ.bind k (X ∪ Y)) := Val.Grow.of_le (fun _ _ => Or.inr)
-  have hk : ∀ A' B', ρ.bind k (X ∪ Y) k A' B' ≤ ρ.bind k X k A' B' ∪ ρ.bind k Y k A' B' := fun A' B' => by
+    (X Y : _root_.Rel (Obj.El A) (Obj.El B)) : t.den (ρ.bind k (X ⊔ Y)) ≤ t.den (ρ.bind k X) ⊔ t.den (ρ.bind k Y) := by
+  have g₁ : Val.Grow k (ρ.bind k X) (ρ.bind k (X ⊔ Y)) := Val.Grow.of_le (fun _ _ => Or.inl)
+  have g₂ : Val.Grow k (ρ.bind k Y) (ρ.bind k (X ⊔ Y)) := Val.Grow.of_le (fun _ _ => Or.inr)
+  have hk : ∀ A' B', ρ.bind k (X ⊔ Y) k A' B' ≤ ρ.bind k X k A' B' ⊔ ρ.bind k Y k A' B' := fun A' B' => by
     simp only [Val.bind, if_true]
     by_cases e : A = A' ∧ B = B'
     · obtain ⟨rfl, rfl⟩ := e; simp only [dif_pos (show A = A ∧ B = B from ⟨rfl, rfl⟩)]
       exact fun _ _ h => h
     · simp only [dif_neg e]; exact fun _ _ h => h.elim
-  generalize ρ.bind k (X ∪ Y) = ρ₀ at g₁ g₂ hk ⊢
+  generalize ρ.bind k (X ⊔ Y) = ρ₀ at g₁ g₂ hk ⊢
   generalize ρ.bind k X = ρ₁ at g₁ g₂ hk ⊢
   generalize ρ.bind k Y = ρ₂ at g₁ g₂ hk ⊢
-  have free : ∀ {A B : Obj} (t : Tm A B), t.fv.contains k = false → t.den ρ₀ ≤ t.den ρ₁ ∪ t.den ρ₂ :=
+  have free : ∀ {A B : Obj} (t : Tm A B), t.fv.contains k = false → t.den ρ₀ ≤ t.den ρ₁ ⊔ t.den ρ₂ :=
     fun t hc => fun a b h => Or.inl (by rw [g₁.congr hc]; exact h)
   revert h
   induction t with
@@ -1750,7 +1750,7 @@ theorem Prim.den_dom_congr {r : Prim} (hr : (r.sym == domRow.sym) = true) {A B C
     {ρ : Val} {a : A.El} (h : ∀ m, (Tm.idAt A C).den ρ a m → ∀ e, (T m e ↔ T' m e)) (d : B.El) :
     r.den A B [⟨C, D, T⟩] a d ↔ r.den A B [⟨C, D, T'⟩] a d := by
   have hf : rowDens.find? (·.1.sym == domRow.sym) =
-      some ⟨RowCode.dom, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ∩ T ≫ T°⟩ := rfl
+      some ⟨RowCode.dom, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ⊓ T ≫ T°⟩ := rfl
   unfold Prim.den; rw [eq_of_beq hr, hf]; simp only [List.map_cons, List.map_nil]
   cases r.objs A B [(C, D)] with
   | none => exact Iff.rfl

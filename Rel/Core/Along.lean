@@ -19,13 +19,13 @@ variable {α : Type u} {β : Type v}
 -- named although each is one line: the three are the concepts the theorems T1–T4 are about (owner's exception)
 
 /-- `f*(Q) = 𝟙 ∩ f ≫ Q ≫ f°`: the `a` whose `f`-image lies in `Q` (some `b` with `a f b`, `b Q`). -/
-def pull (f : Rel α β) (Q : Rel β β) : Rel α α := 𝟙 α ∩ f ≫ Q ≫ f°
+def pull (f : Rel α β) (Q : Rel β β) : Rel α α := 𝟙 α ⊓ f ≫ Q ≫ f°
 
 /-- `∃_f(P) = 𝟙 ∩ f° ≫ P ≫ f`: the `b` with some `a` in `P` mapped to it. -/
-def any (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ∩ f° ≫ P ≫ f
+def any (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ⊓ f° ≫ P ≫ f
 
 /-- `∀_f(P) = 𝟙 ∩ ldiv f (P ≫ f)`: the `b` all of whose `f`-preimages lie in `P` (every `b ∉ ran f` too). -/
-def every (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ∩ ldiv f (P ≫ f)
+def every (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ⊓ ldiv f (P ≫ f)
 
 /-- The coreflexives of `β` (sets), the carrier of the adjunctions along a map. -/
 abbrev Cor (β : Type v) : Type v := {X : Rel β β // X ≤ 𝟙 β}
@@ -76,7 +76,7 @@ theorem galois_any_pull {f : Rel α β} (hf : f° ≫ f ≤ 𝟙 β) :
 -- `P ≤ 𝟙` is needed: for `a ≠ a'` with `a f b`, `a' f b`, `P a a'` puts `b` in the right side only; `Q ≤ 𝟙` is not.
 /-- Frobenius: `∃_f(P ∩ f*(Q)) = ∃_f(P) ∩ Q` for simple `f` and a coreflexive `P`. -/
 theorem any_inter_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hf : f° ≫ f ≤ 𝟙 β) (hP : P ≤ 𝟙 α) :
-    any f (P ∩ pull f Q) = any f P ∩ Q :=
+    any f (P ⊓ pull f Q) = any f P ⊓ Q :=
   have s : ∀ {a b c}, f a b → f a c → b = c := fun h₁ h₂ => hf _ _ ⟨_, h₁, h₂⟩
   ext fun b b' => ⟨fun ⟨e, a, h₁, a', ⟨hP', _, c, hc, d, hQ, hd⟩, h₂⟩ => by
       obtain rfl : a = a' := hP _ _ hP'

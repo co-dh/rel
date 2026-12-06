@@ -791,7 +791,7 @@ theorem Tm.cMax_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     Tm.forestHylo_den w8 _ _ ρ hk8 (fun X => by rw [Tm.tallyT_den N hN _, Val.bind_ne hk81])
   have hcost : (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)).den ρ = Cost (ρ 1 .long .long) (InU N) :=
     Tm.costU_den N hN ρ _
-  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ∩ R.den ρ ≫ (R.den ρ)° :=
+  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ≫ (R.den ρ)° :=
     fun R => Prim.den_domRow _
   have hr : ∀ e y y', ρ 1 .long .long e y → ρ 1 .long .long e y' → y = y' := fun e y y' h h' =>
     ((uniComp_den N ρ _ y y').1 (h1 y y'

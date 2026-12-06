@@ -11,7 +11,7 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The domain coreflexive `𝟙 ∩ T T°` of a relation with an image at every point is the identity. -/
-theorem dom_of_entire {α β : Type} {T : _root_.Rel α β} (h : Relator.LeftTotal T) : 𝟙 α ∩ T ≫ T° = 𝟙 α :=
+theorem dom_of_entire {α β : Type} {T : _root_.Rel α β} (h : Relator.LeftTotal T) : 𝟙 α ⊓ T ≫ T° = 𝟙 α :=
   funext fun a => funext fun _ => propext
     ⟨fun e => e.1, fun e => ⟨e, e ▸ (h a).elim fun b hb => ⟨b, hb, hb⟩⟩⟩
 

@@ -47,11 +47,11 @@ theorem ready_comp {ch P : _root_.Rel α α} (hP : Cor P) {S : _root_.Rel α β}
 def rounds (ch : _root_.Rel α α) (Φ : _root_.Rel α β → _root_.Rel α β) :
     Nat → _root_.Rel α α → _root_.Rel α β → _root_.Rel α α × _root_.Rel α β
   | 0, P, X => (P, X)
-  | n + 1, P, X => rounds ch Φ n (diff P (ready ch P)) (X ∪ ready ch P ≫ Φ X)
+  | n + 1, P, X => rounds ch Φ n (diff P (ready ch P)) (X ⊔ ready ch P ≫ Φ X)
 
 theorem rounds_succ (ch : _root_.Rel α α) (Φ : _root_.Rel α β → _root_.Rel α β) (n : Nat) (P : _root_.Rel α α)
     (X : _root_.Rel α β) :
-    rounds ch Φ (n + 1) P X = rounds ch Φ n (diff P (ready ch P)) (X ∪ ready ch P ≫ Φ X) := rfl
+    rounds ch Φ (n + 1) P X = rounds ch Φ n (diff P (ready ch P)) (X ⊔ ready ch P ≫ Φ X) := rfl
 
 /-- What the rounds keep: `P` is coreflexive, pending nodes lie in `N` and have no value, a node of `N` done has
     the least fixed point's value, and its children are done. -/
@@ -65,7 +65,7 @@ def Inv (ch : _root_.Rel α α) (Φ : _root_.Rel α β → _root_.Rel α β) (N 
 theorem round_inv {ch : _root_.Rel α α} {Φ : _root_.Rel α β → _root_.Rel α β} {N : α → Prop} {P : _root_.Rel α α}
     {X : _root_.Rel α β} (hm : Monotone Φ)
     (hl : Local N ch Φ) (hN : ∀ a a', N a → ch a a' → N a') (h : Inv ch Φ N P X) :
-    Inv ch Φ N (diff P (ready ch P)) (X ∪ ready ch P ≫ Φ X) := by
+    Inv ch Φ N (diff P (ready ch P)) (X ⊔ ready ch P ≫ Φ X) := by
   obtain ⟨hP, hs, hd, he, hk⟩ := h
   have hr : ∀ a, ready ch P a a ↔ P a a ∧ ∀ c, ch a c → ¬ P c c :=
     fun a => ⟨fun h => ((ready_iff hP).1 h).2, fun h => (ready_iff hP).2 ⟨rfl, h⟩⟩
