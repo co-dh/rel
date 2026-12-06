@@ -241,7 +241,6 @@ theorem SX_iff (C : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.E
     (q : Obj.El (.prod .long (.arr (.prod (.arr .long) (.arr .long))))) (w : Obj.El (.prod (.arr .long) (.arr .long))) :
     SX C q w ↔ w.1 = q.1 :: (q.2.map Prod.snd).flatten ∧ ∃ qs, mapDen C q.2 qs ∧ w.2 = qs.flatten := by
   simp [SX, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, Core.Rel.id]
-  intro _ _ _; exact ⟨by rintro ⟨_, _, ⟨rfl, rfl⟩, h⟩; exact h, fun h => ⟨_, _, ⟨rfl, rfl⟩, h⟩⟩
 
 /-- `S = ⟨include, exclude⟩`, exclude choosing by `choose`. -/
 abbrev SF := SX CH
