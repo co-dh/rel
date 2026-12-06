@@ -36,7 +36,7 @@ abbrev Tm.outerTm {B : Obj} (IN EST : Tm B.arr B) : Tm B.arr B := Tm.outerSetJ (
 theorem elemsDen_lamDen {B C : Obj} (R : _root_.Rel (Obj.El (.arr B)) (Obj.El C)) :
     (elemsDen : _root_.Rel (Obj.El (.set B)) _) ≫ lamDen R = lamDen (elemsDen ≫ R) := by
   funext s r
-  simp only [Core.Rel.comp, Core.Rel.graph, elemsDen, lamDen_iff, exists_eq_left]
+  simp only [Core.Rel.comp, Relation.Comp, Core.Rel.graph, elemsDen, lamDen_iff, exists_eq_left]
 
 /-- The set of suffixes read by `E(J)` is the list of suffixes read by `L`'s `E(J)`: `Λ(suffix)`'s list ascends, so
     `unelems elems` after it is the identity (`lamDen_elems`), and `elems Λ(∋ J) = Λ(elems ∋ J)` (`elemsDen_lamDen`). -/
