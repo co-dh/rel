@@ -535,7 +535,7 @@ def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (O
       unless f == vf do return .continue
       let some k ← Meta.evalNat k | return .continue
       if let some (_, _, _, x) := (← seen.get).find? (·.1 == k) then return .done x
-      let x ← Meta.mkFreshExprMVar (← Meta.mkAppM `_root_.Rel #[mkApp (mkConst ``Rel.Obj.El) A, mkApp (mkConst ``Rel.Obj.El) B])
+      let x ← Meta.mkFreshExprMVar (← Meta.mkAppM `Rel #[mkApp (mkConst ``Rel.Obj.El) A, mkApp (mkConst ``Rel.Obj.El) B])
       seen.modify (·.push (k, A, B, x))
       return .done x)
     if pat.containsFVar vf then return none
