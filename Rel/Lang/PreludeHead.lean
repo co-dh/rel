@@ -21,14 +21,14 @@ theorem Tm.zeroTop_den (ρ : Val) {A : Obj} (x : A.El) (n : Int64) : (Tm.zeroTop
   simp only [Tm.den] at hz
   have h0 : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64) i = (0 : Int64) := fun i => by
     rw [zeroCol_row]; rfl
-  simp only [Tm.zeroTop, Tm.den, Gen.atom_zero, hz, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.top, h0]
+  simp only [Tm.zeroTop, Tm.den, Gen.atom_zero, hz, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.top, h0, Relation.Comp, Pi.inf_apply, inf_Prop_eq]
   exact ⟨fun ⟨_, _, _, _, h⟩ => h, fun h => ⟨0, trivial, ⟨0, by simp⟩, rfl, h⟩⟩
 
 theorem Tm.headConvBody_den (ρ : Val) {B : Obj} (b : B.El) (xs : List B.El) :
     (Tm.headConvBody (B := B)).den ρ b xs ↔ ∃ h : 0 < xs.length, b = xs[0]'h := by
   rw [← Tm.headAt_den ρ]
   simp only [Tm.headConvBody, Tm.headAt, Tm.den, Tm.dom_den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id,
-    Core.Rel.inter, Core.Rel.rpair, Tm.zeroTop_den, Prod.exists]
+    Core.Rel.inter, Core.Rel.rpair, Tm.zeroTop_den, Prod.exists, Relation.Comp, Pi.inf_apply, inf_Prop_eq]
   grind
 
 end Rel.Lang
