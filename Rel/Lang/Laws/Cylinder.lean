@@ -335,14 +335,8 @@ theorem Tm.movesCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs : Obj.El (.arr
     exact ⟨(as ++ [a], [xs, c :: bs]), ⟨⟨(as, [a]), ⟨⟨a, h1⟩, a, ⟨by simp [h1], by simp [h1]⟩, rfl⟩, rfl⟩,
       ⟨(xs, [c :: bs]), ⟨rfl, c :: bs, ⟨([c], bs), ⟨⟨c, ⟨bs, h2⟩, rfl⟩, ⟨c, h2⟩⟩, rfl⟩, rfl⟩, rfl⟩⟩, rfl⟩
 
-theorem All2.append {α β : Type} {R : α → β → Prop} {l₁ l₁' l₂ l₂'} (h1 : All2 R l₁ l₁') (h2 : All2 R l₂ l₂') :
-    All2 R (l₁ ++ l₂) (l₁' ++ l₂') := by
-  induction h1 with
-  | nil => simpa using h2
-  | cons h _ ih => exact .cons h ih
-
-theorem All2.snoc_right {α β : Type} {R : α → β → Prop} :
-    ∀ {bs : List β} {xs : List α} {c : β}, All2 R xs (bs ++ [c]) → ∃ ys d, xs = ys ++ [d] ∧ All2 R ys bs ∧ R d c := by
+theorem _root_.List.Forall₂.snoc_right {α β : Type} {R : α → β → Prop} :
+    ∀ {bs : List β} {xs : List α} {c : β}, List.Forall₂ R xs (bs ++ [c]) → ∃ ys d, xs = ys ++ [d] ∧ List.Forall₂ R ys bs ∧ R d c := by
   intro bs
   induction bs with
   | nil => intro xs c h; cases h with | cons hr ht => cases ht; exact ⟨[], _, rfl, .nil, hr⟩
@@ -363,12 +357,12 @@ theorem Tm.movesLax_den {A B : Obj} {os os' : List Obj} (ρ : Val) :
   obtain ⟨a', as', bs', c', hy1, hy2, rfl⟩ := (Tm.movesCall_den ρ _ _).1 hm
   subst hy1
   rw [mapDen_all2] at hxy
-  obtain ⟨bs, c, hxs, hb, hSc⟩ := All2.snoc_right (hy2 ▸ hxy)
+  obtain ⟨bs, c, hxs, hb, hSc⟩ := List.Forall₂.snoc_right (hy2 ▸ hxy)
   cases hxy with
   | cons hSa hSas =>
     refine ⟨[_ ++ [_], _ :: _, c :: bs], (Tm.movesCall_den ρ _ _).2 ⟨_, _, bs, c, rfl, hxs, rfl⟩, ?_⟩
     rw [mapDen_all2]
-    exact .cons ((mapDen_all2 _ _ _).2 (All2.append hSas (.cons hSa .nil)))
+    exact .cons ((mapDen_all2 _ _ _).2 (List.rel_append hSas (.cons hSa .nil)))
       (.cons ((mapDen_all2 _ _ _).2 (.cons hSa hSas)) (.cons ((mapDen_all2 _ _ _).2 (.cons hSc hb)) .nil))
 
 /-- `F` of a function `f` maps it over the list. -/

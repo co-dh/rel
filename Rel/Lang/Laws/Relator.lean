@@ -9,7 +9,7 @@ public import Rel.Lang.Den
 
 `Core.Relator` (`Rel/Core/Relator.lean`) is a type constructor with the four laws of B&dM 5.1. The instance of a
 polynomial functor `F` is built by recursion on `F` from the constant, identity, `×` and `+` relators, so its four laws
-are theirs; `PF.map_den` ties it to the term `PF.map` the elaborator emits. List is the `All2` relator, tied to `mapDen`
+are theirs; `PF.map_den` ties it to the term `PF.map` the elaborator emits. List is the `List.Forall₂` relator, tied to `mapDen`
 by `mapDen_all2`. -/
 
 namespace Rel.Lang
@@ -57,25 +57,19 @@ theorem PF.map_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val)
 
 /-! ### list -/
 
-theorem All2.flip {α β : Type} {R : α → β → Prop} {xs : List α} {ys : List β} (h : All2 R xs ys) :
-    All2 (fun b a => R a b) ys xs := by
-  induction h with
-  | nil => exact .nil
-  | cons h _ ih => exact .cons h ih
-
-theorem All2.comp {α β γ : Type} {R : α → β → Prop} {S : β → γ → Prop} {xs : List α} {ys : List β} :
-    All2 R xs ys → ∀ {zs : List γ}, All2 S ys zs → All2 (fun a c => ∃ b, R a b ∧ S b c) xs zs := by
+theorem _root_.List.Forall₂.comp {α β γ : Type} {R : α → β → Prop} {S : β → γ → Prop} {xs : List α} {ys : List β} :
+    List.Forall₂ R xs ys → ∀ {zs : List γ}, List.Forall₂ S ys zs → List.Forall₂ (fun a c => ∃ b, R a b ∧ S b c) xs zs := by
   intro h1
   induction h1 with
   | nil => intro zs h2; cases h2; exact .nil
   | cons hr _ ih => intro zs h2; cases h2 with | cons hs ht => exact .cons ⟨_, hr, hs⟩ (ih ht)
 
-/-- list is a relator: `F(R)` is `All2 R` (equal length, related elementwise; `mapDen_all2` ties it to `mapDen`). The
-    laws are proved on `All2` directly, because `mapDen_id` `_comp` `_recip` `_mono` are stated at `Obj.El` and a
+/-- list is a relator: `F(R)` is `List.Forall₂ R` (equal length, related elementwise; `mapDen_all2` ties it to `mapDen`). The
+    laws are proved on `List.Forall₂` directly, because `mapDen_id` `_comp` `_recip` `_mono` are stated at `Obj.El` and a
     relator ranges over every `Type`. -/
 def listRelator : Core.Relator where
   F := List
-  map R := All2 R
+  map R := List.Forall₂ R
   map_id α := Core.Rel.ext fun xs ys => by
     refine ⟨fun h => ?_, fun h => ?_⟩
     · induction h with
@@ -86,7 +80,7 @@ def listRelator : Core.Relator where
       | cons x xs ih => exact .cons rfl ih
   map_comp R S := Core.Rel.ext fun xs zs => by
     refine ⟨fun ⟨ys, h1, h2⟩ => ?_, fun h => ?_⟩
-    · exact All2.comp h1 h2
+    · exact List.Forall₂.comp h1 h2
     · induction h with
       | nil => exact ⟨[], .nil, .nil⟩
       | cons hr _ ih =>
@@ -97,7 +91,7 @@ def listRelator : Core.Relator where
     induction hx with
     | nil => exact .nil
     | cons hr _ ih => exact .cons (Core.Rel.le_iff.1 h _ _ hr) ih
-  map_recip R := Core.Rel.ext fun ys xs => ⟨fun h => All2.flip h, fun h => All2.flip h⟩
+  map_recip R := Core.Rel.ext fun ys xs => ⟨fun h => List.Forall₂.flip h, fun h => List.Forall₂.flip h⟩
 
 theorem mapDen_eq_listRelator {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     mapDen T = listRelator.map T := Core.Rel.ext (mapDen_all2 T)
@@ -197,7 +191,7 @@ theorem PF.mapDen_local {b : Bool} (F : PF Obj b) {X Y : Type} (R S : _root_.Rel
 theorem PF.memT_local {b : Bool} (F : PF Obj b) {X Y : Type} (R S : _root_.Rel X Y) (a : F.El (List X))
     (h : ∀ x, F.memT X a x → ∀ y, R x y ↔ S x y) (b : F.El (List Y)) :
     F.mapDen (listRelator.map R) a b ↔ F.mapDen (listRelator.map S) a b :=
-  F.mapDen_local _ _ a (fun l hl _ => All2.local_iff fun x hx y => h x ⟨l, hl, hx⟩ y) b
+  F.mapDen_local _ _ a (fun l hl _ => List.Forall₂.local_iff fun x hx y => h x ⟨l, hl, hx⟩ y) b
 
 end Rel.Lang
 

@@ -505,9 +505,9 @@ theorem Tm.fold1UP_den {A B : Obj} {n : Lean.Name} {nv : Option Lean.Name} {os :
         · exact Or.inr ⟨a, ys, c, rfl, (ih c).2 hF, hS⟩
   exact funext fun xs => funext fun b => propext (key xs b)
 
-/-- `All2 R` of an append splits along it. -/
-theorem All2.split_append {α β : Type} {R : α → β → Prop} :
-    ∀ {l₁ l₂ : List α} {w : List β}, All2 R (l₁ ++ l₂) w → ∃ w₁ w₂, w = w₁ ++ w₂ ∧ All2 R l₁ w₁ ∧ All2 R l₂ w₂ := by
+/-- `List.Forall₂ R` of an append splits along it. -/
+theorem _root_.List.Forall₂.split_append {α β : Type} {R : α → β → Prop} :
+    ∀ {l₁ l₂ : List α} {w : List β}, List.Forall₂ R (l₁ ++ l₂) w → ∃ w₁ w₂, w = w₁ ++ w₂ ∧ List.Forall₂ R l₁ w₁ ∧ List.Forall₂ R l₂ w₂ := by
   intro l₁
   induction l₁ with
   | nil => intro l₂ w h; exact ⟨[], w, rfl, .nil, by simpa using h⟩
@@ -529,9 +529,9 @@ theorem Tm.catNat_den {A B : Obj} {S : Tm A B} (ρ : Val) :
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_cat, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
   constructor
   · rintro ⟨⟨a, b⟩, ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩, rfl⟩
-    exact ⟨_, rfl, (mapDen_all2 _ _ _).2 (All2.append ((mapDen_all2 _ _ _).1 h1) ((mapDen_all2 _ _ _).1 h2))⟩
+    exact ⟨_, rfl, (mapDen_all2 _ _ _).2 (List.rel_append ((mapDen_all2 _ _ _).1 h1) ((mapDen_all2 _ _ _).1 h2))⟩
   · rintro ⟨_, rfl, h⟩
-    obtain ⟨w₁, w₂, rfl, h1, h2⟩ := All2.split_append ((mapDen_all2 _ _ _).1 h)
+    obtain ⟨w₁, w₂, rfl, h1, h2⟩ := List.Forall₂.split_append ((mapDen_all2 _ _ _).1 h)
     exact ⟨(w₁, w₂), ⟨⟨_, rfl, (mapDen_all2 _ _ _).2 h1⟩, ⟨_, rfl, (mapDen_all2 _ _ _).2 h2⟩⟩, rfl⟩
 
 /-- `concat = ⦇[nil, cat]⦈`: the row `concat` is the left fold of the row `cat` from the seed `ran(nil)` the prelude
@@ -553,7 +553,7 @@ theorem Tm.concatFold_den {B : Obj} (ρ : Val) :
 /-! ### The pieces of `listFix.up` and `down` under the list map: each moves positions only, so `F(S)` passes it -/
 
 private theorem Tm.mapAll2 {A B : Obj} {S : Tm A B} (ρ : Val) (xs ys) :
-    Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S) xs ys ↔ All2 (S.den ρ) xs ys := by
+    Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S) xs ys ↔ List.Forall₂ (S.den ρ) xs ys := by
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow]; exact mapDen_all2 _ xs ys
 
 /-- `F(S) at(0) ⊑ at(0) S`. -/
@@ -585,7 +585,7 @@ theorem Tm.dropLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' :
       (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl [18446744073709551615]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
   refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
   obtain ⟨a, rfl⟩ := (Tm.cutLit_dropLast ρ k ys zs).1 hz
-  obtain ⟨ws, d, rfl, h, -⟩ := All2.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
+  obtain ⟨ws, d, rfl, h, -⟩ := List.Forall₂.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
   exact ⟨ws, (Tm.cutLit_dropLast ρ k' _ _).2 ⟨d, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
 
 /-- `F(S) take(-1) ⊑ take(-1) F(S)`. -/
@@ -598,7 +598,7 @@ theorem Tm.takeLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' :
   obtain ⟨bs, a, rfl, rfl⟩ := (Tm.cutLit_negOne ρ k .outl .outr Prod.fst Prod.snd
     (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
     (fun _ => rfl) ys zs).1 hz
-  obtain ⟨ws, d, rfl, -, h⟩ := All2.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
+  obtain ⟨ws, d, rfl, -, h⟩ := List.Forall₂.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
   exact ⟨[d], (Tm.cutLit_negOne ρ k' .outl .outr Prod.fst Prod.snd
     (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
     (fun _ => rfl) _ _).2 ⟨ws, d, rfl, rfl⟩, (Tm.mapAll2 ρ _ _).2 (.cons h .nil)⟩
@@ -615,9 +615,9 @@ theorem Tm.catFork_den {A B C : Obj} {X Y : Tm C (.arr A)} {S : Tm A B} (ρ : Va
   constructor
   · rintro ⟨⟨a, b⟩, ⟨⟨xs, hx, h1⟩, ⟨ys, hy, h2⟩⟩, rfl⟩
     exact ⟨_, ⟨(xs, ys), ⟨hx, hy⟩, rfl⟩,
-      (mapDen_all2 _ _ _).2 (All2.append ((mapDen_all2 _ _ _).1 h1) ((mapDen_all2 _ _ _).1 h2))⟩
+      (mapDen_all2 _ _ _).2 (List.rel_append ((mapDen_all2 _ _ _).1 h1) ((mapDen_all2 _ _ _).1 h2))⟩
   · rintro ⟨_, ⟨⟨xs, ys⟩, ⟨hx, hy⟩, rfl⟩, h⟩
-    obtain ⟨w₁, w₂, rfl, h1, h2⟩ := All2.split_append ((mapDen_all2 _ _ _).1 h)
+    obtain ⟨w₁, w₂, rfl, h1, h2⟩ := List.Forall₂.split_append ((mapDen_all2 _ _ _).1 h)
     exact ⟨(w₁, w₂), ⟨⟨xs, hx, (mapDen_all2 _ _ _).2 h1⟩, ⟨ys, hy, (mapDen_all2 _ _ _).2 h2⟩⟩, rfl⟩
 
 /-! ### The non-empty list `L⁺(A)`: the laws of its rows `toList`, `toNonEmpty`, `α` that `listFix`'s calcs cite -/

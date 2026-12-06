@@ -309,7 +309,7 @@ theorem Lang.PF.treeMapAlg_toEl {F F' : Lang.PF Obj true} (σ : _root_.Rel F.Sh.
 
 /-- Rows related one by one by a relation that keeps the number of `X` places owe the same subtrees. -/
 theorem treeNeed_all2 {S S' : Type} {ar : S → Nat} {ar' : S' → Nat} {Q : S → S' → Prop}
-    (hQ : ∀ s s', Q s s' → ar' s' = ar s) {l : List S} {l' : List S'} (h : All2 Q l l') :
+    (hQ : ∀ s s', Q s s' → ar' s' = ar s) {l : List S} {l' : List S'} (h : List.Forall₂ Q l l') :
     ∀ k, treeNeed ar' k l' = treeNeed ar k l := by
   induction h with
   | nil => intro k; rfl
@@ -319,28 +319,28 @@ theorem treeNeed_all2 {S S' : Type} {ar : S → Nat} {ar' : S' → Nat} {Q : S �
     | zero => simp only [treeNeed]
     | succ k => simp only [treeNeed]; rw [hQ _ _ hq, ih]
 
-theorem Lang.All2.flatten_map {α β S S' : Type} {Q : S → S' → Prop} {f : α → List S} {f' : β → List S'}
-    {ts : List α} {ts' : List β} (h : All2 (fun a b => All2 Q (f a) (f' b)) ts ts') :
-    All2 Q (ts.map f).flatten (ts'.map f').flatten := by
+theorem _root_.List.Forall₂.flatten_map {α β S S' : Type} {Q : S → S' → Prop} {f : α → List S} {f' : β → List S'}
+    {ts : List α} {ts' : List β} (h : List.Forall₂ (fun a b => List.Forall₂ Q (f a) (f' b)) ts ts') :
+    List.Forall₂ Q (ts.map f).flatten (ts'.map f').flatten := by
   induction h with
   | nil => exact .nil
-  | cons hq _ ih => simp only [List.map_cons, List.flatten_cons]; exact All2.append' hq ih
+  | cons hq _ ih => simp only [List.map_cons, List.flatten_cons]; exact List.rel_append hq ih
 
 /-- Rows `l'` related one by one to the rows of the trees `ts`, by a relation that keeps the number of `X` places, are
 the rows of trees `ts'` related tree by tree. -/
-theorem Lang.All2.unflatten_trees {F F' : Lang.PF Obj true} {Q : F.Sh.1 → F'.Sh.1 → Prop}
+theorem _root_.List.Forall₂.unflatten_trees {F F' : Lang.PF Obj true} {Q : F.Sh.1 → F'.Sh.1 → Prop}
     (hQ : ∀ s s', Q s s' → F'.Sh.2 s' = F.Sh.2 s) :
-    ∀ (ts : List (Obj.fix F).El) (l' : List F'.Sh.1), All2 Q (ts.map (·.1)).flatten l' →
-      ∃ ts' : List (Obj.fix F').El, l' = (ts'.map (·.1)).flatten ∧ All2 (fun a b => All2 Q a.1 b.1) ts ts'
+    ∀ (ts : List (Obj.fix F).El) (l' : List F'.Sh.1), List.Forall₂ Q (ts.map (·.1)).flatten l' →
+      ∃ ts' : List (Obj.fix F').El, l' = (ts'.map (·.1)).flatten ∧ List.Forall₂ (fun a b => List.Forall₂ Q a.1 b.1) ts ts'
   | [], l', h => by
     simp only [List.map_nil, List.flatten_nil] at h
     cases h; exact ⟨[], rfl, .nil⟩
   | t :: ts, l', h => by
     simp only [List.map_cons, List.flatten_cons] at h
-    have hlen := All2.length_eq h
+    have hlen := List.Forall₂.length_eq h
     rw [← List.take_append_drop t.1.length l'] at h
-    obtain ⟨h1, h2⟩ := All2.append_inj (by simp only [List.length_append] at hlen; rw [List.length_take]; omega) h
-    obtain ⟨ts', e, h3⟩ := Lang.All2.unflatten_trees hQ ts _ h2
+    obtain ⟨h1, h2⟩ := List.Forall₂.append_inj (by simp only [List.length_append] at hlen; rw [List.length_take]; omega) h
+    obtain ⟨ts', e, h3⟩ := List.Forall₂.unflatten_trees hQ ts _ h2
     have hok : TreeOK F'.Sh.2 (l'.take t.1.length) := by
       show treeNeed _ 1 _ = some 0
       rw [treeNeed_all2 hQ h1 1]; exact t.2
@@ -352,14 +352,14 @@ when their preorder rows are `σ`-related one by one, each pair with one number 
 every pointwise choice, so a tree has as many images as the product of its rows' image counts. -/
 theorem Lang.PF.treeMap_fold {F F' : Lang.PF Obj true} (σ : _root_.Rel F.Sh.1 F'.Sh.1) :
     ∀ (t : (Obj.fix F).El) (t' : (Obj.fix F').El), foldRel (Lang.PF.treeMapAlg σ) t t' ↔
-      All2 (fun s s' => σ s s' ∧ F'.Sh.2 s' = F.Sh.2 s) t.1 t'.1 := by
+      List.Forall₂ (fun s s' => σ s s' ∧ F'.Sh.2 s' = F.Sh.2 s) t.1 t'.1 := by
   intro t
   induction hn : t.1.length using Nat.strongRecOn generalizing t with
   | _ n ih =>
   intro t'
   obtain ⟨x, rfl⟩ := F.alpha_surjective t
   have ih' : ∀ a ∈ (F.split x).2, ∀ b, foldRel (Lang.PF.treeMapAlg σ) a b ↔
-      All2 (fun s s' => σ s s' ∧ F'.Sh.2 s' = F.Sh.2 s) a.1 b.1 := by
+      List.Forall₂ (fun s s' => σ s s' ∧ F'.Sh.2 s' = F.Sh.2 s) a.1 b.1 := by
     intro a ha
     refine ih _ ?_ a rfl
     have hm := List.Sublist.length_le (List.sublist_flatten_of_mem (List.mem_map_of_mem (f := (·.1)) ha))
@@ -369,22 +369,22 @@ theorem Lang.PF.treeMap_fold {F F' : Lang.PF Obj true} (σ : _root_.Rel F.Sh.1 F
   · rintro ⟨y, hm, hH⟩
     obtain ⟨hs, hl⟩ := (F.mapDen_split _ x y).1 hm
     obtain ⟨v, h1, h2, rfl⟩ := (Lang.PF.treeMapAlg_toEl σ y t').1 hH
-    show All2 _ ((F.split x).1 :: _) ((F'.split v).1 :: _)
+    show List.Forall₂ _ ((F.split x).1 :: _) ((F'.split v).1 :: _)
     refine .cons ⟨by rw [hs]; exact h1, ?_⟩ ?_
     · rw [← F'.split_len v, ← h2, F.split_len y, hs]
-    · rw [← h2]; exact All2.flatten_map ((All2.local_iff fun a ha b => ih' a ha b).1 hl)
+    · rw [← h2]; exact List.Forall₂.flatten_map ((List.Forall₂.local_iff fun a ha b => ih' a ha b).1 hl)
   · intro h
     rcases t' with ⟨_ | ⟨s', rest'⟩, hok'⟩
-    · change All2 _ (_ :: _) [] at h; cases h
-    change All2 _ (_ :: _) (_ :: _) at h
+    · change List.Forall₂ _ (_ :: _) [] at h; cases h
+    change List.Forall₂ _ (_ :: _) (_ :: _) at h
     cases h with
     | cons hq hrest =>
-    obtain ⟨ts', e, h3⟩ := All2.unflatten_trees (fun _ _ h => h.2) _ _ hrest
-    have hx : ts'.length = F.Sh.2 (F.split x).1 := by rw [← All2.length_eq h3, F.split_len]
+    obtain ⟨ts', e, h3⟩ := List.Forall₂.unflatten_trees (fun _ _ h => h.2) _ _ hrest
+    have hx : ts'.length = F.Sh.2 (F.split x).1 := by rw [← List.Forall₂.length_eq h3, F.split_len]
     have hv : ts'.length = F'.Sh.2 s' := by rw [hx, hq.2]
     refine ⟨F.join (F.split x).1 ts' hx, ?_, ?_⟩
     · refine (F.mapDen_split _ x _).2 ⟨by rw [F.split_join], ?_⟩
-      rw [F.split_join]; exact (All2.local_iff fun a ha b => ih' a ha b).2 h3
+      rw [F.split_join]; exact (List.Forall₂.local_iff fun a ha b => ih' a ha b).2 h3
     · refine (Lang.PF.treeMapAlg_toEl σ _ _).2 ⟨F'.join s' ts' hv, ?_, ?_, ?_⟩
       · rw [F.split_join, F'.split_join]; exact hq.1
       · rw [F.split_join, F'.split_join]
@@ -414,13 +414,13 @@ theorem sliceRows_exists {α : Type} {o : Bool} {n m : USize} {lo hi : ColB o .i
   · cases hj
 
 /-- A relation that is the graph of `g` at every row of `l` relates `l` one by one to `l.map g` alone. -/
-theorem Lang.All2.iff_map {α β : Type} {Q : α → β → Prop} {g : α → β} :
-    ∀ {l : List α}, (∀ s ∈ l, ∀ s', Q s s' ↔ s' = g s) → ∀ l' : List β, (All2 Q l l' ↔ l' = l.map g)
+theorem _root_.List.Forall₂.iff_map {α β : Type} {Q : α → β → Prop} {g : α → β} :
+    ∀ {l : List α}, (∀ s ∈ l, ∀ s', Q s s' ↔ s' = g s) → ∀ l' : List β, (List.Forall₂ Q l l' ↔ l' = l.map g)
   | [], _, l' => ⟨fun h => by cases h; rfl, fun h => by subst h; exact .nil⟩
   | _ :: _, _, [] => ⟨fun h => (by cases h), fun h => (by simp at h)⟩
   | s :: l, hQ, s' :: l' => by
     rw [List.map_cons, List.cons.injEq, ← hQ s (by simp) s',
-      ← Lang.All2.iff_map (fun t ht => hQ t (by simp [ht])) l']
+      ← List.Forall₂.iff_map (fun t ht => hQ t (by simp [ht])) l']
     exact ⟨fun h => by cases h with | cons a b => exact ⟨a, b⟩, fun ⟨a, b⟩ => .cons a b⟩
 
 /-- The shape-row relation `R` stores, read through `shOf`: `σ_R = (graph shOf)° ≫ R ≫ graph shOf`. -/
@@ -506,14 +506,14 @@ theorem Tab.treeMap_holds {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app 
     rw [Obj.treeOf, dif_pos (hin i), Obj.treeOf, dif_pos (hok' i), Lang.PF.treeMap_fold]
     dsimp only
     rw [hmap i]
-    exact (All2.iff_map (hQ i) _).2 rfl
+    exact (List.Forall₂.iff_map (hQ i) _).2 rfl
   · rintro ⟨i, rfl, hy⟩
     refine ⟨i, rfl, ?_⟩
     change foldRel _ (Obj.treeOf F (sliceRows lo hi i (Lang.PF.row f))) y at hy
     rw [Obj.treeOf, dif_pos (hin i), Lang.PF.treeMap_fold] at hy
     show Obj.treeOf F' (sliceRows lo hi i (Lang.PF.row f')) = y
     rw [Obj.treeOf, dif_pos (hok' i)]
-    exact Subtype.ext ((hmap i).trans ((All2.iff_map (hQ i) _).1 hy).symm)
+    exact Subtype.ext ((hmap i).trans ((List.Forall₂.iff_map (hQ i) _).1 hy).symm)
 
 /-- **`T(Q) = ⦇F(Q, 𝟙) α'⦈` for the meaning `Q` of `F(f, 𝟙)` at `F(1)`** (architecture §8.7 "`T(f)` 与 `F(R)`"): where `R`
 agrees with `Q` on the rows the input holds, the result is `X ≫ ⦇F(σ_Q, 𝟙) α'⦈`, `σ_Q` being `Q` read on shape rows,
@@ -536,7 +536,7 @@ theorem Tab.treeMap_holds_rel {F F' : Lang.PF Obj true} {n : USize}
   refine exists_congr fun i => and_congr_right fun hx => ?_
   subst hx
   rw [Lang.PF.treeMap_fold, Lang.PF.treeMap_fold]
-  refine All2.local_iff fun s hs s' => ?_
+  refine List.Forall₂.local_iff fun s hs s' => ?_
   have hs' : s ∈ sliceRows lo hi i (Lang.PF.row f) := by
     change s ∈ (Obj.treeOf F (sliceRows lo hi i (Lang.PF.row f))).1 at hs
     rw [Obj.treeOf, dif_pos (cellTreeBad_none (treeCheck_fix_cell hkey) i rfl)] at hs
