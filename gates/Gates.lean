@@ -22,8 +22,13 @@ def declsOf (env : Environment) (mods : Array Name) : Array Name :=
     | some i => if mods.contains names[i]! then acc.push n else acc
     | none => acc
 
+/-- A read-only `MonadEnv`, so the library's `collectAxioms` runs on a bare `Environment`. -/
+instance : MonadEnv (ReaderT Environment Id) where
+  getEnv := read
+  modifyEnv _ := pure ()
+
 def axiomsOf (env : Environment) (n : Name) : Array Name :=
-  (((CollectAxioms.collect n).run env).run {}).2.axioms
+  (collectAxioms n : ReaderT Environment Id _).run env
 
 /-- A declaration someone wrote, not one the elaborator derived from it (`f.match_1`, `f._unary`, `f.eq_1`, `T.rec`). -/
 def written (env : Environment) (n : Name) : Bool :=
@@ -94,7 +99,7 @@ where
     | c :: cs => match IR.findEnvDecl env c with
       -- a `leaf` other than the root is reached and reported, never expanded: its own reads are its entry's business
       | some d => if c != n && leaf c then go seen cs else
-        let new := (IR.collectUsedDecls env d).toList.filter (!seen.contains ·)
+        let new := (IR.collectUsedDecls env [d]).toList.filter (!seen.contains ·)
         go (new.foldl (fun s x => s.insert x c) seen) (new ++ cs)
       | none => go seen cs
 
