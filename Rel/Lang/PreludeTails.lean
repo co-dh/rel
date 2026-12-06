@@ -12,7 +12,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- The step of `tails` on `(x, acc)`, the head of `acc` read by `hd`: `(x :: hd acc) :: acc`. The prelude's body reads
     it by `call head`, `Tm.tailsDef` by `Tm.at0`; the two agree on a non-empty `acc`, the only one the fold reaches. -/
@@ -95,7 +95,7 @@ theorem Tm.tailsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   · intro v
     simp only [Tm.den, Tm.argDen, cast_eq]
     erw [Prim.den_ranRow, Prim.den_nilRow, Prim.den_tau]
-    simp only [Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, nilDen]
+    simp only [Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, nilDen]
     have i : Fin (USize.ofNat 1).toNat := ⟨0, by simp [USize.toNat_ofNat]⟩
     constructor
     · rintro ⟨_, rfl, -, -, _, -, _, rfl, rfl⟩; rfl

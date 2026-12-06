@@ -11,7 +11,7 @@ vacuous. Each lemma is `Rel/Programs/Aop/A7_1.lean`'s theorem of that name. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `∋` on `P(A)` after `𝟙`, as `∋°\R` elaborates it: a set to its members (`Tm.setMem_iff`). -/
 theorem Tm.setMemId_iff {A : Obj} (ρ : Val) (s : (Obj.set A).El) (a : A.El) :
@@ -100,7 +100,7 @@ theorem Tm.estPairTest_den {B : Obj} (Q : Tm B B) (ρ : Val) :
   refine Core.Rel.ext fun xs c => ?_
   rw [Tm.est_den]
   refine (estDen_iff _ xs c).trans ?_
-  simp only [Tm.pairTest_den, Core.Rel.inter, Core.Rel.ldiv_apply, Core.Rel.recip, Function.flip_def, Core.Rel.union, Core.Rel.id]
+  simp only [Tm.pairTest_den, Core.Rel.ldiv_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id]
   refine and_congr_right fun _ => ?_
   refine ⟨fun h a ha => ?_, fun h ⟨a, ha, hne, hq⟩ => ?_⟩
   · by_cases hq : Q.den ρ c a
@@ -122,7 +122,7 @@ theorem Tm.lamCompEst_den {A B : Obj} {S : Tm B A} {Q : Tm A A} (ρ : Val)
   refine Core.Rel.ext fun b c => ?_
   change (Core.Rel.comp (Tm.den ρ (Tm.lam S)) (Tm.den ρ (Tm.est (pairTest Q)))) b c ↔ _
   rw [Tm.estPairTest_den]
-  simp only [Tm.den, Tm.ran_den, Core.Rel.inter, Core.Rel.comp]
+  simp only [Tm.den, Tm.ran_den, Core.Rel.comp]
   refine ⟨fun ⟨ys, hl, hm, hn⟩ => ?_, fun ⟨hs, hd⟩ => ?_⟩
   · obtain ⟨-, hy⟩ := (lamDen_iff _ _ _).1 hl
     refine ⟨(hy c).1 hm, ldivDen_iff.2 ⟨fun a ha => ?_, .inr ⟨⟨b, rfl⟩, ⟨c, rfl⟩⟩⟩⟩
@@ -147,7 +147,7 @@ theorem Tm.lamCompEstContext_den {A B : Obj} {S : Tm B A} {Q : Tm A A} (ρ : Val
   change (Core.Rel.comp (Tm.den ρ (Tm.lam S)) (Tm.den ρ (Tm.est (pairTest _)))) b c ↔
     (Core.Rel.comp (Tm.den ρ (Tm.lam S)) (Tm.den ρ (Tm.est (pairTest Q)))) b c
   rw [Tm.estPairTest_den, Tm.estPairTest_den]
-  simp only [Tm.den, Core.Rel.inter, Core.Rel.comp]
+  simp only [Tm.den, Core.Rel.comp]
   refine ⟨fun ⟨ys, hl, hm, hn⟩ => ?_, fun ⟨ys, hl, hm, hn⟩ => ?_⟩
   · refine ⟨ys, hl, hm, fun a ha => ?_⟩
     rcases hn a ha with ⟨hq, -⟩ | heq
@@ -168,7 +168,7 @@ theorem Tm.singletonMapCompEst_den {A : Obj} {Q : Tm A A} (ρ : Val) :
   refine Core.Rel.ext fun a c => ?_
   change (Core.Rel.comp (Tm.den ρ (Tm.prim (rowOf "τ"))) (Tm.den ρ (Tm.est (pairTest Q)))) a c ↔ _
   rw [Tm.estPairTest_den]
-  simp only [Tm.den, Prim.den_tau, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, exists_eq_left]
+  simp only [Tm.den, Prim.den_tau, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, exists_eq_left]
   refine ⟨fun ⟨hm, hn⟩ => ?_, fun h => ?_⟩
   · obtain rfl := List.mem_singleton.1 hm
     exact ⟨rfl, .inr rfl⟩
@@ -196,7 +196,7 @@ theorem Tm.powerRelMapCompEst_den {A B : Obj} {f : Tm A B} {Q : Tm B B} (ρ : Va
     (Core.Rel.comp (Core.Rel.comp (Tm.den ρ (Tm.prim elemsRow : Tm (.set A) (.arr A)))
       (Tm.den ρ (Tm.est (pairTest (Tm.comp (Tm.comp f (Tm.join Q Tm.id)) f.conv))))) (Tm.den ρ f)) xs d
   rw [Tm.estPairTest_den, Tm.estPairTest_den]
-  simp only [Tm.den, Prim.den_elemsRow, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, elemsDen, graph,
+  simp only [Tm.den, Prim.den_elemsRow, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, elemsDen, graph,
     exists_eq_left] at hy ⊢
   refine ⟨fun ⟨ys, hy, hm, hn⟩ => ?_, fun ⟨a, ⟨ha, hl⟩, hF⟩ => ?_⟩
   · obtain ⟨-, hys⟩ := (lamDen_iff _ _ _).1 hy

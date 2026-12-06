@@ -10,7 +10,7 @@ states it as `theorem <name> … by Rel.Lang.Tm.<name>_den`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `R;H ≤ R` for `R;H ≜ R ∩ (R° ⇒ H)`. -/
 theorem Tm.rh_le_r_den {A : Obj} {R H : Tm A A} (ρ : Val) :
@@ -81,7 +81,7 @@ theorem Tm.van718_den {B : Obj} {T X : Tm (.arr (.arr B)) (.arr (.arr B))}
         (Tm.headConvBody (B := .arr B))) X)).den ρ := by
   refine fun p r h => ?_
   obtain ⟨a, x⟩ := p
-  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.union, Prim.den_tau, Prim.den_cons, Prod.exists] at h ⊢
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def, Prim.den_tau, Prim.den_cons, Prod.exists] at h ⊢
   obtain ⟨a1, y, ⟨⟨a2, h1, h2⟩, x2, h3, hT⟩, a3, b1, ⟨⟨a4, h4, h5⟩, x3, h6, h7⟩, h8⟩ := h
   obtain rfl := h1.symm
   obtain rfl := h2

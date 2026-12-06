@@ -11,7 +11,7 @@ of `∋` it contains runs only after a relation that supplies its keys), so each
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `τ ∋ = 𝟙`: the singleton `{a}` has `a` as its only member. -/
 theorem Tm.singleton_comp_eps_den {A : Obj} (ρ : Val) :

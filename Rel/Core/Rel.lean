@@ -30,27 +30,15 @@ abbrev comp (R : Rel α β) (S : Rel β γ) : Rel α γ := Relation.Comp R S
 /-- The converse `R°`. -/
 abbrev recip (R : Rel α β) : Rel β α := flip R
 
-abbrev inter (R S : Rel α β) : Rel α β := R ⊓ S
-
-abbrev union (R S : Rel α β) : Rel α β := R ⊔ S
-
-/-- `R − S`: the pairs of `R` not in `S` (the hom-lattices of `Rel(Set)` are Boolean). -/
-abbrev diff (R S : Rel α β) : Rel α β := R \ S
-
-abbrev zero : Rel α β := ⊥
-
 
 scoped infixr:80 " ≫ " => Rel.comp
 scoped postfix:max "°" => Rel.recip
-scoped infixl:70 (priority := high) " ∩ " => Rel.inter
-scoped infixl:65 (priority := high) " ∪ " => Rel.union
-scoped notation "𝟘" => Rel.zero
+scoped infixl:70 (priority := high) " ∩ " => Min.min
+scoped infixl:65 (priority := high) " ∪ " => Max.max
+scoped notation "𝟘" => Bot.bot
 scoped notation:max "𝟙" α:max => Rel.id α
 
 /-! ### Structure maps -/
-
-/-- `⊤`, every pair. -/
-abbrev top : Rel α β := ⊤
 
 /-- The graph `b = f(a)` of a function. -/
 def graph (f : α → β) : Rel α β := fun a b => b = f a
@@ -85,7 +73,7 @@ theorem ext {R S : Rel α β} (h : ∀ a b, R a b ↔ S a b) : R = S :=
 theorem graph_recip_graph (f : α → γ) (g : β → γ) (a : α) (b : β) : (graph f ≫ (graph g)°) a b ↔ f a = g b :=
   ⟨fun ⟨_, h, h'⟩ => h.symm.trans h', fun h => ⟨_, rfl, h⟩⟩
 
-@[simp] theorem diff_apply (R S : Rel α β) (a : α) (b : β) : diff R S a b = (R a b ∧ ¬ S a b) := rfl
+@[simp] theorem diff_apply (R S : Rel α β) (a : α) (b : β) : sdiff R S a b = (R a b ∧ ¬ S a b) := rfl
 
 @[simp] theorem inter_apply (R S : Rel α β) (a : α) (b : β) : (R ⊓ S) a b = (R a b ∧ S a b) := rfl
 

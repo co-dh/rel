@@ -20,7 +20,7 @@ namespace Rel.Lang
 
 open Rel.Kernel
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `P` an initial segment `0…k` of ℕ: no number in it is negative, and with a number every smaller one down to `0`
     is in it. -/
@@ -113,7 +113,7 @@ theorem ranZeroCol_den {t : QAtomicType} (h : t.ordNum.isSome) (u₀ : Tm (.atom
     {P : (Obj.atom t).El → Prop} (hU : ∀ x y, u₀.den ρ x y ↔ x = y ∧ P x) (v : (Obj.atom t).El) :
     (∃ a, (Tm.ran (.comp u₀ (.uni (A := .atom t) (zeroCol t h)))).den ρ a v) ↔
       v = QAtomicType.ofBits t 0 ∧ P (QAtomicType.ofBits t 0) := by
-  simp only [↓Tm.ran_den, Tm.ran_den, Tm.den, Core.Rel.inter, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, hU,
+  simp only [↓Tm.ran_den, Tm.ran_den, Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, hU,
     zeroCol_row]
   constructor
   · rintro ⟨a, rfl, b, ⟨_, ⟨rfl, hb⟩, _, rfl, -⟩, _, -, _, -, hv⟩
@@ -435,7 +435,7 @@ theorem Prim.den_cmpRelRow (s : Bool) {t : QAtomicType} (T : _root_.Rel (Obj.El 
 theorem Tm.cmpDef_den (ρ : Val) {B : Obj} (c : Tm (.prod B B) (.prod B B)) (U : Tm B B)
     (hc : ∀ p q, c.den ρ p q → q = p) (a b : Obj.El B) :
     (Tm.cmpDef c U).den ρ a b ↔ (∃ v, U.den ρ a v) ∧ (∃ w, U.den ρ b w) ∧ c.den ρ (a, b) (a, b) := by
-  simp only [Tm.cmpDef, Tm.den, Tm.dom_den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.top, Core.Rel.inter,
+  simp only [Tm.cmpDef, Tm.den, Tm.dom_den, Core.Rel.comp, Core.Rel.rpair,
     Core.Rel.recip, Function.flip_def, Core.Rel.id, Core.Rel.graph]
   constructor
   · rintro ⟨⟨x, y⟩, ⟨⟨rfl, v, h1, -⟩, w, -, rfl, w2, -, hw⟩, p, hcp, rfl⟩
@@ -467,7 +467,7 @@ theorem Tm.cmpDef_le_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t
 theorem Tm.at0_den (ρ : Val) {B : Obj} (xs : Obj.El (.arr B)) (b : Obj.El B) :
     (Tm.at0 (B := B)).den ρ xs b ↔ ∃ h : 0 < xs.length, b = xs[0]'h := by
   simp only [Tm.at0, Tm.den, Tm.argDen, Prim.den_indexRow]
-  simp only [Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, atOn_iff]
+  simp only [Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, atOn_iff]
   have h0 : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64) i = (0 : Int64) := fun i => by rw [zeroCol_row]; rfl
   simp only [h0, exists_eq_left, exists_const, and_true, true_and, exists_and_left]
   constructor
@@ -497,8 +497,8 @@ theorem Tm.lt_den (ρ : Val) (B : Obj) :
     (Tm.ltDef B).den ρ = fun p q => q = p ∧ B.lt p.1 p.2 := by
   funext p q; apply propext
   simp only [Tm.ltDef, Tm.den, Tm.dom_den]
-  simp only [Core.Rel.diff, Pi.sdiff_apply, sdiff_eq, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.id,
-    Core.Rel.graph, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, lamDen_iff, Tm.at0_den]
+  simp only [Pi.sdiff_apply, sdiff_eq, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.id,
+    Core.Rel.graph, Pi.sup_apply, sup_Prop_eq, lamDen_iff, Tm.at0_den]
   obtain ⟨x, y⟩ := p
   obtain ⟨x', y'⟩ := q
   simp only [Prod.mk.injEq]
@@ -568,7 +568,7 @@ theorem Tm.ascDef_of_len (ρ : Val) {B : Obj} (P G : Tm B B) (L : Tm (.arr B) .l
     (a : B.El) :
     (Tm.ascDef P G L).den ρ j a ↔ Q j ∧ ascDen B (fun b => ∃ c, P.den ρ b c) j a := by
   have hd : ∀ x y, (Tm.dom P).den ρ x y ↔ y = x ∧ ∃ c, P.den ρ x c := fun x y => by
-    simp only [Tm.dom_den, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.id]
+    simp only [Tm.dom_den, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.id]
     constructor
     · rintro ⟨rfl, c, h, -⟩; exact ⟨rfl, c, h⟩
     · rintro ⟨rfl, c, h⟩; exact ⟨rfl, c, h, h⟩

@@ -9,7 +9,7 @@ a best party. The proof builds, by induction on `c`, a fold pair of each employe
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 section Guests
 variable {B : _root_.Rel Int64 Int64} {r : _root_.Rel (Obj.El .long) (Obj.El .long)} {uN : Int64 → Prop}

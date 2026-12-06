@@ -12,7 +12,7 @@ a prefix `v` of `x :: xs` is `[]` or `x :: v'` with `v'` a prefix of `xs`, and `
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- The fixed-point equation of `⦇[nil, nil ∪ cons]⦈ʳ ≫ F(P)` at the step `⟨π₁P, π₂⟩cons ∪ nil`, for any `P`. -/
 theorem twPrefix_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
@@ -290,7 +290,7 @@ theorem Tm.takewhileSimple_den {E : Obj} {X Q : Tm (.arr E) (.arr E)} (ρ : Val)
   obtain rfl := hv
   obtain rfl := lamDen_unique _ hy hy'
   rw [Tm.estPairTest_den] at he he'
-  simp only [Core.Rel.inter, Core.Rel.ldiv_apply, Core.Rel.recip, Function.flip_def, Core.Rel.union, Core.Rel.id] at he he'
+  simp only [Core.Rel.ldiv_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id] at he he'
   obtain ⟨-, hmx⟩ := (lamDen_iff _ _ _).1 hy
   have hw : ws ∈ ys := he.1
   have hz : zs ∈ ys := he'.1

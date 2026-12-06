@@ -10,7 +10,7 @@ import Rel.Lang.Laws.Power
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 variable {E V : Obj}
 

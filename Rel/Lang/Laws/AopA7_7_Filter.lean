@@ -11,13 +11,12 @@ freyd's `α subseq L(p) = F(subseq L(p)) S` with `S = [nil, (p×𝟙)cons ∪ π
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- One unfolding of the right fold at `[]`: the seed. -/
 theorem filtStepNil {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
     (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) (w : V.El) : foldrStep Te TS X [] w ↔ ∃ a, Te a w := by
-  simp only [foldrStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id,
-    Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
+  simp only [foldrStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   constructor
   · rintro (⟨_, ⟨-, -⟩, _, -, rfl, e, he, -⟩ | ⟨p, hp, -⟩)
     · exact ⟨e, he⟩

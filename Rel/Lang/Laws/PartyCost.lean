@@ -17,7 +17,7 @@ acyclicity is assumed. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-! ### The forest hylomorphism `hylo(⟨𝟙, K⟩, S)` read pointwise -/
 

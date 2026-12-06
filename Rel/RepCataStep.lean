@@ -1209,7 +1209,7 @@ of the next level (`sOf` the arity prefix sums, `ri` the payload row of a sorted
 def cataStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols false F m) (a a' c : Nat)
     (ri sOf : Nat → Nat) (H : _root_.Rel (F.app fun _ => B).El B.El) (X : _root_.Rel (Obj.atom .i64).El B.El) :
     _root_.Rel (Obj.atom .i64).El B.El :=
-  Core.Rel.union X
+  max X
     (Core.Rel.comp (Core.Rel.recip (Core.Rel.graph keyN)) (Core.Rel.comp (Core.Rel.corefl (Nat.le a))
       (Core.Rel.comp (Core.Rel.corefl (GT.gt (a + c)))
         (Core.Rel.comp (Core.Rel.rpair (Core.Rel.comp (Core.Rel.graph ri) (Core.Rel.recip (Core.Rel.graph Fin.val)))

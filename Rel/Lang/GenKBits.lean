@@ -1814,7 +1814,7 @@ namespace Rel.Lang.GenK
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 variable {A B C : Obj}
 

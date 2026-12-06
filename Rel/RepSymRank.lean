@@ -283,7 +283,7 @@ open Rel Rel.Rep Table
 theorem Tm.dom_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El A) :
     (Tm.dom R).den ρ x v ↔ x = v ∧ ∃ y, R.den ρ x y := by
   rw [Tm.dom_den]
-  simp only [Core.Rel.inter, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def]
+  simp only [Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def]
   constructor
   · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
   · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩

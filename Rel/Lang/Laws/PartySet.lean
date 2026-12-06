@@ -15,7 +15,7 @@ beside his boss. Premises: `B°B ≤ 𝟙` (each employee has at most one boss, 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-! ### `under(B) = B°*` read as the least fixed point the row `star` means -/
 

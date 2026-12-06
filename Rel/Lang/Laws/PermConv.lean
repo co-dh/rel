@@ -7,7 +7,7 @@ public section
 namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `perm ≜ ⦇[nil, add]⦈` with `add ≜ (cat°×𝟙)⟨⟨π₁π₁,π₂⟩snoc,π₁π₂⟩cat` (Prelude), as `Tm.den` reads it: `fold` over
     `nilDen`, `×` is `rprodMap`, a pair `rpair`, and the rows `cat`, `snoc` mean `zs = p.1 ++ p.2`, `zs = p.1 ++ [p.2]`. -/
@@ -60,7 +60,7 @@ abbrev Tm.permStep (B : Obj) : Tm (.prod (.arr B) B) (.arr B) :=
 theorem Tm.permFold_den {B : Obj} (ρ : Val) :
     foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ) = permDen := by
   have hseed (v : List B.El) : (∃ a, (Tm.ran (Tm.closedNil B)).den ρ a v) ↔ v = [] := by
-    simp [Tm.ran_den, Tm.closedNil_den, Core.Rel.id, Core.Rel.inter, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
+    simp [Tm.ran_den, Tm.closedNil_den, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   apply Core.Rel.ext
   intro xs ys
   unfold permDen

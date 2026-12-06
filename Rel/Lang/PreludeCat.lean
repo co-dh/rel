@@ -14,7 +14,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- The left fold of `cons` on (acc, x), from `a` over `l`, is `l.reverse ++ a`. -/
 theorem loopDen_cons {B : Obj} (T : _root_.Rel (Obj.El (.prod (.arr B) B)) (Obj.El (.arr B)))
@@ -142,7 +142,7 @@ theorem Tm.catDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     have hn : Prim.den nilRow (Obj.inst ph σ Obj.one) (Obj.inst ph σ (Obj.atom .general).arr) [] = nilDen :=
       Prim.den_nilRow (B := Obj.inst ph σ (Obj.atom .general))
     rw [show rowOf "ran" = ranRow from rfl, Prim.den_ranRow, show rowOf "nil" = nilRow from rfl, hn]
-    simp [Core.Rel.comp, Core.Rel.inter, Core.Rel.recip, Function.flip_def, Core.Rel.id, nilDen]
+    simp [Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.id, nilDen]
     constructor
     · rintro ⟨b, h⟩; exact ⟨[], h⟩
     · rintro ⟨a, h⟩; exact ⟨(), h⟩

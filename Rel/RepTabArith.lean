@@ -485,7 +485,7 @@ theorem stepColsAt_spec {t : QAtomicType} {k : UInt8} {n : USize} {x y w : Arr t
 theorem Lang.arithDen_iff (t : QAtomicType) (k : UInt8) (TU : _root_.Rel (Obj.atom t).El (Obj.atom t).El)
     (p : (Obj.atom t).El × (Obj.atom t).El) (w : (Obj.atom t).El) :
     Lang.arithDen t k TU p w ↔ (∃ c, TU p.1 c) ∧ (∃ c, TU p.2 c) ∧ ∃ v, Lang.stepAt t k p v ∧ TU v w := by
-  simp only [Lang.arithDen, Core.Rel.comp, Core.Rel.inter, Core.Rel.recip, Function.flip_def, Core.Rel.id, Core.Rel.graph]
+  simp only [Lang.arithDen, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.id, Core.Rel.graph]
   constructor
   · rintro ⟨_, ⟨rfl, c, ⟨_, rfl, h1⟩, -⟩, _, ⟨rfl, c', ⟨_, rfl, h2⟩, -⟩, v, hs, hv⟩
     exact ⟨⟨c, h1⟩, ⟨c', h2⟩, v, hs, hv⟩

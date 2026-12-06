@@ -11,7 +11,7 @@ import Rel.Core.Fix
 namespace Rel.Hylo
 
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 variable {α β : Type}
 
@@ -20,7 +20,7 @@ def Local (N : α → Prop) (ch : _root_.Rel α α) (Φ : _root_.Rel α β → _
   ∀ X Y a, N a → (∀ a', ch a a' → ∀ b, (X a' b ↔ Y a' b)) → ∀ b, (Φ X a b ↔ Φ Y a b)
 
 /-- The pending nodes (the coreflexive `P`) none of whose children is pending: `P − ch ≫ P ≫ ⊤`. -/
-def ready (ch P : _root_.Rel α α) : _root_.Rel α α := diff P (ch ≫ P ≫ top)
+def ready (ch P : _root_.Rel α α) : _root_.Rel α α := sdiff P (ch ≫ P ≫ Top.top)
 
 /-- `P` is coreflexive: a set of nodes. -/
 def Cor (P : _root_.Rel α α) : Prop := ∀ a b, P a b → a = b
@@ -47,11 +47,11 @@ theorem ready_comp {ch P : _root_.Rel α α} (hP : Cor P) {S : _root_.Rel α β}
 def rounds (ch : _root_.Rel α α) (Φ : _root_.Rel α β → _root_.Rel α β) :
     Nat → _root_.Rel α α → _root_.Rel α β → _root_.Rel α α × _root_.Rel α β
   | 0, P, X => (P, X)
-  | n + 1, P, X => rounds ch Φ n (diff P (ready ch P)) (X ⊔ ready ch P ≫ Φ X)
+  | n + 1, P, X => rounds ch Φ n (sdiff P (ready ch P)) (X ⊔ ready ch P ≫ Φ X)
 
 theorem rounds_succ (ch : _root_.Rel α α) (Φ : _root_.Rel α β → _root_.Rel α β) (n : Nat) (P : _root_.Rel α α)
     (X : _root_.Rel α β) :
-    rounds ch Φ (n + 1) P X = rounds ch Φ n (diff P (ready ch P)) (X ⊔ ready ch P ≫ Φ X) := rfl
+    rounds ch Φ (n + 1) P X = rounds ch Φ n (sdiff P (ready ch P)) (X ⊔ ready ch P ≫ Φ X) := rfl
 
 /-- What the rounds keep: `P` is coreflexive, pending nodes lie in `N` and have no value, a node of `N` done has
     the least fixed point's value, and its children are done. -/
@@ -65,7 +65,7 @@ def Inv (ch : _root_.Rel α α) (Φ : _root_.Rel α β → _root_.Rel α β) (N 
 theorem round_inv {ch : _root_.Rel α α} {Φ : _root_.Rel α β → _root_.Rel α β} {N : α → Prop} {P : _root_.Rel α α}
     {X : _root_.Rel α β} (hm : Monotone Φ)
     (hl : Local N ch Φ) (hN : ∀ a a', N a → ch a a' → N a') (h : Inv ch Φ N P X) :
-    Inv ch Φ N (diff P (ready ch P)) (X ⊔ ready ch P ≫ Φ X) := by
+    Inv ch Φ N (sdiff P (ready ch P)) (X ⊔ ready ch P ≫ Φ X) := by
   obtain ⟨hP, hs, hd, he, hk⟩ := h
   have hr : ∀ a, ready ch P a a ↔ P a a ∧ ∀ c, ch a c → ¬ P c c :=
     fun a => ⟨fun h => ((ready_iff hP).1 h).2, fun h => (ready_iff hP).2 ⟨rfl, h⟩⟩
@@ -97,8 +97,8 @@ theorem rounds_inv {ch : _root_.Rel α α} {Φ : _root_.Rel α β → _root_.Rel
     rounds that leave nothing pending value every node of `N` as `mu Φ`, `Φ X = c G(X) S`. -/
 theorem rounds_lfp {ch : _root_.Rel α α} {Φ : _root_.Rel α β → _root_.Rel α β} {N : α → Prop}
     (hm : Monotone Φ) (hl : Local N ch Φ)
-    (hN : ∀ a a', N a → ch a a' → N a') (n : Nat) (hdone : (rounds ch Φ n (corefl N) Core.Rel.zero).1 = Core.Rel.zero) :
-    ∀ a, N a → ∀ b, ((rounds ch Φ n (corefl N) Core.Rel.zero).2 a b ↔ mu Φ a b) := fun a hNa b =>
+    (hN : ∀ a a', N a → ch a a' → N a') (n : Nat) (hdone : (rounds ch Φ n (corefl N) Bot.bot).1 = Bot.bot) :
+    ∀ a, N a → ∀ b, ((rounds ch Φ n (corefl N) Bot.bot).2 a b ↔ mu Φ a b) := fun a hNa b =>
   (rounds_inv hm hl hN n (corefl N) _ ⟨fun _ _ h => h.1, fun _ h => h.2, fun _ h hn => absurd ⟨rfl, h⟩ hn,
     fun _ _ _ h => h, fun _ _ h hn => absurd ⟨rfl, h⟩ hn⟩).2.2.1 a hNa
     (fun h => (Eq.mp (congrFun (congrFun hdone a) a) h : False)) b

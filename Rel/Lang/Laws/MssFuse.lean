@@ -87,12 +87,12 @@ theorem prefix_foldDen_fuse (Te : _root_.Rel (Obj.El B) (Obj.El B)) (Tp Tf : _ro
       · obtain ⟨ys, zs, h', hy⟩ := (ih (hGt x xs hg) u).2 hu
         exact ⟨x :: ys, zs, by simp [h'], (foldDen_cons_assoc Te Tp Good hGp hc ha x ys (hGp (x :: ys) zs (by subst h'; exact hg)) w).2 ⟨u, hy, hp⟩⟩
 
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `⊤e`, the one universe `1` of `⊤` composed with the seed `e`, relates every source to each value of `e`. -/
 theorem Tm.topSeed_den {A B : Obj} (ρ : Val) (e : Tm .one B) (a : A.El) (u : B.El) :
     (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) e : Tm A B).den ρ a u ↔ ∃ t, e.den ρ t u := by
-  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.top]
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp]
   exact ⟨fun ⟨b, _, he⟩ => ⟨b, he⟩, fun ⟨t, he⟩ => ⟨t, ⟨(), trivial, ⟨0, by simp⟩, by trivial, by trivial⟩, he⟩⟩
 
 theorem Tm.topSeed_rel {A B : Obj} (ρ : Val) (e : Tm .one B) :
@@ -102,7 +102,7 @@ theorem Tm.topSeed_rel {A B : Obj} (ρ : Val) (e : Tm .one B) :
 /-- The values of `ran e` are those of `e`. -/
 theorem Tm.ran_seed_iff {B : Obj} (ρ : Val) (e : Tm .one B) (u : B.El) :
     (∃ a, (Tm.ran e).den ρ a u) ↔ ∃ t, e.den ρ t u := by
-  simp only [Tm.ran_den, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def]
+  simp only [Tm.ran_den, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def]
   constructor
   · rintro ⟨a, rfl, b, -, h⟩
     exact ⟨b, h⟩

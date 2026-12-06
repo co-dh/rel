@@ -13,7 +13,7 @@ of the two universes (`Tm.prodUni`, `Tm.prodUni_den`): no pair is checked. -/
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- The program's `oplus`: `(𝟙÷∋)E(⊤zero ∪ plus)est(≥)`, its body inlined as a theorem builds a definition it uses
     (no run-mode cast to `N×N` in front). -/
@@ -205,14 +205,14 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
     rintro x w w' ⟨h1, L, hL, e⟩
     subst e
     refine ⟨by simpa [Core.Rel.comp, Core.Rel.rpair, graph] using h1, (lamDen_iff _ _ _).2 ⟨((lamDen_iff _ _ _).1 hL).1, fun b => (((lamDen_iff _ _ _).1 hL).2 b).trans ?_⟩⟩
-    simp [Core.Rel.comp, Core.Rel.rpair, Core.Rel.union, graph, elemsDen]
+    simp [Core.Rel.comp, Core.Rel.rpair, graph, elemsDen]
   case hS2 =>
     simp only [Prim.den_elemsRow, Prim.den_unelemsRow]
     rintro x w ⟨a, l⟩ ⟨h1, hl⟩
     have hl' := (lamDen_iff _ _ _).1 hl
     refine ⟨(a, (Obj.atom .i64).setOf l hl'.1),
       ⟨by simpa [Core.Rel.comp, Core.Rel.rpair, graph] using h1, l, (lamDen_iff _ _ _).2 ⟨hl'.1, fun b => (hl'.2 b).trans ?_⟩, rfl⟩, rfl⟩
-    simp [Core.Rel.comp, Core.Rel.rpair, Core.Rel.union, graph, elemsDen]
+    simp [Core.Rel.comp, Core.Rel.rpair, graph, elemsDen]
   case he1 =>
     intro w hw
     obtain ⟨t, z, hz, hid, L, hL, e⟩ := (Tm.ran_seed_iff ρ _ w).1 hw

@@ -12,7 +12,7 @@ it as `theorem <name> … by Rel.Lang.Tm.<name>_den`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 section Core
 variable {α β : Type}
@@ -92,16 +92,16 @@ theorem mu_comp_cstar (T : _root_.Rel α α) (S : _root_.Rel β α) :
 
 /-- `θ(𝟘,S) = 𝟘 ∪ (μX : S ∪ (X T − 𝟘)) = S T*`: `− 𝟘` and `𝟘 ∪` change nothing, then `mu_comp_cstar`. -/
 theorem theta_zero_left (T : _root_.Rel α α) (S : _root_.Rel β α) :
-    𝟘 ∪ mu (fun X => S ∪ Core.Rel.diff (X ≫ T) 𝟘) = S ≫ cstar T := by
-  have : (fun X : _root_.Rel β α => S ∪ Core.Rel.diff (X ≫ T) 𝟘) = fun X => S ∪ X ≫ T :=
+    𝟘 ∪ mu (fun X => S ∪ sdiff (X ≫ T) 𝟘) = S ≫ cstar T := by
+  have : (fun X : _root_.Rel β α => S ∪ sdiff (X ≫ T) 𝟘) = fun X => S ∪ X ≫ T :=
     funext fun X => Core.Rel.ext fun a b => ⟨Or.imp id (·.1), Or.imp id (fun h => ⟨h, id⟩)⟩
   rw [this, ← mu_comp_cstar]
   exact Core.Rel.ext fun a b => ⟨fun h => h.elim False.elim id, Or.inr⟩
 
 /-- `θ(P,𝟘) = P ∪ (μX : 𝟘 ∪ (X T − P)) = P`: `𝟘` is a prefixed point, as `𝟘 T − P = 𝟘`. -/
 theorem theta_zero_right (T : _root_.Rel α α) (P : _root_.Rel β α) :
-    P ∪ mu (fun X => 𝟘 ∪ Core.Rel.diff (X ≫ T) P) = P := by
-  have : mu (fun X : _root_.Rel β α => 𝟘 ∪ Core.Rel.diff (X ≫ T) P) = 𝟘 :=
+    P ∪ mu (fun X => 𝟘 ∪ sdiff (X ≫ T) P) = P := by
+  have : mu (fun X : _root_.Rel β α => 𝟘 ∪ sdiff (X ≫ T) P) = 𝟘 :=
     _root_.le_antisymm (mu_le (fun a b h => h.elim id fun ⟨⟨c, f, _⟩, _⟩ => f)) (fun _ _ h => h.elim)
   rw [this]
   exact Core.Rel.ext fun a b => ⟨fun h => h.elim id False.elim, Or.inl⟩

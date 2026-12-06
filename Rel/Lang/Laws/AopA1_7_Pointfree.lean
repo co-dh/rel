@@ -33,7 +33,7 @@ theorem Tm.zipNatural_den {X A B : Obj} (ρ : Val) :
 
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- freyd's conditional filter `F((K, D → τ, nil)) concat` on lists: at each element `x`, keep it where `K x`, drop it
     where `D x`; both where both hold (a relational test), neither where neither holds (no image). -/

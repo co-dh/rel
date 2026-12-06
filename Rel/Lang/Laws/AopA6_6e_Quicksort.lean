@@ -60,7 +60,7 @@ abbrev Tm.corDef {A B : Obj} (S : Tm A B) : Tm (.prod A B) (.prod A B) :=
 /-- `cor(X)`: the pairs of `X`, as a coreflexive. -/
 theorem Tm.corCall_den {A B : Obj} (ρ : Val) (X : Tm A B) (p q) :
     (Tm.corDef X).den ρ p q ↔ p = q ∧ X.den ρ p.1 p.2 := by
-  simp only [Tm.corDef, Tm.dom_den, Tm.den, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
+  simp only [Tm.corDef, Tm.dom_den, Tm.den, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
     Core.Rel.id]
   constructor
   · rintro ⟨rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, -⟩; exact ⟨rfl, h⟩
@@ -105,9 +105,9 @@ theorem Tm.checkT_den {A : Obj} (ρ : Val) (p q) :
       ((Tm.var 0 : Tm A A).rdiv (Tm.id.comp Tm.mem) Tm.id Tm.id)).den ρ p q ↔ p = q ∧ ∀ c ∈ p.2, ρ 0 A A p.1 c :=
     fun p q => (Tm.corCall_den ρ _ p q).trans (and_congr Iff.rfl (rdivDen_mem_iff _ _ _))
   obtain ⟨⟨x, a⟩, y⟩ := p
-  show Core.Rel.inter (Tm.den ρ (Tm.dom _)) (Tm.den ρ (Tm.dom _)) _ _ ↔ _
+  show min (Tm.den ρ (Tm.dom _)) (Tm.den ρ (Tm.dom _)) _ _ ↔ _
   rw [Tm.dom_den, Tm.dom_den]
-  simp only [Tm.den, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.rpair,
+  simp only [Tm.den, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.rpair,
     Core.Rel.id] at h1 h2 ⊢
   simp only [h1, h2]
   constructor

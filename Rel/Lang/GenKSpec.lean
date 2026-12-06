@@ -17,7 +17,7 @@ namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 namespace GenK
 
@@ -327,7 +327,7 @@ theorem bound_spec {K : Known A B} {r : Tab A B} {p : Tab A B × Known A B} (hK 
     (side_some rfl y).2 ((keyRowRep l y).2 ⟨y, (Tab.ran_holds hl wt.2 y y).2 ⟨rfl, x, hxy⟩⟩), hxy⟩⟩
 
 theorem top_sound {V : Rel B B} {Y : _root_.Rel B.El B.El} (hV : ∀ K, K.WF → V.Reps K Y) (wV : V.Wf) :
-    ∀ K, K.WF → (GenK.top A B V).Reps K (Core.Rel.top ≫ Y) := fun K hW => by
+    ∀ K, K.WF → (GenK.top A B V).Reps K (Top.top ≫ Y) := fun K hW => by
   rw [reps_iff]; intro t h
   cases hK : K.dom with
   | none => simp [GenK.top, Rel.Rel.runE, hK] at h
@@ -445,7 +445,7 @@ example : ∀ K, K.WF → (GenK.outr A B).Reps K (graph Prod.snd) := ofVals_row_
 
 theorem diff_sound {R S : Rel A B} {X Y : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X)
     (hS : ∀ K, K.WF → S.Reps K Y) (wR : R.Wf) (wS : S.Wf) :
-    ∀ K, K.WF → (GenK.diff A B R S).Reps K (Core.Rel.diff X Y) := by
+    ∀ K, K.WF → (GenK.diff A B R S).Reps K (sdiff X Y) := by
   unfold GenK.diff; split
   · intro K hW; rw [reps_iff]; intro t h
     obtain ⟨r, hr, h⟩ := bind_ok h

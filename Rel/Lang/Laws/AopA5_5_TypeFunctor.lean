@@ -10,7 +10,7 @@ import Rel.Lang.Laws.Cylinder
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 theorem Tm.fmap_den (ρ : Val) {A B : Obj} (R : Tm A B) :
     (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ = mapDen (R.den ρ) := by

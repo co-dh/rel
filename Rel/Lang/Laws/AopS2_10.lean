@@ -9,7 +9,7 @@ Each `Rel.Lang.Tm.<name>_den` is the law of the freyd declaration `<name>` read 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `f° f ≤ 𝟙` read as: at most one image. -/
 theorem fun_of_simple {α β : Type} {T : _root_.Rel α β} (h : T° ≫ T ≤ 𝟙 β) : Relator.RightUnique T :=

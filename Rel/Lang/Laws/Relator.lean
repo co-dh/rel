@@ -16,7 +16,7 @@ by `mapDen_all2`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `F(R)` on relations between types: the denotation of `PF.app` on `Core.Rel`. -/
 abbrev PF.mapDen {b : Bool} (F : PF Obj b) {α β : Type} (R : _root_.Rel α β) : _root_.Rel (F.El α) (F.El β) := F.relator.map R
@@ -48,7 +48,7 @@ theorem PF.map_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val)
     generalize PF.map PF.tmAlg F (fun _ => R) = FM at ihF ⊢
     generalize PF.map PF.tmAlg G (fun _ => R) = GM at ihG ⊢
     rcases x with a | b <;> rcases y with c | d <;>
-    simp only [PF.tmAlg, Tm.den, PF.toEl, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+    simp only [PF.tmAlg, Tm.den, PF.toEl, Pi.sup_apply, sup_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph, Sum.inl.injEq, Sum.inr.injEq, reduceCtorEq, exists_eq_left', exists_eq_right', false_and, and_false, or_false, false_or,
       exists_false]
     · exact (ihF a c).trans (Sum.liftRel_inl_inl (r := F.mapDen (R.den ρ)) (s := G.mapDen (R.den ρ))).symm
@@ -110,12 +110,12 @@ theorem junc_inr {α β γ : Type} {R : _root_.Rel α γ} {S : _root_.Rel β γ}
 /-- `∋ᶠ : F(X) ⟶ X`, `F(X)` to the elements of `X` it holds: `X` ↦ `𝟙`; `1` and `const` ↦ `𝟘`; `F₁×F₂` ↦
     `π₁ ∋ᶠ¹ ∪ π₂ ∋ᶠ²`; `F₁+F₂` ↦ `[∋ᶠ¹, ∋ᶠ²]`. -/
 def PF.mem : {b : Bool} → (F : PF Obj b) → (T : Type) → _root_.Rel (F.El T) T
-  | _, .one, _ => Core.Rel.zero
-  | _, .const _, _ => Core.Rel.zero
+  | _, .one, _ => Bot.bot
+  | _, .const _, _ => Bot.bot
   | _, .X _, T => Core.Rel.id T
   | _, .sum F G _, T => Core.Rel.junc (F.mem T) (G.mem T)
   | _, .prod F G _, T =>
-    Core.Rel.union (Core.Rel.comp (Core.Rel.graph Prod.fst) (F.mem T)) (Core.Rel.comp (Core.Rel.graph Prod.snd) (G.mem T))
+    max (Core.Rel.comp (Core.Rel.graph Prod.fst) (F.mem T)) (Core.Rel.comp (Core.Rel.graph Prod.snd) (G.mem T))
 
 /-- `∋ᶠ` of the composite `F(T(X))`, `F` over lists: `∋ᶠ ∋`. -/
 def PF.memT {b : Bool} (F : PF Obj b) (X : Type) : _root_.Rel (F.El (List X)) X := Core.Rel.comp (F.mem (List X)) (listMem X)

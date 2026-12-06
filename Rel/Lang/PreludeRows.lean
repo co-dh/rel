@@ -11,7 +11,7 @@ public import Rel.Lang.GenKFold
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- The row of `prims` named `s`; a name no row has gives `default`, which no `rowDens` entry answers to, so a
     theorem about it fails to hold rather than holding of the wrong row. -/

@@ -9,7 +9,7 @@ public section
 namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-! ### `foldStep = [nil, snoc]° F(X) [⊤ ran(e), S]` and its `ʳ` twin, so `foldUP` `foldrUP` are `hyloUP` -/
 
@@ -30,18 +30,18 @@ abbrev foldrC (E : Obj) : _root_.Rel (List E.El) ((foldrF E).El (List E.El)) :=
 /-- `[⊤ ran(e), S]`: the empty array's value is the range of `e`, a step is `S`. -/
 abbrev foldH {E V : Obj} (Te : _root_.Rel V.El V.El) (TS : _root_.Rel (V.El × E.El) V.El) :
     _root_.Rel ((foldF E).El V.El) V.El :=
-  Core.Rel.junc (top ≫ (𝟙 _ ∩ Te° ≫ top)) TS
+  Core.Rel.junc (Top.top ≫ (𝟙 _ ∩ Te° ≫ Top.top)) TS
 
 abbrev foldrH {E V : Obj} (Te : _root_.Rel V.El V.El) (TS : _root_.Rel (E.El × V.El) V.El) :
     _root_.Rel ((foldrF E).El V.El) V.El :=
-  Core.Rel.junc (top ≫ (𝟙 _ ∩ Te° ≫ top)) TS
+  Core.Rel.junc (Top.top ≫ (𝟙 _ ∩ Te° ≫ Top.top)) TS
 
 theorem foldStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
     foldStep Te TS = hyloStep (foldF E).relator.toMonoRelator (foldC E) (foldH Te TS) := by
   funext X xs w
   refine propext ?_
   simp only [foldStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
-    Core.Rel.id, Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
+    Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldF E).relator.map Y = Sum.LiftRel (𝟙 Unit) (rprodMap Y (𝟙 E.El)) :=
     fun _ => rfl
   simp only [hm]
@@ -65,7 +65,7 @@ theorem foldrStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _
   funext X xs w
   refine propext ?_
   simp only [foldrStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
-    Core.Rel.id, Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
+    Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldrF E).relator.map Y = Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 E.El) Y) :=
     fun _ => rfl
   simp only [hm]
@@ -161,7 +161,7 @@ theorem Tm.closedNil_den (E : Obj) (ρ : Val) :
 
 theorem foldSeed_den {E V : Obj} (ρ : Val) (e : Tm .one V) :
     (Tm.comp (Tm.closedNil E).conv e).den ρ =
-      corefl (Eq ([] : List E.El)) ≫ top ≫ (𝟙 _ ∩ ((Tm.ran e).den ρ)° ≫ top) := by
+      corefl (Eq ([] : List E.El)) ≫ Top.top ≫ (𝟙 _ ∩ ((Tm.ran e).den ρ)° ≫ Top.top) := by
   change ((Tm.closedNil E).den ρ)° ≫ e.den ρ = _
   rw [Tm.closedNil_den, Tm.ran_den]
   funext xs w

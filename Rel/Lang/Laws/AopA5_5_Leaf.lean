@@ -8,7 +8,7 @@ import Rel.Lang.Laws.FoldUP
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- Banana split: a fork of two left folds is one fold on the product carrier, each step seeing only its own
     component. By length: both sides start at the pair of the two ranges and take `u ↦ (S u₁ x, S' u₂ x)`. -/
@@ -27,7 +27,7 @@ theorem Tm.pair_relCata_eq_relCata_pair_den {E V W : Obj} {e : Tm .one V} {e' : 
     obtain rfl := List.length_eq_zero_iff.1 h
     show foldDen _ _ [] x ∧ foldDen _ _ [] y ↔ _
     rw [foldDen_empty, foldDen_empty, foldDen_empty]
-    simp only [Tm.ran_den, Tm.den, rpair, Core.Rel.comp, Core.Rel.inter, Core.Rel.id, Core.Rel.recip, Function.flip_def]
+    simp only [Tm.ran_den, Tm.den, rpair, Core.Rel.comp, Core.Rel.id, Core.Rel.recip, Function.flip_def]
     constructor
     · rintro ⟨⟨_, rfl, b, hb, -⟩, ⟨_, rfl, b', hb', -⟩⟩
       cases b

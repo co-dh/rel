@@ -13,7 +13,7 @@ product law the `consNat` calc cites. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `nil ⦇[e,S]⦈ʳ = e`, at the term the program elaborates: `nil` behind the universe `uni(1)` of its source, which
     `Tm.uni_one_comp` drops. -/
@@ -224,7 +224,7 @@ theorem Tm.fold1Step_map {C A B : Obj} (ρ : Val) (f : Tm C A) (w : Tm A B) (S :
       Tm.den ρ (Tm.fold1Step (Tm.comp f w) (Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) S)) := by
   funext ⟨c, s⟩ v
   apply propext
-  simp only [Tm.fold1Step, Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.union,
+  simp only [Tm.fold1Step, Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id,
     Core.Rel.recip, Function.flip_def]
   rcases s with u | b0 <;> rcases v with v0 | v1 <;> simp [Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prod.exists]
 
@@ -293,7 +293,7 @@ theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
     subst h
     simp [Tm.den, Core.Rel.inl, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
   · refine fun ⟨d, c⟩ v h => ?_
-    simp only [Tm.fold1Step, Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.union,
+    simp only [Tm.fold1Step, Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id,
       Core.Rel.recip, Function.flip_def] at h ⊢
     rcases c with u0 | c0 <;> simp [Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prod.exists] at h ⊢
     · obtain ⟨b1, hb, rfl⟩ := h
@@ -340,7 +340,7 @@ theorem Tm.fold1Step_iff {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B)
     (u v : (Obj.sum .one B).El) :
     (Tm.fold1Step w S).den ρ (a, u) v ↔ ∃ b, v = Sum.inr b ∧
       ((∃ x, u = Sum.inl x) ∧ w.den ρ a b ∨ ∃ c, u = Sum.inr c ∧ S.den ρ (a, c) b) := by
-  simp only [Tm.fold1Step, Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.union,
+  simp only [Tm.fold1Step, Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id,
     Core.Rel.recip, Function.flip_def]
   simp [Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prod.exists]
   exact exists_congr fun b => and_comm
@@ -474,7 +474,7 @@ theorem Tm.fold1UP_den {A B : Obj} {n : Lean.Name} {nv : Option Lean.Name} {os :
       ∃ a ys c, xs = a :: ys ∧ X.den ρ ys c ∧ S.den ρ (a, c) b := by
     intro xs b
     refine (Iff.of_eq (congrFun (congrFun h xs) b)).trans ?_
-    simp only [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.id, Prim.den_tau, Prim.den_uncons,
+    simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.id, Prim.den_tau, Prim.den_uncons,
       Core.Rel.rpair, Core.Rel.graph]
     constructor
     · rintro (⟨b1, ⟨b', h1, hxs⟩, hw⟩ | ⟨⟨a, c⟩, ⟨q, hxs, ⟨_, rfl, h1⟩, ⟨_, rfl, hX⟩⟩, hS⟩)
@@ -709,9 +709,9 @@ theorem alBridge_den {A : Obj} (ρ : Val) :
   funext x ys
   apply propext
   rcases x with a | ⟨a, t⟩
-  · simp [Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  · simp [Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.rpair, Core.Rel.id, alphaNonEmptyEl, eq_comm]
-  · simp [Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  · simp [Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.rpair, Core.Rel.id, alphaNonEmptyEl, eq_comm]
 
 /-- `α X = Y ⟹ X = α° Y`, by `α° α = 𝟙`. -/
@@ -732,7 +732,7 @@ theorem alSplit_den {A B : Obj} {Y : Tm (.sum A (.prod A (.nonEmpty A))) B} (ρ 
   simp only [Tm.den, Prim.den_toNonEmptyRow, Prim.den_alphaNonEmptyConv, Prim.den_tau, Prim.den_uncons]
   funext xs b
   apply propext
-  simp only [Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  simp only [Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
     Core.Rel.rpair, Core.Rel.id]
   constructor
   · rintro ⟨x, ⟨y, hxs, hy⟩, hY⟩

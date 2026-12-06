@@ -12,7 +12,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- The prelude's `loop(T)` at `X×[Y] ⟶ X`: `foldI` seeded with `⟨𝟙,𝟙⟩`, the step `⟨π₁π₁, ⟨π₁π₂,π₂⟩T⟩`. -/
 def Tm.loopDef {X Y : Obj} (T : Tm (.prod X Y) X) : Tm (.prod X (.arr Y)) X :=

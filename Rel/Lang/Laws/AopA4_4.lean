@@ -6,7 +6,7 @@ import Rel.Lang.Laws.AopS2_10
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- The prelude's `R ⇒ S` as the elaborator emits it: `∼R ∪ S` expanded (rule L), `⊤` onto the universe `𝟙`. -/
 abbrev Tm.implC {A B : Obj} (R S : Tm A B) : Tm A B :=
@@ -14,8 +14,7 @@ abbrev Tm.implC {A B : Obj} (R S : Tm A B) : Tm A B :=
 
 theorem Tm.implC_den {A B : Obj} (R S : Tm A B) (ρ : Val)
     (a : Obj.El A) (b : Obj.El B) : (Tm.implC R S).den ρ a b ↔ (¬ R.den ρ a b ∨ S.den ρ a b) := by
-  simp [Tm.den, Tm.argDen, Val.args, Val.bind, Core.Rel.diff_apply, Core.Rel.union_apply, Core.Rel.comp_apply,
-    Core.Rel.top, Core.Rel.id]
+  simp [Tm.den, Tm.argDen, Val.args, Val.bind, Core.Rel.diff_apply, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.id]
 
 /-- `X / S` with the universe `𝟙`: `x (X/S) y` iff every image of `y` under `S` is an image of `x` under `X`. -/
 theorem rdivDen_one_iff {A B C : Obj} (TR : _root_.Rel (Obj.El A) (Obj.El C)) (TS : _root_.Rel (Obj.El B) (Obj.El C))

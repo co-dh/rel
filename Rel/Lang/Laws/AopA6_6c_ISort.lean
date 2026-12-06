@@ -9,7 +9,7 @@ with `O`. Stated for any `O` (stronger than freyd's `ordered R`), under `nil ≤
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- The prelude's `perm` call node: its body is `permConv_den`'s forward term. -/
 abbrev Tm.permCall (B : Obj) (n : Lean.Name) (cv : Option Lean.Name) (os0 : List Obj) (k : Nat) (c : Lean.Name)

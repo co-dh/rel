@@ -14,7 +14,7 @@ The rose tree and the rating sum are not in rel, so `R` is any relation on `[α]
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `⟨π₁R, π₂R⟩`, the product `R×R` without a guard. -/
 abbrev Tm.prodR {B : Obj} (R : Tm B B) : Tm (.prod B B) (.prod B B) := Tm.pair (Tm.comp Tm.outl R) (Tm.comp Tm.outr R)
@@ -165,7 +165,7 @@ theorem Tm.graphLeLamEst_den {A B : Obj} {f : Tm B A} {Q : Tm A A} (ρ : Val)
   obtain ⟨-, hy⟩ := (lamDen_iff _ _ _).1 hl
   change (Core.Rel.comp (Tm.den ρ (Tm.lam f)) (Tm.den ρ (Tm.est (pairTest Q)))) b c
   rw [Tm.estPairTest_den]
-  simp only [Tm.den, Core.Rel.inter, Core.Rel.comp, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.id] at hs' ⊢
+  simp only [Tm.den, Core.Rel.comp, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.id] at hs' ⊢
   refine ⟨ys, hl, (hy c).2 hbc, fun a ha => ?_⟩
   exact .inr (hs' c a ⟨b, hbc, (hy a).1 ha⟩)
 

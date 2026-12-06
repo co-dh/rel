@@ -11,7 +11,7 @@ being exact on a universe whose words stay below `2 ^ 62` (`Bnd`). -/
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
+open Rel.Core.Rel hiding id comp recip inl inr junc
 
 /-- `safe ≜ 𝟙 − dom(suffix prefix (𝟙 − dom(sum)))`. -/
 abbrev Tm.safeTm {B : Obj} (Sum : Tm B.arr B) : Tm B.arr B.arr :=
