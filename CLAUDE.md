@@ -64,8 +64,8 @@ holds the design history.
 - **Write a recursion as a plain fold `⦇e, S⦈`; `loop`/`foldI` only when the step must read an input value no constant
   seed carries (`merge`), with the reason beside it** — because the fold has the laws (`foldUP`, fusion) and `loop`
   must be unfolded by every proof; an input-dependent seed is usually a `nil` seed plus an empty-accumulator branch.
-- **`Rel.Core` stays within `{propext, Quot.sound}`; the rest may use `Classical`** — so the core holds in every
-  allegory.
+- **`Rel.Core` rests on Lean's standard axioms `{propext, Quot.sound, Classical.choice}` only** — the core implements set
+  relations (Mathlib's `SetRel`), not every allegory, so classical proofs are fine; a `sorryAx` or user `axiom` is not.
 - **No `sorry`, `native_decide`, `!` indexing, raised `maxHeartbeats` or new `panic!`** — the gate refuses them;
   existing `panic!`s are allowlisted until removed.
 - **A kernel computes on the encoded foR blocks, never a decoded copy; one that decodes needs his approval, recorded in

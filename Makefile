@@ -119,7 +119,7 @@ index-complete: index
 	cat $(T)/unindexed.txt
 	test ! -s $(T)/unindexed.txt
 
-# every declaration of Rel.Core.* depends on {propext, Quot.sound} at most
+# every declaration of Rel.Core.* depends on {propext, Quot.sound, Classical.choice} at most
 axioms:
 	$(GATE)
 	$(LAKE) build RelCore gates
