@@ -21,3 +21,10 @@ only that.
   335:6 and 356:6 `rw [foldDen_start] at hl ⊢` "Did not find an occurrence of the pattern" (goal has
   `Tm.lengthDef`/`Tm.sumDef` den terms with `cast`).
 Delete this file in the final green commit.
+
+## A2_6 / A6_TreeTip (agent at*, checkpoint)
+- Check with `lake -d <wt> lean <file>` (not `lake env lean`: the extern `Rel.Kernel.Coc.encode` has no native impl
+  there, abort 134). Log: /data/tmp/job/ata26.log.
+- Every `inl/inr α ⦇h⦈ = inl/inr F(⦇h⦈) h` step citing `…Alg` fails in `Embed.lawInContext` (Embed.lean:711): the law
+  matches the part, but `calcMatch step expected true` fails: step is `den (ρ.bind 2 du) (uni ≫ inl ≫ var 2)`, expected
+  `den ρ (uni ≫ (inl ≫ α) ≫ hylo)`. Diagnosing which denSimp rule stops (temporary DEBUGA/DEBUGB text at Embed:712).
