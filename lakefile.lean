@@ -3,19 +3,23 @@ open Lake DSL
 
 /-!
 The Rel language: its concrete allegory core, its kernels (Lean model + `@[extern]` into the Rust crate `relk` in
-`crate/`), its runtime and compiler, its laws and its programs. No `require`: the package depends on the toolchain
-alone; qlean `require`s it.
+`crate/`), its runtime and compiler, its laws and its programs. It `require`s Mathlib alone, for `Rel.Core`'s order,
+Galois and category API; qlean `require`s it.
 
 Lean rather than TOML because a TOML configuration cannot declare an `extern_lib`, and fails silently.
 -/
 
 package rel where
-  leanOptions := #[⟨`relaxedAutoImplicit, false⟩]
+  -- dupNamespace off: `Rel.Core.Rel.*` repeats `Rel` by design (project namespace, then the type's)
+  leanOptions := #[⟨`relaxedAutoImplicit, false⟩, ⟨`weak.linter.dupNamespace, false⟩]
   -- every executable and shared library carries a build-id, so a perf profile resolves against the binary it ran
   -- (cap keeps them by build-id) and not the one rebuilt since; ld.lld writes none unless asked
   moreLinkArgs := #["-Wl,--build-id"]
 
-/-- The concrete allegory core: toolchain only, choice-free (`CLAUDE.md`). -/
+require mathlib from git "https://github.com/leanprover-community/mathlib4" @ "v4.36.0"
+
+/-- The concrete allegory core on Mathlib's `Rel`, its lattice, `Relation.Comp` and `GaloisConnection`; axioms within
+    `{propext, Quot.sound, Classical.choice}` (`CLAUDE.md`). -/
 lean_lib RelCore where
   globs := #[.submodules `Rel.Core]
 
