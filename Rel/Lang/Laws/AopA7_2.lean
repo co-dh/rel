@@ -23,7 +23,7 @@ theorem greedyLe_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Re
       ∃ c', TS (x, u) c' ∧ (c' = c ∨ qtDen TQ c' c))
     (hF : ∀ xs, ∃ ys, lamDen (foldrDen Te TS) xs ys)
     (hZ : ∀ w, (∃ a, Te' a w) → Extr (qtDen TQ) (fun v => ∃ a, Te a v) w) :
-    foldrDen Te' (lamDen TS ≫ estDen TQ) ⊑ lamDen (foldrDen Te TS) ≫ estDen TQ := by
+    foldrDen Te' (lamDen TS ≫ estDen TQ) ≤ lamDen (foldrDen Te TS) ≫ estDen TQ := by
   have keyS : ∀ p c, (lamDen TS ≫ estDen TQ) p c → Extr (qtDen TQ) (TS p) c := fun p c ⟨ys, h1, h2⟩ =>
     (estDen_lam TQ h1 c).1 h2
   have main : ∀ xs w, foldrDen Te' (lamDen TS ≫ estDen TQ) xs w → Extr (qtDen TQ) (foldrDen Te TS xs) w := by
@@ -55,13 +55,13 @@ theorem greedyLe_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Re
     when `Q ∪ 𝟙` is transitive and `⟨π₁, π₂(Q ∪ 𝟙)⟩ S ⊑ S (Q ∪ 𝟙)` (`S` monotone on `Q ∪ 𝟙`, freyd's `Pres S R`);
     `Λ(⦇[e, S]⦈ʳ)` is total (`Λ(e)` and `Λ(S)` need not be: `est` of an array is read off the array). The seed `uni(1)` in front of `Λ(e) est(Q)` changes nothing on `1`. -/
 theorem Tm.greedy_den {e : Tm .one V} {S : Tm (.prod E V) V} {Q : Tm V V} (ρ : Val)
-    (htr : (Tm.comp (Tm.join Q Tm.id) (Tm.join Q Tm.id)).den ρ ⊑ (Tm.join Q Tm.id).den ρ)
-    (hmono : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr (Tm.join Q Tm.id))) S).den ρ ⊑
+    (htr : (Tm.comp (Tm.join Q Tm.id) (Tm.join Q Tm.id)).den ρ ≤ (Tm.join Q Tm.id).den ρ)
+    (hmono : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr (Tm.join Q Tm.id))) S).den ρ ≤
       (Tm.comp S (Tm.join Q Tm.id)).den ρ)
     (hF : (Tm.dom (Tm.lam (.foldr (.ran e) S)).toSet).den ρ = (Tm.id (A := .arr E)).den ρ) :
     (Tm.foldr (.ran (.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)
         (.comp (.lam e) (.est (.dom (.meet .outr (.comp .outl Q))))))) (.comp (.lam S)
-        (.est (.dom (.meet .outr (.comp .outl Q)))))).den ρ ⊑
+        (.est (.dom (.meet .outr (.comp .outl Q)))))).den ρ ≤
       (Tm.comp (.lam (.foldr (.ran e) S)) (.est (.dom (.meet .outr (.comp .outl Q))))).den ρ := by
   have hq := qtDen_estQ ρ Q
   have hseed : (Tm.ran (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)
@@ -102,7 +102,7 @@ theorem Tm.mem_den {A : Obj} (ρ : Val) : (Tm.mem : Tm (.arr A) A).den ρ = memD
     `F(est(Q)) f ⊑ F(∋) f`. -/
 theorem Tm.fmapEstCompLeFmapEpsComp_den {B C : Obj} {f : Tm (.arr B) C} {Q : Tm B B} (ρ : Val) :
     (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))))
-      f).den ρ ⊑ (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.mem : Tm (.arr B) B)) f).den ρ := by
+      f).den ρ ≤ (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.mem : Tm (.arr B) B)) f).den ρ := by
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.fmap_den, Tm.fmap_den]
   have hm := (mapDen_mono (T := (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))).den ρ)
     (U := (Tm.mem : Tm (.arr B) B).den ρ) (fun xs b h => by
@@ -119,7 +119,7 @@ theorem distributesOfPres_core {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (
     (hsim : ∀ ys c c', f ys c → f ys c' → c = c')
     (hpres : ∀ ys ys' c, mapDen J ys' ys → f ys c → ∃ c', f ys' c' ∧ J c' c)
     (hF : ∀ zs, ∃ L, lamDen (mapDen memDen ≫ f) zs L) :
-    mapDen (estDen TQ) ≫ f ⊑ lamDen (mapDen memDen ≫ f) ≫ estDen TQ := by
+    mapDen (estDen TQ) ≫ f ≤ lamDen (mapDen memDen ≫ f) ≫ estDen TQ := by
   refine fun zs w ⟨ys, hm, hf⟩ => ?_
   obtain ⟨L, hL⟩ := hF zs
   refine ⟨L, hL, (estDen_lam TQ hL w).2 ?_⟩
@@ -138,13 +138,13 @@ theorem distributesOfPres_core {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (
 
 /-- **`distributes_of_pres`** as the prelude states it, at the list relator, `R = Q ∪ 𝟙` (`(Q ∪ 𝟙)° = Q° ∪ 𝟙`). -/
 theorem Tm.distributesOfPres_den {B : Obj} {f : Tm (.arr B) B} {Q : Tm B B} (ρ : Val)
-    (hsim : (Tm.comp (Tm.conv f) f).den ρ ⊑ (Tm.id (A := B)).den ρ)
-    (hpres : (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr B)) (Tm.join (Tm.conv Q) Tm.id)) f).den ρ ⊑
+    (hsim : (Tm.comp (Tm.conv f) f).den ρ ≤ (Tm.id (A := B)).den ρ)
+    (hpres : (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr B)) (Tm.join (Tm.conv Q) Tm.id)) f).den ρ ≤
       (Tm.comp f (Tm.join (Tm.conv Q) Tm.id)).den ρ)
     (hF : (Tm.dom (Tm.lam (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.mem : Tm (.arr B) B)) f)).toSet).den ρ =
       (Tm.id (A := .arr (.arr B))).den ρ) :
     (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))))
-      f).den ρ ⊑
+      f).den ρ ≤
     (Tm.comp (Tm.lam (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.mem : Tm (.arr B) B)) f))
       (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q))))).den ρ := by
   have hq := qtDen_estQ ρ Q

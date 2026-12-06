@@ -766,12 +766,12 @@ theorem Tm.cMax_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     (ρ : Val) :
     let U := (Gen.atom .i64 n12 ws12 hw12).1
     let N := (Gen.atom .i64 n41 ws41 hw41).1
-    Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ⊑
+    Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ≤
       Tm.den ρ (Tm.comp (Tm.uni N) Tm.id) →
-    Tm.den ρ (Tm.var 0 : Tm .long .long) ⊑ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →
+    Tm.den ρ (Tm.var 0 : Tm .long .long) ≤ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.lam (Tm.comp (Tm.forestHylo k22 w22 Tm.partyS) Tm.chooseT)).toSet)) =
       Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.forestHylo k24 w24 Tm.partyS) Tm.chooseT)) ⊑
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.forestHylo k24 w24 Tm.partyS) Tm.chooseT)) ≤
       Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.comp (Tm.forestHylo k25 w25 Tm.partyS) Tm.chooseT)
         (Tm.dom (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N))))) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.forestHylo k8 w8 (Tm.tallyT N)) (Tm.cut2 (arithRow "max") (Tm.uni N)))) =

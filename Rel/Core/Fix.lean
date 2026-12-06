@@ -16,31 +16,31 @@ open Rel.Core
 variable {α β : Type} {φ ψ : Rel α β → Rel α β} {Y : Rel α β}
 
 /-- `(μX : φX)`: the pairs in every prefixed point. -/
-def mu (φ : Rel α β → Rel α β) : Rel α β := fun a b => ∀ Y : Rel α β, φ Y ⊑ Y → Y a b
+def mu (φ : Rel α β → Rel α β) : Rel α β := fun a b => ∀ Y : Rel α β, φ Y ≤ Y → Y a b
 
 /-- `(νX : φX)`: the pairs in some postfixed point. -/
-def nu (φ : Rel α β → Rel α β) : Rel α β := fun a b => ∃ Y : Rel α β, Y ⊑ φ Y ∧ Y a b
+def nu (φ : Rel α β → Rel α β) : Rel α β := fun a b => ∃ Y : Rel α β, Y ≤ φ Y ∧ Y a b
 
-theorem mu_le (h : φ Y ⊑ Y) : mu φ ⊑ Y := fun _ _ hx => hx Y h
+theorem mu_le (h : φ Y ≤ Y) : mu φ ≤ Y := fun _ _ hx => hx Y h
 
-theorem le_nu (h : Y ⊑ φ Y) : Y ⊑ nu φ := fun _ _ hy => ⟨Y, h, hy⟩
+theorem le_nu (h : Y ≤ φ Y) : Y ≤ nu φ := fun _ _ hy => ⟨Y, h, hy⟩
 
-theorem mu_prefixed (hφ : Monotone φ) : φ (mu φ) ⊑ mu φ :=
+theorem mu_prefixed (hφ : Monotone φ) : φ (mu φ) ≤ mu φ :=
   fun a b hx _ hY => hY a b ((hφ (mu_le hY)) a b hx)
 
 theorem mu_fix (hφ : Monotone φ) : φ (mu φ) = mu φ :=
   _root_.le_antisymm (mu_prefixed hφ) (mu_le (hφ (mu_prefixed hφ)))
 
 theorem nu_fix (hφ : Monotone φ) : φ (nu φ) = nu φ := by
-  have h1 : nu φ ⊑ φ (nu φ) :=
+  have h1 : nu φ ≤ φ (nu φ) :=
     fun a b ⟨Y, hY, hy⟩ => (hφ (le_nu hY)) a b (hY a b hy)
   exact _root_.le_antisymm (le_nu (hφ h1)) h1
 
 /-- `mu` is monotone in its body, pointwise: no monotonicity of either body is needed. -/
-theorem mu_mono (h : ∀ X, φ X ⊑ ψ X) : mu φ ⊑ mu ψ :=
+theorem mu_mono (h : ∀ X, φ X ≤ ψ X) : mu φ ≤ mu ψ :=
   fun _ _ hx Y hY => hx Y (_root_.le_trans (h Y) hY)
 
-theorem nu_mono (h : ∀ X, φ X ⊑ ψ X) : nu φ ⊑ nu ψ :=
+theorem nu_mono (h : ∀ X, φ X ≤ ψ X) : nu φ ≤ nu ψ :=
   fun _ _ ⟨Y, hY, hy⟩ => ⟨Y, _root_.le_trans hY (h Y), hy⟩
 
 /-- `starLinear` (the prelude's `star(R) ≜ μX : 𝟙 ∪ R X`): `μX : S ∪ R X = star(R) S`, so a linear recursion runs
@@ -67,7 +67,7 @@ theorem starLinear (R : Rel α α) (S : Rel α β) :
     source. A row given families runs once on them keyed exactly where its meaning commutes with `keyOf`. -/
 def keyOf {ι : Type} (F : ι → Rel α β) : Rel (ι × α) (ι × β) := rpair (graph Prod.fst) fun x b => F x.1 x.2 b
 
-theorem keyOf_mono {ι : Type} {F G : ι → Rel α β} (h : ∀ i, F i ⊑ G i) : keyOf F ⊑ keyOf G :=
+theorem keyOf_mono {ι : Type} {F G : ι → Rel α β} (h : ∀ i, F i ≤ G i) : keyOf F ≤ keyOf G :=
   fun x _ ⟨e, f⟩ => ⟨e, (h x.1) _ _ f⟩
 
 theorem keyOf_zero {ι : Type} : keyOf (fun _ : ι => (𝟘 : Rel α β)) = 𝟘 :=
@@ -95,9 +95,9 @@ theorem mu_keyOf {ι : Type} {Φ : Rel (ι × α) (ι × β) → Rel (ι × α) 
     rw [h]
     exact keyOf_mono fun i => mu_prefixed (hΨ i)
   · refine fun x y ⟨hy, hx⟩ Y hY => ?_
-    have hk : keyOf (fun i a b => Y (i, a) (i, b)) ⊑ Y := fun x y ⟨e, f⟩ => by
+    have hk : keyOf (fun i a b => Y (i, a) (i, b)) ≤ Y := fun x y ⟨e, f⟩ => by
       obtain ⟨i, a⟩ := x; obtain ⟨j, b⟩ := y; cases e; exact f
-    have hfib : ∀ i, Ψ i (fun a b => Y (i, a) (i, b)) ⊑ fun a b => Y (i, a) (i, b) := fun i =>
+    have hfib : ∀ i, Ψ i (fun a b => Y (i, a) (i, b)) ≤ fun a b => Y (i, a) (i, b) := fun i =>
       fun a b hab => (_root_.le_trans (hΦ hk) hY) (i, a) (i, b)
         (by rw [congrFun (congrFun (h fun i a b => Y (i, a) (i, b)) (i, a)) (i, b)]; exact ⟨rfl, hab⟩)
     obtain ⟨i, a⟩ := x; obtain ⟨j, b⟩ := y; cases hy

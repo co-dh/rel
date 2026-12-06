@@ -269,10 +269,10 @@ theorem Tm.fold1Fmap_den {C A B : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
 theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
     {w : Tm A B} {S : Tm (.prod A B) B} {w' : Tm A B'}
     {S' : Tm (.prod A B') B'} {T : Tm B' B} (ρ : Val)
-    (hw : (Tm.den ρ w) ⊑ (Tm.comp w' T).den ρ)
-    (hS : (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) S).den ρ ⊑ (Tm.comp S' T).den ρ) :
-    (Tm.fold1Call n nv os w S).den ρ ⊑ (Tm.comp (Tm.fold1Call n' nv' os' w' S') T).den ρ := by
-  change (Tm.fold1Call n nv os w S).den ρ ⊑ (Tm.fold1Call n' nv' os' w' S').den ρ ≫ T.den ρ
+    (hw : (Tm.den ρ w) ≤ (Tm.comp w' T).den ρ)
+    (hS : (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) S).den ρ ≤ (Tm.comp S' T).den ρ) :
+    (Tm.fold1Call n nv os w S).den ρ ≤ (Tm.comp (Tm.fold1Call n' nv' os' w' S') T).den ρ := by
+  change (Tm.fold1Call n nv os w S).den ρ ≤ (Tm.fold1Call n' nv' os' w' S').den ρ ≫ T.den ρ
   rw [Tm.fold1Call_den, Tm.fold1Call_den]
   have hx := Tm.tex_fusion_den (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S)
     (e' := (Tm.inl : Tm .one (.sum .one B'))) (S' := Tm.fold1Step w' S')
@@ -311,9 +311,9 @@ theorem Tm.nonEmptyLax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Le
     {w : Tm A B} {S : Tm (.prod A B) B} {w' : Tm A B'} {S' : Tm (.prod A B') B'} {T : Tm B' B} (ρ : Val)
     (h : (Tm.comp (Tm.join (.comp (.conv .inl) (.comp .id .inl))
           (.comp (.conv .inr) (.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) .inr)))
-        (Tm.join (.comp (.conv .inl) w) (.comp (.conv .inr) S))).den ρ ⊑
+        (Tm.join (.comp (.conv .inl) w) (.comp (.conv .inr) S))).den ρ ≤
       (Tm.comp (Tm.join (.comp (.conv .inl) w') (.comp (.conv .inr) S')) T).den ρ) :
-    (Tm.fold1Call n nv os w S).den ρ ⊑ (Tm.comp (Tm.fold1Call n' nv' os' w' S') T).den ρ := by
+    (Tm.fold1Call n nv os w S).den ρ ≤ (Tm.comp (Tm.fold1Call n' nv' os' w' S') T).den ρ := by
   refine Tm.fold1Lax_den ρ ?_ ?_
   · refine fun a b hab => ?_
     obtain ⟨x, hx, hT⟩ := h (Sum.inl a) b

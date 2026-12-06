@@ -106,7 +106,7 @@ theorem pDen_comp (R : _root_.Rel (Obj.El A) (Obj.El B)) (S : _root_.Rel (Obj.El
       obtain ⟨c, hc, hbc⟩ := s2 b hb
       exact ⟨c, hc, b, hab, hbc⟩
 
-theorem pDen_mono {R S : _root_.Rel (Obj.El A) (Obj.El B)} (h : R ⊑ S) : pDen R ⊑ pDen S :=
+theorem pDen_mono {R S : _root_.Rel (Obj.El A) (Obj.El B)} (h : R ≤ S) : pDen R ≤ pDen S :=
   fun xs ys hp => by
     obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 hp
     exact (pDen_iff _ _ _).2 ⟨fun c hc => let ⟨a, ha, r⟩ := h1 c hc; ⟨a, ha, h _ _ r⟩,
@@ -209,8 +209,8 @@ theorem Tm.setImage_iff (ρ : Val) (R : Tm A B) (s : (Obj.set A).El) (t : (Obj.s
   simp only [Tm.den_comp_eq, Core.Rel.comp_apply, setMem_iff]
 
 theorem Tm.setPMap_den {f : Tm A B} (ρ : Val)
-    (hs : (f.conv.comp f).den ρ ⊑ (Tm.id (A := B)).den ρ)
-    (he : (Tm.id (A := A)).den ρ ⊑ (f.comp f.conv).den ρ) :
+    (hs : (f.conv.comp f).den ρ ≤ (Tm.id (A := B)).den ρ)
+    (he : (Tm.id (A := A)).den ρ ≤ (f.comp f.conv).den ρ) :
     (Tm.pBody f f).den ρ = f.setImage.den ρ := by
   rw [Tm.pBody_den _ _ _ rfl, pDen, pMapDen (f.den ρ) hs he]
   apply Core.Rel.ext

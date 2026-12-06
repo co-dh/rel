@@ -121,7 +121,7 @@ def PF.memT {b : Bool} (F : PF Obj b) (X : Type) : _root_.Rel (F.El (List X)) X 
 
 /-- `T(R) ∋ ⊑ ∋ R`: lax naturality of list membership. -/
 theorem listMem_lax {X Y : Type} (R : _root_.Rel X Y) :
-    Core.Rel.comp (listRelator.map R) (listMem Y) ⊑ Core.Rel.comp (listMem X) R := by
+    Core.Rel.comp (listRelator.map R) (listMem Y) ≤ Core.Rel.comp (listMem X) R := by
   refine fun xs y hxy => ?_
   obtain ⟨ys, h, hy⟩ := hxy
   induction h with
@@ -134,7 +134,7 @@ theorem listMem_lax {X Y : Type} (R : _root_.Rel X Y) :
 
 /-- **`F(R) ∋ᶠ ⊑ ∋ᶠ R`**: `∋ᶠ` is lax natural, `F ⇝ id`. -/
 theorem PF.mem_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
-    Core.Rel.comp (F.mapDen R) (F.mem Y) ⊑ Core.Rel.comp (F.mem X) R := by
+    Core.Rel.comp (F.mapDen R) (F.mem Y) ≤ Core.Rel.comp (F.mem X) R := by
   induction F with
   | one => exact fun _ _ ⟨_, _, h⟩ => False.elim h
   | const C => exact fun _ _ ⟨_, _, h⟩ => False.elim h
@@ -160,7 +160,7 @@ theorem PF.mem_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
 
 /-- `F(T(R)) ∋ᶠ ∋ ⊑ ∋ᶠ ∋ R`: lax naturality of the composite's membership, from `PF.mem_lax` at `T(R)` and `listMem_lax`. -/
 theorem PF.memT_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
-    Core.Rel.comp (F.mapDen (listRelator.map R)) (F.memT Y) ⊑ Core.Rel.comp (F.memT X) R := by
+    Core.Rel.comp (F.mapDen (listRelator.map R)) (F.memT Y) ≤ Core.Rel.comp (F.memT X) R := by
   refine fun x y ⟨b, hb, c, hc, hy⟩ => ?_
   obtain ⟨z, hz, hall⟩ := (F.mem_lax (listRelator.map R)) x c ⟨b, hb, hc⟩
   obtain ⟨w, hw, hR⟩ := (listMem_lax R) z y ⟨c, hall, hy⟩

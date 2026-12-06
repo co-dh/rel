@@ -25,8 +25,8 @@ theorem Rel.rprodMap_comp {α β γ α' β' γ' : Type} (R : Rel α β) (S : Rel
   Rel.ext fun _ _ => ⟨fun ⟨r, ⟨h1, h2⟩, h3, h4⟩ => ⟨⟨r.1, h1, h3⟩, ⟨r.2, h2, h4⟩⟩,
     fun ⟨⟨b, h1, h3⟩, ⟨b', h2, h4⟩⟩ => ⟨(b, b'), ⟨h1, h2⟩, h3, h4⟩⟩
 
-theorem Rel.rprodMap_mono {α β γ δ : Type} {R R' : Rel α β} {S S' : Rel γ δ} (h : R ⊑ R') (h' : S ⊑ S') :
-    Rel.rprodMap R S ⊑ Rel.rprodMap R' S' :=
+theorem Rel.rprodMap_mono {α β γ δ : Type} {R R' : Rel α β} {S S' : Rel γ δ} (h : R ≤ R') (h' : S ≤ S') :
+    Rel.rprodMap R S ≤ Rel.rprodMap R' S' :=
   fun _ _ ⟨a, b⟩ => ⟨h _ _ a, h' _ _ b⟩
 
 theorem Rel.rprodMap_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
@@ -92,7 +92,7 @@ theorem Rel.liftRel_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
 structure MonoRelator where
   F : Type → Type
   map : {α β : Type} → Rel α β → Rel (F α) (F β)
-  map_mono : ∀ {α β : Type} {R S : Rel α β}, R ⊑ S → map R ⊑ map S
+  map_mono : ∀ {α β : Type} {R S : Rel α β}, R ≤ S → map R ≤ map S
 
 /-- A relator (B&dM 5.1): an object map `F` with an action `map` on relations, `F(𝟙) = 𝟙`, `F(R)F(S) = F(RS)`,
     `R ⊑ S ⟹ F(R) ⊑ F(S)` and `F(R°) = F(R)°`. -/

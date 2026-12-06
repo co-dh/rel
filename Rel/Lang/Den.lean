@@ -1300,10 +1300,10 @@ theorem Tm.den_congr : ∀ {A B : Obj} (t : Tm A B) (ρ ρ' : Val), (∀ i ∈ t
 /-! ### Monotoneity -/
 
 /-- `ρ'` grows `ρ` at the variable `k` and agrees with it at every other. -/
-def Val.Grow (k : Nat) (ρ ρ' : Val) : Prop := (∀ A B, ρ k A B ⊑ ρ' k A B) ∧ ∀ i, i ≠ k → ρ i = ρ' i
+def Val.Grow (k : Nat) (ρ ρ' : Val) : Prop := (∀ A B, ρ k A B ≤ ρ' k A B) ∧ ∀ i, i ≠ k → ρ i = ρ' i
 
 /-- `X ⊑ Y` read with the sign `s`: `true` keeps it, `false` turns it round. -/
-def sle (s : Bool) {A B : Obj} (X Y : _root_.Rel (Obj.El A) (Obj.El B)) : Prop := cond s (X ⊑ Y) (Y ⊑ X)
+def sle (s : Bool) {A B : Obj} (X Y : _root_.Rel (Obj.El A) (Obj.El B)) : Prop := cond s (X ≤ Y) (Y ≤ X)
 
 theorem Val.Grow.congr {k : Nat} {ρ ρ' : Val} (g : Grow k ρ ρ') {A B : Obj} {t : Tm A B}
     (h : t.fv.contains k = false) : t.den ρ = t.den ρ' :=
@@ -1318,7 +1318,7 @@ theorem Val.Grow.bind {k j : Nat} {ρ ρ' : Val} (g : Grow k ρ ρ') (hj : j ≠
     · rw [Val.bind_ne e, Val.bind_ne e]; exact g.2 i hi
 
 /-- Binding `k` to a larger `Y` grows the valuation at `k`. -/
-theorem Val.Grow.of_le {k : Nat} {ρ : Val} {X Y : _root_.Rel (Obj.El A) (Obj.El B)} (hXY : X ⊑ Y) : Grow k (ρ.bind k X) (ρ.bind k Y) := by
+theorem Val.Grow.of_le {k : Nat} {ρ : Val} {X Y : _root_.Rel (Obj.El A) (Obj.El B)} (hXY : X ≤ Y) : Grow k (ρ.bind k X) (ρ.bind k Y) := by
   refine ⟨fun A' B' => ?_, fun i hi => by rw [Val.bind_ne hi, Val.bind_ne hi]⟩
   simp only [Val.bind, if_true]
   by_cases h : A = A' ∧ B = B'
@@ -1328,43 +1328,43 @@ theorem Val.Grow.of_le {k : Nat} {ρ : Val} {X Y : _root_.Rel (Obj.El A) (Obj.El
 section ops
 variable {D E F : Obj}
 
-theorem comp_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (Obj.El B) (Obj.El C)} (hX : X ⊑ X') (hY : Y ⊑ Y') : X ≫ Y ⊑ X' ≫ Y' :=
+theorem comp_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (Obj.El B) (Obj.El C)} (hX : X ≤ X') (hY : Y ≤ Y') : X ≫ Y ≤ X' ≫ Y' :=
   fun a c h => by
     rw [comp_apply] at h ⊢; obtain ⟨b, h1, h2⟩ := h; exact ⟨b, hX _ _ h1, hY _ _ h2⟩
 
-theorem conv_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ⊑ X') : X° ⊑ X'° :=
+theorem conv_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') : X° ≤ X'° :=
   fun a b h => by rw [recip_apply] at h ⊢; exact hX _ _ h
 
-theorem inter_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ⊑ X') (hY : Y ⊑ Y') : X ∩ Y ⊑ X' ∩ Y' :=
+theorem inter_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y ≤ Y') : X ∩ Y ≤ X' ∩ Y' :=
   fun a b h => by rw [inter_apply] at h ⊢; exact ⟨hX _ _ h.1, hY _ _ h.2⟩
 
-theorem union_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ⊑ X') (hY : Y ⊑ Y') : X ∪ Y ⊑ X' ∪ Y' :=
+theorem union_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y ≤ Y') : X ∪ Y ≤ X' ∪ Y' :=
   fun a b h => by rw [union_apply] at h ⊢; exact h.imp (hX _ _) (hY _ _)
 
-theorem diff_le {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ⊑ X') (hY : Y' ⊑ Y) : Core.Rel.diff X Y ⊑ Core.Rel.diff X' Y' :=
+theorem diff_le {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y' ≤ Y) : Core.Rel.diff X Y ≤ Core.Rel.diff X' Y' :=
   fun _ _ h => ⟨hX _ _ h.1, fun h' => h.2 (hY _ _ h')⟩
 
-theorem ldiv_le {R : _root_.Rel (Obj.El A) (Obj.El B)} {S S' : _root_.Rel (Obj.El A) (Obj.El C)} {U U' : _root_.Rel (Obj.El B) (Obj.El B)} {V V' : _root_.Rel (Obj.El C) (Obj.El C)} (hS : S ⊑ S') (hU : U ⊑ U')
-    (hV : V ⊑ V') : ldivDen R S U V ⊑ ldivDen R S' U' V' :=
+theorem ldiv_le {R : _root_.Rel (Obj.El A) (Obj.El B)} {S S' : _root_.Rel (Obj.El A) (Obj.El C)} {U U' : _root_.Rel (Obj.El B) (Obj.El B)} {V V' : _root_.Rel (Obj.El C) (Obj.El C)} (hS : S ≤ S') (hU : U ≤ U')
+    (hV : V ≤ V') : ldivDen R S U V ≤ ldivDen R S' U' V' :=
   fun _ _ h => have h := ldivDen_iff.1 h
     ldivDen_iff.2 ⟨fun a ha => hS _ _ (h.1 a ha),
       h.2.imp id fun ⟨⟨b', hb⟩, c', hc⟩ => ⟨⟨b', hU _ _ hb⟩, c', hV _ _ hc⟩⟩
 
-theorem rdiv_le {R R' : _root_.Rel (Obj.El A) (Obj.El C)} {S : _root_.Rel (Obj.El B) (Obj.El C)} {U U' : _root_.Rel (Obj.El A) (Obj.El A)} {V V' : _root_.Rel (Obj.El B) (Obj.El B)} (hR : R ⊑ R') (hU : U ⊑ U')
-    (hV : V ⊑ V') : rdivDen R S U V ⊑ rdivDen R' S U' V' :=
+theorem rdiv_le {R R' : _root_.Rel (Obj.El A) (Obj.El C)} {S : _root_.Rel (Obj.El B) (Obj.El C)} {U U' : _root_.Rel (Obj.El A) (Obj.El A)} {V V' : _root_.Rel (Obj.El B) (Obj.El B)} (hR : R ≤ R') (hU : U ≤ U')
+    (hV : V ≤ V') : rdivDen R S U V ≤ rdivDen R' S U' V' :=
   fun _ _ h => have h := rdivDen_iff.1 h
     rdivDen_iff.2 ⟨fun c hc => hR _ _ (h.1 c hc),
       h.2.imp id fun ⟨⟨a, ha⟩, b, hb⟩ => ⟨⟨a, hU _ _ ha⟩, b, hV _ _ hb⟩⟩
 
-theorem pair_le {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (Obj.El A) (Obj.El C)} (hX : X ⊑ X') (hY : Y ⊑ Y') : rpair X Y ⊑ rpair X' Y' :=
+theorem pair_le {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (Obj.El A) (Obj.El C)} (hX : X ≤ X') (hY : Y ≤ Y') : rpair X Y ≤ rpair X' Y' :=
   fun _ _ h => ⟨hX _ _ h.1, hY _ _ h.2⟩
 
 -- `est` drops `b` only where `Q` fails, so a larger `Q` drops fewer
-theorem est_le {Q Q' : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))} (hQ : Q ⊑ Q') : estDen Q ⊑ estDen Q' :=
+theorem est_le {Q Q' : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))} (hQ : Q ≤ Q') : estDen Q ≤ estDen Q' :=
   fun _ _ h => (estDen_iff ..).2 (let h := (estDen_iff ..).1 h; ⟨h.1, fun ⟨c, hc, hne, hq⟩ => h.2 ⟨c, hc, hne, fun h' => hq (hQ _ _ h')⟩⟩)
 
-theorem ordRelDen_le (s : Bool) (A : Obj) {U U' : _root_.Rel (Obj.El A) (Obj.El A)} (hU : U ⊑ U') :
-    ordRelDen s A U ⊑ ordRelDen s A U' := by
+theorem ordRelDen_le (s : Bool) (A : Obj) {U U' : _root_.Rel (Obj.El A) (Obj.El A)} (hU : U ≤ U') :
+    ordRelDen s A U ≤ ordRelDen s A U' := by
   cases A
   case atom t =>
     refine fun _ _ h => ?_
@@ -1372,20 +1372,20 @@ theorem ordRelDen_le (s : Bool) (A : Obj) {U U' : _root_.Rel (Obj.El A) (Obj.El 
       obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h <;> exact ⟨⟨v, hU _ _ hv⟩, ⟨v', hU _ _ hv'⟩, e⟩
   all_goals simp only [ordRelDen]; exact _root_.le_refl _
 
-theorem foldr_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod A B)) (Obj.El B)} (he : e ⊑ e') (hS : S ⊑ S') :
-    foldrDen e S ⊑ foldrDen e' S' :=
+theorem foldr_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod A B)) (Obj.El B)} (he : e ≤ e') (hS : S ≤ S') :
+    foldrDen e S ≤ foldrDen e' S' :=
   fun _ _ h =>
     let ⟨ys, hy, ⟨a, ha⟩, hs, hw⟩ := (foldrDen_iff _ _ _ _).1 h
     (foldrDen_iff _ _ _ _).2 ⟨ys, hy, ⟨a, he _ _ ha⟩, fun t ht => hS _ _ (hs t ht), hw⟩
 
-theorem fold_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod B A)) (Obj.El B)} (he : e ⊑ e') (hS : S ⊑ S') :
-    foldDen e S ⊑ foldDen e' S' :=
+theorem fold_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod B A)) (Obj.El B)} (he : e ≤ e') (hS : S ≤ S') :
+    foldDen e S ≤ foldDen e' S' :=
   fun _ _ h =>
     let ⟨ys, hy, ⟨a, ha⟩, hs, hw⟩ := (foldDen_iff _ _ _ _).1 h
     (foldDen_iff _ _ _ _).2 ⟨ys, hy, ⟨a, he _ _ ha⟩, fun t ht => hS _ _ (hs t ht), hw⟩
 
-theorem foldI_le {e e' : _root_.Rel (Obj.El C) (Obj.El (.prod B B))} {S S' : _root_.Rel (Obj.El (.prod (.prod C B) A)) (Obj.El (.prod C B))} (he : e ⊑ e')
-    (hS : S ⊑ S') : foldIDen e S ⊑ foldIDen e' S' :=
+theorem foldI_le {e e' : _root_.Rel (Obj.El C) (Obj.El (.prod B B))} {S S' : _root_.Rel (Obj.El (.prod (.prod C B) A)) (Obj.El (.prod C B))} (he : e ≤ e')
+    (hS : S ≤ S') : foldIDen e S ≤ foldIDen e' S' :=
   fun _ _ h => (foldIDen_iff _ _ _ _).2 ((fold_le (fun _ _ h => he _ _ h)
     (fun _ _ h => hS _ _ h)) _ _ ((foldIDen_iff _ _ _ _).1 h))
 
@@ -1395,7 +1395,7 @@ end ops
 inductive Sems.le : List Sem → List Sem → Prop
   | nil : Sems.le [] []
   | cons {X Y : Obj} {T T' : _root_.Rel (Obj.El X) (Obj.El Y)} {ss ss' : List Sem} :
-    T ⊑ T' → Sems.le ss ss' → Sems.le (⟨X, Y, T⟩ :: ss) (⟨X, Y, T'⟩ :: ss')
+    T ≤ T' → Sems.le ss ss' → Sems.le (⟨X, Y, T⟩ :: ss) (⟨X, Y, T'⟩ :: ss')
 
 /-- `ss ⊑ ss'` are at the same objects, which `Prim.objs` reads. -/
 theorem Sems.le.objs {ss ss' : List Sem} (h : Sems.le ss ss') :
@@ -1415,8 +1415,8 @@ theorem Sems.sle.cons {s : Bool} {X Y : Obj} {T T' : _root_.Rel (Obj.El X) (Obj.
   · exact Sems.le.cons h hs
   · exact Sems.le.cons h hs
 
-theorem Sem.one_mono {X Y A B : Obj} {D : _root_.Rel (Obj.El X) (Obj.El Y) → _root_.Rel (Obj.El A) (Obj.El B)} (hD : ∀ {T T'}, T ⊑ T' → D T ⊑ D T')
-    {ss ss' : List Sem} (h : Sems.le ss ss') : Sem.one D ss ⊑ Sem.one D ss' := by
+theorem Sem.one_mono {X Y A B : Obj} {D : _root_.Rel (Obj.El X) (Obj.El Y) → _root_.Rel (Obj.El A) (Obj.El B)} (hD : ∀ {T T'}, T ≤ T' → D T ≤ D T')
+    {ss ss' : List Sem} (h : Sems.le ss ss') : Sem.one D ss ≤ Sem.one D ss' := by
   cases h with
   | nil => exact _root_.le_refl _
   | @cons X' Y' T T' _ _ h t =>
@@ -1429,8 +1429,8 @@ theorem Sem.one_mono {X Y A B : Obj} {D : _root_.Rel (Obj.El X) (Obj.El Y) → _
     | cons => first | exact _root_.le_refl _ | (simp only [Sem.one]; exact _root_.le_refl _)
 
 theorem Sem.two_mono {X Y X₂ Y₂ A B : Obj} {D : _root_.Rel (Obj.El X) (Obj.El Y) → _root_.Rel (Obj.El X₂) (Obj.El Y₂) → _root_.Rel (Obj.El A) (Obj.El B)}
-    (hD : ∀ {T T' U U'}, T ⊑ T' → U ⊑ U' → D T U ⊑ D T' U') {ss ss' : List Sem} (h : Sems.le ss ss') :
-    Sem.two D ss ⊑ Sem.two D ss' := by
+    (hD : ∀ {T T' U U'}, T ≤ T' → U ≤ U' → D T U ≤ D T' U') {ss ss' : List Sem} (h : Sems.le ss ss') :
+    Sem.two D ss ≤ Sem.two D ss' := by
   rcases h with _ | @⟨X', Y', T, T', _, _, h, _ | @⟨X₂', Y₂', U, U', _, _, h', _ | _⟩⟩
   all_goals first | exact _root_.le_refl _ | simp only [Sem.two]
   all_goals first | exact _root_.le_refl _ | skip
@@ -1441,7 +1441,7 @@ theorem Sem.two_mono {X Y X₂ Y₂ A B : Obj} {D : _root_.Rel (Obj.El X) (Obj.E
 /-- Every row its `prims` entry marks `mono` reads its relation arguments monotonically, however many: the fact
     `Tm.spinePol` rests on. -/
 theorem rowDens_mono : ∀ e ∈ rowDens, (Prim.find? e.1.sym).any (·.mono) = true →
-    ∀ σ {ss ss' : List Sem}, Sems.le ss ss' → e.2 σ ss ⊑ e.2 σ ss' := by
+    ∀ σ {ss ss' : List Sem}, Sems.le ss ss' → e.2 σ ss ≤ e.2 σ ss' := by
   intro e he hm σ ss ss' h
   simp only [rowDens, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at he
   -- a `floatOps`, `arithOps`, `succ`, `mix`, `at` or `cmpOps` row takes no relation; then one case per row whatever their number,
@@ -1471,7 +1471,7 @@ theorem rowDens_mono : ∀ e ∈ rowDens, (Prim.find? e.1.sym).any (·.mono) = t
     | exact (est_le hT) _ _ hm
 
 theorem Prim.den_mono {r : Prim} (hr : (Prim.find? r.sym).any (·.mono) = true) {A B : Obj} {ss ss' : List Sem}
-    (h : Sems.le ss ss') : Prim.den r A B ss ⊑ Prim.den r A B ss' := by
+    (h : Sems.le ss ss') : Prim.den r A B ss ≤ Prim.den r A B ss' := by
   unfold Prim.den; rw [h.objs]
   split
   next c D σ hf _ =>
@@ -1486,22 +1486,22 @@ theorem sle.refl {s : Bool} (X : _root_.Rel (Obj.El A) (Obj.El B)) : sle s X X :
 
 theorem sle.of_eq {s : Bool} {X Y : _root_.Rel (Obj.El A) (Obj.El B)} (h : X = Y) : sle s X Y := h ▸ sle.refl X
 
-theorem sle.map1 {A' B' : Obj} {f : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A') (Obj.El B')} (hf : ∀ {X X'}, X ⊑ X' → f X ⊑ f X') :
+theorem sle.map1 {A' B' : Obj} {f : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A') (Obj.El B')} (hf : ∀ {X X'}, X ≤ X' → f X ≤ f X') :
     ∀ {s X X'}, sle s X X' → sle s (f X) (f X')
   | true, _, _, h | false, _, _, h => hf h
 
 theorem sle.map2 {A' B' A'' B'' : Obj} {f : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A') (Obj.El B') → _root_.Rel (Obj.El A'') (Obj.El B'')}
-    (hf : ∀ {X X' Y Y'}, X ⊑ X' → Y ⊑ Y' → f X Y ⊑ f X' Y') :
+    (hf : ∀ {X X' Y Y'}, X ≤ X' → Y ≤ Y' → f X Y ≤ f X' Y') :
     ∀ {s X X' Y Y'}, sle s X X' → sle s Y Y' → sle s (f X Y) (f X' Y')
   | true, _, _, _, _, h1, h2 | false, _, _, _, _, h1, h2 => hf h1 h2
 
 /-- The second argument antitone: `diff`. -/
-theorem sle.anti2 {f : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} (hf : ∀ {X X' Y Y'}, X ⊑ X' → Y' ⊑ Y → f X Y ⊑ f X' Y') :
+theorem sle.anti2 {f : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} (hf : ∀ {X X' Y Y'}, X ≤ X' → Y' ≤ Y → f X Y ≤ f X' Y') :
     ∀ {s X X' Y Y'}, sle s X X' → sle (!s) Y Y' → sle s (f X Y) (f X' Y')
   | true, _, _, _, _, h1, h2 | false, _, _, _, _, h1, h2 => hf h1 h2
 
 theorem sle.map3 {A' B' A'' B'' A''' B''' : Obj} {f : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A') (Obj.El B') → _root_.Rel (Obj.El A'') (Obj.El B'') → _root_.Rel (Obj.El A''') (Obj.El B''')}
-    (hf : ∀ {X X' Y Y' Z Z'}, X ⊑ X' → Y ⊑ Y' → Z ⊑ Z' → f X Y Z ⊑ f X' Y' Z') :
+    (hf : ∀ {X X' Y Y' Z Z'}, X ≤ X' → Y ≤ Y' → Z ≤ Z' → f X Y Z ≤ f X' Y' Z') :
     ∀ {s X X' Y Y' Z Z'}, sle s X X' → sle s Y Y' → sle s Z Z' → sle s (f X Y Z) (f X' Y' Z')
   | true, _, _, _, _, _, _, h1, h2, h3 | false, _, _, _, _, _, _, h1, h2, h3 => hf h1 h2 h3
 
@@ -1611,17 +1611,17 @@ theorem Tm.den_pol (k : Nat) {A B : Obj} (t : Tm A B) (s : Bool) (ρ ρ' : Val) 
 
 /-- Named by `mkConst` in the `rel_program` elaborator (`Rel/Run/Lang/Embed.lean`; the index misses it): keep it, do not inline. -/
 theorem Tm.den_mono {A' B' : Obj} {t : Tm A' B'} {k : Nat} (h : t.pol true k = true) {ρ : Val}
-    {X Y : _root_.Rel (Obj.El A) (Obj.El B)} (hXY : X ⊑ Y) : t.den (ρ.bind k X) ⊑ t.den (ρ.bind k Y) :=
+    {X Y : _root_.Rel (Obj.El A) (Obj.El B)} (hXY : X ≤ Y) : t.den (ρ.bind k X) ≤ t.den (ρ.bind k Y) :=
   t.den_pol k true _ _ h (Val.Grow.of_le hXY)
 
 /-- **`⟦t⟧` distributes over `∪` in `X`** where `t.linIn k`, by induction on `Tm.linIn`'s cases; a part free of `k`
     reads the same under the three bindings (`Val.Grow.congr`). What makes `Tab.muLin`'s rounds `Tab.mu`'s
     (`GenK.mu_sound`). -/
 theorem Tm.den_linIn {k : Nat} {A' B' : Obj} {t : Tm A' B'} (h : t.linIn k = true) (ρ : Val)
-    (X Y : _root_.Rel (Obj.El A) (Obj.El B)) : t.den (ρ.bind k (X ∪ Y)) ⊑ t.den (ρ.bind k X) ∪ t.den (ρ.bind k Y) := by
+    (X Y : _root_.Rel (Obj.El A) (Obj.El B)) : t.den (ρ.bind k (X ∪ Y)) ≤ t.den (ρ.bind k X) ∪ t.den (ρ.bind k Y) := by
   have g₁ : Val.Grow k (ρ.bind k X) (ρ.bind k (X ∪ Y)) := Val.Grow.of_le (fun _ _ => Or.inl)
   have g₂ : Val.Grow k (ρ.bind k Y) (ρ.bind k (X ∪ Y)) := Val.Grow.of_le (fun _ _ => Or.inr)
-  have hk : ∀ A' B', ρ.bind k (X ∪ Y) k A' B' ⊑ ρ.bind k X k A' B' ∪ ρ.bind k Y k A' B' := fun A' B' => by
+  have hk : ∀ A' B', ρ.bind k (X ∪ Y) k A' B' ≤ ρ.bind k X k A' B' ∪ ρ.bind k Y k A' B' := fun A' B' => by
     simp only [Val.bind, if_true]
     by_cases e : A = A' ∧ B = B'
     · obtain ⟨rfl, rfl⟩ := e; simp only [dif_pos (show A = A ∧ B = B from ⟨rfl, rfl⟩)]
@@ -1630,7 +1630,7 @@ theorem Tm.den_linIn {k : Nat} {A' B' : Obj} {t : Tm A' B'} (h : t.linIn k = tru
   generalize ρ.bind k (X ∪ Y) = ρ₀ at g₁ g₂ hk ⊢
   generalize ρ.bind k X = ρ₁ at g₁ g₂ hk ⊢
   generalize ρ.bind k Y = ρ₂ at g₁ g₂ hk ⊢
-  have free : ∀ {A B : Obj} (t : Tm A B), t.fv.contains k = false → t.den ρ₀ ⊑ t.den ρ₁ ∪ t.den ρ₂ :=
+  have free : ∀ {A B : Obj} (t : Tm A B), t.fv.contains k = false → t.den ρ₀ ≤ t.den ρ₁ ∪ t.den ρ₂ :=
     fun t hc => fun a b h => Or.inl (by rw [g₁.congr hc]; exact h)
   revert h
   induction t with

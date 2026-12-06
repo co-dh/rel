@@ -20,39 +20,39 @@ variable {α β : Type}
 /-- `R*` of a relation `T`: the prelude's `star`. -/
 abbrev cstar (T : _root_.Rel α α) : _root_.Rel α α := mu fun X => 𝟙 α ∪ T ≫ X
 
-theorem id_le_cstar (T : _root_.Rel α α) : 𝟙 α ⊑ cstar T :=
+theorem id_le_cstar (T : _root_.Rel α α) : 𝟙 α ≤ cstar T :=
   fun a b (e : a = b) Y hY => hY a b (Or.inl e)
 
-theorem comp_cstar_le (T : _root_.Rel α α) : T ≫ cstar T ⊑ cstar T :=
+theorem comp_cstar_le (T : _root_.Rel α α) : T ≫ cstar T ≤ cstar T :=
   fun a b ⟨c, hT, hS⟩ Y hY => hY a b (Or.inr ⟨c, hT, hS Y hY⟩)
 
-theorem le_cstar (T : _root_.Rel α α) : T ⊑ cstar T :=
+theorem le_cstar (T : _root_.Rel α α) : T ≤ cstar T :=
   fun a b h Y hY =>
     hY a b (Or.inr ⟨b, h, hY b b (Or.inl rfl)⟩)
 
-theorem cstar_trans (T : _root_.Rel α α) : cstar T ≫ cstar T ⊑ cstar T :=
+theorem cstar_trans (T : _root_.Rel α α) : cstar T ≫ cstar T ≤ cstar T :=
   fun a b ⟨c, h1, h2⟩ => by
     refine h1 (fun a c => ∀ b, cstar T c b → cstar T a b) (fun a c h b hb => ?_) b h2
     rcases h with rfl | ⟨d, hT, hd⟩
     · exact hb
     · exact (comp_cstar_le T) a b ⟨d, hT, hd b hb⟩
 
-theorem cstar_comp_le (T : _root_.Rel α α) : cstar T ≫ T ⊑ cstar T :=
+theorem cstar_comp_le (T : _root_.Rel α α) : cstar T ≫ T ≤ cstar T :=
   fun a b ⟨c, hs, hT⟩ =>
     (cstar_trans T) a b ⟨c, hs, (le_cstar T) c b hT⟩
 
-theorem preorder_prefixed {T X : _root_.Rel α α} (hr : 𝟙 α ⊑ X) (ht : X ≫ X ⊑ X) (hT : T ⊑ X) :
-    𝟙 α ∪ T ≫ X ⊑ X :=
+theorem preorder_prefixed {T X : _root_.Rel α α} (hr : 𝟙 α ≤ X) (ht : X ≫ X ≤ X) (hT : T ≤ X) :
+    𝟙 α ∪ T ≫ X ≤ X :=
   fun a b h => by
     rcases h with e | ⟨c, h1, h2⟩
     · exact hr a b e
     · exact ht a b ⟨c, hT a c h1, h2⟩
 
-theorem cstar_le_of_preorder {T X : _root_.Rel α α} (hr : 𝟙 α ⊑ X) (ht : X ≫ X ⊑ X) (hT : T ⊑ X) : cstar T ⊑ X :=
+theorem cstar_le_of_preorder {T X : _root_.Rel α α} (hr : 𝟙 α ≤ X) (ht : X ≫ X ≤ X) (hT : T ≤ X) : cstar T ≤ X :=
   mu_le (preorder_prefixed hr ht hT)
 
-theorem cstar_simulation {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ⊑ C ≫ B) :
-    B ≫ cstar A ⊑ cstar C ≫ B :=
+theorem cstar_simulation {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ≤ C ≫ B) :
+    B ≫ cstar A ≤ cstar C ≫ B :=
   fun a b ⟨c, hB, hs⟩ => by
     refine hs (fun c b => ∀ a, B a c → (cstar C ≫ B) a b) (fun c b h' a hB => ?_) a hB
     · rcases h' with rfl | ⟨d, hA, hd⟩
@@ -61,14 +61,14 @@ theorem cstar_simulation {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _roo
         obtain ⟨f, hs, hBf⟩ := hd e hBe
         exact ⟨f, (comp_cstar_le C) a f ⟨e, hC, hs⟩, hBf⟩
 
-theorem cstar_simulation_step {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ⊑ C ≫ B) :
-    (cstar C ≫ B) ≫ A ⊑ cstar C ≫ B :=
+theorem cstar_simulation_step {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ≤ C ≫ B) :
+    (cstar C ≫ B) ≫ A ≤ cstar C ≫ B :=
   fun a x ⟨d, ⟨c, hs, hB⟩, hA⟩ =>
     let ⟨e, hC, hBe⟩ := h c x ⟨d, hB, hA⟩
     ⟨e, (cstar_comp_le C) a e ⟨c, hs, hC⟩, hBe⟩
 
-theorem comp_star_body_le {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ⊑ C ≫ B)
-    (Z : _root_.Rel β β) : B ≫ (𝟙 β ∪ A ≫ Z) ⊑ B ∪ C ≫ (B ≫ Z) :=
+theorem comp_star_body_le {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ≤ C ≫ B)
+    (Z : _root_.Rel β β) : B ≫ (𝟙 β ∪ A ≫ Z) ≤ B ∪ C ≫ (B ≫ Z) :=
   fun a b ⟨c, hB, h'⟩ => by
     rcases h' with rfl | ⟨d, hA, hZ⟩
     · exact Or.inl hB
@@ -140,38 +140,38 @@ theorem Tm.star_den {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) (ρ : Val) 
 /-- `star(R)` as a term. -/
 abbrev Tm.star {A : Obj} (R : Tm A A) : Tm A A := Tm.arg (Tm.prim (rowOf "star") : Tm A A) R
 
-theorem Tm.id_le_star_den {A : Obj} {R : Tm A A} (ρ : Val) : (Tm.id (A := A)).den ρ ⊑ (Tm.star R).den ρ := by
+theorem Tm.id_le_star_den {A : Obj} {R : Tm A A} (ρ : Val) : (Tm.id (A := A)).den ρ ≤ (Tm.star R).den ρ := by
   simp only [Tm.den, Tm.star_den]; exact id_le_cstar _
 
-theorem Tm.le_star_den {A : Obj} {R : Tm A A} (ρ : Val) : R.den ρ ⊑ (Tm.star R).den ρ := by
+theorem Tm.le_star_den {A : Obj} {R : Tm A A} (ρ : Val) : R.den ρ ≤ (Tm.star R).den ρ := by
   simp only [Tm.den, Tm.star_den]; exact le_cstar _
 
 theorem Tm.star_trans_den {A : Obj} {R : Tm A A} (ρ : Val) :
-    (Tm.comp (Tm.star R) (Tm.star R)).den ρ ⊑ (Tm.star R).den ρ := by
+    (Tm.comp (Tm.star R) (Tm.star R)).den ρ ≤ (Tm.star R).den ρ := by
   simp only [Tm.den]; simp only [Tm.star_den]; exact cstar_trans _
 
-theorem Tm.preorder_prefixed_den {A : Obj} {R X : Tm A A} (ρ : Val) (hr : (Tm.id (A := A)).den ρ ⊑ X.den ρ)
-    (ht : (Tm.comp X X).den ρ ⊑ X.den ρ) (hR : R.den ρ ⊑ X.den ρ) :
-    (Tm.join Tm.id (Tm.comp R X)).den ρ ⊑ X.den ρ :=
+theorem Tm.preorder_prefixed_den {A : Obj} {R X : Tm A A} (ρ : Val) (hr : (Tm.id (A := A)).den ρ ≤ X.den ρ)
+    (ht : (Tm.comp X X).den ρ ≤ X.den ρ) (hR : R.den ρ ≤ X.den ρ) :
+    (Tm.join Tm.id (Tm.comp R X)).den ρ ≤ X.den ρ :=
   preorder_prefixed hr ht hR
 
-theorem Tm.star_le_of_preorder_den {A : Obj} {R X : Tm A A} (ρ : Val) (hr : (Tm.id (A := A)).den ρ ⊑ X.den ρ)
-    (ht : (Tm.comp X X).den ρ ⊑ X.den ρ) (hR : R.den ρ ⊑ X.den ρ) : (Tm.star R).den ρ ⊑ X.den ρ := by
+theorem Tm.star_le_of_preorder_den {A : Obj} {R X : Tm A A} (ρ : Val) (hr : (Tm.id (A := A)).den ρ ≤ X.den ρ)
+    (ht : (Tm.comp X X).den ρ ≤ X.den ρ) (hR : R.den ρ ≤ X.den ρ) : (Tm.star R).den ρ ≤ X.den ρ := by
   simp only [Tm.den, Tm.star_den]; exact cstar_le_of_preorder hr ht hR
 
 theorem Tm.star_simulation_den {X Y : Obj} {A : Tm Y Y} {B : Tm X Y} {C : Tm X X} (ρ : Val)
-    (h : (Tm.comp B A).den ρ ⊑ (Tm.comp C B).den ρ) :
-    (Tm.comp B (Tm.star A)).den ρ ⊑ (Tm.comp (Tm.star C) B).den ρ := by
+    (h : (Tm.comp B A).den ρ ≤ (Tm.comp C B).den ρ) :
+    (Tm.comp B (Tm.star A)).den ρ ≤ (Tm.comp (Tm.star C) B).den ρ := by
   simp only [Tm.den] at h ⊢; simp only [Tm.star_den]; exact cstar_simulation h
 
 theorem Tm.star_simulation_step_den {X Y : Obj} {A : Tm Y Y} {B : Tm X Y} {C : Tm X X} (ρ : Val)
-    (h : (Tm.comp B A).den ρ ⊑ (Tm.comp C B).den ρ) :
-    (Tm.comp (Tm.comp (Tm.star C) B) A).den ρ ⊑ (Tm.comp (Tm.star C) B).den ρ := by
+    (h : (Tm.comp B A).den ρ ≤ (Tm.comp C B).den ρ) :
+    (Tm.comp (Tm.comp (Tm.star C) B) A).den ρ ≤ (Tm.comp (Tm.star C) B).den ρ := by
   simp only [Tm.den] at h ⊢; simp only [Tm.star_den]; exact cstar_simulation_step h
 
 theorem Tm.comp_star_body_le_den {X Y : Obj} {A : Tm Y Y} {B : Tm X Y} {C : Tm X X} {Z : Tm Y Y} (ρ : Val)
-    (h : (Tm.comp B A).den ρ ⊑ (Tm.comp C B).den ρ) :
-    (Tm.comp B (Tm.join Tm.id (Tm.comp A Z))).den ρ ⊑ (Tm.join B (Tm.comp C (Tm.comp B Z))).den ρ := by
+    (h : (Tm.comp B A).den ρ ≤ (Tm.comp C B).den ρ) :
+    (Tm.comp B (Tm.join Tm.id (Tm.comp A Z))).den ρ ≤ (Tm.join B (Tm.comp C (Tm.comp B Z))).den ρ := by
   simp only [Tm.den] at h ⊢; exact comp_star_body_le h _
 
 theorem Tm.theta_zero_left_den {A B : Obj} {what : String} {cap : Nat} (ρ : Val) :

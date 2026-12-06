@@ -354,15 +354,15 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     (ρ : Val) :
     let U := (Gen.atom .i64 n12 ws12 hw12).1
     let N := (Gen.atom .i64 n41 ws41 hw41).1
-    Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ⊑
+    Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ≤
       Tm.den ρ (Tm.comp (Tm.uni N) Tm.id) →
-    Tm.den ρ (Tm.var 0 : Tm .long .long) ⊑ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →
+    Tm.den ρ (Tm.var 0 : Tm .long .long) ≤ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.partyT k17 w17))) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.lam (Tm.partyT k22 w22)).toSet)) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.partyT k24 w24)) ⊑
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.partyT k24 w24)) ≤
       Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.partyT k25 w25)
         (Tm.dom (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N))))) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.lam (Tm.guestsT N k1 k2 k3 k4 k5 k6 w1 w2 w3 w4 w5 w6)).toSet) ⊑
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.lam (Tm.guestsT N k1 k2 k3 k4 k5 k6 w1 w2 w3 w4 w5 w6)).toSet) ≤
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.comp (Tm.lam (Tm.partyT k9 w9))
         (Tm.est (pairTest (Tm.costQ N (Tm.var 1))))) (Tm.collect .long))) := by
   intro U N h1 h4 h2a h2 h3
@@ -514,15 +514,15 @@ theorem Tm.gfoldBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     (ρ : Val) :
     let U := (Gen.atom .i64 n12 ws12 hw12).1
     let N := (Gen.atom .i64 n41 ws41 hw41).1
-    Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ⊑
+    Tm.den ρ (Tm.comp (Tm.conv (Tm.var 1 : Tm .long .long)) (Tm.var 1 : Tm .long .long)) ≤
       Tm.den ρ (Tm.comp (Tm.uni N) Tm.id) →
-    Tm.den ρ (Tm.var 0 : Tm .long .long) ⊑ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →
+    Tm.den ρ (Tm.var 0 : Tm .long .long) ≤ Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp Tm.id (Tm.var 0 : Tm .long .long))) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.dom (Tm.lam (Tm.partyT k22 w22)).toSet)) = Tm.den ρ (Tm.comp (Tm.uni U) Tm.id) →
-    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.partyT k24 w24)) ⊑
+    Tm.den ρ (Tm.comp (Tm.uni U) (Tm.partyT k24 w24)) ≤
       Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.partyT k25 w25)
         (Tm.dom (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N))))) →
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.comp (Tm.forestHylo kg wg (Tm.partyX (Tm.pickT N))) (Tm.lam Tm.chooseT))
-        (Tm.est (pairTest (Tm.costQ N (Tm.var 1)))))) ⊑
+        (Tm.est (pairTest (Tm.costQ N (Tm.var 1)))))) ≤
     Tm.den ρ (Tm.comp (Tm.uni U) (Tm.comp (Tm.lam (Tm.partyT kb wb)) (Tm.est (pairTest (Tm.costQ N (Tm.var 1)))))) := by
   intro U N h1 h4 h2 h3
   rw [Tm.den_comp_eq, Tm.dom_lam_toSet, ← Tm.den_comp_eq] at h2

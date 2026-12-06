@@ -28,7 +28,7 @@ variable {B : Obj}
     `b` of those `m` that no other beats, is a member of `xss.flatten` that no other beats. -/
 theorem estConcat_den (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
     (htr : ∀ b c d, TQ (b, c) (b, c) → TQ (c, d) (c, d) → TQ (b, d) (b, d)) :
-    mapDen (estDen TQ) ≫ estDen TQ ⊑ graph (fun xss : List (List B.El) => xss.flatten) ≫ estDen TQ := by
+    mapDen (estDen TQ) ≫ estDen TQ ≤ graph (fun xss : List (List B.El) => xss.flatten) ≫ estDen TQ := by
   refine ?_
   rintro xss b ⟨ys, hmap, hb⟩
   obtain ⟨hl, hT⟩ := (mapDen_iff _ xss ys).1 hmap

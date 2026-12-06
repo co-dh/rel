@@ -28,18 +28,18 @@ def any (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ∩ f° ≫ P ≫
 def every (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ∩ ldiv f (P ≫ f)
 
 /-- The coreflexives of `β` (sets), the carrier of the adjunctions along a map. -/
-abbrev Cor (β : Type v) : Type v := {X : Rel β β // X ⊑ 𝟙 β}
+abbrev Cor (β : Type v) : Type v := {X : Rel β β // X ≤ 𝟙 β}
 
 /-- The coreflexives of `α` inside the domain of `f`. -/
-abbrev Dom (f : Rel α β) : Type u := {P : Rel α α // P ⊑ 𝟙 α ∧ P ⊑ f ≫ f°}
+abbrev Dom (f : Rel α β) : Type u := {P : Rel α α // P ≤ 𝟙 α ∧ P ≤ f ≫ f°}
 
 /-- T1 `f* ⊣ ∀_f` on coreflexives: `f*(X) ⊑ P ↔ X ⊑ ∀_f(P)`, by `galois_ldiv` and `f ≫ X ⊑ P ≫ f ↔ f*(X) ⊑ P`. -/
 theorem galois_pull_every (f : Rel α β) :
     GaloisConnection (α := Cor β) (β := Cor α)
       (fun X => ⟨pull f X.1, inf_le_left⟩) (fun P => ⟨every f P.1, inf_le_left⟩) :=
   fun ⟨X, hX⟩ ⟨P, hP⟩ => by
-  show pull f X ⊑ P ↔ X ⊑ every f P
-  have key : f ≫ X ⊑ P ≫ f ↔ pull f X ⊑ P := by
+  show pull f X ≤ P ↔ X ≤ every f P
+  have key : f ≫ X ≤ P ≫ f ↔ pull f X ≤ P := by
     refine ⟨fun h => ?_, fun h => ?_⟩
     · rintro a _ ⟨rfl, b, hf, c, hx, -⟩
       obtain ⟨a', hPa, -⟩ := h a c ⟨b, hf, hx⟩
@@ -56,10 +56,10 @@ theorem galois_pull_every (f : Rel α β) :
 
 /-- `∃_f ⊣ f*` from the coreflexives inside the domain of a simple `f`: `⇐` uses only that `f` is simple
 (`f° ≫ f ⊑ 𝟙`), `⇒` that `P` is a coreflexive inside the domain of `f`. -/
-theorem galois_any_pull {f : Rel α β} (hf : f° ≫ f ⊑ 𝟙 β) :
+theorem galois_any_pull {f : Rel α β} (hf : f° ≫ f ≤ 𝟙 β) :
     GaloisConnection (α := Dom f) (β := Rel β β) (fun P => any f P.1)
       (fun Q => ⟨pull f Q,inf_le_left, fun a a' ⟨e, b, hb, _⟩ => by subst e; exact ⟨b, hb, hb⟩⟩) :=
-  fun ⟨P, hP, hd⟩ Q => show any f P ⊑ Q ↔ P ⊑ pull f Q from ⟨fun h => by
+  fun ⟨P, hP, hd⟩ Q => show any f P ≤ Q ↔ P ≤ pull f Q from ⟨fun h => by
     intro a a' ha
     have e : a = a' := hP a a' ha
     subst e
@@ -75,7 +75,7 @@ theorem galois_any_pull {f : Rel α β} (hf : f° ≫ f ⊑ 𝟙 β) :
 
 -- `P ⊑ 𝟙` is needed: for `a ≠ a'` with `a f b`, `a' f b`, `P a a'` puts `b` in the right side only; `Q ⊑ 𝟙` is not.
 /-- Frobenius: `∃_f(P ∩ f*(Q)) = ∃_f(P) ∩ Q` for simple `f` and a coreflexive `P`. -/
-theorem any_inter_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hf : f° ≫ f ⊑ 𝟙 β) (hP : P ⊑ 𝟙 α) :
+theorem any_inter_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hf : f° ≫ f ≤ 𝟙 β) (hP : P ≤ 𝟙 α) :
     any f (P ∩ pull f Q) = any f P ∩ Q :=
   have s : ∀ {a b c}, f a b → f a c → b = c := fun h₁ h₂ => hf _ _ ⟨_, h₁, h₂⟩
   ext fun b b' => ⟨fun ⟨e, a, h₁, a', ⟨hP', _, c, hc, d, hQ, hd⟩, h₂⟩ => by
@@ -94,7 +94,7 @@ theorem any_inter_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hf : f°
   `pull g X = any g° X` by `recip_recip`. -/
 
 -- `P ⊑ 𝟙` is needed: for `P x z` with `x ≠ z`, `f x y`, `f z w`, `g y c`, `g w c`, `y ≠ w`, the left side holds, the right not
-theorem any_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (P : Rel α α) (hP : P ⊑ 𝟙 α) :
+theorem any_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (P : Rel α α) (hP : P ≤ 𝟙 α) :
     any (f ≫ g) P = any g (any f P) := by
   apply Rel.ext; intro a c
   simp only [any, inter_apply, comp_apply, recip_apply, Rel.id]
@@ -105,7 +105,7 @@ theorem any_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (P : Rel α α) (
   · rintro ⟨rfl, y, hya, z, ⟨rfl, u, hu, v, huv, hvz⟩, hzc⟩
     exact ⟨rfl, u, ⟨y, hu, hya⟩, v, huv, y, hvz, hzc⟩
 
-theorem pull_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (Q : Rel γ γ) (hQ : Q ⊑ 𝟙 γ) :
+theorem pull_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (Q : Rel γ γ) (hQ : Q ≤ 𝟙 γ) :
     pull (f ≫ g) Q = pull f (pull g Q) := by
   apply Rel.ext; intro a c
   simp only [pull, inter_apply, comp_apply, recip_apply, Rel.id]

@@ -158,9 +158,9 @@ theorem Tm.keepFst_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (x x' : E
 /-- `filter_mono`'s cons arm `F(R°) S ⊑ S R°` with `R°` any `Q` that `cons` commutes past (`⟨π₁, π₂Q⟩cons ⊑ cons Q`), and
 `p` any relation: the `cons` branch keeps the head `x` and moves `Q` across, the `π₂` branch is natural. -/
 theorem Tm.filterMono_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
-    (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons"))).den ρ ⊑
+    (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons"))).den ρ ≤
       (Tm.comp (Tm.prim (rowOf "cons")) Q).den ρ) :
-    (Tm.comp (Tm.keepFst Q) (Tm.filtStep p)).den ρ ⊑ (Tm.comp (Tm.filtStep p) Q).den ρ := by
+    (Tm.comp (Tm.keepFst Q) (Tm.filtStep p)).den ρ ≤ (Tm.comp (Tm.filtStep p) Q).den ρ := by
   refine fun ⟨x, u⟩ w h => ?_
   obtain ⟨⟨x', u'⟩, hp, hs⟩ := h
   obtain ⟨rfl, hQu⟩ := (Tm.keepFst_iff ρ Q x x' u u').1 hp

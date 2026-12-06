@@ -33,8 +33,8 @@ theorem estP_iff {B : Obj} (Q : Tm B B) (ρ : Val) (xs : List B.El) (c : B.El) :
 theorem greedyDpLower_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El A)) (h : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (H : _root_.Rel (Obj.El A) (Obj.El B)) (E : _root_.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (hE : ∀ xs c, E xs c → c ∈ xs) (hER : ∀ xs c, ER xs c → c ∈ xs)
-    (hH : ((T° ≫ mapDen H) ≫ h) ⊑ H) :
-    ((((lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ⊑ H := by
+    (hH : ((T° ≫ mapDen H) ≫ h) ≤ H) :
+    ((((lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ≤ H := by
   refine fun a y ⟨ms, ⟨l, ⟨S, hS, hEl⟩, hF⟩, hy⟩ => ?_
   have hT : T l a := ((lamDen_iff _ _ _).1 hS).2 l |>.1 (hE _ _ hEl)
   obtain ⟨hlen, hm⟩ := (mapDen_iff _ _ _).1 hF
@@ -51,13 +51,13 @@ theorem greedyDpUpper_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El
     (E : _root_.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (hE : ∀ xs c, E xs c → c ∈ xs ∧ ∀ a ∈ xs, c = a ∨ Q c a)
     (hER : ∀ xs c, ER xs c → c ∈ xs ∧ ∀ a ∈ xs, c = a ∨ R c a)
-    (hfix : H ⊑ ((T° ≫ mapDen H) ≫ h))
+    (hfix : H ≤ ((T° ≫ mapDen H) ≫ h))
     (hs : ∀ ms y y', h ms y → h ms y' → y = y')
     (hp : ∀ ms ls z, mapDen (fun x y => R x y ∨ x = y) ms ls → h ls z → ∃ y, h ms y ∧ (R y z ∨ y = z))
     (htr : ∀ x y z, (R x y ∨ x = y) → (R y z ∨ y = z) → (R x z ∨ x = z))
     (hQ : ∀ l0 l z, (Q l0 l ∨ l0 = l) → (mapDen H ≫ h) l z →
       ∃ ls0 b, mapDen H l0 ls0 ∧ h ls0 b ∧ (R b z ∨ b = z)) :
-    ((((H° ≫ lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ⊑ (fun b' y => R y b' ∨ b' = y) := by
+    ((((H° ≫ lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ≤ (fun b' y => R y b' ∨ b' = y) := by
   refine fun b' y ⟨ms, ⟨l0, ⟨S, ⟨a, hHa, hS⟩, hEl⟩, hF⟩, hy⟩ => ?_
   have hHa : H a b' := hHa
   obtain ⟨ls, ⟨l, hTl, hFH⟩, hh⟩ := hfix a b' hHa
@@ -80,10 +80,10 @@ theorem greedyDpUpper_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El
     is one). -/
 theorem Tm.greedyDpLower_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B} {H : Tm A B} {Q : Tm (.arr A) (.arr A)}
     {R : Tm B B} (ρ : Val)
-    (hH : (Tm.comp (Tm.comp T.conv (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ ⊑ H.den ρ) :
+    (hH : (Tm.comp (Tm.comp T.conv (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ ≤ H.den ρ) :
     (Tm.comp (Tm.comp (Tm.comp (Tm.lam T.conv) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))))
       (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B))
-        (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ⊑ H.den ρ := by
+        (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ≤ H.den ρ := by
   simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den] at hH ⊢
   refine greedyDpLower_core (T.den ρ) (h.den ρ) (H.den ρ) _ _ (fun xs c hc => ((estP_iff Q ρ xs c).1 hc).1)
     (fun xs c hc => ((estP_iff R ρ xs c).1 hc).1) ?_
@@ -98,21 +98,21 @@ theorem Tm.join_id_den {C : Obj} (X : Tm C C) (ρ : Val) :
     monotone on the transitive `R ∪ 𝟙` (freyd's `≤`), and `(Q ∪ 𝟙) F(H) h ⊑ F(H) h (R ∪ 𝟙)` (freyd's `ThinCondition`). -/
 theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B} {H : Tm A B} {Q : Tm (.arr A) (.arr A)}
     {R : Tm B B} (ρ : Val)
-    (hfix : H.den ρ ⊑ (Tm.comp (Tm.comp T.conv (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ)
-    (hs : (Tm.comp h.conv h).den ρ ⊑ (Tm.id (A := B)).den ρ)
-    (hp : (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr B)) (Tm.join R Tm.id)) h).den ρ ⊑
+    (hfix : H.den ρ ≤ (Tm.comp (Tm.comp T.conv (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ)
+    (hs : (Tm.comp h.conv h).den ρ ≤ (Tm.id (A := B)).den ρ)
+    (hp : (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr B)) (Tm.join R Tm.id)) h).den ρ ≤
       (Tm.comp h (Tm.join R Tm.id)).den ρ)
-    (htr : (Tm.comp (Tm.join R Tm.id) (Tm.join R Tm.id)).den ρ ⊑ (Tm.join R Tm.id).den ρ)
-    (hQ : (Tm.comp (Tm.comp (Tm.join Q Tm.id) (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ ⊑
+    (htr : (Tm.comp (Tm.join R Tm.id) (Tm.join R Tm.id)).den ρ ≤ (Tm.join R Tm.id).den ρ)
+    (hQ : (Tm.comp (Tm.comp (Tm.join Q Tm.id) (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ ≤
       (Tm.comp (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H) h) (Tm.join R Tm.id)).den ρ) :
     (Tm.comp (Tm.comp (Tm.comp (Tm.comp H.conv (Tm.lam T.conv))
       (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))))
       (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B))
-        (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ⊑
+        (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ≤
       (Tm.join R.conv Tm.id).den ρ := by
   simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.join_id_den] at hfix hp htr hQ ⊢
   simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id] at hs
-  change _ ⊑ (fun b' y => R.den ρ y b' ∨ b' = y)
+  change _ ≤ (fun b' y => R.den ρ y b' ∨ b' = y)
   refine greedyDpUpper_core (T.den ρ) (h.den ρ) (H.den ρ) (Q.den ρ) (R.den ρ) _ _
     (fun xs c hc => (estP_iff Q ρ xs c).1 hc) (fun xs c hc => (estP_iff R ρ xs c).1 hc) ?_
     (fun ms y y' h1 h2 => hs y y' ⟨ms, h1, h2⟩) (fun ms ls z hm hh => ?_)

@@ -66,7 +66,7 @@ theorem Tm.allDef_ldiv_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (U :
 /-! ## T1′–T4′: the Core adjunction laws on the prelude `pullDef`, `anyDef` -/
 
 /-- A `∀ x y, … → x = y` hypothesis is `⊑ 𝟙`. -/
-theorem le_id_of_corefl {A : Obj} {R : _root_.Rel A.El A.El} (h : ∀ x y, R x y → x = y) : R ⊑ 𝟙 A.El :=
+theorem le_id_of_corefl {A : Obj} {R : _root_.Rel A.El A.El} (h : ∀ x y, R x y → x = y) : R ≤ 𝟙 A.El :=
   fun a b hab => h a b hab
 
 /-- T1′ `f* ⊣ ∀_f`: `pull(f, X) ⊑ P ↔ X ⊑ ∀_f(P)` for coreflexives `X`, `P`. -/
@@ -105,7 +105,7 @@ theorem Tm.anyDef_pullDef (ρ : Val) {A B : Obj} (c : Tm A B) (Q : Tm B B)
     (Tm.anyDef c (Tm.pullDef c Q)).den ρ = (Tm.meet (Tm.ran c) Q).den ρ := by
   have hpull : ∀ x y, (Tm.pullDef c Q).den ρ x y → x = y := fun x y h => by
     rw [Tm.pullDef_den ρ c Q hQ] at h; exact h.1
-  have hs : (c.den ρ)° ≫ c.den ρ ⊑ 𝟙 B.El := fun b b' ⟨a, h1, h2⟩ => hc a b b' h1 h2
+  have hs : (c.den ρ)° ≫ c.den ρ ≤ 𝟙 B.El := fun b b' ⟨a, h1, h2⟩ => hc a b b' h1 h2
   have h := Core.Rel.any_inter_pull (P := 𝟙 A.El) (Q := Q.den ρ) hs (_root_.le_refl _)
   have e : 𝟙 A.El ∩ Core.Rel.pull (c.den ρ) (Q.den ρ) = Core.Rel.pull (c.den ρ) (Q.den ρ) :=
     Core.Rel.ext fun _ _ => ⟨fun h => h.2, fun h => ⟨h.1, h⟩⟩

@@ -127,7 +127,7 @@ theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} (ρ : Val)
     Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B)).comp
         ((Tm.outl.comp Tm.id).pair
           (Tm.outr.comp (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
-            [1])))) ⊑
+            [1])))) ≤
       Tm.den ρ (((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr).comp
         (Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B))) := by
   have hE := Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
@@ -148,11 +148,11 @@ theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} (ρ : Val)
     `edit (𝟙×drop({(∗,1)})) ⊑ Q edit` (`Tm.editDropTgt_den`). -/
 theorem Tm.editTailSnd_den {B X M : Obj} {P : Tm X M} {os : List Obj}
     {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))} (ρ : Val)
-    (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ⊑ Tm.den ρ Q) :
+    (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ≤ Tm.den ρ Q) :
     Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B)).comp
         ((Tm.outl.comp Tm.id).pair
           (Tm.outr.comp (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
-            [1])))) ⊑
+            [1])))) ≤
       Tm.den ρ (Q.comp (Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B))) := by
   refine fun es w h => ?_
   obtain ⟨fs, hd, he⟩ := (Tm.editDropTgt_den (os := os) ρ) es w h
@@ -171,19 +171,19 @@ theorem dropFold_cons {A : Type} (o : A ⊕ (A ⊕ A)) (es : List (A ⊕ (A ⊕ 
     `drop₂`'s arms — `[] Q []`, `Q` kept under `cons`, a copy `Q`-above its delete, an insert `Q`-above its tail. -/
 theorem Tm.dropTgtLe_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     (ρ : Val)
-    (h0 : Tm.den ρ ((P.comp Tm.nil).conv.comp Tm.nil) ⊑ Tm.den ρ Q)
+    (h0 : Tm.den ρ ((P.comp Tm.nil).conv.comp Tm.nil) ≤ Tm.den ρ Q)
     (h1 : Tm.den ρ ((Tm.outl.pair (Tm.outr.comp Q)).comp
         (.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B)))))
-      ⊑ Tm.den ρ ((.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B)))).comp Q))
+      ≤ Tm.den ρ ((.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B)))).comp Q))
     (h2 : Tm.den ρ (((((Tm.outl : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.sum B (.sum B B))).comp Tm.inl.conv).comp (Tm.inl.comp Tm.inr)).pair Tm.outr).comp
         (.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B)))))
-      ⊑ Tm.den ρ (((((Tm.outl : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.sum B (.sum B B))).comp (Tm.inl.conv.comp Tm.inl)).pair Tm.outr).comp
+      ≤ Tm.den ρ (((((Tm.outl : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.sum B (.sum B B))).comp (Tm.inl.conv.comp Tm.inl)).pair Tm.outr).comp
         (.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B))))).comp Q))
     (h3 : Tm.den ρ ((((Tm.outl : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.sum B (.sum B B))).comp ((Tm.inr.conv.comp Tm.inr.conv).comp (Tm.inr.comp Tm.inr))).pair Tm.outr).comp
         (Tm.outr : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B)))))
-      ⊑ Tm.den ρ (((((Tm.outl : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.sum B (.sum B B))).comp ((Tm.inr.conv.comp Tm.inr.conv).comp (Tm.inr.comp Tm.inr))).pair Tm.outr).comp
+      ≤ Tm.den ρ (((((Tm.outl : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.sum B (.sum B B))).comp ((Tm.inr.conv.comp Tm.inr.conv).comp (Tm.inr.comp Tm.inr))).pair Tm.outr).comp
         (.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B))))).comp Q)) :
-    Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ⊑ Tm.den ρ Q := by
+    Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ≤ Tm.den ρ Q := by
   have hD := Tm.foldrRan_fun ρ _ (Tm.dropStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.dropStepT_iff ρ)
   refine fun es fs h => ?_
@@ -288,7 +288,7 @@ abbrev Tm.editF {X M : Obj} (P : Tm X M) (B : Obj) :=
 /-- One step of `Q` along `edit`'s target: from `edit es = (x, c::y)` to some `fs` with `Q es fs`, `edit fs = (x, y)`. -/
 theorem Tm.editTgtStep {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     (ρ : Val) {m : X.El} {u : M.El} (hu : P.den ρ m u)
-    (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ⊑ Tm.den ρ Q)
+    (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ≤ Tm.den ρ Q)
     (es : List (Obj.El (.sum B (.sum B B)))) (x y : List B.El) (c : B.El)
     (h : es.foldr editStep ([], []) = (x, c :: y)) :
     ∃ fs, Tm.den ρ Q es fs ∧ fs.foldr editStep ([], []) = (x, y) := by
@@ -301,7 +301,7 @@ theorem Tm.editTgtStep {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B 
 /-- The source twin of `Tm.editTgtStep`: from `edit es = (c::x, y)` to some `fs` with `edit fs = (x, y)`. -/
 theorem Tm.editSrcStep {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     (ρ : Val) {m : X.El} {u : M.El} (hu : P.den ρ m u)
-    (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ⊑ Tm.den ρ Q)
+    (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ≤ Tm.den ρ Q)
     (es : List (Obj.El (.sum B (.sum B B)))) (x y : List B.El) (c : B.El)
     (h : es.foldr editStep ([], []) = (c :: x, y)) :
     ∃ fs, Tm.den ρ Q es fs ∧ fs.foldr editStep ([], []) = (x, y) := by
@@ -315,10 +315,10 @@ theorem Tm.editSrcStep {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B 
     `editTailSnd` iterated; `𝟙 ⊑ Q` and `Q Q ⊑ Q` are `R°`'s reflexivity and transitivity. -/
 theorem Tm.editSuffixRight_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     (ρ : Val)
-    (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ⊑ Tm.den ρ Q)
-    (h1 : Tm.den ρ Tm.id ⊑ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ⊑ Tm.den ρ Q) :
+    (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ≤ Tm.den ρ Q)
+    (h1 : Tm.den ρ Tm.id ≤ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ≤ Tm.den ρ Q) :
     Tm.den ρ ((Tm.editF P B).comp
-        ((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))))) ⊑
+        ((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))))) ≤
       Tm.den ρ (Q.comp (Tm.editF P B)) := by
   have hE := Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.editStepT_iff ρ)
@@ -339,10 +339,10 @@ theorem Tm.editSuffixRight_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B 
 /-- **edit-suffix, source side**: `edit (suffix×𝟙) ⊑ Q edit`, the mirror of `Tm.editSuffixRight_den` along `dropSrc`. -/
 theorem Tm.editSuffixLeft_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     (ρ : Val)
-    (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ⊑ Tm.den ρ Q)
-    (h1 : Tm.den ρ Tm.id ⊑ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ⊑ Tm.den ρ Q) :
+    (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ≤ Tm.den ρ Q)
+    (h1 : Tm.den ρ Tm.id ≤ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ≤ Tm.den ρ Q) :
     Tm.den ρ ((Tm.editF P B).comp
-        ((Tm.outl.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))).pair (Tm.outr.comp Tm.id))) ⊑
+        ((Tm.outl.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))).pair (Tm.outr.comp Tm.id))) ≤
       Tm.den ρ (Q.comp (Tm.editF P B)) := by
   have hE := Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.editStepT_iff ρ)
@@ -363,12 +363,12 @@ theorem Tm.editSuffixLeft_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (
 /-- **edit-Vrecip**: `edit (suffix×suffix) ⊑ Q edit` (freyd `V°`), the source side and then the target side. -/
 theorem Tm.editVrecip_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     (ρ : Val)
-    (hS : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ⊑ Tm.den ρ Q)
-    (hT : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ⊑ Tm.den ρ Q)
-    (h1 : Tm.den ρ Tm.id ⊑ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ⊑ Tm.den ρ Q) :
+    (hS : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ≤ Tm.den ρ Q)
+    (hT : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ≤ Tm.den ρ Q)
+    (h1 : Tm.den ρ Tm.id ≤ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ≤ Tm.den ρ Q) :
     Tm.den ρ ((Tm.editF P B).comp
         ((Tm.outl.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))).pair
-          (Tm.outr.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))))) ⊑
+          (Tm.outr.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))))) ≤
       Tm.den ρ (Q.comp (Tm.editF P B)) := by
   have hE := Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.editStepT_iff ρ)
@@ -393,12 +393,12 @@ theorem Tm.editVrecip_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum
     the converse of `Tm.editVrecip_den`. -/
 theorem Tm.editV_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     {V : Tm (.prod (.arr B) (.arr B)) (.prod (.arr B) (.arr B))} (ρ : Val)
-    (hV : Tm.den ρ V.conv ⊑ Tm.den ρ ((Tm.outl.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))).pair
+    (hV : Tm.den ρ V.conv ≤ Tm.den ρ ((Tm.outl.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))).pair
           (Tm.outr.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B)))))
-    (hS : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ⊑ Tm.den ρ Q)
-    (hT : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ⊑ Tm.den ρ Q)
-    (h1 : Tm.den ρ Tm.id ⊑ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ⊑ Tm.den ρ Q) :
-    Tm.den ρ (V.comp (Tm.id.comp (Tm.editF P B)).conv) ⊑ Tm.den ρ ((Tm.id.comp (Tm.editF P B)).conv.comp Q.conv) := by
+    (hS : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ≤ Tm.den ρ Q)
+    (hT : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ≤ Tm.den ρ Q)
+    (h1 : Tm.den ρ Tm.id ≤ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ≤ Tm.den ρ Q) :
+    Tm.den ρ (V.comp (Tm.id.comp (Tm.editF P B)).conv) ≤ Tm.den ρ ((Tm.id.comp (Tm.editF P B)).conv.comp Q.conv) := by
   refine fun p es h => ?_
   obtain ⟨q, hv, b, hb, he⟩ := h
   obtain rfl : es = b := hb
@@ -411,13 +411,13 @@ theorem Tm.editV_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B)
 theorem Tm.editThinCondition_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     {U : Tm (.sum B (.sum B B)) (.sum B (.sum B B))} {V : Tm (.prod (.arr B) (.arr B)) (.prod (.arr B) (.arr B))}
     (ρ : Val)
-    (hV : Tm.den ρ V.conv ⊑ Tm.den ρ ((Tm.outl.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))).pair
+    (hV : Tm.den ρ V.conv ≤ Tm.den ρ ((Tm.outl.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B))).pair
           (Tm.outr.comp (Tm.prim (rowOf "suffix") : Tm (.arr B) (.arr B)))))
-    (hS : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ⊑ Tm.den ρ Q)
-    (hT : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ⊑ Tm.den ρ Q)
-    (h1 : Tm.den ρ Tm.id ⊑ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ⊑ Tm.den ρ Q)
+    (hS : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ≤ Tm.den ρ Q)
+    (hT : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ≤ Tm.den ρ Q)
+    (h1 : Tm.den ρ Tm.id ≤ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ≤ Tm.den ρ Q)
     (hC : Tm.den ρ (((Tm.outl.comp U).pair (Tm.outr.comp Q.conv)).comp
-          (Tm.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B))))) ⊑
+          (Tm.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B))))) ≤
         Tm.den ρ ((Tm.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B)))).comp
           Q.conv)) :
     Tm.den ρ ((((Tm.inl.conv.comp (Tm.id.comp Tm.inl)).join
@@ -425,7 +425,7 @@ theorem Tm.editThinCondition_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum 
         ((Tm.inl.conv.comp (Tm.id.comp Tm.inl)).join
           (Tm.inr.conv.comp ((Tm.outl.pair (Tm.outr.comp (Tm.id.comp (Tm.editF P B)).conv)).comp Tm.inr)))).comp
         ((Tm.inl.conv.comp (Tm.nil : Tm .one (.arr (.sum B (.sum B B))))).join (Tm.inr.conv.comp
-          (Tm.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B))))))) ⊑
+          (Tm.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B))))))) ≤
       Tm.den ρ ((((Tm.inl.conv.comp (Tm.id.comp Tm.inl)).join
           (Tm.inr.conv.comp ((Tm.outl.pair (Tm.outr.comp (Tm.id.comp (Tm.editF P B)).conv)).comp Tm.inr))).comp
         ((Tm.inl.conv.comp (Tm.nil : Tm .one (.arr (.sum B (.sum B B))))).join (Tm.inr.conv.comp

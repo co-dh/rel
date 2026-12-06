@@ -145,7 +145,7 @@ theorem Tm.gmapConv_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ :
 
 /-- **`G(R ∩ S) ⊑ G(R) ∩ G(S)`**, the lax half of `G` on meets: `MonoRelator.map_mono` at `R ∩ S ⊑ R` and `⊑ S`. -/
 theorem Tm.gmapMeet_den {b : Bool} (F : PF Obj b) {A B : Obj} (R S : Tm A B) (ρ : Val) :
-    (PF.map PF.tmAlg F fun _ => Tm.meet R S).den ρ ⊑
+    (PF.map PF.tmAlg F fun _ => Tm.meet R S).den ρ ≤
       (Tm.meet (PF.map PF.tmAlg F fun _ => R) (PF.map PF.tmAlg F fun _ => S)).den ρ := by
   refine fun u v h => ?_
   obtain ⟨x, rfl⟩ := F.toEl_surj u
@@ -156,8 +156,8 @@ theorem Tm.gmapMeet_den {b : Bool} (F : PF Obj b) {A B : Obj} (R S : Tm A B) (ρ
 
 /-- **`G(R) 𝟙 ⊑ 𝟙 G(R)`**: `𝟙` lax natural from `G` to itself, both sides `G(R)` (`comp_id`, `id_comp`). -/
 theorem Tm.gmapIdLax_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val) :
-    (Tm.comp (PF.map PF.tmAlg F fun _ => R) Tm.id).den ρ ⊑ (Tm.comp Tm.id (PF.map PF.tmAlg F fun _ => R)).den ρ := by
-  show Core.Rel.comp _ (Core.Rel.id _) ⊑ Core.Rel.comp (Core.Rel.id _) _
+    (Tm.comp (PF.map PF.tmAlg F fun _ => R) Tm.id).den ρ ≤ (Tm.comp Tm.id (PF.map PF.tmAlg F fun _ => R)).den ρ := by
+  show Core.Rel.comp _ (Core.Rel.id _) ≤ Core.Rel.comp (Core.Rel.id _) _
   rw [Core.Rel.comp_id, Core.Rel.id_comp]
 
 end Rel.Lang

@@ -120,7 +120,7 @@ theorem recip_comp (R : Rel α β) (S : Rel β γ) : (R ≫ S)° = S° ≫ R° :
 theorem recip_union (R S : Rel α β) : (R ∪ S)° = R° ∪ S° := ext fun _ _ => Iff.rfl
 
 /-- The modular law: `R S ∩ T ⊑ (R ∩ T S°) S`. -/
-theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ∩ T ⊑ (R ∩ (T ≫ S°)) ≫ S :=
+theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ∩ T ≤ (R ∩ (T ≫ S°)) ≫ S :=
   fun _ c ⟨⟨b, hR, hS⟩, hT⟩ => ⟨b, ⟨hR, c, hT, hS⟩, hS⟩
 
 end Rel

@@ -407,8 +407,8 @@ abbrev Tm.nonEmptyMap {A B C : Obj} (S : Tm B C) : Tm (.sum A (.prod A B)) (.sum
     the program elaborates a one-argument fold on the `nonEmpty` view: `Tm.nonEmptyLax_den` at `[inl h, inr h] = h`. -/
 theorem Tm.nonEmptyLaxFold_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
     {h : Tm (.sum A (.prod A B)) B} {k : Tm (.sum A (.prod A B')) B'} {T : Tm B' B} (ρ : Val)
-    (hh : (Tm.comp (Tm.nonEmptyMap (A := A) T) h).den ρ ⊑ (Tm.comp k T).den ρ) :
-    (Tm.fold1Call n nv os (.comp .inl h) (.comp .inr h)).den ρ ⊑
+    (hh : (Tm.comp (Tm.nonEmptyMap (A := A) T) h).den ρ ≤ (Tm.comp k T).den ρ) :
+    (Tm.fold1Call n nv os (.comp .inl h) (.comp .inr h)).den ρ ≤
       (Tm.comp (Tm.fold1Call n' nv' os' (.comp .inl k) (.comp .inr k)) T).den ρ := by
   have eta : ∀ {C : Obj} (g : Tm (.sum A (.prod A C)) C),
       (Tm.join (.comp (.conv .inl) (.comp .inl g)) (.comp (.conv .inr) (.comp .inr g))).den ρ = g.den ρ := by
@@ -417,7 +417,7 @@ theorem Tm.nonEmptyLaxFold_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Optio
     rcases x with a | p <;>
       simp [Tm.den, Core.Rel.union, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
   refine Tm.nonEmptyLax_den ρ ?_
-  change Tm.den ρ _ ≫ Tm.den ρ _ ⊑ Tm.den ρ _ ≫ Tm.den ρ _
+  change Tm.den ρ _ ≫ Tm.den ρ _ ≤ Tm.den ρ _ ≫ Tm.den ρ _
   rw [eta h, eta k]
   exact hh
 

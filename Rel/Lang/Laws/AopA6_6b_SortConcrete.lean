@@ -20,7 +20,7 @@ abbrev Tm.snocRow (B : Obj) : Tm (.prod (.arr B) B) (.arr B) := .prim (rowOf "sn
 /-- p.153 `select_proviso`: `(P×𝟙) select° ⊑ K snoc P` from `select° ⊑ K snoc P`, `K (P×𝟙) = (P×𝟙) K` (Ex 6.22) and the
     snoc branch of `P`. -/
 theorem selectProviso_core {X Y : Type} {A K : _root_.Rel X X} {sn : _root_.Rel X Y} {P : _root_.Rel Y Y} {S' : _root_.Rel X Y}
-    (hK : K ≫ A = A ≫ K) (hs : sn ≫ P = (A ≫ sn) ≫ P) (hsel : S' ⊑ (K ≫ sn) ≫ P) : A ≫ S' ⊑ (K ≫ sn) ≫ P := by
+    (hK : K ≫ A = A ≫ K) (hs : sn ≫ P = (A ≫ sn) ≫ P) (hsel : S' ≤ (K ≫ sn) ≫ P) : A ≫ S' ≤ (K ≫ sn) ≫ P := by
   have heq : A ≫ ((K ≫ sn) ≫ P) = (K ≫ sn) ≫ P :=
     calc A ≫ ((K ≫ sn) ≫ P) = A ≫ (K ≫ (sn ≫ P)) := by rw [Core.Rel.comp_assoc K sn P]
       _ = (A ≫ K) ≫ (sn ≫ P) := (Core.Rel.comp_assoc A K _).symm
@@ -28,7 +28,7 @@ theorem selectProviso_core {X Y : Type} {A K : _root_.Rel X X} {sn : _root_.Rel 
       _ = K ≫ (A ≫ (sn ≫ P)) := Core.Rel.comp_assoc K A _
       _ = K ≫ (sn ≫ P) := by rw [← Core.Rel.comp_assoc A sn P, ← hs]
       _ = (K ≫ sn) ≫ P := (Core.Rel.comp_assoc K sn P).symm
-  have h1 : A ≫ S' ⊑ A ≫ ((K ≫ sn) ≫ P) := fun a c ⟨b, hr, hs⟩ => ⟨b, hr, hsel b c hs⟩
+  have h1 : A ≫ S' ≤ A ≫ ((K ≫ sn) ≫ P) := fun a c ⟨b, hr, hs⟩ => ⟨b, hr, hsel b c hs⟩
   rwa [heq] at h1
 
 theorem Tm.selectProviso_den {B : Obj} {P : Tm (.arr B) (.arr B)} {K : Tm (.prod (.arr B) B) (.prod (.arr B) B)}
@@ -37,24 +37,24 @@ theorem Tm.selectProviso_den {B : Obj} {P : Tm (.arr B) (.arr B)} {K : Tm (.prod
       = (Tm.comp (Tm.pair (.comp .outl P) (.comp .outr .id)) K).den ρ)
     (hs : (Tm.comp (Tm.snocRow B) P).den ρ
       = (Tm.comp (Tm.comp (Tm.pair (.comp .outl P) (.comp .outr .id)) (Tm.snocRow B)) P).den ρ)
-    (hsel : S.conv.den ρ ⊑ (Tm.comp (Tm.comp K (Tm.snocRow B)) P).den ρ) :
+    (hsel : S.conv.den ρ ≤ (Tm.comp (Tm.comp K (Tm.snocRow B)) P).den ρ) :
     (Tm.comp (Tm.pair (.comp .outl P) (.comp .outr .id)) S.conv).den ρ
-      ⊑ (Tm.comp (Tm.comp K (Tm.snocRow B)) P).den ρ :=
+      ≤ (Tm.comp (Tm.comp K (Tm.snocRow B)) P).den ρ :=
   selectProviso_core hK hs hsel
 
 /-- p.152 `selection_sort` at the list fold: `⦇[e, select°]⦈° ⊑ P O` for `O = ⦇[e, K snoc]⦈` a coreflexive, `P° = P`
     and `e ⊑ e P` (freyd gets it from `perm` reflexive): (6.4) fusion under the proviso, then the converse. -/
 theorem Tm.selectionSort_den {B : Obj} {P O : Tm (.arr B) (.arr B)} {K : Tm (.prod (.arr B) B) (.prod (.arr B) B)}
     {S : Tm (.arr B) (.prod (.arr B) B)} {e : Tm .one (.arr B)} (ρ : Val)
-    (hP : P.conv.den ρ = P.den ρ) (hOid : O.den ρ ⊑ (Tm.id (A := .arr B)).den ρ)
+    (hP : P.conv.den ρ = P.den ρ) (hOid : O.den ρ ≤ (Tm.id (A := .arr B)).den ρ)
     (hO : O.den ρ = (Tm.fold (Tm.ran e) (Tm.comp K (Tm.snocRow B))).den ρ)
     (hK : (Tm.comp K (Tm.pair (.comp .outl P) (.comp .outr .id))).den ρ
       = (Tm.comp (Tm.pair (.comp .outl P) (.comp .outr .id)) K).den ρ)
     (hs : (Tm.comp (Tm.snocRow B) P).den ρ
       = (Tm.comp (Tm.comp (Tm.pair (.comp .outl P) (.comp .outr .id)) (Tm.snocRow B)) P).den ρ)
-    (he : e.den ρ ⊑ (Tm.comp e P).den ρ)
-    (hsel : S.conv.den ρ ⊑ (Tm.comp (Tm.comp K (Tm.snocRow B)) P).den ρ) :
-    (Tm.comp Tm.id (Tm.fold (Tm.ran e) S.conv)).conv.den ρ ⊑ (Tm.comp P O).den ρ := by
+    (he : e.den ρ ≤ (Tm.comp e P).den ρ)
+    (hsel : S.conv.den ρ ≤ (Tm.comp (Tm.comp K (Tm.snocRow B)) P).den ρ) :
+    (Tm.comp Tm.id (Tm.fold (Tm.ran e) S.conv)).conv.den ρ ≤ (Tm.comp P O).den ρ := by
   have hf := Tm.relCata_le_comp_den (e := e) (f := Tm.comp K (Tm.snocRow B)) (e' := e) (g := S.conv) (S := P) ρ he
     (Tm.selectProviso_den ρ hK hs hsel)
   refine fun w xs h => ?_

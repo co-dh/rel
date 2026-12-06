@@ -17,10 +17,10 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
     reflexive on `e`'s values) and `⟨π₁,π₂R⟩P ⊑ P R` (`plus` monotone). The `⊤e` arm discards its argument, so it is the
     seed arm again (`Tm.topSeed_den`). -/
 theorem Tm.mssMono_den {D B : Obj} {e : Tm .one B} {P : Tm (.prod D B) B} {R : Tm B B} (ρ : Val)
-    (he : e.den ρ ⊑ (Tm.comp e R).den ρ)
-    (hP : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) P).den ρ ⊑ (Tm.comp P R).den ρ) :
+    (he : e.den ρ ≤ (Tm.comp e R).den ρ)
+    (hP : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) P).den ρ ≤ (Tm.comp P R).den ρ) :
     (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R))
-        (Tm.join (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) e) P)))).den ρ ⊑
+        (Tm.join (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) e) P)))).den ρ ≤
       (Tm.comp (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv
         (Tm.join (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) e) P))) R).den ρ := by
   refine Tm.tex_fusion_condition_den ρ he ?_
@@ -42,7 +42,7 @@ theorem Tm.mssMono_den {D B : Obj} {e : Tm .one B} {P : Tm (.prod D B) B} {R : T
 /-- `mss_step` at any seed `e` (simple), step `S`, order `R`: `Λ([e,S]) est(R) = [e, Λ(S) est(R)]`. The `inl` arm is
     `estMap` (the extreme of the singleton `Λ(e)`), the `inr` arm is `Λ(S)` itself. -/
 theorem Tm.mssStep_den {D B : Obj} {e : Tm .one B} {S : Tm (.prod D B) B} {R : Tm B B} (ρ : Val)
-    (hs : (Tm.comp e.conv e).den ρ ⊑ (Tm.id (A := B)).den ρ) :
+    (hs : (Tm.comp e.conv e).den ρ ≤ (Tm.id (A := B)).den ρ) :
     (Tm.comp (Tm.lam (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv S)))
       (.est (.dom (.meet .outr (.comp .outl R))))).den ρ =
     (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv (Tm.comp (Tm.lam S)

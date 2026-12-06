@@ -180,7 +180,7 @@ theorem Tm.singletonMapCompEst_den {A : Obj} {Q : Tm A A} (ρ : Val) :
     a set through `elems`; on the left `E(f) ≫ elems` is `Λ(∋ f)`'s ascending list. -/
 theorem Tm.powerRelMapCompEst_den {A B : Obj} {f : Tm A B} {Q : Tm B B} (ρ : Val)
     (h1 : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ)
-    (h2 : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := B)).den ρ)
+    (h2 : (Tm.comp f.conv f).den ρ ≤ (Tm.id (A := B)).den ρ)
     (h3 : (Tm.dom (Tm.comp (Tm.setMem A) f).setLam).den ρ = (Tm.id (A := .set A)).den ρ) :
     (Tm.comp (Tm.lam (Tm.comp (Tm.setMem A) f)) (Tm.est (pairTest Q))).den ρ =
       (Tm.comp (Tm.comp (Tm.prim elemsRow) (Tm.est (pairTest (Tm.comp (Tm.comp f (Tm.join Q Tm.id)) f.conv)))) f).den
