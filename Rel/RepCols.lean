@@ -808,7 +808,7 @@ theorem kscan_first_chain {s t : QAtomicType} {n : USize} {a : Enc} {post : List
   simp only [List.map_nil, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hr
   have hq := hpr i (by omega)
   have e : (raw s n a)[i]?.getD 0 = ca[i]?.getD 0 :=
-    Except.ok.inj (by have := hra i hi; simpa only [chain, List.foldlM_nil] using this)
+    Except.ok.inj (by have := hra i hi; simpa only [chain, List.foldlM_nil, pure, Except.pure] using this)
   refine ⟨out[i]?.getD 0, ?_, ?_⟩
   · rw [e, hr]; simpa [Array.getElem?_eq_getElem (show i < out₀.size by omega)] using hq
   · simp [Array.getElem?_eq_getElem (show i < out.size by omega)]
