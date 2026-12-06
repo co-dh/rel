@@ -85,7 +85,7 @@ theorem estUnionSum_den {A : Obj} {T : Tab .one (.atom .i64)} {n : USize} (U : V
   obtain ⟨z, hz0'⟩ := Tab.entire_of_one T hn ()
   have hz : ∀ u, (∃ a, (Tm.ran (Tm.val T)).den ρ a u) ↔ u = z := fun u =>
     (Tm.ran_seed_iff ρ (Tm.val T) u).trans
-      ⟨fun ⟨t, ht⟩ => Tab.simple_of_one T hn t u z ht hz0', fun h => h ▸ ⟨(), hz0'⟩⟩
+      ⟨fun ⟨t, ht⟩ => Tab.simple_of_one T hn ht hz0', fun h => h ▸ ⟨(), hz0'⟩⟩
   have hSum := Tm.sumTm_den ρ T (Tm.uni U) hU
   -- every value of a prefix sum lies in `U`
   have hmem : ∀ pre b, (Tm.sumTm T (Tm.uni U)).den ρ pre b → (Tm.uni U).den ρ b b := by

@@ -50,7 +50,7 @@ theorem Tm.map_comp_div_den {A B C D : Obj} {f : Tm D A} {R : Tm A C} {S : Tm B 
   obtain ⟨a, hfa⟩ := ef d
   refine ⟨a, hfa, (rdivDen_one_iff _ _ a b).2 fun c hc => ?_⟩
   obtain ⟨a', hfa', hr⟩ := (rdivDen_one_iff _ _ d b).1 h c hc
-  exact (sf d a' a hfa' hfa) ▸ hr
+  exact (sf hfa' hfa) ▸ hr
 
 theorem Tm.div_comp_recip_map_den {A B C D : Obj} {f : Tm D B} {R : Tm A C} {S : Tm B C} (ρ : Val)
     (hf : (Tm.dom f).den ρ = (Tm.id (A := D)).den ρ) (hs : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := B)).den ρ) :
@@ -62,6 +62,6 @@ theorem Tm.div_comp_recip_map_den {A B C D : Obj} {f : Tm D B} {R : Tm A C} {S :
   · obtain ⟨b, hfb⟩ := ef d
     exact ⟨b, (rdivDen_one_iff _ _ a b).2 fun c hc => (rdivDen_one_iff _ _ a d).1 h c ⟨b, hfb, hc⟩, hfb⟩
   · exact (rdivDen_one_iff _ _ a d).2 fun c ⟨b', hfb', hs'⟩ =>
-      (rdivDen_one_iff _ _ a b).1 hdiv c ((sf d b' b hfb' hfb) ▸ hs')
+      (rdivDen_one_iff _ _ a b).1 hdiv c ((sf hfb' hfb) ▸ hs')
 
 end Rel.Lang

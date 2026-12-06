@@ -12,11 +12,11 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- `f° f ⊑ 𝟙` read as: at most one image. -/
-theorem fun_of_simple {α β : Type} {T : _root_.Rel α β} (h : T° ≫ T ⊑ 𝟙 β) : ∀ a b b', T a b → T a b' → b = b' :=
-  fun a b b' h₁ h₂ => Core.Rel.le_iff.1 h b b' ⟨a, h₁, h₂⟩
+theorem fun_of_simple {α β : Type} {T : _root_.Rel α β} (h : T° ≫ T ⊑ 𝟙 β) : Relator.RightUnique T :=
+  fun ⦃a b b'⦄ h₁ h₂ => Core.Rel.le_iff.1 h b b' ⟨a, h₁, h₂⟩
 
 /-- `dom(R) = 𝟙` read as: an image at every point (`Tm.entire_of_dom` without the term). -/
-theorem entire_of_dom_eq {α β : Type} {R : _root_.Rel α β} (h : 𝟙 α ∩ R ≫ R° = 𝟙 α) : ∀ a, ∃ b, R a b := fun a =>
+theorem entire_of_dom_eq {α β : Type} {R : _root_.Rel α β} (h : 𝟙 α ∩ R ≫ R° = 𝟙 α) : Relator.LeftTotal R := fun a =>
   let ⟨b, hab, _⟩ := (h.symm ▸ (rfl : (𝟙 α) a a) : (𝟙 α ∩ R ≫ R°) a a).2
   ⟨b, hab⟩
 
@@ -59,8 +59,8 @@ theorem Tm.simple_comp_den {A B C : Obj} {f : Tm A B} {g : Tm B C} (ρ : Val)
   have sg := fun_of_simple hg
   simp only [Tm.den] at hf hg ⊢
   refine simple_of_fun fun a c c' ⟨b, hb, hc⟩ ⟨b', hb', hc'⟩ => ?_
-  obtain rfl := sf a b b' hb hb'
-  exact sg b c c' hc hc'
+  obtain rfl := sf hb hb'
+  exact sg hc hc'
 
 theorem Tm.map_entire_le_den {A B : Obj} {f : Tm A B} (ρ : Val) (h : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ) :
     (Tm.id (A := A)).den ρ ⊑ (Tm.comp f f.conv).den ρ :=
@@ -71,6 +71,6 @@ theorem Tm.eq_of_le_entire_simple_den {A B : Obj} {X Y : Tm A B} (ρ : Val)
     (h : X.den ρ ⊑ Y.den ρ) : X.den ρ = Y.den ρ :=
   Core.Rel.ext fun a b => ⟨Core.Rel.le_iff.1 h a b, fun hy =>
     let ⟨c, hc⟩ := Tm.entire_of_dom hX a
-    (fun_of_simple hY a c b (Core.Rel.le_iff.1 h a c hc) hy) ▸ hc⟩
+    (fun_of_simple hY (Core.Rel.le_iff.1 h a c hc) hy) ▸ hc⟩
 
 end Rel.Lang

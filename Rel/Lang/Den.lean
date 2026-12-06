@@ -1099,7 +1099,7 @@ theorem Tm.dom_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.dom R).den ρ = �
 
 /-- A term whose domain is the identity has an image at every point. -/
 theorem Tm.entire_of_dom {A B : Obj} {ρ : Val} {R : Tm A B}
-    (h : (Tm.dom R).den ρ = (Tm.id (A := A)).den ρ) : ∀ a, ∃ b, R.den ρ a b := by
+    (h : (Tm.dom R).den ρ = (Tm.id (A := A)).den ρ) : Relator.LeftTotal (R.den ρ) := by
   rw [Tm.dom_den] at h
   intro a
   have ha : (𝟙 A.El ∩ R.den ρ ≫ (R.den ρ)°) a a := h.symm ▸ rfl

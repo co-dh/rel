@@ -63,7 +63,7 @@ theorem Tm.cons_mono_r_den {L G V : Obj} {K : Tm (.prod V L) L} {l : Tm L G} {O 
   obtain ⟨v, hlw⟩ := el w
   obtain ⟨c, hKc, hlc⟩ := Core.Rel.le_iff.1 ha (s, x) m' ⟨m, ⟨x, rfl, hm⟩, hu1⟩
   obtain ⟨g, ⟨y', rfl, hyg⟩, hug⟩ := Core.Rel.le_iff.1 hb' (s, y) v ⟨w, hK, hlw⟩
-  obtain rfl := sl _ g n0 hyg hy
+  obtain rfl := sl hyg hy
   have hO' := Core.Rel.le_iff.1 hb m' v ⟨g, ⟨m, hu1, hO⟩, hug⟩
   exact ⟨c, hKc, v, ⟨m', hlc, hO'⟩, hlw⟩
 

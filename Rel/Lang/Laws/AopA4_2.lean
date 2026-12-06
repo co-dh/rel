@@ -42,6 +42,6 @@ theorem Tm.simple_dist_inter_recip_den {A B C : Obj} {g : Tm C B} {X Y : Tm A B}
   have sg := fun_of_simple hg
   simp only [Tm.den]
   exact Core.Rel.ext fun a c => ⟨fun ⟨b, ⟨hx, hy⟩, hc⟩ => ⟨⟨b, hx, hc⟩, ⟨b, hy, hc⟩⟩,
-    fun ⟨⟨b, hx, hc⟩, ⟨b', hy, hc'⟩⟩ => ⟨b, ⟨hx, sg c b' b hc' hc ▸ hy⟩, hc⟩⟩
+    fun ⟨⟨b, hx, hc⟩, ⟨b', hy, hc'⟩⟩ => ⟨b, ⟨hx, sg hc' hc ▸ hy⟩, hc⟩⟩
 
 end Rel.Lang

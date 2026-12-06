@@ -61,7 +61,7 @@ theorem Tm.map_comp_pair_den {A B C D : Obj} {f : Tm A B} {R : Tm B C} {S : Tm B
   have sf := fun_of_simple hf
   simp only [Tm.den] at hf ⊢
   exact Core.Rel.ext fun a q => ⟨fun ⟨c, hx, hr, hs⟩ => ⟨⟨c, hx, hr⟩, ⟨c, hx, hs⟩⟩,
-    fun ⟨⟨c, hx, hr⟩, ⟨c', hx', hs⟩⟩ => ⟨c, hx, hr, sf a c' c hx' hx ▸ hs⟩⟩
+    fun ⟨⟨c, hx, hr⟩, ⟨c', hx', hs⟩⟩ => ⟨c, hx, hr, sf hx' hx ▸ hs⟩⟩
 
 theorem Tm.prodMap_outl_le_den {A B C D : Obj} {R : Tm A C} {S : Tm B D} (ρ : Val) :
     (Tm.comp (Tm.pair (Tm.comp Tm.outl R) (Tm.comp Tm.outr S)) Tm.outl).den ρ ⊑ (Tm.comp Tm.outl R).den ρ := by

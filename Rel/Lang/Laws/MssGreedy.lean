@@ -124,7 +124,7 @@ theorem Tm.greedyMss_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.w
   obtain ⟨z, hz0'⟩ := Tab.entire_of_one T hn ()
   have hz : ∀ u, (∃ a, (Tm.ran (Tm.val T)).den ρ a u) ↔ u = z := fun u =>
     (Tm.ran_seed_iff ρ (Tm.val T) u).trans
-      ⟨fun ⟨t, ht⟩ => Tab.simple_of_one T hn t u z ht hz0', fun h => h ▸ ⟨(), hz0'⟩⟩
+      ⟨fun ⟨t, ht⟩ => Tab.simple_of_one T hn ht hz0', fun h => h ▸ ⟨(), hz0'⟩⟩
   have hzU : (Tm.uni U).den ρ z z := by
     have hv : (Tm.val T).den ρ () z := hz0'
     obtain ⟨i, -, rfl⟩ := (Tm.relV_den ρ _ _ _ _).1 hv
