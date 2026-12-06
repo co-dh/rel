@@ -286,10 +286,10 @@ theorem Tab.cataFnRounds_levels {F : PF Obj true} {n m : USize} {B : Obj} {lo up
     constructor
     · intro hH
       refine ⟨_, (PF.mapDen_join F _ _ _ _ _).2 ⟨_, Vals.rowsAt_length _ _ _, rfl,
-        All2.of_get (by rw [hts, Vals.rowsAt_length]) fun k hk _ => ?_⟩, hH⟩
+        List.forall₂_of_length_eq_of_get (by rw [hts, Vals.rowsAt_length]) fun k hk _ => ?_⟩, hH⟩
       obtain ⟨hv, hx⟩ := hkid k hk
       refine (hx _).2 ?_
-      simp only [Vals.rowsAt, List.getElem_map, List.getElem_range, dif_pos hv]
+      simp only [List.get_eq_getElem, Vals.rowsAt, List.getElem_map, List.getElem_range, dif_pos hv]
     · rintro ⟨y, hm, hH⟩
       obtain ⟨ds, hd, rfl, hall⟩ := (PF.mapDen_join F _ _ _ _ _).1 hm
       have e : ds = Vals.rowsAt V.val (L.so (a.toNat + j.1)) (F.Sh.2 (PF.row S i)) := by
@@ -297,7 +297,7 @@ theorem Tab.cataFnRounds_levels {F : PF Obj true} {n m : USize} {B : Obj} {lo up
         intro k h1 _
         have hk : k < ts.length := by omega
         obtain ⟨hv, hx⟩ := hkid k hk
-        have := (hx _).1 (hall.get k hk h1)
+        have := (hx _).1 (by simpa only [List.get_eq_getElem] using hall.get hk h1)
         simp only [Vals.rowsAt, List.getElem_map, List.getElem_range, dif_pos hv]
         exact this.symm
       subst e

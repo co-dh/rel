@@ -14,6 +14,7 @@ public import Rel.Core.Fix
 public import Rel.Core.Div
 public import Rel.Kernel.Cast
 public import Rel.Lang.Alpha
+public import Mathlib.Data.List.Forall2
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -1675,17 +1676,9 @@ theorem Tm.den_linIn {k : Nat} {A' B' : Obj} {t : Tm A' B'} (h : t.linIn k = tru
     exact le_iff.2 fun b a hab => le_iff.1 (ih h) a b hab
   | _ => intro h; exact free _ (by simpa [Tm.linIn] using h)
 
-
-
-
-/-- Two lists related elementwise (Mathlib's `List.Forall₂`, which this repository does not import). -/
-inductive All2 {α β : Type} (R : α → β → Prop) : List α → List β → Prop
-  | nil : All2 R [] []
-  | cons {a b l l'} : R a b → All2 R l l' → All2 R (a :: l) (b :: l')
-
-/-- `F(T)` relates two lists exactly when they are `All2 T`. -/
+/-- `F(T)` relates two lists exactly when they are `List.Forall₂ T`. -/
 theorem mapDen_all2 {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
-    ∀ (xs : List A.El) (ys : List B.El), mapDen T xs ys ↔ All2 T xs ys := by
+    ∀ (xs : List A.El) (ys : List B.El), mapDen T xs ys ↔ List.Forall₂ T xs ys := by
   intro xs
   induction xs with
   | nil =>
@@ -1711,10 +1704,10 @@ theorem mapDen_all2 {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
 
 /-- **Locality of `T(R)` (list)**: `T(R)` at `xs` reads `R` only at the members of `xs`. The one proof of it; a row's
     `F(x)` (`Prim.den_map_congr`) and the composite `G(T(X))` (`PF.memT_local`) are instances. -/
-theorem All2.local_iff {α β : Type} {R S : α → β → Prop} {xs : List α} {ys : List β}
-    (h : ∀ x ∈ xs, ∀ y, R x y ↔ S x y) : All2 R xs ys ↔ All2 S xs ys := by
+theorem _root_.List.Forall₂.local_iff {α β : Type} {R S : α → β → Prop} {xs : List α} {ys : List β}
+    (h : ∀ x ∈ xs, ∀ y, R x y ↔ S x y) : List.Forall₂ R xs ys ↔ List.Forall₂ S xs ys := by
   have go : ∀ {R S : α → β → Prop} {xs : List α} {ys : List β}, (∀ x ∈ xs, ∀ y, R x y ↔ S x y) →
-      All2 R xs ys → All2 S xs ys := fun {R S xs ys} h a => by
+      List.Forall₂ R xs ys → List.Forall₂ S xs ys := fun {R S xs ys} h a => by
     induction a with
     | nil => exact .nil
     | cons hr _ ih =>
@@ -1748,7 +1741,7 @@ theorem Prim.den_map_congr {r : Prim} (hr : (r.sym == mapRow.sym) = true) {A B C
       by_cases hc : C = σ₁ σ ∧ D = σ₂ σ
       · obtain ⟨rfl, rfl⟩ := hc
         erw [dif_pos ⟨rfl, rfl⟩, dif_pos ⟨rfl, rfl⟩, mapDen_all2, mapDen_all2]
-        exact All2.local_iff fun x hx y => h x (Tm.den_memAt ▸ hx) y
+        exact List.Forall₂.local_iff fun x hx y => h x (Tm.den_memAt ▸ hx) y
       · erw [dif_neg hc, dif_neg hc]
     · rw [dif_neg hh, dif_neg hh]
 

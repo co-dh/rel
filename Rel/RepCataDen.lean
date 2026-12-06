@@ -148,11 +148,11 @@ theorem levelStepDen_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols f
       obtain ⟨ts, hts, hts'⟩ := exists_children (F.Sh.2 (PF.row S i)) fun j => T (a'.toNat + L.so (a.toNat + q) + j)
       refine ⟨a.toNat + q, by omega, by omega, rfl, ?_⟩
       rw [hTq ts hts hts', foldRel_alpha]
-      refine ⟨_, (PF.mapDen_join F _ _ _ _ _).2 ⟨cs, hc, rfl, All2.of_get (by omega) fun j hj hj' => ?_⟩, hH⟩
+      refine ⟨_, (PF.mapDen_join F _ _ _ _ _).2 ⟨cs, hc, rfl, List.forall₂_of_length_eq_of_get (by omega) fun j hj hj' => ?_⟩, hH⟩
       obtain ⟨k', -, hk2, hk, hf⟩ := hcs j hj'
       have hk : keyN (a'.toNat + L.so (a.toNat + q) + j) = keyN k' := hk
       have := keyN_inj (by have := hch j (by omega); omega) (by omega) hk
-      rw [hts' j hj, this]
+      simp only [List.get_eq_getElem]; rw [hts' j hj, this]
       exact hf
   · rintro ⟨k, hk1, hk2, rfl, hf⟩
     by_cases hk : a'.toNat ≤ k
@@ -168,9 +168,9 @@ theorem levelStepDen_fold {F : PF Obj true} {m : USize} {B : Obj} {S : PF.Cols f
       refine Or.inr ⟨q, hq, ⟨L.ri (a.toNat + q), hri _ hk2⟩, rfl, rfl, ds, hd, fun j hj => ?_, hh⟩
       have hj' : j < ts.length := by omega
       refine ⟨a'.toNat + L.so (a.toNat + q) + j, by omega, hch j (by omega), rfl, ?_⟩
-      have := hall.get j hj' hj
-      rwa [hts' j hj'] at this
-
+      have := hall.get hj' hj
+      have := hall.get hj' hj
+      simp only [List.get_eq_getElem] at this; rwa [hts' j hj'] at this
 /-- **The level-by-level fold is the fold `⦇H⦈ = ⟦hylo(α°, h)⟧` on the trees the levels describe**: from the empty start
 `Tab.cataRounds` runs from, the `L.nlev` rounds `cataRel (levelStepDen S L H)` relate the key `keyN k` of every sorted node
 `k < L.T` to `w` exactly when `foldRel H (T k) w`, `T k` the tree of node `k` (`LevelTrees`). Facts about `L` left as

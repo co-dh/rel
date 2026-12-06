@@ -99,8 +99,8 @@ theorem Tm.cfilterCall_iff {E C : Obj} {k d : Nat} {c : Lean.Name} {cv : Option 
 /-- The list core of `filter_pointfree`: pairing each element with a `P`-image, filtering the pairs by their image,
     and dropping the images is filtering by "some `P`-image passes": each element's one image answers both sides. -/
 theorem cfiltL_zip {α β : Type} (P : α → β → Prop) (K D : β → Prop) :
-    ∀ xs ys : List α, (∃ ps qs, All2 P xs ps ∧ cfiltL (fun q => K q.2) (fun q => D q.2) (xs.zip ps) qs ∧
-      All2 (fun q a => a = q.1) qs ys) ↔ cfiltL (fun a => ∃ b, P a b ∧ K b) (fun a => ∃ b, P a b ∧ D b) xs ys
+    ∀ xs ys : List α, (∃ ps qs, List.Forall₂ P xs ps ∧ cfiltL (fun q => K q.2) (fun q => D q.2) (xs.zip ps) qs ∧
+      List.Forall₂ (fun q a => a = q.1) qs ys) ↔ cfiltL (fun a => ∃ b, P a b ∧ K b) (fun a => ∃ b, P a b ∧ D b) xs ys
   | [], ys => by
     simp only [cfiltL]
     constructor
