@@ -35,7 +35,7 @@ theorem Prim.den_tails {B : Obj} :
   have hf : rowDens.find? (·.1.sym == (rowOf "tails").sym) = some ⟨RowCode.tails, fun _ _ xs yss =>
       yss = (List.range (xs.length + 1)).map fun k => xs.drop k⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; rfl
 
 /-- The step on a non-empty `acc`, wherever `hd` reads the head of a non-empty list. -/
 theorem Tm.tailsStep_den (ρ : Val) {B : Obj} (hd : Tm (.arr (.arr B)) (.arr B))

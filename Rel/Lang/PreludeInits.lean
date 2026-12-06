@@ -33,11 +33,11 @@ theorem Tm.initsDef_row (ρ : Val) {B : Obj} (xs : Obj.El (.arr B)) (yss : Obj.E
       some ⟨RowCode.prefix, fun σ _ => splitDen true (σ₁ σ).El⟩ := rfl
   have hr : ∀ ys, Prim.den (rowOf "prefix") (.arr B) (.arr B) [] xs ys ↔ (ys <+: xs) := fun ys => by
     unfold Prim.den; simp only [List.map_nil]
-    rw [hpf, hpo]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; exact splitDen_iff _ xs ys
+    rw [hpf, hpo]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; exact splitDen_iff _ xs ys
   have hi : Prim.den (rowOf "inits") (.arr B) (.arr (.arr B)) [] xs yss ↔
       yss = (List.range (xs.length + 1)).map fun k => xs.take k := by
     unfold Prim.den; simp only [List.map_nil]
-    rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+    rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; exact Iff.rfl
   rw [hi]
   exact lamDen_inits xs hr yss
 

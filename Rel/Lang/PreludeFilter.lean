@@ -33,7 +33,7 @@ theorem Prim.den_filter {B : Obj} (T : Core.Rel (Obj.El B) (Obj.El B)) :
   have hf : rowDens.find? (·.1.sym == (rowOf "filter").sym) = some ⟨RowCode.filter, fun σ =>
       Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T xs ys => ys = xs.filter fun x => decide (∃ y, T x y)⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 theorem Tm.filterStep_den (ρ : Val) {B : Obj} (P : Tm B B) (acc : List B.El) (x : B.El) (w : List B.El) :

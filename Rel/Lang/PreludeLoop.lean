@@ -29,7 +29,7 @@ theorem Prim.den_loopRow {X Y : Obj} (T : Core.Rel (Obj.El (.prod X Y)) (Obj.El 
   have hf : rowDens.find? (·.1.sym == (rowOf "loop").sym) = some ⟨RowCode.loop, fun σ =>
       Sem.one (X := .prod (σ₁ σ) (σ₂ σ)) (Y := σ₁ σ) loopDen⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- **The definition of `loop(T)` means the row**: the left fold of `T` from the pair's own first component. -/
