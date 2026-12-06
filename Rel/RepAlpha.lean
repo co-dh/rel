@@ -38,7 +38,7 @@ theorem Lang.PF.shOf_optEl {a b c : Bool} (f : Lang.PF Obj a) (g : Lang.PF Obj b
   cases g <;> simp only [Lang.PF.app, reduceCtorEq] at hg
   subst hg
   cases f <;> simp only [Lang.PF.app, reduceCtorEq] at hf
-  all_goals (try subst hf); (unfold Obj.optEl Lang.PF.optEl; cases v <;> simp [k, Lang.PF.shOf])
+  all_goals (try subst hf); (unfold Obj.optEl Lang.PF.optEl; cases v <;> simp [k, Lang.PF.shOf] <;> erw [k] <;> rfl)
 
 theorem Lang.PF.toV_row : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} → (c : Lang.PF.Cols o G n) →
     (i : Fin n.toNat) → Lang.PF.shOf G (ValsB.row (Lang.PF.toV c) i) = Lang.PF.row c i
@@ -47,12 +47,13 @@ theorem Lang.PF.toV_row : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} �
   | _, _, .X _, _, _, _ => rfl
   | _, _, .sum f g _, _, s, i => by
     rcases hv : scView _ s with ⟨h, x⟩ | ⟨h, tag, x, y⟩
-    · simp only [Lang.PF.toV, hv, Lang.PF.row, ValsB.row, ValsB.view_ofOpt, sumRowOf]
+    · simp only [Lang.PF.toV, hv, Lang.PF.row, sumRowOf]
+      erw [ValsB.row, ValsB.view_ofOpt]
       exact Lang.PF.shOf_optEl f g _ h _
-    · simp only [Lang.PF.toV, hv, Lang.PF.row, ValsB.row, ValsB.view_ofGen, sumRowOf]
+    · simp only [Lang.PF.toV, hv, Lang.PF.row, sumRowOf]
+      erw [ValsB.row, ValsB.view_ofGen]; simp only [sumRowOf]
       split <;> simp only [Lang.PF.shOf, Lang.PF.toV_row]
-  | _, _, .prod _ _ _, _, x, i => by
-    simp only [Lang.PF.toV, ValsB.row, Lang.PF.shOf, Lang.PF.row, Lang.PF.toV_row]
+  | _, _, .prod _ _ _, _, x, i => Prod.ext (Lang.PF.toV_row x.1 i) (Lang.PF.toV_row x.2 i)
 
 theorem Lang.PF.ofV_row : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} →
     (v : ValsB o (G.app fun _ => .one) n) → (i : Fin n.toNat) →
@@ -62,12 +63,14 @@ theorem Lang.PF.ofV_row : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} �
   | _, _, .X _, _, _, _ => rfl
   | _, _, .sum f g _, _, s, i => by
     rcases hv : ValsB.view s with ⟨h, x⟩ | ⟨h, tag, x, y⟩
-    · simp only [Lang.PF.ofV, hv, Lang.PF.row, ValsB.row, scView_cols, sumRowOf]
+    · simp only [Lang.PF.ofV, hv, Lang.PF.row, scView_cols, sumRowOf]
+      erw [ValsB.row, hv]
       exact (Lang.PF.shOf_optEl f g _ h _).symm
-    · simp only [Lang.PF.ofV, hv, Lang.PF.row, ValsB.row, scView_cols, sumRowOf]
+    · simp only [Lang.PF.ofV, hv, Lang.PF.row, scView_cols, sumRowOf]
+      erw [ValsB.row, hv]; simp only [sumRowOf]
       split <;> simp only [Lang.PF.shOf, Lang.PF.ofV_row]
   | _, _, .prod _ _ _, _, x, i => by
-    simp only [Lang.PF.ofV, ValsB.row, Lang.PF.shOf, Lang.PF.row, Lang.PF.ofV_row]
+    simp only [Lang.PF.ofV, ValsB.row, Lang.PF.shOf, Lang.PF.row, Lang.PF.ofV_row]; rfl
 
 theorem Lang.PF.toV_wf : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} → (c : Lang.PF.Cols o G n) →
     (P : Fin n.toNat → Prop) → Lang.PF.WFOn c P → ValsB.WFOn (Lang.PF.toV c) P
@@ -77,9 +80,9 @@ theorem Lang.PF.toV_wf : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} �
   | _, _, .sum f g _, _, s, P, hc => by
     rcases hv : scView _ s with ⟨h, x⟩ | ⟨h, tag, x, y⟩
     · simp only [Lang.PF.WFOn, hv, sumWFOf] at hc
-      simpa only [Lang.PF.toV, hv, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf] using hc
+      simp only [Lang.PF.toV, hv]; erw [ValsB.WFOn, ValsB.view_ofOpt]; exact hc
     · simp only [Lang.PF.WFOn, hv, sumWFOf] at hc
-      simp only [Lang.PF.toV, hv, ValsB.WFOn, ValsB.view_ofGen, sumWFOf]
+      simp only [Lang.PF.toV, hv]; erw [ValsB.WFOn, ValsB.view_ofGen]; simp only [sumWFOf]
       exact ⟨hc.1, Lang.PF.toV_wf x _ hc.2.1, Lang.PF.toV_wf y _ hc.2.2⟩
   | _, _, .prod _ _ _, _, x, P, hc => ⟨Lang.PF.toV_wf x.1 P hc.1, Lang.PF.toV_wf x.2 P hc.2⟩
 
@@ -91,9 +94,9 @@ theorem Lang.PF.ofV_wf : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} �
   | _, _, .X _, _, _, _, _ => trivial
   | _, _, .sum f g _, _, s, P, hc => by
     rcases hv : ValsB.view s with ⟨h, x⟩ | ⟨h, tag, x, y⟩
-    · simp only [ValsB.WFOn, hv, sumWFOf] at hc
+    · erw [ValsB.WFOn, hv] at hc; simp only [sumWFOf] at hc
       simpa only [Lang.PF.ofV, hv, Lang.PF.WFOn, scView_cols, sumWFOf] using hc
-    · simp only [ValsB.WFOn, hv, sumWFOf] at hc
+    · erw [ValsB.WFOn, hv] at hc; simp only [sumWFOf] at hc
       simp only [Lang.PF.ofV, hv, Lang.PF.WFOn, scView_cols, sumWFOf]
       exact ⟨hc.1, Lang.PF.ofV_wf x _ hc.2.1, Lang.PF.ofV_wf y _ hc.2.2⟩
   | _, _, .prod _ _ _, _, x, P, hc => ⟨Lang.PF.ofV_wf x.1 P hc.1, Lang.PF.ofV_wf x.2 P hc.2⟩
@@ -215,7 +218,7 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
     obtain ⟨wc, own, unown, dc⟩ := Vals.child_spec hc hP hx
     refine ⟨trivial, by simpa using ⟨wc, dc⟩, fun i hp => by simpa using unown i hp, fun i hp e he => ⟨rfl, ?_⟩⟩
     simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil, Lang.PF.split]
-    rw [own i hp]; simp only [Lang.PF.toEl] at he; rw [he]
+    rw [own i hp]; simp only [Lang.PF.toEl] at he; rw [he]; exact (List.append_nil _).symm
   | _, _, .prod f g _, _, x, P, hP, hx, r, cs, h => by
     simp only [Lang.PF.unroll, bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r₁, c₁⟩, h₁, h⟩ := h
@@ -234,7 +237,7 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
       simp only [Lang.PF.toEl, ValsB.row] at he
       obtain ⟨e₁, e₂⟩ := s₁ i hp a (Prod.mk.inj he).1
       obtain ⟨e₃, e₄⟩ := s₂ i hp b (Prod.mk.inj he).2
-      refine ⟨by simp only [ValsB.row, Lang.PF.shOf, Lang.PF.split, e₁, e₃], ?_⟩
+      refine ⟨by simp only [Lang.PF.shOf, Lang.PF.split]; exact Prod.ext e₁ e₃, ?_⟩
       simp only [Lang.PF.split, List.map_append, List.flatten_append, e₂, e₄]
   | _, _, .sum f g hfg, _, x, P, hP, hx, r, cs, h => by
     -- `optEl` takes `Obj.band_some h` apart with a motive that ignores it (as `Lang.PF.optEl_inj`)
@@ -242,8 +245,8 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
       fun _ p => by cases p; rfl
     rcases hv : ValsB.view x with ⟨hb, y⟩ | ⟨hb, tag, x₁, x₂⟩
     · -- a band `1 + t` at `G(fix F)`: `f` is `1` (or the constant `1`), `g` the constant `t`, no `X` place
-      have hw : ∀ i, ¬P i → y.get i = Option.none := by simpa only [ValsB.WFOn, hv, sumWFOf] using hx
-      have hrow : ∀ i, ValsB.row x i = Obj.optEl hb (y.get i) := fun i => by simp only [ValsB.row, hv, sumRowOf]
+      have hw : ∀ i, ¬P i → y.get i = Option.none := by have h := hx; erw [ValsB.WFOn, hv] at h; exact h
+      have hrow : ∀ i, ValsB.row x i = Obj.optEl hb (y.get i) := fun i => by erw [ValsB.row, hv]; rfl
       simp only [Lang.PF.unroll, hv] at h
       obtain ⟨hf, hg⟩ := Obj.band_some hb
       cases g <;> simp only [Lang.PF.app, reduceCtorEq] at hg
@@ -256,19 +259,19 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
           split at h
           · rename_i ht; subst ht
             simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
-            refine ⟨by simpa only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf] using hw, by simp, by simp,
+            refine ⟨by erw [ValsB.WFOn, ValsB.view_ofOpt]; exact hw, by simp, by simp,
               fun i hp e he => ⟨?_, by cases e <;> simp [Lang.PF.split]⟩⟩
             rw [hrow] at he
-            simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf, Lang.PF.shOf_optEl]
+            erw [ValsB.row, ValsB.view_ofOpt]; simp only [sumRowOf]; erw [Lang.PF.shOf_optEl]
             revert he; generalize y.get i = v; unfold Obj.optEl Lang.PF.optEl
             cases v <;> cases e <;> simp [k, Lang.PF.toEl, Lang.PF.split]
-            all_goals (intro he; cases he; rfl)
+            all_goals (intro he; (try erw [k] at he); cases he)
           · cases h
         · rename_i h'; cases h'.symm.trans hb
     · obtain ⟨htag, w₁, w₂⟩ : (∀ i, ¬P i → tag.get i = false) ∧ ValsB.WFOn x₁ (fun i => P i ∧ tag.get i = false) ∧
-          ValsB.WFOn x₂ (fun i => P i ∧ tag.get i = true) := by simpa only [ValsB.WFOn, hv, sumWFOf] using hx
+          ValsB.WFOn x₂ (fun i => P i ∧ tag.get i = true) := by have h := hx; erw [ValsB.WFOn, hv] at h; exact h
       have hrow : ∀ i, ValsB.row x i = if tag.get i then .inr (ValsB.row x₂ i) else .inl (ValsB.row x₁ i) :=
-        fun i => by simp only [ValsB.row, hv, sumRowOf]
+        fun i => by erw [ValsB.row, hv]; rfl
       simp only [Lang.PF.unroll, hv, bind] at h
       rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r₁, c₁⟩, h₁, h⟩ := h
       rw [Except.bind_eq_ok'] at h; obtain ⟨⟨r₂, c₂⟩, h₂, h⟩ := h
@@ -287,7 +290,7 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
         intro i hp e he
         rw [hrow] at he
         cases ht : tag.get i <;> cases e <;> simp only [ht, Lang.PF.toEl, Bool.false_eq_true, ite_false, ite_true,
-          reduceCtorEq] at he ⊢
+          reduceCtorEq] at he ⊢ <;> try (cases he; done)
         · obtain ⟨e₁, e₂⟩ := s₁ i ⟨hp, ht⟩ _ (Sum.inl.inj he)
           simp only [Lang.PF.split, e₁, List.map_append, List.flatten_append, e₂,
             flatten_rows_nil _ c₂ i (u₂ i fun h => by simp_all), List.append_nil, and_self]
@@ -298,10 +301,10 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
       · rename_i h'
         simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
         refine ⟨?_, kc, uc, fun i hp e he => ?_⟩
-        · simp only [ValsB.WFOn, ValsB.view_ofGen, sumWFOf]; exact ⟨htag, v₁, v₂⟩
+        · erw [ValsB.WFOn, ValsB.view_ofGen]; simp only [sumWFOf]; exact ⟨htag, v₁, v₂⟩
         · obtain ⟨e₁, e₂⟩ := cl i hp e he
           refine ⟨?_, e₂⟩; rw [← e₁]
-          simp only [ValsB.row, ValsB.view_ofGen, sumRowOf]; split <;> rfl
+          erw [ValsB.row, ValsB.view_ofGen]; simp only [sumRowOf]; split <;> rfl
       · -- a band `1 + t` at `G(1)` only: `f` is `X`, `g` the constant `t`, whose column is the band
         rename_i t h'
         obtain ⟨hf, hg⟩ := Obj.band_some h'
@@ -319,11 +322,11 @@ theorem Lang.PF.unroll_spec (F : Lang.PF Obj true) : {o b : Bool} → (G : Lang.
         have hn : ∀ i, ¬(P i ∧ tag.get i = true) → Opt.get x₂ i = Option.none := fun i hp =>
           ((w₂ i).2 hp).trans (Opt.filler_ne hg)
         refine ⟨?_, kc, uc, fun i hp e he => ?_⟩
-        · simp only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf]
+        · erw [ValsB.WFOn, ValsB.view_ofOpt]; simp only [sumWFOf]
           exact fun i hp => hn i fun h => hp h.1
         · obtain ⟨e₁, e₂⟩ := cl i hp e he
           refine ⟨?_, e₂⟩; rw [← e₁]
-          simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf, Lang.PF.shOf_optEl]
+          erw [ValsB.row, ValsB.view_ofOpt]; simp only [sumRowOf]; erw [Lang.PF.shOf_optEl]
           cases ht : tag.get i
           · rw [hn i fun h => by simp_all]; unfold Lang.PF.optEl; simp [k, Lang.PF.shOf]
           · obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.1 ((w₂ i).1 ⟨hp, ht⟩)

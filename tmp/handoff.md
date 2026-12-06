@@ -1,10 +1,18 @@
 # LEAN-FLOAT handoff
 Build: `ELAN_HOME=/data/tmp/elan CAP_JOB=float CAP_MEM_MB=64000 /home/dh/.local/bin/cap lake -d <wt> build RelCore
-RelKernel RelRun Rel`; log /data/tmp/job/float.log. Single file: `LEAN_PATH=<wt>/.lake/build/lib/lean CAP_MEM_MB=40000
-cap /data/tmp/elan/toolchains/leanprover--lean4---v4.33.0/bin/lean <file>`.
-Green: everything through RepCata (506b107). Full build at 08:07 failed only in Rel/RepMerge and Rel/RepAlpha.
-In progress: RepMerge (WIP: unit-bind steps after `if … then throw`/`return` removed, `simpa` → `simp at e; exact e`
-for Arr.enc vs ColB.enc, a no-progress `dsimp only` removed). Not yet re-checked.
-Left: RepAlpha errors at 33, 51-96 (unsolved goals, `simp` no progress), 211-263 (`unfold optEl` fails); then rerun.
-Fix rules: no unit bind after a guard; `cases h` for `Except.ok` injection; `erw` where an implicit Obj is a
-`PF.app`/`Obj.El`; `exact k _ _` / `exact e` where simp leaves a goal differing only in implicit types.
+RelKernel RelRun Rel`; log /data/tmp/job/float.log. Single file (deps already built in this worktree's .lake):
+`LEAN_PATH=<wt>/.lake/build/lib/lean CAP_MEM_MB=40000 /home/dh/.local/bin/cap
+/data/tmp/elan/toolchains/leanprover--lean4---v4.33.0/bin/lean <file> > log 2>&1` (16000 MB aborts: thread create).
+Green: RepCata (built in-tree by lake), RepMerge (single-file check). Full build at 08:07 failed only in RepMerge and
+RepAlpha; 418/652 attempted, so modules importing RepAlpha are not yet seen.
+In progress: Rel/RepAlpha.lean (WIP commit). Fixed through line ~330 except: 260 (unsolved goals, opt branch of
+`unroll_spec` sum case after `erw [Lang.PF.shOf_optEl]` / `cases v <;> cases e`), 329 (`erw [Lang.PF.shOf_optEl]`
+finds no pattern; probably drop it and close by `unfold Lang.PF.optEl` as in the next lines). Still open, untouched:
+624 (rw no pattern), 873/917/920/923/935/999/1017 (`subst` "invalid equality proof": rule b, use `cases`),
+930 (unsolved), 950/951/1007/1009 (WFOn of ofOpt: `erw [ValsB.WFOn, ValsB.view_ofOpt]` or `erw … at h`),
+967/1107/1135 (rw no pattern: try `erw`).
+Fix map used: `simp only [ValsB.row|ValsB.WFOn, ValsB.view_ofX, sumRowOf|sumWFOf]` → `erw [ValsB.row|WFOn,
+ValsB.view_ofX|hv]; simp only [sumRowOf|sumWFOf]`; prod row → `Prod.ext` or trailing `rfl`; `And.rec` left by
+`simp [k]` → `erw [k]` / `exact k _ _`; cross cases `Sum.inl = Sum.inr` → `try (cases he; done)`; unit bind after an
+if-guard: delete its `obtain ⟨-, -, h⟩` step.
+After RepAlpha: rerun the full build and fix in report order; delete this file in the final green commit.
