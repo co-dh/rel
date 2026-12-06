@@ -80,7 +80,8 @@ theorem Vals.lift_row {w : String} {A : Obj} {n : USize} (x : Vals A n) (y : Val
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
-    simp only [ValsB.row, sliceRows, ColB.get, Opt.get_ofArr ha, Opt.get_ofArr hc, Option.getD_some]
+    -- v4.33's simp leaves `x = x` whose implicit types differ at `.implicit`; `rfl` checks at `.default`
+    simp only [ValsB.row, sliceRows, ColB.get, Opt.get_ofArr ha, Opt.get_ofArr hc, Option.getD_some]; rfl
   | .sum _ _ => simp only [Vals.lift, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
   | .one => rfl
   | .fix _ =>
@@ -89,7 +90,7 @@ theorem Vals.lift_row {w : String} {A : Obj} {n : USize} (x : Vals A n) (y : Val
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
-    simp only [ValsB.row, sliceRows, ColB.get, Opt.get_ofArr ha, Opt.get_ofArr hc, Option.getD_some]
+    simp only [ValsB.row, sliceRows, ColB.get, Opt.get_ofArr ha, Opt.get_ofArr hc, Option.getD_some]; rfl
 
 /-- A nullable `i64` column holding some column with no null element by element reads the same cells. -/
 theorem ColB.rowsImpl_of_get {n : USize} {x : Arr .i64 n} {y : Opt .i64 n} (h : ∀ i, y.get i = some (x.get i)) :
@@ -174,7 +175,7 @@ theorem Vals.unlift_row {w : String} {A : Obj} {n : USize} (x : ValsB true A n) 
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
     simp only [ValsB.row, sliceRows, ColB.get, Opt.get_of_enc (Opt.toArr_enc ha).symm,
-      Opt.get_of_enc (Opt.toArr_enc hc).symm, Option.getD_some]
+      Opt.get_of_enc (Opt.toArr_enc hc).symm, Option.getD_some]; rfl
   | .sum _ _ => simp only [Vals.unlift, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
   | .one => rfl
 
