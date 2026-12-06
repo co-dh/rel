@@ -138,7 +138,7 @@ theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} (ρ : Val)
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id, Tm.cutLit_dropOne] at hw
+  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Tm.cutLit_dropOne] at hw
   obtain ⟨⟨_, rfl, rfl⟩, _, rfl, a, rfl⟩ := hw
   refine ⟨(es.foldr dropStep ([], [])).2, ⟨_, (hD es _).2 ⟨⟨m, (Tm.nilPairSeed_iff ρ P m _).2 ⟨rfl, u, hu⟩⟩, rfl⟩, rfl⟩,
     (hE _ _).2 ⟨⟨m, hm⟩, ?_⟩⟩
@@ -326,7 +326,7 @@ theorem Tm.editSuffixRight_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B 
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id, Prim.den_suffix_iff] at hw
+  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Prim.den_suffix_iff] at hw
   obtain ⟨⟨x, rfl, hw1⟩, y, rfl, t, hw2⟩ := hw
   obtain ⟨w1, w2⟩ := w
   obtain rfl : x = w1 := hw1
@@ -350,7 +350,7 @@ theorem Tm.editSuffixLeft_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id, Prim.den_suffix_iff] at hw
+  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Prim.den_suffix_iff] at hw
   obtain ⟨⟨x, rfl, t, hw1⟩, y, rfl, hw2⟩ := hw
   obtain ⟨w1, w2⟩ := w
   obtain rfl : t ++ w1 = x := hw1
@@ -376,7 +376,7 @@ theorem Tm.editVrecip_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id, Prim.den_suffix_iff] at hw
+  simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Relation.Comp, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Prim.den_suffix_iff] at hw
   obtain ⟨⟨x, rfl, t, hw1⟩, y, rfl, t', hw2⟩ := hw
   obtain ⟨w1, w2⟩ := w
   obtain rfl : t ++ w1 = x := hw1
@@ -439,7 +439,7 @@ theorem Tm.editThinCondition_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum 
   have hCp := Core.Rel.le_iff.1 hC
   have h1p := Core.Rel.le_iff.1 h1
   refine Core.Rel.le_iff.2 fun s l h => ?_
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.union, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.union, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
     Core.Rel.id, Core.Rel.rpair, Prim.den_cons, Tm.nil, Prim.den_nilRow, nilDen] at h hCp h1p ⊢
   obtain ⟨b, ⟨b1, hb1, hb⟩, hl⟩ := h
   rcases s with u | ⟨o, p⟩
