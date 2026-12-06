@@ -509,9 +509,25 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
 
 /-- `calcMatch` of `h` after its own hypotheses (a sibling `if` premises) are each given by one of `hyps`. -/
 partial def calcMatchUnder (hyps : List Lean.Expr) (h premise : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) := do
-  let .forallE _ dom _ _ := ← Meta.whnf (← Meta.inferType h) | calcMatch h premise subst
+  -- `whnfCore`: `whnf` unfolds the conclusion `le R S` (now `R ≤ S`, a `∀`) into a hypothesis
+  let .forallE _ dom _ _ := ← Meta.whnfCore (← Meta.inferType h) | calcMatch h premise subst
   let some a ← hyps.findSomeM? fun x => calcMatch x dom subst | return none
   calcMatchUnder hyps (mkApp h a) premise subst
+
+/-- `isDefEq` of a sibling's pattern against a premise whose `°` `denSimp` pushed inward: `?x°` against `A ∪ B` takes
+    `?x := (A ∪ B)°` (`°` is `flip`, which reducible unification does not invert), the arguments of equal heads
+    compared in turn. The caller's `denSimp` of the instantiated sibling then cancels the double `°`. -/
+partial def unifyConv (p b : Lean.Expr) : MetaM Bool := do
+  if ← Meta.isDefEq p b then return true
+  let p ← instantiateMVars p
+  let (pf, pargs) := (p.getAppFn, p.getAppArgs)
+  if pf.isConstOf `Rel.Core.Rel.recip && pargs.back?.any (·.getAppFn.isMVar) then
+    return ← Meta.isDefEq pargs.back! (← Meta.mkAppM `Rel.Core.Rel.recip #[b])
+  let (bf, bargs) := (b.getAppFn, b.getAppArgs)
+  unless pf.isConst && pf == bf && pargs.size == bargs.size do return false
+  for (x, y) in pargs.zip bargs do
+    unless ← unifyConv x y do return false
+  return true
 
 /-- The valuation at which the certified sibling `pr` (`∀ ρ, … → concl ρ`, parameters the variables `0 … n-1`) concludes
     `premise`: `concl` at a free valuation `v`, simplified, each lookup `v k A B` a metavariable, unified with the
@@ -540,7 +556,7 @@ def siblingValuation (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (O
       return .done x)
     if pat.containsFVar vf then return none
     -- reducibly: every sibling is tried, and default transparency unfolds a wrong one (`down` against `up`) without bound
-    unless ← Meta.withReducible (Meta.isDefEq pat b.expr) do return none
+    unless ← Meta.withReducible (unifyConv pat b.expr) do return none
     some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
   let some found := found | return none
   let mut ρ' := ρ
