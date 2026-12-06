@@ -1250,7 +1250,7 @@ theorem unionDiff_ok {R S V U : Tab k v} (h : R.unionDiff S = .ok (V, U)) : R.un
   · simp only [Tab.rdiff, Tab.select, hCt, hes, hvp, hr, hts, hsg, hmn, hmx, hkb, hKs, hix1, hix, hd, bind, Except.bind,
       Functor.map, Except.map, hlt, ↓reduceIte, pure, Except.pure]
 
-/-- **`R.le S` answers `R ⊑ S`**: `R.diff S` has no row iff every pair of `R` is one of `S` (`diff_holds`). -/
+/-- **`R.le S` answers `R ≤ S`**: `R.diff S` has no row iff every pair of `R` is one of `S` (`diff_holds`). -/
 theorem le_holds {R S : Tab k v} {r : Bool} (h : R.le S = .ok r) (hR : R.WF) (hS : S.WF) : r = true ↔ ∀ a b, R.Holds a b → S.Holds a b := by
   unfold Tab.le at h
   cases hd : R.diff S with

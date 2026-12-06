@@ -11,7 +11,7 @@ of `∋` it contains runs only after a relation that supplies its keys), so each
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `τ ∋ = 𝟙`: the singleton `{a}` has `a` as its only member. -/
 theorem Tm.singleton_comp_eps_den {A : Obj} (ρ : Val) :
@@ -23,12 +23,12 @@ theorem Tm.singleton_comp_eps_den {A : Obj} (ρ : Val) :
   · exact (Tm.toSet_iff ρ _ a _).2 (by simp only [Tm.den, Prim.den_tau]; rfl)
   · exact (Tm.setMem_iff ρ _ b).2 (h ▸ List.mem_singleton_self a)
 
-/-- `T° Λ(T) ⊑ ∈`: an image `a` of `c` under `T` is a member of the set `Λ(T) c` of all of them. -/
+/-- `T° Λ(T) ≤ ∈`: an image `a` of `c` under `T` is a member of the set `Λ(T) c` of all of them. -/
 theorem Tm.recip_comp_lam_le_den {A B : Obj} {T : Tm B A} (ρ : Val) :
     (Tm.comp T.conv T.setLam).den ρ ≤ (Tm.comp Tm.id (Tm.setMem A)).conv.den ρ :=
   fun a s ⟨c, hT, hl⟩ => ⟨s, rfl, (Tm.setMem_iff ρ s a).2 (((Tm.setLam_iff ρ T c s).1 hl a).2 hT)⟩
 
-/-- Thinning only shrinks: `X thin(Q) ∋ ⊑ X ∋`, `thin(Q) = (∋/∋) ∩ (∋° \ (Q° ∋°))`. -/
+/-- Thinning only shrinks: `X thin(Q) ∋ ≤ X ∋`, `thin(Q) = (∋/∋) ∩ (∋° \ (Q° ∋°))`. -/
 theorem Tm.thin_comp_eps_le_den {A B : Obj} {X : Tm B (.arr A)} {Q : Tm A A} (ρ : Val) :
     (Tm.comp (Tm.comp X (Tm.meet (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Tm.id Tm.mem).conv Tm.id Tm.id).conv
         (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Q.conv (Tm.comp Tm.id Tm.mem).conv) Tm.id Tm.id))) Tm.mem).den ρ ≤
@@ -39,7 +39,7 @@ theorem Tm.thin_comp_eps_le_den {A B : Obj} {X : Tm B (.arr A)} {Q : Tm A A} (ρ
   obtain ⟨_, rfl, hx⟩ := h1
   exact ⟨x, hX, hx⟩
 
-/-- `thin` is monotone: `Q ⊑ R → X thin(Q) ⊑ X thin(R)`. -/
+/-- `thin` is monotone: `Q ≤ R → X thin(Q) ≤ X thin(R)`. -/
 theorem Tm.thin_mono_den {A B : Obj} {X : Tm B (.arr A)} {Q R : Tm A A} (ρ : Val) (h : Q.den ρ ≤ R.den ρ) :
     (Tm.comp X (Tm.meet (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Tm.id Tm.mem).conv Tm.id Tm.id).conv
         (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Q.conv (Tm.comp Tm.id Tm.mem).conv) Tm.id Tm.id))).den ρ ≤
@@ -52,7 +52,7 @@ theorem Tm.thin_mono_den {A B : Obj} {X : Tm B (.arr A)} {Q R : Tm A A} (ρ : Va
   obtain ⟨w, hq, hw⟩ := hall a hR
   exact ⟨w, h w a hq, hw⟩
 
-/-- `𝟙 ⊑ Q → X ⊑ X thin(Q)`: a reflexive `Q` lets a thinning keep the whole set. -/
+/-- `𝟙 ≤ Q → X ≤ X thin(Q)`: a reflexive `Q` lets a thinning keep the whole set. -/
 theorem Tm.refl_le_thin_den {A B : Obj} {X : Tm B (.arr A)} {Q : Tm A A} (ρ : Val)
     (h : (Tm.id (A := A)).den ρ ≤ Q.den ρ) :
     X.den ρ ≤ (Tm.comp X (Tm.meet (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Tm.id Tm.mem).conv Tm.id Tm.id).conv

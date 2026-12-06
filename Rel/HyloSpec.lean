@@ -11,7 +11,7 @@ import Rel.Core.Fix
 namespace Rel.Hylo
 
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 variable {α β : Type}
 

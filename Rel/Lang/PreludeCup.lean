@@ -11,7 +11,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- Union concatenates the two enumerations and takes the set of their members. -/
 def Tm.cupBody (B : Obj) : Tm (.prod (.set B) (.set B)) (.set B) :=

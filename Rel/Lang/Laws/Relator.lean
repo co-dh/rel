@@ -16,7 +16,7 @@ by `mapDen_all2`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `F(R)` on relations between types: the denotation of `PF.app` on `Core.Rel`. -/
 abbrev PF.mapDen {b : Bool} (F : PF Obj b) {α β : Type} (R : _root_.Rel α β) : _root_.Rel (F.El α) (F.El β) := F.relator.map R
@@ -120,7 +120,7 @@ def PF.mem : {b : Bool} → (F : PF Obj b) → (T : Type) → _root_.Rel (F.El T
 /-- `∋ᶠ` of the composite `F(T(X))`, `F` over lists: `∋ᶠ ∋`. -/
 def PF.memT {b : Bool} (F : PF Obj b) (X : Type) : _root_.Rel (F.El (List X)) X := Core.Rel.comp (F.mem (List X)) (listMem X)
 
-/-- `T(R) ∋ ⊑ ∋ R`: lax naturality of list membership. -/
+/-- `T(R) ∋ ≤ ∋ R`: lax naturality of list membership. -/
 theorem listMem_lax {X Y : Type} (R : _root_.Rel X Y) :
     Core.Rel.comp (listRelator.map R) (listMem Y) ≤ Core.Rel.comp (listMem X) R := by
   refine fun xs y hxy => ?_
@@ -133,7 +133,7 @@ theorem listMem_lax {X Y : Type} (R : _root_.Rel X Y) :
     · obtain ⟨w, hw, hR⟩ := ih hy
       exact ⟨w, List.mem_cons_of_mem _ hw, hR⟩
 
-/-- **`F(R) ∋ᶠ ⊑ ∋ᶠ R`**: `∋ᶠ` is lax natural, `F ⇝ id`. -/
+/-- **`F(R) ∋ᶠ ≤ ∋ᶠ R`**: `∋ᶠ` is lax natural, `F ⇝ id`. -/
 theorem PF.mem_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
     Core.Rel.comp (F.mapDen R) (F.mem Y) ≤ Core.Rel.comp (F.mem X) R := by
   induction F with
@@ -170,7 +170,7 @@ def PF.memTrans {b : Bool} (F : PF Obj b) : Oplax.OplaxTrans F.relator.toStrict.
   Core.laxNat _ _ (fun X => F.mem X) F.mem_lax
 
 open CategoryTheory in
-/-- `F(T(R)) ∋ᶠ ∋ ⊑ ∋ᶠ ∋ R`: `∋ᶠ` at `T(R)` then `∋`, the `vcomp` of `F ∘ T ⇝ T` and `T ⇝ id`. -/
+/-- `F(T(R)) ∋ᶠ ∋ ≤ ∋ᶠ ∋ R`: `∋ᶠ` at `T(R)` then `∋`, the `vcomp` of `F ∘ T ⇝ T` and `T ⇝ id`. -/
 theorem PF.memT_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
     Core.Rel.comp (F.mapDen (listRelator.map R)) (F.memT Y) ≤ Core.Rel.comp (F.memT X) R :=
   leOfHom (((Core.laxNat (F.relator.comp listRelator) listRelator (fun X => F.mem (List X)) (fun R => F.mem_lax (listRelator.map R))).vcomp

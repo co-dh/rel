@@ -39,14 +39,11 @@ abbrev diff (R S : Rel α β) : Rel α β := R \ S
 
 abbrev zero : Rel α β := ⊥
 
-/-- The allegory order `R ⊑ S`: pointwise implication, Mathlib's `≤`. -/
-abbrev le (R S : Rel α β) : Prop := R ≤ S
 
 scoped infixr:80 " ≫ " => Rel.comp
 scoped postfix:max "°" => Rel.recip
 scoped infixl:70 (priority := high) " ∩ " => Rel.inter
 scoped infixl:65 (priority := high) " ∪ " => Rel.union
-scoped infix:50 " ⊑ " => LE.le
 scoped notation "𝟘" => Rel.zero
 scoped notation:max "𝟙" α:max => Rel.id α
 

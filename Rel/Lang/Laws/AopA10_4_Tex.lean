@@ -11,7 +11,7 @@ states it as `theorem <name> … by Rel.Lang.Tm.<name>_den`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- Fusion of a right fold into a fold (B&dM p.260): a seed of the first fold is `R` of a seed of the second, and a step
     of the first from an `R`-image is `R` of a step of the second, so each value of the first fold is `R` of the second's. -/
@@ -44,11 +44,11 @@ theorem ranArg_den {A B : Obj} (ρ : Val) (e : Tm A B) (a w : Obj.El B) :
   · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
   · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
 
-/-- Fusion of a fold into a fold: `⦇[e,S]⦈ʳ ⊑ ⦇[e',S']⦈ʳ R` when `e ⊑ e' R` and `⟨π₁,π₂R⟩S ⊑ S' R`. -/
+/-- Fusion of a fold into a fold: `⦇[e,S]⦈ʳ ≤ ⦇[e',S']⦈ʳ R` when `e ≤ e' R` and `⟨π₁,π₂R⟩S ≤ S' R`. -/
 theorem Tm.tex_fusion_den {O D B C : Obj} {e : Tm O B} {S : Tm (.prod D B) B} {e' : Tm O C} {S' : Tm (.prod D C) C}
-    {R : Tm C B} (ρ : Val) (he : e.den ρ ⊑ (Tm.comp e' R).den ρ)
-    (hS : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S).den ρ ⊑ (Tm.comp S' R).den ρ) :
-    (Tm.foldr ((Tm.prim ranRow).arg e) S).den ρ ⊑ (Tm.comp (Tm.foldr ((Tm.prim ranRow).arg e') S') R).den ρ := by
+    {R : Tm C B} (ρ : Val) (he : e.den ρ ≤ (Tm.comp e' R).den ρ)
+    (hS : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S).den ρ ≤ (Tm.comp S' R).den ρ) :
+    (Tm.foldr ((Tm.prim ranRow).arg e) S).den ρ ≤ (Tm.comp (Tm.foldr ((Tm.prim ranRow).arg e') S') R).den ρ := by
   refine fun xs v h => ?_
   simp only [Tm.den, Core.Rel.comp, Relation.Comp] at h hS ⊢
   refine foldrDen_fusion (R := R.den ρ) ?_ ?_ xs v h
@@ -63,11 +63,11 @@ theorem Tm.tex_fusion_den {O D B C : Obj} {e : Tm O B} {S : Tm (.prod D B) B} {e
     obtain ⟨w', hw', hR'⟩ := hS (x, w) v ⟨(x, u), hp, hs⟩
     exact ⟨w', hw', hR'⟩
 
-/-- The fusion condition `F(R)[e,S] ⊑ [e',S'] R` from its two branches. -/
+/-- The fusion condition `F(R)[e,S] ≤ [e',S'] R` from its two branches. -/
 theorem Tm.tex_fusion_condition_den {O D B C : Obj} {e : Tm O B} {S : Tm (.prod D B) B} {e' : Tm O C} {S' : Tm (.prod D C) C}
-    {R : Tm C B} (ρ : Val) (he : e.den ρ ⊑ (Tm.comp e' R).den ρ)
-    (hS : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S).den ρ ⊑ (Tm.comp S' R).den ρ) :
-    (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S))).den ρ ⊑
+    {R : Tm C B} (ρ : Val) (he : e.den ρ ≤ (Tm.comp e' R).den ρ)
+    (hS : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S).den ρ ≤ (Tm.comp S' R).den ρ) :
+    (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S))).den ρ ≤
       (Tm.comp (Tm.join (Tm.comp Tm.inl.conv e') (Tm.comp Tm.inr.conv S')) R).den ρ := by
   refine fun a b h => ?_
   simp only [Tm.den, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr] at h hS he ⊢
@@ -92,13 +92,13 @@ abbrev Tm.texL {E A : Obj} : Tm (.sum .one (.prod E A)) (.sum .one (.prod E A)) 
 abbrev Tm.texAlg {E : Obj} : Tm (.sum .one (.prod E (.arr E))) (.arr E) :=
   (Tm.inl.conv.comp (Tm.prim (rowOf "nil"))).join (Tm.inr.conv.comp (Tm.prim (rowOf "cons")))
 
-/-- **Greedy** (`tex_greedy`): `(inl° ⊤ inr ∪ 𝟙) F(X) [nil,cons] ⊑ F(X) [nil,cons] R` when `𝟙 ⊑ R` and `nil ⊤ ⊑ nil R`. -/
+/-- **Greedy** (`tex_greedy`): `(inl° ⊤ inr ∪ 𝟙) F(X) [nil,cons] ≤ F(X) [nil,cons] R` when `𝟙 ≤ R` and `nil ⊤ ≤ nil R`. -/
 theorem Tm.texGreedy_den {E E' A : Obj} {U : Vals .one (USize.ofNat 1)} {h : Tm .one .one = Tm .one .one} (ρ : Val)
-    (hid : (Tm.id : Tm (.arr E) (.arr E)).den ρ ⊑ (Tm.var 1 : Tm (.arr E) (.arr E)).den ρ)
-    (hnil : ((cast h (Tm.uni U)).comp ((Tm.prim (rowOf "nil") : Tm .one (.arr E')).comp (Tm.top (Tm.id : Tm (.arr E) (.arr E)) : Tm (.arr E') (.arr E)))).den ρ ⊑
+    (hid : (Tm.id : Tm (.arr E) (.arr E)).den ρ ≤ (Tm.var 1 : Tm (.arr E) (.arr E)).den ρ)
+    (hnil : ((cast h (Tm.uni U)).comp ((Tm.prim (rowOf "nil") : Tm .one (.arr E')).comp (Tm.top (Tm.id : Tm (.arr E) (.arr E)) : Tm (.arr E') (.arr E)))).den ρ ≤
       ((cast h (Tm.uni U)).comp ((Tm.prim (rowOf "nil") : Tm .one (.arr E)).comp
         (Tm.var 1 : Tm (.arr E) (.arr E)))).den ρ) :
-    (((Tm.texL (E := E) (A := A)).comp (Tm.texF (Tm.var 0))).comp Tm.texAlg).den ρ ⊑
+    (((Tm.texL (E := E) (A := A)).comp (Tm.texF (Tm.var 0))).comp Tm.texAlg).den ρ ≤
     (((Tm.texF (Tm.var 0)).comp Tm.texAlg).comp (Tm.var 1)).den ρ := by
   rw [Tm.uni_cast_comp_den U (by simp) rfl h, Tm.uni_cast_comp_den U (by simp) rfl h] at hnil
   refine fun x z hx => ?_

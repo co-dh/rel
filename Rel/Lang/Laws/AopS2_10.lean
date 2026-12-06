@@ -4,14 +4,14 @@ import Rel.Lang.Laws.Map
 
 Each `Rel.Lang.Tm.<name>_den` is the law of the freyd declaration `<name>` read off `Tm.den`, so that
 `Rel/Programs/Aop/S2_10.lean` states it as `theorem <name> … by Rel.Lang.Tm.<name>_den`. A premise `Entire R` is
-`dom(R) = 𝟙`, `Simple f` is `f°f ⊑ 𝟙` (the Prelude's `simple`), as `Tm.entire_of_dom` and `simple_of_fun` read them. -/
+`dom(R) = 𝟙`, `Simple f` is `f°f ≤ 𝟙` (the Prelude's `simple`), as `Tm.entire_of_dom` and `simple_of_fun` read them. -/
 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
-/-- `f° f ⊑ 𝟙` read as: at most one image. -/
+/-- `f° f ≤ 𝟙` read as: at most one image. -/
 theorem fun_of_simple {α β : Type} {T : _root_.Rel α β} (h : T° ≫ T ≤ 𝟙 β) : Relator.RightUnique T :=
   fun ⦃a b b'⦄ h₁ h₂ => h b b' ⟨a, h₁, h₂⟩
 

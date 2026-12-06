@@ -8,7 +8,7 @@ public section
 /-! The Prelude law `estMap`: `(𝟙÷∋)E(f) est(R) = f` — the `R`-extreme of a singleton is itself.
 
 `(𝟙÷∋)` is `lamDen (𝟙 _)`, `est(R)` is `estDen TQ` with `R = qtDen TQ`. Only `simple(f)` is used: where `f a` is empty
-both sides are empty, and `dom(f) = 𝟙` and `𝟙 ⊑ R` (the extreme of a one-element list needs no comparison) are not
+both sides are empty, and `dom(f) = 𝟙` and `𝟙 ≤ R` (the extreme of a one-element list needs no comparison) are not
 needed, so the theorem is stated with `simple(f)` alone, which gives the Prelude law at every `R` and every `f` with
 `dom(f) = 𝟙`. -/
 namespace Rel.Lang

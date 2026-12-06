@@ -17,7 +17,7 @@ acyclicity is assumed. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-! ### The forest hylomorphism `hylo(⟨𝟙, K⟩, S)` read pointwise -/
 
@@ -755,8 +755,8 @@ macro "atom_nonneg" : tactic =>
 
 /-- **`c(B, r) max = best(B, r) cost(r)`** (`cMax` of `Party.lean`): the larger of the best include/exclude costs is
     the cost of a best party. `B` is variable 0, `r` variable 1, `U` the universe of `E`, `N` of `N` (non-negative
-    words). Premises: `r°r ⊑ 𝟙` (`r` simple); `B ⊑ 𝟙B` (every employee of `B` is in `E`, so the recursion stays in
-    `E`); `dom(Λ(party(B))) = 𝟙` (each node's parties form a list); `party(B) ⊑ party(B) dom(cost(r))` (every party
+    words). Premises: `r°r ≤ 𝟙` (`r` simple); `B ≤ 𝟙B` (every employee of `B` is in `E`, so the recursion stays in
+    `E`); `dom(Λ(party(B))) = 𝟙` (each node's parties form a list); `party(B) ≤ party(B) dom(cost(r))` (every party
     has a cost in `N`, so no sum overflows). The hylo indices `k*` are the elaborator's, one per occurrence. -/
 theorem Tm.cMax_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     {hw12 hw41 : QAtomicType.i64.width.isSome = true} {k8 k9 k22 k24 k25 : Nat} {w8 w9 w22 w24 w25 : String}

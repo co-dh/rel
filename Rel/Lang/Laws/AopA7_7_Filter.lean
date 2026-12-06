@@ -11,7 +11,7 @@ freyd's `α subseq L(p) = F(subseq L(p)) S` with `S = [nil, (p×𝟙)cons ∪ π
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- One unfolding of the right fold at `[]`: the seed. -/
 theorem filtStepNil {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
@@ -155,7 +155,7 @@ theorem Tm.keepFst_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (x x' : E
   simp only [Tm.den, rpair, Core.Rel.graph, Core.Rel.comp]
   exact and_congr_right fun _ => ⟨fun ⟨_, rfl, h⟩ => h, fun h => ⟨_, rfl, h⟩⟩
 
-/-- `filter_mono`'s cons arm `F(R°) S ⊑ S R°` with `R°` any `Q` that `cons` commutes past (`⟨π₁, π₂Q⟩cons ⊑ cons Q`), and
+/-- `filter_mono`'s cons arm `F(R°) S ≤ S R°` with `R°` any `Q` that `cons` commutes past (`⟨π₁, π₂Q⟩cons ≤ cons Q`), and
 `p` any relation: the `cons` branch keeps the head `x` and moves `Q` across, the `π₂` branch is natural. -/
 theorem Tm.filterMono_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
     (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons"))).den ρ ≤

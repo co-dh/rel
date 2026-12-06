@@ -6,7 +6,7 @@ import Rel.Lang.Laws.Eunion
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 variable {A B : Obj}
 

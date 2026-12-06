@@ -8,7 +8,7 @@ import Rel.Lang.Laws.AopA5_3
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `𝟙 ⊕ ⟨π₁X,π₂Y⟩`: the action `F(Y,X)` of `F(E,X) = 1+(X×E)` on a pair of relations, as the elaborator builds it. -/
 abbrev Tm.snocBi {O A B E F : Obj} (X : Tm A B) (Y : Tm E F) : Tm (.sum O (.prod A E)) (.sum O (.prod B F)) :=

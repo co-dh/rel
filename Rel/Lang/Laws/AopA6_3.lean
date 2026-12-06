@@ -8,7 +8,7 @@ freyd's `H = ⦇T⦈°⦇h⦈` with `T = [e,S]`, `h = [e',S']` is `⦇[e,S]⦈°
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The hylomorphism `⦇[e,S]⦈° ⦇[e',S']⦈` as the program elaborates it. -/
 abbrev Tm.hyloL {E V W : Obj} (e : Tm .one V) (S : Tm (.prod V E) V) (e' : Tm .one W) (S' : Tm (.prod W E) W) : Tm V W :=
@@ -77,10 +77,10 @@ theorem Tm.hylo_fixed_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod V E) V} {
       obtain ⟨b', hB', hS'⟩ := (foldDen_snoc _ _ _ _ _).1 hB
       exact Or.inr ⟨a', x, b', hS, ⟨L, hA', hB'⟩, hS'⟩
 
-/-- freyd `hylo_le_of_prefixed`: `T°F(X)h ⊑ X → ⦇T⦈°⦇h⦈ ⊑ X`, by induction on the array. -/
+/-- freyd `hylo_le_of_prefixed`: `T°F(X)h ≤ X → ⦇T⦈°⦇h⦈ ≤ X`, by induction on the array. -/
 theorem Tm.hylo_le_of_prefixed_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod V E) V} {e' : Tm .one W}
     {S' : Tm (.prod W E) W} {X : Tm V W} (ρ : Val)
-    (h : (Tm.hyloStep e S e' S' X).den ρ ⊑ X.den ρ) : (Tm.hyloL e S e' S').den ρ ⊑ X.den ρ := by
+    (h : (Tm.hyloStep e S e' S' X).den ρ ≤ X.den ρ) : (Tm.hyloL e S e' S').den ρ ≤ X.den ρ := by
   refine fun a b hab => ?_
   obtain ⟨xs, hA, hB⟩ := (Tm.hyloL_iff ρ e S e' S' a b).1 hab
   clear hab

@@ -8,7 +8,7 @@ public import Rel.Run.Lang.Elab
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 open scoped Rel.Core.Rel
 
 /-! ### `convTm` read back: the converse it builds means the converse (§4.2) -/

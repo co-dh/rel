@@ -15,10 +15,10 @@ universe u v w x
 
 variable {α : Type u} {β : Type v} {γ : Type w} {δ : Type x}
 
-/-- Right division `R / S`: the largest `X` with `X ≫ S ⊑ R` (`le_rdiv_iff`). -/
+/-- Right division `R / S`: the largest `X` with `X ≫ S ≤ R` (`le_rdiv_iff`). -/
 def rdiv (R : Rel α γ) (S : Rel β γ) : Rel α β := fun a b => ∀ c, S b c → R a c
 
-/-- Left division `R \ S = (S° / R°)°`: the largest `X` with `R ≫ X ⊑ S` (`le_ldiv_iff`). -/
+/-- Left division `R \ S = (S° / R°)°`: the largest `X` with `R ≫ X ≤ S` (`le_ldiv_iff`). -/
 def ldiv (R : Rel α β) (S : Rel α γ) : Rel β γ := (rdiv S° R°)°
 
 @[simp] theorem rdiv_apply (R : Rel α γ) (S : Rel β γ) (a : α) (b : β) : rdiv R S a b = ∀ c, S b c → R a c := rfl
@@ -33,7 +33,7 @@ theorem galois_rdiv (S : Rel β γ) : GaloisConnection (α := Rel α β) (· ≫
 theorem galois_ldiv (R : Rel α β) : GaloisConnection (α := Rel β γ) (R ≫ ·) (ldiv R) := fun _ _ =>
   ⟨fun h b c hX a hR => h a c ⟨b, hR, hX⟩, fun h a c ⟨b, hR, hX⟩ => h b c hX a hR⟩
 
-/-- `X / S` is contravariant in `S`: `Y ⊑ X / S ↔ S ⊑ Y \ X`. -/
+/-- `X / S` is contravariant in `S`: `Y ≤ X / S ↔ S ≤ Y \ X`. -/
 theorem galois_div_anti (X : Rel α γ) :
     GaloisConnection (α := Rel β γ) (β := (Rel α β)ᵒᵈ) (fun S => OrderDual.toDual (rdiv X S))
       (fun Y => ldiv (OrderDual.ofDual Y) X) :=

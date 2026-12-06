@@ -7,14 +7,14 @@ import Rel.Lang.PreludeDfn
 /-! # Laws of freyd `AOP/A7_3_Party.lean` (B&dM §7.3, the company party), on the concrete core
 
 The rose tree and the rating sum are not in rel, so `R` is any relation on `[α]` and the list-level premises
-`(𝟙×R°)cons ⊑ cons R°`, `F(R°)C ⊑ C R°` (`C` any `[[α]] ⟶ [α]`, in the book `concat`) stand in for `cons_monotonic` and
+`(𝟙×R°)cons ≤ cons R°`, `F(R°)C ≤ C R°` (`C` any `[[α]] ⟶ [α]`, in the book `concat`) stand in for `cons_monotonic` and
 `concat_monotonic`; the product `R×R` is written `⟨π₁R, π₂R⟩`, the product without the elaborator's definedness guard.
 `Rel/Programs/Aop/A7_3_Party.lean` states each law as `theorem <name> … by Rel.Lang.Tm.<name>_den`. -/
 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `⟨π₁R, π₂R⟩`, the product `R×R` without a guard. -/
 abbrev Tm.prodR {B : Obj} (R : Tm B B) : Tm (.prod B B) (.prod B B) := Tm.pair (Tm.comp Tm.outl R) (Tm.comp Tm.outr R)
@@ -39,7 +39,7 @@ abbrev Tm.crossId {A B C : Obj} (X : Tm B C) : Tm (.prod A B) (.prod A C) :=
 /-- `choose = π₁ ∪ π₂`. -/
 abbrev Tm.chooseT {B : Obj} : Tm (.prod B B) B := Tm.join Tm.outl Tm.outr
 
-/-- B&dM §7.3, first monotonicity claim: `(R×R)° choose ⊑ choose R°`, for any `R`. -/
+/-- B&dM §7.3, first monotonicity claim: `(R×R)° choose ≤ choose R°`, for any `R`. -/
 theorem Tm.chooseRMonotonic_den {B : Obj} {R : Tm B B} (ρ : Val) :
     (Tm.comp (Tm.prodC R) Tm.chooseT).den ρ ≤ (Tm.comp Tm.chooseT (Tm.conv R)).den ρ := by
   refine fun p y => ?_
@@ -52,7 +52,7 @@ theorem Tm.chooseRMonotonic_den {B : Obj} {R : Tm B B} (ρ : Val) :
 abbrev Tm.fmapT {A B : Obj} (X : Tm A B) : Tm (.arr A) (.arr B) := Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) X
 
 /-- **party-mono-branch**: a branch `(𝟙×(F(g) C)) h` is monotonic on `(R×R)°` given its `g` row, its `h` row and
-    `F(R°) C ⊑ C R°` (stronger form: `C` is any `[[α]] ⟶ [α]`, in the book `concat`, whose row the sum makes a leaf). -/
+    `F(R°) C ≤ C R°` (stronger form: `C` is any `[[α]] ⟶ [α]`, in the book `concat`, whose row the sum makes a leaf). -/
 theorem Tm.branchMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (.prod (.arr A) (.arr A)) (.arr A)}
     {h : Tm (.prod A (.arr A)) (.arr A)} {C : Tm (.arr (.arr A)) (.arr A)} (ρ : Val)
     (hg : (Tm.comp (Tm.prodC R) g).den ρ ≤ (Tm.comp g (Tm.conv R)).den ρ)
@@ -77,7 +77,7 @@ theorem Tm.branchMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (.pr
   obtain ⟨y', hh2, hy⟩ := hh' (u.1, w') y ⟨b1, ⟨⟨_, rfl, (show u.1 = b1.1 from (show u.1 = b.1 from hid).trans (show b.1 = b1.1 from hid2))⟩, ⟨_, rfl, hw⟩⟩, hh1⟩
   exact ⟨y', ⟨(u.1, w'), ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, qs', hg1, hC2⟩⟩, hh2⟩, hy⟩
 
-/-- `(R×R)° π₂ ⊑ π₂ R°` (law 4 of the product calculus), the `g := π₂` row of `include`. -/
+/-- `(R×R)° π₂ ≤ π₂ R°` (law 4 of the product calculus), the `g := π₂` row of `include`. -/
 theorem Tm.prodRConvOutr_den {B : Obj} {R : Tm B B} (ρ : Val) :
     (Tm.comp (Tm.prodC R) Tm.outr).den ρ ≤ (Tm.comp Tm.outr (Tm.conv R)).den ρ := by
   refine fun p y => ?_
@@ -85,8 +85,8 @@ theorem Tm.prodRConvOutr_den {B : Obj} {R : Tm B B} (ρ : Val) :
   rintro ⟨b, ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩, rfl⟩
   exact ⟨p.2, rfl, h2⟩
 
-/-- **party-mono-branch, `include` row**: `(𝟙×F((R×R)°)) ((𝟙×(F(π₂) C)) h) ⊑ ((𝟙×(F(π₂) C)) h) R°` — `g := π₂`, and `h`
-    is any `α×[α] ⟶ [α]` with `(𝟙×R°)h ⊑ h R°` (in the book `cons`). -/
+/-- **party-mono-branch, `include` row**: `(𝟙×F((R×R)°)) ((𝟙×(F(π₂) C)) h) ≤ ((𝟙×(F(π₂) C)) h) R°` — `g := π₂`, and `h`
+    is any `α×[α] ⟶ [α]` with `(𝟙×R°)h ≤ h R°` (in the book `cons`). -/
 theorem Tm.includeMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {h : Tm (.prod A (.arr A)) (.arr A)}
     {C : Tm (.arr (.arr A)) (.arr A)} (ρ : Val)
     (hh : (Tm.comp (Tm.crossId (Tm.conv R)) h).den ρ ≤ (Tm.comp h (Tm.conv R)).den ρ)
@@ -95,9 +95,9 @@ theorem Tm.includeMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {h : Tm (.p
       (Tm.comp (Tm.comp (Tm.crossId (Tm.comp (Tm.fmapT Tm.outr) C)) h) (Tm.conv R)).den ρ :=
   Tm.branchMonotonic_den ρ (Tm.prodRConvOutr_den ρ) hh hC
 
-/-- **party-mono-branch, `exclude` row**: `(𝟙×F((R×R)°)) (π₂ F(g) C) ⊑ (π₂ F(g) C) R°` given the `g` row
-    `(R×R)° g ⊑ g R°` (stronger form: `g` is any `[α]×[α] ⟶ [α]`; `g = choose` by `chooseRMonotonic`) and
-    `F(R°) C ⊑ C R°`. -/
+/-- **party-mono-branch, `exclude` row**: `(𝟙×F((R×R)°)) (π₂ F(g) C) ≤ (π₂ F(g) C) R°` given the `g` row
+    `(R×R)° g ≤ g R°` (stronger form: `g` is any `[α]×[α] ⟶ [α]`; `g = choose` by `chooseRMonotonic`) and
+    `F(R°) C ≤ C R°`. -/
 theorem Tm.excludeMonotonic_den {A S : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (.prod (.arr A) (.arr A)) (.arr A)}
     {C : Tm (.arr (.arr A)) (.arr A)} (ρ : Val)
     (hg : (Tm.comp (Tm.prodC R) g).den ρ ≤ (Tm.comp g (Tm.conv R)).den ρ)
@@ -120,8 +120,8 @@ theorem Tm.excludeMonotonic_den {A S : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (
   obtain ⟨w', hC2, hw⟩ := hC' qs' y ⟨qs, hg2, hC1⟩
   exact ⟨w', ⟨qs', ⟨_, rfl, hg1⟩, hC2⟩, hw⟩
 
-/-- **party-mono** (B&dM §7.3's headline): `(𝟙×F((R×R)°)) ⟨X, Y⟩ ⊑ ⟨X, Y⟩ (R×R)°` from the two component rows
-    `(𝟙×F((R×R)°)) X ⊑ X R°` and the same for `Y` (the `include` and `exclude` rows). -/
+/-- **party-mono** (B&dM §7.3's headline): `(𝟙×F((R×R)°)) ⟨X, Y⟩ ≤ ⟨X, Y⟩ (R×R)°` from the two component rows
+    `(𝟙×F((R×R)°)) X ≤ X R°` and the same for `Y` (the `include` and `exclude` rows). -/
 theorem Tm.pairMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {X Y : Tm (.prod A (.arr (.prod (.arr A) (.arr A)))) (.arr A)}
     (ρ : Val)
     (hX : (Tm.comp (Tm.crossId (Tm.fmapT (Tm.prodC R))) X).den ρ ≤ (Tm.comp X (Tm.conv R)).den ρ)
@@ -139,7 +139,7 @@ theorem Tm.pairMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {X Y : Tm (.pr
   exact ⟨(p1, p2), ⟨hp1, hp2⟩, ⟨_, rfl, hq1⟩, ⟨_, rfl, hq2⟩⟩
 
 /-- **party-mono**: the book's `S = ⟨include, exclude⟩` with `include = (𝟙×(F(π₂) C)) h` and `exclude = π₂ F(choose) C`,
-    for `h` with `(𝟙×R°)h ⊑ h R°` and `C` with `F(R°)C ⊑ C R°` (stronger form: `h`, `C` any, `R` any). -/
+    for `h` with `(𝟙×R°)h ≤ h R°` and `C` with `F(R°)C ≤ C R°` (stronger form: `h`, `C` any, `R` any). -/
 theorem Tm.partyMono_den {A : Obj} {R : Tm (.arr A) (.arr A)} {h : Tm (.prod A (.arr A)) (.arr A)}
     {C : Tm (.arr (.arr A)) (.arr A)} (ρ : Val)
     (hh : (Tm.comp (Tm.crossId (Tm.conv R)) h).den ρ ≤ (Tm.comp h (Tm.conv R)).den ρ)
@@ -151,7 +151,7 @@ theorem Tm.partyMono_den {A : Obj} {R : Tm (.arr A) (.arr A)} {h : Tm (.prod A (
         (Tm.comp (Tm.comp (Tm.outr (A := A)) (Tm.fmapT Tm.chooseT)) C)) (Tm.prodC R)).den ρ :=
   Tm.pairMonotonic_den ρ (Tm.includeMonotonic_den ρ hh hC) (Tm.excludeMonotonic_den ρ (Tm.chooseRMonotonic_den ρ) hC)
 
-/-- `f ⊑ Λ(f) est(Q)` for a simple `f` (freyd `graph_le_Λ_est`: a map is its own best output; `est(Q)` is `est(Q ∪ 𝟙)`, so no
+/-- `f ≤ Λ(f) est(Q)` for a simple `f` (freyd `graph_le_Λ_est`: a map is its own best output; `est(Q)` is `est(Q ∪ 𝟙)`, so no
     reflexivity of `Q` is needed). -/
 theorem Tm.graphLeLamEst_den {A B : Obj} {f : Tm B A} {Q : Tm A A} (ρ : Val)
     (hs : (Tm.comp (Tm.conv f) f).den ρ ≤ (Tm.id (A := A)).den ρ)

@@ -9,7 +9,7 @@ import Rel.Lang.Laws.AopA5_5_TypeFunctor
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- Proposition 9.2 (B&dM p.222): a cost `cost` that is a map, an algebra `h` with `h cost = F(cost) k`, and `k`
     monotonic on `S`: `h` is monotonic on `cost S cost°`. Pointwise on the list: pick the costs `cs` of `xs`, the

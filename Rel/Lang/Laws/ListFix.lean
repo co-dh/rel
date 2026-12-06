@@ -13,7 +13,7 @@ product law the `consNat` calc cites. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `nil ⦇[e,S]⦈ʳ = e`, at the term the program elaborates: `nil` behind the universe `uni(1)` of its source, which
     `Tm.uni_one_comp` drops. -/
@@ -140,10 +140,10 @@ theorem Tm.prodCrossR_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Va
 
 /-! ### LF-3b: `zip`, `τ` and `fold1` (§3, §5) -/
 
-/-- `(F(S)×F(T)) zip ⊑ zip F(S×T)`: `zip` truncates to the shorter list and `F` keeps the length, so `S` and `T` move
+/-- `(F(S)×F(T)) zip ≤ zip F(S×T)`: `zip` truncates to the shorter list and `F` keeps the length, so `S` and `T` move
     along; `S×T` behind the guard `dom S × dom T` the program elaborates. -/
 theorem Tm.zipLax2_den {A B C D : Obj} {S : Tm A B} {T : Tm C D} (ρ : Val) :
-    Core.Rel.le
+    LE.le
       (Tm.den ρ (((Tm.pair (.comp .outl ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))
           (.comp .outr ((Tm.prim mapRow : Tm (.arr C) (.arr D)).arg T))) : Tm (.prod (.arr A) (.arr C)) (.prod (.arr B) (.arr D))).comp
         (Tm.prim (rowOf "zip") : Tm (.prod (.arr B) (.arr D)) (.arr (.prod B D)))))
@@ -162,9 +162,9 @@ theorem Tm.zipLax2_den {A B C D : Obj} {S : Tm A B} {T : Tm C D} (ρ : Val) :
   simp only [List.getElem_zip]
   exact ⟨⟨_, rfl, hS t h1 (by omega)⟩, ⟨_, rfl, hT t h2 (by omega)⟩⟩
 
-/-- `(𝟙×F(T)) zip ⊑ zip F(𝟙×T)` as the program elaborates it: `Tm.zipLax2_den` at `S = 𝟙`, `F(𝟙) = 𝟙`. -/
+/-- `(𝟙×F(T)) zip ≤ zip F(𝟙×T)` as the program elaborates it: `Tm.zipLax2_den` at `S = 𝟙`, `F(𝟙) = 𝟙`. -/
 theorem Tm.zipLax_den {A B C : Obj} (ρ : Val) :
-    Core.Rel.le
+    LE.le
       (Tm.den ρ (((Tm.outl.comp Tm.id : Tm (.prod (.arr A) (.arr B)) (.arr A)).pair
         (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg (Tm.var 0 : Tm B C)))).comp
         (Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr C)) (.arr (.prod A C)))))
@@ -264,7 +264,7 @@ theorem Tm.fold1Fmap_den {C A B : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
   rw [← Core.Rel.comp_assoc]
   exact congrArg (· ≫ _) key
 
-/-- `fold1(w, S) ⊑ fold1(w', S') T` when `w ⊑ w' T` and `(𝟙×T) S ⊑ S' T`: `tex_fusion` along `inl° inl ∪ inr° T inr`,
+/-- `fold1(w, S) ≤ fold1(w', S') T` when `w ≤ w' T` and `(𝟙×T) S ≤ S' T`: `tex_fusion` along `inl° inl ∪ inr° T inr`,
     the sum functor `1+T`, which meets `inr°` as `(1+T) inr° = inr° T`. -/
 theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
     {w : Tm A B} {S : Tm (.prod A B) B} {w' : Tm A B'}
@@ -305,8 +305,8 @@ theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
       obtain ⟨v1, hS', hT1⟩ := hS (d, c0) b1 ⟨(d, b0), hp, hS0⟩
       exact ⟨v1, hS', b1, hT1, rfl⟩
 
-/-- `fold1Lax_den` with its two premises read as the one `NE(𝟙,T) [w,S] ⊑ [w',S'] T` (`NE(𝟙,T) = 𝟙+(𝟙×T)`,
-    `NE(A,X) = A + A×X`): its `inl` and `inr` components are `w ⊑ w' T` and `(𝟙×T) S ⊑ S' T`. -/
+/-- `fold1Lax_den` with its two premises read as the one `NE(𝟙,T) [w,S] ≤ [w',S'] T` (`NE(𝟙,T) = 𝟙+(𝟙×T)`,
+    `NE(A,X) = A + A×X`): its `inl` and `inr` components are `w ≤ w' T` and `(𝟙×T) S ≤ S' T`. -/
 theorem Tm.nonEmptyLax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
     {w : Tm A B} {S : Tm (.prod A B) B} {w' : Tm A B'} {S' : Tm (.prod A B') B'} {T : Tm B' B} (ρ : Val)
     (h : (Tm.comp (Tm.join (.comp (.conv .inl) (.comp .id .inl))
@@ -556,9 +556,9 @@ private theorem Tm.mapAll2 {A B : Obj} {S : Tm A B} (ρ : Val) (xs ys) :
     Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S) xs ys ↔ List.Forall₂ (S.den ρ) xs ys := by
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow]; exact mapDen_all2 _ xs ys
 
-/-- `F(S) at(0) ⊑ at(0) S`. -/
+/-- `F(S) at(0) ≤ at(0) S`. -/
 theorem Tm.headLax_den {A B : Obj} {S : Tm A B} (ρ : Val) :
-    Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp Tm.headAt))
+    LE.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp Tm.headAt))
       (Tm.den ρ ((Tm.headAt : Tm (.arr A) A).comp S)) := by
   refine fun xs b ⟨ys, hxy, hb⟩ => ?_
   obtain ⟨hl, rfl⟩ := (Tm.headAt_den ρ ys b).1 hb
@@ -566,10 +566,10 @@ theorem Tm.headLax_den {A B : Obj} {S : Tm A B} (ρ : Val) :
   | nil => simp at hl
   | cons hab _ => exact ⟨_, (Tm.headAt_den ρ _ _).2 ⟨by simp, rfl⟩, by simpa using hab⟩
 
-/-- `F(S) drop(1) ⊑ drop(1) F(S)`. -/
+/-- `F(S) drop(1) ≤ drop(1) F(S)`. -/
 theorem Tm.dropOneLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
     {os os' : List Obj} {k k' : Nat} (ρ : Val) :
-    Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
+    LE.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
         (Tm.cutLit B c cv os k .outr .outl [1])))
       (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl [1]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
   refine fun xs zs ⟨ys, hxy, hz⟩ => ?_
@@ -577,10 +577,10 @@ theorem Tm.dropOneLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : 
   cases (Tm.mapAll2 ρ xs _).1 hxy with
   | cons _ h => exact ⟨_, (Tm.cutLit_dropOne ρ k' _ _).2 ⟨_, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
 
-/-- `F(S) drop(-1) ⊑ drop(-1) F(S)`. -/
+/-- `F(S) drop(-1) ≤ drop(-1) F(S)`. -/
 theorem Tm.dropLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
     {os os' : List Obj} {k k' : Nat} (ρ : Val) :
-    Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
+    LE.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
         (Tm.cutLit B c cv os k .outr .outl [18446744073709551615])))
       (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl [18446744073709551615]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
   refine fun xs zs ⟨ys, hxy, hz⟩ => ?_
@@ -588,10 +588,10 @@ theorem Tm.dropLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' :
   obtain ⟨ws, d, rfl, h, -⟩ := List.Forall₂.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
   exact ⟨ws, (Tm.cutLit_dropLast ρ k' _ _).2 ⟨d, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
 
-/-- `F(S) take(-1) ⊑ take(-1) F(S)`. -/
+/-- `F(S) take(-1) ≤ take(-1) F(S)`. -/
 theorem Tm.takeLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
     {os os' : List Obj} {k k' : Nat} (ρ : Val) :
-    Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
+    LE.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
         (Tm.cutLit B c cv os k .outl .outr [18446744073709551615])))
       (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outl .outr [18446744073709551615]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
   refine fun xs zs ⟨ys, hxy, hz⟩ => ?_

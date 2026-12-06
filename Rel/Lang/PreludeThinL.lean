@@ -13,7 +13,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 open Classical
 
 /-- The step of `thinL(Q)` on `(x, ys)`, `h` the pair `(x, head ys)`, `c` the coreflexive `cor(Q)` on pairs and `tl`

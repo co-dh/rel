@@ -154,7 +154,7 @@ rel_program objRelator where
 #guard ((Tm.fold (Tm.id : Tm .long .long) (Tm.var 2 : Tm (.prod .long .long) .long)).uses 2) == 2
 
 theorem Tm.meetLe_den (ρ : Val) :
-    Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm A B).meet (Tm.var 1))) (Tm.den ρ (Tm.var 0 : Tm A B)) :=
+    LE.le (Tm.den ρ ((Tm.var 0 : Tm A B).meet (Tm.var 1))) (Tm.den ρ (Tm.var 0 : Tm A B)) :=
   inf_le_left
 
 open Rel.Programs.prelude Rel.Programs.listFix in

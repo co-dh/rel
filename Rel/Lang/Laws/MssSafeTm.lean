@@ -9,7 +9,7 @@ import Rel.Lang.PreludeSuffix
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 theorem Prim.den_prefix {B : Obj} : Prim.den (rowOf "prefix") (.arr B) (.arr B) [] = splitDen true B.El := by
   have hs : (rowOf "prefix").sig = ([], .list (.var {} "B"), .list (.var {} "B")) := rfl

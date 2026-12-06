@@ -9,13 +9,13 @@ import Rel.Lang.Laws.EstPoly
 /-! # `party(B) setify = Λ(under(B)) subseq (𝟙 − dom(∋ ∩ (∋ B))) setify` (B&dM §7.3, the company party)
 
 `Rel/Programs/Party.lean` claims the parties of `e`, as sets, are exactly the sets of employees under `e` with no one
-beside his boss. Premises: `B°B ⊑ 𝟙` (each employee has at most one boss, so two children's subtrees are disjoint) and
+beside his boss. Premises: `B°B ≤ 𝟙` (each employee has at most one boss, so two children's subtrees are disjoint) and
 `dom(party(B)) = 𝟙` (every employee has a party, so no cycle lies below him; the right side is never empty). -/
 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-! ### `under(B) = B°*` read as the least fixed point the row `star` means -/
 
@@ -322,7 +322,7 @@ abbrev Tm.partyT (k : Nat) (w : String) : Tm .long (.arr .long) := Tm.comp (Tm.f
 
 /-- **`party(B) setify = Λ(under(B)) subseq (𝟙 − dom(∋ ∩ (∋ B))) setify`** (`partySet` of `Party.lean`): the parties
     of an employee, as sets, are the sets of employees under him with no one beside his boss. `B` is variable 0, `U` the
-    universe of `E`. Premises: `B°B ⊑ 𝟙` (each employee has at most one boss, so the subtrees of two children are
+    universe of `E`. Premises: `B°B ≤ 𝟙` (each employee has at most one boss, so the subtrees of two children are
     disjoint and a party built from them stays independent); `dom(party(B)) = 𝟙` (each employee has a party, so no
     cycle lies below him; the right side always holds the empty set, so this is needed). The hylo indices `k*` are the
     elaborator's, one per occurrence. -/

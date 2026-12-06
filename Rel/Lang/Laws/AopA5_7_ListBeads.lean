@@ -8,7 +8,7 @@ import Rel.Lang.PrefixFold
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The row `prefix` relates `xs` to its list prefixes. -/
 theorem Tm.prefixRow_iff (ρ : Val) {B : Obj} (xs ys : List B.El) :
@@ -16,7 +16,7 @@ theorem Tm.prefixRow_iff (ρ : Val) {B : Obj} (xs ys : List B.El) :
   rw [← Tm.prefixFold_row ρ (Tm.prefixSeed B) (Tm.prefixFold_seed ρ)]
   exact Tm.prefixFold_iff ρ _ (Tm.prefixFold_seed ρ) xs ys
 
-/-- `L(R) prefix ⊑ prefix L(R)`: a prefix `w` of an `R`-image `ys` of `xs` is the `R`-image of the prefix of `xs`
+/-- `L(R) prefix ≤ prefix L(R)`: a prefix `w` of an `R`-image `ys` of `xs` is the `R`-image of the prefix of `xs`
     of the same length. -/
 theorem mapDen_prefix_lax {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : List A.El) (ys w : List B.El)
     (h : mapDen T xs ys) (hw : w <+: ys) : ∃ v, v <+: xs ∧ mapDen T v w := by
@@ -30,7 +30,7 @@ theorem mapDen_prefix_lax {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs
     rw [List.getElem_append_left hi2] at e
     simpa using e
 
-/-- `F(R) prefix ⊑ prefix F(R)` (freyd `prefix_lax_natural` at the list relator). -/
+/-- `F(R) prefix ≤ prefix F(R)` (freyd `prefix_lax_natural` at the list relator). -/
 theorem Tm.prefixLaxNatural_den {A B : Obj} {R : Tm A B} (ρ : Val) :
     (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R) (Tm.prim (rowOf "prefix") : Tm (.arr B) (.arr B))).den ρ ≤
       (Tm.comp (Tm.prim (rowOf "prefix") : Tm (.arr A) (.arr A)) (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R)).den ρ := by

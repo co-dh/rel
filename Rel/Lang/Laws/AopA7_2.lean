@@ -10,7 +10,7 @@ import Rel.Lang.Laws.Power
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 variable {E V : Obj}
 
@@ -51,8 +51,8 @@ theorem greedyLe_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Re
   obtain ⟨ys, hy⟩ := hF xs
   exact ⟨ys, hy, (estDen_lam TQ hy w).2 (main xs w h)⟩
 
-/-- **`greedy`** as the prelude states it, at the list relator: `⦇[Λ(e) est(Q), Λ(S) est(Q)]⦈ʳ ⊑ Λ(⦇[e, S]⦈ʳ) est(Q)`
-    when `Q ∪ 𝟙` is transitive and `⟨π₁, π₂(Q ∪ 𝟙)⟩ S ⊑ S (Q ∪ 𝟙)` (`S` monotone on `Q ∪ 𝟙`, freyd's `Pres S R`);
+/-- **`greedy`** as the prelude states it, at the list relator: `⦇[Λ(e) est(Q), Λ(S) est(Q)]⦈ʳ ≤ Λ(⦇[e, S]⦈ʳ) est(Q)`
+    when `Q ∪ 𝟙` is transitive and `⟨π₁, π₂(Q ∪ 𝟙)⟩ S ≤ S (Q ∪ 𝟙)` (`S` monotone on `Q ∪ 𝟙`, freyd's `Pres S R`);
     `Λ(⦇[e, S]⦈ʳ)` is total (`Λ(e)` and `Λ(S)` need not be: `est` of an array is read off the array). The seed `uni(1)` in front of `Λ(e) est(Q)` changes nothing on `1`. -/
 theorem Tm.greedy_den {e : Tm .one V} {S : Tm (.prod E V) V} {Q : Tm V V} (ρ : Val)
     (htr : (Tm.comp (Tm.join Q Tm.id) (Tm.join Q Tm.id)).den ρ ≤ (Tm.join Q Tm.id).den ρ)
@@ -98,8 +98,8 @@ theorem Tm.den_lam_eq {A B : Obj} (ρ : Val) (X : Tm A B) : (Tm.lam X).den ρ = 
 theorem Tm.mem_den {A : Obj} (ρ : Val) : (Tm.mem : Tm (.arr A) A).den ρ = memDen := by
   simp only [Tm.den]
 
-/-- `est(Q) ⊑ ∋` (an extreme element is a member), carried through the list relator and postcomposed with `f`:
-    `F(est(Q)) f ⊑ F(∋) f`. -/
+/-- `est(Q) ≤ ∋` (an extreme element is a member), carried through the list relator and postcomposed with `f`:
+    `F(est(Q)) f ≤ F(∋) f`. -/
 theorem Tm.fmapEstCompLeFmapEpsComp_den {B C : Obj} {f : Tm (.arr B) C} {Q : Tm B B} (ρ : Val) :
     (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))))
       f).den ρ ≤ (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.mem : Tm (.arr B) B)) f).den ρ := by
@@ -109,8 +109,8 @@ theorem Tm.fmapEstCompLeFmapEpsComp_den {B C : Obj} {f : Tm (.arr B) C} {Q : Tm 
       rw [Tm.est_den] at h; exact ((estDen_iff _ _ _).1 h).1))
   exact fun a c ⟨b, h1, h2⟩ => ⟨b, hm _ _ h1, h2⟩
 
-/-- `distributes_of_pres` on relations at the list relator, `F(est Q) f ⊑ Λ(F(∋) f) est Q` when `f` is simple and
-    monotone, `F(R°) f ⊑ f R°` for `R = Q ∪ 𝟙` (`J' b c ↔ Q c b ∨ b = c`). Path: `ys` picks the `Q`-extreme `ys[t]` of
+/-- `distributes_of_pres` on relations at the list relator, `F(est Q) f ≤ Λ(F(∋) f) est Q` when `f` is simple and
+    monotone, `F(R°) f ≤ f R°` for `R = Q ∪ 𝟙` (`J' b c ↔ Q c b ∨ b = c`). Path: `ys` picks the `Q`-extreme `ys[t]` of
     each `zs[t]`; another pick `ys'` has `ys'[t] = ys[t]` or `Q(ys[t], ys'[t])`, so `ys' F(J') ys`, `f` carries it to
     `f ys' c` with `J' c w`, that is `c = w` or `Q(w, c)`: `w = f ys` is the extreme of the images of all picks. -/
 theorem distributesOfPres_core {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))

@@ -17,7 +17,7 @@ import all Init.Data.Array.Basic
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 open Classical
 
 /-- The shape of both bodies: `cat°` cut to the cuts `(a, b)` whose first half has the count `N` (`L` the count) or

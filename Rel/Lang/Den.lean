@@ -23,7 +23,7 @@ namespace Rel.Lang
 
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The meaning of each variable `k`, at the objects the term asks for: an arrow `A ⟶ B` of `Rel(Set)` between the
     elements of the two objects. -/
@@ -1302,7 +1302,7 @@ theorem Tm.den_congr : ∀ {A B : Obj} (t : Tm A B) (ρ ρ' : Val), (∀ i ∈ t
 /-- `ρ'` grows `ρ` at the variable `k` and agrees with it at every other. -/
 def Val.Grow (k : Nat) (ρ ρ' : Val) : Prop := (∀ A B, ρ k A B ≤ ρ' k A B) ∧ ∀ i, i ≠ k → ρ i = ρ' i
 
-/-- `X ⊑ Y` read with the sign `s`: `true` keeps it, `false` turns it round. -/
+/-- `X ≤ Y` read with the sign `s`: `true` keeps it, `false` turns it round. -/
 def sle (s : Bool) {A B : Obj} (X Y : _root_.Rel (Obj.El A) (Obj.El B)) : Prop := cond s (X ≤ Y) (Y ≤ X)
 
 theorem Val.Grow.congr {k : Nat} {ρ ρ' : Val} (g : Grow k ρ ρ') {A B : Obj} {t : Tm A B}
@@ -1397,7 +1397,7 @@ inductive Sems.le : List Sem → List Sem → Prop
   | cons {X Y : Obj} {T T' : _root_.Rel (Obj.El X) (Obj.El Y)} {ss ss' : List Sem} :
     T ≤ T' → Sems.le ss ss' → Sems.le (⟨X, Y, T⟩ :: ss) (⟨X, Y, T'⟩ :: ss')
 
-/-- `ss ⊑ ss'` are at the same objects, which `Prim.objs` reads. -/
+/-- `ss ≤ ss'` are at the same objects, which `Prim.objs` reads. -/
 theorem Sems.le.objs {ss ss' : List Sem} (h : Sems.le ss ss') :
     ss.map (fun s => (s.1, s.2.1)) = ss'.map fun s => (s.1, s.2.1) := by
   induction h with

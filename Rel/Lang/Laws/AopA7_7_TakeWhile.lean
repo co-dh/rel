@@ -12,7 +12,7 @@ a prefix `v` of `x :: xs` is `[]` or `x :: v'` with `v'` a prefix of `xs`, and `
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The fixed-point equation of `⦇[nil, nil ∪ cons]⦈ʳ ≫ F(P)` at the step `⟨π₁P, π₂⟩cons ∪ nil`, for any `P`. -/
 theorem twPrefix_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
@@ -105,7 +105,7 @@ theorem Tm.nilPair_iff {E : Obj} (ρ : Val) (a : (Obj.prod E (.arr E)).El) (w : 
     (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ a w ↔ w = [] := by
   simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph]
 
-/-- `(𝟙×Q) ⊸ nil ⊑ ⊸ nil` (`takewhile_mono_disc`), for any `Q`: `⊸` discards the pair. -/
+/-- `(𝟙×Q) ⊸ nil ≤ ⊸ nil` (`takewhile_mono_disc`), for any `Q`: `⊸` discards the pair. -/
 theorem Tm.takewhileMonoDisc_den {E : Obj} {Q : Tm (.arr E) (.arr E)} (ρ : Val) :
     (Tm.comp (Tm.keepFst Q) (Tm.nil : Tm (.prod E (.arr E)) (.arr E))).den ρ ≤
       (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ :=
@@ -159,8 +159,8 @@ theorem Tm.takewhileMonoFork_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E
     · obtain ⟨b, hb, hn'⟩ := (hn _ _).1 h
       exact ⟨b, hb, (Tm.twStep_iff ρ p b.1 b.2 w).2 (Or.inr ((Tm.nilPair_iff ρ _ _).1 hn'))⟩
 
-/-- `⟨π₁p, π₂Q⟩cons ⊑ ⟨π₁p, π₂⟩cons Q` (`takewhile_mono_slide`), for any `p` and any `Q` that `cons` commutes past
-(`⟨π₁, π₂Q⟩cons ⊑ cons Q`). -/
+/-- `⟨π₁p, π₂Q⟩cons ≤ ⟨π₁p, π₂⟩cons Q` (`takewhile_mono_slide`), for any `p` and any `Q` that `cons` commutes past
+(`⟨π₁, π₂Q⟩cons ≤ cons Q`). -/
 theorem Tm.takewhileMonoSlide_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
     (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E))).den ρ ≤ (Tm.comp (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ) :
     (Tm.comp (Tm.pair (Tm.comp Tm.outl p) (Tm.comp Tm.outr Q)) (Tm.prim (rowOf "cons"))).den ρ ≤
@@ -173,15 +173,15 @@ theorem Tm.takewhileMonoSlide_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr 
   subst hy
   exact ⟨a :: u, (Tm.pcons_iff ρ p x u _).2 ⟨a, hp, rfl⟩, hQy⟩
 
-/-- `⊸ nil Q = ⊸ nil` (`takewhile_mono_nil`) for a `Q` that keeps `[]` as it is: `nil Q ⊑ nil` and `nil ⊑ nil Q`. -/
+/-- `⊸ nil Q = ⊸ nil` (`takewhile_mono_nil`) for a `Q` that keeps `[]` as it is: `nil Q ≤ nil` and `nil ≤ nil Q`. -/
 theorem Tm.takewhileMonoNil_den {E : Obj} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
     (h1 : (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ ≤ (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ)
     (h2 : (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ ≤ (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ) :
     (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ = (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ :=
   _root_.le_antisymm h1 h2
 
-/-- `(𝟙×Q)(⟨π₁p, π₂⟩cons ∪ ⊸ nil) ⊑ (⟨π₁p, π₂⟩cons ∪ ⊸ nil)Q` (`takewhile_mono_cons`), for any `p` and any `Q` that `cons`
-commutes past (`⟨π₁, π₂Q⟩cons ⊑ cons Q`) and keeps `[]` (`nil ⊑ nil Q`). -/
+/-- `(𝟙×Q)(⟨π₁p, π₂⟩cons ∪ ⊸ nil) ≤ (⟨π₁p, π₂⟩cons ∪ ⊸ nil)Q` (`takewhile_mono_cons`), for any `p` and any `Q` that `cons`
+commutes past (`⟨π₁, π₂Q⟩cons ≤ cons Q`) and keeps `[]` (`nil ≤ nil Q`). -/
 theorem Tm.takewhileMonoCons_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
     (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E))).den ρ ≤
       (Tm.comp (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ)
@@ -253,8 +253,8 @@ theorem Tm.snocBiQ_inr_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (x : 
   · rintro ⟨u', h, rfl⟩
     exact Or.inr ⟨(x, u), rfl, (x, u'), ⟨⟨x, rfl, rfl⟩, ⟨u, rfl, h⟩⟩, rfl⟩
 
-/-- `F(Q)[nil, S] ⊑ [nil, S]Q` (`takewhile_mono`) for `S = ⟨π₁p, π₂⟩cons ∪ ⊸ nil`, any `p`, and any `Q` that `cons`
-commutes past (`⟨π₁, π₂Q⟩cons ⊑ cons Q`) and keeps `[]` (`nil ⊑ nil Q`), with `F(Q) = [𝟙 inl, ⟨π₁𝟙, π₂Q⟩ inr]`. -/
+/-- `F(Q)[nil, S] ≤ [nil, S]Q` (`takewhile_mono`) for `S = ⟨π₁p, π₂⟩cons ∪ ⊸ nil`, any `p`, and any `Q` that `cons`
+commutes past (`⟨π₁, π₂Q⟩cons ≤ cons Q`) and keeps `[]` (`nil ≤ nil Q`), with `F(Q) = [𝟙 inl, ⟨π₁𝟙, π₂Q⟩ inr]`. -/
 theorem Tm.takewhileMono_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
     (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E))).den ρ ≤
       (Tm.comp (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ)
@@ -280,7 +280,7 @@ theorem Tm.takewhileMono_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (
     exact ⟨y, (Tm.twAlg_inr_iff ρ p (x, u) y).2 hy, hQy⟩
 
 /-- `takewhile(p) = Λ(X) est(Q)` is simple (`takewhile_simple`) for any `X` and `Q` such that two images of one point that
-`Q ∪ 𝟙` orders both ways are equal (`X°X ∩ ((Q ∪ 𝟙) ∩ (Q ∪ 𝟙)°) ⊑ 𝟙`): the extreme of a set is unique. -/
+`Q ∪ 𝟙` orders both ways are equal (`X°X ∩ ((Q ∪ 𝟙) ∩ (Q ∪ 𝟙)°) ≤ 𝟙`): the extreme of a set is unique. -/
 theorem Tm.takewhileSimple_den {E : Obj} {X Q : Tm (.arr E) (.arr E)} (ρ : Val)
     (h : (Tm.meet (Tm.comp (Tm.comp Tm.id X).conv X) (Tm.meet (Tm.join Q Tm.id) (Tm.join Q.conv Tm.id))).den ρ ≤ (Tm.id : Tm (.arr E) (.arr E)).den ρ) :
     (Tm.comp (Tm.comp Tm.id (Tm.comp (Tm.lam X) (Tm.est (pairTest Q)))).conv (Tm.comp (Tm.lam X) (Tm.est (pairTest Q)))).den ρ ≤

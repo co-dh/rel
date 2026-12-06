@@ -10,7 +10,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `concat` at `[[B]] ⟶ [B]`: the left fold from `nil` of the row `cat`. -/
 def Tm.concatDef (B : Obj) : Tm (.arr (.arr B)) (.arr B) := .fold .nil (.prim (rowOf "cat"))

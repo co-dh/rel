@@ -16,7 +16,7 @@ namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 namespace Tab
 variable {k v : Obj}
@@ -50,8 +50,8 @@ end Tab
 namespace GenK
 
 /-- **`νX : S ∩ φ`** (`Tab.nu`): from `S`'s canonical table, rounds `X ↦ X ∩ φ(X)`. Each round holds `ν` (`Φ`
-    monotone, so `ν = TS ∩ Φ(ν) ⊑ X ∩ Φ(X)`) and lies inside `TS`; the last round is its table before it, so
-    `X ⊑ TS ∩ Φ(X)` and `X ⊑ ν` (`le_nu`). -/
+    monotone, so `ν = TS ∩ Φ(ν) ≤ X ∩ Φ(X)`) and lies inside `TS`; the last round is its table before it, so
+    `X ≤ TS ∩ Φ(X)` and `X ≤ ν` (`le_nu`). -/
 theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _root_.Rel (Obj.El A) (Obj.El B)} {Φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)}
     (hS : ∀ K, K.WF → S.Reps K TS) (wS : S.Wf) (hφ : ∀ X, X.WF → ∀ K, K.WF → (φ X).Reps K (Φ (rep X)))
     (wφ : ∀ X, X.WF → (φ X).Wf) (hm : Monotone Φ) :
@@ -98,7 +98,7 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
   exact fun x y _ _ _ => by rw [e]
 
 /-- **`μX : φ`** (`Tab.mu`): from `𝟘`, rounds `X ↦ X ∪ φ(X)` (`Tab.mu_holds`). Each round lies inside `μ` (`Φ`
-    monotone, so `X ∪ Φ(X) ⊑ μ ∪ Φ(μ) = μ`); the answer is a prefixed point of `Φ`, so `μ` lies inside it
+    monotone, so `X ∪ Φ(X) ≤ μ ∪ Φ(μ) = μ`); the answer is a prefixed point of `Φ`, so `μ` lies inside it
     (`mu_le`). A run reaching its cap is an error, which represents anything. -/
 theorem mu_sound {A B : Obj} {w : String} {cap : Nat} {lin : Bool} {φ : Tab A B → Rel A B} {Φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)}
     (hφ : ∀ X, X.WF → ∀ K, K.WF → (φ X).Reps K (Φ (rep X))) (wφ : ∀ X, X.WF → (φ X).Wf) (hm : Monotone Φ)

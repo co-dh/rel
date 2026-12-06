@@ -12,15 +12,15 @@ import Rel.Lang.PreludeMerge
 /-! The two laws of B&dM §7.4 (pp.182-183) on the `Vec` model, over any element type and any pair test `TQ`:
 
 * `estConcat_den`: a cheapest of each of the lists and then a cheapest of those is a cheapest of the lists laid end to
-  end, `TQ` transitive (`F(est(S)) est(S) ⊑ concat est(S)`);
+  end, `TQ` transitive (`F(est(S)) est(S) ≤ concat est(S)`);
 * `cons713_den`: the new element in front of every candidate and then a cheapest of them is beaten by a cheapest first
-  and the element in front of that one, `TQ` monotone for `cons` (`(𝟙×est(R)) cons ⊑ cp F(cons) est(R)`).
+  and the element in front of that one, `TQ` monotone for `cons` (`(𝟙×est(R)) cons ≤ cp F(cons) est(R)`).
 
 The same on the non-empty list's shape with a set-valued `cp` is `Tm.alpha713Set_den` (EstPoly). -/
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 variable {B : Obj}
 
@@ -46,10 +46,10 @@ theorem estConcat_den (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))
       · exact hmb ▸ hmax c hcx hcm
       · exact htr _ _ _ (hbmax _ hmy hmb) (hmax c hcx hcm)
 
-/-- **`estConcat`** as the program elaborates it, `S` the variable `0` transitive: `F(est(S)) est(S) ⊑ concat est(S)`. -/
+/-- **`estConcat`** as the program elaborates it, `S` the variable `0` transitive: `F(est(S)) est(S) ≤ concat est(S)`. -/
 theorem Tm.estConcat_den {B : Obj} (ρ : Val)
-    (h : Core.Rel.le (Tm.den ρ ((Tm.var 0 : Tm B B).comp (Tm.var 0))) (Tm.den ρ (Tm.var 0 : Tm B B))) :
-    Core.Rel.le
+    (h : LE.le (Tm.den ρ ((Tm.var 0 : Tm B B).comp (Tm.var 0))) (Tm.den ρ (Tm.var 0 : Tm B B))) :
+    LE.le
       (Tm.den ρ ((((Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)).arg (Tm.est (pairTest (Tm.var 0 : Tm B B)))).comp
         (Tm.est (pairTest (Tm.var 0 : Tm B B))))))
       (Tm.den ρ (((Tm.prim (rowOf "concat") : Tm (.arr (.arr B)) (.arr B)).comp (Tm.est (pairTest (Tm.var 0 : Tm B B)))))) := by
@@ -97,11 +97,11 @@ theorem cp_den (ρ : Val) {E X : Obj} (a : E.El) (xs : List X.El) :
 /-- **`cons713`** as the program elaborates it, `R` monotone for `cons`: the new element in front of the cheapest of the
     candidates is beaten by the cheapest of the candidates with the element in front of each. -/
 theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val)
-    (hmono : Core.Rel.le
+    (hmono : LE.le
       (Tm.den ρ ((Tm.outl.comp Tm.id).pair (Tm.outr.comp R) : Tm (.prod E (.arr E)) (.prod E (.arr E))))
       (Tm.den ρ (((Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)).comp R).comp
         (Tm.prim (rowOf "uncons") : Tm (.arr E) (.prod E (.arr E)))))) :
-    Core.Rel.le
+    LE.le
       (Tm.den ρ (((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.est (pairTest R)))).comp
         (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) : Tm (.prod E (.arr (.arr E))) (.arr E)))
       (Tm.den ρ (((cpTm E (.arr E)).comp ((Tm.prim mapRow : Tm (.arr (.prod E (.arr E))) (.arr (.arr E))).arg
@@ -344,10 +344,10 @@ theorem _root_.List.Forall₂.snoc_right {α β : Type} {R : α → β → Prop}
     intro xs c h
     cases h with | cons hr ht => obtain ⟨ys, d, rfl, h1, h2⟩ := ih ht; exact ⟨_ :: ys, d, rfl, .cons hr h1, h2⟩
 
-/-- `F(S) moves ⊑ moves F(F(S))` as the program elaborates it, `S` the variable `0`, the calls of `moves` at the object
+/-- `F(S) moves ≤ moves F(F(S))` as the program elaborates it, `S` the variable `0`, the calls of `moves` at the object
     instantiations `os` (of `S`'s target) and `os'` (of its source). -/
 theorem Tm.movesLax_den {A B : Obj} {os os' : List Obj} (ρ : Val) :
-    Core.Rel.le
+    LE.le
       (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)).comp (Tm.movesCall B os)))
       (Tm.den ρ ((Tm.movesCall A os').comp ((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg
         ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))))) := by
@@ -384,11 +384,11 @@ end Rel.Lang
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
-/-- `τ ⊑ τ τ est(S)`: `est(S)` of a one-element list is its element. -/
+/-- `τ ≤ τ τ est(S)`: `est(S)` of a one-element list is its element. -/
 theorem Tm.tauEstPt_den {A : Obj} (ρ : Val) :
-    Core.Rel.le
+    LE.le
       (Tm.den ρ (Tm.prim (rowOf "τ") : Tm A A.arr))
       (Tm.den ρ (((Tm.prim (rowOf "τ") : Tm A A.arr).comp (Tm.prim (rowOf "τ") : Tm A.arr A.arr.arr)).comp
         (Tm.est (pairTest (Tm.var 0 : Tm A.arr A.arr))))) := by

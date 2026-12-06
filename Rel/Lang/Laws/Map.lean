@@ -1,21 +1,21 @@
 import Rel.Lang.Den
 
-/-! A literal with one row is a map: `dom(T) = 𝟙` and `T°T ⊑ 𝟙`. The two laws are about any relation `T` (`dom_of_entire`,
+/-! A literal with one row is a map: `dom(T) = 𝟙` and `T°T ≤ 𝟙`. The two laws are about any relation `T` (`dom_of_entire`,
     `simple_of_fun`); `Tm.dom_single` reads the first off a `Tm.val` table of one row, the form a `{(∗,0)}` literal
     takes, so a `theorem t : dom(zero) = 𝟙 by Rel.Lang.Tm.dom_single` closes its goal as it stands. `Tm.simple_tab`
-    (`T°T ⊑ 𝟙`) and `Tm.corefl_tab` (`T ⊑ 𝟙`) read a literal of any number of rows, its rows decided by the kernel. -/
+    (`T°T ≤ 𝟙`) and `Tm.corefl_tab` (`T ≤ 𝟙`) read a literal of any number of rows, its rows decided by the kernel. -/
 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The domain coreflexive `𝟙 ∩ T T°` of a relation with an image at every point is the identity. -/
 theorem dom_of_entire {α β : Type} {T : _root_.Rel α β} (h : Relator.LeftTotal T) : 𝟙 α ∩ T ≫ T° = 𝟙 α :=
   funext fun a => funext fun _ => propext
     ⟨fun e => e.1, fun e => ⟨e, e ▸ (h a).elim fun b hb => ⟨b, hb, hb⟩⟩⟩
 
-/-- A relation with at most one image at every point is simple: `T° T ⊑ 𝟙`. -/
+/-- A relation with at most one image at every point is simple: `T° T ≤ 𝟙`. -/
 theorem simple_of_fun {α β : Type} {T : _root_.Rel α β} (h : Relator.RightUnique T) : T° ≫ T ≤ 𝟙 β :=
   fun _ _ ⟨_, h₁, h₂⟩ => h h₁ h₂
 
@@ -54,7 +54,7 @@ macro "rows_decide" : tactic => `(tactic| (
       Rel.ValsB.row, Rel.ColB.get]
   decide +kernel))
 
-/-- `T ⊑ 𝟙` for a table `T : A ⟶ A` of `k` rows whose key and value agree on every row, `U` a universe of `A` holding
+/-- `T ≤ 𝟙` for a table `T : A ⟶ A` of `k` rows whose key and value agree on every row, `U` a universe of `A` holding
     them (`Tm.uni U ≫ 𝟙`). The side condition is decided at the table, so the lemma applies by name. -/
 theorem Tm.corefl_tab {A : Obj} {T : Tab A A} {m : USize} {U : Vals A m} {k l : Nat}
     (hk : T.n.toNat = k := by exact Rel.Lang.USize.toNat_ofNat_lt (by omega))
@@ -69,7 +69,7 @@ theorem Tm.corefl_tab {A : Obj} {T : Tab A A} {m : USize} {U : Vals A m} {k l : 
   obtain ⟨e, j, hj⟩ := hT i
   exact ⟨j, (hj.trans (e.symm.trans ha)).symm, (hj.trans hb).symm⟩
 
-/-- `T° T ⊑ 𝟙` for a table `T : A ⟶ B` of `k` rows where two rows of one key hold one value, `U` a universe of `B`
+/-- `T° T ≤ 𝟙` for a table `T : A ⟶ B` of `k` rows where two rows of one key hold one value, `U` a universe of `B`
     holding the values (`Tm.uni U ≫ 𝟙`). The side conditions are decided at the table, so the lemma applies by name. -/
 theorem Tm.simple_tab {A B : Obj} {T : Tab A B} {m : USize} {U : Vals B m} {k l : Nat}
     (hk : T.n.toNat = k := by exact Rel.Lang.USize.toNat_ofNat_lt (by omega))

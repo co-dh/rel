@@ -8,7 +8,7 @@ import Rel.Lang.Laws.FoldUP
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- Banana split: a fork of two left folds is one fold on the product carrier, each step seeing only its own
     component. By length: both sides start at the pair of the two ranges and take `u ↦ (S u₁ x, S' u₂ x)`. -/

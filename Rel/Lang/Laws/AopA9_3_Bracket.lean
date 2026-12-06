@@ -8,7 +8,7 @@ composite, whatever the arms `R`, `S` are. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 theorem Tm.gFnInl_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
     (Tm.comp Tm.inl (Tm.join (Tm.comp (Tm.conv Tm.inl) R) (Tm.comp (Tm.conv Tm.inr) S) :

@@ -468,8 +468,8 @@ theorem star_wf {K B : Obj} {step : Tab B B → Except String (Tab B B)} (hf : �
     exact ⟨wV, wU, aV⟩
 
 /-- **The rounds of `Tab.muLin`**, `f` acting on relations as `F`, `F` additive (`hadd`): each round's `X` and `Δ`
-lie in any `M` that `F` keeps (`hM`), and `F(X) ⊑ X ∪ F(Δ)` (from `(𝟘, 𝟘)`; `X' = X ∪ Δ'` gives
-`F(X') ⊑ F(X) ∪ F(Δ') ⊑ X ∪ F(Δ) ∪ F(Δ') = X' ∪ F(Δ')`). The last round adds no row (`holds_of_n`), so `F(Δ) ⊑ X`
+lie in any `M` that `F` keeps (`hM`), and `F(X) ≤ X ∪ F(Δ)` (from `(𝟘, 𝟘)`; `X' = X ∪ Δ'` gives
+`F(X') ≤ F(X) ∪ F(Δ') ≤ X ∪ F(Δ) ∪ F(Δ') = X' ∪ F(Δ')`). The last round adds no row (`holds_of_n`), so `F(Δ) ≤ X`
 and the answer is a prefixed point of `F`. -/
 theorem muLin_holds {A B : Obj} {what : String} {cap : Nat} {f : Tab A B → Except String (Tab A B)}
     {F : _root_.Rel A.El B.El → _root_.Rel A.El B.El} (hf : ∀ X T, X.WF → f X = .ok T → ∀ a b, T.Holds a b ↔ F X.Holds a b)
@@ -537,7 +537,7 @@ theorem muLin_holds {A B : Obj} {what : String} {cap : Nat} {f : Tab A B → Exc
 
 open Core.Rel in
 /-- **`P ≫ star(R)`** (`Tab.star`), its step given the coreflexive `D` acting as `D ≫ R`: the table it returns is
-`P ≫ μX : 𝟙 ∪ R X`. Each round keeps `X ⊑ P μ`, `P ⊑ X`, `Δ ⊑ X`, and `k X b`, `b R c` give `k X c` or `k Δ b`; the
+`P ≫ μX : 𝟙 ∪ R X`. Each round keeps `X ≤ P μ`, `P ≤ X`, `Δ ≤ X`, and `k X b`, `b R c` give `k X c` or `k Δ b`; the
 last round adds no row, so its `Δ'` is empty and `X` is closed under `R`, which puts `P μ` inside it (`mu_le`). -/
 theorem star_holds {K B : Obj} {step : Tab B B → Except String (Tab B B)} {R : _root_.Rel B.El B.El}
     (hs : ∀ D T, step D = .ok T → D.WF → ∀ a c, T.Holds a c ↔ ∃ b, D.Holds a b ∧ R b c)
@@ -547,7 +547,7 @@ theorem star_holds {K B : Obj} {step : Tab B B → Except String (Tab B B)} {R :
   have hm : Monotone fun X : _root_.Rel B.El B.El => 𝟙 _ ∪ R ≫ X := fun X Y hXY =>
     fun a c h => h.elim .inl fun ⟨b, hb, hx⟩ => .inr ⟨b, hb, hXY _ _ hx⟩
   have pre := (mu_prefixed hm)
-  -- `μ ≫ R ⊑ μ`: `μ` lies in `{(a, b) | ∀ c, b R c → a μ c}`
+  -- `μ ≫ R ≤ μ`: `μ` lies in `{(a, b) | ∀ c, b R c → a μ c}`
   have muR : ∀ a b c, Core.Rel.mu (fun X => 𝟙 _ ∪ R ≫ X) a b → R b c → Core.Rel.mu (fun X => 𝟙 _ ∪ R ≫ X) a c :=
     fun a b c hab hbc => (mu_le (φ := fun X => 𝟙 _ ∪ R ≫ X)
       (Y := fun a b => ∀ c, R b c → Core.Rel.mu (fun X => 𝟙 _ ∪ R ≫ X) a c) (fun a b h c hbc => h.elim

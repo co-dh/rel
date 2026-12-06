@@ -8,9 +8,9 @@ prelude's `setify`; `sort(≼) = setify° ordered(≼)`, and `min` on a set is `
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
-/-- (8.7) `sort(≼) minL(R) ⊑ est(R)`, with `ordered(≼)` any coreflexive `C`: `Λ(∋)` is single-valued, so
+/-- (8.7) `sort(≼) minL(R) ≤ est(R)`, with `ordered(≼)` any coreflexive `C`: `Λ(∋)` is single-valued, so
 `Λ(∋)° C Λ(∋)` is below `elems`. The elaborator fuses `Λ(∋) elems` to the list `Λ(∋)`, so `E` reads a list. -/
 theorem Tm.sortCompMinLLe_den {A : Obj} {C : Tm A.arr A.arr} {E : Tm A.arr A} (ρ : Val)
     (hC : C.den ρ ≤ (Tm.id (A := A.arr)).den ρ) :
@@ -24,8 +24,8 @@ theorem Tm.sortCompMinLLe_den {A : Obj} {C : Tm A.arr A.arr} {E : Tm A.arr A} (�
   have e := lamDen_unique _ ((Tm.toSet_iff ρ _ _ xs).1 hL) hL'
   exact (Tm.fromSet_iff ρ E xs b).2 (e ▸ hE)
 
-/-- (8.6) `sort(≼) thinL(Q) ⊑ thin(Q) sort(≼)` with `thinL(Q) = (Λ(∋) T Λ(∋)°) ∩ S` for any `T` (`thin(Q)`), any `S`
-(`subseq`) and `ordered(≼)` any coreflexive `C` with `C S ⊑ S C`, after any `X`: `Λ(∋)` is single-valued, so
+/-- (8.6) `sort(≼) thinL(Q) ≤ thin(Q) sort(≼)` with `thinL(Q) = (Λ(∋) T Λ(∋)°) ∩ S` for any `T` (`thin(Q)`), any `S`
+(`subseq`) and `ordered(≼)` any coreflexive `C` with `C S ≤ S C`, after any `X`: `Λ(∋)` is single-valued, so
 `Λ(∋)° (Λ(∋) T Λ(∋)°)` is below `T Λ(∋)°`, and `C` moves across `S` by its hypothesis. -/
 theorem Tm.sortCompThinLLe_den {B A : Obj} {X : Tm B (.set A)} {C S : Tm A.arr A.arr} {T : Tm (.set A) (.set A)} (ρ : Val)
     (hC : C.den ρ ≤ (Tm.id (A := A.arr)).den ρ) (hCS : (Tm.comp C S).den ρ ≤ (Tm.comp S C).den ρ) :

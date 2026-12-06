@@ -6,7 +6,7 @@ import Rel.Programs.Prefix
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- **The fold and the prelude's text of `prefix` are one relation**: the body the prelude elaborates,
     `prelude.prefix.body`, at any objects `σ` (`Tm.instObj`). -/
@@ -23,7 +23,7 @@ theorem Tm.prefixFold_den (ph : List QAtomicType) (σ : List Obj) (ρ ρ' : Val)
 #check Programs.prefixCata.proof.check0
 
 private theorem denLeRefl {A B : Obj} {R : Tm A B} (ρ : Val) :
-    Core.Rel.le (R.den ρ) (R.den ρ) :=
+    LE.le (R.den ρ) (R.den ρ) :=
   _root_.le_refl _
 
 open Rel.Programs.prelude in

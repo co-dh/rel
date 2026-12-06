@@ -12,7 +12,7 @@ import Rel.Lang.DfnLaw
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The pair test of `est(R)`: `dom(π₂ ∩ π₁R)` holds at `(b, c)` exactly where `R` holds from `b` to `c`. -/
 theorem Tm.estTest_den (ρ : Val) {B : Obj} (R : Tm B B) (b c : B.El) :

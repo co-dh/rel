@@ -33,7 +33,7 @@ namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 namespace GenK
 
@@ -48,7 +48,7 @@ theorem compT_holds {A B C : Obj} {S : Rel B C} {Y : _root_.Rel B.El C.El} (hS :
 /-- **`hylo(c, S)` represents `μX : Φ(X)`** (`GenK.hylo`), given the children's code `ch` representing `CH`, the
 body `φ Y` representing `Φ (rep Y)` for every table `Y`, `Φ` monotonic and local along `CH` (`Tm.den_local`). The
 nodes `N` (`Tab.mu_holds`) are coreflexive, hold the keys in demand and are closed under `CH`; the rounds on `N` stay
-below `μ Φ` and end at `Y` with `N ≫ Φ(Y) ⊑ Y`, so `Z = (N ⇒ Y)` is a prefixed point and `μ Φ ⊑ Y` on `N`. No
+below `μ Φ` and end at `Y` with `N ≫ Φ(Y) ≤ Y`, so `Z = (N ⇒ Y)` is a prefixed point and `μ Φ ≤ Y` on `N`. No
 well-foundedness is read: a cyclic `ch` makes the code an error table, which represents `μ Φ` vacuously. -/
 theorem hylo_sound {A B : Obj} {what : String} {ch : Rel A A} {CH : _root_.Rel (Obj.El A) (Obj.El A)}
     {φ : Tab A B → Rel A B} {Φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} (hch : ∀ K, K.WF → ch.Reps K CH) (wch : ch.Wf)

@@ -10,7 +10,7 @@ of one freyd declaration, read off `Tm.den`; `Rel/Programs/Aop/A5_3.lean` states
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `[R,S] : A + B ⟶ C` as the elaborator builds it (`Pre.junc`). -/
 abbrev Tm.junc {A B C : Obj} (R : Tm A C) (S : Tm B C) : Tm (.sum A B) C :=

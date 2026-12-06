@@ -10,7 +10,7 @@ inequation for each theorem: a stronger form, with `⦇h⦈ ⦇T⦈°` as an ins
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The prelude's `est(Q)` reads: `c` of `xs`, and every `a` of `xs` is `c` or `Q`-after `c`. -/
 theorem estP_iff {B : Obj} (Q : Tm B B) (ρ : Val) (xs : List B.El) (c : B.El) :
@@ -28,8 +28,8 @@ theorem estP_iff {B : Obj} (Q : Tm B B) (ρ : Val) (xs : List B.El) (c : B.El) :
     · exact hne h.symm
     · exact hq h
 
-/-- Theorem 10.1 (i), B&dM p.245: the greedy body at `M = Λ(H) est(R)` returns only what `H` returns. `est(Q) ⊑ ∋` and
-    `est(R) ⊑ ∋` pick members, `Λ(T°) ∋ ⊑ T°` and `Λ(H) ∋ ⊑ H`, and `T° F(H) h ⊑ H`. -/
+/-- Theorem 10.1 (i), B&dM p.245: the greedy body at `M = Λ(H) est(R)` returns only what `H` returns. `est(Q) ≤ ∋` and
+    `est(R) ≤ ∋` pick members, `Λ(T°) ∋ ≤ T°` and `Λ(H) ∋ ≤ H`, and `T° F(H) h ≤ H`. -/
 theorem greedyDpLower_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El A)) (h : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (H : _root_.Rel (Obj.El A) (Obj.El B)) (E : _root_.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (hE : ∀ xs c, E xs c → c ∈ xs) (hER : ∀ xs c, ER xs c → c ∈ xs)
@@ -43,7 +43,7 @@ theorem greedyDpLower_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El
   exact ((lamDen_iff _ _ _).1 hS').2 _ |>.1 (hER _ _ hr)
 
 /-- Theorem 10.1 (ii), B&dM p.245, with `Rb = R ∪ 𝟙` and `Qb = Q ∪ 𝟙`: from `H a b'` unfold `H` to `l` with `T l a`, so
-    `l` is a candidate of `Λ(T°)`, and the extreme `l0` is `Qb`-before it. `Qb F(H) h ⊑ F(H) h Rb` moves `l0` to `ls0`
+    `l` is a candidate of `Λ(T°)`, and the extreme `l0` is `Qb`-before it. `Qb F(H) h ≤ F(H) h Rb` moves `l0` to `ls0`
     with `h ls0 b''`, `Rb b'' b'`; `M = Λ(H) est(R)` gives `Rb m_i ls0_i` pointwise, so `F(Rb) ms ls0`, `h` monotone on
     `Rb` and simple gives `h ms y` with `Rb y b''`, and `Rb` transitive finishes. -/
 theorem greedyDpUpper_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El A)) (h : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
@@ -76,7 +76,7 @@ theorem greedyDpUpper_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El
   obtain rfl := hs ms y y' hy hy'
   exact (htr y b'' b' hRy hRb).imp_right Eq.symm
 
-/-- **Theorem 10.1 (i)** (freyd `greedy_dp_lower`) at the list relator, for any `H` with `T° F(H) h ⊑ H` (`H = ⦇h⦈⦇T⦈°`
+/-- **Theorem 10.1 (i)** (freyd `greedy_dp_lower`) at the list relator, for any `H` with `T° F(H) h ≤ H` (`H = ⦇h⦈⦇T⦈°`
     is one). -/
 theorem Tm.greedyDpLower_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B} {H : Tm A B} {Q : Tm (.arr A) (.arr A)}
     {R : Tm B B} (ρ : Val)
@@ -94,8 +94,8 @@ theorem Tm.join_id_den {C : Obj} (X : Tm C C) (ρ : Val) :
   funext x y
   exact propext (by simp only [Tm.den, Core.Rel.union, Core.Rel.id, Pi.sup_apply, sup_Prop_eq])
 
-/-- **Theorem 10.1 (ii)** (freyd `greedy_dp_upper`) at the list relator, for any `H ⊑ T° F(H) h`, `h` simple,
-    monotone on the transitive `R ∪ 𝟙` (freyd's `≤`), and `(Q ∪ 𝟙) F(H) h ⊑ F(H) h (R ∪ 𝟙)` (freyd's `ThinCondition`). -/
+/-- **Theorem 10.1 (ii)** (freyd `greedy_dp_upper`) at the list relator, for any `H ≤ T° F(H) h`, `h` simple,
+    monotone on the transitive `R ∪ 𝟙` (freyd's `≤`), and `(Q ∪ 𝟙) F(H) h ≤ F(H) h (R ∪ 𝟙)` (freyd's `ThinCondition`). -/
 theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B} {H : Tm A B} {Q : Tm (.arr A) (.arr A)}
     {R : Tm B B} (ρ : Val)
     (hfix : H.den ρ ≤ (Tm.comp (Tm.comp T.conv (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ)

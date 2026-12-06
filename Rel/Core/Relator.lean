@@ -95,7 +95,7 @@ structure MonoRelator where
   map_mono : ∀ {α β : Type} {R S : Rel α β}, R ≤ S → map R ≤ map S
 
 /-- A relator (B&dM 5.1): an object map `F` with an action `map` on relations, `F(𝟙) = 𝟙`, `F(R)F(S) = F(RS)`,
-    `R ⊑ S ⟹ F(R) ⊑ F(S)` and `F(R°) = F(R)°`. -/
+    `R ≤ S ⟹ F(R) ≤ F(S)` and `F(R°) = F(R)°`. -/
 structure Relator extends MonoRelator where
   map_id : ∀ α, map (Rel.id α) = Rel.id (F α)
   map_comp : ∀ {α β γ : Type} (R : Rel α β) (S : Rel β γ), map R ≫ map S = map (R ≫ S)

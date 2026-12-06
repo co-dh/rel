@@ -12,7 +12,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The step of `tails` on `(x, acc)`, the head of `acc` read by `hd`: `(x :: hd acc) :: acc`. The prelude's body reads
     it by `call head`, `Tm.tailsDef` by `Tm.at0`; the two agree on a non-empty `acc`, the only one the fold reaches. -/

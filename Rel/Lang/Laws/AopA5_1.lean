@@ -10,7 +10,7 @@ freyd states each row over a relator parameter; here it is the list instance `F(
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The list relator preserves `∩` of ANY two relations (elementwise, equal lengths), which subsumes
     freyd's coreflexive case. -/
@@ -40,7 +40,7 @@ theorem mapDen_dom {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     mapDen (𝟙 _ ∩ T ≫ T°) = 𝟙 (Obj.El (.arr A)) ∩ mapDen T ≫ (mapDen T)° := by
   rw [mapDen_inter, mapDen_id, ← mapDen_comp, ← mapDen_recip]
 
-/-- `map_is_map`, entire half, at `F(R)`: `𝟙 ⊑ f f°` gives `𝟙 ⊑ F(f) F(f)°`. -/
+/-- `map_is_map`, entire half, at `F(R)`: `𝟙 ≤ f f°` gives `𝟙 ≤ F(f) F(f)°`. -/
 theorem Tm.map_is_map_entire_den {A B : Obj} {f : Tm A B} (ρ : Val)
     (h : (Tm.id (A := A)).den ρ ≤ (Tm.comp f (Tm.conv f)).den ρ) :
     (Tm.id (A := .arr A)).den ρ ≤
@@ -49,7 +49,7 @@ theorem Tm.map_is_map_entire_den {A B : Obj} {f : Tm A B} (ρ : Val)
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.id_comp] at h ⊢
   exact mapDen_entire h
 
-/-- `map_is_map`, simple half, at `F(R)`: `f° f ⊑ 𝟙` gives `F(f)° F(f) ⊑ 𝟙`. -/
+/-- `map_is_map`, simple half, at `F(R)`: `f° f ≤ 𝟙` gives `F(f)° F(f) ≤ 𝟙`. -/
 theorem Tm.map_is_map_simple_den {A B : Obj} {f : Tm A B} (ρ : Val)
     (h : (Tm.comp (Tm.conv f) f).den ρ ≤ (Tm.id (A := B)).den ρ) :
     (Tm.comp (Tm.conv (Tm.comp Tm.id (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f)))
@@ -57,7 +57,7 @@ theorem Tm.map_is_map_simple_den {A B : Obj} {f : Tm A B} (ρ : Val)
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.id_comp] at h ⊢
   exact mapDen_simple h
 
-/-- `map_inter_le` at `F(R)`: `F(R ∩ S) ⊑ F(R) ∩ F(S)`. -/
+/-- `map_inter_le` at `F(R)`: `F(R ∩ S) ≤ F(R) ∩ F(S)`. -/
 theorem Tm.map_inter_le_den {A B : Obj} {R S : Tm A B} (ρ : Val) :
     (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) (Tm.meet R S)).den ρ ≤
       (Tm.meet (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R)

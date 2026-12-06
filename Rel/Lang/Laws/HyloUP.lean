@@ -12,7 +12,7 @@ locality of `F(R)` at `∋ᶠ` and well-foundedness of `c ∋ᶠ`, `hyloInd` not
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 section Hylo
 variable {A B : Type} (M : Core.MonoRelator) (c : _root_.Rel A (M.F A)) (h : _root_.Rel (M.F B) B)
@@ -58,7 +58,7 @@ end Hylo
 section HyloFusion
 variable {A B B' : Type} (M : Core.Relator) (c : _root_.Rel A (M.F A))
 
-/-- **`hyloLax`** (lax fusion, B&dM p.260): `F(T) h ⊑ h' T ⟹ μX. c F(X) h ⊑ (μX. c F(X) h') T`, for `T : B' → B`. The right
+/-- **`hyloLax`** (lax fusion, B&dM p.260): `F(T) h ≤ h' T ⟹ μX. c F(X) h ≤ (μX. c F(X) h') T`, for `T : B' → B`. The right
     side is a prefixed point of `X ↦ c F(X) h` by `F(μ' T) = F(μ') F(T)`, so `mu_le` applies. -/
 theorem hyloLax (h : _root_.Rel (M.F B) B) (h' : _root_.Rel (M.F B') B') (T : _root_.Rel B' B) (hT : M.map T ≫ h ≤ h' ≫ T) :
     mu (hyloStep M.toMonoRelator c h) ≤ mu (hyloStep M.toMonoRelator c h') ≫ T :=

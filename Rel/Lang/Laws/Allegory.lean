@@ -8,19 +8,19 @@ public section
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
-/-- `R ∩ S ⊑ R`. -/
-theorem Tm.meetLe_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Core.Rel.le (Tm.den ρ (R.meet S)) (Tm.den ρ R) :=
+/-- `R ∩ S ≤ R`. -/
+theorem Tm.meetLe_den {A B : Obj} {R S : Tm A B} (ρ : Val) : LE.le (Tm.den ρ (R.meet S)) (Tm.den ρ R) :=
   inf_le_left
 
 /-- `R ∩ S = S ∩ R`. -/
 theorem Tm.meetComm_den {A B : Obj} {R S : Tm A B} (ρ : Val) : Tm.den ρ (R.meet S) = Tm.den ρ (S.meet R) :=
   Core.Rel.ext fun _ _ => and_comm
 
-/-- `R ⊑ S ⟹ T R ⊑ T S`. -/
+/-- `R ≤ S ⟹ T R ≤ T S`. -/
 theorem Tm.compMono_den {A B C : Obj} {T : Tm A B} {R S : Tm B C} (ρ : Val) (h : R.den ρ ≤ S.den ρ) :
-    Core.Rel.le (Tm.den ρ (T.comp R)) (Tm.den ρ (T.comp S)) :=
+    LE.le (Tm.den ρ (T.comp R)) (Tm.den ρ (T.comp S)) :=
   comp_le' (_root_.le_refl _) h
 
 /-- `X 𝟙 = 𝟙 X`. -/

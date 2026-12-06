@@ -16,7 +16,7 @@ General, on the inputs a tail-closed coreflexive `G` admits: `R` a total order o
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 variable {E V : Obj}
 

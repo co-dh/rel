@@ -121,7 +121,7 @@ theorem Tm.dropStepT_iff (ρ : Val) {B : Obj} (o : Obj.El (.sum B (.sum B B)))
     simp [Tm.dropStepT, Tm.den, Prim.den_cons, dropStep, Core.Rel.union, Core.Rel.comp, Core.Rel.rpair,
       Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, and_assoc, exists_eq_left, exists_eq_left', eq_comm]
 
-/-- **edit-tail, the drop**: `edit (𝟙×drop({(∗,1)})) ⊑ dropTgt edit` (freyd `edit_dropTgt` is `=`; `drop({(∗,1)})`
+/-- **edit-tail, the drop**: `edit (𝟙×drop({(∗,1)})) ≤ dropTgt edit` (freyd `edit_dropTgt` is `=`; `drop({(∗,1)})`
     is partial at `[]`, so only `⊑` holds). `P` is the seed's prefix, `os` the objects of the `drop` call. -/
 theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} (ρ : Val) :
     Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B)).comp
@@ -144,8 +144,8 @@ theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} (ρ : Val)
     (hE _ _).2 ⟨⟨m, hm⟩, ?_⟩⟩
   rw [editDrop_core, ← hxy]; rfl
 
-/-- **edit-tail** at a generic `Q` for `R°` (stronger form of freyd `edit_tail_snd`): `dropTgt ⊑ Q` gives
-    `edit (𝟙×drop({(∗,1)})) ⊑ Q edit` (`Tm.editDropTgt_den`). -/
+/-- **edit-tail** at a generic `Q` for `R°` (stronger form of freyd `edit_tail_snd`): `dropTgt ≤ Q` gives
+    `edit (𝟙×drop({(∗,1)})) ≤ Q edit` (`Tm.editDropTgt_den`). -/
 theorem Tm.editTailSnd_den {B X M : Obj} {P : Tm X M} {os : List Obj}
     {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))} (ρ : Val)
     (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ≤ Tm.den ρ Q) :
@@ -311,8 +311,8 @@ theorem Tm.editSrcStep {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B 
     ⟨_, (hD es _).2 ⟨⟨m, (Tm.nilPairSeed_iff ρ P m _).2 ⟨rfl, u, hu⟩⟩, rfl⟩, rfl⟩, ?_⟩
   simp [editDropS_core, h]
 
-/-- **edit-suffix, target side** at a generic `Q` for `R°`: `edit (𝟙×suffix) ⊑ Q edit`, `suffix = tail*` and
-    `editTailSnd` iterated; `𝟙 ⊑ Q` and `Q Q ⊑ Q` are `R°`'s reflexivity and transitivity. -/
+/-- **edit-suffix, target side** at a generic `Q` for `R°`: `edit (𝟙×suffix) ≤ Q edit`, `suffix = tail*` and
+    `editTailSnd` iterated; `𝟙 ≤ Q` and `Q Q ≤ Q` are `R°`'s reflexivity and transitivity. -/
 theorem Tm.editSuffixRight_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     (ρ : Val)
     (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ≤ Tm.den ρ Q)
@@ -336,7 +336,7 @@ theorem Tm.editSuffixRight_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B 
     (fun y => (x, y)) (fun es y c h => Tm.editTgtStep ρ hu hQ es x y c h) w2 t es hxy.symm
   exact ⟨fs, hq, (hE fs _).2 ⟨⟨m, hm⟩, hf.symm⟩⟩
 
-/-- **edit-suffix, source side**: `edit (suffix×𝟙) ⊑ Q edit`, the mirror of `Tm.editSuffixRight_den` along `dropSrc`. -/
+/-- **edit-suffix, source side**: `edit (suffix×𝟙) ≤ Q edit`, the mirror of `Tm.editSuffixRight_den` along `dropSrc`. -/
 theorem Tm.editSuffixLeft_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     (ρ : Val)
     (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ≤ Tm.den ρ Q)
@@ -360,7 +360,7 @@ theorem Tm.editSuffixLeft_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (
     (fun x => (x, y)) (fun es x c h => Tm.editSrcStep ρ hu hQ es x y c h) w1 t es hxy.symm
   exact ⟨fs, hq, (hE fs _).2 ⟨⟨m, hm⟩, hf.symm⟩⟩
 
-/-- **edit-Vrecip**: `edit (suffix×suffix) ⊑ Q edit` (freyd `V°`), the source side and then the target side. -/
+/-- **edit-Vrecip**: `edit (suffix×suffix) ≤ Q edit` (freyd `V°`), the source side and then the target side. -/
 theorem Tm.editVrecip_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     (ρ : Val)
     (hS : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepST B)).comp Tm.outr) ≤ Tm.den ρ Q)
@@ -389,7 +389,7 @@ theorem Tm.editVrecip_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum
     (fun y => (w1, y)) (fun es y c h => Tm.editTgtStep ρ hu hT es w1 y c h) w2 t' fs hf
   exact ⟨gs, ht _ _ _ hq hq', (hE gs _).2 ⟨⟨m, hm⟩, hg.symm⟩⟩
 
-/-- **edit-V** at any `V` with `V° ⊑ suffix×suffix` (freyd's `V = suffix°×suffix°` is one): `V edit° ⊑ edit° Q°`,
+/-- **edit-V** at any `V` with `V° ≤ suffix×suffix` (freyd's `V = suffix°×suffix°` is one): `V edit° ≤ edit° Q°`,
     the converse of `Tm.editVrecip_den`. -/
 theorem Tm.editV_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     {V : Tm (.prod (.arr B) (.arr B)) (.prod (.arr B) (.arr B))} (ρ : Val)
@@ -406,8 +406,8 @@ theorem Tm.editV_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B)
   exact ⟨fs, ⟨fs, rfl, hf⟩, hq⟩
 
 /-- **edit-thin** (Proposition 9.4 at `F(U,V) = 1+(U×V)`, written as the junction `[𝟙 inl, ⟨π₁U,π₂V⟩ inr]`):
-    `F(U,V) F(𝟙,edit°) [nil,cons] ⊑ F(𝟙,edit°) [nil,cons] Q°`, from `Tm.editV_den` and `cons` lifting `Q°` under `U`
-    (freyd's `α_pres_R` at `U = ⊤`); the `1` summand needs only `𝟙 ⊑ Q`. -/
+    `F(U,V) F(𝟙,edit°) [nil,cons] ≤ F(𝟙,edit°) [nil,cons] Q°`, from `Tm.editV_den` and `cons` lifting `Q°` under `U`
+    (freyd's `α_pres_R` at `U = ⊤`); the `1` summand needs only `𝟙 ≤ Q`. -/
 theorem Tm.editThinCondition_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B))) (.arr (.sum B (.sum B B)))}
     {U : Tm (.sum B (.sum B B)) (.sum B (.sum B B))} {V : Tm (.prod (.arr B) (.arr B)) (.prod (.arr B) (.arr B))}
     (ρ : Val)

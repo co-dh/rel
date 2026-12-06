@@ -3,12 +3,12 @@ import Rel.Lang.Laws.AopS2_10
 
 /-! # Lax squares of freyd §5.7 `AOP/A5_7.lean`, on the concrete core
 
-`Ta X ⊑ X' Tb` is a lax square; `Tm.comp_slides_den` pastes two along `≫`, `Tm.union_slides_den` along `∪`. -/
+`Ta X ≤ X' Tb` is a lax square; `Tm.comp_slides_den` pastes two along `≫`, `Tm.union_slides_den` along `∪`. -/
 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 theorem Tm.comp_slides_den {A₁ A₂ B₁ B₂ C₁ C₂ : Obj} {Ta : Tm A₁ A₂} {Tb : Tm B₁ B₂} {Tc : Tm C₁ C₂}
     {X : Tm A₂ B₂} {X' : Tm A₁ B₁} {Y : Tm B₂ C₂} {Y' : Tm B₁ C₁} (ρ : Val)

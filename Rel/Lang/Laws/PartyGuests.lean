@@ -1,6 +1,6 @@
 import Rel.Lang.Laws.PartySet
 
-/-! # `Λ(guests(B, r)) ⊑ best(B, r) setify` (B&dM §7.3, law 53 compared as sets)
+/-! # `Λ(guests(B, r)) ≤ best(B, r) setify` (B&dM §7.3, law 53 compared as sets)
 
 `Rel/Programs/Party.lean` claims the guests `win` and `guests` recover from the pair of best costs `c` form, as a set,
 a best party. The proof builds, by induction on `c`, a fold pair of each employee whose parts hold the guests and cost
@@ -9,7 +9,7 @@ a best party. The proof builds, by induction on `c`, a fold pair of each employe
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 section Guests
 variable {B : _root_.Rel Int64 Int64} {r : _root_.Rel (Obj.El .long) (Obj.El .long)} {uN : Int64 → Prop}
@@ -336,11 +336,11 @@ abbrev Tm.guestsT {n : USize} (N : Vals .long n) (k1 k2 k3 k4 k5 k6 : Nat) (w1 w
   Tm.comp (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.stepT N k1 k2 k3 k4 w1 w2 w3 w4))
     (Tm.dom (Tm.winM N k5 k6 w5 w6))
 
-/-- **`Λ(guests(B, r)) ⊑ best(B, r) setify`** (`guestsBest` of `Party.lean`): the guests of an employee form,
-    as a set, a best party. `B` is variable 0, `r` variable 1, `U` the universe of `E`, `N` of `N`. Premises: `r°r ⊑ 𝟙`
-    (`r` simple, so `c` is a function and `win` reads its one value); `B ⊑ 𝟙B` (the recursion stays in `E`);
+/-- **`Λ(guests(B, r)) ≤ best(B, r) setify`** (`guestsBest` of `Party.lean`): the guests of an employee form,
+    as a set, a best party. `B` is variable 0, `r` variable 1, `U` the universe of `E`, `N` of `N`. Premises: `r°r ≤ 𝟙`
+    (`r` simple, so `c` is a function and `win` reads its one value); `B ≤ 𝟙B` (the recursion stays in `E`);
     `dom(party(B)) = 𝟙` (each employee has a fold value, so `c` has one); `dom(Λ(party(B))) = 𝟙` (the parties form the
-    list `best` reads); `party(B) ⊑ party(B) dom(cost(r))` (every party has a cost in `N`). The hylo indices `k*` are
+    list `best` reads); `party(B) ≤ party(B) dom(cost(r))` (every party has a cost in `N`). The hylo indices `k*` are
     the elaborator's, one per occurrence. -/
 theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     {hw12 hw41 : QAtomicType.i64.width.isSome = true} {k1 k2 k3 k4 k5 k6 k9 k17 k22 k24 k25 : Nat}
@@ -504,7 +504,7 @@ theorem Tm.pickT_den {n : USize} (N : Vals .long n) (hnn : ∀ i, 0 ≤ (N.row i
     funext L c; apply propext; rw [Tm.estCost_den N hnn, estR_iff]; rfl
   show Core.Rel.comp _ _ = _; rw [he]; rfl
 
-/-- **`gfold(B, r) Λ(choose)est(R(r)°) ⊑ best(B, r)`** (law 43, `gfoldBest` of `Party.lean`): the better part of the
+/-- **`gfold(B, r) Λ(choose)est(R(r)°) ≤ best(B, r)`** (law 43, `gfoldBest` of `Party.lean`): the better part of the
     greedy pair is a best party. Premises as `Tm.cMax_den`; the hylo indices `k*` are the elaborator's. -/
 theorem Tm.gfoldBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     {hw12 hw41 : QAtomicType.i64.width.isSome = true} {kg kb k22 k24 k25 : Nat} {wg wb w22 w24 w25 : String}

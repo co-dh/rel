@@ -12,7 +12,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 open Classical
 
 /-- The step of `takewhile(P)` on `(x, acc)`: `x :: acc` when `x` is in `dom(P)`, else `[]`. -/

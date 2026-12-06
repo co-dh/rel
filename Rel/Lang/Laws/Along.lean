@@ -69,18 +69,18 @@ theorem Tm.allDef_ldiv_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (U :
 theorem le_id_of_corefl {A : Obj} {R : _root_.Rel A.El A.El} (h : ∀ x y, R x y → x = y) : R ≤ 𝟙 A.El :=
   fun a b hab => h a b hab
 
-/-- T1′ `f* ⊣ ∀_f`: `pull(f, X) ⊑ P ↔ X ⊑ ∀_f(P)` for coreflexives `X`, `P`. -/
+/-- T1′ `f* ⊣ ∀_f`: `pull(f, X) ≤ P ↔ X ≤ ∀_f(P)` for coreflexives `X`, `P`. -/
 theorem Tm.pullDef_le_iff (ρ : Val) {A B : Obj} (f : Tm A B) (X : Tm B B) (P : Tm A A)
     (hX : ∀ x y, X.den ρ x y → x = y) (hP : ∀ x y, P.den ρ x y → x = y) :
-    Core.Rel.le ((Tm.pullDef f X).den ρ) (P.den ρ) ↔ Core.Rel.le (X.den ρ) (every (f.den ρ) (P.den ρ)) := by
+    LE.le ((Tm.pullDef f X).den ρ) (P.den ρ) ↔ LE.le (X.den ρ) (every (f.den ρ) (P.den ρ)) := by
   rw [Tm.pullDef_den ρ f X hX]
   exact Core.Rel.galois_pull_every _ ⟨_, le_id_of_corefl hX⟩ ⟨_, le_id_of_corefl hP⟩
 
-/-- T2′ `∃_f ⊣ f*`: `any(f, P) ⊑ Q ↔ P ⊑ pull(f, Q)` for simple `f` and a coreflexive `P` inside the domain of `f`. -/
+/-- T2′ `∃_f ⊣ f*`: `any(f, P) ≤ Q ↔ P ≤ pull(f, Q)` for simple `f` and a coreflexive `P` inside the domain of `f`. -/
 theorem Tm.anyDef_le_iff (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (Q : Tm B B)
     (hP : ∀ x y, P.den ρ x y → x = y) (hf : ∀ a b c, f.den ρ a b → f.den ρ a c → b = c)
     (hd : ∀ a, P.den ρ a a → ∃ b, f.den ρ a b) :
-    Core.Rel.le ((Tm.anyDef f P).den ρ) (Q.den ρ) ↔ Core.Rel.le (P.den ρ) (Core.Rel.pull (f.den ρ) (Q.den ρ)) := by
+    LE.le ((Tm.anyDef f P).den ρ) (Q.den ρ) ↔ LE.le (P.den ρ) (Core.Rel.pull (f.den ρ) (Q.den ρ)) := by
   rw [Tm.anyDef_den ρ f P hP]
   refine Core.Rel.galois_any_pull (fun b c ⟨a, h1, h2⟩ => hf a b c h1 h2)
     ⟨_, le_id_of_corefl hP, fun a a' ha => ?_⟩ _
@@ -135,19 +135,19 @@ theorem Tm.pullDef_comp (ρ : Val) {A B C : Obj} (f : Tm A B) (g : Tm B C) (Q : 
 /-! ## The laws as a program states them (P1, P2)
 
 A program writes `all(f, P)` as the prelude call node: the body `Tm.allDef (var 2) (var 3)` given `f`, `P` (`Tm.call`
-under two `Tm.arg`s), and a premise `P ⊑ 𝟙` on an object with a universe closes `𝟙` on it, `uni(U) 𝟙`. The theorems
-below are stated at exactly that shape, so `theorem … if P ⊑ 𝟙 then … by` cites them. -/
+under two `Tm.arg`s), and a premise `P ≤ 𝟙` on an object with a universe closes `𝟙` on it, `uni(U) 𝟙`. The theorems
+below are stated at exactly that shape, so `theorem … if P ≤ 𝟙 then … by` cites them. -/
 
-/-- A premise `R ⊑ uni(U) 𝟙` (`R ⊑ 𝟙` closed on a universe) makes `R` coreflexive. -/
+/-- A premise `R ≤ uni(U) 𝟙` (`R ≤ 𝟙` closed on a universe) makes `R` coreflexive. -/
 theorem corefl_of_le_uni {A : Obj} {m : USize} {U : Vals A m} {ρ : Val} {R : Tm A A}
-    (h : Core.Rel.le (R.den ρ) ((Tm.comp (.uni U) .id).den ρ)) : ∀ x y, R.den ρ x y → x = y := fun x y hxy => by
+    (h : LE.le (R.den ρ) ((Tm.comp (.uni U) .id).den ρ)) : ∀ x y, R.den ρ x y → x = y := fun x y hxy => by
   obtain ⟨z, ⟨i, h1, h2⟩, h3⟩ := h x y hxy
   exact h1.trans (h2.symm.trans h3)
 
-/-- T5's `\` corollary at a program's shape: `ran(f) ∩ (f \ (P f)) = all(f, P)` given `P ⊑ 𝟙` on `P`'s universe. -/
+/-- T5's `\` corollary at a program's shape: `ran(f) ∩ (f \ (P f)) = all(f, P)` given `P ≤ 𝟙` on `P`'s universe. -/
 theorem Tm.allCall_ldiv_den {A B : Obj} {m : USize} {UA : Vals A m} {c : Lean.Name} {cv : Option Lean.Name}
     {os : List Obj} {f : Tm A B} {P : Tm A A} {U : Tm B B} (ρ : Val)
-    (hP : Core.Rel.le (P.den ρ) ((Tm.comp (.uni UA) .id).den ρ)) :
+    (hP : LE.le (P.den ρ) ((Tm.comp (.uni UA) .id).den ρ)) :
     (Tm.meet (Tm.ran f) (Tm.ldiv f (Tm.comp P f) U U)).den ρ =
       (Tm.arg (Tm.arg (Tm.call [2, 3] c cv os (Tm.allDef (.var 2 : Tm A B) (.var 3))) f) P).den ρ := by
   -- the call's body read with `f`, `P` bound at `2`, `3` is `allDef f P`
@@ -155,10 +155,10 @@ theorem Tm.allCall_ldiv_den {A B : Obj} {m : USize} {UA : Vals A m} {c : Lean.Na
       (Tm.allDef f P).den ρ := by simp [Tm.den, Tm.argDen, Val.args, Tm.allDef, Tm.ran, Tm.dom, Val.bind]
   rw [e]; exact Tm.allDef_ldiv_den ρ f P U (corefl_of_le_uni hP)
 
-/-- T3′ at a program's shape: `any(c, pull(c, Q)) = ran(c) ∩ Q` given `Q ⊑ 𝟙` and `c° c ⊑ 𝟙` on `Q`'s universe. -/
+/-- T3′ at a program's shape: `any(c, pull(c, Q)) = ran(c) ∩ Q` given `Q ≤ 𝟙` and `c° c ≤ 𝟙` on `Q`'s universe. -/
 theorem Tm.anyCall_pullCall_den {A B : Obj} {m : USize} {UB : Vals B m} {c : Tm A B} {Q : Tm B B} (ρ : Val)
-    (hQ : Core.Rel.le (Q.den ρ) ((Tm.comp (.uni UB) .id).den ρ))
-    (hc : Core.Rel.le ((Tm.comp (.conv c) c).den ρ) ((Tm.comp (.uni UB) .id).den ρ)) :
+    (hQ : LE.le (Q.den ρ) ((Tm.comp (.uni UB) .id).den ρ))
+    (hc : LE.le ((Tm.comp (.conv c) c).den ρ) ((Tm.comp (.uni UB) .id).den ρ)) :
     (Tm.anyDef c (Tm.pullDef c Q)).den ρ = (Tm.meet (Tm.ran c) Q).den ρ :=
   -- `any` and `pull` read each parameter once, so the program's term is their expansion (rule L)
   Tm.anyDef_pullDef ρ c Q (corefl_of_le_uni hQ) fun x b b' h1 h2 => corefl_of_le_uni hc b b' ⟨x, h1, h2⟩

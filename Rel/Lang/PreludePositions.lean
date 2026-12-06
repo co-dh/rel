@@ -17,7 +17,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 open Classical
 
 /-- `s ≜ cat° dom(π₂ at(0) p) π₁`: `xs` to its prefixes `ys` with `xs = ys ⧺ zs` and the head of `zs` in `dom p`. -/

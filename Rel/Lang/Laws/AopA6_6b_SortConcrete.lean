@@ -12,12 +12,12 @@ freyd folds over `cons`, the prelude over `snoc`: `ok cons` becomes `K snoc`, wi
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The prelude row `snoc`, with its object fixed. -/
 abbrev Tm.snocRow (B : Obj) : Tm (.prod (.arr B) B) (.arr B) := .prim (rowOf "snoc")
 
-/-- p.153 `select_proviso`: `(P×𝟙) select° ⊑ K snoc P` from `select° ⊑ K snoc P`, `K (P×𝟙) = (P×𝟙) K` (Ex 6.22) and the
+/-- p.153 `select_proviso`: `(P×𝟙) select° ≤ K snoc P` from `select° ≤ K snoc P`, `K (P×𝟙) = (P×𝟙) K` (Ex 6.22) and the
     snoc branch of `P`. -/
 theorem selectProviso_core {X Y : Type} {A K : _root_.Rel X X} {sn : _root_.Rel X Y} {P : _root_.Rel Y Y} {S' : _root_.Rel X Y}
     (hK : K ≫ A = A ≫ K) (hs : sn ≫ P = (A ≫ sn) ≫ P) (hsel : S' ≤ (K ≫ sn) ≫ P) : A ≫ S' ≤ (K ≫ sn) ≫ P := by
@@ -42,8 +42,8 @@ theorem Tm.selectProviso_den {B : Obj} {P : Tm (.arr B) (.arr B)} {K : Tm (.prod
       ≤ (Tm.comp (Tm.comp K (Tm.snocRow B)) P).den ρ :=
   selectProviso_core hK hs hsel
 
-/-- p.152 `selection_sort` at the list fold: `⦇[e, select°]⦈° ⊑ P O` for `O = ⦇[e, K snoc]⦈` a coreflexive, `P° = P`
-    and `e ⊑ e P` (freyd gets it from `perm` reflexive): (6.4) fusion under the proviso, then the converse. -/
+/-- p.152 `selection_sort` at the list fold: `⦇[e, select°]⦈° ≤ P O` for `O = ⦇[e, K snoc]⦈` a coreflexive, `P° = P`
+    and `e ≤ e P` (freyd gets it from `perm` reflexive): (6.4) fusion under the proviso, then the converse. -/
 theorem Tm.selectionSort_den {B : Obj} {P O : Tm (.arr B) (.arr B)} {K : Tm (.prod (.arr B) B) (.prod (.arr B) B)}
     {S : Tm (.arr B) (.prod (.arr B) B)} {e : Tm .one (.arr B)} (ρ : Val)
     (hP : P.conv.den ρ = P.den ρ) (hOid : O.den ρ ≤ (Tm.id (A := .arr B)).den ρ)

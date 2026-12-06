@@ -12,11 +12,11 @@ premise `dom(Λ(R)) = 𝟙`, as in `absorption`. `Rel/Programs/Aop/S2_40.lean` s
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `Λ(R)` is simple (the simple half of `Λ_is_map'`): one set per point. -/
 theorem Tm.lam_simple_den {A B : Obj} {R : Tm A B} (ρ : Val) :
-    (Tm.comp (Tm.comp Tm.id R.setLam).conv R.setLam).den ρ ⊑ (Tm.id (A := Obj.set B)).den ρ :=
+    (Tm.comp (Tm.comp Tm.id R.setLam).conv R.setLam).den ρ ≤ (Tm.id (A := Obj.set B)).den ρ :=
   fun _ _ ⟨_, ⟨_, e, h₁⟩, h₂⟩ => set_ext.2 fun b =>
     ((Tm.setLam_iff ρ R _ _).1 (e ▸ h₁) b).trans ((Tm.setLam_iff ρ R _ _).1 h₂ b).symm
 
@@ -28,15 +28,15 @@ theorem Tm.lam_eps_eq_den {A B : Obj} {R : Tm A B} (ρ : Val)
     fun hr => let ⟨s, hs⟩ := Tm.entire_of_dom h a
       ⟨s, hs, (Tm.setMem_iff ρ s b).2 (((Tm.setLam_iff ρ R a s).1 hs b).2 hr)⟩⟩
 
-/-- `Λ(1)Λ(1)° ⊑ 𝟙` (`singletonMap_monic`); the converse of `Λ(1)` carries the `𝟙` the elaborator writes, as in `lam_simple_den`. -/
+/-- `Λ(1)Λ(1)° ≤ 𝟙` (`singletonMap_monic`); the converse of `Λ(1)` carries the `𝟙` the elaborator writes, as in `lam_simple_den`. -/
 theorem Tm.lam_id_monic_den {A : Obj} (ρ : Val) :
-    (Tm.comp (Tm.id (A := A)).setLam (Tm.comp Tm.id (Tm.id (A := A)).setLam).conv).den ρ ⊑ (Tm.id (A := A)).den ρ :=
+    (Tm.comp (Tm.id (A := A)).setLam (Tm.comp Tm.id (Tm.id (A := A)).setLam).conv).den ρ ≤ (Tm.id (A := A)).den ρ :=
   fun a _ ⟨_, h₁, _, e, h₂⟩ => by obtain rfl := e; exact
     (((Tm.setLam_iff ρ Tm.id _ _).1 h₂ a).1 (((Tm.setLam_iff ρ Tm.id _ _).1 h₁ a).2 rfl)).symm
 
 /-- `Λ(f) = f Λ(1)` for a map `f` (`Λ_of_map`): the array law, then `elems°` after both sides. -/
 theorem Tm.lam_of_map_den {A B : Obj} {f : Tm A B} (ρ : Val)
-    (hE : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ) (hS : (Tm.comp f.conv f).den ρ ⊑ (Tm.id (A := B)).den ρ) :
+    (hE : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ) (hS : (Tm.comp f.conv f).den ρ ≤ (Tm.id (A := B)).den ρ) :
     f.setLam.den ρ = (Tm.comp f (Tm.id (A := B)).setLam).den ρ := by
   have e : (Tm.lam f).den ρ = (Tm.comp f (Tm.lam (Tm.id (A := B)))).den ρ := Core.Rel.ext fun a ys => by
     obtain ⟨b, hb⟩ := Tm.entire_of_dom hE a

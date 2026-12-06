@@ -158,11 +158,11 @@ abbrev Tm.joinConvT (A : Obj) : Tm (.arr A) (.prod (.prod (.arr A) A) (.arr A)) 
     ((Tm.outl.comp ((Tm.prim (rowOf "unsnoc") : Tm (.arr A) (.prod (.arr A) A)).comp Tm.id)).pair
       (Tm.outr.comp (Tm.id.comp Tm.id)))
 
-/-- B&dM p.155 **`split_base`**: `base ⊑ τ perm join° check'(R)` with `base(a) = ([], a, [])`: the empty parts hold the
+/-- B&dM p.155 **`split_base`**: `base ≤ τ perm join° check'(R)` with `base(a) = ([], a, [])`: the empty parts hold the
     `check'` conditions vacuously. -/
 theorem Tm.splitBase_den {A : Obj} {tp : Tm (.arr A) (.arr A)}
     (hp : Rel.Programs.prelude.perm.body.instObj [.general] [A] = .ok tp := by rfl) (ρ : Val) :
-    Core.Rel.le (Tm.den ρ (((Tm.nil : Tm A (.arr A)).pair Tm.id).pair Tm.nil))
+    LE.le (Tm.den ρ (((Tm.nil : Tm A (.arr A)).pair Tm.id).pair Tm.nil))
       (Tm.den ρ ((((Tm.prim (rowOf "τ") : Tm A (.arr A)).comp
         (Tm.call [] `Rel.Programs.prelude.perm (some `Rel.Programs.prelude.perm) [A] tp)).comp (Tm.joinConvT A)).comp
         (Tm.checkT))) := by

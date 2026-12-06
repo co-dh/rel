@@ -11,10 +11,10 @@ rows are stated at an arbitrary seed `e`, step `P` and order `R` (the stronger f
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
-/-- `mss_mono` at any seed `e`, step `P`, order `R`: `F(R)[e, ⊤e ∪ P] ⊑ [e, ⊤e ∪ P] R` when `e ⊑ e R` (the `zero` arm; `R`
-    reflexive on `e`'s values) and `⟨π₁,π₂R⟩P ⊑ P R` (`plus` monotone). The `⊤e` arm discards its argument, so it is the
+/-- `mss_mono` at any seed `e`, step `P`, order `R`: `F(R)[e, ⊤e ∪ P] ≤ [e, ⊤e ∪ P] R` when `e ≤ e R` (the `zero` arm; `R`
+    reflexive on `e`'s values) and `⟨π₁,π₂R⟩P ≤ P R` (`plus` monotone). The `⊤e` arm discards its argument, so it is the
     seed arm again (`Tm.topSeed_den`). -/
 theorem Tm.mssMono_den {D B : Obj} {e : Tm .one B} {P : Tm (.prod D B) B} {R : Tm B B} (ρ : Val)
     (he : e.den ρ ≤ (Tm.comp e R).den ρ)

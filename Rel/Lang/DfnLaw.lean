@@ -20,7 +20,7 @@ namespace Rel.Lang
 
 open Rel.Kernel
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `P` an initial segment `0…k` of ℕ: no number in it is negative, and with a number every smaller one down to `0`
     is in it. -/

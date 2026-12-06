@@ -12,7 +12,7 @@ point, which holds with no guard: the target of `sum` is the finite `i64`, the s
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `toShape` on relations: `S` is `suffix`, `P` is `prefix sum`, `E` an extreme; `hE` is `estUnion` unfolded. -/
 theorem toShape_rel {X Y B : Obj} (S : _root_.Rel (Obj.El X) (Obj.El (.arr Y))) (P : _root_.Rel (Obj.El (.arr Y)) (Obj.El B))

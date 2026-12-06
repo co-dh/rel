@@ -11,7 +11,7 @@ vacuous. Each lemma is `Rel/Programs/Aop/A7_1.lean`'s theorem of that name. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `∋` on `P(A)` after `𝟙`, as `∋°\R` elaborates it: a set to its members (`Tm.setMem_iff`). -/
 theorem Tm.setMemId_iff {A : Obj} (ρ : Val) (s : (Obj.set A).El) (a : A.El) :

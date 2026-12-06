@@ -8,7 +8,7 @@ import Rel.Lang.Laws.Map
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 theorem Tm.rprodIdSnd_den {A B C : Obj} {Q : Tm B C} (ρ : Val) :
     ((Tm.comp (Tm.pair (Tm.comp Tm.outl Tm.id) (Tm.comp Tm.outr Q)) Tm.outr : Tm (.prod A B) C).den ρ)

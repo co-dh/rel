@@ -12,7 +12,7 @@ namespace Rel.Lang
 
 open Rel Rel.Dep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- An atom is read back from the bits `bitsOf` gives. -/
 theorem atomOfBits_bitsOf (a : QAtom) {t : QAtomicType} (h : a.type = t) (hg : t ≠ .general) :

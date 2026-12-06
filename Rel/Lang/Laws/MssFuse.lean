@@ -87,7 +87,7 @@ theorem prefix_foldDen_fuse (Te : _root_.Rel (Obj.El B) (Obj.El B)) (Tp Tf : _ro
       · obtain ⟨ys, zs, h', hy⟩ := (ih (hGt x xs hg) u).2 hu
         exact ⟨x :: ys, zs, by simp [h'], (foldDen_cons_assoc Te Tp Good hGp hc ha x ys (hGp (x :: ys) zs (by subst h'; exact hg)) w).2 ⟨u, hy, hp⟩⟩
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- `⊤e`, the one universe `1` of `⊤` composed with the seed `e`, relates every source to each value of `e`. -/
 theorem Tm.topSeed_den {A B : Obj} (ρ : Val) (e : Tm .one B) (a : A.El) (u : B.El) :

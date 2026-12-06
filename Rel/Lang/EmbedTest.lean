@@ -286,10 +286,10 @@ rel_program setMem where
     `F(R°,S°)`, how a row reads `F(R,S)°` (`convTm`), proves it once `denSimp` pushes `°` into the product's pair
     (`Rel.rpair_proj_recip`). -/
 private theorem leRefl_den {A B : Rel.Obj} {T : Rel.Lang.Tm A B} (ρ : Rel.Lang.Val) :
-    Rel.Core.Rel.le (T.den ρ) (T.den ρ) := _root_.le_refl _
+    LE.le (T.den ρ) (T.den ρ) := _root_.le_refl _
 
 private theorem convHyp_den {A B : Rel.Obj} {G : Rel.Lang.Tm A B} {H : Rel.Lang.Tm B A} (ρ : Rel.Lang.Val)
-    (h : Rel.Core.Rel.le (G.conv.den ρ) (H.den ρ)) : Rel.Core.Rel.le (G.conv.den ρ) (H.den ρ) := h
+    (h : LE.le (G.conv.den ρ) (H.den ρ)) : LE.le (G.conv.den ρ) (H.den ρ) := h
 
 open Rel.Programs.prelude in
 rel_program convPair where

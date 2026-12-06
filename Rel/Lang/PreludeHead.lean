@@ -9,7 +9,7 @@ public import Rel.Lang.PreludeMerge
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The body of `head.conv` as the prelude elaborates it. -/
 def Tm.headConvBody {B : Obj} : Tm B (.arr B) :=

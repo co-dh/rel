@@ -13,7 +13,7 @@ of the two universes (`Tm.prodUni`, `Tm.prodUni_den`): no pair is checked. -/
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
+open Rel.Core.Rel hiding id comp recip inter union zero inl inr junc
 
 /-- The program's `oplus`: `(𝟙÷∋)E(⊤zero ∪ plus)est(≥)`, its body inlined as a theorem builds a definition it uses
     (no run-mode cast to `N×N` in front). -/
