@@ -720,7 +720,7 @@ theorem Tm.estCost_den (ρ : Val) (X : Tm .long .long) (xs : List (List Int64)) 
     (Tm.est (pairTest (Tm.costQ U X))).den ρ xs p ↔
       p ∈ xs ∧ ∀ c ∈ xs, c = p ∨ ∃ a b, Cost (X.den ρ) (InU U) p a ∧ Cost (X.den ρ) (InU U) c b ∧ b ≤ a := by
   have hleq : (Tm.arg (Tm.prim (cmpRelRow false)) (Tm.uni U) : Tm .long .long).den ρ = leqDen .i64 ((Tm.uni U).den ρ) := by
-    simp only [Tm.den, Tm.argDen, Prim.den_cmpRelRow, ordRelDen, Bool.false_eq_true, ↓reduceIte]
+    simp only [Tm.den, Tm.argDen, Prim.den_cmpRelRow]
   have hQ : ∀ b c, (Tm.costQ U X).den ρ b c ↔ ∃ a b', Cost (X.den ρ) (InU U) b a ∧ Cost (X.den ρ) (InU U) c b' ∧ b' ≤ a := by
     intro b c
     show (∃ m, ((Tm.costC U X).den ρ)° b m ∧ ∃ n', ((Tm.arg (Tm.prim (cmpRelRow false)) (Tm.uni U) : Tm .long .long).den ρ)° m n' ∧

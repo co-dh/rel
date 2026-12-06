@@ -418,9 +418,9 @@ theorem Prim.den_cmpRow_le {A : Obj} : Prim.den (cmpRow "le") (.prod A A) (.prod
       some ⟨⟨"le", fun σ => (.prod (σ₁ σ) (σ₁ σ), .prod (σ₁ σ) (σ₁ σ))⟩, fun σ _ => ordDen false (σ₁ σ)⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
 
-/-- `cmpRelRow s` at an atom given `T` means `ltDen`/`leqDen` of it (`ordRelDen s`), for both strictness flags at once. -/
+/-- `cmpRelRow s` at an atom given `T` means `ltDen`/`leqDen` of it (`ordRelDen s`), for both strictness flags at once; the `match` reduces at a literal flag, so `simp` needs this lemma alone. -/
 theorem Prim.den_cmpRelRow (s : Bool) {t : QAtomicType} (T : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom t))) :
-    Prim.den (cmpRelRow s) (.atom t) (.atom t) [⟨.atom t, .atom t, T⟩] = ordRelDen s (.atom t) T := by
+    Prim.den (cmpRelRow s) (.atom t) (.atom t) [⟨.atom t, .atom t, T⟩] = match s with | true => ltDen t T | false => leqDen t T := by
   have ho : (cmpRelRow s).objs (.atom t) (.atom t) [(.atom t, .atom t)] = some [.atom t] := by
     simp [Prim.objs, Option.orElse, cmpRelRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
@@ -429,7 +429,7 @@ theorem Prim.den_cmpRelRow (s : Bool) {t : QAtomicType} (T : Core.Rel (Obj.El (.
     cases s <;> rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
   rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
-  simp only [Sem.one]; exact (dif_pos ⟨rfl, rfl⟩).trans rfl
+  simp only [Sem.one]; exact ((dif_pos ⟨rfl, rfl⟩).trans rfl).trans (by cases s <;> rfl)
 
 /-- `Tm.cmpDef c U` for a coreflexive test `c` of the pairs: `(a, b)` with `a` and `b` in `dom U` that `c` holds at. -/
 theorem Tm.cmpDef_den (ρ : Val) {B : Obj} (c : Tm (.prod B B) (.prod B B)) (U : Tm B B)
@@ -451,7 +451,7 @@ theorem Tm.cmpDef_lt_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t
     simp only [Tm.den, Prim.den_cmpRow_lt, ordDen_iff, if_true]
   funext a b; apply propext
   rw [Tm.cmpDef_den ρ _ U fun p q h => ((hd p q).1 h).1, hd]
-  simp only [Tm.lt, Tm.den, Tm.argDen, Prim.den_cmpRelRow, ordRelDen, Bool.false_eq_true, ↓reduceIte, true_and]
+  simp only [Tm.lt, Tm.den, Tm.argDen, Prim.den_cmpRelRow, true_and]
   exact (ltDen_iff _ _ _ _).symm
 
 theorem Tm.cmpDef_le_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t)) :
@@ -461,7 +461,7 @@ theorem Tm.cmpDef_le_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t
     simp only [Tm.den, Prim.den_cmpRow_le, ordDen_iff, Bool.false_eq_true, if_false]
   funext a b; apply propext
   rw [Tm.cmpDef_den ρ _ U fun p q h => ((hd p q).1 h).1, hd]
-  simp only [Tm.leq, Tm.den, Tm.argDen, Prim.den_cmpRelRow, ordRelDen, Bool.false_eq_true, ↓reduceIte, true_and]
+  simp only [Tm.leq, Tm.den, Tm.argDen, Prim.den_cmpRelRow, true_and]
   exact (leqDen_iff _ _ _ _).symm
 
 theorem Tm.at0_den (ρ : Val) {B : Obj} (xs : Obj.El (.arr B)) (b : Obj.El B) :
