@@ -1366,23 +1366,16 @@ theorem pair_le {X X' : Core.Rel (Obj.El A) (Obj.El B)} {Y Y' : Core.Rel (Obj.El
 theorem est_le {Q Q' : Core.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))} (hQ : Q ⊑ Q') : estDen Q ⊑ estDen Q' :=
   le_iff.2 fun _ _ h => (estDen_iff ..).2 (let h := (estDen_iff ..).1 h; ⟨h.1, fun ⟨c, hc, hne, hq⟩ => h.2 ⟨c, hc, hne, fun h' => hq (le_iff.1 hQ _ _ h')⟩⟩)
 
-theorem leq_le {t : QAtomicType} {U U' : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom t))} (hU : U ⊑ U') : leqDen t U ⊑ leqDen t U' :=
-  le_iff.2 fun _ _ h => by
-    rw [leqDen_iff] at h ⊢; obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h
-    exact ⟨⟨v, le_iff.1 hU _ _ hv⟩, ⟨v', le_iff.1 hU _ _ hv'⟩, e⟩
-
-theorem lt_le {t : QAtomicType} {U U' : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom t))} (hU : U ⊑ U') : ltDen t U ⊑ ltDen t U' :=
-  le_iff.2 fun _ _ h => by
-    rw [ltDen_iff] at h ⊢; obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h
-    exact ⟨⟨v, le_iff.1 hU _ _ hv⟩, ⟨v', le_iff.1 hU _ _ hv'⟩, e⟩
-
 theorem ordRelDen_le (s : Bool) (A : Obj) {U U' : Core.Rel (Obj.El A) (Obj.El A)} (hU : U ⊑ U') :
     ordRelDen s A U ⊑ ordRelDen s A U' := by
-  cases A <;> simp only [ordRelDen]
-  · cases s
-    · exact leq_le hU
-    · exact lt_le hU
-  all_goals exact Core.Rel.le_refl _
+  cases A
+  case atom t =>
+    cases s <;> refine le_iff.2 fun _ _ h => ?_
+    · change leqDen t U _ _ at h; change leqDen t U' _ _; rw [leqDen_iff] at h ⊢
+      obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h; exact ⟨⟨v, le_iff.1 hU _ _ hv⟩, ⟨v', le_iff.1 hU _ _ hv'⟩, e⟩
+    · change ltDen t U _ _ at h; change ltDen t U' _ _; rw [ltDen_iff] at h ⊢
+      obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h; exact ⟨⟨v, le_iff.1 hU _ _ hv⟩, ⟨v', le_iff.1 hU _ _ hv'⟩, e⟩
+  all_goals simp only [ordRelDen]; exact Core.Rel.le_refl _
 
 theorem foldr_le {e e' : Core.Rel (Obj.El B) (Obj.El B)} {S S' : Core.Rel (Obj.El (.prod A B)) (Obj.El B)} (he : e ⊑ e') (hS : S ⊑ S') :
     foldrDen e S ⊑ foldrDen e' S' :=
@@ -1620,11 +1613,6 @@ theorem Tm.den_pol_spine (k : Nat) : ∀ {A B : Obj} (t : Tm A B),
 
 theorem Tm.den_pol (k : Nat) {A B : Obj} (t : Tm A B) (s : Bool) (ρ ρ' : Val) (hp : t.pol s k = true)
     (g : Val.Grow k ρ ρ') : sle s (t.den ρ) (t.den ρ') := (t.den_pol_spine k).1 s ρ ρ' hp g
-
-/-- `⟦t⟧` is monotone in `X` where `X` occurs only positively. -/
-theorem Tm.den_mono {A' B' : Obj} {t : Tm A' B'} {k : Nat} (h : t.pol true k = true) {ρ : Val}
-    {X Y : Core.Rel (Obj.El A) (Obj.El B)} (hXY : X ⊑ Y) : t.den (ρ.bind k X) ⊑ t.den (ρ.bind k Y) :=
-  t.den_pol k true _ _ h (Val.Grow.of_le hXY)
 
 /-- **`⟦t⟧` distributes over `∪` in `X`** where `t.linIn k`, by induction on `Tm.linIn`'s cases; a part free of `k`
     reads the same under the three bindings (`Val.Grow.congr`). What makes `Tab.muLin`'s rounds `Tab.mu`'s
