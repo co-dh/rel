@@ -297,41 +297,41 @@ pub mod v {
         _mm512_inserti64x4::<1>(_mm512_castsi256_si512(_mm512_cvtepi32_epi16(lanes32(v, at, n))),
                                 _mm512_cvtepi32_epi16(lanes32(v, at + 16, n.saturating_sub(16))))
     }
-    /// RES_VPACK's index setup for lane width `8 << LG`... `LG` is log2 of the lane bytes: output byte k takes, per
-    /// parity c, the byte of the one lane of that parity whose field reaches it; which lane is floor(8k / w) or the
-    /// next, by a multiply with ceil(2^16 / w), exact for 8k < 512.
+    /// RES_VPACK's index setup, `LG` log2 of the lane bytes: output byte k takes, per class c of lane number mod `R`,
+    /// the byte of the one lane of that class whose field reaches it. The lanes reaching byte k are consecutive from
+    /// floor(8k / w) (a multiply with ceil(2^16 / w), exact for 8k < 512), at most 1 + ⌈7/w⌉ <= `R` of them.
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
-    fn pack_idx<const LG: u32>(w: u8) -> ([__m512i; 2], [__mmask64; 2]) {
+    fn pack_idx<const LG: u32, const R: usize>(w: u8) -> ([__m512i; R], [__mmask64; R]) {
         let lb = (1i16 << LG) - 1; // L / 8 - 1
-        let mut ix = [_mm512_setzero_si512(); 2];
-        let mut ok = [0 as __mmask64; 2];
-        for c in 0..2 {
+        let mut ix = [_mm512_setzero_si512(); R];
+        let mut ok = [0 as __mmask64; R];
+        for c in 0..R {
             let mut h = [_mm256_setzero_si256(); 2];
             let mut k = [0 as __mmask32; 2];
             for half in 0..2 {
-                let (ww, one) = (_mm512_set1_epi16(w as i16), _mm512_set1_epi16(1));
+                let ww = _mm512_set1_epi16(w as i16);
                 let x = _mm512_slli_epi16::<3>(_mm512_add_epi16(_mm512_cvtepu8_epi16(_mm512_castsi512_si256(iota8!())),
                                                                 _mm512_set1_epi16(32 * half)));
                 let j0 = _mm512_mulhi_epu16(x, _mm512_set1_epi16(((65536 + w as i32 - 1) / w as i32) as i16));
-                let j1 = _mm512_add_epi16(j0, one);
-                let even = _mm512_cmpeq_epi16_mask(_mm512_and_si512(j0, one), _mm512_set1_epi16(c));
-                let t1 = _mm512_cmple_epu16_mask(_mm512_mullo_epi16(j1, ww), _mm512_add_epi16(x, _mm512_set1_epi16(7)));
-                let j = _mm512_mask_blend_epi16(even, j1, j0);
+                // the first lane >= j0 of class c; it reaches byte k when its field starts at or before bit 8k + 7
+                let j = _mm512_add_epi16(j0, _mm512_and_si512(_mm512_sub_epi16(_mm512_set1_epi16(c as i16), j0),
+                                                              _mm512_set1_epi16(R as i16 - 1)));
+                let reach = _mm512_cmple_epu16_mask(_mm512_mullo_epi16(j, ww), _mm512_add_epi16(x, _mm512_set1_epi16(7)));
                 let b = _mm512_sub_epi16(_mm512_srli_epi16::<3>(x), _mm512_srli_epi16::<3>(_mm512_mullo_epi16(j, ww)));
                 let i = _mm512_add_epi16(_mm512_add_epi16(_mm512_slli_epi16::<LG>(j), _mm512_and_si512(b, _mm512_set1_epi16(lb))),
                                          _mm512_slli_epi16::<6>(_mm512_srli_epi16::<LG>(b)));
                 h[half as usize] = _mm512_cvtepi16_epi8(i);
-                k[half as usize] = even | t1;
+                k[half as usize] = reach;
             }
-            ix[c as usize] = _mm512_inserti64x4::<1>(_mm512_castsi256_si512(h[0]), h[1]);
-            ok[c as usize] = k[0] as __mmask64 | (k[1] as __mmask64) << 32;
+            ix[c] = _mm512_inserti64x4::<1>(_mm512_castsi256_si512(h[0]), h[1]);
+            ok[c] = k[0] as __mmask64 | (k[1] as __mmask64) << 32;
         }
         (ix, ok)
     }
-    /// RES_VPACK: each lane is shifted into the pair of L-bit windows at byte (j * w) >> 3, and the even and odd
-    /// lanes' bytes are gathered by vpermi2b and ORed; the group's ⌈n*w/8⌉ bytes are stored masked.
+    /// RES_VPACK: each lane is shifted into the pair of L-bit windows at byte (j * w) >> 3, and the bytes of each of
+    /// the `$r` lane classes (`pack_idx`) are gathered by vpermi2b and ORed; the group's ⌈n*w/8⌉ bytes are stored masked.
     macro_rules! vpack {
-        ($v:ident, $w:ident, $nb:ident, $dst:ident, $l:literal, $lg:literal, $set1:ident, $sllv:ident, $srlv:ident,
+        ($v:ident, $w:ident, $nb:ident, $dst:ident, $r:literal, $l:literal, $lg:literal, $set1:ident, $sllv:ident, $srlv:ident,
          $mullo:ident, $sub:ident, $iota:expr, $load:ident) => {{
             let wu = $w as usize;
             let (gn, gb) = (512 / $l, 512 / $l * wu / 8);
@@ -340,14 +340,14 @@ pub mod v {
             let sh = _mm512_and_si512(bit, $set1(7));
             let rsh = $sub($set1($l), sh);
             let m = $set1(((1u64 << wu) - 1) as _);
-            let (ix, ok) = pack_idx::<$lg>($w);
+            let (ix, ok) = pack_idx::<$lg, $r>($w);
             let mut g = 0;
             while g * gn < $nb {
                 let n = ($nb - g * gn).min(gn);
                 let v_ = _mm512_and_si512(m, $load($v, g * gn, n));
                 let (lo, hi) = ($sllv(v_, sh), $srlv(v_, rsh));
-                let o = _mm512_or_si512(_mm512_maskz_permutex2var_epi8(ok[0], lo, ix[0], hi),
-                                        _mm512_maskz_permutex2var_epi8(ok[1], lo, ix[1], hi));
+                let mut o = _mm512_maskz_permutex2var_epi8(ok[0], lo, ix[0], hi);
+                for c in 1..$r { o = _mm512_or_si512(o, _mm512_maskz_permutex2var_epi8(ok[c], lo, ix[c], hi)); }
                 let bytes = (n * wu + 7) / 8;
                 // SAFETY: the mask selects the first `bytes` bytes of dst[g * gb..], inside the length asserted above
                 unsafe { _mm512_mask_storeu_epi8($dst.as_mut_ptr().wrapping_add(g * gb) as *mut i8, span(bytes as isize), o) }
@@ -355,22 +355,28 @@ pub mod v {
             }
         }};
     }
-    /// `res_pack`, `9 < w < 16`
+    /// `res_pack`, `w < 8`: a byte takes up to four lanes (w = 3)
+    #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
+    pub fn pack16_u8(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) {
+        vpack!(v, w, nb, dst, 4, 16, 1, _mm512_set1_epi16, _mm512_sllv_epi16, _mm512_srlv_epi16, _mm512_mullo_epi16, _mm512_sub_epi16,
+               _mm512_cvtepu8_epi16(_mm512_castsi512_si256(iota8!())), lanes16)
+    }
+    /// `res_pack`, `8 < w < 16`
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
     pub fn pack16(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) {
-        vpack!(v, w, nb, dst, 16, 1, _mm512_set1_epi16, _mm512_sllv_epi16, _mm512_srlv_epi16, _mm512_mullo_epi16, _mm512_sub_epi16,
+        vpack!(v, w, nb, dst, 2, 16, 1, _mm512_set1_epi16, _mm512_sllv_epi16, _mm512_srlv_epi16, _mm512_mullo_epi16, _mm512_sub_epi16,
                _mm512_cvtepu8_epi16(_mm512_castsi512_si256(iota8!())), lanes16)
     }
     /// `res_pack`, `16 < w < 32`
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
     pub fn pack32(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) {
-        vpack!(v, w, nb, dst, 32, 2, _mm512_set1_epi32, _mm512_sllv_epi32, _mm512_srlv_epi32, _mm512_mullo_epi32, _mm512_sub_epi32,
+        vpack!(v, w, nb, dst, 2, 32, 2, _mm512_set1_epi32, _mm512_sllv_epi32, _mm512_srlv_epi32, _mm512_mullo_epi32, _mm512_sub_epi32,
                _mm512_cvtepu8_epi32(_mm512_castsi512_si128(iota8!())), lanes32)
     }
     /// `res_pack`, `32 < w < 64`
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
     pub fn pack64(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) {
-        vpack!(v, w, nb, dst, 64, 3, _mm512_set1_epi64, _mm512_sllv_epi64, _mm512_srlv_epi64, _mm512_mullo_epi64, _mm512_sub_epi64,
+        vpack!(v, w, nb, dst, 2, 64, 3, _mm512_set1_epi64, _mm512_sllv_epi64, _mm512_srlv_epi64, _mm512_mullo_epi64, _mm512_sub_epi64,
                _mm512_cvtepu8_epi64(_mm512_castsi512_si128(iota8!())), lanes64)
     }
 }
@@ -392,19 +398,22 @@ mod tests {
             }
         }
     }
-    // res_pack against the scalar port at every odd width: same bytes, none written past ⌈nb*w/8⌉
+    // res_pack against the scalar port at every width it takes, every short length and the block's end, `v` and `dst`
+    // off the cache line: same bytes, none written outside ⌈nb*w/8⌉ (the vector arm needs target-cpu=native)
     #[test] fn res_pack_matches_scalar() {
         let mut s = 0x1234567899ABCDEFu64;
-        for w in 1..64u8 {
+        for w in 3..64u8 {
             if w.is_power_of_two() { continue }
-            let v: Vec<u64> = (0..BLK).map(|_| { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s }).collect();
-            for nb in [1, 7, 8, 9, 15, 16, 17, 31, 33, 63, 64, 65, 1000, 1023, 1024] {
-                if w < 3 { continue }
-                let (mut a, mut b) = (vec![0xA5u8; BLK * 8], vec![0x5Au8; BLK * 8]);
-                crate::res::res_pack_scalar(&v, w, nb, &mut a); super::res_pack(&v, w, nb, &mut b);
+            let v: Vec<u64> = (0..BLK + 8).map(|_| { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s }).collect();
+            for nb in (1..=130).chain([511, 513, 1000]).chain(BLK - 65..=BLK) {
+                let (at, off) = (nb % 8, nb % 64);
+                let (mut a, mut b) = (vec![0xA5u8; BLK * 8], vec![0x5Au8; BLK * 8 + 64]);
                 let len = (nb * w as usize + 7) / 8;
-                assert_eq!(a[..len], b[..len], "w {w} nb {nb}");
-                assert!(b[len..].iter().all(|&x| x == 0x5A), "w {w} nb {nb} wrote past {len}");
+                crate::res::res_pack_scalar(&v[at..], w, nb, &mut a); super::res_pack(&v[at..at + nb], w, nb, &mut b[off..off + len]);
+                assert_eq!(a[..len], b[off..off + len], "w {w} nb {nb}");
+                super::res_pack(&v[at..], w, nb, &mut b[off..]);
+                assert_eq!(a[..len], b[off..off + len], "w {w} nb {nb}, long slices");
+                assert!(b[..off].iter().chain(&b[off + len..]).all(|&x| x == 0x5A), "w {w} nb {nb} wrote outside {len}");
             }
         }
     }
@@ -439,14 +448,15 @@ mod tests {
     }
 }
 
-/// coc.rs `res_pack`: the vector pack at an odd width from 9 to 63 where the build enables the vector path (as
-/// `res_unpack`), `res::res_pack_scalar` otherwise. Writes the first ⌈nb*w/8⌉ bytes of `dst`, no more.
+/// coc.rs `res_pack`: the vector pack at every width `res::res_pack_scalar` takes where the build enables the vector
+/// path (as `res_unpack`), the scalar one otherwise. Writes the first ⌈nb*w/8⌉ bytes of `dst`, no more.
 pub fn res_pack(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) {
     #[cfg(all(target_arch = "x86_64", target_feature = "avx512vbmi", target_feature = "avx512vbmi2",
               target_feature = "avx512bw", target_feature = "avx512dq"))]
-    if !(w < 9 || w & w.wrapping_sub(1) == 0 || w > 64) {
+    if !(w & w.wrapping_sub(1) == 0 || w > 64) { // a refused width falls through to the scalar, which panics naming it
         // SAFETY: the cfg above is the build enabling every feature the v:: kernels are compiled for
-        unsafe { if w < 16 { v::pack16(v, w, nb, dst) } else if w < 32 { v::pack32(v, w, nb, dst) } else { v::pack64(v, w, nb, dst) } }
+        unsafe { match w { ..8 => v::pack16_u8(v, w, nb, dst), 8..16 => v::pack16(v, w, nb, dst),
+                           16..32 => v::pack32(v, w, nb, dst), _ => v::pack64(v, w, nb, dst) } }
         return;
     }
     crate::res::res_pack_scalar(v, w, nb, dst)
