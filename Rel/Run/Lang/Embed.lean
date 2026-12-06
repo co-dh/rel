@@ -460,8 +460,9 @@ def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let ctx ← Meta.Simp.mkContext (simpTheorems := #[rules])
   let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
     if let some (_, a, b) := p.eq? then
-      -- The caller and the citation can express the same object with different substitutions.
-      if ← Meta.isDefEq a b then return some (← Meta.mkEqRefl a)
+      -- The caller and the citation can express the same object with different substitutions. The proof is typed `p`:
+      -- simp assigns it at reducible transparency (Lean 4.33+), where `a = a` is not `d = domRow`
+      if ← Meta.isDefEq a b then return some (← Meta.mkExpectedTypeHint (← Meta.mkEqRefl a) p)
       return none
     let q ← Meta.mkDecide p
     if (← Meta.whnf q).isConstOf ``Bool.true then return some (← Meta.mkDecideProof p)
