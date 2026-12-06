@@ -19,7 +19,7 @@ theorem Prim.den_prefix {B : Obj} : Prim.den (rowOf "prefix") (.arr B) (.arr B) 
   have hf : rowDens.find? (·.1.sym == (rowOf "prefix").sym) =
       some ⟨RowCode.prefix, fun σ _ => splitDen true (σ₁ σ).El⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; rfl
 
 theorem Tm.safeG_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (xs xs' : B.arr.El) :
     (Tm.id.diff ((Tm.prim domRow : Tm B.arr B.arr).arg
