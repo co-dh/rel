@@ -1,12 +1,16 @@
 # LEAN-FLOAT handoff
-Done: toolchain bumped to v4.33.0 (installed at /data/tmp/elan; use ELAN_HOME=/data/tmp/elan, CAP_MEM_MB=64000).
-Fixed: Rel/Core/Fix.lean:104, Cast.lean meta import, Encoding.lean:869 (try dsimp, unverified).
-Still failing in Rel/Kernel/Cast.lean (`cap lake build Rel.Kernel.Cast`, log /data/tmp/job/<job>.log):
-- NumFmt.exact_eq_impl, the two `<;> omega` lines (~119, ~123): after `try simp` goals mix Nat `2^b ≤ 2^b'` and Int
-  `↑2^b` and `decide (1 - ↑2^(b'-1) ≤ 0) = true`; hyps P/Q/R/W are Nat, PI/RI/WI Int casts. `grind` fallback also fails.
-- word_ne_nul ~307: `obtain ⟨-, rfl⟩ := Option.ite_none_right_eq_some.1 hy.symm` still gives "Dependent elimination
-  failed: some y = Decidable.rec ... instDecidableAnd"; use `split at hy`/`simp at hy` to expose `y = u8.ofNum k`.
-Not started: the monotonicity theorem (Rel/KernelSpec). Needs (i) unpack/pack round trip incl. overflow to inf,
-(ii) round-to-nearest-even monotone in the exact value m*2^e (Round.lean roundWithAccuracy / shiftToTargetExponent),
-(iii) canonical-form `compare` (exponent then mantissa) = numeric order. Core has no lemmas. Mul is monotone only on
-nonnegatives and excludes 0*inf = NaN; add excludes inf + -inf = NaN.
+Build: `ELAN_HOME=/data/tmp/elan CAP_JOB=float CAP_MEM_MB=64000 /home/dh/.local/bin/cap lake -d <wt> build RelCore
+RelKernel RelRun Rel > /data/tmp/lfloat/build.log 2>&1`; full log /data/tmp/job/float.log (last: /data/tmp/lfloat/full19.log).
+Green through RepWF, RepTabDiv, RepStruct, TableIO, RepTabComp, RepPack, AopA6_TreeTip (see git log).
+In progress: Rel/RepCata.lean (WIP commit, not green). Single-file check log: /data/tmp/lfloat/repcata.log.
+Open errors in RepCata (all one v4.33 cause: implicit arguments compared at `.implicit`, where `Obj.El`/`Lang.PF.app`
+do not unfold, so simp's `injEq`/rw/`rfl` miss):
+- 720: prod case of `rollGo_row` after `cases h`: unsolved goal; probably `erw`/`rfl` on the joined row.
+- 775/778/793/796: goal `(ValsB.ofOpt ⋯ x).row i = Sum.inl ()` (or `.inr u`) left by `simp [ValsB.row, sumRowOf, …]`;
+  needs a row lemma for `ValsB.ofOpt` (Rel.Run.Core:914) or `erw` through `ValsB.view_ofOpt` (Rel.RepCanon:368).
+- 850/858: `rfl` fails on `(ValsB.ofGen ⋯ tag r₁ r₂).row i = Sum.inr …`; same, via `ValsB.view_ofGen`.
+- 896/905: `rw` misses a pattern; try `erw` (rule as in RepTabDiv `lamDen_iff`).
+Fix rules used so far (see commit messages): delete the `⟨_, -, h⟩` unit-bind step a v4.33 do-block no longer has;
+`cases h` instead of `simp [Except.ok.injEq] at h; subst h`; `erw` where Core.Rel/Obj.El meet a function type;
+`rfl` after simp for `x = x` differing in implicit types; `public meta import` for `#guard` targets.
+After RepCata: rerun the full build and fix in report order; delete this file in the final commit.
