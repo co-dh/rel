@@ -483,7 +483,7 @@ theorem rdiv_sound {R : Rel A C} {S : Rel B C} {UA : Rel A A} {UB : Rel B B} {X 
     intro x y _ _ _
     refine (Tab.conv_holds ht wq x y).trans ((Tab.ldivSel_holdsBy
       (fun h => Tab.ldivOf_holds ⟨_, hsc, ws.2, ws.1⟩ ⟨_, hrc, wr.2, wr.1⟩ h w1 w2 wu wa) hq w1 w2 wu wa y x).trans ?_)
-    simp only [ldivDen_iff, rdivDen_iff, rep_apply, Tab.conv_holds hsc ws, Tab.conv_holds hrc wr]
+    erw [ldivDen_iff]; simp only [rdivDen_iff, rep_apply, Tab.conv_holds hsc ws, Tab.conv_holds hrc wr]
     exact and_congr Iff.rfl (or_congr Iff.rfl and_comm)
 
 theorem lam_sound {R : Rel A B} {X : Core.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
@@ -531,7 +531,7 @@ theorem cmp_sound {op : String} {s : Bool} {t : QAtomicType} {U : Rel (.atom t) 
     {TU : Core.Rel (Obj.atom t).El (Obj.atom t).El} (hU : ∀ K, K.WF → U.Reps K TU) (wU : U.Wf) :
     ∀ K, K.WF → (GenK.cmp op (Tab.ordOp s t) U).Reps K
       (fun a b => (∃ v, TU a v) ∧ (∃ v, TU b v) ∧ Tab.ordAt s t a b) := fun K hW => by
-  rw [reps_iff]; intro T h
+  erw [reps_iff]; intro T h
   obtain ⟨o, hop, h⟩ := bind_ok h
   obtain ⟨k, hk, h⟩ := bind_ok h
   obtain ⟨l, hl, h⟩ := bind_ok h
