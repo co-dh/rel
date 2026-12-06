@@ -25,15 +25,6 @@ theorem bitsAt_pushBits8 (out : ByteArray) (v : UInt64) :
   -- `Column.bitsAt_pushBits` at full width rather than `bv_decide`, which brings `Lean.ofReduceBool`
   rw [Column.bitsAt_pushBits out v 8 (Nat.le_refl 8), show 8 * 8 = 64 from rfl, ofNat_toNat_mod64]
 
-theorem getElem?_push {α : Type} (a : Array α) (v : α) (i : Nat) :
-    (a.push v)[i]? = if i = a.size then some v else a[i]? := by
-  split
-  · next h => subst h; exact Array.getElem?_push_size
-  · next h =>
-    rcases Nat.lt_or_gt_of_ne h with h | h
-    · rw [Array.getElem?_push_lt h, Array.getElem?_eq_getElem h]
-    · rw [Array.getElem?_eq_none (by rw [Array.size_push]; omega), Array.getElem?_eq_none (by omega)]
-
 theorem getElem_range (n i : Nat) (h : i < (Array.range n).size) : (Array.range n)[i] = i := by
   rw [← Array.getElem_toList]; simp only [Array.toList_range, List.getElem_range]
 
@@ -51,7 +42,7 @@ theorem blockStarts_fold (metadata : ByteArray) (n : Nat) :
     obtain ⟨h2, hsz, hget⟩ := ih
     refine ⟨by simp [Column.blockStart, h2], by simp [hsz], ?_⟩
     intro b hb
-    simp only [Nat.fold_succ, getElem?_push, hsz, h2]
+    simp only [Nat.fold_succ, Array.getElem?_push, hsz, h2]
     by_cases hbn : b = n + 1
     · subst hbn; simp [Column.blockStart]
     · simp [hbn, hget b (by omega)]
@@ -108,7 +99,7 @@ theorem foldl_or_u64 (l : List Nat) (g : Nat → Nat) (a : UInt64) :
 theorem ba_push_getElem? (b : ByteArray) (v : UInt8) (i : Nat) :
     (b.push v)[i]? = if i = b.size then some v else b[i]? := by
   show (b.data.push v)[i]? = _
-  rw [getElem?_push]; rfl
+  rw [Array.getElem?_push]; rfl
 
 
 
