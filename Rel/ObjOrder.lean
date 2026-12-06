@@ -102,12 +102,6 @@ theorem Lang.PF.shKey_prefix : {b : Bool} → (F : Lang.PF Obj b) → (x y : F.S
     | .inr _, .inl _ => simp [Lang.PF.shKey]
 end
 
-/-- A common prefix does not change the order. -/
-theorem lt_append_left_iff (l : List Nat) {a b : List Nat} : l ++ a < l ++ b ↔ a < b := by
-  induction l with
-  | nil => rfl
-  | cons x l ih => simp only [List.cons_append, List.cons_lt_cons_iff, Nat.lt_irrefl, false_or, true_and, ih]
-
 /-- Two different self-delimiting keys (`hp`), each extended: ordered as the keys are. -/
 theorem lt_append_iff_of {a b : List Nat} (hp : ∀ r s, a ++ r = b ++ s → a = b) (ne : a ≠ b) (r s : List Nat) :
     a ++ r < b ++ s ↔ a < b := by
@@ -136,7 +130,7 @@ theorem listKey_lt_cons {β : Type} (k : β → List Nat) (hk : ∀ x y r s, k x
       k x < k y ∨ k x = k y ∧ xs.foldr (fun x t => 1 :: k x ++ t) [0] < ys.foldr (fun x t => 1 :: k x ++ t) [0] := by
   simp only [List.foldr_cons, List.cons_append, List.cons_lt_cons_iff, Nat.lt_irrefl, false_or, true_and]
   by_cases e : k x = k y
-  · rw [e, lt_append_left_iff]
+  · rw [e, List.append_left_lt_iff]
     exact ⟨fun h => .inr ⟨rfl, h⟩, fun h => h.elim (fun h => absurd h (List.lt_irrefl _)) (·.2)⟩
   · rw [lt_append_iff_of (hk x y) e]; exact ⟨.inl, fun h => h.elim id fun h => absurd h.1 e⟩
 
@@ -146,7 +140,7 @@ theorem Obj.lt_prod (a b : Obj) (x x' : a.El) (y y' : b.El) :
     (Obj.prod a b).lt (x, y) (x', y') ↔ a.lt x x' ∨ a.key x = a.key x' ∧ b.lt y y' := by
   show a.key x ++ b.key y < a.key x' ++ b.key y' ↔ _
   by_cases e : a.key x = a.key x'
-  · rw [e, lt_append_left_iff]
+  · rw [e, List.append_left_lt_iff]
     exact ⟨fun h => .inr ⟨rfl, h⟩, fun h => h.elim (fun h => by rw [Obj.lt, e] at h; exact absurd h (List.lt_irrefl _)) (·.2)⟩
   · rw [a.lt_append_iff e]; exact ⟨.inl, fun h => h.elim id fun h => absurd h.1 e⟩
 
