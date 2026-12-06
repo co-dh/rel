@@ -64,18 +64,18 @@ def noNul (what : String) (m : USize) (e : Enc) : Except String Unit :=
 
 /-- Words as a `foR` answer of 8-byte elements, `foRWords`' converse: the extern `Coc.encode` (`Coc.encodeAt` at
 `lgEnc`), which `qlean_coc_encode` writes (`exports::scan::for_words`). `nul` is `encode`'s null bitmap, row `i` null
-where `Column.bitAt nul i` (its word then unread); empty, the default, for a column with none. -/
-@[reducible] def wordsFoR (ws : Array UInt64) (nul : ByteArray := .empty) : Enc :=
+where `Column.bitAt nul i` (its word then unread); empty, the default, for a column with none. `step` is `encode`'s. -/
+@[reducible] def wordsFoR (ws : Array UInt64) (nul : ByteArray := .empty) (step : UInt64 := 1) : Enc :=
   -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
-  Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul
+  Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul step
 
 /-- `wordsFoR` of a nullable column: the first row not null holding the word 2^63, which the column would read as null,
 is the error, naming `what`. -/
-def wordsOpt (what : String) (ws : Array UInt64) (nul : ByteArray) : Except String Enc :=
+def wordsOpt (what : String) (ws : Array UInt64) (nul : ByteArray) (step : UInt64 := 1) : Except String Enc :=
   -- `Array.range`, not `List.range`: `listban` keeps lists off the compiled path
   match (Array.range ws.size).find? fun i => !Column.bitAt nul i && ws[i]?.getD 0 == 0x8000000000000000 with
   | some i => throw s!"{what}: row {i} holds the word 2^63, which a nullable column reads as null"
-  | none => pure (wordsFoR ws nul)
+  | none => pure (wordsFoR ws nul step)
 
 /-- No row of `e` that is no null holds the word `Int64.minValue`, which a writer of a flagged block would turn into
     the null (decision M). -/

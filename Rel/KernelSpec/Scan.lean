@@ -226,7 +226,8 @@ theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : US
       Verify.ofNat_toNat_mod64, Array.getElem_toList] at h1
     exact UInt64.toNat_inj.mp h1
   simp only [Array.getElem_map, Array.getElem_range, h8]
-  rw [Verify.foRBits_encode Column.lgEnc (by decide) 8 (by decide) (by decide) X i (by rw [hxs]; omega), hu]
+  rw [Verify.foRBits_encode Column.lgEnc (by decide) 1 8 (by decide) (by decide) X i (by rw [hxs]; omega)
+    (fun _ _ _ => Int.one_dvd _), hu]
   subst hW
   by_cases hb : t = .u1 <;> simp [hb]
 
@@ -1281,47 +1282,47 @@ theorem extremes_of_monotone (a : Int64) (l : List Int64)
 their width, and its `bsum` is `c·bsum + d·nb`. `bsum` skips `sumNul`, so that formula needs no input element at it. -/
 theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray} {s : Span} (hB : 0 < B)
     (hb : b * B < n)
-    (hs : chainSpan c ⟨(Coc.blockOf B w n b x).1, (Coc.blockOf B w n b x).2.1, true, some (1, 0)⟩ = some s)
+    (hs : chainSpan c ⟨(Coc.blockOf B 1 w n b x).1, (Coc.blockOf B 1 w n b x).2.1, true, some (1, 0)⟩ = some s)
     (he : s.exact)
     (hy : ∀ i, b * B ≤ i → i < min (b * B + B) n →
       chain c (Coc.keyAt w x i).toUInt64 = .ok (Coc.keyAt 8 y i).toUInt64) :
-    (Coc.blockOf B 8 n b y).1 = s.lo ∧ (Coc.blockOf B 8 n b y).2.1 = s.hi ∧
-      (Coc.blockOf B 8 n b y).2.2.2 = Rel.Column.widthFor (s.hi - s.lo).toUInt64.toNat ∧
+    (Coc.blockOf B 1 8 n b y).1 = s.lo ∧ (Coc.blockOf B 1 8 n b y).2.1 = s.hi ∧
+      (Coc.blockOf B 1 8 n b y).2.2.2 = Rel.Column.widthFor (s.hi - s.lo).toUInt64.toNat ∧
       ∀ cc d, s.aff = some (cc, d) → s.lo ≠ Int64.minValue →
         (∀ i, b * B ≤ i → i < min (b * B + B) n → (Coc.keyAt w x i).toUInt64 ≠ Coc.sumNul w) →
-        (Coc.blockOf B 8 n b y).2.2.1 =
-          cc.toUInt64 * (Coc.blockOf B w n b x).2.2.1 + d.toUInt64 * UInt64.ofNat (min (b * B + B) n - b * B) := by
+        (Coc.blockOf B 1 8 n b y).2.2.1 =
+          cc.toUInt64 * (Coc.blockOf B 1 w n b x).2.2.1 + d.toUInt64 * UInt64.ofNat (min (b * B + B) n - b * B) := by
   have hcnt : 0 < min (b * B + B) n - b * B := by omega
   -- the block as the list of its keys
   have shape : ∀ (w : Nat) (x : ByteArray), ∃ ks : List Int64,
       ks = (List.range (min (b * B + B) n - b * B)).map (fun j => Coc.keyAt w x (b * B + j)) ∧
       Coc.keyAt w x (b * B) ∈ ks ∧
-      (Coc.blockOf B w n b x).1 = ks.foldl min (Coc.keyAt w x (b * B)) ∧
-      (Coc.blockOf B w n b x).2.1 = ks.foldl max (Coc.keyAt w x (b * B)) ∧
-      (Coc.blockOf B w n b x).2.2.1 = ks.foldl (fun acc k =>
+      (Coc.blockOf B 1 w n b x).1 = ks.foldl min (Coc.keyAt w x (b * B)) ∧
+      (Coc.blockOf B 1 w n b x).2.1 = ks.foldl max (Coc.keyAt w x (b * B)) ∧
+      (Coc.blockOf B 1 w n b x).2.2.1 = ks.foldl (fun acc k =>
         if k.toUInt64 == Coc.sumNul w then acc else acc + k.toUInt64) 0 ∧
-      (Coc.blockOf B w n b x).2.2.2 = Rel.Column.widthFor
-        ((Coc.blockOf B w n b x).2.1 - (Coc.blockOf B w n b x).1).toUInt64.toNat := by
+      (Coc.blockOf B 1 w n b x).2.2.2 = Rel.Column.widthFor
+        ((Coc.blockOf B 1 w n b x).2.1 - (Coc.blockOf B 1 w n b x).1).toUInt64.toNat := by
     intro w x
     refine ⟨_, rfl, List.mem_map.2 ⟨0, List.mem_range.2 hcnt, rfl⟩, ?_, ?_, ?_, ?_⟩ <;>
-      simp only [Coc.blockOf, ← Array.foldl_toList, Array.toList_map, Array.toList_range]
+      simp only [Coc.blockOf, ← Array.foldl_toList, Array.toList_map, Array.toList_range, UInt64.toNat_one, Nat.div_one]
   obtain ⟨ks, hks, h0, e1, e2, e3, -⟩ := shape w x
   obtain ⟨ks', hks', h0', f1, f2, f3, f4⟩ := shape 8 y
   have mem : ∀ k, k ∈ Coc.keyAt w x (b * B) :: ks → k ∈ ks := fun k hk =>
     (List.mem_cons.1 hk).elim (fun e => e ▸ h0) id
-  have mnmem : (Coc.blockOf B w n b x).1 ∈ ks := by
+  have mnmem : (Coc.blockOf B 1 w n b x).1 ∈ ks := by
     rw [e1]; exact mem _ (foldl_select (op := min) (fun a b => by
       show (if a ≤ b then a else b) = a ∨ (if a ≤ b then a else b) = b
       split <;> simp) _ _)
-  have mxmem : (Coc.blockOf B w n b x).2.1 ∈ ks := by
+  have mxmem : (Coc.blockOf B 1 w n b x).2.1 ∈ ks := by
     rw [e2]; exact mem _ (foldl_select (op := max) (fun a b => by
       show (if a ≤ b then b else a) = a ∨ (if a ≤ b then b else a) = b
       split <;> simp) _ _)
-  have bounds : ∀ k ∈ ks, (Coc.blockOf B w n b x).1 ≤ k ∧ k ≤ (Coc.blockOf B w n b x).2.1 := fun k hk => by
+  have bounds : ∀ k ∈ ks, (Coc.blockOf B 1 w n b x).1 ≤ k ∧ k ≤ (Coc.blockOf B 1 w n b x).2.1 := fun k hk => by
     rw [e1, e2, Int64.le_iff_toInt_le, Int64.le_iff_toInt_le]
     exact ⟨(Rel.Verify.foldl_min_le _ _).2 _ hk, (Rel.Verify.le_foldl_max _ _).2 _ hk⟩
   have sound := chainSpan_sound (t := s)
-    (s := ⟨(Coc.blockOf B w n b x).1, (Coc.blockOf B w n b x).2.1, true, some (1, 0)⟩) (bounds _ mnmem).2 hs
+    (s := ⟨(Coc.blockOf B 1 w n b x).1, (Coc.blockOf B 1 w n b x).2.1, true, some (1, 0)⟩) (bounds _ mnmem).2 hs
   -- position `j` of the block: the output key is the chain of the input key
   have at_ : ∀ j, j < min (b * B + B) n - b * B →
       chain c (Coc.keyAt w x (b * B + j)).toUInt64 = .ok (Coc.keyAt 8 y (b * B + j)).toUInt64 :=
@@ -1354,11 +1355,11 @@ theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray
     rcases huv with ⟨a, b⟩ | ⟨a, b⟩ <;> rw [a] at hu' <;> rw [b] at hv'
     · exact ⟨hu', hv'⟩
     · exact ⟨hv', hu'⟩
-  have o1 : (Coc.blockOf B 8 n b y).1 = s.lo := by
+  have o1 : (Coc.blockOf B 1 8 n b y).1 = s.lo := by
     rw [f1]
     exact (foldl_extremes (.tail _ occ.1)).1 fun k hk =>
       (range k ((List.mem_cons.1 hk).elim (fun e => e ▸ h0') id)).1
-  have o2 : (Coc.blockOf B 8 n b y).2.1 = s.hi := by
+  have o2 : (Coc.blockOf B 1 8 n b y).2.1 = s.hi := by
     rw [f2]
     exact (foldl_extremes (.tail _ occ.2)).2 fun k hk =>
       (range k ((List.mem_cons.1 hk).elim (fun e => e ▸ h0') id)).2

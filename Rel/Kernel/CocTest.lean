@@ -12,17 +12,17 @@ def mp : Enc → ByteArray × ByteArray
   | .foR m p => (m, p)
   | _ => (.empty, .empty)
 
-/-- `xs` encoded at 8 bytes, as the metadata and pack bytes. -/
-def enc (xs : List UInt64) : List UInt8 × List UInt8 :=
-  let r := mp (Coc.encode (u 8) (dense xs))
+/-- `xs` encoded at 8 bytes at the column step `step`, as the metadata and pack bytes. -/
+def enc (xs : List UInt64) (step : UInt64 := 1) : List UInt8 × List UInt8 :=
+  let r := mp (Coc.encode (u 8) (dense xs) .empty step)
   (r.1.data.toList, r.2.data.toList)
 
 /-- `v` as `k` little-endian bytes. -/
 def le (v : UInt64) (k : Nat := 8) : List UInt8 := (List.range k).map fun i => (v >>> (8 * i).toUInt64).toUInt8
 
-/-- One block's metadata: base, maximum, offset 0, sum, the trailer (null, count, `lg` 10), the width, the step 1. -/
-def md (mn mx s n : UInt64) (w : UInt8) : List UInt8 :=
-  le mn ++ le mx ++ le 0 ++ le s ++ le 0x8000000000000000 ++ le n ++ le 10 ++ [w] ++ le 1
+/-- One block's metadata: base, maximum, offset 0, sum, the trailer (null, count, `lg` 10), the width, the step. -/
+def md (mn mx s n : UInt64) (w : UInt8) (step : UInt64 := 1) : List UInt8 :=
+  le mn ++ le mx ++ le 0 ++ le s ++ le 0x8000000000000000 ++ le n ++ le 10 ++ [w] ++ le step
 
 -- residuals 4 0 5 0: width 3
 example : enc [11, 7, 12, 7] = (md 7 12 37 4 3, [68, 1] ++ List.replicate 382 0) := by decide +kernel
@@ -49,9 +49,19 @@ example : enc lifted = liftedBytes := by decide +kernel
 #guard enc lifted == liftedBytes
 
 /-- `xs` at 8 bytes with the rows `ns` null, encoded by `Coc.encode`, as the metadata and pack bytes. -/
-def encN (xs : List UInt64) (ns : List Nat) : List UInt8 × List UInt8 :=
-  let r := mp (Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat))
+def encN (xs : List UInt64) (ns : List Nat) (step : UInt64 := 1) : List UInt8 × List UInt8 :=
+  let r := mp (Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat) step)
   (r.1.data.toList, r.2.data.toList)
+
+-- step 3, words congruent mod 3: residuals 1 0 2 0 at width 2 (a lane width)
+example : enc [11, 8, 14, 8] 3 = (md 8 14 41 4 2 3, [33] ++ List.replicate 255 0) := by decide +kernel
+#guard enc [11, 8, 14, 8] 3 == (md 8 14 41 4 2 3, [33] ++ List.replicate 255 0)
+
+-- step 3, residuals 0 4 7: width 3 (an odd width, packed apart)
+example : enc [0, 12, 21] 3 = (md 0 21 33 3 3 3, [224, 1] ++ List.replicate 382 0) := by decide +kernel
+#guard enc [0, 12, 21] 3 == (md 0 21 33 3 3 3, [224, 1] ++ List.replicate 382 0)
+
+-- no pair for a null at step 3: a flagged block's base is the minimum less one, so the Rust stops there (step 1 only)
 
 /-- Each row of `encN xs ns` read back by `Column.foROpt`: `none` at a null, tested on the block. `enc` is the writer,
 `Coc.encode` unless a `decide` passes `Coc.encodeAt` at a smaller block (see the `Int64.min` pair below). -/
@@ -78,7 +88,7 @@ example : readN [0x8000000000000000, 5, 0] [2] = [none, some 5, none] := by deci
 -- The Lean body runs at the least block the layout admits, `2 ^ 6`: the kernel walks the pack from byte 0 on every byte
 -- a reader takes, 8192 bytes a block at `lgEnc` and 512 at 6; the answer is the same rows.
 example : readN [0x8000000000000000, 0xc000000000000000, 0x4000000000000000, 0] [3]
-    (fun x n => Coc.encodeAt 6 (u 8) x n) = [none, some 0xc000000000000000, some 0x4000000000000000, none] := by
+    (fun x n => Coc.encodeAt 6 1 (u 8) x n) = [none, some 0xc000000000000000, some 0x4000000000000000, none] := by
   decide +kernel
 #guard readN [0x8000000000000000, 0xc000000000000000, 0x4000000000000000, 0] [3] ==
     [none, some 0xc000000000000000, some 0x4000000000000000, none]
@@ -168,7 +178,7 @@ def blockSum (metadata pack : ByteArray) (starts : Array Nat) (b : Nat) : UInt64
 def sumN (xs : List UInt64) (ns : List Nat) : UInt64 × UInt64 :=
   let nul := Column.packIds 1 xs.length fun i => (ns.contains i).toNat
   let r := mp (Coc.encode (u 8) (dense xs) nul)
-  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock (2 ^ Column.lgEnc) 8 xs.length 0 (dense xs) nul).2.2.1)
+  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock (2 ^ Column.lgEnc) 1 8 xs.length 0 (dense xs) nul).2.2.1)
 example : sumN [100, 0, 105] [1] = (205, 205) := by decide +kernel
 #guard sumN [100, 0, 105] [1] == (205, 205)
 

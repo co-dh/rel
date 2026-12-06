@@ -37,7 +37,8 @@ theorem elemsW_decode_encode (w : Nat) (hw1 : 1 < w) (hw : w ≤ 8) (x : ByteArr
   apply UInt64.toNat_inj.1
   have hlt : ∀ v : UInt64, v.toNat % 2 ^ (8 * w) < 2 ^ 64 := fun _ =>
     Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _)) (Nat.pow_le_pow_right (by decide) (by omega))
-  rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (hlt _), foRBits_encode_bits Rel.Column.lgEnc (by decide) w hw1 hw x i h1]
+  rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (hlt _), foRBits_encode_bits Rel.Column.lgEnc (by decide) 1 w hw1 hw x i h1
+    (fun _ _ _ => Int.one_dvd _)]
 
 theorem eq_of_ite_some {α : Type} {c : Prop} [Decidable c] {x y : α}
     (h : (if c then some x else none) = some y) : x = y := by
