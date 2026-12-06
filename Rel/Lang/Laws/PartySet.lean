@@ -34,7 +34,7 @@ def SimpleR (B : _root_.Rel Int64 Int64) : Prop := ∀ y x z, B y x → B y z �
 /-- No member of `p` is the boss of another (`𝟙 − dom(∋ ∩ (∋ B))` holds at `p`). -/
 def IndepL (B : _root_.Rel Int64 Int64) (p : List Int64) : Prop := ∀ x ∈ p, ∀ z ∈ p, ¬ B z x
 
-theorem under_mono (B : _root_.Rel Int64 Int64) : Monotonic (fun X : _root_.Rel Int64 Int64 => 𝟙 _ ∪ B° ≫ X) :=
+theorem under_mono (B : _root_.Rel Int64 Int64) : Monotone (fun X : _root_.Rel Int64 Int64 => 𝟙 _ ∪ B° ≫ X) :=
   fun _ _ h => Core.Rel.le_iff.2 fun _ _ hab => by
     rcases hab with h0 | ⟨c, hc, hx⟩
     · exact .inl h0

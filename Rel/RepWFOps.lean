@@ -544,7 +544,7 @@ theorem star_holds {K B : Obj} {step : Tab B B → Except String (Tab B B)} {R :
     (hsw : ∀ D T, step D = .ok T → D.WF → T.WF)
     {P Y : Tab K B} (hPw : P.WF) (h : Tab.star step P = .ok Y) (k : K.El) (c : B.El) :
     Y.Holds k c ↔ ∃ a, P.Holds k a ∧ Core.Rel.mu (fun X => 𝟙 _ ∪ R ≫ X) a c := by
-  have hm : Monotonic fun X : _root_.Rel B.El B.El => 𝟙 _ ∪ R ≫ X := fun X Y hXY =>
+  have hm : Monotone fun X : _root_.Rel B.El B.El => 𝟙 _ ∪ R ≫ X := fun X Y hXY =>
     le_iff.2 fun a c h => h.elim .inl fun ⟨b, hb, hx⟩ => .inr ⟨b, hb, le_iff.1 hXY _ _ hx⟩
   have pre := le_iff.1 (mu_prefixed hm)
   -- `μ ≫ R ⊑ μ`: `μ` lies in `{(a, b) | ∀ c, b R c → a μ c}`

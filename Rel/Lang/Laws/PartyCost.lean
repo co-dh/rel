@@ -38,7 +38,7 @@ theorem forestStep_iff (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (
   · rintro ⟨ks, vs, hk, hm, hs⟩; exact ⟨e, ks, ⟨rfl, hk⟩, e, vs, ⟨rfl, hm⟩, hs⟩
 
 theorem forestStep_mono (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El) :
-    Monotonic (forestStep K S) := fun _ _ h => Core.Rel.le_iff.2 fun _ _ hx => by
+    Monotone (forestStep K S) := fun _ _ h => Core.Rel.le_iff.2 fun _ _ hx => by
   obtain ⟨ks, vs, hk, hm, hs⟩ := (forestStep_iff _ _ _ _ _).1 hx
   exact (forestStep_iff _ _ _ _ _).2 ⟨ks, vs, hk, Core.Rel.le_iff.1 (mapDen_mono h) _ _ hm, hs⟩
 
