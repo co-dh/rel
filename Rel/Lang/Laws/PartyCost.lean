@@ -553,7 +553,7 @@ theorem Prim.den_maxRow {t : QAtomicType} :
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == (arithRow "max").sym) =
       some ⟨⟨"max", fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn Rel.Kernel.Ew.greater (σ₁ σ)⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 theorem Tm.cut2_max_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t)) (hU : ∀ x y, U.den ρ x y → x = y) :
     (Tm.cut2 (arithRow "max") U).den ρ = arithDen t Rel.Kernel.Ew.greater (U.den ρ) := by

@@ -41,7 +41,7 @@ theorem Prim.den_thinL {B : Obj} (T : Core.Rel (Obj.El (.prod B B)) (Obj.El (.pr
       Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) fun T =>
         Rel.Rep.thinLDen fun a b => decide (T (a, b) (a, b))⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- The step on `(x, u)`, wherever `h` reads `(x, head u)` of a non-empty `u`, `c` is `Q` on pairs read as the order
