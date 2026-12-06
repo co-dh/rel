@@ -50,16 +50,16 @@ theorem PF.mapDen_split : {b : Bool} → (F : PF Obj b) → {X Y : Type} → (R 
     | inl a =>
       cases y with
       | inl c =>
-        refine (Core.Rel.sumMap_inl_inl).trans ((f.mapDen_split R a c).trans ?_)
+        refine (Sum.liftRel_inl_inl).trans ((f.mapDen_split R a c).trans ?_)
         simp only [PF.split, Sum.inl.injEq]
       | inr d =>
-        exact iff_of_false Core.Rel.sumMap_inl_inr (fun h => nomatch h.1)
+        exact iff_of_false Sum.not_liftRel_inl_inr (fun h => nomatch h.1)
     | inr b =>
       cases y with
       | inl c =>
-        exact iff_of_false Core.Rel.sumMap_inr_inl (fun h => nomatch h.1)
+        exact iff_of_false Sum.not_liftRel_inr_inl (fun h => nomatch h.1)
       | inr d =>
-        refine (Core.Rel.sumMap_inr_inr).trans ((g.mapDen_split R b d).trans ?_)
+        refine (Sum.liftRel_inr_inr).trans ((g.mapDen_split R b d).trans ?_)
         simp only [PF.split, Sum.inr.injEq]
   | _, .prod f g _, _, _, R, x, y => by
     obtain ⟨a, b⟩ := x

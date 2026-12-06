@@ -42,20 +42,20 @@ theorem foldStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _r
   refine propext ?_
   simp only [foldStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
     Core.Rel.id, Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
-  have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldF E).relator.map Y = Core.Rel.sumMap (𝟙 Unit) (rprodMap Y (𝟙 E.El)) :=
+  have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldF E).relator.map Y = Sum.LiftRel (𝟙 Unit) (rprodMap Y (𝟙 E.El)) :=
     fun _ => rfl
   simp only [hm]
   constructor
   · rintro (⟨_, ⟨rfl, h0⟩, w', -, hw, b1, hb1, -⟩ | ⟨b, hxs, b1, hb1, hS⟩)
-    · exact ⟨.inl (), junc_inl.2 h0.symm, .inl (), Core.Rel.sumMap_inl_inl.2 rfl, junc_inl.2 ⟨w', trivial, hw, b1, hb1, trivial⟩⟩
-    · exact ⟨.inr b, junc_inr.2 hxs, .inr b1, Core.Rel.sumMap_inr_inr.2 hb1, junc_inr.2 hS⟩
+    · exact ⟨.inl (), junc_inl.2 h0.symm, .inl (), Sum.liftRel_inl_inl.2 rfl, junc_inl.2 ⟨w', trivial, hw, b1, hb1, trivial⟩⟩
+    · exact ⟨.inr b, junc_inr.2 hxs, .inr b1, Sum.liftRel_inr_inr.2 hb1, junc_inr.2 hS⟩
   · rintro ⟨s, hs, t, ht, hh⟩
     rcases s with u | b <;> rcases t with v | b1
     · obtain ⟨w', -, hw, b1, hb1, -⟩ := junc_inl.1 hh
       exact Or.inl ⟨xs, ⟨rfl, (junc_inl.1 hs).symm⟩, w', trivial, hw, b1, hb1, trivial⟩
-    · exact (Core.Rel.sumMap_inl_inr ht).elim
-    · exact (Core.Rel.sumMap_inr_inl ht).elim
-    · have h2 := (Core.Rel.sumMap_inr_inr (R := 𝟙 Unit) (S := rprodMap X (𝟙 E.El))).1 ht
+    · exact (Sum.not_liftRel_inl_inr ht).elim
+    · exact (Sum.not_liftRel_inr_inl ht).elim
+    · have h2 := (Sum.liftRel_inr_inr (r := 𝟙 Unit) (s := rprodMap X (𝟙 E.El))).1 ht
       have h1 := junc_inr.1 hs
       have h3 := junc_inr.1 hh
       exact Or.inr ⟨b, h1, b1, h2, h3⟩
@@ -66,20 +66,20 @@ theorem foldrStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _
   refine propext ?_
   simp only [foldrStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
     Core.Rel.id, Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
-  have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldrF E).relator.map Y = Core.Rel.sumMap (𝟙 Unit) (rprodMap (𝟙 E.El) Y) :=
+  have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldrF E).relator.map Y = Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 E.El) Y) :=
     fun _ => rfl
   simp only [hm]
   constructor
   · rintro (⟨_, ⟨rfl, h0⟩, w', -, hw, b1, hb1, -⟩ | ⟨b, hxs, b1, hb1, hS⟩)
-    · exact ⟨.inl (), junc_inl.2 h0.symm, .inl (), Core.Rel.sumMap_inl_inl.2 rfl, junc_inl.2 ⟨w', trivial, hw, b1, hb1, trivial⟩⟩
-    · exact ⟨.inr b, junc_inr.2 hxs, .inr b1, Core.Rel.sumMap_inr_inr.2 hb1, junc_inr.2 hS⟩
+    · exact ⟨.inl (), junc_inl.2 h0.symm, .inl (), Sum.liftRel_inl_inl.2 rfl, junc_inl.2 ⟨w', trivial, hw, b1, hb1, trivial⟩⟩
+    · exact ⟨.inr b, junc_inr.2 hxs, .inr b1, Sum.liftRel_inr_inr.2 hb1, junc_inr.2 hS⟩
   · rintro ⟨s, hs, t, ht, hh⟩
     rcases s with u | b <;> rcases t with v | b1
     · obtain ⟨w', -, hw, b1, hb1, -⟩ := junc_inl.1 hh
       exact Or.inl ⟨xs, ⟨rfl, (junc_inl.1 hs).symm⟩, w', trivial, hw, b1, hb1, trivial⟩
-    · exact (Core.Rel.sumMap_inl_inr ht).elim
-    · exact (Core.Rel.sumMap_inr_inl ht).elim
-    · have h2 := (Core.Rel.sumMap_inr_inr (R := 𝟙 Unit) (S := rprodMap (𝟙 E.El) X)).1 ht
+    · exact (Sum.not_liftRel_inl_inr ht).elim
+    · exact (Sum.not_liftRel_inr_inl ht).elim
+    · have h2 := (Sum.liftRel_inr_inr (r := 𝟙 Unit) (s := rprodMap (𝟙 E.El) X)).1 ht
       have h1 := junc_inr.1 hs
       have h3 := junc_inr.1 hh
       exact Or.inr ⟨b, h1, b1, h2, h3⟩

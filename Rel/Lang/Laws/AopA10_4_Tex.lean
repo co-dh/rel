@@ -28,9 +28,9 @@ theorem foldrDen_fusion {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {T
   · obtain ⟨w', -, hw, b1, hb1, -⟩ := junc_inl.1 hh
     obtain ⟨w2, ⟨a, ha⟩, hR⟩ := he v ⟨b1, hw ▸ hb1⟩
     exact ⟨w2, junc_inl.2 ⟨w2, trivial, rfl, a, ha, trivial⟩, hR⟩
-  · exact (Core.Rel.sumMap_inl_inr ht).elim
-  · exact (Core.Rel.sumMap_inr_inl ht).elim
-  · obtain ⟨rfl, hR⟩ := (Core.Rel.sumMap_inr_inr (R := 𝟙 Unit) (S := rprodMap (𝟙 E.El) R)).1 ht
+  · exact (Sum.not_liftRel_inl_inr ht).elim
+  · exact (Sum.not_liftRel_inr_inl ht).elim
+  · obtain ⟨rfl, hR⟩ := (Sum.liftRel_inr_inr (r := 𝟙 Unit) (s := rprodMap (𝟙 E.El) R)).1 ht
     obtain ⟨w', hs', hR'⟩ := hS x w u v hR (junc_inr.1 hh)
     exact ⟨w', junc_inr.2 hs', hR'⟩
 

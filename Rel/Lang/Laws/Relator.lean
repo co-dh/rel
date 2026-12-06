@@ -50,10 +50,10 @@ theorem PF.map_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val)
     simp only [PF.tmAlg, Tm.den, PF.toEl, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph, Sum.inl.injEq, Sum.inr.injEq, reduceCtorEq, exists_eq_left', exists_eq_right', false_and, and_false, or_false, false_or,
       exists_false]
-    · exact (ihF a c).trans (Core.Rel.sumMap_inl_inl (R := F.mapDen (R.den ρ)) (S := G.mapDen (R.den ρ))).symm
-    · exact iff_of_false id (Core.Rel.sumMap_inl_inr (R := F.mapDen (R.den ρ)) (S := G.mapDen (R.den ρ)))
-    · exact iff_of_false id (Core.Rel.sumMap_inr_inl (R := F.mapDen (R.den ρ)) (S := G.mapDen (R.den ρ)))
-    · exact (ihG b d).trans (Core.Rel.sumMap_inr_inr (R := F.mapDen (R.den ρ)) (S := G.mapDen (R.den ρ))).symm
+    · exact (ihF a c).trans (Sum.liftRel_inl_inl (r := F.mapDen (R.den ρ)) (s := G.mapDen (R.den ρ))).symm
+    · exact iff_of_false id (Sum.not_liftRel_inl_inr (r := F.mapDen (R.den ρ)) (s := G.mapDen (R.den ρ)))
+    · exact iff_of_false id (Sum.not_liftRel_inr_inl (r := F.mapDen (R.den ρ)) (s := G.mapDen (R.den ρ)))
+    · exact (ihG b d).trans (Sum.liftRel_inr_inr (r := F.mapDen (R.den ρ)) (s := G.mapDen (R.den ρ))).symm
 
 /-! ### list -/
 
@@ -157,11 +157,11 @@ theorem PF.mem_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
   | sum F G _ ihF ihG =>
     refine Core.Rel.le_iff.2 fun x y ⟨b, hb, hy⟩ => ?_
     rcases x with a | a <;> rcases b with c | c
-    · obtain ⟨z, hz, hR⟩ := Core.Rel.le_iff.1 ihF a y ⟨c, Core.Rel.sumMap_inl_inl.1 hb, junc_inl.1 hy⟩
+    · obtain ⟨z, hz, hR⟩ := Core.Rel.le_iff.1 ihF a y ⟨c, Sum.liftRel_inl_inl.1 hb, junc_inl.1 hy⟩
       exact ⟨z, junc_inl.2 hz, hR⟩
-    · exact (Core.Rel.sumMap_inl_inr hb).elim
-    · exact (Core.Rel.sumMap_inr_inl hb).elim
-    · obtain ⟨z, hz, hR⟩ := Core.Rel.le_iff.1 ihG a y ⟨c, Core.Rel.sumMap_inr_inr.1 hb, junc_inr.1 hy⟩
+    · exact (Sum.not_liftRel_inl_inr hb).elim
+    · exact (Sum.not_liftRel_inr_inl hb).elim
+    · obtain ⟨z, hz, hR⟩ := Core.Rel.le_iff.1 ihG a y ⟨c, Sum.liftRel_inr_inr.1 hb, junc_inr.1 hy⟩
       exact ⟨z, junc_inr.2 hz, hR⟩
 
 /-- `F(T(R)) ∋ᶠ ∋ ⊑ ∋ᶠ ∋ R`: lax naturality of the composite's membership, from `PF.mem_lax` at `T(R)` and `listMem_lax`. -/
@@ -186,12 +186,12 @@ theorem PF.mapDen_local {b : Bool} (F : PF Obj b) {X Y : Type} (R S : _root_.Rel
       (ihG a.2 (fun x hx => h x (Or.inr ⟨a.2, rfl, hx⟩)) b.2)
   | sum F G _ ihF ihG =>
     rcases a with a | a <;> rcases b with c | c
-    · exact (Core.Rel.sumMap_inl_inl.trans (ihF a (fun x hx => h x (junc_inl.2 hx)) c)).trans
-        Core.Rel.sumMap_inl_inl.symm
-    · exact iff_of_false Core.Rel.sumMap_inl_inr Core.Rel.sumMap_inl_inr
-    · exact iff_of_false Core.Rel.sumMap_inr_inl Core.Rel.sumMap_inr_inl
-    · exact (Core.Rel.sumMap_inr_inr.trans (ihG a (fun x hx => h x (junc_inr.2 hx)) c)).trans
-        Core.Rel.sumMap_inr_inr.symm
+    · exact (Sum.liftRel_inl_inl.trans (ihF a (fun x hx => h x (junc_inl.2 hx)) c)).trans
+        Sum.liftRel_inl_inl.symm
+    · exact iff_of_false Sum.not_liftRel_inl_inr Sum.not_liftRel_inl_inr
+    · exact iff_of_false Sum.not_liftRel_inr_inl Sum.not_liftRel_inr_inl
+    · exact (Sum.liftRel_inr_inr.trans (ihG a (fun x hx => h x (junc_inr.2 hx)) c)).trans
+        Sum.liftRel_inr_inr.symm
 
 /-- Locality of the composite `F(T(R))`: it reads `R` only at the points `a ∋ᶠ ∋`. -/
 theorem PF.memT_local {b : Bool} (F : PF Obj b) {X Y : Type} (R S : _root_.Rel X Y) (a : F.El (List X))

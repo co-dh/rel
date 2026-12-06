@@ -67,22 +67,22 @@ theorem Tm.foldr_fusion_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod E V) V}
       obtain ⟨v', -, rfl, b1, hb1, -⟩ := junc_inl.1 hv
       obtain ⟨rfl, m, hm⟩ := (Tm.ran_den' ρ e b1 _).1 hb1
       have := (Iff.of_eq (congrFun (congrFun he' m) w)).1 ⟨_, hm, hT⟩
-      exact ⟨.inl u, Core.Rel.sumMap_inl_inl.2 rfl, junc_inl.2 ⟨w, trivial, rfl, w, (Tm.ran_den' ρ e' w w).2 ⟨rfl, m, this⟩, trivial⟩⟩
+      exact ⟨.inl u, Sum.liftRel_inl_inl.2 rfl, junc_inl.2 ⟨w, trivial, rfl, w, (Tm.ran_den' ρ e' w w).2 ⟨rfl, m, this⟩, trivial⟩⟩
     · rintro ⟨t, ht, hh⟩
       rcases t with u' | ⟨x', v'⟩
       · obtain ⟨w', -, rfl, b1, hb1, -⟩ := junc_inl.1 hh
         obtain ⟨rfl, m, hm⟩ := (Tm.ran_den' ρ e' b1 _).1 hb1
         obtain ⟨v, hv, hvT⟩ := (Iff.of_eq (congrFun (congrFun he' m) b1)).2 hm
         exact ⟨v, junc_inl.2 ⟨v, trivial, rfl, v, (Tm.ran_den' ρ e v v).2 ⟨rfl, m, hv⟩, trivial⟩, hvT⟩
-      · exact (Core.Rel.sumMap_inl_inr ht).elim
+      · exact (Sum.not_liftRel_inl_inr ht).elim
   · constructor
     · rintro ⟨v', hv, hT⟩
       obtain ⟨q, hq, hh'⟩ := (Iff.of_eq (congrFun (congrFun hS' (x, v)) w)).1 ⟨v', junc_inr.1 hv, hT⟩
-      exact ⟨.inr q, Core.Rel.sumMap_inr_inr.2 hq, junc_inr.2 hh'⟩
+      exact ⟨.inr q, Sum.liftRel_inr_inr.2 hq, junc_inr.2 hh'⟩
     · rintro ⟨t, ht, hh⟩
       rcases t with u' | q
-      · exact (Core.Rel.sumMap_inr_inl ht).elim
-      · have hq := (Core.Rel.sumMap_inr_inr (R := 𝟙 Unit) (S := rprodMap (𝟙 E.El) (T.den ρ))).1 ht
+      · exact (Sum.not_liftRel_inr_inl ht).elim
+      · have hq := (Sum.liftRel_inr_inr (r := 𝟙 Unit) (s := rprodMap (𝟙 E.El) (T.den ρ))).1 ht
         obtain ⟨v1, hv1, hT1⟩ := (Iff.of_eq (congrFun (congrFun hS' (x, v)) w)).2 ⟨q, hq, junc_inr.1 hh⟩
         exact ⟨v1, junc_inr.2 hv1, hT1⟩
 

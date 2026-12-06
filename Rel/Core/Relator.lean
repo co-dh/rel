@@ -7,6 +7,7 @@
 module
 
 public import Rel.Core.Rel
+public import Mathlib.Data.Sum.Basic
 
 -- exposed: the bodies are the interface, unfolded by every importer
 @[expose] public section
@@ -38,83 +39,50 @@ theorem Rel.rpair_proj_recip {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ
   Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩,
     fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩⟩
 
-/-- `R + S` on sums: `[R inl, S inr]`. -/
-def Rel.sumMap {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) : Rel (α ⊕ β) (γ ⊕ δ) :=
-  Rel.junc (R ≫ Rel.inl) (S ≫ Rel.inr)
-
-section sumMap
-variable {α β γ δ : Type} {R : Rel α γ} {S : Rel β δ}
-
-theorem Rel.sumMap_inl_inl {a : α} {c : γ} : Rel.sumMap R S (.inl a) (.inl c) ↔ R a c :=
-  ⟨fun h => h.elim (fun ⟨_, h, _, hR, hy⟩ => by cases h; cases hy; exact hR)
-      (fun ⟨_, h, _, _, hy⟩ => by cases h),
-   fun h => Or.inl ⟨a, rfl, c, h, rfl⟩⟩
-
-theorem Rel.sumMap_inr_inr {b : β} {d : δ} : Rel.sumMap R S (.inr b) (.inr d) ↔ S b d :=
-  ⟨fun h => h.elim (fun ⟨_, h, _, _, hy⟩ => by cases h)
-      (fun ⟨_, h, _, hS, hy⟩ => by cases h; cases hy; exact hS),
-   fun h => Or.inr ⟨b, rfl, d, h, rfl⟩⟩
-
-theorem Rel.sumMap_inl_inr {a : α} {d : δ} : ¬ Rel.sumMap R S (.inl a) (.inr d) :=
-  fun h => h.elim (fun ⟨_, _, _, _, hy⟩ => by cases hy) (fun ⟨_, h, _⟩ => by cases h)
-
-theorem Rel.sumMap_inr_inl {b : β} {c : γ} : ¬ Rel.sumMap R S (.inr b) (.inl c) :=
-  fun h => h.elim (fun ⟨_, h, _⟩ => by cases h) (fun ⟨_, _, _, _, hy⟩ => by cases hy)
-
-end sumMap
-
-theorem Rel.sumMap_id (α β : Type) : Rel.sumMap (Rel.id α) (Rel.id β) = Rel.id (α ⊕ β) :=
+/-- `R + S` on sums is Mathlib's `Sum.LiftRel R S`. -/
+theorem Rel.liftRel_id (α β : Type) : Sum.LiftRel (Rel.id α) (Rel.id β) = Rel.id (α ⊕ β) :=
   Rel.ext fun x y => by
     cases x <;> cases y
-    · exact ⟨fun h => congrArg Sum.inl (Rel.sumMap_inl_inl.1 h), fun h => Rel.sumMap_inl_inl.2 (Sum.inl.inj h)⟩
-    · exact ⟨fun h => (Rel.sumMap_inl_inr h).elim, fun h => nomatch h⟩
-    · exact ⟨fun h => (Rel.sumMap_inr_inl h).elim, fun h => nomatch h⟩
-    · exact ⟨fun h => congrArg Sum.inr (Rel.sumMap_inr_inr.1 h), fun h => Rel.sumMap_inr_inr.2 (Sum.inr.inj h)⟩
+    · exact ⟨fun h => congrArg Sum.inl (Sum.liftRel_inl_inl.1 h), fun h => Sum.liftRel_inl_inl.2 (Sum.inl.inj h)⟩
+    · exact ⟨fun h => (Sum.not_liftRel_inl_inr h).elim, fun h => nomatch h⟩
+    · exact ⟨fun h => (Sum.not_liftRel_inr_inl h).elim, fun h => nomatch h⟩
+    · exact ⟨fun h => congrArg Sum.inr (Sum.liftRel_inr_inr.1 h), fun h => Sum.liftRel_inr_inr.2 (Sum.inr.inj h)⟩
 
-theorem Rel.sumMap_comp {α β γ α' β' γ' : Type} (R : Rel α β) (S : Rel β γ) (R' : Rel α' β') (S' : Rel β' γ') :
-    Rel.sumMap R R' ≫ Rel.sumMap S S' = Rel.sumMap (R ≫ S) (R' ≫ S') :=
+theorem Rel.liftRel_comp {α β γ α' β' γ' : Type} (R : Rel α β) (S : Rel β γ) (R' : Rel α' β') (S' : Rel β' γ') :
+    Sum.LiftRel R R' ≫ Sum.LiftRel S S' = Sum.LiftRel (R ≫ S) (R' ≫ S') :=
   Rel.ext fun x z => by
     cases x <;> cases z
     · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => ?_⟩
       · cases y with
-        | inl b => exact Rel.sumMap_inl_inl.2 ⟨b, Rel.sumMap_inl_inl.1 h1, Rel.sumMap_inl_inl.1 h2⟩
-        | inr b => exact (Rel.sumMap_inl_inr h1).elim
-      · obtain ⟨b, h1, h2⟩ := Rel.sumMap_inl_inl.1 h
-        exact ⟨.inl b, Rel.sumMap_inl_inl.2 h1, Rel.sumMap_inl_inl.2 h2⟩
-    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => (Rel.sumMap_inl_inr h).elim⟩
+        | inl b => exact Sum.liftRel_inl_inl.2 ⟨b, Sum.liftRel_inl_inl.1 h1, Sum.liftRel_inl_inl.1 h2⟩
+        | inr b => exact (Sum.not_liftRel_inl_inr h1).elim
+      · obtain ⟨b, h1, h2⟩ := Sum.liftRel_inl_inl.1 h
+        exact ⟨.inl b, Sum.liftRel_inl_inl.2 h1, Sum.liftRel_inl_inl.2 h2⟩
+    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => (Sum.not_liftRel_inl_inr h).elim⟩
       cases y with
-      | inl b => exact (Rel.sumMap_inl_inr h2).elim
-      | inr b => exact (Rel.sumMap_inl_inr h1).elim
-    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => (Rel.sumMap_inr_inl h).elim⟩
+      | inl b => exact (Sum.not_liftRel_inl_inr h2).elim
+      | inr b => exact (Sum.not_liftRel_inl_inr h1).elim
+    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => (Sum.not_liftRel_inr_inl h).elim⟩
       cases y with
-      | inl b => exact (Rel.sumMap_inr_inl h1).elim
-      | inr b => exact (Rel.sumMap_inr_inl h2).elim
+      | inl b => exact (Sum.not_liftRel_inr_inl h1).elim
+      | inr b => exact (Sum.not_liftRel_inr_inl h2).elim
     · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => ?_⟩
       · cases y with
-        | inl b => exact (Rel.sumMap_inr_inl h1).elim
-        | inr b => exact Rel.sumMap_inr_inr.2 ⟨b, Rel.sumMap_inr_inr.1 h1, Rel.sumMap_inr_inr.1 h2⟩
-      · obtain ⟨b, h1, h2⟩ := Rel.sumMap_inr_inr.1 h
-        exact ⟨.inr b, Rel.sumMap_inr_inr.2 h1, Rel.sumMap_inr_inr.2 h2⟩
+        | inl b => exact (Sum.not_liftRel_inr_inl h1).elim
+        | inr b => exact Sum.liftRel_inr_inr.2 ⟨b, Sum.liftRel_inr_inr.1 h1, Sum.liftRel_inr_inr.1 h2⟩
+      · obtain ⟨b, h1, h2⟩ := Sum.liftRel_inr_inr.1 h
+        exact ⟨.inr b, Sum.liftRel_inr_inr.2 h1, Sum.liftRel_inr_inr.2 h2⟩
 
-theorem Rel.sumMap_mono {α β γ δ : Type} {R R' : Rel α β} {S S' : Rel γ δ} (h : R ⊑ R') (h' : S ⊑ S') :
-    Rel.sumMap R S ⊑ Rel.sumMap R' S' :=
-  Rel.le_iff.2 fun x y hxy => by
-    cases x <;> cases y
-    · exact Rel.sumMap_inl_inl.2 (Rel.le_iff.1 h _ _ (Rel.sumMap_inl_inl.1 hxy))
-    · exact (Rel.sumMap_inl_inr hxy).elim
-    · exact (Rel.sumMap_inr_inl hxy).elim
-    · exact Rel.sumMap_inr_inr.2 (Rel.le_iff.1 h' _ _ (Rel.sumMap_inr_inr.1 hxy))
-
-theorem Rel.sumMap_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
-    (Rel.sumMap R S)° = Rel.sumMap R° S° :=
+theorem Rel.liftRel_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
+    (Sum.LiftRel R S)° = Sum.LiftRel R° S° :=
   Rel.ext fun y x => by
     cases x <;> cases y
-    · exact (Rel.sumMap_inl_inl (R := R) (S := S)).trans (Rel.sumMap_inl_inl (R := R°) (S := S°)).symm
-    · exact ⟨fun h => (Rel.sumMap_inl_inr (R := R) (S := S) h).elim,
-        fun h => (Rel.sumMap_inr_inl (R := R°) (S := S°) h).elim⟩
-    · exact ⟨fun h => (Rel.sumMap_inr_inl (R := R) (S := S) h).elim,
-        fun h => (Rel.sumMap_inl_inr (R := R°) (S := S°) h).elim⟩
-    · exact (Rel.sumMap_inr_inr (R := R) (S := S)).trans (Rel.sumMap_inr_inr (R := R°) (S := S°)).symm
+    · exact (Sum.liftRel_inl_inl (r := R) (s := S)).trans (Sum.liftRel_inl_inl (r := R°) (s := S°)).symm
+    · exact ⟨fun h => (Sum.not_liftRel_inl_inr (r := R) (s := S) h).elim,
+        fun h => (Sum.not_liftRel_inr_inl (r := R°) (s := S°) h).elim⟩
+    · exact ⟨fun h => (Sum.not_liftRel_inr_inl (r := R) (s := S) h).elim,
+        fun h => (Sum.not_liftRel_inl_inr (r := R°) (s := S°) h).elim⟩
+    · exact (Sum.liftRel_inr_inr (r := R) (s := S)).trans (Sum.liftRel_inr_inr (r := R°) (s := S°)).symm
 
 /-! ### Relators -/
 
@@ -174,11 +142,11 @@ def prod (F G : Relator) : Relator where
 /-- `(F + G)(X) = F(X) ⊕ G(X)`, `(F + G)(R) = [F(R) inl, G(R) inr]`. -/
 def sum (F G : Relator) : Relator where
   F X := F.F X ⊕ G.F X
-  map R := Rel.sumMap (F.map R) (G.map R)
-  map_id α := by rw [F.map_id, G.map_id, Rel.sumMap_id]
-  map_comp R S := by rw [Rel.sumMap_comp, F.map_comp, G.map_comp]
-  map_mono h := Rel.sumMap_mono (F.map_mono h) (G.map_mono h)
-  map_recip R := by rw [F.map_recip, G.map_recip, Rel.sumMap_recip]
+  map R := Sum.LiftRel (F.map R) (G.map R)
+  map_id α := by rw [F.map_id, G.map_id, Rel.liftRel_id]
+  map_comp R S := by rw [Rel.liftRel_comp, F.map_comp, G.map_comp]
+  map_mono h := fun _ _ => Sum.LiftRel.mono (fun a b => F.map_mono h a b) (fun a b => G.map_mono h a b)
+  map_recip R := by rw [F.map_recip, G.map_recip, Rel.liftRel_recip]
 
 end Relator
 
