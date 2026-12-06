@@ -12,7 +12,7 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 theorem Tm.knapMonoDrop_den {A B C : Obj} {Q : Tm A B} (ρ : Val) :
-    ((Tm.comp (Tm.pair (Tm.comp Tm.outl Q) Tm.outr) Tm.outl : Tm (.prod A C) B).den ρ).le
+    ((Tm.comp (Tm.pair (Tm.comp Tm.outl Q) Tm.outr) Tm.outl : Tm (.prod A C) B).den ρ) ≤
       ((Tm.comp Tm.outl Q : Tm (.prod A C) B).den ρ) := by
   simp only [Tm.den]
   rw [Core.Rel.le_iff]

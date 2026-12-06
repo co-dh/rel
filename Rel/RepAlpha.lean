@@ -704,7 +704,7 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
       obtain ⟨D, hD, hDk⟩ := ((kc c hc').2 i).depth k (by simpa using hk)
       rw [List.getElem_map] at hD; dsimp only at hD
       have hm : (ValsB.row c i).length ≤ c.1.toNat := by
-        obtain ⟨mc, loc, hic, fc⟩ := c; simp only [ValsB.row]; rw [sliceRows_eq]; simp; omega
+        obtain ⟨mc, loc, hic, fc⟩ := c; simp only [ValsB.row]; rw [sliceRows_eq]; simp
       have hb := bc c hc'
       have hn1 : 1 ≤ n.toNat := by have := i.2; omega
       generalize ValsB.row c i = L at hk hD hm ⊢

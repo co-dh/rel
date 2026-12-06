@@ -1364,21 +1364,18 @@ theorem Tab.merge_holds {K B : Obj} {q : Tab (.prod B B) (.prod B B) → Except 
           simp at hlen <;> simp [hSk, hel0, mergeStep, le]
         case pos.nil.cons.cons | pos.cons.nil.cons =>
           obtain ⟨⟨_, _⟩, _⟩ := s; dsimp only
-          exact ⟨fun ⟨⟨h1, h2⟩, _, _, ⟨rfl, rfl⟩, h3⟩ => by subst h1 h2 h3; rfl,
-            fun hh => by cases hh; exact ⟨⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, rfl⟩⟩
+          exact ⟨fun ⟨⟨h1, h2⟩, h3⟩ => by subst h1 h2 h3; rfl, fun hh => by cases hh; exact ⟨⟨rfl, rfl⟩, rfl⟩⟩
         case pos.cons.cons.cons a0 x1 b0 y1 _ _ =>
           obtain ⟨⟨_, _⟩, _⟩ := s; dsimp only
           by_cases hab : TQ (a0, b0) (a0, b0)
           · rw [if_pos hab]
-            refine ⟨fun hh => ?_, fun hh => by
-              cases hh; exact Or.inl ⟨⟨a0, b0, ⟨rfl, rfl⟩, hab⟩, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, rfl⟩⟩
-            rcases hh with ⟨-, ⟨h1, h2⟩, _, _, ⟨rfl, rfl⟩, h3⟩ | ⟨hn, -⟩
+            refine ⟨fun hh => ?_, fun hh => by cases hh; exact Or.inl ⟨hab, ⟨rfl, rfl⟩, rfl⟩⟩
+            rcases hh with ⟨-, ⟨h1, h2⟩, h3⟩ | ⟨hn, -⟩
             · subst h1 h2 h3; rfl
             · exact (hn hab).elim
           · rw [if_neg hab]
-            refine ⟨fun hh => ?_, fun hh => by
-              cases hh; exact Or.inr ⟨hab, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, rfl⟩⟩
-            rcases hh with ⟨⟨a, b, ⟨rfl, rfl⟩, h⟩, -⟩ | ⟨-, ⟨h1, h2⟩, _, _, ⟨rfl, rfl⟩, h3⟩
+            refine ⟨fun hh => ?_, fun hh => by cases hh; exact Or.inr ⟨hab, ⟨rfl, rfl⟩, rfl⟩⟩
+            rcases hh with ⟨h, -⟩ | ⟨-, ⟨h1, h2⟩, h3⟩
             · exact (hab h).elim
             · subst h1 h2 h3; rfl
       · simp only [not_exists] at hk

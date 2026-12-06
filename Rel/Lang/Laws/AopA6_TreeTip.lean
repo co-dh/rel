@@ -158,6 +158,6 @@ theorem Tm.gmapMeet_den {b : Bool} (F : PF Obj b) {A B : Obj} (R S : Tm A B) (ρ
 theorem Tm.gmapIdLax_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val) :
     (Tm.comp (PF.map PF.tmAlg F fun _ => R) Tm.id).den ρ ⊑ (Tm.comp Tm.id (PF.map PF.tmAlg F fun _ => R)).den ρ := by
   show Core.Rel.comp _ (Core.Rel.id _) ⊑ Core.Rel.comp (Core.Rel.id _) _
-  rw [Core.Rel.comp_id, Core.Rel.id_comp]; exact Core.Rel.le_refl _
+  rw [Core.Rel.comp_id, Core.Rel.id_comp]
 
 end Rel.Lang
