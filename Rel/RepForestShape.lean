@@ -660,7 +660,7 @@ theorem levelOf_zero_cells {α : Type} (ar : α → Nat) (rs : Array α) (ds : A
     constructor
     · rintro ⟨hp, hd⟩
       obtain ⟨i, hi, h1, h2⟩ := exists_run (fun j => EN j - SN j) n p (hlen ▸ hp)
-      have hu : SN i < EN i := by simp only at h2; omega
+      have hu : SN i < EN i := by omega
       obtain ⟨v, hv, hvs, -, hdv, hsz⟩ := cell_root ar rs ds n SN EN hxs h hb ht hi hu
       refine ⟨i, ⟨hi, hu⟩, ?_⟩
       refine Classical.byContradiction fun hne => ?_
