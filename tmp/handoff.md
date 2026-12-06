@@ -3,7 +3,11 @@ Build: `ELAN_HOME=/data/tmp/elan CAP_JOB=float CAP_MEM_MB=64000 /home/dh/.local/
 RelKernel RelRun Rel`; log /data/tmp/job/float.log. Single file (deps already built in this worktree's .lake):
 `LEAN_PATH=<wt>/.lake/build/lib/lean CAP_MEM_MB=40000 /home/dh/.local/bin/cap
 /data/tmp/elan/toolchains/leanprover--lean4---v4.33.0/bin/lean <file> > log 2>&1` (16000 MB aborts: thread create).
-Green: RepCata (built in-tree by lake), RepMerge (single-file check). Full build at 08:07 failed only in RepMerge and
+NOW (supersedes the lines below): green through RepAlpha, RepBits, RepWFOps, GenKSpec, CataOfDen. Full build reaches
+391/652 and fails only in Rel/Lang/GenKBits.lean (log copy /data/tmp/lfloat/full.log): 232:6 `dsimp` made no
+progress (drop it); 429:8, 589:6, 1698:8 `rw [Except.bind_eq_ok']` finds no bind, target already `pure (…) = .ok (…)`:
+v4.33 lost the unit bind after a guard, so delete that step (rule a) and close by `cases h`. ~260 modules unseen.
+OLD: Green: RepCata (built in-tree by lake), RepMerge (single-file check). Full build at 08:07 failed only in RepMerge and
 RepAlpha; 418/652 attempted, so modules importing RepAlpha are not yet seen.
 In progress: Rel/RepAlpha.lean (WIP commit). Fixed through line ~330 except: 260 (unsolved goals, opt branch of
 `unroll_spec` sum case after `erw [Lang.PF.shOf_optEl]` / `cases v <;> cases e`), 329 (`erw [Lang.PF.shOf_optEl]`
