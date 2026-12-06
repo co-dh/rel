@@ -107,8 +107,9 @@ theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val)
       (Tm.den ρ (((cpTm E (.arr E)).comp ((Tm.prim mapRow : Tm (.arr (.prod E (.arr E))) (.arr (.arr E))).arg
         (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)))).comp (Tm.est (pairTest R)))) := by
   refine Core.Rel.le_iff.2 fun ⟨a, xss⟩ c hc => ?_
-  simp only [Tm.den, Tm.argDen, Tm.est_den, Prim.den_cons, Prim.den_mapRow, Core.Rel.comp, Core.Rel.rpair,
-    Core.Rel.graph] at hc ⊢
+  -- `den_mapRow` first: once `den_cons` puts its lambda in the row's argument, `T : Core.Rel` no longer matches it
+  simp only [Tm.den, Tm.argDen, Tm.est_den, Prim.den_mapRow] at hc ⊢
+  simp only [Prim.den_cons, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph] at hc ⊢
   have hmo : ∀ (a : E.El) (m x : E.arr.El), R.den ρ m x → R.den ρ (a :: m) (a :: x) := by
     intro a m x h
     have h' := Core.Rel.le_iff.1 hmono (a, m) (a, x) (by
@@ -379,7 +380,7 @@ theorem Tm.movesLax_den {A B : Obj} {os os' : List Obj} (ρ : Val) :
 /-- `F` of a function `f` maps it over the list. -/
 theorem mapDen_graph {A B : Obj} (f : A.El → B.El) (m : List A.El) (w : List B.El) :
     mapDen (fun p ys => ys = f p : Core.Rel (Obj.El A) (Obj.El B)) m w ↔ w = m.map f := by
-  rw [mapDen_iff]
+  refine (mapDen_iff _ m w).trans ?_
   constructor
   · rintro ⟨hl, h⟩
     refine List.ext_getElem (by simp [hl]) fun t h1 h2 => ?_

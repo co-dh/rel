@@ -234,8 +234,10 @@ theorem Tm.orderedCata_den {A : Obj} (ρ : Val) :
   intro u x w
   show Core.Rel.comp (Tm.den ρ (Tm.dom _)) (Tm.den ρ (Tm.prim _)) _ _ ↔ _
   rw [Tm.dom_den]
+  -- `den_snoc` last: its lambda must land applied, not as the `Core.Rel` argument of `≫`
   simp only [Tm.den, Core.Rel.inter, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.rpair,
-    Core.Rel.id, Prim.den_snoc] at h1 ⊢
+    Core.Rel.id] at h1 ⊢
+  simp only [Prim.den_snoc]
   simp only [h1]
   constructor
   · rintro ⟨_, ⟨rfl, _, ⟨⟨a, b⟩, ⟨hx, hu⟩, rfl, hq⟩, -⟩, rfl⟩
