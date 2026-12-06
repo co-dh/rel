@@ -77,8 +77,8 @@ holds the design history.
   of `Rel/Kernel` that reads or builds a column; the `RunOnly` linter refuses it at elaboration, and a spec no
   program runs is marked `noncomputable` — because a decoded copy on the run path costs more than the operation.
 - **Find declarations and their users with the index, never grep** — run
-  `/home/dh/repo/lean-refactor/scripts/lean-refactor index`, query with `/home/dh/repo/lean-refactor/scripts/idx-sql
-  "<sql>"` (`decl_info`, `decl_range`, `internal = 0`; users: `select use_module, string_agg(l1+1, ',') from use_site
+  `/home/dh/.local/bin/lean-refactor index` (the installed master build; `--version` names its sha), query with
+  `/home/dh/.local/bin/idx-sql "<sql>"` (`decl_info`, `decl_range`, `internal = 0`; users: `select use_module, string_agg(l1+1, ',') from use_site
   where name='<FULL>' group by 1`), because text search misses notation and instances. The DuckDB index is owned by a
   Quack server on localhost that the Bash sandbox cannot reach, so call both alone, by that full path, with no `cd`,
   `;`, `&&`, pipe or redirect (only that form matches `sandbox.excludedCommands`; the tool reports the exit code), and
