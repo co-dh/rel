@@ -40,11 +40,11 @@ pub fn keys_blk(kind: u8, c: &Coc, b: usize, k: &mut [u64]) {
         for j in 0..cnt { k[j] = dec[j] as u64 & mask ^ flip }
         return;
     }
-    let base = c.meta.base[b] as u64;
-    fn go<const W: u32>(p: &[u8], base: u64, mask: u64, flip: u64, k: &mut [u64]) {
-        for (j, k) in k.iter_mut().enumerate() { *k = (base.wrapping_add(crate::ids::lane::<W>(p, j)) & mask) ^ flip }
+    let (base, step) = (c.meta.base[b] as u64, c.meta.step);
+    fn go<const W: u32>(p: &[u8], base: u64, step: u64, mask: u64, flip: u64, k: &mut [u64]) {
+        for (j, k) in k.iter_mut().enumerate() { *k = (base.wrapping_add(step.wrapping_mul(crate::ids::lane::<W>(p, j))) & mask) ^ flip }
     }
-    crate::by_width!(w, go(p, base, mask, flip, k))
+    crate::by_width!(w, go(p, base, step, mask, flip, k))
 }
 
 /// `range_foR` (sort.rs): the least and greatest key, from the bases and the maxima. A flagged block's base

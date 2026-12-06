@@ -21,7 +21,7 @@ pub fn die(args: core::fmt::Arguments) -> ! {
 /// past) is the same stop.
 pub fn view<'a>(who: &str, meta: B<'a>, pack: B<'a>, n: usize) -> Coc<'a> {
     coc::view(meta.bytes(), pack.bytes(), n).unwrap_or_else(|e| match e {
-        ViewErr::Meta | ViewErr::Step(_) => die(format_args!("{who}: {e}\n")),
+        ViewErr::Meta => die(format_args!("{who}: {e}\n")),
         ViewErr::Pack { .. } => die(format_args!("qlean: {e}\n")),
     })
 }
@@ -75,6 +75,10 @@ pub fn pos<T: pod::Elt>(n: usize) -> O {
 pub fn encode(x: B, w: usize, shrinks: bool, nul: &[u8], step: u64) -> Result<O, String> {
     // a flagged block's base is its minimum less one, which at a step above 1 floors a residual onto the null's code
     if step != 1 && nul.iter().any(|&b| b != 0) { return Err(format!("a column with null rows has step 1 (step {step} asked)")) }
+    // a key off its block's step lattice reads back as another, so the write stops naming the row
+    if step != 1 && let Some((i, mn)) = crate::enc::incongruent(x.bytes(), w, step) {
+        return Err(format!("row {i} is not its block's minimum {mn} plus a multiple of the step {step}"))
+    }
     let (s, p) = (Sink::new(x.bytes().len() / w, w)?.step(step)?, Blocks::dense(x.bytes(), w));
     if !shrinks { return s.answer_nul(&p, nul) }
     Ok(s.write_nul(&p, true, nul)?.map_or_else(|| boxed(0), |a| ctor(1, [a], &[])))

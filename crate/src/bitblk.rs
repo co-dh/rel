@@ -11,10 +11,10 @@ pub fn word(p: &[u8], i: usize) -> u64 { u64::from_le_bytes(p[i * 8..i * 8 + 8].
 pub fn live(nb: usize, i: usize) -> u64 { let r = nb - (i << 6).min(nb); if r >= 64 { !0 } else { !0 >> (64 - r) } }
 
 impl<'a> Coc<'a> {
-    /// Block `b`'s payload when the block is a bit vector: width 1, base 0, no null.
+    /// Block `b`'s payload when the block is a bit vector: width 1, base 0, step 1, no null.
     pub fn bit_blk(&self, b: usize) -> Option<&'a [u8]> {
         let m = &self.meta;
-        if m.w(b) != 1 || m.nul(b) || m.base[b] != 0 { return None }
+        if m.step != 1 || m.w(b) != 1 || m.nul(b) || m.base[b] != 0 { return None }
         let at = m.off[b] as usize;
         Some(&self.pack[at..at + m.blk() / 8])
     }

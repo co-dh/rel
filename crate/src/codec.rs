@@ -94,11 +94,18 @@ pub fn mask_blk(c: &Coc, b: usize, nb: usize, op: i32, v: i64, w64: &mut [u64], 
         _ => {
             let f = m.base[b];
             // `v >= f` here: below the frame every arm of `blk_cmp` answers 0 or 1
-            let t = (v as u64).wrapping_sub(f as u64);
+            let (t, s) = ((v as u64).wrapping_sub(f as u64), m.step);
+            // a row is `f + s * r`, so `s * r < t` is `r <= (t - 1) / s`, `s * r <= t` is `r <= t / s`, `s * r > t` is
+            // `r > t / s` and `s * r >= t` is `r >= ceil(t / s)`; `=` holds for no residual unless `s` divides `t`
+            let (q, rem) = (t / s, t % s);
             // `None`: no residual is below 0 (`LT` at `v = f`) or above the largest word, so no row matches; a
             // wrapped bound there would match every row
-            let r = match op { LT => t.checked_sub(1).map(|h| (0, h)), LE => Some((0, t)), GT => t.checked_add(1).map(|l| (l, u64::MAX)),
-                               GE => Some((t, u64::MAX)), _ => Some((t, t)) };
+            let r = match op {
+                LT => t.checked_sub(1).map(|h| (0, h / s)), LE => Some((0, q)), GT => q.checked_add(1).map(|l| (l, u64::MAX)),
+                GE => Some((q + (rem != 0) as u64, u64::MAX)), _ if rem == 0 => Some((q, q)),
+                // `=` matches none and `<>` every row
+                _ => { if op == NE { mask_fill(w64, nb) } None }
+            };
             if let Some((lo, hi)) = r {
                 let at = m.off[b] as usize;
                 res_mask_cmp(&c.pack[at..at + m.blk() * m.w(b) as usize / 8], nb, m.w(b), lo, hi.wrapping_sub(lo), op == NE,
@@ -112,3 +119,33 @@ pub fn mask_blk(c: &Coc, b: usize, nb: usize, op: i32, v: i64, w64: &mut [u64], 
 
 
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::BLK;
+    // `x op v` over a block of step 3 against the rows read through `get`, every op, thresholds on and between the lattice
+    #[test] fn mask_blk_at_a_step_reads_base_plus_step_times_residual() {
+        for (w, base, step) in [(7u8, 5i64, 3u64), (5, -40, 3), (13, 7, 1000), (3, 0, 2)] {
+            let mut s = 0x9E37_79B9_7F4A_7C15u64;
+            let res: Vec<u64> = (0..BLK).map(|_| { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s & ((1u64 << w) - 1) }).collect();
+            let mut pack = vec![0u8; BLK * w as usize / 8];
+            crate::res::res_pack_scalar(&res, w, BLK, &mut pack);
+            let (maxv, off, z, wd) = ([base + step as i64 * ((1i64 << w) - 1)], [0u64], [0i64], [w]);
+            let meta = crate::coc::Meta { lg: crate::DEFAULT_LG, base: &[base], maxv: &maxv, off: &off, bsum: &z, width: &wd, step, n: BLK, nblk: 1, mblk: 1 };
+            let c = Coc { meta, pack: &pack };
+            let mut scratch = vec![0u8; BLK * 8];
+            for op in [EQ, NE, LT, LE, GT, GE] {
+                for v in (base - 2..base + step as i64 * 40).chain([maxv[0] - 1, maxv[0], maxv[0] + 1]) {
+                    let mut got = [0u64; BLK / 64];
+                    mask_blk(&c, 0, BLK, op, v, &mut got, &mut scratch);
+                    for i in 0..BLK {
+                        let x = c.get(i);
+                        let want = match op { EQ => x == v, NE => x != v, LT => x < v, LE => x <= v, GT => x > v, _ => x >= v };
+                        assert_eq!(got[i / 64] >> (i % 64) & 1 == 1, want, "w {w} step {step} op {op} v {v} row {i}");
+                    }
+                }
+            }
+        }
+    }
+}

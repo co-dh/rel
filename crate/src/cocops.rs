@@ -24,7 +24,7 @@ impl<'a> Coc<'a> {
     /// coc.rs `coc_get`: element `i`. Per element: C keeps its body while a C caller remains.
     pub fn get(&self, i: usize) -> i64 {
         let (b, j) = (i >> self.meta.lg, i & (self.meta.blk() - 1));
-        (self.meta.base[b] as u64).wrapping_add(self.res(b, j)) as i64
+        (self.meta.base[b] as u64).wrapping_add(self.meta.step.wrapping_mul(self.res(b, j))) as i64
     }
     /// The residual of row `j` of block `b`, Lean `resAt`.
     fn res(&self, b: usize, j: usize) -> u64 {
@@ -51,11 +51,11 @@ impl<'a> Coc<'a> {
     }
     /// coc.rs `coc_get_w`: `get` for a column whose every block has residual width `uw` (`one_width`).
     pub fn get_w(&self, uw: u8, i: usize) -> i64 {
-        let (base, p) = (self.meta.base[i >> self.meta.lg] as u64, self.pack);
+        let (base, step, p) = (self.meta.base[i >> self.meta.lg] as u64, self.meta.step, self.pack);
         if uw == 255 { return self.get(i) }
         // a lane width through `by_width!`; an odd width is flat too, so the residual is read at `i * uw` bits of the pack
-        base.wrapping_add(if uw <= 64 && uw & uw.wrapping_sub(1) == 0 { use crate::ids::lane; crate::by_width!(uw, lane(p, i)) }
-            else { res_get_in(p, uw, i, p.len()) }) as i64
+        base.wrapping_add(step.wrapping_mul(if uw <= 64 && uw & uw.wrapping_sub(1) == 0 { use crate::ids::lane; crate::by_width!(uw, lane(p, i)) }
+            else { res_get_in(p, uw, i, p.len()) })) as i64
     }
     /// coc.rs `coc_prefetch`: element `i`'s residual into cache.
     pub fn prefetch(&self, i: usize) {
