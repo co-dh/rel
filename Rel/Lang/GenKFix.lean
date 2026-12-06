@@ -54,7 +54,7 @@ namespace GenK
     `X ⊑ TS ∩ Φ(X)` and `X ⊑ ν` (`le_nu`). -/
 theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _root_.Rel (Obj.El A) (Obj.El B)} {Φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)}
     (hS : ∀ K, K.WF → S.Reps K TS) (wS : S.Wf) (hφ : ∀ X, X.WF → ∀ K, K.WF → (φ X).Reps K (Φ (rep X)))
-    (wφ : ∀ X, X.WF → (φ X).Wf) (hm : Monotonic Φ) :
+    (wφ : ∀ X, X.WF → (φ X).Wf) (hm : Monotone Φ) :
     ∀ K, K.WF → (GenK.nu A B S φ).Reps K (Core.Rel.nu fun X => TS ∩ Φ X) := by
   intro K _; rw [reps_iff]; intro t h
   obtain ⟨s, hs, h⟩ := bind_ok (show (S.runE {} >>= fun s => Tab.nu (fun X => (φ X).runE {}) s) = .ok t from h)
@@ -101,7 +101,7 @@ theorem nu_sound {A B : Obj} {S : Rel A B} {φ : Tab A B → Rel A B} {TS : _roo
     monotone, so `X ∪ Φ(X) ⊑ μ ∪ Φ(μ) = μ`); the answer is a prefixed point of `Φ`, so `μ` lies inside it
     (`mu_le`). A run reaching its cap is an error, which represents anything. -/
 theorem mu_sound {A B : Obj} {w : String} {cap : Nat} {lin : Bool} {φ : Tab A B → Rel A B} {Φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)}
-    (hφ : ∀ X, X.WF → ∀ K, K.WF → (φ X).Reps K (Φ (rep X))) (wφ : ∀ X, X.WF → (φ X).Wf) (hm : Monotonic Φ)
+    (hφ : ∀ X, X.WF → ∀ K, K.WF → (φ X).Reps K (Φ (rep X))) (wφ : ∀ X, X.WF → (φ X).Wf) (hm : Monotone Φ)
     (hadd : lin = true → ∀ X Y, Φ (X ∪ Y) ⊑ Φ X ∪ Φ Y) :
     ∀ K, K.WF → (GenK.mu A B w cap lin φ).Reps K (Core.Rel.mu Φ) := by
   intro K _; rw [reps_iff]; intro t h

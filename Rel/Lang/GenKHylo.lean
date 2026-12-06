@@ -52,7 +52,7 @@ below `μ Φ` and end at `Y` with `N ≫ Φ(Y) ⊑ Y`, so `Z = (N ⇒ Y)` is a p
 well-foundedness is read: a cyclic `ch` makes the code an error table, which represents `μ Φ` vacuously. -/
 theorem hylo_sound {A B : Obj} {what : String} {ch : Rel A A} {CH : _root_.Rel (Obj.El A) (Obj.El A)}
     {φ : Tab A B → Rel A B} {Φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} (hch : ∀ K, K.WF → ch.Reps K CH) (wch : ch.Wf)
-    (hφ : ∀ Y, Y.WF → ∀ K, K.WF → (φ Y).Reps K (Φ (rep Y))) (wφ : ∀ Y, Y.WF → (φ Y).Wf) (hm : Monotonic Φ)
+    (hφ : ∀ Y, Y.WF → ∀ K, K.WF → (φ Y).Reps K (Φ (rep Y))) (wφ : ∀ Y, Y.WF → (φ Y).Wf) (hm : Monotone Φ)
     (hl : ∀ X Y a, (∀ a', CH a a' → ∀ b, (X a' b ↔ Y a' b)) → ∀ b, (Φ X a b ↔ Φ Y a b)) :
     ∀ K, K.WF → (GenK.hylo A B what ch φ).Reps K (Core.Rel.mu Φ) := by
   unfold GenK.hylo

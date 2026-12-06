@@ -20,7 +20,7 @@ variable {A B : Type} (M : Core.MonoRelator) (c : _root_.Rel A (M.F A)) (h : _ro
 /-- One unfolding `c F(X) h` of the hylomorphism `μX. c F(X) h`. -/
 def hyloStep (X : _root_.Rel A B) : _root_.Rel A B := c ≫ M.map X ≫ h
 
-theorem hyloStep_mono : Monotonic (hyloStep M c h) := fun _ _ hXY =>
+theorem hyloStep_mono : Monotone (hyloStep M c h) := fun _ _ hXY =>
   le_iff.2 fun _ _ ⟨s, hs, t, ht, hh⟩ => ⟨s, hs, t, le_iff.1 (M.map_mono hXY) _ _ ht, hh⟩
 
 theorem hyloStep_mu : hyloStep M c h (mu (hyloStep M c h)) = mu (hyloStep M c h) := mu_fix (hyloStep_mono M c h)

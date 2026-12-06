@@ -63,7 +63,7 @@ def Inv (ch : _root_.Rel α α) (Φ : _root_.Rel α β → _root_.Rel α β) (N 
 /-- One round keeps `Inv`: a ready node's children are done, so `Φ X` there is `Φ (mu Φ)` (`Local`), the least
     fixed point's value. -/
 theorem round_inv {ch : _root_.Rel α α} {Φ : _root_.Rel α β → _root_.Rel α β} {N : α → Prop} {P : _root_.Rel α α}
-    {X : _root_.Rel α β} (hm : Monotonic Φ)
+    {X : _root_.Rel α β} (hm : Monotone Φ)
     (hl : Local N ch Φ) (hN : ∀ a a', N a → ch a a' → N a') (h : Inv ch Φ N P X) :
     Inv ch Φ N (diff P (ready ch P)) (X ∪ ready ch P ≫ Φ X) := by
   obtain ⟨hP, hs, hd, he, hk⟩ := h
@@ -87,7 +87,7 @@ theorem round_inv {ch : _root_.Rel α α} {Φ : _root_.Rel α β → _root_.Rel 
     · exact hk a a' hNa hpa hc hp'.1
 
 theorem rounds_inv {ch : _root_.Rel α α} {Φ : _root_.Rel α β → _root_.Rel α β} {N : α → Prop}
-    (hm : Monotonic Φ) (hl : Local N ch Φ)
+    (hm : Monotone Φ) (hl : Local N ch Φ)
     (hN : ∀ a a', N a → ch a a' → N a') :
     ∀ n P X, Inv ch Φ N P X → Inv ch Φ N (rounds ch Φ n P X).1 (rounds ch Φ n P X).2
   | 0, _, _, h => h
@@ -96,7 +96,7 @@ theorem rounds_inv {ch : _root_.Rel α α} {Φ : _root_.Rel α β → _root_.Rel
 /-- **`hylo` computes the least fixed point**: from the nodes `N` closed under `ch`, all pending and none valued,
     rounds that leave nothing pending value every node of `N` as `mu Φ`, `Φ X = c G(X) S`. -/
 theorem rounds_lfp {ch : _root_.Rel α α} {Φ : _root_.Rel α β → _root_.Rel α β} {N : α → Prop}
-    (hm : Monotonic Φ) (hl : Local N ch Φ)
+    (hm : Monotone Φ) (hl : Local N ch Φ)
     (hN : ∀ a a', N a → ch a a' → N a') (n : Nat) (hdone : (rounds ch Φ n (corefl N) Core.Rel.zero).1 = Core.Rel.zero) :
     ∀ a, N a → ∀ b, ((rounds ch Φ n (corefl N) Core.Rel.zero).2 a b ↔ mu Φ a b) := fun a hNa b =>
   (rounds_inv hm hl hN n (corefl N) _ ⟨fun _ _ h => h.1, fun _ h => h.2, fun _ h hn => absurd ⟨rfl, h⟩ hn,

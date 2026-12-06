@@ -258,11 +258,11 @@ abbrev foldrDen {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_
   mu (foldrStep Te TS)
 
 theorem foldStep_mono {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
-    Monotonic (foldStep Te TS) := fun _ _ h =>
+    Monotone (foldStep Te TS) := fun _ _ h =>
   le_iff.2 fun _ _ hx => hx.elim Or.inl fun ⟨p, hp, q, hq, hS⟩ => Or.inr ⟨p, hp, q, ⟨le_iff.1 h _ _ hq.1, hq.2⟩, hS⟩
 
 theorem foldrStep_mono {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) :
-    Monotonic (foldrStep Te TS) := fun _ _ h =>
+    Monotone (foldrStep Te TS) := fun _ _ h =>
   le_iff.2 fun _ _ hx => hx.elim Or.inl fun ⟨p, hp, q, hq, hS⟩ => Or.inr ⟨p, hp, q, ⟨hq.1, le_iff.1 h _ _ hq.2⟩, hS⟩
 
 
@@ -1296,7 +1296,7 @@ theorem Tm.den_congr : ∀ {A B : Obj} (t : Tm A B) (ρ ρ' : Val), (∀ i ∈ t
 
 
 
-/-! ### Monotonicity -/
+/-! ### Monotoneity -/
 
 /-- `ρ'` grows `ρ` at the variable `k` and agrees with it at every other. -/
 def Val.Grow (k : Nat) (ρ ρ' : Val) : Prop := (∀ A B, ρ k A B ⊑ ρ' k A B) ∧ ∀ i, i ≠ k → ρ i = ρ' i

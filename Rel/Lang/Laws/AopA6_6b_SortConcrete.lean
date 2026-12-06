@@ -17,9 +17,6 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 /-- The prelude row `snoc`, with its object fixed. -/
 abbrev Tm.snocRow (B : Obj) : Tm (.prod (.arr B) B) (.arr B) := .prim (rowOf "snoc")
 
-theorem lcompLe {α β γ : Type} {R : _root_.Rel α β} {S T : _root_.Rel β γ} (h : S ⊑ T) : R ≫ S ⊑ R ≫ T :=
-  Core.Rel.le_iff.2 fun a c ⟨b, hr, hs⟩ => ⟨b, hr, Core.Rel.le_iff.1 h b c hs⟩
-
 /-- p.153 `select_proviso`: `(P×𝟙) select° ⊑ K snoc P` from `select° ⊑ K snoc P`, `K (P×𝟙) = (P×𝟙) K` (Ex 6.22) and the
     snoc branch of `P`. -/
 theorem selectProviso_core {X Y : Type} {A K : _root_.Rel X X} {sn : _root_.Rel X Y} {P : _root_.Rel Y Y} {S' : _root_.Rel X Y}
@@ -31,7 +28,7 @@ theorem selectProviso_core {X Y : Type} {A K : _root_.Rel X X} {sn : _root_.Rel 
       _ = K ≫ (A ≫ (sn ≫ P)) := Core.Rel.comp_assoc K A _
       _ = K ≫ (sn ≫ P) := by rw [← Core.Rel.comp_assoc A sn P, ← hs]
       _ = (K ≫ sn) ≫ P := (Core.Rel.comp_assoc K sn P).symm
-  have h1 : A ≫ S' ⊑ A ≫ ((K ≫ sn) ≫ P) := lcompLe hsel
+  have h1 : A ≫ S' ⊑ A ≫ ((K ≫ sn) ≫ P) := Core.Rel.le_iff.2 fun a c ⟨b, hr, hs⟩ => ⟨b, hr, Core.Rel.le_iff.1 hsel b c hs⟩
   rwa [heq] at h1
 
 theorem Tm.selectProviso_den {B : Obj} {P : Tm (.arr B) (.arr B)} {K : Tm (.prod (.arr B) B) (.prod (.arr B) B)}
