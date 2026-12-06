@@ -137,7 +137,6 @@ theorem GenK.hylo_wf {A B : Obj} {what : String} {ch : Rel A A} {φ : Tab A B �
   obtain ⟨_, -, h⟩ := GenK.bind_ok h
   obtain ⟨_, -, h⟩ := GenK.bind_ok h
   split at h; · cases h
-  obtain ⟨_, -, h⟩ := GenK.bind_ok h
   obtain ⟨Y, hY, h⟩ := GenK.bind_ok h
   exact Tab.comp_wf h wD (Tab.mu_wf (fun M _ ht wM => after N wN (wφ M wM) ht) hY)
 
