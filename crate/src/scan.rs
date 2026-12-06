@@ -1296,7 +1296,7 @@ mod kscan_tests {
     // segment among them, and `ends_meta` holds each pair of ends against the rows
     #[test] fn kscan_writes_known_ends_into_place() {
         use core::sync::atomic::Ordering::Relaxed;
-        crate::enc::NARROW.store(true, Relaxed);
+        let _narrow = crate::enc::Narrow::set();
         for n in [1usize, 1000, 1024, 2500] {
             let col = |f: &dyn Fn(u64) -> i64| { let v: Vec<u64> = (0..n as u64).map(|i| f(i) as u64).collect(); (enc_for(&v, 8), v) };
             let (up, down) = (col(&|i| 100 + (i * 7919 % 500) as i64), col(&|i| -100 - (i * 7919 % 500) as i64));

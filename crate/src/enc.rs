@@ -235,9 +235,17 @@ pub static BITS: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsi
 /// The columns `Sink::direct` wrote (D4).
 #[cfg(test)]
 pub static DIRECT: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
-/// Set by the D4 tests: `Sink::direct` takes narrow columns too, so their ends are held against their rows.
+// Set by the D4 tests (`Narrow`): `Sink::direct` takes narrow columns too, so their ends are held against their rows.
+// Per thread, as tests run side by side and `direct` reads it on its caller's thread.
 #[cfg(test)]
-pub static NARROW: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+std::thread_local! { pub static NARROW: core::cell::Cell<bool> = const { core::cell::Cell::new(false) }; }
+/// `NARROW` set while this lives, restored on drop.
+#[cfg(test)]
+pub struct Narrow(bool);
+#[cfg(test)]
+impl Narrow { pub fn set() -> Narrow { Narrow(NARROW.replace(true)) } }
+#[cfg(test)]
+impl Drop for Narrow { fn drop(&mut self) { NARROW.set(self.0) } }
 /// Write a constant block `v` straight into `m` without materialising element words: width 0, `base = maxv = v`,
 /// `bsum = v * nb` (or 0 when `v` is the element type's `coc_sumnul`).
 pub fn konst_meta(m: &mut EncMeta, v: i64, nb: usize, width: usize) {

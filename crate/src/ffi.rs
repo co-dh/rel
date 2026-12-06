@@ -316,7 +316,7 @@ impl Sink {
             (*s, bits) = ((b, k), bits + width_of(k) as usize);
         }
         let narrow = bits < DIRECT_BITS * m;
-        #[cfg(test)] let narrow = narrow && !enc::NARROW.load(core::sync::atomic::Ordering::Relaxed);
+        #[cfg(test)] let narrow = narrow && !enc::NARROW.get();
         if narrow { return Ok(false) }
         let mut ends = crate::pod::vec_of("Sink", "the blocks' ends", nblk, (0i64, 0i64))?;
         let mut probed = probe[..m].iter().peekable();
@@ -413,11 +413,28 @@ mod sink_tests {
     use crate::enc::Producer;
     use crate::lean::{self, Object};
     use crate::{coc, pod};
-    // the Lean runtime's allocation entries, which `cargo test` does not link: `malloc`, and nothing is freed
-    unsafe extern "C" { fn malloc(n: usize) -> *mut u8; }
-    #[unsafe(no_mangle)] extern "C" fn lean_alloc_object(sz: usize) -> *mut Object { unsafe { malloc(sz).cast() } }
-    #[unsafe(no_mangle)] extern "C" fn mi_malloc_small(sz: usize) -> *mut u8 { unsafe { malloc(sz) } }
-    #[unsafe(no_mangle)] extern "C" fn lean_dec_ref_cold(_: *mut Object) {}
+    // the Lean runtime's allocation entries, which `cargo test` does not link, over `malloc` and `free`
+    unsafe extern "C" { fn malloc(n: usize) -> *mut u8; fn free(p: *mut u8); }
+    fn alloc(sz: usize) -> *mut u8 {
+        let p = unsafe { malloc(sz) };
+        assert!(!p.is_null(), "qlean test runtime: malloc of {sz} bytes failed");
+        p
+    }
+    #[unsafe(no_mangle)] extern "C" fn lean_alloc_object(sz: usize) -> *mut Object { alloc(sz).cast() }
+    #[unsafe(no_mangle)] extern "C" fn mi_malloc_small(sz: usize) -> *mut u8 { alloc(sz) }
+    // the last reference: release the children and free, for the kinds the tests allocate (none is multi-threaded)
+    #[unsafe(no_mangle)] extern "C" fn lean_dec_ref_cold(o: *mut Object) {
+        unsafe {
+            assert!((*o).rc == 1, "qlean test runtime: dec_ref_cold at rc {}, the tests make no multi-threaded object", (*o).rc);
+            match (*o).tag {
+                t if t <= lean::TAG_MAX_CTOR => (0..lean::ctor_num_objs(o)).for_each(|i| lean::dec(lean::ctor_get(o, i))),
+                lean::TAG_ARRAY => (0..lean::array_size(o)).for_each(|i| lean::dec(lean::array_get_core(o, i))),
+                lean::TAG_SCALAR_ARRAY => {}
+                t => panic!("qlean test runtime: cannot free an object of tag {t}"),
+            }
+            free(o.cast())
+        }
+    }
     #[unsafe(no_mangle)] extern "C" fn lean_inc_heartbeat() {}
     #[unsafe(no_mangle)] extern "C" fn lean_internal_panic_out_of_memory() -> ! { panic!("qlean sink_tests: out of memory") }
     fn pair(o: &lean::O) -> [alloc::vec::Vec<u8>; 2] { [0, 1].map(|i| o.borrow().field(i).bytes().to_vec()) }
@@ -456,7 +473,7 @@ mod sink_tests {
                 Some((*x.iter().min()?, *x.iter().max()?))
             }
         }
-        crate::enc::NARROW.store(true, core::sync::atomic::Ordering::Relaxed);
+        let _narrow = crate::enc::Narrow::set();
         for n in [0usize, 1, 1000, 1024, 2500] {
             for (w, bits) in [(1usize, &[0u32, 1, 2, 3, 4, 5, 8][..]), (2, &[0, 1, 7, 8, 11, 16]), (4, &[0, 4, 13, 21, 32]), (8, &[0, 1, 3, 8, 16, 27, 33, 63, 64])] {
                 for &k in bits {
