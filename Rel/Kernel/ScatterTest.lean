@@ -16,7 +16,7 @@ def view : Except String Enc → String ⊕ (List UInt8 × List UInt8)
 -- row 2 overwrites row 0's cell; cells 1 and 3 keep the fill: the bytes the Lean model `Coc.encodeAt` writes for
 -- `[11, 7, 12, 7]`, not the extern `Coc.encode`, so the `#guard` holds the Rust against Lean
 def wrote : String ⊕ (List UInt8 × List UInt8) :=
-  let r := Coc.encodeAt Column.lgEnc (u 8) ([11, 7, 12, 7].foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
+  let r := Coc.encodeAt Column.lgEnc 1 (u 8) ([11, 7, 12, 7].foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
   .inr (r.1.data.toList, r.2.data.toList)
 example : view (kscatter .last (u 3) (col [2, 0, 2]) (col [10, 11, 12]) (u 4) 7) = wrote := by decide +kernel
 #guard view (kscatter .last (u 3) (col [2, 0, 2]) (col [10, 11, 12]) (u 4) 7) == wrote
@@ -34,7 +34,7 @@ example : view (kscatter .last (u 1025) (col [0, 1, 2]) (col [0, 1, 2]) (u 9) 0)
 
 /-- `Coc.encodeAt lgEnc 8` of the words `ws`, as `view` shows an answer. -/
 def enc8 (ws : List UInt64) : String ⊕ (List UInt8 × List UInt8) :=
-  let r := Coc.encodeAt Column.lgEnc (u 8) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
+  let r := Coc.encodeAt Column.lgEnc 1 (u 8) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
   .inr (r.1.data.toList, r.2.data.toList)
 -- `pos` (PLAN 6.13), the positions read as the loop index. S1: `ix = pos` at `m = n` answers `e`; at `m < n` the rest
 -- of the cells keep `fill`; at `m > n` row `n` is the error

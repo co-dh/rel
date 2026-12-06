@@ -72,13 +72,13 @@ theorem atomOfBits_mod {t : QAtomicType} {w : Nat} (ht : t.width = some w) (hb :
 `i`'s base plus its residual is `x`'s element sign-extended (`foRBits_encode`), cut back to its `8 * w` bits. -/
 theorem raw_encodeAt (t : QAtomicType) (w : Nat) (ht : t.width = some w) (hb : t ≠ .u1)
     (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (x : ByteArray) (n : USize) (hn : n.toNat ≤ x.size / w) :
-    Enc.raw t n (.foR (Kernel.Coc.encodeAt lg w.toUSize x).1 (Kernel.Coc.encodeAt lg w.toUSize x).2) =
+    Enc.raw t n (.foR (Kernel.Coc.encodeAt lg 1 w.toUSize x).1 (Kernel.Coc.encodeAt lg 1 w.toUSize x).2) =
       (Array.range n.toNat).map fun i => Column.bitsAt x (i * w) w := by
   have hw : 0 < w ∧ w ≤ 8 := by cases t <;> simp [QAtomicType.width] at ht ⊢ <;> omega
   rw [raw_foR t w ht hb]
   refine Array.ext (by simp) fun i h1 _ => ?_
   simp only [Array.getElem_map, Array.getElem_range]
-  rw [foRBits_encode lg hlg w hw.1 hw.2 x i (by simp at h1; omega),
+  rw [foRBits_encode lg hlg 1 w hw.1 hw.2 x i (by simp at h1; omega) (fun _ _ _ => Int.one_dvd _),
     show (Kernel.Coc.keyAt w x i).toUInt64.toNat % 2 ^ (8 * w) = (Column.bitsAt x (i * w) w).toNat from
       sext_bits w hw.1 hw.2 _ (bitsAt_lt _ _ _ hw.2), UInt64.ofNat_toNat]
 

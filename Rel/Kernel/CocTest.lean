@@ -78,7 +78,7 @@ example : readN [0x8000000000000000, 5, 0] [2] = [none, some 5, none] := by deci
 -- The Lean body runs at the least block the layout admits, `2 ^ 6`: the kernel walks the pack from byte 0 on every byte
 -- a reader takes, 8192 bytes a block at `lgEnc` and 512 at 6; the answer is the same rows.
 example : readN [0x8000000000000000, 0xc000000000000000, 0x4000000000000000, 0] [3]
-    (fun x n => Coc.encodeAt 6 (u 8) x n) = [none, some 0xc000000000000000, some 0x4000000000000000, none] := by
+    (fun x n => Coc.encodeAt 6 1 (u 8) x n) = [none, some 0xc000000000000000, some 0x4000000000000000, none] := by
   decide +kernel
 #guard readN [0x8000000000000000, 0xc000000000000000, 0x4000000000000000, 0] [3] ==
     [none, some 0xc000000000000000, some 0x4000000000000000, none]
@@ -168,7 +168,7 @@ def blockSum (metadata pack : ByteArray) (starts : Array Nat) (b : Nat) : UInt64
 def sumN (xs : List UInt64) (ns : List Nat) : UInt64 × UInt64 :=
   let nul := Column.packIds 1 xs.length fun i => (ns.contains i).toNat
   let r := mp (Coc.encode (u 8) (dense xs) nul)
-  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock (2 ^ Column.lgEnc) 8 xs.length 0 (dense xs) nul).2.2.1)
+  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock (2 ^ Column.lgEnc) 1 8 xs.length 0 (dense xs) nul).2.2.1)
 example : sumN [100, 0, 105] [1] = (205, 205) := by decide +kernel
 #guard sumN [100, 0, 105] [1] == (205, 205)
 

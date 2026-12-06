@@ -10,7 +10,7 @@ open TestKit (u ncol)
 
 /-- `xs` as a `foR` column of 8-byte elements at blocks of `2 ^ 6`, the least block the layout takes. -/
 def col (xs : List UInt64) : Enc :=
-  let (md, pk) := Coc.encodeAt 6 (u 8) (xs.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
+  let (md, pk) := Coc.encodeAt 6 1 (u 8) (xs.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
   .foR md pk
 
 /-- An answer as its error, or the `n` words `Enc.raw` reads from each sorted column and from the permutation. -/

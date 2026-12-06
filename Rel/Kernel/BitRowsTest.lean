@@ -10,7 +10,7 @@ open Enc ScatterTest TestKit
 
 /-- `bs` as a `u1` `foR` the way `kbitrows` writes one: `Coc.encodeAt lgEnc 1 _`, a mixed block its bitmap. -/
 def enc1 (bs : List Bool) : Enc :=
-  let r := Coc.encodeAt Column.lgEnc (u 1) ⟨(bs.map fun b => if b then (1 : UInt8) else 0).toArray⟩
+  let r := Coc.encodeAt Column.lgEnc 1 (u 1) ⟨(bs.map fun b => if b then (1 : UInt8) else 0).toArray⟩
   .foR r.1 r.2
 /-- An expected answer as `view` shows it. -/
 def bits (bs : List Bool) : String ⊕ (List UInt8 × List UInt8) := view (.ok (enc1 bs))

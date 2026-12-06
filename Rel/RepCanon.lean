@@ -137,7 +137,7 @@ theorem colConst_u1 {n : USize} {w : UInt64} {e : Enc} (h : colConst n w = .ok e
   obtain ⟨hfo, -⟩ := raw_scatter 0 .pos .pos n w e rfl h
   have he := colConst_raw h
   simp only [Coc.encode] at hfo
-  generalize Coc.encodeAt _ _ _ _ = q at hfo; subst hfo
+  generalize Coc.encodeAt _ _ _ _ _ = q at hfo; subst hfo
   have hu : raw .u1 n (.foR q.1 q.2 : Enc) = (raw .i64 n (.foR q.1 q.2 : Enc)).map fun w => UInt64.ofNat (w.toNat % 2) := by
     simp only [raw, QAtomicType.width, Array.map_map]
     refine Array.ext (by simp) fun j _ _ => ?_
