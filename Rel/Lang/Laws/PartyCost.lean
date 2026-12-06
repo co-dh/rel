@@ -133,7 +133,7 @@ theorem sumDen_nn {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) (s : Int64
     rw [foldDen_empty]
     constructor
     · rintro ⟨_, rfl⟩; exact ⟨by simp [ysum], rfl⟩
-    · rintro ⟨-, hs⟩; exact ⟨0, Int64.toInt_inj.1 (by simpa [ysum] using hs)⟩
+    · rintro ⟨-, hs⟩; exact ⟨0, Int64.toInt_inj.1 (by simp [ysum] at hs; rw [hs]; decide)⟩
   | snoc ys y ih =>
     have hy : 0 ≤ y.toInt := h y (by simp)
     have hys : ∀ z ∈ ys, 0 ≤ z.toInt := fun z hz => h z (by simp [hz])

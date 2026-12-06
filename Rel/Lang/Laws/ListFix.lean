@@ -304,7 +304,7 @@ theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
       simp only [Tm.fold1Of, Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.inr]
       exact ⟨c, ⟨_, hv', rfl⟩, hR⟩
   · refine Core.Rel.le_iff.2 fun u x h => ?_
-    simp at h
+    simp [Tm.den, Core.Rel.inl, Core.Rel.graph] at h
     subst h
     simp [Tm.den, Core.Rel.inl, Core.Rel.recip, Core.Rel.graph]
     exact Or.inl ⟨u, u, rfl⟩
