@@ -102,11 +102,12 @@ theorem Tm.fold_nil_snoc_den {E : Obj} (ρ : Val) :
   rw [Prim.den_snoc]
   induction xs using snocInd generalizing w with
   | nil =>
-    rw [foldDen_empty, ranSeed_iff, Tm.closedNil_den]
+    erw [foldDen_empty]
+    rw [ranSeed_iff, Tm.closedNil_den]
     simp only [nilDen, Core.Rel.id, Core.Rel.graph]
     exact ⟨fun ⟨_, h⟩ => h.symm, fun h => ⟨(), h.symm⟩⟩
   | snoc L x ih =>
-    rw [foldDen_snoc]
+    erw [foldDen_snoc]
     simp only [ih, Core.Rel.id]
     exact ⟨fun ⟨u, h1, h2⟩ => by subst h1; exact h2.symm, fun h => ⟨L, rfl, h.symm⟩⟩
 
