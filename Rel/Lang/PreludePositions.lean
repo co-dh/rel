@@ -51,8 +51,8 @@ theorem Tm.positionsBody_den (ρ : Val) {B : Obj} (s : Tm (.arr B) (.arr B)) (L 
 
 theorem Tm.positionsS_den (ρ : Val) {B : Obj} (p : Tm B B) (xs pre : List B.El) :
     (Tm.positionsS p).den ρ xs pre ↔ ∃ k, ∃ h : k < xs.length, pre = xs.take k ∧ ∃ c, p.den ρ xs[k] c := by
-  simp only [Tm.positionsS, Tm.den, Tm.dom_den, Prim.den_uncat, Core.Rel.comp, Core.Rel.graph, Core.Rel.inter,
-    Core.Rel.id, Core.Rel.recip, Function.flip_def, Tm.at0_den]
+  simp only [Tm.positionsS, Tm.den, Tm.dom_den, Prim.den_uncat, Core.Rel.comp, Core.Rel.inter,
+    Core.Rel.id, Core.Rel.recip, Function.flip_def, Relation.Comp, Core.Rel.graph, Pi.inf_apply, inf_Prop_eq, Tm.at0_den]
   constructor
   · rintro ⟨b, hxs, b₁, ⟨rfl, d, ⟨_, rfl, y, ⟨h, rfl⟩, hy⟩, -⟩, rfl⟩
     obtain ⟨a, c⟩ := b
@@ -62,8 +62,8 @@ theorem Tm.positionsS_den (ρ : Val) {B : Obj} (p : Tm B B) (xs pre : List B.El)
     exact ⟨a.length, by simp; omega, by simp, d, by rw [hl]; exact hy⟩
   · rintro ⟨k, hk, rfl, c, hc⟩
     have hl : (xs.drop k)[0]'(by simp; omega) = xs[k] := by simp
-    exact ⟨(xs.take k, xs.drop k), (List.take_append_drop k xs).symm, _, ⟨rfl, c, ⟨_, rfl, _, ⟨by simp; omega, hl.symm⟩, hc⟩,
-      _, rfl, _, ⟨by simp; omega, rfl⟩, hl ▸ hc⟩, rfl⟩
+    exact ⟨(xs.take k, xs.drop k), (List.take_append_drop k xs).symm, _, ⟨rfl, c, ⟨_, rfl, xs[k], ⟨by simp; omega, hl.symm⟩, hc⟩,
+      _, rfl, xs[k], ⟨by simp; omega, hl.symm⟩, hc⟩, rfl⟩
 
 theorem mem_positionsL {α : Type} (p : α → Bool) (xs : List α) (b : Int64) :
     b ∈ positionsL p xs ↔ ∃ k, ∃ h : k < xs.length, p xs[k] = true ∧ b = Int64.ofNat k := by
@@ -111,7 +111,7 @@ theorem Tm.positionsBody_key (ρ : Val) {B : Obj} (p : Tm B B) (s : Tm (.arr B) 
     (w : List Int64) :
     (Tm.positionsBody s L).den ρ x w ↔
       ∃ b, b = positionsL (fun a => decide (∃ y, p.den ρ a y)) x ∧ w = b ∧ ∀ e ∈ b, P e := by
-  simp only [Tm.positionsBody_den, lamDen_iff, Core.Rel.comp, hS]
+  simp only [Tm.positionsBody_den, lamDen_iff, Core.Rel.comp, Relation.Comp, hS]
   have hfa : ∀ a, decide (∃ y, p.den ρ a y) = true ↔ ∃ y, p.den ρ a y := fun a => decide_eq_true_iff
   have hlen : ∀ k, k < x.length → (x.take k).length = k := fun k hk => by simp; omega
   have hb63 : ∀ k, (x.take k).length < 2 ^ 63 := fun k => Nat.lt_of_le_of_lt (List.length_take_le' _ _) hx
@@ -157,7 +157,7 @@ theorem Tm.positionsDef_row (ρ : Val) {B : Obj} (p : Tm B B) (u₀ u : Tm .long
   have hL : ∀ zs : List B.El, ∀ n, zs.length < 2 ^ 63 →
       ((Tm.lengthDef u₀ u).den ρ zs n ↔ n = Int64.ofNat zs.length ∧ P n) := fun zs n hs => by
     rw [(Tm.lengthDef_row ρ u₀ u hP hU₀ hU zs hs n).1]
-    simp only [Tm.den, Prim.den_lengthRow, Core.Rel.comp, hU]
+    simp only [Tm.den, Prim.den_lengthRow, Core.Rel.comp, Relation.Comp, hU]
     constructor
     · rintro ⟨b, ⟨rfl, -⟩, rfl, hb⟩; exact ⟨rfl, hb⟩
     · rintro ⟨rfl, hb⟩; exact ⟨_, ⟨rfl, hs⟩, rfl, hb⟩
@@ -165,7 +165,7 @@ theorem Tm.positionsDef_row (ρ : Val) {B : Obj} (p : Tm B B) (u₀ u : Tm .long
   have e : Tm.positionsDef p u₀ u = Tm.positionsBody (Tm.positionsS p) (Tm.lengthDef u₀ u) := rfl
   refine ⟨?_, fun hall => ?_⟩
   · rw [e, key]
-    simp only [Tm.den, Tm.argDen, Core.Rel.comp, Prim.den_positions, Prim.den_mapRow_corefl hU]
+    simp only [Tm.den, Tm.argDen, Core.Rel.comp, Relation.Comp, Prim.den_positions, Prim.den_mapRow_corefl hU]
   · rw [e, key]
     simp only [Tm.den, Tm.argDen, Prim.den_positions]
     exact ⟨fun ⟨b, hb, h, _⟩ => h.trans hb, fun h => ⟨_, rfl, h, fun e _ => hall e⟩⟩
@@ -226,7 +226,7 @@ theorem Tm.positionsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {
   change Prim.den (rowOf "positions") ((Obj.atom .general).arr.inst ph σ) (Obj.arr .long) _ = _ at hp
   refine ⟨?_, fun hall => ?_⟩
   · rw [key]
-    simp only [Tm.den, Tm.argDen, Core.Rel.comp, hp, Prim.den_mapRow_corefl hU]
+    simp only [Tm.den, Tm.argDen, Core.Rel.comp, Relation.Comp, hp, Prim.den_mapRow_corefl hU]
   · rw [key]
     simp only [Tm.den, Tm.argDen, hp]
     exact ⟨fun ⟨b, hb, h, _⟩ => h.trans hb, fun h => ⟨_, rfl, h, fun e _ => hall e⟩⟩
