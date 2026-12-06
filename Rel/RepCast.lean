@@ -362,7 +362,7 @@ theorem fillNulCol_row {n : USize} {x : Opt .i64 n} {z : Arr .i64 n} (h : Tab.fi
   rcases rdNul_bit n x.enc i with h0 | h0 <;> simp only [rdFill, h0] at h1 ⊢
   · simp only [bne_self_eq_false, Bool.false_eq_true, if_false] at h1 ⊢
     simp only [Op.eval, Except.ok.injEq, Op.i] at h1
-    rw [← h1, if_neg]; intro hl; rw [Int64.lt_iff_toInt_lt] at hl
+    rw [← h1]; erw [if_neg]; intro hl; rw [Int64.lt_iff_toInt_lt] at hl
     have := Int64.minValue_le_toInt ((Enc.raw .i64 n x.enc)[i.1]?.getD 0).toInt64; simp [nulWord] at hl this; omega
   · simp only [Op.eval, Except.ok.injEq] at h1; rw [← h1]; simp [nulWord]
 
@@ -441,7 +441,7 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
   have hspec := stepCols_spec hst
   have imax : ∀ v : UInt64, Op.min.eval v 0x7fffffffffffffff = .ok v := fun v => by
     simp only [Op.eval, Except.ok.injEq, Op.i]
-    rw [if_neg]; intro h; rw [Int64.lt_iff_toInt_lt] at h; have := Int64.toInt_lt v.toInt64; simp at h this; omega
+    erw [if_neg]; intro h; rw [Int64.lt_iff_toInt_lt] at h; have := Int64.toInt_lt v.toInt64; simp at h this; omega
   have rz : ∀ i : Fin n.toNat, Lang.nulStep k (ValsB.row (o := false) (A := .prod (.opt .long) (.opt .long)) (x, y) i)
       (ValsB.row (o := false) (A := .opt .long) q i) := fun i => by
     show Lang.nulStep k (ValsB.row (o := false) (A := .opt .long) x i, ValsB.row (o := false) (A := .opt .long) y i) _
@@ -665,7 +665,6 @@ theorem _root_.Rel.Arr.raw_ofFn {t : QAtomicType} {w : Nat} (ht : t.width = some
     (Enc.raw t n (Arr.ofFn t n f hu).enc)[i.1]? = some (UInt64.ofNat ((f i).toNat % 2 ^ (8 * w))) := by
   have hw : 0 < w ∧ w ≤ 8 := by cases t <;> simp [QAtomicType.width] at ht ⊢ <;> omega
   have hf := Verify.foldl_pushBits (fun x : UInt64 => x) w hw.2 (List.ofFn f) .empty
-  simp only [ht, Option.getD_some] at hf
   simp only [Arr.ofFn, Arr.ofBytes, ht, Option.getD_some, Kernel.Coc.encode]
   change (Enc.raw t n (Enc.foR _ _))[i.1]? = _
   rw [Verify.raw_encodeAt t w ht hu.1 Column.lgEnc (by decide) _ n

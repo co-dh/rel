@@ -515,7 +515,6 @@ theorem expand_plain {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G, u)
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨u', hu, h⟩ := h
   simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨-, -, rfl⟩ := h; exact (colMap_closed (by lockstep) hu).2.2
@@ -535,7 +534,6 @@ theorem expand_spec {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G, u))
   split at h; · cases h
   rename_i hTU
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨o, ho, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨sc, hsc, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨pm, hpm, h⟩ := h
@@ -568,7 +566,7 @@ theorem expand_spec {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G, u))
     rw [raw_pos_word htT, toNat_toUInt64 (by omega)] at e
     rw [e]
     obtain ⟨-, lo, alt⟩ := expand_groups hsc hpm (fun g => ((List.range g).map wN).sum) how
-      (fun g hg => by dsimp only; have := hSwk g (by omega); omega) hK t (by omega)
+      (fun g hg => by have := hSwk g (by omega); omega) hK t (by omega)
     have lo' := lo g hg h1
     have hx : ((raw .i64 (Tn.toUSize + 1) pm)[t]?.getD 0).toNat = g := by
       rcases alt with e0 | ⟨G', hG', h3, e3⟩
@@ -610,7 +608,7 @@ theorem Tab.compGroups_facts {A B C : Obj} {R : Tab A B} {S : Tab B C} {N : USiz
   dsimp only [Tab.compGroups] at hx
   split at hx; · cases hx
   rename_i hnm
-  simp only [bind] at hx; rw [Except.bind_eq_ok'] at hx; obtain ⟨_, -, hx⟩ := hx
+  simp only [bind] at hx
   rw [Except.bind_eq_ok'] at hx; obtain ⟨N, hcat, hx⟩ := hx; try dsimp only at hx
   rw [Except.bind_eq_ok'] at hx; obtain ⟨z, hz, hx⟩ := hx
   rw [Except.bind_eq_ok'] at hx; obtain ⟨es, hes, hx⟩ := hx
@@ -681,7 +679,6 @@ theorem Tab.compGroups_facts {A B C : Obj} {R : Tab A B} {S : Tab B C} {N : USiz
   have hsumR : ((List.range k).map cRN).sum = R.n.toNat := by
     have := sum_countP_groups (Verify.groupOf Kk N.toNat) (fun q => decide (ps[q]?.getD 0 < R.n.toNat))
       (List.range N.toNat) k
-    simp only at this
     rw [hcRN, this]
     exact (List.countP_congr fun q hq => by simp [hgr q (List.mem_range.1 hq)]).trans hcntR
   have hbm : ∀ G, cntN G - cRN G ≤ S.n.toNat := fun G => by

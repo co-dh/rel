@@ -119,7 +119,7 @@ theorem Prim.den_merge {B : Obj} (T : Core.Rel (Obj.El (.prod B B)) (Obj.El (.pr
       Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) fun T =>
         graph fun p => List.merge p.1 p.2 fun a b => decide (T (a, b) (a, b))⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- `at(0)` as the prelude elaborates it: `Tm.at0` with the one-row table `{(0, 0)}` of `i64` for `0`. -/

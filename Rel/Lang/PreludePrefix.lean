@@ -25,7 +25,7 @@ theorem Tm.prefixDef_row (ρ : Val) {B : Obj} (xs ys : Obj.El (.arr B)) :
   have hf : rowDens.find? (·.1.sym == (rowOf "prefix").sym) = some ⟨RowCode.prefix, fun σ _ => splitDen true (σ₁ σ).El⟩ := rfl
   have hr : Prim.den (rowOf "prefix") (.arr B) (.arr B) [] xs ys ↔ (ys <+: xs) := by
     unfold Prim.den; simp only [List.map_nil]
-    rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; exact splitDen_iff _ xs ys
+    rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; exact splitDen_iff _ xs ys
   rw [hr]
   simp only [Tm.prefixDef, Tm.den, Prim.den_uncat, Core.Rel.comp, Core.Rel.graph]
   constructor

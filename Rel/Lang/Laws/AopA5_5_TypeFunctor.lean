@@ -113,11 +113,11 @@ theorem Tm.fmap_nil_den {X A B : Obj} {U : Tm X X} {f : Tm A B} (ρ : Val) :
   refine Core.Rel.ext fun x zs => ?_
   constructor
   · rintro ⟨ys, hy, h⟩
-    have : ys = [] := by simpa [nilDen] using hy
+    have : ys = [] := by simpa [nilDen, Core.Rel.graph] using hy
     subst this
-    simpa [nilDen] using (mapDen_iff _ _ _).1 h |>.1
+    simpa [nilDen, Core.Rel.graph] using (mapDen_iff _ _ _).1 h |>.1
   · intro h
-    have : zs = [] := by simpa [nilDen] using h
+    have : zs = [] := by simpa [nilDen, Core.Rel.graph] using h
     subst this
     exact ⟨[], rfl, (mapDen_iff _ _ _).2 ⟨rfl, fun t ht => absurd ht (by simp)⟩⟩
 

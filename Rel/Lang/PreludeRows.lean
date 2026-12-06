@@ -58,7 +58,7 @@ theorem foldDen_foldl {E V : Obj} {TS : Core.Rel (Obj.El (.prod V E)) (Obj.El V)
     ∀ (xs : List E.El) (v w : V.El), foldDen (fun _ b => b = v) TS xs w ↔ w = xs.foldl f v
   | [], v, w => foldDen_nil TS v w
   | x :: xs, v, w => by
-    rw [foldDen_cons, List.foldl_cons, ← foldDen_foldl hS xs (f v x) w]
+    erw [foldDen_cons]; rw [List.foldl_cons, ← foldDen_foldl hS xs (f v x) w]
     constructor
     · rintro ⟨v₁, v', ⟨_, rfl⟩, hs, h⟩
       rw [(hS _ _ _).1 hs] at h; exact h
@@ -83,7 +83,7 @@ theorem foldrDen_foldr {E V : Obj} {TS : Core.Rel (Obj.El (.prod E V)) (Obj.El V
     obtain ⟨xs', x, rfl⟩ : ∃ xs' x, xs = xs' ++ [x] :=
       ⟨xs.dropLast, xs.getLast hne, (List.dropLast_concat_getLast hne).symm⟩
     have hl : xs'.length = n := by simpa using h
-    rw [foldrDen_snoc]
+    erw [foldrDen_snoc]
     constructor
     · rintro ⟨v₀, v', ⟨_, rfl⟩, hs, h'⟩
       rw [(hS x _ hv v').1 hs] at h'
@@ -98,7 +98,7 @@ theorem Prim.den_tau {B : Obj} : Prim.den (rowOf "τ") B (.arr B) [] = fun a Y =
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == (rowOf "τ").sym) = some ⟨RowCode.tau, fun _ _ a Y => Y = [a]⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 theorem Prim.den_cons {B : Obj} :
     Prim.den (rowOf "cons") (.prod B (.arr B)) (.arr B) [] = fun p ys => ys = p.1 :: p.2 := by
@@ -109,7 +109,7 @@ theorem Prim.den_cons {B : Obj} :
   have hf : rowDens.find? (·.1.sym == (rowOf "cons").sym) = some ⟨RowCode.cons, fun _ _ p ys => ys = p.1 :: p.2⟩ :=
     rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 theorem Prim.den_uncons {B : Obj} :
     Prim.den (rowOf "uncons") (.arr B) (.prod B (.arr B)) [] =
@@ -121,7 +121,7 @@ theorem Prim.den_uncons {B : Obj} :
   have hf : rowDens.find? (·.1.sym == (rowOf "uncons").sym) =
       some ⟨RowCode.uncons, fun _ _ => Core.Rel.recip (Core.Rel.graph fun p => p.1 :: p.2)⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 theorem Prim.den_cat {B : Obj} :
     Prim.den (rowOf "cat") (.prod (.arr B) (.arr B)) (.arr B) [] = fun p zs => zs = p.1 ++ p.2 := by
@@ -132,7 +132,7 @@ theorem Prim.den_cat {B : Obj} :
   have hf : rowDens.find? (·.1.sym == (rowOf "cat").sym) =
       some ⟨RowCode.cat, fun _ _ p zs => zs = p.1 ++ p.2⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `F(T)` at `[A] ⟶ [B]`: `mapDen`. -/
 theorem Prim.den_mapRow {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :
@@ -142,9 +142,9 @@ theorem Prim.den_mapRow {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == mapRow.sym) =
       some ⟨RowCode.map, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) mapDen⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one, σ₁, σ₂, List.headD, List.getD, List.getElem?_cons_succ, List.getElem?_cons_zero,
-    Option.getD_some, dite_true, and_self]
+    Option.getD_some, dite_true, and_self]; erw [dif_pos ⟨rfl, rfl⟩]
 
 theorem Prim.den_uncat {B : Obj} :
     Prim.den (rowOf "uncat") (.arr B) (.prod (.arr B) (.arr B)) [] = fun xs p => xs = p.1 ++ p.2 := by
@@ -155,7 +155,7 @@ theorem Prim.den_uncat {B : Obj} :
   have hf : rowDens.find? (·.1.sym == (rowOf "uncat").sym) =
       some ⟨RowCode.uncat, fun _ _ xs p => xs = p.1 ++ p.2⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 theorem Prim.den_snoc {B : Obj} :
     Prim.den (rowOf "snoc") (.prod (.arr B) B) (.arr B) [] = fun p ys => ys = p.1 ++ [p.2] := by
@@ -166,7 +166,7 @@ theorem Prim.den_snoc {B : Obj} :
   have hf : rowDens.find? (·.1.sym == (rowOf "snoc").sym) =
       some ⟨RowCode.snoc, fun _ _ p ys => ys = p.1 ++ [p.2]⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 theorem Prim.den_unsnoc {B : Obj} :
     Prim.den (rowOf "unsnoc") (.arr B) (.prod (.arr B) B) [] =
@@ -178,6 +178,6 @@ theorem Prim.den_unsnoc {B : Obj} :
   have hf : rowDens.find? (·.1.sym == (rowOf "unsnoc").sym) =
       some ⟨RowCode.unsnoc, fun _ _ => Core.Rel.recip (Core.Rel.graph fun p => p.1 ++ [p.2])⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 end Rel.Lang

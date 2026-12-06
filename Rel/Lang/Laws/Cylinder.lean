@@ -258,7 +258,7 @@ theorem Prim.den_zip {A B : Obj} :
   have hf : rowDens.find? (·.1.sym == (rowOf "zip").sym) =
       some ⟨RowCode.zip, fun _ _ => Core.Rel.graph fun p => p.1.zip p.2⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `take({(∗,-1)}) at(0)` is `last`: `Tm.cutLit_negOne` then `Tm.headAt_den`. -/
 theorem Tm.cutLit_lastAt (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (k : Nat)

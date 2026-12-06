@@ -8,7 +8,7 @@ import Rel.Lang.Den
 
 namespace Rel
 
-/-- info: 'Rel.Tab.Holds' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Rel.Tab.Holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Tab.Holds
 /-- info: 'Rel.Tab.zero_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Tab.zero_holds
@@ -42,7 +42,7 @@ namespace Rel
 #guard_msgs in #print axioms Tab.conv_holds
 /-- info: 'Rel.Tab.comp_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Tab.comp_holds
-/-- info: 'Rel.Obj.lt_trichotomy' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Rel.Obj.lt_trichotomy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Obj.lt_trichotomy
 /-- info: 'Rel.Obj.lt_prod' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Obj.lt_prod

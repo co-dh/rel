@@ -97,7 +97,7 @@ theorem foldWf (E : Obj) (xs : List E.El) :
       rcases junc_inr.1 hy with ⟨c, hc, hcy⟩ | ⟨c, hc, hz⟩
       · obtain rfl : c = ys := hc
         obtain rfl : c = y := hcy
-        exact ih c.length (by simp [hxs] at h; omega) c rfl
+        exact ih c.length (by rw [← h, hxs, List.length_append]; exact Nat.lt_succ_self _) c rfl
       · exact hz.elim
 
 /-- `c ∋ᶠ` of the right fold: below `x :: xs` is `xs`. -/
@@ -114,7 +114,7 @@ theorem foldrWf (E : Obj) (xs : List E.El) :
       · exact hz.elim
       · obtain rfl : c = ys := hc
         obtain rfl : c = y := hcy
-        exact ih c.length (by simp [hxs] at h; omega) c rfl
+        exact ih c.length (by rw [← h, hxs]; exact Nat.lt_succ_self _) c rfl
 
 /-- B&dM (5.12), the fold's universal property on arrays: `foldStep` has the one fixed point `foldDen`. It is `hyloUP`
     at `F(X) = 1 + X × E`, `c = [nil, snoc]°`, well-founded by length. -/

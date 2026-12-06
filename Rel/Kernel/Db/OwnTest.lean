@@ -276,9 +276,9 @@ body:   no such file or directory (error code: 2)
 #guard_msgs in #eval do let (m, s) ← both "own-absent/x"; IO.println s!"extern: {say m}\nbody:   {say s}"
 
 /--
-info: extern: inappropriate type (error code: 21, is a directory)
+info: extern: inappropriate type (error code: 21, illegal operation on a directory)
   file: .
-body:   inappropriate type (error code: 21, is a directory)
+body:   inappropriate type (error code: 21, illegal operation on a directory)
 -/
 #guard_msgs in #eval do let (m, s) ← both "."; IO.println s!"extern: {say m}\nbody:   {say s}"
 

@@ -77,7 +77,7 @@ theorem Prim.den_minusRow {t : QAtomicType} :
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == (arithRow "minus").sym) =
       some ⟨⟨"minus", fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn Kernel.Ew.sub (σ₁ σ)⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `0 − n` in `Int64` as the verb `minus` answers it: `−n`, none at the null `n`. -/
 theorem stepDen_zero_sub (n w : Int64) :

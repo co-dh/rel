@@ -34,9 +34,9 @@ theorem Tm.le_row_den (ρ : Val) {t : QAtomicType} (h : t.intOrd = true) :
     · exact ⟨⟨rfl, rfl⟩, .inr rfl⟩
 
 /-- The literal `{0}` of a body's `at(0)` (`Gen.atom_zero`) means the universe `{0}` of `Tm.at0`. -/
-theorem Tm.zeroLit_den (ρ : Val) : (Tm.val (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64 rfl, true)
-    (zeroCol .i64 rfl, true)).fst).den ρ = (Tm.uni (A := .atom .i64) (zeroCol .i64 rfl)).den ρ := by
-  have hz : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64 rfl) i = (0 : Int64) := fun i => by
+theorem Tm.zeroLit_den (ρ : Val) : (Tm.val (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64, true)
+    (zeroCol .i64, true)).fst).den ρ = (Tm.uni (A := .atom .i64) (zeroCol .i64)).den ρ := by
+  have hz : ∀ i, ValsB.row (o := false) (A := .atom .i64) (zeroCol .i64) i = (0 : Int64) := fun i => by
     rw [zeroCol_row]; rfl
   funext a b; apply propext
   rw [Tm.relV_den]

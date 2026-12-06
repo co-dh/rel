@@ -97,8 +97,8 @@ theorem Prim.den_positions {B : Obj} (T : Core.Rel (Obj.El B) (Obj.El B)) :
   have hf : rowDens.find? (·.1.sym == (rowOf "positions").sym) = some ⟨RowCode.positions, fun σ =>
       Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => graph (positionsL fun x => decide (inDom T x))⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
-  simp only [Sem.one]; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
+  simp only [Sem.one]; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
   rfl
 
 /-- **The body, given its two parts**: `s` the prefixes before a passing element (`hS`) and `L` their count in `P`

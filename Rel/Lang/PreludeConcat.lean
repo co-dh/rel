@@ -24,7 +24,7 @@ theorem Prim.den_concat {B : Obj} :
   have hf : rowDens.find? (·.1.sym == (rowOf "concat").sym) =
       some ⟨RowCode.concat, fun _ _ xss ys => ys = xss.flatten⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; rfl
 
 /-- **The definition of `concat` means the row**: `ys` is the concatenation of the arrays of `xss`. -/
 theorem Tm.concatDef_row (ρ : Val) {B : Obj} (xss : Obj.El (.arr (.arr B))) (ys : Obj.El (.arr B)) :

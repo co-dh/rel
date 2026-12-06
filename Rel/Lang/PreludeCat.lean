@@ -107,8 +107,8 @@ theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El)
   have hf : ∀ l : List B.El, List.foldl g [] (Sum.inr ys :: List.map Sum.inl l) = l.reverse ++ ys := fun l => by
     rw [List.foldl_cons]; exact hg l ys
   constructor
-  · rintro ⟨b, ⟨⟨f, s⟩, ⟨⟨_, rfl, h1⟩, ⟨_, ⟨_, rfl, rfl⟩, h2⟩⟩, rfl⟩, rfl⟩
-    simp only at h1 h2
+  · rintro ⟨b, ⟨⟨f, s⟩, ⟨⟨_, rfl, h1⟩, ⟨_, ⟨_, rfl, h3⟩, h2⟩⟩, rfl⟩, rfl⟩
+    subst h3
     rw [h1, h2, hf, List.reverse_reverse]
   · rintro rfl
     exact ⟨_, ⟨(Sum.inr ys, List.map Sum.inl xs.reverse), ⟨⟨_, rfl, rfl⟩, ⟨_, ⟨_, rfl, rfl⟩, rfl⟩⟩, rfl⟩,

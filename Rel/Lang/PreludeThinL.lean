@@ -41,7 +41,7 @@ theorem Prim.den_thinL {B : Obj} (T : Core.Rel (Obj.El (.prod B B)) (Obj.El (.pr
       Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) fun T =>
         Rel.Rep.thinLDen fun a b => decide (T (a, b) (a, b))⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- The step on `(x, u)`, wherever `h` reads `(x, head u)` of a non-empty `u`, `c` is `Q` on pairs read as the order
@@ -134,10 +134,10 @@ theorem Tm.thinLDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     simp only [if_true]
     rw [dif_pos ⟨rfl, rfl⟩]
     simp only [Gen.atom_zero]
-    have hu : Rep.rep (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64 rfl, true)
-        (zeroCol .i64 rfl, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64 rfl)).den ρ := by
+    have hu : Rep.rep (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64, true)
+        (zeroCol .i64, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64)).den ρ := by
       funext x y; apply propext
-      refine (Tm.relV_den ρ (zeroCol .i64 rfl, true) (zeroCol .i64 rfl, true) x y).trans ?_
+      refine (Tm.relV_den ρ (zeroCol .i64, true) (zeroCol .i64, true) x y).trans ?_
       simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
       exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩, fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩⟩
     rw [hu]

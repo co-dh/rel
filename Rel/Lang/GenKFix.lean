@@ -34,7 +34,6 @@ theorem inter_distinct {R S U : Tab k v} (h : R.inter S = .ok U) (wR : R.WF) (wS
     dsimp only at h
     rw [if_neg (by have := Tab.select_lt (kp := fun m mn mx => colMap .lt m mn mx) (R := R) (S := S) (T := U) h0
                    rw [(Tab.tagged_ok hCt).2.1]; omega)] at h
-    simp only [pure_bind] at h
     obtain ⟨es', hes', h⟩ := GenK.bind_ok h
     obtain rfl : es' = es := Except.ok.inj (hes'.symm.trans hes)
     obtain ⟨⟨vs, p⟩, hvp, -⟩ := GenK.bind_ok h

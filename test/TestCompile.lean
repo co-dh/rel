@@ -208,7 +208,7 @@ run_cmd do
 -- `reread ... (check := false)` skips the certificates (`theoremChecks`); its definitions and the `Once`s it builds
 -- are those of the full read. One program here: the full read of every program costs what the skip saves.
 run_cmd do
-  let n := ``Rel.Programs.cylinder
+  let n := ``Rel.Programs.listFix
   let .ok (ds, _, _, _, _, fs, _) ← liftTermElabM (Expand.reread n (check := false))
     | throwError "TestCompile: re-reading {n} without certificates"
   let .ok (ds', _, _, _, _, fs', _) ← liftTermElabM (Expand.reread n)

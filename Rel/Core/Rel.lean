@@ -12,8 +12,9 @@ namespace Rel.Core
 
 universe u v w x
 
-/-- A relation from `α` to `β`. -/
-def Rel (α : Type u) (β : Type v) : Type (max u v) := α → β → Prop
+/-- A relation from `α` to `β`. Reducible: a `fun a b => …` must stand where a `Rel` is expected at the implicit
+    transparency at which `rw`/`simp` check instances, as it did before Lean 4.33. -/
+abbrev Rel (α : Type u) (β : Type v) : Type (max u v) := α → β → Prop
 
 namespace Rel
 

@@ -35,7 +35,7 @@ theorem Prim.den_tails {B : Obj} :
   have hf : rowDens.find? (·.1.sym == (rowOf "tails").sym) = some ⟨RowCode.tails, fun _ _ xs yss =>
       yss = (List.range (xs.length + 1)).map fun k => xs.drop k⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; rfl
 
 /-- The step on a non-empty `acc`, wherever `hd` reads the head of a non-empty list. -/
 theorem Tm.tailsStep_den (ρ : Val) {B : Obj} (hd : Tm (.arr (.arr B)) (.arr B))
@@ -103,10 +103,10 @@ theorem Tm.tailsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
       exact ⟨_, rfl, _, ⟨_, ⟨i, rfl, rfl⟩, _, rfl, rfl⟩, _, ⟨i, rfl, rfl⟩, _, rfl, rfl⟩
   · intro a as w
     simp only [Gen.atom_zero, Tm.den, Tm.argDen, cast_eq]
-    have hu : Rep.rep (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64 rfl, true)
-        (zeroCol .i64 rfl, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64 rfl)).den ρ := by
+    have hu : Rep.rep (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64, true)
+        (zeroCol .i64, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64)).den ρ := by
       funext x y; apply propext
-      refine (Tm.relV_den ρ (zeroCol .i64 rfl, true) (zeroCol .i64 rfl, true) x y).trans ?_
+      refine (Tm.relV_den ρ (zeroCol .i64, true) (zeroCol .i64, true) x y).trans ?_
       simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
       exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩, fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩⟩
     rw [hu]

@@ -34,6 +34,8 @@ example : enc [0, 1] = (md 0 1 1 2 1, [2] ++ List.replicate 127 0) := by decide 
 
 -- Each instance below is the fewest elements its case needs: `decide +kernel`'s memory grows with the elements read and
 -- the pack's `2 ^ lgEnc * width / 8` bytes (17 at width 4 took 13.7 GB through `kscatter`).
+-- v4.33's kernel bounds its recursion by `maxRecDepth`: a width-33 pack is a 4224-byte list, past the default 512
+set_option maxRecDepth 10000
 -- one outlier 2 ^ 32 after two zeros: width 33 from the minimum, no patch
 def outlier : List UInt64 := [0, 0, 4294967296]
 def outlierBytes : List UInt8 × List UInt8 :=

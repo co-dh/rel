@@ -237,18 +237,16 @@ theorem mu_wf {what : String} {cap : Nat} {f : Tab A B → Except String (Tab A 
   simp only [mu, bind, Except.bind] at h
   split at h; · cases h
   refine fixOn_wf Tab.WF (fun _ _ => pack_wf) (fun X t hX wX => ?_) h (zero_wf ‹_›)
-  simp only [bind, Except.bind] at hX
-  split at hX; · cases hX
-  exact union_wf hX wX (hf _ _ ‹_› wX)
+  obtain ⟨_, hfx, hX⟩ := Except.bind_eq_ok'.1 hX
+  exact union_wf hX wX (hf _ _ hfx wX)
 
 theorem nu_wf {f : Tab A B → Except String (Tab A B)} {top : Tab A B}
     (hf : ∀ X t, f X = .ok t → X.WF → t.WF) {t : Tab A B} (h : nu f top = .ok t) (hT : top.WF) : t.WF := by
   simp only [nu, bind, Except.bind] at h
   split at h; · cases h
   refine fixOn_wf Tab.WF (fun _ _ => pack_wf) (fun X t hX wX => ?_) h (canon_wf ‹_› hT)
-  simp only [bind, Except.bind] at hX
-  split at hX; · cases hX
-  exact inter_wf hX wX (hf _ _ ‹_› wX)
+  obtain ⟨_, hfx, hX⟩ := Except.bind_eq_ok'.1 hX
+  exact inter_wf hX wX (hf _ _ hfx wX)
 
 /-! ### `Λ`: `nil`, `lamOf`, `lam`, `E` -/
 

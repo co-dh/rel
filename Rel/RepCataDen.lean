@@ -219,7 +219,7 @@ theorem hylo_den_foldRel {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) 
     foldRel (F := F) (fun y b => h.den ρ y b) := by
   show Core.Rel.mu (fun Y => _) = _
   simp only [Tm.cataBody_den hj ρ]
-  rw [foldRel_iff]
+  erw [foldRel_iff]
 
 /-- A table with no rows represents `⊥`: the empty start table of the cata run (`emptyI`) holds no pair. -/
 theorem rep_empty {k v : Obj} (T : Tab k v) (h : T.n = 0) : Rep.rep T = fun _ _ => False := by

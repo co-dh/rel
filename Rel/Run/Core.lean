@@ -806,8 +806,9 @@ class Lang.PF.Ob (O : Type) where
 instance : Lang.PF.Ob Obj := ⟨.one, .prod, .sum⟩
 
 /-- `F(σ)`: the position `X i` replaced by `σ i`, every other node its same-named object constructor. A `PF` under
-    `Obj.fix` has every position the recursion place, read at one object (`fun _ => A`). -/
-def Lang.PF.app {O : Type} [o : Lang.PF.Ob O] : {b : Bool} → Lang.PF O b → (Nat → O) → O
+    `Obj.fix` has every position the recursion place, read at one object (`fun _ => A`). Reducible as `Obj.El` is:
+    v4.36 checks a simp lemma's argument types reducibly, so `α`'s `(F.app σ).El` must meet `(.sum A B).El`. -/
+@[reducible] def Lang.PF.app {O : Type} [o : Lang.PF.Ob O] : {b : Bool} → Lang.PF O b → (Nat → O) → O
   | _, .one, _ => o.one
   | _, .const C, _ => C
   | _, .X i, σ => σ i
@@ -1284,9 +1285,9 @@ private def ta : Tab .long (.arr .long) := ⟨3, l3, ⟨4, Arr.ofBytes .i64 (pac
   Arr.ofBytes .i64 (packLongs [2, 9, 0]) (by longs_lit), Arr.ofBytes .i64 (packLongs [10, 20, 30, 40]) (by longs_lit)⟩⟩
 private def tsum : Tab .long (.sum .long .long) :=
   ⟨3, l3, ⟨bs, Opt.mk (n := 3) (Arr.ofBytes .i64 (packLongs [0, 6, 0]) (by longs_lit)).enc (Arr.wf _)
-    (Enc.noMin_longs _ (by simp) (by decide)),
+    (Enc.noMin_longs _ (by simp) (by simp [← UInt64.toBitVec_inj])),
   Opt.mk (n := 3) (Arr.ofBytes .i64 (packLongs [9, 0, 9]) (by longs_lit)).enc (Arr.wf _)
-    (Enc.noMin_longs _ (by simp) (by decide))⟩⟩
+    (Enc.noMin_longs _ (by simp) (by simp [← UInt64.toBitVec_inj]))⟩⟩
 #guard (ta.toList : List (Int64 × List Int64)) == [(7, [10, 20]), (-1, [30, 40]), (42, [])]
 #guard (tsum.toList : List (Int64 × Sum Int64 Int64)) == [(7, .inr 9), (-1, .inl 6), (42, .inr 9)]
 -- on a multi-block `foR` side (`Arr.ofFn` encodes), with an `arr` of it
