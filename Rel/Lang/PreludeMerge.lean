@@ -175,13 +175,13 @@ theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.ar
   -- the clocked loop from `((x, y), [])` over `x ++ y`, then `π₂`, is `merge x y` for any step that is `mstep`
   have outer : ∀ (T : _root_.Rel (Obj.El (.prod 𝕊 B)) (Obj.El 𝕊)) (le : B.El → B.El → Bool),
       (∀ s e w, T (s, e) w ↔ (s.1.1 ≠ [] ∨ s.1.2 ≠ []) ∧ w = mstep le s) →
-      ((((((𝟙 _).rpair nilDen).rpair fun (q : (Obj.prod (.arr B) (.arr B)).El) (zs : (Obj.arr B).El) => zs = q.1 ++ q.2) ≫ loopDen T) ≫ graph Prod.snd) p ys ↔
+      (((Core.Rel.rpair (Core.Rel.rpair (𝟙 _) nilDen) (fun (q : (Obj.prod (.arr B) (.arr B)).El) (zs : (Obj.arr B).El) => zs = q.1 ++ q.2) ≫ loopDen T) ≫ graph Prod.snd) p ys ↔
         ys = List.merge p.1 p.2 le) := by
     intro T le hT
     obtain ⟨x, y⟩ := p
     have hl := loopDen_merge le T hT x y
     generalize loopDen T = L at hl ⊢
-    simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, hnil, Prod.exists, Prod.mk.injEq]
+    simp only [Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, hnil, Prod.exists, Prod.mk.injEq]
     constructor
     · rintro ⟨a, b, c, ⟨a1, b2, b3, b4, ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, h⟩, rfl⟩
       exact (Prod.mk.inj ((hl _).1 h)).2
@@ -192,8 +192,9 @@ theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.ar
   have hd : ∀ ρ' (xs : (Obj.arr B).El) b, (Tm.headAt (B := B)).den ρ' xs b ↔ xs.head? = some b := fun ρ' xs b => by
     rw [Tm.headAt_den]; cases xs <;> simp [eq_comm]
   obtain ⟨⟨xs, zs⟩, acc⟩ := s
-  simp only [Core.Rel.comp, Core.Rel.union, Core.Rel.diff, Core.Rel.inter, Core.Rel.id, Core.Rel.graph,
-    Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Prim.den_snoc, hd, Tm.cutLit_dropOne, Tm.dom_den, Tm.den,
+  simp only [Core.Rel.comp, Relation.Comp, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, Core.Rel.diff_apply, Core.Rel.inter,
+    Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.graph, Core.Rel.rpair,
+    Core.Rel.recip, Function.flip_def, Prim.den_snoc, hd, Tm.cutLit_dropOne, Tm.dom_den, Tm.den,
     Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self]
   rcases xs with _ | ⟨a, xs⟩ <;> rcases zs with _ | ⟨b, zs⟩ <;>
     simp only [mstep, exists_eq_left, exists_eq_left', exists_and_left,
