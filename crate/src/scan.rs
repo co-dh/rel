@@ -897,7 +897,7 @@ fn try_share_shift<'a>(
         let shift = |b| r.block_span(i, b, post).and_then(|s| r.shift_of(s));
         let (c, _) = shift(0)?;
         let src_e = es.get(i)?.1;
-        if src_e.tag() != tag::FOR || c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
+        if src_e.tag() != tag::FOR || c.meta.step != 1 || c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
             return None;
         }
         // one derivation on the column's hull where it holds (a step that holds on a range holds on every sub-range), and

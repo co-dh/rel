@@ -1199,7 +1199,7 @@ theorem sum_opt_fold (f : Nat → Option UInt64) (g : Nat → UInt64) (c : UInt6
     | none => exact ih r a
     | some v =>
       have e : c * r + a + v = c * (r + 1) + (a + g i) := by rw [hv i List.mem_cons_self v hf]; grind
-      simp only [hf]
+      simp only
       rw [e]; exact ih (r + 1) (a + g i)
 
 /-- A sum of values `step` divides is `step` times the sum of the quotients, wrapping at 64 bits. -/

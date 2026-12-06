@@ -14,11 +14,13 @@ use crate::pod::Elt;
 pub struct EncMeta<'a> {
     pub b: usize,
     pub base: &'a mut i64, pub maxv: &'a mut i64, pub width: &'a mut u8, pub bsum: &'a mut i64,
+    /// the column's step (Lean `stepAt`): a residual is `(key - base) / step`
+    pub step: u64,
 }
 /// Block `b`'s output region in a column being written: its residuals, from the layout's offsets.
 pub struct EncPack<'a> {
     pub nb: usize,
-    pub base: i64, pub width: u8,
+    pub base: i64, pub width: u8, pub step: u64,
     /// `blk * width / 8` bytes at `off[b]`
     pub res: &'a mut [u8],
 }
@@ -61,8 +63,11 @@ pub fn encode_meta_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize) {
     let z = nul::<T>();
     let (mn, mx, s, k) = x.iter().fold((x[0].i(), x[0].i(), 0i64, 0i64), |(a, b, s, k), v| { let v = v.i(); (a.min(v), b.max(v), s.wrapping_add(v), k + (v == z) as i64) });
     *m.base = mn; *m.maxv = mx; *m.bsum = s.wrapping_sub(z.wrapping_mul(k));
-    *m.width = crate::bits::width_for((mx as u64).wrapping_sub(mn as u64));
+    let span = (mx as u64).wrapping_sub(mn as u64);
+    *m.width = crate::bits::width_for(if m.step == 1 { span } else { span / m.step });
 }
+/// The key whose residual at step 1 is `k`'s at `step`: `pack_block` then packs `(k - base) / step`.
+fn stepped(k: i64, base: i64, step: u64) -> i64 { base.wrapping_add(((k.wrapping_sub(base) as u64) / step) as i64) }
 // ---- A8: coc.rs ----
 /// coc.rs `decode`: the whole column into `out` (`n` long).
 pub fn decode<T: Elt>(c: &Coc, out: &mut [T]) {
@@ -82,7 +87,14 @@ pub fn for_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize) {
 }
 /// coc.rs `coc_enc_for_pack`: the residuals of the block `for_meta` planned.
 pub fn for_pack(p: &mut EncPack, x: &[u8], width: usize) {
-    fn go<T: Elt>(p: &mut EncPack, x: &[u8]) { pack_block(p.res, elts::<T>(x, "coc_enc_for_pack"), p.nb, p.base, p.width) }
+    fn go<T: Elt>(p: &mut EncPack, x: &[u8]) {
+        let x = elts::<T>(x, "coc_enc_for_pack");
+        if p.step == 1 { return pack_block(p.res, x, p.nb, p.base, p.width) }
+        let mut st = crate::pod::Scr::<i64>::new();
+        let y = st.uninit(p.nb);
+        for (o, v) in y.iter_mut().zip(&x[..p.nb]) { *o = stepped(v.i(), p.base, p.step) }
+        pack_block(p.res, y, p.nb, p.base, p.width)
+    }
     crate::by_width!(int width, go(p, x))
 }
 /// coc.rs `coc_sumnul`: the null the writer's block sums skip, which its trailer records: the element type's own.
@@ -106,7 +118,7 @@ pub fn nul_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, nul: &[u8], 
             s = s.wrapping_add(k);
         }
         let f = if any { mn - 1 } else { 0 };
-        let d = crate::bits::width_for((mx as u64).wrapping_sub(f as u64));
+        let d = crate::bits::width_for((mx as u64).wrapping_sub(f as u64) / m.step);
         (*m.base, *m.maxv, *m.bsum, *m.width) = (f, mx, s, d | crate::coc::NUL_FLAG);
         min
     }
@@ -124,6 +136,8 @@ pub fn nul_pack(p: &mut EncPack, x: &[u8], width: usize, nul: &[u8], lo: usize) 
             let k = v.i();
             *o = if !is_nul(nul, lo + i) && k != i64::MIN { k } else { base };
         }
+        // a null's `base` stays `base`: residual 0
+        if p.step != 1 { for o in y.iter_mut() { *o = stepped(*o, base, p.step) } }
         if d != 0 { pack_block(p.res, y, nb, base, d) }
     }
     crate::by_width!(int width, go(p, x, nul, lo))
@@ -275,7 +289,8 @@ pub fn bits_blk<'b>(m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'
 /// coc.rs `move_meta` then `move_pack`: block `m.b` of the producer `mv`, its metadata into `m`, then its residuals
 /// into `pack(whole)` (asked once, after `m` is written; `whole` for a taken block's full `blk * width / 8` residual region),
 /// so whatever the producer computes for the block it computes once. A moved block's metadata and residuals are its
-/// column's, which the writer's own step would choose for the same elements. Else the
+/// column's, which the writer's own step would choose for the same elements: a source block of another step is not moved,
+/// and a bitmap (residuals at step 1) is taken only at step 1. Else the
 /// writer's own steps, reading `x`, rows `lo ..` null where `nul` says (Lean `Coc.planBlock`): a block holding a null is
 /// `nul_meta`'s, any other `for_meta`'s.
 ///
@@ -294,14 +309,14 @@ pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: im
             konst_meta(m, v, nb, width);
             return (check && *m.base == i64::MIN).then_some(lo);
         }
-        if let Some((c, pb, delta)) = mv.shift(m.b) {
+        if let Some((c, pb, delta)) = mv.shift(m.b).filter(|s| s.0.meta.step == m.step) {
             #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
             move_meta(m, &c, pb, nb, delta);
             if check && *m.base == i64::MIN && let Some(i) = min_row(x()) { return Some(i) }
             if let Some(mut k) = pack(true) { move_pack(&mut k, &c, pb) }
             return None;
         }
-        if nb <= (1usize << crate::DEFAULT_LG) {
+        if m.step == 1 && nb <= (1usize << crate::DEFAULT_LG) {
             let mut w64 = [0u64; (1usize << crate::DEFAULT_LG) / 64];
             if mv.bits(m.b, lo, nb, &mut w64) {
                 #[cfg(test)] BITS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
@@ -340,7 +355,7 @@ mod a17_tests {
     /// `encode_meta_blk`'s answer on `v` as elements of `width` bytes: (base, maxv, bsum, residual width)
     fn meta(v: &[i64], width: usize) -> (i64, i64, i64, u8) {
         let (mut base, mut maxv, mut width_, mut bsum) = (0, 0, 0, 0);
-        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width_, bsum: &mut bsum };
+        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width_, bsum: &mut bsum, step: 1 };
         match width {
             2 => encode_meta_blk(&mut m, &v.iter().map(|&x| x as i16).collect::<Vec<_>>(), v.len()),
             4 => encode_meta_blk(&mut m, &v.iter().map(|&x| x as i32).collect::<Vec<_>>(), v.len()),
@@ -361,7 +376,7 @@ mod a17_tests {
         let meta = crate::coc::Meta { lg: crate::DEFAULT_LG, base: &base, maxv: &z, off: &off, bsum: &z, width: &width, step: 1, n: 3, nblk: 1, mblk: 1 };
         let c = Coc { meta, pack: &[1, 2, 3] };
         let mut res = [0xa5u8; crate::BLK];
-        let mut p = EncPack { nb: 3, base: 5, width: 8, res: &mut res };
+        let mut p = EncPack { nb: 3, base: 5, width: 8, step: 1, res: &mut res };
         move_pack(&mut p, &c, 0);
         assert_eq!(&res[..4], [1, 2, 3, 0]);
         assert!(res[3..].iter().all(|&x| x == 0));
@@ -389,14 +404,14 @@ mod a7_tests {
         // 24 zeros under 100000 .. 100255: base 0, width 17
         let x: [i64; 1000] = core::array::from_fn(|i| if i < 24 { 0 } else { 100000 + (i & 255) as i64 });
         let (mut base, mut maxv, mut width, mut bsum) = (7, 0, 0, 0);
-        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum };
+        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1 };
         encode_meta_blk(&mut m, &x, 1000);
         assert_eq!((base, width), (0, 17));
     }
     #[test] fn encode_meta_blk_nulls() {
         let x: [i16; 4] = [i16::MIN, 3, 9, -2];
         let (mut base, mut maxv, mut width, mut bsum) = (0, 0, 0, 0);
-        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum };
+        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1 };
         encode_meta_blk(&mut m, &x, 4);
         // the null is the minimum, so the sum skips it
         assert_eq!((base, maxv, width, bsum), (i16::MIN as i64, 9, 16, 10));
@@ -405,7 +420,7 @@ mod a7_tests {
         // row 2 null, base -1: keys {0} give width 1 (residuals 1 1 0 1), keys {0, 1} width 2 (residuals 1 2 0 1)
         for (x, d, want) in [([0i64, 0, 0, 0], 1u8, 0b1011u8), ([0, 1, 0, 0], 2, 0b01_00_10_01)] {
             let mut res = [0u8; 8];
-            let mut p = EncPack { nb: 4, base: -1, width: d, res: &mut res };
+            let mut p = EncPack { nb: 4, base: -1, width: d, step: 1, res: &mut res };
             nul_pack(&mut p, crate::pod::bytes(&x), 8, &[0b0100], 0);
             assert_eq!(res[0], want, "d {d}");
         }
@@ -421,14 +436,14 @@ mod tests {
         let n = x.len();
         let (mut base, mut maxv, mut bsum, mut width) = (vec![0i64; 2], vec![0i64; 2], vec![0i64; 2], vec![0u8; 2]);
         for b in 0..n.div_ceil(BLK) {
-            let mut m = EncMeta { b, base: &mut base[b], maxv: &mut maxv[b], width: &mut width[b], bsum: &mut bsum[b] };
+            let mut m = EncMeta { b, base: &mut base[b], maxv: &mut maxv[b], width: &mut width[b], bsum: &mut bsum[b], step: 1 };
             encode_meta_blk(&mut m, &x[b * BLK..], BLK.min(n - b * BLK));
         }
         let (mut off, mut pack, mut at) = (vec![0u64; 2], vec![0u8; 2 * BLK * 8], 0usize);
         for b in 0..n.div_ceil(BLK) {
             off[b] = at as u64;
             let nb = BLK.min(n - b * BLK);
-            let mut p = EncPack { nb, base: base[b], width: width[b], res: &mut pack[at..at + (nb * width[b] as usize).div_ceil(8)] };
+            let mut p = EncPack { nb, base: base[b], width: width[b], step: 1, res: &mut pack[at..at + (nb * width[b] as usize).div_ceil(8)] };
             for_pack(&mut p, crate::pod::bytes(&x[b * BLK..][..nb]), size_of::<T>());
             at += BLK * width[b] as usize / 8;
         }
@@ -454,7 +469,7 @@ mod tests {
     fn bench(x: &[i64], reps: usize) -> u64 {
         let (mut base, mut maxv, mut width, mut bsum, mut t) = (0, 0, 0, 0, 0u64);
         for _ in 0..reps {
-            let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum };
+            let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1 };
             encode_meta_blk(&mut m, core::hint::black_box(x), x.len());
             t += width as u64;
         }

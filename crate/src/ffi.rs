@@ -83,9 +83,11 @@ impl CEnc {
     /// Block `b`'s meta-pass view: its slots of `c`'s four arrays, which `coc_enc_open` set up.
     /// Safety: `self` is an open encoder, `b < c.mblk`, no other view of `b` alive.
     pub unsafe fn meta_blk<'a>(&mut self, b: usize) -> EncMeta<'a> {
-        let c = &self.c;
-        unsafe { EncMeta { b, base: &mut *c.base.add(b), maxv: &mut *c.maxv.add(b), width: &mut *c.width.add(b), bsum: &mut *c.bsum.add(b) } }
+        let (c, step) = (&self.c, unsafe { self.step() });
+        unsafe { EncMeta { b, base: &mut *c.base.add(b), maxv: &mut *c.maxv.add(b), width: &mut *c.width.add(b), bsum: &mut *c.bsum.add(b), step } }
     }
+    /// The step the metadata records, after its `mblk` width bytes (unaligned). Safety: `self` is an open encoder.
+    unsafe fn step(&self) -> u64 { u64::from_le(unsafe { self.c.width.add(self.c.mblk).cast::<u64>().read_unaligned() }) }
     /// Block `b`'s pack view after its meta step, its residuals at `res`: the `nb` elements' `ceil(nb * width / 8)` residual
     /// bytes, or with `whole` the full `blk * width / 8` (`move_pack` copies a whole block). Safety: as `meta_blk`, `res`
     /// large enough.
@@ -93,7 +95,7 @@ impl CEnc {
         let c = &self.c;
         unsafe {
             let (base, w) = (*c.base.add(b), *c.width.add(b));
-            EncPack { nb, base, width: w, res: sl_mut(res, (if whole { 1usize << c.lg() } else { nb } * w as usize).div_ceil(8)) }
+            EncPack { nb, base, width: w, step: self.step(), res: sl_mut(res, (if whole { 1usize << c.lg() } else { nb } * w as usize).div_ceil(8)) }
         }
     }
     /// Block `b` packed in the meta pass, into `st`: its full residual room (`Meta::offsets`' share, zeroed, as
@@ -180,7 +182,7 @@ pub unsafe fn qrs_coc_enc_open(s: *mut CEnc, n: usize, width: usize) -> Result<(
         let meta = lean::alloc_sarray(1, msz, msz);
         // the trailer's block size, which every reader of this metadata (the encoder's own view first) takes its grid from
         lean::sarray_cptr(meta).add(32 * nblk + 16).cast::<u64>().write(DEFAULT_LG as u64);
-        // unaligned, being after the widths; every column this writer makes has step 1
+        // unaligned, being after the widths; step 1 unless `Sink::step` sets another
         lean::sarray_cptr(meta).add(33 * nblk + 24).cast::<u64>().write_unaligned(1u64.to_le());
         (*s).meta = meta.cast();
         (*s).c = meta_view(lean::sarray_cptr(meta), msz, n);
@@ -307,7 +309,8 @@ impl Sink {
     fn direct<P: Producer + ?Sized>(&mut self, p: &P, checked: bool) -> Result<bool, String> {
         let nblk = self.g.nblk();
         let known = |b| p.ends(b).filter(|k| !(checked && k.0 == i64::MIN));
-        let width_of = |(mn, mx): (i64, i64)| crate::bits::width_for((mx as u64).wrapping_sub(mn as u64));
+        let step = unsafe { self.e.step() };
+        let width_of = move |(mn, mx): (i64, i64)| crate::bits::width_for((mx as u64).wrapping_sub(mn as u64) / step);
         // decided before the allocation and the pass over every block, on blocks spread over the column, its first and last
         // among them: most producers know no block, and a block of constants or a few bits leaves almost nothing to copy
         let mut probe = [(0usize, (0i64, 0i64)); PROBES];
@@ -378,7 +381,7 @@ impl Sink {
     /// at a time: `f(lo, hi, o)` sets in the zeroed `o` the bits of elements `lo .. hi` that hold. A mixed block's
     /// residuals are its bitmap at width 1; an all-0 or all-1 block is width 0 at base 0 or 1 and stores no residual.
     pub fn bools(mut self, cost: u32, f: &(dyn Fn(usize, usize, &mut [u8]) + Sync)) -> Result<lean::O, String> {
-        assert!(self.e.width == 1, "qlean Sink::bools: a sink of {}-byte elements is not a u1 Frame of Reference", self.e.width);
+        assert!(self.e.width == 1 && unsafe { self.e.step() } == 1, "qlean Sink::bools: a sink of {}-byte elements at step {} is not a u1 Frame of Reference", self.e.width, unsafe { self.e.step() });
         let blk = self.g.blk();
         self.staged(cost, usize::MAX, &|s, b, lo, nb, _, st| {
             let Ok(mut res) = crate::pod::vec_of("Sink", "a boolean block's bitmap", blk / 8, 0u8).map_err(|e| *st = Staged { err: Some(e), ..Staged::default() }) else { return };
@@ -398,6 +401,12 @@ impl Sink {
         let [m, b] = [&mut self.e.meta, &mut self.e.pack].map(|p| core::mem::replace(p, null_mut()));
         let o = |p: *mut c_void| unsafe { lean::O::from_raw(p.cast()) };
         lean::ctor(if self.enc { crate::blocks::tag::FOR as u8 } else { 0 }, [o(m), o(b)], &[])
+    }
+    /// The column's step `k`, in `1 .. 2^63` (`coc::Meta::step`): its residuals are `(key - base) / k`.
+    pub fn step(self, k: u64) -> Result<Sink, String> {
+        if k == 0 || k >= 1 << 63 { return Err(format!("Sink: step {k} is outside 1 .. 2^63")) }
+        unsafe { self.e.c.width.add(self.e.c.mblk).cast::<u64>().write_unaligned(k.to_le()) }
+        Ok(self)
     }
     /// The sink answering the `Enc` object rather than its `(meta, pack)` parts.
     pub fn enc(mut self) -> Sink { self.enc = true; self }

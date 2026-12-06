@@ -28,11 +28,11 @@ pub fn view<'a>(who: &str, meta: B<'a>, pack: B<'a>, n: usize) -> Coc<'a> {
 
 export! {
     /// `(meta, pack)` of the dense column `x` of elements `width` bytes wide (`elt_width`), its null rows the set bits of
-    /// `nul` (empty: none)
+    /// `nul` (empty: none), at the column step `step`; a step outside `1 .. 2^63` stops the run
     // `nul` is `O`: Lean drops `@&` from a parameter with a default, so it hands over its reference
-    fn qlean_coc_encode(width: usize, x: B, nul: O) -> O {
+    fn qlean_coc_encode(width: usize, x: B, nul: O, step: u64) -> O {
         // this Lean type has no error to answer, so an allocation that fails stops the run, naming the bytes
-        encode(x, elt_width("qlean_coc_encode", width), false, nul.borrow().bytes()).unwrap_or_else(|e| die(format_args!("qlean_coc_encode: {e}\n")))
+        encode(x, elt_width("qlean_coc_encode", width), false, nul.borrow().bytes(), step).unwrap_or_else(|e| die(format_args!("qlean_coc_encode: {e}\n")))
     }
     /// The `Enc` `e` restored: `n` elements of `width` bytes, little-endian; a `pos` column's element `i` is `i`
     fn qlean_coc_decode(width: usize, e: B, n: usize) -> O {
@@ -71,9 +71,9 @@ pub fn pos<T: pod::Elt>(n: usize) -> O {
 
 
 /// The dense column `x` of `w`-byte elements through a `Sink`: the answer, or with `shrinks` `some` of it, `none`
-/// where the encoded form is not shorter than `x` (the `*_below` exports).
-pub fn encode(x: B, w: usize, shrinks: bool, nul: &[u8]) -> Result<O, String> {
-    let (s, p) = (Sink::new(x.bytes().len() / w, w)?, Blocks::dense(x.bytes(), w));
+/// where the encoded form is not shorter than `x` (the `*_below` exports). `step` is `Sink::step`'s.
+pub fn encode(x: B, w: usize, shrinks: bool, nul: &[u8], step: u64) -> Result<O, String> {
+    let (s, p) = (Sink::new(x.bytes().len() / w, w)?.step(step)?, Blocks::dense(x.bytes(), w));
     if !shrinks { return s.answer_nul(&p, nul) }
     Ok(s.write_nul(&p, true, nul)?.map_or_else(|| boxed(0), |a| ctor(1, [a], &[])))
 }
