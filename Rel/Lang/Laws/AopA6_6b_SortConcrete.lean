@@ -76,7 +76,7 @@ theorem Tm.sortRec_den {B : Obj} {S : Tm (.arr B) (.prod (.arr B) B)} {e : Tm .o
   induction xs using snocInd generalizing w with
   | nil =>
     simp only [↓pairComp_den, Tm.nil, Prim.den_nilRow, Tm.den, Prim.den_snoc, nilDen, Core.Rel.union, Core.Rel.comp,
-      Core.Rel.rprodMap, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, exists_eq_left, exists_eq_left']
+      Core.Rel.rprodMap, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, Relation.Comp, Pi.sup_apply, sup_Prop_eq, exists_eq_left, exists_eq_left']
     rw [foldDen_empty]
     constructor
     · rintro ⟨a, ha⟩
@@ -87,7 +87,7 @@ theorem Tm.sortRec_den {B : Obj} {S : Tm (.arr B) (.prod (.arr B) B)} {e : Tm .o
       · exact absurd h (by simp)
   | snoc L x ih =>
     simp only [↓pairComp_den, Tm.nil, Prim.den_nilRow, Tm.den, Prim.den_snoc, nilDen, Core.Rel.union, Core.Rel.comp,
-      Core.Rel.rprodMap, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, exists_eq_left, exists_eq_left']
+      Core.Rel.rprodMap, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id, Relation.Comp, Pi.sup_apply, sup_Prop_eq, exists_eq_left, exists_eq_left']
     rw [foldDen_snoc]
     constructor
     · rintro ⟨u, hu, hS⟩
@@ -176,8 +176,8 @@ theorem Tm.orderedDef_iff {B : Obj} (ρ : Val) (S : Tm B B) (Q : _root_.Rel B.El
         omega
       exact ⟨(h, t), ⟨h :: t, ⟨_, rfl, List.mem_map.2 ⟨k, List.mem_range.2 hl, hk⟩⟩, ⟨by simp, rfl⟩, h, rfl⟩,
         (hm h t z).2 ⟨hx, hq⟩⟩
-  simp only [Tm.orderedDef, dd, di, Tm.dom_den, Core.Rel.diff, Core.Rel.inter, Core.Rel.comp_apply,
-    Core.Rel.recip_apply, Core.Rel.id, hBad]
+  simp only [Tm.orderedDef, dd, di, Tm.dom_den, Core.Rel.diff_apply, Pi.inf_apply, inf_Prop_eq, Relation.Comp,
+    Core.Rel.recip, Function.flip_def, Core.Rel.id, hBad]
   rw [pairwise_iff_drop]
   constructor
   · rintro ⟨rfl, H⟩
@@ -231,8 +231,8 @@ theorem Tm.orderedCata_den {A : Obj} (ρ : Val) :
   intro u x w
   show Core.Rel.comp (Tm.den ρ (Tm.dom _)) (Tm.den ρ (Tm.prim _)) _ _ ↔ _
   rw [Tm.dom_den]
-  simp only [Tm.den, Core.Rel.inter, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.rpair,
-    Core.Rel.id, Prim.den_snoc] at h1 ⊢
+  simp only [Tm.den, Core.Rel.inter, Core.Rel.comp_apply, Core.Rel.graph, Core.Rel.rpair,
+    Core.Rel.id, Prim.den_snoc, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.recip, Function.flip_def] at h1 ⊢
   simp only [h1]
   constructor
   · rintro ⟨_, ⟨rfl, _, ⟨⟨a, b⟩, ⟨hx, hu⟩, rfl, hq⟩, -⟩, rfl⟩
