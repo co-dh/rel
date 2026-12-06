@@ -1284,9 +1284,9 @@ private def ta : Tab .long (.arr .long) := ⟨3, l3, ⟨4, Arr.ofBytes .i64 (pac
   Arr.ofBytes .i64 (packLongs [2, 9, 0]) (by longs_lit), Arr.ofBytes .i64 (packLongs [10, 20, 30, 40]) (by longs_lit)⟩⟩
 private def tsum : Tab .long (.sum .long .long) :=
   ⟨3, l3, ⟨bs, Opt.mk (n := 3) (Arr.ofBytes .i64 (packLongs [0, 6, 0]) (by longs_lit)).enc (Arr.wf _)
-    (Enc.noMin_longs _ (by simp) (by decide)),
+    (Enc.noMin_longs _ (by simp) (by simp [← UInt64.toBitVec_inj])),
   Opt.mk (n := 3) (Arr.ofBytes .i64 (packLongs [9, 0, 9]) (by longs_lit)).enc (Arr.wf _)
-    (Enc.noMin_longs _ (by simp) (by decide))⟩⟩
+    (Enc.noMin_longs _ (by simp) (by simp [← UInt64.toBitVec_inj]))⟩⟩
 #guard (ta.toList : List (Int64 × List Int64)) == [(7, [10, 20]), (-1, [30, 40]), (42, [])]
 #guard (tsum.toList : List (Int64 × Sum Int64 Int64)) == [(7, .inr 9), (-1, .inl 6), (42, .inr 9)]
 -- on a multi-block `foR` side (`Arr.ofFn` encodes), with an `arr` of it

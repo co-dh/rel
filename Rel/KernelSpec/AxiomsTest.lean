@@ -56,9 +56,9 @@ modules they check. -/
 #guard_msgs in #print axioms Rel.Verify.elemsW_decode
 /-- info: 'Rel.Verify.elemsW_bytesOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.elemsW_bytesOf
-/-- info: 'Rel.Verify.byteOf_bit' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Rel.Verify.byteOf_bit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.byteOf_bit
-/-- info: 'Rel.Verify.bitAt_packOf' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Rel.Verify.bitAt_packOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Rel.Verify.bitAt_packOf
 
 /-- info: 'Rel.Verify.merge_congr' depends on axioms: [propext, Quot.sound] -/
