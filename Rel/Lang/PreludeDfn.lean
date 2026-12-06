@@ -285,10 +285,12 @@ theorem Tm.ascDef_row (ρ : Val) {B : Obj} (Pa G : Tm B B) (u₀ u : Tm .long .l
 /-- The seed of the `length` and `sum` bodies, the table `{((), 0)}` (its column the literal `0`, `Gen.atom_zero`):
     its one value is `0`. -/
 theorem Gen.relVZero_rep (ρ : Val) (a : Obj.one.El) (b : Int64) : Rep.rep (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1)
-    (Gen.oneV false (USize.ofNat 1)) (zeroCol .i64, true)).fst a b ↔ b = 0 :=
-  (Tm.relV_den (A := .one) (B := .atom .i64) (n := USize.ofNat 1) ρ (Gen.oneV false (USize.ofNat 1))
-      ((zeroCol .i64 : Arr .i64 (USize.ofNat 1)), true) a b).trans ⟨fun ⟨i, _, h⟩ => by rw [← h, zeroCol_row]; rfl,
-    fun h => ⟨⟨0, by simp [USize.toNat_ofNat]⟩, Subsingleton.elim _ _, by rw [h, zeroCol_row]; rfl⟩⟩
+    (Gen.oneV false (USize.ofNat 1)) (zeroCol .i64, true)).fst a b ↔ b = 0 := by
+  -- `zeroCol_row` by term, not `rw`: `rw` checks `zeroCol`'s proof at `.implicit`, where `decide`'s is ill-typed
+  show (∃ i, _ ∧ _) ↔ _
+  exact ⟨fun ⟨i, _, h⟩ => h.symm.trans (zeroCol_row (t := .i64) (by decide) i),
+    fun h => ⟨⟨0, by simp [Gen.relV, USize.toNat_ofNat]⟩, Subsingleton.elim _ _,
+      (zeroCol_row (t := .i64) (by decide) _).trans h.symm⟩⟩
 
 /-- `pull(f, Q) ≜ dom(f Q)` is `f*(Q)` for a coreflexive `Q`: `f Q Q° f° = f Q f°` as `Q Q° = Q`. -/
 theorem Tm.pullDef_den (ρ : Val) {A B : Obj} (f : Tm A B) (Q : Tm B B) (hQ : ∀ x y, Q.den ρ x y → x = y) :
