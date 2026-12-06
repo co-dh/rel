@@ -1,4 +1,7 @@
 # LEAN-FLOAT handoff (v4.33 bump, Prelude modules)
+v4.36 retarget: toolchain is v4.36.0 (symlinked into /data/tmp/elan). Fixed on v4.36: KernelSpec.Closure (name
+foldlM_row's `F`), Run.Core (`simp [← UInt64.toBitVec_inj]` for Int64 literal ≠ 2^63; `decide` hits maxRecDepth,
+`decide +kernel` OOMs), OwnTest/AxiomsTest expected texts. Error table: /data/tmp/lfloat/v436-errors.md.
 Single-file check: `ELAN_HOME=/data/tmp/elan CAP_MEM_MB=400000 /home/dh/.local/bin/cap lake env lean <file> > /data/tmp/lfloat/<n>.log 2>&1`
 (needs the imports' oleans built first: `cap lake build <Mod>`; the seeded .lake has stale headers).
 Green: GenSound, Programs/Prelude, PreludePrefix, Suffix, Setify, Inits (needed `; exact Iff.rfl` after the erw),

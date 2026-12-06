@@ -776,11 +776,11 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
               · have hr' : Lang.PF.row s i = .inl () := by rw [hr, hx]; simp [Lang.PF.optEl, k]
                 simp only [hr']
                 erw [ValsB.row, ValsB.view_ofOpt]; simp [sumRowOf, hx, Obj.optEl, Lang.PF.join, Lang.PF.toEl]
-                exact k _ _
+                rfl
               · have hr' : Lang.PF.row s i = .inr u := by rw [hr, hx]; simp [Lang.PF.optEl, k]
                 simp only [hr']
                 erw [ValsB.row, ValsB.view_ofOpt]; simp [sumRowOf, hx, Obj.optEl, Lang.PF.join, Lang.PF.toEl]
-                exact k _ _
+                rfl
             · cases h
           · cases h
         | const B =>
@@ -796,11 +796,11 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
               · have hr' : Lang.PF.row s i = .inl () := by rw [hr, hx]; simp [Lang.PF.optEl, k]
                 simp only [hr']
                 erw [ValsB.row, ValsB.view_ofOpt]; simp [sumRowOf, hx, Obj.optEl, Lang.PF.join, Lang.PF.toEl]
-                exact k _ _
+                rfl
               · have hr' : Lang.PF.row s i = .inr u := by rw [hr, hx]; simp [Lang.PF.optEl, k]
                 simp only [hr']
                 erw [ValsB.row, ValsB.view_ofOpt]; simp [sumRowOf, hx, Obj.optEl, Lang.PF.join, Lang.PF.toEl]
-                exact k _ _
+                rfl
             · cases h
           · cases h
         | sum _ _ _ => exact nomatch hf
@@ -900,7 +900,7 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
                     [ValsB.row C ⟨j.1, hj⟩] := by simp [Vals.rowsAt, ej', hj]
                 rw [hu]; simp only [hri]
                 simp only [Sum.elim_inr, hc]
-                simp [Obj.optEl, Lang.PF.join, Lang.PF.toEl, hrow]; exact k' _ _
+                simp [Obj.optEl, Lang.PF.join, Lang.PF.toEl, hrow]; rfl
               · -- the tag names the unit: row `k` of `Bt`, the appended null
                 have hri : Lang.PF.row s i = .inl (Lang.PF.row x i) := by rw [hr i, if_neg ht']
                 rw [if_neg ht'] at e2
@@ -908,7 +908,7 @@ theorem Lang.PF.rollGo_row {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true
                 have hnull := (wB j).2 hj
                 rw [Opt.filler_ne hgen] at hnull
                 rw [hnull]; simp only [hri]
-                simp [Obj.optEl, Lang.PF.join, Lang.PF.toEl]; exact k' _ _
+                simp [Obj.optEl, Lang.PF.join, Lang.PF.toEl]; rfl
             · simp [throw, throwThe, MonadExceptOf.throw] at h
         | const A =>
           simp only [Lang.PF.app] at hg1; subst hg1
