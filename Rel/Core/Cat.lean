@@ -22,6 +22,9 @@ universe u
 
 scoped infixr:80 " ∘r " => Relation.Comp
 
+-- Why not Mathlib's `CategoryTheory.RelCat`: it is a 1-category whose `Hom` wraps the relation (`.rel`), with no `≤` on
+-- homs and no `Bicategory`; adjunction, `PrelaxFunctor` and `OplaxTrans` need the 2-cells `R ≤ S`, and every law about
+-- the root `Rel α β` would need the wrapper. This file adds only that order and the bicategory; the rest is Mathlib's.
 -- §1 the locally thin bicategory of relations. Objects are a one-field structure, not `def RelObj := Type u`:
 -- with the `def` form `LE (α ⟶ β)` and `Category (Rel α β)` are not found (measured, first two runs of this probe).
 structure RelObj : Type (u + 1) where of ::
