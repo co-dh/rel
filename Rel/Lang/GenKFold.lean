@@ -55,7 +55,7 @@ theorem Tab.foldRounds_holds {K E V : Obj} {peel : Tab K (.arr E) → Except Str
       exact ⟨wout, fun _ _ => ⟨Or.inl, fun h => h.elim id fun ⟨_, v, _, hv, _⟩ => (np _ _ hv).elim⟩⟩
     rw [if_neg (by simpa using h0)] at h
     simp only [bind, Except.bind_eq_ok'] at h
-    obtain ⟨_, -, ⟨el, rest'⟩, hp, h⟩ := h
+    obtain ⟨⟨el, rest'⟩, hp, h⟩ := h
     simp only [bind, Except.bind_eq_ok'] at h
     obtain ⟨s, hs, P', hP', d, hd, c, hc, df, hdf, u, hu, o', ho', h⟩ := h
     obtain ⟨hel, hrest'⟩ := hpeel _ _ _ hp wr
@@ -205,11 +205,11 @@ theorem foldDen_fibre {I E V : Obj} (TS : Core.Rel (Obj.El (.prod (.prod I V) E)
   induction r with
   | nil =>
     intro v w
-    rw [foldDen_nil, foldDen_nil]
+    erw [foldDen_nil, foldDen_nil]
     exact ⟨fun h => by subst h; exact ⟨rfl, rfl⟩, fun ⟨h1, h2⟩ => Prod.ext h1 h2⟩
   | cons x r ih =>
     intro v w
-    rw [foldDen_cons, foldDen_cons]
+    erw [foldDen_cons, foldDen_cons]
     constructor
     · rintro ⟨_, ⟨c', v'⟩, ⟨_, rfl⟩, ⟨hs, hq⟩, hr⟩
       obtain rfl : c' = c := (hQ c').1 hq
@@ -456,7 +456,7 @@ theorem foldDen_iter {X Y : Obj} (TF : Core.Rel (Obj.El (.prod X Y)) (Obj.El X))
     exact ⟨fun h => ⟨fun _ => c, rfl, fun _ ht => absurd ht (Nat.not_lt_zero _), h⟩,
       fun ⟨_, h0, _, hw⟩ => hw.trans h0⟩
   | y :: ys, c, w => by
-    rw [foldDen_cons]
+    erw [foldDen_cons]
     constructor
     · rintro ⟨v, v', ⟨_, hv⟩, hs, h⟩
       obtain ⟨g, h0, hg, hw⟩ := (foldDen_iter TF ys v' w).1 h
@@ -560,10 +560,10 @@ theorem Tab.filter_holds {B : Obj} {n : USize} {P : Tab B B} {X : Vals (.arr B) 
       w = v ++ ws.filter fun x => decide (∃ y, P.Holds x y) := by
     intro ws
     induction ws with
-    | nil => intro v w; rw [foldDen_nil]; simp
+    | nil => intro v w; erw [foldDen_nil]; simp
     | cons x ws ih =>
       intro v w
-      rw [foldDen_cons]
+      erw [foldDen_cons]
       constructor
       · rintro ⟨_, v', ⟨_, rfl⟩, hs, hw⟩
         rw [ih] at hw; subst hw
@@ -660,10 +660,10 @@ theorem Tab.takewhile_holds {B : Obj} {n : USize} {P : Tab B B} {X : Vals (.arr 
       w = rs.reverse.foldr g v := by
     intro rs
     induction rs with
-    | nil => intro v w; rw [List.reverse_nil, foldrDen_nil]; rfl
+    | nil => intro v w; erw [List.reverse_nil, foldrDen_nil]; rfl
     | cons x ws ih =>
       intro v w
-      rw [List.reverse_cons, foldrDen_snoc, List.foldr_append, List.foldr_cons, List.foldr_nil]
+      erw [List.reverse_cons, foldrDen_snoc, List.foldr_append, List.foldr_cons, List.foldr_nil]
       constructor
       · rintro ⟨_, v', ⟨_, rfl⟩, hs, hw⟩
         rw [ih] at hw; subst hw
@@ -873,7 +873,7 @@ theorem Tab.comp_pos_rows {A B : Obj} {T : USize} {P : Arr .i64 T} {v : Vals A T
       rcases Nat.lt_or_ge (sel ⟨p, by omega⟩).1 (sel ⟨p', by omega⟩).1 with h | h
       · exact h
       · rcases Nat.eq_or_lt_of_le h with e | e
-        · have := congrArg (fun i => (a i).1) (Fin.ext e); simp only at this; omega
+        · have := congrArg (fun i => (a i).1) (Fin.ext e); omega
         · have := hmono _ _ e; omega)
     (fun p hp => by simp only [g, dif_pos hp]; exact (sel _).2)
   have hid : ∀ j : Fin C.n.toNat, (a j).1 = j.1 := fun j => by
@@ -907,12 +907,12 @@ theorem Tab.mapFold_holds {A B : Obj} {n n' : USize} {R : Tab A B} {X : Vals (.a
     intro ws
     induction ws with
     | nil =>
-      intro v w; rw [foldDen_nil]
+      intro v w; erw [foldDen_nil]
       exact ⟨fun h => ⟨[], by simp [h], rfl, fun t ht => absurd ht (by simp)⟩,
         fun ⟨zs, hw, hl, _⟩ => by rw [List.length_nil, List.length_eq_zero_iff] at hl; simp [hw, hl]⟩
     | cons x ws ih =>
       intro v w
-      rw [foldDen_cons]
+      erw [foldDen_cons]
       constructor
       · rintro ⟨_, v', ⟨_, rfl⟩, ⟨y, hy, rfl⟩, hw⟩
         obtain ⟨zs, rfl, hl, hz⟩ := (ih _ _).1 hw
@@ -982,7 +982,6 @@ theorem Tab.map_holds {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n
   split at h
   · simp [bind, Except.bind] at h
   rename_i hb
-  obtain ⟨_, -, h⟩ := GenK.bind_ok h
   obtain ⟨w, hw, h⟩ := GenK.bind_ok h
   obtain ⟨⟨T, G, u⟩, hex, h⟩ := GenK.bind_ok h
   dsimp only at h
@@ -1075,10 +1074,10 @@ theorem Tab.flatten_holds {B : Obj} {n : USize} {X : Vals (.arr (.arr B)) n} {re
       (fun _ b => b = v) (fun q v' => v' = q.1 ++ q.2) ws w ↔ w = v ++ ws.flatten := by
     intro ws
     induction ws with
-    | nil => intro v w; rw [foldDen_nil]; simp
+    | nil => intro v w; erw [foldDen_nil]; simp
     | cons x ws ih =>
       intro v w
-      rw [foldDen_cons]
+      erw [foldDen_cons]
       constructor
       · rintro ⟨_, v', ⟨_, rfl⟩, rfl, hw⟩; rw [ih] at hw; subst hw; simp
       · intro hw; subst hw; exact ⟨v, v ++ x, ⟨v, rfl⟩, rfl, (ih _ _).2 (by simp)⟩
@@ -1216,7 +1215,7 @@ theorem Tab.merge_holds {K B : Obj} {q : Tab (.prod B B) (.prod B B) → Except 
     induction c with
     | nil =>
       intro v w hl
-      rw [foldDen_nil]
+      erw [foldDen_nil]
       obtain ⟨⟨x, y⟩, acc⟩ := v
       simp only [List.length_nil] at hl
       obtain ⟨rfl, rfl⟩ : x = [] ∧ y = [] := ⟨List.eq_nil_of_length_eq_zero (by omega),
@@ -1224,7 +1223,7 @@ theorem Tab.merge_holds {K B : Obj} {q : Tab (.prod B B) (.prod B B) → Except 
       simp
     | cons e c ih =>
       intro v w hl
-      rw [foldDen_cons]
+      erw [foldDen_cons]
       cases hs : mergeStep le v with
       | none =>
         obtain ⟨h1, h2⟩ := (mergeStep_none le _).1 hs
