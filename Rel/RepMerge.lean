@@ -763,7 +763,6 @@ theorem Tab.mergeDiff_holds {k v : Obj} {X T V U : Tab k v} (hX : X.WF) (hT : T.
   refine ⟨fun a b => by rw [hVH, hUH, Tab.canon_holds hTc hT]; by_cases hx : X.Holds a b <;> simp [hx],
     fun a b => by rw [hUH, Tab.canon_holds hTc hT], ⟨hVW.1, hVW.2⟩, ⟨hUW.1, hUW.2⟩, fun i j hij => ?_, hUs⟩
   obtain ⟨x, y, hx, hy, hl⟩ := hsV i j hij (by omega)
-  dsimp only at hx hy
   rw [dif_pos i.2] at hx
   rw [dif_pos j.2] at hy
   obtain rfl := Option.some.inj hx
