@@ -25,10 +25,10 @@ theorem PF.toEl_surj : {b : Bool} → (F : PF Obj b) → {A : Obj} → (u : Obj.
   | _, .const _, _, u => ⟨u, rfl⟩
   | _, .X _, _, u => ⟨u, rfl⟩
   | _, .sum F G _, _, u => match u with
-    | .inl a => let ⟨x, h⟩ := F.toEl_surj a; ⟨Sum.inl x, by simp [PF.toEl, h]⟩
-    | .inr b => let ⟨x, h⟩ := G.toEl_surj b; ⟨Sum.inr x, by simp [PF.toEl, h]⟩
+    | .inl a => let ⟨x, h⟩ := F.toEl_surj a; ⟨Sum.inl x, by subst h; rfl⟩
+    | .inr b => let ⟨x, h⟩ := G.toEl_surj b; ⟨Sum.inr x, by subst h; rfl⟩
   | _, .prod F G _, _, u => match u with
-    | (a, b) => let ⟨x, h⟩ := F.toEl_surj a; let ⟨y, h'⟩ := G.toEl_surj b; ⟨(x, y), by simp [PF.toEl, h, h']⟩
+    | (a, b) => let ⟨x, h⟩ := F.toEl_surj a; let ⟨y, h'⟩ := G.toEl_surj b; ⟨(x, y), by subst h h'; rfl⟩
 
 /-- `⟦F(R)⟧ = F(⟦R⟧)`: the term `PF.map PF.tmAlg F (fun _ => R)` relates `toEl x` to `toEl y` exactly when `PF.mapDen F ⟦R⟧`
     relates `x` to `y` (every element of `F(A)` is some `toEl x`, `PF.toEl_surj`). -/

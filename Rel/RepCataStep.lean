@@ -315,7 +315,7 @@ theorem onGt_spec {c K : USize} {ms kk o' o : Enc} {k : UInt64} (hk : k.toNat < 
     (hb : ∀ i < c.toNat, ((raw .i64 c ms)[i]?.getD 0).toNat < 2 ^ 63) (hkk : colConst c k = .ok kk)
     (hm : colMap .gt c ms kk = .ok o') (hw : whereCol c o' = .ok (K, o)) :
     (raw .i64 K o).toList.map UInt64.toNat = (List.range c.toNat).filter fun i => k.toNat < ((raw .i64 c ms)[i]?.getD 0).toNat := by
-  rw [onSel_spec (P := fun x => decide (k.toInt64 < x.toInt64)) (op := .gt) (fun x => by simp [Op.eval, Op.w, Op.i]) hkk
+  rw [onSel_spec (P := fun x => decide (k.toInt64 < x.toInt64)) (op := .gt) (fun x => by by_cases h : k.toInt64 < x.toInt64 <;> simp [Op.eval, Op.w, Op.i, h]) hkk
     (fun i hi => (colMap_raw hm (hF := Or.inl rfl)).2.2.2 i hi) hw]
   refine List.filter_congr fun i hi => ?_
   have := hb i (List.mem_range.1 hi)
@@ -578,9 +578,9 @@ theorem Lang.PF.rollGo_wf {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true 
       (¬P i → (Enc.raw .i64 n ix)[i.1]?.getD 0 = k.toUInt64)) →
     ValsB.WFOn R P
   | _, _, .one, _, _, _, _, h, _, _, _, _ => by
-    simp only [Lang.PF.rollGo, pure, Except.pure, Except.ok.injEq] at h; subst h; exact trivial
+    simp only [Lang.PF.rollGo, pure, Except.pure] at h; cases h; exact trivial
   | _, _, .const _, _, _, _, _, h, _, _, hS, _ => by
-    simp only [Lang.PF.rollGo, pure, Except.pure, Except.ok.injEq] at h; subst h; exact hS
+    simp only [Lang.PF.rollGo, pure, Except.pure] at h; cases h; exact hS
   | false, _, .X _, n, ix, _, R, h, _, P, _, hix => by
     simp only [Lang.PF.rollGo] at h
     refine (ValsB.WFOn_congr _ fun j => ⟨fun _ => ?_, fun _ => trivial⟩).1 (Vals.gather_wf h hC)
@@ -608,7 +608,7 @@ theorem Lang.PF.rollGo_wf {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true 
     simp only [Lang.PF.WFOn] at hS
     simp only [Lang.PF.rollGo, bind, Except.bind_eq_ok', pure, Except.pure, Except.ok.injEq] at h
     obtain ⟨c, hc, a, ha, kk, hkk, ix₂, hix₂, r₁, h₁, r₂, h₂, h⟩ := h
-    subst h
+    cases h
     obtain ⟨-, rc⟩ := Lang.PF.nX_spec x.1 hc
     obtain ⟨-, rk⟩ := colConst_get hkk
     obtain ⟨-, -, -, ra⟩ := colMap_raw ha
@@ -661,7 +661,7 @@ theorem Lang.PF.rollGo_wf {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true 
         split at h
         · split at h
           · rename_i ht; subst ht; cases h
-            simp only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf]
+            change ValsB.WFOn (A := .sum _ _) _ _; simp only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf]
             exact hS
           · cases h
         · cases h
@@ -713,17 +713,17 @@ theorem Lang.PF.rollGo_wf {B : Obj} {k : USize} (C : Vals B k) (Bt : ValsB true 
           · have htj' : tag.get j = false := by simpa using htj
             rw [(hw j).2, htj']; rfl⟩)
       split at h
-      · simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
-        simp only [ValsB.WFOn, ValsB.view_ofGen, sumWFOf]
+      · simp only [pure, Except.pure] at h; cases h
+        change ValsB.WFOn (A := .sum _ _) _ _; simp only [ValsB.WFOn, ValsB.view_ofGen, sumWFOf]
         exact ⟨hS.1, i1, i2⟩
       · rename_i t hB
         split at h
         · rename_i b hab
-          simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+          simp only [pure, Except.pure] at h; cases h
           obtain ⟨hf1, hg1⟩ := Obj.band_some hB
           have hgen : t ≠ .general := by
             rintro rfl; rw [hf1, hg1] at hB; simp [Obj.band, QAtomicType.width] at hB
-          simp only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf]
+          change ValsB.WFOn (A := .sum _ _) _ _; simp only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf]
           exact fun j hj => ValsB.asOpt_null hgen hab i2 j (fun hp => hj hp.1)
         · simp [throw, throwThe, MonadExceptOf.throw] at h
 
@@ -1297,11 +1297,11 @@ theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo u
   obtain ⟨⟨K1, o1⟩, ⟨kk1, hkk1, o1', hm1, hw1⟩, hT⟩ := hT
   have hw1 := whereArr_ok hw1
   have hK1 : K1 = 0 := Decidable.byContradiction fun hne => by
-    simp [hne, Except.bind] at hT
-    repeat' (first | cases hT | split at hT)
+    simp [hne, Except.bind, throw, throwThe, MonadExceptOf.throw] at hT
+    repeat' (first | split at hT | cases hT)
   simp only [hK1, ne_eq, not_true_eq_false, ↓reduceIte] at hT
   simp only [Except.bind_eq_ok'] at hT
-  obtain ⟨u, hu, Sl, hSl, hT⟩ := hT
+  obtain ⟨Sl, hSl, hT⟩ := hT
   obtain ⟨r0, ⟨kk0, hkk0, o0', hm0, hw0⟩, hT⟩ := hT
   obtain ⟨z, hz, none0, hnone0, gl, hgl, RL, hRL, hT⟩ := hT
   obtain ⟨ru, ⟨kk1', hkk1', o1'', hm1', hw1'⟩, hT⟩ := hT
@@ -1312,10 +1312,10 @@ theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo u
   dsimp only at *
   have hpP : F.places + P.n.toNat < 2 ^ 63 := Decidable.byContradiction fun hne => by
     rw [if_pos (Nat.not_lt.1 hne)] at hT
-    simp [Except.bind] at hT
+    simp [Except.bind, throw, throwThe, MonadExceptOf.throw] at hT
   rw [if_neg (Nat.not_le.2 hpP)] at hT
   simp only [Except.bind_eq_ok'] at hT
-  obtain ⟨u2, hu2, gu, hgu, RU, hRU, V, hV, Y, hY, N, hN, kk, hkk, ky, hky, hT⟩ := hT
+  obtain ⟨gu, hgu, RU, hRU, V, hV, Y, hY, N, hN, kk, hkk, ky, hky, hT⟩ := hT
   have hme := colArr_ok hky
   have haT : a.toNat + c.toNat ≤ L.T.toNat := by omega
   obtain ⟨hmn, hw64, hlt⟩ := cata_ar_facts hSl hpp hix hms hc hn hnm haT har
@@ -1378,11 +1378,11 @@ theorem Tab.cataRelStep_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up
   obtain ⟨⟨K1, o1⟩, ⟨kk1, hkk1, o1', hm1, hw1⟩, hT⟩ := hT
   have hw1 := whereArr_ok hw1
   have hK1 : K1 = 0 := Decidable.byContradiction fun hne => by
-    simp [hne, Except.bind] at hT
-    repeat' (first | cases hT | split at hT)
+    simp [hne, Except.bind, throw, throwThe, MonadExceptOf.throw] at hT
+    repeat' (first | split at hT | cases hT)
   simp only [hK1, ne_eq, not_true_eq_false, ↓reduceIte] at hT
   simp only [Except.bind_eq_ok'] at hT
-  obtain ⟨u, hu, Sl, hSl, hT⟩ := hT
+  obtain ⟨Sl, hSl, hT⟩ := hT
   obtain ⟨r0, ⟨kk0, hkk0, o0', hm0, hw0⟩, hT⟩ := hT
   obtain ⟨z, hz, none0, hnone0, gl, hgl, RL, hRL, hT⟩ := hT
   obtain ⟨ru, ⟨kk1', hkk1', o1'', hm1', hw1'⟩, hT⟩ := hT
@@ -1393,10 +1393,10 @@ theorem Tab.cataRelStep_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up
   dsimp only at *
   have hpP : F.places + P.n.toNat < 2 ^ 63 := Decidable.byContradiction fun hne => by
     rw [if_pos (Nat.not_lt.1 hne)] at hT
-    simp [Except.bind] at hT
+    simp [Except.bind, throw, throwThe, MonadExceptOf.throw] at hT
   rw [if_neg (Nat.not_le.2 hpP)] at hT
   simp only [Except.bind_eq_ok'] at hT
-  obtain ⟨u2, hu2, gu, hgu, RU, hRU, V, hV, Y, hY, N, hN, kk, hkk, ky, hky, hT⟩ := hT
+  obtain ⟨gu, hgu, RU, hRU, V, hV, Y, hY, N, hN, kk, hkk, ky, hky, hT⟩ := hT
   have hme := colArr_ok hky
   have haT : a.toNat + c.toNat ≤ L.T.toNat := by omega
   obtain ⟨hmn, hw64, hlt⟩ := cata_ar_facts hSl hpp hix hms hc hn hnm haT har

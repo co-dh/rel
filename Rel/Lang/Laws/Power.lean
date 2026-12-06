@@ -166,7 +166,7 @@ theorem Prim.den_unelemsRow {B : Obj} : Prim.den unelemsRow (.arr B) (.set B) []
   simp only [List.map_nil]
   rw [hf, ho]
   dsimp only
-  rw [dif_pos ⟨rfl, rfl⟩]
+  erw [dif_pos ⟨rfl, rfl⟩]
   rfl
 
 theorem Tm.toSet_iff (ρ : Val) (R : Tm A (.arr B)) (a : A.El) (s : (Obj.set B).El) :

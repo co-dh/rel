@@ -2,6 +2,8 @@ module
 public import Rel.Run.Lang.Embed
 public import Rel.Run.Lang.Expand
 public import Rel.Lang.GenSound
+-- `rel_program` evaluates `Tm.shareOK` at elaboration time (`evalExpr`), which v4.33 runs only on meta imports
+public meta import Rel.Lang.GenSound
 public import Rel.Lang.Laws.Power
 public import Rel.Lang.Laws.Absorb
 public import Rel.Lang.Laws.Allegory

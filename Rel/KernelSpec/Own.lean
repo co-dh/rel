@@ -95,7 +95,7 @@ theorem leBytes_one (x : UInt8) : leBytes x.toNat 1 = ⟨#[x]⟩ := by
   apply ByteArray.ext; simp [leBytes, Array.ofFn_succ, UInt8.ofNat_toNat]
 
 theorem ownMagic_prefix (S : ByteArray) : (ownMagic ++ S).extract 0 8 = ownMagic := by
-  simpa using extract_mid .empty ownMagic S
+  simpa [show ownMagic.size = 8 from rfl] using extract_mid .empty ownMagic S
 
 /-- **Map after write is the identity**, on the bodies of `ownMap` and `ownWrite`: every column `ownImage` accepts is
 parsed back by `ownParse` as itself, field for field and each part byte for byte. The one hypothesis is the file's

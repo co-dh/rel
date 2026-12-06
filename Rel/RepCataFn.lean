@@ -43,7 +43,7 @@ theorem Tab.cataFnStep_rep {F : PF Obj true} {n m : USize} {B : Obj} {lo up : Ar
   · simp [hnc, throw, throwThe, MonadExceptOf.throw, Except.bind] at hT
   simp only [ne_eq, Decidable.not_not] at hnc
   simp only [hnc, ne_eq, not_true_eq_false, ↓reduceIte, Except.bind_eq_ok'] at hT
-  obtain ⟨-, -, p2, hp2, e, he, ⟨nb, o⟩, hw, hT⟩ := hT
+  obtain ⟨p2, hp2, e, he, ⟨nb, o⟩, hw, hT⟩ := hT
   have hnb : nb = 0 := Decidable.byContradiction fun hne => by simp [hne, throw, throwThe, MonadExceptOf.throw] at hT
   simp only [hnb, ne_eq, not_true_eq_false, ↓reduceIte, pure, Except.pure, Except.ok.injEq] at hT
   subst hT

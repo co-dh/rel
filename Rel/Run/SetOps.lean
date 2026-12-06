@@ -131,7 +131,7 @@ makes the null `-2^63`; at a float atom (`sumTailF`) its value rounded once from
 Other atoms have no sum here: the error names the cast. -/
 def sumTail (what : String) (u : QAtomicType) (n : USize) (seg v : Enc) : Except String (Arr u n × Enc) := do
   let z ← colConst n 0
-  match u with
+  match (dependent := true) u with
   | .i64 =>
     let W := (← kscan .add false .i64 .i64 n seg [(n, z), (n, v)]).1
     -- each compare with a constant is one `kscan` post step (`colMap_post`); `x < 0` is `(.gt, 0)`
