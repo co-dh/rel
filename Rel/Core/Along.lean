@@ -27,9 +27,17 @@ def any (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ∩ f° ≫ P ≫
 /-- `∀_f(P) = 𝟙 ∩ ldiv f (P ≫ f)`: the `b` all of whose `f`-preimages lie in `P` (every `b ∉ ran f` too). -/
 def every (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ∩ ldiv f (P ≫ f)
 
-/-- T1 `f* ⊣ ∀_f` on coreflexives: `f*(X) ⊑ P ↔ X ⊑ ∀_f(P)`, by `le_ldiv_iff` and `f ≫ X ⊑ P ≫ f ↔ f*(X) ⊑ P`. -/
-theorem pull_le_iff_le_every {f : Rel α β} {X : Rel β β} {P : Rel α α} :
-    X ⊑ 𝟙 β → P ⊑ 𝟙 α → (pull f X ⊑ P ↔ X ⊑ every f P) := fun hX hP => by
+/-- The coreflexives of `β` (sets), the carrier of the adjunctions along a map. -/
+abbrev Cor (β : Type v) : Type v := {X : Rel β β // X ⊑ 𝟙 β}
+
+/-- The coreflexives of `α` inside the domain of `f`. -/
+abbrev Dom (f : Rel α β) : Type u := {P : Rel α α // P ⊑ 𝟙 α ∧ P ⊑ f ≫ f°}
+
+/-- T1 `f* ⊣ ∀_f` on coreflexives: `f*(X) ⊑ P ↔ X ⊑ ∀_f(P)`, by `galois_ldiv` and `f ≫ X ⊑ P ≫ f ↔ f*(X) ⊑ P`. -/
+theorem galois_pull_every (f : Rel α β) :
+    Galois (fun X Y : Cor β => X.1 ⊑ Y.1) (fun X Y : Cor α => X.1 ⊑ Y.1)
+      (fun X : Cor β => ⟨pull f X.1, inter_le_left _ _⟩) (fun P : Cor α => ⟨every f P.1, inter_le_left _ _⟩) :=
+  fun ⟨X, hX⟩ ⟨P, hP⟩ => by
   have key : f ≫ X ⊑ P ≫ f ↔ pull f X ⊑ P := by
     refine ⟨fun h => le_iff.2 ?_, fun h => le_iff.2 ?_⟩
     · rintro a _ ⟨rfl, b, hf, c, hx, -⟩
@@ -39,37 +47,32 @@ theorem pull_le_iff_le_every {f : Rel α β} {X : Rel β β} {P : Rel α α} :
     · rintro a c ⟨b, hf, hx⟩
       obtain rfl := le_iff.1 hX b c hx
       exact ⟨a, le_iff.1 h a a ⟨rfl, b, hf, b, hx, hf⟩, hf⟩
-  refine ⟨fun h => le_iff.2 fun b c hx => ⟨le_iff.1 hX b c hx, ?_⟩, fun h => key.1 (le_ldiv_iff.1 ?_)⟩
-  · exact le_iff.1 (le_ldiv_iff.2 (key.2 h)) b c hx
+  refine ⟨fun h => le_iff.2 fun b c hx => ⟨le_iff.1 hX b c hx, ?_⟩, fun h => key.1 ((galois_ldiv f _ _).2 ?_)⟩
+  · exact le_iff.1 ((galois_ldiv f _ _).1 (key.2 h)) b c hx
   · exact le_iff.2 fun b c hx => (le_iff.1 h b c hx).2
 
 /-! ### Adjunction `∃_f ⊣ f*` on coreflexives (ADJ-C2) -/
 
-/-- `⇐`: uses only that `f` is simple (`f° ≫ f ⊑ 𝟙`). -/
-theorem any_le_of_le_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hf : f° ≫ f ⊑ 𝟙 β)
-    (h : P ⊑ pull f Q) : any f P ⊑ Q := by
-  rw [le_iff] at hf h ⊢
-  intro b b' ⟨hb, x, hx, y, hP, hy⟩
-  obtain ⟨hxy, c, hc, d, hQ, hd⟩ := h x y hP
-  subst hxy hb
-  have h1 : c = b := hf c b ⟨x, hc, hx⟩
-  have h2 : d = b := hf d b ⟨x, hd, hy⟩
-  subst h1 h2
-  exact hQ
-
-/-- `⇒`: uses only that `P` is a coreflexive inside the domain of `f` (`P ⊑ f ≫ f°`). -/
-theorem le_pull_of_any_le {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hP : P ⊑ 𝟙 α)
-    (hd : P ⊑ f ≫ f°) (h : any f P ⊑ Q) : P ⊑ pull f Q := by
-  rw [le_iff] at hP hd h ⊢
-  intro a a' ha
-  have e : a = a' := hP a a' ha
-  subst e
-  obtain ⟨b, hf, _⟩ := hd a a ha
-  exact ⟨rfl, b, hf, b, h b b ⟨rfl, a, hf, a, ha, hf⟩, hf⟩
-
-theorem any_le_iff_le_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hP : P ⊑ 𝟙 α)
-    (hf : f° ≫ f ⊑ 𝟙 β) (hd : P ⊑ f ≫ f°) : any f P ⊑ Q ↔ P ⊑ pull f Q :=
-  ⟨le_pull_of_any_le hP hd, any_le_of_le_pull hf⟩
+/-- `∃_f ⊣ f*` from the coreflexives inside the domain of a simple `f`: `⇐` uses only that `f` is simple
+(`f° ≫ f ⊑ 𝟙`), `⇒` that `P` is a coreflexive inside the domain of `f`. -/
+theorem galois_any_pull {f : Rel α β} (hf : f° ≫ f ⊑ 𝟙 β) :
+    Galois (fun P Q : Dom f => P.1 ⊑ Q.1) (· ⊑ · : Rel β β → Rel β β → Prop) (fun P : Dom f => any f P.1)
+      (fun Q : Rel β β => ⟨pull f Q,inter_le_left _ _, le_iff.2 fun a a' ⟨e, b, hb, _⟩ => by subst e; exact ⟨b, hb, hb⟩⟩) :=
+  fun ⟨P, hP, hd⟩ Q => ⟨fun h => by
+    rw [le_iff] at hP hd h ⊢
+    intro a a' ha
+    have e : a = a' := hP a a' ha
+    subst e
+    obtain ⟨b, hb, _⟩ := hd a a ha
+    exact ⟨rfl, b, hb, b, h b b ⟨rfl, a, hb, a, ha, hb⟩, hb⟩, fun h => by
+    rw [le_iff] at hf h ⊢
+    intro b b' ⟨hb, x, hx, y, hP, hy⟩
+    obtain ⟨hxy, c, hc, d, hQ, hd⟩ := h x y hP
+    subst hxy hb
+    have h1 : c = b := hf c b ⟨x, hc, hx⟩
+    have h2 : d = b := hf d b ⟨x, hd, hy⟩
+    subst h1 h2
+    exact hQ⟩
 
 -- `P ⊑ 𝟙` is needed: for `a ≠ a'` with `a f b`, `a' f b`, `P a a'` puts `b` in the right side only; `Q ⊑ 𝟙` is not.
 /-- Frobenius: `∃_f(P ∩ f*(Q)) = ∃_f(P) ∩ Q` for simple `f` and a coreflexive `P`. -/
