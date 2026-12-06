@@ -581,7 +581,8 @@ impl Scan<'_> {
         let fo = nul_fold(self.op).map_or(18, |f| f.0);
         let (mut bits, mut c, mut st, mut any, m) = (alloc::vec![0u8; self.n.div_ceil(8)], 0u64, pod::Scr::<u64>::new(), false, self.n.min(BLK));
         // the folded columns' flags, `m` words a column
-        let (v, mut xf) = (st.uninit(m), pod::uninit::<u64>(self.xs.len() * m));
+        let mut sf = pod::Scr::<u64, 0>::new();
+        let (v, xf) = (st.uninit(m), sf.uninit(self.xs.len() * m));
         for (b, lo, nb) in bs {
             let cls = self.seg_cls[b].0;
             let g = if cls == SegCls::Mixed { self.seg_bits(b, lo, nb) } else { [0u64; BLK / 64] };
@@ -633,7 +634,8 @@ impl Scan<'_> {
             return
         }
         // the other columns' words, `nb` a column
-        let mut xr = pod::uninit::<u64>(rest.len() * nb);
+        let mut sr = pod::Scr::<u64, 0>::new();
+        let xr = sr.uninit(rest.len() * nb);
         for (x, v) in rest.iter().zip(xr.chunks_mut(nb)) { self.col(x, lo, v, pod::bytes_mut(tmp)) }
         rows!(self.rev, out.iter_mut().enumerate(), (i, o) => {
             let mut a = f(if at(i) { sd[i] } else { c }, *o);

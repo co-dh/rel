@@ -53,15 +53,15 @@ fn ordered(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64) -> Option<Resul
     let o = match Sink::new(n, 8).and_then(|s| s.enc().answer(&crate::enc::Moving { t: &t, f: |o: &mut [i64], i0: usize| {
         o.fill(fill as i64);
         let (c0, c1) = (i0 as u64, (i0 + o.len()) as u64);
-        let (mut bi, mut be) = (pod::uninit::<u64>(sc), pod::uninit::<u64>(sc));
+        let (mut bi, mut be) = (pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new());
         for k in sp.partition_point(|s| s.1 < c0)..sp.partition_point(|s| s.0 < c1) {
             let (lo, nb) = ix.span(k);
-            let is = rows(ix, lo, nb, pod::bytes_mut(&mut bi));
+            let is = rows(ix, lo, nb, pod::bytes_mut(bi.uninit(sc)));
             // a binary-search cut is sound only on rows this worker has itself seen ascend between the bounds the
             // search over `sp` trusted; another worker's check of the same block may not have run yet
             if !is.is_sorted() || (is[0], is[nb - 1]) != sp[k] { return bad.store(true, Relaxed) }
             let (r0, r1) = (is.partition_point(|&i| i < c0), is.partition_point(|&i| i < c1));
-            let es = rows(e, lo + r0, r1 - r0, pod::bytes_mut(&mut be));
+            let es = rows(e, lo + r0, r1 - r0, pod::bytes_mut(be.uninit(sc)));
             for (j, (&i, &x)) in is[r0..r1].iter().zip(es).enumerate() {
                 if fails && op_eval(op, 0, x).is_err() { err.fetch_min(lo + r0 + j, Relaxed); continue }
                 let c = &mut o[(i - c0) as usize]; *c = op_word(op, *c as u64, x) as i64
@@ -74,8 +74,8 @@ fn ordered(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64) -> Option<Resul
     let kb = sp.partition_point(|s| s.1 < n as u64);
     let past = if kb < sp.len() {
         let (lo, nb) = ix.span(kb);
-        let mut bi = pod::uninit::<u64>(sc);
-        let is = rows(ix, lo, nb, pod::bytes_mut(&mut bi));
+        let mut bi = pod::Scr::<u64, 0>::new();
+        let is = rows(ix, lo, nb, pod::bytes_mut(bi.uninit(sc)));
         // none `>= n` here: the block's metadata disagrees with its rows, which the general path reads instead
         let r = is.iter().position(|&i| i >= n as u64)?;
         Some((lo + r, is[r]))
@@ -84,8 +84,8 @@ fn ordered(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64) -> Option<Resul
     Some(match past {
         Some((p, i)) if p < r => Err(format!("scatter: index {i} at row {p} is not below n = {n}")),
         _ if r != usize::MAX => {
-            let mut be = pod::uninit::<u64>(sc);
-            let x = rows(e, r, 1, pod::bytes_mut(&mut be))[0];
+            let mut be = pod::Scr::<u64, 0>::new();
+            let x = rows(e, r, 1, pod::bytes_mut(be.uninit(sc)))[0];
             Err(format!("scatter: {} at row {r}", op_eval(op, 0, x).expect_err("qlean scatter: a recorded failure fails again")))
         }
         _ => Ok(o),
@@ -107,7 +107,7 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
     // a 2-byte offset in pass V's groups holds a block of at most 2^16
     let (lg, blk, sc) = (g.lg, g.blk(), ix.blk().max(e.blk()));
     const { assert!(crate::DEFAULT_LG <= 16) }
-    let (mut buf, mut eb) = (pod::uninit::<u64>(sc), pod::uninit::<u64>(sc));
+    let (mut buf, mut eb) = (pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new());
     // `Op.eval` fails on the element alone (`div`/`mod` by 0), never on the cell, so pass 1 finds the first failing row
     // from `e` without the cells; `e` is read here only for an op that can fail at all
     let fails = op_eval(op, 0, 0).is_err();
@@ -117,8 +117,8 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
     // flag of the row it keeps); none where `e` has no null
     let mut on = match nul { Some(_) => Some(pod::vec_of("scatter", "the answer's null bits", n.div_ceil(8), 0u8)?), None => None };
     for (_, lo, nb) in ix.walk() {
-        let es: &[u64] = if fails { rows(e, lo, nb, pod::bytes_mut(&mut eb)) } else { &[] };
-        for (k, &i) in rows(ix, lo, nb, pod::bytes_mut(&mut buf)).iter().enumerate() {
+        let es: &[u64] = if fails { rows(e, lo, nb, pod::bytes_mut(eb.uninit(sc))) } else { &[] };
+        for (k, &i) in rows(ix, lo, nb, pod::bytes_mut(buf.uninit(sc))).iter().enumerate() {
             if i >= n as u64 { return Err(format!("scatter: index {i} at row {} is not below n = {n}", lo + k)) }
             if fails && let Err(s) = op_eval(op, 0, es[k]) { return Err(format!("scatter: {s} at row {}", lo + k)) }
             (asc, prev) = (asc && prev <= i, i);
@@ -135,9 +135,9 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
         // an ascending index hands answer block `b` the contiguous rows `at[b] .. at[b + 1]`, cut on `ix`'s own grid
         return Ok(s.write_nul(&|o: &mut [i64], i0: usize| {
             o.fill(fill as i64);
-            let (b, mut bi, mut be) = (i0 >> lg, pod::uninit::<u64>(sc), pod::uninit::<u64>(sc));
+            let (b, mut bi, mut be) = (i0 >> lg, pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new());
             for (_, _, r0, r1) in ix.tiles(at[b], at[b + 1]) {
-                let (is, es) = (rows(ix, r0, r1 - r0, pod::bytes_mut(&mut bi)), rows(e, r0, r1 - r0, pod::bytes_mut(&mut be)));
+                let (is, es) = (rows(ix, r0, r1 - r0, pod::bytes_mut(bi.uninit(sc))), rows(e, r0, r1 - r0, pod::bytes_mut(be.uninit(sc))));
                 for (&i, &x) in is.iter().zip(es) { let c = &mut o[i as usize - i0]; *c = op_word(op, *c as u64, x) as i64 }
             }
         }, false, on.as_deref().unwrap_or(&[]))?.expect("qlean scatter: a write with no size test has an answer"))
@@ -146,9 +146,9 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
     let (mut pos, mut val) = (pod::try_uninit::<u16>("scatter", "the rows' offsets", ix.n)?, pod::try_uninit::<u64>("scatter", "the rows' values", ix.n)?);
     let mut cur = pod::vec_of("scatter", "the answer blocks' cursors", at.len(), 0usize)?;
     cur.copy_from_slice(&at);
-    let mut eb = pod::uninit::<u64>(sc);
+    let mut eb = pod::Scr::<u64, 0>::new();
     for (_, lo, nb) in ix.walk() {
-        let (is, es) = (rows(ix, lo, nb, pod::bytes_mut(&mut buf)), rows(e, lo, nb, pod::bytes_mut(&mut eb)));
+        let (is, es) = (rows(ix, lo, nb, pod::bytes_mut(buf.uninit(sc))), rows(e, lo, nb, pod::bytes_mut(eb.uninit(sc))));
         for (&i, &x) in is.iter().zip(es) {
             let c = &mut cur[(i >> lg) as usize];
             (pos[*c], val[*c], *c) = ((i & (blk as u64 - 1)) as u16, x, *c + 1);

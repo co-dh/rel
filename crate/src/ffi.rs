@@ -242,7 +242,7 @@ unsafe extern "C" fn sink_run(b0: usize, b1: usize, p: *const CPass) {
     unsafe {
         let (s, job) = ((*p).o.cast::<CEnc>(), &*(*p).a.cast::<Pass>());
         let lg = job.g.lg;
-        let Ok(mut buf) = crate::pod::try_uninit::<i64>("Sink", "a worker's block buffer", 2 << lg) else {
+        let Ok(mut buf) = crate::pod::try_uninit::<crate::pod::Line>("Sink", "a worker's block buffer", (16usize << lg).div_ceil(64)) else {
             job.fail.fetch_max(16 << lg, SeqCst);
             return;
         };
