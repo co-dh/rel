@@ -26,7 +26,7 @@ theorem Tm.singletonMapCompLb_den {A : Obj} {R : Tm A A} (ρ : Val) :
   refine Core.Rel.ext fun a c => ?_
   have ht : ∀ s : (Obj.set A).El,
       (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim unelemsRow)).den ρ a s ↔ s.1 = [a] := fun s => by
-    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, Core.Rel.comp, Core.Rel.recip, Function.flip_def, elemsDen, graph,
+    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, elemsDen, graph,
       exists_eq_left]
     exact eq_comm
   rw [Tm.den_comp_eq]
@@ -168,7 +168,7 @@ theorem Tm.singletonMapCompEst_den {A : Obj} {Q : Tm A A} (ρ : Val) :
   refine Core.Rel.ext fun a c => ?_
   change (Core.Rel.comp (Tm.den ρ (Tm.prim (rowOf "τ"))) (Tm.den ρ (Tm.est (pairTest Q)))) a c ↔ _
   rw [Tm.estPairTest_den]
-  simp only [Tm.den, Prim.den_tau, Core.Rel.inter, Core.Rel.comp, exists_eq_left]
+  simp only [Tm.den, Prim.den_tau, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, exists_eq_left]
   refine ⟨fun ⟨hm, hn⟩ => ?_, fun h => ?_⟩
   · obtain rfl := List.mem_singleton.1 hm
     exact ⟨rfl, .inr rfl⟩
@@ -196,7 +196,7 @@ theorem Tm.powerRelMapCompEst_den {A B : Obj} {f : Tm A B} {Q : Tm B B} (ρ : Va
     (Core.Rel.comp (Core.Rel.comp (Tm.den ρ (Tm.prim elemsRow : Tm (.set A) (.arr A)))
       (Tm.den ρ (Tm.est (pairTest (Tm.comp (Tm.comp f (Tm.join Q Tm.id)) f.conv))))) (Tm.den ρ f)) xs d
   rw [Tm.estPairTest_den, Tm.estPairTest_den]
-  simp only [Tm.den, Prim.den_elemsRow, Core.Rel.inter, Core.Rel.comp, elemsDen, graph,
+  simp only [Tm.den, Prim.den_elemsRow, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, elemsDen, graph,
     exists_eq_left] at hy ⊢
   refine ⟨fun ⟨ys, hy, hm, hn⟩ => ?_, fun ⟨a, ⟨ha, hl⟩, hF⟩ => ?_⟩
   · obtain ⟨-, hys⟩ := (lamDen_iff _ _ _).1 hy
