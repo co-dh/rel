@@ -93,7 +93,7 @@ theorem Gen.atom_get {t : QAtomicType} {n : USize} {ws : List Nat} {hw : t.width
 
 /-- **The literal `0`** of a body, as `Expand.atomE` writes `zeroCol .i64`, is `zeroCol .i64`: one word `0`, whose
     `Gen.words` is `#[0]`, the array `zeroCol` encodes. -/
-theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) [0] = (zeroCol .i64 rfl, true) := by
+theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) [0] = (zeroCol .i64 (by decide), true) := by
   have h1 : (USize.ofNat 1).toNat = 1 := by simp
   have hw : Gen.words (USize.ofNat 1).toNat [0] = #[0] := by
     rw [h1]; apply Array.ext <;> simp [Gen.words]

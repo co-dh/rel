@@ -103,10 +103,10 @@ theorem Tm.tailsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
       exact ⟨_, rfl, _, ⟨_, ⟨i, rfl, rfl⟩, _, rfl, rfl⟩, _, ⟨i, rfl, rfl⟩, _, rfl, rfl⟩
   · intro a as w
     simp only [Gen.atom_zero, Tm.den, Tm.argDen, cast_eq]
-    have hu : Rep.rep (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64 rfl, true)
-        (zeroCol .i64 rfl, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64 rfl)).den ρ := by
+    have hu : Rep.rep (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64 (by decide), true)
+        (zeroCol .i64 (by decide), true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64 (by decide))).den ρ := by
       funext x y; apply propext
-      refine (Tm.relV_den ρ (zeroCol .i64 rfl, true) (zeroCol .i64 rfl, true) x y).trans ?_
+      refine (Tm.relV_den ρ (zeroCol .i64 (by decide), true) (zeroCol .i64 (by decide), true) x y).trans ?_
       simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph]
       exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩, fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩⟩
     rw [hu]
