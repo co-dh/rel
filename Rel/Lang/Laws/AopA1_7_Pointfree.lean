@@ -27,7 +27,7 @@ theorem Tm.zipNatural_den {X A B : Obj} (ρ : Val) :
   · intro h
     obtain ⟨l, g⟩ := (mapDen_iff _ _ _).1 h
     refine ⟨⟨zs.map Prod.fst, zs.map Prod.snd⟩, ⟨(mapDen_iff _ _ _).2 ⟨by simp [l], fun t ht ht' => ?_⟩,
-      (mapDen_iff _ _ _).2 ⟨by simp [l], fun t ht ht' => ?_⟩⟩, by simpa [List.unzip_eq_map] using (List.zip_unzip zs).symm⟩
+      (mapDen_iff _ _ _).2 ⟨by simp [l], fun t ht ht' => ?_⟩⟩, by simpa [Core.Rel.graph, List.unzip_eq_map] using (List.zip_unzip zs).symm⟩
     · simpa using (g t ht (by omega)).1
     · simpa using (g t ht (by omega)).2
 
