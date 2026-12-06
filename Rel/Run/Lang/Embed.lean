@@ -400,7 +400,7 @@ def goalOf (c : Expand.Chk) (hs : List Expand.Chk := []) (ph : List QAtomicType 
       let (a, b, r, s) ← sidesAt ρ c σ ph
       let (_, _, _, eq, _, _, _) := c
       if eq then Meta.mkEq r s
-      else pure (mkAppN (mkConst `Rel.Core.Rel.le [0, 0]) #[mkApp (mkConst ``Rel.Obj.El) a, mkApp (mkConst ``Rel.Obj.El) b, r, s])
+      else Meta.mkAppM ``LE.le #[r, s]
     Meta.mkForallFVars #[ρ] (← hs.foldrM (fun h b => do pure (mkForall `h .default (← prop h) b)) (← prop c))
   if ph.isEmpty then goal none else
     Meta.withLocalDeclD `σ substTy fun σ => do Meta.mkForallFVars #[σ] (← goal (some σ))
@@ -709,7 +709,7 @@ def lawInContext (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : List QAtomicType
       let (x, y, du) ← termAt ρ σ ph q "the rewritten part" X Y u
       let (_, _, dv) ← termAt ρ σ ph q "the rewritten part" X' Y' v
       let part ← if isEq then Meta.mkEq du dv else
-        pure (mkAppN (mkConst `Rel.Core.Rel.le [0, 0]) #[mkApp (mkConst ``Rel.Obj.El) x, mkApp (mkConst ``Rel.Obj.El) y, du, dv])
+        Meta.mkAppM ``LE.le #[du, dv]
       let some h ← (do match ← calcMatch pr part sb with
         | some h => pure (some h)
         | none => if isEq then calcMatch (← Meta.mkEqSymm pr) part sb else pure none) | continue
@@ -724,7 +724,7 @@ def lawInContext (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : List QAtomicType
         else do
           let (oa, ob, cu) ← ctxAt du
           let (_, _, cv) ← ctxAt dv
-          denMonoAt q (mkAppN (mkConst `Rel.Core.Rel.le [0, 0]) #[mkApp (mkConst ``Rel.Obj.El) oa, mkApp (mkConst ``Rel.Obj.El) ob, cu, cv]) h
+          denMonoAt q (← Meta.mkAppM ``LE.le #[cu, cv]) h
       if let some p ← calcMatch step expected true then return .ok p
       refused := some s!"the cited law fits a part, but the context rebuilt around it proves {← Meta.ppExpr (← Meta.inferType step)}"
   let cs := (holes k ⟨A, B, a⟩ ⟨A, B, b⟩).drop 1
@@ -773,7 +773,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
       let (oa, ob, a, b) ← sidesAt ρ l.sides σ cert.ph
       let stepProp (x y : Lean.Expr) : MetaM Lean.Expr :=
         if isEq then Meta.mkEq x y
-        else pure (mkAppN (mkConst `Rel.Core.Rel.le [0, 0]) #[mkApp (mkConst ``Rel.Obj.El) oa, mkApp (mkConst ``Rel.Obj.El) ob, x, y])
+        else Meta.mkAppM ``LE.le #[x, y]
       let step ← match cite w with
         | none =>
           let r ← if ← Meta.isDefEq a b then Meta.mkEqRefl a else

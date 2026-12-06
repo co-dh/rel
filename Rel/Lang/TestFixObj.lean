@@ -215,9 +215,9 @@ rel_program defCallCite where
       N(R S ∪ T)°
 
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
-/-- error: line 227, col 5: sqUnder: step at line 230, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves Core.Rel.le (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1)))
-  (Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0)), not Core.Rel.le (Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1))))
-  (Tm.den ρ ((Tm.var 0).comp (Tm.var 0))); no part of the step is the cited law (1/2 factors, 0 contexts:[]) -/
+/-- error: line 227, col 5: sqUnder: step at line 230, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1)) ≤
+  Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0), not Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1))) ≤
+  Tm.den ρ ((Tm.var 0).comp (Tm.var 0)); no part of the step is the cited law (1/2 factors, 0 contexts:[]) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program defCallTwice where

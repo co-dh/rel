@@ -46,7 +46,7 @@ scoped infixr:80 " ≫ " => Rel.comp
 scoped postfix:max "°" => Rel.recip
 scoped infixl:70 (priority := high) " ∩ " => Rel.inter
 scoped infixl:65 (priority := high) " ∪ " => Rel.union
-scoped infix:50 " ⊑ " => Rel.le
+scoped infix:50 " ⊑ " => LE.le
 scoped notation "𝟘" => Rel.zero
 scoped notation:max "𝟙" α:max => Rel.id α
 
