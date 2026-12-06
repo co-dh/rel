@@ -15,12 +15,11 @@ def Tm.single (B : Obj) : Tm (.arr B) (.arr B) := .meet (.comp (Tm.headAt (B := 
 
 theorem Tm.single_den (ρ : Val) {B : Obj} (l l' : Obj.El (.arr B)) :
     (Tm.single B).den ρ l l' ↔ (∃ a, l = [a]) ∧ l' = l := by
-  simp only [Tm.single, Tm.den, Prim.den_tau, Core.Rel.comp, Core.Rel.inter, Core.Rel.id, Tm.headAt_den]
+  simp only [Tm.single, Tm.den, Prim.den_tau, Core.Rel.comp, Relation.Comp, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Tm.headAt_den]
   constructor
-  · rintro ⟨⟨b, ⟨h, hb⟩, hl⟩, hl'⟩
-    subst hb; subst hl'
-    exact ⟨⟨l[0], by simpa using hl⟩, rfl⟩
+  · rintro ⟨⟨b, _, rfl⟩, rfl⟩
+    exact ⟨⟨b, rfl⟩, rfl⟩
   · rintro ⟨⟨a, rfl⟩, rfl⟩
-    exact ⟨⟨a, ⟨by simp, rfl⟩, rfl⟩, rfl⟩
+    exact ⟨⟨a, ⟨Nat.zero_lt_one, rfl⟩, rfl⟩, rfl⟩
 
 end Rel.Lang
