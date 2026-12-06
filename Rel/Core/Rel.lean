@@ -81,8 +81,6 @@ def junc (R : Rel α γ) (S : Rel β γ) : Rel (α ⊕ β) γ := (inl° ≫ R) �
 theorem ext {R S : Rel α β} (h : ∀ a b, R a b ↔ S a b) : R = S :=
   funext fun a => funext fun b => propext (h a b)
 
-theorem le_iff {R S : Rel α β} : R ⊑ S ↔ ∀ a b, R a b → S a b := Iff.rfl
-
 @[simp] theorem comp_apply (R : Rel α β) (S : Rel β γ) (a : α) (c : γ) : (R ≫ S) a c = ∃ b, R a b ∧ S b c := rfl
 
 @[simp] theorem recip_apply (R : Rel α β) (b : β) (a : α) : R° b a = R a b := rfl
