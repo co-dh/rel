@@ -165,7 +165,6 @@ theorem comp_val_foR {t : QAtomicType} {R : Tab A B} {S : Tab B (.atom t)} {T : 
   split at h; · cases h
   simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨c, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨T0, h0, h⟩ := h
   rw [← Array.foldlM_toList] at h
   refine foldlM_union_val_foR _ _ _ h ?_
