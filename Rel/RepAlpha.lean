@@ -870,7 +870,7 @@ theorem Lang.PF.rollX_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i6
   simp only [Lang.PF.roll, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨gl, hgl, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨gh, hgh, h⟩ := h
-  simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+  simp only [pure, Except.pure] at h; cases h
   -- a gathered bound is `c`'s at an owned row, the null row `n` elsewhere
   have hg : ∀ (z : Arr .i64 n) (cz : Opt .i64 (n + 1)) (gz : Opt .i64 n), Opt.nulRow z = .ok cz →
       Opt.gather n ix.enc cz = .ok gz → ∀ i, (P i → gz.get i = some (z.get i)) ∧ (¬P i → gz.get i = Option.none) := by
@@ -914,13 +914,13 @@ theorem Lang.PF.roll_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64
     ValsB.WFOn x P ∧ ∀ i, P i → ∀ e : G.El (Obj.fix F).El, (G.split e).1 = Lang.PF.shOf G (ValsB.row r i) →
       (∀ s ∈ (G.split e).2, s = ValsB.row (o := false) (A := .fix F) ⟨m, lo, hi, d, cf⟩ i) → ValsB.row x i = G.toEl e
   | _, _, .one, _, _, x, h, _, _, _, _, _ => by
-    simp only [Lang.PF.roll, pure, Except.pure, Except.ok.injEq] at h; subst h
+    simp only [Lang.PF.roll, pure, Except.pure] at h; cases h
     exact ⟨trivial, fun _ _ _ _ _ => rfl⟩
   | _, _, .const _, _, r, x, h, _, _, hr, _, _ => by
-    simp only [Lang.PF.roll, pure, Except.pure, Except.ok.injEq] at h; subst h
+    simp only [Lang.PF.roll, pure, Except.pure] at h; cases h
     exact ⟨hr, fun _ _ _ he _ => he.symm⟩
   | false, _, .X _, _, _, x, h, _, hP, _, _, hC => by
-    simp only [Lang.PF.roll, pure, Except.pure, Except.ok.injEq] at h; subst h
+    simp only [Lang.PF.roll, pure, Except.pure] at h; cases h
     obtain ⟨-, -, hb, hf, ht, hd⟩ := wc
     have hc : ∀ i, C i := fun i => hC i (hP rfl i) Nat.one_pos
     exact ⟨⟨trivial, trivial, fun i _ => hb i (hc i), hf, fun i _ => ht i (hc i), fun i _ => hd i (hc i)⟩,
@@ -932,7 +932,7 @@ theorem Lang.PF.roll_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64
     simp only [Lang.PF.roll, bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨x₁, h₁, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨x₂, h₂, h⟩ := h
-    simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+    simp only [pure, Except.pure] at h; cases h
     obtain ⟨w₁, s₁⟩ := Lang.PF.roll_spec F hcl hch hn hn' wc f ix r.1 x₁ h₁ P hP hr.1 hix fun i hp h0 =>
       hC i hp (by simp only [ValsB.row, Lang.PF.shOf]; omega)
     obtain ⟨w₂, s₂⟩ := Lang.PF.roll_spec F hcl hch hn hn' wc g ix r.2 x₂ h₂ P hP hr.2 hix fun i hp h0 =>
@@ -996,7 +996,7 @@ theorem Lang.PF.roll_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64
         | (rename_i h'; cases h'.symm.trans hb; done)
         | (split at h
            · rename_i ht; cases ht
-             simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+             simp only [pure, Except.pure] at h; cases h
              refine ⟨by simpa only [ValsB.WFOn, ValsB.view_ofOpt, sumWFOf] using hw, fun i hp e he _ => ?_⟩
              rw [hrow, Lang.PF.shOf_optEl] at he
              simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf]
@@ -1014,7 +1014,7 @@ theorem Lang.PF.roll_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64
         rw [Except.bind_eq_ok'] at h; obtain ⟨x₁, h₁, h⟩ := h
         rw [Except.bind_eq_ok'] at h; obtain ⟨ix₂, hix₂, h⟩ := h
         rw [Except.bind_eq_ok'] at h; obtain ⟨x₂, h₂, h⟩ := h
-        simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+        simp only [pure, Except.pure] at h; cases h
         obtain ⟨w₁, s₁⟩ := Lang.PF.roll_spec F hcl hch hn hn' wc f ix₁ r₁ x₁ h₁ _ nofun v₁
           (Arr.ownIx_spec hix₁ hn' hix) fun i hp h0 => hC i hp.1 (by rw [hrow, hp.2]; simpa [Lang.PF.shOf] using h0)
         obtain ⟨w₂, s₂⟩ := Lang.PF.roll_spec F hcl hch hn hn' wc g ix₂ r₂ x₂ h₂ _ nofun v₂
