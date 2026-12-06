@@ -63,7 +63,7 @@ theorem Tm.map_inter_le_den {A B : Obj} {R S : Tm A B} (ρ : Val) :
       (Tm.meet (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R)
         (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) S)).den ρ := by
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow]
-  rw [mapDen_inter]; exact Core.Rel.le_iff.2 fun _ _ h => h
+  rw [mapDen_inter]
 
 /-- `map_inter_coreflexive` at `F(R)`: the equation `F(X ∩ Y) = F(X) ∩ F(Y)` holds for any `X`, `Y` (not only
     coreflexives), because `F(R)` relates lists elementwise. -/
