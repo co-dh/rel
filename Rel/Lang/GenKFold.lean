@@ -663,7 +663,7 @@ theorem Tab.takewhile_holds {B : Obj} {n : USize} {P : Tab B B} {X : Vals (.arr 
     | nil => intro v w; erw [List.reverse_nil, foldrDen_nil]; rfl
     | cons x ws ih =>
       intro v w
-      erw [List.reverse_cons, foldrDen_snoc, List.foldr_append, List.foldr_cons, List.foldr_nil]
+      rw [List.reverse_cons]; erw [foldrDen_snoc]; rw [List.foldr_append, List.foldr_cons, List.foldr_nil]
       constructor
       · rintro ⟨_, v', ⟨_, rfl⟩, hs, hw⟩
         rw [ih] at hw; subst hw
