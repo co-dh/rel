@@ -36,7 +36,8 @@ theorem Tm.cutBody_den (ρ : Val) {B : Obj} (L : Tm (.arr B) .long) (N M : Tm .o
       (((∃ w, L.den ρ a w ∧ N.den ρ () w) ∧ s₁.den ρ (a, b) ys) ∨
        ((∃ w, L.den ρ b w ∧ M.den ρ () w) ∧ s₂.den ρ (a, b) ys)) := by
   simp only [Tm.cutBody, Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_uncat, Core.Rel.comp, Core.Rel.union,
-    Core.Rel.inter, Core.Rel.id, Core.Rel.recip, Function.flip_def]
+    Core.Rel.inter, Core.Rel.id, Core.Rel.recip, Function.flip_def,
+    Relation.Comp, Core.Rel.graph, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq]
   simp only [Core.Rel.graph, Prod.exists, Prod.mk.injEq, exists_eq_left]
   constructor <;> grind
 
@@ -199,7 +200,8 @@ theorem Tm.cutVar_den (ρ : Val) {B : Obj} (k : Nat) (s₁ s₂ : Tm (.prod (.ar
   · intro w
     simp only [Tm.negVar, Tm.den]
     erw [Prim.den_minusRow]
-    simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, hz, hn, Prod.exists, exists_eq_left,
+    simp only [Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Pi.inf_apply, inf_Prop_eq,
+      hz, hn, Prod.exists, exists_eq_left,
       exists_eq_right]
     rw [← stepDen_zero_sub]
     constructor
