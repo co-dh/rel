@@ -2766,7 +2766,7 @@ def convTm {A B : Obj} (δ : Dem) (ds : List Bool) (t : Tm A B) : Except String 
     | .ok r, .ok s => pure (.meet r s)
     | r, s => do
       let l := match r, s with | .error l, _ => l | _, .error l => l | _, _ => ""
-      match A, R, S with
+      match (dependent := true) A, R, S with
       | .prod _ _, R, S => match convProj δ R, convProj δ S with
         | .ok x, .ok y => match Proj.meet x y with | .inl p => pure p | .inr _ => throw l
         | _, _ => throw l
@@ -2921,7 +2921,7 @@ def uniPart (δ : Dem) (o : OTy) (A : Obj) : Except Err (Option (Tm A A)) := do
     -- the one reader that forces the universe: a product past `crossMax` fails the definition that reads it
     let ⟨_, U⟩ ← U.get.mapError fun e => (⟨dp, .user e⟩ : Err)
     return ← if h : A' = A then pure (some (.uni (h ▸ U))) else internal dp "universe objects disagree"
-  match o, A with
+  match (dependent := true) o, A with
   -- an object variable's universe is its constant's argument even where the call puts an unbounded object (`num`)
   | .base n, _ => match objs.lookup n with
     | some { uniVar := some k, .. } => pure (some (.var k))
@@ -3036,7 +3036,8 @@ def symOrd (δ : Dem) (p : Pos) (op : String) (P : Option Res)
           | none => pure r
           | some ⟨A', B', s⟩ =>
             if h' : A' = .atom .sym ∧ B' = .atom .sym then
-              match A', B', s, h' with | _, _, s, ⟨rfl, rfl⟩ => pure (Tm.comp s r)
+              -- a term match: a `do` match refines no type unless it is the block's result (v4.33)
+              (match A', B', s, h' with | _, _, s, ⟨rfl, rfl⟩ => pure (Tm.comp s r))
             else internal dp s!"the set of {op} is at {repr A'} ⟶ {repr B'}, not sym ⟶ sym"
         let ⟨X, t⟩ := mk Q (← (convTm δ [] Q).mapError (⟨p, .user ·⟩))
         pure ⟨X, .atom .sym, t⟩
@@ -3329,7 +3330,7 @@ def build (δ : Dem) : Pre → Except Err Res
     let U ← uniTm objs mc dp den δ p n B "≤"
     let ⟨X, Y, c⟩ ← build δ d
     if h : X = .prod B B ∧ Y = .prod B B then
-      match X, Y, c, h with | _, _, c, ⟨rfl, rfl⟩ => pure ⟨_, _, Tm.cmpDef c U⟩
+      match (dependent := true) X, Y, c, h with | _, _, c, ⟨rfl, rfl⟩ => pure ⟨_, _, Tm.cmpDef c U⟩
     else internal dp "the order test's objects"
   | .lt p n rk df => do
     if symObj objs mc n then
@@ -3341,7 +3342,7 @@ def build (δ : Dem) : Pre → Except Err Res
     let U ← uniTm objs mc dp den δ p n B "<"
     let ⟨X, Y, c⟩ ← build δ d
     if h : X = .prod B B ∧ Y = .prod B B then
-      match X, Y, c, h with | _, _, c, ⟨rfl, rfl⟩ => pure ⟨_, _, Tm.cmpDef c U⟩
+      match (dependent := true) X, Y, c, h with | _, _, c, ⟨rfl, rfl⟩ => pure ⟨_, _, Tm.cmpDef c U⟩
     else internal dp "the order test's objects"
   -- `asc(P)` at `sym`: `asc(ran(P r)) (P r)°`, the set `P` through the ranks, numbered, and back through them
   | .ranked (.prim r [x] s t q) rk => do
