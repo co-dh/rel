@@ -165,10 +165,11 @@ abbrev leqDen (t : QAtomicType) (TU : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom
 
 theorem leqDen_iff (t : QAtomicType) (TU : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom t))) (a b : Obj.El (.atom t)) :
     leqDen t TU a b ↔ (∃ v, TU a v) ∧ (∃ v, TU b v) ∧ leAt t a b := by
+  -- v4.33's simp leaves the inner `leAt t ≫ inU TU` folded: `inU TU b b` is matched as `𝟙 ∩ TU ≫ TU°`
   simp only [Core.Rel.comp_apply, inU_iff]
   constructor
-  · rintro ⟨_, ⟨rfl, ha⟩, _, h, rfl, hb⟩; exact ⟨ha, hb, h⟩
-  · rintro ⟨ha, hb, h⟩; exact ⟨a, ⟨rfl, ha⟩, b, h, rfl, hb⟩
+  · rintro ⟨_, ⟨rfl, ha⟩, _, h, rfl, v, hb, -⟩; exact ⟨ha, ⟨v, hb⟩, h⟩
+  · rintro ⟨ha, ⟨v, hb⟩, h⟩; exact ⟨a, ⟨rfl, ha⟩, b, h, rfl, v, hb, hb⟩
 
 /-- `<` on the universe `TU` of the atom `t`. -/
 abbrev ltDen (t : QAtomicType) (TU : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom t))) : Core.Rel (Obj.El (.atom t)) (Obj.El (.atom t)) :=
@@ -178,8 +179,8 @@ theorem ltDen_iff (t : QAtomicType) (TU : Core.Rel (Obj.El (.atom t)) (Obj.El (.
     ltDen t TU a b ↔ (∃ v, TU a v) ∧ (∃ v, TU b v) ∧ ltAt t a b := by
   simp only [Core.Rel.comp_apply, inU_iff]
   constructor
-  · rintro ⟨_, ⟨rfl, ha⟩, _, h, rfl, hb⟩; exact ⟨ha, hb, h⟩
-  · rintro ⟨ha, hb, h⟩; exact ⟨a, ⟨rfl, ha⟩, b, h, rfl, hb⟩
+  · rintro ⟨_, ⟨rfl, ha⟩, _, h, rfl, v, hb, -⟩; exact ⟨ha, ⟨v, hb⟩, h⟩
+  · rintro ⟨ha, ⟨v, hb⟩, h⟩; exact ⟨a, ⟨rfl, ha⟩, b, h, rfl, v, hb, hb⟩
 
 /-- The word `Int64`'s verb `k` answers on `p`: `some` of the step when it is not the null and, for `+ - *`, not wrapped. -/
 def stepOpt (k : UInt8) (p : Int64 × Int64) : Option Int64 :=
@@ -392,8 +393,8 @@ theorem foldrChain_cons {E V : Obj} (Te : Core.Rel (Obj.El V) (Obj.El V)) (TS : 
   · rintro ⟨_ | ⟨y, ys⟩, hy, ⟨a, ha⟩, hs, rfl⟩
     · simp at hy
     · simp only [List.length_cons, Nat.add_right_cancel_iff] at hy
-      exact ⟨ys[0]'(by omega), ⟨ys, hy, ⟨a, by simpa using ha⟩, fun t ht => by simpa using hs (t + 1) (by simpa using ht), rfl⟩,
-        by simpa using hs 0 (by simp)⟩
+      exact ⟨ys[0]'(by omega), ⟨ys, hy, ⟨a, by simpa using ha⟩, fun t ht => hs (t + 1) (Nat.succ_lt_succ ht), rfl⟩,
+        hs 0 (Nat.zero_lt_succ _)⟩
   · rintro ⟨u, ⟨ys, hy, ⟨a, ha⟩, hs, rfl⟩, hS⟩
     refine ⟨w :: ys, by simp [hy], ⟨a, by simpa using ha⟩, fun t ht => ?_, rfl⟩
     cases t with
@@ -887,7 +888,7 @@ abbrev loopDen {X Y : Obj} (T : Core.Rel (Obj.El (.prod X Y)) (Obj.El X)) : Core
 
 theorem loopDen_iff {X Y : Obj} (T : Core.Rel (Obj.El (.prod X Y)) (Obj.El X)) (p : Obj.El (.prod X (.arr Y))) (c : X.El) :
     loopDen T p c ↔ ∃ g : Nat → X.El, g 0 = p.1 ∧ (∀ t (ht : t < p.2.length), T (g t, p.2[t]'ht) (g (t + 1))) ∧ c = g p.2.length := by
-  rw [loopDen, foldIDen_iff, foldDen_iff]
+  rw [loopDen, foldIDen_iff]; erw [foldDen_iff]
   simp only [Core.Rel.comp, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph]
   constructor
   · rintro ⟨ys, hy, ⟨a, ha⟩, hs, rfl⟩
@@ -1052,7 +1053,7 @@ theorem Prim.den_domRow {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :
   have hf : rowDens.find? (·.1.sym == domRow.sym) =
       some ⟨RowCode.dom, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ∩ T ≫ T°⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- `dom(𝟙) = 𝟙`, at the row as a variable equal to `domRow` (a quoted row is a `Prim.mk` literal): with
@@ -1072,7 +1073,7 @@ theorem Prim.den_ranRow {A B : Obj} (T : Core.Rel (Obj.El A) (Obj.El B)) :
   have hf : rowDens.find? (·.1.sym == ranRow.sym) =
       some ⟨RowCode.ran, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ∩ T° ≫ T°°⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- `nilRow` at `A ⟶ [B]` means `nilDen`; its definition `Λ(𝟘)` means the same (`Tm.nilDef_den`). -/
@@ -1082,7 +1083,7 @@ theorem Prim.den_nilRow {A B : Obj} : Prim.den nilRow A (.arr B) [] = nilDen := 
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == nilRow.sym) = some ⟨RowCode.nil, fun _ _ => nilDen⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `elemsRow` at `P(B) ⟶ [B]` means `elemsDen`. -/
 theorem Prim.den_elemsRow {B : Obj} : Prim.den elemsRow (.set B) (.arr B) [] = elemsDen := by
@@ -1091,7 +1092,7 @@ theorem Prim.den_elemsRow {B : Obj} : Prim.den elemsRow (.set B) (.arr B) [] = e
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == elemsRow.sym) = some ⟨RowCode.elems, fun _ _ => elemsDen⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `Tm.dom R`, `domRow` given `R`, means `𝟙 ∩ R R°` (`Prim.den_domRow`). -/
 theorem Tm.dom_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.dom R).den ρ = 𝟙 _ ∩ R.den ρ ≫ (R.den ρ)° := by
@@ -1129,7 +1130,7 @@ theorem Prim.den_estRow {B : Obj} (T : Core.Rel (Obj.El (.prod B B)) (Obj.El (.p
   have hf : rowDens.find? (·.1.sym == estRow.sym) = some ⟨RowCode.est, fun σ =>
       Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) estDen⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- `frontRow` at `[B] ⟶ [B]` given the pair test `T` means `frontDen T`; its definition `Λ(∋ − ∋ (Q − Q°))` means
@@ -1142,7 +1143,7 @@ theorem Prim.den_frontRow {B : Obj} (T : Core.Rel (Obj.El (.prod B B)) (Obj.El (
   have hf : rowDens.find? (·.1.sym == frontRow.sym) = some ⟨RowCode.front, fun σ =>
       Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) frontDen⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- `Tm.est Q`, `estRow` given the pair test `Q`, means `estDen` of it (`Prim.den_estRow`). -/
@@ -1161,7 +1162,7 @@ theorem Prim.den_succRow : Prim.den succRow .long .long [] = fun u w => w = Ew.i
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == succRow.sym) =
       some ⟨⟨"succ", fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ _ => succOn (σ₁ σ)⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `arithRow "plus"` at the atom `t` is `stepAt t add` (`stepOn`). -/
 theorem Prim.den_plusRow {t : QAtomicType} :
@@ -1171,7 +1172,7 @@ theorem Prim.den_plusRow {t : QAtomicType} :
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == (arithRow "plus").sym) =
       some ⟨⟨"plus", fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn Ew.add (σ₁ σ)⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; rw [dif_pos ⟨rfl, rfl⟩]; rfl
+  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- **`succ` cut to a coreflexive `U` is `succDen`**: `U succ U` (`Tm.cut1`) keeps `u` and `u + 1` both in `U`. -/
 theorem Tm.cut1_succ_den (ρ : Val) (U : Tm .long .long) (hU : ∀ x y, U.den ρ x y → x = y) :
@@ -1751,9 +1752,9 @@ theorem Prim.den_map_congr {r : Prim} (hr : (r.sym == mapRow.sym) = true) {A B C
       simp only [Sem.one]
       by_cases hc : C = σ₁ σ ∧ D = σ₂ σ
       · obtain ⟨rfl, rfl⟩ := hc
-        rw [dif_pos ⟨rfl, rfl⟩, dif_pos ⟨rfl, rfl⟩, mapDen_all2, mapDen_all2]
+        erw [dif_pos ⟨rfl, rfl⟩, dif_pos ⟨rfl, rfl⟩, mapDen_all2, mapDen_all2]
         exact All2.local_iff fun x hx y => h x (Tm.den_memAt ▸ hx) y
-      · rw [dif_neg hc, dif_neg hc]
+      · erw [dif_neg hc, dif_neg hc]
     · rw [dif_neg hh, dif_neg hh]
 
 /-- A row `dom(T)` at `a` reads `T` only at `a`. -/

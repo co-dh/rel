@@ -244,7 +244,7 @@ theorem foldlM_ok {step : Array UInt64 → Nat → Except String (Array UInt64)}
   | m + 1, hs => by
     obtain ⟨w, hw⟩ := foldlM_ok o m fun o k hk => hs o k (by omega)
     obtain ⟨o', ho⟩ := hs w m (by omega)
-    exact ⟨o', by rw [List.range_succ, List.foldlM_append, hw]; simpa [List.foldlM] using ho⟩
+    exact ⟨o', by rw [List.range_succ, List.foldlM_append, hw]; simpa [List.foldlM, show Except.ok w = pure w from rfl] using ho⟩
 
 theorem scatterWords_ok {op : Op} {f : UInt64 → UInt64 → UInt64} (hf : ∀ a x, op.eval a x = .ok (f a x))
     {is es : Array UInt64} {n : Nat} {fill : UInt64} (hi : ∀ k < is.size, (is[k]?.getD 0).toNat < n) :
@@ -371,7 +371,6 @@ theorem rank_spec (ds : Array UInt64) (n B : Nat) (hn : n < 2 ^ 64) :
     obtain ⟨e, i, hi, rfl⟩ : ∃ e i, i < n ∧ t = n * e + i :=
       ⟨t / n, t % n, Nat.mod_lt _ hn0, (Nat.div_add_mod t n).symm⟩
     obtain ⟨hm, hv⟩ := div_mod_idx (e := e) hi
-    dsimp only
     rw [rankSeg_get ht, rankCol_get ht, hm, hv]
     by_cases hi0 : i = 0
     · subst hi0
@@ -389,7 +388,6 @@ theorem rank_spec (ds : Array UInt64) (n B : Nat) (hn : n < 2 ^ 64) :
       · exact h
     have := cp_le (fun x => decide ((ds[x]?.getD 0).toNat = t / n)) (t % n + 1)
     have := Nat.mod_lt t hn0
-    dsimp only
     omega
 
 /-- The words `placeWords` computes are `placeD`. -/
@@ -446,13 +444,11 @@ theorem countPass_stable (B : Nat) (k : Array UInt64) (p : List Nat) (hn : p.len
     · intro i hi
       have hseg : (Array.replicate B (0 : UInt64))[i]?.getD 0 = 0 := by
         rw [Array.getElem?_replicate]; split <;> rfl
-      dsimp only
       rw [hhv' i (by omega), offD_succ, hseg]
       by_cases h0 : i = 0
       · subst h0; simp [offD]
       · rw [if_pos ⟨by omega, rfl⟩, Nat.sub_add_cancel (by omega)]
     · intro i hi
-      dsimp only
       rw [offD_eq]
       have := cp_le (fun s => decide (d s < i + 1)) p.length
       omega
@@ -575,6 +571,7 @@ theorem ascGrade_eq_passes (B : Nat) (m : Nat) (hm : m < 2 ^ 64) :
   | [], _ => by simp [ascGrade_nil]; rfl
   | c :: cs, h => by
     rw [List.reverse_cons, List.foldlM_append, ascGrade_eq_passes B m hm cs fun c' hc' => h c' (List.mem_cons_of_mem _ hc')]
-    simpa using ascGrade_cons B c cs m hm (h c List.mem_cons_self)
+    -- v4.33's simp no longer reads `Except.ok` as `pure`, so the monad laws need it named
+    simpa [show Except.ok (ascGrade m cs) = pure (ascGrade m cs) from rfl] using ascGrade_cons B c cs m hm (h c List.mem_cons_self)
 
 end Rel.Verify

@@ -699,13 +699,13 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
     · rename_i hd
       exact ident (fun x _ _ => same_word x (by simpa [hd] using he x)) h
     refine spanEnds_sound (F := fun v => v + d) hle h (fun x _ _ => he x)
-      (.inl fun _ _ _ _ _ => by dsimp only; omega) fun C D e x _ _ => ?_
+      (.inl fun _ _ _ _ _ => by omega) fun C D e x _ _ => ?_
     cases e; rw [Int64.ofInt_add, hx, Int64.one_mul]
   have flip : ∀ d : Int, (∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt →
         ∃ y, f x = .ok y ∧ y.toInt64 = Int64.ofInt (d - x.toInt64.toInt)) →
       Op.spanEnds s (d - s.lo.toInt) (d - s.hi.toInt) (some (-1, Int64.ofInt d)) = some s' → Span.Sound f s s' := by
     intro d he h
-    refine spanEnds_sound (F := fun v => d - v) hle h he (.inr fun _ _ _ _ _ => by dsimp only; omega) fun C D e x _ _ => ?_
+    refine spanEnds_sound (F := fun v => d - v) hle h he (.inr fun _ _ _ _ _ => by omega) fun C D e x _ _ => ?_
     cases e
     rw [Int64.ofInt_sub, hx, Int64.neg_mul, Int64.one_mul, Int64.sub_eq_add_neg, Int64.add_comm]
   have mono : ∀ g : Int → Int, (∀ x : UInt64, s.lo.toInt ≤ x.toInt64.toInt → x.toInt64.toInt ≤ s.hi.toInt →
@@ -747,16 +747,14 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
     · refine ident (fun x h1 h2 => same_word x ?_) h
       obtain ⟨y, hy, e⟩ := he x h1 h2
       exact ⟨y, hy, by rwa [show Min.min (Op.i k).toInt x.toInt64.toInt = x.toInt64.toInt by omega] at e⟩
-    refine spanEnds_sound (F := fun v => Min.min (Op.i k).toInt v) hle h he (.inl fun u v _ _ _ => by dsimp only; omega)
+    refine spanEnds_sound (F := fun v => Min.min (Op.i k).toInt v) hle h he (.inl fun u v _ _ _ => by omega)
       fun C D e x h1 h2 => ?_
     split at e
     · cases e
-      dsimp only
       rw [show Min.min (Op.i k).toInt x.toInt64.toInt = (Op.i k).toInt by omega, Int64.ofInt_toInt]
       simp
     · split at e
       · cases e
-        dsimp only
         rw [show Min.min (Op.i k).toInt x.toInt64.toInt = x.toInt64.toInt by omega, hx]
         simp
       · cases e
@@ -771,16 +769,14 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
     · refine ident (fun x h1 h2 => same_word x ?_) h
       obtain ⟨y, hy, e⟩ := he x h1 h2
       exact ⟨y, hy, by rwa [show Max.max (Op.i k).toInt x.toInt64.toInt = x.toInt64.toInt by omega] at e⟩
-    refine spanEnds_sound (F := fun v => Max.max (Op.i k).toInt v) hle h he (.inl fun u v _ _ _ => by dsimp only; omega)
+    refine spanEnds_sound (F := fun v => Max.max (Op.i k).toInt v) hle h he (.inl fun u v _ _ _ => by omega)
       fun C D e x h1 h2 => ?_
     split at e
     · cases e
-      dsimp only
       rw [show Max.max (Op.i k).toInt x.toInt64.toInt = (Op.i k).toInt by omega, Int64.ofInt_toInt]
       simp
     · split at e
       · cases e
-        dsimp only
         rw [show Max.max (Op.i k).toInt x.toInt64.toInt = x.toInt64.toInt by omega, hx]
         simp
       · cases e
@@ -793,13 +789,11 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
           then some (0, Int64.ofInt (if P s.lo.toInt then 1 else 0)) else none) = some s' → Span.Sound f s s' := by
     intro b P _ he hb hm h
     refine mono (fun v => if P v then 1 else 0) (fun x _ _ => ⟨_, he x, ?_⟩) ?_ h
-    · dsimp only
-      by_cases hp : P x.toInt64.toInt
+    · by_cases hp : P x.toInt64.toInt
       · rw [(hb x).2 hp, if_pos hp]; rfl
       · rw [Bool.eq_false_iff.2 (mt (hb x).1 hp), if_neg hp]; rfl
     · refine hm.imp (fun hm u v _ huv _ => ?_) (fun hm u v _ huv _ => ?_) <;>
       · have := hm u v huv
-        dsimp only
         split <;> split <;> first | omega | (exfalso; apply ‹¬ _›; exact this ‹_›)
   -- `v div c`, monotone by the sign of `c`
   have byK : (Op.i k).toInt ≠ 0 → (∀ x : UInt64, ∃ y, f x = .ok y ∧
@@ -865,11 +859,9 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
         rw [Int.fmod_def, this]; omega
       refine spanEnds_sound (F := fun v => v.fmod (Op.i k).toInt) hle h (fun x _ _ => he x) (.inl ?_) ?_
       · intro u v h1 huv h2
-        dsimp only
         rw [hv u h1 (by omega), hv v (by omega) h2]; omega
       · intro C D e x h1 h2
         cases e
-        dsimp only
         rw [hv _ h1 h2, Int64.ofInt_add, hx, Int64.one_mul]
     · split at h
       case isFalse => cases h
@@ -921,10 +913,10 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
       refine mono (fun v => if v = (Op.i k).toInt then yes else no) (fun x _ _ => he x) ?_ h
       have : (Op.i k).toInt ≤ s.lo.toInt ∨ s.hi.toInt ≤ (Op.i k).toInt := by omega
       rcases this with this | this <;> rcases hyn with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · exact .inr fun u v _ _ _ => by dsimp only; split <;> split <;> omega
-      · exact .inl fun u v _ _ _ => by dsimp only; split <;> split <;> omega
-      · exact .inl fun u v _ _ _ => by dsimp only; split <;> split <;> omega
-      · exact .inr fun u v _ _ _ => by dsimp only; split <;> split <;> omega
+      · exact .inr fun u v _ _ _ => by split <;> split <;> omega
+      · exact .inl fun u v _ _ _ => by split <;> split <;> omega
+      · exact .inl fun u v _ _ _ => by split <;> split <;> omega
+      · exact .inr fun u v _ _ _ => by split <;> split <;> omega
     · refine env _ _ (fun x _ _ => ?_) h
       obtain ⟨y, hy, hy'⟩ := he x
       refine ⟨y, hy, ?_⟩
@@ -942,7 +934,7 @@ theorem Op.span_sound {o : Op} {acc : Bool} {k : UInt64} {s s' : Span} (hle : s.
     refine flip _ (fun x _ _ => ⟨_, hf x, ?_⟩) h
     simp only [UInt64.toInt64_sub, Int64.ofInt_sub, hx, hc]
   case sub.true =>
-    refine shift _ (fun x => ⟨_, hf x, ?_⟩) (by simpa only [← Int.sub_eq_add_neg] using h)
+    refine shift (-(Op.i k).toInt) (fun x => ⟨_, hf x, ?_⟩) (by simpa only [Int.sub_eq_add_neg] using h)
     rw [← Int.sub_eq_add_neg, UInt64.toInt64_sub, Int64.ofInt_sub, hx, hc, Int64.ofInt_toInt]
   case mul.false | mul.true =>
     split at h

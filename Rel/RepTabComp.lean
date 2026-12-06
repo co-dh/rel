@@ -105,7 +105,6 @@ theorem compBlocks_canon {R : Tab A B} {S : Tab B C} {nb : Nat} {bid : Arr .i64 
   split at h; · cases h
   rename_i hnb
   simp only [bind] at h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨T0, h0, h⟩ := h
   rw [← Array.foldlM_toList, Array.toList_range] at h

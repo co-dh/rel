@@ -932,7 +932,7 @@ def readCsvDict (D : Dict) (K S : Schema) (cols : Db.CsvCols) (path : String) (s
   let done (es : List Part) : Except String Unit :=
     unless es.isEmpty do .error s!"{path}: {es.length} column parts past the schema"
   let ns := cols.map (·.1)
-  match K with
+  match (dependent := true) K with
   | [] => IO.ofExcept (do let (v, es, _) ← side S es ns; done es; pure (← frame v, ds))
   | K => IO.ofExcept (do
     let (k, es, ns) ← side K es ns
