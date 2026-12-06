@@ -45,10 +45,10 @@ pub fn flat<const W: usize>(c: &Coc, sw: u8, f: [u8; W], ix: &[i64], o: &mut [u8
 }
 // A column whose blocks disagree has no flat form: a run of indices in one block that
 // is an eighth of a block long decodes the block once into the scratch (on the source's own grid, whatever its `lg`;
-// allocated at the first such run, so a gather of short runs never zeroes it), a shorter one is read through `get`.
+// never zeroed, so a gather of short runs pays nothing for it), a shorter one is read through `get`.
 pub fn runs<const W: usize>(c: &Coc, f: [u8; W], ix: &[i64], o: &mut [u8]) {
     let (sn, lg) = (c.meta.n, c.meta.lg);
-    let mut buf: Option<crate::pod::Scr<u64>> = None;
+    let mut buf = crate::pod::Scr::<u64>::new();
     let d = o.as_chunks_mut::<W>().0;
     let mut j = 0;
     while j < ix.len() {
@@ -65,7 +65,7 @@ pub fn runs<const W: usize>(c: &Coc, f: [u8; W], ix: &[i64], o: &mut [u8]) {
             }
         } else {
             let s = Blocks::new(crate::blocks::Src::For(*c), sn);
-            let bb = s.load_w(b, s.span(b).1, W, crate::pod::bytes_mut(buf.get_or_insert_with(|| crate::pod::Scr::new(c.meta.blk() * W.div_ceil(8)))));
+            let bb = s.load_w(b, s.span(b).1, W, crate::pod::bytes_mut(buf.uninit(c.meta.blk() * W.div_ceil(8))));
             for k in j..e {
                 let u = ix[k] as u64;
                 d[k] = if u < sn as u64 { bb[(u as usize - blo) * W..][..W].try_into().unwrap() } else { f };

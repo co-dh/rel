@@ -101,9 +101,10 @@ impl<'a> Blocks<'a> {
     /// Elements `at .. at + cnt` at width `w`, as the slice of `buf` they are restored into: one or more of this source's own
     /// blocks, whichever its block size cuts them from.
     pub fn range<'b>(&self, at: usize, cnt: usize, w: usize, buf: &'b mut [u8]) -> &'b [u8] where 'a: 'b {
-        let mut tmp = pod::Scr::<u64, 1024>::new((self.blk() * w).div_ceil(8));
+        let mut st = pod::Scr::<u64>::new();
+        let tmp = st.uninit((self.blk() * w).div_ceil(8));
         for (b, blo, s, e) in self.tiles(at, at + cnt) {
-            let x = self.view(b, w, pod::bytes_mut(&mut tmp));
+            let x = self.view(b, w, pod::bytes_mut(tmp));
             buf[(s - at) * w..(e - at) * w].copy_from_slice(&x[(s - blo) * w..(e - blo) * w]);
         }
         &buf[..cnt * w]
@@ -124,7 +125,7 @@ mod tests {
         for (b, lo, nb) in d.walk() {
             assert_eq!(lo, got);
             got += nb;
-            let (mut x, mut y) = (pod::Scr::<u64>::new(1024), pod::Scr::<u64>::new(1024));
+            let (mut x, mut y) = ([0u64; 1024], [0u64; 1024]);
             assert_eq!(d.view(b, 4, pod::bytes_mut(&mut x)), i.view(b, 4, pod::bytes_mut(&mut y)));
         }
         assert_eq!(got, n);

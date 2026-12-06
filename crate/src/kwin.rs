@@ -34,8 +34,9 @@ pub fn keys_blk(kind: u8, c: &Coc, b: usize, k: &mut [u64]) {
     let w = c.meta.w(b);
     // an odd width is decoded (base + residual)
     if !matches!(w, 0 | 8 | 16 | 32 | 64) {
-        let mut dec = crate::pod::Scr::<i64>::new(c.meta.blk());
-        c.decode_blk(b, cnt, &mut dec);
+        let mut st = crate::pod::Scr::<i64>::new();
+        let dec = st.uninit(c.meta.blk());
+        c.decode_blk(b, cnt, dec);
         for j in 0..cnt { k[j] = dec[j] as u64 & mask ^ flip }
         return;
     }

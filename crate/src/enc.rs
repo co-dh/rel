@@ -48,9 +48,10 @@ pub fn pack_block<T: Elt>(dst: &mut [u8], src: &[T], nb: usize, base: i64, w: u8
     }
     // a lane width through `by_width!`; an odd one packed by `simd::res_pack`
     if w & w.wrapping_sub(1) == 0 { return crate::by_width!(w, pack_at::<T>(dst, src, base)) }
-    let mut v = crate::pod::Scr::<u64>::new(nb.next_multiple_of(64));
+    let mut st = crate::pod::Scr::<u64>::new();
+    let v = st.uninit(nb);
     for (o, x) in v.iter_mut().zip(src) { *o = r(x) }
-    crate::simd::res_pack(&v, w, nb, dst)
+    crate::simd::res_pack(v, w, nb, dst)
 }
 /// The writer's FoR block, Lean `Coc.blockOf`: base the minimum, width the bit length of `max - min`, `bsum` skipping nulls.
 pub fn encode_meta_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize) {
@@ -117,11 +118,11 @@ pub fn nul_pack(p: &mut EncPack, x: &[u8], width: usize, nul: &[u8], lo: usize) 
     fn go<T: Elt>(p: &mut EncPack, x: &[u8], nul: &[u8], lo: usize) {
         let (base, d, nb) = (p.base, p.width & crate::coc::WIDTH_MASK, p.nb);
         // packed from `i64`: the base is below the element type's range where the least value is the type's least
-        let mut ys = crate::pod::Scr::<i64>::filled(nb, base);
-        let y: &mut [i64] = &mut ys;
-        for (i, v) in elts::<T>(x, "coc_enc_nul_pack")[..nb].iter().enumerate() {
+        let mut st = crate::pod::Scr::<i64>::new();
+        let y = st.uninit(nb);
+        for (i, (o, v)) in y.iter_mut().zip(&elts::<T>(x, "coc_enc_nul_pack")[..nb]).enumerate() {
             let k = v.i();
-            if !is_nul(nul, lo + i) && k != i64::MIN { y[i] = k }
+            *o = if !is_nul(nul, lo + i) && k != i64::MIN { k } else { base };
         }
         if d != 0 { pack_block(p.res, y, nb, base, d) }
     }

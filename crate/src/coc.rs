@@ -77,8 +77,8 @@ impl<'a> Coc<'a> {
         let p = &self.pack[at..at + self.meta.blk() * w as usize / 8];
         // an odd width decoded in one pass, the lanes never stored
         if !crate::simd::res_unpack_add(p, w, nb, base, crate::pod::bytes_mut(out), size_of::<T>() as u32) {
-            let mut lb = crate::pod::Scr::<u64>::new(self.meta.blk());
-            let p = lanes(p, &mut w, nb, crate::pod::bytes_mut(&mut lb));
+            let mut lb = crate::pod::Scr::<u64>::new();
+            let p = lanes(p, &mut w, nb, crate::pod::bytes_mut(lb.uninit(self.meta.blk())));
             crate::by_width!(w, load_lanes::<T>(p, base, out))
         }
     }
