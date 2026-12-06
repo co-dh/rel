@@ -223,18 +223,11 @@ theorem Tm.cprTm_iff {A B : Obj} (ρ : Val) (a : A.El) (ys : List B.El) (l : Lis
     (Tm.cprTm A B).den ρ (a, ys) l ↔ l = ys.map fun b => (a, b) := by
   have hT : ∀ s y w, (Tm.cprStep A B).den ρ (s, y) w ↔ w = (s.1, s.2 ++ [(s.1, y)]) := by
     rintro ⟨a, acc⟩ y w
-    simp only [Tm.cprStep, Tm.den, Prim.den_snoc, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
+    simp only [Tm.cprStep, Tm.den, Prim.den_snoc, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
     obtain ⟨w1, w2⟩ := w
     simp [Prod.ext_iff, eq_comm]
-    intro h
-    subst h
-    constructor
-    · rintro ⟨_, _, _, ⟨rfl, rfl, rfl⟩, h⟩
-      exact h
-    · intro h
-      exact ⟨_, _, _, ⟨rfl, rfl, rfl⟩, h⟩
   have hl := fun s l c => loopDen_foldl (T := (Tm.cprStep A B).den ρ) (f := fun s y => (s.1, s.2 ++ [(s.1, y)])) hT s l c
-  simp only [Tm.cprTm, Tm.cprStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.comp,
+  simp only [Tm.cprTm, Tm.cprStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.comp, Relation.Comp,
     Core.Rel.rpair, Core.Rel.graph] at hl ⊢
   have hf : ∀ (acc : List (A.prod B).El) (zs : List B.El),
       zs.foldl (fun s y => (s.1, s.2 ++ [(s.1, y)])) (a, acc) = (a, acc ++ zs.map fun b => (a, b)) := by
@@ -265,7 +258,7 @@ theorem Tm.setifyCprList_den {A B : Obj} (ρ : Val) :
       (Tm.lam (Tm.pair Tm.outl (Tm.comp Tm.outr Tm.mem) : Tm (.prod A (.arr B)) (.prod A B))).den ρ p s
   refine (exists_congr fun l => and_congr_left' (Tm.cprTm_iff ρ a ys l)).trans ?_
   simp only [exists_eq_left]
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
   have hm : ∀ {C : Obj} (l : List C.El) (b : C.El), memDen l b ↔ b ∈ l := fun _ _ => Iff.rfl
   simp only [hm, List.mem_map]
   constructor
@@ -330,18 +323,11 @@ theorem Tm.cplTm_iff {A B : Obj} (ρ : Val) (xs : List A.El) (b : B.El) (l : Lis
     (Tm.cplTm A B).den ρ (xs, b) l ↔ l = xs.map fun a => (a, b) := by
   have hT : ∀ s y w, (Tm.cplStep A B).den ρ (s, y) w ↔ w = (s.1, s.2 ++ [(y, s.1)]) := by
     rintro ⟨b, acc⟩ y w
-    simp only [Tm.cplStep, Tm.den, Prim.den_snoc, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
+    simp only [Tm.cplStep, Tm.den, Prim.den_snoc, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
     obtain ⟨w1, w2⟩ := w
     simp [Prod.ext_iff, eq_comm]
-    intro h
-    subst h
-    constructor
-    · rintro ⟨_, _, _, ⟨rfl, rfl, rfl⟩, h⟩
-      exact h
-    · intro h
-      exact ⟨_, _, _, ⟨rfl, rfl, rfl⟩, h⟩
   have hl := fun s l c => loopDen_foldl (T := (Tm.cplStep A B).den ρ) (f := fun s y => (s.1, s.2 ++ [(y, s.1)])) hT s l c
-  simp only [Tm.cplTm, Tm.cplStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.comp,
+  simp only [Tm.cplTm, Tm.cplStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.comp, Relation.Comp,
     Core.Rel.rpair, Core.Rel.graph] at hl ⊢
   have hf : ∀ (acc : List (A.prod B).El) (zs : List A.El),
       zs.foldl (fun s y => (s.1, s.2 ++ [(y, s.1)])) (b, acc) = (b, acc ++ zs.map fun a => (a, b)) := by
@@ -372,7 +358,7 @@ theorem Tm.setifyCplList_den {A B : Obj} (ρ : Val) :
       (Tm.lam (Tm.pair (Tm.comp Tm.outl Tm.mem) Tm.outr : Tm (.prod (.arr A) B) (.prod A B))).den ρ p s
   refine (exists_congr fun l => and_congr_left' (Tm.cplTm_iff ρ xs b l)).trans ?_
   simp only [exists_eq_left]
-  simp only [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
+  simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
   have hm : ∀ {C : Obj} (l : List C.El) (b : C.El), memDen l b ↔ b ∈ l := fun _ _ => Iff.rfl
   simp only [hm, List.mem_map]
   constructor
@@ -438,16 +424,12 @@ theorem Tm.cppTm_iff {A B : Obj} (ρ : Val) (xs : List A.El) (ys : List B.El) (l
     (Tm.cppTm A B).den ρ (xs, ys) l ↔ l = xs.flatMap fun a => ys.map fun b => (a, b) := by
   have hT : ∀ s y w, (Tm.cppStep A B).den ρ (s, y) w ↔ w = (s.1, s.2 ++ s.1.map fun b => (y, b)) := by
     rintro ⟨ys', acc⟩ a w
-    simp only [Tm.cppStep, Tm.den, Prim.den_cat, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]
+    simp only [Tm.cppStep, Tm.den, Prim.den_cat, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
     obtain ⟨w1, w2⟩ := w
     simp [Prod.ext_iff, eq_comm]
     intro h
     subst h
-    constructor
-    · rintro ⟨_, b, ⟨rfl, _, _, ⟨rfl, rfl⟩, hb⟩, rfl⟩
-      rw [(Tm.cprTm_iff ρ _ _ _).1 hb]
-    · rintro rfl
-      exact ⟨_, _, ⟨rfl, _, _, ⟨rfl, rfl⟩, (Tm.cprTm_iff ρ _ _ _).2 rfl⟩, rfl⟩
+    refine ⟨fun ⟨b, hb, h⟩ => (Tm.cprTm_iff ρ _ _ _).1 hb ▸ h, fun h => ⟨_, (Tm.cprTm_iff ρ _ _ _).2 rfl, h⟩⟩
   have hl := fun s l c => loopDen_foldl (T := (Tm.cppStep A B).den ρ)
     (f := fun s y => (s.1, s.2 ++ s.1.map fun b => (y, b))) hT s l c
   simp only [Tm.cppTm, Tm.cppStep, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.comp,
