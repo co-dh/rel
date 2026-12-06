@@ -32,7 +32,7 @@ theorem Tm.geq_den {t : QAtomicType} {m : USize} (ρ : Val) (U : Vals (.atom t) 
     Tm.den ρ ((Tm.call [0] `Rel.Programs.prelude.«≥» (some `Rel.Programs.prelude.«≥».conv) [.atom t]
       (Tm.leq (.var 0)).conv).arg (Tm.uni U)) b c ↔ leqDen t ((Tm.uni U).den ρ) c b := by
   simp only [Tm.leq, Tm.den, Tm.argDen, Val.args, Val.bind, if_true, and_self, dif_pos,
-    Prim.den_cmpRelRow_le]
+    Prim.den_cmpRelRow, ordRelDen, Bool.false_eq_true, ↓reduceIte]
   exact Iff.rfl
 
 /-- The sets `Λ(suffix)E(Λ(prefix P))` of a list `a`: each member `xs` is the set of the `P`-values of the prefixes of a

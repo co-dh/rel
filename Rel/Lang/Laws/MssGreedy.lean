@@ -34,7 +34,7 @@ abbrev Tm.mssR {n : USize} (U : Vals (.atom .i64) n) : Tm (.atom .i64) (.atom .i
 theorem Tm.mssR_den {n : USize} (ρ : Val) (U : Vals (.atom .i64) n) (b c : Int64) :
     (Tm.mssR U).den ρ b c ↔ (Tm.uni U).den ρ b b ∧ (Tm.uni U).den ρ c c ∧ c.toInt ≤ b.toInt := by
   simp only [Tm.leq, Tm.den, Tm.argDen, Val.args, Val.bind, if_true, and_self, dif_pos,
-    Prim.den_cmpRelRow_le]
+    Prim.den_cmpRelRow, ordRelDen, Bool.false_eq_true, ↓reduceIte]
   show leqDen .i64 _ c b ↔ _
   rw [leqDen_iff]
   simp only [leAt, Core.Rel.comp, Core.Rel.recip, Core.Rel.graph, Int64.le_iff_toInt_le]
