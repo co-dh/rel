@@ -167,7 +167,7 @@ theorem Tm.splitBase_den {A : Obj} {tp : Tm (.arr A) (.arr A)}
         (Tm.call [] `Rel.Programs.prelude.perm (some `Rel.Programs.prelude.perm) [A] tp)).comp (Tm.joinConvT A)).comp
         (Tm.checkT))) := by
   have hP := Tm.permDef_den [.general] [A] (Val.args [] []) hp
-  refine Core.Rel.le_iff.mpr fun a q h => ?_
+  refine fun a q h => ?_
   obtain rfl : q = (([], a), []) := by
     simpa [Tm.den, Tm.nil, Prim.den_nilRow, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Prod.ext_iff, eq_comm] using h
   refine ⟨(([], a), []), ⟨[a], ⟨[a], ?_, (hP _ _).2 (List.Perm.refl _)⟩, ?_⟩, (Tm.checkT_den ρ _ _).2 ⟨rfl, ?_, ?_⟩⟩

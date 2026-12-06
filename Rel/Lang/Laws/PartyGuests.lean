@@ -379,16 +379,16 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
   have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ∩ R.den ρ ≫ (R.den ρ)° :=
     fun R => Prim.den_domRow _
   have hr : ∀ e y y', ρ 1 .long .long e y → ρ 1 .long .long e y' → y = y' := fun e y y' h h' =>
-    ((uniComp_den N ρ _ y y').1 (Core.Rel.le_iff.1 h1 y y'
+    ((uniComp_den N ρ _ y y').1 (h1 y y'
       (show Core.Rel.comp ((ρ 1 .long .long)°) (ρ 1 .long .long) y y' from ⟨e, h, h'⟩))).2
   have hK : ∀ e ks ks', lamDen ((ρ 0 .long .long)°) e ks → lamDen ((ρ 0 .long .long)°) e ks' → ks = ks' :=
     fun _ _ _ h h' => lamDen_unique _ h h'
   have hKE : ∀ e ks, InU U e → lamDen ((ρ 0 .long .long)°) e ks → ∀ k ∈ ks, InU U k := fun e ks _ hk k hk' => by
     have h0 : ρ 0 .long .long k e := (((lamDen_iff _ _ _).1 hk).2 k).1 hk'
-    exact ((uniComp_den U ρ (Tm.comp Tm.id (Tm.var 0 : Tm .long .long)) k e).1 (Core.Rel.le_iff.1 h4 k e h0)).1
+    exact ((uniComp_den U ρ (Tm.comp Tm.id (Tm.var 0 : Tm .long .long)) k e).1 (h4 k e h0)).1
   have hP : ∀ e p q, InU U e → Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF) e p → CH p q →
       ∃ n, InU N n ∧ CostI (ρ 1 .long .long) (InU N) q n.toInt := fun e p q he hp hq => by
-    have h := Core.Rel.le_iff.1 h3 e q ((uniComp_den U ρ _ e q).2 ⟨he, by rw [hPC k24 w24 hk24]; exact ⟨p, hp, hq⟩⟩)
+    have h := h3 e q ((uniComp_den U ρ _ e q).2 ⟨he, by rw [hPC k24 w24 hk24]; exact ⟨p, hp, hq⟩⟩)
     obtain ⟨-, h⟩ := (uniComp_den U ρ _ e q).1 h
     obtain ⟨q', -, hd⟩ := h
     rw [hD, hcost] at hd
@@ -462,7 +462,7 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
         · exact absurd hw' hw
         · exact ⟨.inr ⟨m, .inr ⟨hw, hm⟩, hu⟩, hwy⟩
   -- the guests of `a` and a best party
-  refine Core.Rel.le_iff.2 fun a s h => ?_
+  refine fun a s h => ?_
   obtain ⟨he, hX⟩ := (uniComp_den U ρ _ a s).1 h
   have hLam := (Tm.toSet_iff ρ _ a s).1 hX
   have hLm : ∀ y, y ∈ s.1 ↔ G a y := fun y => (((lamDen_iff _ _ _).1 hLam).2 y).trans (hGd a y)
@@ -538,14 +538,14 @@ theorem Tm.gfoldBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
   have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ∩ R.den ρ ≫ (R.den ρ)° :=
     fun R => Prim.den_domRow _
   have hr : ∀ e y y', ρ 1 .long .long e y → ρ 1 .long .long e y' → y = y' := fun e y y' h h' =>
-    ((uniComp_den N ρ _ y y').1 (Core.Rel.le_iff.1 h1 y y'
+    ((uniComp_den N ρ _ y y').1 (h1 y y'
       (show Core.Rel.comp ((ρ 1 .long .long)°) (ρ 1 .long .long) y y' from ⟨e, h, h'⟩))).2
   have hKE : ∀ e ks, InU U e → lamDen ((ρ 0 .long .long)°) e ks → ∀ k ∈ ks, InU U k := fun e ks _ hk k hk' => by
     have h0 : ρ 0 .long .long k e := (((lamDen_iff _ _ _).1 hk).2 k).1 hk'
-    exact ((uniComp_den U ρ (Tm.comp Tm.id (Tm.var 0 : Tm .long .long)) k e).1 (Core.Rel.le_iff.1 h4 k e h0)).1
+    exact ((uniComp_den U ρ (Tm.comp Tm.id (Tm.var 0 : Tm .long .long)) k e).1 (h4 k e h0)).1
   have hP : ∀ e p q, InU U e → Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF) e p → CH p q →
       ∃ n, InU N n ∧ CostI (ρ 1 .long .long) (InU N) q n.toInt := fun e p q he hp hq => by
-    have h := Core.Rel.le_iff.1 h3 e q ((uniComp_den U ρ _ e q).2 ⟨he, by rw [hPC k24 w24 hk24]; exact ⟨p, hp, hq⟩⟩)
+    have h := h3 e q ((uniComp_den U ρ _ e q).2 ⟨he, by rw [hPC k24 w24 hk24]; exact ⟨p, hp, hq⟩⟩)
     obtain ⟨-, h⟩ := (uniComp_den U ρ _ e q).1 h
     obtain ⟨q', -, hd⟩ := h
     rw [hD, hcost] at hd
@@ -554,7 +554,7 @@ theorem Tm.gfoldBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     exact ⟨n, hn.1, hn.2⟩
   have he : (Tm.est (pairTest (Tm.costQ N (Tm.var 1)))).den ρ = estR (ρ 1 .long .long) (InU N) := by
     funext L c; apply propext; rw [Tm.estCost_den N hN, estR_iff]; rfl
-  refine Core.Rel.le_iff.2 fun a c h => ?_
+  refine fun a c h => ?_
   obtain ⟨ha, d, ⟨g, hg, hd⟩, hc⟩ := (uniComp_den U ρ _ a c).1 h
   rw [hG] at hg
   have hpk : PK (ρ 1 .long .long) (InU N) g c := by rw [← Tm.pickT_den N hN]; exact ⟨d, hd, hc⟩

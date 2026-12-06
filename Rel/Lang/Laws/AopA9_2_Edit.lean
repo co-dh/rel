@@ -134,7 +134,7 @@ theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} (ρ : Val)
     (Tm.editStepT_iff ρ)
   have hD := Tm.foldrRan_fun ρ _ (Tm.dropStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.dropStepT_iff ρ)
-  refine Core.Rel.le_iff.2 fun es ⟨w1, w2⟩ h => ?_
+  refine fun es ⟨w1, w2⟩ h => ?_
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
@@ -154,9 +154,9 @@ theorem Tm.editTailSnd_den {B X M : Obj} {P : Tm X M} {os : List Obj}
           (Tm.outr.comp (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
             [1])))) ⊑
       Tm.den ρ (Q.comp (Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B))) := by
-  refine Core.Rel.le_iff.2 fun es w h => ?_
-  obtain ⟨fs, hd, he⟩ := Core.Rel.le_iff.1 (Tm.editDropTgt_den (os := os) ρ) es w h
-  exact ⟨fs, Core.Rel.le_iff.1 hQ es fs hd, he⟩
+  refine fun es w h => ?_
+  obtain ⟨fs, hd, he⟩ := (Tm.editDropTgt_den (os := os) ρ) es w h
+  exact ⟨fs, hQ es fs hd, he⟩
 
 theorem dropFold_cons {A : Type} (o : A ⊕ (A ⊕ A)) (es : List (A ⊕ (A ⊕ A))) :
     (o :: es).foldr dropStep ([], []) = dropStep o (es, (es.foldr dropStep ([], [])).2) := by
@@ -186,27 +186,27 @@ theorem Tm.dropTgtLe_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum 
     Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ⊑ Tm.den ρ Q := by
   have hD := Tm.foldrRan_fun ρ _ (Tm.dropStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.dropStepT_iff ρ)
-  refine Core.Rel.le_iff.2 fun es fs h => ?_
+  refine fun es fs h => ?_
   obtain ⟨p, hp, rfl⟩ := h
   obtain ⟨⟨m, hm⟩, rfl⟩ := (hD es p).1 hp
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
   clear hp
   induction es with
   | nil =>
-    refine Core.Rel.le_iff.1 h0 [] [] ⟨m, ?_, ?_⟩ <;>
+    refine h0 [] [] ⟨m, ?_, ?_⟩ <;>
       simp only [Tm.den, Tm.nil, Prim.den_nilRow, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph] <;> first | exact ⟨u, hu, rfl⟩ | exact ⟨u, hu, trivial⟩ | trivial
   | cons o es ih =>
     rw [dropFold_cons]
     rcases o with c | c | c
-    · have := Core.Rel.le_iff.1 h2 (Sum.inl c, es) (Sum.inr (Sum.inl c) :: es) (by
+    · have := h2 (Sum.inl c, es) (Sum.inr (Sum.inl c) :: es) (by
         simp [Tm.den, Prim.den_cons, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
           Core.Rel.graph])
       simpa [Tm.den, Prim.den_cons, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
         Core.Rel.graph, dropStep, and_assoc, exists_eq_left] using this
-    · have := Core.Rel.le_iff.1 h1 (Sum.inr (Sum.inl c), es) (Sum.inr (Sum.inl c) :: (es.foldr dropStep ([], [])).2)
+    · have := h1 (Sum.inr (Sum.inl c), es) (Sum.inr (Sum.inl c) :: (es.foldr dropStep ([], [])).2)
         (by simp only [Tm.den, Prim.den_cons, Core.Rel.comp, Core.Rel.rpair, Core.Rel.graph]; exact ⟨(Sum.inr (Sum.inl c), (es.foldr dropStep ([], [])).2), ⟨rfl, _, rfl, ih⟩, rfl⟩)
       simpa [Tm.den, Prim.den_cons, Core.Rel.comp, Core.Rel.graph, dropStep] using this
-    · have := Core.Rel.le_iff.1 h3 (Sum.inr (Sum.inr c), es) es (by
+    · have := h3 (Sum.inr (Sum.inr c), es) es (by
         simp [Tm.den, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph])
       simpa [Tm.den, Prim.den_cons, Core.Rel.comp, Core.Rel.rpair, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
         Core.Rel.graph, dropStep, and_assoc, exists_eq_left] using this
@@ -294,7 +294,7 @@ theorem Tm.editTgtStep {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B 
     ∃ fs, Tm.den ρ Q es fs ∧ fs.foldr editStep ([], []) = (x, y) := by
   have hD := Tm.foldrRan_fun ρ _ (Tm.dropStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.dropStepT_iff ρ)
-  refine ⟨(es.foldr dropStep ([], [])).2, Core.Rel.le_iff.1 hQ es _
+  refine ⟨(es.foldr dropStep ([], [])).2, hQ es _
     ⟨_, (hD es _).2 ⟨⟨m, (Tm.nilPairSeed_iff ρ P m _).2 ⟨rfl, u, hu⟩⟩, rfl⟩, rfl⟩, ?_⟩
   simp [editDrop_core, h]
 
@@ -307,7 +307,7 @@ theorem Tm.editSrcStep {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B 
     ∃ fs, Tm.den ρ Q es fs ∧ fs.foldr editStep ([], []) = (x, y) := by
   have hD := Tm.foldrRan_fun ρ _ (Tm.dropStepST B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.dropStepST_iff ρ)
-  refine ⟨(es.foldr dropStepS ([], [])).2, Core.Rel.le_iff.1 hQ es _
+  refine ⟨(es.foldr dropStepS ([], [])).2, hQ es _
     ⟨_, (hD es _).2 ⟨⟨m, (Tm.nilPairSeed_iff ρ P m _).2 ⟨rfl, u, hu⟩⟩, rfl⟩, rfl⟩, ?_⟩
   simp [editDropS_core, h]
 
@@ -322,7 +322,7 @@ theorem Tm.editSuffixRight_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B 
       Tm.den ρ (Q.comp (Tm.editF P B)) := by
   have hE := Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.editStepT_iff ρ)
-  refine Core.Rel.le_iff.2 fun es w h => ?_
+  refine fun es w h => ?_
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
@@ -331,8 +331,8 @@ theorem Tm.editSuffixRight_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B 
   obtain ⟨w1, w2⟩ := w
   obtain rfl : x = w1 := hw1
   obtain rfl : t ++ w2 = y := hw2
-  obtain ⟨fs, hq, hf⟩ := iterSuffix (Tm.den ρ Q) (fun a => Core.Rel.le_iff.1 h1 a a rfl)
-    (fun a b c hab hbc => Core.Rel.le_iff.1 h2 a c ⟨b, hab, hbc⟩) (fun es => es.foldr editStep ([], []))
+  obtain ⟨fs, hq, hf⟩ := iterSuffix (Tm.den ρ Q) (fun a => h1 a a rfl)
+    (fun a b c hab hbc => h2 a c ⟨b, hab, hbc⟩) (fun es => es.foldr editStep ([], []))
     (fun y => (x, y)) (fun es y c h => Tm.editTgtStep ρ hu hQ es x y c h) w2 t es hxy.symm
   exact ⟨fs, hq, (hE fs _).2 ⟨⟨m, hm⟩, hf.symm⟩⟩
 
@@ -346,7 +346,7 @@ theorem Tm.editSuffixLeft_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (
       Tm.den ρ (Q.comp (Tm.editF P B)) := by
   have hE := Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.editStepT_iff ρ)
-  refine Core.Rel.le_iff.2 fun es w h => ?_
+  refine fun es w h => ?_
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
@@ -355,8 +355,8 @@ theorem Tm.editSuffixLeft_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (
   obtain ⟨w1, w2⟩ := w
   obtain rfl : t ++ w1 = x := hw1
   obtain rfl : y = w2 := hw2
-  obtain ⟨fs, hq, hf⟩ := iterSuffix (Tm.den ρ Q) (fun a => Core.Rel.le_iff.1 h1 a a rfl)
-    (fun a b c hab hbc => Core.Rel.le_iff.1 h2 a c ⟨b, hab, hbc⟩) (fun es => es.foldr editStep ([], []))
+  obtain ⟨fs, hq, hf⟩ := iterSuffix (Tm.den ρ Q) (fun a => h1 a a rfl)
+    (fun a b c hab hbc => h2 a c ⟨b, hab, hbc⟩) (fun es => es.foldr editStep ([], []))
     (fun x => (x, y)) (fun es x c h => Tm.editSrcStep ρ hu hQ es x y c h) w1 t es hxy.symm
   exact ⟨fs, hq, (hE fs _).2 ⟨⟨m, hm⟩, hf.symm⟩⟩
 
@@ -372,7 +372,7 @@ theorem Tm.editVrecip_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum
       Tm.den ρ (Q.comp (Tm.editF P B)) := by
   have hE := Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
     (Tm.editStepT_iff ρ)
-  refine Core.Rel.le_iff.2 fun es w h => ?_
+  refine fun es w h => ?_
   obtain ⟨⟨x, y⟩, he, hw⟩ := h
   obtain ⟨⟨m, hm⟩, hxy⟩ := (hE es (x, y)).1 he
   obtain ⟨u, hu⟩ := ((Tm.nilPairSeed_iff ρ P m _).1 hm).2
@@ -381,8 +381,8 @@ theorem Tm.editVrecip_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum
   obtain ⟨w1, w2⟩ := w
   obtain rfl : t ++ w1 = x := hw1
   obtain rfl : t' ++ w2 = y := hw2
-  have hr := fun a => Core.Rel.le_iff.1 h1 a a rfl
-  have ht := fun a b c hab hbc => Core.Rel.le_iff.1 h2 a c ⟨b, hab, hbc⟩
+  have hr := fun a => h1 a a rfl
+  have ht := fun a b c hab hbc => h2 a c ⟨b, hab, hbc⟩
   obtain ⟨fs, hq, hf⟩ := iterSuffix (Tm.den ρ Q) hr ht (fun es => es.foldr editStep ([], []))
     (fun x => (x, t' ++ w2)) (fun es x c h => Tm.editSrcStep ρ hu hS es x _ c h) w1 t es hxy.symm
   obtain ⟨gs, hq', hg⟩ := iterSuffix (Tm.den ρ Q) hr ht (fun es => es.foldr editStep ([], []))
@@ -399,10 +399,10 @@ theorem Tm.editV_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum B (.sum B B)
     (hT : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ⊑ Tm.den ρ Q)
     (h1 : Tm.den ρ Tm.id ⊑ Tm.den ρ Q) (h2 : Tm.den ρ (Q.comp Q) ⊑ Tm.den ρ Q) :
     Tm.den ρ (V.comp (Tm.id.comp (Tm.editF P B)).conv) ⊑ Tm.den ρ ((Tm.id.comp (Tm.editF P B)).conv.comp Q.conv) := by
-  refine Core.Rel.le_iff.2 fun p es h => ?_
+  refine fun p es h => ?_
   obtain ⟨q, hv, b, hb, he⟩ := h
   obtain rfl : es = b := hb
-  obtain ⟨fs, hq, hf⟩ := Core.Rel.le_iff.1 (Tm.editVrecip_den ρ hS hT h1 h2) es p ⟨q, he, Core.Rel.le_iff.1 hV q p hv⟩
+  obtain ⟨fs, hq, hf⟩ := (Tm.editVrecip_den ρ hS hT h1 h2) es p ⟨q, he, hV q p hv⟩
   exact ⟨fs, ⟨fs, rfl, hf⟩, hq⟩
 
 /-- **edit-thin** (Proposition 9.4 at `F(U,V) = 1+(U×V)`, written as the junction `[𝟙 inl, ⟨π₁U,π₂V⟩ inr]`):
@@ -433,12 +433,12 @@ theorem Tm.editThinCondition_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum 
         Q.conv) := by
   have hEV : ∀ p q es, Tm.den ρ V p q → Tm.den ρ (Tm.editF P B) es q →
       ∃ fs, Tm.den ρ (Tm.editF P B) fs p ∧ Tm.den ρ Q es fs := fun p q es hv he => by
-    obtain ⟨fs, ⟨b, hb, hf⟩, hq⟩ := Core.Rel.le_iff.1 (Tm.editV_den ρ hV hS hT h1 h2) p es ⟨q, hv, es, rfl, he⟩
+    obtain ⟨fs, ⟨b, hb, hf⟩, hq⟩ := (Tm.editV_den ρ hV hS hT h1 h2) p es ⟨q, hv, es, rfl, he⟩
     obtain rfl : fs = b := hb
     exact ⟨fs, hf, hq⟩
-  have hCp := Core.Rel.le_iff.1 hC
-  have h1p := Core.Rel.le_iff.1 h1
-  refine Core.Rel.le_iff.2 fun s l h => ?_
+  have hCp := hC
+  have h1p := h1
+  refine fun s l h => ?_
   simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.union, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
     Core.Rel.id, Core.Rel.rpair, Prim.den_cons, Tm.nil, Prim.den_nilRow, nilDen] at h hCp h1p ⊢
   obtain ⟨b, ⟨b1, hb1, hb⟩, hl⟩ := h

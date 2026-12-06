@@ -20,7 +20,7 @@ theorem presOfCost_core {A C : Obj} {h : _root_.Rel (List A.El) A.El} {cost : _r
     (hch : h ≫ cost = mapDen cost ≫ k) (hk : mapDen S ≫ k ⊑ k ≫ S) :
     mapDen ((cost ≫ S) ≫ cost°) ≫ h ⊑ h ≫ ((cost ≫ S) ≫ cost°) := by
   classical
-  refine Core.Rel.le_iff.2 fun xs a ⟨ys, hR, hya⟩ => ?_
+  refine fun xs a ⟨ys, hR, hya⟩ => ?_
   obtain ⟨hl, hR⟩ := (mapDen_iff _ _ _).1 hR
   obtain ⟨e, hae⟩ := he a
   have hye : (h ≫ cost) ys e := ⟨a, hya, hae⟩
@@ -35,7 +35,7 @@ theorem presOfCost_core {A C : Obj} {h : _root_.Rel (List A.El) A.El} {cost : _r
     have e1 : cs[t] = c := hs _ _ _ (by simpa [cs] using Classical.choose_spec (he xs[t])) hc
     have e2 : ds[t] = d := hs _ _ _ (hds' t (by omega) h2) hd
     rw [e1, e2]; exact hSc⟩
-  obtain ⟨e', hke, hSe⟩ := Core.Rel.le_iff.1 hk cs e ⟨ds, hSd, hkd⟩
+  obtain ⟨e', hke, hSe⟩ := hk cs e ⟨ds, hSd, hkd⟩
   have hxe : (mapDen cost ≫ k) xs e' := ⟨cs, hcs, hke⟩
   rw [← hch] at hxe
   obtain ⟨a', hxa, hae'⟩ := hxe
@@ -63,7 +63,7 @@ theorem presInContext_core {A B C : Obj} {h : _root_.Rel (List A.El) A.El} {cost
     (hk : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd) : _root_.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) ≫ k ⊑ k ≫ S) :
     mapDen (((cost ≫ S) ≫ cost°) ∩ (Hc ≫ Hc°)) ≫ h ⊑ h ≫ ((cost ≫ S) ≫ cost°) := by
   classical
-  refine Core.Rel.le_iff.2 fun xs a ⟨ys, hR, hya⟩ => ?_
+  refine fun xs a ⟨ys, hR, hya⟩ => ?_
   obtain ⟨hl, hR⟩ := (mapDen_iff _ _ _).1 hR
   obtain ⟨e, hae⟩ := he a
   have hye : (h ≫ cost) ys e := ⟨a, hya, hae⟩
@@ -85,7 +85,7 @@ theorem presInContext_core {A B C : Obj} {h : _root_.Rel (List A.El) A.El} {cost
       have e3 : cs[t].2 = b := hH _ _ _ (by simpa [cs] using Classical.choose_spec (hb t (by simpa [cs] using h1))) hb1
       have e4 : ps[t].2 = b := hH _ _ _ (hps' t (by omega) h2).2 hb2
       exact ⟨⟨cs[t].1, rfl, by rw [e1, e2]; exact hSc⟩, (by show ps[t].snd = cs[t].snd; rw [e3, e4])⟩⟩
-  obtain ⟨e', hke, hSe⟩ := Core.Rel.le_iff.1 hk cs e ⟨ps, hSd, hkp⟩
+  obtain ⟨e', hke, hSe⟩ := hk cs e ⟨ps, hSd, hkp⟩
   have hxe : (mapDen (Core.Rel.rpair cost Hc) ≫ k) xs e' := ⟨cs, hcs, hke⟩
   rw [← hch] at hxe
   obtain ⟨a', hxa, hae'⟩ := hxe

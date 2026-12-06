@@ -47,7 +47,7 @@ theorem greedyLe_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Re
         · exact Or.inl e.symm
         · exact Or.inr (hSw.2 c' hc'S e)
       exact (htr _ _ _ hwc' (hc'c)).resolve_left fun e => hne e.symm
-  refine Core.Rel.le_iff.2 fun xs w h => ?_
+  refine fun xs w h => ?_
   obtain ⟨ys, hy⟩ := hF xs
   exact ⟨ys, hy, (estDen_lam TQ hy w).2 (main xs w h)⟩
 
@@ -70,7 +70,7 @@ theorem Tm.greedy_den {e : Tm .one V} {S : Tm (.prod E V) V} {Q : Tm V V} (ρ : 
     rw [Tm.ran_den, Tm.ran_den, Tm.uni_one_comp]
   rw [Tm.dom_lam_toSet] at hF
   have hFe := Tm.entire_of_dom hF
-  simp only [Tm.den, Core.Rel.le_iff, Core.Rel.comp_apply, Core.Rel.union_apply, Core.Rel.id, Core.Rel.rpair] at htr hmono
+  simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.union_apply, Core.Rel.id, Core.Rel.rpair] at htr hmono
   simp only [Tm.den, Tm.est_den, Tm.ran_den] at hseed ⊢
   rw [hseed]
   simp only [Tm.den, Tm.ran_den] at hFe
@@ -104,10 +104,10 @@ theorem Tm.fmapEstCompLeFmapEpsComp_den {B C : Obj} {f : Tm (.arr B) C} {Q : Tm 
     (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))))
       f).den ρ ⊑ (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.mem : Tm (.arr B) B)) f).den ρ := by
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.fmap_den, Tm.fmap_den]
-  have hm := Core.Rel.le_iff.1 (mapDen_mono (T := (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))).den ρ)
-    (U := (Tm.mem : Tm (.arr B) B).den ρ) (Core.Rel.le_iff.2 fun xs b h => by
+  have hm := (mapDen_mono (T := (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))).den ρ)
+    (U := (Tm.mem : Tm (.arr B) B).den ρ) (fun xs b h => by
       rw [Tm.est_den] at h; exact ((estDen_iff _ _ _).1 h).1))
-  exact Core.Rel.le_iff.2 fun a c ⟨b, h1, h2⟩ => ⟨b, hm _ _ h1, h2⟩
+  exact fun a c ⟨b, h1, h2⟩ => ⟨b, hm _ _ h1, h2⟩
 
 /-- `distributes_of_pres` on relations at the list relator, `F(est Q) f ⊑ Λ(F(∋) f) est Q` when `f` is simple and
     monotone, `F(R°) f ⊑ f R°` for `R = Q ∪ 𝟙` (`J' b c ↔ Q c b ∨ b = c`). Path: `ys` picks the `Q`-extreme `ys[t]` of
@@ -120,7 +120,7 @@ theorem distributesOfPres_core {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (
     (hpres : ∀ ys ys' c, mapDen J ys' ys → f ys c → ∃ c', f ys' c' ∧ J c' c)
     (hF : ∀ zs, ∃ L, lamDen (mapDen memDen ≫ f) zs L) :
     mapDen (estDen TQ) ≫ f ⊑ lamDen (mapDen memDen ≫ f) ≫ estDen TQ := by
-  refine Core.Rel.le_iff.2 fun zs w ⟨ys, hm, hf⟩ => ?_
+  refine fun zs w ⟨ys, hm, hf⟩ => ?_
   obtain ⟨L, hL⟩ := hF zs
   refine ⟨L, hL, (estDen_lam TQ hL w).2 ?_⟩
   obtain ⟨hl, hy⟩ := (mapDen_iff _ _ _).1 hm
@@ -153,12 +153,12 @@ theorem Tm.distributesOfPres_den {B : Obj} {f : Tm (.arr B) B} {Q : Tm B B} (ρ 
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.fmap_den] at hpres
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.den_lam_eq, Tm.den_comp_eq, Tm.fmap_den, Tm.fmap_den, Tm.est_den, Tm.mem_den]
   rw [Tm.den_lam_eq, Tm.den_comp_eq, Tm.fmap_den, Tm.mem_den] at hFe
-  simp only [Tm.den, Core.Rel.le_iff, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id] at hsim
+  simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id] at hsim
   generalize (Tm.dom (.meet .outr (.comp .outl Q))).den ρ = TQ at hq ⊢
   refine distributesOfPres_core TQ (f.den ρ) ((Q.den ρ)° ∪ 𝟙 _) (fun b c => ?_) (fun ys c c' h1 h2 => hsim c c' ⟨ys, h1, h2⟩)
     (fun ys ys' c hm hf => ?_) hFe
   · rw [hq]; simp only [Core.Rel.union_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id]
   · simp only [Tm.den] at hpres
-    exact Core.Rel.le_iff.1 hpres ys' c ⟨ys, hm, hf⟩
+    exact hpres ys' c ⟨ys, hm, hf⟩
 
 end Rel.Lang

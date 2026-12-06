@@ -17,7 +17,7 @@ theorem dom_of_entire {α β : Type} {T : _root_.Rel α β} (h : Relator.LeftTot
 
 /-- A relation with at most one image at every point is simple: `T° T ⊑ 𝟙`. -/
 theorem simple_of_fun {α β : Type} {T : _root_.Rel α β} (h : Relator.RightUnique T) : T° ≫ T ⊑ 𝟙 β :=
-  Core.Rel.le_iff.2 fun _ _ ⟨_, h₁, h₂⟩ => h h₁ h₂
+  fun _ _ ⟨_, h₁, h₂⟩ => h h₁ h₂
 
 /-- The table `T` of one row at a key of `1` has the single position `0`: its relation is entire. -/
 theorem Tab.entire_of_one {B : Obj} (T : Tab .one B) (hn : T.n.toNat = 1) : Relator.LeftTotal (rep T) :=
@@ -65,7 +65,7 @@ theorem Tm.corefl_tab {A : Obj} {T : Tab A A} {m : USize} {U : Vals A m} {k l : 
     Tm.den ρ (Tm.val T) ≤ (Tm.den ρ ((Tm.uni U).comp Tm.id)) := by
   subst hk hl
   simp only [Tm.den, Core.Rel.comp_id]
-  refine Core.Rel.le_iff.2 fun a b ⟨i, ha, hb⟩ => ?_
+  refine fun a b ⟨i, ha, hb⟩ => ?_
   obtain ⟨e, j, hj⟩ := hT i
   exact ⟨j, (hj.trans (e.symm.trans ha)).symm, (hj.trans hb).symm⟩
 
@@ -81,7 +81,7 @@ theorem Tm.simple_tab {A B : Obj} {T : Tab A B} {m : USize} {U : Vals B m} {k l 
     Tm.den ρ ((Tm.val T).conv.comp (Tm.val T)) ≤ (Tm.den ρ ((Tm.uni U).comp Tm.id)) := by
   subst hk hl
   simp only [Tm.den, Core.Rel.comp_id]
-  refine Core.Rel.le_iff.2 fun b b' h => ?_
+  refine fun b b' h => ?_
   obtain ⟨_, ⟨i, ha, hb⟩, ⟨i', ha', hb'⟩⟩ := h
   obtain ⟨j, hj⟩ := hU i
   exact ⟨j, (hj.trans hb).symm, ((hj.trans (hT i i' (ha.trans ha'.symm))).trans hb').symm⟩

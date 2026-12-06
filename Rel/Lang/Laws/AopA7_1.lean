@@ -188,7 +188,7 @@ theorem Tm.powerRelMapCompEst_den {A B : Obj} {f : Tm A B} {Q : Tm B B} (ρ : Va
   have e1 := Tm.entire_of_dom h1
   have e3 := Tm.entire_of_dom h3
   have hs : ∀ a b b', f.den ρ a b → f.den ρ a b' → b = b' := fun a b b' h h' =>
-    Core.Rel.le_iff.1 h2 b b' ⟨a, h, h'⟩
+    h2 b b' ⟨a, h, h'⟩
   refine Core.Rel.ext fun xs d => ?_
   obtain ⟨t, ht⟩ := e3 xs
   have hy := (Tm.toSet_iff ρ _ xs t).1 ht

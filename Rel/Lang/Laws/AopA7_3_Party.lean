@@ -42,7 +42,7 @@ abbrev Tm.chooseT {B : Obj} : Tm (.prod B B) B := Tm.join Tm.outl Tm.outr
 /-- B&dM §7.3, first monotonicity claim: `(R×R)° choose ⊑ choose R°`, for any `R`. -/
 theorem Tm.chooseRMonotonic_den {B : Obj} {R : Tm B B} (ρ : Val) :
     (Tm.comp (Tm.prodC R) Tm.chooseT).den ρ ⊑ (Tm.comp Tm.chooseT (Tm.conv R)).den ρ := by
-  refine Core.Rel.le_iff.2 fun p y => ?_
+  refine fun p y => ?_
   simp only [Tm.prodC_den, Tm.den, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.rpair, Core.Rel.graph, Core.Rel.union_apply]
   rintro ⟨b, ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩, rfl | rfl⟩
   · exact ⟨p.1, .inl rfl, h1⟩
@@ -60,10 +60,10 @@ theorem Tm.branchMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (.pr
     (hC : (Tm.comp (Tm.fmapT (Tm.conv R)) C).den ρ ⊑ (Tm.comp C (Tm.conv R)).den ρ) :
     (Tm.comp (Tm.crossId (Tm.fmapT (Tm.prodC R))) (Tm.comp (Tm.crossId (Tm.comp (Tm.fmapT g) C)) h)).den ρ ⊑
       (Tm.comp (Tm.comp (Tm.crossId (Tm.comp (Tm.fmapT g) C)) h) (Tm.conv R)).den ρ := by
-  have hg' := Core.Rel.le_iff.1 hg
-  have hh' := Core.Rel.le_iff.1 hh
-  have hC' := Core.Rel.le_iff.1 hC
-  refine Core.Rel.le_iff.2 fun u y => ?_
+  have hg' := hg
+  have hh' := hh
+  have hC' := hC
+  refine fun u y => ?_
   simp only [Tm.prodC_den, Tm.den, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.rpair, Core.Rel.graph, Tm.argDen, Prim.den_mapRow] at hg' hh' hC' ⊢
   rintro ⟨b, ⟨⟨_, rfl, hid⟩, ⟨_, rfl, hmap⟩⟩, b1, ⟨⟨_, rfl, hid2⟩, ⟨_, rfl, qs, hF, hC1⟩⟩, hh1⟩
   obtain ⟨hl, hp⟩ := (mapDen_iff _ _ _).1 hmap
@@ -80,7 +80,7 @@ theorem Tm.branchMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (.pr
 /-- `(R×R)° π₂ ⊑ π₂ R°` (law 4 of the product calculus), the `g := π₂` row of `include`. -/
 theorem Tm.prodRConvOutr_den {B : Obj} {R : Tm B B} (ρ : Val) :
     (Tm.comp (Tm.prodC R) Tm.outr).den ρ ⊑ (Tm.comp Tm.outr (Tm.conv R)).den ρ := by
-  refine Core.Rel.le_iff.2 fun p y => ?_
+  refine fun p y => ?_
   simp only [Tm.prodC_den, Tm.den, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.rpair, Core.Rel.graph]
   rintro ⟨b, ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩, rfl⟩
   exact ⟨p.2, rfl, h2⟩
@@ -104,9 +104,9 @@ theorem Tm.excludeMonotonic_den {A S : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (
     (hC : (Tm.comp (Tm.fmapT (Tm.conv R)) C).den ρ ⊑ (Tm.comp C (Tm.conv R)).den ρ) :
     (Tm.comp (Tm.crossId (Tm.fmapT (Tm.prodC R))) (Tm.comp (Tm.comp (Tm.outr (A := S)) (Tm.fmapT g)) C)).den ρ ⊑
       (Tm.comp (Tm.comp (Tm.comp (Tm.outr (A := S)) (Tm.fmapT g)) C) (Tm.conv R)).den ρ := by
-  have hg' := Core.Rel.le_iff.1 hg
-  have hC' := Core.Rel.le_iff.1 hC
-  refine Core.Rel.le_iff.2 fun u y => ?_
+  have hg' := hg
+  have hC' := hC
+  refine fun u y => ?_
   simp only [Tm.prodC_den, Tm.den, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.rpair, Core.Rel.graph, Tm.argDen,
     Prim.den_mapRow] at hg' hC' ⊢
   rintro ⟨b, ⟨⟨_, rfl, hid⟩, ⟨_, rfl, hmap⟩⟩, qs, ⟨_, rfl, hF⟩, hC1⟩
@@ -128,9 +128,9 @@ theorem Tm.pairMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {X Y : Tm (.pr
     (hY : (Tm.comp (Tm.crossId (Tm.fmapT (Tm.prodC R))) Y).den ρ ⊑ (Tm.comp Y (Tm.conv R)).den ρ) :
     (Tm.comp (Tm.crossId (Tm.fmapT (Tm.prodC R))) (Tm.pair X Y)).den ρ ⊑
       (Tm.comp (Tm.pair X Y) (Tm.prodC R)).den ρ := by
-  have hX' := Core.Rel.le_iff.1 hX
-  have hY' := Core.Rel.le_iff.1 hY
-  refine Core.Rel.le_iff.2 fun u q => ?_
+  have hX' := hX
+  have hY' := hY
+  refine fun u q => ?_
   simp only [Tm.prodC_den, Tm.den, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.rpair, Core.Rel.graph, Tm.argDen,
     Prim.den_mapRow] at hX' hY' ⊢
   rintro ⟨b, hb, hXb, hYb⟩
@@ -159,8 +159,8 @@ theorem Tm.graphLeLamEst_den {A B : Obj} {f : Tm B A} {Q : Tm A A} (ρ : Val)
     f.den ρ ⊑ (Tm.comp (Tm.lam f) (Tm.est (pairTest Q))).den ρ := by
   rw [Tm.dom_lam_toSet] at h
   have e := Tm.entire_of_dom h
-  have hs' := Core.Rel.le_iff.1 hs
-  refine Core.Rel.le_iff.2 fun b c hbc => ?_
+  have hs' := hs
+  refine fun b c hbc => ?_
   obtain ⟨ys, hl⟩ := e b
   obtain ⟨-, hy⟩ := (lamDen_iff _ _ _).1 hl
   change (Core.Rel.comp (Tm.den ρ (Tm.lam f)) (Tm.den ρ (Tm.est (pairTest Q)))) b c

@@ -24,7 +24,7 @@ theorem Tm.mssMono_den {D B : Obj} {e : Tm .one B} {P : Tm (.prod D B) B} {R : T
       (Tm.comp (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv
         (Tm.join (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) e) P))) R).den ρ := by
   refine Tm.tex_fusion_condition_den ρ he ?_
-  refine Core.Rel.le_iff.2 fun m b h => ?_
+  refine fun m b h => ?_
   obtain ⟨q, hq, hs⟩ := h
   rcases m with ⟨x, w⟩
   have hT := Tm.topSeed_rel (A := D.prod B) ρ e
@@ -34,9 +34,9 @@ theorem Tm.mssMono_den {D B : Obj} {e : Tm .one B} {P : Tm (.prod D B) B} {R : T
   simp only [Core.Rel.rpair, Core.Rel.graph, Core.Rel.comp] at hq
   obtain ⟨rfl, y, rfl, hR⟩ := hq
   rcases hs with ⟨t, ht⟩ | hs
-  · obtain ⟨c, hc, hRc⟩ := Core.Rel.le_iff.1 he t b ht
+  · obtain ⟨c, hc, hRc⟩ := he t b ht
     exact ⟨c, Or.inl ⟨t, hc⟩, hRc⟩
-  · obtain ⟨c, hc, hRc⟩ := Core.Rel.le_iff.1 hP (q1, y) b ⟨(q1, q2), by simpa [Tm.den, Core.Rel.rpair, Core.Rel.graph, Core.Rel.comp] using hR, hs⟩
+  · obtain ⟨c, hc, hRc⟩ := hP (q1, y) b ⟨(q1, q2), by simpa [Tm.den, Core.Rel.rpair, Core.Rel.graph, Core.Rel.comp] using hR, hs⟩
     exact ⟨c, Or.inr hc, hRc⟩
 
 /-- `mss_step` at any seed `e` (simple), step `S`, order `R`: `Λ([e,S]) est(R) = [e, Λ(S) est(R)]`. The `inl` arm is

@@ -29,7 +29,7 @@ variable {B : Obj}
 theorem estConcat_den (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
     (htr : ∀ b c d, TQ (b, c) (b, c) → TQ (c, d) (c, d) → TQ (b, d) (b, d)) :
     mapDen (estDen TQ) ≫ estDen TQ ⊑ graph (fun xss : List (List B.El) => xss.flatten) ≫ estDen TQ := by
-  refine Core.Rel.le_iff.2 ?_
+  refine ?_
   rintro xss b ⟨ys, hmap, hb⟩
   obtain ⟨hl, hT⟩ := (mapDen_iff _ xss ys).1 hmap
   obtain ⟨hby, hbmax⟩ := (estDen_iff' TQ ys b).1 hb
@@ -55,12 +55,12 @@ theorem Tm.estConcat_den {B : Obj} (ρ : Val)
       (Tm.den ρ (((Tm.prim (rowOf "concat") : Tm (.arr (.arr B)) (.arr B)).comp (Tm.est (pairTest (Tm.var 0 : Tm B B)))))) := by
   have htr : ∀ b c d, (pairTest (Tm.var 0 : Tm B B)).den ρ (b, c) (b, c) →
       (pairTest (Tm.var 0 : Tm B B)).den ρ (c, d) (c, d) → (pairTest (Tm.var 0 : Tm B B)).den ρ (b, d) (b, d) :=
-    fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (Core.Rel.le_iff.1 h b d
+    fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (h b d
       ⟨c, (Tm.pairTest_den ρ _ b c).1 h1, (Tm.pairTest_den ρ _ c d).1 h2⟩)
   have key := Rel.Lang.estConcat_den ((pairTest (Tm.var 0 : Tm B B)).den ρ) htr
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Tm.est_den, Prim.den_concat]
-  refine Core.Rel.le_iff.2 fun xss b hxb => ?_
-  obtain ⟨c, hc, hb⟩ := Core.Rel.le_iff.1 key xss b hxb
+  refine fun xss b hxb => ?_
+  obtain ⟨c, hc, hb⟩ := key xss b hxb
   subst hc
   exact ⟨_, rfl, hb⟩
 
@@ -106,12 +106,12 @@ theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val)
         (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) : Tm (.prod E (.arr (.arr E))) (.arr E)))
       (Tm.den ρ (((cpTm E (.arr E)).comp ((Tm.prim mapRow : Tm (.arr (.prod E (.arr E))) (.arr (.arr E))).arg
         (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)))).comp (Tm.est (pairTest R)))) := by
-  refine Core.Rel.le_iff.2 fun ⟨a, xss⟩ c hc => ?_
+  refine fun ⟨a, xss⟩ c hc => ?_
   simp only [Tm.den, Tm.argDen, Tm.est_den, Prim.den_cons, Prim.den_mapRow, Core.Rel.comp, Core.Rel.rpair,
     Core.Rel.graph] at hc ⊢
   have hmo : ∀ (a : E.El) (m x : E.arr.El), R.den ρ m x → R.den ρ (a :: m) (a :: x) := by
     intro a m x h
-    have h' := Core.Rel.le_iff.1 hmono (a, m) (a, x) (by
+    have h' := hmono (a, m) (a, x) (by
       simp only [Tm.den, Core.Rel.rpair, Core.Rel.comp, Core.Rel.graph, Core.Rel.id]
       exact ⟨⟨a, rfl, rfl⟩, m, rfl, h⟩)
     simp only [Tm.den, Prim.den_cons, Prim.den_uncons, Core.Rel.comp, Core.Rel.graph, Core.Rel.recip, Function.flip_def] at h'
@@ -351,7 +351,7 @@ theorem Tm.movesLax_den {A B : Obj} {os os' : List Obj} (ρ : Val) :
       (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)).comp (Tm.movesCall B os)))
       (Tm.den ρ ((Tm.movesCall A os').comp ((Tm.prim mapRow : Tm (.arr (.arr A)) (.arr (.arr B))).arg
         ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))))) := by
-  refine Core.Rel.le_iff.2 fun xs zs h => ?_
+  refine fun xs zs h => ?_
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.comp] at h ⊢
   obtain ⟨ys, hxy, hm⟩ := h
   obtain ⟨a', as', bs', c', hy1, hy2, rfl⟩ := (Tm.movesCall_den ρ _ _).1 hm
@@ -392,7 +392,7 @@ theorem Tm.tauEstPt_den {A : Obj} (ρ : Val) :
       (Tm.den ρ (Tm.prim (rowOf "τ") : Tm A A.arr))
       (Tm.den ρ (((Tm.prim (rowOf "τ") : Tm A A.arr).comp (Tm.prim (rowOf "τ") : Tm A.arr A.arr.arr)).comp
         (Tm.est (pairTest (Tm.var 0 : Tm A.arr A.arr))))) := by
-  refine Core.Rel.le_iff.2 fun x ys h => ?_
+  refine fun x ys h => ?_
   simp only [Tm.den, Core.Rel.comp, Relation.Comp, Tm.est_den, Prim.den_tau, Core.Rel.graph] at h ⊢
   subst h
   refine ⟨[[x]], ⟨[x], rfl, rfl⟩, (estDen_iff _ _ _).2 ⟨by simp, ?_⟩⟩

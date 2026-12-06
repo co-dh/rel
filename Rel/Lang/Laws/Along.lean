@@ -67,7 +67,7 @@ theorem Tm.allDef_ldiv_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (U :
 
 /-- A `∀ x y, … → x = y` hypothesis is `⊑ 𝟙`. -/
 theorem le_id_of_corefl {A : Obj} {R : _root_.Rel A.El A.El} (h : ∀ x y, R x y → x = y) : R ⊑ 𝟙 A.El :=
-  Core.Rel.le_iff.2 fun a b hab => h a b hab
+  fun a b hab => h a b hab
 
 /-- T1′ `f* ⊣ ∀_f`: `pull(f, X) ⊑ P ↔ X ⊑ ∀_f(P)` for coreflexives `X`, `P`. -/
 theorem Tm.pullDef_le_iff (ρ : Val) {A B : Obj} (f : Tm A B) (X : Tm B B) (P : Tm A A)
@@ -82,8 +82,8 @@ theorem Tm.anyDef_le_iff (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (Q : T
     (hd : ∀ a, P.den ρ a a → ∃ b, f.den ρ a b) :
     Core.Rel.le ((Tm.anyDef f P).den ρ) (Q.den ρ) ↔ Core.Rel.le (P.den ρ) (Core.Rel.pull (f.den ρ) (Q.den ρ)) := by
   rw [Tm.anyDef_den ρ f P hP]
-  refine Core.Rel.galois_any_pull (Core.Rel.le_iff.2 fun b c ⟨a, h1, h2⟩ => hf a b c h1 h2)
-    ⟨_, le_id_of_corefl hP, Core.Rel.le_iff.2 fun a a' ha => ?_⟩ _
+  refine Core.Rel.galois_any_pull (fun b c ⟨a, h1, h2⟩ => hf a b c h1 h2)
+    ⟨_, le_id_of_corefl hP, fun a a' ha => ?_⟩ _
   obtain rfl := hP a a' ha
   obtain ⟨b, hb⟩ := hd a ha
   exact ⟨b, hb, hb⟩
@@ -97,7 +97,7 @@ theorem Tm.anyDef_inter_pullDef (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A)
   rw [Tm.anyDef_den ρ f _ hpq]
   show Core.Rel.any _ (P.den ρ ∩ (Tm.pullDef f Q).den ρ) = (Tm.anyDef f P).den ρ ∩ Q.den ρ
   rw [Tm.pullDef_den ρ f Q hQ, Tm.anyDef_den ρ f P hP]
-  exact Core.Rel.any_inter_pull (Core.Rel.le_iff.2 fun b c ⟨a, h1, h2⟩ => hf a b c h1 h2) (le_id_of_corefl hP)
+  exact Core.Rel.any_inter_pull (fun b c ⟨a, h1, h2⟩ => hf a b c h1 h2) (le_id_of_corefl hP)
 
 /-- T3′ in program form: `any(c, pull(c, Q)) = ran(c) ∩ Q` for simple `c` and coreflexive `Q`. -/
 theorem Tm.anyDef_pullDef (ρ : Val) {A B : Obj} (c : Tm A B) (Q : Tm B B)
@@ -105,7 +105,7 @@ theorem Tm.anyDef_pullDef (ρ : Val) {A B : Obj} (c : Tm A B) (Q : Tm B B)
     (Tm.anyDef c (Tm.pullDef c Q)).den ρ = (Tm.meet (Tm.ran c) Q).den ρ := by
   have hpull : ∀ x y, (Tm.pullDef c Q).den ρ x y → x = y := fun x y h => by
     rw [Tm.pullDef_den ρ c Q hQ] at h; exact h.1
-  have hs : (c.den ρ)° ≫ c.den ρ ⊑ 𝟙 B.El := Core.Rel.le_iff.2 fun b b' ⟨a, h1, h2⟩ => hc a b b' h1 h2
+  have hs : (c.den ρ)° ≫ c.den ρ ⊑ 𝟙 B.El := fun b b' ⟨a, h1, h2⟩ => hc a b b' h1 h2
   have h := Core.Rel.any_inter_pull (P := 𝟙 A.El) (Q := Q.den ρ) hs (Core.Rel.le_refl _)
   have e : 𝟙 A.El ∩ Core.Rel.pull (c.den ρ) (Q.den ρ) = Core.Rel.pull (c.den ρ) (Q.den ρ) :=
     Core.Rel.ext fun _ _ => ⟨fun h => h.2, fun h => ⟨h.1, h⟩⟩
@@ -141,7 +141,7 @@ below are stated at exactly that shape, so `theorem … if P ⊑ 𝟙 then … b
 /-- A premise `R ⊑ uni(U) 𝟙` (`R ⊑ 𝟙` closed on a universe) makes `R` coreflexive. -/
 theorem corefl_of_le_uni {A : Obj} {m : USize} {U : Vals A m} {ρ : Val} {R : Tm A A}
     (h : Core.Rel.le (R.den ρ) ((Tm.comp (.uni U) .id).den ρ)) : ∀ x y, R.den ρ x y → x = y := fun x y hxy => by
-  obtain ⟨z, ⟨i, h1, h2⟩, h3⟩ := Core.Rel.le_iff.1 h x y hxy
+  obtain ⟨z, ⟨i, h1, h2⟩, h3⟩ := h x y hxy
   exact h1.trans (h2.symm.trans h3)
 
 /-- T5's `\` corollary at a program's shape: `ran(f) ∩ (f \ (P f)) = all(f, P)` given `P ⊑ 𝟙` on `P`'s universe. -/

@@ -22,7 +22,7 @@ theorem foldrDen_fusion {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {T
     ∀ (xs : List E.El) v, foldrDen Te TS xs v → ∃ w, foldrDen Te' TS' xs w ∧ R w v := fun xs v h => by
   rw [foldr_eq_hylo] at h
   rw [foldr_eq_hylo]
-  refine le_iff.1 (hyloLax (foldrF E).relator (foldrC E) (foldrH Te TS) (foldrH Te' TS') R (le_iff.2 ?_)) xs v h
+  refine (hyloLax (foldrF E).relator (foldrC E) (foldrH Te TS) (foldrH Te' TS') R (?_)) xs v h
   rintro s v ⟨t, ht, hh⟩
   rcases s with u | ⟨x, w⟩ <;> rcases t with u' | ⟨x', u⟩
   · obtain ⟨w', -, hw, b1, hb1, -⟩ := junc_inl.1 hh
@@ -49,18 +49,18 @@ theorem Tm.tex_fusion_den {O D B C : Obj} {e : Tm O B} {S : Tm (.prod D B) B} {e
     {R : Tm C B} (ρ : Val) (he : e.den ρ ⊑ (Tm.comp e' R).den ρ)
     (hS : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S).den ρ ⊑ (Tm.comp S' R).den ρ) :
     (Tm.foldr ((Tm.prim ranRow).arg e) S).den ρ ⊑ (Tm.comp (Tm.foldr ((Tm.prim ranRow).arg e') S') R).den ρ := by
-  refine Core.Rel.le_iff.2 fun xs v h => ?_
+  refine fun xs v h => ?_
   simp only [Tm.den, Core.Rel.comp, Relation.Comp] at h hS ⊢
   refine foldrDen_fusion (R := R.den ρ) ?_ ?_ xs v h
   · rintro v ⟨a, ha⟩
     obtain ⟨rfl, m, hm⟩ := (ranArg_den ρ e a v).1 ha
-    obtain ⟨w, hw, hR⟩ := Core.Rel.le_iff.1 he m a hm
+    obtain ⟨w, hw, hR⟩ := he m a hm
     exact ⟨w, ⟨w, (ranArg_den ρ e' w w).2 ⟨rfl, m, hw⟩⟩, hR⟩
   · intro x w u v hR hs
     have hp : (Tm.pair Tm.outl (Tm.comp Tm.outr R)).den ρ (x, w) (x, u) := by
       simp only [Tm.den]
       exact ⟨rfl, w, rfl, hR⟩
-    obtain ⟨w', hw', hR'⟩ := Core.Rel.le_iff.1 hS (x, w) v ⟨(x, u), hp, hs⟩
+    obtain ⟨w', hw', hR'⟩ := hS (x, w) v ⟨(x, u), hp, hs⟩
     exact ⟨w', hw', hR'⟩
 
 /-- The fusion condition `F(R)[e,S] ⊑ [e',S'] R` from its two branches. -/
@@ -69,12 +69,12 @@ theorem Tm.tex_fusion_condition_den {O D B C : Obj} {e : Tm O B} {S : Tm (.prod 
     (hS : (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S).den ρ ⊑ (Tm.comp S' R).den ρ) :
     (Tm.join (Tm.comp Tm.inl.conv e) (Tm.comp Tm.inr.conv (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr R)) S))).den ρ ⊑
       (Tm.comp (Tm.join (Tm.comp Tm.inl.conv e') (Tm.comp Tm.inr.conv S')) R).den ρ := by
-  refine Core.Rel.le_iff.2 fun a b h => ?_
+  refine fun a b h => ?_
   simp only [Tm.den, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr] at h hS he ⊢
   rcases h with ⟨m, hm, hb⟩ | ⟨m, hm, hb⟩
-  · obtain ⟨c, hc, hR⟩ := Core.Rel.le_iff.1 he m b hb
+  · obtain ⟨c, hc, hR⟩ := he m b hb
     exact ⟨c, Or.inl ⟨m, hm, hc⟩, hR⟩
-  · obtain ⟨c, hc, hR⟩ := Core.Rel.le_iff.1 hS m b hb
+  · obtain ⟨c, hc, hR⟩ := hS m b hb
     exact ⟨c, Or.inr ⟨m, hm, hc⟩, hR⟩
 
 /-- `F(X) = 𝟙 ⊕ (𝟙×X)` of the functor `1 + E×−`, as the elaborator builds it: the prelude `⊕` expanded (rule L) at
@@ -101,19 +101,19 @@ theorem Tm.texGreedy_den {E E' A : Obj} {U : Vals .one (USize.ofNat 1)} {h : Tm 
     (((Tm.texL (E := E) (A := A)).comp (Tm.texF (Tm.var 0))).comp Tm.texAlg).den ρ ⊑
     (((Tm.texF (Tm.var 0)).comp Tm.texAlg).comp (Tm.var 1)).den ρ := by
   rw [Tm.uni_cast_comp_den U (by simp) rfl h, Tm.uni_cast_comp_den U (by simp) rfl h] at hnil
-  refine Core.Rel.le_iff.2 fun x z hx => ?_
+  refine fun x z hx => ?_
   simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
     Core.Rel.top, Core.Rel.id, Core.Rel.rpair, Prim.den_cons] at hx ⊢
   have hn : ∀ {B : Obj} (a b), (rowOf "nil").den Obj.one B.arr [] a b ↔ b = [] := fun a b => by
     rw [show rowOf "nil" = nilRow from rfl, Prim.den_nilRow]; simp [nilDen, Core.Rel.graph]
   have hR : ∀ z, ρ 1 E.arr E.arr [] z := fun z => by
-    have := Core.Rel.le_iff.1 hnil ⟨⟩ z
+    have := hnil ⟨⟩ z
     simp only [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.top, Core.Rel.id, hn] at this
     obtain ⟨b, rfl, h⟩ := this ⟨[], rfl, z, trivial, rfl⟩
     exact h
   obtain ⟨w, ⟨y, hy, hF⟩, hw⟩ := hx
   rcases hy with ⟨c, ⟨u, rfl, -⟩, rfl⟩ | rfl
   · exact ⟨[], ⟨Sum.inl u, Or.inl (by simp), Or.inl ⟨u, rfl, (hn _ _).2 rfl⟩⟩, hR z⟩
-  · exact ⟨z, ⟨w, hF, hw⟩, Core.Rel.le_iff.1 hid z z rfl⟩
+  · exact ⟨z, ⟨w, hF, hw⟩, hid z z rfl⟩
 
 end Rel.Lang

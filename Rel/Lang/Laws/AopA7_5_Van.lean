@@ -15,12 +15,12 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 /-- `R;H ⊑ R` for `R;H ≜ R ∩ (R° ⇒ H)`. -/
 theorem Tm.rh_le_r_den {A : Obj} {R H : Tm A A} (ρ : Val) :
     (Tm.meet R (Tm.implC R.conv H)).den ρ ⊑ R.den ρ :=
-  Core.Rel.le_iff.2 fun a b h => (show _ ∧ _ from h).1
+  fun a b h => (show _ ∧ _ from h).1
 
 /-- `R ∩ H ⊑ R;H`. -/
 theorem Tm.inter_le_rh_den {A : Obj} {R H : Tm A A} (ρ : Val) :
     (Tm.meet R H).den ρ ⊑ (Tm.meet R (Tm.implC R.conv H)).den ρ :=
-  Core.Rel.le_iff.2 fun a b h => by
+  fun a b h => by
     obtain ⟨hr, hh⟩ := (show _ ∧ _ from h)
     exact ⟨hr, (Tm.implC_den R.conv H ρ a b).2 (Or.inr hh)⟩
 
@@ -55,16 +55,16 @@ theorem Tm.cons_mono_r_den {L G V : Obj} {K : Tm (.prod V L) L} {l : Tm L G} {O 
   have eu := Tm.entire_of_dom hu
   have el := Tm.entire_of_dom hl
   have sl := fun_of_simple hs
-  refine Core.Rel.le_iff.2 fun sx w h => ?_
+  refine fun sx w h => ?_
   obtain ⟨s, x⟩ := sx
   simp [Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def, Prod.exists] at h ha hb hb' ⊢
   obtain ⟨y, ⟨n0, ⟨m, hm, hO⟩, hy⟩, hK⟩ := h
   obtain ⟨m', hu1⟩ := eu m
   obtain ⟨v, hlw⟩ := el w
-  obtain ⟨c, hKc, hlc⟩ := Core.Rel.le_iff.1 ha (s, x) m' ⟨m, ⟨x, rfl, hm⟩, hu1⟩
-  obtain ⟨g, ⟨y', rfl, hyg⟩, hug⟩ := Core.Rel.le_iff.1 hb' (s, y) v ⟨w, hK, hlw⟩
+  obtain ⟨c, hKc, hlc⟩ := ha (s, x) m' ⟨m, ⟨x, rfl, hm⟩, hu1⟩
+  obtain ⟨g, ⟨y', rfl, hyg⟩, hug⟩ := hb' (s, y) v ⟨w, hK, hlw⟩
   obtain rfl := sl hyg hy
-  have hO' := Core.Rel.le_iff.1 hb m' v ⟨g, ⟨m, hu1, hO⟩, hug⟩
+  have hO' := hb m' v ⟨g, ⟨m, hu1, hO⟩, hug⟩
   exact ⟨c, hKc, v, ⟨m', hlc, hO'⟩, hlw⟩
 
 /-- **(7.18)** `(𝟙×T) new ⊑ new H` for `H = at(0) prefix° at(0)° ∪ X`, any `T` and `X`: both sides open the segment `[a]`
@@ -79,7 +79,7 @@ theorem Tm.van718_den {B : Obj} {T X : Tm (.arr (.arr B)) (.arr (.arr B))}
       (Tm.join (Tm.comp (Tm.comp (Tm.headAt (B := .arr B))
         (Tm.conv (Tm.comp Tm.id (Tm.prim (rowOf "prefix") : Tm (.arr B) (.arr B)))))
         (Tm.headConvBody (B := .arr B))) X)).den ρ := by
-  refine Core.Rel.le_iff.2 fun p r h => ?_
+  refine fun p r h => ?_
   obtain ⟨a, x⟩ := p
   simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.union, Prim.den_tau, Prim.den_cons, Prod.exists] at h ⊢
   obtain ⟨a1, y, ⟨⟨a2, h1, h2⟩, x2, h3, hT⟩, a3, b1, ⟨⟨a4, h4, h5⟩, x3, h6, h7⟩, h8⟩ := h

@@ -161,11 +161,11 @@ theorem Tm.filterMono_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (ρ 
     (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons"))).den ρ ⊑
       (Tm.comp (Tm.prim (rowOf "cons")) Q).den ρ) :
     (Tm.comp (Tm.keepFst Q) (Tm.filtStep p)).den ρ ⊑ (Tm.comp (Tm.filtStep p) Q).den ρ := by
-  refine Core.Rel.le_iff.2 fun ⟨x, u⟩ w h => ?_
+  refine fun ⟨x, u⟩ w h => ?_
   obtain ⟨⟨x', u'⟩, hp, hs⟩ := h
   obtain ⟨rfl, hQu⟩ := (Tm.keepFst_iff ρ Q x x' u u').1 hp
   rcases (Tm.filtStep_iff ρ p x' u' w).1 hs with ⟨a, hpa, rfl⟩ | rfl
-  · obtain ⟨y, hy, hQy⟩ := Core.Rel.le_iff.1 hQ (a, u) (a :: u')
+  · obtain ⟨y, hy, hQy⟩ := hQ (a, u) (a :: u')
       ⟨(a, u'), (Tm.keepFst_iff ρ Q a a u u').2 ⟨rfl, hQu⟩, by simp only [Tm.den, Prim.den_cons]⟩
     simp only [Tm.den, Prim.den_cons] at hy
     subst hy

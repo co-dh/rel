@@ -147,12 +147,12 @@ theorem Tm.gmapConv_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ :
 theorem Tm.gmapMeet_den {b : Bool} (F : PF Obj b) {A B : Obj} (R S : Tm A B) (ρ : Val) :
     (PF.map PF.tmAlg F fun _ => Tm.meet R S).den ρ ⊑
       (Tm.meet (PF.map PF.tmAlg F fun _ => R) (PF.map PF.tmAlg F fun _ => S)).den ρ := by
-  refine Core.Rel.le_iff.2 fun u v h => ?_
+  refine fun u v h => ?_
   obtain ⟨x, rfl⟩ := F.toEl_surj u
   obtain ⟨y, rfl⟩ := F.toEl_surj v
   have h := (F.map_den (Tm.meet R S) ρ x y).1 h
-  exact ⟨(F.map_den R ρ x y).2 (Core.Rel.le_iff.1 (F.relator.map_mono (Core.Rel.le_iff.2 fun _ _ h => h.1)) _ _ h),
-    (F.map_den S ρ x y).2 (Core.Rel.le_iff.1 (F.relator.map_mono (Core.Rel.le_iff.2 fun _ _ h => h.2)) _ _ h)⟩
+  exact ⟨(F.map_den R ρ x y).2 ((F.relator.map_mono (fun _ _ h => h.1)) _ _ h),
+    (F.map_den S ρ x y).2 ((F.relator.map_mono (fun _ _ h => h.2)) _ _ h)⟩
 
 /-- **`G(R) 𝟙 ⊑ 𝟙 G(R)`**: `𝟙` lax natural from `G` to itself, both sides `G(R)` (`comp_id`, `id_comp`). -/
 theorem Tm.gmapIdLax_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val) :

@@ -28,10 +28,10 @@ theorem Tm.insertionSort_den {B : Obj} {ins : Tm (.prod (.arr B) B) (.arr B)} {O
   refine foldDen_le_comp ?_ ?_
   · intro w hw
     obtain ⟨m, hm⟩ := (ranSeed_iff ρ _ w).1 hw
-    obtain ⟨s, hs, v, hv, hO⟩ := Core.Rel.le_iff.1 h1 m w hm
+    obtain ⟨s, hs, v, hv, hO⟩ := h1 m w hm
     exact ⟨v, (ranSeed_iff ρ _ v).2 ⟨m, s, hs, hv⟩, hO⟩
   · intro v u x w hS hG
-    obtain ⟨v', hF, hO⟩ := Core.Rel.le_iff.1 h2 (v, x) w ⟨(u, x), ⟨⟨v, rfl, hS⟩, ⟨x, rfl, rfl⟩⟩, hG⟩
+    obtain ⟨v', hF, hO⟩ := h2 (v, x) w ⟨(u, x), ⟨⟨v, rfl, hS⟩, ⟨x, rfl, rfl⟩⟩, hG⟩
     exact ⟨v', hF, hO⟩
 
 end Rel.Lang

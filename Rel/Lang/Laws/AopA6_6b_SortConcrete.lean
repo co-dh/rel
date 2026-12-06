@@ -28,7 +28,7 @@ theorem selectProviso_core {X Y : Type} {A K : _root_.Rel X X} {sn : _root_.Rel 
       _ = K ≫ (A ≫ (sn ≫ P)) := Core.Rel.comp_assoc K A _
       _ = K ≫ (sn ≫ P) := by rw [← Core.Rel.comp_assoc A sn P, ← hs]
       _ = (K ≫ sn) ≫ P := (Core.Rel.comp_assoc K sn P).symm
-  have h1 : A ≫ S' ⊑ A ≫ ((K ≫ sn) ≫ P) := Core.Rel.le_iff.2 fun a c ⟨b, hr, hs⟩ => ⟨b, hr, Core.Rel.le_iff.1 hsel b c hs⟩
+  have h1 : A ≫ S' ⊑ A ≫ ((K ≫ sn) ≫ P) := fun a c ⟨b, hr, hs⟩ => ⟨b, hr, hsel b c hs⟩
   rwa [heq] at h1
 
 theorem Tm.selectProviso_den {B : Obj} {P : Tm (.arr B) (.arr B)} {K : Tm (.prod (.arr B) B) (.prod (.arr B) B)}
@@ -57,12 +57,12 @@ theorem Tm.selectionSort_den {B : Obj} {P O : Tm (.arr B) (.arr B)} {K : Tm (.pr
     (Tm.comp Tm.id (Tm.fold (Tm.ran e) S.conv)).conv.den ρ ⊑ (Tm.comp P O).den ρ := by
   have hf := Tm.relCata_le_comp_den (e := e) (f := Tm.comp K (Tm.snocRow B)) (e' := e) (g := S.conv) (S := P) ρ he
     (Tm.selectProviso_den ρ hK hs hsel)
-  refine Core.Rel.le_iff.2 fun w xs h => ?_
+  refine fun w xs h => ?_
   have h' : (𝟙 _ ≫ (Tm.fold (Tm.ran e) S.conv).den ρ) xs w := h
   rw [Core.Rel.id_comp] at h'
-  obtain ⟨u, hu, hPu⟩ := Core.Rel.le_iff.1 hf xs w h'
+  obtain ⟨u, hu, hPu⟩ := hf xs w h'
   rw [← hO] at hu
-  obtain rfl : xs = u := Core.Rel.le_iff.1 hOid xs u hu
+  obtain rfl : xs = u := hOid xs u hu
   exact ⟨xs, (congrFun (congrFun hP w) xs).mp hPu, hu⟩
 
 /-- p.153: the converse of the fold unfolds one `select` at a time, `X° = e°nil ∪ select (X°×𝟙) snoc`. -/

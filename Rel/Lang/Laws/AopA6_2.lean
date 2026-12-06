@@ -26,17 +26,17 @@ theorem foldDen_le_of_prefixed {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V
 /-- (6.3) on the core: a postfixed point `X ⊑ foldStep X` is below `foldDen`, by induction on the array. -/
 theorem le_foldDen_of_postfixed {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
     {X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)} (hX : X ⊑ foldStep Te TS X) : X ⊑ foldDen Te TS := by
-  refine Core.Rel.le_iff.2 fun xs w h => ?_
+  refine fun xs w h => ?_
   induction xs using snocInd generalizing w with
   | nil =>
-    have hx := Core.Rel.le_iff.1 hX _ w h
+    have hx := hX _ w h
     simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id,
       Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at hx
     rcases hx with ⟨_, ⟨-, -⟩, _, -, rfl, e, he, -⟩ | ⟨p, hp, -⟩
     · exact (foldDen_empty Te TS _).2 ⟨e, he⟩
     · exact absurd (List.append_eq_nil_iff.1 hp.symm).2 (List.cons_ne_nil _ _)
   | snoc L x ih =>
-    have hx := Core.Rel.le_iff.1 hX _ w h
+    have hx := hX _ w h
     simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.recip, Function.flip_def, Core.Rel.graph,
       Core.Rel.rprodMap, Core.Rel.id] at hx
     rcases hx with ⟨_, ⟨-, h⟩, -⟩ | ⟨⟨ys, y⟩, hp, ⟨u, z⟩, ⟨hu, hz⟩, hS⟩
@@ -53,7 +53,7 @@ theorem foldDen_comp_prefixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El 
     (he : ∀ w, (∃ a, Te' a w) → ∃ v, (∃ a, Te a v) ∧ S v w)
     (hS : ∀ v u x w, S v u → G (u, x) w → ∃ v', F (v, x) v' ∧ S v' w) :
     foldStep Te' G (foldDen Te F ≫ S) ⊑ foldDen Te F ≫ S := by
-  refine Core.Rel.le_iff.2 fun xs w h => ?_
+  refine fun xs w h => ?_
   simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id,
     Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at h
   rcases h with ⟨z, ⟨h1, h2⟩, _, -, rfl, e, he', -⟩ | ⟨⟨ys, y⟩, hp, ⟨u, z⟩, ⟨⟨v, hv, hSv⟩, hz⟩, hG⟩
@@ -71,7 +71,7 @@ theorem foldDen_comp_postfixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El
     (he : ∀ v w, (∃ a, Te a v) → S v w → ∃ a, Te' a w)
     (hS : ∀ v x v' w, F (v, x) v' → S v' w → ∃ u, S v u ∧ G (u, x) w) :
     foldDen Te F ≫ S ⊑ foldStep Te' G (foldDen Te F ≫ S) := by
-  refine Core.Rel.le_iff.2 fun xs w ⟨v, hv, hSv⟩ => ?_
+  refine fun xs w ⟨v, hv, hSv⟩ => ?_
   simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id,
     Core.Rel.top, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   induction xs using snocInd generalizing v with
@@ -127,7 +127,7 @@ theorem ranSeed_le_comp {V W : Obj} {e : Tm .one V} {e' : Tm .one W} {S : Tm V W
     (he : e'.den ρ ⊑ (Tm.comp e S).den ρ) :
     ∀ w, (∃ a, (Tm.ran e').den ρ a w) → ∃ v, (∃ a, (Tm.ran e).den ρ a v) ∧ S.den ρ v w := fun w h => by
   obtain ⟨m, hm⟩ := (ranSeed_iff ρ e' w).1 h
-  obtain ⟨v, hv, hS⟩ := Core.Rel.le_iff.1 he m w hm
+  obtain ⟨v, hv, hS⟩ := he m w hm
   exact ⟨v, (ranSeed_iff ρ e v).2 ⟨m, hv⟩, hS⟩
 
 /-- `he` of (6.5) read pointwise: `e S ⊑ e'`. -/
@@ -135,7 +135,7 @@ theorem comp_le_ranSeed {V W : Obj} {e : Tm .one V} {e' : Tm .one W} {S : Tm V W
     (he : (Tm.comp e S).den ρ ⊑ e'.den ρ) :
     ∀ v w, (∃ a, (Tm.ran e).den ρ a v) → S.den ρ v w → ∃ a, (Tm.ran e').den ρ a w := fun v w h hS => by
   obtain ⟨m, hm⟩ := (ranSeed_iff ρ e v).1 h
-  exact (ranSeed_iff ρ e' w).2 ⟨m, Core.Rel.le_iff.1 he m w ⟨v, hm, hS⟩⟩
+  exact (ranSeed_iff ρ e' w).2 ⟨m, he m w ⟨v, hm, hS⟩⟩
 
 /-- The step `(S×𝟙) G` of (6.4) read pointwise. -/
 theorem prodComp_le {E V W : Obj} {F : Tm (.prod V E) V} {G : Tm (.prod W E) W} {S : Tm V W} (ρ : Val)
@@ -143,14 +143,14 @@ theorem prodComp_le {E V W : Obj} {F : Tm (.prod V E) V} {G : Tm (.prod W E) W} 
     ∀ v u x w, S.den ρ v u → G.den ρ (u, x) w → ∃ v', F.den ρ (v, x) v' ∧ S.den ρ v' w := fun v u x w hu hG => by
   have hp : (Tm.pair (.comp .outl S) (.comp .outr .id) : Tm (.prod V E) (.prod W E)).den ρ (v, x) (u, x) := by
     rw [pairComp_den]; exact ⟨hu, rfl⟩
-  obtain ⟨v', hF, hS'⟩ := Core.Rel.le_iff.1 hS (v, x) w ⟨(u, x), hp, hG⟩
+  obtain ⟨v', hF, hS'⟩ := hS (v, x) w ⟨(u, x), hp, hG⟩
   exact ⟨v', hF, hS'⟩
 
 /-- The step `R S ⊑ (S×𝟙) G` of (6.5) read pointwise. -/
 theorem le_prodComp {E V W : Obj} {F : Tm (.prod V E) V} {G : Tm (.prod W E) W} {S : Tm V W} (ρ : Val)
     (hS : (Tm.comp F S).den ρ ⊑ (Tm.comp (Tm.pair (.comp .outl S) (.comp .outr .id)) G).den ρ) :
     ∀ v x v' w, F.den ρ (v, x) v' → S.den ρ v' w → ∃ u, S.den ρ v u ∧ G.den ρ (u, x) w := fun v x v' w hF hu => by
-  obtain ⟨⟨u, y⟩, hp, hG⟩ := Core.Rel.le_iff.1 hS (v, x) w ⟨v', hF, hu⟩
+  obtain ⟨⟨u, y⟩, hp, hG⟩ := hS (v, x) w ⟨v', hF, hu⟩
   rw [pairComp_den] at hp
   obtain ⟨hSu, rfl⟩ := hp
   exact ⟨u, hSu, hG⟩

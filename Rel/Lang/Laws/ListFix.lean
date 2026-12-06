@@ -150,7 +150,7 @@ theorem Tm.zipLax2_den {A B C D : Obj} {S : Tm A B} {T : Tm C D} (ρ : Val) :
       (Tm.den ρ ((Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr C)) (.arr (.prod A C))).comp
         ((Tm.prim mapRow : Tm (.arr (.prod A C)) (.arr (.prod B D))).arg
           (Tm.comp ((Tm.dom S).prodUni (Tm.dom T)) (S.prod T))))) := by
-  refine Core.Rel.le_iff.2 fun ⟨xs, ys⟩ zs h => ?_
+  refine fun ⟨xs, ys⟩ zs h => ?_
   simp only [Tm.prodUni, Tm.dom, Tm.ran, Tm.prod]
   simp only [↓Tm.prodUni_dom_comp_den rfl rfl rfl, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_zip, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph,
     Core.Rel.id] at h ⊢
@@ -277,9 +277,9 @@ theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
   have hx := Tm.tex_fusion_den (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S)
     (e' := (Tm.inl : Tm .one (.sum .one B'))) (S' := Tm.fold1Step w' S')
     (R := Tm.join (.comp (.conv .inl) (.comp .id .inl)) (.comp (.conv .inr) (.comp T .inr))) ρ ?_ ?_
-  · refine Core.Rel.le_iff.2 fun xs b h => ?_
+  · refine fun xs b h => ?_
     obtain ⟨v, hv, hb⟩ := h
-    obtain ⟨v', hv', hR⟩ := Core.Rel.le_iff.1 hx xs v hv
+    obtain ⟨v', hv', hR⟩ := hx xs v hv
     rcases v with u | v1
     · simp [Tm.den, Core.Rel.recip, Function.flip_def, Core.Rel.inr, Core.Rel.graph] at hb
     rcases v' with u' | c
@@ -288,21 +288,21 @@ theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
       subst hb
       simp only [Tm.fold1Of, Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inr]
       exact ⟨c, ⟨_, hv', rfl⟩, hR⟩
-  · refine Core.Rel.le_iff.2 fun u x h => ?_
+  · refine fun u x h => ?_
     simp [Tm.den, Core.Rel.inl, Core.Rel.graph] at h
     subst h
     simp [Tm.den, Core.Rel.inl, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
-  · refine Core.Rel.le_iff.2 fun ⟨d, c⟩ v h => ?_
+  · refine fun ⟨d, c⟩ v h => ?_
     simp only [Tm.fold1Step, Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.union,
       Core.Rel.recip, Function.flip_def] at h ⊢
     rcases c with u0 | c0 <;> simp [Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prod.exists] at h ⊢
     · obtain ⟨b1, hb, rfl⟩ := h
-      obtain ⟨b', hw', hT⟩ := Core.Rel.le_iff.1 hw d b1 hb
+      obtain ⟨b', hw', hT⟩ := hw d b1 hb
       exact ⟨b', hw', b1, hT, rfl⟩
     · obtain ⟨b0, hT0, b1, hS0, rfl⟩ := h
       have hp : (Tm.pair (.comp .outl .id) (.comp .outr T) : Tm (A.prod B') (A.prod B)).den ρ (d, c0) (d, b0) := by
         simp [Tm.den, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Core.Rel.comp, Relation.Comp, hT0]
-      obtain ⟨v1, hS', hT1⟩ := Core.Rel.le_iff.1 hS (d, c0) b1 ⟨(d, b0), hp, hS0⟩
+      obtain ⟨v1, hS', hT1⟩ := hS (d, c0) b1 ⟨(d, b0), hp, hS0⟩
       exact ⟨v1, hS', b1, hT1, rfl⟩
 
 /-- `fold1Lax_den` with its two premises read as the one `NE(𝟙,T) [w,S] ⊑ [w',S'] T` (`NE(𝟙,T) = 𝟙+(𝟙×T)`,
@@ -315,16 +315,16 @@ theorem Tm.nonEmptyLax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Le
       (Tm.comp (Tm.join (.comp (.conv .inl) w') (.comp (.conv .inr) S')) T).den ρ) :
     (Tm.fold1Call n nv os w S).den ρ ⊑ (Tm.comp (Tm.fold1Call n' nv' os' w' S') T).den ρ := by
   refine Tm.fold1Lax_den ρ ?_ ?_
-  · refine Core.Rel.le_iff.2 fun a b hab => ?_
-    obtain ⟨x, hx, hT⟩ := Core.Rel.le_iff.1 h (Sum.inl a) b
+  · refine fun a b hab => ?_
+    obtain ⟨x, hx, hT⟩ := h (Sum.inl a) b
       ⟨Sum.inl a, by simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.id],
         by simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, hab]⟩
     simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph] at hx ⊢
     exact ⟨x, hx, hT⟩
-  · refine Core.Rel.le_iff.2 fun ⟨a, c⟩ b hab => ?_
+  · refine fun ⟨a, c⟩ b hab => ?_
     simp only [Tm.den, Core.Rel.comp, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id] at hab
     obtain ⟨⟨a1, b1⟩, ⟨⟨_, ha, ha1⟩, ⟨_, hc, hT0⟩⟩, hS0⟩ := hab
-    obtain ⟨x, hx, hT⟩ := Core.Rel.le_iff.1 h (Sum.inr (a, c)) b
+    obtain ⟨x, hx, hT⟩ := h (Sum.inr (a, c)) b
       ⟨Sum.inr (a1, b1), by
         simp [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair,
           Core.Rel.id]
@@ -560,7 +560,7 @@ private theorem Tm.mapAll2 {A B : Obj} {S : Tm A B} (ρ : Val) (xs ys) :
 theorem Tm.headLax_den {A B : Obj} {S : Tm A B} (ρ : Val) :
     Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp Tm.headAt))
       (Tm.den ρ ((Tm.headAt : Tm (.arr A) A).comp S)) := by
-  refine Core.Rel.le_iff.2 fun xs b ⟨ys, hxy, hb⟩ => ?_
+  refine fun xs b ⟨ys, hxy, hb⟩ => ?_
   obtain ⟨hl, rfl⟩ := (Tm.headAt_den ρ ys b).1 hb
   cases (Tm.mapAll2 ρ xs ys).1 hxy with
   | nil => simp at hl
@@ -572,7 +572,7 @@ theorem Tm.dropOneLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : 
     Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
         (Tm.cutLit B c cv os k .outr .outl [1])))
       (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl [1]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
-  refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
+  refine fun xs zs ⟨ys, hxy, hz⟩ => ?_
   obtain ⟨a, rfl⟩ := (Tm.cutLit_dropOne ρ k ys zs).1 hz
   cases (Tm.mapAll2 ρ xs _).1 hxy with
   | cons _ h => exact ⟨_, (Tm.cutLit_dropOne ρ k' _ _).2 ⟨_, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
@@ -583,7 +583,7 @@ theorem Tm.dropLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' :
     Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
         (Tm.cutLit B c cv os k .outr .outl [18446744073709551615])))
       (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl [18446744073709551615]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
-  refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
+  refine fun xs zs ⟨ys, hxy, hz⟩ => ?_
   obtain ⟨a, rfl⟩ := (Tm.cutLit_dropLast ρ k ys zs).1 hz
   obtain ⟨ws, d, rfl, h, -⟩ := List.Forall₂.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
   exact ⟨ws, (Tm.cutLit_dropLast ρ k' _ _).2 ⟨d, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
@@ -594,7 +594,7 @@ theorem Tm.takeLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' :
     Core.Rel.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
         (Tm.cutLit B c cv os k .outl .outr [18446744073709551615])))
       (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outl .outr [18446744073709551615]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
-  refine Core.Rel.le_iff.2 fun xs zs ⟨ys, hxy, hz⟩ => ?_
+  refine fun xs zs ⟨ys, hxy, hz⟩ => ?_
   obtain ⟨bs, a, rfl, rfl⟩ := (Tm.cutLit_negOne ρ k .outl .outr Prod.fst Prod.snd
     (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
     (fun _ => rfl) ys zs).1 hz

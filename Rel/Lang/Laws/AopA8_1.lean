@@ -26,7 +26,7 @@ theorem Tm.singleton_comp_eps_den {A : Obj} (ρ : Val) :
 /-- `T° Λ(T) ⊑ ∈`: an image `a` of `c` under `T` is a member of the set `Λ(T) c` of all of them. -/
 theorem Tm.recip_comp_lam_le_den {A B : Obj} {T : Tm B A} (ρ : Val) :
     (Tm.comp T.conv T.setLam).den ρ ⊑ (Tm.comp Tm.id (Tm.setMem A)).conv.den ρ :=
-  Core.Rel.le_iff.2 fun a s ⟨c, hT, hl⟩ => ⟨s, rfl, (Tm.setMem_iff ρ s a).2 (((Tm.setLam_iff ρ T c s).1 hl a).2 hT)⟩
+  fun a s ⟨c, hT, hl⟩ => ⟨s, rfl, (Tm.setMem_iff ρ s a).2 (((Tm.setLam_iff ρ T c s).1 hl a).2 hT)⟩
 
 /-- Thinning only shrinks: `X thin(Q) ∋ ⊑ X ∋`, `thin(Q) = (∋/∋) ∩ (∋° \ (Q° ∋°))`. -/
 theorem Tm.thin_comp_eps_le_den {A B : Obj} {X : Tm B (.arr A)} {Q : Tm A A} (ρ : Val) :
@@ -34,7 +34,7 @@ theorem Tm.thin_comp_eps_le_den {A B : Obj} {X : Tm B (.arr A)} {Q : Tm A A} (ρ
         (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Q.conv (Tm.comp Tm.id Tm.mem).conv) Tm.id Tm.id))) Tm.mem).den ρ ⊑
       (Tm.comp X Tm.mem).den ρ := by
   simp only [Tm.den]
-  refine Core.Rel.le_iff.2 fun b a ⟨z, ⟨x, hX, hM⟩, ha⟩ => ?_
+  refine fun b a ⟨z, ⟨x, hX, hM⟩, ha⟩ => ?_
   have h1 := (ldivDen_iff.1 hM.1).1 a ⟨z, rfl, ha⟩
   obtain ⟨_, rfl, hx⟩ := h1
   exact ⟨x, hX, hx⟩
@@ -46,11 +46,11 @@ theorem Tm.thin_mono_den {A B : Obj} {X : Tm B (.arr A)} {Q R : Tm A A} (ρ : Va
       (Tm.comp X (Tm.meet (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Tm.id Tm.mem).conv Tm.id Tm.id).conv
         (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp R.conv (Tm.comp Tm.id Tm.mem).conv) Tm.id Tm.id))).den ρ := by
   simp only [Tm.den]
-  refine Core.Rel.le_iff.2 fun b y ⟨z, hX, hM1, hM2⟩ => ⟨z, hX, hM1, ?_⟩
+  refine fun b y ⟨z, hX, hM1, hM2⟩ => ⟨z, hX, hM1, ?_⟩
   obtain ⟨hall, hg⟩ := ldivDen_iff.1 hM2
   refine ldivDen_iff.2 ⟨fun a hR => ?_, hg⟩
   obtain ⟨w, hq, hw⟩ := hall a hR
-  exact ⟨w, Core.Rel.le_iff.1 h w a hq, hw⟩
+  exact ⟨w, h w a hq, hw⟩
 
 /-- `𝟙 ⊑ Q → X ⊑ X thin(Q)`: a reflexive `Q` lets a thinning keep the whole set. -/
 theorem Tm.refl_le_thin_den {A B : Obj} {X : Tm B (.arr A)} {Q : Tm A A} (ρ : Val)
@@ -58,8 +58,8 @@ theorem Tm.refl_le_thin_den {A B : Obj} {X : Tm B (.arr A)} {Q : Tm A A} (ρ : V
     X.den ρ ⊑ (Tm.comp X (Tm.meet (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Tm.id Tm.mem).conv Tm.id Tm.id).conv
         (Tm.ldiv (Tm.comp Tm.id Tm.mem).conv (Tm.comp Q.conv (Tm.comp Tm.id Tm.mem).conv) Tm.id Tm.id))).den ρ := by
   simp only [Tm.den]
-  refine Core.Rel.le_iff.2 fun b y hX => ⟨y, hX, ?_, ?_⟩
+  refine fun b y hX => ⟨y, hX, ?_, ?_⟩
   · exact ldivDen_iff.2 ⟨fun a ⟨_, rfl, ha⟩ => ⟨_, rfl, ha⟩, .inr ⟨⟨y, rfl⟩, ⟨y, rfl⟩⟩⟩
-  · exact ldivDen_iff.2 ⟨fun a ⟨_, rfl, ha⟩ => ⟨a, Core.Rel.le_iff.1 h a a rfl, ⟨y, rfl, ha⟩⟩, .inr ⟨⟨y, rfl⟩, ⟨y, rfl⟩⟩⟩
+  · exact ldivDen_iff.2 ⟨fun a ⟨_, rfl, ha⟩ => ⟨a, h a a rfl, ⟨y, rfl, ha⟩⟩, .inr ⟨⟨y, rfl⟩, ⟨y, rfl⟩⟩⟩
 
 end Rel.Lang

@@ -12,11 +12,11 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 theorem Tm.pair_outl_le_den {A B C : Obj} {R : Tm A B} {S : Tm A C} (ρ : Val) :
     (Tm.comp (Tm.pair R S) Tm.outl).den ρ ⊑ R.den ρ :=
-  Core.Rel.le_iff.2 fun _ _ ⟨_, ⟨h, _⟩, e⟩ => e ▸ h
+  fun _ _ ⟨_, ⟨h, _⟩, e⟩ => e ▸ h
 
 theorem Tm.pair_outr_le_den {A B C : Obj} {R : Tm A B} {S : Tm A C} (ρ : Val) :
     (Tm.comp (Tm.pair R S) Tm.outr).den ρ ⊑ S.den ρ :=
-  Core.Rel.le_iff.2 fun _ _ ⟨_, ⟨_, h⟩, e⟩ => e ▸ h
+  fun _ _ ⟨_, ⟨_, h⟩, e⟩ => e ▸ h
 
 theorem Tm.pair_outl_den {A B C : Obj} {R : Tm A B} {S : Tm A C} (ρ : Val) :
     (Tm.comp (Tm.pair R S) Tm.outl).den ρ = (Tm.comp (Tm.dom S) R).den ρ := by
@@ -47,12 +47,12 @@ theorem Tm.recip_pair_pair_le_den {A B C D E : Obj} {R : Tm A B} {S : Tm A C} {U
     (Tm.comp (Tm.conv (Tm.pair R S)) (Tm.pair U V)).den ρ ⊑
       (Tm.pair (Tm.comp Tm.outl (Tm.comp (Tm.conv R) U)) (Tm.comp Tm.outr (Tm.comp (Tm.conv S) V))).den ρ := by
   simp only [Tm.den, Core.Rel.graph]
-  exact Core.Rel.le_iff.2 fun _ _ ⟨c, ⟨hr, hs⟩, hu, hv⟩ => ⟨⟨_, rfl, c, hr, hu⟩, ⟨_, rfl, c, hs, hv⟩⟩
+  exact fun _ _ ⟨c, ⟨hr, hs⟩, hu, hv⟩ => ⟨⟨_, rfl, c, hr, hu⟩, ⟨_, rfl, c, hs, hv⟩⟩
 
 theorem Tm.comp_pair_le_den {A B C D : Obj} {X : Tm A B} {R : Tm B C} {S : Tm B D} (ρ : Val) :
     (Tm.comp X (Tm.pair R S)).den ρ ⊑ (Tm.pair (Tm.comp X R) (Tm.comp X S)).den ρ := by
   simp only [Tm.den]
-  exact Core.Rel.le_iff.2 fun _ _ ⟨c, hx, hr, hs⟩ => ⟨⟨c, hx, hr⟩, ⟨c, hx, hs⟩⟩
+  exact fun _ _ ⟨c, hx, hr, hs⟩ => ⟨⟨c, hx, hr⟩, ⟨c, hx, hs⟩⟩
 
 -- only the simple half of `Map f` is used
 theorem Tm.map_comp_pair_den {A B C D : Obj} {f : Tm A B} {R : Tm B C} {S : Tm B D} (ρ : Val)
@@ -66,11 +66,11 @@ theorem Tm.map_comp_pair_den {A B C D : Obj} {f : Tm A B} {R : Tm B C} {S : Tm B
 theorem Tm.prodMap_outl_le_den {A B C D : Obj} {R : Tm A C} {S : Tm B D} (ρ : Val) :
     (Tm.comp (Tm.pair (Tm.comp Tm.outl R) (Tm.comp Tm.outr S)) Tm.outl).den ρ ⊑ (Tm.comp Tm.outl R).den ρ := by
   simp only [Tm.den, Core.Rel.graph]
-  exact Core.Rel.le_iff.2 fun _ _ ⟨_, ⟨⟨x, ex, hr⟩, _⟩, e⟩ => ⟨x, ex, e ▸ hr⟩
+  exact fun _ _ ⟨_, ⟨⟨x, ex, hr⟩, _⟩, e⟩ => ⟨x, ex, e ▸ hr⟩
 
 theorem Tm.prodMap_outr_le_den {A B C D : Obj} {R : Tm A C} {S : Tm B D} (ρ : Val) :
     (Tm.comp (Tm.pair (Tm.comp Tm.outl R) (Tm.comp Tm.outr S)) Tm.outr).den ρ ⊑ (Tm.comp Tm.outr S).den ρ := by
   simp only [Tm.den, Core.Rel.graph]
-  exact Core.Rel.le_iff.2 fun _ _ ⟨_, ⟨_, ⟨y, ey, hs⟩⟩, e⟩ => ⟨y, ey, e ▸ hs⟩
+  exact fun _ _ ⟨_, ⟨_, ⟨y, ey, hs⟩⟩, e⟩ => ⟨y, ey, e ▸ hs⟩
 
 end Rel.Lang

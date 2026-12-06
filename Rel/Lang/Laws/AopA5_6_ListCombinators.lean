@@ -30,7 +30,7 @@ theorem Tm.lamNilSingleton_den {A B : Obj} (ρ : Val) :
       rw [Tm.dom_den]
       simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.id]
       exact ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, [], rfl, rfl⟩⟩)
-    (Core.Rel.le_iff.2 fun a b h => by
+    (fun a b h => by
       simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph, Core.Rel.id, Core.Rel.comp, Core.Rel.recip, Function.flip_def] at h ⊢
       obtain ⟨_, rfl, rfl⟩ := h; rfl)
 
@@ -69,7 +69,7 @@ theorem Tm.lamOutr_den {B C D : Obj} {R : Tm C D} (ρ : Val) :
     (Core.Rel.ext fun a b => by
       simp only [Tm.dom_den, Tm.den]
       exact ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, a.2, rfl, rfl⟩⟩)
-    (Core.Rel.le_iff.2 fun a b h => by
+    (fun a b h => by
       simp only [Tm.den, Core.Rel.comp, Core.Rel.recip, Function.flip_def, Core.Rel.graph, Core.Rel.id] at h ⊢
       obtain ⟨_, rfl, rfl⟩ := h; rfl)
 

@@ -21,74 +21,74 @@ variable {α β : Type}
 abbrev cstar (T : _root_.Rel α α) : _root_.Rel α α := mu fun X => 𝟙 α ∪ T ≫ X
 
 theorem id_le_cstar (T : _root_.Rel α α) : 𝟙 α ⊑ cstar T :=
-  Core.Rel.le_iff.2 fun a b (e : a = b) Y hY => Core.Rel.le_iff.1 hY a b (Or.inl e)
+  fun a b (e : a = b) Y hY => hY a b (Or.inl e)
 
 theorem comp_cstar_le (T : _root_.Rel α α) : T ≫ cstar T ⊑ cstar T :=
-  Core.Rel.le_iff.2 fun a b ⟨c, hT, hS⟩ Y hY => Core.Rel.le_iff.1 hY a b (Or.inr ⟨c, hT, hS Y hY⟩)
+  fun a b ⟨c, hT, hS⟩ Y hY => hY a b (Or.inr ⟨c, hT, hS Y hY⟩)
 
 theorem le_cstar (T : _root_.Rel α α) : T ⊑ cstar T :=
-  Core.Rel.le_iff.2 fun a b h Y hY =>
-    Core.Rel.le_iff.1 hY a b (Or.inr ⟨b, h, Core.Rel.le_iff.1 hY b b (Or.inl rfl)⟩)
+  fun a b h Y hY =>
+    hY a b (Or.inr ⟨b, h, hY b b (Or.inl rfl)⟩)
 
 theorem cstar_trans (T : _root_.Rel α α) : cstar T ≫ cstar T ⊑ cstar T :=
-  Core.Rel.le_iff.2 fun a b ⟨c, h1, h2⟩ => by
-    refine h1 (fun a c => ∀ b, cstar T c b → cstar T a b) (Core.Rel.le_iff.2 fun a c h b hb => ?_) b h2
+  fun a b ⟨c, h1, h2⟩ => by
+    refine h1 (fun a c => ∀ b, cstar T c b → cstar T a b) (fun a c h b hb => ?_) b h2
     rcases h with rfl | ⟨d, hT, hd⟩
     · exact hb
-    · exact Core.Rel.le_iff.1 (comp_cstar_le T) a b ⟨d, hT, hd b hb⟩
+    · exact (comp_cstar_le T) a b ⟨d, hT, hd b hb⟩
 
 theorem cstar_comp_le (T : _root_.Rel α α) : cstar T ≫ T ⊑ cstar T :=
-  Core.Rel.le_iff.2 fun a b ⟨c, hs, hT⟩ =>
-    Core.Rel.le_iff.1 (cstar_trans T) a b ⟨c, hs, Core.Rel.le_iff.1 (le_cstar T) c b hT⟩
+  fun a b ⟨c, hs, hT⟩ =>
+    (cstar_trans T) a b ⟨c, hs, (le_cstar T) c b hT⟩
 
 theorem preorder_prefixed {T X : _root_.Rel α α} (hr : 𝟙 α ⊑ X) (ht : X ≫ X ⊑ X) (hT : T ⊑ X) :
     𝟙 α ∪ T ≫ X ⊑ X :=
-  Core.Rel.le_iff.2 fun a b h => by
+  fun a b h => by
     rcases h with e | ⟨c, h1, h2⟩
-    · exact Core.Rel.le_iff.1 hr a b e
-    · exact Core.Rel.le_iff.1 ht a b ⟨c, Core.Rel.le_iff.1 hT a c h1, h2⟩
+    · exact hr a b e
+    · exact ht a b ⟨c, hT a c h1, h2⟩
 
 theorem cstar_le_of_preorder {T X : _root_.Rel α α} (hr : 𝟙 α ⊑ X) (ht : X ≫ X ⊑ X) (hT : T ⊑ X) : cstar T ⊑ X :=
   mu_le (preorder_prefixed hr ht hT)
 
 theorem cstar_simulation {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ⊑ C ≫ B) :
     B ≫ cstar A ⊑ cstar C ≫ B :=
-  Core.Rel.le_iff.2 fun a b ⟨c, hB, hs⟩ => by
-    refine hs (fun c b => ∀ a, B a c → (cstar C ≫ B) a b) (Core.Rel.le_iff.2 fun c b h' a hB => ?_) a hB
+  fun a b ⟨c, hB, hs⟩ => by
+    refine hs (fun c b => ∀ a, B a c → (cstar C ≫ B) a b) (fun c b h' a hB => ?_) a hB
     · rcases h' with rfl | ⟨d, hA, hd⟩
-      · exact ⟨a, Core.Rel.le_iff.1 (id_le_cstar C) a a rfl, hB⟩
-      · obtain ⟨e, hC, hBe⟩ := Core.Rel.le_iff.1 h a d ⟨c, hB, hA⟩
+      · exact ⟨a, (id_le_cstar C) a a rfl, hB⟩
+      · obtain ⟨e, hC, hBe⟩ := h a d ⟨c, hB, hA⟩
         obtain ⟨f, hs, hBf⟩ := hd e hBe
-        exact ⟨f, Core.Rel.le_iff.1 (comp_cstar_le C) a f ⟨e, hC, hs⟩, hBf⟩
+        exact ⟨f, (comp_cstar_le C) a f ⟨e, hC, hs⟩, hBf⟩
 
 theorem cstar_simulation_step {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ⊑ C ≫ B) :
     (cstar C ≫ B) ≫ A ⊑ cstar C ≫ B :=
-  Core.Rel.le_iff.2 fun a x ⟨d, ⟨c, hs, hB⟩, hA⟩ =>
-    let ⟨e, hC, hBe⟩ := Core.Rel.le_iff.1 h c x ⟨d, hB, hA⟩
-    ⟨e, Core.Rel.le_iff.1 (cstar_comp_le C) a e ⟨c, hs, hC⟩, hBe⟩
+  fun a x ⟨d, ⟨c, hs, hB⟩, hA⟩ =>
+    let ⟨e, hC, hBe⟩ := h c x ⟨d, hB, hA⟩
+    ⟨e, (cstar_comp_le C) a e ⟨c, hs, hC⟩, hBe⟩
 
 theorem comp_star_body_le {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ⊑ C ≫ B)
     (Z : _root_.Rel β β) : B ≫ (𝟙 β ∪ A ≫ Z) ⊑ B ∪ C ≫ (B ≫ Z) :=
-  Core.Rel.le_iff.2 fun a b ⟨c, hB, h'⟩ => by
+  fun a b ⟨c, hB, h'⟩ => by
     rcases h' with rfl | ⟨d, hA, hZ⟩
     · exact Or.inl hB
-    · obtain ⟨e, hC, hBe⟩ := Core.Rel.le_iff.1 h a d ⟨c, hB, hA⟩
+    · obtain ⟨e, hC, hBe⟩ := h a d ⟨c, hB, hA⟩
       exact Or.inr ⟨e, hC, d, hBe, hZ⟩
 
 /-- `μX : S ∪ X T = S T*`: the linear recursion with the closure on the right. -/
 theorem mu_comp_cstar (T : _root_.Rel α α) (S : _root_.Rel β α) :
     mu (fun X => S ∪ X ≫ T) = S ≫ cstar T :=
   _root_.le_antisymm
-    (mu_le (Core.Rel.le_iff.2 fun a b h => by
+    (mu_le (fun a b h => by
       rcases h with h | ⟨d, ⟨c, hS, hs⟩, hT⟩
-      · exact ⟨b, h, Core.Rel.le_iff.1 (id_le_cstar T) b b rfl⟩
-      · exact ⟨c, hS, Core.Rel.le_iff.1 (cstar_comp_le T) c b ⟨d, hs, hT⟩⟩))
-    (Core.Rel.le_iff.2 fun a b ⟨c, hS, hs⟩ => by
+      · exact ⟨b, h, (id_le_cstar T) b b rfl⟩
+      · exact ⟨c, hS, (cstar_comp_le T) c b ⟨d, hs, hT⟩⟩))
+    (fun a b ⟨c, hS, hs⟩ => by
       refine hs (fun c b => mu (fun X => S ∪ X ≫ T) a c → mu (fun X => S ∪ X ≫ T) a b)
-        (Core.Rel.le_iff.2 fun c b h hM => ?_) (fun Y hY => Core.Rel.le_iff.1 hY a c (Or.inl hS))
+        (fun c b h hM => ?_) (fun Y hY => hY a c (Or.inl hS))
       rcases h with rfl | ⟨d, hT, hd⟩
       · exact hM
-      · exact hd fun Y hY => Core.Rel.le_iff.1 hY a d (Or.inr ⟨c, hM Y hY, hT⟩))
+      · exact hd fun Y hY => hY a d (Or.inr ⟨c, hM Y hY, hT⟩))
 
 /-- `θ(𝟘,S) = 𝟘 ∪ (μX : S ∪ (X T − 𝟘)) = S T*`: `− 𝟘` and `𝟘 ∪` change nothing, then `mu_comp_cstar`. -/
 theorem theta_zero_left (T : _root_.Rel α α) (S : _root_.Rel β α) :
@@ -102,16 +102,16 @@ theorem theta_zero_left (T : _root_.Rel α α) (S : _root_.Rel β α) :
 theorem theta_zero_right (T : _root_.Rel α α) (P : _root_.Rel β α) :
     P ∪ mu (fun X => 𝟘 ∪ Core.Rel.diff (X ≫ T) P) = P := by
   have : mu (fun X : _root_.Rel β α => 𝟘 ∪ Core.Rel.diff (X ≫ T) P) = 𝟘 :=
-    _root_.le_antisymm (mu_le (Core.Rel.le_iff.2 fun a b h => h.elim id fun ⟨⟨c, f, _⟩, _⟩ => f)) (Core.Rel.le_iff.2 fun _ _ h => h.elim)
+    _root_.le_antisymm (mu_le (fun a b h => h.elim id fun ⟨⟨c, f, _⟩, _⟩ => f)) (fun _ _ h => h.elim)
   rw [this]
   exact Core.Rel.ext fun a b => ⟨fun h => h.elim id False.elim, Or.inl⟩
 
 /-- `R* = 𝟙 ∪ R R*`: the fixed point of the body, which is monotonic. -/
 theorem cstar_unfold (T : _root_.Rel α α) : cstar T = 𝟙 α ∪ T ≫ cstar T :=
-  (mu_fix (fun X Y h => Core.Rel.le_iff.2 fun a b hx => by
+  (mu_fix (fun X Y h => fun a b hx => by
     rcases hx with hx | ⟨c, hT, hX⟩
     · exact Or.inl hx
-    · exact Or.inr ⟨c, hT, Core.Rel.le_iff.1 h c b hX⟩)).symm
+    · exact Or.inr ⟨c, hT, h c b hX⟩)).symm
 
 /-- `Λ(A ∪ B) = ⟨Λ(A),Λ(B)⟩ cup` where both sets exist: `cup` is the set of the joined lists. -/
 theorem lamDen_union {X Y : Obj} (A B : _root_.Rel (Obj.El X) (Obj.El Y)) (hA : ∀ a, ∃ s, lamDen A a s)

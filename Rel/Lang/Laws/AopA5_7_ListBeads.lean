@@ -34,7 +34,7 @@ theorem mapDen_prefix_lax {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs
 theorem Tm.prefixLaxNatural_den {A B : Obj} {R : Tm A B} (ρ : Val) :
     (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R) (Tm.prim (rowOf "prefix") : Tm (.arr B) (.arr B))).den ρ ⊑
       (Tm.comp (Tm.prim (rowOf "prefix") : Tm (.arr A) (.arr A)) (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R)).den ρ := by
-  refine Core.Rel.le_iff.2 fun xs w => ?_
+  refine fun xs w => ?_
   rintro ⟨ys, hy, hw⟩
   rw [Tm.fmap_den] at hy
   obtain ⟨v, hv, hv'⟩ := mapDen_prefix_lax _ xs ys w hy ((Tm.prefixRow_iff ρ ys w).1 hw)

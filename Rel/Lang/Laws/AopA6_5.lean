@@ -16,8 +16,8 @@ theorem Tm.div_div_comp_le_den {A B : Obj} {X : Tm B A} {R S : Tm A A} {UB UB' :
     (h : (Tm.comp R R).den ρ ⊑ (Tm.comp S R).den ρ) :
     (Tm.comp (Tm.comp (Tm.rdiv (Tm.rdiv X R UB UA) S UB' UA') R) R).den ρ ⊑ X.den ρ := by
   simp only [Tm.den] at h ⊢
-  refine Core.Rel.le_iff.2 fun a d ⟨c, ⟨b, hb, hbc⟩, hcd⟩ => ?_
-  obtain ⟨e, hse, hed⟩ := Core.Rel.le_iff.1 h b d ⟨c, hbc, hcd⟩
+  refine fun a d ⟨c, ⟨b, hb, hbc⟩, hcd⟩ => ?_
+  obtain ⟨e, hse, hed⟩ := h b d ⟨c, hbc, hcd⟩
   exact ((rdivDen_iff.1 ((rdivDen_iff.1 hb).1 e hse)).1 d hed)
 
 end Rel.Lang

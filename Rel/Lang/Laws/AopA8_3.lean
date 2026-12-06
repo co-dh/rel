@@ -16,11 +16,11 @@ theorem Tm.sortCompMinLLe_den {A : Obj} {C : Tm A.arr A.arr} {E : Tm A.arr A} (�
     (hC : C.den ρ ⊑ (Tm.id (A := A.arr)).den ρ) :
     (Tm.comp (Tm.comp (Tm.comp (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv C) Tm.mem.lam) E).den ρ ⊑
       E.fromSet.den ρ := by
-  refine le_iff.mpr fun xs b h => ?_
+  refine fun xs b h => ?_
   simp only [Tm.den, Core.Rel.comp] at h
   obtain ⟨w, ⟨z, ⟨y, ⟨u, hu, hL⟩, hC'⟩, hL'⟩, hE⟩ := h
   obtain rfl : y = u := hu
-  obtain rfl : y = z := le_iff.mp hC y z hC'
+  obtain rfl : y = z := hC y z hC'
   have e := lamDen_unique _ ((Tm.toSet_iff ρ _ _ xs).1 hL) hL'
   exact (Tm.fromSet_iff ρ E xs b).2 (e ▸ hE)
 
@@ -32,14 +32,14 @@ theorem Tm.sortCompThinLLe_den {B A : Obj} {X : Tm B (.set A)} {C S : Tm A.arr A
     (Tm.comp (Tm.comp (Tm.comp X (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv) C)
         (Tm.meet (Tm.comp (Tm.comp (Tm.mem (B := A)).setLam T) (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv) S)).den ρ ⊑
       (Tm.comp (Tm.comp (Tm.comp X T) (Tm.comp Tm.id (Tm.mem (B := A)).setLam).conv) C).den ρ := by
-  refine le_iff.mpr fun x z h => ?_
+  refine fun x z h => ?_
   simp only [Tm.den, Core.Rel.comp] at h ⊢
   obtain ⟨w, ⟨v, ⟨y, hxy, u, hu, hL⟩, hCv⟩, ⟨t', ⟨t, hLw, hT⟩, u', hu', hLz⟩, hS⟩ := h
   obtain rfl : v = u := hu
   obtain rfl : z = u' := hu'
-  obtain rfl : v = w := le_iff.mp hC v w hCv
-  obtain rfl : y = t := Core.Rel.le_iff.1 (Tm.lam_simple_den (R := Tm.mem) ρ) y t ⟨_, ⟨_, rfl, hL⟩, hLw⟩
-  obtain ⟨z', hSz, hCz⟩ := le_iff.mp hCS v z ⟨v, hCv, hS⟩
-  obtain rfl : z' = z := le_iff.mp hC z' z hCz
+  obtain rfl : v = w := hC v w hCv
+  obtain rfl : y = t := (Tm.lam_simple_den (R := Tm.mem) ρ) y t ⟨_, ⟨_, rfl, hL⟩, hLw⟩
+  obtain ⟨z', hSz, hCz⟩ := hCS v z ⟨v, hCv, hS⟩
+  obtain rfl : z' = z := hC z' z hCz
   exact ⟨_, ⟨_, ⟨_, hxy, hT⟩, _, rfl, hLz⟩, hCz⟩
 end Rel.Lang

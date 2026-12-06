@@ -19,14 +19,14 @@ theorem Tm.lamSetLax_den {G : Tm C A} {φ : Tm A B} {D : Obj} {ψ : Tm C D} {S :
     (h2 : Core.Rel.le (G.conv.comp ψ |>.den ρ) (φ.comp S.conv |>.den ρ)) :
     Core.Rel.le (G.comp φ.lam.toSet |>.den ρ) (ψ.lam.toSet.comp (Tm.pBody S S) |>.den ρ) := by
   have hp := Tm.pBody_den ρ S S rfl
-  refine Core.Rel.le_iff.2 fun c bs ⟨a, hg, hb⟩ => ?_
+  refine fun c bs ⟨a, hg, hb⟩ => ?_
   obtain ⟨ds, hd⟩ := Tm.entire_of_dom h c
   have hdm := ((lamDen_iff _ _ _).1 ((Tm.toSet_iff ρ _ _ _).1 hd)).2
   have hbm := ((lamDen_iff _ _ _).1 ((Tm.toSet_iff ρ _ _ _).1 hb)).2
   exact ⟨ds, hd, hp.symm ▸ (pDen_iff _ _ _).2 ⟨fun b hmem => by
-    obtain ⟨d, hm, hs⟩ := Core.Rel.le_iff.1 h1 c b ⟨a, hg, (hbm b).1 hmem⟩
+    obtain ⟨d, hm, hs⟩ := h1 c b ⟨a, hg, (hbm b).1 hmem⟩
     exact ⟨d, (hdm d).2 hm, hs⟩, fun d hmem => by
-    obtain ⟨b, hm, hs⟩ := Core.Rel.le_iff.1 h2 a d ⟨c, hg, (hdm d).1 hmem⟩
+    obtain ⟨b, hm, hs⟩ := h2 a d ⟨c, hg, (hdm d).1 hmem⟩
     exact ⟨b, (hbm b).2 hm, hs⟩⟩⟩
 
 def Tm.collect (B : Obj) : Tm (.arr B) (.set B) :=
@@ -75,10 +75,10 @@ theorem Tm.pEst_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List
       ((Tm.setUnion B).comp (Tm.est (pairTest (Tm.var 0 : Tm B B))).fromSet |>.den ρ) := by
   let TQ := (pairTest (Tm.var 0 : Tm B B)).den ρ
   have htr : ∀ b c d, TQ (b, c) (b, c) → TQ (c, d) (c, d) → TQ (b, d) (b, d) :=
-    fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (Core.Rel.le_iff.1 h b d
+    fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (h b d
       ⟨c, (Tm.pairTest_den ρ _ b c).1 h1, (Tm.pairTest_den ρ _ c d).1 h2⟩)
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCall_den]
-  refine Core.Rel.le_iff.2 fun xss b ⟨ys, hP, hb⟩ => ?_
+  refine fun xss b ⟨ys, hP, hb⟩ => ?_
   have he : ∀ s t, ((Tm.est (pairTest (Tm.var 0 : Tm B B))).fromSet).den ρ s t ↔ estDen TQ s.1 t :=
     fun s t => by rw [Tm.fromSet_iff, Tm.est_den]
   obtain ⟨hP1, hP2⟩ := (pDen_iff _ _ _).1 hP
@@ -339,7 +339,7 @@ theorem Tm.transLax_den {A B : Obj} {os os' : List Obj} {k₁ k₂ k₃ : Nat} {
         (Tm.transCall k₂ c₂ cv₂ os₂ B)))
       (Tm.den ρ (((((Tm.upCall A os').join .id).join (Tm.downCall A os')).lam.toSet.comp (Tm.transCall k₃ c₃ cv₃ os₃ A)).comp
         ((Tm.prim mapRow : Tm (.arr (.set A)) (.arr (.set B))).arg (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0))))) := by
-  refine Core.Rel.le_iff.2 fun x zs h => ?_
+  refine fun x zs h => ?_
   simp only [Tm.den] at h ⊢
   obtain ⟨yss, ⟨xss, hm, hP⟩, hz⟩ := h
   have hlx := Tm.moves_length (B := A) (os := os) ρ ((Tm.toSet_iff ρ _ _ _).1 hm)
@@ -426,7 +426,7 @@ theorem Tm.setifyLaxP_den {R : Tm A B} (ρ : Val) :
       (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R).comp (Tm.collect B) |>.den ρ)
       ((Tm.collect A).comp (Tm.pBody R R) |>.den ρ) := by
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.pBody_den _ _ _ rfl]
-  refine Core.Rel.le_iff.2 fun xs t ⟨ys, hmap, ht⟩ => ?_
+  refine fun xs t ⟨ys, hmap, ht⟩ => ?_
   obtain ⟨s, hs⟩ := set_of_list (B := A) xs
   have ht' := (Tm.collect_iff ρ _ _).1 ht
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow] at hmap
@@ -447,9 +447,9 @@ theorem Tm.collectEst_den {R : Tm B B} {k : Nat} {c : Lean.Name} {cv : Option Le
         (Tm.est (pairTest R)) |>.den ρ)
       ((Tm.collect (.set B)).comp ((Tm.pCall k c cv os (Tm.est (pairTest R)).fromSet).comp
         (Tm.est (pairTest R)).fromSet) |>.den ρ) := by
-  refine Core.Rel.le_iff.2 fun xs b ⟨ys, hmap, hest⟩ => ?_
+  refine fun xs b ⟨ys, hmap, hest⟩ => ?_
   obtain ⟨t, ht⟩ := set_of_list (B := B) ys
-  have h := Core.Rel.le_iff.1 (Tm.setifyLaxP_den (R := (Tm.est (pairTest R)).fromSet) ρ) xs t
+  have h := (Tm.setifyLaxP_den (R := (Tm.est (pairTest R)).fromSet) ρ) xs t
     ⟨ys, hmap, (Tm.collect_iff ρ _ _).2 ht⟩
   obtain ⟨s, hs, hps⟩ := h
   have hconv : (Tm.pBody (Tm.est (pairTest R)).fromSet (Tm.est (pairTest R)).fromSet).den ρ =
@@ -610,7 +610,7 @@ theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean
         (Tm.pCall k c cv os (alTm A os₂))).comp (Tm.prim elemsRow)).comp (Tm.est (pairTest R)))) := by
   have hR : ∀ (a : A.El) (m x : List A.El), R.den ρ m x → 0 < x.length ∧ R.den ρ (a :: m) (a :: x) := by
     intro a m x h
-    have h' := Core.Rel.le_iff.1 hmono (Sum.inr (a, m)) (Sum.inr (a, x))
+    have h' := hmono (Sum.inr (a, m)) (Sum.inr (a, x))
       ((Tm.lpMap_inr ρ _ R a m _).2 ⟨a, x, by simp [Tm.den, Core.Rel.id], h, rfl⟩)
     simp only [Tm.den, Core.Rel.comp] at h'
     obtain ⟨p, ⟨q, hq, hRq⟩, hc⟩ := h'
@@ -643,7 +643,7 @@ theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean
       exact ⟨y, (hu y).2 hy, h⟩
     · obtain ⟨z, hz, h⟩ := hyz y ((hu y).1 hy)
       exact ⟨z, (ht z).2 hz, h⟩
-  refine Core.Rel.le_iff.2 fun x w hw => ?_
+  refine fun x w hw => ?_
   rw [Tm.den_comp_eq] at hw
   obtain ⟨z, hz, hal⟩ := hw
   rcases x with a | ⟨a, s⟩
@@ -707,7 +707,7 @@ theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option
   have hR : ∀ (a : A.El) (m x : (Obj.nonEmpty A).El), R.den ρ m x →
       R.den ρ (alphaNonEmptyEl (.inr (a, m))) (alphaNonEmptyEl (.inr (a, x))) := by
     intro a m x h
-    have h' := Core.Rel.le_iff.1 hmono (Sum.inr (a, m)) (Sum.inr (a, x))
+    have h' := hmono (Sum.inr (a, m)) (Sum.inr (a, x))
       ((Tm.lpMap_inr ρ _ R a m _).2 ⟨a, x, by simp [Tm.den, Core.Rel.id], h, rfl⟩)
     simp only [Tm.den, Core.Rel.comp] at h'
     obtain ⟨p, ⟨q, hq, hRq⟩, hc⟩ := h'
@@ -738,7 +738,7 @@ theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option
     · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 ((ht z).1 hz)
       exact ⟨y, (hu y).2 hy, (hal _ _).2 rfl⟩
     · exact ⟨alphaNonEmptyEl y, (ht _).2 (List.mem_map.2 ⟨y, (hu y).1 hy, rfl⟩), (hal _ _).2 rfl⟩
-  refine Core.Rel.le_iff.2 fun x w hw => ?_
+  refine fun x w hw => ?_
   rw [Tm.den_comp_eq] at hw
   obtain ⟨z, hz, hw⟩ := hw
   rw [hal] at hw

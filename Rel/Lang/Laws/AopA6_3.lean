@@ -81,15 +81,15 @@ theorem Tm.hylo_fixed_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod V E) V} {
 theorem Tm.hylo_le_of_prefixed_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod V E) V} {e' : Tm .one W}
     {S' : Tm (.prod W E) W} {X : Tm V W} (ρ : Val)
     (h : (Tm.hyloStep e S e' S' X).den ρ ⊑ X.den ρ) : (Tm.hyloL e S e' S').den ρ ⊑ X.den ρ := by
-  refine Core.Rel.le_iff.2 fun a b hab => ?_
+  refine fun a b hab => ?_
   obtain ⟨xs, hA, hB⟩ := (Tm.hyloL_iff ρ e S e' S' a b).1 hab
   clear hab
   induction xs using snocInd generalizing a b with
-  | nil => exact Core.Rel.le_iff.1 h a b ((Tm.hyloStep_iff ρ e S e' S' X a b).2 (Or.inl ((hyloSeed_iff ρ e e' S S' a b).1 ⟨hA, hB⟩)))
+  | nil => exact h a b ((Tm.hyloStep_iff ρ e S e' S' X a b).2 (Or.inl ((hyloSeed_iff ρ e e' S S' a b).1 ⟨hA, hB⟩)))
   | snoc L x ih =>
     obtain ⟨a', hA', hS⟩ := (foldDen_snoc _ _ _ _ _).1 hA
     obtain ⟨b', hB', hS'⟩ := (foldDen_snoc _ _ _ _ _).1 hB
-    exact Core.Rel.le_iff.1 h a b ((Tm.hyloStep_iff ρ e S e' S' X a b).2 (Or.inr ⟨a', x, b', hS, ih a' b' hA' hB', hS'⟩))
+    exact h a b ((Tm.hyloStep_iff ρ e S e' S' X a b).2 (Or.inr ⟨a', x, b', hS, ih a' b' hA' hB', hS'⟩))
 
 
 /-- freyd `relCata_alpha`: `⦇α⦈ = 𝟙` at `α = [nil, snoc]`, the seed `ran nil` the program elaborates for `nil`. -/

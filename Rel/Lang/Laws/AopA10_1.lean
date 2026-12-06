@@ -35,10 +35,10 @@ theorem greedyDpLower_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El
     (hE : ∀ xs c, E xs c → c ∈ xs) (hER : ∀ xs c, ER xs c → c ∈ xs)
     (hH : ((T° ≫ mapDen H) ≫ h) ⊑ H) :
     ((((lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ⊑ H := by
-  refine Core.Rel.le_iff.2 fun a y ⟨ms, ⟨l, ⟨S, hS, hEl⟩, hF⟩, hy⟩ => ?_
+  refine fun a y ⟨ms, ⟨l, ⟨S, hS, hEl⟩, hF⟩, hy⟩ => ?_
   have hT : T l a := ((lamDen_iff _ _ _).1 hS).2 l |>.1 (hE _ _ hEl)
   obtain ⟨hlen, hm⟩ := (mapDen_iff _ _ _).1 hF
-  refine Core.Rel.le_iff.1 hH a y ⟨ms, ⟨l, hT, (mapDen_iff _ _ _).2 ⟨hlen, fun t h1 h2 => ?_⟩⟩, hy⟩
+  refine hH a y ⟨ms, ⟨l, hT, (mapDen_iff _ _ _).2 ⟨hlen, fun t h1 h2 => ?_⟩⟩, hy⟩
   obtain ⟨S', hS', hr⟩ := hm t h1 h2
   exact ((lamDen_iff _ _ _).1 hS').2 _ |>.1 (hER _ _ hr)
 
@@ -58,9 +58,9 @@ theorem greedyDpUpper_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El
     (hQ : ∀ l0 l z, (Q l0 l ∨ l0 = l) → (mapDen H ≫ h) l z →
       ∃ ls0 b, mapDen H l0 ls0 ∧ h ls0 b ∧ (R b z ∨ b = z)) :
     ((((H° ≫ lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ⊑ (fun b' y => R y b' ∨ b' = y) := by
-  refine Core.Rel.le_iff.2 fun b' y ⟨ms, ⟨l0, ⟨S, ⟨a, hHa, hS⟩, hEl⟩, hF⟩, hy⟩ => ?_
+  refine fun b' y ⟨ms, ⟨l0, ⟨S, ⟨a, hHa, hS⟩, hEl⟩, hF⟩, hy⟩ => ?_
   have hHa : H a b' := hHa
-  obtain ⟨ls, ⟨l, hTl, hFH⟩, hh⟩ := Core.Rel.le_iff.1 hfix a b' hHa
+  obtain ⟨ls, ⟨l, hTl, hFH⟩, hh⟩ := hfix a b' hHa
   have hl : l ∈ S := (((lamDen_iff _ _ _).1 hS).2 l).2 hTl
   obtain ⟨hl0, hmin⟩ := hE _ _ hEl
   obtain ⟨ls0, b'', hFH0, hh0, hRb⟩ := hQ l0 l b' ((hmin l hl).symm) ⟨ls, hFH, hh⟩
@@ -111,18 +111,18 @@ theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B}
         (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ⊑
       (Tm.join R.conv Tm.id).den ρ := by
   simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.join_id_den] at hfix hp htr hQ ⊢
-  simp only [Tm.den, Core.Rel.le_iff, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id] at hs
+  simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.recip, Function.flip_def, Core.Rel.id] at hs
   change _ ⊑ (fun b' y => R.den ρ y b' ∨ b' = y)
   refine greedyDpUpper_core (T.den ρ) (h.den ρ) (H.den ρ) (Q.den ρ) (R.den ρ) _ _
     (fun xs c hc => (estP_iff Q ρ xs c).1 hc) (fun xs c hc => (estP_iff R ρ xs c).1 hc) ?_
     (fun ms y y' h1 h2 => hs y y' ⟨ms, h1, h2⟩) (fun ms ls z hm hh => ?_)
     (fun x y z h1 h2 => ?_) (fun l0 l z hq hh => ?_)
   · simpa only [Tm.den] using hfix
-  · obtain ⟨y, hy, hr⟩ := Core.Rel.le_iff.1 hp ms z ⟨ls, hm, hh⟩
+  · obtain ⟨y, hy, hr⟩ := hp ms z ⟨ls, hm, hh⟩
     exact ⟨y, hy, hr⟩
-  · exact Core.Rel.le_iff.1 htr x z ⟨y, h1, h2⟩
+  · exact htr x z ⟨y, h1, h2⟩
   · obtain ⟨ls, hFH, hh'⟩ := hh
-    obtain ⟨b, ⟨ls0, hH, hh1⟩, hr⟩ := Core.Rel.le_iff.1 hQ l0 z ⟨ls, ⟨l, hq, hFH⟩, hh'⟩
+    obtain ⟨b, ⟨ls0, hH, hh1⟩, hr⟩ := hQ l0 z ⟨ls, ⟨l, hq, hFH⟩, hh'⟩
     exact ⟨ls0, b, hH, hh1, hr⟩
 
 /-! ### Proposition 10.1: disjoint ranges -/

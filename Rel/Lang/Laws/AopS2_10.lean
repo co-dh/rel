@@ -13,7 +13,7 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 
 /-- `f° f ⊑ 𝟙` read as: at most one image. -/
 theorem fun_of_simple {α β : Type} {T : _root_.Rel α β} (h : T° ≫ T ⊑ 𝟙 β) : Relator.RightUnique T :=
-  fun ⦃a b b'⦄ h₁ h₂ => Core.Rel.le_iff.1 h b b' ⟨a, h₁, h₂⟩
+  fun ⦃a b b'⦄ h₁ h₂ => h b b' ⟨a, h₁, h₂⟩
 
 /-- `dom(R) = 𝟙` read as: an image at every point (`Tm.entire_of_dom` without the term). -/
 theorem entire_of_dom_eq {α β : Type} {R : _root_.Rel α β} (h : 𝟙 α ∩ R ≫ R° = 𝟙 α) : Relator.LeftTotal R := fun a =>
@@ -35,7 +35,7 @@ theorem Tm.dom_inter_den {A B : Obj} {R S : Tm A B} (ρ : Val) :
 theorem Tm.dom_comp_le_den {A B C : Obj} {R : Tm A B} {S : Tm B C} (ρ : Val) :
     (Tm.dom (Tm.comp R S)).den ρ ⊑ (Tm.dom R).den ρ := by
   simp only [Tm.dom_den, Tm.den]
-  exact Core.Rel.le_iff.2 fun a b ⟨e, c, ⟨d, hr, _⟩, hb⟩ => ⟨e, d, hr, e ▸ hr⟩
+  exact fun a b ⟨e, c, ⟨d, hr, _⟩, hb⟩ => ⟨e, d, hr, e ▸ hr⟩
 
 theorem Tm.entire_comp_den {A B C : Obj} {R : Tm A B} {S : Tm B C} (ρ : Val)
     (hR : (Tm.dom R).den ρ = (Tm.id (A := A)).den ρ) (hS : (Tm.dom S).den ρ = (Tm.id (A := B)).den ρ) :
@@ -64,13 +64,13 @@ theorem Tm.simple_comp_den {A B C : Obj} {f : Tm A B} {g : Tm B C} (ρ : Val)
 
 theorem Tm.map_entire_le_den {A B : Obj} {f : Tm A B} (ρ : Val) (h : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ) :
     (Tm.id (A := A)).den ρ ⊑ (Tm.comp f f.conv).den ρ :=
-  Core.Rel.le_iff.2 fun a b (e : a = b) => let ⟨c, hc⟩ := Tm.entire_of_dom h a; ⟨c, hc, e ▸ hc⟩
+  fun a b (e : a = b) => let ⟨c, hc⟩ := Tm.entire_of_dom h a; ⟨c, hc, e ▸ hc⟩
 
 theorem Tm.eq_of_le_entire_simple_den {A B : Obj} {X Y : Tm A B} (ρ : Val)
     (hX : (Tm.dom X).den ρ = (Tm.id (A := A)).den ρ) (hY : (Tm.comp Y.conv Y).den ρ ⊑ (Tm.id (A := B)).den ρ)
     (h : X.den ρ ⊑ Y.den ρ) : X.den ρ = Y.den ρ :=
-  Core.Rel.ext fun a b => ⟨Core.Rel.le_iff.1 h a b, fun hy =>
+  Core.Rel.ext fun a b => ⟨h a b, fun hy =>
     let ⟨c, hc⟩ := Tm.entire_of_dom hX a
-    (fun_of_simple hY (Core.Rel.le_iff.1 h a c hc) hy) ▸ hc⟩
+    (fun_of_simple hY (h a c hc) hy) ▸ hc⟩
 
 end Rel.Lang

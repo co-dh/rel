@@ -17,7 +17,7 @@ open Rel.Core.Rel hiding id comp recip inter union zero le inl inr junc
 /-- `Λ(R)` is simple (the simple half of `Λ_is_map'`): one set per point. -/
 theorem Tm.lam_simple_den {A B : Obj} {R : Tm A B} (ρ : Val) :
     (Tm.comp (Tm.comp Tm.id R.setLam).conv R.setLam).den ρ ⊑ (Tm.id (A := Obj.set B)).den ρ :=
-  Core.Rel.le_iff.2 fun _ _ ⟨_, ⟨_, e, h₁⟩, h₂⟩ => set_ext.2 fun b =>
+  fun _ _ ⟨_, ⟨_, e, h₁⟩, h₂⟩ => set_ext.2 fun b =>
     ((Tm.setLam_iff ρ R _ _).1 (e ▸ h₁) b).trans ((Tm.setLam_iff ρ R _ _).1 h₂ b).symm
 
 /-- `Λ(R)∋ = R` where `Λ(R)` has a set at every point (`Λ_eps_eq'`). -/
@@ -31,7 +31,7 @@ theorem Tm.lam_eps_eq_den {A B : Obj} {R : Tm A B} (ρ : Val)
 /-- `Λ(1)Λ(1)° ⊑ 𝟙` (`singletonMap_monic`); the converse of `Λ(1)` carries the `𝟙` the elaborator writes, as in `lam_simple_den`. -/
 theorem Tm.lam_id_monic_den {A : Obj} (ρ : Val) :
     (Tm.comp (Tm.id (A := A)).setLam (Tm.comp Tm.id (Tm.id (A := A)).setLam).conv).den ρ ⊑ (Tm.id (A := A)).den ρ :=
-  Core.Rel.le_iff.2 fun a _ ⟨_, h₁, _, e, h₂⟩ => by obtain rfl := e; exact
+  fun a _ ⟨_, h₁, _, e, h₂⟩ => by obtain rfl := e; exact
     (((Tm.setLam_iff ρ Tm.id _ _).1 h₂ a).1 (((Tm.setLam_iff ρ Tm.id _ _).1 h₁ a).2 rfl)).symm
 
 /-- `Λ(f) = f Λ(1)` for a map `f` (`Λ_of_map`): the array law, then `elems°` after both sides. -/

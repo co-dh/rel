@@ -30,7 +30,7 @@ theorem Tm.div_comp_le_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
 theorem Tm.div_comp_den {A B C D : Obj} {X : Tm A D} {S : Tm B D} {W : Tm C D} (ρ : Val) :
     (Tm.comp (Tm.rdiv X S Tm.id Tm.id) (Tm.rdiv S W Tm.id Tm.id)).den ρ ⊑ (Tm.rdiv X W Tm.id Tm.id).den ρ := by
   simp only [Tm.den, rdivDen_id]
-  exact Core.Rel.le_iff.2 fun a c ⟨b, h₁, h₂⟩ d hd => h₁ d (h₂ d hd)
+  exact fun a c ⟨b, h₁, h₂⟩ d hd => h₁ d (h₂ d hd)
 
 theorem Tm.div_comp_assoc_den {A B C D : Obj} {X : Tm A D} {S₁ : Tm B C} {S₂ : Tm C D} (ρ : Val) :
     (Tm.rdiv X (Tm.comp S₁ S₂) Tm.id Tm.id).den ρ = (Tm.rdiv (Tm.rdiv X S₂ Tm.id Tm.id) S₁ Tm.id Tm.id).den ρ := by

@@ -35,10 +35,10 @@ def SimpleR (B : _root_.Rel Int64 Int64) : Prop := ∀ y x z, B y x → B y z �
 def IndepL (B : _root_.Rel Int64 Int64) (p : List Int64) : Prop := ∀ x ∈ p, ∀ z ∈ p, ¬ B z x
 
 theorem under_mono (B : _root_.Rel Int64 Int64) : Monotone (fun X : _root_.Rel Int64 Int64 => 𝟙 _ ∪ B° ≫ X) :=
-  fun _ _ h => Core.Rel.le_iff.2 fun _ _ hab => by
+  fun _ _ h => fun _ _ hab => by
     rcases hab with h0 | ⟨c, hc, hx⟩
     · exact .inl h0
-    · exact .inr ⟨c, hc, Core.Rel.le_iff.1 h _ _ hx⟩
+    · exact .inr ⟨c, hc, h _ _ hx⟩
 
 theorem under_iff (e x : Int64) : UnderR B e x ↔ e = x ∨ ∃ k, B k e ∧ UnderR B k x :=
   Iff.of_eq (congrFun (congrFun (mu_fix (under_mono B)).symm e) x)
@@ -51,12 +51,12 @@ theorem under_step {e k x : Int64} (hk : B k e) (h : UnderR B k x) : UnderR B e 
 theorem under_ind (P : Int64 → Int64 → Prop) (h0 : ∀ e, P e e)
     (h1 : ∀ e k x, B k e → UnderR B k x → P k x → P e x) {e x : Int64} (h : UnderR B e x) : P e x := by
   have hY : (𝟙 _ ∪ B° ≫ fun a b => UnderR B a b ∧ P a b) ⊑ fun a b => UnderR B a b ∧ P a b :=
-    Core.Rel.le_iff.2 fun a b hab => by
+    fun a b hab => by
       rcases hab with h | ⟨k, hk, hx⟩
       · obtain rfl : a = b := h
         exact ⟨under_refl a, h0 a⟩
       · exact ⟨under_step hk hx.1, h1 a k b hk hx.1 hx.2⟩
-  exact (Core.Rel.le_iff.1 (mu_le hY) e x h).2
+  exact ((mu_le hY) e x h).2
 
 theorem under_trans {a b c : Int64} (h1 : UnderR B a b) (h2 : UnderR B b c) : UnderR B a c :=
   under_ind (P := fun a b => UnderR B b c → UnderR B a c) (fun _ h => h) (fun _ _ _ hk _ ih h => under_step hk (ih h))
@@ -164,7 +164,7 @@ theorem forest_inv (hs : SimpleR B) : ∀ e w, FB e w → ForestInv B e w := by
   refine forest_ind (lamDen (A := Obj.long) (B := Obj.long) B°) SF (fun e w => ForestInv B e w) ?_
   intro e ks vs w hk hm hS
   have hA : ¬ PlusR B e e := forest_acyc e w ((forest_unfold _ _ e w).2
-    ⟨ks, vs, hk, Core.Rel.le_iff.1 (mapDen_mono (Core.Rel.le_iff.2 fun _ _ h => h.1)) _ _ hm, hS⟩)
+    ⟨ks, vs, hk, (mapDen_mono (fun _ _ h => h.1)) _ _ hm, hS⟩)
   have hkin : ∀ k ∈ ks, B k e := fun k h => (kids_iff hk k).1 h
   obtain ⟨h1, qs, hq, h2⟩ := (SX_iff _ _ _).1 hS
   have m1 : mapDen (A := .long) (B := .arr .long) (fun k q => (∀ x ∈ q, PlusR B k x) ∧ IndepL B q) ks
@@ -172,19 +172,19 @@ theorem forest_inv (hs : SimpleR B) : ∀ e w, FB e w → ForestInv B e w := by
     have : (mapDen (fun a b => FB a b ∧ ForestInv B a b) ≫ mapDen (fun p ys => ys = Prod.snd p)) ks (vs.map Prod.snd) :=
       ⟨vs, hm, (mapDen_graph _ _ _).2 rfl⟩
     rw [mapDen_comp] at this
-    refine Core.Rel.le_iff.1 (mapDen_mono (Core.Rel.le_iff.2 fun k q ⟨v, ⟨_, hv⟩, he⟩ => ?_)) _ _ this
+    refine (mapDen_mono (fun k q ⟨v, ⟨_, hv⟩, he⟩ => ?_)) _ _ this
     obtain rfl : q = v.2 := he
     exact ⟨hv.2.1, hv.2.2.2⟩
   have m2 : mapDen (A := .long) (B := .arr .long) (fun k q => (∀ x ∈ q, UnderR B k x) ∧ IndepL B q) ks qs := by
     have : (mapDen (fun a b => FB a b ∧ ForestInv B a b) ≫ mapDen CH) ks qs := ⟨vs, hm, hq⟩
     rw [mapDen_comp] at this
-    refine Core.Rel.le_iff.1 (mapDen_mono (Core.Rel.le_iff.2 fun k q ⟨v, ⟨_, hv⟩, hc⟩ => ?_)) _ _ this
+    refine (mapDen_mono (fun k q ⟨v, ⟨_, hv⟩, hc⟩ => ?_)) _ _ this
     rcases (hc : q = v.1 ∨ q = v.2) with rfl | rfl
     · exact ⟨hv.1, hv.2.2.1⟩
     · exact ⟨fun x hx => plus_under (hv.2.1 x hx), hv.2.2.2⟩
   have m1' : mapDen (A := .long) (B := .arr .long) (fun k q => (∀ x ∈ q, UnderR B k x) ∧ IndepL B q) ks
       (vs.map Prod.snd) :=
-    Core.Rel.le_iff.1 (mapDen_mono (Core.Rel.le_iff.2 fun _ _ h => ⟨fun x hx => plus_under (h.1 x hx), h.2⟩)) _ _ m1
+    (mapDen_mono (fun _ _ h => ⟨fun x hx => plus_under (h.1 x hx), h.2⟩)) _ _ m1
   have i1 := indep_flatten hs hA (kids_ne hk) hkin m1'
   have i2 := indep_flatten hs hA (kids_ne hk) hkin m2
   have inC : ∀ x ∈ (vs.map Prod.snd).flatten, ∃ k, B k e ∧ PlusR B k x := fun x hx => by
@@ -246,7 +246,7 @@ theorem forest_ofSet : ∀ e w, FB e w → ∀ S : Int64 → Prop, (∀ x, S x �
     · exact absurd h.symm hne
     · exact ⟨k, (kids_iff hk k).2 hb, hu⟩
   have hsnd : ∀ vs' : List (Obj.El (.prod (.arr .long) (.arr .long))), mapDen CH vs' (vs'.map Prod.snd) := fun vs' =>
-    Core.Rel.le_iff.1 (mapDen_mono (T := fun p ys => ys = Prod.snd p) (Core.Rel.le_iff.2 fun _ _ h => .inr h)) _ _
+    (mapDen_mono (T := fun p ys => ys = Prod.snd p) (fun _ _ h => .inr h)) _ _
       ((mapDen_graph _ _ _).2 rfl)
   constructor
   · intro he
@@ -348,7 +348,7 @@ theorem Tm.partySet_den {n12 : USize} {ws12 : List Nat} {hw12 : QAtomicType.i64.
   have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ∩ R.den ρ ≫ (R.den ρ)° :=
     fun R => Prim.den_domRow _
   have hs : SimpleR (ρ 0 .long .long) := fun y x z hx hz =>
-    ((uniComp_den U ρ Tm.id x z).1 (Core.Rel.le_iff.1 h1 x z
+    ((uniComp_den U ρ Tm.id x z).1 (h1 x z
       (show Core.Rel.comp ((ρ 0 .long .long)°) (ρ 0 .long .long) x z from ⟨y, hx, hz⟩))).2
   have hP : ∀ e, InU U e → ∃ w, Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF) e w := fun e he => by
     have h := (uniComp_den U ρ Tm.id e e).2 ⟨he, show (Tm.id : Tm .long .long).den ρ e e from rfl⟩

@@ -15,7 +15,7 @@ theorem Tm.geq_refl {t : QAtomicType} {m : USize} {U : Vals (.atom t) m}
         (Tm.leq (.var 0)).conv).arg (Tm.uni U))) := by
   simp only [Tm.leq, Tm.den, Tm.argDen, Val.args, Val.bind, if_true, and_self, dif_pos,
     Prim.den_cmpRelRow, Core.Rel.comp_id]
-  refine Core.Rel.le_iff.2 ?_
+  refine ?_
   rintro a b ⟨i, rfl, rfl⟩
   exact (leqDen_iff t _ _ _).2 ⟨⟨_, i, rfl, rfl⟩, ⟨_, i, rfl, rfl⟩, hrefl i⟩
 
