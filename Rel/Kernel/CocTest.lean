@@ -133,6 +133,12 @@ example : (Coc.decode (u 1) (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])) (u 4)).da
   decide +kernel
 #guard (Coc.decode (u 1) (Coc.encode (u 1) (bytes1 [11, 7, 12, 7])) (u 4)).data.toList == [11, 7, 12, 7]
 
+-- a step-3 column read back: the decoder reads `base + 3 * residual`, the Lean body and the Rust reader on one literal
+-- (4 elements of 8 bytes, `11 8 14 8` little-endian)
+def stepRead : List UInt8 := (([11, 8, 14, 8] : List UInt64).map (le ·)).flatten
+example : (Coc.decode (u 8) (Coc.encode (u 8) (dense [11, 8, 14, 8]) .empty 3) (u 4)).data.toList = stepRead := by decide +kernel
+#guard (Coc.decode (u 8) (Coc.encode (u 8) (dense [11, 8, 14, 8]) .empty 3) (u 4)).data.toList == stepRead
+
 -- a `pos` column decodes to its positions: 3 elements of 2 bytes, `0 1 2` little-endian
 example : (Coc.decode (u 2) .pos (u 3)).data.toList = [0, 0, 1, 0, 2, 0] := by decide +kernel
 #guard (Coc.decode (u 2) .pos (u 3)).data.toList == [0, 0, 1, 0, 2, 0]

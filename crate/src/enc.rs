@@ -72,9 +72,9 @@ pub fn encode_meta_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize) {
 pub fn incongruent(x: &[u8], width: usize, step: u64) -> Option<(usize, i64)> {
     fn go<T: Elt>(x: &[u8], step: u64) -> Option<(usize, i64)> {
         let x = elts::<T>(x, "incongruent");
-        x.chunks(crate::BLK).enumerate().find_map(|(b, blk)| {
+        x.chunks(1usize << crate::DEFAULT_LG).enumerate().find_map(|(b, blk)| {
             let mn = blk.iter().map(|v| v.i()).min()?;
-            blk.iter().position(|v| (v.i() as u64).wrapping_sub(mn as u64) % step != 0).map(|j| (b * crate::BLK + j, mn))
+            blk.iter().position(|v| (v.i() as u64).wrapping_sub(mn as u64) % step != 0).map(|j| (b * (1usize << crate::DEFAULT_LG) + j, mn))
         })
     }
     crate::by_width!(int width, go(x, step))
@@ -543,6 +543,6 @@ mod incongruent_tests {
         let bytes = |v: &[i64]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
         assert_eq!(incongruent(&bytes(&[0, 1]), 8, 3), Some((1, 0)));
         assert_eq!(incongruent(&bytes(&[4, 7, 10, 1]), 8, 3), None);
-        assert_eq!(incongruent(&bytes(&[4, 7, 10, 2]), 8, 3), Some((3, 2)));
+        assert_eq!(incongruent(&bytes(&[4, 7, 10, 2]), 8, 3), Some((0, 2))); // the minimum 2 moves the lattice
     }
 }
