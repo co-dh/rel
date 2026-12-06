@@ -586,14 +586,41 @@ pub fn sarrays_in(m: &'static mut [u8], spans: &[(usize, usize)]) -> alloc::vec:
     }).collect()
 }
 
+/// What an export's parameter type says to Lean: a borrow, a reference handed over, or a scalar's width. `B` and `O` are
+/// one word in the ABI, so only the compiler can tell them apart; a type with no impl here cannot be exported.
+pub trait Abi { const KIND: &'static str; }
+macro_rules! abi { ($($t:ty = $k:literal),*) => {$( impl Abi for $t { const KIND: &'static str = $k; } )*}; }
+abi!(B<'_> = "B", O = "O", u8 = "u8", u16 = "u16", u32 = "u32", u64 = "u64", usize = "usize", f32 = "f32", f64 = "f64");
+
+pub const fn abi_len(parts: &[&str]) -> usize {
+    let (mut n, mut i) = (0, 0);
+    while i < parts.len() { n += parts[i].len(); i += 1 }
+    n
+}
+/// `parts` joined, `N` being `abi_len(parts)`
+pub const fn abi_row<const N: usize>(parts: &[&str]) -> [u8; N] {
+    let (mut out, mut n, mut i) = ([0; N], 0, 0);
+    while i < parts.len() {
+        let (p, mut j) = (parts[i].as_bytes(), 0);
+        while j < p.len() { out[n] = p[j]; n += 1; j += 1 }
+        i += 1
+    }
+    out
+}
+
 /// A Lean extern under its `@[extern]` name, in an export file that denies `unsafe_code`: the item gets the one
 /// attribute that needs `unsafe`, so the export files hold no `unsafe` token (`forbid` would reject even the macro's
-/// `allow`).
+/// `allow`). Beside it goes its line `name\tKIND…\n` in section `.relk_abi`, which `gates borrows` compares with Lean.
 #[cfg_attr(test, allow(unused_macros))] // the export files are not built under `cargo test`
 #[macro_export]
 macro_rules! export {
     ($($(#[$m:meta])* fn $name:ident($($a:ident: $t:ty),* $(,)?) $(-> $r:ty)? $body:block)*) => {$(
         $(#[$m])* #[cfg(all(feature = "ffi", not(any(test, feature = "std"))))] #[allow(unsafe_code)] #[unsafe(no_mangle)] pub extern "C" fn $name($($a: $t),*) $(-> $r)? $body
+        #[cfg(all(feature = "ffi", not(any(test, feature = "std"))))]
+        const _: () = {
+            const ROW: &[&str] = &[stringify!($name), $("\t", <$t as $crate::lean::Abi>::KIND,)* "\n"];
+            #[used] #[allow(unsafe_code)] #[unsafe(link_section = ".relk_abi")] static LINE: [u8; $crate::lean::abi_len(ROW)] = $crate::lean::abi_row(ROW);
+        };
     )*};
 }
 #[cfg_attr(test, allow(unused_imports))]
