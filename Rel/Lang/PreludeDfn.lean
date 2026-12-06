@@ -61,13 +61,13 @@ theorem Tm.estDef_row (ρ : Val) {B : Obj} (Q : Tm B B) : (Tm.estDef Q).den ρ =
   intro hb
   constructor
   · intro h c hc hne
-    rcases (h c b c hb hc rfl rfl).2.2.1 with h | h
+    rcases (h c hb hc).1 with h | h
     · exact h
     · exact absurd h.symm hne
-  · rintro h x a c ha hc rfl rfl
-    by_cases e : c = a
-    · subst e; simp
-    · exact ⟨rfl, rfl, Or.inl (h c hc e), rfl, fun hn => absurd (h c hc e) hn⟩
+  · intro h x _ hx
+    by_cases e : b = x
+    · subst e; exact ⟨Or.inr rfl, fun _ => rfl⟩
+    · exact ⟨Or.inl (h x hx (Ne.symm e)), fun hn => absurd (h x hx (Ne.symm e)) hn⟩
 
 /-- `est`'s text means the row (Q3 = H), as `Tm.frontDef_den`: `prelude.est.body` at `β = general`, parameter `Q` the
     variable 1, means `est(τ(Q))` at any objects `σ`. -/
@@ -121,11 +121,11 @@ theorem Tm.foldIDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   rw [← Tm.foldIDef_row ρ (.var 3) (.var 4) x hx w]
   have hran := @Prim.den_ranRow
   simp only [ranRow] at hran
-  have hRU : (Core.Rel.id (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))).El).inter
-      ((((ρ 0 ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ)).rpair
-        (Core.Rel.top.comp (ρ 1 ((Obj.atom .u1).inst ph σ) ((Obj.atom .u1).inst ph σ)))).recip).comp
-      ((ρ 0 ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ)).rpair
-        (Core.Rel.top.comp (ρ 1 ((Obj.atom .u1).inst ph σ) ((Obj.atom .u1).inst ph σ)))).recip.recip) =
+  have hRU : Core.Rel.inter (Core.Rel.id (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))).El)
+      (Core.Rel.comp (Core.Rel.recip (Core.Rel.rpair (ρ 0 ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ))
+        (Core.Rel.comp Core.Rel.top (ρ 1 ((Obj.atom .u1).inst ph σ) ((Obj.atom .u1).inst ph σ)))))
+      (Core.Rel.recip (Core.Rel.recip (Core.Rel.rpair (ρ 0 ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ))
+        (Core.Rel.comp Core.Rel.top (ρ 1 ((Obj.atom .u1).inst ph σ) ((Obj.atom .u1).inst ph σ))))))) =
       Core.Rel.id (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))).El := by
     funext p q
     apply propext
@@ -141,8 +141,8 @@ theorem Tm.foldIDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     intro v
     simp only [Tm.ran_den, Tm.den, Core.Rel.id, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.top, Core.Rel.graph, Core.Rel.rpair]
     simp only [exists_eq_left, true_and]
-    exact ⟨fun ⟨_, ⟨_, _, hq⟩, _⟩ => hq, fun hq => ⟨_, ⟨⟨0, by simp [USize.toNat_ofNat]⟩, rfl, hq⟩, ⟨0, by simp [USize.toNat_ofNat]⟩, rfl, hq⟩⟩
-
+    simp only [exists_eq_left, true_and, Pi.top_apply, Prop.top_eq_true, and_self]
+    exact ⟨fun ⟨_, _, _, h⟩ => h, fun h => ⟨_, ⟨0, by simp [USize.toNat_ofNat]⟩, rfl, h⟩⟩
 theorem Tm.domDef_row (ρ : Val) {A B : Obj} (R : Tm A B) (x : A.El) (hx : Short A x) (w : A.El) :
     (Tm.domDef R).den ρ x w ↔ (Tm.dom R).den ρ x w := by
   -- `⟨𝟙,R⟩π₁` keeps `a` with some `b` of `R`: `𝟙 ∩ R R°` (`Prim.den_domRow`), the row's meaning at every object
@@ -188,7 +188,7 @@ theorem Tm.frontDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (x : (Obj.arr B).El) (
   simp only [Tm.frontDef, Tm.den]
   rw [lamDen_iff]
   refine and_congr_right fun _ => forall_congr' fun c => iff_congr Iff.rfl ?_
-  simp only [Core.Rel.diff, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.ldiv_apply, memDen, hτ]
+  simp only [Core.Rel.diff_apply, Core.Rel.comp, Relation.Comp, Core.Rel.recip, Function.flip_def, Core.Rel.ldiv_apply, memDen, hτ]
 
 /-- `ran`'s text means the row (Q3 = H), as `Tm.domDef_den`: its body at `α = general`, `β = u1`, parameter `R` the
     variable 2. -/

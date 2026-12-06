@@ -169,16 +169,9 @@ theorem Tm.prefixFuse_den {B : Obj} (ρ : Val) (e : Tm .one B) (S : Tm (.prod B 
       exact ⟨a, (hTe a).2 ⟨t', ht'⟩, hs'⟩
   have ha : ∀ x v y w, (∃ u, S.den ρ (x, v) u ∧ S.den ρ (u, y) w) ↔ ∃ v', S.den ρ (v, y) v' ∧ S.den ρ (x, v') w :=
     fun x v y w => by
-    trace_state
     have := Iff.of_eq (congrFun (congrFun h2 ((x, v), y)) w)
     simp [Tm.den, Core.Rel.comp, Relation.Comp, rpair, Core.Rel.graph, Prod.exists] at this
-    constructor
-    · rintro ⟨u, h1, h2⟩
-      obtain ⟨a, b, ⟨rfl, a', b', ⟨rfl, rfl⟩, hs⟩, hs2⟩ := this.1 ⟨u, y, ⟨h1, rfl⟩, h2⟩
-      exact ⟨b, hs, hs2⟩
-    · rintro ⟨v', h1, h2⟩
-      obtain ⟨a, b, ⟨hsa, rfl⟩, hs⟩ := this.2 ⟨x, v', ⟨rfl, v, y, ⟨rfl, rfl⟩, h1⟩, h2⟩
-      exact ⟨a, hsa, hs⟩
+    exact this
   funext xs w
   exact propext (Tm.prefixFuse_good_den ρ e S (fun _ => True) (fun _ _ _ => trivial) (fun _ _ _ => trivial)
     (fun x _ w => hc x w) (fun x _ y _ v w _ => ha x v y w) xs trivial w)

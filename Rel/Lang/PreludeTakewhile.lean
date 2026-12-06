@@ -43,17 +43,10 @@ theorem Tm.takewhileStep_den (ρ : Val) {B : Obj} (P : Tm B B) (x : B.El) (acc :
     Core.Rel.graph, Core.Rel.union, Pi.sup_apply, sup_Prop_eq, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.recip, Function.flip_def]
   by_cases h : ∃ y, den ρ P x y <;> simp [h, eq_comm]
   · obtain ⟨y, hy⟩ := h
-    trace_state
-    constructor
-    · rintro (⟨a, b, ⟨⟨rfl, rfl⟩, _⟩, rfl⟩ | ⟨hn, _⟩)
-      · rfl
-      · exact (hn y hy).elim
-    · rintro rfl; exact Or.inl ⟨x, acc, ⟨⟨rfl, rfl⟩, y, hy, hy⟩, rfl⟩
-  · constructor
-    · rintro (⟨a, b, ⟨⟨rfl, rfl⟩, b₁, hb₁, _⟩, _⟩ | ⟨_, h₂⟩)
-      · exact (h ⟨b₁, hb₁⟩).elim
-      · exact h₂
-    · rintro rfl; exact Or.inr ⟨fun y hy => h ⟨y, hy⟩, rfl⟩
+    intro hn; exact (hn y x rfl hy hy).elim
+  · intro _ x1 x2 hg h1 _
+    obtain rfl : x2 = x := by simpa [Core.Rel.graph] using hg
+    exact h ⟨x1, h1⟩
 
 /-- **The definition of `takewhile(P)` means the row**: the longest prefix of `xs` of elements in `dom P`. -/
 theorem Tm.takewhileDef_row (ρ : Val) {B : Obj} (P : Tm B B) (xs ys : Obj.El (.arr B)) :
@@ -95,7 +88,6 @@ theorem Tm.takewhileDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   rw [foldrDen_start, foldrDen_start (Te := nilDen)]
   refine exists_congr fun v => and_congr ?_ Iff.rfl
   simp [nilDen, Core.Rel.comp, Relation.Comp, Core.Rel.inter, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.recip, Function.flip_def, Core.Rel.graph]
-  intro _
-  exact ⟨_, _, ⟨0, by simp [USize.toNat_ofNat]⟩, rfl, rfl⟩
+  exact fun h => ⟨⟨⟨0, by simp⟩⟩, h⟩
 
 end Rel.Lang
