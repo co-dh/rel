@@ -78,7 +78,7 @@ theorem comp_star_body_le {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _ro
 /-- `μX : S ∪ X T = S T*`: the linear recursion with the closure on the right. -/
 theorem mu_comp_cstar (T : _root_.Rel α α) (S : _root_.Rel β α) :
     mu (fun X => S ∪ X ≫ T) = S ≫ cstar T :=
-  le_antisymm
+  _root_.le_antisymm
     (mu_le (Core.Rel.le_iff.2 fun a b h => by
       rcases h with h | ⟨d, ⟨c, hS, hs⟩, hT⟩
       · exact ⟨b, h, Core.Rel.le_iff.1 (id_le_cstar T) b b rfl⟩
@@ -102,7 +102,7 @@ theorem theta_zero_left (T : _root_.Rel α α) (S : _root_.Rel β α) :
 theorem theta_zero_right (T : _root_.Rel α α) (P : _root_.Rel β α) :
     P ∪ mu (fun X => 𝟘 ∪ Core.Rel.diff (X ≫ T) P) = P := by
   have : mu (fun X : _root_.Rel β α => 𝟘 ∪ Core.Rel.diff (X ≫ T) P) = 𝟘 :=
-    le_antisymm (mu_le (Core.Rel.le_iff.2 fun a b h => h.elim id fun ⟨⟨c, f, _⟩, _⟩ => f)) (Core.Rel.le_iff.2 fun _ _ h => h.elim)
+    _root_.le_antisymm (mu_le (Core.Rel.le_iff.2 fun a b h => h.elim id fun ⟨⟨c, f, _⟩, _⟩ => f)) (Core.Rel.le_iff.2 fun _ _ h => h.elim)
   rw [this]
   exact Core.Rel.ext fun a b => ⟨fun h => h.elim id False.elim, Or.inl⟩
 
@@ -208,7 +208,7 @@ theorem Tm.lam_star_den {A : Obj} {R : Tm A A} {cv : Option Lean.Name} {os : Lis
   have e1 : Tm.den ρ (Tm.star R).setLam a s ↔ lamDen (cstar (R.den ρ)) a s.1 := by
     rw [Tm.setLam, Tm.toSet_iff]; simp only [Tm.den, Tm.star_den]
   rw [e1, cstar_unfold, lamDen_union _ _ hA hB a s.1]
-  simp only [Tm.setLam, Tm.toSet_iff, Tm.den, Core.Rel.comp, Core.Rel.rpair, Tm.star_den, hc]
+  simp only [Tm.setLam, Tm.toSet_iff, Tm.den, Core.Rel.comp, Relation.Comp, Core.Rel.rpair, Tm.star_den, hc]
   constructor
   · rintro ⟨l1, l2, h1, h2, h3⟩
     exact ⟨(A.setOf l1 ((lamDen_iff _ _ _).1 h1).1, A.setOf l2 ((lamDen_iff _ _ _).1 h2).1), ⟨h1, h2⟩, h3⟩
