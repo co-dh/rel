@@ -221,6 +221,11 @@ pub unsafe fn enc_free(s: *mut CEnc) {
     }
 }
 
+/// `Sink::direct`'s gain is the staged room it spares, an allocation and a copy of 128 bytes a block per bit of width; its
+/// cost, a serial pass over every block's ends. Below this mean width (512 bytes a block) the pass is not repaid.
+const DIRECT_BITS: usize = 4;
+/// The blocks `Sink::direct` reads the width off.
+const PROBES: usize = 16;
 /// The writer of one answer column (coc plan §3): its grid and the encoder state its passes fill. Dropped
 /// unfinished (a size test failed), it frees what it allocated.
 pub struct Sink { pub e: CEnc, g: Grid, enc: bool, no_min: Option<String>, fail: AtomicUsize }
@@ -286,11 +291,56 @@ impl Sink {
         let no_min = self.no_min.take();
         // the size test stops the pass early, which would leave a block unchecked and answer `None`
         assert!(!shrinks || no_min.is_none(), "qlean Sink: a no_min write ({no_min:?}) with a size test");
+        if !shrinks && nul.is_empty() && self.direct(p, no_min.is_some())? { return Ok(Some(self.finish())) }
         if self.staged(crate::QLEAN_COST_ARITH, below, &|s, b, lo, nb, buf, st| unsafe {
             let bad = enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, &mut *st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo, no_min.is_some());
             if let (Some(i), Some(what)) = (bad, &no_min) { st.err = Some(format!("{what}: row {i} holds the word 2^63, which a nullable column reads as null")) }
         })?.is_none() { return Ok(None) }
         Ok(Some(self.finish()))
+    }
+    /// `write_nul` where `p` knows every block's ends (`Producer::ends`): the offsets first, then each block written into
+    /// its place, nothing staged; the rows' own min and max are still taken and held against them. `false`, nothing laid
+    /// out, where a block's ends are unknown, a `checked` block holds the word 2^63 (the staged pass names its row), or
+    /// the blocks are too narrow to be worth it (`DIRECT_BITS`).
+    fn direct<P: Producer + ?Sized>(&mut self, p: &P, checked: bool) -> Result<bool, String> {
+        let nblk = self.g.nblk();
+        let known = |b| p.ends(b).filter(|k| !(checked && k.0 == i64::MIN));
+        let width_of = |(mn, mx): (i64, i64)| crate::bits::width_for((mx as u64).wrapping_sub(mn as u64));
+        // decided before the allocation and the pass over every block, on blocks spread over the column, its first and last
+        // among them: most producers know no block, and a block of constants or a few bits leaves almost nothing to copy
+        let mut probe = [(0usize, (0i64, 0i64)); PROBES];
+        let (m, mut bits) = (nblk.min(PROBES), 0);
+        for (i, s) in probe[..m].iter_mut().enumerate() {
+            let b = i * (nblk - 1) / (m - 1).max(1);
+            let Some(k) = known(b) else { return Ok(false) };
+            (*s, bits) = ((b, k), bits + width_of(k) as usize);
+        }
+        let narrow = bits < DIRECT_BITS * m;
+        #[cfg(test)] let narrow = narrow && !enc::NARROW.load(core::sync::atomic::Ordering::Relaxed);
+        if narrow { return Ok(false) }
+        let mut ends = crate::pod::vec_of("Sink", "the blocks' ends", nblk, (0i64, 0i64))?;
+        let mut probed = probe[..m].iter().peekable();
+        for (b, e) in ends.iter_mut().enumerate() {
+            match probed.next_if(|s| s.0 == b).map(|s| s.1).or_else(|| known(b)) { Some(k) => *e = k, None => return Ok(false) }
+            // the offsets read the widths alone; a fall back to the staged pass writes every entry again
+            unsafe { *self.e.meta_blk(b).width = width_of(*e) }
+        }
+        unsafe { qrs_coc_enc_layout(&mut self.e) };
+        let (w, wrong) = (self.e.width, AtomicUsize::new(usize::MAX));
+        self.each(false, crate::QLEAN_COST_ARITH, &|s, b, lo, nb, buf| unsafe {
+            let (known, c) = (ends[b], &(*s).c);
+            let (planned, at) = (width_of(known), c.pack.add(*c.off.add(b) as usize));
+            // a block of any other width would run into its neighbour's room
+            let pack = |whole| (*c.width.add(b) == planned).then(|| (*s).pack_at(b, nb, whole, at));
+            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), pack, || p.block(b, lo, nb, w, buf), nb, w, &[], lo, checked);
+            if bad.is_some() || (*c.base.add(b), *c.maxv.add(b), *c.width.add(b)) != (known.0, known.1, planned) {
+                wrong.fetch_min(b, core::sync::atomic::Ordering::SeqCst);
+            }
+        })?;
+        let b = wrong.into_inner();
+        if b != usize::MAX { return Err(format!("Sink: block {b}'s rows do not have the ends {:?} its producer gave", ends[b])) }
+        #[cfg(test)] enc::DIRECT.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+        Ok(true)
     }
     /// One `Staged` a block of the grid.
     fn staging(&self) -> Result<alloc::vec::Vec<Staged>, String> {
@@ -390,6 +440,57 @@ mod sink_tests {
                 assert_eq!(pair(&Sink::new(n, w).expect("test: Sink allocation").answer(&fill).expect("test: Sink allocation")), dense(&x, w), "fill at width {w}, n {n}");
             }
             assert_eq!(pair(&Sink::new(n, 8).expect("test: Sink allocation").answer(&Blocks::from(c)).expect("test: Sink allocation")), [m.clone(), p.clone()], "transcode, n {n}");
+        }
+    }
+    // a producer that knows its blocks' ends is written into place: the staged write's bytes at every element width, over
+    // every residual width class, `bsum`'s skipped word in a block, a constant block and a short last one
+    #[test] fn known_ends_write_the_staged_bytes() {
+        struct Known<'a>(&'a [i64], bool);
+        impl Producer for Known<'_> {
+            fn block<'s>(&'s self, _: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
+                crate::enc::filled(|o: &mut [i64], lo: usize| o.copy_from_slice(&self.0[lo..lo + o.len()]), lo, nb, w, buf)
+            }
+            fn ends(&self, b: usize) -> Option<(i64, i64)> {
+                if !self.1 { return None }
+                let x = &self.0[b << crate::DEFAULT_LG..self.0.len().min((b + 1) << crate::DEFAULT_LG)];
+                Some((*x.iter().min()?, *x.iter().max()?))
+            }
+        }
+        crate::enc::NARROW.store(true, core::sync::atomic::Ordering::Relaxed);
+        for n in [0usize, 1, 1000, 1024, 2500] {
+            for (w, bits) in [(1usize, &[0u32, 1, 2, 3, 4, 5, 8][..]), (2, &[0, 1, 7, 8, 11, 16]), (4, &[0, 4, 13, 21, 32]), (8, &[0, 1, 3, 8, 16, 27, 33, 63, 64])] {
+                for &k in bits {
+                    // each element as the writer's `w`-byte type reads it
+                    let cut = |v: i64| match w { 1 => v as u8 as i64, 2 => v as i16 as i64, 4 => v as i32 as i64, _ => v };
+                    let x: alloc::vec::Vec<i64> = (0..n as u64).map(|i| {
+                        let r = i.wrapping_mul(0x9E37_79B9_7F4A_7C15).checked_shr(64 - k).unwrap_or(0) as i64;
+                        // the type's least word, which `bsum` skips, in the second block
+                        cut(if i == 1500 { crate::enc::coc_sumnul(w) } else { r.wrapping_sub(3) })
+                    }).collect();
+                    let write = |known| pair(&Sink::new(n, w).expect("test: Sink allocation").answer(&Known(&x, known)).expect("test: Sink allocation"));
+                    let before = crate::enc::DIRECT.load(core::sync::atomic::Ordering::Relaxed);
+                    let got = write(true);
+                    assert!(crate::enc::DIRECT.load(core::sync::atomic::Ordering::Relaxed) > before);
+                    assert_eq!(got, write(false), "n {n} w {w} bits {k}");
+                }
+            }
+        }
+        // a nullable column's block holding the word falls back, and the staged pass names the row
+        let mut x = col(2500);
+        x[2000] = i64::MIN;
+        assert_eq!(checked(x.len(), &Known(&x, true), &[]), Err(refused(2000)));
+        x[2000] = 0;
+        assert_eq!(checked(x.len(), &Known(&x, true), &[]), checked(x.len(), &Known(&x, false), &[]));
+        // ends the rows do not have are an error, never a column
+        struct Off<'a>(Known<'a>, i64);
+        impl Producer for Off<'_> {
+            fn block<'s>(&'s self, b: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] { self.0.block(b, lo, nb, w, buf) }
+            fn ends(&self, b: usize) -> Option<(i64, i64)> { self.0.ends(b).map(|(mn, mx)| (mn, mx + self.1)) }
+        }
+        // one off keeps the width, 1 << 40 does not
+        for d in [1, -1, 1 << 40] {
+            let e = checked(x.len(), &Off(Known(&x, true), d), &[]).expect_err("sink_tests: wrong ends must be refused");
+            assert!(e.contains("do not have the ends"), "{e}");
         }
     }
     // an encoder whose metadata the allocator cannot give is `Err` naming the bytes, and the process lives on
