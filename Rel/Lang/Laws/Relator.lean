@@ -87,10 +87,10 @@ def listRelator : Core.Relator where
         obtain ⟨b, hr, hs⟩ := hr
         obtain ⟨ys, h1, h2⟩ := ih
         exact ⟨b :: ys, .cons hr h1, .cons hs h2⟩
-  map_mono h := Core.Rel.le_iff.2 fun _ _ hx => by
+  map_mono h := fun _ _ hx => by
     induction hx with
     | nil => exact .nil
-    | cons hr _ ih => exact .cons (Core.Rel.le_iff.1 h _ _ hr) ih
+    | cons hr _ ih => exact .cons (h _ _ hr) ih
   map_recip R := Core.Rel.ext fun ys xs => ⟨fun h => List.Forall₂.flip h, fun h => List.Forall₂.flip h⟩
 
 theorem mapDen_eq_listRelator {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
@@ -122,7 +122,7 @@ def PF.memT {b : Bool} (F : PF Obj b) (X : Type) : _root_.Rel (F.El (List X)) X 
 /-- `T(R) ∋ ⊑ ∋ R`: lax naturality of list membership. -/
 theorem listMem_lax {X Y : Type} (R : _root_.Rel X Y) :
     Core.Rel.comp (listRelator.map R) (listMem Y) ⊑ Core.Rel.comp (listMem X) R := by
-  refine Core.Rel.le_iff.2 fun xs y hxy => ?_
+  refine fun xs y hxy => ?_
   obtain ⟨ys, h, hy⟩ := hxy
   induction h with
   | nil => exact absurd hy (List.not_mem_nil)
@@ -136,34 +136,34 @@ theorem listMem_lax {X Y : Type} (R : _root_.Rel X Y) :
 theorem PF.mem_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
     Core.Rel.comp (F.mapDen R) (F.mem Y) ⊑ Core.Rel.comp (F.mem X) R := by
   induction F with
-  | one => exact Core.Rel.le_iff.2 fun _ _ ⟨_, _, h⟩ => False.elim h
-  | const C => exact Core.Rel.le_iff.2 fun _ _ ⟨_, _, h⟩ => False.elim h
-  | X => exact Core.Rel.le_iff.2 fun x y ⟨b, hb, hy⟩ => by obtain rfl := hy; exact ⟨x, rfl, hb⟩
+  | one => exact fun _ _ ⟨_, _, h⟩ => False.elim h
+  | const C => exact fun _ _ ⟨_, _, h⟩ => False.elim h
+  | X => exact fun x y ⟨b, hb, hy⟩ => by obtain rfl := hy; exact ⟨x, rfl, hb⟩
   | prod F G _ ihF ihG =>
-    refine Core.Rel.le_iff.2 fun x y ⟨b, hb, hy⟩ => ?_
+    refine fun x y ⟨b, hb, hy⟩ => ?_
     rcases hy with ⟨c, hc, hm⟩ | ⟨c, hc, hm⟩
     · obtain rfl := hc
-      obtain ⟨z, hz, hR⟩ := Core.Rel.le_iff.1 ihF x.1 y ⟨_, hb.1, hm⟩
+      obtain ⟨z, hz, hR⟩ := ihF x.1 y ⟨_, hb.1, hm⟩
       exact ⟨z, Or.inl ⟨x.1, rfl, hz⟩, hR⟩
     · obtain rfl := hc
-      obtain ⟨z, hz, hR⟩ := Core.Rel.le_iff.1 ihG x.2 y ⟨_, hb.2, hm⟩
+      obtain ⟨z, hz, hR⟩ := ihG x.2 y ⟨_, hb.2, hm⟩
       exact ⟨z, Or.inr ⟨x.2, rfl, hz⟩, hR⟩
   | sum F G _ ihF ihG =>
-    refine Core.Rel.le_iff.2 fun x y ⟨b, hb, hy⟩ => ?_
+    refine fun x y ⟨b, hb, hy⟩ => ?_
     rcases x with a | a <;> rcases b with c | c
-    · obtain ⟨z, hz, hR⟩ := Core.Rel.le_iff.1 ihF a y ⟨c, Sum.liftRel_inl_inl.1 hb, junc_inl.1 hy⟩
+    · obtain ⟨z, hz, hR⟩ := ihF a y ⟨c, Sum.liftRel_inl_inl.1 hb, junc_inl.1 hy⟩
       exact ⟨z, junc_inl.2 hz, hR⟩
     · exact (Sum.not_liftRel_inl_inr hb).elim
     · exact (Sum.not_liftRel_inr_inl hb).elim
-    · obtain ⟨z, hz, hR⟩ := Core.Rel.le_iff.1 ihG a y ⟨c, Sum.liftRel_inr_inr.1 hb, junc_inr.1 hy⟩
+    · obtain ⟨z, hz, hR⟩ := ihG a y ⟨c, Sum.liftRel_inr_inr.1 hb, junc_inr.1 hy⟩
       exact ⟨z, junc_inr.2 hz, hR⟩
 
 /-- `F(T(R)) ∋ᶠ ∋ ⊑ ∋ᶠ ∋ R`: lax naturality of the composite's membership, from `PF.mem_lax` at `T(R)` and `listMem_lax`. -/
 theorem PF.memT_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
     Core.Rel.comp (F.mapDen (listRelator.map R)) (F.memT Y) ⊑ Core.Rel.comp (F.memT X) R := by
-  refine Core.Rel.le_iff.2 fun x y ⟨b, hb, c, hc, hy⟩ => ?_
-  obtain ⟨z, hz, hall⟩ := Core.Rel.le_iff.1 (F.mem_lax (listRelator.map R)) x c ⟨b, hb, hc⟩
-  obtain ⟨w, hw, hR⟩ := Core.Rel.le_iff.1 (listMem_lax R) z y ⟨c, hall, hy⟩
+  refine fun x y ⟨b, hb, c, hc, hy⟩ => ?_
+  obtain ⟨z, hz, hall⟩ := (F.mem_lax (listRelator.map R)) x c ⟨b, hb, hc⟩
+  obtain ⟨w, hw, hR⟩ := (listMem_lax R) z y ⟨c, hall, hy⟩
   exact ⟨w, ⟨z, hz, hw⟩, hR⟩
 
 /-! ### locality: `F(R)` at `a` reads `R` only at the points `a ∋ᶠ` -/

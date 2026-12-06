@@ -19,8 +19,8 @@ variable {A B : Obj}
 theorem pSimpleDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _) :
     Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
         (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° ⊑ elemsDen ≫ EDen T ≫ elemsDen° := by
-  have hs' := le_iff.1 hs
-  refine le_iff.2 fun s t h => ⟨_, rfl, _, ?_, rfl⟩
+  have hs' := hs
+  refine fun s t h => ⟨_, rfl, _, ?_, rfl⟩
   rw [inter_apply, recip_apply, rdiv_apply, rdiv_apply] at h; obtain ⟨h1, h2⟩ := h
   rw [EDen_iff]
   refine ⟨Obj.set_sorted t, fun c => ⟨fun hc => ?_, fun ⟨x, hx, hT⟩ => ?_⟩⟩
@@ -33,8 +33,8 @@ theorem pSimpleDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ �
 theorem pMapDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ⊑ 𝟙 _) (he : 𝟙 _ ⊑ T ≫ T°) :
     Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T) (elemsDen ≫ memDen) ∩
         (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ T°) (elemsDen ≫ memDen))° = elemsDen ≫ EDen T ≫ elemsDen° := by
-  have he' := le_iff.1 he
-  refine _root_.le_antisymm (pSimpleDen T hs) (le_iff.2 fun s t ⟨_, e1, _, h, e2⟩ => ?_)
+  have he' := he
+  refine _root_.le_antisymm (pSimpleDen T hs) (fun s t ⟨_, e1, _, h, e2⟩ => ?_)
   cases e1; cases e2; rw [EDen_iff] at h; obtain ⟨_, hmem⟩ := h
   rw [inter_apply, recip_apply, rdiv_apply, rdiv_apply]
   refine ⟨fun c hc => ?_, fun a ha => ?_⟩
@@ -89,8 +89,8 @@ theorem Prim.mapAt_den (r : Prim) {A B : Obj} (h : r.mapAt A B = true) :
         · exact alphaNonEmpty_shape hty
       obtain ⟨X, rfl, rfl⟩ := shape
       rw [hd, Prim.den_alphaNonEmpty]
-      exact ⟨le_iff.2 fun _ _ ⟨_, h₁, h₂⟩ => h₁.trans h₂.symm,
-        le_iff.2 fun x _ e => by cases e; exact ⟨alphaNonEmptyEl x, rfl, rfl⟩⟩
+      exact ⟨fun _ _ ⟨_, h₁, h₂⟩ => h₁.trans h₂.symm,
+        fun x _ e => by cases e; exact ⟨alphaNonEmptyEl x, rfl, rfl⟩⟩
     · cases h
   · cases h
 
@@ -109,8 +109,8 @@ theorem Tm.isMap_one : {A B : Obj} → (t : Tm A B) → t.isMap = true → ∀ �
     exact e.trans (congrArg F.alpha (F.toEl_injective (hy.symm.trans hx.symm)))
   | _, _, .prim r, h, _, a => by
     obtain ⟨simple, entire⟩ := r.mapAt_den h
-    obtain ⟨b, hb, -⟩ := le_iff.1 entire a a rfl
-    exact ⟨b, hb, fun b' hb' => (le_iff.1 simple b b' ⟨a, hb, hb'⟩ : b = b').symm⟩
+    obtain ⟨b, hb, -⟩ := entire a a rfl
+    exact ⟨b, hb, fun b' hb' => (simple b b' ⟨a, hb, hb'⟩ : b = b').symm⟩
   | _, _, .comp R S, h, ρ, a => by
     simp only [Tm.isMap, Bool.and_eq_true] at h
     obtain ⟨b, hb, ub⟩ := R.isMap_one h.1 ρ a
@@ -126,9 +126,9 @@ theorem Tm.isMap_one : {A B : Obj} → (t : Tm A B) → t.isMap = true → ∀ �
 /-- **`Tm.isMap` is sound**: a term it accepts denotes a map, simple (`f° f ⊑ 𝟙`) and entire (`𝟙 ⊑ f f°`). -/
 theorem Tm.isMap_den {A B : Obj} (t : Tm A B) (h : t.isMap = true) (ρ : Val) :
     (t.den ρ)° ≫ t.den ρ ⊑ 𝟙 _ ∧ 𝟙 _ ⊑ t.den ρ ≫ (t.den ρ)° :=
-  ⟨le_iff.2 fun _ _ ⟨a, h1, h2⟩ => by
+  ⟨fun _ _ ⟨a, h1, h2⟩ => by
       obtain ⟨_, -, u⟩ := t.isMap_one h ρ a; exact (u _ h1).trans (u _ h2).symm,
-    le_iff.2 fun a _ e => by obtain ⟨b, hb, -⟩ := t.isMap_one h ρ a; exact e ▸ ⟨b, hb, hb⟩⟩
+    fun a _ e => by obtain ⟨b, hb, -⟩ := t.isMap_one h ρ a; exact e ▸ ⟨b, hb, hb⟩⟩
 
 /-- **The fusion `P(f) ↦ E(f)`**: where `Tm.isMap f`, the Egli-Milner relator of `f` on sets is the term
     `elems Λ(∋ f) elems°`, which runs (`Tm.E_den`). -/

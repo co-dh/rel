@@ -260,11 +260,11 @@ abbrev foldrDen {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_
 
 theorem foldStep_mono {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
     Monotone (foldStep Te TS) := fun _ _ h =>
-  le_iff.2 fun _ _ hx => hx.elim Or.inl fun ⟨p, hp, q, hq, hS⟩ => Or.inr ⟨p, hp, q, ⟨le_iff.1 h _ _ hq.1, hq.2⟩, hS⟩
+  fun _ _ hx => hx.elim Or.inl fun ⟨p, hp, q, hq, hS⟩ => Or.inr ⟨p, hp, q, ⟨h _ _ hq.1, hq.2⟩, hS⟩
 
 theorem foldrStep_mono {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) :
     Monotone (foldrStep Te TS) := fun _ _ h =>
-  le_iff.2 fun _ _ hx => hx.elim Or.inl fun ⟨p, hp, q, hq, hS⟩ => Or.inr ⟨p, hp, q, ⟨hq.1, le_iff.1 h _ _ hq.2⟩, hS⟩
+  fun _ _ hx => hx.elim Or.inl fun ⟨p, hp, q, hq, hS⟩ => Or.inr ⟨p, hp, q, ⟨hq.1, h _ _ hq.2⟩, hS⟩
 
 
 /-- The left fold of no elements is the range of `e`. -/
@@ -1329,65 +1329,65 @@ section ops
 variable {D E F : Obj}
 
 theorem comp_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (Obj.El B) (Obj.El C)} (hX : X ⊑ X') (hY : Y ⊑ Y') : X ≫ Y ⊑ X' ≫ Y' :=
-  le_iff.2 fun a c h => by
-    rw [comp_apply] at h ⊢; obtain ⟨b, h1, h2⟩ := h; exact ⟨b, le_iff.1 hX _ _ h1, le_iff.1 hY _ _ h2⟩
+  fun a c h => by
+    rw [comp_apply] at h ⊢; obtain ⟨b, h1, h2⟩ := h; exact ⟨b, hX _ _ h1, hY _ _ h2⟩
 
 theorem conv_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ⊑ X') : X° ⊑ X'° :=
-  le_iff.2 fun a b h => by rw [recip_apply] at h ⊢; exact le_iff.1 hX _ _ h
+  fun a b h => by rw [recip_apply] at h ⊢; exact hX _ _ h
 
 theorem inter_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ⊑ X') (hY : Y ⊑ Y') : X ∩ Y ⊑ X' ∩ Y' :=
-  le_iff.2 fun a b h => by rw [inter_apply] at h ⊢; exact ⟨le_iff.1 hX _ _ h.1, le_iff.1 hY _ _ h.2⟩
+  fun a b h => by rw [inter_apply] at h ⊢; exact ⟨hX _ _ h.1, hY _ _ h.2⟩
 
 theorem union_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ⊑ X') (hY : Y ⊑ Y') : X ∪ Y ⊑ X' ∪ Y' :=
-  le_iff.2 fun a b h => by rw [union_apply] at h ⊢; exact h.imp (le_iff.1 hX _ _) (le_iff.1 hY _ _)
+  fun a b h => by rw [union_apply] at h ⊢; exact h.imp (hX _ _) (hY _ _)
 
 theorem diff_le {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ⊑ X') (hY : Y' ⊑ Y) : Core.Rel.diff X Y ⊑ Core.Rel.diff X' Y' :=
-  le_iff.2 fun _ _ h => ⟨le_iff.1 hX _ _ h.1, fun h' => h.2 (le_iff.1 hY _ _ h')⟩
+  fun _ _ h => ⟨hX _ _ h.1, fun h' => h.2 (hY _ _ h')⟩
 
 theorem ldiv_le {R : _root_.Rel (Obj.El A) (Obj.El B)} {S S' : _root_.Rel (Obj.El A) (Obj.El C)} {U U' : _root_.Rel (Obj.El B) (Obj.El B)} {V V' : _root_.Rel (Obj.El C) (Obj.El C)} (hS : S ⊑ S') (hU : U ⊑ U')
     (hV : V ⊑ V') : ldivDen R S U V ⊑ ldivDen R S' U' V' :=
-  le_iff.2 fun _ _ h => have h := ldivDen_iff.1 h
-    ldivDen_iff.2 ⟨fun a ha => le_iff.1 hS _ _ (h.1 a ha),
-      h.2.imp id fun ⟨⟨b', hb⟩, c', hc⟩ => ⟨⟨b', le_iff.1 hU _ _ hb⟩, c', le_iff.1 hV _ _ hc⟩⟩
+  fun _ _ h => have h := ldivDen_iff.1 h
+    ldivDen_iff.2 ⟨fun a ha => hS _ _ (h.1 a ha),
+      h.2.imp id fun ⟨⟨b', hb⟩, c', hc⟩ => ⟨⟨b', hU _ _ hb⟩, c', hV _ _ hc⟩⟩
 
 theorem rdiv_le {R R' : _root_.Rel (Obj.El A) (Obj.El C)} {S : _root_.Rel (Obj.El B) (Obj.El C)} {U U' : _root_.Rel (Obj.El A) (Obj.El A)} {V V' : _root_.Rel (Obj.El B) (Obj.El B)} (hR : R ⊑ R') (hU : U ⊑ U')
     (hV : V ⊑ V') : rdivDen R S U V ⊑ rdivDen R' S U' V' :=
-  le_iff.2 fun _ _ h => have h := rdivDen_iff.1 h
-    rdivDen_iff.2 ⟨fun c hc => le_iff.1 hR _ _ (h.1 c hc),
-      h.2.imp id fun ⟨⟨a, ha⟩, b, hb⟩ => ⟨⟨a, le_iff.1 hU _ _ ha⟩, b, le_iff.1 hV _ _ hb⟩⟩
+  fun _ _ h => have h := rdivDen_iff.1 h
+    rdivDen_iff.2 ⟨fun c hc => hR _ _ (h.1 c hc),
+      h.2.imp id fun ⟨⟨a, ha⟩, b, hb⟩ => ⟨⟨a, hU _ _ ha⟩, b, hV _ _ hb⟩⟩
 
 theorem pair_le {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (Obj.El A) (Obj.El C)} (hX : X ⊑ X') (hY : Y ⊑ Y') : rpair X Y ⊑ rpair X' Y' :=
-  le_iff.2 fun _ _ h => ⟨le_iff.1 hX _ _ h.1, le_iff.1 hY _ _ h.2⟩
+  fun _ _ h => ⟨hX _ _ h.1, hY _ _ h.2⟩
 
 -- `est` drops `b` only where `Q` fails, so a larger `Q` drops fewer
 theorem est_le {Q Q' : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))} (hQ : Q ⊑ Q') : estDen Q ⊑ estDen Q' :=
-  le_iff.2 fun _ _ h => (estDen_iff ..).2 (let h := (estDen_iff ..).1 h; ⟨h.1, fun ⟨c, hc, hne, hq⟩ => h.2 ⟨c, hc, hne, fun h' => hq (le_iff.1 hQ _ _ h')⟩⟩)
+  fun _ _ h => (estDen_iff ..).2 (let h := (estDen_iff ..).1 h; ⟨h.1, fun ⟨c, hc, hne, hq⟩ => h.2 ⟨c, hc, hne, fun h' => hq (hQ _ _ h')⟩⟩)
 
 theorem ordRelDen_le (s : Bool) (A : Obj) {U U' : _root_.Rel (Obj.El A) (Obj.El A)} (hU : U ⊑ U') :
     ordRelDen s A U ⊑ ordRelDen s A U' := by
   cases A
   case atom t =>
-    refine le_iff.2 fun _ _ h => ?_
+    refine fun _ _ h => ?_
     cases s <;> simp only [ordRelDen, Bool.false_eq_true, ↓reduceIte] at h ⊢ <;> (first | rw [leqDen_iff] at h ⊢ | rw [ltDen_iff] at h ⊢) <;>
-      obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h <;> exact ⟨⟨v, le_iff.1 hU _ _ hv⟩, ⟨v', le_iff.1 hU _ _ hv'⟩, e⟩
+      obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h <;> exact ⟨⟨v, hU _ _ hv⟩, ⟨v', hU _ _ hv'⟩, e⟩
   all_goals simp only [ordRelDen]; exact Core.Rel.le_refl _
 
 theorem foldr_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod A B)) (Obj.El B)} (he : e ⊑ e') (hS : S ⊑ S') :
     foldrDen e S ⊑ foldrDen e' S' :=
-  le_iff.2 fun _ _ h =>
+  fun _ _ h =>
     let ⟨ys, hy, ⟨a, ha⟩, hs, hw⟩ := (foldrDen_iff _ _ _ _).1 h
-    (foldrDen_iff _ _ _ _).2 ⟨ys, hy, ⟨a, le_iff.1 he _ _ ha⟩, fun t ht => le_iff.1 hS _ _ (hs t ht), hw⟩
+    (foldrDen_iff _ _ _ _).2 ⟨ys, hy, ⟨a, he _ _ ha⟩, fun t ht => hS _ _ (hs t ht), hw⟩
 
 theorem fold_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod B A)) (Obj.El B)} (he : e ⊑ e') (hS : S ⊑ S') :
     foldDen e S ⊑ foldDen e' S' :=
-  le_iff.2 fun _ _ h =>
+  fun _ _ h =>
     let ⟨ys, hy, ⟨a, ha⟩, hs, hw⟩ := (foldDen_iff _ _ _ _).1 h
-    (foldDen_iff _ _ _ _).2 ⟨ys, hy, ⟨a, le_iff.1 he _ _ ha⟩, fun t ht => le_iff.1 hS _ _ (hs t ht), hw⟩
+    (foldDen_iff _ _ _ _).2 ⟨ys, hy, ⟨a, he _ _ ha⟩, fun t ht => hS _ _ (hs t ht), hw⟩
 
 theorem foldI_le {e e' : _root_.Rel (Obj.El C) (Obj.El (.prod B B))} {S S' : _root_.Rel (Obj.El (.prod (.prod C B) A)) (Obj.El (.prod C B))} (he : e ⊑ e')
     (hS : S ⊑ S') : foldIDen e S ⊑ foldIDen e' S' :=
-  le_iff.2 fun _ _ h => (foldIDen_iff _ _ _ _).2 (le_iff.1 (fold_le (le_iff.2 fun _ _ h => le_iff.1 he _ _ h)
-    (le_iff.2 fun _ _ h => le_iff.1 hS _ _ h)) _ _ ((foldIDen_iff _ _ _ _).1 h))
+  fun _ _ h => (foldIDen_iff _ _ _ _).2 ((fold_le (fun _ _ h => he _ _ h)
+    (fun _ _ h => hS _ _ h)) _ _ ((foldIDen_iff _ _ _ _).1 h))
 
 end ops
 
@@ -1452,23 +1452,23 @@ theorem rowDens_mono : ∀ e ∈ rowDens, (Prim.find? e.1.sym).any (·.mono) = t
   · dsimp only; exact Sem.one_mono (fun hT => ordRelDen_le _ _ hT) h
   repeat' first | (rcases he with rfl | he) | subst he
   all_goals first | exact Core.Rel.le_refl _ | exact absurd hm (by decide) | skip
-  · dsimp only; refine Sem.one_mono (fun hT => le_iff.2 fun _ _ hm => ?_) h
+  · dsimp only; refine Sem.one_mono (fun hT => fun _ _ hm => ?_) h
     obtain ⟨hl, hs⟩ := (mapDen_iff _ _ _).1 hm
-    exact (mapDen_iff _ _ _).2 ⟨hl, fun t ht ht' => le_iff.1 hT _ _ (hs t ht ht')⟩
-  · dsimp only; refine Sem.one_mono (fun hT => le_iff.2 fun _ _ hm => ?_) h
+    exact (mapDen_iff _ _ _).2 ⟨hl, fun t ht ht' => hT _ _ (hs t ht ht')⟩
+  · dsimp only; refine Sem.one_mono (fun hT => fun _ _ hm => ?_) h
     obtain ⟨g, h0, hs, hc⟩ := (loopDen_iff _ _ _).1 hm
-    exact (loopDen_iff _ _ _).2 ⟨g, h0, fun t ht => le_iff.1 hT _ _ (hs t ht), hc⟩
-  · dsimp only; refine Sem.one_mono (fun hT => le_iff.2 fun _ _ hm => ?_) h
-    exact (flatDen_iff _ _ _).2 (le_iff.1 hT _ _ ((flatDen_iff _ _ _).1 hm))
+    exact (loopDen_iff _ _ _).2 ⟨g, h0, fun t ht => hT _ _ (hs t ht), hc⟩
+  · dsimp only; refine Sem.one_mono (fun hT => fun _ _ hm => ?_) h
+    exact (flatDen_iff _ _ _).2 (hT _ _ ((flatDen_iff _ _ _).1 hm))
   · exact Sem.two_mono foldI_le h
-  · dsimp only; refine Sem.one_mono (fun hT => Core.Rel.mu_mono fun _ => le_iff.2 fun _ _ hm => ?_) h
-    exact hm.elim .inl fun ⟨b, hb, hx⟩ => .inr ⟨b, le_iff.1 hT _ _ hb, hx⟩
+  · dsimp only; refine Sem.one_mono (fun hT => Core.Rel.mu_mono fun _ => fun _ _ hm => ?_) h
+    exact hm.elim .inl fun ⟨b, hb, hx⟩ => .inr ⟨b, hT _ _ hb, hx⟩
   -- `dom`, `ran`: `𝟙 ∩ T T°`, `𝟙 ∩ T° T` grow with `T`; `est`: a larger test refutes fewer elements
   all_goals
-    dsimp only; refine Sem.one_mono (fun hT => le_iff.2 fun _ _ hm => ?_) h
+    dsimp only; refine Sem.one_mono (fun hT => fun _ _ hm => ?_) h
     first
-    | (obtain ⟨he, y, h1, h2⟩ := hm; exact ⟨he, y, le_iff.1 hT _ _ h1, le_iff.1 hT _ _ h2⟩)
-    | exact le_iff.1 (est_le hT) _ _ hm
+    | (obtain ⟨he, y, h1, h2⟩ := hm; exact ⟨he, y, hT _ _ h1, hT _ _ h2⟩)
+    | exact (est_le hT) _ _ hm
 
 theorem Prim.den_mono {r : Prim} (hr : (Prim.find? r.sym).any (·.mono) = true) {A B : Obj} {ss ss' : List Sem}
     (h : Sems.le ss ss') : Prim.den r A B ss ⊑ Prim.den r A B ss' := by
@@ -1619,19 +1619,19 @@ theorem Tm.den_mono {A' B' : Obj} {t : Tm A' B'} {k : Nat} (h : t.pol true k = t
     (`GenK.mu_sound`). -/
 theorem Tm.den_linIn {k : Nat} {A' B' : Obj} {t : Tm A' B'} (h : t.linIn k = true) (ρ : Val)
     (X Y : _root_.Rel (Obj.El A) (Obj.El B)) : t.den (ρ.bind k (X ∪ Y)) ⊑ t.den (ρ.bind k X) ∪ t.den (ρ.bind k Y) := by
-  have g₁ : Val.Grow k (ρ.bind k X) (ρ.bind k (X ∪ Y)) := Val.Grow.of_le (le_iff.2 fun _ _ => Or.inl)
-  have g₂ : Val.Grow k (ρ.bind k Y) (ρ.bind k (X ∪ Y)) := Val.Grow.of_le (le_iff.2 fun _ _ => Or.inr)
+  have g₁ : Val.Grow k (ρ.bind k X) (ρ.bind k (X ∪ Y)) := Val.Grow.of_le (fun _ _ => Or.inl)
+  have g₂ : Val.Grow k (ρ.bind k Y) (ρ.bind k (X ∪ Y)) := Val.Grow.of_le (fun _ _ => Or.inr)
   have hk : ∀ A' B', ρ.bind k (X ∪ Y) k A' B' ⊑ ρ.bind k X k A' B' ∪ ρ.bind k Y k A' B' := fun A' B' => by
     simp only [Val.bind, if_true]
     by_cases e : A = A' ∧ B = B'
     · obtain ⟨rfl, rfl⟩ := e; simp only [dif_pos (show A = A ∧ B = B from ⟨rfl, rfl⟩)]
-      exact le_iff.2 fun _ _ h => h
-    · simp only [dif_neg e]; exact le_iff.2 fun _ _ h => h.elim
+      exact fun _ _ h => h
+    · simp only [dif_neg e]; exact fun _ _ h => h.elim
   generalize ρ.bind k (X ∪ Y) = ρ₀ at g₁ g₂ hk ⊢
   generalize ρ.bind k X = ρ₁ at g₁ g₂ hk ⊢
   generalize ρ.bind k Y = ρ₂ at g₁ g₂ hk ⊢
   have free : ∀ {A B : Obj} (t : Tm A B), t.fv.contains k = false → t.den ρ₀ ⊑ t.den ρ₁ ∪ t.den ρ₂ :=
-    fun t hc => le_iff.2 fun a b h => Or.inl (by rw [g₁.congr hc]; exact h)
+    fun t hc => fun a b h => Or.inl (by rw [g₁.congr hc]; exact h)
   revert h
   induction t with
   | var j =>
@@ -1641,39 +1641,39 @@ theorem Tm.den_linIn {k : Nat} {A' B' : Obj} {t : Tm A' B'} (h : t.linIn k = tru
     · exact free _ (by simp [Tm.fv, Ne.symm e])
   | join R S ihR ihS =>
     intro h; simp only [Tm.linIn, Bool.and_eq_true] at h; simp only [Tm.den]
-    exact le_iff.2 fun a b hab => hab.elim
-      (fun hr => (le_iff.1 (ihR h.1) a b hr).elim (fun h => Or.inl (Or.inl h)) fun h => Or.inr (Or.inl h))
-      fun hs => (le_iff.1 (ihS h.2) a b hs).elim (fun h => Or.inl (Or.inr h)) fun h => Or.inr (Or.inr h)
+    exact fun a b hab => hab.elim
+      (fun hr => ((ihR h.1) a b hr).elim (fun h => Or.inl (Or.inl h)) fun h => Or.inr (Or.inl h))
+      fun hs => ((ihS h.2) a b hs).elim (fun h => Or.inl (Or.inr h)) fun h => Or.inr (Or.inr h)
   | comp R S ihR ihS =>
     intro h; simp only [Tm.linIn, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h; simp only [Tm.den]
     rcases h with ⟨hR, hS⟩ | ⟨hR, hS⟩
     · rw [g₁.congr hS, g₂.congr hS]
-      exact le_iff.2 fun a c ⟨b, hab, hbc⟩ =>
-        (le_iff.1 (ihR hR) a b hab).elim (fun h => Or.inl ⟨b, h, hbc⟩) fun h => Or.inr ⟨b, h, hbc⟩
+      exact fun a c ⟨b, hab, hbc⟩ =>
+        ((ihR hR) a b hab).elim (fun h => Or.inl ⟨b, h, hbc⟩) fun h => Or.inr ⟨b, h, hbc⟩
     · rw [g₁.congr hR, g₂.congr hR]
-      exact le_iff.2 fun a c ⟨b, hab, hbc⟩ =>
-        (le_iff.1 (ihS hS) b c hbc).elim (fun h => Or.inl ⟨b, hab, h⟩) fun h => Or.inr ⟨b, hab, h⟩
+      exact fun a c ⟨b, hab, hbc⟩ =>
+        ((ihS hS) b c hbc).elim (fun h => Or.inl ⟨b, hab, h⟩) fun h => Or.inr ⟨b, hab, h⟩
   | meet R S ihR ihS =>
     intro h; simp only [Tm.linIn, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h; simp only [Tm.den]
     rcases h with ⟨hR, hS⟩ | ⟨hR, hS⟩
     · rw [g₁.congr hS, g₂.congr hS]
-      exact le_iff.2 fun a b ⟨hr, hs⟩ =>
-        (le_iff.1 (ihR hR) a b hr).elim (fun h => Or.inl ⟨h, hs⟩) fun h => Or.inr ⟨h, hs⟩
+      exact fun a b ⟨hr, hs⟩ =>
+        ((ihR hR) a b hr).elim (fun h => Or.inl ⟨h, hs⟩) fun h => Or.inr ⟨h, hs⟩
     · rw [g₁.congr hR, g₂.congr hR]
-      exact le_iff.2 fun a b ⟨hr, hs⟩ =>
-        (le_iff.1 (ihS hS) a b hs).elim (fun h => Or.inl ⟨hr, h⟩) fun h => Or.inr ⟨hr, h⟩
+      exact fun a b ⟨hr, hs⟩ =>
+        ((ihS hS) a b hs).elim (fun h => Or.inl ⟨hr, h⟩) fun h => Or.inr ⟨hr, h⟩
   | pair R S ihR ihS =>
     intro h; simp only [Tm.linIn, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h; simp only [Tm.den]
     rcases h with ⟨hR, hS⟩ | ⟨hR, hS⟩
     · rw [g₁.congr hS, g₂.congr hS]
-      exact le_iff.2 fun a p ⟨hr, hs⟩ =>
-        (le_iff.1 (ihR hR) a p.1 hr).elim (fun h => Or.inl ⟨h, hs⟩) fun h => Or.inr ⟨h, hs⟩
+      exact fun a p ⟨hr, hs⟩ =>
+        ((ihR hR) a p.1 hr).elim (fun h => Or.inl ⟨h, hs⟩) fun h => Or.inr ⟨h, hs⟩
     · rw [g₁.congr hR, g₂.congr hR]
-      exact le_iff.2 fun a p ⟨hr, hs⟩ =>
-        (le_iff.1 (ihS hS) a p.2 hs).elim (fun h => Or.inl ⟨hr, h⟩) fun h => Or.inr ⟨hr, h⟩
+      exact fun a p ⟨hr, hs⟩ =>
+        ((ihS hS) a p.2 hs).elim (fun h => Or.inl ⟨hr, h⟩) fun h => Or.inr ⟨hr, h⟩
   | conv R ih =>
     intro h; simp only [Tm.linIn] at h; simp only [Tm.den]
-    exact le_iff.2 fun b a hab => le_iff.1 (ih h) a b hab
+    exact fun b a hab => (ih h) a b hab
   | _ => intro h; exact free _ (by simpa [Tm.linIn] using h)
 
 /-- `F(T)` relates two lists exactly when they are `List.Forall₂ T`. -/

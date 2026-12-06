@@ -107,10 +107,10 @@ theorem pDen_comp (R : _root_.Rel (Obj.El A) (Obj.El B)) (S : _root_.Rel (Obj.El
       exact ⟨c, hc, b, hab, hbc⟩
 
 theorem pDen_mono {R S : _root_.Rel (Obj.El A) (Obj.El B)} (h : R ⊑ S) : pDen R ⊑ pDen S :=
-  Core.Rel.le_iff.2 fun xs ys hp => by
+  fun xs ys hp => by
     obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 hp
-    exact (pDen_iff _ _ _).2 ⟨fun c hc => let ⟨a, ha, r⟩ := h1 c hc; ⟨a, ha, Core.Rel.le_iff.1 h _ _ r⟩,
-      fun a ha => let ⟨c, hc, r⟩ := h2 a ha; ⟨c, hc, Core.Rel.le_iff.1 h _ _ r⟩⟩
+    exact (pDen_iff _ _ _).2 ⟨fun c hc => let ⟨a, ha, r⟩ := h1 c hc; ⟨a, ha, h _ _ r⟩,
+      fun a ha => let ⟨c, hc, r⟩ := h2 a ha; ⟨c, hc, h _ _ r⟩⟩
 
 theorem pDen_recip (R : _root_.Rel (Obj.El A) (Obj.El B)) : pDen R° = (pDen R)° := by
   funext ys xs
