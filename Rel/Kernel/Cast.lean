@@ -1,6 +1,7 @@
 module
 
 public import Rel.Kernel.Dep.Val
+public meta import Rel.Kernel.Value
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -100,22 +101,22 @@ def NumFmt.exactImpl : NumFmt → NumFmt → Bool
 
 @[csimp] theorem NumFmt.exact_eq_impl : @NumFmt.exact = @NumFmt.exactImpl := by
   funext f g
-  have P (x y : Nat) : ((2 : Int) ^ x ≤ 2 ^ y) ↔ x ≤ y := by
-    rw [show (2 : Int) = ((2 : Nat) : Int) from rfl, ← Int.natCast_pow, ← Int.natCast_pow, Int.ofNat_le]
-    exact Nat.pow_le_pow_iff_right (by decide)
-  have Q (x p : Nat) : ((2 : Int) ^ x ≤ 2 ^ (p + 1) + 1) ↔ x ≤ p + 1 := by
-    rw [show (2 : Int) = ((2 : Nat) : Int) from rfl, ← Int.natCast_pow, ← Int.natCast_pow]
-    rw [← two_pow_le_add_one (Nat.le_add_left 1 p)]; omega
-  have R (x : Nat) : ((2 : Int) ^ x ≤ 1) ↔ x = 0 := by
-    rw [show (2 : Int) = ((2 : Nat) : Int) from rfl, ← Int.natCast_pow, ← two_pow_le_one]; omega
-  have W (x : Nat) : (1 : Int) ≤ 2 ^ x := by simpa using (P 0 x).2 (Nat.zero_le _)
+  have P (x y : Nat) : 2 ^ x ≤ 2 ^ y ↔ x ≤ y := Nat.pow_le_pow_iff_right (by decide)
+  have Q (x p : Nat) : 2 ^ x ≤ 2 ^ (p + 1) + 1 ↔ x ≤ p + 1 := two_pow_le_add_one (Nat.le_add_left 1 p)
+  have R (x : Nat) : 2 ^ x ≤ 1 ↔ x = 0 := two_pow_le_one
+  have W (x : Nat) : 1 ≤ 2 ^ x := Nat.one_le_two_pow
   cases f with
   | int s b => cases g with
     | int s' b' =>
       have := P (b - 1) (b' - 1); have := P (b - 1) b'; have := P b (b' - 1); have := P b b'; have := R (b - 1)
       have := W (b - 1); have := W (b' - 1); have := W b; have := W b'
+      have WI (x : Nat) : (1 : Int) ≤ ((2 : Nat) : Int) ^ x := by exact_mod_cast Nat.one_le_two_pow
+      have PI (x y : Nat) : ((2 : Nat) : Int) ^ x ≤ ((2 : Nat) : Int) ^ y ↔ x ≤ y := by exact_mod_cast P x y
+      have RI (x : Nat) : ((2 : Nat) : Int) ^ x ≤ 1 ↔ x = 0 := by exact_mod_cast R x
+      have := PI (b - 1) (b' - 1); have := PI (b - 1) b'; have := PI b (b' - 1); have := PI b b'; have := RI (b - 1)
+      have := WI (b - 1); have := WI (b' - 1)
       cases s <;> cases s' <;>
-        (simp only [NumFmt.exact, NumFmt.exactImpl, NumFmt.lo, NumFmt.hi]; rw [Bool.eq_iff_iff]; try simp) <;> omega
+        (simp only [NumFmt.exact, NumFmt.exactImpl, NumFmt.lo, NumFmt.hi]; rw [Bool.eq_iff_iff]; try simp) <;> (try simp only [decide_eq_true_eq]) <;> omega
     | float e p =>
       have := Q (b - 1) p; have := Q b p; have := W (b - 1); have := W b; have := W (p + 1)
       cases s <;>
@@ -304,7 +305,7 @@ theorem word_ne_nul {s t : QAtomicType} {x : Carrier s} {y : Carrier t} (h : emb
     omega
   case u8 | i8 | i16 | i32 | i64 | char | date | datetime =>
     obtain ⟨k, -, ⟨h1, h2⟩, hy⟩ := hv
-    obtain rfl := Option.some.inj hy
+    obtain ⟨-, rfl⟩ := Option.ite_none_right_eq_some.1 hy.symm
     simp [word, num, ofNum, UInt64.ofInt, UInt64.toNat_ofNat', Int8.toInt_ofInt, Int16.toInt_ofInt,
       Int32.toInt_ofInt, Int64.toInt_ofInt, Int.bmod] at hn
     omega

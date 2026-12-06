@@ -866,7 +866,7 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64) 
         0 else
       (if m * 2 ^ lg + j < n then Kernel.Coc.keyAt w x (m * 2 ^ lg + j) - e.2.2.2.1 else 0).toUInt64 / step)
     (fun a m e => rfl)
-  dsimp only at hQ
+  try dsimp only at hQ
   generalize (Array.foldl _ (ByteArray.empty, 0) bs).1 = pack at hQ ⊢
   -- element `i`'s block
   have hi1 : i / 2 ^ lg * 2 ^ lg ≤ i := Nat.div_mul_le_self _ _
