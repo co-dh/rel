@@ -1723,10 +1723,10 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
   case nu k S b ihS ihb =>
     exact GenK.nu_sound (code_of ((ihS (by omega)).1 η ρ hl.2.1 hs)) (code_wf (gen_wf S η hs.2))
       (fun X wX => code_of ((ihb (by omega)).1 _ _ hl.2.2 (hs.bind k (hconst X) wX)))
-      (fun X wX => code_wf (gen_wf b _ (hs.bind k (hconst X) wX).2)) fun _ _ h => Tm.den_pol _ _ true _ _ hl.1 (Val.Grow.of_le h)
+      (fun X wX => code_wf (gen_wf b _ (hs.bind k (hconst X) wX).2)) fun _ _ h => Tm.den_mono hl.1 h
   case mu k w m b ih =>
     exact GenK.mu_sound (fun X wX => code_of ((ih (by omega)).1 _ _ hl.2 (hs.bind k (hconst X) wX)))
-      (fun X wX => code_wf (gen_wf b _ (hs.bind k (hconst X) wX).2)) (fun _ _ h => Tm.den_pol _ _ true _ _ hl.1 (Val.Grow.of_le h))
+      (fun X wX => code_wf (gen_wf b _ (hs.bind k (hconst X) wX).2)) (fun _ _ h => Tm.den_mono hl.1 h)
       fun hlin X Y => Tm.den_linIn hlin _ X Y
   -- children `Tm.kids` reads in no shape: `Tm.gen`'s error table
   case hylo A' B' k w b ih =>
@@ -1746,7 +1746,7 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
         exact GenK.hylo_sound ((H c (by omega)).1 η ρ hc hs |> code_of) (code_wf (gen_wf c η hs.2))
           (fun Y wY => code_of ((ih (by omega)).1 _ _ hl.2 (hs.bind k (hconst Y) wY)))
           (fun Y wY => code_wf (gen_wf b _ (hs.bind k (hconst Y) wY).2))
-          (fun _ _ h => Tm.den_pol _ _ true _ _ hl.1 (Val.Grow.of_le h)) (fun X Y a h => Tm.den_local k ρ X Y b c hk a h)
+          (fun _ _ h => Tm.den_mono hl.1 h) (fun X Y a h => Tm.den_local k ρ X Y b c hk a h)
     -- the type functor `T(f)` (`Tm.treeMapOf?`): `GenK.treeMap`, its meaning the fold `T(Q)` (`Tm.treeMapGen_reps`)
     refine Tm.treeMapGen_reps hl.2 (fun s hsb hg => ⟨code_of ((H s (by omega)).1 η ρ hg hs), code_wf (gen_wf s η hs.2)⟩) ?_
     -- a catamorphism on a 64-bit platform: `GenK.cata`, its meaning the slice fold (`cata_den_slice`), `node` its fallback
