@@ -280,9 +280,11 @@ def unInfix (k : String) : Option String :=
     of the program `home`. -/
 def constOf (home : Lean.Name) (k : String) : Lean.Name := home.str ((unInfix k).getD k)
 
-/-- The entry of the program `home`'s declaration `d`, when it is a definition or an object. -/
+/-- The entry of the program `home`'s declaration `d`, when it is a definition, an input (or dictionary: a run-time
+    name, a definition of no parameters to the resolver, so an importer's `where` names it as any name), an object or a theorem. -/
 def extOf (home : Lean.Name) : Decl → Option (String × Ext)
   | .defn _ k ps .. => some (k, { const := constOf home k, arity := ps.length, isInfix := (unInfix k).isSome })
+  | .input _ k .. | .dict _ k .. => some (k, { const := home.str k })
   | .obj _ k d => some (k, { const := home.str k, obj := true, arity := match d with | .pf xs _ => xs.length | _ => 0 })
   | .«theorem» _ k .. => some (k, { const := home.str k, thm := true })
   | _ => none

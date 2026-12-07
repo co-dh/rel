@@ -114,9 +114,7 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
     let q ← posOf u; let x ← expr u[0]; let r ← posOf t[3]
     let tac := if t[5].getNumArgs == 0 then none else some t[5][1]
     -- a qualified reason, `laws.estMap`, is read as a term reads `m.x`; a bare one is one word
-    let m ← match t[3][0] with
-      | .ident _ _ c _ => if c.isAtomic then wordOf t[3] else onText t[3] (tokText t[3][0]) Parse.name
-      | _ => wordOf t[3]
+    let m ← nameOf t[3]
     -- a link with no operator is `=`
     let isEq := atomIn t[0] != "⊑"
     if eq && !isEq then failAt t s!"`{n}` states `=`: a step `⊑` proves only `⊑`"
@@ -204,7 +202,7 @@ def stmt (s : Syntax) : C Decl := do
   -- a `check`'s or `print`'s `where`: each item read in the statement's scope, each name once (`walk` checks it is
   -- an input)
   let binds (o : Syntax) : C (List (String × Expr)) := (opt o).foldlM (init := []) fun σ i => do
-    let n ← wordOf i[0]
+    let n ← nameOf i[0]
     if σ.any (·.1 == n) then failAt i s!"`{n}` is already an item of this `where`"
     pure (σ ++ [(n, ← expr i[2])])
   let path (t : Syntax) : C String := match t.isStrLit? with

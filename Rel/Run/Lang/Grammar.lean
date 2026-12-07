@@ -381,6 +381,12 @@ where sci (t : Syntax) : C String := match t.isScientificLit?, t[0].isAtom with
   | some _, true => pure t[0].getAtomVal
   | _, _ => failAt t "expected a number"
 
+/-- A word, or a qualified name `m.x` read as a term reads it (`Parse.name`: the resolver's refusal is the error):
+    a `by` reason and a `where` item's name. -/
+def nameOf (s : Syntax) : C String := match s[0] with
+  | .ident _ _ c _ => if c.isAtomic then wordOf s else onText s (tokText s[0]) Parse.name
+  | _ => wordOf s
+
 /-- The names a run of letters is, each where it starts: `Parse.name` to the end of the token. -/
 partial def namesOf (s : Syntax) (t : String := tokText s) : C (List (Lang.Pos × String)) :=
   onText s t go

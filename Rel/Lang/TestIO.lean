@@ -108,7 +108,7 @@ rel_program unboundViaT where
     w : N ⟶ N ≜ t t
     print w
 
-/-- error: line 117, col 5: check: `c` in its `where` is no input; a `where` here gives the table of an input (`input c : A ⟶ B from …`) -/
+/-- error: line 117, col 5: check: `c` in its `where` is no input; a `where` here gives the table of an input (`input c : A ⟶ B from …`); the inputs in scope: `t` -/
 #guard_msgs in
 rel_program notInputT where
     obj N
@@ -138,6 +138,45 @@ rel_program importT where
 
 #guard importT.inputs == [("Rel.Lang.TestIO.trades.t", true, "trades.csv")]
 #guard importT.outputs == []
+
+-- a `where` of an importer names an imported input as any other name does: through the `open`
+open trades in
+rel_program importWhereT where
+    test bigPx = {(0,10)} where t ≜ {(0,((A,10),500))}
+    print bigPx where t ≜ {(0,((C,7),200))}
+
+#guard importWhereT.prints == ["Rel.Lang.TestIO.trades.bigPx(Rel.Lang.TestIO.trades.big({(0, ((C, 7), 200))})) = {(0, 7)}"]
+
+rel_program wbase where
+    obj N
+    input x : N ⟶ N from "x"
+    y : N ⟶ N ≜ x x
+    test y = {(1,1)} where x ≜ {(1,1)}
+
+open wbase in
+rel_program wbig where
+    test y = {(1,3)} where x ≜ {(1,2),(2,3)}
+
+/-- error: line 164, col 5: check: `zz` in its `where` is no input; a `where` here gives the table of an input (`input zz : A ⟶ B from …`); the inputs in scope: `Rel.Lang.TestIO.wbase.x` -/
+#guard_msgs in
+open wbase in
+rel_program wunknownT where
+    test y = {(1,3)} where zz ≜ {(1,2),(2,3)}
+
+rel_program wbase2 where
+    obj M
+    input x : M ⟶ M from "x2"
+
+/-- error: line 174, col 5: ambiguous name `x`: it is [Rel.Lang.TestIO.wbase.x, Rel.Lang.TestIO.wbase2.x] -/
+#guard_msgs in
+open wbase wbase2 in
+rel_program wambigT where
+    test y = {(1,3)} where x ≜ {(1,2),(2,3)}
+
+-- a qualified name picks one of two imports that both bring an `x`
+open wbase wbase2 in
+rel_program wqualT where
+    test y = {(1,3)} where wbase.x ≜ {(1,2),(2,3)}
 
 -- any key object but the positions is a key column, `F ⟶ N` a keyed table of `f64` keys (ruling H); it was refused
 -- (on disk `key/` and `val/`, as any keyed table)
@@ -297,7 +336,7 @@ info: ("name,px\nabc,10\n\"x,\"\"y\"\"\",\n,7\n",
   return (out, back.toList)
 
 -- refused at elaboration: a nullable column whose `1` is no one-element object, and a text of no `char`
-/-- error: line 304, col 5: input `t` from csv "t.csv": column 'val' is N+N; a CSV field holds an atom, a nullable atom `1+V` (`1` an object of one element) or a text `[C]`; declare it a table directory (drop `csv`) -/
+/-- error: line 343, col 5: input `t` from csv "t.csv": column 'val' is N+N; a CSV field holds an atom, a nullable atom `1+V` (`1` an object of one element) or a text `[C]`; declare it a table directory (drop `csv`) -/
 #guard_msgs in
 rel_program csvSumT where
     obj N
@@ -354,7 +393,7 @@ info: ("N,Q.sym,Q.bid\n5,A,10\n6,,\n7,B,0\n",
 
 -- refused, the objects printed as written (`1`, not its constant): a nullable column of a nullable atom
 open Rel.Programs.prelude in
-/-- error: line 362, col 5: input `t` from csv "t.csv": column 'a' is 1+(1+N); a CSV field holds an atom, a nullable atom `1+V` (`1` an object of one element) or a text `[C]`; declare it a table directory (drop `csv`) -/
+/-- error: line 401, col 5: input `t` from csv "t.csv": column 'a' is 1+(1+N); a CSV field holds an atom, a nullable atom `1+V` (`1` an object of one element) or a text `[C]`; declare it a table directory (drop `csv`) -/
 #guard_msgs in
 rel_program csvNestT where
     obj N
@@ -609,7 +648,7 @@ info: "val\na\nb\nc\n"
 
 -- a dictionary before a CSV input with a symbol column would lack that input's texts: refused where it is elaborated
 /--
-error: line 621, col 5: input `b` has a symbol column and comes after `dictionary D`, which is bound to the texts of the inputs before it; move `dictionary D` after `input b`
+error: line 660, col 5: input `b` has a symbol column and comes after `dictionary D`, which is bound to the texts of the inputs before it; move `dictionary D` after `input b`
 -/
 #guard_msgs in
 rel_program dictFirstT where

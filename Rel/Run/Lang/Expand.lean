@@ -893,8 +893,9 @@ def bindIns (rt : List (String × Param × Option (List String))) (p : Pos) (wha
     (bs : List (String × Expr)) : Except Err (List (String × Expr)) := do
   for (x, _) in bs do
     unless rt.any fun (y, _, ys) => y == x && ys.isNone do
+      let ins := rt.filter (·.2.2.isNone) |>.map fun (y, _) => s!"`{y}`"
       throw ⟨p, s!"{what}: `{x}` in its `where` is no input; a `where` here gives the table of an input " ++
-        s!"(`input {x} : A ⟶ B from …`)"⟩
+        s!"(`input {x} : A ⟶ B from …`); the inputs in scope: {if ins.isEmpty then "none" else ", ".intercalate ins}"⟩
   -- each run-time name's inputs, and its term where every one of them is given
   let reach := rt.foldl (init := ([] : List (String × List String))) fun r (y, _, ys) =>
     r ++ [(y, match ys with | none => [y] | some ys => (ys.flatMap fun z => (r.lookup z).getD []).eraseDups)]
@@ -922,6 +923,13 @@ def rtName (env : Env) (rt : Rt) (y : String) : String :=
   if (env.defs.lookup y).isSome || rt.any (·.1 == y) then y else match env.res y with
     | .ext e => if rt.any (·.1 == e.const.toString) then e.const.toString else y
     | _ => y
+
+/-- The `where` items `bs` of a statement at `p`, each name spelled as `rtName` spells it; a name the resolver refuses
+    (ambiguous between imports) is that refusal, as in an expression, not a name that is no input. -/
+def rtBinds (env : Env) (rt : Rt) (p : Pos) (bs : List (String × Expr)) : Except Err (List (String × Expr)) :=
+  bs.mapM fun (x, l) => match env.res x with
+    | .bad true m => if (env.defs.lookup x).isSome || rt.any (·.1 == x) then pure (x, l) else throw ⟨p, m⟩
+    | _ => pure (rtName env rt x, l)
 
 /-- `e` with each imported run-time name it mentions spelled as `rtName` spells it. -/
 def rtNamesE (env : Env) (rt : Rt) (e : Expr) : Expr :=
@@ -1149,14 +1157,14 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         | _, _ => pure ()
         env :={ env with defs := (n, wrap n d) :: env.defs }
     | .print p e bs =>
-      let (e, bs) := (rtNamesE env rt e, bs.map fun (x, l) => (rtName env rt x, l))
-      let e := e.subst (← liftExcept (bindIns rt p "print" [e] bs))
+      let e := rtNamesE env rt e
+      let e := e.subst (← liftExcept (bindIns rt p "print" [e] (← liftExcept (rtBinds env rt p bs))))
       let (r, st) ← (do let r ← elabE env none e; settleOpen env p [r.plain.1]; settleUses; pure r).run { specs, objs := env.objs }
       specs := st.specs
       pr := pr ++ [(e.show, ← top env (← Lean.getMCtx) p e r)]
     | .check p e f eq bs _ | .test p e f eq bs =>
-      let (e, f, bs) := (rtNamesE env rt e, rtNamesE env rt f, bs.map fun (x, l) => (rtName env rt x, l))
-      let σ ← liftExcept (bindIns rt p "check" [e, f] bs)
+      let (e, f) := (rtNamesE env rt e, rtNamesE env rt f)
+      let σ ← liftExcept (bindIns rt p "check" [e, f] (← liftExcept (rtBinds env rt p bs)))
       let (c, sp) ← checkOf env p (e.subst σ) (f.subst σ) eq specs; specs := sp; cs := cs ++ [c]
     | .«theorem» p n ps e f eq on hyps steps proof =>
       let ns := e.names ++ f.names ++ (on.map (·.names)).getD [] ++
