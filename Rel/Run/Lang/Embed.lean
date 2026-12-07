@@ -521,8 +521,9 @@ partial def unifyConv (p b : Lean.Expr) : MetaM Bool := do
   if ← Meta.isDefEq p b then return true
   let p ← instantiateMVars p
   let (pf, pargs) := (p.getAppFn, p.getAppArgs)
-  if pf.isConstOf `Rel.Core.Rel.recip && pargs.back?.any (·.getAppFn.isMVar) then
-    return ← Meta.isDefEq pargs.back! (← Meta.mkAppM `Rel.Core.Rel.recip #[b])
+  -- `R°` is `@flip α β Prop R`: `?x := @flip β α Prop b`, the implicits swapped, so no unifier of `b`'s type is needed
+  if let (.const ``flip [u, v, w], #[α, β, φ, x]) := (pf, pargs) then
+    if x.getAppFn.isMVar then return ← Meta.isDefEq x (mkApp4 (mkConst ``flip [v, u, w]) β α φ b)
   let (bf, bargs) := (b.getAppFn, b.getAppArgs)
   unless pf.isConst && pf == bf && pargs.size == bargs.size do return false
   for (x, y) in pargs.zip bargs do

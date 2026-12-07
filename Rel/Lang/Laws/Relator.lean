@@ -58,7 +58,7 @@ theorem PF.map_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val)
 
 /-! ### list -/
 
-theorem _root_.List.Forall₂.comp {α β γ : Type} {R : α → β → Prop} {S : β → γ → Prop} {xs : List α} {ys : List β} :
+theorem forall₂_comp {α β γ : Type} {R : α → β → Prop} {S : β → γ → Prop} {xs : List α} {ys : List β} :
     List.Forall₂ R xs ys → ∀ {zs : List γ}, List.Forall₂ S ys zs → List.Forall₂ (fun a c => ∃ b, R a b ∧ S b c) xs zs := by
   intro h1
   induction h1 with
@@ -81,7 +81,7 @@ def listRelator : Core.Relator where
       | cons x xs ih => exact .cons rfl ih
   map_comp R S := Core.Rel.ext fun xs zs => by
     refine ⟨fun ⟨ys, h1, h2⟩ => ?_, fun h => ?_⟩
-    · exact List.Forall₂.comp h1 h2
+    · exact forall₂_comp h1 h2
     · induction h with
       | nil => exact ⟨[], .nil, .nil⟩
       | cons hr _ ih =>
