@@ -174,7 +174,7 @@ theorem greedyDisjoint_core {A B C D : Obj}
     (hR1 : ∀ a w, R1 a w ↔ a = w ∧ ∃ m, V1 m a) (hR2 : ∀ a w, R2 a w ↔ a = w ∧ ∃ m, V2 m a)
     (hd : ∀ a x y, V1 x a → V2 y a → False) :
     ((lamDen JV ∘r E) ∘r JU) =
-      ((((R1 ∘r lamDen V1°) ∘r E1) ∘r U1) ∪ (((R2 ∘r lamDen V2°) ∘r E2) ∘r U2)) := by
+      ((((R1 ∘r lamDen V1°) ∘r E1) ∘r U1) ⊔ (((R2 ∘r lamDen V2°) ∘r E2) ∘r U2)) := by
   refine Core.Rel.ext fun a z => ?_
   constructor
   · rintro ⟨t, ⟨S, hS, hEt⟩, hU⟩

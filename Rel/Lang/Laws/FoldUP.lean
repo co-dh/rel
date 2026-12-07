@@ -30,11 +30,11 @@ abbrev foldrC (E : Obj) : _root_.Rel (List E.El) ((foldrF E).El (List E.El)) :=
 /-- `[⊤ ran(e), S]`: the empty array's value is the range of `e`, a step is `S`. -/
 abbrev foldH {E V : Obj} (Te : _root_.Rel V.El V.El) (TS : _root_.Rel (V.El × E.El) V.El) :
     _root_.Rel ((foldF E).El V.El) V.El :=
-  Core.Rel.junc (Top.top ∘r (𝟙 _ ∩ Te° ∘r Top.top)) TS
+  Core.Rel.junc (Top.top ∘r (𝟙 _ ⊓ Te° ∘r Top.top)) TS
 
 abbrev foldrH {E V : Obj} (Te : _root_.Rel V.El V.El) (TS : _root_.Rel (E.El × V.El) V.El) :
     _root_.Rel ((foldrF E).El V.El) V.El :=
-  Core.Rel.junc (Top.top ∘r (𝟙 _ ∩ Te° ∘r Top.top)) TS
+  Core.Rel.junc (Top.top ∘r (𝟙 _ ⊓ Te° ∘r Top.top)) TS
 
 theorem foldStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
     foldStep Te TS = hyloStep (foldF E).relator.toMonoRelator (foldC E) (foldH Te TS) := by
@@ -161,7 +161,7 @@ theorem Tm.closedNil_den (E : Obj) (ρ : Val) :
 
 theorem foldSeed_den {E V : Obj} (ρ : Val) (e : Tm .one V) :
     (Tm.comp (Tm.closedNil E).conv e).den ρ =
-      corefl (Eq ([] : List E.El)) ∘r Top.top ∘r (𝟙 _ ∩ ((Tm.ran e).den ρ)° ∘r Top.top) := by
+      corefl (Eq ([] : List E.El)) ∘r Top.top ∘r (𝟙 _ ⊓ ((Tm.ran e).den ρ)° ∘r Top.top) := by
   change ((Tm.closedNil E).den ρ)° ∘r e.den ρ = _
   rw [Tm.closedNil_den, Tm.ran_den]
   funext xs w

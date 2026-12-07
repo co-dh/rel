@@ -50,7 +50,7 @@ theorem foldrDen_entire (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TO : _root_.Rel
 theorem scan_step_iff (TO : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
     (W : _root_.Rel (Obj.El (.prod E (.prod V (.arr V)))) (Obj.El V)) (hW : ∀ x u s c, W (x, (u, s)) c ↔ TO (x, u) c)
     (x : E.El) (u : V.El) (s : List V.El) (g : V.El) (L : List V.El) :
-    rpair W (lamDen (W ∪ (graph Prod.snd ∘r graph Prod.snd) ∘r memDen)) (x, (u, s)) (g, L) ↔
+    rpair W (lamDen (W ⊔ (graph Prod.snd ∘r graph Prod.snd) ∘r memDen)) (x, (u, s)) (g, L) ↔
       TO (x, u) g ∧ L.Pairwise V.lt ∧ ∀ c, c ∈ L ↔ TO (x, u) c ∨ c ∈ s := by
   simp [Core.Rel.rpair, lamDen_iff, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.graph, memDen, hW]
 
@@ -63,7 +63,7 @@ theorem scan_fold_iff (Te : _root_.Rel (Obj.El V) (Obj.El V)) (Zs : _root_.Rel (
     (hTO : ∀ p w w', TO p w → TO p w' → w = w') (hW : ∀ x u s c, W (x, (u, s)) c ↔ TO (x, u) c) :
     ∀ (xs : List E.El) (p : V.El × List V.El),
       foldrDen Zs
-          (rpair W (lamDen (W ∪ (graph Prod.snd ∘r graph Prod.snd) ∘r memDen))) xs p ↔
+          (rpair W (lamDen (W ⊔ (graph Prod.snd ∘r graph Prod.snd) ∘r memDen))) xs p ↔
         foldrDen Te TO xs p.1 ∧ lamDen (A := .arr E) (B := V) (splitDen false E.El ∘r foldrDen Te TO) xs p.2
   | [], (g, L) => by
     -- the one suffix of `[]` is `[]`, so the values on suffixes are the range of `e`
@@ -147,7 +147,7 @@ theorem toScan_den (Te : _root_.Rel (Obj.El V) (Obj.El V)) (Zs : _root_.Rel (Obj
     (hTO : ∀ p w w', TO p w → TO p w' → w = w') (hGd : ∀ a b, Gd a b → a = b)
     (hG : ∀ xs, Gd xs xs → ∃ g, foldrDen Te TO xs g) (hW : ∀ x u s c, W (x, (u, s)) c ↔ TO (x, u) c) :
     Gd ∘r (lamDen (A := .arr E) (B := V) (splitDen false E.El ∘r foldrDen Te TO) ∘r estDen TQ) =
-      Gd ∘r ((foldrDen Zs (rpair W (lamDen (W ∪ (graph Prod.snd ∘r graph Prod.snd) ∘r memDen))) ∘r graph Prod.snd) ∘r
+      Gd ∘r ((foldrDen Zs (rpair W (lamDen (W ⊔ (graph Prod.snd ∘r graph Prod.snd) ∘r memDen))) ∘r graph Prod.snd) ∘r
         estDen TQ) := by
   funext xs c
   refine propext ⟨fun ⟨ys, hy, L, hL, he⟩ => ?_, fun ⟨ys, hy, l, ⟨p, hF, hl⟩, he⟩ => ?_⟩

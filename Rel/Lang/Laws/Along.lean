@@ -27,7 +27,7 @@ theorem Tm.allDef_fail_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (b b
 /-- `all(f, P) = (𝟙 ∩ f° f) ∩ ∀_f(P)` for a coreflexive `P`: the `b` with some preimage, all of whose preimages lie
     in `P` (`𝟙 ∩ f° f` is `ran f`). -/
 theorem Tm.allDef_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (hP : ∀ x y, P.den ρ x y → x = y) :
-    (Tm.allDef f P).den ρ = (Core.Rel.id _ ∩ (f.den ρ)° ∘r f.den ρ) ∩ every (f.den ρ) (P.den ρ) := by
+    (Tm.allDef f P).den ρ = (Core.Rel.id _ ⊓ (f.den ρ)° ∘r f.den ρ) ⊓ every (f.den ρ) (P.den ρ) := by
   funext b b'; apply propext
   have h : (Tm.allDef f P).den ρ b b' ↔ (Tm.ran f).den ρ b b' ∧ ¬(Tm.ran (.comp (.diff (.dom f) P) f)).den ρ b b' :=
     Iff.rfl
@@ -97,7 +97,7 @@ theorem Tm.anyDef_inter_pullDef (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A)
     (Tm.anyDef f (Tm.meet P (Tm.pullDef f Q))).den ρ = (Tm.meet (Tm.anyDef f P) Q).den ρ := by
   have hpq : ∀ x y, (Tm.meet P (Tm.pullDef f Q)).den ρ x y → x = y := fun x y h => hP x y h.1
   rw [Tm.anyDef_den ρ f _ hpq]
-  show Core.Rel.any _ (P.den ρ ∩ (Tm.pullDef f Q).den ρ) = (Tm.anyDef f P).den ρ ∩ Q.den ρ
+  show Core.Rel.any _ (P.den ρ ⊓ (Tm.pullDef f Q).den ρ) = (Tm.anyDef f P).den ρ ⊓ Q.den ρ
   rw [Tm.pullDef_den ρ f Q hQ, Tm.anyDef_den ρ f P hP]
   exact Core.Rel.any_inter_pull (fun b c ⟨a, h1, h2⟩ => hf a b c h1 h2) (le_id_of_corefl hP)
 
@@ -109,10 +109,10 @@ theorem Tm.anyDef_pullDef (ρ : Val) {A B : Obj} (c : Tm A B) (Q : Tm B B)
     rw [Tm.pullDef_den ρ c Q hQ] at h; exact h.1
   have hs : (c.den ρ)° ∘r c.den ρ ≤ 𝟙 B.El := fun b b' ⟨a, h1, h2⟩ => hc a b b' h1 h2
   have h := Core.Rel.any_inter_pull (P := 𝟙 A.El) (Q := Q.den ρ) hs (_root_.le_refl _)
-  have e : 𝟙 A.El ∩ Core.Rel.pull (c.den ρ) (Q.den ρ) = Core.Rel.pull (c.den ρ) (Q.den ρ) :=
+  have e : 𝟙 A.El ⊓ Core.Rel.pull (c.den ρ) (Q.den ρ) = Core.Rel.pull (c.den ρ) (Q.den ρ) :=
     Core.Rel.ext fun _ _ => ⟨fun h => h.2, fun h => ⟨h.1, h⟩⟩
   rw [Tm.anyDef_den ρ c _ hpull, Tm.pullDef_den ρ c Q hQ, ← e, h]
-  show _ = (Tm.ran c).den ρ ∩ Q.den ρ
+  show _ = (Tm.ran c).den ρ ⊓ Q.den ρ
   rw [Tm.ran_den ρ c]
   simp only [Core.Rel.any, Relation.eq_comp, Relation.comp_eq, flip_flip]
 

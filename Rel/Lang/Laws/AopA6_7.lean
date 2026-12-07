@@ -18,7 +18,7 @@ section Core
 variable {α β : Type}
 
 /-- `R*` of a relation `T`: the prelude's `star`. -/
-abbrev cstar (T : _root_.Rel α α) : _root_.Rel α α := mu fun X => 𝟙 α ∪ T ∘r X
+abbrev cstar (T : _root_.Rel α α) : _root_.Rel α α := mu fun X => 𝟙 α ⊔ T ∘r X
 
 theorem id_le_cstar (T : _root_.Rel α α) : 𝟙 α ≤ cstar T :=
   fun a b (e : a = b) Y hY => hY a b (Or.inl e)
@@ -42,7 +42,7 @@ theorem cstar_comp_le (T : _root_.Rel α α) : cstar T ∘r T ≤ cstar T :=
     (cstar_trans T) a b ⟨c, hs, (le_cstar T) c b hT⟩
 
 theorem preorder_prefixed {T X : _root_.Rel α α} (hr : 𝟙 α ≤ X) (ht : X ∘r X ≤ X) (hT : T ≤ X) :
-    𝟙 α ∪ T ∘r X ≤ X :=
+    𝟙 α ⊔ T ∘r X ≤ X :=
   fun a b h => by
     rcases h with e | ⟨c, h1, h2⟩
     · exact hr a b e
@@ -68,7 +68,7 @@ theorem cstar_simulation_step {A : _root_.Rel β β} {B : _root_.Rel α β} {C :
     ⟨e, (cstar_comp_le C) a e ⟨c, hs, hC⟩, hBe⟩
 
 theorem comp_star_body_le {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ∘r A ≤ C ∘r B)
-    (Z : _root_.Rel β β) : B ∘r (𝟙 β ∪ A ∘r Z) ≤ B ∪ C ∘r (B ∘r Z) :=
+    (Z : _root_.Rel β β) : B ∘r (𝟙 β ⊔ A ∘r Z) ≤ B ⊔ C ∘r (B ∘r Z) :=
   fun a b ⟨c, hB, h'⟩ => by
     rcases h' with rfl | ⟨d, hA, hZ⟩
     · exact Or.inl hB
@@ -77,14 +77,14 @@ theorem comp_star_body_le {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _ro
 
 /-- `μX : S ∪ X T = S T*`: the linear recursion with the closure on the right. -/
 theorem mu_comp_cstar (T : _root_.Rel α α) (S : _root_.Rel β α) :
-    mu (fun X => S ∪ X ∘r T) = S ∘r cstar T :=
+    mu (fun X => S ⊔ X ∘r T) = S ∘r cstar T :=
   _root_.le_antisymm
     (mu_le (fun a b h => by
       rcases h with h | ⟨d, ⟨c, hS, hs⟩, hT⟩
       · exact ⟨b, h, (id_le_cstar T) b b rfl⟩
       · exact ⟨c, hS, (cstar_comp_le T) c b ⟨d, hs, hT⟩⟩))
     (fun a b ⟨c, hS, hs⟩ => by
-      refine hs (fun c b => mu (fun X => S ∪ X ∘r T) a c → mu (fun X => S ∪ X ∘r T) a b)
+      refine hs (fun c b => mu (fun X => S ⊔ X ∘r T) a c → mu (fun X => S ⊔ X ∘r T) a b)
         (fun c b h hM => ?_) (fun Y hY => hY a c (Or.inl hS))
       rcases h with rfl | ⟨d, hT, hd⟩
       · exact hM
@@ -92,22 +92,22 @@ theorem mu_comp_cstar (T : _root_.Rel α α) (S : _root_.Rel β α) :
 
 /-- `θ(𝟘,S) = 𝟘 ∪ (μX : S ∪ (X T − 𝟘)) = S T*`: `− 𝟘` and `𝟘 ∪` change nothing, then `mu_comp_cstar`. -/
 theorem theta_zero_left (T : _root_.Rel α α) (S : _root_.Rel β α) :
-    𝟘 ∪ mu (fun X => S ∪ sdiff (X ∘r T) 𝟘) = S ∘r cstar T := by
-  have : (fun X : _root_.Rel β α => S ∪ sdiff (X ∘r T) 𝟘) = fun X => S ∪ X ∘r T :=
+    ⊥ ⊔ mu (fun X => S ⊔ sdiff (X ∘r T) ⊥) = S ∘r cstar T := by
+  have : (fun X : _root_.Rel β α => S ⊔ sdiff (X ∘r T) ⊥) = fun X => S ⊔ X ∘r T :=
     funext fun X => Core.Rel.ext fun a b => ⟨Or.imp id (·.1), Or.imp id (fun h => ⟨h, id⟩)⟩
   rw [this, ← mu_comp_cstar]
   exact Core.Rel.ext fun a b => ⟨fun h => h.elim False.elim id, Or.inr⟩
 
 /-- `θ(P,𝟘) = P ∪ (μX : 𝟘 ∪ (X T − P)) = P`: `𝟘` is a prefixed point, as `𝟘 T − P = 𝟘`. -/
 theorem theta_zero_right (T : _root_.Rel α α) (P : _root_.Rel β α) :
-    P ∪ mu (fun X => 𝟘 ∪ sdiff (X ∘r T) P) = P := by
-  have : mu (fun X : _root_.Rel β α => 𝟘 ∪ sdiff (X ∘r T) P) = 𝟘 :=
+    P ⊔ mu (fun X => ⊥ ⊔ sdiff (X ∘r T) P) = P := by
+  have : mu (fun X : _root_.Rel β α => ⊥ ⊔ sdiff (X ∘r T) P) = ⊥ :=
     _root_.le_antisymm (mu_le (fun a b h => h.elim id fun ⟨⟨c, f, _⟩, _⟩ => f)) (fun _ _ h => h.elim)
   rw [this]
   exact Core.Rel.ext fun a b => ⟨fun h => h.elim id False.elim, Or.inl⟩
 
 /-- `R* = 𝟙 ∪ R R*`: the fixed point of the body, which is monotonic. -/
-theorem cstar_unfold (T : _root_.Rel α α) : cstar T = 𝟙 α ∪ T ∘r cstar T :=
+theorem cstar_unfold (T : _root_.Rel α α) : cstar T = 𝟙 α ⊔ T ∘r cstar T :=
   (mu_fix (fun X Y h => fun a b hx => by
     rcases hx with hx | ⟨c, hT, hX⟩
     · exact Or.inl hx
@@ -116,7 +116,7 @@ theorem cstar_unfold (T : _root_.Rel α α) : cstar T = 𝟙 α ∪ T ∘r cstar
 /-- `Λ(A ∪ B) = ⟨Λ(A),Λ(B)⟩ cup` where both sets exist: `cup` is the set of the joined lists. -/
 theorem lamDen_union {X Y : Obj} (A B : _root_.Rel (Obj.El X) (Obj.El Y)) (hA : ∀ a, ∃ s, lamDen A a s)
     (hB : ∀ a, ∃ s, lamDen B a s) (a : Obj.El X) (s : Obj.El (.arr Y)) :
-    lamDen (A ∪ B) a s ↔ ∃ s1 s2, lamDen A a s1 ∧ lamDen B a s2 ∧ lamDen (memDen (A := Y)) (s1 ++ s2) s := by
+    lamDen (A ⊔ B) a s ↔ ∃ s1 s2, lamDen A a s1 ∧ lamDen B a s2 ∧ lamDen (memDen (A := Y)) (s1 ++ s2) s := by
   constructor
   · intro h
     obtain ⟨hs, hm⟩ := (lamDen_iff _ _ _).1 h

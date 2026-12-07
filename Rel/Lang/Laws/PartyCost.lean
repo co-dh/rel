@@ -229,7 +229,7 @@ theorem costI_nonneg (hnn : ∀ x, uN x → 0 ≤ x.toInt) {p : List Int64} {z :
   obtain ⟨ys, -, hu, rfl⟩ := h; exact ysum_nonneg fun y hy => hnn y (hu y hy)
 
 /-- `choose = π₁ ∪ π₂` on a pair of parties. -/
-def CH : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)) := graph Prod.fst ∪ graph Prod.snd
+def CH : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)) := graph Prod.fst ⊔ graph Prod.snd
 
 /-- `⟨(𝟙 × F(π₂) concat) cons, π₂ F(C) concat⟩`: include, and exclude through the choice `C` of each child's pair. -/
 def SX (C : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long))) :

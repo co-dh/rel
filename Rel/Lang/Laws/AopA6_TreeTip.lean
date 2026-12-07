@@ -79,7 +79,7 @@ theorem PF.mapConv_den (ρ : Val) : ∀ {b : Bool} (F : PF Obj b) {σ τ : Nat �
     funext p q
     refine propext ⟨?_, ?_⟩ <;> rintro ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩ <;> exact ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩
   | _, .sum F G _, _, _, R => by
-    show (_ ∘r _) ∪ (_ ∘r _) = ((_ ∘r (_ ∘r _)) ∪ (_ ∘r (_ ∘r _)))°
+    show (_ ∘r _) ⊔ (_ ∘r _) = ((_ ∘r (_ ∘r _)) ⊔ (_ ∘r (_ ∘r _)))°
     erw [F.convIn_den ρ R _ _ (F.mapConv_den ρ R), G.convIn_den ρ R _ _ (G.mapConv_den ρ R)]
     funext x y
     exact propext ⟨fun h => h.elim (fun ⟨z, h, e⟩ => .inl ⟨z, e, h⟩) (fun ⟨z, h, e⟩ => .inr ⟨z, e, h⟩),

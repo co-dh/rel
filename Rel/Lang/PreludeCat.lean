@@ -86,7 +86,7 @@ theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El)
   let g : List B.El → (B.El ⊕ List B.El) → List B.El := fun a e => Sum.elim (fun x => x :: a) (fun y => y) e
   have hs : ∀ (q : List (B.El ⊕ List B.El)) (w : List B.El), foldDen (E := .sum B (.arr B)) (V := .arr B) nilDen
       (Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ∘r 𝟙 _)
-          (Core.Rel.graph Prod.snd ∘r Core.Rel.inr°) ∘r Core.Rel.graph Prod.snd ∪
+          (Core.Rel.graph Prod.snd ∘r Core.Rel.inr°) ∘r Core.Rel.graph Prod.snd ⊔
         Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ∘r 𝟙 _)
           (Core.Rel.graph Prod.snd ∘r Core.Rel.inl°) ∘r Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ∘r
             fun (p : B.El × List B.El) (ys : List B.El) => ys = p.fst :: p.snd) q w ↔ w = q.foldl g [] :=

@@ -30,9 +30,6 @@ abbrev id (α : Type u) : Rel α α := @Eq α
 
 scoped infixr:80 " ∘r " => Relation.Comp
 scoped postfix:max "°" => flip
-scoped infixl:70 (priority := high) " ∩ " => Min.min
-scoped infixl:65 (priority := high) " ∪ " => Max.max
-scoped notation "𝟘" => Bot.bot
 scoped notation:max "𝟙" α:max => Rel.id α
 
 /-! ### Structure maps -/

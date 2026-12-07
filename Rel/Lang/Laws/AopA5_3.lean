@@ -34,8 +34,8 @@ theorem inr_junc : Core.Rel.inr ∘r Core.Rel.junc R S = S :=
 /-- `(R ⊕ S) ∩ ([P,Q] [U,V]°) = (R ∩ P U°) ⊕ (S ∩ Q V°)`, `⊕` the sum of relations `[R inl, S inr]`. -/
 theorem sumMap_inter_junc_recip {α α' β β' δ : Type} (R : _root_.Rel α β) (S : _root_.Rel α' β') (P : _root_.Rel α δ)
     (Q : _root_.Rel α' δ) (U : _root_.Rel β δ) (V : _root_.Rel β' δ) :
-    Core.Rel.junc (R ∘r Core.Rel.inl) (S ∘r Core.Rel.inr) ∩ (Core.Rel.junc P Q ∘r (Core.Rel.junc U V)°) =
-      Core.Rel.junc ((R ∩ P ∘r U°) ∘r Core.Rel.inl) ((S ∩ Q ∘r V°) ∘r Core.Rel.inr) :=
+    Core.Rel.junc (R ∘r Core.Rel.inl) (S ∘r Core.Rel.inr) ⊓ (Core.Rel.junc P Q ∘r (Core.Rel.junc U V)°) =
+      Core.Rel.junc ((R ⊓ P ∘r U°) ∘r Core.Rel.inl) ((S ⊓ Q ∘r V°) ∘r Core.Rel.inr) :=
   Core.Rel.ext fun x y => by
     cases x <;> cases y <;>
       simp [junc_inl, junc_inr, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
@@ -65,7 +65,7 @@ abbrev Tm.juncConv {A B C : Obj} (U : Tm A C) (V : Tm B C) : Tm C (.sum A B) :=
 theorem Tm.juncConv_den {A B C : Obj} {U : Tm A C} {V : Tm B C} (ρ : Val) :
     (Tm.juncConv U V).den ρ = ((Tm.junc U V).den ρ)° :=
   Core.Rel.ext fun d x => by
-    change ((U.den ρ)° ∘r Core.Rel.inl ∪ (V.den ρ)° ∘r Core.Rel.inr) d x ↔ Core.Rel.junc (U.den ρ) (V.den ρ) x d
+    change ((U.den ρ)° ∘r Core.Rel.inl ⊔ (V.den ρ)° ∘r Core.Rel.inr) d x ↔ Core.Rel.junc (U.den ρ) (V.den ρ) x d
     cases x <;> simp [junc_inl, junc_inr, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph]
 
@@ -120,7 +120,7 @@ theorem Tm.sumMap_inter_junc_recip_den {A A' B B' C : Obj} {R : Tm A B} {S : Tm 
     {U : Tm B C} {V : Tm B' C} (ρ : Val) :
     (Tm.meet (Tm.junc (Tm.comp R Tm.inl) (Tm.comp S Tm.inr)) (Tm.comp (Tm.junc P Q) (Tm.juncConv U V))).den ρ =
       (Tm.junc (Tm.comp (Tm.meet R (Tm.comp P U.conv)) Tm.inl) (Tm.comp (Tm.meet S (Tm.comp Q V.conv)) Tm.inr)).den ρ := by
-  change _ ∩ ((Tm.junc P Q).den ρ ∘r (Tm.juncConv U V).den ρ) = _
+  change _ ⊓ ((Tm.junc P Q).den ρ ∘r (Tm.juncConv U V).den ρ) = _
   rw [Tm.juncConv_den]
   exact sumMap_inter_junc_recip _ _ _ _ _ _
 

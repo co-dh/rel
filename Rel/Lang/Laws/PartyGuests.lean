@@ -142,7 +142,7 @@ def QC (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : _r
 
 /-- `est(R(r)°) = ∋° ∩ (∋° ⧹ (R(r)° ∪ 𝟙)°)`: a member of the list no other member outweighs. -/
 def estR (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : _root_.Rel (List (List Int64)) (List Int64) :=
-  memDen (A := .arr .long) ⊓ Core.Rel.ldiv (memDen (A := .arr .long))° ((QC r uN ∪ 𝟙 _)°)
+  memDen (A := .arr .long) ⊓ Core.Rel.ldiv (memDen (A := .arr .long))° ((QC r uN ⊔ 𝟙 _)°)
 
 /-- `Λ(choose) est(R(r)°)`: the better part of a fold pair. -/
 def PK (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) :

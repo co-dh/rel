@@ -16,8 +16,8 @@ theorem fun_of_simple {α β : Type} {T : _root_.Rel α β} (h : T° ∘r T ≤ 
   fun ⦃a b b'⦄ h₁ h₂ => h b b' ⟨a, h₁, h₂⟩
 
 /-- `dom(R) = 𝟙` read as: an image at every point (`Tm.entire_of_dom` without the term). -/
-theorem entire_of_dom_eq {α β : Type} {R : _root_.Rel α β} (h : 𝟙 α ∩ R ∘r R° = 𝟙 α) : Relator.LeftTotal R := fun a =>
-  let ⟨b, hab, _⟩ := (h.symm ▸ (rfl : (𝟙 α) a a) : (𝟙 α ∩ R ∘r R°) a a).2
+theorem entire_of_dom_eq {α β : Type} {R : _root_.Rel α β} (h : 𝟙 α ⊓ R ∘r R° = 𝟙 α) : Relator.LeftTotal R := fun a =>
+  let ⟨b, hab, _⟩ := (h.symm ▸ (rfl : (𝟙 α) a a) : (𝟙 α ⊓ R ∘r R°) a a).2
   ⟨b, hab⟩
 
 theorem Tm.recip_inter_den {A B : Obj} {R S : Tm A B} (ρ : Val) :

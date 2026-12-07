@@ -61,7 +61,7 @@ theorem presInContext_core {A B C : Obj} {h : _root_.Rel (List A.El) A.El} {cost
     (hH : ∀ a b b', Hc a b → Hc a b' → b = b')
     (hch : h ∘r cost = mapDen (Core.Rel.rpair cost Hc) ∘r k)
     (hk : mapDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r S) (Core.Rel.graph Prod.snd) : _root_.Rel (Obj.El (.prod C B)) (Obj.El (.prod C B))) ∘r k ≤ k ∘r S) :
-    mapDen (((cost ∘r S) ∘r cost°) ∩ (Hc ∘r Hc°)) ∘r h ≤ h ∘r ((cost ∘r S) ∘r cost°) := by
+    mapDen (((cost ∘r S) ∘r cost°) ⊓ (Hc ∘r Hc°)) ∘r h ≤ h ∘r ((cost ∘r S) ∘r cost°) := by
   classical
   refine fun xs a ⟨ys, hR, hya⟩ => ?_
   obtain ⟨hl, hR⟩ := (mapDen_iff _ _ _).1 hR

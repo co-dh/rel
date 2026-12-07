@@ -25,7 +25,7 @@ theorem Tm.starDef_row (ρ : Val) {B : Obj} (k : Nat) (what : String) (cap : Nat
   have hP : ∀ X : _root_.Rel (Obj.El B) (Obj.El B), P.den (ρ.bind k X) = P.den ρ := fun X =>
     (P.den_congr _ _ fun i hi => Val.bind_ne (by rintro rfl; simp [hi] at hk)).1
   rw [Prim.den_star]
-  have hb : (Tm.starDef k what cap P).den ρ = Core.Rel.mu fun X => 𝟙 _ ∪ P.den ρ ∘r X := by
+  have hb : (Tm.starDef k what cap P).den ρ = Core.Rel.mu fun X => 𝟙 _ ⊔ P.den ρ ∘r X := by
     simp only [Tm.starDef, Tm.den, hP, Val.bind, if_true]
     rfl
   rw [hb]

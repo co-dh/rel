@@ -201,7 +201,7 @@ theorem ofVals_row_sound {f : {n : USize} → Vals A n → Except String (Tab A 
 
 /-! ### Structural ops: `id comp conv meet join zero top dom ran` -/
 
-theorem zero_sound : ∀ K, K.WF → (GenK.zero A B).Reps K 𝟘 :=
+theorem zero_sound : ∀ K, K.WF → (GenK.zero A B).Reps K ⊥ :=
   fun _ _ => (reps_iff _ _ _).2 fun _ h x y _ _ _ => Tab.zero_holds h x y
 
 theorem val_sound (R : Tab A B × Except String Unit) (hR : R.2 = .ok () → R.1.WF) : ∀ K, K.WF → (GenK.val A B R).Reps K (rep R.1) := fun K hW => by

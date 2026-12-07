@@ -15,7 +15,7 @@ open Rel.Core.Rel hiding id inl inr junc
 /-- The list relator preserves `∩` of ANY two relations (elementwise, equal lengths), which subsumes
     freyd's coreflexive case. -/
 theorem mapDen_inter {A B : Obj} (R S : _root_.Rel (Obj.El A) (Obj.El B)) :
-    mapDen (R ∩ S) = mapDen R ∩ mapDen S :=
+    mapDen (R ⊓ S) = mapDen R ⊓ mapDen S :=
   Core.Rel.ext fun xs ys => by
     constructor
     · intro h
@@ -37,7 +37,7 @@ theorem mapDen_simple {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : T�
   rwa [mapDen_id _, ← mapDen_comp, ← mapDen_recip] at this
 
 theorem mapDen_dom {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
-    mapDen (𝟙 _ ∩ T ∘r T°) = 𝟙 (Obj.El (.arr A)) ∩ mapDen T ∘r (mapDen T)° := by
+    mapDen (𝟙 _ ⊓ T ∘r T°) = 𝟙 (Obj.El (.arr A)) ⊓ mapDen T ∘r (mapDen T)° := by
   rw [mapDen_inter, mapDen_id, ← mapDen_comp, ← mapDen_recip]
 
 /-- `map_is_map`, entire half, at `F(R)`: `𝟙 ≤ f f°` gives `𝟙 ≤ F(f) F(f)°`. -/

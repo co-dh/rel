@@ -231,7 +231,7 @@ theorem Tm.transStep_iff (ρ : Val) (u : List (Obj.set B).El) (y : List B.El) (w
     (Tm.outr.comp .id)).comp (Tm.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))).comp (Tm.collect B))
   rw [hs] at hmap
   unfold Tm.transStep
-  change (den ρ (Tm.transE B) ∪ ((den ρ (Tm.id.diff (Tm.dom (Tm.transE B))) ∘r den ρ _) ∘r den ρ _)) (u, y) w ↔ _
+  change (den ρ (Tm.transE B) ⊔ ((den ρ (Tm.id.diff (Tm.dom (Tm.transE B))) ∘r den ρ _) ∘r den ρ _)) (u, y) w ↔ _
   rw [hmap]
   simp only [Tm.den, Prim.den_zip]
   refine or_congr (he w) ⟨fun ⟨b, ⟨p, ⟨hp, hnd⟩, hb⟩, hm⟩ => ?_, fun ⟨hu, hm⟩ => ⟨_, ⟨(u, y), ⟨rfl, hd.2 hu⟩, rfl⟩, hm⟩⟩
