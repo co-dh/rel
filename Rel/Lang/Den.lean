@@ -1233,13 +1233,6 @@ theorem Tm.prodUni_dom_comp_den {P P' Q Q' : Obj} {d d' r : Prim} (hd : d = domR
   change (Tm.prodUni (Tm.dom A) (Tm.dom B)).den ρ ∘r (A.prod B).den ρ = (A.prod B).den ρ
   rw [Tm.prodUni_den ρ _ _ (hc A) (hc B), Tm.prod_den, Core.Rel.rprodMap_comp, hd, hd]
 
-/-- **Symmetric division is a definition**: the term `R/S ∩ (S/R)°` that `Pre.symDiv` builds means `R÷S` within the
-    universes `UA`, `UB`. -/
-theorem Tm.symDiv_den (ρ : Val) {A B C : Obj} (R : Tm A C) (S : Tm B C) (UA : Tm A A) (UB : Tm B B) :
-    (Tm.meet (.rdiv R S UA UB) (.conv (.rdiv S R UB UA))).den ρ =
-      symDivDen (UA.den ρ) (UB.den ρ) (R.den ρ) (S.den ρ) := by
-  simp only [Tm.den]
-
 /-- `⟦t⟧`, and `t`'s meaning as a row's spine, read `ρ` only at the variables free in `t`. -/
 theorem Tm.den_congr : ∀ {A B : Obj} (t : Tm A B) (ρ ρ' : Val), (∀ i ∈ t.fv, ρ i = ρ' i) →
     t.den ρ = t.den ρ' ∧ ∀ ss, t.argDen ρ ss = t.argDen ρ' ss := by
@@ -1335,15 +1328,6 @@ theorem comp_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (O
 
 theorem conv_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') : X° ≤ X'° :=
   fun a b h => by rw [recip_apply] at h ⊢; exact hX _ _ h
-
-theorem inter_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y ≤ Y') : X ⊓ Y ≤ X' ⊓ Y' :=
-  fun a b h => by rw [inter_apply] at h ⊢; exact ⟨hX _ _ h.1, hY _ _ h.2⟩
-
-theorem union_le' {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y ≤ Y') : X ⊔ Y ≤ X' ⊔ Y' :=
-  fun a b h => by rw [union_apply] at h ⊢; exact h.imp (hX _ _) (hY _ _)
-
-theorem diff_le {X X' Y Y' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') (hY : Y' ≤ Y) : sdiff X Y ≤ sdiff X' Y' :=
-  fun _ _ h => ⟨hX _ _ h.1, fun h' => h.2 (hY _ _ h')⟩
 
 theorem ldiv_le {R : _root_.Rel (Obj.El A) (Obj.El B)} {S S' : _root_.Rel (Obj.El A) (Obj.El C)} {U U' : _root_.Rel (Obj.El B) (Obj.El B)} {V V' : _root_.Rel (Obj.El C) (Obj.El C)} (hS : S ≤ S') (hU : U ≤ U')
     (hV : V ≤ V') : ldivDen R S U V ≤ ldivDen R S' U' V' :=
@@ -1538,16 +1522,16 @@ theorem Tm.den_pol_spine (k : Nat) : ∀ {A B : Obj} (t : Tm A B),
     exact sle.map2 comp_le' (ihR.1 s ρ ρ' hp.1 g) (ihS.1 s ρ ρ' hp.2 g)
   | meet R S ihR ihS =>
     refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩; simp only [Tm.pol, Bool.and_eq_true] at hp
-    exact sle.map2 inter_le' (ihR.1 s ρ ρ' hp.1 g) (ihS.1 s ρ ρ' hp.2 g)
+    exact sle.map2 inf_le_inf (ihR.1 s ρ ρ' hp.1 g) (ihS.1 s ρ ρ' hp.2 g)
   | join R S ihR ihS =>
     refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩; simp only [Tm.pol, Bool.and_eq_true] at hp
-    exact sle.map2 union_le' (ihR.1 s ρ ρ' hp.1 g) (ihS.1 s ρ ρ' hp.2 g)
+    exact sle.map2 sup_le_sup (ihR.1 s ρ ρ' hp.1 g) (ihS.1 s ρ ρ' hp.2 g)
   | pair R S ihR ihS =>
     refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩; simp only [Tm.pol, Bool.and_eq_true] at hp
     exact sle.map2 pair_le (ihR.1 s ρ ρ' hp.1 g) (ihS.1 s ρ ρ' hp.2 g)
   | diff R S ihR ihS =>
     refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩; simp only [Tm.pol, Bool.and_eq_true] at hp
-    exact sle.anti2 diff_le (ihR.1 s ρ ρ' hp.1 g) (ihS.1 (!s) ρ ρ' hp.2 g)
+    exact sle.anti2 sdiff_le_sdiff (ihR.1 s ρ ρ' hp.1 g) (ihS.1 (!s) ρ ρ' hp.2 g)
   | ldiv R S U V _ ihS ihU ihV =>
     refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩; simp only [Tm.pol, Bool.and_eq_true, Bool.not_eq_true'] at hp
     simp only [Tm.den, g.congr hp.1.1.1]
@@ -1567,9 +1551,9 @@ theorem Tm.den_pol_spine (k : Nat) : ∀ {A B : Obj} (t : Tm A B),
         by_cases e' : i = j
         · subst e'; exact Val.bind_same
         · rw [Val.bind_ne e', Val.bind_ne e', g.2 i e']
-      simp only [hb]; exact sle.gfp fun X => sle.map2 (f := fun X Y => X ⊓ Y) inter_le' hS (sle.refl _)
+      simp only [hb]; exact sle.gfp fun X => sle.map2 (f := fun X Y => X ⊓ Y) inf_le_inf hS (sle.refl _)
     · simp only [Bool.or_eq_true, beq_iff_eq, e, false_or] at hp
-      exact sle.gfp fun X => sle.map2 (f := fun X Y => X ⊓ Y) inter_le' hS (ih.1 s _ _ hp.2 (g.bind e X))
+      exact sle.gfp fun X => sle.map2 (f := fun X Y => X ⊓ Y) inf_le_inf hS (ih.1 s _ _ hp.2 (g.bind e X))
   | mu j _ _ b ih | hylo j _ b ih =>
     refine ⟨fun s ρ ρ' hp g => ?_, fun _ _ _ _ _ h => by simp [Tm.spinePol] at h⟩
     simp only [Tm.den]
@@ -1718,11 +1702,6 @@ theorem _root_.List.Forall₂.local_iff {α β : Type} {R S : α → β → Prop
 /-- `Tm.memAt` at `[E] ⟶ E` is `∋`: it relates a list to its members. -/
 theorem Tm.den_memAt {ρ : Val} {E : Obj} : (Tm.memAt (.arr E) E).den ρ = fun (xs : (Obj.arr E).El) x => x ∈ xs := by
   simp only [Tm.memAt, dite_true]; rfl
-
-/-- **`E` is a definition**: the term `Λ(∋ R)` that `applied` and `appliedL` build for `E(R)` means `EDen`. -/
-theorem Tm.E_den (ρ : Val) {A B : Obj} (R : Tm A B) :
-    (Tm.lam (.comp (.mem (B := A)) R)).den ρ = EDen (R.den ρ) := by
-  simp only [Tm.den]
 
 /-- A row `F(T)` at `xs` reads `T` only at the members of `xs`. -/
 theorem Prim.den_map_congr {r : Prim} (hr : (r.sym == mapRow.sym) = true) {A B C D : Obj} {T T' : _root_.Rel (Obj.El C) (Obj.El D)}
