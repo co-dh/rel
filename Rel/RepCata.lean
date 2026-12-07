@@ -284,7 +284,7 @@ theorem Tab.rollF_unfold {B : Obj} {b : Bool} {F : Lang.PF Obj b} {n k : USize} 
   · have e := (colMap_raw hix).2.2.2 i.1 i.2
     rw [hPw i.1 i.2, hw i.1 i.2, sum_range_succ'] at e
     simp only [Op.eval, Except.ok.injEq] at e
-    rw [← e, ← toUInt64_sub (by omega), Nat.add_sub_cancel]
+    rw [← e, ← UInt64.ofNat_sub (by omega), Nat.add_sub_cancel]
   · have wB := ValsB.concat_wf hn1 hBt (Vals.lift_wf C L hL hC) (Vals.zeros_ok B 1 z hz)
     refine (ValsB.WFOn_congr Bt fun j => ?_).1 wB
     by_cases hj : j.1 < k.toNat <;> simp [hj]

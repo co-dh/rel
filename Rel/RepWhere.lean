@@ -75,7 +75,7 @@ theorem positions_spec {B : Obj} {n : USize} {P : Tab B B} {X : Vals (.arr B) n}
     intro i hi
     have es := (colMap_raw hw).2.2.2 i hi
     rw [(hse' i hi).2, (hse' i hi).1] at es; simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, hwN, toUInt64_sub (hb1 i).1]
+    rw [← es, hwN]; exact (UInt64.ofNat_sub (hb1 i).1).symm
   have hwm : ∀ i, wN i ≤ m.toNat := fun i => by have := hb1 i; rw [hwN]; omega
   have hsum : ∀ k, ((List.range k).map wN).sum ≤ k * m.toNat := fun k => by
     induction k with

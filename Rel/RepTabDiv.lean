@@ -276,7 +276,7 @@ theorem mem_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) B} (h : Ta
     intro i hi
     have es := (colMap_raw hwd).2.2.2 i hi
     rw [hew i hi, hsw i hi] at es; simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, hwN, toUInt64_sub (by rw [hEN]; omega)]
+    rw [← es, hwN]; exact (UInt64.ofNat_sub (by rw [hEN]; omega)).symm
   have hwm : ∀ i, wN i ≤ m.toNat := fun i => by rw [hwN, hEN]; omega
   have hsum : ∀ k, ((List.range k).map wN).sum ≤ k * m.toNat := fun k => by
     induction k with
@@ -396,11 +396,11 @@ theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.c
   have hw₁w : ∀ i < n.toNat, (raw .i64 n w₁)[i]?.getD 0 = (E₁ i - S₁ i).toUInt64 := fun i hi => by
     have es := (colMap_raw hw₁).2.2.2 i hi
     rw [(hse₁' i hi).2, (hse₁' i hi).1] at es; simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, toUInt64_sub (hb₁ i).1]
+    rw [← es]; exact (UInt64.ofNat_sub (hb₁ i).1).symm
   have hw₂w : ∀ i < n.toNat, (raw .i64 n w₂)[i]?.getD 0 = (E₂ i - S₂ i).toUInt64 := fun i hi => by
     have es := (colMap_raw hw₂).2.2.2 i hi
     rw [(hse₂' i hi).2, (hse₂' i hi).1] at es; simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, toUInt64_sub (hb₂ i).1]
+    rw [← es]; exact (UInt64.ofNat_sub (hb₂ i).1).symm
   obtain ⟨wN, hwN⟩ : ∃ F : Nat → Nat, ∀ i, F i = (E₁ i - S₁ i) + (E₂ i - S₂ i) := ⟨_, fun _ => rfl⟩
   have hww : ∀ i < n.toNat, (raw .i64 n w)[i]?.getD 0 = (wN i).toUInt64 := fun i hi => by
     have es := (colMap_raw hw (hF := Or.inr (nulFree₂ ((colMap_closed (by lockstep) hw₁).2.2) ((colMap_closed (by lockstep) hw₂).2.2)))).2.2.2 i hi
@@ -421,7 +421,7 @@ theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.c
     have := hgS i
     have es := (colMap_raw (colArr_ok hlo')).2.2.2 i.1 i.2
     rw [hP'w i.1 i.2, hww i.1 i.2, sum_range_succ'] at es; simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, ← toUInt64_sub (by omega), Nat.add_sub_cancel]
+    rw [← es, ← UInt64.ofNat_sub (by omega), Nat.add_sub_cancel]
   have hhi : ∀ i : Fin n.toNat,
       (raw .i64 n hi'.enc)[i.1]?.getD 0 = (((List.range i.1).map wN).sum + wN i.1).toUInt64 := fun i => by
     rw [scanArr_first_word hhi' i.1 i.2, Option.getD_some, hP'w i.1 i.2]
@@ -461,7 +461,7 @@ theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.c
       have es := (colMap_raw hdd).2.2.2 _ i.2
       simp only [Op.eval, Except.ok.injEq] at es1 es; rw [UInt64.add_comm] at es1
       have := hb₁ i.1
-      rw [← es, ← es1, hw₁w i.1 i.2, ← UInt64.ofNat_add, ← toUInt64_sub (by omega)]
+      rw [← es, ← es1, hw₁w i.1 i.2, ← UInt64.ofNat_add, ← UInt64.ofNat_sub (by omega)]
     have hbt : (raw .i64 T b)[((List.range i.1).map wN).sum + d]?.getD 0 =
         (S₂ i.1 + m₁.toNat - (E₁ i.1 - S₁ i.1) + d).toUInt64 := by
       have es := (colMap_raw hbb).2.2.2 _ ht
@@ -577,11 +577,11 @@ theorem Vals.zip_row {A B : Obj} {n : USize} {X : Vals (.arr A) n} {Y : Vals (.a
   have hw₁w : ∀ i < n.toNat, (raw .i64 n w₁)[i]?.getD 0 = (E₁ i - S₁ i).toUInt64 := fun i hi => by
     have es := (colMap_raw hw₁).2.2.2 i hi
     rw [(hse₁' i hi).2, (hse₁' i hi).1] at es; simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, toUInt64_sub (hb₁ i).1]
+    rw [← es]; exact (UInt64.ofNat_sub (hb₁ i).1).symm
   have hw₂w : ∀ i < n.toNat, (raw .i64 n w₂)[i]?.getD 0 = (E₂ i - S₂ i).toUInt64 := fun i hi => by
     have es := (colMap_raw hw₂).2.2.2 i hi
     rw [(hse₂' i hi).2, (hse₂' i hi).1] at es; simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, toUInt64_sub (hb₂ i).1]
+    rw [← es]; exact (UInt64.ofNat_sub (hb₂ i).1).symm
   obtain ⟨wN, hwN⟩ : ∃ F : Nat → Nat, ∀ i, F i = min (E₁ i - S₁ i) (E₂ i - S₂ i) := ⟨_, fun _ => rfl⟩
   have hww : ∀ i < n.toNat, (raw .i64 n w)[i]?.getD 0 = (wN i).toUInt64 := fun i hi => by
     have es := (colMap_raw hw (hF := Or.inr (nulFree₂ ((colMap_closed (by lockstep) hw₁).2.2) ((colMap_closed (by lockstep) hw₂).2.2)))).2.2.2 i hi
@@ -607,7 +607,7 @@ theorem Vals.zip_row {A B : Obj} {n : USize} {X : Vals (.arr A) n} {Y : Vals (.a
   have hlo : (raw .i64 n lo'.enc)[i.1]?.getD 0 = ((List.range i.1).map wN).sum.toUInt64 := by
     have es := (colMap_raw (colArr_ok hlo')).2.2.2 i.1 i.2
     rw [hP'w i.1 i.2, hww i.1 i.2, sum_range_succ'] at es; simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, ← toUInt64_sub (by omega), Nat.add_sub_cancel]
+    rw [← es, ← UInt64.ofNat_sub (by omega), Nat.add_sub_cancel]
   have hhi : (raw .i64 n hi'.enc)[i.1]?.getD 0 = (((List.range i.1).map wN).sum + wN i.1).toUInt64 := by
     rw [scanArr_first_word hhi' i.1 i.2, Option.getD_some, hP'w i.1 i.2]
     simp [List.range_succ]
@@ -793,7 +793,7 @@ theorem length_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) .long} 
     have es := (colMap_raw (colArr_ok hwd)).2.2.2 i.1 i.2
     rw [(hw1 i.1 i.2).2, (hw1 i.1 i.2).1] at es; simp only [Op.eval, Except.ok.injEq] at es
     rw [hrow i, List.length_map, List.length_range', Vals.row_atom, Arr.get_i64, ← es,
-      ← toUInt64_sub (hb1 i).1]
+      ← UInt64.ofNat_sub (hb1 i).1]
     rfl
   have hl : ∀ i : Fin n.toNat, (ValsB.row (o := false) (A := .arr B) ⟨m, lo, up, f⟩ i).length < 2 ^ 63 := by
     intro i
@@ -1022,7 +1022,7 @@ private theorem unsnoc_pre_wf {n m M : USize} {lo up : ColB false .i64 n} {f : V
     have es' := (colMap_post (colArr_ok hl)).2 j.1 j.2
     rw [ee, (hw1 i i.2).2] at es'
     simp only [Op.eval, Except.ok.injEq] at es'
-    rw [← es', neg_add_word, toUInt64_sub (by omega)]; rfl
+    rw [← es', neg_add_word]; exact (UInt64.ofNat_sub (a := EN i) (b := 1) (by omega)).symm
   exact cell_wf_nat (es.trans (hw1 i i.2).1) hlw (by omega) (by omega) hm63
 
 theorem unsnoc_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.prod (.arr B) B)} (h : Tab.unsnoc X = .ok t)
@@ -1155,7 +1155,7 @@ theorem unsnoc_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.prod 
       have es := (colMap_post (colArr_ok hl)).2 j.1 j.2
       rw [he3] at es
       simp only [Op.eval, Except.ok.injEq] at es
-      rw [← es, neg_add_word, toUInt64_sub (by omega)]; rfl
+      rw [← es, neg_add_word]; exact (UInt64.ofNat_sub (a := EN i) (b := 1) (by omega)).symm
     obtain ⟨i4, hi4, ht4⟩ := ValsB.gather_row _ htl j
     have e4 : i4.1 = EN i - 1 := by rw [← hi4, hlw, toNat_toUInt64 (by have := hb1 i; omega)]
     refine ⟨i, c, hi, hKi, ?_⟩
@@ -1200,7 +1200,7 @@ private theorem uncat_pre_wf {n m Tn : USize} {lo up : ColB false .i64 n} {f : V
     cases hx; cases hy
     rw [(hse' i hi).2, (hse' i hi).1] at e1; simp only [Op.eval, Except.ok.injEq] at e1
     simp only [chain, List.foldlM, Op.eval, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at e2
-    rw [ho, Option.getD_some, if_neg (by decide : QAtomicType.i64 ≠ .u1), ← e2, ← e1, hwN, ← toUInt64_sub (hb1 i).1,
+    rw [ho, Option.getD_some, if_neg (by decide : QAtomicType.i64 ≠ .u1), ← e2, ← e1, hwN, ← UInt64.ofNat_sub (hb1 i).1,
       UInt64.add_comm]
     exact (UInt64.ofNat_add _ _).symm
   have hsn : ((List.range n.toNat).map wN).sum < 2 ^ 63 := by
@@ -1286,7 +1286,7 @@ theorem uncat_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.prod (
     cases hx; cases hy
     rw [(hse' i hi).2, (hse' i hi).1] at e1; simp only [Op.eval, Except.ok.injEq] at e1
     simp only [chain, List.foldlM, Op.eval, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at e2
-    rw [ho, Option.getD_some, if_neg (by decide : QAtomicType.i64 ≠ .u1), ← e2, ← e1, hwN, ← toUInt64_sub (hb1 i).1,
+    rw [ho, Option.getD_some, if_neg (by decide : QAtomicType.i64 ≠ .u1), ← e2, ← e1, hwN, ← UInt64.ofNat_sub (hb1 i).1,
       UInt64.add_comm]
     exact (UInt64.ofNat_add _ _).symm
   have hwm : ∀ i, wN i ≤ m.toNat + 1 := fun i => by have := hb1 i; rw [hwN]; omega
@@ -2140,7 +2140,7 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
       cases hx; cases hy'; cases hv
       rw [ho, Option.getD_some, if_neg (by decide : QAtomicType.i64 ≠ .u1)]
       simp only [chain, List.foldlM, Op.eval, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at hW
-      rw [hpw q hq, hnU, neg_add_word, ← toUInt64_sub hnq] at hW
+      rw [hpw q hq, hnU, neg_add_word, ← UInt64.ofNat_sub hnq] at hW
       rw [← hW]; split
       · rfl
       · rename_i hc
@@ -2500,7 +2500,7 @@ theorem atIx_holds {B : Obj} {n : USize} {X : Vals (.prod (.arr B) .long) n} {T 
   have hww : ∀ i < n.toNat, (raw .i64 n w)[i]?.getD 0 = (EN i - SN i).toUInt64 := fun i hi => by
     have es := (colMap_raw hw).2.2.2 i hi
     rw [(hw1 i hi).2, (hw1 i hi).1] at es; simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, toUInt64_sub (hb1 i).1]
+    rw [← es]; exact (UInt64.ofNat_sub (hb1 i).1).symm
   -- row `i` is kept exactly when its index word is a nonneg `Int64` below the cell's width
   have hcw : ∀ i < n.toNat, (raw .i64 n c)[i]?.getD 0 =
       if ((raw .i64 n k.enc)[i]?.getD 0).toNat < 2 ^ 63 ∧ ((raw .i64 n k.enc)[i]?.getD 0).toNat < EN i - SN i

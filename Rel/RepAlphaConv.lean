@@ -465,7 +465,7 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
   refine ⟨x, hx, hclok, ?_⟩
   have es := (colMap_raw hsb).2.2.2 k hk
   rw [henk, hwx] at es; simp only [Op.eval, Except.ok.injEq] at es
-  rw [← toUInt64_sub (by omega), Nat.add_sub_cancel_left] at es
+  rw [← UInt64.ofNat_sub (by omega), Nat.add_sub_cancel_left] at es
   have ec := (colMap_raw hchi).2.2.2 k hk
   rw [hclok, ← es] at ec
   simp only [Op.eval, Except.ok.injEq] at ec
