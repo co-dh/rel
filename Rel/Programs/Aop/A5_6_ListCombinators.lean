@@ -14,9 +14,19 @@ rel_program aopA5_6_ListCombinators where
     theorem lamNilSingleton : nil Λ(𝟙) = Λ(nil) by Rel.Lang.Tm.lamNilSingleton_den  -- Freyd.Alg.RelSet.ListRel.Λ_nil_singleton (nil : 1 ⟶ [α], singletonMap = Λ(𝟙)), 05-datatypes.typ:695
     theorem prodNiUnionDist : ⟨π₁, π₂ ∋⟩ (cons ∪ π₂) = (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂) by Rel.Lang.Tm.compJoin_den  -- Freyd.Alg.RelSet.ListRel.prod_ni_union_dist (𝟙×∋ written ⟨π₁, π₂ ∋⟩), 05-datatypes.typ:647
     theorem prodNiProjSlide : ⟨π₁, π₂ ∋⟩ π₂ = π₂ ∋ by Rel.Lang.Tm.pairOutr_den  -- Freyd.Alg.RelSet.ListRel.prod_ni_proj_slide, 05-datatypes.typ:701
-    theorem prodNiUnionSlide : (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂) = (⟨π₁, π₂ ∋⟩ cons) ∪ (π₂ ∋) by Rel.Lang.Tm.joinSlideOutr_den  -- Freyd.Alg.RelSet.ListRel.prod_ni_union_slide, 05-datatypes.typ:656
+    -- Freyd.Alg.RelSet.ListRel.prod_ni_union_slide, 05-datatypes.typ:656
+    theorem prodNiUnionSlide : (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂) = (⟨π₁, π₂ ∋⟩ cons) ∪ (π₂ ∋) := calc
+      (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂)
+        = := prodNiProjSlide
+      (⟨π₁, π₂ ∋⟩ cons) ∪ (π₂ ∋)
     theorem lamProjNi : Λ(π₂ ∋) = π₂ Λ(∋) by Rel.Lang.Tm.lamOutr_den  -- Freyd.Alg.RelSet.ListRel.Λ_proj_ni, STRONGER FORM: Λ(∋) = setify is not 𝟙 on an array that is not a set, so the right side keeps Λ(∋), 05-datatypes.typ:657
-    theorem lamProdNiProj : Λ(⟨π₁, π₂ ∋⟩ π₂) = π₂ Λ(∋) by Rel.Lang.Tm.lamPairOutr_den  -- Freyd.Alg.RelSet.ListRel.Λ_prod_ni_proj, STRONGER FORM as lamProjNi, 05-datatypes.typ:653
+    -- Freyd.Alg.RelSet.ListRel.Λ_prod_ni_proj, STRONGER FORM as lamProjNi, 05-datatypes.typ:653
+    theorem lamProdNiProj : Λ(⟨π₁, π₂ ∋⟩ π₂) = π₂ Λ(∋) := calc
+      Λ(⟨π₁, π₂ ∋⟩ π₂)
+        = := prodNiProjSlide
+      Λ(π₂ ∋)
+        = := lamProjNi
+      π₂ Λ(∋)
     theorem sumMapJunc(R : A ⟶ B, S : A' ⟶ B', P : B ⟶ C, Q : B' ⟶ C) : [R inl, S inr] [P, Q] = [R P, S Q] by Rel.Lang.Tm.sumMapJunc_den  -- Freyd.Alg.RelSet.ListRel.subseq_alg_sum_map and subseq_alg_sum_junc (F(∋) is the sum map 𝟙+(𝟙×∋)), STRONGER FORM: R S P Q any relations, 05-datatypes.typ:675,679
     theorem subseqAlgLam : Λ([𝟙 inl, ⟨π₁, π₂ ∋⟩ inr] [nil, cons ∪ π₂]) = [nil Λ(𝟙), Λ(⟨π₁, π₂ ∋⟩ (cons ∪ π₂))] by Rel.Lang.Tm.subseqAlgLam_den  -- Freyd.Alg.RelSet.ListRel.subseq_alg_Λ (F(∋) = 𝟙+(𝟙×∋), via sumMapJunc), 05-datatypes.typ:660
     theorem subseqAlgLamNil(T : B ⟶ [[A]]) : [Λ(nil), Λ(T)] = [nil Λ(𝟙), Λ(T)] by Rel.Lang.Tm.lamNilJunc_den

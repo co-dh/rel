@@ -16,7 +16,10 @@ rel_program aopA7_7_MSS where
     -- the premises are R reflexive on e's values and P monotone (`mss`: `geqRefl`, `plus` monotone)
     theorem mssMono(e : 1 ⟶ B, P : D×B ⟶ B, R : B ⟶ B) if e ⊑ e R, ⟨π₁,π₂R⟩ P ⊑ P R then [e, ⟨π₁,π₂R⟩ (⊤e ∪ P)] ⊑ [e, ⊤e ∪ P] R by Rel.Lang.Tm.mssMono_den
     -- Freyd.Alg.RelSet.MSS.mss_step_plus, 07-optimisation.typ:737: Λ(P) est(Q) = P for the map P = plus (the prelude's `estMap`; est(Q) is est(Q ∪ 𝟙))
-    theorem mssStepPlus(P : D×B ⟶ B, Q : B ⟶ B) if P°P ⊑ 𝟙 then Λ(P) elems est(Q) = P by Rel.Lang.Tm.estMap_den
+    theorem mssStepPlus(P : D×B ⟶ B, Q : B ⟶ B) if P°P ⊑ 𝟙 then Λ(P) elems est(Q) = P := calc
+      Λ(P) elems est(Q)
+        = := estMap(P, Q)
+      P
     -- Freyd.Alg.RelSet.MSS.mss_step, 07-optimisation.typ:810: Λ([zero, S]) est(≥) = [zero, Λ(S) est(≥)]; S = ⊤zero ∪ plus gives ⊕ = Λ(S) est(≥)
     theorem mssStep(e : 1 ⟶ B, S : D×B ⟶ B, Q : B ⟶ B) if e°e ⊑ 𝟙 then Λ([e, S]) elems est(Q) = [e, Λ(S) elems est(Q)] by Rel.Lang.Tm.mssStep_den
     -- Freyd.Alg.RelSet.MSS.cons_comp_sum, 07-optimisation.typ:732: cons sum = (𝟙×sum) plus, at the right fold sum = ⦇e, P⦈ʳ

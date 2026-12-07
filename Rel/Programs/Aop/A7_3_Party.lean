@@ -23,7 +23,11 @@ rel_program aopA7_3_Party where
     -- `party-mono` at the base functor `𝟙×F(-)` of the rose tree, `S = ⟨include, exclude⟩`, `g = π₁ ∪ π₂`
     theorem partyMono(R : [A] ⟶ [A], C : [[A]] ⟶ [A]) if (𝟙×R°) cons ⊑ cons R°, L(R°) C ⊑ C R° then (𝟙×L(⟨π₁ R, π₂ R⟩°)) ⟨(𝟙×(L(π₂) C)) cons, π₂ L(π₁ ∪ π₂) C⟩ ⊑ ⟨(𝟙×(L(π₂) C)) cons, π₂ L(π₁ ∪ π₂) C⟩ ⟨π₁ R, π₂ R⟩° by Rel.Lang.Tm.partyMono_den  -- Freyd.Alg.RelSet.Party.party_mono, 07-optimisation.typ:1230
     -- `party_absorb` at `⦇S⦈ choose`: stronger form, `X` is any `α ⟶ [α]×[α]` (the fold `⦇S⦈`); the premise is the book's totality of `Λ`
-    theorem partyAbsorb(X : A ⟶ B×B) if dom(Λ(X)) = 𝟙 then Λ(X) E(π₁ ∪ π₂) = Λ(X (π₁ ∪ π₂)) by Rel.Lang.Tm.setAbsorption_den  -- Freyd.Alg.RelSet.Party.party_absorb, 07-optimisation.typ:1243
+    -- Freyd.Alg.RelSet.Party.party_absorb, 07-optimisation.typ:1243
+    theorem partyAbsorb(X : A ⟶ B×B) if dom(Λ(X)) = 𝟙 then Λ(X) E(π₁ ∪ π₂) = Λ(X (π₁ ∪ π₂)) := calc
+      Λ(X) E(π₁ ∪ π₂)
+        = := absorption(X, π₁ ∪ π₂)
+      Λ(X (π₁ ∪ π₂))
     -- `f` is any simple relation (the book's map `f`); `est(Q)` is `est(Q ∪ 𝟙)`, so no `𝟙 ⊑ Q`
     theorem graphLeLamEst(f : A ⟶ B, Q : B ⟶ B) if f°f ⊑ 𝟙, dom(Λ(f)) = 𝟙 then f ⊑ Λ(f) elems est(Q) by Rel.Lang.Tm.graphLeLamEst_den  -- Freyd.Alg.RelSet.graph_le_Λ_est, 07-optimisation.typ:1391
 
