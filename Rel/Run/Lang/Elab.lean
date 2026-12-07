@@ -2402,6 +2402,24 @@ def PF.bases : {c : Bool} → PF OTy c → List String
   | _, .sum f g _ | _, .prod f g _ => f.bases ++ g.bases
 end
 
+mutual
+/-- `x` with each named variable `s` gives replaced, inside a `fix F`'s constants too (`L⁺(A) = μ(F(A))`). -/
+def OTy.subst (s : String → Option OTy) : OTy → OTy
+  | .base n => (s n).getD (.base n)
+  | .prod a b => .prod (a.subst s) (b.subst s)
+  | .sum a b => .sum (a.subst s) (b.subst s)
+  | .arr a => .arr (a.subst s)
+  | .set a => .set (a.subst s)
+  | .mv m => .mv m
+  | .fix F => .fix (F.subst s)
+def PF.subst (s : String → Option OTy) : {c : Bool} → PF OTy c → PF OTy c
+  | _, .one => .one
+  | _, .X i => .X i
+  | _, .const A => .const (A.subst s)
+  | _, .sum f g h => .sum (f.subst s) (g.subst s) h
+  | _, .prod f g h => .prod (f.subst s) (g.subst s) h
+end
+
 /-- Let-generalisation of the body `x` of the definition `n`: each object it made (a metavariable numbered from `k`
     on) that is still open and that neither a use nor the result reaches (`keep`) becomes the object variable `n#i`.
     No use determines it, so every use has it at the one object a constant builds a variable at, `.long` (`objOf`
