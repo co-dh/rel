@@ -761,7 +761,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     | .thm _ m c _ => match c with
       | some (.str h m') => some (.str (h ++ `proof) m')
       | _ => some (n ++ `proof ++ Name.mkSimple m)
-  let why := fun (w : Why) => match w with | .thm _ m _ _ | .unfold _ m | .hyp _ m _ => m
+  let why := fun (w : Why) => (match w with | .thm _ m _ _ | .unfold _ m | .hyp _ m _ => m : String)
   if eq && steps.any (!·.2.1) then return some s!"{t}: an `=` theorem has `⊑` steps"
   if let some (q, _, _, w) := steps.find? (fun (_, _, _, w) => (cite w).any (!env.contains ·)) then
     return some s!"{t}: step at {q}: no proof constant for {why w}"
@@ -836,7 +836,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             σ' := some (← Meta.mkListLit (mkConst ``Rel.Obj) os.toList)
           -- a generic law cited without arguments: each of its objects is open, since its object variables are its
           -- own and not the caller's by position (`concatFold` at `[[α]]` and at `[[β]]` in one calc)
-          else if let some ph := ((cite w).bind siblings.lookup).map (·.vars.map (·.2)) then
+          else if let some ph := ((cite w).bind (siblings.lookup ·)).map (·.vars.map (·.2)) then
             unless ph.isEmpty do
               let os ← ph.mapM fun a => do pure (← Meta.mkFreshExprMVar (mkConst ``Rel.Obj), a)
               opens := opens ++ os
