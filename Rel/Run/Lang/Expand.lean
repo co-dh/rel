@@ -736,8 +736,14 @@ def citationArgs (env : Env) (p : Pos) (r : Arg) (sig? : Option ThmSig) (xs : Li
     if let some b := b then unify x.pos "the cited argument's target" t (inst b)
     pure arg
   let (_, s, t) := r.plain
+  let mc ← Lean.getMCtx
+  let opens := (zonk mc s).mvs ++ (zonk mc t).mvs
   let saved ← save
-  unless (← defEq s (inst sig.source)) && (← defEq t (inst sig.target)) do restore saved
+  -- the fill gives the citation's objects only: an object the step leaves open agrees with any guess, and a guess
+  -- there would fix what the law holds at every value of (`nil L(S) = nil` at any source of `nil`)
+  let ok ← pure ((← defEq s (inst sig.source)) && (← defEq t (inst sig.target)))
+  let mc ← Lean.getMCtx
+  unless ok && opens.all (fun m => match zonk mc (.mv m) with | .mv _ => true | _ => false) do restore saved
   pure (args, os.zip (sig.vars.map (·.2)))
 
 /-- Elaborate a certificate over one signature, with the parameter objects first and the open objects inferred

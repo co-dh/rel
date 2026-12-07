@@ -46,6 +46,16 @@ theorem Tm.junc_comp_den {A B C D : Obj} {R : Tm A C} {S : Tm B C} {Z : Tm C D} 
     (Tm.comp (Tm.junc R S) Z).den ρ = (Tm.junc (Tm.comp R Z) (Tm.comp S Z)).den ρ := by
   simp only [Tm.den, Core.Rel.union_comp, Relation.comp_assoc]
 
+/-- Composition distributes over `∪` on the right. -/
+theorem Tm.compJoin_den {A B C : Obj} {P : Tm A B} {S T : Tm B C} (ρ : Val) :
+    (Tm.comp P (Tm.join S T)).den ρ = (Tm.join (Tm.comp P S) (Tm.comp P T)).den ρ := by
+  simp only [Tm.den, Core.Rel.comp_union]
+
+/-- Composition distributes over `∪` on the left. -/
+theorem Tm.joinComp_den {A B C : Obj} {R S : Tm A B} {T : Tm B C} (ρ : Val) :
+    (Tm.comp (Tm.join R S) T).den ρ = (Tm.join (Tm.comp R T) (Tm.comp S T)).den ρ := by
+  simp only [Tm.den, Core.Rel.union_comp]
+
 theorem Tm.u1_junc_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
     (Tm.comp (Tm.inl (A := A) (B := B)) (Tm.junc R S)).den ρ = R.den ρ := inl_junc
 
