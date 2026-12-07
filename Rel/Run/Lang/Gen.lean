@@ -65,6 +65,16 @@ where blank := (Arr.mk (wordsEnc (Array.replicate n.toNat 0))
   ((Verify.wordsFoR_closed (Array.replicate n.toNat 0) (by simp)).2.2 hw fun _ _ _ => by simp)
   (Verify.hasNul_wordsFoR _), false)
 
+/-- The column of `t` holding the words `lo, lo + 1, …, lo + n - 1`, through the kernel encoder, as `atom` builds one
+    from a text: a run of consecutive words written as this one node, where `atom`'s text, one `Nat` per 64 words, is
+    compiled to one `let` per chunk and a universe `0…499999` passed `maxRecDepth` (OBJ-DEPTH). Its bit as `atom`'s. -/
+def range (t : QAtomicType) (n : USize) (lo : UInt64) (hw : t.width.isSome = true := by first | decide | assumption) :
+    Arr t n × Bool :=
+  let ws := (Array.range n.toNat).map fun k => lo + k.toUInt64
+  if h : t = .u1 → ∀ i (h : i < ws.size), ws[i] < 2 then
+    (Arr.mk (wordsEnc ws) ((Verify.wordsFoR_closed ws (by simp [ws])).2.2 hw h) (Verify.hasNul_wordsFoR ws), true)
+  else atom.blank t n hw
+
 /-- A nullable column rebuilt as `atom` rebuilds one, row `i` null where bit `i` of the bitmap text `nl` is set
     (`wordsFoR_nul`), `nl` holding exactly `n` bits; a text that does not fit, or holds `2^63` in a non-null row, is `atom`'s
 blank column with bit false. -/

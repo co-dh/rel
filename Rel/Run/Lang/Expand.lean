@@ -1327,7 +1327,12 @@ def litE (b : ByteArray) : LitM Lean.Expr := do
 
 /-- An atom column rebuilt from its words (`Enc.words`, read back by `Gen.atom`), a boolean one included. -/
 def atomE (t : Rel.QAtomicType) (n : USize) (x : Arr t n) : LitM Lean.Expr := do
-  pure (g ``Gen.atom #[toExpr t, uE n, ← litE (x.enc.words n), widthRfl t])
+  let b := x.enc.words n
+  let w (i : Nat) : UInt64 := Column.bitsAt b (8 * i) 8
+  -- past one chunk of the text, consecutive words (a range's or a named object's universe) as one `Gen.range` node
+  if n.toNat > 64 && n.toNat.all fun i _ => w i == w 0 + i.toUInt64 then
+    return g ``Gen.range #[toExpr t, uE n, toExpr (w 0), widthRfl t]
+  pure (g ``Gen.atom #[toExpr t, uE n, ← litE b, widthRfl t])
 
 /-- A nullable column's words (`Enc.words`) and its null rows (`nulMask`) as the bitmap `packOf` packs, the two
     texts `Gen.opt` reads back. -/

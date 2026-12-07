@@ -351,12 +351,12 @@
   },
   {
     "id": "OBJ-DEPTH",
-    "mark": "○",
+    "mark": "●",
     "name": "声明对象的项深度随大小线性增长",
     "content": "A declared object of n values (`0…499999` in Bench/FrameBound, FrameScale, CmpMeet) elaborates to a term whose depth grows with n: 0…149999 hits the default maxRecDepth, 0…499999 overflows the stack (exit 134). BENCH-ROT (45508d3) works around it with file-level `set_option maxRecDepth 100000` in those three modules and `--tstack=1000000` on lean_lib RelBench. Make the object term constant-depth (e.g. a range as one node, or a balanced build) and delete both settings. The 1000000 KB `--tstack` reserves ~1 GB of address space per Lean thread, and `cap` limits address space with `ulimit -v` (MEM 20000 MB in the Makefile), so under cap Bench.FrameBound, FrameQuery, Quicksort, SudokuPC9, TestEdit and Chess die with \"failed to create thread: Resource temporarily unavailable\" (exit 134): `make index` fails after a green library build (2026-12-07, main ee5cd91; the CALC-PLACE-V worktree hit it too), so the index is not refreshed and every gate behind `index` cannot run.",
     "what": "大对象的项改成常数深度，去掉 maxRecDepth 和 tstack 设置。",
     "deps": [],
-    "sha": ""
+    "sha": "42162eb"
   },
   {
     "id": "CALC-PLACE",
