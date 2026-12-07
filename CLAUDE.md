@@ -27,6 +27,8 @@ holds the design history.
 - The algebra: `≫`, `°`, `∩`, `∪`, `⊑`, `𝟘`, `⊤`, `𝟙`, left/right/symmetric division, `Λ`, `∋`, `⟨R,S⟩`, product,
   `[R,S]`, fold `⦇e,f⦈`, hylo, functors `F(R)`, (lax) natural transformations (`∋`, `est`, `front`), maps on positions,
   and `where` (q's: positions numbered in position order, the one place row order enters; not `Enc.enum`).
+- In Lean, `Rel.Core` spells them as Mathlib does: `⊑ ∩ ∪ 𝟘 ≫ °` are `≤ ⊓ ⊔ ⊥ ∘r flip`, and `𝟙 α` is `@Eq α`.
+  `.rel` text and `doc/` keep the notation above, because Mathlib's lemmas then apply with no bridge.
 
 ## Null (`doc/null-zero.zh.typ`)
 - `1+t` is a band column `Opt t n`: null = residual 0 in a flagged foR block whose base is min−1 (every value ≥ 1); no

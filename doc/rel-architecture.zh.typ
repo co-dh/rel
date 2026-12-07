@@ -350,6 +350,7 @@ asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) length)°
 - 有 `input` 时，`⟦d⟧ρ` 在 `ρ` 把每个输入名绑到它的表上读（`Tm.gen_sound` 本来就对环境 `η` `ρ` 量化）；没有 `input` 的闭程序仍从 `Val.empty` 开始。
 - 与 `Tm.argDen` 互递归：一行 `arg` 脊的含义（`rowDens`）。
 - `Rel.Core` 只用 Lean 的标准公理 `{propext, Quot.sound, Classical.choice}`：它实现的是集合上的关系（Mathlib 的 `SetRel`），不是每个 allegory，所以经典证明可以用（owner，2026-12-06；此前限于 `{propext, Quot.sound}`）。
+- 记号：本文与 `.rel` 程序写 `⊑ ∩ ∪ 𝟘 ≫ °`；Lean 的 `Rel.Core` 用 Mathlib 的 `≤ ⊓ ⊔ ⊥ ∘r flip`，`𝟙 α` 即 `@Eq α`（MATHLIB-DEDUP，2026-12-06），所以 Mathlib 的引理不经桥接直接可用。
 
 // ───────────────────────────── 4
 = 最小 kernel（目标设计）
