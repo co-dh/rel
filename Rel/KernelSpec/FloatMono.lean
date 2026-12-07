@@ -483,4 +483,13 @@ theorem minimum_mono_left {a a' b : Float.Model} (ha : a.isNaN = false) (ha' : a
   · exact unpacked_le_trans (unpacked_minimum_le_left ha hb) h
   · exact unpacked_minimum_le_right ha hb
 
+theorem minimum_mono_right {a b b' : Float.Model} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hb' : b'.isNaN = false) (h : b.le b' = true) : (a.minimum b).le (a.minimum b') = true := by
+  have _ := hb'
+  unfold Float.Model.le
+  rw [unpack_minimum, unpack_minimum]
+  apply unpacked_le_minimum
+  · exact unpacked_minimum_le_left ha hb
+  · exact unpacked_le_trans (unpacked_minimum_le_right ha hb) h
+
 end Rel.FloatMono
