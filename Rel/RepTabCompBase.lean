@@ -177,12 +177,6 @@ theorem eval_rmod_nat {x y : Nat} (hx : x < 2 ^ 63) (hy : y < 2 ^ 63) (h0 : 0 < 
   simp only [Op.eval] at e ⊢
   split at e <;> simp_all
 
-/-- `x - y` of words is `Nat`'s where `y ≤ x`. -/
-theorem toUInt64_sub {x y : Nat} (h : y ≤ x) : (x - y).toUInt64 = x.toUInt64 - y.toUInt64 := by
-  have e : x = (x - y) + y := by omega
-  have e2 := UInt64.ofNat_add (x - y) y; rw [Nat.sub_add_cancel h] at e2
-  show UInt64.ofNat (x - y) = UInt64.ofNat x - UInt64.ofNat y; rw [e2, UInt64.add_sub_cancel]
-
 /-- **`.add` folded by group over `0`/`1` words** (`scatterWords_fold`'s form, which `kscatter .add` and
 `Tab.groupFold .add` answer) is each group's count of rows with `P`. -/
 theorem fold_add_count {N K : USize} {g e o : Enc} (hgs : (raw .i64 N g).size = N.toNat)
@@ -553,7 +547,7 @@ theorem expand_spec {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G, u))
   have how : ∀ g < K.toNat, (raw .i64 K o)[g]?.getD 0 = ((List.range g).map wN).sum.toUInt64 := fun g hg => by
     have e := (colMap_raw ho).2.2.2 g hg
     rw [hPw g hg, hw g hg, sum_range_succ'] at e; simp only [Op.eval, Except.ok.injEq] at e
-    rw [← e, ← toUInt64_sub (by omega), Nat.add_sub_cancel]
+    rw [← e, ← UInt64.ofNat_sub (by omega), Nat.add_sub_cancel]
   have hTT : Tn.toUSize.toNat = Tn := USize.toNat_ofNat_of_lt' (by omega)
   have hT1 : (Tn.toUSize + 1).toNat = Tn + 1 := by
     rw [USize.toNat_add, hTT]; simp only [USize.toNat_one]
@@ -579,7 +573,7 @@ theorem expand_spec {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G, u))
   have e := (colMap_raw hu).2.2.2 t htT
   rw [raw_pos_word htT, (kgather_word hog ((colMap_closed (by lockstep) ho).2.2) t htT).2, hGw, toNat_toUInt64 (by omega), how g hg] at e
   simp only [Op.eval, Except.ok.injEq] at e
-  rw [← e, toUInt64_sub h1]
+  rw [← e]; exact (UInt64.ofNat_sub h1).symm
 
 /-- **The facts about `compGroups`' columns** that `compOne_canon` and `compCuts_none` both read: the sorted rows `ps`
 and their groups `Kk`, per group the counts `cRN` (`R` rows), `cntN` (all rows), `wN = cRN · (cntN - cRN)` as the words of
@@ -705,7 +699,7 @@ theorem Tab.compGroups_facts {A B C : Obj} {R : Tab A B} {S : Tab B C} {N : USiz
   have hcSw : ∀ G < k, (raw .i64 k.toUSize cS)[G]?.getD 0 = (cntN G - cRN G).toUInt64 := fun G hG => by
     have e := (colMap_raw hcS).2.2.2 G (by omega)
     rw [hcntw G hG, hcRw G hG] at e; simp only [Op.eval, Except.ok.injEq] at e
-    rw [← e, toUInt64_sub (hle G)]
+    rw [← e]; exact (UInt64.ofNat_sub (hle G)).symm
   have hww : ∀ G < k, (raw .i64 k.toUSize w)[G]?.getD 0 = (wN G).toUInt64 := fun G hG => by
     have e := (colMap_raw hw).2.2.2 G (by omega)
     rw [hcRw G hG, hcSw G hG] at e; simp only [Op.eval, Except.ok.injEq] at e
@@ -831,7 +825,7 @@ theorem Tab.compOne_canon {A B C : Obj}
     have e := (colMap_post hiS).2 t htT
     rw [wpq, hnU] at e
     simp only [Op.eval, Except.ok.injEq] at e
-    rw [← e, neg_add_word, toUInt64_sub hnps]
+    rw [← e, neg_add_word]; exact (UInt64.ofNat_sub hnps).symm
   ------------------------------------------------------------------ the rows of `U` are the pairs of `R ≫ S`
   have fs := firsts_spec Kk N.toNat
   have zR : ∀ i (hi : i < R.n.toNat), z.row ⟨i, by omega⟩ = R.val.row ⟨i, hi⟩ := fun i hi => by

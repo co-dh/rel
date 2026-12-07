@@ -188,7 +188,7 @@ theorem Vals.cells_spec {B : Obj} {n T : USize} {w : Enc} {pay : Vals B T} {Y : 
   refine ⟨by omega, ?_, ?_⟩
   · have es := (colMap_raw (colArr_ok hlo')).2.2.2 i.1 i.2
     rw [hP'w i.1 i.2, hw i.1 i.2, sum_range_succ'] at es; simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, ← toUInt64_sub (by omega), Nat.add_sub_cancel]
+    rw [← es, ← UInt64.ofNat_sub (by omega), Nat.add_sub_cancel]
   · rw [scanArr_first_word hhi' i.1 i.2, Option.getD_some, hP'w i.1 i.2]
     simp [List.range_succ]
 
@@ -228,7 +228,7 @@ theorem cellSpan_width {n m : USize} {s e : ColB false .i64 n} {w : Enc} {SN EN 
     ∀ i < n.toNat, (raw .i64 n w)[i]?.getD 0 = (EN i - SN i).toUInt64 ∧ EN i - SN i ≤ m.toNat := fun i hi => by
   have es := (colMap_raw hw).2.2.2 i hi
   rw [(hse i hi).2, (hse i hi).1] at es; simp only [Op.eval, Except.ok.injEq] at es
-  exact ⟨by rw [← es, toUInt64_sub (hb i).1], by have := hb i; omega⟩
+  exact ⟨by rw [← es]; exact (UInt64.ofNat_sub (hb i).1).symm, by have := hb i; omega⟩
 
 /-- **`Vals.cells` over the EXPAND of its own widths keeps `Vals.WF`** (`Vals.cells_wf`): each width at most `c` and
 `n · c` below `2^63`, so the `T = Σ w` payload rows (`expand_spec`) hold every cell. -/

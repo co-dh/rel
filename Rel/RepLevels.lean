@@ -395,7 +395,7 @@ theorem levels_rows {T m : USize} {r p r' nx c P e gw f h1 h2 s : Enc} {g F : Li
     have := hev t ht
     rw [hPs t ht, C t ht] at this
     simp only [Op.eval, Except.ok.injEq] at this
-    rw [← this, ← toUInt64_sub (by simp [List.range_succ])]
+    rw [← this, ← UInt64.ofNat_sub (by simp [List.range_succ])]
     congr 1
     simp [List.range_succ]
   have hfw : raw .i64 k.toUSize f = (F.map Nat.toUInt64).toArray := by
@@ -420,7 +420,7 @@ theorem levels_rows {T m : USize} {r p r' nx c P e gw f h1 h2 s : Enc} {g F : Li
   have := hsv t ht
   rw [hh2, hh1, E t ht] at this
   simp only [Op.eval, Except.ok.injEq] at this
-  rw [← this, ← toUInt64_sub (by
+  rw [← this, ← UInt64.ofNat_sub (by
     have := sum_range_add (fun u => ar (row (g.getD u 0))) F[lev t] (t - F[lev t])
     rw [Nat.add_sub_cancel' hFle] at this; omega)]
   have := sum_range_add (fun u => ar (row (g.getD u 0))) F[lev t] (t - F[lev t])
