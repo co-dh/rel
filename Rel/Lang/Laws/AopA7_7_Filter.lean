@@ -133,16 +133,6 @@ theorem Tm.filterAlgComm_den {E : Obj} {p : Tm E E} (ρ : Val) :
   simpa only [foldrStep, ↓foldSeed_den, ↓pairComp_den, Tm.subseqC, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_uncons,
     Relation.comp_assoc] using h.symm
 
-/-- `subseq F(p) = ⦇[nil, ⟨π₁p, π₂⟩cons ∪ π₂]⦈ʳ` (`filter_alg`), by the universal property from the equation above. -/
-theorem Tm.filterAlg_den {E : Obj} {p : Tm E E} (ρ : Val) :
-    (Tm.comp (Tm.subseqC E) (Tm.arg (Tm.prim mapRow) p)).den ρ = (Tm.foldr (Tm.ran (Tm.closedNil E)) (Tm.filtStep p)).den ρ := by
-  have h := filtSubseq_fix (E := E) (P := p.den ρ) (Te := (Tm.ran (Tm.closedNil E)).den ρ)
-    (Te' := (Tm.ran (Tm.closedNil E)).den ρ) (Ssub := (Tm.join (Tm.prim (rowOf "cons")) Tm.outr).den ρ)
-    (S' := (Tm.filtStep p).den ρ) (filtRanNil ρ _ (Tm.closedNil_iff ρ)) (filtRanNil ρ _ (Tm.closedNil_iff ρ))
-    (fun x u v => Tm.subseqStep_iff ρ x u v) (fun x u w => Tm.filtStep_iff ρ p x u w)
-  simpa only [Tm.subseqC, Tm.den, Tm.argDen, Prim.den_mapRow] using
-    (foldrUP ((Tm.ran (Tm.closedNil E)).den ρ) ((Tm.filtStep p).den ρ) _).1 h.symm
-
 /-- `⟨π₁, π₂Q⟩ = 𝟙×Q` on `α×[α]`, as the program elaborates it. -/
 abbrev Tm.keepFst {E : Obj} (Q : Tm (.arr E) (.arr E)) : Tm (.prod E (.arr E)) (.prod E (.arr E)) :=
   Tm.pair Tm.outl (Tm.comp Tm.outr Q)

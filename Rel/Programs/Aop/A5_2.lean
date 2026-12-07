@@ -21,8 +21,16 @@ rel_program aopA5_2 where
     theorem compPairLe(X : A ⟶ B, R : B ⟶ C, S : B ⟶ D) : X ⟨R,S⟩ ⊑ ⟨X R, X S⟩ by Rel.Lang.Tm.comp_pair_le_den  -- Freyd.Alg.RelProd.comp_pair_le, 05-datatypes.typ:129
     -- only the simple half of `Map f` is used, so the premise is `f°f ⊑ 𝟙`
     theorem mapCompPair(f : A ⟶ B, R : B ⟶ C, S : B ⟶ D) if f°f ⊑ 𝟙 then f ⟨R,S⟩ = ⟨f R, f S⟩ by Rel.Lang.Tm.map_comp_pair_den  -- Freyd.Alg.RelProd.map_comp_pair, 05-datatypes.typ:124
-    theorem prodMapOutlLe(R : A ⟶ C, S : B ⟶ D) : ⟨π₁R,π₂S⟩π₁ ⊑ π₁ R by Rel.Lang.Tm.prodMap_outl_le_den  -- Freyd.Alg.prodMap_outl_le, 05-datatypes.typ:87
-    theorem prodMapOutrLe(R : A ⟶ C, S : B ⟶ D) : ⟨π₁R,π₂S⟩π₂ ⊑ π₂ S by Rel.Lang.Tm.prodMap_outr_le_den  -- Freyd.Alg.prodMap_outr_le, 05-datatypes.typ:87
+    -- Freyd.Alg.prodMap_outl_le, 05-datatypes.typ:87
+    theorem prodMapOutlLe(R : A ⟶ C, S : B ⟶ D) : ⟨π₁R,π₂S⟩π₁ ⊑ π₁ R := calc
+      ⟨π₁R,π₂S⟩π₁
+        ⊑ := pairOutlLe(π₁R, π₂S)
+      π₁ R
+    -- Freyd.Alg.prodMap_outr_le, 05-datatypes.typ:87
+    theorem prodMapOutrLe(R : A ⟶ C, S : B ⟶ D) : ⟨π₁R,π₂S⟩π₂ ⊑ π₂ S := calc
+      ⟨π₁R,π₂S⟩π₂
+        ⊑ := pairOutrLe(π₁R, π₂S)
+      π₂ S
 
 -- not ported: prodMap_out_le (Freyd.Alg.prodMap_out_le): a conjunction, ported as prodMapOutlLe and prodMapOutrLe
 -- not ported: unzip_lax (Freyd.Alg.unzip_lax): states a law of an arbitrary relator `F` over `unzip F`; rel has no relator variable, only functors `F(R)` of a fixed shape

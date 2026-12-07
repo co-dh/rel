@@ -41,13 +41,6 @@ theorem Tm.pairOutr_den {B C D : Obj} {S : Tm (.prod B C) D} (ρ : Val) :
   simp only [Tm.den]
   exact Core.Rel.ext fun a d => ⟨fun ⟨y, ⟨_, hy⟩, hd⟩ => by subst hd; exact hy, fun h => ⟨(a.1, d), ⟨rfl, h⟩, rfl⟩⟩
 
-/-- `⟨π₁,S⟩ (U ∪ π₂) ∪`-slide: replacing the second operand `⟨π₁,S⟩ π₂` of a union by `S`. -/
-theorem Tm.joinSlideOutr_den {B C D : Obj} {S : Tm (.prod B C) D} {U : Tm (.prod B C) D} (ρ : Val) :
-    (Tm.join U (Tm.comp (Tm.pair Tm.outl S) Tm.outr)).den ρ = (Tm.join U S).den ρ := by
-  have := Tm.pairOutr_den (S := S) ρ
-  simp only [Tm.den] at this ⊢
-  rw [this]
-
 /-- `Λ(π₂ R) = π₂ Λ(R)`: the second projection is a map, so `Tm.lam_fusion_den` needs no premise. -/
 theorem Tm.lamOutr_den {B C D : Obj} {R : Tm C D} (ρ : Val) :
     (Tm.comp (Tm.outr (A := B) (B := C)) R).setLam.den ρ = (Tm.comp Tm.outr R.setLam).den ρ :=
@@ -58,15 +51,6 @@ theorem Tm.lamOutr_den {B C D : Obj} {R : Tm C D} (ρ : Val) :
     (fun a b h => by
       simp only [Tm.den, flip, Function.flip_def, Core.Rel.graph] at h ⊢
       obtain ⟨_, rfl, rfl⟩ := h; rfl)
-
-/-- `Λ(⟨π₁,π₂ R⟩ π₂) = π₂ Λ(R)`: `⟨π₁,S⟩ π₂ = S`, then `Tm.lamOutr_den`. -/
-theorem Tm.lamPairOutr_den {B C D : Obj} {R : Tm C D} (ρ : Val) :
-    (Tm.comp (Tm.pair (Tm.outl (A := B) (B := C)) (Tm.comp Tm.outr R)) Tm.outr).setLam.den ρ
-      = (Tm.comp Tm.outr R.setLam).den ρ := by
-  have h := Tm.pairOutr_den (S := Tm.comp (Tm.outr (A := B) (B := C)) R) ρ
-  have := Tm.lamOutr_den (B := B) (R := R) ρ
-  simp only [Tm.setLam, Tm.toSet, Tm.den] at h this ⊢
-  rw [h]; exact this
 
 /-- `[R inl, S inr] [P, Q] = [R P, S Q]`: a sum map before a junction is the junction of the branches. -/
 theorem Tm.sumMapJunc_den {A A' B B' C : Obj} {R : Tm A B} {S : Tm A' B'} {P : Tm B C} {Q : Tm B' C} (ρ : Val) :
