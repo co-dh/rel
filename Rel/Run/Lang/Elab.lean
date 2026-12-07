@@ -1690,12 +1690,15 @@ partial def settleLit (objs : Objs) (ns : List (OTy × String × (QAtomicType �
 /-- What no context fixed once the terms `xs`, which share their objects (a check's two sides), are elaborated: a
     `nil`'s source starts at `1`, B&dM's `nil : 1 ⟶ [A]`, `Env.one` (§e); `∋`'s is the array's `[b]` where no context
     made it `P(b)` (`settleMem`), before the literals, which it may fix; a literal's open object is settled by its
-    words and the number verbs at it (`settleLit`). -/
-def settleOpen (env : Env) (p : Pos) (xs : List Pre) : M Unit := do
+    words and the number verbs at it (`settleLit`). `keep`: the variables a theorem's statement type names, where an
+    open `nil` source stays a variable (`theoremChecks`): the law at every source, which includes `1`; an inner one
+    (`⊤ nil`'s) still starts at `1`, since `⊤` onto any object fails at an empty one. -/
+def settleOpen (env : Env) (p : Pos) (xs : List Pre) (keep : M (List Lean.MVarId) := pure []) : M Unit := do
   settleMems p xs true
+  let ks ← keep
   xs.forM fun x => do
     x.openSrcs.forM fun (a, b?) => do
-      if let (.mv _, none) := (zonk (← Lean.getMCtx) a, b?) then unify p "nil's source" a env.one
+      if let (.mv m, none) := (zonk (← Lean.getMCtx) a, b?) then unless ks.contains m do unify p "nil's source" a env.one
   let ns := xs.flatMap (·.nums (← Lean.getMCtx))
   xs.forM fun x => x.lits.forM fun (q, a, b, ps, d) => do
     settleLit env.objs ns q d (ps.map (·.1)) a; settleLit env.objs ns q d (ps.map (·.2)) b
@@ -2397,6 +2400,24 @@ def PF.bases : {c : Bool} → PF OTy c → List String
   | _, .one | _, .X _ => []
   | _, .const A => A.bases
   | _, .sum f g _ | _, .prod f g _ => f.bases ++ g.bases
+end
+
+mutual
+/-- `x` with each named variable `s` gives replaced, inside a `fix F`'s constants too (`L⁺(A) = μ(F(A))`). -/
+def OTy.subst (s : String → Option OTy) : OTy → OTy
+  | .base n => (s n).getD (.base n)
+  | .prod a b => .prod (a.subst s) (b.subst s)
+  | .sum a b => .sum (a.subst s) (b.subst s)
+  | .arr a => .arr (a.subst s)
+  | .set a => .set (a.subst s)
+  | .mv m => .mv m
+  | .fix F => .fix (F.subst s)
+def PF.subst (s : String → Option OTy) : {c : Bool} → PF OTy c → PF OTy c
+  | _, .one => .one
+  | _, .X i => .X i
+  | _, .const A => .const (A.subst s)
+  | _, .sum f g h => .sum (f.subst s) (g.subst s) h
+  | _, .prod f g h => .prod (f.subst s) (g.subst s) h
 end
 
 /-- Let-generalisation of the body `x` of the definition `n`: each object it made (a metavariable numbered from `k`

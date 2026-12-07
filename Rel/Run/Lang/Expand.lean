@@ -717,15 +717,8 @@ def citationArgs (env : Env) (p : Pos) (r : Arg) (sig? : Option ThmSig) (xs : Li
     throw ⟨p, s!"the citation expects {sig.params.length} arguments, found {xs.length}"⟩
   let os ← sig.vars.mapM fun _ => fresh
   let vs := (sig.vars.map (·.1)).zip os
-  let rec inst : OTy → OTy
-    | .base n => (vs.lookup n).getD (.base n)
-    | .prod a b => .prod (inst a) (inst b)
-    | .sum a b => .sum (inst a) (inst b)
-    | .arr a => .arr (inst a)
-    | .set a => .set (inst a)
-    | .mv m => .mv m
-    -- a signature names no `fix F` until FIXF-8 (`fix( )`), so no variable of it is replaced
-    | .fix F => .fix F
+  -- a variable inside a `fix F` too: left as its name, `objOf` reads it `.long`, not the caller's object
+  let inst := OTy.subst (vs.lookup ·)
   -- The arguments fix the objects they name; the step's whole type only fills what they leave open, and only when it
   -- agrees, since the law may rewrite a part of the step (`inr [c, flip] : B ⟶ B` inside `even _ : T ⟶ B`); the
   -- objects still open are matched against the rewritten part (`certifyCalc`'s `opens`).
@@ -736,8 +729,17 @@ def citationArgs (env : Env) (p : Pos) (r : Arg) (sig? : Option ThmSig) (xs : Li
     if let some b := b then unify x.pos "the cited argument's target" t (inst b)
     pure arg
   let (_, s, t) := r.plain
+  let mc ← Lean.getMCtx
+  let opens := (zonk mc s).mvs ++ (zonk mc t).mvs
+  let own := (os.flatMap (zonk mc · |>.mvs)).filter (!opens.contains ·)
   let saved ← save
-  unless (← defEq s (inst sig.source)) && (← defEq t (inst sig.target)) do restore saved
+  -- the fill gives the citation's objects only: an object the step leaves open agrees with any guess, and a guess
+  -- there would fix what the law holds at every value of (`nil L(S) = nil` at any source of `nil`); nor may it give a
+  -- citation's object one built on such an object (`nil`'s source `A×X` from the step `π₁ nil L(S)`: the law is a part)
+  let ok ← pure ((← defEq s (inst sig.source)) && (← defEq t (inst sig.target)))
+  let mc ← Lean.getMCtx
+  unless ok && opens.all (fun m => match zonk mc (.mv m) with | .mv m' => !own.contains m' | _ => false) &&
+      own.all (fun m => (zonk mc (.mv m)).mvs.all (!opens.contains ·)) do restore saved
   pure (args, os.zip (sig.vars.map (·.2)))
 
 /-- Elaborate a certificate over one signature, with the parameter objects first and the open objects inferred
@@ -768,7 +770,8 @@ def theoremChecks (env : Env) (p : Pos) (n : String) (ps : List Param) (e f : Ex
       pure (q, x, t, xs.zip args, os)
     let terms := r :: s :: premises.flatMap (fun (x, y) => [x, y]) ++
       links.flatMap (fun (_, _, t, args, _) => t :: args.map (·.2))
-    settleOpen env' p (terms.map (·.plain.1))
+    let (_, rs, rt) := r.plain
+    settleOpen env' p (terms.map (·.plain.1)) (keep := do let mc ← Lean.getMCtx; pure ((zonk mc rs).mvs ++ (zonk mc rt).mvs))
     let mc ← Lean.getMCtx
     let st ← get
     let os := terms.flatMap fun t =>

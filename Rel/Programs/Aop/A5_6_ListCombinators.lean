@@ -11,7 +11,7 @@ namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program aopA5_6_ListCombinators where
     theorem lamProdNiCons(R : A ⟶ B, S : B ⟶ C) if dom(Λ(R)) = 𝟙 then Λ(R S) = Λ(R)E(S) by Rel.Lang.Tm.lamE_den  -- Freyd.Alg.RelSet.ListRel.Λ_prod_ni_cons (R = 𝟙×∋, S = cons), 05-datatypes.typ:648
-    theorem lamNilSingleton : nil Λ(𝟙) = Λ(nil) by Rel.Lang.Tm.lamNilSingletonPre_den  -- Freyd.Alg.RelSet.ListRel.Λ_nil_singleton (nil : 1 ⟶ [α], singletonMap = Λ(𝟙)), 05-datatypes.typ:695
+    theorem lamNilSingleton : nil Λ(𝟙) = Λ(nil) by Rel.Lang.Tm.lamNilSingleton_den  -- Freyd.Alg.RelSet.ListRel.Λ_nil_singleton (nil : 1 ⟶ [α], singletonMap = Λ(𝟙)), 05-datatypes.typ:695
     theorem prodNiUnionDist : ⟨π₁, π₂ ∋⟩ (cons ∪ π₂) = (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂) by Rel.Lang.Tm.compJoin_den  -- Freyd.Alg.RelSet.ListRel.prod_ni_union_dist (𝟙×∋ written ⟨π₁, π₂ ∋⟩), 05-datatypes.typ:647
     theorem prodNiProjSlide : ⟨π₁, π₂ ∋⟩ π₂ = π₂ ∋ by Rel.Lang.Tm.pairOutr_den  -- Freyd.Alg.RelSet.ListRel.prod_ni_proj_slide, 05-datatypes.typ:701
     theorem prodNiUnionSlide : (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂) = (⟨π₁, π₂ ∋⟩ cons) ∪ (π₂ ∋) by Rel.Lang.Tm.joinSlideOutr_den  -- Freyd.Alg.RelSet.ListRel.prod_ni_union_slide, 05-datatypes.typ:656

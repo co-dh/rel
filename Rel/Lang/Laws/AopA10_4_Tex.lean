@@ -77,33 +77,33 @@ theorem Tm.tex_fusion_condition_den {O D B C : Obj} {e : Tm O B} {S : Tm (.prod 
   · obtain ⟨c, hc, hR⟩ := hS m b hb
     exact ⟨c, Or.inr ⟨m, hm, hc⟩, hR⟩
 
-/-- `F(X) = 𝟙 ⊕ (𝟙×X)` of the functor `1 + E×−`, as the elaborator builds it: the prelude `⊕` expanded (rule L) at
+/-- `F(X) = 𝟙 ⊕ (𝟙×X)` of the functor `C + E×−`, as the elaborator builds it: the prelude `⊕` expanded (rule L) at
     `𝟙` and `⟨π₁𝟙,π₂X⟩`. -/
-abbrev Tm.texF {E A : Obj} (X : Tm A (.arr E)) : Tm (.sum .one (.prod E A)) (.sum .one (.prod E (.arr E))) :=
-  .join (.comp Tm.inl.conv (.comp (Tm.id : Tm .one .one) .inl))
+abbrev Tm.texF {C E A : Obj} (X : Tm A (.arr E)) : Tm (.sum C (.prod E A)) (.sum C (.prod E (.arr E))) :=
+  .join (.comp Tm.inl.conv (.comp (Tm.id : Tm C C) .inl))
     (.comp Tm.inr.conv (.comp ((Tm.outl.comp (Tm.id : Tm E E)).pair (Tm.outr.comp X)) .inr))
 
-/-- `inl° ⊤ inr ∪ 𝟙` on `1 + E×A`: `⊤` as the elaborator builds it, `top ⟨π₁𝟙,π₂𝟙⟩`. -/
-abbrev Tm.texL {E A : Obj} : Tm (.sum .one (.prod E A)) (.sum .one (.prod E A)) :=
+/-- `inl° ⊤ inr ∪ 𝟙` on `C + E×A`, any `C`: `⊤` as the elaborator builds it, `top ⟨π₁𝟙,π₂𝟙⟩`. -/
+abbrev Tm.texL {C E A : Obj} : Tm (.sum C (.prod E A)) (.sum C (.prod E A)) :=
   ((Tm.inl.conv.comp (Tm.top ((Tm.outl.comp Tm.id).pair (Tm.outr.comp Tm.id) : Tm (.prod E A) (.prod E A)))).comp
     Tm.inr).join Tm.id
 
-/-- The algebra `[nil, cons]` of lists, `1 + E×[E] ⟶ [E]`. -/
-abbrev Tm.texAlg {E : Obj} : Tm (.sum .one (.prod E (.arr E))) (.arr E) :=
+/-- The algebra `[nil, cons]` of lists, `C + E×[E] ⟶ [E]`, `nil` constant from any `C`. -/
+abbrev Tm.texAlg {C E : Obj} : Tm (.sum C (.prod E (.arr E))) (.arr E) :=
   (Tm.inl.conv.comp (Tm.prim (rowOf "nil"))).join (Tm.inr.conv.comp (Tm.prim (rowOf "cons")))
 
 /-- **Greedy** (`tex_greedy`): `(inl° ⊤ inr ∪ 𝟙) F(X) [nil,cons] ≤ F(X) [nil,cons] R` when `𝟙 ≤ R` and `nil ⊤ ≤ nil R`. -/
-theorem Tm.texGreedy_den {E E' A : Obj} {U : Vals .one (USize.ofNat 1)} {h : Tm .one .one = Tm .one .one} (ρ : Val)
+theorem Tm.texGreedy_den {C E E' A : Obj} {U : Vals .one (USize.ofNat 1)} {h : Tm .one .one = Tm .one .one} (ρ : Val)
     (hid : (Tm.id : Tm (.arr E) (.arr E)).den ρ ≤ (Tm.var 1 : Tm (.arr E) (.arr E)).den ρ)
     (hnil : ((cast h (Tm.uni U)).comp ((Tm.prim (rowOf "nil") : Tm .one (.arr E')).comp (Tm.top (Tm.id : Tm (.arr E) (.arr E)) : Tm (.arr E') (.arr E)))).den ρ ≤
       ((cast h (Tm.uni U)).comp ((Tm.prim (rowOf "nil") : Tm .one (.arr E)).comp
         (Tm.var 1 : Tm (.arr E) (.arr E)))).den ρ) :
-    (((Tm.texL (E := E) (A := A)).comp (Tm.texF (Tm.var 0))).comp Tm.texAlg).den ρ ≤
+    (((Tm.texL (C := C) (E := E) (A := A)).comp (Tm.texF (Tm.var 0))).comp Tm.texAlg).den ρ ≤
     (((Tm.texF (Tm.var 0)).comp Tm.texAlg).comp (Tm.var 1)).den ρ := by
   rw [Tm.uni_cast_comp_den U (by simp) rfl h, Tm.uni_cast_comp_den U (by simp) rfl h] at hnil
   refine fun x z hx => ?_
   simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Prim.den_cons] at hx ⊢
-  have hn : ∀ {B : Obj} (a b), (rowOf "nil").den Obj.one B.arr [] a b ↔ b = [] := fun a b => by
+  have hn : ∀ {S B : Obj} (a b), (rowOf "nil").den S B.arr [] a b ↔ b = [] := fun a b => by
     rw [show rowOf "nil" = nilRow from rfl, Prim.den_nilRow]; simp [nilDen, Core.Rel.graph]
   have hR : ∀ z, ρ 1 E.arr E.arr [] z := fun z => by
     have := hnil ⟨⟩ z
