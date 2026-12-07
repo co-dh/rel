@@ -413,7 +413,7 @@ theorem alphaDepth_spec {B : Obj} {n : USize} {z : Arr .i64 n} {cs : List (Vals 
       obtain ⟨x, y, v, w', hx, hy, hv, hw', hE⟩ := (colMap_chain he).2.2.2 t.1 t.2
       simp [chain, Op.eval, pure, Except.pure] at hx hy hv hw'
       rw [hi, (hse' i.1 i.2).1] at es
-      rw [es, toNat_toUInt64 (by have := hb1 i.1; omega)] at eb
+      rw [es, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := hb1 i.1; omega)] at eb
       simp only [bind, Except.bind, Except.ok.injEq] at hw'; subst hw' hx hy hv
       rw [ea, eb] at hE
       simp only [ValsB.row, ColB.get, Arr.get_i64, hE]

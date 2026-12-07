@@ -372,7 +372,7 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
     · simp [hD]
     · have : ((1 : UInt64) == (dp xs t).toUInt64) = false := by
         simp only [beq_eq_false_iff_ne, ne_eq]; intro e
-        have := congrArg UInt64.toNat e; rw [toNat_toUInt64 (by have := (hdn' t ht).2; omega)] at this
+        have := congrArg UInt64.toNat e; rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hdn' t ht).2; omega)] at this
         simp at this; omega
       simp [this, hD]
   have hfb : ∀ t < T.toNat, (raw .i64 T fl)[t]?.getD 0 < 2 := fun t ht => by
@@ -405,14 +405,14 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
   obtain ⟨x, hx, hwx⟩ := hwsk k hk
   have hxm := (hmem x).1 (List.mem_of_getElem? hx)
   have hxT : x < T.toNat := by omega
-  have hwxn : ((raw .i64 K ws)[k]?.getD 0).toNat = x := by rw [hwx, toNat_toUInt64 (by omega)]
+  have hwxn : ((raw .i64 K ws)[k]?.getD 0).toNat = x := by rw [hwx, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
   -- `nxt[k]`: the next child's start, `T` past the last
   obtain ⟨hps, -, hsw⟩ := kscatter_words hsc (whereCol_closed hwh).2
   obtain ⟨-, hfill, hlast⟩ := (scatterWords_spec _ _ _ _).2 _ hsw
   have hK1 : (K + 1).toNat = K.toNat + 1 := by
     rw [USize.toNat_add, Nat.mod_eq_of_lt (by simp; omega)]; simp
   have hix : ∀ q < K.toNat, ixAt (raw .i64 K .pos) q = q := fun q hq => by
-    rw [ixAt, raw_pos_word hq, toNat_toUInt64 (by omega)]
+    rw [ixAt, raw_pos_word hq, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
   have hscw : ∀ q < K.toNat + 1, (raw .i64 (K + 1) sc)[q]?.getD 0 = (WS[q]?.getD xs.length).toUInt64 := fun q hq => by
     rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hq) with hq | rfl
     · have := hlast q (by omega) fun q' h1 h2 => by rw [hix q' (by omega), hix q hq]; omega
@@ -425,7 +425,7 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
   have hnxk : (raw .i64 K nxt)[k]?.getD 0 = (WS[k + 1]?.getD xs.length).toUInt64 := by
     obtain ⟨-, e⟩ := kgather_word hnx (Verify.kscatter_plain hsc (whereCol_closed hwh).2) k hk
     rw [e, shiftCol_raw hsh k hk, show (k.toUInt64 + 1).toNat = k + 1 by
-      rw [← UInt64.ofNat_one, ← UInt64.ofNat_add, toNat_toUInt64 (by omega)]]
+      rw [← UInt64.ofNat_one, ← UInt64.ofNat_add, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]]
     exact hscw (k + 1) (by omega)
   -- `ce[k]`: the end of the child's cell
   have hww : ∀ g < n.toNat, (raw .i64 n w)[g]?.getD 0 = (cellWord up g - cellWord lo g).toUInt64 := fun g hg =>
@@ -442,7 +442,7 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
     obtain ⟨-, e1⟩ := kgather_word hce (kgather_nul hge (colPrefix_closed hP).2.2) k hk
     obtain ⟨-, e2⟩ := kgather_word hge (colPrefix_closed hP).2.2 x hxT
     obtain ⟨hG, -⟩ := hrun i hi x (by omega) (by omega)
-    rw [e1, hwxn, e2, hG, toNat_toUInt64 (by omega), hPw i hi, sum_range_succ']
+    rw [e1, hwxn, e2, hG, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), hPw i hi, sum_range_succ']
   have hsize := size_spec hxm.1
   have hWk1 : WS[k + 1]?.getD xs.length ≤ xs.length := by
     rcases hy : WS[k + 1]? with _ | y
@@ -453,8 +453,8 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
     have hceN := kgather_nul hce (kgather_nul hge (colPrefix_closed hP).2.2)
     have e := (colMap_raw hen (hF := Or.inr fun p hp => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> assumption)).2.2.2 k hk
-    rw [hnxk, hcek, eval_min_nat (by rw [toNat_toUInt64 (by omega)]; omega)
-      (by rw [toNat_toUInt64 (by omega)]; omega), toNat_toUInt64 (by omega), toNat_toUInt64 (by omega)] at e
+    rw [hnxk, hcek, eval_min_nat (by rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega)
+      (by rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at e
     rw [← Except.ok.inj e, ← hmin]
     split <;> rename_i hlt <;> congr 1 <;> omega
   have hrN := (colMap_closed (by lockstep) hr).2.2
@@ -571,7 +571,7 @@ theorem Vals.alphaConvK_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
     obtain ⟨r', hr', hkl, -, hsle⟩ := hsl v hv
     obtain ⟨j, hj, he⟩ := ValsB.gather_row _ hg i
     have hjv : j.1 = cellWord lo i.1 := by
-      rw [← hj]; exact (congrArg UInt64.toNat (hse i.1 i.2).1).trans (toNat_toUInt64 (by have := (hb i.1).2.1; omega))
+      rw [← hj]; exact (congrArg UInt64.toNat (hse i.1 i.2).1).trans (UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hb i.1).2.1; omega))
     have hrow : Lang.PF.row (Lang.PF.ofV g) i = r' := by
       rw [Lang.PF.ofV_row, he, Lang.PF.toV_row]
       rw [hcr, ← hjv] at hr'

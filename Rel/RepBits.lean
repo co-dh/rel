@@ -72,15 +72,15 @@ theorem Vals.code_spec {n : USize} {x : Vals A n} {k : USize} {c rep : Enc} (h :
   have hcq : ∀ q < n.toNat, (raw .i64 n c')[π q]?.getD 0 = (gr q).toUInt64 := fun q hq => by
     rw [scatter_last_at hc (kseen_plain hseen).1 π (fun q hq => (hp q hq).1) (fun q hq => (hp q hq).2) hinj q hq, (hg q hq).1]
   have hgr : ∀ q < n.toNat, ((gr q).toUInt64).toNat = gr q := fun q hq =>
-    toNat_toUInt64 (by have := (hg q hq).2; omega)
+    UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hg q hq).2; omega)
   refine ⟨by rw [hK]; exact hkN, fun i hi => ?_, fun G hG => ?_, fun i i' => ?_⟩
   · obtain ⟨q, hq, rfl⟩ := hsur i hi
     rw [hcq q hq, hgr q hq, hK]; exact (hg q hq).2
   · rw [hK] at hG
     obtain ⟨hfw, hfs, hfG⟩ := hf G hG
     have hw := (kgather_word hrep (kasc_plain hasc) G (by rw [hK]; exact hG)).2
-    rw [hfw, toNat_toUInt64 (by omega), (hp _ hfs).1] at hw
-    refine ⟨⟨π (fs G), (hp _ hfs).2⟩, by rw [hw, toNat_toUInt64 (by have := (hp _ hfs).2; omega)], ?_⟩
+    rw [hfw, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), (hp _ hfs).1] at hw
+    refine ⟨⟨π (fs G), (hp _ hfs).2⟩, by rw [hw, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hp _ hfs).2; omega)], ?_⟩
     rw [hcq _ hfs, hgr _ hfs, hfG]
   · obtain ⟨q, hq, e⟩ := hsur i.1 i.2
     obtain ⟨q', hq', e'⟩ := hsur i'.1 i'.2
@@ -135,7 +135,7 @@ theorem Vals.code2_spec {n₁ n₂ : USize} {x : Vals A n₁} {y : Vals A n₂} 
   have zy : ∀ j (hj : j < n₂.toNat), z.row ⟨n₁.toNat + j, by omega⟩ = y.row ⟨j, hj⟩ := fun j hj => by
     rw [hzr, dif_neg (Nat.not_lt.2 (Nat.le_add_right _ _))]; congr 2; simp
   have bxw : ∀ i < n₁.toNat, (raw .i64 n₁ bx')[i]?.getD 0 = (cd i).toUInt64 := fun i hi => by
-    rw [(kgather_word hbx (Vals.code_plain hcode).1 i hi).2, raw_pos_word hi, toNat_toUInt64 (by omega), hcd i (by omega)]
+    rw [(kgather_word hbx (Vals.code_plain hcode).1 i hi).2, raw_pos_word hi, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), hcd i (by omega)]
   have byw : ∀ j < n₂.toNat, (raw .i64 n₂ bY')[j]?.getD 0 = (cd (n₁.toNat + j)).toUInt64 := fun j hj => by
     rw [(kgather_word hbY (Vals.code_plain hcode).1 j hj).2, show ((raw .i64 n₂ sh)[j]?.getD 0).toNat = n₁.toNat + j from hoff j hj,
       hcd _ (by omega)]
@@ -335,9 +335,9 @@ theorem Tab.ofBits_holds {n m g w : USize} {o ra rc : Enc} {x : Vals A n} {y : V
     have hdl : i / w.toNat < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega)
     have hml : i % w.toNat < 2 ^ 64 := Nat.lt_of_lt_of_le (Nat.mod_lt _ hw0) (by omega)
     have gx := (kgather_word hix hra t ht).2
-    rw [← e1, toNat_toUInt64 hdl] at gx
+    rw [← e1, UInt64.toNat_ofNat_of_lt' hdl] at gx
     have gy := (kgather_word hiy hrc t ht).2
-    rw [← e2, toNat_toUInt64 hml] at gy
+    rw [← e2, UInt64.toNat_ofNat_of_lt' hml] at gy
     obtain ⟨i0, h0, r0⟩ := ValsB.gather_row x hX1 ⟨t, ht⟩
     obtain ⟨i1, h1, r1⟩ := ValsB.gather_row y hY1 ⟨t, ht⟩
     exact ⟨⟨i0, by rw [← gx]; exact h0, r0⟩, ⟨i1, by rw [← gy]; exact h1, r1⟩⟩
@@ -423,7 +423,7 @@ theorem csr_spec {n g : USize} {gid x ends idx : Enc} (h : csr n g gid x = .ok (
       rw [colConst_raw hone, Array.getElem?_replicate, if_pos hq, Option.getD_some]; rfl)
   have hE : ∀ G < g.toNat, ((raw .i64 g ends')[G]?.getD 0).toNat = C (G + 1) := fun G hG => by
     rw [colPrefix_add_sum hends _ hc G hG, sum_countP_groups]
-    simp only [Bool.and_true]; exact toNat_toUInt64 (Nat.lt_of_le_of_lt (hCn (G + 1)) (by omega))
+    simp only [Bool.and_true]; exact UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt (hCn (G + 1)) (by unfold UInt64.size; omega))
   -- `kasc` of one `i64` column below `2^63` is the stable numeric order on `gid`
   obtain ⟨-, -, hp, -⟩ := kasc_grade hasc (by
     simp only [List.mem_singleton]; rintro _ rfl; exact ⟨_, hgw, fun h => by simp [hgN] at h⟩)
@@ -444,7 +444,7 @@ theorem csr_spec {n g : USize} {gid x ends idx : Enc} (h : csr n g gid x = .ok (
       rw [getElem?_pos (raw .i64 n gid) q (by omega), Option.getD_some] at e
       rw [e]
       have := ordKey_signed (w := 8) (by omega) (by omega) (gr q).toUInt64
-      simp only [sx, toNat_toUInt64 (show gr q < 2 ^ 64 by omega)] at this
+      simp only [sx, UInt64.toNat_ofNat_of_lt' (show gr q < 2 ^ 64 by omega)] at this
       split at this <;> omega
   have hsorted : (ps.map gr).Pairwise (· ≤ ·) := List.pairwise_map.2 (hpw.imp_of_mem fun {i j} hi hj hij => by
     have e := hij.1
@@ -466,7 +466,7 @@ theorem csr_spec {n g : USize} {gid x ends idx : Enc} (h : csr n g gid x = .ok (
     obtain ⟨-, e⟩ := kgather_word hidx hxN t ht
     have hpt : ((raw .i64 n p)[t]?.getD 0).toNat = π t := by
       rw [hp, List.getElem?_toArray, List.getElem?_map, hπ t ht]
-      exact toNat_toUInt64 (by omega)
+      exact UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
     rw [hpt] at e
     exact ⟨hπn, e⟩
   · obtain ⟨t, ht, e⟩ := List.mem_iff_getElem.1 (hperm.mem_iff.2 (List.mem_range.2 hq))
@@ -530,7 +530,7 @@ theorem Tab.compBits_holds {R : Tab A B} {S : Tab B C} {X : Tab A C} (h : Tab.co
     (Vals.code2_plain hb2).1 aN (fun q hq => ⟨(hw _).symm, haR q hq⟩) hka
   obtain ⟨hnw, hgw, -, -, -, -, -, hbit⟩ := raw_kbitrows hk
   have hM := bitMatrix_spec hm hnw (fun k hk => by
-      rw [(hcy k hk).1, toNat_toUInt64 (by have := (hcy k hk).2; omega)]; exact (hcy k hk).2) hcS
+      rw [(hcy k hk).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hcy k hk).2; omega)]; exact (hcy k hk).2) hcS
   rw [hX hgw hb fun r hr j hj => ?_]
   · constructor
     · rintro ⟨r, hr, j, hj, ⟨i, hi, hir, k, hk, hki, hkj⟩, ⟨i0, h0, r0⟩, ⟨i1, h1, r1⟩⟩
@@ -556,12 +556,12 @@ theorem Tab.compBits_holds {R : Tab A B} {S : Tab B C} {X : Tab A C} (h : Tab.co
   · rintro ⟨t, h1, h2, hon⟩
     obtain ⟨htn, hr'⟩ := (hseg r hr t).1 ⟨h1, h2⟩
     obtain ⟨hπn, e⟩ := hπx t htn
-    rw [e, (hcx _ hπn).1, toNat_toUInt64 (by have := (hcx _ hπn).2; omega),
+    rw [e, (hcx _ hπn).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hcx _ hπn).2; omega),
       hM _ (hcx _ hπn).2 j hj] at hon
     split at hon
     · rename_i hex
       obtain ⟨k, hk, hk1, hk2⟩ := hex
-      rw [(hcy k hk).1, toNat_toUInt64 (by have := (hcy k hk).2; omega)] at hk1
+      rw [(hcy k hk).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hcy k hk).2; omega)] at hk1
       exact ⟨π t, hπn, hr', k, hk, hk1, hk2⟩
     · simp at hon
   · rintro ⟨i, hi, hir, k, hk, hki, hkj⟩
@@ -569,9 +569,9 @@ theorem Tab.compBits_holds {R : Tab A B} {S : Tab B C} {X : Tab A C} (h : Tab.co
     obtain ⟨h1, h2⟩ := (hseg r hr t).2 ⟨ht, hir⟩
     refine ⟨t, h1, h2, ?_⟩
     obtain ⟨hπn, e⟩ := hπx t ht
-    rw [e, (hcx _ hπn).1, toNat_toUInt64 (by have := (hcx _ hπn).2; omega),
+    rw [e, (hcx _ hπn).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hcx _ hπn).2; omega),
       hM _ (hcx _ hπn).2 j hj, if_pos ⟨k, hk, by
-        rw [(hcy k hk).1, toNat_toUInt64 (by have := (hcy k hk).2; omega)]; exact hki, hkj⟩]
+        rw [(hcy k hk).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hcy k hk).2; omega)]; exact hki, hkj⟩]
     rfl
 
 /-- **`compBits` is `comp`** on the pairs it holds: the fused kernel answers what the composition of primitives does. -/
@@ -641,9 +641,9 @@ theorem Tab.ofBits_sorted {n m g w : USize} {o ra rc : Enc} {x : Vals A n} {y : 
     have hdl : s t / w.toNat < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega)
     have hml : s t % w.toNat < 2 ^ 64 := Nat.lt_of_lt_of_le (Nat.mod_lt _ hw0) (by omega)
     have gx := (kgather_word hix hra t t.2).2
-    rw [← e1, toNat_toUInt64 hdl] at gx
+    rw [← e1, UInt64.toNat_ofNat_of_lt' hdl] at gx
     have gy := (kgather_word hiy hrc t t.2).2
-    rw [← e2, toNat_toUInt64 hml] at gy
+    rw [← e2, UInt64.toNat_ofNat_of_lt' hml] at gy
     obtain ⟨i0, h0, r0⟩ := ValsB.gather_row x hX1 t
     obtain ⟨i1, h1, r1⟩ := ValsB.gather_row y hY1 t
     exact ⟨⟨i0, by rw [← gx]; exact h0, r0⟩, ⟨i1, by rw [← gy]; exact h1, r1⟩⟩
@@ -734,7 +734,7 @@ theorem colCat_raw {n₁ n₂ N : USize} {a b o : Enc} (h : colCat n₁ n₂ a b
     split
     · rename_i hq'
       have := scatter_last_at hs he (fun k => d + k) (fun k hk => UInt64.toNat_inj.mp (by
-        rw [hix k hk, toNat_toUInt64 (by omega)])) (fun k hk => by omega)
+        rw [hix k hk, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)])) (fun k hk => by omega)
         (fun k _ kk _ e => by omega) (q - d) (by omega)
       rwa [Nat.add_sub_cancel' hq'.1] at this
     · rename_i hq'
@@ -743,7 +743,7 @@ theorem colCat_raw {n₁ n₂ N : USize} {a b o : Enc} (h : colCat n₁ n₂ a b
       rw [hfill q hq fun k hk e => by
         have e' : ((raw .i64 m ix)[k]?.getD 0).toNat = q := e
         rw [hsz] at hk; rw [hix k hk] at e'; omega, Option.getD_some]
-  have h1 := side hs1 ha 0 (fun k hk => by rw [raw_pos_word hk, toNat_toUInt64 (by omega), Nat.zero_add]) (by omega)
+  have h1 := side hs1 ha 0 (fun k hk => by rw [raw_pos_word hk, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), Nat.zero_add]) (by omega)
   have h2 := side hs2 hb n₁.toNat hoff (by omega)
   refine ⟨hNn, fun q hq => ?_⟩
   have e := (colMap_raw ho).2.2.2 q hq
@@ -845,7 +845,7 @@ theorem Tab.ldivBits_holds {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab 
       rw [List.countP_eq_zero] at hc0
       exact hc0 i (List.mem_range.2 hi) (by simp [e])
     · have hne : ((List.range R.n.toNat).countP fun q => bx q == G && true).toUInt64 ≠ 0 := fun e => by
-        have := congrArg UInt64.toNat e; rw [toNat_toUInt64 (by omega)] at this; exact hc0 (by simpa using this)
+        have := congrArg UInt64.toNat e; rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at this; exact hc0 (by simpa using this)
       rw [if_neg hne]
       refine ⟨⟨fun e => absurd e (by decide), fun H => absurd ?_ hc0⟩, by decide⟩
       rw [List.countP_eq_zero]; intro i hi e; simp at e; exact H i (List.mem_range.1 hi) e
@@ -908,7 +908,7 @@ theorem Tab.ldivBits_holds {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab 
   have hixN : ∀ q < N.toNat, ((raw .i64 N ix)[q]?.getD 0).toNat = ixN q := fun q hq => by
     rw [hixw q hq]; simp only [ixN]
     split
-    · rw [(hax q (by assumption)).1, toNat_toUInt64 (by have := (hax q (by assumption)).2; omega)]
+    · rw [(hax q (by assumption)).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hax q (by assumption)).2; omega)]
     · rw [colConst_raw hkE, Array.getElem?_replicate, if_pos (by omega), Option.getD_some, hkaw]
   -- the matrix: row `as s` holds `cs s` for each row `s` of `S`, row `ka` holds `ran UC`
   obtain ⟨hNS, hrrw⟩ := colCat_raw hrr (Vals.code2_plain ha2).2.1 (kscatter_plain hkU rfl)
@@ -919,13 +919,13 @@ theorem Tab.ldivBits_holds {R : Tab A B} {S : Tab A C} {UB : Tab B B} {UC : Tab 
   have hrN : ∀ k < NS.toNat, ((raw .i64 NS rr)[k]?.getD 0).toNat = rN k := fun k hk => by
     rw [hrrw k hk]; simp only [rN]
     split
-    · rw [(has k (by assumption)).1, toNat_toUInt64 (by have := (has k (by assumption)).2; omega)]
+    · rw [(has k (by assumption)).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (has k (by assumption)).2; omega)]
     · rw [colConst_raw hkU, Array.getElem?_replicate, if_pos (by omega), Option.getD_some, hkaw]
   have hcN : ∀ k < NS.toNat, ((raw .i64 NS cc)[k]?.getD 0).toNat = cN k := fun k hk => by
     rw [hccw k hk]; simp only [cN]
     split
-    · rw [(hcs k (by assumption)).1, toNat_toUInt64 (by have := (hcs k (by assumption)).2; omega)]
-    · rw [(hcu _ (by omega)).1, toNat_toUInt64 (by have := (hcu (k - S.n.toNat) (by omega)).2; omega)]
+    · rw [(hcs k (by assumption)).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hcs k (by assumption)).2; omega)]
+    · rw [(hcu _ (by omega)).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hcu (k - S.n.toNat) (by omega)).2; omega)]
   have hM := bitMatrix_spec hm hnw (fun k hk => by
       rw [hrN k hk, hka1]; simp only [rN]; split
       · have := (has k (by assumption)).2; omega

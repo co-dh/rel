@@ -41,9 +41,9 @@ theorem Tab.index_spec {g n : USize} {xr : Vals A g} {v : Vals A n} {e : Enc} (h
   obtain ⟨hs, -, hw⟩ := kscatter_words hsc ((colMap_closed (by lockstep) hio).2.2)
   obtain ⟨-, hfill, hlast⟩ := (scatterWords_spec _ _ _ _).2 _ hw
   have hix : ∀ q < g.toNat, ((raw .i64 g cx)[q]?.getD 0).toNat = fx q := fun q hq => by
-    rw [(hfx q hq).1, toNat_toUInt64 (by have := (hfx q hq).2; omega)]
+    rw [(hfx q hq).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hfx q hq).2; omega)]
   have gj := (kgather_word h (kscatter_plain hsc ((colMap_closed (by lockstep) hio).2.2)) j.1 j.2).2
-  rw [(hfv j.1 j.2).1, toNat_toUInt64 (by have := (hfv j.1 j.2).2; omega)] at gj
+  rw [(hfv j.1 j.2).1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hfv j.1 j.2).2; omega)] at gj
   rw [gj]
   by_cases hex : ∃ q < g.toNat, fx q = fv j.1
   · obtain ⟨q0, hq0, e0⟩ := hex
@@ -52,7 +52,7 @@ theorem Tab.index_spec {g n : USize} {xr : Vals A g} {v : Vals A n} {e : Enc} (h
       (by rw [← hix q' (by rw [hs] at h2; exact h2), ← eq, ← hix q hq]; exact e')
     have this' : (raw .i64 k sc)[((raw .i64 g cx)[q]?.getD 0).toNat]? = some ((raw .i64 g io)[q]?.getD 0) := this
     rw [hix q hq, eq, ((shiftCol_raw hio q hq).trans (UInt64.add_zero _))] at this'
-    rw [this', Option.getD_some, toNat_toUInt64 (by omega)]
+    rw [this', Option.getD_some, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
     exact .inl ⟨⟨q, hq⟩, rfl, (hxv ⟨q, hq⟩ j).1 eq⟩
   · have hf := hfill (fv j.1) (hfv j.1 j.2).2 fun q hq e' => hex ⟨q, by rw [hs] at hq; exact hq, by
       rw [← hix q (by rw [hs] at hq; exact hq)]; exact e'⟩
@@ -598,7 +598,7 @@ theorem Tab.ldivTabMat_spec {n m N N' : USize} {r : Tab A B} {ub : Tab B B} {uc 
   have hkbc : (kb * kc).toNat = kb.toNat * kc.toNat := by rw [USize.toNat_mul]; exact Nat.mod_eq_of_lt (by omega)
   have hkbw : (kb * w).toNat = kb.toNat * w.toNat := by rw [USize.toNat_mul]; exact Nat.mod_eq_of_lt (by omega)
   have u64eq : ∀ a b : Nat, a < 2 ^ 64 → b < 2 ^ 64 → (a.toUInt64 = b.toUInt64 ↔ a = b) := fun a b ha hb =>
-    ⟨fun e => by have := congrArg UInt64.toNat e; rwa [toNat_toUInt64 ha, toNat_toUInt64 hb] at this,
+    ⟨fun e => by have := congrArg UInt64.toNat e; rwa [UInt64.toNat_ofNat_of_lt' ha, UInt64.toNat_ofNat_of_lt' hb] at this,
       fun e => e ▸ rfl⟩
   have hev : ∀ a b : UInt64, Op.eval .eq a b = .ok (if a = b then 1 else 0) := fun a b => by
     show Except.ok (if (a == b) = true then 1 else 0) = _; by_cases h : a = b <;> simp [h]
@@ -716,10 +716,10 @@ theorem Tab.ldivTabMat_spec {n m N N' : USize} {r : Tab A B} {ub : Tab B B} {uc 
         exact e.symm
       have hkm := Nat.mod_lt k hU0
       refine ⟨(Nat.div_lt_iff_lt_mul hU0).2 hk, hkm, ?_, ?_⟩
-      · rw [(kgather_word hge (whereCol_closed hE).2 k hk').2, ed, toNat_toUInt64 (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))]
-      · rw [(kgather_word hgu (Vals.code2_plain hc2).2.1 k hk').2, em, toNat_toUInt64 (by omega), (hcu _ hkm).1]
+      · rw [(kgather_word hge (whereCol_closed hE).2 k hk').2, ed, UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by unfold UInt64.size; omega))]
+      · rw [(kgather_word hgu (Vals.code2_plain hc2).2.1 k hk').2, em, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), (hcu _ hkm).1]
     have hcuk : ∀ u < uc.n.toNat, ((cu u).toUInt64).toNat = cu u := fun u hu =>
-      toNat_toUInt64 (by have := (hcu u hu).2; have := kc.toNat_lt_size; omega)
+      UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hcu u hu).2; have := kc.toNat_lt_size; omega)
     rw [bitMatrix_spec hs2 hkbc (fun k hk => by
         obtain ⟨hkd, -, eg, -⟩ := hkU k hk; rw [eg]; exact ((hEm _).1 ⟨_, hkd, rfl⟩).1)
       (fun k hk => by obtain ⟨-, hkm, -, eu⟩ := hkU k hk; rw [eu, hcuk _ hkm]; exact (hcu _ hkm).2) G hG jj hjj]
@@ -815,7 +815,7 @@ theorem Tab.ldivTabMat_spec {n m N N' : USize} {r : Tab A B} {ub : Tab B B} {uc 
         rw [((shiftCol_raw hio k hk).trans (UInt64.add_zero _)), ew, eval_rmod_nat hk63 (by omega) hw1, Except.ok.injEq] at e
         exact e.symm
       have egm := (kgather_word hgm (Vals.code2_plain hc2).1 k hk).2
-      rw [emd, toNat_toUInt64 (by omega), (hcm _ hkm).1] at egm
+      rw [emd, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), (hcm _ hkm).1] at egm
       have erm := (colMap_post hrm).2 k hk
       rw [erd] at erm
       have ep := (colMap_raw hp1).2.2.2 k hk
@@ -823,10 +823,10 @@ theorem Tab.ldivTabMat_spec {n m N N' : USize} {r : Tab A B} {ub : Tab B B} {uc 
       rw [UInt64.mul_comm] at erm
       have hb := bit_lt hkw (hcm _ hkm).2
       refine ⟨?_, hkw, hkm, ?_⟩
-      · rw [← ep, ← erm, egm, UInt64.toNat_add, UInt64.toNat_mul, toNat_toUInt64 (by omega), USize.toNat_toUInt64,
-          toNat_toUInt64 (by omega), Nat.mod_eq_of_lt (show k / w.toNat * kc.toNat < 2 ^ 64 by omega)]
+      · rw [← ep, ← erm, egm, UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), USize.toNat_toUInt64,
+          UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), Nat.mod_eq_of_lt (show k / w.toNat * kc.toNat < 2 ^ 64 by omega)]
         exact Nat.mod_eq_of_lt (by omega : k / w.toNat * kc.toNat + cm (k % w.toNat) < 2 ^ 64)
-      · have eg := (kgather_word hgk ((colMap_closed (by lockstep) hkeep).2.2) k hk).2; rw [erd, toNat_toUInt64 (by omega)] at eg; exact eg
+      · have eg := (kgather_word hgk ((colMap_closed (by lockstep) hkeep).2.2) k hk).2; rw [erd, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at eg; exact eg
     have hcmk : ∀ k < (kb * w).toNat, cm (k % w.toNat) < kc.toNat := fun k _ => (hcm _ (Nat.mod_lt _ hw1)).2
     by_cases hex : ∃ j < w.toNat, cm j = jj
     · obtain ⟨j, hj, hcj⟩ := hex
@@ -1582,7 +1582,7 @@ theorem Tab.ofBits_ok {n m g w : USize} {o ra rc : Enc} {x : Vals A n} {y : Vals
   have hwM : M.toNat ≠ 0 → w.toUInt64 ≠ 0 := fun h0 e => by
     have := bit_w (hp 0 (by omega)).1
     rw [show w.toUInt64 = w.toNat.toUInt64 from UInt64.toNat_inj.mp (by simp)] at e
-    have := congrArg UInt64.toNat e; rw [toNat_toUInt64 (by omega)] at this; simp at this; omega
+    have := congrArg UInt64.toNat e; rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at this; simp at this; omega
   have hss : (raw .i64 M sel).size = M.toNat := whereCol_size hsel
   have hselN : hasNul sel = false := (whereCol_closed hsel).2
   obtain ⟨⟨dv, dn⟩, hdv0⟩ := kscan_post_ok (op := .first) (rev := false) (s := .i64) (t := .i64) (n := M) (seg := none)
@@ -1604,7 +1604,7 @@ theorem Tab.ofBits_ok {n m g w : USize} {o ra rc : Enc} {x : Vals A n} {y : Vals
     obtain ⟨h1, h2', h3⟩ := bit_dec (hp k hk).1
     have := g.toNat_lt_size; have := w.toNat_lt_size; have := (hp k hk).1
     have hU64 : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
-    rw [hdw hdv k hk, hmw hmv k hk, toNat_toUInt64 (by omega), toNat_toUInt64 (by omega), h3]
+    rw [hdw hdv k hk, hmw hmv k hk, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), h3]
     exact ⟨h1, h2', (hp k hk).2⟩
   obtain ⟨ix, hix⟩ := kgather_ok (colMap_closed (by lockstep) hdv).1 hra ((colMap_closed (by lockstep) hdv).2.2) fun k hk => (hd k hk).1
   obtain ⟨iy, hiy⟩ := kgather_ok (colMap_closed (by lockstep) hmv).1 hrc ((colMap_closed (by lockstep) hmv).2.2) fun k hk => (hd k hk).2.1
@@ -1645,10 +1645,10 @@ theorem Tab.ofBits_in {n m g w : USize} {o ra rc : Enc} {x : Vals A n} {y : Vals
   have hU64 : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
   have e1 : ((raw .i64 M dv)[k]?.getD 0).toNat = a := by
     rw [hdw hdv k hk, hkp, Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hj, Nat.zero_add]
-    exact toNat_toUInt64 (x := a) (by omega)
+    exact UInt64.toNat_ofNat_of_lt' (n := a) (by unfold UInt64.size; omega)
   have e2 : ((raw .i64 M mv)[k]?.getD 0).toNat = j := by
     rw [hmw hmv k hk, hkp, Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hj]
-    exact toNat_toUInt64 (x := j) (by omega)
+    exact UInt64.toNat_ofNat_of_lt' (n := j) (by unfold UInt64.size; omega)
   obtain ⟨i, hi, -⟩ := ValsB.gather_row x hvx ⟨k, hk⟩
   obtain ⟨i', hi', -⟩ := ValsB.gather_row y hvy ⟨k, hk⟩
   rw [(kgather_word hix hraN k hk).2, e1] at hi

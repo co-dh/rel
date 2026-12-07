@@ -641,8 +641,8 @@ theorem crossIx_ok {n m T : USize} {iR iS : Enc} (h : crossIx n m = .ok (T, iR, 
   have e2 := (colMap_post he).2 t (by omega)
   rw [hp, hmU, eval_rdiv_nat (by omega) (by omega) hm0, Except.ok.injEq] at e1
   rw [hp, hmU, eval_rmod_nat (by omega) (by omega) hm0, Except.ok.injEq] at e2
-  rw [← e1, ← e2, toNat_toUInt64 (by have := Nat.div_le_self t m.toNat; omega),
-    toNat_toUInt64 (by have := Nat.mod_lt t hm0; omega)]
+  rw [← e1, ← e2, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := Nat.div_le_self t m.toNat; omega),
+    UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := Nat.mod_lt t hm0; omega)]
   exact ⟨rfl, rfl⟩
 
 /-- **CROSS holds every pair of rows**: a row of the answer is a row of `x` beside a row of `y`, and each such pair

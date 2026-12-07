@@ -718,9 +718,6 @@ theorem toInt64_nonneg {x : UInt64} (h : 0 ≤ x.toInt64.toInt) : x.toNat < 2 ^ 
   · rw [if_pos hx]; exact ⟨hx, rfl⟩
   · omega
 
-/-- A `Nat` below `2^64` is its word's `Nat`. -/
-theorem toNat_toUInt64 {x : Nat} (h : x < 2 ^ 64) : x.toUInt64.toNat = x := by simp; omega
-
 /-- **`colPrefix (.add)` is the running sum**: where word `G` of `w` is `wN G`, word `G` of the answer is the sum of
 `wN` over `0 … G`. -/
 theorem colPrefix_add_sum {K : USize} {w P : Enc} (h : colPrefix .add K w = .ok P) (wN : Nat → Nat)
@@ -883,7 +880,7 @@ theorem colPrefixN_eq {op : Op} {K : USize} {a P : Enc} {c : Nat} (h : colPrefix
   · have : r.2 = none := by rw [hk, h0', Nat.zero_sub]; exact Array.getElem?_eq_none (by omega)
     rw [this, h0 h0']; simp [foldCount]
   · rw [foldCount, hk, hl hk0, ← Int64.toNat_toInt,
-      toInt64_toInt (by rw [toNat_toUInt64 (by omega)]; omega), toNat_toUInt64 (by omega)]
+      toInt64_toInt (by rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
     simp
 
 /-- **`Arr.pos n` holds the positions**: row `c` is `c`. -/

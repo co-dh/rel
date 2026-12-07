@@ -276,12 +276,12 @@ theorem Vals.cells_expand_row {A B : Obj} {n m : USize} {lo up : ColB false .i64
   simp only [Function.comp_apply, dif_pos ht, dif_pos hEm]
   obtain ⟨j, hj, hgj⟩ := hp ⟨_, ht⟩
   obtain ⟨hG, hu⟩ := hrun i.1 i.2 (((List.range i.1).map wN).sum + d) (by omega) (by omega)
-  rw [hgj i (by rw [hG, toNat_toUInt64 (by omega)])]; congr 2; apply Fin.ext; rw [← hj]; dsimp only
+  rw [hgj i (by rw [hG, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)])]; congr 2; apply Fin.ext; rw [← hj]; dsimp only
   have es := (colMap_raw hix).2.2.2 _ ht
-  rw [(kgather_word hsg lo.plain _ ht).2, hG, toNat_toUInt64 (by omega), (hse' i.1 i.2).1, hu] at es
+  rw [(kgather_word hsg lo.plain _ ht).2, hG, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), (hse' i.1 i.2).1, hu] at es
   simp only [Op.eval, Except.ok.injEq] at es
   rw [← es, ← UInt64.ofNat_add, Nat.add_sub_cancel_left,
-    toNat_toUInt64 (by have := (hb1 i.1).2.1; have := hwm i.1; omega)]
+    UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := (hb1 i.1).2.1; have := hwm i.1; omega)]
 
 
 /-- Row `i` of `x` where it is not owned is the null, read as `i64` min. -/
@@ -412,7 +412,7 @@ theorem Vals.cells_dense_wf {B : Obj} {n m : USize} {lo up : Arr .i64 n} {f : Va
   obtain ⟨SN, EN, hse', hb1, -⟩ := cellSpan_spec hse hm63 f
   refine Vals.cells_expand_wf hex hY m.toNat (fun i hi => ?_) (by omega) (by omega) hp
   obtain ⟨e1, b1⟩ := cellSpan_width hse' hb1 hw i hi
-  rw [e1, toNat_toUInt64 (by omega)]; exact b1
+  rw [e1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; exact b1
 
 /-- **`ValsB.pack` keeps every owned row**: where a payload is cut (`o = false`, every row owned), cell `i`
 (`[SN, EN)`, `cellSpan_spec`) is laid out at `[Σ_{<i} w, Σ_{≤i} w)` (`Vals.cells`), whose row `Σ_{<i} w + d` is
@@ -642,7 +642,7 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
       (Vals.cells_expand_wf hex h m.toNat (fun i hi => ?_) (by omega) (by omega)
         (ValsB.pack_wf hp (Vals.gather_wf hg' hx.2.2.2) fun _ _ => trivial))
     obtain ⟨e1, b1⟩ := cellSpan_width hse' hb1 hw i hi
-    rw [e1, toNat_toUInt64 (by omega)]; exact b1
+    rw [e1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; exact b1
 
   | o, .set B, _, x, y, h, _, hx, hall => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
@@ -1002,7 +1002,7 @@ theorem cellsAscK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} 
     have ht : ((List.range i.1).map wN).sum + (k - a) < T.toNat := by omega
     obtain ⟨hG, hu⟩ := hrun i.1 i.2 (((List.range i.1).map wN).sum + (k - a)) (by omega) (by omega)
     have hsw := (kgather_word hs L.plain _ ht).2
-    rw [hG, toNat_toUInt64 (by omega), hLw i.1 i.2 hP, ← ha] at hsw
+    rw [hG, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), hLw i.1 i.2 hP, ← ha] at hsw
     have hu' : (raw .i64 T u)[((List.range i.1).map wN).sum + (k - a)]?.getD 0 = (k - a).toUInt64 := by
       rw [hu]; congr 1; omega
     have e0 := (colMap_raw hi0).2.2.2 _ ht

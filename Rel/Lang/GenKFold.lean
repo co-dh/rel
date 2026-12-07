@@ -1042,7 +1042,7 @@ theorem Tab.map_holds {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n
       refine Vals.cells_expand_wf hex hY m.toNat (fun i hi => ?_) (by omega) (by omega)
         (Tab.comp_wf hC wPv wR).2
       obtain ⟨e1, b1⟩ := cellSpan_width hse' hb1 hw i hi
-      rw [e1, toNat_toUInt64 (by omega)]; exact b1
+      rw [e1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; exact b1
     rw [Tab.canon_holds hc ⟨wX, wY⟩]
     constructor
     · rintro ⟨i, rfl, rfl⟩

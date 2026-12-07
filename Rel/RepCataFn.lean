@@ -200,7 +200,7 @@ theorem Tab.cataFnRounds_levels {F : PF Obj true} {n m : USize} {B : Obj} {lo up
         have := congrArg UInt64.toNat hlw'
         have hU : UInt64.size = 2 ^ 64 := rfl
         rw [show j.toUInt64 = UInt64.ofNat j from rfl, show N.toUInt64 = UInt64.ofNat N from rfl,
-          UInt64.toNat_ofNat_of_lt' (by omega), UInt64.toNat_ofNat_of_lt' (by omega)] at this
+          UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at this
         exact this
       subst hjN
       have e : ((List.range (a.toNat + q - Fs[j])).map fun i => ((raw .i64 L.T L.m)[Fs[j] + i]?.getD 0).toNat).sum =
@@ -209,10 +209,10 @@ theorem Tab.cataFnRounds_levels {F : PF Obj true} {n m : USize} {B : Obj} {lo up
         refine congrArg List.sum (List.map_congr_left fun r hr => ?_)
         have hr' := List.mem_range.1 hr
         obtain ⟨i, hi, hm, hlt'⟩ := har (a.toNat + r) (by omega)
-        rw [hm, UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)]
+        rw [hm, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have : UInt64.size = 2 ^ 64 := rfl; omega)]
         simp only [A, PF.arAt, Levels.ri, hi, dif_pos i.2]
       show ((raw .i64 L.T L.s)[a.toNat + q]?.getD 0).toNat = _
-      rw [hsw, e, UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)]
+      rw [hsw, e, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have : UInt64.size = 2 ^ 64 := rfl; omega)]
     -- the arity sums of the level stay inside the next level's block, so below `T`
     have hbound : ∀ q ≤ c.toNat, ((List.range q).map A).sum ≤ L.T.toNat := by
       intro q

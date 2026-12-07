@@ -116,7 +116,7 @@ theorem foldl_max_spec : ∀ (l : List UInt64) (a : UInt64), (∀ x ∈ l, x.toN
       · exact Or.inr (List.mem_cons_of_mem _ e)
 
 theorem toInt64_toInt_nat {x : Nat} (h : x < 2 ^ 63) : x.toUInt64.toInt64.toInt = x := by
-  rw [toInt64_toInt (by rw [toNat_toUInt64 (by omega)]; omega), toNat_toUInt64 (by omega)]
+  rw [toInt64_toInt (by rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
 
 /-- The words of `Nat`s below `2^63` under the signed integer ops `comp` runs: `lt`, `max`, `div`, `mod` are `Nat`'s. -/
 theorem eval_lt_nat {x y : Nat} (hx : x < 2 ^ 63) (hy : y < 2 ^ 63) :
@@ -143,11 +143,11 @@ theorem eval_div_nat {x y : Nat} (hx : x < 2 ^ 63) (hy : y < 2 ^ 63) (h0 : 0 < y
     Op.eval .div x.toUInt64 y.toUInt64 = .ok (x / y).toUInt64 := by
   have hne : (y.toUInt64 == 0) = false := by
     simp only [beq_eq_false_iff_ne, ne_eq]
-    intro e; have := congrArg UInt64.toNat e; rw [toNat_toUInt64 (by omega)] at this; simp at this; omega
+    intro e; have := congrArg UInt64.toNat e; rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at this; simp at this; omega
   show (if (y.toUInt64 == 0) = true then Except.error "Op.div: integer division by 0"
     else Except.ok (Int64.ofInt (Int.fdiv x.toUInt64.toInt64.toInt y.toUInt64.toInt64.toInt)).toUInt64) = _
-  rw [hne, toInt64_toInt (by rw [toNat_toUInt64 (by omega)]; omega),
-    toInt64_toInt (by rw [toNat_toUInt64 (by omega)]; omega), toNat_toUInt64 (by omega), toNat_toUInt64 (by omega),
+  rw [hne, toInt64_toInt (by rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega),
+    toInt64_toInt (by rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega),
     ← Int.ofNat_fdiv]
   exact congrArg Except.ok (UInt64.eq_of_toBitVec_eq rfl)
 
@@ -155,11 +155,11 @@ theorem eval_mod_nat {x y : Nat} (hx : x < 2 ^ 63) (hy : y < 2 ^ 63) (h0 : 0 < y
     Op.eval .mod x.toUInt64 y.toUInt64 = .ok (x % y).toUInt64 := by
   have hne : (y.toUInt64 == 0) = false := by
     simp only [beq_eq_false_iff_ne, ne_eq]
-    intro e; have := congrArg UInt64.toNat e; rw [toNat_toUInt64 (by omega)] at this; simp at this; omega
+    intro e; have := congrArg UInt64.toNat e; rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at this; simp at this; omega
   show (if (y.toUInt64 == 0) = true then Except.error "Op.mod: integer remainder by 0"
     else Except.ok (Int64.ofInt (Int.fmod x.toUInt64.toInt64.toInt y.toUInt64.toInt64.toInt)).toUInt64) = _
-  rw [hne, toInt64_toInt (by rw [toNat_toUInt64 (by omega)]; omega),
-    toInt64_toInt (by rw [toNat_toUInt64 (by omega)]; omega), toNat_toUInt64 (by omega), toNat_toUInt64 (by omega),
+  rw [hne, toInt64_toInt (by rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega),
+    toInt64_toInt (by rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega),
     ← Int.ofNat_fmod]
   exact congrArg Except.ok (UInt64.eq_of_toBitVec_eq rfl)
 
@@ -189,7 +189,7 @@ theorem fold_add_count {N K : USize} {g e o : Enc} (hgs : (raw .i64 N g).size = 
   rw [hc G hG, hgs]
   have hf : (List.range N.toNat).filter (fun k => ((raw .i64 N g)[k]?.getD 0).toNat = G) =
       (List.range N.toNat).filter (fun q => gr q == G) := List.filter_congr fun q hq => by
-    rw [hg q (List.mem_range.1 hq), toNat_toUInt64 (hgr q (List.mem_range.1 hq))]; by_cases e : gr q = G <;> simp [e]
+    rw [hg q (List.mem_range.1 hq), UInt64.toNat_ofNat_of_lt' (hgr q (List.mem_range.1 hq))]; by_cases e : gr q = G <;> simp [e]
   rw [hf, List.map_congr_left (g := fun q => if P q then (1 : UInt64) else 0)
     (fun q hq => he q (List.mem_range.1 (List.mem_filter.1 hq).1)), foldl_add_count, List.countP_filter]
   simp [Bool.and_comm]
@@ -286,7 +286,7 @@ theorem scatter_last_at {N K : USize} {ix e o : Enc} (h : kscatter .last N ix e 
   have hK := K.toNat_lt_size
   have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
   have hat : ∀ q < N.toNat, ((raw .i64 N ix)[q]?.getD 0).toNat = π q := fun q hq => by
-    rw [hix q hq, toNat_toUInt64 (by have := hπ q hq; omega)]
+    rw [hix q hq, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := hπ q hq; omega)]
   intro q hq
   have := ((scatterWords_spec _ _ _ _).2 _ hw).2.2 q (by omega) fun q' h1 h2 e => by
     have e' : ((raw .i64 N ix)[q']?.getD 0).toNat = ((raw .i64 N ix)[q]?.getD 0).toNat := e
@@ -437,21 +437,21 @@ theorem expand_groups {K M : USize} {o sc pm : Enc} (hsc : kscatter .max K o .po
       obtain ⟨G, hG, rfl⟩ := List.mem_map.1 hy
       obtain ⟨hG1, hG2⟩ := List.mem_filter.1 hG
       have hGK : G < K.toNat := by rw [List.mem_range, hgs] at hG1; exact hG1
-      rw [ho G hGK, toNat_toUInt64 (hoN G hGK)] at hG2
+      rw [ho G hGK, UInt64.toNat_ofNat_of_lt' (hoN G hGK)] at hG2
       exact ⟨G, hGK, of_decide_eq_true hG2, raw_pos_word hGK⟩
     obtain ⟨-, h2, h3⟩ := foldl_max_spec _ 0 (fun y hy => by
-      obtain ⟨G, hG, -, rfl⟩ := hmem y hy; rw [toNat_toUInt64 (by omega)]; omega) (by decide)
+      obtain ⟨G, hG, -, rfl⟩ := hmem y hy; rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega) (by decide)
     refine ⟨?_, fun G hG hGx => ?_, ?_⟩
     · rcases h3 with e | e
       · rw [e]; decide
-      · obtain ⟨G, hG, -, e'⟩ := hmem _ e; rw [e', toNat_toUInt64 (by omega)]; omega
+      · obtain ⟨G, hG, -, e'⟩ := hmem _ e; rw [e', UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega
     · have := h2 G.toUInt64 (List.mem_map.2 ⟨G, List.mem_filter.2 ⟨List.mem_range.2 (by rw [hgs]; exact hG),
-        by rw [ho G hG, toNat_toUInt64 (hoN G hG)]; simp [hGx]⟩, raw_pos_word hG⟩)
-      rwa [toNat_toUInt64 (by omega)] at this
+        by rw [ho G hG, UInt64.toNat_ofNat_of_lt' (hoN G hG)]; simp [hGx]⟩, raw_pos_word hG⟩)
+      rwa [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at this
     · rcases h3 with e | e
       · exact Or.inl (by rw [e]; rfl)
       · obtain ⟨G, hG, hGx, e'⟩ := hmem _ e
-        exact Or.inr ⟨G, hG, hGx, by rw [e', toNat_toUInt64 (by omega)]⟩
+        exact Or.inr ⟨G, hG, hGx, by rw [e', UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]⟩
   -- one step of the running max from the previous row's value `pv`
   have step : ∀ t < M.toNat, ∀ pv : UInt64, pv.toNat < 2 ^ 63 → (∀ G < K.toNat, oN G < t → G ≤ pv.toNat) →
       (pv.toNat = 0 ∨ ∃ G < K.toNat, oN G < t ∧ pv.toNat = G) →
@@ -557,7 +557,7 @@ theorem expand_spec {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G, u))
   have htT : t < Tn.toUSize.toNat := by omega
   have hGw : (raw .i64 Tn.toUSize Gc)[t]?.getD 0 = g.toUInt64 := by
     obtain ⟨-, e⟩ := kgather_word hGc ((colPrefix_closed hpm (hF := Or.inr (Verify.kscatter_plain hsc rfl))).2.2) t htT
-    rw [raw_pos_word htT, toNat_toUInt64 (by omega)] at e
+    rw [raw_pos_word htT, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at e
     rw [e]
     obtain ⟨-, lo, alt⟩ := expand_groups hsc hpm (fun g => ((List.range g).map wN).sum) how
       (fun g hg => by have := hSwk g (by omega); omega) hK t (by omega)
@@ -571,7 +571,7 @@ theorem expand_spec {K T : USize} {w G u : Enc} (h : expand K w = .ok (T, G, u))
     rw [← hx]; simp
   refine ⟨hGw, ?_⟩
   have e := (colMap_raw hu).2.2.2 t htT
-  rw [raw_pos_word htT, (kgather_word hog ((colMap_closed (by lockstep) ho).2.2) t htT).2, hGw, toNat_toUInt64 (by omega), how g hg] at e
+  rw [raw_pos_word htT, (kgather_word hog ((colMap_closed (by lockstep) ho).2.2) t htT).2, hGw, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), how g hg] at e
   simp only [Op.eval, Except.ok.injEq] at e
   rw [← e]; exact (UInt64.ofNat_sub h1).symm
 
@@ -760,7 +760,7 @@ theorem Tab.compOne_canon {A B C : Obj}
       ∀ t G, G < k → Sw G ≤ t → t < Sw G + wN G → (raw .i64 Tn.toUSize o)[t]?.getD 0 = (fN G).toUInt64 := by
     intro e o fN hg hne he t G hG h1 h2
     have := hSwm G k hG
-    rw [(kgather_word hg hne t (by omega)).2, hGw t G hG h1 h2, toNat_toUInt64 (by omega), he G hG]
+    rw [(kgather_word hg hne t (by omega)).2, hGw t G hG h1 h2, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), he G hG]
   have hps : ∀ q (hq : q < N.toNat), ps[q]?.getD 0 = ps[q]'(by omega) := fun q hq => by
     rw [List.getElem?_eq_getElem (by omega)]; rfl
   have sg : ∀ G < k, (∀ q, (q < N.toNat ∧ Verify.groupOf Kk N.toNat q = G) ↔ Fs G ≤ q ∧ q < Fs G + cntN G) ∧
@@ -814,9 +814,9 @@ theorem Tab.compOne_canon {A B C : Obj}
       rw [wa1, wmd] at e; simp only [Op.eval, Except.ok.injEq] at e
       rw [← e]; exact (UInt64.ofNat_add _ _).symm
     have wiR := (kgather_word hiR hpN t htT).2
-    rw [wir, toNat_toUInt64 (by omega), hpw _ (by omega)] at wiR
+    rw [wir, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), hpw _ (by omega)] at wiR
     have wpq := (kgather_word hpq hpN t htT).2
-    rw [wqS, toNat_toUInt64 (by omega), hpw _ (by omega)] at wpq
+    rw [wqS, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), hpw _ (by omega)] at wpq
     have qRg := (sgR (Fs G + (t - Sw G) / bN G)).2 ⟨Nat.le_add_right _ _, Nat.add_lt_add_left hr _⟩
     have qSg := (sgA (Fs G + cRN G + (t - Sw G) % bN G)).2 ⟨by omega, by omega⟩
     have hnps : R.n.toNat ≤ ps[Fs G + cRN G + (t - Sw G) % bN G]?.getD 0 :=
@@ -843,8 +843,8 @@ theorem Tab.compOne_canon {A B C : Obj}
     generalize Fs G + cRN G + (t.1 - Sw G) % bN G = a2 at wS qS
     obtain ⟨i, hi, hXi⟩ := ValsB.gather_row R.key hX t
     obtain ⟨j, hj, hYj⟩ := ValsB.gather_row S.val hY t
-    rw [wR, toNat_toUInt64 (by have := hpsN a1 qR.1; omega)] at hi
-    rw [wS, toNat_toUInt64 (by have := hpsN a2 qS.1; omega)] at hj
+    rw [wR, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := hpsN a1 qR.1; omega)] at hi
+    rw [wS, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := hpsN a2 qS.1; omega)] at hj
     have eK : Kk a1 = Kk a2 := (fs.2.2.1 a1 qR.1 a2 qS.1).1 (qR.2.1.trans qS.2.1.symm)
     rw [hkq a1 (by omega), hkq a2 (by omega), ← hps a1 qR.1, ← hps a2 qS.1] at eK
     have ez := ValsB.row_of_codes z _ hzw hes hcs ⟨_, hpsN a1 qR.1⟩ ⟨_, hpsN a2 qS.1⟩ trivial trivial eK
@@ -891,8 +891,8 @@ theorem Tab.compOne_canon {A B C : Obj}
     have htT : t < Tn.toUSize.toNat := by omega
     obtain ⟨i', hi', hXi⟩ := ValsB.gather_row R.key hX ⟨t, htT⟩
     obtain ⟨j', hj', hYj⟩ := ValsB.gather_row S.val hY ⟨t, htT⟩
-    rw [wR, toNat_toUInt64 (by omega)] at hi'
-    rw [wS, toNat_toUInt64 (by omega)] at hj'
+    rw [wR, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at hi'
+    rw [wS, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at hj'
     refine ⟨⟨t, htT⟩, ?_, ?_⟩
     · rw [hXi, ← hia]; exact congrArg _ (Fin.ext hi'.symm)
     · rw [hYj, ← hjc]; exact congrArg _ (Fin.ext hj'.symm)

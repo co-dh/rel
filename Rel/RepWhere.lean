@@ -93,9 +93,9 @@ theorem positions_spec {B : Obj} {n : USize} {P : Tab B B} {X : Vals (.arr B) n}
       rw [← sum_range_succ']; exact sum_range_mono wN hg
     obtain ⟨hG, hu⟩ := hrun g hg (((List.range g).map wN).sum + d) (by omega) (by omega)
     have es := (colMap_raw hix).2.2.2 _ ht
-    rw [(kgather_word hsg lo.plain _ ht).2, hG, toNat_toUInt64 (by omega), (hse' g hg).1, hu] at es
+    rw [(kgather_word hsg lo.plain _ ht).2, hG, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), (hse' g hg).1, hu] at es
     simp only [Op.eval, Except.ok.injEq] at es
-    rw [← es, ← UInt64.ofNat_add, Nat.add_sub_cancel_left, toNat_toUInt64 (by omega)]
+    rw [← es, ← UInt64.ofNat_add, Nat.add_sub_cancel_left, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
   -- the test word of row `t`: `1` where its element is a key of `D = dom P`
   have hbt : ∀ t (ht : t < T.toNat), (raw .i64 T b)[t]?.getD 0 =
       if ∃ y, P.Holds (ValsB.row v ⟨t, ht⟩) y then 1 else 0 := by

@@ -775,7 +775,7 @@ theorem Tab.levels_node_facts : ∃ g : List Nat, (∀ k < L.T.toNat, g.getD k 0
       show ((raw .i64 L.T L.s)[Fs[l] + q]?.getD 0).toNat = _
       rw [hsv]
       have : UInt64.size = 2 ^ 64 := rfl
-      exact UInt64.toNat_ofNat_of_lt' (by omega)
+      exact UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
     have hmem : i ∈ levelOf xs (l + 1) := List.mem_of_getElem? hi
     rw [hlev' (l + 1), List.mem_map] at hmem
     obtain ⟨q', hq', hqi⟩ := hmem

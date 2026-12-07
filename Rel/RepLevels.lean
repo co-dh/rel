@@ -77,7 +77,7 @@ theorem levels_prologue {n m T : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {w
   have hSm : SN i < m.toNat := by omega
   obtain ⟨hG, hu⟩ := hrun i hi _ h1 h2
   have hbt := (kgather_word hgb lo.plain _ ht).2
-  rw [hG, toNat_toUInt64 (by omega), (hse i hi).1] at hbt
+  rw [hG, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), (hse i hi).1] at hbt
   have es := (colMap_raw hr).2.2.2 _ ht
   rw [hbt, hu] at es
   simp only [Op.eval, Except.ok.injEq] at es
@@ -86,7 +86,7 @@ theorem levels_prologue {n m T : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {w
   refine ⟨hEm, hSm, hrt, ?_⟩
   have ed := (colMap_raw hdn).2.2.2 _ ht
   rw [(kgather_word hdr d.plain _ ht).2, (kgather_word hdb d.plain _ ht).2, hrt, hbt,
-    toNat_toUInt64 (by omega), toNat_toUInt64 (by omega)] at ed
+    UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at ed
   simp only [Op.eval, Except.ok.injEq] at ed
   exact ed.symm
 
@@ -379,12 +379,12 @@ theorem levels_rows {T m : USize} {r p r' nx c P e gw f h1 h2 s : Enc} {g F : Li
   have hpw : ∀ t < T.toNat, (raw .i64 T p)[t]?.getD 0 = (g.getD t 0).toUInt64 := fun t h => by
     rw [hp, hgt t h]; simp [hgl, h]
   have R' : ∀ t < T.toNat, (raw .i64 T r')[t]?.getD 0 = (row (g.getD t 0)).toUInt64 := fun t ht => by
-    rw [(kgather_word hr' hrn t ht).2, hpw t ht, toNat_toUInt64 (by have := hgT t ht; omega)]
+    rw [(kgather_word hr' hrn t ht).2, hpw t ht, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := hgT t ht; omega)]
     exact (hrow _ (hgT t ht)).2
   have hcn := kgather_nul hc hnn
   have C : ∀ t < T.toNat, (raw .i64 T c)[t]?.getD 0 = (ar (row (g.getD t 0))).toUInt64 := fun t ht => by
     have hb := (hrow _ (hgT t ht)).1
-    rw [(kgather_word hc hnn t ht).2, R' t ht, toNat_toUInt64 (by omega)]
+    rw [(kgather_word hc hnn t ht).2, R' t ht, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
     exact hnx _ hb
   have hPs := colPrefix_add_sum hP (fun u => ar (row (g.getD u 0))) C
   have hPn := (colPrefix_closed hP).2.2
@@ -408,14 +408,14 @@ theorem levels_rows {T m : USize} {r p r' nx c P e gw f h1 h2 s : Enc} {g F : Li
   refine ⟨R' t ht, C t ht, E t ht, ?_⟩
   obtain ⟨hlk, hh2⟩ := kgather_word h2h hh1n t ht
   have hiw : (raw .i64 T gw)[t]?.getD 0 = (lev t).toUInt64 := by rw [hgww]; simp [ht]
-  rw [hiw, toNat_toUInt64 (by have := hl63 t ht; omega)] at hlk hh2
+  rw [hiw, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := hl63 t ht; omega)] at hlk hh2
   have hj : lev t < F.length := by omega
   obtain ⟨hFT, hFl, hFq⟩ := hF (lev t) hj
   have hFle : F[lev t] ≤ t := Decidable.byContradiction fun hc => hFq t (by omega) rfl
   refine ⟨hj, hFle, ?_⟩
   obtain ⟨-, hh1⟩ := kgather_word h1h hen (lev t) (by omega)
   have hfi : (raw .i64 k.toUSize f)[lev t]?.getD 0 = F[lev t].toUInt64 := by rw [hfw]; simp [hj]
-  rw [hfi, toNat_toUInt64 (by omega), E _ hFT] at hh1
+  rw [hfi, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), E _ hFT] at hh1
   obtain ⟨-, -, -, hsv⟩ := colMap_raw hs
   have := hsv t ht
   rw [hh2, hh1, E t ht] at this

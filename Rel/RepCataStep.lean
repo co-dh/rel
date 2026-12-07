@@ -153,7 +153,7 @@ theorem Levels.bounds_eq {L : Levels} (hA : Enc.Valid L.nlev.toUSize L.first.enc
     rw [hv, Levels.word_eq hv]
   have hw : ∀ j (hj : j < Fs.length), (W j).toUSize.toNat = Fs[j] := fun j hj => by
     simp only [W]
-    rw [hfw j hj,UInt64.toNat_toUSize, UInt64.toNat_ofNat_of_lt' (by have := hlt j hj; have : UInt64.size = 2 ^ 64 := rfl; omega)]
+    rw [hfw j hj,UInt64.toNat_toUSize, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := hlt j hj; have : UInt64.size = 2 ^ 64 := rfl; omega)]
     exact Nat.mod_eq_of_lt (by have := hlt j hj; have : USize.size = 2 ^ System.Platform.numBits := rfl; omega)
   have ha : (W l).toUSize.toNat = Fs[l] := hw l hl
   obtain ⟨a', hae, hat⟩ : ∃ a' : USize, (if l + 1 < L.nlev then (W (l + 1)).toUSize else L.T) = a' ∧
@@ -431,7 +431,7 @@ theorem levels_arity {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : La
   · rw [hr, e1]
     simp only
     have : SN i + u < 2 ^ 64 := by omega
-    rw [Nat.toUInt64, UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)]
+    rw [Nat.toUInt64, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have : UInt64.size = 2 ^ 64 := rfl; omega)]
   · rw [hm, har, e1]
     simp only [Lang.PF.arAt, hlt, ↓reduceDIte]
   · -- the node's slice is one tree (`TreeOK`), so no row owes more children than the slice has rows
@@ -781,7 +781,7 @@ theorem cata_ar_le_one {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols fals
     (hK : K = 0) (r : Fin c.toNat) : F.Sh.2 (Lang.PF.row Sl r) ≤ 1 := by
   obtain ⟨hmn, hw64, hlt⟩ := cata_ar_facts hSl hp hix hms hc hn hnm haT har
   have e : ∀ r : Fin c.toNat, ((raw .i64 c ms)[r.1]?.getD 0).toNat = F.Sh.2 (Lang.PF.row Sl r) := fun r => by
-    rw [hw64 r, UInt64.toNat_ofNat_of_lt' (by have := hlt r; have : UInt64.size = 2 ^ 64 := rfl; omega)]
+    rw [hw64 r, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := hlt r; have : UInt64.size = 2 ^ 64 := rfl; omega)]
   have := (onGt_zero (k := 1) (by decide) hmn (fun i hi => by rw [e ⟨i, hi⟩]; exact hlt ⟨i, hi⟩) hkk hm hw).1 hK r.1 r.2
   rw [e r] at this
   exact this
@@ -820,7 +820,7 @@ theorem onEq_ar {c K : USize} {ms kk o' o : Enc} {k : UInt64} {ar : Fin c.toNat 
       ∀ r : Fin c.toNat, ar r = k.toNat → ∃ j, j < K.toNat ∧ ((raw .i64 K o)[j]?.getD 0).toNat = r.1 := by
   obtain ⟨h1, h2⟩ := selList_mem (onEq_spec hms hkk hm hw) (whereCol_size hw)
   have e : ∀ r : Fin c.toNat, ((raw .i64 c ms)[r.1]?.getD 0 == k) = true ↔ ar r = k.toNat := fun r => by
-    rw [hw64 r, beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_ofNat_of_lt' (by have := hlt r; have : UInt64.size = 2 ^ 64 := rfl; omega)]
+    rw [hw64 r, beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := hlt r; have : UInt64.size = 2 ^ 64 := rfl; omega)]
   refine ⟨fun j hj => ?_, fun r hr => ?_⟩
   · have := h1 j hj
     obtain ⟨hq, hp⟩ := List.mem_filter.1 this
@@ -1590,7 +1590,7 @@ theorem Tab.levels_children_keys {F : Lang.PF Obj true} {n m : USize} {lo up : A
   have hsn : ((raw .i64 L.T L.s)[Fs[l] + p]?.getD 0).toNat = S0 := by
     rw [hsv]
     have : UInt64.size = 2 ^ 64 := rfl
-    exact UInt64.toNat_ofNat_of_lt' (by omega)
+    exact UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
   rw [hsn]
   have hmem : i ∈ levelOf xs (l + 1) := List.mem_of_getElem? hi
   rw [hlev (l + 1), List.mem_map] at hmem

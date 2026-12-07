@@ -118,7 +118,7 @@ theorem compBlocks_canon {R : Tab A B} {S : Tab B C} {nb : Nat} {bid : Arr .i64 
     rw [h00, Int.add_zero] at e
     have hn := toInt64_nonneg (x := (raw .i64 R.n c.enc)[i.1]?.getD 0) (by rw [e]; omega)
     refine ⟨((raw .i64 R.n c.enc)[i.1]?.getD 0).toNat, ?_, by simp⟩
-    have : ((nb - 1).toUInt64.toNat : Int) = (nb - 1 : Nat) := by rw [toNat_toUInt64 (by omega)]
+    have : ((nb - 1).toUInt64.toNat : Int) = (nb - 1 : Nat) := by rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
     omega
   have hT : ∀ a d, T.Holds a d ↔ ∃ b, R.Holds a b ∧ S.Holds b d := fun a d => by
     rw [hH, compBlock_holds h0 hR hS]; constructor

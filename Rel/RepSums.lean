@@ -993,7 +993,7 @@ theorem sum_holds {V : Obj} {n : USize} {X : Vals (.arr V) n} {T : Tab (.arr V) 
     fun g hg t h1 h2 => by
       have := (hG2 g hg (t - off g) (by omega)).1
       rw [show off g + (t - off g) = t by omega] at this
-      rw [this, toNat_toUInt64 (by omega)]
+      rw [this, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
   have hruns : ∀ a b c, a ≤ b → b ≤ c → c < T'.toNat → (Enc.raw .i64 T' G)[a]?.getD 0 = (Enc.raw .i64 T' G)[c]?.getD 0 →
       (Enc.raw .i64 T' G)[b]?.getD 0 = (Enc.raw .i64 T' G)[a]?.getD 0 := fun a b c hab hbc hc e => by
     obtain ⟨hg, ha1, -⟩ := hpos a (by omega)
@@ -1021,7 +1021,7 @@ theorem sum_holds {V : Obj} {n : USize} {X : Vals (.arr V) n} {T : Tab (.arr V) 
     simp only [Option.map_some, Option.getD_some, hl]
     rw [(firsts_spec _ _).2.1 t]
     have e0 : (t - off ((Enc.raw .i64 T' G)[t]?.getD 0).toNat).toUInt64 = 0 ↔ t = off ((Enc.raw .i64 T' G)[t]?.getD 0).toNat :=
-      ⟨fun e => by have := congrArg UInt64.toNat e; rw [toNat_toUInt64 (by omega)] at this; simp at this; omega,
+      ⟨fun e => by have := congrArg UInt64.toNat e; rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at this; simp at this; omega,
        fun e => by rw [← e, Nat.sub_self]; rfl⟩
     by_cases h0 : t = off ((Enc.raw .i64 T' G)[t]?.getD 0).toNat
     · rw [if_pos (e0.2 h0)]
@@ -1052,11 +1052,11 @@ theorem sum_holds {V : Obj} {n : USize} {X : Vals (.arr V) n} {T : Tab (.arr V) 
     obtain ⟨-, hg1t⟩ := hGt _ ht
     have ha := hA _ ht; simp only [Op.eval, Except.ok.injEq] at ha
     obtain ⟨-, hvt⟩ := hVt _ ht
-    rw [hGk, toNat_toUInt64 (by omega), (hw1 g hg).1] at hg1t
+    rw [hGk, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), (hw1 g hg).1] at hg1t
     rw [hg1t, hUk] at ha
     have hkm : SN g + k < m.toNat := by rcases (hb1 g).2.2 with h | h <;> omega
     have han : ((SN g).toUInt64 + k.toUInt64).toNat = SN g + k := by
-      rw [UInt64.toNat_add, toNat_toUInt64 (by omega), toNat_toUInt64 (by omega)]; omega
+      rw [UInt64.toNat_add, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega
     rw [hvt, ← ha, han]
     simp only [hrow ⟨g, hg⟩, List.getElem_map, List.getElem_range', Nat.one_mul, hkm, dif_pos, Vals.row_atom,
       Arr.get_ofBits hu]

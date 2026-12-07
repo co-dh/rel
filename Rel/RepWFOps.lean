@@ -390,7 +390,7 @@ theorem map_wf {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n} {t : 
     have wC := comp_wf hC ⟨trivial, Vals.gather_wf hv hX.2.2.2⟩ hR
     refine canon_wf h ⟨hX, Vals.cells_expand_wf hex hY m.toNat (fun i hi => ?_) (by dsimp only; omega) (by dsimp only; omega) wC.2⟩
     obtain ⟨e1, b1⟩ := cellSpan_width hse' hb1 hw i hi
-    rw [e1, toNat_toUInt64 (by omega)]; exact b1
+    rw [e1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; exact b1
   simp only [Except.bind_eq_ok'] at h
   obtain ⟨I, hI, N, hN, z, hz, h⟩ := h
   refine foldRounds_wf (fun _ _ => peelL_wf) (fun acc el t hs wa wel => ?_) h (idU_wf hI hX) (nil_wf hN hX)
