@@ -1290,13 +1290,6 @@ def addConst (c : Name) (ty v : Lean.Expr) : MetaM Unit := withCurrHeartbeats do
   addAndCompile (.defnDecl { name := c, levelParams := [], type := ty, value := v, hints, safety := .safe })
 
 
-/-- The list `xs : List ty` as a term of depth logarithmic in its length: `List.append` of halves, each run of at most
-    64 a literal. A `List.cons` spine nests as deep as the list, and a 10⁵-element one passed `maxRecDepth` (OBJ-DEPTH). -/
-def listE (ty : Lean.Expr) (xs : Array Lean.Expr) (lo := 0) (hi := xs.size) : Lean.Expr :=
-  if hi ≤ lo + 64 then (xs.extract lo hi).foldr (mkApp3 (mkConst ``List.cons [0]) ty) (mkApp (mkConst ``List.nil [0]) ty)
-  else mkApp3 (mkConst ``List.append [0]) ty (listE ty xs lo ((lo + hi) / 2)) (listE ty xs ((lo + hi) / 2) hi)
-termination_by hi - lo
-
 /-- The bytes `b` as the text `Gen.word` reads: each 512 bytes (64 words) one little-endian `Nat`, the last one
     zero-padded. One `Nat` per chunk, not one per column: the compiler recurses once per chunk, and at 128 bytes a dense
     100000-row column passed `maxRecDepth`. -/
@@ -1306,7 +1299,7 @@ def natE (b : ByteArray) : Lean.Expr :=
   let rec go (o : Nat) : Nat → Nat
     | 0 => (Nat.fold 8 (fun k _ (acc : UInt64) => acc <<< 8 ||| (b[o + (7 - k)]?.getD 0).toUInt64) 0).toNat
     | d + 1 => go o d ||| go (o + 8 * 2 ^ d) d <<< (64 * 2 ^ d)
-  listE (mkConst ``Nat) ((Array.range ((b.size + 511) / 512)).map fun c => toExpr (go (512 * c) 6))
+  toExpr (Nat.foldRev ((b.size + 511) / 512) (fun c _ acc => go (512 * c) 6 :: acc) [])
 
 /-- `rfl : l = r` stated at `l = r`, not at `r = r`: v4.33+ unifies a proof argument's type at `.implicit`, where
     `r = r` meets the parameter's `l = r` only by unfolding `l`'s non-reducible def (`QAtomicType.width`, `Obj.band`). -/
@@ -1334,7 +1327,12 @@ def litE (b : ByteArray) : LitM Lean.Expr := do
 
 /-- An atom column rebuilt from its words (`Enc.words`, read back by `Gen.atom`), a boolean one included. -/
 def atomE (t : Rel.QAtomicType) (n : USize) (x : Arr t n) : LitM Lean.Expr := do
-  pure (g ``Gen.atom #[toExpr t, uE n, ← litE (x.enc.words n), widthRfl t])
+  let b := x.enc.words n
+  let w (i : Nat) : UInt64 := Column.bitsAt b (8 * i) 8
+  -- past one chunk of the text, consecutive words (a range's or a named object's universe) as one `Gen.range` node
+  if n.toNat > 64 && (List.range n.toNat).all fun i => w i == w 0 + i.toUInt64 then
+    return g ``Gen.range #[toExpr t, uE n, toExpr (w 0), widthRfl t]
+  pure (g ``Gen.atom #[toExpr t, uE n, ← litE b, widthRfl t])
 
 /-- A nullable column's words (`Enc.words`) and its null rows (`nulMask`) as the bitmap `packOf` packs, the two
     texts `Gen.opt` reads back. -/
