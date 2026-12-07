@@ -112,6 +112,7 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
     unless t.getKind == ``cReason do failAt t "expected a reason line `[⊑] := n`"
     unless u.getKind == ``cTerm do failAt u "expected a term after the reason line"
     let q ← posOf u; let x ← expr u[0]; let r ← posOf t[3]
+    let tac := if t[5].getNumArgs == 0 then none else some t[5][1]
     -- a qualified reason, `laws.estMap`, is read as a term reads `m.x`; a bare one is one word
     let m ← match t[3][0] with
       | .ident _ _ c _ => if c.isAtomic then wordOf t[3] else onText t[3] (tokText t[3][0]) Parse.name
@@ -124,7 +125,7 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
       if t[2].getNumArgs != 0 then failAt t[3] s!"`{m}` is a hypothesis of `{n}`, not a definition"
       if t[4].getNumArgs != 0 then failAt t[4] s!"the hypothesis `{m}` takes no arguments"
       unless eqn do failAt t[3] s!"the hypothesis `{m}` is a test applied, not an equation a step can cite"
-      return (q, isEq, x, Why.hyp r m i)
+      return (q, isEq, x, Why.hyp r m i tac)
     let st ← get
     -- a name not the program's is the registry's, through the resolver (§2.3), whose refusal (ambiguous) is the error
     let own := st.known.any (fun k => k.1 == m || k.1 == Parse.infixKey m) || st.thms.contains m
@@ -139,8 +140,10 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
     let args ← if t[4].getNumArgs == 0 then pure [] else t[4][1].getSepArgs.toList.mapM expr
     if t[2].getNumArgs != 0 && !args.isEmpty then failAt t[4] s!"`≜ {m}` unfolds a definition: it takes no arguments"
     let why ← if t[2].getNumArgs == 0 then
-        if isThm then pure (Why.thm r m (if st.thms.contains m then none else ex.map (·.const)) args)
+        if isThm then pure (Why.thm r m (if st.thms.contains m then none else ex.map (·.const)) args tac)
         else failAt t[3] (if isDef then s!"`{m}` is a definition; write `≜ {m}`" else s!"unknown theorem '{m}'")
+      -- an unfolding has no law for a tactic to use: both sides elaborate to one term (`certifyCalc`)
+      else if tac.isSome then failAt t[5] s!"`≜ {m}` unfolds a definition: it takes no `by`"
       else if isDef then pure (Why.unfold r m)
         else failAt t[3] (if isThm then s!"`{m}` is a theorem, not a definition"
           else s!"unknown definition '{m}'")

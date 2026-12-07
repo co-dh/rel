@@ -105,6 +105,15 @@ def relTokensFn (p : ParserFn) : ParserFn := adaptUncacheableContextFn (fun c =>
 
 def relTokens (p : Parser) : Parser := { p with fn := relTokensFn p.fn }
 
+/-- `p` read with the environment's own token table, which `relTokenTable` narrows (`simp?` is a token it drops). The
+    token `p` peeked past its end is forgotten, so the program's next line is lexed with the program's tokens again. -/
+def leanTokensFn (p : ParserFn) : ParserFn := fun c s =>
+  let s := adaptUncacheableContextFn (fun c => { c with tokens := getTokenTable c.env }) p c s
+  { s with cache := { s.cache with tokenCache := {} } }
+
+/-- `p`'s tokens are Lean's, already in the table, and no connective of the Rel grammar (`relGrammarTokens`). -/
+def leanTokens (p : Parser) : Parser := { fn := leanTokensFn p.fn, info := { p.info with collectTokens := id } }
+
 /-- A declaration ends at its line (§c): juxtaposition never reaches the next line's name. -/
 def sameLine : Parser := checkLineEq "the declaration's line"
 
@@ -137,6 +146,13 @@ open PrettyPrinter in
 @[combinator_formatter relTokens] def relTokens.formatter (p : Formatter) : Formatter := p
 open PrettyPrinter in
 @[combinator_parenthesizer relTokens] def relTokens.parenthesizer (p : Parenthesizer) : Parenthesizer := p
+open PrettyPrinter in
+@[combinator_formatter leanTokens] def leanTokens.formatter (p : Formatter) : Formatter := p
+open PrettyPrinter in
+@[combinator_parenthesizer leanTokens] def leanTokens.parenthesizer (p : Parenthesizer) : Parenthesizer := p
+
+/-- The tactic after a calc reason, `⊑ := n(args) by gcongr`: Lean's `tacticSeq`, read with Lean's tokens. -/
+@[run_parser_attribute_hooks] def byTactic : Parser := leanTokens Tactic.tacticSeq
 open PrettyPrinter in
 @[combinator_formatter kwBack] def kwBack.formatter (p : Formatter) : Formatter := p
 open PrettyPrinter in
@@ -297,8 +313,9 @@ syntax (name := sInfix) "_" relWord "_" "(" relParam,+ ")" (relType)? "≜" rel 
 -- after a program still ends it (`kwBack`); the chain alternates terms and reason lines, `t₀ ⏎ := n₁ ⏎ t₁ ⏎ …`, each
 -- on its own line, indented past the statement, read from its own position so that juxtaposition reaches along its
 -- line (`sameLine`); a reason is `[⊑] := [≜] n[(args)]`, the link `=` when it has no operator
--- a reason cites a theorem at its arguments, `:= estMap(zero, ≥)`, as a definition is applied (`rApp`)
-syntax (name := cReason) (cmpOp)? " := " ("≜")? relWord (noWs "(" rel,+ ")")? : relStep
+-- a reason cites a theorem at its arguments, `:= estMap(zero, ≥)`, as a definition is applied (`rApp`); `by tac` says
+-- how the law is used: `tac` closes the step with the law as `h`, where no `by` matches the law against the step
+syntax (name := cReason) (cmpOp)? " := " ("≜")? relWord (noWs "(" rel,+ ")")? (" by " byTactic)? : relStep
 syntax (name := cTerm) rel : relStep
 syntax relLink := colGt withPosition(relStep) colGt withPosition(relStep)
 -- a hypothesis: `e = f`, `e ⊑ f`, or a test applied; above level 0, so no fixed point `μX : φ` starts one; `h : e = f`
