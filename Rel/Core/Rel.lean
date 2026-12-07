@@ -78,10 +78,6 @@ theorem graph_recip_graph (f : α → γ) (g : β → γ) (a : α) (b : β) : (g
 
 /-! ### Laws -/
 
-theorem id_comp (R : Rel α β) : 𝟙 α ∘r R = R := ext fun _ _ => ⟨fun ⟨_, h, hR⟩ => h ▸ hR, fun hR => ⟨_, rfl, hR⟩⟩
-
-theorem comp_id (R : Rel α β) : R ∘r 𝟙 β = R := ext fun _ _ => ⟨fun ⟨_, hR, h⟩ => h ▸ hR, fun hR => ⟨_, hR, rfl⟩⟩
-
 /-- `⟨π₁, π₂⟩ = 𝟙`: the product relator at identities. -/
 theorem rpair_fst_snd : rpair (graph Prod.fst) (graph Prod.snd) = 𝟙 (α × β) :=
   ext fun _ _ => ⟨fun ⟨h1, h2⟩ => (Prod.ext h1 h2).symm, fun h => by subst h; exact ⟨rfl, rfl⟩⟩

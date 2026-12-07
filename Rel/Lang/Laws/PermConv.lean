@@ -74,7 +74,7 @@ theorem Tm.permConv_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ 
     ((Tm.comp .id (Tm.fold (Tm.ran (Tm.closedNil B)) (Tm.permStep B))).conv).den ρ =
       (Tm.arg (.call [k] c none os (.fold (Tm.ran (Tm.closedNil B)) (.var k))) (Tm.permStep B)).den ρ := by
   change (𝟙 _ ∘r foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
-  rw [Core.Rel.id_comp]
+  rw [Relation.eq_comp]
   change (foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° =
     foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Val.empty.bind k ((Tm.permStep B).den ρ)) k _ _)
   rw [Val.bind_apply _ _ _ rfl rfl, Tm.permFold_den]
@@ -85,7 +85,7 @@ theorem Tm.permCall_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ 
     (Tm.arg (.call [k] c none os (.fold (Tm.ran (Tm.closedNil B)) (.var k))) (Tm.permStep B)).den ρ = permDen := by
   rw [← Tm.permConv_den]
   change (𝟙 _ ∘r foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
-  rw [Core.Rel.id_comp, Tm.permFold_den]
+  rw [Relation.eq_comp, Tm.permFold_den]
   exact permDen_conv
 
 end Rel.Lang

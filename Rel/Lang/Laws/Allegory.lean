@@ -25,6 +25,6 @@ theorem Tm.compMono_den {A B C : Obj} {T : Tm A B} {R S : Tm B C} (ρ : Val) (h 
 
 /-- `X 𝟙 = 𝟙 X`. -/
 theorem Tm.idComm_den {A B : Obj} {X : Tm A B} (ρ : Val) : Tm.den ρ (X.comp .id) = Tm.den ρ (Tm.id.comp X) := by
-  simp only [Tm.den, Core.Rel.comp_id, Core.Rel.id_comp]
+  simp only [Tm.den, Relation.comp_eq, Relation.eq_comp]
 
 end Rel.Lang

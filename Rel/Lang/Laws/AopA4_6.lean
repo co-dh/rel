@@ -33,7 +33,7 @@ theorem Tm.singleton_natural_den {A B : Obj} {f : Tm A B} (ρ : Val)
     (hf : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ) (hs : (Tm.comp f.conv f).den ρ ≤ (Tm.id (A := B)).den ρ) :
     (Tm.comp f (Tm.id (A := B)).setLam).den ρ = f.setLam.den ρ := by
   have := Tm.lam_fusion_den (R := Tm.id) ρ hf hs
-  simp only [Tm.setLam, Tm.toSet, Tm.den, Core.Rel.comp_id] at this ⊢
+  simp only [Tm.setLam, Tm.toSet, Tm.den, Relation.comp_eq] at this ⊢
   exact this.symm
 
 end Rel.Lang

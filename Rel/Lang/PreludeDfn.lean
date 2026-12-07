@@ -134,7 +134,7 @@ theorem Tm.foldIDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   have key : ∀ {E V : Obj} (Te Te' : _root_.Rel V.El V.El) (TS : _root_.Rel (Obj.prod V E).El V.El),
       (∀ v, (∃ a, Te a v) ↔ ∃ a, Te' a v) → foldDen Te TS = foldDen Te' TS := fun Te Te' TS h => by
     funext xs w; apply propext; rw [foldDen_start, foldDen_start]; simp only [h]
-  simp only [Tm.foldIDef, Tm.den, Tm.argDen, hran, hRU, cast_eq, Core.Rel.comp_id, Core.Rel.id_comp, Relation.comp_assoc]
+  simp only [Tm.foldIDef, Tm.den, Tm.argDen, hran, hRU, cast_eq, Relation.comp_eq, Relation.eq_comp, Relation.comp_assoc]
   rw [key (E := Obj.inst ph σ (Obj.atom .u8)) (V := Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))) _ (Tm.den ρ (Tm.ran (Tm.pair Tm.id (Tm.comp (Tm.var 3 : Tm (Obj.inst ph σ (Obj.atom .general)) (.prod (Obj.inst ph σ (Obj.atom .u1)) (Obj.inst ph σ (Obj.atom .u1)))) Tm.outr) : Tm (Obj.inst ph σ (Obj.atom .general)) (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1)))) : Tm (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))) (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))))) _ ?hseed]
   · exact Iff.rfl
   case hseed =>

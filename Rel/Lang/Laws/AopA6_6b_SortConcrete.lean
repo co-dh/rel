@@ -59,7 +59,7 @@ theorem Tm.selectionSort_den {B : Obj} {P O : Tm (.arr B) (.arr B)} {K : Tm (.pr
     (Tm.selectProviso_den ρ hK hs hsel)
   refine fun w xs h => ?_
   have h' : (𝟙 _ ∘r (Tm.fold (Tm.ran e) S.conv).den ρ) xs w := h
-  rw [Core.Rel.id_comp] at h'
+  rw [Relation.eq_comp] at h'
   obtain ⟨u, hu, hPu⟩ := hf xs w h'
   rw [← hO] at hu
   obtain rfl : xs = u := hOid xs u hu

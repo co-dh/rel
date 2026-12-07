@@ -46,7 +46,7 @@ theorem Tm.map_is_map_entire_den {A B : Obj} {f : Tm A B} (ρ : Val)
     (Tm.id (A := .arr A)).den ρ ≤
       (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f)
         (Tm.conv (Tm.comp Tm.id (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f)))).den ρ := by
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.id_comp] at h ⊢
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Relation.eq_comp] at h ⊢
   exact mapDen_entire h
 
 /-- `map_is_map`, simple half, at `F(R)`: `f° f ≤ 𝟙` gives `F(f)° F(f) ≤ 𝟙`. -/
@@ -54,7 +54,7 @@ theorem Tm.map_is_map_simple_den {A B : Obj} {f : Tm A B} (ρ : Val)
     (h : (Tm.comp (Tm.conv f) f).den ρ ≤ (Tm.id (A := B)).den ρ) :
     (Tm.comp (Tm.conv (Tm.comp Tm.id (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f)))
         (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f)).den ρ ≤ (Tm.id (A := .arr B)).den ρ := by
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Core.Rel.id_comp] at h ⊢
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Relation.eq_comp] at h ⊢
   exact mapDen_simple h
 
 /-- `map_inter_le` at `F(R)`: `F(R ∩ S) ≤ F(R) ∩ F(S)`. -/

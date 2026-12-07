@@ -419,9 +419,9 @@ def denRules : MetaM Meta.SimpTheorems := do
   rules ← rules.addConst `Rel.Lang.Val.bind_ne
   -- a call is its body read under its arguments (`Tm.den`'s `call` and `argDen`), where a converse's operand
   -- elaborates as `𝟙 ≫ S`: so a definition applied inline and called mean one relation once `𝟙 ≫` is dropped
-  rules ← rules.addConst `Rel.Core.Rel.id_comp
+  rules ← rules.addConst `Relation.eq_comp
   -- and `R 𝟙` is `R` alike: a citation at a bare `𝟙` (`lpComp(R, S, 𝟙, U)`) leaves `R 𝟙` where the step has `R`
-  rules ← rules.addConst `Rel.Core.Rel.comp_id
+  rules ← rules.addConst `Relation.comp_eq
   -- a polynomial relator at identities is `𝟙` (`⟨π₁,π₂⟩`, `[inl,inr]`), and `dom(𝟙)` is `𝟙`: so the guard
   -- `dom(F(𝟙,𝟙))` that a call's converse operand reads at an `F` argument (`P(F(R,S))`) drops
   for n in [`Rel.Core.Rel.rpair_fst_snd, `Rel.Core.Rel.inl_inr_union, `Rel.Lang.Prim.den_domRow_id] do

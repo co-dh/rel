@@ -114,7 +114,7 @@ theorem Tm.anyDef_pullDef (ρ : Val) {A B : Obj} (c : Tm A B) (Q : Tm B B)
   rw [Tm.anyDef_den ρ c _ hpull, Tm.pullDef_den ρ c Q hQ, ← e, h]
   show _ = (Tm.ran c).den ρ ∩ Q.den ρ
   rw [Tm.ran_den ρ c]
-  simp only [Core.Rel.any, Core.Rel.id_comp, Core.Rel.comp_id, flip_flip]
+  simp only [Core.Rel.any, Relation.eq_comp, Relation.comp_eq, flip_flip]
 
 /-- T4′ `∃_{f g} = ∃_g ∃_f` for a coreflexive `P`. -/
 theorem Tm.anyDef_comp (ρ : Val) {A B C : Obj} (f : Tm A B) (g : Tm B C) (P : Tm A A)

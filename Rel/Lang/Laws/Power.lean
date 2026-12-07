@@ -64,7 +64,7 @@ theorem Tm.pCallAt_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Na
 
 theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B) :
     (Tm.pCall k c cv os S).den ρ = pDen (S.den ρ) :=
-  Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Core.Rel.id_comp]) S
+  Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Relation.eq_comp]) S
 
 theorem pDen_comp (R : _root_.Rel (Obj.El A) (Obj.El B)) (S : _root_.Rel (Obj.El B) (Obj.El C)) :
     pDen (R ∘r S) = pDen R ∘r pDen S := by

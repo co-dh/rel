@@ -80,6 +80,6 @@ theorem Tm.left_div_inter_den {A B C : Obj} {S : Tm A B} {R R' : Tm A C} (ρ : V
 theorem Tm.one_le_div_self_den {A B : Obj} {X : Tm A B} (ρ : Val) :
     (Tm.id (A := A)).den ρ ≤ (Tm.rdiv X X Tm.id Tm.id).den ρ := by
   simp only [Tm.den, rdivDen_id]
-  exact (galois_rdiv _ _ _).1 (by show _ ∘r _ ≤ _; rw [Core.Rel.id_comp])
+  exact (galois_rdiv _ _ _).1 (by show _ ∘r _ ≤ _; rw [Relation.eq_comp])
 
 end Rel.Lang

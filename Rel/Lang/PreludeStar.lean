@@ -46,6 +46,6 @@ theorem Tm.starDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   simp only [Tm.den] at h ⊢
   rw [← h]
   simp only [Tm.starDef, Tm.den, Val.bind_ne (show 0 ≠ 2 by decide), Val.bind_ne (show 1 ≠ 2 by decide), hU]
-  simp only [Core.Rel.id_comp]
+  simp only [Relation.eq_comp]
 
 end Rel.Lang

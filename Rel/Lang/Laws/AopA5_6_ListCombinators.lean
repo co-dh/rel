@@ -102,7 +102,7 @@ theorem Tm.subseqAlgLam_den {C D E : Obj} {X : Tm C D} {S : Tm D (.arr E)} (ρ :
   have l := Tm.Λ_junc_den (R := Tm.comp (Tm.id (A := .one)) (Tm.nil (A := .one) (B := E))) (S := Tm.comp X S) ρ
   have hn : (Tm.comp (Tm.id (A := .one)) (Tm.nil (A := .one) (B := E))).setLam.den ρ
       = (Tm.comp (Tm.nil (A := .one) (B := E)) (Tm.id (A := .arr E)).setLam).den ρ := by
-    rw [Tm.lamNilSingleton_den]; simp only [Tm.setLam, Tm.toSet, Tm.den, Core.Rel.id_comp]
+    rw [Tm.lamNilSingleton_den]; simp only [Tm.setLam, Tm.toSet, Tm.den, Relation.eq_comp]
   have e' : (Tm.comp (Tm.junc (Tm.comp Tm.id Tm.inl) (Tm.comp X Tm.inr)) (Tm.junc (Tm.nil (A := .one) (B := E)) S)).setLam.den ρ
       = (Tm.junc (Tm.comp (Tm.id (A := .one)) (Tm.nil (A := .one) (B := E))) (Tm.comp X S)).setLam.den ρ := by
     simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢; rw [e]

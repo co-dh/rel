@@ -44,7 +44,7 @@ theorem Tm.fmap_recip_den {A B : Obj} {R : Tm A B} (ρ : Val) :
     (Tm.conv (Tm.comp Tm.id (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R))).den ρ =
       (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr A)) (Tm.conv R)).den ρ := by
   show ((𝟙 _ ∘r (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ))° = (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr A)) (Tm.conv R)).den ρ
-  rw [Tm.fmap_den, Tm.fmap_den, Core.Rel.id_comp]; exact mapDen_recip _
+  rw [Tm.fmap_den, Tm.fmap_den, Relation.eq_comp]; exact mapDen_recip _
 
 
 theorem mapDen_snoc {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : List A.El) (x : A.El) (zs : List B.El) :

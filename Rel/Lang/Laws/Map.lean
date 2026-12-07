@@ -32,7 +32,7 @@ theorem Tab.simple_of_one {B : Obj} (T : Tab .one B) (hn : T.n.toNat = 1) : Rela
 theorem Tm.dom_single {B : Obj} {T : Tab .one B} {m : USize} {U : Vals .one m}
     (hn : T.n.toNat = 1 := by first | decide | simp [Rel.Lang.Gen.relV, USize.toNat_ofNat_of_lt_32]) (hm : 0 < m.toNat := by first | decide | simp [Rel.Lang.Gen.relV, USize.toNat_ofNat_of_lt_32]) (ρ : Val) :
     Tm.den ρ ((Tm.prim domRow).arg (Tm.val T)) = Tm.den ρ ((Tm.uni U).comp Tm.id) := by
-  simp only [Tm.den, Tm.argDen, Prim.den_domRow, Core.Rel.comp_id]
+  simp only [Tm.den, Tm.argDen, Prim.den_domRow, Relation.comp_eq]
   rw [dom_of_entire (Tab.entire_of_one T hn)]
   exact funext fun a => funext fun _ => propext
     ⟨fun e => ⟨⟨0, hm⟩, rfl, e ▸ rfl⟩, fun _ => rfl⟩
@@ -59,7 +59,7 @@ theorem Tm.corefl_tab {A : Obj} {T : Tab A A} {m : USize} {U : Vals A m} {k l : 
     (ρ : Val) :
     Tm.den ρ (Tm.val T) ≤ (Tm.den ρ ((Tm.uni U).comp Tm.id)) := by
   subst hk hl
-  simp only [Tm.den, Core.Rel.comp_id]
+  simp only [Tm.den, Relation.comp_eq]
   refine fun a b ⟨i, ha, hb⟩ => ?_
   obtain ⟨e, j, hj⟩ := hT i
   exact ⟨j, (hj.trans (e.symm.trans ha)).symm, (hj.trans hb).symm⟩
@@ -75,7 +75,7 @@ theorem Tm.simple_tab {A B : Obj} {T : Tab A B} {m : USize} {U : Vals B m} {k l 
     (ρ : Val) :
     Tm.den ρ ((Tm.val T).conv.comp (Tm.val T)) ≤ (Tm.den ρ ((Tm.uni U).comp Tm.id)) := by
   subst hk hl
-  simp only [Tm.den, Core.Rel.comp_id]
+  simp only [Tm.den, Relation.comp_eq]
   refine fun b b' h => ?_
   obtain ⟨_, ⟨i, ha, hb⟩, ⟨i', ha', hb'⟩⟩ := h
   obtain ⟨j, hj⟩ := hU i

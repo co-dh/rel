@@ -75,7 +75,7 @@ theorem PF.mapConv_den (ρ : Val) : ∀ {b : Bool} (F : PF Obj b) {σ τ : Nat �
         (Core.Rel.graph Prod.snd ∘r ((G.mapConv R).den ρ ∘r 𝟙 _)) =
       (Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r (PF.map PF.tmAlg F R).den ρ)
         (Core.Rel.graph Prod.snd ∘r (PF.map PF.tmAlg G R).den ρ))°
-    rw [F.mapConv_den ρ R, G.mapConv_den ρ R, Core.Rel.comp_id, Core.Rel.comp_id]
+    rw [F.mapConv_den ρ R, G.mapConv_den ρ R, Relation.comp_eq, Relation.comp_eq]
     funext p q
     refine propext ⟨?_, ?_⟩ <;> rintro ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩ <;> exact ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩
   | _, .sum F G _, _, _, R => by
@@ -158,6 +158,6 @@ theorem Tm.gmapMeet_den {b : Bool} (F : PF Obj b) {A B : Obj} (R S : Tm A B) (ρ
 theorem Tm.gmapIdLax_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val) :
     (Tm.comp (PF.map PF.tmAlg F fun _ => R) Tm.id).den ρ ≤ (Tm.comp Tm.id (PF.map PF.tmAlg F fun _ => R)).den ρ := by
   show Relation.Comp _ (Core.Rel.id _) ≤ Relation.Comp (Core.Rel.id _) _
-  rw [Core.Rel.comp_id, Core.Rel.id_comp]
+  rw [Relation.comp_eq, Relation.eq_comp]
 
 end Rel.Lang

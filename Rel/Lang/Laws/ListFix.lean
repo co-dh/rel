@@ -125,7 +125,7 @@ theorem Tm.prodCross_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Val
   rw [Tm.prod_den]
   change (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ ∘r (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ = _
   rw [pairComp_den, pairComp_den, Core.Rel.rprodMap_comp]
-  simp only [Tm.den, Core.Rel.id_comp, Core.Rel.comp_id]
+  simp only [Tm.den, Relation.eq_comp, Relation.comp_eq]
 
 /-- `(A×𝟙)(𝟙×B) = A×B`, `Tm.prodCross_den` in the other order. -/
 theorem Tm.prodCrossR_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Val) :
@@ -136,7 +136,7 @@ theorem Tm.prodCrossR_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Va
   rw [Tm.prod_den]
   change (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ ∘r (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ = _
   rw [pairComp_den, pairComp_den, Core.Rel.rprodMap_comp]
-  simp only [Tm.den, Core.Rel.id_comp, Core.Rel.comp_id]
+  simp only [Tm.den, Relation.eq_comp, Relation.comp_eq]
 
 /-! ### LF-3b: `zip`, `τ` and `fold1` (§3, §5) -/
 
@@ -259,7 +259,7 @@ theorem Tm.fold1Fmap_den {C A B : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
     rw [pairComp_den, pairComp_den, pairComp_den, pairComp_den, ← Relation.comp_assoc, ← Relation.comp_assoc]
     congr 1
     rw [Core.Rel.rprodMap_comp, Core.Rel.rprodMap_comp]
-    simp only [Tm.den, Core.Rel.id_comp, Core.Rel.comp_id]
+    simp only [Tm.den, Relation.eq_comp, Relation.comp_eq]
   change Tm.den ρ _ ∘r (Tm.den ρ _ ∘r Tm.den ρ _) = Tm.den ρ _ ∘r Tm.den ρ _
   rw [← Relation.comp_assoc]
   exact congrArg (· ∘r _) key
@@ -626,12 +626,12 @@ theorem Tm.catFork_den {A B C : Obj} {X Y : Tm C (.arr A)} {S : Tm A B} (ρ : Va
 theorem toListConv_den {A : Obj} (ρ : Val) :
     (Tm.conv (Tm.comp .id (.prim toListRow : Tm (.nonEmpty A) (.arr A)))).den ρ =
       (Tm.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A)).den ρ := by
-  simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Core.Rel.id_comp]
+  simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Relation.eq_comp]
 
 theorem toNonEmptyConv_den {A : Obj} (ρ : Val) :
     (Tm.conv (Tm.comp .id (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A)))).den ρ =
       (Tm.prim toListRow : Tm (.nonEmpty A) (.arr A)).den ρ := by
-  simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Core.Rel.id_comp, flip_flip]
+  simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Relation.eq_comp, flip_flip]
 
 /-- `L(R) nonEmpty = nonEmpty L(R)`: `L(R)` keeps the length. -/
 theorem Tm.fmapNonEmpty_den {A B : Obj} {os os' : List Obj} {R : Tm A B} (ρ : Val) :
@@ -719,7 +719,7 @@ theorem alSolve_den {A B : Obj} {X : Tm (.nonEmpty A) B} {Y : Tm (.sum A (.prod 
     (h : (Tm.comp (.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)) X).den ρ = Y.den ρ) :
     X.den ρ = (Tm.comp (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A)))) Y).den ρ := by
   rw [Tm.den_comp_eq, ← h, Tm.den_comp_eq, ← Relation.comp_assoc, ← Tm.den_comp_eq, alConvAl_den]
-  simp only [Tm.den, Core.Rel.id_comp]
+  simp only [Tm.den, Relation.eq_comp]
 
 /-- `toNonEmpty α° Y` split by the two cases of `α`: the singleton `τ°`, or `cons°` with the tail non-empty. -/
 theorem alSplit_den {A B : Obj} {Y : Tm (.sum A (.prod A (.nonEmpty A))) B} (ρ : Val) :
