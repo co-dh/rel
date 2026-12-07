@@ -388,7 +388,7 @@
   },
   {
     "id": "MAKE-INDEX-BENCH",
-    "mark": "○",
+    "mark": "●",
     "name": "make index 不编 Bench 却索引 Bench",
     "deps": [],
     "content": "Makefile `index` builds `RelCore RelKernel RelRun Rel` and then runs `lean-refactor index`, which covers Bench/ too; a Bench module edited since its last build is refused (\"target is out-of-date and needs to be rebuilt\", exit 1). Hit 2026-12-07 after OBJ-DEPTH (6bc93ca) edited Bench.CmpMeet and Bench.FrameScale: the library built green (185 s) and `make index` still failed. Decide one source: either `index` builds RelBench too, or the index excludes the RelBench lib.",
