@@ -787,6 +787,117 @@ def denMonoAt (q : Pos) (target h : Lean.Expr) : MetaM Lean.Expr := do
   unless ← Meta.isDefEq hl h do throwError "rel_program: {q}: the cited law does not fit Tm.den_mono's `⊑` premise"
   instantiateMVars (mkAppN (mkConst `Rel.Lang.Tm.den_mono) ms)
 
+/-- For each argument of the constructor `c`: whether it is a term, and whether it is explicit. -/
+def ctorArgs (c : Name) : MetaM (Array (Bool × Bool)) := do
+  let mut ty := (← getConstInfo c).type
+  let mut r := #[]
+  while true do
+    let .forallE _ d b bi := ty | break
+    (ty, r) := (b, r.push (d.getAppFn.isConstOf ``Tm, bi.isExplicit))
+  return r
+
+/-- The factors of an instantiated composition, whatever its bracketing (`Res.chain` on `Expr`s). -/
+partial def chainE (e : Lean.Expr) : List Lean.Expr :=
+  match e.isAppOfArity ``Tm.comp 5, e.getAppArgs with
+  | true, #[_, _, _, r, s] => chainE r ++ chainE s
+  | _, _ => [e]
+
+/-- `t` with its chain nested right, and `Tm.Assoc t` of it. -/
+partial def assocRight (t : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := do
+  let refl := do return (t, ← Meta.mkAppM `Rel.Lang.Tm.Assoc.refl #[t])
+  let (true, #[A, M, D, r, s]) := (t.isAppOfArity ``Tm.comp 5, t.getAppArgs) | refl
+  if let (true, #[_, B, _, r₁, r₂]) := (r.isAppOfArity ``Tm.comp 5, r.getAppArgs) then
+    let (n, p) ← assocRight (mkAppN (mkConst ``Tm.comp) #[A, B, D, r₁, mkAppN (mkConst ``Tm.comp) #[B, M, D, r₂, s]])
+    return (n, ← Meta.mkAppM `Rel.Lang.Tm.Assoc.trans #[← Meta.mkAppM `Rel.Lang.Tm.Assoc.assoc #[r₁, r₂, s], p])
+  let (n, p) ← assocRight s
+  if n == s then refl else
+  return (mkAppN (mkConst ``Tm.comp) #[A, M, D, r, n],
+    ← Meta.mkAppM `Rel.Lang.Tm.Assoc.comp #[← Meta.mkAppM `Rel.Lang.Tm.Assoc.refl #[r], p])
+
+mutual
+/-- `Tm.Fills k u c a` for instantiated terms (`u : Tm x y`): `a` is the context `c` with its hole `Tm.var k` filled
+    by `u`, up to bracketing; none when it is not, or when a binder on the way binds a variable of `u` or the hole is an
+    `arg`'s spine (a premise of the constructor does not reduce to `false`). -/
+partial def fillsE (k : Nat) (x y u c a : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  if c == a then
+    let some (A, B) := (← Meta.inferType c).app2? ``Tm | return none
+    return mkAppN (mkConst `Rel.Lang.Tm.Fills.keep) #[toExpr k, x, y, u, A, B, c, ← Meta.mkEqRefl (mkConst ``false)]
+  if let (true, #[X, Y, j]) := (c.isAppOfArity ``Tm.var 3, c.getAppArgs) then
+    let hit := X == x && Y == y && a == u && (← Meta.evalNat j) == some k
+    return if hit then mkAppN (mkConst `Rel.Lang.Tm.Fills.hit) #[toExpr k, x, y, u] else none
+  if c.isAppOfArity ``Tm.comp 5 then
+    -- the hole takes `u`'s factors of `a`'s chain, every other factor of the context one; the chain built so is `a`
+    -- up to bracketing, which `Tm.Assoc` derives
+    let some ps ← alignE k x y u (chainE c) (chainE a) | return none
+    let some (a', pf) ← (fillChainE c).run' ps | return none
+    if a' == a then return pf
+    let ((n, p), (n', p')) := (← assocRight a', ← assocRight a)
+    unless n == n' do return none
+    let p ← Meta.mkAppM `Rel.Lang.Tm.Assoc.trans #[p, ← Meta.mkAppM `Rel.Lang.Tm.Assoc.symm #[p']]
+    return ← Meta.mkAppM `Rel.Lang.Tm.Fills.reassoc #[pf, p]
+  let .const n _ := c.getAppFn | return none
+  let .str _ s := n | return none
+  let fc : Name := .str `Rel.Lang.Tm.Fills s
+  unless a.getAppFn == c.getAppFn && (← getEnv).contains fc do return none
+  let (ca, aa, ks) := (c.getAppArgs, a.getAppArgs, ← ctorArgs n)
+  unless ca.size == ks.size && aa.size == ks.size do return none
+  let mut pre : Array Lean.Expr := #[]
+  let mut subs : Array Lean.Expr := #[]
+  for ((tm, ex), cx, ax) in ks.zip (ca.zip aa) do
+    if tm then
+      let some h ← fillsE k x y u cx ax | return none
+      subs := subs.push h
+    else if cx != ax then return none
+    else if ex then pre := pre.push cx
+  -- the constructor's other explicit arguments are its premises, each `_ = false`
+  let nEx := ((← ctorArgs fc).filter (·.2)).size
+  let refl ← Meta.mkEqRefl (mkConst ``false)
+  -- a premise that does not reduce to `false` fails `mkAppM`'s type check: that is the `none` the caller falls back on
+  try some <$> Meta.mkAppM fc (pre ++ Array.replicate (nEx - pre.size - subs.size) refl ++ subs)
+  catch _ => return none
+
+/-- Per factor of the context's chain `cs`, the factor of the filled term it stands for and its `Tm.Fills`: the hole
+    `u` itself (taking as many of `as` as `u` has factors), any other factor the next of `as`. -/
+partial def alignE (k : Nat) (x y u : Lean.Expr) :
+    List Lean.Expr → List Lean.Expr → MetaM (Option (List (Lean.Expr × Lean.Expr)))
+  | [], [] => return some []
+  | f :: cs, as => do
+    let (g, as') ← match ← fillsE k x y u f u with
+      | some h => pure ((u, h), as.drop (chainE u).length)
+      | none => match as with
+        | g :: as' => do
+          let some h ← fillsE k x y u f g | return none
+          pure ((g, h), as')
+        | [] => return none
+    return (g :: ·) <$> (← alignE k x y u cs as')
+  | [], _ :: _ => return none
+
+/-- The context's chain `c` rebuilt in its own bracketing from the factors `alignE` gave, with its `Tm.Fills`. -/
+partial def fillChainE (c : Lean.Expr) : StateT (List (Lean.Expr × Lean.Expr)) MetaM (Option (Lean.Expr × Lean.Expr)) := do
+  if let (true, #[A, M, D, r, s]) := (c.isAppOfArity ``Tm.comp 5, c.getAppArgs) then
+    let (some (r', pr), some (s', ps)) := (← fillChainE r, ← fillChainE s) | return none
+    return (mkAppN (mkConst ``Tm.comp) #[A, M, D, r', s'], ← Meta.mkAppM `Rel.Lang.Tm.Fills.comp #[pr, ps])
+  let p :: ps ← get | return none
+  set ps
+  return p
+end
+
+/-- The step `expected` (`⟦a⟧ρ ⊑ ⟦b⟧ρ`, or `=`) from `step` (`⟦C⟧(ρ.bind k ⟦u⟧ρ) ⊑ ⟦C⟧(ρ.bind k ⟦v⟧ρ)`), by
+    `Tm.Fills.den` of `a` as `C` filled by `u` and of `b` as `C` filled by `v`: no reading of either denotation. -/
+def fillStep (k : Nat) (ρ C du dv step expected : Lean.Expr) (isEq : Bool) : MetaM (Option Lean.Expr) := do
+  let args := expected.getAppArgs
+  let (some l, some r) := (args[args.size - 2]?, args.back?) | return none
+  let (some a, some b, some u, some v) := (l.getAppArgs.back?, r.getAppArgs.back?, du.getAppArgs.back?,
+    dv.getAppArgs.back?) | return none
+  let (some (x, y), some (x', y')) := ((← Meta.inferType u).app2? ``Tm, (← Meta.inferType v).app2? ``Tm) | return none
+  let (some ha, some hb) := (← fillsE k x y u C a, ← fillsE k x' y' v C b) | return none
+  -- `⟦a⟧ρ = ⟦C⟧(ρ.bind k ⟦u⟧ρ)`
+  let eqOf (h : Lean.Expr) := do Meta.mkAppM ``And.left #[← Meta.mkAppM `Rel.Lang.Tm.Fills.den #[h, ρ]]
+  let (ea, eb) := (← eqOf ha, ← eqOf hb)
+  let p ← if isEq then Meta.mkEqTrans ea (← Meta.mkEqTrans step (← Meta.mkEqSymm eb)) else
+    Meta.mkEqMPR (← Meta.mkCongr (← Meta.mkCongrArg (mkAppN expected.getAppFn (args.extract 0 2)) ea) eb) step
+  some <$> Meta.mkExpectedTypeHint p expected
+
 /-- The step `C[u] = C[v]` (`⊑`) from a cited law `pr` proving `u = v` (`⊑`), for the first context `C` of `holes`
     the law matches: congruence for `=`, `Tm.den_mono` for `⊑` where `Tm.pol` finds the hole positive (a context
     reading it with negative or mixed sign is refused). The whole step is the caller's first try, so not here. -/
@@ -821,7 +932,14 @@ def lawInContext (m : DenMemo) (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : Li
           let (oa, ob, cu) ← ctxAt du
           let (_, _, cv) ← ctxAt dv
           denMonoAt q (← Meta.mkAppM ``LE.le #[cu, cv]) h
-      if let some p ← calcMatch m step expected true then return .ok p
+      let (_, _, cu) ← ctxAt du
+      let some C' := cu.getAppArgs.back? | throwError "rel_program: {q}: the context's denotation is not `Tm.den` of a term"
+      -- no `Tm.Fills` derivation (a hole that is an `arg`'s spine, or a part naming a binder it sits under): the step
+      -- rebuilt around the law is compared with the written one whole
+      let r ← match ← fillStep k ρ C' du dv step expected isEq with
+        | some p => pure (some p)
+        | none => calcMatch m step expected true
+      if let some p := r then return .ok p
       refused := some s!"the cited law fits a part, but the context rebuilt around it proves {← Meta.ppExpr (← Meta.inferType step)}"
   let cs := (holes k ⟨A, B, a⟩ ⟨A, B, b⟩).drop 1
   return .error (refused.getD s!"no part of the step is the cited law ({(Res.chain ⟨A, B, a⟩).length}/{(Res.chain ⟨A, B, b⟩).length} factors, {cs.length} contexts:{cs.map fun (_, u, v) => (Res.chain u).length + 100 * (Res.chain v).length})")
