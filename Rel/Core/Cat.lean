@@ -7,11 +7,9 @@ public import Mathlib.Order.BooleanAlgebra.Basic
 public import Mathlib.Order.GaloisConnection.Basic
 public import Mathlib.Data.List.Forall2
 public import Mathlib.CategoryTheory.Category.Preorder
-public import Mathlib.CategoryTheory.Category.GaloisConnection
 public import Mathlib.CategoryTheory.Bicategory.Strict.Basic
 public import Mathlib.CategoryTheory.Bicategory.Functor.StrictPseudofunctor
 public import Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Oplax
-public import Mathlib.CategoryTheory.Bicategory.Kan.IsKan
 
 @[expose] public section
 
