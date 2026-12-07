@@ -40,7 +40,7 @@ where sameList (as bs : List Expr) : Bool := as.length == bs.length && (as.zip b
     `F(S) η ⊑ η G(S)` marks `η` lax, `η G(S) ⊑ F(S) η` oplax, either side of an `=` strict. `η` is put at the arguments
     the step cites; a law the program or the programs it reads do not state, or of another shape, marks nothing. -/
 def lawMark (progs : List Program) : Why → Option (Expr × Mark)
-  | .thm _ n _ args => do
+  | .thm _ n _ args _ => do
     let (ps, e, f, eq) ← progs.findSome? fun prog => prog.findSome? fun
       | .«theorem» _ m ps e f eq .. => if m == n then some (ps, e, f, eq) else none
       | _ => none

@@ -7,6 +7,7 @@ module
 public import Mathlib.Basic.Rel
 public import Mathlib.Logic.Relation
 public import Mathlib.Order.BooleanAlgebra.Basic
+public import Mathlib.Tactic.GCongr.Core
 
 -- exposed: the bodies are the interface, unfolded by every importer
 @[expose] public section
@@ -88,6 +89,16 @@ theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° := ext fun _ _
 /-- The modular law: `R S ∩ T ⊑ (R ∩ T S°) S`. -/
 theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ∘r S) ⊓ T ≤ (R ⊓ (T ∘r S°)) ∘r S :=
   fun _ c ⟨⟨b, hR, hS⟩, hT⟩ => ⟨b, ⟨hR, c, hT, hS⟩, hS⟩
+
+/-! ### Monotonicity: `gcongr`'s rules for `;`, `⟨R,S⟩` and `°`, which Mathlib states only for `SetRel` -/
+
+@[gcongr] theorem comp_mono {R R' : Rel α β} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : R ∘r S ≤ R' ∘r S' :=
+  fun _ _ ⟨b, h, h'⟩ => ⟨b, hR _ _ h, hS _ _ h'⟩
+
+@[gcongr] theorem rpair_mono {R R' : Rel γ α} {S S' : Rel γ β} (hR : R ≤ R') (hS : S ≤ S') :
+    rpair R S ≤ rpair R' S' := fun _ _ ⟨h, h'⟩ => ⟨hR _ _ h, hS _ _ h'⟩
+
+@[gcongr] theorem recip_mono {R R' : Rel α β} (h : R ≤ R') : R° ≤ R'° := fun b a => h a b
 
 end Rel
 
