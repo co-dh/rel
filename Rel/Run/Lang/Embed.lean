@@ -539,34 +539,27 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
   -- variable (`call [1] ix` against `call [0] ix`) cost the program's heartbeats there, where the rules below are cheap
   let defEq : MetaM (Option Lean.Expr) := do return if ← Meta.isDefEq proofTy ty then some proof else none
   unless subst && proofTy.getAppFn == ty.getAppFn do return ← defEq
-  -- a miss is `.error none` when the relation types do not fit, else `.error (some u)`, `u`: a row stays under `°`
-  let bySimp (proof proofTy : Lean.Expr) (conv : Bool) : MetaM (Except (Option Bool) Lean.Expr) := do
+  -- a miss is `.error false` when the relation types do not fit, `.error true` when their simp forms differ
+  let bySimp (proof proofTy : Lean.Expr) (conv : Bool) : MetaM (Except Bool Lean.Expr) := do
     let s ← saveState
     -- the relation types first (`Eq`'s, `⊑`'s two objects): they assign the citation's open objects, which simp cannot
     let (pa, ta) := (proofTy.getAppArgs, ty.getAppArgs)
     if pa.size == ta.size then
       for (x, y) in (pa.zip ta).toList.take (pa.size - 2) do
-        unless ← Meta.isDefEq x y do s.restore; return .error none
+        unless ← Meta.isDefEq x y do s.restore; return .error false
     let a ← denSimp (← instantiateMVars proofTy) conv
     let b ← denSimp ty conv
     -- two simp forms that differ are a mismatch, never handed to `defEq` of the unsimplified types; they are compared
     -- at default transparency, as a call body's `Tm.den` simp leaves folded can be read under `ρ.bind 0 (ρ 0 A B)` or `ρ`;
     -- a reading with conv rows reducibly, so that a miss costs no unfolding
-    unless ← (if conv then Meta.withReducible else id) (Meta.isDefEq a.expr b.expr) do
-      s.restore
-      let rowConv (e : Lean.Expr) := e.isAppOfArity ``flip 4 && e.appArg!.isAppOf `Rel.Lang.Prim.den
-      return .error (some ((a.expr.find? rowConv).isSome || (b.expr.find? rowConv).isSome))
+    unless ← (if conv then Meta.withReducible else id) (Meta.isDefEq a.expr b.expr) do s.restore; return .error true
     let pr ← a.proof?.elim (pure proof) (Meta.mkEqMP · proof)
     .ok <$> Meta.mkExpectedTypeHint (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) ty
-  -- the extra readings cost a `denSimp` each, from the heartbeats the whole program shares: each only where it can fit
+  -- a further reading costs a `denSimp` from the heartbeats the whole program shares, so it runs only where it can fit
   match ← bySimp proof proofTy false with
   | .ok p => return some p
-  | .error (some true) =>
-    -- the law as stated, a substituted term's `°` read as conv rows: `U°` at `U := (𝟙×toList) cons` against the step's
-    -- `uncons (𝟙×toNonEmpty)`
-    return (← bySimp proof proofTy true).toOption
-  | .error (some false) => return none
-  | .error none =>
+  | .error true => return none
+  | .error false => pure ()
   -- the relation types do not fit: the law read conversed, `L° = R°` (`⊑`), the step spelling `L°` as the elaborator
   -- does, each row's converse its `conv` row (`convRow`), `°` pushed inward
   let some (rel, l, r) := proofTy.eq? <|> (proofTy.app4? ``LE.le).map (fun (t, _, l, r) => (t, l, r)) | return none
