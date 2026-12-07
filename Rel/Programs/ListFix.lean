@@ -102,26 +102,7 @@ rel_program listFix where
       L(S) ⟨take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)})⟩cat
         ⊑ := forkLe(L(S), take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)}))
       ⟨L(S) take({(∗,-1)}) at(0) τ elems, L(S) drop({(∗,-1)})⟩cat
-        ⊑ := takeLastLax(S) by simp only [Lang.Tm.den] at h ⊢; gcongr
-      ⟨take({(∗,-1)}) L(S) at(0) τ elems, L(S) drop({(∗,-1)})⟩cat
-        ⊑ := headLax(S)
-      ⟨take({(∗,-1)}) at(0) S τ elems, L(S) drop({(∗,-1)})⟩cat
-        = := tauNat(S)
-      ⟨take({(∗,-1)}) at(0) τ elems L(S), L(S) drop({(∗,-1)})⟩cat
-        ⊑ := dropLastLax(S)
-      ⟨take({(∗,-1)}) at(0) τ elems L(S), drop({(∗,-1)}) L(S)⟩cat
-        = := catFork(take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)}), S)
-      ⟨take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)})⟩cat L(S)
-        := ≜ down
-      down L(S)
-
-    theorem downLaxOld(S : A ⟶ B) : L(S) down ⊑ down L(S) := calc
-      L(S) down
-        := ≜ down
-      L(S) ⟨take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)})⟩cat
-        ⊑ := forkLe(L(S), take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)}))
-      ⟨L(S) take({(∗,-1)}) at(0) τ elems, L(S) drop({(∗,-1)})⟩cat
-        ⊑ := takeLastLax(S)
+        ⊑ := takeLastLax(S) by simp only [Lang.Tm.den, Lang.Tm.argDen, Lang.Val.bind_apply, ← Relation.comp_assoc] at h ⊢; gcongr; exact h
       ⟨take({(∗,-1)}) L(S) at(0) τ elems, L(S) drop({(∗,-1)})⟩cat
         ⊑ := headLax(S)
       ⟨take({(∗,-1)}) at(0) S τ elems, L(S) drop({(∗,-1)})⟩cat

@@ -829,8 +829,10 @@ def lawInContext (m : DenMemo) (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : Li
 /-- `goal` closed by the tactic `tac` of a step's `by`, with the cited law `law` in its context as `h`: the tactic says
     how the law is used, so nothing is searched. Lean's error, an unsolved goal or a `sorry` is the step's refusal. -/
 def closeByTactic (law goal : Lean.Expr) (tac : Syntax) : TermElabM (Except String Lean.Expr) := do
-  let g ← Meta.mkFreshExprSyntheticOpaqueMVar goal
-  let (_, g') ← (← g.mvarId!.assert `h (← Meta.inferType law) law).intro1P
+  -- both read with their objects evaluated (`objNorm`), as `calcMatch` reads them: the law names them through its own
+  -- substitution (`Obj.inst ts [Obj.inst ts' σ A] B`), which no tactic unfolds
+  let g ← Meta.mkFreshExprSyntheticOpaqueMVar (← objNorm goal)
+  let (_, g') ← (← g.mvarId!.assert `h (← objNorm (← Meta.inferType law)) law).intro1P
   -- the tactic's errors go into the step's refusal, not the log: a logged (not thrown) error refuses the step too
   let log ← Core.getMessageLog
   Core.resetMessageLog
@@ -845,7 +847,7 @@ def closeByTactic (law goal : Lean.Expr) (tac : Syntax) : TermElabM (Except Stri
   unless errs.isEmpty do return .error ("\n".intercalate errs)
   let p ← instantiateMVars g
   if p.hasSorry then return .error "the tactic leaves `sorry`"
-  return .ok p
+  return .ok (← Meta.mkExpectedTypeHint p goal)
 
 /-- The theorem `t` of the program `n` with steps `:= why` then `x` (`theorem t : e = f := calc …`) certified as the chain
     of its steps, `n.proof.t`: a `≜ m` step is `rfl` (the expander inlines definitions, so both sides elaborate to one
@@ -888,7 +890,6 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     -- the chain so far and whether its proof is `⊑` (else `=`)
     let mut acc : Option (Lean.Expr × Bool) := none
     for (q, isEq, _, w) in steps do
-      let hb0 ← IO.getNumHeartbeats
       let some l := cert.links.find? (·.sides.1 == q) | throwError "rel_program: no elaborated step at {q}"
       let (oa, ob, a, b) ← sidesAt ρ l.sides σ cert.ph
       let stepProp (x y : Lean.Expr) : MetaM Lean.Expr :=
@@ -989,7 +990,6 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
           let proof ← instantiateMVars proof
           if proof.hasExprMVar then return .error s!"step at {q}: {label} leaves an object of the citation unsolved"
           pure proof
-      logInfo m!"CALCHB {t} {q.line} {((← IO.getNumHeartbeats) - hb0) / 1000}"
       acc ← match acc with
         | none => pure (some (step, !isEq))
         | some (s, sLe) =>
