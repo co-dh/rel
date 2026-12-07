@@ -34,20 +34,6 @@ theorem Tm.lamNilSingleton_den {A B : Obj} (ρ : Val) :
       simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph, flip, Function.flip_def] at h ⊢
       obtain ⟨_, rfl, rfl⟩ := h; rfl)
 
-/-- The same after any prefix `P` (the elaborator puts the closed source `uni(1)` in front of a closed `nil`). -/
-theorem Tm.lamNilSingletonPre_den {D A B : Obj} {P : Tm D A} (ρ : Val) :
-    (Tm.comp P (Tm.comp (Tm.nil (A := A) (B := B)) (Tm.id (A := .arr B)).setLam)).den ρ
-      = (Tm.comp P (Tm.nil (A := A) (B := B)).setLam).den ρ := by
-  have := Tm.lamNilSingleton_den (A := A) (B := B) ρ
-  simp only [Tm.den] at this ⊢
-  rw [this]
-
-/-- Composition distributes over `∪` on the right. -/
-theorem Tm.compJoin_den {A B C : Obj} {P : Tm A B} {S T : Tm B C} (ρ : Val) :
-    (Tm.comp P (Tm.join S T)).den ρ = (Tm.join (Tm.comp P S) (Tm.comp P T)).den ρ := by
-  simp only [Tm.den]
-  exact Core.Rel.ext fun a c => ⟨fun ⟨b, hb, h⟩ => h.elim (fun h => Or.inl ⟨b, hb, h⟩) (fun h => Or.inr ⟨b, hb, h⟩),
-    fun h => h.elim (fun ⟨b, hb, h⟩ => ⟨b, hb, Or.inl h⟩) (fun ⟨b, hb, h⟩ => ⟨b, hb, Or.inr h⟩)⟩
 
 /-- `⟨π₁,S⟩ π₂ = S`: the first component is total. -/
 theorem Tm.pairOutr_den {B C D : Obj} {S : Tm (.prod B C) D} (ρ : Val) :
@@ -94,27 +80,27 @@ theorem Tm.sumMapJunc_den {A A' B B' C : Obj} {R : Tm A B} {S : Tm A' B'} {P : T
 
 /-- `Λ([𝟙 inl, X inr] [nil, S]) = [nil Λ(𝟙), Λ(X S)]`: `sumMapJunc`, `Λ` of a junction (`Tm.Λ_junc_den`) and
     `Λ(nil) = nil Λ(𝟙)` (`Tm.lamNilSingleton_den`). -/
-theorem Tm.subseqAlgLam_den {C D E : Obj} {X : Tm C D} {S : Tm D (.arr E)} (ρ : Val) :
+theorem Tm.subseqAlgLam_den {N C D E : Obj} {X : Tm C D} {S : Tm D (.arr E)} (ρ : Val) :
     (Tm.comp (Tm.junc (Tm.comp Tm.id Tm.inl) (Tm.comp X Tm.inr))
-        (Tm.junc (Tm.nil (A := .one) (B := E)) S)).setLam.den ρ
-      = (Tm.junc (Tm.comp (Tm.nil (A := .one) (B := E)) (Tm.id (A := .arr E)).setLam) (Tm.comp X S).setLam).den ρ := by
-  have e := Tm.sumMapJunc_den (R := (Tm.id (A := .one))) (S := X) (P := (Tm.nil (A := .one) (B := E))) (Q := S) ρ
-  have l := Tm.Λ_junc_den (R := Tm.comp (Tm.id (A := .one)) (Tm.nil (A := .one) (B := E))) (S := Tm.comp X S) ρ
-  have hn : (Tm.comp (Tm.id (A := .one)) (Tm.nil (A := .one) (B := E))).setLam.den ρ
-      = (Tm.comp (Tm.nil (A := .one) (B := E)) (Tm.id (A := .arr E)).setLam).den ρ := by
+        (Tm.junc (Tm.nil (A := N) (B := E)) S)).setLam.den ρ
+      = (Tm.junc (Tm.comp (Tm.nil (A := N) (B := E)) (Tm.id (A := .arr E)).setLam) (Tm.comp X S).setLam).den ρ := by
+  have e := Tm.sumMapJunc_den (R := (Tm.id (A := N))) (S := X) (P := (Tm.nil (A := N) (B := E))) (Q := S) ρ
+  have l := Tm.Λ_junc_den (R := Tm.comp (Tm.id (A := N)) (Tm.nil (A := N) (B := E))) (S := Tm.comp X S) ρ
+  have hn : (Tm.comp (Tm.id (A := N)) (Tm.nil (A := N) (B := E))).setLam.den ρ
+      = (Tm.comp (Tm.nil (A := N) (B := E)) (Tm.id (A := .arr E)).setLam).den ρ := by
     rw [Tm.lamNilSingleton_den]; simp only [Tm.setLam, Tm.toSet, Tm.den, Relation.eq_comp]
-  have e' : (Tm.comp (Tm.junc (Tm.comp Tm.id Tm.inl) (Tm.comp X Tm.inr)) (Tm.junc (Tm.nil (A := .one) (B := E)) S)).setLam.den ρ
-      = (Tm.junc (Tm.comp (Tm.id (A := .one)) (Tm.nil (A := .one) (B := E))) (Tm.comp X S)).setLam.den ρ := by
+  have e' : (Tm.comp (Tm.junc (Tm.comp Tm.id Tm.inl) (Tm.comp X Tm.inr)) (Tm.junc (Tm.nil (A := N) (B := E)) S)).setLam.den ρ
+      = (Tm.junc (Tm.comp (Tm.id (A := N)) (Tm.nil (A := N) (B := E))) (Tm.comp X S)).setLam.den ρ := by
     simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢; rw [e]
   rw [e', l]
   change Core.Rel.junc _ _ = Core.Rel.junc _ _
   rw [hn]
 
 /-- `[Λ(nil), U] = [nil Λ(𝟙), U]`: `Tm.lamNilSingleton_den` in the first arm of a junction. -/
-theorem Tm.lamNilJunc_den {D E : Obj} {U : Tm D (.set (.arr E))} (ρ : Val) :
-    (Tm.junc (Tm.nil (A := .one) (B := E)).setLam U).den ρ
-      = (Tm.junc (Tm.comp (Tm.nil (A := .one) (B := E)) (Tm.id (A := .arr E)).setLam) U).den ρ := by
-  have h := Tm.lamNilSingleton_den (A := .one) (B := E) ρ
+theorem Tm.lamNilJunc_den {N D E : Obj} {U : Tm D (.set (.arr E))} (ρ : Val) :
+    (Tm.junc (Tm.nil (A := N) (B := E)).setLam U).den ρ
+      = (Tm.junc (Tm.comp (Tm.nil (A := N) (B := E)) (Tm.id (A := .arr E)).setLam) U).den ρ := by
+  have h := Tm.lamNilSingleton_den (A := N) (B := E) ρ
   change Core.Rel.junc (Tm.den ρ Tm.nil.setLam) _ = Core.Rel.junc (Tm.den ρ (Tm.comp Tm.nil (Tm.id (A := .arr E)).setLam)) _
   rw [h]
 

@@ -15,12 +15,11 @@ open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
-/-- `nil ⦇[e,S]⦈ʳ = e`, at the term the program elaborates: `nil` behind the universe `uni(1)` of its source, which
-    `Tm.uni_one_comp` drops. -/
-theorem Tm.foldrNil_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ : Val) :
-    (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)
-      (Tm.comp (Tm.nil : Tm .one (.arr E)) (Tm.foldr (Tm.ran e) S))).den ρ = e.den ρ := by
-  rw [Tm.uni_one_comp]
+/-- `nil ⦇[e,S]⦈ʳ = ⊤e` at any source `X`: `nil` relates each source to `[]`, where the fold is `e`'s values. -/
+theorem Tm.foldrNil_den {X E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ : Val) :
+    (Tm.comp (Tm.nil : Tm X (.arr E)) (Tm.foldr (Tm.ran e) S)).den ρ =
+      (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) e : Tm X V).den ρ := by
+  rw [Tm.topSeed_rel]
   funext u w
   apply propext
   simp only [Tm.nil, Tm.den, Prim.den_nilRow, Core.Rel.graph, nilDen]
@@ -28,9 +27,19 @@ theorem Tm.foldrNil_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ :
   · rintro ⟨xs, rfl, h⟩
     obtain ⟨a, ha⟩ := (foldrDen_empty _ _ w).1 h
     obtain ⟨rfl, m, hm⟩ := (Tm.ran_den' ρ e a w).1 ha
-    exact hm
-  · intro h
-    exact ⟨[], rfl, (foldrDen_empty _ _ w).2 ⟨w, (Tm.ran_den' ρ e w w).2 ⟨rfl, u, h⟩⟩⟩
+    exact ⟨m, hm⟩
+  · rintro ⟨t, h⟩
+    exact ⟨[], rfl, (foldrDen_empty _ _ w).2 ⟨w, (Tm.ran_den' ρ e w w).2 ⟨rfl, t, h⟩⟩⟩
+
+/-- `⊤ nil = nil` at any source `X`: `nil` relates every source to `[]`. -/
+theorem Tm.topNil_den {X A : Obj} (ρ : Val) :
+    (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) (Tm.nil : Tm .one (.arr A)) : Tm X (.arr A)).den ρ =
+      (Tm.nil : Tm X (.arr A)).den ρ := by
+  rw [Tm.topSeed_rel]
+  funext u w
+  apply propext
+  simp only [Tm.nil, Tm.den, Prim.den_nilRow, Core.Rel.graph, nilDen]
+  exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨(), h⟩⟩
 
 /-- `cons ⦇[e,S]⦈ʳ = (𝟙×⦇[e,S]⦈ʳ) S`. -/
 theorem Tm.foldrCons_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ : Val) :
@@ -246,8 +255,15 @@ theorem Tm.fold1Fmap_den {C A B : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
       (e' := (Tm.inl : Tm .one (.sum .one B)))
       (S := Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) (Tm.prim (rowOf "cons")))
       (T := Tm.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B))) (Tm.fold1Step w S)) ρ
-      (Relation.comp_assoc.trans
-        (Tm.foldrNil_den (E := A) (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ)) ?_
+      (Relation.comp_assoc.trans (by
+        have h : Tm.den ρ (Tm.nil : Tm .one (.arr A)) ∘r _ = _ :=
+          Tm.foldrNil_den (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ
+        rw [h]
+        refine (Tm.uni_one_comp ρ (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst))
+          (Tm.inl : Tm .one (.sum .one B)))).trans ?_
+        rw [Tm.topSeed_rel]
+        funext u w
+        exact propext ⟨fun ⟨_, h⟩ => h, fun h => ⟨u, h⟩⟩)) ?_
     have hc := Tm.foldrCons_den (E := A) (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ
     have hm := Tm.fold1Step_map ρ f w S
     change (Tm.den ρ _ ∘r Tm.den ρ _) ∘r Tm.den ρ _ = Tm.den ρ _ ∘r Tm.den ρ _
