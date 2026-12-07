@@ -2017,4 +2017,261 @@ private theorem unpacked_add_mono_left {spec : Format} {x x' y : UnpackedFloat}
   | finite _ _ _ _ =>
     exact unpacked_add_mono_left_of_isFinite_y hx hx' hy rfl h hl hr
 
+/-! ### Part H: `UnpackedFloat.mul` monotonicity (`add` / `mul` Step 4) -/
+
+private theorem minExponent_nonpos (spec : Format) : spec.minExponent ≤ 0 := by
+  have h1 : 2 ≤ 2 ^ (spec.exponentBits - 1) := by
+    have hexp : 1 ≤ spec.exponentBits - 1 := by
+      have := spec.he
+      omega
+    calc
+      2 = 2 ^ 1 := by decide
+      _ ≤ 2 ^ (spec.exponentBits - 1) := Nat.pow_le_pow_right (by omega) hexp
+  have hbias : 1 ≤ spec.exponentBias := by
+    dsimp only [Format.exponentBias]
+    omega
+  have hm : 0 < spec.mantissaBitsWithoutImplicit := spec.hm
+  rw [minExponent_eq]
+  omega
+
+private theorem mul_exponent_le_target {spec : Format} {s₁ s₂ : Sign} {m₁ m₂ : Nat} {e₁ e₂ : Int}
+    {hm₁ : 0 < m₁} {hm₂ : 0 < m₂}
+    (h₁ : IsCanonical spec (.finite s₁ m₁ e₁ hm₁))
+    (h₂ : IsCanonical spec (.finite s₂ m₂ e₂ hm₂)) :
+    e₁ + e₂ ≤ spec.targetExponent (totalExponent (m₁ * m₂) (e₁ + e₂)) := by
+  have hm_pos : 0 < m₁ * m₂ := Nat.mul_pos hm₁ hm₂
+  have hm_ne : m₁ * m₂ ≠ 0 := Nat.ne_zero_of_lt hm_pos
+  by_cases hM1 : 2 ^ spec.mantissaBitsWithoutImplicit ≤ m₁
+  · have hM : 2 ^ spec.mantissaBitsWithoutImplicit ≤ m₁ * m₂ :=
+      Nat.le_trans hM1 (Nat.le_mul_of_pos_right _ hm₂)
+    have hlog : spec.mantissaBitsWithoutImplicit ≤ (m₁ * m₂).log2 :=
+      (Nat.le_log2 hm_ne).mpr hM
+    dsimp only [Format.targetExponent, totalExponent, Format.mantissaBits]
+    omega
+  · by_cases hM2 : 2 ^ spec.mantissaBitsWithoutImplicit ≤ m₂
+    · have hM : 2 ^ spec.mantissaBitsWithoutImplicit ≤ m₁ * m₂ :=
+        Nat.le_trans hM2 (Nat.le_mul_of_pos_left _ hm₁)
+      have hlog : spec.mantissaBitsWithoutImplicit ≤ (m₁ * m₂).log2 :=
+        (Nat.le_log2 hm_ne).mpr hM
+      dsimp only [Format.targetExponent, totalExponent, Format.mantissaBits]
+      omega
+    · have he1 : e₁ = spec.minExponent := by
+        rcases h₁ with ⟨h, _⟩ | ⟨_, h, _⟩
+        · exact h
+        · exact absurd h hM1
+      have he2 : e₂ = spec.minExponent := by
+        rcases h₂ with ⟨h, _⟩ | ⟨_, h, _⟩
+        · exact h
+        · exact absurd h hM2
+      have hmin : spec.minExponent ≤ 0 := minExponent_nonpos spec
+      dsimp only [Format.targetExponent]
+      omega
+
+private theorem mul_isCanonical {spec : Format} {x y : UnpackedFloat}
+    (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
+    IsCanonical spec (x.mul spec y) := by
+  cases x with
+  | notANumber => trivial
+  | infinity _ => cases y <;> trivial
+  | zero _ => cases y <;> trivial
+  | finite sx mx ex hmx =>
+    cases y with
+    | notANumber | infinity _ | zero _ => trivial
+    | finite sy my ey hmy =>
+      exact (roundWithAccuracy_exact_spec (sx * sy) (Nat.mul_pos hmx hmy)
+        (mul_exponent_le_target hx hy)).1
+
+private theorem mul_isFinite_of_isFinite {spec : Format} {x y : UnpackedFloat}
+    (hx : x.isFinite = true) (hy : y.isFinite = true) :
+    (x.mul spec y).isFinite = true := by
+  cases x with
+  | notANumber | infinity _ => simp [UnpackedFloat.isFinite] at hx
+  | zero _ =>
+    cases y with
+    | notANumber | infinity _ => simp [UnpackedFloat.isFinite] at hy
+    | zero _ | finite _ _ _ _ => rfl
+  | finite sx mx ex hmx =>
+    cases y with
+    | notANumber | infinity _ => simp [UnpackedFloat.isFinite] at hy
+    | zero _ => rfl
+    | finite sy my ey hmy =>
+      dsimp only [UnpackedFloat.mul]
+      have hm_pos : 0 < mx * my := Nat.mul_pos hmx hmy
+      by_cases hle : ex + ey ≤ spec.targetExponent (totalExponent (mx * my) (ex + ey))
+      · exact (roundWithAccuracy_exact_spec (sx * sy) hm_pos hle).2.1
+      · dsimp only [roundWithAccuracy]
+        split <;> rfl
+
+private theorem mul_toRat_eq_normalize {spec : Format} {x y : UnpackedFloat}
+    (hx : IsCanonical spec x) (hy : IsCanonical spec y)
+    (hfx : x.isFinite = true) (hfy : y.isFinite = true) :
+    ∃ (m e : Int) (z : Sign),
+      (m : ℚ) * (2 : ℚ) ^ e = toRat x * toRat y ∧
+      toRat (x.mul spec y) = toRat (normalize spec m e z) := by
+  cases x with
+  | notANumber | infinity _ => simp [UnpackedFloat.isFinite] at hfx
+  | zero _ =>
+    cases y with
+    | notANumber | infinity _ => simp [UnpackedFloat.isFinite] at hfy
+    | zero _ | finite _ _ _ _ =>
+      refine ⟨0, 0, .positive, ?_, ?_⟩
+      · simp [toRat]
+      · simp [UnpackedFloat.mul, normalize, compare, compareOfLessAndEq, toRat]
+  | finite sx mx ex hmx =>
+    cases y with
+    | notANumber | infinity _ => simp [UnpackedFloat.isFinite] at hfy
+    | zero _ =>
+      refine ⟨0, 0, .positive, ?_, ?_⟩
+      · simp [toRat]
+      · simp [UnpackedFloat.mul, normalize, compare, compareOfLessAndEq, toRat]
+    | finite sy my ey hmy =>
+      refine ⟨(sx * sy).apply ((mx * my : Nat) : Int), ex + ey, .positive, ?_, ?_⟩
+      · rw [signApply_toRat (Nat.mul_pos hmx hmy) (ex + ey)]
+        have hpow : (2 : ℚ) ^ (ex + ey) = (2 : ℚ) ^ ex * (2 : ℚ) ^ ey :=
+          zpow_add₀ (by norm_num : (2 : ℚ) ≠ 0) ex ey
+        cases sx <;> cases sy
+        · have hmul : Sign.negative * Sign.negative = .positive := rfl
+          rw [hmul]; dsimp only [toRat]; rw [hpow]; push_cast; ring
+        · have hmul : Sign.negative * Sign.positive = .negative := rfl
+          rw [hmul]; dsimp only [toRat]; rw [hpow]; push_cast; ring
+        · have hmul : Sign.positive * Sign.negative = .negative := rfl
+          rw [hmul]; dsimp only [toRat]; rw [hpow]; push_cast; ring
+        · have hmul : Sign.positive * Sign.positive = .positive := rfl
+          rw [hmul]; dsimp only [toRat]; rw [hpow]; push_cast; ring
+      · have hm_pos : 0 < mx * my := Nat.mul_pos hmx hmy
+        have hrw := roundWithAccuracy_exact_spec (sx * sy) hm_pos (mul_exponent_le_target hx hy)
+        dsimp only at hrw
+        dsimp only [UnpackedFloat.mul]
+        rw [hrw.2.2]
+        cases hsign : sx * sy
+        · have hlt : Sign.negative.apply ((mx * my : Nat) : Int) < 0 := by
+            simp [Sign.apply]; omega
+          have hcmp : compare (Sign.negative.apply ((mx * my : Nat) : Int)) 0 = .lt := by
+            dsimp only [compare, compareOfLessAndEq]
+            split
+            · rfl
+            · exfalso; contradiction
+          dsimp only [normalize]
+          rw [hcmp]
+          have htoNat : (-Sign.negative.apply ((mx * my : Nat) : Int)).toNat = mx * my := by
+            dsimp only [Sign.apply]
+            rw [Int.neg_neg]
+            exact Int.toNat_natCast (mx * my)
+          have hpos' : 0 < (-Sign.negative.apply ((mx * my : Nat) : Int)).toNat := by
+            rw [htoNat]; exact hm_pos
+          have hr := (round_spec spec .negative hpos' (ex + ey)).2.2
+          dsimp only at hr
+          rw [hr]
+          simp only [htoNat]
+        · have hgt : 0 < Sign.positive.apply ((mx * my : Nat) : Int) := by
+            simp [Sign.apply]; omega
+          have hcmp : compare (Sign.positive.apply ((mx * my : Nat) : Int)) 0 = .gt := by
+            dsimp only [compare, compareOfLessAndEq]
+            split
+            · exfalso; omega
+            · split
+              · exfalso; omega
+              · rfl
+          dsimp only [normalize]
+          rw [hcmp]
+          have htoNat : (Sign.positive.apply ((mx * my : Nat) : Int)).toNat = mx * my := by
+            dsimp only [Sign.apply]
+            exact Int.toNat_natCast (mx * my)
+          have hpos' : 0 < (Sign.positive.apply ((mx * my : Nat) : Int)).toNat := by
+            rw [htoNat]; exact hm_pos
+          have hr := (round_spec spec .positive hpos' (ex + ey)).2.2
+          dsimp only at hr
+          rw [hr]
+          simp only [htoNat]
+
+private theorem zero_lt_iff {y : UnpackedFloat} :
+    (UnpackedFloat.zero .positive).lt y = true ↔
+      y = .infinity .positive ∨ ∃ m e hm, y = .finite .positive m e hm := by
+  cases y with
+  | notANumber => simp [UnpackedFloat.lt, UnpackedFloat.compare]
+  | zero _ => simp [UnpackedFloat.lt, UnpackedFloat.compare]
+  | infinity s =>
+    cases s <;> simp [UnpackedFloat.lt, UnpackedFloat.compare]
+  | finite s m e hm =>
+    cases s <;> simp [UnpackedFloat.lt, UnpackedFloat.compare, hm]
+
+private theorem unpacked_mul_mono_left {spec : Format} {x x' y : UnpackedFloat}
+    (hx : IsCanonical spec x) (hx' : IsCanonical spec x') (hy : IsCanonical spec y)
+    (hy_pos : (UnpackedFloat.zero .positive).lt y = true)
+    (h : x.le x' = true)
+    (hl : (x.mul spec y).isNaN = false) (hr : (x'.mul spec y).isNaN = false) :
+    (x.mul spec y).le (x'.mul spec y) = true := by
+  rcases zero_lt_iff.mp hy_pos with rfl | ⟨my, ey, hmy, rfl⟩
+  · cases x with
+    | notANumber => simp [UnpackedFloat.le, UnpackedFloat.compare] at h
+    | zero _ => simp [UnpackedFloat.mul, UnpackedFloat.isNaN] at hl
+    | infinity sx =>
+      cases sx
+      · have hxl : (UnpackedFloat.infinity .negative).mul spec (.infinity .positive) =
+            .infinity .negative := rfl
+        rw [hxl]
+        exact neg_inf_le hr
+      · have hx'eq := eq_pos_inf_of_pos_inf_le h
+        subst hx'eq
+        rfl
+    | finite sx mx ex hmx =>
+      cases sx
+      · have hxl : (UnpackedFloat.finite .negative mx ex hmx).mul spec (.infinity .positive) =
+            .infinity .negative := rfl
+        rw [hxl]
+        exact neg_inf_le hr
+      · cases x' with
+        | notANumber => simp [UnpackedFloat.le, UnpackedFloat.compare] at h
+        | zero _ => simp [UnpackedFloat.le, UnpackedFloat.compare] at h
+        | infinity sx' =>
+          cases sx'
+          · simp [UnpackedFloat.le, UnpackedFloat.compare] at h
+          · rfl
+        | finite sx' mx' ex' hmx' =>
+          cases sx'
+          · simp [UnpackedFloat.le, UnpackedFloat.compare] at h
+          · rfl
+  · by_cases hfx : x.isFinite = true
+    · by_cases hfx' : x'.isFinite = true
+      · have hcanl := mul_isCanonical hx hy (spec := spec)
+        have hcanr := mul_isCanonical hx' hy (spec := spec)
+        have hfy : (UnpackedFloat.finite .positive my ey hmy).isFinite = true := rfl
+        have hfl := mul_isFinite_of_isFinite (spec := spec) hfx hfy
+        have hfr := mul_isFinite_of_isFinite (spec := spec) hfx' hfy
+        rw [le_iff_toRat_le hcanl hcanr hfl hfr]
+        have hle_rat : toRat x ≤ toRat x' := (le_iff_toRat_le hx hx' hfx hfx').mp h
+        rcases mul_toRat_eq_normalize hx hy hfx rfl with ⟨m₁, e₁, z₁, hv₁, heq₁⟩
+        rcases mul_toRat_eq_normalize hx' hy hfx' rfl with ⟨m₂, e₂, z₂, hv₂, heq₂⟩
+        rw [heq₁, heq₂]
+        apply normalize_toRat_mono
+        rw [hv₁, hv₂]
+        have hy_nonneg : 0 ≤ toRat (.finite .positive my ey hmy) :=
+          le_of_lt toRat_pos_of_finite_pos
+        exact mul_le_mul_of_nonneg_right hle_rat hy_nonneg
+      · cases x' with
+        | notANumber =>
+          cases x <;> simp [UnpackedFloat.le, UnpackedFloat.compare] at h
+        | zero _ | finite _ _ _ _ => simp [UnpackedFloat.isFinite] at hfx'
+        | infinity sx' =>
+          cases sx'
+          · have hxeq := eq_neg_inf_of_le_neg_inf h
+            subst hxeq
+            simp [UnpackedFloat.isFinite] at hfx
+          · have hxr : (UnpackedFloat.infinity .positive).mul spec (.finite .positive my ey hmy) =
+                .infinity .positive := rfl
+            rw [hxr]
+            exact le_pos_inf hl
+    · cases x with
+      | notANumber => simp [UnpackedFloat.le, UnpackedFloat.compare] at h
+      | zero _ | finite _ _ _ _ => simp [UnpackedFloat.isFinite] at hfx
+      | infinity sx =>
+        cases sx
+        · have hxl : (UnpackedFloat.infinity .negative).mul spec (.finite .positive my ey hmy) =
+              .infinity .negative := rfl
+          rw [hxl]
+          exact neg_inf_le hr
+        · have hx'eq := eq_pos_inf_of_pos_inf_le h
+          subst hx'eq
+          rfl
+
 end Rel.FloatMono
