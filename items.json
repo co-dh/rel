@@ -380,11 +380,12 @@
   },
   {
     "id": "CALC-REBUILT",
-    "mark": "○",
+    "mark": "●",
     "name": "去掉 calc 步骤的重复检查",
     "deps": [],
     "content": "certifyCalc re-proves `C[u] ⊑ C[v]` is the written step with a second calcMatch (the rebuilt check), though C, u, v come from `holes` splitting that step. Measured on the instrumented branch worktree-agent-a775ba53c793c6bc1 (cdbf42a, must not merge; /data/tmp/CALC-PLACE/result-w.md): rebuilt 224k hb, 7.43 s of certifyCalc 26.18 s over the 11 calc modules; failed attempts 48k / 2.06 s; fit ctx 141k / 5.19 s; whole 124k / 4.21 s. Replace the rebuilt check by a Tm-level fill lemma so the step equality is by construction (still kernel-checked); measure heartbeats before/after on all 11 modules; keep it only if cheaper (tmCongr assocEq made bracketing proofs dearer).",
-    "what": "用 Tm 层 fill 引理代替第二次 calcMatch，测前后耗时，便宜才保留。"
+    "what": "用 Tm 层 fill 引理代替第二次 calcMatch，测前后耗时，便宜才保留。",
+    "sha": "8186db3"
   },
   {
     "id": "MAKE-INDEX-BENCH",

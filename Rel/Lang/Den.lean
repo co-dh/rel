@@ -1854,4 +1854,124 @@ theorem Tm.den_local (k : Nat) {A B : Obj} (ρ : Val) (X Y : _root_.Rel (Obj.El 
 theorem Tm.den_comp_eq {A B C : Obj} (ρ : Val) (X : Tm A B) (Y : Tm B C) : (Tm.comp X Y).den ρ = X.den ρ ∘r Y.den ρ := by
   simp only [Tm.den]
 
+/-- `s` and `t` are one composition bracketed two ways: a derivation, so the kernel checks a rebracketing by its
+    structure where `comp_assoc` rewriting reads both denotations (`Tm.Fills.reassoc`). -/
+inductive Tm.Assoc : {A B : Obj} → Tm A B → Tm A B → Prop
+  | refl {A B : Obj} (t : Tm A B) : Tm.Assoc t t
+  | symm {A B : Obj} {s t : Tm A B} : Tm.Assoc s t → Tm.Assoc t s
+  | trans {A B : Obj} {s t r : Tm A B} : Tm.Assoc s t → Tm.Assoc t r → Tm.Assoc s r
+  | assoc {A B C D : Obj} (R : Tm A B) (S : Tm B C) (T : Tm C D) :
+      Tm.Assoc (.comp (.comp R S) T) (.comp R (.comp S T))
+  | comp {A B C : Obj} {R R' : Tm A B} {S S' : Tm B C} : Tm.Assoc R R' → Tm.Assoc S S' →
+      Tm.Assoc (.comp R S) (.comp R' S')
+
+theorem Tm.Assoc.den {A B : Obj} {s t : Tm A B} (h : Tm.Assoc s t) (ρ : Val) :
+    s.den ρ = t.den ρ ∧ ∀ ss, s.argDen ρ ss = t.argDen ρ ss := by
+  induction h with
+  | refl => exact ⟨rfl, fun _ => rfl⟩
+  | symm _ ih => exact ⟨ih.1.symm, fun ss => (ih.2 ss).symm⟩
+  | trans _ _ ih ih' => exact ⟨ih.1.trans ih'.1, fun ss => (ih.2 ss).trans (ih'.2 ss)⟩
+  | assoc => exact ⟨by simp only [Tm.den, Relation.comp_assoc], fun _ => rfl⟩
+  | comp _ _ ih ih' => exact ⟨by simp only [Tm.den, ih.1, ih'.1], fun _ => rfl⟩
+
+/-- `t`'s spine, through `arg`'s function and `conv`, is the variable `k`: there `argDen` reads `𝟘`, not the
+    meaning of what fills `k`, so `Tm.Fills.arg` keeps the hole out of a spine. -/
+def Tm.spineIs (k : Nat) : {A B : Obj} → Tm A B → Bool
+  | _, _, .var j => j == k
+  | _, _, .arg f _ => f.spineIs k
+  | _, _, .conv R => R.spineIs k
+  | _, _, _ => false
+
+/-- `a` is the context `C` with its variable `k`, at `u`'s objects, filled by `u`, up to bracketing: what `holes`
+    splits a calc step into, a derivation `certifyCalc` builds along the split, so `Tm.Fills.den` gives the step
+    from the context read at `u` with no reading of either. A binder on the way to the hole binds no variable of
+    `u`; a part without `k` is kept. -/
+inductive Tm.Fills (k : Nat) {X Y : Obj} (u : Tm X Y) : {A B : Obj} → Tm A B → Tm A B → Prop
+  | hit : Tm.Fills k u (.var k) u
+  | keep {A B : Obj} (t : Tm A B) : t.fv.contains k = false → Tm.Fills k u t t
+  | reassoc {A B : Obj} {C a a' : Tm A B} : Tm.Fills k u C a → Tm.Assoc a a' → Tm.Fills k u C a'
+  | top {A B : Obj} {V V' : Tm B B} : Tm.Fills k u V V' → Tm.Fills k u (.top (A := A) V) (.top V')
+  | comp {A B C : Obj} {R R' : Tm A B} {S S' : Tm B C} : Tm.Fills k u R R' → Tm.Fills k u S S' →
+      Tm.Fills k u (.comp R S) (.comp R' S')
+  | conv {A B : Obj} {R R' : Tm A B} : Tm.Fills k u R R' → Tm.Fills k u (.conv R) (.conv R')
+  | meet {A B : Obj} {R R' S S' : Tm A B} : Tm.Fills k u R R' → Tm.Fills k u S S' →
+      Tm.Fills k u (.meet R S) (.meet R' S')
+  | join {A B : Obj} {R R' S S' : Tm A B} : Tm.Fills k u R R' → Tm.Fills k u S S' →
+      Tm.Fills k u (.join R S) (.join R' S')
+  | diff {A B : Obj} {R R' S S' : Tm A B} : Tm.Fills k u R R' → Tm.Fills k u S S' →
+      Tm.Fills k u (.diff R S) (.diff R' S')
+  | ldiv {A B C : Obj} {R R' : Tm A B} {S S' : Tm A C} {U U' : Tm B B} {V V' : Tm C C} : Tm.Fills k u R R' →
+      Tm.Fills k u S S' → Tm.Fills k u U U' → Tm.Fills k u V V' → Tm.Fills k u (.ldiv R S U V) (.ldiv R' S' U' V')
+  | rdiv {A B C : Obj} {R R' : Tm A C} {S S' : Tm B C} {U U' : Tm A A} {V V' : Tm B B} : Tm.Fills k u R R' →
+      Tm.Fills k u S S' → Tm.Fills k u U U' → Tm.Fills k u V V' → Tm.Fills k u (.rdiv R S U V) (.rdiv R' S' U' V')
+  | pair {A B C : Obj} {R R' : Tm A B} {S S' : Tm A C} : Tm.Fills k u R R' → Tm.Fills k u S S' →
+      Tm.Fills k u (.pair R S) (.pair R' S')
+  | lam {A B : Obj} {R R' : Tm A B} : Tm.Fills k u R R' → Tm.Fills k u (.lam R) (.lam R')
+  | foldr {E V : Obj} {e e' : Tm V V} {S S' : Tm (.prod E V) V} : Tm.Fills k u e e' → Tm.Fills k u S S' →
+      Tm.Fills k u (.foldr e S) (.foldr e' S')
+  | fold {E V : Obj} {e e' : Tm V V} {S S' : Tm (.prod V E) V} : Tm.Fills k u e e' → Tm.Fills k u S S' →
+      Tm.Fills k u (.fold e S) (.fold e' S')
+  | arg {A B C D : Obj} {f f' : Tm A B} {x x' : Tm C D} : f.spineIs k = false → Tm.Fills k u f f' →
+      Tm.Fills k u x x' → Tm.Fills k u (.arg f x) (.arg f' x')
+  | nu {A B : Obj} (j : Nat) {S S' b b' : Tm A B} : (j == k) = false → u.fv.contains j = false →
+      Tm.Fills k u S S' → Tm.Fills k u b b' → Tm.Fills k u (.nu j S b) (.nu j S' b')
+  | mu {A B : Obj} (j : Nat) (w : String) (n : Nat) {b b' : Tm A B} : (j == k) = false →
+      u.fv.contains j = false → Tm.Fills k u b b' → Tm.Fills k u (.mu j w n b) (.mu j w n b')
+  | hylo {A B : Obj} (j : Nat) (w : String) {b b' : Tm A B} : (j == k) = false → u.fv.contains j = false →
+      Tm.Fills k u b b' → Tm.Fills k u (.hylo j w b) (.hylo j w b')
+
+/-- Named by `mkConst` in the `rel_program` elaborator (`lawInContext`; the index misses it): keep it, do not inline.
+    The filled term means the context read with `k` bound to `u`'s meaning, as a row's spine too unless the hole is
+    that spine. -/
+theorem Tm.Fills.den {k : Nat} {X Y : Obj} {u : Tm X Y} {A B : Obj} {C a : Tm A B} (h : Tm.Fills k u C a) :
+    ∀ ρ : Val, a.den ρ = C.den (ρ.bind k (u.den ρ)) ∧
+      (C.spineIs k = false → ∀ ss, a.argDen ρ ss = C.argDen (ρ.bind k (u.den ρ)) ss) := by
+  -- a binder `j ≠ k` on the way: the context reads `k` under it, and `u` reads the same without `j`
+  have under : ∀ (j : Nat) (ρ : Val) {A' B' : Obj} (Z : _root_.Rel (Obj.El A') (Obj.El B')), (j == k) = false →
+      u.fv.contains j = false → (ρ.bind j Z).bind k (u.den (ρ.bind j Z)) = (ρ.bind k (u.den ρ)).bind j Z := by
+    intro j ρ A' B' Z hjk hju
+    have hu : u.den (ρ.bind j Z) = u.den ρ := (u.den_congr _ _ fun i hi => Val.bind_ne (by
+      rintro rfl; simp [hi] at hju)).1
+    have hjk : j ≠ k := by simpa using hjk
+    rw [hu]; funext i A'' B''
+    by_cases hi : i = j
+    · subst hi; simp [Val.bind, hjk]
+    · by_cases hk : i = k
+      · subst hk; simp [Val.bind, hi]
+      · simp [Val.bind, hi, hk]
+  induction h with
+  | hit => exact fun ρ => ⟨(Val.bind_apply ρ k _ rfl rfl).symm, fun h => by simp [Tm.spineIs] at h⟩
+  | keep t ht =>
+    intro ρ
+    have e := t.den_congr ρ (ρ.bind k (u.den ρ)) fun i hi => (Val.bind_ne (by rintro rfl; simp [hi] at ht)).symm
+    exact ⟨e.1, fun _ => e.2⟩
+  | reassoc _ h ih =>
+    intro ρ
+    exact ⟨(h.den ρ).1.symm.trans (ih ρ).1, fun hs ss => ((h.den ρ).2 ss).symm.trans ((ih ρ).2 hs ss)⟩
+  | top _ ih | conv _ ih | lam _ ih =>
+    intro ρ
+    refine ⟨by simp only [Tm.den, (ih ρ).1], fun hs ss => ?_⟩
+    first | rfl | exact congrArg flip ((ih ρ).2 (by simpa [Tm.spineIs] using hs) ss)
+  | comp _ _ ih ih' | meet _ _ ih ih' | join _ _ ih ih' | diff _ _ ih ih' | pair _ _ ih ih'
+  | foldr _ _ ih ih' | fold _ _ ih ih' =>
+    exact fun ρ => ⟨by simp only [Tm.den, (ih ρ).1, (ih' ρ).1], fun _ _ => rfl⟩
+  | ldiv _ _ _ _ ih₁ ih₂ ih₃ ih₄ | rdiv _ _ _ _ ih₁ ih₂ ih₃ ih₄ =>
+    exact fun ρ => ⟨by simp only [Tm.den, (ih₁ ρ).1, (ih₂ ρ).1, (ih₃ ρ).1, (ih₄ ρ).1], fun _ _ => rfl⟩
+  | arg hf _ _ ihf ihx =>
+    intro ρ
+    refine ⟨by simp only [Tm.den, (ihx ρ).1, (ihf ρ).2 hf], fun hs ss => ?_⟩
+    simp only [Tm.argDen, (ihx ρ).1, (ihf ρ).2 (by simpa [Tm.spineIs] using hs)]
+  | nu j hjk hju _ _ ihS ih =>
+    intro ρ
+    refine ⟨?_, fun _ _ => rfl⟩
+    simp only [Tm.den, (ihS ρ).1]
+    congr 1; funext Z; congr 1
+    rw [(ih _).1, under j ρ Z hjk hju]
+  | mu j _ _ hjk hju _ ih | hylo j _ hjk hju _ ih =>
+    intro ρ
+    refine ⟨?_, fun _ _ => rfl⟩
+    simp only [Tm.den]
+    congr 1; funext Z
+    rw [(ih _).1, under j ρ Z hjk hju]
+
 end Rel.Lang
