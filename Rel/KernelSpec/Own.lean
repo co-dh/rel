@@ -94,9 +94,6 @@ theorem ownSpans_layout (ps : Array ByteArray) : ∀ (k i a : Nat) (P Q : ByteAr
 theorem leBytes_one (x : UInt8) : leBytes x.toNat 1 = ⟨#[x]⟩ := by
   apply ByteArray.ext; simp [leBytes, Array.ofFn_succ, UInt8.ofNat_toNat]
 
-theorem ownMagic_prefix (S : ByteArray) : (ownMagic ++ S).extract 0 8 = ownMagic := by
-  simpa [show ownMagic.size = 8 from rfl] using extract_mid .empty ownMagic S
-
 /-- **Map after write is the identity**, on the bodies of `ownMap` and `ownWrite`: every column `ownImage` accepts is
 parsed back by `ownParse` as itself, field for field and each part byte for byte. The one hypothesis is the file's
 `u64` offsets and lengths: a file under `2 ^ 64` bytes. -/
@@ -140,7 +137,7 @@ theorem ownParse_ownImage (f : OwnFile) (b : ByteArray) (h : ownImage f = .ok b)
   simp only [ByteArray.size_append, leBytes_size, hm, ByteArray.append_assoc] at e8 e9 e10 e11 e16
   have byte : ∀ (B : ByteArray) (o : Nat) (x : UInt8), leAt B o 1 = x.toNat → (B.data[o]?.getD 0) = x :=
     fun B o x e => UInt8.toNat_inj.mp (by simpa [leAt] using e)
-  simp only [ownParse, ownMagic_prefix]
+  simp only [ownParse, ByteArray.extract_append_eq_left (a := ownMagic) (i := 8) rfl]
   rw [e8, e10, e11, e16, byte _ _ _ e9]
   simp only [ByteArray.size_append, leBytes_size, hr1, hm]
   rw [if_neg (by omega), if_neg (by simp), if_neg (by decide), if_neg (by simp [hk]), if_neg (by omega)]
