@@ -476,7 +476,7 @@ def convRow : Meta.Simp.Simproc := fun e => do
   let found (x : String) := mkApp (mkConst ``Prim.find?) (toExpr x)
   -- stated at `List.find?`, `Prim.find?` unfolded once: `mkAppM` then unifies by structure, where at `Prim.find?` it
   -- would evaluate the lookup by `whnf`, comparing strings down `prims`
-  let some fs ← Meta.unfoldDefinition? (found s) | throwError "rel_program: convRow: Prim.find? does not unfold"
+  let some fs ← Meta.withTransparency .default (Meta.unfoldDefinition? (found s)) | throwError "rel_program: convRow: Prim.find? does not unfold"
   let mem ← Meta.mkAppM ``List.mem_of_find?_eq_some #[← rfl' fs.headBeta (some' primTy r)]
   let hc ← rfl' (mkApp (mkConst ``Prim.conv) r) (some' (mkConst ``String) (toExpr t))
   let h' ← rfl' (found t) (some' primTy (toExpr r'))
@@ -491,7 +491,8 @@ def convRow : Meta.Simp.Simproc := fun e => do
 def denSimp (e : Lean.Expr) (conv := false) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
   let rules ← [`Relation.comp_assoc, `Relation.flip_comp,`Rel.Core.Rel.recip_union,
-    `flip_flip, `Rel.Core.Rel.rpair_proj_recip].foldlM (fun s n => s.addConst n) (← denRules)
+    `flip_flip, `Rel.Core.Rel.rpair_proj_recip,
+    `Rel.Core.Rel.rpair_fst_recip, `Rel.Core.Rel.rpair_snd_recip].foldlM (fun s n => s.addConst n) (← denRules)
   -- `R/S` unfolded to its `(S°\R°)°`: else `recip_recip` reads the reducible `(R/S)°` as `(S°\R°)°°` and leaves
   -- `S°\R°`, so a citation's `((R/S)°)°` ends as `(S°\R°)°` with its operands simplified, where `R/S` kept them
   let rules ← rules.addDeclToUnfold `Rel.Lang.rdivDen
@@ -549,7 +550,9 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
     -- two simp forms that differ are a mismatch, never handed to `defEq` of the unsimplified types; they are compared
     -- at default transparency, as a call body's `Tm.den` simp leaves folded can be read under `ρ.bind 0 (ρ 0 A B)` or `ρ`;
     -- a conversed reading reducibly, so that a miss costs no unfolding
-    unless ← (if conv then Meta.withReducible else id) (Meta.isDefEq a.expr b.expr) do return none
+    unless ← (if conv then Meta.withReducible else id) (Meta.isDefEq a.expr b.expr) do
+      if conv then IO.eprintln s!"CONVDBG\n{← Meta.ppExpr a.expr}\nVS\n{← Meta.ppExpr b.expr}"
+      return none
     let pr ← a.proof?.elim (pure proof) (Meta.mkEqMP · proof)
     some <$> Meta.mkExpectedTypeHint (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) ty
   if let some p ← commitWhenSome? (bySimp proof proofTy false) then return some p

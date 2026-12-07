@@ -1,3 +1,4 @@
+import Rel.Lang.ConvSpec
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.ListFix
 import Rel.Lang.Laws.AopA5_5
@@ -265,9 +266,16 @@ rel_program listFix where
       al° al X
         = := h
       al° Y
-    -- `al°` read on the arrays: by calc it needs `alBridge` read under `°` (`(al toList)°` elaborates `toNonEmpty α°`),
-    -- which no step matcher does yet
-    theorem alSplit(Y : A + (A×L⁺ A) ⟶ B) : toNonEmpty al° Y = (τ elems)° (inl Y) ∪ (cons° ((𝟙×toNonEmpty) (inr Y))) by Rel.Lang.alSplit_den
+    theorem juncRecipJunc(U : A ⟶ D, V : B ⟶ D, R : A ⟶ C, S : B ⟶ C) : [U, V]° [R, S] = (U° R) ∪ (V° S) by Rel.Lang.Tm.junc_recip_junc_den
+    -- `al°` read on the arrays: `alBridge` cited under `°`
+    theorem alSplit(Y : A + (A×L⁺ A) ⟶ B) : toNonEmpty al° Y = (τ elems)° (inl Y) ∪ (cons° ((𝟙×toNonEmpty) (inr Y))) := calc
+      toNonEmpty al° Y
+        = := alBridge
+      [τ elems, (𝟙×toList) cons]° Y
+        = := juncComp(inl, inr, Y)
+      [τ elems, (𝟙×toList) cons]° [inl Y, inr Y]
+        = := juncRecipJunc(τ elems, (𝟙×toList) cons, inl Y, inr Y)
+      (τ elems)° (inl Y) ∪ (cons° ((𝟙×toNonEmpty) (inr Y)))
     theorem upPremise(h : A + (A×B) ⟶ B, X : L⁺ A ⟶ B) if al X = F(𝟙, X) h then toNonEmpty X = (τ elems)° (inl h) ∪ (cons° ((𝟙×(toNonEmpty X)) (inr h))) := calc
       toNonEmpty X
         = := alSolve(X, F(𝟙, X) h)

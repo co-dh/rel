@@ -1,5 +1,6 @@
 import Rel.Run.Lang.Embed
 import Rel.Programs.JobShop
+import Rel.Lang.ConvSpec
 /-! The Rel language written inside Lean (`Embed`): the grammar's closedness, a Lean term in a body is an
     error (a keyword in it is a Rel name). The programs written with it are `Rel.Programs`, run by the
     `Test*` modules. -/
@@ -318,6 +319,18 @@ rel_program convUnion where
       (R ∪ S)° ∩ T
         ⊑ := via((R ∪ S)° ∩ T, T)
       T
+
+/-! A law `cons X = Y` cited under `°`: the step spells `(cons X)°` as the elaborator does, `X° uncons` (`cons`'s
+    `conv` row), which `calcMatch` reads by `Prim.den_conv`. -/
+private theorem eqHyp_den {A B : Rel.Obj} {G H : Rel.Lang.Tm A B} (ρ : Rel.Lang.Val)
+    (h : G.den ρ = H.den ρ) : G.den ρ = H.den ρ := h
+
+open Rel.Programs.prelude in
+rel_program convLaw where
+    theorem t(X : [A] ⟶ B, Y : A×[A] ⟶ B, Z : C ⟶ B) if h : cons X = Y then Z X° cons° = Z Y° := calc
+      Z X° cons°
+        = := h
+      Z Y°
 
 -- an existing program's bare `∋` on an array (`jobshop.s ≜ π₁° ran(sched ∋) π₂`) keeps its plan: `sched` then the
 -- array's `∋`, no `elems`

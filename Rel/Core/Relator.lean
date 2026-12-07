@@ -42,6 +42,21 @@ theorem Rel.rpair_proj_recip {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ
   Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩,
     fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩⟩
 
+/-- `rpair_proj_recip` at a side already read as `𝟙` (`π₁ 𝟙` is `π₁`; a simp drops it before `°` meets the pair):
+    `(𝟙×S)°` is `𝟙×S°`. -/
+theorem Rel.rpair_fst_recip {α β δ : Type} (S : Rel β δ) :
+    (Rel.rpair (Rel.graph (Prod.fst : α × β → α)) (Rel.graph Prod.snd ∘r S))° =
+      Rel.rpair (Rel.graph Prod.fst) (Rel.graph Prod.snd ∘r S°) := by
+  simpa [Relation.comp_eq, show ((@Eq α)° : Rel α α) = Eq from funext fun _ => funext fun _ => propext eq_comm]
+    using Rel.rpair_proj_recip (@Eq α) S
+
+/-- `(R×𝟙)°` is `R°×𝟙`, as `rpair_fst_recip`. -/
+theorem Rel.rpair_snd_recip {α β γ : Type} (R : Rel α γ) :
+    (Rel.rpair (Rel.graph Prod.fst ∘r R) (Rel.graph (Prod.snd : α × β → β)))° =
+      Rel.rpair (Rel.graph Prod.fst ∘r R°) (Rel.graph Prod.snd) := by
+  simpa [Relation.comp_eq, show ((@Eq β)° : Rel β β) = Eq from funext fun _ => funext fun _ => propext eq_comm]
+    using Rel.rpair_proj_recip R (@Eq β)
+
 /-- `R + S` on sums is Mathlib's `Sum.LiftRel R S`. -/
 theorem Rel.liftRel_id (α β : Type) : Sum.LiftRel (@Eq α) (@Eq β) = @Eq (α ⊕ β) :=
   Rel.ext fun x y => by
