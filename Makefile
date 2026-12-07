@@ -10,7 +10,7 @@ export LC_ALL := C
 export CARGO_TARGET_DIR ?= /data/tmp/relk/target/$(notdir $(CURDIR))
 
 CAP     := /home/dh/.local/bin/cap
-LR      := /home/dh/repo/lean-refactor/scripts/lean-refactor
+LR      := /home/dh/.local/bin/lean-refactor
 MEM     := 20000
 LAKE    := lake -d $(CURDIR)
 # lib `Rel` lists its modules by reading `Rel/` at configure time (`restRoots`) and lake caches that list in .lake/config,
