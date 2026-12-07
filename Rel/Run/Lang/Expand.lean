@@ -1330,7 +1330,7 @@ def atomE (t : Rel.QAtomicType) (n : USize) (x : Arr t n) : LitM Lean.Expr := do
   let b := x.enc.words n
   let w (i : Nat) : UInt64 := Column.bitsAt b (8 * i) 8
   -- past one chunk of the text, consecutive words (a range's or a named object's universe) as one `Gen.range` node
-  if n.toNat > 64 && (List.range n.toNat).all fun i => w i == w 0 + i.toUInt64 then
+  if n.toNat > 64 && n.toNat.all fun i _ => w i == w 0 + i.toUInt64 then
     return g ``Gen.range #[toExpr t, uE n, toExpr (w 0), widthRfl t]
   pure (g ``Gen.atom #[toExpr t, uE n, ← litE b, widthRfl t])
 
