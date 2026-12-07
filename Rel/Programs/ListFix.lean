@@ -20,8 +20,14 @@ rel_program listFix where
     theorem foldrCons(e : 1 ⟶ B, S : A×B ⟶ B) : cons ⦇e, S⦈ʳ = (𝟙×⦇e, S⦈ʳ) S by Rel.Lang.Tm.foldrCons_den
     theorem foldrFusion(e : 1 ⟶ B, S : A×B ⟶ B, e' : 1 ⟶ C, S' : A×C ⟶ C, T : B ⟶ C) if e T = e', S T = (𝟙×T) S' then ⦇e, S⦈ʳ T = ⦇e', S'⦈ʳ by Rel.Lang.Tm.foldr_fusion_den
     theorem typeFunctor(S : A ⟶ B) : L(S) = ⦇nil, (S×𝟙)cons⦈ʳ by Rel.Lang.Tm.typeFunctor_den
-    theorem prodCross(A : C ⟶ E, B : D ⟶ G) : (𝟙×B)(A×𝟙) = A×B by Rel.Lang.Tm.prodCross_den
-    theorem prodCrossR(A : C ⟶ E, B : D ⟶ G) : (A×𝟙)(𝟙×B) = A×B by Rel.Lang.Tm.prodCrossR_den
+    theorem prodCross(A : C ⟶ E, B : D ⟶ G) : (𝟙×B)(A×𝟙) = A×B := calc
+      (𝟙×B)(A×𝟙)
+        = := pairProdMap(π₁, π₂ B, A, 𝟙)
+      A×B
+    theorem prodCrossR(A : C ⟶ E, B : D ⟶ G) : (A×𝟙)(𝟙×B) = A×B := calc
+      (A×𝟙)(𝟙×B)
+        = := pairProdMap(π₁ A, π₂, 𝟙, B)
+      A×B
     theorem zipLax2(S : A ⟶ B, T : C ⟶ D) : (L(S)×L(T)) zip ⊑ zip L(S×T) by Rel.Lang.Tm.zipLax2_den
     theorem tauNat(S : A ⟶ B) : τ elems L(S) = S τ elems by Rel.Lang.Tm.tauNat_den
     theorem fold1Fmap(f : C ⟶ A, w : A ⟶ B, S : A×B ⟶ B) : L(f) fold1(w, S) = fold1(f w, (f×𝟙) S) by Rel.Lang.Tm.fold1Fmap_den
@@ -53,7 +59,12 @@ rel_program listFix where
 
     -- the laws of the primitives `up` and `down` are made of: each moves positions only, so `L(S)` passes it
     theorem forkLe(X : A ⟶ B, R : B ⟶ C, T : B ⟶ D) : X ⟨R, T⟩ ⊑ ⟨X R, X T⟩ by Rel.Lang.Tm.comp_pair_le_den
-    theorem catFork(X : C ⟶ [A], Y : C ⟶ [A], S : A ⟶ B) : ⟨X L(S), Y L(S)⟩ cat = ⟨X, Y⟩ cat L(S) by Rel.Lang.Tm.catFork_den
+    theorem catFork(X : C ⟶ [A], Y : C ⟶ [A], S : A ⟶ B) : ⟨X L(S), Y L(S)⟩ cat = ⟨X, Y⟩ cat L(S) := calc
+      ⟨X L(S), Y L(S)⟩ cat
+        = := pairProdMap(X, Y, L(S), L(S))
+      ⟨X, Y⟩ (L(S)×L(S)) cat
+        = := catNat(S)
+      ⟨X, Y⟩ cat L(S)
     theorem headLax(S : A ⟶ B) : L(S) at(0) ⊑ at(0) S by Rel.Lang.Tm.headLax_den
     theorem dropOneLax(S : A ⟶ B) : L(S) drop({(∗,1)}) ⊑ drop({(∗,1)}) L(S) by Rel.Lang.Tm.dropOneLax_den
     theorem dropLastLax(S : A ⟶ B) : L(S) drop({(∗,-1)}) ⊑ drop({(∗,-1)}) L(S) by Rel.Lang.Tm.dropLastLax_den
@@ -206,7 +217,10 @@ rel_program listFix where
     theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
     theorem inlJunc(Z : A ⟶ G, U : B ⟶ G) : inl [Z, U] = Z by Rel.Lang.Tm.gInl_den
     theorem inrJunc(Z : A ⟶ G, U : B ⟶ G) : inr [Z, U] = U by Rel.Lang.Tm.gInr_den
-    theorem prodComp(R : C ⟶ D, S : D ⟶ E) : (𝟙×R)(𝟙×S) = (𝟙×(R S)) by Rel.Lang.Tm.prodComp_den
+    theorem prodComp(R : C ⟶ D, S : D ⟶ E) : (𝟙×R)(𝟙×S) = (𝟙×(R S)) := calc
+      (𝟙×R)(𝟙×S)
+        = := pairProdMap(π₁, π₂ R, 𝟙, S)
+      (𝟙×(R S))
 
     -- cancellation: `al ⦇h⦈ = F(𝟙, ⦇h⦈) h`, `fold1`'s two equations read through the bridge
     theorem foldCancel(h : A + (A×B) ⟶ B) : al cata(h) = F(𝟙, cata(h)) h := calc
