@@ -225,6 +225,7 @@ rel_program listFix where
     theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
     theorem inlJunc(Z : A ⟶ G, U : B ⟶ G) : inl [Z, U] = Z by Rel.Lang.Tm.gInl_den
     theorem inrJunc(Z : A ⟶ G, U : B ⟶ G) : inr [Z, U] = U by Rel.Lang.Tm.gInr_den
+    theorem joinComp(R : A ⟶ B, S : A ⟶ B, T : B ⟶ C) : (R ∪ S) T = (R T) ∪ (S T) by Rel.Lang.Tm.joinComp_den
     theorem prodComp(R : C ⟶ D, S : D ⟶ E) : (𝟙×R)(𝟙×S) = (𝟙×(R S)) := calc
       (𝟙×R)(𝟙×S)
         = := pairProdMap(π₁, π₂ R, 𝟙, S)
@@ -265,7 +266,13 @@ rel_program listFix where
       al° al X
         = := h
       al° Y
-    theorem alSplit(Y : A + (A×L⁺ A) ⟶ B) : toNonEmpty al° Y = (τ elems)° (inl Y) ∪ (cons° ((𝟙×toNonEmpty) (inr Y))) by Rel.Lang.alSplit_den
+    -- `al°` read on the arrays: `alBridge` conversed, the junction's converse split over `∪`
+    theorem alSplit(Y : A + (A×L⁺ A) ⟶ B) : toNonEmpty al° Y = (τ elems)° (inl Y) ∪ (cons° ((𝟙×toNonEmpty) (inr Y))) := calc
+      toNonEmpty al° Y
+        = := alBridge
+      [τ elems, (𝟙×toList) cons]° Y
+        = := joinComp((τ elems)° inl, ((𝟙×toList) cons)° inr, Y)
+      (τ elems)° (inl Y) ∪ (cons° ((𝟙×toNonEmpty) (inr Y)))
     theorem upPremise(h : A + (A×B) ⟶ B, X : L⁺ A ⟶ B) if al X = F(𝟙, X) h then toNonEmpty X = (τ elems)° (inl h) ∪ (cons° ((𝟙×(toNonEmpty X)) (inr h))) := calc
       toNonEmpty X
         = := alSolve(X, F(𝟙, X) h)
