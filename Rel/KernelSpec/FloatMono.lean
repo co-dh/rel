@@ -2274,4 +2274,260 @@ private theorem unpacked_mul_mono_left {spec : Format} {x x' y : UnpackedFloat}
           subst hx'eq
           rfl
 
+/-! ### Part I: `pack` / `unpack` transfer and public theorems (`add` / `mul` Step 5) -/
+
+private theorem unpackSign_packComponents {spec : Format} {sign : Sign}
+    {exponent : BitVec spec.exponentBits}
+    {mantissa : BitVec spec.mantissaBitsWithoutImplicit} :
+    unpackSign (packComponents spec sign exponent mantissa) = sign.toBitVec := by
+  ext i hi
+  simp only [unpackSign, packComponents]
+  rw [← BitVec.getLsbD_eq_getElem, ← BitVec.getLsbD_eq_getElem]
+  have hi0 : i = 0 := by omega
+  subst hi0
+  simp only [BitVec.getLsbD_extractLsb', BitVec.getLsbD_append]
+  have h1 : ¬ (spec.mantissaBitsWithoutImplicit + spec.exponentBits <
+      spec.mantissaBitsWithoutImplicit) := by
+    omega
+  have h2 : ¬ (spec.mantissaBitsWithoutImplicit + spec.exponentBits -
+      spec.mantissaBitsWithoutImplicit < spec.exponentBits) := by
+    omega
+  have hidx : (spec.mantissaBitsWithoutImplicit + spec.exponentBits -
+      spec.mantissaBitsWithoutImplicit) - spec.exponentBits = 0 := by
+    omega
+  have hlt : spec.mantissaBitsWithoutImplicit + spec.exponentBits < spec.numBits := by
+    dsimp [Format.numBits]
+    omega
+  simp [h1]
+
+private theorem sign_ofBitVec_toBitVec (s : Sign) : Sign.ofBitVec s.toBitVec = s := by
+  cases s <;> rfl
+
+private theorem finite_eq_of_eq {s₁ s₂ : Sign} {m₁ m₂ : Nat} {e₁ e₂ : Int}
+    {hm₁ : 0 < m₁} {hm₂ : 0 < m₂} (hs : s₁ = s₂) (hm : m₁ = m₂) (he : e₁ = e₂) :
+    UnpackedFloat.finite s₁ m₁ e₁ hm₁ = UnpackedFloat.finite s₂ m₂ e₂ hm₂ := by
+  subst hs hm he
+  rfl
+
+private theorem zero_ne_neg_one_exponent (spec : Format) :
+    (0#spec.exponentBits) ≠ -1#spec.exponentBits := by
+  intro h
+  have htoNat := congrArg BitVec.toNat h
+  rw [BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes, BitVec.toNat_ofNat] at htoNat
+  have hexp : 4 ≤ 2 ^ spec.exponentBits := by
+    calc
+      4 = 2 ^ 2 := by decide
+      _ ≤ 2 ^ spec.exponentBits := Nat.pow_le_pow_right (by omega) spec.he
+  rw [Nat.zero_mod] at htoNat
+  omega
+
+private theorem nan_mant_ne_zero (spec : Format) :
+    (1#spec.mantissaBitsWithoutImplicit <<< (spec.mantissaBitsWithoutImplicit - 1)) ≠
+      0#spec.mantissaBitsWithoutImplicit := by
+  intro h
+  have htoNat := congrArg BitVec.toNat h
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.zero_mod] at htoNat
+  have hm : 0 < spec.mantissaBitsWithoutImplicit := spec.hm
+  have hpow1 : 2 ≤ 2 ^ spec.mantissaBitsWithoutImplicit := by
+    calc
+      2 = 2 ^ 1 := by decide
+      _ ≤ 2 ^ spec.mantissaBitsWithoutImplicit := Nat.pow_le_pow_right (by omega) hm
+  have h1 : 1 % 2 ^ spec.mantissaBitsWithoutImplicit = 1 := Nat.mod_eq_of_lt (by omega)
+  have hsh : 1 <<< (spec.mantissaBitsWithoutImplicit - 1) =
+      2 ^ (spec.mantissaBitsWithoutImplicit - 1) := by
+    rw [Nat.shiftLeft_eq, Nat.one_mul]
+  have hlt : 2 ^ (spec.mantissaBitsWithoutImplicit - 1) <
+      2 ^ spec.mantissaBitsWithoutImplicit := by
+    exact Nat.pow_lt_pow_right (by omega) (by omega)
+  rw [h1, hsh, Nat.mod_eq_of_lt hlt] at htoNat
+  have hpos : 0 < 2 ^ (spec.mantissaBitsWithoutImplicit - 1) := Nat.pow_pos (by omega)
+  omega
+
+private theorem unpack_pack_isCanonical {spec : Format} {r : UnpackedFloat}
+    (hr : IsCanonical spec r) :
+    UnpackedFloat.unpack spec (UnpackedFloat.pack spec r) = clamp spec r := by
+  cases r with
+  | notANumber =>
+    dsimp only [UnpackedFloat.pack, packedNaN, UnpackedFloat.unpack, clamp]
+    simp only [unpackExponent_packComponents, unpackMantissa_packComponents]
+    split
+    · split
+      · exact absurd ‹_› (nan_mant_ne_zero spec)
+      · rfl
+    · contradiction
+  | infinity s =>
+    dsimp only [UnpackedFloat.pack, packedInfinity, UnpackedFloat.unpack, clamp]
+    simp only [unpackExponent_packComponents, unpackMantissa_packComponents,
+      unpackSign_packComponents, sign_ofBitVec_toBitVec]
+    split
+    · split
+      · rfl
+      · contradiction
+    · contradiction
+  | zero s =>
+    dsimp only [UnpackedFloat.pack, packedZero, UnpackedFloat.unpack, clamp]
+    simp only [unpackExponent_packComponents, unpackMantissa_packComponents,
+      unpackSign_packComponents, sign_ofBitVec_toBitVec]
+    split
+    · exact absurd ‹_› (zero_ne_neg_one_exponent spec)
+    · split
+      · split
+        · rfl
+        · contradiction
+      · contradiction
+  | finite s m e hm =>
+    dsimp only [UnpackedFloat.pack, clamp]
+    split
+    · rename_i hov
+      dsimp only [packedInfinity, UnpackedFloat.unpack]
+      simp only [unpackExponent_packComponents, unpackMantissa_packComponents,
+        unpackSign_packComponents, sign_ofBitVec_toBitVec]
+      split
+      · split
+        · rfl
+        · contradiction
+      · contradiction
+    · rename_i hov
+      rcases hr with ⟨he, hm_lt⟩ | ⟨he, hm_ge, hm_lt⟩
+      · have hlog : m.log2 < spec.mantissaBitsWithoutImplicit :=
+          (Nat.log2_lt (Nat.ne_zero_of_lt hm)).mpr hm_lt
+        have hne : m.log2 + 1 ≠ spec.mantissaBits := by
+          dsimp only [Format.mantissaBits]
+          omega
+        split
+        · exact absurd ‹_› hne
+        · dsimp only [UnpackedFloat.unpack]
+          simp only [unpackExponent_packComponents, unpackMantissa_packComponents,
+            unpackSign_packComponents, sign_ofBitVec_toBitVec]
+          have hm_mod : (BitVec.ofNat spec.mantissaBitsWithoutImplicit m).toNat = m := by
+            rw [BitVec.toNat_ofNat]
+            exact Nat.mod_eq_of_lt hm_lt
+          have hm_vec_ne : BitVec.ofNat spec.mantissaBitsWithoutImplicit m ≠ 0#_ := by
+            intro hzero
+            have h0 := congrArg BitVec.toNat hzero
+            rw [hm_mod, BitVec.toNat_ofNat, Nat.zero_mod] at h0
+            omega
+          split
+          · exact absurd ‹_› (zero_ne_neg_one_exponent spec)
+          · split
+            · refine finite_eq_of_eq rfl hm_mod ?_
+              have h0nat : (0#spec.exponentBits).toNat = 0 := by
+                rw [BitVec.toNat_ofNat, Nat.zero_mod]
+              rw [h0nat, he, minExponent_eq]
+              omega
+            · contradiction
+      · have hm_lt' : m < 2 ^ (spec.mantissaBitsWithoutImplicit + 1) := by
+          dsimp only [Format.mantissaBits] at hm_lt
+          rwa [Nat.add_comm] at hm_lt
+        have hlog : m.log2 = spec.mantissaBitsWithoutImplicit :=
+          (Nat.log2_eq_iff (Nat.ne_zero_of_lt hm)).mpr ⟨hm_ge, hm_lt'⟩
+        have heq_bits : m.log2 + 1 = spec.mantissaBits := by
+          dsimp only [Format.mantissaBits]
+          omega
+        split
+        · dsimp only [UnpackedFloat.unpack]
+          simp only [unpackExponent_packComponents, unpackMantissa_packComponents,
+            unpackSign_packComponents, sign_ofBitVec_toBitVec]
+          set bExp := (e + ↑spec.exponentBias + ↑spec.mantissaBitsWithoutImplicit).toNat
+          have he_ge : 1 ≤ e + ↑spec.exponentBias + ↑spec.mantissaBitsWithoutImplicit := by
+            rw [minExponent_eq] at he
+            omega
+          have hbExp_pos : 1 ≤ bExp := by
+            change 1 ≤ (e + ↑spec.exponentBias + ↑spec.mantissaBitsWithoutImplicit).toNat
+            omega
+          have hbExp_lt : bExp < 2 ^ spec.exponentBits - 1 := by
+            change (e + ↑spec.exponentBias + ↑spec.mantissaBitsWithoutImplicit).toNat <
+              2 ^ spec.exponentBits - 1
+            omega
+          have hbExp_mod : (BitVec.ofNat spec.exponentBits bExp).toNat = bExp := by
+            rw [BitVec.toNat_ofNat]
+            exact Nat.mod_eq_of_lt (by omega)
+          have hne_neg1 : BitVec.ofNat spec.exponentBits bExp ≠ -1#_ := by
+            intro h
+            have ht := congrArg BitVec.toNat h
+            rw [hbExp_mod, BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes] at ht
+            omega
+          have hne_0 : BitVec.ofNat spec.exponentBits bExp ≠ 0#_ := by
+            intro h
+            have ht := congrArg BitVec.toNat h
+            rw [hbExp_mod, BitVec.toNat_ofNat, Nat.zero_mod] at ht
+            omega
+          split
+          · exact absurd ‹_› hne_neg1
+          · refine finite_eq_of_eq rfl ?_ ?_
+            · rw [BitVec.toNat_append_eq_mul_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+              have hm_2lt : m < 2 * 2 ^ spec.mantissaBitsWithoutImplicit := by
+                dsimp only [Format.mantissaBits] at hm_lt
+                rwa [Nat.pow_add, Nat.pow_one] at hm_lt
+              have hsub : m - 2 ^ spec.mantissaBitsWithoutImplicit <
+                  2 ^ spec.mantissaBitsWithoutImplicit := by
+                omega
+              rw [Nat.mod_eq_sub_mod hm_ge, Nat.mod_eq_of_lt hsub]
+              have h12 : 1 % 2 ^ 1 = 1 := by decide
+              rw [h12]
+              omega
+            · rw [hbExp_mod]
+              change ((e + ↑spec.exponentBias + ↑spec.mantissaBitsWithoutImplicit).toNat : Int) -
+                (↑spec.exponentBias + ↑spec.mantissaBitsWithoutImplicit) = e
+              omega
+        · exact absurd heq_bits ‹_›
+
+private theorem unpack_pack_model {r : UnpackedFloat} (hr : IsCanonical Format.binary64 r) :
+    (Float.Model.pack r).unpack = clamp Format.binary64 r := by
+  unfold Float.Model.pack Float.Model.unpack
+  exact unpack_pack_isCanonical hr
+
+private theorem unpack_ofNat_zero :
+    (Float.Model.ofNat 0).unpack = .zero .positive := by
+  have hof : UnpackedFloat.ofNat Format.binary64 0 = .zero .positive := rfl
+  have hcan : IsCanonical Format.binary64 (.zero .positive) := trivial
+  unfold Float.Model.ofNat
+  rw [hof, unpack_pack_model hcan]
+  rfl
+
+/-- Left monotonicity of `Float.Model.add` when neither sum is `NaN`. -/
+theorem add_mono_left {a a' c : Float.Model} (h : a.le a' = true)
+    (hl : (a.add c).isNaN = false) (hr : (a'.add c).isNaN = false) :
+    (a.add c).le (a'.add c) = true := by
+  have ha : IsCanonical Format.binary64 a.unpack :=
+    unpack_isCanonical (spec := Format.binary64) a.toBits.toBitVec
+  have ha' : IsCanonical Format.binary64 a'.unpack :=
+    unpack_isCanonical (spec := Format.binary64) a'.toBits.toBitVec
+  have hc : IsCanonical Format.binary64 c.unpack :=
+    unpack_isCanonical (spec := Format.binary64) c.toBits.toBitVec
+  have hcanl := add_isCanonical ha hc
+  have hcanr := add_isCanonical ha' hc
+  change (Float.Model.pack (a.unpack.add Format.binary64 c.unpack)).unpack.isNaN = false at hl
+  change (Float.Model.pack (a'.unpack.add Format.binary64 c.unpack)).unpack.isNaN = false at hr
+  rw [unpack_pack_model hcanl, clamp_isNaN] at hl
+  rw [unpack_pack_model hcanr, clamp_isNaN] at hr
+  change (Float.Model.pack (a.unpack.add Format.binary64 c.unpack)).unpack.le
+    (Float.Model.pack (a'.unpack.add Format.binary64 c.unpack)).unpack = true
+  rw [unpack_pack_model hcanl, unpack_pack_model hcanr]
+  exact clamp_mono Format.binary64 (unpacked_add_mono_left ha ha' hc h hl hr)
+
+/-- Left monotonicity of `Float.Model.mul` by a positive float when neither product is `NaN`. -/
+theorem mul_mono_left {a a' c : Float.Model} (hc : (Float.Model.ofNat 0).lt c = true) (h : a.le a' = true)
+    (hl : (a.mul c).isNaN = false) (hr : (a'.mul c).isNaN = false) :
+    (a.mul c).le (a'.mul c) = true := by
+  have ha : IsCanonical Format.binary64 a.unpack :=
+    unpack_isCanonical (spec := Format.binary64) a.toBits.toBitVec
+  have ha' : IsCanonical Format.binary64 a'.unpack :=
+    unpack_isCanonical (spec := Format.binary64) a'.toBits.toBitVec
+  have hcc : IsCanonical Format.binary64 c.unpack :=
+    unpack_isCanonical (spec := Format.binary64) c.toBits.toBitVec
+  have hcanl := mul_isCanonical ha hcc
+  have hcanr := mul_isCanonical ha' hcc
+  have hc_pos : (UnpackedFloat.zero .positive).lt c.unpack = true := by
+    change (Float.Model.ofNat 0).unpack.lt c.unpack = true at hc
+    rwa [unpack_ofNat_zero] at hc
+  change (Float.Model.pack (a.unpack.mul Format.binary64 c.unpack)).unpack.isNaN = false at hl
+  change (Float.Model.pack (a'.unpack.mul Format.binary64 c.unpack)).unpack.isNaN = false at hr
+  rw [unpack_pack_model hcanl, clamp_isNaN] at hl
+  rw [unpack_pack_model hcanr, clamp_isNaN] at hr
+  change (Float.Model.pack (a.unpack.mul Format.binary64 c.unpack)).unpack.le
+    (Float.Model.pack (a'.unpack.mul Format.binary64 c.unpack)).unpack = true
+  rw [unpack_pack_model hcanl, unpack_pack_model hcanr]
+  exact clamp_mono Format.binary64 (unpacked_mul_mono_left ha ha' hcc hc_pos h hl hr)
+
 end Rel.FloatMono
