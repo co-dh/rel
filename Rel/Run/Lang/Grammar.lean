@@ -301,8 +301,9 @@ syntax (name := sInfix) "_" relWord "_" "(" relParam,+ ")" (relType)? "≜" rel 
 syntax (name := cReason) (cmpOp)? " := " ("≜")? relWord (noWs "(" rel,+ ")")? : relStep
 syntax (name := cTerm) rel : relStep
 syntax relLink := colGt withPosition(relStep) colGt withPosition(relStep)
--- a hypothesis: `e = f`, `e ⊑ f`, or a test applied; above level 0, so no fixed point `μX : φ` starts one
-syntax relHyp := rel:1 (cmpOp rel:1)?
+-- a hypothesis: `e = f`, `e ⊑ f`, or a test applied; above level 0, so no fixed point `μX : φ` starts one; `h : e = f`
+-- names it for a calc reason `:= h` (`atomic`: a hypothesis may start with a word)
+syntax relHyp := (atomic(relWord " : "))? rel:1 (cmpOp rel:1)?
 -- `by lemma(G, …)` applies the lemma to the declared functors `G`, … first: a statement on `G(R)` holds the unfolded
 -- `PF.map`, from which no unifier recovers `G`, so the citation names it (`Embed.certify`)
 syntax (name := sTheorem) &"theorem " relWord ("(" relParam,+ ")")? (&" on " rel:max)? (&" if " relHyp,+ " then ")? (":")?

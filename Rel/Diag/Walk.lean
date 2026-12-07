@@ -52,7 +52,7 @@ def lawMark (progs : List Program) : Why → Option (Expr × Mark)
       | _, _ => none
     let (η, m) ← (lax.map (·, if eq then Mark.strict else .lax)) <|> (oplax.map (·, if eq then Mark.strict else .oplax))
     some (η.subst ((ps.map (·.name)).zip args), m)
-  | .unfold .. => none
+  | .unfold .. | .hyp .. => none
 
 /-- A cut as freyd reads it, `F|a`: `[a]` is the lane `F` then `a`; `a×b` the lane `a×−` then `b`; `a+b` the lane
     `a+−` then `b`; any other object is the object wire. -/

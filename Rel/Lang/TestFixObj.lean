@@ -229,6 +229,33 @@ rel_program defCallTwice where
         ⊑ := meetLe(R, S)
       Sq(R)
 
+-- a step cites the theorem's hypothesis `h` as a law with no parameters: on the whole step, inside a context by
+-- congruence (`=`, the second hypothesis), inside the monotone context `L( )` (`⊑`)
+open Rel.Programs.prelude Rel.Programs.listFix in
+rel_program hypCite where
+    theorem hypWhole(R : A ⟶ B, S : A ⟶ B) if h : R = S then S = R := calc
+      S
+        = := h
+      R
+    theorem hypEq(R : A ⟶ B, S : A ⟶ B, T : B ⟶ D) if k : T ⊑ T, h : R = S then R T = S T := calc
+      R T
+        = := h
+      S T
+    theorem hypLe(R : A ⟶ B, S : A ⟶ B) if h : R ⊑ S then L(R) ⊑ L(S) := calc
+      L(R)
+        ⊑ := h
+      L(S)
+
+/-- error: -/
+#guard_msgs in
+open Rel.Programs.prelude in
+rel_program hypAbsent where
+    obj K = {a}
+    theorem hypOff(R : K ⟶ K, S : K ⟶ K, T : K ⟶ K) if h : R = S then T R = R T := calc
+      T R
+        = := h
+      R T
+
 -- A declared relator with composition and monotonicity still needs converse and identity.
 
 /-- error: line 239, col 5: `W` is the relator of `obj W` only with its laws (AOP §5.1) proved, and no theorem row states `W(R°) = W(R)°`; `W(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ W(𝟙)`, `ran(c) W(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/

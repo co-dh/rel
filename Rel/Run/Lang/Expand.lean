@@ -1160,7 +1160,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         hyps.flatMap (fun (a, b) => a.names ++ (b.map (·.2.names)).getD []) ++
         steps.flatMap fun (_, _, x, w) => x.names ++ match w with
           | .thm _ _ _ xs => xs.flatMap (·.names)
-          | .unfold .. => []
+          | .unfold .. | .hyp .. => []
       let ns := ns.map (rtName env rt)
       if let some (y, Y, _) := rt.find? fun (y, _) => ns.contains y && !ps.any (·.name == y) then
         throw ⟨p, s!"theorem `{n}` mentions `{y}`, which has no table at elaboration; state it with `{y}` a " ++
@@ -1194,7 +1194,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
           let links := steps.map fun (q, _, x, w) => match w with
             | .thm _ m c xs =>
               (q, rename x, xs.map rename, c.elim (localSigs.lookup m) thmSigs)
-            | .unfold .. => (q, rename x, [], none)
+            | .unfold .. | .hyp .. => (q, rename x, [], none)
           let (c, sp) ← theoremChecks env p n ps (rename e) (rename f) eq premises links specs
           -- the functors of `by lemma(G, …)`, each read from its `obj G(X) = …` as `pfRelator` reads `G(R)`
           let functors ← ((proof.map (·.2.2)).getD []).mapM fun g => do

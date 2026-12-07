@@ -723,10 +723,12 @@ def ObjDef.words : ObjDef → Option (List String)
 
 /-- A `calc` step's reason (`doc/rel-mss-proof-design.md` §3): `:= n(R, …)` cites the theorem `n` at the
     arguments `args` (none when it has no parameters), `:= ≜ n` unfolds or folds back the definition `n`. The
-    cited theorem as the resolver found it: `c`, the registry's constant, or none for the program's own `n`. -/
+    cited theorem as the resolver found it: `c`, the registry's constant, or none for the program's own `n`.
+    `:= h` cites the theorem's hypothesis `if h : e = f`, its `i`-th, as a law with no parameters. -/
 inductive Why
   | thm (p : Pos) (n : String) (c : Option Lean.Name) (args : List Expr)
   | unfold (p : Pos) (n : String)
+  | hyp (p : Pos) (n : String) (i : Nat)
   deriving Repr, Inhabited
 
 inductive Decl

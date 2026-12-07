@@ -96,9 +96,15 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
   let ovars := Expand.paramVars ps
   modify fun st => { st with known := ps.map (fun q => (q.name, 0)) ++ st.known, ovars }
   let on ← if s[3].getNumArgs == 0 then pure none else some <$> expr s[3][1]
-  let hyps ← (opt s[4]).toList.mapM fun h => do
-    let a ← expr h[0]
-    if h[1].getNumArgs == 0 then pure (a, none) else pure (a, some (atomIn h[1][0] == "=", ← expr h[1][1]))
+  -- each hypothesis, and `h ↦ (i, is an equation)` for the `i`-th named `h :`, a reason a step may cite
+  let (hyps, hypIdx) ← (opt s[4]).toList.foldlM (init := ([], [])) fun (hs, ix) h => do
+    let a ← expr h[1]
+    let b ← if h[2].getNumArgs == 0 then pure none else pure (some (atomIn h[2][0] == "=", ← expr h[2][1]))
+    if h[0].getNumArgs == 0 then return (hs ++ [(a, b)], ix)
+    let m ← wordOf h[0][0]
+    Parse.fresh (← posOf h[0]) m (← get).taken
+    if ps.any (·.name == m) || ix.any (·.1 == m) then failAt h[0] s!"`{m}` is already a parameter or hypothesis of `{n}`"
+    pure (hs ++ [(a, b)], ix ++ [(m, hs.length, b.isSome)])
   let e ← expr s[6]; let f ← expr s[8]; let eq := atomIn s[7] == "="
   -- a reason is the program's theorem or definition, else the registry's one the resolver gives
   let steps ← (if s[9].getNumArgs == 0 then #[] else s[9][3].getArgs).toList.mapM fun l => do
@@ -110,6 +116,15 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
     let m ← match t[3][0] with
       | .ident _ _ c _ => if c.isAtomic then wordOf t[3] else onText t[3] (tokText t[3][0]) Parse.name
       | _ => wordOf t[3]
+    -- a link with no operator is `=`
+    let isEq := atomIn t[0] != "⊑"
+    if eq && !isEq then failAt t s!"`{n}` states `=`: a step `⊑` proves only `⊑`"
+    -- a hypothesis's name shadows every other reason, as a local does
+    if let some (i, eqn) := hypIdx.lookup m then
+      if t[2].getNumArgs != 0 then failAt t[3] s!"`{m}` is a hypothesis of `{n}`, not a definition"
+      if t[4].getNumArgs != 0 then failAt t[4] s!"the hypothesis `{m}` takes no arguments"
+      unless eqn do failAt t[3] s!"the hypothesis `{m}` is a test applied, not an equation a step can cite"
+      return (q, isEq, x, Why.hyp r m i)
     let st ← get
     -- a name not the program's is the registry's, through the resolver (§2.3), whose refusal (ambiguous) is the error
     let own := st.known.any (fun k => k.1 == m || k.1 == Parse.infixKey m) || st.thms.contains m
@@ -129,9 +144,6 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
       else if isDef then pure (Why.unfold r m)
         else failAt t[3] (if isThm then s!"`{m}` is a theorem, not a definition"
           else s!"unknown definition '{m}'")
-    -- a link with no operator is `=`
-    let isEq := atomIn t[0] != "⊑"
-    if eq && !isEq then failAt t s!"`{n}` states `=`: a step `⊑` proves only `⊑`"
     pure (q, isEq, x, why)
   -- the chain starts at the left side and ends at the right one, compared as the parser reads both
   let first := s[9][2]
@@ -735,7 +747,8 @@ def lawInContext (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : List QAtomicType
     of its steps, `n.proof.t`: a `≜ m` step is `rfl` (the expander inlines definitions, so both sides elaborate to one
     `Tm`), a step citing a theorem is that theorem's own `….proof.m`, joined by `Eq.trans`; a chain with a `⊑` step
     (goal `e ⊑ f`) joins by `le_trans`, each `=` step lifted by `leOfEq`.
-    A citation can use the elaborated hypotheses and previously certified theorems. -/
+    A citation can use the elaborated hypotheses and previously certified theorems; a step citing the hypothesis `h`
+    takes its premise as the law, matched like a theorem's (whole step, else `lawInContext`). -/
 def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Bool)
     (steps : List (Pos × Bool × Expr × Why)) (siblings : List (Name × Expand.ThmSig)) :
     TermElabM (Option String) := do
@@ -744,11 +757,11 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     return some s!"{t}: the program does not import Rel.Lang.Den"
   -- the proof constant of a cited theorem: `h.proof.m` for the constant `h.m` the registry gave it, else the program's own
   let cite : Why → Option Name
-    | .unfold .. => none
+    | .unfold .. | .hyp .. => none
     | .thm _ m c _ => match c with
       | some (.str h m') => some (.str (h ++ `proof) m')
       | _ => some (n ++ `proof ++ Name.mkSimple m)
-  let why := fun (w : Why) => match w with | .thm _ m _ _ => m | .unfold _ m => m
+  let why := fun (w : Why) => match w with | .thm _ m _ _ | .unfold _ m | .hyp _ m _ => m
   if eq && steps.any (!·.2.1) then return some s!"{t}: an `=` theorem has `⊑` steps"
   if let some (q, _, _, w) := steps.find? (fun (_, _, _, w) => (cite w).any (!env.contains ·)) then
     return some s!"{t}: step at {q}: no proof constant for {why w}"
@@ -775,15 +788,24 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
       let stepProp (x y : Lean.Expr) : MetaM Lean.Expr :=
         if isEq then Meta.mkEq x y
         else Meta.mkAppM ``LE.le #[x, y]
-      let step ← match cite w with
-        | none =>
+      let step ← match w with
+        | .unfold .. =>
           let r ← if ← Meta.isDefEq a b then Meta.mkEqRefl a else
             let some r ← denAssocEq a b |
               return .error s!"step at {q}: `≜ {why w}` unfolds a definition, but both sides are not one term: {← Meta.ppExpr a} and {← Meta.ppExpr b}"
             pure r
           if isEq then pure r else leOfEq r
-        | some c =>
+        | _ =>
           let subst := !l.args.isEmpty
+          -- the cited law: a hypothesis is the premise itself, already at `ρ` and `σ`; a theorem is its proof constant
+          -- at the citation's objects and arguments, its own premises given below
+          let mut pr ← match w, cite w with
+            | .hyp _ h i, _ => match premises[i]? with
+              | some x => pure x
+              | none => throwError "rel_program: {q}: {t} has no hypothesis {i + 1}, which `{h}` names"
+            | _, some c => pure (mkConst c)
+            | _, none => throwError "rel_program: {q}: `{why w}` cites no law"
+          let label := ((cite w).map toString).getD s!"the hypothesis {why w}"
           -- an object the citation's arguments and the step's whole type leave open (`citationArgs`: the `𝟙` of
           -- `(𝟙×A)(𝟙×B)` cited on a part) is a metavariable the match assigns, else its placeholder
           let mut opens : List (Lean.Expr × QAtomicType) := []
@@ -814,17 +836,17 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             σ' := some (← Meta.mkListLit (mkConst ``Rel.Obj) os.toList)
           -- a generic law cited without arguments: each of its objects is open, since its object variables are its
           -- own and not the caller's by position (`concatFold` at `[[α]]` and at `[[β]]` in one calc)
-          else if let some ph := (siblings.lookup c).map (·.vars.map (·.2)) then
+          else if let some ph := ((cite w).bind siblings.lookup).map (·.vars.map (·.2)) then
             unless ph.isEmpty do
               let os ← ph.mapM fun a => do pure (← Meta.mkFreshExprMVar (mkConst ``Rel.Obj), a)
               opens := opens ++ os
               σ' := some (← Meta.mkListLit (mkConst ``Rel.Obj) (os.map (·.1)))
-          let mut pr := mkConst c
-          if let .forallE _ dom _ _ := (← Meta.inferType pr) then
-            if dom == substTy then
-              let some σ := σ' | return .error s!"step at {q}: {c} requires an object substitution"
-              pr := mkApp pr σ
-          pr := mkApp pr ρ'
+          if (cite w).isSome then
+            if let .forallE _ dom _ _ := (← Meta.inferType pr) then
+              if dom == substTy then
+                let some σ := σ' | return .error s!"step at {q}: {label} requires an object substitution"
+                pr := mkApp pr σ
+            pr := mkApp pr ρ'
           let mut ty ← Meta.inferType pr
           let objectLists := σ.toList ++ σ'.toList
           while true do
@@ -833,7 +855,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             let h ← if h.isSome then pure h else
               siblings.findSomeM? (fun (c, sig) => siblingProof ρ objectLists premises.toList premise c sig subst)
             let some h := h |
-              return .error s!"step at {q}: {c} requires the premise {← Meta.ppExpr premise}, with no matching hypothesis or certified theorem"
+              return .error s!"step at {q}: {label} requires the premise {← Meta.ppExpr premise}, with no matching hypothesis or certified theorem"
             pr := mkApp pr h
             ty := body.instantiate1 h
           let expected ← stepProp a b
@@ -849,11 +871,11 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             | some proof => pure proof
             | none => match ← lawInContext ρ σ cert.ph q A B tA tB pr expected isEq subst with
               | .ok proof => pure proof
-              | .error e => return .error s!"step at {q}: {c} proves {← Meta.ppExpr (← Meta.inferType pr)}, not {← Meta.ppExpr expected}; {e}"
+              | .error e => return .error s!"step at {q}: {label} proves {← Meta.ppExpr (← Meta.inferType pr)}, not {← Meta.ppExpr expected}; {e}"
           for (m, ph) in opens do
             if let .mvar g ← instantiateMVars m then g.assign (Expand.oE (.atom ph))
           let proof ← instantiateMVars proof
-          if proof.hasExprMVar then return .error s!"step at {q}: {c} leaves an object of the citation unsolved"
+          if proof.hasExprMVar then return .error s!"step at {q}: {label} leaves an object of the citation unsolved"
           pure proof
       acc ← match acc with
         | none => pure (some (step, !isEq))
