@@ -214,6 +214,15 @@ rel_program defCallCite where
         = := nConv(R S ∪ T)
       N(R S ∪ T)°
 
+-- a row whose `nil` source nothing fixes (`listFix.nilF`) is stated at every source, so a step whose `nil` follows
+-- `π₁`, at the source `A`, cites it in that context
+open Rel.Programs.prelude Rel.Programs.listFix in
+rel_program nilOpenSrc where
+    theorem nilAfter(S : A ⟶ B) : π₁ nil L(S) = π₁ nil := calc
+      π₁ nil L(S)
+        = := nilF(S)
+      π₁ nil
+
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
 /-- error: line 227, col 5: sqUnder: step at line 230, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1)) ≤
   Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0), not Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1))) ≤

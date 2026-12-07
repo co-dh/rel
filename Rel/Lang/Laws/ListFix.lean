@@ -257,9 +257,12 @@ theorem Tm.fold1Fmap_den {C A B : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
       (S := Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) (Tm.prim (rowOf "cons")))
       (T := Tm.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B))) (Tm.fold1Step w S)) ρ
       (Relation.comp_assoc.trans (by
-        rw [Tm.uni_one_comp]
-        show Tm.den ρ (Tm.comp _ _) = _
-        rw [Tm.foldrNil_den, Tm.topSeed_rel]
+        have h : Tm.den ρ (Tm.nil : Tm .one (.arr A)) ∘r _ = _ :=
+          Tm.foldrNil_den (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ
+        rw [h]
+        refine (Tm.uni_one_comp ρ (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst))
+          (Tm.inl : Tm .one (.sum .one B)))).trans ?_
+        rw [Tm.topSeed_rel]
         funext u w
         exact propext ⟨fun ⟨_, h⟩ => h, fun h => ⟨u, h⟩⟩)) ?_
     have hc := Tm.foldrCons_den (E := A) (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ
