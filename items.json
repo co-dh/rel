@@ -303,5 +303,14 @@
     "what": "brief 只认 _private.… 内部名，写源码里的私有声明名会被拒。",
     "deps": [],
     "sha": ""
+  },
+  {
+    "id": "LISTFIX-HEARTBEAT",
+    "mark": "○",
+    "name": "listFix 的 downLax/upLax 用满 heartbeat",
+    "content": "In `Rel/Programs/ListFix.lean` the theorems downLax and upLax use about 199k of the 200k heartbeats a rel_program theorem gets (measured by the CALC-FIRST alSplit round-2 agent, 2026-12-07), so any added matcher cost per attempt overflows them first and reads as a timeout in an unrelated change. Profile which calc step spends them (perf record -g on the listFix build) and cut the cost in the matcher, never by raising maxHeartbeats.",
+    "what": "downLax/upLax 已用约 199k/200k heartbeat，匹配器稍有加价就超时；查出耗在哪一步并降下来。",
+    "deps": [],
+    "sha": ""
   }
 ]
