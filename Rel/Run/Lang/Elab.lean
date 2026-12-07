@@ -1690,12 +1690,15 @@ partial def settleLit (objs : Objs) (ns : List (OTy × String × (QAtomicType �
 /-- What no context fixed once the terms `xs`, which share their objects (a check's two sides), are elaborated: a
     `nil`'s source starts at `1`, B&dM's `nil : 1 ⟶ [A]`, `Env.one` (§e); `∋`'s is the array's `[b]` where no context
     made it `P(b)` (`settleMem`), before the literals, which it may fix; a literal's open object is settled by its
-    words and the number verbs at it (`settleLit`). -/
-def settleOpen (env : Env) (p : Pos) (xs : List Pre) : M Unit := do
+    words and the number verbs at it (`settleLit`). `keep`: the variables a theorem's statement type names, where an
+    open `nil` source stays a variable (`theoremChecks`): the law at every source, which includes `1`; an inner one
+    (`⊤ nil`'s) still starts at `1`, since `⊤` onto any object fails at an empty one. -/
+def settleOpen (env : Env) (p : Pos) (xs : List Pre) (keep : M (List Lean.MVarId) := pure []) : M Unit := do
   settleMems p xs true
+  let ks ← keep
   xs.forM fun x => do
     x.openSrcs.forM fun (a, b?) => do
-      if let (.mv _, none) := (zonk (← Lean.getMCtx) a, b?) then unify p "nil's source" a env.one
+      if let (.mv m, none) := (zonk (← Lean.getMCtx) a, b?) then unless ks.contains m do unify p "nil's source" a env.one
   let ns := xs.flatMap (·.nums (← Lean.getMCtx))
   xs.forM fun x => x.lits.forM fun (q, a, b, ps, d) => do
     settleLit env.objs ns q d (ps.map (·.1)) a; settleLit env.objs ns q d (ps.map (·.2)) b

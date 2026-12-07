@@ -768,7 +768,8 @@ def theoremChecks (env : Env) (p : Pos) (n : String) (ps : List Param) (e f : Ex
       pure (q, x, t, xs.zip args, os)
     let terms := r :: s :: premises.flatMap (fun (x, y) => [x, y]) ++
       links.flatMap (fun (_, _, t, args, _) => t :: args.map (·.2))
-    settleOpen env' p (terms.map (·.plain.1))
+    let (_, rs, rt) := r.plain
+    settleOpen env' p (terms.map (·.plain.1)) (keep := do let mc ← Lean.getMCtx; pure ((zonk mc rs).mvs ++ (zonk mc rt).mvs))
     let mc ← Lean.getMCtx
     let st ← get
     let os := terms.flatMap fun t =>
