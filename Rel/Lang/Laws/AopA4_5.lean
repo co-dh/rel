@@ -1,7 +1,7 @@
 import Rel.Lang.Laws.AopS2_10
 
 /-! # Laws of `Freyd/A4_5.lean` (B&dM §4.5, subtraction), on the concrete core: `Rel/Programs/Aop/A4_5.lean` states each
-as `theorem <name> … by Rel.Lang.Tm.<name>_den`. `R − S` is `Core.Rel.diff`, `R a b ∧ ¬ S a b`. -/
+as `theorem <name> … by Rel.Lang.Tm.<name>_den`. `R − S` is Mathlib's `R \ S` (`sdiff`), `R a b ∧ ¬ S a b`. -/
 
 namespace Rel.Lang
 open Tab Rel.Rep

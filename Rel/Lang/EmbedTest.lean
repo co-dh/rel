@@ -302,6 +302,23 @@ rel_program convPair where
         ⊑ := viaConv(F(R,S), F(R°,S°))
       F(R°,S°)
 
+/-! A sibling's `X°` against a premise whose `°` `denSimp` pushed into a union, `(R ∪ S)°` read as `R° ∪ S°`: `unifyConv`
+    takes `X := (R° ∪ S°)°`, which the reducible unifier cannot invert from `flip`. -/
+private theorem convMeetLe_den {A B : Rel.Obj} {G : Rel.Lang.Tm A B} {H : Rel.Lang.Tm B A} (ρ : Rel.Lang.Val) :
+    LE.le ((G.conv.meet H).den ρ) (H.den ρ) := inf_le_right
+
+private theorem leHyp_den {A B : Rel.Obj} {G H : Rel.Lang.Tm A B} (ρ : Rel.Lang.Val)
+    (h : LE.le (G.den ρ) (H.den ρ)) : LE.le (G.den ρ) (H.den ρ) := h
+
+open Rel.Programs.prelude in
+rel_program convUnion where
+    theorem via(G : B ⟶ A, H : B ⟶ A) if G ⊑ H then G ⊑ H by leHyp_den
+    theorem meetLe(X : A ⟶ B, Y : B ⟶ A) : X° ∩ Y ⊑ Y by convMeetLe_den
+    theorem t(R : A ⟶ B, S : A ⟶ B, T : B ⟶ A) : (R ∪ S)° ∩ T ⊑ T := calc
+      (R ∪ S)° ∩ T
+        ⊑ := via((R ∪ S)° ∩ T, T)
+      T
+
 -- an existing program's bare `∋` on an array (`jobshop.s ≜ π₁° ran(sched ∋) π₂`) keeps its plan: `sched` then the
 -- array's `∋`, no `elems`
 /--
