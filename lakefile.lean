@@ -101,6 +101,7 @@ lean_lib RelGate where
     (`gateMs`, `test/TestCompile.lean`), in `Bench/`; building the library runs them. No gate imports it. -/
 lean_lib RelBench where
   -- its own root, `Bench`: a glob over `Rel` would claim every module of lib `Rel` too
+  globs := #[.submodules `Bench]
 
 
 /-- `make axioms` and `make externs`: enumerate the declarations of named modules. Outside the `Rel` glob, so

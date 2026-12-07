@@ -321,5 +321,32 @@
     "what": "一个 item 内部的步骤写成编号列表会被当成多个 item 拒绝；在 cc-guard 里改计数方式或预先提示。",
     "deps": [],
     "sha": ""
+  },
+  {
+    "id": "BENCH-ROT",
+    "mark": "○",
+    "name": "Bench 13 个模块里 11 个编译失败",
+    "content": "cfbe4db (RUNONLY) dropped `globs := #[.submodules `Bench]` from lean_lib RelBench, so `make bench` built nothing (no RelBench.lean) and Bench/ was never compiled since. Root restored in the lakefile; `lake build RelBench` now fails in 11 of 13 Bench modules on .rel rules added since (check without proof, upper-case type variables, builtin names `L`, `nil` arity) and removed fields (`List.failures`), log /data/tmp/job/relbench.log. Fix each program to the current language; a bench that measures nothing a program uses is deleted.",
+    "what": "把 Bench 下的程序改到现行语法，或删掉没人用的。",
+    "deps": [],
+    "sha": ""
+  },
+  {
+    "id": "C5-LAX-FORM",
+    "mark": "○",
+    "name": "C5 的两个 lax 定理仍是手证 ≤",
+    "content": "pieces.md C5 says the list/PF membership lax naturality is an `OplaxTrans`; at 72566d9 `listMem_lax` and `PF.mem_lax` are hand-proved `≤` theorems passed to `laxNat`, and `PF.mem_lax` has no named transformation (fable audit 2026-12-07). Decide: state each as the transformation itself, or record the wrapper form as the end state in doc/mathlib-rel.zh.typ.",
+    "what": "C5 的 lax 自然性是写成 OplaxTrans 还是保留现在的包装。",
+    "deps": [],
+    "sha": ""
+  },
+  {
+    "id": "CAT-IMPORTS",
+    "mark": "○",
+    "name": "Cat.lean 可能有两个无用 import",
+    "content": "Rel/Core/Cat.lean imports Mathlib `Bicategory.Kan.IsKan` and `Category.GaloisConnection`; nothing in Cat.lean or RelatorCat.lean visibly needs them since mapAdj left (c1f3174). Remove each, build RelCore, keep only what fails without it.",
+    "what": "删掉 Cat.lean 里没用的 Mathlib import。",
+    "deps": [],
+    "sha": ""
   }
 ]

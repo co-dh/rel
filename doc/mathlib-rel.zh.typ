@@ -212,14 +212,14 @@ sonnet 调查未核实的 6 行：`isGLB_pair`、`IsGLB.unique` 不再需要；`
 
 #card(c-syn, [决定 D：`Relator` / `MonoRelator` 保留])[
   - `Relator`、`MonoRelator` 是 rel 自己的 structure（AOP 书的概念），字段不变，185 处使用点不动。
-  - Mathlib 只经桥接 def 到达：`MonoRelator.toPrelax`、`Relator.toStrict`、`laxNat`、`mapAdj`。
+  - Mathlib 只经桥接 def 到达：`MonoRelator.toPrelax`、`Relator.toStrict`、`laxNat`。
   - 桥的方向是 rel → Mathlib：Mathlib 的 `.toFunctor`、`.toOplax`、`.toLax`、`.comp`、`.vcomp` 白拿，rel 的语句不变。
   - 代价：函子定律写两遍（rel 的字段；Mathlib 的经桥得到）。选 B（直接替换）会改 185 处，且 `map_recip` 在 Mathlib 里没有对应。
 ]
 
 #tbl(c-run, (auto, auto, 1fr, auto), ([块], [提交], [结果], [模块]),
   [C1], [`3d8fae9`], [`RelObj` 是严格 bicategory；`Category RelObj` 由它推出], [`Rel/Core/Cat.lean`（新）],
-  [C2], [`ca02a19`], [`MonoRelator.toPrelax`、`Relator.toStrict`；`mapAdj`], [`Rel/Core/RelatorCat.lean`（新）、`Cat.lean`],
+  [C2], [`ca02a19`], [`MonoRelator.toPrelax`、`Relator.toStrict`（`mapAdj` 无使用点，`c1f3174` 删）], [`Rel/Core/RelatorCat.lean`（新）、`Cat.lean`],
   [C3], [`1a167ee`], [`Lang.All2` 删掉，用 `List.Forall₂`], [`Rel/Lang/Den.lean` 及用户],
   [C4], [`12a4ee5`], [simple / entire 的逐点侧写成 `Relator.RightUnique` / `LeftTotal`], [`Laws/Map`、`Laws/AopS2_10`],
   [C5], [`bef7a32`], [三条 lax 定理成为 `Oplax.OplaxTrans`（`laxNat`）], [`RelatorCat.lean`、`Laws/Relator`],
@@ -251,7 +251,7 @@ sonnet 调查未核实的 6 行：`isGLB_pair`、`IsGLB.unique` 不再需要；`
 - 为什么不用 `RelCat`：它的 Hom 包一层 structure，没有 `≤`，没有 `Bicategory`。
 - 公理：用到 `Classical.choice`（经 `Relation.comp_assoc`），已由决定 D 允许。
 
-== C2：桥接 `MonoRelator`、`Relator`、`mapAdj`
+== C2：桥接 `MonoRelator`、`Relator`
 
 先跟一个例子：`F = listRelator`，`R : ℕ ⟶ ℤ`。
 
@@ -269,11 +269,10 @@ sonnet 调查未核实的 6 行：`isGLB_pair`、`IsGLB.unique` 不再需要；`
   [—], [`.toFunctor`、`.toOplax`、`.toLax`], [从 `toStrict` 白拿],
 )
 
-`mapAdj`（在 `Cat.lean`）：map = simple + entire，是 bicategory 里的左伴随。
+`mapAdj`（map = simple + entire 是 bicategory 里的左伴随）在 C2 加入，`c1f3174` 删掉：没有使用点。
 
-- 例子：`f = graph g`，`g : ℕ → ℤ`。`entire : 𝟙 ≤ f ≫ flip f` 是 `a ↦ (a, g a)` 的见证；`simple : flip f ≫ f ≤ 𝟙` 是：`g a = b`、`g a = b'` 推出 `b = b'`。
-- 一般：`mapAdj f entire simple : Bicategory.Adjunction f (flip f)`，`unit := homOfLE entire`，`counit := homOfLE simple`，两个三角 `Subsingleton.elim`。
-- 两个半边仍作为假设（不绑成一个 structure）：多数定理只用一半。
+- 伴随走 Galois：`Div`、`Along` 用 `GaloisConnection`。
+- `simple`、`entire` 仍作为两个假设：多数定理只用一半。
 
 == C3：`Lang.All2` → `List.Forall₂`
 
@@ -308,7 +307,7 @@ sonnet 调查未核实的 6 行：`isGLB_pair`、`IsGLB.unique` 不再需要；`
   [`entire_of_dom_eq`、`dom_of_entire`], [`Relator.LeftTotal`], [`𝟙 ∩ R ≫ R° = 𝟙` ⇔ 左全],
 )
 
-- 只改这 4 条定理的逐点侧；`simple`、`entire` 的包含式假设（`f° ≫ f ≤ 𝟙`）保持，因为多数定理只用一半，不必绑成 `mapAdj`。
+- 只改这 4 条定理的逐点侧；`simple`、`entire` 的包含式假设（`f° ≫ f ≤ 𝟙`）保持，因为多数定理只用一半。
 - 名字冲突：rel 有自己的 `Rel.Core.Relator`，在 `Rel.Core` 内写 Mathlib 的要用 `_root_.Relator.RightUnique`。
 - 调用点不在 index 列表里的（`MssScan`、`MssShape`、`MssEst`）只在构建时暴露。
 
