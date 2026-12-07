@@ -18,12 +18,12 @@ LAKE    := lake -d $(CURDIR)
 # set of module files differs from the one the last reconfigure saw, instead of on every lake call
 MODHASH := $(CURDIR)/.lake/rel-modules.hash
 CONF     = h=$$(find $(CURDIR)/Rel -name '*.lean' | sort | sha256sum | cut -c1-64); if [ ! -f $(MODHASH) ] || [ "$$h" != "$$(cat $(MODHASH))" ]; then lake -R -d $(CURDIR) query RelCore:modules > /dev/null; echo "$$h" > $(MODHASH); fi
-DB      := $(CURDIR)/.lake/build/refactor-index.db
+DB      := $(CURDIR)/.lake/build/refactor-index.duckdb
 T       := /data/tmp/rel-gates/$(notdir $(CURDIR))
 GATES   := $(CURDIR)/.lake/build/bin/gates
 RELKA   := $(CURDIR)/.lake/build/lib/librelk.a
 RELKO   := $(CURDIR)/.lake/build/crate/relk.o
-SQL     := sqlite3 -readonly $(DB)
+SQL     := /home/dh/.local/bin/idx-sql --list --no-refresh --db $(DB)
 # prints the gate's wall time when it ends, pass or fail
 GATE     = SECONDS=0; trap 'echo "[$@] $$SECONDS s, exit $$?"' EXIT; mkdir -p $(T); $(CONF)
 # $(call UNCHANGED,gate,inputs): exit the recipe (as passed) when the hash of the command `inputs` prints equals the one

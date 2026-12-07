@@ -294,5 +294,14 @@
     "what": "沙箱内不再自启索引服务；让 cc-guard 派发 worktree 时在宿主上启动它。",
     "deps": [],
     "sha": ""
+  },
+  {
+    "id": "CCG-BRIEF-PRIVATE",
+    "mark": "○",
+    "name": "brief 不认私有声明的源码名",
+    "content": "The rel-index `brief` op (cc-guard mods/rel-index) matches `names` only against the index's internal full name, so a private declaration named as in source (`Rel.toU_ite`, `Rel.Verify.nodup_idx`) is refused with 'no declaration is named exactly …; candidates: _private.Rel.RepTabArith.0.Rel.toU_ite'. The name resolution should go through Lean's own private-name mangling (`Lean.privateToUserName?`) so the source name resolves to its unique private declaration, failing only when two modules hold the same user name.",
+    "what": "brief 只认 _private.… 内部名，写源码里的私有声明名会被拒。",
+    "deps": [],
+    "sha": ""
   }
 ]
