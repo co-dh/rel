@@ -249,7 +249,14 @@ rel_program listFix where
       F(𝟙, cata(h)) h
 
     -- the universal property: `al X = F(𝟙, X) h` is `fold1UP`'s equation of `toNonEmpty X`, split by `alSplit`
-    theorem alSolve(X : L⁺ A ⟶ B, Y : A + (A×L⁺ A) ⟶ B) if al X = Y then X = al° Y by Rel.Lang.alSolve_den
+    theorem alSolve(X : L⁺ A ⟶ B, Y : A + (A×L⁺ A) ⟶ B) if h : al X = Y then X = al° Y := calc
+      X
+        := ≜ al
+      𝟙 X
+        = := alConvAl
+      al° al X
+        = := h
+      al° Y
     theorem alSplit(Y : A + (A×L⁺ A) ⟶ B) : toNonEmpty al° Y = (τ elems)° (inl Y) ∪ (cons° ((𝟙×toNonEmpty) (inr Y))) by Rel.Lang.alSplit_den
     theorem upPremise(h : A + (A×B) ⟶ B, X : L⁺ A ⟶ B) if al X = F(𝟙, X) h then toNonEmpty X = (τ elems)° (inl h) ∪ (cons° ((𝟙×(toNonEmpty X)) (inr h))) := calc
       toNonEmpty X
