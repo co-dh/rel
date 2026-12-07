@@ -735,10 +735,6 @@ theorem keyN_add (q : Nat) (a : USize) : keyN q + a.toUInt64.toInt64 = keyN (a.t
   rw [UInt64.toNat_add, USize.toNat_toUInt64]
   simp [Nat.toUInt64, UInt64.toNat_ofNat]
 
-/-- `UInt64 → Int64` is additive (a child key `keyN`-word plus the level start). -/
-theorem toInt64_add (x y : UInt64) : (x + y).toInt64 = x.toInt64 + y.toInt64 := by
-  apply Int64.toBitVec_inj.1; simp only [UInt64.toInt64, Int64.toBitVec_add]; exact UInt64.toBitVec_add
-
 /-- **The arity facts of a level** (`hmn`, `hw64`, `hlt` of the `on k` selections of `Tab.cataRelStep`): `ms` has no null, its word
 `r` is the arity `F.Sh.2` of row `r` of `Tab.levelShapes`, and every such arity is below `2^63`. -/
 theorem cata_ar_facts {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols false F m} {L : Levels} {a c : USize}
@@ -909,7 +905,7 @@ theorem cataStep_TU_rows {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : L
       obtain ⟨hc1, -⟩ := childKey_word hsl hg hkc hck j.1 j.2
       have hb : b = kck.get j := hj2.symm
       rw [hb] at hW
-      rw [e4, hc1, hr, hslw q, toInt64_add] at hW
+      rw [e4, hc1, hr, hslw q, UInt64.toInt64_add] at hW
       rw [← keyN_add (sw q) a']
       exact hW
   have hd : ∀ j' < P.n.toNat, Lang.PF.cntAt (Lang.PF.ofV (G := F) gu) j' = 1 := fun j' hj' => by
@@ -963,7 +959,7 @@ theorem cataStep_TU_cover {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : 
   have e4 : kck.get ⟨j, hj⟩ = ((raw .i64 nu kck.enc)[j]?.getD 0).toInt64 := Arr.get_i64 _ _
   obtain ⟨hc1, -⟩ := childKey_word hsl hg hkc hck j hj
   have hkey : kck.get ⟨j, hj⟩ = keyN (a'.toNat + sw q) := by
-    rw [e4, hc1, hjr, hslw q, toInt64_add]; exact keyN_add (sw q) a'
+    rw [e4, hc1, hjr, hslw q, UInt64.toInt64_add]; exact keyN_add (sw q) a'
   exact (Tab.comp_holds hP wR wW (keyN q.1) x).2 ⟨kck.get ⟨j, hj⟩, ⟨⟨j, hj⟩, cataStep_TL_key ⟨j, hj⟩ q.1 hjr, rfl⟩,
     hkey ▸ hx⟩
 
