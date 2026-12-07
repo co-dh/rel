@@ -90,16 +90,6 @@ theorem Tm.takewhileAlgComm_den {E : Obj} {p : Tm E E} (ρ : Val) :
   simpa only [foldrStep, ↓foldSeed_den, ↓pairComp_den, Tm.prefC, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_uncons,
     Relation.comp_assoc] using h.symm
 
-/-- `prefix F(p) = ⦇[nil, ⟨π₁p, π₂⟩cons ∪ nil]⦈ʳ` (`takewhile_alg`), by the universal property from the equation above. -/
-theorem Tm.takewhileAlg_den {E : Obj} {p : Tm E E} (ρ : Val) :
-    (Tm.comp (Tm.prefC E) (Tm.arg (Tm.prim mapRow) p)).den ρ = (Tm.foldr (Tm.ran (Tm.closedNil E)) (Tm.twStep p)).den ρ := by
-  have h := twPrefix_fix (E := E) (P := p.den ρ) (Te := (Tm.ran (Tm.closedNil E)).den ρ)
-    (Te' := (Tm.ran (Tm.closedNil E)).den ρ) (Spre := (Tm.join Tm.nil (Tm.prim (rowOf "cons"))).den ρ)
-    (S' := (Tm.twStep p).den ρ) (filtRanNil ρ _ (Tm.closedNil_iff ρ)) (filtRanNil ρ _ (Tm.closedNil_iff ρ))
-    (fun x u v => Tm.prefStep_iff ρ x u v) (fun x u w => Tm.twStep_iff ρ p x u w)
-  simpa only [Tm.prefC, Tm.den, Tm.argDen, Prim.den_mapRow] using
-    (foldrUP ((Tm.ran (Tm.closedNil E)).den ρ) ((Tm.twStep p).den ρ) _).1 h.symm
-
 /-- `nil` at `α×[α]` (freyd's `⊸ nil`) relates every pair to `[]` alone. -/
 theorem Tm.nilPair_iff {E : Obj} (ρ : Val) (a : (Obj.prod E (.arr E)).El) (w : List E.El) :
     (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ a w ↔ w = [] := by

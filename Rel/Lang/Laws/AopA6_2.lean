@@ -175,11 +175,4 @@ theorem Tm.relCata_comp_postfixed_den {E V W : Obj} {e : Tm .one V} {f : Tm (.pr
   rw [Tm.foldBody_den]
   exact foldDen_comp_postfixed (comp_le_ranSeed ρ he) (le_prodComp ρ hS)
 
-/-- (6.5): `⦇R⦈S ≤ ⦇T⦈ ⟸ RS ≤ F(S)T`. -/
-theorem Tm.comp_le_relCata_den {E V W : Obj} {e : Tm .one V} {f : Tm (.prod V E) V} {e' : Tm .one W}
-    {g : Tm (.prod W E) W} {S : Tm V W} (ρ : Val) (he : (Tm.comp e S).den ρ ≤ e'.den ρ)
-    (hS : (Tm.comp f S).den ρ ≤ (Tm.comp (Tm.pair (.comp .outl S) (.comp .outr .id)) g).den ρ) :
-    (Tm.comp (Tm.fold (Tm.ran e) f) S).den ρ ≤ (Tm.fold (Tm.ran e') g).den ρ :=
-  comp_le_foldDen (comp_le_ranSeed ρ he) (le_prodComp ρ hS)
-
 end Rel.Lang
