@@ -351,12 +351,12 @@
   },
   {
     "id": "OBJ-DEPTH",
-    "mark": "○",
+    "mark": "●",
     "name": "声明对象的项深度随大小线性增长",
     "content": "A declared object of n values (`0…499999` in Bench/FrameBound, FrameScale, CmpMeet) elaborates to a term whose depth grows with n: 0…149999 hits the default maxRecDepth, 0…499999 overflows the stack (exit 134). BENCH-ROT (45508d3) works around it with file-level `set_option maxRecDepth 100000` in those three modules and `--tstack=1000000` on lean_lib RelBench. Make the object term constant-depth (e.g. a range as one node, or a balanced build) and delete both settings.",
     "what": "大对象的项改成常数深度，去掉 maxRecDepth 和 tstack 设置。",
     "deps": [],
-    "sha": ""
+    "sha": "42162eb"
   },
   {
     "id": "CALC-PLACE",
