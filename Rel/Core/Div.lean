@@ -9,6 +9,9 @@ public import Rel.Core.Rel
 -- exposed: the bodies are unfolded by the denotation proofs
 @[expose] public section
 
+-- declares into `Rel.Core.Rel`: the project namespace `Rel`, then the type's
+set_option linter.dupNamespace false
+
 namespace Rel.Core.Rel
 
 universe u v w x

@@ -10,6 +10,9 @@ public import Rel.Run.Lang.Lazy
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
 
+-- declares into `Rel.Rel`: the project namespace `Rel`, then the type's
+set_option linter.dupNamespace false
+
 namespace Rel.Rep
 
 open Tab

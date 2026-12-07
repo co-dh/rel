@@ -6,6 +6,9 @@ import Rel.RepSymRank
 `Tm.allDef f P = ran(f) − ran((dom(f) − P) f)` is `ran f ∩ ∀_f(P)`; the step from "no failing preimage" to "every
 preimage is in `P`" is classical, so this lives outside `Rel.Core`. -/
 
+-- declares into `Rel.Core.Rel`: the project namespace `Rel`, then the type's
+set_option linter.dupNamespace false
+
 namespace Rel.Lang
 open Rel.Core.Rel (every)
 open scoped Rel.Core.Rel

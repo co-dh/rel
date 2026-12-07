@@ -16,6 +16,9 @@ import all Init.Data.Array.Basic
     only at its result. At any other universe the text runs: there a partial sum or count may leave the object
     while the result is in it. -/
 
+-- declares into `Rel.Core.Rel`: the project namespace `Rel`, then the type's
+set_option linter.dupNamespace false
+
 namespace Rel.Lang
 
 open Rel.Kernel

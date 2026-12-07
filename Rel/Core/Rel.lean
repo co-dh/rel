@@ -11,6 +11,9 @@ public import Mathlib.Order.BooleanAlgebra.Basic
 -- exposed: the bodies are the interface, unfolded by every importer
 @[expose] public section
 
+-- declares into `Rel.Core.Rel`: the project namespace `Rel`, then the type's
+set_option linter.dupNamespace false
+
 namespace Rel.Core
 
 universe u v w x

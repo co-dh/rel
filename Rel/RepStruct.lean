@@ -11,6 +11,9 @@ public import Rel.Core.Rel
 /-! The laws of the structural operators (`Rel/Run/Struct.lean`), each with its `Tm` constructor's denotation
 (`Tm.den`, `Rel/Lang/Den.lean`) as the right-hand side, and their checks against their denotations as sets. -/
 
+-- declares into `Rel.Core.Rel`: the project namespace `Rel`, then the type's
+set_option linter.dupNamespace false
+
 namespace Rel
 open  Rel.Kernel Rel.Verify Enc
 open scoped Rel.Core.Rel

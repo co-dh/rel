@@ -27,6 +27,9 @@ public import Rel.RepTreeMapSound
     (`Tm.gen_wf`) (`Tab.ofBits` reads back what `compSelM`, `compTabMat`, `ldivTabMat` build); the order law of each
     `Λ` is a theorem (`Vals.lamLaw`: `kasc`'s order is `Obj.lt`). -/
 
+-- declares into `Rel.Rel`: the project namespace `Rel`, then the type's
+set_option linter.dupNamespace false
+
 namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen

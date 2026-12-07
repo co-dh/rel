@@ -19,6 +19,9 @@ public import Mathlib.Data.List.Forall2
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
 
+-- declares into `Rel.Core.Rel`: the project namespace `Rel`, then the type's
+set_option linter.dupNamespace false
+
 namespace Rel.Lang
 
 open Rel.Kernel Tab Rel.Rep
