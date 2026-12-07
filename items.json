@@ -276,5 +276,23 @@
     "what": "主仓正在构建时派发的 worktree 复制 .lake 失败，代理第一步就退出。",
     "deps": [],
     "sha": ""
+  },
+  {
+    "id": "CCG-SANDBOX-STUBS",
+    "mark": "○",
+    "name": "sandbox 占位空文件被提交",
+    "content": "The sandbox leaves 0-byte read-only mount stubs for every denied path under the repo (.bashrc, .gitconfig, .mcp.json, .claude/settings.json, .claude/agents, … created 2026-12-07 07:05). M12's agent committed 11 of them in e1bab1b (`git add -A`), and the merge into master then refused ('untracked working tree files would be overwritten'); amended out by hand as 0534ca0. A commit gate (cc-guard) should refuse a staged 0-byte file that is a sandbox stub, deriving the set from the sandbox deny list rather than a hand list, so no agent commit can carry one.",
+    "what": "sandbox 在仓库里留下的空占位文件被代理 git add -A 提交，合并时冲突。",
+    "deps": [],
+    "sha": ""
+  },
+  {
+    "id": "CCG-QUACK-SEED",
+    "mark": "○",
+    "name": "worktree 种子启动宿主 Quack 服务",
+    "content": "Since lean-refactor ef472b4 (QUACK-SANDBOX-START) a sandboxed client never starts a Quack server; it stops naming `/home/dh/.local/bin/idx-sql --no-refresh --db <wt>/.lake/build/refactor-index.duckdb \"select 1\"`, which must run alone so sandbox.excludedCommands puts it on the host. cc-guard's worktree seed runs on the host already, so it should start the worktree's server after the .lake seed, removing that manual step from every agent.",
+    "what": "沙箱内不再自启索引服务；让 cc-guard 派发 worktree 时在宿主上启动它。",
+    "deps": [],
+    "sha": ""
   }
 ]
