@@ -5,9 +5,6 @@ import Rel.Lang.TestFrameScale
 
 namespace Rel.Lang.TestFrameScale
 
--- a declared object of 10⁵+ values nests the elaborated term past the default depth; `lakefile.lean` gives RelBench the stack
-set_option maxRecDepth 100000
-
 open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameJoin in
 rel_program frameScaleT where
     -- one object for positions, keys and values, holding the largest sum: 49T + 50T(T−1) = 499900, 1275T = 127500

@@ -102,9 +102,6 @@ lean_lib RelGate where
 lean_lib RelBench where
   -- its own root, `Bench`: a glob over `Rel` would claim every module of lib `Rel` too
   globs := #[.submodules `Bench]
-  -- a declared object's term is as deep as its size (0…499999 overflows the default stack); item OBJ-DEPTH
-  moreLeanArgs := #["--tstack=1000000"]
-
 
 /-- `make axioms` and `make externs`: enumerate the declarations of named modules. Outside the `Rel` glob, so
     `lake build Rel` neither builds nor runs it. -/

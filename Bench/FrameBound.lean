@@ -9,9 +9,6 @@ import Rel.Programs.FrameJoin
 
 namespace Rel.Lang.TestFrameBound
 
--- a declared object of 10⁵+ values nests the elaborated term past the default depth; `lakefile.lean` gives RelBench the stack
-set_option maxRecDepth 100000
-
 open Rel.Programs.prelude Rel.Programs.frame in
 rel_program frameBoundT where
     obj M = 0…499999

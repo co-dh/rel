@@ -1290,6 +1290,13 @@ def addConst (c : Name) (ty v : Lean.Expr) : MetaM Unit := withCurrHeartbeats do
   addAndCompile (.defnDecl { name := c, levelParams := [], type := ty, value := v, hints, safety := .safe })
 
 
+/-- The list `xs : List ty` as a term of depth logarithmic in its length: `List.append` of halves, each run of at most
+    64 a literal. A `List.cons` spine nests as deep as the list, and a 10⁵-element one passed `maxRecDepth` (OBJ-DEPTH). -/
+def listE (ty : Lean.Expr) (xs : Array Lean.Expr) (lo := 0) (hi := xs.size) : Lean.Expr :=
+  if hi ≤ lo + 64 then (xs.extract lo hi).foldr (mkApp3 (mkConst ``List.cons [0]) ty) (mkApp (mkConst ``List.nil [0]) ty)
+  else mkApp3 (mkConst ``List.append [0]) ty (listE ty xs lo ((lo + hi) / 2)) (listE ty xs ((lo + hi) / 2) hi)
+termination_by hi - lo
+
 /-- The bytes `b` as the text `Gen.word` reads: each 512 bytes (64 words) one little-endian `Nat`, the last one
     zero-padded. One `Nat` per chunk, not one per column: the compiler recurses once per chunk, and at 128 bytes a dense
     100000-row column passed `maxRecDepth`. -/
@@ -1299,7 +1306,7 @@ def natE (b : ByteArray) : Lean.Expr :=
   let rec go (o : Nat) : Nat → Nat
     | 0 => (Nat.fold 8 (fun k _ (acc : UInt64) => acc <<< 8 ||| (b[o + (7 - k)]?.getD 0).toUInt64) 0).toNat
     | d + 1 => go o d ||| go (o + 8 * 2 ^ d) d <<< (64 * 2 ^ d)
-  toExpr (Nat.foldRev ((b.size + 511) / 512) (fun c _ acc => go (512 * c) 6 :: acc) [])
+  listE (mkConst ``Nat) ((Array.range ((b.size + 511) / 512)).map fun c => toExpr (go (512 * c) 6))
 
 /-- `rfl : l = r` stated at `l = r`, not at `r = r`: v4.33+ unifies a proof argument's type at `.implicit`, where
     `r = r` meets the parameter's `l = r` only by unfolding `l`'s non-reducible def (`QAtomicType.width`, `Obj.band`). -/
