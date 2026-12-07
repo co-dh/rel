@@ -16,7 +16,7 @@ General, on the inputs a tail-closed coreflexive `G` admits: `R` a total order o
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 variable {E V : Obj}
 
@@ -147,7 +147,7 @@ theorem qtDen_estQ (ρ : Val) {V : Obj} (R : Tm V V) :
     qtDen ((Tm.dom (.meet .outr (.comp .outl R))).den ρ) = R.den ρ := by
   funext b c
   refine propext ((qtDen_iff _ b c).trans ?_)
-  simp only [Tm.dom_den, Tm.den, Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.id, flip, Function.flip_def, Core.Rel.graph]
+  simp only [Tm.dom_den, Tm.den, Core.Rel.inter_apply, Core.Rel.comp_apply, flip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨-, d, ⟨hd, hr⟩, e, he⟩
     obtain ⟨b1, rfl, h⟩ := hr; subst hd; exact h
@@ -190,7 +190,7 @@ theorem Tm.greedyFold_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} {R 
   refine Rel.Lang.greedyFold_den _ _ _ TQ U _ hG hGt ht htr has hU hmono (Tm.entire_of_dom hS) (fun xs _ => hF' xs)
     fun w => ?_
   generalize (lamDen (e.den ρ) ∘r estDen TQ) = M at hE ⊢
-  simp only [Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.id, flip, Function.flip_def, hE]
+  simp only [Core.Rel.inter_apply, Core.Rel.comp_apply, flip, Function.flip_def, hE]
   constructor
   · rintro ⟨a, rfl, b, hb, -⟩
     rwa [hZe b]

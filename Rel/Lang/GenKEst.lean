@@ -12,7 +12,7 @@ namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 namespace GenK
 

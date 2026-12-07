@@ -6,7 +6,7 @@ public import Rel.Lang.Laws.PMap
 /-! The relator of the finite power object and its prelude laws. -/
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 variable {A B C : Obj}
 
 /-- The Egli-Milner relator on finite sets. -/

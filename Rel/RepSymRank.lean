@@ -270,7 +270,7 @@ open Rel Rel.Rep Table
 theorem Tm.dom_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El A) :
     (Tm.dom R).den ρ x v ↔ x = v ∧ ∃ y, R.den ρ x y := by
   rw [Tm.dom_den]
-  simp only [Core.Rel.id, flip, Function.flip_def]
+  simp only [flip, Function.flip_def]
   constructor
   · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
   · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
@@ -285,7 +285,7 @@ theorem Tm.symLt_den (ρ : Val) (r : Tm (.atom .sym) (.atom .i64)) {D : Dict} {R
     (Tm.comp r (.comp (Tm.lt (t := .i64) (.ran r)) (.conv r))).den ρ a b ↔
       (∃ q, Rk.Holds a.toInt64 q) ∧ (∃ s, Rk.Holds b.toInt64 s) ∧
         ∃ t u, D.Holds a.toInt64 t ∧ D.Holds b.toInt64 u ∧ Obj.lt (.arr (.atom .char)) t u := by
-  simp only [Tm.den, Tm.lt, Tm.argDen, Prim.den_cmpRelRow, Relation.Comp, flip, Function.flip_def, inU_iff, ltAt, Tm.ran_den', Core.Rel.id, flip, Function.flip_def, hr]
+  simp only [Tm.den, Tm.lt, Tm.argDen, Prim.den_cmpRelRow, Relation.Comp, flip, Function.flip_def, inU_iff, ltAt, Tm.ran_den', flip, Function.flip_def, hr]
   constructor
   · rintro ⟨x, hx, y, ⟨x', ⟨rfl, v, rfl, m, hm⟩, y3, hxy, rfl, v', rfl, m', hm'⟩, hy⟩
     obtain ⟨t, ht, -⟩ := (rank_holds h wD _ _).1 hx

@@ -27,7 +27,7 @@ theorem estMap_den {A B : Obj} (f : _root_.Rel (Obj.El A) (Obj.El B))
     have hxa : x = a := ((hxs x).1 hxm).symm
     subst hxa
     exact hfx
-  · refine ⟨[a], (lamDen_iff _ a _).2 ⟨by simp, fun b => by simp [eq_comm, Core.Rel.id]⟩, [c],
+  · refine ⟨[a], (lamDen_iff _ a _).2 ⟨by simp, fun b => by simp [eq_comm]⟩, [c],
       (lamDen_iff _ _ _).2 ⟨by simp, fun b => ?_⟩, (estDen_iff _ _ _).2 ⟨by simp, ?_⟩⟩
     · simp only [List.mem_singleton]
       exact ⟨fun hb => ⟨a, by simp, by subst hb; exact h⟩, fun ⟨x, hx, hf⟩ => by

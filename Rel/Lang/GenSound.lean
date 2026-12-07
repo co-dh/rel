@@ -34,7 +34,7 @@ namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- Every bit matrix `η` holds is `Rel.Wf`: each variable's code at every objects, and each slot's. -/
 def Code.Wf (η : Code) : Prop := (∀ k A B, (η k A B).Wf) ∧ ∀ x ∈ η.sh, x.2.2.Wf

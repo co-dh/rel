@@ -12,7 +12,7 @@ a prefix `v` of `x :: xs` is `[]` or `x :: v'` with `v'` a prefix of `xs`, and `
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- The fixed-point equation of `⦇[nil, nil ∪ cons]⦈ʳ ≫ F(P)` at the step `⟨π₁P, π₂⟩cons ∪ nil`, for any `P`. -/
 theorem twPrefix_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
@@ -228,8 +228,7 @@ theorem Tm.twAlg_inr_iff {E : Obj} (ρ : Val) (p : Tm E E) (q : (Obj.prod E (.ar
 
 theorem Tm.snocBiQ_inl_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (a : Obj.one.El) (v : (Obj.sum .one (.prod E (.arr E))).El) :
     (Tm.snocBi (O := .one) (Tm.id (A := E)) Q).den ρ (Sum.inl a) v ↔ v = Sum.inl a := by
-  simp only [Tm.den, Core.Rel.union_apply, Core.Rel.comp_apply, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
-    Core.Rel.id]
+  simp only [Tm.den, Core.Rel.union_apply, Core.Rel.comp_apply, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
   constructor
   · rintro (⟨_, -, b', -, rfl⟩ | ⟨b, hb, -⟩)
     · exact congrArg Sum.inl (Subsingleton.elim _ _)
@@ -241,7 +240,7 @@ theorem Tm.snocBiQ_inr_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (x : 
     (v : (Obj.sum .one (.prod E (.arr E))).El) :
     (Tm.snocBi (O := .one) (Tm.id (A := E)) Q).den ρ (Sum.inr (x, u)) v ↔ ∃ u', Q.den ρ u u' ∧ v = Sum.inr (x, u') := by
   simp only [Tm.den, Core.Rel.union_apply, Core.Rel.comp_apply, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
-    Core.Rel.id, rpair]
+    rpair]
   constructor
   · rintro (⟨b, hb, -⟩ | ⟨b, hb, ⟨x1, u1⟩, ⟨⟨c, hc1, hc2⟩, ⟨d, hd, h⟩⟩, rfl⟩)
     · exact absurd hb (by simp)
@@ -290,14 +289,14 @@ theorem Tm.takewhileSimple_den {E : Obj} {X Q : Tm (.arr E) (.arr E)} (ρ : Val)
   obtain rfl := hv
   obtain rfl := lamDen_unique _ hy hy'
   rw [Tm.estPairTest_den] at he he'
-  simp only [Core.Rel.ldiv_apply, flip, Function.flip_def, Core.Rel.id] at he he'
+  simp only [Core.Rel.ldiv_apply, flip, Function.flip_def] at he he'
   obtain ⟨-, hmx⟩ := (lamDen_iff _ _ _).1 hy
   have hw : ws ∈ ys := he.1
   have hz : zs ∈ ys := he'.1
   refine h ws zs ⟨⟨u, ⟨u, rfl, (hmx ws).1 hw⟩, (hmx zs).1 hz⟩, ?_, ?_⟩
-  · simp only [Tm.den, Core.Rel.union_apply, Core.Rel.id]
+  · simp only [Tm.den, Core.Rel.union_apply]
     exact (he.2 zs hz)
-  · simp only [Tm.den, Core.Rel.union_apply, flip, Function.flip_def, Core.Rel.id]
+  · simp only [Tm.den, Core.Rel.union_apply, flip, Function.flip_def]
     exact (he'.2 ws hw).imp (fun h => h) (fun h => h.symm)
 
 end Rel.Lang

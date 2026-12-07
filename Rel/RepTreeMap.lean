@@ -290,7 +290,7 @@ an `F(fix F')` split into its shape row and places, `σ` on the shape row, the p
 def Lang.PF.treeMapAlg {F F' : Lang.PF Obj true} (σ : _root_.Rel F.Sh.1 F'.Sh.1) :
     _root_.Rel (F.app fun _ => Obj.fix F').El (Obj.fix F').El :=
   (Core.Rel.graph (F.toEl (A := .fix F')))° ∘r Core.Rel.graph (F.split (X := (Obj.fix F').El)) ∘r
-    Core.Rel.rprodMap σ (Core.Rel.id _) ∘r (Core.Rel.graph (F'.split (X := (Obj.fix F').El)))° ∘r Core.Rel.graph F'.alpha
+    Core.Rel.rprodMap σ (@Eq _) ∘r (Core.Rel.graph (F'.split (X := (Obj.fix F').El)))° ∘r Core.Rel.graph F'.alpha
 
 theorem Lang.PF.treeMapAlg_toEl {F F' : Lang.PF Obj true} (σ : _root_.Rel F.Sh.1 F'.Sh.1) (y : F.El (Obj.fix F').El)
     (w : (Obj.fix F').El) : Lang.PF.treeMapAlg σ (F.toEl y) w ↔

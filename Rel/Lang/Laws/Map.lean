@@ -8,7 +8,7 @@ import Rel.Lang.Den
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- The domain coreflexive `𝟙 ∩ T T°` of a relation with an image at every point is the identity. -/
 theorem dom_of_entire {α β : Type} {T : _root_.Rel α β} (h : Relator.LeftTotal T) : 𝟙 α ⊓ T ∘r T° = 𝟙 α :=

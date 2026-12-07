@@ -100,7 +100,7 @@ theorem any_inter_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hf : f°
 theorem any_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (P : Rel α α) (hP : P ≤ 𝟙 α) :
     any (f ∘r g) P = any g (any f P) := by
   apply Rel.ext; intro a c
-  simp only [any, inter_apply, comp_apply, recip_apply, Rel.id]
+  simp only [any, inter_apply, comp_apply, recip_apply]
   constructor
   · rintro ⟨rfl, x, ⟨y, hxy, hya⟩, z, hxz, w, hzw, hwa⟩
     obtain rfl : x = z := hP _ _ hxz
@@ -111,7 +111,7 @@ theorem any_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (P : Rel α α) (
 theorem pull_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (Q : Rel γ γ) (hQ : Q ≤ 𝟙 γ) :
     pull (f ∘r g) Q = pull f (pull g Q) := by
   apply Rel.ext; intro a c
-  simp only [pull, inter_apply, comp_apply, recip_apply, Rel.id]
+  simp only [pull, inter_apply, comp_apply, recip_apply]
   constructor
   · rintro ⟨rfl, y, ⟨x, hax, hxy⟩, z, hyz, w, hcw, hwz⟩
     obtain rfl : y = z := hQ _ _ hyz

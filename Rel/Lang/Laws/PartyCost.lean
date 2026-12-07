@@ -17,7 +17,7 @@ acyclicity is assumed. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-! ### The forest hylomorphism `hylo(⟨𝟙, K⟩, S)` read pointwise -/
 
@@ -32,7 +32,7 @@ def forestStep (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (
 theorem forestStep_iff (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El)
     (X : _root_.Rel A.El V.El) (e : A.El) (v : V.El) :
     forestStep K S X e v ↔ ∃ ks vs, K e ks ∧ mapDen X ks vs ∧ S (e, vs) v := by
-  simp only [forestStep, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.id, Prod.exists]
+  simp only [forestStep, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.rprodMap, Prod.exists]
   constructor
   · rintro ⟨a, ks, ⟨rfl, hk⟩, b, vs, ⟨rfl, hm⟩, hs⟩; exact ⟨ks, vs, hk, hm, hs⟩
   · rintro ⟨ks, vs, hk, hm, hs⟩; exact ⟨e, ks, ⟨rfl, hk⟩, e, vs, ⟨rfl, hm⟩, hs⟩
@@ -240,7 +240,7 @@ def SX (C : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr 
 theorem SX_iff (C : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)))
     (q : Obj.El (.prod .long (.arr (.prod (.arr .long) (.arr .long))))) (w : Obj.El (.prod (.arr .long) (.arr .long))) :
     SX C q w ↔ w.1 = q.1 :: (q.2.map Prod.snd).flatten ∧ ∃ qs, mapDen C q.2 qs ∧ w.2 = qs.flatten := by
-  simp [SX, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, Core.Rel.id]
+  simp [SX, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph]
 
 /-- `S = ⟨include, exclude⟩`, exclude choosing by `choose`. -/
 abbrev SF := SX CH

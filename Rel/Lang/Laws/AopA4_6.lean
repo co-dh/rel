@@ -7,7 +7,7 @@ states each as `theorem <name> … by Rel.Lang.Tm.<name>_den`. `Λ(R)` has a set
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `Λ(f R) = f Λ(R)` for a map `f`: the array law, then `elems°` after both sides. -/
 theorem Tm.lam_fusion_den {A B D : Obj} {f : Tm D A} {R : Tm A B} (ρ : Val)

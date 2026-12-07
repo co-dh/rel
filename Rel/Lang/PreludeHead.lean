@@ -9,7 +9,7 @@ public import Rel.Lang.PreludeMerge
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- The body of `head.conv` as the prelude elaborates it. -/
 def Tm.headConvBody {B : Obj} : Tm B (.arr B) :=
@@ -27,7 +27,7 @@ theorem Tm.zeroTop_den (ρ : Val) {A : Obj} (x : A.El) (n : Int64) : (Tm.zeroTop
 theorem Tm.headConvBody_den (ρ : Val) {B : Obj} (b : B.El) (xs : List B.El) :
     (Tm.headConvBody (B := B)).den ρ b xs ↔ ∃ h : 0 < xs.length, b = xs[0]'h := by
   rw [← Tm.headAt_den ρ]
-  simp only [Tm.headConvBody, Tm.headAt, Tm.den, Tm.dom_den, flip, Function.flip_def, Core.Rel.graph, Core.Rel.id, Core.Rel.rpair, Tm.zeroTop_den, Prod.exists, Relation.Comp, Pi.inf_apply, inf_Prop_eq]
+  simp only [Tm.headConvBody, Tm.headAt, Tm.den, Tm.dom_den, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rpair, Tm.zeroTop_den, Prod.exists, Relation.Comp, Pi.inf_apply, inf_Prop_eq]
   grind
 
 end Rel.Lang

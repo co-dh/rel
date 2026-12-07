@@ -8,7 +8,7 @@ import Rel.Lang.PrefixFold
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- The row `prefix` relates `xs` to its list prefixes. -/
 theorem Tm.prefixRow_iff (ρ : Val) {B : Obj} (xs ys : List B.El) :

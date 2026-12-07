@@ -8,7 +8,7 @@ public section
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `R ∩ S ≤ R`. -/
 theorem Tm.meetLe_den {A B : Obj} {R S : Tm A B} (ρ : Val) : LE.le (Tm.den ρ (R.meet S)) (Tm.den ρ R) :=

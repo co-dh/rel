@@ -12,7 +12,7 @@ locality of `F(R)` at `∋ᶠ` and well-foundedness of `c ∋ᶠ`, `hyloInd` not
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 section Hylo
 variable {A B : Type} (M : Core.MonoRelator) (c : _root_.Rel A (M.F A)) (h : _root_.Rel (M.F B) B)

@@ -10,7 +10,7 @@ inequation for each theorem: a stronger form, with `⦇h⦈ ⦇T⦈°` as an ins
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel Classical
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- The prelude's `est(Q)` reads: `c` of `xs`, and every `a` of `xs` is `c` or `Q`-after `c`. -/
 theorem estP_iff {B : Obj} (Q : Tm B B) (ρ : Val) (xs : List B.El) (c : B.El) :
@@ -92,7 +92,7 @@ theorem Tm.greedyDpLower_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B}
 theorem Tm.join_id_den {C : Obj} (X : Tm C C) (ρ : Val) :
     (Tm.join X Tm.id).den ρ = fun x y => X.den ρ x y ∨ x = y := by
   funext x y
-  exact propext (by simp only [Tm.den, Core.Rel.id, Pi.sup_apply, sup_Prop_eq])
+  exact propext (by simp only [Tm.den, Pi.sup_apply, sup_Prop_eq])
 
 /-- **Theorem 10.1 (ii)** (freyd `greedy_dp_upper`) at the list relator, for any `H ≤ T° F(H) h`, `h` simple,
     monotone on the transitive `R ∪ 𝟙` (freyd's `≤`), and `(Q ∪ 𝟙) F(H) h ≤ F(H) h (R ∪ 𝟙)` (freyd's `ThinCondition`). -/
@@ -111,7 +111,7 @@ theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B}
         (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ≤
       (Tm.join R.conv Tm.id).den ρ := by
   simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.join_id_den] at hfix hp htr hQ ⊢
-  simp only [Tm.den, Core.Rel.comp_apply, flip, Function.flip_def, Core.Rel.id] at hs
+  simp only [Tm.den, Core.Rel.comp_apply, flip, Function.flip_def] at hs
   change _ ≤ (fun b' y => R.den ρ y b' ∨ b' = y)
   refine greedyDpUpper_core (T.den ρ) (h.den ρ) (H.den ρ) (Q.den ρ) (R.den ρ) _ _
     (fun xs c hc => (estP_iff Q ρ xs c).1 hc) (fun xs c hc => (estP_iff R ρ xs c).1 hc) ?_

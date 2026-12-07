@@ -24,13 +24,10 @@ variable {α : Type u} {β : Type v} {γ : Type w} {δ : Type x}
 
 /-! ### Operations -/
 
-/-- The identity relation on `α`. -/
-abbrev id (α : Type u) : Rel α α := @Eq α
-
 
 scoped infixr:80 " ∘r " => Relation.Comp
 scoped postfix:max "°" => flip
-scoped notation:max "𝟙" α:max => Rel.id α
+scoped notation:max "𝟙" α:max => @Eq α
 
 /-! ### Structure maps -/
 

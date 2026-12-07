@@ -11,7 +11,7 @@ the guard into `Λ`: `safe (𝟙÷∋)E(F)est(R)` is `Λ(safe Λ(𝟙) ∋ F) es
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `G Λ(𝟙) Λ(∋ F) est = G Λ(F) est`: `(𝟙÷∋)E(F)est` is `Λ(𝟙) E(F) est`, and `Λ(𝟙) E(F) = Λ(F)` (`lamDen_id_EDen`). -/
 theorem Tm.guardLam_den {E V : Obj} (ρ : Val) (G : Tm (.arr E) (.arr E)) (F : Tm (.arr E) V) (EST : Tm (.arr V) V) :

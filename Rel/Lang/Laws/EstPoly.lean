@@ -9,7 +9,7 @@ import Rel.Lang.Laws.AopA7_2
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 variable {A B C : Obj}
 
@@ -109,7 +109,7 @@ def RotMoves {α : Type} (xs ys : List α) : Prop :=
 
 theorem Tm.rotMoves_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr B)) :
     Tm.den ρ (((Tm.upCall B os).join .id).join (Tm.downCall B os)) xs ys ↔ RotMoves xs ys := by
-  simp only [Tm.den, Core.Rel.id, Pi.sup_apply, sup_Prop_eq, Tm.upCall_den, Tm.downCall_den, RotMoves, or_assoc]
+  simp only [Tm.den, Pi.sup_apply, sup_Prop_eq, Tm.upCall_den, Tm.downCall_den, RotMoves, or_assoc]
 
 /-- **`movesTotal`**: `Λ(up ∪ 𝟙 ∪ down)` is total, its image within three arrays (`lamDen_total`); the premise
     `dom(Λ(ψ)) = 𝟙` of `lamLax` at `moves`. -/
@@ -179,7 +179,7 @@ theorem TransCols.unique {yss : List (List B.El)} {zs zs' : List (Obj.set B).El}
 theorem Tm.transSeed (ρ : Val) (w : Obj.El (.arr (.set B))) :
     (∃ a, (Tm.ran (Tm.closedNil (.set B))).den ρ a w) ↔ w = [] := by
   simp only [Tm.ran_den, Tm.closedNil_den, Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.recip_apply,
-    Core.Rel.id, nilDen, Core.Rel.graph]
+    nilDen, Core.Rel.graph]
   constructor
   · rintro ⟨a, rfl, _, h, -⟩; exact h
   · rintro rfl; exact ⟨[], rfl, (), rfl, rfl⟩
@@ -511,7 +511,7 @@ theorem Tm.cpTotal_den {A B : Obj} (ρ : Val) :
     (Tm.dom (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem B)).lam.toSet).den ρ =
       (Tm.id (A := .sum A (.prod A (.set B)))).den ρ := by
   have hid : ∀ {X : Obj} (a b : X.El), (Tm.id : Tm X X).den ρ a b ↔ b = a := fun a b => by
-    simp [Tm.den, Core.Rel.id, eq_comm]
+    simp [Tm.den, eq_comm]
   rw [Tm.dom_den]
   apply Core.Rel.ext
   intro x y
@@ -611,7 +611,7 @@ theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean
   have hR : ∀ (a : A.El) (m x : List A.El), R.den ρ m x → 0 < x.length ∧ R.den ρ (a :: m) (a :: x) := by
     intro a m x h
     have h' := hmono (Sum.inr (a, m)) (Sum.inr (a, x))
-      ((Tm.lpMap_inr ρ _ R a m _).2 ⟨a, x, by simp [Tm.den, Core.Rel.id], h, rfl⟩)
+      ((Tm.lpMap_inr ρ _ R a m _).2 ⟨a, x, by simp [Tm.den], h, rfl⟩)
     simp only [Tm.den] at h'
     obtain ⟨p, ⟨q, hq, hRq⟩, hc⟩ := h'
     rw [alConvTm_iff] at hc
@@ -619,7 +619,7 @@ theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean
     obtain ⟨rfl, hx⟩ := (alTm_inr ρ a x p).1 hc
     exact ⟨hx, hRq⟩
   have hid : ∀ (a b : A.El), (Tm.id : Tm A A).den ρ a b ↔ b = a := fun a b => by
-    simp [Tm.den, Core.Rel.id, eq_comm]
+    simp [Tm.den, eq_comm]
   have hest : ∀ (s : (Obj.set (.arr A)).El) m, ((Tm.est (pairTest R)).fromSet).den ρ s m ↔
       m ∈ s.1 ∧ ∀ d ∈ s.1, d ≠ m → R.den ρ m d := fun s m => by
     rw [Tm.fromSet_iff, Tm.est_den, estDen_iff']
@@ -708,14 +708,14 @@ theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option
       R.den ρ (alphaNonEmptyEl (.inr (a, m))) (alphaNonEmptyEl (.inr (a, x))) := by
     intro a m x h
     have h' := hmono (Sum.inr (a, m)) (Sum.inr (a, x))
-      ((Tm.lpMap_inr ρ _ R a m _).2 ⟨a, x, by simp [Tm.den, Core.Rel.id], h, rfl⟩)
+      ((Tm.lpMap_inr ρ _ R a m _).2 ⟨a, x, by simp [Tm.den], h, rfl⟩)
     simp only [Tm.den] at h'
     obtain ⟨p, ⟨q, hq, hRq⟩, hc⟩ := h'
     rw [(hal _ _).1 hq] at hRq
     rw [(halc _ _).1 hc] at hRq
     exact hRq
   have hid : ∀ (a b : A.El), (Tm.id : Tm A A).den ρ a b ↔ b = a := fun a b => by
-    simp [Tm.den, Core.Rel.id, eq_comm]
+    simp [Tm.den, eq_comm]
   have hest : ∀ (s : (Obj.set (.nonEmpty A)).El) m, ((Tm.est (pairTest R)).fromSet).den ρ s m ↔
       m ∈ s.1 ∧ ∀ d ∈ s.1, d ≠ m → R.den ρ m d := fun s m => by
     rw [Tm.fromSet_iff, Tm.est_den, estDen_iff']

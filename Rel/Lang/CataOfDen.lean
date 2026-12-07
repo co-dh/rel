@@ -65,7 +65,7 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
   induction c with
   | one h =>
     intro y v; erw [h.den]; cases y; cases v
-    simp [Tm.den, Core.Rel.id, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl]
+    simp [Tm.den, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl]
     exact ⟨()⟩
   | const m =>
     intro y v
@@ -73,7 +73,7 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
     exact ⟨fun h => ⟨_, rfl, _, h, rfl⟩, fun ⟨_, e, _, h, e'⟩ => by cases e; cases e'; exact h⟩
   | X h =>
     intro y v; erw [h.den]
-    simp [Tm.den, Core.Rel.id, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl]
+    simp [Tm.den, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl]
     exact List.singleton_inj.symm
   | prod h h₁ h₂ c₁ c₂ ih₁ ih₂ =>
     intro y v; obtain ⟨a, b⟩ := y; obtain ⟨c, d⟩ := v

@@ -42,7 +42,7 @@ theorem Tm.joinPerm_den {B : Obj} {t' : Tm (.arr B) (.arr B)}
     Tm.permDef_den [.general] [B] _ ht xs ys
   apply Core.Rel.ext
   rintro ⟨⟨x, a⟩, y⟩ z
-  simp only [Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, hP, Prim.den_snoc, Prim.den_cat, Core.Rel.id]
+  simp only [Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, hP, Prim.den_snoc, Prim.den_cat]
   simp only [Prod.exists, exists_eq_left, exists_eq_right, exists_and_left, exists_and_right, and_assoc,
     exists_eq_left', exists_eq_right', Prod.mk.injEq]
   rw [show x ++ [a] ++ y = x ++ a :: y by simp, joinPerm_core]
@@ -60,8 +60,7 @@ abbrev Tm.corDef {A B : Obj} (S : Tm A B) : Tm (.prod A B) (.prod A B) :=
 /-- `cor(X)`: the pairs of `X`, as a coreflexive. -/
 theorem Tm.corCall_den {A B : Obj} (ρ : Val) (X : Tm A B) (p q) :
     (Tm.corDef X).den ρ p q ↔ p = q ∧ X.den ρ p.1 p.2 := by
-  simp only [Tm.corDef, Tm.dom_den, Tm.den, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.graph,
-    Core.Rel.id]
+  simp only [Tm.corDef, Tm.dom_den, Tm.den, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, -⟩; exact ⟨rfl, h⟩
   · rintro ⟨rfl, h⟩; exact ⟨rfl, p.2, ⟨⟨p.1, rfl, h⟩, rfl⟩, ⟨p.1, rfl, h⟩, rfl⟩
@@ -81,9 +80,9 @@ theorem Tm.corDef_den (ph : List QAtomicType) (σ : List Obj)
 /-- `R/S` with the universes `𝟙` (an object variable's), `S` the converse of a membership `𝟙 ∋`: every element
     of the array is `R`-related to the left side; the universes' disjunct always holds. -/
 theorem rdivDen_mem_iff {A C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El C)) (a : Obj.El A) (xs : Obj.El (.arr C)) :
-    rdivDen T (Relation.Comp (Core.Rel.id _) memDen) (Core.Rel.id _) (Core.Rel.id _) a xs ↔ ∀ c ∈ xs, T a c := by
+    rdivDen T (Relation.Comp (@Eq _) memDen) (@Eq _) (@Eq _) a xs ↔ ∀ c ∈ xs, T a c := by
   rw [rdivDen_iff]
-  simp only [Relation.Comp, Core.Rel.id, memDen]
+  simp only [Relation.Comp, memDen]
   exact ⟨fun ⟨h, _⟩ c hc => h c ⟨xs, rfl, hc⟩, fun h => ⟨fun c ⟨_, e, hc⟩ => h c (e ▸ hc), Or.inr ⟨⟨a, rfl⟩, xs, rfl⟩⟩⟩
 
 /-- B&dM p.155 `check'(R)` as the program elaborates it: `dom(π₁⟨π₂,π₁⟩cor(R°/∋)) ∩ dom(⟨π₁π₂,π₂⟩cor(R/∋))`, `R` the
@@ -107,8 +106,7 @@ theorem Tm.checkT_den {A : Obj} (ρ : Val) (p q) :
   obtain ⟨⟨x, a⟩, y⟩ := p
   show min (Tm.den ρ (Tm.dom _)) (Tm.den ρ (Tm.dom _)) _ _ ↔ _
   rw [Tm.dom_den, Tm.dom_den]
-  simp only [Tm.den, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.rpair,
-    Core.Rel.id] at h1 h2 ⊢
+  simp only [Tm.den, Pi.inf_apply, inf_Prop_eq, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.rpair] at h1 h2 ⊢
   simp only [h1, h2]
   constructor
   · rintro ⟨⟨rfl, _, ⟨⟨u, v⟩, ⟨_, rfl, h11, h12⟩, rfl, h1⟩, -⟩, -, _, ⟨⟨u', v'⟩, ⟨⟨_, rfl, h21⟩, h22⟩, rfl, h2⟩, -⟩
@@ -127,7 +125,7 @@ theorem Tm.triple_den {A : Obj} (P : Tm (.arr A) (.arr A)) (ρ : Val) (p q) :
     (Tm.triple P).den ρ p q ↔ P.den ρ p.1.1 q.1.1 ∧ p.1.2 = q.1.2 ∧ P.den ρ p.2 q.2 := by
   obtain ⟨⟨x, a⟩, y⟩ := p
   obtain ⟨⟨x', a'⟩, y'⟩ := q
-  simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id]
+  simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph]
   constructor
   · rintro ⟨⟨_, rfl, ⟨_, rfl, h1⟩, _, rfl, h2⟩, _, rfl, h3⟩; exact ⟨h1, h2, h3⟩
   · rintro ⟨h1, rfl, h3⟩; exact ⟨⟨_, rfl, ⟨_, rfl, h1⟩, _, rfl, rfl⟩, _, rfl, h3⟩
@@ -169,11 +167,11 @@ theorem Tm.splitBase_den {A : Obj} {tp : Tm (.arr A) (.arr A)}
   have hP := Tm.permDef_den [.general] [A] (Val.args [] []) hp
   refine fun a q h => ?_
   obtain rfl : q = (([], a), []) := by
-    simpa [Tm.den, Tm.nil, Prim.den_nilRow, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, Prod.ext_iff, eq_comm] using h
+    simpa [Tm.den, Tm.nil, Prim.den_nilRow, Core.Rel.rpair, Core.Rel.graph, Prod.ext_iff, eq_comm] using h
   refine ⟨(([], a), []), ⟨[a], ⟨[a], ?_, (hP _ _).2 (List.Perm.refl _)⟩, ?_⟩, (Tm.checkT_den ρ _ _).2 ⟨rfl, ?_, ?_⟩⟩
   · simp [Tm.den, Prim.den_tau]
   · simp only [Tm.den, Prim.den_uncat, Prim.den_unsnoc, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph,
-      flip, Function.flip_def, Core.Rel.id]
+      flip, Function.flip_def]
     exact ⟨([a], []), rfl, ⟨[a], rfl, ([], a), rfl, rfl⟩, [], rfl, [], rfl, rfl⟩
   · simp
   · simp

@@ -20,7 +20,7 @@ The same on the non-empty list's shape with a set-valued `cp` is `Tm.alpha713Set
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 variable {B : Obj}
 
@@ -73,7 +73,7 @@ theorem cp_iff (ρ : Val) {E X : Obj} (a : E.El) (xs : List X.El) (ys : List (Ob
     (cpTm E X).den ρ (a, xs) ys ↔ ys.Pairwise (Obj.prod E X).lt ∧ ∀ p, p ∈ ys ↔ p.1 = a ∧ p.2 ∈ xs := by
   simp only [cpTm, Tm.den, lamDen_iff]
   refine and_congr_right fun _ => forall_congr' fun ⟨b, x⟩ => iff_congr Iff.rfl ?_
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, memDen]
+  simp only [Tm.den, Core.Rel.rpair, Core.Rel.graph, memDen]
   exact ⟨fun ⟨⟨_, rfl, h⟩, ⟨_, rfl, hx⟩⟩ => ⟨h.symm, hx⟩, fun ⟨h, hx⟩ => ⟨⟨_, rfl, h.symm⟩, ⟨_, rfl, hx⟩⟩⟩
 
 /-- `cp(a, xs)` exists: `Obj.key` tells the pairs `(a, x)` apart. -/
@@ -112,7 +112,7 @@ theorem Tm.cons713_den {E : Obj} {R : Tm (.arr E) (.arr E)} (ρ : Val)
   have hmo : ∀ (a : E.El) (m x : E.arr.El), R.den ρ m x → R.den ρ (a :: m) (a :: x) := by
     intro a m x h
     have h' := hmono (a, m) (a, x) (by
-      simp only [Tm.den, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id]
+      simp only [Tm.den, Core.Rel.rpair, Core.Rel.graph]
       exact ⟨⟨a, rfl, rfl⟩, m, rfl, h⟩)
     simp only [Tm.den, Prim.den_cons, Prim.den_uncons, Core.Rel.graph, flip, Function.flip_def] at h'
     obtain ⟨_, ⟨_, rfl, hR⟩, rfl⟩ := h'
@@ -141,7 +141,7 @@ theorem Tm.nonEmptyCall_den {B : Obj} {os : List Obj} (ρ : Val) (xs ys : B.arr.
     (Tm.nonEmptyCall B os).den ρ xs ys ↔ ys = xs ∧ 0 < xs.length := by
   change (Tm.dom (Tm.headAt (B := B))).den (Val.args [] []) xs ys ↔ _
   rw [Tm.dom_den]
-  simp only [Core.Rel.id, flip, Function.flip_def, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Tm.headAt_den]
+  simp only [flip, Function.flip_def, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Tm.headAt_den]
   constructor
   · rintro ⟨rfl, b, ⟨h, _⟩, _⟩
     exact ⟨rfl, h⟩
@@ -170,13 +170,13 @@ theorem Tm.nonEmptyConvCall_den {B : Obj} {os : List Obj} (ρ : Val) (xs ys : B.
 theorem alTm_inl (ρ : Val) {A : Obj} {os : List Obj} (a : A.El) (y : List A.El) :
     (alTm A os).den ρ (Sum.inl a) y ↔ y = [a] := by
   simp only [alTm, Tm.den, Prim.den_tau, Prim.den_cons, Relation.Comp, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl,
-    Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Core.Rel.id]
+    Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair]
   simp [eq_comm]
 
 theorem alTm_inr (ρ : Val) {A : Obj} {os : List Obj} (a : A.El) (m y : List A.El) :
     (alTm A os).den ρ (Sum.inr (a, m)) y ↔ y = a :: m ∧ 0 < m.length := by
   simp only [alTm, Tm.den, Prim.den_tau, Prim.den_cons, Relation.Comp, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl,
-    Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Core.Rel.id]
+    Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair]
   simp [Tm.nonEmptyCall_den, eq_comm]
   exact and_comm
 
@@ -185,11 +185,11 @@ theorem alConvTm_iff (ρ : Val) {A : Obj} {os : List Obj} (y : List A.El) (x : (
   rcases x with a | ⟨a, m⟩
   · rw [alTm_inl]
     simp only [alConvTm, Tm.den, Prim.den_tau, Prim.den_uncons, Relation.Comp, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl,
-      Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Core.Rel.id]
+      Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair]
     simp [eq_comm]
   · rw [alTm_inr]
     simp only [alConvTm, Tm.den, Prim.den_tau, Prim.den_uncons, Relation.Comp, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl,
-      Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair, Core.Rel.id]
+      Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair]
     simp [Tm.nonEmptyConvCall_den, eq_comm]
 
 /-- Forgetting the non-empty proof and recovering it is the identity. -/
@@ -235,7 +235,7 @@ theorem Tm.prodComp_den {E A B C : Obj} (ρ : Val) :
     Tm.den ρ ((Tm.outl.comp Tm.id : Tm (.prod E A) E).pair (Tm.outr.comp ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C)))) := by
   funext p q; apply propext
   obtain ⟨e, a⟩ := p; obtain ⟨e', c⟩ := q
-  simp only [Tm.den, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id]
+  simp only [Tm.den, Core.Rel.rpair, Core.Rel.graph]
   constructor
   · rintro ⟨⟨e1, b⟩, ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, hb⟩⟩, ⟨_, rfl, rfl⟩, ⟨_, rfl, hc⟩⟩
     exact ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, _, hb, hc⟩⟩
@@ -320,7 +320,7 @@ def Tm.movesCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr (.arr B)) :=
 theorem Tm.movesCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs : Obj.El (.arr B)) (zs : Obj.El (.arr (.arr B))) :
     (Tm.movesCall B os).den ρ xs zs ↔
       ∃ a as bs c, xs = a :: as ∧ xs = bs ++ [c] ∧ zs = [as ++ [a], xs, c :: bs] := by
-  simp only [Tm.movesCall, Tm.upCall, Tm.downCall, ↓Tm.cutLit_lastAt, Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.id, Prim.den_tau,
+  simp only [Tm.movesCall, Tm.upCall, Tm.downCall, ↓Tm.cutLit_lastAt, Tm.den, Relation.Comp, Core.Rel.rpair, Prim.den_tau,
     Prim.den_cat, Prim.den_cons, Tm.cutLit_dropOne, Tm.headAt_den, Tm.cutLit_dropLast]
   constructor
   · rintro ⟨p, ⟨⟨q, ⟨⟨a, hxa⟩, c', ⟨h, hc'⟩, hq2⟩, hpq⟩,
@@ -384,7 +384,7 @@ end Rel.Lang
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `τ ≤ τ τ est(S)`: `est(S)` of a one-element list is its element. -/
 theorem Tm.tauEstPt_den {A : Obj} (ρ : Val) :

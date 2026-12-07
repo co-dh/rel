@@ -1213,7 +1213,7 @@ def cataStepDen {F : Lang.PF Obj true} {m : USize} {B : Obj} (S : Lang.PF.Cols f
     (Relation.Comp (flip (Core.Rel.graph keyN)) (Relation.Comp (Core.Rel.corefl (Nat.le a))
       (Relation.Comp (Core.Rel.corefl (GT.gt (a + c)))
         (Relation.Comp (Core.Rel.rpair (Relation.Comp (Core.Rel.graph ri) (flip (Core.Rel.graph Fin.val)))
-            (Core.Rel.id Nat))
+            (@Eq Nat))
           (Relation.Comp (Core.Rel.graph fun p : Fin m.toNat × Nat =>
               F.join (Lang.PF.row S p.1) (List.ofFn fun j : Fin (F.Sh.2 (Lang.PF.row S p.1)) => keyN (a' + sOf p.2 + j))
                 List.length_ofFn)

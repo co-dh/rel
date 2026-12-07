@@ -9,7 +9,7 @@ Each `Rel.Lang.Tm.<name>_den` is the law of the freyd declaration `<name>` read 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 theorem Tm.recip_union_den {A B : Obj} {R S : Tm A B} (ρ : Val) :
     (Tm.conv (Tm.join R S)).den ρ = (Tm.join (Tm.conv S) (Tm.conv R)).den ρ :=
