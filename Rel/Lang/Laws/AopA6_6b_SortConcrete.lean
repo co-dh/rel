@@ -22,12 +22,12 @@ abbrev Tm.snocRow (B : Obj) : Tm (.prod (.arr B) B) (.arr B) := .prim (rowOf "sn
 theorem selectProviso_core {X Y : Type} {A K : _root_.Rel X X} {sn : _root_.Rel X Y} {P : _root_.Rel Y Y} {S' : _root_.Rel X Y}
     (hK : K ∘r A = A ∘r K) (hs : sn ∘r P = (A ∘r sn) ∘r P) (hsel : S' ≤ (K ∘r sn) ∘r P) : A ∘r S' ≤ (K ∘r sn) ∘r P := by
   have heq : A ∘r ((K ∘r sn) ∘r P) = (K ∘r sn) ∘r P :=
-    calc A ∘r ((K ∘r sn) ∘r P) = A ∘r (K ∘r (sn ∘r P)) := by rw [Core.Rel.comp_assoc K sn P]
-      _ = (A ∘r K) ∘r (sn ∘r P) := (Core.Rel.comp_assoc A K _).symm
+    calc A ∘r ((K ∘r sn) ∘r P) = A ∘r (K ∘r (sn ∘r P)) := by rw [Relation.comp_assoc (r := K) (p := sn) (q := P)]
+      _ = (A ∘r K) ∘r (sn ∘r P) := Relation.comp_assoc.symm
       _ = (K ∘r A) ∘r (sn ∘r P) := by rw [hK]
-      _ = K ∘r (A ∘r (sn ∘r P)) := Core.Rel.comp_assoc K A _
-      _ = K ∘r (sn ∘r P) := by rw [← Core.Rel.comp_assoc A sn P, ← hs]
-      _ = (K ∘r sn) ∘r P := (Core.Rel.comp_assoc K sn P).symm
+      _ = K ∘r (A ∘r (sn ∘r P)) := Relation.comp_assoc
+      _ = K ∘r (sn ∘r P) := by rw [← Relation.comp_assoc (r := A) (p := sn) (q := P), ← hs]
+      _ = (K ∘r sn) ∘r P := Relation.comp_assoc.symm
   have h1 : A ∘r S' ≤ A ∘r ((K ∘r sn) ∘r P) := fun a c ⟨b, hr, hs⟩ => ⟨b, hr, hsel b c hs⟩
   rwa [heq] at h1
 

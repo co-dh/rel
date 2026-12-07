@@ -117,7 +117,7 @@ def const (C : Type) : Relator where
   F _ := C
   map _ := Rel.id C
   map_id _ := rfl
-  map_comp _ _ := Rel.id_comp _
+  map_comp _ _ := Relation.eq_comp
   map_mono _ := _root_.le_refl _
   map_recip _ := Rel.ext fun _ _ => eq_comm
 
