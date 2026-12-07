@@ -823,7 +823,8 @@ partial def fillsE (k : Nat) (x y u c a : Lean.Expr) : MetaM (Option Lean.Expr) 
     let some (A, B) := (← Meta.inferType c).app2? ``Tm | return none
     return mkAppN (mkConst `Rel.Lang.Tm.Fills.keep) #[toExpr k, x, y, u, A, B, c, ← Meta.mkEqRefl (mkConst ``false)]
   if let (true, #[X, Y, j]) := (c.isAppOfArity ``Tm.var 3, c.getAppArgs) then
-    let hit := X == x && Y == y && a == u && (← Meta.evalNat j) == some k
+    -- objects up to reduction: `Obj.inst σ (Obj.arr t)` and `Obj.arr (Obj.inst σ t)` are one object written twice
+    let hit := (← Meta.evalNat j) == some k && (← Meta.isDefEq X x) && (← Meta.isDefEq Y y) && (← Meta.isDefEq a u)
     return if hit then mkAppN (mkConst `Rel.Lang.Tm.Fills.hit) #[toExpr k, x, y, u] else none
   if c.isAppOfArity ``Tm.comp 5 then
     -- the hole takes `u`'s factors of `a`'s chain, every other factor of the context one; the chain built so is `a`
