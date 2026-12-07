@@ -16,7 +16,7 @@ holds the design history.
 - `crate/` — the Rust crate `relk`.
 - Lake libraries: `RelCore`, `RelKernel` (precompiled; `*Test*` modules excluded so a test edit relinks nothing),
   `RelRun` (precompiled), `Rel` (the rest, read from the directory), `RelGate` (`test/TestCompile.lean`, built by
-  `make compile-diff`). `extern_lib relk` runs `crate/build.sh`.
+  `make compile-diff`), `RelBench` (`Bench/`, built by `make bench`). `extern_lib relk` runs `crate/build.sh`.
 
 ## What RelRep is
 - A relation is a pair of typed arrays of one length, `Rel k v = {n, key : Arr k n, val : Arr v n}`; an `Arr` is a
@@ -98,6 +98,6 @@ holds the design history.
 ## Build and gates
 - Build under the cap, naming targets: `CAP_MEM_MB=20000 /home/dh/.local/bin/cap lake build RelCore RelKernel RelRun
   Rel` — green means every `#guard`/`decide` pair, 0 `error`, 0 `sorryAx`. A worktree builds only what it edited.
-- `make check` is the phase gate (build, compile-diff, crate-test, syms, index-complete, axioms, noreduce,
-  panic, externs), run once in main before a phase merges, never per worktree.
+- `make check` is the phase gate (every target in the Makefile's `GATES_LIST`), run once in main before a phase
+  merges, never per worktree.
 - `sh crate/build.sh syms`: `crate/` alone defines exactly the `qlean_*` of `RELK.txt`.
