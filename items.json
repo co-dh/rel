@@ -385,5 +385,13 @@
     "deps": [],
     "content": "certifyCalc re-proves `C[u] ⊑ C[v]` is the written step with a second calcMatch (the rebuilt check), though C, u, v come from `holes` splitting that step. Measured on the instrumented branch worktree-agent-a775ba53c793c6bc1 (cdbf42a, must not merge; /data/tmp/CALC-PLACE/result-w.md): rebuilt 224k hb, 7.43 s of certifyCalc 26.18 s over the 11 calc modules; failed attempts 48k / 2.06 s; fit ctx 141k / 5.19 s; whole 124k / 4.21 s. Replace the rebuilt check by a Tm-level fill lemma so the step equality is by construction (still kernel-checked); measure heartbeats before/after on all 11 modules; keep it only if cheaper (tmCongr assocEq made bracketing proofs dearer).",
     "what": "用 Tm 层 fill 引理代替第二次 calcMatch，测前后耗时，便宜才保留。"
+  },
+  {
+    "id": "MAKE-INDEX-BENCH",
+    "mark": "○",
+    "name": "make index 不编 Bench 却索引 Bench",
+    "deps": [],
+    "content": "Makefile `index` builds `RelCore RelKernel RelRun Rel` and then runs `lean-refactor index`, which covers Bench/ too; a Bench module edited since its last build is refused (\"target is out-of-date and needs to be rebuilt\", exit 1). Hit 2026-12-07 after OBJ-DEPTH (6bc93ca) edited Bench.CmpMeet and Bench.FrameScale: the library built green (185 s) and `make index` still failed. Decide one source: either `index` builds RelBench too, or the index excludes the RelBench lib.",
+    "what": "让 make index 的构建目标和索引范围一致。"
   }
 ]
