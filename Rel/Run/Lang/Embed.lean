@@ -558,7 +558,12 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
   -- a further reading costs a `denSimp` from the heartbeats the whole program shares, so it runs only where it can fit
   match ← bySimp proof proofTy false with
   | .ok p => return some p
-  | .error true => return none
+  | .error true =>
+    let h0 ← IO.getNumHeartbeats
+    let r ← try bySimp proof proofTy true catch ex => do
+      logInfo m!"PROBE3 threw after {((← IO.getNumHeartbeats) - h0) / 1000}: {← Meta.ppExpr ty}"; throw ex
+    logInfo m!"PROBE3 {r.toOption.isSome} {((← IO.getNumHeartbeats) - h0) / 1000}"
+    return r.toOption
   | .error false => pure ()
   -- the relation types do not fit: the law read conversed, `L° = R°` (`⊑`), the step spelling `L°` as the elaborator
   -- does, each row's converse its `conv` row (`convRow`), `°` pushed inward
