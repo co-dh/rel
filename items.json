@@ -397,10 +397,10 @@
   },
   {
     "id": "OPEN-NAMES",
-    "mark": "○",
+    "mark": "●",
     "name": "open 进来的 input 和对象名",
     "deps": [],
-    "sha": null,
+    "sha": "54c2cb0",
     "content": "Two fixes made on 12-06 on a stale base (39cc845) and never merged; redo them on master. (1) 2191794: `Parse.extOf` misses `input` and `dict` declarations, so an importer's `where` (and a bare expression) cannot name an opened program's input; adds `Grammar.nameOf` so a `by` reason and a `where` item take `m.x`. (2) 2a04d15: opening two programs that both declare `obj N` fails with \"unknown object 'N'\"; an import's declared types name objects by constant (`Expand.lean`, `Parse.lean`). Patches: `/data/tmp/OPEN-NAMES/{where,objname}.patch`; the Bench hunks of 2a04d15 are dropped (BENCH-ROT ported Bench another way).",
     "what": "让 open 进来的程序的 input 能被 where 引用，两个程序同名对象不冲突。"
   }
