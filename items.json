@@ -333,12 +333,12 @@
   },
   {
     "id": "C5-LAX-FORM",
-    "mark": "○",
+    "mark": "●",
     "name": "C5 的两个 lax 定理仍是手证 ≤",
     "content": "pieces.md C5 says the list/PF membership lax naturality is an `OplaxTrans`; at 72566d9 `listMem_lax` and `PF.mem_lax` are hand-proved `≤` theorems passed to `laxNat`, and `PF.mem_lax` has no named transformation (fable audit 2026-12-07). Decide: state each as the transformation itself, or record the wrapper form as the end state in doc/mathlib-rel.zh.typ.",
     "what": "C5 的 lax 自然性是写成 OplaxTrans 还是保留现在的包装。",
     "deps": [],
-    "sha": ""
+    "sha": "pending"
   },
   {
     "id": "CAT-IMPORTS",

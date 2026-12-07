@@ -324,6 +324,8 @@ sonnet 调查未核实的 6 行：`isGLB_pair`、`IsGLB.unique` 不再需要；`
 - `laxNat F G φ h : Oplax.OplaxTrans F.toStrict.toOplax G.toStrict.toOplax`（`RelatorCat.lean`）。
 - 数据 `app X := φ X.carrier`；`naturality R := homOfLE (h R)`；三条一致性 `Subsingleton.elim`。
 - 读回：`leOfHom (η.naturality R)`。
+- 终态（2026-12-07 定）：`≤` 定理是唯一的事实，`laxNat` 是到 Mathlib 的唯一桥。`OplaxTrans` 五个字段里只有 `naturality` 有内容，就是那条 `≤`；反过来写成 transformation 再读出 `≤` 只会多一行 wrapper。
+- `PF.memT_lax` 目前没有使用点；`listMemTrans`、`vcomp` 这条路径只为它存在。
 
 #tbl(c-run, (auto, 1fr), ([定理], [现在]),
   [`Lang.listMem_lax`], [`laxNat _ _ (fun X => listMem X) listMem_lax`，手写证明作为 `h`],
