@@ -394,5 +394,14 @@
     "deps": [],
     "content": "Makefile `index` builds `RelCore RelKernel RelRun Rel` and then runs `lean-refactor index`, which covers Bench/ too; a Bench module edited since its last build is refused (\"target is out-of-date and needs to be rebuilt\", exit 1). Hit 2026-12-07 after OBJ-DEPTH (6bc93ca) edited Bench.CmpMeet and Bench.FrameScale: the library built green (185 s) and `make index` still failed. Decide one source: either `index` builds RelBench too, or the index excludes the RelBench lib.",
     "what": "让 make index 的构建目标和索引范围一致。"
+  },
+  {
+    "id": "OPEN-NAMES",
+    "mark": "○",
+    "name": "open 进来的 input 和对象名",
+    "deps": [],
+    "sha": null,
+    "content": "Two fixes made on 12-06 on a stale base (39cc845) and never merged; redo them on master. (1) 2191794: `Parse.extOf` misses `input` and `dict` declarations, so an importer's `where` (and a bare expression) cannot name an opened program's input; adds `Grammar.nameOf` so a `by` reason and a `where` item take `m.x`. (2) 2a04d15: opening two programs that both declare `obj N` fails with \"unknown object 'N'\"; an import's declared types name objects by constant (`Expand.lean`, `Parse.lean`). Patches: `/data/tmp/OPEN-NAMES/{where,objname}.patch`; the Bench hunks of 2a04d15 are dropped (BENCH-ROT ported Bench another way).",
+    "what": "让 open 进来的程序的 input 能被 where 引用，两个程序同名对象不冲突。"
   }
 ]
