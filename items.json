@@ -111,7 +111,7 @@
     "mark": "◐",
     "content": "Upgrade the Lean toolchain to a release whose core has <code>Float.Model</code> (at latest v4.33.1); prove monotonicity of <code>+</code>, <code>*</code> by a positive constant, <code>min</code>, <code>max</code> on the model outside NaN, so float blocks join the derived-range class of doc/kscan-derive.zh.typ.",
     "what": "升级 Lean 版本，用核心自带的浮点模型证明浮点加乘单调，让浮点列也能从元数据推导范围。",
-    "note": "Owner picked X 2026-12-05 (toolchain upgrade, not FloatSpec). Waits for T to land (sonrel) so the bump does not collide with it; core model has no lemmas, monotonicity is ours to prove. 2026-12-06: target is Lean v4.36.0 (v4.33 dropped); all modules green except Cylinder, CylinderList (see LEAN-FLOAT-CYL); then merge, make check, push. Toolchain bump merged 2026-12-06 (2aaeff1): Lean v4.36.0, make check green; Cylinder, CylinderList and their tests sit in attic/ until LEAN-FLOAT-CYL. Open: the Float monotonicity proof.",
+    "note": "Owner picked X 2026-12-05 (toolchain upgrade, not FloatSpec). Waits for T to land (sonrel) so the bump does not collide with it; core model has no lemmas, monotonicity is ours to prove. 2026-12-06: target is Lean v4.36.0 (v4.33 dropped); all modules green except Cylinder, CylinderList (see LEAN-FLOAT-CYL); then merge, make check, push. Toolchain bump merged 2026-12-06 (2aaeff1): Lean v4.36.0, make check green; Cylinder, CylinderList and their tests sit in attic/ until LEAN-FLOAT-CYL. 2026-12-07: Rel/KernelSpec/FloatMono.lean merged (66e793a, agy): add_mono_left, mul_mono_left (c > 0), minimum_mono_left/right, maximum_mono_left on Float.Model, axioms standard only. Open: maximum_mono_right, then make check.",
     "deps": [
       "RUNONLY"
     ],
@@ -265,6 +265,15 @@
     "name": "无仓库任务的调用上限",
     "content": "cc-guard call cap refuses every tool but git add/commit after ~80 calls without a commit. An agent whose work is scratch output under /data/tmp (MATHLIB-SCAN: Scan.lean, out.*.tsv) has nothing to commit, and the auto-mode classifier denied a checkpoint commit, so the agent stopped with 1408 of 3084 rows unscanned. The cap should count progress the task actually makes (a written checkpoint file such as handoff.md, a finished background job), not only commits.",
     "what": "调用上限只认 commit；产出在 /data/tmp 的任务无法 checkpoint，被卡死。",
+    "deps": [],
+    "sha": ""
+  },
+  {
+    "id": "CCG-SEED-RACE",
+    "mark": "○",
+    "name": "worktree 种子复制与主仓构建竞争",
+    "content": "cc-guard's worktree seed `cp -a /home/dh/repo/rel/.lake <wt>/.lake` fails when a build in main writes .lake at the same time: SCAN-DEL-4 (2026-12-07) died on its first call with `cp: cannot stat '.lake/packages/mathlib/.lake/build/ir/Mathlib/Analysis/Normed/Group/Pointwise.c.o-a03307ac.export.tmp'` while `make build` (cap job rel-build) ran in main. The seed should hold the same lock a main build holds (or wait for it), or copy a consistent snapshot, so a dispatch during a main build waits instead of dying.",
+    "what": "主仓正在构建时派发的 worktree 复制 .lake 失败，代理第一步就退出。",
     "deps": [],
     "sha": ""
   }
