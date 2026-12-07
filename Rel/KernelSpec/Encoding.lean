@@ -81,18 +81,6 @@ theorem foldl_or_testBit (l : List Nat) (g : Nat → Nat) (a t : Nat) :
   | nil => simp
   | cons x l ih => simp [List.foldl, ih, Nat.testBit_or, Bool.or_assoc]
 
-theorem foldl_or_u8 (l : List Nat) (g : Nat → Nat) (a : UInt8) :
-    (l.foldl (fun b j => b ||| (g j).toUInt8) a).toNat = l.foldl (fun a j => a ||| g j % 2 ^ 8) a.toNat := by
-  induction l generalizing a with
-  | nil => rfl
-  | cons x l ih => simp [List.foldl, ih, UInt8.toNat_or]
-
-theorem foldl_or_u64 (l : List Nat) (g : Nat → Nat) (a : UInt64) :
-    (l.foldl (fun b j => b ||| (g j).toUInt64) a).toNat = l.foldl (fun a j => a ||| g j % 2 ^ 64) a.toNat := by
-  induction l generalizing a with
-  | nil => rfl
-  | cons x l ih => simp [List.foldl, ih, UInt64.toNat_or]
-
 theorem ba_push_getElem? (b : ByteArray) (v : UInt8) (i : Nat) :
     (b.push v)[i]? = if i = b.size then some v else b[i]? := by
   show (b.data.push v)[i]? = _
@@ -117,7 +105,8 @@ theorem packRes_byte (B w : Nat) (res : Nat → UInt64) (hw : 0 < w) (k : Nat)
   have hg : ∀ (L : Nat) (f : Nat → UInt8), k < L → (⟨((List.range L).map f).toArray⟩ : ByteArray)[k]? = some (f k) :=
     fun L f h => show (((List.range L).map f).toArray)[k]? = _ by simp [h]
   refine ⟨_, hg _ _ hk, fun s => ?_⟩
-  rw [foldl_or_u8, foldl_or_testBit]
+  rw [← List.foldl_hom UInt8.toNat (g₂ := fun a j => a ||| (res j).toNat % 2 ^ w * 2 ^ (j * w) / 2 ^ (8 * k) % 2 ^ 8)
+    fun x y => by simp [UInt8.toNat_or], foldl_or_testBit]
   simp only [UInt8.toNat_zero, Nat.zero_testBit, Bool.false_or, List.any_eq_true, List.mem_range'_1,
     Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow, Nat.testBit_mul_two_pow, Bool.and_eq_true,
     decide_eq_true_eq]
@@ -147,7 +136,8 @@ theorem resAt_packRes (B w : Nat) (hB : 8 ∣ B) (hw : w ≤ 64) (res : Nat → 
   have hb8 : B * w = 8 * (B / 8 * w) := by obtain ⟨q, rfl⟩ := hB; rw [Nat.mul_div_cancel_left q (by decide), Nat.mul_assoc]
   apply UInt64.toNat_inj.1
   unfold Column.resAt
-  rw [foldl_or_u64]
+  rw [← List.foldl_hom UInt64.toNat (g₂ := fun a k => a ||| (P[s + k]?.getD 0).toNat * 2 ^ (8 * k) / 2 ^ (j * w) % 2 ^ w % 2 ^ 64)
+    fun x y => by simp [UInt64.toNat_or]]
   apply Nat.eq_of_testBit_eq; intro u
   rw [foldl_or_testBit]
   apply Bool.eq_iff_iff.2
@@ -616,14 +606,6 @@ theorem xor_top (m n : Nat) (h : n < 2 ^ (m + 1)) :
   · have e : n = (n - 2 ^ m) + 2 ^ m := by omega
     rw [e, Nat.add_sub_cancel, ← lo _ (by omega), Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
 
-/-- A fold each of whose steps keeps `P` ends in `P`: a block's minimum, its frame and its width are each one of
-the values their fold is offered. -/
-theorem foldl_pick {α β : Type} (P : α → Prop) (g : α → β → α) (l : List β) (a : α) (h0 : P a)
-    (h : ∀ a, P a → ∀ b ∈ l, P (g a b)) : P (l.foldl g a) := by
-  induction l generalizing a with
-  | nil => exact h0
-  | cons b l ih => exact ih _ (h a h0 b List.mem_cons_self) fun a ha c hc => h a ha c (List.mem_cons_of_mem _ hc)
-
 /-- The empty bitmap marks no row: the writer's `nul` for a column with no null. -/
 @[simp] theorem bitAt_empty (i : Nat) : Column.bitAt ByteArray.empty i = false := by
   unfold Column.bitAt; rw [getElem?_neg _ _ (by simp)]; simp
@@ -653,8 +635,8 @@ theorem planBlock_bounds (lg : Nat) (step : UInt64) (w n : Nat) (x : ByteArray) 
       fun j => Kernel.Coc.keyAt w x (b * 2 ^ lg + j)).toList := by
     show Array.foldl min _ _ ∈ _
     rw [← Array.foldl_toList]
-    refine foldl_pick (· ∈ ((Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).map
-      fun j => Kernel.Coc.keyAt w x (b * 2 ^ lg + j)).toList) _ _ _ ?_ fun a ha k hk => by
+    refine List.foldlRecOn _ _ (motive := (· ∈ ((Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).map
+      fun j => Kernel.Coc.keyAt w x (b * 2 ^ lg + j)).toList)) ?_ fun a ha k hk => by
       show (if a ≤ k then a else k) ∈ _
       split
       · exact ha
@@ -732,7 +714,7 @@ theorem planBlock_nul (lg : Nat) (step : UInt64) (w n : Nat) (x nul : ByteArray)
   have hmn := (foldl_min_le ks.toList a0).2
   have hmx := (le_foldl_max ks.toList a0).2
   have hmnm : ks.isEmpty = false → List.foldl min a0 ks.toList ∈ ks.toList := fun hne =>
-    foldl_pick (· ∈ ks.toList) min ks.toList a0 (ha0 hne) fun a ha k hk => by
+    List.foldlRecOn ks.toList min (motive := (· ∈ ks.toList)) (ha0 hne) fun a ha k hk => by
       show (if a ≤ k then a else k) ∈ _
       split
       · exact ha

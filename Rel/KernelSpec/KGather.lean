@@ -81,14 +81,6 @@ private theorem fillBack (seg seed F : Array UInt64) (N q : Nat)
 private theorem getD_toArray_map {α : Type} (L : List GatherRow) (f : GatherRow → α) (d : α) (t : Nat)
     (h : t < L.length) : (L.map f).toArray[t]?.getD d = f L[t] := by
   simp [h]
-
-private theorem nodup_idx {L : List GatherRow} (hN : L.Nodup) {a b : Nat} (ha : a < L.length) (hb : b < L.length)
-    (h : L[a] = L[b]) : a = b := by
-  rcases Nat.lt_trichotomy a b with x | x | x
-  · exact absurd h (List.pairwise_iff_getElem.mp hN a b ha hb x)
-  · exact x
-  · exact absurd h.symm (List.pairwise_iff_getElem.mp hN b a hb ha x)
-
 private theorem rows_nodup (is es : Array UInt64) : (gatherRows is es).Nodup := by
   unfold gatherRows
   refine List.nodup_append.mpr ⟨List.Pairwise.map _ (fun a b hab h => hab (Prod.mk.inj h).1) List.nodup_range,
@@ -184,7 +176,7 @@ private theorem compose (is es : Array UInt64) (hm : is.size < 2 ^ 64)
         simp only [rowLe, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at k1 k2 h0
         omega
       have : L[t] = L[q] := by rw [hLq, hr, hkey]
-      exact absurd (nodup_idx hN _ _ this) (by omega)
+      exact absurd (hN.getElem_inj.mp this) (by omega)
     · simp [h1]
   have hseg : seg[q]?.getD 0 ≠ 0 := by simp only [seg]; rw [getD_toArray_map _ _ _ _ hq, hLq]; simp
   have hfill := fillBack seg seed F L.length q hFp hseg (p - q) (by omega) (fun t a b => hbetween t a (by omega))
@@ -199,7 +191,7 @@ private theorem compose (is es : Array UInt64) (hm : is.size < 2 ^ 64)
     · simp [h0] at hc; omega
     · simp only [h1, Nat.one_ne_zero, if_false] at hc
       have : L[k'] = L[p] := by rw [hLp, hr, hc]
-      exact absurd (nodup_idx hN _ _ this) (by omega)
+      exact absurd (hN.getElem_inj.mp this) (by omega)
   change o[(D[p]?.getD 0).toNat]? = some (F[p]?.getD 0) at hcell
   rw [hpi, hfill] at hcell
   have := (Array.getElem?_eq_some_iff.mp hcell).2

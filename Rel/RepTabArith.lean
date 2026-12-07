@@ -62,8 +62,6 @@ private theorem one_ne (A : UInt64) : (if A = 0 then 1 else A) ≠ 0 := by by_ca
 private theorem toU_inj (x y : Int64) : x.toUInt64 = y.toUInt64 ↔ x = y :=
   ⟨fun h => by simpa using congrArg UInt64.toInt64 h, fun h => h ▸ rfl⟩
 private theorem toU_eq_zero (x : Int64) : x.toUInt64 = 0 ↔ x = 0 := toU_inj x 0
-private theorem toU_ite (p : Prop) [Decidable p] (x y : Int64) :
-    (if p then x.toUInt64 else y.toUInt64) = (if p then x else y).toUInt64 := by split <;> rfl
 private theorem toU_ite1 (p : Prop) [Decidable p] (y : Int64) :
     (if p then (1 : UInt64) else y.toUInt64) = (if p then 1 else y).toUInt64 := by split <;> rfl
 
@@ -216,7 +214,7 @@ theorem stepCols_spec {k : UInt8} {n : USize} {p q : Arr .i64 n} {w : Arr .i64 n
       refine ⟨bit_lt _, fun v => ?_⟩
       rw [bit_ne]
       obtain ⟨x, hx⟩ := ofA (wd n p.enc i); obtain ⟨y, hy⟩ := ofA (wd n q.enc i); rw [← hx, ← hy]
-      simp only [nulWord_eq, Int64.toInt64_toUInt64, toU_ite, ne_eq, toU_inj]
+      simp only [nulWord_eq, Int64.toInt64_toUInt64, ← apply_ite Int64.toUInt64, ne_eq, toU_inj]
       first | exact max_iff x y v | exact min_iff x y v
   simp only [Bool.or_eq_true, beq_iff_eq, e1, e2, e3, false_or, if_false] at h
   rw [if_neg (by simpa using e4), if_neg (by simpa using e5)] at h
