@@ -1,5 +1,9 @@
 module
 
+import Mathlib.Data.Rat.Floor
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+
 @[expose] public section
 
 namespace Rel.FloatMono
@@ -204,7 +208,7 @@ private theorem rank_le_of_le {a b : UnpackedFloat} (h : a.le b = true) :
   | infinity sa =>
     cases sa <;> cases b with
     | notANumber => simp [UnpackedFloat.le, UnpackedFloat.compare] at h
-    | infinity sb => cases sb <;> simp_all [UnpackedFloat.le, UnpackedFloat.compare, rank] <;> contradiction
+    | infinity sb => cases sb <;> simp_all [UnpackedFloat.le, UnpackedFloat.compare, compare, Ordering.isLE, rank]
     | zero _ => simp_all [UnpackedFloat.le, UnpackedFloat.compare, rank]
     | finite sb _ _ _ => cases sb <;> simp_all [UnpackedFloat.le, UnpackedFloat.compare, rank]
   | zero _ =>
@@ -232,21 +236,21 @@ private theorem le_of_rank_lt {a b : UnpackedFloat} (hlt : rank a < rank b) (hb 
   | infinity sa =>
     cases sa <;> cases b with
     | notANumber => simp [rank] at hb
-    | infinity sb => cases sb <;> simp [rank] at hlt <;> rfl
-    | zero _ => simp [rank] at hlt <;> rfl
-    | finite sb _ _ _ => cases sb <;> simp [rank] at hlt <;> rfl
+    | infinity sb => cases sb <;> first | rfl | simp [rank] at hlt
+    | zero _ => first | rfl | simp [rank] at hlt
+    | finite sb _ _ _ => cases sb <;> first | rfl | simp [rank] at hlt
   | zero _ =>
     cases b with
     | notANumber => simp [rank] at hb
-    | infinity sb => cases sb <;> simp [rank] at hlt <;> rfl
+    | infinity sb => cases sb <;> first | rfl | simp [rank] at hlt
     | zero _ => simp [rank] at hlt
-    | finite sb _ _ _ => cases sb <;> simp [rank] at hlt <;> rfl
+    | finite sb _ _ _ => cases sb <;> first | rfl | simp [rank] at hlt
   | finite sa _ _ _ =>
     cases sa <;> cases b with
     | notANumber => simp [rank] at hb
-    | infinity sb => cases sb <;> simp [rank] at hlt <;> rfl
-    | zero _ => simp [rank] at hlt <;> rfl
-    | finite sb _ _ _ => cases sb <;> simp [rank] at hlt <;> rfl
+    | infinity sb => cases sb <;> first | rfl | simp [rank] at hlt
+    | zero _ => first | rfl | simp [rank] at hlt
+    | finite sb _ _ _ => cases sb <;> first | rfl | simp [rank] at hlt
 
 private theorem unpacked_le_refl {a : UnpackedFloat} (ha : a.isNaN = false) : a.le a = true := by
   cases a with
@@ -266,7 +270,7 @@ private theorem unpacked_le_total_of_rank_eq {a b : UnpackedFloat} (h : rank a =
   | notANumber => simp [rank] at ha
   | infinity sa =>
     cases sa <;> cases b with
-    | infinity sb => cases sb <;> simp [rank] at h <;> exact Or.inl rfl
+    | infinity sb => cases sb <;> simp [rank] at h; exact Or.inl rfl
     | notANumber | zero _ => simp [rank] at h
     | finite sb _ _ _ => cases sb <;> simp [rank] at h
   | zero _ =>
@@ -310,8 +314,8 @@ private theorem unpacked_le_trans_of_rank_eq {a b c : UnpackedFloat}
   | infinity sa =>
     cases sa <;> cases b with
     | infinity sb =>
-      cases sb <;> simp [rank] at h1 <;> cases c with
-      | infinity sc => cases sc <;> simp [rank] at h2 <;> rfl
+      cases sb <;> simp [rank] at h1; cases c with
+      | infinity sc => cases sc <;> simp [rank] at h2; rfl
       | notANumber | zero _ => simp [rank] at h2
       | finite sc _ _ _ => cases sc <;> simp [rank] at h2
     | notANumber | zero _ => simp [rank] at h1
@@ -608,5 +612,260 @@ theorem maximum_mono_left {a a' b : Float.Model} (ha : a.isNaN = false) (ha' : a
   apply unpacked_maximum_le
   · exact unpacked_le_trans h (unpacked_le_maximum_left ha' hb)
   · exact unpacked_le_maximum_right ha' hb
+
+/-! ### Part E: Exact rational semantics (`add` / `mul` Step 1) -/
+
+private theorem minExponent_eq (spec : Format) :
+    spec.minExponent = 1 - (↑spec.exponentBias + ↑spec.mantissaBitsWithoutImplicit) := by
+  have h2 : 1 ≤ 2 ^ (spec.exponentBits - 1) := Nat.one_le_two_pow
+  dsimp only [Format.minExponent, Format.exponentBias, Format.mantissaBits]
+  rw [Nat.cast_sub h2]
+  push_cast
+  omega
+
+private def IsCanonical (spec : Format) : UnpackedFloat → Prop
+  | .finite _ m e _ =>
+    (e = spec.minExponent ∧ m < 2 ^ spec.mantissaBitsWithoutImplicit) ∨
+    (spec.minExponent ≤ e ∧ 2 ^ spec.mantissaBitsWithoutImplicit ≤ m ∧ m < 2 ^ spec.mantissaBits)
+  | _ => True
+
+private theorem unpack_isCanonical {spec : Format} (b : BitVec spec.numBits) :
+    IsCanonical spec (UnpackedFloat.unpack spec b) := by
+  unfold UnpackedFloat.unpack
+  dsimp only
+  split
+  · split <;> trivial
+  · split
+    · rename_i hE0
+      split
+      · trivial
+      · left
+        have hE0_nat : (unpackExponent b).toNat = 0 := by
+          rw [hE0]
+          rfl
+        refine ⟨?_, (unpackMantissa b).isLt⟩
+        rw [minExponent_eq, hE0_nat]
+        omega
+    · rename_i hE0
+      right
+      have hE_ne0 : (unpackExponent b).toNat ≠ 0 := by
+        intro hzero
+        exact hE0 (BitVec.toNat_inj.mp hzero)
+      have hmin : spec.minExponent ≤
+          ↑(unpackExponent b).toNat - (↑spec.exponentBias + ↑spec.mantissaBitsWithoutImplicit) := by
+        rw [minExponent_eq]
+        omega
+      have h1m : (1#1 ++ unpackMantissa b).toNat =
+          2 ^ spec.mantissaBitsWithoutImplicit + (unpackMantissa b).toNat := by
+        rw [BitVec.toNat_append_eq_mul_add]
+        simp
+      have hm_lt : (unpackMantissa b).toNat < 2 ^ spec.mantissaBitsWithoutImplicit :=
+        (unpackMantissa b).isLt
+      have hpow_eq : 2 ^ (1 + spec.mantissaBitsWithoutImplicit) =
+          2 * 2 ^ spec.mantissaBitsWithoutImplicit := by
+        rw [Nat.pow_add, Nat.pow_one]
+      dsimp only [Format.mantissaBits]
+      rw [hpow_eq]
+      refine ⟨hmin, by omega, by omega⟩
+
+private theorem targetExponent_eq_of_isCanonical {spec : Format} {s : Sign} {m : Nat} {e : Int}
+    {hm : 0 < m} (hc : IsCanonical spec (.finite s m e hm)) :
+    spec.targetExponent (totalExponent m e) = e := by
+  have hm_ne : m ≠ 0 := Nat.ne_zero_of_lt hm
+  rcases hc with ⟨he, hm_lt⟩ | ⟨he, hm_ge, hm_lt⟩
+  · have hlog : m.log2 < spec.mantissaBitsWithoutImplicit := (Nat.log2_lt hm_ne).mpr hm_lt
+    dsimp only [Format.targetExponent, totalExponent, Format.mantissaBits]
+    omega
+  · have hm_lt' : m < 2 ^ (spec.mantissaBitsWithoutImplicit + 1) := by
+      dsimp only [Format.mantissaBits] at hm_lt
+      rwa [Nat.add_comm] at hm_lt
+    have hlog : m.log2 = spec.mantissaBitsWithoutImplicit :=
+      (Nat.log2_eq_iff hm_ne).mpr ⟨hm_ge, hm_lt'⟩
+    dsimp only [Format.targetExponent, totalExponent, Format.mantissaBits]
+    rw [hlog]
+    omega
+
+private def toRat : UnpackedFloat → ℚ
+  | .finite .positive m e _ => (m : ℚ) * (2 : ℚ) ^ e
+  | .finite .negative m e _ => -((m : ℚ) * (2 : ℚ) ^ e)
+  | _ => 0
+
+private theorem toRat_pos_of_finite_pos {m : Nat} {e : Int} {hm : 0 < m} :
+    0 < toRat (.finite .positive m e hm) := by
+  dsimp only [toRat]
+  exact mul_pos (Nat.cast_pos.mpr hm) (zpow_pos (by norm_num) e)
+
+private theorem toRat_neg_of_finite_neg {m : Nat} {e : Int} {hm : 0 < m} :
+    toRat (.finite .negative m e hm) < 0 := by
+  dsimp only [toRat]
+  have h : (0 : ℚ) < (m : ℚ) * (2 : ℚ) ^ e :=
+    mul_pos (Nat.cast_pos.mpr hm) (zpow_pos (by norm_num) e)
+  linarith
+
+private theorem canonical_pos_lt_of_exp_lt {spec : Format} {m₁ m₂ : Nat} {e₁ e₂ : Int}
+    {hm₁ : 0 < m₁} {hm₂ : 0 < m₂}
+    (hc₁ : IsCanonical spec (.finite .positive m₁ e₁ hm₁))
+    (hc₂ : IsCanonical spec (.finite .positive m₂ e₂ hm₂))
+    (hlt : e₁ < e₂) :
+    (m₁ : ℚ) * (2 : ℚ) ^ e₁ < (m₂ : ℚ) * (2 : ℚ) ^ e₂ := by
+  have hm1_lt : m₁ < 2 ^ spec.mantissaBits := by
+    rcases hc₁ with ⟨_, h⟩ | ⟨_, _, h⟩
+    · exact Nat.lt_trans h (Nat.pow_lt_pow_right (by omega) (by dsimp [Format.mantissaBits]; omega))
+    · exact h
+  have he1_ge : spec.minExponent ≤ e₁ := by
+    rcases hc₁ with ⟨h, _⟩ | ⟨h, _, _⟩ <;> omega
+  have hm2_ge : 2 ^ spec.mantissaBitsWithoutImplicit ≤ m₂ := by
+    rcases hc₂ with ⟨h, _⟩ | ⟨_, h, _⟩
+    · omega
+    · exact h
+  have h1_nat : m₁ < 2 * 2 ^ spec.mantissaBitsWithoutImplicit := by
+    dsimp [Format.mantissaBits] at hm1_lt
+    rw [Nat.add_comm, Nat.pow_succ, Nat.mul_two] at hm1_lt
+    omega
+  have h1_q : (m₁ : ℚ) < 2 * (2 : ℚ) ^ spec.mantissaBitsWithoutImplicit := by
+    have hlt' : (m₁ : ℚ) < ((2 * 2 ^ spec.mantissaBitsWithoutImplicit : Nat) : ℚ) :=
+      Nat.cast_lt.mpr h1_nat
+    simpa [Nat.cast_mul, Nat.cast_pow] using hlt'
+  have h2_q : (2 : ℚ) ^ spec.mantissaBitsWithoutImplicit ≤ (m₂ : ℚ) := by
+    have hle' : ((2 ^ spec.mantissaBitsWithoutImplicit : Nat) : ℚ) ≤ (m₂ : ℚ) :=
+      Nat.cast_le.mpr hm2_ge
+    simpa [Nat.cast_pow] using hle'
+  have h2e1_pos : (0 : ℚ) < (2 : ℚ) ^ e₁ := zpow_pos (by norm_num) e₁
+  have hm2_nonneg : (0 : ℚ) ≤ (m₂ : ℚ) := Nat.cast_nonneg m₂
+  have hz_pos : (0 : ℚ) ≤ (2 : ℚ) ^ (e₁ + 1) := le_of_lt (zpow_pos (by norm_num) (e₁ + 1))
+  have hz : (2 : ℚ) ^ (e₁ + 1) ≤ (2 : ℚ) ^ e₂ :=
+    zpow_le_zpow_right₀ (by norm_num) (by omega)
+  have hzadd : (2 : ℚ) ^ (e₁ + 1) = (2 : ℚ) ^ e₁ * 2 := by
+    rw [zpow_add₀ (by norm_num), zpow_one]
+  calc
+    (m₁ : ℚ) * (2 : ℚ) ^ e₁ < (2 * (2 : ℚ) ^ spec.mantissaBitsWithoutImplicit) * (2 : ℚ) ^ e₁ :=
+      mul_lt_mul_of_pos_right h1_q h2e1_pos
+    _ = (2 : ℚ) ^ spec.mantissaBitsWithoutImplicit * ((2 : ℚ) ^ e₁ * 2) := by
+      rw [mul_comm 2 _, mul_assoc, mul_comm 2 ((2 : ℚ) ^ e₁)]
+    _ = (2 : ℚ) ^ spec.mantissaBitsWithoutImplicit * (2 : ℚ) ^ (e₁ + 1) := by
+      rw [← hzadd]
+    _ ≤ (m₂ : ℚ) * (2 : ℚ) ^ e₂ :=
+      mul_le_mul h2_q hz hz_pos hm2_nonneg
+
+private theorem le_iff_toRat_le {spec : Format} {a b : UnpackedFloat}
+    (ha : IsCanonical spec a) (hb : IsCanonical spec b)
+    (hfa : a.isFinite = true) (hfb : b.isFinite = true) :
+    a.le b = true ↔ toRat a ≤ toRat b := by
+  cases a with
+  | notANumber | infinity _ => simp [UnpackedFloat.isFinite] at hfa
+  | zero sa =>
+    cases b with
+    | notANumber | infinity _ => simp [UnpackedFloat.isFinite] at hfb
+    | zero sb => simp [UnpackedFloat.le, UnpackedFloat.compare, toRat]
+    | finite sb mb eb hmb =>
+      cases sb
+      · have hneg := toRat_neg_of_finite_neg (m := mb) (e := eb) (hm := hmb)
+        simp only [UnpackedFloat.le, UnpackedFloat.compare, Option.any_some, Ordering.isLE,
+          Bool.false_eq_true, false_iff, toRat] at hneg ⊢
+        linarith
+      · have hpos := toRat_pos_of_finite_pos (m := mb) (e := eb) (hm := hmb)
+        simp only [UnpackedFloat.le, UnpackedFloat.compare, Option.any_some, Ordering.isLE,
+          true_iff, toRat] at hpos ⊢
+        linarith
+  | finite sa ma ea hma =>
+    cases b with
+    | notANumber | infinity _ => simp [UnpackedFloat.isFinite] at hfb
+    | zero sb =>
+      cases sa
+      · have hneg := toRat_neg_of_finite_neg (m := ma) (e := ea) (hm := hma)
+        simp only [UnpackedFloat.le, UnpackedFloat.compare, Option.any_some, Ordering.isLE,
+          true_iff, toRat] at hneg ⊢
+        linarith
+      · have hpos := toRat_pos_of_finite_pos (m := ma) (e := ea) (hm := hma)
+        simp only [UnpackedFloat.le, UnpackedFloat.compare, Option.any_some, Ordering.isLE,
+          Bool.false_eq_true, false_iff, toRat] at hpos ⊢
+        linarith
+    | finite sb mb eb hmb =>
+      cases sa <;> cases sb
+      · simp only [UnpackedFloat.le, UnpackedFloat.compare, Option.any_some, isLE_lex_swap_iff,
+          toRat, neg_le_neg_iff]
+        rcases lt_trichotomy eb ea with hlt | heq | hgt
+        · constructor
+          · intro _
+            have ha' : IsCanonical spec (.finite .positive ma ea hma) := ha
+            have hb' : IsCanonical spec (.finite .positive mb eb hmb) := hb
+            exact le_of_lt (canonical_pos_lt_of_exp_lt hb' ha' hlt)
+          · intro _
+            exact Or.inl hlt
+        · rw [heq]
+          have hpow : (0 : ℚ) < (2 : ℚ) ^ ea := zpow_pos (by norm_num) ea
+          rw [mul_le_mul_iff_left₀ hpow]
+          norm_cast
+          omega
+        · constructor
+          · intro h
+            omega
+          · intro h
+            have ha' : IsCanonical spec (.finite .positive ma ea hma) := ha
+            have hb' : IsCanonical spec (.finite .positive mb eb hmb) := hb
+            exact absurd h (not_le_of_gt (canonical_pos_lt_of_exp_lt ha' hb' hgt))
+      · have hneg := toRat_neg_of_finite_neg (m := ma) (e := ea) (hm := hma)
+        have hpos := toRat_pos_of_finite_pos (m := mb) (e := eb) (hm := hmb)
+        simp only [UnpackedFloat.le, UnpackedFloat.compare, Option.any_some, Ordering.isLE,
+          true_iff, toRat] at hneg hpos ⊢
+        linarith
+      · have hpos := toRat_pos_of_finite_pos (m := ma) (e := ea) (hm := hma)
+        have hneg := toRat_neg_of_finite_neg (m := mb) (e := eb) (hm := hmb)
+        simp only [UnpackedFloat.le, UnpackedFloat.compare, Option.any_some, Ordering.isLE,
+          Bool.false_eq_true, false_iff, toRat] at hpos hneg ⊢
+        linarith
+      · simp only [UnpackedFloat.le, UnpackedFloat.compare, Option.any_some, isLE_lex_iff, toRat]
+        rcases lt_trichotomy ea eb with hlt | heq | hgt
+        · constructor
+          · intro _
+            exact le_of_lt (canonical_pos_lt_of_exp_lt ha hb hlt)
+          · intro _
+            exact Or.inl hlt
+        · rw [heq]
+          have hpow : (0 : ℚ) < (2 : ℚ) ^ eb := zpow_pos (by norm_num) eb
+          rw [mul_le_mul_iff_left₀ hpow]
+          norm_cast
+          omega
+        · constructor
+          · intro h
+            omega
+          · intro h
+            exact absurd h (not_le_of_gt (canonical_pos_lt_of_exp_lt hb ha hgt))
+
+private theorem neg_inf_le {b : UnpackedFloat} (hb : b.isNaN = false) :
+    (UnpackedFloat.infinity .negative).le b = true := by
+  cases b with
+  | notANumber => contradiction
+  | infinity sb => cases sb <;> rfl
+  | zero _ | finite _ _ _ _ => rfl
+
+private theorem le_pos_inf {a : UnpackedFloat} (ha : a.isNaN = false) :
+    a.le (UnpackedFloat.infinity .positive) = true := by
+  cases a with
+  | notANumber => contradiction
+  | infinity sa => cases sa <;> rfl
+  | zero _ | finite _ _ _ _ => rfl
+
+private theorem eq_pos_inf_of_pos_inf_le {b : UnpackedFloat}
+    (h : (UnpackedFloat.infinity .positive).le b = true) :
+    b = .infinity .positive := by
+  cases b with
+  | notANumber | zero _ | finite _ _ _ _ =>
+    simp [UnpackedFloat.le, UnpackedFloat.compare] at h
+  | infinity sb =>
+    cases sb
+    · simp [UnpackedFloat.le, UnpackedFloat.compare, compare, Ordering.isLE] at h
+    · rfl
+
+private theorem eq_neg_inf_of_le_neg_inf {a : UnpackedFloat}
+    (h : a.le (UnpackedFloat.infinity .negative) = true) :
+    a = .infinity .negative := by
+  cases a with
+  | notANumber | zero _ | finite _ _ _ _ =>
+    simp [UnpackedFloat.le, UnpackedFloat.compare] at h
+  | infinity sa =>
+    cases sa
+    · rfl
+    · simp [UnpackedFloat.le, UnpackedFloat.compare, compare, Ordering.isLE] at h
 
 end Rel.FloatMono
