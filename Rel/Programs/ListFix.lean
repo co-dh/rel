@@ -6,7 +6,6 @@ import Rel.Programs.Aop.A5_2
 import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA10_3_Tardy
 import Rel.Lang.Laws.EstPoly
-import Rel.Lang.ConvSpec
 
 /-! # The list as `fix(1 + E×X)`: law rows and the naturality calcs (`doc/list-as-fix.zh.typ` §3, §4)
 

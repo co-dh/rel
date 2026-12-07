@@ -728,33 +728,4 @@ theorem alBridge_den {A : Obj} (ρ : Val) :
   · simp [flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.rpair, alphaNonEmptyEl, eq_comm]
 
-/-- `toNonEmpty α° Y` split by the two cases of `α`: the singleton `τ°`, or `cons°` with the tail non-empty. -/
-theorem alSplit_den {A B : Obj} {Y : Tm (.sum A (.prod A (.nonEmpty A))) B} (ρ : Val) :
-    (Tm.comp (Tm.comp (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A))
-      (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))) Y).den ρ =
-    (Tm.join (Tm.comp (.conv (.comp .id (Tm.prim (rowOf "τ") : Tm A (.arr A)))) (.comp .inl Y))
-      (Tm.comp (.prim (rowOf "uncons") : Tm (.arr A) (.prod A (.arr A)))
-        (.comp (Tm.pair (.comp .outl .id) (.comp .outr (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A))))
-          (.comp .inr Y)))).den ρ := by
-  simp only [Tm.den, Prim.den_toNonEmptyRow, Prim.den_alphaNonEmptyConv, Prim.den_tau, Prim.den_uncons]
-  funext xs b
-  apply propext
-  simp only [flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
-    Core.Rel.rpair]
-  constructor
-  · rintro ⟨x, ⟨y, hxs, hy⟩, hY⟩
-    subst hy; subst hxs
-    rcases x with a | ⟨a, t⟩
-    · exact Or.inl ⟨a, ⟨a, rfl, rfl⟩, _, rfl, hY⟩
-    · exact Or.inr ⟨(a, t.val), rfl, (a, t), ⟨⟨a, rfl, rfl⟩, ⟨t.val, rfl, rfl⟩⟩, _, rfl, hY⟩
-  · rintro (⟨a1, ⟨a, h1, hxs⟩, x, hx, hY⟩ | ⟨⟨p1, p2⟩, hxs, ⟨q1, q2⟩, ⟨⟨c, h1, h2⟩, ⟨d, h3, h4⟩⟩, x, hx, hY⟩)
-    · subst hx; subst h1
-      refine ⟨_, ⟨_, ?_, rfl⟩, hY⟩
-      exact hxs
-    · subst hx
-      refine ⟨_, ⟨_, ?_, rfl⟩, hY⟩
-      have e1 : p1 = q1 := h1.symm.trans h2
-      have e2 : p2 = q2.val := h3.symm.trans h4
-      subst e1; rw [hxs, e2]; rfl
-
 end Rel.Lang

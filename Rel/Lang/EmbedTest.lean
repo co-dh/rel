@@ -1,5 +1,5 @@
 import Rel.Run.Lang.Embed
-import Rel.Programs.JobShop import Rel.Lang.ConvSpec
+import Rel.Programs.JobShop
 /-! The Rel language written inside Lean (`Embed`): the grammar's closedness, a Lean term in a body is an
     error (a keyword in it is a Rel name). The programs written with it are `Rel.Programs`, run by the
     `Test*` modules. -/
