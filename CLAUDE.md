@@ -80,9 +80,9 @@ holds the design history.
   `/home/dh/.local/bin/lean-refactor index` (the installed master build; `--version` names its sha), query with
   `/home/dh/.local/bin/idx-sql "<sql>"` (`decl_info`, `decl_range`, `internal = 0`; users: `select use_module, string_agg(l1+1, ',') from use_site
   where name='<FULL>' group by 1`), because text search misses notation and instances. The DuckDB index is owned by a
-  Quack server on localhost that the Bash sandbox cannot reach, so call both alone, by that full path, with no `cd`,
-  `;`, `&&`, pipe or redirect (only that form matches `sandbox.excludedCommands`; the tool reports the exit code), and
-  never open `refactor-index.duckdb` with `duckdb` directly.
+  Quack server on the host; a sandboxed call reaches it through a socat relay over the sandbox proxy (`localhost` in
+  `sandbox.network.allowedDomains`), so both run inside the sandbox. Never open `refactor-index.duckdb` with `duckdb`
+  directly.
 - **Rename and move with `lean-refactor`: preview, `--apply`, re-`index`, then query for a doubled namespace**
   (`Rel.Rel.` beyond the structure, `Rel.LeetQ.`, `Rel.QLean.`) — because the query reads the index,
   stale until rebuilt.
