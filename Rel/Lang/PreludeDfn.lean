@@ -95,7 +95,7 @@ theorem Tm.flatDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {t' : 
   rw [← Tm.flatDef_row ρ (.var 3) x hx w]
   show Tm.den ρ (.comp (.comp (.comp _ (Tm.dom _)) .outl) .outr) x w ↔ Tm.den ρ (.comp _ (.comp (Tm.dom _) (.comp .outl .outr))) x w
   generalize Tm.dom _ = D
-  simp only [Tm.den, Core.Rel.comp_assoc]
+  simp only [Tm.den, Relation.comp_assoc]
   exact Iff.rfl
 
 theorem Tm.foldIDef_row (ρ : Val) {I E V : Obj} (e : Tm I (.prod V V)) (S : Tm (.prod (.prod I V) E) (.prod I V))
@@ -134,7 +134,7 @@ theorem Tm.foldIDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   have key : ∀ {E V : Obj} (Te Te' : _root_.Rel V.El V.El) (TS : _root_.Rel (Obj.prod V E).El V.El),
       (∀ v, (∃ a, Te a v) ↔ ∃ a, Te' a v) → foldDen Te TS = foldDen Te' TS := fun Te Te' TS h => by
     funext xs w; apply propext; rw [foldDen_start, foldDen_start]; simp only [h]
-  simp only [Tm.foldIDef, Tm.den, Tm.argDen, hran, hRU, cast_eq, Core.Rel.comp_id, Core.Rel.id_comp, Core.Rel.comp_assoc]
+  simp only [Tm.foldIDef, Tm.den, Tm.argDen, hran, hRU, cast_eq, Core.Rel.comp_id, Core.Rel.id_comp, Relation.comp_assoc]
   rw [key (E := Obj.inst ph σ (Obj.atom .u8)) (V := Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))) _ (Tm.den ρ (Tm.ran (Tm.pair Tm.id (Tm.comp (Tm.var 3 : Tm (Obj.inst ph σ (Obj.atom .general)) (.prod (Obj.inst ph σ (Obj.atom .u1)) (Obj.inst ph σ (Obj.atom .u1)))) Tm.outr) : Tm (Obj.inst ph σ (Obj.atom .general)) (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1)))) : Tm (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))) (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))))) _ ?hseed]
   · exact Iff.rfl
   case hseed =>

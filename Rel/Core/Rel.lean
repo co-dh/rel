@@ -78,9 +78,6 @@ theorem graph_recip_graph (f : α → γ) (g : β → γ) (a : α) (b : β) : (g
 
 /-! ### Laws -/
 
-theorem comp_assoc (R : Rel α β) (S : Rel β γ) (T : Rel γ δ) : (R ∘r S) ∘r T = R ∘r (S ∘r T) :=
-  ext fun _ _ => ⟨fun ⟨b, ⟨c, hR, hS⟩, hT⟩ => ⟨c, hR, b, hS, hT⟩, fun ⟨c, hR, b, hS, hT⟩ => ⟨b, ⟨c, hR, hS⟩, hT⟩⟩
-
 theorem id_comp (R : Rel α β) : 𝟙 α ∘r R = R := ext fun _ _ => ⟨fun ⟨_, h, hR⟩ => h ▸ hR, fun hR => ⟨_, rfl, hR⟩⟩
 
 theorem comp_id (R : Rel α β) : R ∘r 𝟙 β = R := ext fun _ _ => ⟨fun ⟨_, hR, h⟩ => h ▸ hR, fun hR => ⟨_, hR, rfl⟩⟩

@@ -579,7 +579,7 @@ theorem Tm.consNonEmpty_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ :
     simpa [alTm, Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph] using this
   rw [Tm.den_comp_eq ρ (Tm.comp _ _) (Tm.prim (rowOf "cons")), Tm.den_comp_eq ρ _ ((Tm.outl.comp Tm.id).pair _),
-    Core.Rel.comp_assoc, ← Tm.den_comp_eq ρ ((Tm.outl.comp Tm.id).pair _) (Tm.prim (rowOf "cons"))]
+    Relation.comp_assoc, ← Tm.den_comp_eq ρ ((Tm.outl.comp Tm.id).pair _) (Tm.prim (rowOf "cons"))]
   funext p z
   apply propext
   rw [Tm.den_comp_eq ρ _ ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)]
@@ -635,7 +635,7 @@ theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean
     intro x ys zs w hys hyz hzy hw hmin
     obtain ⟨u, hu⟩ := set_of_list (B := .sum A (.prod A (.arr A))) ys
     obtain ⟨t, ht⟩ := set_of_list (B := .arr A) zs
-    rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCall_den, Core.Rel.comp_assoc]
+    rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCall_den, Relation.comp_assoc]
     refine ⟨t, ⟨u, (Tm.toSet_iff ρ _ _ _).2 ((lamDen_iff _ _ _).2 ⟨Obj.set_sorted u, fun y => (hu y).trans (hys y)⟩),
       (pDen_iff _ _ _).2 ⟨fun z hz => ?_, fun y hy => ?_⟩⟩,
       (hest t w).2 ⟨(ht w).2 hw, fun d hd hne => hmin d ((ht d).1 hd) hne⟩⟩
@@ -731,7 +731,7 @@ theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option
     intro x ys w hys hw hmin
     obtain ⟨u, hu⟩ := set_of_list (B := .sum A (.prod A (.nonEmpty A))) ys
     obtain ⟨t, ht⟩ := set_of_list (B := .nonEmpty A) (ys.map alphaNonEmptyEl)
-    rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCall_den, Core.Rel.comp_assoc]
+    rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCall_den, Relation.comp_assoc]
     refine ⟨t, ⟨u, (Tm.toSet_iff ρ _ _ _).2 ((lamDen_iff _ _ _).2 ⟨Obj.set_sorted u, fun y => (hu y).trans (hys y)⟩),
       (pDen_iff _ _ _).2 ⟨fun z hz => ?_, fun y hy => ?_⟩⟩,
       (hest t w).2 ⟨(ht w).2 hw, fun d hd hne => hmin d ((ht d).1 hd) hne⟩⟩

@@ -89,7 +89,7 @@ theorem Tm.sumMapJunc_den {A A' B B' C : Obj} {R : Tm A B} {S : Tm A' B'} {P : T
   rw [Tm.junc_comp_den]
   have h1 := Tm.u1_junc_den (R := P) (S := Q) ρ
   have h2 := Tm.u2_junc_den (R := P) (S := Q) ρ
-  simp only [Tm.den, Core.Rel.comp_assoc] at h1 h2 ⊢
+  simp only [Tm.den, Relation.comp_assoc] at h1 h2 ⊢
   rw [h1, h2]
 
 /-- `Λ([𝟙 inl, X inr] [nil, S]) = [nil Λ(𝟙), Λ(X S)]`: `sumMapJunc`, `Λ` of a junction (`Tm.Λ_junc_den`) and
@@ -519,8 +519,8 @@ theorem Tm.setLam_transfer {X Y Y' C : Obj} {K : Tm X (.arr C)} {P : Tm X Y} {G 
     (hP : P'.den ρ ∘r Core.Rel.graph f = P.den ρ) (hG : G'.den ρ = Core.Rel.graph f ∘r G.den ρ) :
     (Tm.comp K (Tm.mem (B := C)).setLam).den ρ = (Tm.comp P' G'.setLam).den ρ := by
   simp only [Tm.setLam, Tm.toSet, Tm.den] at h ⊢
-  rw [← Core.Rel.comp_assoc, h, hG, lamDen_graph_comp, ← hP]
-  simp only [Core.Rel.comp_assoc]
+  rw [← Relation.comp_assoc, h, hG, lamDen_graph_comp, ← hP]
+  simp only [Relation.comp_assoc]
 
 /-- **`cpr setify = (𝟙×setify) Λ(𝟙×∋)`** on `P(B)`: `Tm.setifyCprList_den`, read through `elems`. -/
 theorem Tm.setifyCpr_den {A B : Obj} (ρ : Val) :

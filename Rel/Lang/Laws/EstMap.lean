@@ -40,7 +40,7 @@ theorem estMap_den {A B : Obj} (f : _root_.Rel (Obj.El A) (Obj.El B))
 theorem Tm.estMap_den {A B : Obj} {f : Tm A B} {R : Tm B B} (ρ : Val)
     (hsimple : (Tm.comp f.conv f).den ρ ≤ (Tm.id (A := B)).den ρ) :
     (Tm.comp (.lam f) (.est (.dom (.meet .outr (.comp .outl R))))).den ρ = f.den ρ := by
-  rw [Tm.den, Tm.est_den, Tm.den, ← lamDen_id_EDen, Core.Rel.comp_assoc]
+  rw [Tm.den, Tm.est_den, Tm.den, ← lamDen_id_EDen, Relation.comp_assoc]
   exact Rel.Lang.estMap_den (f.den ρ) _ hsimple
 
 end Rel.Lang

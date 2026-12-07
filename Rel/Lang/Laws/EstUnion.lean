@@ -110,7 +110,7 @@ theorem Tm.estUnionAt_den {Q : Tm A (.arr (.arr B))} {W : Tm (.prod B B) (.prod 
     (hex : ∀ a xss, Q.den ρ a xss → ∃ ys, EDen memDen xss ys) :
     (Tm.comp (Tm.comp Q (.lam (.comp .mem .mem))) (((Tm.prim estRow).arg W : Tm (.arr B) B))).den ρ =
       (Tm.comp (Tm.comp Q (.lam (.comp .mem (((Tm.prim estRow).arg W : Tm (.arr B) B))))) (((Tm.prim estRow).arg W : Tm (.arr B) B))).den ρ := by
-  simp only [Tm.den, Tm.argDen, Prim.den_estRow, Core.Rel.comp_assoc]
+  simp only [Tm.den, Tm.argDen, Prim.den_estRow, Relation.comp_assoc]
   exact Rel.Lang.estUnion_den (Q.den ρ) (W.den ρ) hne hr ht htr hex
 
 end Rel.Lang

@@ -49,6 +49,6 @@ theorem Tm.lam_of_map_den {A B : Obj} {f : Tm A B} (ρ : Val)
     obtain rfl := one b' hb'
     exact (lamDen_iff _ _ _).2 ⟨hp, fun c => (h c).trans ⟨fun e => e ▸ hb', fun hc => (one c hc).symm⟩⟩
   simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢
-  rw [e, Core.Rel.comp_assoc]
+  rw [e, Relation.comp_assoc]
 
 end Rel.Lang

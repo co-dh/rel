@@ -15,7 +15,7 @@ theorem Tm.lam_fusion_den {A B D : Obj} {f : Tm D A} {R : Tm A B} (ρ : Val)
     (Tm.comp f R).setLam.den ρ = (Tm.comp f R.setLam).den ρ := by
   suffices e : (Tm.lam (Tm.comp f R)).den ρ = (Tm.comp f (Tm.lam R)).den ρ by
     simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢
-    rw [e, Core.Rel.comp_assoc]
+    rw [e, Relation.comp_assoc]
   have ef := Tm.entire_of_dom hf
   have sf := fun_of_simple hs
   simp only [Tm.den]

@@ -24,12 +24,12 @@ theorem toShape_rel {X Y B : Obj} (S : _root_.Rel (Obj.El X) (Obj.El (.arr Y))) 
     lamDen (S ∘r P) ∘r E = lamDen S ∘r lamDen (memDen ∘r (lamDen P ∘r E)) ∘r E := by
   have e1 := lamDen_comp_lam_mem S (lamDen P) hS
   have e2 : lamDen (S ∘r P) = (lamDen S ∘r lamDen (memDen ∘r lamDen P)) ∘r lamDen (memDen ∘r memDen) := by
-    rw [← lamDen_comp_lam_mem S P hS, Core.Rel.comp_assoc]
+    rw [← lamDen_comp_lam_mem S P hS, Relation.comp_assoc]
     exact congrArg (lamDen S ∘r ·) (EDen_union P hP)
   have e3 := lamDen_comp_lam_mem (S ∘r lamDen P) E hT
   have e4 := lamDen_comp_lam_mem S (lamDen P ∘r E) hS
-  rw [e2, hE, e1, e3, ← Core.Rel.comp_assoc, e4]
-  simp only [Core.Rel.comp_assoc]
+  rw [e2, hE, e1, e3, ← Relation.comp_assoc, e4]
+  simp only [Relation.comp_assoc]
 
 /-- `Λ(suffix Λ(P))` has an array at every list of a flat object `B`, `P` having a value array at every list. -/
 theorem lamSuffixLam_total {B C : Obj} (hC : C.flat = true)
@@ -77,7 +77,7 @@ theorem Tm.toShape_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wid
   have key := toShape_rel Sf (Sp ∘r Tm.den ρ (Tm.sumTm T (Tm.uni U))) (Tm.den ρ EST)
     (lamSuffix_total (B := .atom .i64) rfl) hP
     (lamSuffixLam_total (B := .atom .i64) (C := .atom .i64) rfl _ hP) hE
-  simp only [Core.Rel.comp_assoc] at key ⊢
+  simp only [Relation.comp_assoc] at key ⊢
   exact key
 
 /-- **`toShape` under `safe`**: `safe mss = safe shape`, `Tm.toShape_den` composed after `safe` (a `calc` step has no

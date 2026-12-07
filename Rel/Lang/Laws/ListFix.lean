@@ -215,7 +215,7 @@ def Tm.fold1Call {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os : List 
 theorem Tm.fold1Call_den {A B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) (w : Tm A B)
     (S : Tm (.prod A B) B) : (Tm.fold1Call c cv os w S).den ρ = (Tm.fold1Of w S).den ρ := by
   simp only [Tm.fold1Call, Tm.fold1Of, Tm.fold1Step, Tm.ran, Tm.den, Tm.argDen, Val.args, ↓Tm.uni_one_comp,
-    Core.Rel.comp_assoc]
+    Relation.comp_assoc]
   simp [Val.bind_apply, Val.bind_ne]
 
 /-- `(f×𝟙)` commutes into the step: `(f×𝟙) step(w,S) = step(f w, (f×𝟙) S)`. -/
@@ -252,16 +252,16 @@ theorem Tm.fold1Fmap_den {C A B : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
     have hc := Tm.foldrCons_den (E := A) (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ
     have hm := Tm.fold1Step_map ρ f w S
     change (Tm.den ρ _ ∘r Tm.den ρ _) ∘r Tm.den ρ _ = Tm.den ρ _ ∘r Tm.den ρ _
-    rw [Core.Rel.comp_assoc]
+    rw [Relation.comp_assoc]
     change _ ∘r Tm.den ρ _ = _ at hc
     rw [hc, ← hm]
     show Tm.den ρ _ ∘r (Tm.den ρ _ ∘r Tm.den ρ _) = Tm.den ρ _ ∘r (Tm.den ρ _ ∘r Tm.den ρ _)
-    rw [pairComp_den, pairComp_den, pairComp_den, pairComp_den, ← Core.Rel.comp_assoc, ← Core.Rel.comp_assoc]
+    rw [pairComp_den, pairComp_den, pairComp_den, pairComp_den, ← Relation.comp_assoc, ← Relation.comp_assoc]
     congr 1
     rw [Core.Rel.rprodMap_comp, Core.Rel.rprodMap_comp]
     simp only [Tm.den, Core.Rel.id_comp, Core.Rel.comp_id]
   change Tm.den ρ _ ∘r (Tm.den ρ _ ∘r Tm.den ρ _) = Tm.den ρ _ ∘r Tm.den ρ _
-  rw [← Core.Rel.comp_assoc]
+  rw [← Relation.comp_assoc]
   exact congrArg (· ∘r _) key
 
 /-- `fold1(w, S) ≤ fold1(w', S') T` when `w ≤ w' T` and `(𝟙×T) S ≤ S' T`: `tex_fusion` along `inl° inl ∪ inr° T inr`,
@@ -718,7 +718,7 @@ theorem alBridge_den {A : Obj} (ρ : Val) :
 theorem alSolve_den {A B : Obj} {X : Tm (.nonEmpty A) B} {Y : Tm (.sum A (.prod A (.nonEmpty A))) B} (ρ : Val)
     (h : (Tm.comp (.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)) X).den ρ = Y.den ρ) :
     X.den ρ = (Tm.comp (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A)))) Y).den ρ := by
-  rw [Tm.den_comp_eq, ← h, Tm.den_comp_eq, ← Core.Rel.comp_assoc, ← Tm.den_comp_eq, alConvAl_den]
+  rw [Tm.den_comp_eq, ← h, Tm.den_comp_eq, ← Relation.comp_assoc, ← Tm.den_comp_eq, alConvAl_den]
   simp only [Tm.den, Core.Rel.id_comp]
 
 /-- `toNonEmpty α° Y` split by the two cases of `α`: the singleton `τ°`, or `cons°` with the tail non-empty. -/

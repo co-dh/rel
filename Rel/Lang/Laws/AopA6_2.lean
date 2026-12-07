@@ -101,7 +101,7 @@ abbrev Tm.foldBody {E V : Obj} (e : Tm .one V) (S : Tm (.prod V E) V) (X : Tm (.
 
 theorem Tm.foldBody_den {E V : Obj} (ρ : Val) (e : Tm .one V) (S : Tm (.prod V E) V) (X : Tm (.arr E) V) :
     (Tm.foldBody e S X).den ρ = foldStep ((Tm.ran e).den ρ) (S.den ρ) (X.den ρ) := by
-  simp only [foldStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_unsnoc, Core.Rel.comp_assoc]
+  simp only [foldStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_unsnoc, Relation.comp_assoc]
 
 /-- A seed `ran e`: some `a` reaches `w` iff `w` is an image of `e`. -/
 theorem ranSeed_iff {A B : Obj} (ρ : Val) (e : Tm A B) (w : Obj.El B) :

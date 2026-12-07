@@ -44,7 +44,7 @@ end core
 
 theorem Tm.junc_comp_den {A B C D : Obj} {R : Tm A C} {S : Tm B C} {Z : Tm C D} (ρ : Val) :
     (Tm.comp (Tm.junc R S) Z).den ρ = (Tm.junc (Tm.comp R Z) (Tm.comp S Z)).den ρ := by
-  simp only [Tm.den, Core.Rel.union_comp, Core.Rel.comp_assoc]
+  simp only [Tm.den, Core.Rel.union_comp, Relation.comp_assoc]
 
 theorem Tm.u1_junc_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
     (Tm.comp (Tm.inl (A := A) (B := B)) (Tm.junc R S)).den ρ = R.den ρ := inl_junc
@@ -94,7 +94,7 @@ theorem Tm.Λ_junc_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
     | inl a => rw [junc_inl, lamDen_iff, lamDen_iff]; simp [junc_inl]
     | inr b => rw [junc_inr, lamDen_iff, lamDen_iff]; simp [junc_inr]
   simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢
-  rw [e, Core.Rel.union_comp, Core.Rel.comp_assoc, Core.Rel.comp_assoc]
+  rw [e, Core.Rel.union_comp, Relation.comp_assoc, Relation.comp_assoc]
 
 theorem Tm.junc_eq_Λ_junc_eps_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val)
     (hR : (Tm.dom R.setLam).den ρ = (Tm.id (A := A)).den ρ) (hS : (Tm.dom S.setLam).den ρ = (Tm.id (A := B)).den ρ) :

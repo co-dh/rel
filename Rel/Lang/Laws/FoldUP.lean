@@ -184,7 +184,7 @@ theorem Tm.foldUP_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod V E) V} {X : Tm
       (.comp (.comp (.prim (rowOf "unsnoc")) (.pair (.comp .outl X) (.comp .outr .id))) S)).den ρ) :
     X.den ρ = (Tm.fold (Tm.ran e) S).den ρ := by
   refine (foldUP (E := E) (V := V) ((Tm.ran e).den ρ) (S.den ρ) (X.den ρ)).1 ?_
-  simpa only [foldStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_unsnoc, Core.Rel.comp_assoc] using h
+  simpa only [foldStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_unsnoc, Relation.comp_assoc] using h
 
 /-- The denotation of the prelude's right fold equation is the fixed-point premise of `foldrUP`. -/
 theorem Tm.foldrUP_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} {X : Tm (.arr E) V}
@@ -193,6 +193,6 @@ theorem Tm.foldrUP_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} {X : T
       (.comp (.comp (.prim (rowOf "uncons")) (.pair (.comp .outl .id) (.comp .outr X))) S)).den ρ) :
     X.den ρ = (Tm.foldr (Tm.ran e) S).den ρ := by
   refine (foldrUP (E := E) (V := V) ((Tm.ran e).den ρ) (S.den ρ) (X.den ρ)).1 ?_
-  simpa only [foldrStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_uncons, Core.Rel.comp_assoc] using h
+  simpa only [foldrStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_uncons, Relation.comp_assoc] using h
 
 end Rel.Lang

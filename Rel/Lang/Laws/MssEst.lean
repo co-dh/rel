@@ -183,7 +183,7 @@ theorem Tm.estUnionList_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i6
     fun a xss h xs hx => let ⟨s, _, hs⟩ := Tm.sets_den ρ _ a xss h xs hx; ⟨s, hs⟩
   generalize Tm.setsTm T U = S at h ⊢
   simp only [Tm.den, Tm.argDen, Tm.est, Prim.den_estRow, EDen] at h ⊢
-  simpa only [Core.Rel.comp_assoc] using h
+  simpa only [Relation.comp_assoc] using h
 
 /-- **`estUnion` on the program `mss`**, `sets : [N] ⟶ P(P(N))`: `sets E(∋) elems est(≥) = sets E(elems est(≥)) elems
     est(≥)`; read through the members' lists (`lamDen_elems_mem`) it is `estUnionSum_den`. Literals as in
@@ -224,6 +224,6 @@ theorem Tm.estUnion_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wi
   generalize Tm.setsSetTm T U = S at h ⊢
   simp only [Tm.den, Tm.argDen, Tm.est, Prim.den_estRow, Prim.den_elemsRow] at h ⊢
   rw [lamDen_elems_mem, lamDen_elems_mem]
-  simpa only [Core.Rel.comp_assoc] using h
+  simpa only [Relation.comp_assoc] using h
 
 end Rel.Lang

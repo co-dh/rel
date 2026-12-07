@@ -16,7 +16,7 @@ theorem Tm.fold_cancel_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod V E) V} (�
     (Tm.fold (Tm.ran e) S).den ρ = (Tm.join (.comp (Tm.closedNil E).conv e)
       (.comp (.comp (.prim (rowOf "unsnoc")) (.pair (.comp .outl (Tm.fold (Tm.ran e) S)) (.comp .outr .id))) S)).den ρ := by
   have h := ((foldUP (E := E) (V := V) ((Tm.ran e).den ρ) (S.den ρ) _).2 rfl)
-  simpa only [foldStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_unsnoc, Core.Rel.comp_assoc] using h
+  simpa only [foldStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_unsnoc, Relation.comp_assoc] using h
 
 /-- Fusion (B&dM 2.x, (5.14) at lists): `⦇[e,f]⦈ T = ⦇[e',g]⦈` when `[e,f] T = (𝟙+T×𝟙) [e',g]`. -/
 theorem Tm.fold_fusion_den {E V W : Obj} {e : Tm .one V} {f : Tm (.prod V E) V} {e' : Tm .one W}

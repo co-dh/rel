@@ -44,9 +44,9 @@ theorem Tm.outerSetJ_den (ρ : Val) {B : Obj} (J EST : Tm B.arr B) :
     (Tm.outerSetJ J EST).den ρ = (Tm.outerListJ J EST).den ρ := by
   have h : ∀ {A C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El C)), (lamDen T ∘r elemsDen°) ∘r elemsDen = lamDen T :=
     fun T => Relation.comp_assoc.trans (lamDen_elems T)
-  simp only [Tm.den, Prim.den_elemsRow, Prim.den_unelemsRow, Core.Rel.comp_assoc]
+  simp only [Tm.den, Prim.den_elemsRow, Prim.den_unelemsRow, Relation.comp_assoc]
   rw [← elemsDen_lamDen]
-  simp only [← Core.Rel.comp_assoc, h]
+  simp only [← Relation.comp_assoc, h]
 
 theorem Tm.safeComp_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (O : Tm B.arr B) (xs : B.arr.El) (w : B.El) :
     (Tm.comp (Tm.safeTm Sum) O).den ρ xs w ↔ SumGood (Sum.den ρ) xs ∧ O.den ρ xs w := by

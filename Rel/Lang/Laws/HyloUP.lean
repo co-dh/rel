@@ -82,7 +82,7 @@ theorem hyloFusion (h : _root_.Rel (M.F B) B) (h' : _root_.Rel (M.F B') B') (T :
     calc hyloStep M.toMonoRelator c h' (mu (hyloStep M.toMonoRelator c h) ∘r T)
         = c ∘r (M.map (mu (hyloStep M.toMonoRelator c h)) ∘r M.map T) ∘r h' := by rw [M.map_comp]; rfl
       _ = c ∘r M.map (mu (hyloStep M.toMonoRelator c h)) ∘r h ∘r T := by rw [Relation.comp_assoc (r := M.map _), hT]
-      _ = hyloStep M.toMonoRelator c h (mu (hyloStep M.toMonoRelator c h)) ∘r T := by simp only [hyloStep, comp_assoc]
+      _ = hyloStep M.toMonoRelator c h (mu (hyloStep M.toMonoRelator c h)) ∘r T := by simp only [hyloStep, Relation.comp_assoc]
       _ = _ := by rw [e]
 
 end HyloFusion

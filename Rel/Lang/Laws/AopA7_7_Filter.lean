@@ -131,7 +131,7 @@ theorem Tm.filterAlgComm_den {E : Obj} {p : Tm E E} (ρ : Val) :
     (filtRanNil ρ _ (Tm.closedNil_iff ρ)) (filtRanNil ρ _ (Tm.nil_iff ρ))
     (fun x u v => Tm.subseqStep_iff ρ x u v) (fun x u w => Tm.filtStep_iff ρ p x u w)
   simpa only [foldrStep, ↓foldSeed_den, ↓pairComp_den, Tm.subseqC, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_uncons,
-    Core.Rel.comp_assoc] using h.symm
+    Relation.comp_assoc] using h.symm
 
 /-- `subseq F(p) = ⦇[nil, ⟨π₁p, π₂⟩cons ∪ π₂]⦈ʳ` (`filter_alg`), by the universal property from the equation above. -/
 theorem Tm.filterAlg_den {E : Obj} {p : Tm E E} (ρ : Val) :

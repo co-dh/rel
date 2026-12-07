@@ -194,7 +194,7 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
         ((p.1, p.2.val) : Obj.El (.prod (.atom .i64) (.arr (.atom .i64))))) ∘r Tm.outr.den ρ := by
     funext p l
     simp [Tm.den, Prim.den_elemsRow, graph, elemsDen]
-  rw [Core.Rel.comp_assoc, hfo, ← Core.Rel.comp_assoc]
+  rw [Relation.comp_assoc, hfo, ← Relation.comp_assoc]
   simp only [Tm.den]
   -- the seeds: the set `{z}` of `τ` and the list `[z]` of `Λ(𝟙)`, one the other's `elems`
   have hz1 : ∀ z : Obj.El (.atom .i64), lamDen (Tm.id.den ρ) z [z] := fun z =>

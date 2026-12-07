@@ -242,7 +242,7 @@ theorem Tm.toScan_den {N : Obj} (hN : N.flat = true := by decide) {G : Tm (.arr 
   have hS := lamDen_comp_lam_mem (A := .arr N) (B := .arr N) (C := N) (splitDen false N.El) (foldrDen ((Tm.ran z).den ρ) (OP.den ρ)) (lamSuffix_total hN)
   simp only [Tm.den, Tm.est_den, Prim.den_suffix]
   rw [hS]
-  simp only [Core.Rel.comp_assoc] at key ⊢
+  simp only [Relation.comp_assoc] at key ⊢
   exact key
 
 #print axioms Tm.toScan_den

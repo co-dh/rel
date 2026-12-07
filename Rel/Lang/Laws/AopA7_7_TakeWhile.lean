@@ -88,7 +88,7 @@ theorem Tm.takewhileAlgComm_den {E : Obj} {p : Tm E E} (ρ : Val) :
     (filtRanNil ρ _ (Tm.closedNil_iff ρ)) (filtRanNil ρ _ (Tm.nil_iff ρ))
     (fun x u v => Tm.prefStep_iff ρ x u v) (fun x u w => Tm.twStep_iff ρ p x u w)
   simpa only [foldrStep, ↓foldSeed_den, ↓pairComp_den, Tm.prefC, Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_uncons,
-    Core.Rel.comp_assoc] using h.symm
+    Relation.comp_assoc] using h.symm
 
 /-- `prefix F(p) = ⦇[nil, ⟨π₁p, π₂⟩cons ∪ nil]⦈ʳ` (`takewhile_alg`), by the universal property from the equation above. -/
 theorem Tm.takewhileAlg_den {E : Obj} {p : Tm E E} (ρ : Val) :
