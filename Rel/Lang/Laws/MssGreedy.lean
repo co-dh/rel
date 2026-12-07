@@ -19,7 +19,7 @@ theorem Tm.guardLam_den {E V : Obj} (ρ : Val) (G : Tm (.arr E) (.arr E)) (F : T
       (Tm.comp G (Tm.comp (Tm.lam F) EST)).den ρ := by
   have h : lamDen (𝟙 _) ∘r EDen (F.den ρ) = lamDen (F.den ρ) := lamDen_id_EDen _
   simp only [Tm.den]
-  rw [Core.Rel.comp_assoc, Core.Rel.comp_assoc, ← Core.Rel.comp_assoc (lamDen _)]
+  rw [Relation.comp_assoc, Relation.comp_assoc, ← Relation.comp_assoc (r := lamDen _)]
   exact congrArg (fun R => _ ∘r R ∘r _) h
 
 

@@ -20,7 +20,7 @@ noncomputable def Proj.den (ρ : Val) {B A₁ A₂ : Obj} : Proj B A₁ A₂ →
 
 theorem Proj.den_pre (ρ : Val) {C B A₁ A₂ : Obj} (p : Tm C B) (x : Proj B A₁ A₂) :
     (Proj.pre p x).den ρ = p.den ρ ∘r x.den ρ := by
-  rcases x with z | z <;> exact Core.Rel.comp_assoc _ _ _
+  rcases x with z | z <;> exact Relation.comp_assoc
 
 theorem Proj.den_meet (ρ : Val) {B A₁ A₂ : Obj} (x y : Proj B A₁ A₂) :
     (∀ u, Proj.meet x y = .inl u → u.den ρ = x.den ρ ⊓ y.den ρ) ∧
@@ -173,10 +173,10 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
     exact ⟨funext fun _ => funext fun _ => propext ⟨Eq.symm, Eq.symm⟩, fun _ _ => rfl⟩
   | outl =>
     refine fun _ => ⟨by noconv, fun A₁ A₂ h p hp => ?_⟩
-    cases h; dsimp only at hp ⊢; unfold convProj at hp; cases hp; exact Core.Rel.id_comp _
+    cases h; dsimp only at hp ⊢; unfold convProj at hp; cases hp; exact Relation.eq_comp
   | outr =>
     refine fun _ => ⟨by noconv, fun A₁ A₂ h p hp => ?_⟩
-    cases h; dsimp only at hp ⊢; unfold convProj at hp; cases hp; exact Core.Rel.id_comp _
+    cases h; dsimp only at hp ⊢; unfold convProj at hp; cases hp; exact Relation.eq_comp
   | @var A B k =>
     refine fun hok => ⟨fun u hu => ?_, by noproj⟩
     by_cases hd : (Tm.var k : Tm A B).dem δ ds = false
@@ -563,12 +563,12 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
     refine fun t' ht _ => ⟨by noconv', fun A₁ A₂ h p p' hp hp' => ?_⟩
     cases h; dsimp only at hp ⊢; unfold convProj at hp; cases hp
     simp only [Tm.instObj, Proj.instObj, bind_ok_iff, pure_ok_iff] at ht hp'
-    obtain ⟨_, rfl, rfl⟩ := hp'; subst ht; exact Core.Rel.id_comp _
+    obtain ⟨_, rfl, rfl⟩ := hp'; subst ht; exact Relation.eq_comp
   | outr =>
     refine fun t' ht _ => ⟨by noconv', fun A₁ A₂ h p p' hp hp' => ?_⟩
     cases h; dsimp only at hp ⊢; unfold convProj at hp; cases hp
     simp only [Tm.instObj, Proj.instObj, bind_ok_iff, pure_ok_iff] at ht hp'
-    obtain ⟨_, rfl, rfl⟩ := hp'; subst ht; exact Core.Rel.id_comp _
+    obtain ⟨_, rfl, rfl⟩ := hp'; subst ht; exact Relation.eq_comp
   | @var A B k =>
     refine fun t' ht hok => ⟨fun u u' hu hu' => ?_, by noproj'⟩
     by_cases hd : (Tm.var k : Tm A B).dem δ ds = false

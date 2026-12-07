@@ -59,7 +59,7 @@ rel_program antiquot2 where
 
 private theorem compIdDen {A B : Rel.Obj} {R : Rel.Lang.Tm A B} (ρ : Rel.Lang.Val) :
     (Rel.Lang.Tm.comp R Rel.Lang.Tm.id).den ρ = R.den ρ := by
-  simp only [Rel.Lang.Tm.den]; exact Rel.Core.Rel.comp_id _
+  simp only [Rel.Lang.Tm.den]; exact Relation.comp_eq
 
 open Rel.Programs.prelude in
 rel_program thm where

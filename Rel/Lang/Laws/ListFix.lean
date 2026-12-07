@@ -247,7 +247,7 @@ theorem Tm.fold1Fmap_den {C A B : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
       (e' := (Tm.inl : Tm .one (.sum .one B)))
       (S := Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) (Tm.prim (rowOf "cons")))
       (T := Tm.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B))) (Tm.fold1Step w S)) ρ
-      ((Core.Rel.comp_assoc _ _ _).trans
+      (Relation.comp_assoc.trans
         (Tm.foldrNil_den (E := A) (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ)) ?_
     have hc := Tm.foldrCons_den (E := A) (e := (Tm.inl : Tm .one (.sum .one B))) (S := Tm.fold1Step w S) ρ
     have hm := Tm.fold1Step_map ρ f w S

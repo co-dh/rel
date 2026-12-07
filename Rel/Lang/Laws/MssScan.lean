@@ -148,7 +148,7 @@ theorem Tm.toScanMssList_den {n : USize} {ws ws0 : List Nat}
   intro T U
   -- the program nests `safe (X est)`; `Tm.toScanAt_den` states `(safe X) est`
   have hA : ∀ {A B C D : Obj} (P : Tm A B) (Q : Tm B C) (R : Tm C D),
-      (Tm.comp P (Tm.comp Q R)).den ρ = (Tm.comp (Tm.comp P Q) R).den ρ := fun _ _ _ => (Core.Rel.comp_assoc _ _ _).symm
+      (Tm.comp P (Tm.comp Q R)).den ρ = (Tm.comp (Tm.comp P Q) R).den ρ := fun _ _ _ => Relation.comp_assoc.symm
   rw [hA, hA]
   refine Tm.toScanAt_den U (by simp [T, Gen.relV]) (hb U rfl) ρ ?_
   · intro z hz
