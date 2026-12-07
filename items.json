@@ -312,5 +312,14 @@
     "what": "downLax/upLax 已用约 199k/200k heartbeat，匹配器稍有加价就超时；查出耗在哪一步并降下来。",
     "deps": [],
     "sha": ""
+  },
+  {
+    "id": "DISPATCH-ITEMS",
+    "mark": "○",
+    "name": "派发提示里写编号步骤被 cc-guard 拒绝",
+    "content": "The cc-guard dispatch check refused six of my Agent prompts in this session for holding more than 2 top-level numbered items: I write a procedure (measure, implement, verify, land) as a numbered list, and the guard counts each step as a work item. Root cause: the item limit is enforced only at dispatch time, after the prompt is written. Fix in cc-guard: either count work items by commit-able unit rather than by list numbering, or state in the Agent tool guidance spliced by cc-guard that steps of one item go as prose or bullets, so the first draft passes.",
+    "what": "一个 item 内部的步骤写成编号列表会被当成多个 item 拒绝；在 cc-guard 里改计数方式或预先提示。",
+    "deps": [],
+    "sha": ""
   }
 ]
