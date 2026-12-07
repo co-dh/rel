@@ -10,7 +10,7 @@ import Rel.Lang.Laws.Cylinder
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 theorem Tm.fmap_den (ρ : Val) {A B : Obj} (R : Tm A B) :
     (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ = mapDen (R.den ρ) := by
@@ -88,7 +88,6 @@ theorem mapDen_foldDen {A B V : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (Te 
     rw [List.concat_eq_append] at *
     have ih := fun w => ih xs w (by simpa using h)
     rw [foldDen_snoc]
-    simp only [Core.Rel.rpair, Core.Rel.graph, Core.Rel.id] at ih ⊢
     constructor
     · rintro ⟨ys', h, hf⟩
       obtain ⟨ws, y, rfl, hw, hy⟩ := (mapDen_snoc _ _ _ _).1 h

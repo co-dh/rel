@@ -8,7 +8,7 @@ prelude's `setify`; `sort(≼) = setify° ordered(≼)`, and `min` on a set is `
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- (8.7) `sort(≼) minL(R) ≤ est(R)`, with `ordered(≼)` any coreflexive `C`: `Λ(∋)` is single-valued, so
 `Λ(∋)° C Λ(∋)` is below `elems`. The elaborator fuses `Λ(∋) elems` to the list `Λ(∋)`, so `E` reads a list. -/

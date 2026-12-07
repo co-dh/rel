@@ -12,7 +12,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `snoc` at `[B]×B ⟶ [B]`: `prelude.snoc.body` as the term the elaborator builds, `(𝟙×τ)` as `⟨π₁ 𝟙, π₂ τ⟩`. -/
 def Tm.snocDef (B : Obj) : Tm (.prod (.arr B) B) (.arr B) :=
@@ -23,7 +23,7 @@ theorem Tm.snocDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) B).El) (zs :
     (Tm.snocDef B).den ρ p zs ↔ Prim.den (rowOf "snoc") (.prod (.arr B) B) (.arr B) [] p zs := by
   rw [Prim.den_snoc]
   obtain ⟨xs, x⟩ := p
-  simp only [Tm.snocDef, Tm.den, Prim.den_tau, Prim.den_cat, Core.Rel.id]
+  simp only [Tm.snocDef, Tm.den, Prim.den_tau, Prim.den_cat]
   simp [Core.Rel.rpair, Core.Rel.graph, Relation.Comp]
 
 /-- **`snoc`'s text means the row** (Q3 = G): `prelude.snoc.body` at any objects `σ` means `snoc` there. -/

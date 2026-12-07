@@ -18,7 +18,7 @@ public import Rel.Lang.PreludeTakeDrop
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 open Classical
 
 /-- One round of the merge loop on `((xs, ys), acc)`: the head of `xs` when it is `le`-before the head of `ys` or `ys`
@@ -181,7 +181,7 @@ theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.ar
     obtain ⟨x, y⟩ := p
     have hl := loopDen_merge le T hT x y
     generalize loopDen T = L at hl ⊢
-    simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, hnil, Prod.exists, Prod.mk.injEq]
+    simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, hnil, Prod.exists, Prod.mk.injEq]
     constructor
     · rintro ⟨a, b, c, ⟨a1, b2, b3, b4, ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, h⟩, rfl⟩
       exact (Prod.mk.inj ((hl _).1 h)).2
@@ -193,7 +193,7 @@ theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.ar
     rw [Tm.headAt_den]; cases xs <;> simp [eq_comm]
   obtain ⟨⟨xs, zs⟩, acc⟩ := s
   simp only [Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.diff_apply,
-    Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Core.Rel.graph, Core.Rel.rpair,
+    Pi.inf_apply, inf_Prop_eq, Core.Rel.graph, Core.Rel.rpair,
     flip, Function.flip_def, Prim.den_snoc, hd, Tm.cutLit_dropOne, Tm.dom_den, Tm.den,
     Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self]
   rcases xs with _ | ⟨a, xs⟩ <;> rcases zs with _ | ⟨b, zs⟩ <;>

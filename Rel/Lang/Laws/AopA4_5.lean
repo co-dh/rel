@@ -6,7 +6,7 @@ as `theorem <name> … by Rel.Lang.Tm.<name>_den`. `R − S` is Mathlib's `R \ S
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 theorem Tm.sub_zero_den {A B : Obj} {R : Tm A B} (ρ : Val) : (Tm.diff R Tm.zero).den ρ = R.den ρ :=
   Core.Rel.ext fun _ _ => ⟨fun ⟨h, _⟩ => h, fun h => ⟨h, fun x => x⟩⟩

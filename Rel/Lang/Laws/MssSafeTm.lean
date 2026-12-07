@@ -9,7 +9,7 @@ import Rel.Lang.PreludeSuffix
 
 namespace Rel.Lang
 open Rel.Kernel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 theorem Prim.den_prefix {B : Obj} : Prim.den (rowOf "prefix") (.arr B) (.arr B) [] = splitDen true B.El := by
   have hs : (rowOf "prefix").sig = ([], .list (.var {} "B"), .list (.var {} "B")) := rfl
@@ -26,7 +26,7 @@ theorem Tm.safeG_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (xs xs' : B.arr.El)
       (Tm.comp (Tm.comp (Tm.prim (rowOf "suffix") : Tm B.arr B.arr) (Tm.prim (rowOf "prefix")))
         (Tm.id.diff ((Tm.prim domRow : Tm B.arr B.arr).arg Sum))))).den ρ xs xs' ↔
       xs = xs' ∧ SumGood (Sum.den ρ) xs := by
-  simp only [Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_suffix, Prim.den_prefix, Core.Rel.diff_apply, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, flip, Function.flip_def, splitDen_iff, Bool.false_eq_true, if_false, if_true]
+  simp only [Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_suffix, Prim.den_prefix, Core.Rel.diff_apply, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, splitDen_iff, Bool.false_eq_true, if_false, if_true]
   constructor
   · rintro ⟨rfl, h⟩
     refine ⟨rfl, fun b hb => ?_⟩

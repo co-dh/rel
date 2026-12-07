@@ -10,7 +10,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- The body of `⊕` at a call: `[R inl, S inr]` with the call's parameters `R`, `S` bound to the variables `k`, `l`. -/
 abbrev Tm.oplusDef (k l : Nat) (A B C D : Obj) : Tm (.sum A C) (.sum B D) :=

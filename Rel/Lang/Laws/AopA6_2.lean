@@ -9,7 +9,7 @@ law of the freyd declaration `<name>`; the pointwise lemmas below are `Core.Rel`
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- Induction on the last element, the shape `foldDen_snoc` unfolds. -/
 theorem snocInd {α : Type} {P : List α → Prop} (nil : P []) (snoc : ∀ L x, P L → P (L ++ [x])) (xs : List α) : P xs := by
@@ -30,14 +30,14 @@ theorem le_foldDen_of_postfixed {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El 
   induction xs using snocInd generalizing w with
   | nil =>
     have hx := hX _ w h
-    simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at hx
+    simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at hx
     rcases hx with ⟨_, ⟨-, -⟩, _, -, rfl, e, he, -⟩ | ⟨p, hp, -⟩
     · exact (foldDen_empty Te TS _).2 ⟨e, he⟩
     · exact absurd (List.append_eq_nil_iff.1 hp.symm).2 (List.cons_ne_nil _ _)
   | snoc L x ih =>
     have hx := hX _ w h
     simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, flip, Function.flip_def, Core.Rel.graph,
-      Core.Rel.rprodMap, Core.Rel.id] at hx
+      Core.Rel.rprodMap] at hx
     rcases hx with ⟨_, ⟨-, h⟩, -⟩ | ⟨⟨ys, y⟩, hp, ⟨u, z⟩, ⟨hu, hz⟩, hS⟩
     · exact absurd (List.append_eq_nil_iff.1 h.symm).2 (List.cons_ne_nil _ _)
     · obtain ⟨rfl, h⟩ := List.append_inj' hp rfl
@@ -53,7 +53,7 @@ theorem foldDen_comp_prefixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El 
     (hS : ∀ v u x w, S v u → G (u, x) w → ∃ v', F (v, x) v' ∧ S v' w) :
     foldStep Te' G (foldDen Te F ∘r S) ≤ foldDen Te F ∘r S := by
   refine fun xs w h => ?_
-  simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at h
+  simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at h
   rcases h with ⟨z, ⟨h1, h2⟩, _, -, rfl, e, he', -⟩ | ⟨⟨ys, y⟩, hp, ⟨u, z⟩, ⟨⟨v, hv, hSv⟩, hz⟩, hG⟩
   · subst h2; subst h1
     obtain ⟨v, hv, hSv⟩ := he _ ⟨e, he'⟩
@@ -70,7 +70,7 @@ theorem foldDen_comp_postfixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El
     (hS : ∀ v x v' w, F (v, x) v' → S v' w → ∃ u, S v u ∧ G (u, x) w) :
     foldDen Te F ∘r S ≤ foldStep Te' G (foldDen Te F ∘r S) := by
   refine fun xs w ⟨v, hv, hSv⟩ => ?_
-  simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
+  simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   induction xs using snocInd generalizing v with
   | nil =>
     obtain ⟨a, ha⟩ := he v w ((foldDen_empty Te F v).1 hv) hSv

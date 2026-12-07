@@ -10,15 +10,15 @@ public import Rel.Lang.Laws.Eunion
 namespace Rel.Lang
 
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 variable {A B C : Obj}
 
 /-- `Λ(𝟙)` sends `a` to the one list `[a]`. -/
 theorem lamDen_id_iff (a : Obj.El A) (xs : Obj.El (.arr A)) : lamDen (𝟙 _) a xs ↔ xs = [a] := by
   refine (lamDen_iff _ a xs).trans ⟨fun ⟨hp, h⟩ => pw_eq hp (List.pairwise_singleton _ _) fun c =>
-    (h c).trans (by simp [Core.Rel.id, eq_comm]), fun e => e ▸ ⟨List.pairwise_singleton _ _, fun c => ?_⟩⟩
-  simp [Core.Rel.id, eq_comm]
+    (h c).trans (by simp [eq_comm]), fun e => e ▸ ⟨List.pairwise_singleton _ _, fun c => ?_⟩⟩
+  simp [eq_comm]
 
 theorem lamDen_id_EDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen (𝟙 _) ∘r EDen T = lamDen T := by
   funext a zs

@@ -7,7 +7,7 @@ public section
 namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `E(S T) = E(S) E(T)` (Prelude `Ecomp`): `E` is a functor, on arrays. The premise says `E(S)` has an array at every
     array, i.e. every image of `S` is finite in the declared object `B`; without it the right side has no `ys`. -/

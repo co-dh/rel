@@ -23,7 +23,7 @@ theorem PF.rel_ext {b : Bool} (F : PF Obj b) {A B : Obj}
 theorem Tm.gmapId_den {b : Bool} (F : PF Obj b) {A : Obj} (ρ : Val) :
     (PF.map PF.tmAlg F fun _ => (Tm.id : Tm A A)).den ρ = (Tm.id : Tm (F.app fun _ => A) _).den ρ :=
   F.rel_ext fun x y => by
-    rw [F.map_den, show (Tm.id : Tm A A).den ρ = Core.Rel.id _ from rfl, PF.mapDen, F.relator.map_id]
+    rw [F.map_den, show (Tm.id : Tm A A).den ρ = @Eq _ from rfl, PF.mapDen, F.relator.map_id]
     exact ⟨fun h => congrArg F.toEl h, fun h => F.toEl_injective h⟩
 
 /-- **`G(R) G(S) = G(R S)`**: `Relator.map_comp`, the middle element some `toEl y`. -/
@@ -157,7 +157,7 @@ theorem Tm.gmapMeet_den {b : Bool} (F : PF Obj b) {A B : Obj} (R S : Tm A B) (ρ
 /-- **`G(R) 𝟙 ≤ 𝟙 G(R)`**: `𝟙` lax natural from `G` to itself, both sides `G(R)` (`comp_id`, `id_comp`). -/
 theorem Tm.gmapIdLax_den {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val) :
     (Tm.comp (PF.map PF.tmAlg F fun _ => R) Tm.id).den ρ ≤ (Tm.comp Tm.id (PF.map PF.tmAlg F fun _ => R)).den ρ := by
-  show Relation.Comp _ (Core.Rel.id _) ≤ Relation.Comp (Core.Rel.id _) _
+  show Relation.Comp _ (@Eq _) ≤ Relation.Comp (@Eq _) _
   rw [Relation.comp_eq, Relation.eq_comp]
 
 end Rel.Lang

@@ -12,7 +12,7 @@ it as `theorem <name> … by Rel.Lang.Tm.<name>_den`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 section Core
 variable {α β : Type}
@@ -200,7 +200,7 @@ theorem Tm.lam_star_den {A : Obj} {R : Tm A A} {cv : Option Lean.Name} {os : Lis
     simp only [Tm.den, Tm.star_den] at h
     exact ⟨s.1, h⟩
   have hA : ∀ a, ∃ l, lamDen (𝟙 (Obj.El A)) a l := fun a =>
-    ⟨[a], (lamDen_iff _ _ _).2 ⟨List.pairwise_singleton _ _, fun b => by simp [Core.Rel.id, eq_comm]⟩⟩
+    ⟨[a], (lamDen_iff _ _ _).2 ⟨List.pairwise_singleton _ _, fun b => by simp [eq_comm]⟩⟩
   apply Core.Rel.ext
   intro a s
   have hc : ∀ p zs, t'.den (Val.args [] []) p zs ↔ lamDen (memDen (A := A)) (p.1.1 ++ p.2.1) zs.1 := fun p zs =>

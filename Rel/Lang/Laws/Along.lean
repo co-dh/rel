@@ -27,12 +27,12 @@ theorem Tm.allDef_fail_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (b b
 /-- `all(f, P) = (𝟙 ∩ f° f) ∩ ∀_f(P)` for a coreflexive `P`: the `b` with some preimage, all of whose preimages lie
     in `P` (`𝟙 ∩ f° f` is `ran f`). -/
 theorem Tm.allDef_den (ρ : Val) {A B : Obj} (f : Tm A B) (P : Tm A A) (hP : ∀ x y, P.den ρ x y → x = y) :
-    (Tm.allDef f P).den ρ = (Core.Rel.id _ ⊓ (f.den ρ)° ∘r f.den ρ) ⊓ every (f.den ρ) (P.den ρ) := by
+    (Tm.allDef f P).den ρ = (@Eq _ ⊓ (f.den ρ)° ∘r f.den ρ) ⊓ every (f.den ρ) (P.den ρ) := by
   funext b b'; apply propext
   have h : (Tm.allDef f P).den ρ b b' ↔ (Tm.ran f).den ρ b b' ∧ ¬(Tm.ran (.comp (.diff (.dom f) P) f)).den ρ b b' :=
     Iff.rfl
   rw [h, Tm.allDef_fail_den, Tm.ran_den']
-  simp only [every, flip, Function.flip_def, Core.Rel.ldiv_apply, Core.Rel.id]
+  simp only [every, flip, Function.flip_def, Core.Rel.ldiv_apply]
   constructor
   · rintro ⟨⟨rfl, a, ha⟩, hn⟩
     refine ⟨⟨rfl, a, ha, ha⟩, rfl, fun x hx => ⟨x, ?_, hx⟩⟩

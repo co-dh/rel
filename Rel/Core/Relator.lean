@@ -20,7 +20,7 @@ namespace Rel.Core
 open scoped Rel.Core.Rel
 
 /-- `R × S` on pairs is functorial in both arguments. -/
-theorem Rel.rprodMap_id (α β : Type) : Rel.rprodMap (Rel.id α) (Rel.id β) = Rel.id (α × β) :=
+theorem Rel.rprodMap_id (α β : Type) : Rel.rprodMap (@Eq α) (@Eq β) = @Eq (α × β) :=
   Rel.ext fun _ _ => ⟨fun ⟨h1, h2⟩ => Prod.ext h1 h2, fun h => ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩⟩
 
 theorem Rel.rprodMap_comp {α β γ α' β' γ' : Type} (R : Rel α β) (S : Rel β γ) (R' : Rel α' β') (S' : Rel β' γ') :
@@ -43,7 +43,7 @@ theorem Rel.rpair_proj_recip {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ
     fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩⟩
 
 /-- `R + S` on sums is Mathlib's `Sum.LiftRel R S`. -/
-theorem Rel.liftRel_id (α β : Type) : Sum.LiftRel (Rel.id α) (Rel.id β) = Rel.id (α ⊕ β) :=
+theorem Rel.liftRel_id (α β : Type) : Sum.LiftRel (@Eq α) (@Eq β) = @Eq (α ⊕ β) :=
   Rel.ext fun x y => by
     cases x <;> cases y
     · exact ⟨fun h => congrArg Sum.inl (Sum.liftRel_inl_inl.1 h), fun h => Sum.liftRel_inl_inl.2 (Sum.inl.inj h)⟩
@@ -100,7 +100,7 @@ structure MonoRelator where
 /-- A relator (B&dM 5.1): an object map `F` with an action `map` on relations, `F(𝟙) = 𝟙`, `F(R)F(S) = F(RS)`,
     `R ≤ S ⟹ F(R) ≤ F(S)` and `F(R°) = F(R)°`. -/
 structure Relator extends MonoRelator where
-  map_id : ∀ α, map (Rel.id α) = Rel.id (F α)
+  map_id : ∀ α, map (@Eq α) = @Eq (F α)
   map_comp : ∀ {α β γ : Type} (R : Rel α β) (S : Rel β γ), map R ∘r map S = map (R ∘r S)
   map_recip : ∀ {α β : Type} (R : Rel α β), map R° = (map R)°
 
@@ -118,7 +118,7 @@ def idR : Relator where
 /-- `F(X) = C`, `F(R) = 𝟙`. -/
 def const (C : Type) : Relator where
   F _ := C
-  map _ := Rel.id C
+  map _ := @Eq C
   map_id _ := rfl
   map_comp _ _ := Relation.eq_comp
   map_mono _ := _root_.le_refl _

@@ -87,7 +87,7 @@ theorem prefix_foldDen_fuse (Te : _root_.Rel (Obj.El B) (Obj.El B)) (Tp Tf : _ro
       · obtain ⟨ys, zs, h', hy⟩ := (ih (hGt x xs hg) u).2 hu
         exact ⟨x :: ys, zs, by simp [h'], (foldDen_cons_assoc Te Tp Good hGp hc ha x ys (hGp (x :: ys) zs (by subst h'; exact hg)) w).2 ⟨u, hy, hp⟩⟩
 
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `⊤e`, the one universe `1` of `⊤` composed with the seed `e`, relates every source to each value of `e`. -/
 theorem Tm.topSeed_den {A B : Obj} (ρ : Val) (e : Tm .one B) (a : A.El) (u : B.El) :
@@ -102,7 +102,7 @@ theorem Tm.topSeed_rel {A B : Obj} (ρ : Val) (e : Tm .one B) :
 /-- The values of `ran e` are those of `e`. -/
 theorem Tm.ran_seed_iff {B : Obj} (ρ : Val) (e : Tm .one B) (u : B.El) :
     (∃ a, (Tm.ran e).den ρ a u) ↔ ∃ t, e.den ρ t u := by
-  simp only [Tm.ran_den, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Relation.Comp, flip, Function.flip_def]
+  simp only [Tm.ran_den, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def]
   constructor
   · rintro ⟨a, rfl, b, -, h⟩
     exact ⟨b, h⟩
@@ -157,7 +157,7 @@ theorem Tm.prefixFuse_den {B : Obj} (ρ : Val) (e : Tm .one B) (S : Tm (.prod B 
     have e2 : ∀ T : Tm B B, (Tm.comp (.pair .id T) S).den ρ = rpair (𝟙 _) (T.den ρ) ∘r S.den ρ := fun _ => rfl
     rw [e1, e2, Tm.topSeed_rel] at h1
     have := Iff.of_eq (congrFun (congrFun h1 x) w)
-    simp only [Relation.Comp, rpair, Prod.exists, Core.Rel.id] at this
+    simp only [Relation.Comp, rpair, Prod.exists] at this
     constructor
     · rintro ⟨u, hu, hs⟩
       obtain ⟨t, ht⟩ := (hTe u).1 hu

@@ -81,7 +81,7 @@ namespace Lang
 /-- `dom(T) (𝟙 × ≥) dom(T)` pointwise. -/
 theorem upToDen_iff {K V : Obj} {t : QAtomicType} (T : _root_.Rel (Obj.El (.prod K (.atom t))) (Obj.El V)) (a b : (Obj.prod K (.atom t)).El) :
     upToDen T a b ↔ (∃ c, T a c) ∧ (∃ c, T b c) ∧ a.1 = b.1 ∧ leAt t b.2 a.2 := by
-  simp only [upToDen, flip, Function.flip_def, Core.Rel.id, Core.Rel.graph]
+  simp only [upToDen, flip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨a', ⟨rfl, c, hc, -⟩, b', ⟨⟨k, hk1, hk2⟩, s, rfl, s', hs, rfl⟩, rfl, c', -, hc'⟩
     exact ⟨⟨c, hc⟩, ⟨c', hc'⟩, hk1.symm.trans hk2, hs⟩
@@ -554,7 +554,7 @@ theorem sumsDen_rows {K : Obj} {t u : QAtomicType} (hord : Lang.OrdAt t) (C : Ta
       refine ⟨by simp, fun i hi hi' => ?_⟩
       simp only [List.getElem_map]
       exact (hval _ (List.getElem_mem _) _).2 rfl
-  simp only [Lang.sumsDen, Lang.lamDen_iff, Core.Rel.id, flip, Function.flip_def]
+  simp only [Lang.sumsDen, Lang.lamDen_iff, flip, Function.flip_def]
   constructor
   · rintro ⟨a', ⟨rfl, b, hb, -⟩, ys, hl, vs, hmap, hf⟩
     obtain ⟨hys, hmem⟩ := (Lang.lamDen_iff (Lang.upToDen (rep C)) _ _).1 hl

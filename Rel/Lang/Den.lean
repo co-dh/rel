@@ -26,7 +26,7 @@ namespace Rel.Lang
 
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- The meaning of each variable `k`, at the objects the term asks for: an arrow `A ⟶ B` of `Rel(Set)` between the
     elements of the two objects. -/
@@ -274,7 +274,7 @@ theorem foldrStep_mono {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS :
 theorem foldDen_empty {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) (w : V.El) :
     foldDen Te TS [] w ↔ ∃ a, Te a w := by
   refine (Iff.of_eq (congrFun (congrFun (mu_fix (foldStep_mono Te TS)).symm _) _)).trans ?_
-  simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id, flip, Core.Rel.graph, Core.Rel.rprodMap]
+  simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, flip, Core.Rel.graph, Core.Rel.rprodMap]
   constructor
   · rintro (⟨_, ⟨-, -⟩, _, -, rfl, e, he, -⟩ | ⟨p, hp, -⟩)
     · exact ⟨e, he⟩
@@ -287,7 +287,7 @@ theorem foldDen_snoc {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _
     foldDen Te TS (xs ++ [x]) w ↔ ∃ u, foldDen Te TS xs u ∧ TS (u, x) w := by
   refine (Iff.of_eq (congrFun (congrFun (mu_fix (foldStep_mono Te TS)).symm _) _)).trans ?_
   simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, flip, Core.Rel.graph,
-    Core.Rel.rprodMap, Core.Rel.id]
+    Core.Rel.rprodMap]
   constructor
   · rintro (⟨_, ⟨-, h⟩, -⟩ | ⟨⟨ys, y⟩, hp, ⟨u, z⟩, ⟨hu, hz⟩, hS⟩)
     · exact absurd (List.append_eq_nil_iff.1 h.symm).2 (List.cons_ne_nil _ _)
@@ -302,7 +302,7 @@ theorem foldDen_snoc {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _
 theorem foldrDen_empty {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) (w : V.El) :
     foldrDen Te TS [] w ↔ ∃ a, Te a w := by
   refine (Iff.of_eq (congrFun (congrFun (mu_fix (foldrStep_mono Te TS)).symm _) _)).trans ?_
-  simp only [foldrStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Core.Rel.id, flip, Core.Rel.graph, Core.Rel.rprodMap]
+  simp only [foldrStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, flip, Core.Rel.graph, Core.Rel.rprodMap]
   constructor
   · rintro (⟨_, ⟨-, -⟩, _, -, rfl, e, he, -⟩ | ⟨p, hp, -⟩)
     · exact ⟨e, he⟩
@@ -315,7 +315,7 @@ theorem foldrDen_cons {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : 
     foldrDen Te TS (x :: xs) w ↔ ∃ u, foldrDen Te TS xs u ∧ TS (x, u) w := by
   refine (Iff.of_eq (congrFun (congrFun (mu_fix (foldrStep_mono Te TS)).symm _) _)).trans ?_
   simp only [foldrStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, flip, Core.Rel.graph,
-    Core.Rel.rprodMap, Core.Rel.id]
+    Core.Rel.rprodMap]
   constructor
   · rintro (⟨_, ⟨-, h⟩, -⟩ | ⟨⟨y, ys⟩, hp, ⟨z, u⟩, ⟨hz, hu⟩, hS⟩)
     · exact absurd h.symm (List.cons_ne_nil _ _)
@@ -466,7 +466,7 @@ theorem foldIDen_iff {I E V : Obj} (Te : _root_.Rel (Obj.El I) (Obj.El (.prod V 
     obtain ⟨ys, hy, ⟨a, ha⟩, hS, rfl⟩ := (foldDen_iff _ _ _ _).1 h
     refine ⟨(p.1, ys[p.2.length]), ⟨⟨_, rfl, rfl⟩, _, rfl, (foldDen_iff _ _ _ _).2 ⟨ys.map (p.1, ·), by simp [hy],
       ⟨_, rfl, p.1, ⟨?_, _, ha, ?_⟩, ?_, _, ha, ?_⟩, fun t ht => ⟨?_, _, rfl, _, rfl, ?_⟩, ?_⟩⟩, rfl⟩
-    all_goals first | (simp [Core.Rel.graph, Core.Rel.id]; done) | rfl | simpa using hS _ ‹_ < _›
+    all_goals first | (simp [Core.Rel.graph]; done) | rfl | simpa using hS _ ‹_ < _›
 
 
 /-- `Rᴵ`: the family `R : I ⟶ A×B` as one relation of the key and the source. -/
@@ -501,7 +501,7 @@ abbrev estDen (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) : _roo
 theorem estDen_iff (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (xs : Obj.El (.arr B)) (b : Obj.El B) :
     estDen TQ xs b ↔ b ∈ xs ∧ ¬ ∃ c, c ∈ xs ∧ c ≠ b ∧ ¬ TQ (b, c) (b, c) :=
   and_congr_right fun _ => by
-    simp only [ldiv_apply, Core.Rel.id, flip, Function.flip_def, qtDen_iff]
+    simp only [ldiv_apply, flip, Function.flip_def, qtDen_iff]
     exact ⟨fun h ⟨c, hc, hne, hq⟩ => (h c hc).elim hne hq, fun h c hc => by
       by_cases e : c = b
       · exact .inl e
@@ -560,7 +560,7 @@ theorem mapDen_iff {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : Obj.
   | cons x xs ih =>
     unfold mapDen at ih ⊢
     rw [foldrDen_cons]
-    simp only [Core.Rel.graph, Core.Rel.rprodMap, Core.Rel.id, ih]
+    simp only [Core.Rel.graph, Core.Rel.rprodMap, ih]
     constructor
     · rintro ⟨u, ⟨hl, hT⟩, ⟨y, w⟩, ⟨hy, rfl⟩, h⟩
       cases h
@@ -1116,7 +1116,6 @@ theorem Tm.ran_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.ran R).den ρ = �
 theorem Tm.ran_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El B) :
     (Tm.ran R).den ρ x v ↔ x = v ∧ ∃ m, R.den ρ m x := by
   rw [Tm.ran_den]
-  simp only [Core.Rel.id, flip]
   constructor
   · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
   · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
@@ -1206,7 +1205,7 @@ theorem Tm.prodUni_den (ρ : Val) {A B : Obj} (u : Tm A A) (v : Tm B B) (hu : �
     (hv : ∀ x y, v.den ρ x y → x = y) : (u.prodUni v).den ρ = rprodMap (u.den ρ) (v.den ρ) := by
   apply Core.Rel.ext; intro p q
   simp only [Tm.prodUni, Tm.ran_den, Tm.den, Core.Rel.rpair, Core.Rel.rprodMap,
-    flip, Core.Rel.id]
+    flip]
   constructor
   · rintro ⟨rfl, m, ⟨h1, y, -, h2⟩, -⟩
     obtain rfl := hu _ _ h1; obtain rfl := hv _ _ h2; exact ⟨h1, h2⟩
@@ -1226,7 +1225,7 @@ theorem Tm.prodUni_dom_comp_den {P P' Q Q' : Obj} {d d' r : Prim} (hd : d = domR
   subst hd hd' hr
   have hd : ∀ {X Y : Obj} (R : Tm X Y), (Tm.dom R).den ρ ∘r R.den ρ = R.den ρ := fun R => by
     funext x y; apply propext
-    simp only [Tm.dom_den, Core.Rel.id, flip]
+    simp only [Tm.dom_den, flip]
     exact ⟨fun ⟨_, ⟨rfl, _⟩, h⟩ => h, fun h => ⟨x, ⟨rfl, y, h, h⟩, h⟩⟩
   have hc : ∀ {X Y : Obj} (R : Tm X Y) (x v : X.El), (Tm.dom R).den ρ x v → x = v :=
     fun R x v h => by rw [Tm.dom_den] at h; exact h.1

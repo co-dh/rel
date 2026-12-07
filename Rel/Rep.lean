@@ -17,7 +17,7 @@ namespace Rel.Rep
 
 open Tab
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 variable {A B C : Obj}
 

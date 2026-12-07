@@ -7,7 +7,7 @@ import Rel.Lang.Laws.Map
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 theorem Tm.inter_zero_den {A B : Obj} {R : Tm A B} (ρ : Val) :
     (Tm.meet R Tm.zero).den ρ = (Tm.zero (A := A) (B := B)).den ρ :=

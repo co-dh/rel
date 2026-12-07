@@ -8,7 +8,7 @@ freyd's `H = ⦇T⦈°⦇h⦈` with `T = [e,S]`, `h = [e',S']` is `⦇[e,S]⦈°
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- The hylomorphism `⦇[e,S]⦈° ⦇[e',S']⦈` as the program elaborates it. -/
 abbrev Tm.hyloL {E V W : Obj} (e : Tm .one V) (S : Tm (.prod V E) V) (e' : Tm .one W) (S' : Tm (.prod W E) W) : Tm V W :=
@@ -25,7 +25,7 @@ theorem Tm.hyloStep_iff {E V W : Obj} (ρ : Val) (e : Tm .one V) (S : Tm (.prod 
     (Tm.hyloStep e S e' S' X).den ρ a b ↔
       (∃ m, e.den ρ m a ∧ e'.den ρ m b) ∨ ∃ a' x b', S.den ρ (a', x) a ∧ X.den ρ a' b' ∧ S'.den ρ (b', x) b := by
   simp only [Tm.den, ↓pairComp_den, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.recip_apply]
-  simp only [Core.Rel.rprodMap, Core.Rel.id, Prod.exists]
+  simp only [Core.Rel.rprodMap, Prod.exists]
   constructor
   · rintro (h | ⟨b', x, ⟨a', y, hS, hX, rfl⟩, hS'⟩)
     · exact Or.inl h
@@ -38,7 +38,7 @@ theorem Tm.hyloL_iff {E V W : Obj} (ρ : Val) (e : Tm .one V) (S : Tm (.prod V E
     (S' : Tm (.prod W E) W) (a : V.El) (b : W.El) :
     (Tm.hyloL e S e' S').den ρ a b ↔
       ∃ xs, foldDen ((Tm.ran e).den ρ) (S.den ρ) xs a ∧ foldDen ((Tm.ran e').den ρ) (S'.den ρ) xs b := by
-  simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.id]
+  simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.recip_apply]
   constructor
   · rintro ⟨_, ⟨xs, hy, h1⟩, h2⟩
     exact ⟨xs, h1, hy ▸ h2⟩
@@ -104,11 +104,11 @@ theorem Tm.fold_nil_snoc_den {E : Obj} (ρ : Val) :
   | nil =>
     erw [foldDen_empty]
     rw [ranSeed_iff, Tm.closedNil_den]
-    simp only [nilDen, Core.Rel.id, Core.Rel.graph]
+    simp only [nilDen, Core.Rel.graph]
     exact ⟨fun ⟨_, h⟩ => h.symm, fun h => ⟨(), h.symm⟩⟩
   | snoc L x ih =>
     erw [foldDen_snoc]
-    simp only [ih, Core.Rel.id]
+    simp only [ih]
     exact ⟨fun ⟨u, h1, h2⟩ => by subst h1; exact h2.symm, fun h => ⟨L, rfl, h.symm⟩⟩
 
 end Rel.Lang

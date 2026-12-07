@@ -11,7 +11,7 @@ rows are stated at an arbitrary seed `e`, step `P` and order `R` (the stronger f
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `mss_mono` at any seed `e`, step `P`, order `R`: `F(R)[e, ⊤e ∪ P] ≤ [e, ⊤e ∪ P] R` when `e ≤ e R` (the `zero` arm; `R`
     reflexive on `e`'s values) and `⟨π₁,π₂R⟩P ≤ P R` (`plus` monotone). The `⊤e` arm discards its argument, so it is the

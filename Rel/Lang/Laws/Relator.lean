@@ -16,7 +16,7 @@ by `mapDen_all2`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `F(R)` on relations between types: the denotation of `PF.app` on `Core.Rel`. -/
 abbrev PF.mapDen {b : Bool} (F : PF Obj b) {α β : Type} (R : _root_.Rel α β) : _root_.Rel (F.El α) (F.El β) := F.relator.map R
@@ -112,7 +112,7 @@ theorem junc_inr {α β γ : Type} {R : _root_.Rel α γ} {S : _root_.Rel β γ}
 def PF.mem : {b : Bool} → (F : PF Obj b) → (T : Type) → _root_.Rel (F.El T) T
   | _, .one, _ => Bot.bot
   | _, .const _, _ => Bot.bot
-  | _, .X _, T => Core.Rel.id T
+  | _, .X _, T => @Eq T
   | _, .sum F G _, T => Core.Rel.junc (F.mem T) (G.mem T)
   | _, .prod F G _, T =>
     max (Relation.Comp (Core.Rel.graph Prod.fst) (F.mem T)) (Relation.Comp (Core.Rel.graph Prod.snd) (G.mem T))

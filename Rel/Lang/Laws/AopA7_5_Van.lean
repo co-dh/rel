@@ -10,7 +10,7 @@ states it as `theorem <name> … by Rel.Lang.Tm.<name>_den`. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `R;H ≤ R` for `R;H ≜ R ∩ (R° ⇒ H)`. -/
 theorem Tm.rh_le_r_den {A : Obj} {R H : Tm A A} (ρ : Val) :
@@ -32,7 +32,7 @@ theorem Tm.new_eq_cons_den {X Y Z V W : Obj} {T : Tm X V} {R : Tm Y Z} {K : Tm (
   refine Core.Rel.ext fun xy w => ?_
   simp only [Tm.den]
   obtain ⟨x, y⟩ := xy
-  simp only [Core.Rel.rpair, Relation.Comp, Core.Rel.graph, Core.Rel.id]
+  simp only [Core.Rel.rpair, Relation.Comp, Core.Rel.graph]
   simp [Prod.exists]
   constructor
   · rintro ⟨b, hR, a, hT, hk⟩
@@ -57,7 +57,7 @@ theorem Tm.cons_mono_r_den {L G V : Obj} {K : Tm (.prod V L) L} {l : Tm L G} {O 
   have sl := fun_of_simple hs
   refine fun sx w h => ?_
   obtain ⟨s, x⟩ := sx
-  simp [Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, flip, Function.flip_def, Prod.exists] at h ha hb hb' ⊢
+  simp [Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, flip, Function.flip_def, Prod.exists] at h ha hb hb' ⊢
   obtain ⟨y, ⟨n0, ⟨m, hm, hO⟩, hy⟩, hK⟩ := h
   obtain ⟨m', hu1⟩ := eu m
   obtain ⟨v, hlw⟩ := el w
@@ -81,7 +81,7 @@ theorem Tm.van718_den {B : Obj} {T X : Tm (.arr (.arr B)) (.arr (.arr B))}
         (Tm.headConvBody (B := .arr B))) X)).den ρ := by
   refine fun p r h => ?_
   obtain ⟨a, x⟩ := p
-  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, Core.Rel.id, flip, Function.flip_def, Prim.den_tau, Prim.den_cons, Prod.exists] at h ⊢
+  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.rpair, Core.Rel.graph, flip, Function.flip_def, Prim.den_tau, Prim.den_cons, Prod.exists] at h ⊢
   obtain ⟨a1, y, ⟨⟨a2, h1, h2⟩, x2, h3, hT⟩, a3, b1, ⟨⟨a4, h4, h5⟩, x3, h6, h7⟩, h8⟩ := h
   obtain rfl := h1.symm
   obtain rfl := h2

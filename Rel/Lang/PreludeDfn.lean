@@ -57,7 +57,7 @@ theorem Tm.estDef_row (ρ : Val) {B : Obj} (Q : Tm B B) : (Tm.estDef Q).den ρ =
   rw [Tm.est_den]
   funext xs b
   apply propext; rw [estDen_iff]
-  simp [Tm.estDef, pairTest, Tm.den, Tm.argDen, Val.args, Val.bind, Tm.dom_den, Core.Rel.id, Core.Rel.graph, Core.Rel.rpair]
+  simp [Tm.estDef, pairTest, Tm.den, Tm.argDen, Val.args, Val.bind, Tm.dom_den, Core.Rel.graph, Core.Rel.rpair]
   intro hb
   constructor
   · intro h c hc hne
@@ -121,15 +121,15 @@ theorem Tm.foldIDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   rw [← Tm.foldIDef_row ρ (.var 3) (.var 4) x hx w]
   have hran := @Prim.den_ranRow
   simp only [ranRow] at hran
-  have hRU : min (Core.Rel.id (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))).El)
+  have hRU : min (@Eq (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))).El)
       (Relation.Comp (flip (Core.Rel.rpair (ρ 0 ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ))
         (Relation.Comp Top.top (ρ 1 ((Obj.atom .u1).inst ph σ) ((Obj.atom .u1).inst ph σ)))))
       (flip (flip (Core.Rel.rpair (ρ 0 ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ))
         (Relation.Comp Top.top (ρ 1 ((Obj.atom .u1).inst ph σ) ((Obj.atom .u1).inst ph σ))))))) =
-      Core.Rel.id (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))).El := by
+      @Eq (Obj.inst ph σ ((Obj.atom .general).prod (Obj.atom .u1))).El := by
     funext p q
     apply propext
-    simp [Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.rpair, hU0, hU1]
+    simp [Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.rpair, hU0, hU1]
     rintro rfl; rfl
   have key : ∀ {E V : Obj} (Te Te' : _root_.Rel V.El V.El) (TS : _root_.Rel (Obj.prod V E).El V.El),
       (∀ v, (∃ a, Te a v) ↔ ∃ a, Te' a v) → foldDen Te TS = foldDen Te' TS := fun Te Te' TS h => by
@@ -139,7 +139,7 @@ theorem Tm.foldIDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
   · exact Iff.rfl
   case hseed =>
     intro v
-    simp only [Tm.ran_den, Tm.den, Core.Rel.id, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rpair]
+    simp only [Tm.ran_den, Tm.den, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rpair]
     simp only [exists_eq_left, true_and]
     simp only [exists_eq_left, true_and, Pi.top_apply, Prop.top_eq_true, and_self]
     exact ⟨fun ⟨_, _, _, h⟩ => h, fun h => ⟨_, ⟨0, by simp [USize.toNat_ofNat]⟩, rfl, h⟩⟩
@@ -147,7 +147,7 @@ theorem Tm.domDef_row (ρ : Val) {A B : Obj} (R : Tm A B) (x : A.El) (hx : Short
     (Tm.domDef R).den ρ x w ↔ (Tm.dom R).den ρ x w := by
   -- `⟨𝟙,R⟩π₁` keeps `a` with some `b` of `R`: `𝟙 ∩ R R°` (`Prim.den_domRow`), the row's meaning at every object
   simp only [Tm.domDef, Tm.dom, Tm.den, Tm.argDen, Prim.den_domRow, Relation.Comp, Core.Rel.rpair, Pi.inf_apply, inf_Prop_eq,
-    flip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
+    flip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨⟨a, b⟩, ⟨rfl, hb⟩, rfl⟩; exact ⟨rfl, b, hb, hb⟩
   · rintro ⟨rfl, b, hb, -⟩; exact ⟨(x, b), ⟨rfl, hb⟩, rfl⟩
@@ -178,7 +178,7 @@ theorem Tm.nilDef_row (ρ : Val) {A B : Obj} (x : A.El) (hx : Short A x) (w : (O
 /-- A pair test `τ(Q)` holds on the diagonal point `(a, b)` exactly when `a Q b`. -/
 theorem Tm.pairTest_den (ρ : Val) {B : Obj} (Q : Tm B B) (a b : B.El) :
     (pairTest Q).den ρ (a, b) (a, b) ↔ Q.den ρ a b := by
-  simp [pairTest, Tm.dom_den, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.graph, Core.Rel.id]
+  simp [pairTest, Tm.dom_den, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.graph]
 
 theorem Tm.frontDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (x : (Obj.arr B).El) (hx : Short _ x) (w : (Obj.arr B).El) :
     (Tm.frontDef Q).den ρ x w ↔ (Tm.front (pairTest Q)).den ρ x w := by
@@ -336,7 +336,7 @@ theorem Tm.lengthDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {P :
   simp only [Tm.lengthDef, Tm.den, Tm.argDen, Gen.atom_zero, cast_eq] at hl hz ⊢
   rw [foldDen_start] at hl ⊢
   erw [Prim.den_ranRow]
-  simp only [hz, hb, h0, and_true, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Relation.Comp, flip, Function.flip_def, Gen.relVZero_rep ρ,
+  simp only [hz, hb, h0, and_true, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Gen.relVZero_rep ρ,
     exists_eq_left, exists_eq_left', and_self, exists_const, Tm.cut1, Tm.den] at hl ⊢
   exact hl
 
@@ -357,7 +357,7 @@ theorem Tm.sumDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {P : (O
   simp only [Tm.sumDef, Tm.den, Tm.argDen, Gen.atom_zero, cast_eq] at hl hz ⊢
   rw [foldDen_start] at hl ⊢
   erw [Prim.den_ranRow]
-  simp only [hz, hb, h0, and_true, Pi.inf_apply, inf_Prop_eq, Core.Rel.id, Relation.Comp, flip, Function.flip_def, Gen.relVZero_rep ρ,
+  simp only [hz, hb, h0, and_true, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Gen.relVZero_rep ρ,
     exists_eq_left, exists_eq_left', and_self, exists_const, Tm.cut2, Tm.den] at hl ⊢
   exact hl
 

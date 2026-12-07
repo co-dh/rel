@@ -8,7 +8,7 @@ public import Rel.Run.Lang.Elab
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 open scoped Rel.Core.Rel
 
 /-! ### `convTm` read back: the converse it builds means the converse (§4.2) -/
@@ -371,7 +371,7 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
             ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ∘r S.den ρ) ∘r (graph Prod.snd ⊓ graph Prod.fst ∘r S.den ρ)°) ∘r
               graph Prod.fst) = _
           rw [hr]; funext q a; apply propext
-          simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.id, graph, rpair, Prod.exists,
+          simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, graph, rpair, Prod.exists,
             Prod.mk.injEq]
           constructor
           · rintro ⟨a1, c1, ⟨⟨b, rfl, h1⟩, rfl⟩, a2, c2, ⟨⟨rfl, rfl⟩, w, ⟨rfl, x, rfl, h2⟩, -⟩, rfl⟩
@@ -391,7 +391,7 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
               ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ∘r R.den ρ) ∘r (graph Prod.snd ⊓ graph Prod.fst ∘r R.den ρ)°) ∘r
                 (rpair (graph Prod.snd) (graph Prod.fst) ∘r graph Prod.snd))) = _
           rw [hs]; funext q a; apply propext
-          simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.id, graph, rpair, Prod.exists,
+          simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, graph, rpair, Prod.exists,
             Prod.mk.injEq]
           constructor
           · rintro ⟨b1, a1, ⟨rfl, c, rfl, h2⟩, a2, b2, ⟨rfl, rfl⟩, a3, b3, ⟨⟨rfl, rfl⟩, w, ⟨rfl, x, rfl, h1⟩, -⟩,
@@ -815,7 +815,7 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
             ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ∘r S'.den ρ) ∘r (graph Prod.snd ⊓ graph Prod.fst ∘r S'.den ρ)°) ∘r
               graph Prod.fst) = _
           rw [hr' r' hr]; funext q a; apply propext
-          simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.id, graph, rpair, Prod.exists,
+          simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, graph, rpair, Prod.exists,
             Prod.mk.injEq]
           constructor
           · rintro ⟨a1, c1, ⟨⟨b, rfl, h1⟩, rfl⟩, a2, c2, ⟨⟨rfl, rfl⟩, w, ⟨rfl, x, rfl, h2⟩, -⟩, rfl⟩
@@ -840,7 +840,7 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
               ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ∘r R'.den ρ) ∘r (graph Prod.snd ⊓ graph Prod.fst ∘r R'.den ρ)°) ∘r
                 (rpair (graph Prod.snd) (graph Prod.fst) ∘r graph Prod.snd))) = _
           rw [hs s' hs']; funext q a; apply propext
-          simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.id, graph, rpair, Prod.exists,
+          simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, graph, rpair, Prod.exists,
             Prod.mk.injEq]
           constructor
           · rintro ⟨b1, a1, ⟨rfl, c, rfl, h2⟩, a2, b2, ⟨rfl, rfl⟩, a3, b3, ⟨⟨rfl, rfl⟩, w, ⟨rfl, x, rfl, h1⟩, -⟩,

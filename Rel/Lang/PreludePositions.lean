@@ -17,7 +17,7 @@ public import Rel.Programs.Prelude
 
 namespace Rel.Lang
 
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 open Classical
 
 /-- `s ≜ cat° dom(π₂ at(0) p) π₁`: `xs` to its prefixes `ys` with `xs = ys ⧺ zs` and the head of `zs` in `dom p`. -/
@@ -37,7 +37,7 @@ theorem Tm.positionsBody_den (ρ : Val) {B : Obj} (s : Tm (.arr B) (.arr B)) (L 
     (w : List Int64) :
     (Tm.positionsBody s L).den ρ xs w ↔
       (∀ pre, s.den ρ xs pre → ∃ n, L.den ρ pre n) ∧ lamDen (s.den ρ ∘r L.den ρ) xs w := by
-  simp only [Tm.positionsBody, Tm.den, Tm.dom_den, Core.Rel.id,
+  simp only [Tm.positionsBody, Tm.den, Tm.dom_den,
     flip, Function.flip_def]
   constructor
   · rintro ⟨b, ⟨rfl, hn⟩, hl⟩
@@ -52,7 +52,7 @@ theorem Tm.positionsBody_den (ρ : Val) {B : Obj} (s : Tm (.arr B) (.arr B)) (L 
 theorem Tm.positionsS_den (ρ : Val) {B : Obj} (p : Tm B B) (xs pre : List B.El) :
     (Tm.positionsS p).den ρ xs pre ↔ ∃ k, ∃ h : k < xs.length, pre = xs.take k ∧ ∃ c, p.den ρ xs[k] c := by
   simp only [Tm.positionsS, Tm.den, Tm.dom_den, Prim.den_uncat,
-    Core.Rel.id, flip, Function.flip_def, Relation.Comp, Core.Rel.graph, Pi.inf_apply, inf_Prop_eq, Tm.at0_den]
+    flip, Function.flip_def, Relation.Comp, Core.Rel.graph, Pi.inf_apply, inf_Prop_eq, Tm.at0_den]
   constructor
   · rintro ⟨b, hxs, b₁, ⟨rfl, d, ⟨_, rfl, y, ⟨h, rfl⟩, hy⟩, -⟩, rfl⟩
     obtain ⟨a, c⟩ := b

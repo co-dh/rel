@@ -10,7 +10,7 @@ freyd states each row over a relator parameter; here it is the list instance `F(
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- The list relator preserves `∩` of ANY two relations (elementwise, equal lengths), which subsumes
     freyd's coreflexive case. -/

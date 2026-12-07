@@ -11,7 +11,7 @@ vacuous. Each lemma is `Rel/Programs/Aop/A7_1.lean`'s theorem of that name. -/
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `∋` on `P(A)` after `𝟙`, as `∋°\R` elaborates it: a set to its members (`Tm.setMem_iff`). -/
 theorem Tm.setMemId_iff {A : Obj} (ρ : Val) (s : (Obj.set A).El) (a : A.El) :
@@ -100,7 +100,7 @@ theorem Tm.estPairTest_den {B : Obj} (Q : Tm B B) (ρ : Val) :
   refine Core.Rel.ext fun xs c => ?_
   rw [Tm.est_den]
   refine (estDen_iff _ xs c).trans ?_
-  simp only [Tm.pairTest_den, Core.Rel.ldiv_apply, flip, Function.flip_def, Core.Rel.id]
+  simp only [Tm.pairTest_den, Core.Rel.ldiv_apply, flip, Function.flip_def]
   refine and_congr_right fun _ => ?_
   refine ⟨fun h a ha => ?_, fun h ⟨a, ha, hne, hq⟩ => ?_⟩
   · by_cases hq : Q.den ρ c a

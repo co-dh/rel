@@ -9,7 +9,7 @@ public section
 namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-! ### `foldStep = [nil, snoc]° F(X) [⊤ ran(e), S]` and its `ʳ` twin, so `foldUP` `foldrUP` are `hyloUP` -/
 
@@ -41,7 +41,7 @@ theorem foldStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _r
   funext X xs w
   refine propext ?_
   simp only [foldStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
-    Core.Rel.id, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
+    flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldF E).relator.map Y = Sum.LiftRel (𝟙 Unit) (rprodMap Y (𝟙 E.El)) :=
     fun _ => rfl
   simp only [hm]
@@ -65,7 +65,7 @@ theorem foldrStep_eq {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _
   funext X xs w
   refine propext ?_
   simp only [foldrStep, hyloStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply,
-    Core.Rel.id, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
+    flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   have hm : ∀ Y : _root_.Rel E.arr.El V.El, (foldrF E).relator.map Y = Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 E.El) Y) :=
     fun _ => rfl
   simp only [hm]

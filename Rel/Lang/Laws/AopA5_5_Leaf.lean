@@ -8,7 +8,7 @@ import Rel.Lang.Laws.FoldUP
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
-open Rel.Core.Rel hiding id inl inr junc
+open Rel.Core.Rel hiding inl inr junc
 
 /-- Banana split: a fork of two left folds is one fold on the product carrier, each step seeing only its own
     component. By length: both sides start at the pair of the two ranges and take `u ↦ (S u₁ x, S' u₂ x)`. -/
@@ -27,7 +27,7 @@ theorem Tm.pair_relCata_eq_relCata_pair_den {E V W : Obj} {e : Tm .one V} {e' : 
     obtain rfl := List.length_eq_zero_iff.1 h
     show foldDen _ _ [] x ∧ foldDen _ _ [] y ↔ _
     rw [foldDen_empty, foldDen_empty, foldDen_empty]
-    simp only [Tm.ran_den, Tm.den, rpair, Core.Rel.id, flip, Function.flip_def]
+    simp only [Tm.ran_den, Tm.den, rpair, flip, Function.flip_def]
     constructor
     · rintro ⟨⟨_, rfl, b, hb, -⟩, ⟨_, rfl, b', hb', -⟩⟩
       cases b
@@ -67,7 +67,7 @@ theorem Tm.relCata_mapAlg_cancel_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod 
   · simp [Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Prim.den_nilRow,
       nilDen, Tm.ran_den]
     rw [foldDen_empty]
-    simp only [Core.Rel.inter_apply, Core.Rel.id, Core.Rel.comp_apply, flip, Function.flip_def]
+    simp only [Core.Rel.inter_apply, Core.Rel.comp_apply, flip, Function.flip_def]
     constructor
     · rintro ⟨_, rfl, b, -, hb⟩
       exact ⟨b, hb⟩
