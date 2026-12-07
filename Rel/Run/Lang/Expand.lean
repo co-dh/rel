@@ -1243,6 +1243,19 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
     mine := (n, wrap n (callDef env₀ p n qs e ty vs c emitter calls (convs prog) d)) :: mine
   pure (env, ds, pr, cs, (ths, bad), specs, rt, io)
 
+/-- `o` with each object name `q` renames, the rest as written: the names of a declared type. -/
+def _root_.Rel.Lang.OExp.qual (q : String → String) : OExp → OExp
+  | .name p n => .name p (q n)
+  | .prod a b => .prod (a.qual q) (b.qual q)
+  | .sum a b => .sum (a.qual q) (b.qual q)
+  | .list a => .list (a.qual q)
+  | .set a => .set (a.qual q)
+  | .nonEmpty a => .nonEmpty (a.qual q)
+  | .each p o a => .each p (o.qual q) (a.qual q)
+  | .app p n as => .app p n (as.attach.map fun ⟨a, _⟩ => a.qual q)
+  | .fix p o => .fix p (o.qual q)
+  | o@(.var ..) => o
+
 /-- What the program `own` declares, `prog`, read after the programs `homes` its names reach (their definitions
     and objects), each read in order with its own resolver `res h` (module design §2.3), its definitions in scope
     for the next by constant. A definition whose constant `calls` holds is called, not expanded. With no `res`, a
@@ -1267,12 +1280,19 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
     specs := sp
     let cn (y : String) : String := if rt.any (·.1 == y) then y else (Parse.constOf h y).toString
     io := io ++ io'.map (·.rename cn)
-    rt := rt'.map fun (y, P, ys) => (cn y, { P with name := cn P.name }, ys.map (·.map cn))
+    -- a declared type names its objects by their constants, as the importer's `objs` keys them: the importer's scope
+    -- may hold two programs' `N`, which the home's own `N` is not (design §2.3)
+    let qo (n : String) : String := match (e.objs.lookup (Parse.constOf h n).toString), res h n with
+      | some _, _ => (Parse.constOf h n).toString
+      | none, .ext x => if x.obj then x.const.toString else n
+      | _, _ => n
+    let qt (t : OExp × OExp) : OExp × OExp := (t.1.qual qo, t.2.qual qo)
+    rt := rt'.map fun (y, P, ys) => (cn y, { P with name := cn P.name, ty := P.ty.map qt }, ys.map (·.map cn))
     for d in hp do
       if let some (k, x) := Parse.extOf h d then
         match x.obj, e.objs.lookup x.const.toString, e.defs.lookup k with
         | true, some i, _ => xo := (x.const, i) :: xo
-        | false, _, some df => ext := (x.const, df) :: ext
+        | false, _, some df => ext := (x.const, { df with tys := df.tys.map (·.map qt) }) :: ext
         | _, _, _ => pure ()
   let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i) }
   let (e, ds, ps, cs, ths, os, _, io') ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs

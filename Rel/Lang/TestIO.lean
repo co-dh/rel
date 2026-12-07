@@ -164,8 +164,8 @@ rel_program wunknownT where
     test y = {(1,3)} where zz ≜ {(1,2),(2,3)}
 
 rel_program wbase2 where
-    obj M
-    input x : M ⟶ M from "x2"
+    obj N
+    input x : N ⟶ N from "x2"
 
 /-- error: line 174, col 5: ambiguous name `x`: it is [Rel.Lang.TestIO.wbase.x, Rel.Lang.TestIO.wbase2.x] -/
 #guard_msgs in
