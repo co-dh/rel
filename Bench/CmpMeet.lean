@@ -2,6 +2,9 @@ import Rel.Programs.FrameJoin
 
 namespace Rel.Lang.TestCmpMeet
 
+-- a declared object of 10⁵+ values nests the elaborated term past the default depth; `lakefile.lean` gives RelBench the stack
+set_option maxRecDepth 100000
+
 -- 10⁵ rows over the object `M` of 10⁶ values: `P` the positions 0…99999 (five digits), `R0` each position to its
 -- successor and to its half, 2·10⁵ distinct rows on 10⁵ positions (`count` counts positions). By hand: `i ≥ i div 2`
 -- always and `i ≥ i+1` never, so `R0 ∩ ≥` is the half rows, its range 0…49999; `i < i+1` always and `i < i div 2`
@@ -25,6 +28,6 @@ rel_program cmpMeetBig where
 #guard_msgs in
 open Rel.Programs.prelude Rel.Programs.frame cmpMeetBig in
 rel_program cmpMeetBad where
-    bad : M ⟶ M ≜ P ≤ P
+    bad : M ⟶ M ≜ cmpMeetBig.P ≤(M,M) cmpMeetBig.P
 
 end Rel.Lang.TestCmpMeet

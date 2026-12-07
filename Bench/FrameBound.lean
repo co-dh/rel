@@ -9,13 +9,16 @@ import Rel.Programs.FrameJoin
 
 namespace Rel.Lang.TestFrameBound
 
+-- a declared object of 10⁵+ values nests the elaborated term past the default depth; `lakefile.lean` gives RelBench the stack
+set_option maxRecDepth 100000
+
 open Rel.Programs.prelude Rel.Programs.frame in
 rel_program frameBoundT where
     obj M = 0…499999
     below(b : 1 ⟶ M) : M ⟶ M ≜ dom(⟨𝟙, ⊤ b⟩div {(0,0)})
     x : M ⟶ M ≜ below({(∗,5000)})
     test count(x) = {(∗,5000)}
-    test summarize(F(x ⟨𝟙, ⊤ {(∗,10)}⟩mod) sum, x) = {(∗,22500)}
+    test summarize(L(x ⟨𝟙, ⊤ {(∗,10)}⟩mod) sum, x) = {(∗,22500)}
     test agg((x ⟨𝟙, ⊤ {(∗,10)}⟩mod)°, length) = below({(∗,10)}) ⊤ {(∗,500)}
 
 
