@@ -16,15 +16,15 @@ rel_program cmpMeetBig where
     d5 : 1 ⟶ M ≜ ⟨d4, D⟩ ⟨⟨π₁, ⊤ {(∗,10)}⟩times, π₂⟩plus
     P : M ⟶ M ≜ ran(d5)
     R0 : M ⟶ M ≜ (P succ) ∪ (P ⟨𝟙, ⊤ {(∗,2)}⟩div)
-    check count(R0) = {(∗,100000)}
-    check count(ran(R0 ∩ ≥)) = {(∗,50000)}
-    check count(ran(R0 ∩ <)) = {(∗,100000)}
-    check R0 ∩ 𝟙 = {(0,0)}
-    bad : M ⟶ M ≜ P ≤ P
+    test count(R0) = {(∗,100000)}
+    test count(ran(R0 ∩ ≥)) = {(∗,50000)}
+    test count(ran(R0 ∩ <)) = {(∗,100000)}
+    test R0 ∩ 𝟙 = {(0,0)}
 
-#guard cmpMeetBig.failures.map toString == ["bad: cross: 100000 values of the left object by 100000 of the right " ++
-  "is 10000000000 pairs, past the bound 268435456: a relation on two whole objects (`≤`, `<`, `⊤`) read where " ++
-  "nothing bounds it to fewer pairs; meet it with a table (`T ∩ ≤` tests T's pairs only) or compose a smaller " ++
-  "table on each side (`K ≤ L`)"]
+/-- error: rel_program Rel.Lang.TestCmpMeet.cmpMeetBad: bad: cross: 100000 values of the left object by 100000 of the right is 10000000000 pairs, past the bound 268435456: a relation on two whole objects (`≤`, `<`, `⊤`) read where nothing bounds it to fewer pairs; meet it with a table (`T ∩ ≤` tests T's pairs only) or compose a smaller table on each side (`K ≤ L`) -/
+#guard_msgs in
+open Rel.Programs.prelude Rel.Programs.frame cmpMeetBig in
+rel_program cmpMeetBad where
+    bad : M ⟶ M ≜ P ≤ P
 
 end Rel.Lang.TestCmpMeet

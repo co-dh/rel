@@ -19,11 +19,11 @@ rel_program quicksort where
     z : 1 ⟶ [N] ≜ {(∗,5 4 3 2 1)}
     e : 1 ⟶ [N] ≜ nil                             -- the empty array
 
-    join : ([α]×α)×[α] ⟶ [α] ≜ (snoc×𝟙)cat        -- p.154 join(x,a,y) = x ⧺ [a] ⧺ y
+    join : ([A]×A)×[A] ⟶ [A] ≜ (snoc×𝟙)cat        -- p.154 join(x,a,y) = x ⧺ [a] ⧺ y
     -- p.155 check': (x,a,y) with b ≤ a for every b in x and a ≤ b for every b in y
-    check' : ([α]×α)×[α] ⟶ ([α]×α)×[α] ≜ dom(π₁⟨π₂,π₁⟩cor(≥/∋)) ∩ dom(⟨π₁π₂,π₂⟩cor(≤/∋))
+    check' : ([A]×A)×[A] ⟶ ([A]×A)×[A] ≜ dom(π₁⟨π₂,π₁⟩cor(≥/∋)) ∩ dom(⟨π₁π₂,π₂⟩cor(≤/∋))
     -- p.155 split ⊆ check' join° perm
-    split : [α] ⟶ ([α]×α)×[α] ≜ perm join° check'
+    split : [A] ⟶ ([A]×A)×[A] ≜ perm join° check'
 
     /- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
 
@@ -34,13 +34,12 @@ rel_program quicksort where
 
     C : [N] ⟶ [N] ≜ ran((x ∪ y ∪ z ∪ e)perm)
 
-    check x sort' = {(∗,1 2 3)}
-    check y sort' = {(∗,1 2 2)}
-    check z sort' = {(∗,1 2 3 4 5)}
-    check e sort' = {(∗,[])}
-    check C sort' ⊑ C perm ordered(≤)             -- p.154 flatten ⦇[nil, split°]⦈° ⊆ ordered · perm
-    check C sort' = C perm ordered(≤)
+    test x sort' = {(∗,1 2 3)}
+    test y sort' = {(∗,1 2 2)}
+    test z sort' = {(∗,1 2 3 4 5)}
+    test e sort' = {(∗,[])}
+    test C sort' ⊑ C perm ordered(≤)             -- p.154 flatten ⦇[nil, split°]⦈° ⊆ ordered · perm
+    test C sort' = C perm ordered(≤)
 
-#guard quicksort.ok
 
 end Rel.Programs
