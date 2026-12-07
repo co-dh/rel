@@ -461,19 +461,19 @@ def objNorm (e : Lean.Expr) : MetaM Lean.Expr := do
 /-- `⟦r⟧°` is `⟦r'⟧` for the row `r'` that is `r`'s converse (`conv`), by `Prim.den_conv`: `convTm` elaborates `r°`
     as `r'`, so a law read conversed meets the step's spelling. Only at the `prims` row `r` itself, as `tmE` writes
     it (`toExpr`); its membership and the two lookups are `rfl`. -/
-def convRow : Meta.Simp.Simproc := fun e => do
-  let some d := e.app4? ``flip |>.map (·.2.2.2) | return .continue
-  unless d.isAppOfArity `Rel.Lang.Prim.den 4 do return .continue
-  let #[r, A, B, ss] := d.getAppArgs | return .continue
+def convRow (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
+  let some d := e.app4? ``flip |>.map (·.2.2.2) | return none
+  unless d.isAppOfArity `Rel.Lang.Prim.den 4 do return none
+  let #[r, A, B, ss] := d.getAppArgs | return none
   -- read off the literal, never `whnf`: a row that is not `tmE`'s literal is left alone, and unfolding it is costly
-  let some (Lean.Expr.lit (.strVal s)) := if r.isAppOf ``Prim.mk then r.getAppArgs[0]? else none | return .continue
-  let (some r₀, some t) := (Prim.find? s, (Prim.find? s).bind (·.conv)) | return .continue
-  let some r' := Prim.find? t | return .continue
-  unless toExpr r₀ == r do return .continue
+  let some (Lean.Expr.lit (.strVal s)) := if r.isAppOf ``Prim.mk then r.getAppArgs[0]? else none | return none
+  let (some r₀, some t) := (Prim.find? s, (Prim.find? s).bind (·.conv)) | return none
+  let some r' := Prim.find? t | return none
+  unless toExpr r₀ == r do return none
   -- `Prelude` imports it; a program without it would read no row conversed and miss the law, saying nothing
   unless (← getEnv).contains `Rel.Lang.Prim.den_conv do
     throwError "calcMatch: conversed reading needs Rel.Lang.Prim.den_conv; import Rel.Lang.ConvSpec"
-  let some'(ty x : Lean.Expr) := mkApp2 (mkConst ``Option.some [0]) ty x
+  let some' (ty x : Lean.Expr) := mkApp2 (mkConst ``Option.some [0]) ty x
   let rfl' (a b : Lean.Expr) := do Meta.mkExpectedTypeHint (← Meta.mkEqRefl a) (← Meta.mkEq a b)
   let primTy := mkConst ``Prim
   let found (x : String) := mkApp (mkConst ``Prim.find?) (toExpr x)
@@ -484,7 +484,7 @@ def convRow : Meta.Simp.Simproc := fun e => do
   let hc ← rfl' (mkApp (mkConst ``Prim.conv) r) (some' (mkConst ``String) (toExpr t))
   let h' ← rfl' (found t) (some' primTy (toExpr r'))
   let pr ← Meta.mkEqSymm (mkAppN (mkConst `Rel.Lang.Prim.den_conv) #[r, mem, toExpr t, toExpr r', hc, h', A, B, ss])
-  return .done { expr := mkApp4 (mkConst `Rel.Lang.Prim.den) (toExpr r') B A ss, proof? := some pr }
+  return some (mkApp4 (mkConst `Rel.Lang.Prim.den) (toExpr r') B A ss, pr)
 
 /-- A denotation simplified by `denRules` and `comp_assoc`, `°` pushed through `;`, `∪` and a product's pair
     `⟨π₁R, π₂S⟩` (a row's `F(R,S)°` elaborates pushed, `convTm`, to `F(R°,S°)`, where a law's `G°` at `G := F(R,S)` reads
@@ -517,15 +517,17 @@ def denSimp (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   return { r with proof? := some (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e r.expr)) }
 
 /-- `r` with each row's converse, which `denSimp` leaves pushed to the rows as `flip (Prim.den r …)`, read as its `conv`
-    row (`convRow`). A pass over `denSimp`'s result, never a second `denSimp`: a reading that fails costs only this. -/
-def convRows (r : Meta.Simp.Result) : MetaM Meta.Simp.Result := do
-  let keys ← Meta.withNewMCtxDepth do
-    let (u, v) := (← Meta.mkFreshLevelMVar, ← Meta.mkFreshLevelMVar)
-    let (α, β) := (← Meta.mkFreshExprMVar (mkSort u), ← Meta.mkFreshExprMVar (mkSort v))
-    Meta.DiscrTree.mkPath (mkApp4 (mkConst ``flip [u, v, .zero]) α β (mkSort .zero)
-      (← Meta.mkFreshExprMVar (← mkArrow α (← mkArrow β (mkSort .zero)))))
-  let procs := ({} : Meta.Simp.Simprocs).addCore keys `Rel.Lang.Embed.convRow true (.inl convRow)
-  r.mkEqTrans (← Meta.simp r.expr (← Meta.Simp.mkContext) #[procs]).1
+    row (`convRow`). A pass over `denSimp`'s result by `congrArg` at each such row, never a simp pass: simp's traversal
+    of the unfolded relation costs a failing reading tens of thousands of heartbeats, where this costs a search. -/
+partial def convRows (r : Meta.Simp.Result) : MetaM Meta.Simp.Result := do
+  let rows ← IO.mkRef #[]
+  r.expr.forEachWhere (fun t => !t.hasLooseBVars && t.isAppOfArity ``flip 4) fun t => rows.modify (·.push t)
+  for t in ← rows.get do
+    let some (t', pr) ← convRow t | continue
+    let f ← Meta.withLocalDeclD `x (← Meta.inferType t) fun x =>
+      Meta.mkLambdaFVars #[x] (r.expr.replace fun s => if s == t then some x else none)
+    return ← convRows (← r.mkEqTrans { expr := (mkApp f t').headBeta, proof? := some (← Meta.mkCongrArg f pr) })
+  return r
 
 /-- `a = b` for two denotations that differ only in how a composition is bracketed (a `≜` step unfolds a definition
     into a chain written flat): both sides read by `denSimp`, whose discharger drops a product's guard (`R×S` against
@@ -557,12 +559,14 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
     let (a, b) := (← denSimp (← instantiateMVars proofTy), ← denSimp ty)
     -- two simp forms that differ are a mismatch, never handed to `defEq` of the unsimplified types; they are compared
     -- at default transparency, as a call body's `Tm.den` simp leaves folded can be read under `ρ.bind 0 (ρ 0 A B)` or `ρ`.
-    -- Else (a conversed law only so) each row's converse read as its `conv` row: the law's `U°` at `U := (𝟙×toList) cons`
-    -- against the step's `uncons (𝟙×toNonEmpty)`; compared reducibly, so that a miss costs no unfolding
+    -- Else, and always for a law read conversed, each row's converse read as its `conv` row: the law's `U°` at
+    -- `U := (𝟙×toList) cons` against the step's `uncons (𝟙×toNonEmpty)`; compared reducibly, so that a miss costs no
+    -- unfolding, and a direct reading that rewrote no row is not compared again
     let (a, b) ← if !conv && (← Meta.isDefEq a.expr b.expr) then pure (a, b) else do
-      let (a, b) := (← convRows a, ← convRows b)
-      unless ← Meta.withReducible (Meta.isDefEq a.expr b.expr) do s.restore; return .error true
-      pure (a, b)
+      let (a', b') := (← convRows a, ← convRows b)
+      unless (conv || a'.expr != a.expr || b'.expr != b.expr) && (← Meta.withReducible (Meta.isDefEq a'.expr b'.expr)) do
+        s.restore; return .error true
+      pure (a', b')
     let pr ← a.proof?.elim (pure proof) (Meta.mkEqMP · proof)
     .ok <$> Meta.mkExpectedTypeHint (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) ty
   match ← bySimp proof proofTy false with
