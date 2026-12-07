@@ -34,14 +34,6 @@ theorem Tm.lamNilSingleton_den {A B : Obj} (ρ : Val) :
       simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph, Core.Rel.id, flip, Function.flip_def] at h ⊢
       obtain ⟨_, rfl, rfl⟩ := h; rfl)
 
-/-- The same after any prefix `P` (the elaborator puts the closed source `uni(1)` in front of a closed `nil`). -/
-theorem Tm.lamNilSingletonPre_den {D A B : Obj} {P : Tm D A} (ρ : Val) :
-    (Tm.comp P (Tm.comp (Tm.nil (A := A) (B := B)) (Tm.id (A := .arr B)).setLam)).den ρ
-      = (Tm.comp P (Tm.nil (A := A) (B := B)).setLam).den ρ := by
-  have := Tm.lamNilSingleton_den (A := A) (B := B) ρ
-  simp only [Tm.den] at this ⊢
-  rw [this]
-
 /-- Composition distributes over `∪` on the right. -/
 theorem Tm.compJoin_den {A B C : Obj} {P : Tm A B} {S T : Tm B C} (ρ : Val) :
     (Tm.comp P (Tm.join S T)).den ρ = (Tm.join (Tm.comp P S) (Tm.comp P T)).den ρ := by
