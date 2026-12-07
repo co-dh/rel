@@ -11,10 +11,10 @@ def typStr (s : String) : String := "\"" ++ (s.replace "\\" "\\\\").replace "\""
 
 /-- A step's reason as the calc line writes it: `n(args)` for a cited theorem, `≜ n` for an unfolded definition. -/
 def Why.text : Why → String
-  | .thm _ n _ [] => n
-  | .thm _ n _ args => n ++ "(" ++ ", ".intercalate (args.map (·.show)) ++ ")"
+  | .thm _ n _ [] _ => n
+  | .thm _ n _ args _ => n ++ "(" ++ ", ".intercalate (args.map (·.show)) ++ ")"
   | .unfold _ n => "≜ " ++ n
-  | .hyp _ n _ => n
+  | .hyp _ n _ _ => n
 
 /-- The panels of the calc line `e`: one, or the operands of its branching node, and the symbol between them. -/
 def panelsOf (sc : Scope) (specs : List Once) (what : String) (e : Rel.Lang.Expr) :

@@ -350,4 +350,25 @@ example : setSurface.enumerate.body = Tm.lam Tm.mem := rfl
 example : setSurface.members.body =
     Tm.comp (.lam (B := .atom .general) (.comp .mem (.comp (.prim elemsRow) .mem))) (.prim unelemsRow) := rfl
 
+-- a step's `by` says how its law is used: the tactic gets the law as `h` and the step as its goal, and nothing is searched
+open Rel.Programs.prelude thm in
+rel_program thmBy where
+    theorem eq on x : two 𝟙 = two := calc
+      two 𝟙
+        := unit by exact h
+      two
+    theorem le on x : two 𝟙 ⊑ two := calc
+      two 𝟙
+        ⊑ := unit by exact h.le
+      two
+
+/-- error: line 369, col 5: t: step at line 372, col 7: Rel.Lang.EmbedTest.thm.proof.unit, by its tactic: Unknown identifier `nope` -/
+#guard_msgs in
+open Rel.Programs.prelude thm in
+rel_program thmByFails where
+    theorem t : two 𝟙 ⊑ two := calc
+      two 𝟙
+        ⊑ := unit by exact nope
+      two
+
 end Rel.Lang.EmbedTest

@@ -112,6 +112,7 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
     unless t.getKind == ``cReason do failAt t "expected a reason line `[⊑] := n`"
     unless u.getKind == ``cTerm do failAt u "expected a term after the reason line"
     let q ← posOf u; let x ← expr u[0]; let r ← posOf t[3]
+    let tac := if t[5].getNumArgs == 0 then none else some t[5][1]
     -- a qualified reason, `laws.estMap`, is read as a term reads `m.x`; a bare one is one word
     let m ← match t[3][0] with
       | .ident _ _ c _ => if c.isAtomic then wordOf t[3] else onText t[3] (tokText t[3][0]) Parse.name
@@ -124,7 +125,7 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
       if t[2].getNumArgs != 0 then failAt t[3] s!"`{m}` is a hypothesis of `{n}`, not a definition"
       if t[4].getNumArgs != 0 then failAt t[4] s!"the hypothesis `{m}` takes no arguments"
       unless eqn do failAt t[3] s!"the hypothesis `{m}` is a test applied, not an equation a step can cite"
-      return (q, isEq, x, Why.hyp r m i)
+      return (q, isEq, x, Why.hyp r m i tac)
     let st ← get
     -- a name not the program's is the registry's, through the resolver (§2.3), whose refusal (ambiguous) is the error
     let own := st.known.any (fun k => k.1 == m || k.1 == Parse.infixKey m) || st.thms.contains m
@@ -139,8 +140,10 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
     let args ← if t[4].getNumArgs == 0 then pure [] else t[4][1].getSepArgs.toList.mapM expr
     if t[2].getNumArgs != 0 && !args.isEmpty then failAt t[4] s!"`≜ {m}` unfolds a definition: it takes no arguments"
     let why ← if t[2].getNumArgs == 0 then
-        if isThm then pure (Why.thm r m (if st.thms.contains m then none else ex.map (·.const)) args)
+        if isThm then pure (Why.thm r m (if st.thms.contains m then none else ex.map (·.const)) args tac)
         else failAt t[3] (if isDef then s!"`{m}` is a definition; write `≜ {m}`" else s!"unknown theorem '{m}'")
+      -- an unfolding has no law for a tactic to use: both sides elaborate to one term (`certifyCalc`)
+      else if tac.isSome then failAt t[5] s!"`≜ {m}` unfolds a definition: it takes no `by`"
       else if isDef then pure (Why.unfold r m)
         else failAt t[3] (if isThm then s!"`{m}` is a theorem, not a definition"
           else s!"unknown definition '{m}'")
@@ -823,6 +826,29 @@ def lawInContext (m : DenMemo) (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : Li
   let cs := (holes k ⟨A, B, a⟩ ⟨A, B, b⟩).drop 1
   return .error (refused.getD s!"no part of the step is the cited law ({(Res.chain ⟨A, B, a⟩).length}/{(Res.chain ⟨A, B, b⟩).length} factors, {cs.length} contexts:{cs.map fun (_, u, v) => (Res.chain u).length + 100 * (Res.chain v).length})")
 
+/-- `goal` closed by the tactic `tac` of a step's `by`, with the cited law `law` in its context as `h`: the tactic says
+    how the law is used, so nothing is searched. Lean's error, an unsolved goal or a `sorry` is the step's refusal. -/
+def closeByTactic (law goal : Lean.Expr) (tac : Syntax) : TermElabM (Except String Lean.Expr) := do
+  -- both read with their objects evaluated (`objNorm`), as `calcMatch` reads them: the law names them through its own
+  -- substitution (`Obj.inst ts [Obj.inst ts' σ A] B`), which no tactic unfolds
+  let g ← Meta.mkFreshExprSyntheticOpaqueMVar (← objNorm goal)
+  let (_, g') ← (← g.mvarId!.assert `h (← objNorm (← Meta.inferType law)) law).intro1P
+  -- the tactic's errors go into the step's refusal, not the log: a logged (not thrown) error refuses the step too
+  let log ← Core.getMessageLog
+  Core.resetMessageLog
+  let r ← try
+      let gs ← Term.withoutErrToSorry (Tactic.run g' (Tactic.withoutRecover (Tactic.evalTactic tac)))
+      if gs.isEmpty then pure none else pure (some s!"unsolved goals\n{← (← addMessageContext (Elab.goalsToMessageData gs)).toString}")
+    catch e => pure (some (← (← addMessageContext e.toMessageData).toString))
+  let new ← Core.getMessageLog
+  Core.setMessageLog log; for m in new.toList do unless m.severity == .error do logMessage m
+  let errs ← (new.toList.filter (·.severity == .error)).mapM (·.data.toString)
+  if let some e := r then return .error e
+  unless errs.isEmpty do return .error ("\n".intercalate errs)
+  let p ← instantiateMVars g
+  if p.hasSorry then return .error "the tactic leaves `sorry`"
+  return .ok (← Meta.mkExpectedTypeHint p goal)
+
 /-- The theorem `t` of the program `n` with steps `:= why` then `x` (`theorem t : e = f := calc …`) certified as the chain
     of its steps, `n.proof.t`: a `≜ m` step is `rfl` (the expander inlines definitions, so both sides elaborate to one
     `Tm`), a step citing a theorem is that theorem's own `….proof.m`, joined by `Eq.trans`; a chain with a `⊑` step
@@ -838,10 +864,10 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
   -- the proof constant of a cited theorem: `h.proof.m` for the constant `h.m` the registry gave it, else the program's own
   let cite : Why → Option Name
     | .unfold .. | .hyp .. => none
-    | .thm _ m c _ => match c with
+    | .thm _ m c _ _ => match c with
       | some (.str h m') => some (.str (h ++ `proof) m')
       | _ => some (n ++ `proof ++ Name.mkSimple m)
-  let why := fun (w : Why) => (match w with | .thm _ m _ _ | .unfold _ m | .hyp _ m _ => m : String)
+  let why := fun (w : Why) => (match w with | .thm _ m _ _ _ | .unfold _ m | .hyp _ m _ _ => m : String)
   if eq && steps.any (!·.2.1) then return some s!"{t}: an `=` theorem has `⊑` steps"
   if let some (q, _, _, w) := steps.find? (fun (_, _, _, w) => (cite w).any (!env.contains ·)) then
     return some s!"{t}: step at {q}: no proof constant for {why w}"
@@ -881,7 +907,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
           -- the cited law: a hypothesis is the premise itself, already at `ρ` and `σ`; a theorem is its proof constant
           -- at the citation's objects and arguments, its own premises given below
           let mut pr ← match w, cite w with
-            | .hyp _ h i, _ => match premises[i]? with
+            | .hyp _ h i _, _ => match premises[i]? with
               | some x => pure x
               | none => throwError "rel_program: {q}: {t} has no hypothesis {i + 1}, which `{h}` names"
             | _, some c => pure (mkConst c)
@@ -940,19 +966,25 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             pr := mkApp pr h
             ty := body.instantiate1 h
           let expected ← stepProp a b
-          -- an `=` step may read the cited law right to left
-          let saved ← saveState
-          let whole ← (do match ← calcMatch m pr expected subst with
-            | some p => pure (some p)
-            | none => if isEq then calcMatch m (← Meta.mkEqSymm pr) expected subst else pure none)
-          if whole.isNone then saved.restore
-          -- else the law rewrites one part of the step, inside a context both sides share
-          let (_, _, _, _, _, _, ⟨A, B, tA, tB⟩) := l.sides
-          let proof ← match whole with
-            | some proof => pure proof
-            | none => match ← lawInContext m ρ σ cert.ph q A B tA tB pr expected isEq subst with
+          let tac := match w with | .thm _ _ _ _ t | .hyp _ _ _ t => t | .unfold .. => none
+          let proof ← match tac with
+            | some tac => match ← closeByTactic pr expected tac with
               | .ok proof => pure proof
-              | .error e => return .error s!"step at {q}: {label} proves {← Meta.ppExpr (← Meta.inferType pr)}, not {← Meta.ppExpr expected}; {e}"
+              | .error e => return .error s!"step at {q}: {label}, by its tactic: {e}"
+            | none => do
+              -- an `=` step may read the cited law right to left
+              let saved ← saveState
+              let whole ← (do match ← calcMatch m pr expected subst with
+                | some p => pure (some p)
+                | none => if isEq then calcMatch m (← Meta.mkEqSymm pr) expected subst else pure none)
+              if whole.isNone then saved.restore
+              -- else the law rewrites one part of the step, inside a context both sides share
+              let (_, _, _, _, _, _, ⟨A, B, tA, tB⟩) := l.sides
+              match whole with
+              | some proof => pure proof
+              | none => match ← lawInContext m ρ σ cert.ph q A B tA tB pr expected isEq subst with
+                | .ok proof => pure proof
+                | .error e => return .error s!"step at {q}: {label} proves {← Meta.ppExpr (← Meta.inferType pr)}, not {← Meta.ppExpr expected}; {e}"
           for (m, ph) in opens do
             if let .mvar g ← instantiateMVars m then g.assign (Expand.oE (.atom ph))
           let proof ← instantiateMVars proof

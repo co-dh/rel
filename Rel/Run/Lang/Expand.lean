@@ -1162,7 +1162,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       let ns := e.names ++ f.names ++ (on.map (·.names)).getD [] ++
         hyps.flatMap (fun (a, b) => a.names ++ (b.map (·.2.names)).getD []) ++
         steps.flatMap fun (_, _, x, w) => x.names ++ match w with
-          | .thm _ _ _ xs => xs.flatMap (·.names)
+          | .thm _ _ _ xs _ => xs.flatMap (·.names)
           | .unfold .. | .hyp .. => []
       let ns := ns.map (rtName env rt)
       if let some (y, Y, _) := rt.find? fun (y, _) => ns.contains y && !ps.any (·.name == y) then
@@ -1195,7 +1195,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
               "only `a = b` and `a ⊑ b` are premises of a Lean proof"⟩
             pure (a.pos, rename a, rename b, k)
           let links := steps.map fun (q, _, x, w) => match w with
-            | .thm _ m c xs =>
+            | .thm _ m c xs _ =>
               (q, rename x, xs.map rename, c.elim (localSigs.lookup m) thmSigs)
             | .unfold .. | .hyp .. => (q, rename x, [], none)
           let (c, sp) ← theoremChecks env p n ps (rename e) (rename f) eq premises links specs

@@ -724,11 +724,12 @@ def ObjDef.words : ObjDef → Option (List String)
 /-- A `calc` step's reason (`doc/rel-mss-proof-design.md` §3): `:= n(R, …)` cites the theorem `n` at the
     arguments `args` (none when it has no parameters), `:= ≜ n` unfolds or folds back the definition `n`. The
     cited theorem as the resolver found it: `c`, the registry's constant, or none for the program's own `n`.
-    `:= h` cites the theorem's hypothesis `if h : e = f`, its `i`-th, as a law with no parameters. -/
+    `:= h` cites the theorem's hypothesis `if h : e = f`, its `i`-th, as a law with no parameters.
+    `tac`: the tactic of `… by tac`, which closes the step with the law as the local `h`; none, the law is matched. -/
 inductive Why
-  | thm (p : Pos) (n : String) (c : Option Lean.Name) (args : List Expr)
+  | thm (p : Pos) (n : String) (c : Option Lean.Name) (args : List Expr) (tac : Option Lean.Syntax)
   | unfold (p : Pos) (n : String)
-  | hyp (p : Pos) (n : String) (i : Nat)
+  | hyp (p : Pos) (n : String) (i : Nat) (tac : Option Lean.Syntax)
   deriving Repr, Inhabited
 
 inductive Decl
@@ -891,6 +892,22 @@ deriving instance Lean.ToExpr for Expr
 deriving instance Lean.ToExpr for Body
 deriving instance Lean.ToExpr for Param
 deriving instance Lean.ToExpr for ObjDef
+
+open Lean in
+/-- A step's tactic (`Why`) in the program's constant, without its source positions: `SourceInfo.original` and an
+    identifier's `rawVal` hold the defining file's whole text. Certification reads the parsed syntax, never this. -/
+partial def synExpr : Syntax → Lean.Expr
+  | .missing => mkConst ``Syntax.missing
+  | .node _ k as =>
+    let ty := mkConst ``Syntax
+    let l := as.foldr (fun a l => mkApp3 (.const ``List.cons [0]) ty (synExpr a) l) (mkApp (.const ``List.nil [0]) ty)
+    mkApp3 (mkConst ``Syntax.node) (mkConst ``SourceInfo.none) (toExpr k) (mkApp2 (.const ``List.toArray [0]) ty l)
+  | .atom _ v => mkApp2 (mkConst ``Syntax.atom) (mkConst ``SourceInfo.none) (toExpr v)
+  | .ident _ _ v ps => mkApp4 (mkConst ``Syntax.ident) (mkConst ``SourceInfo.none)
+      (mkApp (mkConst ``String.toRawSubstring) (toExpr v.toString)) (toExpr v) (toExpr ps)
+
+open Lean in local instance : ToExpr Syntax := ⟨synExpr, mkConst ``Syntax⟩
+
 deriving instance Lean.ToExpr for Why
 deriving instance Lean.ToExpr for Decl
 
