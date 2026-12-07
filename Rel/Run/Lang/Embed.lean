@@ -849,12 +849,26 @@ partial def fillsE (k : Nat) (x y u c a : Lean.Expr) : MetaM (Option Lean.Expr) 
       subs := subs.push h
     else if cx != ax then return none
     else if ex then pre := pre.push cx
-  -- the constructor's other explicit arguments are its premises, each `_ = false`
-  let nEx := ((← ctorArgs fc).filter (·.2)).size
-  let refl ← Meta.mkEqRefl (mkConst ``false)
-  -- a premise that does not reduce to `false` fails `mkAppM`'s type check: that is the `none` the caller falls back on
-  try some <$> Meta.mkAppM fc (pre ++ Array.replicate (nEx - pre.size - subs.size) refl ++ subs)
-  catch _ => return none
+  -- the constructor's other explicit arguments are its premises, each `e = false`: left open, so unifying the parts
+  -- states them, then each decided by reducing `e`; one that is not `false` is the `none` the caller falls back on
+  let (ms, bis, _) ← Meta.forallMetaTelescope (← Meta.inferType (mkConst fc))
+  let ex := ((ms.zip bis).filter (·.2.isExplicit)).map (·.1)
+  unless ex.size ≥ pre.size + subs.size do throwError "rel_program: {fc} takes fewer arguments than the node {n} gives"
+  let nPrem := ex.size - pre.size - subs.size
+  -- explicit arguments in order: the node's own (`pre`), the premises (open), the parts' derivations
+  let (given, prem) := (pre ++ subs, (ex.extract pre.size (pre.size + nPrem)))
+  for (m, g) in (ex.extract 0 pre.size ++ ex.extract (pre.size + nPrem) ex.size).zip given do
+    unless ← Meta.isDefEq (← Meta.inferType m) (← Meta.inferType g) <&&> Meta.isDefEq m g do
+      throwError "rel_program: {fc} does not take {← Meta.ppExpr g}"
+  for m in prem do
+    let some (_, e, _) := (← instantiateMVars (← Meta.inferType m)).eq? |
+      throwError "rel_program: {fc}: a premise is not an equation: {← Meta.ppExpr (← Meta.inferType m)}"
+    unless (← Meta.whnfD (← instantiateMVars e)).isConstOf ``false do return none
+    unless ← Meta.isDefEq m (← Meta.mkEqRefl (mkConst ``false)) do
+      throwError "rel_program: {fc}: cannot assign the premise {← Meta.ppExpr (← Meta.inferType m)}"
+  let p ← instantiateMVars (mkAppN (mkConst fc) ms)
+  if p.hasExprMVar then throwError "rel_program: {fc}: an argument is left open in {← Meta.ppExpr p}"
+  return some p
 
 /-- Per factor of the context's chain `cs`, the factor of the filled term it stands for and its `Tm.Fills`: the hole
     `u` itself (taking as many of `as` as `u` has factors), any other factor the next of `as`. -/
@@ -862,9 +876,13 @@ partial def alignE (k : Nat) (x y u : Lean.Expr) :
     List Lean.Expr → List Lean.Expr → MetaM (Option (List (Lean.Expr × Lean.Expr)))
   | [], [] => return some []
   | f :: cs, as => do
-    let (g, as') ← match ← fillsE k x y u f u with
-      | some h => pure ((u, h), as.drop (chainE u).length)
-      | none => match as with
+    let hole ← match f.isAppOfArity ``Tm.var 3, f.getAppArgs with
+      | true, #[_, _, j] => pure ((← Meta.evalNat j) == some k)
+      | _, _ => pure false
+    let (g, as') ← if hole then do
+        let some h ← fillsE k x y u f u | return none
+        pure ((u, h), as.drop (chainE u).length)
+      else match as with
         | g :: as' => do
           let some h ← fillsE k x y u f g | return none
           pure ((g, h), as')
