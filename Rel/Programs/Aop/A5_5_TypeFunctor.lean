@@ -21,7 +21,7 @@ rel_program aopA5_5_TypeFunctor where
 -- not ported: typeMap_fusion_cancel: conjunction of typeMap_fusion and the cata cancel law (foldCancel, Laws/AopA5_5)
 -- not ported: alphaT_natural: same statement as alpha_natural at the list reading
 -- not ported: alpha_natural_split: wrapper over alpha_natural (nil/snoc split), already the two theorems above
--- not ported: alpha_natural nil component: nil elaborates as a cast prelude prim with a universe guard; fmap_nil_den (Laws) does not match it
+-- not ported: alpha_natural nil component: the theorem row listFix.nilF (`π₁ nil L(S) = π₁ nil`, by calc)
 -- not ported: tri_defn: definitional unfolding of tri, no law
 -- not ported: tri_cata_fusion: Horner rule with relational f; not attempted
 

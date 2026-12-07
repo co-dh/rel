@@ -259,7 +259,7 @@ theorem concatNat(S : α ⟶ β) : concat F(S) = F(F(S)) concat := calc
   concat F(S)
     = := concatFold
   ⦇[nil, cat]⦈ F(S)
-    = := foldFusion(nil, cat, nil, (𝟙×F(S))cat, F(S))     // 前提 1：nil F(S) = nil（nilF，Tm.fmap_nil_den）
+    = := foldFusion(nil, cat, nil, (𝟙×F(S))cat, F(S))     // 前提 1：nil F(S) = nil（nilF，calc）
   ⦇[nil, (𝟙×F(S))cat]⦈                                    // 前提 2：cat F(S) = (F(S)×𝟙)((𝟙×F(S))cat)，即 catNat 加 prodCross
     = := fmapFusion(F(S), nil, cat)                       // F(f)⦇[e,S]⦈ = ⦇[e,(𝟙×f)S]⦈，Tm.fmap_fold_den
   F(F(S)) ⦇[nil, cat]⦈
@@ -422,7 +422,7 @@ theorem transNat(S : α ⟶ β) : F(F(S)) trans ⊑ trans F(F(S)) := calc
 
 - `Programs/Prelude.lean:68`（`head`）之后加一行：`nonEmpty : [α] ⟶ [α] ≜ dom(head)`，注释「the non-empty lists, as a coreflexive」。
 - 新文件 `Programs/ListFix.lean`：import `Rel.Programs.Prelude`、`Rel.Lang.Laws.ListFix`、`Rel.Lang.Laws.AopA5_5`、`Rel.Lang.Laws.AopA5_5_TypeFunctor`；`open Rel.Programs.prelude in rel_program listFix where`。在 `Lang/AllPrograms.lean:141` 旁加 `import Rel.Programs.ListFix`。
-- 定理行，陈述照 §3 的表，`by Rel.Lang.Tm.<名>_den`：`foldrNil` `foldrCons` `foldrFusion`（`Tm.foldr_fusion_den`）`typeFunctor` `prodCross` `zipLax2` `tauNat` `fold1Fmap` `fold1Lax` `catNat` `concatFold`，加 `nilF(S : α ⟶ β) : nil F(S) = nil`（`Tm.fmap_nil_den`，`Laws/AopA5_5_TypeFunctor.lean:107`）。参数的类型照 prelude 的 `foldrUP`（`Prelude.lean:106`）的写法。
+- 定理行，陈述照 §3 的表，`by Rel.Lang.Tm.<名>_den`：`foldrNil` `foldrCons` `foldrFusion`（`Tm.foldr_fusion_den`）`typeFunctor` `prodCross` `zipLax2` `tauNat` `fold1Fmap` `fold1Lax` `catNat` `concatFold`，加 `nilF(S : α ⟶ β) : nil F(S) = nil`（calc 证明）。参数的类型照 prelude 的 `foldrUP`（`Prelude.lean:106`）的写法。
 - 把 `foldFusion`（`Programs/Aop/A5_5.lean:9`）与 `fmapFusion`（`Programs/Aop/A5_5_TypeFunctor.lean:16`）两行原样移入；那两个程序的 `open`（`A5_5.lean:6`、`A5_5_TypeFunctor.lean:7`）加 `Rel.Programs.listFix`，文件加 import。引用这两条的程序只有它们自己所在的两个（`Rel/Programs` 下的文本搜索，f17abd8），没有别的 `open` 要改。
 - §4 的两个 calc `consNat` `concatNat`。
 - 某一行的陈述与 Lean 定理的项对不上时：照该定理的 doc comment 调整陈述的写法（不改 Lean）；仍不过则停下报告。未定点（唯一）：`foldFusion` 的前提的交付（§4 末）。

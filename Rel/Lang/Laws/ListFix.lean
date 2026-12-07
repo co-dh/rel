@@ -728,13 +728,6 @@ theorem alBridge_den {A : Obj} (ρ : Val) :
   · simp [flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.rpair, alphaNonEmptyEl, eq_comm]
 
-/-- `α X = Y ⟹ X = α° Y`, by `α° α = 𝟙`. -/
-theorem alSolve_den {A B : Obj} {X : Tm (.nonEmpty A) B} {Y : Tm (.sum A (.prod A (.nonEmpty A))) B} (ρ : Val)
-    (h : (Tm.comp (.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)) X).den ρ = Y.den ρ) :
-    X.den ρ = (Tm.comp (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A)))) Y).den ρ := by
-  rw [Tm.den_comp_eq, ← h, Tm.den_comp_eq, ← Relation.comp_assoc, ← Tm.den_comp_eq, alConvAl_den]
-  simp only [Tm.den, Relation.eq_comp]
-
 /-- `toNonEmpty α° Y` split by the two cases of `α`: the singleton `τ°`, or `cons°` with the tail non-empty. -/
 theorem alSplit_den {A B : Obj} {Y : Tm (.sum A (.prod A (.nonEmpty A))) B} (ρ : Val) :
     (Tm.comp (Tm.comp (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A))
