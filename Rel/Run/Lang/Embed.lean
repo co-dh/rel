@@ -832,7 +832,8 @@ def closeByTactic (law goal : Lean.Expr) (tac : Syntax) : TermElabM (Except Stri
   -- both read with their objects evaluated (`objNorm`), as `calcMatch` reads them: the law names them through its own
   -- substitution (`Obj.inst ts [Obj.inst ts' σ A] B`), which no tactic unfolds
   let g ← Meta.mkFreshExprSyntheticOpaqueMVar (← objNorm goal)
-  let (_, g') ← (← g.mvarId!.assert `h (← objNorm (← Meta.inferType law)) law).intro1P
+  let .mvar gid := g | throwError "closeByTactic: a fresh goal is no metavariable: {g}"
+  let (_, g') ← (← gid.assert `h (← objNorm (← Meta.inferType law)) law).intro1P
   -- the tactic's errors go into the step's refusal, not the log: a logged (not thrown) error refuses the step too
   let log ← Core.getMessageLog
   Core.resetMessageLog
