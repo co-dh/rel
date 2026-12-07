@@ -472,6 +472,114 @@ private theorem unpacked_le_minimum {a b c : UnpackedFloat} (ha : c.le a = true)
   · exact ha
   · exact hb
 
+/-! ### Part C2: `maximum` helpers and `unpack_maximum` -/
+
+private theorem unpacked_maximum_eq_left_or_right (a b : UnpackedFloat) :
+    a.maximum b = a ∨ a.maximum b = b := by
+  cases a with
+  | notANumber => left; rfl
+  | infinity _ =>
+    cases b with
+    | notANumber => right; rfl
+    | infinity _ | zero _ | finite _ _ _ _ =>
+      simp only [UnpackedFloat.maximum]
+      split <;> first | (right; rfl) | (left; rfl)
+  | zero sa =>
+    cases sa <;> cases b with
+    | notANumber => right; rfl
+    | zero sb => cases sb <;> first | (left; rfl) | (right; rfl)
+    | infinity _ | finite _ _ _ _ =>
+      simp only [UnpackedFloat.maximum]
+      split <;> first | (right; rfl) | (left; rfl)
+  | finite _ _ _ _ =>
+    cases b with
+    | notANumber => right; rfl
+    | infinity _ | zero _ | finite _ _ _ _ =>
+      simp only [UnpackedFloat.maximum]
+      split <;> first | (right; rfl) | (left; rfl)
+
+private theorem unpack_maximum (a b : Float.Model) :
+    (a.maximum b).unpack = a.unpack.maximum b.unpack := by
+  unfold Float.Model.maximum
+  rcases unpacked_maximum_eq_left_or_right a.unpack b.unpack with h | h <;> rw [h, pack_unpack]
+
+private theorem unpacked_le_maximum_left {a b : UnpackedFloat} (ha : a.isNaN = false)
+    (hb : b.isNaN = false) : a.le (a.maximum b) = true := by
+  cases a with
+  | notANumber => contradiction
+  | zero sa =>
+    cases b with
+    | notANumber => contradiction
+    | zero sb =>
+      cases sa <;> cases sb <;> rfl
+    | infinity _ | finite _ _ _ _ =>
+      simp only [UnpackedFloat.maximum]
+      split
+      · assumption
+      · exact unpacked_le_refl ha
+  | infinity _ =>
+    cases b with
+    | notANumber => contradiction
+    | infinity _ | zero _ | finite _ _ _ _ =>
+      simp only [UnpackedFloat.maximum]
+      split
+      · assumption
+      · exact unpacked_le_refl ha
+  | finite _ _ _ _ =>
+    cases b with
+    | notANumber => contradiction
+    | infinity _ | zero _ | finite _ _ _ _ =>
+      simp only [UnpackedFloat.maximum]
+      split
+      · assumption
+      · exact unpacked_le_refl ha
+
+private theorem unpacked_le_maximum_right {a b : UnpackedFloat} (ha : a.isNaN = false)
+    (hb : b.isNaN = false) : b.le (a.maximum b) = true := by
+  cases a with
+  | notANumber => contradiction
+  | zero sa =>
+    cases b with
+    | notANumber => contradiction
+    | zero sb =>
+      cases sa <;> cases sb <;> rfl
+    | infinity _ | finite _ _ _ _ =>
+      simp only [UnpackedFloat.maximum]
+      split
+      · exact unpacked_le_refl hb
+      · rename_i h
+        rcases unpacked_le_total ha hb with h' | h'
+        · exact absurd h' h
+        · exact h'
+  | infinity _ =>
+    cases b with
+    | notANumber => contradiction
+    | infinity _ | zero _ | finite _ _ _ _ =>
+      simp only [UnpackedFloat.maximum]
+      split
+      · exact unpacked_le_refl hb
+      · rename_i h
+        rcases unpacked_le_total ha hb with h' | h'
+        · exact absurd h' h
+        · exact h'
+  | finite _ _ _ _ =>
+    cases b with
+    | notANumber => contradiction
+    | infinity _ | zero _ | finite _ _ _ _ =>
+      simp only [UnpackedFloat.maximum]
+      split
+      · exact unpacked_le_refl hb
+      · rename_i h
+        rcases unpacked_le_total ha hb with h' | h'
+        · exact absurd h' h
+        · exact h'
+
+private theorem unpacked_maximum_le {a b c : UnpackedFloat} (ha : a.le c = true)
+    (hb : b.le c = true) : (a.maximum b).le c = true := by
+  rcases unpacked_maximum_eq_left_or_right a b with h | h <;> rw [h]
+  · exact ha
+  · exact hb
+
 /-! ### Part D: Monotonicity theorems -/
 
 theorem minimum_mono_left {a a' b : Float.Model} (ha : a.isNaN = false) (ha' : a'.isNaN = false)
@@ -491,5 +599,14 @@ theorem minimum_mono_right {a b b' : Float.Model} (ha : a.isNaN = false) (hb : b
   apply unpacked_le_minimum
   · exact unpacked_minimum_le_left ha hb
   · exact unpacked_le_trans (unpacked_minimum_le_right ha hb) h
+
+theorem maximum_mono_left {a a' b : Float.Model} (ha : a.isNaN = false) (ha' : a'.isNaN = false)
+    (hb : b.isNaN = false) (h : a.le a' = true) : (a.maximum b).le (a'.maximum b) = true := by
+  have _ := ha
+  unfold Float.Model.le
+  rw [unpack_maximum, unpack_maximum]
+  apply unpacked_maximum_le
+  · exact unpacked_le_trans h (unpacked_le_maximum_left ha' hb)
+  · exact unpacked_le_maximum_right ha' hb
 
 end Rel.FloatMono
