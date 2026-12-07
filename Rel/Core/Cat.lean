@@ -9,7 +9,6 @@ public import Mathlib.Data.List.Forall2
 public import Mathlib.CategoryTheory.Category.Preorder
 public import Mathlib.CategoryTheory.Category.GaloisConnection
 public import Mathlib.CategoryTheory.Bicategory.Strict.Basic
-public import Mathlib.CategoryTheory.Bicategory.Adjunction.Basic
 public import Mathlib.CategoryTheory.Bicategory.Functor.StrictPseudofunctor
 public import Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Oplax
 public import Mathlib.CategoryTheory.Bicategory.Kan.IsKan
@@ -64,28 +63,6 @@ instance : Bicategory.Strict RelObj.{u} where
   leftUnitor_eqToIso _ := rfl
   rightUnitor_eqToIso _ := rfl
   associator_eqToIso _ _ _ := rfl
-
--- the 1-category comes from the strict bicategory: no second instance to keep in step
-example : Category.{u} RelObj.{u} := inferInstance
-example (X Y : RelObj.{u}) (R S : X ⟶ Y) (h : R ≤ S) : R ⟶ S := homOfLE h
-example (X Y : RelObj.{u}) (R S : X ⟶ Y) (h : R ⟶ S) : R ≤ S := leOfHom h
-example (X Y : RelObj.{u}) (R S : X ⟶ Y) : X ⟶ Y := R ⊓ S
-example (α β γ : Type u) (R : Rel α β) (S : Rel β γ) :
-    @CategoryStruct.comp RelObj _ (.of α) (.of β) (.of γ) R S = Relation.Comp R S := rfl
-
--- §4 a map (simple and entire) is a left adjoint 1-cell: `f ⊣ flip f`
-def mapAdj {X Y : RelObj.{u}} (f : X ⟶ Y) (entire : 𝟙 X ≤ f ≫ (flip f : Y ⟶ X))
-    (simple : (flip f : Y ⟶ X) ≫ f ≤ 𝟙 Y) : Bicategory.Adjunction f (flip f : Y ⟶ X) where
-  unit := homOfLE entire
-  counit := homOfLE simple
-  left_triangle := Subsingleton.elim _ _
-  right_triangle := Subsingleton.elim _ _
-
--- Mathlib's pointwise names for the two halves
-example {α β : Type u} (f : Rel α β) (h : Relator.RightUnique f) : Relation.Comp (flip f) f ≤ Eq :=
-  fun _ _ ⟨_, h1, h2⟩ => h h1 h2
-example {α β : Type u} (f : Rel α β) (h : Relator.LeftTotal f) : Eq ≤ Relation.Comp f (flip f) :=
-  fun a _ e => e ▸ (h a).elim fun b hb => ⟨b, hb, hb⟩
 
 end Rel.Core
 end
