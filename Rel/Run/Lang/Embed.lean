@@ -539,25 +539,36 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
   -- variable (`call [1] ix` against `call [0] ix`) cost the program's heartbeats there, where the rules below are cheap
   let defEq : MetaM (Option Lean.Expr) := do return if ← Meta.isDefEq proofTy ty then some proof else none
   unless subst && proofTy.getAppFn == ty.getAppFn do return ← defEq
-  let bySimp (proof proofTy : Lean.Expr) (conv : Bool) : MetaM (Option Lean.Expr) := do
+  -- a miss is `.error none` when the relation types do not fit, else `.error (some u)`, `u`: a row stays under `°`
+  let bySimp (proof proofTy : Lean.Expr) (conv : Bool) : MetaM (Except (Option Bool) Lean.Expr) := do
+    let s ← saveState
     -- the relation types first (`Eq`'s, `⊑`'s two objects): they assign the citation's open objects, which simp cannot
     let (pa, ta) := (proofTy.getAppArgs, ty.getAppArgs)
     if pa.size == ta.size then
       for (x, y) in (pa.zip ta).toList.take (pa.size - 2) do
-        unless ← Meta.isDefEq x y do return none
+        unless ← Meta.isDefEq x y do s.restore; return .error none
     let a ← denSimp (← instantiateMVars proofTy) conv
     let b ← denSimp ty conv
     -- two simp forms that differ are a mismatch, never handed to `defEq` of the unsimplified types; they are compared
     -- at default transparency, as a call body's `Tm.den` simp leaves folded can be read under `ρ.bind 0 (ρ 0 A B)` or `ρ`;
-    -- a conversed reading reducibly, so that a miss costs no unfolding
+    -- a reading with conv rows reducibly, so that a miss costs no unfolding
     unless ← (if conv then Meta.withReducible else id) (Meta.isDefEq a.expr b.expr) do
-      if conv then IO.eprintln s!"CONVDBG\n{← Meta.ppExpr a.expr}\nVS\n{← Meta.ppExpr b.expr}"
-      return none
+      s.restore
+      let rowConv (e : Lean.Expr) := e.isAppOfArity ``flip 4 && e.appArg!.isAppOf `Rel.Lang.Prim.den
+      return .error (some ((a.expr.find? rowConv).isSome || (b.expr.find? rowConv).isSome))
     let pr ← a.proof?.elim (pure proof) (Meta.mkEqMP · proof)
-    some <$> Meta.mkExpectedTypeHint (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) ty
-  if let some p ← commitWhenSome? (bySimp proof proofTy false) then return some p
-  -- the law read conversed, `L° = R°` (`⊑`): the step spells `L°` as the elaborator does, each row's converse its
-  -- `conv` row (`convRow`), `°` pushed inward
+    .ok <$> Meta.mkExpectedTypeHint (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) ty
+  -- the extra readings cost a `denSimp` each, from the heartbeats the whole program shares: each only where it can fit
+  match ← bySimp proof proofTy false with
+  | .ok p => return some p
+  | .error (some true) =>
+    -- the law as stated, a substituted term's `°` read as conv rows: `U°` at `U := (𝟙×toList) cons` against the step's
+    -- `uncons (𝟙×toNonEmpty)`
+    return (← bySimp proof proofTy true).toOption
+  | .error (some false) => return none
+  | .error none =>
+  -- the relation types do not fit: the law read conversed, `L° = R°` (`⊑`), the step spelling `L°` as the elaborator
+  -- does, each row's converse its `conv` row (`convRow`), `°` pushed inward
   let some (rel, l, r) := proofTy.eq? <|> (proofTy.app4? ``LE.le).map (fun (t, _, l, r) => (t, l, r)) | return none
   let conv ← Meta.withLocalDeclD `X rel fun x => do Meta.mkLambdaFVars #[x] (← Meta.mkAppM ``flip #[x])
   let (lc, rc) := ((mkApp conv l).headBeta, (mkApp conv r).headBeta)
@@ -566,7 +577,7 @@ def calcMatch (proof ty : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) :
     Meta.forallTelescopeReducing (← Meta.inferType lc) fun xs _ => do
       let #[b, a] := xs | throwError "rel_program: calcMatch: {← Meta.ppExpr lc} is not a binary relation"
       Meta.mkExpectedTypeHint (← Meta.mkLambdaFVars #[b, a] (mkApp2 proof a b)) (← Meta.mkAppM ``LE.le #[lc, rc])
-  bySimp pc (← Meta.inferType pc) true
+  return (← bySimp pc (← Meta.inferType pc) true).toOption
 
 /-- `calcMatch` of `h` after its own hypotheses (a sibling `if` premises) are each given by one of `hyps`. -/
 partial def calcMatchUnder (hyps : List Lean.Expr) (h premise : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) := do
