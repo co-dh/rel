@@ -74,9 +74,6 @@ theorem Sem.one_corefl {X Y A : Obj} {D : _root_.Rel (Obj.El X) (Obj.El Y) → _
 theorem Tm.instObj_dom (ph : List Rel.QAtomicType) (σ : List Obj) {A B : Obj} (R : Tm A B) :
     (Tm.dom R).instObj ph σ = (do return Tm.dom (← R.instObj ph σ)) := rfl
 
-theorem Tm.instObj_ran (ph : List Rel.QAtomicType) (σ : List Obj) {A B : Obj} (R : Tm A B) :
-    (Tm.ran R).instObj ph σ = (do return Tm.ran (← R.instObj ph σ)) := rfl
-
 /-- **Every row of `prims` with a converse row (`conv`) means that row's converse**, at all objects and arguments:
     `convTm`'s `prim` case. The rows are enumerated from `prims`, so a row given a `conv` it does not mean fails here. -/
 theorem Prim.den_conv : ∀ r ∈ prims, ∀ s r', r.conv = some s → Prim.find? s = some r' →

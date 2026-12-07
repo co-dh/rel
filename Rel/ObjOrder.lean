@@ -144,10 +144,6 @@ theorem Obj.lt_prod (a b : Obj) (x x' : a.El) (y y' : b.El) :
     exact ⟨fun h => .inr ⟨rfl, h⟩, fun h => h.elim (fun h => by rw [Obj.lt, e] at h; exact absurd h (List.lt_irrefl _)) (·.2)⟩
   · rw [a.lt_append_iff e]; exact ⟨.inl, fun h => h.elim id fun h => absurd h.1 e⟩
 
-/-- **A sum**: `inl` before `inr`, each side by its own order. -/
-theorem Obj.lt_inl_inr (a b : Obj) (x : a.El) (y : b.El) : (Obj.sum a b).lt (.inl x) (.inr y) :=
-  List.cons_lt_cons_iff.2 (.inl Nat.zero_lt_one)
-
 
 theorem Obj.lt_inl (a b : Obj) (x y : a.El) : (Obj.sum a b).lt (.inl x) (.inl y) ↔ a.lt x y := by
   show 0 :: a.key x < 0 :: a.key y ↔ _; simp [Obj.lt]

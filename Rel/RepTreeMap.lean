@@ -15,10 +15,6 @@ public import Rel.RepLevels
 namespace Rel
 open Rel.Kernel Rel.Verify
 
-/-- `choose` of Mathlib, for one binder. -/
-theorem exists_fun {α β : Type} {Q : α → β → Prop} (h : ∀ a, ∃ b, Q a b) : ∃ f : α → β, ∀ a, Q a (f a) :=
-  ⟨fun a => (h a).choose, fun a => (h a).choose_spec⟩
-
 /-- A map of the first `m` numbers into themselves that is strictly increasing is the identity. -/
 theorem id_of_strictMono {m : Nat} {h : Nat → Nat} (hm : ∀ i, i < m → h i < m)
     (hs : ∀ i j, i < j → j < m → h i < h j) : ∀ i, i < m → h i = i := by
@@ -97,7 +93,7 @@ theorem Tab.comp_pos_row {B C : Obj} {m : USize} {P : Arr .i64 m} {v : Vals B m}
     intro i
     obtain ⟨b, ⟨p, hp1, hp2⟩, hRb⟩ := (Tab.comp_holds hX hLw hR (X.key.row i) (X.val.row i)).1 ⟨i, rfl, rfl⟩
     exact ⟨p, hp1.symm, by rw [hp2]; exact hRb⟩
-  obtain ⟨κ, hκ12⟩ := exists_fun hκ
+  obtain ⟨κ, hκ12⟩ := Classical.skolem.mp hκ
   have hκ1 := fun i => (hκ12 i).1
   have hκ2 := fun i => (hκ12 i).2
   -- the `m` distinct keys are the positions `0 … m-1` in order
@@ -105,7 +101,7 @@ theorem Tab.comp_pos_row {B C : Obj} {m : USize} {P : Arr .i64 m} {v : Vals B m}
     intro j
     obtain ⟨i, hi⟩ := Vals.nub_sub hn j
     exact ⟨κ i, hi.trans (hκ1 i)⟩
-  obtain ⟨q, hq⟩ := exists_fun hDp
+  obtain ⟨q, hq⟩ := Classical.skolem.mp hDp
   have hqid : ∀ j : Fin r.1.toNat, (q j).1 = j.1 := by
     have := id_of_strictMono (m := r.1.toNat) (h := fun j => if hj : j < r.1.toNat then (q ⟨j, hj⟩).1 else 0)
       (fun i hi => by simp only [dif_pos hi]; have := (q ⟨i, hi⟩).2; omega)
@@ -120,7 +116,7 @@ theorem Tab.comp_pos_row {B C : Obj} {m : USize} {P : Arr .i64 m} {v : Vals B m}
     have hi : i.1 < r.1.toNat := by omega
     exact (Vals.nub_rows hn hXw.1 (ValsB.row (o := false) (A := .long) P i)).1
       ⟨⟨i.1, hi⟩, (hq ⟨i.1, hi⟩).trans (by rw [show q ⟨i.1, hi⟩ = i from Fin.ext (hqid _)])⟩
-  obtain ⟨jx, hjx⟩ := exists_fun hDrow
+  obtain ⟨jx, hjx⟩ := Classical.skolem.mp hDrow
   -- `canon` sorts by key, so the keys of `X` never decrease
   have hasc : ∀ j j' : Fin X.n.toNat, j.1 < j'.1 →
       ¬ Obj.lt .long (ValsB.row X.key j') (ValsB.row X.key j) := by
@@ -463,7 +459,7 @@ theorem Tab.treeMap_holds {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app 
       rw [e] at hy
       rw [hu y hy]
     · exact ⟨F'.shDflt, fun j _ _ hjs => absurd ⟨j, hjs⟩ hs⟩
-  obtain ⟨g, hg'⟩ := exists_fun hex
+  obtain ⟨g, hg'⟩ := Classical.skolem.mp hex
   have hg : ∀ (j : Fin m.toNat) (y : (F'.app fun _ => Obj.one).El), R.Holds (ValsB.row (Lang.PF.toV f) j) y →
       Lang.PF.shOf F' y = g (Lang.PF.shOf F (ValsB.row (Lang.PF.toV f) j)) :=
     fun j y hy => by rw [Lang.PF.toV_row]; exact hg' _ j y hy rfl
