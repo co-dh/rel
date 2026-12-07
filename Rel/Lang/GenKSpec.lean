@@ -13,6 +13,9 @@ public import Rel.RepWFOps
     context. Everything goes through `reps_iff`, which reads `Reps` off `runE`, so an op's lemma is about the table it
     computes. The two ops that read a bit matrix (`comp`, `meet`) are in `GenKBits`, beside the laws they read it by. -/
 
+-- declares into `Rel.Rel`: the project namespace `Rel`, then the type's
+set_option linter.dupNamespace false
+
 namespace Rel.Lang
 
 open Rel Rel.Rep Rel.Kernel Rel.Verify Gen

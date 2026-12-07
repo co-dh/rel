@@ -9,6 +9,9 @@ public import Rel.Core.Rel
 -- exposed: `mu`/`nu` are unfolded by `Gen.mu`, `Gen.nu` and the denotation proofs that import them
 @[expose] public section
 
+-- declares into `Rel.Core.Rel`: the project namespace `Rel`, then the type's
+set_option linter.dupNamespace false
+
 namespace Rel.Core.Rel
 
 open Rel.Core

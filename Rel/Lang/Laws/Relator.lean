@@ -165,11 +165,6 @@ def listMemTrans : Oplax.OplaxTrans listRelator.toStrict.toOplax Core.Relator.id
   Core.laxNat _ _ (fun X => listMem X) listMem_lax
 
 open CategoryTheory in
-/-- `∋ᶠ : F ⇝ id` as an `OplaxTrans`. -/
-def PF.memTrans {b : Bool} (F : PF Obj b) : Oplax.OplaxTrans F.relator.toStrict.toOplax Core.Relator.idR.toStrict.toOplax :=
-  Core.laxNat _ _ (fun X => F.mem X) F.mem_lax
-
-open CategoryTheory in
 /-- `F(T(R)) ∋ᶠ ∋ ≤ ∋ᶠ ∋ R`: `∋ᶠ` at `T(R)` then `∋`, the `vcomp` of `F ∘ T ⇝ T` and `T ⇝ id`. -/
 theorem PF.memT_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
     Relation.Comp (F.mapDen (listRelator.map R)) (F.memT Y) ≤ Relation.Comp (F.memT X) R :=

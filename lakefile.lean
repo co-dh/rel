@@ -10,8 +10,7 @@ Lean rather than TOML because a TOML configuration cannot declare an `extern_lib
 -/
 
 package rel where
-  -- dupNamespace off: `Rel.Core.Rel.*` repeats `Rel` by design (project namespace, then the type's)
-  leanOptions := #[⟨`relaxedAutoImplicit, false⟩, ⟨`weak.linter.dupNamespace, false⟩]
+  leanOptions := #[⟨`relaxedAutoImplicit, false⟩]
   -- every executable and shared library carries a build-id, so a perf profile resolves against the binary it ran
   -- (cap keeps them by build-id) and not the one rebuilt since; ld.lld writes none unless asked
   moreLinkArgs := #["-Wl,--build-id"]
