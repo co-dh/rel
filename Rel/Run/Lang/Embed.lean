@@ -717,8 +717,9 @@ partial def unifyConv (p b : Lean.Expr) : MetaM Bool := do
   return true
 
 /-- `e` with each cast whose two types are one object dropped (`Eq.rec`, `Eq.ndrec`, `Eq.mpr`, `cast`: the operand is
-    argument 3). `Val.bind_apply` leaves `hA ▸ hB ▸ X` at a lookup whose objects differ only in spelling, which
-    reducible unification does not see through; the match only guides the valuation, which `calcMatch` then checks. -/
+    argument 3). `Val.bind_apply` leaves `hA ▸ hB ▸ X` at a lookup whose objects differ only in spelling (a citation's
+    free object against the row's), which reducible unification does not see through; the match only guides the
+    valuation, which `calcMatch` then checks. -/
 def dropCasts (e : Lean.Expr) : MetaM Lean.Expr :=
   Meta.transform e (post := fun e => do
     let .const f _ := e.getAppFn | return .continue
@@ -726,13 +727,16 @@ def dropCasts (e : Lean.Expr) : MetaM Lean.Expr :=
     let args := e.getAppArgs
     let (some x, true) := (args[3]?, n != 0 && n ≤ args.size) | return .continue
     let t := mkAppN x args[n:]
-    return if ← Meta.isDefEq (← Meta.inferType e) (← Meta.inferType t) then .done t else .continue)
+    -- at a new depth: the test assigns no metavariable of the premise, which a failed match does not restore
+    let same ← Meta.withNewMCtxDepth do Meta.withTransparency .default do
+      Meta.isDefEq (← Meta.inferType e) (← Meta.inferType t)
+    return if same then .done t else .continue)
 
 /-- The valuation at which the certified sibling `pr` (`∀ ρ, … → concl ρ`, parameters the variables `0 … n-1`) concludes
     `premise`: `concl` at a free valuation `v`, simplified, each lookup `v k A B` a metavariable, unified with the
-    simplified premise; then `ρ` with each `k` bound to what its metavariable took. A parameter the match leaves open is
-    an error naming it. Simp does not rewrite a lookup of a metavariable's binding, so the match runs on lookups. -/
-def siblingValuation (m : DenMemo) (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (Option Lean.Expr) := do
+    simplified premise; then `ρ` with each `k` bound to what its metavariable took; `none` when the match leaves a
+    parameter open. Simp does not rewrite a lookup of a metavariable's binding, so the match runs on lookups. -/
+def siblingValuation (m : DenMemo) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (Option Lean.Expr) := do
   let found : Option (Array (Nat × Lean.Expr × Lean.Expr × Lean.Expr)) ← Meta.withLocalDeclD `v (mkConst `Rel.Lang.Val) fun v => do
     let concl ← Meta.forallTelescope (← Meta.inferType (mkApp pr v)) fun _ t => pure t
     let .fvar vf := v | throwError "rel_program: siblingValuation: the bound valuation {v} is not a local"
@@ -755,15 +759,18 @@ def siblingValuation (m : DenMemo) (c : Name) (pr ρ premise : Lean.Expr) (n : N
       return .done x)
     if pat.containsFVar vf then return none
     -- reducibly: every sibling is tried, and default transparency unfolds a wrong one (`down` against `up`) without bound
-    unless ← Meta.withReducible (unifyConv pat (← dropCasts b.expr)) do return none
+    -- the casts as `Val.bind_apply` leaves them first: a lookup's metavariable is typed at the cast's objects
+    unless ← Meta.withReducible (do
+        if ← commitWhen (unifyConv pat b.expr) then return true
+        unifyConv pat (← dropCasts b.expr)) do return none
     some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
   let some found := found | return none
   let mut ρ' := ρ
   for k in [0:n] do
-    let some (_, A, B, x) := found.find? (·.1 == k) |
-      throwError "rel_program: {c} would prove the premise {← Meta.ppExpr premise}, but its parameter {k + 1} does not occur in its conclusion"
-    if x.isMVar then
-      throwError "rel_program: {c} proves the premise {← Meta.ppExpr premise} with its parameter {k + 1} undetermined"
+    -- a parameter the match leaves open places no instance: the next candidate is tried, and if none places one the
+    -- caller names the premise; an error here would end the search at the first such row
+    let some (_, A, B, x) := found.find? (·.1 == k) | return none
+    if x.isMVar then return none
     ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, A, B, x]
   return some ρ'
 
@@ -777,7 +784,7 @@ def siblingProof (m : DenMemo) (ρ : Lean.Expr) (σs : List Lean.Expr) (hyps : L
   let at? (σ : Option Lean.Expr) : TermElabM (Option Lean.Expr) := do
     let pr := σ.elim (mkConst c) (mkApp (mkConst c))
     unless subst do return ← calcMatchUnder m hyps (mkApp pr ρ) premise subst
-    let some ρ' ← siblingValuation m c pr ρ premise sig.params.length | return none
+    let some ρ' ← siblingValuation m pr ρ premise sig.params.length | return none
     calcMatchUnder m hyps (mkApp pr ρ') premise subst
   if ph.isEmpty then return ← at? none
   for σ in σs do
