@@ -1,9 +1,11 @@
 import Rel.Programs.Prelude
+import Rel.Programs.Aop.A5_3
+import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA7_7_TakeWhile
 
 namespace Rel.Programs
 
-open Rel.Programs.prelude in
+open Rel.Programs.prelude Rel.Programs.aopA5_3 in
 rel_program aopA7_7_TakeWhile where
     discNil : A×[A] ⟶ [A] ≜ nil   -- freyd's `⊸ nil`, typed so the mono rows state it at `α×[α]`
     prefC : [A] ⟶ [A] ≜ ⦇nil, nil ∪ cons⦈ʳ   -- freyd's `prefix` on cons lists (the prelude's `prefix` is the same relation, `cat° π₁`)
@@ -21,7 +23,18 @@ rel_program aopA7_7_TakeWhile where
     -- not ported: takewhile_mono_nil (07-optimisation.typ:470): `nil R° = nil` is the order fact of `R = length ≤ length°` (no universe at `[α]`); at a generic `Q` it is the premise `nil ⊑ nil Q` of takewhileMonoCons
     theorem takewhileMonoCons(p : A ⟶ A, Q : [A] ⟶ [A]) if ⟨π₁, π₂ Q⟩cons ⊑ cons Q, discNil ⊑ discNil Q then ⟨π₁, π₂ Q⟩(⟨π₁ p, π₂⟩cons ∪ discNil) ⊑ (⟨π₁ p, π₂⟩cons ∪ discNil) Q by Rel.Lang.Tm.takewhileMonoCons_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_cons, 07-optimisation.typ:576
     -- F(Q) = [𝟙(1) inl, ⟨π₁𝟙, π₂Q⟩ inr] (A9_4's spelling); `nil°nil ⊑ Q` (Q keeps `[]`) is the nil arm (stronger form of takewhile_mono: `Pres S R°` at any `Q`)
-    theorem takewhileMono(p : A ⟶ A, Q : [A] ⟶ [A]) if ⟨π₁, π₂ Q⟩cons ⊑ cons Q, nil°nil ⊑ Q then [𝟙(1) inl, ⟨π₁𝟙, π₂ Q⟩ inr] [nil, ⟨π₁ p, π₂⟩cons ∪ discNil] ⊑ [nil, ⟨π₁ p, π₂⟩cons ∪ discNil] Q by Rel.Lang.Tm.takewhileMono_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono, 07-optimisation.typ:590
+    theorem takewhileMono(p : A ⟶ A, Q : [A] ⟶ [A]) if hQ : ⟨π₁, π₂ Q⟩cons ⊑ cons Q, hNil : nil°nil ⊑ Q then [𝟙(1) inl, ⟨π₁𝟙, π₂ Q⟩ inr] [nil, ⟨π₁ p, π₂⟩cons ∪ discNil] ⊑ [nil, ⟨π₁ p, π₂⟩cons ∪ discNil] Q := calc
+      [𝟙(1) inl, ⟨π₁𝟙, π₂ Q⟩ inr] [nil, ⟨π₁ p, π₂⟩cons ∪ discNil]
+        = := juncComp(𝟙(1) inl, ⟨π₁𝟙, π₂ Q⟩ inr, [nil, ⟨π₁ p, π₂⟩cons ∪ discNil])
+      [𝟙(1) inl [nil, ⟨π₁ p, π₂⟩cons ∪ discNil], ⟨π₁𝟙, π₂ Q⟩ inr [nil, ⟨π₁ p, π₂⟩cons ∪ discNil]]
+        = := u1Junc(nil, ⟨π₁ p, π₂⟩cons ∪ discNil) by simp only [Lang.Tm.den, Relation.comp_assoc]; erw [Lang.inl_junc]
+      [𝟙(1) nil, ⟨π₁𝟙, π₂ Q⟩ inr [nil, ⟨π₁ p, π₂⟩cons ∪ discNil]]
+        = := u2Junc(nil, ⟨π₁ p, π₂⟩cons ∪ discNil) by simp only [Lang.Tm.den, Relation.comp_assoc]; erw [Lang.inr_junc]
+      [𝟙(1) nil, ⟨π₁𝟙, π₂ Q⟩ (⟨π₁ p, π₂⟩cons ∪ discNil)]
+        ⊑ := hNil by have hQ0 := h [] [] ⟨(), (Lang.Tm.closedNil_iff ρ () []).2 rfl, by simp only [Lang.Tm.den]; erw [Lang.Prim.den_nilRow]; rfl⟩; simp only [Lang.Tm.den] at hQ0; refine Lang.Tm.juncMono_den ρ ?_ ?_; { intro _ w ha; simp only [Lang.Tm.den, Core.Rel.comp_apply] at ha ⊢; erw [Lang.Prim.den_nilRow] at ha ⊢; obtain ⟨_, _, rfl⟩ := ha; exact ⟨[], rfl, hQ0⟩ }; { have hE : Rel.Obj.inst [Rel.QAtomicType.general] σ (Rel.Obj.atom Rel.QAtomicType.general) = Option.rec (Rel.Obj.atom Rel.QAtomicType.general) (fun val => val) (σ.get?Internal 0) := (by cases σ <;> rfl); have hCons := Lang.Tm.takewhileMonoCons_den (p := Lang.Tm.var 0) (Q := Lang.Tm.var 1) ρ ‹_› (fun q w hw => by simp only [Lang.Tm.den, Lang.Tm.nil, Core.Rel.comp_apply] at hw ⊢; erw [Lang.Prim.den_nilRow] at hw ⊢; simp only [Lang.nilDen, Core.Rel.graph] at hw ⊢; subst hw; exact ⟨[], rfl, by convert hQ0⟩); have hCons' := @Eq.subst Rel.Obj (fun E => (Lang.Tm.comp (Lang.Tm.keepFst (Lang.Tm.var 1 : Lang.Tm E.arr E.arr)) (Lang.Tm.twStep (Lang.Tm.var 0 : Lang.Tm E E))).den ρ ≤ (Lang.Tm.comp (Lang.Tm.twStep (Lang.Tm.var 0)) (Lang.Tm.var 1)).den ρ) _ _ hE hCons; simp only [Lang.Tm.den, Lang.Tm.nil, Relation.comp_eq] at hCons' ⊢; erw [Lang.Prim.den_cons, Lang.Prim.den_nilRow] at hCons' ⊢; exact hCons' }
+      [nil Q, (⟨π₁ p, π₂⟩cons ∪ discNil) Q]
+        = := juncComp(nil, ⟨π₁ p, π₂⟩cons ∪ discNil, Q)
+      [nil, ⟨π₁ p, π₂⟩cons ∪ discNil] Q
     -- takewhile_simple at a generic `Q` for `R°`: the prefixes of one list that `Q ∪ 𝟙` orders both ways are equal (`R = length ≤ length°` gives it, no coreflexive `p` needed)
     theorem takewhileSimple(p : A ⟶ A, Q : [A] ⟶ [A]) if ((prefC L(p))° (prefC L(p))) ∩ ((Q ∪ 𝟙) ∩ (Q ∪ 𝟙)°) ⊑ 𝟙 then (Λ(prefC L(p)) elems est(Q))° (Λ(prefC L(p)) elems est(Q)) ⊑ 𝟙 by Rel.Lang.Tm.takewhileSimple_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_simple, 07-optimisation.typ:672
     -- not ported: discNil_apply (454): host-level pointwise fact about `⊸ nil` on a pair, no relation statement

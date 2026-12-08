@@ -242,32 +242,6 @@ theorem Tm.snocBiQ_inr_iff {E : Obj} (ρ : Val) (Q : Tm (.arr E) (.arr E)) (x : 
   · rintro ⟨u', h, rfl⟩
     exact Or.inr ⟨(x, u), rfl, (x, u'), ⟨⟨x, rfl, rfl⟩, ⟨u, rfl, h⟩⟩, rfl⟩
 
-/-- `F(Q)[nil, S] ≤ [nil, S]Q` (`takewhile_mono`) for `S = ⟨π₁p, π₂⟩cons ∪ ⊸ nil`, any `p`, and any `Q` that `cons`
-commutes past (`⟨π₁, π₂Q⟩cons ≤ cons Q`) and keeps `[]` (`nil ≤ nil Q`), with `F(Q) = [𝟙 inl, ⟨π₁𝟙, π₂Q⟩ inr]`. -/
-theorem Tm.takewhileMono_den {E : Obj} {p : Tm E E} {Q : Tm (.arr E) (.arr E)} (ρ : Val)
-    (hQ : (Tm.comp (Tm.keepFst Q) (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E))).den ρ ≤
-      (Tm.comp (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ)
-    (hE : (Tm.comp (Tm.closedNil E).conv (Tm.nil : Tm .one (.arr E))).den ρ ≤ Q.den ρ) :
-    (Tm.comp (Tm.snocBi (O := .one) (Tm.id (A := E)) Q) (Tm.twAlg p)).den ρ ≤ (Tm.comp (Tm.twAlg p) Q).den ρ := by
-  have hQ0 : Q.den ρ [] [] :=
-    hE [] [] ⟨(), (Tm.closedNil_iff ρ () []).2 rfl, by simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph]⟩
-  have hN : (Tm.nil : Tm (.prod E (.arr E)) (.arr E)).den ρ ≤ (Tm.comp (Tm.nil : Tm (.prod E (.arr E)) (.arr E)) Q).den ρ :=
-    fun q w h => ⟨[], (Tm.nilPair_iff ρ _ _).2 rfl, by rw [(Tm.nilPair_iff ρ _ _).1 h]; exact hQ0⟩
-  refine fun q w h => ?_
-  obtain ⟨v, hv, hs⟩ := h
-  cases q with
-  | inl a =>
-    obtain rfl := (Tm.snocBiQ_inl_iff ρ Q a v).1 hv
-    rw [Tm.twAlg_inl_iff] at hs
-    subst hs
-    exact ⟨[], (Tm.twAlg_inl_iff ρ p a []).2 rfl, hQ0⟩
-  | inr q =>
-    obtain ⟨x, u⟩ := q
-    obtain ⟨u', hQu, rfl⟩ := (Tm.snocBiQ_inr_iff ρ Q x u v).1 hv
-    rw [Tm.twAlg_inr_iff] at hs
-    obtain ⟨y, hy, hQy⟩ := (Tm.takewhileMonoCons_den (p := p) ρ hQ hN) (x, u) w ⟨(x, u'), (Tm.keepFst_iff ρ Q x x u u').2 ⟨rfl, hQu⟩, hs⟩
-    exact ⟨y, (Tm.twAlg_inr_iff ρ p (x, u) y).2 hy, hQy⟩
-
 /-- `takewhile(p) = Λ(X) est(Q)` is simple (`takewhile_simple`) for any `X` and `Q` such that two images of one point that
 `Q ∪ 𝟙` orders both ways are equal (`X°X ∩ ((Q ∪ 𝟙) ∩ (Q ∪ 𝟙)°) ≤ 𝟙`): the extreme of a set is unique. -/
 theorem Tm.takewhileSimple_den {E : Obj} {X Q : Tm (.arr E) (.arr E)} (ρ : Val)
