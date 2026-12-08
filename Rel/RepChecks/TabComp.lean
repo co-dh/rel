@@ -30,7 +30,7 @@ private def blockedOk (b : Nat) (ps qs : List (Int64 × Int64)) : Bool :=
 
 /-- The block count `compCuts b` gives `tab ps ≫ tab qs` (`1`: one block). -/
 private def blockCount (b : Nat) (ps qs : List (Int64 × Int64)) : Option Nat :=
-  ((Tab.compGroups (tab ps) (tab qs)).bind (Tab.compCuts b (tab ps).n)).toOption.map fun o => (o.map (·.1)).getD 1
+  ((Tab.compGroups (tab ps) (tab qs)).bind (Tab.compCuts b (tab ps))).toOption.map fun o => (o.map (·.1)).getD 1
 
 -- middle values `1 2 3` expand to `6 4 4` rows (duplicates `(1, 10)` …): every bound `0 … 15` cuts between groups,
 -- at a group's end (`6`, `10`), inside a group larger than the bound (`1 … 5`), or not at all (`14`, `15`); an empty
