@@ -379,8 +379,9 @@ def homesOf (reg : Expand.Registry) (used : List Name) : List Name :=
 def substTy : Lean.Expr := mkApp (mkConst ``List [0]) (mkConst ``Rel.Obj)
 
 /-- The types and denotation of a built term at the caller's objects and valuation. -/
-def termAt (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : List QAtomicType) (p : Pos) (side : String)
-    (A B : Obj) (t : Tm A B) : TermElabM (Lean.Expr × Lean.Expr × Lean.Expr) := do
+def termAt (memo : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)) (ρ : Lean.Expr) (σ : Option Lean.Expr)
+    (ph : List QAtomicType) (p : Pos) (side : String) (A B : Obj) (t : Tm A B) :
+    TermElabM (Lean.Expr × Lean.Expr × Lean.Expr) := do
   let denName := `Rel.Lang.Tm.den
   let t ← ofExcept ((Expand.tmE #[] t).run' {})
   let (a, b) := (Expand.oE A, Expand.oE B)
@@ -389,28 +390,38 @@ def termAt (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : List QAtomicType) (p :
   let inst := mkApp2 (mkConst ``Rel.Obj.inst) ph σ
   let (a', b') := (mkApp inst a, mkApp inst b)
   -- The instantiated term must exist with `σ` still arbitrary, including at any fixed nodes.
-  let value ← Meta.whnf (mkAppN (mkConst ``Tm.instObj) #[ph, σ, a, b, t])
+  let inst := mkAppN (mkConst ``Tm.instObj) #[ph, σ, a, b, t]
+  -- `Meta.whnf` caches no term with a free variable, and `σ` is one: a calc reads one part many times (a step's
+  -- sides, each context `lawInContext` tries). No entry for a metavariable, which a `restore` may unassign
+  let value ← match (← memo.get)[inst]? with
+    | some v => pure v
+    | none => do
+      let v ← Meta.whnf inst
+      unless inst.hasMVar do memo.modify (·.insert inst v)
+      pure v
   let .app ok t := value | throwError "rel_program: {p}: cannot instantiate `{side}` at arbitrary objects"
   unless ok.isAppOfArity ``Except.ok 2 do
     throwError "rel_program: {p}: cannot instantiate `{side}` at arbitrary objects"
   pure (a', b', mkAppN (mkConst denName) #[ρ, a', b', t])
 
 /-- `Tm.den ρ` of both sides, using `Tm.instObj` at the theorem's `σ` when it has object variables. -/
-def sidesAt (ρ : Lean.Expr) (c : Expand.Chk) (σ : Option Lean.Expr) (ph : List QAtomicType) :
+def sidesAt (memo : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)) (ρ : Lean.Expr) (c : Expand.Chk) (σ : Option Lean.Expr)
+    (ph : List QAtomicType) :
     TermElabM (Lean.Expr × Lean.Expr × Lean.Expr × Lean.Expr) := do
   let (p, l, r, _, _, _, ⟨A, B, R, S⟩) := c
   unless (← getEnv).contains `Rel.Lang.Tm.den do
     throwError "rel_program: a proved check requires importing Rel.Lang.Den"
-  let (a, b, r') ← termAt ρ σ ph p l A B R
-  let (_, _, s') ← termAt ρ σ ph p r A B S
+  let (a, b, r') ← termAt memo ρ σ ph p l A B R
+  let (_, _, s') ← termAt memo ρ σ ph p r A B S
   pure (a, b, r', s')
 
 /-- The statement of an elaborated certificate, over the object substitution (if generic), the valuation of its
     parameters, and each premise. -/
-def goalOf (c : Expand.Chk) (hs : List Expand.Chk := []) (ph : List QAtomicType := []) : TermElabM Lean.Expr := do
+def goalOf (memo : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)) (c : Expand.Chk) (hs : List Expand.Chk := [])
+    (ph : List QAtomicType := []) : TermElabM Lean.Expr := do
   let goal (σ : Option Lean.Expr) := Meta.withLocalDeclD `ρ (mkConst `Rel.Lang.Val) fun ρ => do
     let prop (c : Expand.Chk) : TermElabM Lean.Expr := do
-      let (a, b, r, s) ← sidesAt ρ c σ ph
+      let (a, b, r, s) ← sidesAt memo ρ c σ ph
       let (_, _, _, eq, _, _, _) := c
       if eq then Meta.mkEq r s
       else Meta.mkAppM ``LE.le #[r, s]
@@ -493,6 +504,8 @@ def convRow (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
 structure DenMemo where
   ctx : Meta.Simp.Context
   state : IO.Ref Meta.Simp.State
+  /-- `termAt`'s `Tm.instObj` read at the calc's `σ`, by term. -/
+  inst : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)
 
 /-- Denotation equations for a fused definition, indexed by the source declaration named in a `≜` step. -/
 initialize unfoldRules : SimpleScopedEnvExtension (Name × Name) (NameMap (List Name)) ←
@@ -559,7 +572,7 @@ def DenMemo.new (extra : List Name := []) : MetaM DenMemo := do
   -- `R/S` unfolded to its `(S°\R°)°`: else `recip_recip` reads the reducible `(R/S)°` as `(S°\R°)°°` and leaves
   -- `S°\R°`, so a citation's `((R/S)°)°` ends as `(S°\R°)°` with its operands simplified, where `R/S` kept them
   let rules ← rules.addDeclToUnfold `Rel.Lang.rdivDen
-  return { ctx := ← Meta.Simp.mkContext (simpTheorems := #[rules]), state := ← IO.mkRef {} }
+  return { ctx := ← Meta.Simp.mkContext (simpTheorems := #[rules]), state := ← IO.mkRef {}, inst := ← IO.mkRef {} }
 
 /-- A denotation simplified by `denRules` and `comp_assoc`, `°` pushed through `;`, `∪` and a product's pair
     `⟨π₁R, π₂S⟩` (a row's `F(R,S)°` elaborates pushed, `convTm`, to `F(R°,S°)`, where a law's `G°` at `G := F(R,S)` reads
@@ -1004,8 +1017,8 @@ def lawInContext (m : DenMemo) (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : Li
     for (⟨CA, CB, C⟩, ⟨X, Y, u⟩, ⟨X', Y', v⟩) in (holes k ⟨A, B, a⟩ ⟨A, B, b⟩).drop 1 do
       -- a failed context must not leave the citation's open objects assigned
       saved.restore
-      let (x, y, du) ← termAt ρ σ ph q "the rewritten part" X Y u
-      let (_, _, dv) ← termAt ρ σ ph q "the rewritten part" X' Y' v
+      let (x, y, du) ← termAt m.inst ρ σ ph q "the rewritten part" X Y u
+      let (_, _, dv) ← termAt m.inst ρ σ ph q "the rewritten part" X' Y' v
       let part ← if isEq then Meta.mkEq du dv else
         Meta.mkAppM ``LE.le #[du, dv]
       let some h ← (do match ← calcMatch m pr part sb with
@@ -1015,7 +1028,7 @@ def lawInContext (m : DenMemo) (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : Li
         refused := some "the cited law fits a part the step's context reads with negative or mixed sign (`Tm.pol`), so `⊑` does not pass through it"
         continue
       let ctxAt (d : Lean.Expr) :=
-        termAt (mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ, toExpr k, x, y, d]) σ ph q "the context" CA CB C
+        termAt m.inst (mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ, toExpr k, x, y, d]) σ ph q "the context" CA CB C
       let step ← if isEq then do
           let motive ← Meta.withLocalDeclD `X (← Meta.inferType du) fun d => do Meta.mkLambdaFVars #[d] (← ctxAt d).2.2
           Meta.mkCongrArg motive h
@@ -1083,7 +1096,8 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     return some s!"{t}: step at {q}: no proof constant for {why w}"
   let some cert := thms.1.lookup p |
     return some s!"{t}: {(thms.2.lookup p).getD "its statement or a step does not type as a `check`"}"
-  let goal ← goalOf cert.statement cert.premises cert.ph
+  let m ← DenMemo.new
+  let goal ← goalOf m.inst cert.statement cert.premises cert.ph
   let generic := !cert.ph.isEmpty
   -- a step that does not hold is the reason the theorem is listed, never an error of the program
   let value : Except String Lean.Expr ← Meta.forallTelescope goal fun args _ => do
@@ -1091,7 +1105,6 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     let arity := if generic then 2 else 1
     let some ρ := args[arity - 1]? | throwError "rel_program: theorem {t} has no valuation binder"
     let premises := args.extract arity args.size
-    let m ← DenMemo.new
     -- an object variable no side of the statement, a premise or a step names, only a citation's argument (`inl :
     -- B ⟶ B + ?` in `Fcomp(R, inl)`): the citation chooses it, so it is a metavariable the match assigns
     let named := (cert.statement :: cert.premises ++ cert.links.map (·.sides)).flatMap
@@ -1101,7 +1114,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     let mut acc : Option (Lean.Expr × Bool) := none
     for (q, isEq, _, w) in steps do
       let some l := cert.links.find? (·.sides.1 == q) | throwError "rel_program: no elaborated step at {q}"
-      let (oa, ob, a, b) ← sidesAt ρ l.sides σ cert.ph
+      let (oa, ob, a, b) ← sidesAt m.inst ρ l.sides σ cert.ph
       let stepProp (x y : Lean.Expr) : MetaM Lean.Expr :=
         if isEq then Meta.mkEq x y
         else Meta.mkAppM ``LE.le #[x, y]
@@ -1139,7 +1152,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             σa := some (← Meta.mkListLit (mkConst ``Rel.Obj) (os.map (·.1)))
           let mut ρ' := ρ
           for (⟨A, B, x⟩, k) in l.args.zipIdx do
-            let (a, b, den) ← termAt ρ σa cert.ph q s!"argument {k + 1} of {why w}" A B x
+            let (a, b, den) ← termAt m.inst ρ σa cert.ph q s!"argument {k + 1} of {why w}" A B x
             ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, a, b, den]
           let mut σ' := σ
           if subst then
@@ -1253,7 +1266,7 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
           let (_, _, _, _, source, target, _) := c
           pure ({ sig := { vars := [], params := [], source, target }, statement := c, premises := [], links := [] } :
             Expand.ThmChecks)
-      let goal ← goalOf cert.statement cert.premises cert.ph
+      let goal ← goalOf (← IO.mkRef {}) cert.statement cert.premises cert.ph
       -- the lemma resolved once, at its text, so the info tree holds the use (hover, go-to-definition, the index)
       let proof ← realizeGlobalConstNoOverloadWithInfo (identAt (← getFileMap) q written.toString.length written)
       -- `by lemma(G, …)`: the lemma at each functor's `PF` (at the objects `σ` under object variables), its arguments
