@@ -25,17 +25,29 @@ theorem Tm.setLamMemDom_den {B : Obj} (ρ : Val) :
   rw [Tm.dom_lam_toSet]
   exact Tm.lamDom_of_bound ρ _ (fun s => s.1) fun s b h => (Tm.setMem_iff ρ s b).1 h
 
+theorem Tm.lamMemDomList_den {B : Obj} (ρ : Val) :
+    (Tm.dom (Tm.mem (B := B)).lam.toSet).den ρ = (Tm.id (A := .arr B)).den ρ := by
+  rw [Tm.dom_lam_toSet]
+  exact Tm.lamDom_of_bound ρ _ (fun xs => xs) fun _ _ h => h
+
 end Rel.Lang
 
 namespace Rel.Programs
 open Rel.Programs.prelude in
 rel_program premTest where
     theorem lamCompDomT(R : A ⟶ B, S : B ⟶ C) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ(R S)) = 𝟙 by Rel.Lang.Tm.setLamTotalComp_den
-    theorem lamMemDomT(x : P(B) ⟶ B) : dom(Λ(∋(P(B)))) = 𝟙 by Rel.Lang.Tm.setLamMemDom_den
-    theorem unionTotalT : dom(union) = 𝟙 := calc
+    theorem lamMemDomL : dom(Λ(∋)) = 𝟙 by Rel.Lang.Tm.lamMemDomList_den
+    theorem lamMemDomE : dom(Λ(elems ∋)) = 𝟙 by Rel.Lang.Tm.setLamMemDom_den
+    theorem unionTotalL : dom(union) = 𝟙 := calc
       dom(union)
         := ≜ union
       dom(Λ(∋ ∋))
         = := lamCompDomT(∋, ∋)
+      𝟙
+    theorem unionTotalE : dom(union) = 𝟙 := calc
+      dom(union)
+        := ≜ union
+      dom(Λ(∋ ∋))
+        = := lamCompDomT(elems ∋, elems ∋)
       𝟙
 end Rel.Programs
