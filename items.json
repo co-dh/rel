@@ -151,14 +151,14 @@
   },
   {
     "id": "GEN-ADJ-ROWS",
-    "mark": "◐",
+    "mark": "✓",
     "content": "State the companion PDF table 0.1a adjunctions whose functors exist as <code>Galois</code> instances and derive their 0.2a/0.3a cells from the Galois laws: 14/15 (<code>·f ⊣ ·f°</code>, <code>f°· ⊣ f·</code>; unit <code>Tm.map_entire_le_den</code>, counit <code>Tm.simple_of_comp_id_den</code>), then 12/13, 11, 3, 6/7/8, 16, 17/18.",
     "what": "把伴随表 0.1a 里函子已有的各行写成 Galois 实例，0.2a/0.3a 的格子由伴随推论得到。",
-    "note": "Audit 2026-12-06 in the rel handover. Rows 1, 2, 4/5 and table 0.4 need new operators (◁, ⊸, cup/cap): architecture question, not in this item.",
+    "note": "Audit 2026-12-06 in the rel handover. Rows 1, 2, 4/5 and table 0.4 need new operators (◁, ⊸, cup/cap): architecture question, not in this item. 2026-12-08: rows 14/15 (galois_comp_map/map_comp), 3 (galois_recip), 11 (Mathlib gc_inf_himp), 12/13 (galois_dom_top/ran_top) as GaloisConnection; 9/10 already; 6/7/8 need Δ/! (absent), 16 not a poset adjunction, 17/18 not Galois. Table 0.1a lives in freyd diag/.gate-slice-58.typ, not rel doc/.",
     "deps": [
       "GEN-ADJ"
     ],
-    "sha": null
+    "sha": "980ffcf"
   },
   {
     "id": "GEN-MONO",
