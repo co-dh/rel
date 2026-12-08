@@ -15,9 +15,9 @@ rel_program aopA6_7 where
     -- Freyd.Alg.id_le_star, 06-recursive.typ:495
     theorem idLeStar(R : A ⟶ A) : 𝟙 ⊑ star(R) := calc
       𝟙
-        ⊑ := leJoinL(𝟙, R (μX : 𝟙 ∪ (R X))) by simp only [Lang.Tm.den, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; exact h.trans (Core.Rel.mu_prefixed (φ := fun X => _ ⊔ Relation.Comp _ X) fun _ _ hXY _ _ hx => hx.elim Or.inl fun ⟨c, hR, hX⟩ => Or.inr ⟨c, hR, hXY _ _ hX⟩)
-      μX : 𝟙 ∪ (R X)
-        = := ≜ star
+        ⊑ := leJoinL(𝟙, R star(R))
+      𝟙 ∪ (R star(R))
+        = := starFix(R)
       star(R)
     -- Freyd.Alg.le_star, 06-recursive.typ:504
     theorem leStar(R : A ⟶ A) : R ⊑ star(R) := calc
@@ -26,11 +26,9 @@ rel_program aopA6_7 where
       R 𝟙
         ⊑ := idLeStar(R)
       R star(R)
-        = := ≜ star
-      R (μX : 𝟙 ∪ (R X))
-        ⊑ := leJoinR(𝟙, R (μX : 𝟙 ∪ (R X))) by simp only [Lang.Tm.den, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; exact h.trans (Core.Rel.mu_prefixed (φ := fun X => _ ⊔ Relation.Comp _ X) fun _ _ hXY _ _ hx => hx.elim Or.inl fun ⟨c, hR, hX⟩ => Or.inr ⟨c, hR, hXY _ _ hX⟩)
-      μX : 𝟙 ∪ (R X)
-        = := ≜ star
+        ⊑ := leJoinR(𝟙, R star(R))
+      𝟙 ∪ (R star(R))
+        = := starFix(R)
       star(R)
     -- Freyd.Alg.star_trans, 06-recursive.typ:519
     theorem starTrans(R : A ⟶ A) : star(R) star(R) ⊑ star(R) := calc
@@ -51,9 +49,7 @@ rel_program aopA6_7 where
     -- Freyd.Alg.star_le_of_preorder, 06-recursive.typ:531
     theorem starLeOfPreorder(R : A ⟶ A, X : A ⟶ A) if 𝟙 ⊑ X, X X ⊑ X, R ⊑ X then star(R) ⊑ X := calc
       star(R)
-        = := ≜ star
-      μX : 𝟙 ∪ (R X)
-        ⊑ := preorderPrefixed(R, X) by simp only [Lang.Tm.den, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; exact Core.Rel.mu_le h
+        ⊑ := starLePrefixed(R, X)
       X
     -- Freyd.Alg.star_simulation_step, 09-dynamic.typ:450
     theorem starSimulationStep(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if h : B A ⊑ C B then (star(C) B) A ⊑ star(C) B := calc
