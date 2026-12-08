@@ -369,7 +369,7 @@
       "CALC-LEAN"
     ],
     "sha": "",
-    "hold": "2026-12-08: 826e1ce lets a step say how a law is used (:= law(args) by tac); the position is still searched. "
+    "note": "2026-12-08: 826e1ce lets a step say how a law is used (:= law(args) by tac); the position is still searched. "
   },
   {
     "id": "TOOL-ITEMS-GUARD",
