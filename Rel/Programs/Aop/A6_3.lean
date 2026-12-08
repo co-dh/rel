@@ -25,7 +25,12 @@ rel_program aopA6_3 where
       ([nil, snoc] ⦇e, S⦈)° ([nil, snoc] ⦇e', S'⦈)
         = := juncRecipJunc(nil, snoc, nil, snoc) by simp only [Lang.Tm.den, Lang.Tm.argDen, Lang.Tm.oneV_uni_cast_den rfl, Core.Rel.rpair_fst_snd, Core.Rel.inl_inr_union, Relation.eq_comp, Relation.comp_eq, Relation.flip_comp, Relation.comp_assoc] at ⊢; erw [Lang.Prim.den_domRow_id rfl rfl]; simp only [Lang.flip_eq_den, Relation.eq_comp] at ⊢; erw [Lang.Tm.nil_snoc_recip_comp_den ρ]
       ⦇e, S⦈° ⦇e', S'⦈
-    theorem hyloLeOfPrefixed(e : 1 ⟶ B, S : B×A ⟶ B, e' : 1 ⟶ C, S' : C×A ⟶ C, X : B ⟶ C) if e°e' ∪ (S°(X×𝟙)S') ⊑ X then ⦇e, S⦈° ⦇e', S'⦈ ⊑ X by Rel.Lang.Tm.hylo_le_of_prefixed_den  -- Freyd.Alg.hylo_le_of_prefixed, 06-recursive.typ:121
+    theorem hyloLeOfPrefixed(e : 1 ⟶ B, S : B×A ⟶ B, e' : 1 ⟶ C, S' : C×A ⟶ C, X : B ⟶ C) if h : e°e' ∪ (S°(X×𝟙)S') ⊑ X then ⦇e, S⦈° ⦇e', S'⦈ ⊑ X := calc
+      ⦇e, S⦈° ⦇e', S'⦈
+        ⊑ := h by simp only [Lang.Tm.den, Lang.Tm.argDen, Relation.eq_comp] at h ⊢; erw [Lang.ldivDen_id, Lang.Prim.den_ranRow, Lang.Prim.den_ranRow]; refine Lang.comp_le' le_rfl (Lang.foldDen_le_of_prefixed fun xs c hstep => ?_); simp only [Lang.foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at hstep; simp only [Core.Rel.ldiv_apply, Function.flip_def]; intro b hb; have hbc := h b c; simp only [Core.Rel.union_apply, Core.Rel.comp_apply, Function.flip_def, Core.Rel.rpair, Core.Rel.graph] at hbc; rcases hstep with ⟨_, ⟨rfl, rfl⟩, _, _, rfl, _, ⟨rfl, n, hn, _⟩, _⟩ | ⟨⟨ys, y⟩, rfl, ⟨c', z⟩, ⟨hc', rfl⟩, hS'⟩; { have hb0 := (Lang.foldDen_empty _ _ b).1 hb; simp only [Core.Rel.inter_apply, Core.Rel.comp_apply] at hb0; obtain ⟨_, rfl, m, hm, _⟩ := hb0; cases m; cases n; exact hbc (Or.inl ⟨(), hm, hn⟩) }; { obtain ⟨b', hb', hS⟩ := (Lang.foldDen_snoc _ _ ys y b).1 hb; exact hbc (Or.inr ⟨(c', y), ⟨(b', y), hS, ⟨b', rfl, hc' b' hb'⟩, ⟨y, rfl, rfl⟩⟩, hS'⟩) }
+      ⦇e, S⦈° (⦇e, S⦈° \ X)
+        ⊑ := leftDivCompLe(⦇e, S⦈°, X)
+      X
     theorem relCataAlpha : ⦇nil, snoc⦈ = 𝟙 by Rel.Lang.Tm.fold_nil_snoc_den  -- Freyd.Alg.relCata_alpha, 02-categories.typ:84
 
 -- not ported: hylo_body_coprod (Freyd.Alg.hylo_body_coprod, 06-recursive.typ:135): element quantifier ∀/∃ in the statement
