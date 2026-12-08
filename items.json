@@ -119,14 +119,14 @@
   },
   {
     "id": "LEAN-FLOAT-CYL",
-    "mark": "○",
+    "mark": "✓",
     "content": "Make Rel.Programs.Cylinder (theorem fusion, Cylinder.lean:121-149) and Rel.Programs.CylinderList elaborate on Lean v4.36.0 within the default heartbeats, by finding why the rel_program step check (denSimp / calcMatch simp) is 2-4x slower and runs more often per step than on v4.28, and fixing that rule; no maxHeartbeats raise.",
     "what": "v4.36 上 Cylinder 的 fusion 定理超过默认 heartbeat（需 500k–1M，v4.28 只要 100k–200k），查出 simp 变慢的原因并修规则，不抬预算；它挡着 LEAN-FLOAT 的合并。",
-    "note": "2026-12-06: ListFix fixed (f43dd95, discharger typed by mkExpectedTypeHint). fusion: each of its 13 steps passes alone; s3 (movesLax(est(R))) and s8 (prodComp(moves trans L(concat), L(est(R)))) each exceed 60k on v4.36, 20k on v4.28; s8 runs simp 10 times at 175-475 ms on v4.36 against 6 times at ~120 ms on v4.28. CylinderList has the same error, not bisected. Handoff: tmp/handoff.md on branch worktree-agent-ad041d083ca120ada (848d173); scratch /data/tmp/lfloat/{P_s8,PO_s8,split.sh}. Blocks Rel.Lang.AllPrograms and the LEAN-FLOAT merge.",
+    "note": "2026-12-06: ListFix fixed (f43dd95, discharger typed by mkExpectedTypeHint). fusion: each of its 13 steps passes alone; s3 (movesLax(est(R))) and s8 (prodComp(moves trans L(concat), L(est(R)))) each exceed 60k on v4.36, 20k on v4.28; s8 runs simp 10 times at 175-475 ms on v4.36 against 6 times at ~120 ms on v4.28. CylinderList has the same error, not bisected. Handoff: tmp/handoff.md on branch worktree-agent-ad041d083ca120ada (848d173); scratch /data/tmp/lfloat/{P_s8,PO_s8,split.sh}. Blocks Rel.Lang.AllPrograms and the LEAN-FLOAT merge. 2026-12-08: cause was calcMatch conversed reading (bb88754) building ≤ on a citation whose open object a restore had unassigned; fixed bb2a10c by unifying types first. Cylinder 7.9 s, CylinderList 46 s at default heartbeats; attic/ emptied.",
     "deps": [
       "LEAN-FLOAT"
     ],
-    "sha": null
+    "sha": "bb2a10c"
   },
   {
     "id": "FOR-STEP",
