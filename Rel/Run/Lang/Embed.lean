@@ -716,11 +716,27 @@ partial def unifyConv (p b : Lean.Expr) : MetaM Bool := do
     unless ← unifyConv x y do return false
   return true
 
+/-- `e` with each cast whose two types are one object dropped (`Eq.rec`, `Eq.ndrec`, `Eq.mpr`, `cast`: the operand is
+    argument 3). `Val.bind_apply` leaves `hA ▸ hB ▸ X` at a lookup whose objects differ only in spelling (a citation's
+    free object against the row's), which reducible unification does not see through; the match only guides the
+    valuation, which `calcMatch` then checks. -/
+def dropCasts (e : Lean.Expr) : MetaM Lean.Expr :=
+  Meta.transform e (post := fun e => do
+    let .const f _ := e.getAppFn | return .continue
+    let n := match f with | ``Eq.rec | ``Eq.ndrec => 6 | ``Eq.mpr | ``cast => 4 | _ => 0
+    let args := e.getAppArgs
+    let (some x, true) := (args[3]?, n != 0 && n ≤ args.size) | return .continue
+    let t := mkAppN x args[n:]
+    -- at a new depth: the test assigns no metavariable of the premise, which a failed match does not restore
+    let same ← Meta.withNewMCtxDepth do Meta.withTransparency .default do
+      Meta.isDefEq (← Meta.inferType e) (← Meta.inferType t)
+    return if same then .done t else .continue)
+
 /-- The valuation at which the certified sibling `pr` (`∀ ρ, … → concl ρ`, parameters the variables `0 … n-1`) concludes
     `premise`: `concl` at a free valuation `v`, simplified, each lookup `v k A B` a metavariable, unified with the
-    simplified premise; then `ρ` with each `k` bound to what its metavariable took. A parameter the match leaves open is
-    an error naming it. Simp does not rewrite a lookup of a metavariable's binding, so the match runs on lookups. -/
-def siblingValuation (m : DenMemo) (c : Name) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (Option Lean.Expr) := do
+    simplified premise; then `ρ` with each `k` bound to what its metavariable took; `none` when the match leaves a
+    parameter open. Simp does not rewrite a lookup of a metavariable's binding, so the match runs on lookups. -/
+def siblingValuation (m : DenMemo) (pr ρ premise : Lean.Expr) (n : Nat) : MetaM (Option Lean.Expr) := do
   let found : Option (Array (Nat × Lean.Expr × Lean.Expr × Lean.Expr)) ← Meta.withLocalDeclD `v (mkConst `Rel.Lang.Val) fun v => do
     let concl ← Meta.forallTelescope (← Meta.inferType (mkApp pr v)) fun _ t => pure t
     let .fvar vf := v | throwError "rel_program: siblingValuation: the bound valuation {v} is not a local"
@@ -743,15 +759,18 @@ def siblingValuation (m : DenMemo) (c : Name) (pr ρ premise : Lean.Expr) (n : N
       return .done x)
     if pat.containsFVar vf then return none
     -- reducibly: every sibling is tried, and default transparency unfolds a wrong one (`down` against `up`) without bound
-    unless ← Meta.withReducible (unifyConv pat b.expr) do return none
+    -- the casts as `Val.bind_apply` leaves them first: a lookup's metavariable is typed at the cast's objects
+    unless ← Meta.withReducible (do
+        if ← commitWhen (unifyConv pat b.expr) then return true
+        unifyConv pat (← dropCasts b.expr)) do return none
     some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
   let some found := found | return none
   let mut ρ' := ρ
   for k in [0:n] do
-    let some (_, A, B, x) := found.find? (·.1 == k) |
-      throwError "rel_program: {c} would prove the premise {← Meta.ppExpr premise}, but its parameter {k + 1} does not occur in its conclusion"
-    if x.isMVar then
-      throwError "rel_program: {c} proves the premise {← Meta.ppExpr premise} with its parameter {k + 1} undetermined"
+    -- a parameter the match leaves open places no instance: the next candidate is tried, and if none places one the
+    -- caller names the premise; an error here would end the search at the first such row
+    let some (_, A, B, x) := found.find? (·.1 == k) | return none
+    if x.isMVar then return none
     ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, A, B, x]
   return some ρ'
 
@@ -765,7 +784,7 @@ def siblingProof (m : DenMemo) (ρ : Lean.Expr) (σs : List Lean.Expr) (hyps : L
   let at? (σ : Option Lean.Expr) : TermElabM (Option Lean.Expr) := do
     let pr := σ.elim (mkConst c) (mkApp (mkConst c))
     unless subst do return ← calcMatchUnder m hyps (mkApp pr ρ) premise subst
-    let some ρ' ← siblingValuation m c pr ρ premise sig.params.length | return none
+    let some ρ' ← siblingValuation m pr ρ premise sig.params.length | return none
     calcMatchUnder m hyps (mkApp pr ρ') premise subst
   if ph.isEmpty then return ← at? none
   for σ in σs do
@@ -776,8 +795,11 @@ def siblingProof (m : DenMemo) (ρ : Lean.Expr) (σs : List Lean.Expr) (hyps : L
     let some h ← at? (some σ) | return none
     for (o, a) in os.zip ph do
       if let .mvar m ← instantiateMVars o then m.assign (Expand.oE (.atom a))
+    -- a metavariable of the premise is the caller's (a citation's free object, `elems ∋`), which the step match
+    -- assigns; only one this search made and left open rejects the proof
+    let own ← Meta.getMVars (← instantiateMVars premise)
     let h ← instantiateMVars h
-    return if h.hasMVar then none else some h
+    return if (← Meta.getMVars h).all own.contains then some h else none
 
 /-- An equal pair is `⊑`: a `=` step inside a `⊑` chain. -/
 def leOfEq (h : Lean.Expr) : MetaM Lean.Expr := do
@@ -1244,7 +1266,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     by `certifyCalc`; a claim it cannot certify is an error naming the claim and the reason, because a `rel_program` must
     not elaborate with a claim nothing proves. -/
 def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
-    (thms : Expand.Thms) (prelude : List (Name × Expand.ThmSig)) : TermElabM Unit := do
+    (thms : Expand.Thms) (inScope : List (Name × Expand.ThmSig)) : TermElabM Unit := do
   let mut index := 0
   let mut unproved : List String := []  -- one `line, col: reason` per claim certifyCalc refused
   let mut siblings : List (Name × Expand.ThmSig) := []
@@ -1257,7 +1279,7 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
       | .«theorem» p t _ _ _ eq _ _ steps none =>
         if steps.isEmpty then continue
         -- a theorem is checked against the heartbeat budget of its own, as a `theorem` command is, not the program's
-        if let some m ← Core.withCurrHeartbeats (certifyCalc n thms p t eq steps (siblings ++ prelude)) then unproved := unproved ++ [s!"line {p.line}, col {p.col}: {m}"]
+        if let some m ← Core.withCurrHeartbeats (certifyCalc n thms p t eq steps (siblings ++ inScope)) then unproved := unproved ++ [s!"line {p.line}, col {p.col}: {m}"]
         else if let some cert := thms.1.lookup p then
           siblings := (n ++ `proof ++ Name.mkSimple t, cert.sig) :: siblings
         continue
@@ -1361,11 +1383,11 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   let r ← withRef stx (readAt n prog homes ns os)
   do
     let thms := r.2.2.2.1
-    let prelude := reg.thms.filterMap fun (c, sig) =>
+    let inScope := reg.thms.filterMap fun (c, sig) =>
       match c with
-      | .str home t => if home == `Rel.Programs.prelude then some ((home ++ `proof).str t, sig) else none
+      | .str home t => if homes.contains home then some ((home ++ `proof).str t, sig) else none
       | _ => none
-    liftTermElabM (certify n prog r.2.2.1 thms prelude)
+    liftTermElabM (certify n prog r.2.2.1 thms inScope)
     liftTermElabM (Expand.emit n r)
     let objects := prog.filterMap fun | .obj _ o _ => some o | _ => none
     for d in prog do

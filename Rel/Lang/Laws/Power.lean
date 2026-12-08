@@ -1,6 +1,7 @@
 module
 public import Rel.Lang.Laws.Elems
 public import Rel.Lang.Laws.PMap
+public import Rel.Lang.Laws.Eunion
 @[expose] public section
 
 /-! The relator of the finite power object and its prelude laws. -/
@@ -358,5 +359,37 @@ theorem Tm.setEunion_den {R : Tm A B} (ρ : Val)
       exact ⟨a, ha, ((setLam_iff ..).1 hr c).1 ((setMem_iff ..).1 hc)⟩
     · rintro ⟨a, ha, hr⟩
       exact ⟨image a, ((setImage_iff ..).1 hv _).2 ⟨a, ha, Classical.choose_spec (total a)⟩, (setMem_iff ..).2 ((him a c).2 hr)⟩
+
+/-- `dom(Λ(ψ)) = 𝟙` where every `ψ`-image of `x` is in the list `f x`. -/
+theorem Tm.lamDom_of_bound (ρ : Val) {C D : Obj} (ψ : Tm C D) (f : C.El → List D.El)
+    (hf : ∀ x b, ψ.den ρ x b → b ∈ f x) : (Tm.dom (.lam ψ)).den ρ = (Tm.id (A := C)).den ρ := by
+  rw [Tm.dom_den]
+  funext xs ys
+  refine propext ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
+  obtain ⟨zs, hz⟩ := lamDen_total _ xs (f xs) (hf xs) (fun b d _ _ => Obj.key_inj _ b d)
+  exact ⟨zs, hz, (show ys = xs from h.symm) ▸ hz⟩
+
+/-- `dom(Λ(R S)) = 𝟙` from `dom(Λ(R)) = 𝟙` and `dom(Λ(S)) = 𝟙`: an image of `R S` lies in the union of the
+    `S`-images of the members of an `R`-image. -/
+theorem Tm.setLamTotalComp_den {R : Tm A B} {S : Tm B C} (ρ : Val)
+    (hR : (Tm.dom R.lam.toSet).den ρ = (Tm.id (A := A)).den ρ)
+    (hS : (Tm.dom S.lam.toSet).den ρ = (Tm.id (A := B)).den ρ) :
+    (Tm.dom (R.comp S).lam.toSet).den ρ = (Tm.id (A := A)).den ρ := by
+  have set : ∀ {X Y : Obj} {T : Tm X Y}, (Tm.dom T.lam.toSet).den ρ = (Tm.id (A := X)).den ρ →
+      ∀ x, ∃ s : (Obj.set Y).El, ∀ y, T.den ρ x y → y ∈ s.1 := fun h x =>
+    let ⟨s, hs⟩ := Tm.entire_of_dom h x
+    ⟨s, fun y hy => ((Tm.setLam_iff ρ _ x s).1 hs y).2 hy⟩
+  rw [Tm.dom_lam_toSet]
+  choose f hf using set hS
+  choose g hg using set hR
+  exact Tm.lamDom_of_bound ρ _ (fun a => (g a).1.flatMap fun b => (f b).1) fun a c h => by
+    obtain ⟨b, hb, hc⟩ := h
+    exact List.mem_flatMap.2 ⟨b, hg a b hb, hf b c hc⟩
+
+/-- `dom(Λ(elems ∋)) = 𝟙`: the members of `s` are an image. -/
+theorem Tm.setLamMemDom_den (ρ : Val) :
+    (Tm.dom (Tm.setMem B).lam.toSet).den ρ = (Tm.id (A := .set B)).den ρ := by
+  rw [Tm.dom_lam_toSet]
+  exact Tm.lamDom_of_bound ρ _ (fun s => s.1) fun s b h => (Tm.setMem_iff ρ s b).1 h
 
 end Rel.Lang

@@ -230,7 +230,12 @@ rel_program cylinderList where
       C(A) C(B)
         = := lpCompR(𝟙, A, B)
       C(A B)
-    theorem unionTotal : dom(union) = 𝟙 by Rel.Lang.Tm.unionSetTotal_den
+    theorem unionTotal : dom(union) = 𝟙 := calc
+      dom(union)
+        := ≜ union
+      dom(Λ(∋ ∋))
+        = := lamCompDom(elems ∋, elems ∋)
+      𝟙
 
     -- each member of a `P(S)`-image is an `S`-image of a member: the first half of Egli-Milner
     theorem pMem(S : A ⟶ B) : P(S) ∋(P(B)) ⊑ ∋(P(A)) S := calc
