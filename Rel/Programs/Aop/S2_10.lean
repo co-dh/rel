@@ -26,7 +26,19 @@ rel_program aopS2_10 where
       dom(R)
         = := hR
       𝟙
-    theorem entireOfCompEntire(R : A ⟶ B, S : B ⟶ C) if dom(R S) = 𝟙 then dom(R) = 𝟙 by Rel.Lang.Tm.entire_of_comp_entire_den  -- Freyd.Alg.entire_of_comp_entire, 00-laws.typ:280
+    -- Freyd.Alg.entire_of_comp_entire, 00-laws.typ:280
+    theorem entireOfCompEntire(R : A ⟶ B, S : B ⟶ C) if h : dom(R S) = 𝟙 then dom(R) = 𝟙 := calc
+      dom(R)
+        = := meetOfLe(dom(R), 𝟙)
+      dom(R) ∩ 𝟙
+        = := h
+      dom(R) ∩ dom(R S)
+        = := meetComm(dom(R), dom(R S))
+      dom(R S) ∩ dom(R)
+        = := meetOfLe(dom(R S), dom(R))
+      dom(R S)
+        = := h
+      𝟙
     theorem simpleComp(f : A ⟶ B, g : B ⟶ C) if f°f ⊑ 𝟙, g°g ⊑ 𝟙 then (f g)°(f g) ⊑ 𝟙 by Rel.Lang.Tm.simple_comp_den  -- Freyd.Alg.simple_comp, 00-laws.typ:276
     -- only the entire half of `Map f` is used, so the premise is `dom(f) = 𝟙`
     theorem mapEntireLe(f : A ⟶ B) if dom(f) = 𝟙 then 𝟙 ⊑ f f° by Rel.Lang.Tm.map_entire_le_den  -- Freyd.Alg.map_entire_le, 00-laws.typ:75
