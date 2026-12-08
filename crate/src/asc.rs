@@ -88,7 +88,7 @@ fn words(c: &Coc, at: usize, out: &mut [u64], buf: &mut [u64], f: impl Fn(u64) -
 /// `f` of every word of `c`, read a block at a time (S) into the sort's dense working array (X).
 fn dense(c: &Coc, m: usize, f: impl Fn(u64) -> u64) -> Result<Vec<u64>, String> {
     let g = Blocks::from(*c).g;
-    let (mut o, mut buf) = (pod::vec_of("asc", "a key column's working codes", m, 0u64)?, vec![0u64; 2 * g.blk()]);
+    let (mut o, mut buf) = (pod::zeros::<u64>("asc", "a key column's working codes", m)?, vec![0u64; 2 * g.blk()]);
     for (_, at, cnt) in g.walk() { words(c, at, &mut o[at..at + cnt], &mut buf, &f) }
     Ok(o)
 }
@@ -103,6 +103,28 @@ impl<'a> Ix<'a> {
     fn nul(&self, i: usize) -> bool { match self { Ix::Pos => false, Ix::For(c, _) => c.is_nul(i) } }
     /// Words `0 .. m`, a block at a time (`dense`).
     fn dense(&self, m: usize) -> Result<Vec<u64>, String> { match self { Ix::Pos => pod::collect_of("asc", "a pos column's words", m, 0..m as u64), Ix::For(c, _) => dense(c, m, |v| v) } }
+}
+
+/// One answer column of `kasc`: the `m` words of `c` in the order `p` (answer row `i` is input row `p[i]`; `None`: the
+/// rows are in order), its null bits `nb` (where it holds a null) moved with them, as `Coc.encodeAt lgEnc 8` writes it.
+pub fn permuted(c: &Ix, p: Option<&[i64]>, m: usize, nb: Option<&[u8]>) -> Result<crate::lean::O, String> {
+    use crate::ffi::Sink;
+    let on: Option<alloc::borrow::Cow<[u8]>> = match (nb, p) {
+        (None, _) => None,
+        (Some(b), None) => Some(b.into()),
+        (Some(b), Some(p)) => { let mut o = pod::zeros::<u8>("asc", "the answer's null bits", m.div_ceil(8))?; for (i, &r) in p.iter().enumerate() { if crate::enc::is_nul(b, r as usize) { o[i >> 3] |= 1 << (i & 7) } } Some(o.into()) }
+    };
+    let nul = on.as_deref().unwrap_or(&[]);
+    let sink = Sink::new(m, 8)?.enc();
+    let put = "qlean asc: a write with no size test has an answer";
+    match (c, p) {
+        (Ix::Pos, None) => sink.answer(&Blocks::pos(m)),
+        (Ix::Pos, Some(p)) => sink.answer(&Blocks::dense(pod::bytes(p), 8)),
+        (Ix::For(c, _), None) => Ok(sink.write_nul(&Blocks::from(*c), false, nul)?.expect(put)),
+        // a gather by `p` (`kgather`'s row loop: one width hoisted, the source prefetched ahead); `p` is a permutation of
+        // the rows, so the fill for an index past the end is never written
+        (Ix::For(c, uw), Some(p)) => Ok(sink.write_nul(&|buf: &mut [i64], i0: usize| crate::structural::enc(8, c, *uw, 0, &p[i0..i0 + buf.len()], pod::bytes_mut(buf)), false, nul)?.expect(put)),
+    }
 }
 
 /// A `cells` key column (`Kernel.AscKey.cells`): row `i` names the cell `ix[i]`, that cell the payload rows
@@ -124,12 +146,12 @@ impl Cells<'_> {
     /// (`lex_ranks`): rows that share a span cost nothing past their one rank, and nothing searches or compares.
     pub fn codes(&self, m: usize) -> Result<Vec<u64>, String> {
         let (r, ix) = (rank(&self.els, self.c)?, self.ix.dense(m)?);
-        let mut vs = vec![pod::vec_of("asc", "a cells column's starts", m, 0u64)?, pod::vec_of("asc", "a cells column's ends", m, 0u64)?];
+        let mut vs = vec![pod::zeros::<u64>("asc", "a cells column's starts", m)?, pod::zeros::<u64>("asc", "a cells column's ends", m)?];
         for (i, &x) in ix.iter().enumerate() { let s = self.span(x as usize); (vs[0][i], vs[1][i]) = (s.start as u64, s.end as u64) }
         drop(ix);
         let p = lsd(&vs, m)?;
         let at = |w: usize| p.as_ref().map_or(w, |p| p[w] as usize);
-        let (mut id, mut u) = (pod::vec_of("asc", "a cells column's span ids", m, 0u64)?, pod::collect_of("asc", "a cells column's distinct spans", m, core::iter::empty())?);
+        let (mut id, mut u) = (pod::zeros::<u64>("asc", "a cells column's span ids", m)?, pod::collect_of("asc", "a cells column's distinct spans", m, core::iter::empty())?);
         for w in 0..m {
             let i = at(w);
             if w == 0 || vs[0][i] != vs[0][at(w - 1)] || vs[1][i] != vs[1][at(w - 1)] { u.push((vs[0][i] as usize, vs[1][i] as usize)) }
@@ -152,7 +174,7 @@ fn lex_ranks(r: &[u64], u: &[(usize, usize)]) -> Result<Vec<u64>, String> {
     let cell = |k: usize| &r[u[k].0..u[k].1];
     let n = u.len();
     let (mut ord, mut brk) = (pod::collect_of("asc", "a cells column's span order", n, 0..n)?, pod::vec_of("asc", "a cells column's span breaks", n, false)?);
-    let (mut a, mut gid) = (pod::collect_of("asc", "a cells column's tied positions", n, 0..n)?, pod::vec_of("asc", "a cells column's tied groups", n, 0u64)?);
+    let (mut a, mut gid) = (pod::collect_of("asc", "a cells column's tied positions", n, 0..n)?, pod::zeros::<u64>("asc", "a cells column's tied groups", n)?);
     let mut d = 0;
     while !a.is_empty() {
         if a.len() < TIED {
@@ -190,7 +212,7 @@ fn lex_ranks(r: &[u64], u: &[(usize, usize)]) -> Result<Vec<u64>, String> {
         }
         (a, gid, d) = (na, ngid, d + 1);
     }
-    let mut rk = pod::vec_of("asc", "a cells column's span ranks", n, 0u64)?;
+    let mut rk = pod::zeros::<u64>("asc", "a cells column's span ranks", n)?;
     for w in 1..n { rk[ord[w]] = rk[ord[w - 1]] + brk[w] as u64 }
     Ok(rk)
 }
@@ -244,7 +266,7 @@ fn lsd(vs: &[Vec<u64>], m: usize) -> Result<Option<Vec<i64>>, String> {
             None => pod::collect_of("asc", "a key's codes", m, v.iter().copied())?,
             Some(p) => pod::collect_of("asc", "a key's codes", m, p.iter().map(|&i| v[i as usize]))?,
         };
-        let ((mn, mx), mut o) = (sort::keys_range(&k), pod::vec_of("asc", "a grade", m, 0i64)?);
+        let ((mn, mx), mut o) = (sort::keys_range(&k), pod::zeros::<i64>("asc", "a grade", m)?);
         sort::grade_keys(&k, false, mn, mx, &mut o)?;
         p = Some(match p { None => o, Some(p) => pod::collect_of("asc", "a grade", m, o.iter().map(|&j| p[j as usize]))? });
     }
@@ -259,7 +281,7 @@ pub fn rank(cs: &[Col], m: usize) -> Result<Vec<u64>, String> {
         None => pod::collect_of("asc", "a rank's grade", m, 0..m)?,
         Some(p) => pod::collect_of("asc", "a rank's grade", m, p.into_iter().map(|i| i as usize))?,
     };
-    let mut r = pod::vec_of("asc", "a rank", m, 0u64)?;
+    let mut r = pod::zeros::<u64>("asc", "a rank", m)?;
     for w in 1..m { let (a, b) = (p[w - 1], p[w]); r[b] = r[a] + vs.iter().any(|v| v[a] != v[b]) as u64 }
     Ok(r)
 }
@@ -323,7 +345,7 @@ fn mixed(ks: &[Key], m: usize, p: Option<&[i64]>) -> Result<(Vec<u64>, u64, u64)
     let sp: Vec<(u64, u64)> = ks.iter().map(Key::span).collect();
     // a span of every 64-bit code is a run of its own (`groups`), so its radix `2^64` wraps to 0 against an `acc` of 0
     let mix = |acc: u64, (a, b): (u64, u64), x: u64| acc.wrapping_mul((b - a).wrapping_add(1)).wrapping_add(x - a);
-    let mut c = pod::vec_of("asc", "a run's mixed-radix codes", m, 0u64)?;
+    let mut c = pod::zeros::<u64>("asc", "a run's mixed-radix codes", m)?;
     blocks(ks, |at, cnt, t| {
         let blk = t.len() / ks.len();
         for (j, x) in c[at..at + cnt].iter_mut().enumerate() { *x = sp.iter().enumerate().fold(0, |acc, (k, &s)| mix(acc, s, t[k * blk + j])) }
@@ -342,7 +364,7 @@ pub fn grade(run: Runner, ks: &[Key], m: usize) -> Result<Option<Vec<i64>>, Stri
     if sorted(run, ks, m)? { return Ok(None) }
     let mut p: Option<Vec<i64>> = None;
     for g in groups(ks).into_iter().rev() {
-        let mut o = pod::vec_of("asc", "a grade", m, 0i64)?;
+        let mut o = pod::zeros::<i64>("asc", "a grade", m)?;
         match (&p, &ks[g.clone()]) {
             (None, [k]) if k.linear() => sort::order_enc(run, SK_I64, false, false, &k.c, &mut o)?,
             (_, ks) => { let (c, mn, mx) = mixed(ks, m, p.as_deref())?; sort::grade_keys(&c, false, mn, mx, &mut o)? }
@@ -435,6 +457,62 @@ mod tests {
             }
             let c = els[0].len();
             T { m, c, ix: (0..m).map(|_| (xs(s) % n as u64) as i64).collect(), lo, hi, els, atoms: Vec::new() }
+        }
+    }
+
+    /// `permuted` against the column's definition, row `i` read by `Coc::get` at `p[i]` through the same writer: equal bytes
+    /// for one width (odd, a lane, 0), mixed widths (64-bit words among them), flagged null blocks, row counts off the
+    /// block, and a permutation of single rows (`runs`' short path) or of whole runs (its decoded-block path).
+    #[test] fn permuted_is_the_gather_by_get() {
+        let mut s = 0x2545_f491_4f6c_dd1du64;
+        for m in [1usize, 1023, 1031, 5000, 3 * crate::BLK] {
+            let ws: [&dyn Fn(usize) -> u32; 4] = [&|_| 24, &|_| 16, &|_| 0, &|i| [8, 40, 64, 3][(i >> 10) % 4]];
+            for (wi, w) in ws.iter().enumerate() {
+                let x: Vec<i64> = (0..m).map(|i| match w(i) { 0 => 7, b => (xs(&mut s) >> (64 - b)) as i64 }).collect();
+                // nulls in block 1 only (every 7th row), or none
+                let nb: Vec<u8> = (0..m.div_ceil(8)).map(|k| (0..8).fold(0u8, |a, j| a | (((k * 8 + j) >> 10 == 1 && (k * 8 + j) % 7 == 0) as u8) << j)).collect();
+                for nul in [&[][..], &nb[..]] {
+                    let o = Sink::new(m, 8).expect("test: Sink").answer_nul(&Blocks::dense(pod::bytes(&x), 8), nul).expect("test: Sink");
+                    let e = [0, 1].map(|i| o.borrow().field(i).bytes().to_vec());
+                    let c = col(&e, m);
+                    let fl = c.nuls();
+                    let mut shuf: Vec<i64> = (0..m as i64).collect();
+                    for i in (1..m).rev() { shuf.swap(i, xs(&mut s) as usize % (i + 1)) }
+                    // runs of 300 rows in order, the runs last first
+                    let runs: Vec<i64> = (0..m.div_ceil(300)).rev().flat_map(|k| (k * 300) as i64..((k + 1) * 300).min(m) as i64).collect();
+                    for p in [shuf, runs] {
+                        let got = permuted(&Ix::of(Some(c)), Some(&p), m, fl.as_deref()).expect("permuted");
+                        let on: Vec<u8> = fl.as_deref().map_or(Vec::new(), |b| { let mut o = vec![0u8; m.div_ceil(8)]; for (i, &r) in p.iter().enumerate() { if crate::enc::is_nul(b, r as usize) { o[i >> 3] |= 1 << (i & 7) } } o });
+                        let want = Sink::new(m, 8).expect("test: Sink").enc().write_nul(&|buf: &mut [i64], i0: usize| for (o, &i) in buf.iter_mut().zip(&p[i0..]) { *o = c.get(i as usize) }, false, &on).expect("test: Sink").expect("test: no size test");
+                        let parts = |o: &crate::lean::O| [0, 1].map(|i| o.borrow().field(i).bytes().to_vec());
+                        assert_eq!(parts(&got), parts(&want), "m {m} widths {wi} nul {} p[0] {}", !nul.is_empty(), p[0]);
+                        let pos = Sink::new(m, 8).expect("test: Sink").enc().answer(&Blocks::dense(pod::bytes(&p), 8)).expect("test: Sink");
+                        assert_eq!(parts(&permuted(&Ix::Pos, Some(&p), m, None).expect("permuted")), parts(&pos), "pos, m {m}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// `kasc`'s phases on synthetic data: two columns of random words below `2^ASC_BITS` (24) at `ASC_M` rows (3·2^24, the
+    /// size of `≫`'s expansion at 2^24), the grade, then the columns and the permutation written through it.
+    /// `QLEAN_THREADS=24 cargo test --release --features std -- --ignored bench_perm --nocapture`
+    /// `ASC_MIX=1`: the words of block `b` below `2^(8, 24, 40)[b % 3]`, so the blocks' widths differ (`one_width` 255).
+    #[test] #[ignore] fn bench_perm() {
+        let env = |k: &str, d: usize| std::env::var(k).ok().map(|s| s.parse().expect("bench_perm: ASC_M/ASC_BITS/ASC_MIX not a number")).unwrap_or(d);
+        let (m, bits, mix) = (env("ASC_M", 3 << 24), env("ASC_BITS", 24), env("ASC_MIX", 0) != 0);
+        let mut s = 0x9e37_79b9_7f4a_7c15u64;
+        let e: Vec<_> = (0..2).map(|_| enc(&(0..m).map(|i| (xs(&mut s) >> (64 - if mix { [8, 24, 40][(i >> 10) % 3] } else { bits })) as i64).collect::<Vec<_>>())).collect();
+        let cs: Vec<Coc> = e.iter().map(|e| col(e, m)).collect();
+        let ks: Vec<Col> = cs.iter().map(|&c| Col::Atom(Key::new(c, order(4).expect("order")))).collect();
+        for r in 0..3 {
+            let t0 = std::time::Instant::now();
+            let p = grade_cols(crate::c::pool(), &ks, m).expect("grade").expect("unsorted");
+            let t1 = std::time::Instant::now();
+            for c in &cs { core::hint::black_box(permuted(&Ix::of(Some(*c)), Some(&p), m, None).expect("permuted")); }
+            let t2 = std::time::Instant::now();
+            core::hint::black_box(permuted(&Ix::Pos, Some(&p), m, None).expect("permuted"));
+            std::println!("run {r}: grade {:?} cols {:?} perm {:?}", t1 - t0, t2 - t1, t2.elapsed());
         }
     }
 

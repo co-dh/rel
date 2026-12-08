@@ -22,7 +22,7 @@ use crate::{blocks::Blocks, coc::Coc, codec, enc::Producer, ffi::Sink, lean, pod
 pub fn enc(ix: &Blocks, e: &Coc) -> Result<lean::O, String> {
     let sw = e.one_width();
     let d = if ix.n >= e.meta.n && sw == 255 {
-        let mut d = pod::vec_of("gather", "the dense e", e.meta.n, 0i64)?;
+        let mut d = pod::zeros::<i64>("gather", "the dense e", e.meta.n)?;
         codec::decode(crate::c::pool(), e, &mut d);
         Some(d)
     } else { None };
@@ -32,7 +32,7 @@ pub fn enc(ix: &Blocks, e: &Coc) -> Result<lean::O, String> {
     let nul = match e.nuls() {
         None => None,
         Some(en) => {
-            let (mut o, mut st) = (pod::vec_of("gather", "the answer's null bits", ix.n.div_ceil(8), 0u8)?, pod::Scr::<u64>::new());
+            let (mut o, mut st) = (pod::zeros::<u8>("gather", "the answer's null bits", ix.n.div_ceil(8))?, pod::Scr::<u64>::new());
             let buf = st.uninit(ix.blk());
             for (b, lo, _) in ix.walk() {
                 let x = pod::cast::<i64>(ix.view(b, 8, pod::bytes_mut(buf))).expect("qlean gather: an index block buffer is misaligned for i64");

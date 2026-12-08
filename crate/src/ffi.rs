@@ -106,7 +106,7 @@ impl CEnc {
     unsafe fn stage<'a>(&'a self, b: usize, nb: usize, st: &'a mut Staged) -> impl FnOnce(bool) -> Option<EncPack<'a>> + 'a {
         move |whole| unsafe {
             let w = *self.c.width.add(b) & crate::coc::WIDTH_MASK;
-            *st = match crate::pod::vec_of("Sink", "a staged block's residuals", (1usize << self.c.lg()) * w as usize / 8, 0) {
+            *st = match crate::pod::zeros::<u8>("Sink", "a staged block's residuals", (1usize << self.c.lg()) * w as usize / 8) {
                 Ok(res) => Staged { res, err: None },
                 Err(e) => Staged { err: Some(e), ..Staged::default() },
             };
@@ -384,7 +384,7 @@ impl Sink {
         assert!(self.e.width == 1 && unsafe { self.e.step() } == 1, "qlean Sink::bools: a sink of {}-byte elements at step {} is not a u1 Frame of Reference", self.e.width, unsafe { self.e.step() });
         let blk = self.g.blk();
         self.staged(cost, usize::MAX, &|s, b, lo, nb, _, st| {
-            let Ok(mut res) = crate::pod::vec_of("Sink", "a boolean block's bitmap", blk / 8, 0u8).map_err(|e| *st = Staged { err: Some(e), ..Staged::default() }) else { return };
+            let Ok(mut res) = crate::pod::zeros::<u8>("Sink", "a boolean block's bitmap", blk / 8).map_err(|e| *st = Staged { err: Some(e), ..Staged::default() }) else { return };
             f(lo, lo + nb, &mut res[..nb.div_ceil(8)]);
             if nb & 7 != 0 { res[nb >> 3] &= (1u8 << (nb & 7)) - 1 }
             let pc = res.iter().map(|x| x.count_ones() as usize).sum::<usize>();

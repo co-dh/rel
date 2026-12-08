@@ -11,7 +11,7 @@ use {crate::lean::{B, O}, crate::{c, reduce}, alloc::{format, string::String, ve
 /// The `n` words of a block source, as `i64` (`foRWords`' reading of an index column).
 #[cfg(all(feature = "ffi", not(any(test, feature = "std"))))]
 fn words(what: &str, b: &crate::blocks::Blocks) -> Result<Vec<i64>, String> {
-    let mut v = crate::pod::vec_of("bitrows", what, b.n, 0i64)?;
+    let mut v = crate::pod::zeros::<i64>("bitrows", what, b.n)?;
     for (k, lo, nb) in b.walk() { b.load(k, nb, &mut v[lo..lo + nb]) }
     Ok(v)
 }
@@ -35,7 +35,7 @@ fn bitrows(all: bool, w: usize, na: usize, ni: usize, g: usize, ends: B, idx: B,
         return Err(format!("bitrows: idx {} at row {k} is not below na = {na}", i as u64))
     }
     let offs: Vec<i64> = core::iter::once(0).chain(es.iter().copied()).collect();
-    let mut out = crate::pod::vec_of("bitrows", "the answer's bits", no.div_ceil(8), 0u8)?;
+    let mut out = crate::pod::zeros::<u8>("bitrows", "the answer's bits", no.div_ceil(8))?;
     reduce::bit_rows(c::pool(), all, w, &offs, &is, &reduce::col_bits(&c, nm), &mut out);
     Sink::new(no, 1)?.enc().bools(crate::QLEAN_COST_COPY, &|lo, hi, o| {
         o[..(hi - lo).div_ceil(8)].copy_from_slice(&out[lo / 8..hi.div_ceil(8)])

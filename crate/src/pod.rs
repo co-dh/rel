@@ -71,6 +71,18 @@ pub fn vec_of<T: Clone>(k: &str, what: &str, n: usize, x: T) -> Result<alloc::ve
     v.resize(n, x);
     Ok(v)
 }
+/// `vec_of` at 0, from the allocator's zeroed memory: calloc hands out fresh pages as they are, where `resize` writes
+/// every byte once more before the kernel writes it (a serial memset of every large working array).
+pub fn zeros<T: Pod>(k: &str, what: &str, n: usize) -> Result<alloc::vec::Vec<T>, alloc::string::String> {
+    let err = || alloc::format!("{k}: cannot allocate {} bytes for {what} ({n} elements)", n.saturating_mul(size_of::<T>()));
+    let l = core::alloc::Layout::array::<T>(n).map_err(|_| err())?;
+    if l.size() == 0 { return Ok(alloc::vec::Vec::new()) }
+    // Safety: `l` has a non-zero size
+    let p = unsafe { alloc::alloc::alloc_zeroed(l) }.cast::<T>();
+    if p.is_null() { return Err(err()) }
+    // Safety: `p` is the global allocator's block of layout `l`, `n` `T`s whose bytes are all 0, a valid `T` (`Pod`)
+    Ok(unsafe { alloc::vec::Vec::from_raw_parts(p, n, n) })
+}
 /// The `n` items of `it` (it must yield exactly `n`) reserved as `vec_of` reserves: `collect` with the error, not the abort.
 pub fn collect_of<T>(k: &str, what: &str, n: usize, it: impl Iterator<Item = T>) -> Result<alloc::vec::Vec<T>, alloc::string::String> {
     let mut v = room(k, what, n)?;
@@ -139,6 +151,8 @@ mod tests {
             Some(alloc::format!("gather: cannot allocate {} bytes for the output ({n} elements)", n * 8)));
         assert!(try_uninit::<u64>("scatter", "the values", n).is_err());
         assert_eq!(vec_of("k", "x", 3, 7u8), Ok(alloc::vec![7, 7, 7]));
+        assert_eq!(zeros::<u64>("gather", "the output", n).err(), vec_of("gather", "the output", n, 0u64).err());
+        assert_eq!((zeros::<i32>("k", "x", 3), zeros::<u64>("k", "x", 0)), (Ok(alloc::vec![0, 0, 0]), Ok(alloc::vec![])));
     }
     #[test] fn scratch_starts_on_a_cache_line() {
         let (mut a, mut b) = (Scr::<u8, 3>::new(), Scr::<u64, 0>::new());
