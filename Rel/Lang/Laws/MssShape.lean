@@ -124,6 +124,21 @@ theorem foldrDen_congr_inv {E V : Obj} (Z Z' : _root_.Rel (Obj.El V) (Obj.El V))
     · rintro ⟨hu, hs⟩
       exact ⟨(ih u).2 hu, (hS x u w hx' (foldrDen_inv Z S I J hZI hSI xs (fun y hy => hx y (List.mem_cons_of_mem _ hy)) u ((ih u).2 hu))).2 hs⟩
 
+/-- `E(suffix)E(J)` reads `J` only through its denotation, so equal denotations of `J` give equal images (a calc step
+    under `E(suffix)E(…)`, which no context rewrite places). -/
+theorem Tm.outerSetJ_congr (ρ : Val) {B : Obj} (S : Tm B.arr B.arr) {J1 J2 : Tm B.arr B} (EST : Tm B.arr B)
+    (h : J1.den ρ = J2.den ρ) :
+    (Tm.comp S (Tm.outerSetJ J1 EST)).den ρ = (Tm.comp S (Tm.outerSetJ J2 EST)).den ρ := by
+  simp only [Tm.den, h]
+
+/-- The seed `A` of a fold inside `E(suffix)E(G ⦇ran(A), St⦈ʳ)` is read through its denotation only. -/
+theorem Tm.outerFoldSeed_congr (ρ : Val) {B : Obj} (S G : Tm B.arr B.arr) {A A' : Tm .one B} (St : Tm (B.prod B) B)
+    (EST : Tm B.arr B) (h : A.den ρ = A'.den ρ) :
+    (Tm.comp S (Tm.outerSetJ (Tm.comp G (Tm.foldr (Tm.ran A) St)) EST)).den ρ =
+    (Tm.comp S (Tm.outerSetJ (Tm.comp G (Tm.foldr (Tm.ran A') St)) EST)).den ρ := by
+  refine Tm.outerSetJ_congr ρ S EST ?_
+  simp only [Tm.den, Tm.ran_den, h]
+
 /-- A suffix of a safe input is safe, so a guard on the argument of the inner image is redundant. -/
 theorem Tm.safeSuffixImage_den {B : Obj} {Sum J EST : Tm B.arr B} (ρ : Val) :
     (Tm.comp (Tm.safeTm Sum) (Tm.outerSetJ J EST)).den ρ =

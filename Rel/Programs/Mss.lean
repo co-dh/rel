@@ -96,9 +96,9 @@ rel_program mss where
       safe ((𝟙÷∋)E(suffix)E((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ) elems est(≥)) elems est(≥))
         := safeSuffixImage((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ) elems est(≥))
       safe ((𝟙÷∋)E(suffix)E(safe ((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ) elems est(≥))) elems est(≥))
-        := greedyFold by simp only [Rel.Lang.Tm.den] at h ⊢; rw [h]
+        := greedyFold by exact Rel.Lang.Tm.outerSetJ_congr _ _ _ h
       safe ((𝟙÷∋)E(suffix)E(safe ⦇(𝟙÷∋)E(zero) elems est(≥), (𝟙÷∋)E(⊤zero ∪ plus) elems est(≥)⦈ʳ) elems est(≥))
-        := zeroSeed by simp only [Rel.Lang.Tm.den] at h ⊢; rw [h]
+        := zeroSeed by exact Rel.Lang.Tm.outerFoldSeed_congr _ _ _ _ _ h
       safe ((𝟙÷∋)E(suffix)E(safe ⦇zero, (𝟙÷∋)E(⊤zero ∪ plus) elems est(≥)⦈ʳ) elems est(≥))
         := ≜ oplus
       safe ((𝟙÷∋)E(suffix)E(safe ⦇zero, oplus⦈ʳ) elems est(≥))
