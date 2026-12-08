@@ -680,12 +680,18 @@ def calcMatch (m : DenMemo) (proof ty : Lean.Expr) (subst : Bool) : MetaM (Optio
   let some (rel, l, r) := proofTy.eq? <|> (proofTy.app4? ``LE.le).map (fun (t, _, l, r) => (t, l, r)) | return none
   let conv ← Meta.withLocalDeclD `X rel fun x => do Meta.mkLambdaFVars #[x] (← Meta.mkAppM ``flip #[x])
   let (lc, rc) := ((mkApp conv l).headBeta, (mkApp conv r).headBeta)
+  -- the conversed relation's type against the step's first, as `bySimp` does: it assigns the citation's open objects,
+  -- and `≤` on a type with an open object (`Obj.inst σ' A` with `?m` in `σ'`) has no instance
+  let some (tyRel, _, _) := ty.eq? <|> (ty.app4? ``LE.le).map (fun (t, _, l, r) => (t, l, r)) | return none
+  let s ← saveState
+  unless ← Meta.isDefEq (← Meta.inferType lc) tyRel do return none
   let pc ← if proofTy.isAppOfArity ``Eq 3 then Meta.mkCongrArg conv proof else
     -- `L ⊑ R` is pointwise, so `fun b a => proof a b` proves `L° ⊑ R°`
     Meta.forallTelescopeReducing (← Meta.inferType lc) fun xs _ => do
       let #[b, a] := xs | throwError "rel_program: calcMatch: {← Meta.ppExpr lc} is not a binary relation"
       Meta.mkExpectedTypeHint (← Meta.mkLambdaFVars #[b, a] (mkApp2 proof a b)) (← Meta.mkAppM ``LE.le #[lc, rc])
-  return (← bySimp pc (← Meta.inferType pc) true).toOption
+  let some p := (← bySimp pc (← Meta.inferType pc) true).toOption | s.restore; return none
+  return some p
 
 /-- `calcMatch` of `h` after its own hypotheses (a sibling `if` premises) are each given by one of `hyps`. -/
 partial def calcMatchUnder (m : DenMemo) (hyps : List Lean.Expr) (h premise : Lean.Expr) (subst : Bool) : MetaM (Option Lean.Expr) := do
