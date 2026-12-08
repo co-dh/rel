@@ -109,10 +109,11 @@ impl<'a> Ix<'a> {
 /// rows are in order), its null bits `nb` (where it holds a null) moved with them, as `Coc.encodeAt lgEnc 8` writes it.
 pub fn permuted(c: &Ix, p: Option<&[i64]>, m: usize, nb: Option<&[u8]>) -> Result<crate::lean::O, String> {
     use crate::ffi::Sink;
-    let on: Option<Vec<u8>> = nb.map(|b| match p {
-        None => b.to_vec(),
-        Some(p) => { let mut o = vec![0u8; m.div_ceil(8)]; for (i, &r) in p.iter().enumerate() { if crate::enc::is_nul(b, r as usize) { o[i >> 3] |= 1 << (i & 7) } } o }
-    });
+    let on: Option<alloc::borrow::Cow<[u8]>> = match (nb, p) {
+        (None, _) => None,
+        (Some(b), None) => Some(b.into()),
+        (Some(b), Some(p)) => { let mut o = pod::zeros::<u8>("asc", "the answer's null bits", m.div_ceil(8))?; for (i, &r) in p.iter().enumerate() { if crate::enc::is_nul(b, r as usize) { o[i >> 3] |= 1 << (i & 7) } } Some(o.into()) }
+    };
     let nul = on.as_deref().unwrap_or(&[]);
     let sink = Sink::new(m, 8)?.enc();
     let put = "qlean asc: a write with no size test has an answer";
