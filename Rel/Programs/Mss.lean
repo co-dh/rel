@@ -76,6 +76,8 @@ rel_program mss where
     theorem zeroSimple : zero°zero ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
     theorem geqRefl : 𝟙(N) ⊑ ≥ by Rel.Lang.Tm.geq_refl
     theorem estUnion : sets E(∋) elems est(≥) = sets E(elems est(≥)) elems est(≥) by Rel.Lang.Tm.estUnion_den
+    -- `estMap(zero, ≥)` at this program's `𝟙`, which is the identity of `N` (the plain `𝟙` its premise asks for)
+    theorem zeroSeed if zero°zero ⊑ 𝟙 then (𝟙÷∋)E(zero) elems est(≥) = zero by Rel.Lang.Tm.estMap_uni_den
     -- the greedy row (𝟙÷∋)E(⦇S⦈) elems est(≥) = ⦇(𝟙÷∋)E(S) elems est(≥)⦈
     theorem greedyFold : safe ((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ) elems est(≥)) = safe ⦇(𝟙÷∋)E(zero) elems est(≥), (𝟙÷∋)E(⊤zero ∪ plus) elems est(≥)⦈ʳ by Rel.Lang.Tm.greedyMss_den
 
@@ -83,9 +85,29 @@ rel_program mss where
     -- B&dM's fusion of a fold into `prefix`; its premises are the no-overflow laws (`+` associates, `0` commutes with it)
     theorem prefixFuse(e : 1 ⟶ B, S : B×B ⟶ B) if ⟨⊤e,𝟙⟩S = ⟨𝟙,⊤e⟩S, ⟨π₁ S, π₂⟩S = ⟨π₁π₁, ⟨π₁π₂,π₂⟩S⟩S then prefix ⦇e, S⦈ = ⦇e, ⊤e ∪ S⦈ʳ by Rel.Lang.Tm.prefixFuse_var_den
     theorem toFused : safe shape = safe fused by Rel.Lang.Tm.toFused_den               -- note `mss-prefix-sum`
+    -- each suffix of a safe list is safe, so `safe` may be put on (and dropped from) the argument of the inner image
+    theorem safeSuffixImage(J : [N] ⟶ N) : safe ((𝟙÷∋)E(suffix)E(J) elems est(≥)) = safe ((𝟙÷∋)E(suffix)E(safe J) elems est(≥)) by Rel.Lang.Tm.safeSuffixImage_den
+
     -- note `mss-mono`, `mss-step`, the greedy row: `greedyFold` at each suffix, then `estMap(zero, ≥)`; the steps sit
-    -- inside `E(suffix)`, where a calc step has no congruence, so the whole statement is one lemma
-    theorem toGreedy : safe fused = safe greedy by Rel.Lang.Tm.toGreedy_den
+    -- inside `E(suffix)`, so each is a rewrite by its law `h` under the operator
+    theorem toGreedy : safe fused = safe greedy := calc
+      safe fused
+        := ≜ fused
+      safe ((𝟙÷∋)E(suffix)E((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ) elems est(≥)) elems est(≥))
+        := safeSuffixImage((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ) elems est(≥))
+      safe ((𝟙÷∋)E(suffix)E(safe ((𝟙÷∋)E(⦇zero, ⊤zero ∪ plus⦈ʳ) elems est(≥))) elems est(≥))
+        := greedyFold by simp only [Rel.Lang.Tm.den] at h ⊢; rw [h]
+      safe ((𝟙÷∋)E(suffix)E(safe ⦇(𝟙÷∋)E(zero) elems est(≥), (𝟙÷∋)E(⊤zero ∪ plus) elems est(≥)⦈ʳ) elems est(≥))
+        := zeroSeed by simp only [Rel.Lang.Tm.den] at h ⊢; rw [h]
+      safe ((𝟙÷∋)E(suffix)E(safe ⦇zero, (𝟙÷∋)E(⊤zero ∪ plus) elems est(≥)⦈ʳ) elems est(≥))
+        := ≜ oplus
+      safe ((𝟙÷∋)E(suffix)E(safe ⦇zero, oplus⦈ʳ) elems est(≥))
+        := ≜ g
+      safe ((𝟙÷∋)E(suffix)E(safe g) elems est(≥))
+        := safeSuffixImage(g)
+      safe ((𝟙÷∋)E(suffix)E(g) elems est(≥))
+        := ≜ greedy
+      safe greedy
     -- `safe`: on `[x]` with `x` outside `N`, `oplus` has no value, so `scan` is empty where `greedy` holds the 0 of `[]`
     theorem toScan : safe greedy = safe scan by Rel.Lang.Tm.toScanMss_den   -- note `mss-scan`
     theorem linear : safe mss = safe scan := calc
