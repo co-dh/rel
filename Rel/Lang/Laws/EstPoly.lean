@@ -476,11 +476,6 @@ theorem Tm.nConv_den (ρ : Val) :
     Tm.den ρ (Tm.id.comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).conv :=
   (Tm.fmap_recip_den ρ).symm
 
-theorem Tm.nId_den (ρ : Val) :
-    Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr A)).arg (Tm.id : Tm A A)) =
-    Tm.den ρ (Tm.id : Tm (.arr A) (.arr A)) :=
-  Tm.fmap_id_den ρ
-
 theorem Tm.lpMap_inl (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a : A.El)
     (z : (Obj.sum A' (.prod A' B')).El) : (Tm.lpMap R S).den ρ (Sum.inl a) z ↔ ∃ a', R.den ρ a a' ∧ z = Sum.inl a' := by
   simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
