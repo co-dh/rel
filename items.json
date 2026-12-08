@@ -467,12 +467,12 @@
   {
     "id": "CALC-PREM",
     "name": "引用行前提来自prelude",
-    "mark": "◐",
+    "mark": "✓",
     "hold": "",
     "deps": [],
     "sha": "",
     "what": "calc 引用一条带前提的行时，检查器只从本定理的假设或本程序已证的定理里找前提，不认 prelude 的行；所以 unionTotal 这类步骤过不去。",
     "content": "calc checker: discharge a cited row's premise from prelude rows too (and let a parameterless citation name objects, e.g. ∋(P(B))), one lookup over every certified row in scope; then CylinderList unionTotal via lamCompDom/lamMemDom (Tm.setLamTotalComp_den, reverted draft in /data/tmp/9.9a/lessons.md)",
-    "note": "opened 2026-12-08 from 9.9a-3"
+    "note": "certifyCalc premise lookup reads every home in scope (not only the theorem and siblings), retries with dropCasts after a cast-first match, skips a row whose parameter the match leaves open, and lets a premise keep its own metavariables. CylinderList unionTotal is a calc via new prelude rows lamMemDom, lamCompDom. cpTotal, movesTotal, setifyLax lack certified rows for their content; pEst, transLax are P rows."
   }
 ]

@@ -37,7 +37,6 @@ theorem Tm.collect_iff (ρ : Val) (xs : (Obj.arr B).El) (s : (Obj.set B).El) :
   rw [Tm.collect, Tm.toSet_iff]
   simp only [Tm.den]
   rw [Prim.den_setify]
-  change lamDen memDen xs s.1 ↔ _
   exact (lamDen_iff _ _ _).trans (and_iff_right (Obj.set_sorted s))
 
 def Tm.setUnion (B : Obj) : Tm (.set (.set B)) (.set B) :=
@@ -401,7 +400,7 @@ theorem Tm.nonEmptyLaxFold_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Optio
     intro C g
     funext x y
     rcases x with a | p <;>
-      simp [Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+      simp [Tm.den, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
   refine Tm.nonEmptyLax_den ρ ?_
   change Tm.den ρ _ ∘r Tm.den ρ _ ≤ Tm.den ρ _ ∘r Tm.den ρ _
   rw [eta h, eta k]
@@ -464,14 +463,14 @@ theorem Tm.nConv_den (ρ : Val) :
 
 theorem Tm.lpMap_inl (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a : A.El)
     (z : (Obj.sum A' (.prod A' B')).El) : (Tm.lpMap R S).den ρ (Sum.inl a) z ↔ ∃ a', R.den ρ a a' ∧ z = Sum.inl a' := by
-  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
     Core.Rel.graph, Core.Rel.rpair]
   simp
 
 theorem Tm.lpMap_inr (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a : A.El) (b : B.El)
     (z : (Obj.sum A' (.prod A' B')).El) :
     (Tm.lpMap R S).den ρ (Sum.inr (a, b)) z ↔ ∃ a' b', R.den ρ a a' ∧ S.den ρ b b' ∧ z = Sum.inr (a', b') := by
-  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
     Core.Rel.graph, Core.Rel.rpair]
   simp [eq_comm]
   constructor
