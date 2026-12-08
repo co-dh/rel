@@ -446,6 +446,17 @@
     "what": "排序后按置换逐行读原列写新列占了大量时间；按块批量读写来加速，结果字节不变。"
   },
   {
+    "id": "GRADE-PAR",
+    "name": "asc 的分级排序并行化",
+    "mark": "○",
+    "sha": "",
+    "deps": [],
+    "content": "After ASC-PERM, grade_radix (serial LSD radix in crate/src/asc.rs) is 550-570 ms of the ~750 ms 2-col kasc at 3·2^24 rows (synthetic); the permuted write is memory bound. Parallelise or cut passes of the grade, output identical.",
+    "note": "",
+    "hold": "",
+    "what": "排序里求次序（grade）的基数排序是单线程的，占了约四分之三时间；改成并行或减少遍数。"
+  },
+  {
     "id": "LAM-SORT",
     "mark": "✓",
     "content": "Λ spends its time in Rust slice::sort (comparison sort), not the radix asc (FUSED-MEASURE: 364 ms at 2^22). Route it through asc.",
