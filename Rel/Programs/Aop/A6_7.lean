@@ -86,7 +86,11 @@ rel_program aopA6_7 where
       μX : S ∪ (X R)
         = := starLinear(R°, S°) by simp only [Lang.Tm.den, Lang.Tm.argDen, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self] at h ⊢; erw [Lang.Prim.den_star] at h ⊢; refine Eq.trans ?_ ((congrArg flip h).trans ?_); { exact le_antisymm (Core.Rel.mu_le fun a b hx Y hY => hx.elim (fun hS => hY b a (Or.inl hS)) fun ⟨c, hX, hR⟩ => hY b a (Or.inr ⟨c, hR, hX Y hY⟩)) fun a b hx Y hY => hx (fun b a => Y a b) fun b a hy => hy.elim (fun hS => hY a b (Or.inl hS)) fun ⟨c, hR, hX⟩ => hY a b (Or.inr ⟨c, hX, hR⟩) }; rw [Relation.flip_comp]; exact congrArg (Relation.Comp _) (le_antisymm (fun a b hx => hx (fun b a => Lang.cstar _ a b) fun b a hy => hy.elim (fun e => Lang.id_le_cstar _ a b e.symm) fun ⟨c, hR, hX⟩ => Lang.cstar_comp_le _ a b ⟨c, hX, hR⟩) (fun a b hx => hx (fun a b => Lang.cstar (flip _) b a) fun a b hy => hy.elim (fun e => Lang.id_le_cstar (flip _) b a e.symm) fun ⟨c, hR, hX⟩ => Lang.cstar_comp_le (flip _) b a ⟨c, hX, hR⟩))
       S star(R)
-    theorem thetaZeroRight(R : A ⟶ A, P : B ⟶ A) : P ∪ (μX : 𝟘 ∪ ((X R) − P)) = P by Rel.Lang.Tm.theta_zero_right_den  -- Freyd.Alg.theta_zero_right, 06-recursive.typ:595
+    -- Freyd.Alg.theta_zero_right, 06-recursive.typ:595
+    theorem thetaZeroRight(R : A ⟶ A, P : B ⟶ A) : P ∪ (μX : 𝟘 ∪ ((X R) − P)) = P := calc
+      P ∪ (μX : 𝟘 ∪ ((X R) − P))
+        = := leJoinL(P, μX : 𝟘 ∪ ((X R) − P)) by simp only [Lang.Tm.den, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self] at h ⊢; exact le_antisymm (sup_le le_rfl ((Core.Rel.mu_le (fun _ _ hx => hx.elim id fun ⟨⟨_, hf, _⟩, _⟩ => hf)).trans bot_le)) h
+      P
 
     -- `Λ` is partial (a set must be a finite sorted list), so the sets of `R R*` are assumed to exist, as freyd's power allegory has `Λ` total
     theorem lamStar(R : A ⟶ A) if dom(Λ(R star(R))) = 𝟙 then Λ(star(R)) = ⟨Λ(𝟙), Λ(R star(R))⟩ cup by Rel.Lang.Tm.lam_star_den  -- Freyd.Alg.Λ_star, 06-recursive.typ:540
