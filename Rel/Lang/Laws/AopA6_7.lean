@@ -1,6 +1,4 @@
 import Rel.Programs.Prelude
-import Rel.Lang.PreludeCup
-import Rel.Lang.Laws.Map
 import Rel.Lang.PreludeStar
 
 /-! # Closure laws of freyd §6.7 `AOP/A6_7.lean`, on the concrete core
@@ -121,34 +119,5 @@ theorem Tm.star_den {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) (ρ : Val) 
 
 /-- `star(R)` as a term. -/
 abbrev Tm.star {A : Obj} (R : Tm A A) : Tm A A := Tm.arg (Tm.prim (rowOf "star") : Tm A A) R
-
-/-- `Λ(R*) = ⟨Λ(𝟙),Λ(RR*)⟩cup`: `R* = 𝟙 ∪ RR*` and `Λ` of a union is the `cup` of the `Λ`s (the sets of `R R*` exist). -/
-theorem Tm.lam_star_den {A : Obj} {R : Tm A A} {cv : Option Lean.Name} {os : List Obj}
-    {t' : Tm (.prod (.set A) (.set A)) (.set A)}
-    (ht : Rel.Programs.prelude.cup.body.instObj [.general] [A] = .ok t' := by rfl) (ρ : Val)
-    (hd : Tm.den ρ (Tm.dom (R.comp (Tm.star R)).setLam) = Tm.den ρ Tm.id) :
-    Tm.den ρ (Tm.star R).setLam =
-      Tm.den ρ ((Tm.pair (Tm.id (A := A)).setLam (R.comp (Tm.star R)).setLam).comp
-        (Tm.call [] `Rel.Programs.prelude.cup cv os t')) := by
-  have hB : ∀ a, ∃ l, lamDen (R.den ρ ∘r cstar (R.den ρ)) a l := fun a => by
-    obtain ⟨s, hs⟩ := Tm.entire_of_dom hd a
-    have h := (Tm.toSet_iff ρ _ a s).1 hs
-    simp only [Tm.den, Tm.star_den] at h
-    exact ⟨s.1, h⟩
-  have hA : ∀ a, ∃ l, lamDen (𝟙 (Obj.El A)) a l := fun a =>
-    ⟨[a], (lamDen_iff _ _ _).2 ⟨List.pairwise_singleton _ _, fun b => by simp [eq_comm]⟩⟩
-  apply Core.Rel.ext
-  intro a s
-  have hc : ∀ p zs, t'.den (Val.args [] []) p zs ↔ lamDen (memDen (A := A)) (p.1.1 ++ p.2.1) zs.1 := fun p zs =>
-    Tm.cupDef_den [.general] [A] _ ht p zs
-  have e1 : Tm.den ρ (Tm.star R).setLam a s ↔ lamDen (cstar (R.den ρ)) a s.1 := by
-    rw [Tm.setLam, Tm.toSet_iff]; simp only [Tm.den, Tm.star_den]
-  rw [e1, cstar_unfold, lamDen_union _ _ hA hB a s.1]
-  simp only [Tm.setLam, Tm.toSet_iff, Tm.den, Relation.Comp, Core.Rel.rpair, Tm.star_den, hc]
-  constructor
-  · rintro ⟨l1, l2, h1, h2, h3⟩
-    exact ⟨(A.setOf l1 ((lamDen_iff _ _ _).1 h1).1, A.setOf l2 ((lamDen_iff _ _ _).1 h2).1), ⟨h1, h2⟩, h3⟩
-  · rintro ⟨⟨s1, s2⟩, ⟨h1, h2⟩, h3⟩
-    exact ⟨s1.1, s2.1, h1, h2, h3⟩
 
 end Rel.Lang
