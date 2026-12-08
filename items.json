@@ -212,14 +212,14 @@
   },
   {
     "id": "DRY-EMB3",
-    "mark": "◐",
+    "mark": "✓",
     "content": "删掉 Lean 判定为陈述相同（SAME）的重复定理，调用处改用保留的那条。",
     "what": "Delete the theorems the Lean same-statement check calls SAME; callers use the kept one.",
-    "note": "Source: <code>similar --all --kind thm --stmt --top 1000</code> on branch clones-emb2: 18 SAME, 14 INSTANCE pairs; list in /data/tmp/clones/same-ranked.txt and full-stmt.log. Exclude pairs already handled by DRY-EMB/DRY-EMB2. Check result on 20 ground-truth pairs: 6 SAME, 1 INSTANCE, 13 different (the wrappers); the check finds same statements, not one-line wrappers. Needs a fresh embedded index of rel master first.",
+    "note": "Source: <code>similar --all --kind thm --stmt --top 1000</code> on branch clones-emb2: 18 SAME, 14 INSTANCE pairs; list in /data/tmp/clones/same-ranked.txt and full-stmt.log. Exclude pairs already handled by DRY-EMB/DRY-EMB2. Check result on 20 ground-truth pairs: 6 SAME, 1 INSTANCE, 13 different (the wrappers); the check finds same statements, not one-line wrappers. Needs a fresh embedded index of rel master first. 2026-12-08: 6 of 18 pairs SAME, merged (nId_den, fmapT_den', Nat.xor_top, filtMapNil, kgather_nul, gInl_den deleted); the other 12 already gone.",
     "deps": [
       "DRY-EMB2"
     ],
-    "sha": null
+    "sha": "dbc87b6"
   },
   {
     "id": "RUNONLY-COST",
