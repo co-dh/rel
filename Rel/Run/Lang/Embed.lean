@@ -795,8 +795,11 @@ def siblingProof (m : DenMemo) (ρ : Lean.Expr) (σs : List Lean.Expr) (hyps : L
     let some h ← at? (some σ) | return none
     for (o, a) in os.zip ph do
       if let .mvar m ← instantiateMVars o then m.assign (Expand.oE (.atom a))
+    -- a metavariable of the premise is the caller's (a citation's free object, `elems ∋`), which the step match
+    -- assigns; only one this search made and left open rejects the proof
+    let own ← Meta.getMVars (← instantiateMVars premise)
     let h ← instantiateMVars h
-    return if h.hasMVar then none else some h
+    return if (← Meta.getMVars h).all own.contains then some h else none
 
 /-- An equal pair is `⊑`: a `=` step inside a `⊑` chain. -/
 def leOfEq (h : Lean.Expr) : MetaM Lean.Expr := do
