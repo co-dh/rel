@@ -203,6 +203,14 @@ theorem Tm.setLam_iff (ρ : Val) (R : Tm A B) (a : A.El) (s : (Obj.set B).El) :
   rw [setLam, toSet_iff]
   exact (lamDen_iff _ _ _).trans (and_iff_right (Obj.set_sorted s))
 
+/-- `Λ(R)∋ = R` where `Λ(R)` has a set at every point (`Λ_eps_eq'`). -/
+theorem Tm.lam_eps_eq_den {A B : Obj} {R : Tm A B} (ρ : Val)
+    (h : (Tm.dom R.setLam).den ρ = (Tm.id (A := A)).den ρ) :
+    (Tm.comp R.setLam (Tm.setMem B)).den ρ = R.den ρ :=
+  Core.Rel.ext fun a b => ⟨fun ⟨s, hs, hb⟩ => ((Tm.setLam_iff ρ R a s).1 hs b).1 ((Tm.setMem_iff ρ s b).1 hb),
+    fun hr => let ⟨s, hs⟩ := Tm.entire_of_dom h a
+      ⟨s, hs, (Tm.setMem_iff ρ s b).2 (((Tm.setLam_iff ρ R a s).1 hs b).2 hr)⟩⟩
+
 theorem Tm.setImage_iff (ρ : Val) (R : Tm A B) (s : (Obj.set A).El) (t : (Obj.set B).El) :
     R.setImage.den ρ s t ↔ ∀ b, b ∈ t.1 ↔ ∃ a ∈ s.1, R.den ρ a b := by
   rw [setImage, setLam_iff]

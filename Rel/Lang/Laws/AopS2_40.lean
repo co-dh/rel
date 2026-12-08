@@ -20,14 +20,6 @@ theorem Tm.lam_simple_den {A B : Obj} {R : Tm A B} (ρ : Val) :
   fun _ _ ⟨_, ⟨_, e, h₁⟩, h₂⟩ => set_ext.2 fun b =>
     ((Tm.setLam_iff ρ R _ _).1 (e ▸ h₁) b).trans ((Tm.setLam_iff ρ R _ _).1 h₂ b).symm
 
-/-- `Λ(R)∋ = R` where `Λ(R)` has a set at every point (`Λ_eps_eq'`). -/
-theorem Tm.lam_eps_eq_den {A B : Obj} {R : Tm A B} (ρ : Val)
-    (h : (Tm.dom R.setLam).den ρ = (Tm.id (A := A)).den ρ) :
-    (Tm.comp R.setLam (Tm.setMem B)).den ρ = R.den ρ :=
-  Core.Rel.ext fun a b => ⟨fun ⟨s, hs, hb⟩ => ((Tm.setLam_iff ρ R a s).1 hs b).1 ((Tm.setMem_iff ρ s b).1 hb),
-    fun hr => let ⟨s, hs⟩ := Tm.entire_of_dom h a
-      ⟨s, hs, (Tm.setMem_iff ρ s b).2 (((Tm.setLam_iff ρ R a s).1 hs b).2 hr)⟩⟩
-
 /-- `Λ(1)Λ(1)° ≤ 𝟙` (`singletonMap_monic`); the converse of `Λ(1)` carries the `𝟙` the elaborator writes, as in `lam_simple_den`. -/
 theorem Tm.lam_id_monic_den {A : Obj} (ρ : Val) :
     (Tm.comp (Tm.id (A := A)).setLam (Tm.comp Tm.id (Tm.id (A := A)).setLam).conv).den ρ ≤ (Tm.id (A := A)).den ρ :=
