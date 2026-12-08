@@ -30,6 +30,59 @@ def timeN (reps : Nat) (act : Nat → IO Nat) : IO (Nat × Nat × Nat) := do
     if i == 0 then cold := t1 - t0 else hot := min hot (t1 - t0)
   pure (cold, hot, out)
 
+abbrev X := USize × Enc × Enc × Enc × USize × Enc × Enc × Enc
+
+/-- prototype: each sorted row's width, `cS` of its group at an `R` row, `0` at an `S` row -/
+def rowW {A B : Obj} (R : Tab A B) (x : X) : Except String Enc := do
+  let (N, p, g, _, K, _, cS, _) := x
+  colMap .mul N (← colMap .first N p p .i64 .i64 [] [(.gt, R.n.toUInt64)]) (← kgather N g K cS)
+
+/-- prototype: the expansion of the sorted rows by the widths `W` -/
+def expRows {A B C : Obj} (R : Tab A B) (S : Tab B C) (x : X) (W : Enc) : Except String (Tab A C) := do
+  let (N, p, g, f, K, cR, _, _) := x
+  let (T, Q, u) ← expand N W
+  let s0 ← kgather N g K (← colMap .add K f cR)
+  let iR ← kgather T Q N p
+  let pq ← kgather T (← colMap .add T (← kgather T Q N s0) u) N p
+  let iS ← colMap .first T pq pq .i64 .i64 [] [(.add, 0 - R.n.toUInt64)]
+  Tab.canon ⟨T, ← ValsB.gather T iR R.key, ← ValsB.gather T iS S.val⟩
+
+/-- prototype: compCuts' window logic over `K` widths `w`: each width's block and the count -/
+def cutsOf (bound : Nat) (K : USize) (w : Enc) : Except String (Nat × Enc) := do
+  let (P, _) ← colPrefixN .add K w
+  let dec : List (Op × UInt64) := [(.add, 0 - 1), (.max, 0)]
+  let win ← colMap .first K P P .i64 .i64 [] (dec ++ [(.rdiv, (max bound 1).toUInt64)])
+  let big ← colMap .first K w w .i64 .i64 [] [(.le, (max bound 1).toUInt64)]
+  let prev ← colMap .first K .pos .pos .i64 .i64 [] dec
+  let cut ← colMap .or K (← colMap .ne K win (← kgather K prev K win)) (← colMap .or K big (← kgather K prev K big))
+  let (I, nb) ← colPrefixN .add K (← colMap .and K cut (← colMap .first K .pos .pos .i64 .i64 [] [(.lt, 0)]))
+  pure (nb + 1, I)
+
+/-- prototype: per sorted row its block, by `R`'s key rank -/
+def keyBlocks {A B : Obj} (bound : Nat) (R : Tab A B) (x : X) (W : Enc) : Except String (Nat × Enc) := do
+  let (N, p, _, _, _, _, _, _) := x
+  let n := R.n
+  let es ← ValsB.cols R.key
+  let (vk, pk) ← kasc n es
+  let (kk, gk, _) ← kseen n ((es.map (·.1)).zip vk)
+  let cK ← kgather n pk N (← kscatter .last N p W N 0)
+  let (nb, I) ← cutsOf bound kk.toUSize (← kscatter .add n gk cK kk.toUSize 0)
+  let bR ← kscatter .last n pk (← kgather n gk kk.toUSize I) N 0
+  pure (nb, ← kgather N p N bR)
+
+def compNew {A B C : Obj} (bound : Nat) (R : Tab A B) (S : Tab B C) : Except String (Tab A C) := do
+  let x ← Tab.compGroups R S
+  let W ← rowW R x
+  let tot ← colTotal .add x.1 W
+  if tot ≤ bound then expRows R S x W else do
+  let (nb, bq) ← keyBlocks bound R x W
+  let N := x.1
+  let bs ← (List.range nb).mapM fun j => do
+    expRows R S x (← colMap .mul N W (← colMap .first N bq bq .i64 .i64 [] [(.eq, j.toUInt64)]))
+  match bs with
+  | [] => throw "no block"
+  | b :: rest => (← rest.foldlM (fun acc t => acc.concat t) b).canon
+
 def run : IO Unit := do
   let op := (← IO.getEnv "FC_OP").getD "comp"
   let num := fun (v d : String) => do
@@ -45,6 +98,43 @@ def run : IO Unit := do
   let (cold, hot, out) ← match op with
   | "comp" => timeN reps fun _ => do let t ← ioE (P.comp Q); pure (tb t)
   | "one" => timeN reps fun _ => do let t ← ioE (Tab.compOne P Q); pure (tb t)
+  | "chk" => do
+      let b ← num "FC_BOUND" "16777216"
+      let same := fun (e f : Enc) => match e, f with
+        | .foR a b, .foR c d => a == c && b == d | .pos, .pos => true | _, _ => false
+      let t ← ioE (compNew b P Q); let s ← ioE (Tab.compOne P Q)
+      IO.println s!"CHK rows {t.n} {s.n} key {same t.key.enc s.key.enc} val {same t.val.enc s.val.enc}"
+      pure (0, 0, 0)
+  | "new" => do
+      let b ← num "FC_BOUND" "16777216"
+      timeN reps fun _ => do let t ← ioE (compNew b P Q); pure (tb t)
+  | "nblk" => do
+      let b ← num "FC_BOUND" "16777216"
+      let _ ← ioE (compNew b P Q)
+      let ms := fun (a b : Nat) => (b - a) / 1000000
+      let t0 ← IO.monoNanosNow
+      let x ← ioE (Tab.compGroups P Q)
+      let W ← ioE (rowW P x)
+      let t1 ← IO.monoNanosNow
+      let (nb, bq) ← ioE (keyBlocks b P x W)
+      let t2 ← IO.monoNanosNow
+      IO.println s!"BLK groups+W={ms t0 t1} keyBlocks={ms t1 t2} blocks={nb}"
+      let mut bs : Array (Tab .long .long) := #[]
+      for j in [0:nb] do
+        let a ← IO.monoNanosNow
+        let Wj ← ioE (colMap .mul x.1 W (← ioE (colMap .first x.1 bq bq .i64 .i64 [] [(.eq, j.toUInt64)])))
+        let c ← IO.monoNanosNow
+        let Bj ← ioE (expRows P Q x Wj)
+        let d ← IO.monoNanosNow
+        bs := bs.push Bj
+        IO.println s!"BLK j={j} mask={ms a c} expand+canon={ms c d} rows={Bj.n}"
+      let a ← IO.monoNanosNow
+      let U ← match bs.toList with | [] => throw (IO.userError "no block") | b0 :: r => ioE (r.foldlM (fun acc t => acc.concat t) b0)
+      let c ← IO.monoNanosNow
+      let T ← ioE U.canon
+      let d ← IO.monoNanosNow
+      IO.println s!"BLK concat={ms a c} canon={ms c d} rows={T.n}"
+      pure (0, 0, tb T)
   | "groups" => timeN reps fun _ => do let (_, _, _, _, K, _, _, _) ← ioE (Tab.compGroups P Q); pure K.toNat
   | "expand" => timeN reps fun _ => do
       let (_, _, _, _, K, _, _, w) ← ioE (Tab.compGroups P Q)
