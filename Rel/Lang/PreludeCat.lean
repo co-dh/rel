@@ -3,7 +3,7 @@ module
 public import Rel.Lang.PreludeRows
 public import Rel.Lang.PreludeConcat
 public import Rel.Lang.PreludeLoop
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
@@ -114,38 +114,47 @@ theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El)
 
 /-- **`cat`'s text means the row** (Q3 = G): the body the prelude elaborates, `prelude.cat.body`, at any objects `σ`
     (`Tm.instObj`), means `cat` there. -/
-theorem Tm.catDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-    {t' : Tm (Obj.prod (Obj.arr ((Obj.atom .general).inst ph σ)) (Obj.arr ((Obj.atom .general).inst ph σ)))
-      (Obj.arr ((Obj.atom .general).inst ph σ))}
-    (ht : Rel.Programs.prelude.cat.body.instObj ph σ = .ok t') (p zs) :
-    t'.den ρ p zs ↔ Prim.den (rowOf "cat") (.prod (.arr ((Obj.atom .general).inst ph σ)) (.arr ((Obj.atom .general).inst ph σ)))
-      (.arr ((Obj.atom .general).inst ph σ)) [] p zs := by
-  obtain rfl := Except.ok.inj ht
-  rw [← Tm.catDef_row ρ p zs]
-  have hu : ∀ {C : Obj} (h : Tm Obj.one Obj.one = Tm (Obj.inst ph σ Obj.one) (Obj.inst ph σ Obj.one)) ρ
-      (t : Tm (Obj.inst ph σ Obj.one) C),
-      Tm.den ρ (.comp (cast h (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) t) = Tm.den ρ t :=
-    fun h ρ t => Tm.uni_cast_comp_den _ (by simp) rfl h ρ t
-  have hd : Obj.inst ph σ ((Obj.atom .general).arr.prod (Obj.atom .general)) =
-      (Obj.inst ph σ (Obj.atom .general).arr).prod (Obj.inst ph σ (Obj.atom .general)) := rfl
-  have ha : Obj.inst ph σ (Obj.atom .general).arr = (Obj.inst ph σ (Obj.atom .general)).arr := rfl
-  simp only [↓hu, hd, ha, Tm.catDef, Tm.den, Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff,
-    reduceIte, and_self, ↓reduceDIte, Tm.nil, Prim.den_nilRow]
-  have key : ∀ (E : Obj) S, foldDen (E := E) (Prim.den (rowOf "ran") (Obj.inst ph σ (Obj.atom .general).arr)
-      (Obj.inst ph σ (Obj.atom .general).arr) [⟨Obj.inst ph σ Obj.one, ⟨Obj.inst ph σ (Obj.atom .general).arr,
-        Prim.den (rowOf "nil") (Obj.inst ph σ Obj.one) (Obj.inst ph σ (Obj.atom .general).arr) []⟩⟩]) S =
-      foldDen (E := E) (V := Obj.inst ph σ (Obj.atom .general).arr) nilDen S := by
-    intro E S; funext xs w; apply propext
-    rw [foldDen_start, foldDen_start (Te := nilDen)]
-    refine exists_congr fun v => and_congr_left' ?_
-    have hn : Prim.den nilRow (Obj.inst ph σ Obj.one) (Obj.inst ph σ (Obj.atom .general).arr) [] = nilDen :=
-      Prim.den_nilRow (B := Obj.inst ph σ (Obj.atom .general))
-    rw [show rowOf "ran" = ranRow from rfl, Prim.den_ranRow, show rowOf "nil" = nilRow from rfl, hn]
-    simp [flip, Function.flip_def, nilDen]
-    constructor
-    · rintro ⟨b, h⟩; exact ⟨[], h⟩
-    · rintro ⟨a, h⟩; exact ⟨(), h⟩
-  erw [key, key]
-  exact Iff.rfl
+@[rel_unfold Rel.Programs.prelude.cat]
+theorem Tm.catDef_den {B : Obj} :
+    Prim.den (rowOf "cat") (.prod B.arr B.arr) B.arr [] =
+      (rel_body% (Rel.Programs.prelude.cat.body.instObj [.general] [B])).den Val.empty := by
+  apply Eq.symm
+  apply Core.Rel.ext
+  intro x y
+  exact tie [.general] [B] Val.empty rfl x y
+where
+  tie (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
+      {t' : Tm (Obj.prod (Obj.arr ((Obj.atom .general).inst ph σ)) (Obj.arr ((Obj.atom .general).inst ph σ)))
+        (Obj.arr ((Obj.atom .general).inst ph σ))}
+      (ht : Rel.Programs.prelude.cat.body.instObj ph σ = .ok t') (p zs) :
+      t'.den ρ p zs ↔ Prim.den (rowOf "cat") (.prod (.arr ((Obj.atom .general).inst ph σ)) (.arr ((Obj.atom .general).inst ph σ)))
+        (.arr ((Obj.atom .general).inst ph σ)) [] p zs := by
+    obtain rfl := Except.ok.inj ht
+    rw [← Tm.catDef_row ρ p zs]
+    have hu : ∀ {C : Obj} (h : Tm Obj.one Obj.one = Tm (Obj.inst ph σ Obj.one) (Obj.inst ph σ Obj.one)) ρ
+        (t : Tm (Obj.inst ph σ Obj.one) C),
+        Tm.den ρ (.comp (cast h (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) t) = Tm.den ρ t :=
+      fun h ρ t => Tm.uni_cast_comp_den _ (by simp) rfl h ρ t
+    have hd : Obj.inst ph σ ((Obj.atom .general).arr.prod (Obj.atom .general)) =
+        (Obj.inst ph σ (Obj.atom .general).arr).prod (Obj.inst ph σ (Obj.atom .general)) := rfl
+    have ha : Obj.inst ph σ (Obj.atom .general).arr = (Obj.inst ph σ (Obj.atom .general)).arr := rfl
+    simp only [↓hu, hd, ha, Tm.catDef, Tm.den, Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff,
+      reduceIte, and_self, ↓reduceDIte, Tm.nil, Prim.den_nilRow]
+    have key : ∀ (E : Obj) S, foldDen (E := E) (Prim.den (rowOf "ran") (Obj.inst ph σ (Obj.atom .general).arr)
+        (Obj.inst ph σ (Obj.atom .general).arr) [⟨Obj.inst ph σ Obj.one, ⟨Obj.inst ph σ (Obj.atom .general).arr,
+          Prim.den (rowOf "nil") (Obj.inst ph σ Obj.one) (Obj.inst ph σ (Obj.atom .general).arr) []⟩⟩]) S =
+        foldDen (E := E) (V := Obj.inst ph σ (Obj.atom .general).arr) nilDen S := by
+      intro E S; funext xs w; apply propext
+      rw [foldDen_start, foldDen_start (Te := nilDen)]
+      refine exists_congr fun v => and_congr_left' ?_
+      have hn : Prim.den nilRow (Obj.inst ph σ Obj.one) (Obj.inst ph σ (Obj.atom .general).arr) [] = nilDen :=
+        Prim.den_nilRow (B := Obj.inst ph σ (Obj.atom .general))
+      rw [show rowOf "ran" = ranRow from rfl, Prim.den_ranRow, show rowOf "nil" = nilRow from rfl, hn]
+      simp [flip, Function.flip_def, nilDen]
+      constructor
+      · rintro ⟨b, h⟩; exact ⟨[], h⟩
+      · rintro ⟨a, h⟩; exact ⟨(), h⟩
+    erw [key, key]
+    exact Iff.rfl
 
 end Rel.Lang

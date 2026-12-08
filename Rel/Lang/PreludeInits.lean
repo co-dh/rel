@@ -2,7 +2,7 @@ module
 
 public import Rel.Lang.PreludeRows
 public import Rel.Lang.GenSound
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
@@ -42,12 +42,21 @@ theorem Tm.initsDef_row (ρ : Val) {B : Obj} (xs : Obj.El (.arr B)) (yss : Obj.E
   exact lamDen_inits xs hr yss
 
 /-- **`inits`'s text means the row** (Q3 = H, as `Tm.prefixDef_den`). -/
-theorem Tm.initsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {t' : Tm ((Obj.atom .general).arr.inst ph σ)
-    ((Obj.atom .general).arr.arr.inst ph σ)} (ht : Rel.Programs.prelude.inits.body.instObj ph σ = .ok t')
-    (xs yss) :
-    t'.den ρ xs yss ↔ Prim.den (rowOf "inits") ((Obj.atom .general).arr.inst ph σ)
-      ((Obj.atom .general).arr.arr.inst ph σ) [] xs yss := by
-  obtain rfl : Tm.initsDef ((Obj.atom .general).inst ph σ) = t' := Except.ok.inj ht
-  exact Tm.initsDef_row ρ xs yss
+@[rel_unfold Rel.Programs.prelude.inits]
+theorem Tm.initsDef_den {B : Obj} :
+    Prim.den (rowOf "inits") B.arr B.arr.arr [] =
+      (rel_body% (Rel.Programs.prelude.inits.body.instObj [.general] [B])).den Val.empty := by
+  apply Eq.symm
+  apply Core.Rel.ext
+  intro x y
+  exact tie [.general] [B] Val.empty rfl x y
+where
+  tie (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {t' : Tm ((Obj.atom .general).arr.inst ph σ)
+      ((Obj.atom .general).arr.arr.inst ph σ)} (ht : Rel.Programs.prelude.inits.body.instObj ph σ = .ok t')
+      (xs yss) :
+      t'.den ρ xs yss ↔ Prim.den (rowOf "inits") ((Obj.atom .general).arr.inst ph σ)
+        ((Obj.atom .general).arr.arr.inst ph σ) [] xs yss := by
+    obtain rfl : Tm.initsDef ((Obj.atom .general).inst ph σ) = t' := Except.ok.inj ht
+    exact Tm.initsDef_row ρ xs yss
 
 end Rel.Lang

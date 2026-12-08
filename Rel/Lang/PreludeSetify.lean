@@ -1,7 +1,7 @@
 module
 
 public import Rel.Lang.PreludeRows
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
@@ -13,6 +13,7 @@ namespace Rel.Lang
 open Rel.Core.Rel hiding inl inr junc
 
 /-- The existing list kernel returns the canonical enumeration of its input. -/
+@[rel_unfold Rel.Programs.prelude.setify]
 theorem Prim.den_setify {B : Obj} : Prim.den (rowOf "setify") (.arr B) (.arr B) [] = lamDen memDen := by
   have hs : (rowOf "setify").sig = ([], .list (.var {} "B"), .list (.var {} "B")) := rfl
   have ho : (rowOf "setify").objs (.arr B) (.arr B) [] = some [B] := by

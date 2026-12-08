@@ -2,7 +2,7 @@ module
 
 public import Rel.Lang.PreludeRows
 public import Rel.Lang.Laws.StarLinear
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
@@ -13,6 +13,8 @@ public import Rel.Programs.Prelude
 namespace Rel.Lang
 
 open Rel.Core.Rel hiding inl inr junc
+
+attribute [rel_unfold Rel.Programs.prelude.star] Prim.den_star
 
 /-- `star(P)` at `B ⟶ B`: `μX : 𝟙 ∪ (P X)`, `X` the variable `k`. -/
 def Tm.starDef {B : Obj} (k : Nat) (what : String) (cap : Nat) (P : Tm B B) : Tm B B :=

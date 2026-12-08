@@ -4,7 +4,7 @@ public import Rel.Lang.PreludeRows
 public import Rel.Lang.PreludeDfn
 public import Rel.Lang.PreludeCat
 public import Rel.Lang.PreludePositions
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 -- `Array.range`, read when an autoParam of `Gen.relVLit_den` unfolds `wordsFoR`
 import all Init.Data.Array.Basic
 

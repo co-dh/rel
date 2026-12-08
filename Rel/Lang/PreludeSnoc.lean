@@ -3,7 +3,7 @@ module
 public import Rel.Lang.PreludeRows
 public import Rel.Lang.PreludeCat
 public import Rel.Lang.PreludeTau
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
@@ -19,11 +19,14 @@ def Tm.snocDef (B : Obj) : Tm (.prod (.arr B) B) (.arr B) :=
   .comp (.pair (.comp .outl .id) (.comp .outr (.prim (rowOf "τ") : Tm B (.arr B)))) (.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))
 
 /-- **The definition of `snoc` means the row**: `zs` is `xs ++ [x]`. -/
-theorem Tm.snocDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) B).El) (zs : (Obj.arr B).El) :
-    (Tm.snocDef B).den ρ p zs ↔ Prim.den (rowOf "snoc") (.prod (.arr B) B) (.arr B) [] p zs := by
-  rw [Prim.den_snoc]
-  obtain ⟨xs, x⟩ := p
-  simp only [Tm.snocDef, Tm.den, Prim.den_tau, Prim.den_cat]
+@[rel_unfold Rel.Programs.prelude.snoc]
+theorem Tm.snocDef_row {B : Obj} :
+    Prim.den (rowOf "snoc") (.prod B.arr B) B.arr [] =
+      rpair (graph Prod.fst) (graph Prod.snd ∘r Prim.den (rowOf "τ") B B.arr []) ∘r
+        Prim.den (rowOf "cat") (.prod B.arr B.arr) B.arr [] := by
+  rw [Prim.den_snoc, Prim.den_tau, Prim.den_cat]
+  apply Core.Rel.ext
+  rintro ⟨xs, x⟩ ys
   simp [Core.Rel.rpair, Core.Rel.graph, Relation.Comp]
 
 /-- **`snoc`'s text means the row** (Q3 = G): `prelude.snoc.body` at any objects `σ` means `snoc` there. -/
@@ -34,6 +37,7 @@ theorem Tm.snocDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     t'.den ρ p zs ↔ Prim.den (rowOf "snoc") (.prod (.arr ((Obj.atom .general).inst ph σ)) ((Obj.atom .general).inst ph σ))
       (.arr ((Obj.atom .general).inst ph σ)) [] p zs := by
   obtain rfl : Tm.snocDef _ = t' := Except.ok.inj ht
-  exact Tm.snocDef_row ρ p zs
+  simp only [Tm.snocDef, Tm.den, Relation.comp_eq]
+  exact iff_of_eq (congrFun (congrFun Tm.snocDef_row.symm p) zs)
 
 end Rel.Lang

@@ -20,40 +20,36 @@ public import Rel.Lang.PreludeCat
 public import Rel.Lang.PreludeSnoc
 public import Rel.Lang.PreludeTakeDrop
 import Lean
-meta import Rel.Run.Lang.Syntax
+meta import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
-/-! Every row of `prims` that carries a `prelude` definition has a theorem `Tm.<sym>Def_den`, "the definition's
-    `Tm.den` is the row's `rowDens` term" (B10b), or is listed in `unproved`. The check enumerates the rows of
-    `prims`, the obligations, and not the theorems: a row with neither fails, and so does an `unproved` name that
-    is no such row or already has its theorem (delete it from the list). The theorem's type must also mention the
-    row's body constant `<prelude>.body`, so a theorem of the right name about another term fails. -/
+/-! The coverage check enumerates the prelude definitions eligible for fusion in `Expand.useDef`. A fused
+    definition needs a checker equation or an explicit reason that the unrestricted denotation cannot use one. -/
 
 namespace Rel.Lang
 
-/-- The rows with a `prelude` definition and no theorem `Tm.<sym>Def_den` yet. -/
-meta def unproved : List String := []
-
-/-- The name of the theorem that row `r`'s definition means the row. -/
-meta def Prim.defDenName (r : Prim) : Lean.Name := .str `Rel.Lang.Tm (r.sym ++ "Def_den")
+/-- The unrestricted `Val` of a calc theorem carries none of these execution-side hypotheses. -/
+meta def unfoldExemptions : List (Lean.Name × String) :=
+  [(`Rel.Programs.prelude.length, "the source count wraps on lists of length ≥ 2^63, which the row excludes"),
+   (`Rel.Programs.prelude.positions, "the source counts prefixes with length; the body theorem needs Short"),
+   (`Rel.Programs.prelude.asc, "the source enumerates a set; the body theorem needs a bounded sorted enumeration")]
 
 open Lean Elab Command in
 run_cmd do
   let env ← getEnv
-  let rows := prims.filter (·.prelude.isSome)
-  let bare := rows.filter fun r => !unproved.contains r.sym && !env.contains r.defDenName
-  unless bare.isEmpty do
-    throwError "prelude rows with neither a theorem `Tm.<sym>Def_den` nor an entry in `unproved`: {bare.map (·.sym)}"
-  -- A theorem of that name that never mentions the row's body is about something else: the type must use `<prelude>.body`.
-  let off := rows.filterMap fun r => do
-    let ci ← env.find? r.defDenName
-    let body := (← r.prelude).str "body"
-    if ci.type.getUsedConstants.contains body then none else some s!"{r.sym}: `{r.defDenName}` does not mention `{body}`"
-  unless off.isEmpty do
-    throwError "prelude rows whose theorem `Tm.<sym>Def_den` is not about the row's body: {off}"
-  let stale := unproved.filter fun s => !rows.any (·.sym == s) || env.contains (Prim.defDenName { sym := s, sig := ([], .var {} "A", .var {} "A") })
+  let rules := Embed.unfoldRules.getState env
+  let defs := Programs.prelude.filterMap fun
+    | .defn _ n ps (.rel _) _ => some (Parse.constOf `Rel.Programs.prelude n, ps.length)
+    | _ => none
+  let fused := defs.filterMap fun (name, arity) => do
+    let row ← prims.find? (·.prelude == some name)
+    if row.sig.1.length == arity then some name else none
+  let missing := fused.filter fun n => (rules.find? n).isNone && (unfoldExemptions.lookup n).isNone
+  unless missing.isEmpty do
+    throwError "fused prelude definitions with no rel_unfold equation or exemption: {missing}"
+  let stale := unfoldExemptions.filter fun (n, _) => !fused.contains n || (rules.find? n).isSome
   unless stale.isEmpty do
-    throwError "`unproved` names that are no prelude row or already have their theorem: {stale}"
+    throwError "stale fused prelude unfolding exemptions: {stale.map (·.1)}"
 
 end Rel.Lang

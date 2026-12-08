@@ -5,7 +5,7 @@ public import Rel.Lang.PreludeDfn
 public import Rel.Lang.PreludeOrd
 public import Rel.Lang.GenSound
 public import Rel.RepSymRank
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 

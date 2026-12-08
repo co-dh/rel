@@ -5,7 +5,7 @@ public import Rel.Lang.PreludeDfn
 public import Rel.Lang.PreludeConcat
 public import Rel.Lang.PreludeLoop
 public import Rel.Lang.PreludeOrd
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 public import Rel.Lang.PreludeTakeDrop
 
 @[expose] public section
@@ -221,5 +221,20 @@ theorem Tm.mergeDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
       (pairTest (.var 1 : Tm ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ)))).den ρ p ys := by
   obtain rfl : Tm.mergeDef (.var 1) = t' := Except.ok.inj ht
   exact Tm.mergeDef_row ρ _ p ys
+
+open Rel.Core.Rel in
+@[rel_unfold Rel.Programs.prelude.merge]
+theorem Tm.mergeUnfold {B : Obj} {d : Prim} (hd : d = domRow) (Q : _root_.Rel B.El B.El) :
+    Prim.den (rowOf "merge") (.prod B.arr B.arr) B.arr [⟨.prod B B, .prod B B,
+      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩]⟩] =
+      (rel_body% (Rel.Programs.prelude.merge.body.instObj [.general] [B])).den
+        (Val.empty.bind 1 (A := B) (B := B) Q) := by
+  subst d
+  let ρ := Val.empty.bind 1 (A := B) (B := B) Q
+  have h : (pairTest (Tm.var 1 : Tm B B)).den ρ =
+      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩] := by
+    simp only [pairTest, Tm.dom, Tm.den, Tm.argDen, ρ, Val.bind, if_true, and_self, dite_true, cast_eq]
+  rw [← h]
+  exact Core.Rel.ext fun x y => (Tm.mergeDef_den [.general] [B] ρ rfl x y).symm
 
 end Rel.Lang

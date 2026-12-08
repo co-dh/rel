@@ -2,7 +2,7 @@ module
 
 public import Rel.Lang.PreludeRows
 public import Rel.Lang.DfnLaw
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
@@ -48,16 +48,28 @@ theorem Tm.loopDef_row (ρ : Val) {X Y : Obj} (T : Tm (.prod X Y) X) :
 
 /-- **`loop`'s text means the row** (Q3 = H): the body the prelude elaborates, `prelude.loop.body` (placeholders
     `general`, `u1` of `χ`, `υ`; its parameter `T` the variable 2), at any objects `σ` (`Tm.instObj`) means the row. -/
-theorem Tm.loopDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-    {t' : Tm (((Obj.atom .general).prod (Obj.atom .u1).arr).inst ph σ) ((Obj.atom .general).inst ph σ)}
-    (ht : Rel.Programs.prelude.loop.body.instObj ph σ = .ok t') (x y) :
-    t'.den ρ x y ↔ Prim.den (rowOf "loop") (((Obj.atom .general).prod (Obj.atom .u1).arr).inst ph σ)
-      ((Obj.atom .general).inst ph σ)
-      [⟨((Obj.atom .general).prod (Obj.atom .u1)).inst ph σ, (Obj.atom .general).inst ph σ,
-        (Tm.var 2 : Tm (((Obj.atom .general).prod (Obj.atom .u1)).inst ph σ) ((Obj.atom .general).inst ph σ)).den ρ⟩] x y := by
-  unfold Rel.Programs.prelude.loop.body at ht
-  simp [Tm.instObj] at ht
-  obtain rfl : Tm.loopDef (.var 2) = t' := Except.ok.inj ht
-  rw [Tm.loopDef_row]; exact Iff.rfl
+@[rel_unfold Rel.Programs.prelude.loop]
+theorem Tm.loopDef_den {X Y : Obj} (R : _root_.Rel (Obj.El (.prod X Y)) (Obj.El X)) :
+    Prim.den (rowOf "loop") (.prod X Y.arr) X [⟨(.prod X Y), X, R⟩] =
+      (rel_body% (Rel.Programs.prelude.loop.body.instObj [.general, .u1] [X, Y])).den (Val.empty.bind 2 (A := (.prod X Y)) (B := X) R) := by
+  apply Eq.symm
+  apply Core.Rel.ext
+  intro x y
+  let ρ := (Val.empty.bind 2 (A := (.prod X Y)) (B := X) R)
+  have h := tie [.general, .u1] [X, Y] ρ rfl x y
+  change _ ↔ Prim.den (rowOf "loop") (.prod X Y.arr) X [⟨(.prod X Y), X, ρ 2 (.prod X Y) X⟩] x y at h
+  simpa only [ρ, Val.bind, ite_true, and_self, dite_true, cast_eq] using h
+where
+  tie (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
+      {t' : Tm (((Obj.atom .general).prod (Obj.atom .u1).arr).inst ph σ) ((Obj.atom .general).inst ph σ)}
+      (ht : Rel.Programs.prelude.loop.body.instObj ph σ = .ok t') (x y) :
+      t'.den ρ x y ↔ Prim.den (rowOf "loop") (((Obj.atom .general).prod (Obj.atom .u1).arr).inst ph σ)
+        ((Obj.atom .general).inst ph σ)
+        [⟨((Obj.atom .general).prod (Obj.atom .u1)).inst ph σ, (Obj.atom .general).inst ph σ,
+          (Tm.var 2 : Tm (((Obj.atom .general).prod (Obj.atom .u1)).inst ph σ) ((Obj.atom .general).inst ph σ)).den ρ⟩] x y := by
+    unfold Rel.Programs.prelude.loop.body at ht
+    simp [Tm.instObj] at ht
+    obtain rfl : Tm.loopDef (.var 2) = t' := Except.ok.inj ht
+    rw [Tm.loopDef_row]; exact Iff.rfl
 
 end Rel.Lang

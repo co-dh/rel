@@ -23,7 +23,10 @@ rel_program prefixCata where
 
     theorem prefixEq : cat° π₁ = nil°nil ∪ (cons°(𝟙×(cat° π₁))(nil ∪ cons)) by Rel.Lang.Tm.prefixEq_den  -- `prefix` satisfies the equation
 
-    theorem prefixRow : cat° π₁ = prefix by Rel.Lang.Tm.prefixRow_den  -- the row `prefix` is `cat° π₁`
+    theorem prefixRow : cat° π₁ = prefix := calc
+      cat° π₁
+        = := ≜ prefix
+      prefix
 
     theorem prefixFold : prefixC = prefix := calc
       prefixC

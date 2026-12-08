@@ -2,7 +2,7 @@ module
 
 public import Rel.Lang.PreludeRows
 public import Rel.Lang.DfnLaw
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
@@ -86,30 +86,39 @@ theorem Tm.tailsDef_row (ρ : Val) {B : Obj} (xs : Obj.El (.arr B)) (yss : Obj.E
     (fun a as w => by rw [Tm.at0_den]; simp [eq_comm]) xs yss
 
 
-theorem Tm.tailsDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-    {t' : Tm ((Obj.arr (Obj.atom .general)).inst ph σ) ((Obj.arr (Obj.arr (Obj.atom .general))).inst ph σ)}
-    (ht : Rel.Programs.prelude.tails.body.instObj ph σ = .ok t') (xs yss) :
-    t'.den ρ xs yss ↔ Prim.den (rowOf "tails") _ _ [] xs yss := by
-  obtain rfl := Except.ok.inj ht
-  refine Tm.tailsFold_row ρ _ _ ?_ ?_ xs yss
-  · intro v
-    simp only [Tm.den, Tm.argDen, cast_eq]
-    erw [Prim.den_ranRow, Prim.den_nilRow, Prim.den_tau]
-    simp only [Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, nilDen]
-    have i : Fin (USize.ofNat 1).toNat := ⟨0, by simp [USize.toNat_ofNat]⟩
-    constructor
-    · rintro ⟨_, rfl, -, -, _, -, _, rfl, rfl⟩; rfl
-    · rintro rfl
-      exact ⟨_, rfl, _, ⟨_, ⟨i, rfl, rfl⟩, _, rfl, rfl⟩, _, ⟨i, rfl, rfl⟩, _, rfl, rfl⟩
-  · intro a as w
-    simp only [Gen.atom_zero, Tm.den, Tm.argDen, cast_eq]
-    have hu : Rep.rep (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64, true)
-        (zeroCol .i64, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64)).den ρ := by
-      funext x y; apply propext
-      refine (Tm.relV_den ρ (zeroCol .i64, true) (zeroCol .i64, true) x y).trans ?_
-      simp only [Tm.den, Relation.Comp, flip, Function.flip_def, Core.Rel.graph]
-      exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩, fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩⟩
-    rw [hu]
-    exact (Tm.at0_den ρ (a :: as) w).trans (by simp)
+@[rel_unfold Rel.Programs.prelude.tails]
+theorem Tm.tailsDef_den {B : Obj} :
+    Prim.den (rowOf "tails") B.arr B.arr.arr [] =
+      (rel_body% (Rel.Programs.prelude.tails.body.instObj [.general] [B])).den Val.empty := by
+  apply Eq.symm
+  apply Core.Rel.ext
+  intro x y
+  exact tie [.general] [B] Val.empty rfl x y
+where
+  tie (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
+      {t' : Tm ((Obj.arr (Obj.atom .general)).inst ph σ) ((Obj.arr (Obj.arr (Obj.atom .general))).inst ph σ)}
+      (ht : Rel.Programs.prelude.tails.body.instObj ph σ = .ok t') (xs yss) :
+      t'.den ρ xs yss ↔ Prim.den (rowOf "tails") _ _ [] xs yss := by
+    obtain rfl := Except.ok.inj ht
+    refine Tm.tailsFold_row ρ _ _ ?_ ?_ xs yss
+    · intro v
+      simp only [Tm.den, Tm.argDen, cast_eq]
+      erw [Prim.den_ranRow, Prim.den_nilRow, Prim.den_tau]
+      simp only [Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, nilDen]
+      have i : Fin (USize.ofNat 1).toNat := ⟨0, by simp [USize.toNat_ofNat]⟩
+      constructor
+      · rintro ⟨_, rfl, -, -, _, -, _, rfl, rfl⟩; rfl
+      · rintro rfl
+        exact ⟨_, rfl, _, ⟨_, ⟨i, rfl, rfl⟩, _, rfl, rfl⟩, _, ⟨i, rfl, rfl⟩, _, rfl, rfl⟩
+    · intro a as w
+      simp only [Gen.atom_zero, Tm.den, Tm.argDen, cast_eq]
+      have hu : Rep.rep (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64, true)
+          (zeroCol .i64, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64)).den ρ := by
+        funext x y; apply propext
+        refine (Tm.relV_den ρ (zeroCol .i64, true) (zeroCol .i64, true) x y).trans ?_
+        simp only [Tm.den, Relation.Comp, flip, Function.flip_def, Core.Rel.graph]
+        exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩, fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩⟩
+      rw [hu]
+      exact (Tm.at0_den ρ (a :: as) w).trans (by simp)
 
 end Rel.Lang

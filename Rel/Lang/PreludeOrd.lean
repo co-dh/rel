@@ -148,4 +148,20 @@ theorem Tm.ascDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {Q : Ob
     · rintro ⟨b, hb, h⟩; obtain ⟨rfl, -⟩ := (hl b).1 hb; obtain ⟨rfl, hb⟩ := (hU' _ _).1 h; exact ⟨rfl, hb⟩
     · rintro ⟨rfl, hb⟩; exact ⟨_, (hl _).2 ⟨rfl, hs⟩, (hU' _ _).2 ⟨rfl, hb⟩⟩
 
+@[rel_unfold Rel.Programs.prelude.lt]
+theorem Tm.ltUnfold {t : QAtomicType} (hi : t.intOrd = true) :
+    Prim.den (cmpRow "lt") (.prod (.atom t) (.atom t)) (.prod (.atom t) (.atom t)) [] =
+      (rel_body% (Rel.Programs.prelude.lt.body.instObj [.general] [.atom t])).den Val.empty :=
+  ((Tm.ltDef_den [.general] [.atom t] Val.empty rfl).2 t rfl (by revert hi; cases t <;> decide) (by revert hi; cases t <;> decide)).symm
+
+@[rel_unfold Rel.Programs.prelude.le]
+theorem Tm.leUnfold {t : QAtomicType} (hi : t.intOrd = true) :
+    Prim.den (cmpRow "le") (.prod (.atom t) (.atom t)) (.prod (.atom t) (.atom t)) [] =
+      Prim.den (cmpRow "lt") (.prod (.atom t) (.atom t)) (.prod (.atom t) (.atom t)) [] ⊔
+        Prim.den domRow (.prod (.atom t) (.atom t)) (.prod (.atom t) (.atom t))
+          [⟨.prod (.atom t) (.atom t), .atom t, Core.Rel.graph Prod.fst ⊓ Core.Rel.graph Prod.snd⟩] := by
+  rw [Prim.den_cmpRow_le, Tm.le_row_den Val.empty hi]
+  simp only [Tm.leDef, Tm.dom, Tm.den, Tm.argDen, Prim.den_cmpRow_lt]
+  rw [Tm.lt_row_den Val.empty hi]
+
 end Rel.Lang
