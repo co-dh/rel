@@ -409,10 +409,11 @@
   },
   {
     "id": "OPT-MIN-META",
-    "mark": "◐",
+    "mark": "✓",
     "content": "Opt.ofEnc/Opt.ofArr (Rel/Run/Gather.lean:365, afaeade) answers the no-min check with a whole-column kscan .min pass (20 ms per 50M rows, RUNONLY-COST). Answer it from the foR block metadata (each block base is its min), as Sink::move_blk does, and tie the metadata answer to kscan_min_total by a theorem.",
-    "note": "",
-    "hold": ""
+    "note": "knoMin (qlean_k_nomin) tests each foR block range against 2^63 from metadata, knoMin_sound; Opt.ofEnc falls back to the exact kscan .min pass only on false. 50M rows hot: 19.66 → 0.060 ms (synthetic). Cold not measured; no Bench row.",
+    "hold": "",
+    "sha": "546559d"
   },
   {
     "id": "FUSE-COMP",
