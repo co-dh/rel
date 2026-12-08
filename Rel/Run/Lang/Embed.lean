@@ -494,10 +494,68 @@ structure DenMemo where
   ctx : Meta.Simp.Context
   state : IO.Ref Meta.Simp.State
 
-def DenMemo.new : MetaM DenMemo := do
+/-- Denotation equations for a fused definition, indexed by the source declaration named in a `≜` step. -/
+initialize unfoldRules : SimpleScopedEnvExtension (Name × Name) (NameMap (List Name)) ←
+  registerSimpleScopedEnvExtension {
+    name := `relUnfoldRules
+    initial := {}
+    addEntry := fun rules (source, lemma) => rules.insert source (lemma :: (rules.find? source).getD []) }
+
+syntax (name := relUnfoldAttr) "rel_unfold " ident : attr
+
+initialize registerBuiltinAttribute {
+  name := `relUnfoldAttr
+  descr := "denotation equation for unfolding a fused Rel definition"
+  add := fun decl stx kind => do
+    let `(attr| rel_unfold $source:ident) := stx | throwErrorAt stx "expected a Rel definition"
+    let source ← Elab.realizeGlobalConstNoOverloadWithInfo source
+    discard <| (({} : Meta.SimpTheorems).addConst decl).run {} {}
+    unfoldRules.add (source, decl) kind }
+
+def unfoldRowLiteral (r : Lean.Expr) : MetaM Lean.Expr := do
+  if r.hasFVar then return r
+  let r ← Meta.whnf r
+  let some (Lean.Expr.lit (.strVal sym)) := r.getAppArgs[0]? | return r
+  let some row := Prim.find? sym | return r
+  let literal := toExpr row
+  return if ← Meta.isDefEq literal r then literal else r
+
+/-- The elaborator writes a primitive as a constructor literal. Index an unfold equation by that same primitive,
+    and evaluate the instantiated objects on the right before simp reads its denotation. -/
+def addUnfoldRule (rules : Meta.SimpTheorems) (decl : Name) : MetaM Meta.SimpTheorems := do
+  let info ← getConstInfo decl
+  let lemma := mkConst decl (info.levelParams.map Level.param)
+  Meta.forallTelescopeReducing info.type fun xs ty => do
+    let some (_, lhs, rhs) := ty.eq? | return ← rules.addConst decl
+    unless lhs.isAppOfArity `Rel.Lang.Prim.den 4 do return ← rules.addConst decl
+    let #[row, a, b, args] := lhs.getAppArgs | return ← rules.addConst decl
+    if row.hasFVar then return ← rules.addConst decl
+    let row ← unfoldRowLiteral row
+    let lhs := mkApp4 lhs.getAppFn row a b args
+    let rhs ← Meta.transform (← objNorm rhs) (pre := fun e => do
+      if let some (A, B, _, t) := e.app4? ``cast then
+        if ← Meta.isDefEq A B then return .visit t
+      if let some (r, a, b, xs) := e.app4? `Rel.Lang.Prim.den then
+        let row ← unfoldRowLiteral r
+        if row != r then return .visit (mkApp4 e.getAppFn row a b xs)
+      return .continue)
+    let eq ← Meta.mkEq lhs rhs
+    let proof ← Meta.mkExpectedTypeHint (mkAppN lemma xs) eq
+    let rules ← rules.add (.other decl) info.levelParams.toArray (← Meta.mkLambdaFVars xs proof)
+    -- `convTm` may already have written a named converse as its companion row. Lift the same proof through flip.
+    let some (companion, h) ← convRow (← Meta.mkAppM ``flip #[lhs]) | return rules
+    let #[companionRow, _, _, _] := companion.getAppArgs | return rules
+    if companionRow == row then return rules
+    let flipAt ← Meta.withLocalDeclD `R (← Meta.inferType lhs) fun R => do
+      Meta.mkLambdaFVars #[R] (← Meta.mkAppM ``flip #[R])
+    let proof ← Meta.mkEqTrans (← Meta.mkEqSymm h) (← Meta.mkCongrArg flipAt proof)
+    rules.add (.other (decl ++ `converse)) info.levelParams.toArray (← Meta.mkLambdaFVars xs proof)
+
+def DenMemo.new (extra : List Name := []) : MetaM DenMemo := do
   let rules ← [`Relation.comp_assoc, `Relation.flip_comp,`Rel.Core.Rel.recip_union,
     `flip_flip, `Rel.Core.Rel.rpair_proj_recip,
     `Rel.Core.Rel.rpair_fst_recip, `Rel.Core.Rel.rpair_snd_recip].foldlM (fun s n => s.addConst n) (← denRules)
+  let rules ← extra.foldlM addUnfoldRule rules
   -- `R/S` unfolded to its `(S°\R°)°`: else `recip_recip` reads the reducible `(R/S)°` as `(S°\R°)°°` and leaves
   -- `S°\R°`, so a citation's `((R/S)°)°` ends as `(S°\R°)°` with its operands simplified, where `R/S` kept them
   let rules ← rules.addDeclToUnfold `Rel.Lang.rdivDen
@@ -547,11 +605,27 @@ partial def convRows (r : Meta.Simp.Result) : MetaM Meta.Simp.Result := do
 /-- `a = b` for two denotations that differ only in how a composition is bracketed (a `≜` step unfolds a definition
     into a chain written flat): both sides read by `denSimp`, whose discharger drops a product's guard (`R×S` against
     the relator's `⟨π₁R, π₂S⟩`, `Tm.prodUni_dom_comp_den`), which a simp without one leaves. -/
-def denAssocEq (m : DenMemo) (a b : Lean.Expr) : MetaM (Option Lean.Expr) := do
+def denAssocEq (m : DenMemo) (a b : Lean.Expr) (converses := false) : MetaM (Option Lean.Expr) := do
   let ra ← denSimp m a
   let rb ← denSimp m b
-  unless ← Meta.isDefEq ra.expr rb.expr do return none
+  let (ra, rb) ← if ← Meta.isDefEq ra.expr rb.expr then pure (ra, rb) else do
+    unless converses do return none
+    let (ra', rb') := (← convRows ra, ← convRows rb)
+    unless (ra'.expr != ra.expr || rb'.expr != rb.expr) && (← Meta.isDefEq ra'.expr rb'.expr) do return none
+    pure (ra', rb')
   some <$> Meta.mkEqTrans (← ra.getProof) (← Meta.mkEqSymm (← rb.getProof))
+
+/-- A second comparison for `≜` only, using the equations proved for the named definition's fused row. -/
+def denUnfoldEq (n : Name) (env : Option Env) (name : String) (a b : Lean.Expr) :
+    MetaM (Option Lean.Expr) := do
+  let some env := env | return none
+  let source := if (env.defs.lookup name).isSome || (env.defs.lookup (Parse.infixKey name)).isSome then
+      Parse.constOf n name
+    else match env.res name with
+      | .ext e => e.const
+      | _ => Parse.constOf n name
+  let some rules := (unfoldRules.getState (← getEnv)).find? source | return none
+  denAssocEq (← DenMemo.new rules) a b (converses := true)
 
 /-- Use syntactic (reducible) equality first, then expose the denotation equations and evaluate typed variable lookups,
     reading compositions modulo bracketing (`comp_assoc`): a chain is written flat, so a law's `A B` with `B` a chain
@@ -986,8 +1060,8 @@ def closeByTactic (law goal : Lean.Expr) (tac : Syntax) : TermElabM (Except Stri
   return .ok (← Meta.mkExpectedTypeHint p goal)
 
 /-- The theorem `t` of the program `n` with steps `:= why` then `x` (`theorem t : e = f := calc …`) certified as the chain
-    of its steps, `n.proof.t`: a `≜ m` step is `rfl` (the expander inlines definitions, so both sides elaborate to one
-    `Tm`), a step citing a theorem is that theorem's own `….proof.m`, joined by `Eq.trans`; a chain with a `⊑` step
+    of its steps, `n.proof.t`: a `≜ m` step compares denotations after expansion, using registered equations for fused
+    rows if needed. A step citing a theorem uses that theorem's own `….proof.m`. A chain with a `⊑` step
     (goal `e ⊑ f`) joins by `le_trans`, each `=` step lifted by `leOfEq`.
     A citation can use the elaborated hypotheses and previously certified theorems; a step citing the hypothesis `h`
     takes its premise as the law, matched like a theorem's (whole step, else `lawInContext`). -/
@@ -1032,9 +1106,11 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
         if isEq then Meta.mkEq x y
         else Meta.mkAppM ``LE.le #[x, y]
       let step ← match w with
-        | .unfold .. =>
+        | .unfold _ name =>
           let r ← if ← Meta.isDefEq a b then Meta.mkEqRefl a else
-            let some r ← denAssocEq m a b |
+            let some r ← (do
+              if let some r ← denAssocEq m a b then return some r
+              denUnfoldEq n cert.env name a b) |
               return .error s!"step at {q}: `≜ {why w}` unfolds a definition, but both sides are not one term: {← Meta.ppExpr a} and {← Meta.ppExpr b}"
             pure r
           if isEq then pure r else leOfEq r

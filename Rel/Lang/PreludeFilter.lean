@@ -2,7 +2,7 @@ module
 
 public import Rel.Lang.PreludeRows
 public import Rel.RepSums
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
@@ -70,21 +70,33 @@ theorem Tm.filterDef_row (ρ : Val) {B : Obj} (P : Tm B B) (xs ys : Obj.El (.arr
     `P` the variable 1), at any objects `σ` (`Tm.instObj`), means the row. The body seeds `⦇ran(uni nil), …⦈` and
     `Tm.filterDef` seeds `⦇nil, …⦈`: both seeds are `[]` (`∃ a, Te a v ↔ v = []`, `foldDen_start`), and the
     rows `dom`, `snoc`, `nil`, `ran` its text names mean the terms `Tm.filterStep` builds. -/
-theorem Tm.filterDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-    {t' : Tm ((Obj.atom .general).inst ph σ).arr ((Obj.atom .general).inst ph σ).arr}
-    (ht : Rel.Programs.prelude.filter.body.instObj ph σ = .ok t') (xs ys : Obj.El ((Obj.atom .general).inst ph σ).arr) :
-    t'.den ρ xs ys ↔ Prim.den (rowOf "filter") ((Obj.atom .general).inst ph σ).arr ((Obj.atom .general).inst ph σ).arr
-      [⟨_, _, (Tm.var 1 : Tm ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ)).den ρ⟩] xs ys := by
-  unfold Rel.Programs.prelude.filter.body at ht
-  have hu : Obj.inst ph σ Obj.one = Obj.one := rfl
-  simp only [Tm.instObj, Tm.instObj.fixed, hu, pure, Except.pure, and_self, dite_true, cast_eq] at ht
-  obtain rfl := Except.ok.inj ht
-  rw [← Tm.filterDef_row ρ (Tm.var 1)]
-  simp only [Tm.filterDef, Tm.filterStep, Tm.nil, Tm.den, Tm.argDen, Tm.dom_den, Prim.den_nilRow]
-  erw [Prim.den_ranRow, Prim.den_domRow, Prim.den_snoc, Prim.den_nilRow]
-  rw [foldDen_start, foldDen_start (Te := nilDen)]
-  refine exists_congr fun v => and_congr ?_ Iff.rfl
-  simp [nilDen, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.graph]
-  exact fun h => ⟨⟨⟨0, by simp⟩⟩, h⟩
+@[rel_unfold Rel.Programs.prelude.filter]
+theorem Tm.filterDef_den {B : Obj} (R : _root_.Rel (Obj.El B) (Obj.El B)) :
+    Prim.den (rowOf "filter") B.arr B.arr [⟨B, B, R⟩] =
+      (rel_body% (Rel.Programs.prelude.filter.body.instObj [.general] [B])).den (Val.empty.bind 1 (A := B) (B := B) R) := by
+  apply Eq.symm
+  apply Core.Rel.ext
+  intro x y
+  let ρ := (Val.empty.bind 1 (A := B) (B := B) R)
+  have h := tie [.general] [B] ρ rfl x y
+  change _ ↔ Prim.den (rowOf "filter") B.arr B.arr [⟨B, B, ρ 1 B B⟩] x y at h
+  simpa only [ρ, Val.bind, ite_true, and_self, dite_true, cast_eq] using h
+where
+  tie (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
+      {t' : Tm ((Obj.atom .general).inst ph σ).arr ((Obj.atom .general).inst ph σ).arr}
+      (ht : Rel.Programs.prelude.filter.body.instObj ph σ = .ok t') (xs ys : Obj.El ((Obj.atom .general).inst ph σ).arr) :
+      t'.den ρ xs ys ↔ Prim.den (rowOf "filter") ((Obj.atom .general).inst ph σ).arr ((Obj.atom .general).inst ph σ).arr
+        [⟨_, _, (Tm.var 1 : Tm ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ)).den ρ⟩] xs ys := by
+    unfold Rel.Programs.prelude.filter.body at ht
+    have hu : Obj.inst ph σ Obj.one = Obj.one := rfl
+    simp only [Tm.instObj, Tm.instObj.fixed, hu, pure, Except.pure, and_self, dite_true, cast_eq] at ht
+    obtain rfl := Except.ok.inj ht
+    rw [← Tm.filterDef_row ρ (Tm.var 1)]
+    simp only [Tm.filterDef, Tm.filterStep, Tm.nil, Tm.den, Tm.argDen, Tm.dom_den, Prim.den_nilRow]
+    erw [Prim.den_ranRow, Prim.den_domRow, Prim.den_snoc, Prim.den_nilRow]
+    rw [foldDen_start, foldDen_start (Te := nilDen)]
+    refine exists_congr fun v => and_congr ?_ Iff.rfl
+    simp [nilDen, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.graph]
+    exact fun h => ⟨⟨⟨0, by simp⟩⟩, h⟩
 
 end Rel.Lang

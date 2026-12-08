@@ -1,7 +1,7 @@
 module
 
 public import Rel.Lang.PreludeRows
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
@@ -15,22 +15,15 @@ open Rel.Core.Rel hiding inl inr junc
 /-- The prelude's `prefix = cat° π₁` at `[B] ⟶ [B]`. -/
 def Tm.prefixDef (B : Obj) : Tm (.arr B) (.arr B) := .comp (B := .prod (.arr B) (.arr B)) (.prim (rowOf "uncat")) .outl
 
-/-- **The definition of `prefix` means the row**: `ys` is the first half of a split of `xs`. -/
-theorem Tm.prefixDef_row (ρ : Val) {B : Obj} (xs ys : Obj.El (.arr B)) :
-    (Tm.prefixDef B).den ρ xs ys ↔ Prim.den (rowOf "prefix") (.arr B) (.arr B) [] xs ys := by
-  have hs : (rowOf "prefix").sig = ([], .list (.var {} "B"), .list (.var {} "B")) := rfl
-  have ho : (rowOf "prefix").objs (.arr B) (.arr B) [] = some [B] := by
-    simp [Prim.objs, Prim.vars, hs, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
-      List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == (rowOf "prefix").sym) = some ⟨RowCode.prefix, fun σ _ => splitDen true (σ₁ σ).El⟩ := rfl
-  have hr : Prim.den (rowOf "prefix") (.arr B) (.arr B) [] xs ys ↔ (ys <+: xs) := by
-    unfold Prim.den; simp only [List.map_nil]
-    rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; exact splitDen_iff _ xs ys
-  rw [hr]
-  simp only [Tm.prefixDef, Tm.den, Prim.den_uncat, Core.Rel.graph]
-  constructor
-  · rintro ⟨p, hp, rfl⟩; exact ⟨p.2, hp.symm⟩
-  · rintro ⟨t, ht⟩; exact ⟨(ys, t), ht.symm, rfl⟩
+/-- The row `prefix` means `cat° π₁`. -/
+@[rel_unfold Rel.Programs.prelude.prefix]
+theorem Tm.prefixDef_row {r : Prim} (hr : r = rowOf "prefix") {B : Obj} :
+    Prim.den r B.arr B.arr [] =
+      Prim.den (rowOf "uncat") B.arr (.prod B.arr B.arr) [] ∘r graph Prod.fst := by
+  subst r
+  refine (Prim.den_splitRow true (A := B)).trans ?_
+  rw [Prim.den_uncat]
+  rfl
 
 /-- **`prefix`'s text means the row** (Q3 = H, as `Tm.domDef_den`): the body the prelude elaborates,
     `prelude.prefix.body`, at any objects `σ` (`Tm.instObj`), means the row there. -/
@@ -40,6 +33,6 @@ theorem Tm.prefixDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {t' 
     t'.den ρ xs ys ↔ Prim.den (rowOf "prefix") ((Obj.atom .general).arr.inst ph σ) ((Obj.atom .general).arr.inst ph σ)
       [] xs ys := by
   obtain rfl : Tm.prefixDef ((Obj.atom .general).inst ph σ) = t' := Except.ok.inj ht
-  exact Tm.prefixDef_row ρ xs ys
+  exact iff_of_eq (congrFun (congrFun (Tm.prefixDef_row rfl).symm xs) ys)
 
 end Rel.Lang

@@ -1,6 +1,7 @@
 module
 
 public import Rel.Lang.GenKFold
+public meta import Lean
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -13,9 +14,34 @@ namespace Rel.Lang
 
 open Rel.Core.Rel hiding inl inr junc
 
+open Lean Elab Term Meta in
+/-- Extract the term from an instantiated prelude body for a denotation equation. The instance must reduce to
+    `Except.ok`, so a change to the body or its objects is checked when the equation is elaborated. -/
+elab "rel_body% " e:term : term => do
+  let value ← elabTerm e none
+  let value ← withTransparency .default (whnf value)
+  let some (_, _, body) := value.app3? ``Except.ok
+    | throwErrorAt e "expected a successfully instantiated Rel body, got {value}"
+  return body
+
 /-- The row of `prims` named `s`; a name no row has gives `default`, which no `rowDens` entry answers to, so a
     theorem about it fails to hold rather than holding of the wrong row. -/
 def rowOf (s : String) : Prim := (prims.find? (·.sym == s)).getD default
+
+theorem Prim.den_splitRow (first : Bool) {A : Obj} :
+    Prim.den (rowOf (if first then "prefix" else "suffix")) A.arr A.arr [] = splitDen first A.El := by
+  let r := rowOf (if first then "prefix" else "suffix")
+  have hs : r.sig = ([], .list (.var {} "B"), .list (.var {} "B")) := by cases first <;> rfl
+  have ho : r.objs A.arr A.arr [] = some [A] := by
+    simp [Prim.objs, Prim.vars, hs, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  let c : RowCode := ⟨r.sym, fun σ => ((σ₁ σ).arr, (σ₁ σ).arr)⟩
+  have hf : rowDens.find? (·.1.sym == r.sym) = some ⟨c, fun σ _ => splitDen first (σ₁ σ).El⟩ := by
+    cases first <;> rfl
+  change Prim.den r A.arr A.arr [] = _
+  unfold Prim.den
+  simp only [List.map_nil, hf, ho]
+  exact dite_eq_left (show _ ∧ _ from ⟨rfl, rfl⟩)
 
 private abbrev B1 : OExp := .var {} "B"
 

@@ -2,7 +2,7 @@ module
 
 public import Rel.Core.Along
 public import Rel.Lang.DfnLaw
-public import Rel.Programs.Prelude
+public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
@@ -14,6 +14,8 @@ public import Rel.Programs.Prelude
     at any objects (`Tm.instObj`); the Lean-built term's theorem, renamed `Tm.<sym>Def_row`, is its middle step. -/
 
 namespace Rel.Lang
+
+open Rel.Core.Rel hiding inl inr junc
 
 /-- `flat(R) ≜ ⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂`. -/
 def Tm.flatDef {I A B : Obj} (R : Tm I (.prod A B)) : Tm (.prod I A) B :=
@@ -143,14 +145,18 @@ theorem Tm.foldIDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     simp only [exists_eq_left, true_and]
     simp only [exists_eq_left, true_and, Pi.top_apply, Prop.top_eq_true, and_self]
     exact ⟨fun ⟨_, _, _, h⟩ => h, fun h => ⟨_, ⟨0, by simp [USize.toNat_ofNat]⟩, rfl, h⟩⟩
-theorem Tm.domDef_row (ρ : Val) {A B : Obj} (R : Tm A B) (x : A.El) (hx : Short A x) (w : A.El) :
-    (Tm.domDef R).den ρ x w ↔ (Tm.dom R).den ρ x w := by
-  -- `⟨𝟙,R⟩π₁` keeps `a` with some `b` of `R`: `𝟙 ∩ R R°` (`Prim.den_domRow`), the row's meaning at every object
-  simp only [Tm.domDef, Tm.dom, Tm.den, Tm.argDen, Prim.den_domRow, Relation.Comp, Core.Rel.rpair, Pi.inf_apply, inf_Prop_eq,
-    flip, Function.flip_def, Core.Rel.graph]
+@[rel_unfold Rel.Programs.prelude.dom]
+theorem Tm.domDef_row {r : Prim} (hr : r = domRow) {A B : Obj} (R : _root_.Rel A.El B.El) :
+    Prim.den r A A [⟨A, B, R⟩] = rpair (𝟙 A.El) R ∘r graph Prod.fst := by
+  subst r
+  rw [Prim.den_domRow]
+  apply Core.Rel.ext
+  intro a w
   constructor
-  · rintro ⟨⟨a, b⟩, ⟨rfl, hb⟩, rfl⟩; exact ⟨rfl, b, hb, hb⟩
-  · rintro ⟨rfl, b, hb, -⟩; exact ⟨(x, b), ⟨rfl, hb⟩, rfl⟩
+  · rintro ⟨rfl, b, hb, -⟩
+    exact ⟨(a, b), ⟨rfl, hb⟩, rfl⟩
+  · rintro ⟨⟨a', b⟩, ⟨rfl, hb⟩, rfl⟩
+    exact ⟨rfl, b, hb, hb⟩
 
 /-- **`dom`'s text means the row** (Q3 = H): the body the prelude elaborates, `prelude.dom.body` (built at the
     placeholders `general`, `u1` of `α`, `β`; its parameter `R` the variable 2), at any objects `σ` (`Tm.instObj`,
@@ -159,28 +165,35 @@ theorem Tm.domDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {t' : T
     ((Obj.atom .general).inst ph σ)} (ht : Rel.Programs.prelude.dom.body.instObj ph σ = .ok t') (x) (hx : Short _ x)
     (w) : t'.den ρ x w ↔ (Tm.dom (.var 2 : Tm ((Obj.atom .general).inst ph σ) ((Obj.atom .u1).inst ph σ))).den ρ x w := by
   obtain rfl : Tm.domDef (.var 2) = t' := Except.ok.inj ht
-  exact Tm.domDef_row ρ _ x hx w
+  exact iff_of_eq (congrFun (congrFun (Tm.domDef_row rfl _).symm x) w)
 
-theorem Tm.ranDef_row (ρ : Val) {A B : Obj} (R : Tm A B) (x : B.El) (hx : Short B x) (w : B.El) :
-    (Tm.ranDef R).den ρ x w ↔ (Tm.ran R).den ρ x w := by
-  -- `dom(R°)` is `𝟙 ∩ R° R°°` (`Prim.den_domRow` at `R°`), `ranRow`'s meaning (`Prim.den_ranRow`)
-  simp only [Tm.ranDef, Tm.dom, Tm.ran, Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_ranRow]
+@[rel_unfold Rel.Programs.prelude.ran]
+theorem Tm.ranDef_row {r : Prim} (hr : r = ranRow) {A B : Obj} (R : _root_.Rel A.El B.El) :
+    Prim.den r B B [⟨A, B, R⟩] = Prim.den domRow B B [⟨B, A, R°⟩] := by
+  subst r
+  rw [Prim.den_ranRow, Prim.den_domRow]
 
-theorem Tm.nilDef_row (ρ : Val) {A B : Obj} (x : A.El) (hx : Short A x) (w : (Obj.arr B).El) :
-    (Tm.nilDef (A := A) (B := B)).den ρ x w ↔ (Tm.nil (A := A) (B := B)).den ρ x w := by
-  -- `Λ(𝟘)` maps every source to the list of no elements, `[]` (`Prim.den_nilRow`)
-  simp only [Tm.nilDef, Tm.nil, Tm.den, Prim.den_nilRow, nilDen]
+@[rel_unfold Rel.Programs.prelude.nil]
+theorem Tm.nilDef_row {r : Prim} (hr : r = nilRow) {A B : Obj} :
+    Prim.den r A B.arr [] = lamDen (A := A) (B := B) ⊥ := by
+  subst r
+  rw [Prim.den_nilRow]
+  apply Core.Rel.ext
+  intro a xs
   rw [lamDen_iff]
+  change xs = [] ↔ _
   constructor
-  · rintro ⟨-, h⟩; exact List.eq_nil_iff_forall_not_mem.2 fun b hb => (h b).1 hb
-  · rintro rfl; exact ⟨List.Pairwise.nil, fun b => iff_of_false (List.not_mem_nil) fun h => h⟩
+  · rintro rfl
+    exact ⟨List.Pairwise.nil, fun b => iff_of_false (List.not_mem_nil) fun h => h⟩
+  · rintro ⟨_, h⟩
+    exact List.eq_nil_iff_forall_not_mem.2 fun b hb => (h b).1 hb
 
 /-- A pair test `τ(Q)` holds on the diagonal point `(a, b)` exactly when `a Q b`. -/
 theorem Tm.pairTest_den (ρ : Val) {B : Obj} (Q : Tm B B) (a b : B.El) :
     (pairTest Q).den ρ (a, b) (a, b) ↔ Q.den ρ a b := by
   simp [pairTest, Tm.dom_den, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.graph]
 
-theorem Tm.frontDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (x : (Obj.arr B).El) (hx : Short _ x) (w : (Obj.arr B).El) :
+theorem Tm.frontDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (x : (Obj.arr B).El) (w : (Obj.arr B).El) :
     (Tm.frontDef Q).den ρ x w ↔ (Tm.front (pairTest Q)).den ρ x w := by
   -- `∋ − ∋ (Q − Q°)` keeps `c` of `x` that no `b` of `x` beats strictly, `frontDen` of `τ(Q)` on its diagonal
   have hτ := Tm.pairTest_den ρ Q
@@ -196,22 +209,22 @@ theorem Tm.ranDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {t' : T
     ((Obj.atom .u1).inst ph σ)} (ht : Rel.Programs.prelude.ran.body.instObj ph σ = .ok t') (x) (hx : Short _ x)
     (w) : t'.den ρ x w ↔ (Tm.ran (.var 2 : Tm ((Obj.atom .general).inst ph σ) ((Obj.atom .u1).inst ph σ))).den ρ x w := by
   obtain rfl : Tm.ranDef (.var 2) = t' := Except.ok.inj ht
-  exact Tm.ranDef_row ρ _ x hx w
+  exact iff_of_eq (congrFun (congrFun (Tm.ranDef_row rfl _).symm x) w)
 
 /-- `nil`'s text means the row (Q3 = H), as `Tm.domDef_den`. -/
 theorem Tm.nilDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {t' : Tm ((Obj.atom .general).inst ph σ)
     ((Obj.arr (Obj.atom .u1)).inst ph σ)} (ht : Rel.Programs.prelude.nil.body.instObj ph σ = .ok t') (x) (hx : Short _ x)
     (w) : t'.den ρ x w ↔ (Tm.nil : Tm ((Obj.atom .general).inst ph σ) ((Obj.arr (Obj.atom .u1)).inst ph σ)).den ρ x w := by
   obtain rfl : Tm.nilDef = t' := Except.ok.inj ht
-  exact Tm.nilDef_row ρ x hx w
+  exact iff_of_eq (congrFun (congrFun (Tm.nilDef_row rfl).symm x) w)
 
 /-- `front`'s text means the row (Q3 = H), as `Tm.ranDef_den`: its body at `β = u1`, parameter `Q` the variable 1. -/
 theorem Tm.frontDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {t' : Tm ((Obj.arr (Obj.atom .general)).inst ph σ)
     ((Obj.arr (Obj.atom .general)).inst ph σ)} (ht : Rel.Programs.prelude.front.body.instObj ph σ = .ok t') (x)
-    (hx : Short _ x) (w) : t'.den ρ x w ↔
+    (w) : t'.den ρ x w ↔
       (Tm.front (pairTest (.var 1 : Tm ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ)))).den ρ x w := by
   obtain rfl : Tm.frontDef (.var 1) = t' := Except.ok.inj ht
-  exact Tm.frontDef_row ρ _ x hx w
+  exact Tm.frontDef_row ρ _ x w
 
 /-- `length ≜ ⦇[0, π₁ succ]⦈`, the base `0` on the universe `u₀`, the step on `u`. -/
 def Tm.lengthDef {E : Obj} (u₀ u : Tm .long .long) : Tm (.arr E) .long :=
@@ -248,7 +261,7 @@ theorem Tm.lengthDef_row (ρ : Val) {E : Obj} (u₀ u : Tm .long .long) {P : Obj
 theorem Tm.sumDef_row (ρ : Val) {t : QAtomicType} (h : t.ordNum.isSome) (hf : t ∉ sumRow.native)
     (u₀ u : Tm (.atom t) (.atom t)) {P : (Obj.atom t).El → Prop} (hP : (∀ x, P x) ∨ Seg (.atom t) P)
     (hU₀ : ∀ x y, u₀.den ρ x y ↔ x = y ∧ P x) (hU : ∀ x y, u.den ρ x y ↔ x = y ∧ P x)
-    (x : (Obj.arr (.atom t)).El) (hx : Short _ x) (w : (Obj.atom t).El) :
+    (x : (Obj.arr (.atom t)).El) (w : (Obj.atom t).El) :
     ((Tm.sumDef h u₀ u).den ρ x w ↔ (Tm.comp (.comp (.arg (.prim mapRow : Tm (.arr (.atom t)) (.arr (.atom t))) u)
       (.prim sumRow : Tm (.arr (.atom t)) (.atom t))) u).den ρ x w) ∧
       ((∀ x, P x) → ((Tm.sumDef h u₀ u).den ρ x w ↔ (Tm.prim sumRow : Tm (.arr (.atom t)) (.atom t)).den ρ x w)) := by
@@ -345,12 +358,12 @@ theorem Tm.lengthDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {P :
 theorem Tm.sumDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {P : (Obj.atom .i64).El → Prop}
     (hP : (∀ x, P x) ∨ Seg (.atom .i64) P) (hU : ∀ x y, ρ 0 (.atom .i64) (.atom .i64) x y ↔ x = y ∧ P x) (h0 : P 0)
     {t' : Tm ((Obj.arr (Obj.atom .i64)).inst ph σ) ((Obj.atom .i64).inst ph σ)}
-    (ht : Rel.Programs.prelude.sum.body.instObj ph σ = .ok t') (x) (hx : Short _ x) (w : (Obj.atom .i64).El) :
+    (ht : Rel.Programs.prelude.sum.body.instObj ph σ = .ok t') (x) (w : (Obj.atom .i64).El) :
     (t'.den ρ x w ↔ (Tm.comp (.comp (.arg (.prim mapRow : Tm (.arr (.atom .i64)) (.arr (.atom .i64)))
       (.var 0 : Tm (.atom .i64) (.atom .i64))) (.prim sumRow : Tm (.arr (.atom .i64)) (.atom .i64))) (.var 0)).den ρ x w) ∧
       ((∀ x, P x) → (t'.den ρ x w ↔ (Tm.prim sumRow : Tm (.arr (.atom .i64)) (.atom .i64)).den ρ x w)) := by
   obtain rfl := Except.ok.inj ht
-  have hl := Tm.sumDef_row ρ (t := .i64) (by decide) (by decide) (.var 0) (.var 0) hP hU hU x hx w
+  have hl := Tm.sumDef_row ρ (t := .i64) (by decide) (by decide) (.var 0) (.var 0) hP hU hU x w
   have hz := ranZeroCol_den (t := .i64) (by decide) (.var 0) ρ (P := P) hU
   have hb : QAtomicType.ofBits .i64 0 = (0 : Int64) := rfl
   haveI : Nonempty (Obj.inst ph σ Obj.one).El := ⟨()⟩
@@ -360,5 +373,98 @@ theorem Tm.sumDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val) {P : (O
   simp only [hz, hb, h0, and_true, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Gen.relVZero_rep ρ,
     exists_eq_left, exists_eq_left', and_self, exists_const, Tm.cut2, Tm.den] at hl ⊢
   exact hl
+
+@[rel_unfold Rel.Programs.prelude.flat]
+theorem Tm.flatUnfold {I A B : Obj} (R : _root_.Rel I.El (Obj.prod A B).El) :
+    Prim.den flatRow (.prod I A) B [⟨I, .prod A B, R⟩] =
+      (rel_body% (Rel.Programs.prelude.flat.body.instObj [.general, .u1, .u8] [I, A, B])).den
+        (Val.empty.bind 3 (A := I) (B := .prod A B) R) := by
+  symm
+  apply Core.Rel.ext
+  intro x y
+  let ρ := Val.empty.bind 3 (A := I) (B := .prod A B) R
+  have h := Tm.flatDef_den [.general, .u1, .u8] [I, A, B] ρ rfl x (by trivial) y
+  change _ ↔ Prim.den flatRow (.prod I A) B [⟨I, .prod A B, ρ 3 I (.prod A B)⟩] x y at h
+  simpa only [ρ, Val.bind, ite_true, and_self, dite_true, cast_eq] using h
+
+@[rel_unfold Rel.Programs.prelude.foldI]
+theorem Tm.foldIUnfold {I V E : Obj} (e : _root_.Rel I.El (Obj.prod V V).El)
+    (S : _root_.Rel (Obj.prod (.prod I V) E).El (Obj.prod I V).El) :
+    Prim.den foldIRow (.prod I E.arr) V [⟨I, .prod V V, e⟩, ⟨.prod (.prod I V) E, .prod I V, S⟩] =
+      (rel_body% (Rel.Programs.prelude.foldI.body.instObj [.general, .u1, .u8] [I, V, E])).den
+        (Val.args [0, 1, 3, 4]
+          [⟨I, I, 𝟙 _⟩, ⟨V, V, 𝟙 _⟩, ⟨I, .prod V V, e⟩, ⟨.prod (.prod I V) E, .prod I V, S⟩]) := by
+  let ρ := Val.args [0, 1, 3, 4]
+      [⟨I, I, 𝟙 _⟩, ⟨V, V, 𝟙 _⟩, ⟨I, .prod V V, e⟩, ⟨.prod (.prod I V) E, .prod I V, S⟩]
+  let body : Tm (.prod I E.arr) V :=
+    rel_body% (Rel.Programs.prelude.foldI.body.instObj [.general, .u1, .u8] [I, V, E])
+  change _ = body.den ρ
+  have hI (a b : I.El) : ρ 0 I I a b ↔ a = b := by simp [ρ, Val.args, Val.bind]
+  have hV (a b : V.El) : ρ 1 V V a b ↔ a = b := by simp [ρ, Val.args, Val.bind]
+  have he : ρ 3 I (.prod V V) = e := by simp [ρ, Val.args, Val.bind]
+  have hS : ρ 4 (.prod (.prod I V) E) (.prod I V) = S := by simp [ρ, Val.args, Val.bind]
+  symm
+  apply Core.Rel.ext
+  intro x y
+  have h := Tm.foldIDef_den [.general, .u1, .u8] [I, V, E] ρ hI hV (t' := body) rfl x (by trivial) y
+  change body.den ρ x y ↔ Prim.den foldIRow (.prod I E.arr) V
+    [⟨I, .prod V V, ρ 3 I (.prod V V)⟩, ⟨.prod (.prod I V) E, .prod I V, ρ 4 (.prod (.prod I V) E) (.prod I V)⟩] x y at h
+  rw [he, hS] at h
+  exact h
+
+/-- With full argument universes, the range guard in the compiled `foldI` body is the identity. -/
+@[rel_unfold Rel.Programs.prelude.foldI]
+theorem Prim.den_ran_fullPair {I V : Obj} :
+    Prim.den ranRow (.prod I V) (.prod I V)
+      [⟨I, .prod I V, rpair (𝟙 I.El) (⊤ : _root_.Rel I.El V.El)⟩] = 𝟙 _ := by
+  rw [Prim.den_ranRow]
+  apply Core.Rel.ext
+  intro x y
+  constructor
+  · exact And.left
+  · rintro rfl
+    exact ⟨rfl, x.1, ⟨rfl, trivial⟩, ⟨rfl, trivial⟩⟩
+
+@[rel_unfold Rel.Programs.prelude.sum]
+theorem Tm.sumUnfold_i64 :
+    Prim.den sumRow (.arr .long) .long [] =
+      (rel_body% (Rel.Programs.prelude.sum.body.instObj [] [])).den
+        (Val.empty.bind 0 (A := .long) (B := .long) (𝟙 _)) := by
+  let ρ := Val.empty.bind 0 (A := .long) (B := .long) (𝟙 _)
+  symm
+  apply Core.Rel.ext
+  intro x y
+  exact (Tm.sumDef_den [] [] ρ (P := fun _ => True) (.inl fun _ => trivial)
+    (by intro a b; simp [ρ, Val.args, Val.bind]) trivial rfl x y).2 (fun _ => trivial)
+
+open Rel.Core.Rel in
+@[rel_unfold Rel.Programs.prelude.est]
+theorem Tm.estUnfold {B : Obj} {d : Prim} (hd : d = domRow) (Q : _root_.Rel B.El B.El) :
+    Prim.den estRow B.arr B [⟨.prod B B, .prod B B,
+      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩]⟩] =
+      (rel_body% (Rel.Programs.prelude.est.body.instObj [.general] [B])).den
+        (Val.empty.bind 1 (A := B) (B := B) Q) := by
+  subst d
+  let ρ := Val.empty.bind 1 (A := B) (B := B) Q
+  have h : (pairTest (Tm.var 1 : Tm B B)).den ρ =
+      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩] := by
+    simp only [pairTest, Tm.dom, Tm.den, Tm.argDen, ρ, Val.bind, if_true, and_self, dite_true, cast_eq]
+  rw [← h]
+  exact (Tm.estDef_den [.general] [B] ρ rfl).symm
+
+open Rel.Core.Rel in
+@[rel_unfold Rel.Programs.prelude.front]
+theorem Tm.frontUnfold {B : Obj} {d : Prim} (hd : d = domRow) (Q : _root_.Rel B.El B.El) :
+    Prim.den frontRow B.arr B.arr [⟨.prod B B, .prod B B,
+      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩]⟩] =
+      (rel_body% (Rel.Programs.prelude.front.body.instObj [.general] [B])).den
+        (Val.empty.bind 1 (A := B) (B := B) Q) := by
+  subst d
+  let ρ := Val.empty.bind 1 (A := B) (B := B) Q
+  have h : (pairTest (Tm.var 1 : Tm B B)).den ρ =
+      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩] := by
+    simp only [pairTest, Tm.dom, Tm.den, Tm.argDen, ρ, Val.bind, if_true, and_self, dite_true, cast_eq]
+  rw [← h]
+  exact Core.Rel.ext fun x y => (Tm.frontDef_den [.general] [B] ρ rfl x y).symm
 
 end Rel.Lang
