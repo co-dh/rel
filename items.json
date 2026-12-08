@@ -416,17 +416,41 @@
   },
   {
     "id": "FUSE-COMP",
-    "mark": "◐",
+    "mark": "✓",
     "content": "≫ runs at 585x the one-pass memory floor (4097 ms at 2^24, FUSED-MEASURE). Profile where its time goes beyond asc/seen/gather and, if a fused pass saves it, make one fused kernel tied to the small-kernel composition by a theorem; then the ∩/− tail (tag, seenSeg, groupFold, whereCol, gathers ≈45% of the op).",
+    "note": "No fusion: the saving bound is 585 ms, 14% of the op, below the 30% bar. Bench/CompProf.lean (FC_N, default 2^20). The 62% blocked-path cost went to COMP-BLOCK, the kasc permuted write (get_w 30%) to ASC-PERM.",
+    "hold": "",
+    "sha": "a154dc8"
+  },
+  {
+    "id": "COMP-BLOCK",
+    "name": "≫ 分块路径",
+    "mark": "◐",
+    "sha": "",
+    "deps": [],
+    "content": "comp blocked path (compCuts/compBlocks) costs 2541 ms of 4096 ms at 2^24 and saves no peak memory (3.57 vs 3.56 GB): ∪ re-sorts the canonical accumulator per block (1598 ms), compGroups redone on all of S per block (718 ms). Reuse one compGroups, meet blocks once, set blockRows where blocking lowers the peak.",
     "note": "",
-    "hold": ""
+    "hold": "",
+    "what": "≫ 在大输入时分块执行，但分块既慢 62% 又不省内存；改成只算一次分组、最后合并一次。"
+  },
+  {
+    "id": "ASC-PERM",
+    "name": "asc 置换写出",
+    "mark": "◐",
+    "sha": "",
+    "deps": [],
+    "content": "kasc writes each sorted column by per-row permutation reads (get_w 30% of ≫ cycles, also 33-40% of canon/∪/∩); 2-col canon over 50.3M rows 708 ms. Make the permuted write cheaper on the encoded foR blocks, bytes unchanged.",
+    "note": "",
+    "hold": "",
+    "what": "排序后按置换逐行读原列写新列占了大量时间；按块批量读写来加速，结果字节不变。"
   },
   {
     "id": "LAM-SORT",
-    "mark": "◐",
+    "mark": "✓",
     "content": "Λ spends its time in Rust slice::sort (comparison sort), not the radix asc (FUSED-MEASURE: 364 ms at 2^22). Route it through asc.",
-    "note": "",
-    "hold": ""
+    "note": "Cells::codes ranks with lsd radix + lex_ranks: Λ at 2^22 hot 361 → 217 ms, cold 430 → 227 ms; still ~10x asc (21 ms).",
+    "hold": "",
+    "sha": "4f4c4f9"
   },
   {
     "id": "CALC-PREM",
