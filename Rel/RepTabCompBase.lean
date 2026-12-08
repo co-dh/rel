@@ -278,7 +278,7 @@ theorem sorted_groups {N n : Nat} {ps : List Nat} {ks : List (Array UInt64)} {Kk
       (q := fun q => Verify.groupOf Kk N q == G && decide (ps[q]?.getD 0 < n)) fun x hx => by simp [List.mem_range.1 hx]]
 
 /-- **`kscatter (.last)` at distinct indices** writes word `q` of `e` at index `π q`: no later row writes there. -/
-theorem scatter_last_at {N K : USize} {ix e o : Enc} (h : kscatter .last N ix e K 0 = .ok o) (hne : hasNul e = false) (π : Nat → Nat)
+theorem scatter_last_at {N K : USize} {ix e o : Enc} {fill : UInt64} (h : kscatter .last N ix e K fill = .ok o) (hne : hasNul e = false) (π : Nat → Nat)
     (hix : ∀ q < N.toNat, (raw .i64 N ix)[q]?.getD 0 = (π q).toUInt64) (hπ : ∀ q < N.toNat, π q < K.toNat)
     (hinj : ∀ q < N.toNat, ∀ q' < N.toNat, π q = π q' → q = q') :
     ∀ q < N.toNat, (raw .i64 K o)[π q]?.getD 0 = (raw .i64 N e)[q]?.getD 0 := by
