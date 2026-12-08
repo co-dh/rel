@@ -76,11 +76,11 @@
   },
   {
     "id": "FUSED-MEASURE",
-    "mark": "◐",
+    "mark": "✓",
     "name": "测量融合",
     "content": "Measure which allegory ops make the most memory passes and make only those fused kernels (Lean body = the small-kernel composition, Rust tied by #guard + differential test, as bitrows).",
     "what": "测哪些 allegory 运算读写内存最多，只把那几个做成 fused kernel。",
-    "note": "owner 2026-12-04 A: keep the small kernels as the trust base; no wholesale allegory-op kernels",
+    "note": "owner 2026-12-04 A: keep the small kernels as the trust base; no wholesale allegory-op kernels 2026-12-08 measured (/data/tmp/FUSED-MEASURE/result.md, n=2^24 hot, floor 58 GB/s): ≫ 4097 ms (585x floor), ∩/− ~940 ms, ∪ 506, canon 279, ° 256, Λ 364 (2^22, comparison sort), map 1.8x. Most time in asc + Coc::get_w, not kernel count. Candidates: ≫, then ∩/− tail, then canon tail (seen+3 gathers).",
     "deps": [
       "RUNONLY"
     ],
@@ -411,6 +411,20 @@
     "id": "OPT-MIN-META",
     "mark": "○",
     "content": "Opt.ofEnc/Opt.ofArr (Rel/Run/Gather.lean:365, afaeade) answers the no-min check with a whole-column kscan .min pass (20 ms per 50M rows, RUNONLY-COST). Answer it from the foR block metadata (each block base is its min), as Sink::move_blk does, and tie the metadata answer to kscan_min_total by a theorem.",
+    "note": "",
+    "hold": ""
+  },
+  {
+    "id": "FUSE-COMP",
+    "mark": "○",
+    "content": "≫ runs at 585x the one-pass memory floor (4097 ms at 2^24, FUSED-MEASURE). Profile where its time goes beyond asc/seen/gather and, if a fused pass saves it, make one fused kernel tied to the small-kernel composition by a theorem; then the ∩/− tail (tag, seenSeg, groupFold, whereCol, gathers ≈45% of the op).",
+    "note": "",
+    "hold": ""
+  },
+  {
+    "id": "LAM-SORT",
+    "mark": "○",
+    "content": "Λ spends its time in Rust slice::sort (comparison sort), not the radix asc (FUSED-MEASURE: 364 ms at 2^22). Route it through asc.",
     "note": "",
     "hold": ""
   }
