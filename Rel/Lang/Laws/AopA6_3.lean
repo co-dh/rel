@@ -10,6 +10,83 @@ open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
+/-- Any nonempty universe at the unit is `𝟙`. -/
+theorem Tm.uni_den {m : USize} (U : Vals .one m) (h0 : 0 < m.toNat) (ρ : Val) :
+    Tm.den ρ (.uni U) = 𝟙 Obj.one.El := by
+  funext a b; apply propext
+  cases a; cases b
+  simp only [Tm.den, Function.flip_def, Core.Rel.graph]
+  exact ⟨fun _ => trivial, fun _ => ⟨⟨0, h0⟩, trivial, rfl⟩⟩
+
+/-- `Tm.uni_den` under the cast `Tm.instObj` leaves at `A = .one`. -/
+theorem Tm.uni_cast_den {m : USize} (U : Vals .one m) (h0 : 0 < m.toNat) {A : Obj} (hA : A = .one)
+    (h : Tm .one .one = Tm A A) (ρ : Val) :
+    Tm.den ρ (cast h (Tm.uni U)) = 𝟙 A.El := by
+  subst hA; exact Tm.uni_den U h0 ρ
+
+/-- `Tm.uni_cast_den` specialized to the unit generator `Gen.oneV false 1` with no proof obligation argument. -/
+theorem Tm.oneV_uni_cast_den {A : Obj} (hA : A = .one) (h : Tm .one .one = Tm A A) (ρ : Val) :
+    Tm.den ρ (cast h (Tm.uni (Gen.oneV false (USize.ofNat 1)).1)) = 𝟙 A.El :=
+  Tm.uni_cast_den _ (by simp) hA h ρ
+
+theorem flip_eq_den {α : Type} : flip (Eq : _root_.Rel α α) = Eq :=
+  Core.Rel.ext fun _ _ => eq_comm
+
+theorem junc_flip_den {α β γ : Type} (R : _root_.Rel α γ) (S : _root_.Rel β γ) :
+    flip (Relation.Comp (flip Core.Rel.inl) R ⊔ Relation.Comp (flip Core.Rel.inr) S) =
+      Relation.Comp (flip R) Core.Rel.inl ⊔ Relation.Comp (flip S) Core.Rel.inr :=
+  Core.Rel.ext fun _ x => by
+    cases x <;> simp [flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+
+theorem rpair_fst_comp_den {α β γ δ : Type} (X : _root_.Rel β α) (Y : _root_.Rel β γ) :
+    Core.Rel.rpair (Relation.Comp (Core.Rel.graph (Prod.fst : α × δ → α)) (Relation.Comp (flip X) Y))
+        (Core.Rel.graph (Prod.snd : α × δ → δ)) =
+      Relation.Comp
+        (flip (Core.Rel.rpair (Relation.Comp (Core.Rel.graph (Prod.fst : β × δ → β)) X) (Core.Rel.graph Prod.snd)))
+        (Core.Rel.rpair (Relation.Comp (Core.Rel.graph (Prod.fst : β × δ → β)) Y) (Core.Rel.graph Prod.snd)) := by
+  refine Core.Rel.ext fun p q => ?_
+  obtain ⟨a, d⟩ := p; obtain ⟨c, d'⟩ := q
+  simp only [Core.Rel.rpair, Relation.Comp, flip, Core.Rel.graph]
+  constructor
+  · rintro ⟨⟨x, hxa, b, hX, hY⟩, hdd'⟩
+    subst hxa; subst hdd'
+    exact ⟨(b, _), ⟨⟨_, rfl, hX⟩, rfl⟩, ⟨_, rfl, hY⟩, rfl⟩
+  · rintro ⟨⟨b, d''⟩, ⟨⟨x1, h1, hX⟩, h2⟩, ⟨x2, h3, hY⟩, h4⟩
+    subst h1; subst h2; subst h3; subst h4
+    exact ⟨⟨_, rfl, _, hX, hY⟩, rfl⟩
+
+theorem Tm.nil_snoc_recip_eq {E : Obj} (ρ : Val) :
+    Relation.Comp
+      (flip ((Tm.join (.comp (.conv .inl) (Tm.prim nilRow : Tm .one (.arr E)))
+        (.comp (.conv .inr) (Tm.prim (rowOf "snoc") : Tm (.prod (.arr E) E) (.arr E)))).den ρ))
+      ((Tm.join (.comp (.conv .inl) (Tm.prim nilRow : Tm .one (.arr E)))
+        (.comp (.conv .inr) (Tm.prim (rowOf "snoc") : Tm (.prod (.arr E) E) (.arr E)))).den ρ) = 𝟙 (List E.El) := by
+  simp only [Tm.den]
+  rw [junc_flip_den]
+  refine Core.Rel.ext fun xs ys => ?_
+  simp only [Relation.Comp, Core.Rel.union_apply, Function.flip_def, Prim.den_nilRow,
+    nilDen, Prim.den_snoc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+  constructor
+  · rintro ⟨w, (⟨_, hw, rfl⟩ | ⟨_, hw, rfl⟩), (⟨_, hw', rfl⟩ | ⟨⟨_, _⟩, hw', rfl⟩)⟩
+    · exact hw
+    · subst hw; exact absurd hw' (by simp)
+    · exact absurd hw' (by simp)
+    · subst hw; exact Sum.inr.inj hw' ▸ rfl
+  · rintro rfl
+    rcases List.eq_nil_or_concat xs with rfl | ⟨L, x, rfl⟩
+    · exact ⟨Sum.inl (), Or.inl ⟨(), rfl, rfl⟩, Or.inl ⟨(), rfl, rfl⟩⟩
+    · exact ⟨Sum.inr (L, x), Or.inr ⟨(L, x), by simp, by simp⟩, Or.inr ⟨(L, x), by simp, by simp⟩⟩
+
+theorem Tm.nil_snoc_recip_comp_den {E : Obj} (ρ : Val) {α : Type} (X : _root_.Rel (List E.El) α) :
+    Relation.Comp
+      (flip ((Tm.join (.comp (.conv .inl) (Tm.prim nilRow : Tm .one (.arr E)))
+        (.comp (.conv .inr) (Tm.prim (rowOf "snoc") : Tm (.prod (.arr E) E) (.arr E)))).den ρ))
+      (Relation.Comp
+        ((Tm.join (.comp (.conv .inl) (Tm.prim nilRow : Tm .one (.arr E)))
+          (.comp (.conv .inr) (Tm.prim (rowOf "snoc") : Tm (.prod (.arr E) E) (.arr E)))).den ρ)
+        X) = X := by
+  rw [← Relation.comp_assoc, Tm.nil_snoc_recip_eq, Relation.eq_comp]
+
 /-- The hylomorphism `⦇[e,S]⦈° ⦇[e',S']⦈` as the program elaborates it. -/
 abbrev Tm.hyloL {E V W : Obj} (e : Tm .one V) (S : Tm (.prod V E) V) (e' : Tm .one W) (S' : Tm (.prod W E) W) : Tm V W :=
   Tm.comp (Tm.comp Tm.id (Tm.fold (Tm.ran e) S)).conv (Tm.fold (Tm.ran e') S')
@@ -57,25 +134,6 @@ theorem hyloSeed_iff {E V W : Obj} (ρ : Val) (e : Tm .one V) (e' : Tm .one W) (
     exact ⟨_, hm, hn⟩
   · rintro ⟨m, hm, hn⟩
     exact ⟨⟨m, hm⟩, ⟨m, hn⟩⟩
-
-/-- freyd `hylo_fixed`: `T°F(H)h = H` at `T = [e,S]`, `h = [e',S']`, `H = ⦇T⦈°⦇h⦈`. -/
-theorem Tm.hylo_fixed_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod V E) V} {e' : Tm .one W}
-    {S' : Tm (.prod W E) W} (ρ : Val) :
-    (Tm.hyloStep e S e' S' (Tm.hyloL e S e' S')).den ρ = (Tm.hyloL e S e' S').den ρ := by
-  funext a b
-  apply propext
-  simp only [Tm.hyloStep_iff, Tm.hyloL_iff]
-  constructor
-  · rintro (h | ⟨a', x, b', hS, ⟨xs, hA, hB⟩, hS'⟩)
-    · exact ⟨[], (hyloSeed_iff ρ e e' S S' a b).2 h⟩
-    · exact ⟨xs ++ [x], (foldDen_snoc _ _ _ _ _).2 ⟨a', hA, hS⟩, (foldDen_snoc _ _ _ _ _).2 ⟨b', hB, hS'⟩⟩
-  · rintro ⟨xs, hA, hB⟩
-    rcases List.eq_nil_or_concat xs with rfl | ⟨L, x, rfl⟩
-    · exact Or.inl ((hyloSeed_iff ρ e e' S S' a b).1 ⟨hA, hB⟩)
-    · rw [List.concat_eq_append] at hA hB
-      obtain ⟨a', hA', hS⟩ := (foldDen_snoc _ _ _ _ _).1 hA
-      obtain ⟨b', hB', hS'⟩ := (foldDen_snoc _ _ _ _ _).1 hB
-      exact Or.inr ⟨a', x, b', hS, ⟨L, hA', hB'⟩, hS'⟩
 
 /-- freyd `hylo_le_of_prefixed`: `T°F(X)h ≤ X → ⦇T⦈°⦇h⦈ ≤ X`, by induction on the array. -/
 theorem Tm.hylo_le_of_prefixed_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod V E) V} {e' : Tm .one W}
