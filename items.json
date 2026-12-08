@@ -426,13 +426,24 @@
   {
     "id": "COMP-BLOCK",
     "name": "≫ 分块路径",
-    "mark": "◐",
+    "mark": "✓",
     "sha": "",
     "deps": [],
     "content": "comp blocked path (compCuts/compBlocks) costs 2541 ms of 4096 ms at 2^24 and saves no peak memory (3.57 vs 3.56 GB): ∪ re-sorts the canonical accumulator per block (1598 ms), compGroups redone on all of S per block (718 ms). Reuse one compGroups, meet blocks once, set blockRows where blocking lowers the peak.",
-    "note": "",
+    "note": "Blocks cut by R key rank, one compGroups reused, per-row mask, concats + one canon; compBlocks_canon for any bid. 2^24 hot 4214 → 2686-3260 ms, peak 3.61 → 2.91 GB; blockRows stays 2^24 (sweep). Still ~1.7x compOne: each block scans all N rows (O(nb·N)), cuts cost ~640 ms (kasc over R.key).",
     "hold": "",
     "what": "≫ 在大输入时分块执行，但分块既慢 62% 又不省内存；改成只算一次分组、最后合并一次。"
+  },
+  {
+    "id": "COMP-RANGE",
+    "name": "≫ 分块按区间展开",
+    "mark": "○",
+    "sha": "",
+    "deps": [],
+    "content": "After COMP-BLOCK, each block masks and expands over all N sorted rows (~530 ms per block at 2^24, O(nb·N)); cuts take ~640 ms in a kasc over R.key. Expand each block over its own row range, find a cheaper key rank, and consider dropping the final canon (blocks disjoint by key, each canon).",
+    "note": "",
+    "hold": "",
+    "what": "分块后每块仍扫全部行；改成每块只读自己的行区间，并降低切块的排序成本。"
   },
   {
     "id": "ASC-PERM",
