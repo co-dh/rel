@@ -14,7 +14,10 @@ rel_program aopA5_5_Leaf where
     -- Freyd.Alg.relCata_pair_beta, 03-applications.typ:63
     theorem relCataPairBeta(R : A ⟶ B, S : A ⟶ C) if dom(S) = 𝟙 then ⟨R,S⟩ π₁ = R by Rel.Lang.Tm.relCata_pair_beta_den
     -- helper for relCata_pair_beta (no Freyd row): Λ(T) ∋ = T when Λ(T) is entire
-    theorem lamMem(T : A ⟶ B) if dom(Λ(T)) = 𝟙 then Λ(T) ∋ = T by Rel.Lang.Tm.lam_eps_eq_den
+    theorem lamMem(T : A ⟶ B) if dom(Λ(T)) = 𝟙 then Λ(T) ∋ = T := calc
+      Λ(T) ∋
+        = := lamEps(T)
+      T
     -- Freyd.Alg.pair_relCata_hom, 03-applications.typ:43 (stated at the list functor 1+X×E)
     theorem pairRelCataHom(e : 1 ⟶ A, S : A×C ⟶ A, e2 : 1 ⟶ B, S2 : B×C ⟶ B) : [nil, snoc] ⟨⦇e,S⦈,⦇e2,S2⦈⟩ = [⟨e,e2⟩, (⟨⦇e,S⦈,⦇e2,S2⦈⟩ × 𝟙) ⟨⟨π₁π₁,π₂⟩S, ⟨π₁π₂,π₂⟩S2⟩] by Rel.Lang.Tm.pair_relCata_hom_den
 

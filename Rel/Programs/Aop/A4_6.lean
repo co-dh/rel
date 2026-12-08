@@ -10,7 +10,11 @@ namespace Rel.Programs
 
 open Rel.Programs.prelude in
 rel_program aopA4_6 where
-    theorem lamCompEps(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then Λ(R) ∋ = R by Rel.Lang.Tm.lam_eps_eq_den  -- Freyd.Alg.Λ_comp_eps, 00-laws.typ:438
+    -- Freyd.Alg.Λ_comp_eps, 00-laws.typ:438
+    theorem lamCompEps(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then Λ(R) ∋ = R := calc
+      Λ(R) ∋
+        = := lamEps(R)
+      R
     theorem lamFusion(f : D ⟶ A, R : A ⟶ B) if dom(f) = 𝟙, f°f ⊑ 𝟙 then Λ(f R) = f Λ(R) by Rel.Lang.Tm.lam_fusion_den  -- Freyd.Alg.Λ_fusion, 00-laws.typ:394 / 05-datatypes.typ:512
     -- Freyd.Alg.Λ_absorption, 00-laws.typ:413 / 07-optimisation.typ:711 / 05-datatypes.typ:730 (the prelude's `absorption`)
     theorem lamAbsorption(S : C ⟶ A, R : A ⟶ B) if dom(Λ(S)) = 𝟙 then Λ(S) E(R) = Λ(S R) := calc
