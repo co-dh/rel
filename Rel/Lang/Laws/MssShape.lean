@@ -124,87 +124,29 @@ theorem foldrDen_congr_inv {E V : Obj} (Z Z' : _root_.Rel (Obj.El V) (Obj.El V))
     · rintro ⟨hu, hs⟩
       exact ⟨(ih u).2 hu, (hS x u w hx' (foldrDen_inv Z S I J hZI hSI xs (fun y hy => hx y (List.mem_cons_of_mem _ hy)) u ((ih u).2 hu))).2 hs⟩
 
-/-- **`toGreedy` on the program `mss`**: `safe fused = safe greedy`. Each suffix `s` of a `safe` list is `safe`, so
-    `Tm.greedyMss_den` at `s` turns `Λ(⦇S⦈) est` into `⦇Λ(zero) est, Λ(S) est⦈`; there the seed `Λ(zero) est` is `zero`
-    and the steps agree on the fold's values, which stay in `U`. `oplus` is its body inlined, as a theorem builds a
-    definition it uses (no run-mode cast in front). -/
-theorem Tm.toGreedy_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.width.isSome = true}
-    {hw0 : QAtomicType.i64.width.isSome = true}
-    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
-      intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))
-    (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
-      (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
-      atom_mem)
-    (ρ : Val) :
-    let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-      (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
-    let U := (Gen.atom .i64 n ws hw).1
-    Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
-      (Tm.outerTm (Tm.foldr (Tm.ran (Tm.val T)) (Tm.mssS T U)) (Tm.mssEst U))) =
-    Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
-      (Tm.outerSetJ (Tm.foldr (Tm.ran (Tm.val T)) (Tm.comp (Tm.lam (Tm.mssS T U)) (Tm.mssEst U))) (Tm.mssEst U))) := by
-  have hGM := Tm.greedyMss_den (hb := hb) (hz0 := hz0) ρ
-  dsimp only at hGM ⊢
-  obtain ⟨T, hTe⟩ : ∃ T, T = (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-    (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1 := ⟨_, rfl⟩
-  obtain ⟨U, hUe⟩ : ∃ U, U = (Gen.atom .i64 n ws hw).1 := ⟨_, rfl⟩
-  rw [← hTe, ← hUe] at hGM ⊢
-  rw [← hUe] at hz0
-  have hn : T.n.toNat = 1 := by rw [hTe]; simp [Gen.relV]
-  replace hb := hb U hUe
-  have hUb : ∀ a b : Obj.El (.atom .i64), (Tm.uni U).den ρ a b → a = b ∧ Bnd a := by
-    rintro a b ⟨i, rfl, rfl⟩
-    exact ⟨rfl, hb i⟩
-  have hU : ∀ a b, (Tm.uni U).den ρ a b → a = b := fun a b h => (hUb a b h).1
-  obtain ⟨z, hz0'⟩ := Tab.entire_of_one T hn ()
-  have hz1 : ∀ v, (Tm.val T).den ρ () v ↔ v = z := fun v =>
-    ⟨fun h => Tab.simple_of_one T hn h hz0', fun h => h ▸ hz0'⟩
-  have hz : ∀ u, (∃ a, (Tm.ran (Tm.val T)).den ρ a u) ↔ u = z := fun u =>
-    (Tm.ran_seed_iff ρ (Tm.val T) u).trans ⟨fun ⟨_, ht⟩ => (hz1 u).1 ht, fun h => ⟨(), (hz1 u).2 h⟩⟩
-  have hzU : (Tm.uni U).den ρ z z := by
-    have hv : (Tm.val T).den ρ () z := hz0'
-    rw [hTe] at hv
-    obtain ⟨i, -, rfl⟩ := (Tm.relV_den ρ _ _ _ _).1 hv
-    obtain ⟨j, hj⟩ := hz0 i
-    have hj' : ValsB.row (o := false) (A := .atom .i64) U j =
-        ValsB.row (o := false) (A := .atom .i64) (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1 i := by
-      rw [Vals.row_atom, Vals.row_atom]; exact hj
-    exact ⟨j, hj'.symm, hj'.symm⟩
-  have hSum := Tm.sumTm_den ρ T (Tm.uni U) hU
-  have hT := Tm.mssS_iff ρ T U hU hz
-  have hSU : ∀ x u w, (Tm.mssS T U).den ρ (x, u) w → (Tm.uni U).den ρ w w := fun x u w h => by
-    rcases (hT x u w).1 h with rfl | h
-    · exact hzU
-    · exact ((arithAdd_iff hUb _ _ _).1 h).2.2.1
-  have hEst : ∀ ys w, (Tm.mssEst U).den ρ ys w → w ∈ ys := fun ys w h => by
-    rw [Tm.mssEst, Tm.est_den] at h; exact ((estDen_iff _ ys w).1 h).1
-  -- the seed `Λ(zero) est(≥)` is `zero`: `Λ(zero)` is `[z]`
-  have hseed : ∀ u, (∃ a, (Tm.ran (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)
-      (Tm.comp (Tm.lam (Tm.val T)) (Tm.mssEst U)))).den ρ a u) ↔ u = z := fun u => by
-    rw [Tm.ran_seed_iff, Tm.uni_one_comp]
-    constructor
-    · rintro ⟨_, ys, hl, he⟩
-      exact (hz1 u).1 ((((lamDen_iff _ _ _).1 hl).2 u).1 (hEst ys u he))
-    · rintro rfl
-      refine ⟨(), [u], (lamDen_iff _ _ _).2 ⟨List.pairwise_singleton _ _, fun b => ?_⟩, ?_⟩
-      · rw [List.mem_singleton, hz1]
-      · rw [Tm.mssEst, Tm.est_den, estDen_iff]; simp
-  -- every element of a `safe` list is in `U`: `[x]` is one of its segments
-  have hgood : ∀ s, SumGood ((Tm.sumTm T (Tm.uni U)).den ρ) s → ∀ x ∈ s, (Tm.uni U).den ρ x x := fun s hg x hx => by
-    obtain ⟨a, b, rfl⟩ := List.append_of_mem hx
-    rw [hSum] at hg
-    obtain ⟨w, hw⟩ := hg [x] ⟨a, b, by simp⟩
-    exact (foldAdd_facts hUb hz _ w hw).2.1 x List.mem_cons_self
-  funext xs w; apply propext
+/-- `E(suffix)E(J)` reads `J` only through its denotation, so equal denotations of `J` give equal images (a calc step
+    under `E(suffix)E(…)`, which no context rewrite places). -/
+theorem Tm.outerSetJ_congr (ρ : Val) {B : Obj} (S : Tm B.arr B.arr) {J1 J2 : Tm B.arr B} (EST : Tm B.arr B)
+    (h : J1.den ρ = J2.den ρ) :
+    (Tm.comp S (Tm.outerSetJ J1 EST)).den ρ = (Tm.comp S (Tm.outerSetJ J2 EST)).den ρ := by
+  simp only [Tm.den, h]
+
+/-- The seed `A` of a fold inside `E(suffix)E(G ⦇ran(A), St⦈ʳ)` is read through its denotation only. -/
+theorem Tm.outerFoldSeed_congr (ρ : Val) {B : Obj} (S G : Tm B.arr B.arr) {A A' : Tm .one B} (St : Tm (B.prod B) B)
+    (EST : Tm B.arr B) (h : A.den ρ = A'.den ρ) :
+    (Tm.comp S (Tm.outerSetJ (Tm.comp G (Tm.foldr (Tm.ran A) St)) EST)).den ρ =
+    (Tm.comp S (Tm.outerSetJ (Tm.comp G (Tm.foldr (Tm.ran A') St)) EST)).den ρ := by
+  refine Tm.outerSetJ_congr ρ S EST ?_
+  simp only [Tm.den, Tm.ran_den, h]
+
+/-- A suffix of a safe input is safe, so a guard on the argument of the inner image is redundant. -/
+theorem Tm.safeSuffixImage_den {B : Obj} {Sum J EST : Tm B.arr B} (ρ : Val) :
+    (Tm.comp (Tm.safeTm Sum) (Tm.outerSetJ J EST)).den ρ =
+    (Tm.comp (Tm.safeTm Sum) (Tm.outerSetJ (Tm.comp (Tm.safeTm Sum) J) EST)).den ρ := by
+  funext xs w
+  apply propext
   rw [Tm.safeComp_den, Tm.safeComp_den, Tm.outerSetJ_den, Tm.outerSetJ_den]
-  refine and_congr_right fun hg => Tm.outerJ_congr ρ (Tm.mssEst U) _ _ xs (fun s hs v => ?_) w
-  have hgs := hg.infix hs.isInfix
-  have h1 := Eq.to_iff (congrFun (congrFun hGM s) v)
-  rw [Tm.safeComp_den, Tm.safeComp_den] at h1
-  refine (and_congr_right_iff.1 h1 hgs).trans ?_
-  refine foldrDen_congr_inv _ _ _ _ (fun u => (Tm.uni U).den ρ u u) (fun x => (Tm.uni U).den ρ x x)
-    (fun u => (hseed u).trans (hz u).symm) (fun u h => ((hseed u).1 h) ▸ hzU)
-    (fun x u w _ _ ⟨ys, hl, he⟩ => hSU x u w ((((lamDen_iff _ _ _).1 hl).2 w).1 (hEst ys w he)))
-    (fun _ _ _ _ _ => Iff.rfl) s (hgood s hgs) v
+  refine and_congr_right fun hg => Tm.outerJ_congr ρ EST _ _ xs (fun s hs v => ?_) w
+  exact (and_iff_right (hg.infix hs.isInfix)).symm.trans (Tm.safeComp_den ρ Sum J s v).symm
 
 end Rel.Lang

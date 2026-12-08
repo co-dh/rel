@@ -2,6 +2,7 @@ import Rel.Lang.Laws.GreedyFold
 import Rel.Lang.Laws.MssFused
 import Rel.Lang.Laws.LamTotal
 import Rel.Lang.Laws.MssEst
+import Rel.Lang.Laws.EstMap
 
 /-! # `safe (𝟙÷∋)E(⦇S⦈)est(≥) = safe ⦇(𝟙÷∋)E(S)est(≥)⦈` on the program `mss`
 
@@ -48,6 +49,20 @@ theorem Tm.uni_one_comp {B : Obj} (ρ : Val) (X : Tm .one B) :
   funext a b; apply propext
   simp only [Tm.den]
   exact ⟨fun ⟨_, _, h⟩ => h, fun h => ⟨(), ⟨⟨0, by simp⟩, rfl, rfl⟩, h⟩⟩
+
+/-- `estMap(f, R)` for the program's seed `(𝟙÷∋)E(f) elems est(R)` after `uni(1)`, `f` simple on the universe `U` of its
+    target: the program's `𝟙` at `N` is `U𝟙`, inside the plain identity the prelude's `estMap` asks `f°f` to sit in. -/
+theorem Tm.estMap_uni_den {B : Obj} {f : Tm .one B} {R : Tm B B} {m : USize} {U : Vals B m} (ρ : Val)
+    (hsimple : (Tm.comp f.conv f).den ρ ≤ (Tm.comp (Tm.uni U) Tm.id).den ρ) :
+    (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)
+      (Tm.comp (.lam f) (.est (.dom (.meet .outr (.comp .outl R)))))).den ρ = f.den ρ := by
+  rw [Tm.uni_one_comp]
+  refine Tm.estMap_den ρ (hsimple.trans ?_)
+  rintro a b ⟨c, h1, h2⟩
+  simp only [Tm.den] at h1 h2 ⊢
+  subst h2
+  obtain ⟨i, rfl, rfl⟩ := h1
+  rfl
 
 /-- `dom(Λ(X)) = 𝟙` where the target of `X` is the finite `i64`. -/
 theorem Tm.dom_lam_i64 {A : Obj} (ρ : Val) (X : Tm A (.atom .i64)) : (Tm.dom (Tm.lam X)).den ρ = (Tm.id : Tm A A).den ρ := by
