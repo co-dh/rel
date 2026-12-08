@@ -108,14 +108,14 @@
   },
   {
     "id": "LEAN-FLOAT",
-    "mark": "◐",
+    "mark": "✓",
     "content": "Upgrade the Lean toolchain to a release whose core has <code>Float.Model</code> (at latest v4.33.1); prove monotonicity of <code>+</code>, <code>*</code> by a positive constant, <code>min</code>, <code>max</code> on the model outside NaN, so float blocks join the derived-range class of doc/kscan-derive.zh.typ.",
     "what": "升级 Lean 版本，用核心自带的浮点模型证明浮点加乘单调，让浮点列也能从元数据推导范围。",
-    "note": "Owner picked X 2026-12-05 (toolchain upgrade, not FloatSpec). Waits for T to land (sonrel) so the bump does not collide with it; core model has no lemmas, monotonicity is ours to prove. 2026-12-06: target is Lean v4.36.0 (v4.33 dropped); all modules green except Cylinder, CylinderList (see LEAN-FLOAT-CYL); then merge, make check, push. Toolchain bump merged 2026-12-06 (2aaeff1): Lean v4.36.0, make check green; Cylinder, CylinderList and their tests sit in attic/ until LEAN-FLOAT-CYL. 2026-12-07: Rel/KernelSpec/FloatMono.lean merged (66e793a, agy): add_mono_left, mul_mono_left (c > 0), minimum_mono_left/right, maximum_mono_left on Float.Model, axioms standard only. Open: maximum_mono_right, then make check.",
+    "note": "Owner picked X 2026-12-05 (toolchain upgrade, not FloatSpec). Waits for T to land (sonrel) so the bump does not collide with it; core model has no lemmas, monotonicity is ours to prove. 2026-12-06: target is Lean v4.36.0 (v4.33 dropped); all modules green except Cylinder, CylinderList (see LEAN-FLOAT-CYL); then merge, make check, push. Toolchain bump merged 2026-12-06 (2aaeff1): Lean v4.36.0, make check green; Cylinder, CylinderList and their tests sit in attic/ until LEAN-FLOAT-CYL. 2026-12-07: Rel/KernelSpec/FloatMono.lean merged (66e793a, agy): add_mono_left, mul_mono_left (c > 0), minimum_mono_left/right, maximum_mono_left on Float.Model, axioms standard only. Open: maximum_mono_right, then make check. 2026-12-08: maximum_mono_right fba6209; all five monotonicity lemmas done.",
     "deps": [
       "RUNONLY"
     ],
-    "sha": null
+    "sha": "fba6209"
   },
   {
     "id": "LEAN-FLOAT-CYL",
