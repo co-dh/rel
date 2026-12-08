@@ -32,7 +32,7 @@ theorem Tm.impl_inter_den {A B : Obj} {R S T : Tm A B}
       (Tm.meet (Tm.implC R S) (Tm.implC R T)).den ρ := by
   show _ = (Tm.implC R S).den ρ ⊓ (Tm.implC R T).den ρ
   rw [Tm.implC_den_himp, Tm.implC_den_himp, Tm.implC_den_himp]
-  exact (galois_inf_himp _).u_inf
+  exact (gc_inf_himp (a := _)).u_inf
 
 theorem Tm.impl_curry_den {A B : Obj} {R S T : Tm A B}
     (ρ : Val) :

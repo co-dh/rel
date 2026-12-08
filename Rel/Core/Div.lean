@@ -71,11 +71,6 @@ theorem galois_map_comp {f : Rel α β} (hE : 𝟙 α ≤ f ∘r f°) (hS : f° 
 theorem galois_recip : GaloisConnection (α := Rel α β) (β := Rel β α) (·°) (·°) := fun _ _ =>
   ⟨fun h a b hR => h b a hR, fun h b a hR => h a b hR⟩
 
-/-- `(R ∩ ·) ⊣ (R ⇒ ·)` (row `R∩ ⊣ R⇒`), Mathlib's Heyting adjunction of the Boolean algebra `Rel α β`. -/
-theorem galois_inf_himp (R : Rel α β) : GaloisConnection (R ⊓ ·) (R ⇨ ·) := fun a c => by
-  show R ⊓ a ≤ c ↔ a ≤ R ⇨ c
-  rw [le_himp_iff, inf_comm]
-
 theorem comp_union (R : Rel α β) (S T : Rel β γ) : R ∘r (S ⊔ T) = (R ∘r S) ⊔ (R ∘r T) := (galois_ldiv R).l_sup
 
 theorem union_comp (R S : Rel α β) (T : Rel β γ) : (R ⊔ S) ∘r T = (R ∘r T) ⊔ (S ∘r T) := (galois_rdiv T).l_sup
