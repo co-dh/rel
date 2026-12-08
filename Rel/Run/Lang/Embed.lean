@@ -716,6 +716,18 @@ partial def unifyConv (p b : Lean.Expr) : MetaM Bool := do
     unless ← unifyConv x y do return false
   return true
 
+/-- `e` with each cast whose two types are one object dropped (`Eq.rec`, `Eq.ndrec`, `Eq.mpr`, `cast`: the operand is
+    argument 3). `Val.bind_apply` leaves `hA ▸ hB ▸ X` at a lookup whose objects differ only in spelling, which
+    reducible unification does not see through; the match only guides the valuation, which `calcMatch` then checks. -/
+def dropCasts (e : Lean.Expr) : MetaM Lean.Expr :=
+  Meta.transform e (post := fun e => do
+    let .const f _ := e.getAppFn | return .continue
+    let n := match f with | ``Eq.rec | ``Eq.ndrec => 6 | ``Eq.mpr | ``cast => 4 | _ => 0
+    let args := e.getAppArgs
+    let (some x, true) := (args[3]?, n != 0 && n ≤ args.size) | return .continue
+    let t := mkAppN x args[n:]
+    return if ← Meta.isDefEq (← Meta.inferType e) (← Meta.inferType t) then .done t else .continue)
+
 /-- The valuation at which the certified sibling `pr` (`∀ ρ, … → concl ρ`, parameters the variables `0 … n-1`) concludes
     `premise`: `concl` at a free valuation `v`, simplified, each lookup `v k A B` a metavariable, unified with the
     simplified premise; then `ρ` with each `k` bound to what its metavariable took. A parameter the match leaves open is
@@ -743,7 +755,7 @@ def siblingValuation (m : DenMemo) (c : Name) (pr ρ premise : Lean.Expr) (n : N
       return .done x)
     if pat.containsFVar vf then return none
     -- reducibly: every sibling is tried, and default transparency unfolds a wrong one (`down` against `up`) without bound
-    unless ← Meta.withReducible (unifyConv pat b.expr) do return none
+    unless ← Meta.withReducible (unifyConv pat (← dropCasts b.expr)) do return none
     some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
   let some found := found | return none
   let mut ρ' := ρ
@@ -1244,7 +1256,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     by `certifyCalc`; a claim it cannot certify is an error naming the claim and the reason, because a `rel_program` must
     not elaborate with a claim nothing proves. -/
 def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
-    (thms : Expand.Thms) (prelude : List (Name × Expand.ThmSig)) : TermElabM Unit := do
+    (thms : Expand.Thms) (inScope : List (Name × Expand.ThmSig)) : TermElabM Unit := do
   let mut index := 0
   let mut unproved : List String := []  -- one `line, col: reason` per claim certifyCalc refused
   let mut siblings : List (Name × Expand.ThmSig) := []
@@ -1257,7 +1269,7 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
       | .«theorem» p t _ _ _ eq _ _ steps none =>
         if steps.isEmpty then continue
         -- a theorem is checked against the heartbeat budget of its own, as a `theorem` command is, not the program's
-        if let some m ← Core.withCurrHeartbeats (certifyCalc n thms p t eq steps (siblings ++ prelude)) then unproved := unproved ++ [s!"line {p.line}, col {p.col}: {m}"]
+        if let some m ← Core.withCurrHeartbeats (certifyCalc n thms p t eq steps (siblings ++ inScope)) then unproved := unproved ++ [s!"line {p.line}, col {p.col}: {m}"]
         else if let some cert := thms.1.lookup p then
           siblings := (n ++ `proof ++ Name.mkSimple t, cert.sig) :: siblings
         continue
@@ -1361,11 +1373,11 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   let r ← withRef stx (readAt n prog homes ns os)
   do
     let thms := r.2.2.2.1
-    let prelude := reg.thms.filterMap fun (c, sig) =>
+    let inScope := reg.thms.filterMap fun (c, sig) =>
       match c with
-      | .str home t => if home == `Rel.Programs.prelude then some ((home ++ `proof).str t, sig) else none
+      | .str home t => if homes.contains home then some ((home ++ `proof).str t, sig) else none
       | _ => none
-    liftTermElabM (certify n prog r.2.2.1 thms prelude)
+    liftTermElabM (certify n prog r.2.2.1 thms inScope)
     liftTermElabM (Expand.emit n r)
     let objects := prog.filterMap fun | .obj _ o _ => some o | _ => none
     for d in prog do

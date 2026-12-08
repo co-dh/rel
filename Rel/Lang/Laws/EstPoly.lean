@@ -52,20 +52,6 @@ theorem Tm.setUnion_iff (ρ : Val) (ss : (Obj.set (.set B)).El) (s : (Obj.set B)
   rw [lamDen_iff]
   simp only [and_iff_right (Obj.set_sorted s), Tm.den_comp_eq, Core.Rel.comp_apply, Tm.setMem_iff]
 
-/-- `dom(union) = 𝟙` as a row states it: `union` the prelude's call, whose body `Λ(∋ ∋)` is read closed. -/
-theorem Tm.unionSetTotal_den {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
-    (Tm.dom (Tm.call [] c cv os (Tm.setUnion B))).den ρ = (Tm.id (A := .set (.set B))).den ρ := by
-  rw [Tm.dom_den]
-  change 𝟙 _ ⊓ (Tm.setUnion B).den (Val.args [] []) ∘r ((Tm.setUnion B).den (Val.args [] []))° = _
-  generalize Val.args [] [] = ρ
-  apply Core.Rel.ext
-  intro s t
-  exact ⟨fun h => h.1, fun e => by
-    subst t
-    obtain ⟨u, hu⟩ := set_of_list (B := B) (s.1.flatMap Subtype.val)
-    exact ⟨rfl, u, (Tm.setUnion_iff ρ _ _).2 (fun b => (hu b).trans List.mem_flatMap),
-      (Tm.setUnion_iff ρ _ _).2 (fun b => (hu b).trans List.mem_flatMap)⟩⟩
-
 /-- The cheapest of the rows' cheapest paths is cheapest in the union. -/
 theorem Tm.pEst_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val)
     (h : LE.le (Tm.den ρ ((Tm.var 0 : Tm B B).comp (Tm.var 0))) (Tm.den ρ (Tm.var 0 : Tm B B))) :
@@ -491,15 +477,6 @@ theorem Tm.lpMap_inr (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a
   constructor
   · rintro ⟨a', b', ⟨h1, h2⟩, rfl⟩; exact ⟨a', h1, b', h2, rfl⟩
   · rintro ⟨a', h1, b', h2, rfl⟩; exact ⟨a', b', ⟨h1, h2⟩, rfl⟩
-
-/-- `dom(Λ(ψ)) = 𝟙` where every `ψ`-image of `x` is in the list `f x`. -/
-theorem Tm.lamDom_of_bound (ρ : Val) {C D : Obj} (ψ : Tm C D) (f : C.El → List D.El)
-    (hf : ∀ x b, ψ.den ρ x b → b ∈ f x) : (Tm.dom (.lam ψ)).den ρ = (Tm.id (A := C)).den ρ := by
-  rw [Tm.dom_den]
-  funext xs ys
-  refine propext ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
-  obtain ⟨zs, hz⟩ := lamDen_total _ xs (f xs) (hf xs) (fun b d _ _ => Obj.key_inj _ b d)
-  exact ⟨zs, hz, (show ys = xs from h.symm) ▸ hz⟩
 
 /-- `dom(Λ(F(𝟙,∋)) elems°) = 𝟙`: every `F(𝟙,∋)`-image of `x` is in a list built from `x`. -/
 theorem Tm.cpTotal_den {A B : Obj} (ρ : Val) :
