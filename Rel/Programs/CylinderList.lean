@@ -34,7 +34,7 @@ rel_program cylinderList where
     genFold : L⁺ N A ⟶ N P L⁺ A ≜ ⦇gen⦈                              -- N(NA) ⟶ N(P(LA)), p.182
     paths : L⁺ N A ⟶ P L⁺ A ≜ genFold setify union                   -- p.182
     cost : L⁺ ℕ ⟶ ℕ ≜ ⦇𝟙, plus⦈
-    R : L⁺ ℕ ⟶ L⁺ ℕ ≜ cost ≤ cost°                                     -- p.179: a path is R-below another when it costs no more
+    R : L⁺ ℕ ⟶ L⁺ ℕ ≜ cost ≤(ℕ,ℕ) cost°                                   -- p.179: a path is R-below another when it costs no more
     Q : F(N ℕ, N L⁺ ℕ) ⟶ N L⁺ ℕ ≜ F(𝟙, moves trans N(elems est(R))) zipF N(al)   -- p.183
     qFold : L⁺ N ℕ ⟶ N L⁺ ℕ ≜ ⦇Q⦈
 
@@ -361,7 +361,7 @@ rel_program cylinderList where
       F(𝟙, moves trans N(union)) F(N(R), N(P(L⁺(R)))) zipF N(cp P(al))
         ⊑ := zipLax(R)
       F(𝟙, moves trans N(union)) zipF N(cp P(al)) N(P(L⁺(R)))
-        = := ≜ gen
+        := ≜ gen
       gen N(P(L⁺(R)))
 
     theorem collectEst(S : A ⟶ A) : N(elems est(S)) est(S) ⊑ setify (P(elems est(S)) (elems est(S))) by Rel.Lang.Tm.collectEst_den
@@ -396,7 +396,7 @@ rel_program cylinderList where
       F(𝟙, moves trans N(union)) zipF N((cp P(al)) (elems est(R)))
         = := Fcomp(cp P(al), elems est(R))
       F(𝟙, moves trans N(union)) zipF N(cp P(al)) N(elems est(R))
-        = := ≜ gen
+        := ≜ gen
       gen N(elems est(R))
 
     theorem qfoldLe if F(𝟙,R) ⊑ al R al°, R R ⊑ R then qFold ⊑ genFold N(elems est(R)) := calc
@@ -416,7 +416,7 @@ rel_program cylinderList where
       genFold setify P(elems est(R)) elems est(R)
         ⊑ := pEst(R)
       genFold setify union elems est(R)
-        = := ≜ paths
+        := ≜ paths
       paths elems est(R)
 
 end Rel.Programs

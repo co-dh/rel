@@ -33,7 +33,7 @@ rel_program cylinder where
     genFold : [[A]] ⟶ [[[A]]] ≜ fold1(L(τ elems τ elems), gen)
     paths : [[A]] ⟶ [[A]] ≜ genFold concat
 
-    R : [N] ⟶ [N] ≜ sum ≤ sum°                    -- a path is R-below another when its cost is at most the other's
+    R : [N] ⟶ [N] ≜ sum ≤(N,N) sum°                  -- a path is R-below another when its cost is at most the other's
     Q : [N]×[[N]] ⟶ [[N]] ≜ (𝟙×(moves trans L(est(R))))zip L(cons)
     qFold : [[N]] ⟶ [[N]] ≜ fold1(L(τ elems), Q)
 
@@ -144,7 +144,7 @@ rel_program cylinder where
       (𝟙×(moves trans L(concat))) zip L(cp L(cons) est(R))
         = := Fcomp(cp L(cons), est(R))
       (𝟙×(moves trans L(concat))) zip L(cp L(cons)) L(est(R))
-        = := ≜ gen
+        := ≜ gen
       gen L(est(R))
 
     -- the base case of the fold, `tauEst` (listFix)
@@ -169,7 +169,7 @@ rel_program cylinder where
       genFold L(est(R)) est(R)
         ⊑ := estConcat(R)
       genFold concat est(R)
-        = := ≜ paths
+        := ≜ paths
       paths est(R)
     test x qFold est(R) ⊑ x paths est(R)
 
