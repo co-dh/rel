@@ -42,6 +42,35 @@ theorem galois_div_anti (X : Rel α γ) :
       (fun Y => ldiv (OrderDual.ofDual Y) X) :=
   fun S Y => (galois_rdiv S (OrderDual.ofDual Y) X).symm.trans (galois_ldiv (OrderDual.ofDual Y) S X)
 
+/-- `(· ≫ f) ⊣ (· ≫ f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`): the unit is `𝟙 ≤ f f°` (entire), the counit
+`f° f ≤ 𝟙` (simple); their cells are `GaloisConnection.le_u_l`, `l_u_le`, `l_sup`, `u_inf`, `l_u_l_eq_l`, `u_l_u_eq_u`. -/
+theorem galois_comp_map {f : Rel α β} (hE : 𝟙 α ≤ f ∘r f°) (hS : f° ∘r f ≤ 𝟙 β) :
+    GaloisConnection (α := Rel γ α) (β := Rel γ β) (· ∘r f) (· ∘r f°) := fun X Y =>
+  ⟨fun h => calc X = X ∘r 𝟙 α := Relation.comp_eq.symm
+      _ ≤ X ∘r (f ∘r f°) := comp_mono le_rfl hE
+      _ = (X ∘r f) ∘r f° := Relation.comp_assoc.symm
+      _ ≤ Y ∘r f° := comp_mono h le_rfl,
+   fun h => calc X ∘r f ≤ (Y ∘r f°) ∘r f := comp_mono h le_rfl
+      _ = Y ∘r (f° ∘r f) := Relation.comp_assoc
+      _ ≤ Y ∘r 𝟙 β := comp_mono le_rfl hS
+      _ = Y := Relation.comp_eq⟩
+
+/-- `(f° ≫ ·) ⊣ (f ≫ ·)` for a map `f` (row `f° · ⊣ f ·`), the same entire/simple unit and counit. -/
+theorem galois_map_comp {f : Rel α β} (hE : 𝟙 α ≤ f ∘r f°) (hS : f° ∘r f ≤ 𝟙 β) :
+    GaloisConnection (α := Rel α γ) (β := Rel β γ) (f° ∘r ·) (f ∘r ·) := fun X Y =>
+  ⟨fun h => calc X = 𝟙 α ∘r X := Relation.eq_comp.symm
+      _ ≤ (f ∘r f°) ∘r X := comp_mono hE le_rfl
+      _ = f ∘r (f° ∘r X) := Relation.comp_assoc
+      _ ≤ f ∘r Y := comp_mono le_rfl h,
+   fun h => calc f° ∘r X ≤ f° ∘r (f ∘r Y) := comp_mono le_rfl h
+      _ = (f° ∘r f) ∘r Y := Relation.comp_assoc.symm
+      _ ≤ 𝟙 β ∘r Y := comp_mono hS le_rfl
+      _ = Y := Relation.eq_comp⟩
+
+/-- `(·°) ⊣ (·°)` (row `° ⊣ °`): conversion is its own adjoint, an order isomorphism. -/
+theorem galois_recip : GaloisConnection (α := Rel α β) (β := Rel β α) (·°) (·°) := fun _ _ =>
+  ⟨fun h a b hR => h b a hR, fun h b a hR => h a b hR⟩
+
 theorem comp_union (R : Rel α β) (S T : Rel β γ) : R ∘r (S ⊔ T) = (R ∘r S) ⊔ (R ∘r T) := (galois_ldiv R).l_sup
 
 theorem union_comp (R S : Rel α β) (T : Rel β γ) : (R ⊔ S) ∘r T = (R ∘r T) ⊔ (S ∘r T) := (galois_rdiv T).l_sup
