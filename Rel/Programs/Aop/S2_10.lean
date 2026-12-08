@@ -15,7 +15,17 @@ rel_program aopS2_10 where
     theorem recipMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then R° ⊑ S° by Rel.Lang.Tm.recip_mono_den  -- Freyd.Alg.recip_mono, 00-laws.typ:240
     theorem domInter(R : A ⟶ B, S : A ⟶ B) : dom(R ∩ S) = 𝟙 ∩ (S R°) by Rel.Lang.Tm.dom_inter_den  -- Freyd.Alg.dom_inter, 00-laws.typ:267
     theorem domCompLe(R : A ⟶ B, S : B ⟶ C) : dom(R S) ⊑ dom(R) by Rel.Lang.Tm.dom_comp_le_den  -- Freyd.Alg.dom_comp_le, 00-laws.typ:265
-    theorem entireComp(R : A ⟶ B, S : B ⟶ C) if dom(R) = 𝟙, dom(S) = 𝟙 then dom(R S) = 𝟙 by Rel.Lang.Tm.entire_comp_den  -- Freyd.Alg.entire_comp, 00-laws.typ:275
+    -- Freyd.Alg.entire_comp, 00-laws.typ:275
+    theorem entireComp(R : A ⟶ B, S : B ⟶ C) if hR : dom(R) = 𝟙, hS : dom(S) = 𝟙 then dom(R S) = 𝟙 := calc
+      dom(R S)
+        = := domCompDom(R, S)
+      dom(R dom(S))
+        = := hS
+      dom(R 𝟙)
+        = := idComm(R)
+      dom(R)
+        = := hR
+      𝟙
     theorem entireOfCompEntire(R : A ⟶ B, S : B ⟶ C) if dom(R S) = 𝟙 then dom(R) = 𝟙 by Rel.Lang.Tm.entire_of_comp_entire_den  -- Freyd.Alg.entire_of_comp_entire, 00-laws.typ:280
     theorem simpleComp(f : A ⟶ B, g : B ⟶ C) if f°f ⊑ 𝟙, g°g ⊑ 𝟙 then (f g)°(f g) ⊑ 𝟙 by Rel.Lang.Tm.simple_comp_den  -- Freyd.Alg.simple_comp, 00-laws.typ:276
     -- only the entire half of `Map f` is used, so the premise is `dom(f) = 𝟙`
