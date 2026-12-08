@@ -37,7 +37,15 @@ rel_program aopA6_7 where
       μX : star(R) ∪ (R X)
         ⊑ := leJoinR(𝟙, R star(R)) by simp only [Lang.Tm.den, Lang.Tm.argDen, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; erw [Lang.Prim.den_star] at h ⊢; refine Core.Rel.mu_le (sup_le le_rfl (h.trans (Core.Rel.mu_prefixed (φ := fun X => _ ⊔ Relation.Comp _ X) ?_))); intro _ _ hXY _ _ hx; exact hx.elim Or.inl fun ⟨c, hR, hX⟩ => Or.inr ⟨c, hR, hXY _ _ hX⟩
       star(R)
-    theorem preorderPrefixed(R : A ⟶ A, X : A ⟶ A) if 𝟙 ⊑ X, X X ⊑ X, R ⊑ X then 𝟙 ∪ (R X) ⊑ X by Rel.Lang.Tm.preorder_prefixed_den  -- Freyd.Alg.preorder_prefixed, 06-recursive.typ:527
+    -- Freyd.Alg.preorder_prefixed, 06-recursive.typ:527
+    theorem preorderPrefixed(R : A ⟶ A, X : A ⟶ A) if h1 : 𝟙 ⊑ X, h2 : X X ⊑ X, h3 : R ⊑ X then 𝟙 ∪ (R X) ⊑ X := calc
+      𝟙 ∪ (R X)
+        ⊑ := h3
+      𝟙 ∪ (X X)
+        ⊑ := h2
+      𝟙 ∪ X
+        ⊑ := h1 by exact sup_le h le_rfl
+      X
     theorem starLeOfPreorder(R : A ⟶ A, X : A ⟶ A) if 𝟙 ⊑ X, X X ⊑ X, R ⊑ X then star(R) ⊑ X by Rel.Lang.Tm.star_le_of_preorder_den  -- Freyd.Alg.star_le_of_preorder, 06-recursive.typ:531
     theorem starSimulationStep(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if B A ⊑ C B then (star(C) B) A ⊑ star(C) B by Rel.Lang.Tm.star_simulation_step_den  -- Freyd.Alg.star_simulation_step, 09-dynamic.typ:450
     theorem starSimulation(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if B A ⊑ C B then B star(A) ⊑ star(C) B by Rel.Lang.Tm.star_simulation_den  -- Freyd.Alg.star_simulation, 09-dynamic.typ:450
