@@ -32,16 +32,6 @@ theorem Tm.dom_inter_den {A B : Obj} {R S : Tm A B} (ρ : Val) :
   simp only [Tm.dom_den, Tm.den]
   refine Core.Rel.ext fun a b => ⟨fun ⟨e, c, ⟨h₁, h₂⟩, _⟩ => ⟨e, c, h₂, e ▸ h₁⟩, fun ⟨e, c, h₂, h₁⟩ => ⟨e, c, ⟨e ▸ h₁, h₂⟩, ⟨h₁, e ▸ h₂⟩⟩⟩
 
-theorem Tm.simple_comp_den {A B C : Obj} {f : Tm A B} {g : Tm B C} (ρ : Val)
-    (hf : (Tm.comp f.conv f).den ρ ≤ (Tm.id (A := B)).den ρ) (hg : (Tm.comp g.conv g).den ρ ≤ (Tm.id (A := C)).den ρ) :
-    (Tm.comp (Tm.comp f g).conv (Tm.comp f g)).den ρ ≤ (Tm.id (A := C)).den ρ := by
-  have sf := fun_of_simple hf
-  have sg := fun_of_simple hg
-  simp only [Tm.den] at hf hg ⊢
-  refine simple_of_fun fun a c c' ⟨b, hb, hc⟩ ⟨b', hb', hc'⟩ => ?_
-  obtain rfl := sf hb hb'
-  exact sg hc hc'
-
 theorem Tm.map_entire_le_den {A B : Obj} {f : Tm A B} (ρ : Val) (h : (Tm.dom f).den ρ = (Tm.id (A := A)).den ρ) :
     (Tm.id (A := A)).den ρ ≤ (Tm.comp f f.conv).den ρ :=
   fun a b (e : a = b) => let ⟨c, hc⟩ := Tm.entire_of_dom h a; ⟨c, hc, e ▸ hc⟩

@@ -39,7 +39,17 @@ rel_program aopS2_10 where
       dom(R S)
         = := h
       𝟙
-    theorem simpleComp(f : A ⟶ B, g : B ⟶ C) if f°f ⊑ 𝟙, g°g ⊑ 𝟙 then (f g)°(f g) ⊑ 𝟙 by Rel.Lang.Tm.simple_comp_den  -- Freyd.Alg.simple_comp, 00-laws.typ:276
+    -- Freyd.Alg.simple_comp, 00-laws.typ:276
+    theorem simpleComp(f : A ⟶ B, g : B ⟶ C) if hf : f°f ⊑ 𝟙, hg : g°g ⊑ 𝟙 then (f g)°(f g) ⊑ 𝟙 := calc
+      (f g)°(f g)
+        = := idComm(g° f° f g)
+      g° f° f g
+        ⊑ := hf
+      g° 𝟙 g
+        = := idComm(g° g)
+      g° g
+        ⊑ := hg
+      𝟙
     -- only the entire half of `Map f` is used, so the premise is `dom(f) = 𝟙`
     theorem mapEntireLe(f : A ⟶ B) if dom(f) = 𝟙 then 𝟙 ⊑ f f° by Rel.Lang.Tm.map_entire_le_den  -- Freyd.Alg.map_entire_le, 00-laws.typ:75
     theorem eqOfLeEntireSimple(X : A ⟶ B, Y : A ⟶ B) if dom(X) = 𝟙, Y°Y ⊑ 𝟙, X ⊑ Y then X = Y by Rel.Lang.Tm.eq_of_le_entire_simple_den  -- Freyd.Alg.eq_of_le_entire_simple, 07-optimisation.typ:679
