@@ -157,6 +157,16 @@ impl core::fmt::Display for ViewErr {
         }
     }
 }
+/// Lean `Kernel.knoMin` of a `foR` column of `n` rows, from its metadata alone: every block's rows `base + step * r`, `r` in
+/// its residual range (from 1 in a flagged block, whose residual 0 is the null), lie strictly inside the `i64` range, so none
+/// is the word 2^63 (`Enc.NoMin`). Sufficient, not exact: `false` is "unknown". A malformed or short metadata is `false`,
+/// as Lean's `lgOk`/`stepOk`/cover conjuncts are.
+pub fn no_min(m: &[u8], n: usize) -> bool {
+    Meta::new(m, n).is_ok_and(|m| m.n == n && (0..m.nblk).all(|b| {
+        let (w, bs, s) = (m.w(b) as u32, m.base[b] as i128, m.step as i128);
+        w < 64 && bs + if m.nul(b) { s } else { 0 } > -(1i128 << 63) && bs + s * ((1i128 << w) - 1) < 1i128 << 63
+    }))
+}
 /// coc.rs `coc_view` over slices: `mv`, `pv` as a column of at most `n` elements (cut to what the blocks hold).
 pub fn view<'a>(mv: &'a [u8], pv: &'a [u8], n: usize) -> Result<Coc<'a>, ViewErr> {
     let m = Meta::new(mv, n)?;

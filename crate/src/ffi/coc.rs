@@ -44,6 +44,15 @@ export! {
             t => die(format_args!("qlean_coc_decode: an `Enc` of constructor {t} has no elements\n")),
         }
     }
+    /// `Kernel.knoMin n e` (Rel/Kernel/NoMin.lean) as a `Bool`: `1` where no row of `e` can be the word 2^63, read off the
+    /// block metadata (`coc::no_min`); a `pos` column holds `0 .. n-1`, so below `2^63` rows. `0` is "unknown".
+    fn qlean_k_nomin(n: usize, e: B) -> u8 {
+        u8::from(match e.tag() {
+            crate::blocks::tag::FOR => coc::no_min(e.field(0).bytes(), n),
+            crate::blocks::tag::POS => n as u64 <= 1 << 63,
+            t => die(format_args!("qlean_k_nomin: an `Enc` of constructor {t} has no elements\n")),
+        })
+    }
 }
 
 /// `width` where it is a Frame of Reference element width, `QAtomicType.width` of an integral type: a power of two
