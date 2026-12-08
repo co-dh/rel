@@ -396,7 +396,7 @@ enum SegCls { None, All, Mixed }
 /// `kscan`'s columns, read a block of rows at a time, and the carry into each block (`carry[b]`, the answer of the row
 /// the fold reaches the block from: `lo - 1`, or `lo + nb` under `rev`).
 /// `fill` is `nulFillOf`: the word standing for a null row of any column.
-struct Scan<'a> { op: u8, rev: bool, n: usize, seg: Option<Col<'a>>, seed: Col<'a>, xs: &'a [Col<'a>], pre: &'a [(u8, u64)], fill: Option<u64>, carry: Vec<u64>, seg_cls: Vec<(SegCls, bool)> }
+struct Scan<'a> { op: u8, rev: bool, n: usize, seg: Option<Col<'a>>, seed: Col<'a>, xs: &'a [Col<'a>], pre: &'a [(u8, u64)], pre_divisors: &'a [ChainDivisor], fill: Option<u64>, carry: Vec<u64>, seg_cls: Vec<(SegCls, bool)> }
 
 /// `Op.nulFold` (Rel/Kernel/Op.lean): how `min` (5) and `max` (6) order null, as the op folding the null flags (`or` 16,
 /// `and` 15) and the identity word a null row is read as (`i64` max, `i64` min); `None` where the op refuses a null row.
@@ -500,10 +500,54 @@ fn chain_span(steps: &[(u8, u64)], mut s: Span) -> Option<Span> {
     Some(s)
 }
 
-/// `chainAll c` (Rel/Kernel/Scan.lean) on a block in place: each step `(o, k)` maps every word `x` to `o.eval k x`, the
-/// steps being pure, step by step over the block rather than word by word, each step's loop compiled for its op.
-fn chain(c: &[(u8, u64)], v: &mut [u64]) {
-    for &(op, k) in c { by_op!(op, OP => { let o = if OP == CAST { op } else { OP }; for x in v.iter_mut() { *x = op_word(o, k, *x) } }) }
+/// A reciprocal for a constant divisor in `rdiv` or `rmod`.
+struct ChainDivisor { divisor: i64, reciprocal: u64 }
+
+impl ChainDivisor {
+    fn prepare(steps: &[(u8, u64)]) -> Vec<Self> {
+        steps.iter().filter(|&&(op, _)| reads_divisor(op)).map(|&(_, word)| {
+            // A zero divisor is rejected for nonempty scans. Match op_word's stand-in for empty scans.
+            let divisor = (word | (word == 0) as u64) as i64;
+            Self { divisor, reciprocal: u64::MAX / divisor.unsigned_abs() }
+        }).collect()
+    }
+
+    fn apply<const REM: bool>(&self, v: &mut [u64]) {
+        let d = self.divisor.unsigned_abs();
+        for x in v {
+            // Work with x when nonnegative and -x-1 otherwise. This also handles i64::MIN.
+            let sign = ((*x as i64) >> 63) as u64;
+            let n = *x ^ sign;
+            // floor((2^64-1)/d) gives a quotient at most one below the exact quotient.
+            let q = ((n as u128 * self.reciprocal as u128) >> 64) as u64;
+            let r = n - q * d;
+            let adjust = (r >= d) as u64;
+            let r = r - adjust * d;
+            // For x = -n-1, floor(x/d) = -floor(n/d)-1, and the remainder is d-1-r.
+            let r = (r ^ sign).wrapping_add(d & sign);
+            *x = if REM {
+                if self.divisor < 0 && r != 0 { r.wrapping_sub(d) } else { r }
+            } else {
+                let q = (q + adjust) ^ sign;
+                if self.divisor < 0 { q.wrapping_neg().wrapping_sub((r != 0) as u64) } else { q }
+            };
+        }
+    }
+}
+
+/// `chainAll c` (Rel/Kernel/Scan.lean) on a block in place. Each step maps the block with a loop compiled for its op.
+fn chain(c: &[(u8, u64)], divisors: &[ChainDivisor], v: &mut [u64]) {
+    let mut divisors = divisors.iter();
+    for &(op, k) in c {
+        by_op!(op, OP => {
+            if reads_divisor(OP) {
+                divisors.next().expect("constant chain divisor").apply::<{ OP == 48 }>(v);
+            } else {
+                let o = if OP == CAST { op } else { OP };
+                for x in v.iter_mut() { *x = op_word(o, k, *x) }
+            }
+        })
+    }
 }
 
 /// Blocks summarised by P8 (`pre = [(cmp, k)]` under `.add`/`.sub`: the count of the rows that compare true).
@@ -514,7 +558,7 @@ impl Scan<'_> {
     /// `Col::load` of a folded column through `chain pre`, a null row then the word `fill` (`fillNul` after `chainAll pre`).
     fn col(&self, c: &Col, lo: usize, out: &mut [u64], tmp: &mut [u8]) {
         c.load(lo, out, tmp);
-        chain(self.pre, out);
+        chain(self.pre, self.pre_divisors, out);
         if let Some(k) = self.fill && c.has_nul() {
             let mut st = pod::Scr::<u64>::new();
             let f = st.uninit(out.len());
@@ -556,9 +600,12 @@ impl Scan<'_> {
     /// skipping decoding on constant `seg` blocks.
     fn classify_seg(&mut self) {
         let grid = Grid { n: self.n, lg: crate::DEFAULT_LG };
+        let Some(seg) = &self.seg else {
+            self.seg_cls = alloc::vec![(SegCls::All, true); grid.nblk()];
+            return;
+        };
         self.seg_cls = grid.walk().map(|(b, lo, nb)| {
-            if self.seg.is_none() { return (SegCls::All, true) }
-            if let Some(v) = self.seg.as_ref().and_then(|s| s.konst(b)) {
+            if let Some(v) = seg.konst(b) {
                 if v & 1 == 1 { return (SegCls::All, true) }
                 let scan_first = if self.rev { lo + nb == self.n } else { lo == 0 };
                 return if scan_first { (if nb == 1 { SegCls::All } else { SegCls::Mixed }, true) } else { (SegCls::None, false) };
@@ -746,9 +793,14 @@ impl Scan<'_> {
     /// answers, else by folding the block.
     fn carries(&mut self) {
         self.classify_seg();
+        let nblk = self.seg_cls.len();
+        // A segment start takes the seed, so no block can read a carry when they all start segments.
+        if self.seg_cls.iter().all(|&(_, first)| first) {
+            self.carry = alloc::vec![0; nblk];
+            return;
+        }
         let g = Grid { n: self.n, lg: crate::DEFAULT_LG };
         let mut bs: Vec<(usize, usize, usize)> = g.walk().collect();
-        let nblk = bs.len();
         if self.rev { bs.reverse() }
         let (mut cs, mut c, mut st) = (alloc::vec![0u64; nblk], 0u64, pod::Scr::<u64>::new());
         let tmp = st.uninit(self.n.min(BLK));
@@ -771,7 +823,7 @@ impl Scan<'_> {
         let (v, tmp) = (sv.uninit(self.n.min(BLK)), st.uninit(self.n.min(BLK)));
         self.xs.iter().any(|x| g.walk().any(|(b, lo, nb)| match x.coc(b).and_then(|k| self.pre_span(ends(k, b))) {
             Some(s) if s.lo > 0 || s.hi < 0 => false,
-            _ => { x.load(lo, &mut v[..nb], pod::bytes_mut(tmp)); chain(self.pre, &mut v[..nb]); v[..nb].contains(&0) }
+            _ => { x.load(lo, &mut v[..nb], pod::bytes_mut(tmp)); chain(self.pre, self.pre_divisors, &mut v[..nb]); v[..nb].contains(&0) }
         }))
     }
     /// Block `b` of a boolean answer straight from the compare kernel where it is a map of one column against a
@@ -973,7 +1025,8 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
     let Some((&seed, xs)) = cols.split_first() else { return Err("kscan: es is empty; its first column is the seed".into()) };
     // `nulFillOf`: only where some source holds a null; a stream's op is `first`, which has no `nul_fold`
     let fill = nul_fold(op).map(|f| f.1).filter(|_| cols.iter().any(|c| c.has_nul()));
-    let mut r = Scan { op, rev, n, seg: g, seed, xs, pre, fill, carry: Vec::new(), seg_cls: Vec::new() };
+    let pre_divisors = ChainDivisor::prepare(pre);
+    let mut r = Scan { op, rev, n, seg: g, seed, xs, pre, pre_divisors: &pre_divisors, fill, carry: Vec::new(), seg_cls: Vec::new() };
     if let Err(m) = op_eval(op, 0, 0) && r.zero() { return Err(m.into()) }
     let tw = qtype_width(t).ok_or("kscan: the answer type has no fixed width")?;
     r.carries();
@@ -990,14 +1043,20 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         return Ok(ans);
     }
     let sink = |m: usize| Sink::new(m, 8).map(|s| if no_min { s.enc().no_min("kscan") } else { s.enc() });
+    // A block sum covers the encoded column's own live rows. A view may have a different length.
+    let scale = op == 2 && r.pre.is_empty() && post.is_empty() && low == !0 && !has_nul
+        && matches!(r.xs, [_]) && es.iter().all(|&(_, e)| e.tag() == tag::FOR
+            && crate::coc::Meta::sum_info(e.field(0).bytes()) == Some((crate::enc::coc_sumnul(8), n as u64)));
     struct ScanProd<'a, 'b> {
         r: &'b Scan<'a>,
         post: &'b [(u8, u64)],
+        post_divisors: &'b [ChainDivisor],
         low: u64,
         cut: u64,
         last: usize,
         fin: &'b core::sync::atomic::AtomicU64,
         has_nul: bool,
+        scale: bool,
     }
     impl ScanProd<'_, '_> {
         /// The answer words of the rows `lo ..` (one block) into `o`, each cut by `low`.
@@ -1010,7 +1069,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
                 self.r.block(lo, self.r.carry[b], o);
             }
             // `post` maps the answer words, never the carry `r.block` folds from
-            chain(self.post, o);
+            chain(self.post, self.post_divisors, o);
             if self.low != !0 { for v in o.iter_mut() { *v &= self.low } }
         }
         /// Block `b`'s one answer word where metadata prove every row holds it.
@@ -1022,7 +1081,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             } & self.low)
         }
     }
-    impl crate::enc::Producer for ScanProd<'_, '_> {
+    impl<'a> crate::enc::Producer for ScanProd<'a, '_> {
         fn block<'s>(&'s self, _b: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
             crate::enc::filled(|o: &mut [i64], lo: usize| {
                 let o = pod::cast_mut::<u64>(pod::bytes_mut(o)).expect("kscan: an i64 block is a u64 block");
@@ -1038,6 +1097,29 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
                 self.fin.store(v & self.cut, core::sync::atomic::Ordering::Relaxed);
             }
             Some((c, b, delta))
+        }
+        fn scale(&self, b: usize) -> Option<crate::enc::ScaledBlock<'_>> {
+            if !self.scale || self.r.seg_cls[b].0 != SegCls::All { return None }
+            let [x] = self.r.xs else { return None };
+            let seed = &self.r.seed;
+            let scaled = |col: &Col<'a>, fixed: &Col<'a>| {
+                let factor = fixed.konst(b)? as i64;
+                if matches!(factor, 0 | 1) { return None }
+                let src = col.words()?;
+                if !crate::enc::movable(&src, b, b, self.r.n, 8) || src.meta.base[b] == i64::MIN {
+                    return None
+                }
+                let a = src.meta.base[b].checked_mul(factor)?;
+                let z = src.meta.maxv[b].checked_mul(factor)?;
+                let (min, max) = (a.min(z), a.max(z));
+                (min != i64::MIN).then_some(crate::enc::ScaledBlock { src, factor, min, max })
+            };
+            let blk = scaled(x, seed).or_else(|| scaled(seed, x))?;
+            if b == self.last >> crate::DEFAULT_LG {
+                let v = blk.src.get(self.last).wrapping_mul(blk.factor) as u64;
+                self.fin.store(v & self.cut, core::sync::atomic::Ordering::Relaxed);
+            }
+            Some(blk)
         }
         fn konst(&self, b: usize) -> Option<i64> {
             let v = self.word(b)?;
@@ -1070,7 +1152,8 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             ((s.shape != Shape::Env || s.lo == s.hi) && (self.low == !0 || s.lo >= 0 && s.hi <= 1)).then_some((s.lo, s.hi))
         }
     }
-    let prod = ScanProd { r, post, low, cut, last, fin: &fin, has_nul };
+    let post_divisors = ChainDivisor::prepare(post);
+    let prod = ScanProd { r, post, post_divisors: &post_divisors, low, cut, last, fin: &fin, has_nul, scale };
     if ends {
         // only the blocks holding a segment's last row are folded (from their carry), and only those rows are kept
         let bs: Vec<(usize, usize, usize)> = Grid { n, lg: crate::DEFAULT_LG }.walk().collect();
@@ -1139,6 +1222,32 @@ mod kscan_tests {
     fn parts(o: &O) -> Vec<Vec<u8>> {
         let b = o.borrow();
         (0..2).map(|i| b.field(i).bytes().to_vec()).collect()
+    }
+    #[test]
+    fn kscan_scales_stepped_blocks_byte_for_byte() {
+        let n = BLK + 3;
+        let seg = vec![1; n];
+        for step in [1u64, 3] {
+            for width in [0, 1, 2, 3, 4, 7, 8, 11, 16, 19, 32, 41, 62, 63, 64] {
+                let top = u64::MAX >> (64 - width).min(63);
+                let top = if width == 0 { 0 } else { top };
+                let Some(span) = top.checked_mul(step) else { continue };
+                let base = span.div_ceil(2).wrapping_neg();
+                let source: Vec<_> = (0..n).map(|i| {
+                    base.wrapping_add([0, top / 3, top][i % 3] * step)
+                }).collect();
+                let enc = Sink::new(n, 8).unwrap().enc().step(step).unwrap()
+                    .answer(&Blocks::dense(pod::bytes(&source), 8)).unwrap();
+                for factor in [2i64, -3] {
+                    let constant = vec![factor as u64; n];
+                    let fixed = enc_for(&constant, 8);
+                    let args = [(enc.borrow().to_owned(), source.clone()), (fixed, constant)];
+                    check1(2, false, 6, 6, n, &seg, None, &args, &[], &[]);
+                    let [a, b] = args;
+                    check1(2, true, 6, 6, n, &seg, None, &[b, a], &[], &[]);
+                }
+            }
+        }
     }
     /// A column of `n` words: a smooth run, an outlier every 97th row, negatives, a null every 301st, `0n`
     /// every 211th.
@@ -1558,6 +1667,27 @@ mod kscan_tests {
         for &x in &xs {
             for &y in &ys {
                 assert_eq!(fdivmod(x, y), ref_fdivmod(x, y), "fdivmod({x}, {y})");
+            }
+        }
+        // Compare the prepared chain across all sign combinations, exact multiples, and random full-width words.
+        let mut state = 0x9e3779b97f4a7c15u64;
+        let mut word = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state as i64
+        };
+        for y in ys.into_iter().chain((-512..=512).filter(|&y| y != 0)).chain((0..512).map(|_| word() | 1)).collect::<Vec<_>>() {
+            let words: Vec<u64> = xs.into_iter().chain((0..64).map(|_| word()))
+                .chain([y, -1, 1, y.wrapping_sub(1), y.wrapping_add(1)]).map(|x| x as u64).collect();
+            for op in [47, 48] {
+                let steps = [(op, y as u64)];
+                let mut got = words.clone();
+                chain(&steps, &ChainDivisor::prepare(&steps), &mut got);
+                assert!(got.into_iter().zip(words.iter().copied()).all(|(a, x)| {
+                    let (q, r) = ref_fdivmod(x as i64, y);
+                    a == if op == 47 { q } else { r }
+                }), "prepared division chain op {op}, divisor {y}");
             }
         }
         assert_eq!(fdivmod(i64::MIN, -1), (i64::MIN as u64, 0));
