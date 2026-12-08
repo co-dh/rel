@@ -87,4 +87,9 @@ theorem Tm.juncMono_den {A B C : Obj} {R R' : Tm A C} {S S' : Tm B C} (ρ : Val)
       (Tm.join (.comp (.conv .inl) R') (.comp (.conv .inr) S')).den ρ :=
   sup_le_sup (comp_le' (_root_.le_refl _) hR) (comp_le' (_root_.le_refl _) hS)
 
+/-- `R ≤ S, S ≤ R ⟹ R = S`. -/
+theorem Tm.leAntisymm_den {A B : Obj} {R S : Tm A B} (ρ : Val) (h₁ : R.den ρ ≤ S.den ρ) (h₂ : S.den ρ ≤ R.den ρ) :
+    R.den ρ = S.den ρ :=
+  _root_.le_antisymm h₁ h₂
+
 end Rel.Lang
