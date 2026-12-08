@@ -3,6 +3,7 @@ module
 public import Rel.Run.Core
 public import Rel.Kernel.Seen
 public import Rel.KernelSpec.Closure
+public import Rel.KernelSpec.NoMin
 -- v4.33: a `#guard` evaluates at compile time, so what it runs is imported `meta`
 public meta import Rel.Run.Core
 public meta import Rel.Kernel.Coc
@@ -360,9 +361,11 @@ def minRowError (what : String) (n : USize) (e : Enc) : String :=
   | .ok s => s
   | .error s => s!"{what}: a row holds the word 2^63, and the search for it failed: {s}"
 
-/-- `e` as a nullable column: one `kscan .min` pass, an error where its total is `2^63` (`kscan_min_total`), which a
-nullable column reads as null. `seg` is a zero column, because `seg = none` starts a segment at every row. -/
+/-- `e` as a nullable column. `knoMin` answers from the block metadata alone (`knoMin_sound`); where it is unknown, one
+`kscan .min` pass is an error where its total is `2^63` (`kscan_min_total`), which a nullable column reads as null. `seg`
+is a zero column, because `seg = none` starts a segment at every row. -/
 def Opt.ofEnc {t : QAtomicType} {n : USize} (e : Enc) (h : Enc.WF t n e) (what : String) : Except String (Opt t n) :=
+  if hk : knoMin n e = true then .ok (Opt.mk e h (knoMin_sound hk)) else
   match hz : colConst n 0 with
   | .error s => .error s
   | .ok z =>
@@ -377,6 +380,7 @@ def Opt.ofEnc {t : QAtomicType} {n : USize} (e : Enc) (h : Enc.WF t n e) (what :
 theorem Opt.ofEnc_enc {t : QAtomicType} {n : USize} {e : Enc} {h : Enc.WF t n e} {what : String} {x : Opt t n}
     (hx : Opt.ofEnc e h what = .ok x) : x.enc = e := by
   unfold Opt.ofEnc at hx
+  split at hx; · cases hx; rfl
   split at hx; · cases hx
   split at hx; · cases hx
   split at hx; · cases hx
