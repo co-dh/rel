@@ -365,9 +365,7 @@
     "name": "calc 步骤写明规则用在哪",
     "content": "A `.rel` calc step names the law AND where it applies (owner 2026-12-07: \"our rel_program should also say how to use the rule\"), so the checker searches no reading or context: today calcMatch tries readings × contexts and compares denSimp normal forms (downLax step 104→106: ~53k heartbeats, most in failed attempts). Syntax and check decided after CALC-LEAN (/data/tmp/CALC-LEAN/result.md) measures gcongr/grind/hand proof on that step; candidate: a context with a hole, checked as Lean gcongr with that template. MEASURED (branch 1d3300b, /data/tmp/CALC-PLACE/result.md): 192 steps; calcMatch 568k 189/192 (3 deliberate misuse tests); unfold Tm.den alone 557k, so gcongr 91k+unfold, floor 71k+unfold, grind 425k+unfold (37 fails) all exceed calcMatch; no step needs `in C`. Cheap path open: find the hole on the folded Tm, no unfold. Gaps: conversed laws (8), Prim.den congruence (3); gcongr/floor/grind close 12 law steps by rfl without the law.",
     "what": "calc 每一步除了写规则名，还写规则用在哪个位置，检查器不再搜索。",
-    "deps": [
-      "CALC-LEAN"
-    ],
+    "deps": [],
     "sha": "",
     "note": "2026-12-08: 826e1ce lets a step say how a law is used (:= law(args) by tac); the position is still searched. "
   },
