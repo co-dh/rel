@@ -79,7 +79,13 @@ rel_program aopA6_7 where
         ⊑ := h by simp only [Lang.Tm.den, Core.Rel.comp_union, Relation.comp_eq] at h ⊢; exact sup_le_sup_left (by rw [← Relation.comp_assoc, ← Relation.comp_assoc]; exact Lang.comp_le' h le_rfl) _
       B ∪ (C (B Z))
     -- `θ(P,Q) = P ∪ (μX : Q ∪ (X R − P))`, written out; freyd's `theta` is not a prelude definition
-    theorem thetaZeroLeft(R : A ⟶ A, S : B ⟶ A) : 𝟘 ∪ (μX : S ∪ ((X R) − 𝟘)) = S star(R) by Rel.Lang.Tm.theta_zero_left_den  -- Freyd.Alg.theta_zero_left, 06-recursive.typ:586
+    -- Freyd.Alg.theta_zero_left, 06-recursive.typ:586
+    theorem thetaZeroLeft(R : A ⟶ A, S : B ⟶ A) : 𝟘 ∪ (μX : S ∪ ((X R) − 𝟘)) = S star(R) := calc
+      𝟘 ∪ (μX : S ∪ ((X R) − 𝟘))
+        = := leJoinR(𝟘, μX : S ∪ ((X R) − 𝟘)) by simp only [Lang.Tm.den, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self]; rw [bot_sup_eq]; congr 1; funext X; exact Core.Rel.ext fun _ _ => ⟨Or.imp id (·.1), Or.imp id fun hx => ⟨hx, id⟩⟩
+      μX : S ∪ (X R)
+        = := starLinear(R°, S°) by simp only [Lang.Tm.den, Lang.Tm.argDen, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self] at h ⊢; erw [Lang.Prim.den_star] at h ⊢; refine Eq.trans ?_ ((congrArg flip h).trans ?_); { exact le_antisymm (Core.Rel.mu_le fun a b hx Y hY => hx.elim (fun hS => hY b a (Or.inl hS)) fun ⟨c, hX, hR⟩ => hY b a (Or.inr ⟨c, hR, hX Y hY⟩)) fun a b hx Y hY => hx (fun b a => Y a b) fun b a hy => hy.elim (fun hS => hY a b (Or.inl hS)) fun ⟨c, hR, hX⟩ => hY a b (Or.inr ⟨c, hX, hR⟩) }; rw [Relation.flip_comp]; exact congrArg (Relation.Comp _) (le_antisymm (fun a b hx => hx (fun b a => Lang.cstar _ a b) fun b a hy => hy.elim (fun e => Lang.id_le_cstar _ a b e.symm) fun ⟨c, hR, hX⟩ => Lang.cstar_comp_le _ a b ⟨c, hX, hR⟩) (fun a b hx => hx (fun a b => Lang.cstar (flip _) b a) fun a b hy => hy.elim (fun e => Lang.id_le_cstar (flip _) b a e.symm) fun ⟨c, hR, hX⟩ => Lang.cstar_comp_le (flip _) b a ⟨c, hX, hR⟩))
+      S star(R)
     theorem thetaZeroRight(R : A ⟶ A, P : B ⟶ A) : P ∪ (μX : 𝟘 ∪ ((X R) − P)) = P by Rel.Lang.Tm.theta_zero_right_den  -- Freyd.Alg.theta_zero_right, 06-recursive.typ:595
 
     -- `Λ` is partial (a set must be a finite sorted list), so the sets of `R R*` are assumed to exist, as freyd's power allegory has `Λ` total

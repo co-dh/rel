@@ -140,12 +140,6 @@ theorem Tm.star_den {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) (ρ : Val) 
 /-- `star(R)` as a term. -/
 abbrev Tm.star {A : Obj} (R : Tm A A) : Tm A A := Tm.arg (Tm.prim (rowOf "star") : Tm A A) R
 
-theorem Tm.theta_zero_left_den {A B : Obj} {what : String} {cap : Nat} (ρ : Val) :
-    (Tm.join Tm.zero (Tm.mu 2 what cap (Tm.join (.var 1 : Tm B A) (Tm.diff (Tm.comp (.var 2 : Tm B A) (.var 0 : Tm A A)) Tm.zero))) : Tm B A).den ρ =
-      (Tm.comp (.var 1 : Tm B A) (Tm.star (.var 0 : Tm A A))).den ρ := by
-  simp only [Tm.den, Tm.star_den, Val.bind, if_true]
-  exact theta_zero_left _ _
-
 theorem Tm.theta_zero_right_den {A B : Obj} {what : String} {cap : Nat} (ρ : Val) :
     (Tm.join (.var 1 : Tm B A) (Tm.mu 2 what cap (Tm.join Tm.zero (Tm.diff (Tm.comp (.var 2 : Tm B A) (.var 0 : Tm A A)) (.var 1 : Tm B A)))) : Tm B A).den ρ =
       (.var 1 : Tm B A).den ρ := by
