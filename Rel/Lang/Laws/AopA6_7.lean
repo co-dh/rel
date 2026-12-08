@@ -140,9 +140,6 @@ theorem Tm.star_den {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) (ρ : Val) 
 /-- `star(R)` as a term. -/
 abbrev Tm.star {A : Obj} (R : Tm A A) : Tm A A := Tm.arg (Tm.prim (rowOf "star") : Tm A A) R
 
-theorem Tm.le_star_den {A : Obj} {R : Tm A A} (ρ : Val) : R.den ρ ≤ (Tm.star R).den ρ := by
-  simp only [Tm.den, Tm.star_den]; exact le_cstar _
-
 theorem Tm.star_trans_den {A : Obj} {R : Tm A A} (ρ : Val) :
     (Tm.comp (Tm.star R) (Tm.star R)).den ρ ≤ (Tm.star R).den ρ := by
   simp only [Tm.den]; simp only [Tm.star_den]; exact cstar_trans _

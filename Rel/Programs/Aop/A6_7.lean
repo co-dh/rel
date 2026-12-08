@@ -17,7 +17,19 @@ rel_program aopA6_7 where
       μX : 𝟙 ∪ (R X)
         = := ≜ star
       star(R)
-    theorem leStar(R : A ⟶ A) : R ⊑ star(R) by Rel.Lang.Tm.le_star_den  -- Freyd.Alg.le_star, 06-recursive.typ:504
+    -- Freyd.Alg.le_star, 06-recursive.typ:504
+    theorem leStar(R : A ⟶ A) : R ⊑ star(R) := calc
+      R
+        = := idComm(R)
+      R 𝟙
+        ⊑ := idLeStar(R)
+      R star(R)
+        = := ≜ star
+      R (μX : 𝟙 ∪ (R X))
+        ⊑ := leJoinR(𝟙, R (μX : 𝟙 ∪ (R X))) by simp only [Lang.Tm.den, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; exact h.trans (Core.Rel.mu_prefixed (φ := fun X => _ ⊔ Relation.Comp _ X) fun _ _ hXY _ _ hx => hx.elim Or.inl fun ⟨c, hR, hX⟩ => Or.inr ⟨c, hR, hXY _ _ hX⟩)
+      μX : 𝟙 ∪ (R X)
+        = := ≜ star
+      star(R)
     theorem starTrans(R : A ⟶ A) : star(R) star(R) ⊑ star(R) by Rel.Lang.Tm.star_trans_den  -- Freyd.Alg.star_trans, 06-recursive.typ:519
     theorem preorderPrefixed(R : A ⟶ A, X : A ⟶ A) if 𝟙 ⊑ X, X X ⊑ X, R ⊑ X then 𝟙 ∪ (R X) ⊑ X by Rel.Lang.Tm.preorder_prefixed_den  -- Freyd.Alg.preorder_prefixed, 06-recursive.typ:527
     theorem starLeOfPreorder(R : A ⟶ A, X : A ⟶ A) if 𝟙 ⊑ X, X X ⊑ X, R ⊑ X then star(R) ⊑ X by Rel.Lang.Tm.star_le_of_preorder_den  -- Freyd.Alg.star_le_of_preorder, 06-recursive.typ:531
