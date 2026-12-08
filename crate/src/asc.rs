@@ -105,6 +105,25 @@ impl<'a> Ix<'a> {
     fn dense(&self, m: usize) -> Result<Vec<u64>, String> { match self { Ix::Pos => pod::collect_of("asc", "a pos column's words", m, 0..m as u64), Ix::For(c, _) => dense(c, m, |v| v) } }
 }
 
+/// One answer column of `kasc`: the `m` words of `c` in the order `p` (answer row `i` is input row `p[i]`; `None`: the
+/// rows are in order), its null bits `nb` (where it holds a null) moved with them, as `Coc.encodeAt lgEnc 8` writes it.
+pub fn permuted(c: &Ix, p: Option<&[i64]>, m: usize, nb: Option<&[u8]>) -> Result<crate::lean::O, String> {
+    use crate::ffi::Sink;
+    let on: Option<Vec<u8>> = nb.map(|b| match p {
+        None => b.to_vec(),
+        Some(p) => { let mut o = vec![0u8; m.div_ceil(8)]; for (i, &r) in p.iter().enumerate() { if crate::enc::is_nul(b, r as usize) { o[i >> 3] |= 1 << (i & 7) } } o }
+    });
+    let nul = on.as_deref().unwrap_or(&[]);
+    let sink = Sink::new(m, 8)?.enc();
+    let put = "qlean asc: a write with no size test has an answer";
+    match (c, p) {
+        (Ix::Pos, None) => sink.answer(&Blocks::pos(m)),
+        (Ix::Pos, Some(p)) => sink.answer(&Blocks::dense(pod::bytes(p), 8)),
+        (Ix::For(c, _), None) => Ok(sink.write_nul(&Blocks::from(*c), false, nul)?.expect(put)),
+        (Ix::For(c, uw), Some(p)) => Ok(sink.write_nul(&|buf: &mut [i64], i0: usize| for (o, &i) in buf.iter_mut().zip(&p[i0..]) { *o = c.get_w(*uw, i as usize) }, false, nul)?.expect(put)),
+    }
+}
+
 /// A `cells` key column (`Kernel.AscKey.cells`): row `i` names the cell `ix[i]`, that cell the payload rows
 /// `lo .. hi`, inside `0 .. c` (`Vals.WF`, checked once by `readVals`), each payload row keyed by `els` (`Kernel.cellFns`).
 pub struct Cells<'a> { pub ix: Ix<'a>, pub c: usize, pub lo: Ix<'a>, pub hi: Ix<'a>, pub els: Vec<Col<'a>> }
@@ -435,6 +454,27 @@ mod tests {
             }
             let c = els[0].len();
             T { m, c, ix: (0..m).map(|_| (xs(s) % n as u64) as i64).collect(), lo, hi, els, atoms: Vec::new() }
+        }
+    }
+
+    /// `kasc`'s phases on synthetic data: two columns of random words below `2^ASC_BITS` (24) at `ASC_M` rows (3·2^24, the
+    /// size of `≫`'s expansion at 2^24), the grade, then the columns and the permutation written through it.
+    /// `QLEAN_THREADS=24 cargo test --release --features std -- --ignored bench_perm --nocapture`
+    #[test] #[ignore] fn bench_perm() {
+        let env = |k: &str, d: usize| std::env::var(k).ok().map(|s| s.parse().expect("bench_perm: ASC_M/ASC_BITS not a number")).unwrap_or(d);
+        let (m, bits) = (env("ASC_M", 3 << 24), env("ASC_BITS", 24));
+        let mut s = 0x9e37_79b9_7f4a_7c15u64;
+        let e: Vec<_> = (0..2).map(|_| enc(&(0..m).map(|_| (xs(&mut s) >> (64 - bits)) as i64).collect::<Vec<_>>())).collect();
+        let cs: Vec<Coc> = e.iter().map(|e| col(e, m)).collect();
+        let ks: Vec<Col> = cs.iter().map(|&c| Col::Atom(Key::new(c, order(4).expect("order")))).collect();
+        for r in 0..3 {
+            let t0 = std::time::Instant::now();
+            let p = grade_cols(crate::c::pool(), &ks, m).expect("grade").expect("unsorted");
+            let t1 = std::time::Instant::now();
+            for c in &cs { core::hint::black_box(permuted(&Ix::of(Some(*c)), Some(&p), m, None).expect("permuted")); }
+            let t2 = std::time::Instant::now();
+            core::hint::black_box(permuted(&Ix::Pos, Some(&p), m, None).expect("permuted"));
+            std::println!("run {r}: grade {:?} cols {:?} perm {:?}", t1 - t0, t2 - t1, t2.elapsed());
         }
     }
 

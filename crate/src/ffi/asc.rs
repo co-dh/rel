@@ -4,8 +4,8 @@
 #![deny(unsafe_code)]
 use crate::lean::export;
 #[cfg(all(feature = "ffi", not(any(test, feature = "std"))))]
-use {crate::{asc, blocks::Blocks, c::pool, enc::is_nul, exports::scatter::{POS, for_view, except, no_nul}, ffi::Sink, lean::{B, O, boxed, ctor}, pod},
-    alloc::{format, string::String, vec, vec::Vec}};
+use {crate::{asc, c::pool, exports::scatter::{POS, for_view, except, no_nul}, lean::{B, O, boxed, ctor}},
+    alloc::{format, string::String, vec::Vec}};
 
 /// `foRWords`: `m` words of a `pos` (word `i` is `i`, at any row count) or `foR` column.
 #[cfg(all(feature = "ffi", not(any(test, feature = "std"))))]
@@ -54,29 +54,10 @@ fn kasc(m: usize, es: B) -> Result<O, String> {
     // decide nothing a stable sort by the keys before it does not
     let nk = ks.iter().position(|k| matches!(k, asc::Col::Pos)).unwrap_or(ks.len());
     let p = if nk == 0 { None } else { asc::grade_cols(pool(), &ks[..nk], m)? };
-    let sink = || Sink::new(m, 8).map(Sink::enc);
-    // the permutation, which is also a `pos` column sorted
-    let pe = || match &p {
-        None => sink()?.answer(&Blocks::pos(m)),
-        Some(p) => sink()?.answer(&Blocks::dense(pod::bytes(p), 8)),
-    };
-    // `nb`: the column's null bits where it holds a null, which move with its words (answer row `i` is input row `p[i]`)
-    let col = |c: &asc::Ix, nb: Option<&[u8]>| -> Result<O, String> {
-        let on: Option<Vec<u8>> = nb.map(|b| match &p {
-            None => b.to_vec(),
-            Some(p) => { let mut o = vec![0u8; m.div_ceil(8)]; for (i, &r) in p.iter().enumerate() { if is_nul(b, r as usize) { o[i >> 3] |= 1 << (i & 7) } } o }
-        });
-        let nul = on.as_deref().unwrap_or(&[]);
-        let put = "qlean asc: a write with no size test has an answer";
-        match (c, &p) {
-            (asc::Ix::Pos, _) => pe(),
-            (asc::Ix::For(c, _), None) => Ok(sink()?.write_nul(&Blocks::from(*c), false, nul)?.expect(put)),
-            (asc::Ix::For(c, uw), Some(p)) => Ok(sink()?.write_nul(&|buf: &mut [i64], i0: usize| for (o, &i) in buf.iter_mut().zip(&p[i0..]) { *o = c.get_w(*uw, i as usize) }, false, nul)?.expect(put)),
-        }
-    };
-    // the `List Enc` of sorted columns, built from its end
+    // the `List Enc` of sorted columns, built from its end; the permutation is the `pos` column sorted
+    let col = |c: &asc::Ix, nb: Option<&[u8]>| asc::permuted(c, p.as_deref(), m, nb);
     let vs = cs.iter().zip(&ks).rev().try_fold(boxed(0), |vs, (c, k)| Ok::<_, String>(ctor(1, [col(c, match k { asc::Col::Nul(_, b) => Some(&b[..]), _ => None })?, vs], &[])))?;
-    Ok(ctor(0, [vs, pe()?], &[]))
+    Ok(ctor(0, [vs, col(&asc::Ix::Pos, None)?], &[]))
 }
 
 export! {
