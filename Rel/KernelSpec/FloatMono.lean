@@ -613,6 +613,15 @@ theorem maximum_mono_left {a a' b : Float.Model} (ha : a.isNaN = false) (ha' : a
   · exact unpacked_le_trans h (unpacked_le_maximum_left ha' hb)
   · exact unpacked_le_maximum_right ha' hb
 
+theorem maximum_mono_right {a b b' : Float.Model} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hb' : b'.isNaN = false) (h : b.le b' = true) : (a.maximum b).le (a.maximum b') = true := by
+  have _ := hb
+  unfold Float.Model.le
+  rw [unpack_maximum, unpack_maximum]
+  apply unpacked_maximum_le
+  · exact unpacked_le_maximum_left ha hb'
+  · exact unpacked_le_trans h (unpacked_le_maximum_right ha hb')
+
 /-! ### Part E: Exact rational semantics (`add` / `mul` Step 1) -/
 
 private theorem minExponent_eq (spec : Format) :
