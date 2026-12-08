@@ -21,13 +21,18 @@ theorem rdivDen_one_iff {A B C : Obj} (TR : _root_.Rel (Obj.El A) (Obj.El C)) (T
     (x : Obj.El A) (y : Obj.El B) : rdivDen TR TS (𝟙 _) (𝟙 _) x y ↔ ∀ c, TS y c → TR x c :=
   (rdivDen_iff).trans ⟨fun h => h.1, fun h => ⟨h, Or.inr ⟨⟨x, rfl⟩, ⟨y, rfl⟩⟩⟩⟩
 
+/-- The prelude's `R ⇒ S` is Mathlib's Heyting implication of the Boolean algebra of relations. -/
+theorem Tm.implC_den_himp {A B : Obj} (R S : Tm A B) (ρ : Val) : (Tm.implC R S).den ρ = R.den ρ ⇨ S.den ρ :=
+  Core.Rel.ext fun a b => (Tm.implC_den R S ρ a b).trans imp_iff_not_or.symm
+
+/-- The cell `R ⇒ (X ∩ Y) = (R ⇒ X) ∩ (R ⇒ Y)` of row `R∩ ⊣ R⇒`: the right adjoint preserves meets. -/
 theorem Tm.impl_inter_den {A B : Obj} {R S T : Tm A B}
     (ρ : Val) :
     (Tm.implC R (Tm.meet S T)).den ρ =
-      (Tm.meet (Tm.implC R S) (Tm.implC R T)).den ρ :=
-  Core.Rel.ext fun a b => (Tm.implC_den R _ ρ a b).trans <|
-    Iff.trans (show (¬ R.den ρ a b ∨ (S.den ρ a b ∧ T.den ρ a b)) ↔ _ from or_and_left)
-      (and_congr (Tm.implC_den R S ρ a b).symm (Tm.implC_den R T ρ a b).symm)
+      (Tm.meet (Tm.implC R S) (Tm.implC R T)).den ρ := by
+  show _ = (Tm.implC R S).den ρ ⊓ (Tm.implC R T).den ρ
+  rw [Tm.implC_den_himp, Tm.implC_den_himp, Tm.implC_den_himp]
+  exact (galois_inf_himp _).u_inf
 
 theorem Tm.impl_curry_den {A B : Obj} {R S T : Tm A B}
     (ρ : Val) :

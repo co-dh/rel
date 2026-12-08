@@ -119,6 +119,28 @@ theorem pull_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (Q : Rel γ γ) 
   · rintro ⟨rfl, b, hab, b', ⟨rfl, d, hbd, e, hde, heb⟩, -⟩
     exact ⟨rfl, d, ⟨b, hab, hbd⟩, e, hde, b, hab, heb⟩
 
+/-- `𝓓 ⊣ (· ≫ ⊤)` (table 0.1a row `𝓓 ⊣ ·⊤`), `𝓓 R = 𝟙 ∩ R R°` the domain coreflexive: `𝓓 R ≤ A ↔ R ≤ A ⊤`. -/
+theorem galois_dom_top :
+    GaloisConnection (α := Rel α β) (β := Cor α) (fun R => ⟨𝟙 α ⊓ R ∘r R°, inf_le_left⟩) (fun A => A.1 ∘r ⊤) :=
+  fun R ⟨A, hA⟩ => by
+  show 𝟙 α ⊓ R ∘r R° ≤ A ↔ R ≤ A ∘r ⊤
+  refine ⟨fun h a b hR => ⟨a, h a a ⟨rfl, b, hR, hR⟩, trivial⟩, fun h a _ ⟨e, b, hR, _⟩ => ?_⟩
+  subst e
+  obtain ⟨c, hc, -⟩ := h a b hR
+  obtain rfl := hA a c hc
+  exact hc
+
+/-- `𝓡 ⊣ (⊤ ≫ ·)` (row `𝓡 ⊣ ⊤·`), `𝓡 R = 𝟙 ∩ R° R` the range coreflexive: `𝓡 R ≤ A ↔ R ≤ ⊤ A`. -/
+theorem galois_ran_top :
+    GaloisConnection (α := Rel α β) (β := Cor β) (fun R => ⟨𝟙 β ⊓ R° ∘r R, inf_le_left⟩) (fun A => ⊤ ∘r A.1) :=
+  fun R ⟨A, hA⟩ => by
+  show 𝟙 β ⊓ R° ∘r R ≤ A ↔ R ≤ ⊤ ∘r A
+  refine ⟨fun h a b hR => ⟨b, trivial, h b b ⟨rfl, a, hR, hR⟩⟩, fun h b _ ⟨e, a, hR, _⟩ => ?_⟩
+  subst e
+  obtain ⟨c, -, hc⟩ := h a b hR
+  obtain rfl := hA c b hc
+  exact hc
+
 end Rel.Core.Rel
 
 end
