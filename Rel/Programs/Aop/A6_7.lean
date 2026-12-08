@@ -73,7 +73,11 @@ rel_program aopA6_7 where
       B (B \ (star(C) B))
         ⊑ := leftDivCompLe(B, star(C) B)
       star(C) B
-    theorem compStarBodyLe(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D, Z : E ⟶ E) if B A ⊑ C B then B (𝟙 ∪ (A Z)) ⊑ B ∪ (C (B Z)) by Rel.Lang.Tm.comp_star_body_le_den  -- Freyd.Alg.comp_star_body_le, 10-appendix.typ:470
+    -- Freyd.Alg.comp_star_body_le, 10-appendix.typ:470
+    theorem compStarBodyLe(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D, Z : E ⟶ E) if h : B A ⊑ C B then B (𝟙 ∪ (A Z)) ⊑ B ∪ (C (B Z)) := calc
+      B (𝟙 ∪ (A Z))
+        ⊑ := h by simp only [Lang.Tm.den, Core.Rel.comp_union, Relation.comp_eq] at h ⊢; exact sup_le_sup_left (by rw [← Relation.comp_assoc, ← Relation.comp_assoc]; exact Lang.comp_le' h le_rfl) _
+      B ∪ (C (B Z))
     -- `θ(P,Q) = P ∪ (μX : Q ∪ (X R − P))`, written out; freyd's `theta` is not a prelude definition
     theorem thetaZeroLeft(R : A ⟶ A, S : B ⟶ A) : 𝟘 ∪ (μX : S ∪ ((X R) − 𝟘)) = S star(R) by Rel.Lang.Tm.theta_zero_left_den  -- Freyd.Alg.theta_zero_left, 06-recursive.typ:586
     theorem thetaZeroRight(R : A ⟶ A, P : B ⟶ A) : P ∪ (μX : 𝟘 ∪ ((X R) − P)) = P by Rel.Lang.Tm.theta_zero_right_den  -- Freyd.Alg.theta_zero_right, 06-recursive.typ:595
