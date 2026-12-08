@@ -66,7 +66,7 @@
   {
     "id": "CALC-FIRST",
     "name": "定律先用calc",
-    "mark": "○",
+    "mark": "✓",
     "content": "A law a program can derive from its own rows is proved there by a calc; <code>by …_den</code> only for a primitive. Start with Rel/Programs/CylinderList.lean: <code>movesLax</code> by <code>lamLax</code> at <code>G = N(S)</code>, <code>φ = ψ = up ∪ 𝟙 ∪ down</code> (premises: Λ total, ∪-distribution, <code>N(S) up = up N(S)</code> and <code>down</code> likewise, proved by calc in listFix), then every other <code>by …_den</code> row (transLax, zipFLax, setifyLax, pEst, alpha713, …) rewritten when derivable.",
     "note": "owner 2026-12-01 chose A, start with cylinderList; the rule goes into doc/rel-architecture.zh.typ. Waits for TYVAR part 2 (NE→F, N(S)) to merge. 2026-12-01: SDK opus agent sdk-calc (wt /data/tmp/sdk/wt-calc): nMono/nConv/nId via ListFix L laws, pConv/pMono from P def, zipFLax, cpTotal, audit of every _den row. 2026-12-01 sdk-calc merged 61698b0 (4.52 USD): calc now nMono nConv nId (ListFix Lmono Lconv Lid), pMono, pConv, sumMapJunc, zipFLax, lpComp, neComp; left for a missing law: consNe (L(R) ne = ne L(R)), transLax (fusion for trans fold), zipCompIn/Out (checker: heartbeats, μ vs [B] in a citation argument); R°° cannot be a row (elaborator rewrites it). 2026-12-02 codex-calcleft f2ca859: nonEmptyLax zipCompIn zipCompOut calc (zipFLax already); 8 unused lemmas deleted. Left with by, each needs a law nobody has: lamLax movesTotal cpTotal unionTotal (Λ totality on finite), transLax, setifyLax (N(S)∋ ⊑ ∋S), collectEst, pEst, alpha713.",
     "deps": [],
