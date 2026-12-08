@@ -51,7 +51,13 @@ rel_program aopS2_10 where
         ⊑ := hg
       𝟙
     -- only the entire half of `Map f` is used, so the premise is `dom(f) = 𝟙`
-    theorem mapEntireLe(f : A ⟶ B) if dom(f) = 𝟙 then 𝟙 ⊑ f f° by Rel.Lang.Tm.map_entire_le_den  -- Freyd.Alg.map_entire_le, 00-laws.typ:75
+    -- Freyd.Alg.map_entire_le, 00-laws.typ:75
+    theorem mapEntireLe(f : A ⟶ B) if h : dom(f) = 𝟙 then 𝟙 ⊑ f f° := calc
+      𝟙
+        = := h
+      dom(f)
+        ⊑ := domLeRecip(f)
+      f f°
     theorem eqOfLeEntireSimple(X : A ⟶ B, Y : A ⟶ B) if dom(X) = 𝟙, Y°Y ⊑ 𝟙, X ⊑ Y then X = Y by Rel.Lang.Tm.eq_of_le_entire_simple_den  -- Freyd.Alg.eq_of_le_entire_simple, 07-optimisation.typ:679
 
 -- not ported: recipId (Freyd.Alg.recip_id): the elaborator reduces `𝟙°` to `𝟙` (`Elab.convs`), so the statement is `𝟙 = 𝟙`, a syntactic identity
