@@ -20,17 +20,27 @@ rel_program aopS2_30 where
       (X / X) X
         = := divCompLe(X, X) by simp only [Lang.Tm.den, Lang.Val.bind, reduceIte, ↓reduceDIte, and_self, Lang.rdivDen_id] at h ⊢; exact le_antisymm h fun a c hc => ⟨a, fun _ hd => hd, hc⟩
       X
+    theorem oneLeDivSelf(X : A ⟶ B) : 𝟙 ⊑ X / X by Rel.Lang.Tm.one_le_div_self_den  -- Freyd.Alg.one_le_div_self, 00-laws.typ:338
     -- Freyd.Alg.div_self_comp_self, 00-laws.typ:342
+    theorem divSelfCompSelfLe(X : A ⟶ B) : (X / X) (X / X) ⊑ X / X := calc
+      (X / X) (X / X)
+        ⊑ := divComp(X, X, X)
+      X / X
+    theorem divSelfCompSelfGe(X : A ⟶ B) : X / X ⊑ (X / X) (X / X) := calc
+      X / X
+        = := idComm(X / X)
+      𝟙 (X / X)
+        ⊑ := oneLeDivSelf(X)
+      (X / X) (X / X)
     theorem divSelfCompSelf(X : A ⟶ B) : (X / X) (X / X) = X / X := calc
       (X / X) (X / X)
-        = := divComp(X, X, X) by simp only [Lang.Tm.den, Lang.Val.bind, reduceIte, ↓reduceDIte, and_self, Lang.rdivDen_id] at h ⊢; exact le_antisymm h fun a c hc => ⟨a, fun _ hd => hd, hc⟩
+        = := leAntisymm((X / X) (X / X), X / X)
       X / X
     theorem divUnion(X : A ⟶ C, S₁ : B ⟶ C, S₂ : B ⟶ C) : X / (S₁ ∪ S₂) = (X / S₁) ∩ (X / S₂) by Rel.Lang.Tm.div_union_den  -- Freyd.Alg.div_union, 00-laws.typ:352
     theorem leftDivComp(S₁ : A ⟶ B, S₂ : B ⟶ C, X : A ⟶ D) : (S₁ S₂) \ X = S₂ \ (S₁ \ X) by Rel.Lang.Tm.left_div_comp_den  -- Freyd.Alg.leftDiv_comp, 00-laws.typ:117
     theorem leftDivCompLe(S : A ⟶ B, X : A ⟶ C) : S (S \ X) ⊑ X by Rel.Lang.Tm.left_div_comp_le_den  -- Freyd.Alg.leftDiv_comp_le, 00-laws.typ:314
     theorem leftDivDiv(S : A ⟶ B, X : A ⟶ D, W : C ⟶ D) : S \ (X / W) = (S \ X) / W by Rel.Lang.Tm.left_div_div_den  -- Freyd.Alg.leftDiv_div, 00-laws.typ:107
     theorem leftDivInter(S : A ⟶ B, R : A ⟶ C, R' : A ⟶ C) : S \ (R ∩ R') = (S \ R) ∩ (S \ R') by Rel.Lang.Tm.left_div_inter_den  -- Freyd.Alg.leftDiv_inter, 00-laws.typ:61
-    theorem oneLeDivSelf(X : A ⟶ B) : 𝟙 ⊑ X / X by Rel.Lang.Tm.one_le_div_self_den  -- Freyd.Alg.one_le_div_self, 00-laws.typ:338
 
 -- not ported: divOne (Freyd.Alg.div_one): `R / 𝟙` does not elaborate ("a term that needs keys where none are supplied"): the operand `𝟙` of `/` is read whole, which needs a universe the abstract object β has not
 

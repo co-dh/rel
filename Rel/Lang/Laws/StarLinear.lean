@@ -30,4 +30,18 @@ theorem Tm.starLinear_den {A B : Obj} {what : String} {cap : Nat} (ρ : Val) :
     Val.bind_ne (show 1 ≠ 2 by decide), Val.bind, if_true]
   exact Core.Rel.starLinear _ _
 
+/-- The prelude's `starFix`: `𝟙 ∪ (R star(R)) = star(R)`, the fixed point of the body (`Core.Rel.mu_fix`). -/
+theorem Tm.starFix_den {A : Obj} {R : Tm A A} (ρ : Val) :
+    (Tm.join .id (.comp R (.arg (.prim (rowOf "star") : Tm A A) R))).den ρ = (Tm.arg (.prim (rowOf "star") : Tm A A) R).den ρ := by
+  simp only [Tm.den, Tm.argDen, Prim.den_star]
+  refine Core.Rel.mu_fix (φ := fun X => 𝟙 _ ⊔ R.den ρ ∘r X) ?_
+  intro X Y h a b hx
+  exact hx.elim Or.inl fun ⟨c, hR, hX⟩ => Or.inr ⟨c, hR, h c b hX⟩
+
+/-- The prelude's `starLePrefixed`: `star(R) ⊑ X` when `X` is a prefixed point of the body (`Core.Rel.mu_le`). -/
+theorem Tm.starLePrefixed_den {A : Obj} {R X : Tm A A} (ρ : Val)
+    (h : (Tm.join .id (.comp R X)).den ρ ≤ X.den ρ) : (Tm.arg (.prim (rowOf "star") : Tm A A) R).den ρ ≤ X.den ρ := by
+  simp only [Tm.den, Tm.argDen, Prim.den_star] at h ⊢
+  exact Core.Rel.mu_le h
+
 end Rel.Lang

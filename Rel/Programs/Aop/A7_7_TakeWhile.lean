@@ -23,6 +23,15 @@ rel_program aopA7_7_TakeWhile where
     -- not ported: takewhile_mono_nil (07-optimisation.typ:470): `nil R° = nil` is the order fact of `R = length ≤ length°` (no universe at `[α]`); at a generic `Q` it is the premise `nil ⊑ nil Q` of takewhileMonoCons
     theorem takewhileMonoCons(p : A ⟶ A, Q : [A] ⟶ [A]) if ⟨π₁, π₂ Q⟩cons ⊑ cons Q, discNil ⊑ discNil Q then ⟨π₁, π₂ Q⟩(⟨π₁ p, π₂⟩cons ∪ discNil) ⊑ (⟨π₁ p, π₂⟩cons ∪ discNil) Q by Rel.Lang.Tm.takewhileMonoCons_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_cons, 07-optimisation.typ:576
     -- F(Q) = [𝟙(1) inl, ⟨π₁𝟙, π₂Q⟩ inr] (A9_4's spelling); `nil°nil ⊑ Q` (Q keeps `[]`) is the nil arm (stronger form of takewhile_mono: `Pres S R°` at any `Q`)
+    -- the two premises of `juncMono` in `takewhileMono`: the `inl` arm (`Q` keeps `[]`) and the `inr` arm (the cons step with `discNil ⊑ discNil Q` from `Q` keeping `[]`)
+    theorem takewhileMonoNilArm(Q : [A] ⟶ [A]) if hNil : nil°nil ⊑ Q then 𝟙(1) nil ⊑ nil Q := calc
+      𝟙(1) nil
+        ⊑ := hNil by have hQ0 := h [] [] ⟨(), (Lang.Tm.closedNil_iff ρ () []).2 rfl, by simp only [Lang.Tm.den]; erw [Lang.Prim.den_nilRow]; rfl⟩; simp only [Lang.Tm.den] at hQ0; intro _ w ha; simp only [Lang.Tm.den, Core.Rel.comp_apply] at ha ⊢; erw [Lang.Prim.den_nilRow] at ha ⊢; simp only [Lang.nilDen, Core.Rel.graph] at ha ⊢; obtain ⟨b, hb, _, -, rfl⟩ := ha; exact ⟨b, hb, [], rfl, hQ0⟩
+      nil Q
+    theorem takewhileMonoConsArm(p : A ⟶ A, Q : [A] ⟶ [A]) if hQ : ⟨π₁, π₂ Q⟩cons ⊑ cons Q, hNil : nil°nil ⊑ Q then ⟨π₁𝟙, π₂ Q⟩ (⟨π₁ p, π₂⟩cons ∪ discNil) ⊑ (⟨π₁ p, π₂⟩cons ∪ discNil) Q := calc
+      ⟨π₁𝟙, π₂ Q⟩ (⟨π₁ p, π₂⟩cons ∪ discNil)
+        ⊑ := hNil by have hQ0 := h [] [] ⟨(), (Lang.Tm.closedNil_iff ρ () []).2 rfl, by simp only [Lang.Tm.den]; erw [Lang.Prim.den_nilRow]; rfl⟩; simp only [Lang.Tm.den] at hQ0; have hE : Rel.Obj.inst [Rel.QAtomicType.general] σ (Rel.Obj.atom Rel.QAtomicType.general) = Option.rec (Rel.Obj.atom Rel.QAtomicType.general) (fun val => val) (σ.get?Internal 0) := (by cases σ <;> rfl); have hCons := Lang.Tm.takewhileMonoCons_den (p := Lang.Tm.var 0) (Q := Lang.Tm.var 1) ρ ‹_› (fun q w hw => by simp only [Lang.Tm.den, Lang.Tm.nil, Core.Rel.comp_apply] at hw ⊢; erw [Lang.Prim.den_nilRow] at hw ⊢; simp only [Lang.nilDen, Core.Rel.graph] at hw ⊢; subst hw; exact ⟨[], rfl, by convert hQ0⟩); have hCons' := @Eq.subst Rel.Obj (fun E => (Lang.Tm.comp (Lang.Tm.keepFst (Lang.Tm.var 1 : Lang.Tm E.arr E.arr)) (Lang.Tm.twStep (Lang.Tm.var 0 : Lang.Tm E E))).den ρ ≤ (Lang.Tm.comp (Lang.Tm.twStep (Lang.Tm.var 0)) (Lang.Tm.var 1)).den ρ) _ _ hE hCons; simp only [Lang.Tm.den, Lang.Tm.nil, Relation.comp_eq] at hCons' ⊢; erw [Lang.Prim.den_cons, Lang.Prim.den_nilRow] at hCons' ⊢; exact hCons'
+      (⟨π₁ p, π₂⟩cons ∪ discNil) Q
     theorem takewhileMono(p : A ⟶ A, Q : [A] ⟶ [A]) if hQ : ⟨π₁, π₂ Q⟩cons ⊑ cons Q, hNil : nil°nil ⊑ Q then [𝟙(1) inl, ⟨π₁𝟙, π₂ Q⟩ inr] [nil, ⟨π₁ p, π₂⟩cons ∪ discNil] ⊑ [nil, ⟨π₁ p, π₂⟩cons ∪ discNil] Q := calc
       [𝟙(1) inl, ⟨π₁𝟙, π₂ Q⟩ inr] [nil, ⟨π₁ p, π₂⟩cons ∪ discNil]
         = := juncComp(𝟙(1) inl, ⟨π₁𝟙, π₂ Q⟩ inr, [nil, ⟨π₁ p, π₂⟩cons ∪ discNil])
@@ -31,7 +40,7 @@ rel_program aopA7_7_TakeWhile where
       [𝟙(1) nil, ⟨π₁𝟙, π₂ Q⟩ inr [nil, ⟨π₁ p, π₂⟩cons ∪ discNil]]
         = := u2Junc(nil, ⟨π₁ p, π₂⟩cons ∪ discNil) by simp only [Lang.Tm.den, Relation.comp_assoc]; erw [Lang.inr_junc]
       [𝟙(1) nil, ⟨π₁𝟙, π₂ Q⟩ (⟨π₁ p, π₂⟩cons ∪ discNil)]
-        ⊑ := hNil by have hQ0 := h [] [] ⟨(), (Lang.Tm.closedNil_iff ρ () []).2 rfl, by simp only [Lang.Tm.den]; erw [Lang.Prim.den_nilRow]; rfl⟩; simp only [Lang.Tm.den] at hQ0; refine Lang.Tm.juncMono_den ρ ?_ ?_; { intro _ w ha; simp only [Lang.Tm.den, Core.Rel.comp_apply] at ha ⊢; erw [Lang.Prim.den_nilRow] at ha ⊢; obtain ⟨_, _, rfl⟩ := ha; exact ⟨[], rfl, hQ0⟩ }; { have hE : Rel.Obj.inst [Rel.QAtomicType.general] σ (Rel.Obj.atom Rel.QAtomicType.general) = Option.rec (Rel.Obj.atom Rel.QAtomicType.general) (fun val => val) (σ.get?Internal 0) := (by cases σ <;> rfl); have hCons := Lang.Tm.takewhileMonoCons_den (p := Lang.Tm.var 0) (Q := Lang.Tm.var 1) ρ ‹_› (fun q w hw => by simp only [Lang.Tm.den, Lang.Tm.nil, Core.Rel.comp_apply] at hw ⊢; erw [Lang.Prim.den_nilRow] at hw ⊢; simp only [Lang.nilDen, Core.Rel.graph] at hw ⊢; subst hw; exact ⟨[], rfl, by convert hQ0⟩); have hCons' := @Eq.subst Rel.Obj (fun E => (Lang.Tm.comp (Lang.Tm.keepFst (Lang.Tm.var 1 : Lang.Tm E.arr E.arr)) (Lang.Tm.twStep (Lang.Tm.var 0 : Lang.Tm E E))).den ρ ≤ (Lang.Tm.comp (Lang.Tm.twStep (Lang.Tm.var 0)) (Lang.Tm.var 1)).den ρ) _ _ hE hCons; simp only [Lang.Tm.den, Lang.Tm.nil, Relation.comp_eq] at hCons' ⊢; erw [Lang.Prim.den_cons, Lang.Prim.den_nilRow] at hCons' ⊢; exact hCons' }
+        ⊑ := juncMono(𝟙(1) nil, nil Q, ⟨π₁𝟙, π₂ Q⟩ (⟨π₁ p, π₂⟩cons ∪ discNil), (⟨π₁ p, π₂⟩cons ∪ discNil) Q)
       [nil Q, (⟨π₁ p, π₂⟩cons ∪ discNil) Q]
         = := juncComp(nil, ⟨π₁ p, π₂⟩cons ∪ discNil, Q)
       [nil, ⟨π₁ p, π₂⟩cons ∪ discNil] Q

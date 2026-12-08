@@ -15,9 +15,9 @@ rel_program aopA6_7 where
     -- Freyd.Alg.id_le_star, 06-recursive.typ:495
     theorem idLeStar(R : A ⟶ A) : 𝟙 ⊑ star(R) := calc
       𝟙
-        ⊑ := leJoinL(𝟙, R (μX : 𝟙 ∪ (R X))) by simp only [Lang.Tm.den, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; exact h.trans (Core.Rel.mu_prefixed (φ := fun X => _ ⊔ Relation.Comp _ X) fun _ _ hXY _ _ hx => hx.elim Or.inl fun ⟨c, hR, hX⟩ => Or.inr ⟨c, hR, hXY _ _ hX⟩)
-      μX : 𝟙 ∪ (R X)
-        = := ≜ star
+        ⊑ := leJoinL(𝟙, R star(R))
+      𝟙 ∪ (R star(R))
+        = := starFix(R)
       star(R)
     -- Freyd.Alg.le_star, 06-recursive.typ:504
     theorem leStar(R : A ⟶ A) : R ⊑ star(R) := calc
@@ -26,11 +26,9 @@ rel_program aopA6_7 where
       R 𝟙
         ⊑ := idLeStar(R)
       R star(R)
-        = := ≜ star
-      R (μX : 𝟙 ∪ (R X))
-        ⊑ := leJoinR(𝟙, R (μX : 𝟙 ∪ (R X))) by simp only [Lang.Tm.den, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; exact h.trans (Core.Rel.mu_prefixed (φ := fun X => _ ⊔ Relation.Comp _ X) fun _ _ hXY _ _ hx => hx.elim Or.inl fun ⟨c, hR, hX⟩ => Or.inr ⟨c, hR, hXY _ _ hX⟩)
-      μX : 𝟙 ∪ (R X)
-        = := ≜ star
+        ⊑ := leJoinR(𝟙, R star(R))
+      𝟙 ∪ (R star(R))
+        = := starFix(R)
       star(R)
     -- Freyd.Alg.star_trans, 06-recursive.typ:519
     theorem starTrans(R : A ⟶ A) : star(R) star(R) ⊑ star(R) := calc
@@ -51,9 +49,7 @@ rel_program aopA6_7 where
     -- Freyd.Alg.star_le_of_preorder, 06-recursive.typ:531
     theorem starLeOfPreorder(R : A ⟶ A, X : A ⟶ A) if 𝟙 ⊑ X, X X ⊑ X, R ⊑ X then star(R) ⊑ X := calc
       star(R)
-        = := ≜ star
-      μX : 𝟙 ∪ (R X)
-        ⊑ := preorderPrefixed(R, X) by simp only [Lang.Tm.den, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; exact Core.Rel.mu_le h
+        ⊑ := starLePrefixed(R, X)
       X
     -- Freyd.Alg.star_simulation_step, 09-dynamic.typ:450
     theorem starSimulationStep(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if h : B A ⊑ C B then (star(C) B) A ⊑ star(C) B := calc
@@ -64,12 +60,15 @@ rel_program aopA6_7 where
       star(C) star(C) B
         ⊑ := starTrans(C)
       star(C) B
+    -- the premise of `starLePrefixed` in `starSimulation`: `B \ (star(C) B)` is a prefixed point of star(A)'s body
+    theorem starSimulationPrefixed(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if h : B A ⊑ C B then 𝟙 ∪ (A (B \ (star(C) B))) ⊑ B \ (star(C) B) := calc
+      𝟙 ∪ (A (B \ (star(C) B)))
+        ⊑ := h by simp only [Lang.Tm.den, Lang.Tm.argDen, Lang.ldivDen_id, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; erw [Lang.Prim.den_star]; refine (Core.Rel.galois_ldiv _ _ _).1 ?_; dsimp only; rw [Core.Rel.comp_union, Relation.comp_eq]; refine sup_le (by simpa only [Relation.eq_comp] using Lang.comp_le' (Lang.id_le_cstar _) (le_refl _)) ?_; rw [← Relation.comp_assoc]; refine (Lang.comp_le' h le_rfl).trans ?_; rw [Relation.comp_assoc]; refine (Lang.comp_le' le_rfl ((Core.Rel.galois_ldiv _ _ _).2 le_rfl)).trans ?_; rw [← Relation.comp_assoc]; exact Lang.comp_le' ((Lang.comp_le' (Lang.le_cstar _) le_rfl).trans (Lang.cstar_trans _)) le_rfl
+      B \ (star(C) B)
     -- Freyd.Alg.star_simulation, 09-dynamic.typ:450
     theorem starSimulation(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if h : B A ⊑ C B then B star(A) ⊑ star(C) B := calc
       B star(A)
-        = := ≜ star
-      B (μX : 𝟙 ∪ (A X))
-        ⊑ := h by simp only [Lang.Tm.den, Lang.Tm.argDen, Lang.ldivDen_id, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; erw [Lang.Prim.den_star]; refine Lang.comp_le' le_rfl (Core.Rel.mu_le ((Core.Rel.galois_ldiv _ _ _).1 ?_)); dsimp only; rw [Core.Rel.comp_union, Relation.comp_eq]; refine sup_le (by simpa only [Relation.eq_comp] using Lang.comp_le' (Lang.id_le_cstar _) (le_refl _)) ?_; rw [← Relation.comp_assoc]; refine (Lang.comp_le' h le_rfl).trans ?_; rw [Relation.comp_assoc]; refine (Lang.comp_le' le_rfl ((Core.Rel.galois_ldiv _ _ _).2 le_rfl)).trans ?_; rw [← Relation.comp_assoc]; exact Lang.comp_le' ((Lang.comp_le' (Lang.le_cstar _) le_rfl).trans (Lang.cstar_trans _)) le_rfl
+        ⊑ := starLePrefixed(A, B \ (star(C) B))
       B (B \ (star(C) B))
         ⊑ := leftDivCompLe(B, star(C) B)
       star(C) B
@@ -96,7 +95,7 @@ rel_program aopA6_7 where
     -- Freyd.Alg.Λ_star, 06-recursive.typ:540
     theorem lamStar(R : A ⟶ A) if dom(Λ(R star(R))) = 𝟙 then Λ(star(R)) = ⟨Λ(𝟙), Λ(R star(R))⟩ cup := calc
       Λ(star(R))
-        = := idLeStar(R) by simp only [Lang.Tm.den, Lang.Tm.argDen]; repeat erw [Lang.Prim.den_star]; exact congrArg (fun X => Relation.Comp (Lang.lamDen X) _) (Lang.cstar_unfold _)
+        = := starFix(R)
       Λ(𝟙 ∪ (R star(R)))
         = := lamUnion(𝟙, R star(R))
       ⟨Λ(𝟙), Λ(R star(R))⟩ cup

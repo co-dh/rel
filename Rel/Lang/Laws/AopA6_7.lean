@@ -104,13 +104,6 @@ theorem theta_zero_right (T : _root_.Rel α α) (P : _root_.Rel β α) :
   rw [this]
   exact Core.Rel.ext fun a b => ⟨fun h => h.elim id False.elim, Or.inl⟩
 
-/-- `R* = 𝟙 ∪ R R*`: the fixed point of the body, which is monotonic. -/
-theorem cstar_unfold (T : _root_.Rel α α) : cstar T = 𝟙 α ⊔ T ∘r cstar T :=
-  (mu_fix (fun X Y h => fun a b hx => by
-    rcases hx with hx | ⟨c, hT, hX⟩
-    · exact Or.inl hx
-    · exact Or.inr ⟨c, hT, h c b hX⟩)).symm
-
 end Core
 
 theorem Tm.star_den {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) (ρ : Val) :
