@@ -120,6 +120,12 @@ def concats {k v : Obj} : Nat → List (Tab k v) → Except String (Tab k v)
   | 0, _ => throw "comp: concats out of rounds"
   | fuel + 1, ts => concatPairs ts >>= concats fuel
 
+/-- `f 0, …, f (n - 1)` in order before `acc`: `(List.range n).mapM f` with no index list, which the run path may not
+build (`listban`). -/
+def mapUpTo {α : Type} (f : Nat → Except String α) : Nat → List α → Except String (List α)
+  | 0, acc => pure acc
+  | j + 1, acc => do mapUpTo f j ((← f j) :: acc)
+
 /-- **`R ≫ S` over the blocks `bid`** (`nb` of them, one word per row of `R`): `bid` clamped into `[0, nb - 1]`
 (`Arr.clampShift`), so every row of `R` is in one block whatever `bid` holds. Each sorted row reads its row's block
 (`kscatter .last` of the clamped words over `.pos`, fill `nb` at the `S` rows, then `kgather` through `p`), block `j` is
@@ -131,7 +137,7 @@ def compBlocks (R : Tab A B) (S : Tab B C) (x : USize × Enc × Enc × Enc × US
   let (N, p, _) := x
   let c ← bid.clampShift (nb - 1).toUInt64 0
   let bq ← kgather N p N (← kscatter .last R.n .pos c.enc N nb.toUInt64)
-  let bs ← (List.range nb).mapM fun j => do compExpand R S (← colMap .first N bq bq .i64 .i64 [] [(.eq, j.toUInt64)]) x
+  let bs ← mapUpTo (fun j => do compExpand R S (← colMap .first N bq bq .i64 .i64 [] [(.eq, j.toUInt64)]) x) nb []
   (← concats nb bs).canon
 
 /-- The output rows of `compGroups`' answer before `canon`: the last word of the prefix sum of `w`. -/

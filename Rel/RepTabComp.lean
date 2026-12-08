@@ -61,6 +61,24 @@ theorem concats_ok {k v : Obj} (fuel : Nat) : ∀ {ts : List (Tab k v)} {T : Tab
     obtain ⟨hTw, hTH⟩ := ih h huw
     exact ⟨hTw, fun a b => (hTH a b).trans (huH a b)⟩
 
+/-- **`mapUpTo f n acc` holds `acc` and one answer of `f j` per `j < n`, and nothing else.** -/
+theorem mapUpTo_ok {α : Type} {f : Nat → Except String α} : ∀ {n : Nat} {acc bs : List α}, mapUpTo f n acc = .ok bs →
+    (∀ X ∈ bs, X ∈ acc ∨ ∃ j < n, f j = .ok X) ∧ (∀ X ∈ acc, X ∈ bs) ∧ ∀ j < n, ∃ X ∈ bs, f j = .ok X
+  | 0, acc, bs, h => by
+    simp only [mapUpTo, pure, Except.pure, Except.ok.injEq] at h; subst h; simp
+  | j + 1, acc, bs, h => by
+    simp only [mapUpTo, bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨X, hX, h⟩ := h
+    obtain ⟨h1, h2, h3⟩ := mapUpTo_ok h
+    refine ⟨fun Y hY => ?_, fun Y hY => h2 Y (by simp [hY]), fun i hi => ?_⟩
+    · rcases h1 Y hY with hY | ⟨i, hi, e⟩
+      · rcases List.mem_cons.1 hY with rfl | hY
+        · exact .inr ⟨j, by omega, hX⟩
+        · exact .inl hY
+      · exact .inr ⟨i, by omega, e⟩
+    · rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
+      · exact h3 i hi
+      · exact ⟨X, h2 X (by simp), hX⟩
+
 /-- **`compBlocks` keeps `Tab.WF`**: each block by `compExpand_wf`, `concats_ok`, then `canon_wf`. -/
 theorem compBlocks_wf {R : Tab A B} {S : Tab B C} {x : USize × Enc × Enc × Enc × USize × Enc × Enc × Enc} {nb : Nat}
     {bid : Arr .i64 R.n} {t : Tab A C} (h : compBlocks R S x nb bid = .ok t) (hR : R.WF) (hS : S.WF) : t.WF := by
@@ -71,11 +89,8 @@ theorem compBlocks_wf {R : Tab A B} {S : Tab B C} {x : USize × Enc × Enc × En
   simp only [hnb, if_false, bind] at h
   repeat (rw [Except.bind_eq_ok'] at h; obtain ⟨_, _, h⟩ := h)
   rename_i bs hbs U hU
-  obtain ⟨hlen, hf⟩ := Verify.mapM_ok hbs
   refine canon_wf h (concats_ok _ hU fun X hX => ?_).1
-  obtain ⟨i, hi, e⟩ := List.getElem_of_mem hX
-  have hfx := hf i i X (List.getElem?_range (by simp at hlen; omega))
-    (by rw [List.getElem?_eq_getElem hi, e])
+  obtain ⟨j, -, hfx⟩ := ((mapUpTo_ok hbs).1 X hX).resolve_left (List.not_mem_nil)
   rw [Except.bind_eq_ok'] at hfx; obtain ⟨_, -, hfx⟩ := hfx
   exact compExpand_wf hfx hR hS
 
@@ -129,15 +144,13 @@ theorem compBlocks_canon {R : Tab A B} {S : Tab B C} {x : USize × Enc × Enc ×
     · exact hscR _ ‹_›
     · exact hscS _ (hpsN q hq) (by omega)
   -- block `j` is `compExpand_canon` at `M i := c[i] = j`
-  obtain ⟨hlen, hf⟩ := Verify.mapM_ok hbs
-  simp only [List.length_range] at hlen
+  obtain ⟨hin, -, hall⟩ := mapUpTo_ok hbs
   have hnb0 : 0 < nb := Nat.pos_of_ne_zero fun h0 => by
-    subst h0; rw [List.length_eq_zero_iff.1 hlen] at hU; simp [concats] at hU
-  have hblk : ∀ j < nb, ∀ X, bs[j]? = some X → ∃ V : Tab A C, V.canon = .ok X ∧ V.WF ∧ ∀ a d, V.Holds a d ↔
-      ∃ b, (∃ i : Fin R.n.toNat, (raw .i64 R.n c.enc)[i.1]?.getD 0 = j.toUInt64 ∧ R.key.row i = a ∧
-        R.val.row i = b) ∧ S.Holds b d := fun j hjn X hX => by
-    have hfx := hf j j X (List.getElem?_range hjn) hX
-    rw [Except.bind_eq_ok'] at hfx; obtain ⟨mk, hm, hfx⟩ := hfx
+    subst h0; simp only [mapUpTo, pure, Except.pure, Except.ok.injEq] at hbs; subst hbs; simp [concats] at hU
+  have hblk : ∀ j < nb, ∀ X, (∃ mk, colMap .first N bq bq .i64 .i64 [] [(.eq, j.toUInt64)] = .ok mk ∧
+      compExpand R S mk (N, p, g, f, K, cR, cS, w) = .ok X) → ∃ V : Tab A C, V.canon = .ok X ∧ V.WF ∧
+      ∀ a d, V.Holds a d ↔ ∃ b, (∃ i : Fin R.n.toNat, (raw .i64 R.n c.enc)[i.1]?.getD 0 = j.toUInt64 ∧
+        R.key.row i = a ∧ R.val.row i = b) ∧ S.Holds b d := fun j hjn X ⟨mq, hm, hfx⟩ => by
     refine Tab.compExpand_canon hx (fun i => (raw .i64 R.n c.enc)[i]?.getD 0 = j.toUInt64)
       (colMap_closed (by lockstep) hm).2.2 (fun q hq => ?_) hfx hR hS
     have e := (colMap_post hm).2 q hq
@@ -158,23 +171,23 @@ theorem compBlocks_canon {R : Tab A B} {S : Tab B C} {x : USize × Enc × Enc ×
         rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega),
           UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at this; omega
       simp [hr, this]
-  have hmem : ∀ X ∈ bs, ∃ j < nb, bs[j]? = some X := fun X hX => by
-    obtain ⟨i, hi, e⟩ := List.getElem_of_mem hX
-    exact ⟨i, by omega, by rw [List.getElem?_eq_getElem hi, e]⟩
+  have hmem : ∀ X ∈ bs, ∃ j < nb, ∃ V : Tab A C, V.canon = .ok X ∧ V.WF ∧ ∀ a d, V.Holds a d ↔
+      ∃ b, (∃ i : Fin R.n.toNat, (raw .i64 R.n c.enc)[i.1]?.getD 0 = j.toUInt64 ∧ R.key.row i = a ∧
+        R.val.row i = b) ∧ S.Holds b d := fun X hX => by
+    obtain ⟨j, hjn, hfx⟩ := (hin X hX).resolve_left List.not_mem_nil
+    exact ⟨j, hjn, hblk j hjn X (Except.bind_eq_ok'.1 hfx)⟩
   obtain ⟨hUw, hUH⟩ := concats_ok _ hU fun X hX => by
-    obtain ⟨j, hjn, hj⟩ := hmem X hX
-    obtain ⟨V, hV, hVw, -⟩ := hblk j hjn X hj
+    obtain ⟨-, -, V, hV, hVw, -⟩ := hmem X hX
     exact canon_wf hV hVw
   refine ⟨U, h, hUw, fun a d => (hUH a d).trans ⟨fun ⟨X, hX, hXa⟩ => ?_, fun ⟨b, ⟨i, h1, h2⟩, hs⟩ => ?_⟩⟩
-  · obtain ⟨j, hjn, hj⟩ := hmem X hX
-    obtain ⟨V, hV, hVw, hVH⟩ := hblk j hjn X hj
+  · obtain ⟨j, -, V, hV, hVw, hVH⟩ := hmem X hX
     obtain ⟨b, ⟨i, -, h1, h2⟩, hs⟩ := (hVH a d).1 ((canon_holds hV hVw a d).1 hXa)
     exact ⟨b, ⟨i, h1, h2⟩, hs⟩
   · obtain ⟨j, hjn, hji⟩ := hj i
     have hjn' : j < nb := by omega
-    obtain ⟨X, hX⟩ : ∃ X, bs[j]? = some X := ⟨_, List.getElem?_eq_getElem (by omega)⟩
-    obtain ⟨V, hV, hVw, hVH⟩ := hblk j hjn' X hX
-    exact ⟨X, List.mem_of_getElem? hX, (canon_holds hV hVw a d).2 ((hVH a d).2 ⟨b, ⟨i, hji, h1, h2⟩, hs⟩)⟩
+    obtain ⟨X, hX, hfx⟩ := hall j hjn'
+    obtain ⟨V, hV, hVw, hVH⟩ := hblk j hjn' X (Except.bind_eq_ok'.1 hfx)
+    exact ⟨X, hX, (canon_holds hV hVw a d).2 ((hVH a d).2 ⟨b, ⟨i, hji, h1, h2⟩, hs⟩)⟩
 
 theorem compFrom_wf {bound : Nat} {R : Tab A B} {S : Tab B C} {x : USize × Enc × Enc × Enc × USize × Enc × Enc × Enc}
     {t : Tab A C} (h : compFrom bound R S x = .ok t) (hR : R.WF) (hS : S.WF) : t.WF := by
