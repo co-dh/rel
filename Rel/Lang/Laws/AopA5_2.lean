@@ -10,10 +10,6 @@ open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
-theorem Tm.pair_outr_le_den {A B C : Obj} {R : Tm A B} {S : Tm A C} (ρ : Val) :
-    (Tm.comp (Tm.pair R S) Tm.outr).den ρ ≤ S.den ρ :=
-  fun _ _ ⟨_, ⟨_, h⟩, e⟩ => e ▸ h
-
 theorem Tm.pair_outl_den {A B C : Obj} {R : Tm A B} {S : Tm A C} (ρ : Val) :
     (Tm.comp (Tm.pair R S) Tm.outl).den ρ = (Tm.comp (Tm.dom S) R).den ρ := by
   simp only [Tm.dom_den, Tm.den]

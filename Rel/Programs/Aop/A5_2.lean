@@ -22,7 +22,15 @@ rel_program aopA5_2 where
       𝟙 R
         = := idComm(R)
       R
-    theorem pairOutrLe(R : A ⟶ B, S : A ⟶ C) : ⟨R,S⟩π₂ ⊑ S by Rel.Lang.Tm.pair_outr_le_den  -- Freyd.Alg.RelProd.pair_outr_le, 05-datatypes.typ:63
+    -- Freyd.Alg.RelProd.pair_outr_le, 05-datatypes.typ:63
+    theorem pairOutrLe(R : A ⟶ B, S : A ⟶ C) : ⟨R,S⟩π₂ ⊑ S := calc
+      ⟨R,S⟩π₂
+        = := pairOutr(R, S)
+      dom(R) S
+        ⊑ := domLeId(R)
+      𝟙 S
+        = := idComm(S)
+      S
     theorem pairProdMap(X : A ⟶ B, Y : A ⟶ C, R : B ⟶ D, S : C ⟶ E) : ⟨X,Y⟩⟨π₁R,π₂S⟩ = ⟨X R, Y S⟩ by Rel.Lang.Tm.pair_prodMap_den  -- Freyd.Alg.RelProd.pair_prodMap, 05-datatypes.typ:100
     theorem pairRecipPair(X : A ⟶ B, Y : A ⟶ C, R : D ⟶ B, S : D ⟶ C) : ⟨X,Y⟩⟨R,S⟩° = (X R°) ∩ (Y S°) by Rel.Lang.Tm.pair_recip_pair_den  -- Freyd.Alg.RelProd.pair_recip_pair, 05-datatypes.typ:116
     theorem recipPairPairLe(R : A ⟶ B, S : A ⟶ C, U : A ⟶ D, V : A ⟶ E) : ⟨R,S⟩°⟨U,V⟩ ⊑ ⟨π₁|(R° U),π₂|(S° V)⟩ by Rel.Lang.Tm.recip_pair_pair_le_den  -- Freyd.Alg.RelProd.recip_pair_pair_le, 05-datatypes.typ:120
