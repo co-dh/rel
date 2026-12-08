@@ -106,26 +106,6 @@ theorem Tm.Λ_junc_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
   simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢
   rw [e, Core.Rel.union_comp, Relation.comp_assoc, Relation.comp_assoc]
 
-theorem Tm.junc_eq_Λ_junc_eps_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val)
-    (hR : (Tm.dom R.setLam).den ρ = (Tm.id (A := A)).den ρ) (hS : (Tm.dom S.setLam).den ρ = (Tm.id (A := B)).den ρ) :
-    (Tm.junc R S).den ρ = (Tm.comp (Tm.junc R.setLam S.setLam) (Tm.setMem C)).den ρ := by
-  rw [Tm.junc_comp_den]
-  change Core.Rel.junc (R.den ρ) (S.den ρ) =
-    Core.Rel.junc ((Tm.comp R.setLam (Tm.setMem C)).den ρ) ((Tm.comp S.setLam (Tm.setMem C)).den ρ)
-  rw [Tm.lam_eps_eq_den ρ hR, Tm.lam_eps_eq_den ρ hS]
-
-theorem Tm.u1_junc_Λ_eps_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val)
-    (hR : (Tm.dom R.setLam).den ρ = (Tm.id (A := A)).den ρ) :
-    (Tm.comp (Tm.comp Tm.inl (Tm.junc R.setLam S.setLam)) (Tm.setMem C)).den ρ = R.den ρ := by
-  change (Core.Rel.inl ∘r Core.Rel.junc (R.setLam.den ρ) (S.setLam.den ρ)) ∘r (Tm.setMem C).den ρ = R.den ρ
-  rw [inl_junc]; exact Tm.lam_eps_eq_den ρ hR
-
-theorem Tm.u2_junc_Λ_eps_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val)
-    (hS : (Tm.dom S.setLam).den ρ = (Tm.id (A := B)).den ρ) :
-    (Tm.comp (Tm.comp Tm.inr (Tm.junc R.setLam S.setLam)) (Tm.setMem C)).den ρ = S.den ρ := by
-  change (Core.Rel.inr ∘r Core.Rel.junc (R.setLam.den ρ) (S.setLam.den ρ)) ∘r (Tm.setMem C).den ρ = S.den ρ
-  rw [inr_junc]; exact Tm.lam_eps_eq_den ρ hS
-
 theorem Tm.sumMap_inter_junc_recip_den {A A' B B' C : Obj} {R : Tm A B} {S : Tm A' B'} {P : Tm A C} {Q : Tm A' C}
     {U : Tm B C} {V : Tm B' C} (ρ : Val) :
     (Tm.meet (Tm.junc (Tm.comp R Tm.inl) (Tm.comp S Tm.inr)) (Tm.comp (Tm.junc P Q) (Tm.juncConv U V))).den ρ =
