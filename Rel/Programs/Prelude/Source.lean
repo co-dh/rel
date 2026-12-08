@@ -107,6 +107,13 @@ rel_program prelude where
     theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.Tm.meetLe_den
     theorem compMono(T : A ⟶ B, R : B ⟶ D, S : B ⟶ D) if R ⊑ S then T R ⊑ T S by Rel.Lang.Tm.compMono_den
     theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den
+    theorem meetOfLe(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then R ∩ S = R by Rel.Lang.Tm.meet_of_le_den
+    theorem domLeId(R : A ⟶ B) : dom(R) ⊑ 𝟙 by Rel.Lang.Tm.dom_le_id_den
+    theorem domDef(R : A ⟶ B) : dom(R) = 𝟙 ∩ (R R°) by Rel.Lang.Tm.dom_eq_den
+    theorem domLeRecip(R : A ⟶ B) : dom(R) ⊑ R R° by Rel.Lang.Tm.dom_le_recip_den
+    theorem domComp(R : A ⟶ B, S : B ⟶ C) : dom(R S) ⊑ dom(R) by Rel.Lang.Tm.dom_comp_le_den
+    theorem entireOfIdLe(R : A ⟶ A) if 𝟙 ⊑ R then dom(R) = 𝟙 by Rel.Lang.Tm.entire_of_id_le_den
+    theorem domCompDom(R : A ⟶ B, S : B ⟶ C) : dom(R S) = dom(R dom(S)) by Rel.Lang.Tm.dom_comp_dom_den
     theorem absorption(S : A ⟶ B, R : B ⟶ C) if dom(Λ(S)) = 𝟙 then (𝟙÷∋)E(S)E(R) = (𝟙÷∋)E(S R) by Rel.Lang.Tm.setAbsorption_den
     theorem lamEps(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then Λ(R) ∋ = R by Rel.Lang.Tm.lam_eps_eq_den
     theorem Eunion(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then E(R) = E((𝟙÷∋)E(R))E(∋) by Rel.Lang.Tm.setEunion_den
