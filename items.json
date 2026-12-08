@@ -223,14 +223,15 @@
   },
   {
     "id": "RUNONLY-COST",
-    "mark": "◐",
+    "mark": "✓",
     "name": "测量新检查开销",
     "content": "Measure the cost of the run-time checks RUNONLY added: the writers' no_min check and CSV load.",
     "what": "测 RUNONLY 新增的运行时检查（writer 拒绝 2^63、CSV 载入）花多少时间，再决定要不要优化。",
     "deps": [
       "RUNONLY"
     ],
-    "sha": ""
+    "sha": "",
+    "note": "2026-12-08 measured (/data/tmp/RUNONLY-COST/result.md, synthetic 10M-row CSV / 50M-row columns, no real data this size): writer no_min check 0.99–1.03x, CSV load 0.97–1.03x, none over 1.5x. Only priced check: Opt.ofEnc adds a whole-column kscan .min pass (20 ms / 50M rows) -> OPT-MIN-META."
   },
   {
     "id": "TOOL-COLLAPSE-MULTI",
@@ -405,5 +406,12 @@
     "sha": "54c2cb0",
     "content": "Two fixes made on 12-06 on a stale base (39cc845) and never merged; redo them on master. (1) 2191794: `Parse.extOf` misses `input` and `dict` declarations, so an importer's `where` (and a bare expression) cannot name an opened program's input; adds `Grammar.nameOf` so a `by` reason and a `where` item take `m.x`. (2) 2a04d15: opening two programs that both declare `obj N` fails with \"unknown object 'N'\"; an import's declared types name objects by constant (`Expand.lean`, `Parse.lean`). Patches: `/data/tmp/OPEN-NAMES/{where,objname}.patch`; the Bench hunks of 2a04d15 are dropped (BENCH-ROT ported Bench another way).",
     "what": "让 open 进来的程序的 input 能被 where 引用，两个程序同名对象不冲突。"
+  },
+  {
+    "id": "OPT-MIN-META",
+    "mark": "○",
+    "content": "Opt.ofEnc/Opt.ofArr (Rel/Run/Gather.lean:365, afaeade) answers the no-min check with a whole-column kscan .min pass (20 ms per 50M rows, RUNONLY-COST). Answer it from the foR block metadata (each block base is its min), as Sink::move_blk does, and tie the metadata answer to kscan_min_total by a theorem.",
+    "note": "",
+    "hold": ""
   }
 ]
