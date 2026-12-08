@@ -140,11 +140,6 @@ theorem Tm.star_den {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) (ρ : Val) 
 /-- `star(R)` as a term. -/
 abbrev Tm.star {A : Obj} (R : Tm A A) : Tm A A := Tm.arg (Tm.prim (rowOf "star") : Tm A A) R
 
-theorem Tm.star_simulation_den {X Y : Obj} {A : Tm Y Y} {B : Tm X Y} {C : Tm X X} (ρ : Val)
-    (h : (Tm.comp B A).den ρ ≤ (Tm.comp C B).den ρ) :
-    (Tm.comp B (Tm.star A)).den ρ ≤ (Tm.comp (Tm.star C) B).den ρ := by
-  simp only [Tm.den] at h ⊢; simp only [Tm.star_den]; exact cstar_simulation h
-
 theorem Tm.comp_star_body_le_den {X Y : Obj} {A : Tm Y Y} {B : Tm X Y} {C : Tm X X} {Z : Tm Y Y} (ρ : Val)
     (h : (Tm.comp B A).den ρ ≤ (Tm.comp C B).den ρ) :
     (Tm.comp B (Tm.join Tm.id (Tm.comp A Z))).den ρ ≤ (Tm.join B (Tm.comp C (Tm.comp B Z))).den ρ := by

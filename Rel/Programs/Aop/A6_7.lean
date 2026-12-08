@@ -1,4 +1,6 @@
 import Rel.Programs.Prelude
+import Rel.Programs.Aop.S2_30
+import Rel.Lang.Laws.AopS2_30
 import Rel.Lang.Laws.AopA6_7
 
 /-! # Closure laws of freyd §6.7 (`AOP/A6_7.lean`), in Rel
@@ -8,7 +10,7 @@ position (chapter file : line) beside it. `star(R)` is the prelude's `μX : 𝟙
 
 namespace Rel.Programs
 
-open Rel.Programs.prelude in
+open Rel.Programs.prelude Rel.Programs.aopS2_30 in
 rel_program aopA6_7 where
     -- Freyd.Alg.id_le_star, 06-recursive.typ:495
     theorem idLeStar(R : A ⟶ A) : 𝟙 ⊑ star(R) := calc
@@ -62,7 +64,15 @@ rel_program aopA6_7 where
       star(C) star(C) B
         ⊑ := starTrans(C)
       star(C) B
-    theorem starSimulation(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if B A ⊑ C B then B star(A) ⊑ star(C) B by Rel.Lang.Tm.star_simulation_den  -- Freyd.Alg.star_simulation, 09-dynamic.typ:450
+    -- Freyd.Alg.star_simulation, 09-dynamic.typ:450
+    theorem starSimulation(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if h : B A ⊑ C B then B star(A) ⊑ star(C) B := calc
+      B star(A)
+        = := ≜ star
+      B (μX : 𝟙 ∪ (A X))
+        ⊑ := h by simp only [Lang.Tm.den, Lang.Tm.argDen, Lang.ldivDen_id, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; erw [Lang.Prim.den_star]; refine Lang.comp_le' le_rfl (Core.Rel.mu_le ((Core.Rel.galois_ldiv _ _ _).1 ?_)); dsimp only; rw [Core.Rel.comp_union, Relation.comp_eq]; refine sup_le (by simpa only [Relation.eq_comp] using Lang.comp_le' (Lang.id_le_cstar _) (le_refl _)) ?_; rw [← Relation.comp_assoc]; refine (Lang.comp_le' h le_rfl).trans ?_; rw [Relation.comp_assoc]; refine (Lang.comp_le' le_rfl ((Core.Rel.galois_ldiv _ _ _).2 le_rfl)).trans ?_; rw [← Relation.comp_assoc]; exact Lang.comp_le' ((Lang.comp_le' (Lang.le_cstar _) le_rfl).trans (Lang.cstar_trans _)) le_rfl
+      B (B \ (star(C) B))
+        ⊑ := leftDivCompLe(B, star(C) B)
+      star(C) B
     theorem compStarBodyLe(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D, Z : E ⟶ E) if B A ⊑ C B then B (𝟙 ∪ (A Z)) ⊑ B ∪ (C (B Z)) by Rel.Lang.Tm.comp_star_body_le_den  -- Freyd.Alg.comp_star_body_le, 10-appendix.typ:470
     -- `θ(P,Q) = P ∪ (μX : Q ∪ (X R − P))`, written out; freyd's `theta` is not a prelude definition
     theorem thetaZeroLeft(R : A ⟶ A, S : B ⟶ A) : 𝟘 ∪ (μX : S ∪ ((X R) − 𝟘)) = S star(R) by Rel.Lang.Tm.theta_zero_left_den  -- Freyd.Alg.theta_zero_left, 06-recursive.typ:586
