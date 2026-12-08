@@ -105,7 +105,7 @@ pub fn sk_countable(span: u64, n: usize) -> bool { span < n as u64 * 2 + 1024 &&
 /// the index with `N - 1` changes nothing and lets the compiler see the index is in range (no bounds check).
 pub fn count<C: Elt, const N: usize>(s: &Ksrc, nb: usize, rank: bool, d: impl Fn(u64) -> u64, out: &mut [i64]) -> Result<(), String> {
     let (len, m) = if N == 0 { (nb, usize::MAX) } else { (N, N - 1) };
-    let mut cnt = pod::vec_of("asc", "a counting sort's buckets", len, C::default())?;
+    let mut cnt = pod::zeros::<C>("asc", "a counting sort's buckets", len)?;
     ksrc_each(s, |_, k| { let c = &mut cnt[d(k) as usize & m]; *c = C::wrap(c.bits() + 1) });
     let mut at = 0;
     for c in cnt[..nb].iter_mut() { let t = c.bits() as usize; *c = C::wrap(at as u64); at += t }
@@ -135,7 +135,7 @@ pub fn grade_count(s: &Ksrc, mn: u64, mx: u64, desc: bool, rank: bool, span: u64
 /// reads each element once and writes each answer once; `seen` is a bitmap (125 KB at a million, stays in L2) and a
 /// column that is not a permutation exits at its first repeated key. Under `rank` the answer is the narrowed key itself.
 pub fn grade_perm(s: &Ksrc, mn: u64, mx: u64, desc: bool, rank: bool, out: &mut [i64]) -> Result<bool, String> {
-    let mut seen = pod::vec_of("asc", "a permutation test's bitmap", s.n.div_ceil(64), 0u64)?;
+    let mut seen = pod::zeros::<u64>("asc", "a permutation test's bitmap", s.n.div_ceil(64))?;
     let (mut st, mut ok, bl) = (pod::Scr::<u64>::new(), true, s.grid().blk());
     let kb = st.uninit(bl);
     'blocks: for b in 0..s.n.div_ceil(bl) {
@@ -182,7 +182,7 @@ pub fn radix<T: Elt, const D: u32>(s: &Ksrc, wid: u32, bits: u32, xr: u64, base:
     let np = bits.div_ceil(dig) as usize;
     let ixb = 64 - (n as u64 - 1).leading_zeros() as i32; // n >= 2: a run answered above
     let d = |k: u64| (k ^ xr).wrapping_sub(base);
-    let mut cnt = pod::vec_of("asc", "a radix sort's digit counts", nb * np, T::default())?;
+    let mut cnt = pod::zeros::<T>("asc", "a radix sort's digit counts", nb * np)?;
     let v0 = { let mut st = pod::Scr::<u64>::new(); let kb = st.uninit(s.grid().blk()); s.blk(0, kb); d(kb[0]) };
     // one loop per digit over a block that is in L1, not np updates an element: the shift is a constant of its loop
     ksrc_blocks(s, |_, ks| for (p, c) in cnt.chunks_exact_mut(nb).enumerate() {
@@ -194,8 +194,8 @@ pub fn radix<T: Elt, const D: u32>(s: &Ksrc, wid: u32, bits: u32, xr: u64, base:
     let mut jp = (0..na - 1).find(|&j| bits as i32 - act[j + 1] as i32 * dig as i32 + ixb <= 64).unwrap_or(na - 1);
     let ixm = if jp + 1 < na { (((1u64 << (ixb - 1)) << 1)) - 1 } else { jp = na; 0 };
     // Two buffers serve both: a packed word is as wide as the key it replaces.
-    let (mut ba, mut bb) = if na >= 2 { (pod::vec_of("asc", "a radix sort's key buffer", n, 0u64)?, pod::vec_of("asc", "a radix sort's key buffer", n, 0u64)?) } else { Default::default() };
-    let (mut ia, mut ib) = if jp > 0 && na >= 2 { (pod::vec_of("asc", "a radix sort's index buffer", n, T::default())?, pod::vec_of("asc", "a radix sort's index buffer", n, T::default())?) } else { Default::default() };
+    let (mut ba, mut bb) = if na >= 2 { (pod::zeros::<u64>("asc", "a radix sort's key buffer", n)?, pod::zeros::<u64>("asc", "a radix sort's key buffer", n)?) } else { Default::default() };
+    let (mut ia, mut ib) = if jp > 0 && na >= 2 { (pod::zeros::<T>("asc", "a radix sort's index buffer", n)?, pod::zeros::<T>("asc", "a radix sort's index buffer", n)?) } else { Default::default() };
     let (mut psh, mut packed) = (0u32, false);
     for j in 0..na {
         let sh = (act[j] as u32 * dig - psh) + if packed { ixb as u32 } else { 0 };
@@ -232,7 +232,7 @@ pub fn grade_src(s: &Ksrc, desc: bool, rank: bool, mn: u64, mx: u64, out: &mut [
     if span == 0 { for (i, o) in out[..n].iter_mut().enumerate() { *o = if rank { 0 } else { i as i64 } } return Ok(()) }
     if span == n as u64 - 1 && grade_perm(s, mn, mx, desc, rank, out)? { return Ok(()) }
     if sk_countable(span, n) { return grade_count(s, mn, mx, desc, rank, span, out) }
-    let mut g = if rank { pod::vec_of("asc", "a rank's grade", n, 0i64)? } else { Vec::new() };
+    let mut g = if rank { pod::zeros::<i64>("asc", "a rank's grade", n)? } else { Vec::new() };
     let o = if rank { &mut g[..] } else { &mut *out };
     if desc { grade_radix(s, span, !0, !mx, o)? } else { grade_radix(s, span, 0, mn, o)? }
     if rank { for (i, &x) in g.iter().enumerate() { out[x as usize] = i as i64 } }
@@ -296,7 +296,7 @@ pub fn ascending_enc(run: Runner, kind: u8, desc: bool, strict: bool, c: &Coc) -
     if !f.ok || nb == 1 { return Ok(f.ok) }
     // block `b >= 1` lands at words `3(b-1)..3b` as (fst, lst, ok); `ok` is written last, so a block a worker never
     // reached (it stops at its first block out of order) reads as out of order
-    let mut e = pod::vec_of("asc", "the key blocks' ends", 3 * (nb - 1), 0u64)?;
+    let mut e = pod::zeros::<u64>("asc", "the key blocks' ends", 3 * (nb - 1))?;
     let rest = c.blocks(1, nb);
     run_map(run, pod::bytes_mut(&mut e), nb - 1, 24, QLEAN_COST_ARITH, c.meta.blk() * 8, &|lo, hi, o: &mut [u8]| {
         let o = pod::cast_mut::<u64>(o).expect("ascending_enc: the block ends are misaligned");

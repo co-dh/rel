@@ -112,10 +112,10 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
     // from `e` without the cells; `e` is read here only for an op that can fail at all
     let fails = op_eval(op, 0, 0).is_err();
     // `at[b] .. at[b + 1]`: the rows answer block `b` takes, in row order once grouped
-    let (mut at, mut asc, mut prev) = (pod::vec_of("scatter", "the answer blocks' row counts", g.nblk() + 1, 0usize)?, true, 0u64);
+    let (mut at, mut asc, mut prev) = (pod::zeros::<usize>("scatter", "the answer blocks' row counts", g.nblk() + 1)?, true, 0u64);
     // `on`: the answer's null bits, `e`'s null bit `nul` scattered as `last` writes it, in row order (a cell keeps the
     // flag of the row it keeps); none where `e` has no null
-    let mut on = match nul { Some(_) => Some(pod::vec_of("scatter", "the answer's null bits", n.div_ceil(8), 0u8)?), None => None };
+    let mut on = match nul { Some(_) => Some(pod::zeros::<u8>("scatter", "the answer's null bits", n.div_ceil(8))?), None => None };
     for (_, lo, nb) in ix.walk() {
         let es: &[u64] = if fails { rows(e, lo, nb, pod::bytes_mut(eb.uninit(sc))) } else { &[] };
         for (k, &i) in rows(ix, lo, nb, pod::bytes_mut(buf.uninit(sc))).iter().enumerate() {
@@ -144,7 +144,7 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
     }
     // V: each row's offset in its answer block and its value, grouped by answer block in row order
     let (mut pos, mut val) = (pod::try_uninit::<u16>("scatter", "the rows' offsets", ix.n)?, pod::try_uninit::<u64>("scatter", "the rows' values", ix.n)?);
-    let mut cur = pod::vec_of("scatter", "the answer blocks' cursors", at.len(), 0usize)?;
+    let mut cur = pod::zeros::<usize>("scatter", "the answer blocks' cursors", at.len())?;
     cur.copy_from_slice(&at);
     let mut eb = pod::Scr::<u64, 0>::new();
     for (_, lo, nb) in ix.walk() {

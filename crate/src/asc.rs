@@ -88,7 +88,7 @@ fn words(c: &Coc, at: usize, out: &mut [u64], buf: &mut [u64], f: impl Fn(u64) -
 /// `f` of every word of `c`, read a block at a time (S) into the sort's dense working array (X).
 fn dense(c: &Coc, m: usize, f: impl Fn(u64) -> u64) -> Result<Vec<u64>, String> {
     let g = Blocks::from(*c).g;
-    let (mut o, mut buf) = (pod::vec_of("asc", "a key column's working codes", m, 0u64)?, vec![0u64; 2 * g.blk()]);
+    let (mut o, mut buf) = (pod::zeros::<u64>("asc", "a key column's working codes", m)?, vec![0u64; 2 * g.blk()]);
     for (_, at, cnt) in g.walk() { words(c, at, &mut o[at..at + cnt], &mut buf, &f) }
     Ok(o)
 }
@@ -145,12 +145,12 @@ impl Cells<'_> {
     /// (`lex_ranks`): rows that share a span cost nothing past their one rank, and nothing searches or compares.
     pub fn codes(&self, m: usize) -> Result<Vec<u64>, String> {
         let (r, ix) = (rank(&self.els, self.c)?, self.ix.dense(m)?);
-        let mut vs = vec![pod::vec_of("asc", "a cells column's starts", m, 0u64)?, pod::vec_of("asc", "a cells column's ends", m, 0u64)?];
+        let mut vs = vec![pod::zeros::<u64>("asc", "a cells column's starts", m)?, pod::zeros::<u64>("asc", "a cells column's ends", m)?];
         for (i, &x) in ix.iter().enumerate() { let s = self.span(x as usize); (vs[0][i], vs[1][i]) = (s.start as u64, s.end as u64) }
         drop(ix);
         let p = lsd(&vs, m)?;
         let at = |w: usize| p.as_ref().map_or(w, |p| p[w] as usize);
-        let (mut id, mut u) = (pod::vec_of("asc", "a cells column's span ids", m, 0u64)?, pod::collect_of("asc", "a cells column's distinct spans", m, core::iter::empty())?);
+        let (mut id, mut u) = (pod::zeros::<u64>("asc", "a cells column's span ids", m)?, pod::collect_of("asc", "a cells column's distinct spans", m, core::iter::empty())?);
         for w in 0..m {
             let i = at(w);
             if w == 0 || vs[0][i] != vs[0][at(w - 1)] || vs[1][i] != vs[1][at(w - 1)] { u.push((vs[0][i] as usize, vs[1][i] as usize)) }
@@ -173,7 +173,7 @@ fn lex_ranks(r: &[u64], u: &[(usize, usize)]) -> Result<Vec<u64>, String> {
     let cell = |k: usize| &r[u[k].0..u[k].1];
     let n = u.len();
     let (mut ord, mut brk) = (pod::collect_of("asc", "a cells column's span order", n, 0..n)?, pod::vec_of("asc", "a cells column's span breaks", n, false)?);
-    let (mut a, mut gid) = (pod::collect_of("asc", "a cells column's tied positions", n, 0..n)?, pod::vec_of("asc", "a cells column's tied groups", n, 0u64)?);
+    let (mut a, mut gid) = (pod::collect_of("asc", "a cells column's tied positions", n, 0..n)?, pod::zeros::<u64>("asc", "a cells column's tied groups", n)?);
     let mut d = 0;
     while !a.is_empty() {
         if a.len() < TIED {
@@ -211,7 +211,7 @@ fn lex_ranks(r: &[u64], u: &[(usize, usize)]) -> Result<Vec<u64>, String> {
         }
         (a, gid, d) = (na, ngid, d + 1);
     }
-    let mut rk = pod::vec_of("asc", "a cells column's span ranks", n, 0u64)?;
+    let mut rk = pod::zeros::<u64>("asc", "a cells column's span ranks", n)?;
     for w in 1..n { rk[ord[w]] = rk[ord[w - 1]] + brk[w] as u64 }
     Ok(rk)
 }
@@ -265,7 +265,7 @@ fn lsd(vs: &[Vec<u64>], m: usize) -> Result<Option<Vec<i64>>, String> {
             None => pod::collect_of("asc", "a key's codes", m, v.iter().copied())?,
             Some(p) => pod::collect_of("asc", "a key's codes", m, p.iter().map(|&i| v[i as usize]))?,
         };
-        let ((mn, mx), mut o) = (sort::keys_range(&k), pod::vec_of("asc", "a grade", m, 0i64)?);
+        let ((mn, mx), mut o) = (sort::keys_range(&k), pod::zeros::<i64>("asc", "a grade", m)?);
         sort::grade_keys(&k, false, mn, mx, &mut o)?;
         p = Some(match p { None => o, Some(p) => pod::collect_of("asc", "a grade", m, o.iter().map(|&j| p[j as usize]))? });
     }
@@ -280,7 +280,7 @@ pub fn rank(cs: &[Col], m: usize) -> Result<Vec<u64>, String> {
         None => pod::collect_of("asc", "a rank's grade", m, 0..m)?,
         Some(p) => pod::collect_of("asc", "a rank's grade", m, p.into_iter().map(|i| i as usize))?,
     };
-    let mut r = pod::vec_of("asc", "a rank", m, 0u64)?;
+    let mut r = pod::zeros::<u64>("asc", "a rank", m)?;
     for w in 1..m { let (a, b) = (p[w - 1], p[w]); r[b] = r[a] + vs.iter().any(|v| v[a] != v[b]) as u64 }
     Ok(r)
 }
@@ -344,7 +344,7 @@ fn mixed(ks: &[Key], m: usize, p: Option<&[i64]>) -> Result<(Vec<u64>, u64, u64)
     let sp: Vec<(u64, u64)> = ks.iter().map(Key::span).collect();
     // a span of every 64-bit code is a run of its own (`groups`), so its radix `2^64` wraps to 0 against an `acc` of 0
     let mix = |acc: u64, (a, b): (u64, u64), x: u64| acc.wrapping_mul((b - a).wrapping_add(1)).wrapping_add(x - a);
-    let mut c = pod::vec_of("asc", "a run's mixed-radix codes", m, 0u64)?;
+    let mut c = pod::zeros::<u64>("asc", "a run's mixed-radix codes", m)?;
     blocks(ks, |at, cnt, t| {
         let blk = t.len() / ks.len();
         for (j, x) in c[at..at + cnt].iter_mut().enumerate() { *x = sp.iter().enumerate().fold(0, |acc, (k, &s)| mix(acc, s, t[k * blk + j])) }
@@ -363,7 +363,7 @@ pub fn grade(run: Runner, ks: &[Key], m: usize) -> Result<Option<Vec<i64>>, Stri
     if sorted(run, ks, m)? { return Ok(None) }
     let mut p: Option<Vec<i64>> = None;
     for g in groups(ks).into_iter().rev() {
-        let mut o = pod::vec_of("asc", "a grade", m, 0i64)?;
+        let mut o = pod::zeros::<i64>("asc", "a grade", m)?;
         match (&p, &ks[g.clone()]) {
             (None, [k]) if k.linear() => sort::order_enc(run, SK_I64, false, false, &k.c, &mut o)?,
             (_, ks) => { let (c, mn, mx) = mixed(ks, m, p.as_deref())?; sort::grade_keys(&c, false, mn, mx, &mut o)? }
