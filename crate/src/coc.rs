@@ -22,17 +22,27 @@ pub struct Meta<'a> {
 pub struct Coc<'a> { pub meta: Meta<'a>, pub pack: &'a [u8] }
 
 impl<'a> Meta<'a> {
+    /// Split the stored metadata into the per-block words, the three column words, and the widths and step.
+    fn parts(m: &[u8]) -> Option<(&[u8], &[u64; 3], &[u8])> {
+        let nb = m.len() / 33;
+        if m.len() < 33 * nb + 32 { return None }
+        let (head, tail) = m.split_at(32 * nb);
+        let (words, tail) = tail.split_at(24);
+        Some((head, pod::cast(words)?.try_into().ok()?, tail))
+    }
+    /// The word excluded from block sums and the stored row count, before any view truncation.
+    pub fn sum_info(m: &[u8]) -> Option<(i64, u64)> {
+        let (_, &[sumnul, sumn, _], _) = Self::parts(m)?;
+        Some((sumnul as i64, sumn))
+    }
     /// coc.rs; refuses a misaligned buffer, one shorter than `33 * (len / 33) + 32` where C reads past it, an `lg` outside
     /// `MIN_LG ..= MAX_LG` and a step outside `1 .. 2^63`
     pub fn new(m: &'a [u8], n: usize) -> Result<Self, ViewErr> {
-        let nb = m.len() / 33;
-        if m.len() < 33 * nb + 32 { return Err(ViewErr::Meta) }
-        let (w, tail) = m.split_at(32 * nb + 24);
-        let (head, sums) = w.split_at(32 * nb);
+        let (head, &[_, _, lg], tail) = Self::parts(m).ok_or(ViewErr::Meta)?;
+        let nb = head.len() / 32;
         let (base, rest) = head.split_at(8 * nb);
         let (maxv, rest) = rest.split_at(8 * nb);
         let (off, bsum) = rest.split_at(8 * nb);
-        let lg = pod::cast::<u64>(&sums[16..24]).ok_or(ViewErr::Meta)?[0];
         if !(crate::MIN_LG as u64..=crate::MAX_LG as u64).contains(&lg) { return Err(ViewErr::Meta) }
         let (lg, n) = (lg as u32, n.min(nb << lg));
         // the step follows the widths, so it is unaligned
@@ -79,7 +89,11 @@ impl<'a> Coc<'a> {
     }
     /// coc.rs: block `b`'s first `nb` elements into `out`.
     pub fn decode_blk<T: Elt>(&self, b: usize, nb: usize, out: &mut [T]) {
-        let (mut w, base, step, out) = (self.meta.w(b), self.meta.base[b] as u64, self.meta.step, &mut out[..nb]);
+        self.unpack_blk(b, nb, self.meta.base[b] as u64, self.meta.step, out)
+    }
+    /// Apply a base and step to the packed residuals, with wrapping arithmetic.
+    pub(crate) fn unpack_blk<T: Elt>(&self, b: usize, nb: usize, base: u64, step: u64, out: &mut [T]) {
+        let (mut w, out) = (self.meta.w(b), &mut out[..nb]);
         let at = self.meta.off[b] as usize;
         let p = &self.pack[at..at + self.meta.blk() * w as usize / 8];
         // an odd width decoded in one pass, the lanes never stored; the SIMD add has no multiply, so it is step 1's
@@ -186,10 +200,13 @@ mod tests {
     }
     #[test] fn meta_new_refuses_a_misaligned_or_short_buffer() {
         let mut v = vec![0u64; 9];
+        v[4] = i64::MIN as u64;
+        v[5] = 17; // stored rows
         v[6] = 10; // lg
         let b = crate::pod::bytes_mut(&mut v);
         b[57] = 1; // step, after one width byte
         assert!(super::Meta::new(&b[..65], 1).is_ok()); // 33 + 32
+        assert_eq!(super::Meta::sum_info(&b[..65]), Some((i64::MIN, 17)));
         assert!(super::Meta::new(&b[1..66], 1).is_err());
         assert!(super::Meta::new(&b[..40], 1).is_err());
         b[57] = 3;

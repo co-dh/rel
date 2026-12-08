@@ -199,6 +199,8 @@ pub trait Producer: Sync {
     fn take(&self, _b: usize) -> Option<(Coc<'_>, usize)> { None }
     /// Block `pb` of a column in the writer's own form shifted by `+ delta` that answer block `b` equals.
     fn shift(&self, b: usize) -> Option<(Coc<'_>, usize, i64)> { self.take(b).map(|(c, pb)| (c, pb, 0)) }
+    /// A block of wide words scaled by a constant with exact signed endpoints and valid block sums.
+    fn scale(&self, _b: usize) -> Option<ScaledBlock<'_>> { None }
     /// Block `b`'s single constant value when every element of answer block `b` is known equal to it from metadata.
     fn konst(&self, _b: usize) -> Option<i64> { None }
     /// Block `b`'s 0/1 elements as a bitmap in the zeroed `bits` (first `nb` bits, LSB first). Returns `true` when filled.
@@ -299,6 +301,32 @@ pub fn bits_blk<'b>(m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'
     let nbytes = nb.div_ceil(8);
     k.res[..nbytes].copy_from_slice(&crate::pod::bytes(&masked)[..nbytes]);
 }
+/// An unflagged source block on the output grid, scaled without signed overflow or the sum's skipped word.
+pub struct ScaledBlock<'a> {
+    pub src: Coc<'a>,
+    pub factor: i64,
+    pub min: i64,
+    pub max: i64,
+}
+impl ScaledBlock<'_> {
+    fn write<'a>(self, m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'a>>) {
+        let span = (self.max as u64).wrapping_sub(self.min as u64);
+        *m.base = self.min;
+        *m.maxv = self.max;
+        *m.bsum = self.src.meta.bsum[m.b].wrapping_mul(self.factor);
+        *m.width = crate::bits::width_for(span);
+        if *m.width != 0 && let Some(p) = pack(false) {
+            // For a negative factor the old maximum becomes the new base, so residual order reverses.
+            let base = if self.factor < 0 { span } else { 0 };
+            let step = self.src.meta.step.wrapping_mul(self.factor as u64);
+            let mut scratch = crate::pod::Scr::<u64>::new();
+            let residuals = scratch.uninit(p.nb);
+            self.src.unpack_blk(m.b, p.nb, base, step, residuals);
+            pack_block(p.res, residuals, p.nb, 0, p.width);
+        }
+    }
+}
+
 /// coc.rs `move_meta` then `move_pack`: block `m.b` of the producer `mv`, its metadata into `m`, then its residuals
 /// into `pack(whole)` (asked once, after `m` is written; `whole` for a taken block's full `blk * width / 8` residual region),
 /// so whatever the producer computes for the block it computes once. A moved block's metadata and residuals are its
@@ -321,6 +349,10 @@ pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: im
             #[cfg(test)] KONST.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
             konst_meta(m, v, nb, width);
             return (check && *m.base == i64::MIN).then_some(lo);
+        }
+        if width == 8 && m.step == 1 && let Some(scale) = mv.scale(m.b) {
+            scale.write(m, pack);
+            return None;
         }
         if let Some((c, pb, delta)) = mv.shift(m.b).filter(|s| s.0.meta.step == m.step) {
             #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
