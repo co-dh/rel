@@ -95,7 +95,7 @@ rel_program aopA6_7 where
     -- Freyd.Alg.Λ_star, 06-recursive.typ:540
     theorem lamStar(R : A ⟶ A) if dom(Λ(R star(R))) = 𝟙 then Λ(star(R)) = ⟨Λ(𝟙), Λ(R star(R))⟩ cup := calc
       Λ(star(R))
-        = := idLeStar(R) by simp only [Lang.Tm.den, Lang.Tm.argDen]; repeat erw [Lang.Prim.den_star]; exact congrArg (fun X => Relation.Comp (Lang.lamDen X) _) (Lang.cstar_unfold _)
+        = := starFix(R)
       Λ(𝟙 ∪ (R star(R)))
         = := lamUnion(𝟙, R star(R))
       ⟨Λ(𝟙), Λ(R star(R))⟩ cup
