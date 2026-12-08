@@ -206,4 +206,14 @@ theorem Prim.den_unsnoc {B : Obj} :
   unfold Prim.den; simp only [List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
+theorem Prim.den_setify {B : Obj} : Prim.den (rowOf "setify") (.arr B) (.arr B) [] = lamDen memDen := by
+  have hs : (rowOf "setify").sig = ([], .list (.var {} "B"), .list (.var {} "B")) := rfl
+  have ho : (rowOf "setify").objs (.arr B) (.arr B) [] = some [B] := by
+    simp [Prim.objs, Prim.vars, hs, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == (rowOf "setify").sym) =
+      some ⟨RowCode.setify, fun σ _ => lamDen (memDen (A := σ₁ σ))⟩ := rfl
+  unfold Prim.den; simp only [List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; rfl
+
 end Rel.Lang

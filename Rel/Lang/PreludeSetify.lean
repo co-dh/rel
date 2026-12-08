@@ -12,17 +12,8 @@ namespace Rel.Lang
 
 open Rel.Core.Rel hiding inl inr junc
 
-/-- The existing list kernel returns the canonical enumeration of its input. -/
-@[rel_unfold Rel.Programs.prelude.setify]
-theorem Prim.den_setify {B : Obj} : Prim.den (rowOf "setify") (.arr B) (.arr B) [] = lamDen memDen := by
-  have hs : (rowOf "setify").sig = ([], .list (.var {} "B"), .list (.var {} "B")) := rfl
-  have ho : (rowOf "setify").objs (.arr B) (.arr B) [] = some [B] := by
-    simp [Prim.objs, Prim.vars, hs, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
-      List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == (rowOf "setify").sym) =
-      some ⟨RowCode.setify, fun σ _ => lamDen (memDen (A := σ₁ σ))⟩ := rfl
-  unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; rfl
+-- The existing list kernel returns the canonical enumeration of its input (proved in `Rel/Lang/PreludeRows.lean`).
+attribute [rel_unfold Rel.Programs.prelude.setify] Prim.den_setify
 
 /-- The prelude's setification and the fused list row have the same set reading. -/
 theorem Tm.setifyDef_row (ρ : Val) {B : Obj} (xs : (Obj.arr B).El) (s : (Obj.set B).El) :

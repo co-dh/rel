@@ -113,24 +113,6 @@ theorem cstar_unfold (T : _root_.Rel α α) : cstar T = 𝟙 α ⊔ T ∘r cstar
     · exact Or.inl hx
     · exact Or.inr ⟨c, hT, h c b hX⟩)).symm
 
-/-- `Λ(A ∪ B) = ⟨Λ(A),Λ(B)⟩ cup` where both sets exist: `cup` is the set of the joined lists. -/
-theorem lamDen_union {X Y : Obj} (A B : _root_.Rel (Obj.El X) (Obj.El Y)) (hA : ∀ a, ∃ s, lamDen A a s)
-    (hB : ∀ a, ∃ s, lamDen B a s) (a : Obj.El X) (s : Obj.El (.arr Y)) :
-    lamDen (A ⊔ B) a s ↔ ∃ s1 s2, lamDen A a s1 ∧ lamDen B a s2 ∧ lamDen (memDen (A := Y)) (s1 ++ s2) s := by
-  constructor
-  · intro h
-    obtain ⟨hs, hm⟩ := (lamDen_iff _ _ _).1 h
-    obtain ⟨s1, h1⟩ := hA a
-    obtain ⟨s2, h2⟩ := hB a
-    refine ⟨s1, s2, h1, h2, (lamDen_iff _ _ _).2 ⟨hs, fun b => ?_⟩⟩
-    rw [hm b]; show _ ↔ b ∈ s1 ++ s2; rw [List.mem_append, ((lamDen_iff _ _ _).1 h1).2 b, ((lamDen_iff _ _ _).1 h2).2 b]
-    exact Iff.rfl
-  · rintro ⟨s1, s2, h1, h2, h3⟩
-    obtain ⟨hs, hm⟩ := (lamDen_iff _ _ _).1 h3
-    refine (lamDen_iff _ _ _).2 ⟨hs, fun b => ?_⟩
-    rw [hm b]; show b ∈ s1 ++ s2 ↔ _; rw [List.mem_append, ((lamDen_iff _ _ _).1 h1).2 b, ((lamDen_iff _ _ _).1 h2).2 b]
-    exact Iff.rfl
-
 end Core
 
 theorem Tm.star_den {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) (ρ : Val) :

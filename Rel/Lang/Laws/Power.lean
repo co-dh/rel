@@ -211,6 +211,73 @@ theorem Tm.lam_eps_eq_den {A B : Obj} {R : Tm A B} (ρ : Val)
     fun hr => let ⟨s, hs⟩ := Tm.entire_of_dom h a
       ⟨s, hs, (Tm.setMem_iff ρ s b).2 (((Tm.setLam_iff ρ R a s).1 hs b).2 hr)⟩⟩
 
+/-- Union concatenates the two enumerations and takes the set of their members. -/
+def Tm.cupBody (B : Obj) : Tm (.prod (.set B) (.set B)) (.set B) :=
+  .comp (.comp (.pair (.comp .outl (.prim elemsRow : Tm (.set B) (.arr B))) (.comp .outr (.prim elemsRow)))
+    (.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))) ((Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B)).toSet)
+
+theorem Tm.cupBody_den {B : Obj} (ρ : Val) (p : (Obj.prod (.set B) (.set B)).El) (zs : (Obj.set B).El) :
+    (Tm.cupBody B).den ρ p zs ↔ lamDen memDen (p.1.1 ++ p.2.1) zs.1 := by
+  simp only [Tm.cupBody, Tm.den, Relation.Comp, Tm.toSet_iff, Prim.den_elemsRow, Prim.den_cat, Prim.den_setify,
+    Core.Rel.rpair, Core.Rel.graph, elemsDen]
+  constructor
+  · rintro ⟨_, ⟨⟨l, r⟩, ⟨⟨_, rfl, h1⟩, _, rfl, h2⟩, rfl⟩, h⟩
+    simp only at h1 h2; subst h1 h2; exact h
+  · intro h
+    exact ⟨_, ⟨(p.1.1, p.2.1), ⟨⟨_, rfl, rfl⟩, _, rfl, rfl⟩, rfl⟩, h⟩
+
+/-- `Λ(A ∪ B) = ⟨Λ(A),Λ(B)⟩ cup` where both sets exist: `cup` is the set of the joined lists. -/
+theorem lamDen_union {X Y : Obj} (A B : _root_.Rel (Obj.El X) (Obj.El Y)) (hA : ∀ a, ∃ s, lamDen A a s)
+    (hB : ∀ a, ∃ s, lamDen B a s) (a : Obj.El X) (s : Obj.El (.arr Y)) :
+    lamDen (A ⊔ B) a s ↔ ∃ s1 s2, lamDen A a s1 ∧ lamDen B a s2 ∧ lamDen (memDen (A := Y)) (s1 ++ s2) s := by
+  constructor
+  · intro h
+    obtain ⟨hs, hm⟩ := (lamDen_iff _ _ _).1 h
+    obtain ⟨s1, h1⟩ := hA a
+    obtain ⟨s2, h2⟩ := hB a
+    refine ⟨s1, s2, h1, h2, (lamDen_iff _ _ _).2 ⟨hs, fun b => ?_⟩⟩
+    rw [hm b]; show _ ↔ b ∈ s1 ++ s2; rw [List.mem_append, ((lamDen_iff _ _ _).1 h1).2 b, ((lamDen_iff _ _ _).1 h2).2 b]
+    exact Iff.rfl
+  · rintro ⟨s1, s2, h1, h2, h3⟩
+    obtain ⟨hs, hm⟩ := (lamDen_iff _ _ _).1 h3
+    refine (lamDen_iff _ _ _).2 ⟨hs, fun b => ?_⟩
+    rw [hm b]; show b ∈ s1 ++ s2 ↔ _; rw [List.mem_append, ((lamDen_iff _ _ _).1 h1).2 b, ((lamDen_iff _ _ _).1 h2).2 b]
+    exact Iff.rfl
+
+/-- `dom(Λ(𝟙)) = 𝟙`: every point has a singleton set. -/
+theorem Tm.dom_lam_id_den {A : Obj} (ρ : Val) :
+    (Tm.dom (Tm.id (A := A)).setLam).den ρ = (Tm.id (A := A)).den ρ := by
+  rw [Tm.dom_den]
+  apply Core.Rel.ext
+  intro a b
+  simp only [Core.Rel.inter_apply, Core.Rel.comp_apply, Core.Rel.recip_apply, Tm.den, Tm.setLam_iff]
+  exact ⟨And.left, fun e => ⟨e, A.setOf [a] (List.pairwise_singleton _ _),
+    fun c => by simp [Obj.setOf, eq_comm], fun c => by simp [Obj.setOf, e, eq_comm]⟩⟩
+
+/-- `Λ(R ∪ S) = ⟨Λ(R), Λ(S)⟩ cup`: `Λ` of a union is the `cup` of the `Λ`s where both sets exist. -/
+theorem Tm.lam_union_den {A B : Obj} {R S : Tm A B} (ρ : Val)
+    (hR : (Tm.dom R.setLam).den ρ = (Tm.id (A := A)).den ρ)
+    (hS : (Tm.dom S.setLam).den ρ = (Tm.id (A := A)).den ρ) :
+    (R.join S).setLam.den ρ =
+      ((Tm.pair R.setLam S.setLam).comp (Tm.cupBody B)).den ρ := by
+  have hA : ∀ a, ∃ l, lamDen (R.den ρ) a l := fun a => by
+    obtain ⟨s, hs⟩ := Tm.entire_of_dom hR a
+    exact ⟨s.1, (Tm.toSet_iff ρ _ a s).1 hs⟩
+  have hB : ∀ a, ∃ l, lamDen (S.den ρ) a l := fun a => by
+    obtain ⟨s, hs⟩ := Tm.entire_of_dom hS a
+    exact ⟨s.1, (Tm.toSet_iff ρ _ a s).1 hs⟩
+  apply Core.Rel.ext
+  intro a s
+  have e1 : (R.join S).setLam.den ρ a s ↔ lamDen (R.den ρ ⊔ S.den ρ) a s.1 := by
+    rw [Tm.setLam, Tm.toSet_iff]; rfl
+  rw [e1, lamDen_union _ _ hA hB a s.1]
+  simp only [Tm.setLam, Tm.toSet_iff, Tm.den, Relation.Comp, Core.Rel.rpair, Tm.cupBody_den]
+  constructor
+  · rintro ⟨l1, l2, h1, h2, h3⟩
+    exact ⟨(B.setOf l1 ((lamDen_iff _ _ _).1 h1).1, B.setOf l2 ((lamDen_iff _ _ _).1 h2).1), ⟨h1, h2⟩, h3⟩
+  · rintro ⟨⟨s1, s2⟩, ⟨h1, h2⟩, h3⟩
+    exact ⟨s1.1, s2.1, h1, h2, h3⟩
+
 theorem Tm.setImage_iff (ρ : Val) (R : Tm A B) (s : (Obj.set A).El) (t : (Obj.set B).El) :
     R.setImage.den ρ s t ↔ ∀ b, b ∈ t.1 ↔ ∃ a ∈ s.1, R.den ρ a b := by
   rw [setImage, setLam_iff]
