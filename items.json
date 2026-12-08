@@ -437,11 +437,11 @@
   {
     "id": "ASC-PERM",
     "name": "asc 置换写出",
-    "mark": "◐",
+    "mark": "✓",
     "sha": "",
     "deps": [],
     "content": "kasc writes each sorted column by per-row permutation reads (get_w 30% of ≫ cycles, also 33-40% of canon/∪/∩); 2-col canon over 50.3M rows 708 ms. Make the permuted write cheaper on the encoded foR blocks, bytes unchanged.",
-    "note": "",
+    "note": "asc::permuted writes via structural::enc (kgather row loop, prefetch, block-local run decode); pod::zeros via alloc_zeroed. kasc 2-col ~9-10% faster, comp 2^24 ~4% (synthetic). The gather is now memory-traffic bound (one DRAM miss per random row); remaining wall is grade serial radix (550-570 of ~750 ms).",
     "hold": "",
     "what": "排序后按置换逐行读原列写新列占了大量时间；按块批量读写来加速，结果字节不变。"
   },
