@@ -1906,6 +1906,27 @@ mod kscan_tests {
         assert_eq!(kscan(18, false, 6, 6, n, None, &es, &[], &[], false, true).map(|_| ()),
                    Err(format!("kscan: row {} holds the word 2^63, which a nullable column reads as null", BLK + 9)));
     }
+    // `coc::no_min` answers true on a column whose blocks hold no 2^63, false where a block's range reaches it
+    #[test] fn no_min_reads_block_metadata() {
+        let n = 3 * BLK;
+        let mut v: Vec<u64> = (0..n as u64).map(|i| 10 + i % 50).collect();
+        assert!(crate::coc::no_min(&parts(&enc_for(&v, 8))[0], n));
+        v[BLK + 9] = i64::MIN as u64;
+        assert!(!crate::coc::no_min(&parts(&enc_for(&v, 8))[0], n));
+    }
+    // `cargo test --release -- --ignored no_min_cost --nocapture`: the metadata test against the `kscan .min` pass it
+    // replaced, 50M rows of a smooth column, hot
+    #[test] #[ignore] fn no_min_cost() {
+        let n = 50_000_000usize;
+        let v: Vec<u64> = (0..n as u64).map(|i| (i.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 44) + 1000).collect();
+        let e = enc_for(&v, 8);
+        let m = parts(&e)[0].clone();
+        let es = [(n, e.borrow())]; let z = enc_for(&vec![0u64; n], 8);
+        let t = |f: &dyn Fn()| { let mut a: Vec<f64> = (0..7).map(|_| { let t0 = std::time::Instant::now(); f(); t0.elapsed().as_secs_f64() * 1e3 }).collect(); a.sort_by(|x, y| x.total_cmp(y)); a[3] };
+        let old = t(&|| { kscan(18, false, 6, 6, n, Some(z.borrow()), &es, &[], &[], true, true).expect("old pass"); });
+        let new = t(&|| { assert!(crate::coc::no_min(&m, n)); });
+        println!("no_min_cost n={n}: kscan .min pass {old:.3} ms, metadata test {new:.4} ms");
+    }
     // the source operand is the column's, not a block's: one block where it is constant too (both operands constant
     // there, either could be the source of that block) leaves its pack shared, on either side of the op
     #[test] fn kscan_shares_pack_past_a_constant_block() {
