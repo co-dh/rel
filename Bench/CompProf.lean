@@ -35,7 +35,8 @@ def run : IO Unit := do
   let num := fun (v d : String) => do
     let s := (← IO.getEnv v).getD d
     match s.toNat? with | some k => pure k | none => throw (IO.userError s!"{v}={s} is not a natural number")
-  let nn ← num "FC_N" "16777216"
+  -- 2^20 by default so `make bench` stays light; the 2^24 profile passes FC_N=16777216 (/data/tmp/FUSE-COMP/run.sh)
+  let nn ← num "FC_N" "1048576"
   let reps ← num "FC_REPS" "4"
   let n := nn.toUSize
   let p2 := fun (x : Nat) => (Nat.nextPowerOfTwo x).toUInt64
