@@ -145,11 +145,6 @@ theorem Tm.star_simulation_den {X Y : Obj} {A : Tm Y Y} {B : Tm X Y} {C : Tm X X
     (Tm.comp B (Tm.star A)).den ρ ≤ (Tm.comp (Tm.star C) B).den ρ := by
   simp only [Tm.den] at h ⊢; simp only [Tm.star_den]; exact cstar_simulation h
 
-theorem Tm.star_simulation_step_den {X Y : Obj} {A : Tm Y Y} {B : Tm X Y} {C : Tm X X} (ρ : Val)
-    (h : (Tm.comp B A).den ρ ≤ (Tm.comp C B).den ρ) :
-    (Tm.comp (Tm.comp (Tm.star C) B) A).den ρ ≤ (Tm.comp (Tm.star C) B).den ρ := by
-  simp only [Tm.den] at h ⊢; simp only [Tm.star_den]; exact cstar_simulation_step h
-
 theorem Tm.comp_star_body_le_den {X Y : Obj} {A : Tm Y Y} {B : Tm X Y} {C : Tm X X} {Z : Tm Y Y} (ρ : Val)
     (h : (Tm.comp B A).den ρ ≤ (Tm.comp C B).den ρ) :
     (Tm.comp B (Tm.join Tm.id (Tm.comp A Z))).den ρ ≤ (Tm.join B (Tm.comp C (Tm.comp B Z))).den ρ := by

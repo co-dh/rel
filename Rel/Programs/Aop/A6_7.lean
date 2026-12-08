@@ -53,7 +53,15 @@ rel_program aopA6_7 where
       μX : 𝟙 ∪ (R X)
         ⊑ := preorderPrefixed(R, X) by simp only [Lang.Tm.den, Lang.Val.bind, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self, Relation.eq_comp] at h ⊢; exact Core.Rel.mu_le h
       X
-    theorem starSimulationStep(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if B A ⊑ C B then (star(C) B) A ⊑ star(C) B by Rel.Lang.Tm.star_simulation_step_den  -- Freyd.Alg.star_simulation_step, 09-dynamic.typ:450
+    -- Freyd.Alg.star_simulation_step, 09-dynamic.typ:450
+    theorem starSimulationStep(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if h : B A ⊑ C B then (star(C) B) A ⊑ star(C) B := calc
+      (star(C) B) A
+        ⊑ := h
+      star(C) C B
+        ⊑ := leStar(C)
+      star(C) star(C) B
+        ⊑ := starTrans(C)
+      star(C) B
     theorem starSimulation(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D) if B A ⊑ C B then B star(A) ⊑ star(C) B by Rel.Lang.Tm.star_simulation_den  -- Freyd.Alg.star_simulation, 09-dynamic.typ:450
     theorem compStarBodyLe(A : E ⟶ E, B : D ⟶ E, C : D ⟶ D, Z : E ⟶ E) if B A ⊑ C B then B (𝟙 ∪ (A Z)) ⊑ B ∪ (C (B Z)) by Rel.Lang.Tm.comp_star_body_le_den  -- Freyd.Alg.comp_star_body_le, 10-appendix.typ:470
     -- `θ(P,Q) = P ∪ (μX : Q ∪ (X R − P))`, written out; freyd's `theta` is not a prelude definition
