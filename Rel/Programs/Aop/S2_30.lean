@@ -15,8 +15,16 @@ rel_program aopS2_30 where
     theorem divComp(X : A ⟶ D, S : B ⟶ D, W : C ⟶ D) : (X / S) (S / W) ⊑ X / W by Rel.Lang.Tm.div_comp_den  -- Freyd.Alg.div_comp, 00-laws.typ:334
     theorem divCompAssoc(X : A ⟶ D, S₁ : B ⟶ C, S₂ : C ⟶ D) : X / (S₁ S₂) = (X / S₂) / S₁ by Rel.Lang.Tm.div_comp_assoc_den  -- Freyd.Alg.div_comp_assoc, 00-laws.typ:105
     theorem divInterEq(R : A ⟶ C, R' : A ⟶ C, S : B ⟶ C) : (R ∩ R') / S = (R / S) ∩ (R' / S) by Rel.Lang.Tm.div_inter_eq_den  -- Freyd.Alg.div_inter_eq, 00-laws.typ:54
-    theorem divSelfComp(X : A ⟶ B) : (X / X) X = X by Rel.Lang.Tm.div_self_comp_den  -- Freyd.Alg.div_self_comp, 00-laws.typ:346
-    theorem divSelfCompSelf(X : A ⟶ B) : (X / X) (X / X) = X / X by Rel.Lang.Tm.div_self_comp_self_den  -- Freyd.Alg.div_self_comp_self, 00-laws.typ:342
+    -- Freyd.Alg.div_self_comp, 00-laws.typ:346
+    theorem divSelfComp(X : A ⟶ B) : (X / X) X = X := calc
+      (X / X) X
+        = := divCompLe(X, X) by simp only [Lang.Tm.den, Lang.Val.bind, reduceIte, ↓reduceDIte, and_self, Lang.rdivDen_id] at h ⊢; exact le_antisymm h fun a c hc => ⟨a, fun _ hd => hd, hc⟩
+      X
+    -- Freyd.Alg.div_self_comp_self, 00-laws.typ:342
+    theorem divSelfCompSelf(X : A ⟶ B) : (X / X) (X / X) = X / X := calc
+      (X / X) (X / X)
+        = := divComp(X, X, X) by simp only [Lang.Tm.den, Lang.Val.bind, reduceIte, ↓reduceDIte, and_self, Lang.rdivDen_id] at h ⊢; exact le_antisymm h fun a c hc => ⟨a, fun _ hd => hd, hc⟩
+      X / X
     theorem divUnion(X : A ⟶ C, S₁ : B ⟶ C, S₂ : B ⟶ C) : X / (S₁ ∪ S₂) = (X / S₁) ∩ (X / S₂) by Rel.Lang.Tm.div_union_den  -- Freyd.Alg.div_union, 00-laws.typ:352
     theorem leftDivComp(S₁ : A ⟶ B, S₂ : B ⟶ C, X : A ⟶ D) : (S₁ S₂) \ X = S₂ \ (S₁ \ X) by Rel.Lang.Tm.left_div_comp_den  -- Freyd.Alg.leftDiv_comp, 00-laws.typ:117
     theorem leftDivCompLe(S : A ⟶ B, X : A ⟶ C) : S (S \ X) ⊑ X by Rel.Lang.Tm.left_div_comp_le_den  -- Freyd.Alg.leftDiv_comp_le, 00-laws.typ:314

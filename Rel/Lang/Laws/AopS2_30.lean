@@ -42,16 +42,6 @@ theorem Tm.div_inter_eq_den {A B C : Obj} {R R' : Tm A C} {S : Tm B C} (ρ : Val
   simp only [Tm.den, rdivDen_id]
   exact rdiv_inter _ _ _
 
-theorem Tm.div_self_comp_den {A B : Obj} {X : Tm A B} (ρ : Val) :
-    (Tm.comp (Tm.rdiv X X Tm.id Tm.id) X).den ρ = X.den ρ := by
-  simp only [Tm.den, rdivDen_id]
-  exact Core.Rel.ext fun a c => ⟨fun ⟨b, h₁, h₂⟩ => h₁ c h₂, fun h => ⟨a, fun _ hc => hc, h⟩⟩
-
-theorem Tm.div_self_comp_self_den {A B : Obj} {X : Tm A B} (ρ : Val) :
-    (Tm.comp (Tm.rdiv X X Tm.id Tm.id) (Tm.rdiv X X Tm.id Tm.id)).den ρ = (Tm.rdiv X X Tm.id Tm.id).den ρ := by
-  simp only [Tm.den, rdivDen_id]
-  exact Core.Rel.ext fun a c => ⟨fun ⟨b, h₁, h₂⟩ d hd => h₁ d (h₂ d hd), fun h => ⟨a, fun _ hc => hc, h⟩⟩
-
 theorem Tm.div_union_den {A B C : Obj} {X : Tm A C} {S₁ S₂ : Tm B C} (ρ : Val) :
     (Tm.rdiv X (Tm.join S₁ S₂) Tm.id Tm.id).den ρ = (Tm.meet (Tm.rdiv X S₁ Tm.id Tm.id) (Tm.rdiv X S₂ Tm.id Tm.id)).den ρ := by
   simp only [Tm.den, rdivDen_id]
