@@ -614,16 +614,13 @@ theorem Tm.sumU_den (ρ : Val) :
     have := Int64.toInt_lt s
     exact ⟨s, ⟨ys, (mapDen_corefl (InU U) _ _).2 ⟨rfl, hall⟩, (sumDen_nn (fun y hy => inU_nonneg U hnn (hall y hy)) s).2 ⟨by omega, he⟩⟩, rfl, hs⟩
 
-theorem Tm.fmapT_den' {A B : Obj} (ρ : Val) (X : Tm A B) : (Tm.fmapT X).den ρ = mapDen (X.den ρ) := by
-  simp only [Tm.fmapT, Tm.den, Tm.argDen, Prim.den_mapRow]
-
 include hnn in
 /-- `cost(r) = F(r) F(U) sum U`. -/
 theorem Tm.costU_den (ρ : Val) (X : Tm .long .long) :
     (Tm.comp (Tm.fmapT X) (Tm.sumU U)).den ρ = Cost (X.den ρ) (InU U) := by
   funext p z; apply propext
   show (∃ ys, (Tm.fmapT X).den ρ p ys ∧ (Tm.sumU U).den ρ ys z) ↔ _
-  rw [Tm.fmapT_den', Tm.sumU_den U hnn]; unfold Cost CostI
+  rw [Tm.fmap_den, Tm.sumU_den U hnn]; unfold Cost CostI
   constructor
   · rintro ⟨ys, hm, ha, hz, he⟩; exact ⟨hz, ys, hm, ha, he.symm⟩
   · rintro ⟨hz, ys, hm, ha, he⟩; exact ⟨ys, hm, ha, hz, he.symm⟩
