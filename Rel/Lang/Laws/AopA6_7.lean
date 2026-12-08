@@ -140,10 +140,6 @@ theorem Tm.star_den {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) (ρ : Val) 
 /-- `star(R)` as a term. -/
 abbrev Tm.star {A : Obj} (R : Tm A A) : Tm A A := Tm.arg (Tm.prim (rowOf "star") : Tm A A) R
 
-theorem Tm.star_le_of_preorder_den {A : Obj} {R X : Tm A A} (ρ : Val) (hr : (Tm.id (A := A)).den ρ ≤ X.den ρ)
-    (ht : (Tm.comp X X).den ρ ≤ X.den ρ) (hR : R.den ρ ≤ X.den ρ) : (Tm.star R).den ρ ≤ X.den ρ := by
-  simp only [Tm.den, Tm.star_den]; exact cstar_le_of_preorder hr ht hR
-
 theorem Tm.star_simulation_den {X Y : Obj} {A : Tm Y Y} {B : Tm X Y} {C : Tm X X} (ρ : Val)
     (h : (Tm.comp B A).den ρ ≤ (Tm.comp C B).den ρ) :
     (Tm.comp B (Tm.star A)).den ρ ≤ (Tm.comp (Tm.star C) B).den ρ := by
