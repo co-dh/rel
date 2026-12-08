@@ -105,6 +105,9 @@ rel_program prelude where
     simple(f : A ⟶ B) ≜ f°f ⊑ 𝟙                                   -- f relates each input to at most one output
     theorem meetComm(R : A ⟶ B, S : A ⟶ B) : R ∩ S = S ∩ R by Rel.Lang.Tm.meetComm_den
     theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.Tm.meetLe_den
+    theorem leJoinL(R : A ⟶ B, S : A ⟶ B) : R ⊑ R ∪ S by Rel.Lang.Tm.leJoinL_den
+    theorem leJoinR(R : A ⟶ B, S : A ⟶ B) : S ⊑ R ∪ S by Rel.Lang.Tm.leJoinR_den
+    theorem juncMono(R : A ⟶ C, R' : A ⟶ C, S : B ⟶ C, S' : B ⟶ C) if R ⊑ R', S ⊑ S' then [R, S] ⊑ [R', S'] by Rel.Lang.Tm.juncMono_den
     theorem compMono(T : A ⟶ B, R : B ⟶ D, S : B ⟶ D) if R ⊑ S then T R ⊑ T S by Rel.Lang.Tm.compMono_den
     theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den
     theorem meetOfLe(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then R ∩ S = R by Rel.Lang.Tm.meet_of_le_den

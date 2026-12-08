@@ -70,4 +70,21 @@ theorem Tm.dom_comp_dom_den {A B C : Obj} {R : Tm A B} {S : Tm B C} (ρ : Val) :
     ⟨fun ⟨e, _, ⟨d, hr, hs⟩, _⟩ => ⟨e, d, ⟨d, hr, rfl, _, hs, hs⟩, ⟨d, e ▸ hr, rfl, _, hs, hs⟩⟩,
      fun ⟨e, _, ⟨d, hr, _, c, hs, _⟩, _⟩ => ⟨e, c, ⟨d, hr, hs⟩, ⟨d, e ▸ hr, hs⟩⟩⟩
 
+/-- `R ≤ R ∪ S`. -/
+theorem Tm.leJoinL_den {A B : Obj} {R S : Tm A B} (ρ : Val) :
+    LE.le (Tm.den ρ R) (Tm.den ρ (R.join S)) :=
+  le_sup_left
+
+/-- `S ≤ R ∪ S`. -/
+theorem Tm.leJoinR_den {A B : Obj} {R S : Tm A B} (ρ : Val) :
+    LE.le (Tm.den ρ S) (Tm.den ρ (R.join S)) :=
+  le_sup_right
+
+/-- `R ≤ R', S ≤ S' ⟹ [R, S] ≤ [R', S']`. -/
+theorem Tm.juncMono_den {A B C : Obj} {R R' : Tm A C} {S S' : Tm B C} (ρ : Val)
+    (hR : R.den ρ ≤ R'.den ρ) (hS : S.den ρ ≤ S'.den ρ) :
+    (Tm.join (.comp (.conv .inl) R) (.comp (.conv .inr) S)).den ρ ≤
+      (Tm.join (.comp (.conv .inl) R') (.comp (.conv .inr) S')).den ρ :=
+  sup_le_sup (comp_le' (_root_.le_refl _) hR) (comp_le' (_root_.le_refl _) hS)
+
 end Rel.Lang
