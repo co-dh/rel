@@ -223,7 +223,7 @@ rel_program listFix where
 
     -- `pairProdMap` is aopA5_2's; aopA5_3's `juncComp` is restated, its program being red
     theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
-    theorem inlJunc(Z : A ⟶ G, U : B ⟶ G) : inl [Z, U] = Z by Rel.Lang.Tm.gInl_den
+    theorem inlJunc(Z : A ⟶ G, U : B ⟶ G) : inl [Z, U] = Z by Rel.Lang.Tm.gFnInl_den
     theorem inrJunc(Z : A ⟶ G, U : B ⟶ G) : inr [Z, U] = U by Rel.Lang.Tm.gInr_den
     theorem prodComp(R : C ⟶ D, S : D ⟶ E) : (𝟙×R)(𝟙×S) = (𝟙×(R S)) := calc
       (𝟙×R)(𝟙×S)

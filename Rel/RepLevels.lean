@@ -344,11 +344,6 @@ theorem sum_range_add (w : Nat → Nat) (a d : Nat) :
     ((List.range (a + d)).map w).sum = ((List.range a).map w).sum + ((List.range d).map fun i => w (a + i)).sum := by
   rw [List.range_add]; simp [List.map_map, Function.comp_def]
 
-/-- `kgather` of a null-free column is null-free. -/
-theorem kgather_nul {m n : USize} {ix e o : Enc} (h : kgather m ix n e = .ok o) (hN : hasNul e = false) :
-    hasNul o = false := by
-  rw [kgather_plain h hN]; exact hasNul_wordsFoR _
-
 /-- **The row/m/s steps of `Tab.levels`** (c7.2): with `r'` the payload rows in sorted order (`row (g q)`), `c` their
 arities `ar (row (g q))`, `e` the arities summed before each (`Σ_{u<t} w u`, `w u = ar (row (g u))`), and `s` that sum
 less the one before the level's first sorted row `F[lev t]`: `s[t] = Σ_{F[lev t] ≤ u < t} w u`, as words. -/
@@ -381,7 +376,7 @@ theorem levels_rows {T m : USize} {r p r' nx c P e gw f h1 h2 s : Enc} {g F : Li
   have R' : ∀ t < T.toNat, (raw .i64 T r')[t]?.getD 0 = (row (g.getD t 0)).toUInt64 := fun t ht => by
     rw [(kgather_word hr' hrn t ht).2, hpw t ht, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; have := hgT t ht; omega)]
     exact (hrow _ (hgT t ht)).2
-  have hcn := kgather_nul hc hnn
+  have hcn := kgather_noNul hc hnn
   have C : ∀ t < T.toNat, (raw .i64 T c)[t]?.getD 0 = (ar (row (g.getD t 0))).toUInt64 := fun t ht => by
     have hb := (hrow _ (hgT t ht)).1
     rw [(kgather_word hc hnn t ht).2, R' t ht, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
@@ -402,8 +397,8 @@ theorem levels_rows {T m : USize} {r p r' nx c P e gw f h1 h2 s : Enc} {g F : Li
     rw [hf]; exact (wordsFoR_closed _ (by rw [hkU, hkF]; simp)).2.1
   have hgww : raw .i64 T gw = Array.ofFn (n := T.toNat) fun i => (lev i.1).toUInt64 := by
     rw [hgw]; exact (wordsFoR_closed _ (by simp)).2.1
-  have hh1n := kgather_nul h1h hen
-  have h2n := kgather_nul h2h hh1n
+  have hh1n := kgather_noNul h1h hen
+  have h2n := kgather_noNul h2h hh1n
   intro t ht
   refine ⟨R' t ht, C t ht, E t ht, ?_⟩
   obtain ⟨hlk, hh2⟩ := kgather_word h2h hh1n t ht
@@ -507,7 +502,7 @@ theorem levels_children {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F :
   obtain ⟨hTn, hpro⟩ := levels_prologue hn63 hm63 hse hb hs hw hex hgb hr hdr hdb hdn'
   have hTx : T.toNat = xs.length := by rw [hTn, hlen]
   have hT63 : T.toNat < 2 ^ 63 := by rw [hTn, cellNodes_length]; exact hs
-  have hnb : hasNul b = false := kgather_nul hgb lo.plain
+  have hnb : hasNul b = false := kgather_noNul hgb lo.plain
   have hnu : hasNul u = false := expand_plain hex
   have hrn : hasNul r = false := (colMap_closed (by lockstep) hr).2.2
   have hnn : hasNul nx = false := (Lang.PF.nX_closed S hnS).2

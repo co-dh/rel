@@ -39,13 +39,6 @@ theorem filtStepCons {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _
   · rintro ⟨u, hu, hS⟩
     exact Or.inr ⟨(x, xs), rfl, (x, u), ⟨rfl, hu⟩, hS⟩
 
-theorem filtMapNil {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (w : List B.El) :
-    mapDen T ([] : List A.El) w ↔ w = [] := by
-  rw [mapDen_iff]
-  constructor
-  · rintro ⟨hl, -⟩; exact List.length_eq_zero_iff.1 (by simpa using hl)
-  · rintro rfl; exact ⟨rfl, fun t ht => absurd ht (by simp)⟩
-
 /-- The fixed-point equation of `⦇[nil, cons ∪ π₂]⦈ʳ ≫ F(P)` at the step `⟨π₁P, π₂⟩cons ∪ π₂`, for any `P`: the
 cons list `x :: xs` keeps its head (which `P` must relate to its image) or drops it. -/
 theorem filtSubseq_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
@@ -61,10 +54,10 @@ theorem filtSubseq_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel
     rw [filtStepNil, hTe']
     constructor
     · rintro rfl
-      exact ⟨[], (foldrDen_empty Te Ssub []).2 ((hTe []).2 rfl), (filtMapNil P []).2 rfl⟩
+      exact ⟨[], (foldrDen_empty Te Ssub []).2 ((hTe []).2 rfl), (mapDen_nil_iff P []).2 rfl⟩
     · rintro ⟨v, hv, hm⟩
       obtain rfl := (hTe v).1 ((foldrDen_empty Te Ssub v).1 hv)
-      exact (filtMapNil P w).1 hm
+      exact (mapDen_nil_iff P w).1 hm
   | cons x xs =>
     rw [filtStepCons]
     constructor

@@ -439,7 +439,7 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
     rw [Nat.add_sub_cancel' hi, sum_range_succ'] at this; omega
   have hcek : (raw .i64 K ce)[k]?.getD 0 = (((List.range i).map fun j => cellWord up j - cellWord lo j).sum +
       (cellWord up i - cellWord lo i)).toUInt64 := by
-    obtain ⟨-, e1⟩ := kgather_word hce (kgather_nul hge (colPrefix_closed hP).2.2) k hk
+    obtain ⟨-, e1⟩ := kgather_word hce (kgather_noNul hge (colPrefix_closed hP).2.2) k hk
     obtain ⟨-, e2⟩ := kgather_word hge (colPrefix_closed hP).2.2 x hxT
     obtain ⟨hG, -⟩ := hrun i hi x (by omega) (by omega)
     rw [e1, hwxn, e2, hG, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega), hPw i hi, sum_range_succ']
@@ -449,8 +449,8 @@ theorem alphaConvK_words {F : Lang.PF Obj true} {n m T K : USize} {lo up : Arr .
     · simp
     · have := (hmem y).1 (List.mem_of_getElem? hy); simp; omega
   have henk : (raw .i64 K en)[k]?.getD 0 = (x + size xs x).toUInt64 := by
-    have hnxN := kgather_nul hnx (Verify.kscatter_plain hsc (whereCol_closed hwh).2)
-    have hceN := kgather_nul hce (kgather_nul hge (colPrefix_closed hP).2.2)
+    have hnxN := kgather_noNul hnx (Verify.kscatter_plain hsc (whereCol_closed hwh).2)
+    have hceN := kgather_noNul hce (kgather_noNul hge (colPrefix_closed hP).2.2)
     have e := (colMap_raw hen (hF := Or.inr fun p hp => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> assumption)).2.2.2 k hk
     rw [hnxk, hcek, eval_min_nat (by rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega)

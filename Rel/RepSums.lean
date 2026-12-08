@@ -18,32 +18,6 @@ namespace Rel
 open  Rel.Kernel Rel.Verify Rel.Rep
 open scoped Rel.Core.Rel
 
-/-- Flipping the top bit `b` of a word of `b + 1` bits adds `2^b` below it and takes `2^b` off above it. -/
-theorem Nat.xor_top {b x : Nat} (hx : x < 2 ^ (b + 1)) :
-    x ^^^ 2 ^ b = if x < 2 ^ b then x + 2 ^ b else x - 2 ^ b := by
-  have hb : 2 ^ (b + 1) = 2 * 2 ^ b := by rw [Nat.pow_succ, Nat.mul_comm]
-  have key : ∀ y < 2 ^ b, y ^^^ 2 ^ b = y + 2 ^ b := fun y hy => by
-    rw [Nat.add_comm]
-    apply Nat.eq_of_testBit_eq; intro i
-    rw [Nat.testBit_xor, Nat.testBit_two_pow]
-    rcases Nat.lt_trichotomy i b with hi | rfl | hi
-    · rw [Nat.testBit_two_pow_add_gt hi, decide_eq_false (by omega : ¬ b = i)]; simp
-    · rw [Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hy]; simp
-    · have h1 : 2 ^ b + y < 2 ^ i := Nat.lt_of_lt_of_le (by omega) (Nat.pow_le_pow_right (by omega) hi)
-      rw [Nat.testBit_lt_two_pow h1, Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hy (Nat.pow_le_pow_right
-        (by omega) (Nat.le_of_lt hi))), decide_eq_false (by omega : ¬ b = i)]; simp
-  split
-  · exact key x ‹_›
-  · have e := key (x - 2 ^ b) (by omega)
-    rw [show x - 2 ^ b + 2 ^ b = x by omega] at e
-    have e' : x ^^^ 2 ^ b = (x - 2 ^ b ^^^ 2 ^ b) ^^^ 2 ^ b := by rw [e]
-    rw [e', Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
-
-
-
-
-
-
 /-- `kseen` read every column it was given: `ascCol` answers on each. -/
 theorem kseen_codes {n : USize} {es : List (AscKey × Enc)} {r : Nat × Enc × Enc} (h : kseen n es = .ok r) :
     ∃ cs, es.mapM (ascCol n) = .ok cs := by
@@ -329,7 +303,7 @@ theorem ordCode_signed {w : Nat} (h1 : 1 ≤ w) (h8 : w ≤ 8) (u : UInt64) :
   have e : 8 * w = 8 * w - 1 + 1 := by omega
   simp only [ordCode, Bool.false_eq_true, ↓reduceIte, UInt64.toNat_xor, hm, ht]
   rw [e] at hx ⊢
-  rw [Nat.add_sub_cancel, Nat.xor_top hx]
+  rw [Nat.add_sub_cancel, Verify.xor_top _ _ hx]
   have hb : 2 ^ (8 * w - 1 + 1) = 2 * 2 ^ (8 * w - 1) := by rw [Nat.pow_succ, Nat.mul_comm]
   rw [hb] at hx ⊢
   generalize u.toNat % (2 * 2 ^ (8 * w - 1)) = m at hx ⊢

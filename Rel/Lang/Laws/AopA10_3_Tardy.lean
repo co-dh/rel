@@ -1,4 +1,5 @@
 import Rel.Lang.Laws.Map
+import Rel.Lang.Laws.AopA9_3_Bracket
 
 /-! # Laws of freyd §10.3 `AOP/A10_3_Tardy.lean` that name no relator, on the concrete core
 
@@ -30,20 +31,5 @@ theorem Tm.gInr_den {A B C : Obj} {Z : Tm A C} {P : Tm B C} (ρ : Val) :
       exact hp
   · intro hp
     exact ⟨Sum.inr b, rfl, Or.inr ⟨b, rfl, hp⟩⟩
-
-/-- `inl [Z,P] = Z`: the first arm of a junction. -/
-theorem Tm.gInl_den {A B C : Obj} {Z : Tm A C} {P : Tm B C} (ρ : Val) :
-    (Tm.comp Tm.inl (Tm.join (Tm.comp Tm.inl.conv Z) (Tm.comp Tm.inr.conv P))).den ρ = Z.den ρ := by
-  simp only [Tm.den]
-  refine Core.Rel.ext fun a c => ?_
-  constructor
-  · rintro ⟨s, (hs : s = Sum.inl a), h | h⟩
-    · obtain ⟨x, (hx : s = Sum.inl x), hz⟩ := h
-      obtain rfl := Sum.inl.inj (hs.symm.trans hx)
-      exact hz
-    · obtain ⟨y, (hy : s = Sum.inr y), _⟩ := h
-      exact absurd (hs.symm.trans hy) Sum.inl_ne_inr
-  · intro hz
-    exact ⟨Sum.inl a, rfl, Or.inl ⟨a, rfl, hz⟩⟩
 
 end Rel.Lang

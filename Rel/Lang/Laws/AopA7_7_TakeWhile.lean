@@ -33,10 +33,10 @@ theorem twPrefix_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (
     rw [filtStepNil, hTe']
     constructor
     · rintro rfl
-      exact ⟨[], (foldrDen_empty Te Spre []).2 ((hTe []).2 rfl), (filtMapNil P []).2 rfl⟩
+      exact ⟨[], (foldrDen_empty Te Spre []).2 ((hTe []).2 rfl), (mapDen_nil_iff P []).2 rfl⟩
     · rintro ⟨v, hv, hm⟩
       obtain rfl := (hTe v).1 ((foldrDen_empty Te Spre v).1 hv)
-      exact (filtMapNil P w).1 hm
+      exact (mapDen_nil_iff P w).1 hm
   | cons x xs =>
     rw [filtStepCons]
     constructor
@@ -44,11 +44,11 @@ theorem twPrefix_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (
       rcases (hS' x u w).1 hS with ⟨a, hP, rfl⟩ | rfl
       · exact ⟨x :: v, (foldrDen_cons Te Spre x xs _).2 ⟨v, hv, (hSub x v _).2 (Or.inr rfl)⟩,
           (mapDen_cons_iff P x v _).2 ⟨a, u, rfl, hP, hm⟩⟩
-      · exact ⟨[], (foldrDen_cons Te Spre x xs _).2 ⟨v, hv, (hSub x v _).2 (Or.inl rfl)⟩, (filtMapNil P []).2 rfl⟩
+      · exact ⟨[], (foldrDen_cons Te Spre x xs _).2 ⟨v, hv, (hSub x v _).2 (Or.inl rfl)⟩, (mapDen_nil_iff P []).2 rfl⟩
     · rintro ⟨v, hv, hm⟩
       obtain ⟨y, hy, hS⟩ := (foldrDen_cons Te Spre x xs v).1 hv
       rcases (hSub x y v).1 hS with rfl | rfl
-      · exact ⟨[], ⟨[], hnil xs, (filtMapNil P []).2 rfl⟩, (hS' x [] w).2 (Or.inr ((filtMapNil P w).1 hm))⟩
+      · exact ⟨[], ⟨[], hnil xs, (mapDen_nil_iff P []).2 rfl⟩, (hS' x [] w).2 (Or.inr ((mapDen_nil_iff P w).1 hm))⟩
       · obtain ⟨a, ws, rfl, hP, hws⟩ := (mapDen_cons_iff P x y w).1 hm
         exact ⟨ws, ⟨y, hy, hws⟩, (hS' x ws _).2 (Or.inl ⟨a, hP, rfl⟩)⟩
 

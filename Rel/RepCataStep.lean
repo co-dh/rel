@@ -514,14 +514,14 @@ theorem levels_nul {n m : USize} {lo up : Arr .i64 n} {d : Arr .i64 m} {F : Lang
   obtain ⟨w, G, u, b, r, dr, db, dn, nx, T, dv, p, k, gw, f, r', c, P, e, h1, h2, s, hw, hex, hgb, hr, hdr, hdb, hdn,
     ha, hk, hr', hnS, hc, hP, he, h1h, h2h, hs, _, hL⟩ := Tab.levels_unfold h
   subst hL
-  have hnb : hasNul b = false := kgather_nul hgb lo.plain
+  have hnb : hasNul b = false := kgather_noNul hgb lo.plain
   have hnu : hasNul u = false := expand_plain hex
   have hrn : hasNul r = false := (colMap_closed (by lockstep) hr).2.2
   have hnn : hasNul nx = false := (Lang.PF.nX_closed S hnS).2
   have hen : hasNul e = false := (colMap_closed (by lockstep) he).2.2
-  have hh1n : hasNul h1 = false := kgather_nul h1h hen
-  have h2n : hasNul h2 = false := kgather_nul h2h hh1n
-  exact ⟨kgather_nul hr' hrn, kgather_nul hc hnn, (colMap_closed (by lockstep) hs).2.2⟩
+  have hh1n : hasNul h1 = false := kgather_noNul h1h hen
+  have h2n : hasNul h2 = false := kgather_noNul h2h hh1n
+  exact ⟨kgather_noNul hr' hrn, kgather_noNul hc hnn, (colMap_closed (by lockstep) hs).2.2⟩
 
 /-- A band column `b` that `ValsB.asOpt` reads off a side `WFOn` at `P` is null off `P`. -/
 theorem ValsB.asOpt_null {n : USize} {t : QAtomicType} (ht : t ≠ .general) {A : Obj} {r : ValsB true A n}
@@ -747,7 +747,7 @@ theorem cata_ar_facts {F : Lang.PF Obj true} {m : USize} {S : Lang.PF.Cols false
     hasNul ms = false ∧
       (∀ r : Fin c.toNat, (raw .i64 c ms)[r.1]?.getD 0 = (F.Sh.2 (Lang.PF.row Sl r)).toUInt64) ∧
       ∀ r : Fin c.toNat, F.Sh.2 (Lang.PF.row Sl r) < 2 ^ 63 :=
-  ⟨kgather_nul hms hnm, levelArity_word hSl hp hix hms hc hn hnm haT har, fun r => by
+  ⟨kgather_noNul hms hnm, levelArity_word hSl hp hix hms hc hn hnm haT har, fun r => by
     obtain ⟨i, h1, h2⟩ := Tab.levelShapes_row hSl hc hn haT r
     obtain ⟨i', h1', -, h3⟩ := har (a.toNat + r.1) (by have := r.2; omega)
     have : i = i' := Fin.ext (by omega)
@@ -1285,7 +1285,7 @@ theorem Tab.cataRelStep_rep {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo u
   obtain ⟨hmn, hw64, hlt⟩ := cata_ar_facts hSl hpp hix hms hc hn hnm haT har
   have har1 := cata_ar_le_one hSl hpp hix hms hc hn hnm haT har hkk1 hm1 hw1 hK1
   have hSl' := Tab.levelShapes_wf hSl hSw
-  have hsln : hasNul sl = false := kgather_nul hsl hns
+  have hsln : hasNul sl = false := kgather_noNul hsl hns
   have hslw := levelS_word hpp hix hsl hc hns haT hs
   have wL : Tab.WF (⟨nl, kl, RL⟩ : Tab (.atom .i64) (F.app fun _ => B)) := cataStep_wL wW hSl' hlt hw64 hmn hkk0 hm0 hw0 hnone0 hgl hRL hpl h64
   have hL := cataStep_L_hyps wW hlt hw64 hmn hkk0 hm0 hw0 hz hnone0 hgl hRL h64
@@ -1365,7 +1365,7 @@ theorem Tab.cataRelStep_wf {F : Lang.PF Obj true} {n m : USize} {B : Obj} {lo up
   have haT : a.toNat + c.toNat ≤ L.T.toNat := by omega
   obtain ⟨hmn, hw64, hlt⟩ := cata_ar_facts hSl hpp hix hms hc hn hnm haT har
   have hSl' := Tab.levelShapes_wf hSl hSw
-  have hsln : hasNul sl = false := kgather_nul hsl hns
+  have hsln : hasNul sl = false := kgather_noNul hsl hns
   have hslw := levelS_word hpp hix hsl hc hns haT hs
   have wL : Tab.WF (⟨nl, kl, RL⟩ : Tab (.atom .i64) (F.app fun _ => B)) := cataStep_wL wW hSl' hlt hw64 hmn hkk0 hm0 hw0 hnone0 hgl hRL hpl h64
   have wR : Tab.WF (⟨nu, ku, kck⟩ : Tab (.atom .i64) (.atom .i64)) :=
