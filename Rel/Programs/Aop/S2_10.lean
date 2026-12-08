@@ -14,7 +14,10 @@ rel_program aopS2_10 where
     theorem recipInter(R : A ⟶ B, S : A ⟶ B) : (R ∩ S)° = R° ∩ S° by Rel.Lang.Tm.recip_inter_den  -- Freyd.Alg.Allegory.recip_inter, 00-laws.typ:20
     theorem recipMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then R° ⊑ S° by Rel.Lang.Tm.recip_mono_den  -- Freyd.Alg.recip_mono, 00-laws.typ:240
     theorem domInter(R : A ⟶ B, S : A ⟶ B) : dom(R ∩ S) = 𝟙 ∩ (S R°) by Rel.Lang.Tm.dom_inter_den  -- Freyd.Alg.dom_inter, 00-laws.typ:267
-    theorem domCompLe(R : A ⟶ B, S : B ⟶ C) : dom(R S) ⊑ dom(R) by Rel.Lang.Tm.dom_comp_le_den  -- Freyd.Alg.dom_comp_le, 00-laws.typ:265
+    theorem domCompLe(R : A ⟶ B, S : B ⟶ C) : dom(R S) ⊑ dom(R) := calc  -- Freyd.Alg.dom_comp_le, 00-laws.typ:265
+      dom(R S)
+        ⊑ := domComp(R, S)
+      dom(R)
     -- Freyd.Alg.entire_comp, 00-laws.typ:275
     theorem entireComp(R : A ⟶ B, S : B ⟶ C) if hR : dom(R) = 𝟙, hS : dom(S) = 𝟙 then dom(R S) = 𝟙 := calc
       dom(R S)
