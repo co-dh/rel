@@ -23,11 +23,11 @@
     "id": "9.9",
     "name": "推导改写成calc",
     "mark": "◐",
-    "hold": "80% auto-dispatch stopped by owner 2026-11-27; 9.9a waits for an owner start",
+    "hold": "",
     "deps": [],
     "sha": "",
     "content": "companion Lean proofs also as rel_program calc (9.9a); diagram exporter is 9.9b",
-    "note": "决定（owner 2026-11-26）：companion 的 Lean 证明与 Rel 版本两份都留；freyd AOP/A*.lean 的 Lean 证明不动。决定（owner 2026-11-26，定 D）：rel 自带图导出器（读 rel_program 的 calc，经 rel 的 parser/Tm，不做字符串匹配）暂不做；freyd 的 diag-export 不能 import rel，所以导出器若做就在 rel 里，输出与 freyd 同一种图数据",
+    "note": "决定（owner 2026-11-26）：companion 的 Lean 证明与 Rel 版本两份都留；freyd AOP/A*.lean 的 Lean 证明不动。决定（owner 2026-11-26，定 D）：rel 自带图导出器（读 rel_program 的 calc，经 rel 的 parser/Tm，不做字符串匹配）暂不做；freyd 的 diag-export 不能 import rel，所以导出器若做就在 rel 里，输出与 freyd 同一种图数据 2026-12-08 owner D: start 9.9a after the current batch (gate-batch4, FUSED-MEASURE) lands.",
     "what": "freyd 仓库的伴读材料里有一批用 Lean 写的算法推导证明。这一项把它们逐条改写成 Rel 语言里的推导（calc），让 rel 自己就能检查。"
   },
   {
