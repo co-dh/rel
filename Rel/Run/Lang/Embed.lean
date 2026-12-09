@@ -1473,6 +1473,13 @@ def callDenProcs : MetaM Meta.Simp.Simprocs := do
     return s.addCore (← Meta.DiscrTree.mkPath p) `Rel.Lang.Embed.callDen false (.inl callDen)
 
 
+/-- `e` with each `Obj.El A` reduced (`Set A.El × Set B.El`, not `(A.set.prod B.set).El`): the type a Lean term
+    beside it meets at reducible transparency, where `Obj.El` does not unfold. -/
+def elReduce (e : Lean.Expr) : MetaM Lean.Expr := Meta.transform e (post := fun s => do
+  if !s.isAppOfArity ``Rel.Obj.El 1 then return .continue
+  let s' ← Meta.whnfR s
+  return if s' == s then .done s else .visit s')
+
 /-- One definition `c`'s link to `Core.Rel` (CALC-LEAN L3, `doc/calc-lean.zh.typ`): `c.rel`, the meaning of its term
     `t` with each variable its reduced meaning reads (`ρ k P Q`) a parameter, over the objects `atoms` stands
     at; `c.den : ⟦t⟧ρ = c.rel X (ρ k P Q)…` by `simp only` over `denRules`, `@[rel_den]` and `callDen` (a caller
@@ -1571,10 +1578,7 @@ def genRel (ρ : Lean.Expr) (m : DenMemo) (c : Name) (atoms : List Lean.Expr) (b
       let v ← Meta.mkLambdaFVars (xs ++ rs) e
       -- typed at each `Obj.El` reduced (`Set A.El × Set B.El`, not `(A.set.prod B.set).El`): the type a Lean term
       -- beside it in a `lean` theorem meets
-      let ty ← Meta.transform (← Meta.inferType v) (post := fun s => do
-        if !s.isAppOfArity ``Rel.Obj.El 1 then return .continue
-        let s' ← Meta.whnfD s
-        return if s' == s then .done s else .visit s')
+      let ty ← elReduce (← Meta.inferType v)
       addRelDef relC v (.regular (getMaxHeight (← getEnv) v + 1)) (some ty)
       pure (mkAppN (mkConst relC) (xs ++ ps))
   let eq ← Meta.mkEq lhs rhs
@@ -1594,11 +1598,84 @@ def relDenMemo : MetaM DenMemo := do
   return { m with ctx := m.ctx.setSimpTheorems (m.ctx.simpTheorems.push (← ext.getTheorems)),
                   procs := #[← procs.getSimprocs, ← callDenProcs] }
 
+/-- The programs whose names a `lean` theorem of `n` reads by its short name, in shadowing order: those `os` opens,
+    then `n`. -/
+def scopeProgs (reg : Expand.Registry) (n : Name) (os : List OpenDecl) : List Name :=
+  os.filterMap (fun | .simple p _ => if reg.progs.any (·.1 == p) then some p else none | _ => none) ++ [n]
+
+/-- The definitions and objects of the program `p`, each by its short name with its constant. -/
+def progNames (reg : Expand.Registry) (p : Name) : List (String × Name) :=
+  reg.exts.toList.filterMap fun (c, _, h) => match c with
+    | .str q x => if h == p && q == p then some (x, c) else none
+    | _ => none
+
+/-- The `rel` each short name of the programs `progs` reads as: one per name, a later program's shadowing an
+    earlier one's. -/
+def scopeRels (env : Environment) (reg : Expand.Registry) (progs : List Name) : Std.HashMap String Name :=
+  progs.foldl (fun m p => (progNames reg p).foldl (fun m (x, c) =>
+    if env.contains (c ++ `rel) then m.insert x (c ++ `rel) else m.erase x) m) ∅
+
+/-- Whether `e`'s type is a relation `α → β → Prop`. -/
+def isRelation (e : Lean.Expr) : MetaM Bool := do
+  Meta.forallTelescopeReducing (← Meta.inferType e) fun as b => pure (as.size == 2 && b.isProp)
+
+/-- Whether `e` holds a relation that reads none of the parameters `rs` (`inl`, `graph f`, `𝟙`, `⦇…⦈` over them):
+    a body with none is an operator on its parameters alone (`unenum(I, D) ≜ I D`), whose fold would rename every
+    composite of its shape. -/
+partial def holdsRel (rs : Array Lean.Expr) (e : Lean.Expr) : MetaM Bool := do
+  if !e.hasLooseBVars && !e.hasAnyFVar (fun x => rs.contains (.fvar x)) && (e.isApp || e.isConst) then
+    if ← isRelation e then return true
+  match e with
+  | .app f a => holdsRel rs f <||> holdsRel rs a
+  | .lam _ _ b _ | .mdata _ b => holdsRel rs b
+  | _ => pure false
+
+/-- `n`'s fold set (CALC-LEAN K3): what `genCore` derives, read in the program's vocabulary. `≫` right-nested
+    (`denSimp`'s nesting, and most `lean` rows'); `⟨π₁R, π₂S⟩` as `R×S`; each definition `c` of `cs` (`junc`, the
+    `rel` of each name the program reads) folded back over its body at priority `p`, smaller bodies first so a
+    caller's body is read with its callees folded, and also as the head of a longer chain (`body ≫ Z`). -/
+def foldSet (cs : List (Name × Nat)) : MetaM Meta.Simp.Context := withCurrHeartbeats do
+  let mut s : Meta.SimpTheorems := {}
+  for c in [`Relation.comp_assoc, `Rel.Core.Rel.rpair_comp_eq_rprodMap, `Rel.Core.Rel.rpair_fst_eq_rprodMap,
+      `Rel.Core.Rel.rpair_snd_eq_rprodMap] do
+    s ← s.addConst c
+  let assoc ← Meta.Simp.mkContext (simpTheorems := #[← ({} : Meta.SimpTheorems).addConst `Relation.comp_assoc])
+  -- a relator's map is a reducible `abbrev` (`genRel`): the same term to a reducible match, nothing to fold
+  -- a theorem's `t.rel` (the scope names it too) has no body to fold
+  let defs ← cs.filterMapM fun (c, p) => do
+    match ← getConstInfo c with
+    | .defnInfo i => return if (← getReducibilityStatus c) == .reducible then none else some (i.value.approxDepth, i, p)
+    | .thmInfo _ => return none
+    | _ => throwError "rel_program: fold: `{c}` is neither a definition nor a theorem"
+  for (_, i, p) in defs.toArray.qsort (·.1 < ·.1) do
+    s ← withCurrHeartbeats <| Meta.lambdaTelescope i.value fun bs b => do
+      -- the relation parameters, not the objects or types the body is over (`junc`'s `α β γ`)
+      let rs ← bs.filterM isRelation
+      unless ← holdsRel rs b do return s
+      let (r, _) ← Meta.simp b (← Meta.Simp.mkContext (simpTheorems := #[s]))
+      let lhs := r.expr
+      -- a binder the folded body does not show is one simp could not assign
+      unless bs.all (·.occurs lhs) do return s
+      let rhs := mkAppN (.const i.name (i.levelParams.map .param)) bs
+      let pf ← Meta.mkExpectedTypeHint (← Meta.mkEqSymm (← r.getProof)) (← Meta.mkEq lhs rhs)
+      let ls := i.levelParams.toArray
+      let s ← s.add (.other (i.name ++ `fold)) ls (← Meta.mkLambdaFVars bs pf) (prio := p)
+      unless lhs.isAppOfArity `Relation.Comp 5 do return s
+      let #[α, _, γ, _, _] := lhs.getAppArgs | return s
+      -- `body ≫ Z` right-nested: the body as the head of a longer chain, where no subterm is the body alone
+      Meta.withLocalDeclD `δ (← Meta.inferType γ) fun δ => do
+      Meta.withLocalDeclD `Z (← mkArrow γ (← mkArrow δ (mkSort 0))) fun Z => do
+        let (c, _) ← Meta.simp (← Meta.mkAppM `Relation.Comp #[lhs, Z]) assoc
+        let f ← Meta.mkAppOptM `Relation.Comp #[some α, some γ, some δ]
+        let pf ← Meta.mkEqTrans (← Meta.mkEqSymm (← c.getProof)) (← Meta.mkCongrFun (← Meta.mkCongrArg f pf) Z)
+        s.add (.other (i.name ++ `foldChain)) ls (← Meta.mkLambdaFVars (bs ++ #[δ, Z]) pf) (prio := p)
+  Meta.Simp.mkContext (simpTheorems := #[s])
+
 /-- The theorem `t`'s Core reading `relC` (CALC-LEAN): `pf = n.proof.t : ∀ σ ρ, ⟦e⟧ρ = ⟦f⟧ρ` read by the same
     `denSimp` as each `d.den`, at the row's object variables `vars` for `σ` and a variable `R` for each parameter read
     `ρ k P Q`, proved by `pf` at the `ρ` binding each `R` (`Val.bind`). Derived, so no row restates it; a `lean`
     theorem reads `t` as it, as it reads a definition `d` as `d.rel`. The reason it is not stated, else. -/
-def genCore (m : DenMemo) (pf relC : Name) (vars : List String) : TermElabM (Option String) := withCurrHeartbeats do
+def genCore (m : DenMemo) (fold : Meta.Simp.Context) (pf relC : Name) (vars : List String) : TermElabM (Option String) := withCurrHeartbeats do
   if (← getEnv).contains relC then return some s!"{relC} is declared already"
   let obj := mkConst ``Rel.Obj
   let val := mkConst `Rel.Lang.Val
@@ -1656,14 +1733,20 @@ def genCore (m : DenMemo) (pf relC : Name) (vars : List String) : TermElabM (Opt
     let motive ← Meta.withLocalDeclD `v (← Meta.inferType R) fun v =>
       Meta.mkLambdaFVars #[v] (cur.replace fun s => if s == p₀ then some v else none)
     pure ((mkApp motive R).headBeta, ← Meta.mkEqNDRec motive h q)
-  let tyR ← Meta.mkForallFVars rs e
+  -- read in the program's vocabulary (`foldSet`), the proof carried over by the fold's equation
+  let fr ← tryCatchRuntimeEx (Except.ok <$> (·.1) <$> Meta.simp e fold) fun ex => return .error (← ex.toMessageData.toString)
+  let fr ← match fr with | .error msg => return some s!"core: fold: {msg.take 200}" | .ok r => pure r
+  -- simp closes `a = a` to `True`: a statement whose two sides fold to one name is a gap, never a vacuous row
+  unless ← Meta.forallTelescope fr.expr fun _ b => return b.isAppOfArity ``Eq 3 || b.isAppOfArity ``LE.le 4 do
+    return some s!"core: fold: the statement became {← Meta.ppExpr fr.expr}"
+  let tyR ← Meta.mkForallFVars rs fr.expr
   let used := xs.filter fun x => x.occurs tyR
   let ty ← Meta.mkForallFVars used tyR
-  let v ← Meta.mkLambdaFVars (used ++ rs) (← Meta.mkExpectedTypeHint h e)
+  let v ← Meta.mkLambdaFVars (used ++ rs) (← Meta.mkEqMP (← fr.getProof) (← Meta.mkExpectedTypeHint h e))
   -- a variable `X` the statement does not read is fixed at the placeholder `general`, as `σ`'s default reads it
   let gen := mkApp (mkConst ``Rel.Obj.atom) (mkConst ``Rel.QAtomicType.general)
   let unused := xs.filter fun x => !used.contains x
-  let ty := ty.replaceFVars unused (unused.map fun _ => gen)
+  let ty ← elReduce (ty.replaceFVars unused (unused.map fun _ => gen))
   let v := v.replaceFVars unused (unused.map fun _ => gen)
   withExporting <| addDecl (.thmDecl { name := relC, levelParams := [], type := ty, value := v })
   return none
@@ -1671,7 +1754,7 @@ def genCore (m : DenMemo) (pf relC : Name) (vars : List String) : TermElabM (Opt
 /-- `genRel` for each definition of the program `n` (`Expand.emit`'s `Read`): its `Once`s, callees first as they were
     elaborated, then its closed definitions; a definition of `prog` with no `den` recorded in `denGaps` with the
     reason. -/
-def genRels (n : Name) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
+def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
   -- a module that does not import the denotation states no `den` (a test of the elaborator alone)
   unless (← getEnv).contains `Rel.Lang.Tm.den do return
   let (ds, _, _, _, _, os, _, ks, dens) := r
@@ -1695,13 +1778,18 @@ def genRels (n : Name) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
       if env.contains (c ++ `rel) || gaps.any (·.1 == c) then none
       else some (c, "no term: a pair test, or a body expanded at each use")
     | _ => none
-  -- each certified theorem `t` read at Core as `n.t.rel`, the name a `lean` theorem reads `t` by (`elabLean`)
+  -- each certified theorem `t` read at Core as `n.t.rel`, the name a `lean` theorem reads `t` by (`elabLean`), in the
+  -- names it reads, `n`'s own first where two bodies agree
+  let reg := Expand.relRegistry.getState env
+  let fold ← if prog.any (· matches .«theorem» ..) then foldSet ((`Rel.Core.Rel.junc, 1000) ::
+      (scopeRels env reg (scopeProgs reg n opens)).toList.map fun (_, c) => (c, if c.getPrefix.getPrefix == n then 1100 else 1000))
+    else Meta.Simp.mkContext
   let thms ← prog.filterMapM fun
     | .«theorem» p t .. => do
       let c := n.str t
       let some cert := r.2.2.2.1.1.lookup p | return none
       unless env.contains (n ++ `proof ++ .mkSimple t) do return none
-      return (← genCore m (n ++ `proof ++ .mkSimple t) (c ++ `rel) (cert.sig.vars.map (·.1))).map (c, ·)
+      return (← genCore m fold (n ++ `proof ++ .mkSimple t) (c ++ `rel) (cert.sig.vars.map (·.1))).map (c, ·)
     | _ => pure none
   for g in gaps ++ bare ++ thms do modifyEnv (denGaps.addEntry · g)
 
@@ -1713,15 +1801,9 @@ def elabLean (n ns : Name) (os : List OpenDecl) (s : Syntax) : CommandElabM Unit
   let d := s[1]
   unless d[1].getKind == ``Parser.Command.theorem do throwErrorAt d "a program states a Lean `theorem` only"
   let reg := Expand.relRegistry.getState (← getEnv)
-  let env ← getEnv
-  let progs := os.filterMap (fun | .simple p _ => if reg.progs.any (·.1 == p) then some p else none | _ => none) ++ [n]
-  let names (p : Name) := reg.exts.toList.filterMap fun (c, _, h) => match c with
-    | .str q x => if h == p && q == p then some (x, c) else none
-    | _ => none
-  -- one renaming per name, the last program's: the opened programs in their order, `n` last
-  let rels := progs.foldl (fun m p => (names p).foldl (fun m (x, c) =>
-    if env.contains (c ++ `rel) then m.insert x (c ++ `rel) else m.erase x) m) (∅ : Std.HashMap String Name)
-  let hidden (p : Name) := (names p).map (Name.mkSimple ·.1)
+  let progs := scopeProgs reg n os
+  let rels := scopeRels (← getEnv) reg progs
+  let hidden (p : Name) := (progNames reg p).map (Name.mkSimple ·.1)
   let os' := os.map fun | .simple p ex => .simple p (if progs.contains p then ex ++ hidden p else ex) | o => o
   let opens := rels.toList.map (fun (x, c) => OpenDecl.explicit (.mkSimple x) c) ++ .simple n (hidden n) :: os'
   let id := d[1][1][0]
@@ -1759,7 +1841,6 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
       | _ => none
     liftTermElabM (certify n prog r.2.2.1 thms inScope)
     liftTermElabM (Expand.emit n r)
-    liftTermElabM (genRels n prog r)
     let objects := prog.filterMap fun | .obj _ o _ => some o | _ => none
     for d in prog do
       if let some (_, e) := Parse.extOf n d then
@@ -1773,6 +1854,8 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
             modifyEnv (Expand.relRegistry.addEntry · (.thm (n.str t) (cert.sig.qualify n objects)))
     modifyEnv (Expand.relRegistry.addEntry · (.prog n ns os))
     modifyEnv (Expand.relRegistry.addEntry · (.chain n homes))
+    -- once the registry holds `n`'s names: its theorems read in its scope (`scopeRels`), its own names in it
+    liftTermElabM (genRels n os prog r)
   for s in leans do elabLean n ns os s
 
 /-- `rel_program n where …`, read in the current namespace and `open`s (module design §2.3): no program is in

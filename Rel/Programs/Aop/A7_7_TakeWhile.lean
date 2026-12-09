@@ -76,6 +76,7 @@ rel_program aopA7_7_TakeWhile where
           (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
               (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ aopA7_7_TakeWhile.discNil.rel) ≫ Q := by
       rw [Relation.comp_eq]
+      simp only [Core.Rel.rpair_fst_eq_rprodMap, Core.Rel.rpair_snd_eq_rprodMap] at hQ ⊢
       refine aopA7_7_TakeWhile.takewhileMonoCons.rel p Q hQ fun _ w h => ?_
       obtain rfl : w = [] := h
       exact ⟨[], rfl, hNil [] [] ⟨(), rfl, rfl⟩⟩

@@ -57,6 +57,21 @@ theorem Rel.rpair_snd_recip {α β γ : Type} (R : Rel α γ) :
   simpa [Relation.comp_eq, show ((@Eq β)° : Rel β β) = Eq from funext fun _ => funext fun _ => propext eq_comm]
     using Rel.rpair_proj_recip R (@Eq β)
 
+/-- `⟨π₁R, π₂S⟩ = R×S`: the product relator as a program names it, not as it elaborates (`Embed.foldSet`). -/
+theorem Rel.rpair_comp_eq_rprodMap {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
+    Rel.rpair (Rel.graph Prod.fst ∘r R) (Rel.graph Prod.snd ∘r S) = Rel.rprodMap R S :=
+  Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨h1 ▸ r, h2 ▸ s⟩, fun ⟨r, s⟩ => ⟨⟨_, rfl, r⟩, _, rfl, s⟩⟩
+
+/-- `⟨π₁, π₂S⟩ = 𝟙×S`: `rpair_comp_eq_rprodMap` at a side already read as `𝟙` (`π₁ 𝟙` is `π₁`). -/
+theorem Rel.rpair_fst_eq_rprodMap {α β δ : Type} (S : Rel β δ) :
+    Rel.rpair (Rel.graph (Prod.fst : α × β → α)) (Rel.graph Prod.snd ∘r S) = Rel.rprodMap (@Eq α) S :=
+  Rel.ext fun _ _ => ⟨fun ⟨h1, _, h2, s⟩ => ⟨h1.symm, h2 ▸ s⟩, fun ⟨h1, s⟩ => ⟨h1.symm, _, rfl, s⟩⟩
+
+/-- `⟨π₁R, π₂⟩ = R×𝟙`, as `rpair_fst_eq_rprodMap`. -/
+theorem Rel.rpair_snd_eq_rprodMap {α β γ : Type} (R : Rel α γ) :
+    Rel.rpair (Rel.graph Prod.fst ∘r R) (Rel.graph (Prod.snd : α × β → β)) = Rel.rprodMap R (@Eq β) :=
+  Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, h2⟩ => ⟨h1 ▸ r, h2.symm⟩, fun ⟨r, h2⟩ => ⟨⟨_, rfl, r⟩, h2.symm⟩⟩
+
 /-- `R + S` on sums is Mathlib's `Sum.LiftRel R S`. -/
 theorem Rel.liftRel_id (α β : Type) : Sum.LiftRel (@Eq α) (@Eq β) = @Eq (α ⊕ β) :=
   Rel.ext fun x y => by
