@@ -380,10 +380,6 @@ theorem Tm.transLax_den {A B : Obj} {os os' : List Obj} {k₁ k₂ k₃ : Nat} {
     rw [hxa] at this
     exact this
 
-/-- `F(R, S) = R + (R×S)` on `F(A, X) = A + A×X`, as the program elaborates the two-place relator. -/
-abbrev Tm.lpMap {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') : Tm (.sum A (.prod A B)) (.sum A' (.prod A' B')) :=
-  .join (.comp (.conv .inl) (.comp R .inl)) (.comp (.conv .inr) (.comp (.pair (.comp .outl R) (.comp .outr S)) .inr))
-
 /-- `F(𝟙,S) = 𝟙 + (𝟙×S)`. -/
 abbrev Tm.nonEmptyMap {A B C : Obj} (S : Tm B C) : Tm (.sum A (.prod A B)) (.sum A (.prod A C)) :=
   Tm.lpMap (Tm.id : Tm A A) S
@@ -461,43 +457,11 @@ theorem Tm.nConv_den (ρ : Val) :
     Tm.den ρ (Tm.id.comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).conv :=
   (Tm.fmap_recip_den ρ).symm
 
-theorem Tm.lpMap_inl (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a : A.El)
-    (z : (Obj.sum A' (.prod A' B')).El) : (Tm.lpMap R S).den ρ (Sum.inl a) z ↔ ∃ a', R.den ρ a a' ∧ z = Sum.inl a' := by
-  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
-    Core.Rel.graph, Core.Rel.rpair]
-  simp
-
-theorem Tm.lpMap_inr (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a : A.El) (b : B.El)
-    (z : (Obj.sum A' (.prod A' B')).El) :
-    (Tm.lpMap R S).den ρ (Sum.inr (a, b)) z ↔ ∃ a' b', R.den ρ a a' ∧ S.den ρ b b' ∧ z = Sum.inr (a', b') := by
-  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
-    Core.Rel.graph, Core.Rel.rpair]
-  simp [eq_comm]
-  constructor
-  · rintro ⟨a', b', ⟨h1, h2⟩, rfl⟩; exact ⟨a', h1, b', h2, rfl⟩
-  · rintro ⟨a', h1, b', h2, rfl⟩; exact ⟨a', b', ⟨h1, h2⟩, rfl⟩
-
-/-- `dom(Λ(F(𝟙,∋)) elems°) = 𝟙`: every `F(𝟙,∋)`-image of `x` is in a list built from `x`. -/
+/-- `dom(Λ(F(𝟙,∋))) = 𝟙`: `Tm.lpMapLamDom_den` at `R = 𝟙`, `S = ∋`. -/
 theorem Tm.cpTotal_den {A B : Obj} (ρ : Val) :
     (Tm.dom (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem B)).lam.toSet).den ρ =
-      (Tm.id (A := .sum A (.prod A (.set B)))).den ρ := by
-  have hid : ∀ {X : Obj} (a b : X.El), (Tm.id : Tm X X).den ρ a b ↔ b = a := fun a b => by
-    simp [Tm.den, eq_comm]
-  rw [Tm.dom_den]
-  apply Core.Rel.ext
-  intro x y
-  refine ⟨fun h => h.1, fun e => ?_⟩
-  obtain ⟨zs, hz⟩ := Tm.entire_of_dom (Tm.lamDom_of_bound ρ (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem B))
-    (fun x => match x with | .inl a => [Sum.inl a] | .inr (a, xs) => xs.1.map fun b => Sum.inr (a, b))
-    (fun x z h => by
-      rcases x with a | ⟨a, xs⟩
-      · obtain ⟨_, ha, rfl⟩ := (Tm.lpMap_inl ρ _ _ a z).1 h
-        rw [(hid _ _).1 ha]; simp
-      · obtain ⟨_, b, ha, hb, rfl⟩ := (Tm.lpMap_inr ρ _ _ a xs z).1 h
-        rw [(hid _ _).1 ha]; exact List.mem_map.2 ⟨b, (Tm.setMem_iff ρ _ _).1 hb, rfl⟩)) x
-  let z := (Obj.sum A (.prod A B)).setOf zs ((lamDen_iff _ _ _).1 hz).1
-  have hz' := (Tm.toSet_iff ρ _ _ z).2 hz
-  exact ⟨e, z, hz', (show x = y from e) ▸ hz'⟩
+      (Tm.id (A := .sum A (.prod A (.set B)))).den ρ :=
+  Tm.lpMapLamDom_den ρ (Tm.dom_lam_id_den ρ) (Tm.setLamMemDom_den ρ)
 
 /-- The image of the partial algebra supplies the unique possible result of its power relator. -/
 theorem Tm.alImage_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os oa : List Obj}

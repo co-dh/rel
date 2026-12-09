@@ -139,6 +139,7 @@ rel_program prelude where
     theorem pConv(R : A ⟶ B) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
     theorem pMap(f : A ⟶ B) if f° f ⊑ 𝟙, 𝟙 ⊑ f f° then P(f) = E(f) by Rel.Lang.Tm.setPMap_den
     theorem pId : P(𝟙) = 𝟙 by Rel.Lang.Tm.pId_den
+    theorem lamSumProdDom(R : A ⟶ B, S : D ⟶ E) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ([R inl, ⟨π₁ R, π₂ S⟩ inr])) = 𝟙 by Rel.Lang.Tm.lpMapLamDom_den  -- F(R,S) = [R inl, ⟨π₁R,π₂S⟩ inr] has a finite image when R and S have
 
 end Rel.Programs
 

@@ -392,4 +392,48 @@ theorem Tm.setLamMemDom_den (ρ : Val) :
   rw [Tm.dom_lam_toSet]
   exact Tm.lamDom_of_bound ρ _ (fun s => s.1) fun s b h => (Tm.setMem_iff ρ s b).1 h
 
+/-- `F(R, S) = R + (R×S)` on `F(A, X) = A + A×X`, as the program elaborates the two-place relator. -/
+abbrev Tm.lpMap {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') : Tm (.sum A (.prod A B)) (.sum A' (.prod A' B')) :=
+  .join (.comp (.conv .inl) (.comp R .inl)) (.comp (.conv .inr) (.comp (.pair (.comp .outl R) (.comp .outr S)) .inr))
+
+theorem Tm.lpMap_inl (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a : A.El)
+    (z : (Obj.sum A' (.prod A' B')).El) : (Tm.lpMap R S).den ρ (Sum.inl a) z ↔ ∃ a', R.den ρ a a' ∧ z = Sum.inl a' := by
+  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+    Core.Rel.graph, Core.Rel.rpair]
+  simp
+
+theorem Tm.lpMap_inr (ρ : Val) {A A' B B' : Obj} (R : Tm A A') (S : Tm B B') (a : A.El) (b : B.El)
+    (z : (Obj.sum A' (.prod A' B')).El) :
+    (Tm.lpMap R S).den ρ (Sum.inr (a, b)) z ↔ ∃ a' b', R.den ρ a a' ∧ S.den ρ b b' ∧ z = Sum.inr (a', b') := by
+  simp only [Tm.den, Relation.Comp, Pi.sup_apply, sup_Prop_eq, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
+    Core.Rel.graph, Core.Rel.rpair]
+  simp [eq_comm]
+  constructor
+  · rintro ⟨a', b', ⟨h1, h2⟩, rfl⟩; exact ⟨a', h1, b', h2, rfl⟩
+  · rintro ⟨a', h1, b', h2, rfl⟩; exact ⟨a', b', ⟨h1, h2⟩, rfl⟩
+
+/-- `dom(Λ(F(R,S))) = 𝟙` from `dom(Λ(R)) = 𝟙` and `dom(Λ(S)) = 𝟙`: an image of `inl a` is an `R`-image of `a`, an
+    image of `inr (a,b)` pairs an `R`-image of `a` with an `S`-image of `b`. -/
+theorem Tm.lpMapLamDom_den {A A' B B' : Obj} {R : Tm A A'} {S : Tm B B'} (ρ : Val)
+    (hR : (Tm.dom R.lam.toSet).den ρ = (Tm.id (A := A)).den ρ)
+    (hS : (Tm.dom S.lam.toSet).den ρ = (Tm.id (A := B)).den ρ) :
+    (Tm.dom (Tm.lpMap R S).lam.toSet).den ρ = (Tm.id (A := .sum A (.prod A B))).den ρ := by
+  have set : ∀ {X Y : Obj} {T : Tm X Y}, (Tm.dom T.lam.toSet).den ρ = (Tm.id (A := X)).den ρ →
+      ∀ x, ∃ s : (Obj.set Y).El, ∀ y, T.den ρ x y → y ∈ s.1 := fun h x =>
+    let ⟨s, hs⟩ := Tm.entire_of_dom h x
+    ⟨s, fun y hy => ((Tm.setLam_iff ρ _ x s).1 hs y).2 hy⟩
+  rw [Tm.dom_lam_toSet]
+  choose f hf using set hR
+  choose g hg using set hS
+  exact Tm.lamDom_of_bound ρ _
+    (fun x => match x with
+      | .inl a => (f a).1.map Sum.inl
+      | .inr (a, b) => (f a).1.flatMap fun a' => (g b).1.map fun b' => Sum.inr (a', b'))
+    (fun x z h => by
+      rcases x with a | ⟨a, b⟩
+      · obtain ⟨a', ha, rfl⟩ := (Tm.lpMap_inl ρ _ _ a z).1 h
+        exact List.mem_map.2 ⟨a', hf a a' ha, rfl⟩
+      · obtain ⟨a', b', ha, hb, rfl⟩ := (Tm.lpMap_inr ρ _ _ a b z).1 h
+        exact List.mem_flatMap.2 ⟨a', hf a a' ha, List.mem_map.2 ⟨b', hg b b' hb, rfl⟩⟩)
+
 end Rel.Lang
