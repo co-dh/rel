@@ -1374,9 +1374,10 @@ def addThm (n : Name) (xs : Array Lean.Expr) (ty v : Lean.Expr) : MetaM Unit := 
   let (ty, v) := (← Meta.mkForallFVars xs ty, ← Meta.mkLambdaFVars xs v)
   withExporting <| addDecl (.thmDecl { name := n, levelParams := [], type := ty, value := v })
 
-/-- The definition `n := v`, exported, not compiled: a relation is a proposition-valued function. -/
-def addRelDef (n : Name) (v : Lean.Expr) (hints : ReducibilityHints) : MetaM Unit := do
-  let ty ← Meta.inferType v
+/-- The definition `n := v` (of type `ty`, else `v`'s), exported, not compiled: a relation is a proposition-valued
+    function. -/
+def addRelDef (n : Name) (v : Lean.Expr) (hints : ReducibilityHints) (ty? : Option Lean.Expr := none) : MetaM Unit := do
+  let ty ← ty?.getDM (Meta.inferType v)
   withExporting <| addDecl (.defnDecl { name := n, levelParams := [], type := ty, value := v, hints, safety := .safe })
 
 /-- `c_mono : R ≤ R' → … → c.rel X R ≤ c.rel X R'`, `@[gcongr]`, by `gcongr` on `c.rel`'s body `e` (at `xs`, `rs`); the
@@ -1475,7 +1476,8 @@ def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
   let relC := c ++ `rel
   if env.contains relC then return some s!"{relC} is declared already"
   let te ← ofExcept ((Expand.tmE #[] t).run' {})
-  Meta.withLocalDeclsDND (atoms.toArray.mapIdx fun i _ => (Name.mkSimple s!"X{i}", mkConst ``Rel.Obj)) fun xs₀ => do
+  -- implicit: a `lean` theorem writes `moves ≫ trans`, the objects read off the types its neighbours meet
+  Meta.withLocalDecls (atoms.toArray.mapIdx fun i _ => (Name.mkSimple s!"X{i}", .implicit, fun _ => pure (mkConst ``Rel.Obj))) fun xs₀ => do
   let sub (xs : Array Lean.Expr) (e : Lean.Expr) : Lean.Expr :=
     (atoms.zip xs.toList).foldl (fun e (a, x) => e.replace fun s => if s == a then some x else none) e
   -- generic over its objects where the term stays well-typed with a variable for each placeholder; a node whose
@@ -1527,7 +1529,11 @@ def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
       Meta.withLocalDecl `α .implicit ty fun α => Meta.withLocalDecl `β .implicit ty fun β => do
       Meta.withLocalDeclD `S (← Meta.mkAppM `Rel #[α, β]) fun S => do
         let v ← Meta.mkLambdaFVars #[α, β, S] (mkApp4 (mkConst `Rel.Core.MonoRelator.map) mr α β S)
-        addRelDef relC v .abbrev
+        -- typed at `F`'s object map reduced (`List α`, not `listRelator.F α`), the type a Lean term beside it has, so
+        -- `simp`/`rw` (reducible) meet one type in `N inl ≫ graph zip`
+        let Fo (t : Lean.Expr) := Meta.whnfD (mkApp2 (mkConst `Rel.Core.MonoRelator.F) mr t)
+        let ty ← Meta.mkForallFVars #[α, β, S] (← Meta.mkAppM `Rel #[← Fo α, ← Fo β])
+        addRelDef relC v .abbrev (some ty)
         setReducibilityStatus relC .reducible
       genRelatorLaws (mkConst relC) F c
       Meta.mkAppM' (mkConst relC) ps
@@ -1565,12 +1571,35 @@ def genRels (n : Name) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
     | _ => none
   for g in gaps ++ bare do modifyEnv (denGaps.addEntry · g)
 
+/-- The statement `lean theorem t … := proof` of the program `n` (CALC-LEAN L5): Lean elaborates and checks it as the
+    theorem `n.t`, in `n`'s scope `ns`, `os`, where a name of `n` or of a program `os` opens reads as its `rel` (`moves`
+    is `moves.rel`, own names shadowing opened ones), and every other constant of those programs (a law, a `lean`
+    theorem) by its name. Declared as `_root_.n.t`, since inside the namespace `n` a name would read as its `Decl`. -/
+def elabLean (n ns : Name) (os : List OpenDecl) (s : Syntax) : CommandElabM Unit := do
+  let d := s[1]
+  unless d[1].getKind == ``Parser.Command.theorem do throwErrorAt d "a program states a Lean `theorem` only"
+  let reg := Expand.relRegistry.getState (← getEnv)
+  let env ← getEnv
+  let progs := os.filterMap (fun | .simple p _ => if reg.progs.any (·.1 == p) then some p else none | _ => none) ++ [n]
+  let names (p : Name) := reg.exts.toList.filterMap fun (c, _, h) => match c with
+    | .str q x => if h == p && q == p then some (x, c) else none
+    | _ => none
+  -- one renaming per name, the last program's: the opened programs in their order, `n` last
+  let rels := progs.foldl (fun m p => (names p).foldl (fun m (x, c) =>
+    if env.contains (c ++ `rel) then m.insert x (c ++ `rel) else m.erase x) m) (∅ : Std.HashMap String Name)
+  let hidden (p : Name) := (names p).map (Name.mkSimple ·.1)
+  let os' := os.map fun | .simple p ex => .simple p (if progs.contains p then ex ++ hidden p else ex) | o => o
+  let opens := rels.toList.map (fun (x, c) => OpenDecl.explicit (.mkSimple x) c) ++ .simple n (hidden n) :: os'
+  let id := d[1][1][0]
+  let d := d.setArg 1 (d[1].setArg 1 (d[1][1].setArg 0 (mkIdentFrom id (`_root_ ++ n ++ id.getId))))
+  withScope (fun sc => { sc with currNamespace := ns, openDecls := opens }) (elabCommand d)
+
 /-- The program `n` named by `id`, read in the scope `s` that left `used`, what it reads (`Expand.emit`): each closed
     definition as the Lean definition `n.x`, its prints, its checks; then its definitions and objects registered,
     each a constant (`n.x : Decl`, its declaration, where it is not built once), with its scope and homes; the doc
-    comment `stx[0]`, when written, is `n`'s. -/
+    comment `stx[0]`, when written, is `n`'s; last, its `lean` theorems `leans` (`elabLean`). -/
 def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × Nat)) (more : List Name := [])
-    (scope : Option (Name × List OpenDecl) := none) : CommandElabM Unit := do
+    (scope : Option (Name × List OpenDecl) := none) (leans : Array Syntax := #[]) : CommandElabM Unit := do
   let n := (← getCurrNamespace) ++ id.getId
   let (ns, os) := scope.getD (← getCurrNamespace, ← getOpenDecls)
   liftTermElabM do
@@ -1610,13 +1639,15 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
             modifyEnv (Expand.relRegistry.addEntry · (.thm (n.str t) (cert.sig.qualify n objects)))
     modifyEnv (Expand.relRegistry.addEntry · (.prog n ns os))
     modifyEnv (Expand.relRegistry.addEntry · (.chain n homes))
+  for s in leans do elabLean n ns os s
 
 /-- `rel_program n where …`, read in the current namespace and `open`s (module design §2.3): no program is in
     scope that is not `open`ed or written qualified. -/
 @[command_elab relProgram] def elabRelProgram : CommandElab := fun stx => do
-  match program (← getFileMap) (← diskOf stx[4].getArgs (← scopeHere)) stx[4].getArgs with
+  let (leans, ss) := stx[4].getArgs.partition (·.getKind == ``sLean)
+  match program (← getFileMap) (← diskOf ss (← scopeHere)) ss with
   | .error e => throwErrorAt stx "{e}"
-  | .ok (prog, s) => define stx stx[2] prog s.used
+  | .ok (prog, s) => define stx stx[2] prog s.used (leans := leans)
 
 /-- `rel_program n from base upto x where …`: the replacements read in `base`'s scope and objects. -/
 @[command_elab relVariant] def elabRelVariant : CommandElab := fun stx => do
@@ -1627,7 +1658,8 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   let (res, ns) := resolverAt (← getEnv) (← getOptions) reg bns bos
   let s := Parse.after { cs := #[], res, ns } (base.filter fun | .obj .. => true | _ => false)
   let named : Decl → Option String := fun | .defn _ x .. => some x | _ => none
-  match program (← getFileMap) (← diskOf stx[7].getArgs s) stx[7].getArgs with
+  let (leans, ss) := stx[7].getArgs.partition (·.getKind == ``sLean)
+  match program (← getFileMap) (← diskOf ss s) ss with
   | .error e => throwErrorAt stx "{e}"
   | .ok (news, s') => do
     for d in news do
@@ -1643,7 +1675,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
       | some k => pure (kept.take (k + 1))
       | none => throwErrorAt stx[5] "`{x}` is no definition of `{b}`"
     define stx stx[2] (kept.map fun d => ((named d).bind fun x => news.find? (named · == some x)).getD d) s'.used
-      ((reg.chains.lookup b).getD []) (some (bns, bos))
+      ((reg.chains.lookup b).getD []) (some (bns, bos)) leans
 
 /-- `decl_line% c`: the line the declaration `c` is named at, so a test writes a position in `c`'s text as `c`'s line
     plus an offset, which holds wherever `c` moves in its file. -/

@@ -15,6 +15,8 @@ import Rel.Programs.Aop.A5_2
     and the candidate paths into a row form a set `P(L⁺(ℕ))`. -/
 
 namespace Rel.Programs
+-- the notation of `Core.Rel` (`≫ ° 𝟙`), read by the program's `lean` theorems
+open scoped Rel.Core.Rel
 
 open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopA5_7 Rel.Programs.aopS2_10 Rel.Programs.aopS2_30 Rel.Programs.aopA5_2 in
 rel_program cylinderList where
@@ -152,6 +154,45 @@ rel_program cylinderList where
       F(N(𝟙),N(S)) zipF
         ⊑ := zipFLax2(𝟙, S)
       zipF N(F(𝟙,S))
+
+    -- `zipFLax2`, `zipFLax` as Lean theorems over `Core.Rel` (CALC-LEAN L5); `F(R,S)` written as its action
+    -- `junc (R ≫ inl) (rprodMap R S ≫ inr)`, since a parametric object has no `rel`
+    lean theorem zipLax2' {α β γ δ : Type} (R : _root_.Rel α β) (S : _root_.Rel γ δ) :
+        Core.Rel.rprodMap (N R) (N S) ≫ Core.Rel.graph (fun p => List.zip p.1 p.2) ≤
+          Core.Rel.graph (fun p => List.zip p.1 p.2) ≫ N (Core.Rel.rprodMap R S) := by
+      rintro ⟨xs, ys⟩ _ ⟨⟨xs', ys'⟩, ⟨h1, h2⟩, rfl⟩
+      refine ⟨_, rfl, ?_⟩
+      change List.Forall₂ R xs xs' at h1
+      change List.Forall₂ S ys ys' at h2
+      show List.Forall₂ _ _ _
+      induction h1 generalizing ys ys' with
+      | nil => exact .nil
+      | cons hr _ ih => cases h2 with
+        | nil => exact .nil
+        | cons hs t => exact .cons ⟨hr, hs⟩ (ih _ _ t)
+    lean theorem zipFLax2' {A B C D : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel C.El D.El) :
+        Core.Rel.junc (N R ≫ Core.Rel.inl) (Core.Rel.rprodMap (N R) (N S) ≫ Core.Rel.inr) ≫ zipF ≤
+          zipF ≫ N (Core.Rel.junc (R ≫ Core.Rel.inl) (Core.Rel.rprodMap R S ≫ Core.Rel.inr)) := open Core.Rel in
+      -- from `zipF` unfolded to `zipF` unfolded: the ends meet the statement's `zipF.rel` by unfolding, which `rfl`'s
+      -- `Trans` instance does not (`zipF.rel` is typed at `Obj.El`, `N` at `List`)
+      calc
+      junc (N R ≫ inl) (rprodMap (N R) (N S) ≫ inr) ≫ junc (N inl) (graph (fun p => List.zip p.1 p.2) ≫ N inr)
+      _ = junc (N R ≫ N inl) (rprodMap (N R) (N S) ≫ graph (fun p => List.zip p.1 p.2) ≫ N inr) := by rw [sumMap_junc]
+      _ ≤ junc (N R ≫ N inl) (graph (fun p => List.zip p.1 p.2) ≫ N (rprodMap R S) ≫ N inr) :=
+          junc_mono le_rfl (by simpa only [Relation.comp_assoc] using comp_mono (zipLax2' R S) (le_refl (N inr)))
+      _ = junc (N (R ≫ inl)) (graph (fun p => List.zip p.1 p.2) ≫ N (rprodMap R S ≫ inr)) := by
+          rw [N_comp (R := R) (S := inl), N_comp (R := rprodMap R S) (S := inr)]
+      _ = junc (N (inl ≫ junc (R ≫ inl) (rprodMap R S ≫ inr)))
+            (graph (fun p => List.zip p.1 p.2) ≫ N (inr ≫ junc (R ≫ inl) (rprodMap R S ≫ inr))) := by
+          rw [inl_junc, inr_junc]
+      _ = junc (N inl) (graph (fun p => List.zip p.1 p.2) ≫ N inr) ≫ N (junc (R ≫ inl) (rprodMap R S ≫ inr)) := by
+          simp only [N_comp, junc_comp, Relation.comp_assoc]
+    lean theorem zipFLax' {B C D : Obj} (S : _root_.Rel C.El D.El) :
+        Core.Rel.junc (𝟙 _ ≫ Core.Rel.inl) (Core.Rel.rprodMap (𝟙 _) (N S) ≫ Core.Rel.inr) ≫ zipF ≤
+          zipF ≫ N (Core.Rel.junc (𝟙 B.El ≫ Core.Rel.inl) (Core.Rel.rprodMap (𝟙 B.El) S ≫ Core.Rel.inr)) := by
+      have h := zipFLax2' (A := B) (B := B) (𝟙 _) S
+      rw [N_id] at h
+      exact h
 
     theorem setifyLax(S : A ⟶ B) : N(S) setify ⊑ setify P(S) := calc
       N(S) setify
