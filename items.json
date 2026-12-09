@@ -289,12 +289,12 @@
   },
   {
     "id": "CCG-QUACK-SEED",
-    "mark": "○",
+    "mark": "●",
     "name": "worktree 种子启动宿主 Quack 服务",
     "content": "Since lean-refactor ef472b4 (QUACK-SANDBOX-START) a sandboxed client never starts a Quack server; it stops naming `/home/dh/.local/bin/idx-sql --no-refresh --db <wt>/.lake/build/refactor-index.duckdb \"select 1\"`, which must run alone so sandbox.excludedCommands puts it on the host. cc-guard's worktree seed runs on the host already, so it should start the worktree's server after the .lake seed, removing that manual step from every agent.",
     "what": "沙箱内不再自启索引服务；让 cc-guard 派发 worktree 时在宿主上启动它。",
     "deps": [],
-    "sha": ""
+    "sha": "05a0822"
   },
   {
     "id": "CCG-BRIEF-PRIVATE",
