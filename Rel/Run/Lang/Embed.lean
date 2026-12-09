@@ -1316,7 +1316,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
               if let some tm := tm then
                 let hb ← IO.getNumHeartbeats
                 let saved ← saveState
-                let r ← tacStep tm pr expected isEq
+                let r ← tryCatchRuntimeEx (Core.withCurrHeartbeats (tacStep tm pr expected isEq)) fun e => do return .error s!"threw: {← e.toMessageData.toString}"
                 let kHB := ((← IO.getNumHeartbeats) - hb) / 1000
                 let rel := if isEq then "=" else "⊑"
                 match r with
