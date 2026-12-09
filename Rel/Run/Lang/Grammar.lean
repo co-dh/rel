@@ -330,6 +330,12 @@ syntax (name := sTheorem) &"theorem " relWord ("(" relParam,+ ")")? (&" on " rel
 -- `φLax(R : α ⟶ β) : G₁(R) φ ⊑ φ G₂(R)`, which `by lemma` certifies as any theorem's `by` does (`Embed.laxDecl`)
 syntax (name := sLax) relWord ":" relWord "⇝" relWord (" by " ident (noWs "(" relWord,+ ")")?)? : relStmt
 
+/-- A Lean declaration, read with Lean's tokens by Lean's own parser (`Embed.elabLean`). -/
+@[run_parser_attribute_hooks] def leanDecl : Parser := leanTokens Command.declaration
+-- `lean theorem t … := proof` (CALC-LEAN L5): a Lean theorem over `Core.Rel`, the program's names its `rel`s; its own
+-- leading word, as `theorem` alone starts the Rel theorem (§3) that L8 retires
+syntax (name := sLean) &"lean " leanDecl : relStmt
+
 /-- A program's statements, each at its own position, read with the program's tokens (`relTokens`). -/
 @[run_parser_attribute_hooks] def relStmts : Parser := relTokens (many (withPosition (kwBack (categoryParser `relStmt 0))))
 
