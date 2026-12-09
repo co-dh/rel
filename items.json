@@ -617,5 +617,108 @@
     "what": "",
     "content": "cc-guard refused a valid bash command as 'does not parse as bash: offset 1158: expected a redirect target' (with a hint about backticks in double quotes). The command was `jq '. + [{...}]' items.json > ...` whose single-quoted jq program held `/data/tmp/job/<name>.log`, backticks and CJK text; bash itself parses it. Either the parser leaves the single-quoted word early (multibyte offsets, or a backtick/escape rule applied inside single quotes) and reads `<name>` as a redirect. Fix in the parser so single quotes are literal over every byte; add the command as a test.",
     "note": "2026-12-08 main thread, worked around by --slurpfile from a Write-made file."
+  },
+  {
+    "id": "CALC-LAW",
+    "name": "律生成为 Lean 定理（前提、逆形式、reassoc）",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "what": "",
+    "content": "Generate every Rel law as a Lean theorem quantified over relations (no ρ, no Val.bind cast), premises as hypotheses (stage B). Each = law also gets its converse form (both sides under °, pushed to the leaves); a law whose left side is a composite gets the right-associated form ∀ Z, L₁ ∘r (L₂ ∘r Z) ≤ R ∘r Z (Mathlib @[reassoc] pattern). Today: Val.bind Rel/Lang/Den.lean:39-42 leaves the casts. Update rel-architecture.zh.typ §1 card '改写引理' (line 249) to state laws on relations. Design: doc/calc-lean.zh.typ §3.",
+    "note": "Opus. Measured basis: /data/tmp/CALC-LEAN/results.md §11 (step 50 needs the converse)."
+  },
+  {
+    "id": "CALC-DENC",
+    "name": "闭常量的 den 引理；引用参数去 cast",
+    "mark": "○",
+    "hold": "",
+    "deps": [
+      "CALC-LAW"
+    ],
+    "sha": "",
+    "what": "",
+    "content": "One @[simp] lemma: a closed Tm denotes with no ρ and no cast, used by den_norm (denSimp Rel/Run/Lang/Embed.lean:577-603). Tm.uni_cast_comp_den (Den.lean:1040-1045) is the hand-made instance. Citation arguments carry no cast. Fixes CylT steps 3, 4, 68, 69, 26 and P3 lpComp.",
+    "note": "Opus."
+  },
+  {
+    "id": "CALC-SYN",
+    "name": "calc 写法改为 Lean calc；旧文本一次性迁移",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "what": "",
+    "content": "Step syntax becomes Lean's: `_ = t := law(args)` / `_ ⊑ t := law(args)` / `_ = t := by unfold d`. Migrate every existing calc text once with a Lean command reading the old parser's Syntax (no regex).",
+    "note": "Opus."
+  },
+  {
+    "id": "CALC-STEP",
+    "name": "每一步：整项证明，否则 rw/grw、den_norm、rfl",
+    "mark": "○",
+    "hold": "",
+    "deps": [
+      "CALC-LAW",
+      "CALC-DENC",
+      "CALC-SYN"
+    ],
+    "sha": "",
+    "what": "",
+    "content": "closeByTactic (Rel/Run/Lang/Embed.lean:1079-1101): the step proof is the law term when its type is the goal; otherwise exactly rw (=) or grw (⊑), then den_norm, then rfl. No search, no alternatives. Keep Embed.certify's application of a lemma to G's PF (architecture §8 step 8, line 990).",
+    "note": "Opus. E1b in /data/tmp/CALC-LEAN/Tac.e1b.lean is the prototype."
+  },
+  {
+    "id": "CALC-BY",
+    "name": "by 只接受 rw/grw/unfold/intro",
+    "mark": "○",
+    "hold": "",
+    "deps": [
+      "CALC-STEP"
+    ],
+    "sha": "",
+    "what": "",
+    "content": "byTactic (Rel/Run/Lang/Grammar.lean:155) accepts any Lean tacticSeq; restrict to rw/grw/unfold/intro with Rel-law arguments. Rewrite the ~21 existing by steps (A6_7, A6_3, A7_7_TakeWhile, ListFix:105, Mss:99/101, S2_30:21, EmbedTest:358-371) to one-line forms, or lift their manual part into a Lean theorem registered as a law.",
+    "note": "Opus."
+  },
+  {
+    "id": "CALC-DEL",
+    "name": "删除手写 matcher",
+    "mark": "○",
+    "hold": "",
+    "deps": [
+      "CALC-STEP",
+      "CALC-BY"
+    ],
+    "sha": "",
+    "what": "",
+    "content": "Delete from Rel/Run/Lang/Embed.lean: dropCasts 719-733, unifyConv 703-717, convRows 605-616, calcMatch 643-694, calcMatchUnder 696-701, siblingValuation 735-775, lawInContext 1033-1077 and the helpers listed in doc/calc-lean.zh.typ §6; Tm.Fills (Den.lean:1885-1921), Tm.Assoc (1857-1866) if no other user (index uses).",
+    "note": "Opus."
+  },
+  {
+    "id": "CALC-WRAP",
+    "name": "去掉 CylinderList 的 wrapper",
+    "mark": "○",
+    "hold": "",
+    "deps": [
+      "CALC-DEL"
+    ],
+    "sha": "",
+    "what": "",
+    "content": "Remove upN, downN, idN, upDom, downDom, upIdDom, nonEmptyComp from Rel/Programs/CylinderList.lean; cite the laws directly.",
+    "note": "Opus."
+  },
+  {
+    "id": "CALC-GAPS",
+    "name": "DUPVAR、SUFFIX、逆调用、pMap 前提",
+    "mark": "○",
+    "hold": "",
+    "deps": [
+      "CALC-STEP"
+    ],
+    "sha": "",
+    "what": "",
+    "content": "DUPVAR: citationArgs (Rel/Run/Lang/Expand.lean:712-743) infers wrong objects; arguments unified by Lean in stage B. SUFFIX: Pre.compFuse (Elab.lean:576-579) cancels unelems;elems before the rewrite; make the cancel a @[simp] lemma used by den_norm after rw. Converse call ⟦f.conv⟧ = ⟦f⟧° generated at certify time from convTm_den (ConvSpec.lean:148). pMap premise: a Lean hypothesis. ⇐ needs no new instance: Prop's ≥ calc (Mathlib Order/Defs/Prop.lean:29, instTransGE).",
+    "note": "Opus."
   }
 ]
