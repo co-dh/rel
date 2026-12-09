@@ -49,6 +49,47 @@ rel_program aopA7_1 where
     theorem lamCompEst(S : B ⟶ A, Q : A ⟶ A) if dom(Λ(S)) = 𝟙 then Λ(S) elems est(Q) = S ∩ (S°\(Q° ∪ ran(S))) by Rel.Lang.Tm.lamCompEst_den  -- Freyd.Alg.Λ_comp_est, 07-optimisation.typ:29
     theorem lamCompEstContext(S : B ⟶ A, Q : A ⟶ A) if dom(Λ(S)) = 𝟙 then Λ(S) elems est((Q ∪ 𝟙) ∩ (S°S)) = Λ(S) elems est(Q) by Rel.Lang.Tm.lamCompEstContext_den  -- Freyd.Alg.Λ_comp_est_context, 07-optimisation.typ:30
     theorem singletonMapCompEst(Q : A ⟶ A) : τ elems est(Q) = 𝟙 ∩ (Q ∪ 𝟙)° by Rel.Lang.Tm.singletonMapCompEst_den  -- Freyd.Alg.singletonMap_comp_est, 07-optimisation.typ:27
+
+    lean theorem lamCompEst' {A B : Obj} (S : _root_.Rel B.El A.El) (Q : _root_.Rel A.El A.El)
+        (h : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 B.El) :
+        (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫ Rel.Lang.elemsDen ≫ est Q = S ⊓ Core.Rel.ldiv S° (Q° ⊔ ran S) :=
+      Core.Rel.ext fun b a => by
+        constructor
+        · rintro ⟨s, hs, _, rfl, he⟩
+          have hm := (Rel.Lang.lamSet_iff S b s).1 hs
+          obtain ⟨ha, hall⟩ := (prelude.est_rel_iff Q s.1 a).1 he
+          refine ⟨(hm a).1 ha, fun c hc => ?_⟩
+          rcases hall c ((hm c).2 hc) with hq | rfl
+          · exact Or.inl hq
+          · exact Or.inr ⟨rfl, b, (hm _).1 ha, (hm _).1 ha⟩
+        · rintro ⟨hba, hall⟩
+          obtain ⟨⟨_, s⟩, ⟨_, hs⟩, _⟩ : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) b b := by rw [h]
+          have hm := (Rel.Lang.lamSet_iff S b s).1 hs
+          refine ⟨s, hs, s.1, rfl, (prelude.est_rel_iff Q s.1 a).2 ⟨(hm a).2 hba, fun c hc => ?_⟩⟩
+          rcases hall c ((hm c).1 hc) with hq | ⟨rfl, -⟩
+          · exact Or.inl hq
+          · exact Or.inr rfl
+    -- stronger than `lamCompEstContext`: no premise, as `est` reads `Q` only between members of one image
+    lean theorem lamCompEstContext' {A B : Obj} (S : _root_.Rel B.El A.El) (Q : _root_.Rel A.El A.El) :
+        (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫ Rel.Lang.elemsDen ≫ est ((Q ⊔ 𝟙 A.El) ⊓ S° ≫ S) =
+          (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫ Rel.Lang.elemsDen ≫ est Q :=
+      Core.Rel.ext fun b a => exists_congr fun s => and_congr_right fun hs => exists_congr fun ys =>
+        and_congr_right fun e => by
+          obtain rfl : ys = s.1 := e
+          have hm := (Rel.Lang.lamSet_iff S b s).1 hs
+          rw [prelude.est_rel_iff, prelude.est_rel_iff]
+          refine and_congr_right fun ha => forall₂_congr fun c hc => ⟨?_, ?_⟩
+          · rintro (⟨hq, -⟩ | e)
+            · exact hq
+            · exact Or.inr e
+          · exact fun hq => Or.inl ⟨hq, b, (hm a).1 ha, (hm c).1 hc⟩
+    -- the instance `S = 𝟙` of `lamCompEst'`, as `τ` is `Λ(𝟙)`
+    lean theorem singletonMapCompEst' {A : Obj} (Q : _root_.Rel A.El A.El) :
+        (τ : _root_.Rel A.El (Obj.set A).El) ≫ Rel.Lang.elemsDen ≫ est Q = 𝟙 A.El ⊓ (Q ⊔ 𝟙 A.El)° :=
+      (lamCompEst' (𝟙 A.El) Q prelude.lamIdDom').trans (Core.Rel.ext fun a a' => and_congr_right fun e => by
+        subst e
+        exact ⟨fun h => (h a rfl).imp id fun h => h.1, fun h c hc => by
+          subst hc; exact h.imp id fun _ => ⟨rfl, _, rfl, rfl⟩⟩)
     theorem powerRelMapCompEst(f : A ⟶ B, Q : B ⟶ B) if dom(f) = 𝟙, f°f ⊑ 𝟙, dom(E(f)) = 𝟙 then E(f) elems est(Q) = elems est(f (Q ∪ 𝟙) f°) f by Rel.Lang.Tm.powerRelMapCompEst_den  -- Freyd.Alg.powerRel_map_comp_est, 07-optimisation.typ:33 (`P(f) = E(f)` for a map `f`, `powerRel_map`)
     theorem bigUnionCompLb(R : A ⟶ A, X : [[A]] ⟶ A) if X = ∋ ∋, dom(Λ(X)) = 𝟙 then Λ(X) (∋°\R) = ∋°\(∋°\R) by Rel.Lang.Tm.bigUnionCompLb_den  -- Freyd.Alg.bigUnion_comp_lb, 07-optimisation.typ:81 (`union = Λ(X)` with `X = ∋ ∋`; a premise `∋ ∋` would be typed at its own object, so `X` carries the type)
 
