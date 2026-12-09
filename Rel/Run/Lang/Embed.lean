@@ -1374,9 +1374,10 @@ def addThm (n : Name) (xs : Array Lean.Expr) (ty v : Lean.Expr) : MetaM Unit := 
   let (ty, v) := (← Meta.mkForallFVars xs ty, ← Meta.mkLambdaFVars xs v)
   withExporting <| addDecl (.thmDecl { name := n, levelParams := [], type := ty, value := v })
 
-/-- The definition `n := v`, exported, not compiled: a relation is a proposition-valued function. -/
-def addRelDef (n : Name) (v : Lean.Expr) (hints : ReducibilityHints) : MetaM Unit := do
-  let ty ← Meta.inferType v
+/-- The definition `n := v` (of type `ty`, else `v`'s), exported, not compiled: a relation is a proposition-valued
+    function. -/
+def addRelDef (n : Name) (v : Lean.Expr) (hints : ReducibilityHints) (ty? : Option Lean.Expr := none) : MetaM Unit := do
+  let ty ← ty?.getDM (Meta.inferType v)
   withExporting <| addDecl (.defnDecl { name := n, levelParams := [], type := ty, value := v, hints, safety := .safe })
 
 /-- `c_mono : R ≤ R' → … → c.rel X R ≤ c.rel X R'`, `@[gcongr]`, by `gcongr` on `c.rel`'s body `e` (at `xs`, `rs`); the
@@ -1528,7 +1529,11 @@ def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
       Meta.withLocalDecl `α .implicit ty fun α => Meta.withLocalDecl `β .implicit ty fun β => do
       Meta.withLocalDeclD `S (← Meta.mkAppM `Rel #[α, β]) fun S => do
         let v ← Meta.mkLambdaFVars #[α, β, S] (mkApp4 (mkConst `Rel.Core.MonoRelator.map) mr α β S)
-        addRelDef relC v .abbrev
+        -- typed at `F`'s object map reduced (`List α`, not `listRelator.F α`), the type a Lean term beside it has, so
+        -- `simp`/`rw` (reducible) meet one type in `N inl ≫ graph zip`
+        let Fo (t : Lean.Expr) := Meta.whnfD (mkApp2 (mkConst `Rel.Core.MonoRelator.F) mr t)
+        let ty ← Meta.mkForallFVars #[α, β, S] (← Meta.mkAppM `Rel #[← Fo α, ← Fo β])
+        addRelDef relC v .abbrev (some ty)
         setReducibilityStatus relC .reducible
       genRelatorLaws (mkConst relC) F c
       Meta.mkAppM' (mkConst relC) ps
