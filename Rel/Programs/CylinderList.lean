@@ -121,8 +121,18 @@ rel_program cylinderList where
       N(𝟙)
         = := Lid
       𝟙
+    -- `up`, `down` rotate, so each array has one image: `Λ` of each is total, and so is `Λ` of their union with `𝟙`
+    theorem upDom : dom(Λ(up)) = 𝟙 by Rel.Lang.Tm.upDom_den
+    theorem downDom : dom(Λ(down)) = 𝟙 by Rel.Lang.Tm.downDom_den
+    theorem upIdDom : dom(Λ(up ∪ 𝟙)) = 𝟙 := calc
+      dom(Λ(up ∪ 𝟙))
+        = := lamUnionDom(up, 𝟙)
+      𝟙
     -- `movesLax` by `lamLax` at `G = N(S)`, `φ = ψ = up ∪ 𝟙 ∪ down`: its premises from `listFix`'s `upLax`, `downLax`
-    theorem movesTotal : dom(Λ(up ∪ 𝟙 ∪ down)) = 𝟙 by Rel.Lang.Tm.movesTotal_den
+    theorem movesTotal : dom(Λ(up ∪ 𝟙 ∪ down)) = 𝟙 := calc
+      dom(Λ(up ∪ 𝟙 ∪ down))
+        = := lamUnionDom(up ∪ 𝟙, down)
+      𝟙
     theorem upN(S : A ⟶ B) : N(S) up ⊑ up N(S) := calc
       N(S) up
         ⊑ := upLax(S)

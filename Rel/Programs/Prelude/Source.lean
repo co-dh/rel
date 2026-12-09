@@ -142,6 +142,7 @@ rel_program prelude where
     theorem lamListMemDom : dom(Λ(∋)) = 𝟙 by Rel.Lang.Tm.lamListMemDom_den
     theorem memLax(R : A ⟶ B) : L(R) ∋ ⊑ ∋ R by Rel.Lang.Tm.memLax_den
     theorem memLaxConv(R : A ⟶ B) : L(R)° ∋ ⊑ ∋ R° by Rel.Lang.Tm.memLaxConv_den
+    theorem lamUnionDom(R : A ⟶ B, S : A ⟶ B) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ(R ∪ S)) = 𝟙 by Rel.Lang.Tm.setLamTotalUnion_den
 
 end Rel.Programs
 

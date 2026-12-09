@@ -369,19 +369,22 @@ theorem Tm.lamDom_of_bound (ρ : Val) {C D : Obj} (ψ : Tm C D) (f : C.El → Li
   obtain ⟨zs, hz⟩ := lamDen_total _ xs (f xs) (hf xs) (fun b d _ _ => Obj.key_inj _ b d)
   exact ⟨zs, hz, (show ys = xs from h.symm) ▸ hz⟩
 
+/-- `dom(Λ(T)) = 𝟙` gives each source a set containing every `T`-image. -/
+theorem Tm.lamDom_bound {X Y : Obj} {T : Tm X Y} (ρ : Val)
+    (h : (Tm.dom T.lam.toSet).den ρ = (Tm.id (A := X)).den ρ) :
+    ∀ x, ∃ s : (Obj.set Y).El, ∀ y, T.den ρ x y → y ∈ s.1 := fun x =>
+  let ⟨s, hs⟩ := Tm.entire_of_dom h x
+  ⟨s, fun y hy => ((Tm.setLam_iff ρ _ x s).1 hs y).2 hy⟩
+
 /-- `dom(Λ(R S)) = 𝟙` from `dom(Λ(R)) = 𝟙` and `dom(Λ(S)) = 𝟙`: an image of `R S` lies in the union of the
     `S`-images of the members of an `R`-image. -/
 theorem Tm.setLamTotalComp_den {R : Tm A B} {S : Tm B C} (ρ : Val)
     (hR : (Tm.dom R.lam.toSet).den ρ = (Tm.id (A := A)).den ρ)
     (hS : (Tm.dom S.lam.toSet).den ρ = (Tm.id (A := B)).den ρ) :
     (Tm.dom (R.comp S).lam.toSet).den ρ = (Tm.id (A := A)).den ρ := by
-  have set : ∀ {X Y : Obj} {T : Tm X Y}, (Tm.dom T.lam.toSet).den ρ = (Tm.id (A := X)).den ρ →
-      ∀ x, ∃ s : (Obj.set Y).El, ∀ y, T.den ρ x y → y ∈ s.1 := fun h x =>
-    let ⟨s, hs⟩ := Tm.entire_of_dom h x
-    ⟨s, fun y hy => ((Tm.setLam_iff ρ _ x s).1 hs y).2 hy⟩
   rw [Tm.dom_lam_toSet]
-  choose f hf using set hS
-  choose g hg using set hR
+  choose f hf using Tm.lamDom_bound ρ hS
+  choose g hg using Tm.lamDom_bound ρ hR
   exact Tm.lamDom_of_bound ρ _ (fun a => (g a).1.flatMap fun b => (f b).1) fun a c h => by
     obtain ⟨b, hb, hc⟩ := h
     exact List.mem_flatMap.2 ⟨b, hg a b hb, hf b c hc⟩
@@ -419,5 +422,16 @@ theorem Tm.memLaxConv_den {R : Tm A B} (ρ : Val) :
   obtain ⟨hl, hm⟩ := (mapDen_iff _ _ _).1 hmap
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 ha
   exact ⟨ys[i]'(by omega), List.getElem_mem _, hm i hi (by omega)⟩
+/-- `dom(Λ(R ∪ S)) = 𝟙` from `dom(Λ(R)) = 𝟙` and `dom(Λ(S)) = 𝟙`: an image of `R ∪ S` is in one of the two sets. -/
+theorem Tm.setLamTotalUnion_den {R S : Tm A B} (ρ : Val)
+    (hR : (Tm.dom R.lam.toSet).den ρ = (Tm.id (A := A)).den ρ)
+    (hS : (Tm.dom S.lam.toSet).den ρ = (Tm.id (A := A)).den ρ) :
+    (Tm.dom (R.join S).lam.toSet).den ρ = (Tm.id (A := A)).den ρ := by
+  rw [Tm.dom_lam_toSet]
+  choose f hf using Tm.lamDom_bound ρ hR
+  choose g hg using Tm.lamDom_bound ρ hS
+  exact Tm.lamDom_of_bound ρ _ (fun a => (f a).1 ++ (g a).1) fun a b h =>
+    List.mem_append.2 (h.imp (hf a b) (hg a b))
+
 
 end Rel.Lang
