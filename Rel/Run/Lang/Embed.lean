@@ -1463,11 +1463,11 @@ def callDenProcs : MetaM Meta.Simp.Simprocs := do
     return s.addCore (← Meta.DiscrTree.mkPath p) `Rel.Lang.Embed.callDen false (.inl callDen)
 
 /-- One definition `c`'s link to `Core.Rel` (CALC-LEAN L3, `doc/calc-lean.zh.typ`): `c.rel`, the meaning of its term
-    `t` with each variable `vars` its body reads (`k` at objects `P ⟶ Q`) a parameter, over the objects `atoms` stands
+    `t` with each variable its reduced meaning reads (`ρ k P Q`) a parameter, over the objects `atoms` stands
     at; `c.den : ⟦t⟧ρ = c.rel X (ρ k P Q)…` by `simp only` over `denRules`, `@[rel_den]` and `callDen` (a caller
     reads its callee's `rel`); `c_mono` where it has parameters; for a relator's map, `c.rel` an abbrev of `F.map`
     over types with `c_comp`, `c_id`. The reason no `den` is, else. -/
-def genRel (c : Name) (atoms : List Lean.Expr) (vars : List (Nat × Obj × Obj)) (A B : Obj) (t : Tm A B) :
+def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
     TermElabM (Option String) := withCurrHeartbeats do
   let env ← getEnv
   let some ext ← Meta.getSimpExtension? `rel_den |
@@ -1497,10 +1497,17 @@ def genRel (c : Name) (atoms : List Lean.Expr) (vars : List (Nat × Obj × Obj))
   let r ← match r with
     | .inl msg => return some s!"den: simp: {msg.take 200}"
     | .inr r => pure r
-  let ps := vars.toArray.map fun (k, P, Q) => mkAppN ρ #[toExpr k, o P, o Q]
+  -- the parameters are the variables the reduced den reads, at the objects it reads them (`ρ k P Q`), in the order
+  -- it reads them: a record kept beside the term (the placeholder a numeric variable stood at) spelled them otherwise
+  let e₀ ← instantiateMVars r.expr
+  let mut w := e₀
+  let mut ps := #[]
+  repeat
+    match w.find? fun s => s.getAppFn == ρ && s.getAppNumArgs == 3 && !s.hasLooseBVars with
+    | some p => ps := ps.push p; w := w.replace fun s => if s == p then some (mkConst ``True) else none
+    | none => break
   Meta.withLocalDeclsDND (← ps.mapIdxM fun i p => return (Name.mkSimple s!"R{i}", ← Meta.inferType p)) fun rs => do
-  let mut e ← instantiateMVars r.expr
-  for (p, R) in ps.zip rs do e := (← Meta.kabstract e p).instantiate1 R
+  let e := (ps.zip rs).foldl (fun e (p, R) => e.replace fun s => if s == p then some R else none) e₀
   if let some v := e.find? (·.getAppFn == ρ) then return some s!"den: a variable stays: {← Meta.ppExpr v}"
   -- reduced once no syntax is left: a `Tm`/`Prim` node is what a `Tm.den` or `Prim.den` still reads, while the
   -- semantic defs (`foldDen`, `lamDen`, `σ₁`) are the den's own vocabulary
@@ -1544,13 +1551,10 @@ def genRels (n : Name) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
   let (ds, _, _, _, _, os, _, ks) := r
   let gaps ← os.filterMapM (fun o => do
     let ph := o.ph.take o.gen.length
-    let atm (k : Nat) : Obj := .atom (ph.getD k .general)
-    let vars := o.binds.map fun k => if k < o.gen.length then (k, atm k, atm k) else
-      let (P, Q, _) := o.params.getD (k - o.gen.length) (.one, .one, false); (k, P, Q)
-    return (← genRel o.const (ph.map (Expand.oE ∘ .atom)) vars o.res.1 o.res.2.1 o.res.2.2).map (o.const, ·))
+    return (← genRel o.const (ph.map (Expand.oE ∘ .atom)) o.res.1 o.res.2.1 o.res.2.2).map (o.const, ·))
   let gaps := gaps ++ (← (ds ++ ks).filterMapM fun (x, ⟨A, B, t⟩) => do
     let c := Parse.constOf n x
-    return (← genRel c [] [] A B t).map (c, ·))
+    return (← genRel c [] A B t).map (c, ·))
   -- every relation definition is an obligation: one no term was built for has no `rel` and says so
   let env ← getEnv
   let bare := prog.filterMap fun
