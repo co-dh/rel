@@ -9,6 +9,7 @@ and `T = [e', g]` are stated by their seeds and steps, so each row holds for eve
 (`F(S) T = [e', (S×𝟙) g]` after `S`). -/
 
 namespace Rel.Programs
+open scoped Rel.Core.Rel
 
 open Rel.Programs.prelude in
 rel_program aopA6_2 where
@@ -26,6 +27,45 @@ rel_program aopA6_2 where
       ⦇e, f⦈ S
         ⊑ := leRelCataOfPostfixed(e', g, ⦇e, f⦈ S)
       ⦇e', g⦈
+    lean theorem relCataLeOfPrefixed' {A B : Obj} (e : _root_.Rel Obj.one.El B.El) (S : _root_.Rel (B.prod A).El B.El)
+        (X : _root_.Rel A.arr.El B.El)
+        (h : Rel.Lang.nilDen° ≫ e ⊔ (Core.Rel.graph fun p : List A.El × A.El => p.1 ++ [p.2])° ≫ Core.Rel.rprodMap X (𝟙 _) ≫ S ≤ X) :
+        Rel.Lang.foldDen (𝟙 _ ⊓ e° ≫ e) S ≤ X :=
+      Rel.Lang.foldDen_le_of_prefixed (by rwa [Rel.Lang.foldStep_ran])
+    lean theorem leRelCataOfPostfixed' {A B : Obj} (e : _root_.Rel Obj.one.El B.El) (S : _root_.Rel (B.prod A).El B.El)
+        (X : _root_.Rel A.arr.El B.El)
+        (h : X ≤ Rel.Lang.nilDen° ≫ e ⊔ (Core.Rel.graph fun p : List A.El × A.El => p.1 ++ [p.2])° ≫ Core.Rel.rprodMap X (𝟙 _) ≫ S) :
+        X ≤ Rel.Lang.foldDen (𝟙 _ ⊓ e° ≫ e) S :=
+      Rel.Lang.le_foldDen_of_postfixed (by rwa [Rel.Lang.foldStep_ran])
+    lean theorem relCataCompPrefixed' {A B C : Obj} (e : _root_.Rel Obj.one.El B.El) (f : _root_.Rel (B.prod A).El B.El)
+        (e' : _root_.Rel Obj.one.El C.El) (g : _root_.Rel (C.prod A).El C.El) (S : _root_.Rel B.El C.El)
+        (he : e' ≤ e ≫ S) (hS : Core.Rel.rprodMap S (𝟙 _) ≫ g ≤ f ≫ S) :
+        Rel.Lang.nilDen° ≫ e' ⊔ (Core.Rel.graph fun p : List A.El × A.El => p.1 ++ [p.2])° ≫
+            Core.Rel.rprodMap (Rel.Lang.foldDen (𝟙 _ ⊓ e° ≫ e) f ≫ S) (𝟙 _) ≫ g ≤ Rel.Lang.foldDen (𝟙 _ ⊓ e° ≫ e) f ≫ S := by
+      rw [← Rel.Lang.foldStep_ran]
+      refine Rel.Lang.foldDen_comp_prefixed (fun w ⟨_, _, m, _, hm⟩ => ?_) fun v u x w hu hg => hS (v, x) w ⟨(u, x), ⟨hu, rfl⟩, hg⟩
+      obtain ⟨v, hv, hs⟩ := he m w hm
+      exact ⟨v, ⟨v, rfl, m, hv, hv⟩, hs⟩
+    lean theorem relCataLeComp' {A B C : Obj} (e : _root_.Rel Obj.one.El B.El) (f : _root_.Rel (B.prod A).El B.El)
+        (e' : _root_.Rel Obj.one.El C.El) (g : _root_.Rel (C.prod A).El C.El) (S : _root_.Rel B.El C.El)
+        (he : e' ≤ e ≫ S) (hS : Core.Rel.rprodMap S (𝟙 _) ≫ g ≤ f ≫ S) :
+        Rel.Lang.foldDen (𝟙 _ ⊓ e'° ≫ e') g ≤ Rel.Lang.foldDen (𝟙 _ ⊓ e° ≫ e) f ≫ S :=
+      relCataLeOfPrefixed' e' g _ (relCataCompPrefixed' e f e' g S he hS)
+    lean theorem relCataCompPostfixed' {A B C : Obj} (e : _root_.Rel Obj.one.El B.El) (f : _root_.Rel (B.prod A).El B.El)
+        (e' : _root_.Rel Obj.one.El C.El) (g : _root_.Rel (C.prod A).El C.El) (S : _root_.Rel B.El C.El)
+        (he : e ≫ S ≤ e') (hS : f ≫ S ≤ Core.Rel.rprodMap S (𝟙 _) ≫ g) :
+        Rel.Lang.foldDen (𝟙 _ ⊓ e° ≫ e) f ≫ S ≤ Rel.Lang.nilDen° ≫ e' ⊔ (Core.Rel.graph fun p : List A.El × A.El => p.1 ++ [p.2])° ≫
+            Core.Rel.rprodMap (Rel.Lang.foldDen (𝟙 _ ⊓ e° ≫ e) f ≫ S) (𝟙 _) ≫ g := by
+      rw [← Rel.Lang.foldStep_ran]
+      refine Rel.Lang.foldDen_comp_postfixed (fun v w ⟨_, _, m, _, hm⟩ hs => ⟨w, rfl, m, he m w ⟨v, hm, hs⟩, he m w ⟨v, hm, hs⟩⟩)
+        fun v x v' w hf hs => ?_
+      obtain ⟨⟨u, y⟩, ⟨hu, rfl⟩, hg⟩ := hS (v, x) w ⟨v', hf, hs⟩
+      exact ⟨u, hu, hg⟩
+    lean theorem compLeRelCata' {A B C : Obj} (e : _root_.Rel Obj.one.El B.El) (f : _root_.Rel (B.prod A).El B.El)
+        (e' : _root_.Rel Obj.one.El C.El) (g : _root_.Rel (C.prod A).El C.El) (S : _root_.Rel B.El C.El)
+        (he : e ≫ S ≤ e') (hS : f ≫ S ≤ Core.Rel.rprodMap S (𝟙 _) ≫ g) :
+        Rel.Lang.foldDen (𝟙 _ ⊓ e° ≫ e) f ≫ S ≤ Rel.Lang.foldDen (𝟙 _ ⊓ e'° ≫ e') g :=
+      leRelCataOfPostfixed' e' g _ (relCataCompPostfixed' e f e' g S he hS)
 
 -- not ported: mu_le (Freyd.Alg.mu_le, 06-recursive.typ:60): the core has it, `Rel.Core.Rel.mu_le`
 -- not ported: mu_fixed (Freyd.Alg.mu_fixed, 06-recursive.typ:64): the core has it, `Rel.Core.Rel.mu_fix`

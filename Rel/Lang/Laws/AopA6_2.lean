@@ -23,6 +23,19 @@ theorem snocInd {α : Type} {P : List α → Prop} (nil : P []) (snoc : ∀ L x,
 theorem foldDen_le_of_prefixed {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
     {X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)} (h : foldStep Te TS X ≤ X) : foldDen Te TS ≤ X := mu_le h
 
+/-- The fold body at the seed `ran e` (`𝟙 ⊓ e° e`) is the program's `nil°e ∪ (snoc°(X×𝟙)S)`. -/
+theorem foldStep_ran {E V : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
+    (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) :
+    foldStep (𝟙 _ ⊓ e° ∘r e) TS X =
+      nilDen° ∘r e ⊔ (graph fun p : List E.El × E.El => p.1 ++ [p.2])° ∘r rprodMap X (𝟙 _) ∘r TS := by
+  refine congrArg (· ⊔ _) (Core.Rel.ext fun xs w => ?_)
+  simp only [Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, flip, Function.flip_def, Core.Rel.graph]
+  constructor
+  · rintro ⟨_, ⟨rfl, rfl⟩, _, -, rfl, _, ⟨rfl, m, -, hm⟩, -⟩
+    exact ⟨m, rfl, hm⟩
+  · rintro ⟨m, rfl, hm⟩
+    exact ⟨[], ⟨rfl, rfl⟩, w, trivial, rfl, w, ⟨rfl, m, hm, hm⟩, trivial⟩
+
 /-- (6.3) on the core: a postfixed point `X ≤ foldStep X` is below `foldDen`, by induction on the array. -/
 theorem le_foldDen_of_postfixed {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
     {X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)} (hX : X ≤ foldStep Te TS X) : X ≤ foldDen Te TS := by
