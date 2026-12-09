@@ -508,6 +508,9 @@ structure DenMemo where
   inst : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)
   /-- The simprocs beside `ctx`'s rules: `rel_den`'s, for a generated `den` (`genRel`); none for a calc. -/
   procs : Meta.Simp.SimprocsArray := #[]
+  /-- The program's fold set (`foldSet`), read after `ctx` by `tacStep` on the law and on the step alike: a callee read
+      as its `rel` in one and as its body in the other is one term to neither `rw` nor `grw`. -/
+  fold : Option Meta.Simp.Context := none
 
 /-- Denotation equations for a fused definition, indexed by the source declaration named in a `≜` step. -/
 initialize unfoldRules : SimpleScopedEnvExtension (Name × Name) (NameMap (List Name)) ←
@@ -1129,6 +1132,12 @@ def runTacText (g : MVarId) (tac : String) : TermElabM (Except String (List MVar
   Core.setMessageLog log
   return if errs.isEmpty then r else .error ("\n".intercalate errs)
 
+/-- `denSimp`, then `m`'s fold set when it has one: the one reading `tacStep` gives the law and the step. -/
+def denFold (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
+  let r ← denSimp m e
+  let some f := m.fold | return r
+  r.mkEqTrans (← (·.1) <$> Meta.simp r.expr f)
+
 /-- CALC-LEAN Y pilot (`REL_CALC_TAC=1`): the step `expected` closed by a Lean tactic in place of the matcher. The law
     and the step are read by `m` (genCore's reading); the law is tried as written, conversed (`congrArg flip`), and as
     the head of a longer chain (`· ≫ Z`), in that fixed order, by `rw [h]`/`rw [← h]` (`=`) or `grw [h]` (`⊑`); what is
@@ -1136,7 +1145,7 @@ def runTacText (g : MVarId) (tac : String) : TermElabM (Except String (List MVar
 def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (isEq : Bool) (os back : Array Lean.Expr) :
     TermElabM (Except String (Lean.Expr × String)) := do
   let read (p : Lean.Expr) : TermElabM Lean.Expr := do
-    let r ← denSimp m (← instantiateMVars (← Meta.inferType p))
+    let r ← denFold m (← instantiateMVars (← Meta.inferType p))
     r.proof?.elim (pure p) (Meta.mkEqMP · p)
   let sides (ty : Lean.Expr) := (ty.eq?.map fun (_, l, r) => (l, r)) <|> (ty.app4? ``LE.le).map fun (_, _, l, r) => (l, r)
   -- the law conversed, as `calcMatch` reads it: `L° = R°` by `congrArg flip`, `L° ⊑ R°` pointwise
@@ -1168,7 +1177,7 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
   -- what is left after the rewrite, read again: `True`, or two sides equal at default transparency
   let closeNorm (g : MVarId) : TermElabM Bool := do
     if ← g.isAssigned then return true
-    let r ← denSimp m (← instantiateMVars (← g.getType))
+    let r ← denFold m (← instantiateMVars (← g.getType))
     let fin (p : Lean.Expr) : MetaM Bool := do g.assign (← r.proof?.elim (pure p) (Meta.mkEqMPR · p)); pure true
     if r.expr.isConstOf ``True then return ← fin (mkConst ``True.intro)
     if let some (_, a, b) := r.expr.eq? then if ← Meta.isDefEq a b then return ← fin (← Meta.mkEqRefl a)
@@ -1215,7 +1224,10 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
     let (keep, drop) := (os.zip back).partition fun (o, _) => ty.containsFVar o.fvarId!
     let pb ← Meta.mkLambdaFVars (keep.map (·.1)) (p.replaceFVars (drop.map (·.1)) (drop.map (·.2)))
     let forms := if keep.isEmpty then [(k, pb)] else [(s!"{k}/mvar", p.replaceFVars os back), (k, pb)]
-    let tacs := if isEq then [("rw [h]", false), ("rw [← h]", true)] else [("grw [h]", false)]
+    -- `⊑`: first at the occurrences `occurs` found (kabstract, then `gcongr` on that motive), which fails at once where
+    -- the walk would not; `grw`'s own walk, isDefEq at each node of the law's head, only where that one fails
+    let tacs := if isEq then [("rw [h]", false), ("rw [← h]", true)]
+      else [("grw +useKAbstract [h]", false), ("grw [h]", false)]
     for ((k, p), (tac, rev)) in forms.flatMap fun f => tacs.map (f, ·) do
       unless ← occurs p rev do
         errs := errs.push s!"{tac} ({k}): no occurrence"
@@ -1246,7 +1258,7 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
     TermElabM (Except String (Lean.Expr × String)) := do
   let law ← instantiateMVars law
   let hb ← IO.getNumHeartbeats
-  let rg ← denSimp m expected
+  let rg ← denFold m expected
   let hbStep := ((← IO.getNumHeartbeats) - hb) / 1000
   let ms ← (← Meta.getMVars law).filterM fun v => return (← instantiateMVars (← v.getType)).isConstOf ``Rel.Obj
   Meta.withLocalDeclsDND (ms.map fun _ => (`o, mkConst ``Rel.Obj)) fun os => do
@@ -1837,6 +1849,14 @@ def foldSet (cs : List (Name × Nat)) : MetaM Meta.Simp.Context := withCurrHeart
         s.add (.other (i.name ++ `foldChain)) ls (← Meta.mkLambdaFVars (bs ++ #[δ, Z]) pf) (prio := p)
   Meta.Simp.mkContext (simpTheorems := #[s])
 
+/-- The fold set of the program `n` opening `opens`: `junc` and the `rel` of each name in its scope, `n`'s own first
+    where two bodies agree. Before `n`'s definitions are registered (`certify`), the opened programs' names alone. -/
+def progFold (n : Name) (opens : List OpenDecl) : MetaM Meta.Simp.Context := do
+  let env ← getEnv
+  let reg := Expand.relRegistry.getState env
+  foldSet ((`Rel.Core.Rel.junc, 1000) :: (scopeRels env reg (scopeProgs reg n opens)).toList.map fun (_, c) =>
+    (c, if c.getPrefix.getPrefix == n then 1100 else 1000))
+
 /-- The theorem `t`'s Core reading `relC` (CALC-LEAN): `pf = n.proof.t : ∀ σ ρ, ⟦e⟧ρ = ⟦f⟧ρ` read by the same
     `denSimp` as each `d.den`, at the row's object variables `vars` for `σ` and a variable `R` for each parameter read
     `ρ k P Q`, proved by `pf` at the `ρ` binding each `R` (`Val.bind`). Derived, so no row restates it; a `lean`
@@ -1946,10 +1966,7 @@ def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read
     | _ => none
   -- each certified theorem `t` read at Core as `n.t.rel`, the name a `lean` theorem reads `t` by (`elabLean`), in the
   -- names it reads, `n`'s own first where two bodies agree
-  let reg := Expand.relRegistry.getState env
-  let fold ← if prog.any (· matches .«theorem» ..) then foldSet ((`Rel.Core.Rel.junc, 1000) ::
-      (scopeRels env reg (scopeProgs reg n opens)).toList.map fun (_, c) => (c, if c.getPrefix.getPrefix == n then 1100 else 1000))
-    else Meta.Simp.mkContext
+  let fold ← if prog.any (· matches .«theorem» ..) then progFold n opens else Meta.Simp.mkContext
   let thms ← prog.filterMapM fun
     | .«theorem» p t .. => do
       let c := n.str t
@@ -2007,7 +2024,8 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
       | _ => none
     -- CALC-LEAN Y pilot: `REL_CALC_TAC=1` hands certifyCalc genCore's reading for its tactic steps
     liftTermElabM do
-      let tm ← if (← IO.getEnv "REL_CALC_TAC") == some "1" then some <$> relDenMemo else pure none
+      let tm ← if (← IO.getEnv "REL_CALC_TAC") == some "1" then
+        pure (some { ← relDenMemo with fold := some (← progFold n os) }) else pure none
       certify n prog r.2.2.1 thms inScope tm
     liftTermElabM (Expand.emit n r)
     let objects := prog.filterMap fun | .obj _ o _ => some o | _ => none
