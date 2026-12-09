@@ -340,20 +340,18 @@ rel_program prelude where
         exact ⟨fun h b => ⟨fun hb => by obtain ⟨c, hc, rfl⟩ := h.2 b hb; exact hc,
           fun hb => by obtain ⟨a, ha, rfl⟩ := h.1 b hb; exact ha⟩,
           fun h => ⟨fun c hc => ⟨c, (h c).2 hc, rfl⟩, fun a ha => ⟨a, (h a).1 ha, rfl⟩⟩⟩
-    -- `E(f)` is `Λ(∋ f)` into sets, as `Ecomp'` spells it
+    -- `P(f)` at a map, as a use's `.rel` spells it (`cylinderList.gen`'s `P(al)`): `elems Λ(∋ f) elems°`
     lean theorem pMap' {A B : Obj} (f : _root_.Rel A.El B.El) (hs : f° ≫ f ≤ 𝟙 B.El) (he : 𝟙 A.El ≤ f ≫ f°) :
-        Rel.Lang.pDen f = Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ f) ≫ Rel.Lang.elemsDen° :=
+        Rel.Lang.pDen f = Rel.Lang.elemsDen ≫ Rel.Lang.lamDen (Rel.Lang.memDen ≫ f) ≫ Rel.Lang.elemsDen° :=
       Core.Rel.ext fun s t => by
-        rw [Rel.Lang.pDen_iff, Rel.Lang.lamSet_iff]
-        have hm (c : B.El) : ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ f) s c ↔ ∃ a ∈ s.1, f a c :=
-          exists_congr fun a => and_congr_left fun _ => Rel.Lang.elemsDen_memDen s a
-        simp only [hm]
+        rw [Rel.Lang.pDen_iff]
         constructor
-        · rintro ⟨h1, h2⟩ c
-          refine ⟨h1 c, fun ⟨a, ha, hf⟩ => ?_⟩
+        · rintro ⟨h1, h2⟩
+          refine ⟨s.1, rfl, (Rel.Lang.lamSet_iff _ _ _).2 fun c => ⟨h1 c, fun ⟨a, ha, hf⟩ => ?_⟩⟩
           obtain ⟨c', hc', hf'⟩ := h2 a ha
           exact (hs c' c ⟨a, hf', hf⟩) ▸ hc'
-        · intro h
+        · rintro ⟨_, rfl, ht⟩
+          have h := (Rel.Lang.lamSet_iff _ _ _).1 ht
           refine ⟨fun c hc => (h c).1 hc, fun a ha => ?_⟩
           obtain ⟨c, hf, -⟩ := he a a rfl
           exact ⟨c, (h c).2 ⟨a, ha, hf⟩, hf⟩
@@ -431,18 +429,46 @@ rel_program prelude where
     -- B&dM (7.11), proved there by the universal property of `est` (7.5) and transitivity of `S`
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(elems est(S)) (elems est(S)) ⊑ union (elems est(S)) by Rel.Lang.Tm.pEst_den
     theorem estUniv(H : A ⟶ B, S : A ⟶ B, R : B ⟶ B) if dom(Λ(S)) = 𝟙, H ⊑ S, H° S ⊑ R ∪ 𝟙 then H ⊑ Λ(S) elems est(R) by Rel.Lang.Tm.estUniv_den  -- B&dM (7.2): an S-image below every other one under R ∪ 𝟙 is an extreme
-
-/-- The `est` row at a point: `b` of `xs` with every `c` of `xs` in `Q ∪ 𝟙` from `b`. The one reading of the row the
-    `lean theorem` forms of the `est` laws share (L8 keeps it). -/
-public theorem prelude.est_rel_iff {B : Obj} (Q : _root_.Rel B.El B.El) (xs : List B.El) (b : B.El) :
-    prelude.est.rel Q xs b ↔ b ∈ xs ∧ ∀ c ∈ xs, (Q ⊔ Eq) b c := by
-  delta prelude.est.rel prelude.cor.rel
-  refine and_congr_right fun hb => ⟨?_, ?_⟩
-  · intro hn c hc
-    by_contra hq
-    exact hn ⟨(b, c), ⟨hb, hc⟩, (b, c), ⟨rfl, fun ⟨_, r, ⟨⟨x, hx, hxr⟩, hr⟩, _⟩ => hq (by subst hx hr; exact hxr)⟩, rfl⟩
-  · rintro hall ⟨p, ⟨-, h2⟩, q, ⟨rfl, hn⟩, rfl⟩
-    exact hn ⟨rfl, p.2, ⟨⟨p.1, rfl, hall _ h2⟩, rfl⟩, ⟨p.1, rfl, hall _ h2⟩, rfl⟩
+    -- the `est` row at a point: `b` of `xs` with every `c` of `xs` in `Q ∪ 𝟙` from `b`; the one reading the `est` laws share
+    lean theorem est_rel_iff {B : Obj} (Q : _root_.Rel B.El B.El) (xs : List B.El) (b : B.El) :
+        prelude.est.rel Q xs b ↔ b ∈ xs ∧ ∀ c ∈ xs, (Q ⊔ Eq) b c := by
+      delta prelude.est.rel prelude.cor.rel
+      refine and_congr_right fun hb => ⟨?_, ?_⟩
+      · intro hn c hc
+        by_contra hq
+        exact hn ⟨(b, c), ⟨hb, hc⟩, (b, c), ⟨rfl, fun ⟨_, r, ⟨⟨x, hx, hxr⟩, hr⟩, _⟩ => hq (by subst hx hr; exact hxr)⟩, rfl⟩
+      · rintro hall ⟨p, ⟨-, h2⟩, q, ⟨rfl, hn⟩, rfl⟩
+        exact hn ⟨rfl, p.2, ⟨⟨p.1, rfl, hall _ h2⟩, rfl⟩, ⟨p.1, rfl, hall _ h2⟩, rfl⟩
+    lean theorem estUniv' {A B : Obj} (H S : _root_.Rel A.El B.El) (R : _root_.Rel B.El B.El)
+        (h : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) (h1 : H ≤ S) (h2 : H° ≫ S ≤ R ⊔ 𝟙 B.El) :
+        H ≤ (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ prelude.est.rel R) := fun a b hab => by
+      obtain ⟨⟨_, s⟩, ⟨_, hs⟩, _⟩ : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) a a := by rw [h]
+      have hm := (Rel.Lang.lamSet_iff _ _ _).1 hs
+      exact ⟨s, hs, s.1, rfl, (prelude.est_rel_iff R s.1 b).2 ⟨(hm b).2 (h1 a b hab), fun c hc => h2 b c ⟨a, hab, (hm c).1 hc⟩⟩⟩
+    lean theorem pEst' {A : Obj} (S : _root_.Rel A.El A.El) (h : S ≫ S ≤ S) :
+        Rel.Lang.pDen (Rel.Lang.elemsDen ≫ prelude.est.rel S) ≫ (Rel.Lang.elemsDen ≫ prelude.est.rel S) ≤
+          union ≫ (Rel.Lang.elemsDen ≫ prelude.est.rel S) := fun xss b ⟨ys, hP, _, e, hb⟩ => by
+      subst e
+      obtain ⟨hP1, hP2⟩ := (Rel.Lang.pDen_iff _ _ _).1 hP
+      have he (s : (Obj.set A).El) (t : A.El) (h : (Rel.Lang.elemsDen ≫ prelude.est.rel S) s t) :
+          t ∈ s.1 ∧ ∀ c ∈ s.1, (S ⊔ Eq) t c := by
+        obtain ⟨_, e, h⟩ := h; subst e; exact (prelude.est_rel_iff S _ t).1 h
+      obtain ⟨hby, hbmax⟩ := (prelude.est_rel_iff S ys.1 b).1 hb
+      obtain ⟨z, hz⟩ := Rel.Lang.set_of_list (B := A) (xss.1.flatMap Subtype.val)
+      have hzm : ∀ b, b ∈ z.1 ↔ ∃ xs ∈ xss.1, b ∈ xs.1 := fun b => (hz b).trans List.mem_flatMap
+      refine ⟨z, (Rel.Lang.lamSet_iff _ _ _).2 fun c => (hzm c).trans ⟨fun ⟨xs, hx, hc⟩ => ⟨_, rfl, xs, hx, _, rfl, hc⟩,
+        fun ⟨_, e, xs, hx, _, e', hc⟩ => by subst e e'; exact ⟨xs, hx, hc⟩⟩, z.1, rfl,
+        (prelude.est_rel_iff S z.1 b).2 ⟨?_, fun c hc => ?_⟩⟩
+      · obtain ⟨xs, hxs, hest⟩ := hP1 b hby
+        exact (hzm b).2 ⟨xs, hxs, (he _ _ hest).1⟩
+      · obtain ⟨xs, hxs, hcx⟩ := (hzm c).1 hc
+        obtain ⟨y, hy, hest⟩ := hP2 xs hxs
+        have hymax := (he _ _ hest).2 c hcx
+        rcases hbmax y hy with h1 | rfl
+        · rcases hymax with h2 | rfl
+          · exact Or.inl (h b c ⟨y, h1, h2⟩)
+          · exact Or.inl h1
+        · exact hymax
 
 end Rel.Programs
 
