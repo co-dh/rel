@@ -79,6 +79,34 @@ rel_program listFix where
     theorem fold1NonEmpty(w : A ⟶ B, S : A×B ⟶ B) : nonEmpty fold1(w, S) = fold1(w, S) by Rel.Lang.Tm.fold1NonEmpty_den
     theorem fold1Tau(w : A ⟶ B, S : A×B ⟶ B) : τ elems fold1(w, S) = w by Rel.Lang.Tm.fold1Tau_den
     theorem fold1Cons(w : A ⟶ B, S : A×B ⟶ B) : (𝟙×nonEmpty) cons fold1(w, S) = (𝟙×fold1(w, S)) S by Rel.Lang.Tm.fold1Cons_den
+    lean theorem fold1Fmap' {C A B : Obj} (f : _root_.Rel C.El A.El) (w : _root_.Rel A.El B.El)
+        (S : _root_.Rel (Obj.prod A B).El B.El) :
+        Rel.Lang.listRelator.map f ≫ Rel.Lang.fold1Den w S =
+          Rel.Lang.fold1Den (f ≫ w) (Core.Rel.rprodMap f (𝟙 _) ≫ S) := by
+      rw [← Rel.Lang.mapDen_eq_listRelator]
+      exact Rel.Lang.fold1Den_fmap f w S
+    lean theorem fold1Lax' {A B C : Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El)
+        (w' : _root_.Rel A.El C.El) (S' : _root_.Rel (Obj.prod A C).El C.El) (T : _root_.Rel C.El B.El)
+        (hw : w ≤ w' ≫ T) (hS : Core.Rel.rprodMap (𝟙 _) T ≫ S ≤ S' ≫ T) :
+        Rel.Lang.fold1Den w S ≤ Rel.Lang.fold1Den w' S' ≫ T :=
+      Rel.Lang.fold1Den_lax hw hS
+    lean theorem fold1UP' {A B : Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El)
+        (X : _root_.Rel (List A.El) B.El)
+        (h : X = (Core.Rel.graph fun a : A.El => [a])° ≫ w ⊔
+          (Core.Rel.graph fun p : (Obj.prod A (.arr A)).El => p.1 :: p.2)° ≫ Core.Rel.rprodMap (𝟙 _) X ≫ S) :
+        X = Rel.Lang.fold1Den w S :=
+      Rel.Lang.fold1Den_UP h
+    lean theorem fold1NonEmpty' {A B : Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El) :
+        (fun xs ys : List A.El => ys = xs ∧ 0 < xs.length) ≫ Rel.Lang.fold1Den w S = Rel.Lang.fold1Den w S :=
+      Rel.Lang.fold1Den_nonEmpty w S
+    lean theorem fold1Tau' {A B : Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El) :
+        Core.Rel.graph (fun a : A.El => [a]) ≫ Rel.Lang.fold1Den w S = w :=
+      Rel.Lang.fold1Den_tau w S
+    lean theorem fold1Cons' {A B : Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El) :
+        Core.Rel.rprodMap (𝟙 _) (fun xs ys : List A.El => ys = xs ∧ 0 < xs.length) ≫
+            Core.Rel.graph (fun p : (Obj.prod A (.arr A)).El => p.1 :: p.2) ≫ Rel.Lang.fold1Den w S =
+          Core.Rel.rprodMap (𝟙 _) (Rel.Lang.fold1Den w S) ≫ S :=
+      Rel.Lang.fold1Den_consNE w S
     theorem catNat(S : A ⟶ B) : (L(S)×L(S)) cat = cat L(S) by Rel.Lang.Tm.catNat_den
     theorem concatFold : ⦇nil, cat⦈ = concat by Rel.Lang.Tm.concatFold_den
     theorem nilF(S : A ⟶ B) : nil L(S) = nil := calc
