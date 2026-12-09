@@ -55,11 +55,6 @@ abbrev Tm.fmapT {A B : Obj} (X : Tm A B) : Tm (.arr A) (.arr B) := Tm.arg (Tm.pr
 program's is `(R×R)°`): each is a rewrite chain of the relator laws and the product's functoriality; the `Tm` rows
 after them read their terms into these. -/
 
-/-- `⟨π₁R, π₂S⟩ = R×S`. -/
-theorem rpair_comp_eq_rprodMap {α β γ δ : Type} (R : _root_.Rel α γ) (S : _root_.Rel β δ) :
-    rpair (graph Prod.fst ∘r R) (graph Prod.snd ∘r S) = rprodMap R S := by
-  rw [← Core.Rel.rpair_rprodMap, Core.Rel.rpair_fst_snd]; exact Relation.eq_comp
-
 /-- **party-mono-branch** on the core: `(𝟙×F(P)) ((𝟙×(F(g) C)) h) ≤ ((𝟙×(F(g) C)) h) R°`. -/
 theorem branchMonotonic_core (F : Core.Relator) {α β : Type} {R : _root_.Rel β β} {P : _root_.Rel (β × β) (β × β)}
     {g : _root_.Rel (β × β) β} {h : _root_.Rel (α × β) β} {C : _root_.Rel (F.F β) β}
