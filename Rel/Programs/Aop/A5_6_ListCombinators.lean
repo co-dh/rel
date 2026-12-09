@@ -86,8 +86,24 @@ rel_program aopA5_6_ListCombinators where
     cpp : [A]×[B] ⟶ [A×B] ≜ ⟨⟨π₂, nil⟩, π₁⟩ loop(⟨π₁π₁, ⟨π₁π₂, ⟨π₂, π₁π₁⟩cpr⟩cat⟩) π₂
     theorem setifyCpr : cpr Λ(∋) = ⟨π₁, π₂ Λ(∋)⟩ Λ(⟨π₁, π₂ ∋⟩) by Rel.Lang.Tm.setifyCpr_den  -- Freyd.Alg.RelSet.ListRel.setify_cpr (setify = Λ(∋); 𝟙×∋ written ⟨π₁, π₂ ∋⟩), 05-datatypes.typ:588
     theorem setifyCpl : cpl Λ(∋) = ⟨π₁ Λ(∋), π₂⟩ Λ(⟨π₁ ∋, π₂⟩) by Rel.Lang.Tm.setifyCpl_den  -- Freyd.Alg.RelSet.ListRel.setify_cpl (∋×𝟙 written ⟨π₁ ∋, π₂⟩), 05-datatypes.typ:587
-    theorem setifyCpp(U : [A] ⟶ P(A), V : [B] ⟶ P(B)) if U = Λ(∋), V = Λ(∋), dom(U) = 𝟙, dom(V) = 𝟙 then cpp Λ(∋) = ⟨π₁ U, π₂ V⟩ Λ(⟨π₁ ∋, π₂ ∋⟩) by Rel.Lang.Tm.setifyCpp_den  -- Freyd.Alg.RelSet.ListRel.setify_cpp (∋×∋ written ⟨π₁ ∋, π₂ ∋⟩), PREMISES dom(Λ(∋)) = 𝟙 at [α] and [β]: Λ(∋) has no set where an atom type ties in Obj.lt, and cpp with one empty argument has no use for the other, 05-datatypes.typ:587
-    theorem subseqCata : subseq = ⦇nil, cons ∪ π₂⦈ʳ by Rel.Lang.Tm.subseqCata_den  -- Freyd.Alg.RelSet.ListRel.subseq_cata (the prelude's snoc fold = the cons fold), 05-datatypes.typ:547, 07-optimisation.typ:909, 08-thinning.typ:631
+    theorem setifyCpp(U : [A] ⟶ P(A), V : [B] ⟶ P(B)) if U = Λ(∋), V = Λ(∋), dom(U) = 𝟙, dom(V) = 𝟙 then cpp Λ(∋) = ⟨π₁ U, π₂ V⟩ Λ(⟨π₁ ∋, π₂ ∋⟩) by Rel.Lang.Tm.setifyCpp_den  --Freyd.Alg.RelSet.ListRel.setify_cpp (∋×∋ written ⟨π₁ ∋, π₂ ∋⟩), PREMISES dom(Λ(∋)) = 𝟙 at [α] and [β]: Λ(∋) has no set where an atom type ties in Obj.lt, and cpp with one empty argument has no use for the other, 05-datatypes.typ:587
+    lean theorem setifyCpr' {A B : Obj} :
+        cpr.rel (X0 := A) (X1 := B) ≫ (Rel.Lang.lamDen (Rel.Lang.memDen (A := .prod A B)) ≫ Rel.Lang.elemsDen°) =
+          Core.Rel.rpair (Core.Rel.graph Prod.fst)
+              (Core.Rel.graph Prod.snd ≫ (Rel.Lang.lamDen (Rel.Lang.memDen (A := B)) ≫ Rel.Lang.elemsDen°)) ≫
+            (Rel.Lang.lamDen (A := .prod A (.set B)) (B := .prod A B) (Core.Rel.rpair (Core.Rel.graph Prod.fst)
+              (Core.Rel.graph Prod.snd ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen))) ≫ Rel.Lang.elemsDen°) := by
+      refine Rel.Lang.setLamDen_transfer (Y := .prod A (.arr B)) (Y' := .prod A (.set B)) (C := .prod A B)
+        (fun p => (p.1, p.2.1)) (Rel.Lang.setifyCprList (A := A) (B := B) fun a ys l => ?_)
+        (Core.Rel.ext fun _ y => ?_) (Core.Rel.ext fun _ _ => ?_)
+      · refine Iff.trans ?_ (Rel.Lang.cprDen_iff (T := ?T) ?hT a ys l)
+        · simp only [Rel.Lang.loopDen, Relation.comp_assoc]; exact Iff.rfl
+        case hT => intro s y w; simp [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Prod.ext_iff]
+      · simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, flip, exists_eq_left, exists_eq_right]
+        exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun ⟨h1, h2⟩ => ⟨(y.1, B.setOf y.2 ((Rel.Lang.lamDen_iff _ _ _).1 h2).1),
+          ⟨h1, h2⟩, rfl⟩⟩
+      · simp only [Rel.Lang.elemsDen, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
+    theorem subseqCata : subseq =⦇nil, cons ∪ π₂⦈ʳ by Rel.Lang.Tm.subseqCata_den  -- Freyd.Alg.RelSet.ListRel.subseq_cata (the prelude's snoc fold = the cons fold), 05-datatypes.typ:547, 07-optimisation.typ:909, 08-thinning.typ:631
     lean theorem subseqCata' {B : Obj} :
         subseq.rel (X0 := B) = Rel.Lang.foldrDen (𝟙 _ ⊓ (Rel.Lang.nilDen (A := Obj.one) (B := B))° ≫ Rel.Lang.nilDen)
           (Core.Rel.graph (fun p : B.El × List B.El => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd) := by

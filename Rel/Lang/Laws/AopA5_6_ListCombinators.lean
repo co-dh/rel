@@ -502,15 +502,24 @@ theorem lamDen_graph_comp {Y Y' C : Obj} (f : Y'.El → Y.El) (G : _root_.Rel Y.
   Core.Rel.ext fun y l => by
     simp only [lamDen_iff, Relation.Comp, Core.Rel.graph, exists_eq_left]
 
+/-- `Tm.setLam_transfer` on relations: `K Λ(∋) = P Λ(G)`, `P' graph f = P`, `G' = graph f G` give
+    `K Λ(∋) elems° = P' Λ(G') elems°`. -/
+theorem setLamDen_transfer {X Y Y' C : Obj} {K : _root_.Rel X.El (Obj.El (.arr C))} {P : _root_.Rel X.El Y.El}
+    {G : _root_.Rel Y.El C.El} {P' : _root_.Rel X.El Y'.El} {G' : _root_.Rel Y'.El C.El} (f : Y'.El → Y.El)
+    (h : K ∘r lamDen (memDen (A := C)) = P ∘r lamDen G) (hP : P' ∘r Core.Rel.graph f = P)
+    (hG : G' = Core.Rel.graph f ∘r G) :
+    K ∘r (lamDen (memDen (A := C)) ∘r elemsDen°) = P' ∘r (lamDen G' ∘r elemsDen°) := by
+  rw [← Relation.comp_assoc, h, hG, lamDen_graph_comp, ← hP]
+  simp only [Relation.comp_assoc]
+
 /-- The set form of a `setify` law `K Λ(∋) = P Λ(G)` (`K`, `P` read lists): when `P' graph f = P` and
     `G' = graph f G` (`f` reads a set as its `elems`), `K Λ(∋) elems° = P' Λ(G') elems°`. -/
 theorem Tm.setLam_transfer {X Y Y' C : Obj} {K : Tm X (.arr C)} {P : Tm X Y} {G : Tm Y C} {P' : Tm X Y'}
     {G' : Tm Y' C} (ρ : Val) (f : Y'.El → Y.El) (h : (Tm.comp K (Tm.lam Tm.mem)).den ρ = (Tm.comp P G.lam).den ρ)
     (hP : P'.den ρ ∘r Core.Rel.graph f = P.den ρ) (hG : G'.den ρ = Core.Rel.graph f ∘r G.den ρ) :
     (Tm.comp K (Tm.mem (B := C)).setLam).den ρ = (Tm.comp P' G'.setLam).den ρ := by
-  simp only [Tm.setLam, Tm.toSet, Tm.den] at h ⊢
-  rw [← Relation.comp_assoc, h, hG, lamDen_graph_comp, ← hP]
-  simp only [Relation.comp_assoc]
+  simp only [Tm.setLam, Tm.toSet, Tm.den, Prim.den_unelemsRow] at h ⊢
+  exact setLamDen_transfer f h hP hG
 
 /-- **`cpr setify = (𝟙×setify) Λ(𝟙×∋)`** on `P(B)`: `setifyCprList`, read through `elems`. -/
 theorem Tm.setifyCpr_den {A B : Obj} (ρ : Val) :
