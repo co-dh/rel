@@ -392,4 +392,32 @@ theorem Tm.setLamMemDom_den (ρ : Val) :
   rw [Tm.dom_lam_toSet]
   exact Tm.lamDom_of_bound ρ _ (fun s => s.1) fun s b h => (Tm.setMem_iff ρ s b).1 h
 
+/-- `dom(Λ(∋)) = 𝟙` at lists: the members of `xs` are an image. -/
+theorem Tm.lamListMemDom_den (ρ : Val) :
+    (Tm.dom (Tm.mem : Tm (.arr B) B).lam.toSet).den ρ = (Tm.id (A := .arr B)).den ρ := by
+  rw [Tm.dom_lam_toSet]
+  exact Tm.lamDom_of_bound ρ _ (fun xs => xs) fun xs b h => h
+
+/-- `N(R) ∋ ⊑ ∋ R`: a member of the mapped list is the `R`-image of a member of the list. -/
+theorem Tm.memLax_den {R : Tm A B} (ρ : Val) :
+    LE.le ((((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R).comp Tm.mem).den ρ) ((Tm.mem.comp R).den ρ) := by
+  rw [Tm.den_comp_eq, Tm.den_comp_eq]
+  refine fun xs b ⟨ys, hmap, hb⟩ => ?_
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow] at hmap
+  obtain ⟨hl, hm⟩ := (mapDen_iff _ _ _).1 hmap
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
+  exact ⟨xs[i]'(by omega), List.getElem_mem _, hm i (by omega) hi⟩
+
+/-- `N(R)° ∋ ⊑ ∋ R°`: the converse reading of `memLax_den`. -/
+theorem Tm.memLaxConv_den {R : Tm A B} (ρ : Val) :
+    LE.le (((Tm.id.comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R)).conv.comp Tm.mem).den ρ)
+      ((Tm.mem.comp R.conv).den ρ) := by
+  simp only [Tm.den_comp_eq]
+  refine fun ys a ⟨xs, ⟨z, hz, hmap⟩, ha⟩ => ?_
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow] at hmap hz
+  subst hz
+  obtain ⟨hl, hm⟩ := (mapDen_iff _ _ _).1 hmap
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 ha
+  exact ⟨ys[i]'(by omega), List.getElem_mem _, hm i hi (by omega)⟩
+
 end Rel.Lang

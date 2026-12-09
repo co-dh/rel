@@ -207,7 +207,14 @@ rel_program cylinderList where
         ⊑ := zipFLax2(𝟙, S)
       zipF N(F(𝟙,S))
 
-    theorem setifyLax(S : A ⟶ B) : N(S) setify ⊑ setify P(S) by Rel.Lang.Tm.setifyLaxP_den
+    theorem setifyLax(S : A ⟶ B) : N(S) setify ⊑ setify P(S) := calc
+      N(S) setify
+        := ≜ setify
+      N(S) Λ(∋)
+        ⊑ := lamLax(N(S), ∋, ∋, S)
+      Λ(∋) P(S)
+        := ≜ setify
+      setify P(S)
 
     -- `F(R,S) = [R inl, (R×S) inr]`: the junction absorbs `F(T,U)`, then `(R×S)(T×U)` is one product
     -- `F(R,S) = [R inl, ⟨π₁R, π₂S⟩ inr]`: the junction absorbs `F(T,U)`, then the two pairs compose into one
