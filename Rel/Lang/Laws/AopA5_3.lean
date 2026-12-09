@@ -25,12 +25,6 @@ theorem junc_eta (T : _root_.Rel (α ⊕ β) γ) :
   Core.Rel.ext fun x c => by
     cases x <;> simp [junc_inl, junc_inr, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
 
-theorem inl_junc : Core.Rel.inl ∘r Core.Rel.junc R S = R :=
-  Core.Rel.ext fun a c => by simp [Core.Rel.inl, Core.Rel.graph, junc_inl]
-
-theorem inr_junc : Core.Rel.inr ∘r Core.Rel.junc R S = S :=
-  Core.Rel.ext fun b c => by simp [Core.Rel.inr, Core.Rel.graph, junc_inr]
-
 /-- `(R ⊕ S) ∩ ([P,Q] [U,V]°) = (R ∩ P U°) ⊕ (S ∩ Q V°)`, `⊕` the sum of relations `[R inl, S inr]`. -/
 theorem sumMap_inter_junc_recip {α α' β β' δ : Type} (R : _root_.Rel α β) (S : _root_.Rel α' β') (P : _root_.Rel α δ)
     (Q : _root_.Rel α' δ) (U : _root_.Rel β δ) (V : _root_.Rel β' δ) :
@@ -57,10 +51,10 @@ theorem Tm.joinComp_den {A B C : Obj} {R S : Tm A B} {T : Tm B C} (ρ : Val) :
   simp only [Tm.den, Core.Rel.union_comp]
 
 theorem Tm.u1_junc_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
-    (Tm.comp (Tm.inl (A := A) (B := B)) (Tm.junc R S)).den ρ = R.den ρ := inl_junc
+    (Tm.comp (Tm.inl (A := A) (B := B)) (Tm.junc R S)).den ρ = R.den ρ := Core.Rel.inl_junc _ _
 
 theorem Tm.u2_junc_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
-    (Tm.comp (Tm.inr (A := A) (B := B)) (Tm.junc R S)).den ρ = S.den ρ := inr_junc
+    (Tm.comp (Tm.inr (A := A) (B := B)) (Tm.junc R S)).den ρ = S.den ρ := Core.Rel.inr_junc _ _
 
 theorem Tm.junc_unique_den {A B C : Obj} {R : Tm A C} {S : Tm B C} {T : Tm (.sum A B) C} (ρ : Val)
     (h₁ : (Tm.comp Tm.inl T).den ρ = R.den ρ) (h₂ : (Tm.comp Tm.inr T).den ρ = S.den ρ) :

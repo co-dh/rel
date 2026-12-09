@@ -36,9 +36,9 @@ rel_program aopA7_7_TakeWhile where
       [𝟙(1) inl, ⟨π₁𝟙, π₂ Q⟩ inr] [nil, ⟨π₁ p, π₂⟩cons ∪ discNil]
         = := juncComp(𝟙(1) inl, ⟨π₁𝟙, π₂ Q⟩ inr, [nil, ⟨π₁ p, π₂⟩cons ∪ discNil])
       [𝟙(1) inl [nil, ⟨π₁ p, π₂⟩cons ∪ discNil], ⟨π₁𝟙, π₂ Q⟩ inr [nil, ⟨π₁ p, π₂⟩cons ∪ discNil]]
-        = := u1Junc(nil, ⟨π₁ p, π₂⟩cons ∪ discNil) by simp only [Lang.Tm.den, Relation.comp_assoc]; erw [Lang.inl_junc]
+        = := u1Junc(nil, ⟨π₁ p, π₂⟩cons ∪ discNil) by simp only [Lang.Tm.den, Relation.comp_assoc]; erw [Core.Rel.inl_junc]
       [𝟙(1) nil, ⟨π₁𝟙, π₂ Q⟩ inr [nil, ⟨π₁ p, π₂⟩cons ∪ discNil]]
-        = := u2Junc(nil, ⟨π₁ p, π₂⟩cons ∪ discNil) by simp only [Lang.Tm.den, Relation.comp_assoc]; erw [Lang.inr_junc]
+        = := u2Junc(nil, ⟨π₁ p, π₂⟩cons ∪ discNil) by simp only [Lang.Tm.den, Relation.comp_assoc]; erw [Core.Rel.inr_junc]
       [𝟙(1) nil, ⟨π₁𝟙, π₂ Q⟩ (⟨π₁ p, π₂⟩cons ∪ discNil)]
         ⊑ := juncMono(𝟙(1) nil, nil Q, ⟨π₁𝟙, π₂ Q⟩ (⟨π₁ p, π₂⟩cons ∪ discNil), (⟨π₁ p, π₂⟩cons ∪ discNil) Q)
       [nil Q, (⟨π₁ p, π₂⟩cons ∪ discNil) Q]

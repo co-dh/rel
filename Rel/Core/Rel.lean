@@ -27,6 +27,9 @@ variable {α : Type u} {β : Type v} {γ : Type w} {δ : Type x}
 
 
 scoped infixr:80 " ∘r " => Relation.Comp
+-- `R ≫ S`: first `R` then `S`, the `.rel` spelling of `Relation.Comp`; not `CategoryStruct.comp`, so Mathlib's
+-- `Relation` lemmas (`comp_assoc`, `comp_eq`) apply with no unfolding.
+scoped infixr:80 " ≫ " => Relation.Comp
 scoped postfix:max "°" => flip
 scoped notation:max "𝟙" α:max => @Eq α
 
@@ -82,6 +85,33 @@ theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ∘r inl) ⊔ ((inr : Rel 
   ext fun x y => ⟨fun h => h.elim (fun ⟨_, hx, hy⟩ => hx.trans hy.symm) (fun ⟨_, hx, hy⟩ => hx.trans hy.symm),
     fun h => by subst h; cases x with | inl a => exact .inl ⟨a, rfl, rfl⟩ | inr b => exact .inr ⟨b, rfl, rfl⟩⟩
 
+/-! ### The coproduct `[R,S]` and the product `⟨R,S⟩` -/
+
+/-- `inl [R,S] = R`. -/
+theorem inl_junc (R : Rel α γ) (S : Rel β γ) : inl ≫ junc R S = R :=
+  ext fun a c => ⟨fun ⟨_, h, h'⟩ => by subst h; exact h'.elim (fun ⟨_, h, hR⟩ => Sum.inl.inj h ▸ hR) (fun ⟨_, h, _⟩ => nomatch h),
+    fun h => ⟨_, rfl, .inl ⟨a, rfl, h⟩⟩⟩
+
+/-- `inr [R,S] = S`. -/
+theorem inr_junc (R : Rel α γ) (S : Rel β γ) : inr ≫ junc R S = S :=
+  ext fun b c => ⟨fun ⟨_, h, h'⟩ => by subst h; exact h'.elim (fun ⟨_, h, _⟩ => nomatch h) (fun ⟨_, h, hS⟩ => Sum.inr.inj h ▸ hS),
+    fun h => ⟨_, rfl, .inr ⟨b, rfl, h⟩⟩⟩
+
+/-- `[R,S] T = [R T, S T]`. -/
+theorem junc_comp (R : Rel α γ) (S : Rel β γ) (T : Rel γ δ) : junc R S ≫ T = junc (R ≫ T) (S ≫ T) :=
+  ext fun _ _ => ⟨fun ⟨c, h, hT⟩ => h.imp (fun ⟨a, h, hR⟩ => ⟨a, h, c, hR, hT⟩) (fun ⟨b, h, hS⟩ => ⟨b, h, c, hS, hT⟩),
+    fun h => h.elim (fun ⟨a, h, c, hR, hT⟩ => ⟨c, .inl ⟨a, h, hR⟩, hT⟩) (fun ⟨b, h, c, hS, hT⟩ => ⟨c, .inr ⟨b, h, hS⟩, hT⟩)⟩
+
+/-- `(R + S) [T,U] = [R T, S U]`, `R + S` the sum map `[R inl, S inr]`. -/
+theorem sumMap_junc {ε : Type*} (R : Rel α γ) (S : Rel β δ) (T : Rel γ ε) (U : Rel δ ε) :
+    junc (R ≫ inl) (S ≫ inr) ≫ junc T U = junc (R ≫ T) (S ≫ U) := by
+  rw [junc_comp, Relation.comp_assoc, Relation.comp_assoc, inl_junc, inr_junc]
+
+/-- `⟨R,S⟩ (T × U) = ⟨R T, S U⟩`, the dual of `sumMap_junc`; `inl_junc`'s dual `⟨R,S⟩ π₁ = R` needs `S` entire. -/
+theorem rpair_rprodMap {ε : Type*} (R : Rel γ α) (S : Rel γ β) (T : Rel α δ) (U : Rel β ε) :
+    rpair R S ≫ rprodMap T U = rpair (R ≫ T) (S ≫ U) :=
+  ext fun _ _ => ⟨fun ⟨_, ⟨hR, hS⟩, hT, hU⟩ => ⟨⟨_, hR, hT⟩, _, hS, hU⟩, fun ⟨⟨b, hR, hT⟩, c, hS, hU⟩ => ⟨(b, c), ⟨hR, hS⟩, hT, hU⟩⟩
+
 /-! ### The allegory axioms (Freyd §2.1) and the distributive laws (§2.21) in `Rel(Set)` -/
 
 theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° := ext fun _ _ => Iff.rfl
@@ -99,6 +129,9 @@ theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ∘r S) ⊓
     rpair R S ≤ rpair R' S' := fun _ _ ⟨h, h'⟩ => ⟨hR _ _ h, hS _ _ h'⟩
 
 @[gcongr] theorem recip_mono {R R' : Rel α β} (h : R ≤ R') : R° ≤ R'° := fun b a => h a b
+
+@[gcongr] theorem junc_mono {R R' : Rel α γ} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : junc R S ≤ junc R' S' :=
+  sup_le_sup (comp_mono le_rfl hR) (comp_mono le_rfl hS)
 
 end Rel
 
