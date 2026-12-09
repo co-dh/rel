@@ -39,12 +39,7 @@ rel_program aopA5_3 where
     lean theorem lamJunc' {A B C : Obj} (R : _root_.Rel A.El C.El) (S : _root_.Rel B.El C.El) :
         Rel.Lang.lamDen (A := A.sum B) (Core.Rel.junc R S) ≫ Rel.Lang.elemsDen° =
           Core.Rel.junc (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) := by
-      have e : Rel.Lang.lamDen (A := A.sum B) (Core.Rel.junc R S) =
-          Core.Rel.junc (Rel.Lang.lamDen R) (Rel.Lang.lamDen S) := Core.Rel.ext fun x g => by
-        cases x with
-        | inl a => rw [Rel.Lang.junc_inl, Rel.Lang.lamDen_iff, Rel.Lang.lamDen_iff]; simp [Rel.Lang.junc_inl]
-        | inr b => rw [Rel.Lang.junc_inr, Rel.Lang.lamDen_iff, Rel.Lang.lamDen_iff]; simp [Rel.Lang.junc_inr]
-      rw [e, Core.Rel.junc_comp]
+      rw [Rel.Lang.lamDen_junc, Core.Rel.junc_comp]
     -- `R = Λ(R)∋` needs an array of images at every point, so the premises are `dom(Λ(R)) = 𝟙`, `dom(Λ(S)) = 𝟙`
     -- Freyd.Alg.junc_eq_Λ_junc_eps, 05-datatypes.typ:157
     theorem juncEqLamJuncEps(R : A ⟶ C, S : B ⟶ C) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then [R, S] = [Λ(R), Λ(S)] ∋ := calc
