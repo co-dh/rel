@@ -539,6 +539,17 @@
     "sha": "",
     "what": "",
     "content": "A calc step cannot apply a row under a suffix the elaborator rewrites: setifyLax(E) elaborates setify as setify ; unelems, and in the step N(E) setify elems est(S) the elaborator cancels unelems ; elems, so the step no longer contains the law (\"setifyLax proves ... not ...\"). Blocks collectEst (9.9f). Fix in the checker (match modulo the same normalisation the elaborator applies), not by a per-row workaround.",
-    "note": "2026-12-08 found by 9.9f (/data/tmp/9.9f/lessons.md); merged 9.9f partial b45bf46 (lamLax, pEst prelude by rows; collectEst still by)."
+    "note": "2026-12-08 found by 9.9f (/data/tmp/9.9f/lessons.md); merged 9.9f partial b45bf46 (lamLax, pEst prelude by rows; collectEst still by). 2026-12-08 second instance (9.9e, /data/tmp/9.9e/t3.log): absorption/pMap sides end in .toSet, under a trailing elems est(R) the expander cancels toSet ≫ elems; same chain without the suffix checks (/data/tmp/9.9e/T1.lean). Blocks alpha713 too."
+  },
+  {
+    "id": "CALC-EQLE",
+    "name": "等式前提可推⊑前提",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "what": "",
+    "content": "Premise discharge cannot use an = sibling for a ⊑ premise: pMap(al) needs al° al ⊑ 𝟙 and 𝟙 ⊑ al al°, listFix has alConvAl : al° al = 𝟙 and alAlConv : al al° = 𝟙; siblingValuation (Rel/Run/Lang/Embed.lean) returns none unless concl.getAppFn == premise.getAppFn. Fix: discharge a ≤ premise from an Eq sibling via le_of_eq in both directions (ge from symm), no wrapper rows.",
+    "note": "2026-12-08 found by 9.9e-2 (/data/tmp/9.9e/lessons.md). Blocks alpha713 (9.9e)."
   }
 ]
