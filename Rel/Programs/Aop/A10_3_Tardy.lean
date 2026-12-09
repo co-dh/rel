@@ -8,11 +8,17 @@ position (chapter file : line) beside it. -/
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program aopA10_3_Tardy where
     -- the step `pick (X×𝟙) arm₂ α` of `schedule`, with `pick ⊑ H`, `H = Λ(arm₂ β°) est(Q')`, `Y = (X×𝟙) arm₂ α`
     theorem pickBranchLe(P : B ⟶ C×D, H : B ⟶ C×D, Y : C×D ⟶ E) if P ⊑ H then P Y ⊑ H Y by Rel.Lang.Tm.pickBranchLe_den  -- Freyd.Alg.RelSet.Tardy.pick_branch_le, 10-greedy.typ:478
+    lean theorem pickBranchLe' {β γ ε : Type} (P H : _root_.Rel β γ) (Y : _root_.Rel γ ε) (h : P ≤ H) : P ≫ Y ≤ H ≫ Y :=
+      Core.Rel.comp_mono h le_rfl
     theorem gInl(Z : A ⟶ C, P : B ⟶ C) : inl [Z, P] = Z by Rel.Lang.Tm.gFnInl_den  -- Freyd.Alg.RelSet.Tardy.gFn_inl (g ≜ [zero, penalty]), 10-greedy.typ:339
+    lean theorem gInl' {α β γ : Type} (Z : _root_.Rel α γ) (P : _root_.Rel β γ) : Core.Rel.inl ≫ Core.Rel.junc Z P = Z :=
+      Core.Rel.inl_junc Z P
 
 -- not ported: R_eq (Freyd.Alg.RelSet.Tardy.R_eq, 10-greedy.typ:321): `R` is defined here as `cost ≤ cost°`, so the statement is a syntactic identity; and `cost` needs the arithmetic below
 -- not ported: bagify_cata (…bagify_cata, 10-greedy.typ:309): `Bag Job` is a quotient of lists by permutation, an object rel has no type for (no quotient object, no `Bag` row)
