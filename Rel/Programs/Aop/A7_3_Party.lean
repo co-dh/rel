@@ -25,20 +25,83 @@ rel_program aopA7_3_Party where
       · exact ⟨p.2, Or.inr rfl, h2⟩
     -- stronger form: `R` is any relation on `[α]` and `C` any `[[α]] ⟶ [α]`; `g`, `h` rows and `F(R°) C ⊑ C R°` are premises
     theorem branchMonotonic(R : [A] ⟶ [A], g : [A]×[A] ⟶ [A], h : A×[A] ⟶ [A], C : [[A]] ⟶ [A]) if ⟨π₁ R, π₂ R⟩° g ⊑ g R°, (𝟙×R°) h ⊑ h R°, L(R°) C ⊑ C R° then (𝟙×L(⟨π₁ R, π₂ R⟩°)) ((𝟙×(L(g) C)) h) ⊑ ((𝟙×(L(g) C)) h) R° by Rel.Lang.Tm.branchMonotonic_den  -- Freyd.Alg.RelSet.Party.branch_monotonic, 07-optimisation.typ:1271
+    -- `𝟙×X` is `rprodMap 𝟙 X`, `⟨π₁ R, π₂ R⟩°` is `(rpair (π₁ R) (π₂ R))°`; `branchMonotonic_core` holds at any relator
+    lean theorem branchMonotonic' {A : Obj} (R : _root_.Rel (Obj.arr A).El (Obj.arr A).El)
+        (g : _root_.Rel ((Obj.arr A).El × (Obj.arr A).El) (Obj.arr A).El)
+        (h : _root_.Rel (A.El × (Obj.arr A).El) (Obj.arr A).El) (C : _root_.Rel (List (Obj.arr A).El) (Obj.arr A).El)
+        (hg : (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R))° ≫ g ≤ g ≫ R°)
+        (hh : Core.Rel.rprodMap (𝟙 A.El) R° ≫ h ≤ h ≫ R°) (hC : Rel.Lang.listRelator.map R° ≫ C ≤ C ≫ R°) :
+        Core.Rel.rprodMap (𝟙 A.El)
+            (Rel.Lang.listRelator.map (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R))°) ≫
+            (Core.Rel.rprodMap (𝟙 A.El) (Rel.Lang.listRelator.map g ≫ C) ≫ h) ≤
+          (Core.Rel.rprodMap (𝟙 A.El) (Rel.Lang.listRelator.map g ≫ C) ≫ h) ≫ R° :=
+      Rel.Lang.branchMonotonic_core _ hg hh hC
     -- stronger form: `R` is any relation, `C` any `[[α]] ⟶ [α]`; `cons_monotonic` and `concat_monotonic` are the premises
     theorem includeMonotonic(R : [A] ⟶ [A], C : [[A]] ⟶ [A]) if (𝟙×R°) cons ⊑ cons R°, L(R°) C ⊑ C R° then (𝟙×L(⟨π₁ R, π₂ R⟩°)) ((𝟙×(L(π₂) C)) cons) ⊑ ((𝟙×(L(π₂) C)) cons) R° by Rel.Lang.Tm.includeMonotonic_den  -- Freyd.Alg.RelSet.Party.include_monotonic, 07-optimisation.typ:1279
+    lean theorem includeMonotonic' {A : Obj} (R : _root_.Rel (Obj.arr A).El (Obj.arr A).El)
+        (C : _root_.Rel (List (Obj.arr A).El) (Obj.arr A).El)
+        (hh : Core.Rel.rprodMap (𝟙 A.El) R° ≫ Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2) ≤
+          Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2) ≫ R°)
+        (hC : Rel.Lang.listRelator.map R° ≫ C ≤ C ≫ R°) :
+        Core.Rel.rprodMap (𝟙 A.El)
+            (Rel.Lang.listRelator.map (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R))°) ≫
+            (Core.Rel.rprodMap (𝟙 A.El) (Rel.Lang.listRelator.map (Core.Rel.graph Prod.snd) ≫ C) ≫
+              Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2)) ≤
+          (Core.Rel.rprodMap (𝟙 A.El) (Rel.Lang.listRelator.map (Core.Rel.graph Prod.snd) ≫ C) ≫
+              Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2)) ≫ R° :=
+      Rel.Lang.branchMonotonic_core _ (Rel.Lang.prodRConvOutr_core R) hh hC
     -- stronger form: `g` is any `[α]×[α] ⟶ [α]` with the `g` row as premise (`g = π₁ ∪ π₂` by `chooseRMonotonic`); `exclude = π₂ F(g) C`
     theorem excludeMonotonic(R : [A] ⟶ [A], g : [A]×[A] ⟶ [A], C : [[A]] ⟶ [A]) if ⟨π₁ R, π₂ R⟩° g ⊑ g R°, L(R°) C ⊑ C R° then (𝟙×L(⟨π₁ R, π₂ R⟩°)) (π₂ L(g) C) ⊑ (π₂ L(g) C) R° by Rel.Lang.Tm.excludeMonotonic_den  -- Freyd.Alg.RelSet.Party.exclude_monotonic, 07-optimisation.typ:1281
+    lean theorem excludeMonotonic' {A : Obj} (R : _root_.Rel (Obj.arr A).El (Obj.arr A).El)
+        (g : _root_.Rel ((Obj.arr A).El × (Obj.arr A).El) (Obj.arr A).El) (C : _root_.Rel (List (Obj.arr A).El) (Obj.arr A).El)
+        (hg : (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R))° ≫ g ≤ g ≫ R°)
+        (hC : Rel.Lang.listRelator.map R° ≫ C ≤ C ≫ R°) :
+        Core.Rel.rprodMap (𝟙 A.El)
+            (Rel.Lang.listRelator.map (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R))°) ≫
+            (Core.Rel.graph Prod.snd ≫ Rel.Lang.listRelator.map g ≫ C) ≤
+          (Core.Rel.graph Prod.snd ≫ Rel.Lang.listRelator.map g ≫ C) ≫ R° :=
+      Rel.Lang.excludeMonotonic_core _ hg hC
     -- `party-mono` at the base functor `𝟙×F(-)` of the rose tree, `S = ⟨include, exclude⟩`, `g = π₁ ∪ π₂`
     theorem partyMono(R : [A] ⟶ [A], C : [[A]] ⟶ [A]) if (𝟙×R°) cons ⊑ cons R°, L(R°) C ⊑ C R° then (𝟙×L(⟨π₁ R, π₂ R⟩°)) ⟨(𝟙×(L(π₂) C)) cons, π₂ L(π₁ ∪ π₂) C⟩ ⊑ ⟨(𝟙×(L(π₂) C)) cons, π₂ L(π₁ ∪ π₂) C⟩ ⟨π₁ R, π₂ R⟩° by Rel.Lang.Tm.partyMono_den  -- Freyd.Alg.RelSet.Party.party_mono, 07-optimisation.typ:1230
+    lean theorem partyMono' {A : Obj} (R : _root_.Rel (Obj.arr A).El (Obj.arr A).El)
+        (C : _root_.Rel (List (Obj.arr A).El) (Obj.arr A).El)
+        (hh : Core.Rel.rprodMap (𝟙 A.El) R° ≫ Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2) ≤
+          Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2) ≫ R°)
+        (hC : Rel.Lang.listRelator.map R° ≫ C ≤ C ≫ R°) :
+        Core.Rel.rprodMap (𝟙 A.El)
+            (Rel.Lang.listRelator.map (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R))°) ≫
+            Core.Rel.rpair
+              (Core.Rel.rprodMap (𝟙 A.El) (Rel.Lang.listRelator.map (Core.Rel.graph Prod.snd) ≫ C) ≫
+                Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2))
+              (Core.Rel.graph Prod.snd ≫ Rel.Lang.listRelator.map (Core.Rel.graph Prod.fst ⊔ Core.Rel.graph Prod.snd) ≫ C) ≤
+          Core.Rel.rpair
+              (Core.Rel.rprodMap (𝟙 A.El) (Rel.Lang.listRelator.map (Core.Rel.graph Prod.snd) ≫ C) ≫
+                Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2))
+              (Core.Rel.graph Prod.snd ≫ Rel.Lang.listRelator.map (Core.Rel.graph Prod.fst ⊔ Core.Rel.graph Prod.snd) ≫ C) ≫
+            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R))° :=
+      Rel.Lang.pairMonotonic_core (includeMonotonic' R C hh hC)
+        (Rel.Lang.excludeMonotonic_core _ (chooseRMonotonic' R) hC)
     -- `party_absorb` at `⦇S⦈ choose`: stronger form, `X` is any `α ⟶ [α]×[α]` (the fold `⦇S⦈`); the premise is the book's totality of `Λ`
     -- Freyd.Alg.RelSet.Party.party_absorb, 07-optimisation.typ:1243
     theorem partyAbsorb(X : A ⟶ B×B) if dom(Λ(X)) = 𝟙 then Λ(X) E(π₁ ∪ π₂) = Λ(X (π₁ ∪ π₂)) := calc
       Λ(X) E(π₁ ∪ π₂)
         = := absorption(X, π₁ ∪ π₂)
       Λ(X (π₁ ∪ π₂))
+    -- `Λ` is `lamDen` and `E(T)` is `EDen T`; `dom(Λ(X)) = 𝟙` gives `lamDen_absorb` its list at every point
+    lean theorem partyAbsorb' {A B : Obj} (X : _root_.Rel A.El (B.El × B.El)) (h : dom (Rel.Lang.lamDen (B := B.prod B) X) = 𝟙 A.El) :
+        Rel.Lang.lamDen (B := B.prod B) X ≫ Rel.Lang.EDen (B := B) (Core.Rel.graph Prod.fst ⊔ Core.Rel.graph Prod.snd) =
+          Rel.Lang.lamDen (B := B) (X ≫ (Core.Rel.graph Prod.fst ⊔ Core.Rel.graph Prod.snd)) :=
+      Rel.Lang.lamDen_absorb (B := B.prod B) (C := B) X _ fun a => by
+        obtain ⟨⟨_, ys⟩, ⟨_, hy⟩, _⟩ : dom _ a a := by rw [h]
+        exact ⟨_, hy⟩
     -- `f` is any simple relation (the book's map `f`); `est(Q)` is `est(Q ∪ 𝟙)`, so no `𝟙 ⊑ Q`
     theorem graphLeLamEst(f : A ⟶ B, Q : B ⟶ B) if f°f ⊑ 𝟙, dom(Λ(f)) = 𝟙 then f ⊑ Λ(f) elems est(Q) by Rel.Lang.Tm.graphLeLamEst_den  -- Freyd.Alg.RelSet.graph_le_Λ_est, 07-optimisation.typ:1391
+    lean theorem graphLeLamEst' {A B : Obj} (f : _root_.Rel A.El B.El) (Q : _root_.Rel B.El B.El) (hs : f° ≫ f ≤ 𝟙 B.El)
+        (h : dom (Rel.Lang.lamDen (B := B) f) = 𝟙 A.El) : f ≤ Rel.Lang.lamDen (B := B) f ≫ prelude.est.rel (X0 := B) Q :=
+      fun b c hbc => by
+        obtain ⟨⟨_, ys⟩, ⟨_, hl⟩, _⟩ : dom _ b b := by rw [h]
+        obtain ⟨-, hy⟩ := (Rel.Lang.lamDen_iff _ _ _).1 hl
+        exact ⟨ys, hl, (prelude.est_rel_iff Q ys c).2 ⟨(hy c).2 hbc, fun a ha => .inr (hs c a ⟨b, hbc, (hy a).1 ha⟩)⟩⟩
 
 -- not ported: cost_eq (07-optimisation.typ:1083), R_eq (:1088), include_eq (:1097), exclude_eq (:1101), party_eq (:1109): the point-free form is the definition itself (`cost ≜ F(r) sum`, `R ≜ cost ≤ cost°`, `include ≜ (𝟙×(F(π₂)concat))cons`, `exclude ≜ π₂F(choose)concat`; Rel/Programs/Party.lean states them as definitions), a syntactic identity here
 -- not ported: concat_monotonic (07-optimisation.typ:1312), cons_monotonic (:1316): `cost` is a sum, and rel has no additive law for `sum`/`plus` over fixed-width atoms (an addition wraps); both appear as the premises `F(R°) C ⊑ C R°`, `(𝟙×R°) cons ⊑ cons R°` of the theorems above
