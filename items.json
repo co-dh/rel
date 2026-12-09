@@ -555,10 +555,10 @@
   {
     "id": "CCG-GREP-DROP",
     "name": "grep答复吞掉整条命令",
-    "mark": "○",
+    "mark": "●",
     "hold": "",
     "deps": [],
-    "sha": "",
+    "sha": "ca5faf6",
     "what": "",
     "content": "cc-guard answers a Bash command containing a grep on a Lean identifier with an index answer and drops the WHOLE command: the other parts (a sed -i, a cat, a tail) never run and nothing says so, which reads as success (CALC-WRAP lessons; main thread 2026-12-08 lost a cat and a git log the same way). Fix: answer only when the command is that grep alone; otherwise refuse naming the grep part, never silently drop siblings.",
     "note": "2026-12-08 seen twice in main, once in CALC-WRAP."
@@ -566,10 +566,10 @@
   {
     "id": "CCG-REREAD-FALSE",
     "name": "重读拦截误报",
-    "mark": "○",
+    "mark": "●",
     "hold": "",
     "deps": [],
-    "sha": "",
+    "sha": "ca5faf6",
     "what": "",
     "content": "cc-guard refused `cat <tasks>/b4a9lk0wh.output` as a re-read although that file had never been read in the session (the earlier read was bzuwrvtmc.output, another task). The re-read check must key on the exact path read, and its refusal of a whole compound command also dropped the git merge beside it.",
     "note": "2026-12-08 main thread. 2nd instance 2026-12-08: `cat <tasks>/bvao9rms3.output` refused as a re-read after the task FINISHED; the first read was while it ran (empty). A re-read of a file whose size/mtime changed since the last read must pass, and the `# reason` escape did not apply to a multi-line command."
