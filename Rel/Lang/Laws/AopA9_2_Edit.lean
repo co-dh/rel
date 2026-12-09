@@ -316,6 +316,57 @@ theorem editV_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep ([], [
   obtain ⟨fs, hq, hf⟩ := editVrecip_rel (W := V°) hE hD hDS hc hcS hS hT h1 h2 (fun q p h => hV p q h) es p ⟨q, he, hv⟩
   exact ⟨fs, hf, hq⟩
 
+/-- **edit-thin** (Proposition 9.4 at `F(U,V) = 1+(U×V)`, the junction `[𝟙 inl, ⟨π₁U,π₂V⟩ inr]`):
+    `F(U,V) F(𝟙,E°) [nil,cons] ≤ F(𝟙,E°) [nil,cons] Q°`, from `editV_rel` and `cons` lifting `Q°` under `U` (`hC`,
+    freyd's `α_pres_R` at `U = ⊤`); the `1` summand needs only `𝟙 ≤ Q`. -/
+theorem editThinCondition_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep ([], []))
+    (hD : ∀ es w, D es w ↔ cD ∧ w = es.foldr dropStep ([], []))
+    (hDS : ∀ es w, DS es w ↔ cS ∧ w = es.foldr dropStepS ([], [])) (hc : cE → cD) (hcS : cE → cS)
+    (hS : DS ∘r Core.Rel.graph Prod.snd ≤ Q) (hT : D ∘r Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q)
+    (h2 : Q ∘r Q ≤ Q) {U : _root_.Rel (A ⊕ (A ⊕ A)) (A ⊕ (A ⊕ A))}
+    {V : _root_.Rel (List A × List A) (List A × List A)} (hV : ∀ p q, V p q → p.1 <:+ q.1 ∧ p.2 <:+ q.2)
+    (hC : Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r U) (Core.Rel.graph Prod.snd ∘r Q°) ∘r
+        Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2) ≤
+      Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2) ∘r Q°) :
+    (Core.Rel.junc (𝟙 Unit ∘r Core.Rel.inl)
+        (Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r U) (Core.Rel.graph Prod.snd ∘r V) ∘r Core.Rel.inr) ∘r
+      Core.Rel.junc (𝟙 Unit ∘r Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ∘r E°)
+        ∘r Core.Rel.inr)) ∘r
+      Core.Rel.junc (Core.Rel.graph fun _ : Unit => []) (Core.Rel.graph fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) =>
+        p.1 :: p.2) ≤
+    (Core.Rel.junc (𝟙 Unit ∘r Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ∘r E°)
+        ∘r Core.Rel.inr) ∘r
+      Core.Rel.junc (Core.Rel.graph fun _ : Unit => []) (Core.Rel.graph fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) =>
+        p.1 :: p.2)) ∘r Q° := by
+  have hEV := editV_rel hE hD hDS hc hcS hS hT h1 h2 hV
+  have hCp := hC
+  have h1p := h1
+  refine fun s l h => ?_
+  simp only [Relation.Comp, Core.Rel.junc, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl,
+    Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair] at h hCp h1p ⊢
+  obtain ⟨b, ⟨b1, hb1, hb⟩, hl⟩ := h
+  rcases s with u | ⟨o, p⟩
+  · rcases hb1 with ⟨_, -, c, -, rfl⟩ | ⟨_, hc, _⟩
+    · rcases hb with ⟨_, -, d, -, rfl⟩ | ⟨_, hd, _⟩
+      · rcases hl with ⟨_, -, hn⟩ | ⟨_, he, _⟩
+        · exact ⟨l, ⟨Sum.inl c, Or.inl ⟨u, rfl, c, trivial, rfl⟩, Or.inl ⟨c, rfl, hn⟩⟩, h1p l l rfl⟩
+        · exact nomatch he
+      · exact nomatch hd
+    · exact nomatch hc
+  · rcases hb1 with ⟨_, hc, _⟩ | ⟨r, hr, w, ⟨⟨_, rfl, hu⟩, _, rfl, hv⟩, rfl⟩
+    · exact nomatch hc
+    obtain rfl := Sum.inr.inj hr
+    rcases hb with ⟨_, hd, _⟩ | ⟨w', hw', t, ⟨ht1, _, rfl, hes⟩, rfl⟩
+    · exact nomatch hd
+    obtain rfl := Sum.inr.inj hw'
+    rcases hl with ⟨_, he, _⟩ | ⟨t', he, hcons⟩
+    · exact nomatch he
+    obtain rfl := Sum.inr.inj he
+    obtain ⟨fs, hf, hq⟩ := hEV p t.2 ⟨w.2, hv, hes⟩
+    obtain ⟨l', hl', hql⟩ := hCp (o, fs) l ⟨(w.1, t.2), ⟨⟨o, rfl, hu⟩, fs, rfl, hq⟩, by rw [hcons, ht1]; rfl⟩
+    exact ⟨l', ⟨Sum.inr (o, fs), Or.inr ⟨(o, p), rfl, (o, fs), ⟨rfl, p, rfl, hf⟩, rfl⟩,
+      Or.inr ⟨(o, fs), rfl, hl'⟩⟩, hql⟩
+
 end
 
 /-- The seed `P ⟨nil,nil⟩` reaches `([],[])` at one pair of list types when it does at another. -/
@@ -475,37 +526,14 @@ theorem Tm.editThinCondition_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum 
         ((Tm.inl.conv.comp (Tm.nil : Tm .one (.arr (.sum B (.sum B B))))).join (Tm.inr.conv.comp
           (Tm.prim (rowOf "cons") : Tm (.prod (.sum B (.sum B B)) (.arr (.sum B (.sum B B)))) (.arr (.sum B (.sum B B))))))).comp
         Q.conv) := by
-  have hEV : ∀ p q es, Tm.den ρ V p q → Tm.den ρ (Tm.editF P B) es q →
-      ∃ fs, Tm.den ρ (Tm.editF P B) fs p ∧ Tm.den ρ Q es fs := fun p q es hv he => by
-    obtain ⟨fs, ⟨b, hb, hf⟩, hq⟩ := (Tm.editV_den ρ hV hS hT h1 h2) p es ⟨q, hv, es, rfl, he⟩
-    obtain rfl : fs = b := hb
-    exact ⟨fs, hf, hq⟩
-  have hCp := hC
-  have h1p := h1
-  refine fun s l h => ?_
-  simp only [Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
-    Core.Rel.rpair, Prim.den_cons, Tm.nil, Prim.den_nilRow, nilDen] at h hCp h1p ⊢
-  obtain ⟨b, ⟨b1, hb1, hb⟩, hl⟩ := h
-  rcases s with u | ⟨o, p⟩
-  · rcases hb1 with ⟨_, -, c, -, rfl⟩ | ⟨_, hc, _⟩
-    · rcases hb with ⟨_, -, d, -, rfl⟩ | ⟨_, hd, _⟩
-      · rcases hl with ⟨_, -, hn⟩ | ⟨_, he, _⟩
-        · exact ⟨l, ⟨Sum.inl c, Or.inl ⟨u, rfl, c, trivial, rfl⟩, Or.inl ⟨c, rfl, hn⟩⟩, h1p l l rfl⟩
-        · exact nomatch he
-      · exact nomatch hd
-    · exact nomatch hc
-  · rcases hb1 with ⟨_, hc, _⟩ | ⟨r, hr, w, ⟨⟨_, rfl, hu⟩, _, rfl, hv⟩, rfl⟩
-    · exact nomatch hc
-    obtain rfl := Sum.inr.inj hr
-    rcases hb with ⟨_, hd, _⟩ | ⟨w', hw', t, ⟨ht1, _, rfl, es, ht2, hes⟩, rfl⟩
-    · exact nomatch hd
-    obtain rfl := Sum.inr.inj hw'
-    rcases hl with ⟨_, he, _⟩ | ⟨t', he, hcons⟩
-    · exact nomatch he
-    obtain rfl := Sum.inr.inj he
-    obtain ⟨fs, hf, hq⟩ := hEV p w.2 es hv hes
-    obtain ⟨l', hl', hql⟩ := hCp (o, fs) l ⟨(w.1, es), ⟨⟨o, rfl, hu⟩, fs, rfl, hq⟩, by rw [hcons, ht1, ht2]⟩
-    exact ⟨l', ⟨Sum.inr (o, fs), Or.inr ⟨(o, p), rfl, (o, fs), ⟨rfl, p, rfl, fs, rfl, hf⟩, rfl⟩,
-      Or.inr ⟨(o, fs), rfl, hl'⟩⟩, hql⟩
+  have := editThinCondition_rel (U := U.den ρ) (V := V.den ρ)
+    (Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1) (Tm.editStepT_iff ρ))
+    (Tm.foldrRan_fun ρ _ (Tm.dropStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1) (Tm.dropStepT_iff ρ))
+    (Tm.foldrRan_fun ρ _ (Tm.dropStepST B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1) (Tm.dropStepST_iff ρ))
+    (Tm.nilPairSeed_any ρ P) (Tm.nilPairSeed_any ρ P) hS hT h1 h2
+    (fun p q h => let ⟨⟨_, rfl, h⟩, _, rfl, h'⟩ := hV q p h
+      ⟨(Prim.den_suffix_iff _ _).1 h, (Prim.den_suffix_iff _ _).1 h'⟩)
+    (by simp only [Tm.den, Prim.den_cons] at hC; exact hC)
+  simp only [Tm.den, Relation.eq_comp, Tm.nil, Prim.den_nilRow, nilDen, Prim.den_cons] at this ⊢; exact this
 
 end Rel.Lang

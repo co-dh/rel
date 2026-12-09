@@ -299,4 +299,22 @@ theorem Tm.cutLit_dropLast (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lea
     (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl)]
   exact ⟨fun ⟨bs, a, h, e⟩ => ⟨a, e ▸ h⟩, fun ⟨a, h⟩ => ⟨ys, a, h, rfl⟩⟩
 
+/-- **`drop(n)`'s `.rel` at a constant count `n`** (the relation a law states, not a `Tm`): `prelude.drop.den` under
+    a `ρ` binding the count to `n`, read by `Tm.cutVar_den`. -/
+theorem dropRel_iff {X0 : Obj} (n : Int64) (xs ys : List X0.El) :
+    Rel.Programs.prelude.drop.rel (Core.Rel.graph fun _ => n) xs ys ↔ n ≠ Alg.nul ∧ n.toInt.natAbs ≤ xs.length ∧
+      ys = if 0 ≤ n.toInt then xs.drop n.toInt.toNat else xs.take (xs.length - n.toInt.natAbs) := by
+  let ρ : Val := Val.bind (fun _ _ _ => ⊥) 1 (A := .one) (B := .atom .i64) (Core.Rel.graph fun _ => n)
+  have hρ : ρ 1 .one (.atom .i64) = Core.Rel.graph fun _ => n := by simp [ρ, Val.bind]
+  rw [← hρ, ← Rel.Programs.prelude.drop.den ρ]
+  exact Tm.cutVar_den ρ 1 .outr .outl Prod.snd Prod.fst (fun _ _ => by simp [Tm.den, Core.Rel.graph])
+    (fun _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl) _ (fun u w => Gen.relVLit_den ρ 0 (a := u) (b := w))
+    n (by rw [hρ]; exact fun _ _ => Iff.rfl) xs ys
+
+/-- `drop({(∗,1)})`'s `.rel` drops the head (`dropRel_iff` at `1`). -/
+theorem dropRel_one {X0 : Obj} (xs ys : List X0.El) :
+    Rel.Programs.prelude.drop.rel (Core.Rel.graph fun _ => 1) xs ys ↔ ∃ a, xs = a :: ys := by
+  rw [dropRel_iff, show (1 : Int64).toInt = 1 by decide]
+  cases xs <;> simp [eq_comm, show Alg.nul ≠ (1 : Int64) by decide]
+
 end Rel.Lang
