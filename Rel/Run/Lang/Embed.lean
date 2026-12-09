@@ -1468,7 +1468,8 @@ def callDenProcs : MetaM Meta.Simp.Simprocs := do
     at; `c.den : ⟦t⟧ρ = c.rel X (ρ k P Q)…` by `simp only` over `denRules`, `@[rel_den]` and `callDen` (a caller
     reads its callee's `rel`); `c_mono` where it has parameters; for a relator's map, `c.rel` an abbrev of `F.map`
     over types with `c_comp`, `c_id`. The reason no `den` is, else. -/
-def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
+def genRel (c : Name) (atoms : List Lean.Expr) (binds : List Nat) (params : List (Nat × Obj × Obj)) (A B : Obj)
+    (t : Tm A B) :
     TermElabM (Option String) := withCurrHeartbeats do
   let env ← getEnv
   let some ext ← Meta.getSimpExtension? `rel_den |
@@ -1499,8 +1500,9 @@ def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
   let r ← match r with
     | .inl msg => return some s!"den: simp: {msg.take 200}"
     | .inr r => pure r
-  -- the parameters are the variables the reduced den reads, at the objects it reads them (`ρ k P Q`), in the order
-  -- it reads them: a record kept beside the term (the placeholder a numeric variable stood at) spelled them otherwise
+  -- the parameters are the variables the reduced den reads, at the objects it reads them (`ρ k P Q`): a record kept
+  -- beside the term (the placeholder a numeric variable stood at) spelled them otherwise. Ordered as `binds`, the
+  -- order the definition declares them (`cond(K, D, R, S)` reads `K, R, D, S`); one declared and unread kept
   let e₀ ← instantiateMVars r.expr
   let mut w := e₀
   let mut ps := #[]
@@ -1508,6 +1510,14 @@ def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
     match w.find? fun s => s.getAppFn == ρ && s.getAppNumArgs == 3 && !s.hasLooseBVars with
     | some p => ps := ps.push p; w := w.replace fun s => if s == p then some (mkConst ``True) else none
     | none => break
+  let kOf (p : Lean.Expr) : TermElabM (Option Nat) := match p.getAppArgs[0]? with
+    | some a => (Meta.evalNat a).run
+    | none => pure none
+  let read ← ps.filterMapM kOf
+  for (k, P, Q) in params do
+    unless read.contains k do ps := ps.push (mkApp3 ρ (toExpr k) (o P) (o Q))
+  let pos (p : Lean.Expr) : TermElabM Nat := return ((← kOf p).bind binds.idxOf?).getD binds.length
+  ps := ((← ps.toList.mapM fun p => return (← pos p, p)).mergeSort (·.1 ≤ ·.1)).map (·.2) |>.toArray
   Meta.withLocalDeclsDND (← ps.mapIdxM fun i p => return (Name.mkSimple s!"R{i}", ← Meta.inferType p)) fun rs => do
   let e := (ps.zip rs).foldl (fun e (p, R) => e.replace fun s => if s == p then some R else none) e₀
   if let some v := e.find? (·.getAppFn == ρ) then return some s!"den: a variable stays: {← Meta.ppExpr v}"
@@ -1563,10 +1573,11 @@ def genRels (n : Name) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
   let (ds, _, _, _, _, os, _, ks) := r
   let gaps ← os.filterMapM (fun o => do
     let ph := o.ph.take o.gen.length
-    return (← genRel o.const (ph.map (Expand.oE ∘ .atom)) o.res.1 o.res.2.1 o.res.2.2).map (o.const, ·))
+    let ps := o.params.mapIdx fun i (P, Q, _) => (o.gen.length + i, P, Q)
+    return (← genRel o.const (ph.map (Expand.oE ∘ .atom)) o.binds ps o.res.1 o.res.2.1 o.res.2.2).map (o.const, ·))
   let gaps := gaps ++ (← (ds ++ ks).filterMapM fun (x, ⟨A, B, t⟩) => do
     let c := Parse.constOf n x
-    return (← genRel c [] A B t).map (c, ·))
+    return (← genRel c [] [] [] A B t).map (c, ·))
   -- every relation definition is an obligation: one no term was built for has no `rel` and says so
   let env ← getEnv
   let bare := prog.filterMap fun
