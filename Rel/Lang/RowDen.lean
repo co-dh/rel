@@ -60,14 +60,15 @@ meta def lawAt? (n : Name) (e : Lean.Expr) (fill : Array Lean.Expr → MetaM Boo
   let some (_, lhs, _) := (← instantiateMVars ty).eq? | return none
   unless ← withTransparency .default (isDefEq lhs e) do return none
   let some hp ← rflAnd? (← instantiateMVars (← inferType h)) | return none
-  h.mvarId!.assign hp
+  let .mvar hid := h | return none
+  hid.assign hp
   let proof ← instantiateMVars (mkAppN (mkConst n) ms)
   if proof.hasExprMVar then return none
   let some (_, _, rhs) := (← instantiateMVars ty).eq? | return none
   -- a cast at `h`'s `rfl` proofs is the identity (K): drop it, the equation then typed by `mkExpectedTypeHint`
   let rhs ← Meta.transform rhs (pre := fun x => do
-    if x.isAppOfArity ``Eq.rec 6 || x.isAppOfArity ``Eq.ndrec 6 then return .visit (x.getArg! 3)
-    if x.isAppOfArity ``Eq.mpr 4 || x.isAppOfArity ``cast 4 then return .visit (x.getArg! 3)
+    if let (true, some y) := (x.isAppOfArity ``Eq.rec 6 || x.isAppOfArity ``Eq.ndrec 6, x.getArg? 3) then return .visit y
+    if let (true, some y) := (x.isAppOfArity ``Eq.mpr 4 || x.isAppOfArity ``cast 4, x.getArg? 3) then return .visit y
     -- an object the entry computes from `σ` (`σ₁ σ`), evaluated: the meaning then reads `elemsDen (B := A)`
     if x.hasFVar || x.hasMVar || !x.isApp || (← getEnv).isConstructor (x.getAppFn.constName?.getD .anonymous) then
       return .continue
@@ -76,11 +77,31 @@ meta def lawAt? (n : Name) (e : Lean.Expr) (fill : Array Lean.Expr → MetaM Boo
   let rhs := rhs.headBeta
   return some (rhs, ← mkExpectedTypeHint proof (← mkEq e rhs))
 
+/-- `e` with every object-valued part whnf'd to its constructor, recursively; a part stuck on a free `σ`
+    (`Obj.inst ph σ (atom t)`) kept as written, so the `σ` read back is in the caller's spelling. -/
+meta partial def objCtors (e : Lean.Expr) : MetaM Lean.Expr := do
+  if e.hasLooseBVars || !e.isApp then return e
+  unless (← whnfR (← inferType e)).isConstOf ``Obj do
+    return mkAppN (← objCtors e.getAppFn) (← e.getAppArgs.mapM objCtors)
+  let w ← withTransparency .default (whnf e)
+  unless (← getEnv).isConstructor (w.getAppFn.constName?.getD .anonymous) do return e
+  return mkAppN w.getAppFn (← w.getAppArgs.mapM objCtors)
+
+/-- The maximal object-valued parts of `e` not headed by a constructor, each once. -/
+meta partial def stuckObjs (e : Lean.Expr) (acc : Array Lean.Expr) : MetaM (Array Lean.Expr) := do
+  let ctor := (← getEnv).isConstructor (e.getAppFn.constName?.getD .anonymous)
+  if !ctor && (e.isApp || e.isFVar) && !e.hasLooseBVars then
+    if (← whnfR (← inferType e)).isConstOf ``Obj then return if acc.contains e then acc else acc.push e
+  match e with
+  | .app f a => stuckObjs a (← stuckObjs f acc)
+  | .mdata _ b => stuckObjs b acc
+  | _ => return acc
+
 /-- `D σ ss` for `Prim.den r A B ss` (`Prim.den_of_find`): `r` evaluated to its literal, the registry lookup by
     `rfl`, `r.objs` by simp (it compares objects, which `rfl` does not decide). -/
 meta def primDen? (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   let #[r, A, B, ss] := e.getAppArgs | return none
-  if r.hasFVar || A.hasFVar || B.hasFVar then return none
+  if r.hasFVar then return none
   let some _ ← whnfCtor? ``Prim.mk r | return none
   let r ← withTransparency .default (whnf r)
   lawAt? ``Prim.den_of_find e fun ms => do
@@ -90,15 +111,28 @@ meta def primDen? (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := d
     let some #[_, entry] ← whnfCtor? ``Option.some find | return false
     unless ← withTransparency .default (isDefEq found (mkApp2 (mkConst ``Option.some [0]) (← inferType entry) entry)) do
       return false
-    hf.mvarId!.assign (← mkExpectedTypeHint (← mkEqRefl find) (← instantiateMVars (← inferType hf)))
+    let (.mvar hfid, .mvar hoid) := (hf, ho) | return false
+    hfid.assign (← mkExpectedTypeHint (← mkEqRefl find) (← instantiateMVars (← inferType hf)))
     let some (_, objs, σ) := (← instantiateMVars (← inferType ho)).eq? | return false
     let unfold := [``Prim.objs, ``Option.orElse, ``OExp.unify, ``Prim.vars, ``OExp.vars, ``List.eraseDups,
       ``List.eraseDupsBy, ``List.eraseDupsBy.loop, ``List.lookup]
     let thms ← unfold.foldlM (·.addDeclToUnfold ·) (← getSimpTheorems)
-    let (res, _) ← Meta.simp objs (← Simp.mkContext (simpTheorems := #[thms])) (simprocs := #[← Simp.getSimprocs])
-    unless ← isDefEq σ res.expr do return false
-    ho.mvarId!.assign (← res.getProof)
-    return true
+    -- objects with constructors outermost (`objCtors`), each stuck part then a variable `X`, one per definitional
+    -- class: `OExp.unify` meets the constructors, its `X = X` is `rfl`, and simp cannot respell an `X` (`σ[0]?` for
+    -- `σ.get?Internal 0`), so the `σ` read back is the caller's objects, as the generic laws' `B` is
+    let objs ← objCtors objs
+    let stuck ← stuckObjs objs #[]
+    let reps ← withTransparency .default <|
+      stuck.foldlM (fun rs s => do return if ← rs.anyM (isDefEq · s) then rs else rs.push s) #[]
+    withLocalDeclsDND (reps.map fun _ => (`X, mkConst ``Obj)) fun xs => do
+      let cls ← stuck.mapM fun s => do return (s, (← (reps.zip xs).findM? (isDefEq ·.1 s)).map (·.2))
+      let objsX := objs.replace fun x => (cls.find? (·.1 == x)).bind (·.2)
+      let (res, _) ← Meta.simp objsX (← Simp.mkContext (simpTheorems := #[thms]))
+        (simprocs := #[← Simp.getSimprocs])
+      unless ← isDefEq σ (res.expr.replaceFVars xs reps) do return false
+      let p := (mkAppN (← mkLambdaFVars xs (← res.getProof)) reps).headBeta
+      hoid.assign (← mkExpectedTypeHint p (← instantiateMVars (← inferType ho)))
+      return true
 
 /-- `f T` for `Sem.one f [⟨X', Y', T⟩]` (`Sem.two`: `f T U`) where each argument is at the objects `f` reads. -/
 meta def semDen? (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
