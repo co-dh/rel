@@ -580,7 +580,7 @@ def DenMemo.new (extra : List Name := []) : MetaM DenMemo := do
     `⟨π₁R, π₂S⟩` (a row's `F(R,S)°` elaborates pushed, `convTm`, to `F(R°,S°)`, where a law's `G°` at `G := F(R,S)` reads
     the whole relation conversed), its objects first brought to one spelling (`objNorm`); a side condition on objects
     by defeq, else by `decide` or the default simp set. -/
-def denSimp (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
+def denSimp (m : DenMemo) (e : Lean.Expr) (fuel : Nat := 3) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
   -- the cache is kept only for a term with no metavariable: a caller's `saveState.restore` undoes the assignments an
   -- entry about one relies on
@@ -589,6 +589,17 @@ def denSimp (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
     (← if keep then m.state.get else pure {})
   -- only the caches: `numSteps` is `maxSteps`' count for one call, and would add up over a long calc
   if keep then m.state.set { cache := s.cache, congrCache := s.congrCache, dsimpCache := s.dsimpCache }
+  -- a rule's right side brings its own object spelling (`σ₁ [A]`, a `List.headD`) into implicit arguments, from which
+  -- unification assigns a later rule's objects (`bind_ne`, `comp_eq`) and then fails reducibly against the normal
+  -- spelling beside them: read again from the normalised result until `objNorm` changes nothing
+  let r ← match fuel with
+    | 0 => pure r
+    | fuel + 1 => do
+      let n ← objNorm r.expr
+      if n == r.expr then pure r else
+        let r2 ← denSimp m n fuel
+        let p ← Meta.mkEqTrans (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e' n)) (← r2.getProof)
+        pure { r2 with proof? := some p }
   if e' == e then return r
   -- the proof is about `e'`; stated about `e`, which it is definitionally, so a caller's `Eq.mp` meets its own term
   return { r with proof? := some (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e r.expr)) }
@@ -1154,8 +1165,6 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
           Meta.mkCongrArg f p
         else Meta.mkAppM `Rel.Core.Rel.comp_mono #[p, ← Meta.mkAppM `le_refl #[Z]]
       some <$> Meta.mkLambdaFVars #[δ, Z] (← read q)
-  let vs := [("law", ← read law)] ++ (← conv.mapM read).toList.map ("conv", ·)
-  let vs := vs ++ (← vs.filterMapM fun (k, p) => return (← chain p).map (s!"{k}·Z", ·))
   -- what is left after the rewrite, read again: `True`, or two sides equal at default transparency
   let closeNorm (g : MVarId) : TermElabM Bool := do
     if ← g.isAssigned then return true
@@ -1169,20 +1178,50 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
   let done (pr : Lean.Expr) (how : String) := do
     return .ok (← Meta.mkExpectedTypeHint (← rg.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) expected, how)
   if rg.expr.isConstOf ``True then return ← done (mkConst ``True.intro) "read"
+  -- whether the side a tactic rewrites occurs in the step: a `rw` that finds none costs its elaboration and an error
+  -- message printing both terms, and a metavariable-headed side is refused by `rw ←` (motive is a metavariable)
+  let occurs (p : Lean.Expr) (rev : Bool) : TermElabM Bool := do
+    let s ← saveState
+    let (_, _, ty) ← Meta.forallMetaTelescopeReducing (← Meta.inferType p)
+    let ok ← match sides (← instantiateMVars ty) with
+      | none => pure true
+      | some (l, r) =>
+        let pat := if rev then r else l
+        if pat.getAppFn.isMVar then pure false
+        else return (← Meta.withTransparency .instances (kabstract rg.expr pat)).hasLooseBVars
+    s.restore
+    pure ok
+  -- each attempt under its own budget, so failures cannot spend the theorem's
+  let bounded {α} (x : TermElabM α) : TermElabM (Except String α) :=
+    tryCatchRuntimeEx (.ok <$> withTheReader Core.Context (fun c => { c with maxHeartbeats := 20000 * 1000 })
+      (Core.withCurrHeartbeats x)) fun e => return .error s!"threw: {← e.toMessageData.toString}"
   let mut errs : Array String := #[]
-  for (k, p) in vs do
-    for tac in (if isEq then ["rw [h]", "rw [← h]"] else ["grw [h]"]) do
+  -- the variants built lazily, in order: a step the law closes as written reads no converse and no chain
+  let mut bases : Array (String × Lean.Expr) := #[]
+  for i in [0:4] do
+    let v ← match i with
+      | 0 => pure (some ("law", ← read law))
+      | 1 => conv.mapM fun c => return ("conv", ← read c)
+      | _ => (bases[i - 2]?).bindM fun (k, p) => return (← chain p).map (s!"{k}·Z", ·)
+    let some (k, p) := v | continue
+    if i < 2 then bases := bases.push (k, p)
+    for (tac, rev) in (if isEq then [("rw [h]", false), ("rw [← h]", true)] else [("grw [h]", false)]) do
+      unless ← occurs p rev do
+        errs := errs.push s!"{tac} ({k}): no occurrence"
+        continue
       let s ← saveState
       let g ← Meta.mkFreshExprSyntheticOpaqueMVar rg.expr
       let (_, g') ← (← g.mvarId!.assert `h (← Meta.inferType p) p).intro1P
-      match ← runTacText g' tac with
-      | .error e => errs := errs.push s!"{tac} ({k}): {e.take 400}"
-      | .ok gs =>
-        if ← gs.allM closeNorm then return ← done (← instantiateMVars g) s!"{tac} {k}"
+      match ← bounded (do match ← runTacText g' tac with
+          | .error e => pure (.error e)
+          | .ok gs => pure (.ok (← gs.allM closeNorm, gs))) with
+      | .error e | .ok (.error e) => errs := errs.push s!"{tac} ({k}): {e.take 400}"
+      | .ok (.ok (true, _)) => return ← done (← instantiateMVars g) s!"{tac} {k}"
+      | .ok (.ok (false, gs)) =>
         let left ← gs.filterM (fun g => return !(← g.isAssigned))
         errs := errs.push s!"{tac} ({k}): left {← left.mapM fun g => do pure ((toString (← Meta.ppExpr (← instantiateMVars (← g.getType)))).take 600)}"
       s.restore
-  let lawRead := (toString (← Meta.ppExpr (← Meta.inferType (vs.head?.map (·.2) |>.getD law)))).take 800
+  let lawRead := (toString (← Meta.ppExpr (← Meta.inferType ((bases[0]?.map (·.2)).getD law)))).take 800
   return .error s!"law read: {lawRead}\n    step read: {(toString (← Meta.ppExpr rg.expr)).take 800}\n    {"\n    ".intercalate errs.toList}"
 
 /-- The theorem `t` of the program `n` with steps `:= why` then `x` (`theorem t : e = f := calc …`) certified as the chain
