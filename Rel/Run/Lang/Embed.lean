@@ -1133,14 +1133,8 @@ def runTacText (g : MVarId) (tac : String) : TermElabM (Except String (List MVar
     and the step are read by `m` (genCore's reading); the law is tried as written, conversed (`congrArg flip`), and as
     the head of a longer chain (`· ≫ Z`), in that fixed order, by `rw [h]`/`rw [← h]` (`=`) or `grw [h]` (`⊑`); what is
     left is read again and closed by `rfl` at default transparency. The proof and the variant that closed, else why. -/
-def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
+def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (isEq : Bool) (os : Array Lean.Expr) :
     TermElabM (Except String (Lean.Expr × String)) := do
-  -- a citation's open objects (metavariables only a match assigns) as locals while the law is read: simp does not
-  -- rewrite at a metavariable object (`Prim.den` of a row stays its `Prim.mk` literal), and does at a local
-  let law ← instantiateMVars law
-  let ms ← (← Meta.getMVars law).filterM fun v => return (← instantiateMVars (← v.getType)).isConstOf ``Rel.Obj
-  Meta.withLocalDeclsDND (ms.map fun _ => (`o, mkConst ``Rel.Obj)) fun os => do
-  let law := law.replace fun | .mvar v => (ms.findIdx? (· == v)).bind (os[·]?) | _ => none
   let read (p : Lean.Expr) : TermElabM Lean.Expr := do
     let r ← denSimp m (← instantiateMVars (← Meta.inferType p))
     r.proof?.elim (pure p) (Meta.mkEqMP · p)
@@ -1180,7 +1174,6 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
     if let some (_, a, b) := r.expr.eq? then if ← Meta.isDefEq a b then return ← fin (← Meta.mkEqRefl a)
     if let some (_, _, a, b) := r.expr.app4? ``LE.le then if ← Meta.isDefEq a b then return ← fin (← Meta.mkAppM `le_refl #[a])
     pure false
-  let rg ← denSimp m expected
   let done (pr : Lean.Expr) (how : String) := do
     return .ok (← Meta.mkExpectedTypeHint (← rg.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) expected, how)
   if rg.expr.isConstOf ``True then return ← done (mkConst ``True.intro) "read"
@@ -1232,6 +1225,24 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
       s.restore
   let lawRead := (toString (← Meta.ppExpr (← Meta.inferType ((bases[0]?.map (·.2)).getD law)))).take 800
   return .error s!"law read: {lawRead}\n    step read: {(toString (← Meta.ppExpr rg.expr)).take 800}\n    {"\n    ".intercalate errs.toList}"
+
+/-- `tacStepAt` on the law with its open objects (metavariables only a match assigns) first: `rw` assigns one seen
+    only under `Obj.El` (K4f), which a local abstracted back cannot. Then, only if that failed, the open objects as
+    locals: simp does not rewrite at a metavariable object (`Prim.den` of a row stays its `Prim.mk` literal). -/
+def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
+    TermElabM (Except String (Lean.Expr × String)) := do
+  let law ← instantiateMVars law
+  let rg ← denSimp m expected
+  let e₁ ← match ← tacStepAt m rg law expected isEq #[] with
+    | .ok r => return .ok r
+    | .error e => pure e
+  let ms ← (← Meta.getMVars law).filterM fun v => return (← instantiateMVars (← v.getType)).isConstOf ``Rel.Obj
+  if ms.isEmpty then return .error e₁
+  Meta.withLocalDeclsDND (ms.map fun _ => (`o, mkConst ``Rel.Obj)) fun os => do
+    let law := law.replace fun | .mvar v => (ms.findIdx? (· == v)).bind (os[·]?) | _ => none
+    match ← tacStepAt m rg law expected isEq os with
+    | .ok r => return .ok r
+    | .error e₂ => return .error s!"{e₁}\n    generalised: {e₂}"
 
 /-- The theorem `t` of the program `n` with steps `:= why` then `x` (`theorem t : e = f := calc …`) certified as the chain
     of its steps, `n.proof.t`: a `≜ m` step compares denotations after expansion, using registered equations for fused
