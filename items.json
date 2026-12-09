@@ -496,5 +496,16 @@
     "content": "Delete the one-step wrapper rows of rel_programs (CylinderList: plusComp/Mono/Conv/Id, nComp/Mono/Conv/Id, upN, downN, idN, nonEmptyLax, lpCompR, lpCompL, nonEmptyComp, zipCompIn, zipCompOut; then sweep every program) and cite the original row. Fix the causes first: (1) `open` brings rows but not objects/relators, so L⁺ and N are restated; (2) calc premise matching may not see through ≜ (N(S) ≜ L(S)); (3) a converse call `up°` has no lemma tying it to the converse of the call (blocks a general lamSimpleDom row for upDom/downDom); (4) nonEmptyComp exists for a heartbeat limit.",
     "note": "2026-12-08 owner: remove the wrappers — a calc that cites one row stating the same fact elsewhere is not a calc. Cause (2) is unverified.",
     "what": "一些 rel_program 里的定理只是把别处的一条定理原样转述一遍（一步 calc），不算推导。这一项删掉它们、让引用处直接用原定理，并先修好导致这些转述存在的语言缺口（open 不带进 object、匹配看不穿定义、converse 调用没有含义引理）。"
+  },
+  {
+    "id": "CALC-DUPVAR",
+    "name": "calc匹配重复变量",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "content": "certifyCalc fails to match a law whose variable occurs twice (lamSumProdDom: R in 'R inl' and 'π₁ R'): 'proves den …, not den ρ …; no part of the step is the cited law (1/1 factors, 0 contexts)' though law and step shapes print identical. Blocks cpTotal (9.9d). Isolate with a minimal row in a test program, fix the matcher, then cpTotal := calc via lamSumProdDom(𝟙, elems ∋).",
+    "note": "2026-12-08 found by 9.9d (branch worktree-agent-abc61773731c94440, /data/tmp/9.9d/lessons.md). Decided: fix the matcher, not split the row into single-use rows.",
+    "what": "calc 检查器在引用一条同一个变量出现两次的定律时匹配失败（形状打印出来一模一样）。修好匹配器，cpTotal 才能写成 calc。"
   }
 ]
