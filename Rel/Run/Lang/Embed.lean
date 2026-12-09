@@ -1737,7 +1737,7 @@ def genCore (m : DenMemo) (fold : Meta.Simp.Context) (pf relC : Name) (vars : Li
   let fr ← tryCatchRuntimeEx (Except.ok <$> (·.1) <$> Meta.simp e fold) fun ex => return .error (← ex.toMessageData.toString)
   let fr ← match fr with | .error msg => return some s!"core: fold: {msg.take 200}" | .ok r => pure r
   -- simp closes `a = a` to `True`: a statement whose two sides fold to one name is a gap, never a vacuous row
-  unless fr.expr.isAppOfArity ``Eq 3 || fr.expr.isAppOfArity ``LE.le 4 do
+  unless ← Meta.forallTelescope fr.expr fun _ b => return b.isAppOfArity ``Eq 3 || b.isAppOfArity ``LE.le 4 do
     return some s!"core: fold: the statement became {← Meta.ppExpr fr.expr}"
   let tyR ← Meta.mkForallFVars rs fr.expr
   let used := xs.filter fun x => x.occurs tyR
