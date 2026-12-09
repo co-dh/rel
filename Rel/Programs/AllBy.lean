@@ -24,6 +24,9 @@ rel_program allBy where
     out : K ⟶ K ≜ all(f, P)
     test out = {(A,A),(B,B)}
     theorem pCorefl : P ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
+    -- the rows of a literal are its listed pairs (`Tab.mem_of_rep`), decided by the kernel
+    lean theorem pCorefl' : P ≤ 𝟙 _ := fun a b h => by
+      delta allBy.P.rel at h; refine (show ∀ p ∈ _, Prod.fst p = p.2 from ?_) _ (Rel.Lang.Tab.mem_of_rep h); rows_decide
     theorem divLaw if P ⊑ 𝟙 then ran(f) ∩ (f \ (P f)) = out by Rel.Lang.Tm.allCall_ldiv_den
     lean theorem divLaw' (hP : P ≤ 𝟙 _) : ran (X0 := .atom .i64) (X1 := .atom .i64) f ⊓ Core.Rel.ldiv f (P ≫ f) = out :=
       ((Rel.Lang.all_rel hP).trans (by rw [Core.Rel.every, ← inf_assoc, inf_of_le_left inf_le_left]; rfl)).symm
@@ -32,6 +35,8 @@ rel_program allBy where
       ran(f) ∩ (f \ (P f))
         = := divLaw
       out
+    lean theorem divForm' : ran (X0 := .atom .i64) (X1 := .atom .i64) f ⊓ Core.Rel.ldiv f (P ≫ f) = out :=
+      divLaw' pCorefl'
 
 open Rel.Programs.prelude in
 rel_program allByDiv where
@@ -44,6 +49,9 @@ rel_program allByDiv where
     out : K ⟶ K ≜ ran(f) ∩ (f \ (P f))
     test out = {(A,A),(B,B)}
     theorem pCorefl : P ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
+    -- the rows of a literal are its listed pairs (`Tab.mem_of_rep`), decided by the kernel
+    lean theorem pCorefl' : P ≤ 𝟙 _ := fun a b h => by
+      delta allByDiv.P.rel at h; refine (show ∀ p ∈ _, Prod.fst p = p.2 from ?_) _ (Rel.Lang.Tab.mem_of_rep h); rows_decide
     theorem allLaw if P ⊑ 𝟙 then out = all(f, P) by Rel.Lang.Tm.allCall_ldiv_den
     -- `out`'s `\` is bounded by `K`'s universe; `ran_inf_ldivDen` drops the bound
     lean theorem allLaw' (hP : P ≤ 𝟙 _) : out = all (X0 := .atom .i64) (X1 := .atom .i64) f P :=
@@ -54,5 +62,6 @@ rel_program allByDiv where
       out
         = := allLaw
       all(f, P)
+    lean theorem allForm' : out = all (X0 := .atom .i64) (X1 := .atom .i64) f P := allLaw' pCorefl'
 
 end Rel.Programs
