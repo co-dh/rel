@@ -1133,7 +1133,7 @@ def runTacText (g : MVarId) (tac : String) : TermElabM (Except String (List MVar
     and the step are read by `m` (genCore's reading); the law is tried as written, conversed (`congrArg flip`), and as
     the head of a longer chain (`· ≫ Z`), in that fixed order, by `rw [h]`/`rw [← h]` (`=`) or `grw [h]` (`⊑`); what is
     left is read again and closed by `rfl` at default transparency. The proof and the variant that closed, else why. -/
-def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (isEq : Bool) (os : Array Lean.Expr) :
+def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (isEq : Bool) (os back : Array Lean.Expr) :
     TermElabM (Except String (Lean.Expr × String)) := do
   let read (p : Lean.Expr) : TermElabM Lean.Expr := do
     let r ← denSimp m (← instantiateMVars (← Meta.inferType p))
@@ -1203,9 +1203,13 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
       | 1 => conv.mapM fun c => return ("conv", ← read c)
       | _ => (bases[i - 2]?).bindM fun (k, p) => return (← chain p).map (s!"{k}·Z", ·)
     let some (k, p) := v | continue
-    -- the open objects back as the law's binders, which `rw` instantiates from the step
-    let p ← Meta.mkLambdaFVars os p
+    -- a chain variant extends the law's own equation, so bases keep it before the abstraction
     if i < 2 then bases := bases.push (k, p)
+    -- the open objects back as the law's binders, which `rw` instantiates from the step; one the read statement no
+    -- longer mentions no rewrite can instantiate, so it is the citation's open object again, as `calcMatch` leaves it
+    let ty ← instantiateMVars (← Meta.inferType p)
+    let (keep, drop) := (os.zip back).partition fun (o, _) => ty.containsFVar o.fvarId!
+    let p ← Meta.mkLambdaFVars (keep.map (·.1)) (p.replaceFVars (drop.map (·.1)) (drop.map (·.2)))
     for (tac, rev) in (if isEq then [("rw [h]", false), ("rw [← h]", true)] else [("grw [h]", false)]) do
       unless ← occurs p rev do
         errs := errs.push s!"{tac} ({k}): no occurrence"
@@ -1233,14 +1237,14 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
     TermElabM (Except String (Lean.Expr × String)) := do
   let law ← instantiateMVars law
   let rg ← denSimp m expected
-  let e₁ ← match ← tacStepAt m rg law expected isEq #[] with
+  let e₁ ← match ← tacStepAt m rg law expected isEq #[] #[] with
     | .ok r => return .ok r
     | .error e => pure e
   let ms ← (← Meta.getMVars law).filterM fun v => return (← instantiateMVars (← v.getType)).isConstOf ``Rel.Obj
   if ms.isEmpty then return .error e₁
   Meta.withLocalDeclsDND (ms.map fun _ => (`o, mkConst ``Rel.Obj)) fun os => do
     let law := law.replace fun | .mvar v => (ms.findIdx? (· == v)).bind (os[·]?) | _ => none
-    match ← tacStepAt m rg law expected isEq os with
+    match ← tacStepAt m rg law expected isEq os (ms.map .mvar) with
     | .ok r => return .ok r
     | .error e₂ => return .error s!"{e₁}\n    generalised: {e₂}"
 
