@@ -13,6 +13,12 @@ open Rel.Programs.prelude in
 rel_program aopA4_4 where
     theorem implInter(R : A ⟶ B, S : A ⟶ B, T : A ⟶ B) : (R ⇒ (S ∩ T)) = (R ⇒ S) ∩ (R ⇒ T) by Rel.Lang.Tm.impl_inter_den  -- Freyd.Alg.impl_inter, 00-laws.typ:67
     theorem implCurry(R : A ⟶ B, S : A ⟶ B, T : A ⟶ B) : (R ⇒ (S ⇒ T)) = ((R ∩ S) ⇒ T) by Rel.Lang.Tm.impl_curry_den  -- Freyd.Alg.impl_curry, 00-laws.typ:144
+    -- `⇒`'s first argument `U` is the complement's universe; both laws hold at every `U`
+    lean theorem implInter' {A B : Obj} (U : _root_.Rel B.El B.El) (R S T : _root_.Rel A.El B.El) :
+        «⇒» U R (S ⊓ T) = «⇒» U R S ⊓ «⇒» U R T := sup_inf_left _ _ _
+    lean theorem implCurry' {A B : Obj} (U : _root_.Rel B.El B.El) (R S T : _root_.Rel A.El B.El) :
+        «⇒» U R («⇒» U S T) = «⇒» U (R ⊓ S) T := by
+      simp only [«⇒».rel, sdiff_inf, sup_assoc]
     theorem mapCompDiv(f : D ⟶ A, R : A ⟶ C, S : B ⟶ C) if dom(f) = 𝟙, f°f ⊑ 𝟙 then f (R/S) = (f R)/S by Rel.Lang.Tm.map_comp_div_den  -- Freyd.Alg.map_comp_div, 00-laws.typ:109
     lean theorem mapCompDiv' {A B C D : Obj} (f : _root_.Rel D.El A.El) (R : _root_.Rel A.El C.El)
         (S : _root_.Rel B.El C.El) (hf : dom f = 𝟙 D.El) (hs : f° ≫ f ≤ 𝟙 A.El) :
