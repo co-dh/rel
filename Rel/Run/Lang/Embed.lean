@@ -1369,6 +1369,13 @@ initialize denGaps : SimplePersistentEnvExtension (Name × String) (List (Name �
     addEntryFn := fun l e => e :: l
     addImportedFn := fun as => as.foldl (fun l a => a.toList ++ l) [] }
 
+/-- The definitions whose `d.rel` is the run term's meaning, its callees inlined, since the term built for the
+    denotation did not meet it (`genRel`), each with the reason. -/
+initialize denFalls : SimplePersistentEnvExtension (Name × String) (List (Name × String)) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun l e => e :: l
+    addImportedFn := fun as => as.foldl (fun l a => a.toList ++ l) [] }
+
 /-- The theorem `n : ∀ xs, ty`, proved by `fun xs => v`, exported. -/
 def addThm (n : Name) (xs : Array Lean.Expr) (ty v : Lean.Expr) : MetaM Unit := do
   let (ty, v) := (← Meta.mkForallFVars xs ty, ← Meta.mkLambdaFVars xs v)
@@ -1486,7 +1493,7 @@ def genRel (c : Name) (atoms : List Lean.Expr) (binds : List Nat) (params : List
     (atoms.zip xs.toList).foldl (fun e (a, x) => e.replace fun s => if s == a then some x else none) e
   -- generic over its objects where the term stays well-typed with a variable for each placeholder; a node whose
   -- proof reads the placeholder (a `decide` on its atom) keeps the definition at its placeholders
-  let gen ← try Meta.check (sub xs₀ te) *> Meta.check (sub xs₀ ue) *> pure true catch _ => pure false
+  let gen ← try Meta.check (sub xs₀ te) *> pure true catch _ => pure false
   let xs := if gen then xs₀ else #[]
   let o (A : Obj) := sub xs (Expand.oE A)
   Meta.withLocalDeclD `ρ (mkConst `Rel.Lang.Val) fun ρ => do
@@ -1506,11 +1513,15 @@ def genRel (c : Name) (atoms : List Lean.Expr) (binds : List Nat) (params : List
   -- `c.rel` is the meaning of the term built for the denotation, where each call reads its callee's `rel`; the run
   -- term meets it once the callees' `rel`s unfold (`isDefEq`), so `r`'s proof states `c.den` of the run term. Where
   -- they do not meet, the run term's meaning, its callees inlined, is `c.rel`
-  let dE ← if ue == te then pure r.expr else match ← simp2 (mkAppN (mkConst `Rel.Lang.Tm.den) #[ρ, o A, o B, sub xs ue]) with
-    | .error _ => pure r.expr
-    | .ok d => do
-      let d ← instantiateMVars d.expr
-      if ← Meta.isDefEq (← instantiateMVars r.expr) d then pure d else pure r.expr
+  let fall (why : String) : TermElabM Lean.Expr := do modifyEnv (denFalls.addEntry · (c, why)); pure r.expr
+  let dE ← if ue == te then pure r.expr else
+    match ← (try Meta.check (sub xs ue) *> pure none catch ex => some <$> ex.toMessageData.toString) with
+    | some msg => fall s!"the term built for the denotation does not type-check: {msg.take 200}"
+    | none => match ← simp2 (mkAppN (mkConst `Rel.Lang.Tm.den) #[ρ, o A, o B, sub xs ue]) with
+      | .error msg => fall s!"den of the term built for the denotation: simp: {msg.take 200}"
+      | .ok d => do
+        let d ← instantiateMVars d.expr
+        if ← Meta.isDefEq (← instantiateMVars r.expr) d then pure d else fall "its meaning does not meet the run term's"
   -- the parameters are the variables the reduced den reads, at the objects it reads them (`ρ k P Q`): a record kept
   -- beside the term (the placeholder a numeric variable stood at) spelled them otherwise. Ordered as `binds`, the
   -- order the definition declares them (`cond(K, D, R, S)` reads `K, R, D, S`); one declared and unread kept
