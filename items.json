@@ -507,5 +507,27 @@
     "content": "certifyCalc fails to match a law whose variable occurs twice (lamSumProdDom: R in 'R inl' and 'π₁ R'): 'proves den …, not den ρ …; no part of the step is the cited law (1/1 factors, 0 contexts)' though law and step shapes print identical. Blocks cpTotal (9.9d). Isolate with a minimal row in a test program, fix the matcher, then cpTotal := calc via lamSumProdDom(𝟙, elems ∋).",
     "note": "2026-12-08 found by 9.9d (branch worktree-agent-abc61773731c94440, /data/tmp/9.9d/lessons.md). Decided: fix the matcher, not split the row into single-use rows.",
     "what": "calc 检查器在引用一条同一个变量出现两次的定律时匹配失败（形状打印出来一模一样）。修好匹配器，cpTotal 才能写成 calc。"
+  },
+  {
+    "id": "CCG-GIT-MASK",
+    "name": ".git里的沙箱遮罩",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "content": "A 0-byte 0444 sandbox mask /home/dh/repo/rel/.git/config.lock (dated 2026-12-06 19:54) makes every git config write fail: `git branch -D` prints 'could not lock config file .git/config' (seen twice 2026-12-08). cc-guard's mask sweep (`masks`, CcGuard/Guard/Prompt.lean:200) looks only at root and root/.claude, never at .git. Extend the sweep to every write-deny path the sandbox masks (derived from the deny list, not a name list) and remove the stale lock when no sandboxed command holds it.",
+    "note": "2026-12-08 found while pruning the 9.9e/9.9g worktrees; branch delete itself succeeded, no branch section left in .git/config.",
+    "what": "沙箱在 .git/config.lock 留了一个 0 字节只读遮罩，所有改 git config 的命令都失败。cc-guard 的遮罩清理只查仓库根目录和 .claude，要扩展到 .git。"
+  },
+  {
+    "id": "TRANS-SEED",
+    "name": "trans的折叠种子",
+    "mark": "○",
+    "hold": "S/T/U",
+    "deps": [],
+    "sha": "",
+    "content": "transLax (CylinderList) cannot be a calc while trans = elems ⦇nil, step⦈: nil means both 'no row yet' and 'zero columns', so the step is not right-commutative ([a,[]] → nil, [[],a] → N(τ) a) and order-invariance holds only on equal-length rows. Options: S redefine trans as fold1 over the non-empty set (first row N(τ), step zip N(insert), nil for ∅), then one general row 'a fold over elems with a commutative idempotent step is lax under P' + pSetify + fold1Lax give transLax for every S; T keep trans, add ~8 rows (pSetify, lfoldLax, setify°setify=𝟙, rect coreflexive, rectMap, insert lax, movesRect, transInv as a `by` row); U keep transLax as `by`.",
+    "note": "2026-12-08 from 9.9g attempt 2 (opus), /data/tmp/9.9g/lessons.md. Correction found: P(R) elems ⊑ elems L(R) is false; the true law is P(R) ⊑ setify° L(R) setify. zipLax2 needs no length premise.",
+    "what": "transLax 写不成 calc：trans 的折叠用 nil 同时表示“还没有行”和“零列”，折叠顺序会影响结果。要么改 trans 的定义（S），要么加约 8 条行把核心留在一个 by 里（T），要么保持 by（U）。"
   }
 ]
