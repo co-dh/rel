@@ -534,6 +534,12 @@ theorem lamDen_iff (T : _root_.Rel (Obj.El A) (Obj.El B)) (a : Obj.El A) (ys : O
   ⟨fun ⟨_, ⟨h1, h2⟩, rfl, hp⟩ => ⟨hp, fun b => ⟨h1 b, h2 b⟩⟩,
    fun ⟨hp, h⟩ => ⟨_, ⟨fun b => (h b).1, fun b => (h b).2⟩, rfl, hp⟩⟩
 
+/-- `Λ(T)` into sets, `lamDen T ≫ elemsDen°`: `a` to the one set whose members are the `T`-images of `a`. -/
+theorem lamSet_iff (T : _root_.Rel (Obj.El A) (Obj.El B)) (a : Obj.El A) (s : Obj.El (.set B)) :
+    (lamDen T ∘r elemsDen°) a s ↔ ∀ b, b ∈ s.1 ↔ T a b :=
+  ⟨by rintro ⟨_, hl, rfl⟩; exact ((lamDen_iff T a _).1 hl).2,
+   fun h => ⟨_, (lamDen_iff T a _).2 ⟨Obj.set_sorted s, h⟩, rfl⟩⟩
+
 /-- `Λ(T)` is `T ÷ ∋` within the universes everything and the sorted arrays (companion 0.10a row 3, freyd `Λ R := R /ₛ ∋`). -/
 theorem lamDen_symDiv (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     lamDen T = symDivDen (fun _ _ => True) (corefl (List.Pairwise B.lt)) T memDen ∘r corefl (List.Pairwise B.lt) := by

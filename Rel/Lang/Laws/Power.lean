@@ -247,6 +247,16 @@ theorem lamDen_union {X Y : Obj} (A B : _root_.Rel (Obj.El X) (Obj.El Y)) (hA : 
     rw [hm b]; show b ∈ s1 ++ s2 ↔ _; rw [List.mem_append, ((lamDen_iff _ _ _).1 h1).2 b, ((lamDen_iff _ _ _).1 h2).2 b]
     exact Iff.rfl
 
+/-- `dom(Λ(T)) = 𝟙`, `Λ` into sets and `dom` spelt `⟨𝟙, −⟩π₁`, holds exactly when every image of `T` lies in a list. -/
+theorem lamSet_dom {X Y : Obj} (T : _root_.Rel X.El Y.El) :
+    rpair (𝟙 _) (lamDen T ∘r elemsDen°) ∘r graph Prod.fst = 𝟙 X.El ↔ ∀ x, ∃ l : List Y.El, ∀ y, T x y → y ∈ l := by
+  refine ⟨fun h x => ?_, fun hb => Core.Rel.ext fun x x' => ⟨fun ⟨_, ⟨h1, _⟩, h2⟩ => h1.trans h2.symm, fun e => ?_⟩⟩
+  · obtain ⟨⟨_, s⟩, ⟨_, hs⟩, _⟩ : (rpair (𝟙 _) (lamDen T ∘r elemsDen°) ∘r graph Prod.fst) x x := by rw [h]
+    exact ⟨s.1, fun y hy => ((lamSet_iff T x s).1 hs y).2 hy⟩
+  · obtain ⟨l, hl⟩ := hb x
+    obtain ⟨ys, hy⟩ := lamDen_total T x l hl fun b c _ _ => Obj.key_inj _ b c
+    exact ⟨(x, Y.setOf ys ((lamDen_iff _ _ _).1 hy).1), ⟨rfl, _, hy, rfl⟩, e.symm⟩
+
 /-- `dom(Λ(𝟙)) = 𝟙`: every point has a singleton set. -/
 theorem Tm.dom_lam_id_den {A : Obj} (ρ : Val) :
     (Tm.dom (Tm.id (A := A)).setLam).den ρ = (Tm.id (A := A)).den ρ := by
