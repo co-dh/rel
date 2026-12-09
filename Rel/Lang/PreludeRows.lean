@@ -161,7 +161,7 @@ theorem Prim.den_cat {B : Obj} :
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
 /-- `F(T)` at `[A] ⟶ [B]`: `mapDen`. -/
-theorem Prim.den_mapRow {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
+@[rel_den] theorem Prim.den_mapRow {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     Prim.den mapRow (.arr A) (.arr B) [⟨A, B, T⟩] = mapDen T := by
   have ho : ∀ ps, mapRow.objs (.arr A) (.arr B) ps = some [A, B] := by
     simp [Prim.objs, Option.orElse, mapRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,

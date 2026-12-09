@@ -94,7 +94,7 @@ theorem forall₂_comp {α β γ : Type} {R : α → β → Prop} {S : β → γ
     | cons hr _ ih => exact .cons (h _ _ hr) ih
   map_recip R := Core.Rel.ext fun ys xs => ⟨fun h => List.Forall₂.flip h, fun h => List.Forall₂.flip h⟩
 
-theorem mapDen_eq_listRelator {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
+@[rel_den] theorem mapDen_eq_listRelator {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     mapDen T = listRelator.map T := Core.Rel.ext (mapDen_all2 T)
 
 /-! ### membership `∋ᶠ` (architecture §8.4 step 3) -/

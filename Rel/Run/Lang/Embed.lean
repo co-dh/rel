@@ -580,7 +580,18 @@ def DenMemo.new (extra : List Name := []) : MetaM DenMemo := do
     by defeq, else by `decide` or the default simp set. -/
 def denSimp (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
-  let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
+  -- the cache is kept only for a term with no metavariable: a caller's `saveState.restore` undoes the assignments an
+  -- entry about one relies on
+  let keep := !e'.hasMVar
+  let (r, s) ← Meta.simpCore e' m.ctx #[] (discharge? := some denDischarge) (← if keep then m.state.get else pure {})
+  -- only the caches: `numSteps` is `maxSteps`' count for one call, and would add up over a long calc
+  if keep then m.state.set { cache := s.cache, congrCache := s.congrCache, dsimpCache := s.dsimpCache }
+  if e' == e then return r
+  -- the proof is about `e'`; stated about `e`, which it is definitionally, so a caller's `Eq.mp` meets its own term
+  return { r with proof? := some (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e r.expr)) }
+where
+  /-- A side condition on objects by defeq, else by `decide` or the default simp set. -/
+  denDischarge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
     if let some (_, a, b) := p.eq? then
       -- The caller and the citation can express the same object with different substitutions. The proof is typed `p`:
       -- simp assigns it at reducible transparency (Lean 4.33+), where `a = a` is not `d = domRow`
@@ -592,15 +603,6 @@ def denSimp (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
     let (r, _) ← Meta.simp p (← Meta.Simp.mkContext (simpTheorems := #[← Meta.getSimpTheorems]))
       (simprocs := #[← Meta.Simp.getSimprocs])
     if r.expr.isConstOf ``True then some <$> Meta.mkOfEqTrue (← r.getProof) else pure none
-  -- the cache is kept only for a term with no metavariable: a caller's `saveState.restore` undoes the assignments an
-  -- entry about one relies on
-  let keep := !e'.hasMVar
-  let (r, s) ← Meta.simpCore e' m.ctx #[] (discharge? := some discharge) (← if keep then m.state.get else pure {})
-  -- only the caches: `numSteps` is `maxSteps`' count for one call, and would add up over a long calc
-  if keep then m.state.set { cache := s.cache, congrCache := s.congrCache, dsimpCache := s.dsimpCache }
-  if e' == e then return r
-  -- the proof is about `e'`; stated about `e`, which it is definitionally, so a caller's `Eq.mp` meets its own term
-  return { r with proof? := some (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e r.expr)) }
 
 /-- `r` with each row's converse, which `denSimp` leaves pushed to the rows as `flip (Prim.den r …)`, read as its `conv`
     row (`convRow`). A pass over `denSimp`'s result by `congrArg` at each such row, never a simp pass: simp's traversal
