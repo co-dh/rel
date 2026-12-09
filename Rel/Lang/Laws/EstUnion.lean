@@ -1,4 +1,6 @@
-import Rel.Lang.Laws.Eunion
+module
+public import Rel.Lang.Laws.Eunion
+@[expose] public section
 
 /-! The Prelude-level law behind Mss `estUnion`: after a relation `Q` whose images are lists of nonempty lists,
     `E(∋) est(R) = E(est(R)) est(R)` — the `R`-extreme of a union is the `R`-extreme of the members' extremes —
