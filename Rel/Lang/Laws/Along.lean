@@ -165,5 +165,21 @@ theorem Tm.anyCall_pullCall_den {A B : Obj} {m : USize} {UB : Vals B m} {c : Tm 
   -- `any` and `pull` read each parameter once, so the program's term is their expansion (rule L)
   Tm.anyDef_pullDef ρ c Q (corefl_of_le_uni hQ) fun x b b' h1 h2 => corefl_of_le_uni hc b b' ⟨x, h1, h2⟩
 
+/-- T3′ on the generated bodies, the `lean theorem` form of `anyCall_pullCall_den`: `any(c, pull(c, Q))` spelled
+    `𝟙 ∩ c° P° P c` with `P = 𝟙 ∩ c Q Q° c°` is `ran(c) ∩ Q` for a coreflexive `Q` and a simple `c`. -/
+theorem any_pull_rel {α β : Type*} {c : _root_.Rel α β} {Q : _root_.Rel β β} (hQ : Q ≤ 𝟙 β) (hc : c° ≫ c ≤ 𝟙 β) :
+    𝟙 β ⊓ c° ≫ (𝟙 α ⊓ c ≫ Q ≫ Q° ≫ c°)° ≫ (𝟙 α ⊓ c ≫ Q ≫ Q° ≫ c°) ≫ c = (𝟙 β ⊓ c° ≫ c) ⊓ Q := by
+  refine Core.Rel.ext fun b b' => ⟨?_, ?_⟩
+  · rintro ⟨rfl, n, hcn, n1, ⟨e1, k1, hk1, k2, hq, k3, hq3, hk3⟩, n2, ⟨e2, -⟩, hcn2⟩
+    obtain rfl := hQ _ _ hq
+    obtain rfl := hQ _ _ hq3
+    obtain rfl : n1 = n := e1
+    obtain rfl : n1 = n2 := e2
+    obtain rfl := hc _ _ ⟨n1, hcn, hk3⟩
+    exact ⟨⟨rfl, n1, hcn, hcn2⟩, hq⟩
+  · rintro ⟨⟨rfl, n, hcn, hcn'⟩, hq⟩
+    have hP : (𝟙 α ⊓ c ≫ Q ≫ Q° ≫ c°) n n := ⟨rfl, b, hcn, b, hq, b, hq, hcn⟩
+    exact ⟨rfl, n, hcn, n, hP, n, hP, hcn'⟩
+
 end Rel.Lang
 

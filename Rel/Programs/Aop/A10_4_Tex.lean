@@ -10,12 +10,20 @@ over lists of `δ`. -/
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program aopA10_4_Tex where
     -- Freyd.Alg.RelSet.Tex.tex_fusion, 10-greedy.typ:583
     theorem texFusion(e : 1 ⟶ B, S : D×B ⟶ B, e' : 1 ⟶ C, S' : D×C ⟶ C, R : C ⟶ B) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R then ⦇e, S⦈ʳ ⊑ ⦇e', S'⦈ʳ R by Rel.Lang.Tm.tex_fusion_den
     -- Freyd.Alg.RelSet.Tex.tex_fusion_condition, 10-greedy.typ:44
     theorem texFusionCondition(e : 1 ⟶ B, S : D×B ⟶ B, e' : 1 ⟶ C, S' : D×C ⟶ C, R : C ⟶ B) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R then [e, ⟨π₁,π₂R⟩ S] ⊑ [e', S'] R by Rel.Lang.Tm.tex_fusion_condition_den
+    lean theorem texFusionCondition' {ι β γ δ : Type} (e : _root_.Rel ι β) (S : _root_.Rel (δ × β) β) (e' : _root_.Rel ι γ)
+        (S' : _root_.Rel (δ × γ) γ) (R : _root_.Rel γ β) (h1 : e ≤ e' ≫ R)
+        (h2 : Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ R) ≫ S ≤ S' ≫ R) :
+        Core.Rel.junc e (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ R) ≫ S) ≤
+          Core.Rel.junc e' S' ≫ R := by
+      rw [Core.Rel.junc_comp]; exact Core.Rel.junc_mono h1 h2
     -- Freyd.Alg.RelSet.Tex.tex_greedy, 10-greedy.typ:46
     theorem texGreedy(X : A ⟶ [D], R : [D] ⟶ [D]) if 𝟙 ⊑ R, nil ⊤ ⊑ nil R then ((inl° ⊤ inr) ∪ 𝟙) (𝟙 ⊕ (𝟙×X)) [nil, cons] ⊑ (𝟙 ⊕ (𝟙×X)) [nil, cons] R by Rel.Lang.Tm.texGreedy_den
 

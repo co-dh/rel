@@ -10,6 +10,8 @@ same set as `ran(c) ∩ Q`. Rows 0 1 | 2 3 | 4 5 fall in groups A B C and `Q = {
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program anyPull where
     obj K = {A,B,C}                               -- the groups
@@ -23,6 +25,7 @@ rel_program anyPull where
     theorem qCorefl : Q ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
     theorem cSimple : c° c ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
     theorem ranLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 then out = ran(c) ∩ Q by Rel.Lang.Tm.anyCall_pullCall_den
+    lean theorem ranLaw' (hQ : Q ≤ 𝟙 _) (hc : c° ≫ c ≤ 𝟙 _) : out = ran c ⊓ Q := Rel.Lang.any_pull_rel hQ hc
     -- `ranLaw`'s `if`s are `qCorefl` and `cSimple`
     theorem ranMeet : out = ran(c) ∩ Q := calc
       out
@@ -42,6 +45,7 @@ rel_program anyPullRan where
     theorem qCorefl : Q ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
     theorem cSimple : c° c ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
     theorem pullLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 then any(c, pull(c, Q)) = out by Rel.Lang.Tm.anyCall_pullCall_den
+    lean theorem pullLaw' (hQ : Q ≤ 𝟙 _) (hc : c° ≫ c ≤ 𝟙 _) : any c (pull c Q) = out := Rel.Lang.any_pull_rel hQ hc
     -- `pullLaw`'s `if`s are `qCorefl` and `cSimple`
     theorem anyPull : any(c, pull(c, Q)) = out := calc
       any(c, pull(c, Q))

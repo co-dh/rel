@@ -9,12 +9,32 @@ spelled out). The two composition laws of `code_thin_condition`'s calc are state
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program aopA9_4_Code where
     -- Freyd.Alg.RelSet.Code.code_thin_step2, 09-dynamic.typ:1119: F(U,V)F(W) = F(U,VW)
     theorem codeThinStep2(V : A ⟶ B, W : B ⟶ C, U : D ⟶ E) : [𝟙(1) inl, ⟨π₁V,π₂U⟩ inr] [𝟙(1) inl, ⟨π₁W,π₂𝟙⟩ inr] = [𝟙(1) inl, ⟨π₁|(V W),π₂U⟩ inr] by Rel.Lang.Tm.snocBi_comp_den
     -- Freyd.Alg.RelSet.Code.code_thin_step4, 09-dynamic.typ:1131: F(V)F(U,W) = F(U,VW)
     theorem codeThinStep4(V : A ⟶ B, W : B ⟶ C, U : D ⟶ E) : [𝟙(1) inl, ⟨π₁V,π₂𝟙⟩ inr] [𝟙(1) inl, ⟨π₁W,π₂U⟩ inr] = [𝟙(1) inl, ⟨π₁|(V W),π₂U⟩ inr] by Rel.Lang.Tm.snocBi_comp_left_den
+    lean theorem codeThinStep2' {ι α β γ δ ε : Type} (V : _root_.Rel α β) (W : _root_.Rel β γ) (U : _root_.Rel δ ε) :
+        Core.Rel.junc (𝟙 ι ≫ Core.Rel.inl) (Core.Rel.rprodMap V U ≫ Core.Rel.inr) ≫
+            Core.Rel.junc (𝟙 ι ≫ Core.Rel.inl) (Core.Rel.rprodMap W (𝟙 ε) ≫ Core.Rel.inr) =
+          Core.Rel.junc (𝟙 ι ≫ Core.Rel.inl) (Core.Rel.rprodMap (V ≫ W) U ≫ Core.Rel.inr) := by
+      rw [Core.Rel.sumMap_junc]
+      congr 1
+      · exact Core.Rel.ext fun _ _ => ⟨fun ⟨_, e, h⟩ => e ▸ h, fun h => ⟨_, rfl, h⟩⟩
+      · exact Core.Rel.ext fun _ _ => ⟨fun ⟨_, ⟨hv, hu⟩, _, ⟨hw, e⟩, h⟩ => ⟨_, ⟨⟨_, hv, hw⟩, e ▸ hu⟩, h⟩,
+          fun ⟨z, ⟨⟨b, hv, hw⟩, hu⟩, h⟩ => ⟨(b, z.2), ⟨hv, hu⟩, z, ⟨hw, rfl⟩, h⟩⟩
+    lean theorem codeThinStep4' {ι α β γ δ ε : Type} (V : _root_.Rel α β) (W : _root_.Rel β γ) (U : _root_.Rel δ ε) :
+        Core.Rel.junc (𝟙 ι ≫ Core.Rel.inl) (Core.Rel.rprodMap V (𝟙 δ) ≫ Core.Rel.inr) ≫
+            Core.Rel.junc (𝟙 ι ≫ Core.Rel.inl) (Core.Rel.rprodMap W U ≫ Core.Rel.inr) =
+          Core.Rel.junc (𝟙 ι ≫ Core.Rel.inl) (Core.Rel.rprodMap (V ≫ W) U ≫ Core.Rel.inr) := by
+      rw [Core.Rel.sumMap_junc]
+      congr 1
+      · exact Core.Rel.ext fun _ _ => ⟨fun ⟨_, e, h⟩ => e ▸ h, fun h => ⟨_, rfl, h⟩⟩
+      · exact Core.Rel.ext fun x _ => ⟨fun ⟨_, ⟨hv, e⟩, z, ⟨hw, hu⟩, h⟩ => ⟨z, ⟨⟨_, hv, hw⟩, by rwa [e]⟩, h⟩,
+          fun ⟨z, ⟨⟨b, hv, hw⟩, hu⟩, h⟩ => ⟨(b, x.2), ⟨hv, rfl⟩, z, ⟨hw, hu⟩, h⟩⟩
 
 -- not ported (identity): Q_eq (09-dynamic.typ:1048), U_eq (1045), R_eq (1039), prefixR_eq (1042), size_cata (1036), code_thin_step1 (1111): `Q = F(⊤+⊤,prefix°)`, `U = ⊤+⊤` (`Code` is the sum `Char+(String×String)`, so `[sym,ptr]` is 𝟙), `R = size≤size°`, `prefix = cat°π₁` (the prelude's own definition), `size = ⦇0,distr[𝟙×c,𝟙×p] plus⦈` are definitions here, a syntactic identity
 -- not ported: code_thin_step3 (1124): needs `code_V` (`decode_prefix`), an induction on the fold `decode` over `prefix`/`cat` of snoc-strings with the partial `extend`; no lemma on the prelude `cat` fold-with-guard exists in rel
