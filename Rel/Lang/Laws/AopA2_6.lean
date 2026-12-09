@@ -1,4 +1,5 @@
 import Rel.RepCataDen
+import Rel.Lang.Laws.Lambek
 
 /-! # The fold over `fix F` cancels `α` (B&dM §2.6), read as the program elaborates it
 
@@ -31,5 +32,16 @@ theorem Tm.cata_cancel_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B
     obtain ⟨y, rfl, hm⟩ := (mapIff _ s v).1 hv
     rw [e] at hm
     exact ⟨F.alpha s, ⟨s, rfl, rfl⟩, e ▸ (foldRel_alpha _ s b).2 ⟨y, hm, hh⟩⟩
+
+/-- **The fold equation at the den**: `α μX.(α° φ(X)) = φ(μX.(α° φ(X)))` for any monotone `φ`, as a `.rel` spells
+    `⦇h⦈` (`φ X = F(X) h`); `μ` is a fixed point and `α α° = 𝟙` (Lambek: `toEl` and `α` are injective, `toEl` onto). -/
+theorem PF.alphaDen_mu (F : PF Obj true) {B : Type} {φ : _root_.Rel (Obj.fix F).El B → _root_.Rel (F.app fun _ => Obj.fix F).El B}
+    (hφ : Monotone φ) : F.alphaDen ≫ Core.Rel.mu (fun X => F.alphaDen° ≫ φ X) = φ (Core.Rel.mu fun X => F.alphaDen° ≫ φ X) := by
+  have hα : F.alphaDen ≫ F.alphaDen° = 𝟙 _ := Core.Rel.ext fun u u' => by
+    refine ⟨fun ⟨_, ⟨s, hs, hy⟩, s', hs', hy'⟩ => ?_, fun h => h ▸ ?_⟩
+    · cases hs; cases hs'; exact congrArg _ (F.alpha_injective (hy.symm.trans hy'))
+    · obtain ⟨s, rfl⟩ := F.toEl_surj u; exact ⟨_, ⟨s, rfl, rfl⟩, s, rfl, rfl⟩
+  conv_lhs => rw [← Core.Rel.mu_fix (φ := fun X => F.alphaDen° ≫ φ X) fun X Y h => Core.Rel.comp_mono le_rfl (hφ h)]
+  rw [← Relation.comp_assoc, hα, Relation.eq_comp]
 
 end Rel.Lang
