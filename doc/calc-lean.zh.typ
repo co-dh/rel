@@ -88,12 +88,8 @@ theorem fusion (h₁ : F 𝟙 R ≤ al ≫ R ≫ al°) (h₂ : R ≫ R ≤ R) : 
   因为匹配器只改一处、`F(R,S)` 里 `R` 出现两次。
 - 律带参数（`Fcomp union E`）时，`rw` 只改那一处；不带参数时，改第一处能匹配的地方。
 
-这个例子暴露了两处要在 L2–L5 解决的问题（未编译；L6 编译它）：
-- 结合律：`≫` 是 Mathlib 的 `∘r`，`(a ≫ b) ≫ c` 和 `a ≫ (b ≫ c)` 只是命题相等，不是定义相等。
-  `zipFLax2` 的 `rw [juncComp]` 之后，两边就只差这一个括号，`rfl` 闭合不了。按决定 B，要靠律的表示来解决：
-  每条律同时生成右结合的 reassoc 形式（`∀ Z, L₁ ≫ (L₂ ≫ Z) = R ≫ Z`），所有式子都按右结合书写。
-- `N` 和 `L`：`zipLax2` 陈述在 `L` 上，程序里 `N(S) ≜ L(S)`；`N` 生成的 `N.rel` 要能被 `rw` 看穿，
-  否则引用前要先 `unfold N`。
+这段 calc 跟着书写，只是一种写法：证明是普通 Lean，不必逐步照书，Lean 能证的任何写法都行。
+这个例子正在 `/data/tmp/CALC-LEAN/L4.lean` 中编译，用来找设计里缺的东西（律、`d.rel`/`d.den`、单调性、连接）。
 
 `movesPreC` 这个三步的例子已在 `/data/tmp/CALC-LEAN/L3.lean` 中编译通过，用的是同一个连接（见“证明怎么连到运行的程序”）。
 
@@ -104,19 +100,9 @@ theorem fusion (h₁ : F 𝟙 R ≤ al ≫ R ≫ al°) (h₂ : R ≫ R ≤ R) : 
 - 复合写 `≫`，在 `Rel.Core` 中定义为 Mathlib `∘r` 的记号（不用 `CategoryStruct.comp`）。不写并列。
 - 律是 `Core.Rel` 上的 Lean 定理；律的前提是定理的参数，引用写 `law args h`。
 
-== 一步怎么写
-步骤的文本写明它用哪一种证明，检查器不替作者选：
-
-#tbl(c-syn, (auto, 1fr, 1fr), ([写法], [含义], [Lean 做什么]),
-  [`_ = t := law args`], [律就是这一步], [`law args` 的类型必须正好是这一步],
-  [`_ ≤ t := law args`], [同上，`⊑`], [同上],
-  [`_ = t := by rw [law args]`], [`=` 律用在子项上], [`rw` 补上下文],
-  [`_ ≤ t := by grw [law args]`], [`⊑` 律用在子项上], [`grw` 用单调性补上下文],
-  [`_ = t := by unfold d`], [书上的 `≜ d`], [展开定义],
-)
-
-- `by` 后面只接受这三个 tactic 和间接相等的 `intro`，方括号里只能是律。今天 `by` 后面能写任意 Lean tactic，这个口子关掉。
-- 不追加任何 tactic（决定 B）：改写后的目标必须由 `rw`/`grw` 自己闭合。一步失败，错误就是 Lean 的错误。
+== 证明怎么写
+- 证明就是 Lean 证明，没有限制：calc、`rw`、`grw`、`simp`、任何 tactic，不必照书逐步。一步失败，错误就是 Lean 的错误。
+- 设计要提供的是证明用得上的东西：`Core.Rel` 上的律、每个定义的 `d.rel`、函子的单调性（`@[gcongr]`），使 `grw` 能在上下文里用 `⊑` 律。
 
 == 证明怎么连到运行的程序（决定 F）
 程序由 `Tm` 运行（`Tm.gen`），证明在 `Core.Rel` 上。连接：程序里每个定义 `d`，生成器产出两样东西：
@@ -143,8 +129,6 @@ theorem N.den : ⟦N(S)⟧ρ = N.rel ⟦S⟧ρ := by simp only [L.den]    -- 程
 - 旧路线（经 `⟦−⟧ρ` 检查）在 CylinderList 的 81 步中失败 8 步，原因都是 `ρ` 和类型转换。新路线不经过它们，
   这 8 步要在新写法下重测；目前只连通了 41 条定理中的 2 条。
 - 旧路线的三个遗留问题（DUPVAR、SUFFIX、`pMap` 前提）也来自匹配器，新写法下重测，可能随之消失。
-- 今天约 21 个步骤在 `by` 后写了任意 tactic（`A6_7`、`A6_3`、`A7_7_TakeWhile` 等），要改成上表的写法，
-  或把手写部分提成一条 Lean 定理再引用。
 - `⇐` 步：Mathlib 中 `Prop` 的 `≤` 就是蕴含（`Order/Defs/Prop.lean:29`），`⇐` 链就是 `Prop` 上的 `≥` calc，不需要新实例。
 
 = 顺序
@@ -152,5 +136,4 @@ theorem N.den : ⟦N(S)⟧ρ = N.rel ⟦S⟧ρ := by simp only [L.den]    -- 程
 + `≫` 记号；原语的律改成对任意对象成立。
 + 生成器为每个定义产出 `d.rel` 与 `d.den`。
 + 把 CylinderList 的 41 条定理改成 Lean calc，重测；其余程序跟进。
-+ `by` 只接受 `rw`/`grw`/`unfold`/`intro`。
 + 删除匹配器与包装定理。

@@ -16,22 +16,19 @@ until L8.
 | id | piece                                                                                                                                                                                                                 | needs  |
 |----|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------|
 | L1 | `≫` in `Rel.Core`, notation for Mathlib `∘r`                                                                                                                                                                          | —      |
-| L2 | primitive laws (`L.den`, …) restated at every object, `Obj.inst σ …` included, so `simp` fires; each law also in right-associated reassoc form (`≫` is `∘r`: associativity is not `rfl`)                              | —      |
+| L2 | primitive laws (`L.den`, …) restated at every object, `Obj.inst σ …` included, so `simp` fires                                                                                                                        | —      |
 | L3 | generator emits per definition `d`: `d.rel` (a `Core.Rel` def) and `d.den : ⟦d⟧ρ = d.rel …` by `simp only` over the primitive laws and earlier `den`s (decision F)                                                    | L1, L2 |
 | L4 | every program theorem `t` gets `t.core`, its `Core.Rel` statement, proved from `t` by rfl shape + `simp only [*.den]`                                                                                                 | L3     |
-| L5 | a rel_program theorem body may be a Lean calc over `Core.Rel` with the five step forms (law, `by rw`, `by grw`, `by unfold`), nothing appended after `rw`/`grw` (decision B); the old form still checks               | L4     |
+| L5 | a rel_program theorem body may be a Lean calc over `Core.Rel` (any Lean proof: no step-form restriction, the book need not be followed step by step); the old form still checks                                       | L4     |
 | L6 | pilot: CylinderList's 37 theorems as Lean calc; re-measure the 8 steps that failed on the `⟦−⟧ρ` route and the old gaps DUPVAR, SUFFIX, EQLE, `pMap` premise; write the pattern into `/data/tmp/CALC-LEAN/lessons.md` | L5     |
 | L7 | delete CylinderList's wrapper theorems (`upN`, `downN`, `idN`, `upDom`, `downDom`, `upIdDom`, `nonEmptyComp`)                                                                                                         | L6     |
 | M1 | migrate `Prelude/Source` (43 theorems)                                                                                                                                                                                | L6     |
 | M2 | migrate `ListFix` (64)                                                                                                                                                                                                | L6     |
 | M3 | migrate `Aop/A1_*`–`A5_*` (≈70)                                                                                                                                                                                       | L6     |
-| M4 | migrate `Aop/A6_*`–`A9_*` (≈80; holds most of the ~21 arbitrary-tactic `by` steps: `A6_7`, `A6_3`, `A7_7_TakeWhile`)                                                                                                  | L6     |
+| M4 | migrate `Aop/A6_*`–`A9_*` (≈80)                                                                                                                                                                                       | L6     |
 | M5 | migrate `Aop/S2_*` (34)                                                                                                                                                                                               | L6     |
 | M6 | migrate the rest: `Mss`, `Cylinder`, `AnyPull`, `AllBy`, `Party`, `Prefix`, … (≈50)                                                                                                                                   | L6     |
 | L8 | delete the matcher in `Rel/Run/Lang/Embed.lean` (`calcMatch`, `lawInContext`, `unifyConv`, `dropCasts`, `siblingValuation`, helpers) and the old proof form                                                           | M1–M6  |
-| L9 | `by` in a rel_program accepts only `rw`/`grw`/`unfold`/`intro`                                                                                                                                                        | M1–M6  |
-
-An arbitrary-tactic `by` step in M1–M6 becomes the step forms, or its hand part is lifted into a cited Lean theorem.
 
 ```
 L1 ─┐
@@ -39,7 +36,7 @@ L1 ─┐
 L2 ─┘                     ├─ M1 ┐
                           ├─ M2 │
                           ├─ M3 ├─ L8
-                          ├─ M4 ├─ L9
+                          ├─ M4 │
                           ├─ M5 │
                           └─ M6 ┘
 ```
