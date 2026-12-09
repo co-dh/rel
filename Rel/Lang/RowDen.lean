@@ -98,8 +98,20 @@ meta partial def stuckObjs (e : Lean.Expr) (acc : Array Lean.Expr) : MetaM (Arra
   | .mdata _ b => stuckObjs b acc
   | _ => return acc
 
+/-- `e : List Obj` evaluated to its elements, each by `objCtors`, where every part left stuck is one of `stuck` (an
+    object of the caller's, kept in its spelling); `none` where the spine or a comparison is stuck. -/
+meta partial def objList? (stuck : Array Lean.Expr) (e : Lean.Expr) : MetaM (Option (List Lean.Expr)) := do
+  let w ← withTransparency .default (whnf e)
+  if w.isAppOfArity ``List.nil 1 then return some []
+  let #[_, h, t] := w.getAppArgs | return none
+  unless w.isAppOfArity ``List.cons 3 do return none
+  let h ← objCtors h
+  unless (← stuckObjs h #[]).all stuck.contains do return none
+  return (← objList? stuck t).map (h :: ·)
+
 /-- `D σ ss` for `Prim.den r A B ss` (`Prim.den_of_find`): `r` evaluated to its literal, the registry lookup by
-    `rfl`, `r.objs` by simp (it compares objects, which `rfl` does not decide). -/
+    `rfl`, `r.objs` by whnf where that reaches a list of the caller's objects (`objList?`), else by simp (it compares
+    objects, which `rfl` does not decide on a stuck one): simp with the default set costs tens of ms a row. -/
 meta def primDen? (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   let #[r, A, B, ss] := e.getAppArgs | return none
   if r.hasFVar then return none
@@ -115,14 +127,19 @@ meta def primDen? (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := d
     let (.mvar hfid, .mvar hoid) := (hf, ho) | return false
     hfid.assign (← mkExpectedTypeHint (← mkEqRefl find) (← instantiateMVars (← inferType hf)))
     let some (_, objs, σ) := (← instantiateMVars (← inferType ho)).eq? | return false
+    let objs ← objCtors objs
+    let stuck ← stuckObjs objs #[]
+    if let some #[_, v] ← whnfCtor? ``Option.some objs then
+      if let some l ← objList? stuck v then
+        if ← isDefEq σ (← mkAppM ``Option.some #[← mkListLit (mkConst ``Obj) l]) then
+          hoid.assign (← mkExpectedTypeHint (← mkEqRefl objs) (← instantiateMVars (← inferType ho)))
+          return true
     let unfold := [``Prim.objs, ``Option.orElse, ``OExp.unify, ``Prim.vars, ``OExp.vars, ``List.eraseDups,
       ``List.eraseDupsBy, ``List.eraseDupsBy.loop, ``List.lookup]
     let thms ← unfold.foldlM (·.addDeclToUnfold ·) (← getSimpTheorems)
     -- objects with constructors outermost (`objCtors`), each stuck part then a variable `X`, one per definitional
     -- class: `OExp.unify` meets the constructors, its `X = X` is `rfl`, and simp cannot respell an `X` (`σ[0]?` for
     -- `σ.get?Internal 0`), so the `σ` read back is the caller's objects, as the generic laws' `B` is
-    let objs ← objCtors objs
-    let stuck ← stuckObjs objs #[]
     let reps ← withTransparency .default <|
       stuck.foldlM (fun rs s => do return if ← rs.anyM (isDefEq · s) then rs else rs.push s) #[]
     withLocalDeclsDND (reps.map fun _ => (`X, mkConst ``Obj)) fun xs => do
