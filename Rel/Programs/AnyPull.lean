@@ -39,7 +39,6 @@ rel_program anyPull where
       out
         = := ranLaw
       ran(c) ∩ Q
-    lean theorem ranMeet' : out = ran (X0 := .atom .i64) (X1 := .atom .i64) c ⊓ Q := ranLaw' qCorefl' cSimple'
 
 open Rel.Programs.prelude in
 rel_program anyPullRan where
@@ -67,8 +66,5 @@ rel_program anyPullRan where
       any(c, pull(c, Q))
         = := pullLaw
       out
-    lean theorem anyPull' :
-        any (X0 := .atom .i64) (X1 := .atom .i64) c (pull (X0 := .atom .i64) (X1 := .atom .i64) c Q) = out :=
-      pullLaw' qCorefl' cSimple'
 
 end Rel.Programs

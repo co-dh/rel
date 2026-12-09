@@ -16,12 +16,6 @@ open Rel.Programs.prelude in
 rel_program aopA10_4_Tex where
     -- Freyd.Alg.RelSet.Tex.tex_fusion, 10-greedy.typ:583
     theorem texFusion(e : 1 ⟶ B, S : D×B ⟶ B, e' : 1 ⟶ C, S' : D×C ⟶ C, R : C ⟶ B) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R then ⦇e, S⦈ʳ ⊑ ⦇e', S'⦈ʳ R by Rel.Lang.Tm.tex_fusion_den
-    lean theorem texFusion' {D B C : Obj} (e : _root_.Rel Obj.one.El B.El) (S : _root_.Rel (D.prod B).El B.El)
-        (e' : _root_.Rel Obj.one.El C.El) (S' : _root_.Rel (D.prod C).El C.El) (R : _root_.Rel C.El B.El) (h1 : e ≤ e' ≫ R)
-        (h2 : Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ R) ≫ S ≤ S' ≫ R) :
-        Rel.Lang.foldrDen (𝟙 _ ⊓ e° ≫ e) S ≤ Rel.Lang.foldrDen (𝟙 _ ⊓ e'° ≫ e') S' ≫ R :=
-      Rel.Lang.foldrDen_fusion (fun _ ⟨_, _, m, _, hm⟩ => (h1 m _ hm).imp fun w ⟨hw, hR⟩ => ⟨⟨w, rfl, m, hw, hw⟩, hR⟩)
-        (fun x w u _ hR hs => h2 (x, w) _ ⟨(x, u), ⟨rfl, w, rfl, hR⟩, hs⟩)
     -- Freyd.Alg.RelSet.Tex.tex_fusion_condition, 10-greedy.typ:44
     theorem texFusionCondition(e : 1 ⟶ B, S : D×B ⟶ B, e' : 1 ⟶ C, S' : D×C ⟶ C, R : C ⟶ B) if e ⊑ e' R, ⟨π₁,π₂R⟩ S ⊑ S' R then [e, ⟨π₁,π₂R⟩ S] ⊑ [e', S'] R by Rel.Lang.Tm.tex_fusion_condition_den
     lean theorem texFusionCondition' {ι β γ δ : Type} (e : _root_.Rel ι β) (S : _root_.Rel (δ × β) β) (e' : _root_.Rel ι γ)

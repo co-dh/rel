@@ -110,9 +110,6 @@ rel_program aopA6_7 where
     lean theorem starTrans' {A : Obj} (R : _root_.Rel A.El A.El) :
         prelude.star.rel (𝟙 A.El) R ≫ prelude.star.rel (𝟙 A.El) R ≤ prelude.star.rel (𝟙 A.El) R := by
       rw [aopA6_7.starCstar']; exact Rel.Lang.cstar_trans R
-    lean theorem preorderPrefixed' {A : Obj} (R X : _root_.Rel A.El A.El) (h1 : 𝟙 A.El ≤ X) (h2 : X ≫ X ≤ X) (h3 : R ≤ X) :
-        𝟙 A.El ⊔ R ≫ X ≤ X :=
-      Rel.Lang.preorder_prefixed h1 h2 h3
     lean theorem starLeOfPreorder' {A : Obj} (R X : _root_.Rel A.El A.El) (h1 : 𝟙 A.El ≤ X) (h2 : X ≫ X ≤ X) (h3 : R ≤ X) :
         prelude.star.rel (𝟙 A.El) R ≤ X := by
       rw [aopA6_7.starCstar']; exact Rel.Lang.cstar_le_of_preorder h1 h2 h3
@@ -130,15 +127,9 @@ rel_program aopA6_7 where
     lean theorem starSimulation' {D E : Obj} (A : _root_.Rel E.El E.El) (B : _root_.Rel D.El E.El) (C : _root_.Rel D.El D.El)
         (h : B ≫ A ≤ C ≫ B) : B ≫ prelude.star.rel (𝟙 E.El) A ≤ prelude.star.rel (𝟙 D.El) C ≫ B := by
       rw [aopA6_7.starCstar', aopA6_7.starCstar']; exact Rel.Lang.cstar_simulation h
-    lean theorem compStarBodyLe' {D E : Obj} (A : _root_.Rel E.El E.El) (B : _root_.Rel D.El E.El) (C : _root_.Rel D.El D.El)
-        (Z : _root_.Rel E.El E.El) (h : B ≫ A ≤ C ≫ B) : B ≫ (𝟙 E.El ⊔ A ≫ Z) ≤ B ⊔ C ≫ (B ≫ Z) :=
-      Rel.Lang.comp_star_body_le h Z
     lean theorem thetaZeroLeft' {A B : Obj} (R : _root_.Rel A.El A.El) (S : _root_.Rel B.El A.El) :
         ⊥ ⊔ Core.Rel.mu (fun X => S ⊔ (X ≫ R) \ ⊥) = S ≫ prelude.star.rel (𝟙 A.El) R := by
       rw [aopA6_7.starCstar']; exact Rel.Lang.theta_zero_left R S
-    lean theorem thetaZeroRight' {A B : Obj} (R : _root_.Rel A.El A.El) (P : _root_.Rel B.El A.El) :
-        P ⊔ Core.Rel.mu (fun X => ⊥ ⊔ (X ≫ R) \ P) = P :=
-      Rel.Lang.theta_zero_right R P
     lean theorem lamStar' {A : Obj} (R : _root_.Rel A.El A.El)
         (h : dom (Rel.Lang.lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
         Rel.Lang.lamDen (prelude.star.rel (𝟙 A.El) R) ≫ Rel.Lang.elemsDen° =

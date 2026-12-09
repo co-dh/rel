@@ -87,20 +87,6 @@ rel_program aopA6_TreeTip where
       Core.Rel.ext fun u v => by
         rcases u with _ | ⟨_, _⟩ <;> rcases v with _ | ⟨_, _⟩ <;>
           simp [Core.Rel.junc, Core.Rel.rpair, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp, flip, eq_comm]
-    lean theorem gmapComp' {A B C : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) :
-        Core.Rel.junc (Core.Rel.inl (α := Int64))
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R) ≫
-            Core.Rel.inr) ≫
-          Core.Rel.junc (Core.Rel.inl (α := Int64))
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd ≫ S) ≫
-            Core.Rel.inr) =
-        Core.Rel.junc (Core.Rel.inl (α := Int64))
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R ≫ S)
-          (Core.Rel.graph Prod.snd ≫ R ≫ S) ≫ Core.Rel.inr) :=
-      Core.Rel.ext fun u v => by
-        rcases u with _ | ⟨_, _⟩ <;> rcases v with _ | ⟨_, _⟩ <;>
-          simp [Core.Rel.junc, Core.Rel.rpair, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp, flip,
-            Sum.exists, Prod.exists] <;> aesop
     lean theorem gmapConv' {A B : Obj} (R : _root_.Rel A.El B.El) :
         (Core.Rel.junc (Core.Rel.inl (α := Int64))
             (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R) ≫
@@ -112,17 +98,6 @@ rel_program aopA6_TreeTip where
         rcases u with _ | ⟨_, _⟩ <;> rcases v with _ | ⟨_, _⟩ <;>
           simp [Core.Rel.junc, Core.Rel.rpair, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp, flip]
             <;> aesop
-    lean theorem gmapMeet' {A B : Obj} (R S : _root_.Rel A.El B.El) :
-        Core.Rel.junc (Core.Rel.inl (α := Int64))
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ (R ⊓ S))
-            (Core.Rel.graph Prod.snd ≫ (R ⊓ S)) ≫ Core.Rel.inr) ≤
-          Core.Rel.junc (Core.Rel.inl (α := Int64))
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R) ≫
-            Core.Rel.inr) ⊓
-          Core.Rel.junc (Core.Rel.inl (α := Int64))
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ S) (Core.Rel.graph Prod.snd ≫ S) ≫
-            Core.Rel.inr) :=
-      le_inf (by gcongr <;> exact inf_le_left) (by gcongr <;> exact inf_le_right)
     lean theorem idGLax' {A B : Obj} (R : _root_.Rel A.El B.El) :
         Core.Rel.junc (Core.Rel.inl (α := Int64))
             (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R) ≫

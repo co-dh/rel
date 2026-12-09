@@ -43,10 +43,6 @@ rel_program aopA6_3 where
         (h : e° ≫ e' ⊔ S° ≫ Core.Rel.rprodMap X (𝟙 _) ≫ S' ≤ X) :
         (Rel.Lang.foldDen (𝟙 _ ⊓ e° ≫ e) S)° ≫ Rel.Lang.foldDen (𝟙 _ ⊓ e'° ≫ e') S' ≤ X :=
       Rel.Lang.hylo_fold_le e S e' S' X h
-    lean theorem relCataAlpha' {A : Obj} :
-        Rel.Lang.foldDen (𝟙 _ ⊓ (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El))° ≫ Rel.Lang.nilDen)
-          (Core.Rel.graph fun p : List A.El × A.El => p.1 ++ [p.2]) = 𝟙 _ :=
-      Rel.Lang.foldDen_nil_snoc fun w => (Rel.Lang.ranSeed_core_iff _ w).trans ⟨fun ⟨_, h⟩ => h, fun h => ⟨(), h⟩⟩
 
 -- not ported: hylo_body_coprod (Freyd.Alg.hylo_body_coprod, 06-recursive.typ:135): element quantifier ∀/∃ in the statement
 -- not ported: hylo_eq_mu (Freyd.Alg.hylo_eq_mu, 06-recursive.typ:123): `μ` of a Lean function `fun X => S° ≫ F(X) ≫ R`, which the language does not state; its two halves are `hyloFixed` and `hyloLeOfPrefixed`
